@@ -36,14 +36,14 @@ interface View {
 }
 
 const VIEWS: readonly View[] = [
-	{ name: "positions", tab: "positions", items: 5, disclosures: true },
+	{ name: "positions", tab: "positions", items: 6, disclosures: true },
 	{ name: "orders", tab: "orders", items: 8, disclosures: true },
 	{ name: "twap-current", tab: "twap", subview: "current", items: 2, disclosures: false },
 	{ name: "twap-history", tab: "twap", subview: "history", items: 6, disclosures: false },
 	{ name: "twap-fills", tab: "twap", subview: "fills", items: 3, disclosures: false },
 	{ name: "history", tab: "history", items: 8, disclosures: true },
 	{ name: "funding", tab: "funding", items: 5, disclosures: true },
-	{ name: "orders-history", tab: "orders-history", items: 17, disclosures: true },
+	{ name: "orders-history", tab: "orders-history", items: 18, disclosures: true },
 ];
 
 const PHONE_CARD = ":is(article, [data-account-card])";
@@ -67,7 +67,7 @@ const EN_PENDING: Record<Width, readonly string[]> = {
 		"orders truncated table-scroll-container ×6",
 		"positions spilled cell-spill «Funding» ×1",
 		"positions spilled cell-spill «Market» ×1",
-		"positions spilled cell-spill «Position Value» ×4",
+		"positions spilled cell-spill «Position Value» ×5",
 		"positions spilled cell-spill «Size» ×3",
 	],
 	1100: [
@@ -80,7 +80,7 @@ const EN_PENDING: Record<Width, readonly string[]> = {
 		"orders truncated table-scroll-container ×6",
 		"positions spilled cell-spill «Funding» ×1",
 		"positions spilled cell-spill «Market» ×1",
-		"positions spilled cell-spill «Position Value» ×4",
+		"positions spilled cell-spill «Position Value» ×5",
 		"positions spilled cell-spill «Size» ×3",
 	],
 	390: [],
@@ -89,77 +89,22 @@ const EN_PENDING: Record<Width, readonly string[]> = {
 /**
  * Findings only a language has (no English finding on the same element), per language and width, with the
  * language's own field labels. Each entry is an open decision in
- * docs/work-memory/sessions/2026-11-27-account-tables-layout-integrity.md.
+ * docs/work-memory/sessions/2026-11-27-account-tables-layout-integrity.md; the column widths that cleared the
+ * others are recorded in docs/layout-integrity.md (2026-11-28).
  */
 const LOCALE_ONLY_PENDING: Partial<Record<Locale, Partial<Record<Width, readonly string[]>>>> = {
-	"zh-TW": {
-		1440: [
-			"orders-history spilled cell-spill «時間» ×6",
-		],
-		1100: [
-			"orders-history spilled cell-spill «時間» ×6",
-		],
-	},
-	ja: {
-		1440: [
-			"orders-history spilled cell-spill «状態» ×1",
-		],
-		1100: [
-			"orders-history spilled cell-spill «状態» ×1",
-		],
-	},
 	vi: {
-		1440: [
-			"positions spilled cell-spill «Thao tácĐóng tất cả vị thế» ×5",
-			"twap-current spilled cell-spill «Thao tác» ×2",
-		],
-		1100: [
-			"positions spilled cell-spill «Thao tácĐóng tất cả vị thế» ×5",
-			"twap-current spilled cell-spill «Thao tác» ×2",
-		],
+		1440: ["twap-current spilled cell-spill «Thao tác» ×2"],
+		1100: ["twap-current spilled cell-spill «Thao tác» ×2"],
 	},
 	es: {
 		1440: [
 			"orders truncated table-scroll-container ×1",
-			"orders-history spilled cell-spill «Estado» ×1",
-			"orders-history spilled cell-spill «Precio» ×2",
 			"positions spilled cell-spill «Precio de liquidación» ×1",
 		],
 		1100: [
 			"orders truncated table-scroll-container ×1",
-			"orders-history spilled cell-spill «Estado» ×1",
-			"orders-history spilled cell-spill «Precio» ×2",
-			"orders-history spilled cell-spill «Tipo» ×1",
 			"positions spilled cell-spill «Precio de liquidación» ×1",
-		],
-	},
-	pt: {
-		1440: [
-			"orders-history spilled cell-spill «Preço» ×2",
-		],
-		1100: [
-			"orders-history spilled cell-spill «Preço» ×2",
-		],
-	},
-	fr: {
-		1440: [
-			"orders-history spilled cell-spill «Prix» ×2",
-			"orders-history spilled cell-spill «Statut» ×1",
-			"positions spilled cell-spill «ActionsFermer toutes les positions» ×5",
-		],
-		1100: [
-			"orders-history spilled cell-spill «Prix» ×2",
-			"orders-history spilled cell-spill «Statut» ×1",
-			"orders-history spilled cell-spill «Type» ×1",
-			"positions spilled cell-spill «ActionsFermer toutes les positions» ×5",
-		],
-	},
-	tr: {
-		1440: [
-			"positions spilled cell-spill «İşlemlerTüm pozisyonları kapat» ×5",
-		],
-		1100: [
-			"positions spilled cell-spill «İşlemlerTüm pozisyonları kapat» ×5",
 		],
 	},
 };
@@ -306,6 +251,82 @@ async function attachReport(testInfo: TestInfo, width: number, report: Record<st
 	const path = testInfo.outputPath(`account-tables-${width}.json`);
 	await writeFile(path, JSON.stringify(report, null, "\t"));
 	await testInfo.attach(`account-tables-${width}.json`, { path, contentType: "application/json" });
+}
+
+/**
+ * Each value of a phone position card's PnL row (the amount and the return in brackets) must sit on one line,
+ * inside the card and clear of the share button, at the narrow phone widths. The layout-integrity probe does
+ * not see a value that wraps inside its own box, so this reads the text's line boxes directly.
+ */
+const PHONE_PNL_WIDTHS = [320, 375, 390] as const;
+
+function phonePnlProblems() {
+	const problems: string[] = [];
+	const root = document.querySelector('[data-panel="mobileAccount"]');
+	if (!root) return ["missing phone account root"];
+	if (document.documentElement.scrollWidth > document.documentElement.clientWidth) {
+		problems.push(`page scrolls sideways (${document.documentElement.scrollWidth} > ${document.documentElement.clientWidth})`);
+	}
+	const cards = [...root.querySelectorAll("[data-account-card]")].filter((card) => card.querySelector("[data-position-pnl]"));
+	if (cards.length === 0) problems.push("no position card with a PnL value");
+	cards.forEach((card, index) => {
+		const cardRect = card.getBoundingClientRect();
+		const share = card.querySelector("[data-position-pnl-share]")?.getBoundingClientRect();
+		if (!share) problems.push(`card ${index}: missing share button`);
+		for (const selector of ["[data-position-pnl]", "[data-position-roe]"]) {
+			const element = card.querySelector(selector);
+			if (!element) {
+				problems.push(`card ${index}: missing ${selector}`);
+				continue;
+			}
+			const label = `card ${index} ${selector} «${element.textContent?.trim()}»`;
+			const range = document.createRange();
+			range.selectNodeContents(element);
+			const boxes = [...range.getClientRects()].filter((box) => box.width > 0 && box.height > 0);
+			if (boxes.length === 0) {
+				problems.push(`${label}: no line box`);
+				continue;
+			}
+			const style = getComputedStyle(element);
+			const lineHeight =
+				style.lineHeight === "normal" ? Number.parseFloat(style.fontSize) * 1.2 : Number.parseFloat(style.lineHeight);
+			const tops = boxes.map((box) => box.top);
+			if (Math.max(...tops) - Math.min(...tops) > lineHeight * 0.5) problems.push(`${label}: wraps onto ${new Set(tops.map(Math.round)).size} lines`);
+			const left = Math.min(...boxes.map((box) => box.left));
+			const right = Math.max(...boxes.map((box) => box.right));
+			if (left < cardRect.left - 0.5 || right > cardRect.right + 0.5) {
+				problems.push(`${label}: outside the card (${left.toFixed(1)}–${right.toFixed(1)} vs ${cardRect.left.toFixed(1)}–${cardRect.right.toFixed(1)})`);
+			}
+			if (share) {
+				for (const box of boxes) {
+					const overlapsX = box.left < share.right - 0.5 && box.right > share.left + 0.5;
+					const overlapsY = box.top < share.bottom - 0.5 && box.bottom > share.top + 0.5;
+					if (overlapsX && overlapsY) {
+						problems.push(`${label}: overlaps the share button`);
+						break;
+					}
+				}
+			}
+		}
+	});
+	return problems;
+}
+
+for (const width of PHONE_PNL_WIDTHS) {
+	test(`keeps each phone position PnL value on one line at ${width}px in every language`, async ({ page }) => {
+		const outside: string[] = [];
+		await guardNetwork(page, outside);
+		await page.clock.setFixedTime(ACCOUNT_TABLES_NOW);
+		await page.setViewportSize({ width, height: 844 });
+		for (const locale of ["en", ...LOCALES] as const) {
+			await page.goto(`/account-tables.html?locale=${locale}`);
+			await expect(page.locator("html")).toHaveAttribute("lang", locale);
+			await openView(page, width, VIEWS[0]);
+			await expect(page.locator('[data-panel="mobileAccount"] [data-position-pnl]')).toHaveCount(VIEWS[0].items);
+			expect.soft(await page.evaluate(phonePnlProblems), locale).toEqual([]);
+		}
+		expect(outside).toEqual([]);
+	});
 }
 
 for (const viewport of VIEWPORTS) {

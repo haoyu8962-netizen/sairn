@@ -1,5 +1,5 @@
 // Keep every desktop position metric in a dedicated column at compact table density.
-export const POSITION_TABLE_MIN_WIDTH = 1332;
+export const POSITION_TABLE_MIN_WIDTH = 1380;
 
 export const POSITION_TABLE_COLUMNS = [
 	{ id: "market", width: 150 },
@@ -12,7 +12,7 @@ export const POSITION_TABLE_COLUMNS = [
 	{ id: "tpsl", width: 100 },
 	{ id: "margin", width: 116 },
 	{ id: "funding", width: 78 },
-	{ id: "actions", width: 184 },
+	{ id: "actions", width: 232 },
 ] as const;
 
 export const positionTableHeaderClass = "bg-surface [&_tr]:border-stroke-weak [&_tr]:border-t-0";

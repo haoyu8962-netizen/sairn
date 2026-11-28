@@ -154,6 +154,13 @@ changes, not evidence that a build has been deployed or accepted on real devices
 
 ### Fixed
 
+- On a phone, a position card's PnL and return no longer break in the middle of a number: they have
+  their own row under the market and size, with the share button at its end.
+- In the desktop account panel, the position actions (Limit, Market, Reverse) and the order
+  history's time, price, status and update time have room for their longest translations, so
+  Vietnamese, French, Turkish, Spanish, Portuguese, Japanese and Traditional Chinese text no longer
+  runs into the next column. The order history keeps fitting a 1440px window without scrolling
+  sideways.
 - In Arabic, every desktop trading panel is visible again: the grid panels used to start from the
   right edge and were pushed off the screen.
 - A TWAP order with a trigger price is no longer sent when the mark price crossed the trigger

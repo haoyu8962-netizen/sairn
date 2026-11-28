@@ -6,8 +6,9 @@ import { ACCOUNT_TABLES_NOW } from "./account-tables-clock";
 /**
  * Fixed account data for the account-table layout fixture (docs/layout-integrity.md). Every value is
  * local: no request leaves the page (ADR 0056). The values are deliberately long where real accounts
- * produce long text: HIP-3 market names, many decimals, large amounts, TP/SL, isolated margin, trigger
- * and TWAP orders, every TWAP status and the longer order statuses and directions.
+ * produce long text: HIP-3 market names, many decimals, large amounts, a seven-figure PnL with a
+ * four-digit return, a spot market order whose protection price carries eight decimals, TP/SL, isolated
+ * margin, trigger and TWAP orders, every TWAP status and the longer order statuses and directions.
  */
 export const OWNER = "0x1111111111111111111111111111111111111111";
 const NOW = ACCOUNT_TABLES_NOW;
@@ -56,10 +57,17 @@ function token(name: string, index: number, szDecimals: number, weiDecimals: num
 }
 
 const spotMeta = {
-	tokens: [token("USDC", 0, 8, 8), token("HYPE", 150, 2, 8), token("UBTC", 197, 5, 10), token("USDT0", 268, 2, 8)],
+	tokens: [
+		token("USDC", 0, 8, 8),
+		token("HYPE", 150, 2, 8),
+		token("UBTC", 197, 5, 10),
+		token("USDT0", 268, 2, 8),
+		token("PURR", 300, 0, 6),
+	],
 	universe: [
 		{ tokens: [150, 0], name: "@107", index: 107, isCanonical: false },
 		{ tokens: [197, 0], name: "@142", index: 142, isCanonical: false },
+		{ tokens: [300, 0], name: "@188", index: 188, isCanonical: false },
 	],
 } as unknown as SpotMetaResponse;
 
@@ -97,6 +105,7 @@ const MARK_PRICES: Record<string, string> = {
 	"flx:TSLA": "356.78",
 	"@107": "34.561",
 	"@142": "97612",
+	"@188": "0.00012345",
 };
 
 function position(
@@ -144,6 +153,12 @@ const POSITIONS = [
 	}),
 	position("kPEPE", "-98765432", "0.012345", { leverage: 10, liquidationPx: null, pnl: "0", roe: "0" }),
 	position("flx:TSLA", "123.456", "345.67", { leverage: 5, liquidationPx: "280.12", pnl: "1371.6", roe: "0.1607" }),
+	position("ETH", "1234.5678", "2345.67", {
+		leverage: 40,
+		liquidationPx: "2290.12",
+		pnl: "1371742.43",
+		roe: "18.9474",
+	}),
 ];
 
 type FrontendOpenOrder = FrontendOpenOrdersResponse[number];
@@ -398,6 +413,7 @@ const HISTORY_ORDERS: ReadonlyArray<[string, OrderType, string, boolean, Partial
 	["@142", "Spot Dust Conversion", "filled", false],
 	["BTC", "Vault Close", "filled", true],
 	["FARTCOIN", "Limit", "canceled", false, { origSz: "2469135.6" }],
+	["@188", "Market", "filled", false, { tif: "FrontendMarket" }],
 ];
 
 const ORDERS = HISTORY_ORDERS.map(([coin, orderType, status, reduceOnly, extra], index) => {

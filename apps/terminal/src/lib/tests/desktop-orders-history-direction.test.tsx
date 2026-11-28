@@ -182,15 +182,15 @@ describe("desktop order history direction semantics", () => {
 		const toolbar = container.querySelector('[data-testid="order-history-filters"]');
 		expect(toolbar?.className).toContain("gap-2");
 		expect(toolbar?.className).not.toContain("h-12");
-		expect(container.querySelector("table")?.className).toContain("min-w-[62rem]");
+		expect(container.querySelector("table")?.className).toContain("min-w-[72.5rem]");
 		expect(Array.from(container.querySelectorAll("col"), (column) => column.className)).toEqual([
-			"w-[144px]",
+			"w-[164px]",
 			"w-[116px]",
 			"",
-			"w-[136px]",
+			"w-[184px]",
 			"w-[120px]",
-			"w-[112px]",
 			"w-[160px]",
+			"w-[164px]",
 		]);
 		expect(Array.from(container.querySelectorAll("th"), (cell) => cell.textContent)).toEqual([
 			"Time",

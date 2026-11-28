@@ -1,0 +1,79 @@
+<!-- work-memory
+{
+  "schemaVersion": 1,
+  "id": "2026-11-28-account-tables-locale-overflow",
+  "date": "2026-11-28",
+  "title": "账户表格新语言溢出：按实测加宽列、手机盈亏单行",
+  "kind": "task",
+  "status": "recorded",
+  "topics": ["i18n-runtime"],
+  "summary": "按 14 种语言的实测加宽桌面持仓操作列（184 → 232）与委托历史的时间、价格、状态、更新时间列（最小宽度 62rem → 72.5rem，1440 宽仍不横向滚动），手机持仓卡片的盈亏移到表头第二行、两段各自不换行；夹具补长盈亏、高回报率与 8 位小数价格样本，新增 320/375/390 的盈亏单行断言。官方终端没有 TWAP 的 Pause，运营方决定去掉，等静态数字 PR 合入后做。读数为 macOS Chrome 的脚本读取。",
+  "thread": null,
+  "baseCommit": "708b43aa",
+  "commits": [],
+  "sources": [
+    { "path": "apps/terminal/src/components/trade/positions/position-table-styles.ts" },
+    { "path": "apps/terminal/src/components/trade/positions/orders-history-tab.tsx" },
+    { "path": "apps/terminal/src/components/trade/mobile/mobile-position-card.tsx" },
+    { "path": "apps/terminal/tests/browser/account-tables.pw.ts" },
+    { "path": "apps/terminal/tests/browser/account-tables.browser.tsx" },
+    { "path": "docs/layout-integrity.md" },
+    { "path": "docs/work-memory/sessions/2026-11-27-account-tables-layout-integrity.md" }
+  ],
+  "supersedes": []
+}
+-->
+# 账户表格新语言溢出：按实测加宽列、手机盈亏单行
+
+## 背景与范围
+
+同步记录，未取得任务标识。编排会话（交易终端多语言国际化编排）派发：[账户表格检查记录](2026-11-27-account-tables-layout-integrity.md)留下的桌面持仓操作列、TWAP 操作列、委托历史时间 / 价格 / 状态 / 类型列，以及手机持仓卡片盈亏在数字中间换行。修复方案由编排会话起草、经 Gemini 4 Neon 复评，运营方同意开工。另一个会话在做「静态数字改占位符」（会改全部 14 个 `.po`），所以本任务先不碰 `.po`。
+
+分支 `claude/account-tables-locale-overflow`，基于 `main` `708b43aa`。
+
+## 结论与依据
+
+### 第 0 步：官方终端取证（2026-11-28，只读）
+
+用运营方的 Chrome（已登录）读 `app.hyperliquid.xyz/trade` 的表格结构与打包代码，没有点交易控件，没有记录账户数值：
+
+- 持仓表 `table-layout: auto`，操作列 11%（表宽 1555 时 173px），列可被内容撑宽、表格横向滚动；行内是 link 风格的 Limit / Market / Reverse。
+- TWAP 当前表只有 `terminate` 列（12%，右侧固定）；打包代码里没有任何地方引用 `pause` 消息，官方没有禁用的 Pause。
+- 委托历史 `table-layout: auto`，时间 10%、触发条件 10%、其余多为 8%，状态与订单 ID 不设宽度；中文时间是 24 小时制带秒、不换行；市价单价格列只写「Market」，不显示保护价；没有「更新时间」列。
+
+### 第 0 步：读数
+
+夹具补了长样本：ETH 40x 多单（`+$1,371,742.43`、`+1,894.7%`），以及 `PURR/USDC`（`@188`，szDecimals 0）市价委托，保护价 `0.00012345`（现货 8 位小数）。`PURR/USDC` 的市场按钮与已有的 `HYPE/USDC` 同宽（107px），不给资产列带来新结果。读数为「单元格内文字与按钮的外接宽度 + 左右内边距」，14 种语言取最大，见 [布局完整性探针](../../layout-integrity.md)「账户表格的列宽依据」。要点：
+
+- 持仓操作列：vi 220.6 / 184，fr 200.4，tr 196.2，ru 188.4，pt 186.9。
+- TWAP 操作列（Pause + Terminate）：vi 175.1 / 150，tr 163.9，en 154（按钮边框伸进列间距，文字未出格）。
+- 委托历史：时间 zh-TW 153.9 / 144；价格 es 173.1 / 136；状态 fr 149.8 / 112（es 145.9、ja 142）；更新时间 zh-TW 153.9 / 160；类型 es 239，1100 宽时类型列只有 204。
+- 手机盈亏：数值区 320 / 375 / 390 宽为 37.1 / 58.8 / 64.7px，单个金额 69.9–91.6px，14 种语言下所有非零盈亏都从数字中间断开。
+- CJK：macOS 上 zh、ja 用 PingFang SC / TC，ko 用 Apple SD Gothic Neo（CDP `CSS.getPlatformFontsForNode`）；换 Hiragino Sans GB 读数不变，ko 换 AppleGothic 最多 +13px。
+
+### 运营方决定（2026-11-28）
+
+- TWAP：去掉禁用的 Pause（桌面与手机），与官方一致。要删 3 条消息、改 14 个 `.po` 并改写 `docs/trading-toolbar-redesign.md` 里「保留禁用的 Pause」的设计决定，所以等静态数字 PR 合入后从新 `main` 再做。
+- 委托历史状态列：实测 fr 最宽，修 fr 的同时覆盖 es、ja；运营方未反对按 160px 做。
+
+### 改动
+
+- 持仓操作列 184 → 232（vi + 11.4），`POSITION_TABLE_MIN_WIDTH` 1332 → 1380。表在 1440（面板 1165）与 1100 宽本来就横向滚动，只是多滚 48px，其余列宽不变。
+- 委托历史：时间 164、价格 184、状态 160、更新时间 164；固定列合计 788 → 908；`min-w` 62rem → 72.5rem（1160）。1440 宽面板 1165 ≥ 1160，不横向滚动（余 5px），类型列 257；1100 宽类型列 252（es 239）。
+- 手机持仓卡片：表头网格 `[1fr 1fr 16px]` 两行，第一行市场、数量，箭头跨两行；第二行盈亏（`col-span-2`，与市场文字对齐的 `ps-2.5`），分享按钮 44px 在行尾。金额与 `(回报率)` 各一段 `whitespace-nowrap` 的 `<bdi dir="ltr">`，回报率写成一个文本节点。改后实测数值区 178 / 233 / 248px，最长一对 164.9px。
+
+## 验证与限制
+
+本机 macOS，Google Chrome（Playwright `channel: "chrome"`），Node 22 / 24，基线 `708b43aa` 加本任务改动（第一次提交前的工作区）。
+
+- 账户表格套件 `pnpm --dir apps/terminal test:browser:account-tables`：第一轮 4 通过、2 失败（1440 与 1100 的待处理清单与实测不符；1440 那一轮在 tr 处因我中途编辑夹具文件触发热更新而读不到表格）。按结果更新清单后第二轮 6/6 通过（5.3 分钟）。清单变化：zh-TW、ja、pt、fr、tr 的条目全部清空；vi 只剩 TWAP 操作列 ×2（Pause 待去掉）；es 只剩当前委托表的 1 条截断和强平价表头（都不在本次范围）；英文 `Position Value` ×4 → ×5，是新增 ETH 样本的仓位价值「4,267,690.27 USDC」，与另外四条同类，属既有限制。390 宽在新样本下仍是零发现。
+- 改后重量（同一脚本，14 种语言）：委托历史在 1440 宽所有语言下表宽等于面板宽 1165，不横向滚动；各列最宽读数与新宽的余量为时间 10.1、价格 10.9、状态 10.2、更新时间 10.1、类型 18（1100 宽 13）；持仓操作列 11.4。
+- 单测：触及组件与契约的 18 个文件 693 项通过（`desktop-grid-layout`、`positions-table-visual-contract`、`desktop-orders-history-direction`、`mobile-data-presentation-contract`、`mobile-account-view`、`desktop-twap-tab`、`mobile-twap-card`、`design-token-ratchet`、`rtl-financial-ui-contract` 等）；`pnpm --filter @sairn/terminal typecheck` 0 个错误（工作树里有从主检出复制、Git 忽略的 `public/charting_library/`）；Biome 检查改动的源码文件通过；`pnpm memory:check` 通过、`pnpm memory:test` 12/12。
+- 全量 `pnpm --filter @sairn/terminal test`（沙盒外）：820 个文件中 818 个通过、1 个跳过，`chart-build-assets` 的清单核对在 5 秒内超时（手册第 6 节列出的负载下偶发项），单独重跑 17/17 通过；共 12,616 项通过、1 项跳过。
+- 盈亏单行断言（`account-tables.pw.ts`，320 / 375 / 390 × 14 种语言）：改前三个宽度全部失败（en 390 宽「-$12,345.68」两行等）；改后 3/3 通过（1.9 分钟）。变异：把表头恢复成原来的四栏、保留不换行，390 宽报「overlaps the share button」，已还原。
+- 截图核对（本地脚本另起夹具服务器）：en 320、ar 320 的手机持仓卡片，盈亏一行，RTL 下金额在右、回报率在左，各自为 LTR。
+
+## 后续与替代关系
+
+- TWAP 去掉 Pause：等静态数字 PR 合入 `main` 后，在本分支合入新 `main` 再做；改动包括 `twap-tab.tsx`、`mobile-twap-tab.tsx`、三条消息与 14 个 `.po`、`desktop-twap-tab.test.tsx`、`mobile-twap-card.test.tsx`、`mobile-data-presentation-registry.ts`、`docs/trading-toolbar-redesign.md`。
+- 不在本任务范围、读数里看到的既有限制：持仓表的市场、数量、仓位价值、资金费列（英文同样，`EN_PENDING`），es / fr 强平价表头，委托历史资产列 `HYPE/USDC` 伸进内边距（文字未出格）。

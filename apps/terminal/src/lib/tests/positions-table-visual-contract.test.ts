@@ -60,7 +60,7 @@ describe("positions table visual contract", () => {
 	});
 
 	it("uses the official-density fixed eleven-column geometry", () => {
-		expect(POSITION_TABLE_MIN_WIDTH).toBe(1332);
+		expect(POSITION_TABLE_MIN_WIDTH).toBe(1380);
 		expect(POSITION_TABLE_COLUMNS.map(({ id, width }) => [id, width])).toEqual([
 			["market", 150],
 			["size", 112],
@@ -72,7 +72,7 @@ describe("positions table visual contract", () => {
 			["tpsl", 100],
 			["margin", 116],
 			["funding", 78],
-			["actions", 184],
+			["actions", 232],
 		]);
 		expect(POSITION_TABLE_COLUMNS.reduce((total, column) => total + column.width, 0)).toBe(POSITION_TABLE_MIN_WIDTH);
 		expect(POSITION_ROW_SOURCE).not.toContain("truncate");
@@ -213,7 +213,7 @@ describe("positions table visual contract", () => {
 	it("uses the official mobile disclosure card structure without internal cell dividers", () => {
 		expect(MOBILE_POSITION_CARD_SOURCE).toContain("<MobileDisclosureHeader");
 		expect(MOBILE_POSITION_CARD_SOURCE).toContain("grid-cols-3");
-		expect(MOBILE_POSITION_CARD_SOURCE).toContain("grid-cols-[minmax(0,1fr)_minmax(0,1fr)_minmax(0,1.3fr)_16px]");
+		expect(MOBILE_POSITION_CARD_SOURCE).toContain("grid-cols-[minmax(0,1fr)_minmax(0,1fr)_16px]");
 		expect(MOBILE_POSITION_CARD_SOURCE).toContain("rounded-[14px]");
 		expect(MOBILE_POSITION_CARD_SOURCE).toContain("border-market-close-stroke-card");
 		expect(MOBILE_POSITION_CARD_SOURCE).toContain("bg-surface");
