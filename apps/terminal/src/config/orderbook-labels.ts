@@ -13,7 +13,7 @@ export const ORDERBOOK_LABELS = {
 	recentTrades: msg`Recent Trades`,
 	price: msg`Price`,
 	size: msg({ message: "Size", context: "Order book column" }),
-	total: msg`Total`,
+	total: msg({ message: "Total", context: "Order book column" }),
 	spread: msg`Spread`,
 	priceGrouping: msg`Price grouping`,
 	sizeUnit: msg`Size unit`,

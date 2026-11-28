@@ -1,4 +1,5 @@
-import { expect, test } from "@playwright/test";
+import { expect, type Page, test } from "@playwright/test";
+import { findLayoutIntegrityIssues, type LayoutIntegrityException } from "./layout-integrity";
 
 const fixtures = [
 	{ view: "desktop", width: 280, height: 677, prefix: "orderbook", rowHeight: 23, gap: 2 },
@@ -141,4 +142,224 @@ test("compact pending and sparse books preserve the midpoint and footer", async 
 	await expect(page.locator('[data-slot="orderbook-placeholder-row"]')).toHaveCount(10);
 	expect(await mid.boundingBox()).toEqual(bounds);
 	expect(await footer.boundingBox()).toEqual(footerBounds);
+});
+
+const HEADING_LOCALES = [
+	"en",
+	"zh",
+	"zh-TW",
+	"ja",
+	"ko",
+	"vi",
+	"id",
+	"hi",
+	"es",
+	"pt",
+	"fr",
+	"tr",
+	"ru",
+	"ar",
+] as const;
+const HEADING_UNITS = [
+	{ unit: "BTC", pairName: "BTC-USDC", sizeMode: "base" },
+	{ unit: "USDC", pairName: "BTC-USDC", sizeMode: "quote" },
+	{ unit: "HYPE", pairName: "HYPE-USDC", sizeMode: "base" },
+	{ unit: "FARTCOIN", pairName: "FARTCOIN-USDC", sizeMode: "base" },
+] as const;
+/** `@container orderbook-panel (max-width: 16.3125rem)` in src/styles.css hides the units at and below this width. */
+const UNIT_HIDDEN_MAX_WIDTH = 261;
+const HEADING_WIDTHS = [
+	240,
+	UNIT_HIDDEN_MAX_WIDTH,
+	UNIT_HIDDEN_MAX_WIDTH + 0.5,
+	UNIT_HIDDEN_MAX_WIDTH + 1,
+	263,
+	282,
+] as const;
+const BOOK_HEADINGS = ".orderbook-panel-container .orderbook-grid:has(.orderbook-asset-heading)";
+const TRADES_HEADINGS = ".orderbook-panel-container .trades-grid:has(.trades-asset-heading)";
+
+type HeadingPanel = "book" | "trades";
+type UnitState = "none" | "hidden" | "complete" | "cut";
+
+/**
+ * Heading cells whose unit of at most four letters may be cut, each with its reason. The list is exact:
+ * a cell cut without an entry fails, and so does an entry no width cuts any more.
+ */
+const CUT_UNIT_EXCEPTIONS: readonly {
+	locale: (typeof HEADING_LOCALES)[number];
+	panel: HeadingPanel;
+	column: number;
+	unit: string;
+	widths: readonly number[];
+	reason: string;
+}[] = [
+	{
+		locale: "vi",
+		panel: "book",
+		column: 1,
+		unit: "USDC",
+		widths: [261.5, 262, 263],
+		reason:
+			"Lượng has no shorter form (SL reads as stop loss, KL as volume); with (USDC) it is 0.02-1.7px short up to 266px, so 3 of the tested widths cut it (operator decision 2026-11-28)",
+	},
+];
+
+interface HeadingCell {
+	column: number;
+	text: string;
+	unitText: string | null;
+	labelComplete: boolean;
+	unit: UnitState;
+}
+
+async function readHeadingCells(page: Page, selector: string): Promise<HeadingCell[] | null> {
+	return page.evaluate((headerSelector) => {
+		const header = document.querySelector(headerSelector);
+		if (!header) return null;
+		const rangeRect = (node: Node) => {
+			const range = document.createRange();
+			range.selectNodeContents(node);
+			return range.getBoundingClientRect();
+		};
+		return [...header.children]
+			.filter((cell) => getComputedStyle(cell).display !== "none")
+			.map((cell, column) => {
+				const box = cell.getBoundingClientRect();
+				const unitElement = cell.querySelector<HTMLElement>(".orderbook-asset-heading, .trades-asset-heading");
+				const walker = document.createTreeWalker(cell, NodeFilter.SHOW_TEXT);
+				let labelComplete = true;
+				let label = "";
+				for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+					if (!node.textContent?.trim() || unitElement?.contains(node)) continue;
+					label += node.textContent;
+					const rect = rangeRect(node);
+					if (rect.width <= 0 || rect.left < box.left - 0.01 || rect.right > box.right + 0.01) labelComplete = false;
+				}
+				let unit: "none" | "hidden" | "complete" | "cut" = "none";
+				if (unitElement) {
+					const style = getComputedStyle(unitElement);
+					if (style.display === "none" || style.visibility !== "visible") unit = "hidden";
+					else {
+						const natural = rangeRect(unitElement).width;
+						const rendered = unitElement.getBoundingClientRect();
+						unit =
+							rendered.width >= natural - 0.01 && rendered.left >= box.left - 0.01 && rendered.right <= box.right + 0.01
+								? "complete"
+								: "cut";
+					}
+				}
+				return {
+					column,
+					text: `${label}${unitElement?.textContent ?? ""}`,
+					unitText: unitElement?.textContent ?? null,
+					labelComplete: labelComplete && label.trim() !== "",
+					unit,
+				};
+			});
+	}, selector);
+}
+
+async function showHeadingPanel(page: Page, panel: HeadingPanel) {
+	const tab = page.locator('[role="tab"]').nth(panel === "book" ? 0 : 1);
+	await tab.click();
+	await expect(tab).toHaveAttribute("aria-selected", "true");
+}
+
+for (const locale of HEADING_LOCALES) {
+	test(`${locale} order book and trade headings keep their labels and short units whole`, async ({ page }) => {
+		await page.goto("/orderbook-layout.html");
+		await page.waitForFunction(() => typeof window.setOrderbookLayoutFixture === "function");
+		const cut: string[] = [];
+		for (const { unit, pairName, sizeMode } of HEADING_UNITS) {
+			await page.evaluate((options) => window.setOrderbookLayoutFixture(options), {
+				view: "desktop" as const,
+				width: 282,
+				height: 677,
+				locale,
+				pairName,
+				sizeMode,
+			});
+			for (const panel of ["book", "trades"] as const) {
+				if (panel === "trades" && unit === "USDC") continue;
+				const selector = panel === "book" ? BOOK_HEADINGS : TRADES_HEADINGS;
+				await showHeadingPanel(page, panel);
+				await expect(page.locator(selector)).toContainText(`(${unit})`);
+				await page.evaluate(async (headerSelector) => {
+					const text = document.querySelector(headerSelector)?.textContent ?? "";
+					await document.fonts.load('12px "Inter Variable"', text);
+					await document.fonts.ready;
+				}, selector);
+				expect(
+					await page.evaluate(
+						(headerSelector) =>
+							document.fonts.check('12px "Inter Variable"', document.querySelector(headerSelector)?.textContent ?? ""),
+						selector,
+					),
+				).toBe(true);
+				for (const width of HEADING_WIDTHS) {
+					await page.evaluate((value) => window.resizeOrderbookHoverFixture(value, 677), width);
+					const cells = await readHeadingCells(page, selector);
+					expect(
+						cells?.map((cell) => cell.unit !== "none"),
+						`${panel} ${unit} ${width}px unit nodes`,
+					).toEqual(panel === "book" ? [false, true, true] : [false, true, false]);
+					const exceptions: LayoutIntegrityException[] = [];
+					for (const cell of cells ?? []) {
+						const where = `${locale} ${panel} column ${cell.column} (${unit}) ${width}px: ${cell.text}`;
+						expect(cell.labelComplete, where).toBe(true);
+						if (cell.unit === "none") continue;
+						expect(cell.unitText, where).toBe(`(${unit})`);
+						if (width <= UNIT_HIDDEN_MAX_WIDTH) {
+							expect(cell.unit, where).toBe("hidden");
+							continue;
+						}
+						if (unit.length > 4) {
+							expect(cell.unit, where).not.toBe("hidden");
+							exceptions.push({
+								selector: `${selector} > :nth-child(${cell.column + 1}) :is(.orderbook-asset-heading, .trades-asset-heading)`,
+								reason: "a unit longer than four letters shortens itself after the complete label",
+							});
+							continue;
+						}
+						if (cell.unit === "cut") {
+							cut.push(`${panel} ${cell.column} ${unit} ${width}`);
+							exceptions.push({
+								selector: `${selector} > :nth-child(${cell.column + 1}) :is(.orderbook-asset-heading, .trades-asset-heading)`,
+								reason: "registered in CUT_UNIT_EXCEPTIONS",
+							});
+						} else expect(cell.unit, where).toBe("complete");
+					}
+					expect(
+						await findLayoutIntegrityIssues(page, { root: selector, exceptions }),
+						`${panel} ${unit} ${width}px`,
+					).toEqual([]);
+				}
+			}
+		}
+		const expected = CUT_UNIT_EXCEPTIONS.filter((exception) => exception.locale === locale).flatMap(
+			({ panel, column, unit, widths }) => widths.map((width) => `${panel} ${column} ${unit} ${width}`),
+		);
+		expect(cut.sort()).toEqual(expected.sort());
+	});
+}
+
+test("the phone compact book keeps its own unit headings until 239px", async ({ page }) => {
+	await page.goto("/orderbook-layout.html");
+	await page.waitForFunction(() => typeof window.setOrderbookLayoutFixture === "function");
+	await page.evaluate(() =>
+		window.setOrderbookLayoutFixture({ view: "compact", width: 250, height: 425, pairName: "BTC-USDC" }),
+	);
+	const tokens = page.locator(
+		'[data-slot="compact-orderbook-price-token"], [data-slot="compact-orderbook-size-token"]',
+	);
+	await expect(tokens).toHaveCount(2);
+	for (const width of [UNIT_HIDDEN_MAX_WIDTH, 250, 240]) {
+		await page.evaluate((value) => window.resizeOrderbookHoverFixture(value, 425), width);
+		await expect(tokens.nth(0), `${width}px`).toBeVisible();
+		await expect(tokens.nth(1), `${width}px`).toBeVisible();
+	}
+	await page.evaluate(() => window.resizeOrderbookHoverFixture(239, 425));
+	await expect(tokens.nth(0)).toBeHidden();
+	await expect(tokens.nth(1)).toBeHidden();
 });

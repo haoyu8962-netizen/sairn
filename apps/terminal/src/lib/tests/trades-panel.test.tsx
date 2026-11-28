@@ -8,6 +8,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { OrderbookPanel } from "@/components/trade/orderbook/orderbook-panel";
 import { TradesPanel } from "@/components/trade/orderbook/trades-panel";
 import { useOrderEntryActions } from "@/stores/use-order-entry-store";
+import { linguiMessageId } from "./harness/po-catalog";
 
 type TestMarket = { kind: string; markPx: string; name: string; pairName: string; szDecimals: number };
 
@@ -89,6 +90,20 @@ describe("TradesPanel", () => {
 		expect(container.textContent).toContain("Price");
 		expect(container.textContent).not.toContain("Waiting for trades");
 		expect(container.querySelector('[data-slot="trades-pending"]')).not.toBeNull();
+	});
+
+	it("labels the size column with the order book column message, not the shared Size", () => {
+		i18n.loadAndActivate({
+			locale: "en",
+			messages: {
+				[linguiMessageId("Size", "Order book column")]: "Column size",
+				[linguiMessageId("Size")]: "Shared size",
+			},
+		});
+
+		renderPanel();
+
+		expect(container.querySelector(".trades-asset-heading")?.parentElement?.textContent).toBe("Column size(HYPE)");
 	});
 
 	it("waits for the initial snapshot after the subscription becomes active", () => {

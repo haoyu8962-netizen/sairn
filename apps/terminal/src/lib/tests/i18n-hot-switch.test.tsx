@@ -91,6 +91,8 @@ const zhMessages: Messages = Object.fromEntries(
 );
 zhMessages[getMessageId("Limit", "Order type")] = "限价";
 zhMessages[getMessageId("Market", "Order type")] = "市价";
+zhMessages[getMessageId("Size", "Order book column")] = "数量";
+zhMessages[getMessageId("Total", "Order book column")] = "合计";
 
 function activateLocale(locale: "en" | "zh") {
 	i18n.loadAndActivate({ locale, messages: locale === "zh" ? zhMessages : {} });
