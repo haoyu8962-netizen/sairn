@@ -4170,8 +4170,8 @@ msgstr "Hyperliquid अभी इस खाते को रेफ़रल क�
 
 #: src/components/trade/mobile/mobile-twap-tab.tsx
 #: src/components/trade/positions/twap-tab.tsx
-msgid "Hyperliquid does not support pausing active TWAP orders."
-msgstr "Hyperliquid सक्रिय TWAP ऑर्डर को पॉज़ करने का समर्थन नहीं करता।"
+#~ msgid "Hyperliquid does not support pausing active TWAP orders."
+#~ msgstr "Hyperliquid सक्रिय TWAP ऑर्डर को पॉज़ करने का समर्थन नहीं करता।"
 
 #: src/components/staking/domain/staking-action-feedback.ts
 msgid "Hyperliquid history has not confirmed this operation. Do not submit it again."
@@ -6368,13 +6368,13 @@ msgstr "आंशिक निष्पादन {progress}"
 
 #: src/components/trade/mobile/mobile-twap-tab.tsx
 #: src/components/trade/positions/twap-tab.tsx
-msgid "Pause"
-msgstr "पॉज़ करें"
+#~ msgid "Pause"
+#~ msgstr "पॉज़ करें"
 
 #: src/components/trade/mobile/mobile-twap-tab.tsx
 #: src/components/trade/positions/twap-tab.tsx
-msgid "Pause unavailable: Hyperliquid does not support pausing active TWAP orders."
-msgstr "पॉज़ अनुपलब्ध: Hyperliquid सक्रिय TWAP ऑर्डर को पॉज़ करने का समर्थन नहीं करता।"
+#~ msgid "Pause unavailable: Hyperliquid does not support pausing active TWAP orders."
+#~ msgstr "पॉज़ अनुपलब्ध: Hyperliquid सक्रिय TWAP ऑर्डर को पॉज़ करने का समर्थन नहीं करता।"
 
 #: src/components/funding-history/funding-history-page.tsx
 #: src/components/funding-history/funding-history-page.tsx

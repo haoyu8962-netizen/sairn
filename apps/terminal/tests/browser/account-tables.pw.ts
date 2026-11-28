@@ -93,10 +93,6 @@ const EN_PENDING: Record<Width, readonly string[]> = {
  * others are recorded in docs/layout-integrity.md (2026-11-28).
  */
 const LOCALE_ONLY_PENDING: Partial<Record<Locale, Partial<Record<Width, readonly string[]>>>> = {
-	vi: {
-		1440: ["twap-current spilled cell-spill «Thao tác» ×2"],
-		1100: ["twap-current spilled cell-spill «Thao tác» ×2"],
-	},
 	es: {
 		1440: [
 			"orders truncated table-scroll-container ×1",
@@ -228,6 +224,7 @@ async function openView(page: Page, width: number, view: View) {
  */
 const MEASURED_COLUMNS: Partial<Record<string, readonly { index: number; lines: number }[]>> = {
 	positions: [{ index: 10, lines: 1 }],
+	"twap-current": [{ index: 6, lines: 1 }],
 	"orders-history": [
 		{ index: 0, lines: 1 },
 		{ index: 2, lines: 1 },

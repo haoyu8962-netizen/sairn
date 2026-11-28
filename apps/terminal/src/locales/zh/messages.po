@@ -4170,8 +4170,8 @@ msgstr "Hyperliquid 当前未将此账户标记为符合创建推荐码的条件
 
 #: src/components/trade/mobile/mobile-twap-tab.tsx
 #: src/components/trade/positions/twap-tab.tsx
-msgid "Hyperliquid does not support pausing active TWAP orders."
-msgstr "Hyperliquid 不支持暂停正在执行的 TWAP 委托。"
+#~ msgid "Hyperliquid does not support pausing active TWAP orders."
+#~ msgstr "Hyperliquid 不支持暂停正在执行的 TWAP 委托。"
 
 #: src/components/staking/domain/staking-action-feedback.ts
 msgid "Hyperliquid history has not confirmed this operation. Do not submit it again."
@@ -6368,13 +6368,13 @@ msgstr "部分成交 {progress}"
 
 #: src/components/trade/mobile/mobile-twap-tab.tsx
 #: src/components/trade/positions/twap-tab.tsx
-msgid "Pause"
-msgstr "暂停"
+#~ msgid "Pause"
+#~ msgstr "暂停"
 
 #: src/components/trade/mobile/mobile-twap-tab.tsx
 #: src/components/trade/positions/twap-tab.tsx
-msgid "Pause unavailable: Hyperliquid does not support pausing active TWAP orders."
-msgstr "暂停不可用：Hyperliquid 不支持暂停正在执行的 TWAP 委托。"
+#~ msgid "Pause unavailable: Hyperliquid does not support pausing active TWAP orders."
+#~ msgstr "暂停不可用：Hyperliquid 不支持暂停正在执行的 TWAP 委托。"
 
 #: src/components/funding-history/funding-history-page.tsx
 #: src/components/funding-history/funding-history-page.tsx

@@ -70,7 +70,7 @@ Hyperliquid does not have a standalone `type: "market"` order parameter. The pro
 | Modify order | `batchModify({ modifies: [{ oid, order: { a, b, p, s, r, t, c? } }] })` | `apps/terminal/src/domain/trade/open-order-modification.ts`, `apps/terminal/src/domain/trade/open-order-modification-form.ts` |
 | Cancel order(s) | `cancel({ cancels: [{ a, o }] })` | Desktop and mobile open-order tabs |
 | Cancel TWAP | `twapCancel({ a, t })` | `apps/terminal/src/hooks/trade/use-twap-cancel.ts` |
-| Pause or resume TWAP | Not available | Keep the designed pause affordance disabled with an explicit protocol-capability explanation; never emulate pause with cancel/recreate |
+| Pause or resume TWAP | Not available | No pause control, on desktop or phone: the official terminal shows only Terminate for an active TWAP (checked 2026-11-28), and the disabled Pause that used to stand next to it was removed by the operator's decision of that day. Never emulate pause with cancel/recreate |
 | Adjust isolated margin | `updateIsolatedMargin({ asset, isBuy, ntli })`, where `ntli` is signed micro-USD | `apps/terminal/src/domain/trade/isolated-margin.ts`, `apps/terminal/src/components/trade/positions/position-isolated-margin-modal.tsx` |
 
 Official action schema: [Exchange endpoint](https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/exchange-endpoint).

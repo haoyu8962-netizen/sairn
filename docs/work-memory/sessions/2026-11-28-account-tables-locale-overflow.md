@@ -3,11 +3,11 @@
   "schemaVersion": 1,
   "id": "2026-11-28-account-tables-locale-overflow",
   "date": "2026-11-28",
-  "title": "账户表格新语言溢出：按实测加宽列、手机盈亏单行",
+  "title": "账户表格新语言溢出：按实测加宽列、手机盈亏单行、去掉 TWAP 的 Pause",
   "kind": "task",
   "status": "verified",
   "topics": ["i18n-runtime"],
-  "summary": "按 14 种语言的实测加宽桌面持仓操作列（184 → 232）与委托历史的时间、价格、状态、更新时间列（最小宽度 62rem → 1160px，1440 宽仍不横向滚动），手机持仓卡片的盈亏移到表头第二行、两段各自不换行；夹具补长盈亏、高回报率、8 位小数价格与部分成交样本，新增 320/375/390 的盈亏单行断言和所测列 ≥ 8px 余量断言。官方终端没有 TWAP 的 Pause，运营方决定去掉，等静态数字 PR 合入后做。读数为 macOS Chrome 的脚本读取。",
+  "summary": "按 14 种语言的实测加宽桌面持仓操作列（184 → 232）与委托历史的时间、价格、状态、更新时间列（最小宽度 62rem → 1160px，1440 宽仍不横向滚动），手机持仓卡片的盈亏移到表头第二行、两段各自不换行；夹具补长盈亏、高回报率、8 位小数价格与部分成交样本，新增 320/375/390 的盈亏单行断言和所测列 ≥ 8px 余量断言。官方终端没有 TWAP 的 Pause，运营方决定去掉：静态数字 PR #30 合入后并入新 main，桌面与手机都只剩 Terminate。读数为 macOS Chrome 的脚本读取。",
   "thread": null,
   "baseCommit": "708b43aa",
   "commits": [],
@@ -15,6 +15,9 @@
     { "path": "apps/terminal/src/components/trade/positions/position-table-styles.ts" },
     { "path": "apps/terminal/src/components/trade/positions/orders-history-tab.tsx" },
     { "path": "apps/terminal/src/components/trade/mobile/mobile-position-card.tsx" },
+    { "path": "apps/terminal/src/components/trade/positions/twap-tab.tsx" },
+    { "path": "apps/terminal/src/components/trade/mobile/mobile-twap-tab.tsx" },
+    { "path": "docs/trading-toolbar-redesign.md" },
     { "path": "apps/terminal/tests/browser/account-tables.pw.ts" },
     { "path": "apps/terminal/tests/browser/account-tables.browser.tsx" },
     { "path": "docs/layout-integrity.md" },
@@ -23,7 +26,7 @@
   "supersedes": []
 }
 -->
-# 账户表格新语言溢出：按实测加宽列、手机盈亏单行
+# 账户表格新语言溢出：按实测加宽列、手机盈亏单行、去掉 TWAP 的 Pause
 
 ## 背景与范围
 
@@ -54,7 +57,7 @@
 ### 运营方决定（2026-11-28）
 
 - TWAP：去掉禁用的 Pause（桌面与手机），与官方一致。要删 3 条消息、改 14 个 `.po` 并改写 `docs/trading-toolbar-redesign.md` 里「保留禁用的 Pause」的设计决定，所以等静态数字 PR 合入后从新 `main` 再做。
-- 委托历史状态列：实测 fr 最宽，修 fr 的同时覆盖 es、ja；运营方未反对按 160px 做。
+- 委托历史状态列：实测 fr 最宽，修 fr 的同时覆盖 es、ja；运营方未反对按 160px 做（后来补部分成交样本，按实测改为 166，见「Gemini 4 Neon 终审」）。
 
 ### 改动
 
@@ -119,7 +122,21 @@ P3 中采纳的：文字的纵向边界、分享按钮至少 44×44px、每段�
 - 两边共同的建议随后采纳：部分成交样本给一个独有的原始数量 `2,469.12`，桌面用例要求该行状态与 `BTC/USDC`（全部成交）不同，英文下精确为「Partially filled」；探针跳过 `visibility: hidden` 的盒；文档与注释写明行内盒（状态徽标）计入宽度。套件 6/6（4.9 分钟）；变异：把样本改回全部成交（`sz: "0.0"`），1440 用例报「not "Filled"」失败，已还原。
 - Codex 第 6 轮窄范围复审 `4d2c74d5`：9.5/10，无 P1、P2；P3「非英文下状态格为空也能通过」已采纳，所有语言下要求部分成交状态格有非空白文字。改后 1440 与 1100 两个桌面用例 2/2 通过（2.0 分钟）；手机用例与这条改动无关，未重跑。
 
+### 去掉 TWAP 的 Pause（合入新 main 之后）
+
+静态数字 PR haoyu8962-netizen/sairn#30 于 2026-11-28 合入 `main`（`af9131a7`）。本分支用合并提交 `7073fd7c` 并入（不变基、不压缩），只有 `CHANGELOG.md` 冲突，两边条目都保留；依赖与锁文件没有变化。
+
+- 桌面 `twap-tab.tsx` 去掉禁用的 Pause 与它的提示，操作列只剩 Terminate，`@sairn/ui` 的 `Button`、`Tooltip` 导入随之删除；手机 `mobile-twap-tab.tsx` 去掉两列按钮组里的 Pause，Terminate 占满一行（`w-full`，高度仍是 `min-h-11`）。
+- 三条消息（`Pause`、`Pause unavailable: …`、`Hyperliquid does not support pausing active TWAP orders.`）在 14 个目录里由 `pnpm i18n:extract` 转为 `#~` 废弃条目（仓库保留废弃条目的做法，es 原有 375 条）；没有新增或改动其他消息。
+- `desktop-twap-tab.test.tsx`、`mobile-twap-card.test.tsx` 改为断言只有 Terminate、页面上没有 Pause；`mobile-data-presentation-registry.ts` 删掉三条文案及其两个分类说明；`docs/trading-toolbar-redesign.md` 的动作表改写这条设计决定。
+- 账户表格测试：vi 的 TWAP 操作列从 `LOCALE_ONLY_PENDING` 删掉；TWAP 当前表的操作列加入所测列（一行、余量 ≥ 8px）。去掉 Pause 后最宽的是 en「Terminate」84.4（ru 83.8、vi 82.4），列宽 150 不变。
+
+验证：两份 TWAP 单测与目录、呈现契约 9 个文件 574 项通过；变异：把两个组件恢复成带 Pause 的版本，两份单测各有一项失败，已还原。账户表格套件 6/6 通过（4.7 分钟）。
+
+全量 `pnpm --filter @sairn/terminal test`（沙盒外，合入新 main 后共 821 个文件）：818 个通过、1 个跳过、2 个失败。`design-token-ratchet` 失败是本改动的直接结果：删掉桌面 Pause 按钮少了一处 `rounded-[7px]`，按 `.claude/rules/design-tokens.md` 在同一改动里把 `ARBITRARY_RADIUS_BASELINE` 从 199 降到 198。`mobile-agent-sync-modal` 的 29 项都是 5 秒超时（手册第 6 节列出的负载下偶发项）。两者单独重跑 34/34 通过。`pnpm --filter @sairn/terminal typecheck` 0 个错误；Biome 检查改动的 5 个文件通过；`pnpm i18n:compile` 通过；`pnpm memory:check` 通过、`pnpm memory:test` 12/12；`git diff --check` 无输出。
+
 ## 后续与替代关系
 
-- TWAP 去掉 Pause：等静态数字 PR 合入 `main` 后，在本分支合入新 `main` 再做；改动包括 `twap-tab.tsx`、`mobile-twap-tab.tsx`、三条消息与 14 个 `.po`、`desktop-twap-tab.test.tsx`、`mobile-twap-card.test.tsx`、`mobile-data-presentation-registry.ts`、`docs/trading-toolbar-redesign.md`。
+- 本任务的四处溢出与 TWAP 的 Pause 都已处理，没有剩余的本任务待办。
+- 资产组合页复用手机持仓卡片，320 宽时数值区按推算约 146px（未实测），最长一对会在金额与回报率之间换行，段内不断开；若要求在那里也一行，需要另行决定。
 - 不在本任务范围、读数里看到的既有限制：持仓表的市场、数量、仓位价值、资金费列（英文同样，`EN_PENDING`），es / fr 强平价表头，委托历史资产列 `HYPE/USDC` 伸进内边距（文字未出格）。

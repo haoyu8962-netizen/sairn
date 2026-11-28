@@ -356,17 +356,11 @@ export const REVIEWED_PRESENTATION: Record<string, ReviewedPresentation> = {
 		rawErrors: 1,
 		copy: {
 			"No active TWAP orders.": "confirmed-empty",
-			"Pause unavailable: Hyperliquid does not support pausing active TWAP orders.": "confirmed-restriction",
-			"Hyperliquid does not support pausing active TWAP orders.": "confirmed-restriction",
-			Pause: "static-copy",
 		},
 		why: {
 			"action-feedback":
 				'role="alert" and role="status" lines with the message of a Terminate the user requested (the one .message read).',
 			"confirmed-empty": "Rendered only when the TWAP states view is ready and active.",
-			"confirmed-restriction":
-				"The exchange has no pause action for a TWAP (twapOrder and twapCancel only), so Pause stays disabled with that reason.",
-			"static-copy": "The name of the disabled Pause control.",
 			"data-value": "Sell side pill and progress fill in the danger colour.",
 			"destructive-action": "Static danger styling of Terminate.",
 		},

@@ -4170,8 +4170,8 @@ msgstr "لا يُظهر Hyperliquid حاليًا أن هذا الحساب مؤه
 
 #: src/components/trade/mobile/mobile-twap-tab.tsx
 #: src/components/trade/positions/twap-tab.tsx
-msgid "Hyperliquid does not support pausing active TWAP orders."
-msgstr "لا يدعم Hyperliquid إيقاف أوامر TWAP النشطة مؤقتًا."
+#~ msgid "Hyperliquid does not support pausing active TWAP orders."
+#~ msgstr "لا يدعم Hyperliquid إيقاف أوامر TWAP النشطة مؤقتًا."
 
 #: src/components/staking/domain/staking-action-feedback.ts
 msgid "Hyperliquid history has not confirmed this operation. Do not submit it again."
@@ -6368,13 +6368,13 @@ msgstr "تنفيذ جزئي {progress}"
 
 #: src/components/trade/mobile/mobile-twap-tab.tsx
 #: src/components/trade/positions/twap-tab.tsx
-msgid "Pause"
-msgstr "إيقاف مؤقت"
+#~ msgid "Pause"
+#~ msgstr "إيقاف مؤقت"
 
 #: src/components/trade/mobile/mobile-twap-tab.tsx
 #: src/components/trade/positions/twap-tab.tsx
-msgid "Pause unavailable: Hyperliquid does not support pausing active TWAP orders."
-msgstr "الإيقاف المؤقت غير متاح: لا يدعم Hyperliquid إيقاف أوامر TWAP النشطة مؤقتًا."
+#~ msgid "Pause unavailable: Hyperliquid does not support pausing active TWAP orders."
+#~ msgstr "الإيقاف المؤقت غير متاح: لا يدعم Hyperliquid إيقاف أوامر TWAP النشطة مؤقتًا."
 
 #: src/components/funding-history/funding-history-page.tsx
 #: src/components/funding-history/funding-history-page.tsx

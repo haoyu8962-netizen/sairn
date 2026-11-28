@@ -86,6 +86,8 @@ changes, not evidence that a build has been deployed or accepted on real devices
 
 ### Changed
 
+- An active TWAP shows only Terminate, on desktop and on the phone: the disabled Pause button next to
+  it is gone, because Hyperliquid has no pause for a TWAP and the official terminal shows none.
 - The surfaces set in IBM Plex Sans (header, market overview, token selector, account tables, menus and
   funds dialogs) now draw Latin Extended, Vietnamese, Cyrillic and Greek letters, for example in a token
   name, in IBM Plex instead of a system font. Hovering, pressing or focusing the language button starts

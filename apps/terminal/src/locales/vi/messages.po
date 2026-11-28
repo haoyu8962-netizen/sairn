@@ -3673,8 +3673,8 @@ msgstr "Hyperliquid hiện không hiển thị tài khoản này đủ điều k
 
 #: src/components/trade/mobile/mobile-twap-tab.tsx
 #: src/components/trade/positions/twap-tab.tsx
-msgid "Hyperliquid does not support pausing active TWAP orders."
-msgstr "Hyperliquid không hỗ trợ tạm dừng các lệnh TWAP đang chạy."
+#~ msgid "Hyperliquid does not support pausing active TWAP orders."
+#~ msgstr "Hyperliquid không hỗ trợ tạm dừng các lệnh TWAP đang chạy."
 
 #: src/components/staking/domain/staking-action-feedback.ts
 msgid "Hyperliquid history has not confirmed this operation. Do not submit it again."
@@ -5612,13 +5612,13 @@ msgstr "Khớp một phần {progress}"
 
 #: src/components/trade/mobile/mobile-twap-tab.tsx
 #: src/components/trade/positions/twap-tab.tsx
-msgid "Pause"
-msgstr "Tạm dừng"
+#~ msgid "Pause"
+#~ msgstr "Tạm dừng"
 
 #: src/components/trade/mobile/mobile-twap-tab.tsx
 #: src/components/trade/positions/twap-tab.tsx
-msgid "Pause unavailable: Hyperliquid does not support pausing active TWAP orders."
-msgstr "Không thể tạm dừng: Hyperliquid không hỗ trợ tạm dừng lệnh TWAP đang chạy."
+#~ msgid "Pause unavailable: Hyperliquid does not support pausing active TWAP orders."
+#~ msgstr "Không thể tạm dừng: Hyperliquid không hỗ trợ tạm dừng lệnh TWAP đang chạy."
 
 #: src/components/funding-history/funding-history-page.tsx
 #: src/components/funding-history/funding-history-page.tsx

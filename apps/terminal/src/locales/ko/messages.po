@@ -3673,8 +3673,8 @@ msgstr "현재 Hyperliquid에서 이 계정은 추천 코드 생성 대상이 �
 
 #: src/components/trade/mobile/mobile-twap-tab.tsx
 #: src/components/trade/positions/twap-tab.tsx
-msgid "Hyperliquid does not support pausing active TWAP orders."
-msgstr "Hyperliquid는 진행 중인 TWAP 주문의 일시정지를 지원하지 않습니다."
+#~ msgid "Hyperliquid does not support pausing active TWAP orders."
+#~ msgstr "Hyperliquid는 진행 중인 TWAP 주문의 일시정지를 지원하지 않습니다."
 
 #: src/components/staking/domain/staking-action-feedback.ts
 msgid "Hyperliquid history has not confirmed this operation. Do not submit it again."
@@ -5612,13 +5612,13 @@ msgstr "부분 체결 {progress}"
 
 #: src/components/trade/mobile/mobile-twap-tab.tsx
 #: src/components/trade/positions/twap-tab.tsx
-msgid "Pause"
-msgstr "일시정지"
+#~ msgid "Pause"
+#~ msgstr "일시정지"
 
 #: src/components/trade/mobile/mobile-twap-tab.tsx
 #: src/components/trade/positions/twap-tab.tsx
-msgid "Pause unavailable: Hyperliquid does not support pausing active TWAP orders."
-msgstr "일시정지 불가: Hyperliquid에서는 진행 중인 TWAP 주문의 일시정지를 지원하지 않습니다."
+#~ msgid "Pause unavailable: Hyperliquid does not support pausing active TWAP orders."
+#~ msgstr "일시정지 불가: Hyperliquid에서는 진행 중인 TWAP 주문의 일시정지를 지원하지 않습니다."
 
 #: src/components/funding-history/funding-history-page.tsx
 #: src/components/funding-history/funding-history-page.tsx
