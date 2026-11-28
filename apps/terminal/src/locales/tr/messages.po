@@ -7284,7 +7284,6 @@ msgstr "Tek veri noktası: <0>{latestValue}</0>."
 #: src/components/trade/orderbook/orderbook-row.tsx
 #: src/components/trade/orderbook/trade-row.tsx
 #: src/components/trade/orderbook/trade-row.tsx
-#: src/components/trade/orderbook/trades-panel.tsx
 #: src/components/trade/positions/funding-tab.tsx
 #: src/components/trade/positions/history-tab.tsx
 #: src/components/trade/positions/history-tab.tsx
@@ -7304,7 +7303,7 @@ msgstr "Miktar"
 #: src/config/orderbook-labels.ts
 msgctxt "Order book column"
 msgid "Size"
-msgstr "Miktar"
+msgstr "Mik."
 
 #: src/components/trade/positions/position-tpsl-modal.tsx
 #: src/components/trade/positions/position-tpsl-modal.tsx
@@ -8902,9 +8901,13 @@ msgstr "Çok fazla istek gönderildi. Biraz bekleyip tekrar deneyin."
 #: src/components/trade/orderbook/orderbook-hover-tooltip.tsx
 #: src/components/trade/orderbook/orderbook-row.tsx
 #: src/components/trade/positions/balances-tab.tsx
-#: src/config/orderbook-labels.ts
 msgid "Total"
 msgstr "Toplam"
+
+#: src/config/orderbook-labels.ts
+msgctxt "Order book column"
+msgid "Total"
+msgstr "Top."
 
 #: src/components/trade/mobile/mobile-book-view.tsx
 #: src/components/trade/mobile/mobile-book-view.tsx

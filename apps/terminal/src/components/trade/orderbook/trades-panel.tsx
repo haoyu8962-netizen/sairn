@@ -1,5 +1,6 @@
 import { useLingui } from "@lingui/react/macro";
 import { useMemo, useState } from "react";
+import { ORDERBOOK_LABELS } from "@/config/orderbook-labels";
 import { getBaseQuoteFromPairName } from "@/domain/market";
 import { cn } from "@/lib/cn";
 import { useSelectedMarketInfo, useSubscription } from "@/lib/hyperliquid";
@@ -52,14 +53,14 @@ export function TradesPanel({ compact = false }: Props) {
 		<div className="flex-1 min-h-0 flex flex-col">
 			<div
 				className={cn(
-					"grid items-center text-fg uppercase tracking-wider border-b border-stroke-weak/40",
+					"grid items-center text-fg border-b border-stroke-weak/40",
 					compact ? "grid-cols-2 gap-2 px-1.5 h-7 text-2xs" : "trades-grid gap-1 px-2 h-8 text-xs",
 				)}
 			>
 				<div className="min-w-0 truncate text-left">{t`Price`}</div>
 				<div className="min-w-0 overflow-hidden text-right">
 					<span className="flex min-w-0 items-center justify-end gap-0.5">
-						<span className="shrink-0">{t`Size`}</span>
+						<span className="shrink-0">{t(ORDERBOOK_LABELS.size)}</span>
 						<span className="trades-asset-heading min-w-0 truncate text-fg">({baseToken})</span>
 					</span>
 				</div>

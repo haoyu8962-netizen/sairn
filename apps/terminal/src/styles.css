@@ -1135,9 +1135,15 @@
     }
   }
 
+  @container orderbook-panel (max-width: 16.3125rem) {
+    .orderbook-grid .orderbook-asset-heading,
+    .trades-asset-heading {
+      display: none;
+    }
+  }
+
   @container orderbook-panel (max-width: 14.9375rem) {
     .orderbook-asset-heading,
-    .trades-asset-heading,
     .orderbook-tab-label {
       display: none;
     }

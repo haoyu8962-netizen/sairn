@@ -25,18 +25,35 @@ const translations = {
 const sizeTranslations = {
 	ar: { form: "الحجم", column: "الحجم" },
 	en: { form: "Size", column: "Size" },
-	es: { form: "Tamaño", column: "Tamaño" },
+	es: { form: "Tamaño", column: "Tam." },
 	pt: { form: "Tamanho", column: "Tam." },
 	fr: { form: "Taille", column: "Taille" },
 	ja: { form: "数量", column: "数量" },
 	ko: { form: "수량", column: "수량" },
 	vi: { form: "Số lượng", column: "Lượng" },
-	id: { form: "Ukuran", column: "Ukuran" },
+	id: { form: "Ukuran", column: "Ukr." },
 	hi: { form: "आकार", column: "आकार" },
-	tr: { form: "Miktar", column: "Miktar" },
-	ru: { form: "Размер", column: "Размер" },
+	tr: { form: "Miktar", column: "Mik." },
+	ru: { form: "Размер", column: "Разм." },
 	zh: { form: "数量", column: "数量" },
 	"zh-TW": { form: "數量", column: "數量" },
+} as const;
+
+const totalTranslations = {
+	ar: { shared: "الإجمالي", column: "إجمالي" },
+	en: { shared: "Total", column: "Total" },
+	es: { shared: "Total", column: "Total" },
+	pt: { shared: "Total", column: "Total" },
+	fr: { shared: "Total", column: "Total" },
+	ja: { shared: "合計", column: "合計" },
+	ko: { shared: "합계", column: "합계" },
+	vi: { shared: "Tổng", column: "Tổng" },
+	id: { shared: "Total", column: "Total" },
+	hi: { shared: "कुल", column: "कुल" },
+	tr: { shared: "Toplam", column: "Top." },
+	ru: { shared: "Всего", column: "Всего" },
+	zh: { shared: "合计", column: "合计" },
+	"zh-TW": { shared: "合計", column: "合計" },
 } as const;
 
 describe("orderbook catalogs", () => {
@@ -80,4 +97,42 @@ describe("order book size column heading", () => {
 			expect(catalogI18n._(TRADE_PANEL_LABELS.size)).toBe(form);
 		});
 	}
+});
+
+describe("order book total column heading", () => {
+	for (const [locale, { shared, column }] of Object.entries(totalTranslations)) {
+		const entries = readPoEntries(locale).filter((entry) => entry.message === "Total");
+		const sharedEntry = entries.find((entry) => entry.context === "");
+		const heading = entries.find((entry) => entry.context === "Order book column");
+
+		it(`${locale} has one shared Total and one order book column Total`, () => {
+			expect(entries.map(({ context, translation, flags }) => ({ context, translation, flags }))).toEqual([
+				{ context: "", translation: shared, flags: [] },
+				{ context: "Order book column", translation: column, flags: [] },
+			]);
+			expect(heading?.references).toEqual(["src/config/orderbook-labels.ts"]);
+			expect(sharedEntry?.references).toContain("src/components/trade/orderbook/orderbook-hover-tooltip.tsx");
+			expect(sharedEntry?.references).not.toContain("src/config/orderbook-labels.ts");
+		});
+
+		it(`${locale} resolves the column Total apart from the shared Total`, () => {
+			const catalogI18n = setupI18n({
+				locale,
+				messages: {
+					[locale]: Object.fromEntries(
+						entries.map((entry) => [linguiMessageId(entry.message, entry.context), entry.translation]),
+					),
+				},
+			});
+			expect(catalogI18n._(ORDERBOOK_LABELS.total)).toBe(column);
+			expect(catalogI18n._(linguiMessageId("Total"))).toBe(shared);
+		});
+	}
+
+	it("keeps the recent trades Size heading out of the shared Size entry", () => {
+		for (const locale of Object.keys(sizeTranslations)) {
+			const shared = readPoEntries(locale).find((entry) => entry.message === "Size" && entry.context === "");
+			expect(shared?.references).not.toContain("src/components/trade/orderbook/trades-panel.tsx");
+		}
+	});
 });
