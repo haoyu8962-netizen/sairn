@@ -1,0 +1,36 @@
+---
+import Base from "@/layouts/Base.astro";
+import Nav from "@/components/Nav.astro";
+import Footer from "@/components/Footer.astro";
+import LearnBreadcrumbs from "./LearnBreadcrumbs.astro";
+import type { CatalogView } from "@/lib/learn/view";
+
+interface Props {
+	view: CatalogView;
+	jsonLd: unknown[];
+}
+
+const { view, jsonLd } = Astro.props;
+---
+
+<Base title={view.title} description={view.description} path={view.path} jsonLd={jsonLd} locale={view.locale} pageKey={view.key}>
+	<Nav locale={view.locale} />
+	<main id="main">
+		<section lang={view.lang} data-catalog={view.key} class="mx-auto w-full max-w-3xl px-5 sm:px-6 pt-16 pb-20 md:pt-24 md:pb-28">
+			<LearnBreadcrumbs label={view.breadcrumbs.label} crumbs={view.breadcrumbs.crumbs} />
+			<h1 class="mt-8 text-2xl md:text-3xl font-medium tracking-display leading-[1.05]">{view.title}</h1>
+			<p class="mt-4 max-w-xl text-sm md:text-base text-fg-muted leading-relaxed">{view.description}</p>
+			<ul class="mt-10 divide-y divide-stroke-weaker border-y border-stroke-weaker">
+				{view.items.map((item) => (
+					<li data-catalog-item>
+						<a href={item.hash === undefined ? item.path : `${item.path}#${item.hash}`} class="group flex flex-col gap-1.5 py-6">
+							<span class="text-base md:text-lg font-medium leading-snug group-hover:text-fg-muted">{item.name}</span>
+							<span class="text-sm text-fg-muted leading-relaxed">{item.description}</span>
+						</a>
+					</li>
+				))}
+			</ul>
+		</section>
+	</main>
+	<Footer locale={view.locale} />
+</Base>

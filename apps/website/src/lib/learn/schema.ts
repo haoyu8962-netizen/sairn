@@ -1,0 +1,192 @@
+// Schemas of the four content collections (shared contract §4, §5) and of the glossary pointers. content.config.ts
+// uses them for the build; tests run them in node. Astro reports a failing entry with its file and the field path,
+// and the build stops. Checks that need more than one file (anchors against the English source, facts against the
+// article, pairing with the ledger) are in pages.ts.
+
+import { z } from "astro/zod";
+import { hasFeatureClaim } from "../../config/feature-claims.ts";
+import { LOCALE_CODES } from "../../i18n/locales.ts";
+import { hasValue, VALUE_ID_PATTERN } from "../values/registry.ts";
+
+export const SLUG_PATTERN = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
+export const ANCHOR_PATTERN = /^[a-z0-9-]+$/;
+export const QA_ANCHOR_PATTERN = /^qa-[a-z0-9-]+$/;
+export const RULE_PATTERN = /^R(?:[1-9]|1[0-4])$/;
+/** A page key a `related` entry may name: `learn/<slug>`, `glossary/<term>`, `markets/<slug>` or a directory page. */
+export const PAGE_KEY_PATTERN = /^[a-z0-9]+(?:-[a-z0-9]+)*(?:\/[a-z0-9]+(?:-[a-z0-9]+)*)*$/;
+const DAY_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
+const HEX64_PATTERN = /^[0-9a-f]{64}$/;
+
+const text = z.string().trim().min(1);
+const slug = z.string().regex(SLUG_PATTERN, "lowercase a-z, 0-9 and single hyphens");
+const locale = z.enum(LOCALE_CODES);
+const revision = z.number().int().min(1);
+const rules = z.array(z.string().regex(RULE_PATTERN, "a website copy rule R1–R14")).refine(unique, "repeated rule");
+const claims = z
+	.array(z.string().min(1))
+	.refine(unique, "repeated claim")
+	.superRefine((ids, context) => {
+		for (const [index, id] of ids.entries()) {
+			if (!hasFeatureClaim(id)) {
+				context.addIssue({
+					code: "custom",
+					path: [index],
+					message: `feature claim "${id}" is not in src/config/feature-claims.ts`,
+				});
+			}
+		}
+	});
+const answers = z.array(
+	z.strictObject({ group: text, anchor: z.string().regex(ANCHOR_PATTERN, "anchors use a-z, 0-9 and -") }),
+);
+
+function unique(values: readonly unknown[]): boolean {
+	return new Set(values).size === values.length;
+}
+
+function day(): z.ZodString {
+	return z
+		.string()
+		.regex(DAY_PATTERN, "YYYY-MM-DD")
+		.refine((value) => {
+			const time = Date.parse(`${value}T00:00:00Z`);
+			return !Number.isNaN(time) && new Date(time).toISOString().slice(0, 10) === value;
+		}, "not a real date");
+}
+
+/** The front matter fields articles and terms share (§4.1). */
+const shared = {
+	id: slug,
+	locale,
+	title: text,
+	description: text,
+	revision,
+	translatedFrom: revision.optional(),
+	rules,
+	claims,
+	answers,
+	related: z.array(z.string().regex(PAGE_KEY_PATTERN, "a page key such as learn/<slug>")).refine(unique, "repeated key"),
+	nativeReviewed: z.boolean(),
+};
+
+function translationRule(data: { locale: string; translatedFrom?: number }, context: z.RefinementCtx): void {
+	if (data.locale === "en" && data.translatedFrom !== undefined) {
+		context.addIssue({ code: "custom", path: ["translatedFrom"], message: "English files have no translatedFrom" });
+	}
+	if (data.locale !== "en" && data.translatedFrom === undefined) {
+		context.addIssue({ code: "custom", path: ["translatedFrom"], message: "a translation needs translatedFrom" });
+	}
+}
+
+function answerRule(data: { answers: readonly { group: string; anchor: string }[] }, context: z.RefinementCtx): void {
+	const groups = data.answers.map((answer) => answer.group);
+	if (!unique(groups)) context.addIssue({ code: "custom", path: ["answers"], message: "a group is answered twice" });
+}
+
+export const learnSchema = z
+	.strictObject({
+		...shared,
+		keyPoints: z.array(text).min(3).max(5),
+	})
+	.superRefine(translationRule)
+	.superRefine(answerRule);
+
+export const glossarySchema = z
+	.strictObject({
+		...shared,
+		keyPoints: z.array(text).min(3).max(5).optional(),
+		aliases: z.array(text).refine(unique, "repeated alias").default([]),
+	})
+	.superRefine(translationRule)
+	.superRefine(answerRule);
+
+const fact = z
+	.strictObject({
+		id: text,
+		critical: z.boolean(),
+		checkedOn: day(),
+		validUntil: day(),
+		anchors: z.array(z.string().regex(ANCHOR_PATTERN, "anchors use a-z, 0-9 and -")),
+		dependsOn: z
+			.array(z.string().regex(VALUE_ID_PATTERN, "a value token id"))
+			.refine(unique, "repeated value id")
+			.superRefine((ids, context) => {
+				for (const [index, id] of ids.entries()) {
+					if (!hasValue(id)) {
+						context.addIssue({ code: "custom", path: [index], message: `value token "${id}" is not registered` });
+					}
+				}
+			}),
+		checkedValues: z.string().regex(HEX64_PATTERN, "a lowercase SHA-256 hex fingerprint").optional(),
+	})
+	.superRefine((data, context) => {
+		if (data.dependsOn.length > 0 && data.checkedValues === undefined) {
+			context.addIssue({ code: "custom", path: ["checkedValues"], message: "a fact with dependsOn needs checkedValues" });
+		}
+		if (data.dependsOn.length === 0 && data.checkedValues !== undefined) {
+			context.addIssue({ code: "custom", path: ["checkedValues"], message: "a fact without dependsOn has no checkedValues" });
+		}
+		if (data.validUntil < data.checkedOn) {
+			context.addIssue({ code: "custom", path: ["validUntil"], message: "validUntil is before checkedOn" });
+		}
+	});
+
+export const factsSchema = z
+	.strictObject({
+		key: z.string().regex(/^(?:learn|glossary)\/[a-z0-9]+(?:-[a-z0-9]+)*$/, "learn/<slug> or glossary/<term>"),
+		revision,
+		criticalChangedInRevision: z.number().int().min(0),
+		facts: z.array(fact),
+	})
+	.superRefine((data, context) => {
+		if (data.criticalChangedInRevision > data.revision) {
+			context.addIssue({
+				code: "custom",
+				path: ["criticalChangedInRevision"],
+				message: "criticalChangedInRevision is above revision",
+			});
+		}
+		if (!unique(data.facts.map((entry) => entry.id))) {
+			context.addIssue({ code: "custom", path: ["facts"], message: "repeated fact id" });
+		}
+	});
+
+export const marketQaSchema = z
+	.strictObject({
+		market: text,
+		locale,
+		revision,
+		translatedFrom: revision.optional(),
+		rules,
+		claims,
+		items: z
+			.array(
+				z.strictObject({
+					group: text,
+					anchor: z.string().regex(QA_ANCHOR_PATTERN, "Q&A anchors start with qa- and use a-z, 0-9 and -"),
+					q: text,
+					a: text,
+				}),
+			)
+			.min(1),
+	})
+	.superRefine(translationRule)
+	.superRefine((data, context) => {
+		if (!unique(data.items.map((item) => item.anchor))) {
+			context.addIssue({ code: "custom", path: ["items"], message: "repeated anchor" });
+		}
+	});
+
+export const glossaryPointerSchema = z.strictObject({
+	target: z.string().regex(/^learn\/[a-z0-9]+(?:-[a-z0-9]+)*$/, "learn/<slug>"),
+	anchor: z.string().regex(ANCHOR_PATTERN, "anchors use a-z, 0-9 and -"),
+	names: z
+		.partialRecord(locale, z.array(text).min(1).refine(unique, "repeated name"))
+		.refine((names) => names.en !== undefined, "names needs an English entry"),
+});
+
+export type LearnData = z.infer<typeof learnSchema>;
+export type GlossaryData = z.infer<typeof glossarySchema>;
+export type FactsData = z.infer<typeof factsSchema>;
+export type MarketQaData = z.infer<typeof marketQaSchema>;
+export type GlossaryPointerData = z.infer<typeof glossaryPointerSchema>;

@@ -1,0 +1,76 @@
+// The learn and glossary collections as the build reads them: loaded once, checked once per scope and clock by
+// pages.ts, shared by the providers and the routes. Only the Astro build imports this module (astro:content).
+
+import { getCollection } from "astro:content";
+import snapshot from "../../data/market-structure.json" with { type: "json" };
+import type { ValueSource } from "../values/registry.ts";
+import { buildContentReport, type ContentDocument, type ContentEntry, type ContentReport } from "./pages.ts";
+import type { FactsData, GlossaryData, GlossaryPointerData, LearnData } from "./schema.ts";
+
+export const VALUE_SOURCE: ValueSource = { snapshot };
+
+export interface RenderedEntry<Data> extends ContentEntry<Data> {
+	rendered?: { html: string };
+}
+
+export interface LoadedContent {
+	learn: RenderedEntry<LearnData>[];
+	glossary: RenderedEntry<GlossaryData>[];
+	facts: ContentEntry<FactsData>[];
+	pointers: ContentEntry<GlossaryPointerData>[];
+}
+
+let loaded: Promise<LoadedContent> | undefined;
+
+export function loadContent(): Promise<LoadedContent> {
+	loaded ??= (async () => ({
+		learn: (await getCollection("learn")) as RenderedEntry<LearnData>[],
+		glossary: (await getCollection("glossary")) as RenderedEntry<GlossaryData>[],
+		facts: (await getCollection("facts")) as ContentEntry<FactsData>[],
+		pointers: (await getCollection("glossary-pointers")) as ContentEntry<GlossaryPointerData>[],
+	}))();
+	return loaded;
+}
+
+const reports = new Map<string, Promise<ContentReport>>();
+
+/** The checked report of one scope at the build's clock; computed once per scope and clock. */
+export function contentReport(scope: "real" | "fixture", now: Date): Promise<ContentReport> {
+	const cacheKey = `${scope}@${now.getTime()}`;
+	let report = reports.get(cacheKey);
+	if (!report) {
+		report = loadContent().then((content) => buildContentReport({ ...content, values: VALUE_SOURCE, now, scope }));
+		reports.set(cacheKey, report);
+	}
+	return report;
+}
+
+/** Keys of every article and term the collections hold, fixtures included when the switch is on. */
+export async function contentKeys(): Promise<Set<string>> {
+	const content = await loadContent();
+	return new Set([
+		...content.learn.map((entry) => `learn/${entry.id.split("/")[0]}`),
+		...content.glossary.map((entry) => `glossary/${entry.id.split("/")[0]}`),
+	]);
+}
+
+export interface RenderedDocument extends ContentDocument {
+	/** The body as Astro rendered it, before transformHtml(). */
+	html: string;
+}
+
+const EPOCH = new Date(0);
+
+/** Every checked article and term file (both scopes), by `<key>|<locale>`, with its rendered body. */
+export async function contentDocuments(): Promise<Map<string, RenderedDocument>> {
+	const content = await loadContent();
+	const html = new Map<string, string>();
+	for (const entry of [...content.learn, ...content.glossary]) html.set(entry.filePath ?? entry.id, entry.rendered?.html ?? "");
+	const documents = new Map<string, RenderedDocument>();
+	for (const scope of ["real", "fixture"] as const) {
+		for (const document of (await contentReport(scope, EPOCH)).documents) {
+			documents.set(`${document.key}|${document.locale}`, { ...document, html: html.get(document.filePath) ?? "" });
+		}
+	}
+	return documents;
+}

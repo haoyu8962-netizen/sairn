@@ -1,0 +1,15 @@
+{
+	"article.keyPoints": "मुख्य बातें",
+	"article.related": "संबंधित",
+	"catalog.glossary.description": "इन गाइडों में आने वाले शब्दों की छोटी परिभाषाएँ।",
+	"catalog.glossary.inArticle": "{article} में समझाया गया",
+	"catalog.glossary.title": "शब्दावली",
+	"catalog.learn.description": "Hyperliquid परपेचुअल्स, HIP-3 बाज़ारों और टर्मिनल पर आसान भाषा में गाइड।",
+	"catalog.learn.title": "सीखें",
+	"nav.breadcrumb": "ब्रेडक्रंब",
+	"nav.home": "होम",
+	"term.aliases": "इसे {aliases} भी कहते हैं",
+	"trade.button": "टर्मिनल खोलें",
+	"trade.heading": "टर्मिनल में आज़माएँ",
+	"trade.riskLink": "जोखिम प्रकटीकरण"
+}
