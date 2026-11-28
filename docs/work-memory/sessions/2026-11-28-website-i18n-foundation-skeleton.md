@@ -72,6 +72,15 @@
 - `pnpm memory:test`：12 条通过。`pnpm memory:check` 和 `pnpm memory:index` 都以退出码 1 失败：`ENOENT … apps/terminal/public/charting_library/charting_library.js`。这是已知问题：旧记录引用了 Git 忽略的图表库文件，新工作树里没有它，与本记录无关，没有为它改别的文件。本记录的元数据另用脚本核对过：JSON 能解析，`sources` 的 8 个路径都存在，四个必需的标题都在，议题 ID 在 `topics.json` 里，基线提交能解析。`git diff --check` 无输出。
 - **没有做**：交叉评审（Codex 只读评审）没做，推送之前要做；第二步全部内容；约 4,300 页的规模构建（第二步的验收项）。
 
+## 独立核验后的修正（2026-11-28）
+
+另一个会话对照工作包文档核验了骨架提交，改了三处，另起一个提交：
+
+- `ledgerTypeOfKey("markets/deployers")` 原来返回 `market`：共用契约第 2 节的部署方对比页编号就是 `markets/deployers`，按原来的代码 D 声明它会被注册接口拒绝（「the key belongs to a ledger type」），台账却接受这个编号的记录。现在 `markets/category`、`markets/deployers` 不算有台账的编号，两边各加了测试。
+- 契约第 3 节「已经发布过的市场页所在的批次被关掉，构建失败」：提供者不读台账，只有注册接口能发现，原来静默记成 `suppressed`。现在有 `publishedAt`、没撤下的市场页报 `batch-closed` 时抛错，已撤下的照旧记 `withdrawn`。
+- `tests/built/site.test.mjs` 和 `tests/publication-registry.test.mjs` 原来用 `loadProviders()` 加载整个提供者目录：C、D 的提供者一旦导入 `astro:content`，node 加载不了，两份测试在顶层就失败；注册测试还钉死了目录里只有三个文件。现在两份测试按名字导入 B 的提供者，接口说明写明了 `loadProviders()` 的限制。
+- 重跑：`test` 145 通过；`build` 成功；`test:dist` 第一次 94 通过 1 失败（`tabs-browser.test.mjs` 的 G-06 浏览器用例 30 秒超时，和本次改动无关），再跑两次都是 95 通过；`pnpm test:brand` 通过。基线和改动后各自重复构建时，`_astro/` 里内容相同的图标（`SKHX`/`SKHY`、`CL`/`BRENTOIL`）取名不固定，基线自己两次构建之间也会不同，是现有行为；成对构建里有一次 70 个文件全部相同。
+
 ## 后续与替代关系
 
 - 第二步：路由、布局、站点地图（去掉 `@astrojs/sitemap`）、发布清单和对象清单（写在 `build-steps` 之后）、`common` 词典的九种译文、页头页脚、语言切换器、语言首页模板、字体回退、从左到右隔离显示的小组件、`terminalUrl` 的语言参数、404 的语言首页链接、规模构建。

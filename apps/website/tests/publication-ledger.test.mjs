@@ -44,7 +44,7 @@ test("keys map to their ledger type, and other keys have no ledger", () => {
 	assert.equal(ledgerTypeOfKey("learn/a-b"), "learn");
 	assert.equal(ledgerTypeOfKey("glossary/funding-rate"), "glossary");
 	assert.equal(ledgerTypeOfKey("markets/xyz-tsm"), "market");
-	for (const key of ["home", "learn", "markets", "markets/category/stocks", "learn/A", "learn/a_b", "terms"]) {
+	for (const key of ["home", "learn", "markets", "markets/category/stocks", "markets/deployers", "markets/category", "learn/A", "learn/a_b", "terms"]) {
 		assert.equal(ledgerTypeOfKey(key), null, key);
 	}
 });
@@ -53,6 +53,7 @@ test("malformed ledgers fail with the page, the locale and the problem", () => {
 	const cases = [
 		[[], /top level must be an object/],
 		[{ terms: { en: article } }, /terms: not a learn\/, glossary\/ or markets\/ page key/],
+		[{ "markets/deployers": { en: market } }, /markets\/deployers: not a learn\/, glossary\/ or markets\/ page key/],
 		[{ "learn/x": {} }, /learn\/x: must map at least one locale/],
 		[{ "learn/x": { pt: article } }, /unknown locale "pt"/],
 		[{ "learn/x": { en: { ...article, publishedAt: "2026-12-03" } } }, /learn\/x en: publishedAt must be a UTC timestamp/],

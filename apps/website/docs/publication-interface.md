@@ -105,6 +105,7 @@ function resolvePublication(input: {
 | 条件（按先后） | 状态 | 原因代号 |
 |---|---|---|
 | 台账记了 `withdrawn` | `withdrawn` | `withdrawn` |
+| 市场页有 `publishedAt`，提供者报 `batch-closed` | 构建失败（批次只能开放，不能关闭；要下线走撤下清单） | — |
 | 有 `migratedTo`、没有台账 | `ineligible` | 提供者报的原因 |
 | 有 `migratedTo`、有台账、新合约的页面在这种语言里「本批将生成」 | `notice`（不收录，不参与互指） | — |
 | 有 `migratedTo`、有台账、新合约的页面不生成 | `suppressed` | `migration-target-unavailable` |
@@ -158,7 +159,7 @@ export async function getStaticPaths() {
 | `discoverProviders()` | `() => PageProvider[]` |
 | `fixturesEnabled(env?)` | `(env?) => boolean`，只有 `WEBSITE_FIXTURES=1` 为真 |
 
-node 脚本和测试不能用 `import.meta.glob`，用 `tests/publication-providers.mjs` 的 `loadProviders()`（读同一个目录、同样的顺序），再调 `resolvePublication()`。用了 `astro:content` 的提供者只能在构建里跑，所以 C、D 的提供者测试如果要在 node 里跑，就把判断资格的部分写成不依赖 `astro:*` 的纯函数，单独测。
+node 脚本和测试不能用 `import.meta.glob`。`tests/publication-providers.mjs` 的 `loadProviders()` 读同一个目录、同样的顺序，但只在目录里每个提供者都不导入 `astro:*` 时能用：node 加载不了 `astro:content` 这类模块，有一个这样的提供者它就抛错。所以测试按名字导入自己要用的提供者（B 的测试和 `tests/built/site.test.mjs` 都这样做），不加载整个目录；C、D 的提供者测试如果要在 node 里跑，就把判断资格的部分写成不依赖 `astro:*` 的纯函数，单独测。
 
 ### 2.3 现有页面的提供者
 
@@ -180,6 +181,7 @@ node 脚本和测试不能用 `import.meta.glob`，用 `tests/publication-provid
 ```ts
 interface DerivedDeclaration {
   key: string;                       // 页面编号，不能是 learn/、glossary/、markets/ 加 slug 这种有台账的形式
+                                     // （markets/category、markets/deployers 是保留字，不算市场页，可以声明）
   path: string;                      // 英语网址，接口按语言加前缀
   title: string;
   locales?: readonly LocaleCode[];   // 默认十种语言都可能有
@@ -247,7 +249,7 @@ interface LedgerRecord {
 }
 ```
 
-校验：编号只能是 `learn/`、`glossary/`、`markets/` 加 slug；语言在语言表里；时刻写成 `2026-12-03T06:04:11Z`；文章和术语有 `revision`（从 1 起的整数）和小写十六进制的 `valuesHash`，`revisionAt` 只在英语记录上；市场页有 `factsHash`，没有 `revision`；不认识的字段报错；没有 `publishedAt` 的只能是市场页、而且只有 `withdrawn` 一个字段；`provisional: true` 只在预检开关打开时接受。`site.ts` 读的是打包进构建的同一个文件。
+校验：编号只能是 `learn/`、`glossary/`、`markets/` 加 slug（`markets/category`、`markets/deployers` 是派生页面，不能有台账）；语言在语言表里；时刻写成 `2026-12-03T06:04:11Z`；文章和术语有 `revision`（从 1 起的整数）和小写十六进制的 `valuesHash`，`revisionAt` 只在英语记录上；市场页有 `factsHash`，没有 `revision`；不认识的字段报错；没有 `publishedAt` 的只能是市场页、而且只有 `withdrawn` 一个字段；`provisional: true` 只在预检开关打开时接受。`site.ts` 读的是打包进构建的同一个文件。
 
 ## 4 取数标记登记模块、功能主张登记表
 

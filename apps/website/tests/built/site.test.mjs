@@ -12,8 +12,8 @@ import { APP_HOST, BRAND_NAME, SITE_URL, THEME_COLOR } from "../../src/config/br
 import { formatUtcTimestamp, RISK_SENTENCE } from "../../src/config/copy.ts";
 import { getDeployers, getFeaturedMarkets, getPreIpoRows } from "../../src/lib/markets/structure.ts";
 import { distFile } from "../../src/lib/publication/paths.ts";
+import { provider as existingProvider } from "../../src/lib/publication/providers/existing.ts";
 import { resolvePublication } from "../../src/lib/publication/registry.ts";
-import { loadProviders } from "../publication-providers.mjs";
 import {
 	byName,
 	closest,
@@ -38,8 +38,9 @@ const PAGES = FILES.filter((file) => file.endsWith(".html"));
 const LEGAL_PAGES = new Set(["terms/index.html", "privacy/index.html", "risk/index.html", "support/index.html"]);
 // The English-only assertions below (utm_campaign en_home, the English risk sentence) hold for the pages that existed
 // before the multilingual work: the registry's existing pages, /blog/ with its subtree. Fixture and new pages are not
-// in it; their assertions belong to work package F (shared contract §10).
-const EXISTING = (await resolvePublication({ providers: await loadProviders(), ledger: {}, mode: "build" }))
+// in it; their assertions belong to work package F (shared contract §10). Only the existing-page provider is loaded:
+// C's and D's providers may import astro:* modules, which node cannot load.
+const EXISTING = (await resolvePublication({ providers: [existingProvider], ledger: {}, mode: "build" }))
 	.generatedPages()
 	.filter((page) => page.type === "existing");
 const isExistingPage = (file) =>

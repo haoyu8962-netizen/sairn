@@ -111,6 +111,11 @@ function resolvePages(
 			resolved.set(id(page.key, page.locale), fromProvided(page, "withdrawn", "withdrawn", false, record));
 			continue;
 		}
+		// §3: batches only open. A published market whose batch is closed again fails the build; take it down through
+		// the withdrawal list instead.
+		if (page.ineligibleReason === "batch-closed" && record?.publishedAt !== undefined) {
+			throw new Error(`page registry: ${page.key} ${page.locale} was published, but its batch is closed for ${page.locale}`);
+		}
 		if (page.migratedTo) {
 			resolved.set(id(page.key, page.locale), resolveMigrated(page, record, resolved, willGenerate));
 			continue;

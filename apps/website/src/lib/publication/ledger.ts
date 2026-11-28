@@ -28,8 +28,12 @@ const FIELDS: Record<LedgerPageType, readonly string[]> = {
 	market: ["publishedAt", "factsHash", "modifiedAt", "withdrawn", "provisional"],
 };
 
+/** `markets/category` and `markets/deployers` are derived pages (§2), not market slugs. Mirrors RESERVED_MARKET_SLUGS. */
+const RESERVED_MARKET_KEYS: readonly string[] = ["markets/category", "markets/deployers"];
+
 /** The ledger type of a page key, or `null` when pages with this key have no ledger. */
 export function ledgerTypeOfKey(key: string): LedgerPageType | null {
+	if (RESERVED_MARKET_KEYS.includes(key)) return null;
 	for (const [type, pattern] of Object.entries(KEY_PATTERNS) as [LedgerPageType, RegExp][]) {
 		if (pattern.test(key)) return type;
 	}

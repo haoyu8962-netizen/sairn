@@ -5,12 +5,16 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { basename } from "node:path";
 import test from "node:test";
-import { FIXTURE_LEDGER } from "../src/lib/publication/providers/fixtures.ts";
+import { provider as existingProvider } from "../src/lib/publication/providers/existing.ts";
+import { FIXTURE_LEDGER, provider as fixtureProvider } from "../src/lib/publication/providers/fixtures.ts";
+import { provider as homeProvider } from "../src/lib/publication/providers/home.ts";
 import { distFile, marketSlug } from "../src/lib/publication/paths.ts";
 import { resolvePublication } from "../src/lib/publication/registry.ts";
-import { loadProviders, providerFiles } from "./publication-providers.mjs";
+import { providerFiles } from "./publication-providers.mjs";
 
-const PROVIDERS = await loadProviders();
+// Work package B's own providers, imported by name: C's and D's providers may import astro:* modules, which node
+// cannot load, and their pages would change the expectations below.
+const PROVIDERS = [existingProvider, fixtureProvider, homeProvider];
 const resolve = (mode, options = {}) =>
 	resolvePublication({ providers: options.providers ?? PROVIDERS, ledger: options.ledger ?? {}, mode, fixtures: options.fixtures ?? true });
 const PLAN = await resolve("plan");
@@ -22,9 +26,9 @@ const statusOf = (publication, key, locale) => {
 	return page ? [page.status, page.reason] : undefined;
 };
 
-test("every file under providers/ exports a provider with a unique id; site.ts discovers the same directory", () => {
+test("B's providers sit in the providers/ directory with unique ids; site.ts discovers that directory", () => {
 	const files = providerFiles().map((file) => basename(file));
-	assert.deepEqual(files, ["existing.ts", "fixtures.ts", "home.ts"]);
+	for (const file of ["existing.ts", "fixtures.ts", "home.ts"]) assert.ok(files.includes(file), file);
 	assert.equal(new Set(PROVIDERS.map((provider) => provider.id)).size, PROVIDERS.length);
 	assert.deepEqual(PROVIDERS.filter((provider) => provider.fixture).map((provider) => provider.id), ["fixtures"]);
 	const site = readFileSync(new URL("../src/lib/publication/site.ts", import.meta.url), "utf8");
@@ -388,6 +392,37 @@ test("the registry fails the build on invalid pages and declarations", async () 
 	await rejects([], /only fixture providers may carry a ledger/, {
 		providers: [{ id: "real", ledger: { "learn/x": {} } }],
 	});
+});
+
+test("a published market whose batch is closed again fails the build; a withdrawn one does not", async () => {
+	const closed = marketPage({ eligible: false, ineligibleReason: "batch-closed", fingerprint: null });
+	const record = { publishedAt: "2026-11-20T06:00:00Z", factsHash: "ab", modifiedAt: null };
+	await rejects([closed], /was published, but its batch is closed/, { ledger: { "markets/xyz-tsm": { en: record } } });
+	const withdrawn = await resolvePublication({
+		providers: [{ id: "check", pages: () => [closed] }],
+		ledger: { "markets/xyz-tsm": { en: { ...record, withdrawn: "2026-11-25T06:00:00Z" } } },
+		mode: "build",
+	});
+	assert.deepEqual(statusOf(withdrawn, "markets/xyz-tsm", "en"), ["withdrawn", "withdrawn"]);
+});
+
+test("D can declare the deployer comparison page markets/deployers and the category pages", async () => {
+	const publication = await resolvePublication({
+		providers: [
+			{
+				id: "check",
+				pages: () => [marketPage()],
+				derived: () => [
+					{ key: "markets/deployers", path: "/markets/deployers/", title: "Deployers", includes: (p) => p.type === "market" },
+					{ key: "markets/category/stocks", path: "/markets/category/stocks/", title: "Stocks", includes: (p) => p.type === "market" },
+				],
+			},
+		],
+		ledger: { "markets/xyz-tsm": { en: { publishedAt: "2026-11-20T06:00:00Z", factsHash: "ab", modifiedAt: null } } },
+		mode: "build",
+	});
+	assert.deepEqual(publication.generatedLocales("markets/deployers"), ["en"]);
+	assert.deepEqual(publication.generatedLocales("markets/category/stocks"), ["en"]);
 });
 
 test("a fixture ledger may not shadow a real ledger record", async () => {
