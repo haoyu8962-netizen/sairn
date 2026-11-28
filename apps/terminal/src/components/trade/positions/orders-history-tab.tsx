@@ -301,7 +301,7 @@ function OrdersHistoryTabContent({ address, toolbarTarget }: OrdersHistoryTabCon
 					<ScrollArea className="h-full w-full">
 						<Table
 							containerClassName="overflow-visible"
-							className="table-fixed min-w-[72.5rem] w-full font-market-close tabular-nums"
+							className="table-fixed min-w-[1160px] w-full font-market-close tabular-nums"
 						>
 							<colgroup>
 								<col className="w-[164px]" />

@@ -219,18 +219,103 @@ async function openView(page: Page, width: number, view: View) {
 	return root;
 }
 
+/**
+ * Columns widened from measurements (docs/layout-integrity.md, 2026-11-28), by view and column index. Each must
+ * stay at least MIN_COLUMN_SLACK wider than its widest content (text and buttons plus the cell's padding) in
+ * every language, so a slightly longer value or another font does not put the overflow back.
+ */
+const MEASURED_COLUMNS: Partial<Record<string, readonly number[]>> = {
+	positions: [10],
+	"orders-history": [0, 2, 3, 5, 6],
+};
+const MIN_COLUMN_SLACK = 8;
+
+function columnSlack({ root, columns }: { root: string; columns: readonly number[] }) {
+	const container = document.querySelector(root);
+	const table = [...(container?.querySelectorAll("table") ?? [])].filter((entry) => entry.getBoundingClientRect().width > 0).at(-1);
+	if (!table) throw new Error(`No visible table under ${root}`);
+	const rows = [...table.querySelectorAll("tr")];
+	const isHiddenText = (node: Node, cell: Element) => {
+		for (let element = node.parentElement; element && element !== cell; element = element.parentElement) {
+			const style = getComputedStyle(element);
+			if (style.display === "none" || style.visibility === "hidden") return true;
+			if (style.position === "absolute" && element.getBoundingClientRect().width <= 1) return true;
+		}
+		return false;
+	};
+	return columns.map((index) => {
+		const header = rows[0]?.children[index];
+		const result = { label: header?.textContent?.trim() ?? `column ${index}`, width: header?.getBoundingClientRect().width ?? 0, required: 0, widest: "" };
+		for (const row of rows) {
+			const cell = row.children[index];
+			if (!cell) continue;
+			const boxes: DOMRect[] = [];
+			const walker = document.createTreeWalker(cell, NodeFilter.SHOW_TEXT);
+			for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+				if (!node.textContent?.trim() || isHiddenText(node, cell)) continue;
+				const range = document.createRange();
+				range.selectNodeContents(node);
+				boxes.push(...[...range.getClientRects()].filter((box) => box.width > 0 && box.height > 0));
+			}
+			for (const control of cell.querySelectorAll("button, a, svg, img")) {
+				if (getComputedStyle(control).position === "absolute") continue;
+				const box = control.getBoundingClientRect();
+				if (box.width > 0 && box.height > 0) boxes.push(box);
+			}
+			if (boxes.length === 0) continue;
+			const style = getComputedStyle(cell);
+			const required =
+				Math.max(...boxes.map((box) => box.right)) -
+				Math.min(...boxes.map((box) => box.left)) +
+				Number.parseFloat(style.paddingLeft) +
+				Number.parseFloat(style.paddingRight);
+			if (required > result.required) {
+				result.required = required;
+				result.widest = cell.textContent?.trim().slice(0, 60) ?? "";
+			}
+		}
+		return result;
+	});
+}
+
+function scrollExtent(root: string) {
+	const container = document.querySelector(root);
+	const table = [...(container?.querySelectorAll("table") ?? [])].filter((entry) => entry.getBoundingClientRect().width > 0).at(-1);
+	const viewport = table?.closest('[data-slot="scroll-area-viewport"]');
+	if (!viewport) throw new Error(`No scroll viewport around the table under ${root}`);
+	return { scrollWidth: viewport.scrollWidth, clientWidth: viewport.clientWidth };
+}
+
 async function readLocale(page: Page, width: number, locale: Locale) {
 	await page.goto(`/account-tables.html?locale=${locale}`);
 	await expect(page.locator("html")).toHaveAttribute("lang", locale);
 	const root = isDesktop(width) ? '[data-panel="accountTable"]' : '[data-panel="mobileAccount"]';
 	const tabs = await page.locator(`${root} [role="tablist"]`).first().innerText();
 	const findings: ViewFinding[] = [];
+	const columnProblems: string[] = [];
 	for (const view of VIEWS) {
 		await openView(page, width, view);
 		for (const finding of await findLayoutIntegrityIssues(page, { root })) findings.push({ ...finding, view: view.name });
 		for (const finding of await findTableCellSpill(page, { root })) findings.push({ ...finding, view: view.name });
+		const columns = isDesktop(width) ? MEASURED_COLUMNS[view.name] : undefined;
+		if (columns) {
+			for (const column of await page.evaluate(columnSlack, { root, columns })) {
+				if (column.width - column.required < MIN_COLUMN_SLACK) {
+					columnProblems.push(
+						`${view.name} «${column.label}» ${column.width.toFixed(1)}px leaves ${(column.width - column.required).toFixed(1)}px beyond «${column.widest}»`,
+					);
+				}
+			}
+		}
+		if (view.name === "orders-history" && isDesktop(width)) {
+			await expect(page.locator(`${root} table:visible`).getByText("0.00012345").first()).toBeVisible();
+			const { scrollWidth, clientWidth } = await page.evaluate(scrollExtent, root);
+			if (width >= 1440 && scrollWidth > clientWidth) {
+				columnProblems.push(`orders-history scrolls sideways at ${width}px (${scrollWidth} > ${clientWidth})`);
+			}
+		}
 	}
-	return { findings, tabs };
+	return { findings, tabs, columnProblems };
 }
 
 function key(finding: ViewFinding) {
@@ -254,32 +339,43 @@ async function attachReport(testInfo: TestInfo, width: number, report: Record<st
 }
 
 /**
- * Each value of a phone position card's PnL row (the amount and the return in brackets) must sit on one line,
- * inside the card and clear of the share button, at the narrow phone widths. The layout-integrity probe does
- * not see a value that wraps inside its own box, so this reads the text's line boxes directly.
+ * A phone position card's PnL row (the amount and the return in brackets) must read as one line at the narrow
+ * phone widths: each value unbroken, both on the same line, inside the card and clear of the 44px share button.
+ * The layout-integrity probe does not see a value that wraps inside its own box, so this reads the line boxes.
+ * Every card must carry exactly one of each marker, and the fixture's longest pair must be among them.
  */
 const PHONE_PNL_WIDTHS = [320, 375, 390] as const;
+const LONGEST_PNL = { amount: "1,371,742.43", ratio: "1,894.7" };
 
-function phonePnlProblems() {
+function phonePnlProblems({ cards: expectedCards, longest }: { cards: number; longest: typeof LONGEST_PNL }) {
 	const problems: string[] = [];
 	const root = document.querySelector('[data-panel="mobileAccount"]');
 	if (!root) return ["missing phone account root"];
 	if (document.documentElement.scrollWidth > document.documentElement.clientWidth) {
 		problems.push(`page scrolls sideways (${document.documentElement.scrollWidth} > ${document.documentElement.clientWidth})`);
 	}
-	const cards = [...root.querySelectorAll("[data-account-card]")].filter((card) => card.querySelector("[data-position-pnl]"));
-	if (cards.length === 0) problems.push("no position card with a PnL value");
+	const cards = [...root.querySelectorAll("[data-account-card]")];
+	if (cards.length !== expectedCards) problems.push(`${cards.length} position cards, expected ${expectedCards}`);
+	let sawLongest = false;
 	cards.forEach((card, index) => {
 		const cardRect = card.getBoundingClientRect();
-		const share = card.querySelector("[data-position-pnl-share]")?.getBoundingClientRect();
-		if (!share) problems.push(`card ${index}: missing share button`);
-		for (const selector of ["[data-position-pnl]", "[data-position-roe]"]) {
-			const element = card.querySelector(selector);
-			if (!element) {
-				problems.push(`card ${index}: missing ${selector}`);
-				continue;
-			}
-			const label = `card ${index} ${selector} «${element.textContent?.trim()}»`;
+		const markers = ["[data-position-pnl]", "[data-position-roe]", "[data-position-pnl-share]"].map((selector) =>
+			card.querySelectorAll(selector),
+		);
+		if (markers.some((found) => found.length !== 1)) {
+			problems.push(`card ${index}: expected one amount, return and share button, found ${markers.map((found) => found.length).join("/")}`);
+			return;
+		}
+		const [amount, ratio, shareButton] = markers.map((found) => found[0] as Element);
+		const share = shareButton.getBoundingClientRect();
+		if (share.width < 44 || share.height < 44) problems.push(`card ${index}: share button ${share.width}×${share.height}px`);
+		if (amount.textContent?.includes(longest.amount) && ratio.textContent?.includes(longest.ratio)) sawLongest = true;
+		const lineTops: number[] = [];
+		let lineHeight = 0;
+		for (const element of [amount, ratio]) {
+			const label = `card ${index} «${element.textContent?.trim()}»`;
+			const isolate = element.querySelector(':scope > bdi[dir="ltr"]');
+			if (!isolate || isolate.textContent !== element.textContent) problems.push(`${label}: not one left-to-right isolate`);
 			const range = document.createRange();
 			range.selectNodeContents(element);
 			const boxes = [...range.getClientRects()].filter((box) => box.width > 0 && box.height > 0);
@@ -288,32 +384,47 @@ function phonePnlProblems() {
 				continue;
 			}
 			const style = getComputedStyle(element);
-			const lineHeight =
+			lineHeight =
 				style.lineHeight === "normal" ? Number.parseFloat(style.fontSize) * 1.2 : Number.parseFloat(style.lineHeight);
 			const tops = boxes.map((box) => box.top);
-			if (Math.max(...tops) - Math.min(...tops) > lineHeight * 0.5) problems.push(`${label}: wraps onto ${new Set(tops.map(Math.round)).size} lines`);
+			if (Math.max(...tops) - Math.min(...tops) > lineHeight * 0.5) {
+				problems.push(`${label}: wraps onto ${new Set(tops.map(Math.round)).size} lines`);
+			}
+			lineTops.push(Math.min(...tops));
 			const left = Math.min(...boxes.map((box) => box.left));
 			const right = Math.max(...boxes.map((box) => box.right));
-			if (left < cardRect.left - 0.5 || right > cardRect.right + 0.5) {
-				problems.push(`${label}: outside the card (${left.toFixed(1)}–${right.toFixed(1)} vs ${cardRect.left.toFixed(1)}–${cardRect.right.toFixed(1)})`);
+			const top = Math.min(...tops);
+			const bottom = Math.max(...boxes.map((box) => box.bottom));
+			if (
+				left < cardRect.left - 0.5 ||
+				right > cardRect.right + 0.5 ||
+				top < cardRect.top - 0.5 ||
+				bottom > cardRect.bottom + 0.5
+			) {
+				problems.push(`${label}: outside the card`);
 			}
-			if (share) {
-				for (const box of boxes) {
-					const overlapsX = box.left < share.right - 0.5 && box.right > share.left + 0.5;
-					const overlapsY = box.top < share.bottom - 0.5 && box.bottom > share.top + 0.5;
-					if (overlapsX && overlapsY) {
-						problems.push(`${label}: overlaps the share button`);
-						break;
-					}
-				}
+			if (
+				boxes.some(
+					(box) =>
+						box.left < share.right - 0.5 &&
+						box.right > share.left + 0.5 &&
+						box.top < share.bottom - 0.5 &&
+						box.bottom > share.top + 0.5,
+				)
+			) {
+				problems.push(`${label}: overlaps the share button`);
 			}
 		}
+		if (lineTops.length === 2 && Math.abs(lineTops[0] - lineTops[1]) > lineHeight * 0.5) {
+			problems.push(`card ${index}: amount and return on different lines`);
+		}
 	});
+	if (!sawLongest) problems.push(`no card shows the longest pair ${longest.amount} / ${longest.ratio}`);
 	return problems;
 }
 
 for (const width of PHONE_PNL_WIDTHS) {
-	test(`keeps each phone position PnL value on one line at ${width}px in every language`, async ({ page }) => {
+	test(`keeps each phone position PnL row on one line at ${width}px in every language`, async ({ page }) => {
 		const outside: string[] = [];
 		await guardNetwork(page, outside);
 		await page.clock.setFixedTime(ACCOUNT_TABLES_NOW);
@@ -322,8 +433,9 @@ for (const width of PHONE_PNL_WIDTHS) {
 			await page.goto(`/account-tables.html?locale=${locale}`);
 			await expect(page.locator("html")).toHaveAttribute("lang", locale);
 			await openView(page, width, VIEWS[0]);
-			await expect(page.locator('[data-panel="mobileAccount"] [data-position-pnl]')).toHaveCount(VIEWS[0].items);
-			expect.soft(await page.evaluate(phonePnlProblems), locale).toEqual([]);
+			expect
+				.soft(await page.evaluate(phonePnlProblems, { cards: VIEWS[0].items, longest: LONGEST_PNL }), locale)
+				.toEqual([]);
 		}
 		expect(outside).toEqual([]);
 	});
@@ -335,13 +447,19 @@ for (const viewport of VIEWPORTS) {
 		await guardNetwork(page, outside);
 		await page.clock.setFixedTime(ACCOUNT_TABLES_NOW);
 		await page.setViewportSize(viewport);
-		const { findings: english, tabs: englishTabs } = await readLocale(page, viewport.width, "en");
+		const {
+			findings: english,
+			tabs: englishTabs,
+			columnProblems: englishColumns,
+		} = await readLocale(page, viewport.width, "en");
 		const englishKeys = new Set(english.map(key));
 		const report: Record<string, unknown> = { en: english };
 		expect.soft(summarize(english), "en").toEqual([...EN_PENDING[viewport.width]].sort());
+		expect.soft(englishColumns, "en measured columns").toEqual([]);
 		for (const locale of LOCALES) {
-			const { findings, tabs } = await readLocale(page, viewport.width, locale);
+			const { findings, tabs, columnProblems } = await readLocale(page, viewport.width, locale);
 			expect.soft(tabs, `${locale} renders its own catalog`).not.toBe(englishTabs);
+			expect.soft(columnProblems, `${locale} measured columns`).toEqual([]);
 			const localeOnly = findings.filter((finding) => !englishKeys.has(key(finding)));
 			const localeKeys = new Set(findings.map(key));
 			report[locale] = {
