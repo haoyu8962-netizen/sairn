@@ -1,0 +1,556 @@
+// The market catalog: the market registry joined with the snapshot, the batch configuration, the migrations and the
+// market Q&A, and everything the market provider and the market templates derive from them: each registered
+// contract's class, blocks, intents, single-page conditions, factsHash and the ProvidedPage it reports per locale;
+// every listed market for the directories; the deployer statistics. Pure: the caller passes every input, so node
+// tests and the fixture overlay build catalogs of their own (site-catalog.ts builds the site's).
+
+import { createHash } from "node:crypto";
+import type { MarketBatch } from "../../config/market-batches.ts";
+import type { MarketMigration } from "../../config/market-migrations.ts";
+import { MAIN_DEX_SOURCE, type MarketRegistryEntry } from "../../config/market-registry.ts";
+import { isLocaleCode, LOCALE_CODES, type LocaleCode, localePath } from "../../i18n/locales.ts";
+import { marketSlug, RESERVED_MARKET_SLUGS } from "../publication/paths.ts";
+import type { IneligibleReason, PageAnswer, ProvidedPage } from "../publication/types.ts";
+import { computeFeeExample, type FeeExample } from "./fee-example.ts";
+import { hip3DeployerFeeScale } from "./fees.ts";
+import { declaredIntents, MARKET_TEMPLATE_INTENTS, type MarketBlockId, type MarketClass } from "./intents.ts";
+import {
+	CATEGORY_CARD_ORDER,
+	type CategoryCard,
+	categoryCardOf,
+	dexOfCoin,
+	findSnapshotMarket,
+	MAIN_DEX,
+	type MarketStructureSnapshot,
+	type SnapshotMarket,
+} from "./rules.ts";
+
+/** Directory slugs of the category pages (shared contract §2), in CATEGORY_CARD_ORDER. */
+export const CATEGORY_SLUGS = ["crypto", "stocks", "indices", "commodities", "fx", "pre-ipo", "rates"] as const;
+export type CategorySlug = (typeof CATEGORY_SLUGS)[number];
+
+export function categorySlugOf(card: CategoryCard): CategorySlug {
+	return card === "preipo" ? "pre-ipo" : card;
+}
+
+export function categoryCardOfSlug(slug: CategorySlug): CategoryCard {
+	return slug === "pre-ipo" ? "preipo" : slug;
+}
+
+/** One file of the market-qa collection (shared contract §5). */
+export interface MarketQaItem {
+	group: string;
+	anchor: string;
+	q: string;
+	a: string;
+}
+
+export interface MarketQaFile {
+	market: string;
+	locale: LocaleCode;
+	revision: number;
+	translatedFrom?: number;
+	rules: readonly string[];
+	claims: readonly string[];
+	items: readonly MarketQaItem[];
+}
+
+export type MarketQaLookup = (coin: string, locale: LocaleCode) => MarketQaFile | null;
+
+export interface CatalogInput {
+	snapshot: MarketStructureSnapshot;
+	registry: readonly MarketRegistryEntry[];
+	batches: readonly MarketBatch[];
+	migrations: readonly MarketMigration[];
+	/** The market-qa file of a coin in a locale; until the collection exists every lookup is null. */
+	qa: MarketQaLookup;
+	/** Deployer documentation link (apps/terminal/src/config/hip3-deployers.ts). */
+	docsUrlFor: (dex: string) => string | undefined;
+	/** Contracts that fail the build when they leave the snapshot or stop being preipo: featured and configured Pre-IPO. */
+	knownPreIpoCoins: readonly string[];
+	builderFeeTenthsBps?: number | string;
+}
+
+export interface MarketBlocks {
+	/** R1: the deployer's full name and the statement that the brand does not review the market. */
+	deployer: boolean;
+	/** R2: not shares, no ownership. */
+	notShares: boolean;
+	/** R2: not an IPO allocation, cash-settled. */
+	notIpo: boolean;
+	/** R4: the deployer prices the contract while the reference market is closed. */
+	closedPricing: boolean;
+	/** Unit and settlement as the registry has them. */
+	terms: boolean;
+	fees: boolean;
+	qa: boolean;
+}
+
+export interface DeployerInfo {
+	dex: string;
+	fullName: string;
+	docsUrl: string | null;
+}
+
+export interface CatalogMarket {
+	entry: MarketRegistryEntry;
+	order: number;
+	slug: string;
+	key: string;
+	listing: SnapshotMarket | null;
+	/** Null on the main dex. */
+	deployer: DeployerInfo | null;
+	marketClass: MarketClass | null;
+	categorySlug: CategorySlug | null;
+	/** Problems with the name, referent or source (condition 1). */
+	registrationProblems: string[];
+	/** Missing fact-table fields (condition 2). */
+	missingFacts: string[];
+	/** Fee parameters, margin mode, unit and settlement: what a page has besides its name and volume. */
+	signature: string | null;
+	/** Earlier registered market with the same signature, when there is one (condition 3 without Q&A). */
+	sameAs: string | null;
+	migratedTo: string | null;
+	feeExample: FeeExample | null;
+}
+
+export interface LocaleEligibility {
+	eligible: boolean;
+	reason: IneligibleReason | null;
+	batchOpen: boolean;
+	qa: MarketQaFile | null;
+}
+
+export interface ListedMarket {
+	coin: string;
+	dex: string;
+	/** Registry name, else the snapshot's displayName, else the coin without its dex prefix. */
+	name: string;
+	deployer: DeployerInfo | null;
+	category: string | null;
+	categorySlug: CategorySlug | null;
+	onlyIsolated: boolean;
+	growthMode: boolean;
+	deployerFeeScale: string | null;
+	szDecimals: number;
+	dayNtlVlm: string;
+	/** The market page key when the contract is registered, else null. */
+	key: string | null;
+}
+
+export interface DeployerStats extends DeployerInfo {
+	markets: number;
+	onlyIsolated: number;
+	growthModeOn: number;
+	/** Distinct deployerFeeScale values (null shown as "none") with their counts, in first-seen order. */
+	feeScales: { scale: string | null; multiplier: string; count: number }[];
+}
+
+export interface MarketCatalog {
+	fetchedAt: string;
+	markets: readonly CatalogMarket[];
+	byKey: ReadonlyMap<string, CatalogMarket>;
+	byCoin: ReadonlyMap<string, CatalogMarket>;
+	listed: readonly ListedMarket[];
+	deployers: readonly DeployerStats[];
+	eligibility(coin: string, locale: LocaleCode, now: Date): LocaleEligibility;
+	blocks(coin: string, locale: LocaleCode): MarketBlocks;
+	answers(coin: string, locale: LocaleCode, blocks?: MarketBlocks): PageAnswer[];
+	factsHash(coin: string, locale: LocaleCode): string | null;
+	/** The Q&A items a page renders in a locale, or null when the locale has no Q&A file with items. */
+	qaItems(coin: string, locale: LocaleCode): readonly MarketQaItem[] | null;
+	migrationOf(coin: string): MarketMigration | null;
+	pages(now: Date, title: (market: CatalogMarket, locale: LocaleCode) => string): ProvidedPage[];
+}
+
+const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/;
+
+function isIsoDate(value: string): boolean {
+	if (!ISO_DATE.test(value)) return false;
+	const date = new Date(`${value}T00:00:00Z`);
+	return !Number.isNaN(date.getTime()) && date.toISOString().startsWith(value);
+}
+
+export function marketClassOf(dex: string, category: string | null): MarketClass {
+	if (dex === MAIN_DEX) return "main-crypto";
+	if (category === "stocks") return "stocks";
+	if (category === "preipo") return "preipo";
+	if (category === "indices" || category === "commodities" || category === "fx") return "index-commodity-fx";
+	return "other";
+}
+
+/** Throws on a registry, batch or migration configuration that cannot be built (slugs, duplicates, dates). */
+export function findCatalogConfigProblems(input: Pick<CatalogInput, "registry" | "batches" | "migrations">): string[] {
+	const problems: string[] = [];
+	const coins = new Set<string>();
+	const slugs = new Map<string, string>();
+	const batchIds = new Set<number>();
+	for (const batch of input.batches) {
+		if (!Number.isInteger(batch.batch) || batch.batch < 1) problems.push(`batch ${batch.batch} must be an integer from 1`);
+		if (batchIds.has(batch.batch)) problems.push(`batch ${batch.batch} is configured twice`);
+		batchIds.add(batch.batch);
+		for (const opening of batch.openings) {
+			if (!isIsoDate(opening.on)) problems.push(`batch ${batch.batch}: opening date ${opening.on} must be YYYY-MM-DD`);
+			if (opening.basis.trim() === "") problems.push(`batch ${batch.batch}: an opening needs its basis`);
+			if (opening.locales.length === 0) problems.push(`batch ${batch.batch}: an opening needs its locales`);
+			for (const locale of opening.locales) {
+				if (!isLocaleCode(locale)) problems.push(`batch ${batch.batch}: unknown locale ${locale}`);
+			}
+		}
+	}
+	for (const entry of input.registry) {
+		if (coins.has(entry.coin)) problems.push(`market registry lists ${entry.coin} twice`);
+		coins.add(entry.coin);
+		let slug: string;
+		try {
+			slug = marketSlug(entry.coin);
+		} catch (error) {
+			problems.push(String((error as Error).message));
+			continue;
+		}
+		if (RESERVED_MARKET_SLUGS.includes(slug)) problems.push(`${entry.coin}: slug ${slug} is reserved`);
+		const previous = slugs.get(slug);
+		if (previous && previous !== entry.coin) problems.push(`${previous} and ${entry.coin} share the slug ${slug}`);
+		slugs.set(slug, entry.coin);
+		if (!batchIds.has(entry.batch)) problems.push(`${entry.coin}: batch ${entry.batch} is not configured`);
+		if (!isIsoDate(entry.readOn)) problems.push(`${entry.coin}: readOn ${entry.readOn} must be YYYY-MM-DD`);
+		if (entry.termsReadOn !== undefined && !isIsoDate(entry.termsReadOn)) {
+			problems.push(`${entry.coin}: termsReadOn ${entry.termsReadOn} must be YYYY-MM-DD`);
+		}
+		if ((entry.unit || entry.settlement) && !entry.sourceUrl && !entry.termsSourceUrls?.length) {
+			problems.push(`${entry.coin}: unit and settlement need a source`);
+		}
+		for (const [locale] of Object.entries(entry.localNames ?? {})) {
+			if (!isLocaleCode(locale)) problems.push(`${entry.coin}: local name for unknown locale ${locale}`);
+		}
+	}
+	const migrated = new Set<string>();
+	for (const migration of input.migrations) {
+		const where = `migration ${migration.from} → ${migration.to}`;
+		if (!coins.has(migration.from)) problems.push(`${where}: ${migration.from} is not in the market registry`);
+		if (!coins.has(migration.to)) problems.push(`${where}: ${migration.to} is not in the market registry`);
+		if (migration.from === migration.to) problems.push(`${where}: a contract cannot migrate to itself`);
+		if (migrated.has(migration.from)) problems.push(`${where}: ${migration.from} migrates twice`);
+		migrated.add(migration.from);
+		if (!isIsoDate(migration.on)) problems.push(`${where}: on ${migration.on} must be YYYY-MM-DD`);
+		if (!isIsoDate(migration.readOn)) problems.push(`${where}: readOn ${migration.readOn} must be YYYY-MM-DD`);
+		if (!/^https:\/\//.test(migration.sourceUrl)) problems.push(`${where}: sourceUrl must be an https URL`);
+	}
+	for (const migration of input.migrations) {
+		if (migrated.has(migration.to)) problems.push(`migration ${migration.from} → ${migration.to}: ${migration.to} migrates again`);
+	}
+	return problems;
+}
+
+/** Condition 1: the name and the referent are registered with a source (shared contract §11). */
+function registrationProblemsOf(entry: MarketRegistryEntry): string[] {
+	const problems: string[] = [];
+	if (entry.name.trim() === "") problems.push("name");
+	if (entry.referent.trim() === "") problems.push("referent");
+	const mainDex = dexOfCoin(entry.coin) === MAIN_DEX;
+	const sourced = /^https:\/\/\S+$/.test(entry.sourceUrl) || (mainDex && entry.sourceUrl === MAIN_DEX_SOURCE);
+	if (!sourced) problems.push("sourceUrl");
+	return problems;
+}
+
+/** Condition 2: the fact table's required fields, and for Pre-IPO the unit and the settlement (R3). */
+function missingFactsOf(
+	entry: MarketRegistryEntry,
+	listing: SnapshotMarket,
+	deployer: DeployerInfo | null,
+	marketClass: MarketClass,
+): string[] {
+	const missing: string[] = [];
+	const hip3 = dexOfCoin(entry.coin) !== MAIN_DEX;
+	if (hip3 && (!deployer || deployer.fullName.trim() === "")) missing.push("deployer");
+	if (hip3 && listing.category === null) missing.push("category");
+	if (!Number.isInteger(listing.szDecimals) || listing.szDecimals < 0) missing.push("szDecimals");
+	if (typeof listing.onlyIsolated !== "boolean") missing.push("onlyIsolated");
+	if (!/^\d+$/.test(listing.dayNtlVlm)) missing.push("dayNtlVlm");
+	if (marketClass === "preipo") {
+		if (!entry.unit) missing.push("unit");
+		if (!entry.settlement) missing.push("settlement");
+	}
+	return missing;
+}
+
+/**
+ * What a page shows besides its name, referent and volume (condition 3): the deployer and the category it is filed
+ * under, which decide its blocks, and its fee parameters, margin mode, unit and settlement. Two registered markets
+ * with the same signature differ only in name and volume; the later one needs Q&A of its own for a page.
+ */
+export function marketSignature(entry: MarketRegistryEntry, listing: SnapshotMarket): string {
+	const dex = dexOfCoin(entry.coin);
+	const hip3 = dex !== MAIN_DEX;
+	return JSON.stringify({
+		dex,
+		category: listing.category,
+		growthMode: hip3 && listing.growthMode,
+		deployerFactor: hip3 ? hip3DeployerFeeScale(listing.deployerFeeScale).toFixed() : "1",
+		onlyIsolated: listing.onlyIsolated,
+		unit: entry.unit ?? null,
+		settlement: entry.settlement ?? null,
+	});
+}
+
+function batchOpenFor(batches: readonly MarketBatch[], batch: number, locale: LocaleCode, now: Date): boolean {
+	const today = now.toISOString().slice(0, 10);
+	const config = batches.find((entry) => entry.batch === batch);
+	return config?.openings.some((opening) => opening.locales.includes(locale) && opening.on <= today) ?? false;
+}
+
+function displayName(coin: string, listing: SnapshotMarket, registered: MarketRegistryEntry | undefined): string {
+	if (registered) return registered.name;
+	if (listing.displayName) return listing.displayName;
+	const dex = dexOfCoin(coin);
+	return dex === MAIN_DEX ? coin : coin.slice(dex.length + 1);
+}
+
+function sha256(text: string): string {
+	return createHash("sha256").update(text, "utf8").digest("hex");
+}
+
+export function buildMarketCatalog(input: CatalogInput): MarketCatalog {
+	const configProblems = findCatalogConfigProblems(input);
+	if (configProblems.length > 0) throw new Error(`Market registry check failed:\n  - ${configProblems.join("\n  - ")}`);
+
+	const deployerOf = (dex: string): DeployerInfo | null => {
+		if (dex === MAIN_DEX) return null;
+		const snapshotDex = input.snapshot.dexes.find((entry) => entry.dex === dex);
+		if (!snapshotDex?.fullName) return null;
+		return { dex, fullName: snapshotDex.fullName, docsUrl: input.docsUrlFor(dex) ?? null };
+	};
+
+	const preIpoProblems: string[] = [];
+	for (const coin of input.knownPreIpoCoins) {
+		const found = findSnapshotMarket(input.snapshot, coin);
+		if (!found) preIpoProblems.push(`Pre-IPO market ${coin} left the snapshot; update the configuration in a reviewed commit`);
+		else if (found.market.category !== "preipo") {
+			preIpoProblems.push(`Pre-IPO market ${coin} is now "${found.market.category}"; update the configuration in a reviewed commit`);
+		}
+	}
+	if (preIpoProblems.length > 0) throw new Error(`Market registry check failed:\n  - ${preIpoProblems.join("\n  - ")}`);
+
+	const migrationTarget = new Map(input.migrations.map((migration) => [migration.from, `markets/${marketSlug(migration.to)}`]));
+	const ordered = input.registry
+		.map((entry, index) => ({ entry, index }))
+		.sort((a, b) => a.entry.batch - b.entry.batch || a.index - b.index);
+
+	const markets: CatalogMarket[] = [];
+	const seenSignatures = new Map<string, string>();
+	for (const [order, { entry }] of ordered.entries()) {
+		const slug = marketSlug(entry.coin);
+		const dex = dexOfCoin(entry.coin);
+		const listing = findSnapshotMarket(input.snapshot, entry.coin)?.market ?? null;
+		const deployer = deployerOf(dex);
+		const marketClass = listing ? marketClassOf(dex, listing.category) : null;
+		const card = listing ? categoryCardOf(dex, listing.category) : undefined;
+		const registrationProblems = registrationProblemsOf(entry);
+		const missingFacts = listing && marketClass ? missingFactsOf(entry, listing, deployer, marketClass) : [];
+		const signature = listing ? marketSignature(entry, listing) : null;
+		let sameAs: string | null = null;
+		if (signature && registrationProblems.length === 0 && missingFacts.length === 0) {
+			sameAs = seenSignatures.get(signature) ?? null;
+			if (!sameAs) seenSignatures.set(signature, entry.coin);
+		}
+		markets.push({
+			entry,
+			order,
+			slug,
+			key: `markets/${slug}`,
+			listing,
+			deployer,
+			marketClass,
+			categorySlug: card ? categorySlugOf(card) : null,
+			registrationProblems,
+			missingFacts,
+			signature,
+			sameAs,
+			migratedTo: migrationTarget.get(entry.coin) ?? null,
+			feeExample: listing
+				? computeFeeExample(
+						{ hip3: dex !== MAIN_DEX, growthMode: listing.growthMode, deployerFeeScale: listing.deployerFeeScale },
+						{ builderFeeTenthsBps: input.builderFeeTenthsBps },
+					)
+				: null,
+		});
+	}
+	const byCoin = new Map(markets.map((market) => [market.entry.coin, market]));
+	const byKey = new Map(markets.map((market) => [market.key, market]));
+
+	const require = (coin: string): CatalogMarket => {
+		const market = byCoin.get(coin);
+		if (!market) throw new Error(`${coin} is not in the market registry`);
+		return market;
+	};
+
+	const qaOf = (coin: string, locale: LocaleCode): MarketQaFile | null => {
+		const file = input.qa(coin, locale);
+		return file && file.items.length > 0 ? file : null;
+	};
+
+	const eligibility = (coin: string, locale: LocaleCode, now: Date): LocaleEligibility => {
+		const market = require(coin);
+		const batchOpen = batchOpenFor(input.batches, market.entry.batch, locale, now);
+		const qa = qaOf(coin, locale);
+		const ineligible = (reason: IneligibleReason): LocaleEligibility => ({ eligible: false, reason, batchOpen, qa });
+		if (!market.listing) return ineligible("market-missing");
+		if (market.registrationProblems.length > 0 || market.missingFacts.length > 0) return ineligible("market-ineligible");
+		if (market.sameAs && !qa) return ineligible("market-ineligible");
+		if (!batchOpen) return ineligible("batch-closed");
+		return { eligible: true, reason: null, batchOpen, qa };
+	};
+
+	const blocks = (coin: string, locale: LocaleCode): MarketBlocks => {
+		const market = require(coin);
+		const marketClass = market.marketClass;
+		return {
+			deployer: market.deployer !== null,
+			notShares: marketClass === "stocks" || marketClass === "preipo",
+			notIpo: marketClass === "preipo",
+			closedPricing: marketClass === "stocks" || marketClass === "index-commodity-fx",
+			terms: Boolean(market.entry.unit || market.entry.settlement),
+			fees: market.feeExample !== null,
+			qa: qaOf(coin, locale) !== null,
+		};
+	};
+
+	const rendered = (block: MarketBlockId, shown: MarketBlocks): boolean => {
+		if (block === "fees") return shown.fees;
+		if (block === "howItWorks") return shown.terms || shown.closedPricing;
+		return true;
+	};
+
+	const answers = (coin: string, locale: LocaleCode, shown = blocks(coin, locale)): PageAnswer[] => {
+		const market = require(coin);
+		if (!market.marketClass) return [];
+		const declared = declaredIntents(market.marketClass);
+		const template: PageAnswer[] = MARKET_TEMPLATE_INTENTS.filter(
+			(entry) => declared.includes(entry.intent) && rendered(entry.block, shown),
+		).map((entry) => ({ intent: entry.intent, anchor: entry.anchor }));
+		const qa = shown.qa ? (qaOf(coin, locale)?.items ?? []) : [];
+		return [...template, ...qa.map((item) => ({ group: item.group, anchor: item.anchor }))];
+	};
+
+	const factsHash = (coin: string, locale: LocaleCode): string | null => {
+		const market = require(coin);
+		if (!market.listing) return null;
+		const qa = qaOf(coin, locale);
+		return sha256(
+			JSON.stringify({
+				version: 1,
+				coin,
+				name: market.entry.name,
+				localName: market.entry.localNames?.[locale] ?? null,
+				referent: market.entry.referent,
+				unit: market.entry.unit ?? null,
+				settlement: market.entry.settlement ?? null,
+				dex: dexOfCoin(coin),
+				deployer: market.deployer?.fullName ?? null,
+				category: market.listing.category,
+				onlyIsolated: market.listing.onlyIsolated,
+				deployerFeeScale: market.listing.deployerFeeScale,
+				growthMode: market.listing.growthMode,
+				qaRevision: qa?.revision ?? null,
+			}),
+		);
+	};
+
+	const pages = (now: Date, title: (market: CatalogMarket, locale: LocaleCode) => string): ProvidedPage[] =>
+		markets.flatMap((market) =>
+			LOCALE_CODES.map((locale): ProvidedPage => {
+				const state = eligibility(market.entry.coin, locale, now);
+				const eligible = state.eligible && market.migratedTo === null;
+				const reason = eligible ? null : (state.reason ?? (market.migratedTo ? null : "market-ineligible"));
+				return {
+					key: market.key,
+					type: "market",
+					locale,
+					path: localePath(locale, `/${market.key}/`),
+					title: title(market, locale),
+					indexable: true,
+					eligible,
+					ineligibleReason: reason,
+					revision: null,
+					translatedFrom: null,
+					fingerprint: eligible ? factsHash(market.entry.coin, locale) : null,
+					answers: eligible ? answers(market.entry.coin, locale) : [],
+					hreflangGroup: market.key,
+					coin: market.entry.coin,
+					intents: market.marketClass ? declaredIntents(market.marketClass) : [],
+					batchOpen: state.batchOpen,
+					...(market.migratedTo ? { migratedTo: market.migratedTo } : {}),
+				};
+			}),
+		);
+
+	const listed: ListedMarket[] = input.snapshot.dexes.flatMap((dex) =>
+		dex.markets.map((listing) => {
+			const registered = byCoin.get(listing.coin);
+			const card = categoryCardOf(dex.dex, listing.category);
+			return {
+				coin: listing.coin,
+				dex: dex.dex,
+				name: displayName(listing.coin, listing, registered?.entry),
+				deployer: deployerOf(dex.dex),
+				category: listing.category,
+				categorySlug: card ? categorySlugOf(card) : null,
+				onlyIsolated: listing.onlyIsolated,
+				growthMode: listing.growthMode,
+				deployerFeeScale: listing.deployerFeeScale,
+				szDecimals: listing.szDecimals,
+				dayNtlVlm: listing.dayNtlVlm,
+				key: registered ? registered.key : null,
+			};
+		}),
+	);
+
+	const deployers: DeployerStats[] = input.snapshot.dexes
+		.filter((dex) => dex.dex !== MAIN_DEX)
+		.map((dex) => {
+			const info = deployerOf(dex.dex) ?? { dex: dex.dex, fullName: dex.dex, docsUrl: null };
+			const feeScales: DeployerStats["feeScales"] = [];
+			for (const market of dex.markets) {
+				const existing = feeScales.find((entry) => entry.scale === market.deployerFeeScale);
+				if (existing) existing.count += 1;
+				else {
+					feeScales.push({
+						scale: market.deployerFeeScale,
+						multiplier: hip3DeployerFeeScale(market.deployerFeeScale).toFixed(),
+						count: 1,
+					});
+				}
+			}
+			return {
+				...info,
+				markets: dex.markets.length,
+				onlyIsolated: dex.markets.filter((market) => market.onlyIsolated).length,
+				growthModeOn: dex.markets.filter((market) => market.growthMode).length,
+				feeScales,
+			};
+		});
+
+	return {
+		fetchedAt: input.snapshot.fetchedAt,
+		markets,
+		byKey,
+		byCoin,
+		listed,
+		deployers,
+		eligibility,
+		blocks,
+		answers,
+		factsHash,
+		qaItems: (coin, locale) => qaOf(coin, locale)?.items ?? null,
+		migrationOf: (coin) => input.migrations.find((migration) => migration.from === coin) ?? null,
+		pages,
+	};
+}
+
+/** Category cards in CATEGORY_CARD_ORDER with the listed markets they hold. */
+export function listedByCategory(listed: readonly ListedMarket[]): { slug: CategorySlug; markets: ListedMarket[] }[] {
+	return CATEGORY_CARD_ORDER.map((card) => ({
+		slug: categorySlugOf(card),
+		markets: listed.filter((market) => market.categorySlug === categorySlugOf(card)),
+	}));
+}
