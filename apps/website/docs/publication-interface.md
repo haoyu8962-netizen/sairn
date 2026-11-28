@@ -1,6 +1,6 @@
-# 多语言底座的接口说明（工作包 B 第一步：接口骨架）
+# 多语言底座的接口说明（工作包 B）
 
-状态：2026-11-28 骨架提交。范围：语言表、页面注册接口、发布台账的读取、取数标记登记模块和功能主张登记表的空壳、界面词典目录、构建后写 `dist/` 的挂接点、出计划的命令。路由、布局、站点地图、发布清单和对象清单是工作包 B 第二步的交付，这里只写它们会怎样接到这些接口上。
+状态：2026-11-28 骨架提交（第 1–7 节）；2026-11-29 第二步（第 8 节：布局、页头页脚、语言切换器、语言首页、站点地图、发布清单和对象清单、夹具的渲染）。第 1–7 节的接口在第二步只做了扩展，没有改动已有的签名。
 
 约定的来源是本地研究仓库的开发文档（共用契约第 1–3、6、7、10 节，工作包 B 文档）。那些文档不在本仓库里；下文和代码不一致时以代码和本文为准，并回头改契约。
 
@@ -143,7 +143,7 @@ function resolvePublication(input: {
 | `plan(commit)` | `=> { commit, pages: PlanEntry[] }` | 只在 plan 模式可用，build 模式抛错 |
 | `unpairedLedgerRecords()` | `=> { key, locale }[]` | 没有任何提供者报的台账记录。配对规则的测试（C、D）用它 |
 
-`ResolvedPage` 在 `ProvidedPage` 的字段之外另有 `status`、`reason`、`generated`、`target`（迁移说明页的新页面编号）、`ledger`（原始记录或 `null`）、`publishedAt`、`modifiedAt`、`stale`（译文的 `translatedFrom` 小于英文稿当前的 `revision`）。
+`ResolvedPage` 在 `ProvidedPage` 的字段之外另有 `status`、`reason`、`generated`、`target`（迁移说明页的新页面编号）、`ledger`（原始记录或 `null`）、`publishedAt`、`modifiedAt`、`stale`（译文的 `translatedFrom` 小于英文稿当前的 `revision`），以及第二步加的 `provider`（报这一页或声明这个派生页面的提供者的 `id`）和 `fixture`（来自 `fixture: true` 的提供者）。**C、D 的路由在 `getStaticPaths` 里按 `page.provider` 只取自己提供者的页面**（自己的夹具提供者也在内，由自己的模板渲染）：B 的夹具页面（`provider` 是 `B_FIXTURE_PROVIDERS` 里的 `fixtures`、`fixtures-site`，从 `navigation.ts` 导出）由 B 的夹具路由渲染（第 8.6 节），只按 `page.type` 过滤的路由会和它生成同一个网址。
 
 **变旧告警归谁**：注册接口只算 `stale`，不看时间、不发告警。共用契约第 7 节「从英文稿的 `revisionAt` 起算超过 14 天构建时报警」由工作包 C 在文章和术语提供者的 `onResolved(publication, context)` 钩子里发：合并台账并算完状态后，注册接口把 `publication` 和同一次构建的 `context`（含 `context.now`、`context.mode`）直接传给每个已启用的提供者的 `onResolved()`。C 在钩子里遍历 `publication.pages`（取 `stale === true` 的译文与对应英文页的 `ledger?.revisionAt`，和 `context.now` 比较），**不在 `pages()` 里读台账，也不在 `pages()` 或 `onResolved()` 里重入调用 `getPublication()`**。
 
@@ -294,6 +294,7 @@ export default async function ({ distDir, websiteRoot, logger }) {
 }
 ```
 
+- 第二步的完整顺序：构建渲染全部页面（含站点地图端点和只在构建里存在的 `/publication-manifest.json`）→ 钩子读出并删掉 `dist/publication-manifest.json` → 按文件名运行 `build-steps/*.mjs` → 写 `.release/published.json`（按落盘后的文件算 `sha256`）→ 最后写 `.release/objects.json`。
 - 文件名用数字前缀定先后。E 只加自己的文件，不改 `astro.config.mjs` 和这个集成。`tests/publication-build-steps.test.mjs` 只钉列举规则（按文件名排序、只认 `*.mjs`、不含 `*.test.mjs`），不要求目录是空的。
 - 出计划的那次构建（第 7 节）不跑这些步骤（`WEBSITE_PUBLICATION_MODE=plan`，测试里实际调了一次钩子核对）。
 - 步骤写的文件会被对象清单列进去（对象清单在全部步骤之后生成）；Astro 交给钩子的页面列表里没有这些文件，不要依赖它。
@@ -336,3 +337,52 @@ pnpm --filter @sairn/website publication:plan [--out <文件>] [--fixtures]   # 
 - 条目按页面编号排序，同一编号按语言表的顺序；同样的输入得到同样的文件。
 - 在构建里直接要计划对象：`(await getPublication("plan")).plan(commit)`。
 - `tests/publication-plan.test.mjs` 带和不带夹具各跑这个命令，夹具部分和 node 里算出的计划逐条相同。
+
+## 8 第二步：布局、路由、站点地图和两份清单
+
+### 8.1 路由
+
+按 Astro 7.4.2 的实现定（`node_modules/astro/dist/core/config/schemas/base.js` 的 `i18n` 选项、`dist/i18n/`）：没有用 Astro 自带的 `i18n` 路由。它的 `fallback` 会拿别的语言顶替缺失的译文，`redirectToDefaultLocale` 和中间件按请求做跳转，都和共用契约第 1 节冲突（不跳转，没有译文就不生成），而它的路由本身也还要我们写成按语言的目录或动态参数。所以用动态路由参数：每类页面的路由放在 `src/pages/[...locale]/<目录>/`（英语的 `locale` 是 `undefined`，其他语言取 `getLocale(code).segment`），语言首页是 `src/pages/[locale]/index.astro`，页面集合都从 `getPublication().generatedPages()` 取。没有任何按请求头的跳转。
+
+### 8.2 布局 `Base.astro`、`Nav.astro`、`Footer.astro`
+
+| 组件 | 属性（第二步新增的标 *） | 行为 |
+|---|---|---|
+| `Base` | `locale?`、`pageKey?`，其余同 `PageSeo` | `<html lang dir>` 和 `og:locale` 按 `locale`（默认英语）。给了 `pageKey` 时：这一页必须在这种语言里生成，否则构建失败；网址取注册接口里的 `path`；可收录的页面规范网址指向自己并输出互指标注（同组可生成的语言，含自己，`x-default` 指英语版）；注册接口里不收录的页面一律 `noindex`、没有规范网址。不给 `pageKey`（现有页面）时规范网址和 robots 照旧 |
+| `Nav` | `locale?`、`pageType?` * | 文字按语言；英语保留首页各区块的锚点；每种语言加上本语言已生成的目录页（`NAV_DIRECTORIES`：`learn`、`glossary`、`markets`，`/markets/` 生成后取代英语的 `#markets` 锚点）；Logo 链到本语言首页（没有就链 `/`）。两个属性都不给时，进终端的链接和以前逐字相同；给了任一个就按 `{ locale, pageType: pageType ?? "home" }` 生成 |
+| `Footer` | `livePause?`、`locale?`、`pageKey?` * | `locale` 不给时取网址所在的语言；`pageKey` 不给时按网址在注册接口里找。文字、受限地区说明（`<p data-restricted-notice>`，链接在句子里，指向 `/terms/#22-restricted-persons`）按语言；非英语页面的法律链接仍指英文页（带 `hreflang="en"`），并多一句「法律文件以英文为准」（`data-legal-english`）；末尾是语言切换器 |
+
+C、D 的模板：`<Base locale={page.locale} pageKey={page.key} …>`、`<Nav locale={page.locale} pageType="learn" />`、`<Footer locale={page.locale} pageKey={page.key} />`。
+
+### 8.3 语言切换器、语言首页、404
+
+- `src/lib/publication/navigation.ts`：`languageLinks(publication, { key?, locale })` 给出切换器的链接（别的每种语言：同组的对等版本 → 那种语言的首页 → 不显示）；`directoryLinks(publication, locale)`；`languageHomes(publication)`；`homePage(publication, locale)`；`pageAtPath(publication, path)`。组件 `LanguageLinks.astro`（页脚里）、`LanguageHomeLinks.astro`（404 正文里）只渲染这些结果，都是普通链接，不写 Cookie、不用浏览器存储。
+- 语言首页的内容取自英语首页已有的句子（Hero 的眉题、账户区块的两句），加本语言的目录页入口、进终端的按钮（`utm_campaign=<语言>_home`，带 `lang`）和本语言的风险句（同在 `data-cta-group` 里）。它只有指向自己的规范网址，没有互指标注。
+- 404 仍是英文页、不收录，正文里只多一组已生成的语言首页的链接。
+
+### 8.4 界面词典 `common`
+
+`src/i18n/common.ts`：`commonDictionary(locale)`、`commonText(locale, key, params?)`（`{brand}` 总是填品牌名）、`splitAround(text, placeholder)`（把带链接或 `<time>` 的句子拆成前后两段）、`autonym(locale)`（切换器里每种语言用它自己的名字）。英文是源；九种译文是 2026-11-29 的**临时译文**，只为让带夹具的构建和测试能跑，正式译文由 Codex 从英文重新翻译后覆盖。
+
+### 8.5 站点地图
+
+`src/lib/publication/sitemap.ts`（纯函数）：`sitemapEntries(publication, siteUrl)` 取「生成并且可收录」的页面，`lastmod` 是台账的 `modifiedAt`，没有就 `publishedAt`，没有台账不写；`buildSitemaps(entries, siteUrl, limits?)` 检查后写出索引和各语言文件，任何问题都抛错：不在主域上、没有尾斜线、带查询或片段、重复、单个文件超过 45,000 条或 50 MB。条目按网址排序，索引按语言表，没有构建时间。端点是 `src/pages/sitemap-index.xml.ts` 和 `src/pages/sitemap-[file].xml.ts`，经 `src/lib/publication/site-sitemaps.ts` 一次构建只算一次；端点抛错时 Astro 让构建失败。`astro.config.mjs` 里已经没有 `@astrojs/sitemap`；依赖本身留到去掉依赖的那个改动（工作包 B 交付物第 9 条的第 2 个改动）。
+
+### 8.6 夹具的渲染、故障注入和规模构建
+
+- 夹具路由 `src/lib/publication/fixture-page.astro`（规则 `/[...fixture]`）只在 `WEBSITE_FIXTURES=1` 时由 `publication()` 注入，渲染 B 的两个夹具提供者的已生成页面（含夹具的目录页），所以普通构建里连这个路由都没有。
+- `providers/fixtures-site.ts`（`fixture: true`）补了构建检查要用的几种情况：英语和阿拉伯语都可生成的术语（从右到左的页面和阿拉伯语首页），一页生成了但不收录、也不算子页的韩语页面（韩语有页面、没有站点地图文件），以及规模构建：`WEBSITE_FIXTURE_SCALE=<n>` 再加约 n 页十种语言的文章。
+- `WEBSITE_FIXTURE_SITEMAP_FAULT=off-domain|duplicate|too-many|too-large` 只在夹具开关打开时生效，给站点地图注入一种错误，测试用它证明构建会失败（`src/lib/publication/fixture-faults.ts`）。
+- `node tests/site-build.mjs <outDir> <cacheDir>`：把官网构建到别的目录（必须在 `apps/website/` 里面），开关从环境变量读，`WEBSITE_RELEASE_DIR` 把两份清单写到别处。`tests/i18n-site-build.test.mjs` 用它在 `.release/` 下做带夹具的构建。
+
+### 8.7 发布清单和对象清单
+
+- `src/lib/publication/manifest.ts` 的 `manifestData(publication)` 在构建里算出 `pages`（可收录的页面：网址路径、`dist/` 里的文件、日期、`revision`、`translatedFrom`、`stale`、`answers`、`alternates`）、`excluded`、`notices`，由只在构建里存在的 `/publication-manifest.json` 交给钩子。
+- `integrations/release-files.mjs`：`publishedManifest()` 补上完整网址和每个文件的 `sha256`，文件不在 `dist/` 里就失败；`objectManifest()` 列出 `dist/` 的每个文件（路径、字节数、MD5、缓存分组：`_astro/` 下是 `hashed`，`.html` 是 `html`，其余 `static`）；`releaseDirectory()` 默认 `apps/website/.release/`，`WEBSITE_RELEASE_DIR` 可改。格式见共用契约第 7 节；`builtAt` 是钩子运行的时刻（到秒）。
+- 出计划的那次构建（`WEBSITE_PUBLICATION_MODE=plan`）不注入清单的路由、不写这两份清单、不跑 `build-steps/`。
+
+### 8.8 方向和字体
+
+- 共用的布局、页头页脚、语言首页和切换器只用逻辑方向的类名（`ms-`、`me-`、`ps-`、`pe-`、`text-start` 等），`tests/i18n-layout.test.mjs` 扫描这些文件。首页现有组件里的物理方向类名没动（首页只有英文）。
+- `Ltr.astro` 的路径和属性不变：`<Ltr>{coin}</Ltr>` 输出 `<bdi dir="ltr">`。
+- `src/styles/locale-fonts.css`（`Base.astro` 引入）按 `:lang()` 给中、日、韩、阿拉伯、天城文写系统字体的回退顺序，不下载字体，不改内容安全策略。限制：Fonts API 生成的 `--font-plex-sans` 末尾已有 `ui-sans-serif`、`system-ui` 等通用族，所以这些名单排在它们之后，只在系统字体没有这种文字时起作用；要让它们排在通用族之前，得改 `astro.config.mjs` 的 `fonts` 回退列表，不在第二步的文件范围里。
