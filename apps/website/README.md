@@ -16,6 +16,7 @@ pnpm --filter @sairn/website markets:snapshot          # refresh src/data/market
 pnpm --filter @sairn/website markets:icons            # refresh src/assets/coins/ and src/data/market-icons.json only
 pnpm --filter @sairn/website markets:snapshot --check  # compare the committed snapshot and configs with the exchange (local only: no workflow runs it, ADR 0056)
 pnpm --filter @sairn/website terminal:check            # release precondition: the live terminal carries T1 and ADR 0042
+pnpm --filter @sairn/website publication:plan          # page registry plan → .release/plan.json (a throwaway build; dist/ untouched)
 ```
 
 Behind an HTTP proxy, Node's `fetch` needs `NODE_USE_ENV_PROXY=1` for the snapshot and terminal-check scripts.
@@ -36,6 +37,10 @@ Upgraded from Astro 5.14.6 / Tailwind 4.0.6 to **Astro 7.4.2** (Vite 8 with Roll
   - glow tints derived with `color-mix(in oklab, var(--marketing-accent) N%, transparent)` (and `var(--action)` for the neutral glow); Tailwind adds a non-`color-mix` fallback that no browser it supports uses;
   - `text-wrap-style: balance` on headings and `pretty` on body copy (the longhands, so `whitespace-nowrap` keeps working);
   - Tailwind 4.3's `scrollbar-none` utility in place of the `[scrollbar-width:none]` arbitrary property.
+
+## Multilingual foundation (2026-11-28 骨架)
+
+The locale table (`src/i18n/locales.ts`), the page registry (`src/lib/publication/`, one provider per file under `providers/`), the publish-ledger reader and the empty `src/data/publish-ledger.json`, the empty value-token and feature-claim registries, the interface dictionaries (`src/i18n/ui/<namespace>/<locale>.json`), the `build-steps/` hook that runs before the object manifest, and the plan command are described in [docs/publication-interface.md](docs/publication-interface.md). No existing page reads the registry yet, so the built site is unchanged; routes, layout, sitemaps and the manifests follow in work package B's second step. Fixture pages appear only with `WEBSITE_FIXTURES=1`.
 
 ## Market data
 

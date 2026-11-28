@@ -1,0 +1,18 @@
+{
+	"date.dataAsOf": "Data as of {time}",
+	"date.published": "Published {date}",
+	"date.updated": "Updated {date}",
+	"language.ar": "Arabic",
+	"language.de": "German",
+	"language.en": "English",
+	"language.es": "Spanish",
+	"language.fr": "French",
+	"language.hi": "Hindi",
+	"language.ja": "Japanese",
+	"language.ko": "Korean",
+	"language.zh-Hans": "Simplified Chinese",
+	"language.zh-Hant": "Traditional Chinese",
+	"legal.englishPrevails": "Legal documents are published in English, and the English text prevails.",
+	"restricted.notice": "Not available in the US or other restricted locations.",
+	"risk.sentence": "Perpetuals use leverage; you can lose all of your margin."
+}

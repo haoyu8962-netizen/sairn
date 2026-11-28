@@ -11,6 +11,9 @@ import capture from "../../src/assets/terminal-capture.json" with { type: "json"
 import { APP_HOST, BRAND_NAME, SITE_URL, THEME_COLOR } from "../../src/config/brand.ts";
 import { formatUtcTimestamp, RISK_SENTENCE } from "../../src/config/copy.ts";
 import { getDeployers, getFeaturedMarkets, getPreIpoRows } from "../../src/lib/markets/structure.ts";
+import { distFile } from "../../src/lib/publication/paths.ts";
+import { resolvePublication } from "../../src/lib/publication/registry.ts";
+import { loadProviders } from "../publication-providers.mjs";
 import {
 	byName,
 	closest,
@@ -33,7 +36,15 @@ const PAGES = FILES.filter((file) => file.endsWith(".html"));
 // These pages render legal/*.md, which carries its own terminal links and risk wording; the legal text
 // is owned by legal/ and confirmed by the operator, so the marketing CTA rule does not apply (plan R6).
 const LEGAL_PAGES = new Set(["terms/index.html", "privacy/index.html", "risk/index.html", "support/index.html"]);
-const MARKETING_PAGES = PAGES.filter((page) => !LEGAL_PAGES.has(page));
+// The English-only assertions below (utm_campaign en_home, the English risk sentence) hold for the pages that existed
+// before the multilingual work: the registry's existing pages, /blog/ with its subtree. Fixture and new pages are not
+// in it; their assertions belong to work package F (shared contract §10).
+const EXISTING = (await resolvePublication({ providers: await loadProviders(), ledger: {}, mode: "build" }))
+	.generatedPages()
+	.filter((page) => page.type === "existing");
+const isExistingPage = (file) =>
+	EXISTING.some((page) => file === distFile(page.path) || (page.subtree && file.startsWith(page.path.slice(1))));
+const MARKETING_PAGES = PAGES.filter((page) => isExistingPage(page) && !LEGAL_PAGES.has(page));
 
 const HOME = readPage("index.html");
 const HOME_BODY = findAll(HOME, byName("body"))[0];
@@ -53,6 +64,17 @@ test("the build lists every page the plan expects, legal pages included", () => 
 	for (const page of ["index.html", "404.html", "blog/index.html", ...LEGAL_PAGES]) {
 		assert.ok(PAGES.includes(page), `dist/${page} is missing`);
 	}
+});
+
+test("the English-only assertions still cover the home page, 404 and the blog", () => {
+	for (const page of ["index.html", "404.html", "blog/index.html"]) {
+		assert.ok(MARKETING_PAGES.includes(page), `${page} dropped out of the existing pages`);
+	}
+	assert.deepEqual(
+		PAGES.filter((page) => !page.includes("/") || /^(?:blog|terms|privacy|risk|support)\//.test(page)).filter((page) => !isExistingPage(page)),
+		[],
+		"every page Astro built before the multilingual work is an existing page of the registry",
+	);
 });
 
 test("no retired gatu name survives anywhere in the build", () => {

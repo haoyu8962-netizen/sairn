@@ -2,6 +2,7 @@ import { defineConfig, fontProviders } from "astro/config";
 import sitemap from "@astrojs/sitemap";
 import tailwindcss from "@tailwindcss/vite";
 import brand from "../../brand/brand.json" with { type: "json" };
+import { publication } from "./integrations/publication.mjs";
 
 // Latin subset only (plan §6), the same range Fontsource ships for its latin files.
 const LATIN_UNICODE_RANGE = [
@@ -100,7 +101,8 @@ export default defineConfig({
 		syntaxHighlight: false,
 	},
 	// The blog stays out of the sitemap (and noindex) until its first article is published.
-	integrations: [sitemap({ filter: (page) => !new URL(page).pathname.startsWith("/blog/") })],
+	// publication() runs the build steps of build-steps/ after every other integration has written its files.
+	integrations: [sitemap({ filter: (page) => !new URL(page).pathname.startsWith("/blog/") }), publication()],
 	vite: {
 		plugins: [tailwindcss()],
 	},
