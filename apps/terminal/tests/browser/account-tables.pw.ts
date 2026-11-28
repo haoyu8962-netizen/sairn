@@ -222,16 +222,23 @@ async function openView(page: Page, width: number, view: View) {
 /**
  * Columns widened from measurements (docs/layout-integrity.md, 2026-11-28), by view and column index. Each must
  * stay at least MIN_COLUMN_SLACK wider than its widest content (text and buttons plus the cell's padding, read
- * with wrapping turned off) in every language, and no measured cell may wrap, so a slightly longer value or
- * another font does not put the overflow back.
+ * with wrapping turned off) in every language, and no measured cell may wrap or render more lines than the
+ * column's design has (the price column shows execution and protection or trigger on two lines), so a slightly
+ * longer value or another font does not put the overflow back.
  */
-const MEASURED_COLUMNS: Partial<Record<string, readonly number[]>> = {
-	positions: [10],
-	"orders-history": [0, 2, 3, 5, 6],
+const MEASURED_COLUMNS: Partial<Record<string, readonly { index: number; lines: number }[]>> = {
+	positions: [{ index: 10, lines: 1 }],
+	"orders-history": [
+		{ index: 0, lines: 1 },
+		{ index: 2, lines: 1 },
+		{ index: 3, lines: 2 },
+		{ index: 5, lines: 1 },
+		{ index: 6, lines: 1 },
+	],
 };
 const MIN_COLUMN_SLACK = 8;
 
-function columnSlack({ root, columns }: { root: string; columns: readonly number[] }) {
+function columnSlack({ root, columns }: { root: string; columns: readonly { index: number; lines: number }[] }) {
 	const container = document.querySelector(root);
 	const table = [...(container?.querySelectorAll("table") ?? [])].filter((entry) => entry.getBoundingClientRect().width > 0).at(-1);
 	if (!table) throw new Error(`No visible table under ${root}`);
@@ -246,16 +253,15 @@ function columnSlack({ root, columns }: { root: string; columns: readonly number
 	};
 	const measureCell = (cell: Element) => {
 		const boxes: DOMRect[] = [];
-		const tops: number[] = [];
+		const textBoxes: DOMRect[] = [];
 		const walker = document.createTreeWalker(cell, NodeFilter.SHOW_TEXT);
 		for (let node = walker.nextNode(); node; node = walker.nextNode()) {
 			if (!node.textContent?.trim() || isHiddenText(node, cell)) continue;
 			const range = document.createRange();
 			range.selectNodeContents(node);
-			const textBoxes = [...range.getClientRects()].filter((box) => box.width > 0 && box.height > 0);
-			boxes.push(...textBoxes);
-			tops.push(...textBoxes.map((box) => box.top));
+			textBoxes.push(...[...range.getClientRects()].filter((box) => box.width > 0 && box.height > 0));
 		}
+		boxes.push(...textBoxes);
 		for (const control of cell.querySelectorAll("button, a, svg, img")) {
 			if (getComputedStyle(control).position === "absolute") continue;
 			const box = control.getBoundingClientRect();
@@ -263,7 +269,17 @@ function columnSlack({ root, columns }: { root: string; columns: readonly number
 		}
 		if (boxes.length === 0) return { required: 0, lines: 0 };
 		const style = getComputedStyle(cell);
-		const lines = [...tops].sort((a, b) => a - b).filter((top, index, sorted) => index === 0 || top - sorted[index - 1] > 2).length;
+		let lines = 0;
+		let lineCenter = Number.NEGATIVE_INFINITY;
+		let lineHalf = 0;
+		for (const box of [...textBoxes].sort((a, b) => a.top + a.bottom - (b.top + b.bottom))) {
+			const center = (box.top + box.bottom) / 2;
+			if (center - lineCenter > Math.min(lineHalf, box.height / 2)) {
+				lines += 1;
+				lineCenter = center;
+				lineHalf = box.height / 2;
+			}
+		}
 		return {
 			required:
 				Math.max(...boxes.map((box) => box.right)) -
@@ -273,7 +289,8 @@ function columnSlack({ root, columns }: { root: string; columns: readonly number
 			lines,
 		};
 	};
-	const measureColumns = () => columns.map((index) => rows.map((row) => (row.children[index] ? measureCell(row.children[index]) : null)));
+	const measureColumns = () =>
+		columns.map(({ index }) => rows.map((row) => (row.children[index] ? measureCell(row.children[index]) : null)));
 	const asLaidOut = measureColumns();
 	const noWrap = document.createElement("style");
 	noWrap.textContent = `${root} table, ${root} table * { white-space: nowrap !important; }`;
@@ -281,7 +298,7 @@ function columnSlack({ root, columns }: { root: string; columns: readonly number
 	table.getBoundingClientRect();
 	const unwrapped = measureColumns();
 	noWrap.remove();
-	return columns.map((index, position) => {
+	return columns.map(({ index, lines }, position) => {
 		const header = rows[0]?.children[index];
 		const result = {
 			label: header?.textContent?.trim() ?? `column ${index}`,
@@ -299,7 +316,7 @@ function columnSlack({ root, columns }: { root: string; columns: readonly number
 				result.required = natural.required;
 				result.widest = text;
 			}
-			if (laidOut.lines > natural.lines) result.wrapped.push(text);
+			if (laidOut.lines > natural.lines || laidOut.lines > lines) result.wrapped.push(text);
 		});
 		return result;
 	});
@@ -338,7 +355,9 @@ async function readLocale(page: Page, width: number, locale: Locale) {
 		if (view.name === "orders-history" && isDesktop(width)) {
 			const longPriceRow = page.locator(`${root} table:visible tbody tr`).filter({ hasText: "PURR/USDC" });
 			await expect(longPriceRow).toHaveCount(1);
-			await expect(longPriceRow.locator("td").nth(3)).toContainText("0.00012345");
+			const protectionPrice = longPriceRow.locator("td").nth(3).locator("bdi").filter({ hasText: /^[\u200e\u200f]*\$?0\.00012345$/ });
+			await expect(protectionPrice).toHaveCount(1);
+			await expect(protectionPrice).toBeVisible();
 			const { scrollWidth, clientWidth } = await page.evaluate(scrollExtent, root);
 			if (width >= 1440 && scrollWidth > clientWidth) {
 				columnProblems.push(`orders-history scrolls sideways at ${width}px (${scrollWidth} > ${clientWidth})`);
@@ -397,6 +416,29 @@ function phonePnlProblems({ cards: expectedCards, longest }: { cards: number; lo
 		}
 		return boxes;
 	};
+	const clippedBy = (element: Element, card: Element, boxes: DOMRect[]) => {
+		const walker = document.createTreeWalker(element, NodeFilter.SHOW_TEXT);
+		const starts = new Set<Element>();
+		for (let node = walker.nextNode(); node; node = walker.nextNode()) if (node.parentElement) starts.add(node.parentElement);
+		const clips = new Set<Element>([card]);
+		for (const start of starts) {
+			for (let ancestor: Element | null = start; ancestor && ancestor !== card; ancestor = ancestor.parentElement) {
+				const style = getComputedStyle(ancestor);
+				if (/hidden|clip|auto|scroll/.test(`${style.overflowX} ${style.overflowY}`)) clips.add(ancestor);
+			}
+		}
+		for (const clip of clips) {
+			const border = clip.getBoundingClientRect();
+			const left = border.left + clip.clientLeft;
+			const top = border.top + clip.clientTop;
+			const right = left + clip.clientWidth;
+			const bottom = top + clip.clientHeight;
+			if (boxes.some((box) => box.left < left - 0.5 || box.right > right + 0.5 || box.top < top - 0.5 || box.bottom > bottom + 0.5)) {
+				return clip === card ? "the card" : clip.tagName.toLowerCase();
+			}
+		}
+		return null;
+	};
 	const lineCount = (tops: number[]) =>
 		[...tops].sort((a, b) => a - b).filter((top, index, sorted) => index === 0 || top - sorted[index - 1] > 2).length;
 	const cards = [...root.querySelectorAll("[data-account-card]")];
@@ -435,26 +477,8 @@ function phonePnlProblems({ cards: expectedCards, longest }: { cards: number; lo
 			const tops = boxes.map((box) => box.top);
 			if (lineCount(tops) > 1) problems.push(`${label}: wraps onto ${lineCount(tops)} lines`);
 			lineTops.push(Math.min(...tops));
-			const clips = [card];
-			for (let ancestor = element.parentElement; ancestor && ancestor !== card; ancestor = ancestor.parentElement) {
-				const style = getComputedStyle(ancestor);
-				if (/hidden|clip|auto|scroll/.test(`${style.overflowX} ${style.overflowY}`)) clips.push(ancestor);
-			}
-			for (const clip of clips) {
-				const area = clip.getBoundingClientRect();
-				if (
-					boxes.some(
-						(box) =>
-							box.left < area.left - 0.5 ||
-							box.right > area.right + 0.5 ||
-							box.top < area.top - 0.5 ||
-							box.bottom > area.bottom + 0.5,
-					)
-				) {
-					problems.push(`${label}: cut off by ${clip === card ? "the card" : clip.tagName.toLowerCase()}`);
-					break;
-				}
-			}
+			const clipper = clippedBy(element, card, boxes);
+			if (clipper) problems.push(`${label}: cut off by ${clipper}`);
 			if (
 				boxes.some(
 					(box) =>

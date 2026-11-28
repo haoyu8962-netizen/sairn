@@ -91,6 +91,10 @@ P3 中采纳的：文字的纵向边界、分享按钮至少 44×44px、每段�
 
 修复后账户表格套件 6/6 通过（4.7 分钟）。变异（已还原）：委托历史最小宽度改 1100px 并让类型格可换行，1100 用例报 5 格「wraps」及类型列余量 -47.0 ~ 1.3px；给盈亏数值容器加 `max-h-[10px] overflow-hidden` 并在金额旁多放一个空 `bdi`，320 用例报「cut off by div」与「not exactly one left-to-right isolate」。
 
+第 3 轮窄范围复审 `30e2354b`：8.5/10，第 2 轮各条判为已修；新的 P2 是构造出来的写法：在类型格里用 `<br>` 显式断行，不换行测量也保留两行，比较不出变化。按手册「审不收敛时改用偏严的规则」处理：每个所测列写明设计行数（价格列 2 行：执行方式与保护价或触发价；其余 1 行），现状行数超过它就报「wraps」。桌面探针的行数按文本盒的竖直中心聚类，因为价格列第一行里 10px 标签与 13px 数值同一基线、顶部不同，按顶部 2px 分行会误报（改前那一轮套件在价格列报了这类误报，已据此修正）。P3 采纳：手机裁切检查从每个文本节点的父元素向上找所有 `overflow` 非 visible 的祖先（含标记元素与 `bdi` 本身），按内边距盒比较；保护价改为在 `PURR/USDC` 行的价格格里精确匹配一个 `bdi`。
+
+修复后账户表格套件 6/6 通过（5.0 分钟）。变异（已还原）：类型格包一层 `inline-block max-w-[180px]` 并在标签后加 `<br />x`，1440 用例报类型格「wraps」；把金额的 `bdi` 改成 `inline-block max-w-[40px] overflow-hidden`，320 用例报「cut off by bdi」。
+
 ## 后续与替代关系
 
 - TWAP 去掉 Pause：等静态数字 PR 合入 `main` 后，在本分支合入新 `main` 再做；改动包括 `twap-tab.tsx`、`mobile-twap-tab.tsx`、三条消息与 14 个 `.po`、`desktop-twap-tab.test.tsx`、`mobile-twap-card.test.tsx`、`mobile-data-presentation-registry.ts`、`docs/trading-toolbar-redesign.md`。
