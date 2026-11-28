@@ -184,7 +184,9 @@ type UnitState = "none" | "hidden" | "complete" | "cut";
 
 /**
  * Heading cells whose unit of at most four letters may be cut, each with its reason. The list is exact:
- * a cell cut without an entry fails, and so does an entry no width cuts any more.
+ * a cell cut without an entry fails, and so does an entry no width cuts any more. An entry with
+ * `platforms` counts only where the browser runs on one of them: it is for text drawn in a system
+ * font, whose width the fixture cannot pin.
  */
 const CUT_UNIT_EXCEPTIONS: readonly {
 	locale: (typeof HEADING_LOCALES)[number];
@@ -192,6 +194,7 @@ const CUT_UNIT_EXCEPTIONS: readonly {
 	column: number;
 	unit: string;
 	widths: readonly number[];
+	platforms?: readonly NodeJS.Platform[];
 	reason: string;
 }[] = [
 	{
@@ -201,7 +204,17 @@ const CUT_UNIT_EXCEPTIONS: readonly {
 		unit: "USDC",
 		widths: [261.5, 262, 263],
 		reason:
-			"Lượng has no shorter form (SL reads as stop loss, KL as volume); with (USDC) it is 0.02-1.7px short up to 266px, so 3 of the tested widths cut it (operator decision 2026-11-28)",
+			"Lượng has no shorter form (SL reads as stop loss, KL as volume); with (USDC) it is 0.02-1.7px short up to 266px in macOS Chrome, so 3 of the tested widths cut it, and CI's Linux Chromium cuts the same 3 (operator decision 2026-11-28)",
+	},
+	{
+		locale: "ar",
+		panel: "book",
+		column: 2,
+		unit: "USDC",
+		widths: [261.5, 262, 263],
+		platforms: ["linux"],
+		reason:
+			"neither webfont draws Arabic, so إجمالي comes from the system font: macOS Chrome fits (USDC) at every tested width above 261px, while CI's Linux Chromium cut it at all 3 on 2026-11-28 (operator decision 2026-11-29)",
 	},
 ];
 
@@ -211,6 +224,7 @@ interface HeadingCell {
 	unitText: string | null;
 	labelComplete: boolean;
 	unit: UnitState;
+	unitShortBy: number;
 }
 
 async function readHeadingCells(page: Page, selector: string): Promise<HeadingCell[] | null> {
@@ -237,12 +251,14 @@ async function readHeadingCells(page: Page, selector: string): Promise<HeadingCe
 					if (rect.width <= 0 || rect.left < box.left - 0.01 || rect.right > box.right + 0.01) labelComplete = false;
 				}
 				let unit: "none" | "hidden" | "complete" | "cut" = "none";
+				let unitShortBy = 0;
 				if (unitElement) {
 					const style = getComputedStyle(unitElement);
 					if (style.display === "none" || style.visibility !== "visible") unit = "hidden";
 					else {
 						const natural = rangeRect(unitElement).width;
 						const rendered = unitElement.getBoundingClientRect();
+						unitShortBy = Math.max(0, natural - rendered.width, rendered.right - box.right, box.left - rendered.left);
 						unit =
 							rendered.width >= natural - 0.01 && rendered.left >= box.left - 0.01 && rendered.right <= box.right + 0.01
 								? "complete"
@@ -255,6 +271,7 @@ async function readHeadingCells(page: Page, selector: string): Promise<HeadingCe
 					unitText: unitElement?.textContent ?? null,
 					labelComplete: labelComplete && label.trim() !== "",
 					unit,
+					unitShortBy,
 				};
 			});
 	}, selector);
@@ -324,6 +341,7 @@ for (const locale of HEADING_LOCALES) {
 						}
 						if (cell.unit === "cut") {
 							cut.push(`${panel} ${cell.column} ${unit} ${width}`);
+							console.log(`Cut heading unit on ${process.platform}: ${where}, ${cell.unitShortBy.toFixed(2)}px short`);
 							exceptions.push({
 								selector: `${selector} > :nth-child(${cell.column + 1}) :is(.orderbook-asset-heading, .trades-asset-heading)`,
 								reason: "registered in CUT_UNIT_EXCEPTIONS",
@@ -337,9 +355,10 @@ for (const locale of HEADING_LOCALES) {
 				}
 			}
 		}
-		const expected = CUT_UNIT_EXCEPTIONS.filter((exception) => exception.locale === locale).flatMap(
-			({ panel, column, unit, widths }) => widths.map((width) => `${panel} ${column} ${unit} ${width}`),
-		);
+		const expected = CUT_UNIT_EXCEPTIONS.filter(
+			(exception) =>
+				exception.locale === locale && (!exception.platforms || exception.platforms.includes(process.platform)),
+		).flatMap(({ panel, column, unit, widths }) => widths.map((width) => `${panel} ${column} ${unit} ${width}`));
 		expect(cut.sort()).toEqual(expected.sort());
 	});
 }
