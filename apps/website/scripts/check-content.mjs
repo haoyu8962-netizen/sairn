@@ -1,0 +1,56 @@
+#!/usr/bin/env node
+// The content checker's command line (shared contract §9; work package F):
+//
+//   node apps/website/scripts/check-content.mjs --type <learn|glossary|market-qa|ui>
+//        [--against <English draft>] [--facts <fact or validity table>] [--snapshot <market snapshot>] <file…>
+//
+// Prints one JSON object on standard output: { ok, rulesVersion, files: [{ file, locale, type, risk, riskBasis,
+// problems: [{ line, rule, message }] }] }. Exit code 0 when no file has a problem, 1 when one has, 2 on a usage or
+// internal error (message on standard error, nothing on standard output). The rules are in scripts/content-rules/.
+
+import { parseArgs } from "node:util";
+import { CheckerUsageError, checkFiles } from "./content-rules/checker.mjs";
+
+const USAGE =
+	"usage: node apps/website/scripts/check-content.mjs --type <learn|glossary|market-qa|ui> [--against <English draft>] [--facts <table>] [--snapshot <snapshot>] <file…>";
+
+function fail(message) {
+	process.stderr.write(`check-content: ${message}\n${USAGE}\n`);
+	process.exit(2);
+}
+
+let parsed;
+try {
+	parsed = parseArgs({
+		options: {
+			type: { type: "string" },
+			against: { type: "string" },
+			facts: { type: "string" },
+			snapshot: { type: "string" },
+		},
+		allowPositionals: true,
+		strict: true,
+	});
+} catch (error) {
+	fail(error.message);
+}
+
+const { values, positionals } = parsed;
+if (!values.type) fail("--type is required");
+if (positionals.length === 0) fail("give at least one file");
+
+try {
+	const result = checkFiles({
+		type: values.type,
+		files: positionals,
+		against: values.against,
+		facts: values.facts,
+		snapshot: values.snapshot,
+	});
+	process.stdout.write(`${JSON.stringify(result, null, "\t")}\n`);
+	process.exitCode = result.ok ? 0 : 1;
+} catch (error) {
+	if (error instanceof CheckerUsageError) fail(error.message);
+	process.stderr.write(`check-content: internal error: ${error.stack ?? error}\n`);
+	process.exit(2);
+}
