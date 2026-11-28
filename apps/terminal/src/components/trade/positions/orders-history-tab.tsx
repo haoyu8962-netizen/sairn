@@ -304,13 +304,13 @@ function OrdersHistoryTabContent({ address, toolbarTarget }: OrdersHistoryTabCon
 							className="table-fixed min-w-[1160px] w-full font-market-close tabular-nums"
 						>
 							<colgroup>
-								<col className="w-[164px]" />
+								<col className="w-[162px]" />
 								<col className="w-[116px]" />
 								<col />
-								<col className="w-[184px]" />
+								<col className="w-[182px]" />
 								<col className="w-[120px]" />
-								<col className="w-[160px]" />
-								<col className="w-[164px]" />
+								<col className="w-[166px]" />
+								<col className="w-[162px]" />
 							</colgroup>
 							<TableHeader className="bg-surface [&_tr]:border-market-close-stroke-card [&_tr]:border-t-0">
 								<TableRow className={positionsPanelTableHeaderRowClass}>

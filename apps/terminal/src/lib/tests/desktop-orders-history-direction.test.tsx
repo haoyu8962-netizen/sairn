@@ -184,13 +184,13 @@ describe("desktop order history direction semantics", () => {
 		expect(toolbar?.className).not.toContain("h-12");
 		expect(container.querySelector("table")?.className).toContain("min-w-[1160px]");
 		expect(Array.from(container.querySelectorAll("col"), (column) => column.className)).toEqual([
-			"w-[164px]",
+			"w-[162px]",
 			"w-[116px]",
 			"",
-			"w-[184px]",
+			"w-[182px]",
 			"w-[120px]",
-			"w-[160px]",
-			"w-[164px]",
+			"w-[166px]",
+			"w-[162px]",
 		]);
 		expect(Array.from(container.querySelectorAll("th"), (cell) => cell.textContent)).toEqual([
 			"Time",

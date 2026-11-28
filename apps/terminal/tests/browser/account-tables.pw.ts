@@ -43,7 +43,7 @@ const VIEWS: readonly View[] = [
 	{ name: "twap-fills", tab: "twap", subview: "fills", items: 3, disclosures: false },
 	{ name: "history", tab: "history", items: 8, disclosures: true },
 	{ name: "funding", tab: "funding", items: 5, disclosures: true },
-	{ name: "orders-history", tab: "orders-history", items: 18, disclosures: true },
+	{ name: "orders-history", tab: "orders-history", items: 19, disclosures: true },
 ];
 
 const PHONE_CARD = ":is(article, [data-account-card])";
@@ -262,8 +262,13 @@ function columnSlack({ root, columns }: { root: string; columns: readonly { inde
 			textBoxes.push(...[...range.getClientRects()].filter((box) => box.width > 0 && box.height > 0));
 		}
 		boxes.push(...textBoxes);
-		for (const control of cell.querySelectorAll("button, a, svg, img")) {
-			if (getComputedStyle(control).position === "absolute") continue;
+		for (const control of cell.querySelectorAll("*")) {
+			const style = getComputedStyle(control);
+			const boxed =
+				["BUTTON", "A", "IMG"].includes(control.tagName) ||
+				control instanceof SVGSVGElement ||
+				style.display.startsWith("inline-");
+			if (!boxed || style.position === "absolute") continue;
 			const box = control.getBoundingClientRect();
 			if (box.width > 0 && box.height > 0) boxes.push(box);
 		}
@@ -295,9 +300,13 @@ function columnSlack({ root, columns }: { root: string; columns: readonly { inde
 	const noWrap = document.createElement("style");
 	noWrap.textContent = `${root} table, ${root} table * { white-space: nowrap !important; }`;
 	document.head.append(noWrap);
-	table.getBoundingClientRect();
-	const unwrapped = measureColumns();
-	noWrap.remove();
+	let unwrapped: ReturnType<typeof measureColumns>;
+	try {
+		table.getBoundingClientRect();
+		unwrapped = measureColumns();
+	} finally {
+		noWrap.remove();
+	}
 	return columns.map(({ index, lines }, position) => {
 		const header = rows[0]?.children[index];
 		const result = {
@@ -508,6 +517,7 @@ for (const width of PHONE_PNL_WIDTHS) {
 		for (const locale of ["en", ...LOCALES] as const) {
 			await page.goto(`/account-tables.html?locale=${locale}`);
 			await expect(page.locator("html")).toHaveAttribute("lang", locale);
+			await expect(page.locator("html")).toHaveAttribute("dir", locale === "ar" ? "rtl" : "ltr");
 			await openView(page, width, VIEWS[0]);
 			expect
 				.soft(await page.evaluate(phonePnlProblems, { cards: VIEWS[0].items, longest: LONGEST_PNL }), locale)
