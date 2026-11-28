@@ -385,6 +385,14 @@ test("the registry fails the build on invalid pages and declarations", async () 
 	await rejects([page(), page({ key: "learn/other", hreflangGroup: null })], /path \/learn\/check\/ is also/);
 	await rejects([page({ type: "glossary" })], /key does not match type glossary/);
 	await rejects([page({ key: "home", type: "existing", path: "/" , eligible: false, ineligibleReason: "market-missing"})], /always eligible/);
+	await rejects(
+		[page({ key: "terms", type: "existing", path: "/terms.html", revision: null, fingerprint: null, hreflangGroup: null })],
+		/trailing slash/,
+	);
+	await rejects(
+		[page({ key: "404", type: "existing", path: "/500.html", revision: null, fingerprint: null, hreflangGroup: null })],
+		/trailing slash/,
+	);
 	await rejects([page({ eligible: false })], /needs an ineligibleReason/);
 	await rejects([page({ ineligibleReason: "value-changed" })], /an eligible page has no ineligibleReason/);
 	await rejects([page({ eligible: false, ineligibleReason: "english-unavailable" })], /computed by the registry/);
@@ -549,4 +557,67 @@ test("marketSlug follows shared contract §2", () => {
 	assert.equal(marketSlug("io:OAI"), "io-oai");
 	assert.equal(marketSlug("xyz::A__B"), "xyz-a-b");
 	assert.throws(() => marketSlug("::"), /has no slug/);
+});
+
+test("onResolved runs after ledger merge with resolved pages, revisionAt and build clock without re-entrancy", async () => {
+	const warnings = [];
+	const buildNow = new Date("2026-12-15T06:00:00Z");
+	const FOURTEEN_DAYS_MS = 14 * 24 * 60 * 60 * 1000;
+	const cProvider = {
+		id: "c-learn",
+		pages: () => [
+			page({ key: "learn/guide", path: "/learn/guide/", revision: 2, hreflangGroup: "learn/guide" }),
+			page({ key: "learn/guide", locale: "es", path: "/es/learn/guide/", revision: 1, translatedFrom: 1, hreflangGroup: "learn/guide" }),
+		],
+		onResolved: (publication, context) => {
+			for (const entry of publication.pages) {
+				if (!entry.stale) continue;
+				const revisionAt = publication.get(entry.key, "en")?.ledger?.revisionAt;
+				if (revisionAt && context.now.getTime() - Date.parse(revisionAt) > FOURTEEN_DAYS_MS) {
+					warnings.push({ key: entry.key, locale: entry.locale, mode: context.mode, now: context.now.toISOString(), revisionAt });
+				}
+			}
+		},
+	};
+	const fixtureHookCalls = [];
+	const disabledFixture = {
+		id: "c-fixture",
+		fixture: true,
+		onResolved: () => fixtureHookCalls.push("called"),
+	};
+	const publication = await resolvePublication({
+		providers: [cProvider, disabledFixture],
+		ledger: {
+			"learn/guide": {
+				en: { publishedAt: "2026-11-01T00:00:00Z", revision: 2, revisionAt: "2026-11-25T06:00:00Z", valuesHash: "ab", modifiedAt: "2026-11-25T06:00:00Z" },
+				es: { publishedAt: "2026-11-01T00:00:00Z", revision: 1, valuesHash: "ab", modifiedAt: null },
+			},
+		},
+		mode: "build",
+		now: buildNow,
+		fixtures: false,
+	});
+	assert.equal(publication.get("learn/guide", "es").stale, true);
+	assert.deepEqual(warnings, [
+		{ key: "learn/guide", locale: "es", mode: "build", now: "2026-12-15T06:00:00.000Z", revisionAt: "2026-11-25T06:00:00Z" },
+	]);
+	assert.deepEqual(fixtureHookCalls, [], "disabled fixture provider's onResolved must not run");
+});
+
+test("an extra fixture provider from C or D coexists without mutating B's fixture entries or fixture-learn", async () => {
+	const cFixture = {
+		id: "c-fixture-probe",
+		fixture: true,
+		pages: () => [
+			page({ key: "learn/fixture-c-probe", path: "/learn/fixture-c-probe/", hreflangGroup: "learn/fixture-c-probe" }),
+			page({ key: "learn/fixture-c-probe", locale: "de", path: "/de/learn/fixture-c-probe/", translatedFrom: 1, hreflangGroup: "learn/fixture-c-probe" }),
+		],
+	};
+	const combined = await resolve("plan", { providers: [...PROVIDERS, cFixture] });
+	assert.deepEqual(statusOf(combined, "learn/fixture-c-probe", "de"), ["pending", null]);
+	const bKeys = new Set(PLAN.plan(null).pages.filter((e) => e.key.includes("fixture")).map((e) => e.key));
+	assert.deepEqual(
+		combined.plan(null).pages.filter((e) => bKeys.has(e.key)),
+		PLAN.plan(null).pages.filter((e) => bKeys.has(e.key)),
+	);
 });

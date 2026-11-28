@@ -19,9 +19,15 @@ const ENVS = [
 
 function source(env, { clock } = {}) {
 	const seen = [];
-	const recorder = { id: "recorder", pages: (context) => (seen.push(context), []) };
+	const resolved = [];
+	const recorder = {
+		id: "recorder",
+		pages: (context) => (seen.push(context), []),
+		onResolved: (publication, context) => resolved.push({ publication, context }),
+	};
 	return {
 		seen,
+		resolved,
 		source: createPublicationSource({
 			providers: () => [existingProvider, fixtureProvider, homeProvider, recorder],
 			ledger: () => ({}),
@@ -68,10 +74,10 @@ test("inside the plan build getPublication() is the plan-mode result; outside it
 
 test("one build takes the clock once: every mode's providers see the same now", async () => {
 	let calls = 0;
-	const { source: built, seen } = source({ WEBSITE_PUBLICATION_MODE: "plan" }, { clock: () => new Date(Date.UTC(2026, 10, 28, calls++)) });
-	await built.getPublication();
+	const { source: built, seen, resolved } = source({ WEBSITE_PUBLICATION_MODE: "plan" }, { clock: () => new Date(Date.UTC(2026, 10, 28, calls++)) });
+	const planPub = await built.getPublication();
 	await built.getPublication("plan");
-	await built.getPublication("build");
+	const buildPub = await built.getPublication("build");
 	assert.equal(calls, 1);
 	assert.deepEqual(
 		seen.map((context) => [context.mode, context.now.toISOString()]),
@@ -80,5 +86,13 @@ test("one build takes the clock once: every mode's providers see the same now", 
 			["build", "2026-11-28T00:00:00.000Z"],
 		],
 		"each mode resolved once, with one clock reading",
+	);
+	assert.deepEqual(
+		resolved.map(({ publication, context }) => [publication === (context.mode === "plan" ? planPub : buildPub), context.mode, context.now.toISOString()]),
+		[
+			[true, "plan", "2026-11-28T00:00:00.000Z"],
+			[true, "build", "2026-11-28T00:00:00.000Z"],
+		],
+		"onResolved receives the resolved publication and the same build clock once per mode",
 	);
 });

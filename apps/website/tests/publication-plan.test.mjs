@@ -47,7 +47,7 @@ test("a plan build without the fixture switch has no fixture page, even when the
 	}
 });
 
-test("--fixtures and WEBSITE_FIXTURES=1 give the fixture plan the registry computes in node", async () => {
+test("--fixtures and WEBSITE_FIXTURES=1 give B's fixture plan the registry computes in node", async () => {
 	const expected = fixtureEntries(
 		(
 			await resolvePublication({
@@ -59,10 +59,13 @@ test("--fixtures and WEBSITE_FIXTURES=1 give the fixture plan the registry compu
 		).plan(null),
 	);
 	assert.ok(expected.some((entry) => entry.status === "notice"));
+	// Scope the equality check to B's own fixture keys so C and D can add `fixture: true` providers without breaking this test.
+	const bFixtureKeys = new Set(expected.map((entry) => entry.key));
+	const bFixtureEntries = (plan) => plan.pages.filter((entry) => bFixtureKeys.has(entry.key));
 	for (const [args, env] of [
 		[["--fixtures"], environment()],
 		[[], environment({ WEBSITE_FIXTURES: "1" })],
 	]) {
-		assert.deepEqual(fixtureEntries(runPlan(args, env)), expected, args.join(" ") || "WEBSITE_FIXTURES=1");
+		assert.deepEqual(bFixtureEntries(runPlan(args, env)), expected, args.join(" ") || "WEBSITE_FIXTURES=1");
 	}
 });

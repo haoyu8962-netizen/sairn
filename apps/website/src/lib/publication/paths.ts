@@ -26,10 +26,10 @@ export function distFile(path: string): string {
 
 const PATH_PATTERN = /^\/(?:[a-z0-9-]+\/)*$/;
 
-/** Problems with a page's path in its locale, empty when it is valid. `fileName` allows `/404.html`. */
-export function pathProblems(path: string, locale: string, { fileName = false } = {}): string[] {
+/** Problems with a page's path in its locale, empty when it is valid. `allow404` allows the single `/404.html` exception (§2). */
+export function pathProblems(path: string, locale: string, { allow404 = false } = {}): string[] {
 	const problems: string[] = [];
-	const valid = PATH_PATTERN.test(path) || (fileName && /^\/[a-z0-9-]+\.html$/.test(path));
+	const valid = PATH_PATTERN.test(path) || (allow404 && path === "/404.html");
 	if (!valid) problems.push(`path "${path}" must be lowercase a-z, 0-9 and - segments with a trailing slash`);
 	const { segment } = getLocale(locale);
 	if (segment === null) {

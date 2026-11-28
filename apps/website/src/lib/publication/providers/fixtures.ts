@@ -136,6 +136,8 @@ export const FIXTURE_LEDGER: Ledger = {
 	"markets/fixture-retired": { en: { ...marketRecord, withdrawn: LATER }, ja: marketRecord },
 };
 
+const FIXTURE_KEYS = new Set(FIXTURE_PAGES.map((page) => page.key));
+
 export const provider: PageProvider = {
 	id: "fixtures",
 	fixture: true,
@@ -147,7 +149,7 @@ export const provider: PageProvider = {
 			key: "fixture-learn",
 			path: "/fixture-learn/",
 			title: "Fixture articles",
-			includes: (page) => page.type === "learn" && page.key.startsWith("learn/fixture-"),
+			includes: (page) => page.type === "learn" && FIXTURE_KEYS.has(page.key),
 		},
 		{
 			key: "fixture-empty",

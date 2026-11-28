@@ -17,12 +17,15 @@ import type {
 	PageProvider,
 	ProvidedPage,
 	ProviderContext,
+	Publication,
 	PublicationMode,
 	PublicationPlan,
 	PlanEntry,
 	ResolvedPage,
 	StatusReason,
 } from "./types.ts";
+
+export type { Publication } from "./types.ts";
 
 export interface PublicationInput {
 	providers: readonly PageProvider[];
@@ -32,30 +35,6 @@ export interface PublicationInput {
 	now?: Date;
 	/** Run fixture providers and merge their ledgers. */
 	fixtures?: boolean;
-}
-
-export interface Publication {
-	mode: PublicationMode;
-	/** Every page the providers and declarations know, in every locale and status, sorted by key and locale. */
-	pages: readonly ResolvedPage[];
-	get(key: string, locale: string): ResolvedPage | undefined;
-	/** Built in this mode (§3 「可生成」; in plan mode it also counts `pending`, the batch after it takes effect). */
-	isGenerated(key: string, locale: string): boolean;
-	/** Locales in which the page is generated, in locale-table order. */
-	generatedLocales(key: string): string[];
-	/** Generated pages of the same hreflang group, the page itself included, in locale-table order. */
-	alternates(key: string, locale: string): ResolvedPage[];
-	generatedPages(): ResolvedPage[];
-	/** Generated and indexable: the sitemaps and the manifest's `pages`. */
-	indexablePages(): ResolvedPage[];
-	/** Pages with a ledger record, and derived pages, that are not generated, with their reason (§7). */
-	excluded(): ExcludedEntry[];
-	/** Generated migration notices (§2, §7). */
-	notices(): NoticeEntry[];
-	/** `.release/plan.json` (§7). Meaningful in plan mode; build mode throws. */
-	plan(commit: string | null): PublicationPlan;
-	/** Ledger records no provider reported: the pairing rule of §3 fails on any of them. */
-	unpairedLedgerRecords(): { key: string; locale: string }[];
 }
 
 const LEDGER_TYPES: readonly string[] = ["learn", "glossary", "market"];
@@ -82,7 +61,9 @@ export async function resolvePublication(input: PublicationInput): Promise<Publi
 		for (const declaration of (await provider.derived?.(context)) ?? []) declarations.push(declaration);
 	}
 	assertValidPages(provided, declarations);
-	return createPublication(input.mode, resolvePages(input.mode, provided, declarations, ledger), ledger);
+	const publication = createPublication(input.mode, resolvePages(input.mode, provided, declarations, ledger), ledger);
+	for (const provider of providers) await provider.onResolved?.(publication, context);
+	return publication;
 }
 
 function resolvePages(
@@ -385,7 +366,7 @@ function assertValidPages(pages: readonly ProvidedPage[], declarations: readonly
 }
 
 function pageProblems(page: ProvidedPage): string[] {
-	const problems = pathProblems(page.path, page.locale, { fileName: page.type === "existing" });
+	const problems = pathProblems(page.path, page.locale, { allow404: page.type === "existing" && page.key === "404" });
 	const ledgerType = ledgerTypeOfKey(page.key);
 	if (page.type === "existing") {
 		if (!SLUG_KEY.test(page.key) || ledgerType) problems.push("an existing page's key must not be a ledger key");

@@ -113,8 +113,38 @@ export interface PageProvider {
 	fixture?: boolean;
 	pages?: (context: ProviderContext) => readonly ProvidedPage[] | Promise<readonly ProvidedPage[]>;
 	derived?: (context: ProviderContext) => readonly DerivedDeclaration[] | Promise<readonly DerivedDeclaration[]>;
+	/**
+	 * Optional hook called once after the pages have been merged with the ledger and resolved, with the same build
+	 * `context` (including `context.now`). For post-resolution build warnings such as C's 14-day stale translation
+	 * alert: providers still never read the ledger inside `pages()` and never call `getPublication()` re-entrantly.
+	 */
+	onResolved?: (publication: Publication, context: ProviderContext) => void | Promise<void>;
 	/** Fixture providers only: ledger records merged into the real ledger while the switch is on. */
 	ledger?: Ledger;
+}
+
+export interface Publication {
+	mode: PublicationMode;
+	/** Every page the providers and declarations know, in every locale and status, sorted by key and locale. */
+	pages: readonly ResolvedPage[];
+	get(key: string, locale: string): ResolvedPage | undefined;
+	/** Built in this mode (§3 「可生成」; in plan mode it also counts `pending`, the batch after it takes effect). */
+	isGenerated(key: string, locale: string): boolean;
+	/** Locales in which the page is generated, in locale-table order. */
+	generatedLocales(key: string): string[];
+	/** Generated pages of the same hreflang group, the page itself included, in locale-table order. */
+	alternates(key: string, locale: string): ResolvedPage[];
+	generatedPages(): ResolvedPage[];
+	/** Generated and indexable: the sitemaps and the manifest's `pages`. */
+	indexablePages(): ResolvedPage[];
+	/** Pages with a ledger record, and derived pages, that are not generated, with their reason (§7). */
+	excluded(): ExcludedEntry[];
+	/** Generated migration notices (§2, §7). */
+	notices(): NoticeEntry[];
+	/** `.release/plan.json` (§7). Meaningful in plan mode; build mode throws. */
+	plan(commit: string | null): PublicationPlan;
+	/** Ledger records no provider reported: the pairing rule of §3 fails on any of them. */
+	unpairedLedgerRecords(): { key: string; locale: string }[];
 }
 
 /** One record of src/data/publish-ledger.json (§6). */

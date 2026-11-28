@@ -57,6 +57,8 @@ interface PageProvider {
   fixture?: boolean;                 // 夹具提供者：只在夹具开关打开时运行
   pages?(context: ProviderContext): readonly ProvidedPage[] | Promise<readonly ProvidedPage[]>;
   derived?(context: ProviderContext): readonly DerivedDeclaration[] | Promise<readonly DerivedDeclaration[]>;
+  onResolved?(publication: Publication, context: ProviderContext): void | Promise<void>;
+                                     // 合并台账并算完状态后按提供者顺序各调一次，传入本次结果与同一个 context.now
   ledger?: Ledger;                   // 只有夹具提供者可以带，开关打开时并进台账
 }
 interface ProviderContext { mode: "plan" | "build"; now: Date; fixtures: boolean }
@@ -89,7 +91,7 @@ interface ProvidedPage {
 }
 ```
 
-接口在合并之前检查输入，有问题就抛错，构建失败：同一页面同一语言报了两次；两个页面同一个网址；网址不合规（大写、没有尾斜线、语言前缀和 `locale` 不符、用了保留的 `/releases/`）；编号和类型对不上；文章、术语、市场页的网址不等于 `localePath(locale, "/<key>/")`（各语言沿用英文 slug，译文不能换 slug）；市场页的编号不等于 `markets/` 加 `marketSlug(coin)`、slug 撞上 `category` 或 `deployers`；两个不同的合约代码归一成同一个 slug（不管报在哪种语言，所以同一个市场页编号在各语言里报的 `coin` 必须相同）；市场页没有 `batchOpen`、`batchOpen: false` 却 `eligible: true`、报 `batch-closed` 却 `batchOpen` 不是 `false`；字段放错了类型；有资格的页面没有指纹；答案的锚点不合规；报了只由接口算的原因代号（`english-unavailable`、`migration-target-unavailable`、`migration-never-published`）。现有页面只有 404 可以用 `/404.html` 这种文件名形式的路径。
+接口在合并之前检查输入，有问题就抛错，构建失败：同一页面同一语言报了两次；两个页面同一个网址；网址不合规（大写、没有尾斜线、语言前缀和 `locale` 不符、用了保留的 `/releases/`）；编号和类型对不上；文章、术语、市场页的网址不等于 `localePath(locale, "/<key>/")`（各语言沿用英文 slug，译文不能换 slug）；市场页的编号不等于 `markets/` 加 `marketSlug(coin)`、slug 撞上 `category` 或 `deployers`；两个不同的合约代码归一成同一个 slug（不管报在哪种语言，所以同一个市场页编号在各语言里报的 `coin` 必须相同）；市场页没有 `batchOpen`、`batchOpen: false` 却 `eligible: true`、报 `batch-closed` 却 `batchOpen` 不是 `false`；字段放错了类型；有资格的页面没有指纹；答案的锚点不合规；报了只由接口算的原因代号（`english-unavailable`、`migration-target-unavailable`、`migration-never-published`）。现有页面只有 `key === "404"` 可以用 `/404.html`，其余现有页面和其他类型一律要求带尾斜线（如 `/terms.html`、`/500.html` 均报错）。
 
 ### 2.2 合并台账、算状态
 
@@ -143,7 +145,7 @@ function resolvePublication(input: {
 
 `ResolvedPage` 在 `ProvidedPage` 的字段之外另有 `status`、`reason`、`generated`、`target`（迁移说明页的新页面编号）、`ledger`（原始记录或 `null`）、`publishedAt`、`modifiedAt`、`stale`（译文的 `translatedFrom` 小于英文稿当前的 `revision`）。
 
-**变旧告警归谁**：注册接口只算 `stale`，不看时间、不发告警。共用契约第 7 节「从英文稿的 `revisionAt` 起算超过 14 天构建时报警」由工作包 C 在文章和术语的提供者里发（提供者手里有 `context.now` 和两份稿件，`revisionAt` 在 `getPublication()` 结果里英文页的 `ledger` 上）。
+**变旧告警归谁**：注册接口只算 `stale`，不看时间、不发告警。共用契约第 7 节「从英文稿的 `revisionAt` 起算超过 14 天构建时报警」由工作包 C 在文章和术语提供者的 `onResolved(publication, context)` 钩子里发：合并台账并算完状态后，注册接口把 `publication` 和同一次构建的 `context`（含 `context.now`、`context.mode`）直接传给每个已启用的提供者的 `onResolved()`。C 在钩子里遍历 `publication.pages`（取 `stale === true` 的译文与对应英文页的 `ledger?.revisionAt`，和 `context.now` 比较），**不在 `pages()` 里读台账，也不在 `pages()` 或 `onResolved()` 里重入调用 `getPublication()`**。
 
 构建里不要自己调 `resolvePublication`，用 `site.ts`：
 
