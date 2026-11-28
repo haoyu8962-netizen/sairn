@@ -7,10 +7,10 @@
   "kind": "task",
   "status": "verified",
   "topics": ["i18n-runtime"],
-  "summary": "按 14 种语言的实测加宽桌面持仓操作列（184 → 232）与委托历史的时间、价格、状态、更新时间列（最小宽度 62rem → 1160px，1440 宽仍不横向滚动），手机持仓卡片的盈亏移到表头第二行、两段各自不换行；夹具补长盈亏、高回报率、8 位小数价格与部分成交样本，新增 320/375/390 的盈亏单行断言和所测列 ≥ 8px 余量断言。官方终端没有 TWAP 的 Pause，运营方决定去掉：静态数字 PR #30 合入后并入新 main，桌面与手机都只剩 Terminate。读数为 macOS Chrome 的脚本读取。",
+  "summary": "按 14 种语言的实测加宽桌面持仓操作列（184 → 232）与委托历史的时间、价格、状态、更新时间列（最小宽度 62rem → 1160px，1440 宽仍不横向滚动），手机持仓卡片的盈亏移到表头第二行、两段各自不换行；夹具补长盈亏、高回报率、8 位小数价格与部分成交样本，新增 320/375/390 的盈亏单行断言和所测列 ≥ 8px 余量断言。官方终端没有 TWAP 的 Pause，运营方决定去掉：静态数字 PR #30 合入后并入新 main，桌面与手机都只剩 Terminate。经运营方授权推送并开 PR haoyu8962-netizen/sairn#32；main 又合入 #31、#33、#34 后 PR 与 main 冲突（只在 CHANGELOG），再用合并提交并入。读数为 macOS Chrome 的脚本读取。",
   "thread": null,
   "baseCommit": "708b43aa",
-  "commits": [],
+  "commits": ["79608822", "c39c9fdb", "30e2354b", "6da02429", "33aaa394", "4d2c74d5", "1da1c3e1", "7073fd7c", "a978c97e", "fd8fdf4d", "32543026"],
   "sources": [
     { "path": "apps/terminal/src/components/trade/positions/position-table-styles.ts" },
     { "path": "apps/terminal/src/components/trade/positions/orders-history-tab.tsx" },
@@ -138,6 +138,13 @@ P3 中采纳的：文字的纵向边界、分享按钮至少 44×44px、每段�
 复审：Codex 第 7 轮（`4d2c74d5..1da1c3e1` 与 `7073fd7c..a978c97e`）9.5/10，无 P1、P2，核对了合并提交两边的内容都在、三条消息只是转为废弃；Gemini 4 Neon 第 3 轮 9.1/10，没有必修项。成立并已修的：Gemini 的应修项，`docs/trading-toolbar-redesign.md` 的「Production decisions」和「Internationalization」两处还写着保留禁用的 Pause，与已改的动作表矛盾，已改写；记录里 Biome 的文件数 5 改为 6；测试注释改为「layout measurements」。Codex 的 P3（手机 Terminate 是否真的占满一行只靠 `w-full` 类名）：390 对照用例新增检查，每张 TWAP 卡片的直接子级只有一个按钮，且宽度等于卡片内容宽度。变异：去掉 `w-full` 不会变红，因为卡片是纵向 flex、按钮本来就会拉满，不算回归；把按钮放回两列网格，14 种语言都报「0 action buttons, expected Terminate alone」，已还原。
 
 改后账户表格套件 6/6 通过（5.1 分钟），`pnpm memory:check` 通过，`git diff --check` 无输出。这几处只动了测试、文档与记录，没有再送审。
+
+### 推送、PR 与第二次合并 main
+
+- 2026-11-28 经运营方授权，把分支头 `fd8fdf4d` 推送到 `https://github.com/haoyu8962-netizen/sairn.git`（本工作树的 `origin` 仍指向旧仓库，没有改），开 PR haoyu8962-netizen/sairn#32 进 `main`。没有开 auto-merge，也没有开 Auto-fix。
+- 2026-11-29 00:59（CST）查询：`fd8fdf4d` 上 7 项检查全部成功（静态检查、两个终端单测分片、两个浏览器回归分片、配对开关关与开两次生产构建）。这时 main 已到 `d3349c94`，多了 #31（官网行情快照）、#33（订单簿与成交列标题单位）和 #34（#33 的记录），PR 显示 `CONFLICTING`，冲突只在 `CHANGELOG.md`。
+- 运营方决定在补记录的同一次推送里并入新 main：合并提交 `32543026`（不变基、不压缩）。`CHANGELOG.md` 两处冲突（Changed 与 Fixed 各一处）两边条目都保留；14 个 `.po` 自动合并；依赖与锁文件没有变化。合并后的树上 `pnpm i18n:extract` 没有改动任何目录，三条 Pause 消息仍是废弃条目。本分支相对新 main 仍不改 `apps/terminal/src/config/**`。
+- 合并后的树（`32543026`）上的验证：`pnpm i18n:compile` 通过；`pnpm --filter @sairn/terminal typecheck` 0 个错误；提交时 lefthook 的 Biome（5 个文件）、目录提取和提交信息检查通过；账户表格套件 6/6 通过（5.2 分钟）。全量 `pnpm --filter @sairn/terminal test`（沙盒外，821 个文件）：814 个通过、1 个跳过、6 个失败，共 35 项失败。失败的是 `mobile-agent-sync-modal`（29 项）、`global-modals-hip3-disclaimer`（3 项）、`chart-build-assets`、`chart-store`、`dashboard-chrome`、`positions-panel-preload`（各 1 项），报的是超时和等不到的元素，都不在本分支改动的范围内；这 6 个文件单独重跑 110/110 通过，按负载下的偶发处理，没有改代码。`pnpm memory:check` 通过、`pnpm memory:test` 12/12，`git diff --check` 无输出。只合并了 main、补了记录，没有再送审。
 
 ## 后续与替代关系
 
