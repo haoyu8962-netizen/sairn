@@ -1,0 +1,131 @@
+---
+import ButtonLink from "@/components/ButtonLink.astro";
+import Ltr from "@/components/Ltr.astro";
+import { marketsText } from "@/lib/markets/dictionary";
+import type { MarketPageView } from "@/lib/markets/views";
+import Breadcrumbs from "./Breadcrumbs.astro";
+import MarketQa from "./MarketQa.astro";
+import TextParts from "./TextParts.astro";
+
+interface Props {
+	view: MarketPageView;
+}
+
+const { view } = Astro.props;
+const { locale } = view;
+const text = (key: string) => marketsText(locale, key);
+---
+
+<main id="main" data-cta-group data-market-page={view.key} data-market-class={view.marketClass} class="mx-auto w-full max-w-site px-5 py-10 sm:px-8 md:py-14">
+	<Breadcrumbs crumbs={view.breadcrumbs} label={text("breadcrumb.label")} />
+
+	<section id="overview" aria-labelledby="market-title" class="mt-6 max-w-3xl">
+		<h1 id="market-title" class="text-2xl font-medium text-balance md:text-3xl"><TextParts parts={view.titleParts} /></h1>
+		<p class="mt-4 text-md text-fg-muted"><TextParts parts={view.overviewParts} /></p>
+		{view.notReviewed && <p data-not-reviewed class="mt-3 text-sm text-fg-muted">{view.notReviewed}</p>}
+		{view.overviewNotShares && <p data-not-shares class="mt-3 text-sm text-fg-muted">{view.overviewNotShares}</p>}
+		<div class="mt-6 flex flex-col items-start gap-3">
+			<ButtonLink href={view.terminalUrl} variant="primary" size="md" icon="external"><TextParts parts={view.ctaLabelParts} /></ButtonLink>
+			<p class="text-xs text-fg-subtle">{view.risk}</p>
+		</div>
+	</section>
+
+	<section id="what-it-is" aria-labelledby="what-it-is-title" class="mt-12 max-w-3xl">
+		<h2 id="what-it-is-title" class="text-lg font-medium">{text("whatItIs.title")}</h2>
+		<p class="mt-3 text-sm text-fg-muted"><TextParts parts={view.whatItIs.referencesParts} /></p>
+		<p class="mt-2 text-sm text-fg-muted">{view.whatItIs.position}</p>
+		{view.whatItIs.notShares && <p data-not-shares class="mt-2 text-sm text-fg-muted">{view.whatItIs.notShares}</p>}
+		{view.whatItIs.notIpo && <p data-not-ipo class="mt-2 text-sm text-fg-muted">{view.whatItIs.notIpo}</p>}
+	</section>
+
+	<section id="facts" aria-labelledby="facts-table-title" class="mt-12 max-w-3xl">
+		<h2 id="facts-table-title" class="text-lg font-medium">{text("facts.title")}</h2>
+		<dl class="mt-4 grid grid-cols-1 gap-x-6 text-sm sm:grid-cols-[minmax(10rem,auto)_1fr]">
+			{view.facts.map((fact) => (
+				<>
+					<dt class="border-t border-stroke-weaker pt-3 text-fg-subtle">{fact.label}</dt>
+					<dd data-fact={fact.label} class="pb-3 text-fg sm:border-t sm:border-stroke-weaker sm:pt-3">
+						{fact.ltr ? <Ltr>{fact.value}</Ltr> : fact.value}
+						{fact.note && <span data-not-reviewed class="mt-1 block text-xs text-fg-subtle">{fact.note}</span>}
+					</dd>
+				</>
+			))}
+		</dl>
+		<p class="mt-3 text-xs text-fg-subtle">{view.dataAsOf}</p>
+	</section>
+
+	{(view.blocks.terms || view.blocks.closedPricing) && (
+		<section id="how-it-works" aria-labelledby="how-it-works-title" class="mt-12 max-w-3xl">
+			<h2 id="how-it-works-title" class="text-lg font-medium">{text("howItWorks.title")}</h2>
+			{view.blocks.terms && (
+				<dl class="mt-4 text-sm">
+					{view.howItWorks.unit && (
+						<>
+							<dt class="text-fg-subtle">{text("howItWorks.unit")}</dt>
+							<dd data-unit class="mt-1 text-fg">{view.howItWorks.unit}</dd>
+						</>
+					)}
+					{view.howItWorks.settlement && (
+						<>
+							<dt class="mt-3 text-fg-subtle">{text("howItWorks.settlement")}</dt>
+							<dd data-settlement class="mt-1 text-fg">{view.howItWorks.settlement}</dd>
+						</>
+					)}
+				</dl>
+			)}
+			{view.howItWorks.closed && <p data-closed-pricing class="mt-4 text-sm text-fg-muted">{view.howItWorks.closed}</p>}
+			{view.howItWorks.sourceLabel && view.howItWorks.sourceUrls.length > 0 && (
+				<p class="mt-3 text-xs text-fg-subtle">
+					{view.howItWorks.sourceLabel}
+					{view.howItWorks.sourceUrls.map((url) => (
+						<> <a href={url} rel="noopener" class="underline underline-offset-2 hover:text-fg-muted"><Ltr>{new URL(url).host}</Ltr></a></>
+					))}
+				</p>
+			)}
+		</section>
+	)}
+
+	{view.fees && (
+		<section id="fees" aria-labelledby="fees-title" class="mt-12 max-w-3xl">
+			<h2 id="fees-title" class="text-lg font-medium">{view.fees.title}</h2>
+			<p class="mt-3 text-sm text-fg-muted">{view.fees.intro}</p>
+			{view.fees.hip3Note && <p class="mt-2 text-sm text-fg-muted">{view.fees.hip3Note}</p>}
+			<div class="mt-4 overflow-x-auto">
+				<table class="w-full min-w-[28rem] text-left text-sm">
+					<thead class="text-xs text-fg-subtle">
+						<tr>
+							<th scope="col" class="py-2 pe-4 font-normal">{text("fees.item")}</th>
+							<th scope="col" class="py-2 pe-4 text-end font-normal">{text("fees.taker")}</th>
+							<th scope="col" class="py-2 text-end font-normal">{text("fees.maker")}</th>
+						</tr>
+					</thead>
+					<tbody>
+						{view.fees.rows.map((row) => (
+							<tr class:list={["border-t border-stroke-weaker", row.total && "font-medium text-fg"]}>
+								<th scope="row" class="py-2 pe-4 font-normal text-fg-muted">{row.label}</th>
+								<td class="py-2 pe-4 text-end"><Ltr>{row.taker}</Ltr></td>
+								<td class="py-2 text-end"><Ltr>{row.maker}</Ltr></td>
+							</tr>
+						))}
+					</tbody>
+				</table>
+			</div>
+			<p class="mt-3 text-xs text-fg-subtle">{view.fees.twap}</p>
+		</section>
+	)}
+
+	<MarketQa items={view.qa} title={text("qa.title")} />
+
+	{view.links.length > 0 && (
+		<section id="links" aria-labelledby="links-title" class="mt-12 max-w-3xl">
+			<h2 id="links-title" class="text-lg font-medium">{text("links.title")}</h2>
+			<ul class="mt-3 flex flex-col gap-2 text-sm">
+				{view.links.map((link) => (
+					<li>
+						<a href={link.href} rel={link.external ? "noopener" : undefined} class="underline underline-offset-2 hover:text-fg-muted">{link.label}</a>
+					</li>
+				))}
+			</ul>
+		</section>
+	)}
+</main>

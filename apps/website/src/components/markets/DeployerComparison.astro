@@ -1,0 +1,51 @@
+---
+import Ltr from "@/components/Ltr.astro";
+import { marketsText } from "@/lib/markets/dictionary";
+import type { ComparisonView } from "@/lib/markets/views";
+import Breadcrumbs from "./Breadcrumbs.astro";
+
+interface Props {
+	view: ComparisonView;
+}
+
+const { view } = Astro.props;
+const text = (key: string) => marketsText(view.locale, key);
+---
+
+<main id="main" data-deployer-comparison class="mx-auto w-full max-w-site px-5 py-10 sm:px-8 md:py-14">
+	<Breadcrumbs crumbs={view.breadcrumbs} label={text("breadcrumb.label")} />
+	<section id="overview" aria-labelledby="comparison-title" class="mt-6">
+		<h1 id="comparison-title" class="text-2xl font-medium text-balance md:text-3xl">{view.title}</h1>
+		<p class="mt-4 max-w-3xl text-md text-fg-muted">{view.intro}</p>
+		{view.notReviewed && <p data-not-reviewed class="mt-3 max-w-3xl text-sm text-fg-muted">{view.notReviewed}</p>}
+		<p class="mt-2 text-xs text-fg-subtle">{view.dataAsOf}</p>
+		<div class="mt-6 overflow-x-auto">
+			<table class="w-full min-w-[40rem] text-left text-sm">
+				<thead class="text-xs text-fg-subtle">
+					<tr>
+						<th scope="col" class="py-2 pe-4 font-normal">{text("comparison.deployer")}</th>
+						<th scope="col" class="py-2 pe-4 font-normal">{text("comparison.markets")}</th>
+						<th scope="col" class="py-2 pe-4 font-normal">{text("comparison.isolatedOnly")}</th>
+						<th scope="col" class="py-2 pe-4 font-normal">{text("comparison.feeScales")}</th>
+						<th scope="col" class="py-2 font-normal">{text("comparison.growthMode")}</th>
+					</tr>
+				</thead>
+				<tbody>
+					{view.rows.map((row) => (
+						<tr data-deployer-row={row.dex} class="border-t border-stroke-weaker align-top">
+							<th scope="row" class="py-2 pe-4 font-normal text-fg">
+								{row.href ? <a href={row.href} class="underline underline-offset-2 hover:text-fg-muted">{row.deployer}</a> : row.deployer}
+							</th>
+							<td data-stat="markets" class="py-2 pe-4"><Ltr>{row.markets}</Ltr></td>
+							<td data-stat="isolated" class="py-2 pe-4">{row.isolatedOnly}</td>
+							<td data-stat="scales" class="py-2 pe-4">
+								{row.feeScales.map((scale) => <span class="block">{scale}</span>)}
+							</td>
+							<td data-stat="growth" class="py-2">{row.growthMode}</td>
+						</tr>
+					))}
+				</tbody>
+			</table>
+		</div>
+	</section>
+</main>

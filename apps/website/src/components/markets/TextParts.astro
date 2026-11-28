@@ -1,0 +1,13 @@
+---
+import Ltr from "@/components/Ltr.astro";
+import type { TextPart } from "@/lib/markets/dictionary";
+
+interface Props {
+	parts: readonly TextPart[];
+	ltr?: readonly string[];
+}
+
+const { parts, ltr = ["coin", "amount", "oldCoin", "newCoin"] } = Astro.props;
+---
+
+{parts.map((part) => ("text" in part ? part.text : ltr.includes(part.param) ? <Ltr>{part.value}</Ltr> : part.value))}
