@@ -8287,7 +8287,6 @@ msgstr "Un único punto de datos en <0>{latestValue}</0>."
 #: src/components/trade/orderbook/orderbook-row.tsx
 #: src/components/trade/orderbook/trade-row.tsx
 #: src/components/trade/orderbook/trade-row.tsx
-#: src/components/trade/orderbook/trades-panel.tsx
 #: src/components/trade/positions/funding-tab.tsx
 #: src/components/trade/positions/history-tab.tsx
 #: src/components/trade/positions/history-tab.tsx
@@ -8307,7 +8306,7 @@ msgstr "Tamaño"
 #: src/config/orderbook-labels.ts
 msgctxt "Order book column"
 msgid "Size"
-msgstr "Tamaño"
+msgstr "Tam."
 
 #: src/components/trade/positions/position-tpsl-modal.tsx
 #: src/components/trade/positions/position-tpsl-modal.tsx
@@ -10210,7 +10209,11 @@ msgstr "Demasiadas solicitudes. Espera un momento y vuelve a intentarlo."
 #: src/components/trade/orderbook/orderbook-hover-tooltip.tsx
 #: src/components/trade/orderbook/orderbook-row.tsx
 #: src/components/trade/positions/balances-tab.tsx
+msgid "Total"
+msgstr "Total"
+
 #: src/config/orderbook-labels.ts
+msgctxt "Order book column"
 msgid "Total"
 msgstr "Total"
 

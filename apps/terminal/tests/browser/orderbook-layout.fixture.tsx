@@ -3,10 +3,26 @@ import { useEffect } from "react";
 import { MobileBookView } from "@/components/trade/mobile/mobile-book-view";
 import { OrderbookPanel } from "@/components/trade/orderbook/orderbook-panel";
 import { createI18nRoot } from "@/lib/tests/harness/react";
+import { messages as ar } from "@/locales/ar/messages.po";
+import { messages as en } from "@/locales/en/messages.po";
+import { messages as es } from "@/locales/es/messages.po";
+import { messages as fr } from "@/locales/fr/messages.po";
+import { messages as hi } from "@/locales/hi/messages.po";
+import { messages as id } from "@/locales/id/messages.po";
+import { messages as ja } from "@/locales/ja/messages.po";
+import { messages as ko } from "@/locales/ko/messages.po";
+import { messages as pt } from "@/locales/pt/messages.po";
+import { messages as ru } from "@/locales/ru/messages.po";
+import { messages as tr } from "@/locales/tr/messages.po";
+import { messages as vi } from "@/locales/vi/messages.po";
+import { messages as zh } from "@/locales/zh/messages.po";
+import { messages as zhTW } from "@/locales/zh-TW/messages.po";
 import { useSetTheme } from "@/stores/use-global-settings-store";
+import { useOrderEntryActions } from "@/stores/use-order-entry-store";
 import { getOrderbookActionsStore } from "@/stores/use-orderbook-actions-store";
 import {
 	type BrowserOrderbookEvent,
+	setBrowserMarketPairName,
 	setBrowserOrderbookEvent,
 	setBrowserOrderbookPending,
 	setBrowserOrderbookUnavailable,
@@ -14,12 +30,18 @@ import {
 import { setBrowserOrderbookReference } from "./trade-panel-all-orders.browser";
 import "./mobile-orderbook-cls.css";
 
+const catalogs = { en, zh, "zh-TW": zhTW, ja, ko, vi, id, hi, es, pt, fr, tr, ru, ar };
+
 interface FixtureOptions {
 	view: "desktop" | "compact" | "split";
 	height: number;
 	width: number;
 	depth?: number;
 	pending?: boolean;
+	locale?: keyof typeof catalogs;
+	pairName?: string;
+	sizeMode?: "base" | "quote";
+	bookView?: "book" | "trades";
 }
 
 interface HoverSnapshotOptions {
@@ -44,29 +66,37 @@ declare global {
 const element = document.getElementById("root");
 if (!element) throw new Error("Missing fixture root");
 const root = createI18nRoot(element);
-i18n.loadAndActivate({ locale: "en", messages: {} });
 document.body.style.margin = "0";
 let currentView: FixtureOptions["view"] = "desktop";
 let snapshotTime = 0;
 
-function OrderbookLayoutFixture({ view, height, width }: FixtureOptions) {
+function OrderbookLayoutFixture({ view, height, width, sizeMode = "base", bookView = "book" }: FixtureOptions) {
 	const setTheme = useSetTheme();
+	const { setSizeMode } = useOrderEntryActions();
 	useEffect(() => {
 		window.setOrderbookHoverTheme = setTheme;
 	}, [setTheme]);
+	useEffect(() => {
+		setSizeMode(sizeMode);
+	}, [setSizeMode, sizeMode]);
 	return (
 		<div data-slot="orderbook-layout-fixture" style={{ display: "flex", flexDirection: "column", height, width }}>
 			{view === "desktop" ? (
 				<OrderbookPanel />
 			) : (
-				<MobileBookView active compact={view === "compact"} inTabLayout view="book" />
+				<MobileBookView active compact={view === "compact"} inTabLayout view={bookView} />
 			)}
 		</div>
 	);
 }
 
-window.setOrderbookLayoutFixture = ({ view, height, width, depth = 20, pending = false }) => {
+window.setOrderbookLayoutFixture = (options) => {
+	const { view, depth = 20, pending = false, locale = "en", pairName = "CLS_HYPE-USDC" } = options;
 	currentView = view;
+	i18n.loadAndActivate({ locale, messages: catalogs[locale] });
+	document.documentElement.lang = locale;
+	document.documentElement.dir = locale === "ar" ? "rtl" : "ltr";
+	setBrowserMarketPairName(pairName);
 	getOrderbookActionsStore().actions.clearSelectedPrice();
 	if (pending) setBrowserOrderbookPending();
 	else
@@ -79,7 +109,7 @@ window.setOrderbookLayoutFixture = ({ view, height, width, depth = 20, pending =
 				Array.from({ length: depth }, (_, rank) => ({ n: 1, px: String(101 + rank), sz: "1" })),
 			],
 		});
-	root.render(<OrderbookLayoutFixture key={view} view={view} height={height} width={width} />);
+	root.render(<OrderbookLayoutFixture key={view} {...options} />);
 };
 window.publishOrderbookHoverSnapshot = ({ ask, bid, size = "1", sizes = [] } = {}) => {
 	const levels: BrowserOrderbookEvent["levels"] = [

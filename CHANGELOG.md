@@ -88,6 +88,8 @@ changes, not evidence that a build has been deployed or accepted on real devices
 
 - An active TWAP shows only Terminate, on desktop and on the phone: the disabled Pause button next to
   it is gone, because Hyperliquid has no pause for a TWAP and the official terminal shows none.
+- The Recent Trades column headings (Price, Size, Time) are no longer upper-case with wide letter
+  spacing, on desktop and on phones. They now match the order book headings and the official terminal.
 - The surfaces set in IBM Plex Sans (header, market overview, token selector, account tables, menus and
   funds dialogs) now draw Latin Extended, Vietnamese, Cyrillic and Greek letters, for example in a token
   name, in IBM Plex instead of a system font. Hovering, pressing or focusing the language button starts
@@ -163,6 +165,16 @@ changes, not evidence that a build has been deployed or accepted on real devices
   Vietnamese, French, Turkish, Spanish, Portuguese, Japanese and Traditional Chinese text no longer
   runs into the next column. The order history keeps fitting a 1440px window without scrolling
   sideways.
+- The desktop order book and Recent Trades column headings no longer cut off a unit of up to four letters
+  (such as USDC or HYPE) at the default 1421px layout. Spanish, Indonesian, Turkish, Russian and Arabic use a short form in these columns
+  only (`Tam.`, `Ukr.`, `Mik.` / `Top.`, `Разм.`, `إجمالي`), and other screens keep the full word. Two
+  cases are still cut. Vietnamese `Lượng` in the order book size column, with USDC as the unit, is less
+  than 1.7px short at panel widths above 261px and up to 266px, which include the default 1421px layout.
+  Arabic `إجمالي` in the order book total column, with USDC as the unit, is cut on Linux at the default
+  1421px layout: the interface fonts have no Arabic letters, and the Linux system font draws them wider
+  than macOS does. When you narrow the panel to 261px or less, the
+  headings drop the unit and keep the whole word, instead of cutting it off. Before, the unit was only
+  dropped at 239px or less. Symbols longer than four letters still shorten after the full word.
 - The Circle deposit limits, the referral code volume threshold and the leaderboard exclusion rule
   now follow the number-format setting (for example `10.000.000 USDC` or `10 000 000 USDC`), in the
   deposit form, in its error messages and notifications, and on the Referrals and Leaderboard pages.

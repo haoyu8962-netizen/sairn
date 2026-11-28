@@ -358,6 +358,7 @@ pnpm --dir apps/terminal exec vitest run \
   src/lib/tests/orderbook-price-selection.test.tsx \
   src/lib/tests/mobile-orderbook-mode.test.tsx \
   src/lib/tests/mobile-book-header-contract.test.ts \
+  src/lib/tests/orderbook-catalogs.test.ts \
   src/lib/tests/orderbook-feed-l2-retry.test.tsx \
   src/lib/tests/orderbook-feed-probe-cancellation.test.tsx
 

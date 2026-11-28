@@ -9,21 +9,25 @@ export type BrowserOrderbookEvent = {
 };
 
 const listeners = new Set<() => void>();
+const marketListeners = new Set<() => void>();
 const hyperliquidContext = { env: "Mainnet" };
-const selectedMarket = {
-	data: {
-		kind: "perp",
-		markPx: "100.05",
-		midPx: "100.05",
-		markPriceStatus: "success",
-		get midPriceReceivedAt() {
-			return Date.now();
+function createSelectedMarket(pairName: string) {
+	return {
+		data: {
+			kind: "perp",
+			markPx: "100.05",
+			midPx: "100.05",
+			markPriceStatus: "success",
+			get midPriceReceivedAt() {
+				return Date.now();
+			},
+			name: "CLS_HYPE",
+			pairName,
+			szDecimals: 2,
 		},
-		name: "CLS_HYPE",
-		pairName: "CLS_HYPE-USDC",
-		szDecimals: 2,
-	},
-};
+	};
+}
+let selectedMarket = createSelectedMarket("CLS_HYPE-USDC");
 const pendingSubscription = {
 	data: undefined,
 	error: undefined,
@@ -100,8 +104,19 @@ export function useHyperliquid() {
 	return hyperliquidContext;
 }
 
+export function setBrowserMarketPairName(pairName: string) {
+	selectedMarket = createSelectedMarket(pairName);
+	for (const listener of marketListeners) listener();
+}
+
 export function useSelectedMarketInfo() {
-	return selectedMarket;
+	return useSyncExternalStore(
+		(listener) => {
+			marketListeners.add(listener);
+			return () => marketListeners.delete(listener);
+		},
+		() => selectedMarket,
+	);
 }
 
 export function useSubscription(method: string) {

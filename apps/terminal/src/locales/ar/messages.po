@@ -8287,7 +8287,6 @@ msgstr "نقطة بيانات واحدة عند <0>{latestValue}</0>."
 #: src/components/trade/orderbook/orderbook-row.tsx
 #: src/components/trade/orderbook/trade-row.tsx
 #: src/components/trade/orderbook/trade-row.tsx
-#: src/components/trade/orderbook/trades-panel.tsx
 #: src/components/trade/positions/funding-tab.tsx
 #: src/components/trade/positions/history-tab.tsx
 #: src/components/trade/positions/history-tab.tsx
@@ -10210,9 +10209,13 @@ msgstr "طلبات كثيرة جدًا. انتظر لحظة ثم حاول مرة
 #: src/components/trade/orderbook/orderbook-hover-tooltip.tsx
 #: src/components/trade/orderbook/orderbook-row.tsx
 #: src/components/trade/positions/balances-tab.tsx
-#: src/config/orderbook-labels.ts
 msgid "Total"
 msgstr "الإجمالي"
+
+#: src/config/orderbook-labels.ts
+msgctxt "Order book column"
+msgid "Total"
+msgstr "إجمالي"
 
 #: src/components/trade/mobile/mobile-book-view.tsx
 #: src/components/trade/mobile/mobile-book-view.tsx

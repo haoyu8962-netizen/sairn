@@ -5,7 +5,8 @@
 ## 几何
 
 - 行显示 `Price / Size / Time`，表头与行共用同一 `trades-grid` 网格定义；正常桌面宽度下列比例为 `1fr / 2fr / 2fr`，行高 24px（`h-6`），与终端的数据密度一致。
-- 响应式断点由 `orderbook-panel` 容器查询决定，不读取页面视口：宽度低于 240px 时隐藏可见的标签文字但保留可访问名称；低于 200px 时隐藏 `Time`，保留两列 `Price / Size`。中间档位收窄列的最小宽度，定义见 `apps/terminal/src/styles.css` 的 `.trades-grid` 规则。
+- 表头与订单簿列头一样用原有大小写，不再全大写、不加宽字距，与官方终端的成交列头相同（2026-11-28，桌面和手机的成交列头一起改；紧凑模式用同一表头，也一起改，但应用里目前打不开紧凑成交视图）。数量列头复用订单簿的数量列消息 `ORDERBOOK_LABELS.size`（上下文 `Order book column`），放不下的语言用同一组短写，见 [订单簿布局规范](orderbook-layout.md) 与 `docs/i18n-presentation.md`。
+- 响应式断点由 `orderbook-panel` 容器查询决定，不读取页面视口：宽度不超过 261px 时数量列头不显示 `(基础资产)` 单位，文字保留（与订单簿列头共用一条规则，2026-11-28）；不超过 239px 时隐藏标签页的可见文字，但保留可访问名称；不超过 199px 时隐藏 `Time`，保留两列 `Price / Size`。中间档位收窄列的最小宽度，定义见 `apps/terminal/src/styles.css` 的 `.trades-grid` 规则。
 - 紧凑（移动）视图使用两列网格与更小字号，遵循相同的字符串与精度规则。
 
 ## 数据
@@ -19,7 +20,7 @@
 
 ## 验证
 
-修改列定义、断点或精度时，在 1001px、1420px 附近及最窄容器宽度下核对表头与行对齐、`Time` 列隐藏、标签可访问名称保留。运行：
+修改列定义、断点或精度时，在 1001px、1420px 附近及最窄容器宽度下核对表头与行对齐、`Time` 列隐藏、标签可访问名称保留。列头文字与单位由 `tests/browser/orderbook-layout.pw.ts` 的「order book and trade headings」按 14 种语言核对（`pnpm --dir apps/terminal exec playwright test --config tests/browser/playwright.config.ts tests/browser/orderbook-layout.pw.ts`）。运行：
 
 ```bash
 pnpm --dir apps/terminal exec vitest run \
