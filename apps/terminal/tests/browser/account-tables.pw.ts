@@ -221,8 +221,8 @@ async function openView(page: Page, width: number, view: View) {
 
 /**
  * Columns widened from measurements (docs/layout-integrity.md, 2026-11-28), by view and column index. Each must
- * stay at least MIN_COLUMN_SLACK wider than its widest content (text and buttons plus the cell's padding, read
- * with wrapping turned off) in every language, and no measured cell may wrap or render more lines than the
+ * stay at least MIN_COLUMN_SLACK wider than its widest content (text, buttons and inline boxes such as the status
+ * badge, plus the cell's padding, read with wrapping turned off) in every language, and no measured cell may wrap or render more lines than the
  * column's design has (the price column shows execution and protection or trigger on two lines), so a slightly
  * longer value or another font does not put the overflow back.
  */
@@ -268,7 +268,7 @@ function columnSlack({ root, columns }: { root: string; columns: readonly { inde
 				["BUTTON", "A", "IMG"].includes(control.tagName) ||
 				control instanceof SVGSVGElement ||
 				style.display.startsWith("inline-");
-			if (!boxed || style.position === "absolute") continue;
+			if (!boxed || style.position === "absolute" || style.visibility === "hidden") continue;
 			const box = control.getBoundingClientRect();
 			if (box.width > 0 && box.height > 0) boxes.push(box);
 		}
@@ -367,6 +367,13 @@ async function readLocale(page: Page, width: number, locale: Locale) {
 			const protectionPrice = longPriceRow.locator("td").nth(3).locator("bdi").filter({ hasText: /^[\u200e\u200f]*\$?0\.00012345$/ });
 			await expect(protectionPrice).toHaveCount(1);
 			await expect(protectionPrice).toBeVisible();
+			const rows = page.locator(`${root} table:visible tbody tr`);
+			const partialRow = rows.filter({ hasText: "2,469.12" });
+			await expect(partialRow).toHaveCount(1);
+			const filledStatus = (await rows.filter({ hasText: "BTC/USDC" }).locator("td").nth(5).innerText()).trim();
+			const partialStatus = partialRow.locator("td").nth(5);
+			await expect(partialStatus).not.toHaveText(filledStatus);
+			if (locale === "en") await expect(partialStatus).toHaveText("Partially filled");
 			const { scrollWidth, clientWidth } = await page.evaluate(scrollExtent, root);
 			if (width >= 1440 && scrollWidth > clientWidth) {
 				columnProblems.push(`orders-history scrolls sideways at ${width}px (${scrollWidth} > ${clientWidth})`);
