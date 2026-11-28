@@ -105,7 +105,7 @@ function recordProblems(type: LedgerPageType, locale: LocaleCode, record: unknow
 		}
 		return problems;
 	}
-	if (!isTimestamp(publishedAt)) problems.push("publishedAt must be a UTC timestamp like 2026-12-03T06:04:11Z");
+	if (!isTimestamp(publishedAt)) problems.push("publishedAt must be a UTC timestamp of an existing date, like 2026-12-03T06:04:11Z");
 	if (modifiedAt !== undefined && modifiedAt !== null && !isTimestamp(modifiedAt)) {
 		problems.push("modifiedAt must be null or a UTC timestamp");
 	}
@@ -129,8 +129,11 @@ function isPlainObject(value: unknown): value is Record<string, unknown> {
 	return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
+/** A UTC timestamp of a date and time that exist: Date.parse rolls 2026-02-30 over into March, so round-trip it. */
 function isTimestamp(value: unknown): boolean {
-	return typeof value === "string" && UTC_TIMESTAMP.test(value) && !Number.isNaN(Date.parse(value));
+	if (typeof value !== "string" || !UTC_TIMESTAMP.test(value)) return false;
+	const time = Date.parse(value);
+	return !Number.isNaN(time) && new Date(time).toISOString() === `${value.slice(0, -1)}.000Z`;
 }
 
 function isHex(value: unknown): boolean {

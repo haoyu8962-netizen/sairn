@@ -43,6 +43,8 @@ interface MarketOptions {
 	eligible?: boolean;
 	reason?: IneligibleReason;
 	migratedTo?: string;
+	/** Defaults to `false` for `batch-closed`, else `true`. */
+	batchOpen?: boolean;
 }
 
 function market(coin: string, locale: LocaleCode, options: MarketOptions = {}): ProvidedPage {
@@ -64,6 +66,7 @@ function market(coin: string, locale: LocaleCode, options: MarketOptions = {}): 
 		hreflangGroup: key,
 		coin,
 		intents: ["what_is", "fees"],
+		batchOpen: options.batchOpen ?? options.reason !== "batch-closed",
 		...(options.migratedTo ? { migratedTo: options.migratedTo } : {}),
 	};
 }
@@ -95,7 +98,8 @@ export const FIXTURE_PAGES: readonly ProvidedPage[] = [
 	// Markets: ALPHA live in en, pending in ja, its batch closed for zh-Hant; BETA registered but ineligible and
 	// never published; GAMMA withdrawn before its first release (a record with only `withdrawn`); DELTA gone from
 	// the snapshot after its release; OLD converted into ALPHA, so its old URLs carry notices where ALPHA will be
-	// generated and are suppressed where it will not.
+	// generated and are suppressed where it will not; RETIRED also converted into ALPHA, but its English old URL is
+	// withdrawn, so its ja old URL gets no notice although ALPHA ja is about to be generated (english-unavailable).
 	market("fixture:ALPHA", "en"),
 	market("fixture:ALPHA", "ja"),
 	market("fixture:ALPHA", "zh-Hant", { eligible: false, reason: "batch-closed" }),
@@ -105,8 +109,10 @@ export const FIXTURE_PAGES: readonly ProvidedPage[] = [
 	market("fixture:OLD", "en", { eligible: false, reason: "market-missing", migratedTo: "markets/fixture-alpha" }),
 	market("fixture:OLD", "ja", { eligible: false, reason: "market-missing", migratedTo: "markets/fixture-alpha" }),
 	market("fixture:OLD", "zh-Hant", { eligible: false, reason: "market-missing", migratedTo: "markets/fixture-alpha" }),
-	// OLD was never published in fr, so its fr URL gets no notice.
+	// OLD was never published in fr, so its fr URL gets no notice (migration-never-published).
 	market("fixture:OLD", "fr", { eligible: false, reason: "market-missing", migratedTo: "markets/fixture-alpha" }),
+	market("fixture:RETIRED", "en", { eligible: false, reason: "market-missing", migratedTo: "markets/fixture-alpha" }),
+	market("fixture:RETIRED", "ja", { eligible: false, reason: "market-missing", migratedTo: "markets/fixture-alpha" }),
 ];
 
 export const FIXTURE_LEDGER: Ledger = {
@@ -127,6 +133,7 @@ export const FIXTURE_LEDGER: Ledger = {
 	"markets/fixture-gamma": { en: { withdrawn: LATER } },
 	"markets/fixture-delta": { en: marketRecord },
 	"markets/fixture-old": { en: marketRecord, ja: marketRecord, "zh-Hant": marketRecord },
+	"markets/fixture-retired": { en: { ...marketRecord, withdrawn: LATER }, ja: marketRecord },
 };
 
 export const provider: PageProvider = {

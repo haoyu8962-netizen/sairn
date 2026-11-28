@@ -15,7 +15,10 @@ const WEBSITE_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 export const BUILD_STEPS_DIR = join(WEBSITE_ROOT, "build-steps");
 export const PLAN_ROUTE = "/publication-plan.json";
 
-/** True while scripts/publication-plan.mjs builds: build steps do not run for a throwaway output. */
+/**
+ * True while scripts/publication-plan.mjs builds: build steps do not run for a throwaway output. The same test as
+ * planModeEnabled() in src/lib/publication/source.ts, which makes getPublication() default to the plan mode then.
+ */
 export function planModeEnabled(env = process.env) {
 	return env.WEBSITE_PUBLICATION_MODE === "plan";
 }
@@ -51,13 +54,14 @@ export async function runBuildSteps(distDir, { directory = BUILD_STEPS_DIR, logg
 	return ran;
 }
 
-export function publication() {
+/** `directory` and `env` are for tests; astro.config.mjs calls publication() without them. */
+export function publication({ directory = BUILD_STEPS_DIR, env = process.env } = {}) {
 	return {
 		name: "website-publication",
 		hooks: {
 			"astro:build:done": async ({ dir, logger }) => {
-				if (planModeEnabled()) return;
-				const ran = await runBuildSteps(fileURLToPath(dir), { logger });
+				if (planModeEnabled(env)) return;
+				const ran = await runBuildSteps(fileURLToPath(dir), { directory, logger });
 				if (ran.length > 0) logger.info(`ran ${ran.length} build step(s)`);
 			},
 		},

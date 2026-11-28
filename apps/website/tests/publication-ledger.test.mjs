@@ -19,9 +19,10 @@ const AT = "2026-12-03T06:04:11Z";
 const article = { publishedAt: AT, revision: 1, valuesHash: "71ab", modifiedAt: null };
 const market = { publishedAt: AT, factsHash: "9f2c", modifiedAt: null };
 
-test("the committed ledger is the empty one of the skeleton and reads cleanly", () => {
-	assert.equal(readFileSync(LEDGER_PATH, "utf8"), "{}\n");
-	assert.deepEqual(readLedger(LEDGER_PATH), {});
+test("the committed ledger passes the ledger's own checks, whatever the release script has written into it", () => {
+	// Only the format is pinned: the skeleton commits {}, and the release script (work package E) adds records later.
+	const ledger = readLedger(LEDGER_PATH, { preflight: preflightEnabled() });
+	assert.deepEqual(ledger, JSON.parse(readFileSync(LEDGER_PATH, "utf8")));
 });
 
 test("well-formed records of every ledger type pass", () => {
@@ -35,6 +36,8 @@ test("well-formed records of every ledger type pass", () => {
 		"markets/xyz-old": { en: { withdrawn: AT } },
 	};
 	assert.equal(parseLedger(ledger), ledger);
+	const leapDay = { "markets/xyz-tsm": { en: { ...market, publishedAt: "2028-02-29T23:59:59Z" } } };
+	assert.equal(parseLedger(leapDay), leapDay, "a leap day exists");
 	assert.deepEqual(ledgerRecord(ledger, "markets/xyz-old", "en"), { withdrawn: AT });
 	assert.equal(ledgerRecord(ledger, "markets/xyz-old", "ja"), null);
 	assert.equal(ledgerRecord(ledger, "learn/missing", "en"), null);
@@ -67,6 +70,12 @@ test("malformed ledgers fail with the page, the locale and the problem", () => {
 		[{ "markets/x": { en: { ...market, revision: 1 } } }, /unknown field "revision"/],
 		[{ "markets/x": { en: { ...market, modifiedAt: "yesterday" } } }, /modifiedAt must be null or a UTC timestamp/],
 		[{ "markets/x": { en: { ...market, withdrawn: true } } }, /withdrawn must be a UTC timestamp/],
+		// Dates and times that do not exist, which Date.parse rolls over instead of rejecting.
+		[{ "learn/x": { en: { ...article, publishedAt: "2026-02-30T00:00:00Z" } } }, /publishedAt must be a UTC timestamp/],
+		[{ "learn/x": { en: { ...article, publishedAt: "2027-02-29T00:00:00Z" } } }, /publishedAt must be a UTC timestamp/],
+		[{ "markets/x": { en: { ...market, modifiedAt: "2026-04-31T06:00:00Z" } } }, /modifiedAt must be null or a UTC timestamp/],
+		[{ "markets/x": { en: { withdrawn: "2026-12-03T24:00:00Z" } } }, /withdrawn must be a UTC timestamp/],
+		[{ "learn/x": { en: { ...article, revisionAt: "2026-11-31T06:04:11Z" } } }, /revisionAt is a UTC timestamp/],
 	];
 	for (const [ledger, message] of cases) assert.throws(() => parseLedger(ledger), message, JSON.stringify(ledger));
 });

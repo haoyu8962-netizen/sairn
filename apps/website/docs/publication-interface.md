@@ -42,7 +42,8 @@ const { lang, direction } = getLocale("ar");         // "ar", "rtl"
 | `registry.ts` | `resolvePublication()`，纯函数，不读文件、不依赖 Astro |
 | `ledger.ts` | 读台账（第 3 节） |
 | `paths.ts` | `marketSlug()`、`distFile()`、路径检查 |
-| `site.ts` | 构建里的入口：自动发现提供者、读仓库里的台账、读开关，按模式各算一次 |
+| `site.ts` | 构建里的入口：自动发现提供者、读仓库里的台账，交给 `source.ts` |
+| `source.ts` | `site.ts` 除自动发现以外的部分：读开关、定默认模式、一次构建只取一次 `now`、按模式各算一次。不用 `import.meta.glob`，node 测试直接测它 |
 | `providers/*.ts` | 提供者，一个文件一个 |
 | `plan-endpoint.ts` | 出计划时临时注入的路由（第 7 节） |
 
@@ -72,8 +73,9 @@ interface ProvidedPage {
   title: string;
   indexable: boolean;
   eligible: boolean;        // 内容条件
-  ineligibleReason: IneligibleReason | null;   // eligible 为假时必填；english-unavailable 和
-                                               // migration-target-unavailable 由接口算，提供者不报
+  ineligibleReason: IneligibleReason | null;   // eligible 为假时必填；english-unavailable、
+                                               // migration-target-unavailable、migration-never-published
+                                               // 由接口算，提供者不报
   revision: number | null;        // 文章和术语：本语言这一稿的 revision；市场页和现有页面为 null
   translatedFrom: number | null;  // 文章和术语的译文必填；英文稿和其他类型为 null
   fingerprint: string | null;     // 文章和术语的 valuesHash，市场页的 factsHash；有资格的页面必填
@@ -81,12 +83,13 @@ interface ProvidedPage {
   hreflangGroup: string | null;   // 同组互相标注；一般就写 key
   coin?: string;                  // 只有市场页，必填
   intents?: readonly string[];    // 只有市场页，必填（没有就写 []）
+  batchOpen?: boolean;            // 只有市场页，必填：这个合约的批次对这种语言开放没有，和 ineligibleReason 分开报
   migratedTo?: string | null;     // 只有市场页：这个合约迁到了哪个市场页（页面编号）
   subtree?: boolean;              // 只有现有页面：这一条也代表它下面的全部路由
 }
 ```
 
-接口在合并之前检查输入，有问题就抛错，构建失败：同一页面同一语言报了两次；两个页面同一个网址；网址不合规（大写、没有尾斜线、语言前缀和 `locale` 不符、用了保留的 `/releases/`）；编号和类型对不上；市场页的编号不等于 `markets/` 加 `marketSlug(coin)`、slug 撞上 `category` 或 `deployers`；字段放错了类型；有资格的页面没有指纹；答案的锚点不合规。现有页面只有 404 可以用 `/404.html` 这种文件名形式的路径。
+接口在合并之前检查输入，有问题就抛错，构建失败：同一页面同一语言报了两次；两个页面同一个网址；网址不合规（大写、没有尾斜线、语言前缀和 `locale` 不符、用了保留的 `/releases/`）；编号和类型对不上；文章、术语、市场页的网址不等于 `localePath(locale, "/<key>/")`（各语言沿用英文 slug，译文不能换 slug）；市场页的编号不等于 `markets/` 加 `marketSlug(coin)`、slug 撞上 `category` 或 `deployers`；两个不同的合约代码归一成同一个 slug（不管报在哪种语言，所以同一个市场页编号在各语言里报的 `coin` 必须相同）；市场页没有 `batchOpen`、`batchOpen: false` 却 `eligible: true`、报 `batch-closed` 却 `batchOpen` 不是 `false`；字段放错了类型；有资格的页面没有指纹；答案的锚点不合规；报了只由接口算的原因代号（`english-unavailable`、`migration-target-unavailable`、`migration-never-published`）。现有页面只有 404 可以用 `/404.html` 这种文件名形式的路径。
 
 ### 2.2 合并台账、算状态
 
@@ -105,8 +108,9 @@ function resolvePublication(input: {
 | 条件（按先后） | 状态 | 原因代号 |
 |---|---|---|
 | 台账记了 `withdrawn` | `withdrawn` | `withdrawn` |
-| 市场页有 `publishedAt`，提供者报 `batch-closed` | 构建失败（批次只能开放，不能关闭；要下线走撤下清单） | — |
-| 有 `migratedTo`、没有台账 | `ineligible` | 提供者报的原因 |
+| 市场页有台账、没有撤下，提供者报 `batchOpen: false` | 正式构建和出计划都失败（批次只能开放，不能关闭；要下线走撤下清单）。只看 `batchOpen`，不管 `ineligibleReason` 报的是 `batch-closed`、`market-missing` 还是别的 | — |
+| 有 `migratedTo`、没有台账 | `ineligible`（不管提供者报的资格和原因） | `migration-never-published` |
+| 有 `migratedTo`、有台账、是译文，而英文的旧网址不是 `notice`（已撤下、被抑制、没报） | `suppressed` | `english-unavailable` |
 | 有 `migratedTo`、有台账、新合约的页面在这种语言里「本批将生成」 | `notice`（不收录，不参与互指） | — |
 | 有 `migratedTo`、有台账、新合约的页面不生成 | `suppressed` | `migration-target-unavailable` |
 | 译文，而英文版不生成 | 下面两行之一 | `english-unavailable`（优先于译文自己的原因） |
@@ -139,6 +143,8 @@ function resolvePublication(input: {
 
 `ResolvedPage` 在 `ProvidedPage` 的字段之外另有 `status`、`reason`、`generated`、`target`（迁移说明页的新页面编号）、`ledger`（原始记录或 `null`）、`publishedAt`、`modifiedAt`、`stale`（译文的 `translatedFrom` 小于英文稿当前的 `revision`）。
 
+**变旧告警归谁**：注册接口只算 `stale`，不看时间、不发告警。共用契约第 7 节「从英文稿的 `revisionAt` 起算超过 14 天构建时报警」由工作包 C 在文章和术语的提供者里发（提供者手里有 `context.now` 和两份稿件，`revisionAt` 在 `getPublication()` 结果里英文页的 `ledger` 上）。
+
 构建里不要自己调 `resolvePublication`，用 `site.ts`：
 
 ```ts
@@ -146,7 +152,7 @@ function resolvePublication(input: {
 import { getPublication } from "@/lib/publication/site";
 
 export async function getStaticPaths() {
-  const publication = await getPublication(); // 默认 "build"
+  const publication = await getPublication(); // 不带参数：出计划的那次构建里是 "plan"，否则 "build"
   return publication.generatedPages()
     .filter((page) => page.type === "learn" && page.locale === "en")
     .map((page) => ({ params: { slug: page.key.slice("learn/".length) }, props: { page } }));
@@ -155,9 +161,15 @@ export async function getStaticPaths() {
 
 | `site.ts` 导出 | 签名 |
 |---|---|
-| `getPublication(mode?)` | `(mode?: "plan" \| "build") => Promise<Publication>`，每种模式只算一次 |
+| `getPublication(mode?)` | `(mode?: "plan" \| "build") => Promise<Publication>`。不带参数时取 `defaultMode()`：出计划的那次构建里（`WEBSITE_PUBLICATION_MODE=plan`）是 `plan`，否则 `build`。每种模式只算一次；一次构建只取一次 `now`，各模式共用 |
 | `discoverProviders()` | `() => PageProvider[]` |
 | `fixturesEnabled(env?)` | `(env?) => boolean`，只有 `WEBSITE_FIXTURES=1` 为真 |
+| `planModeEnabled(env?)` | `(env?) => boolean`，只有 `WEBSITE_PUBLICATION_MODE=plan` 为真；和 `integrations/publication.mjs` 里同名函数的判断相同 |
+| `defaultMode(env?)` | `(env?) => "plan" \| "build"` |
+
+所以出计划时，C、D 的路由照常写 `getPublication()`，和计划端点拿到的是同一份 plan 模式的结果（同一个对象），临时构建里渲染的页面和计划不会出自两次计算。计划端点会核对这一点，不成立就让出计划失败。正式构建里不带参数就是 `build`。
+
+`source.ts` 的 `createPublicationSource({ providers, ledger, env?, clock? })` 是 `site.ts` 背后的同一段逻辑，node 测试用它（`tests/publication-source.test.mjs`）；`site.ts` 本身由 `tests/publication-plan.test.mjs` 在真实的出计划构建里跑。
 
 node 脚本和测试不能用 `import.meta.glob`。`tests/publication-providers.mjs` 的 `loadProviders()` 读同一个目录、同样的顺序，但只在目录里每个提供者都不导入 `astro:*` 时能用：node 加载不了 `astro:content` 这类模块，有一个这样的提供者它就抛错。所以测试按名字导入自己要用的提供者（B 的测试和 `tests/built/site.test.mjs` 都这样做），不加载整个目录；C、D 的提供者测试如果要在 node 里跑，就把判断资格的部分写成不依赖 `astro:*` 的纯函数，单独测。
 
@@ -172,7 +184,7 @@ node 脚本和测试不能用 `import.meta.glob`。`tests/publication-providers.
 | `blog` | `/blog/`，`subtree: true`，代表它下面的全部路由 | 否 |
 | `404` | `/404.html` | 否 |
 
-`EXISTING_PAGES` 也导出了。`tests/built/site.test.mjs` 里只对英语现有页面成立的断言（`utm_campaign` 是 `en_home`、风险句是英文那一句）已经限定到这几页（含 `/blog/` 下面的路由），断言本身没改。
+`EXISTING_PAGES` 也导出了。`tests/built/site.test.mjs` 里只有共用契约第 10 节点名的两条断言（`utm_campaign` 是 `en_home`、风险句是英文那一句）限定到这几页（含 `/blog/` 下面的路由），断言本身没改；营销强调色的断言照旧对全部非法律页生效，新页面生成后也在其内。
 
 ### 2.4 派生页面的声明
 
@@ -222,15 +234,16 @@ export const provider: PageProvider = {
 
 ### 2.5 夹具和开关
 
-`providers/fixtures.ts` 是 `fixture: true` 的提供者，带自己的台账 `FIXTURE_LEDGER`。编号和网址都带 `fixture`，不会和真实页面撞；德语没有任何夹具页面。它覆盖：只在部分语言可生成的文章（其中一份译文变旧、一份待首发、一份 `stale-critical`）、已撤下的文章和跟着被抑制的译文、`critical-fact-expired` 和 `value-changed`、待首发的术语和它的待首发译文、`batch-closed`、从没发布过的 `market-ineligible`、只有 `withdrawn` 的市场页记录、`market-missing`、一个迁移了的旧合约（英语出说明页，日语在计划里出说明页而正式构建里被抑制，繁体中文 `migration-target-unavailable`，法语从没发布过所以 `ineligible`），以及一个有子页、一个没有子页的目录页声明。每种状态、每个原因代号都有，`tests/publication-registry.test.mjs` 逐条钉着。
+`providers/fixtures.ts` 是 `fixture: true` 的提供者，带自己的台账 `FIXTURE_LEDGER`。编号和网址都带 `fixture`，不会和真实页面撞；德语没有任何夹具页面。它覆盖：只在部分语言可生成的文章（其中一份译文变旧、一份待首发、一份 `stale-critical`）、已撤下的文章和跟着被抑制的译文、`critical-fact-expired` 和 `value-changed`、待首发的术语和它的待首发译文、`batch-closed`（`batchOpen: false`、从没发布过）、从没发布过的 `market-ineligible`、只有 `withdrawn` 的市场页记录、`market-missing`、一个迁移了的旧合约 OLD（英语出说明页，日语在计划里出说明页而正式构建里被抑制，繁体中文 `migration-target-unavailable`，法语从没发布过所以 `ineligible` / `migration-never-published`）、另一个迁移了的旧合约 RETIRED（英语旧网址已撤下，日语旧网址虽然新合约在计划里可生成，也是 `suppressed` / `english-unavailable`），以及一个有子页、一个没有子页的目录页声明。每种状态、每个原因代号都有，`tests/publication-registry.test.mjs` 逐条钉着。
 
 - **打开**：构建或出计划时设环境变量 `WEBSITE_FIXTURES=1`（只有 `1` 算开），或者出计划时加 `--fixtures`；在 node 里直接传 `resolvePublication({ ..., fixtures: true })`。
-- **关闭**：不设，或设成别的值。发布脚本和 CI 都不设。夹具的台账和真实台账同一页同一语言都有记录时抛错。
+- **关闭**：不设，或设成别的值。**发布脚本和 CI 都不设 `WEBSITE_FIXTURES`**，正式构建（不是出计划、也没有显式要求夹具的发布构建）不得带夹具。夹具的台账和真实台账同一页同一语言都有记录时抛错。`tests/publication-plan.test.mjs` 在真实的出计划构建里核对：不设开关（或设成 `0`）时计划里没有任何夹具页面。
+- **待办（留给工作包 E）**：发布脚本跑正式构建时，如果环境里是 `WEBSITE_FIXTURES=1`，让构建失败。怎样让构建知道「这是发布脚本的正式构建」由 E 定（B 不另造发布脚本的开关）；定下之后在 `source.ts` 里加这条检查并补测试，或由发布脚本在启动构建前自己拦。
 - C、D 的夹具照这个文件写：同样标 `fixture: true`，编号带 `fixture`。
 
 ## 3 发布台账
 
-`src/data/publish-ledger.json`，骨架里是 `{}`。只由发布脚本写。
+`src/data/publish-ledger.json`，骨架里是 `{}`。只由发布脚本写。`tests/publication-ledger.test.mjs` 只要求它能通过下面的格式校验，不要求它是空的，E 写进记录之后测试照样通过。
 
 | `ledger.ts` 导出 | 签名 |
 |---|---|
@@ -249,7 +262,7 @@ interface LedgerRecord {
 }
 ```
 
-校验：编号只能是 `learn/`、`glossary/`、`markets/` 加 slug（`markets/category`、`markets/deployers` 是派生页面，不能有台账）；语言在语言表里；时刻写成 `2026-12-03T06:04:11Z`；文章和术语有 `revision`（从 1 起的整数）和小写十六进制的 `valuesHash`，`revisionAt` 只在英语记录上；市场页有 `factsHash`，没有 `revision`；不认识的字段报错；没有 `publishedAt` 的只能是市场页、而且只有 `withdrawn` 一个字段；`provisional: true` 只在预检开关打开时接受。`site.ts` 读的是打包进构建的同一个文件。
+校验：编号只能是 `learn/`、`glossary/`、`markets/` 加 slug（`markets/category`、`markets/deployers` 是派生页面，不能有台账）；语言在语言表里；时刻写成 `2026-12-03T06:04:11Z`，而且是存在的日期和时刻（`2026-02-30T00:00:00Z`、`T24:00:00Z` 报错）；文章和术语有 `revision`（从 1 起的整数）和小写十六进制的 `valuesHash`，`revisionAt` 只在英语记录上；市场页有 `factsHash`，没有 `revision`；不认识的字段报错；没有 `publishedAt` 的只能是市场页、而且只有 `withdrawn` 一个字段；`provisional: true` 只在预检开关打开时接受。`site.ts` 读的是打包进构建的同一个文件。
 
 ## 4 取数标记登记模块、功能主张登记表
 
@@ -279,8 +292,8 @@ export default async function ({ distDir, websiteRoot, logger }) {
 }
 ```
 
-- 文件名用数字前缀定先后。E 只加自己的文件，不改 `astro.config.mjs` 和这个集成。
-- 出计划的那次构建（第 7 节）不跑这些步骤。
+- 文件名用数字前缀定先后。E 只加自己的文件，不改 `astro.config.mjs` 和这个集成。`tests/publication-build-steps.test.mjs` 只钉列举规则（按文件名排序、只认 `*.mjs`、不含 `*.test.mjs`），不要求目录是空的。
+- 出计划的那次构建（第 7 节）不跑这些步骤（`WEBSITE_PUBLICATION_MODE=plan`，测试里实际调了一次钩子核对）。
 - 步骤写的文件会被对象清单列进去（对象清单在全部步骤之后生成）；Astro 交给钩子的页面列表里没有这些文件，不要依赖它。
 - `runBuildSteps(distDir, { directory?, logger? })` 和 `listBuildSteps(directory?)` 也导出了，测试用。
 
@@ -288,13 +301,15 @@ export default async function ({ distDir, websiteRoot, logger }) {
 
 ```bash
 node apps/website/scripts/publication-plan.mjs [--out <文件>] [--fixtures]
-pnpm --filter @sairn/website publication:plan              # 同上，输出到默认位置
+pnpm --filter @sairn/website publication:plan [--out <文件>] [--fixtures]   # 同上；参数前不要加 --：pnpm 10 会把它原样传给脚本，脚本按用法错误退出（退出码 2）
 ```
 
 - 输出默认写到 `apps/website/.release/plan.json`（Git 忽略）。`--out` 相对当前目录。
 - 做法：在临时目录里跑一次 `astro build`，加上只在这次注入的 `/publication-plan.json` 路由（`publicationPlan()`），这个路由在 plan 模式下算出计划；脚本读出来，填上 `commit`（`git rev-parse HEAD`，不在 git 里为 `null`），写到输出位置，再删掉临时目录。仓库里的 `dist/` 不动。用构建来算，是为了让用 `astro:content` 的提供者在计划里也能跑。正式构建里没有这个路由。
 - 页面也会在临时目录里渲染一遍，所以市场快照过期等让构建失败的条件同样让出计划失败。
 - `--fixtures` 等于设 `WEBSITE_FIXTURES=1`；环境里的 `WEBSITE_PREFLIGHT=1` 照常生效。
+- 这次构建里路由不带参数调 `getPublication()` 得到的就是计划用的那一份 plan 模式结果（第 2.2 节），计划端点核对这一点。
+- 脚本给这次构建设了 `ASTRO_TELEMETRY_DISABLED=1`（Astro 7.4.2 的 `@astrojs/telemetry` 认这个变量），出计划不向 `telemetry.astro.build` 发任何东西。正式构建 `astro build` 的遥测不在本接口的范围里。
 - 退出码：0 成功；1 构建失败或注册接口报错（台账不合规、提供者的输入不合规等），不写输出文件；2 用法错误。
 - 工作区有未提交的改动时，`commit` 仍是 `HEAD`，不代表工作区的内容。D 预看第 2 批时在临时工作树里提交后再出。
 
@@ -318,3 +333,4 @@ pnpm --filter @sairn/website publication:plan              # 同上，输出到�
 - `status` 取 `pending`、`live`、`suppressed`、`withdrawn`、`ineligible`、`notice`；`reason` 是原因代号或 `null`，已撤下的是 `withdrawn`。
 - 条目按页面编号排序，同一编号按语言表的顺序；同样的输入得到同样的文件。
 - 在构建里直接要计划对象：`(await getPublication("plan")).plan(commit)`。
+- `tests/publication-plan.test.mjs` 带和不带夹具各跑这个命令，夹具部分和 node 里算出的计划逐条相同。

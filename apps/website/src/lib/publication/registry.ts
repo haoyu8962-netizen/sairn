@@ -5,6 +5,7 @@
 import { DEFAULT_LOCALE, getLocale, isLocaleCode, LOCALES, localeIndex, localePath } from "../../i18n/locales.ts";
 import { ledgerRecord, ledgerTypeOfKey, mergeLedgers } from "./ledger.ts";
 import { marketSlug, pathProblems, RESERVED_MARKET_SLUGS } from "./paths.ts";
+import { COMPUTED_REASONS } from "./types.ts";
 import type {
 	DerivedDeclaration,
 	ExcludedEntry,
@@ -111,10 +112,14 @@ function resolvePages(
 			resolved.set(id(page.key, page.locale), fromProvided(page, "withdrawn", "withdrawn", false, record));
 			continue;
 		}
-		// §3: batches only open. A published market whose batch is closed again fails the build; take it down through
-		// the withdrawal list instead.
-		if (page.ineligibleReason === "batch-closed" && record?.publishedAt !== undefined) {
-			throw new Error(`page registry: ${page.key} ${page.locale} was published, but its batch is closed for ${page.locale}`);
+		// §3: batches only open. A market with a ledger record that is not withdrawn (it was published) and whose batch is
+		// not open fails the build and the plan, whatever reason the provider gives (a contract gone from the snapshot
+		// reports market-missing, not batch-closed); take it down through the withdrawal list instead.
+		if (page.type === "market" && record !== null && page.batchOpen === false) {
+			throw new Error(
+				`page registry: ${page.key} ${page.locale} was published, but its batch is closed for ${page.locale}; ` +
+					"batches only open, take the page down through the withdrawal list",
+			);
 		}
 		if (page.migratedTo) {
 			resolved.set(id(page.key, page.locale), resolveMigrated(page, record, resolved, willGenerate));
@@ -175,7 +180,12 @@ function resolveEligibility(
 	return fromProvided(page, "ineligible", reason, false, record);
 }
 
-/** §2: withdrawn first (handled before), then the notice, which needs the old URL's ledger and a generated target. */
+/**
+ * §2: withdrawn first (handled before), then the notice. An old URL that never had a ledger record gets none
+ * (`migration-never-published`, whatever the provider reported). The English constraint comes next: a translation's
+ * old URL carries a notice only where the English old URL does, else it is suppressed with `english-unavailable`.
+ * Last, the notice needs the target to be generated in that locale.
+ */
 function resolveMigrated(
 	page: ProvidedPage,
 	record: LedgerRecord | null,
@@ -183,7 +193,10 @@ function resolveMigrated(
 	willGenerate: (page: ResolvedPage | undefined) => boolean,
 ): ResolvedPage {
 	const target = page.migratedTo as string;
-	if (!record) return fromProvided(page, "ineligible", page.eligible ? null : page.ineligibleReason, false, record);
+	if (!record) return fromProvided(page, "ineligible", "migration-never-published", false, record);
+	if (page.locale !== DEFAULT_LOCALE && resolved.get(id(page.key, DEFAULT_LOCALE))?.status !== "notice") {
+		return fromProvided(page, "suppressed", "english-unavailable", false, record);
+	}
 	if (willGenerate(resolved.get(id(target, page.locale)))) {
 		return { ...fromProvided(page, "notice", null, true, record), indexable: false, target, hreflangGroup: null };
 	}
@@ -325,6 +338,8 @@ function assertValidPages(pages: readonly ProvidedPage[], declarations: readonly
 	const problems: string[] = [];
 	const ids = new Set<string>();
 	const paths = new Map<string, string>();
+	// Market slug → the coin first reported with it, across every locale (§2: two contracts with one slug fail).
+	const coins = new Map<string, string>();
 	const claimPath = (path: string, owner: string) => {
 		const previous = paths.get(path);
 		if (previous) problems.push(`${owner}: path ${path} is also ${previous}'s`);
@@ -340,6 +355,14 @@ function assertValidPages(pages: readonly ProvidedPage[], declarations: readonly
 		ids.add(id(page.key, page.locale));
 		claimPath(page.path, where);
 		problems.push(...pageProblems(page).map((problem) => `${where}: ${problem}`));
+		if (page.type === "market" && page.coin) {
+			const slug = marketSlug(page.coin);
+			const previous = coins.get(slug);
+			if (previous === undefined) coins.set(slug, page.coin);
+			else if (previous !== page.coin) {
+				problems.push(`${where}: coins ${previous} and ${page.coin} share the slug ${slug}; every locale reports the same coin`);
+			}
+		}
 	}
 	const declared = new Set<string>();
 	for (const declaration of declarations) {
@@ -375,12 +398,22 @@ function pageProblems(page: ProvidedPage): string[] {
 	if (!page.eligible && page.ineligibleReason === null && !page.migratedTo && page.type !== "existing") {
 		problems.push("an ineligible page needs an ineligibleReason");
 	}
-	if (page.ineligibleReason === "english-unavailable" || page.ineligibleReason === "migration-target-unavailable") {
+	if (page.ineligibleReason !== null && COMPUTED_REASONS.includes(page.ineligibleReason)) {
 		problems.push(`${page.ineligibleReason} is computed by the registry, not reported`);
 	}
+	// §2: every locale keeps the English slug, and the slug is the key's.
+	if (LEDGER_TYPES.includes(page.type) && isLocaleCode(page.locale)) {
+		const expected = localePath(page.locale, `/${page.key}/`);
+		if (page.path !== expected) problems.push(`path must be ${expected}: every locale keeps the English slug of the key`);
+	}
 	if (page.type === "market") problems.push(...marketProblems(page));
-	else if (page.coin !== undefined || page.intents !== undefined || page.migratedTo !== undefined) {
-		problems.push("coin, intents and migratedTo are for market pages only");
+	else if (
+		page.coin !== undefined ||
+		page.intents !== undefined ||
+		page.migratedTo !== undefined ||
+		page.batchOpen !== undefined
+	) {
+		problems.push("coin, intents, batchOpen and migratedTo are for market pages only");
 	}
 	if (page.type === "learn" || page.type === "glossary") {
 		if (!Number.isInteger(page.revision) || (page.revision as number) < 1) problems.push("revision must be an integer from 1");
@@ -411,6 +444,9 @@ function marketProblems(page: ProvidedPage): string[] {
 	if (page.key !== `markets/${slug}`) problems.push(`key must be markets/${slug} for coin ${page.coin}`);
 	if (RESERVED_MARKET_SLUGS.includes(slug)) problems.push(`slug ${slug} is reserved`);
 	if (!Array.isArray(page.intents)) problems.push("a market page needs its intents (an empty list when none)");
+	if (typeof page.batchOpen !== "boolean") problems.push("a market page needs batchOpen (true or false)");
+	if (page.batchOpen === false && page.eligible) problems.push("a market whose batch is not open is not eligible");
+	if (page.ineligibleReason === "batch-closed" && page.batchOpen !== false) problems.push("batch-closed needs batchOpen: false");
 	if (page.migratedTo !== undefined && page.migratedTo !== null && ledgerTypeOfKey(page.migratedTo) !== "market") {
 		problems.push("migratedTo must be a markets/ key");
 	}

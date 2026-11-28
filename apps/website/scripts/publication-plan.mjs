@@ -2,12 +2,15 @@
 // Writes the publication plan (shared contract §7) without touching dist/:
 //
 //   node apps/website/scripts/publication-plan.mjs [--out <file>] [--fixtures]
-//   pnpm --filter @sairn/website publication:plan [-- --out <file>] [-- --fixtures]
+//   pnpm --filter @sairn/website publication:plan [--out <file>] [--fixtures]
+//
+// (pnpm 10 passes a `--` through to the script, where it ends the options; write the options without it.)
 //
 // Runs `astro build` into a temporary directory with the plan route injected, reads the plan the registry computed
 // in plan mode, adds the commit (`git rev-parse HEAD` of the website's repository, or null outside git) and writes it
 // to --out (default apps/website/.release/plan.json). The temporary build is deleted. --fixtures turns the fixture
 // providers on (WEBSITE_FIXTURES=1). WEBSITE_PREFLIGHT=1 in the environment accepts provisional ledger records.
+// Astro's telemetry is off for this build (ASTRO_TELEMETRY_DISABLED=1).
 // Exit code 0 on success, 1 when the build or the registry fails, 2 on a usage error.
 
 import { execFileSync } from "node:child_process";
@@ -36,6 +39,9 @@ const outFile = resolve(process.cwd(), args.out ?? join(WEBSITE_ROOT, ".release/
 process.chdir(WEBSITE_ROOT);
 process.env.WEBSITE_PUBLICATION_MODE = "plan";
 if (args.fixtures) process.env.WEBSITE_FIXTURES = "1";
+// Astro 7.4.2 records a telemetry event for every build() unless this is set (@astrojs/telemetry reads it from
+// process.env when it sends); the plan build sends nothing anywhere.
+process.env.ASTRO_TELEMETRY_DISABLED = "1";
 
 const { build } = await import("astro");
 const { PLAN_ROUTE, publicationPlan } = await import("../integrations/publication.mjs");

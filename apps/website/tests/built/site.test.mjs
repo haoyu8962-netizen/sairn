@@ -36,16 +36,18 @@ const PAGES = FILES.filter((file) => file.endsWith(".html"));
 // These pages render legal/*.md, which carries its own terminal links and risk wording; the legal text
 // is owned by legal/ and confirmed by the operator, so the marketing CTA rule does not apply (plan R6).
 const LEGAL_PAGES = new Set(["terms/index.html", "privacy/index.html", "risk/index.html", "support/index.html"]);
-// The English-only assertions below (utm_campaign en_home, the English risk sentence) hold for the pages that existed
-// before the multilingual work: the registry's existing pages, /blog/ with its subtree. Fixture and new pages are not
-// in it; their assertions belong to work package F (shared contract §10). Only the existing-page provider is loaded:
-// C's and D's providers may import astro:* modules, which node cannot load.
+// Every page but the legal ones: the marketing-accent assertions apply to all of them, new pages included.
+const MARKETING_PAGES = PAGES.filter((page) => !LEGAL_PAGES.has(page));
+// Shared contract §10 names two English-only assertions (utm_campaign en_home, the English risk sentence); only those
+// two are limited to the pages that existed before the multilingual work: the registry's existing pages, /blog/ with
+// its subtree. Fixture and new pages are not in it; their assertions belong to work package F. Only the existing-page
+// provider is loaded: C's and D's providers may import astro:* modules, which node cannot load.
 const EXISTING = (await resolvePublication({ providers: [existingProvider], ledger: {}, mode: "build" }))
 	.generatedPages()
 	.filter((page) => page.type === "existing");
 const isExistingPage = (file) =>
 	EXISTING.some((page) => file === distFile(page.path) || (page.subtree && file.startsWith(page.path.slice(1))));
-const MARKETING_PAGES = PAGES.filter((page) => isExistingPage(page) && !LEGAL_PAGES.has(page));
+const EXISTING_MARKETING_PAGES = MARKETING_PAGES.filter(isExistingPage);
 
 const HOME = readPage("index.html");
 const HOME_BODY = findAll(HOME, byName("body"))[0];
@@ -67,9 +69,9 @@ test("the build lists every page the plan expects, legal pages included", () => 
 	}
 });
 
-test("the English-only assertions still cover the home page, 404 and the blog", () => {
+test("the two English-only assertions still cover the home page, 404 and the blog", () => {
 	for (const page of ["index.html", "404.html", "blog/index.html"]) {
-		assert.ok(MARKETING_PAGES.includes(page), `${page} dropped out of the existing pages`);
+		assert.ok(EXISTING_MARKETING_PAGES.includes(page), `${page} dropped out of the existing pages`);
 	}
 	assert.deepEqual(
 		PAGES.filter((page) => !page.includes("/") || /^(?:blog|terms|privacy|risk|support)\//.test(page)).filter((page) => !isExistingPage(page)),
@@ -85,7 +87,7 @@ test("no retired gatu name survives anywhere in the build", () => {
 
 test("every marketing link to the terminal host carries the website UTM set, so R6 below finds it", () => {
 	let checked = 0;
-	for (const page of MARKETING_PAGES) {
+	for (const page of EXISTING_MARKETING_PAGES) {
 		for (const link of findAll(readPage(page), TERMINAL_HOST_LINK)) {
 			checked += 1;
 			const url = new URL(link.attrs.href, SITE_URL);
@@ -103,7 +105,7 @@ test("every marketing link to the terminal host carries the website UTM set, so 
 
 test("every block that links into the terminal carries the risk sentence (R6)", () => {
 	let checked = 0;
-	for (const page of MARKETING_PAGES) {
+	for (const page of EXISTING_MARKETING_PAGES) {
 		const document = readPage(page);
 		const links = findAll(document, TERMINAL_LINK);
 		checked += links.length;

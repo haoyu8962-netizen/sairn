@@ -14,7 +14,10 @@ export type LedgerPageType = "learn" | "glossary" | "market";
 
 export type PublicationMode = "plan" | "build";
 
-/** Reasons a page with a ledger loses its eligibility (§3), plus `batch-closed` for unregistered batches (§7). */
+/**
+ * Reasons a page with a ledger loses its eligibility (§3), plus `batch-closed` for unregistered batches (§7) and
+ * `migration-never-published` for a migrated market's old URL that never had a ledger record.
+ */
 export type IneligibleReason =
 	| "critical-fact-expired"
 	| "value-changed"
@@ -23,7 +26,15 @@ export type IneligibleReason =
 	| "english-unavailable"
 	| "stale-critical"
 	| "migration-target-unavailable"
+	| "migration-never-published"
 	| "batch-closed";
+
+/** Reason codes only the registry computes; a provider reporting one fails the build. */
+export const COMPUTED_REASONS: readonly IneligibleReason[] = [
+	"english-unavailable",
+	"migration-target-unavailable",
+	"migration-never-published",
+];
 
 /** Reason codes of the plan and of the manifest's `excluded` list. */
 export type StatusReason = IneligibleReason | "no-children" | "withdrawn";
@@ -60,6 +71,12 @@ export interface ProvidedPage {
 	coin?: string;
 	/** Markets only: the intents the template declares for the contract's class (§7), `groups.jsonl` codes. */
 	intents?: readonly string[];
+	/**
+	 * Markets only, required: whether the contract's batch is open for this locale, whatever `ineligibleReason` says.
+	 * A page with a ledger record that is not withdrawn and whose batch is not open fails the build and the plan (§3:
+	 * batches only open). `false` implies `eligible: false`; `batch-closed` implies `false`.
+	 */
+	batchOpen?: boolean;
 	/** Markets only: the page key of the contract this one was converted into; the old URL may carry a notice. */
 	migratedTo?: string | null;
 	/** Existing pages only: the entry also stands for every route below its path (`/blog/` and its posts). */

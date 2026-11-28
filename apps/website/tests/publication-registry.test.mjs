@@ -8,6 +8,7 @@ import test from "node:test";
 import { provider as existingProvider } from "../src/lib/publication/providers/existing.ts";
 import { FIXTURE_LEDGER, provider as fixtureProvider } from "../src/lib/publication/providers/fixtures.ts";
 import { provider as homeProvider } from "../src/lib/publication/providers/home.ts";
+import { localePath } from "../src/i18n/locales.ts";
 import { distFile, marketSlug } from "../src/lib/publication/paths.ts";
 import { resolvePublication } from "../src/lib/publication/registry.ts";
 import { providerFiles } from "./publication-providers.mjs";
@@ -91,8 +92,10 @@ const EXPECTED = {
 	"markets/fixture-old": {
 		en: ["notice", null],
 		"zh-Hant": ["suppressed", "migration-target-unavailable"],
-		fr: ["ineligible", "market-missing"],
+		fr: ["ineligible", "migration-never-published"],
 	},
+	// The English old URL is withdrawn, so the ja old URL gets no notice although ALPHA ja is generated in the plan.
+	"markets/fixture-retired": { en: ["withdrawn", "withdrawn"], ja: ["suppressed", "english-unavailable"] },
 };
 
 test("fixture pages resolve to the statuses of shared contract §3 and §7 in both modes", () => {
@@ -122,6 +125,7 @@ test("the fixtures cover every status and every reason code", () => {
 		"english-unavailable",
 		"market-ineligible",
 		"market-missing",
+		"migration-never-published",
 		"migration-target-unavailable",
 		"no-children",
 		"stale-critical",
@@ -236,7 +240,14 @@ test("excluded lists ledger pages and derived pages that are not generated, with
 	for (const absent of ["learn/fixture-partial ja", "markets/fixture-beta en", "markets/fixture-alpha zh-Hant", "markets/fixture-old en"]) {
 		assert.equal(keys.has(absent), false, `${absent} has no ledger record or is generated`);
 	}
-	for (const present of ["learn/fixture-withdrawn en", "markets/fixture-gamma en", "markets/fixture-old ja", "home de", "fixture-empty en"]) {
+	for (const present of [
+		"learn/fixture-withdrawn en",
+		"markets/fixture-gamma en",
+		"markets/fixture-old ja",
+		"markets/fixture-retired ja",
+		"home de",
+		"fixture-empty en",
+	]) {
 		assert.equal(keys.has(present), true, present);
 	}
 	assert.deepEqual(BUILD.notices(), [
@@ -297,6 +308,22 @@ test("the plan is deterministic: sorted by key, then by the locale table", async
 	assert.deepEqual(again.plan(null), PLAN.plan(null));
 });
 
+test("statuses do not depend on the order a provider reports its pages in: English first, migrated markets last", async () => {
+	// The fixtures list English first; reversed, every translation and every old URL comes before what it depends on.
+	const reversed = PROVIDERS.map((provider) =>
+		provider.id === "fixtures" ? { ...provider, pages: () => [...provider.pages()].reverse() } : provider,
+	);
+	for (const mode of ["plan", "build"]) {
+		const again = await resolve(mode, { providers: reversed });
+		const expected = mode === "plan" ? PLAN : BUILD;
+		assert.deepEqual(
+			again.pages.map((page) => [page.key, page.locale, page.status, page.reason]),
+			expected.pages.map((page) => [page.key, page.locale, page.status, page.reason]),
+			mode,
+		);
+	}
+});
+
 test("ledger records no provider reported are listed for the pairing rule", async () => {
 	assert.deepEqual(PLAN.unpairedLedgerRecords(), []);
 	const extra = await resolve("plan", { ledger: { "learn/orphan": { en: { publishedAt: "2026-11-20T06:00:00Z", revision: 1, valuesHash: "ab" } } } });
@@ -330,10 +357,15 @@ function marketPage(overrides = {}) {
 		revision: null,
 		coin: "xyz:TSM",
 		intents: ["what_is"],
+		batchOpen: true,
 		hreflangGroup: "markets/xyz-tsm",
 		...overrides,
 	});
 }
+
+const MARKET_RECORD = { publishedAt: "2026-11-20T06:00:00Z", factsHash: "ab", modifiedAt: null };
+const resolvePages = (pages, ledger, mode = "build") =>
+	resolvePublication({ providers: [{ id: "check", pages: () => pages }], ledger, mode });
 
 async function rejects(pages, message, { derived = [], ledger = {}, providers } = {}) {
 	await assert.rejects(
@@ -361,6 +393,7 @@ test("the registry fails the build on invalid pages and declarations", async () 
 	await rejects([page({ locale: "ja", path: "/ja/learn/check/" })], /a translation needs translatedFrom/);
 	await rejects([page({ translatedFrom: 1 })], /an English page has no translatedFrom/);
 	await rejects([page({ coin: "xyz:TSM" })], /for market pages only/);
+	await rejects([page({ batchOpen: true })], /batchOpen and migratedTo are for market pages only/);
 	await rejects([page({ subtree: true })], /subtree is for existing pages only/);
 	await rejects([page({ answers: [{ group: "g", anchor: "Bad_Anchor" }] })], /answer anchor/);
 	await rejects([page({ answers: [{ intent: "fees", anchor: "fees" }] })], /\{ intent, anchor \} on markets/);
@@ -394,16 +427,94 @@ test("the registry fails the build on invalid pages and declarations", async () 
 	});
 });
 
-test("a published market whose batch is closed again fails the build; a withdrawn one does not", async () => {
-	const closed = marketPage({ eligible: false, ineligibleReason: "batch-closed", fingerprint: null });
-	const record = { publishedAt: "2026-11-20T06:00:00Z", factsHash: "ab", modifiedAt: null };
-	await rejects([closed], /was published, but its batch is closed/, { ledger: { "markets/xyz-tsm": { en: record } } });
-	const withdrawn = await resolvePublication({
-		providers: [{ id: "check", pages: () => [closed] }],
-		ledger: { "markets/xyz-tsm": { en: { ...record, withdrawn: "2026-11-25T06:00:00Z" } } },
-		mode: "build",
-	});
-	assert.deepEqual(statusOf(withdrawn, "markets/xyz-tsm", "en"), ["withdrawn", "withdrawn"]);
+test("a published market whose batch is closed again fails the build and the plan, whatever reason it reports", async () => {
+	const record = MARKET_RECORD;
+	// A contract gone from the snapshot reports market-missing; the batch flag decides, not the reason code.
+	for (const reason of ["batch-closed", "market-missing", "market-ineligible"]) {
+		const closed = marketPage({ eligible: false, ineligibleReason: reason, fingerprint: null, batchOpen: false });
+		for (const mode of ["build", "plan"]) {
+			await assert.rejects(
+				resolvePages([closed], { "markets/xyz-tsm": { en: record } }, mode),
+				/was published, but its batch is closed for en/,
+				`${reason} ${mode}`,
+			);
+		}
+		const withdrawn = await resolvePages([closed], { "markets/xyz-tsm": { en: { ...record, withdrawn: "2026-11-25T06:00:00Z" } } });
+		assert.deepEqual(statusOf(withdrawn, "markets/xyz-tsm", "en"), ["withdrawn", "withdrawn"], reason);
+		const never = await resolvePages([closed], {}, "plan");
+		assert.deepEqual(statusOf(never, "markets/xyz-tsm", "en"), ["ineligible", reason], `${reason}: never published`);
+	}
+	// A migrated old URL whose batch is closed again fails the same way.
+	const old = marketPage({ eligible: false, ineligibleReason: "market-missing", fingerprint: null, batchOpen: false, migratedTo: "markets/x" });
+	await assert.rejects(resolvePages([old], { "markets/xyz-tsm": { en: record } }), /batch is closed/);
+	// The flag is required on markets and must agree with eligibility and with batch-closed.
+	await rejects([marketPage({ batchOpen: undefined })], /needs batchOpen/);
+	await rejects([marketPage({ batchOpen: false })], /batch is not open is not eligible/);
+	await rejects([marketPage({ eligible: false, ineligibleReason: "batch-closed", fingerprint: null })], /batch-closed needs batchOpen: false/);
+});
+
+test("a migrated old URL follows its English old URL and needs a ledger record (§2)", async () => {
+	const target = (locale) => marketPage({ locale, path: localePath(locale, "/markets/xyz-tsm/") });
+	const old = (locale, overrides = {}) =>
+		marketPage({
+			key: "markets/xyz-old",
+			coin: "xyz:OLD",
+			locale,
+			path: localePath(locale, "/markets/xyz-old/"),
+			hreflangGroup: "markets/xyz-old",
+			eligible: false,
+			ineligibleReason: "market-missing",
+			fingerprint: null,
+			migratedTo: "markets/xyz-tsm",
+			...overrides,
+		});
+	const targetLedger = { en: MARKET_RECORD, ja: MARKET_RECORD };
+	const pages = [target("en"), target("ja"), old("en"), old("ja")];
+	for (const mode of ["build", "plan"]) {
+		// English old URL withdrawn: the ja old URL is out with it, though the ja target is generated.
+		const withdrawn = await resolvePages(
+			pages,
+			{ "markets/xyz-tsm": targetLedger, "markets/xyz-old": { en: { ...MARKET_RECORD, withdrawn: "2026-11-25T06:00:00Z" }, ja: MARKET_RECORD } },
+			mode,
+		);
+		assert.deepEqual(statusOf(withdrawn, "markets/xyz-old", "ja"), ["suppressed", "english-unavailable"], mode);
+		// English old URL suppressed (its target is gone in English): the same.
+		const englishGone = await resolvePages(
+			[target("ja"), old("en"), old("ja")],
+			{ "markets/xyz-tsm": { ja: MARKET_RECORD }, "markets/xyz-old": { en: MARKET_RECORD, ja: MARKET_RECORD } },
+			mode,
+		);
+		assert.deepEqual(statusOf(englishGone, "markets/xyz-old", "en"), ["suppressed", "migration-target-unavailable"], mode);
+		assert.deepEqual(statusOf(englishGone, "markets/xyz-old", "ja"), ["suppressed", "english-unavailable"], mode);
+		// Both old URLs published and both targets generated: two notices.
+		const both = await resolvePages(pages, { "markets/xyz-tsm": targetLedger, "markets/xyz-old": targetLedger }, mode);
+		assert.deepEqual(both.notices().map((notice) => notice.locale), ["en", "ja"], mode);
+		// No ledger record: ineligible with a fixed reason, whatever eligibility the provider reports.
+		for (const overrides of [{}, { eligible: true, ineligibleReason: null, fingerprint: "ab" }]) {
+			const never = await resolvePages([target("en"), old("en", overrides)], { "markets/xyz-tsm": { en: MARKET_RECORD } }, mode);
+			assert.deepEqual(statusOf(never, "markets/xyz-old", "en"), ["ineligible", "migration-never-published"], mode);
+		}
+	}
+	await rejects([old("en", { ineligibleReason: "migration-never-published" })], /migration-never-published is computed by the registry/);
+});
+
+test("a market page has one coin and every page keeps the English slug in every locale (§2)", async () => {
+	const ja = (overrides = {}) => marketPage({ locale: "ja", path: "/ja/markets/xyz-tsm/", ...overrides });
+	// Another contract whose code normalizes to the same slug, reported in another locale.
+	await rejects([marketPage(), ja({ coin: "XYZ-TSM" })], /coins xyz:TSM and XYZ-TSM share the slug xyz-tsm/);
+	await rejects([marketPage({ locale: "ko", path: "/ko/markets/xyz-tsm/" }), ja({ coin: "xyz_tsm" })], /share the slug xyz-tsm/);
+	// A translation under another slug, for a market, an article and a term.
+	await rejects([marketPage(), ja({ path: "/ja/markets/other/" })], /path must be \/ja\/markets\/xyz-tsm\//);
+	await rejects([page(), page({ locale: "ja", translatedFrom: 1, path: "/ja/learn/other/" })], /path must be \/ja\/learn\/check\//);
+	const term = { key: "glossary/term", type: "glossary", hreflangGroup: "glossary/term" };
+	await rejects(
+		[page({ ...term, path: "/glossary/term/" }), page({ ...term, locale: "ja", translatedFrom: 1, path: "/ja/glossary/other/" })],
+		/path must be \/ja\/glossary\/term\//,
+	);
+	// The English path is the key's too.
+	await rejects([page({ path: "/learn/other/" })], /path must be \/learn\/check\//);
+	const fine = await resolvePages([marketPage(), ja()], {});
+	assert.deepEqual(fine.pages.map((entry) => entry.path), ["/markets/xyz-tsm/", "/ja/markets/xyz-tsm/"]);
 });
 
 test("D can declare the deployer comparison page markets/deployers and the category pages", async () => {
