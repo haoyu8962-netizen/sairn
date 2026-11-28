@@ -372,6 +372,7 @@ async function readLocale(page: Page, width: number, locale: Locale) {
 			await expect(partialRow).toHaveCount(1);
 			const filledStatus = (await rows.filter({ hasText: "BTC/USDC" }).locator("td").nth(5).innerText()).trim();
 			const partialStatus = partialRow.locator("td").nth(5);
+			await expect(partialStatus).toHaveText(/\S/);
 			await expect(partialStatus).not.toHaveText(filledStatus);
 			if (locale === "en") await expect(partialStatus).toHaveText("Partially filled");
 			const { scrollWidth, clientWidth } = await page.evaluate(scrollExtent, root);
