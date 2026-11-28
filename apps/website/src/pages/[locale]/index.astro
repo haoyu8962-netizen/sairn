@@ -1,0 +1,59 @@
+---
+// The language homes /<directory>/ (work package B deliverable 7; shared contract §2, §8): one per locale other than
+// English, generated only when the registry has a learn, glossary or market page of that locale to show. A short
+// product introduction (the English home's own sentences), the locale's directories, the terminal and the risk
+// sentence. Not an hreflang alternate of the English home: it is only a canonical URL of its own.
+import Base from "@/layouts/Base.astro";
+import Nav from "@/components/Nav.astro";
+import Footer from "@/components/Footer.astro";
+import ButtonLink from "@/components/ButtonLink.astro";
+import { commonText } from "@/i18n/common";
+import { getLocale, type LocaleCode } from "@/i18n/locales";
+import { getPublication } from "@/lib/publication/site";
+import { directoryLinks } from "@/lib/publication/navigation";
+import { terminalUrl } from "@/lib/terminal-links";
+
+export async function getStaticPaths() {
+	const publication = await getPublication();
+	return publication
+		.generatedPages()
+		.filter((page) => page.key === "home" && page.type === "derived")
+		.map((page) => ({ params: { locale: getLocale(page.locale).segment as string }, props: { locale: page.locale } }));
+}
+
+interface Props {
+	locale: LocaleCode;
+}
+
+const { locale } = Astro.props;
+const text = (key: string) => commonText(locale, key);
+const directories = directoryLinks(await getPublication(), locale);
+---
+
+<Base locale={locale} pageKey="home" title={text("home.title")} description={text("home.intro")}>
+	<Nav locale={locale} pageType="home" />
+	<main id="main">
+		<section aria-labelledby="language-home-title" class="mx-auto w-full max-w-3xl px-5 pt-16 pb-12 sm:px-6 md:pt-24 md:pb-16">
+			<h1 id="language-home-title" class="text-2xl font-medium tracking-display text-balance md:text-3xl">{text("home.title")}</h1>
+			<p class="mt-5 max-w-xl text-base text-fg-muted">{text("home.intro")}</p>
+			<p class="mt-3 max-w-xl text-base text-fg-muted">{text("home.interface")}</p>
+			<div data-cta-group class="mt-8">
+				<ButtonLink href={terminalUrl("/", "language_home", { locale, pageType: "home" })} variant="primary" size="md" icon="external">
+					{text("button.openTerminal")}
+				</ButtonLink>
+				<p class="mt-4 text-xs text-fg-subtle">{text("risk.sentence")}</p>
+			</div>
+		</section>
+		{directories.length > 0 && (
+			<section aria-labelledby="language-home-directories" class="mx-auto w-full max-w-3xl px-5 pb-16 sm:px-6">
+				<h2 id="language-home-directories" class="text-lg font-medium">{text("home.directories")}</h2>
+				<ul class="mt-4 flex flex-col gap-2 text-base">
+					{directories.map((link) => (
+						<li><a href={link.href} class="underline hover:text-fg-muted">{text(link.label)}</a></li>
+					))}
+				</ul>
+			</section>
+		)}
+	</main>
+	<Footer locale={locale} pageKey="home" />
+</Base>

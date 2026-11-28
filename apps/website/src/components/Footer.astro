@@ -1,36 +1,61 @@
 ---
 import { APP_HOST, LEGAL_ENTITY, SITE_HOST, SUPPORT_EMAIL } from "@/config/brand";
 import Button from "./Button.astro";
+import LanguageLinks from "./LanguageLinks.astro";
 import Logo from "./Logo.astro";
-import { RESTRICTED_SHORT, TERMS_RESTRICTED_PATH } from "@/config/copy";
-import type { LocaleCode } from "@/i18n/locales";
+import { TERMS_RESTRICTED_PATH } from "@/config/copy";
+import { DEFAULT_LOCALE, localeOfPath, type LocaleCode } from "@/i18n/locales";
+import { commonText, splitAround } from "@/i18n/common";
+import { getPublication } from "@/lib/publication/site";
+import { directoryLinks, homePage, pageAtPath } from "@/lib/publication/navigation";
 
 interface Props {
 	livePause?: boolean;
-	/** Page language; work package B step 2 localises the footer with it. */
+	/** Page language; defaults to the language of the page's path. Labels, notices and links follow it. */
 	locale?: LocaleCode;
+	/** Page key for the language switcher; defaults to the registry page at this URL. */
+	pageKey?: string;
 }
 
 const { livePause = false } = Astro.props;
+const locale = Astro.props.locale ?? localeOfPath(Astro.url.pathname);
+const english = locale === DEFAULT_LOCALE;
+const text = (key: string, params?: Record<string, string>) => commonText(locale, key, params);
+const publication = await getPublication();
+const pageKey = Astro.props.pageKey ?? pageAtPath(publication, Astro.url.pathname)?.key;
 const builtAt = new Date();
 const year = builtAt.getUTCFullYear();
 const buildDate = builtAt.toISOString().slice(0, 10);
+// The restricted-location notice keeps its link inside the sentence in every language (contract §12).
+const [restrictedBefore, restrictedAfter] = splitAround(text("restricted.footer", { termsLink: "{termsLink}" }), "termsLink");
+const [builtBefore, builtAfter] = splitAround(text("footer.built", { date: "{date}" }), "date");
 
-const product = [
-	{ label: "Markets", href: "/#markets", icon: "terminal" },
-	{ label: "Features", href: "/#features", icon: "sparkle" },
-	{ label: "Fees", href: "/#fees", icon: "article" },
-	{ label: "Security", href: "/#security", icon: "scale" },
-	{ label: "FAQ", href: "/#faq", icon: "question" },
-];
+// English keeps its anchors into the home page's blocks; other languages link their home and their directories.
+// The legal pages exist in English only, so their links lead there and the footer says that English prevails.
+const directories = directoryLinks(publication, locale);
+const localHome = homePage(publication, locale);
+const product = english
+	? [
+			{ label: "Markets", href: "/#markets", icon: "terminal" },
+			{ label: "Features", href: "/#features", icon: "sparkle" },
+			{ label: "Fees", href: "/#fees", icon: "article" },
+			{ label: "Security", href: "/#security", icon: "scale" },
+			{ label: "FAQ", href: "/#faq", icon: "question" },
+			...directories.map((link) => ({ label: text(link.label), href: link.href, icon: "article" })),
+		]
+	: [
+			...(localHome ? [{ label: text("nav.home"), href: localHome.path, icon: "terminal" }] : []),
+			...directories.map((link) => ({ label: text(link.label), href: link.href, icon: "article" })),
+		];
 
 const resources = [
 	{ label: "Hyperliquid", href: "https://hyperliquid.xyz", icon: "link", external: true },
-	{ label: "Support", href: "/support/", icon: "question" },
-	{ label: "Risk disclosure", href: "/risk/", icon: "scale" },
-	{ label: "Terms of Use", href: "/terms/", icon: "article" },
-	{ label: "Contact", href: `mailto:${SUPPORT_EMAIL}`, icon: "mail" },
+	{ label: text("footer.support"), href: "/support/", icon: "question" },
+	{ label: text("footer.riskDisclosure"), href: "/risk/", icon: "scale" },
+	{ label: text("footer.termsOfUse"), href: "/terms/", icon: "article" },
+	{ label: text("footer.contact"), href: `mailto:${SUPPORT_EMAIL}`, icon: "mail" },
 ];
+const legalLang = english ? undefined : "en";
 
 const iconSvg: Record<string, string> = {
 	terminal: '<polyline points="56,80 96,128 56,176" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="20"/><line x1="120" y1="176" x2="200" y2="176" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="20"/>',
@@ -48,20 +73,21 @@ const iconSvg: Record<string, string> = {
 	<div class="mx-auto w-full max-w-site px-5 pt-14 pb-8 sm:px-8 md:pt-20">
 		<div class="grid grid-cols-2 gap-8 md:grid-cols-12 md:gap-8">
 			<div class="col-span-2 md:col-span-6">
-				<Logo />
+				<Logo href={localHome?.path ?? "/"} />
 				<p class="mt-5 max-w-xs text-sm text-fg-muted">
-					The trading terminal for Hyperliquid. See the market clearly. Decide for yourself.
+					{text("footer.tagline")}
 				</p>
-				<p class="mt-4 font-mono text-xs text-fg-subtle">Official addresses: {SITE_HOST} · {APP_HOST}</p>
+				<p class="mt-4 font-mono text-xs text-fg-subtle">{text("footer.officialAddresses", { siteHost: SITE_HOST, appHost: APP_HOST })}</p>
 				<p data-restricted-notice class="mt-4 max-w-xs text-xs text-fg-subtle">
-					{RESTRICTED_SHORT} listed in the <a href={TERMS_RESTRICTED_PATH} class="underline hover:text-fg-muted">Terms of Use</a>.
+					{restrictedBefore}<a href={TERMS_RESTRICTED_PATH} hreflang={legalLang} class="underline hover:text-fg-muted">{text("restricted.termsLink")}</a>{restrictedAfter}
 				</p>
+				{!english && <p data-legal-english class="mt-2 max-w-xs text-xs text-fg-subtle">{text("legal.englishPrevails")}</p>}
 			</div>
 
 			{[
-				{ title: "Product", items: product },
-				{ title: "Resources", items: resources },
-			].map((column) => (
+				{ title: text("footer.product"), items: product },
+				{ title: text("footer.resources"), items: resources },
+			].filter((column) => column.items.length > 0).map((column) => (
 				<div class="md:col-span-3">
 					<p class="label">{column.title}</p>
 					<ul class="mt-4 text-sm text-fg-muted">
@@ -70,7 +96,7 @@ const iconSvg: Record<string, string> = {
 								<a
 									href={item.href}
 									rel={"external" in item && item.external ? "noopener" : undefined}
-									class="group -ml-2 inline-flex min-h-11 items-center gap-2 rounded-8 px-2 hover:bg-fill-weaker hover:text-fg active:bg-fill-press active:text-fg md:min-h-9 md:any-pointer-coarse:min-h-11"
+									class="group -ms-2 inline-flex min-h-11 items-center gap-2 rounded-8 px-2 hover:bg-fill-weaker hover:text-fg active:bg-fill-press active:text-fg md:min-h-9 md:any-pointer-coarse:min-h-11"
 								>
 									<span class="text-fg-faint group-hover:text-fg-muted">
 										<svg width="12" height="12" viewBox="0 0 256 256" aria-hidden="true" set:html={iconSvg[item.icon]} />
@@ -87,20 +113,22 @@ const iconSvg: Record<string, string> = {
 			))}
 		</div>
 
+		<LanguageLinks publication={publication} locale={locale} pageKey={pageKey} />
+
 		<div class="mt-12 flex flex-col items-start justify-between gap-4 border-t border-stroke-weaker pt-6 md:mt-16 md:flex-row md:items-center">
 			<p class="text-xs text-fg-faint">
-				© {year} {LEGAL_ENTITY} · Not financial advice. Trade at your own risk. ·
-				<a href="/privacy/" class="hover:text-fg-muted">Privacy</a> ·
-				<a href="/terms/" class="hover:text-fg-muted">Terms</a> ·
-				<a href="/risk/" class="hover:text-fg-muted">Risk</a>
+				© {year} {LEGAL_ENTITY} · {text("footer.notAdvice")} ·
+				<a href="/privacy/" hreflang={legalLang} class="hover:text-fg-muted">{text("footer.privacy")}</a> ·
+				<a href="/terms/" hreflang={legalLang} class="hover:text-fg-muted">{text("footer.terms")}</a> ·
+				<a href="/risk/" hreflang={legalLang} class="hover:text-fg-muted">{text("footer.risk")}</a>
 			</p>
 			<div class="flex flex-wrap items-center gap-3 font-mono text-2xs text-fg-faint">
 				<span class="inline-flex items-center gap-1.5">
 					<svg width="11" height="11" viewBox="0 0 256 256" aria-hidden="true" set:html={iconSvg.scale} />
-					<span class="uppercase tracking-label">Non-custodial</span>
+					<span class="uppercase tracking-label">{text("footer.nonCustodial")}</span>
 				</span>
 				<span class="h-3 w-px bg-stroke-weak"></span>
-				<span>Built <time datetime={buildDate}>{buildDate}</time></span>
+				<span>{builtBefore}<time datetime={buildDate}>{buildDate}</time>{builtAfter}</span>
 				{livePause && (
 					<>
 						<span class="h-3 w-px bg-stroke-weak" data-live-pause-separator hidden></span>

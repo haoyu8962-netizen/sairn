@@ -1,5 +1,6 @@
 ---
 import "../styles/global.css";
+import "../styles/locale-fonts.css";
 import faviconUrl from "../../../../brand/web/favicon.svg?url";
 import { Font } from "astro:assets";
 import { APP_URL } from "@/config/brand";
@@ -7,23 +8,37 @@ import { SEO_DEFAULTS } from "@/config/seo";
 import { cspHash, JS_CLASS_SCRIPT } from "@/lib/csp";
 import { MOTION_ROOT_RULE } from "@/lib/motion";
 import { THEME_QUERY_SCRIPT } from "@/lib/theme";
-import { resolveSeo, type PageSeo } from "@/lib/seo";
-import type { LocaleCode } from "@/i18n/locales";
+import { hreflangLinks, OG_LOCALES, resolveSeo, type PageSeo } from "@/lib/seo";
+import { DEFAULT_LOCALE, getLocale, type LocaleCode } from "@/i18n/locales";
+import { getPublication } from "@/lib/publication/site";
 
 interface Props extends PageSeo {
 	jsonLd?: unknown | unknown[];
-	/** Page language (contract §1). Accepted now so C and D can pass it; work package B step 2 sets `<html lang dir>` from it. */
+	/** Page language (contract §1): `<html lang dir>` and `og:locale`. Defaults to English. */
 	locale?: LocaleCode;
-	/** Page key in the registry (contract §2). Work package B step 2 uses it for alternates and the canonical URL. */
+	/**
+	 * Page key in the registry (contract §2). With it the page must be generated in `locale`: its registry path is
+	 * the canonical URL when it is indexable, a page the registry marks not indexable is noindex, and an indexable
+	 * page lists its hreflang alternates (§8). Without it (the existing pages) the canonical URL and robots tag
+	 * behave as before.
+	 */
 	pageKey?: string;
 }
 
-const { jsonLd, locale: _locale, pageKey: _pageKey, ...seoOptions } = Astro.props;
+const { jsonLd, locale = DEFAULT_LOCALE, pageKey, ...seoOptions } = Astro.props;
+const language = getLocale(locale);
+const publication = pageKey === undefined ? undefined : await getPublication();
+const page = pageKey === undefined ? undefined : publication?.get(pageKey, locale);
+if (pageKey !== undefined && !page?.generated) {
+	throw new Error(`Base: page ${pageKey} is not generated in ${locale}, so no route may render it`);
+}
 
 const seo = resolveSeo({
 	path: Astro.url.pathname,
 	...seoOptions,
+	...(page ? { path: page.path, noIndex: seoOptions.noIndex === true || !page.indexable } : {}),
 });
+const alternates = page && publication && !seo.noIndex ? hreflangLinks(publication.alternates(page.key, page.locale)) : [];
 
 Astro.csp?.insertScriptHash(cspHash(JS_CLASS_SCRIPT));
 Astro.csp?.insertScriptHash(cspHash(THEME_QUERY_SCRIPT));
@@ -33,7 +48,7 @@ const schemas = jsonLd === undefined ? [] : Array.isArray(jsonLd) ? jsonLd : [js
 ---
 
 <!doctype html>
-<html lang="en">
+<html lang={language.lang} dir={language.direction}>
 	<head>
 		<meta charset="UTF-8" />
 		<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
@@ -62,7 +77,7 @@ const schemas = jsonLd === undefined ? [] : Array.isArray(jsonLd) ? jsonLd : [js
 		<meta property="og:title" content={seo.ogTitle} />
 		<meta property="og:description" content={seo.description} />
 		{seo.canonical && <meta property="og:url" content={seo.canonical} />}
-		<meta property="og:locale" content={SEO_DEFAULTS.locale} />
+		<meta property="og:locale" content={OG_LOCALES[language.code]} />
 		<meta property="og:image" content={seo.ogImage} />
 		<meta property="og:image:alt" content={seo.ogImageAlt} />
 		<meta property="og:image:width" content={String(SEO_DEFAULTS.ogImageWidth)} />
@@ -83,6 +98,9 @@ const schemas = jsonLd === undefined ? [] : Array.isArray(jsonLd) ? jsonLd : [js
 		<meta name="twitter:image:alt" content={seo.ogImageAlt} />
 
 		{seo.canonical && <link rel="canonical" href={seo.canonical} />}
+		{alternates.map((link) => (
+			<link rel="alternate" hreflang={link.hreflang} href={link.href} />
+		))}
 		<link rel="sitemap" href="/sitemap-index.xml" />
 
 		<link rel="preconnect" href={APP_URL} />

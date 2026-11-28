@@ -192,6 +192,13 @@ export interface ResolvedPage {
 	modifiedAt: string | null;
 	/** Translations whose `translatedFrom` is below the English revision (§7). */
 	stale: boolean;
+	/** Id of the provider that reported or declared the page (work package B, step 2). */
+	provider: string;
+	/**
+	 * Reported or declared by a fixture provider. Routes of real page types take `!page.fixture`: fixture pages are
+	 * rendered by the fixture route, which exists only while the fixture switch is on.
+	 */
+	fixture: boolean;
 }
 
 /** One entry of `.release/plan.json` (§7). */

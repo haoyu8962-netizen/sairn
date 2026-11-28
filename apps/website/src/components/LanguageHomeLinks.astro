@@ -1,0 +1,30 @@
+---
+// Links to the generated language homes, for the 404 page's body (work package B deliverable 13). Renders nothing
+// while no language home is generated.
+import { autonym, commonText } from "@/i18n/common";
+import { getLocale } from "@/i18n/locales";
+import { getPublication } from "@/lib/publication/site";
+import { languageHomes } from "@/lib/publication/navigation";
+
+const homes = languageHomes(await getPublication());
+---
+
+{homes.length > 0 && (
+	<nav data-language-homes aria-label={commonText("en", "languages.other")} class="mt-8">
+		<p class="text-xs text-fg-subtle">{commonText("en", "languages.other")}</p>
+		<ul class="mt-2 flex flex-wrap items-center justify-center gap-x-1 gap-y-1 text-sm text-fg-muted">
+			{homes.map((home) => (
+				<li>
+					<a
+						href={home.href}
+						hreflang={getLocale(home.locale).lang}
+						lang={getLocale(home.locale).lang}
+						class="inline-flex min-h-11 items-center rounded-8 px-2 hover:bg-fill-weaker hover:text-fg active:bg-fill-press active:text-fg md:min-h-9 md:any-pointer-coarse:min-h-11"
+					>
+						{autonym(home.locale)}
+					</a>
+				</li>
+			))}
+		</ul>
+	</nav>
+)}

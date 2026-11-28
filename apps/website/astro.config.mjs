@@ -1,5 +1,4 @@
 import { defineConfig, fontProviders } from "astro/config";
-import sitemap from "@astrojs/sitemap";
 import tailwindcss from "@tailwindcss/vite";
 import brand from "../../brand/brand.json" with { type: "json" };
 import { publication } from "./integrations/publication.mjs";
@@ -100,9 +99,11 @@ export default defineConfig({
 	markdown: {
 		syntaxHighlight: false,
 	},
-	// The blog stays out of the sitemap (and noindex) until its first article is published.
-	// publication() runs the build steps of build-steps/ after every other integration has written its files.
-	integrations: [sitemap({ filter: (page) => !new URL(page).pathname.startsWith("/blog/") }), publication()],
+	// The sitemaps are endpoints under src/pages/ that read the page registry (shared contract §8), not an
+	// integration; /blog/ stays out because the existing-page provider registers it as not indexable.
+	// publication() writes the release manifests and runs the build steps of build-steps/ after every other
+	// integration has written its files, and the object manifest last.
+	integrations: [publication()],
 	vite: {
 		plugins: [tailwindcss()],
 	},
