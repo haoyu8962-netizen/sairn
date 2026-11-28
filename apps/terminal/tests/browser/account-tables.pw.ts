@@ -216,7 +216,8 @@ async function openView(page: Page, width: number, view: View) {
 }
 
 /**
- * Columns widened from measurements (docs/layout-integrity.md, 2026-11-28), by view and column index. Each must
+ * Columns covered by the layout measurements (docs/layout-integrity.md, 2026-11-28: widened, or for the TWAP
+ * actions cleared by removing the disabled Pause), by view and column index. Each must
  * stay at least MIN_COLUMN_SLACK wider than its widest content (text, buttons and inline boxes such as the status
  * badge, plus the cell's padding, read with wrapping turned off) in every language, and no measured cell may wrap or render more lines than the
  * column's design has (the price column shows execution and protection or trigger on two lines), so a slightly
@@ -328,6 +329,22 @@ function columnSlack({ root, columns }: { root: string; columns: readonly { inde
 	});
 }
 
+/** The phone TWAP card's only action, Terminate, fills the card's content width (there is no Pause beside it). */
+function phoneTerminateProblems(root: string) {
+	const cards = [...(document.querySelector(root)?.querySelectorAll("article") ?? [])].filter(
+		(card) => card.getBoundingClientRect().width > 0,
+	);
+	if (cards.length === 0) return ["no phone TWAP card"];
+	return cards.flatMap((card, index) => {
+		const buttons = [...card.children].filter((child) => child.tagName === "BUTTON");
+		if (buttons.length !== 1) return [`TWAP card ${index}: ${buttons.length} action buttons, expected Terminate alone`];
+		const style = getComputedStyle(card);
+		const content = card.clientWidth - Number.parseFloat(style.paddingLeft) - Number.parseFloat(style.paddingRight);
+		const width = buttons[0].getBoundingClientRect().width;
+		return width < content - 1 ? [`TWAP card ${index}: Terminate is ${width.toFixed(1)}px of ${content.toFixed(1)}px`] : [];
+	});
+}
+
 function scrollExtent(root: string) {
 	const container = document.querySelector(root);
 	const table = [...(container?.querySelectorAll("table") ?? [])].filter((entry) => entry.getBoundingClientRect().width > 0).at(-1);
@@ -357,6 +374,9 @@ async function readLocale(page: Page, width: number, locale: Locale) {
 				}
 				for (const text of column.wrapped) columnProblems.push(`${view.name} «${column.label}» wraps «${text}»`);
 			}
+		}
+		if (view.name === "twap-current" && !isDesktop(width)) {
+			for (const problem of await page.evaluate(phoneTerminateProblems, root)) columnProblems.push(problem);
 		}
 		if (view.name === "orders-history" && isDesktop(width)) {
 			const longPriceRow = page.locator(`${root} table:visible tbody tr`).filter({ hasText: "PURR/USDC" });

@@ -133,7 +133,11 @@ P3 中采纳的：文字的纵向边界、分享按钮至少 44×44px、每段�
 
 验证：两份 TWAP 单测与目录、呈现契约 9 个文件 574 项通过；变异：把两个组件恢复成带 Pause 的版本，两份单测各有一项失败，已还原。账户表格套件 6/6 通过（4.7 分钟）。
 
-全量 `pnpm --filter @sairn/terminal test`（沙盒外，合入新 main 后共 821 个文件）：818 个通过、1 个跳过、2 个失败。`design-token-ratchet` 失败是本改动的直接结果：删掉桌面 Pause 按钮少了一处 `rounded-[7px]`，按 `.claude/rules/design-tokens.md` 在同一改动里把 `ARBITRARY_RADIUS_BASELINE` 从 199 降到 198。`mobile-agent-sync-modal` 的 29 项都是 5 秒超时（手册第 6 节列出的负载下偶发项）。两者单独重跑 34/34 通过。`pnpm --filter @sairn/terminal typecheck` 0 个错误；Biome 检查改动的 5 个文件通过；`pnpm i18n:compile` 通过；`pnpm memory:check` 通过、`pnpm memory:test` 12/12；`git diff --check` 无输出。
+全量 `pnpm --filter @sairn/terminal test`（沙盒外，合入新 main 后共 821 个文件）：818 个通过、1 个跳过、2 个失败。`design-token-ratchet` 失败是本改动的直接结果：删掉桌面 Pause 按钮少了一处 `rounded-[7px]`，按 `.claude/rules/design-tokens.md` 在同一改动里把 `ARBITRARY_RADIUS_BASELINE` 从 199 降到 198。`mobile-agent-sync-modal` 的 29 项都是 5 秒超时（手册第 6 节列出的负载下偶发项）。两者单独重跑 34/34 通过。`pnpm --filter @sairn/terminal typecheck` 0 个错误；Biome 检查改动的 6 个源码与单测文件通过（两个组件、两份 TWAP 单测、呈现注册表，以及后补的 `design-token-ratchet.test.ts`）；`pnpm i18n:compile` 通过；`pnpm memory:check` 通过、`pnpm memory:test` 12/12；`git diff --check` 无输出。
+
+复审：Codex 第 7 轮（`4d2c74d5..1da1c3e1` 与 `7073fd7c..a978c97e`）9.5/10，无 P1、P2，核对了合并提交两边的内容都在、三条消息只是转为废弃；Gemini 4 Neon 第 3 轮 9.1/10，没有必修项。成立并已修的：Gemini 的应修项，`docs/trading-toolbar-redesign.md` 的「Production decisions」和「Internationalization」两处还写着保留禁用的 Pause，与已改的动作表矛盾，已改写；记录里 Biome 的文件数 5 改为 6；测试注释改为「layout measurements」。Codex 的 P3（手机 Terminate 是否真的占满一行只靠 `w-full` 类名）：390 对照用例新增检查，每张 TWAP 卡片的直接子级只有一个按钮，且宽度等于卡片内容宽度。变异：去掉 `w-full` 不会变红，因为卡片是纵向 flex、按钮本来就会拉满，不算回归；把按钮放回两列网格，14 种语言都报「0 action buttons, expected Terminate alone」，已还原。
+
+改后账户表格套件 6/6 通过（5.1 分钟），`pnpm memory:check` 通过，`git diff --check` 无输出。这几处只动了测试、文档与记录，没有再送审。
 
 ## 后续与替代关系
 
