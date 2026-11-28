@@ -87,6 +87,10 @@ P3 中采纳的：文字的纵向边界、分享按钮至少 44×44px、每段�
 - 状态列改 150px 且最小宽度改 1200px：1440 用例在 14 种语言下都报「scrolls sideways (1200 > 1165)」，es、fr 报状态列余量 4.1 / 0.3px。
 - 给数值容器加 `max-w-[110px]`：390 用例在每种语言下都报 5 张卡片「amount and return on different lines」。
 
+第 2 轮窄范围复审 `c39c9fdb`：8.5/10，无 P1，上一轮三项 P2 判为已修；新的一项 P2 成立：余量探针量的是当前排版的外接宽度，若某格被改成可换行，折行后的宽度反而显得余量充足。修法：探针先按现状量一次行数，再临时给表格加 `white-space: nowrap` 量不换行所需宽度，余量按后者算，现状行数多于不换行行数的格子直接报「wraps」。P3 采纳：手机各段改为按文本节点矩形、2px 容差分行，并检查卡片内所有裁切祖先（`overflow` 非 visible）的边界；`0.00012345` 绑定到 `PURR/USDC` 那一行的价格格；ETH 卡片必须显示完整的「+$1,371,742.43」与「(+1,894.7%)」；每段的直接子级 `bdi` 恰好一个且为 `dir="ltr"`。
+
+修复后账户表格套件 6/6 通过（4.7 分钟）。变异（已还原）：委托历史最小宽度改 1100px 并让类型格可换行，1100 用例报 5 格「wraps」及类型列余量 -47.0 ~ 1.3px；给盈亏数值容器加 `max-h-[10px] overflow-hidden` 并在金额旁多放一个空 `bdi`，320 用例报「cut off by div」与「not exactly one left-to-right isolate」。
+
 ## 后续与替代关系
 
 - TWAP 去掉 Pause：等静态数字 PR 合入 `main` 后，在本分支合入新 `main` 再做；改动包括 `twap-tab.tsx`、`mobile-twap-tab.tsx`、三条消息与 14 个 `.po`、`desktop-twap-tab.test.tsx`、`mobile-twap-card.test.tsx`、`mobile-data-presentation-registry.ts`、`docs/trading-toolbar-redesign.md`。

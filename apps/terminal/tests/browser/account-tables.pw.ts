@@ -221,8 +221,9 @@ async function openView(page: Page, width: number, view: View) {
 
 /**
  * Columns widened from measurements (docs/layout-integrity.md, 2026-11-28), by view and column index. Each must
- * stay at least MIN_COLUMN_SLACK wider than its widest content (text and buttons plus the cell's padding) in
- * every language, so a slightly longer value or another font does not put the overflow back.
+ * stay at least MIN_COLUMN_SLACK wider than its widest content (text and buttons plus the cell's padding, read
+ * with wrapping turned off) in every language, and no measured cell may wrap, so a slightly longer value or
+ * another font does not put the overflow back.
  */
 const MEASURED_COLUMNS: Partial<Record<string, readonly number[]>> = {
 	positions: [10],
@@ -243,37 +244,63 @@ function columnSlack({ root, columns }: { root: string; columns: readonly number
 		}
 		return false;
 	};
-	return columns.map((index) => {
-		const header = rows[0]?.children[index];
-		const result = { label: header?.textContent?.trim() ?? `column ${index}`, width: header?.getBoundingClientRect().width ?? 0, required: 0, widest: "" };
-		for (const row of rows) {
-			const cell = row.children[index];
-			if (!cell) continue;
-			const boxes: DOMRect[] = [];
-			const walker = document.createTreeWalker(cell, NodeFilter.SHOW_TEXT);
-			for (let node = walker.nextNode(); node; node = walker.nextNode()) {
-				if (!node.textContent?.trim() || isHiddenText(node, cell)) continue;
-				const range = document.createRange();
-				range.selectNodeContents(node);
-				boxes.push(...[...range.getClientRects()].filter((box) => box.width > 0 && box.height > 0));
-			}
-			for (const control of cell.querySelectorAll("button, a, svg, img")) {
-				if (getComputedStyle(control).position === "absolute") continue;
-				const box = control.getBoundingClientRect();
-				if (box.width > 0 && box.height > 0) boxes.push(box);
-			}
-			if (boxes.length === 0) continue;
-			const style = getComputedStyle(cell);
-			const required =
+	const measureCell = (cell: Element) => {
+		const boxes: DOMRect[] = [];
+		const tops: number[] = [];
+		const walker = document.createTreeWalker(cell, NodeFilter.SHOW_TEXT);
+		for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+			if (!node.textContent?.trim() || isHiddenText(node, cell)) continue;
+			const range = document.createRange();
+			range.selectNodeContents(node);
+			const textBoxes = [...range.getClientRects()].filter((box) => box.width > 0 && box.height > 0);
+			boxes.push(...textBoxes);
+			tops.push(...textBoxes.map((box) => box.top));
+		}
+		for (const control of cell.querySelectorAll("button, a, svg, img")) {
+			if (getComputedStyle(control).position === "absolute") continue;
+			const box = control.getBoundingClientRect();
+			if (box.width > 0 && box.height > 0) boxes.push(box);
+		}
+		if (boxes.length === 0) return { required: 0, lines: 0 };
+		const style = getComputedStyle(cell);
+		const lines = [...tops].sort((a, b) => a - b).filter((top, index, sorted) => index === 0 || top - sorted[index - 1] > 2).length;
+		return {
+			required:
 				Math.max(...boxes.map((box) => box.right)) -
 				Math.min(...boxes.map((box) => box.left)) +
 				Number.parseFloat(style.paddingLeft) +
-				Number.parseFloat(style.paddingRight);
-			if (required > result.required) {
-				result.required = required;
-				result.widest = cell.textContent?.trim().slice(0, 60) ?? "";
+				Number.parseFloat(style.paddingRight),
+			lines,
+		};
+	};
+	const measureColumns = () => columns.map((index) => rows.map((row) => (row.children[index] ? measureCell(row.children[index]) : null)));
+	const asLaidOut = measureColumns();
+	const noWrap = document.createElement("style");
+	noWrap.textContent = `${root} table, ${root} table * { white-space: nowrap !important; }`;
+	document.head.append(noWrap);
+	table.getBoundingClientRect();
+	const unwrapped = measureColumns();
+	noWrap.remove();
+	return columns.map((index, position) => {
+		const header = rows[0]?.children[index];
+		const result = {
+			label: header?.textContent?.trim() ?? `column ${index}`,
+			width: header?.getBoundingClientRect().width ?? 0,
+			required: 0,
+			widest: "",
+			wrapped: [] as string[],
+		};
+		rows.forEach((row, rowIndex) => {
+			const natural = unwrapped[position][rowIndex];
+			const laidOut = asLaidOut[position][rowIndex];
+			if (!natural || !laidOut) return;
+			const text = row.children[index]?.textContent?.trim().slice(0, 60) ?? "";
+			if (natural.required > result.required) {
+				result.required = natural.required;
+				result.widest = text;
 			}
-		}
+			if (laidOut.lines > natural.lines) result.wrapped.push(text);
+		});
 		return result;
 	});
 }
@@ -305,10 +332,13 @@ async function readLocale(page: Page, width: number, locale: Locale) {
 						`${view.name} «${column.label}» ${column.width.toFixed(1)}px leaves ${(column.width - column.required).toFixed(1)}px beyond «${column.widest}»`,
 					);
 				}
+				for (const text of column.wrapped) columnProblems.push(`${view.name} «${column.label}» wraps «${text}»`);
 			}
 		}
 		if (view.name === "orders-history" && isDesktop(width)) {
-			await expect(page.locator(`${root} table:visible`).getByText("0.00012345").first()).toBeVisible();
+			const longPriceRow = page.locator(`${root} table:visible tbody tr`).filter({ hasText: "PURR/USDC" });
+			await expect(longPriceRow).toHaveCount(1);
+			await expect(longPriceRow.locator("td").nth(3)).toContainText("0.00012345");
 			const { scrollWidth, clientWidth } = await page.evaluate(scrollExtent, root);
 			if (width >= 1440 && scrollWidth > clientWidth) {
 				columnProblems.push(`orders-history scrolls sideways at ${width}px (${scrollWidth} > ${clientWidth})`);
@@ -340,12 +370,13 @@ async function attachReport(testInfo: TestInfo, width: number, report: Record<st
 
 /**
  * A phone position card's PnL row (the amount and the return in brackets) must read as one line at the narrow
- * phone widths: each value unbroken, both on the same line, inside the card and clear of the 44px share button.
- * The layout-integrity probe does not see a value that wraps inside its own box, so this reads the line boxes.
- * Every card must carry exactly one of each marker, and the fixture's longest pair must be among them.
+ * phone widths: each value unbroken and in one left-to-right isolate, both on the same line, inside the card
+ * and every clipping ancestor, and clear of the 44px share button. Lines are told apart by the text boxes' tops
+ * (2px tolerance), because the layout-integrity probe does not see a value that wraps inside its own box. Every
+ * card must carry exactly one of each marker, and the ETH card must show the fixture's longest pair.
  */
 const PHONE_PNL_WIDTHS = [320, 375, 390] as const;
-const LONGEST_PNL = { amount: "1,371,742.43", ratio: "1,894.7" };
+const LONGEST_PNL = { market: "ETH", amount: "+$1,371,742.43", ratio: "(+1,894.7%)" };
 
 function phonePnlProblems({ cards: expectedCards, longest }: { cards: number; longest: typeof LONGEST_PNL }) {
 	const problems: string[] = [];
@@ -354,11 +385,24 @@ function phonePnlProblems({ cards: expectedCards, longest }: { cards: number; lo
 	if (document.documentElement.scrollWidth > document.documentElement.clientWidth) {
 		problems.push(`page scrolls sideways (${document.documentElement.scrollWidth} > ${document.documentElement.clientWidth})`);
 	}
+	const bare = (text: string | null | undefined) => (text ?? "").replace(/[\u200e\u200f]/g, "").trim();
+	const textBoxes = (element: Element) => {
+		const boxes: DOMRect[] = [];
+		const walker = document.createTreeWalker(element, NodeFilter.SHOW_TEXT);
+		for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+			if (!node.textContent?.trim()) continue;
+			const range = document.createRange();
+			range.selectNodeContents(node);
+			boxes.push(...[...range.getClientRects()].filter((box) => box.width > 0 && box.height > 0));
+		}
+		return boxes;
+	};
+	const lineCount = (tops: number[]) =>
+		[...tops].sort((a, b) => a - b).filter((top, index, sorted) => index === 0 || top - sorted[index - 1] > 2).length;
 	const cards = [...root.querySelectorAll("[data-account-card]")];
 	if (cards.length !== expectedCards) problems.push(`${cards.length} position cards, expected ${expectedCards}`);
-	let sawLongest = false;
+	let longestCards = 0;
 	cards.forEach((card, index) => {
-		const cardRect = card.getBoundingClientRect();
 		const markers = ["[data-position-pnl]", "[data-position-roe]", "[data-position-pnl-share]"].map((selector) =>
 			card.querySelectorAll(selector),
 		);
@@ -369,39 +413,47 @@ function phonePnlProblems({ cards: expectedCards, longest }: { cards: number; lo
 		const [amount, ratio, shareButton] = markers.map((found) => found[0] as Element);
 		const share = shareButton.getBoundingClientRect();
 		if (share.width < 44 || share.height < 44) problems.push(`card ${index}: share button ${share.width}×${share.height}px`);
-		if (amount.textContent?.includes(longest.amount) && ratio.textContent?.includes(longest.ratio)) sawLongest = true;
+		const marketButton = card.querySelector("button[aria-label] span");
+		if (bare(marketButton?.textContent) === longest.market) {
+			longestCards += 1;
+			if (bare(amount.textContent) !== longest.amount || bare(ratio.textContent) !== longest.ratio) {
+				problems.push(`card ${index}: ${longest.market} shows «${bare(amount.textContent)} ${bare(ratio.textContent)}»`);
+			}
+		}
 		const lineTops: number[] = [];
-		let lineHeight = 0;
 		for (const element of [amount, ratio]) {
 			const label = `card ${index} «${element.textContent?.trim()}»`;
-			const isolate = element.querySelector(':scope > bdi[dir="ltr"]');
-			if (!isolate || isolate.textContent !== element.textContent) problems.push(`${label}: not one left-to-right isolate`);
-			const range = document.createRange();
-			range.selectNodeContents(element);
-			const boxes = [...range.getClientRects()].filter((box) => box.width > 0 && box.height > 0);
+			const isolates = element.querySelectorAll(":scope > bdi");
+			if (isolates.length !== 1 || isolates[0].getAttribute("dir") !== "ltr" || isolates[0].textContent !== element.textContent) {
+				problems.push(`${label}: not exactly one left-to-right isolate`);
+			}
+			const boxes = textBoxes(element);
 			if (boxes.length === 0) {
 				problems.push(`${label}: no line box`);
 				continue;
 			}
-			const style = getComputedStyle(element);
-			lineHeight =
-				style.lineHeight === "normal" ? Number.parseFloat(style.fontSize) * 1.2 : Number.parseFloat(style.lineHeight);
 			const tops = boxes.map((box) => box.top);
-			if (Math.max(...tops) - Math.min(...tops) > lineHeight * 0.5) {
-				problems.push(`${label}: wraps onto ${new Set(tops.map(Math.round)).size} lines`);
-			}
+			if (lineCount(tops) > 1) problems.push(`${label}: wraps onto ${lineCount(tops)} lines`);
 			lineTops.push(Math.min(...tops));
-			const left = Math.min(...boxes.map((box) => box.left));
-			const right = Math.max(...boxes.map((box) => box.right));
-			const top = Math.min(...tops);
-			const bottom = Math.max(...boxes.map((box) => box.bottom));
-			if (
-				left < cardRect.left - 0.5 ||
-				right > cardRect.right + 0.5 ||
-				top < cardRect.top - 0.5 ||
-				bottom > cardRect.bottom + 0.5
-			) {
-				problems.push(`${label}: outside the card`);
+			const clips = [card];
+			for (let ancestor = element.parentElement; ancestor && ancestor !== card; ancestor = ancestor.parentElement) {
+				const style = getComputedStyle(ancestor);
+				if (/hidden|clip|auto|scroll/.test(`${style.overflowX} ${style.overflowY}`)) clips.push(ancestor);
+			}
+			for (const clip of clips) {
+				const area = clip.getBoundingClientRect();
+				if (
+					boxes.some(
+						(box) =>
+							box.left < area.left - 0.5 ||
+							box.right > area.right + 0.5 ||
+							box.top < area.top - 0.5 ||
+							box.bottom > area.bottom + 0.5,
+					)
+				) {
+					problems.push(`${label}: cut off by ${clip === card ? "the card" : clip.tagName.toLowerCase()}`);
+					break;
+				}
 			}
 			if (
 				boxes.some(
@@ -415,11 +467,11 @@ function phonePnlProblems({ cards: expectedCards, longest }: { cards: number; lo
 				problems.push(`${label}: overlaps the share button`);
 			}
 		}
-		if (lineTops.length === 2 && Math.abs(lineTops[0] - lineTops[1]) > lineHeight * 0.5) {
+		if (lineTops.length === 2 && Math.abs(lineTops[0] - lineTops[1]) > 2) {
 			problems.push(`card ${index}: amount and return on different lines`);
 		}
 	});
-	if (!sawLongest) problems.push(`no card shows the longest pair ${longest.amount} / ${longest.ratio}`);
+	if (longestCards !== 1) problems.push(`${longestCards} ${longest.market} cards, expected one with ${longest.amount} ${longest.ratio}`);
 	return problems;
 }
 
