@@ -8,12 +8,17 @@ import { cspHash, JS_CLASS_SCRIPT } from "@/lib/csp";
 import { MOTION_ROOT_RULE } from "@/lib/motion";
 import { THEME_QUERY_SCRIPT } from "@/lib/theme";
 import { resolveSeo, type PageSeo } from "@/lib/seo";
+import type { LocaleCode } from "@/i18n/locales";
 
 interface Props extends PageSeo {
 	jsonLd?: unknown | unknown[];
+	/** Page language (contract §1). Accepted now so C and D can pass it; work package B step 2 sets `<html lang dir>` from it. */
+	locale?: LocaleCode;
+	/** Page key in the registry (contract §2). Work package B step 2 uses it for alternates and the canonical URL. */
+	pageKey?: string;
 }
 
-const { jsonLd, ...seoOptions } = Astro.props;
+const { jsonLd, locale: _locale, pageKey: _pageKey, ...seoOptions } = Astro.props;
 
 const seo = resolveSeo({
 	path: Astro.url.pathname,

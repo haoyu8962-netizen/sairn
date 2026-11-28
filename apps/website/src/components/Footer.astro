@@ -2,9 +2,13 @@
 import { APP_HOST, LEGAL_ENTITY, SITE_HOST, SUPPORT_EMAIL } from "@/config/brand";
 import Button from "./Button.astro";
 import Logo from "./Logo.astro";
+import { RESTRICTED_SHORT, TERMS_RESTRICTED_PATH } from "@/config/copy";
+import type { LocaleCode } from "@/i18n/locales";
 
 interface Props {
 	livePause?: boolean;
+	/** Page language; work package B step 2 localises the footer with it. */
+	locale?: LocaleCode;
 }
 
 const { livePause = false } = Astro.props;
@@ -49,6 +53,9 @@ const iconSvg: Record<string, string> = {
 					The trading terminal for Hyperliquid. See the market clearly. Decide for yourself.
 				</p>
 				<p class="mt-4 font-mono text-xs text-fg-subtle">Official addresses: {SITE_HOST} · {APP_HOST}</p>
+				<p data-restricted-notice class="mt-4 max-w-xs text-xs text-fg-subtle">
+					{RESTRICTED_SHORT} listed in the <a href={TERMS_RESTRICTED_PATH} class="underline hover:text-fg-muted">Terms of Use</a>.
+				</p>
 			</div>
 
 			{[

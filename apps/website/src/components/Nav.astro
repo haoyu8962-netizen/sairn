@@ -2,6 +2,12 @@
 import { terminalUrl } from "@/lib/terminal-links";
 import ButtonLink from "./ButtonLink.astro";
 import Logo from "./Logo.astro";
+import type { LocaleCode } from "@/i18n/locales";
+
+interface Props {
+	/** Page language; work package B step 2 localises the header with it. */
+	locale?: LocaleCode;
+}
 
 const terminalHref = terminalUrl("/", "header");
 const anchors = [
