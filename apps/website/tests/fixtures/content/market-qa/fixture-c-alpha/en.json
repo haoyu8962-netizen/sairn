@@ -1,0 +1,15 @@
+{
+	"market": "fixture:CALPHA",
+	"locale": "en",
+	"revision": 1,
+	"rules": [],
+	"claims": [],
+	"items": [
+		{
+			"group": "fixture-c-alpha.what_is",
+			"anchor": "qa-what-is-it",
+			"q": "What is this market?",
+			"a": "A fixture market."
+		}
+	]
+}

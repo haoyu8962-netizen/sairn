@@ -1,0 +1,15 @@
+{
+	"article.keyPoints": "핵심 요점",
+	"article.related": "관련 내용",
+	"catalog.glossary.description": "이 가이드에서 쓰는 용어의 짧은 정의.",
+	"catalog.glossary.inArticle": "{article}에서 설명",
+	"catalog.glossary.title": "용어집",
+	"catalog.learn.description": "Hyperliquid 무기한 선물, HIP-3 시장, 트레이딩 터미널을 쉬운 말로 설명합니다.",
+	"catalog.learn.title": "배우기",
+	"nav.breadcrumb": "이동 경로",
+	"nav.home": "홈",
+	"term.aliases": "다른 이름: {aliases}",
+	"trade.button": "터미널 열기",
+	"trade.heading": "터미널에서 해 보기",
+	"trade.riskLink": "위험 고지"
+}

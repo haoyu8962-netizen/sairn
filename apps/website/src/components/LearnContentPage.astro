@@ -1,0 +1,58 @@
+---
+import Base from "@/layouts/Base.astro";
+import Nav from "@/components/Nav.astro";
+import Footer from "@/components/Footer.astro";
+import LearnBreadcrumbs from "./LearnBreadcrumbs.astro";
+import LearnDateLine from "./LearnDateLine.astro";
+import LearnRelatedLinks from "./LearnRelatedLinks.astro";
+import LearnTradeBlock from "./LearnTradeBlock.astro";
+import type { PageView } from "@/lib/learn/view";
+
+interface Props {
+	view: PageView;
+	jsonLd: unknown[];
+	kind: "learn" | "glossary";
+}
+
+const { view, jsonLd, kind } = Astro.props;
+// Nav takes the page type for the header's terminal campaign (`<locale>_learn`, `<locale>_glossary`, contract §12)
+// from work package B's second step on; until then the attribute is ignored.
+---
+
+<Base
+	title={view.title}
+	description={view.description}
+	path={view.path}
+	ogType="article"
+	publishedTime={view.published?.datetime}
+	modifiedTime={view.updated?.datetime}
+	jsonLd={jsonLd}
+	locale={view.locale}
+	pageKey={view.key}
+>
+	<Nav locale={view.locale} pageType={kind} />
+	<main id="main">
+		<article lang={view.lang} data-page-kind={kind} class="mx-auto w-full max-w-2xl px-5 sm:px-6 pt-16 pb-20 md:pt-24 md:pb-28">
+			<LearnBreadcrumbs label={view.breadcrumbs.label} crumbs={view.breadcrumbs.crumbs} />
+			<h1 class="mt-8 text-2xl md:text-3xl font-medium tracking-display leading-[1.1]">{view.title}</h1>
+			<LearnDateLine published={view.published} updated={view.updated} />
+			<div class="prose-body mt-8 text-sm md:text-base text-fg-weak leading-relaxed">
+				<p data-lead set:html={view.leadHtml} />
+				{view.aliases && <p data-aliases class="text-fg-muted">{view.aliases}</p>}
+				<slot name="media" />
+				{view.keyPoints.length > 0 && (
+					<section aria-labelledby="key-points" data-key-points>
+						<h2 id="key-points">{view.labels.keyPoints}</h2>
+						<ul>
+							{view.keyPoints.map((point) => <li>{point}</li>)}
+						</ul>
+					</section>
+				)}
+				<Fragment set:html={view.restHtml} />
+			</div>
+			<LearnRelatedLinks heading={view.labels.related} links={view.related} />
+			<LearnTradeBlock trade={view.trade} />
+		</article>
+	</main>
+	<Footer locale={view.locale} />
+</Base>

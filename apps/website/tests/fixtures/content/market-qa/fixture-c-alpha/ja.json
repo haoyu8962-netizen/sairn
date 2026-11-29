@@ -1,0 +1,16 @@
+{
+	"market": "fixture:CALPHA",
+	"locale": "ja",
+	"revision": 1,
+	"translatedFrom": 1,
+	"rules": [],
+	"claims": [],
+	"items": [
+		{
+			"group": "fixture-c-alpha.what_is",
+			"anchor": "qa-what-is-it",
+			"q": "この市場は何ですか？",
+			"a": "フィクスチャの市場です。"
+		}
+	]
+}

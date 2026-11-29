@@ -1,0 +1,20 @@
+{
+	"key": "learn/fixture-c-value-changed",
+	"revision": 1,
+	"criticalChangedInRevision": 1,
+	"facts": [
+		{
+			"id": "F1",
+			"critical": true,
+			"checkedOn": "2026-01-01",
+			"validUntil": "2099-12-31",
+			"anchors": [
+				"basics"
+			],
+			"dependsOn": [
+				"fee.taker.base"
+			],
+			"checkedValues": "0000000000000000000000000000000000000000000000000000000000000000"
+		}
+	]
+}

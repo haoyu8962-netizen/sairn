@@ -1,0 +1,700 @@
+// C's fixture articles and terms through real builds (wp-c acceptance 1–11): one `astro build` with the fixture
+// switch on, whose HTML the structure, token, date, structured-data, term-link and directory checks read; one plan
+// with the fixtures (built the way scripts/publication-plan.mjs builds it) for the statuses and reasons; and one build per broken copy of the fixtures, each of which must
+// fail and name the file. Every build has its own output directory and content cache, so dist/ is not touched.
+// These builds run in test:dist, one at a time: concurrent Astro builds of one project share .astro/ (the content
+// asset modules), and test (tests/*.test.mjs) already builds for the plan tests in parallel files.
+// The checks of <html lang>, alternates, localized header and footer and the terminal link's `lang` parameter belong
+// to work package B's second step and are added after the merge.
+// Only C's own pages are checked here: the article and term pages whose slug starts with `fixture-c-` (every C fixture
+// does, and no other work package's does) and the two directory pages C's provider declares (`learn`, `glossary`,
+// whose children are C's keys only). B's fixture pages under /learn/ and /glossary/ (fixture-partial,
+// fixture-rtl-term…) are rendered by B's fixture route and checked by B's tests, as is the whole site's page set.
+
+import assert from "node:assert/strict";
+import { spawn } from "node:child_process";
+import { cpSync, existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { dirname, join, relative, resolve } from "node:path";
+import test, { after } from "node:test";
+import { fileURLToPath } from "node:url";
+import { JSDOM } from "jsdom";
+import brand from "../../../../brand/brand.json" with { type: "json" };
+import { BRAND_NAME, SITE_URL } from "../../src/config/brand.ts";
+import { RISK_SENTENCE } from "../../src/config/copy.ts";
+import { getLocale, localeOfPath } from "../../src/i18n/locales.ts";
+import { formatValue } from "../../src/lib/values/format.ts";
+import { readValue } from "../../src/lib/values/registry.ts";
+import { byName, closest, findAll, hasAttr, normalizedText, parseHtml, walk } from "./html.mjs";
+
+const WEBSITE_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "../..");
+const FIXTURES = join(WEBSITE_ROOT, "tests/fixtures/content");
+const RUNNER = join(WEBSITE_ROOT, "tests/built/learn-build.mjs");
+const SNAPSHOT = JSON.parse(readFileSync(join(WEBSITE_ROOT, "src/data/market-structure.json"), "utf8"));
+// Astro writes a build's prerender bundle next to its output only when the output is inside the working directory;
+// otherwise every build shares .astro/.prerender. The outputs go under node_modules/ (ignored by git) so that these
+// builds and the plan test's never meet; the broken fixture copies go to the system's temporary directory.
+const WORK = mkdtempSync(join(WEBSITE_ROOT, "node_modules", ".learn-build-"));
+const COPIES = mkdtempSync(join(tmpdir(), "learn-fixtures-"));
+after(() => {
+	rmSync(WORK, { recursive: true, force: true });
+	rmSync(COPIES, { recursive: true, force: true });
+});
+
+function environment(extra) {
+	const env = { ...process.env };
+	for (const name of ["WEBSITE_FIXTURES", "WEBSITE_PREFLIGHT", "WEBSITE_PUBLICATION_MODE", "WEBSITE_FIXTURE_CONTENT", "WEBSITE_RELEASE_DIR"]) delete env[name];
+	return { ...env, ASTRO_TELEMETRY_DISABLED: "1", ...extra };
+}
+
+function run(args, env) {
+	return new Promise((done) => {
+		const child = spawn(process.execPath, args, { cwd: WEBSITE_ROOT, env });
+		let output = "";
+		child.stdout.on("data", (chunk) => (output += chunk));
+		child.stderr.on("data", (chunk) => (output += chunk));
+		child.on("close", (status) => done({ status, output }));
+	});
+}
+
+/** The environment of every build, by name: the release-directory check below reads it. */
+const BUILD_ENVIRONMENTS = new Map();
+
+// Each build writes the release files (published.json, objects.json; B's second step reads WEBSITE_RELEASE_DIR) to its
+// own temporary directory, never to the default apps/website/.release/ that B's built tests read in parallel.
+function build(name, extra, args = []) {
+	const env = environment({ WEBSITE_FIXTURES: "1", WEBSITE_RELEASE_DIR: join(WORK, name, "release"), ...extra });
+	BUILD_ENVIRONMENTS.set(name, env);
+	return run([RUNNER, join(WORK, name, "dist"), join(WORK, name, "cache"), ...args], env);
+}
+
+/** A copy of the fixtures with some files changed; the build reads it through WEBSITE_FIXTURE_CONTENT. */
+function changedCopy(name, changes) {
+	const root = join(COPIES, name);
+	cpSync(FIXTURES, root, { recursive: true });
+	for (const { file, change } of changes) {
+		const path = join(root, file);
+		const before = readFileSync(path, "utf8");
+		const after = change(before);
+		if (after === before) throw new Error(`${name}: the change to ${file} did not apply`);
+		writeFileSync(path, after);
+	}
+	return root;
+}
+
+function changesOf(entry) {
+	return entry.changes ?? [{ file: entry.file, change: entry.change }];
+}
+
+const BROKEN = [
+	{
+		name: "h1-in-body",
+		file: "learn/fixture-c-guide/en.md",
+		change: (text) => text.replace("## What the rate is", "# A second title\n\n## What the rate is"),
+		expect: /fixture-c-guide\/en\.md: line \d+: an H1 in the body/,
+	},
+	{
+		name: "answer-anchor",
+		file: "learn/fixture-c-guide/en.md",
+		change: (text) => text.replace("anchor: mark-price", "anchor: no-such-section"),
+		expect: /fixture-c-guide\/en\.md: answers: anchor "no-such-section" \(fixture-c\.mark_price\) is not an H2 of the body/,
+	},
+	{
+		name: "answer-empty",
+		file: "learn/fixture-c-other/en.md",
+		change: (text) => text.replace("Longs and shorts pay each other at a rate set every hour.", "### Only a subheading"),
+		expect: /fixture-c-other\/en\.md: answers: section "funding" \(fixture-c\.funding\) has no content/,
+	},
+	{
+		name: "unknown-token",
+		file: "learn/fixture-c-guide/en.md",
+		change: (text) => text.replace("{{value:fee.taker.base}}", "{{value:fee.taker.nope}}"),
+		expect: /fixture-c-guide\/en\.md: value token "fee\.taker\.nope" is not registered/,
+	},
+	{
+		name: "unknown-claim",
+		file: "learn/fixture-c-guide/en.md",
+		change: (text) => text.replace("claims: []", "claims: [C-unknown]"),
+		expect: /feature claim "C-unknown" is not in src\/config\/feature-claims\.ts/,
+	},
+	{
+		name: "qa-unknown-claim",
+		file: "market-qa/fixture-c-alpha/en.json",
+		change: (text) => text.replace('"claims": []', '"claims": ["C-unknown"]'),
+		expect: /fixture-c-alpha\/en[\s\S]*feature claim "C-unknown" is not in src\/config\/feature-claims\.ts/,
+	},
+	{
+		name: "translation-anchors",
+		file: "learn/fixture-c-guide/ja.md",
+		change: (text) => text.replace("{#added-later}", "{#renamed}"),
+		expect: /fixture-c-guide\/ja\.md: anchors \[[^\]]*renamed[^\]]*\] differ from the English file's/,
+	},
+	{
+		// A second H1 and an unanchored H2 inside quotes, and an H3 whose id repeats an explicit anchor: only the
+		// rendered HTML shows them.
+		name: "rendered-structure",
+		file: "learn/fixture-c-other/en.md",
+		change: (text) =>
+			text
+				.replace("target of a glossary pointer.\n", "target of a glossary pointer.\n\n> # A second H1\n\n> ## Unanchored H2\n")
+				.replace("## Funding {#funding}\n\n", "## Funding {#funding}\n\n### Funding\n\n"),
+		expect: [
+			/fixture-c-other\/en\.md: an H1 in the rendered body \("A second H1"\)/,
+			/fixture-c-other\/en\.md: an H2 without an anchor in the rendered body \("Unanchored H2"\)/,
+			/fixture-c-other\/en\.md: id "funding" is used twice on the page/,
+		],
+	},
+	{
+		name: "encoded-token",
+		file: "glossary/fixture-c-twin/en.md",
+		change: (text) => text.replace("The order form uses it.", "The order form uses it at &#123;&#123;value:fee.taker.base&#125;&#125;."),
+		expect: /fixture-c-twin\/en\.md: value token "\{\{value:fee\.taker\.base\}\}" is written with character references or escapes/,
+	},
+	{
+		name: "answer-comment-only",
+		file: "learn/fixture-c-other/en.md",
+		change: (text) => text.replace("Longs and shorts pay each other at a rate set every hour.", "### Funding\n\n<!-- Empty answer. -->"),
+		expect: /fixture-c-other\/en\.md: answers: section "funding" \(fixture-c\.funding\) has no content/,
+	},
+	{
+		// The cross-file part (qa-other is not an anchor of the English file) is D's provider's; the token is C's.
+		name: "qa-unknown-token",
+		file: "market-qa/fixture-c-alpha/ja.json",
+		change: (text) => {
+			const data = JSON.parse(text);
+			data.items[0] = { ...data.items[0], anchor: "qa-other", a: "{{value:fee.no-such}} 5%." };
+			return `${JSON.stringify(data, null, "\t")}\n`;
+		},
+		expect: /fixture-c-alpha\/ja[\s\S]*value token "fee\.no-such" is not registered/,
+	},
+	{
+		// Codex review round 2, #1, #6 and #7 on the English-only term: an explicit anchor and a raw HTML id (written with
+		// a character reference) that take the template's `main` and `trade`, an H2 inside a list item, and a token
+		// inside an HTML comment.
+		name: "round2-term-structure",
+		file: "glossary/fixture-c-twin/en.md",
+		change: (text) =>
+			`${text}\n## Main example {#main}\n\nAn example.\n\n<div id="tra&#100;e">A raw block.</div>\n\n- List item\n\n  ## Nested {#nested}\n\n<!-- {{value:fee.taker.base}} -->\n`,
+		expect: [
+			/fixture-c-twin\/en\.md: id "main" is used twice on the page/,
+			/fixture-c-twin\/en\.md: id "trade" is used twice on the page/,
+			/fixture-c-twin\/en\.md: an H2 inside a list in the rendered body \("Nested"\)/,
+			/fixture-c-twin\/en\.md: a value token in an HTML comment/,
+		],
+	},
+	{
+		// Codex review round 2, #3: an answer whose only text is a soft hyphen.
+		name: "round2-unseen-answer",
+		file: "learn/fixture-c-other/en.md",
+		change: (text) => text.replace("Longs and shorts pay each other at a rate set every hour.", "&shy;"),
+		expect: /fixture-c-other\/en\.md: answers: section "funding" \(fixture-c\.funding\) has no content/,
+	},
+	{
+		// Codex review round 3: an id repeated only once its token has a value (#1); an answer whose text is hidden and a
+		// first paragraph with only a soft hyphen (#2); an H2 inside an HTML block (minor #1).
+		name: "round3-final-html",
+		changes: [
+			{
+				file: "glossary/fixture-c-twin/en.md",
+				change: (text) =>
+					text
+						.replace(
+							"The order form uses it.",
+							'The order form uses it.\n\n<div id="{{value:fee.taker.base}}">A</div>\n\n<div id="0.045%">B</div>\n\n<div>\n\n## Nested in HTML {#inside-html}\n\n</div>',
+						)
+						.replace("The twin term shares its slug with an article.\n\n##", "&shy;\n\n##"),
+			},
+			{
+				file: "learn/fixture-c-other/en.md",
+				change: (text) => text.replace("Longs and shorts pay each other at a rate set every hour.", "<div hidden>Funding settles hourly.</div>"),
+			},
+		],
+		// The term is English only and the article keeps its anchors, so no translation check joins in.
+		expect: [
+			/fixture-c-twin\/en\.md: id "0\.045%" is used twice on the page/,
+			/fixture-c-twin\/en\.md: the first paragraph has no visible text/,
+			/fixture-c-twin\/en\.md: an H2 inside an HTML block \(<div>\) in the rendered body \("Nested in HTML"\)/,
+			/fixture-c-other\/en\.md: answers: section "funding" \(fixture-c\.funding\) has no content/,
+		],
+		unexpected: /differ from the English file's/,
+	},
+];
+
+// Copies that must still build. stale-pointer: the English article gains a section in revision 2 (no critical change)
+// and the pointer moves to it; the Japanese translation stays at revision 1, so it is stale but generated, without
+// that section.
+const VARIANTS = [
+	{
+		name: "stale-pointer",
+		changes: [
+			{
+				file: "learn/fixture-c-other/en.md",
+				change: (text) =>
+					text
+						.replace("revision: 1\n", "revision: 2\n")
+						.replace("## Where to see it {#where}", "## New section {#new-section}\n\nA section the Japanese file does not have yet.\n\n## Where to see it {#where}"),
+			},
+			{ file: "facts/learn/fixture-c-other.json", change: (text) => text.replace('"revision": 1,', '"revision": 2,') },
+			{ file: "glossary-pointers/fixture-c-funding-rate.json", change: (text) => text.replace('"anchor": "funding"', '"anchor": "new-section"') },
+		],
+	},
+	{
+		// Codex review round 2, #2 and #5: comments that show markup, an id and an address with %7B%7B are legal; the
+		// first mention, written `funding&nbsp;*rate*`, is the one linked.
+		name: "round2-readable",
+		file: "learn/fixture-c-guide/en.md",
+		change: (text) =>
+			text.replace(
+				"The funding rate is a different payment between longs and shorts.",
+				"The funding&nbsp;*rate* is a different payment between longs and shorts; the funding rate is paid every hour.\n\n<!-- Example markup: <h1>An example heading</h1> -->\n\n<!-- Example: id=\"trade\" -->\n\n[Braces as data](/blog/?q=%7B%7B)",
+			),
+	},
+	{
+		// Codex review round 3: a term name in an attribute value holding `>` (#3), a comment inside the emphasis of the
+		// first mention (#4), and a comment before the first paragraph (minor #1).
+		name: "round3-readable",
+		changes: [
+			{
+				file: "learn/fixture-c-guide/en.md",
+				change: (text) =>
+					text.replace(
+						"The rate is a share of the order value. It is charged when an order takes liquidity. The funding rate is a different payment between longs and shorts.",
+						'<span title="Compare > mark price">label</span> precedes the mark price.\n\nThe rate is a share of the order value. The funding *rate<!-- editorial -->* is a different payment; the funding rate is paid every hour.',
+					),
+			},
+			{ file: "glossary/fixture-c-twin/en.md", change: (text) => text.replace("---\n\nThe twin term", "---\n\n<!-- Editorial note. -->\n\nThe twin term") },
+		],
+	},
+];
+
+async function limited(tasks, width) {
+	const results = new Array(tasks.length);
+	let next = 0;
+	await Promise.all(
+		Array.from({ length: width }, async () => {
+			while (next < tasks.length) {
+				const index = next++;
+				results[index] = await tasks[index]();
+			}
+		}),
+	);
+	return results;
+}
+
+const planFile = join(WORK, "plan.json");
+const copyBuild = (entry) => () => build(entry.name, { WEBSITE_FIXTURE_CONTENT: changedCopy(entry.name, changesOf(entry)) });
+const [good, plan, ...others] = await limited(
+	[() => build("good", {}), () => build("plan", {}, ["--plan", planFile]), ...BROKEN.map(copyBuild), ...VARIANTS.map(copyBuild)],
+	1,
+);
+const broken = others.slice(0, BROKEN.length);
+const variants = others.slice(BROKEN.length);
+const DIST = join(WORK, "good", "dist");
+
+function listHtml(directory) {
+	const files = [];
+	const walkDirectory = (path) => {
+		for (const entry of readdirSync(path, { withFileTypes: true })) {
+			const full = join(path, entry.name);
+			if (entry.isDirectory()) walkDirectory(full);
+			else if (entry.name.endsWith(".html")) files.push(relative(directory, full).split("\\").join("/"));
+		}
+	};
+	walkDirectory(directory);
+	return files.sort();
+}
+
+function page(file) {
+	const html = readFileSync(join(DIST, file), "utf8");
+	return { html, document: parseHtml(html), jsonLd: jsonLdOf(html) };
+}
+
+function jsonLdOf(html) {
+	return [...html.matchAll(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/g)].map((match) => JSON.parse(match[1]));
+}
+
+function canonical(path) {
+	return new URL(path, SITE_URL).toString();
+}
+
+function inOrder(document) {
+	const elements = [];
+	walk(document, (node) => {
+		if (node.type === "element") elements.push(node);
+	});
+	return elements;
+}
+
+/** C's pages in a build: fixture-c- articles and terms, and the two directory pages (see the header). */
+const C_PAGE = /^(?:[a-z-]+\/)?(?:learn|glossary)\/(?:fixture-c-[a-z0-9-]+\/)?index\.html$/;
+const C_PAGES = (dist = DIST) => listHtml(dist).filter((file) => C_PAGE.test(file));
+const CONTENT_PAGES = () => C_PAGES().filter((file) => /\/fixture-c-[a-z0-9-]+\/index\.html$/.test(file));
+const COMMON = (file) => {
+	const path = join(WEBSITE_ROOT, "src/i18n/ui/common", `${file}.json`);
+	return JSON.parse(readFileSync(existsSync(path) ? path : join(WEBSITE_ROOT, "src/i18n/ui/common/en.json"), "utf8"));
+};
+
+test("the fixture build succeeds", () => {
+	assert.equal(good.status, 0, good.output.slice(-4000));
+});
+
+test("exactly the eligible fixture pages and directories of C are built, per language", () => {
+	assert.deepEqual(C_PAGES(), [
+		"de/learn/fixture-c-guide/index.html",
+		"de/learn/index.html",
+		"glossary/fixture-c-term/index.html",
+		"glossary/fixture-c-twin/index.html",
+		"glossary/index.html",
+		"ja/glossary/fixture-c-term/index.html",
+		"ja/glossary/index.html",
+		"ja/learn/fixture-c-editorial-policy/index.html",
+		"ja/learn/fixture-c-guide/index.html",
+		"ja/learn/fixture-c-other/index.html",
+		"ja/learn/index.html",
+		"ko/learn/fixture-c-critical-change/index.html",
+		"ko/learn/index.html",
+		"learn/fixture-c-critical-change/index.html",
+		"learn/fixture-c-editorial-policy/index.html",
+		"learn/fixture-c-guide/index.html",
+		"learn/fixture-c-other/index.html",
+		"learn/index.html",
+		"zh-hans/learn/fixture-c-guide/index.html",
+		"zh-hans/learn/index.html",
+	]);
+	assert.equal(existsSync(join(DIST, "blog/index.html")), true, "/blog/ is still built");
+});
+
+test("every article and term page: complete static HTML, one H1 equal to the title, the lead paragraph right after it", () => {
+	const pages = CONTENT_PAGES();
+	assert.ok(pages.length >= 12);
+	for (const file of pages) {
+		const { html, document, jsonLd } = page(file);
+		assert.match(html, /^<!DOCTYPE html>/i, file);
+		assert.doesNotMatch(html, /nosnippet|max-snippet:(?!-1)/, `${file}: no snippet limit`);
+		const h1s = findAll(document, byName("h1"));
+		assert.equal(h1s.length, 1, `${file}: one H1`);
+		const schema = jsonLd.find((entry) => entry["@type"] === "Article" || entry["@type"] === "DefinedTerm");
+		assert.equal(normalizedText(h1s[0]), schema.headline ?? schema.name, `${file}: the H1 is the title`);
+		const elements = inOrder(document);
+		const firstParagraph = elements.slice(elements.indexOf(h1s[0])).find((element) => element.name === "p");
+		assert.ok(Object.hasOwn(firstParagraph.attrs, "data-lead"), `${file}: the first paragraph after the H1 is the lead`);
+		assert.ok(normalizedText(firstParagraph).length > 20, `${file}: the lead has text`);
+		assert.equal(closest(firstParagraph, hasAttr("data-date-line")), null);
+		const breadcrumb = findAll(document, (element) => element.name === "nav" && element.attrs["aria-label"] !== "Main")[0];
+		assert.ok(elements.indexOf(breadcrumb) < elements.indexOf(h1s[0]), `${file}: breadcrumbs come before the H1`);
+		const h2s = findAll(findAll(document, byName("main"))[0], byName("h2"));
+		const ids = h2s.map((heading) => heading.attrs.id);
+		assert.ok(ids.every((id) => /^[a-z0-9-]+$/.test(id ?? "")), `${file}: every H2 has an anchor: ${ids}`);
+		assert.equal(new Set(ids).size, ids.length, `${file}: H2 anchors are unique`);
+		assert.doesNotMatch(html, /\{#[a-z0-9-]+\}|\{\{value:/, `${file}: no raw anchor or token syntax is left`);
+		// Exactly one trade block on every article and term page (Codex round 2, #4: a page without one must fail here).
+		const groups = findAll(document, hasAttr("data-cta-group"));
+		assert.equal(groups.length, 1, `${file}: one trade block`);
+		const group = groups[0];
+		assert.equal(group.name, "section", `${file}: the trade block is a section`);
+		assert.equal(findAll(group, (element) => element.name === "h2" && element.attrs.id === "trade").length, 1, `${file}: under #trade`);
+		const links = findAll(group, (element) => element.name === "a" && /[?&]utm_source=website(?:&|$)/.test(element.attrs.href ?? ""));
+		assert.equal(links.length, 1, `${file}: the trade block links into the terminal once`);
+		assert.ok(normalizedText(group).length > normalizedText(links[0]).length, `${file}: the trade block has its risk sentence`);
+		// The risk sentence of the page's own language (`common`, English until B ships that language's file).
+		const sentence = COMMON(getLocale(localeOfPath(`/${file.replace(/index\.html$/, "")}`)).file)["risk.sentence"];
+		assert.ok(normalizedText(group).includes(sentence), `${file}: the trade block says "${sentence}"`);
+	}
+	const english = page("learn/fixture-c-guide/index.html");
+	const group = findAll(english.document, hasAttr("data-cta-group"))[0];
+	assert.ok(normalizedText(group).includes(RISK_SENTENCE), "the English trade block carries the risk sentence");
+	assert.ok(closest(group, byName("section")) || group.name === "section");
+	assert.match(english.html, /The rate is a share of the order value\./, "the body is in the HTML, no script needed");
+});
+
+/** Ids that occur more than once in the page's DOM, compared as the browser decodes them. */
+function duplicateIds(html) {
+	const counts = new Map();
+	for (const element of new JSDOM(html).window.document.querySelectorAll("[id]")) counts.set(element.id, (counts.get(element.id) ?? 0) + 1);
+	return [...counts].filter(([, count]) => count > 1).map(([id]) => id);
+}
+
+test("every C page: no id occurs twice in the final DOM, compared decoded (Codex round 2, #1)", () => {
+	assert.deepEqual(duplicateIds('<main id="main"><h2 id="m&#97;in">x</h2><div id="tra&#x64;e"></div><p id="trade"></p><!-- id="x" --><p id="x"></p></main>'), ["main", "trade"], "the check itself");
+	const pages = C_PAGES();
+	assert.ok(pages.length >= 20, pages.join(", "));
+	for (const file of pages) assert.deepEqual(duplicateIds(readFileSync(join(DIST, file), "utf8")), [], file);
+});
+
+test("explicit anchors: the English set, the same set in a current translation, an older set in a stale one", () => {
+	const anchors = (file) => findAll(findAll(page(file).document, byName("main"))[0], byName("h2")).map((heading) => heading.attrs.id);
+	const body = ["what-the-rate-is", "mark-price", "added-later", "faq"];
+	assert.deepEqual(anchors("learn/fixture-c-guide/index.html"), ["key-points", ...body, "related", "trade"]);
+	assert.deepEqual(anchors("ja/learn/fixture-c-guide/index.html"), ["key-points", ...body, "related", "trade"]);
+	assert.deepEqual(anchors("de/learn/fixture-c-guide/index.html"), ["key-points", ...body, "trade"], "nothing related is generated in German");
+	assert.deepEqual(anchors("zh-hans/learn/fixture-c-guide/index.html"), ["key-points", "what-the-rate-is", "mark-price", "faq", "trade"]);
+	for (const [file, answered] of [
+		["learn/fixture-c-guide/index.html", ["what-the-rate-is", "mark-price"]],
+		["learn/fixture-c-other/index.html", ["funding"]],
+	]) {
+		const { document } = page(file);
+		for (const anchor of answered) {
+			const heading = findAll(document, (element) => element.name === "h2" && element.attrs.id === anchor)[0];
+			assert.ok(heading, `${file}: #${anchor}`);
+			const siblings = heading.parent.children.filter((node) => node.type === "element");
+			const next = siblings[siblings.indexOf(heading) + 1];
+			assert.equal(next?.name, "p", `${file}: #${anchor} has content`);
+		}
+	}
+});
+
+test("value tokens: the configured values, formatted per language, the brand name only through its token", () => {
+	const source = { snapshot: SNAPSHOT };
+	const taker = readValue("fee.taker.base", source);
+	const volume = readValue("markets.volume-24h", source);
+	for (const [file, locale] of [
+		["learn/fixture-c-guide/index.html", "en"],
+		["ja/learn/fixture-c-guide/index.html", "ja"],
+		["de/learn/fixture-c-guide/index.html", "de"],
+	]) {
+		const lead = findAll(page(file).document, hasAttr("data-lead"))[0];
+		const values = findAll(lead, byName("bdi")).map((element) => normalizedText(element));
+		const expected = [formatValue("fee.taker.base", taker, locale), formatValue("markets.volume-24h", volume, locale)];
+		assert.deepEqual(values, expected.map((value) => value.replace(/\s+/g, " ")), file);
+		assert.ok(normalizedText(lead).includes(BRAND_NAME), `${file}: the brand name comes from the token`);
+	}
+	assert.equal(formatValue("fee.taker.base", taker, "en"), "0.045%");
+	assert.notEqual(formatValue("fee.taker.base", taker, "de"), formatValue("fee.taker.base", taker, "en"), "German writes it differently");
+	assert.equal(normalizedText(findAll(page("learn/fixture-c-guide/index.html").document, byName("h1"))[0]), `How ${BRAND_NAME} shows trading fees`);
+	const literals = [brand.name.lowercase, brand.name.display, brand.name.legalEntity, brand.emails.support, ...Object.values(brand.domains.primary)];
+	const sources = [];
+	const walkDirectory = (path) => {
+		for (const entry of readdirSync(path, { withFileTypes: true })) {
+			const full = join(path, entry.name);
+			if (entry.isDirectory()) walkDirectory(full);
+			else sources.push({ file: full, text: readFileSync(full, "utf8").toLowerCase() });
+		}
+	};
+	walkDirectory(FIXTURES);
+	for (const { file, text } of sources) {
+		for (const literal of literals) assert.equal(text.includes(literal.toLowerCase()), false, `${file} writes "${literal}"`);
+	}
+});
+
+test("structured data: Article and BreadcrumbList describe the page, with its dates, language and publisher", () => {
+	const articles = CONTENT_PAGES().filter((file) => /(?:^|\/)learn\//.test(file));
+	assert.ok(articles.length >= 9, articles.join(", "));
+	for (const file of articles) {
+		const { document, jsonLd, html } = page(file);
+		const types = jsonLd.map((entry) => entry["@type"]);
+		assert.deepEqual(types, ["Article", "BreadcrumbList"], file);
+		const article = jsonLd[0];
+		const path = `/${file.replace(/index\.html$/, "")}`;
+		assert.equal(article.url, canonical(path), `${file}: the Article is this page`);
+		assert.equal(article.mainEntityOfPage["@id"], canonical(path));
+		assert.equal(article.inLanguage, findAll(document, byName("article"))[0].attrs.lang, `${file}: inLanguage`);
+		const published = findAll(document, (element) => element.name === "time" && element.attrs["data-date"] === "published")[0];
+		assert.equal(article.datePublished, published.attrs.datetime, `${file}: datePublished`);
+		assert.match(article.datePublished, /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z$/);
+		const updated = findAll(document, (element) => element.name === "time" && element.attrs["data-date"] === "updated")[0];
+		if (updated) assert.equal(article.dateModified, updated.attrs.datetime, `${file}: dateModified`);
+		else assert.equal(article.dateModified, undefined, `${file}: no dateModified without an update`);
+		assert.deepEqual(article.author, { "@type": "Organization", name: BRAND_NAME, url: SITE_URL });
+		assert.equal(article.publisher["@type"], "Organization");
+		const locale = file.startsWith("learn/") ? "" : `${file.split("/")[0]}/`;
+		const policy = `${locale}learn/fixture-c-editorial-policy/index.html`;
+		if (existsSync(join(DIST, policy))) assert.equal(article.publisher.publishingPrinciples, canonical(`/${locale}learn/fixture-c-editorial-policy/`), file);
+		else assert.equal(article.publisher.publishingPrinciples, undefined, `${file}: no editorial policy in this language`);
+		const crumbs = jsonLd[1].itemListElement;
+		assert.equal(crumbs.at(-1).item, canonical(path));
+		assert.equal(crumbs.at(-1).name, article.headline);
+		assert.doesNotMatch(html, /"@type":"(?:FAQPage|HowTo)"/, `${file}: no FAQPage or HowTo`);
+	}
+	const english = page("learn/fixture-c-guide/index.html").jsonLd[0];
+	assert.equal(english.datePublished, "2026-11-20T06:00:00Z");
+	assert.equal(english.dateModified, "2026-11-25T08:30:00Z");
+	assert.equal(page("zh-hans/learn/fixture-c-guide/index.html").jsonLd[0].publisher.publishingPrinciples, undefined);
+	assert.equal(page("ja/learn/fixture-c-guide/index.html").jsonLd[0].publisher.publishingPrinciples, canonical("/ja/learn/fixture-c-editorial-policy/"));
+});
+
+test("dates: the day only on the page, the full time in <time datetime>; an update date only when modifiedAt is set", () => {
+	const english = findAll(page("learn/fixture-c-guide/index.html").document, byName("article"))[0];
+	const times = findAll(english, byName("time")).map((element) => [element.attrs["data-date"], element.attrs.datetime, normalizedText(element)]);
+	assert.deepEqual(times, [
+		["published", "2026-11-20T06:00:00Z", "Published November 20, 2026"],
+		["updated", "2026-11-25T08:30:00Z", "Updated November 25, 2026"],
+	]);
+	const japanese = findAll(findAll(page("ja/learn/fixture-c-guide/index.html").document, byName("article"))[0], byName("time"));
+	assert.equal(japanese.length, 1, "no update date without modifiedAt");
+	assert.match(normalizedText(japanese[0]), /2026年11月20日/);
+});
+
+test("glossary pages: DefinedTerm, the term as H1, the definition first, aliases after it", () => {
+	const { document, jsonLd } = page("glossary/fixture-c-term/index.html");
+	assert.equal(normalizedText(findAll(document, byName("h1"))[0]), "Mark price");
+	assert.equal(normalizedText(findAll(document, hasAttr("data-lead"))[0]), "The mark price is the price a perpetual’s profit and loss is measured at.");
+	assert.equal(normalizedText(findAll(document, hasAttr("data-aliases"))[0]), "Also called marking price");
+	assert.deepEqual(jsonLd, [
+		{
+			"@context": "https://schema.org",
+			"@type": "DefinedTerm",
+			name: "Mark price",
+			description: "The mark price is the price a perpetual's profit and loss is measured at.",
+			inLanguage: "en",
+			url: canonical("/glossary/fixture-c-term/"),
+			alternateName: ["marking price"],
+			inDefinedTermSet: { "@type": "DefinedTermSet", name: "Glossary", url: canonical("/glossary/") },
+		},
+	]);
+	assert.equal(page("ja/glossary/fixture-c-term/index.html").jsonLd[0].inLanguage, "ja");
+});
+
+test("term links: the first mention in the body, to the term page or the pointer's article section, only where generated", () => {
+	const links = (file) =>
+		findAll(findAll(page(file).document, (element) => element.attrs.class?.includes("prose-body"))[0], byName("a")).map((element) => [
+			normalizedText(element),
+			element.attrs.href,
+		]);
+	assert.deepEqual(links("learn/fixture-c-guide/index.html"), [
+		["funding rate", "/learn/fixture-c-other/#funding"],
+		["mark price", "/glossary/fixture-c-term/"],
+	]);
+	assert.deepEqual(links("ja/learn/fixture-c-guide/index.html"), [
+		["資金調達率", "/ja/learn/fixture-c-other/#funding"],
+		["マーク価格", "/ja/glossary/fixture-c-term/"],
+	]);
+	assert.deepEqual(links("zh-hans/learn/fixture-c-guide/index.html"), [], "the zh-Hans term is withdrawn and the pointer's article has no zh-Hans page");
+	assert.deepEqual(links("glossary/fixture-c-term/index.html"), [], "a term page does not link to itself");
+});
+
+test("directory pages list what is generated in their language, with CollectionPage and ItemList", () => {
+	const items = (file) =>
+		findAll(page(file).document, hasAttr("data-catalog-item")).map((element) => findAll(element, byName("a"))[0].attrs.href);
+	assert.deepEqual(items("learn/index.html").sort(), [
+		"/learn/fixture-c-critical-change/",
+		"/learn/fixture-c-editorial-policy/",
+		"/learn/fixture-c-guide/",
+		"/learn/fixture-c-other/",
+	]);
+	assert.deepEqual(items("ja/learn/index.html").sort(), ["/ja/learn/fixture-c-editorial-policy/", "/ja/learn/fixture-c-guide/", "/ja/learn/fixture-c-other/"]);
+	assert.deepEqual(items("ko/learn/index.html"), ["/ko/learn/fixture-c-critical-change/"]);
+	assert.deepEqual(items("zh-hans/learn/index.html"), ["/zh-hans/learn/fixture-c-guide/"]);
+	assert.deepEqual(items("glossary/index.html"), ["/learn/fixture-c-other/#funding", "/glossary/fixture-c-term/", "/glossary/fixture-c-twin/"]);
+	assert.deepEqual(items("ja/glossary/index.html").sort(), ["/ja/glossary/fixture-c-term/", "/ja/learn/fixture-c-other/#funding"]);
+	assert.equal(existsSync(join(DIST, "zh-hans/glossary/index.html")), false, "no zh-Hans term is generated");
+	assert.equal(existsSync(join(DIST, "es/learn/index.html")), false, "the only Spanish article lost its English source");
+
+	const { document, jsonLd } = page("glossary/index.html");
+	assert.equal(findAll(document, byName("h1")).length, 1);
+	assert.deepEqual(jsonLd.map((entry) => entry["@type"]), ["CollectionPage"]);
+	assert.equal(jsonLd[0].inLanguage, "en");
+	assert.equal(jsonLd[0].url, canonical("/glossary/"));
+	assert.equal(jsonLd[0].mainEntity["@type"], "ItemList");
+	assert.deepEqual(
+		jsonLd[0].mainEntity.itemListElement.map((item) => item.url),
+		items("glossary/index.html").map((href) => (href.includes("#") ? `${canonical(href.split("#")[0])}#${href.split("#")[1]}` : canonical(href))),
+	);
+	assert.equal(page("ko/learn/index.html").jsonLd[0].inLanguage, "ko");
+});
+
+test("the plan: suppressed, withdrawn and stale fixtures with their reason codes, the same name kept apart", () => {
+	assert.equal(plan.status, 0, plan.output.slice(-4000));
+	const entries = JSON.parse(readFileSync(planFile, "utf8")).pages;
+	const status = (key, locale) => {
+		const entry = entries.find((candidate) => candidate.key === key && candidate.locale === locale);
+		return entry && [entry.status, entry.reason];
+	};
+	assert.deepEqual(status("learn/fixture-c-expired", "en"), ["suppressed", "critical-fact-expired"]);
+	assert.deepEqual(status("learn/fixture-c-expired", "ja"), ["suppressed", "english-unavailable"]);
+	assert.deepEqual(status("learn/fixture-c-value-changed", "en"), ["suppressed", "value-changed"]);
+	assert.deepEqual(status("learn/fixture-c-critical-change", "en"), ["live", null]);
+	assert.deepEqual(status("learn/fixture-c-critical-change", "ja"), ["suppressed", "stale-critical"]);
+	assert.deepEqual(status("learn/fixture-c-critical-change", "ko"), ["live", null]);
+	assert.deepEqual(status("learn/fixture-c-withdrawn", "en"), ["withdrawn", "withdrawn"]);
+	assert.deepEqual(status("learn/fixture-c-withdrawn", "es"), ["suppressed", "english-unavailable"]);
+	assert.deepEqual(status("learn/fixture-c-twin", "en"), ["suppressed", "critical-fact-expired"]);
+	assert.deepEqual(status("glossary/fixture-c-twin", "en"), ["live", null]);
+	assert.deepEqual(status("glossary/fixture-c-term", "zh-Hans"), ["withdrawn", "withdrawn"]);
+	assert.deepEqual(status("learn/fixture-c-guide", "zh-Hans"), ["live", null]);
+	assert.deepEqual(status("learn", "es"), ["suppressed", "no-children"]);
+	assert.deepEqual(status("glossary", "zh-Hans"), ["suppressed", "no-children"]);
+	assert.deepEqual(status("learn", "de"), ["live", null]);
+	const guide = entries.find((entry) => entry.key === "learn/fixture-c-guide" && entry.locale === "en");
+	assert.equal(guide.revision, 2);
+	assert.match(guide.fingerprint, /^[0-9a-f]{64}$/);
+	assert.equal(entries.find((entry) => entry.key === "learn/fixture-c-guide" && entry.locale === "ja").fingerprint, guide.fingerprint);
+	assert.match(plan.output, /learn\/fixture-c-guide \(zh-Hans\) is still translated from revision 1; the English file has been newer for \d+ days/);
+	assert.match(plan.output, /fact F2 expired on 2026-01-31; review it/);
+});
+
+for (const [index, entry] of BROKEN.entries()) {
+	test(`a broken fixture fails the build: ${entry.name}`, () => {
+		const result = broken[index];
+		assert.notEqual(result.status, 0, `${entry.name} built`);
+		for (const expect of [entry.expect].flat()) assert.match(result.output, expect);
+		if (entry.unexpected) assert.doesNotMatch(result.output, entry.unexpected);
+	});
+}
+
+test("a stale translation without the pointer's section: no term link and no directory entry into it", () => {
+	const result = variants[VARIANTS.findIndex((entry) => entry.name === "stale-pointer")];
+	assert.equal(result.status, 0, result.output.slice(-4000));
+	const dist = join(WORK, "stale-pointer", "dist");
+	const html = (file) => readFileSync(join(dist, file), "utf8");
+	const bodyLinks = (file) =>
+		findAll(findAll(parseHtml(html(file)), (element) => element.attrs.class?.includes("prose-body"))[0], byName("a")).map((element) => element.attrs.href);
+	assert.ok(bodyLinks("learn/fixture-c-guide/index.html").includes("/learn/fixture-c-other/#new-section"), "English links the new section");
+	assert.match(html("learn/fixture-c-other/index.html"), /<h2 id="new-section">/);
+	assert.ok(existsSync(join(dist, "ja/learn/fixture-c-other/index.html")), "the stale Japanese article is still generated");
+	assert.doesNotMatch(html("ja/learn/fixture-c-other/index.html"), /id="new-section"/);
+	assert.ok(!bodyLinks("ja/learn/fixture-c-guide/index.html").some((href) => href.includes("#new-section")), "no Japanese link to a missing section");
+	const catalog = findAll(parseHtml(html("ja/glossary/index.html")), hasAttr("data-catalog-item")).map((element) => findAll(element, byName("a"))[0].attrs.href);
+	assert.deepEqual(catalog, ["/ja/glossary/fixture-c-term/"], "the Japanese directory leaves the pointer out");
+	for (const file of C_PAGES(dist)) assert.doesNotMatch(html(file), /\/ja\/learn\/fixture-c-other\/#new-section/, file);
+});
+
+test("round 3: a term name in an attribute stays there, a comment in the first mention's emphasis and before the lead are no obstacle", () => {
+	const result = variants[VARIANTS.findIndex((entry) => entry.name === "round3-readable")];
+	assert.equal(result.status, 0, result.output.slice(-4000));
+	const dist = join(WORK, "round3-readable", "dist");
+	const html = readFileSync(join(dist, "learn/fixture-c-guide/index.html"), "utf8");
+	const document = parseHtml(html);
+	const prose = findAll(document, (element) => element.attrs.class?.includes("prose-body"))[0];
+	const spans = findAll(prose, (element) => element.name === "span" && element.attrs.title !== undefined);
+	assert.deepEqual(
+		spans.map((element) => [element.attrs.title, normalizedText(element)]),
+		[["Compare > mark price", "label"]],
+		"the attribute and the text of the span are intact",
+	);
+	const links = findAll(prose, byName("a")).map((element) => [normalizedText(element).replace(/\s+/g, " "), element.attrs.href]);
+	assert.deepEqual(links.slice(0, 1), [["mark price", "/glossary/fixture-c-term/"]], "the mention after the span is the first one");
+	assert.equal(links.filter(([, href]) => href === "/glossary/fixture-c-term/").length, 1);
+	assert.match(html, /precedes the <a href="\/glossary\/fixture-c-term\/">mark price<\/a>\./);
+	assert.match(html, /The <a href="\/learn\/fixture-c-other\/#funding">funding <em>rate<\/em><\/a> is a different payment/, "the emphasis with the comment is wrapped");
+	assert.doesNotMatch(html, /editorial -->/, "comments are not in the page");
+	const twin = parseHtml(readFileSync(join(dist, "glossary/fixture-c-twin/index.html"), "utf8"));
+	assert.equal(normalizedText(findAll(twin, hasAttr("data-lead"))[0]), "The twin term shares its slug with an article.");
+	for (const file of C_PAGES(dist)) assert.deepEqual(duplicateIds(readFileSync(join(dist, file), "utf8")), [], file);
+});
+
+test("every fixture build writes its release files to its own temporary directory, not to .release/", () => {
+	assert.ok(BUILD_ENVIRONMENTS.size >= 2 + BROKEN.length + VARIANTS.length, [...BUILD_ENVIRONMENTS.keys()].join(", "));
+	const directories = new Set();
+	for (const [name, env] of BUILD_ENVIRONMENTS) {
+		assert.equal(env.WEBSITE_RELEASE_DIR, join(WORK, name, "release"), name);
+		directories.add(env.WEBSITE_RELEASE_DIR);
+	}
+	assert.equal(directories.size, BUILD_ENVIRONMENTS.size, "one directory per build");
+});
+
+test("comments with markup, a %7B%7B address and a first mention written with &nbsp; build, and that mention is linked", () => {
+	const result = variants[VARIANTS.findIndex((entry) => entry.name === "round2-readable")];
+	assert.equal(result.status, 0, result.output.slice(-4000));
+	const dist = join(WORK, "round2-readable", "dist");
+	const html = readFileSync(join(dist, "learn/fixture-c-guide/index.html"), "utf8");
+	const document = parseHtml(html);
+	assert.equal(findAll(document, byName("h1")).length, 1, "the H1 in a comment is not an H1");
+	assert.deepEqual(duplicateIds(html), []);
+	const prose = findAll(document, (element) => element.attrs.class?.includes("prose-body"))[0];
+	const links = findAll(prose, byName("a")).map((element) => [normalizedText(element).replace(/\s+/g, " "), element.attrs.href]);
+	assert.deepEqual(links.slice(0, 1), [["funding rate", "/learn/fixture-c-other/#funding"]]);
+	assert.deepEqual(links.filter(([, href]) => href === "/learn/fixture-c-other/#funding").length, 1, "linked once");
+	assert.match(html, /<a href="\/learn\/fixture-c-other\/#funding">funding(?:&nbsp;|\u00a0)<em>rate<\/em><\/a> is a different payment/, "the first mention");
+	assert.ok(links.some(([, href]) => href === "/blog/?q=%7B%7B"), "the %7B%7B address is kept");
+	for (const file of C_PAGES(dist)) assert.deepEqual(duplicateIds(readFileSync(join(dist, file), "utf8")), [], file);
+});

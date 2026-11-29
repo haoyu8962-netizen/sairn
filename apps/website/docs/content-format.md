@@ -1,0 +1,377 @@
+# 稿件格式（工作包 C：文章和术语）
+
+状态：2026-11-29，工作包 C 的分支 `feat/site-c-learn-glossary`（同日按 Codex 只读评审第 1 轮返工修订：第 4.3、5.2、5.3、6.1、6.4、6.5、6.6、7.3、8、9 节；第三轮按最后一次复审修订：第 4.1、4.2、6.1、6.5、8、9 节）。范围：`learn`、`glossary`、`facts`、`market-qa` 四个内容集合和术语指向 `glossary-pointers` 的文件格式、正文规则、取数标记的编号清单，以及构建在哪些情况下失败。流水线（工作包 G）的写稿和翻译提示词照这份写；市场页（工作包 D）照第 5 节读问答。
+
+约定的来源是本地研究仓库的开发文档（共用契约第 2 到 8 节、工作包 C 文档）。下文和代码不一致时以代码为准，并回头改这份文档。代码在 `src/content.config.ts`（集合定义）、`src/lib/learn/`（格式检查、正文处理、提供者的逻辑）、`src/lib/values/`（取数标记）。
+
+## 1 五类文件放在哪里
+
+| 集合 | 路径 | 一个文件是 | 条目编号 |
+|---|---|---|---|
+| `learn` | `src/content/learn/<slug>/<文件名>.md` | 一篇文章的一种语言 | `<slug>/<文件名>` |
+| `glossary` | `src/content/glossary/<term>/<文件名>.md` | 一个术语的一种语言 | `<term>/<文件名>` |
+| `facts` | `src/content/facts/learn/<slug>.json`、`src/content/facts/glossary/<term>.json` | 一篇文章或一个术语的有效期表，十种语言共用 | `learn/<slug>`、`glossary/<term>` |
+| `market-qa` | `src/content/market-qa/<市场 slug>/<文件名>.json` | 一个市场页的问答的一种语言 | `<市场 slug>/<文件名>` |
+| `glossary-pointers` | `src/content/glossary-pointers/<term>.json` | 一个「有专门文章、不另建术语页」的词 | `<term>` |
+
+- `<文件名>` 是语言表的「文件名」一列：`en`、`zh-hans`、`zh-hant`、`ja`、`es`、`fr`、`hi`、`ar`、`ko`、`de`。它必须和 front matter 的 `locale` 对应（`zh-Hans` 的文件叫 `zh-hans.md`）。
+- `<slug>`、`<term>` 只用 `a-z`、`0-9` 和单个 `-`，不以 `-` 开头或结尾；目录名就是 front matter 的 `id`。页面编号是 `learn/<slug>`、`glossary/<term>`，网址是 `/<语言目录>/learn/<slug>/`，英语没有语言目录。各语言沿用英文 slug。
+- `fixture-` 开头的 slug 只给测试夹具用（第 9 节）；真实稿件用了它，构建失败。
+- 文章和术语可以同名（`learn/funding-rate` 和 `glossary/funding-rate`），各有自己的有效期表，互不影响。
+- 一个文件的格式不对，构建失败，错误信息写出文件路径和字段（Astro 报的是 `<集合> → <条目编号>` 加字段路径）。
+
+## 2 文章 `learn`
+
+### 2.1 最小的合格例子
+
+`src/content/learn/what-are-hip-3-markets/en.md`：
+
+```markdown
+---
+id: what-are-hip-3-markets
+locale: en
+title: What HIP-3 markets are, and who runs them
+description: "HIP-3 markets are perpetuals that third-party deployers list on Hyperliquid: who sets them up and what that means for you."
+keyPoints:
+  - A deployer, not Hyperliquid or this terminal, lists each HIP-3 market.
+  - Each market has its own margin and fee settings.
+  - Read the market's specification before you trade it.
+revision: 1
+rules: [R1, R8]
+claims: []
+answers:
+  - group: hip-3.what_is
+    anchor: what-is-hip-3
+related: [glossary/funding-rate]
+nativeReviewed: false
+---
+
+HIP-3 markets are perpetual contracts that a third-party deployer lists on Hyperliquid. The deployer chooses the market's reference price and settings; {{value:brand.name}} only shows them.
+
+## What HIP-3 is {#what-is-hip-3}
+
+HIP-3 lets a deployer that stakes HYPE list its own perpetual markets.
+```
+
+它的日语译文 `src/content/learn/what-are-hip-3-markets/ja.md` 多一个 `translatedFrom: 1`，`locale: ja`，其余字段照英文稿的结构写；锚点和取数标记与英文稿相同（第 6 节）。
+
+每篇文章还必须有一份有效期表 `src/content/facts/learn/what-are-hip-3-markets.json`（第 4 节），没有它构建失败。
+
+### 2.2 front matter 字段
+
+不认识的字段让构建失败（防止拼错的字段被悄悄忽略）。
+
+| 字段 | 必填 | 写法 | 说明 |
+|---|---|---|---|
+| `id` | 是 | slug | 等于目录名，十种语言相同 |
+| `locale` | 是 | 语言代号，如 `zh-Hans` | 等于文件名对应的语言 |
+| `title` | 是 | 非空文字 | 页面的 H1（模板输出，全页只此一处）、`<title>`、目录页和相关链接里的标题。可以用取数标记 |
+| `description` | 是 | 非空文字 | 一两句摘要，页面描述和目录页的说明。可以用取数标记 |
+| `keyPoints` | 是 | 3 到 5 条非空文字 | 页面「要点」区块。可以用取数标记 |
+| `revision` | 是 | 从 1 起的整数 | 本语言这一稿的版本号，只在实质修改时加 1。英文稿的只增不减 |
+| `translatedFrom` | 译文必填，英文稿不能写 | 从 1 起的整数 | 译自英文稿的哪个 `revision`；不能大于英文稿当前的 `revision` |
+| `rules` | 是 | `R1` 到 `R14` 的列表，可以是 `[]` | 涉及的官网文案规则；不重复 |
+| `claims` | 是 | 功能主张编号的列表，可以是 `[]` | 每个编号都必须在 `src/config/feature-claims.ts` 里，否则构建失败。那张表现在是空的，所以现在只能写 `[]` |
+| `answers` | 是 | `[{ group, anchor }]`，可以是 `[]` | 这一稿回答的需求组。`group` 用 `groups.jsonl` 里 `group` 的原文，同一个组只写一次；`anchor` 必须是正文里的一个 H2 锚点，那一节要有内容（不只是小标题），否则构建失败 |
+| `related` | 是 | 页面编号的列表，可以是 `[]` | 如 `learn/<slug>`、`glossary/<term>`、`markets/<市场 slug>`；目标在本语言不可生成时不渲染，不报错 |
+| `nativeReviewed` | 是 | `true` 或 `false` | 这种语言是否做过母语验收 |
+
+日期不写在 front matter 里，由发布台账记录。风险级别也不由稿件声明，由检查器判定。
+
+### 2.3 YAML 的写法
+
+- 值里有 `: `（冒号加空格）、以 `{`、`[`、`"`、`'`、`#`、`&`、`*`、`!`、`|`、`>`、`%`、`@` 开头，或以取数标记开头时，整段加双引号：`title: "{{value:brand.name}} の手数料"`、`description: "A guide: what it covers"`。
+- 列表用 `[a, b]` 或逐行 `- a`；空列表写 `[]`。
+
+## 3 术语 `glossary`
+
+### 3.1 最小的合格例子
+
+`src/content/glossary/funding-rate/en.md`：
+
+```markdown
+---
+id: funding-rate
+locale: en
+title: Funding rate
+description: The funding rate is the periodic payment between long and short positions that keeps a perpetual's price near its reference.
+revision: 1
+rules: []
+claims: []
+answers: []
+related: [learn/what-are-hip-3-markets]
+aliases: [funding]
+nativeReviewed: false
+---
+
+The funding rate is the periodic payment between long and short positions that keeps a perpetual's price near its reference.
+
+## How it is charged {#how-it-is-charged}
+
+Hyperliquid settles funding every hour.
+```
+
+和 `src/content/facts/glossary/funding-rate.json`。
+
+### 3.2 和文章的不同
+
+- `title` 就是这个词，页面 H1 是它。
+- 正文的第一段是**自足的定义**：一句话就能单独成立，写出这个词本身（模板把它放在 H1 和日期行之后的第一段）。
+- `keyPoints` 可以省略；写了就是 3 到 5 条。
+- 多一个可选字段 `aliases`：这个词在本语言里的别名列表，不重复，省略等于 `[]`。页面上在定义之后显示「也称……」，结构化数据写进 `alternateName`；正文自动链接时，别名和 `title` 一样算这个词（第 6.5 节）。
+- 页面编号是 `glossary/<term>`，网址 `/glossary/<term>/`。
+
+## 4 有效期表 `facts`
+
+### 4.1 最小的合格例子
+
+`src/content/facts/learn/what-are-hip-3-markets.json`：
+
+```json
+{
+	"key": "learn/what-are-hip-3-markets",
+	"revision": 1,
+	"criticalChangedInRevision": 1,
+	"facts": [
+		{ "id": "F1", "critical": true, "checkedOn": "2026-11-27", "validUntil": "2027-02-27",
+		  "anchors": ["what-is-hip-3"], "dependsOn": ["fee.taker.base"],
+		  "checkedValues": "50213bb3ebc407655df9b071ed372679f5a0db5505e9d5d02aaf5cfd580d53e4",
+		  "numbers": ["0.045"] },
+		{ "id": "F2", "critical": false, "checkedOn": "2026-11-27", "validUntil": "2027-05-27",
+		  "anchors": ["what-is-hip-3"], "dependsOn": [] }
+	]
+}
+```
+
+术语的放在 `src/content/facts/glossary/<term>.json`，`key` 是 `glossary/<term>`。这里只有核对日期和指纹，没有任何自由文本：完整的核查表留在研究仓库的 `editorial/`。
+
+### 4.2 字段
+
+| 字段 | 写法 | 规则 |
+|---|---|---|
+| `key` | `learn/<slug>` 或 `glossary/<term>` | 等于文件所在的目录和文件名（`facts/learn/<slug>.json` → `learn/<slug>`）；必须有对应的文章或术语，否则构建失败 |
+| `revision` | 从 1 起的整数 | 等于英文稿当前的 `revision`，否则构建失败。表只有一份，跟着英文稿 |
+| `criticalChangedInRevision` | 从 0 起的整数，不大于 `revision` | 英文稿最近一次增删或改动关键事实的版本号，只增不减；没有关键事实可以写 0 |
+| `facts[].id` | 非空文字 | 表内不重复 |
+| `facts[].critical` | `true` 或 `false` | 费用、资格、结算一类的事实和假设算例写 `true` |
+| `facts[].checkedOn`、`validUntil` | `YYYY-MM-DD`，真实存在的日期 | `validUntil` 不早于 `checkedOn`。`validUntil` 当天（UTC）仍然有效，第二天 00:00 UTC 起算过期 |
+| `facts[].anchors` | 锚点列表 | 每个都必须是英文稿的 H2 锚点 |
+| `facts[].dependsOn` | 取数编号列表，可以是 `[]` | 每个编号都必须已登记（第 7 节） |
+| `facts[].checkedValues` | 64 位小写十六进制 | `dependsOn` 不为空时必填，为空时不能写。它是核对时这些值的指纹，用第 7.3 节的命令取，不要自己算 |
+| `facts[].numbers` | 字符串数组，可省略 | 共用契约 4.4：这条事实的条件和取值里出现的数字，由驱动脚本从完整核查表写入；内容检查器（工作包 F）只允许这些数字出现在这条事实锚定的小节里。每项写成取数指纹用的规范形式（第 7.3 节）：`"1000"`、`"0.045"`、`"-2.5"`；不带千分位、指数、多余的零，不写 `"-0"`，不能是 JSON 数字，不重复。`"1,000"`、`"0.0450"`、`"1e3"`、`".5"` 都让构建失败 |
+
+### 4.3 资格怎样算
+
+构建时用本次构建的时刻判断：
+
+| 情况 | 结果 | 原因代号 |
+|---|---|---|
+| 某条 `critical: true` 的事实过了 `validUntil` | 这篇在所有语言里失去资格 | `critical-fact-expired` |
+| 某条关键事实的 `dependsOn` 现在算出的指纹不等于 `checkedValues` | 同上 | `value-changed` |
+| 译文的 `translatedFrom` 小于 `criticalChangedInRevision` | 这份译文失去资格 | `stale-critical` |
+| 非关键事实过期或依赖的值变了 | 只在构建日志里报警 | — |
+| 英文版不可生成（被抑制、已撤下） | 各语言译文一起不生成 | `english-unavailable`（注册接口算） |
+| 译文的 `translatedFrom` 小于英文稿的 `revision`，但不小于 `criticalChangedInRevision` | 照常生成，发布清单标 `stale`；英文稿那次版本变大的发布（台账 `revisionAt`）之后超过 14 天时构建报警：按时刻比，14 天整不报，多一秒就报（`revisionAt` 为 `2026-11-10T06:00:00Z` 时，`2026-11-24T06:00:01Z` 的构建报警） | — |
+
+过期一条和依赖的值变了同时出现时，报 `critical-fact-expired`。失去资格是可恢复的：复核后更新这份表，页面在下一次构建重新生成，首发日期不变。
+
+## 5 市场页的问答 `market-qa`
+
+### 5.1 最小的合格例子
+
+`src/content/market-qa/xyz-tsm/en.json`：
+
+```json
+{
+	"market": "xyz:TSM",
+	"locale": "en",
+	"revision": 1,
+	"rules": [],
+	"claims": [],
+	"items": [
+		{ "group": "tsm.what_is", "anchor": "qa-what-is-tsm", "q": "What is this market?", "a": "A perpetual that a third-party deployer lists on Hyperliquid." }
+	]
+}
+```
+
+日语的是 `src/content/market-qa/xyz-tsm/ja.json`，多一个 `"translatedFrom": 1`，`"locale": "ja"`。
+
+### 5.2 字段
+
+| 字段 | 规则 |
+|---|---|
+| `market` | 合约代码。目录名是它的市场 slug（`xyz:TSM` → `xyz-tsm`）；这一条由工作包 D 核对 |
+| `locale` | 语言代号，和文件名对应 |
+| `revision`、`translatedFrom` | 同文章：译文必填 `translatedFrom`，英文不能写 |
+| `rules`、`claims` | 同文章；`claims` 的编号不在功能主张登记表里，构建失败 |
+| `items` | 至少一条；每条 `{ group, anchor, q, a }` 全部非空，不认识的字段报错 |
+| `items[].anchor` | 以 `qa-` 开头，只用 `a-z`、`0-9`、`-`，同一个文件里不重复 |
+| `items[].q`、`items[].a` | 里面的取数标记按第 6.4 节的写法：编号没登记、写法不对、用字符引用或反斜杠写出的标记（`&#123;&#123;value:…&#125;&#125;`、`\{\{value:…\}\}`），都让这个文件、也就是构建失败 |
+
+- 回答里不写死数字（费率、金额、日期），需要时用取数标记或指向页面上由数据生成的区块。
+- 译文的 `translatedFrom` 等于英文问答当前的 `revision` 时，锚点集合必须和英文的相同。
+- 问答没有自己的台账和有效期表。
+
+### 5.3 谁检查哪一条
+
+| 检查 | 归谁 | 在哪里 |
+|---|---|---|
+| 字段、`claims`、锚点写法和不重复、**取数标记的编号和写法** | C（拥有取数登记） | 集合的单文件校验 `src/lib/learn/schema.ts` 的 `marketQaSchema`，构建读集合时就失败 |
+| 译文锚点集合和英文问答比对、`market` 和目录名对应 | D | 市场页的提供者，接入 `market-qa` 时实现 |
+| 回答里写死的数字（费率、金额、日期） | F | 检查器 `scripts/check-content.mjs` 的规则 |
+
+例：日语问答保留 `translatedFrom: 1`，把一条的锚点改成英文里没有的 `qa-other`、回答改成 `{{value:fee.no-such}} 5%.`：现在构建因为 `fee.no-such` 没登记而失败（C）；`qa-other` 和英文锚点不一致由 D 的提供者报，`5%` 这个写死的数字由 F 的检查器报。
+
+## 6 正文规则（文章和术语）
+
+### 6.1 结构
+
+- **不写 H1**（`# ……` 或用 `===` 划线的标题都不行）：模板从 `title` 输出全页唯一的 H1。
+- **正文从首段开始**：第一块必须是普通段落，不能是标题、列表、引用、表格、代码块或 HTML（只有注释的行不算一块，可以写在首段前面：`<!-- Editorial note. -->` 之后空一行再写首段没问题；注释后面同一行还跟着文字的，整行是一个 HTML 块，不行）。首段里必须有读者看得见的文字（按下面「有内容」的同一个定义）：只写 `&shy;`、或整段包在 `<span hidden>` 里，构建失败。文章的首段用两三句话直接回答标题的问题，写出主语；术语的首段是自足的定义。模板把首段放在 H1 和日期行之后，「要点」区块之前。
+- **H2 一律带显式锚点**：`## 小节标题 {#anchor-id}`。锚点只用 `a-z`、`0-9`、`-`，页内不重复。H3 以下可以带也可以不带；带了同样要合规、不重复。
+- **标题单独成行，不放进引用、列表或 HTML 块里。** 引用里的 `> # ……` 也是 H1，`> ## ……` 也是 H2：构建在渲染出的 HTML 上再查一遍，正文里有任何 H1、有不带显式锚点的 H2、H2 锚点和逐行读源文件得到的不一致，都失败。**H2 放在列表、引用或任何 HTML 元素里一律失败**，带了锚点、逐行读也读到了也一样（列表项后空一行、缩进两格写的 `  ## Nested {#nested}` 会落进 `<li>`；`<div>` 和 `</div>` 之间用空行隔开写的 `## Nested in HTML {#inside-html}` 会落进 `<div>`）。
+- **页内的 `id` 不重复。** 不带显式锚点的 H3 以下会按文字自动得到 `id`（`### Funding` 得到 `funding`）；它和某个显式锚点、正文里另一个 `id`，或模板自己写的任何一个 `id` 撞上时构建失败。模板的 `id` 不是手抄的名单，构建从文章、术语两个路由文件起顺着它们引入的 `.astro` 文件（布局、页头页脚都在内）读出全部 `id="…"`，现在是 `main`、`key-points`、`related`、`trade`；模板里用表达式写的 `id={…}` 读不出值，构建直接失败。模板里的注释（`<!-- … -->`、`{/* … */}`）不读；属性展开 `{...{ id: "x" }}` 读出其中的 `id`，`id` 不是字面量、展开的是别的变量或带计算键时构建失败，只有组件把自己的 `Astro.props` 剩余部分原样传下去（`const { …, ...rest } = Astro.props` 加 `{...rest}`）不算，那里的 `id` 由调用方写、调用方的模板同样被读。比较按浏览器解码后的值：`<div id="tra&#100;e">` 就是 `trade`，`## Main example {#main}` 撞模板的 `<main id="main">`。查重在**取数标记换成数值之后**的最终 HTML 上做（每种语言各查一次）：`<div id="{{value:fee.taker.base}}">` 和 `<div id="0.045%">` 在英文页上是同一个 `id`，构建失败。改小标题的文字，或给它一个不重复的显式锚点。构建后的测试再对每个 C 页面解析最终的 DOM，按解码后的 `id` 查重。
+- **HTML 注释不算正文。** 上面这些结构检查和取数标记的检查都先去掉注释再做：`<!-- Example markup: <h1>An example heading</h1> -->`、`<!-- Example: id="trade" -->` 都不报错。但**注释里不能有取数标记**（`<!-- {{value:fee.taker.base}} -->`，含用字符引用或转义写的），有就构建失败：注释不显示，标记在里面既不该换值，也不该计入指纹。
+- **不用 `---` 划线写 H2**。
+- 保留给模板的锚点不能用：`key-points`、`related`、`trade`；以 `qa-` 开头的锚点留给市场页问答。
+- **小节「有内容」只算读者看得见的文字**：按浏览器的读法，去掉小标题、注释、标签，解开字符引用，再去掉空格（含不换行空格）、软连字符、零宽字符、方向标记这类格式字符之后还有字才算。下面这些元素里的字都不算：带 `hidden`（含 `hidden="until-found"`；它自己的行内样式另设了 `display` 的除外）、`aria-hidden="true"` 或 `sr-only` 类的；行内样式写了 `display: none` 或 `opacity` 为 0 及以下的（同一个属性写了两次时按最后一次）；最近一层行内 `visibility` 是 `hidden`（或表格行列用的那个同义值）的（里面的元素可以再写 `visibility: visible` 显示出来，和 CSS 一样）；没有 `open` 的 `<details>` 里除第一个 `<summary>` 以外的部分；没有 `open` 的 `<dialog>`；`<template>`、`<script>`、`<style>`、`<noscript>`。样式表不读。只写 `&shy;`、`&#8203;` 或 `&nbsp;` 的小节，和整节只有 `<div hidden>Funding settles hourly.</div>` 的小节，都和空的一样，`answers` 指向它构建失败。工作包 F 的检查器按同一个定义取看得见的文字。
+- **问答**写成正文里锚点为 `faq` 的那个 H2 小节，问题用 H3。有这一节时，它必须是最后一个 H2（模板在它后面接「相关内容」和进终端的区块）。问答只收词库里出现过的问法；页面上显示，但不输出 `FAQPage`。
+- 代码块要闭合。
+
+### 6.2 页面自上而下
+
+面包屑 → H1（`title`）→ 日期行 → 首段 → （术语：别名）→ 要点（`keyPoints`，标题锚点 `key-points`）→ 正文其余部分 → 相关内容（`related` 里本语言可生成的，锚点 `related`）→ 进终端的区块（带本语言的风险句，锚点 `trade`）。日期行不是段落（`<div>` 里的两个 `<time>`），所以 H1 之后的第一段 `<p>` 就是首段。视频和动画暂不做，模板在首段之后留了一个位置。
+
+### 6.3 译文和英文稿对齐
+
+译文的 `translatedFrom` 等于英文稿当前的 `revision` 时：
+
+- H2 锚点的集合必须和英文稿完全相同；
+- 取数标记必须和英文稿逐个对应（同样的编号、同样的次数，title、description、要点、别名和正文合起来算）。
+
+不一致构建失败。英文稿已有更新的版本时（译文变旧期间）不做这两项比较。每份译文都必须有英文稿，否则构建失败；`translatedFrom` 大于英文稿的 `revision` 也失败。
+
+### 6.4 取数标记
+
+- 会变的数字和品牌名不写进正文，写 `{{value:<编号>}}`，例如 `{{value:fee.taker.base}}`、`{{value:brand.name}}`。可以用在 `title`、`description`、`keyPoints`、`aliases` 和正文里；不能用在链接地址里（构建失败）。
+- 编号必须已登记（第 7 节），否则构建失败。写法必须一字不差：两个花括号、`value:`、编号、两个花括号，中间没有空格；任何别的 `{{` 写法构建失败。
+- **花括号写普通字符。** 用 HTML 字符引用（`&#123;`、`&#x7b;`、`&lbrace;`、`&lcub;` 和对应的右括号）或 Markdown 的反斜杠转义（`\{`）写出的标记，渲染后读者会看到一个值，源文件的检查却看不到它，它就不计入 `valuesHash`，也绕过译文的标记比对。所以这样写一律让构建失败（正文、front matter 和问答都查），不当作标记处理。另外渲染出的 HTML 里的标记必须和源文件里的逐个对应，不对应（例如标记落进了链接地址）也失败。只解 HTML 字符引用和 Markdown 反斜杠转义，**不解网址编码**：链接地址里的 `%7B%7B` 只是数据，`[Braces as data](/blog/?q=%7B%7B)` 能构建；写在链接地址里的 `{{value:…}}` 渲染后变成网址编码，源文件和渲染结果对不上，照样失败。
+- 识别标记的实现只有一份（`src/lib/learn/markdown.ts` 的 `TOKEN`）：源文件检查、渲染时换值、`valuesHash` 和译文的标记比对都用它。
+- 构建时取值并按页面语言格式化：同一个费率在英语是 `0.045%`，在德语是 `0,045 %`，数值相同；数字一律用拉丁数字。正文里的数字值外面包一层从左到右的隔离（`<bdi dir="ltr">`），阿拉伯语里不会被打乱。
+- 假设算例里的数字可以写死，但要在核查表里登记为关键事实并写明假设条件。
+
+### 6.5 术语的自动链接
+
+正文里**第一次出现**的术语自动链到它的术语页；有专门文章的词（第 6.6 节）链到那篇文章的对应小节。规则：
+
+- 只认本语言里可生成的目标；目标在本语言不可生成时这个词不加链接。
+- 认的是术语的 `title` 和 `aliases`，或指向的 `names`；拉丁字母不分大小写。英语、西班牙语、法语、德语、印地语要求整词匹配，中文、日语、韩语、阿拉伯语不要求。
+- 每个词每页只链一次；标题、已有的链接和代码里的不算；术语页里不链它自己，文章里不链指向它自己的词。
+- 只在正文的文字里加链接：正文按 HTML 读，属性值（`<span title="Compare > mark price">` 里的 mark price）、注释、已有的链接、标题、代码里都不加。
+- 按读者看到的文字找，跨过行内格式：`The funding *rate* is here.` 里第一次出现的 funding rate 整个链上（链接包住 `<em>`）。字符引用先解开（`funding&nbsp;*rate*` 里的不换行空格、换行都当空格，软连字符和零宽字符当不存在），HTML 注释当不存在（`funding<!-- note --> *rate*` 也是一次提及，`funding *rate<!-- editorial -->*` 也整个链上，注释里的字不算提及），隐藏元素里的字不算提及（隐藏的定义同第 6.1 节「有内容」）。术语名本身含软连字符（别名写成 `marking­ price`）时也按看得见的字比：正文里同样写的那一处就是第一次提及。第一次可读的提及没法完整包住时（`funding *rate is*`，链接会把强调切成两半），这个词这一页不链，不会改链到后面第二次出现的地方。段落、列表项之间不连起来找。
+- 想手写链接就用普通的 Markdown 链接，自动链接会跳过它。
+
+### 6.6 术语指向 `glossary-pointers`
+
+有专门文章的词不另建术语页，记一个指向文件 `src/content/glossary-pointers/<term>.json`：
+
+```json
+{
+	"target": "learn/what-are-hip-3-markets",
+	"anchor": "what-is-hip-3",
+	"names": { "en": ["HIP-3"], "ja": ["HIP-3"] }
+}
+```
+
+- `target` 是一篇文章的页面编号，`anchor` 必须是那篇英文稿的 H2 锚点（文章存在时检查，不在就构建失败）。
+- `names` 按语言列出这个词的写法，第一个用于目录页；必须有 `en`。没有列出的语言不显示这一条，不拿英语顶替。
+- 术语目录里这一条直接链到 `<文章网址>#<anchor>`；目标文章在这种语言里不可生成时不显示。正文里第一次出现这个词时也链过去。
+- 锚点只对英文稿检查，所以还要看**这种语言**的那篇有没有这一节：译文变旧期间照常生成，可能还没有英文稿新加的小节。这种语言的文件里没有这个锚点时，目录不显示这一条，正文也不加链接，等重译后自动恢复。例：英文稿新增 `#new-section` 升到第 2 版，指向改到它，日语仍是 `translatedFrom: 1`，那么日语目录和日语正文都不链 `/ja/learn/<slug>/#new-section`，英语照常链。
+- `<term>` 不能同时有术语页（`src/content/glossary/<term>/`），否则构建失败。
+- 研究仓库 `editorial/glossary-terms.json` 里的 `pointers` 由协调会话转成这些文件。
+
+### 6.7 进 `src/` 的文件都会被源码测试扫描
+
+`tests/copy-contract.test.mjs` 扫描 `apps/website/src` 下每个文本文件，稿件、有效期表、问答、指向文件都在内（共用契约 4.3）：
+
+- 不写品牌名、域名、支持邮箱的字面量：品牌名用 `{{value:brand.name}}`，公司名用 `{{value:brand.legal-entity}}`。
+- 不写已撤回的产品主张、写死的杠杆倍数、R2、R3、R5、R9、R12 的禁用写法（含 MetaMask、Coinbase、OKX、Binance、WalletConnect、Rabby、Phantom 这几个品牌名）和延迟数字。
+- 写到 builder fee 适用于 perp orders and spot sells 时，同一个文件里要写 TWAP orders (and spot buys) carry none。
+
+以测试文件为准。
+
+## 7 取数标记的编号
+
+### 7.1 清单
+
+「易变」的值不计入页面的 `valuesHash`：它们变了不会改页面的更新日期。费率一类非易变的值变了，`valuesHash` 跟着变，页面的更新日期也会变。原始值里的比例一律是小数（`0.00045` 就是 `0.045%`）。
+
+<!-- value-ids:start -->
+| 编号 | 显示为 | 易变 | 含义 | 来源 |
+|---|---|---|---|---|
+| `brand.name` | 文字 | 否 | 产品的显示名称 | `brand/brand.json` 的 `name.display`，经 `src/config/brand.ts`（`BRAND_NAME`） |
+| `brand.legal-entity` | 文字 | 否 | 运营网站和终端的法律实体 | `brand/brand.json` 的 `name.legalEntity`，经 `src/config/brand.ts`（`LEGAL_ENTITY`） |
+| `fee.taker.base` | 百分比 | 否 | Hyperliquid 基础档的永续合约吃单费率，不含 builder fee | `src/lib/markets/fees.ts` 的 `HYPERLIQUID_BASE_PERP_RATE.taker` |
+| `fee.maker.base` | 百分比 | 否 | Hyperliquid 基础档的永续合约挂单费率，不含 builder fee | `src/lib/markets/fees.ts` 的 `HYPERLIQUID_BASE_PERP_RATE.maker` |
+| `fee.builder` | 百分比 | 否 | 终端的 builder fee；只收 perp 订单和现货卖单，TWAP 订单和现货买单不收 | 终端的 `DEFAULT_BUILDER_CONFIG.f`，经 `fees.ts` 的 `builderFeeRate()` |
+| `fee.taker.with-builder` | 百分比 | 否 | 基础吃单费率加 builder fee：经终端下的主 dex 永续吃单 | `fee.taker.base` + `fee.builder` |
+| `fee.maker.with-builder` | 百分比 | 否 | 基础挂单费率加 builder fee：经终端下的主 dex 永续挂单 | `fee.maker.base` + `fee.builder` |
+| `fee.growth-mode.scale` | 小数 | 否 | HIP-3 市场处于 growth mode 时协议费乘的系数（`0.1` 即十分之一） | `fees.ts` 的 `hip3ProtocolFeeRate()`，对费率 1、growth mode 打开时求值 |
+| `markets.hip3-deployers` | 整数 | 否 | 市场快照里的 HIP-3 dex（部署方）个数 | `src/data/market-structure.json` 里主 dex 以外的 dex |
+| `markets.perps` | 整数 | 是 | 主 dex 和所有 HIP-3 dex 上已上市的永续合约个数 | `src/data/market-structure.json` 各 dex 的 `markets` |
+| `markets.volume-24h` | 美元（缩写） | 是 | 快照里全部已上市永续合约的 24 小时名义成交额之和 | `src/data/market-structure.json` 的 `dayNtlVlm` 之和 |
+| `snapshot.fetched-at` | 日期（UTC 的那一天） | 是 | 市场快照的时刻 | `src/data/market-structure.json` 的 `fetchedAt` |
+<!-- value-ids:end -->
+
+`tests/values-fingerprint.test.mjs` 核对这张表和 `src/lib/values/registry.ts` 的编号一一对应、易变一列一致。
+
+### 7.2 怎样新增一个编号
+
+1. 先向工作包 C（之后是这个模块的维护者）提出：编号、含义、来源、是否易变、显示方式。D、E 需要新编号时也这样。
+2. 在 `src/lib/values/registry.ts` 的 `VALUE_DEFINITIONS` 里加一条：`id`（小写，用 `.` 分段，段内可以有单个 `-`，至少两段）、`volatile`、`kind`（`text`、`percent`、`integer`、`decimal`、`usd`、`date`）、`meaning`、`source` 和 `read(source)`。`read` 返回未格式化的字符串：数字是十进制字符串（比例写小数，不写百分数），从品牌配置、费用配置或 `source.snapshot`（市场快照）里取，不写死数值。
+3. 在上面的表里加一行（`<!-- value-ids -->` 两个标记之间），测试会核对。
+4. 编号一经用在稿件或有效期表里就不再改名、不再改含义；含义变了就换一个新编号。
+5. 跑 `pnpm --filter @sairn/website test`。
+
+### 7.3 取数值的指纹（`checkedValues`）
+
+```bash
+node apps/website/scripts/values-fingerprint.mjs --ids <编号,编号…> [--snapshot <路径>]
+```
+
+- 标准输出是一行 JSON：`{ "fingerprint": "<64 位小写十六进制>", "values": { "<编号>": "<规范值>" } }`。
+- 编号的顺序和重复不影响结果。`--snapshot` 给一份和 `src/data/market-structure.json` 同格式的快照，不给就用仓库里的；相对路径从当前目录算。
+- 编号为空、列表里有空项（`a,,b`、末尾多一个逗号）、有编号没登记、快照读不了，退出码 1，标准输出为空，原因写在标准错误；用法错误退出码 2。
+- 算法（共用契约 4.4）：编号去重，按 UTF-8 字节序升序排；每个编号取未格式化的原始值，数字写成不带千分位、不带多余的零、不用科学计数法的十进制（`1.50` → `1.5`），其余按原字符串；每行 `编号=值`，行之间一个 `\n`，最后一行后面没有换行，整体 UTF-8 编码后算 SHA-256，输出小写十六进制。例：`fee.taker.base` 一个编号、值 `0.00045` 时，被哈希的文字是 `fee.taker.base=0.00045`，指纹是 `50213bb3ebc407655df9b071ed372679f5a0db5505e9d5d02aaf5cfd580d53e4`。
+- 实现只有一份：`src/lib/values/fingerprint.ts` 的 `valuesFingerprint()`。构建和发布脚本直接调用它，研究仓库的驱动脚本调用这个命令。算法一经发布不再改；要改就换新的字段名。
+- 页面的 `valuesHash`（台账里那个）用同样的字节规则，但范围是这一页（这种语言的文件）用到的全部**非易变**取数编号；一页没用任何非易变编号时，它是空文字的 SHA-256。它和 `checkedValues` 不是一回事。
+
+## 8 构建在什么情况下失败
+
+一次报出全部问题，每条带文件路径：
+
+- front matter 或 JSON 不符合第 2 到 6 节的字段规则（含不认识的字段、`claims` 里没登记的编号、`dependsOn` 里没登记的编号）；
+- 文件放错位置、`id` 和目录名不同、`locale` 和文件名不对应、真实稿件用了 `fixture-` 开头的 slug；
+- 正文里有 H1、H2 没有锚点、锚点不合规或重复、用了保留锚点、`faq` 不是最后一个 H2、正文不从段落开始、代码块没闭合、取数标记写法不对或编号没登记、取数标记在链接地址里；
+- 渲染出的正文（先去掉 HTML 注释）里有 H1（含引用、列表里的）、不带显式锚点的 H2、放在列表、引用或别的 HTML 元素里的 H2、和源文件不一致的 H2 锚点、不从段落开始或首段没有看得见的文字，或者有源文件里没有的取数标记；取数标记换成数值之后的最终 HTML 里有按解码后的值重复的 `id`（含和模板写的任何 `id` 撞上的）；任何地方用字符引用或反斜杠转义写了取数标记；HTML 注释里有取数标记；模板里有读不出值的 `id={…}` 或属性展开；
+- `answers` 的锚点不存在或那一节没有读者看得见的内容（只有小标题、HTML 注释、隐藏元素里的字、软连字符、零宽字符或不换行空格都不算内容）；
+- 市场页问答里有没登记或写法不对的取数标记（第 5.3 节）；
+- 译文没有英文稿、`translatedFrom` 大于英文的 `revision`、当前译文的锚点或取数标记和英文稿不一致；
+- 文章或术语没有有效期表、表的 `revision` 不等于英文稿的、表里的锚点不在英文稿里、表没有对应的稿件；
+- 术语指向的 `<term>` 有术语页，或目标文章没有那个锚点；
+- 两个目录里出现同一个条目编号。
+
+**配对规则**由 `tests/learn-pairing.test.mjs` 检查：`src/content/learn/`、`src/content/glossary/` 里每种语言的一个文件对应发布台账里的一条记录，多出任何一边测试失败（已撤下的也算）。台账里带 `provisional: true` 的记录只在 `WEBSITE_PREFLIGHT=1` 时接受。
+
+## 9 夹具
+
+- 夹具稿件在 `tests/fixtures/content/` 下，目录结构和 `src/content/` 相同，slug 一律以 `fixture-c-` 开头。它们在 `src/` 之外，普通构建读不到；只有 `WEBSITE_FIXTURES=1` 时内容集合的加载器才读它们（`WEBSITE_FIXTURE_CONTENT=<绝对路径>` 可以换一个夹具目录，构建测试用它故意弄坏一份）。夹具的台账在 `src/lib/learn/fixture-ledger.ts`，由夹具提供者 `src/lib/publication/providers/learn-fixtures.ts` 带进注册接口。
+- 打开夹具开关时，夹具里的 `fixture-c-editorial-policy` 代替真实的编辑政策页做结构化数据里发布者的链接目标。
+- `tests/built/learn-fixture-build.test.mjs`（在 `test:dist` 里跑）用夹具做真实构建：一次正常构建（检查页面结构、每个文章和术语页面正好一个进终端的区块、最终 DOM 里按解码后的值没有重复的 `id`、取数、日期、结构化数据、术语链接、目录页），一次出计划（检查各状态和原因代号），每份故意弄坏的夹具各一次、都必须失败，以及改过但仍应构建成功的夹具副本各一次（如变旧译文缺指向的小节）。这些测试只查 C 自己的页面：slug 以 `fixture-c-` 开头的文章和术语，加上 C 的提供者声明的两个目录页；B 的夹具页面和全站页面集合归 B 的测试。这些构建各用自己的输出目录（`node_modules/.learn-build-*`，在工作目录里，Astro 才不会让它们共用 `.astro/.prerender`）、内容缓存和发布目录（`WEBSITE_RELEASE_DIR`，B 第二步的发布清单和对象清单写到这里，不写默认的 `.release/`），一次跑一个，不碰 `dist/`。
+- `tests/built/learn-no-fixtures.test.mjs` 证明普通构建的 `dist/` 里没有任何夹具页面、夹具 slug 或夹具标题。
+
+## 10 界面词典 `learn`
+
+`src/i18n/ui/learn/<文件名>.json`，扁平的「键 → 文字」，英文是源。键：面包屑（`nav.breadcrumb`、`nav.home`）、目录页（`catalog.learn.*`、`catalog.glossary.*`）、要点和相关内容的标题（`article.keyPoints`、`article.related`）、别名（`term.aliases`，占位符 `{aliases}`）、进终端的区块（`trade.heading`、`trade.button`、`trade.riskLink`）。日期标签（`date.published`、`date.updated`）和风险句（`risk.sentence`）取 `common` 词典（工作包 B）；某种语言的 `common` 文件还没有时，这几句暂时用英文。
+
+**九种译文是临时的**（2026-11-29，工作包 C 写，只为让带夹具的构建和测试能跑）：守住了文案规则，但没有经过翻译和核对流程；正式译文由 Codex 从英文重新翻译后覆盖。

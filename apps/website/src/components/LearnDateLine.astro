@@ -1,0 +1,17 @@
+---
+import type { DateView } from "@/lib/learn/view";
+
+interface Props {
+	published: DateView | null;
+	updated: DateView | null;
+}
+
+const { published, updated } = Astro.props;
+---
+
+{published && (
+	<div data-date-line class="mt-4 flex flex-wrap gap-x-4 gap-y-1 text-2xs uppercase tracking-uppercase text-fg-faint tabular">
+		<time datetime={published.datetime} data-date="published">{published.label}</time>
+		{updated && <time datetime={updated.datetime} data-date="updated">{updated.label}</time>}
+	</div>
+)}

@@ -1,0 +1,15 @@
+{
+	"article.keyPoints": "要点",
+	"article.related": "相关内容",
+	"catalog.glossary.description": "这些指南里用到的术语的简短定义。",
+	"catalog.glossary.inArticle": "详见{article}",
+	"catalog.glossary.title": "术语表",
+	"catalog.learn.description": "用通俗的语言介绍 Hyperliquid 永续合约、HIP-3 市场和交易终端。",
+	"catalog.learn.title": "学习",
+	"nav.breadcrumb": "面包屑导航",
+	"nav.home": "首页",
+	"term.aliases": "也称{aliases}",
+	"trade.button": "打开终端",
+	"trade.heading": "在终端里试试",
+	"trade.riskLink": "风险披露"
+}
