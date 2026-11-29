@@ -106,6 +106,10 @@ export default defineConfig({
 	// publication() writes the release manifests and runs the build steps of build-steps/ after every other
 	// integration has written its files, and the object manifest last.
 	integrations: [publication()],
+	// Two routes that generate the same URL fail the build (Astro 7.4.2 only warns by default and keeps the first).
+	// Every route takes its pages by page.provider (shared contract §15), so a collision is a registry or route bug,
+	// never something to ship: B's fixture route and C's or D's routes could otherwise both claim /learn/<slug>/.
+	prerenderConflictBehavior: "error",
 	vite: {
 		plugins: [tailwindcss()],
 	},

@@ -1,4 +1,7 @@
-@import "tailwindcss";
+/* Scan src/ only: automatic detection reads every file under apps/website/, so an English word in a comment of
+   tests/, docs/ or scripts/ that happens to be a utility name would change the shared CSS. */
+@import "tailwindcss" source(none);
+@source "../";
 
 @theme {
 	/* The faces, their latin subset, preload and metric-matched fallbacks come from the Astro Fonts API

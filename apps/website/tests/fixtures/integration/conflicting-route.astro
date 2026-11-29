@@ -1,0 +1,10 @@
+---
+// A route that generates /terms/, which src/pages/terms.astro already builds: tests/integration-seams.test.mjs injects
+// it into a throwaway build to show that two routes claiming one URL fail the build (astro.config.mjs
+// prerenderConflictBehavior). Never part of the site's own build.
+export function getStaticPaths() {
+	return [{ params: { page: "terms" } }];
+}
+---
+
+<p>conflicting route</p>
