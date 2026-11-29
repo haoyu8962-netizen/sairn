@@ -100,7 +100,7 @@
 	"directory.rowSettlement": "Liquidación prevista: {date}",
 	"unit.usd-per-share": "Dólares estadounidenses por acción",
 	"unit.usd-per-ads": "Dólares estadounidenses por ADS; 1 ADS representa {ratio} acciones",
-	"unit.usd-per-share-converted": "Dólares estadounidenses por acción, convertidos del precio en {currency} al tipo USD/{currency} vigente",
+	"unit.usd-per-share-converted": "Dólares estadounidenses por acción, convertidos del precio en {currency} al tipo {pair} vigente",
 	"unit.index-points": "Puntos de índice en {currency}, sin conversión de divisas",
 	"unit.usd-per-troy-ounce": "Dólares estadounidenses por onza troy",
 	"unit.usd-per-barrel": "Dólares estadounidenses por barril",
@@ -109,7 +109,8 @@
 	"unit.usd-per-euro": "Dólares estadounidenses por euro",
 	"unit.jpy-per-usd": "Yenes japoneses por dólar estadounidense",
 	"settlement.index-pnl-cash-usdc": "Las ganancias y pérdidas en puntos de índice se liquidan en efectivo en USDC",
-	"terms.preIpoValuation": "Un precio de 1 USD equivale a {valuation} USD de la valoración implícita de la empresa",
+	"terms.preIpoValuation": "Un precio de {price} equivale a {valuation} de la valoración implícita de la empresa",
+	"terms.usdAmount": "{amount} USD",
 	"terms.perShare": "Cotiza por acción de la empresa",
 	"terms.preIpoSettlement": "Si la empresa no ha salido a bolsa el {date}, el contrato se liquida en efectivo",
 	"terms.preIpoSettlementEarly": "Si la empresa no ha salido a bolsa el {date}, el contrato se liquida en efectivo; el desplegador puede liquidarlo antes con un aviso"

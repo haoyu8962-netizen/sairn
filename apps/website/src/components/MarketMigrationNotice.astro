@@ -1,4 +1,5 @@
 ---
+import Ltr from "@/components/Ltr.astro";
 import type { NoticeView } from "@/lib/markets/views";
 import MarketTextParts from "./MarketTextParts.astro";
 
@@ -13,9 +14,31 @@ const { view } = Astro.props;
 	<section aria-labelledby="notice-title" class="max-w-2xl">
 		<h1 id="notice-title" class="text-2xl font-medium text-balance md:text-3xl">{view.title}</h1>
 		<p class="mt-4 text-md text-fg-muted"><MarketTextParts parts={view.textParts} /></p>
-		{view.notReviewed && <p data-not-reviewed class="mt-3 text-sm text-fg-muted">{view.notReviewed}</p>}
-		<p class="mt-4 text-md">
-			<a href={view.target.href} data-notice-target class="underline underline-offset-2 hover:text-fg-muted"><MarketTextParts parts={view.target.parts} /></a>
-		</p>
+		{view.contracts.map((contract) => (
+			<section data-notice-contract={contract.coin} data-notice-role={contract.role} aria-label={contract.coin} class="mt-4 border-t border-stroke-weaker pt-4 text-sm">
+				{contract.link && (
+					<p class="text-md">
+						<a href={contract.link.href} data-notice-target class="underline underline-offset-2 hover:text-fg-muted"><MarketTextParts parts={contract.link.parts} /></a>
+					</p>
+				)}
+				<dl class="mt-2 grid grid-cols-[minmax(7rem,auto)_1fr] gap-x-4 gap-y-1 text-fg-muted">
+					<dt class="text-fg-subtle">{contract.label}</dt>
+					<dd><Ltr>{contract.coin}</Ltr></dd>
+					{contract.deployer && (
+						<>
+							<dt class="text-fg-subtle">{contract.deployerLabel}</dt>
+							<dd data-not-reviewed>{contract.notReviewed}</dd>
+						</>
+					)}
+				</dl>
+				{(contract.notShares || contract.notIpo) && (
+					<p class="mt-2 text-xs text-fg-subtle">
+						{contract.notShares && <span data-not-shares>{contract.notShares}</span>}
+						{contract.notShares && contract.notIpo && " "}
+						{contract.notIpo && <span data-not-ipo>{contract.notIpo}</span>}
+					</p>
+				)}
+			</section>
+		))}
 	</section>
 </main>

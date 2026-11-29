@@ -16,15 +16,31 @@ export const TEST_BATCHES = [
 ];
 
 /**
- * The snapshot rows of the non-featured contracts the state tests name, frozen from the snapshot fetched
- * 2026-11-28T09:58:01Z. Featured markets must stay in the committed snapshot (structure.ts), these need not: a
- * snapshot refresh after xyz:TSM or xyz:BABA is delisted, or after their volume or fee settings change, would
- * otherwise change these tests' expectations (gate of 2026-11-29). They replace the committed rows or are added back.
+ * The snapshot rows of the contracts the state tests name, frozen from the snapshot fetched 2026-11-28T09:58:01Z: the
+ * featured markets and the non-featured xyz:TSM and xyz:BABA. Featured markets must stay in the committed snapshot
+ * (structure.ts), the others need not; but a snapshot refresh may change any of their fee settings, margin modes,
+ * size decimals or volumes, and the state tests' expectations (which page shares which signature, which fee totals)
+ * would change with it (gates of 2026-11-29, tests/market-config-changes.test.mjs). They replace the committed rows
+ * or are added back.
  */
 export const PINNED_LISTINGS = {
+	"": [
+		{ coin: "BTC", category: "crypto", displayName: null, szDecimals: 5, onlyIsolated: false, growthMode: false, deployerFeeScale: null, dayNtlVlm: "2962630285" },
+		{ coin: "ETH", category: "crypto", displayName: null, szDecimals: 4, onlyIsolated: false, growthMode: false, deployerFeeScale: null, dayNtlVlm: "731351566" },
+	],
 	xyz: [
+		{ coin: "xyz:XYZ100", category: "indices", displayName: "XYZ100", szDecimals: 4, onlyIsolated: false, growthMode: true, deployerFeeScale: "1.0", dayNtlVlm: "327481721" },
+		{ coin: "xyz:SNDK", category: "stocks", displayName: "SNDK", szDecimals: 3, onlyIsolated: false, growthMode: true, deployerFeeScale: "1.0", dayNtlVlm: "116264118" },
+		{ coin: "xyz:SKHX", category: "stocks", displayName: "SKHYNIX", szDecimals: 3, onlyIsolated: false, growthMode: true, deployerFeeScale: "1.0", dayNtlVlm: "170812777" },
+		{ coin: "xyz:JPY", category: "fx", displayName: "USDJPY", szDecimals: 2, onlyIsolated: true, growthMode: true, deployerFeeScale: "1.0", dayNtlVlm: "1039523" },
+		{ coin: "xyz:CL", category: "commodities", displayName: "WTIOIL", szDecimals: 3, onlyIsolated: false, growthMode: true, deployerFeeScale: "1.0", dayNtlVlm: "49445039" },
+		{ coin: "xyz:BRENTOIL", category: "commodities", displayName: "BRENTOIL", szDecimals: 2, onlyIsolated: false, growthMode: true, deployerFeeScale: "1.0", dayNtlVlm: "68525083" },
 		{ coin: "xyz:TSM", category: "stocks", displayName: "TSM", szDecimals: 3, onlyIsolated: true, growthMode: true, deployerFeeScale: "1.0", dayNtlVlm: "2583147" },
 		{ coin: "xyz:BABA", category: "stocks", displayName: "BABA", szDecimals: 3, onlyIsolated: true, growthMode: true, deployerFeeScale: "1.0", dayNtlVlm: "811707" },
+	],
+	io: [
+		{ coin: "io:OAI", category: "preipo", displayName: "OPENAI", szDecimals: 3, onlyIsolated: false, growthMode: true, deployerFeeScale: "1.0", dayNtlVlm: "1030220" },
+		{ coin: "io:ANTH", category: "preipo", displayName: "ANT", szDecimals: 3, onlyIsolated: false, growthMode: true, deployerFeeScale: "1.0", dayNtlVlm: "14759307" },
 	],
 };
 

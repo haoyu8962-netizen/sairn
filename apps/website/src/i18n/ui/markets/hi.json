@@ -100,7 +100,7 @@
 	"directory.rowSettlement": "तय निपटान: {date}",
 	"unit.usd-per-share": "प्रति शेयर अमेरिकी डॉलर",
 	"unit.usd-per-ads": "प्रति ADS अमेरिकी डॉलर; 1 ADS {ratio} शेयरों के बराबर",
-	"unit.usd-per-share-converted": "प्रति शेयर अमेरिकी डॉलर, {currency} शेयर मूल्य से उस समय की USD/{currency} दर पर बदला गया",
+	"unit.usd-per-share-converted": "प्रति शेयर अमेरिकी डॉलर, {currency} शेयर मूल्य से उस समय की {pair} दर पर बदला गया",
 	"unit.index-points": "{currency} में इंडेक्स पॉइंट, बिना मुद्रा रूपांतरण",
 	"unit.usd-per-troy-ounce": "प्रति ट्रॉय औंस अमेरिकी डॉलर",
 	"unit.usd-per-barrel": "प्रति बैरल अमेरिकी डॉलर",
@@ -109,7 +109,8 @@
 	"unit.usd-per-euro": "प्रति यूरो अमेरिकी डॉलर",
 	"unit.jpy-per-usd": "प्रति अमेरिकी डॉलर जापानी येन",
 	"settlement.index-pnl-cash-usdc": "इंडेक्स पॉइंट में लाभ और हानि का निपटान USDC में नकद होता है",
-	"terms.preIpoValuation": "1 अमेरिकी डॉलर की कीमत कंपनी के अनुमानित मूल्यांकन के {valuation} अमेरिकी डॉलर के बराबर है",
+	"terms.preIpoValuation": "{price} अमेरिकी डॉलर की कीमत कंपनी के अनुमानित मूल्यांकन के {valuation} अमेरिकी डॉलर के बराबर है",
+	"terms.usdAmount": "{amount}",
 	"terms.perShare": "कंपनी के प्रति शेयर पर कोट",
 	"terms.preIpoSettlement": "अगर कंपनी {date} तक सूचीबद्ध नहीं होती, तो कॉन्ट्रैक्ट का निपटान नकद में होता है",
 	"terms.preIpoSettlementEarly": "अगर कंपनी {date} तक सूचीबद्ध नहीं होती, तो कॉन्ट्रैक्ट का निपटान नकद में होता है; डिप्लॉयर सूचना देकर पहले निपटान कर सकता है"

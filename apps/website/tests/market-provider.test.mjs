@@ -81,6 +81,7 @@ test("the fixture markets resolve to every market status in both modes", async (
 	const expectations = [
 		[FIXTURE_COINS.stock, "en", ["live", null], ["live", null]],
 		[FIXTURE_COINS.stock, "ja", ["live", null], ["live", null]],
+		[FIXTURE_COINS.stock, "ar", ["live", null], ["live", null]],
 		[FIXTURE_COINS.stock, "ko", ["pending", null], ["pending", null]],
 		[FIXTURE_COINS.stock, "fr", ["ineligible", "batch-closed"], ["ineligible", "batch-closed"]],
 		[FIXTURE_COINS.twin, "en", ["ineligible", "market-ineligible"], ["ineligible", "market-ineligible"]],
@@ -118,14 +119,14 @@ test("the fixture markets resolve to every market status in both modes", async (
 		],
 	);
 	assert.ok(fixtureBuild.excluded().some((entry) => entry.key === keyOf(FIXTURE_COINS.gone) && entry.reason === "market-missing"));
-	assert.deepEqual(fixtureBuild.generatedLocales("markets/deployers/fixturedex"), ["en", "ja"]);
+	assert.deepEqual(fixtureBuild.generatedLocales("markets/deployers/fixturedex"), ["en", "ja", "ar"]);
 	assert.deepEqual(fixtureBuild.unpairedLedgerRecords(), []);
 });
 
 test("a contract converted while both stay listed: the new page is live and the old URL carries the notice", async () => {
 	// xyz:CL → xyz:BRENTOIL with both snapshot rows and both English records. Before the fix xyz:CL kept its signature,
 	// so xyz:BRENTOIL was market-ineligible and xyz:CL migration-target-unavailable.
-	const migrations = [{ from: "xyz:CL", to: "xyz:BRENTOIL", on: "2026-11-20", sourceUrl: "https://docs.trade.xyz/x", readOn: "2026-11-20" }];
+	const migrations = [{ from: "xyz:CL", to: "xyz:BRENTOIL", on: "2026-11-20", sourceUrl: "https://docs.trade.xyz/x", readOn: "2026-11-20", fromCategory: "commodities" }];
 	const providers = [existingProvider, homeProvider, ...pinnedProviders({ migrations })];
 	const ledger = { "markets/xyz-cl": { en: RECORD }, "markets/xyz-brentoil": { en: RECORD } };
 	const build = await resolve("build", { ledger, providers });

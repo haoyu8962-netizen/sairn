@@ -100,7 +100,7 @@
 	"directory.rowSettlement": "Geplante Abrechnung: {date}",
 	"unit.usd-per-share": "US-Dollar je Aktie",
 	"unit.usd-per-ads": "US-Dollar je ADS; 1 ADS entspricht {ratio} Aktien",
-	"unit.usd-per-share-converted": "US-Dollar je Aktie, umgerechnet aus dem Kurs in {currency} zum aktuellen USD/{currency}-Kurs",
+	"unit.usd-per-share-converted": "US-Dollar je Aktie, umgerechnet aus dem Kurs in {currency} zum aktuellen {pair}-Kurs",
 	"unit.index-points": "Indexpunkte in {currency}, ohne Währungsumrechnung",
 	"unit.usd-per-troy-ounce": "US-Dollar je Feinunze",
 	"unit.usd-per-barrel": "US-Dollar je Barrel",
@@ -109,7 +109,8 @@
 	"unit.usd-per-euro": "US-Dollar je Euro",
 	"unit.jpy-per-usd": "Japanische Yen je US-Dollar",
 	"settlement.index-pnl-cash-usdc": "Gewinn und Verlust in Indexpunkten werden in USDC bar abgerechnet",
-	"terms.preIpoValuation": "Ein Preis von 1 USD steht für {valuation} USD der impliziten Bewertung des Unternehmens",
+	"terms.preIpoValuation": "Ein Preis von {price} steht für {valuation} der impliziten Bewertung des Unternehmens",
+	"terms.usdAmount": "{amount} USD",
 	"terms.perShare": "Notiert je Aktie des Unternehmens",
 	"terms.preIpoSettlement": "Ist das Unternehmen bis {date} nicht börsennotiert, wird der Kontrakt bar abgerechnet",
 	"terms.preIpoSettlementEarly": "Ist das Unternehmen bis {date} nicht börsennotiert, wird der Kontrakt bar abgerechnet; der Bereitsteller kann ihn nach Ankündigung früher abrechnen"

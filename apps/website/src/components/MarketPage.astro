@@ -108,7 +108,7 @@ const text = (key: string) => marketsText(locale, key);
 							<tr data-fee-side={row.side} class="border-t border-stroke-weaker">
 								<th scope="row" class="py-2 pe-4 font-normal text-fg-muted">{row.label}</th>
 								{row.cells.map((cell, index) => (
-									<td class:list={["py-2 pe-4 text-end", view.fees?.columns[index]?.total && "font-medium text-fg"]}><Ltr>{cell}</Ltr></td>
+									<td data-fee-factor={view.fees?.columns[index]?.factor ? "" : undefined} class:list={["py-2 pe-4 text-end", view.fees?.columns[index]?.total && "font-medium text-fg"]}><Ltr>{cell}</Ltr></td>
 								))}
 							</tr>
 						))}

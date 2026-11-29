@@ -100,7 +100,7 @@
 	"directory.rowSettlement": "预定结算日：{date}",
 	"unit.usd-per-share": "每股美元",
 	"unit.usd-per-ads": "每份 ADS 美元；1 份 ADS 代表 {ratio} 股",
-	"unit.usd-per-share-converted": "每股美元，由 {currency} 股价按当时的 USD/{currency} 汇率换算",
+	"unit.usd-per-share-converted": "每股美元，由 {currency} 股价按当时的 {pair} 汇率换算",
 	"unit.index-points": "以 {currency} 计的指数点，不做汇率换算",
 	"unit.usd-per-troy-ounce": "每金衡盎司美元",
 	"unit.usd-per-barrel": "每桶美元",
@@ -109,7 +109,8 @@
 	"unit.usd-per-euro": "每欧元美元",
 	"unit.jpy-per-usd": "每美元日元",
 	"settlement.index-pnl-cash-usdc": "按指数点计的盈亏以 USDC 现金结算",
-	"terms.preIpoValuation": "价格 1 美元代表公司隐含估值 {valuation} 美元",
+	"terms.preIpoValuation": "价格 {price} 美元代表公司隐含估值 {valuation} 美元",
+	"terms.usdAmount": "{amount}",
 	"terms.perShare": "按公司每股报价",
 	"terms.preIpoSettlement": "公司在 {date} 之前没有上市时，合约以现金结算",
 	"terms.preIpoSettlementEarly": "公司在 {date} 之前没有上市时，合约以现金结算；部署方可以发通知提前结算"

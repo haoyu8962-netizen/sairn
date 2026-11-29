@@ -123,6 +123,10 @@ export function quoteTermsProblems(coin: string, unit: unknown, settlement: unkn
 			const given = Object.keys(value).filter((key) => key !== "code");
 			for (const key of given) if (!wanted.includes(key as "currency" | "ratio")) problems.push(`${coin}: unit ${value.code} takes no ${key}`);
 			if (wanted.includes("currency") && !/^[A-Z]{3}$/.test(value.currency ?? "")) problems.push(`${coin}: unit ${value.code} needs an ISO currency code`);
+			const plain = PLAIN_EQUIVALENT[value.code as QuoteUnitCode];
+			if (plain && value.currency === plain.currency) {
+				problems.push(`${coin}: unit ${value.code} from ${plain.currency} converts nothing; write ${plain.code}`);
+			}
 			if (wanted.includes("ratio") && !(Number.isInteger(value.ratio) && (value.ratio as number) > 0)) {
 				problems.push(`${coin}: unit ${value.code} needs a positive integer ratio`);
 			}
@@ -137,10 +141,27 @@ export function quoteTermsProblems(coin: string, unit: unknown, settlement: unkn
 	return problems;
 }
 
-/** A unit as a stable value for signatures and fingerprints: the code and its parameters, in a fixed order. */
+/**
+ * Codes that take a currency and mean the same as a code without one when that currency is the one they convert
+ * into: US dollars per share converted from a USD share price is US dollars per share. findCatalogConfigProblems
+ * fails such a unit; unitKey compares it as the plain code, so it can never set a contract apart (review of
+ * 2026-11-29: xyz:GOOGL written as usd-per-share-converted with USD lost its sameAs: xyz:SNDK).
+ */
+const PLAIN_EQUIVALENT: Partial<Record<QuoteUnitCode, { currency: string; code: QuoteUnitCode }>> = {
+	"usd-per-share-converted": { currency: "USD", code: "usd-per-share" },
+};
+
+/** A unit with the conversion that converts nothing written as its plain code. */
+export function normalizedUnit(unit: QuoteUnit): QuoteUnit {
+	const plain = PLAIN_EQUIVALENT[unit.code];
+	return plain && unit.currency === plain.currency ? { code: plain.code } : unit;
+}
+
+/** A unit as a stable value for signatures and fingerprints: the normalized code and its parameters, in a fixed order. */
 export function unitKey(unit: QuoteUnit | undefined): string | null {
 	if (!unit) return null;
-	return [unit.code, unit.currency ?? "", unit.ratio ?? ""].join("|");
+	const normalized = normalizedUnit(unit);
+	return [normalized.code, normalized.currency ?? "", normalized.ratio ?? ""].join("|");
 }
 
 export function settlementKey(settlement: Settlement | undefined): string | null {

@@ -54,11 +54,12 @@ test("the files under /markets/ are the market pages the registry generates from
 		.filter((page) => page.type === "market" || (page.type === "derived" && page.key.startsWith("markets")));
 	const built = FILES.filter((file) => /(?:^|\/)markets\/.*\.html$/.test(file)).sort();
 	assert.deepEqual(built, generated.map((page) => distFile(page.path)).sort());
-	const markets = marketFacts(siteCatalogInput(false).snapshot.dexes);
+	const { snapshot, migrations } = siteCatalogInput(false);
+	const markets = marketFacts(snapshot.dexes, migrations);
 	for (const page of generated) {
 		const document = parseHtml(readFileSync(join(DIST, distFile(page.path)), "utf8"));
 		const name = catalog.byKey.get(page.key)?.entry.name;
-		assert.deepEqual(allRuleProblems(document, { locale: page.locale, markets, name }), [], page.path);
+		assert.deepEqual(allRuleProblems(document, { locale: page.locale, markets, name, migrations }), [], page.path);
 	}
 });
 

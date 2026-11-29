@@ -32,15 +32,21 @@ const { group, marketLabel, deployerLabel, pageLabel, openLabel } = Astro.props;
 						<td class="py-2 pe-4">
 							<span class="text-fg">{row.name}</span>
 							<Ltr class="ms-2 font-mono text-xs text-fg-subtle">{row.coin}</Ltr>
-								{row.notShares && <span data-not-shares class="block text-xs text-fg-subtle">{row.notShares}</span>}
-								{row.notIpo && <span data-not-ipo class="block text-xs text-fg-subtle">{row.notIpo}</span>}
-								{row.unitParts && <span data-unit class="block text-xs text-fg-subtle"><MarketTextParts parts={row.unitParts} /></span>}
-								{row.settlementParts && <span data-settlement class="block text-xs text-fg-subtle"><MarketTextParts parts={row.settlementParts} /></span>}
+							{row.unitParts && <span data-unit class="block text-xs text-fg-subtle"><MarketTextParts parts={row.unitParts} /></span>}
+							{row.settlementParts && <span data-settlement class="block text-xs text-fg-subtle"><MarketTextParts parts={row.settlementParts} /></span>}
 						</td>
 						<td class="py-2 pe-4 text-fg-muted">
-								{row.deployer}
-								{row.notReviewed && <span data-not-reviewed class="block text-xs text-fg-subtle">{row.notReviewed}</span>}
-							</td>
+							{row.deployer}
+							{(row.notReviewed || row.notShares || row.notIpo) && (
+								<span data-row-statements class="block text-xs text-fg-subtle">
+									{row.notReviewed && <span data-not-reviewed>{row.notReviewed}</span>}
+									{row.notReviewed && row.notShares && " "}
+									{row.notShares && <span data-not-shares>{row.notShares}</span>}
+									{(row.notReviewed || row.notShares) && row.notIpo && " "}
+									{row.notIpo && <span data-not-ipo>{row.notIpo}</span>}
+								</span>
+							)}
+						</td>
 						<td class="py-2 text-end">
 							<a href={row.href} data-own-page={row.ownPage ? "" : undefined} class="underline underline-offset-2 hover:text-fg-muted">
 								{row.ownPage ? pageLabel : openLabel}

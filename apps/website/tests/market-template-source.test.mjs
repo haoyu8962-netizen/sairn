@@ -2,7 +2,9 @@
 // and routes write no text of their own, so no contract code, count or sentence can be written by hand — the existing
 // R10 test of copy-contract.test.mjs only looks for dex-prefixed codes, so a main-dex code such as BTC or a count such
 // as "999 markets" passed it. Every market route passes the page type to the header (pageType="markets"), so the
-// header's terminal link carries <locale>_markets once work package B's Nav uses it.
+// header's terminal link carries <locale>_markets once work package B's Nav uses it. Since the review of 2026-11-29
+// the check also reads the code: a number literal other than 0 and 1 ({999}, or `const count = 999` in the
+// frontmatter) and a deployer's full name in a string ({"EntropyIO"}) fail it, which the first version let through.
 
 import assert from "node:assert/strict";
 import { readdirSync, readFileSync } from "node:fs";
@@ -39,6 +41,11 @@ const COINS = [
 ].filter((coin) => coin.length >= 2);
 const COIN_WORD = new RegExp(`(?<![\\p{L}\\p{N}_-])(?:${COINS.map((coin) => coin.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")).join("|")})(?![\\p{L}\\p{N}_-])`, "u");
 const COUNT_WITH_WORD = /(?<![\w\-[.])\d+\s+\p{L}{3,}/u;
+/** Every deployer's full name in the snapshot, as a whole word. */
+const DEPLOYERS = [...new Set(MARKET_STRUCTURE.dexes.flatMap((dex) => (dex.fullName ? [dex.fullName] : [])))];
+const DEPLOYER_WORD = new RegExp(`(?<![\\p{L}\\p{N}_-])(?:${DEPLOYERS.map((name) => name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")).join("|")})(?![\\p{L}\\p{N}_-])`, "u");
+/** Structural numbers a template may use in its code (index > 0, length - 1). */
+const STRUCTURAL_NUMBERS = new Set(["0", "1"]);
 
 /** The markup after the frontmatter with comments, expressions and tags removed: the literal text a template writes. */
 function literalText(source) {
@@ -51,6 +58,61 @@ function literalText(source) {
 		else if (depth === 0) out += character;
 	}
 	return out.replace(/<[^>]*>/g, " ");
+}
+
+/**
+ * The template's code (frontmatter and the expressions in its markup) with comments and the contents of string
+ * literals blanked, but the expressions inside template literals kept: what a number literal can hide in.
+ */
+function codeWithoutStrings(source) {
+	let out = "";
+	const stack = [];
+	for (let index = 0; index < source.length; index += 1) {
+		const character = source[index];
+		const state = stack.at(-1);
+		if (state === "line") {
+			if (character === "\n") stack.pop();
+			out += character === "\n" ? "\n" : " ";
+		} else if (state === "block" || state === "html") {
+			const end = state === "block" ? "*/" : "-->";
+			if (source.startsWith(end, index)) {
+				stack.pop();
+				index += end.length - 1;
+			}
+			out += " ";
+		} else if (state === '"' || state === "'") {
+			if (character === "\\") index += 1;
+			else if (character === state) stack.pop();
+			out += " ";
+		} else if (state === "`") {
+			if (character === "\\") {
+				index += 1;
+				out += " ";
+			} else if (character === "`") {
+				stack.pop();
+				out += " ";
+			} else if (source.startsWith("${", index)) {
+				stack.push("${");
+				index += 1;
+				out += "  ";
+			} else out += " ";
+		} else {
+			if (state === "${" && character === "}") {
+				stack.pop();
+				out += " ";
+			} else if (source.startsWith("//", index) && source[index - 1] !== ":") stack.push("line");
+			else if (source.startsWith("/*", index)) stack.push("block");
+			else if (source.startsWith("<!--", index)) stack.push("html");
+			else if (character === '"' || character === "'" || character === "`") stack.push(character);
+			if (stack.at(-1) === state || character === "}") out += character;
+			else out += " ";
+		}
+	}
+	return out;
+}
+
+function numberLiterals(source) {
+	return [...codeWithoutStrings(source).matchAll(/(?<![\w$.])\d+(?:\.\d+)?(?![\w.])/g)].map((match) => match[0]).filter((number) => !STRUCTURAL_NUMBERS.has(number));
 }
 
 function stringLiterals(source) {
@@ -66,7 +128,10 @@ export function templateProblems({ file, text }) {
 		if (coin) problems.push(`${file}: the string "${value.slice(0, 60)}" names the market ${coin[0]}`);
 		const count = COUNT_WITH_WORD.exec(value);
 		if (count) problems.push(`${file}: the string "${value.slice(0, 60)}" writes a count, "${count[0]}"`);
+		const deployer = DEPLOYER_WORD.exec(value);
+		if (deployer) problems.push(`${file}: the string "${value.slice(0, 60)}" names the deployer ${deployer[0]}`);
 	}
+	for (const number of numberLiterals(text)) problems.push(`${file}: the code writes the number ${number}`);
 	return problems;
 }
 
@@ -88,6 +153,14 @@ test("the check fails on a main-dex code, a count or a sentence written by hand"
 	assert.match(mutate(directory, "</main>", "<p>999 markets</p></main>"), /writes text of its own: "999 markets"/);
 	assert.match(mutate(directory, "</main>", '<p>{"999 markets"}</p></main>'), /writes a count, "999 markets"/);
 	assert.match(mutate(page, "<MarketQa", "<p>{view.coin === 'SKHX' ? 'a' : 'b'}</p>\n\t<MarketQa"), /names the market SKHX/);
+	// Review of 2026-11-29: a number or a deployer's name in an expression passed the first version.
+	assert.match(mutate(directory, "</main>", "<p>{999}</p></main>"), /writes the number 999/);
+	assert.match(mutate(directory, "</main>", "<p>{`${999}`}</p></main>"), /writes the number 999/);
+	assert.match(mutate(page, "const { locale } = view;", "const { locale } = view;\nconst count = 999;"), /writes the number 999/);
+	assert.match(mutate(page, "<MarketQa", '<p>{"EntropyIO"}</p>\n\t<MarketQa'), /names the deployer EntropyIO/);
+	assert.match(mutate(page, "<MarketQa", "<p>{`Run by ${'Markets By Kinetiq'}`}</p>\n\t<MarketQa"), /names the deployer Markets By Kinetiq/);
+	assert.ok(DEPLOYERS.includes("EntropyIO") && DEPLOYERS.includes("XYZ"), DEPLOYERS.join(", "));
+	assert.deepEqual(numberLiterals("<p class=\"mt-6 min-w-[32rem]\">{index > 0 && crumbs.length - 1}</p><!-- 999 -->\n// 42"), []);
 	assert.deepEqual(templateProblems(page), []);
 });
 

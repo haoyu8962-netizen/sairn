@@ -100,7 +100,7 @@
 	"directory.rowSettlement": "예정 결제일: {date}",
 	"unit.usd-per-share": "주당 미국 달러",
 	"unit.usd-per-ads": "ADS당 미국 달러, 1 ADS는 {ratio}주에 해당",
-	"unit.usd-per-share-converted": "주당 미국 달러, {currency} 주가를 당시 USD/{currency} 환율로 환산",
+	"unit.usd-per-share-converted": "주당 미국 달러, {currency} 주가를 당시 {pair} 환율로 환산",
 	"unit.index-points": "{currency} 기준 지수 포인트, 환율 환산 없음",
 	"unit.usd-per-troy-ounce": "트로이온스당 미국 달러",
 	"unit.usd-per-barrel": "배럴당 미국 달러",
@@ -109,7 +109,8 @@
 	"unit.usd-per-euro": "유로당 미국 달러",
 	"unit.jpy-per-usd": "미국 달러당 일본 엔",
 	"settlement.index-pnl-cash-usdc": "지수 포인트 손익은 USDC로 현금 결제",
-	"terms.preIpoValuation": "가격 1미국 달러는 회사 내재 가치평가 {valuation}미국 달러에 해당",
+	"terms.preIpoValuation": "가격 {price}미국 달러는 회사 내재 가치평가 {valuation}미국 달러에 해당",
+	"terms.usdAmount": "{amount}",
 	"terms.perShare": "회사 주당 가격으로 호가",
 	"terms.preIpoSettlement": "회사가 {date}까지 상장하지 않으면 계약은 현금으로 결제됩니다",
 	"terms.preIpoSettlementEarly": "회사가 {date}까지 상장하지 않으면 계약은 현금으로 결제됩니다. 배포자는 공지로 더 일찍 결제할 수 있습니다"

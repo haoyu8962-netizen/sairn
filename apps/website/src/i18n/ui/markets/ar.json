@@ -100,7 +100,7 @@
 	"directory.rowSettlement": "التسوية المقررة: {date}",
 	"unit.usd-per-share": "دولار أمريكي للسهم",
 	"unit.usd-per-ads": "دولار أمريكي لكل ADS؛ تمثل ADS واحدة {ratio} أسهم",
-	"unit.usd-per-share-converted": "دولار أمريكي للسهم، محوّل من سعر السهم بعملة {currency} بسعر USD/{currency} السائد",
+	"unit.usd-per-share-converted": "دولار أمريكي للسهم، محوّل من سعر السهم بعملة {currency} بسعر {pair} السائد",
 	"unit.index-points": "نقاط المؤشر بعملة {currency}، دون تحويل عملات",
 	"unit.usd-per-troy-ounce": "دولار أمريكي للأونصة التروي",
 	"unit.usd-per-barrel": "دولار أمريكي للبرميل",
@@ -109,7 +109,8 @@
 	"unit.usd-per-euro": "دولار أمريكي لليورو",
 	"unit.jpy-per-usd": "ين ياباني للدولار الأمريكي",
 	"settlement.index-pnl-cash-usdc": "يُسوّى الربح والخسارة بنقاط المؤشر نقدًا بعملة USDC",
-	"terms.preIpoValuation": "سعر 1 دولار أمريكي يمثل {valuation} دولار أمريكي من التقييم الضمني للشركة",
+	"terms.preIpoValuation": "سعر {price} دولار أمريكي يمثل {valuation} دولار أمريكي من التقييم الضمني للشركة",
+	"terms.usdAmount": "{amount}",
 	"terms.perShare": "يُسعَّر لكل سهم من أسهم الشركة",
 	"terms.preIpoSettlement": "إذا لم تُدرج الشركة بحلول {date}، يُسوّى العقد نقدًا",
 	"terms.preIpoSettlementEarly": "إذا لم تُدرج الشركة بحلول {date}، يُسوّى العقد نقدًا؛ ويجوز للناشر تسويته مبكرًا بإشعار"

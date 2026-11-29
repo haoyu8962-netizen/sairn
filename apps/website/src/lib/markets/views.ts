@@ -22,9 +22,10 @@ import {
 import { categoryLabel, marketsParts, marketsText, type TextPart } from "./dictionary.ts";
 import type { MarketClass } from "./intents.ts";
 import { FEE_EXAMPLE_NOTIONAL_USD, formatFactor, formatRatePercent, formatUsd } from "./fee-example.ts";
-import { MAIN_DEX } from "./rules.ts";
+import { dexOfCoin, MAIN_DEX } from "./rules.ts";
 import { breadcrumbList, collectionPage, itemList, webPage } from "./structured-data.ts";
-import type { PreIpoMarketTerms, QuoteUnit, Settlement } from "./terms.ts";
+import { marketClassOf } from "./catalog.ts";
+import { normalizedUnit, type PreIpoMarketTerms, type QuoteUnit, type Settlement } from "./terms.ts";
 
 export type CommonText = (key: string, params?: Readonly<Record<string, string>>) => string;
 
@@ -45,6 +46,8 @@ export interface Crumb {
 export interface FeeColumnView {
 	labelParts: TextPart[];
 	total?: boolean;
+	/** A multiplier column (growth mode, deployer factor): its cells read ×N and are marked data-fee-factor (R5). */
+	factor?: boolean;
 }
 
 /** One row of the fee table: taker or maker, with one cell per column. */
@@ -147,17 +150,36 @@ export function formatDay(locale: LocaleCode, isoDate: string): string {
 	);
 }
 
-/** A valuation in words, without the currency the sentence names: 1000000000 → "1 billion" in English. */
-function formatValuation(locale: LocaleCode, usd: string): string {
-	return new Intl.NumberFormat(getLocale(locale).lang, { notation: "compact", compactDisplay: "long", numberingSystem: "latn" }).format(
-		Number(usd),
-	);
+/**
+ * A configured amount as it is configured, every digit kept, grouped the locale's way with Latin digits:
+ * 1234567890 → "1,234,567,890" in English. Formatted from the decimal string, so no digit is rounded away (the
+ * compact "1.2 billion" of the first version dropped them, review of 2026-11-29).
+ */
+export function formatConfiguredAmount(locale: LocaleCode, amount: string): string {
+	if (!/^\d+(?:\.\d+)?$/.test(amount)) throw new Error(`amount ${amount} is not a decimal number`);
+	const digits = amount.replace(".", "").replace(/^0+(?=\d)/, "").length;
+	if (digits > 21) throw new Error(`amount ${amount} has more digits than a number format keeps`);
+	return new Intl.NumberFormat(getLocale(locale).lang, {
+		numberingSystem: "latn",
+		maximumFractionDigits: 20,
+		roundingMode: "trunc",
+	}).format(amount as unknown as number);
+}
+
+/** A US dollar amount in a locale (`terms.usdAmount`): "US$1" in English, the whole of it isolated left to right. */
+function usdAmount(locale: LocaleCode, amount: string): string {
+	return marketsText(locale, "terms.usdAmount", { amount: formatConfiguredAmount(locale, amount) });
 }
 
 /** The sentence of a registry unit code (src/lib/markets/terms.ts) in a locale. */
-export function unitParts(locale: LocaleCode, unit: QuoteUnit): TextPart[] {
+export function unitParts(locale: LocaleCode, given: QuoteUnit): TextPart[] {
+	const unit = normalizedUnit(given);
 	const params: Record<string, string> = {};
-	if (unit.currency !== undefined) params.currency = unit.currency;
+	if (unit.currency !== undefined) {
+		params.currency = unit.currency;
+		// The currency pair as one parameter, so the whole of "USD/KRW" sits in one left-to-right isolate.
+		params.pair = `USD/${unit.currency}`;
+	}
 	if (unit.ratio !== undefined) params.ratio = String(unit.ratio);
 	return marketsParts(locale, `unit.${unit.code}`, params);
 }
@@ -169,7 +191,10 @@ export function settlementParts(locale: LocaleCode, settlement: Settlement): Tex
 /** A Pre-IPO unit from deployers.ts: the implied-valuation unit, or the per-share quote. */
 export function preIpoUnitParts(locale: LocaleCode, terms: PreIpoMarketTerms): TextPart[] | null {
 	if (terms.valuationPerPriceUsd !== null) {
-		return marketsParts(locale, "terms.preIpoValuation", { valuation: formatValuation(locale, terms.valuationPerPriceUsd) });
+		return marketsParts(locale, "terms.preIpoValuation", {
+			price: usdAmount(locale, "1"),
+			valuation: usdAmount(locale, terms.valuationPerPriceUsd),
+		});
 	}
 	return terms.quotedPerShare ? marketsParts(locale, "terms.perShare") : null;
 }
@@ -213,7 +238,7 @@ export function marketPageView(context: ViewContext, coin: string): MarketPageVi
 	const fee = market.feeExample;
 	const amount = formatUsd(FEE_EXAMPLE_NOTIONAL_USD, 0);
 	// One row per side (taker, maker), one column per item of the fee.
-	const items: { labelParts: TextPart[]; cell: (row: (typeof fee.rows)[number]) => string; total?: boolean }[] = [
+	const items: { labelParts: TextPart[]; cell: (row: (typeof fee.rows)[number]) => string; total?: boolean; factor?: boolean }[] = [
 		{ labelParts: marketsParts(locale, "fees.baseRate"), cell: (row) => formatRatePercent(row.baseRate) },
 	];
 	if (fee.hip3) {
@@ -221,6 +246,7 @@ export function marketPageView(context: ViewContext, coin: string): MarketPageVi
 			{
 				labelParts: marketsParts(locale, fee.growthMode ? "fees.growthModeOn" : "fees.growthModeOff"),
 				cell: (row) => formatFactor(row.growthModeFactor),
+				factor: true,
 			},
 			{
 				labelParts:
@@ -228,6 +254,7 @@ export function marketPageView(context: ViewContext, coin: string): MarketPageVi
 						? marketsParts(locale, "fees.deployerFactorNone")
 						: marketsParts(locale, "fees.deployerFactor", { scale: fee.deployerFeeScale }),
 				cell: (row) => formatFactor(row.deployerFactor),
+				factor: true,
 			},
 		);
 	}
@@ -240,7 +267,11 @@ export function marketPageView(context: ViewContext, coin: string): MarketPageVi
 		},
 		{ labelParts: marketsParts(locale, "fees.total"), cell: (row) => formatUsd(row.totalFee), total: true },
 	);
-	const feeColumns: FeeColumnView[] = items.map((item) => ({ labelParts: item.labelParts, ...(item.total ? { total: true } : {}) }));
+	const feeColumns: FeeColumnView[] = items.map((item) => ({
+		labelParts: item.labelParts,
+		...(item.total ? { total: true } : {}),
+		...(item.factor ? { factor: true } : {}),
+	}));
 	const feeRows: FeeRowView[] = fee.rows.map((row) => ({
 		side: row.side,
 		label: marketsText(locale, row.side === "taker" ? "fees.taker" : "fees.maker"),
@@ -676,6 +707,21 @@ export function comparisonView(context: ViewContext): ComparisonView {
 	};
 }
 
+/** One contract a migration notice names, with the statements its class requires (R1, R2). */
+export interface NoticeContractView {
+	role: "old" | "new";
+	coin: string;
+	label: string;
+	/** The new contract's link to its page; the old contract has none. */
+	link: { href: string; parts: TextPart[] } | null;
+	deployerLabel: string;
+	/** The deployer's full name; notReviewed names it too and is what the page shows. */
+	deployer: string | null;
+	notReviewed: string | null;
+	notShares: string | null;
+	notIpo: string | null;
+}
+
 export interface NoticeView {
 	locale: LocaleCode;
 	path: string;
@@ -683,9 +729,8 @@ export interface NoticeView {
 	coin: string;
 	title: string;
 	textParts: TextPart[];
-	/** R1: the deployer's full name is in textParts; this is the not-reviewed statement next to it. */
-	notReviewed: string | null;
-	target: { href: string; parts: TextPart[] };
+	/** The new contract (its link first, after "The market page of the new contract:"), then the old one, each with its deployer's statement and its class's statements. */
+	contracts: NoticeContractView[];
 }
 
 export function noticeView(context: ViewContext, oldKey: string, targetKey: string): NoticeView {
@@ -694,20 +739,37 @@ export function noticeView(context: ViewContext, oldKey: string, targetKey: stri
 	const target = catalog.byKey.get(targetKey);
 	if (!old || !target) throw new Error(`notice ${oldKey} → ${targetKey}: both contracts must be registered`);
 	const migration = catalog.migrationOf(old.entry.coin);
-	const deployer = old.deployer;
-	const params = { oldCoin: old.entry.coin, newCoin: target.entry.coin, date: migration ? formatDay(locale, migration.on) : "" };
+	if (!migration) throw new Error(`notice ${oldKey}: ${old.entry.coin} has no migration`);
+	const params = { oldCoin: old.entry.coin, newCoin: target.entry.coin, date: formatDay(locale, migration.on) };
+	// The old contract has usually left the snapshot: its class comes from the category the migration records.
+	const oldClass = old.marketClass ?? marketClassOf(dexOfCoin(old.entry.coin), migration.fromCategory);
+	const contract = (market: CatalogMarket, role: "old" | "new", marketClass: MarketClass | null): NoticeContractView => {
+		const company = marketClass === "stocks" || marketClass === "preipo";
+		return {
+			role,
+			coin: market.entry.coin,
+			label: marketsText(locale, "facts.contract"),
+			link:
+				role === "new"
+					? { href: localePath(locale, `/${market.key}/`), parts: marketsParts(locale, "notice.link", { name: marketName(market, locale), coin: market.entry.coin }) }
+					: null,
+			deployerLabel: marketsText(locale, "facts.deployer"),
+			deployer: market.deployer?.fullName ?? null,
+			notReviewed: market.deployer
+				? marketsText(locale, "deployer.notReviewed", { deployer: market.deployer.fullName, brand: BRAND_NAME })
+				: null,
+			notShares: company ? marketsText(locale, "directory.rowNotShares") : null,
+			notIpo: marketClass === "preipo" ? marketsText(locale, "directory.rowNotIpo") : null,
+		};
+	};
 	return {
 		locale,
 		path: localePath(locale, `/${old.key}/`),
 		coin: old.entry.coin,
 		title: marketsText(locale, "notice.title"),
-		textParts: deployer
-			? marketsParts(locale, "notice.text", { ...params, deployer: deployer.fullName })
+		textParts: old.deployer
+			? marketsParts(locale, "notice.text", { ...params, deployer: old.deployer.fullName })
 			: marketsParts(locale, "notice.textCore", params),
-		notReviewed: deployer ? marketsText(locale, "deployer.notReviewed", { deployer: deployer.fullName, brand: BRAND_NAME }) : null,
-		target: {
-			href: localePath(locale, `/${target.key}/`),
-			parts: marketsParts(locale, "notice.link", { name: marketName(target, locale), coin: target.entry.coin }),
-		},
+		contracts: [contract(target, "new", target.marketClass), contract(old, "old", oldClass)],
 	};
 }

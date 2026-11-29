@@ -1,15 +1,20 @@
 // Checks of the website copy rules on built market pages (work package D; rule numbers of docs/website-plan.md §9):
 // R1 the deployer's full name and the not-reviewed statement on every HIP-3 row, group, category card, market page
-// block and migration notice; R2 not shares on every company contract's row, overview, what-it-is and fact block, and
-// for Pre-IPO not an IPO allocation, cash-settled; R4 a 24/7 claim with the closed-market pricing note in its block;
-// R5 no leverage multiple or cross margin; R6 every link into the terminal inside the page-level [data-cta-group] that
-// carries the risk sentence. Each check returns a list of problems, so the tests can show that a mutated page fails it.
+// block and on each contract a migration notice names; R2 not shares on every company contract's row, overview,
+// what-it-is and fact block and on a notice's company contract, and for Pre-IPO not an IPO allocation, cash-settled;
+// R4 a 24/7 claim, however worded, with the closed-market pricing note in its block; R5 no leverage multiple, however
+// written (fee multipliers only in their marked cells), no cross margin; R6 every link into the terminal inside the
+// page-level [data-cta-group] that carries the risk sentence. Each check returns a list of problems, so the tests
+// can show that a mutated page fails it.
 //
-// The sentences the checks look for are written here, not read from the `markets` dictionaries: a dictionary that
-// loses half a sentence changes the page and would change the expectation with it. A locale the market pages render
-// in needs its sentences here first (sentencesFor throws). The risk sentence is work package B's (`common`): English is
+// The sentences the checks look for are written here for all ten locales, copied from the `markets` dictionaries
+// of 2026-11-29, not read from them: a dictionary that loses half a sentence changes the page and would change the
+// expectation with it. When a reviewed translation replaces a sentence, this file changes with it (on purpose:
+// tests/market-catalog.test.mjs compares the two and names the sentence that differs). A locale without sentences
+// here is reported as a problem of the page, not thrown. The risk sentence is work package B's (`common`): English is
 // written here, the other locales come from B's dictionary until F's per-locale checks join after the merge. Which
-// markets are HIP-3, which deployer runs them and which are company contracts comes from the snapshot the test passes.
+// markets are HIP-3, which deployer runs them, which are company contracts and which contracts a notice names comes
+// from the snapshot and the migrations the test passes.
 
 import { readFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
@@ -33,6 +38,28 @@ export const RULE_SENTENCES = {
 		closedPricing: "While the reference market is closed, the price comes from the deployer, not from the reference exchange.",
 		risk: "Perpetuals use leverage; you can lose all of your margin.",
 	},
+	"zh-Hans": {
+		notReviewedTail: `${BRAND_NAME} 只是交易界面，不审核这些市场。`,
+		rowNotReviewed: `${BRAND_NAME} 不审核这个市场。`,
+		overviewNotShares: "它跟踪一个参考价格；它不是股份，不给你公司的所有权、分红权或投票权。",
+		notShares: "它不是股份，不给你公司的所有权、分红权或投票权。",
+		rowNotShares: "不是股份，不给所有权。",
+		notIpo: "它不是 IPO 配售，以现金结算。",
+		rowNotIpo: "不是 IPO 配售，现金结算。",
+		closedPricing: "参考市场休市期间，价格来自部署方，而不是参考交易所。",
+		risk: null,
+	},
+	"zh-Hant": {
+		notReviewedTail: `${BRAND_NAME} 只是交易介面，不審核這些市場。`,
+		rowNotReviewed: `${BRAND_NAME} 不審核這個市場。`,
+		overviewNotShares: "它追蹤一個參考價格；它不是股份，不給你公司的所有權、股利或投票權。",
+		notShares: "它不是股份，不給你公司的所有權、股利或投票權。",
+		rowNotShares: "不是股份，不給所有權。",
+		notIpo: "它不是 IPO 配售，以現金結算。",
+		rowNotIpo: "不是 IPO 配售，現金結算。",
+		closedPricing: "參考市場休市期間，價格來自部署方，而不是參考交易所。",
+		risk: null,
+	},
 	ja: {
 		notReviewedTail: `${BRAND_NAME} はインターフェースであり、これらのマーケットを審査しません。`,
 		rowNotReviewed: `${BRAND_NAME} はこのマーケットを審査しません。`,
@@ -42,6 +69,72 @@ export const RULE_SENTENCES = {
 		notIpo: "IPO の割当ではなく、現金で決済されます。",
 		rowNotIpo: "IPO の割当ではなく、現金決済です。",
 		closedPricing: "参照市場の休場中、価格は参照取引所ではなくデプロイヤーから来ます。",
+		risk: null,
+	},
+	es: {
+		notReviewedTail: `${BRAND_NAME} es la interfaz y no revisa estos mercados.`,
+		rowNotReviewed: `${BRAND_NAME} no revisa este mercado.`,
+		overviewNotShares: "Sigue un precio de referencia; no es una acción y no da propiedad, dividendos ni derechos de voto en la empresa.",
+		notShares: "No es una acción y no da propiedad, dividendos ni derechos de voto en la empresa.",
+		rowNotShares: "No es una acción; no da propiedad.",
+		notIpo: "No es una asignación de una OPV y se liquida en efectivo.",
+		rowNotIpo: "No es una asignación de una OPV; se liquida en efectivo.",
+		closedPricing: "Mientras el mercado de referencia está cerrado, el precio viene del desplegador, no de la bolsa de referencia.",
+		risk: null,
+	},
+	fr: {
+		notReviewedTail: `${BRAND_NAME} est l'interface et n'examine pas ces marchés.`,
+		rowNotReviewed: `${BRAND_NAME} n'examine pas ce marché.`,
+		overviewNotShares: "Il suit un prix de référence ; ce n'est pas une action et il ne donne ni propriété, ni dividende, ni droit de vote dans la société.",
+		notShares: "Ce n'est pas une action et il ne donne ni propriété, ni dividende, ni droit de vote dans la société.",
+		rowNotShares: "Pas une action ; ne donne aucune propriété.",
+		notIpo: "Ce n'est pas une allocation d'introduction en bourse, et il est réglé en espèces.",
+		rowNotIpo: "Pas une allocation d'introduction en bourse ; réglé en espèces.",
+		closedPricing: "Pendant la fermeture du marché de référence, le prix vient du déployeur et non de la bourse de référence.",
+		risk: null,
+	},
+	hi: {
+		notReviewedTail: `${BRAND_NAME} केवल इंटरफ़ेस है और इन मार्केट की समीक्षा नहीं करता।`,
+		rowNotReviewed: `${BRAND_NAME} इस मार्केट की समीक्षा नहीं करता।`,
+		overviewNotShares: "यह एक संदर्भ मूल्य को ट्रैक करता है; यह शेयर नहीं है और कंपनी में कोई स्वामित्व, लाभांश या मतदान अधिकार नहीं देता।",
+		notShares: "यह शेयर नहीं है और कंपनी में कोई स्वामित्व, लाभांश या मतदान अधिकार नहीं देता।",
+		rowNotShares: "शेयर नहीं; कोई स्वामित्व नहीं देता।",
+		notIpo: "यह IPO आवंटन नहीं है, और इसका निपटान नकद में होता है।",
+		rowNotIpo: "IPO आवंटन नहीं; नकद निपटान।",
+		closedPricing: "जब संदर्भ बाज़ार बंद होता है, तब मूल्य डिप्लॉयर से आता है, संदर्भ एक्सचेंज से नहीं।",
+		risk: null,
+	},
+	ar: {
+		notReviewedTail: `${BRAND_NAME} هو الواجهة ولا يراجع هذه الأسواق.`,
+		rowNotReviewed: `${BRAND_NAME} لا يراجع هذا السوق.`,
+		overviewNotShares: "يتتبع سعرًا مرجعيًا؛ وهو ليس سهمًا ولا يمنح ملكية ولا أرباحًا ولا حق تصويت في الشركة.",
+		notShares: "ليس سهمًا ولا يمنح ملكية ولا أرباحًا ولا حق تصويت في الشركة.",
+		rowNotShares: "ليس سهمًا؛ لا يمنح ملكية.",
+		notIpo: "ليس تخصيصًا في طرح عام أولي، ويُسوّى نقدًا.",
+		rowNotIpo: "ليس تخصيصًا في طرح عام أولي؛ يُسوّى نقدًا.",
+		closedPricing: "أثناء إغلاق السوق المرجعي يأتي السعر من الناشر، لا من البورصة المرجعية.",
+		risk: null,
+	},
+	ko: {
+		notReviewedTail: `${BRAND_NAME}은(는) 인터페이스일 뿐이며 이 마켓들을 심사하지 않습니다.`,
+		rowNotReviewed: `${BRAND_NAME}은(는) 이 마켓을 심사하지 않습니다.`,
+		overviewNotShares: "참조 가격을 따르는 계약이며, 주식이 아니고 회사의 소유권, 배당, 의결권을 주지 않습니다.",
+		notShares: "주식이 아니며 회사의 소유권, 배당, 의결권을 주지 않습니다.",
+		rowNotShares: "주식이 아니며 소유권을 주지 않습니다.",
+		notIpo: "IPO 배정이 아니며 현금으로 결제됩니다.",
+		rowNotIpo: "IPO 배정이 아니며 현금 결제됩니다.",
+		closedPricing: "참조 시장이 휴장하는 동안 가격은 참조 거래소가 아니라 배포자에게서 나옵니다.",
+		risk: null,
+	},
+	de: {
+		notReviewedTail: `${BRAND_NAME} ist die Oberfläche und prüft diese Märkte nicht.`,
+		rowNotReviewed: `${BRAND_NAME} prüft diesen Markt nicht.`,
+		overviewNotShares: "Es folgt einem Referenzpreis; es ist keine Aktie und gibt kein Eigentum, keine Dividende und kein Stimmrecht an dem Unternehmen.",
+		notShares: "Es ist keine Aktie und gibt kein Eigentum, keine Dividende und kein Stimmrecht an dem Unternehmen.",
+		rowNotShares: "Keine Aktie; gibt kein Eigentum.",
+		notIpo: "Es ist keine Zuteilung aus einem Börsengang und wird in bar abgerechnet.",
+		rowNotIpo: "Keine Zuteilung aus einem Börsengang; Barabrechnung.",
+		closedPricing: "Solange der Referenzmarkt geschlossen ist, kommt der Preis vom Bereitsteller, nicht von der Referenzbörse.",
 		risk: null,
 	},
 };
@@ -58,35 +151,77 @@ function commonRisk(locale) {
 	throw new Error("no risk sentence in the common dictionary");
 }
 
+/** The expected sentences of a locale, or null when this file has none for it. */
 export function sentencesFor(locale) {
 	const sentences = RULE_SENTENCES[locale];
-	if (!sentences) throw new Error(`markets-html-rules.mjs has no expected sentences for ${locale}; add them before rendering it`);
+	if (!sentences) return null;
 	return { ...sentences, risk: sentences.risk ?? commonRisk(locale) };
+}
+
+/** The problem a check reports for a page in a locale this file has no sentences for. */
+export function missingSentencesProblem(locale) {
+	return `markets-html-rules.mjs has no expected sentences for ${locale}; add them (copied from the markets dictionary) before rendering it`;
+}
+
+function factsOf(dex, deployer, category) {
+	const hip3 = dex !== "";
+	return {
+		dex,
+		deployer: hip3 ? deployer : null,
+		category,
+		company: hip3 && (category === "stocks" || category === "preipo"),
+		preIpo: hip3 && category === "preipo",
+		listed: true,
+	};
 }
 
 /**
  * What the checks need to know about each listed market, from the snapshot: its dex, its deployer's full name (null
- * on the main dex) and whether it is a company contract (stocks, preipo) or a Pre-IPO one.
+ * on the main dex) and whether it is a company contract (stocks, preipo) or a Pre-IPO one. The old contract of a
+ * migration that has left the snapshot is added with the category the migration records and its dex's deployer
+ * (`listed: false`), so the notice's statements can be checked.
  */
-export function marketFacts(snapshotDexes) {
+export function marketFacts(snapshotDexes, migrations = []) {
 	const markets = new Map();
 	for (const dex of snapshotDexes) {
-		for (const market of dex.markets) {
-			const hip3 = dex.dex !== "";
-			markets.set(market.coin, {
-				dex: dex.dex,
-				deployer: hip3 ? dex.fullName : null,
-				category: market.category,
-				company: hip3 && (market.category === "stocks" || market.category === "preipo"),
-				preIpo: hip3 && market.category === "preipo",
-			});
-		}
+		for (const market of dex.markets) markets.set(market.coin, factsOf(dex.dex, dex.fullName, market.category));
+	}
+	for (const migration of migrations) {
+		if (markets.has(migration.from)) continue;
+		const dex = migration.from.includes(":") ? migration.from.slice(0, migration.from.indexOf(":")) : "";
+		const deployer = snapshotDexes.find((entry) => entry.dex === dex)?.fullName ?? null;
+		markets.set(migration.from, { ...factsOf(dex, deployer, migration.fromCategory ?? null), listed: false });
 	}
 	return markets;
 }
 
-const AROUND_THE_CLOCK = /24\s?\/\s?7|around the clock/i;
-const LEVERAGE_MULTIPLE = /(?<![\w.×])\d+(?:[.,]\d+)?\s?[x×](?![\w.])/i;
+// A claim of trading at any hour, in English and in the forms the other locales would use (review of 2026-11-29:
+// "24 hours a day, seven days a week" and "round-the-clock" passed the first version).
+const AROUND_THE_CLOCK = new RegExp(
+	[
+		String.raw`\b24\s?[/×x*-]\s?7\b`,
+		String.raw`\b7\s?[/×x*-]\s?24\b`,
+		String.raw`\b(?:24|twenty-four)\s+hours?\s+(?:a|per|each)\s+day\b`,
+		String.raw`\b(?:7|seven)\s+days\s+(?:a|per|each)\s+week\b`,
+		String.raw`\b(?:a)?round[\s-]+the[\s-]+clock\b`,
+		String.raw`\bnon-?stop\b`,
+		String.raw`\bnever\s+(?:closes?|sleeps|stops)\b`,
+		String.raw`\balways\s+open\b`,
+		String.raw`\bat\s+any\s+(?:hour|time\s+of\s+(?:the\s+)?day)\b`,
+		// zh, ja, ko, de, fr, es, hi, ar.
+		"全天候|全年无休|全年無休|24\\s?小[时時]\\s?(?:不间断|不間斷|全天)|24\\s?時間\\s?365\\s?日|年中無休|연중무휴|24\\s?시간\\s?365\\s?일",
+		"rund um die Uhr|24 heures sur 24|jour et nuit|las 24 horas|चौबीसों घंटे|على مدار الساعة",
+	].join("|"),
+	"iu",
+);
+// A leverage multiple: 20x, 20×, ×20, x20. Fee multipliers (×1.5 of growth mode, ×2 of a deployer scale) are only
+// allowed as the whole text of an isolate inside a cell marked data-fee-factor (review of 2026-11-29: "×20 leverage"
+// in the fee section passed the first version).
+const LEVERAGE_MULTIPLE = /(?<![\p{L}\p{N}_.×])\d+(?:[.,]\d+)?\s?[x×](?![\p{L}\p{N}_.])/iu;
+const LEVERAGE_PREFIX = /(?<![\p{L}\p{N}_.:/-])[x×]\s?\d+(?:[.,]\d+)?(?![\p{L}\p{N}_])/iu;
+const FEE_FACTOR = /^×\d+(?:\.\d+)?$/;
+/** Elements whose text a reader sees apart from the text around them; inline markup (2<b>0</b>x) is not. */
+const SEPARATED = new Set(["article", "br", "dd", "div", "dl", "dt", "h1", "h2", "h3", "h4", "li", "main", "ol", "p", "section", "table", "td", "th", "tr", "ul"]);
 const LEVERAGE_TIMES = /\b\d+(?:[.,]\d+)?\s?(?:-\s?)?(?:times|fold)\b/i;
 const LEVERAGE_WORDS = /\b(?:full|max|maximum) leverage\b|\bleverage multiplier\b|\bleverage of \d/i;
 const CROSS_MARGIN = /cross[\s-]?margin|\b(?:same|shared) margin\b/i;
@@ -119,11 +254,36 @@ function coinOfRow(row) {
 	return row.attrs["data-market-coin"] ?? "";
 }
 
+/**
+ * The contracts a migration notice must describe, old and new, from the migration of the notice's coin, each with
+ * its block ([data-notice-contract]); a missing migration or block is a problem.
+ */
+function noticeContracts(body, migrations, problems) {
+	const coin = body.attrs["data-market-coin"];
+	const migration = coin ? migrations.find((entry) => entry.from === coin) : null;
+	if (!migration) {
+		problems.push(`the migration notice of ${coin ?? "(no data-market-coin)"} has no migration in the configuration the check was given`);
+		return [];
+	}
+	const contracts = [];
+	for (const [role, contract] of [
+		["old", migration.from],
+		["new", migration.to],
+	]) {
+		const block = findAll(body, (element) => element.attrs["data-notice-contract"] === contract)[0];
+		if (!block) problems.push(`the migration notice has no block for the ${role} contract ${contract}`);
+		else contracts.push({ coin: contract, block, where: `the migration notice's block of ${contract}` });
+	}
+	return contracts;
+}
+
 /** R1 everywhere a HIP-3 market, group, card or notice appears. */
-export function deployerProblems(document, { locale, markets }) {
+export function deployerProblems(document, { locale, markets, migrations = [] }) {
 	const body = main(document);
 	if (!body) return ["no <main>"];
-	const { notReviewedTail, rowNotReviewed } = sentencesFor(locale);
+	const sentences = sentencesFor(locale);
+	if (!sentences) return [missingSentencesProblem(locale)];
+	const { notReviewedTail, rowNotReviewed } = sentences;
 	const problems = [];
 	const names = [...new Set([...markets.values()].flatMap((market) => (market.deployer ? [market.deployer] : [])))];
 	const needs = (element, name, sentence, where) => {
@@ -166,31 +326,36 @@ export function deployerProblems(document, { locale, markets }) {
 		];
 		for (const name of deployers) needs(card, name, notReviewedTail, `the category card ${slug}`);
 	}
-	// A HIP-3 market page: the first paragraph's block and the fact table's block; a notice of a HIP-3 contract.
-	if (hasAttr("data-market-page")(body) || hasAttr("data-migration-notice")(body)) {
+	// A HIP-3 market page: the first paragraph's block and the fact table's block.
+	if (hasAttr("data-market-page")(body)) {
 		const coin = body.attrs["data-market-coin"];
 		const market = coin ? markets.get(coin) : null;
 		if (!coin) problems.push("R1: the page does not say which market it is (data-market-coin)");
-		else if (!market && hasAttr("data-market-page")(body)) problems.push(`R1: ${coin} is not a listed market`);
-		else if (market?.deployer && hasAttr("data-market-page")(body)) {
+		else if (!market?.listed) problems.push(`R1: ${coin} is not a listed market`);
+		else if (market.deployer) {
 			needs(byId(body, "overview"), market.deployer, notReviewedTail, "the overview");
 			needs(byId(body, "facts"), market.deployer, notReviewedTail, "the fact table");
-		} else if (hasAttr("data-migration-notice")(body)) {
-			// The old contract has usually left the snapshot: its deployer is the one of its dex.
-			const dex = coin.includes(":") ? coin.slice(0, coin.indexOf(":")) : "";
-			const deployer = [...markets.values()].find((entry) => entry.dex === dex && entry.deployer)?.deployer;
-			if (dex && !deployer) problems.push(`R1: the dex of ${coin} is not in the snapshot`);
-			if (deployer) needs(body, deployer, notReviewedTail, "the migration notice");
+		}
+	}
+	// A migration notice: the block of each contract it names, old and new, names that contract's deployer with
+	// the statement (the review of 2026-11-29 found xyz:TSM → io:OAI naming XYZ only).
+	if (hasAttr("data-migration-notice")(body)) {
+		for (const { coin, block, where } of noticeContracts(body, migrations, problems)) {
+			const market = markets.get(coin);
+			if (!market) problems.push(`R1: ${coin} of the migration notice is neither listed nor a migration's old contract`);
+			else if (market.dex && !market.deployer) problems.push(`R1: the dex of ${coin} is not in the snapshot`);
+			else if (market.deployer) needs(block, market.deployer, notReviewedTail, where);
 		}
 	}
 	return problems;
 }
 
 /** R2 on every company contract's row and market page, and the Pre-IPO additions. */
-export function sharesProblems(document, { locale, markets, name }) {
+export function sharesProblems(document, { locale, markets, name, migrations = [] }) {
 	const body = main(document);
 	if (!body) return ["no <main>"];
 	const sentences = sentencesFor(locale);
+	if (!sentences) return [missingSentencesProblem(locale)];
 	const problems = [];
 	const needs = (element, sentence, where) => {
 		if (!element || !normalizedText(element).includes(sentence)) problems.push(`R2: ${where} does not say "${sentence}"`);
@@ -199,6 +364,14 @@ export function sharesProblems(document, { locale, markets, name }) {
 		const market = markets.get(coinOfRow(row));
 		if (market?.company) needs(row, sentences.rowNotShares, `the row of ${coinOfRow(row)}`);
 		if (market?.preIpo) needs(row, sentences.rowNotIpo, `the row of ${coinOfRow(row)}`);
+	}
+	// A migration notice: each contract's block carries the statements of its class.
+	if (hasAttr("data-migration-notice")(body)) {
+		for (const { coin, block, where } of noticeContracts(body, migrations, [])) {
+			const market = markets.get(coin);
+			if (market?.company) needs(block, sentences.rowNotShares, where);
+			if (market?.preIpo) needs(block, sentences.rowNotIpo, where);
+		}
 	}
 	if (hasAttr("data-market-page")(body)) {
 		const market = markets.get(body.attrs["data-market-coin"] ?? "");
@@ -228,7 +401,9 @@ export function sharesProblems(document, { locale, markets, name }) {
 export function closedPricingProblems(document, { locale }) {
 	const body = main(document);
 	if (!body) return [];
-	const { closedPricing } = sentencesFor(locale);
+	const sentences = sentencesFor(locale);
+	if (!sentences) return [missingSentencesProblem(locale)];
+	const { closedPricing } = sentences;
 	const blocks = [body, ...findAll(body, (element) => element.name === "section")];
 	return blocks
 		.filter((block) => {
@@ -238,13 +413,25 @@ export function closedPricingProblems(document, { locale }) {
 		.map((block) => `R4: the block ${block.attrs.id ?? block.name} claims 24/7 trading without the closed-market pricing note`);
 }
 
+/**
+ * The text R5 reads: every element's text apart from its neighbours' (table cells included), without the fee
+ * multipliers that are the whole text of an isolate in a [data-fee-factor] cell.
+ */
+function leverageText(node) {
+	if (node.type === "text") return node.value;
+	if (["script", "style", "template"].includes(node.name)) return "";
+	if (node.name === "bdi" && closest(node, hasAttr("data-fee-factor")) && FEE_FACTOR.test(normalizedText(node))) return " ";
+	const text = node.children.map(leverageText).join("");
+	return SEPARATED.has(node.name) ? ` ${text} ` : text;
+}
+
 /** R5: no leverage multiple, however written, no leverage limits, no cross or shared margin. */
 export function leverageProblems(document) {
 	const body = main(document);
 	if (!body) return [];
-	const text = normalizedText(body);
+	const text = leverageText(body).replace(/\s+/g, " ");
 	const problems = [];
-	for (const pattern of [LEVERAGE_MULTIPLE, LEVERAGE_TIMES, LEVERAGE_WORDS, CROSS_MARGIN]) {
+	for (const pattern of [LEVERAGE_MULTIPLE, LEVERAGE_PREFIX, LEVERAGE_TIMES, LEVERAGE_WORDS, CROSS_MARGIN]) {
 		const match = pattern.exec(text);
 		if (match) problems.push(`R5: "${match[0]}"`);
 	}
@@ -253,7 +440,9 @@ export function leverageProblems(document) {
 
 /** R6: every link into the terminal sits in a [data-cta-group] with the risk sentence; the header carries none. */
 export function riskProblems(document, { locale }) {
-	const { risk } = sentencesFor(locale);
+	const sentences = sentencesFor(locale);
+	if (!sentences) return [missingSentencesProblem(locale)];
+	const { risk } = sentences;
 	const problems = [];
 	for (const link of findAll(document, TERMINAL_LINK)) {
 		if (closest(link, byName("header"))) continue;
@@ -278,6 +467,7 @@ export function pageGroupProblems(document) {
 }
 
 export function allRuleProblems(document, options) {
+	if (!sentencesFor(options.locale)) return [missingSentencesProblem(options.locale), ...leverageProblems(document), ...pageGroupProblems(document)];
 	return [
 		...deployerProblems(document, options),
 		...sharesProblems(document, options),

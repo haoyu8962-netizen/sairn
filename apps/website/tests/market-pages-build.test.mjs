@@ -12,7 +12,10 @@ import { dirname, join, relative, resolve } from "node:path";
 import test, { after } from "node:test";
 import { fileURLToPath } from "node:url";
 import ledgerJson from "../src/data/publish-ledger.json" with { type: "json" };
-import { FIXTURE_COINS, FIXTURE_DEX, FIXTURE_SNAPSHOT_DEX } from "../src/lib/markets/fixtures.ts";
+import { formatIsoDate } from "../src/config/copy.ts";
+import { PRE_IPO_DOCS, PRE_IPO_TERMS } from "../src/config/deployers.ts";
+import { MARKET_REGISTRY } from "../src/config/market-registry.ts";
+import { FIXTURE_COINS, FIXTURE_DEX, FIXTURE_PRE_IPO_TERMS, FIXTURE_SNAPSHOT_DEX } from "../src/lib/markets/fixtures.ts";
 import { siteCatalogInput } from "../src/lib/markets/site-catalog.ts";
 import { parseLedger } from "../src/lib/publication/ledger.ts";
 import { distFile } from "../src/lib/publication/paths.ts";
@@ -56,13 +59,17 @@ build(OUT, { WEBSITE_FIXTURES: "1" });
 const PUBLICATION = await fixtureBuildPublication(parseLedger(ledgerJson));
 const OWN = ownMarketPages(PUBLICATION);
 const SNAPSHOT_DEXES = siteCatalogInput(true).snapshot.dexes;
-const MARKETS = marketFacts(SNAPSHOT_DEXES);
+const MIGRATIONS = siteCatalogInput(true).migrations;
+const MARKETS = marketFacts(SNAPSHOT_DEXES, MIGRATIONS);
 const EN = RULE_SENTENCES.en;
 const read = (path) => readFileSync(join(OUT, distFile(path)), "utf8");
 const page = (path) => parseHtml(read(path));
 const keyOf = (coin) => `markets/${coin.toLowerCase().replace(/[^a-z0-9]+/g, "-")}`;
 const pathOf = (coin, prefix = "") => `${prefix}/${keyOf(coin)}/`;
-const options = (locale = "en", name = undefined) => ({ locale, markets: MARKETS, name });
+const options = (locale = "en", name = undefined) => ({ locale, markets: MARKETS, name, migrations: MIGRATIONS });
+// The unit and settlement a Pre-IPO row or page should show, from the configuration (not from today's values).
+const usd = (amount) => `US$${BigInt(amount).toLocaleString("en-US")}`;
+const valuationText = (terms) => `A price of US$1 stands for ${usd(terms.valuationPerPriceUsd)} of the company's implied valuation`;
 
 function mutate(path, from, to) {
 	const html = read(path);
@@ -156,19 +163,36 @@ test("the main-dex page has no deployer, not-shares or closed-pricing block; the
 	const overview = findAll(preIpo, (element) => element.attrs.id === "overview")[0];
 	assert.equal(normalizedText(findAll(overview, hasAttr("data-not-ipo"))[0]), EN.notIpo, "in the first paragraph's block");
 	assert.equal(findAll(preIpo, hasAttr("data-not-ipo")).length, 3, "overview, what-it-is and the fact table");
-	assert.equal(normalizedText(findAll(preIpo, hasAttr("data-unit"))[0]), "A price of US$1 stands for US$1 billion of the company's implied valuation");
-	assert.equal(normalizedText(findAll(preIpo, hasAttr("data-settlement"))[0]), "If the company has not listed by 1 Jan 2030, the contract is cash-settled");
+	const [fixtureTerms] = FIXTURE_PRE_IPO_TERMS;
+	assert.equal(normalizedText(findAll(preIpo, hasAttr("data-unit"))[0]), valuationText(fixtureTerms));
+	assert.equal(
+		normalizedText(findAll(preIpo, hasAttr("data-settlement"))[0]),
+		`If the company has not listed by ${formatIsoDate(fixtureTerms.scheduledSettlement)}, the contract is cash-settled`,
+	);
+	// The amounts sit whole in left-to-right isolates: US$1 and US$1,000,000,000, not "US$" outside the isolate.
+	assert.deepEqual(ltrTexts(findAll(preIpo, hasAttr("data-unit"))[0]), ["US$1", usd(fixtureTerms.valuationPerPriceUsd)]);
 });
 
 test("Pre-IPO rows show the unit and the scheduled settlement deployers.ts configures, and nothing it does not", () => {
 	const rows = findAll(page("/markets/"), hasAttr("data-market-row"));
 	const row = (coin) => rows.find((entry) => entry.attrs["data-market-coin"] === coin);
 	const field = (coin, attribute) => findAll(row(coin), hasAttr(attribute)).map(normalizedText);
-	assert.deepEqual(field("io:OAI", "data-unit"), ["A price of US$1 stands for US$1 billion of the company's implied valuation"]);
-	assert.deepEqual(field("io:OAI", "data-settlement"), ["Scheduled settlement: 2 Sep 2028"]);
-	assert.deepEqual(field("xyz:OURA", "data-unit"), ["Quoted per share of the company"]);
-	assert.deepEqual(field("xyz:OURA", "data-settlement"), [], "no settlement date without a source");
-	assert.deepEqual([field("io:ANTH", "data-unit"), field("io:ANTH", "data-settlement")], [[], []], "held until the owner decides");
+	const held = new Set(MARKET_REGISTRY.filter((entry) => entry.preIpoTermsHeld).map((entry) => entry.coin));
+	// Every configured contract still listed, whatever its date and valuation are by now (review of 2026-11-29).
+	const configured = PRE_IPO_TERMS.filter((terms) => MARKETS.get(terms.coin)?.listed);
+	assert.ok(configured.some((terms) => !held.has(terms.coin)), "a configured Pre-IPO contract whose terms the pages use");
+	for (const terms of configured) {
+		if (held.has(terms.coin)) {
+			assert.deepEqual([field(terms.coin, "data-unit"), field(terms.coin, "data-settlement")], [[], []], `${terms.coin} is held until the owner decides`);
+			continue;
+		}
+		assert.deepEqual(field(terms.coin, "data-unit"), [valuationText(terms)], terms.coin);
+		assert.deepEqual(field(terms.coin, "data-settlement"), [`Scheduled settlement: ${formatIsoDate(terms.scheduledSettlement)}`], terms.coin);
+	}
+	for (const docs of PRE_IPO_DOCS.filter((entry) => entry.quotedPerShare && MARKETS.get(entry.coin)?.listed)) {
+		assert.deepEqual(field(docs.coin, "data-unit"), ["Quoted per share of the company"], docs.coin);
+		assert.deepEqual(field(docs.coin, "data-settlement"), [], `${docs.coin}: no settlement date without a source`);
+	}
 });
 
 test("every answer's anchor exists on the built page and its block has content", () => {
@@ -214,8 +238,17 @@ test("the directory lists every listed market, links own pages and deep-links th
 		if (PUBLICATION.isGenerated(keyOf(coin), "en")) assert.equal(link.attrs.href, pathOf(coin), coin);
 		else assert.equal(new URL(link.attrs.href).pathname, `/trade/${coin}`, coin);
 	}
+	// One card per category that has a listed market, in the display order (rules.ts CATEGORY_CARD_ORDER): the main
+	// dex under crypto, HIP-3 markets under their category, HIP-3 crypto and uncategorized markets under none. A
+	// category whose markets all leave the snapshot has no card (review of 2026-11-29: three rates markets delisted).
+	const order = ["crypto", "stocks", "indices", "commodities", "fx", "pre-ipo", "rates"];
+	const present = new Set(
+		SNAPSHOT_DEXES.flatMap((dex) =>
+			dex.markets.map((market) => (dex.dex === "" ? "crypto" : market.category === "preipo" ? "pre-ipo" : market.category === "crypto" ? null : market.category)),
+		),
+	);
 	const cards = findAll(document, hasAttr("data-category-card")).map((card) => card.attrs["data-category-card"]);
-	assert.deepEqual(cards, ["crypto", "stocks", "indices", "commodities", "fx", "pre-ipo", "rates"]);
+	assert.deepEqual(cards, order.filter((slug) => present.has(slug)));
 	const schemas = findAll(document, (element) => element.name === "script" && element.attrs.type === "application/ld+json").map(
 		(script) => JSON.parse(script.children[0].value)["@type"],
 	);
@@ -277,7 +310,7 @@ test("R1 fails without a row's deployer or its statement, a card without its sta
 	const directory = read("/markets/");
 	const rowStart = directory.indexOf(`data-market-coin="${FIXTURE_COINS.stock}"`);
 	// The row's deployer name removed.
-	const withoutName = directory.slice(0, rowStart) + directory.slice(rowStart).replace(` ${FIXTURE_SNAPSHOT_DEX.fullName} <span data-not-reviewed`, " <span data-not-reviewed");
+	const withoutName = directory.slice(0, rowStart) + directory.slice(rowStart).replace(` ${FIXTURE_SNAPSHOT_DEX.fullName} <span data-row-statements`, " <span data-row-statements");
 	assert.match(deployerProblems(parseHtml(withoutName), options()).join("\n"), /the row of fixturedex:STOCKA does not name Fixture Deployer/);
 	// The row's own statement removed, the name kept.
 	assert.match(deployerProblems(parseHtml(withoutMarkedElement(directory, "data-not-reviewed", rowStart)), options()).join("\n"), /the row of fixturedex:STOCKA names Fixture Deployer without/);
@@ -295,10 +328,22 @@ test("R1 fails without a row's deployer or its statement, a card without its sta
 	const stock = read(pathOf(FIXTURE_COINS.stock));
 	assert.match(deployerProblems(parseHtml(withoutMarkedElement(stock, "data-not-reviewed")), options()).join("\n"), /the overview names Fixture Deployer without/);
 	assert.deepEqual(deployerProblems(page(pathOf(FIXTURE_COINS.stock)), options()), []);
-	// The notice's statement removed.
+	// The notice: the statement removed from the new contract's block, then from the old contract's block; a block
+	// removed; the check given no migration for the notice.
 	const notice = read(pathOf(FIXTURE_COINS.old));
-	assert.match(deployerProblems(parseHtml(withoutMarkedElement(notice, "data-not-reviewed")), options()).join("\n"), /the migration notice names Fixture Deployer without/);
-	assert.match(deployerProblems(parseHtml(notice.replace("Fixture Deployer converted", "The deployer converted").replace(/<p data-not-reviewed[^]*?<\/p>/, "")), options()).join("\n"), /the migration notice does not name/);
+	assert.deepEqual(deployerProblems(parseHtml(notice), options()), []);
+	const newBlock = notice.indexOf(`data-notice-contract="${FIXTURE_COINS.stock}"`);
+	const oldBlock = notice.indexOf(`data-notice-contract="${FIXTURE_COINS.old}"`);
+	assert.match(
+		deployerProblems(parseHtml(withoutMarkedElement(notice, "data-not-reviewed", newBlock)), options()).join("\n"),
+		/the migration notice's block of fixturedex:STOCKA does not name Fixture Deployer/,
+	);
+	assert.match(
+		deployerProblems(parseHtml(withoutMarkedElement(notice, "data-not-reviewed", oldBlock)), options()).join("\n"),
+		/the migration notice's block of fixturedex:OLDCO does not name Fixture Deployer/,
+	);
+	assert.match(deployerProblems(parseHtml(withoutElementAt(notice, notice.lastIndexOf("<section", oldBlock))), options()).join("\n"), /no block for the old contract fixturedex:OLDCO/);
+	assert.match(deployerProblems(parseHtml(notice), { ...options(), migrations: [] }).join("\n"), /has no migration in the configuration/);
 });
 
 test("R2 fails when not-shares leaves a block that describes the company's contract, or loses half of its sentence", () => {
@@ -324,6 +369,17 @@ test("R2 fails when not-shares leaves a block that describes the company's contr
 	assert.match(sharesProblems(parseHtml(withoutMarkedElement(preIpo, "data-not-ipo")), options("en", "Fixture Pre-IPO Company")).join("\n"), /the overview of a Pre-IPO page/);
 	const oai = directory.indexOf('data-market-coin="io:OAI"');
 	assert.match(sharesProblems(parseHtml(withoutMarkedElement(directory, "data-not-ipo", oai)), options()).join("\n"), /the row of io:OAI does not say "Not an IPO/);
+	// A notice: each contract's block says not a share (review of 2026-11-29: the old notice carried no R2 at all).
+	const notice = read(pathOf(FIXTURE_COINS.old));
+	assert.deepEqual(sharesProblems(parseHtml(notice), options()), []);
+	for (const coin of [FIXTURE_COINS.stock, FIXTURE_COINS.old]) {
+		const block = notice.indexOf(`data-notice-contract="${coin}"`);
+		assert.match(
+			sharesProblems(parseHtml(withoutMarkedElement(notice, "data-not-shares", block)), options()).join("\n"),
+			new RegExp(`R2: the migration notice's block of ${coin} does not say "Not a share`),
+			coin,
+		);
+	}
 	// The checks do not read the markets dictionaries.
 	assert.doesNotMatch(readFileSync(join(WEBSITE_ROOT, "tests/markets-html-rules.mjs"), "utf8"), /i18n\/ui\/markets|ui", "markets|"markets", /);
 });
@@ -331,13 +387,42 @@ test("R2 fails when not-shares leaves a block that describes the company's contr
 test("R4 fails on a 24/7 claim, however marked up, without the closed-market note; R5 on a leverage multiple in any form", () => {
 	const path = pathOf(FIXTURE_COINS.stock);
 	const fees = '<h2 id="fees-title"';
-	for (const claim of ["<p>Trade 24/7.</p>", "<p>Trade 24/<b>7</b>.</p>", "<p>Trade <span>around</span> the clock.</p>"]) {
+	const claims = [
+		"<p>Trade 24/7.</p>",
+		"<p>Trade 24/<b>7</b>.</p>",
+		"<p>Trade <span>around</span> the clock.</p>",
+		// Review of 2026-11-29: these passed the first version.
+		"<p>Trade 24 hours a day, seven days a week.</p>",
+		"<p>Round-the-clock trading.</p>",
+		"<p>Trade round the clock.</p>",
+		"<p>Trading 24x7.</p>",
+		"<p>The market never closes.</p>",
+	];
+	for (const claim of claims) {
 		assert.match(closedPricingProblems(mutate(path, fees, `${claim}${fees}`), options()).join("\n"), /R4: the block fees/, claim);
 	}
 	assert.deepEqual(closedPricingProblems(page(path), options()), []);
-	for (const claim of ["Trade with 20x leverage.", "Trade with leverage of 20 times your margin.", "Up to 20-fold exposure.", "Trade with 2<b>0</b>x leverage."]) {
+	for (const claim of [
+		"Trade with 20x leverage.",
+		"Trade with leverage of 20 times your margin.",
+		"Up to 20-fold exposure.",
+		"Trade with 2<b>0</b>x leverage.",
+		// Review of 2026-11-29: ×20 passed the first version.
+		"Trade with ×20 leverage.",
+		"Trade with 20× leverage.",
+		'Trade with <bdi dir="ltr">×20</bdi> leverage.',
+	]) {
 		assert.match(leverageProblems(mutate(path, fees, `<p>${claim}</p>${fees}`)).join("\n"), /R5/, claim);
 	}
+	// The fee multipliers are allowed only as the whole isolate of a marked cell: a leverage claim in such a cell fails.
+	const html = read(path);
+	const factor = html.indexOf("data-fee-factor");
+	assert.ok(factor > 0, "the stock page's fee table marks its multiplier cells");
+	const cell = html.indexOf('<bdi dir="ltr">', factor);
+	const inCell = html.slice(0, cell) + '<bdi dir="ltr">×20 leverage</bdi>' + html.slice(html.indexOf("</bdi>", cell) + 6);
+	assert.match(leverageProblems(parseHtml(inCell)).join("\n"), /R5: "×20"/);
+	assert.match(leverageProblems(mutate(path, "data-fee-factor", "data-fee-unmarked")).join("\n"), /R5: "×/, "an unmarked multiplier cell");
+	assert.deepEqual(leverageProblems(page("/markets/deployers/")), [], "the comparison's multipliers sit in marked cells");
 	assert.match(leverageProblems(mutate(path, "Contract facts", "Contract facts with cross margin")).join("\n"), /R5/);
 	assert.deepEqual(leverageProblems(page(path)), []);
 });

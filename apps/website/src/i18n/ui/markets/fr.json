@@ -100,7 +100,7 @@
 	"directory.rowSettlement": "Règlement prévu : {date}",
 	"unit.usd-per-share": "Dollars américains par action",
 	"unit.usd-per-ads": "Dollars américains par ADS ; 1 ADS représente {ratio} actions",
-	"unit.usd-per-share-converted": "Dollars américains par action, convertis du cours en {currency} au taux USD/{currency} en vigueur",
+	"unit.usd-per-share-converted": "Dollars américains par action, convertis du cours en {currency} au taux {pair} en vigueur",
 	"unit.index-points": "Points d'indice en {currency}, sans conversion de change",
 	"unit.usd-per-troy-ounce": "Dollars américains par once troy",
 	"unit.usd-per-barrel": "Dollars américains par baril",
@@ -109,7 +109,8 @@
 	"unit.usd-per-euro": "Dollars américains par euro",
 	"unit.jpy-per-usd": "Yens japonais par dollar américain",
 	"settlement.index-pnl-cash-usdc": "Le gain ou la perte en points d'indice est réglé en espèces en USDC",
-	"terms.preIpoValuation": "Un prix de 1 USD correspond à {valuation} USD de la valorisation implicite de la société",
+	"terms.preIpoValuation": "Un prix de {price} correspond à {valuation} de la valorisation implicite de la société",
+	"terms.usdAmount": "{amount} USD",
 	"terms.perShare": "Coté par action de la société",
 	"terms.preIpoSettlement": "Si la société n'est pas cotée le {date}, le contrat est réglé en espèces",
 	"terms.preIpoSettlementEarly": "Si la société n'est pas cotée le {date}, le contrat est réglé en espèces ; le déployeur peut le régler plus tôt sur préavis"

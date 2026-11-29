@@ -257,6 +257,10 @@ export function findCatalogConfigProblems(input: Pick<CatalogInput, "registry" |
 		if (!isIsoDate(migration.on)) problems.push(`${where}: on ${migration.on} must be YYYY-MM-DD`);
 		if (!isIsoDate(migration.readOn)) problems.push(`${where}: readOn ${migration.readOn} must be YYYY-MM-DD`);
 		if (!/^https:\/\//.test(migration.sourceUrl)) problems.push(`${where}: sourceUrl must be an https URL`);
+		const category = (migration as { fromCategory?: unknown }).fromCategory;
+		if (category !== null && (typeof category !== "string" || !/^[a-z][a-z0-9-]*$/.test(category))) {
+			problems.push(`${where}: fromCategory must be the old contract's snapshot category or null`);
+		}
 	}
 	for (const migration of input.migrations) {
 		if (migrated.has(migration.to)) problems.push(`migration ${migration.from} → ${migration.to}: ${migration.to} migrates again`);

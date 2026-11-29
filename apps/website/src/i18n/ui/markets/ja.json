@@ -100,7 +100,7 @@
 	"directory.rowSettlement": "予定決済日：{date}",
 	"unit.usd-per-share": "1 株あたりの米ドル",
 	"unit.usd-per-ads": "1 ADS あたりの米ドル。1 ADS は {ratio} 株に相当",
-	"unit.usd-per-share-converted": "1 株あたりの米ドル。{currency} 建ての株価をその時点の USD/{currency} レートで換算",
+	"unit.usd-per-share-converted": "1 株あたりの米ドル。{currency} 建ての株価をその時点の {pair} レートで換算",
 	"unit.index-points": "{currency} 建ての指数ポイント。為替換算なし",
 	"unit.usd-per-troy-ounce": "1 トロイオンスあたりの米ドル",
 	"unit.usd-per-barrel": "1 バレルあたりの米ドル",
@@ -109,7 +109,8 @@
 	"unit.usd-per-euro": "1 ユーロあたりの米ドル",
 	"unit.jpy-per-usd": "1 米ドルあたりの円",
 	"settlement.index-pnl-cash-usdc": "指数ポイントの損益は USDC で現金決済",
-	"terms.preIpoValuation": "価格 1 米ドルは会社の想定評価額 {valuation} 米ドルに相当",
+	"terms.preIpoValuation": "価格 {price} 米ドルは会社の想定評価額 {valuation} 米ドルに相当",
+	"terms.usdAmount": "{amount}",
 	"terms.perShare": "会社の 1 株あたりで建値",
 	"terms.preIpoSettlement": "{date} までに会社が上場しない場合、契約は現金で決済されます",
 	"terms.preIpoSettlementEarly": "{date} までに会社が上場しない場合、契約は現金で決済されます。デプロイヤーは通知により早期に決済できます"

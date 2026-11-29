@@ -100,7 +100,7 @@
 	"directory.rowSettlement": "Scheduled settlement: {date}",
 	"unit.usd-per-share": "US dollars per share",
 	"unit.usd-per-ads": "US dollars per ADS; 1 ADS represents {ratio} shares",
-	"unit.usd-per-share-converted": "US dollars per share, converted from the {currency} share price at the prevailing USD/{currency} rate",
+	"unit.usd-per-share-converted": "US dollars per share, converted from the {currency} share price at the prevailing {pair} rate",
 	"unit.index-points": "Index points in {currency}, with no FX conversion",
 	"unit.usd-per-troy-ounce": "US dollars per troy ounce",
 	"unit.usd-per-barrel": "US dollars per barrel",
@@ -109,7 +109,8 @@
 	"unit.usd-per-euro": "US dollars per euro",
 	"unit.jpy-per-usd": "Japanese yen per US dollar",
 	"settlement.index-pnl-cash-usdc": "Index-point profit and loss is cash-settled in USDC",
-	"terms.preIpoValuation": "A price of US$1 stands for US${valuation} of the company's implied valuation",
+	"terms.preIpoValuation": "A price of {price} stands for {valuation} of the company's implied valuation",
+	"terms.usdAmount": "US${amount}",
 	"terms.perShare": "Quoted per share of the company",
 	"terms.preIpoSettlement": "If the company has not listed by {date}, the contract is cash-settled",
 	"terms.preIpoSettlementEarly": "If the company has not listed by {date}, the contract is cash-settled; the deployer may settle it earlier by notice"

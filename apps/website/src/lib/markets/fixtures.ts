@@ -3,7 +3,8 @@
 // and name carries "fixture", so nothing collides with a real market and a normal build shows none of it. The fee
 // scale 0.25 occurs nowhere in the real snapshot, so no fixture shares a signature with a real market.
 //
-// What the fixtures cover: a stock with Q&A in en and ja (live in both); a second stock that differs from it only in
+// What the fixtures cover: a stock with Q&A in en and ja (live in both, and in ar without Q&A, so the fixture build
+// renders a right-to-left market page and directory); a second stock that differs from it only in
 // name and volume (no page); a Pre-IPO contract with unit and settlement (live); an index (live); a main-dex perp
 // (live); a stock published and then gone from the snapshot (market-missing); a contract registered but pending
 // (eligible, no ledger); a contract withdrawn before its first release; a contract in a batch that stays closed;
@@ -88,7 +89,7 @@ export const FIXTURE_BATCHES: readonly MarketBatch[] = [
 	{
 		batch: FIXTURE_BATCH,
 		scope: "fixture markets",
-		openings: [{ locales: ["en", "ja", "zh-Hant", "ko"], on: "2026-11-01", basis: "fixture opening" }],
+		openings: [{ locales: ["en", "ja", "zh-Hant", "ko", "ar"], on: "2026-11-01", basis: "fixture opening" }],
 	},
 	{ batch: FIXTURE_CLOSED_BATCH, scope: "fixture markets in a closed batch", openings: [] },
 	{
@@ -139,8 +140,8 @@ export const FIXTURE_PRE_IPO_TERMS: readonly PreIpoTermsInput[] = [
 ];
 
 export const FIXTURE_MIGRATIONS: readonly MarketMigration[] = [
-	{ from: FIXTURE_COINS.old, to: FIXTURE_COINS.stock, on: "2026-11-20", sourceUrl: FIXTURE_SOURCE, readOn: READ_ON },
-	{ from: FIXTURE_COINS.oldWithdrawn, to: FIXTURE_COINS.stock, on: "2026-11-20", sourceUrl: FIXTURE_SOURCE, readOn: READ_ON },
+	{ from: FIXTURE_COINS.old, to: FIXTURE_COINS.stock, on: "2026-11-20", sourceUrl: FIXTURE_SOURCE, readOn: READ_ON, fromCategory: "stocks" },
+	{ from: FIXTURE_COINS.oldWithdrawn, to: FIXTURE_COINS.stock, on: "2026-11-20", sourceUrl: FIXTURE_SOURCE, readOn: READ_ON, fromCategory: "stocks" },
 ];
 
 function qaFile(locale: LocaleCode, revision: number): MarketQaFile {
@@ -170,7 +171,7 @@ const WITHDRAWN = "2026-11-24T06:00:00Z";
 const live: LedgerRecord = { publishedAt: PUBLISHED, factsHash: "0f1e2d3c4b5a", modifiedAt: null };
 
 export const FIXTURE_MARKET_LEDGER: Ledger = {
-	"markets/fixturedex-stocka": { en: live, ja: live },
+	"markets/fixturedex-stocka": { en: live, ja: live, ar: live },
 	"markets/fixturedex-preipo": { en: live },
 	"markets/fixturedex-index": { en: live },
 	"markets/fixturemain": { en: live },

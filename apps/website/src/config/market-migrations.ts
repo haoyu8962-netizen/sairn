@@ -1,7 +1,7 @@
 // Contracts a deployer converted into a new contract (shared contract §2). The old market page's URL keeps a short
 // notice that links to the new contract's page until the edge function can redirect it. Both coins stay in the
-// market registry. Adding an entry is a reviewed development change; record the date of the conversion and the page
-// that states it.
+// market registry. Adding an entry is a reviewed development change; record the date of the conversion, the page that states
+// it and the old contract's category.
 
 export interface MarketMigration {
 	/** The old contract's coin. */
@@ -13,6 +13,13 @@ export interface MarketMigration {
 	sourceUrl: string;
 	/** `YYYY-MM-DD` (UTC) on which the source was read. */
 	readOn: string;
+	/**
+	 * The old contract's category as the snapshot listed it at the conversion (null when it had none). The notice
+	 * carries the statements the old contract's class requires (not shares, not an IPO allocation) and the old
+	 * contract usually leaves the snapshot, so its category is recorded here; while it is still listed the
+	 * snapshot's category is used.
+	 */
+	fromCategory: string | null;
 }
 
 export const MARKET_MIGRATIONS: readonly MarketMigration[] = [];

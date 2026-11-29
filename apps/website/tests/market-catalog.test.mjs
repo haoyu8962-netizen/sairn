@@ -5,6 +5,7 @@
 
 import assert from "node:assert/strict";
 import test from "node:test";
+import { formatIsoDate } from "../src/config/copy.ts";
 import { PRE_IPO_DOCS, PRE_IPO_TERMS } from "../src/config/deployers.ts";
 import { FEATURED_MARKETS } from "../src/config/featured-markets.ts";
 import { MARKET_BATCHES } from "../src/config/market-batches.ts";
@@ -18,9 +19,11 @@ import { declaredIntents, MARKET_CLASSES, MARKET_TEMPLATE_INTENTS } from "../src
 import { siteCatalogInput } from "../src/lib/markets/site-catalog.ts";
 import { MARKET_STRUCTURE } from "../src/lib/markets/structure.ts";
 import { marketsDictionary } from "../src/lib/markets/dictionary.ts";
-import { QUOTE_UNIT_CODES } from "../src/lib/markets/terms.ts";
-import { directoryView, marketPageView } from "../src/lib/markets/views.ts";
+import { QUOTE_UNIT_CODES, unitKey } from "../src/lib/markets/terms.ts";
+import { directoryView, formatConfiguredAmount, marketPageView, noticeView, unitParts } from "../src/lib/markets/views.ts";
 import { BRAND_NAME } from "../src/config/brand.ts";
+import { parseHtml } from "./built/html.mjs";
+import { allRuleProblems, marketFacts, RULE_SENTENCES } from "./markets-html-rules.mjs";
 import { partsText, pinnedCatalog, pinnedInput, pinnedListing } from "./market-test-input.mjs";
 
 const NOW = new Date("2026-11-29T00:00:00Z");
@@ -137,9 +140,16 @@ test("Pre-IPO units and settlement have one source: a change in deployers.ts rea
 			.sections.flatMap((section) => section.groups.flatMap((group) => group.rows))
 			.find((entry) => entry.coin === "io:OAI");
 	const current = pinnedCatalog(false);
-	assert.equal(partsText(view(current).howItWorks.settlement).includes("2 Sep 2028"), true);
-	assert.equal(partsText(row(current).settlementParts), "Scheduled settlement: 2 Sep 2028");
-	assert.equal(partsText(row(current).unitParts), "A price of US$1 stands for US$1 billion of the company's implied valuation");
+	// The expectation is the configured date and valuation, whatever they are by now (review of 2026-11-29: moving
+	// io:OAI's date to 2028-10-02 failed the test that required 2 Sep 2028).
+	const configured = PRE_IPO_TERMS.find((terms) => terms.coin === "io:OAI");
+	const date = formatIsoDate(configured.scheduledSettlement);
+	assert.equal(partsText(view(current).howItWorks.settlement).includes(date), true);
+	assert.equal(partsText(row(current).settlementParts), `Scheduled settlement: ${date}`);
+	assert.equal(
+		partsText(row(current).unitParts),
+		`A price of US$1 stands for US$${BigInt(configured.valuationPerPriceUsd).toLocaleString("en-US")} of the company's implied valuation`,
+	);
 	const moved = pinnedCatalog(false, {
 		preIpoTerms: PRE_IPO_TERMS.map((terms) => (terms.coin === "io:OAI" ? { ...terms, scheduledSettlement: "2099-09-02" } : terms)),
 	});
@@ -185,7 +195,7 @@ test("a market that differs from an earlier one only in name and volume gets no 
 test("a converted contract leaves the comparison: its successor gets the page, the old URL the notice", () => {
 	// xyz:CL → xyz:BRENTOIL, both still in the snapshot: before the fix the old contract kept the signature, so the
 	// new page was market-ineligible and the old one migration-target-unavailable.
-	const migrations = [{ from: "xyz:CL", to: "xyz:BRENTOIL", on: "2026-11-20", sourceUrl: "https://docs.trade.xyz/x", readOn: "2026-11-20" }];
+	const migrations = [{ from: "xyz:CL", to: "xyz:BRENTOIL", on: "2026-11-20", sourceUrl: "https://docs.trade.xyz/x", readOn: "2026-11-20", fromCategory: "commodities" }];
 	const catalog = pinnedCatalog(false, { migrations });
 	assert.equal(catalog.byCoin.get("xyz:BRENTOIL").sameAs, null);
 	assert.equal(catalog.byCoin.get("xyz:CL").sameAs, null);
@@ -416,7 +426,8 @@ test("a Pre-IPO contract adds not-an-IPO-allocation, cash settlement and the uni
 	assert.equal(partsText(view.howItWorks.settlement), "If the company has not listed by 1 Jan 2030, the contract is cash-settled");
 	assert.equal(view.howItWorks.closed, null, "Pre-IPO pricing follows the deployer's documentation: no closed-market note");
 	const real = marketPageView(viewContext(pinnedCatalog(false)), "io:OAI");
-	assert.match(partsText(real.howItWorks.unit), /US\$1 billion/);
+	const configured = PRE_IPO_TERMS.find((terms) => terms.coin === "io:OAI");
+	assert.ok(partsText(real.howItWorks.unit).includes(`US$${BigInt(configured.valuationPerPriceUsd).toLocaleString("en-US")}`));
 	assert.match(partsText(real.howItWorks.settlement), /may settle it earlier by notice/);
 	assert.ok(real.howItWorks.sourceUrls.every((url) => url.startsWith("https://docs.entropy.io/")));
 });
@@ -437,4 +448,111 @@ test("the provider reports every registered contract in every locale, with coin,
 		pages.filter((page) => page.eligible).map((page) => page.coin),
 		["io:OAI", "xyz:SKHX", "xyz:SNDK", "xyz:XYZ100", "xyz:CL", "xyz:JPY", "BTC"],
 	);
+});
+
+test("a configured amount keeps every digit; US$1 and the currency pair are each one isolated parameter", () => {
+	// Review of 2026-11-29: 1234567890 read "1.2 billion".
+	assert.equal(formatConfiguredAmount("en", "1234567890"), "1,234,567,890");
+	assert.equal(formatConfiguredAmount("en", "1000000000"), "1,000,000,000");
+	assert.equal(formatConfiguredAmount("de", "1234567890"), "1.234.567.890");
+	assert.equal(formatConfiguredAmount("en", "123456789012345678901"), "123,456,789,012,345,678,901");
+	assert.equal(formatConfiguredAmount("en", "1234.5678"), "1,234.5678");
+	assert.throws(() => formatConfiguredAmount("en", "1e9"), /not a decimal number/);
+	assert.throws(() => formatConfiguredAmount("en", "1234567890123456789012"), /more digits/);
+	const terms = { ...PRE_IPO_TERMS.find((entry) => entry.coin === "io:OAI"), valuationPerPriceUsd: "1234567890" };
+	const preIpoTerms = PRE_IPO_TERMS.map((entry) => (entry.coin === "io:OAI" ? terms : entry));
+	const unit = marketPageView(viewContext(pinnedCatalog(false, { preIpoTerms })), "io:OAI").howItWorks.unit;
+	assert.equal(partsText(unit), "A price of US$1 stands for US$1,234,567,890 of the company's implied valuation");
+	assert.deepEqual(
+		unit.filter((part) => "param" in part).map((part) => [part.param, part.value]),
+		[
+			["price", "US$1"],
+			["valuation", "US$1,234,567,890"],
+		],
+	);
+	const converted = unitParts("en", { code: "usd-per-share-converted", currency: "KRW" });
+	assert.deepEqual(converted.filter((part) => "param" in part).map((part) => part.value), ["KRW", "USD/KRW"]);
+	assert.equal(partsText(converted), "US dollars per share, converted from the KRW share price at the prevailing USD/KRW rate");
+	for (const locale of LOCALE_CODES) {
+		assert.ok(!partsText(unitParts(locale, { code: "usd-per-share-converted", currency: "KRW" })).includes("USD/{"), locale);
+		const text = marketsDictionary(locale)["terms.preIpoValuation"];
+		assert.doesNotMatch(text, /\d|US\$|USD/, `${locale}: the amounts and the currency code are parameters`);
+	}
+});
+
+test("a conversion into the currency it starts from is no unit of its own: it fails the registry check and compares as the plain code", () => {
+	// Review of 2026-11-29: with batch 2 open, xyz:GOOGL written as usd-per-share-converted with USD lost its
+	// sameAs: xyz:SNDK and got a page of its own.
+	// xyz:GOOGL as the review had it, or any contract registered per share once it is not.
+	const googl = MARKET_REGISTRY.find((entry) => entry.coin === "xyz:GOOGL") ?? MARKET_REGISTRY.find((entry) => entry.unit?.code === "usd-per-share");
+	assert.deepEqual(googl.unit, { code: "usd-per-share" });
+	const rewritten = { ...googl, unit: { code: "usd-per-share-converted", currency: "USD" } };
+	const registry = MARKET_REGISTRY.map((entry) => (entry === googl ? rewritten : entry));
+	assert.match(
+		findCatalogConfigProblems({ registry, batches: MARKET_BATCHES, migrations: [] }).join("\n"),
+		new RegExp(`${googl.coin}: unit usd-per-share-converted from USD converts nothing; write usd-per-share`),
+	);
+	assert.equal(unitKey(rewritten.unit), unitKey(googl.unit));
+	// A pinned stock row: the comparison is about the unit, not about today's snapshot.
+	const listing = pinnedListing("xyz:SNDK");
+	assert.equal(marketSignature(rewritten, listing), marketSignature(googl, listing), "the signature does not move");
+	assert.equal(partsText(unitParts("en", rewritten.unit)), "US dollars per share");
+	// A real conversion keeps its own code and signature.
+	assert.notEqual(unitKey({ code: "usd-per-share-converted", currency: "KRW" }), unitKey(googl.unit));
+	assert.deepEqual(findCatalogConfigProblems({ registry: MARKET_REGISTRY, batches: MARKET_BATCHES, migrations: [] }), []);
+});
+
+test("a migration notice carries the statements of both contracts, across deployers: xyz:TSM → io:OAI", () => {
+	// Review of 2026-11-29: the notice named XYZ only, and neither not-shares nor the Pre-IPO statement of io:OAI.
+	const migration = { from: "xyz:TSM", to: "io:OAI", on: "2026-11-20", sourceUrl: "https://docs.trade.xyz/x", readOn: "2026-11-20", fromCategory: "stocks" };
+	const catalog = pinnedCatalog(false, { migrations: [migration] });
+	const view = noticeView(viewContext(catalog), "markets/xyz-tsm", "markets/io-oai");
+	const [target, old] = view.contracts;
+	assert.deepEqual([target.role, target.coin, old.role, old.coin], ["new", "io:OAI", "old", "xyz:TSM"]);
+	assert.equal(target.notReviewed, `EntropyIO deploys and runs this market. ${BRAND_NAME} is the interface and does not review these markets.`);
+	assert.equal(old.notReviewed, `XYZ deploys and runs this market. ${BRAND_NAME} is the interface and does not review these markets.`);
+	assert.deepEqual([target.notShares, target.notIpo], ["Not a share; gives no ownership.", "Not an IPO allocation; cash-settled."]);
+	assert.deepEqual([old.notShares, old.notIpo], ["Not a share; gives no ownership.", null]);
+	assert.equal(target.link.href, "/markets/io-oai/");
+	assert.equal(old.link, null);
+	// The old contract gone from the snapshot: its class comes from the category the migration records.
+	const input = pinnedInput(false, { migrations: [migration] });
+	const snapshot = { ...input.snapshot, dexes: input.snapshot.dexes.map((dex) => ({ ...dex, markets: dex.markets.filter((market) => market.coin !== "xyz:TSM") })) };
+	const gone = noticeView(viewContext(buildMarketCatalog({ ...input, snapshot })), "markets/xyz-tsm", "markets/io-oai").contracts[1];
+	assert.deepEqual([gone.notReviewed !== null, gone.notShares, gone.notIpo], [true, "Not a share; gives no ownership.", null]);
+	const asIndex = noticeView(viewContext(buildMarketCatalog({ ...input, snapshot, migrations: [{ ...migration, fromCategory: "indices" }] })), "markets/xyz-tsm", "markets/io-oai").contracts[1];
+	assert.deepEqual([asIndex.notShares, asIndex.notIpo], [null, null]);
+	// A migration without the old contract's category fails the registry check.
+	const { fromCategory, ...without } = migration;
+	assert.equal(fromCategory, "stocks");
+	assert.match(findCatalogConfigProblems({ registry: MARKET_REGISTRY, batches: MARKET_BATCHES, migrations: [without] }).join("\n"), /fromCategory must be/);
+});
+
+test("the rule checks hold the declaration sentences of all ten locales, equal to today's dictionaries; a locale without them is a problem, not a throw", () => {
+	// When a reviewed translation replaces a sentence, markets-html-rules.mjs changes with it; this names which.
+	const keys = {
+		rowNotReviewed: "directory.rowNotReviewed",
+		overviewNotShares: "overview.notShares",
+		notShares: "whatItIs.notShares",
+		rowNotShares: "directory.rowNotShares",
+		notIpo: "whatItIs.notIpo",
+		rowNotIpo: "directory.rowNotIpo",
+		closedPricing: "howItWorks.closed",
+	};
+	assert.deepEqual(Object.keys(RULE_SENTENCES).sort(), [...LOCALE_CODES].sort());
+	for (const locale of LOCALE_CODES) {
+		const dictionary = marketsDictionary(locale);
+		const fill = (text) => text.replaceAll("{brand}", BRAND_NAME);
+		for (const [name, key] of Object.entries(keys)) assert.equal(RULE_SENTENCES[locale][name], fill(dictionary[key]), `${locale} ${name} (${key})`);
+		for (const key of ["deployer.notReviewed", "deployer.notReviewedMany"]) {
+			assert.ok(fill(dictionary[key]).endsWith(RULE_SENTENCES[locale].notReviewedTail), `${locale} ${key}`);
+		}
+	}
+	// Review of 2026-11-29: an Arabic page threw "has no expected sentences for ar", which took the whole test down.
+	const document = parseHtml('<main id="main" data-market-page="markets/btc" data-market-coin="BTC" data-cta-group><p>x</p></main>');
+	const markets = marketFacts(siteCatalogInput(false).snapshot.dexes);
+	assert.deepEqual(allRuleProblems(document, { locale: "ar", markets }), []);
+	assert.deepEqual(allRuleProblems(document, { locale: "xx", markets }), [
+		"markets-html-rules.mjs has no expected sentences for xx; add them (copied from the markets dictionary) before rendering it",
+	]);
 });
