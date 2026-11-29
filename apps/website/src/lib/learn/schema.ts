@@ -1,12 +1,15 @@
 // Schemas of the four content collections (shared contract §4, §5) and of the glossary pointers. content.config.ts
 // uses them for the build; tests run them in node. Astro reports a failing entry with its file and the field path,
 // and the build stops. Checks that need more than one file (anchors against the English source, facts against the
-// article, pairing with the ledger) are in pages.ts.
+// article, pairing with the ledger) are in pages.ts. Market Q&A has only its single-file checks here, its value tokens
+// among them; comparing its anchors with the English file and finding hard-coded numbers in its answers belong to
+// work package D's provider and F's checker (docs/content-format.md, "市场页问答").
 
 import { z } from "astro/zod";
 import { hasFeatureClaim } from "../../config/feature-claims.ts";
 import { LOCALE_CODES } from "../../i18n/locales.ts";
 import { hasValue, VALUE_ID_PATTERN } from "../values/registry.ts";
+import { encodedTokenProblem, encodedTokens, tokensIn } from "./markdown.ts";
 
 export const SLUG_PATTERN = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 export const ANCHOR_PATTERN = /^[a-z0-9-]+$/;
@@ -39,6 +42,19 @@ const claims = z
 const answers = z.array(
 	z.strictObject({ group: text, anchor: z.string().regex(ANCHOR_PATTERN, "anchors use a-z, 0-9 and -") }),
 );
+
+/**
+ * A question or answer of market Q&A: its value tokens are well formed and registered, and none is written with
+ * character references or escapes (D may render the text as HTML or Markdown; the same token rules as articles).
+ */
+const qaText = text.superRefine((value, context) => {
+	const { tokens, malformed } = tokensIn(value);
+	for (const id of new Set(tokens)) {
+		if (!hasValue(id)) context.addIssue({ code: "custom", message: `value token "${id}" is not registered in src/lib/values/registry.ts` });
+	}
+	for (const fragment of malformed) context.addIssue({ code: "custom", message: `malformed value token "${fragment}"; write {{value:<id>}}` });
+	for (const fragment of encodedTokens(value, true)) context.addIssue({ code: "custom", message: encodedTokenProblem(fragment) });
+});
 
 function unique(values: readonly unknown[]): boolean {
 	return new Set(values).size === values.length;
@@ -164,8 +180,8 @@ export const marketQaSchema = z
 				z.strictObject({
 					group: text,
 					anchor: z.string().regex(QA_ANCHOR_PATTERN, "Q&A anchors start with qa- and use a-z, 0-9 and -"),
-					q: text,
-					a: text,
+					q: qaText,
+					a: qaText,
 				}),
 			)
 			.min(1),

@@ -95,6 +95,16 @@ export function editorialPolicyPath(publication: Publication, locale: string): s
 	return publication.isGenerated(key, locale) ? localePath(locale, `/${key}/`) : null;
 }
 
+/**
+ * Whether a pointer's section is there in this language: the target article is generated and its file in this
+ * language has the anchor. pages.ts checks the anchor against the English file only; a translation still generated
+ * while it is stale (translatedFrom below the English revision, §4.4) may not have a section the English file added.
+ */
+export function pointerReachable(context: ViewContext, pointer: Pointer, locale: string): boolean {
+	if (!context.publication.isGenerated(pointer.data.target, locale)) return false;
+	return context.documents.get(`${pointer.data.target}|${locale}`)?.analysis.anchors.includes(pointer.data.anchor) ?? false;
+}
+
 /** Term pages and pointers generated in this language, except the page's own term or article. */
 export function termTargets(context: ViewContext, locale: string, currentKey: string): TermTarget[] {
 	const targets: TermTarget[] = [];
@@ -109,7 +119,7 @@ export function termTargets(context: ViewContext, locale: string, currentKey: st
 	}
 	for (const pointer of context.pointers) {
 		const names = pointer.data.names[locale as LocaleCode];
-		if (!names || pointer.data.target === currentKey || !context.publication.isGenerated(pointer.data.target, locale)) continue;
+		if (!names || pointer.data.target === currentKey || !pointerReachable(context, pointer, locale)) continue;
 		targets.push({ names, href: `${localePath(locale, `/${pointer.data.target}/`)}#${pointer.data.anchor}` });
 	}
 	return targets;
@@ -234,7 +244,7 @@ export function catalogView(page: ResolvedPage, context: ViewContext): CatalogVi
 	} else {
 		const pointerItems: CatalogItem[] = context.pointers.flatMap((pointer) => {
 			const names = pointer.data.names[locale];
-			if (!names || !publication.isGenerated(pointer.data.target, locale)) return [];
+			if (!names || !pointerReachable(context, pointer, locale)) return [];
 			const article = publication.get(pointer.data.target, locale)?.title ?? pointer.data.target;
 			return [
 				{

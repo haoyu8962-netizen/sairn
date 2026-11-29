@@ -11,7 +11,15 @@ import { valuesFingerprint, valuesHash } from "../values/fingerprint.ts";
 import { formatValue } from "../values/format.ts";
 import { hasValue, readValue, type ValueSource } from "../values/registry.ts";
 import { isFixtureFile } from "./files.ts";
-import { analyzeMarkdown, type MarkdownAnalysis, replaceTokens, tokensIn } from "./markdown.ts";
+import {
+	analyzeMarkdown,
+	checkRenderedHtml,
+	encodedTokenProblem,
+	encodedTokens,
+	type MarkdownAnalysis,
+	replaceTokens,
+	tokensIn,
+} from "./markdown.ts";
 import type { FactsData, GlossaryData, GlossaryPointerData, LearnData } from "./schema.ts";
 
 export type ContentType = "learn" | "glossary";
@@ -22,6 +30,8 @@ export interface ContentEntry<Data> {
 	filePath?: string;
 	data: Data;
 	body?: string;
+	/** The body as Astro rendered it; the build always passes it (collections.ts), node tests may leave it out. */
+	rendered?: { html: string };
 }
 
 export type DocumentData = LearnData | GlossaryData;
@@ -101,6 +111,13 @@ function readDocument(type: ContentType, entry: ContentEntry<DocumentData>, prob
 	for (const { malformed } of fromFrontMatter) {
 		for (const fragment of malformed) where(`malformed value token "${fragment}" in the front matter`);
 	}
+	for (const text of frontMatterTexts(data)) {
+		for (const fragment of encodedTokens(text, false)) where(`${encodedTokenProblem(fragment)} (front matter)`);
+	}
+	// The rendered body must agree with the source reading: the answers below use the sections both see as filled.
+	const rendered = entry.rendered === undefined ? null : checkRenderedHtml(entry.rendered.html, analysis);
+	for (const problem of rendered?.problems ?? []) where(problem);
+	const filled = (anchor: string) => analysis.filledSections.has(anchor) && (rendered?.filledSections.has(anchor) ?? true);
 	const tokens = [...fromFrontMatter.flatMap(({ tokens: found }) => found), ...analysis.tokens];
 	for (const id of new Set(tokens)) {
 		if (!hasValue(id)) where(`value token "${id}" is not registered in src/lib/values/registry.ts`);
@@ -108,7 +125,7 @@ function readDocument(type: ContentType, entry: ContentEntry<DocumentData>, prob
 	for (const answer of data.answers) {
 		if (!analysis.anchors.includes(answer.anchor)) {
 			where(`answers: anchor "${answer.anchor}" (${answer.group}) is not an H2 of the body`);
-		} else if (!analysis.filledSections.has(answer.anchor)) {
+		} else if (!filled(answer.anchor)) {
 			where(`answers: section "${answer.anchor}" (${answer.group}) has no content`);
 		}
 	}
@@ -303,8 +320,10 @@ export function staleWarnings(publication: Publication, keys: ReadonlySet<string
 		if (!page.stale || !page.generated || !keys.has(page.key)) continue;
 		const revisionAt = publication.get(page.key, "en")?.ledger?.revisionAt;
 		if (revisionAt === undefined) continue;
-		const days = Math.floor((now.getTime() - Date.parse(revisionAt)) / DAY);
-		if (days > 14) {
+		// More than 14 days to the millisecond; the message rounds down to whole days.
+		const elapsed = now.getTime() - Date.parse(revisionAt);
+		const days = Math.floor(elapsed / DAY);
+		if (elapsed > 14 * DAY) {
 			warnings.push(
 				`${page.key} (${page.locale}) is still translated from revision ${page.translatedFrom}; the English file has been newer for ${days} days (since ${revisionAt})`,
 			);

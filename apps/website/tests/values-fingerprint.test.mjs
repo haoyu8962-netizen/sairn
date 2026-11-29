@@ -103,6 +103,8 @@ test("values-fingerprint.mjs prints the function's result and fails without outp
 		for (const [args, status] of [
 			[["--ids", ""], 1],
 			[["--ids", " , "], 1],
+			[["--ids", "fee.taker.base,,fee.maker.base"], 1],
+			[["--ids", "fee.taker.base,"], 1],
 			[["--ids", "fee.taker.base,no.such-id"], 1],
 			[["--ids", "markets.perps", "--snapshot", join(directory, "missing.json")], 1],
 			[[], 2],

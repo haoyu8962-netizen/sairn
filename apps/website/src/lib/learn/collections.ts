@@ -9,9 +9,7 @@ import type { FactsData, GlossaryData, GlossaryPointerData, LearnData } from "./
 
 export const VALUE_SOURCE: ValueSource = { snapshot };
 
-export interface RenderedEntry<Data> extends ContentEntry<Data> {
-	rendered?: { html: string };
-}
+export type RenderedEntry<Data> = ContentEntry<Data>;
 
 export interface LoadedContent {
 	learn: RenderedEntry<LearnData>[];
@@ -22,10 +20,18 @@ export interface LoadedContent {
 
 let loaded: Promise<LoadedContent> | undefined;
 
+/** pages.ts checks the rendered body only when it is there; in the build it must be, for every article and term. */
+function rendered<Data>(entries: RenderedEntry<Data>[]): RenderedEntry<Data>[] {
+	for (const entry of entries) {
+		if (typeof entry.rendered?.html !== "string") throw new Error(`${entry.filePath ?? entry.id}: the collection did not render this file`);
+	}
+	return entries;
+}
+
 export function loadContent(): Promise<LoadedContent> {
 	loaded ??= (async () => ({
-		learn: (await getCollection("learn")) as RenderedEntry<LearnData>[],
-		glossary: (await getCollection("glossary")) as RenderedEntry<GlossaryData>[],
+		learn: rendered((await getCollection("learn")) as RenderedEntry<LearnData>[]),
+		glossary: rendered((await getCollection("glossary")) as RenderedEntry<GlossaryData>[]),
 		facts: (await getCollection("facts")) as ContentEntry<FactsData>[],
 		pointers: (await getCollection("glossary-pointers")) as ContentEntry<GlossaryPointerData>[],
 	}))();

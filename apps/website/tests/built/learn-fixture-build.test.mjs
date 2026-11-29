@@ -6,6 +6,10 @@
 // asset modules), and test (tests/*.test.mjs) already builds for the plan tests in parallel files.
 // The checks of <html lang>, alternates, localized header and footer and the terminal link's `lang` parameter belong
 // to work package B's second step and are added after the merge.
+// Only C's own pages are checked here: the article and term pages whose slug starts with `fixture-c-` (every C fixture
+// does, and no other work package's does) and the two directory pages C's provider declares (`learn`, `glossary`,
+// whose children are C's keys only). B's fixture pages under /learn/ and /glossary/ (fixture-partial,
+// fixture-rtl-term…) are rendered by B's fixture route and checked by B's tests, as is the whole site's page set.
 
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
@@ -17,6 +21,7 @@ import { fileURLToPath } from "node:url";
 import brand from "../../../../brand/brand.json" with { type: "json" };
 import { BRAND_NAME, SITE_URL } from "../../src/config/brand.ts";
 import { RISK_SENTENCE } from "../../src/config/copy.ts";
+import { getLocale, localeOfPath } from "../../src/i18n/locales.ts";
 import { formatValue } from "../../src/lib/values/format.ts";
 import { readValue } from "../../src/lib/values/registry.ts";
 import { byName, closest, findAll, hasAttr, normalizedText, parseHtml, walk } from "./html.mjs";
@@ -55,13 +60,22 @@ function build(name, extra, args = []) {
 	return run([RUNNER, join(WORK, name, "dist"), join(WORK, name, "cache"), ...args], environment({ WEBSITE_FIXTURES: "1", ...extra }));
 }
 
-/** A copy of the fixtures with one file changed; the build reads it through WEBSITE_FIXTURE_CONTENT. */
-function brokenCopy(name, file, change) {
+/** A copy of the fixtures with some files changed; the build reads it through WEBSITE_FIXTURE_CONTENT. */
+function changedCopy(name, changes) {
 	const root = join(COPIES, name);
 	cpSync(FIXTURES, root, { recursive: true });
-	const path = join(root, file);
-	writeFileSync(path, change(readFileSync(path, "utf8")));
+	for (const { file, change } of changes) {
+		const path = join(root, file);
+		const before = readFileSync(path, "utf8");
+		const after = change(before);
+		if (after === before) throw new Error(`${name}: the change to ${file} did not apply`);
+		writeFileSync(path, after);
+	}
 	return root;
+}
+
+function changesOf(entry) {
+	return entry.changes ?? [{ file: entry.file, change: entry.change }];
 }
 
 const BROKEN = [
@@ -107,6 +121,64 @@ const BROKEN = [
 		change: (text) => text.replace("{#added-later}", "{#renamed}"),
 		expect: /fixture-c-guide\/ja\.md: anchors \[[^\]]*renamed[^\]]*\] differ from the English file's/,
 	},
+	{
+		// A second H1 and an unanchored H2 inside quotes, and an H3 whose id repeats an explicit anchor: only the
+		// rendered HTML shows them.
+		name: "rendered-structure",
+		file: "learn/fixture-c-other/en.md",
+		change: (text) =>
+			text
+				.replace("target of a glossary pointer.\n", "target of a glossary pointer.\n\n> # A second H1\n\n> ## Unanchored H2\n")
+				.replace("## Funding {#funding}\n\n", "## Funding {#funding}\n\n### Funding\n\n"),
+		expect: [
+			/fixture-c-other\/en\.md: an H1 in the rendered body \("A second H1"\)/,
+			/fixture-c-other\/en\.md: an H2 without an anchor in the rendered body \("Unanchored H2"\)/,
+			/fixture-c-other\/en\.md: id "funding" is used twice on the page/,
+		],
+	},
+	{
+		name: "encoded-token",
+		file: "glossary/fixture-c-twin/en.md",
+		change: (text) => text.replace("The order form uses it.", "The order form uses it at &#123;&#123;value:fee.taker.base&#125;&#125;."),
+		expect: /fixture-c-twin\/en\.md: value token "\{\{value:fee\.taker\.base\}\}" is written with character references or escapes/,
+	},
+	{
+		name: "answer-comment-only",
+		file: "learn/fixture-c-other/en.md",
+		change: (text) => text.replace("Longs and shorts pay each other at a rate set every hour.", "### Funding\n\n<!-- Empty answer. -->"),
+		expect: /fixture-c-other\/en\.md: answers: section "funding" \(fixture-c\.funding\) has no content/,
+	},
+	{
+		// The cross-file part (qa-other is not an anchor of the English file) is D's provider's; the token is C's.
+		name: "qa-unknown-token",
+		file: "market-qa/fixture-c-alpha/ja.json",
+		change: (text) => {
+			const data = JSON.parse(text);
+			data.items[0] = { ...data.items[0], anchor: "qa-other", a: "{{value:fee.no-such}} 5%." };
+			return `${JSON.stringify(data, null, "\t")}\n`;
+		},
+		expect: /fixture-c-alpha\/ja[\s\S]*value token "fee\.no-such" is not registered/,
+	},
+];
+
+// Copies that must still build. stale-pointer: the English article gains a section in revision 2 (no critical change)
+// and the pointer moves to it; the Japanese translation stays at revision 1, so it is stale but generated, without
+// that section.
+const VARIANTS = [
+	{
+		name: "stale-pointer",
+		changes: [
+			{
+				file: "learn/fixture-c-other/en.md",
+				change: (text) =>
+					text
+						.replace("revision: 1\n", "revision: 2\n")
+						.replace("## Where to see it {#where}", "## New section {#new-section}\n\nA section the Japanese file does not have yet.\n\n## Where to see it {#where}"),
+			},
+			{ file: "facts/learn/fixture-c-other.json", change: (text) => text.replace('"revision": 1,', '"revision": 2,') },
+			{ file: "glossary-pointers/fixture-c-funding-rate.json", change: (text) => text.replace('"anchor": "funding"', '"anchor": "new-section"') },
+		],
+	},
 ];
 
 async function limited(tasks, width) {
@@ -124,14 +196,13 @@ async function limited(tasks, width) {
 }
 
 const planFile = join(WORK, "plan.json");
-const [good, plan, ...broken] = await limited(
-	[
-		() => build("good", {}),
-		() => build("plan", {}, ["--plan", planFile]),
-		...BROKEN.map((entry) => () => build(entry.name, { WEBSITE_FIXTURE_CONTENT: brokenCopy(entry.name, entry.file, entry.change) })),
-	],
+const copyBuild = (entry) => () => build(entry.name, { WEBSITE_FIXTURE_CONTENT: changedCopy(entry.name, changesOf(entry)) });
+const [good, plan, ...others] = await limited(
+	[() => build("good", {}), () => build("plan", {}, ["--plan", planFile]), ...BROKEN.map(copyBuild), ...VARIANTS.map(copyBuild)],
 	1,
 );
+const broken = others.slice(0, BROKEN.length);
+const variants = others.slice(BROKEN.length);
 const DIST = join(WORK, "good", "dist");
 
 function listHtml(directory) {
@@ -168,17 +239,21 @@ function inOrder(document) {
 	return elements;
 }
 
-const PAGE_FILES = (prefixes) => listHtml(DIST).filter((file) => prefixes.some((prefix) => file.startsWith(prefix)));
-const CONTENT_PAGES = () =>
-	listHtml(DIST).filter((file) => /(?:^|\/)(?:learn|glossary)\/fixture-c-[a-z0-9-]+\/index\.html$/.test(file));
+/** C's pages in a build: fixture-c- articles and terms, and the two directory pages (see the header). */
+const C_PAGE = /^(?:[a-z-]+\/)?(?:learn|glossary)\/(?:fixture-c-[a-z0-9-]+\/)?index\.html$/;
+const C_PAGES = (dist = DIST) => listHtml(dist).filter((file) => C_PAGE.test(file));
+const CONTENT_PAGES = () => C_PAGES().filter((file) => /\/fixture-c-[a-z0-9-]+\/index\.html$/.test(file));
+const COMMON = (file) => {
+	const path = join(WEBSITE_ROOT, "src/i18n/ui/common", `${file}.json`);
+	return JSON.parse(readFileSync(existsSync(path) ? path : join(WEBSITE_ROOT, "src/i18n/ui/common/en.json"), "utf8"));
+};
 
 test("the fixture build succeeds", () => {
 	assert.equal(good.status, 0, good.output.slice(-4000));
 });
 
-test("exactly the eligible fixture pages and directories are built, per language", () => {
-	const built = listHtml(DIST).filter((file) => /(?:^|\/)(?:learn|glossary)\//.test(file) && !file.startsWith("fixture-"));
-	assert.deepEqual(built, [
+test("exactly the eligible fixture pages and directories of C are built, per language", () => {
+	assert.deepEqual(C_PAGES(), [
 		"de/learn/fixture-c-guide/index.html",
 		"de/learn/index.html",
 		"glossary/fixture-c-term/index.html",
@@ -230,6 +305,9 @@ test("every article and term page: complete static HTML, one H1 equal to the tit
 			const links = findAll(group, (element) => element.name === "a" && /[?&]utm_source=website(?:&|$)/.test(element.attrs.href ?? ""));
 			assert.equal(links.length, 1, `${file}: the trade block links into the terminal once`);
 			assert.ok(normalizedText(group).length > normalizedText(links[0]).length, `${file}: the trade block has its risk sentence`);
+			// The risk sentence of the page's own language (`common`, English until B ships that language's file).
+			const sentence = COMMON(getLocale(localeOfPath(`/${file.replace(/index\.html$/, "")}`)).file)["risk.sentence"];
+			assert.ok(normalizedText(group).includes(sentence), `${file}: the trade block says "${sentence}"`);
 		}
 	}
 	const english = page("learn/fixture-c-guide/index.html");
@@ -295,7 +373,9 @@ test("value tokens: the configured values, formatted per language, the brand nam
 });
 
 test("structured data: Article and BreadcrumbList describe the page, with its dates, language and publisher", () => {
-	for (const file of PAGE_FILES(["learn/fixture-c", "ja/learn/fixture-c", "de/learn/", "zh-hans/learn/", "ko/learn/"]).filter((file) => !file.endsWith("learn/index.html"))) {
+	const articles = CONTENT_PAGES().filter((file) => /(?:^|\/)learn\//.test(file));
+	assert.ok(articles.length >= 9, articles.join(", "));
+	for (const file of articles) {
 		const { document, jsonLd, html } = page(file);
 		const types = jsonLd.map((entry) => entry["@type"]);
 		assert.deepEqual(types, ["Article", "BreadcrumbList"], file);
@@ -442,6 +522,23 @@ for (const [index, entry] of BROKEN.entries()) {
 	test(`a broken fixture fails the build: ${entry.name}`, () => {
 		const result = broken[index];
 		assert.notEqual(result.status, 0, `${entry.name} built`);
-		assert.match(result.output, entry.expect);
+		for (const expect of [entry.expect].flat()) assert.match(result.output, expect);
 	});
 }
+
+test("a stale translation without the pointer's section: no term link and no directory entry into it", () => {
+	const result = variants[VARIANTS.findIndex((entry) => entry.name === "stale-pointer")];
+	assert.equal(result.status, 0, result.output.slice(-4000));
+	const dist = join(WORK, "stale-pointer", "dist");
+	const html = (file) => readFileSync(join(dist, file), "utf8");
+	const bodyLinks = (file) =>
+		findAll(findAll(parseHtml(html(file)), (element) => element.attrs.class?.includes("prose-body"))[0], byName("a")).map((element) => element.attrs.href);
+	assert.ok(bodyLinks("learn/fixture-c-guide/index.html").includes("/learn/fixture-c-other/#new-section"), "English links the new section");
+	assert.match(html("learn/fixture-c-other/index.html"), /<h2 id="new-section">/);
+	assert.ok(existsSync(join(dist, "ja/learn/fixture-c-other/index.html")), "the stale Japanese article is still generated");
+	assert.doesNotMatch(html("ja/learn/fixture-c-other/index.html"), /id="new-section"/);
+	assert.ok(!bodyLinks("ja/learn/fixture-c-guide/index.html").some((href) => href.includes("#new-section")), "no Japanese link to a missing section");
+	const catalog = findAll(parseHtml(html("ja/glossary/index.html")), hasAttr("data-catalog-item")).map((element) => findAll(element, byName("a"))[0].attrs.href);
+	assert.deepEqual(catalog, ["/ja/glossary/fixture-c-term/"], "the Japanese directory leaves the pointer out");
+	for (const file of C_PAGES(dist)) assert.doesNotMatch(html(file), /\/ja\/learn\/fixture-c-other\/#new-section/, file);
+});

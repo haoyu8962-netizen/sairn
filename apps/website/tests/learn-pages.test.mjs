@@ -200,6 +200,9 @@ test("translations: stale-critical below criticalChangedInRevision, merely stale
 	assert.equal(resolved.get("learn/guide", "de").stale, false);
 	const keys = new Set(["learn/guide"]);
 	assert.deepEqual(staleWarnings(resolved, keys, new Date("2026-11-24T06:00:00Z")), [], "14 days exactly is not yet late");
+	const justLate = staleWarnings(resolved, keys, new Date("2026-11-24T06:00:01Z"));
+	assert.equal(justLate.length, 1, "one second past 14 days is late, not only from day 15");
+	assert.match(justLate[0], /learn\/guide \(ko\) .* newer for 14 days/);
 	const late = staleWarnings(resolved, keys, new Date("2026-11-25T06:00:01Z"));
 	assert.equal(late.length, 1);
 	assert.match(late[0], /learn\/guide \(ko\) is still translated from revision 2; .* 15 days/);
@@ -359,4 +362,58 @@ test("the plan counts a pending article as the directory's child; the build does
 	assert.equal(plan.get("learn", "en").status, "live");
 	const build = await publication(result, {}, "build");
 	assert.equal(build.get("learn", "en").reason, "no-children");
+});
+
+test("rendered bodies: the build fails on what only the rendered HTML shows, naming the file", () => {
+	const rendered = (entry, html) => ({ ...entry, rendered: { html } });
+	const html = '<p>Lead paragraph about {{value:fee.taker.base}}.</p>\n<h2 id="basics-basics">Basics {#basics}</h2>\n<p>Text.</p>\n<h2 id="more-more">More {#more}</h2>\n<p>More text.</p>';
+	assert.doesNotThrow(() => report({ learn: [rendered(learn("guide", "en", "en"), html)], facts: [facts("learn/guide")] }));
+	failsWith(
+		{
+			learn: [rendered(learn("guide", "en", "en"), html.replace("<p>Text.</p>", "<blockquote>\n<h1>A second H1</h1>\n</blockquote>\n<p>Text.</p>"))],
+			facts: [facts("learn/guide")],
+		},
+		/guide\/en\.md: an H1 in the rendered body \("A second H1"\)/,
+	);
+	failsWith(
+		{ learn: [rendered(learn("guide", "en", "en"), html.replace("<p>Text.</p>", "<h3>Basics</h3>\n<!-- Empty answer. -->"))], facts: [facts("learn/guide")] },
+		/guide\/en\.md: answers: section "basics" \(guide\.what_is\) has no content/,
+	);
+});
+
+test("an encoded token is neither shown unseen by valuesHash nor hidden from the translation comparison", () => {
+	const entity = "&#123;&#123;value:fee.taker.base&#125;&#125;";
+	failsWith(
+		{ glossary: [{ ...term("twin", "en", "en"), body: `Term is a thing.\n\n## Use {#use}\n\nUsed at ${entity}.\n` }], facts: [facts("glossary/twin")] },
+		/twin\/en\.md: value token "\{\{value:fee\.taker\.base\}\}" is written with character references or escapes/,
+	);
+	failsWith(
+		{ learn: [learn("guide", "en", "en"), learn("guide", "ja", "ja", {}, BODY.replace("{{value:fee.taker.base}}", entity))], facts: [facts("learn/guide")] },
+		/guide\/ja\.md: value token "\{\{value:fee\.taker\.base\}\}" is written with character references/,
+	);
+	failsWith(
+		{ learn: [learn("guide", "en", "en", { title: `Fees ${entity}` })], facts: [facts("learn/guide")] },
+		/written with character references or escapes; .* \(front matter\)/,
+	);
+});
+
+test("market Q&A: an unknown, malformed or encoded value token in a question or answer fails the file", () => {
+	const qa = (a) => ({
+		market: "xyz:TSM",
+		locale: "ja",
+		revision: 1,
+		translatedFrom: 1,
+		rules: [],
+		claims: [],
+		items: [{ group: "tsm.what_is", anchor: "qa-other", q: "Q?", a }],
+	});
+	assert.equal(marketQaSchema.safeParse(qa("{{value:fee.taker.base}} です。")).success, true);
+	const unknown = marketQaSchema.safeParse(qa("{{value:fee.no-such}} 5%."));
+	assert.equal(unknown.success, false);
+	assert.deepEqual(unknown.error.issues.map((issue) => [issue.path.join("."), issue.message]), [
+		["items.0.a", 'value token "fee.no-such" is not registered in src/lib/values/registry.ts'],
+	]);
+	assert.equal(marketQaSchema.safeParse(qa("{{ value:fee.taker.base }}")).success, false, "malformed");
+	assert.equal(marketQaSchema.safeParse(qa("&#123;&#123;value:fee.taker.base&#125;&#125;")).success, false, "character references");
+	assert.equal(marketQaSchema.safeParse({ ...qa("A."), items: [{ group: "g", anchor: "qa-x", q: "{{value:no.such}}?", a: "A." }] }).success, false, "in q too");
 });

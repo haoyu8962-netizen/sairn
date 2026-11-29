@@ -15,6 +15,8 @@ interface Props {
 }
 
 const { view, jsonLd, kind } = Astro.props;
+// Nav takes the page type for the header's terminal campaign (`<locale>_learn`, `<locale>_glossary`, contract §12)
+// from work package B's second step on; until then the attribute is ignored.
 ---
 
 <Base
@@ -28,7 +30,7 @@ const { view, jsonLd, kind } = Astro.props;
 	locale={view.locale}
 	pageKey={view.key}
 >
-	<Nav locale={view.locale} />
+	<Nav locale={view.locale} pageType={kind} />
 	<main id="main">
 		<article lang={view.lang} data-page-kind={kind} class="mx-auto w-full max-w-2xl px-5 sm:px-6 pt-16 pb-20 md:pt-24 md:pb-28">
 			<LearnBreadcrumbs label={view.breadcrumbs.label} crumbs={view.breadcrumbs.crumbs} />
