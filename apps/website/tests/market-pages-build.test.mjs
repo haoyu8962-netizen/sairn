@@ -60,7 +60,14 @@ function build(outDir, env) {
 	assert.equal(result.status, 0, `${result.stdout}\n${result.stderr}`);
 }
 
-build(OUT, { WEBSITE_FIXTURES: "1" });
+try {
+	build(OUT, { WEBSITE_FIXTURES: "1" });
+} catch (error) {
+	// A failed build throws while the file loads, before node:test runs the after() hook: clean up here.
+	rmSync(OUT, { recursive: true, force: true });
+	rmSync(RELEASE_DIR, { recursive: true, force: true });
+	throw error;
+}
 
 // The same providers and the same committed ledger as the build (site.ts).
 const PUBLICATION = await fixtureBuildPublication(parseLedger(ledgerJson));
