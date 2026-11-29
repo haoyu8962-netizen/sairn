@@ -176,7 +176,7 @@ test("k: F allows a critical fact's numbers only in the sections the fact anchor
 	assert.ok(accepted);
 	const numbers = problems.filter((problem) => problem.rule === "numbers");
 	assert.equal(numbers.length, 1, JSON.stringify(numbers));
-	assert.match(numbers[0].message, /0\.045%/);
+	assert.match(numbers[0].message, /"0\.045"/);
 	assert.match(numbers[0].message, /mark-price|How the mark price is used/);
 });
 

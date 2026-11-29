@@ -163,10 +163,12 @@ test("the rendered body: a second H1 and an unanchored H2 inside quotes fail; th
 		'<blockquote>\n<h1 id="a-second-h1">A second H1</h1>\n</blockquote>\n<blockquote>\n<h2 id="unanchored-h2">Unanchored H2</h2>\n</blockquote>\n<h2 id="funding-funding">',
 	);
 	const problems = renderedProblems(quoted);
-	assert.ok(problems.some((problem) => /an H1 in the rendered body \("A second H1"\)/.test(problem)), problems.join("\n"));
-	assert.ok(problems.some((problem) => /an H2 without an anchor in the rendered body \("Unanchored H2"\)/.test(problem)), problems.join("\n"));
+	assert.ok(problems.some((problem) => /the rendered body: an H1 in the body \("A second H1"\)/.test(problem)), problems.join("\n"));
+	assert.ok(problems.some((problem) => /the rendered body: an H2 without an anchor \("Unanchored H2"\)/.test(problem)), problems.join("\n"));
+	// The rendered structure decides (structure.ts): an anchored H2 in a quote is an H2 inside a quote, whatever the
+	// source reading saw.
 	const anchoredInQuote = RENDERED_OK.replace("<h3 id=\"detail\">Detail</h3>", '<blockquote><h2 id="q">Quoted {#quoted}</h2></blockquote>');
-	assert.match(renderedProblems(anchoredInQuote).join("\n"), /H2 anchors of the rendered body \[funding, quoted, where\] differ from the source's \[funding, where\]/);
+	assert.match(renderedProblems(anchoredInQuote).join("\n"), /the rendered body: an H2 inside a quote \("Quoted"\)/);
 	const twice = RENDERED_OK.replace('<h3 id="detail">Detail</h3>', '<h3 id="funding">Funding</h3>');
 	assert.match(idProblems(twice).join("\n"), /id "funding" is used twice on the page/);
 	const template = RENDERED_OK.replace('<h3 id="detail">Detail</h3>', '<h3 id="related">Related</h3>');
@@ -259,9 +261,9 @@ test("round 2 #6: an H2 inside a list or quote fails, even with an anchor the so
 		'<ul>\n<li>\n<p>List item</p>\n<h2 id="nested-nested">Nested {#nested}</h2>\n</li>\n</ul>',
 	);
 	assert.deepEqual(analyzeMarkdown(source).anchors, ["funding", "nested", "where"]);
-	assert.match(renderedProblems(listed, source).join("\n"), /an H2 inside a list in the rendered body \("Nested"\)/);
+	assert.match(renderedProblems(listed, source).join("\n"), /the rendered body: an H2 inside a list \("Nested"\)/);
 	const quoted = listed.replace("<ul>\n<li>", "<blockquote>").replace("</li>\n</ul>", "</blockquote>");
-	assert.match(renderedProblems(quoted, source).join("\n"), /an H2 inside a quote in the rendered body/);
+	assert.match(renderedProblems(quoted, source).join("\n"), /the rendered body: an H2 inside a quote/);
 	assert.deepEqual(renderedProblems(RENDERED_OK.replace("<p>Text.</p>", "<ul><li>x</li></ul>")), [], "after the list closes, H2s are fine");
 });
 

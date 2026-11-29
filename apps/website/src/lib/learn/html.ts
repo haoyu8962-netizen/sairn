@@ -1,20 +1,20 @@
 // A small HTML reader for the rendered bodies of articles and terms, the way a browser tokenizes them: comments,
 // start and end tags (quoted attribute values may hold `>` and `<`), and text; character references decoded the way a
 // browser decodes them (decodeHtml()). On top of it, "visible text" (content-format §6.1). Which elements hide their
-// content is decided by work package F's definition, scripts/content-rules/visible.mjs (ownHiding, ownVisibility,
-// isClosedDetails), which the content checker and the built-page tests use too: one definition for the build, the
-// checker and the dist tests (integration seam l, 2026-11-29). This file only walks the tag sequence with it:
-//   - an element that hides itself (the `hidden` attribute unless its own inline style sets another display,
-//     aria-hidden="true", the `sr-only` class, an inline display:none or opacity of 0, a closed <dialog>, <script>,
-//     <style>, <template>, <noscript>) hides everything in it;
-//   - the nearest inline `visibility` on an element or an ancestor decides, and a descendant may set it back;
+// content is decided by work package F's definition, scripts/content-rules/visible.mjs (ownHiding, isClosedDetails),
+// which the content checker and the built-page tests use too: one definition for the build, the checker and the dist
+// tests (integration seam l, 2026-11-29). This file only walks the tag sequence with it:
+//   - an element that hides itself (the `hidden` attribute, aria-hidden="true", the `sr-only` class, a closed
+//     <dialog>, <script>, <style>, <template>, <noscript>) hides everything in it;
 //   - inside a <details> without `open` only its first <summary> is shown.
+// A `style` attribute is not read (the content security policy blocks inline styles; integration round 1). The
+// bodies hold no raw HTML at all (markdown-options.mjs fails a draft that has some), so what this reads is the
+// Markdown renderer's own output.
 // visible.mjs lives outside src/, which Tailwind does not scan (global.css @source), so its CSS words do not reach
-// the shared stylesheet. tests/visible-text-shared.test.mjs holds both readers to the same results.
-// Comments are not text, and neither are spaces, format and default-ignorable characters (soft hyphen, zero-width
-// characters, bidi marks) and controls. Style sheets are not read.
+// the shared stylesheet. Comments are not text, and neither are spaces, format and default-ignorable characters
+// (soft hyphen, zero-width characters, bidi marks) and controls. Style sheets are not read.
 
-import { isClosedDetails, ownHiding, ownVisibility as viewVisibility } from "../../../scripts/content-rules/visible.mjs";
+import { isClosedDetails, ownHiding } from "../../../scripts/content-rules/visible.mjs";
 
 /**
  * Named character references decoded by decodeHtml(): the markup ones, the braces, and every name for a space or an
@@ -218,23 +218,16 @@ function viewOf(part: HtmlPart): { tag: string; attr: (name: string) => string |
 	return { tag: part.kind === "tag" ? part.name : "", attr: (name) => attribute(part, name) ?? null };
 }
 
-/** Whether this start tag hides itself and everything in it (not counting visibility, which descendants may undo). */
+/** Whether this start tag hides itself and everything in it. */
 export function hidesContent(part: HtmlPart): boolean {
 	if (part.kind !== "tag" || part.closing) return false;
 	return ownHiding(viewOf(part)) !== null;
-}
-
-/** The element's own inline visibility: "hidden" (either hiding value), "visible", or null when it sets none. */
-function ownVisibility(part: HtmlPart): "hidden" | "visible" | null {
-	return viewVisibility(viewOf(part));
 }
 
 interface OpenElement {
 	name: string;
 	/** Hidden with everything in it: by itself, an ancestor, or a closed <details> around it. */
 	removed: boolean;
-	/** The visibility in effect here (inherited unless the element sets its own). */
-	unseenHere: boolean;
 	/** A <details> without `open`: only its first <summary> child is shown. */
 	closedDetails: boolean;
 	/** For a closed <details>: whether its first <summary> child has been seen. */
@@ -258,13 +251,13 @@ export function readParts(parts: readonly HtmlPart[]): { shown: boolean[]; open:
 			continue;
 		}
 		if (part.kind === "text") {
-			shown.push(top === undefined || (!top.removed && !top.unseenHere && !top.closedDetails));
+			shown.push(top === undefined || (!top.removed && !top.closedDetails));
 			continue;
 		}
 		if (part.closing) {
 			const at = stack.map((element) => element.name).lastIndexOf(part.name);
 			const closed = at >= 0 ? stack[at] : undefined;
-			shown.push(closed !== undefined && !closed.removed && !closed.unseenHere);
+			shown.push(closed !== undefined && !closed.removed);
 			if (at >= 0) stack.splice(at);
 			continue;
 		}
@@ -274,14 +267,11 @@ export function readParts(parts: readonly HtmlPart[]): { shown: boolean[]; open:
 			inClosedDetails = false;
 		}
 		const removed = (top?.removed ?? false) || inClosedDetails || hidesContent(part);
-		const visibility = ownVisibility(part);
-		const unseenHere = visibility === null ? (top?.unseenHere ?? false) : visibility === "hidden";
-		shown.push(!removed && !unseenHere);
+		shown.push(!removed);
 		if (VOID_ELEMENTS.has(part.name)) continue;
 		stack.push({
 			name: part.name,
 			removed,
-			unseenHere,
 			closedDetails: isClosedDetails(viewOf(part)),
 			summarySeen: false,
 		});

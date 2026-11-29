@@ -1,6 +1,6 @@
 // The built-page rules (tests/built/page-rules.mjs) on the inputs of the last review of round 2 (work package F,
-// third round, 2026-11-29): visibility by the one definition the content checker uses (opacity, inherited
-// visibility), a malformed Terms anchor reported instead of thrown, English left in a Spanish, French or German
+// third round, 2026-11-29): visibility by the one definition the content checker uses (no style attribute is read,
+// integration round 1), a malformed Terms anchor reported instead of thrown, English left in a Spanish, French or German
 // sentence, and the page type taken from the published manifest (tests/built/page-types.mjs), not from markers.
 
 import assert from "node:assert/strict";
@@ -20,17 +20,17 @@ const EN_NOTICE = { "restricted.footer": "Not available in the US or other restr
 const risk = (html, locale, marketPage) => riskSentenceProblems(parseHtml(html), { locale, riskSentence: RISK[locale], marketPage });
 const notice = (html) => restrictedNoticeProblems(parseHtml(html), { locale: "en", anchor: "22-restricted-persons", notice: expectedNotice(EN_NOTICE) });
 
-test("a risk sentence at opacity 0, or under an inherited visibility:hidden, is not seen (important 5)", () => {
+test("a style attribute neither hides nor shows a risk sentence: the CSP blocks inline styles (important 5; integration round 1, decision 5)", () => {
 	const html = read("en.html");
-	for (const hide of ['<p style="opacity:0">', '<p style="opacity: 0.0 !important">', '<p style="OPACITY:0%">', '<p style="visibility:hidden">']) {
-		assert.ok(risk(html.replace(`<p>${RISK.en}</p>`, `${hide}${RISK.en}</p>`), "en", false).some((problem) => problem.includes("shows no en risk sentence")), hide);
+	// Under the pages' content security policy (no 'unsafe-inline' in style-src) a browser applies none of these, so
+	// the sentence is seen: the review's cascade cases (opacity:0!important;opacity:1 and the reverse) cannot differ.
+	for (const style of ["opacity:0", "opacity: 0.0 !important", "OPACITY:0%", "visibility:hidden", "opacity:0!important;opacity:1", "opacity:1!important;opacity:0", "display:none"]) {
+		assert.deepEqual(risk(html.replace(`<p>${RISK.en}</p>`, `<p style="${style}">${RISK.en}</p>`), "en", false), [], style);
 	}
-	const inherited = html.replace(`<p>${RISK.en}</p>`, `<div style="visibility:hidden"><p>${RISK.en}</p></div>`);
-	assert.ok(risk(inherited, "en", false).some((problem) => problem.includes("shows no en risk sentence")), "visibility is inherited");
-	const restored = html.replace(`<p>${RISK.en}</p>`, `<div style="visibility:hidden"><p style="visibility:visible">${RISK.en}</p></div>`);
-	assert.deepEqual(risk(restored, "en", false), [], "a child may set visibility:visible again");
-	assert.deepEqual(risk(html.replace(`<p>${RISK.en}</p>`, `<p style="opacity:0.5">${RISK.en}</p>`), "en", false), [], "half opacity is seen");
-	const market = read("ar-market.html").replace(`<p>${RISK.ar}</p>`, `<p style="opacity:0">${RISK.ar}</p>`);
+	assert.deepEqual(risk(html.replace(`<p>${RISK.en}</p>`, `<div style="visibility:hidden"><p>${RISK.en}</p></div>`), "en", false), []);
+	// `hidden` hides, whatever a style attribute says.
+	assert.ok(risk(html.replace(`<p>${RISK.en}</p>`, `<p hidden style="display:block">${RISK.en}</p>`), "en", false).some((problem) => problem.includes("shows no en risk sentence")));
+	const market = read("ar-market.html").replace(`<p>${RISK.ar}</p>`, `<p hidden>${RISK.ar}</p>`);
 	assert.ok(risk(market, "ar", true).some((problem) => problem.includes("shows no ar risk sentence")));
 });
 

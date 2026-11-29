@@ -4,13 +4,16 @@
 //   { file, locale, type, risk: "high" | "normal", riskBasis: "facts" | "no-facts", problems: [{ line, rule, message }] }
 //
 // `rule` is a plan rule number (R2 … R14) or one of the checker's own codes: withdrawn, latency, front-matter,
-// structure, values, numbers, contracts, translation, script, residual-english, facts, format.
+// structure, values, numbers, contracts, translation, script, residual-english, facts, stale-unverifiable, format.
 // Usage errors and broken rule files throw CheckerUsageError (the command exits 2); content problems never throw.
 //
 // Since 2026-11-29 (work package F, "check the rendered result") a draft's body is not read by the checker's own
-// Markdown parser: Astro's Markdown processor renders it (render.mjs), jsdom parses the HTML, and every rule reads
-// that DOM the way a browser shows it (document.mjs, visible.mjs). Only the front matter is parsed here
-// (frontmatter.mjs). Q&A files and interface dictionaries are JSON whose strings the pages print as plain text, so
+// Markdown parser: Astro's Markdown processor renders it (render.mjs, with the website's one copy of the Markdown
+// settings, markdown-options.mjs), jsdom parses the HTML, and every rule reads that DOM the way a browser shows it
+// (document.mjs, visible.mjs). The structure verdicts are work package C's own function on the rendered HTML
+// (src/lib/learn/structure.ts), so the checker and the build agree on every draft. A draft holds no raw HTML: any tag
+// or comment in its body is a structure problem (integration round 1, decision 1). Only the front matter is parsed
+// here (frontmatter.mjs). Q&A files and interface dictionaries are JSON whose strings the pages print as plain text, so
 // their parsed strings are read as they are.
 
 import { createHash } from "node:crypto";
@@ -22,13 +25,16 @@ import { FEATURE_CLAIMS } from "../../src/config/feature-claims.ts";
 import { getLocale, isLocaleCode, localeFromFile } from "../../src/i18n/locales.ts";
 import { CANONICAL_NUMBER_PATTERN } from "../../src/lib/values/fingerprint.ts";
 import { listValueIds } from "../../src/lib/values/registry.ts";
+import { MARKDOWN_SETTINGS, markdownSettingsData } from "../../markdown-options.mjs";
+import { answerProblems, readRenderedStructure } from "../../src/lib/learn/structure.ts";
 import { EXPLICIT_ANCHOR, readRendered } from "./document.mjs";
 import { brandLiteralPattern, FORBIDDEN_CLAIMS, HIP3_CROSS_MARGIN, hip3CrossMarginSentences, LATENCY_CLAIM, PLAN_RULES } from "./english.mjs";
 import { FrontMatterError, splitFrontMatter } from "./frontmatter.mjs";
 import { LOCALE_LISTS_DIR, LocaleListError, loadLocaleLists, requireLocaleList, serializableList } from "./locale-lists.mjs";
-import { asciiDigits, BENIGN_NUMBERS, benignRanges, decimalOf, HARD_CODED_NUMBER, NUMBER_PATTERN, numbersOf } from "./numbers.mjs";
-import { astroDependencyManifest, parseFragment, renderMarkdown } from "./render.mjs";
+import { ALLOWED_SENTENCES, asciiDigits, decimalOf, NUMBER_NAMES, NUMBER_PATTERN, numberMatches, numbersOf, sentencesOf } from "./numbers.mjs";
+import { astroDependencyManifest, parseFragment, renderDraft } from "./render.mjs";
 import {
+	ENGLISH_CLOSED_CLASS,
 	ENGLISH_FUNCTION_WORDS,
 	EXEMPT_TERMS,
 	HAN_VARIANT_TABLE,
@@ -39,7 +45,7 @@ import {
 	withoutLatinNames,
 } from "./writing.mjs";
 
-export { decimalOf, EXEMPT_TERMS, HARD_CODED_NUMBER, NUMBER_PATTERN };
+export { decimalOf, EXEMPT_TERMS, NUMBER_PATTERN };
 
 export const WEBSITE_ROOT = fileURLToPath(new URL("../../", import.meta.url));
 export const DEFAULT_SNAPSHOT = resolve(WEBSITE_ROOT, "src/data/market-structure.json");
@@ -51,9 +57,10 @@ export const TYPES = ["learn", "glossary", "market-qa", "ui"];
 
 /**
  * Bumped by hand whenever the checker's own logic changes what it reports; part of rulesVersion. 4: the body is
- * read from Astro's rendering (2026-11-29, third round).
+ * read from Astro's rendering (2026-11-29, third round). 5: no raw HTML, every number, C's structure function,
+ * stale-unverifiable (integration round 1).
  */
-export const CHECKER_LOGIC_VERSION = 4;
+export const CHECKER_LOGIC_VERSION = 5;
 
 /** Shared contract §4.1: any of these rules in `rules` makes a draft high-risk. */
 export const HIGH_RISK_RULES = ["R5", "R7", "R8", "R12", "R13"];
@@ -81,8 +88,6 @@ const VALUE_TOKEN = new RegExp(VALUE_TOKEN_PATTERN.source, "g");
 const EXACT_VALUE_TOKEN = new RegExp(`^${VALUE_TOKEN_PATTERN.source}$`);
 const ANY_DOUBLE_BRACE = /\{\{[^{}]*\}\}/g;
 const ANCHOR = /^[a-z0-9-]+$/;
-/** A reference link the renderer left as text because its label has no definition: `[text][label]` or `[label][]`. */
-const UNRESOLVED_REFERENCE = /\[((?:[^[\]\\\n]|\\.)*)\]\[((?:[^[\]\\\n]|\\.)*)\]/g;
 /** The origin relative links are resolved against; a link to another origin leaves the site. */
 const SITE_ORIGIN = "https://site.invalid";
 
@@ -100,10 +105,10 @@ function rendererVersions() {
 }
 
 /**
- * Loads every rule the checker applies. `localesDir` is for tests (fixture lists); the command always uses
- * scripts/content-rules/locales/.
+ * Loads every rule the checker applies. `localesDir` is for tests (fixture lists) and so is `markdown` (changed
+ * Markdown settings); the command always uses scripts/content-rules/locales/ and the website's settings.
  */
-export function loadRuleSet({ localesDir = LOCALE_LISTS_DIR, brand } = {}) {
+export function loadRuleSet({ localesDir = LOCALE_LISTS_DIR, brand, markdown = MARKDOWN_SETTINGS } = {}) {
 	let localeLists;
 	try {
 		localeLists = loadLocaleLists(localesDir);
@@ -124,17 +129,19 @@ export function loadRuleSet({ localesDir = LOCALE_LISTS_DIR, brand } = {}) {
 		hanVariants: HAN_VARIANT_TABLE,
 		thresholds: WRITING_THRESHOLDS,
 		englishFunctionWords: ENGLISH_FUNCTION_WORDS,
+		englishClosedClass: ENGLISH_CLOSED_CLASS,
 		nativeFunctionWords: NATIVE_FUNCTION_WORDS,
 		exemptTerms: EXEMPT_TERMS,
 		legalPaths: LEGAL_PATHS,
 		highRiskRules: HIGH_RISK_RULES,
 		riskValuePrefixes: RISK_VALUE_PREFIXES,
-		hardCodedNumbers: HARD_CODED_NUMBER,
-		benignNumbers: BENIGN_NUMBERS,
+		numberNames: NUMBER_NAMES,
+		allowedSentences: ALLOWED_SENTENCES,
 		contractCode: CONTRACT_CODE_PATTERN,
 		number: NUMBER_PATTERN,
 		valueToken: VALUE_TOKEN_PATTERN,
 		renderer: rendererVersions(),
+		markdown,
 	};
 	ruleSet.version = rulesVersion(ruleSet);
 	return ruleSet;
@@ -161,17 +168,19 @@ export function rulesVersion(ruleSet) {
 		hanVariants: { simplified: ruleSet.hanVariants.simplified, traditional: ruleSet.hanVariants.traditional },
 		thresholds: ruleSet.thresholds,
 		englishFunctionWords: ruleSet.englishFunctionWords,
+		englishClosedClass: ruleSet.englishClosedClass,
 		nativeFunctionWords: ruleSet.nativeFunctionWords,
 		exemptTerms: ruleSet.exemptTerms,
 		legalPaths: ruleSet.legalPaths,
 		highRiskRules: ruleSet.highRiskRules,
 		riskValuePrefixes: ruleSet.riskValuePrefixes,
-		hardCodedNumbers: ruleSet.hardCodedNumbers.map(({ name, pattern }) => ({ name, ...regexData(pattern) })),
-		benignNumbers: Object.fromEntries(Object.entries(ruleSet.benignNumbers).map(([locale, entries]) => [locale, entries.map(({ id, pattern, why }) => ({ id, pattern, why }))])),
+		numberNames: ruleSet.numberNames,
+		allowedSentences: Object.fromEntries(Object.entries(ruleSet.allowedSentences).map(([locale, entries]) => [locale, entries.map(({ id, pattern, why }) => ({ id, pattern, why }))])),
 		contractCode: regexData(ruleSet.contractCode),
 		number: regexData(ruleSet.number),
 		valueToken: regexData(ruleSet.valueToken),
 		renderer: ruleSet.renderer ?? null,
+		markdown: markdownSettingsData(ruleSet.markdown ?? MARKDOWN_SETTINGS),
 	};
 	return createHash("sha256").update(canonicalJson(data)).digest("hex");
 }
@@ -377,8 +386,10 @@ function settleLocale(base, declared, fromName) {
 }
 
 const DRAFT_KEYS = ["id", "locale", "title", "description", "keyPoints", "revision", "translatedFrom", "rules", "claims", "answers", "related", "nativeReviewed"];
+/** A term also has its other names (C's glossary schema), which its page prints and the term links match. */
+const GLOSSARY_KEYS = [...DRAFT_KEYS, "aliases"];
 /** The front matter fields a reader sees on the page (the templates print them as text). */
-const SHOWN_KEYS = ["title", "description", "keyPoints"];
+const SHOWN_KEYS = ["title", "description", "keyPoints", "aliases"];
 
 /** The page a draft is rendered on, for resolving its relative links as the browser does. */
 function pageBase(type, locale, id) {
@@ -418,33 +429,47 @@ async function parseDraft(base, fromName, context) {
 		}
 	}
 
-	// The body, rendered as the website renders it and read as a browser shows it.
-	const body = split ? split.body : text;
-	const bodyLine = split?.bodyLine ?? 1;
+	// The body, rendered as the website renders it (the text after the front matter, trimmed, with the front matter
+	// and the file's URL, as Astro's glob loader renders it) and read as a browser shows it.
+	const rawBody = split ? split.body : text;
+	const leading = rawBody.length - rawBody.trimStart().length;
+	const body = rawBody.trim();
+	const bodyLine = (split?.bodyLine ?? 1) + (rawBody.slice(0, leading).match(/\n/g)?.length ?? 0);
 	base.body = body;
 	base.bodyLine = bodyLine;
-	base.html = await renderMarkdown(body);
+	const rendered = await renderDraft(body, { frontmatter: data ?? {}, file: resolve(context.cwd, base.file), settings: context.ruleSet.markdown });
+	base.html = rendered.html;
+	for (const { html, line } of rendered.rawHtml) {
+		const shown = html.length > 60 ? `${html.slice(0, 57)}...` : html;
+		add(line === null ? null : bodyLine + line - 1, "structure", `raw HTML ${JSON.stringify(shown)}: a draft is Markdown only, without HTML tags or comments (content-format §6); write it in Markdown`);
+	}
 	const fragment = await parseFragment(base.html);
 	const model = readRendered(fragment, { body, bodyLine });
 	base.model = model;
 	base.attributeTokens = attributeTokens(fragment);
 	base.pageBase = pageBase(base.type, base.locale, typeof fm.id === "string" ? fm.id : null);
-	checkStructure(base, model, fm);
+	// Structure: work package C's own function on the rendered HTML (src/lib/learn/structure.ts), the one the build
+	// fails with, and its answers check (integration round 1, decision 6).
+	const structure = readRenderedStructure(base.html);
+	for (const problem of structure.problems) add(null, "structure", problem);
+	const answersToCheck = (Array.isArray(fm.answers) ? fm.answers : []).filter((answer) => typeof answer?.group === "string" && typeof answer?.anchor === "string");
+	for (const problem of answerProblems(answersToCheck, structure)) add(null, "structure", problem);
 
-	base.sections = model.sections.map((section) => ({
+	// The sections take their anchors from the same reading: the n-th H2 of the DOM is the n-th of the structure.
+	model.sections.forEach((section, index) => {
+		if (index === 0) return;
+		const anchor = structure.h2[index - 1]?.anchor ?? null;
+		section.anchor = anchor ?? `#line-${section.heading?.line ?? bodyLine}`;
+	});
+	base.sections = model.sections.map((section, index) => ({
 		anchor: section.anchor,
 		line: section.heading?.line ?? bodyLine,
 		prose: model.prose.text.slice(section.proseStart, section.proseEnd),
 		all: model.all.text.slice(section.allStart, section.allEnd),
 		proseStart: section.proseStart,
-		links: model.links.filter((link) => link.section === model.sections.indexOf(section)).map((link) => link.href),
+		links: model.links.filter((link) => link.section === index).map((link) => link.href),
 	}));
-	base.anchors = model.headings.filter((heading) => heading.depth === 2 && heading.anchor !== null && ANCHOR.test(heading.anchor)).map((heading) => heading.anchor);
-	for (const [index, answer] of (Array.isArray(fm.answers) ? fm.answers : []).entries()) {
-		if (answer && typeof answer.anchor === "string" && !base.anchors.includes(answer.anchor)) {
-			add(null, "structure", `answers[${index}] points at #${answer.anchor}, which is not an H2 anchor of the body`);
-		}
-	}
+	base.anchors = structure.anchors;
 	base.claims = Array.isArray(fm.claims) ? fm.claims : [];
 	base.rules = Array.isArray(fm.rules) ? fm.rules : [];
 	base.revision = fm.revision;
@@ -470,69 +495,16 @@ function attributeTokens(fragment) {
 	return tokens;
 }
 
-/**
- * Structure, on the rendered headings (shared contract §4.2): no H1 (Markdown, underlined or raw HTML, also inside a
- * quote or a list), no heading inside a quote or a list, every H2 with an explicit anchor of a-z, 0-9 and -, unique,
- * not qa-; the body opens with its lead paragraph; a reference link the renderer could not resolve.
- */
-function checkStructure(base, model, fm) {
-	const add = (line, message) => base.add(line, "structure", message);
-	const seen = new Map();
-	for (const heading of model.headings) {
-		const name = `<h${heading.depth}>`;
-		if (heading.raw) {
-			add(heading.line, `the body has a raw HTML ${name}; write headings in Markdown (## Title {#anchor}), and the template prints the only H1`);
-			continue;
-		}
-		if (heading.inQuote) {
-			add(heading.line, "a heading inside a blockquote; headings are not quoted: write ## Title {#anchor} at the top level");
-			continue;
-		}
-		if (heading.inList) {
-			add(heading.line, `a heading (${name} "${heading.text}") inside a list item; write ## Title {#anchor} at the top level, outside lists`);
-			continue;
-		}
-		if (heading.depth === 1) {
-			if (heading.underline === "=") add(heading.line, `the body has an H1 ("${heading.text}" underlined with =); the template prints the title as the only H1`);
-			else add(heading.line, "the body has an H1; the template prints the title as the only H1");
-			continue;
-		}
-		if (heading.depth === 2 && heading.underline === "-") {
-			add(heading.line, `"${heading.text}" is a heading underlined with -; write ## Title {#anchor}`);
-			continue;
-		}
-		if (heading.depth !== 2) continue;
-		if (heading.anchor === null) {
-			add(heading.line, `H2 "${heading.text}" has no {#anchor}`);
-			continue;
-		}
-		const anchor = heading.anchor;
-		if (!ANCHOR.test(anchor)) add(heading.line, `anchor "${anchor}" may use only a-z, 0-9 and -`);
-		else if (anchor.startsWith("qa-")) add(heading.line, `anchor "${anchor}": the qa- prefix is reserved for market Q&A`);
-		if (seen.has(anchor)) add(heading.line, `anchor "${anchor}" is used twice (line ${seen.get(anchor)})`);
-		else seen.set(anchor, heading.line);
-	}
-	if (model.empty) add(base.bodyLine, "the body is empty");
-	else if (model.firstElement && /^h[1-6]$/.test(model.firstElement.localName)) {
-		const first = model.headings.find((heading) => heading.element === model.firstElement) ?? model.headings[0];
-		add(first?.line ?? base.bodyLine, "the body opens with a heading; it opens with the lead paragraph");
-	}
-	const prose = model.prose.text;
-	for (const match of prose.matchAll(UNRESOLVED_REFERENCE)) {
-		const label = normalizeLabel(match[2] === "" ? match[1] : match[2]);
-		add(model.prose.lineAt(match.index), `the reference link "${match[0]}" has no definition [${label}]: in the draft`);
-	}
-	void fm;
-}
-
-/** A reference label as CommonMark matches it: case-folded, inner whitespace collapsed. */
-export function normalizeLabel(label) {
-	return label.trim().replace(/\s+/g, " ").toLowerCase();
-}
-
 function validateDraftFrontMatter(base, fm, context) {
 	const add = (message) => base.add(null, "front-matter", message);
-	for (const key of Object.keys(fm)) if (!DRAFT_KEYS.includes(key)) add(`unknown field "${key}" (dates and risk are not front matter)`);
+	const keys = base.type === "glossary" ? GLOSSARY_KEYS : DRAFT_KEYS;
+	for (const key of Object.keys(fm)) if (!keys.includes(key)) add(`unknown field "${key}" (dates and risk are not front matter)`);
+	if (base.type === "glossary" && fm.aliases !== undefined) {
+		const aliases = fm.aliases;
+		if (!Array.isArray(aliases) || aliases.some((alias) => typeof alias !== "string" || alias.trim() === "") || new Set(aliases).size !== aliases.length) {
+			add('"aliases" must be a list of distinct non-empty names');
+		}
+	}
 	if (typeof fm.id !== "string" || !ANCHOR.test(fm.id)) add('"id" must be a slug of a-z, 0-9 and -');
 	for (const key of ["title", "description"]) if (typeof fm[key] !== "string" || fm[key].trim() === "") add(`"${key}" must be non-empty text`);
 	if (!Number.isInteger(fm.revision) || fm.revision < 1) add('"revision" must be an integer from 1');
@@ -596,6 +568,9 @@ export function jsonStringValues(text) {
 	return values;
 }
 
+/** An HTML tag or comment in plain text: `<b>`, `</b>`, `<br/>`, `<!--`. `1 < 2` is not one. */
+const RAW_HTML_TEXT = /<(?:[A-Za-z][A-Za-z0-9-]*(?=[\s/>])[^<>]*>?|\/[A-Za-z][A-Za-z0-9-]*\s*>|!--)/;
+
 const QA_KEYS = ["market", "locale", "revision", "translatedFrom", "rules", "claims", "items"];
 const QA_ITEM_KEYS = ["group", "anchor", "q", "a"];
 
@@ -657,6 +632,12 @@ function parseQa(base, fromName, context) {
 			}
 			base.items.push({ ...item, line, questionLine: aligned ? questionLines[index].line : line, answerLine: aligned ? answerLines[index].line : line });
 		}
+	}
+	// A question or an answer is plain text and holds no HTML (integration round 1, decision 1): the page would print
+	// a tag as text, or a later renderer would not.
+	for (const entry of base.strings) {
+		const tag = RAW_HTML_TEXT.exec(entry.text);
+		if (tag) add(entry.line, "structure", `raw HTML ${JSON.stringify(tag[0])} in a Q&A ${entry.key === "q" ? "question" : "answer"}: questions and answers are plain text, without HTML tags or comments`);
 	}
 	base.prose = base.items.flatMap((item) => [item.q, item.a].filter((part) => typeof part === "string")).join("\n");
 	base.answers = [];
@@ -789,15 +770,15 @@ function checkOne(file, context) {
 
 	// Hard-coded numbers.
 	const facts = factsFor(file, context);
-	for (const problem of facts.problems) add(null, "facts", problem);
+	for (const problem of facts.problems) add(null, problem.rule, problem.message);
 	if (file.type === "learn" || file.type === "glossary") checkDraftNumbers(file, context, facts.allowed, add);
-	if (file.type === "market-qa") checkQaNumbers(file, add);
+	if (file.type === "market-qa") checkQaNumbers(file, context, add);
 
 	// Writing system and residual English, on the text a reader sees.
 	if (file.locale && isLocaleCode(file.locale)) {
 		const prose = cleanProse(file.prose ?? "");
 		for (const message of scriptProblems(file.locale, prose, ruleSet.thresholds)) add(null, "script", message);
-		const residual = residualEnglishProblem(file.locale, withoutLatinNames(withoutExemptTerms(prose, context), ruleSet.exemptTerms), ruleSet.thresholds, ruleSet.englishFunctionWords, ruleSet.nativeFunctionWords);
+		const residual = residualEnglishProblem(file.locale, withoutLatinNames(withoutExemptTerms(prose, context), ruleSet.exemptTerms), ruleSet.thresholds, ruleSet.englishFunctionWords, ruleSet.nativeFunctionWords, ruleSet.englishClosedClass);
 		if (residual) add(null, "residual-english", residual);
 	}
 
@@ -860,41 +841,46 @@ function withoutExemptTerms(prose, context) {
 // The fact table: risk, anchors and the worked examples' numbers
 
 /**
- * What the fact table says about `file`: its risk basis, whether it has a critical fact, its problems, and the
- * numbers each section may write by hand (a worked example registered as a critical fact and anchored to the
- * section: its `numbers`, shared contract §4.4, or the numbers of a full fact table's `condition` and `value`).
+ * What the fact table says about `file`: its risk basis, whether it has a critical fact, its problems ({ rule,
+ * message }), and the numbers each section may write by hand (a worked example registered as a critical fact and
+ * anchored to the section: its `numbers`, shared contract §4.4, or the numbers of a full fact table's `condition` and
+ * `value`).
  *
  * A translation the contract lets stay online while it is stale (§4.4: `translatedFrom` below the English revision,
- * but not below `criticalChangedInRevision`, so no critical fact changed since it was translated) is not failed
- * because the English draft has since renamed or dropped a section a fact anchors (review round 2, important 1): the
- * anchors of a stale translation are not compared (§4.2). Such a fact's numbers are allowed in the translation's
- * sections that no longer exist in the current English draft (with --against), or, without it, in the sections the
- * table does not name: where the renamed section of the translation can be. See the README for this reading.
+ * but not below `criticalChangedInRevision`) is not failed for anchors the English draft has since renamed (§4.2 does
+ * not compare a stale translation's anchors). But its numbers are allowed only where they can be checked: in its
+ * sections whose anchor is an anchor of a critical fact of the current table (integration round 1, decision 3). When
+ * a critical fact with numbers anchors a section the stale translation does not have, the translation cannot be
+ * checked against the table: that is `stale-unverifiable` (it cannot stay online; it needs a new translation), and
+ * its numbers elsewhere are reported as `numbers`.
  */
 function factsFor(file, context) {
 	const table = context.factTable;
 	const result = { basis: table ? "facts" : "no-facts", critical: false, problems: [], allowed: new Map() };
 	if (!table) return result;
-	if (table.key !== file.identity) result.problems.push(`the fact table is for "${table.key}", not "${file.identity}"`);
+	const problem = (rule, message) => result.problems.push({ rule, message });
+	if (table.key !== file.identity) problem("facts", `the fact table is for "${table.key}", not "${file.identity}"`);
 	result.critical = table.facts.some((fact) => fact.critical);
 	const anchors = file.anchors ?? null;
 	const currentRevision = Number.isInteger(context.english?.revision) ? context.english.revision : table.revision;
 	const stale = file.locale !== "en" && Number.isInteger(file.translatedFrom) && Number.isInteger(currentRevision) && file.translatedFrom < currentRevision;
 	const allowedStale = stale && Number.isInteger(table.criticalChangedInRevision) && file.translatedFrom >= table.criticalChangedInRevision;
-	const named = new Set(table.facts.flatMap((fact) => fact.anchors ?? []));
-	const englishAnchors = context.english?.anchors ? new Set(context.english.anchors) : null;
-	const orphans = anchors ? anchors.filter((anchor) => (englishAnchors ? !englishAnchors.has(anchor) : !named.has(anchor))) : [];
 	for (const fact of table.facts) {
 		const missing = anchors ? (fact.anchors ?? []).filter((anchor) => !anchors.includes(anchor)) : [];
+		const numbers = [...(fact.numbers ?? [])];
+		if (fact.critical && typeof fact.condition === "string" && fact.condition.trim() !== "") numbers.push(...numbersOf(`${fact.condition}\n${fact.value ?? ""}`, "en"));
 		if (!allowedStale) {
-			for (const anchor of missing) result.problems.push(`fact ${fact.id ?? "?"} anchors #${anchor}, which is not an H2 anchor of the draft`);
+			for (const anchor of missing) problem("facts", `fact ${fact.id ?? "?"} anchors #${anchor}, which is not an H2 anchor of the draft`);
+		} else if (fact.critical && numbers.length > 0) {
+			for (const anchor of missing) {
+				problem(
+					"stale-unverifiable",
+					`fact ${fact.id ?? "?"} (critical, with numbers) anchors #${anchor}, which this stale translation (translatedFrom ${file.translatedFrom}, English revision ${currentRevision}) does not have: its worked example cannot be checked against the current table, so it cannot stay online; translate it again`,
+				);
+			}
 		}
 		if (!fact.critical) continue;
-		const numbers = [...(fact.numbers ?? [])];
-		if (typeof fact.condition === "string" && fact.condition.trim() !== "") numbers.push(...numbersOf(`${fact.condition}\n${fact.value ?? ""}`, "en"));
-		const where = [...(fact.anchors ?? []).filter((anchor) => !missing.includes(anchor))];
-		if (allowedStale && missing.length > 0) where.push(...orphans);
-		for (const anchor of where) {
+		for (const anchor of (fact.anchors ?? []).filter((anchor) => !missing.includes(anchor))) {
 			if (!result.allowed.has(anchor)) result.allowed.set(anchor, new Set());
 			for (const number of numbers) result.allowed.get(anchor).add(number);
 		}
@@ -907,13 +893,14 @@ function factsFor(file, context) {
 
 const FORMAT_CHAR = /^\p{Cf}$/u;
 const blankOut = (match) => " ".repeat(match.length);
+const escapeRegex = (text) => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 
 /**
- * The text the number rules read, from a text a reader sees: NFKC, Arabic-Indic and Devanagari digits as ASCII,
- * invisible format characters dropped, and value tokens, anchors, URLs, contract codes and digit-bearing names
+ * The text the number rules read, from a text a reader sees: NFKC, digits of every script as ASCII, invisible format
+ * characters dropped, and value tokens, anchors, contract codes of the snapshot and the names of NUMBER_NAMES
  * (`HIP-3`) blanked, character for character; `map[i]` is the index in the input of the i-th character.
  */
-function numberView(text) {
+function numberView(text, context) {
 	let out = "";
 	const map = [];
 	for (let index = 0; index < text.length; ) {
@@ -925,56 +912,53 @@ function numberView(text) {
 		}
 		index += char.length;
 	}
-	const blanked = out
+	const names = context.ruleSet.numberNames ?? [];
+	let blanked = out
 		.replace(ANY_DOUBLE_BRACE, blankOut)
 		.replace(/\{#[^}]*\}/g, blankOut)
-		.replace(/\bhttps?:\/\/\S+/g, blankOut)
-		.replace(new RegExp(CONTRACT_CODE_PATTERN.source, "gu"), blankOut)
-		.replace(/\bHIP-\d+\b/gi, blankOut);
+		.replace(new RegExp(CONTRACT_CODE_PATTERN.source, "gu"), (code) => (context.snapshot.coins.has(code) ? blankOut(code) : code));
+	if (names.length > 0) blanked = blanked.replace(new RegExp(`(?<![\\p{L}\\p{N}])(?:${names.map(escapeRegex).join("|")})(?![\\p{L}\\p{N}])`, "giu"), blankOut);
 	return { text: blanked, map };
 }
 
 /**
- * Every hard-coded rate, amount, duration, size and date of a text, minus the benign wordings of the locale and the
- * numbers `permitted` in this place; `report(index, kind, written)` gets the index in `text`.
+ * Every number of a text a reader sees, minus the numbers `permitted` in this place and those of a sentence the
+ * locale's allow list names; `report(index, written)` gets the index in `text`.
  */
-function scanNumbers(text, locale, permitted, ruleSet, report) {
-	const view = numberView(text);
-	const benignLists = new Map(Object.entries(ruleSet.benignNumbers).map(([code, entries]) => [code, entries]));
-	const benign = benignRanges(view.text, locale, benignLists);
-	for (const { name, pattern } of ruleSet.hardCodedNumbers) {
-		for (const match of allMatches(pattern, view.text)) {
-			const start = match.index;
-			const end = start + match[0].length;
-			if (benign.some(([from, to]) => from <= start && end <= to)) continue;
-			const numbers = (match[0].match(new RegExp(NUMBER_PATTERN.source, "gu")) ?? []).map((number) => decimalOf(number, locale));
-			if (numbers.length > 0 && numbers.every((number) => permitted.has(number))) continue;
-			report(view.map[start] ?? 0, name, match[0].trim());
-		}
+function scanNumbers(text, locale, permitted, context, report) {
+	const view = numberView(text, context);
+	const allowed = (context.ruleSet.allowedSentences?.[locale] ?? []).map((entry) => new RegExp(`^\\s*(?:${entry.pattern})\\s*$`, "iu"));
+	const free = allowed.length === 0 ? [] : sentencesOf(view.text).filter((sentence) => allowed.some((regex) => regex.test(sentence.text)));
+	for (const { index, written } of numberMatches(view.text)) {
+		if (free.some((sentence) => sentence.index <= index && index < sentence.index + sentence.text.length)) continue;
+		if (permitted.has(decimalOf(written, locale))) continue;
+		report(view.map[index] ?? 0, written);
 	}
 }
 
 function checkDraftNumbers(file, context, allowed, add) {
 	const locale = file.locale ?? "en";
-	const message = (name, written, where) =>
-		`hard-coded ${name} "${written}" ${where}: use a {{value:…}} token; only the numbers of a worked example registered as a critical fact anchored to this section may be written`;
+	const message = (written, where) =>
+		`number "${written}" ${where}: every number a reader sees is a {{value:…}} token; only the numbers of a worked example registered as a critical fact anchored to this section may be written (a number spelled in words is not seen, see the README)`;
 	for (const { text, line } of file.strings) {
-		scanNumbers(text, locale, new Set(), context.ruleSet, (index, name, written) => add(line, "numbers", message(name, written, "in the front matter")));
+		scanNumbers(text, locale, new Set(), context, (index, written) => add(line, "numbers", message(written, "in the front matter")));
 	}
 	for (const section of file.sections ?? []) {
 		const where = section.anchor ? `in #${section.anchor}` : "in the lead";
 		const permitted = (section.anchor && allowed.get(section.anchor)) || new Set();
-		scanNumbers(section.prose, locale, permitted, context.ruleSet, (index, name, written) =>
-			add(file.model.prose.lineAt(section.proseStart + index), "numbers", message(name, written, where)),
-		);
+		scanNumbers(section.prose, locale, permitted, context, (index, written) => add(file.model.prose.lineAt(section.proseStart + index), "numbers", message(written, where)));
 	}
 }
 
-function checkQaNumbers(file, add) {
+function checkQaNumbers(file, context, add) {
+	const locale = file.locale ?? "en";
 	for (const item of file.items ?? []) {
-		if (typeof item.a !== "string") continue;
-		const digits = numberView(item.a).text.match(/\d+/gu);
-		if (digits) add(item.answerLine ?? null, "numbers", `the answer of ${item.anchor} writes the number ${digits.join(", ")}; Q&A answers use value tokens or point at the page's data blocks`);
+		for (const [key, line, part] of [["q", item.questionLine, "question"], ["a", item.answerLine, "answer"]]) {
+			if (typeof item[key] !== "string") continue;
+			const found = [];
+			scanNumbers(item[key], locale, new Set(), context, (index, written) => found.push(written));
+			if (found.length > 0) add(line ?? null, "numbers", `the ${part} of ${item.anchor} writes the number ${found.join(", ")}; Q&A use value tokens or point at the page's data blocks`);
+		}
 	}
 }
 
@@ -1051,7 +1035,7 @@ function compareWithEnglish(file, english, englishProblems, context, add) {
 	if (file.translatedFrom < english.revision) return;
 
 	const locale = file.locale;
-	const numbers = (text, of) => numbersOf(numberView(text).text, of);
+	const numbers = (text, of) => numbersOf(numberView(text, context).text, of);
 	reportDiff(add, null, "rules", "front matter", multisetDiff(english.rules, file.rules));
 	reportDiff(add, null, "claims", "front matter", multisetDiff(english.claims, file.claims));
 	if (file.type === "market-qa") {

@@ -25,6 +25,9 @@ export function decodeEntities(text) {
 	return text.replace(/&(#x[0-9a-f]+|#\d+|[a-z]+);/gi, (entity, body) => {
 		if (body[0] === "#") {
 			const code = body[1].toLowerCase() === "x" ? Number.parseInt(body.slice(2), 16) : Number(body.slice(1));
+			// As the browser decodes it: zero, a surrogate or anything above U+10FFFF is U+FFFD, never an exception
+			// (integration round 1, F minor 3).
+			if (!Number.isFinite(code) || code === 0 || code > 0x10ffff || (code >= 0xd800 && code <= 0xdfff)) return "\uFFFD";
 			return String.fromCodePoint(code);
 		}
 		return NAMED_ENTITIES[body.toLowerCase()] ?? entity;

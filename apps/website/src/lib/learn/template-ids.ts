@@ -1,7 +1,7 @@
 // The ids the article and term pages' templates write themselves (shared contract §4.2, content-format §6.1): a body
 // may not take any of them. They are read from the templates, never listed by hand: from the two route files, every
 // .astro file they import (and those import, layouts, header and footer included) is read, and each `id="…"` in its
-// markup is collected. Comments (`<!-- … -->`, `{/* … */}`) are not markup. An id written as an expression (`id={…}`)
+// markup is collected, as a tag's own attribute (quoted, unquoted or a literal expression; idAttributes()). Comments (`<!-- … -->`, `{/* … */}`) are not markup. An id written as an expression (`id={…}`)
 // cannot be known before rendering, so it is a problem instead. So is an attribute spread, unless it is an object
 // literal whose `id`, if any, is a plain string (then that id is collected), or it passes on the rest of the
 // component's own props (`const { …, ...rest } = Astro.props` and `{...rest}`: an id there is written by a caller,
@@ -25,12 +25,104 @@ export interface TemplateIds {
 }
 
 const IMPORT = /^\s*import\s+(?:[^"';]*?\s+from\s+)?["']([^"']+\.astro)["']/gm;
-const ID_ATTRIBUTE = /\sid\s*=\s*(?:"([^"]*)"|'([^']*)'|\{((?:[^{}]|\{[^{}]*\})*)\})/g;
 const STRING_EXPRESSION = /^\s*(?:"([^"\\]*)"|'([^'\\]*)'|`([^`\\$]*)`)\s*$/;
 const COMMENTS = /<!--[\s\S]*?-->|\{\s*\/\*[\s\S]*?\*\/\s*\}/g;
 const PROPS_REST = /\.\.\.\s*([A-Za-z_$][\w$]*)\s*\}\s*=\s*Astro\.props\b/g;
 const IDENTIFIER = /^\s*([A-Za-z_$][\w$]*)\s*$/;
 const OBJECT_ID = /(?:^|[{,])\s*(?:id|"id"|'id')\s*(?::\s*([^,}]*))?(?=[,}])/;
+
+/** The index after the balanced `{…}` that starts at `markup[at]`, strings skipped (markup.length when unclosed). */
+function expressionEnd(markup: string, at: number): number {
+	let depth = 0;
+	let quote: string | null = null;
+	for (let index = at; index < markup.length; index++) {
+		const character = markup[index] as string;
+		if (quote !== null) {
+			if (character === "\\") index++;
+			else if (character === quote) quote = null;
+			continue;
+		}
+		if (character === '"' || character === "'" || character === "`") quote = character;
+		else if (character === "{") depth++;
+		else if (character === "}" && --depth === 0) return index + 1;
+	}
+	return markup.length;
+}
+
+type IdValue = { kind: "string"; value: string } | { kind: "expression"; value: string };
+
+const RAW_TEXT = new Set(["script", "style"]);
+
+/**
+ * The `id` attribute of every start tag in `markup`, read the way the tag is parsed (integration round 1, C minor 1):
+ * quoted, unquoted (`id=main`) or an expression (`id={…}`); an `id="…"` inside another attribute's value is not one.
+ * The contents of <script> and <style> are not markup.
+ */
+function idAttributes(markup: string): IdValue[] {
+	const ids: IdValue[] = [];
+	let index = 0;
+	while (index < markup.length) {
+		const open = markup.indexOf("<", index);
+		if (open < 0) break;
+		const name = /^<([A-Za-z][\w:.-]*)/.exec(markup.slice(open, open + 64))?.[1];
+		if (name === undefined) {
+			index = open + 1;
+			continue;
+		}
+		index = open + 1 + name.length;
+		for (;;) {
+			while (index < markup.length && /\s/.test(markup[index] as string)) index++;
+			if (index >= markup.length) break;
+			const character = markup[index] as string;
+			if (character === ">") {
+				index++;
+				break;
+			}
+			if (markup.startsWith("/>", index)) {
+				index += 2;
+				break;
+			}
+			if (character === "{") {
+				index = expressionEnd(markup, index);
+				continue;
+			}
+			const start = index;
+			while (index < markup.length && !/[\s=>]/.test(markup[index] as string) && !markup.startsWith("/>", index)) index++;
+			const attribute = markup.slice(start, index);
+			if (attribute === "") {
+				index++;
+				continue;
+			}
+			let probe = index;
+			while (probe < markup.length && /\s/.test(markup[probe] as string)) probe++;
+			if (markup[probe] !== "=") continue;
+			index = probe + 1;
+			while (index < markup.length && /\s/.test(markup[index] as string)) index++;
+			const quote = markup[index];
+			let value: IdValue;
+			if (quote === '"' || quote === "'") {
+				const close = markup.indexOf(quote, index + 1);
+				const end = close < 0 ? markup.length : close;
+				value = { kind: "string", value: markup.slice(index + 1, end) };
+				index = end + 1;
+			} else if (quote === "{") {
+				const end = expressionEnd(markup, index);
+				value = { kind: "expression", value: markup.slice(index + 1, Math.max(index + 1, end - 1)) };
+				index = end;
+			} else {
+				const begin = index;
+				while (index < markup.length && !/[\s>]/.test(markup[index] as string) && !markup.startsWith("/>", index)) index++;
+				value = { kind: "string", value: markup.slice(begin, index) };
+			}
+			if (attribute.toLowerCase() === "id") ids.push(value);
+		}
+		if (RAW_TEXT.has(name.toLowerCase())) {
+			const close = markup.toLowerCase().indexOf(`</${name.toLowerCase()}`, index);
+			index = close < 0 ? markup.length : close;
+		}
+	}
+	return ids;
+}
 
 /** The expression of every attribute spread `{...expression}` in `markup`, braces balanced, strings skipped. */
 function spreadsIn(markup: string): string[] {
@@ -104,14 +196,14 @@ export function templateIds(sources: ReadonlyMap<string, string>, entries: reado
 			if (target === null) problems.push(`${file}: cannot resolve the template import "${match[1]}"`);
 			else queue.push(target);
 		}
-		for (const match of markup.matchAll(ID_ATTRIBUTE)) {
-			let id: string | undefined = match[1] ?? match[2];
-			if (id === undefined) {
-				const literal = STRING_EXPRESSION.exec(match[3] as string);
+		for (const attribute of idAttributes(markup)) {
+			let id: string | undefined = attribute.kind === "string" ? attribute.value : undefined;
+			if (attribute.kind === "expression") {
+				const literal = STRING_EXPRESSION.exec(attribute.value);
 				id = literal ? (literal[1] ?? literal[2] ?? literal[3]) : undefined;
 			}
 			if (id === undefined) {
-				problems.push(`${file}: id={${match[3]}} is not a plain literal; the body check reserves the template's ids, so write them literally`);
+				problems.push(`${file}: id={${attribute.value}} is not a plain literal; the body check reserves the template's ids, so write them literally`);
 				continue;
 			}
 			const decoded = decodeHtml(id);

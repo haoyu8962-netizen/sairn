@@ -83,24 +83,17 @@ test("round 3 #2: text inside hidden elements is not visible text, so a hidden a
 		"<div hidden>Funding settles hourly.</div>",
 		'<div hidden="until-found">Funding settles hourly.</div>',
 		'<p aria-hidden="true">Funding settles hourly.</p>',
-		'<p><span style="display:none">Funding settles hourly.</span></p>',
-		'<p style="visibility: hidden">Funding settles hourly.</p>',
-		`<p style="visibility:${["col", "lapse"].join("")}">Funding settles hourly.</p>`, // spelled in parts: Tailwind reads this file
-		'<p style="opacity:0">Funding settles hourly.</p>',
-		'<p style="color: red; opacity: 0.0 !important">Funding settles hourly.</p>',
-		'<p style="OPACITY: 0%">Funding settles hourly.</p>',
-		'<p style="display:&#110;one">Funding settles hourly.</p>',
 		"<details><p>Funding settles hourly.</p></details>",
 		"<details><summary></summary><p>Funding settles hourly.</p></details>",
 		"<dialog>Funding settles hourly.</dialog>",
 		"<template><p>Funding settles hourly.</p></template>",
 		"<noscript><p>Funding settles hourly.</p></noscript>",
 		'<p class="note sr-only">Funding settles hourly.</p>',
-		'<p style="opacity:-1">Funding settles hourly.</p>',
 		'<div hidden style="display:none">Funding settles hourly.</div>',
 		'<details><summary></summary><summary>Funding settles hourly.</summary></details>',
-		'<div style="visibility:hidden"><p>Funding <span>settles</span> hourly.</p></div>',
 		'<div hidden><details open><summary>Funding</summary></details></div>',
+		// A style attribute never shows what `hidden` hides (integration round 1, decision 5: the CSP blocks inline styles).
+		'<div hidden style="display:block">Funding settles hourly.</div>',
 	];
 	for (const block of hidden) {
 		const html = HTML.replace("<p>Funding settles hourly.</p>", block);
@@ -114,13 +107,16 @@ test("round 3 #2: text inside hidden elements is not visible text, so a hidden a
 		"<details open><p>Funding settles hourly.</p></details>",
 		"<dialog open>Funding settles hourly.</dialog>",
 		'<p aria-hidden="false">Funding settles hourly.</p>',
-		'<p style="display:none; display:block">Funding settles hourly.</p>',
-		'<p style="opacity:0.5">Funding settles hourly.</p>',
 		'<p title="hidden">Funding settles hourly.</p>',
 		"<div><span hidden>x</span>Funding settles hourly.</div>",
-		'<div hidden style="display:block">Funding settles hourly.</div>',
-		'<div style="visibility:hidden"><p style="visibility:visible">Funding settles hourly.</p></div>',
 		'<p class="sr-onlyish">Funding settles hourly.</p>',
+		// A style attribute hides nothing: the content security policy blocks inline styles, so the browser shows these
+		// (integration round 1, decision 5). In a build they never get here: raw HTML fails the draft (decision 1).
+		'<p><span style="display:none">Funding settles hourly.</span></p>',
+		'<p style="visibility: hidden">Funding settles hourly.</p>',
+		'<p style="opacity:0">Funding settles hourly.</p>',
+		'<p style="color: red; opacity: 0.0 !important">Funding settles hourly.</p>',
+		'<div style="display:none!important;display:block">Funding settles hourly.</div>',
 	];
 	for (const block of shown) {
 		const html = HTML.replace("<p>Funding settles hourly.</p>", block);
@@ -129,17 +125,17 @@ test("round 3 #2: text inside hidden elements is not visible text, so a hidden a
 });
 
 test("round 3 #2: a first paragraph with no visible text fails", () => {
-	for (const lead of ["&shy;", "­​", "&nbsp;", '<span hidden>Lead paragraph.</span>', '<span style="display:none">Lead.</span>&#8203;']) {
+	for (const lead of ["&shy;", "­​", "&nbsp;", '<span hidden>Lead paragraph.</span>', '<span aria-hidden="true">Lead.</span>&#8203;']) {
 		const html = HTML.replace("<p>Lead paragraph.</p>", `<p>${lead}</p>`);
 		const problems = problemsOf(learnEntry(SOURCE.replace("Lead paragraph.", lead), html));
-		assert.ok(problems.some((problem) => /guide\/en\.md: the first paragraph has no visible text/.test(problem)), `${lead}\n${problems.join("\n")}`);
+		assert.ok(problems.some((problem) => /guide\/en\.md: the rendered body: the first paragraph has no visible text/.test(problem)), `${lead}\n${problems.join("\n")}`);
 	}
 	assert.deepEqual(problemsOf(learnEntry(SOURCE, HTML)), []);
 });
 
 test("visible text: the definition shared with work package F (scripts/content-rules/visible.mjs on its branch)", () => {
 	assert.equal(visibleText("<p>A<!-- B -->C &amp; <span hidden>D</span>E&shy;F​ G</p>"), "AC&EFG");
-	assert.equal(visibleText('<div aria-hidden="TRUE">x</div><div style="display : none ;">y</div>z'), "z");
+	assert.equal(visibleText('<div aria-hidden="TRUE">x</div><div hidden>w</div><div style="display : none ;">y</div>z'), "yz", "a style attribute hides nothing");
 	assert.equal(visibleText("<details><summary>Q</summary>A</details>"), "Q");
 	assert.equal(visibleText("<details open><summary>Q</summary>A</details>"), "QA");
 	assert.equal(visibleText("<dialog>a</dialog><dialog open>b</dialog>"), "b");
@@ -205,7 +201,7 @@ test("round 3 minor #1: an H2 inside an HTML block fails; a comment before the f
 	const source = "Lead.\n\n## Funding {#funding}\n\nText.\n\n<div>\n\n## Nested in HTML {#inside-html}\n\n</div>\n";
 	const html = '<p>Lead.</p>\n<h2 id="funding-funding">Funding {#funding}</h2>\n<p>Text.</p>\n<div>\n<h2 id="nested-in-html-inside-html">Nested in HTML {#inside-html}</h2>\n</div>';
 	assert.deepEqual(analyzeMarkdown(source).problems, []);
-	assert.match(checkRenderedHtml(html, analyzeMarkdown(source)).problems.join("\n"), /an H2 inside an HTML block \(<div>\) in the rendered body \("Nested in HTML"\)/);
+	assert.match(checkRenderedHtml(html, analyzeMarkdown(source)).problems.join("\n"), /the rendered body: an H2 inside an HTML element \(<div>\) \("Nested in HTML"\)/);
 
 	for (const comment of ["<!-- Editorial note. -->", "<!--\nEditorial note\nover lines.\n-->"]) {
 		const withComment = `${comment}\n\n${SOURCE}`;

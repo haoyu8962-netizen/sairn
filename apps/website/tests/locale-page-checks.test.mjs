@@ -76,10 +76,14 @@ test("another language's risk sentence does not count", () => {
 });
 
 test("a risk sentence a reader cannot see does not count", () => {
-	for (const hide of ["<p hidden>", '<p aria-hidden="true">', '<p class="sr-only">', '<p style="display: none">']) {
+	for (const hide of ["<p hidden>", '<p aria-hidden="true">', '<p class="sr-only">', '<p hidden style="display: block">']) {
 		const html = read("en.html").replace(`<p>${RISK.en}</p>`, `${hide}${RISK.en}</p>`);
 		assert.ok(risk(html, "en", false).some((problem) => problem.includes("shows no en risk sentence")), hide);
 	}
+	// The pages' content security policy blocks inline styles, so a style attribute hides nothing and shows nothing
+	// (integration round 1, decision 5; the build is held to that policy in tests/built/locale-page-rules.test.mjs).
+	const styled = read("en.html").replace(`<p>${RISK.en}</p>`, `<p style="display: none">${RISK.en}</p>`);
+	assert.deepEqual(risk(styled, "en", false), [], "display:none in a style attribute is not applied");
 	const market = read("ar-market.html").replace(`<p>${RISK.ar}</p>`, `<p hidden>${RISK.ar}</p>`);
 	assert.ok(risk(market, "ar", true).some((problem) => problem.includes("shows no ar risk sentence")));
 });

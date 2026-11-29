@@ -374,7 +374,7 @@ test("rendered bodies: the build fails on what only the rendered HTML shows, nam
 			learn: [rendered(learn("guide", "en", "en"), html.replace("<p>Text.</p>", "<blockquote>\n<h1>A second H1</h1>\n</blockquote>\n<p>Text.</p>"))],
 			facts: [facts("learn/guide")],
 		},
-		/guide\/en\.md: an H1 in the rendered body \("A second H1"\)/,
+		/guide\/en\.md: the rendered body: an H1 in the body \("A second H1"\)/,
 	);
 	failsWith(
 		{ learn: [rendered(learn("guide", "en", "en"), html.replace("<p>Text.</p>", "<h3>Basics</h3>\n<!-- Empty answer. -->"))], facts: [facts("learn/guide")] },

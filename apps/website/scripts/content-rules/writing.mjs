@@ -40,6 +40,20 @@ export const ENGLISH_FUNCTION_WORDS = [
 const ENGLISH_WORDS = new Set(ENGLISH_FUNCTION_WORDS);
 
 /**
+ * English's closed-class words, the share list above plus the short ones left out of it because Spanish, French or
+ * German write them too ("no", "on", "in", "an", "am", "plus"). A word of this list is no evidence that a sentence is
+ * written in Spanish, French or German: "No margin remains after severe losses." has no Spanish word at all
+ * (integration round 1, F important 2).
+ */
+export const ENGLISH_CLOSED_CLASS = [
+	...ENGLISH_FUNCTION_WORDS,
+	"a", "an", "as", "on", "or", "in", "no", "will", "am", "he", "she", "we", "us", "me", "my", "so", "up", "but",
+	"all", "any", "some", "such", "plus", "per", "via", "its", "our", "his", "her", "him", "who", "was", "were", "has",
+	"have", "had", "been", "may", "must", "should", "would", "could", "over", "under", "after", "before", "then",
+];
+const ENGLISH_CLOSED = new Set(ENGLISH_CLOSED_CLASS);
+
+/**
  * Function words of Spanish, French and German (articles, prepositions, conjunctions, pronouns, the commonest verbs).
  * A sentence of these languages of six words or more has at least one; an English sentence without a single English
  * function word ("Perpetual trading involves significant financial risks.") has none either, which the English share
@@ -163,14 +177,18 @@ export function scriptProblems(locale, text, thresholds = WRITING_THRESHOLDS) {
 
 /**
  * The residual-English problem of a translation, or null. `text` is prose with the exempt terms already removed
- * (withoutLatinNames()); `functionWords` and `nativeWords` are the rule set's lists (part of rulesVersion). Spanish,
- * French and German are Latin script like English, so two word tests stand in for the script: no sentence of six
- * words or more without a function word of the language, and English function words at most 5% of all words.
+ * (withoutLatinNames()); `functionWords`, `nativeWords` and `englishClosedClass` are the rule set's lists (part of
+ * rulesVersion). Spanish, French and German are Latin script like English, so two word tests stand in for the script:
+ * no sentence of six words or more without a function word of the language that is not also an English one, and
+ * English function words at most 5% of all words.
  */
-export function residualEnglishProblem(locale, text, thresholds = WRITING_THRESHOLDS, functionWords = ENGLISH_FUNCTION_WORDS, nativeWords = NATIVE_FUNCTION_WORDS) {
+export function residualEnglishProblem(locale, text, thresholds = WRITING_THRESHOLDS, functionWords = ENGLISH_FUNCTION_WORDS, nativeWords = NATIVE_FUNCTION_WORDS, englishClosedClass = ENGLISH_CLOSED_CLASS) {
 	if (locale === "en") return null;
 	if (LATIN_LOCALES.has(locale)) {
-		const native = nativeWords === NATIVE_FUNCTION_WORDS ? NATIVE_WORDS[locale] : new Set(nativeWords[locale] ?? []);
+		const closed = englishClosedClass === ENGLISH_CLOSED_CLASS ? ENGLISH_CLOSED : new Set(englishClosedClass);
+		const listed = nativeWords === NATIVE_FUNCTION_WORDS ? NATIVE_WORDS[locale] : new Set(nativeWords[locale] ?? []);
+		// Evidence of the language: its function words that English does not also write.
+		const native = listed ? new Set([...listed].filter((word) => !closed.has(word))) : null;
 		// Sentence by sentence: one of six words or more without a single function word of the language is English
 		// (or another language) left in, whatever its English function words.
 		for (const sentence of text.split(/[.!?;:\n。！？]+(?=\s|$)|\n/u)) {

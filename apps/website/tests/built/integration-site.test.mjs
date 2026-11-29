@@ -4,7 +4,7 @@
 //   h. work package F's page rules (R7 notice, R6 risk sentence by the registry's page type, D's page-level marker)
 //      hold on the merged fixture build, B's, C's, D's and F's fixtures together;
 //   i. every page's <html lang dir> is the one of the locale the registry gives it, in the ordinary and the fixture build;
-//   j. F's checker renders a draft the way C's build does: the same visible text and section ids;
+//   j. F's checker renders a draft the way C's build does: the same visible text, heading ids and links;
 //   and, for B's review: an ordinary build's published.json names no fixture page, excluded entries included.
 //
 // Reads the ordinary build in dist/ (`astro build` before test:dist, as the other dist tests). Builds the whole site
@@ -189,11 +189,13 @@ test("f: the market Q&A of the market-qa collection is on the page, in published
 	assert.ok(arabic && !arabic.answers.some((answer) => answer.anchor?.startsWith("qa-")));
 });
 
-test("j: F's checker renders C's fixture article like the build: same visible text and section ids", async () => {
-	const source = readFileSync(join(WEBSITE_ROOT, "tests/fixtures/content/learn/fixture-c-guide/en.md"), "utf8");
-	const { body } = splitFrontMatter(source);
-	// The checker's renderer, then C's transformation (anchors applied, value tokens replaced, the lead split off).
-	const transformed = transformHtml(await renderMarkdown(body), tokenOutput("en", { snapshot }));
+test("j: F's checker renders C's fixture article like the build: same visible text, heading ids and links", async () => {
+	const file = join(WEBSITE_ROOT, "tests/fixtures/content/learn/fixture-c-guide/en.md");
+	const source = readFileSync(file, "utf8");
+	const { body, data } = splitFrontMatter(source);
+	// The checker's renderer (the front matter and the file passed as the build passes them), then C's transformation
+	// (anchors applied, value tokens replaced, the lead split off).
+	const transformed = transformHtml(await renderMarkdown(body, { frontmatter: data, file }), tokenOutput("en", { snapshot }));
 	const checker = parseHtml(`<div><p>${transformed.lead}</p>${transformed.rest}</div>`);
 	// The built page's body: the prose block without what the template adds (key points, aliases).
 	const built = MERGED.read("learn/fixture-c-guide/index.html");
@@ -204,6 +206,20 @@ test("j: F's checker renders C's fixture article like the build: same visible te
 	const ids = (root) => findAll(root, (element) => ["h2", "h3"].includes(element.name)).map((element) => element.attrs.id ?? null);
 	assert.deepEqual(ids(prose), ids(checker));
 	assert.ok(ids(checker).includes("what-the-rate-is"));
+	// Links: the checker's links are the build's, in order; the build adds only the term links of the first mentions
+	// (src/lib/learn/terms.ts), which point at a term page or at the section a glossary pointer names.
+	const links = (root) => findAll(root, (element) => element.name === "a").map((element) => element.attrs.href);
+	const checkerLinks = links(checker);
+	assert.ok(checkerLinks.includes("/risk/"), "the fixture has a reference link");
+	const builtLinks = links(prose);
+	const extra = [...builtLinks];
+	for (const href of checkerLinks) {
+		const at = extra.indexOf(href);
+		assert.ok(at >= 0, `${href}: a link of the checker's rendering is missing from the built page`);
+		extra.splice(at, 1);
+	}
+	assert.deepEqual(builtLinks.filter((href) => checkerLinks.includes(href)), checkerLinks, "in the same order");
+	for (const href of extra) assert.match(href, /^\/(?:glossary\/[a-z0-9-]+\/|learn\/[a-z0-9-]+\/#[a-z0-9-]+)$/, `${href}: only term links are added`);
 });
 
 test("b: the shared CSS carries no utility that only a file outside src/ names", () => {

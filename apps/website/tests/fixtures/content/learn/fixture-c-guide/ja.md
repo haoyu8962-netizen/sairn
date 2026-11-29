@@ -20,7 +20,7 @@ related: [glossary/fixture-c-term, learn/fixture-c-other, learn/fixture-c-expire
 nativeReviewed: false
 ---
 
-このフィクスチャのページでは、{{value:brand.name}} が取引手数料をどう表示するかを説明します。メイン DEX の基本テイカー手数料率は {{value:fee.taker.base}} で、上場している無期限先物の1日の出来高は {{value:markets.volume-24h}} でした。
+このフィクスチャのページでは、{{value:brand.name}} が取引手数料をどう表示するかを説明します。メイン DEX の基本テイカー手数料率は {{value:fee.taker.base}} で、上場している無期限先物の一日の出来高は {{value:markets.volume-24h}} でした。
 
 ## 手数料率とは {#what-the-rate-is}
 
@@ -28,11 +28,13 @@ nativeReviewed: false
 
 ## マーク価格の使われ方 {#mark-price}
 
-マーク価格は未実現損益を決めます。二回目のマーク価格はリンクしません。
+マーク価格は未実現損益を決めます。二回目のマーク価格はリンクしません。取引の前に[リスクの説明][risk]を読んでください。
 
-## 第2版で追加 {#added-later}
+[risk]: /risk/
 
-このセクションは英語の第2版で追加されました。
+## 後の版で追加 {#added-later}
+
+このセクションは英語の後の版で追加されました。
 
 ## よくある質問 {#faq}
 

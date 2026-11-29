@@ -277,8 +277,11 @@ test("rulesVersion changes when any rule, list, word or threshold changes", asyn
 		"the high-risk rules": (set) => {
 			set.highRiskRules = set.highRiskRules.slice(1);
 		},
-		"a number pattern": (set) => {
-			set.hardCodedNumbers = set.hardCodedNumbers.slice(1);
+		"a number name": (set) => {
+			set.numberNames = set.numberNames.slice(1);
+		},
+		"the Markdown settings": (set) => {
+			set.markdown = { ...set.markdown, features: { ...set.markdown.features, gfm: false } };
 		},
 		// Review round 1, item 8: these were left out of the fingerprint.
 		"the HIP-3 reason": (set) => {
@@ -343,13 +346,14 @@ test("structure: no H1, every H2 anchored, anchors valid and unique, answers poi
 		}),
 	});
 	const messages = problemsOf((await check({ type: "learn", files: [join(directory, "en.md")] }))).map((problem) => `${problem.rule} ${problem.message}`);
-	for (const expected of [/structure the body has an H1/, /has no \{#anchor\}/, /"Bad_Anchor" may use only/, /"same" is used twice/, /qa- prefix is reserved/, /answers\[0\] points at #nowhere/]) {
+	// Work package C's function on the rendered HTML (structure.ts) gives every verdict (integration round 1, decision 6).
+	for (const expected of [/structure an H1 in the body \("A second title"\)/, /an H2 without an anchor \("No anchor here"\)/, /"Bad_Anchor" may use only/, /"same" is used twice/, /qa- prefix is reserved/, /answers: anchor "nowhere" \(test\.what_is\) is not an H2 of the body/]) {
 		assert.ok(messages.some((message) => expected.test(message)), `${expected}: ${messages.join("\n")}`);
 	}
-	assert.ok(messages.some((message) => /has an H1 \("Extra title" underlined with =\)/.test(message)), "a Setext H1 is an H1");
-	assert.ok(messages.some((message) => /H2 "Unanchored heading" has no \{#anchor\}/.test(message)), "an ATX heading indented by up to three spaces is a heading");
-	assert.ok(messages.some((message) => /"Underlined heading" is a heading underlined with -/.test(message)), "a Setext H2 is reported");
-	assert.equal(messages.filter((message) => /has an H1/.test(message)).length, 2, "a # line inside a code fence is not an H1");
+	assert.ok(messages.some((message) => /an H1 in the body \("Extra title"\)/.test(message)), "a Setext H1 is an H1");
+	assert.ok(messages.some((message) => /an H2 without an anchor \("Unanchored heading"\)/.test(message)), "an ATX heading indented by up to three spaces is a heading");
+	assert.ok(messages.some((message) => /an H2 without an anchor \("Underlined heading"\)/.test(message)), "a Setext H2 is an H2, judged by what it renders to");
+	assert.equal(messages.filter((message) => /an H1 in the body/.test(message)).length, 2, "a # line inside a code fence is not an H1");
 	assert.equal(messages.some((message) => /inside an indented code block/.test(message)), false, "four spaces make code, not a heading");
 });
 
@@ -472,18 +476,18 @@ test("hard-coded rates, amounts and market parameters are reported; only a regis
 			.map((problem) => [problem.line, /"(.+?)"/.exec(problem.message)[1]])
 			.sort(byLineThenText);
 	const reportedElsewhere = [
-		[26, "0.5%"],
-		[28, "8 hours"],
-		[28, "10 contracts"],
-		[32, "0.01%"],
+		[26, "0.5"],
+		[28, "8"],
+		[28, "10"],
+		[32, "0.01"],
 	];
-	assert.deepEqual((await numbers()), [[24, "0.045%"], [24, "1,000 USDC"], [24, "0.45 USDC"], ...reportedElsewhere].sort(byLineThenText));
+	assert.deepEqual((await numbers()), [[24, "0.045"], [24, "1,000"], [24, "0.45"], ...reportedElsewhere].sort(byLineThenText));
 	assert.deepEqual((await numbers("facts.json")), reportedElsewhere.sort(byLineThenText), "the worked example's own numbers may be written in its section");
-	assert.deepEqual((await numbers("interval.json")).filter(([line]) => line === 28), [[28, "10 contracts"], [28, "8 hours"]], "a plain critical fact exempts nothing");
+	assert.deepEqual((await numbers("interval.json")).filter(([line]) => line === 28), [[28, "10"], [28, "8"]], "a plain critical fact exempts nothing");
 
 	// Another number in the worked example's section is still reported: no section is exempt as a whole.
 	writeFileSync(join(directory, "en.md"), draft({ body: body.replace("the fee is 0.45 USDC.", "the fee is 0.45 USDC. The actual taker fee is 9%."), answers: "\n  - group: test.what_is\n    anchor: other-section" }));
-	assert.deepEqual((await numbers("facts.json")).filter(([line]) => line === 24), [[24, "9%"]]);
+	assert.deepEqual((await numbers("facts.json")).filter(([line]) => line === 24), [[24, "9"]]);
 });
 
 function byLineThenText(a, b) {
@@ -689,7 +693,10 @@ test("a translation that drops a token, changes a number, loses a section or swa
 	const directory = tempDir(files);
 	// The English draft must pass on its own (review round 2, item 2), so its token is registered here.
 	const run = async (name) => problemsOf((await check({ type: "learn", files: [join(directory, name, "ja.md")], against: join(directory, "en.md"), valueIds: ["fee.taker.base"] })));
-	const translationProblems = async (name) => (await run(name)).filter((problem) => problem.rule === "translation").map((problem) => problem.message);
+	// The English draft writes numbers, which are its own numbers problems since integration round 1 (every number is
+	// reported); those are forwarded as "has a problem of its own" and left out here.
+	const translationProblems = async (name) =>
+		(await run(name)).filter((problem) => problem.rule === "translation" && !/has a problem of its own \(numbers/.test(problem.message)).map((problem) => problem.message);
 	const reports = async (name, pattern) => assert.ok((await translationProblems(name)).some((message) => pattern.test(message)), `${name}: ${(await translationProblems(name)).join(" | ")}`);
 	assert.deepEqual((await translationProblems("faithful")), []);
 	await reports("dropped-token", /the lead: missing value tokens "fee\.taker\.base"/);
@@ -705,6 +712,7 @@ test("a translation that drops a token, changes a number, loses a section or swa
 	await reports("legal-page-translated", /the lead: links "\/ja\/risk\/" not in the English draft/);
 	await reports("reference-changed", /#second-section: links "\/privacy\/" not in the English draft/);
 	await reports("html-link-changed", /#second-section: links "\/privacy\/" not in the English draft/);
+	assert.ok((await run("html-link-changed")).some((problem) => problem.rule === "structure" && problem.message.startsWith('raw HTML "<a href=')), "and the HTML link is raw HTML (decision 1)");
 	assert.deepEqual((await translationProblems("stale")), [], "a stale translation's anchors and tokens are not compared");
 	assert.ok((await run("stale-wording")).some((problem) => problem.rule === "R5"), "a stale translation's wording is still checked");
 	await reports("ahead", /translatedFrom is 4 but the English draft is only revision 3/);
@@ -862,72 +870,43 @@ test("market numbers are read as the reader sees them and joined by a hyphen (ro
 		}),
 	});
 	const run = async (name) => numberProblems((await check({ type: "learn", files: [join(directory, name, "en.md")] })));
-	assert.deepEqual((await run("emphasis")), ["8 hours", "10 contracts"]);
-	assert.deepEqual((await run("hyphen")), ["24-hour"]);
-	assert.deepEqual((await run("split")), ["8 hours"], "a number and its unit split by a tag and a line break");
+	// Every number is reported since integration round 1 (decision 2), whatever its unit or heading.
+	assert.deepEqual((await run("emphasis")), ["8", "10"]);
+	assert.deepEqual((await run("hyphen")), ["24"]);
+	assert.deepEqual((await run("split")), ["8"], "a number split from its unit by a tag (refused as raw HTML) and a line break");
 	assert.deepEqual((await run("code")), [], "an indented code block is not prose");
-	assert.deepEqual((await run("invisible")), ["8hours", "9hours", "10hours"], "a zero-width space, a soft hyphen or an HTML comment between them is not shown");
-	assert.deepEqual((await run("dash")), ["24–hour"]);
-	assert.deepEqual((await run("heading")), ["8 hours"], "a sentence under a heading about a market parameter counts; a reading time under another heading does not");
+	assert.deepEqual((await run("invisible")), ["8", "9", "10"], "a zero-width space, a soft hyphen or an HTML comment between them changes nothing");
+	assert.deepEqual((await run("dash")), ["24"]);
+	assert.deepEqual((await run("heading")), ["8", "2"], "a reading time is a number too");
 });
 
-// Ten languages: a market parameter (duration and size) is reported, a reading time or a count of the article's own
-// content is not (round 2, important 6, second half; decided by the coordination session).
+// Ten languages: every number is reported, a market parameter and a reading time or a count of the article's own
+// content alike (round 2, important 6; integration round 1, decision 2: no allow list).
 const MARKET_NUMBER_CASES = {
-	en: {
-		market: ["The funding interval is 8 hours and the minimum order is 10 contracts.", ["8 hours", "10 contracts"]],
-		ordinary: ["Read this in 2 minutes. This article compares 10 contracts."],
-	},
-	"zh-Hans": {
-		market: ["资金费率每 8 小时结算一次，最小下单量为 10 张合约。", ["8 小时", "10 张合约"]],
-		ordinary: ["2 分钟读完。本文比较 10 份合约。这段视频长 5 分钟。"],
-	},
-	"zh-Hant": {
-		market: ["資金費率每 8 小時結算一次，最小下單量為 10 張合約。", ["8 小時", "10 張合約"]],
-		ordinary: ["2 分鐘讀完。本文比較 10 份合約。"],
-	},
-	ja: {
-		market: ["資金調達は 8 時間ごとに精算され、最小注文数量は 10 枚です。", ["8 時間", "10 枚"]],
-		ordinary: ["この記事は 2 分で読めます。この記事では 10 契約を比べます。"],
-	},
-	ko: {
-		market: ["펀딩은 8시간마다 정산되며 최소 주문 수량은 10계약입니다.", ["8시간", "10계약"]],
-		ordinary: ["이 글은 2분이면 읽을 수 있습니다. 이 글은 10계약을 비교합니다."],
-	},
-	es: {
-		market: ["El intervalo de financiación es de 8 horas y la orden mínima es de 10 contratos.", ["8 horas", "10 contratos"]],
-		ordinary: ["Lee este artículo en 2 minutos. Este artículo compara 10 contratos."],
-	},
-	fr: {
-		market: ["L’intervalle de financement est de 8 heures et l’ordre minimum est de 10 contrats.", ["8 heures", "10 contrats"]],
-		ordinary: ["Lisez cet article en 2 minutes. Cet article compare 10 contrats."],
-	},
-	de: {
-		market: ["Das Funding-Intervall beträgt 8 Stunden und die Mindestorder 10 Kontrakte.", ["8 Stunden", "10 Kontrakte"]],
-		ordinary: ["Lesezeit: 2 Minuten. Dieser Artikel vergleicht 10 Kontrakte."],
-	},
-	ar: {
-		market: ["فترة التمويل ٨ ساعات والحد الأدنى للأمر 10 عقود.", ["8 ساعات", "10 عقود"]],
-		ordinary: ["اقرأ هذا المقال في 2 دقائق. يقارن هذا المقال بين 10 عقود."],
-	},
-	hi: {
-		market: ["फंडिंग का अंतराल 8 घंटे है और न्यूनतम ऑर्डर 10 अनुबंध है।", ["8 घंटे", "10 अनुबंध"]],
-		ordinary: ["इसे 2 मिनट में पढ़ें। यह लेख 10 अनुबंध की तुलना करता है।"],
-	},
+	en: { market: "The funding interval is 8 hours and the minimum order is 10 contracts.", ordinary: ["Read this in 2 minutes. This article compares 10 contracts.", ["2", "10"]] },
+	"zh-Hans": { market: "资金费率每 8 小时结算一次，最小下单量为 10 张合约。", ordinary: ["2 分钟读完。本文比较 10 份合约。这段视频长 5 分钟。", ["2", "10", "5"]] },
+	"zh-Hant": { market: "資金費率每 8 小時結算一次，最小下單量為 10 張合約。", ordinary: ["2 分鐘讀完。本文比較 10 份合約。", ["2", "10"]] },
+	ja: { market: "資金調達は 8 時間ごとに精算され、最小注文数量は 10 枚です。", ordinary: ["この記事は 2 分で読めます。この記事では 10 契約を比べます。", ["2", "10"]] },
+	ko: { market: "펀딩은 8시간마다 정산되며 최소 주문 수량은 10계약입니다.", ordinary: ["이 글은 2분이면 읽을 수 있습니다. 이 글은 10계약을 비교합니다.", ["2", "10"]] },
+	es: { market: "El intervalo de financiación es de 8 horas y la orden mínima es de 10 contratos.", ordinary: ["Lee este artículo en 2 minutos. Este artículo compara 10 contratos.", ["2", "10"]] },
+	fr: { market: "L’intervalle de financement est de 8 heures et l’ordre minimum est de 10 contrats.", ordinary: ["Lisez cet article en 2 minutes. Cet article compare 10 contrats.", ["2", "10"]] },
+	de: { market: "Das Funding-Intervall beträgt 8 Stunden und die Mindestorder 10 Kontrakte.", ordinary: ["Lesezeit: 2 Minuten. Dieser Artikel vergleicht 10 Kontrakte.", ["2", "10"]] },
+	ar: { market: "فترة التمويل ٨ ساعات والحد الأدنى للأمر 10 عقود.", ordinary: ["اقرأ هذا المقال في 2 دقائق. يقارن هذا المقال بين 10 عقود.", ["2", "10"]] },
+	hi: { market: "फंडिंग का अंतराल 8 घंटे है और न्यूनतम ऑर्डर 10 अनुबंध है।", ordinary: ["इसे 2 मिनट में पढ़ें। यह लेख 10 अनुबंध की तुलना करता है।", ["2", "10"]] },
 };
 
-test("durations and sizes count only as market parameters, in all ten languages (round 2, important 6)", async () => {
+test("every number is reported in all ten languages, a reading time and a content count too (round 2, important 6; decision 2)", async () => {
 	assert.deepEqual(Object.keys(MARKET_NUMBER_CASES).sort(), ["ar", "de", "en", "es", "fr", "hi", "ja", "ko", "zh-Hans", "zh-Hant"]);
 	const files = {};
 	for (const [locale, { market, ordinary }] of Object.entries(MARKET_NUMBER_CASES)) {
-		files[`market-${locale}/${locale.toLowerCase()}.md`] = sentenceDraft(locale, market[0]);
+		files[`market-${locale}/${locale.toLowerCase()}.md`] = sentenceDraft(locale, market);
 		files[`ordinary-${locale}/${locale.toLowerCase()}.md`] = sentenceDraft(locale, ordinary[0]);
 	}
 	const directory = tempDir(files);
-	for (const [locale, { market }] of Object.entries(MARKET_NUMBER_CASES)) {
+	for (const [locale, { ordinary }] of Object.entries(MARKET_NUMBER_CASES)) {
 		const run = async (kind) => numberProblems((await check({ type: "learn", files: [join(directory, `${kind}-${locale}`, `${locale.toLowerCase()}.md`)] }, FORMAL)));
-		assert.deepEqual((await run("market")), market[1], `${locale}: the market parameters are reported`);
-		assert.deepEqual((await run("ordinary")), [], `${locale}: a reading time and a content count are not`);
+		assert.deepEqual((await run("market")), ["8", "10"], `${locale}: the market parameters are reported (Arabic-Indic digits too)`);
+		assert.deepEqual((await run("ordinary")), ordinary[1], `${locale}: a reading time and a content count are numbers`);
 	}
 });
 
@@ -972,7 +951,9 @@ test("reference links resolve label to target; Q&A questions keep their numbers 
 	assert.deepEqual((await run("faithful")), []);
 	assert.deepEqual((await run("collapsed")), [], "a collapsed reference resolves too");
 	const broken = (await run("broken")).map((problem) => `${problem.rule} ${problem.message}`);
-	assert.ok(broken.some((message) => /^structure the reference link "\[参照\]\[missing\]" has no definition \[missing\]/.test(message)), broken.join("\n"));
+	// The reference without a definition renders as its text, which the DOM cannot tell from escaped brackets
+	// (integration round 1, F minor 2): it is no structure problem, and the lost link is a translation problem.
+	assert.ok(!broken.some((message) => message.startsWith("structure ")), broken.join("\n"));
 	assert.ok(broken.some((message) => /^translation the lead: missing links "\/risk\/" of the English draft/.test(message)), broken.join("\n"));
 
 	const qa = JSON.parse(readFileSync(join(FIXTURES, "qa/en.json"), "utf8"));
@@ -986,7 +967,11 @@ test("reference links resolve label to target; Q&A questions keep their numbers 
 		"ok/ja.json": JSON.stringify({ ...qa, locale: "ja", translatedFrom: 1, items: items("2 つの[例](/risk/)はどういう仕組みですか？") }),
 		"changed/ja.json": JSON.stringify({ ...qa, locale: "ja", translatedFrom: 1, items: items("3 つの[例](/privacy/)はどういう仕組みですか？") }),
 	});
-	const qaRun = async (name) => problemsOf((await check({ type: "market-qa", files: [join(qaDirectory, name, "ja.json")], against: join(qaDirectory, "en.json") }))).map((problem) => problem.message);
+	// The English question's number is the English file's own problem (forwarded); the comparison is what is tested.
+	const qaRun = async (name) =>
+		problemsOf((await check({ type: "market-qa", files: [join(qaDirectory, name, "ja.json")], against: join(qaDirectory, "en.json") })))
+			.filter((problem) => problem.rule === "translation" && !/has a problem of its own \(numbers/.test(problem.message))
+			.map((problem) => problem.message);
 	assert.deepEqual((await qaRun("ok")), []);
 	assert.deepEqual((await qaRun("changed")).sort(), [
 		'qa-what-is-tsm question: links "/privacy/" not in the English draft',
@@ -1013,8 +998,10 @@ test("code blocks end where CommonMark ends them; raw HTML and quoted headings a
 	assert.deepEqual(
 		(await rules("headings")).map((problem) => [problem.rule, problem.message.slice(0, 40)]),
 		[
-			["structure", "the body has a raw HTML <h1>; write head"],
-			["structure", "a heading inside a blockquote; headings "],
+			["structure", 'an H1 in the body ("Heading"), also insi'],
+			["structure", 'an H2 inside a quote ("Nested heading");'],
+			["structure", 'an H2 without an anchor ("Nested heading'],
+			["structure", 'raw HTML "<h1>Heading</h1>": a draft is '],
 		],
 	);
 	assert.deepEqual(
@@ -1026,8 +1013,11 @@ test("code blocks end where CommonMark ends them; raw HTML and quoted headings a
 test("an out-of-range character reference reads as U+FFFD instead of ending the run (round 2, minor 7)", async () => {
 	const directory = tempDir({ "en.md": sentenceDraft("en", "A character &#99999999; and &#xD800; and &#0; in the text.") });
 	const run = cli("--type", "learn", join(directory, "en.md"));
-	assert.equal(run.status, 0, run.stderr);
+	// &#99999999; is no character reference to CommonMark (eight digits), so the reader sees it as typed, digits and
+	// all: one numbers problem, and no crash.
+	assert.equal(run.status, 1, run.stderr);
 	assert.equal(run.json.files.length, 1);
+	assert.deepEqual(run.json.files[0].problems.map((problem) => [problem.rule, /"(.+?)"/.exec(problem.message)[1]]), [["numbers", "99999999"]]);
 });
 
 test("value tokens are written exactly as work package C reads them (round 2, merge seam 11)", async () => {
@@ -1079,8 +1069,8 @@ test("a validity table's numbers allow a worked example's numbers in the section
 		"bad.json": table([{ ...fact, numbers: ["1,000"] }]),
 	});
 	const run = async (file, facts) => numberProblems((await check({ type: "learn", files: [join(directory, file)], facts: join(directory, facts) }, FORMAL)));
-	assert.deepEqual((await run("en.md", "validity.json")), ["0.045%"], "the example's numbers pass in its section; the same rate elsewhere is reported");
-	assert.deepEqual((await run("de.md", "validity.json")), ["0,045 %"], "German writes the same numbers with a decimal comma");
+	assert.deepEqual((await run("en.md", "validity.json")), ["0.045"], "the example's numbers pass in its section; the same rate elsewhere is reported");
+	assert.deepEqual((await run("de.md", "validity.json")), ["0,045"], "German writes the same numbers with a decimal comma");
 	assert.deepEqual((await run("en.md", "plain.json")).length, 4, "a fact that is not critical allows nothing");
 	await assert.rejects(async () => (await check({ type: "learn", files: [join(directory, "en.md")], facts: join(directory, "bad.json") })), CheckerUsageError);
 });

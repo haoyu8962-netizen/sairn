@@ -91,7 +91,7 @@ const BROKEN = [
 		name: "h1-in-body",
 		file: "learn/fixture-c-guide/en.md",
 		change: (text) => text.replace("## What the rate is", "# A second title\n\n## What the rate is"),
-		expect: /fixture-c-guide\/en\.md: line \d+: an H1 in the body/,
+		expect: /fixture-c-guide\/en\.md: the rendered body: an H1 in the body \("A second title"\)/,
 	},
 	{
 		name: "answer-anchor",
@@ -139,8 +139,8 @@ const BROKEN = [
 				.replace("target of a glossary pointer.\n", "target of a glossary pointer.\n\n> # A second H1\n\n> ## Unanchored H2\n")
 				.replace("## Funding {#funding}\n\n", "## Funding {#funding}\n\n### Funding\n\n"),
 		expect: [
-			/fixture-c-other\/en\.md: an H1 in the rendered body \("A second H1"\)/,
-			/fixture-c-other\/en\.md: an H2 without an anchor in the rendered body \("Unanchored H2"\)/,
+			/fixture-c-other\/en\.md: the rendered body: an H1 in the body \("A second H1"\)/,
+			/fixture-c-other\/en\.md: the rendered body: an H2 without an anchor \("Unanchored H2"\)/,
 			/fixture-c-other\/en\.md: id "funding" is used twice on the page/,
 		],
 	},
@@ -154,7 +154,8 @@ const BROKEN = [
 		name: "answer-comment-only",
 		file: "learn/fixture-c-other/en.md",
 		change: (text) => text.replace("Longs and shorts pay each other at a rate set every hour.", "### Funding\n\n<!-- Empty answer. -->"),
-		expect: /fixture-c-other\/en\.md: answers: section "funding" \(fixture-c\.funding\) has no content/,
+		// Since integration round 1 a comment is raw HTML, which fails the file before any section is read.
+		expect: /fixture-c-other\/en\.md: the body holds raw HTML \(line \d+: "<!-- Empty answer\. -->"\)/,
 	},
 	{
 		// The cross-file part (qa-other is not an anchor of the English file) is D's provider's; the token is C's.
@@ -168,19 +169,37 @@ const BROKEN = [
 		expect: /fixture-c-alpha\/ja[\s\S]*value token "fee\.no-such" is not registered/,
 	},
 	{
-		// Codex review round 2, #1, #6 and #7 on the English-only term: an explicit anchor and a raw HTML id (written with
-		// a character reference) that take the template's `main` and `trade`, an H2 inside a list item, and a token
-		// inside an HTML comment.
+		// Codex review round 2, #1 and #6 on the English-only term: an explicit anchor that takes the template's `main`
+		// and an H2 inside a list item. The raw HTML parts of this round 2 input (an id written in a <div>, a token in a
+		// comment) are raw HTML since integration round 1: see int-r1-raw-html-term.
 		name: "round2-term-structure",
 		file: "glossary/fixture-c-twin/en.md",
-		change: (text) =>
-			`${text}\n## Main example {#main}\n\nAn example.\n\n<div id="tra&#100;e">A raw block.</div>\n\n- List item\n\n  ## Nested {#nested}\n\n<!-- {{value:fee.taker.base}} -->\n`,
+		change: (text) => `${text}\n## Main example {#main}\n\nAn example.\n\n- List item\n\n  ## Nested {#nested}\n`,
 		expect: [
 			/fixture-c-twin\/en\.md: id "main" is used twice on the page/,
-			/fixture-c-twin\/en\.md: id "trade" is used twice on the page/,
-			/fixture-c-twin\/en\.md: an H2 inside a list in the rendered body \("Nested"\)/,
-			/fixture-c-twin\/en\.md: a value token in an HTML comment/,
+			/fixture-c-twin\/en\.md: the rendered body: an H2 inside a list \("Nested"\)/,
 		],
+	},
+	{
+		// Integration round 1, decision 1: the raw HTML of the earlier reviews' inputs fails the term's rendering, every
+		// line named (an id that takes the template's `trade`, a token in a comment, ids repeated once tokens have their
+		// values, an H2 inside a <div>).
+		name: "int-r1-raw-html-term",
+		file: "glossary/fixture-c-twin/en.md",
+		change: (text) =>
+			`${text}\n<div id="tra&#100;e">A raw block.</div>\n\n<!-- {{value:fee.taker.base}} -->\n\n<div id="{{value:fee.taker.base}}">A</div>\n\n<div>\n\n## Nested in HTML {#inside-html}\n\n</div>\n`,
+		expect: [/fixture-c-twin\/en\.md: the body holds raw HTML \(line \d+: "<div id=\\"tra&#100;e\\">A raw block\.<\/div>"; line \d+: "<!-- \{\{value:fee\.taker\.base\}\} -->"/, /RawHtmlError/],
+	},
+	{
+		// Integration round 1, decision 1: an attribute, an inline tag and comments in an article fail it.
+		name: "int-r1-raw-html-article",
+		file: "learn/fixture-c-guide/en.md",
+		change: (text) =>
+			text.replace(
+				"The rate is a share of the order value.",
+				'<span title="Compare > mark price">label</span> precedes the mark price. The funding *rate<!-- editorial -->* is paid every hour.\n\n<!-- Example markup: <h1>An example heading</h1> -->\n\n<textarea>mark price</textarea>\n\nThe rate is a share of the order value.',
+			),
+		expect: [/fixture-c-guide\/en\.md: the body holds raw HTML \(line \d+: "<span title=\\"Compare > mark price\\">"/, /"<textarea>mark price<\/textarea>"/],
 	},
 	{
 		// Codex review round 2, #3: an answer whose only text is a soft hyphen.
@@ -190,32 +209,12 @@ const BROKEN = [
 		expect: /fixture-c-other\/en\.md: answers: section "funding" \(fixture-c\.funding\) has no content/,
 	},
 	{
-		// Codex review round 3: an id repeated only once its token has a value (#1); an answer whose text is hidden and a
-		// first paragraph with only a soft hyphen (#2); an H2 inside an HTML block (minor #1).
+		// Codex review round 3, #2: a first paragraph with only a soft hyphen. Its other inputs (ids in <div>s, a hidden
+		// answer, an H2 inside a <div>) are raw HTML since integration round 1 (int-r1-raw-html-term).
 		name: "round3-final-html",
-		changes: [
-			{
-				file: "glossary/fixture-c-twin/en.md",
-				change: (text) =>
-					text
-						.replace(
-							"The order form uses it.",
-							'The order form uses it.\n\n<div id="{{value:fee.taker.base}}">A</div>\n\n<div id="0.045%">B</div>\n\n<div>\n\n## Nested in HTML {#inside-html}\n\n</div>',
-						)
-						.replace("The twin term shares its slug with an article.\n\n##", "&shy;\n\n##"),
-			},
-			{
-				file: "learn/fixture-c-other/en.md",
-				change: (text) => text.replace("Longs and shorts pay each other at a rate set every hour.", "<div hidden>Funding settles hourly.</div>"),
-			},
-		],
-		// The term is English only and the article keeps its anchors, so no translation check joins in.
-		expect: [
-			/fixture-c-twin\/en\.md: id "0\.045%" is used twice on the page/,
-			/fixture-c-twin\/en\.md: the first paragraph has no visible text/,
-			/fixture-c-twin\/en\.md: an H2 inside an HTML block \(<div>\) in the rendered body \("Nested in HTML"\)/,
-			/fixture-c-other\/en\.md: answers: section "funding" \(fixture-c\.funding\) has no content/,
-		],
+		file: "glossary/fixture-c-twin/en.md",
+		change: (text) => text.replace("The twin term shares its slug with an article.\n\n##", "&shy;\n\n##"),
+		expect: [/fixture-c-twin\/en\.md: the rendered body: the first paragraph has no visible text/],
 		unexpected: /differ from the English file's/,
 	},
 ];
@@ -239,31 +238,27 @@ const VARIANTS = [
 		],
 	},
 	{
-		// Codex review round 2, #2 and #5: comments that show markup, an id and an address with %7B%7B are legal; the
-		// first mention, written `funding&nbsp;*rate*`, is the one linked.
+		// Codex review round 2, #2 and #5: an address with %7B%7B is legal; the first mention, written
+		// `funding&nbsp;*rate*`, is the one linked. (The comments of the round 2 input are raw HTML since integration
+		// round 1: int-r1-raw-html-article.)
 		name: "round2-readable",
 		file: "learn/fixture-c-guide/en.md",
 		change: (text) =>
 			text.replace(
 				"The funding rate is a different payment between longs and shorts.",
-				"The funding&nbsp;*rate* is a different payment between longs and shorts; the funding rate is paid every hour.\n\n<!-- Example markup: <h1>An example heading</h1> -->\n\n<!-- Example: id=\"trade\" -->\n\n[Braces as data](/blog/?q=%7B%7B)",
+				"The funding&nbsp;*rate* is a different payment between longs and shorts; the funding rate is paid every hour.\n\n[Braces as data](/blog/?q=%7B%7B)",
 			),
 	},
 	{
-		// Codex review round 3: a term name in an attribute value holding `>` (#3), a comment inside the emphasis of the
-		// first mention (#4), and a comment before the first paragraph (minor #1).
+		// Codex review round 3, #3 and #4: the first mention after other text, and one across emphasis. The span with a
+		// title and the comments of the round 3 input are raw HTML since integration round 1 (int-r1-raw-html-article).
 		name: "round3-readable",
-		changes: [
-			{
-				file: "learn/fixture-c-guide/en.md",
-				change: (text) =>
-					text.replace(
-						"The rate is a share of the order value. It is charged when an order takes liquidity. The funding rate is a different payment between longs and shorts.",
-						'<span title="Compare > mark price">label</span> precedes the mark price.\n\nThe rate is a share of the order value. The funding *rate<!-- editorial -->* is a different payment; the funding rate is paid every hour.',
-					),
-			},
-			{ file: "glossary/fixture-c-twin/en.md", change: (text) => text.replace("---\n\nThe twin term", "---\n\n<!-- Editorial note. -->\n\nThe twin term") },
-		],
+		file: "learn/fixture-c-guide/en.md",
+		change: (text) =>
+			text.replace(
+				"The rate is a share of the order value. It is charged when an order takes liquidity. The funding rate is a different payment between longs and shorts.",
+				"A label precedes the mark price.\n\nThe rate is a share of the order value. The funding *rate* is a different payment; the funding rate is paid every hour.",
+			),
 	},
 ];
 
@@ -550,13 +545,16 @@ test("term links: the first mention in the body, to the term page or the pointer
 			normalizedText(element),
 			element.attrs.href,
 		]);
+	// The fixture's own reference link to the risk disclosure (integration round 1) follows the two term links.
 	assert.deepEqual(links("learn/fixture-c-guide/index.html"), [
 		["funding rate", "/learn/fixture-c-other/#funding"],
 		["mark price", "/glossary/fixture-c-term/"],
+		["the risk disclosure", "/risk/"],
 	]);
 	assert.deepEqual(links("ja/learn/fixture-c-guide/index.html"), [
 		["資金調達率", "/ja/learn/fixture-c-other/#funding"],
 		["マーク価格", "/ja/glossary/fixture-c-term/"],
+		["リスクの説明", "/risk/"],
 	]);
 	assert.deepEqual(links("zh-hans/learn/fixture-c-guide/index.html"), [], "the zh-Hans term is withdrawn and the pointer's article has no zh-Hans page");
 	assert.deepEqual(links("glossary/fixture-c-term/index.html"), [], "a term page does not link to itself");
@@ -648,27 +646,18 @@ test("a stale translation without the pointer's section: no term link and no dir
 	for (const file of C_PAGES(dist)) assert.doesNotMatch(html(file), /\/ja\/learn\/fixture-c-other\/#new-section/, file);
 });
 
-test("round 3: a term name in an attribute stays there, a comment in the first mention's emphasis and before the lead are no obstacle", () => {
+test("round 3: the first mention after other text is linked, and so is one across emphasis", () => {
 	const result = variants[VARIANTS.findIndex((entry) => entry.name === "round3-readable")];
 	assert.equal(result.status, 0, result.output.slice(-4000));
 	const dist = join(WORK, "round3-readable", "dist");
 	const html = readFileSync(join(dist, "learn/fixture-c-guide/index.html"), "utf8");
 	const document = parseHtml(html);
 	const prose = findAll(document, (element) => element.attrs.class?.includes("prose-body"))[0];
-	const spans = findAll(prose, (element) => element.name === "span" && element.attrs.title !== undefined);
-	assert.deepEqual(
-		spans.map((element) => [element.attrs.title, normalizedText(element)]),
-		[["Compare > mark price", "label"]],
-		"the attribute and the text of the span are intact",
-	);
 	const links = findAll(prose, byName("a")).map((element) => [normalizedText(element).replace(/\s+/g, " "), element.attrs.href]);
 	assert.deepEqual(links.slice(0, 1), [["mark price", "/glossary/fixture-c-term/"]], "the mention after the span is the first one");
 	assert.equal(links.filter(([, href]) => href === "/glossary/fixture-c-term/").length, 1);
 	assert.match(html, /precedes the <a href="\/glossary\/fixture-c-term\/">mark price<\/a>\./);
-	assert.match(html, /The <a href="\/learn\/fixture-c-other\/#funding">funding <em>rate<\/em><\/a> is a different payment/, "the emphasis with the comment is wrapped");
-	assert.doesNotMatch(html, /editorial -->/, "comments are not in the page");
-	const twin = parseHtml(readFileSync(join(dist, "glossary/fixture-c-twin/index.html"), "utf8"));
-	assert.equal(normalizedText(findAll(twin, hasAttr("data-lead"))[0]), "The twin term shares its slug with an article.");
+	assert.match(html, /The <a href="\/learn\/fixture-c-other\/#funding">funding <em>rate<\/em><\/a> is a different payment/, "the emphasis is wrapped");
 	for (const file of C_PAGES(dist)) assert.deepEqual(duplicateIds(readFileSync(join(dist, file), "utf8")), [], file);
 });
 
@@ -682,13 +671,13 @@ test("every fixture build writes its release files to its own temporary director
 	assert.equal(directories.size, BUILD_ENVIRONMENTS.size, "one directory per build");
 });
 
-test("comments with markup, a %7B%7B address and a first mention written with &nbsp; build, and that mention is linked", () => {
+test("a %7B%7B address and a first mention written with &nbsp; build, and that mention is linked", () => {
 	const result = variants[VARIANTS.findIndex((entry) => entry.name === "round2-readable")];
 	assert.equal(result.status, 0, result.output.slice(-4000));
 	const dist = join(WORK, "round2-readable", "dist");
 	const html = readFileSync(join(dist, "learn/fixture-c-guide/index.html"), "utf8");
 	const document = parseHtml(html);
-	assert.equal(findAll(document, byName("h1")).length, 1, "the H1 in a comment is not an H1");
+	assert.equal(findAll(document, byName("h1")).length, 1);
 	assert.deepEqual(duplicateIds(html), []);
 	const prose = findAll(document, (element) => element.attrs.class?.includes("prose-body"))[0];
 	const links = findAll(prose, byName("a")).map((element) => [normalizedText(element).replace(/\s+/g, " "), element.attrs.href]);

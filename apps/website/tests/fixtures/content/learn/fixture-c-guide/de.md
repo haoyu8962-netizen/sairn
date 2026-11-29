@@ -28,9 +28,11 @@ Der Satz ist ein Anteil am Orderwert.
 
 ## Wie der Markpreis verwendet wird {#mark-price}
 
-Der Markpreis bestimmt den nicht realisierten Gewinn und Verlust.
+Der Markpreis bestimmt den nicht realisierten Gewinn und Verlust. Lesen Sie vor dem Handel [die Risikohinweise][risk].
 
-## In Revision 2 ergänzt {#added-later}
+[risk]: /risk/
+
+## In einer späteren Revision ergänzt {#added-later}
 
 Dieser Abschnitt kam mit der zweiten englischen Revision hinzu.
 

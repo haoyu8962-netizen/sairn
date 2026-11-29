@@ -14,18 +14,15 @@
 // becomes one after rendering, so encodedTokens() finds it and the build fails instead of showing a value the
 // fingerprint does not cover.
 
-import { decodeHtml, type HtmlPart, idsIn, readParts, tokenizeHtml, visibleText, withoutComments } from "./html.ts";
+import { idsIn, tokenizeHtml, withoutComments } from "./html.ts";
+import { FAQ_ANCHOR, readRenderedStructure, TEMPLATE_ANCHORS } from "./structure.ts";
 
 export { decodeHtml, visibleText } from "./html.ts";
-
 /**
- * H2 anchors the templates use for their own blocks; a body section may not take them (the source check's message).
- * The rendered check reserves every id the templates write (template-ids.ts), these and the others; a test keeps
- * this list equal to the templates' H2 ids.
+ * H2 anchors the templates use for their own blocks (structure.ts); the rendered check also reserves every id the
+ * templates write (template-ids.ts). A test keeps this list equal to the templates' H2 ids.
  */
-export const TEMPLATE_ANCHORS: readonly string[] = ["key-points", "related", "trade"];
-/** The Q&A section, when a body has one, is its last H2 (it sits right above the related block). */
-export const FAQ_ANCHOR = "faq";
+export { FAQ_ANCHOR, TEMPLATE_ANCHORS } from "./structure.ts";
 
 const ANCHOR = /^[a-z0-9-]+$/;
 const TOKEN = /\{\{value:([a-z0-9.-]+)\}\}/g;
@@ -56,7 +53,10 @@ export interface MarkdownAnalysis {
 	filledSections: Set<string>;
 	/** Token ids in body order, repeats included. */
 	tokens: string[];
+	/** Every problem of the source reading: its structure (the fallback when no rendered HTML is given) and its tokens. */
 	problems: string[];
+	/** The token problems alone (malformed, written with character references or escapes). */
+	tokenProblems: string[];
 }
 
 /** Token ids in `text` in order, repeats included; also reports any `{{` that is not a well-formed token. */
@@ -109,7 +109,12 @@ export function encodedTokenProblem(fragment: string): string {
 	return `value token "${fragment}" is written with character references or escapes; write {{value:<id>}} in plain characters`;
 }
 
-/** Reads the body of an article or term (the Markdown after the front matter) and lists every problem. */
+/**
+ * Reads the body of an article or term (the Markdown after the front matter) line by line: its tokens, and a reading
+ * of its headings and sections that node tests use when they pass no rendered HTML. The build always has the rendered
+ * HTML, and there the structure is the rendered one (checkRenderedHtml(), structure.ts); only the token problems of
+ * this reading count.
+ */
 export function analyzeMarkdown(body: string): MarkdownAnalysis {
 	const lines = body.split(/\r?\n/);
 	const headings: Heading[] = [];
@@ -219,9 +224,11 @@ export function analyzeMarkdown(body: string): MarkdownAnalysis {
 	}
 
 	const { tokens, malformed } = tokensIn(body);
-	for (const fragment of malformed) problems.push(`malformed value token "${fragment}"; write {{value:<id>}}`);
-	for (const fragment of encodedTokens(body, true)) problems.push(encodedTokenProblem(fragment));
-	return { headings, anchors, filledSections, tokens, problems };
+	const tokenProblems: string[] = [];
+	for (const fragment of malformed) tokenProblems.push(`malformed value token "${fragment}"; write {{value:<id>}}`);
+	for (const fragment of encodedTokens(body, true)) tokenProblems.push(encodedTokenProblem(fragment));
+	problems.push(...tokenProblems);
+	return { headings, anchors, filledSections, tokens, problems, tokenProblems };
 }
 
 const ESCAPES: Record<string, string> = { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" };
@@ -245,14 +252,7 @@ export interface TransformedHtml {
 
 const HEADING = /<h([2-6])(\s[^>]*)?>([\s\S]*?)<\/h\1>/g;
 const HTML_EXPLICIT_ANCHOR = /^([\s\S]*?)\s*\{#([a-z0-9-]+)\}$/;
-/** Elements whose content does not make a section "filled": its subheadings. */
-const SUBHEADINGS = new Set(["h3", "h4", "h5", "h6"]);
-const LISTS = new Set(["ul", "ol", "li", "menu"]);
 const LEAD = /^\s*<p>([\s\S]*?)<\/p>/;
-
-function textOf(html: string): string {
-	return decodeHtml(html.replace(/<[^>]*>/g, "")).replace(/\s+/g, " ").trim();
-}
 
 export { idsIn } from "./html.ts";
 
@@ -267,59 +267,21 @@ export function applyAnchors(html: string): string {
 
 export interface RenderedCheck {
 	problems: string[];
+	/** H2 anchors of the rendered body, in order (structure.ts): what the page has, whatever the source reading saw. */
+	anchors: string[];
 	/** H2 anchors of the rendered body whose section has visible text other than subheadings (html.ts). */
 	filledSections: Set<string>;
 }
 
-interface RenderedHeading {
-	depth: number;
-	/** The heading's content, comments left out. */
-	inner: string;
-	/** Elements open around the heading, outermost first. */
-	around: string[];
-	/** Index of its start and end tag in the parts. */
-	start: number;
-	end: number;
-}
-
-function headingsOf(parts: readonly HtmlPart[], open: readonly string[][]): RenderedHeading[] {
-	const headings: RenderedHeading[] = [];
-	for (const [index, part] of parts.entries()) {
-		if (part.kind !== "tag" || part.closing || !/^h[1-6]$/.test(part.name)) continue;
-		let depth = 0;
-		let end = index + 1;
-		for (; end < parts.length; end++) {
-			const other = parts[end] as HtmlPart;
-			if (other.kind !== "tag" || other.name !== part.name) continue;
-			if (!other.closing) depth++;
-			else if (depth === 0) break;
-			else depth--;
-		}
-		const inner = parts
-			.slice(index + 1, end)
-			.filter((other) => other.kind !== "comment")
-			.map((other) => other.raw)
-			.join("");
-		headings.push({ depth: Number(part.name[1]), inner, around: open[index] as string[], start: index, end });
-	}
-	return headings;
-}
-
-function containerOf(around: readonly string[]): string {
-	if (around.includes("blockquote")) return "a quote";
-	if (around.some((name) => LISTS.has(name))) return "a list";
-	return `an HTML block (<${around.at(-1)}>)`;
-}
-
 /**
- * The second look, at the body as Astro rendered it: what a line-by-line reading of the source cannot see. The HTML
- * is read the way a browser reads it (html.ts); comments are not there, except that a value token in a comment is
- * itself a problem. Then: any H1 (also inside a quote or list), an H2 without an explicit anchor, an H2 inside any
- * element (a list, a quote, an HTML block), H2 anchors that differ from the source's; a body that does not start with
- * a paragraph, or whose first paragraph has no visible text; sections with no visible text but subheadings; tokens
- * the rendered body shows that the source did not list (written with character references or escapes, or a token of
- * the source that ended up in a link address). URL encoding (`%7B`) is not decoded: braces in an address are not a
- * token. Repeated ids are looked for later, in the final HTML (checkFinalIds()), once tokens have their values.
+ * The second look, at the body as Astro rendered it. The structure (H1, H2 placement and anchors, the first
+ * paragraph, filled sections) is readRenderedStructure() of structure.ts, the function work package F's checker
+ * calls too, so the build and the checker judge a body the same way (integration round 1, decision 6). Then the
+ * tokens: those the rendered body shows that the source did not list (written with character references or escapes,
+ * or a token of the source that ended up in a link address). URL encoding (`%7B`) is not decoded: braces in an address
+ * are not a token. Raw HTML (comments included) never gets here in a build: the Markdown plugin fails the file
+ * first (markdown-options.mjs). Repeated ids are looked for later, in the final HTML (checkFinalIds()), once tokens
+ * have their values.
  */
 export function checkRenderedHtml(html: string, analysis: MarkdownAnalysis): RenderedCheck {
 	const problems: string[] = [];
@@ -335,50 +297,8 @@ export function checkRenderedHtml(html: string, analysis: MarkdownAnalysis): Ren
 		);
 	}
 	const body = withoutComments(html);
-	const bodyParts = tokenizeHtml(body);
-	const { open } = readParts(bodyParts);
-	const headings = headingsOf(bodyParts, open);
-
-	for (const heading of headings.filter((entry) => entry.depth === 1)) {
-		problems.push(`an H1 in the rendered body ("${textOf(heading.inner)}"), also inside a quote or list; the template writes the only H1 from title`);
-	}
-	const anchors: string[] = [];
-	const h2s = headings.filter((entry) => entry.depth === 2);
-	const sections: { anchor: string; from: number; to: number }[] = [];
-	for (const [index, heading] of h2s.entries()) {
-		const explicit = HTML_EXPLICIT_ANCHOR.exec(heading.inner);
-		if (heading.around.length > 0) {
-			problems.push(
-				`an H2 inside ${containerOf(heading.around)} in the rendered body ("${textOf(explicit?.[1] ?? heading.inner)}"); write each H2 on its own line, outside quotes, lists and HTML blocks`,
-			);
-		}
-		if (!explicit) {
-			problems.push(`an H2 without an anchor in the rendered body ("${textOf(heading.inner)}"), also inside a quote or list`);
-			continue;
-		}
-		anchors.push(explicit[2] as string);
-		sections.push({ anchor: explicit[2] as string, from: heading.end + 1, to: h2s[index + 1]?.start ?? bodyParts.length });
-	}
-	if (anchors.join(",") !== analysis.anchors.join(",")) {
-		problems.push(
-			`H2 anchors of the rendered body [${anchors.join(", ")}] differ from the source's [${analysis.anchors.join(", ")}]; write each H2 on its own line, outside quotes and lists`,
-		);
-	}
-	const filledSections = new Set<string>();
-	for (const section of sections) {
-		const html = bodyParts
-			.slice(section.from, section.to)
-			.map((part) => part.raw)
-			.join("");
-		if (visibleText(html, SUBHEADINGS) !== "") filledSections.add(section.anchor);
-	}
-
-	const lead = LEAD.exec(body);
-	if (!lead) {
-		problems.push("the rendered body does not start with a paragraph; the first block is the first paragraph");
-	} else if (visibleText(lead[1] as string) === "") {
-		problems.push("the first paragraph has no visible text (hidden elements, soft hyphens, zero-width characters and spaces are not text)");
-	}
+	const structure = readRenderedStructure(body);
+	for (const problem of structure.problems) problems.push(`the rendered body: ${problem}`);
 
 	const rendered = tokensIn(body).tokens;
 	const source = minus(analysis.tokens, inComments);
@@ -390,7 +310,7 @@ export function checkRenderedHtml(html: string, analysis: MarkdownAnalysis): Ren
 		);
 	}
 	for (const fragment of encodedTokens(body, false)) problems.push(encodedTokenProblem(fragment));
-	return { problems, filledSections };
+	return { problems, anchors: structure.anchors, filledSections: structure.filledSections };
 }
 
 /**

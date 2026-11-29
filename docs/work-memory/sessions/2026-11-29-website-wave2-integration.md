@@ -10,7 +10,7 @@
   "summary": "在 53a62b6b 上的集成分支 feat/site-wave2-integration 依次 --no-ff 合并 B 第二步 5ff2ca0a、C 39270b3f、D 0f476bc3、F 04af1c8f（四个分支改的文件没有交集，没有文本冲突），再补齐交接日志记下的接缝 a 到 l：两条路由撞同一网址时构建失败；Tailwind 只扫 src/；C、D 的路由按 page.provider 过滤；bidi 和 D 的夹具构建写各自的发布目录和缓存；真实市场问答改从 C 的 market-qa 集合取、revision 计入 factsHash；D 市场页的 R4、R5 写法挪进 F 的规则模块，并按页面语言套用语言清单的 R5；B 的夹具市场页改用页级 CTA 组；C 的看得见文字直接调用 F 的 visible.mjs；有效期表的 numbers 和 criticalChangedInRevision 两边同一读法；新增全站 lang/dir、F 渲染与 C 构建一致、合并后夹具构建上的 F 页面规则等测试。每条修正都在修正前的头 cbbc0f8a 的副本上跑过、确认会失败。官网单元测试、普通构建、test:dist、test:brand 结果见正文。没有推送、没有开 PR、没有合并到 main。",
   "thread": null,
   "baseCommit": "53a62b6b",
-  "commits": ["b1c34c2f", "10345633", "266a9ea3", "cbbc0f8a", "0599409a", "daf75946", "850c5086", "d6950be4", "f9f697ec", "fec9bb07", "14e956cd", "4fe33701"],
+  "commits": ["b1c34c2f", "10345633", "266a9ea3", "cbbc0f8a", "0599409a", "daf75946", "850c5086", "d6950be4", "f9f697ec", "fec9bb07", "14e956cd", "4fe33701", "279ea5db"],
   "sources": [
     { "path": "apps/website/astro.config.mjs" },
     { "path": "apps/website/src/styles/global.css" },
@@ -23,7 +23,11 @@
     { "path": "apps/website/tests/integration-seams.test.mjs" },
     { "path": "apps/website/tests/built/integration-site.test.mjs" },
     { "path": "apps/website/tests/market-qa-files.mjs" },
-    { "path": "apps/website/tests/built/home-layout.test.mjs" }
+    { "path": "apps/website/tests/built/home-layout.test.mjs" },
+    { "path": "apps/website/markdown-options.mjs" },
+    { "path": "apps/website/src/lib/learn/structure.ts" },
+    { "path": "apps/website/scripts/content-rules/numbers.mjs" },
+    { "path": "apps/website/tests/check-content-int-r1.test.mjs" }
   ],
   "supersedes": []
 }
@@ -140,6 +144,40 @@
 - 上一轮评审复核（新输入）：B2 阻断「发布目录大小写别名」`WEBSITE_RELEASE_DIR=…/DIST` 构建被 `assertOutsideDist` 拒绝；C 重要「取数替换后重复 id」改用 `id="0.045&#37;"` 仍报重复，「隐藏文字当答案」五种新藏法都报没有内容，「自动链接写进属性」单引号属性里的 `>` 不被链接；D 重要「R4、R5 漏检」三条原输入都拦住；F 阻断「写死的市场参数」「`0.045&percnt;`」「列表里未闭合的围栏吞掉 R12」「`--against` 把 1.234 和 1,234 当相同」都按预期报出，另加 `4.5&#x25;`、表格单元格 `8 h`、波浪线围栏、阿拉伯小数点对全角数字也都报出。
 - 修正 `4fe33701`：`tests/built/home-layout.test.mjs` 的页头断言在 `dist/markets/index.html` 存在时改为四个锚点加一个 `/markets/` 链接。证明：副本的夹具产物上旧断言失败、新断言通过；把页头的 `/markets/` 链接改掉后新断言失败；普通产物上新文件 16 项全过。
 - 留下的发现（没有修，不阻断合并）：D 目录行不是 `.btn`（上节，需定按钮规则）；R4 的写法表放过 `Trade 24 hours, every day` 和日语 `24時間取引できます`（语言清单没有 R4 条目，D 的 R4 只读 `AROUND_THE_CLOCK`）；R5 的 `x 1` 会误报 `USD x 1 share` 这类乘号写法；F 的 `numbers` 不认拼写出来的数字（`every eight hours`）。这些写法表本来就声明不完备，靠发布前两个模型的评审兜底。
+
+## 集成第 1 轮返工：F 和 C 部分（2026-11-29）
+
+工作树 `site-int-fc`，分支 `feat/site-wave2-int-fc`，从集成头 `482a45a5` 开出，修正提交 `279ea5db`；评审原文是 Codex 对集成分支的 F、C 两份（`reviews/int-f.md`、`reviews/int-c.md`），处理方式照协调会话定的十条。市场问答的归属和译文校验（C 重要 5）、问答里取数标记的渲染归另一个代理（D+B），这里没有改 `src/lib/markets/` 和 `MarketQa.astro`。
+
+### 改了什么
+
+- **一份 Markdown 设置**（决定 4）：新增 `apps/website/markdown-options.mjs`，`astro.config.mjs` 写 `markdown: markdownConfig()`，检查器的 `render.mjs` 从同一个模块取设置和处理器，按 Astro glob 载入器的调用方式渲染（正文去首尾空白，传解析后的 front matter 和文件网址）。设置的序列化结果计入 `rulesVersion`；处理器按包的 `exports`（`import` 条件）从 `astro` 的依赖里找。
+- **稿件里不许有原生 HTML**（决定 1）：同一模块里的 mdast 插件找出正文的每个 `html` 节点（标签和注释），learn、glossary 两个集合（含夹具目录）的文件有就抛 `RawHtmlError`，内容同步失败、构建失败；法律页和博客不受影响。检查器用同一个插件收集，报 `structure`（带行号）；问答的 `q`、`a` 里有标签或注释也报。
+- **结构判定一个函数**（决定 6）：新增 `src/lib/learn/structure.ts` 的 `readRenderedStructure()` 和 `answerProblems()`，只读渲染出的 HTML；C 的 `checkRenderedHtml()` 和检查器都调它，构建里锚点和「有内容」的小节取渲染结果，源文逐行读法只在节点测试不传渲染结果时代替。检查器删掉了自己的原始 HTML 标题、下划线标题、`[文字][标签]` 残留三条源文判断。
+- **所有数字都报**（决定 2）：`numbers.mjs` 重写，任何文字的 `\p{Nd}` 都报，前后可以紧挨字母；`.045` 读成 0.045；放行只剩取数标记、有效期表 `numbers` 在锚定小节、快照里的合约代码、`HIP-1/2/3`、整句放行名单（十种语言都是空的）。良性写法名单删除。拼写出的数字写进 README 的已知局限。
+- **旧译文**（决定 3）：契约允许暂留的旧译文，数字只在锚点属于当前有效期表某条关键事实的小节里放行；带 `numbers` 的关键事实锚定的小节在译文里找不到时报新代号 `stale-unverifiable`。
+- **看得见**（决定 5）：`visible.mjs` 不再读 `style` 属性（`hidden` 一律隐藏）；检查器先去掉隐藏节点再按块边界断句；R7 要求条款链接本身看得见；`tests/built/html.mjs` 的越界字符引用读成 U+FFFD；新增产物测试钉住每页 CSP 的 `style-src` 没有 `'unsafe-inline'`、`'unsafe-hashes'`、`style-src-attr`。西、法、德的残留英文检查里，英语也写的虚词（`ENGLISH_CLOSED_CLASS`）不算本语言证据。
+- **别名**（决定 7）：检查器认术语的 `aliases`，别名按看得见的文字查；文章写它仍是不认识的字段。
+- **valuesHash**（决定 8）：页面指纹另算相关内容区里本语言相关文章、术语的标题里的取数值。
+- **模板 id 扫描**（决定 9）：按标签解析属性，`<div id=main>` 读得到，别的属性值里的 `id="ghost"` 不算。
+- 夹具：C 的 `fixture-c-guide` 去掉标题和正文里的阿拉伯数字（「Added in revision 2」等），en、ja、de 加一个引用式链接 `/risk/`，好让 F 渲染和 C 构建的对照测试比链接；`learn-fixture-build` 里用到原生 HTML 的破坏夹具和两个「应能构建」的变体改成 Markdown 或改成「因原生 HTML 失败」的反例。
+- 文档：`apps/website/docs/content-format.md`（6.1、6.4、3.2、5.2、第 8 节）、`scripts/content-rules/README.md`。
+
+### 检查结果（Node 24.15.0）
+
+- 新测试 `tests/check-content-int-r1.test.mjs`（13 项）、`tests/learn-int-r1.test.mjs`（4 项）、`tests/locale-page-int-r1.test.mjs`（4 项）在 `git archive 482a45a5` 出来的副本里跑（副本里换上新夹具，`node_modules` 链到工作树）：21 项里 19 项失败、2 项通过。通过的两项本来就该两边都过：`NIFTY 50 XYZ` 钉的是冻结英文规则的现状（交负责人），CSP 前提的源码检查钉的是不变的配置。失败的 19 项里，「Markdown 开关计入 `rulesVersion`」因为 `482a45a5` 没有 `markdown-options.mjs` 在导入时失败，「构建拒绝原生 HTML」因为旧配置没有 `markdown.processor` 而拒绝的原因不对，其余 17 项是断言本身不成立。
+- `pnpm --filter @sairn/website test`：507 项全过，0 跳过。
+- `pnpm --filter @sairn/website build`：退出 0。
+- `pnpm --filter @sairn/website test:dist`：第一次 156 项 147 过 9 败（`learn-fixture-build` 的破坏夹具按新规则改报原生 HTML、term 链接多了新加的 `/risk/`、j 测试把术语自动链接算进去），改完测试后重跑 158 项全过，0 跳过。G-06 两次都没有偶发失败。
+- `pnpm test:brand`：退出 0（终端 vitest 8 个文件 64 项、官网 507 项、brand-cross-app 7 项），status-motion-surface-contract 没有偶发失败。
+
+### 没做和留下的
+
+- C 重要 5（市场问答文件归属、未登记的目标、译文锚点）归 D+B 那边，这里没碰。
+- 构建里源文逐行读的结构问题（下划线写的 H2、代码块没闭合）不再单独报：结构只看渲染结果，下划线写的 H2 带 `{#id}` 就是带锚点的 H2；没闭合的代码块把后面的小节吞进代码，锚点和 `answers` 的检查会因此失败，但没有单独一条。
+- 没有定义的引用式链接（`[参照][missing]`）不再报 `structure`：渲染成文字后和转义的方括号分不出来；带 `--against` 时链接对不上照报。
+- 正文里看得见的网址文字里的数字现在也报（以前抹掉网址）。
+- 问答的问题里的数字也报：问题来自词库，带数字的问法要改写或不收。
 
 ## 后续与替代关系
 

@@ -47,8 +47,10 @@ test("Astro 7 migration settings stay explicit", () => {
 	const collections = read("src/content.config.ts");
 	assert.match(collections, /^import \{ z \} from "astro\/zod";$/m);
 	assert.doesNotMatch(collections, /from "astro:content";[^\n]*\bz\b|\.passthrough\(\)/);
-	// Shiki's inline styles cannot pass the CSP.
-	assert.match(CONFIG, /markdown: \{\s*syntaxHighlight: false,\s*\}/);
+	// Shiki's inline styles cannot pass the CSP. The Markdown settings live in one module that the content checker
+	// renders with too (markdown-options.mjs, integration round 1, decision 4).
+	assert.match(CONFIG, /^\tmarkdown: markdownConfig\(\),$/m);
+	assert.match(read("markdown-options.mjs"), /^\tsyntaxHighlight: false,$/m);
 });
 
 test("the Fonts API serves the local Fontsource latin files, preloading Plex Sans only", () => {
