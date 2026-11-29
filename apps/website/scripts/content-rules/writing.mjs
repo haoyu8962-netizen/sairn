@@ -27,6 +27,8 @@ export const WRITING_THRESHOLDS = {
 	maxEnglishWordShare: 0.05,
 	/** Below this many letters a text is too short to judge, and only the "has the script at all" test applies. */
 	minLettersToMeasure: 40,
+	/** Spanish, French, German: a sentence of at least this many words must hold a function word of its language. */
+	minWordsForNativeCheck: 6,
 };
 
 // Function words that are English and not also ordinary words of Spanish, French or German ("on", "or", "as", "an",
@@ -36,6 +38,47 @@ export const ENGLISH_FUNCTION_WORDS = [
 	"from", "by", "at", "what", "how", "when", "which", "they", "their", "there", "does", "do", "if", "into", "than",
 ];
 const ENGLISH_WORDS = new Set(ENGLISH_FUNCTION_WORDS);
+
+/**
+ * Function words of Spanish, French and German (articles, prepositions, conjunctions, pronouns, the commonest verbs).
+ * A sentence of these languages of six words or more has at least one; an English sentence without a single English
+ * function word ("Perpetual trading involves significant financial risks.") has none either, which the English share
+ * alone cannot see (2026-11-29, review round 2, important 5).
+ */
+export const NATIVE_FUNCTION_WORDS = {
+	es: [
+		"el", "la", "los", "las", "lo", "un", "una", "unos", "unas", "de", "del", "al", "y", "e", "o", "u", "que", "en", "es",
+		"son", "por", "para", "con", "sin", "se", "su", "sus", "no", "ni", "como", "más", "pero", "si", "este", "esta",
+		"estos", "estas", "ese", "esa", "hay", "ser", "está", "están", "puede", "pueden", "tu", "tus", "te", "le", "les",
+	],
+	fr: [
+		"le", "la", "les", "l", "un", "une", "des", "de", "du", "d", "et", "ou", "que", "qu", "qui", "en", "est", "sont",
+		"pour", "par", "avec", "sans", "se", "s", "sa", "son", "ses", "ne", "n", "pas", "ni", "au", "aux", "ce", "cet",
+		"cette", "ces", "il", "elle", "ils", "vous", "votre", "vos", "nous", "on", "dans", "sur", "peut", "peuvent", "plus", "si",
+	],
+	de: [
+		"der", "die", "das", "den", "dem", "des", "ein", "eine", "einen", "einem", "einer", "eines", "und", "oder", "ist",
+		"sind", "zu", "zum", "zur", "im", "in", "mit", "von", "vom", "für", "auf", "aus", "bei", "nicht", "kein", "keine",
+		"sich", "sie", "es", "er", "wir", "ihr", "ihre", "ihren", "kann", "können", "als", "auch", "wie", "an", "am", "nach", "wird", "werden",
+	],
+};
+const NATIVE_WORDS = Object.fromEntries(Object.entries(NATIVE_FUNCTION_WORDS).map(([locale, words]) => [locale, new Set(words)]));
+
+/**
+ * Product and protocol names that stay in Latin script in every language; never counted as residual English. Words
+ * written in capitals (tickers and abbreviations such as BTC, ETH, TP/SL) are not counted either (latinNames()).
+ */
+export const EXEMPT_TERMS = [
+	"Hyperliquid", "HyperCore", "HyperEVM", "HIP-1", "HIP-2", "HIP-3", "USDC", "USDH", "USDT", "USD", "HYPE",
+	"Arbitrum", "Circle", "CCTP", "TWAP", "GTC", "IOC", "ALO", "TP/SL", "EVM", "API", "PnL", "Privy",
+];
+
+/** `text` with the exempt names and every word written in capitals (2 or more, digits and hyphens allowed) blanked. */
+export function withoutLatinNames(text, names = EXEMPT_TERMS) {
+	const escaped = [...names].filter(Boolean).sort((a, b) => b.length - a.length).map((name) => name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"));
+	const named = escaped.length > 0 ? text.replace(new RegExp(`(?<![\\p{L}\\p{N}])(?:${escaped.join("|")})(?![\\p{L}\\p{N}])`, "giu"), " ") : text;
+	return named.replace(/(?<![\p{L}\p{N}])[A-Z][A-Z0-9]*(?:[-/][A-Z0-9]+)*(?![\p{L}\p{N}])/gu, (word) => (/[A-Z].*[A-Z0-9]/.test(word) ? " " : word));
+}
 
 const LETTER = /\p{L}/u;
 const SCRIPTS = {
@@ -119,12 +162,23 @@ export function scriptProblems(locale, text, thresholds = WRITING_THRESHOLDS) {
 }
 
 /**
- * The residual-English problem of a translation, or null. `text` is prose with the exempt terms already removed;
- * `functionWords` is the rule set's list (part of rulesVersion).
+ * The residual-English problem of a translation, or null. `text` is prose with the exempt terms already removed
+ * (withoutLatinNames()); `functionWords` and `nativeWords` are the rule set's lists (part of rulesVersion). Spanish,
+ * French and German are Latin script like English, so two word tests stand in for the script: no sentence of six
+ * words or more without a function word of the language, and English function words at most 5% of all words.
  */
-export function residualEnglishProblem(locale, text, thresholds = WRITING_THRESHOLDS, functionWords = ENGLISH_FUNCTION_WORDS) {
+export function residualEnglishProblem(locale, text, thresholds = WRITING_THRESHOLDS, functionWords = ENGLISH_FUNCTION_WORDS, nativeWords = NATIVE_FUNCTION_WORDS) {
 	if (locale === "en") return null;
 	if (LATIN_LOCALES.has(locale)) {
+		const native = nativeWords === NATIVE_FUNCTION_WORDS ? NATIVE_WORDS[locale] : new Set(nativeWords[locale] ?? []);
+		// Sentence by sentence: one of six words or more without a single function word of the language is English
+		// (or another language) left in, whatever its English function words.
+		for (const sentence of text.split(/[.!?;:\n。！？]+(?=\s|$)|\n/u)) {
+			const sentenceWords = sentence.toLowerCase().match(/\p{L}+/gu) ?? [];
+			if (native && sentenceWords.length >= thresholds.minWordsForNativeCheck && !sentenceWords.some((word) => native.has(word))) {
+				return `"${sentence.trim().slice(0, 80)}" has ${sentenceWords.length} words and no ${locale} function word: it is not written in ${locale}`;
+			}
+		}
 		const words = text.toLowerCase().match(/\p{L}+/gu) ?? [];
 		if (words.length < thresholds.minLettersToMeasure / 4) return null;
 		const englishWords = functionWords === ENGLISH_FUNCTION_WORDS ? ENGLISH_WORDS : new Set(functionWords);

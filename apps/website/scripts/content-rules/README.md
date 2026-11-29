@@ -2,6 +2,8 @@
 
 工作包 F，2026-11-29。接口以本地研究仓库开发文档的共用契约第 9 节为准；本文写官网仓库里的落点、检查了什么和没检查什么。
 
+**第三轮（2026-11-29）起检查渲染后的结果**：稿件正文不再由检查器自己解析 Markdown，而是交给官网构建用的同一个处理器渲染（`render.mjs`：Astro 7.4.2 自带的 `@astrojs/markdown-satteri`，经 `astro` 的包目录解析，不新增依赖，开关取 `astro.config.mjs` 的 `markdown` 一段，调用方式和 Astro 的内容层相同），用 jsdom（官网已有的开发依赖）解析成 DOM，再按浏览器的读法取读者看得见的文字（`document.mjs`、`visible.mjs`）。所有规则都在这份 DOM 上做；检查器只自己解析 front matter（`frontmatter.mjs`）。问答和界面词典是 JSON，页面把其中的字符串当纯文本印出来（工作包 D 的 `MarketQa.astro`），所以照旧读解析后的字符串。`checkFiles()` 因此是异步的。
+
 ## 命令
 
 ```
@@ -21,34 +23,41 @@ node apps/website/scripts/check-content.mjs --type <learn|glossary|market-qa|ui>
 | `withdrawn` | 已撤回的产品主张（原 `FORBIDDEN_CLAIMS`） |
 | `latency` | 延迟数字 |
 | `front-matter` | 字段缺失、类型不对、未知字段（日期、风险级别不写在 front matter）、语言与文件名不符、读不出来 |
-| `structure` | 正文有 H1（含原始 HTML 的 `<h1>`…`<h6>`）、引用块里有标题、H2 没有显式锚点、锚点字符不合规或重复、文章用了留给问答的 `qa-` 前缀、`answers` 指向不存在的锚点、正文以标题开头或为空、引用式链接 `[文字][标签]` 的标签在稿子里没有定义 |
-| `values` | 取数标记不在登记模块里，写法不是 `{{value:<编号>}}`（和工作包 C 的解析一致：不许空格，编号只用 `a-z`、`0-9`、`.`、`-`；`{{ value:brand.name }}` 报 malformed），或有没闭合、落单的 `{{`、`}}` |
-| `numbers` | 正文（含小节标题和 front matter）写死的费率（`%`、`bps`）、金额（`$`、`USDC` 等）和市场参数（时长：`8 hours`、`24-hour`、`8 時間`；张数：`10 contracts`），十种语言的单位词都在；时长和张数只在讲市场参数的句子或小节里算（见下文第 4 条）；问答的回答里任何数字 |
+| `structure` | 渲染结果里有 H1（Markdown 的 `#`、`=` 下划线或原始 HTML 的 `<h1>`，也包括引用块、列表里的）、引用块或列表项里有标题、原始 HTML 的 `<h1>`…`<h6>`、H2 没有显式锚点或用 `-` 下划线写、锚点字符不合规或重复、文章用了留给问答的 `qa-` 前缀、`answers` 指向不存在的锚点、正文以标题开头或为空、渲染后还留着 `[文字][标签]` 原文（标签在稿子里没有定义，渲染器没把它变成链接） |
+| `values` | 取数标记不在登记模块里，写法不是 `{{value:<编号>}}`（和工作包 C 的解析一致：不许空格，编号只用 `a-z`、`0-9`、`.`、`-`；`{{ value:brand.name }}` 报 malformed），或有没闭合、落单的 `{{`、`}}`；渲染结果里的标记和源文里原样写出的标记对不上（用字符引用或反斜杠转义写的标记渲染后才出现，写在注释或链接地址里的渲染后不见了），和工作包 C 构建时的检查一致 |
+| `numbers` | 正文（含小节标题和 front matter）写死的费率（`%`、`bps`）、金额（`$`、`USDC` 等）、时长（`8 hours`、`24-hour`、`8 時間`、`3 days`）、张数（`10 contracts`、`10 张`）和日期（`2027-03-31`、`March 31, 2027`、`2027年3月31日`），十种语言的单位词都在，**默认一律报**（见下文第 4 条）；问答的回答里任何数字 |
 | `contracts` | 合约代码不在快照里：检查器自己的写法认小写字母开头、可带数字的前缀和至少有一个大写字母的代码（`xyz:Q`、`dex2:ZZZ`、`para:2Y`）；和源码测试共用的 R10 写法不变；问答的 `market` 不在快照里 |
 | `translation` | 译文和英文稿不对应：小节数量、顺序或锚点，`answers`、`rules`、`claims`，以及逐节的取数标记、数字、链接（问答的 `q` 和 `a` 分别比）；`translatedFrom` 大于英文稿的 `revision`；英文稿自己有任何一条规则的问题（第 2 轮返工起不只是格式和结构，信息里写明「the English draft … has a problem of its own (规则, 行号)」） |
 | `script` | 文字和语言不符 |
-| `residual-english` | 残留英文超过门槛 |
+| `residual-english` | 残留英文超过门槛；西语、法语、德语里有一句六个词以上、一个本语言虚词都没有的句子 |
 | `facts` | 核查表不是这篇稿子的，或其中的锚点在稿子里不存在 |
 | `format` | 问答或词典不是合规的 JSON |
 
 ## 检查了什么
 
 1. **现有的英文规则**：`english.mjs`，从 `tests/copy-contract.test.mjs` 原样挪来，测试和检查器都从它读（`tests/content-rules-move.test.mjs` 逐条比对挪动前的版本；`english.mjs` 和 `tests/copy-contract.test.mjs` 的相对位置不再变，工作包 D 的变异测试按这个位置复制）。对所有语言的文件都生效。
-   - **读的是读者看到的文字**，不只是文件的字节：稿件读三份——原文（代码块除外，源码测试也这样扫；代码块的边界照 CommonMark：缩进四列的代码块（不接在段落后面，列表项里按内容列算）、最多缩进三列的围栏，只有同一种字符、不短于开头的围栏才关闭它，引用块里的围栏随引用块结束）、去掉 Markdown 标记后的正文（`**max** leverage` 读成 max leverage，`<em>V</em>PN` 读成 VPN，HTML 注释不读，单个换行和连续空格读成一个空格）、解析后的 front matter 值；问答读解析后的每个 `q`、`a`；词典读解析后的每个值。JSON 或 YAML 的转义（`\u004b`）、强调标记都拆不开禁用写法。同一处在两份里都命中只报一次。
+   - **读的是读者看到的文字**（第三轮起是渲染后的 DOM）：看得见、又不是代码的文字（`<pre>`、`<code>`、`<kbd>`、`<samp>` 不算；看不见的定义见下文「看得见」），字符引用按 HTML 解码，空白按 CSS 合并成一个空格，块级元素（段落、列表项、表格单元格、标题等）之间是句子边界；标题末尾的 `{#id}` 不算文字（工作包 C 把它挪进 id）。智能标点把 `'` 变成 `’`，规则匹配时把弯引号读回直引号。front matter 读解析后的值（模板当纯文本印）；问答读解析后的每个 `q`、`a`；词典读解析后的每个值。JSON 或 YAML 的转义（`\u004b`）、强调标记、字符引用都拆不开禁用写法。
+   - **看得见**（`visible.mjs`，和构建产物测试共用一份定义）：`hidden` 属性（元素自己的行内样式另设 `display` 时除外）、`aria-hidden="true"`、`sr-only` 类、行内样式 `display:none`、`opacity:0`（含 `0%`、`.0`）、继承来的 `visibility:hidden` 或 `collapse`（子元素可以用 `visibility:visible` 改回来，和 CSS 一样）、没有 `open` 的 `<dialog>`、`<script>`、`<style>`、`<template>`、`<noscript>` 里的不算；没有 `open` 的 `<details>` 里只有它的第一个 `<summary>` 算；HTML 注释不算。样式表和计算样式不读，`font-size:0`、移到屏幕外、透明色这类藏法认不出来。
+   - 行号：渲染器不给源码位置，检查器按字母和数字把每个文本节点在 Markdown 源文里往后找（标点不比，因为智能标点和字符引用会改它），找不到时取上一个节点的行。行号只用于报告。
 2. **该语言的禁用写法清单**：`locales/<语言代号>.json`，格式和校验见 `locales/README.md` 与 `locale-lists.mjs`。
-3. **结构和 front matter**：front matter 按共用契约 4.1 的子集读（`frontmatter.mjs`）；以 `{`、`[`、`&`、`*` 等开头的值、含 `: ` 的值要加引号，例如 `- "{{value:brand.name}} 是界面"`。
-4. **取数标记、写死的数字、合约代码**：取数编号读 `src/lib/values/registry.ts`；写死的费率、金额和市场参数一律报，**只有登记过的假设算例的数字例外**：核查表里 `critical: true`、`anchors` 点名这一节的事实，它列出的数字可以写在这一节，别的数字照报，没有哪一节整节放行。「列出的数字」是有效期表里这条事实的 `numbers`（共用契约 4.4，规范形式的十进制字符串，如 `["1000", "0.045"]`；写成 `"1,000"` 算用法错误，退出 2），完整核查表的 `condition` 和 `value` 里出现的数字也算。两者都没有的关键事实不放行任何数字，所以不带 `--facts` 时算例小节也会报。稿件里的数字按稿件语言读成规范形式再比（德语 `0,045 %` 等于 `0.045`）。`HIP-3` 这类带数字的专名不算数字。
-   - **数字读的是读者看到的文字**（第 2 轮返工）：去掉 Markdown 标记、HTML 标签和注释、不可见的格式字符（软连字符、零宽空格、方向标记），`**8** hours`、`8<!-- -->hours` 都照样查；数字和单位之间可以是空格、连字符或短横（`24-hour`、`8–hour`）。代码块和引用式链接的定义不算正文。
-   - **时长和张数只在讲市场参数时算**：所在的句子，或所在小节的标题，里有资金费、结算、间隔、交易时段、成交额、到期、下单、仓位、最小／最大一类的词（十种语言，`checker.mjs` 的 `MARKET_CONTEXT`，计入 `rulesVersion`）。所以「Read this in 2 minutes」「2 分钟读完」「本文比较 10 份合约」不报，「The funding interval is 8 hours」「资金费率每 8 小时结算一次」「最小下单量为 10 张合约」报；在「## 资金费的间隔」下面写「间隔是 8 小时」也报，但这个小节里的阅读时长同样会报。费率和金额不看语境，一律算。限制：语境只看本句和小节标题，「Funding is paid between traders. It happens after 8 hours.」这种把语境放在上一句、小节标题又不讲参数的写法查不出来。
+3. **结构和 front matter**：front matter 按共用契约 4.1 的子集读（`frontmatter.mjs`）；以 `{`、`[`、`&`、`*` 等开头的值、含 `: ` 的值要加引号，例如 `- "{{value:brand.name}} 是界面"`。结构看渲染出来的标题：Astro 给每个 Markdown 标题加 id，原始 HTML 的标题没有；源文那一行不以 `#` 开头、下一行也不是下划线的标题也算原始 HTML（`<h1\n id="bad">`）。引用块或列表项里的标题只报这一条，不再报它的锚点。
+4. **取数标记、写死的数字、合约代码**：取数编号读 `src/lib/values/registry.ts`。写死的数字（`numbers.mjs`）**默认一律报**，不再看「同句或小节标题有没有市场语境」（第 2 轮评审找到的写法——语境在前一句、在上一个列表项、在相邻的表格单元格——都绕不过）。只有三种放行：
+   - 取数标记本身；
+   - **登记过的假设算例**：有效期表里 `critical: true`、`anchors` 点名这一节的事实，它的 `numbers`（共用契约 4.4，规范形式的十进制字符串，如 `["1000", "0.045"]`；写成 `"1,000"` 算用法错误，退出 2），或完整核查表 `condition`、`value` 里的数字，可以写在这一节；别的数字照报，没有哪一节整节放行，两者都没有的关键事实不放行任何数字；
+   - **良性写法名单**（`numbers.mjs` 的 `BENIGN_NUMBERS`，十种语言各列两三条，每条写了理由，计入 `rulesVersion`）：阅读时长（「Read this in 2 minutes」「2 分钟读完」「Lesezeit: 2 Minuten」）、文章自己的内容计数（「This article compares 10 contracts」「本文比较 10 份合约」）、简繁中文另有视频时长。名单只认整句写法，「Read an update every 2 minutes」照报。
+   - 数字读的是渲染后看得见的文字：`**8** hours`、`8&#8203;hours`、`8<!-- -->hours`、`0.045&percnt;` 都照样查；代码、链接地址、属性值（`title="x > 12%"`）不算；数字和单位之间可以是空格、连字符或短横（`24-hour`、`8–hour`）。`HIP-3` 这类带数字的专名、合约代码、取数标记不算数字。
+   - **规范形式**：数字先做 NFKC，阿拉伯–印度数字、天城文数字换成 ASCII，再按该语言的规则读：德语、西语、法语以 `,` 为小数点，其余语言以 `.` 为小数点；`٫` 总是小数点，`٬`、`'`、`’` 和空格总是千分位。一个按本语言规则当千分位、却不可能是千分位的分隔符（后面不是正好三位，或前面的一组是 0，如西语里写的 `0.045`），读成小数点，也就是写的人用了另一种习惯；印地语的两位分组（`1,00,000`）照千分位读。所以英语 `1.234` 是 1.234，日语 `1,234` 是 1234，德语 `1,000` 是 1。
+   - 合约代码读看得见的文字（`xyz:**Q**`、`xyz:<em>Q</em>` 都读成 `xyz:Q`），必须在快照里。
 5. **风险级别**：`rules` 含 R5、R7、R8、R12、R13 之一，或带 `--facts` 且表里有 `critical: true` 的事实，或用了 `fee.`、`margin.` 开头的取数标记，判为 `high`；front matter 读不出来的稿子也按 `high`。`riskBasis` 带 `--facts` 时为 `facts`，否则 `no-facts`。问答只按 `rules` 和取数标记判，`ui` 一律 `normal`、`no-facts`。
 6. **功能词**：`feature-terms.json`，只收在官网或终端源码里确认过的功能（每条写了出处）。稿件出现这些词而 `claims` 为空，报 `R14`；`claims` 里的编号必须在 `src/config/feature-claims.ts` 里，否则也报 `R14`。
-7. **译文对照**（`--against`）：见上表 `translation`。
+7. **译文对照**（`--against`）：见上表 `translation`。小节按渲染结果里的 `<h2>` 切分，导语是第一个 `<h2>` 之前的部分。
    - **变旧的译文**（`translatedFrom` 小于英文稿的 `revision`）照共用契约 4.2 不比锚点和取数标记，也不比逐节的数字和链接（小节已对不上）；它自己的禁用写法、文字、结构和数字检查照常跑。
-   - 数字先做 NFKC 并把阿拉伯–印度数字、天城文数字换成 ASCII，再比规范形：保留正负号，小数点和千分位一律记作分隔符，所以 `10.5` 和 `105`、`-10` 和 `10` 不同，`1,000.5` 和德语的 `1.000,5` 相同；`1,000` 和 `1000` 也不同，译文照英文稿的分组写。
-   - 链接读行内链接、图片、引用式链接、任意引号的 `href`、尖括号链接和裸网址。引用式链接按「标签 → 目标」解析（`[文字][标签]`、`[标签][]`，以及标签有定义时的 `[标签]`，标签不分大小写、空白合并），算的是用到它的链接：译文把 `[参照][r]` 改成 `[参照][missing]`、只留下 `[r]: /risk/` 的定义，算丢了这条链接，同时报 `structure`。只去掉译文**自己那种语言**的目录（日语稿的 `/ja/markets/` 等于 `/markets/`，`/de/markets/` 不等于）；法律页（`/terms/`、`/privacy/`、`/risk/`、`/support/`）只有英文，译文必须原样链到英文路径，`/ja/risk/` 算不对应。
+   - **契约允许暂留的旧译文和有效期表**（第 2 轮评审重要 1）：译文变旧、但 `translatedFrom` 不小于有效期表的 `criticalChangedInRevision`（关键事实从那以后没变过）时，有效期表点名的锚点在译文里找不到，不报 `facts`（契约 4.2：变旧期间不比锚点）；这条事实的数字放行在译文里「英文稿当前已经没有的那些小节」（带 `--against` 时），不带 `--against` 时放行在「有效期表没点名的小节」，导语不放行。英文稿当前的 `revision` 取 `--against` 的英文稿，没有时取有效期表的 `revision`。`translatedFrom` 小于 `criticalChangedInRevision` 的照旧报。这个读法写进了交接，待负责人或协调会话确认。
+   - 数字按各自语言读成规范形式再比（第 4 条），所以 `10.5` 和 `105`、`-10` 和 `10`、英文 `1.234` 和日文 `1,234` 不同，英文 `1,000.5` 和德文 `1.000,5` 相同，英文 `1,000` 和日文 `1000` 也相同。信息里写规范形式（`missing numbers "10.5"`）。
+   - 链接取渲染结果里的 `a[href]`、`area[href]`、`img[src]`，按浏览器的网址解析（先去掉首尾的空白和控制字符、中间的制表符和换行），相对地址按这一页的网址（`/<语言目录>/learn/<id>/`）解析。站内链接比路径、查询和片段，站外链接比完整网址；只去掉译文**自己那种语言**的目录（日语稿的 `/ja/markets/` 等于 `/markets/`，`/de/markets/` 不等于）；法律页（`/terms/`、`/privacy/`、`/risk/`、`/support/`）只有英文，译文必须原样链到英文路径，`/ja/risk/` 算不对应。引用式链接由渲染器解析（跨行的定义 `[r]:\n  /risk/` 也认）；标签没有定义的，渲染结果里留着 `[文字][标签]` 原文，报 `structure`，链接也算丢了。问答的 `q`、`a` 是纯文本，链接取其中的网址和站内路径。
 8. **文字和语言相符**（`writing.mjs`）：日语要有假名，且假名占假名加汉字的 10% 以上；中文不能有假名和谚文，简体、繁体按 `han-variants.json` 里两张各自独有的常用字表（376 对）区分，对方独有字不少于本方时报问题；韩语、阿拉伯语、印地语要有本文字，且占非拉丁字母的 80% 以上；英语、西语、法语、德语里非拉丁字母不超过 10%。
-9. **残留英文**：合约代码、取数标记、占位符、链接地址、`EXEMPT_TERMS`（Hyperliquid、HIP-3、USDC、Arbitrum、TWAP 等）和快照里的合约代码、部署方名称不计入。非拉丁文字的语言：拉丁字母占全部字母不超过 40%；西语、法语、德语：英语独有的虚词占全部词不超过 5%。少于 40 个字母的文本只做「有没有本文字」这一项。
-10. **`rulesVersion`**：上面所有规则、清单、词表、字表和门槛的规范 JSON 的 SHA-256（含 HIP-3 同句规则的理由、残留英文用的英语虚词表、合约代码和数字的写法、法律页路径），另含检查器逻辑的版本号 `CHECKER_LOGIC_VERSION`（改动判断逻辑时手动加 1；第 1 轮返工改为 2，第 2 轮返工改为 3），以及市场参数的语境词表和取数标记的写法。快照不计入。
+9. **残留英文**：合约代码、取数标记、占位符、链接地址、`EXEMPT_TERMS`（Hyperliquid、HIP-3、USDC、Arbitrum、TWAP 等，第三轮挪到 `writing.mjs`）、全大写的词（BTC、ETH、TP/SL 这类代码和缩写）和快照里的合约代码、部署方名称不计入。非拉丁文字的语言：拉丁字母占全部字母不超过 40%；西语、法语、德语：英语独有的虚词占全部词不超过 5%，**并且**每一句六个词以上的句子至少有一个本语言的虚词（`writing.mjs` 的 `NATIVE_FUNCTION_WORDS`，冠词、介词、连词、代词和最常用的动词，计入 `rulesVersion`）。后一条是第三轮加的：「Perpetual trading involves significant financial risks.」一个英语虚词都没有，只看英语虚词比例查不出来。代价：本语言里六个词以上、一个虚词都没有的句子（一串名词的列表）会误报。少于 40 个字母的文本只做「有没有本文字」这一项（词典句子另按短句量，见下文）。
+10. **`rulesVersion`**：上面所有规则、清单、词表、字表和门槛的规范 JSON 的 SHA-256（含 HIP-3 同句规则的理由、残留英文用的英语虚词表和三种语言的本语言虚词表、合约代码和数字的写法、五类写死数字的写法、良性写法名单、法律页路径），另含检查器逻辑的版本号 `CHECKER_LOGIC_VERSION`（改动判断逻辑时手动加 1；第 1 轮返工改为 2，第 2 轮返工改为 3，第三轮改为 4），以及渲染器的版本（`astro` 和 `@astrojs/markdown-satteri`）和取数标记的写法。快照不计入；`astro.config.mjs` 的 `markdown` 开关不计入（检查器每次运行都现读它）。
 
 ## 各语言清单里拿不准的条目（留给负责人和母语验收）
 
@@ -80,16 +89,16 @@ node apps/website/scripts/check-content.mjs --type <learn|glossary|market-qa|ui>
 
 ## 构建产物上的按语言测试
 
-`tests/built/page-rules.mjs` 是纯函数，`tests/built/locale-page-rules.test.mjs` 在 `dist/` 的每个页面上跑，`tests/locale-page-checks.test.mjs` 用 `tests/fixtures/pages/` 的英语、日语、阿拉伯语夹具页证明删掉句子或改链接时会失败。
+`tests/built/page-rules.mjs` 是纯函数，`tests/built/locale-page-rules.test.mjs` 在 `dist/` 的每个页面上跑，`tests/locale-page-checks.test.mjs` 和 `tests/locale-page-rendered.test.mjs` 用 `tests/fixtures/pages/` 的英语、日语、阿拉伯语夹具页证明删掉句子或改链接时会失败。
 
-- 页面语言按路径取（`localeOfPath`），不读 `<html lang>`：B 第二步之前 `<html lang>` 一律是 `en`。
+- **页面类型、编号和语言按注册接口的记录取**（第三轮，`tests/built/page-types.mjs`），不靠路径，也不靠页面上的标记猜：先读 `.release/published.json`（或 `$WEBSITE_RELEASE_DIR/published.json`，共用契约第 7 节）的 `pages` 和 `notices`，再读注册接口的现有页面表（`src/lib/publication/providers/existing.ts`：404、`/blog/` 和它下面的路由不收录，不在 `pages` 里；工作包 B 第二步之前构建不写清单，英语首页和法律页也从这里来）。两边都没列的页面、清单里列了却没构建出来的文件，测试失败。法律页是 `existing` 里的 `terms`、`privacy`、`risk`、`support`；页级风险句组的页面是 `market`，以及派生页面里的 `markets`、`markets/category/<品类>`、`markets/deployers/<dex>`（部署方对比 `markets/deployers` 和迁移说明页按普通页面查）。D 的 `data-market-page` 等标记只用来在页面里找区块，另有一条交叉检查：带这三个标记之一的页面，注册接口必须把它记成页级的市场页。所以把单市场页的标记换成 `data-deployer-comparison`、把组挪进 `<section>`（第 2 轮评审的合并接缝）照样按市场页查，报缺少页级组。原先「`markets/` 下的每页都要带标记」那条按路径的断言换成了上面两条。
 - 受限地区说明：每个页面（含法律页、`/blog/`、404）有带 `data-restricted-notice` 的 `<p>`，在页脚里，链到条款页里文字以「2.2」开头的那个标题的锚点；英语要提到 restricted locations，其他语言不能还是英文句子，并且要用本语言的文字。
-- 「看得见」：`hidden`、`aria-hidden="true"`、`sr-only`、行内 `display:none` 或 `visibility:hidden`、没有 `open` 的 `<dialog>` 里的不算；没有 `open` 的 `<details>` 里只有它的 `<summary>` 算（第 2 轮返工）。
-- 链接照浏览器的规则读：先去掉 `href` 首尾的空白和控制字符、中间的制表符和换行，再判断站内还是站外，所以 `href=" https://example.invalid/terms/#22-…"` 是站外（第 2 轮返工）。
+- 「看得见」：和内容检查器共用 `scripts/content-rules/visible.mjs` 的一份定义（见上文「检查了什么」第 1 条）：`hidden`、`aria-hidden="true"`、`sr-only`、行内 `display:none`、`opacity:0`、继承来的 `visibility:hidden`（子元素可以改回 `visible`）、没有 `open` 的 `<dialog>` 里的不算；没有 `open` 的 `<details>` 里只有它的 `<summary>` 算，嵌在打开的 `<details>` 里的关闭的 `<details>` 也一样。
+- 链接照浏览器的规则读：先去掉 `href` 首尾的空白和控制字符、中间的制表符和换行，再判断站内还是站外，所以 `href=" https://example.invalid/terms/#22-…"`、`href="&#9;//example.invalid/terms/#22-…"` 是站外（第 2 轮返工）。锚点不是合法的百分号编码（`/terms/#%E0%A4%A`）时报 R7 的错锚点，不抛异常（第三轮）。
 - 受限地区说明的文字必须是这种语言 common 词典里的那句：有工作包 B 第二步的 `restricted.footer` 和 `restricted.termsLink` 时，等于把链接文字填进 `{termsLink}` 之后的整句，链接文字也要相同；只有骨架的 `restricted.notice` 时（现在的英文页），说明要以它（去掉句末标点）开头，骨架页脚接着写条款链接。链接必须是站内的（不带协议和主机），`https://别的主机/terms/#22-…` 不算。看不见的说明不算。
-- 风险句：带终端链接的 `[data-cta-group]` 里有本语言的、**读者看得见的**风险句（取 `src/i18n/ui/common/<文件名>.json` 的 `risk.sentence`；`hidden`、`aria-hidden="true"`、`sr-only`、行内 `display:none` 里的不算）。页头以外的每个终端链接都在这样一个组里面，组外的算失败，组可以就是包住链接的 `<section>`（工作包 C 的文章区块就是这样）。市场页（`<main>` 上带工作包 D 的 `data-market-page`、`data-market-directory` 或 `data-market-listing`；第 2 轮返工起按这个标记认，不按路径，B 的夹具构建放在 `markets/` 下的占位页按普通页面查）要求 `<main>` 上有页级的那一组、组里有风险句、每个终端链接都在它里面，拆成几个小组不算。普通构建里 `markets/` 下的每一页都要带这三个标记之一，或 D 的部署方对比页、迁移说明页的 `data-deployer-comparison`、`data-migration-notice`（这两种按普通页面查），否则测试失败，免得市场页丢了标记就被当成普通页面。页头不放风险句；法律页沿用原来的例外。
+- 风险句：带终端链接的 `[data-cta-group]` 里有本语言的、**读者看得见的**风险句（取 `src/i18n/ui/common/<文件名>.json` 的 `risk.sentence`；看不见的定义同上）。页头以外的每个终端链接都在这样一个组里面，组外的算失败，组可以就是包住链接的 `<section>`（工作包 C 的文章区块就是这样）。页级的市场页（按上面的页面类型）要求 `<main>` 上有页级的那一组、组里有风险句、每个终端链接都在它里面，拆成几个小组不算。页头不放风险句；法律页沿用原来的例外。
 - **现有英文首页的一处沿用**：首页首屏的 pre-IPO 市场按钮在首屏的组旁边、不在组里（`Hero.astro`，不归本工作包）。`tests/built/site.test.mjs` 一直对首页用「所在的 `<section>` 含有组」的规则，所以首页（只有 `index.html`）保留这条，但收紧为那个组本身要有终端链接和看得见的风险句，空的组不算。要不要把这几个按钮挪进组里，记为待负责人决定。
-- 每种语言 common 词典的 `risk.sentence`、`restricted.notice`、`restricted.footer` 单独做文字检查（链接文字 `restricted.termsLink` 是名称，日语可以全是汉字，不查）：用本语言的文字，不能还是英文原句，并过残留英文的门槛（第 2 轮返工：西语、法语、德语和英语同是拉丁字母，光看文字分不出来，「Perpetual contracts can result in a total loss of margin.」换进法语词典要失败）。页脚里的受限说明同样过这两项（`tests/locale-page-checks.test.mjs`，扫 `src/i18n/ui/common/` 下的每份词典；B 第二步分支的九份词典本机试过都通过）。
+- 每种语言 common 词典的 `risk.sentence`、`restricted.notice`、`restricted.footer` 单独做文字检查（链接文字 `restricted.termsLink` 是名称，日语可以全是汉字，不查）：用本语言的文字，不能还是英文原句，并过残留英文的门槛（第 2 轮返工：西语、法语、德语和英语同是拉丁字母，光看文字分不出来，「Perpetual contracts can result in a total loss of margin.」换进法语词典要失败；第三轮加了本语言虚词那一条，一个英语虚词都没有的「Perpetual trading involves significant financial risks.」也失败，Hyperliquid、HIP-3 和全大写的 BTC 这类名字不计入）。页脚里的受限说明同样过这两项（`tests/locale-page-checks.test.mjs`，扫 `src/i18n/ui/common/` 下的每份词典；B 第二步分支的九份词典本机试过都通过）。
 - 普通构建的 `dist/` 里没有任何名字或内容带 `fixture` 的文件，也没有阿拉伯语混排页独有的标记（`data-bidi-fixture`、`data-ltr-case`、它的标题），也没有同时带着它全部五个混排值（`xyz:TSM`、`-0.0125%`、公式、日期、金额）的页面：混排页换了路径、改了标题、去掉这两个属性也找得到；单独一个值（市场页上的 `-0.0125%`）不算。第 2 轮返工把混排页的属性从通用的 `data-fixture-page` 改成它自己的 `data-bidi-fixture`：前者是工作包 B 夹具模板（`src/lib/publication/fixture-page.astro`）用的。测试同时核对这些标记都在 `ar-mixed.astro` 里、`src/` 下没有。
 
 ## 阿拉伯语混排测试页
@@ -102,6 +111,8 @@ node apps/website/scripts/check-content.mjs --type <learn|glossary|market-qa|ui>
 - R1 是否写出了每个部署方的全名、R4 的休市定价说明是否在同一区块、R7 长版措辞是否照条款、R9 是否按登录方式写明签名方：这些是正向要求，检查器只查禁用写法。
 - R13（待真实验收的功能）和 R14（按当天的 `build-meta.json` 核对功能主张）：检查器只要求出现功能词时引用已登记的主张。
 - 禁用写法清单本身漏掉的说法。
+- 读者看不见的文字（`hidden`、`display:none`、注释、代码块等，定义见上文）不算正文，检查器的禁用写法不读它（第三轮按协调会话定的「按浏览器的读法」）。英文规则还有一道：稿件发布进 `src/` 后，`tests/copy-contract.test.mjs` 按原始字节扫整个文件，藏起来的英文违规写法在那里会失败；各语言清单没有这一道。稿件里出现藏起来的内容本身要不要报，记为待定。
+- 用样式表、`font-size:0`、移到屏幕外、透明色藏起来的文字认不出来（只读行内样式）。
 
 ## 现有英文规则会误伤的内容（交给工作包 G 调整题目或写法）
 
@@ -118,5 +129,5 @@ node apps/website/scripts/check-content.mjs --type <learn|glossary|market-qa|ui>
 - `12 ms` 一类数字加 ms。
 - 功能词：讲订单类型、存取款、质押、金库的科普文章，在功能主张登记表（工作包 E）填上之前都过不了 R14。
 - 问答的回答里不能有任何数字，包括 `24/7`。
-- 时长和张数在讲市场参数的句子或小节里算写死的参数：`funding every 8 hours`、`24-hour trading volume`、`8h funding`、`minimum order of 10 contracts`、`8 時間ごとに精算`、`每 8 小时结算`、`8시간마다 정산` 等，讲资金费间隔、交易时段的文章要用取数标记或登记成假设算例。阅读时长和文章自己的计数不算，但写在讲参数的小节里时照报。日语的「3分の1」不算。
+- 带单位的时长、张数和日期默认都算写死的参数（第三轮起不看语境）：`funding every 8 hours`、`24-hour trading volume`、`8h funding`、`minimum order of 10 contracts`、`8 時間ごとに精算`、`每 8 小时结算`、`8시간마다 정산`、`over 7 days`、`2027-03-31` 等，讲资金费间隔、交易时段、到期日的文章要用取数标记或登记成假设算例。只有良性写法名单里的阅读时长和文章自己的计数不算（在哪一节都不算）。日语的「3分の1」、单独的年份和版本号不算。
 - 译文的数字照英文稿的写法分组（英文稿写 `1,000`，译文不能写 `1000`），法律页链接照英文路径写（`/risk/`，不是 `/ja/risk/`）。

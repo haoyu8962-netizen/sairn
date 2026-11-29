@@ -9,9 +9,11 @@ import { dirname, relative, resolve } from "node:path";
 import test from "node:test";
 import { fileURLToPath } from "node:url";
 import { RISK_SENTENCE } from "../../src/config/copy.ts";
-import { getLocale, localeOfPath } from "../../src/i18n/locales.ts";
+import { getLocale } from "../../src/i18n/locales.ts";
+import { EXISTING_PAGES } from "../../src/lib/publication/providers/existing.ts";
 import { findAll, hasAttr, parseHtml } from "./html.mjs";
-import { expectedNotice, fixtureLeaks, isMarketDocument, MARKET_MAIN_MARKERS, mainCarries, OTHER_MARKETS_MAIN_MARKERS, restrictedNoticeProblems, riskSentenceProblems, termsRestrictedAnchor } from "./page-rules.mjs";
+import { expectedNotice, fixtureLeaks, isMarketDocument, restrictedNoticeProblems, riskSentenceProblems, termsRestrictedAnchor } from "./page-rules.mjs";
+import { pageTypes, readPublished, riskMode } from "./page-types.mjs";
 
 const WEBSITE_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "../..");
 const DIST = resolve(WEBSITE_ROOT, "dist");
@@ -21,20 +23,15 @@ assert.ok(existsSync(resolve(DIST, "index.html")), "dist/index.html is missing: 
 
 const FILES = listFiles(DIST).map((file) => relative(DIST, file));
 const PAGES = FILES.filter((file) => file.endsWith(".html"));
-// The legal pages render legal/*.md with its own terminal links and risk wording (plan R6): the existing exception.
-const LEGAL = new Set(["terms/index.html", "privacy/index.html", "risk/index.html", "support/index.html"]);
+// Every page's type, key and locale from the registry's records (published.json, then the existing pages' table),
+// never from its path or its markup (2026-11-29, third round).
+const TYPED = pageTypes({ published: readPublished(WEBSITE_ROOT), htmlFiles: PAGES, existingPages: EXISTING_PAGES });
+const LEGAL = new Set(PAGES.filter((file) => TYPED.types.has(file) && riskMode(TYPED.types.get(file)).legal));
 const TERMS_ANCHOR = termsRestrictedAnchor(readPage("terms/index.html"));
 
-/** The page's locale from its path: the first directory is a language directory, or it is English. */
+/** The page's locale, as the registry records it. */
 function pageLocale(file) {
-	return localeOfPath(`/${file}`);
-}
-
-/** `markets/…` after the language directory: where the market directory, category, deployer and market pages are built. */
-function underMarkets(file, locale) {
-	const segment = getLocale(locale).segment;
-	const rest = segment ? file.slice(segment.length + 1) : file;
-	return rest.startsWith("markets/");
+	return TYPED.types.get(file)?.locale ?? "en";
 }
 
 function commonDictionary(locale) {
@@ -45,6 +42,11 @@ function commonDictionary(locale) {
 function riskSentence(locale) {
 	return commonDictionary(locale)?.["risk.sentence"] ?? null;
 }
+
+test("every built page has a page type from published.json or the registry's existing pages", () => {
+	assert.deepEqual(TYPED.problems, []);
+	assert.deepEqual([...LEGAL].sort(), ["privacy/index.html", "risk/index.html", "support/index.html", "terms/index.html"]);
+});
 
 test("the Terms §2.2 anchor the notices must link to is the restricted-persons section", () => {
 	assert.equal(TERMS_ANCHOR, "22-restricted-persons");
@@ -69,14 +71,15 @@ test("every block that links into the terminal carries the risk sentence of its 
 		const locale = pageLocale(file);
 		const document = readPage(file);
 		groups += findAll(document, hasAttr("data-cta-group")).length;
+		// By the page type the registry records (published.json), not by a marker on the page or its path.
+		const mode = riskMode(TYPED.types.get(file) ?? { type: "unknown", key: file });
 		for (const problem of riskSentenceProblems(document, {
 			locale,
 			riskSentence: riskSentence(locale),
-			legal: LEGAL.has(file),
-			// By the page's own market marker, not its path (review round 2, merge seam 9).
-			marketPage: isMarketDocument(document),
+			legal: mode.legal,
+			marketPage: mode.marketPage,
 			// The existing English home page keeps site.test.mjs's rule for its hero market buttons (see page-rules.mjs).
-			sectionGroups: file === "index.html",
+			sectionGroups: mode.sectionGroups,
 		})) {
 			problems.push(`${file} (${locale}): ${problem}`);
 		}
@@ -99,12 +102,13 @@ test("an ordinary build carries no fixture page, fixture draft or fixture marker
 		"fixture keys, paths and drafts carry the word fixture; the bidi page carries its own markers wherever it lands",
 	);
 	assert.ok(!existsSync(resolve(DIST, "ar/fixtures")), "the Arabic mixed-direction page is built only with WEBSITE_FIXTURES=1");
-	// In an ordinary build every page under markets/ is one of work package D's pages and says which on its <main>:
-	// a market page, the directory or a listing (R6's page-level group), or the deployer comparison or a migration
-	// notice (ordinary pages). So the R6 test above, which finds market pages by their marker, cannot miss one.
-	const known = [...MARKET_MAIN_MARKERS, ...OTHER_MARKETS_MAIN_MARKERS];
-	const unmarked = PAGES.filter((file) => underMarkets(file, pageLocale(file)) && !mainCarries(readPage(file), known));
-	assert.deepEqual(unmarked, [], `pages under markets/ without one of ${known.join(", ")} on their <main>`);
+});
+
+test("a page that carries work package D's page-level market marker is a page-level market page in the registry", () => {
+	// The registry decides the type; the marker is only cross-checked, so a marker swapped for another one (review
+	// round 2, merge seam: data-deployer-comparison on a market page) cannot move a page out of the page-level rule.
+	const mismatched = PAGES.filter((file) => isMarketDocument(readPage(file)) && !riskMode(TYPED.types.get(file) ?? { type: "unknown", key: file }).marketPage);
+	assert.deepEqual(mismatched, [], "pages with data-market-page, data-market-directory or data-market-listing that the registry does not type as market pages");
 });
 
 function readPage(page) {

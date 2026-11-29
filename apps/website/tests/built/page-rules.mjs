@@ -13,7 +13,8 @@
 // - Dictionaries: the risk sentence and the notice of every non-English common dictionary are written in the
 //   dictionary's own language and are not the English sentences.
 
-import { ENGLISH_FUNCTION_WORDS, residualEnglishProblem, scriptProblems, WRITING_THRESHOLDS } from "../../scripts/content-rules/writing.mjs";
+import { isClosedDetails as closedDetailsView, ownHiding, ownVisibility, shownIn, treeView } from "../../scripts/content-rules/visible.mjs";
+import { ENGLISH_FUNCTION_WORDS, residualEnglishProblem, scriptProblems, WRITING_THRESHOLDS, withoutLatinNames } from "../../scripts/content-rules/writing.mjs";
 import { byName, closest, contains, findAll, hasAttr, normalizedText } from "./html.mjs";
 
 const BASE = "https://site.test";
@@ -23,48 +24,42 @@ export const TERMINAL_LINK = (element) => element.name === "a" && /[?&]utm_sourc
 const BLOCKS = new Set(["article", "br", "details", "div", "figcaption", "figure", "footer", "h1", "h2", "h3", "h4", "header", "li", "main", "nav", "ol", "p", "section", "summary", "ul"]);
 
 /**
- * An element a reader does not see: `hidden`, `aria-hidden="true"`, the `sr-only` class, an inline display:none, or a
- * <dialog> that is not open.
+ * An element a reader does not see, by the one definition the content checker uses too
+ * (scripts/content-rules/visible.mjs): `hidden`, `aria-hidden="true"`, the `sr-only` class, an inline display:none
+ * or opacity:0, a <dialog> that is not open, <script>, <style>, <template>, <noscript>. An inline visibility:hidden is
+ * inherited (isShown(), shownText()), as in CSS.
  */
 export function isHiddenElement(element) {
-	return (
-		Object.hasOwn(element.attrs, "hidden") ||
-		(element.name === "dialog" && !Object.hasOwn(element.attrs, "open")) ||
-		element.attrs["aria-hidden"] === "true" ||
-		/(?:^|\s)sr-only(?:\s|$)/.test(element.attrs.class ?? "") ||
-		/(?:display\s*:\s*none|visibility\s*:\s*hidden)/i.test(element.attrs.style ?? "")
-	);
+	return element.type === "element" && Boolean(element.attrs) && ownHiding(treeView(element)) !== null;
 }
 
-/** A <details> without `open` shows only its first <summary> (HTML §4.11.1). */
-const isClosedDetails = (element) => element.name === "details" && !Object.hasOwn(element.attrs, "open");
+const viewOf = (node) => (node.type === "element" && node.attrs && node.name !== "#document" ? treeView(node) : null);
 const summaryOf = (details) => details.children.find((child) => child.type === "element" && child.name === "summary") ?? null;
 
 /** Whether `element` and every ancestor of it are shown; inside a closed <details> only its summary is. */
 export function isShown(element) {
-	let child = null;
-	for (let current = element; current; current = current.parent) {
-		if (current.type === "element" && current.attrs) {
-			if (isHiddenElement(current)) return false;
-			if (child && isClosedDetails(current) && child !== summaryOf(current)) return false;
-		}
-		child = current;
-	}
-	return true;
+	return shownIn(element, { parentOf: (node) => node.parent, viewOf, summaryOf });
 }
 
-function shownRaw(node) {
-	if (node.type === "text") return node.value;
+function shownRaw(node, visibility = null) {
+	if (node.type === "text") return visibility === "hidden" ? "" : node.value;
 	if (node.type !== "element") return "";
-	if (node.name === "script" || node.name === "style" || node.name === "template" || isHiddenElement(node)) return "";
-	const children = isClosedDetails(node) ? [summaryOf(node)].filter(Boolean) : node.children;
-	const text = children.map(shownRaw).join("");
+	const view = viewOf(node);
+	if (view && ownHiding(view)) return "";
+	const own = view ? (ownVisibility(view) ?? visibility) : visibility;
+	const children = view && closedDetailsView(view) ? [summaryOf(node)].filter(Boolean) : node.children;
+	const text = children.map((child) => shownRaw(child, own)).join("");
 	return BLOCKS.has(node.name) ? ` ${text} ` : text;
 }
 
 /** The text a reader is shown, whitespace collapsed: hidden elements, scripts and styles left out. */
 export function shownText(node) {
-	return shownRaw(node).replace(/\s+/g, " ").trim();
+	let visibility = null;
+	for (let current = node.parent; current && visibility === null; current = current.parent) {
+		const view = viewOf(current);
+		if (view) visibility = ownVisibility(view);
+	}
+	return shownRaw(node, visibility).replace(/\s+/g, " ").trim();
 }
 
 /** The id of the Terms heading of §2.2 ("2.2. Restricted Persons"). */
@@ -84,7 +79,8 @@ const SHORT_TEXT_THRESHOLDS = { ...WRITING_THRESHOLDS, minLettersToMeasure: 0 };
  */
 export function shortTextProblems(locale, text) {
 	const problems = scriptProblems(locale, text, SHORT_TEXT_THRESHOLDS);
-	const residual = residualEnglishProblem(locale, text, SHORT_TEXT_THRESHOLDS, ENGLISH_FUNCTION_WORDS);
+	// Names kept in Latin script (Hyperliquid, HIP-3) and words in capitals (BTC) are not English.
+	const residual = residualEnglishProblem(locale, withoutLatinNames(text), SHORT_TEXT_THRESHOLDS, ENGLISH_FUNCTION_WORDS);
 	if (residual) problems.push(`residual English: ${residual}`);
 	return problems;
 }
@@ -123,6 +119,15 @@ const collapse = (text) => text.replace(/\s+/g, " ").trim();
  */
 export const browserHref = (href) => (href ?? "").replace(/^[\u0000-\u0020]+|[\u0000-\u0020]+$/g, "").replace(/[\t\n\r]/g, "");
 
+/** An href resolved as the browser resolves it on a page of the site, or null when it cannot be parsed. */
+function parsedHref(href) {
+	try {
+		return new URL(browserHref(href), BASE);
+	} catch {
+		return null;
+	}
+}
+
 /** An href that leaves the site: a scheme (`https:`, `mailto:`) or a protocol-relative `//host` (or `\\host`). */
 const OFF_SITE = (href) => {
 	const clean = browserHref(href);
@@ -139,12 +144,20 @@ export function restrictedNoticeProblems(document, { locale, anchor, notice: exp
 		if (notice.name !== "p") problems.push(`${where}: the notice is a <${notice.name}>, not a <p>`);
 		if (!closest(notice, byName("footer"))) problems.push(`${where}: the notice is not in the shared footer`);
 		if (!isShown(notice)) problems.push(`${where}: the notice is hidden`);
-		const termsLinks = findAll(notice, (element) => element.name === "a" && new URL(browserHref(element.attrs.href), BASE).pathname === "/terms/");
+		const termsLinks = findAll(notice, (element) => element.name === "a" && parsedHref(element.attrs.href)?.pathname === "/terms/");
 		if (termsLinks.length === 0) problems.push(`${where}: the notice does not link to the Terms`);
 		for (const link of termsLinks) {
 			const href = link.attrs.href ?? "";
 			if (OFF_SITE(href)) problems.push(`${where}: links to ${href}, which is not the site's own Terms page`);
-			const hash = decodeURIComponent(new URL(browserHref(href), BASE).hash.slice(1));
+			// A fragment that is not valid percent-encoding is a wrong anchor (R7), not a crash (review round 2, minor).
+			const raw = parsedHref(href).hash.slice(1);
+			let hash = null;
+			try {
+				hash = decodeURIComponent(raw);
+			} catch {
+				problems.push(`${where}: links to /terms/#${raw}, whose anchor is not valid percent-encoding; it must be §2.2 (#${anchor})`);
+				continue;
+			}
 			if (hash !== anchor) problems.push(`${where}: links to /terms/#${hash}, not to §2.2 (#${anchor})`);
 			if (expected?.linkText && shownText(link) !== expected.linkText) problems.push(`${where}: the Terms link says "${shownText(link)}", not "${expected.linkText}"`);
 		}

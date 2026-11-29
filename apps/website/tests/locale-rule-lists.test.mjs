@@ -52,7 +52,7 @@ function tempDir(files = {}) {
 // --------------------------------------------------------------------------------------------------------------
 // Loader and format
 
-test("the fixture lists load, and the real list directory holds only valid lists", () => {
+test("the fixture lists load, and the real list directory holds only valid lists", async () => {
 	assert.deepEqual([...DIRECTORIES[1].lists.keys()], ["ja", "zh-Hans"]);
 	for (const { directory, lists } of DIRECTORIES) {
 		for (const [code, list] of lists) {
@@ -64,7 +64,7 @@ test("the fixture lists load, and the real list directory holds only valid lists
 	assert.deepEqual(names.sort(), [...DIRECTORIES[0].lists.keys()].map((code) => `${code}.json`).sort());
 });
 
-test("a malformed list, an unknown key, a bad pattern or a wrong example is an error", () => {
+test("a malformed list, an unknown key, a bad pattern or a wrong example is an error", async () => {
 	assert.doesNotThrow(() => validateLocaleList(goodList()));
 	const broken = {
 		"not an object": () => [],
@@ -92,7 +92,7 @@ test("a malformed list, an unknown key, a bad pattern or a wrong example is an e
 	assert.throws(() => validateLocaleList(goodList(), { expectedLocale: "ko" }), /file is for ko/);
 });
 
-test("a missing list, invalid JSON or a stray file name is an error", () => {
+test("a missing list, invalid JSON or a stray file name is an error", async () => {
 	const empty = tempDir();
 	assert.throws(() => readLocaleList(join(empty, "ja.json"), "ja"), /no forbidden-wording list for ja/);
 	assert.throws(() => loadLocaleLists(tempDir({ "ja.json": "{ not json" })), /not valid JSON/);
@@ -105,7 +105,7 @@ test("a missing list, invalid JSON or a stray file name is an error", () => {
 // --------------------------------------------------------------------------------------------------------------
 // Acceptance 2: every entry's examples
 
-test("every entry of every list matches its positive examples and none of its negative ones", () => {
+test("every entry of every list matches its positive examples and none of its negative ones", async () => {
 	let entries = 0;
 	for (const { name, lists } of DIRECTORIES) {
 		for (const list of lists.values()) {
@@ -121,7 +121,7 @@ test("every entry of every list matches its positive examples and none of its ne
 	assert.ok(entries >= 3, "the fixture lists alone have three entries");
 });
 
-test("each real list covers every rule the lists stand for, and every translated dictionary has its list", () => {
+test("each real list covers every rule the lists stand for, and every translated dictionary has its list", async () => {
 	for (const list of DIRECTORIES[0].lists.values()) {
 		const covered = new Set(list.entries.map((entry) => entry.rule));
 		assert.deepEqual(LIST_RULES.filter((rule) => !covered.has(rule)), [], `${list.locale} has no entry for these rules`);
@@ -141,13 +141,13 @@ test("each real list covers every rule the lists stand for, and every translated
 // --------------------------------------------------------------------------------------------------------------
 // Lists apply by page language
 
-test("a list applies to its own locale only", () => {
+test("a list applies to its own locale only", async () => {
 	const ruleSet = loadRuleSet({ localesDir: FIXTURE_LISTS });
 	const directory = tempDir({
 		"ja.json": JSON.stringify({ a: "最大レバレッジで取引できます。投资于这家公司のことです。" }),
 		"zh-hans.json": JSON.stringify({ a: "你可以投资于这家公司。最大レバレッジ。" }),
 	});
-	const result = checkFiles({ type: "ui", files: ["ja.json", "zh-hans.json"].map((file) => join(directory, file)), ruleSet, cwd: directory });
+	const result = (await checkFiles({ type: "ui", files: ["ja.json", "zh-hans.json"].map((file) => join(directory, file)), ruleSet, cwd: directory }));
 	const ruleProblems = (index) =>
 		result.files[index].problems.filter((problem) => problem.rule !== "script" && problem.rule !== "residual-english").map((problem) => problem.message);
 	assert.deepEqual(ruleProblems(0).map((message) => /\((.+?)\)/.exec(message)[1]), ["ja.fixture.max-leverage"]);
@@ -190,22 +190,22 @@ function cleanDraft(list) {
 	].join("\n");
 }
 
-function checkText(text, locale, ruleSet) {
+async function checkText(text, locale, ruleSet) {
 	const directory = tempDir({ [`${getLocale(locale).file}.md`]: text });
-	return checkFiles({ type: "learn", files: [join(directory, `${getLocale(locale).file}.md`)], ruleSet, cwd: directory }).files[0].problems;
+	return (await checkFiles({ type: "learn", files: [join(directory, `${getLocale(locale).file}.md`)], ruleSet, cwd: directory })).files[0].problems;
 }
 
-test("every entry of every list, planted into a clean draft of its language, is found; removed, the draft passes", () => {
+test("every entry of every list, planted into a clean draft of its language, is found; removed, the draft passes", async () => {
 	for (const { name, directory, lists } of DIRECTORIES) {
 		if (lists.size === 0) continue;
 		const ruleSet = loadRuleSet({ localesDir: directory });
 		for (const list of lists.values()) {
 			const clean = cleanDraft(list);
 			const ruleProblems = (problems) => problems.filter((problem) => WORDING_RULES.includes(problem.rule));
-			assert.deepEqual(ruleProblems(checkText(clean.replace("MARKER", ""), list.locale, ruleSet)), [], `${name} ${list.locale}: clean draft`);
+			assert.deepEqual(ruleProblems((await checkText(clean.replace("MARKER", ""), list.locale, ruleSet))), [], `${name} ${list.locale}: clean draft`);
 			for (const entry of list.entries) {
 				for (const sentence of entry.positive) {
-					const problems = checkText(clean.replace("MARKER", sentence), list.locale, ruleSet);
+					const problems = (await checkText(clean.replace("MARKER", sentence), list.locale, ruleSet));
 					assert.ok(
 						problems.some((problem) => problem.rule === entry.rule && problem.message.includes(`(${entry.id})`)),
 						`${name} ${entry.id}: ${JSON.stringify(sentence)} was not found`,
@@ -216,21 +216,21 @@ test("every entry of every list, planted into a clean draft of its language, is 
 	}
 });
 
-test("the hand-written Japanese and Chinese drafts pass, fail with a planted wording, and pass again", () => {
+test("the hand-written Japanese and Chinese drafts pass, fail with a planted wording, and pass again", async () => {
 	const ruleSet = loadRuleSet({ localesDir: FIXTURE_LISTS });
 	for (const [file, locale] of [
 		["ja.md", "ja"],
 		["zh-hans.md", "zh-Hans"],
 	]) {
-		const clean = checkFiles({ type: "learn", files: [join(FIXTURE_DRAFTS, file)], ruleSet, cwd: WEBSITE_ROOT });
+		const clean = (await checkFiles({ type: "learn", files: [join(FIXTURE_DRAFTS, file)], ruleSet, cwd: WEBSITE_ROOT }));
 		assert.equal(clean.ok, true, JSON.stringify(clean.files[0].problems));
 		const text = (insert) =>
 			`${readFileSync(join(FIXTURE_DRAFTS, file), "utf8").replace(/(\n## [^\n]+\{#how-funding-works\}\n\n)/, `$1${insert}`)}`;
 		for (const entry of ruleSet.localeLists.get(locale).entries) {
-			const planted = checkText(text(`${entry.positive[0]}\n\n`), locale, ruleSet);
+			const planted = (await checkText(text(`${entry.positive[0]}\n\n`), locale, ruleSet));
 			assert.ok(planted.some((problem) => problem.rule === entry.rule), `${entry.id} in ${file}`);
 		}
-		assert.deepEqual(checkText(text(""), locale, ruleSet), [], `${file} without the planted sentence`);
+		assert.deepEqual((await checkText(text(""), locale, ruleSet)), [], `${file} without the planted sentence`);
 	}
 });
 
@@ -278,30 +278,30 @@ const ENGLISH_EXAMPLES = {
 	hip3: "HIP-3 markets use cross margin.",
 };
 
-test("every English rule, planted into the English draft, is found; removed, the draft passes", () => {
+test("every English rule, planted into the English draft, is found; removed, the draft passes", async () => {
 	assert.equal(ENGLISH_EXAMPLES.forbidden.length, FORBIDDEN_CLAIMS.length, "one example per retired claim");
 	assert.equal(ENGLISH_EXAMPLES.plan.length, PLAN_RULES.length, "one example per plan rule");
 	const ruleSet = loadRuleSet({ localesDir: FIXTURE_LISTS });
 	const clean = readFileSync(join(FIXTURE_DRAFTS, "en.md"), "utf8");
 	const plant = (sentence) => clean.replace(/(\n## [^\n]+\{#how-funding-works\}\n\n)/, `$1${sentence}\n\n`);
-	const found = (sentence, rule, message) => {
-		const problems = checkText(plant(sentence), "en", ruleSet);
+	const found = async (sentence, rule, message) => {
+		const problems = (await checkText(plant(sentence), "en", ruleSet));
 		assert.ok(problems.some((problem) => problem.rule === rule && (!message || problem.message.includes(message))), `${rule}: ${sentence}\n${JSON.stringify(problems)}`);
 	};
-	FORBIDDEN_CLAIMS.forEach(({ pattern, reason }, index) => {
+	for (const [index, { pattern, reason }] of FORBIDDEN_CLAIMS.entries()) {
 		const sentence = ENGLISH_EXAMPLES.forbidden[index];
 		assert.match(sentence, pattern, `example ${index} fits its pattern`);
-		found(sentence, "withdrawn", reason);
-	});
-	PLAN_RULES.forEach(({ rule, pattern, reason }, index) => {
+		await found(sentence, "withdrawn", reason);
+	}
+	for (const [index, { rule, pattern, reason }] of PLAN_RULES.entries()) {
 		const [exampleRule, sentence] = ENGLISH_EXAMPLES.plan[index];
 		assert.equal(exampleRule, rule);
 		assert.match(sentence, pattern, `example ${index} fits its pattern`);
-		found(sentence, rule, reason);
-	});
-	found(ENGLISH_EXAMPLES.latency, "latency");
-	found(ENGLISH_EXAMPLES.hip3, "R5", "isolated margin only");
-	assert.deepEqual(checkText(plant(""), "en", ruleSet), [], "the English draft passes without the planted sentence");
+		await found(sentence, rule, reason);
+	}
+	await found(ENGLISH_EXAMPLES.latency, "latency");
+	await found(ENGLISH_EXAMPLES.hip3, "R5", "isolated margin only");
+	assert.deepEqual((await checkText(plant(""), "en", ruleSet)), [], "the English draft passes without the planted sentence");
 });
 
 // --------------------------------------------------------------------------------------------------------------
@@ -312,7 +312,7 @@ const SNAPSHOT = JSON.parse(readFileSync(resolve(WEBSITE_ROOT, "tests/fixtures/c
 const REVIEW_CASES = JSON.parse(readFileSync(resolve(WEBSITE_ROOT, "tests/fixtures/content-rules/review-cases.json"), "utf8"));
 const REAL = DIRECTORIES[0].lists;
 
-test("every real list keeps exactly its pinned entry ids and rules", () => {
+test("every real list keeps exactly its pinned entry ids and rules", async () => {
 	assert.deepEqual(Object.keys(SNAPSHOT.lists).sort(), [...REAL.keys()].sort());
 	for (const [locale, pinned] of Object.entries(SNAPSHOT.lists)) {
 		assert.deepEqual(
@@ -323,31 +323,31 @@ test("every real list keeps exactly its pinned entry ids and rules", () => {
 	}
 });
 
-test("every pinned example, planted into a clean draft of its language, is found by its pinned entry", () => {
+test("every pinned example, planted into a clean draft of its language, is found by its pinned entry", async () => {
 	const ruleSet = loadRuleSet();
 	for (const [locale, pinned] of Object.entries(SNAPSHOT.lists)) {
 		const clean = cleanDraft(REAL.get(locale));
 		for (const { id, rule, example } of pinned) {
-			const problems = checkText(clean.replace("MARKER", example), locale, ruleSet);
+			const problems = (await checkText(clean.replace("MARKER", example), locale, ruleSet));
 			assert.ok(problems.some((problem) => problem.rule === rule && problem.message.includes(`(${id})`)), `${id}: ${JSON.stringify(example)} was not found`);
 		}
 	}
 });
 
-test("the review's violating sentences are found by the entry they belong to; ordinary sentences pass", () => {
+test("the review's violating sentences are found by the entry they belong to; ordinary sentences pass", async () => {
 	const ruleSet = loadRuleSet();
 	assert.equal(REVIEW_CASES.found.length, 20, "round 1's 18 sentences, the full-name VPN one and round 2's 本人確認の手続きは必要ありません");
 	for (const { locale, id, text } of REVIEW_CASES.found) {
-		const problems = checkText(cleanDraft(REAL.get(locale)).replace("MARKER", text), locale, ruleSet);
+		const problems = (await checkText(cleanDraft(REAL.get(locale)).replace("MARKER", text), locale, ruleSet));
 		assert.ok(problems.some((problem) => problem.message.includes(`(${id})`)), `${id}: ${JSON.stringify(text)} was not found`);
 	}
 	for (const { locale, text } of REVIEW_CASES.passes) {
-		const problems = checkText(cleanDraft(REAL.get(locale)).replace("MARKER", text), locale, ruleSet).filter((problem) => WORDING_RULES.includes(problem.rule));
+		const problems = (await checkText(cleanDraft(REAL.get(locale)).replace("MARKER", text), locale, ruleSet)).filter((problem) => WORDING_RULES.includes(problem.rule));
 		assert.deepEqual(problems, [], `${locale}: ${JSON.stringify(text)}`);
 	}
 });
 
-test("no list exempts a sentence because it carries a prohibition word (R12, decided 2026-11-29)", () => {
+test("no list exempts a sentence because it carries a prohibition word (R12, decided 2026-11-29)", async () => {
 	for (const list of REAL.values()) {
 		for (const entry of list.entries) {
 			assert.ok(!/\(\?<!\(\?:[^)]*(?:禁止|prohib|interdi|verboten|يحظر|निषिद्ध|금지)/.test(entry.pattern), `${entry.id} still has a prohibition guard`);

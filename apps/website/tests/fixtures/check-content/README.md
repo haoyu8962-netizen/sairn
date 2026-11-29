@@ -12,4 +12,5 @@
 - 标准输出里的 `rulesVersion` 在夹具里写成占位符 `<rulesVersion>`：它是规则定义的指纹，任何一条规则（含各语言的禁用写法清单）变了它就变，所以夹具不钉具体的值。比较时把实际输出的 `rulesVersion` 换成占位符，或只核对它是 64 位小写十六进制。其余字段逐字相同，`tests/check-content.test.mjs` 钉着。
 - `file` 是命令行上传入的路径原样。
 - `high-risk/en.md` 的 front matter 里没有任何高风险规则，判为高风险只因为核查表里有关键事实；不带 `--facts` 时它是 `normal`、`no-facts`。
-- `normal/ja.md`、`normal/zh-hans.md` 是 `normal/en.md` 的夹具译文，配合 `tests/fixtures/content-rules/locales/` 下的夹具清单使用；仓库里还没有正式的日语、简体中文清单，所以直接用命令检查它们会因缺清单退出 2。
+- `normal/ja.md`、`normal/zh-hans.md` 是 `normal/en.md` 的夹具译文。单元测试配合 `tests/fixtures/content-rules/locales/` 下的夹具清单用它们；正式清单 2026-11-29 起在 `scripts/content-rules/locales/`，直接用命令检查它们（带或不带 `--against normal/en.md`）退出 0。
+- 第三轮（2026-11-29）起检查器先用 Astro 的 Markdown 处理器渲染正文再检查（`scripts/content-rules/README.md`），三份标准输出不变，`rulesVersion` 变了。

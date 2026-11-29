@@ -48,7 +48,7 @@ if (positionals.length === 0) fail("give at least one file");
 if (positionals.some((file) => file === "")) fail("a file path is empty");
 
 try {
-	const result = checkFiles({
+	const result = await checkFiles({
 		type: values.type,
 		files: positionals,
 		against: values.against,
