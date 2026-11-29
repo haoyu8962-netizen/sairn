@@ -10,7 +10,7 @@
   "summary": "在 53a62b6b 上的集成分支 feat/site-wave2-integration 依次 --no-ff 合并 B 第二步 5ff2ca0a、C 39270b3f、D 0f476bc3、F 04af1c8f（四个分支改的文件没有交集，没有文本冲突），再补齐交接日志记下的接缝 a 到 l：两条路由撞同一网址时构建失败；Tailwind 只扫 src/；C、D 的路由按 page.provider 过滤；bidi 和 D 的夹具构建写各自的发布目录和缓存；真实市场问答改从 C 的 market-qa 集合取、revision 计入 factsHash；D 市场页的 R4、R5 写法挪进 F 的规则模块，并按页面语言套用语言清单的 R5；B 的夹具市场页改用页级 CTA 组；C 的看得见文字直接调用 F 的 visible.mjs；有效期表的 numbers 和 criticalChangedInRevision 两边同一读法；新增全站 lang/dir、F 渲染与 C 构建一致、合并后夹具构建上的 F 页面规则等测试。每条修正都在修正前的头 cbbc0f8a 的副本上跑过、确认会失败。官网单元测试、普通构建、test:dist、test:brand 结果见正文。没有推送、没有开 PR、没有合并到 main。",
   "thread": null,
   "baseCommit": "53a62b6b",
-  "commits": ["b1c34c2f", "10345633", "266a9ea3", "cbbc0f8a", "0599409a", "daf75946", "850c5086", "d6950be4", "f9f697ec", "fec9bb07", "14e956cd"],
+  "commits": ["b1c34c2f", "10345633", "266a9ea3", "cbbc0f8a", "0599409a", "daf75946", "850c5086", "d6950be4", "f9f697ec", "fec9bb07", "14e956cd", "4fe33701"],
   "sources": [
     { "path": "apps/website/astro.config.mjs" },
     { "path": "apps/website/src/styles/global.css" },
@@ -22,7 +22,8 @@
     { "path": "apps/website/scripts/content-rules/checker.mjs" },
     { "path": "apps/website/tests/integration-seams.test.mjs" },
     { "path": "apps/website/tests/built/integration-site.test.mjs" },
-    { "path": "apps/website/tests/market-qa-files.mjs" }
+    { "path": "apps/website/tests/market-qa-files.mjs" },
+    { "path": "apps/website/tests/built/home-layout.test.mjs" }
   ],
   "supersedes": []
 }
@@ -126,8 +127,19 @@
 - 问答文件的 `market` 不在登记表里（例如 C 的 `fixture:CALPHA`）时现在被静默忽略；要不要让构建失败，待定。
 - B2 记下的两条（`/blog/<文章>/` 真页面会被 `checkRegisteredHtml()` 拒绝；直接写进已列文件的夹具内容只靠标记查）照旧。
 - `pnpm memory:check` 在新工作树里因旧记录引用 Git 忽略的 `apps/terminal/public/charting_library/charting_library.js` 而失败（ENOENT），是环境问题，没有补那个文件（`apps/terminal` 不在范围里）。
-- 夹具构建上跑 `test:dist` 暴露的两处潜在冲突：D 的市场目录页把没有单页的合约逐行深链进终端，`tests/built/buttons.test.mjs` 要求每个进终端的链接都是 `.btn` 按钮（`markets/index.html: directory_btc is not a .btn`）；`/markets/` 生成后英语页头的 `/#markets` 换成 `/markets/`（B 预告过），`site.test.mjs` 还钉着五个锚点。普通构建现在不生成市场目录页，所以都不失败；第一个市场首发、目录上线时，这两项会在普通构建上失败，到时要定按钮规则是否适用于目录行，并改页头断言。
+- 夹具构建上跑 `test:dist` 暴露的两处潜在冲突：D 的市场目录页把没有单页的合约逐行深链进终端，`tests/built/buttons.test.mjs` 要求每个进终端的链接都是 `.btn` 按钮（`markets/index.html: directory_btc is not a .btn`）；`/markets/` 生成后英语页头的 `/#markets` 换成 `/markets/`（B 预告过），`tests/built/home-layout.test.mjs` 还钉着五个锚点（这一条已由把关修掉，见下节）。普通构建现在不生成市场目录页，所以都不失败；第一个市场首发、目录上线时，按钮这一项会在普通构建上失败，到时要定按钮规则是否适用于目录行。
 - 这一轮的改动还没有经过 Codex 评审。
+
+### 独立把关（第三轮，2026-11-29）
+
+把关代理在集成头 `9abe4d28` 上重跑全部检查，另在 `git archive` 出来的副本里做变异，工作树里没有留下变异。
+
+- 检查结果（Node 24.15.0）：`pnpm --filter @sairn/website test` 483 项全过，0 跳过；普通构建退出 0（5 个可索引页面、对象清单 70 个文件）；`test:dist` 155 项全过，0 跳过；`pnpm test:brand` 退出 0（终端 vitest 8 个文件 64 项、官网 483 项、brand-cross-app 7 项）；`WEBSITE_FIXTURES=1` 构建退出 0，其上的 `test:dist` 155 项 142 过 13 败、0 跳过。13 项里 11 项按设计只对普通构建成立（「普通构建没有夹具页」之类，以及 B 故意不列进发布清单的 `ko/fixture-unlisted`），另两项就是上节说的两处潜在冲突。G-06 和终端的 status-motion-surface-contract 这次都没有偶发失败。
+- 范围：`git diff --name-only 53a62b6b...HEAD` 只有 `apps/website/`（268 个）和 `docs/work-memory/`（5 个）下的文件，没有 package.json、锁文件、`apps/terminal`、`legal/`、`brand/`、`.github/`、`deploy/`、`docs/adr/`；`git ls-remote --heads origin` 只有 `main`。
+- 接缝抽查（副本里变异）：a 加一条 `[gatepage]` 路由生成 `/privacy/`，构建以 `PrerenderRouteConflict` 退出 1；b `scripts/` 注释里的 `min-w-[9.8765rem]` 不进 CSS，`src/components` 里的 `min-w-[8.7654rem]` 进；c 让 `ownedByMarkets` 也接受 `type === "market"`、f 让 `site-qa.ts` 不返回文件，对应的 c、f 测试失败；d 跑 bidi 和 D 的夹具构建测试前后默认 `.release/` 两份清单的 SHA-1 不变；g 新写法 `20 X`、`x 20`、`2<b>0</b>x`、德语 `1,5x` 都报 R5，九种语言的 `NIFTY 50 XYZ` 和 `NIFTY 50 xyz:NIFTY` 都不报；h 去掉 B 夹具市场页 `<main>` 的页级组、i 把 `privacy/index.html` 改成 `lang="fr"`，两个产物测试都失败；j 让检查器渲染时关掉 smartypants，j 失败；k 另 12 张有效期表（` 1000`、`+1`、`01`、`0.0`、阿拉伯数字、`.5`、`1.`、修订号 -1 和 1.5、`numbers: null` 拒绝，`0`、`-0.5` 接受）两边一致；l 另 16 段 HTML 两边读出的可见文字相同。e 由 D 的产物测试在 Node 里加载提供者通过体现。
+- 上一轮评审复核（新输入）：B2 阻断「发布目录大小写别名」`WEBSITE_RELEASE_DIR=…/DIST` 构建被 `assertOutsideDist` 拒绝；C 重要「取数替换后重复 id」改用 `id="0.045&#37;"` 仍报重复，「隐藏文字当答案」五种新藏法都报没有内容，「自动链接写进属性」单引号属性里的 `>` 不被链接；D 重要「R4、R5 漏检」三条原输入都拦住；F 阻断「写死的市场参数」「`0.045&percnt;`」「列表里未闭合的围栏吞掉 R12」「`--against` 把 1.234 和 1,234 当相同」都按预期报出，另加 `4.5&#x25;`、表格单元格 `8 h`、波浪线围栏、阿拉伯小数点对全角数字也都报出。
+- 修正 `4fe33701`：`tests/built/home-layout.test.mjs` 的页头断言在 `dist/markets/index.html` 存在时改为四个锚点加一个 `/markets/` 链接。证明：副本的夹具产物上旧断言失败、新断言通过；把页头的 `/markets/` 链接改掉后新断言失败；普通产物上新文件 16 项全过。
+- 留下的发现（没有修，不阻断合并）：D 目录行不是 `.btn`（上节，需定按钮规则）；R4 的写法表放过 `Trade 24 hours, every day` 和日语 `24時間取引できます`（语言清单没有 R4 条目，D 的 R4 只读 `AROUND_THE_CLOCK`）；R5 的 `x 1` 会误报 `USD x 1 share` 这类乘号写法；F 的 `numbers` 不认拼写出来的数字（`every eight hours`）。这些写法表本来就声明不完备，靠发布前两个模型的评审兜底。
 
 ## 后续与替代关系
 
