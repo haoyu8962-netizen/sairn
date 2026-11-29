@@ -90,6 +90,20 @@ changes, not evidence that a build has been deployed or accepted on real devices
 
 ### Changed
 
+- The terminal's interface text uses one web font, IBM Plex Sans. The order book, most of the order
+  form and the other surfaces that used Inter now match the header, the account tables and the website;
+  the chart keeps its system font. Chinese keeps its regional system fonts; Japanese, Korean, Hindi and
+  Arabic text on the surfaces that were already in IBM Plex Sans now falls back to the system interface
+  font instead of PingFang SC. The first screen preloads one Latin font file instead of two (languages
+  with letters beyond Latin still wait for their extra IBM Plex subsets).
+- The chart's toolbar, menus, links, checkboxes and switches use the terminal's neutral black and white
+  instead of the blue-violet that came with the chart library; filled primary buttons, checked boxes
+  and radios, calendar dates and the selected row in chart lists use the terminal's primary-button
+  colours (white with dark text in the dark theme, near-black with white text in the light theme), and
+  the chart's loading spinner is neutral. The chart's red and green buttons keep their text colour.
+  Indicator and drawing default colours and the Portfolio and Vault performance lines keep their colour.
+- The dashboard pages (Portfolio, Earn, Vaults, Staking, Referrals and the others) sit on the same dark
+  background as the gaps between the trading panels instead of a dark green.
 - An active TWAP shows only Terminate, on desktop and on the phone: the disabled Pause button next to
   it is gone, because Hyperliquid has no pause for a TWAP and the official terminal shows none.
 - The Recent Trades column headings (Price, Size, Time) are no longer upper-case with wide letter
@@ -179,11 +193,12 @@ changes, not evidence that a build has been deployed or accepted on real devices
 - The desktop order book and Recent Trades column headings no longer cut off a unit of up to four letters
   (such as USDC or HYPE) at the default 1421px layout. Spanish, Indonesian, Turkish, Russian and Arabic use a short form in these columns
   only (`Tam.`, `Ukr.`, `Mik.` / `Top.`, `Разм.`, `إجمالي`), and other screens keep the full word. Two
-  cases are still cut. Vietnamese `Lượng` in the order book size column, with USDC as the unit, is less
-  than 1.7px short at panel widths above 261px and up to 266px, which include the default 1421px layout.
-  Arabic `إجمالي` in the order book total column, with USDC as the unit, is cut on Linux at the default
-  1421px layout: the interface fonts have no Arabic letters, and the Linux system font draws them wider
-  than macOS does. When you narrow the panel to 261px or less, the
+  cases were still cut when measured with the earlier interface font (Inter). Vietnamese `Lượng` in the
+  order book size column, with USDC as the unit, was less than 1.7px short at panel widths above 261px
+  and up to 266px. Arabic `إجمالي` in the order book total column, with USDC as the unit, was cut on
+  Linux at the default 1421px layout, because the interface fonts have no Arabic letters and the Linux
+  system font draws them wider than macOS does. Since the terminal moved to IBM Plex Sans, both fit at
+  the widths the browser test samples (261.5, 262 and 263px) on macOS and on Linux. When you narrow the panel to 261px or less, the
   headings drop the unit and keep the whole word, instead of cutting it off. Before, the unit was only
   dropped at 239px or less. Symbols longer than four letters still shorten after the full word.
 - The Circle deposit limits, the referral code volume threshold and the leaderboard exclusion rule

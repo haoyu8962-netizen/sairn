@@ -58,14 +58,6 @@
 	--text-3xl: 56px;
 	--text-3xl--line-height: 64px;
 
-	/* ---- Grey Solid Primitives (from _Theme.json) ---- */
-	--color-grey-solid-0: #ffffff;
-	--color-grey-solid-50: #f5f6fa;
-	--color-grey-solid-800: #292b33;
-	--color-grey-solid-850: #1d1e26;
-	--color-grey-solid-900: #12131a;
-	--color-grey-solid-1000: #000000;
-
 	/* ---- Spacing Base (from Spacing.json) ----
      4px grid: Tailwind 1=4px, 2=8px, 3=12px, 4=16px ...
      Figma Spacing/4  → p-1, gap-1, m-1

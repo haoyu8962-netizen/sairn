@@ -9,7 +9,7 @@ This file is a compact entry point, not a second copy of the design system. When
 
 ## Foundations
 
-- Use `font-sans` (Inter) for product UI. Reserve `font-mono` for addresses, code, and content whose character alignment is meaningful.
+- Use `font-sans` (IBM Plex Sans, the terminal's only webfont since ADR 0060) for product UI. Reserve `font-mono` for addresses, code, and content whose character alignment is meaningful.
 - Use the named typography scale. Do not add arbitrary pixel font sizes for one screen.
 - Apply `tabular-nums` to comparable financial values and table columns.
 - Use named radius utilities so the theme's `--radius-factor` remains effective. Avoid arbitrary pixel radii.

@@ -169,7 +169,7 @@ Read [trading onboarding](../../docs/trading-onboarding.md) and [email trading s
 
 ## Styling and localization
 
-[styles.css](src/styles.css) imports Tailwind, animation utilities, Inter, `@sairn/ui/globals.css` and react-grid-layout styles, and registers IBM Plex Sans. It scans `packages/ui/src` through `@source`. Use semantic tokens defined there and in the UI package; follow the [design token rules](../../.claude/rules/design-tokens.md).
+[styles.css](src/styles.css) imports Tailwind, animation utilities, `@sairn/ui/globals.css` and react-grid-layout styles, and registers IBM Plex Sans, the terminal's only webfont (ADR 0060). It scans `packages/ui/src` through `@source`. Use semantic tokens defined there and in the UI package; follow the [design token rules](../../.claude/rules/design-tokens.md).
 
 The dark terminal canvas and modal surface resolve to `#0F1A1F`. Modals/drawers use `bg-modal`; raised lightweight UI retains `bg-overlay`. TradingView iframe backgrounds require their own theme variables, with raised interactive layers kept separate from the canvas. Order-book depth, price and animation tokens have their own contrast contract in [order-book animation](../../docs/orderbook-new-level-animation.md).
 

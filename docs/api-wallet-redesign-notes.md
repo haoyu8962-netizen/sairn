@@ -119,7 +119,7 @@ The handoff source is `designs/Gatu标志加载动画/tokens.json`. The project'
 | `color.disabledFill.*` | Disabled CTA fills | `trading-panel-*-disabled-fill` | Reuse the neutral variant for this neutral action page. |
 | `color.scrim` | Modal/drawer scrim | `scrim` / `trading-panel-scrim` | Reuse. |
 | `color.depthBar.*` | Order-book depth | Order-book tokens | Not used by this page. |
-| `typography.fontFamily` | IBM Plex Sans | `font-sans` | Follow the current product-wide Inter typography contract; keep `font-mono` for addresses and keys. |
+| `typography.fontFamily` | IBM Plex Sans | `font-sans` | Follow the current product-wide typography contract (IBM Plex Sans since ADR 0060; this row predates it and once read Inter); keep `font-mono` for addresses and keys. |
 | `typography.size` | 10/11/12/13/14/15/16/17/20/22 scale | Existing `text-3xs` through `text-lg`; `text-lg` is the exact 20px page title, while the 17px modal title has no exact utility | Reuse the page-title utility and add only the modal-title semantic size. |
 | `typography.weight` | 400/500/600/700 | Tailwind font tokens | Reuse. |
 | `typography.rules.tabularNums` | Numeric alignment | `tabular-nums` plus explicit alignment | Reuse. |

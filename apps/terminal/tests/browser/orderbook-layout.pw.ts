@@ -196,27 +196,7 @@ const CUT_UNIT_EXCEPTIONS: readonly {
 	widths: readonly number[];
 	platforms?: readonly NodeJS.Platform[];
 	reason: string;
-}[] = [
-	{
-		locale: "vi",
-		panel: "book",
-		column: 1,
-		unit: "USDC",
-		widths: [261.5, 262, 263],
-		reason:
-			"Lượng has no shorter form (SL reads as stop loss, KL as volume); with (USDC) it is 0.02-1.7px short up to 266px in macOS Chrome, so 3 of the tested widths cut it, and CI's Linux Chromium cuts the same 3 (operator decision 2026-11-28)",
-	},
-	{
-		locale: "ar",
-		panel: "book",
-		column: 2,
-		unit: "USDC",
-		widths: [261.5, 262, 263],
-		platforms: ["linux"],
-		reason:
-			"neither webfont draws Arabic, so إجمالي comes from the system font: macOS Chrome fits (USDC) at every tested width above 261px, while CI's Linux Chromium cut it at all 3 on 2026-11-28 (operator decision 2026-11-29)",
-	},
-];
+}[] = [];
 
 interface HeadingCell {
 	column: number;
@@ -304,13 +284,13 @@ for (const locale of HEADING_LOCALES) {
 				await expect(page.locator(selector)).toContainText(`(${unit})`);
 				await page.evaluate(async (headerSelector) => {
 					const text = document.querySelector(headerSelector)?.textContent ?? "";
-					await document.fonts.load('12px "Inter Variable"', text);
+					await document.fonts.load('12px "IBM Plex Sans Variable"', text);
 					await document.fonts.ready;
 				}, selector);
 				expect(
 					await page.evaluate(
 						(headerSelector) =>
-							document.fonts.check('12px "Inter Variable"', document.querySelector(headerSelector)?.textContent ?? ""),
+							document.fonts.check('12px "IBM Plex Sans Variable"', document.querySelector(headerSelector)?.textContent ?? ""),
 						selector,
 					),
 				).toBe(true);

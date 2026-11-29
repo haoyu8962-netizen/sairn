@@ -110,9 +110,9 @@ function subsetsLoadedFor(family: string, text: string): string[] {
 }
 
 describe("locale font subset contract", () => {
-	it("reads every face of both families", () => {
+	it("reads every face of the one webfont family", () => {
 		expect(faces).toHaveLength(stylesCss.match(/@font-face/gi)?.length ?? 0);
-		expect(families).toEqual(["Inter Variable", "IBM Plex Sans Variable"]);
+		expect(families).toEqual(["IBM Plex Sans Variable"]);
 	});
 
 	it("reads the catalogs it checks", () => {
@@ -202,6 +202,6 @@ describe("locale font subset contract", () => {
 	it("detects a catalog subset the sample misses", () => {
 		const viText = readCatalogText("vi");
 		expect(subsetsUsedBy("IBM Plex Sans Variable", "ạ")).not.toEqual(subsetsUsedBy("IBM Plex Sans Variable", viText));
-		expect(subsetsUsedBy("Inter Variable", "ă")).not.toEqual(subsetsUsedBy("Inter Variable", viText));
+		expect(subsetsUsedBy("IBM Plex Sans Variable", "ă")).not.toEqual(subsetsUsedBy("IBM Plex Sans Variable", viText));
 	});
 });
