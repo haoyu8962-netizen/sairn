@@ -1,6 +1,6 @@
 # 各语言的禁用写法清单
 
-工作包 F 交付物 2。每种非英语语言一个文件，文件名是语言代号：`zh-Hans.json`、`zh-Hant.json`、`ja.json`、`es.json`、`fr.json`、`hi.json`、`ar.json`、`ko.json`、`de.json`。清单由 Codex 起草，Claude 对照官网规划第 9 节的规则原文逐条核对，由协调会话放进这个目录。这一轮目录里还没有正式清单；测试用的最小清单在 `tests/fixtures/content-rules/locales/`。
+工作包 F 交付物 2。每种非英语语言一个文件，文件名是语言代号：`zh-Hans.json`、`zh-Hant.json`、`ja.json`、`es.json`、`fr.json`、`hi.json`、`ar.json`、`ko.json`、`de.json`。清单由 Codex 起草，Claude 对照官网规划第 9 节的规则原文逐条核对后放进这个目录（2026-11-29，九种语言各 29 条）；核对时改过的条目在 `why` 里写了「Claude 核对：…」，拿不准的写了「拿不准：…」，汇总见上一级的 `README.md`。测试用的最小清单在 `tests/fixtures/content-rules/locales/`。
 
 ```json
 { "locale": "ja", "source": "谁起草、对照了什么、哪天",

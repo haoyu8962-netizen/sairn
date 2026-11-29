@@ -141,8 +141,6 @@ test("usage and internal errors exit 2 and print nothing on standard output", ()
 		["--type", "learn", "--facts", "apps/website/tests/fixtures/check-content/high-risk/facts.json", join(two, "a/en.md"), join(two, "b/en.md")],
 		["--type", "learn", "--against", normal, normal],
 		["--type", "learn", "--snapshot", "apps/website/tests/fixtures/check-content/missing.json", normal],
-		// No real Japanese list exists yet: a Japanese draft cannot be checked, and the command says so.
-		["--type", "learn", "apps/website/tests/fixtures/check-content/normal/ja.md"],
 	];
 	for (const args of cases) {
 		const run = cli(...args);
@@ -150,6 +148,10 @@ test("usage and internal errors exit 2 and print nothing on standard output", ()
 		assert.equal(run.stdout, "", args.join(" "));
 		assert.match(run.stderr, /^check-content: /, args.join(" "));
 	}
+	// The real lists are in scripts/content-rules/locales/ since 2026-11-29, so the Japanese draft is checked against
+	// its list and passes; a missing list is still a usage error (the module test below, with an empty directory).
+	const japanese = cli("--type", "learn", "apps/website/tests/fixtures/check-content/normal/ja.md");
+	assert.equal(japanese.status, 0, japanese.stdout + japanese.stderr);
 });
 
 test("the module refuses the same usage errors with CheckerUsageError", () => {

@@ -1,8 +1,8 @@
 // Per-language forbidden-wording lists (work package F, deliverable 2; acceptance 2 and 3). The real lists go in
-// scripts/content-rules/locales/<code>.json (drafted by Codex, checked by Claude); this round has only the two small
-// test lists in tests/fixtures/content-rules/locales/. Every test here runs over both directories, so the real lists
-// are covered the moment they are added: every entry's positive examples match and negative ones do not, every
-// entry planted into a clean draft is found and the draft passes again once it is removed.
+// scripts/content-rules/locales/<code>.json (drafted by Codex, checked by Claude, in place since 2026-11-29); the two
+// small test lists are in tests/fixtures/content-rules/locales/. Every test here runs over both directories: every
+// entry's positive examples match and negative ones do not, every entry planted into a clean draft is found and the
+// draft passes again once it is removed.
 
 import assert from "node:assert/strict";
 import { mkdtempSync, readdirSync, readFileSync, writeFileSync } from "node:fs";

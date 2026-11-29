@@ -1,0 +1,430 @@
+{
+  "locale": "de",
+  "source": "Codex 起草，Claude 核对，2026-11-29。对照官网规划第 9 节 R2、R3、R5、R9、R12 原文和 scripts/content-rules/english.mjs（53a62b6b 起未改），译名对照本地研究仓库 editorial/glossary/<语言>.json（G3）。",
+  "entries": [
+    {
+      "id": "de-withdrawn-01",
+      "rule": "withdrawn",
+      "pattern": "(?<![\\p{L}\\p{M}])(?:Open[- ]Source|quelloffen(?:e[rmns]?)?|offen(?:e[rmns]?)?\\s+Quellcode)(?![\\p{L}\\p{M}])",
+      "flags": "iu",
+      "positive": [
+        "Ein quelloffenes Handelsterminal."
+      ],
+      "negative": [
+        "Das Terminal nutzt frei lizenzierte Schriftarten.",
+        "Der Quellcode des Terminals wird nicht veröffentlicht."
+      ],
+      "why": "对应 open source。终端源码未以开源方式发布。"
+    },
+    {
+      "id": "de-withdrawn-02",
+      "rule": "withdrawn",
+      "pattern": "(?<![\\p{L}\\p{M}])MIT[- ]Lizenz(?:en)?(?![\\p{L}\\p{M}])|(?<![\\p{L}\\p{M}])unter\\s+MIT(?![\\p{L}\\p{M}])",
+      "flags": "iu",
+      "positive": [
+        "Das Terminal steht unter der MIT-Lizenz."
+      ],
+      "negative": [
+        "Hier stehen die Lizenzen der Drittanbieter.",
+        "Die Lizenzen der Drittanbieter stehen auf der Credits-Seite."
+      ],
+      "why": "对应 MIT。仓库没有采用 MIT 许可证。"
+    },
+    {
+      "id": "de-withdrawn-03",
+      "rule": "withdrawn",
+      "pattern": "(?<![\\p{L}\\p{M}])(?:Repository|Repo|Quellcode|Terminal)\\s+(?:selbst\\s+)?fork(?:en|t|st)|(?<![\\p{L}\\p{M}])(?:einen|ein)\\s+Fork\\s+(?:des\\s+)?(?:Repositorys?|Repos?|Terminals?)(?![\\p{L}\\p{M}])",
+      "flags": "iu",
+      "positive": [
+        "Du kannst das Repository forken."
+      ],
+      "negative": [
+        "Du kannst das Orderbuch aufrufen.",
+        "Ethereum hat 2016 eine Abspaltung der Chain erlebt."
+      ],
+      "why": "对应 fork。条款禁止复制和修改界面。 Claude 核对：借用的 fork 已由英文规则 \\bfork\\b 在每种语言的文件里拦下，本条只管本地动词。"
+    },
+    {
+      "id": "de-withdrawn-04",
+      "rule": "withdrawn",
+      "pattern": "(?<![\\p{L}\\p{M}])(?:selbst[- ]?host(?:en|et|est|ing)|Self[- ]Hosting|(?:auf\\s+)?(?:deinem|einem|Ihrem)\\s+eigenen\\s+Server\\s+(?:betreiben|hosten|installieren)|(?:Terminal|Client|Oberfläche)\\s+(?:\\p{L}+\\s+){0,3}?(?:selbst|eigenständig)\\s+(?:betreiben|hosten))(?![\\p{L}\\p{M}])",
+      "flags": "iu",
+      "positive": [
+        "Du kannst das Terminal auf deinem eigenen Server betreiben.",
+        "Du kannst das Terminal ganz einfach selbst betreiben."
+      ],
+      "negative": [
+        "Du kannst mit deiner eigenen Wallet handeln.",
+        "Deployer können eigene Märkte selbst betreiben."
+      ],
+      "why": "对应 self-host 和 run it yourself。终端未分发供用户自行部署。 Claude 核对：原式单独的「selbst betreiben」会拦下 HIP-3 的常见说法「Deployer betreiben Märkte selbst」；收紧到主语或宾语是 Terminal、Client、Oberfläche。"
+    },
+    {
+      "id": "de-withdrawn-05",
+      "rule": "withdrawn",
+      "pattern": "(?<![\\p{L}\\p{M}])(?:[öo]ffentlich(?:e[rmns]?)?\\s+(?:Repositor(?:y|ys|ies)|Repos?)|(?:Quellcode|Code)\\s+(?:ist\\s+)?[öo]ffentlich|(?:den\\s+)?(?:Client[- ]Quellcode|Quellcode\\s+des\\s+Clients)\\s+(?:lesen|einsehen|ansehen))(?![\\p{L}\\p{M}])",
+      "flags": "iu",
+      "positive": [
+        "Du kannst den Quellcode des Clients einsehen.",
+        "Das ist ein öffentliches Repository."
+      ],
+      "negative": [
+        "Du kannst die öffentlichen Onchain-Abschlüsse einsehen.",
+        "Die Handelshistorie ist onchain öffentlich einsehbar."
+      ],
+      "why": "对应 public repo、code is public 和 read the client。仓库及客户端源码未公开。"
+    },
+    {
+      "id": "de-withdrawn-06",
+      "rule": "withdrawn",
+      "pattern": "(?<![\\p{L}\\p{M}])(?:Builder[- ]?Geb[uü]hr(?:en)?|Builder[- ]Fees?|Entwicklergeb[uü]hr(?:en)?)[^.!?;\\n]{0,55}(?:jede[rmns]?|alle[nr]?)\\s+(?:Orders?|Auftr[aä]g(?:e|en)?|Ausf[uü]hrung(?:en)?|Trades?|Handel)(?![\\p{L}\\p{M}])|(?<![\\p{L}\\p{M}])(?:jede[rmns]?|alle[nr]?)\\s+(?:Orders?|Auftr[aä]g(?:e|en)?|Ausf[uü]hrung(?:en)?|Trades?|Handel)[^.!?;\\n]{0,55}(?:Builder[- ]?Geb[uü]hr(?:en)?|Builder[- ]Fees?|Entwicklergeb[uü]hr(?:en)?)(?![\\p{L}\\p{M}])",
+      "flags": "iu",
+      "positive": [
+        "Für jede Order fällt eine Builder-Gebühr an.",
+        "Die Builder Fee fällt bei jeder Order an."
+      ],
+      "negative": [
+        "Die Builder-Gebühr gilt für Perpetual-Orders und Spot-Verkäufe.",
+        "TWAP-Orders und Spot-Käufe zahlen keine Builder-Gebühr."
+      ],
+      "why": "对应 builder fee 与 every order、fill、trade 的组合。费用只适用于永续订单和现货卖单，TWAP 与现货买单豁免。 Claude 核对：术语表的别名 Builder Fee 补进来。"
+    },
+    {
+      "id": "de-withdrawn-07",
+      "rule": "withdrawn",
+      "pattern": "(?<![\\p{L}\\p{M}])(?:mehr als\\s+19|[üu]ber\\s+19|19\\s*\\+)\\s*(?:Netzwerk(?:en|e)?|Chains?|Blockchains?|EVM)(?![\\p{L}\\p{M}])",
+      "flags": "iu",
+      "positive": [
+        "Zahle aus über 19 Netzwerken ein."
+      ],
+      "negative": [
+        "Zahle USDC auf Arbitrum ein.",
+        "Heute sind 19 Märkte geöffnet."
+      ],
+      "why": "对应 19+ EVM、chains、networks。存款通过 Arbitrum 上的 Circle CCTP。"
+    },
+    {
+      "id": "de-withdrawn-08",
+      "rule": "withdrawn",
+      "pattern": "(?<![\\p{L}\\p{M}])(?:ohne\\s+(?:(?:ein(?:e[rmns]?)?|jegliche[nr]?)\\s+)?(?:Kont(?:o|en)|Account|Registrierung|Anmeldung|E[- ]?Mail(?:[- ]?Adresse)?)|(?:kein(?:e[rmns]?)?)\\s+(?:Konto|Registrierung|E[- ]?Mail(?:[- ]?Adresse)?)\\s+(?:erforderlich|n[öo]tig))(?![\\p{L}\\p{M}])",
+      "flags": "iu",
+      "positive": [
+        "Handle ohne Registrierung und ohne E-Mail-Adresse."
+      ],
+      "negative": [
+        "Melde dich per E-Mail ohne Passwort an.",
+        "Mit einer externen Wallet brauchst du kein Passwort."
+      ],
+      "why": "对应 no accounts、signup、sign-up、email。邮箱登录会创建内嵌钱包账户。"
+    },
+    {
+      "id": "de-withdrawn-09",
+      "rule": "withdrawn",
+      "pattern": "(?<![\\p{L}\\p{M}])(?:ohne\\s+(?:(?:eigen(?:e[rmns]?)?|jed(?:e[rmns]?)?)\\s+)?(?:Backend|Server(?:n)?)|(?:kein(?:e[rmns]?)?)\\s+(?:Backend|Server)\\s+(?:erforderlich|n[öo]tig))(?![\\p{L}\\p{M}])",
+      "flags": "iu",
+      "positive": [
+        "Das Terminal funktioniert ohne Server."
+      ],
+      "negative": [
+        "Deine Orders werden onchain ausgeführt.",
+        "Das Matching der Orders läuft nicht auf unseren Servern."
+      ],
+      "why": "对应 no backend 和 no servers。地区检查、错误报告和排行榜由边缘服务处理。"
+    },
+    {
+      "id": "de-withdrawn-10",
+      "rule": "withdrawn",
+      "pattern": "(?<![\\p{L}\\p{M}])(?:wir\\s+(?:speichern|erheben|erhalten|sammeln)\\s+(?:keine(?:rlei)?|nie)\\s+(?:deine\\s+)?Daten|keine\\s+Daten\\s+(?:werden\\s+)?(?:bei\\s+uns|auf\\s+unseren\\s+Servern)\\s+(?:gespeichert|erfasst))(?![\\p{L}\\p{M}])",
+      "flags": "iu",
+      "positive": [
+        "Wir speichern keinerlei Daten."
+      ],
+      "negative": [
+        "Einige Daten werden an unseren Edge-Dienst übertragen.",
+        "Wir verkaufen deine Daten nicht."
+      ],
+      "why": "对应 nowhere on our side。有些数据会传给边缘服务和服务商。"
+    },
+    {
+      "id": "de-r2-01",
+      "rule": "R2",
+      "pattern": "(?<![\\p{L}\\p{M}])(?:(?:(?:[A-Z0-9][\\p{L}\\p{N}.-]*)[- ])?Aktien?\\s+(?:von\\s+[\\p{L}\\p{N}.-]+\\s+)?kauf(?:en|t|st)|kauf(?:e|en|t|st)?\\s+(?:(?:du|Sie)\\s+)?(?:(?:die|eine|deine)\\s+)?(?:[\\p{L}\\p{N}.-]+[- ])?Aktien?)(?![\\p{L}\\p{M}])",
+      "flags": "iu",
+      "positive": [
+        "Kaufe Nvidia-Aktien.",
+        "Du kannst Aktien von Nvidia kaufen.",
+        "Hier kaufst du Aktien von Nvidia."
+      ],
+      "negative": [
+        "Handle Perpetuals auf den Aktienkurs von Nvidia.",
+        "Kaufe einen Perpetual, der dem Kurs der Nvidia-Aktie folgt."
+      ],
+      "why": "对应 buy … stock。交易公司参考合约不会买入股票。 Claude 核对：原式漏掉倒装语序「kaufst du Aktien」「kaufen Sie Aktien」，补上。拿不准：否定说明「kaufst du keine Aktien」随之和英文 buy … stock 一样命中。"
+    },
+    {
+      "id": "de-r2-02",
+      "rule": "R2",
+      "pattern": "(?<![\\p{L}\\p{M}])investier(?:e|en|st|t|end)(?:\\s+(?:Sie|du))?\\s+in(?![\\p{L}\\p{M}])",
+      "flags": "iu",
+      "positive": [
+        "Investiere in das Unternehmen deiner Wahl.",
+        "Investieren Sie in Ihr Lieblingsunternehmen."
+      ],
+      "negative": [
+        "Beim Handel mit Hebel können Verluste entstehen.",
+        "Das ist keine Investition in das Unternehmen."
+      ],
+      "why": "对应 invest in。交易永续合约不会形成对参考公司的投资。 Claude 核对：补上倒装的「Investieren Sie in」「investierst du in」。"
+    },
+    {
+      "id": "de-r2-03",
+      "rule": "R2",
+      "pattern": "(?<![\\p{L}\\p{M}])(?:(?:Aktien?|Anteile?)\\s+(?:am\\s+Unternehmen\\s+)?(?:besitz(?:en|t)|halt(?:en|et)|h[äa]lt(?:st)?|erwirb(?:t|st)|erwerb(?:en|t))|(?:besitz(?:e|en|t)|halt(?:e|en|et)|h[äa]lt(?:st)?|erwirb(?:t|st)?|erwerb(?:en|t))\\s+(?:die\\s+)?(?:Aktien?|Anteile?)|Aktion[äa]r(?:in|e|innen)?\\s+werd(?:en|et)|(?:werd(?:e|en|et)|wirst)\\s+(?:zum\\s+)?(?:Mit)?eigent[üu]mer(?:in)?|(?:werd(?:e|en|et)|wirst)\\s+(?:zum\\s+)?Aktion[äa]r(?:in)?|besitz(?:e|en|t|st)\\s+(?:das|ein)\\s+Unternehmen)(?![\\p{L}\\p{M}])",
+      "flags": "iu",
+      "positive": [
+        "Mit dem Kontrakt kannst du Anteile erwerben.",
+        "Werde Miteigentümer des Unternehmens.",
+        "Du wirst Aktionär."
+      ],
+      "negative": [
+        "Der Kontrakt gewährt keine Stimmrechte.",
+        "Der Kontrakt ist keine Aktie und gewährt weder Eigentumsrechte noch Dividenden oder Stimmrechte."
+      ],
+      "why": "对应 own。合约不给持有人股份或公司所有权。 Claude 核对：补上「werde Miteigentümer / wirst Aktionär」的语序和「besitzt das Unternehmen」（对应 own the）。"
+    },
+    {
+      "id": "de-r2-04",
+      "rule": "R2",
+      "pattern": "(?<![\\p{L}\\p{M}])(?:kein(?:e[rmns]?)?\\s+Wertpapier(?:e|en|s)?|nicht\\s+als\\s+Wertpapier(?:e|en)?\\s+(?:eingestuft|klassifiziert))(?![\\p{L}\\p{M}])",
+      "flags": "iu",
+      "positive": [
+        "Diese Kontrakte sind keine Wertpapiere."
+      ],
+      "negative": [
+        "Diese Kontrakte stellen keine Aktien dar.",
+        "Ein Wertpapierdepot und eine Krypto-Wallet sind zwei verschiedene Dinge."
+      ],
+      "why": "对应 not a security / not securities。应说明合约不代表股份，避免作法律定性。"
+    },
+    {
+      "id": "de-r3-01",
+      "rule": "R3",
+      "pattern": "(?<![\\p{L}\\p{M}])Markt[- ]?kapitalisierung(?:en)?(?![\\p{L}\\p{M}])|(?<![\\p{L}\\p{M}])B[öo]rsenwert(?:e|en|s|es)?(?![\\p{L}\\p{M}])",
+      "flags": "iu",
+      "positive": [
+        "Hier steht die Marktkapitalisierung."
+      ],
+      "negative": [
+        "Hier steht die implizite Bewertung.",
+        "Die Märkte sind nach impliziter Unternehmensbewertung sortiert."
+      ],
+      "why": "对应 market cap 和 market capitalization。由 Pre-IPO 价格推导出的数字称为隐含估值。"
+    },
+    {
+      "id": "de-r5-01",
+      "rule": "R5",
+      "pattern": "(?<![\\p{L}\\p{M}])(?:maximal(?:e[rmns]?)?|voll(?:e[rmns]?)?|h[öo]chst(?:e[rmns]?)?)\\s+Hebel(?:s|n)?(?![\\p{L}\\p{M}])|(?<![\\p{L}\\p{M}])Maximalhebel(?:s|n)?(?![\\p{L}\\p{M}])",
+      "flags": "iu",
+      "positive": [
+        "Handle mit dem maximalen Hebel."
+      ],
+      "negative": [
+        "Der Hebel kann Verluste verstärken.",
+        "Die Hebelobergrenze hängt vom Markt ab und kann sich ändern."
+      ],
+      "why": "对应 full、max 和 maximum leverage。杠杆上限由市场决定，会变动。 Claude 核对：去掉 Hebelobergrenze：Obergrenze 是上限（limit），英文规则自己的说明就是 leverage limits are per market，只禁 max / full leverage。"
+    },
+    {
+      "id": "de-r5-02",
+      "rule": "R5",
+      "pattern": "(?<![\\p{L}\\p{M}])(?:Hebel(?:\\s+(?:von|bis zu)|\\s*:)?\\s*\\p{Nd}+(?:[.,]\\p{Nd}+)?\\s*(?:[×xｘXＸ]|fach)|\\p{Nd}+(?:[.,]\\p{Nd}+)?(?:\\s*[×xｘXＸ]|\\s*[- ]?fach(?:e[rmns]?)?)\\s+Hebel|bis\\s+zu\\s+\\p{Nd}+(?:[.,]\\p{Nd}+)?\\s*(?:[×xｘXＸ]|[- ]?fach(?:e[rmns]?)?))(?![\\p{L}\\p{M}])|(?<!\\p{Nd})(?:[1１١۱]\\s*[-‐‑–—~〜～至到]\\s*[5５٥۵][0０٠۰](?:\\s*[×xｘXＸ])?|[5５٥۵][0０٠۰]\\s*[×xｘXＸ])(?!\\p{Nd})|(?<!\\p{L})maximal\\s+\\p{Nd}+(?:[.,]\\p{Nd}+)?\\s*(?:[×x]|-fach)(?!\\p{L})",
+      "flags": "iu",
+      "positive": [
+        "Handle mit 20-fachem Hebel.",
+        "Bis zu 10×.",
+        "1–50.",
+        "50×.",
+        "Maximal 20-fach."
+      ],
+      "negative": [
+        "Der Hebel kann Verluste verstärken.",
+        "Spezifikation: Preis mit 2 Nachkommastellen; Funding wird jede Stunde abgerechnet.",
+        "Die Einzahlung dauert meist 1 bis 5 Minuten."
+      ],
+      "why": "对应写死的 N× 杠杆、up to N×、50× 和 1–50。官网文案不写固定杠杆倍数或区间。拿不准：依据英文规则保留裸区间和 50×，可能命中无关数字。 Claude 核对：裸区间 1–50 和 50× 与英文规则 \\b1\\s*[–-]\\s*50\\b、\\b50\\s*[×x] 一样严（英文规则本来就对每种语言的文件生效），本条只多认全角、阿拉伯–印度数字和别的连接号。"
+    },
+    {
+      "id": "de-r5-03",
+      "rule": "R5",
+      "pattern": "(?<![\\p{L}\\p{M}])Hebel[- ]?(?:multiplikator(?:en)?|faktor(?:en|s)?)(?![\\p{L}\\p{M}])",
+      "flags": "iu",
+      "positive": [
+        "Wähle den Hebelmultiplikator."
+      ],
+      "negative": [
+        "Der Multiplikator der Funding-Rate wird vom Marktbetreiber festgelegt.",
+        "Der Hebel verstärkt Gewinne und Verluste."
+      ],
+      "why": "对应 leverage multiplier。官网直接说杠杆。"
+    },
+    {
+      "id": "de-r5-04",
+      "rule": "R5",
+      "pattern": "(?<![\\p{L}\\p{M}])(?:gemeinsam(?:e[rmns]?)?|geteilt(?:e[rmns]?)?|dieselb(?:e[rmns]?)?|gleich(?:e[rmns]?)?)\\s+(?:Margin|Sicherheiten?|Sicherheitsleistung(?:en)?)(?![\\p{L}\\p{M}])|(?<![\\p{L}\\p{M}])Margin\\s+teil(?:en|t|st)(?![\\p{L}\\p{M}])",
+      "flags": "iu",
+      "positive": [
+        "Die Positionen nutzen dieselbe Margin."
+      ],
+      "negative": [
+        "Die Position nutzt eine isolierte Margin.",
+        "Bei isolierter Margin hat jede Position ihre eigene Margin."
+      ],
+      "why": "对应 same 和 shared margin。大多数 HIP-3 市场仅支持逐仓保证金。"
+    },
+    {
+      "id": "de-r5-05",
+      "rule": "R5",
+      "pattern": "(?:HIP[-‑ ]?3|(?<![a-z])deployers?(?![a-z])|Deployer(?:s|n)?|Marktbetreiber(?:s|n)?)[^.!?;\\n]*(?:Cross[- ]?Margin|Cross[- ]?Besicherung)(?![\\p{L}\\p{M}])|(?<![\\p{L}\\p{M}])(?:Cross[- ]?Margin|Cross[- ]?Besicherung)[^.!?;\\n]*(?:HIP[-‑ ]?3|(?<![a-z])deployers?(?![a-z])|Deployer(?:s|n)?|Marktbetreiber(?:s|n)?)|(?:Marktbetreiber(?:s|n)?)[^.!?。！？؟؛；।;\\r\\n]*(?<![a-z])cross[\\s-]?margin(?![a-z])|(?<![a-z])cross[\\s-]?margin(?![a-z])[^.!?。！？؟؛；।;\\r\\n]*(?:Marktbetreiber(?:s|n)?)",
+      "flags": "iu",
+      "positive": [
+        "HIP-3-Märkte unterstützen Cross-Margin.",
+        "Der Marktbetreiber erlaubt Cross-Margin."
+      ],
+      "negative": [
+        "Dieser Markt unterstützt Cross-Margin. Der Deployer legt den Preis fest.",
+        "Die meisten HIP-3-Märkte erlauben nur isolierte Margin. Cross Margin gibt es auf anderen Märkten."
+      ],
+      "why": "对应 HIP-3 或 deployer 与 cross margin 同句。大多数 HIP-3 市场仅支持逐仓保证金。 拿不准：「Marktbetreiber」也可能指交易平台运营方，未必专指 HIP-3 部署方。 Claude 核对：术语表里 Deployer 和 Cross Margin 都保留英文，英文的 HIP-3 同句规则对德语稿本来就生效；Marktbetreiber 照草稿保留。"
+    },
+    {
+      "id": "de-r9-01",
+      "rule": "R9",
+      "pattern": "(?<![\\p{L}\\p{M}])(?:[Dd]ein(?:e[rmns]?)?|Ihr(?:e[rmns]?)?)\\s+(?:(?:eigen(?:e[rmns]?)?|privat(?:e[rmns]?)?)\\s+){0,2}Schl[uü]ssel(?:s|n)?(?![\\p{L}\\p{M}])",
+      "flags": "u",
+      "positive": [
+        "Deine eigenen Schlüssel signieren die Orders."
+      ],
+      "negative": [
+        "Der von dir freigegebene Handelsschlüssel signiert die Orders.",
+        "Die Wallets bewahren ihre Schlüssel selbst auf.",
+        "Mit einer externen Wallet signiert dein freigegebener Handelsschlüssel."
+      ],
+      "why": "对应不加限定的 your keys。签名文案应按登录方式点明签名方。 Claude 核对：去掉 i 标志，只认大写的 Ihr（敬称「您的」），小写的 ihre Schlüssel（他们的钥匙）不再命中。"
+    },
+    {
+      "id": "de-r9-02",
+      "rule": "R9",
+      "pattern": "(?<![\\p{L}\\p{M}])(?:lokal|auf\\s+deinem\\s+Ger[aä]t|auf\\s+Ihrem\\s+Ger[aä]t)\\s+(?:digital\\s+)?signier(?:en|t|st|e)|(?<![\\p{L}\\p{M}])lokal(?:e[rmns]?)?\\s+Signatur(?:en)?(?![\\p{L}\\p{M}])",
+      "flags": "iu",
+      "positive": [
+        "Orders werden lokal signiert."
+      ],
+      "negative": [
+        "Die für dein Konto erstellte Wallet signiert die Order.",
+        "Die Signaturanfrage erscheint in deiner Wallet."
+      ],
+      "why": "对应 signed locally。签名文案应按登录方式点明签名方。"
+    },
+    {
+      "id": "de-r12-01",
+      "rule": "R12",
+      "pattern": "(?<![\\p{L}\\p{M}])(?:ohne\\s+(?:(?:KYC[- ]?)?(?:Identit[aä]tspr[uü]fung|Identit[aä]tsnachweis|Verifizierung)|KYC)|kein(?:e[rmns]?)?\\s+(?:KYC|Identit[aä]tspr[uü]fung)\\s+(?:n[öo]tig|erforderlich))(?![\\p{L}\\p{M}])",
+      "flags": "iu",
+      "positive": [
+        "Handle ohne Identitätsprüfung."
+      ],
+      "negative": [
+        "Karteneinzahlungen erfordern eine Identitätsprüfung.",
+        "Karteneinzahlungen laufen über das KYC eines Drittanbieters."
+      ],
+      "why": "对应 no KYC。刷卡入金需要第三方 KYC。"
+    },
+    {
+      "id": "de-r12-02",
+      "rule": "R12",
+      "pattern": "(?<![\\p{L}\\p{M}])VPNs?(?![\\p{L}\\p{M}])|(?<!(?:verboten|untersagt|nicht\\s+(?:erlaubt|gestattet|zulässig)|darf(?:st)?\\s+(?:du\\s+|man\\s+)?(?:kein|nicht)|dürfen\\s+(?:Sie\\s+)?(?:kein|nicht)|verstößt|Verstoß)(?:[^.!?;\\n]|\\.(?=\\d))*)(?!(?:[^.!?;\\n]|\\.(?=\\d))*(?:verboten|untersagt|nicht\\s+(?:erlaubt|gestattet|zulässig)|darf(?:st)?\\s+(?:du\\s+|man\\s+)?(?:kein|nicht)|dürfen\\s+(?:Sie\\s+)?(?:kein|nicht)|verstößt|Verstoß))(?<![\\p{L}\\p{M}])virtuell(?:e[rmns]?)?\\s+privat(?:e[rmns]?)?\\s+Netz(?:werk)?(?:e|en|s)?(?![\\p{L}\\p{M}])",
+      "flags": "iu",
+      "positive": [
+        "Greife über ein virtuelles privates Netzwerk zu."
+      ],
+      "negative": [
+        "Die Bedingungen erläutern die regionalen Einschränkungen.",
+        "Nach Abschnitt 2.3 der Bedingungen darfst du kein virtuelles privates Netzwerk, keinen Proxy und keine andere Methode nutzen, um deinen Standort zu verbergen."
+      ],
+      "why": "对应 VPN。条款 §2.3 禁止规避地区限制，FAQ 可以引用该条款。 Claude 核对：缩写 VPN 照英文规则一律拦；全称和「代理绕过」在带禁止词的句子里不算，因为 R12 原文允许 FAQ 引条款 §2.3 的禁止规避（条款原文写的是全称 virtual private network，英文规则本来也只拦缩写）。拿不准：句子里只要有禁止词就放行，「不得…」后面接卖点的写法会漏，母语验收时看。"
+    },
+    {
+      "id": "de-r12-03",
+      "rule": "R12",
+      "pattern": "(?<![\\p{L}\\p{M}])(?:live|online|verf[uü]gbar|in Betrieb)\\s+(?:auf\\s+dem|im)\\s+(?:Mainnet|Hauptnetz)|(?<![\\p{L}\\p{M}])(?:auf\\s+dem|im)\\s+(?:Mainnet|Hauptnetz)\\s+(?:live|online|verf[uü]gbar|gestartet|in Betrieb)(?![\\p{L}\\p{M}])",
+      "flags": "iu",
+      "positive": [
+        "Das Terminal ist im Mainnet live."
+      ],
+      "negative": [
+        "Die Order wird auf der Blockchain ausgeführt.",
+        "Testnet und Mainnet sind getrennte Netzwerke."
+      ],
+      "why": "对应 live on mainnet。官网不使用主网在线状态或可用性宣称。"
+    },
+    {
+      "id": "de-r12-04",
+      "rule": "R12",
+      "pattern": "(?<![\\p{L}\\p{M}])(?:garantiert(?:e[rmns]?)?\\s+(?:Renditen?|Gewinne?|Ertr[aä]ge?|Einkommen)|risiko[- ]?frei(?:e[rmns]?)?|ohne Risiko|passiv(?:e[rmns]?)?\\s+Einkommen|verdien(?:e|en|st|t)\\s+bis zu|\\p{Nd}+(?:[.,]\\p{Nd}+)?\\s*%\\s*(?:Rendite|Gewinn|Ertrag))(?![\\p{L}\\p{M}])",
+      "flags": "iu",
+      "positive": [
+        "Sichere dir garantierte Renditen.",
+        "Verdiene bis zu 8 %.",
+        "Handle risikofrei."
+      ],
+      "negative": [
+        "Hebel können Verluste verstärken.",
+        "Funding kann positiv oder negativ sein; eine feste Rendite gibt es nicht."
+      ],
+      "why": "对应 guaranteed returns、risk-free、passive income、earn up to 和带百分比的收益宣称。官网不承诺收益或盈亏。"
+    },
+    {
+      "id": "de-r12-05",
+      "rule": "R12",
+      "pattern": "(?<![\\p{L}\\p{M}])(?:APY|APR|Jahresrendite(?:n)?|Jahreszins(?:es|en)?|Jahreszinssatz|annualisiert(?:e[rmns]?)?\\s+(?:Rendite|Verzinsung)|j[aä]hrlich(?:e[rmns]?)?\\s+Rendite)(?![\\p{L}\\p{M}])",
+      "flags": "iu",
+      "positive": [
+        "Sieh dir die annualisierte Rendite an.",
+        "Prüfe den effektiven Jahreszins."
+      ],
+      "negative": [
+        "Die Funding-Rate ändert sich je nach Markt.",
+        "Funding wird stündlich abgerechnet und kann positiv oder negativ sein."
+      ],
+      "why": "对应独立出现的 APY、APR 及其本地化写法。官网不宣传年化收益率。"
+    },
+    {
+      "id": "de-r12-06",
+      "rule": "R12",
+      "pattern": "(?<![\\p{L}\\p{M}])(?:besser|schneller|g[uü]nstiger|billiger|preiswerter)\\s+als\\s+(?:(?:die|das|der)\\s+offiziell(?:e[rmns]?)?\\s+(?:App|Anwendung|Version|Terminal|Client)|Hyperliquid)(?![\\p{L}\\p{M}])",
+      "flags": "iu",
+      "positive": [
+        "Schneller als die offizielle App."
+      ],
+      "negative": [
+        "Den Orderstatus siehst du im Terminal.",
+        "Die offizielle App und dieses Terminal nutzen dasselbe Orderbuch."
+      ],
+      "why": "对应 better、faster、cheaper than the official app 或 Hyperliquid。官网不与官方应用比较。"
+    },
+    {
+      "id": "de-latency-01",
+      "rule": "latency",
+      "pattern": "\\p{Nd}+(?:[.,]\\p{Nd}+)?\\s*(?:ms|Millisekunden?)(?![\\p{L}\\p{M}])",
+      "flags": "iu",
+      "positive": [
+        "Die Latenz beträgt 12 Millisekunden."
+      ],
+      "negative": [
+        "Die Ansicht aktualisiert sich alle 12 Sekunden.",
+        "Die Preise werden alle 3 Sekunden aktualisiert."
+      ],
+      "why": "对应 12 ms 一类延迟数字。官网文案不宣称固定延迟，英文测试在 CSS 文件中不扫描过渡时长。"
+    }
+  ]
+}
