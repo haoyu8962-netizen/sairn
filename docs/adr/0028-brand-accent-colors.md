@@ -107,3 +107,7 @@
 | `7a511af3` | `c04b055d`（近似） | 本 ADR 的提交 `0b8806d3` 的父提交；当时工作区还有其他会话没提交的改动，所以只是近似 |
 
 [执行记录](../work-memory/sessions/2026-10-01-sairn-brand-migration-execution.md)是历史证据，里面仍然是原来的哈希，没有改。
+
+## 更新（2026-11-29）
+
+[ADR 0060](0060-terminal-visual-batch-2.md) 把 TradingView 样式表里的界面强调色从蓝紫色改为中性色（文字与图标用 `--action`；深色主题里，TradingView 会在上面画白字的实心填充用 `#797f83`）。上文第 41 行「`--chart-accent`、TradingView 样式表……都不变」中关于 TradingView 样式表的部分由此被取代；`--chart-accent`、订单簿和涨跌色仍然不变。决策 1 的取值不受影响，图表强调色没有改用 `--signal`。

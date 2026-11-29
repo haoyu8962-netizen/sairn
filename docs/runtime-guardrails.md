@@ -689,7 +689,13 @@ mobile regressions.
   `apps/terminal/public/tradingview-theme-{dark,light}.css`: the canvas uses
   the terminal dark background `#0F1A1F`; raised or interactive layers use
   `#1D1E26` (the shared `bg-surface` dark value) and are never flattened into
-  the canvas color.
+  the canvas color. The interface accent in both stylesheets is neutral
+  (ADR 0060): text, icons, borders and selection tints use the `--action`
+  value of each theme (`#edeef2` dark, `#15171e` light), and the solid fills
+  the library draws white text on (`--themed-color-brand*`, checked
+  checkbox/radio, active switch, `container-fill-primary-accent-bold`) use
+  `#797f83` in the dark theme so that text stays readable. `--chart-accent`
+  still feeds the custom-theme palette and is not this accent.
 - Keep the single theme-aware TradingView stylesheet used by runtime theme
   switching; changing CSS URLs on theme changes would require rebuilding the
   iframe.
