@@ -19,3 +19,23 @@ export async function bFixtureInventory() {
 	});
 	return publication.pages.filter((page) => page.fixture).map(({ key, locale, path, provider }) => ({ key, locale, path, provider }));
 }
+
+/**
+ * `"<key> <locale>"` of every page the registry attributes to a fixture provider of B's (`page.fixture`, from the
+ * provider's own `fixture: true`), resolved in `mode`. The plan tests pick fixture entries by this set, never by the
+ * word "fixture" in a key, which a real article's key may contain (review of 2026-11-29, third round, merge seam).
+ */
+export async function bFixtureIds(mode = "plan") {
+	const publication = await resolvePublication({
+		providers: [existingProvider, fixtureProvider, siteFixtureProvider, homeProvider],
+		ledger: {},
+		mode,
+		fixtures: true,
+	});
+	return new Set(publication.pages.filter((page) => page.fixture).map((page) => `${page.key} ${page.locale}`));
+}
+
+/** The entries of a plan (shared contract §7) whose page is in `ids` (bFixtureIds()), in plan order. */
+export function fixturePlanEntries(plan, ids) {
+	return plan.pages.filter((entry) => ids.has(`${entry.key} ${entry.locale}`));
+}

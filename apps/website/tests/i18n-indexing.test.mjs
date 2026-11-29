@@ -100,12 +100,21 @@ test("3: the header's terminal link: unchanged without props, a new page must na
 });
 
 test("4: the release directory must lie outside dist/; the hook fails before it writes anything", async () => {
-	assertOutsideDist("/site/.release", "/site/dist");
-	assertOutsideDist("/elsewhere/release", "/site/dist");
-	assertOutsideDist("/site/dist-release", "/site/dist");
-	assertOutsideDist("/site/..dist", "/site/dist");
-	for (const inside of ["/site/dist", "/site/dist/.release", "/site/dist/..release", "/site/dist/a/b"]) {
-		assert.throws(() => assertOutsideDist(inside, "/site/dist"), /lies inside dist\//, inside);
+	// Real directories: the check compares device and inode (review of 2026-11-29, third round), so dist/ must exist.
+	const names = mkdtempSync(join(tmpdir(), "names-"));
+	try {
+		const siteDist = join(names, "site/dist");
+		mkdirSync(siteDist, { recursive: true });
+		mkdirSync(join(names, "site/dist-release"));
+		for (const outside of ["site/.release", "elsewhere/release", "site/dist-release", "site/dist-release/x", "site/..dist"]) {
+			assertOutsideDist(join(names, outside), siteDist);
+		}
+		for (const inside of ["site/dist", "site/dist/.release", "site/dist/..release", "site/dist/a/b"]) {
+			assert.throws(() => assertOutsideDist(join(names, inside), siteDist), /lies inside dist\//, inside);
+		}
+		assert.throws(() => assertOutsideDist(join(names, "release"), join(names, "no-dist")), /does not exist/);
+	} finally {
+		rmSync(names, { recursive: true, force: true });
 	}
 	const dist = mkdtempSync(join(tmpdir(), "dist-"));
 	try {

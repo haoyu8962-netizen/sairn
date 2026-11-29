@@ -10,8 +10,8 @@
 
 import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
-import { existsSync, lstatSync, mkdirSync, readdirSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
-import { basename, dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
+import { existsSync, lstatSync, mkdirSync, readdirSync, readFileSync, realpathSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { dirname, join, relative, resolve, sep } from "node:path";
 
 /** The cache groups of the object manifest: content-hashed assets, HTML pages, every other fixed-name file. */
 export const CACHE_GROUPS = ["hashed", "html", "static"];
@@ -21,21 +21,15 @@ export function releaseDirectory(websiteRoot, env = process.env) {
 	return env.WEBSITE_RELEASE_DIR ? resolve(env.WEBSITE_RELEASE_DIR) : join(websiteRoot, ".release");
 }
 
-/** `path` with symbolic links resolved in the part that exists; the part that does not exist yet is kept as written. */
-function physicalPath(path) {
-	let existing = resolve(path);
-	const missing = [];
-	while (!existsSync(existing) && dirname(existing) !== existing) {
-		missing.unshift(basename(existing));
-		existing = dirname(existing);
-	}
-	return join(realpathSync(existing), ...missing);
+/** `dev:ino` of an existing path, symbolic links followed: what makes two names one directory. */
+function identity(path) {
+	const stat = statSync(path);
+	return `${stat.dev}:${stat.ino}`;
 }
 
 /**
  * Throws when the release directory is dist/ or lies inside it: the manifests would become files of dist/ themselves,
  * published.json listed as an object to upload and objects.json, written after the scan, left out of its own list.
- * Compared after resolving symbolic links, so a release directory reached through a link into dist/ fails too.
  */
 export function assertOutsideDist(releaseDir, distDir) {
 	if (insideDist(releaseDir, distDir)) {
@@ -43,10 +37,28 @@ export function assertOutsideDist(releaseDir, distDir) {
 	}
 }
 
-/** True when the physical path of `path` is dist/ or lies inside it. */
+/**
+ * True when `path` is dist/ or lies inside it (review of 2026-11-29, third round, blocker): decided by device and
+ * inode, never by comparing names, so every other name of dist/ counts as dist/: a symbolic link to it or to one of
+ * its parents, and on a case-insensitive file system (APFS, NTFS by default) a spelling in other case, such as
+ * `…/DIST` for `…/dist`. The nearest part of `path` that exists is resolved to its physical location; it and each of
+ * its parents up to the root are compared with dist/. A part that does not exist yet cannot be dist/, which does.
+ * dist/ must exist: the build has written it before the hook runs.
+ */
 function insideDist(path, distDir) {
-	const inside = relative(physicalPath(distDir), physicalPath(path));
-	return !(inside === ".." || inside.startsWith(`..${sep}`) || isAbsolute(inside));
+	let dist;
+	try {
+		dist = identity(distDir);
+	} catch (error) {
+		if (error.code === "ENOENT") throw new Error(`publication: dist/ (${distDir}) does not exist`);
+		throw error;
+	}
+	let existing = resolve(path);
+	while (!existsSync(existing) && dirname(existing) !== existing) existing = dirname(existing);
+	for (let current = realpathSync(existing); ; current = dirname(current)) {
+		if (identity(current) === dist) return true;
+		if (dirname(current) === current) return false;
+	}
 }
 
 /** The two manifests of the release directory, in the order the build writes them. */
@@ -56,7 +68,8 @@ export const RELEASE_FILES = ["published.json", "objects.json"];
  * Throws unless `file` may be written as a release manifest (review of 2026-11-29, second rework, item 1): a symbolic
  * link there would be followed by an ordinary write, wherever it points, a file of dist/ included, so a link fails the
  * build whatever its target; so does anything else that is not a plain file, and a path whose physical location lies
- * inside dist/. The build checks both manifests before it writes either, and writeReleaseFile() checks again.
+ * inside dist/ (by device and inode, as assertOutsideDist()). The build checks both manifests before it writes either,
+ * and writeReleaseFile() checks again.
  */
 export function assertReleaseTarget(file, distDir) {
 	let stat;

@@ -319,8 +319,33 @@ export function existsIn(site, file) {
 export const FIXTURE_MARKERS = ["data-fixture-provider", "data-fixture-page"];
 
 /**
- * A build without the fixture switch has nothing of the fixtures (review of 2026-11-29, second rework, item 3), told
- * by structure, not by the word "fixture" in a page's text, which a real article or term may contain:
+ * The HTML files a build without the fixture switch writes that published.json does not list: the existing pages the
+ * registry generates but does not index (src/lib/publication/providers/existing.ts), by file. Only these two files:
+ * a route below /blog/ is not on the list (tests/i18n-review-3.test.mjs holds the list to the registry). A real
+ * noindex page that C or D add has to be listed here, or it fails checkRegisteredHtml().
+ */
+export const UNLISTED_STATIC_FILES = ["404.html", "blog/index.html"];
+
+/**
+ * Every HTML file of dist/ is a page the registry published (review of 2026-11-29, third round, item 2): a page of
+ * published.json's `pages`, a migration notice of its `notices`, or one of `staticFiles`. Anything else fails, with or
+ * without the fixture markers, at any path, noindex or not: a fixture page stripped of its markers and moved under
+ * /blog/ is one more HTML file nobody registered.
+ */
+export function checkRegisteredHtml(site, staticFiles = UNLISTED_STATIC_FILES) {
+	const entries = [...site.published.pages, ...site.published.notices];
+	// An entry names the file of its own URL, so no entry can vouch for some other file.
+	const fileOf = (pathname) => (pathname.endsWith("/") ? `${pathname.slice(1)}index.html` : pathname.slice(1));
+	for (const entry of entries) assert.equal(entry.file, fileOf(new URL(entry.url).pathname), `published.json ${entry.key} ${entry.locale}: file is the file of its URL`);
+	const registered = new Set([...entries.map((entry) => entry.file), ...staticFiles]);
+	const unregistered = site.pages.map((page) => page.file).filter((file) => !registered.has(file));
+	assert.deepEqual(unregistered, [], "every HTML file of dist/ is a page or notice of published.json or a listed static page");
+}
+
+/**
+ * A build without the fixture switch has nothing of the fixtures, told by structure, not by the word "fixture" in a
+ * page's text, which a real article or term may contain (review of 2026-11-29, second rework, item 3):
+ * - every HTML file of dist/ is registered (checkRegisteredHtml(), third round, item 2);
  * - no page carries a marker of B's fixture route;
  * - no file of dist/, no object of objects.json and no sitemap URL lies at or under the path of a page the fixture
  *   providers report to the registry (`fixtures`: their pages in every status and their derived directories, such as
@@ -330,6 +355,7 @@ export const FIXTURE_MARKERS = ["data-fixture-provider", "data-fixture-page"];
  */
 export function checkNoFixtures(site, fixtures) {
 	assert.ok(fixtures.length > 0, "the fixture inventory is not empty");
+	checkRegisteredHtml(site);
 	const marked = site.pages.flatMap((page) =>
 		findAll(page.document, (element) => FIXTURE_MARKERS.some((name) => element.attrs?.[name] !== undefined)).map(() => page.file),
 	);

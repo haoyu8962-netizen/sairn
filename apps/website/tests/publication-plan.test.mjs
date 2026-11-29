@@ -13,6 +13,7 @@ import { provider as existingProvider } from "../src/lib/publication/providers/e
 import { provider as fixtureProvider } from "../src/lib/publication/providers/fixtures.ts";
 import { provider as homeProvider } from "../src/lib/publication/providers/home.ts";
 import { resolvePublication } from "../src/lib/publication/registry.ts";
+import { bFixtureIds, fixturePlanEntries } from "./fixture-inventory.mjs";
 
 const WEBSITE_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const SCRIPT = join(WEBSITE_ROOT, "scripts/publication-plan.mjs");
@@ -36,7 +37,11 @@ function runPlan(args, env) {
 	}
 }
 
-const fixtureEntries = (plan) => plan.pages.filter((entry) => entry.key.includes("fixture"));
+// Fixture entries by the fixture flag the registry takes from each provider, not by the word in a key: a real article
+// may be learn/testing-fixture (review of 2026-11-29, third round, merge seam). B's fixture providers only; C and D
+// check their own, whose providers read content collections and resolve only inside the Astro build.
+const FIXTURE_IDS = await bFixtureIds("plan");
+const fixtureEntries = (plan) => fixturePlanEntries(plan, FIXTURE_IDS);
 
 test("a plan build without the fixture switch has no fixture page, even when the caller's shell had one set to 0", () => {
 	for (const env of [environment(), environment({ WEBSITE_FIXTURES: "0" })]) {

@@ -386,12 +386,12 @@ C、D 的模板：`<Base locale={page.locale} pageKey={page.key} …>`（不另�
 - `WEBSITE_FIXTURE_SITEMAP_FAULT=off-domain|duplicate|too-many|too-large` 只在夹具开关打开时生效，给站点地图注入一种错误，测试用它证明构建会失败（`src/lib/publication/fixture-faults.ts`）。
 - `WEBSITE_FIXTURE_CASE` 同样只在夹具构建里读，测试用它造评审指出的四种情况：`noindex-conflict`（夹具路由给 `learn/fixture-partial` 英语版传 `<Base noIndex>`，注册接口里它可收录，构建必须失败）、`noindex-without-key`（同一页同样的 `noIndex`，但不传 `pageKey`，像现有页面那样调用，构建同样必须失败）、`nav-without-page-type`（夹具路由只给 `<Nav locale>`，构建必须失败）、`english-noindex`（夹具提供者把 `learn/fixture-partial` 英语版报成不收录、译文照旧，构建成功，任何一页的互指标注和 `x-default` 里都没有它）。
 - 夹具专用的输入（上面两个变量、`WEBSITE_FIXTURE_SCALE`、`WEBSITE_FIXTURE_PROVIDERS`）都在用到的地方才读：夹具提供者在 `pages()` 和 `ledger` 被注册接口调用时才算规模页面，模块顶层不读环境变量。所以普通构建里设了非法值也不受影响（`site.ts` 在普通构建里也会导入全部提供者）。
-- `node tests/site-build.mjs <outDir> <cacheDir>`：把官网构建到别的目录（必须在 `apps/website/` 里面），开关从环境变量读，`WEBSITE_RELEASE_DIR` 把两份清单写到别处。`tests/i18n-site-build.test.mjs` 用它在 `.release/` 下做带夹具的构建：一次只跑 B 的提供者，B 的整站断言在它上面；一次跑全部提供者，做整站的一致性检查和 B 自己那些页面的检查（按夹具路由写在 `<main>` 上的 `data-fixture-provider` 认出 B 的页面）。普通构建「没有夹具」按结构判断（`tests/i18n-site-checks.mjs` 的 `checkNoFixtures()`）：没有一页带夹具路由的 `data-fixture-provider` / `data-fixture-page`；`dist/` 的文件、`objects.json` 的对象、站点地图的网址都不在 B 的夹具提供者向注册接口报的页面（各种状态，含 `fixture-learn` 这类夹具目录页）的路径上或路径下，`published.json` 里也没有这些页面的编号和网址（`tests/fixture-inventory.mjs` 在 node 里解析出这份名单）。正文里写了 fixture 一词的正常页面不受影响。C、D 的夹具提供者要读内容集合，node 里解析不了，它们的夹具由各自的测试查。
+- `node tests/site-build.mjs <outDir> <cacheDir>`：把官网构建到别的目录（必须在 `apps/website/` 里面），开关从环境变量读，`WEBSITE_RELEASE_DIR` 把两份清单写到别处。`tests/i18n-site-build.test.mjs` 用它在 `.release/` 下做带夹具的构建：一次只跑 B 的提供者，B 的整站断言在它上面；一次跑全部提供者，做整站的一致性检查和 B 自己那些页面的检查（按夹具路由写在 `<main>` 上的 `data-fixture-provider` 认出 B 的页面）。普通构建「没有夹具」按结构判断（`tests/i18n-site-checks.mjs` 的 `checkNoFixtures()`）：`dist/` 里每个 HTML 文件都必须是 `published.json` 的 `pages` 或 `notices` 里的页面（条目的 `file` 必须是它网址对应的文件），或者是明确列出的静态页 `UNLISTED_STATIC_FILES`（现在只有 `404.html` 和 `blog/index.html`，即注册接口里不收录的现有页面；`/blog/` 下面的路由不在名单里），多出来的一律报错（`checkRegisteredHtml()`，2026-11-29 第三轮），所以去掉标记、挪到别的路径下的夹具页也查得出；C、D 以后加了生成但不收录、又不是迁移说明页的正式页面，要在这份名单里列出；没有一页带夹具路由的 `data-fixture-provider` / `data-fixture-page`；`dist/` 的文件、`objects.json` 的对象、站点地图的网址都不在 B 的夹具提供者向注册接口报的页面（各种状态，含 `fixture-learn` 这类夹具目录页）的路径上或路径下，`published.json` 里也没有这些页面的编号和网址（`tests/fixture-inventory.mjs` 在 node 里解析出这份名单）。正文里写了 fixture 一词的正常页面不受影响。C、D 的夹具提供者要读内容集合，node 里解析不了，它们的夹具由各自的测试查。
 
 ### 8.7 发布清单和对象清单
 
 - `src/lib/publication/manifest.ts` 的 `manifestData(publication)` 在构建里算出 `pages`（可收录的页面：网址路径、`dist/` 里的文件、日期、`revision`、`translatedFrom`、`stale`、`answers`、`alternates`）、`excluded`、`notices`，由只在构建里存在的 `/publication-manifest.json` 交给钩子。
-- `integrations/release-files.mjs`：`publishedManifest()` 补上完整网址和每个文件的 `sha256`，文件不在 `dist/` 里就失败；`objectManifest()` 列出 `dist/` 的每个文件（路径、字节数、MD5、缓存分组：`_astro/` 下是 `hashed`，`.html` 是 `html`，其余 `static`）；`releaseDirectory()` 默认 `apps/website/.release/`，`WEBSITE_RELEASE_DIR` 可改，但**不能是 `dist/` 或它下面的目录**：那样 `published.json` 会被当成要上传的对象，最后写的 `objects.json` 又不在自己的清单里。`assertOutsideDist()` 在钩子一开始就检查，不成立就让构建失败，什么都不写。两份清单的路径也在写任何东西之前逐个检查（`assertReleaseTarget()`）：已经存在而且是符号链接（不论指向哪里），或不是普通文件，或真实路径落在 `dist/` 里，构建都失败；写入（`writeReleaseFile()`）先删掉旧文件，再以 `O_CREAT | O_EXCL` 新建，所以不会顺着链接写，也不会写穿指向 `dist/` 里文件的硬链接。格式见共用契约第 7 节；`builtAt` 是钩子运行的时刻（到秒）。
+- `integrations/release-files.mjs`：`publishedManifest()` 补上完整网址和每个文件的 `sha256`，文件不在 `dist/` 里就失败；`objectManifest()` 列出 `dist/` 的每个文件（路径、字节数、MD5、缓存分组：`_astro/` 下是 `hashed`，`.html` 是 `html`，其余 `static`）；`releaseDirectory()` 默认 `apps/website/.release/`，`WEBSITE_RELEASE_DIR` 可改，但**不能是 `dist/` 或它下面的目录**（按设备号和 inode 判断，不比字符串：经符号链接的父目录、大小写不敏感的文件系统上的大小写别名如 `…/DIST`，都算 `dist/`；`dist/` 必须已经存在）：那样 `published.json` 会被当成要上传的对象，最后写的 `objects.json` 又不在自己的清单里。`assertOutsideDist()` 在钩子一开始就检查，不成立就让构建失败，什么都不写。两份清单的路径也在写任何东西之前逐个检查（`assertReleaseTarget()`）：已经存在而且是符号链接（不论指向哪里），或不是普通文件，或真实路径落在 `dist/` 里，构建都失败；写入（`writeReleaseFile()`）先删掉旧文件，再以 `O_CREAT | O_EXCL` 新建，所以不会顺着链接写，也不会写穿指向 `dist/` 里文件的硬链接。格式见共用契约第 7 节；`builtAt` 是钩子运行的时刻（到秒）。
 - 出计划的那次构建（`WEBSITE_PUBLICATION_MODE=plan`）不注入清单的路由、不写这两份清单、不跑 `build-steps/`。
 
 ### 8.8 方向和字体
@@ -414,3 +414,9 @@ Codex 对 `f06c000e..004db42c` 做了只读的对抗评审，下面是改动后�
 - 两份清单的路径是符号链接、不是普通文件或真实路径在 `dist/` 里时构建失败，写入不跟随链接（第 8.7 节）。
 - 不给 `pageKey` 的页面按网址找注册页，`noIndex` 与它矛盾时构建失败（第 8.2 节 `Base` 一行；`WEBSITE_FIXTURE_CASE=noindex-without-key`，第 8.6 节）。
 - 普通构建的夹具检查按结构判断，不再在全部文件里搜 fixture 一词（第 8.6 节）。
+
+第三轮（Codex 复审 `f06c000e..15951431` 之后，负责人批准的第三轮）：
+
+- 发布目录和两份清单是不是 `dist/` 或落在它里面，按设备号和 inode 判断，不比路径字符串；大小写不敏感的文件系统上的 `…/DIST`、经符号链接的父目录都算 `dist/`（第 8.7 节）。
+- 普通构建的夹具检查先按注册结果核对 HTML：`dist/` 里每个 HTML 都必须是 `published.json` 的页面、说明页或 `UNLISTED_STATIC_FILES` 里的静态页，多出来的报错（第 8.6 节）。
+- 出计划的测试按注册接口给每页记的 `fixture`（来自提供者的 `fixture: true`）认 B 的夹具，不再看编号里有没有 fixture 一词（`tests/fixture-inventory.mjs` 的 `bFixtureIds()`、`fixturePlanEntries()`）。

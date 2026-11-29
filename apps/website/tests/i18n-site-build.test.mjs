@@ -14,10 +14,12 @@
 
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { cpSync, existsSync, lstatSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import { cpSync, existsSync, lstatSync, mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, symlinkSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import test from "node:test";
 import { fileURLToPath } from "node:url";
+import { objectManifest, RELEASE_FILES } from "../integrations/release-files.mjs";
 import { SITE_URL } from "../src/config/brand.ts";
 import { RISK_SENTENCE } from "../src/config/copy.ts";
 import { LOCALES, localeOfPath } from "../src/i18n/locales.ts";
@@ -35,6 +37,7 @@ import {
 	checkSitemaps,
 	linkedLocales,
 	loadSite,
+	UNLISTED_STATIC_FILES,
 } from "./i18n-site-checks.mjs";
 import { bFixtureInventory } from "./fixture-inventory.mjs";
 
@@ -566,5 +569,86 @@ test("3: a fixture page that does leak into the plain build still fails the chec
 	for (const [name, change] of Object.entries(cases)) {
 		const site = plainVariant(name, change);
 		assert.throws(() => checkNoFixtures(site, fixtures), assert.AssertionError, name);
+	}
+});
+
+// The third round of the review of 2026-11-29: the release directory compared by device and inode (blocker) and every
+// HTML file of the plain build held to the registry's published pages (item 2).
+
+/** `objects.json` of a changed copy recomputed from its dist/, as the build would write it. */
+const recomputeObjects = (distDir, releaseDir) => writeFileSync(join(releaseDir, "objects.json"), `${JSON.stringify(objectManifest(distDir), null, "\t")}\n`);
+
+test("3: a fixture page without its markers, moved under /blog/ or elsewhere, fails the plain build's check", async () => {
+	const fixtures = await bFixtureInventory();
+	const fixtureMain = readFileSync(join(first.distDir, "learn/fixture-partial/index.html"), "utf8").match(/<main\b[\s\S]*<\/main>/)[0];
+	const unmarkedMain = fixtureMain.replace(/ data-fixture-(?:page|provider)="[^"]*"/g, "");
+	assert.notEqual(unmarkedMain, fixtureMain, "the markers were there");
+	const blog = readFileSync(join(plain.distDir, "blog/index.html"), "utf8");
+	assert.match(blog, /<meta name="robots" content="noindex, nofollow"/);
+	const moved = (target, template) => (distDir, releaseDir) => {
+		mkdirSync(join(distDir, dirname(target)), { recursive: true });
+		writeFileSync(join(distDir, target), template.replace(/<main\b[\s\S]*<\/main>/, () => unmarkedMain));
+		recomputeObjects(distDir, releaseDir);
+	};
+	const notFound = readFileSync(join(plain.distDir, "404.html"), "utf8");
+	for (const [name, target, template] of [
+		// The reviewer's input: the <main> of /learn/fixture-partial/ in a copy of /blog/ at /blog/review-note/, both
+		// markers removed, the blog's noindex kept, objects.json recomputed. Passed every check before this round.
+		["blog-review-note", "blog/review-note/index.html", blog],
+		// The same kind: below a real indexable page's directory, keeping the noindex of the copy it came from.
+		["support-old", "support/old/index.html", blog],
+		// And a directory named like the 404 page, from a copy of it.
+		["404-directory", "404/index.html", notFound],
+	]) {
+		const site = plainVariant(name, moved(target, template));
+		assert.ok(readFileSync(join(site.distDir, target), "utf8").includes(unmarkedMain), `${name}: the fixture's <main> is there`);
+		assert.doesNotMatch(readFileSync(join(site.distDir, target), "utf8"), /data-fixture-/, `${name}: without markers`);
+		checkManifests(site);
+		assert.throws(() => checkNoFixtures(site, fixtures), /every HTML file of dist\/ is a page or notice of published\.json/, name);
+	}
+	// A published.json entry cannot vouch for another file than its URL's.
+	const vouched = plainVariant("vouched", (distDir, releaseDir) => {
+		moved("blog/review-note/index.html", blog)(distDir, releaseDir);
+		editJson(join(releaseDir, "published.json"), (published) => ({
+			...published,
+			pages: published.pages.map((entry) => (entry.key === "terms" ? { ...entry, file: "blog/review-note/index.html" } : entry)),
+		}));
+	});
+	assert.throws(() => checkNoFixtures(vouched, fixtures), /file is the file of its URL/);
+	// The plain build itself passes, and its static list is exactly what it writes beyond published.json.
+	checkNoFixtures(PLAIN, fixtures);
+	const listed = new Set([...PLAIN.published.pages, ...PLAIN.published.notices].map((entry) => entry.file));
+	assert.deepEqual(PLAIN.pages.map((entry) => entry.file).filter((file) => !listed.has(file)), [...UNLISTED_STATIC_FILES].sort());
+});
+
+test("7: a release directory that is dist/ by another name, in other case or through a linked parent, fails the build", (t) => {
+	// Blocker, the reviewer's input: the build writes dist/, WEBSITE_RELEASE_DIR names …/DIST. On a case-insensitive file
+	// system (APFS here) that is dist/ itself; the build exited 0 with both manifests in dist/. On a case-sensitive one
+	// …/DIST is another directory and the build must succeed: the check follows the file system, not the spelling.
+	// The link lives outside the project, so that nothing scanning apps/website meets it.
+	const links = mkdtempSync(join(tmpdir(), "release-alias-"));
+	t.after(() => rmSync(links, { recursive: true, force: true }));
+	const same = (a, b) => existsSync(a) && existsSync(b) && statSync(a).dev === statSync(b).dev && statSync(a).ino === statSync(b).ino;
+	for (const [name, release, alias] of [
+		["release-case-alias", join(WORK, "release-case-alias", "DIST"), join(WORK, "release-case-alias", "DIST")],
+		// The same kind: the parent reached through a symbolic link, the last part in other case, a directory below it.
+		["release-linked-case-alias", join(links, "via", "Dist", ".release"), join(links, "via", "Dist")],
+	]) {
+		const directory = join(WORK, name);
+		const result = build(name, { ...ISOLATED_ENV, WEBSITE_RELEASE_DIR: release }, (path) => {
+			mkdirSync(path, { recursive: true });
+			if (name === "release-linked-case-alias") symlinkSync(path, join(links, "via"));
+		});
+		// Whether the name the build was given is dist/ on this file system: the case decides on APFS, not on ext4.
+		const aliasIsDist = same(alias, join(directory, "dist"));
+		if (aliasIsDist) {
+			assert.notEqual(result.status, 0, `${name}: ${result.output.slice(-2000)}`);
+			assert.match(result.output, /lies inside dist\//, name);
+			for (const manifest of RELEASE_FILES) assert.equal(existsSync(join(directory, "dist", manifest)), false, `${name}: ${manifest} is not in dist/`);
+			assert.equal(existsSync(join(directory, "dist", ".release")), false, name);
+		} else {
+			assert.equal(result.status, 0, `${name}: ${result.output.slice(-2000)}`);
+			for (const manifest of RELEASE_FILES) assert.ok(existsSync(join(release, manifest)), `${name}: ${manifest} written`);
+		}
 	}
 });
