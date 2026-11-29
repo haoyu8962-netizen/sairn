@@ -8,6 +8,7 @@ import { dirname, join, relative, resolve } from "node:path";
 import test from "node:test";
 import { fileURLToPath } from "node:url";
 import { LOCALES } from "../../src/i18n/locales.ts";
+import { readPublished } from "./page-types.mjs";
 
 const WEBSITE_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "../..");
 const DIST = join(WEBSITE_ROOT, "dist");
@@ -36,9 +37,20 @@ function fixtureStrings() {
 	return [...strings];
 }
 
-test("dist/ has no file whose path names a fixture", () => {
+test("every file under a learn or glossary directory of dist/ is the HTML of a page published.json lists", () => {
+	// By registration, not by the word "fixture" in a path, which a real article's slug may carry (review of the
+	// integration branch, 2026-11-29: learn/testing-fixture failed here). Which providers' pages may be published at
+	// all is held to the fixture providers' own flag by tests/built/integration-site.test.mjs.
 	assert.ok(FILES.length > 5);
-	assert.deepEqual(FILES.filter((file) => /fixture/i.test(file)), []);
+	const published = readPublished(WEBSITE_ROOT, process.env);
+	assert.ok(published, "the build wrote published.json");
+	const listed = new Set([...published.pages, ...published.notices].map((entry) => entry.file));
+	const unlisted = FILES.filter((file) => {
+		const parts = file.split("/");
+		const rest = SEGMENTS.has(parts[0]) ? parts.slice(1) : parts;
+		return (rest[0] === "learn" || rest[0] === "glossary") && rest.length > 1 && !listed.has(file);
+	});
+	assert.deepEqual(unlisted, []);
 });
 
 test("no file in dist/ carries a fixture slug or a fixture title", () => {

@@ -17,7 +17,7 @@ import {
 	type ListedMarket,
 	type MarketBlocks,
 	type MarketCatalog,
-	type MarketQaItem,
+	type MarketQaItemView,
 } from "./catalog.ts";
 import { categoryLabel, marketsParts, marketsText, type TextPart } from "./dictionary.ts";
 import type { MarketClass } from "./intents.ts";
@@ -104,7 +104,7 @@ export interface MarketPageView {
 		rows: FeeRowView[];
 		twapParts: TextPart[];
 	} | null;
-	qa: readonly MarketQaItem[];
+	qa: readonly MarketQaItemView[];
 	links: LinkView[];
 	terminalUrl: string;
 	ctaLabelParts: TextPart[];
@@ -743,8 +743,12 @@ export function noticeView(context: ViewContext, oldKey: string, targetKey: stri
 	const params = { oldCoin: old.entry.coin, newCoin: target.entry.coin, date: formatDay(locale, migration.on) };
 	// The old contract has usually left the snapshot: its class comes from the category the migration records.
 	const oldClass = old.marketClass ?? marketClassOf(dexOfCoin(old.entry.coin), migration.fromCategory ?? null);
+	// The old contract's deployer may have left the snapshot with it: its name then comes from the static deployer
+	// table (catalog.historicDeployer), so the old side still names it with the not-reviewed statement (R1).
+	const oldDeployer = catalog.historicDeployer(old.entry.coin);
 	const contract = (market: CatalogMarket, role: "old" | "new", marketClass: MarketClass | null): NoticeContractView => {
 		const company = marketClass === "stocks" || marketClass === "preipo";
+		const deployer = role === "old" ? oldDeployer : market.deployer;
 		return {
 			role,
 			coin: market.entry.coin,
@@ -754,10 +758,8 @@ export function noticeView(context: ViewContext, oldKey: string, targetKey: stri
 					? { href: localePath(locale, `/${market.key}/`), parts: marketsParts(locale, "notice.link", { name: marketName(market, locale), coin: market.entry.coin }) }
 					: null,
 			deployerLabel: marketsText(locale, "facts.deployer"),
-			deployer: market.deployer?.fullName ?? null,
-			notReviewed: market.deployer
-				? marketsText(locale, "deployer.notReviewed", { deployer: market.deployer.fullName, brand: BRAND_NAME })
-				: null,
+			deployer: deployer?.fullName ?? null,
+			notReviewed: deployer ? marketsText(locale, "deployer.notReviewed", { deployer: deployer.fullName, brand: BRAND_NAME }) : null,
 			notShares: company ? marketsText(locale, "directory.rowNotShares") : null,
 			notIpo: marketClass === "preipo" ? marketsText(locale, "directory.rowNotIpo") : null,
 		};
@@ -767,8 +769,8 @@ export function noticeView(context: ViewContext, oldKey: string, targetKey: stri
 		path: localePath(locale, `/${old.key}/`),
 		coin: old.entry.coin,
 		title: marketsText(locale, "notice.title"),
-		textParts: old.deployer
-			? marketsParts(locale, "notice.text", { ...params, deployer: old.deployer.fullName })
+		textParts: oldDeployer
+			? marketsParts(locale, "notice.text", { ...params, deployer: oldDeployer.fullName })
 			: marketsParts(locale, "notice.textCore", params),
 		contracts: [contract(target, "new", target.marketClass), contract(old, "old", oldClass)],
 	};

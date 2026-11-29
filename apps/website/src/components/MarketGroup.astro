@@ -48,7 +48,14 @@ const { group, marketLabel, deployerLabel, pageLabel, openLabel } = Astro.props;
 							)}
 						</td>
 						<td class="py-2 text-end">
-							<a href={row.href} data-own-page={row.ownPage ? "" : undefined} class="underline underline-offset-2 hover:text-fg-muted">
+							{/* A row without a page of its own links into the terminal as a table link, marked data-directory-link: the
+							    one terminal link that is not a .btn (tests/built/buttons.test.mjs). */}
+							<a
+								href={row.href}
+								data-own-page={row.ownPage ? "" : undefined}
+								data-directory-link={row.ownPage ? undefined : ""}
+								class="underline underline-offset-2 hover:text-fg-muted"
+							>
 								{row.ownPage ? pageLabel : openLabel}
 							</a>
 						</td>

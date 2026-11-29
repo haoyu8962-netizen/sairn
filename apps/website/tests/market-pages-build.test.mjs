@@ -15,6 +15,7 @@ import ledgerJson from "../src/data/publish-ledger.json" with { type: "json" };
 import { formatIsoDate } from "../src/config/copy.ts";
 import { PRE_IPO_DOCS, PRE_IPO_TERMS } from "../src/config/deployers.ts";
 import { MARKET_REGISTRY } from "../src/config/market-registry.ts";
+import { buildMarketCatalog } from "../src/lib/markets/catalog.ts";
 import { FIXTURE_COINS, FIXTURE_DEX, FIXTURE_PRE_IPO_TERMS, FIXTURE_SNAPSHOT_DEX } from "../src/lib/markets/fixtures.ts";
 import { testCatalogInput } from "./market-qa-files.mjs";
 import { parseLedger } from "../src/lib/publication/ledger.ts";
@@ -601,3 +602,90 @@ function listFiles(directory) {
 		return entry.isDirectory() ? listFiles(path) : [path];
 	});
 }
+
+// The integration branch's first rework (review of 2026-11-29, int-d.md important 1, 2, 4, 5; int-c.md important 5),
+// on the built fixture pages: the Q&A's value tokens render as their values, and a market-qa file out of place, for
+// an unregistered market or with other anchors than the current English revision fails the build, naming the file.
+
+test("the Q&A's value tokens render as their registered values, isolated, and nothing of the token is left", () => {
+	const jaMain = findAll(page(pathOf(FIXTURE_COINS.stock, "/ja")), byName("main"))[0];
+	const qa = findAll(jaMain, (element) => element.attrs.id === "qa-fixture-what-is")[0];
+	// The reviewer's answer, in D's Japanese fixture file: 基礎手数料は {{value:fee.taker.base}} です。
+	assert.match(normalizedText(qa), /基礎手数料は 0\.045% です。$/);
+	assert.deepEqual(ltrTexts(qa), ["0.045%"]);
+	assert.doesNotMatch(read(pathOf(FIXTURE_COINS.stock, "/ja")), /\{\{value:/);
+	// The value counts in the page's fingerprint: the plan's factsHash is the catalog's, which hashes it.
+	const catalog = buildMarketCatalog(testCatalogInput(true));
+	const withoutToken = buildMarketCatalog({
+		...testCatalogInput(true),
+		qaFiles: undefined,
+		qa: (coin, locale) => {
+			const file = testCatalogInput(true).qa(coin, locale);
+			return file && coin === FIXTURE_COINS.stock && locale === "ja" ? { ...file, items: file.items.map((item) => ({ ...item, a: item.a.replace(/ 基礎手数料は .*$/, "") })) } : file;
+		},
+	});
+	assert.notEqual(catalog.factsHash(FIXTURE_COINS.stock, "ja"), withoutToken.factsHash(FIXTURE_COINS.stock, "ja"));
+});
+
+/** A build of a changed copy of the fixture content (WEBSITE_FIXTURE_CONTENT), expected to fail: its status and output. */
+function brokenBuild(name, change) {
+	const content = mkdtempSync(join(tmpdir(), `market-qa-${name}-`));
+	const out = mkdtempSync(join(WEBSITE_ROOT, ".astro", `market-qa-${name}-`));
+	const cache = mkdtempSync(join(tmpdir(), `market-qa-${name}-cache-`));
+	try {
+		cpSync(join(WEBSITE_ROOT, "tests/fixtures/content"), content, { recursive: true });
+		change(join(content, "market-qa"));
+		const script = `const { build } = await import("astro"); await build({ root: ${JSON.stringify(WEBSITE_ROOT)}, outDir: ${JSON.stringify(out)}, cacheDir: ${JSON.stringify(cache)}, logLevel: "error" }); process.exit(0);`;
+		const clean = { ...process.env };
+		for (const variable of ["WEBSITE_FIXTURES", "WEBSITE_PREFLIGHT", "WEBSITE_PUBLICATION_MODE", "WEBSITE_RELEASE_DIR", "NODE_TEST_CONTEXT"]) delete clean[variable];
+		const result = spawnSync(process.execPath, ["--input-type=module", "-e", script], {
+			cwd: WEBSITE_ROOT,
+			env: { ...clean, ASTRO_TELEMETRY_DISABLED: "1", WEBSITE_RELEASE_DIR: join(cache, "release"), WEBSITE_FIXTURES: "1", WEBSITE_FIXTURE_CONTENT: content },
+			encoding: "utf8",
+		});
+		return { status: result.status, output: `${result.stdout}\n${result.stderr}` };
+	} finally {
+		for (const directory of [content, out, cache]) rmSync(directory, { recursive: true, force: true });
+	}
+}
+
+const editQa = (path, edit) => writeFileSync(path, `${JSON.stringify(edit(JSON.parse(readFileSync(path, "utf8"))), null, "\t")}\n`);
+
+test("a market-qa file in another market's directory, or for a market the registry does not list, fails the build", () => {
+	const result = brokenBuild("place", (root) => {
+		// The reviewer's inputs: the English file under not-<market>/en.json, and one named de.json with locale en.
+		mkdirSync(join(root, "not-stocka"));
+		writeFileSync(join(root, "not-stocka/en.json"), readFileSync(join(root, "fixturedex-stocka/en.json")));
+		rmSync(join(root, "fixturedex-stocka/en.json"));
+		mkdirSync(join(root, "fixturedex-index"));
+		writeFileSync(join(root, "fixturedex-index/de.json"), JSON.stringify({ market: "fixturedex:INDEX", locale: "en", revision: 1, rules: [], claims: [], items: [{ group: "index.what", anchor: "qa-index", q: "What?", a: "An index." }] }));
+		// ATOM: in the snapshot, not in the registry.
+		mkdirSync(join(root, "atom"));
+		writeFileSync(join(root, "atom/en.json"), JSON.stringify({ market: "ATOM", locale: "en", revision: 1, rules: [], claims: [], items: [{ group: "atom.what", anchor: "qa-what-atom", q: "What is ATOM?", a: "A market." }] }));
+	});
+	assert.notEqual(result.status, 0, "the build succeeded");
+	assert.match(result.output, /market-qa\/not-stocka\/en\.json: the Q&A of fixturedex:STOCKA belongs in market-qa\/fixturedex-stocka\/, not market-qa\/not-stocka\//);
+	assert.match(result.output, /market-qa\/fixturedex-index\/de\.json: a en file is named en\.json, not de\.json/);
+	assert.match(result.output, /market-qa\/atom\/en\.json: market ATOM is not in the market registry/);
+});
+
+test("a translation of the current English Q&A with other anchors fails the build", () => {
+	const result = brokenBuild("anchors", (root) => {
+		// The reviewer's input: English revision 1, Japanese translatedFrom 1, the anchor changed.
+		editQa(join(root, "fixturedex-stocka/ja.json"), (data) => ({ ...data, items: data.items.map((item) => ({ ...item, anchor: "qa-review-different" })) }));
+	});
+	assert.notEqual(result.status, 0, "the build succeeded");
+	assert.match(result.output, /market-qa\/fixturedex-stocka\/ja\.json: anchors \[qa-review-different\] differ from the English Q&A's \[qa-fixture-what-is\]/);
+});
+
+test("R4 and R5 on the built stock page: a header's 24/7 claim, every minute of every day, and leverage:25X. in the fees", () => {
+	const path = pathOf(FIXTURE_COINS.stock);
+	const fees = '<h2 id="fees-title"';
+	// The reviewer's input: a header of its own inside <main>, the closed-market note left in how-it-works.
+	const main = read(path).match(/<main\b[^>]*>/)[0];
+	assert.match(closedPricingProblems(mutate(path, main, `${main}<header><p>Trade 24/7</p></header>`), options()).join("\n"), /R4: the block header/);
+	assert.match(closedPricingProblems(mutate(path, fees, `<p>Trade every minute of every day.</p>${fees}`), options()).join("\n"), /R4: the block fees/);
+	// And on xyz:SKHX's kind of fee section: a code-shaped multiple that is no contract.
+	assert.match(leverageProblems(mutate(path, fees, `<p>leverage:25X.</p>${fees}`), options()).join("\n"), /R5: "25X"/);
+	assert.deepEqual(leverageProblems(page(path), options()), []);
+});

@@ -31,6 +31,8 @@ export const PLAN_ROUTE = "/publication-plan.json";
 export const MANIFEST_ROUTE = "/publication-manifest.json";
 /** Rest route of the fixture pages, injected only while the fixture switch is on. */
 export const FIXTURE_ROUTE = "/[...fixture]";
+/** What a fixture build writes next to the two release manifests: `{ pages: [{ key, locale, path, provider }] }`. */
+export const FIXTURE_INVENTORY_FILE = "fixture-pages.json";
 
 /**
  * True while scripts/publication-plan.mjs builds: build steps do not run for a throwaway output. The same test as
@@ -95,6 +97,15 @@ export async function finishBuild(distDir, { directory = BUILD_STEPS_DIR, env = 
 	const published = publishedManifest(data, { distDir, siteUrl, commit: currentCommit(WEBSITE_ROOT), builtAt: buildTime(now) });
 	writeReleaseFile(join(releaseDir, "published.json"), published, distDir);
 	// Last: every file is on disk now, the sitemaps and the build steps' files included.
+	// A fixture build also writes every fixture provider's pages (manifest.ts `fixtures`), for the tests that hold an
+	// ordinary build's manifests to them by the providers' flag, not by the word "fixture" in a key or a path.
+	const fixturePages = data.fixtures ?? [];
+	if (fixturesEnabled(env)) writeReleaseFile(join(releaseDir, FIXTURE_INVENTORY_FILE), { pages: fixturePages }, distDir);
+	else {
+		if (fixturePages.length > 0) throw new Error(`publication: ${fixturePages.length} fixture page(s) in a build without the fixture switch`);
+		// An earlier fixture build's inventory in the same release directory is not this build's.
+		rmSync(join(releaseDir, FIXTURE_INVENTORY_FILE), { force: true });
+	}
 	const objects = objectManifest(distDir);
 	writeReleaseFile(join(releaseDir, "objects.json"), objects, distDir);
 	logger?.info(`${published.pages.length} indexable page(s) in published.json, ${objects.objects.length} file(s) in objects.json`);

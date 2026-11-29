@@ -4,7 +4,7 @@
 // checked by the collection's own schema. tests/market-qa-wiring.test.mjs shows the build renders these files.
 
 import { existsSync, readdirSync, readFileSync } from "node:fs";
-import { dirname, join, resolve } from "node:path";
+import { dirname, join, relative, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 import { contentBases } from "../src/lib/learn/files.ts";
 import { marketQaSchema } from "../src/lib/learn/schema.ts";
@@ -25,13 +25,17 @@ function jsonFiles(directory) {
 /** The market-qa files of a build with the fixture switch at `fixtures`, parsed by the collection's schema. */
 export function marketQaFilesOnDisk(fixtures, { websiteRoot = WEBSITE_ROOT, env = {} } = {}) {
 	const switches = fixtures ? { ...env, WEBSITE_FIXTURES: "1" } : { ...env, WEBSITE_FIXTURES: undefined };
-	return contentBases("market-qa", switches)
-		.flatMap((base) => jsonFiles(resolve(websiteRoot, base)).sort())
-		.map((file) => {
-			const parsed = marketQaSchema.safeParse(JSON.parse(readFileSync(file, "utf8")));
-			if (!parsed.success) throw new Error(`${file}: ${parsed.error.message}`);
-			return parsed.data;
-		});
+	return contentBases("market-qa", switches).flatMap((base) =>
+		jsonFiles(resolve(websiteRoot, base))
+			.sort()
+			.map((file) => {
+				const parsed = marketQaSchema.safeParse(JSON.parse(readFileSync(file, "utf8")));
+				if (!parsed.success) throw new Error(`${file}: ${parsed.error.message}`);
+				// The collection's id and path (src/lib/learn/files.ts idWithoutExtension), as site-qa.ts passes them.
+				const id = relative(resolve(websiteRoot, base), file).split(sep).join("/").replace(/\.json$/, "");
+				return { ...parsed.data, source: { id, filePath: relative(websiteRoot, file).split(sep).join("/") } };
+			}),
+	);
 }
 
 /** siteCatalogInput() over the market-qa files on disk, as the build of that switch value reads them. */

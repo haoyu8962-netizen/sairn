@@ -7,7 +7,7 @@ import { TERMS_RESTRICTED_PATH } from "@/config/copy";
 import { DEFAULT_LOCALE, localeOfPath, type LocaleCode } from "@/i18n/locales";
 import { commonText, splitAround } from "@/i18n/common";
 import { getPublication } from "@/lib/publication/site";
-import { directoryLinks, homePage, pageAtPath } from "@/lib/publication/navigation";
+import { directoryLinks, homePage, pageAtPath, withoutReplacedAnchors } from "@/lib/publication/navigation";
 
 interface Props {
 	livePause?: boolean;
@@ -34,13 +34,19 @@ const [builtBefore, builtAfter] = splitAround(text("footer.built", { date: "{dat
 // The legal pages exist in English only, so their links lead there and the footer says that English prevails.
 const directories = directoryLinks(publication, locale);
 const localHome = homePage(publication, locale);
+// Once /markets/ exists it takes the place of the "Markets" anchor, by the header's rule (withoutReplacedAnchors).
 const product = english
 	? [
-			{ label: "Markets", href: "/#markets", icon: "terminal" },
-			{ label: "Features", href: "/#features", icon: "sparkle" },
-			{ label: "Fees", href: "/#fees", icon: "article" },
-			{ label: "Security", href: "/#security", icon: "scale" },
-			{ label: "FAQ", href: "/#faq", icon: "question" },
+			...withoutReplacedAnchors(
+				[
+					{ label: "Markets", href: "/#markets", icon: "terminal" },
+					{ label: "Features", href: "/#features", icon: "sparkle" },
+					{ label: "Fees", href: "/#fees", icon: "article" },
+					{ label: "Security", href: "/#security", icon: "scale" },
+					{ label: "FAQ", href: "/#faq", icon: "question" },
+				],
+				directories,
+			),
 			...directories.map((link) => ({ label: text(link.label), href: link.href, icon: "article" })),
 		]
 	: [

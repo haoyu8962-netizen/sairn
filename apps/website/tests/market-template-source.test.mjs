@@ -59,6 +59,7 @@ export const STRUCTURAL_NUMBERS = [
 		pattern: /\bindex\s*(?:[<>]=?|[!=]==?)\s*(?<n>0)(?![\w$.])/g,
 	},
 	{ use: "the last position of a list the view passes (length - 1)", pattern: /\.length\s*-\s*(?<n>1)(?![\w$.])/g },
+	{ use: "the last item of a list the view passes, counted from its end (.at(-1))", pattern: /\.at\(\s*-\s*(?<n>1)\s*\)/g },
 	{ use: "an emptiness test of a list the view passes (length > 0, length === 0)", pattern: /\.length\s*(?:>|[!=]==?)\s*(?<n>0)(?![\w$.])/g },
 	{
 		use: "the bounds of a slice of a list the view passes: how many rows a block shows, not a count it states",
@@ -154,8 +155,22 @@ export function numberLiterals(source) {
 	return [...code.matchAll(NUMBER_LITERAL)].filter((match) => !allowed.has(match.index)).map((match) => match[0]);
 }
 
+/**
+ * A string literal's value as JavaScript reads it: `\u0039`, `\u{39}`, `\x39` and the one-character escapes decoded,
+ * so "\u0039\u0039\u0039" is the 999 it shows (review of the integration branch, 2026-11-29, R10).
+ */
+export function decodeEscapes(body) {
+	const single = { n: "\n", r: "\r", t: "\t", b: "\b", f: "\f", v: "\v", 0: "\0" };
+	return body.replace(/\\(?:u\{([0-9a-fA-F]+)\}|u([0-9a-fA-F]{4})|x([0-9a-fA-F]{2})|\r?\n|(.))/gs, (_, braced, unicode, hex, other) => {
+		const code = braced ?? unicode ?? hex;
+		if (code !== undefined) return String.fromCodePoint(Number.parseInt(code, 16));
+		if (other === undefined) return ""; // a line continuation
+		return single[other] ?? other;
+	});
+}
+
 function stringLiterals(source) {
-	return [...source.matchAll(/"(?:[^"\\\n]|\\.)*"|'(?:[^'\\\n]|\\.)*'|`(?:[^`\\]|\\.)*`/g)].map((match) => match[0].slice(1, -1));
+	return [...source.matchAll(/"(?:[^"\\\n]|\\.)*"|'(?:[^'\\\n]|\\.)*'|`(?:[^`\\]|\\.)*`/g)].map((match) => decodeEscapes(match[0].slice(1, -1)));
 }
 
 /**
@@ -238,6 +253,10 @@ test("every number literal of the code fails, in any form and in a string; only 
 		["{'1,000'}", "1,000"],
 		["{`0.5`}", "0.5"],
 		['{view.count ?? "42"}', "42"],
+		// Review of the integration branch, 2026-11-29: an escaped number passed; the escapes are decoded first.
+		['{"\\u0039\\u0039\\u0039"}', "999"],
+		["{'\\x39\\x39'}", "99"],
+		['{"\\u{39}"}', "9"],
 	]) {
 		assert.match(mutate(directory, "</main>", `<p>${expression}</p></main>`), new RegExp(`writes the number ${number.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}`), expression);
 	}
@@ -249,6 +268,9 @@ test("every number literal of the code fails, in any form and in a string; only 
 		"<p>{view.sections.length > 0 && view.title}</p>",
 		"<p>{view.sections.length === 0 && view.title}</p>",
 		"<p>{view.sections.at(view.sections.length - 1)?.title}</p>",
+		// Review of the integration branch, 2026-11-29: the last item counted from the end failed as the number 1.
+		"<p>{view.sections.at(-1)?.title}</p>",
+		"<p>{view.sections.at( - 1 )?.title}</p>",
 	]) {
 		assert.equal(mutate(directory, "</main>", `${structural}</main>`), "", structural);
 	}
@@ -258,6 +280,11 @@ test("every number literal of the code fails, in any form and in a string; only 
 	// Outside the listed uses a structural-looking number still fails: an aria-level of 7, a slice bound written in a string.
 	assert.match(mutate(directory, "</main>", '<p role="heading" aria-level={7}>{view.title}</p></main>'), /writes the number 7/);
 	assert.match(mutate(directory, "</main>", '<p>{view.sections.slice("3").length}</p></main>'), /writes the number 3/);
+	// Only -1: another position from the end is a number the template chose.
+	assert.match(mutate(directory, "</main>", "<p>{view.sections.at(-2)?.title}</p></main>"), /writes the number 2/);
+	// The escapes decode as JavaScript reads them; a string without escapes is unchanged.
+	assert.equal(decodeEscapes("\\u0039\\x39\\u{39}\\n\\'a"), "999\n'a");
+	assert.equal(decodeEscapes("plain py-2"), "plain py-2");
 });
 
 test("every market route passes pageType=\"markets\" to the header", () => {

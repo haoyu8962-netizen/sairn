@@ -10,14 +10,12 @@ import ButtonLink from "@/components/ButtonLink.astro";
 import { commonText } from "@/i18n/common";
 import { getLocale, type LocaleCode } from "@/i18n/locales";
 import { getPublication } from "@/lib/publication/site";
-import { directoryLinks } from "@/lib/publication/navigation";
+import { directoryLinks, languageHomeRoutes } from "@/lib/publication/navigation";
 import { terminalUrl } from "@/lib/terminal-links";
 
 export async function getStaticPaths() {
 	const publication = await getPublication();
-	return publication
-		.generatedPages()
-		.filter((page) => page.key === "home" && page.type === "derived")
+	return languageHomeRoutes(publication)
 		.map((page) => ({ params: { locale: getLocale(page.locale).segment as string }, props: { locale: page.locale } }));
 }
 

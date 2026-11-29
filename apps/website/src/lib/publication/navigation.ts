@@ -23,8 +23,11 @@ export const NAV_DIRECTORIES: readonly { key: string; label: string }[] = [
  */
 export const B_FIXTURE_PROVIDERS: readonly string[] = ["fixtures", "fixtures-site"];
 
+/** The provider of the language homes (providers/home.ts); the route src/pages/[locale]/index.astro renders its pages only. */
+export const LANGUAGE_HOME_PROVIDER = "language-home";
+
 /** Every provider of work package B: its acceptance build runs these alone (WEBSITE_FIXTURE_PROVIDERS, source.ts). */
-export const B_PROVIDERS: readonly string[] = ["existing", "language-home", ...B_FIXTURE_PROVIDERS];
+export const B_PROVIDERS: readonly string[] = ["existing", LANGUAGE_HOME_PROVIDER, ...B_FIXTURE_PROVIDERS];
 
 export interface DirectoryLink {
 	key: string;
@@ -37,6 +40,21 @@ export function directoryLinks(publication: Publication, locale: LocaleCode): Di
 	return NAV_DIRECTORIES.flatMap(({ key, label }) => {
 		const page = publication.get(key, locale);
 		return page?.generated && page.type === "derived" ? [{ key, label, href: page.path }] : [];
+	});
+}
+
+/** The English home page's anchors a generated directory takes the place of: `/#markets` once `/markets/` exists. */
+export const REPLACED_HOME_ANCHORS: Readonly<Record<string, string>> = { "/#markets": "markets" };
+
+/**
+ * `anchors` without those a generated directory of `directories` replaces (REPLACED_HOME_ANCHORS): the one rule the
+ * header and the footer share, so neither shows "Markets" twice (review of the integration branch, 2026-11-29: the
+ * English footer listed /#markets and /markets/, both labelled Markets).
+ */
+export function withoutReplacedAnchors<Anchor extends { href: string }>(anchors: readonly Anchor[], directories: readonly DirectoryLink[]): Anchor[] {
+	return anchors.filter((anchor) => {
+		const key = REPLACED_HOME_ANCHORS[anchor.href];
+		return key === undefined || !directories.some((link) => link.key === key);
 	});
 }
 
@@ -68,6 +86,17 @@ export function languageLinks(publication: Publication, current: { key?: string;
 		const home = homePage(publication, code);
 		return home ? [{ locale: code, href: home.path, kind: "home" as const }] : [];
 	});
+}
+
+/**
+ * The pages the route src/pages/[locale]/index.astro renders: the generated `home` pages of the language-home
+ * provider. By provider, as every other route (types.ts ResolvedPage.provider): a `home` another provider declares is
+ * not this route's (review of the integration branch, 2026-11-29: the route checked only key and type).
+ */
+export function languageHomeRoutes(publication: Publication): ResolvedPage[] {
+	return publication
+		.generatedPages()
+		.filter((page) => page.provider === LANGUAGE_HOME_PROVIDER && page.key === "home" && page.type === "derived");
 }
 
 /** Every generated language home, in locale-table order (the 404 page links to them). English is not one. */

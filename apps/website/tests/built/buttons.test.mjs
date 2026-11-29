@@ -6,6 +6,7 @@ import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import test from "node:test";
 import { fileURLToPath } from "node:url";
+import { directoryLinkProblem } from "./button-rules.mjs";
 import { byName, closest, findAll, hasAttr, normalizedText, parseHtml } from "./html.mjs";
 
 const DIST = resolve(dirname(fileURLToPath(import.meta.url)), "../../dist");
@@ -18,6 +19,7 @@ const TERMINAL_LINK = (element) => element.name === "a" && /[?&]utm_source=websi
 // Terminal links that are not buttons: the ticker's market cards and two text links inside running copy.
 const TEXT_LINK_SLOTS = new Set(["markets_preipo", "fees_funding"]);
 const CARD = (element) => "data-live-card" in element.attrs || "data-live-mirror" in element.attrs;
+
 const classesOf = (element) => (element.attrs.class ?? "").split(/\s+/).filter(Boolean);
 // Visual utilities a button must not carry: the unlayered .btn rules own colour, shape, size and type.
 const VISUAL_UTILITY = /^(?:[a-z0-9@:[\]-]*:)?(?:bg-|text-(?!left|right|center)|rounded|border|shadow|px-|py-|pl-|pr-|h-\d|min-h-|gap-|font-|press$|inline-flex$|items-|tracking-)/;
@@ -35,10 +37,15 @@ test("every call to action into the terminal is a shared pill with an arrow chip
 	for (const file of MARKETING_PAGES) {
 		for (const link of findAll(page(file), TERMINAL_LINK)) {
 			const slot = new URL(link.attrs.href).searchParams.get("utm_content");
+			const where = `${file}: ${slot}`;
+			if ("data-directory-link" in link.attrs) {
+				const problem = directoryLinkProblem(link);
+				assert.equal(problem, null, `${where} ${problem}`);
+				continue;
+			}
 			if (CARD(link) || TEXT_LINK_SLOTS.has(slot)) continue;
 			checked += 1;
 			const classes = classesOf(link);
-			const where = `${file}: ${slot}`;
 			assert.ok(classes.includes("btn"), `${where} is not a .btn`);
 			assert.ok(classes.includes("btn-primary") || classes.includes("btn-secondary"), `${where} has no variant`);
 			assert.equal(classes.includes("btn-plain"), false, `${where} has no arrow chip`);

@@ -13,11 +13,13 @@ import { PLAN_RULES } from "./english.mjs";
 
 // R4: a claim of trading at any hour, in English and in the forms the other locales would use (D's reviews of
 // 2026-11-29: "24 hours a day, seven days a week" and "round-the-clock" passed the first version, "Trade all day, every
-// day" the second). A block that makes it must carry the closed-market pricing note.
+// day" the second, "Trade every minute of every day" the integration branch). The block that makes it, and no other,
+// must carry the closed-market pricing note (tests/markets-html-rules.mjs closedPricingProblems). The list is not
+// exhaustive: a wording it does not know passes, and the pre-publication review of two models is the backstop.
 export const AROUND_THE_CLOCK = new RegExp(
 	[
 		String.raw`\ball\s+day[\s,;-]+(?:and\s+)?every\s+day\b`,
-		String.raw`\bevery\s+(?:hour|day)\s+of\s+(?:the|every)\s+(?:day|week|year)\b`,
+		String.raw`\bevery\s+(?:minute|hour|day)\s+of\s+(?:the|every)\s+(?:hour|day|week|year)\b`,
 		String.raw`\bday\s+(?:and|or)\s+night\b`,
 		String.raw`\b(?:24|twenty-four)\s+hours?[\s,;-]+(?:7|seven)\s+days\b`,
 		String.raw`\b24\s?[/×x*-]\s?7\b`,
@@ -75,11 +77,19 @@ export function leverageText(node) {
 }
 
 /**
- * `text` with every contract code (xyz:NIFTY, io:OAI; the checker's CONTRACT_CODE_PATTERN) blanked: a code is a name,
- * and the language lists' multiple patterns would otherwise read "NIFTY 50 xyz:NIFTY" as the multiple "50 x".
+ * `text` with the contract codes blanked (a code is a name, and the language lists' multiple patterns would otherwise
+ * read "NIFTY 50 xyz:NIFTY" as the multiple "50 x"), but only real ones: a code of the snapshot (`coins`), or a code
+ * written with a known deployer's prefix (`dexes`, `<dex>:<CODE>`, which a market that has left the snapshot or a new
+ * one keeps). Anything else of the code's shape stays: "leverage:25X." is no contract (review of the integration
+ * branch, 2026-11-29: blanking every match of CONTRACT_CODE_PATTERN hid it, which D's own check had reported as
+ * "25X"). Without `known` nothing is blanked.
  */
-export function withoutContractCodes(text) {
-	return text.replace(new RegExp(CONTRACT_CODE_PATTERN.source, "gu"), " ");
+export function withoutContractCodes(text, { coins = [], dexes = [] } = {}) {
+	const listed = new Set(coins);
+	const prefixes = new Set(dexes.filter((dex) => dex !== ""));
+	return text.replace(new RegExp(CONTRACT_CODE_PATTERN.source, "gu"), (code) =>
+		listed.has(code) || prefixes.has(code.slice(0, code.indexOf(":"))) ? " " : code,
+	);
 }
 
 /**

@@ -1,5 +1,5 @@
 {
-	"market": "fixture:CALPHA",
+	"market": "fixturedex:PENDING",
 	"locale": "en",
 	"revision": 1,
 	"rules": [],

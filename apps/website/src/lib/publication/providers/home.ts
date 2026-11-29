@@ -3,12 +3,13 @@
 // page, not a translation of the English home.
 
 import { DEFAULT_LOCALE, LOCALE_CODES } from "../../../i18n/locales.ts";
+import { LANGUAGE_HOME_PROVIDER } from "../navigation.ts";
 import type { PageProvider } from "../types.ts";
 
 const CHILD_TYPES: readonly string[] = ["learn", "glossary", "market"];
 
 export const provider: PageProvider = {
-	id: "language-home",
+	id: LANGUAGE_HOME_PROVIDER,
 	derived: () => [
 		{
 			key: "home",

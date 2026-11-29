@@ -39,11 +39,15 @@ test("every page declares its language and direction; English pages are lang en,
 	checkCanonical(SITE);
 });
 
-test("the sitemaps come from the registry: the index and one fixed-name file per language, nothing numbered", () => {
+test("the sitemaps come from the registry: the index and one fixed-name file per language; the old sitemap-0.xml serves the index", () => {
 	checkSitemaps(SITE);
-	assert.equal(SITE.files.includes("sitemap-0.xml"), false, "the @astrojs/sitemap file is gone");
+	// Review of the integration branch, 2026-11-29: the old @astrojs/sitemap address stays reachable, as the index.
+	assert.ok(SITE.files.includes("sitemap-0.xml"), "the old sitemap address still answers");
+	assert.match(readFileSync(resolve(DIST, "sitemap-0.xml"), "utf8"), /<sitemapindex xmlns="http:\/\/www\.sitemaps\.org\/schemas\/sitemap\/0\.9">/);
 	assert.ok(SITE.files.includes("sitemap-index.xml"));
-	for (const file of SITE.files.filter((name) => /^sitemap/.test(name))) assert.match(file, /^sitemap-(?:index|[a-z-]+)\.xml$/);
+	for (const file of SITE.files.filter((name) => /^sitemap/.test(name))) assert.match(file, /^sitemap-(?:index|0|[a-z-]+)\.xml$/);
+	// Not listed in the index: the index names the locale files only.
+	assert.doesNotMatch(readFileSync(resolve(DIST, "sitemap-index.xml"), "utf8"), /sitemap-0\.xml/);
 });
 
 test("published.json and objects.json match dist/; the object manifest lists the sitemaps", () => {

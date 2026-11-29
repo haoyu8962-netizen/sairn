@@ -6,7 +6,7 @@
 // Importing this module runs the snapshot checks of structure.ts (a featured market delisted or recategorized fails).
 
 import { getHip3DeployerDocumentationUrl } from "../../../../terminal/src/config/hip3-deployers.ts";
-import { PRE_IPO_DOCS, PRE_IPO_TERMS } from "../../config/deployers.ts";
+import { DEPLOYER_NAMES, PRE_IPO_DOCS, PRE_IPO_TERMS } from "../../config/deployers.ts";
 import { FEATURED_MARKETS } from "../../config/featured-markets.ts";
 import { MARKET_BATCHES } from "../../config/market-batches.ts";
 import { MARKET_MIGRATIONS } from "../../config/market-migrations.ts";
@@ -47,6 +47,10 @@ export function siteCatalogInput(fixtures: boolean, qaFiles: readonly MarketQaFi
 		batches: MARKET_BATCHES,
 		migrations: MARKET_MIGRATIONS,
 		qa,
+		qaFiles,
+		// C's value source (src/lib/learn/collections.ts VALUE_SOURCE): the committed snapshot, also in a fixture build.
+		values: { snapshot: MARKET_STRUCTURE },
+		deployerNames: DEPLOYER_NAMES,
 		docsUrlFor: getHip3DeployerDocumentationUrl,
 		knownPreIpoCoins: KNOWN_PRE_IPO,
 		preIpoTerms: PRE_IPO_TERMS,
@@ -66,6 +70,7 @@ export function siteCatalogInput(fixtures: boolean, qaFiles: readonly MarketQaFi
 		...base,
 		snapshot,
 		registry: [...MARKET_REGISTRY, ...FIXTURE_REGISTRY],
+		fixtureCoins: FIXTURE_REGISTRY.map((entry) => entry.coin),
 		batches: [...MARKET_BATCHES, ...FIXTURE_BATCHES],
 		migrations: [...MARKET_MIGRATIONS, ...FIXTURE_MIGRATIONS],
 		preIpoTerms: [...PRE_IPO_TERMS, ...FIXTURE_PRE_IPO_TERMS],

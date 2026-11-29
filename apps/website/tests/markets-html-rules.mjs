@@ -21,6 +21,9 @@ import { readFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { BRAND_NAME } from "../src/config/brand.ts";
+import { DEPLOYER_NAMES } from "../src/config/deployers.ts";
+import { MARKET_MIGRATIONS } from "../src/config/market-migrations.ts";
+import snapshotJson from "../src/data/market-structure.json" with { type: "json" };
 import { getLocale } from "../src/i18n/locales.ts";
 import { loadLocaleLists } from "../scripts/content-rules/locale-lists.mjs";
 import { AROUND_THE_CLOCK, leverageText, marketLeveragePatterns, withoutContractCodes } from "../scripts/content-rules/market-pages.mjs";
@@ -182,9 +185,10 @@ function factsOf(dex, deployer, category) {
  * What the checks need to know about each listed market, from the snapshot: its dex, its deployer's full name (null
  * on the main dex) and whether it is a company contract (stocks, preipo) or a Pre-IPO one. The old contract of a
  * migration that has left the snapshot is added with the category the migration records and its dex's deployer
- * (`listed: false`), so the notice's statements can be checked.
+ * (`listed: false`), so the notice's statements can be checked; a deployer that has left the snapshot too is named by
+ * the static deployer table (`deployerNames`, src/config/deployers.ts DEPLOYER_NAMES), as the notice names it.
  */
-export function marketFacts(snapshotDexes, migrations = []) {
+export function marketFacts(snapshotDexes, migrations = [], deployerNames = DEPLOYER_NAMES) {
 	const markets = new Map();
 	for (const dex of snapshotDexes) {
 		for (const market of dex.markets) markets.set(market.coin, factsOf(dex.dex, dex.fullName, market.category));
@@ -192,10 +196,23 @@ export function marketFacts(snapshotDexes, migrations = []) {
 	for (const migration of migrations) {
 		if (markets.has(migration.from)) continue;
 		const dex = migration.from.includes(":") ? migration.from.slice(0, migration.from.indexOf(":")) : "";
-		const deployer = snapshotDexes.find((entry) => entry.dex === dex)?.fullName ?? null;
+		const deployer = snapshotDexes.find((entry) => entry.dex === dex)?.fullName ?? deployerNames[dex] ?? null;
 		markets.set(migration.from, { ...factsOf(dex, deployer, migration.fromCategory ?? null), listed: false });
 	}
 	return markets;
+}
+
+/** The committed snapshot's and migrations' facts: what the R5 check knows when a caller passes no `markets`. */
+const COMMITTED_MARKETS = marketFacts(snapshotJson.dexes, MARKET_MIGRATIONS);
+
+/**
+ * The contract codes R5 may blank on a page: every coin `markets` knows, and every code with the prefix of a deployer
+ * it knows or the static deployer table names (market-pages.mjs withoutContractCodes).
+ */
+export function knownContractCodes(markets = COMMITTED_MARKETS) {
+	const dexes = new Set(Object.keys(DEPLOYER_NAMES));
+	for (const market of markets.values()) if (market.dex) dexes.add(market.dex);
+	return { coins: [...markets.keys()], dexes: [...dexes] };
 }
 
 const TERMINAL_LINK = (element) => element.name === "a" && /[?&]utm_source=website(?:&|$)/.test(element.attrs.href ?? "");
@@ -318,7 +335,7 @@ export function deployerProblems(document, { locale, markets, migrations = [] })
 		for (const { coin, block, where } of noticeContracts(body, migrations, problems)) {
 			const market = markets.get(coin);
 			if (!market) problems.push(`R1: ${coin} of the migration notice is neither listed nor a migration's old contract`);
-			else if (market.dex && !market.deployer) problems.push(`R1: the dex of ${coin} is not in the snapshot`);
+			else if (market.dex && !market.deployer) problems.push(`R1: the dex of ${coin} is neither in the snapshot nor in the static deployer table`);
 			else if (market.deployer) needs(block, market.deployer, notReviewedTail, where);
 		}
 	}
@@ -372,17 +389,38 @@ export function sharesProblems(document, { locale, markets, name, migrations = [
 	return problems;
 }
 
-/** R4: a block whose text claims 24/7 trading carries the closed-market pricing note, however the claim is marked up. */
+/** The blocks R4 reads apart: a claim and the closed-market note must be in the same one. */
+const R4_BLOCKS = new Set(["main", "section", "header", "footer", "article", "aside", "nav", "table", "dialog", "details"]);
+const isR4Block = (element) => R4_BLOCKS.has(element.name) || hasAttr("data-market-row")(element);
+
+/** A block's own text: what is in it but in none of the blocks inside it (each of those leaves a space). */
+function ownText(block) {
+	const parts = [];
+	const visit = (node) => {
+		if (node.type === "text") parts.push(node.value);
+		else if (node.type === "element" && node !== block && isR4Block(node)) parts.push(" ");
+		else if (node.type === "element" && !["script", "style", "template"].includes(node.name)) for (const child of node.children ?? []) visit(child);
+	};
+	visit(block);
+	return parts.join("").replace(/\s+/g, " ").trim();
+}
+
+/**
+ * R4: the block whose own text claims 24/7 trading carries the closed-market pricing note in its own text, however
+ * the claim is marked up inside it. A note in another block does not count, an enclosing <main> or a sibling section
+ * included (review of the integration branch, 2026-11-29: a <header> in <main> reading "Trade 24/7" passed because
+ * <main>'s whole text had the note of how-it-works). Blocks: R4_BLOCKS and the market rows.
+ */
 export function closedPricingProblems(document, { locale }) {
 	const body = main(document);
 	if (!body) return [];
 	const sentences = sentencesFor(locale);
 	if (!sentences) return [missingSentencesProblem(locale)];
 	const { closedPricing } = sentences;
-	const blocks = [body, ...findAll(body, (element) => element.name === "section")];
+	const blocks = [body, ...findAll(body, (element) => element !== body && isR4Block(element))];
 	return blocks
 		.filter((block) => {
-			const text = normalizedText(block);
+			const text = ownText(block);
 			return AROUND_THE_CLOCK.test(text) && !text.includes(closedPricing);
 		})
 		.map((block) => `R4: the block ${block.attrs.id ?? block.name} claims 24/7 trading without the closed-market pricing note`);
@@ -395,10 +433,11 @@ const LOCALE_LISTS = loadLocaleLists();
  * language's list; the patterns and the fee-factor exemption are work package F's module
  * (scripts/content-rules/market-pages.mjs), so the rule exists once.
  */
-export function leverageProblems(document, { locale = "en" } = {}) {
+export function leverageProblems(document, { locale = "en", markets = COMMITTED_MARKETS } = {}) {
 	const body = main(document);
 	if (!body) return [];
-	const text = withoutContractCodes(leverageText(body)).replace(/\s+/g, " ");
+	// Only codes of the snapshot, or with a known deployer's prefix, are names (market-pages.mjs withoutContractCodes).
+	const text = withoutContractCodes(leverageText(body), knownContractCodes(markets)).replace(/\s+/g, " ");
 	const problems = [];
 	for (const pattern of marketLeveragePatterns(locale, LOCALE_LISTS)) {
 		const match = new RegExp(pattern.source, pattern.flags.replace("g", "")).exec(text);

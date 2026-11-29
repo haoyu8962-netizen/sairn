@@ -8,12 +8,17 @@ import { isFixtureFile } from "../learn/files.ts";
 import { buildMarketCatalog, type MarketCatalog, type MarketQaFile } from "./catalog.ts";
 import { siteCatalogInput } from "./site-catalog.ts";
 
-let entries: Promise<{ filePath?: string; data: MarketQaFile }[]> | undefined;
+let entries: Promise<{ id: string; filePath?: string; data: MarketQaFile }[]> | undefined;
 
-/** The market-qa files of this build; fixture files only when `fixtures` (the loader reads them only then too). */
+/**
+ * The market-qa files of this build; fixture files only when `fixtures` (the loader reads them only then too). Each
+ * keeps its collection id and path (`source`), which buildMarketCatalog checks against its market and locale.
+ */
 export async function marketQaFiles(fixtures: boolean): Promise<MarketQaFile[]> {
-	entries ??= getCollection("market-qa") as unknown as Promise<{ filePath?: string; data: MarketQaFile }[]>;
-	return (await entries).filter((entry) => fixtures || !isFixtureFile(entry.filePath)).map((entry) => entry.data);
+	entries ??= getCollection("market-qa") as unknown as Promise<{ id: string; filePath?: string; data: MarketQaFile }[]>;
+	return (await entries)
+		.filter((entry) => fixtures || !isFixtureFile(entry.filePath))
+		.map((entry) => ({ ...entry.data, source: { id: entry.id, filePath: entry.filePath ?? `market-qa/${entry.id}.json` } }));
 }
 
 const catalogs = new Map<boolean, Promise<MarketCatalog>>();

@@ -74,3 +74,31 @@ test("--fixtures and WEBSITE_FIXTURES=1 give B's fixture plan the registry compu
 		assert.deepEqual(bFixtureEntries(runPlan(args, env)), expected, args.join(" ") || "WEBSITE_FIXTURES=1");
 	}
 });
+
+test("two plans run at once, an ordinary one and a --fixtures one, each with its own --out, both succeed independently", async () => {
+	// Review of the integration branch, 2026-11-29: the --fixtures plan failed with chunks missing under the shared
+	// .astro/.prerender/ while an ordinary plan ran; each run now builds in a directory of its own with its own cache.
+	const { spawn } = await import("node:child_process");
+	const directory = mkdtempSync(join(tmpdir(), "plan-concurrent-"));
+	const start = (args, out) =>
+		new Promise((done) => {
+			const child = spawn(process.execPath, [SCRIPT, "--out", out, ...args], { cwd: WEBSITE_ROOT, env: environment() });
+			let output = "";
+			child.stdout.on("data", (chunk) => (output += chunk));
+			child.stderr.on("data", (chunk) => (output += chunk));
+			child.on("close", (status) => done({ status, output }));
+		});
+	try {
+		const ordinaryOut = join(directory, "ordinary.json");
+		const fixturesOut = join(directory, "fixtures.json");
+		const [ordinary, fixtures] = await Promise.all([start([], ordinaryOut), start(["--fixtures"], fixturesOut)]);
+		assert.equal(ordinary.status, 0, ordinary.output);
+		assert.equal(fixtures.status, 0, fixtures.output);
+		const plain = JSON.parse(readFileSync(ordinaryOut, "utf8"));
+		const fixture = JSON.parse(readFileSync(fixturesOut, "utf8"));
+		assert.deepEqual(fixtureEntries(plain), []);
+		assert.ok(fixtureEntries(fixture).length > 0);
+	} finally {
+		rmSync(directory, { recursive: true, force: true });
+	}
+});

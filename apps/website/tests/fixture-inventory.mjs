@@ -39,3 +39,23 @@ export async function bFixtureIds(mode = "plan") {
 export function fixturePlanEntries(plan, ids) {
 	return plan.pages.filter((entry) => ids.has(`${entry.key} ${entry.locale}`));
 }
+
+/**
+ * The entries of an ordinary build's published.json (pages, excluded, notices) that belong to a fixture provider:
+ * whose key and locale, or whose URL path at or under a page's path, is one of `inventory`, the pages every provider
+ * with `fixture: true` reports or declares (`{ key, locale, path, provider }`, the fixture build's fixture-pages.json,
+ * integrations/publication.mjs). Told by the providers' flag, never by the word "fixture" in a key or a path, which a
+ * real article may carry (review of the integration branch, 2026-11-29, B important 1 and the partly closed item 4).
+ */
+export function fixtureEntriesIn(published, inventory) {
+	const ids = new Set(inventory.map((page) => `${page.key} ${page.locale}`));
+	const paths = [...new Set(inventory.map((page) => page.path))];
+	const fixturePathOf = (path) => paths.find((fixture) => path === fixture || (fixture.endsWith("/") && fixture !== "/" && path.startsWith(fixture)));
+	return [...published.pages, ...published.excluded, ...published.notices].flatMap((entry) => {
+		const path = entry.url ? new URL(entry.url).pathname : null;
+		const reasons = [];
+		if (ids.has(`${entry.key} ${entry.locale}`)) reasons.push("a fixture provider's page");
+		if (path && fixturePathOf(path)) reasons.push(`at the fixture path ${fixturePathOf(path)}`);
+		return reasons.length > 0 ? [`${entry.key} ${entry.locale}: ${reasons.join(", ")}`] : [];
+	});
+}
