@@ -58,15 +58,24 @@ test("the header has the logo lockup, the five anchors and Open terminal, with n
 	const logo = findAll(header, (element) => element.name === "img" && element.attrs["data-brand-logo"] === "lockup")[0];
 	assert.ok(logo && Number(logo.attrs.height) >= 24, "horizontal logo at least 24px");
 	const anchors = findAll(header, (element) => element.name === "a" && (element.attrs.href ?? "").startsWith("/#"));
+	// Once the market directory /markets/ is built (work package D), it takes the place of the "Markets" anchor
+	// (src/components/Nav.astro), so the header never shows "Markets" twice; the other four anchors stay.
+	const directory = FILES.includes("markets/index.html");
 	assert.deepEqual(
 		anchors.map((anchor) => [normalizedText(anchor), anchor.attrs.href]),
 		[
-			["Markets", "/#markets"],
+			...(directory ? [] : [["Markets", "/#markets"]]),
 			["Features", "/#features"],
 			["Fees", "/#fees"],
 			["Security", "/#security"],
 			["FAQ", "/#faq"],
 		],
+	);
+	const directoryLinks = findAll(header, (element) => element.name === "a" && element.attrs.href === "/markets/");
+	assert.deepEqual(
+		directoryLinks.map((link) => normalizedText(link)),
+		directory ? ["Markets"] : [],
+		"the header links /markets/ as Markets exactly when the directory is built",
 	);
 	const cta = findAll(header, TERMINAL_LINK);
 	assert.equal(cta.length, 1);
