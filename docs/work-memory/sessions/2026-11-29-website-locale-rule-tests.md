@@ -6,30 +6,102 @@
   "title": "官网工作包 F：内容检查器、共用的英文规则、各语言清单的加载与变异框架、按语言的产物测试、阿拉伯语混排测试",
   "kind": "task",
   "status": "recorded",
-  "topics": ["jurisdiction-marketing", "i18n-runtime"],
-  "summary": "工作包 F（第二波）：把 copy-contract 的英文规则原样挪到 scripts/content-rules/english.mjs 并逐条比对挪动前的版本；新增内容检查器 node apps/website/scripts/check-content.mjs（契约第 9 节的接口、退出码、rulesVersion，风险级别、结构、取数标记、写死数字、合约代码、功能词、译文对照、文字与语言、残留英文）和三份标准输出夹具；各语言禁用写法清单的加载器、格式校验、逐条正反例测试和变异框架（正式清单由 Codex 起草，本轮只有测试夹具里的最小 ja、zh-Hans 清单）；对 dist 每个页面成立的受限地区说明（§2.2 锚点）和风险句测试；只在 WEBSITE_FIXTURES=1 的一次性构建里生成的阿拉伯语混排浏览器测试，对照的一半去掉隔离组件后 7 条断言失败。本机 test、build、test:dist、test:brand 全部通过，没有跳过。第 1 轮返工（33ecc3a3）按 Codex 对 53a62b6b..3610b35b 的只读评审改了检查器、页面规则和九份清单，12 条里 11 条改、1 条（D 的复制清单）归 D。第 2 轮返工（dbaf033c，最后一轮）按 Codex 对 53a62b6b..a82dcae4 的复审改了数字检查（读可见文字、连字符、只认市场参数语境）、--against 带出英文稿的全部问题、引用式链接和问答题目的对照、CommonMark 代码块边界、页面规则的可见性和链接读法、拉丁字母词典的残留英文、和 B、C 的合并接缝；「HIP-3 市场不支持全仓」九语报 R5 交负责人。没有推送、开 PR 或合并。",
+  "topics": [
+    "jurisdiction-marketing",
+    "i18n-runtime"
+  ],
+  "summary": "工作包 F（第二波）：把 copy-contract 的英文规则原样挪到 scripts/content-rules/english.mjs 并逐条比对挪动前的版本；新增内容检查器 node apps/website/scripts/check-content.mjs（契约第 9 节的接口、退出码、rulesVersion，风险级别、结构、取数标记、写死数字、合约代码、功能词、译文对照、文字与语言、残留英文）和三份标准输出夹具；各语言禁用写法清单的加载器、格式校验、逐条正反例测试和变异框架（正式清单由 Codex 起草，本轮只有测试夹具里的最小 ja、zh-Hans 清单）；对 dist 每个页面成立的受限地区说明（§2.2 锚点）和风险句测试；只在 WEBSITE_FIXTURES=1 的一次性构建里生成的阿拉伯语混排浏览器测试，对照的一半去掉隔离组件后 7 条断言失败。本机 test、build、test:dist、test:brand 全部通过，没有跳过。第 1 轮返工（33ecc3a3）按 Codex 对 53a62b6b..3610b35b 的只读评审改了检查器、页面规则和九份清单，12 条里 11 条改、1 条（D 的复制清单）归 D。第 2 轮返工（dbaf033c，最后一轮）按 Codex 对 53a62b6b..a82dcae4 的复审改了数字检查（读可见文字、连字符、只认市场参数语境）、--against 带出英文稿的全部问题、引用式链接和问答题目的对照、CommonMark 代码块边界、页面规则的可见性和链接读法、拉丁字母词典的残留英文、和 B、C 的合并接缝；「HIP-3 市场不支持全仓」九语报 R5 交负责人。没有推送、开 PR 或合并。 第三轮（22ff0e52，负责人批准）按工作包文档的「检查渲染后的结果」重做核心：正文用 Astro 自带的 @astrojs/markdown-satteri 渲染、jsdom 解析，按浏览器的读法取可见文字，删掉自己解析 Markdown 的代码；写死的费率、金额、时长、张数、日期默认报，只放行取数标记、有效期表 numbers 和十种语言的良性写法名单；数字按各语言规则读成规范形式再比；西语、法语、德语加本语言虚词检查；产物测试按 published.json 和注册接口的现有页面表认页面类型。",
   "thread": null,
   "baseCommit": "53a62b6b",
-  "commits": ["900df1c1", "b07889b1", "3b299fff", "d1b9dff6", "3610b35b", "33ecc3a3", "dbaf033c"],
+  "commits": [
+    "900df1c1",
+    "b07889b1",
+    "3b299fff",
+    "d1b9dff6",
+    "3610b35b",
+    "33ecc3a3",
+    "dbaf033c",
+    "22ff0e52"
+  ],
   "sources": [
-    { "path": "apps/website/scripts/check-content.mjs" },
-    { "path": "apps/website/scripts/content-rules/README.md" },
-    { "path": "apps/website/scripts/content-rules/english.mjs" },
-    { "path": "apps/website/scripts/content-rules/checker.mjs" },
-    { "path": "apps/website/scripts/content-rules/locale-lists.mjs" },
-    { "path": "apps/website/scripts/content-rules/locales/README.md" },
-    { "path": "apps/website/tests/content-rules-move.test.mjs" },
-    { "path": "apps/website/tests/check-content.test.mjs" },
-    { "path": "apps/website/tests/locale-rule-lists.test.mjs" },
-    { "path": "apps/website/tests/built/locale-page-rules.test.mjs" },
-    { "path": "apps/website/tests/built/bidi-ar.test.mjs" },
-    { "path": "apps/website/tests/fixtures/check-content/README.md" },
-    { "path": "apps/website/tests/built/page-rules.mjs" },
-    { "path": "apps/website/tests/locale-page-checks.test.mjs" },
-    { "path": "apps/website/tests/built/bidi-rules.mjs" },
-    { "path": "apps/website/tests/bidi-rules.test.mjs" },
-    { "path": "apps/website/tests/fixtures/content-rules/locale-list-snapshot.json" },
-    { "path": "apps/website/tests/fixtures/content-rules/review-cases.json" }
+    {
+      "path": "apps/website/scripts/check-content.mjs"
+    },
+    {
+      "path": "apps/website/scripts/content-rules/README.md"
+    },
+    {
+      "path": "apps/website/scripts/content-rules/english.mjs"
+    },
+    {
+      "path": "apps/website/scripts/content-rules/checker.mjs"
+    },
+    {
+      "path": "apps/website/scripts/content-rules/locale-lists.mjs"
+    },
+    {
+      "path": "apps/website/scripts/content-rules/locales/README.md"
+    },
+    {
+      "path": "apps/website/tests/content-rules-move.test.mjs"
+    },
+    {
+      "path": "apps/website/tests/check-content.test.mjs"
+    },
+    {
+      "path": "apps/website/tests/locale-rule-lists.test.mjs"
+    },
+    {
+      "path": "apps/website/tests/built/locale-page-rules.test.mjs"
+    },
+    {
+      "path": "apps/website/tests/built/bidi-ar.test.mjs"
+    },
+    {
+      "path": "apps/website/tests/fixtures/check-content/README.md"
+    },
+    {
+      "path": "apps/website/tests/built/page-rules.mjs"
+    },
+    {
+      "path": "apps/website/tests/locale-page-checks.test.mjs"
+    },
+    {
+      "path": "apps/website/tests/built/bidi-rules.mjs"
+    },
+    {
+      "path": "apps/website/tests/bidi-rules.test.mjs"
+    },
+    {
+      "path": "apps/website/tests/fixtures/content-rules/locale-list-snapshot.json"
+    },
+    {
+      "path": "apps/website/tests/fixtures/content-rules/review-cases.json"
+    },
+    {
+      "path": "apps/website/scripts/content-rules/render.mjs"
+    },
+    {
+      "path": "apps/website/scripts/content-rules/document.mjs"
+    },
+    {
+      "path": "apps/website/scripts/content-rules/visible.mjs"
+    },
+    {
+      "path": "apps/website/scripts/content-rules/numbers.mjs"
+    },
+    {
+      "path": "apps/website/tests/built/page-types.mjs"
+    },
+    {
+      "path": "apps/website/tests/check-content-render.test.mjs"
+    },
+    {
+      "path": "apps/website/tests/check-content-rendered.test.mjs"
+    },
+    {
+      "path": "apps/website/tests/locale-page-rendered.test.mjs"
+    }
   ],
   "supersedes": []
 }
@@ -166,3 +238,53 @@ Codex 对固定范围 `53a62b6b..a82dcae4`（重点 `3610b35b..a82dcae4`）做�
 
 - 市场参数的语境只看本句和所在小节的标题。把语境放在上一句、小节标题又不讲参数的写法（「Funding is paid between traders. It happens after 8 hours.」）查不出来；反过来，讲参数的小节里的阅读时长会报。写进了 README，交给 G 的误伤清单也改了。
 - 合并接缝 9 的 65 页夹具构建、C 的登记模块和 D 的市场页标记只在各自分支的源码上核对过，集成分支上要再跑一次 `test:dist`。
+
+## 第三轮：检查渲染后的结果（2026-11-29）
+
+负责人 2026-11-29 批准的第三轮，按工作包文档新加的「2026-11-29 改法：检查渲染后的结果」重做检查器的核心，处理第 2 轮最后一次 Codex 复审（`53a62b6b..e42a00ff`）。基线 `53a62b6b`，上一轮的头 `e42a00ff`，代码在 ``22ff0e52``。
+
+做了什么：
+
+- **先渲染，再检查**（`scripts/content-rules/render.mjs`）：正文交给 Astro 7.4.2 自带的 `@astrojs/markdown-satteri`（`createSatteriMarkdownProcessor`，经 `astro` 的 `package.json` 用 `createRequire` 解析，不写 `.pnpm` 路径、不加依赖），开关取 `astro.config.mjs` 的 `markdown` 一段，传法和 Astro 内容层相同；设了别的处理器时拒绝。HTML 用 jsdom（官网已有的开发依赖）解析。`checkFiles()` 因此变成异步，命令行接口、JSON 和退出码不变。
+- **按浏览器的读法取文字**（`document.mjs`、`visible.mjs`）：代码、注释、`hidden`、`aria-hidden`、`sr-only`、行内 `display:none`、`opacity:0`、继承的 `visibility:hidden`（子元素可改回）、关闭的 `<details>`（`<summary>` 除外）和 `<dialog>` 不算正文；块级元素之间是句子边界；字符引用由解析器解码；标题末尾的 `{#id}` 照 C 的约定当锚点。结构、链接（`a[href]`、`img[src]`，按浏览器的网址解析）、取数标记、合约代码、禁用写法、功能词、数字、译文对照都在这份 DOM 上做。`classifyBlocks`、`markdownPlain`、`linkTargets` 等自己解析 Markdown 的代码删掉了，只留 front matter 的解析。`visible.mjs` 同时是构建产物测试（`page-rules.mjs`）的可见性定义。行号靠把文本节点按字母数字在源文里往后找，只用于报告。
+- **写死的数字默认拒绝**（`numbers.mjs`）：费率、金额、时长、张数、日期（新加）一律报，只放行取数标记、有效期表 `numbers` 在锚定小节的数字、和十种语言各两三条写明理由的良性写法（阅读时长、文章自己的内容计数、简繁中文的视频时长），计入 `rulesVersion`。删掉了 `MARKET_CONTEXT`。数字按各语言的小数点和千分位读成规范形式再比。
+- **残留英文**：西语、法语、德语每句六个词以上必须有一个本语言虚词（`NATIVE_FUNCTION_WORDS`）；`EXEMPT_TERMS` 挪到 `writing.mjs`，全大写的词（BTC）不计入。
+- **产物检查按注册接口认页面类型**（`tests/built/page-types.mjs`）：读 `.release/published.json` 的 `pages`、`notices`，再读注册接口的现有页面表；两边都没列的页面失败。D 的标记只用来找区块，另加一条交叉检查。原先「`markets/` 下每页都要带标记」那条按路径的断言换成这两条。
+- `CHECKER_LOGIC_VERSION` 改为 4；`rulesVersion` 另含良性写法、本语言虚词、五类数字写法和渲染器的版本。README 和夹具 README 已更新。
+
+逐条：
+
+1. **阻断 1，成立**：默认拒绝之后，语境在前一句、在上一个列表项、在相邻表格单元格、法语前一句，以及「最小下单量为 10 张」（`张` 加进张数单位）、`2027-03-31`（日期）、`0.045&percnt;`（解析器解码）都报 `numbers`。
+2. **阻断 2，成立**：`1.234`（英）和 `1,234`（日）读成 1.234 和 1234，报差异；德语 `1,000` 是 1，和英文 `1,000` 不同。
+3. **阻断 3，成立**：列表里未闭合的围栏随列表项结束，后面的 `No KYC` 是正文，报 R12（Astro 的渲染结果决定）。
+4. **重要 1，成立**：契约允许暂留的旧译文（`translatedFrom` 小于当前版本、不小于 `criticalChangedInRevision`）找不到有效期表点名的锚点时不报 `facts`；这条事实的数字放行在译文里「当前英文稿已没有的小节」（带 `--against`），没有 `--against` 时放行在「表没点名的小节」，导语不放行。`translatedFrom` 小于 `criticalChangedInRevision` 的照报。这个读法是自己定的，写进了待决问题。
+5. **重要 2，成立**：`- ` 后的围栏是代码；列表项里的 `#`、`##` 标题报 `structure`；`<h1\n id="bad">` 报原始 HTML 的 `<h1>`。
+6. **重要 3，成立**：行内代码、链接地址、属性值不是正文；两个 `<p>` 是两句，阅读时长在良性名单里，不报。
+7. **重要 4，成立**：跨行的链接定义由渲染器解析，不再报未定义。
+8. **重要 5，成立**：`opacity:0`（含 `0%`、`!important`）和继承的 `visibility:hidden` 的风险句不算看得见；「Perpetual trading involves significant financial risks.」在 es、fr、de 的词典和稿件里都报残留英文；带 HIP-3、BTC、Hyperliquid 的三条本地化句子通过。
+9. **次要，成立**：畸形锚点 `/terms/#%E0%A4%A` 报 R7 的错锚点，不抛异常。
+10. **上一轮表里的部分关**：第 4 条剩下的一半（整句英文）同第 8 条；第 5 条同第 5 条；第 6 条部分成立——阅读时长挪进资金费小节现在不报（良性名单不看位置），`Read an update every 2 minutes.` 照报，「HIP-3 市场不支持全仓」仍交负责人；第 11 条里编码的取数标记同下面的接缝，C 的 schema 留给集成。
+11. **合并接缝**：B 的已关，不用改；C 的编码标记成立，F 现在照 C 的构建检查比「源文原样写出的标记」和「渲染结果里的标记」，用字符引用、反斜杠转义写的，或写进注释、链接地址的都报 `values`；C 的 `factsSchema` 不认 `numbers` 留给集成；D 的标记错用成立，页面类型改从发布清单读，换了标记的单市场页照样按页级组查，报缺少页级组。
+
+修正前会失败的证据：把 `e42a00ff` 的 `apps/website`、`brand/` 和根 `package.json` 用 `git archive` 放进会话临时目录（`node_modules` 用符号链接），换上本轮的三个新测试文件跑：`check-content-rendered.test.mjs` 18 条里 12 条失败，通过的 6 条是上一轮已关、本轮补测试的（拆开的数字、字符引用拆不开禁用写法、锚定小节的 `numbers`、合约代码和超范围字符引用、R14 转发、问答链接）；`check-content-render.test.mjs` 和 `locale-page-rendered.test.mjs` 因为新模块不存在，整个文件失败；把后者去掉页面类型的两条、只留页面规则的 4 条再跑，3 条失败（opacity、畸形锚点、整句英文），嵌套 `<details>` 那条上一轮已关。上一轮已有的 240 条单元测试全部保留并通过：两个测试文件因为 `checkFiles()` 变成异步，统一加了 `await`，断言没改，只有一条：`decimal-moved` 的信息从 `"10|5"` 改成规范形式 `"10.5"`（数字改按规范形式比，报出的结论不变）。
+
+验证（工作树，2026-11-29，Node 24.15.0）：
+
+- `pnpm --filter @sairn/website test`：tests 267，pass 267，fail 0，skipped 0。
+- `pnpm --filter @sairn/website build`：成功，7 个页面。
+- `pnpm --filter @sairn/website test:dist`：tests 106，pass 106，fail 0，skipped 0（新加两条：每个页面都有注册接口给的类型；带 D 页级标记的页面在注册接口里是页级市场页）。
+- `pnpm test:brand`：Brand check passed；终端 vitest 8 个文件 64 条通过；网站 tests 267 通过；brand-cross-app tests 7 通过，均无跳过。这一轮 G-06 和 `status-motion-surface-contract` 没有偶发失败。
+- 检查器命令：三份标准输出夹具照旧逐字相同；`normal/ja.md`、`normal/zh-hans.md` 对照 `normal/en.md` 退出 0；`--against=` 退出 2；B 第二步的 common、C 的 learn、D 的 markets 共 27 份非英语词典以 `--type ui` 跑过，没有问题。现在的 `rulesVersion` 以 `e6967fa8e828` 开头。
+- `pnpm memory:test`：tests 12，pass 12。`pnpm memory:check`：失败，退出码 1，还是上一轮记下的那个原因（这个工作树没有被忽略的 `apps/terminal/public/charting_library/charting_library.js`，别的记录引用了它），和本记录无关；本记录单独用 `parseRecord()` 解析并逐个核对 `sources` 的路径，通过。
+
+留给集成分支的：
+
+- 「检查器渲染出的 HTML 和官网构建出的正文一致」：本工作树只测了「检查器的渲染结果和直接调用 Astro 处理器的结果一致」（`check-content-render.test.mjs`，夹具稿和评审的输入）；合并 C 之后，用 C 的夹具稿构建，把检查器的 HTML 过一遍 C 的 `transformHtml()` 再和 `dist/` 里文章正文比。
+- C 的 `factsSchema` 要认每条事实的 `numbers`（契约 4.4）。
+- 合并 B 第二步之后 `published.json` 才存在，页面类型从它读；B 的夹具提供者如果把 `markets/fixture-*` 登记成 `market` 类型，夹具构建上的 R6 会按页级组查它，B 的占位模板要有 `<main data-cta-group>` 和风险句，或者集成时说定夹具页的 R6 怎么查。
+- 「看得见的文字」一个定义：C 的 `markdown.ts` 的 `visibleText()` 不去掉 `hidden` 等元素，和 `visible.mjs` 不是一份。
+- D 的问答按纯文本印（`MarketQa.astro`），检查器也按纯文本读；改成 Markdown 时检查器要跟着改。
+
+待负责人决定：上一轮的「HIP-3 市场不支持全仓」、首页 pre-IPO 按钮在组外，仍待定；另外：读者看不见的文字不算正文（按协调会话的定义），各语言清单因此不读藏起来的文字（英文规则在 `copy-contract.test.mjs` 按原始字节还有一道），稿件里出现藏起来的内容本身要不要报。
+
+限制：日期默认报，讲历史日期的句子（「HIP-3 于 2025 年 10 月 13 日上线」）也要换写法或用取数标记，已写进 README 的误伤清单；西语、法语、德语里六个词以上、没有一个虚词的名词串会误报；样式表和 `font-size:0` 一类的藏法认不出来；行号是按文字在源文里找的，找不到时取上一个节点的行。
