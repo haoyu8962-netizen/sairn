@@ -7,7 +7,7 @@
   "kind": "task",
   "status": "recorded",
   "topics": ["brand-identity", "docs-governance"],
-  "summary": "只读视觉审计之后做的第一批低风险修复，基于 main 9d99f568，没有推送。删掉头部 2% 透明度的写死阴影；限制区横幅改用新的配对令牌 text-on-restricted 和 min-h-12.5；两份样式表删掉没用的 grey-solid 原始色；ADR 0028 里五个查不到的提交哈希改成当前仓库的对应提交。二维码扫描框的遮罩阴影没改。契约测试、typecheck、biome lint、brand:check 都通过；无头 Chromium 被沙箱拦了，改用应用内浏览器在 1440px 深色和浅色交易页核对了计算样式和对比度。",
+  "summary": "只读视觉审计之后做的第一批低风险修复，基于 main 9d99f568，与第二批一起经 PR #46 并入 main（合并提交 278261c9）。删掉头部 2% 透明度的写死阴影；限制区横幅改用新的配对令牌 text-on-restricted 和 min-h-12.5；两份样式表删掉没用的 grey-solid 原始色；ADR 0028 里五个查不到的提交哈希在文末按 legacy-commits.txt 换算（正文保留原哈希，见更正）。二维码扫描框的遮罩阴影没改。契约测试、typecheck、biome lint、brand:check 都通过；无头 Chromium 被沙箱拦了，改用应用内浏览器在 1440px 深色和浅色交易页核对了计算样式和对比度。",
   "thread": null,
   "baseCommit": "9d99f568",
   "commits": [],
@@ -58,3 +58,8 @@
 - ADR 0028 的哈希更正有两处错误，做法也不对。仓库有迁移表 `docs/work-memory/legacy-commits.txt`，按它 `8274cc3d → 93fb6702`、`7a511af3 → ae6c888e`；本记录上文按主题推断的 `7f1ee958`、`c04b055d` 是错的。`docs/work-memory/README.md` 要求旧记录里的提交号不改写，所以 ADR 0028 正文已经恢复原哈希，只在文末用表格换算，表格取迁移表的值。另外三项（`cf9479d0`、`a19e7cd3`、`3ced842e`）与迁移表一致。这是第二批之后 Codex 对抗审查发现的，修正记录在[第二批记录](2026-11-29-terminal-visual-audit-batch-2.md)的「对抗审查」一节。
 - 补记：第一批提交前跑过 `pnpm memory:check`（通过）和 `pnpm memory:test`（12 项通过），上文漏写了。
 - 两个提交标题超过了 `.claude/rules/git.md` 规定的 72 字符（`0c9a6321` 74 字符，第二批的 `9b429749` 也是）。commitlint 没有拦截；分支没推送，但改写会让后续记录里的提交号失效，所以没有改写。
+
+## 收尾（2026-11-29 补记）
+
+- 本批两个提交（`0c9a6321`、`3dc21782`）和第二批一起，经 [PR #46](https://github.com/haoyu8962-netizen/sairn/pull/46) 用普通合并提交并入 `main`，合并提交是 `278261c9`。合并前 CI 八项全部通过。合并的经过见[第二批记录](2026-11-29-terminal-visual-audit-batch-2.md)的「收尾」。
+- 没有发布：线上仍是 `cloudfront-2026-11-15-p42`。
