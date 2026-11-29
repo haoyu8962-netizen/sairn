@@ -241,7 +241,7 @@
     {
       "id": "es-r5-02",
       "rule": "R5",
-      "pattern": "(?<![\\p{L}\\p{M}])(?:apalancamiento(?:\\s+(?:de|de hasta|m[aá]ximo de)|\\s*:)?\\s*\\p{Nd}+(?:[.,]\\p{Nd}+)?\\s*(?:[×xｘXＸ]|veces)|\\p{Nd}+(?:[.,]\\p{Nd}+)?\\s*(?:[×xｘXＸ]|veces)\\s+de\\s+apalancamiento|hasta\\s+\\p{Nd}+(?:[.,]\\p{Nd}+)?\\s*[×xｘXＸ])(?![\\p{L}\\p{M}])|(?<!\\p{Nd})(?:[1１١۱]\\s*[-‐‑–—~〜～至到]\\s*[5５٥۵][0０٠۰](?:\\s*[×xｘXＸ])?|[5５٥۵][0０٠۰]\\s*[×xｘXＸ])(?!\\p{Nd})|(?<!\\p{L})\\p{Nd}+(?:[.,]\\p{Nd}+)?\\s*[×x]\\s+(?:de\\s+)?m[aá]ximo(?!\\p{L})",
+      "pattern": "(?<![\\p{L}\\p{M}])(?:apalancamiento(?:\\s+(?:de|de hasta|m[aá]ximo de)|\\s*:)?\\s*\\p{Nd}+(?:[.,]\\p{Nd}+)?\\s*(?:[×xｘXＸ]|veces)|\\p{Nd}+(?:[.,]\\p{Nd}+)?\\s*(?:[×xｘXＸ]|veces)\\s+de\\s+apalancamiento|hasta\\s+\\p{Nd}+(?:[.,]\\p{Nd}+)?\\s*[×xｘXＸ])(?![\\p{L}\\p{M}])|(?<!\\p{Nd})(?:[1１١۱]\\s*[-‐‑–—~〜～至到]\\s*[5５٥۵][0０٠۰](?:\\s*[×xｘXＸ])?|[5５٥۵][0０٠۰]\\s*[×xｘXＸ])(?![\\p{Script=Latin}\\p{Nd}])|(?<!\\p{L})\\p{Nd}+(?:[.,]\\p{Nd}+)?\\s*[×x]\\s+(?:de\\s+)?m[aá]ximo(?!\\p{L})",
       "flags": "iu",
       "positive": [
         "Opera con apalancamiento de hasta 20 veces.",

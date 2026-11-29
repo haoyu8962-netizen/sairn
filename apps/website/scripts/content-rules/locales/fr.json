@@ -240,7 +240,7 @@
     {
       "id": "fr-r5-02",
       "rule": "R5",
-      "pattern": "(?<![\\p{L}\\p{M}])(?:(?:effet\\s+de\\s+)?levier\\s*(?:de\\s+|jusqu['’][àa]\\s+|:\\s*)?\\p{Nd}+(?:[.,]\\p{Nd}+)?\\s*(?:[×xｘXＸ]|fois)|\\p{Nd}+(?:[.,]\\p{Nd}+)?\\s*(?:[×xｘXＸ]|fois)\\s+(?:d['’]effet de levier|de levier)|jusqu['’][àa]\\s+\\p{Nd}+(?:[.,]\\p{Nd}+)?\\s*[×xｘXＸ])(?![\\p{L}\\p{M}])|(?<!\\p{Nd})(?:[1１١۱]\\s*[-‐‑–—~〜～至到]\\s*[5５٥۵][0０٠۰](?:\\s*[×xｘXＸ])?|[5５٥۵][0０٠۰]\\s*[×xｘXＸ])(?!\\p{Nd})|(?<!\\p{L})\\p{Nd}+(?:[.,]\\p{Nd}+)?\\s*[×x]\\s*(?:max(?:imum)?)(?!\\p{L})",
+      "pattern": "(?<![\\p{L}\\p{M}])(?:(?:effet\\s+de\\s+)?levier\\s*(?:de\\s+|jusqu['’][àa]\\s+|:\\s*)?\\p{Nd}+(?:[.,]\\p{Nd}+)?\\s*(?:[×xｘXＸ]|fois)|\\p{Nd}+(?:[.,]\\p{Nd}+)?\\s*(?:[×xｘXＸ]|fois)\\s+(?:d['’]effet de levier|de levier)|jusqu['’][àa]\\s+\\p{Nd}+(?:[.,]\\p{Nd}+)?\\s*[×xｘXＸ])(?![\\p{L}\\p{M}])|(?<!\\p{Nd})(?:[1１١۱]\\s*[-‐‑–—~〜～至到]\\s*[5５٥۵][0０٠۰](?:\\s*[×xｘXＸ])?|[5５٥۵][0０٠۰]\\s*[×xｘXＸ])(?![\\p{Script=Latin}\\p{Nd}])|(?<!\\p{L})\\p{Nd}+(?:[.,]\\p{Nd}+)?\\s*[×x]\\s*(?:max(?:imum)?)(?!\\p{L})",
       "flags": "iu",
       "positive": [
         "Utilisez un effet de levier de 20 fois.",

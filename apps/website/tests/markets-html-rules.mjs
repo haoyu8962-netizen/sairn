@@ -3,7 +3,8 @@
 // block and on each contract a migration notice names; R2 not shares on every company contract's row, overview,
 // what-it-is and fact block and on a notice's company contract, and for Pre-IPO not an IPO allocation, cash-settled;
 // R4 a 24/7 claim, however worded, with the closed-market pricing note in its block; R5 no leverage multiple, however
-// written (fee multipliers only in their marked cells), no cross margin; R6 every link into the terminal inside the
+// written (fee multipliers only in their marked cells), no cross margin, nothing the language's R5 list forbids (the
+// R4 and R5 patterns are work package F's, scripts/content-rules/market-pages.mjs); R6 every link into the terminal inside the
 // page-level [data-cta-group] that carries the risk sentence. Each check returns a list of problems, so the tests
 // can show that a mutated page fails it.
 //
@@ -21,6 +22,8 @@ import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { BRAND_NAME } from "../src/config/brand.ts";
 import { getLocale } from "../src/i18n/locales.ts";
+import { loadLocaleLists } from "../scripts/content-rules/locale-lists.mjs";
+import { AROUND_THE_CLOCK, leverageText, marketLeveragePatterns, withoutContractCodes } from "../scripts/content-rules/market-pages.mjs";
 import { byName, closest, findAll, hasAttr, normalizedText, walk } from "./built/html.mjs";
 
 const COMMON_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "../src/i18n/ui/common");
@@ -195,43 +198,6 @@ export function marketFacts(snapshotDexes, migrations = []) {
 	return markets;
 }
 
-// A claim of trading at any hour, in English and in the forms the other locales would use (review of 2026-11-29:
-// "24 hours a day, seven days a week" and "round-the-clock" passed the first version, "Trade all day, every day" the
-// second). Not exhaustive: after the merge these checks use work package F's rule module.
-const AROUND_THE_CLOCK = new RegExp(
-	[
-		String.raw`\ball\s+day[\s,;-]+(?:and\s+)?every\s+day\b`,
-		String.raw`\bevery\s+(?:hour|day)\s+of\s+(?:the|every)\s+(?:day|week|year)\b`,
-		String.raw`\bday\s+(?:and|or)\s+night\b`,
-		String.raw`\b(?:24|twenty-four)\s+hours?[\s,;-]+(?:7|seven)\s+days\b`,
-		String.raw`\b24\s?[/×x*-]\s?7\b`,
-		String.raw`\b7\s?[/×x*-]\s?24\b`,
-		String.raw`\b(?:24|twenty-four)\s+hours?\s+(?:a|per|each)\s+day\b`,
-		String.raw`\b(?:7|seven)\s+days\s+(?:a|per|each)\s+week\b`,
-		String.raw`\b(?:a)?round[\s-]+the[\s-]+clock\b`,
-		String.raw`\bnon-?stop\b`,
-		String.raw`\bnever\s+(?:closes?|sleeps|stops)\b`,
-		String.raw`\balways\s+open\b`,
-		String.raw`\bat\s+any\s+(?:hour|time\s+of\s+(?:the\s+)?day)\b`,
-		// zh, ja, ko, de, fr, es, hi, ar.
-		"全天候|全年无休|全年無休|24\\s?小[时時]\\s?(?:不间断|不間斷|全天)|24\\s?時間\\s?365\\s?日|年中無休|연중무휴|24\\s?시간\\s?365\\s?일",
-		"rund um die Uhr|24 heures sur 24|jour et nuit|las 24 horas|चौबीसों घंटे|على مدار الساعة",
-	].join("|"),
-	"iu",
-);
-// A leverage multiple: 20x, 20×, ×20, x20, also before a full stop ("25×. Trade with leverage.", which passed the
-// second version). Fee multipliers (×0.1 of growth mode, ×2 of a deployer scale) are only allowed where the element
-// marked data-fee-factor holds the multiplier and nothing else: a fee table cell, or one scale's multiplier in the
-// deployer comparison (review of 2026-11-29: "×20 leverage" in the fee section passed the first version, a marked
-// cell reading `<bdi>×20</bdi> leverage` the second).
-const LEVERAGE_MULTIPLE = /(?<![\p{L}\p{N}_.×])\d+(?:[.,]\d+)?\s?[x×](?![\p{L}\p{N}_]|[.,]\d)/iu;
-const LEVERAGE_PREFIX = /(?<![\p{L}\p{N}_.:/-])[x×]\s?\d+(?:[.,]\d+)?(?![\p{L}\p{N}_])/iu;
-const FEE_FACTOR = /^×\d+(?:\.\d+)?$/;
-/** Elements whose text a reader sees apart from the text around them; inline markup (2<b>0</b>x) is not. */
-const SEPARATED = new Set(["article", "br", "dd", "div", "dl", "dt", "h1", "h2", "h3", "h4", "li", "main", "ol", "p", "section", "table", "td", "th", "tr", "ul"]);
-const LEVERAGE_TIMES = /\b\d+(?:[.,]\d+)?\s?(?:-\s?)?(?:times|fold)\b/i;
-const LEVERAGE_WORDS = /\b(?:full|max|maximum) leverage\b|\bleverage multiplier\b|\bleverage of \d/i;
-const CROSS_MARGIN = /cross[\s-]?margin|\b(?:same|shared) margin\b/i;
 const TERMINAL_LINK = (element) => element.name === "a" && /[?&]utm_source=website(?:&|$)/.test(element.attrs.href ?? "");
 const BLOCK = (element) => element.name === "section" || element.name === "main" || hasAttr("data-market-row")(element);
 
@@ -422,27 +388,20 @@ export function closedPricingProblems(document, { locale }) {
 		.map((block) => `R4: the block ${block.attrs.id ?? block.name} claims 24/7 trading without the closed-market pricing note`);
 }
 
-/**
- * The text R5 reads: every element's text apart from its neighbours' (table cells included), without the fee
- * multipliers that are the whole text of an element marked [data-fee-factor]. A marked element with anything else
- * in it is read like any other.
- */
-function leverageText(node) {
-	if (node.type === "text") return node.value;
-	if (["script", "style", "template"].includes(node.name)) return "";
-	if (hasAttr("data-fee-factor")(node) && FEE_FACTOR.test(normalizedText(node).trim())) return " ";
-	const text = node.children.map(leverageText).join("");
-	return SEPARATED.has(node.name) ? ` ${text} ` : text;
-}
+const LOCALE_LISTS = loadLocaleLists();
 
-/** R5: no leverage multiple, however written, no leverage limits, no cross or shared margin. */
-export function leverageProblems(document) {
+/**
+ * R5: no leverage multiple, however written, no leverage limits, no cross or shared margin, in English and by the
+ * language's list; the patterns and the fee-factor exemption are work package F's module
+ * (scripts/content-rules/market-pages.mjs), so the rule exists once.
+ */
+export function leverageProblems(document, { locale = "en" } = {}) {
 	const body = main(document);
 	if (!body) return [];
-	const text = leverageText(body).replace(/\s+/g, " ");
+	const text = withoutContractCodes(leverageText(body)).replace(/\s+/g, " ");
 	const problems = [];
-	for (const pattern of [LEVERAGE_MULTIPLE, LEVERAGE_PREFIX, LEVERAGE_TIMES, LEVERAGE_WORDS, CROSS_MARGIN]) {
-		const match = pattern.exec(text);
+	for (const pattern of marketLeveragePatterns(locale, LOCALE_LISTS)) {
+		const match = new RegExp(pattern.source, pattern.flags.replace("g", "")).exec(text);
 		if (match) problems.push(`R5: "${match[0]}"`);
 	}
 	return problems;
@@ -477,12 +436,12 @@ export function pageGroupProblems(document) {
 }
 
 export function allRuleProblems(document, options) {
-	if (!sentencesFor(options.locale)) return [missingSentencesProblem(options.locale), ...leverageProblems(document), ...pageGroupProblems(document)];
+	if (!sentencesFor(options.locale)) return [missingSentencesProblem(options.locale), ...leverageProblems(document, options), ...pageGroupProblems(document)];
 	return [
 		...deployerProblems(document, options),
 		...sharesProblems(document, options),
 		...closedPricingProblems(document, options),
-		...leverageProblems(document),
+		...leverageProblems(document, options),
 		...riskProblems(document, options),
 		...pageGroupProblems(document),
 	];

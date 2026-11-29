@@ -240,7 +240,7 @@
     {
       "id": "de-r5-02",
       "rule": "R5",
-      "pattern": "(?<![\\p{L}\\p{M}])(?:Hebel(?:\\s+(?:von|bis zu)|\\s*:)?\\s*\\p{Nd}+(?:[.,]\\p{Nd}+)?\\s*(?:[×xｘXＸ]|fach)|\\p{Nd}+(?:[.,]\\p{Nd}+)?(?:\\s*[×xｘXＸ]|\\s*[- ]?fach(?:e[rmns]?)?)\\s+Hebel|bis\\s+zu\\s+\\p{Nd}+(?:[.,]\\p{Nd}+)?\\s*(?:[×xｘXＸ]|[- ]?fach(?:e[rmns]?)?))(?![\\p{L}\\p{M}])|(?<!\\p{Nd})(?:[1１١۱]\\s*[-‐‑–—~〜～至到]\\s*[5５٥۵][0０٠۰](?:\\s*[×xｘXＸ])?|[5５٥۵][0０٠۰]\\s*[×xｘXＸ])(?!\\p{Nd})|(?<!\\p{L})maximal\\s+\\p{Nd}+(?:[.,]\\p{Nd}+)?\\s*(?:[×x]|-fach)(?!\\p{L})",
+      "pattern": "(?<![\\p{L}\\p{M}])(?:Hebel(?:\\s+(?:von|bis zu)|\\s*:)?\\s*\\p{Nd}+(?:[.,]\\p{Nd}+)?\\s*(?:[×xｘXＸ]|fach)|\\p{Nd}+(?:[.,]\\p{Nd}+)?(?:\\s*[×xｘXＸ]|\\s*[- ]?fach(?:e[rmns]?)?)\\s+Hebel|bis\\s+zu\\s+\\p{Nd}+(?:[.,]\\p{Nd}+)?\\s*(?:[×xｘXＸ]|[- ]?fach(?:e[rmns]?)?))(?![\\p{L}\\p{M}])|(?<!\\p{Nd})(?:[1１١۱]\\s*[-‐‑–—~〜～至到]\\s*[5５٥۵][0０٠۰](?:\\s*[×xｘXＸ])?|[5５٥۵][0０٠۰]\\s*[×xｘXＸ])(?![\\p{Script=Latin}\\p{Nd}])|(?<!\\p{L})maximal\\s+\\p{Nd}+(?:[.,]\\p{Nd}+)?\\s*(?:[×x]|-fach)(?!\\p{L})",
       "flags": "iu",
       "positive": [
         "Handle mit 20-fachem Hebel.",
