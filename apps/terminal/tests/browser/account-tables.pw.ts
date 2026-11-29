@@ -67,7 +67,6 @@ const EN_PENDING: Record<Width, readonly string[]> = {
 		"orders truncated table-scroll-container ×6",
 		"positions spilled cell-spill «Funding» ×1",
 		"positions spilled cell-spill «Market» ×1",
-		"positions spilled cell-spill «Position Value» ×5",
 		"positions spilled cell-spill «Size» ×3",
 	],
 	1100: [
@@ -80,7 +79,6 @@ const EN_PENDING: Record<Width, readonly string[]> = {
 		"orders truncated table-scroll-container ×6",
 		"positions spilled cell-spill «Funding» ×1",
 		"positions spilled cell-spill «Market» ×1",
-		"positions spilled cell-spill «Position Value» ×5",
 		"positions spilled cell-spill «Size» ×3",
 	],
 	390: [],
@@ -127,7 +125,7 @@ async function guardNetwork(page: Page, outside: string[]) {
 }
 
 /**
- * Every webfont face (Inter, IBM Plex) whose unicode range covers a character drawn in that family under
+ * Every webfont face (IBM Plex Sans) whose unicode range covers a character drawn in that family under
  * `root` must have loaded, none may have failed, and some text under `root` must use one of them. `document.fonts.status` alone reads `loaded` after a failed or
  * never-requested face.
  */

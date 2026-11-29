@@ -90,6 +90,16 @@ changes, not evidence that a build has been deployed or accepted on real devices
 
 ### Changed
 
+- The terminal uses one typeface, IBM Plex Sans, on every surface. The order book, most of the order
+  form and the other surfaces that used Inter now match the header, the account tables and the website.
+  Chinese keeps its regional system fonts; Japanese, Korean, Hindi and Arabic text on the surfaces that
+  were already in IBM Plex Sans now falls back to the system interface font instead of PingFang SC. The
+  first screen preloads and waits for one font file instead of two.
+- The chart's toolbar, menus, links, checkboxes and switches use the terminal's neutral black and white
+  instead of the blue-violet that came with the chart library. Indicator and drawing default colours and
+  the Portfolio and Vault performance lines keep their colour.
+- The dashboard pages (Portfolio, Earn, Vaults, Staking, Referrals and the others) sit on the same dark
+  background as the gaps between the trading panels instead of a dark green.
 - An active TWAP shows only Terminate, on desktop and on the phone: the disabled Pause button next to
   it is gone, because Hyperliquid has no pause for a TWAP and the official terminal shows none.
 - The Recent Trades column headings (Price, Size, Time) are no longer upper-case with wide letter

@@ -69,42 +69,37 @@ describe("startup font display contract", () => {
 		}
 	});
 
-	it("keeps the Inter and IBM Plex families that the startup gate waits for", () => {
+	it("keeps IBM Plex Sans as the one family that the startup gate waits for", () => {
 		const families = new Set(fontFaces.map((face) => readDescriptor(face, "font-family")));
-		expect(families).toEqual(new Set(['"Inter Variable"', '"IBM Plex Sans Variable"']));
+		expect(families).toEqual(new Set(['"IBM Plex Sans Variable"']));
 		for (const spec of [...STARTUP_FONT_SPECS, ...MARKET_CLOSE_FONT_SPECS]) {
 			const family = spec.slice(spec.indexOf('"'));
 			expect(families.has(family)).toBe(true);
 		}
 	});
 
-	it("declares every IBM Plex subset in Inter's order and with Inter's ranges", () => {
-		function subsetsOf(family: string) {
-			return readFontFaces(stylesCss)
-				.filter((face) => readDescriptor(face, "font-family") === family)
-				.map((face) => ({
-					subset: face.match(/\/files\/(?:inter|ibm-plex-sans)-([a-z-]+)-wght-normal\.woff2/)?.[1],
-					range: readDescriptor(face, "unicode-range")?.replace(/\s+/g, ""),
-				}));
+	it("makes IBM Plex Sans the default family and keeps font-market-close as its alias", () => {
+		const theme = stylesCss.match(/@theme\s*\{([\s\S]*?)\n\}/)?.[1] ?? "";
+		expect(theme).toMatch(/--font-sans:\s*"IBM Plex Sans Variable",/);
+		expect(theme).toMatch(/--font-market-close:\s*var\(--font-sans\);/);
+		for (const match of stylesCss.matchAll(/--font-sans:\s*([^;]+);/g)) {
+			expect(match[1].startsWith('"IBM Plex Sans Variable", "IBM Plex Sans",'), match[1]).toBe(true);
 		}
-		const plex = subsetsOf('"IBM Plex Sans Variable"');
-		const inter = subsetsOf('"Inter Variable"');
-		expect(plex.map(({ subset }) => subset)).toEqual([
-			"cyrillic-ext",
-			"cyrillic",
-			"greek",
-			"vietnamese",
-			"latin-ext",
-			"latin",
-		]);
-		expect(plex).toEqual(inter.filter(({ subset }) => plex.some((face) => face.subset === subset)));
+		expect(stylesCss).not.toMatch(/Inter Variable|fontsource-variable\/inter/);
 	});
 
-	it("preloads the latin faces the first paint depends on", () => {
-		for (const file of ["inter-latin-wght-normal.woff2", "ibm-plex-sans-latin-wght-normal.woff2"]) {
-			expect(stylesCss).toContain(`/files/${file}`);
-			expect(rootRoute).toContain(`/files/${file}?url`);
-		}
+	it("declares every IBM Plex subset in one fixed order", () => {
+		const plex = readFontFaces(stylesCss)
+			.filter((face) => readDescriptor(face, "font-family") === '"IBM Plex Sans Variable"')
+			.map((face) => face.match(/\/files\/ibm-plex-sans-([a-z-]+)-wght-normal\.woff2/)?.[1]);
+		expect(plex).toEqual(["cyrillic-ext", "cyrillic", "greek", "vietnamese", "latin-ext", "latin"]);
+	});
+
+	it("preloads the latin face the first paint depends on, and nothing else", () => {
+		const file = "ibm-plex-sans-latin-wght-normal.woff2";
+		expect(stylesCss).toContain(`/files/${file}`);
+		expect(rootRoute).toContain(`/files/${file}?url`);
+		expect(rootRoute.match(/\.woff2\?url/g)).toHaveLength(1);
 	});
 
 	it("reads a face however it is spaced", () => {
