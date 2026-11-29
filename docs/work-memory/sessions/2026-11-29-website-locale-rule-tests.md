@@ -7,10 +7,10 @@
   "kind": "task",
   "status": "recorded",
   "topics": ["jurisdiction-marketing", "i18n-runtime"],
-  "summary": "工作包 F（第二波）：把 copy-contract 的英文规则原样挪到 scripts/content-rules/english.mjs 并逐条比对挪动前的版本；新增内容检查器 node apps/website/scripts/check-content.mjs（契约第 9 节的接口、退出码、rulesVersion，风险级别、结构、取数标记、写死数字、合约代码、功能词、译文对照、文字与语言、残留英文）和三份标准输出夹具；各语言禁用写法清单的加载器、格式校验、逐条正反例测试和变异框架（正式清单由 Codex 起草，本轮只有测试夹具里的最小 ja、zh-Hans 清单）；对 dist 每个页面成立的受限地区说明（§2.2 锚点）和风险句测试；只在 WEBSITE_FIXTURES=1 的一次性构建里生成的阿拉伯语混排浏览器测试，对照的一半去掉隔离组件后 7 条断言失败。本机 test、build、test:dist、test:brand 全部通过，没有跳过。没有推送、开 PR 或评审。",
+  "summary": "工作包 F（第二波）：把 copy-contract 的英文规则原样挪到 scripts/content-rules/english.mjs 并逐条比对挪动前的版本；新增内容检查器 node apps/website/scripts/check-content.mjs（契约第 9 节的接口、退出码、rulesVersion，风险级别、结构、取数标记、写死数字、合约代码、功能词、译文对照、文字与语言、残留英文）和三份标准输出夹具；各语言禁用写法清单的加载器、格式校验、逐条正反例测试和变异框架（正式清单由 Codex 起草，本轮只有测试夹具里的最小 ja、zh-Hans 清单）；对 dist 每个页面成立的受限地区说明（§2.2 锚点）和风险句测试；只在 WEBSITE_FIXTURES=1 的一次性构建里生成的阿拉伯语混排浏览器测试，对照的一半去掉隔离组件后 7 条断言失败。本机 test、build、test:dist、test:brand 全部通过，没有跳过。第 1 轮返工（33ecc3a3）按 Codex 对 53a62b6b..3610b35b 的只读评审改了检查器、页面规则和九份清单，12 条里 11 条改、1 条（D 的复制清单）归 D。没有推送、开 PR 或合并。",
   "thread": null,
   "baseCommit": "53a62b6b",
-  "commits": ["900df1c1", "b07889b1", "3b299fff", "d1b9dff6"],
+  "commits": ["900df1c1", "b07889b1", "3b299fff", "d1b9dff6", "3610b35b", "33ecc3a3"],
   "sources": [
     { "path": "apps/website/scripts/check-content.mjs" },
     { "path": "apps/website/scripts/content-rules/README.md" },
@@ -23,7 +23,13 @@
     { "path": "apps/website/tests/locale-rule-lists.test.mjs" },
     { "path": "apps/website/tests/built/locale-page-rules.test.mjs" },
     { "path": "apps/website/tests/built/bidi-ar.test.mjs" },
-    { "path": "apps/website/tests/fixtures/check-content/README.md" }
+    { "path": "apps/website/tests/fixtures/check-content/README.md" },
+    { "path": "apps/website/tests/built/page-rules.mjs" },
+    { "path": "apps/website/tests/locale-page-checks.test.mjs" },
+    { "path": "apps/website/tests/built/bidi-rules.mjs" },
+    { "path": "apps/website/tests/bidi-rules.test.mjs" },
+    { "path": "apps/website/tests/fixtures/content-rules/locale-list-snapshot.json" },
+    { "path": "apps/website/tests/fixtures/content-rules/review-cases.json" }
   ],
   "supersedes": []
 }
@@ -48,10 +54,10 @@
 取舍（照最保守的做法）：
 
 - 正式清单缺失时，非英语文件一律退出 2，不退回只用英文规则。所以在协调会话放进正式清单之前，检查器查不了任何非英语稿件和词典。
-- `--against` 时译文的 `translatedFrom` 不等于英文稿的 `revision` 报问题（契约里「变旧期间不比较」说的是构建测试）。
+- ~~`--against` 时译文的 `translatedFrom` 不等于英文稿的 `revision` 报问题~~（第 1 轮返工改为照契约 4.2：变旧的译文不比锚点和标记，只有 `translatedFrom` 大于英文稿的 `revision` 才报）。
 - `claims` 里的编号必须在 `src/config/feature-claims.ts` 里；它现在是空的，所以任何引用功能主张的稿件现在都过不了。
 - front matter 读不出来的稿件按高风险判；`ui` 类型的风险固定为 `normal`、`no-facts`。
-- 写死数字只在核查表里关键事实的 `anchors` 点名的小节放行；问答的回答里任何数字都报，包括 `24/7`。
+- ~~写死数字只在核查表里关键事实的 `anchors` 点名的小节放行~~（第 1 轮返工改为只放行登记过的假设算例本身的数字）；问答的回答里任何数字都报，包括 `24/7`。
 - 文字和残留英文的门槛（假名占比 10%、本文字占非拉丁字母 80%、拉丁字母不超过 40%、英语虚词不超过 5%）是本任务定的，计入 `rulesVersion`，需要母语验收时再校。
 
 测试里出现的日语、简体中文、阿拉伯语句子（夹具译文、夹具风险句和受限地区说明、混排页）都是测试文字，不是官网译文；本任务没有写任何界面词典（三个命名空间分属 B、C、D）。
@@ -83,3 +89,42 @@
 - 交给工作包 C：取数标记的风险分类现在靠编号前缀 `fee.`、`margin.`；登记模块要保持能被普通 `node` 导入（检查器直接导入 `src/lib/values/registry.ts`）。front matter 里以 `{` 开头的值要加引号，`docs/content-format.md` 宜写明。
 - 交给工作包 E：功能主张登记表为空期间，带 `claims` 的稿件都报 R14；发布脚本只认 `riskBasis` 为 `facts` 的结果（问答认 `no-facts`）。
 - 需要评审：推送之前按约定由 Codex 只读评审这四个提交。
+
+## 第 1 轮返工（2026-11-29）
+
+Codex 对固定范围 `53a62b6b..3610b35b` 做了只读的对抗评审（12 条：阻断 3、重要 7、次要 2），协调会话定了处理方式，规则是最多两轮。本轮一个提交 `33ecc3a3`，只动 `apps/website/` 下本工作包的文件（契约第 15 节）；新测试逐条在评审范围的代码上跑过，26 条失败（下面每条写了测试名），在本轮代码上全部通过。
+
+逐条结论：
+
+1. **成立（阻断）**：C 的 `LearnTradeBlock.astro` 把 `data-cta-group` 放在 `<section>` 本身，旧的「`closest`／`findAll` 找组」两头都跳过它。改为按「包住链接的组」判断（`closest` 从链接往上找，`<section>` 本身就是组也算）。测试：`a group on the <section> itself covers the links inside it`。
+2. **成立（阻断）**：拒绝路径改用不可能被登记的 `test.unregistered.token`；接受路径用 `checkFiles({ valueIds })` 注入，不依赖骨架登记表为空，另对真实登记表里的每个编号逐个断言通过。把 C 分支的 `registry.ts`（连同它读的文件）放进临时副本里跑，检查器的两份测试 38 条全过。测试：`value tokens must be registered and closed…`、`Q&A answers write no numbers…`。
+3. **归 D**：D 的变异测试复制清单缺 `scripts/content-rules/english.mjs`，D 的返工处理。本工作包不改，只保证 `tests/copy-contract.test.mjs` 和 `scripts/content-rules/english.mjs` 的相对位置不再变（README 第 1 条写明）。
+4. **成立**：数字按规范形比较（保留正负号，小数点和千分位记作分隔符），`10.5`／`105`、`-10`／`10` 都报；链接只剥译文自己那种语言的目录，法律页必须原样链到英文路径；链接提取补上引用式定义、单引号和不带引号的 `href`、尖括号链接和裸网址；变旧的译文照契约 4.2 不比锚点、标记和逐节对应，但禁词、文字、结构、数字照查，`translatedFrom` 大于英文稿的 `revision` 才报。测试：`a translation that drops a token, changes a number…`（12 个变体加变旧、超前两种）。
+5. **成立**：Setext 的 H1、H2 和缩进最多三个空格的 ATX 标题都按标题认，四个空格是代码；小节标题也查数字；新增时长和张数两类市场参数（十种语言的单位词）；没闭合的 `{{` 报 `values`；**只有登记过的假设算例的数字能写死**：`critical`、写了 `condition`、`anchors` 点名这一节的事实，只放行它 `condition` 和 `value` 里的数字，不再整节放行。测试：`structure: …`、`hard-coded rates, amounts and market parameters…`、`value tokens must be registered and closed…`。
+6. **成立**：禁词和其他文字检查一律跑在读者看到的文字上：问答解析后的 `q`、`a`，词典解析后的每个值，稿件解析后的 front matter 值和去掉 Markdown 标记的正文（原文那一份照旧也扫，同一处只报一次）。合约代码改用检查器自己的写法（单字符代码、带数字的前缀、以数字开头的代码如 `para:2Y`），和 copy-contract 共用的 R10 写法不变（测试钉着它的源码）。测试：`the wording rules read parsed JSON and YAML strings…`、`contract codes with a one-letter code…`。
+7. **成立**：功能词改在去掉标记的正文上找（`stop **market** orders`）；`signin.email` 补上 log in／sign in with your email、email login。测试：`a draft or Q&A file that names a product feature…`。
+8. **成立**：命令行每个选项按列表读，给两次或给空值（`--against=`、`--against ""`、空的文件路径）退出 2、标准输出为空；模块接口同样拒绝空值；英文对照稿自己的解析问题（如 `nativeReviewed: maybe`）报在每份译文上；`rulesVersion` 补上 HIP-3 同句规则的理由、残留英文用的虚词表、合约代码和数字的写法、法律页路径，`CHECKER_LOGIC_VERSION` 改为 2。测试：`usage and internal errors exit 2…`、`the module refuses the same usage errors…`、`problems of the English draft itself…`、`rulesVersion changes when…`。
+9. **成立，有一处按实情调整**：
+   - 受限说明的文字必须是这种语言 common 词典里的那句。**协调会话写的是「等于 `restricted.notice`」，照字面做不到**：B 第二步的页脚渲染的是 `restricted.footer`（`{termsLink}` 填 `restricted.termsLink`），`restricted.notice` 是另一句短的（例如日语页脚是「米国および利用規約に記載の…」，`restricted.notice` 是「米国およびその他の…」），现在的骨架英文页脚也是 `restricted.notice` 去掉句号再接「listed in the Terms of Use.」。所以有 `restricted.footer` 时要求整句相等、链接文字相等；只有骨架的 `restricted.notice` 时要求以它开头。用 B 分支的十份词典模拟页脚渲染，十种语言都通过。
+   - 链接必须是站内的（带协议或 `//主机` 的算失败）；看不见的说明和风险句（`hidden`、`aria-hidden="true"`、`sr-only`、行内 `display:none`）不算；终端链接必须在显示风险句的组里，组外算失败；市场页必须是 `<main>` 上的页级一组；每种语言 common 词典的 `risk.sentence`、`restricted.notice`、`restricted.footer` 单独做文字检查（`restricted.termsLink` 是名称，日语「利用規約」全是汉字，不查）。
+   - **现有英文首页的一处沿用**：首页首屏的两个 pre-IPO 市场按钮（`io:OAI`、`io:ANTH`）在首屏的组旁边、不在组里（`Hero.astro`，不归本工作包），照「组外算失败」首页会挂。`site.test.mjs` 对首页一直用「所在 `<section>` 含有组」的规则，所以只对 `index.html` 保留这条，并收紧为那个组本身要有终端链接和看得见的风险句，评审的「留一个空组」照样失败。记为待负责人决定。
+   - 测试：`a risk sentence a reader cannot see does not count`、`an empty group next to a loose link does not cover it`、`a market page without its <main> group…`、`deleting the notice, linking it … off the site…`、`a notice that is not the dictionary's sentence fails…`、`the skeleton's English footer opens with restricted.notice`、`every common dictionary's risk sentence and notice…`。
+10. **成立**：评审列的 18 句（九种语言各两句）逐句加进对应条目的正例并改式命中，三处误伤（`교차 비교`、`क्रॉस चेक`、`全倉庫`）加进反例并修正；每处改动在条目的 `why` 末尾写了「第 1 轮返工」。R12 的「同句有禁止词就放行全称」例外九种语言都删掉了，全称、代理绕过和缩写一样到处拦，原先作为反例的引条款句改成正例，反例换成不点名工具的写法。条目编号和规则钉在 `tests/fixtures/content-rules/locale-list-snapshot.json`（附每条一个例句），评审的例句和正常写法钉在 `review-cases.json`，两份都在清单之外：本机把 `de-r2-01` 整条删掉试过，3 条测试失败，恢复后通过。测试：`every real list keeps exactly its pinned entry ids and rules`、`every pinned example … is found by its pinned entry`、`the review's violating sentences are found…`、`no list exempts a sentence because it carries a prohibition word`。
+11. **成立（次要）**：断言挪到 `tests/built/bidi-rules.mjs`；表头不是三列、一个数值或列表项也没量到都算失败。`tests/bidi-rules.test.mjs` 不开浏览器、用手造的测量值证明（评审范围的逻辑对空表头返回零条失败）。合并后在集成分支跑阿拉伯语浏览器断言，留给集成。
+12. **成立（次要）**：普通构建的夹具检查除了名字和 `fixture` 一词，还找混排页独有的标记（`data-fixture-page`、`data-ltr-case`、它的阿拉伯语标题）；测试核对这些标记都在 `ar-mixed.astro` 里、`src/` 下没有，并证明换到 `/ar/bidi/`、去掉 `data-fixture-page` 也会被找到。测试：`the ordinary build's fixture check finds the bidi page wherever it lands`。
+
+验证（工作树，2026-11-29，Node 24.15.0）：
+
+- `pnpm --filter @sairn/website test`：tests 227，pass 227，fail 0，skipped 0。
+- `pnpm --filter @sairn/website build`：成功，7 个页面。
+- `pnpm --filter @sairn/website test:dist`：tests 103，pass 103，fail 0，skipped 0（含阿拉伯语混排的夹具构建和 Chromium 测试）。
+- `pnpm test:brand`：Brand check passed；终端 vitest 8 个文件 64 条通过；网站 tests 227 通过；brand-cross-app tests 7 通过，均无跳过。
+- 检查器命令（仓库根目录）：三份标准输出夹具退出 0，风险分别为 `normal/no-facts`、`high/facts`、`normal/no-facts`；同一高风险稿不带 `--facts` 为 `normal/no-facts`；`normal/ja.md`、`normal/zh-hans.md` 对照 `normal/en.md` 退出 0；三个命名空间的 `en.json` 以 `--type ui` 退出 0；B、C、D 分支的 30 份词典以 `--type ui` 退出 0；重复的 `--against` 和 `--against=` 退出 2、标准输出为空。现在的 `rulesVersion` 以 `16bb8f528056` 开头。
+- 新测试在评审范围的代码上（临时副本，只换回 `3610b35b` 的检查器、页面规则和清单）：57 条里 26 条失败。
+
+待负责人决定：
+
+- 首页首屏的 pre-IPO 市场按钮挪进首屏的组，还是保留首页这一处「同一 `<section>` 含有组」的规则（见第 9 条）。
+- 有效期表没有 `condition` 和 `value`，所以只带有效期表检查时，假设算例的数字照报。发布脚本（E）如果只拿有效期表跑检查器，带算例的文章过不了；要么发布时也给完整核查表，要么有效期表加一个只放数字的字段（改契约 4.4），需要协调会话定。
+- 新增的时长和张数检查会拦「24 hours」「every 8 hours」这类常见说法，已写进 README 交给 G 的误伤清单。
+
