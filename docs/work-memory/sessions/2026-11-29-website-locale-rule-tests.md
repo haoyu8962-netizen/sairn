@@ -7,10 +7,10 @@
   "kind": "task",
   "status": "recorded",
   "topics": ["jurisdiction-marketing", "i18n-runtime"],
-  "summary": "工作包 F（第二波）：把 copy-contract 的英文规则原样挪到 scripts/content-rules/english.mjs 并逐条比对挪动前的版本；新增内容检查器 node apps/website/scripts/check-content.mjs（契约第 9 节的接口、退出码、rulesVersion，风险级别、结构、取数标记、写死数字、合约代码、功能词、译文对照、文字与语言、残留英文）和三份标准输出夹具；各语言禁用写法清单的加载器、格式校验、逐条正反例测试和变异框架（正式清单由 Codex 起草，本轮只有测试夹具里的最小 ja、zh-Hans 清单）；对 dist 每个页面成立的受限地区说明（§2.2 锚点）和风险句测试；只在 WEBSITE_FIXTURES=1 的一次性构建里生成的阿拉伯语混排浏览器测试，对照的一半去掉隔离组件后 7 条断言失败。本机 test、build、test:dist、test:brand 全部通过，没有跳过。第 1 轮返工（33ecc3a3）按 Codex 对 53a62b6b..3610b35b 的只读评审改了检查器、页面规则和九份清单，12 条里 11 条改、1 条（D 的复制清单）归 D。没有推送、开 PR 或合并。",
+  "summary": "工作包 F（第二波）：把 copy-contract 的英文规则原样挪到 scripts/content-rules/english.mjs 并逐条比对挪动前的版本；新增内容检查器 node apps/website/scripts/check-content.mjs（契约第 9 节的接口、退出码、rulesVersion，风险级别、结构、取数标记、写死数字、合约代码、功能词、译文对照、文字与语言、残留英文）和三份标准输出夹具；各语言禁用写法清单的加载器、格式校验、逐条正反例测试和变异框架（正式清单由 Codex 起草，本轮只有测试夹具里的最小 ja、zh-Hans 清单）；对 dist 每个页面成立的受限地区说明（§2.2 锚点）和风险句测试；只在 WEBSITE_FIXTURES=1 的一次性构建里生成的阿拉伯语混排浏览器测试，对照的一半去掉隔离组件后 7 条断言失败。本机 test、build、test:dist、test:brand 全部通过，没有跳过。第 1 轮返工（33ecc3a3）按 Codex 对 53a62b6b..3610b35b 的只读评审改了检查器、页面规则和九份清单，12 条里 11 条改、1 条（D 的复制清单）归 D。第 2 轮返工（dbaf033c，最后一轮）按 Codex 对 53a62b6b..a82dcae4 的复审改了数字检查（读可见文字、连字符、只认市场参数语境）、--against 带出英文稿的全部问题、引用式链接和问答题目的对照、CommonMark 代码块边界、页面规则的可见性和链接读法、拉丁字母词典的残留英文、和 B、C 的合并接缝；「HIP-3 市场不支持全仓」九语报 R5 交负责人。没有推送、开 PR 或合并。",
   "thread": null,
   "baseCommit": "53a62b6b",
-  "commits": ["900df1c1", "b07889b1", "3b299fff", "d1b9dff6", "3610b35b", "33ecc3a3"],
+  "commits": ["900df1c1", "b07889b1", "3b299fff", "d1b9dff6", "3610b35b", "33ecc3a3", "dbaf033c"],
   "sources": [
     { "path": "apps/website/scripts/check-content.mjs" },
     { "path": "apps/website/scripts/content-rules/README.md" },
@@ -128,3 +128,41 @@ Codex 对固定范围 `53a62b6b..3610b35b` 做了只读的对抗评审（12 条�
 - 有效期表没有 `condition` 和 `value`，所以只带有效期表检查时，假设算例的数字照报。发布脚本（E）如果只拿有效期表跑检查器，带算例的文章过不了；要么发布时也给完整核查表，要么有效期表加一个只放数字的字段（改契约 4.4），需要协调会话定。
 - 新增的时长和张数检查会拦「24 hours」「every 8 hours」这类常见说法，已写进 README 交给 G 的误伤清单。
 
+## 第 2 轮返工（2026-11-29，最后一轮）
+
+Codex 对固定范围 `53a62b6b..a82dcae4`（重点 `3610b35b..a82dcae4`）做了只读复审：上一轮 12 条里 1、2、7 已关，其余部分关；新列阻断 2、重要 4、次要 2、合并接缝 3。协调会话定了处理方式，这是第二轮也是最后一轮。前一次返工在 14:04 因额度中断、没有提交，本轮在它留在工作树里的改动（检查器、日语清单和 8 个测试文件）上接着做，逐条核对后补了几处，一个提交 `dbaf033c`，只动 `apps/website/` 下本工作包的文件。
+
+逐条结论（「测试」写的是修正前会失败的那条）：
+
+1. **阻断 1，成立**（和重要 6 的后一半一起改）：数字检查原先扫原始行，`**8** hours`、`10 **contracts**` 拆开了单位，时长和张数的写法也不接受连字符。改为按小节拼出读者看到的文字（去掉 Markdown 标记、HTML 标签和注释、不可见的格式字符），逐句查；数字和单位之间可以是空格、连字符或短横；时长和张数只在句子或所在小节的标题讲市场参数时算（十种语言的语境词，`MARKET_CONTEXT`，计入 `rulesVersion`），费率和金额照旧一律算。评审的两句在修正前退出 0，现在分别报 `8 hours`、`10 contracts` 和 `24-hour`。测试：`market numbers are read as the reader sees them and joined by a hyphen (round 2, blocking 1)`（另含零宽空格、软连字符、HTML 注释、短横、小节标题语境、缩进代码块不算正文）。
+2. **阻断 2，成立**：带 `--against` 时先把英文稿当作独立稿件完整跑一遍，它的每一条问题都以 `translation` 报在每份译文上，信息里写「the English draft … has a problem of its own (R12, line 28)」，译文因此不通过、退出 1。为此原来那条译文对照测试的英文稿注入了它用到的取数编号（它本身要先过）。测试：`with --against, the English draft's own rule problems are reported on the translation (round 2, blocking 2)`。
+3. **重要 3，成立**：引用式链接按「标签 → 目标」解析（标签不分大小写、空白合并，先出现的定义生效），比的是用到定义的链接，不是定义本身；`[文字][标签]` 的标签没有定义时另报 `structure`。问答的 `q` 和 `a` 分别比数字和链接，信息里写明 question 或 answer。评审的两组输入修正前都通过。测试：`reference links resolve label to target; Q&A questions keep their numbers and links (round 2, important 3)`。
+4. **重要 4，成立**：`href` 先照浏览器的规则去掉首尾的空白和控制字符、中间的制表符和换行，再判断站内站外；没有 `open` 的 `<details>` 里只有 `<summary>` 算看得见，另把没有 `open` 的 `<dialog>` 算作看不见（评审没列，同一类）；西语、法语、德语词典的风险句和受限说明除了文字系统、不等于英文同一键之外，还要过残留英文的门槛，页脚里的说明也一样。B 第二步分支的九份 common 词典本机过一遍都通过。测试：`an href with surrounding spaces is read as the browser reads it`、`text inside a closed <details> is not shown…`、`a Spanish, French or German dictionary sentence that is English in other words fails`（均带 round 2, important 4）。
+5. **重要 5，成立**：代码块按 CommonMark 分（`classifyBlocks`）：缩进四列（不接在段落后面，列表项里按内容列算）、最多缩进三列的围栏、只有同种字符且不短于开头的围栏才关闭、引用块里的围栏随引用块结束。正文里原始 HTML 的 `<h1>`…`<h6>`（代码片段里的不算）和引用块里的标题报 `structure`；合约代码在读者看到的文字上也查，`xyz:**Q**`、`dex2:**ZZZ**` 都报。测试：`code blocks end where CommonMark ends them; raw HTML and quoted headings and split contract codes are found (round 2, important 5)`。
+6. **重要 6，部分成立**：后一半（阅读时长、内容计数被当成市场参数）成立，和第 1 条一起改，十种语言各一组正例和反例：`durations and sizes count only as market parameters, in all ten languages (round 2, important 6)`。其中「本文比较 10 份合约」在 `a82dcae4` 上本来就不报（`份合约` 不是张数的单位词），评审这一句复现不了，测试照样钉住它不报；「2 分钟读完」修正前报 `2 分`。前一半（「HIP-3 市场不支持全仓」九语都报 R5）是现有英文同句规则带来的，照协调会话的决定不放宽，交负责人（见下）。
+7. **次要 7，成立**：数字字符引用超出范围（`&#99999999;`）、零或代理区时读成 U+FFFD，不再抛 `RangeError`，整批照常输出逐文件 JSON。测试：`an out-of-range character reference reads as U+FFFD instead of ending the run (round 2, minor 7)`。
+8. **次要 8，成立**：混排页的表头只量 `table > thead > tr > th`。测试从内存里提供去掉 `<thead>` 标签、保留 `<tr><th>` 的同一页，要求列检查失败：`a table whose header row lost its <thead> fails the column check (round 2, item 8)`。在 `a82dcae4` 的副本里把查询换回 `table th` 跑过，这一条失败、其余三条通过。
+9. **合并接缝 9，成立**：混排页的属性改成它自己的 `data-bidi-fixture`，普通构建的夹具检查不再认通用的 `data-fixture-page`（B 的夹具模板用它）。另把评审轮里加的「按混排值找」改成五个值同时出现才算（单独的 `-0.0125%` 在 D 的市场页上完全可能出现，原写法合并后会误报）。R6 的市场页改按 `<main>` 上 D 的标记认（`data-market-page`、`data-market-directory`、`data-market-listing`），不按路径，B 放在 `markets/` 下的占位页按普通页面查（它的组里有风险句，能通过）。普通构建里 `markets/` 下的每页都要带这三个之一，或 D 的部署方对比页、迁移说明页的 `data-deployer-comparison`、`data-migration-notice`（在 D 分支的模板里核对过），否则失败。测试：`market pages are found by work package D's marker on <main>, not by their path (round 2, merge seam 9)`、`the bidi fixture's markers are its own…`。**合并时要做的**：在集成分支上用 `WEBSITE_FIXTURES=1` 的 65 页构建跑一次 `test:dist`；本工作包的工作树里做不了这一步。
+10. **合并接缝 10**：D 的测试问题，本工作包不改。
+11. **合并接缝 11，成立**：取数标记照 C 的 `markdown.ts`（`/\{\{value:([a-z0-9.-]+)\}\}/`）：不许空格、编号只用小写字母、数字、`.`、`-`，`{{ value:brand.name }}` 报 malformed。核查表读每条关键事实的 `numbers`（契约 4.4，规范形式的十进制字符串，写成 `"1,000"` 退出 2），只在它锚定的小节放行；稿件里的数字按稿件语言读成规范形式再比（德语 `0,045 %`）。完整核查表的 `condition`、`value` 仍然读，两者取并集。测试：`value tokens are written exactly as work package C reads them`、`a validity table's numbers allow a worked example's numbers…`（均带 round 2, merge seam 11）。
+12. **上一轮第 10 条的新输入**：日语「本人確認の手続きは必要ありません」补进 `ja-r12-01`（`の?手続き`），正例和 `review-cases.json` 同步加上，另加一个反例「口座開設には本人確認の手続きが必要です」；条目编号和规则不变，`locale-list-snapshot.json` 不用改。
+
+修正前会失败的证据：把 `a82dcae4` 的 `apps/website`（连同构建要读的 `brand/`、`legal/`、`apps/terminal/src`，只读复制）放进会话的临时目录，换上本轮的测试文件，页面规则里给新导出的名字补上等于「没有这项检查」的空实现：三个单元测试文件 66 条里 15 条失败，正好是本轮新增或改过的 15 条（8 条检查器、5 条页面规则、评审例句、取数标记的旧测试）；评审原文里的每个输入另用脚本逐个跑过，修正前全部复现（`本文比较 10 份合约` 除外，见第 6 条），修正后全部按预期报或不报。
+
+验证（工作树，2026-11-29，Node 24.15.0）：
+
+- `pnpm --filter @sairn/website test`：tests 240，pass 240，fail 0，skipped 0。
+- `pnpm --filter @sairn/website build`：成功，7 个页面。
+- `pnpm --filter @sairn/website test:dist`：tests 104，pass 104，fail 0，skipped 0（含阿拉伯语混排的夹具构建和 Chromium 测试）。
+- `pnpm test:brand`：Brand check passed；终端 vitest 8 个文件 64 条通过；网站 tests 240 通过；brand-cross-app tests 7 通过，均无跳过。
+- 检查器命令（仓库根目录）：三份标准输出夹具退出 0，和 `*.expected.json` 逐字相同（`rulesVersion` 换成占位符后），风险分别为 `normal/no-facts`、`high/facts`、`normal/no-facts`；同一高风险稿不带 `--facts` 为 `normal/no-facts`；`normal/ja.md`、`normal/zh-hans.md` 对照 `normal/en.md` 退出 0；三个命名空间的 `en.json` 以 `--type ui` 退出 0；B 第二步、C、D 分支的 36 份词典以 `--type ui` 退出 0；重复的 `--against` 和 `--against=` 退出 2、标准输出为空。现在的 `rulesVersion` 以 `474a8bf5baea` 开头。
+
+待负责人决定：
+
+- 「HIP-3 市场不支持全仓」这类解释句在九种语言里都报 R5：来自现有英文规则（HIP-3 或 deployer 与 cross margin 同句），按协调会话的决定不放宽。要放行就得改英文规则本身（`scripts/content-rules/english.mjs`，挪自 `copy-contract.test.mjs`），各语言清单的同句条目跟着改。
+- 上一轮留下的两件仍待定：首页首屏 pre-IPO 按钮在组外（`index.html` 的沿用规则）；有效期表的 `numbers` 已照契约 4.4 读，驱动脚本（G4）和 C 的 `facts` 集合定义是否已带上这个字段，合并时核对。
+
+限制：
+
+- 市场参数的语境只看本句和所在小节的标题。把语境放在上一句、小节标题又不讲参数的写法（「Funding is paid between traders. It happens after 8 hours.」）查不出来；反过来，讲参数的小节里的阅读时长会报。写进了 README，交给 G 的误伤清单也改了。
+- 合并接缝 9 的 65 页夹具构建、C 的登记模块和 D 的市场页标记只在各自分支的源码上核对过，集成分支上要再跑一次 `test:dist`。
