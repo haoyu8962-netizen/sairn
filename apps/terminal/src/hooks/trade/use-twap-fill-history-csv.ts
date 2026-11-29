@@ -7,9 +7,9 @@ import { formatDateTime } from "@/lib/format";
 import { getInfoClient } from "@/lib/hyperliquid";
 import { getNetwork } from "@/lib/network";
 import { getFillDirectionPresentation } from "@/lib/trade/fill-direction";
+import { getHistoryWalkPacer } from "@/lib/trade/history-walk-pacer";
 import {
 	fetchUserTwapSliceFillHistory,
-	getTwapSliceFillsExportPacer,
 	hasUserFillExplorerTransaction,
 	type UserTwapSliceFillHistoryResult,
 } from "@/lib/trade/user-fills";
@@ -78,7 +78,7 @@ function useTwapSliceFillsCsvExport(options: TwapSliceFillsCsvExportOptions): Tw
 				return fetchUserTwapSliceFillHistory(
 					(startTime, pageEndTime, requestSignal) =>
 						client.userTwapSliceFillsByTime({ endTime: pageEndTime, startTime, user: address }, requestSignal),
-					{ endTime, pacer: getTwapSliceFillsExportPacer(getNetwork()), signal },
+					{ endTime, pacer: getHistoryWalkPacer(getNetwork()), signal },
 				);
 			});
 			if (!history) {

@@ -2,6 +2,7 @@ import { useLingui } from "@lingui/react/macro";
 import { toast } from "sonner";
 import { downloadCsv } from "@/lib/csv";
 import { getInfoClient } from "@/lib/hyperliquid";
+import { getNetwork } from "@/lib/network";
 import {
 	buildAccountLedgerRows,
 	fetchAccountLedgerHistory,
@@ -9,6 +10,11 @@ import {
 	getAccountLedgerUsdcBridge,
 } from "@/lib/trade/account-ledger";
 import { fetchHistoryPageWithRetry } from "@/lib/trade/history-pagination";
+import {
+	getHistoryWalkPacer,
+	HISTORY_WALK_RATE_LIMIT_FALLBACK_MS,
+	requestPacedBaseWeightPage,
+} from "@/lib/trade/history-walk-pacer";
 import { useIsTestnet } from "@/stores/use-global-settings-store";
 import { useAccountLedgerLabels } from "./use-account-ledger-labels";
 import { isHistoryAbortError, useHistoryExportRunner } from "./use-history-csv-export";
@@ -30,13 +36,19 @@ export function useAccountLedgerCsv(): AccountLedgerCsvResult {
 		try {
 			const result = await run(async (address, signal) => {
 				const client = getInfoClient();
+				const pacer = getHistoryWalkPacer(getNetwork());
 				const endTime = Date.now();
 				const history = await fetchAccountLedgerHistory(
 					(startTime, pageEndTime, pageSignal) =>
 						fetchHistoryPageWithRetry(
 							(requestSignal) =>
-								client.userNonFundingLedgerUpdates({ endTime: pageEndTime, startTime, user: address }, requestSignal),
-							{ signal: pageSignal },
+								requestPacedBaseWeightPage(
+									pacer,
+									(pacedSignal) =>
+										client.userNonFundingLedgerUpdates({ endTime: pageEndTime, startTime, user: address }, pacedSignal),
+									requestSignal,
+								),
+							{ rateLimitFallbackMs: HISTORY_WALK_RATE_LIMIT_FALLBACK_MS, signal: pageSignal },
 						),
 					{ endTime, signal },
 				);

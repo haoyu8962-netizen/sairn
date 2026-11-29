@@ -164,6 +164,10 @@ changes, not evidence that a build has been deployed or accepted on real devices
 
 - On a phone, a position card's PnL and return no longer break in the middle of a number: they have
   their own row under the market and size, with the share button at its end.
+- Exporting a long funding, trade, TWAP fill or deposit and withdrawal history, or opening the
+  funding history page of a large account, no longer uses up the per-IP request budget that orders
+  and cancels share: within a tab these downloads now pace themselves together, leaving part of
+  that budget free, and can take a few minutes for a large history.
 - In the desktop account panel, the position actions (Limit, Market, Reverse) and the order
   history's time, price, status and update time have room for their longest translations, so
   Vietnamese, French, Turkish, Spanish, Portuguese, Japanese and Traditional Chinese text no longer

@@ -1,14 +1,12 @@
 import type { UserFillsResponse, UserTwapSliceFillsResponse } from "@nktkas/hyperliquid";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import type { UnifiedMarket } from "@/lib/hyperliquid";
 import { MalformedHistoryPageError, waitForHistoryRetry } from "@/lib/trade/history-pagination";
+import { createHistoryWalkPacer, HISTORY_WALK_WEIGHT_PER_MINUTE } from "@/lib/trade/history-walk-pacer";
 import { getItemWeightedInfoRequestWeight, INFO_REST_WEIGHT_LIMIT_PER_MINUTE } from "@/lib/trade/info-weight-pacer";
 import {
-	clearTwapSliceFillsExportPacersForTests,
-	createTwapSliceFillsExportPacer,
 	fetchUserTwapSliceFillHistory,
 	filterNonTwapUserFills,
-	getTwapSliceFillsExportPacer,
 	getUserFillNetClosedPnl,
 	getUserFillNotional,
 	hasUserFillExplorerTransaction,
@@ -17,7 +15,6 @@ import {
 	mergeUserFillSources,
 	normalizeUserTwapSliceFills,
 	TWAP_SLICE_FILLS_EXPORT_LIMIT,
-	TWAP_SLICE_FILLS_EXPORT_WEIGHT_PER_MINUTE,
 } from "@/lib/trade/user-fills";
 
 type UserFill = UserFillsResponse[number];
@@ -153,7 +150,7 @@ describe("fetchUserTwapSliceFillHistory", () => {
 
 		const result = await fetchUserTwapSliceFillHistory(fetchPage, {
 			endTime,
-			pacer: createTwapSliceFillsExportPacer(),
+			pacer: createHistoryWalkPacer(),
 			signal: new AbortController().signal,
 		});
 
@@ -176,7 +173,7 @@ describe("fetchUserTwapSliceFillHistory", () => {
 
 		const result = await fetchUserTwapSliceFillHistory(fetchPage, {
 			endTime,
-			pacer: createTwapSliceFillsExportPacer(),
+			pacer: createHistoryWalkPacer(),
 			signal: new AbortController().signal,
 		});
 
@@ -191,7 +188,7 @@ describe("fetchUserTwapSliceFillHistory", () => {
 		await expect(
 			fetchUserTwapSliceFillHistory(fetchPage, {
 				endTime,
-				pacer: createTwapSliceFillsExportPacer(),
+				pacer: createHistoryWalkPacer(),
 				signal: new AbortController().signal,
 			}),
 		).resolves.toEqual({ items: [], truncated: false });
@@ -204,7 +201,7 @@ describe("fetchUserTwapSliceFillHistory", () => {
 
 		const result = await fetchUserTwapSliceFillHistory(fetchPage, {
 			endTime,
-			pacer: createTwapSliceFillsExportPacer(),
+			pacer: createHistoryWalkPacer(),
 			signal: new AbortController().signal,
 		});
 
@@ -222,7 +219,7 @@ describe("fetchUserTwapSliceFillHistory", () => {
 		await expect(
 			fetchUserTwapSliceFillHistory(fetchPage, {
 				endTime,
-				pacer: createTwapSliceFillsExportPacer(),
+				pacer: createHistoryWalkPacer(),
 				signal: new AbortController().signal,
 			}),
 		).rejects.toBeInstanceOf(MalformedHistoryPageError);
@@ -235,7 +232,7 @@ describe("fetchUserTwapSliceFillHistory", () => {
 		await expect(
 			fetchUserTwapSliceFillHistory(fetchPage, {
 				endTime,
-				pacer: createTwapSliceFillsExportPacer(),
+				pacer: createHistoryWalkPacer(),
 				signal: new AbortController().signal,
 			}),
 		).rejects.toBeInstanceOf(MalformedHistoryPageError);
@@ -247,7 +244,7 @@ describe("fetchUserTwapSliceFillHistory", () => {
 			const entries = Array.from({ length: count }, (_, index) => createSliceFill(index + 1, index + 1));
 			const result = await fetchUserTwapSliceFillHistory(serveAscendingPages(entries, 2_000), {
 				endTime,
-				pacer: createTwapSliceFillsExportPacer(createPacingClock()),
+				pacer: createHistoryWalkPacer(createPacingClock()),
 				signal: new AbortController().signal,
 			});
 			expect(result.items).toHaveLength(Math.min(count, TWAP_SLICE_FILLS_EXPORT_LIMIT));
@@ -261,7 +258,7 @@ describe("fetchUserTwapSliceFillHistory", () => {
 
 		const result = await fetchUserTwapSliceFillHistory(fetchPage, {
 			endTime,
-			pacer: createTwapSliceFillsExportPacer(createPacingClock()),
+			pacer: createHistoryWalkPacer(createPacingClock()),
 			signal: new AbortController().signal,
 		});
 
@@ -278,7 +275,7 @@ describe("fetchUserTwapSliceFillHistory", () => {
 		const result = await fetchUserTwapSliceFillHistory(fetchPage, {
 			endTime,
 			maxPages: 2,
-			pacer: createTwapSliceFillsExportPacer(),
+			pacer: createHistoryWalkPacer(),
 			signal: new AbortController().signal,
 		});
 
@@ -301,16 +298,16 @@ describe("fetchUserTwapSliceFillHistory", () => {
 
 		const result = await fetchUserTwapSliceFillHistory(fetchPage, {
 			endTime: 40_000,
-			pacer: createTwapSliceFillsExportPacer(clock),
+			pacer: createHistoryWalkPacer(clock),
 			signal: new AbortController().signal,
 		});
 
-		expect(TWAP_SLICE_FILLS_EXPORT_WEIGHT_PER_MINUTE).toBeLessThan(INFO_REST_WEIGHT_LIMIT_PER_MINUTE);
+		expect(HISTORY_WALK_WEIGHT_PER_MINUTE).toBeLessThan(INFO_REST_WEIGHT_LIMIT_PER_MINUTE);
 		for (const request of requests) {
 			const windowWeight = requests
 				.filter((other) => other.time > request.time - 60_000 && other.time <= request.time)
 				.reduce((sum, other) => sum + other.weight, 0);
-			expect(windowWeight).toBeLessThanOrEqual(TWAP_SLICE_FILLS_EXPORT_WEIGHT_PER_MINUTE);
+			expect(windowWeight).toBeLessThanOrEqual(HISTORY_WALK_WEIGHT_PER_MINUTE);
 		}
 		expect(requests.map((request) => request.time)).toEqual([
 			...Array.from({ length: 6 }, () => 0),
@@ -330,7 +327,7 @@ describe("fetchUserTwapSliceFillHistory", () => {
 
 		await fetchUserTwapSliceFillHistory(serveAscendingPages(entries, 2_000), {
 			endTime,
-			pacer: createTwapSliceFillsExportPacer(clock),
+			pacer: createHistoryWalkPacer(clock),
 			signal: new AbortController().signal,
 		});
 
@@ -349,7 +346,7 @@ describe("fetchUserTwapSliceFillHistory", () => {
 		await expect(
 			fetchUserTwapSliceFillHistory(fetchPage, {
 				endTime,
-				pacer: createTwapSliceFillsExportPacer({ now: () => 0, wait }),
+				pacer: createHistoryWalkPacer({ now: () => 0, wait }),
 				signal: controller.signal,
 			}),
 		).rejects.toMatchObject({ name: "AbortError" });
@@ -368,7 +365,7 @@ describe("fetchUserTwapSliceFillHistory", () => {
 		await expect(
 			fetchUserTwapSliceFillHistory(fetchPage, {
 				endTime,
-				pacer: createTwapSliceFillsExportPacer(),
+				pacer: createHistoryWalkPacer(),
 				signal: controller.signal,
 			}),
 		).rejects.toMatchObject({
@@ -380,7 +377,7 @@ describe("fetchUserTwapSliceFillHistory", () => {
 	it("keeps an aborted export's weight in its pacer, so the next export waits before its first request", async () => {
 		const clock = createPacingClock();
 		const firstRun = new AbortController();
-		const pacer = createTwapSliceFillsExportPacer({
+		const pacer = createHistoryWalkPacer({
 			now: clock.now,
 			wait: (delayMs, signal) => {
 				if (firstRun.signal.aborted) return clock.wait(delayMs, signal);
@@ -419,7 +416,7 @@ describe("fetchUserTwapSliceFillHistory", () => {
 			const windowWeight = requests
 				.filter((other) => other.time > request.time - 60_000 && other.time <= request.time)
 				.reduce((sum, other) => sum + other.weight, 0);
-			expect(windowWeight).toBeLessThanOrEqual(TWAP_SLICE_FILLS_EXPORT_WEIGHT_PER_MINUTE);
+			expect(windowWeight).toBeLessThanOrEqual(HISTORY_WALK_WEIGHT_PER_MINUTE);
 		}
 		expect(result.items).toHaveLength(TWAP_SLICE_FILLS_EXPORT_LIMIT);
 	});
@@ -462,19 +459,6 @@ describe("fetchUserTwapSliceFillHistory", () => {
 			fetchUserTwapSliceFillHistory(fetchPage, { endTime, pacer, signal: controller.signal }),
 		).rejects.toMatchObject({ name: "AbortError" });
 		expect(pacer.record.mock.calls).toEqual([[120]]);
-	});
-});
-
-describe("getTwapSliceFillsExportPacer", () => {
-	afterEach(() => {
-		clearTwapSliceFillsExportPacersForTests();
-	});
-
-	it("shares one export pacer per network for the life of the tab", () => {
-		const mainnetPacer = getTwapSliceFillsExportPacer("mainnet");
-
-		expect(getTwapSliceFillsExportPacer("mainnet")).toBe(mainnetPacer);
-		expect(getTwapSliceFillsExportPacer("testnet")).not.toBe(mainnetPacer);
 	});
 });
 

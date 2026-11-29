@@ -426,6 +426,8 @@ pnpm --dir apps/terminal exec vitest run \
   src/lib/tests/funding-history-page.test.tsx \
   src/lib/tests/desktop-twap-tab.test.tsx \
   src/lib/tests/history-csv-twap.test.tsx \
+  src/lib/tests/funding-history-pacing.test.ts \
+  src/lib/tests/info-weight-pacer.test.ts \
   src/lib/tests/mobile-history-cards.test.tsx \
   src/lib/tests/account-ledger-number-format.test.tsx \
   src/lib/tests/mobile-market-bar.test.tsx \
