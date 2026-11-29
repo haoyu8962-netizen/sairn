@@ -1,0 +1,134 @@
+<!-- work-memory
+{
+  "schemaVersion": 1,
+  "id": "2026-11-29-website-wave2-integration",
+  "date": "2026-11-29",
+  "title": "官网第二波集成：合并 B 第二步、C、D、F 并补齐合并接缝",
+  "kind": "task",
+  "status": "recorded",
+  "topics": ["jurisdiction-marketing", "i18n-runtime"],
+  "summary": "在 53a62b6b 上的集成分支 feat/site-wave2-integration 依次 --no-ff 合并 B 第二步 5ff2ca0a、C 39270b3f、D 0f476bc3、F 04af1c8f（四个分支改的文件没有交集，没有文本冲突），再补齐交接日志记下的接缝 a 到 l：两条路由撞同一网址时构建失败；Tailwind 只扫 src/；C、D 的路由按 page.provider 过滤；bidi 和 D 的夹具构建写各自的发布目录和缓存；真实市场问答改从 C 的 market-qa 集合取、revision 计入 factsHash；D 市场页的 R4、R5 写法挪进 F 的规则模块，并按页面语言套用语言清单的 R5；B 的夹具市场页改用页级 CTA 组；C 的看得见文字直接调用 F 的 visible.mjs；有效期表的 numbers 和 criticalChangedInRevision 两边同一读法；新增全站 lang/dir、F 渲染与 C 构建一致、合并后夹具构建上的 F 页面规则等测试。每条修正都在修正前的头 cbbc0f8a 的副本上跑过、确认会失败。官网单元测试、普通构建、test:dist、test:brand 结果见正文。没有推送、没有开 PR、没有合并到 main。",
+  "thread": null,
+  "baseCommit": "53a62b6b",
+  "commits": ["b1c34c2f", "10345633", "266a9ea3", "cbbc0f8a", "0599409a", "daf75946", "850c5086", "d6950be4", "f9f697ec", "fec9bb07", "14e956cd"],
+  "sources": [
+    { "path": "apps/website/astro.config.mjs" },
+    { "path": "apps/website/src/styles/global.css" },
+    { "path": "apps/website/src/lib/markets/site-qa.ts" },
+    { "path": "apps/website/src/lib/markets/site-catalog.ts" },
+    { "path": "apps/website/src/lib/markets/route-pages.ts" },
+    { "path": "apps/website/src/lib/learn/html.ts" },
+    { "path": "apps/website/scripts/content-rules/market-pages.mjs" },
+    { "path": "apps/website/scripts/content-rules/checker.mjs" },
+    { "path": "apps/website/tests/integration-seams.test.mjs" },
+    { "path": "apps/website/tests/built/integration-site.test.mjs" },
+    { "path": "apps/website/tests/market-qa-files.mjs" }
+  ],
+  "supersedes": []
+}
+-->
+# 官网第二波集成（2026-11-29）
+
+## 背景与范围
+
+同步记录，2026-11-29 晚，第三轮（负责人批准）。由工作流脚本派给的子代理执行，强度 high。工作树 `.claude/worktrees/site-wave2-integration`，分支 `feat/site-wave2-integration`，从接缝提交 `53a62b6b` 开。依据研究仓库的开发约定、共用契约（第 15 节的文件归属在这个分支上不再限制）、各工作包文档和第二波交接日志第 4 到 6 节。范围只限 `apps/website` 和 `docs/work-memory`。只在本机提交；没有推送、没有开 PR、没有合并到 `main`、没有运行 `gh` 写操作、没有触发发布；没有改 `package.json`、依赖和锁文件；没碰 `apps/terminal`、`legal/`、`brand/`、`.github/`、`deploy/`、`docs/adr/` 和主检出。临时文件只放在本会话的 `scratchpad/r3-integration/` 下（测试运行时 `TMPDIR` 也指到那里）。
+
+## 结论与依据
+
+### 合并
+
+合并前用 `git -C` 核对了四个分支的头，和任务给的一致：
+
+| 顺序 | 分支 | 头 | 合并提交 |
+|---|---|---|---|
+| 1 | `feat/site-b-i18n-step2` | `5ff2ca0a` | `b1c34c2f` |
+| 2 | `feat/site-c-learn-glossary` | `39270b3f` | `10345633` |
+| 3 | `feat/site-d-market-pages` | `0f476bc3` | `266a9ea3` |
+| 4 | `feat/site-f-locale-rules` | `04af1c8f` | `cbbc0f8a` |
+
+四个分支相对 `53a62b6b` 改的文件（B 56 个、C 91 个、D 54 个、F 59 个）两两没有交集，四次合并都没有文本冲突。合并后的头 `cbbc0f8a` 上：普通构建成功；`test:dist` 147 项全过；单元测试 475 项里 19 项失败，全部来自两处语义冲突——D 的「/markets/ 下只有 D 的页面」把 B 的夹具市场页（`markets/fixture-alpha`、`markets/fixture-old`）算进来；D 的「R10 也按 F 的布局跑」在副本里伪造了一个只导出 `MARKET_READERS` 的 `english.mjs`，F 的真实 `copy-contract.test.mjs` 要 `ANY_DEX_MARKET`，模块加载失败。另外 17 项是 D 的配置变动测试，它们在副本里重跑同一套测试，失败原因相同。两处都按两边的意图改了 D 的测试（见下表 D 一行）。
+
+### 接缝逐条
+
+「修正前」指把这一轮新写或改过的测试放到 `cbbc0f8a` 的副本里跑的结果（副本在 `scratchpad/r3-integration/old/`）。
+
+| 接缝 | 处理 | 测试 | 修正前 |
+|---|---|---|---|
+| a 撞网址 | `astro.config.mjs` 顶层 `prerenderConflictBehavior: "error"` | `tests/integration-seams.test.mjs` a：注入一条生成 `/terms/` 的动态路由，构建必须失败并报 `Could not render /terms/ from route /[page]` | 副本里同样的构建退出 0，只打一条 WARN |
+| b Tailwind | `global.css` 改为 `@import "tailwindcss" source(none); @source "../";`，只扫 `src/` | `tests/built/integration-site.test.mjs` b：`tests/fixtures/integration/tailwind-probe.html` 里的 `min-w-[12.3456rem]` 不进产物 CSS | 副本构建的 CSS 含 `12.3456rem` |
+| c 按提供者 | C：`route-pages.ts` 去掉「没有 provider 字段照旧取」的回退；D：新 `src/lib/markets/route-pages.ts`（`markets`、`markets-fixtures`），五个市场路由都经 `generatedPages()` 过滤 | C 的 `learn-review-round3` 路由测试改为不带 provider 的页不取；seams c | C 的测试在副本里失败（`learn/legacy` 被取）；D 的函数在副本里不存在 |
+| d 发布目录 | `bidi-ar.test.mjs` 和 `tests/fixtures/bidi/build.mjs` 加 `WEBSITE_RELEASE_DIR` 和自己的 `cacheDir`；D 的 `market-pages-build` 另加自己的 `cacheDir`（见下文「另修的三处」）；C、D 原本已设 `WEBSITE_RELEASE_DIR`，核实过 | bidi 新增一项：构建前后默认的 `.release/published.json` 不变、自己的目录里有清单 | 副本里跑旧的 bidi 构建，默认 `published.json` 被换成夹具构建的（64 页、33 个夹具编号） |
+| e D 只加载自己的提供者 | D 的分支已做；这一轮 `tests/market-providers.mjs` 改为用 D 的工厂加节点侧的目录来源（站点的提供者对象现在经 `site-qa.ts` 读 `astro:content`） | `market-provider.test.mjs` 原有的辅助文件检查照过 | — |
+| f 真实问答 | `site-catalog.ts` 的 `siteCatalogInput(fixtures, qaFiles)` 必须给问答文件；新 `site-qa.ts`（只在构建里）从 `getCollection("market-qa")` 取并缓存目录；提供者经动态导入用它，路由直接用；`qa.ts` 一个市场一种语言只能有一个文件；D 代码里的 `FIXTURE_QA` 改成 C 集合里的两份夹具 `tests/fixtures/content/market-qa/fixturedex-stocka/{en,ja}.json`；节点测试经 `tests/market-qa-files.mjs` 从磁盘读同样的文件、用 C 的 schema 校验 | seams f 两项（查找、重复、revision 只进本语言的 factsHash）；built f：夹具页上的问答文字就是集合文件的、`published.json` 的 `answers` 有它、计划里的 `fingerprint` 等于节点按同样文件算的 `factsHash` | 副本里 built f 失败（集合文件不存在，页面上是代码里的旧文字） |
+| g R4、R5 一份 | 新 `scripts/content-rules/market-pages.mjs`：R4 的全天候写法、R5 的倍数、`times`/`fold`、`leverage of N`、cross margin、费率倍数整格放行；D 的 `markets-html-rules.mjs` 删掉自己的副本改读它，R5 另加 `english.mjs` 的 R5 和页面语言清单的 R5；只保留 D 的 R1、R2、页级 R6 | seams g：日语页的「最大レバレッジ」被拦、合规句不拦、`NIFTY 50 xyz:NIFTY XYZ` 不拦、整格倍数放行 | 副本里 D 的检查对日语页的「最大レバレッジ」返回空 |
+| h 合并后夹具构建上的 F 检查 | 全站夹具构建（`WEBSITE_FIXTURES=1`，B、C、D、F 全部提供者）+ 夹具计划构建，页面类型按 `published.json`、现有页表，再按计划认未收录的页；B 的夹具模板对市场类页面把 CTA 组挪到 `<main>` | built h：每页 R7 受限说明、按类型的 R6 风险句、D 的页级标记和注册类型一致；阿拉伯语浏览器断言（`bidi-ar.test.mjs`）在 `test:dist` 里跑 | 合并头上 `markets/fixture-alpha` 报两条 R6（没有页级组、终端链接在组外） |
+| i `<html lang dir>` | B 的合并已让 D 的阿语页输出 `lang="ar" dir="rtl"` | built i：普通构建和夹具构建每一页按注册接口的语言核对 lang 和 dir | 副本里也通过（钉住用） |
+| j 渲染一致 | — | built j：C 的夹具 `fixture-c-guide/en.md` 用 F 的渲染器渲染、经 C 的 `transformHtml()`，与产物正文（去掉要点和别名）看得见的文字和 h2/h3 的 id 一致 | 副本里也通过（钉住用） |
+| k numbers | `CANONICAL_NUMBER_PATTERN` 挪到 `src/lib/values/fingerprint.ts`，C 的 schema 和 F 的检查器都读它；F 拒绝重复数字，`criticalChangedInRevision` 允许 0、不能大于 `revision` | seams k：12 种有效期表，schema 和检查器的接受与否一致；只在锚定小节放行 `0.045` | 副本里 4 处不一致：`-0`、重复数字、`criticalChangedInRevision` 为 0（C 的三份夹具表就是 0，F 原来退出 2）、大于 revision |
+| l 看得见的文字 | C 的 `html.ts` 删掉自己的隐藏判断，直接调用 F 的 `visible.mjs`（`ownHiding`、`ownVisibility`、`isClosedDetails`）；`visible.mjs` 在 `src/` 外，Tailwind 不扫，所以 C 原来的 `col{2}apse` 写法不再需要 | seams l：17 个输入，C 的 `visibleText()` 和 jsdom + `isShownNode` 结果相同 | 副本里也通过（两份原本就一致，这一轮改成一份） |
+
+#### 另修的三处（集成后才出现）
+
+1. **语言清单的 `50x` 误报**：g 让 D 的检查读语言清单后，日语、阿语目录页的「NIFTY 50 xyz:NIFTY XYZ」被九份清单的 `*-r5-02` 读成 `50 X`（单元测试 1 项、配置变动副本里 17 项失败）。修法：R5 检查前先抹掉合约代码（`withoutContractCodes`），九份清单 `50x` 一支后面不许紧跟拉丁字母（`(?![\p{Script=Latin}\p{Nd}])`）。`english.mjs` 的已撤回主张 `\b50\s*[×x]` 对稿件同样会拦「NIFTY 50 XYZ」，英文规则冻结，没改，列为待决。
+2. **D 的夹具构建共用内容缓存**：问答改从集合取以后，`market-pages-build` 有一次构建出的页面缺了问答小节（2 项失败）：它和 `publication-plan.test.mjs` 的计划构建（不带夹具开关）同时用 `node_modules/.astro` 的内容数据。给它自己的 `cacheDir`。
+3. **D 的副本复制 `.release/`**：`market-config-copy.mjs` 复制整个网站目录时把 `.release/` 下别的测试正在写的临时构建一起复制，文件中途消失报 ENOENT（1 项失败；`.release/i18n-site-test-*/fault-off-domain/dist/.prerender/_astro`）。`.release/` 是忽略的构建输出，不再复制。
+
+#### 四个修复代理留给集成的事
+
+- B2：C、D 的夹具在开关关闭时不进 `published.json`（含 excluded）——built 测试最后一项；`UNLISTED_STATIC_FILES`：普通构建里 C、D 没有生成未收录的页，不用加；`@source` 已做；D 的计划测试改为按提供者的 `fixture` 标志取夹具页（`market-provider.test.mjs`），C 没有按关键字取的计划测试。博客文章和写进 `blog/index.html` 的夹具内容两条待决照旧。
+- C：回退已删，目录页 `learn`、`glossary` 的 provider 是 `learn`（夹具构建生成了它们）；C 的夹具构建写临时发布目录，核实过；看得见的文字一份；`numbers` 见 k；Tailwind 收窄后 `html.ts` 的避字写法已去掉（测试里拼字的写法没动）；渲染一致见 j。
+- D：问答接线见 f；R4、R5 见 g，`data-fee-factor` 的整格放行随规则一起挪进 F 的模块；D 的两套夹具构建写临时目录，核实过；路由按 provider 见 c。
+- F：渲染一致见 j；`numbers` 见 k；`published.json` 存在后 F 的产物测试照常从它读类型；B 的夹具市场页的 R6 改为页级组（h）；看得见的文字见 l；D 的问答仍按纯文本印、检查器按纯文本读，没变；合并后夹具构建上的 F 检查见 h。
+
+## 验证与限制
+
+### 检查结果
+
+（命令都在工作树里执行，`TMPDIR` 指到本会话的临时目录。）
+
+| 命令 | 结果 |
+|---|---|
+| 合并头 `cbbc0f8a`：`pnpm --filter @sairn/website test` | 475 项，456 过，19 失败（上文「合并」一节的两处语义冲突） |
+| 合并头：`build`、`test:dist` | 构建成功；147 项全过 |
+| 中途：`test`（修了 a 到 l 之后） | 482 项，18 失败（语言清单 `50 x` 误报），修后再跑 483 项 2 失败（D 的夹具构建共用内容缓存），再跑 483 项 1 失败（D 的副本复制 `.release/`），各自修正 |
+| 最终：`pnpm --filter @sairn/website test` | 483 项，483 过，0 失败，0 跳过（机器负载 40 到 60） |
+| 最终：`pnpm --filter @sairn/website build` | 成功，7 页，`published.json` 5 页、`objects.json` 70 个文件 |
+| 最终：`pnpm --filter @sairn/website test:dist` | 155 项，155 过，0 失败，0 跳过（含 `bidi-ar` 的 Chromium 断言、`learn-fixture-build`、新的 `integration-site`：它自己做一次全提供者的夹具构建和一次夹具计划构建） |
+| `pnpm test:brand` | 退出码 0：`brand:check`、`og:check` 通过；终端 8 个文件 64 项通过（`status-motion-surface-contract` 这次没超时）；官网 483 项全过；`brand-cross-app` 7 项全过 |
+| `WEBSITE_FIXTURES=1 pnpm --filter @sairn/website build` 后 `WEBSITE_FIXTURES=1 test:dist` | 构建成功；155 项里 142 过、13 失败。这是按设计的：`test:dist` 的文件查的是普通构建（`locale-page-rules` 开头就断言开关没开，`site`、`markets`、`learn-no-fixtures`、`i18n-site` 都断言没有夹具），夹具构建由各测试文件自己做（`learn-fixture-build`、`bidi-ar`、`integration-site`，以及单元测试里 B 的 `i18n-site-build`、D 的 `market-pages-build`）。13 项里有两项值得记下，见「其余待决」 |
+| `pnpm memory:test` | 12 项全过 |
+| `pnpm memory:check` | 失败：旧记录引用 Git 忽略的 `apps/terminal/public/charting_library/charting_library.js`（ENOENT），合并前就有，不是这一轮的文件 |
+
+`tests/built/tabs-browser.test.mjs` 的 G-06 和终端的 `status-motion-surface-contract` 这一轮没有出现偶发失败。
+
+修正前的复现（`cbbc0f8a` 的副本，`scratchpad/r3-integration/old/`）：把新测试放进副本，a、g、k（第一项）、b、f、h 和 C 的路由测试失败，c、f 的节点测试因新模块不存在而加载失败；另外直接复现了三件事——注入撞网址路由的构建退出 0 只告警、旧 bidi 构建把默认 `published.json` 换成 64 页的夹具清单、旧的 D 检查放过日语页的「最大レバレッジ」。i、j、l 和 k 的第二项在副本里也通过，是钉住现状的测试。
+
+### 普通构建的 dist/ 与 53a62b6b 的比较
+
+逐文件比较（`diff -rq`）：
+
+- 不同的 HTML：`index.html`、`404.html`、`blog/index.html`、`privacy/index.html`、`risk/index.html`、`support/index.html`、`terms/index.html`。差别全部是 B 第二步的有意改动：`<html dir="ltr">`、页头页脚按语言渲染（逻辑方向的 `-ms-2` 等类名、受限说明的写法）、字体回退的 `@font-face` 名称、CSS 文件名。
+- CSS：`_astro/Footer.Dy9FyseN.css` → `_astro/Footer.DTalGofa.css`。B 的各语言字体回退（`:root:lang(...)`）、C 和 D 组件里的类，以及 `@source` 收窄后去掉的 `tests/`、`docs/`、`scripts/` 里的单词带来的类（`.collapse`、`.invisible`、`.container`、`.shadow`、`.transition` 等，核对过任何产物 HTML 都不用它们）。
+- 站点地图：`sitemap-0.xml` 换成 `sitemap-en.xml`，`sitemap-index.xml` 跟着变（B 去掉了站点地图插件）。
+- 图标：两组内容相同的 SVG 文件名在两次构建之间会换（`xyz--SKHX`/`SKHY`、`xyz--BRENTOIL`/`CL`），是已知的旧行为；最后一次比较里它们碰巧相同。
+
+另和修正前的合并头 `cbbc0f8a` 的普通构建比：七个 HTML 除 CSS 文件名（和首页上一个图标文件名）外逐字节相同，`published.json` 的页面集合相同；差别只有 CSS（`@source` 收窄）。
+
+### 需要负责人决定的事
+
+- 共用契约第 2 节 `fromCategory` 的写法（D 请协调会话改：旧合约仍在快照里时可省、离开快照后必填、只许快照的品类代号或 null，`stock` 拒绝）。契约在研究仓库，不在这个分支的范围里，没改。
+- `english.mjs` 的已撤回主张 `\b50\s*[×x]`（不分大小写）会拦「NIFTY 50 XYZ」这类正常写法（指数名后接部署方代号）。英文规则冻结，要放宽需负责人定。
+- 第二波交接日志第 5 节清单里原有的事项（F 的 R5、R2、R12、「市值」译法，D 的 io:ANTH、xyz:SOXL、单页条件，B 的 og:locale，首页 hero 两个按钮）这一轮没有涉及，照旧等负责人。
+
+### 其余待决
+
+- `scripts/publication-plan.mjs` 仍用默认的 `node_modules/.astro` 缓存；和普通构建或另一次计划同时跑时会抢同一份内容数据。测试里已经让 D 的夹具构建避开；脚本本身要不要加缓存目录参数，留给 E 的发布脚本一起定（没加，因为改的是产品脚本的行为）。
+- 问答文件的 `market` 不在登记表里（例如 C 的 `fixture:CALPHA`）时现在被静默忽略；要不要让构建失败，待定。
+- B2 记下的两条（`/blog/<文章>/` 真页面会被 `checkRegisteredHtml()` 拒绝；直接写进已列文件的夹具内容只靠标记查）照旧。
+- `pnpm memory:check` 在新工作树里因旧记录引用 Git 忽略的 `apps/terminal/public/charting_library/charting_library.js` 而失败（ENOENT），是环境问题，没有补那个文件（`apps/terminal` 不在范围里）。
+- 夹具构建上跑 `test:dist` 暴露的两处潜在冲突：D 的市场目录页把没有单页的合约逐行深链进终端，`tests/built/buttons.test.mjs` 要求每个进终端的链接都是 `.btn` 按钮（`markets/index.html: directory_btc is not a .btn`）；`/markets/` 生成后英语页头的 `/#markets` 换成 `/markets/`（B 预告过），`site.test.mjs` 还钉着五个锚点。普通构建现在不生成市场目录页，所以都不失败；第一个市场首发、目录上线时，这两项会在普通构建上失败，到时要定按钮规则是否适用于目录行，并改页头断言。
+- 这一轮的改动还没有经过 Codex 评审。
+
+## 后续与替代关系
+
+集成分支的头是 `14e956cd`（这份记录另起一个提交）；下一步由协调会话整体送 Codex 评审。没有替代任何记录。
