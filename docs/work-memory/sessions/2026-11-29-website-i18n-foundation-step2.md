@@ -10,7 +10,7 @@
   "summary": "工作包 B 第二步（交付物第 1 到 13 条，第 9 条只做去掉集成、自己生成站点地图）：Base 按页面语言输出 html lang dir、og:locale、规范网址和互指标注；页头页脚按语言显示，页脚带按语言的受限地区说明和语言切换器；语言首页和 404 的语言链接只对已生成的语言出现；站点地图改成读注册接口的两个端点；构建写出 .release/published.json，最后写 .release/objects.json；common 词典十种语言（九种是临时译文）；按 :lang() 的系统字体回退；夹具只在 WEBSITE_FIXTURES=1 时由注入的路由渲染。现有英文页面除页脚空白、dir=ltr 和 -ms-2 外与基线相同。website test 200 条、test:dist 100 条、test:brand 全部通过，约 4,300 页的规模构建 7.9 秒。没有推送、开 PR 或做 Codex 评审。",
   "thread": null,
   "baseCommit": "53a62b6b",
-  "commits": ["eaf6e206", "676290a2", "0cdbdefc"],
+  "commits": ["eaf6e206", "676290a2", "0cdbdefc", "1c0fac44"],
   "sources": [
     { "path": "apps/website/docs/publication-interface.md" },
     { "path": "apps/website/src/layouts/Base.astro" },
@@ -23,7 +23,10 @@
     { "path": "apps/website/src/i18n/common.ts" },
     { "path": "apps/website/tests/i18n-site-build.test.mjs" },
     { "path": "apps/website/tests/sitemap.test.mjs" },
-    { "path": "apps/website/tests/built/i18n-site.test.mjs" }
+    { "path": "apps/website/tests/built/i18n-site.test.mjs" },
+    { "path": "apps/website/src/lib/publication/indexing.ts" },
+    { "path": "apps/website/src/lib/publication/source.ts" },
+    { "path": "apps/website/tests/i18n-indexing.test.mjs" }
   ],
   "supersedes": []
 }
@@ -80,6 +83,44 @@
 - Biome 的配置忽略 `apps/website`，`pnpm exec biome check` 对这些文件不处理任何文件；官网没有 `astro check`，类型只靠构建时的类型剥离，没有做类型检查。
 - `pnpm memory:test`：tests 12，pass 12，fail 0，skipped 0。`pnpm memory:check` 以退出码 1 失败：`ENOENT … apps/terminal/public/charting_library/charting_library.js`。这是已知问题（旧记录引用了 Git 忽略的图表库文件，新工作树里没有它），与本记录无关，没有为它改别的文件。本记录的元数据另用脚本核对过：JSON 能解析，`sources` 的 12 个路径都存在，四个必需的标题都在，议题 ID 在 `topics.json` 里，基线提交能解析。
 - **没有做**：Codex 只读评审（开发约定要求推送前做；本轮不推送）；第 9 条的第 2 个改动（删依赖、锁文件、钉版本的断言、README Platform 一节、官网规划，没开）；九种语言的正式译文；真实浏览器里各语言的版面检查。
+
+## 第 1 轮返工（2026-11-29，Codex 对抗评审之后）
+
+Codex 对 `f06c000e..004db42c` 做了只读的对抗评审（阻断 1 条、重要 4 条、次要 3 条），协调会话定了处理方式，规则是最多两轮，这是第 1 轮。返工提交 `1c0fac44`（代码、测试和接口说明）。上一次返工因额度用完中断，工作树里留着 16 个文件的改动和新文件 `indexing.ts`，没有提交，也没有测试：逐个看过，第 2、4、5、6、7 条和第 3 条的 `Nav` 部分方向对，保留并补完；`sitemap.test.mjs` 因为它删掉的导出 `SITE_FIXTURE_LEDGER` 跑不起来，改成调 `siteFixtureLedger({})`；它的 `WEBSITE_FIXTURE_PROVIDERS` 只限制夹具提供者，不够（见第 1 条），改了；`WEBSITE_FIXTURE_LAYOUT_FAULT` 改名为 `WEBSITE_FIXTURE_CASE`，多一种 `english-noindex`；发布目录检查里 `startsWith("..")` 会把 `dist/..release` 当成在外面，改成按 `..` 加分隔符判断。
+
+逐条结论（文件和行号指改动后）：
+
+1. **阻断：C、D 加夹具或正式页面后 B 的测试会失败。成立。** 推演：旧测试取「路径含 fixture 的全部页面」和固定的 13 页比，C 的 `learn/fixture-c-example` 一出来就失败；普通构建钉了七页和 `sitemap-en.xml` 一个语言文件。不止这两处：语言首页的集合、404 的链接、站点地图的文件集合、`de` 和 `ko` 没有文件、切换器的链接、第 9 条按语言统计的集合，都假设整站只有 B 的页面，C 的夹具只要有一种新语言就会让它们失败。处理：B 的固定页面列表按夹具路由写在 `<main>` 上的 `data-fixture-provider` 取（`tests/i18n-site-build.test.mjs` 的 `bFixturePaths`）；整站性质的断言放在只跑 B 四个提供者的构建上，开关是 `WEBSITE_FIXTURE_PROVIDERS`（`source.ts` 的 `selectProviders()`，只在 `WEBSITE_FIXTURES=1` 时读，夹具的和正式的提供者都算，所以 C、D 以后的正式页面也不会改动这些断言）；另一次不设它的夹具构建跑全部提供者，做整站的一致性检查（语言和方向、互指、规范网址、站点地图 = 发布清单 = 可收录页面、对象清单 = `dist/`、内链、受限地区说明），并核对 B 的页面和隔离构建里一样；普通构建只要求现有七页都在、没有夹具、有 `sitemap-en.xml` 和索引，不再钉死页数。会失败的测试：在构建出的站点上加一页由别的模板渲染的 `/learn/fixture-c-example/`，B 的列表不变，而旧的按路径过滤会把它算进去；普通构建的检查函数在多一篇日语文章和 `sitemap-ja.xml` 的站点上照样通过。限制：现在仓库里没有 C、D 的提供者，所以两次夹具构建的产物相同，真正的共存要等集成分支上再看一次。
+2. **重要：收录有两个来源。成立，两种序列都能到。** 推演：旧 `alternates()` 取同组里生成了的全部版本，不看 `indexable`，`Base` 只在自己不收录时不输出互指，所以英语版报成不收录时，简中和西语照样列它和 `x-default`；`Base` 用 `noIndex === true || !indexable`，模板传 `noIndex` 能把注册接口里可收录的页面压成 `noindex`，两份清单却照样收录。处理（按协调会话定的）：`registry.ts` 的 `alternates()` 只取生成并且可收录的版本，不收录的版本自己返回空，也不出现在别人的结果里；布局的 hreflang 和 `x-default`、发布清单的 `alternates` 都只从它取；切换器改用新的 `groupVersions()`（同组生成了的全部版本），读者仍能切到不收录的版本。`Base` 给了 `pageKey` 时 `noIndex` 只能重复注册接口，矛盾就抛错（`src/lib/publication/indexing.ts`）。会失败的测试：`english-noindex` 构建（简中和西语只列 `zh-Hans`、`es`，没有 `x-default`；英语页 `noindex`、不在清单里；切换器仍链英语版），`noindex-conflict` 构建以非零退出码失败，`tests/i18n-indexing.test.mjs` 的注册接口和 `registryNoIndex` 单元测试。退回旧实现各自失败（见下面的变异核对）。
+3. **重要：示例会让 C、D 重复认领 B 的夹具网址，注释会漏掉自己的夹具，`Nav` 只传 `locale` 得到 `<locale>_home`。成立。** 推演：接口说明第 2.2 节的示例按 `type === "learn"` 和英语过滤，开夹具时和 B 的夹具路由都产出 `/learn/fixture-partial/`；核对了 Astro 7.4.2 的 `node_modules/astro/dist/core/config/schemas/defaults.js` 第 56 行，`prerenderConflictBehavior` 默认是 `"warn"`，所以构建只告警。处理：示例改成按 `page.provider` 列出这个路由负责的提供者（含自己的夹具提供者），第 2.2 节写明不按 `type`、不按 `fixture` 过滤及原因，`ResolvedPage.fixture` 的注释、`navigation.ts` 的 `B_FIXTURE_PROVIDERS` 注释同步；`Nav` 给了 `locale` 而没给 `pageType` 时构建失败（`terminal-links.ts` 的 `headerTerminalUrl()`），接口说明第 8.2 节写明 C 传 `learn` / `glossary`、D 传 `markets`、语言首页传 `home`。会失败的测试：`nav-without-page-type` 构建失败；`headerTerminalUrl` 单元测试；接口说明里不再有旧示例和 `pageType ?? "home"`。没有把 `prerenderConflictBehavior` 设成 `"error"`：那是 `astro.config.mjs` 顶层的选项，不在第 15 节给 B 的两段里，列为待负责人决定。
+4. **重要：发布目录设进 `dist/` 时对象清单不完整。成立。** 推演：`published.json` 先写进 `dist/.release/`，对象清单扫描时把它列为上传对象，最后写的 `objects.json` 不在清单里。处理：`finishBuild()` 一开始调 `assertOutsideDist()`，发布目录是 `dist/` 或在它下面就失败，什么都不写。会失败的测试：`WEBSITE_RELEASE_DIR=<dist>/.release` 的真实构建以非零退出码失败、目录没有建出来；`finishBuild` 和 `assertOutsideDist` 的单元测试（含 `dist/..release` 和 `..dist` 两个边界）。
+5. **重要：按语言的字体排在通用族之后。成立。** 推演：Fonts API 把 `fallbacks` 写进 `--font-plex-sans`，展开后是 Plex、`ui-sans-serif`、`system-ui`、`-apple-system`、`"Segoe UI"`、`sans-serif`，`:lang()` 的名单只能接在后面。处理（协调会话把 `fonts` 段归给 B 第二步，只动了这一段，没碰 `markdown` 段）：Plex Sans 的 `fallbacks` 只留 `"IBM Plex Sans"`；`locale-fonts.css` 写整站的 `--font-sans`，英语是 Plex 加原来那串通用族，各语言是 Plex、本语言的系统字体、再通用族。构建出的 CSS 里 `@theme` 那句在 `@layer theme` 里，新规则不在层里，靠层序胜出。会失败的测试：`tests/i18n-indexing.test.mjs` 核对配置和样式表的顺序，`tests/built/i18n-site.test.mjs` 核对构建出的 CSS；把 `fallbacks` 改回原样时失败。`tests/built/home-layout.test.mjs`（现有的产物测试）里钉 `--font-plex-sans` 值的那条断言随之改写，另加一条钉英语的 `--font-sans`，英语实际的字体顺序和以前相同。没有在真机或浏览器里看过各语言的渲染。
+6. **次要：普通构建会处理夹具专用输入。成立。** 推演：`site.ts` 的 `import.meta.glob(..., { eager: true })` 在普通构建里也加载 `fixtures-site.ts`，它的模块顶层调 `scaleCount()`，`WEBSITE_FIXTURE_SCALE=invalid` 就抛错。处理：规模页面改成在 `pages()` 和 `ledger`（取值器）被注册接口调用时才算，注册接口只对运行的提供者读这两样。会失败的测试：不开夹具、设四个夹具专用变量（含非法的规模和不存在的提供者编号）的构建成功；开夹具时非法规模照样失败；子进程里带非法规模导入这个模块不抛错。
+7. **次要：404 多一行可见正文。成立。** 处理：去掉 `This site in other languages` 那一行，组名只作 `<nav>` 的 `aria-label`。会失败的测试：夹具构建的 404 正文去掉语言链接那组之后等于普通构建的 404 正文，那组的文字等于链接文字。
+8. **次要：三处变异能绕过验收。成立。** 处理：`checkLanguageAndDirection` 按测试里自己写的一张表核对每页的 `og:locale`；`checkManifests` 逐页核对发布清单的 `alternates` 等于这页 HTML 的 hreflang（`x-default` 除外）；`checkHreflang` 另要求每个被列出的版本可收录；第 9 条按页面本身（语言首页、夹具页的编号）定出应有的页面类型，逐个链接核对 `utm_campaign`，页头必须有终端链接。三个变异各跑了一次，都有测试失败（见下）。
+
+**变异核对**（改完跑、再改回，用临时脚本逐个替换源码）：评审的三个变异——阿拉伯语 `og:locale` 改成 `en_US` → 2 条失败；`manifestData()` 滤掉 `ar` → 3 条失败；`Nav` 的新调用固定 `"home"` → 2 条失败。退回本轮的修正——`alternates()` 改回不看 `indexable` → 2 条失败；`Base` 改回 `noIndex === true || !indexable` → 1 条失败；`Nav` 改回默认 `home` → 2 条失败；去掉发布目录检查 → 2 条失败；规模改回在模块顶层读 → 2 条失败；404 加回标题行 → 1 条失败；字体回退改回原样 → 1 条失败。
+
+**现有页面的产物**：把 `004db42c` 的 `apps/website`、`brand`、`legal`、`apps/terminal/src` 用 `git archive` 取到草稿目录、借用本工作树的依赖构建一次，和本轮的构建比较七个现有页面：去掉 CSS 文件名哈希、CSP 哈希、字体名哈希和 `--font-plex-sans` 的值之后逐字相同；`--font-plex-sans` 从 Plex 加通用族变成只有 Plex，通用族挪进 `--font-sans`。`sitemap-en.xml`、`sitemap-index.xml`、`robots.txt` 逐字相同。
+
+**命令和真实结果**（Node 24.15.0、pnpm 10.21.0，2026-11-29）：
+
+| 命令 | 结果 |
+|---|---|
+| `pnpm --filter @sairn/website test` | tests 215，pass 215，fail 0，cancelled 0，skipped 0，todo 0 |
+| `pnpm --filter @sairn/website build` | 成功，7 页；「5 indexable page(s) in published.json, 70 file(s) in objects.json」 |
+| `pnpm --filter @sairn/website test:dist` | tests 101，pass 101，fail 0，cancelled 0，skipped 0，todo 0 |
+| `pnpm test:brand` | 退出码 0：Brand check passed；og:check 两张图逐像素相同；终端 Test Files 8 passed，Tests 64 passed；官网 tests 215 pass 215；跨应用 tests 7 pass 7，skipped 0 |
+| `tests/i18n-site-build.test.mjs`（`pnpm test` 里也跑） | tests 22，pass 22，fail 0；14 次构建，约 21 秒 |
+| 规模构建 `WEBSITE_FIXTURES=1 WEBSITE_FIXTURE_SCALE=4300 node tests/site-build.mjs …`，`/usr/bin/time -l` | 退出码 0；实耗 6.10 秒（user 5.73、sys 1.84），最大常驻内存 732,282,880 字节；4,329 个 HTML、`dist/` 共 4,401 个文件、`du` 142,632 KB；published.json 4,325 页、29 条 `excluded`；各语言站点地图 45,949–48,919 字节，索引 752 字节。产物目录用完删除 |
+
+**需要负责人或协调会话定的**：
+
+- 共用契约第 8 节和工作包 B 验收第 2 条写的是「同组里可生成的语言」，本轮按协调会话的裁定收窄成「可生成并且可收录」；契约在研究仓库里，本工作包不改，要由协调会话改文字。切换器仍链不收录的版本（交付物第 6 条说的是「可生成」）。
+- 是否在 `astro.config.mjs` 顶层设 `prerenderConflictBehavior: "error"`，让两个路由产出同一个网址时构建失败，而不是只告警。不在 B 的两段里，没有动。
+- `WEBSITE_FIXTURE_PROVIDERS`、`WEBSITE_FIXTURE_CASE` 是新的测试开关，只在 `WEBSITE_FIXTURES=1` 时读；契约第 3 节「夹具只在开关打开时参与」不受影响，要不要写进契约由协调会话定。
+
+**其余待决**：两次夹具构建现在产物相同，B 的断言和 C、D 共存的实效要在集成分支上再跑一次；各语言字体的真实渲染没有看过；第 2 轮评审没有做。
 
 ## 后续与替代关系
 
