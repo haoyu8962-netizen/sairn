@@ -2,8 +2,8 @@
 import Base from "@/layouts/Base.astro";
 import Nav from "@/components/Nav.astro";
 import Footer from "@/components/Footer.astro";
-import MarketPage from "@/components/markets/MarketPage.astro";
-import MigrationNotice from "@/components/markets/MigrationNotice.astro";
+import MarketPage from "@/components/MarketPage.astro";
+import MarketMigrationNotice from "@/components/MarketMigrationNotice.astro";
 import { getSiteCatalog } from "@/lib/markets/site-catalog";
 import { assertMarketStructureCurrent } from "@/lib/markets/structure";
 import { generatedPages, localeParam, viewContext } from "@/lib/markets/routes";
@@ -34,7 +34,7 @@ const view = notice ? null : marketPageView(context, page.coin as string);
 {notice ? (
 	<Base title={notice.title} description={notice.title} path={notice.path} locale={page.locale} pageKey={page.key} noIndex>
 		<Nav locale={page.locale} />
-		<MigrationNotice view={notice} />
+		<MarketMigrationNotice view={notice} />
 		<Footer locale={page.locale} />
 	</Base>
 ) : view && (

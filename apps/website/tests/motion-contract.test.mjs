@@ -8,7 +8,7 @@
 
 import assert from "node:assert/strict";
 import { readdirSync, readFileSync } from "node:fs";
-import { dirname, relative, resolve } from "node:path";
+import { dirname, resolve } from "node:path";
 import test from "node:test";
 import { fileURLToPath } from "node:url";
 import tokens from "../../../brand/loader/sairn-motion.tokens.json" with { type: "json" };
@@ -21,11 +21,10 @@ const BASE = readFileSync(resolve(WEBSITE_ROOT, "src/layouts/Base.astro"), "utf8
 const CSP = readFileSync(resolve(WEBSITE_ROOT, "src/lib/csp.ts"), "utf8");
 const TABS_SCRIPT = readFileSync(resolve(WEBSITE_ROOT, "src/scripts/tabs.ts"), "utf8");
 const KEYFRAMES = ["hero-reel", "ticker-scroll", "reveal-rise"];
-// Every component file, those in the work packages' subdirectories (src/components/markets/, …) included.
-const COMPONENTS = readdirSync(resolve(WEBSITE_ROOT, "src/components"), { recursive: true, withFileTypes: true })
-	.filter((entry) => entry.isFile())
-	.map((entry) => relative(resolve(WEBSITE_ROOT, "src/components"), resolve(entry.parentPath, entry.name)))
-	.map((file) => ({ file, text: readFileSync(resolve(WEBSITE_ROOT, "src/components", file), "utf8") }));
+const COMPONENTS = readdirSync(resolve(WEBSITE_ROOT, "src/components")).map((file) => ({
+	file,
+	text: readFileSync(resolve(WEBSITE_ROOT, "src/components", file), "utf8"),
+}));
 
 test("the motion custom properties equal the brand motion tokens", () => {
 	assert.deepEqual(MOTION_CSS_VARIABLES, {

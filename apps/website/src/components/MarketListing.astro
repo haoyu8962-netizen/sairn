@@ -1,7 +1,7 @@
 ---
 import { marketsText } from "@/lib/markets/dictionary";
 import type { ListingPageView } from "@/lib/markets/views";
-import Breadcrumbs from "./Breadcrumbs.astro";
+import MarketBreadcrumbs from "./MarketBreadcrumbs.astro";
 import MarketGroup from "./MarketGroup.astro";
 
 interface Props {
@@ -19,7 +19,7 @@ const labels = {
 ---
 
 <main id="main" data-cta-group data-market-listing class="mx-auto w-full max-w-site px-5 py-10 sm:px-8 md:py-14">
-	<Breadcrumbs crumbs={view.breadcrumbs} label={text("breadcrumb.label")} />
+	<MarketBreadcrumbs crumbs={view.breadcrumbs} label={text("breadcrumb.label")} />
 	<section id="overview" aria-labelledby="listing-title" class="mt-6 max-w-3xl">
 		<h1 id="listing-title" class="text-2xl font-medium text-balance md:text-3xl">{view.title}</h1>
 		<p class="mt-4 text-md text-fg-muted">{view.intro}</p>

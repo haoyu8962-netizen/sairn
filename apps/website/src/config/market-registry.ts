@@ -7,7 +7,7 @@
 // `unit` and `settlement` are written only where the deployer's page states them, and without the referent's name,
 // so two contracts with the same arrangement compare equal in the single-page condition (src/lib/markets/catalog.ts).
 // A field without a source is left out and the page does not show it. Not registered from the batch 2 candidates
-// (see apps/website/docs/market-pages.md): xyz:SOXL (the fund's name carries a leverage multiple, R5), io:TCNT and
+// (see docs/work-memory/sessions/2026-11-29-website-market-pages.md): xyz:SOXL (the fund's name carries a leverage multiple, R5), io:TCNT and
 // io:XIAOMI (the deployer's page gives only an exchange code, no company name).
 
 import type { LocaleCode } from "../i18n/locales.ts";

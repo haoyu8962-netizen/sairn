@@ -1,7 +1,7 @@
 // Which batch of the market registry is open for which locale (shared contract §11), with the date and the basis
 // of every opening. Batches only open (contract §3): an opening is never removed once a page of that batch has been
 // published in that locale; the page registry fails the build and the plan when a published page's batch is closed.
-// To take a page down use the withdrawal list instead. Steps to open the next batch: apps/website/docs/market-pages.md.
+// To take a page down use the withdrawal list instead. Steps to open the next batch: docs/work-memory/sessions/2026-11-29-website-market-pages.md.
 
 import type { LocaleCode } from "../i18n/locales.ts";
 

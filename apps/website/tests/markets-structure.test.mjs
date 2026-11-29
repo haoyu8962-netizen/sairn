@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { readdirSync, readFileSync } from "node:fs";
-import { dirname, relative, resolve } from "node:path";
+import { dirname, resolve } from "node:path";
 import test from "node:test";
 import { fileURLToPath } from "node:url";
 import { getHip3DeployerDocumentationUrl } from "../../terminal/src/config/hip3-deployers.ts";
@@ -101,10 +101,9 @@ test("the date rules are not checked when the module is imported", () => {
 		assert.doesNotMatch(text, /lib\/markets\/structure/, `${component} must not import the market structure`);
 	}
 	// A page that renders a component reading the snapshot (Fees builds its HIP-3 example from it) checks its age.
-	const readers = readdirSync(resolve(WEBSITE_ROOT, "src/components"), { recursive: true, withFileTypes: true })
-		.filter((entry) => entry.isFile())
-		.map((entry) => relative(resolve(WEBSITE_ROOT, "src/components"), resolve(entry.parentPath, entry.name)))
-		.filter((file) => /lib\/markets\/structure/.test(readFileSync(resolve(WEBSITE_ROOT, "src/components", file), "utf8")));
+	const readers = readdirSync(resolve(WEBSITE_ROOT, "src/components")).filter((file) =>
+		/lib\/markets\/structure/.test(readFileSync(resolve(WEBSITE_ROOT, "src/components", file), "utf8")),
+	);
 	assert.ok(readers.includes("Fees.astro"), "expected Fees.astro to read the snapshot for its growth-mode example");
 	for (const page of listPages(resolve(WEBSITE_ROOT, "src/pages"))) {
 		const text = readFileSync(page, "utf8");

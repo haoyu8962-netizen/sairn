@@ -286,11 +286,11 @@ test("R10 fails when a market template writes a dex-prefixed contract code by ha
 				env,
 			});
 		assert.equal(run().status, 0, "the copied tree passes R10 before the mutation");
-		const template = join(website, "src/components/markets/MarketPage.astro");
+		const template = join(website, "src/components/MarketPage.astro");
 		writeFileSync(template, readFileSync(template, "utf8").replace("<MarketQa", "<p>xyz:TSM</p>\n\t<MarketQa"));
 		const mutated = run();
 		assert.notEqual(mutated.status, 0);
-		assert.match(mutated.stdout, /src\/components\/markets\/MarketPage\.astro: \\?"xyz:T/);
+		assert.match(mutated.stdout, /src\/components\/MarketPage\.astro: \\?"xyz:T/);
 	} finally {
 		rmSync(root, { recursive: true, force: true });
 	}

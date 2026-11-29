@@ -3,9 +3,9 @@ import ButtonLink from "@/components/ButtonLink.astro";
 import Ltr from "@/components/Ltr.astro";
 import { marketsText } from "@/lib/markets/dictionary";
 import type { MarketPageView } from "@/lib/markets/views";
-import Breadcrumbs from "./Breadcrumbs.astro";
+import MarketBreadcrumbs from "./MarketBreadcrumbs.astro";
 import MarketQa from "./MarketQa.astro";
-import TextParts from "./TextParts.astro";
+import MarketTextParts from "./MarketTextParts.astro";
 
 interface Props {
 	view: MarketPageView;
@@ -17,22 +17,22 @@ const text = (key: string) => marketsText(locale, key);
 ---
 
 <main id="main" data-cta-group data-market-page={view.key} data-market-class={view.marketClass} class="mx-auto w-full max-w-site px-5 py-10 sm:px-8 md:py-14">
-	<Breadcrumbs crumbs={view.breadcrumbs} label={text("breadcrumb.label")} />
+	<MarketBreadcrumbs crumbs={view.breadcrumbs} label={text("breadcrumb.label")} />
 
 	<section id="overview" aria-labelledby="market-title" class="mt-6 max-w-3xl">
-		<h1 id="market-title" class="text-2xl font-medium text-balance md:text-3xl"><TextParts parts={view.titleParts} /></h1>
-		<p class="mt-4 text-md text-fg-muted"><TextParts parts={view.overviewParts} /></p>
+		<h1 id="market-title" class="text-2xl font-medium text-balance md:text-3xl"><MarketTextParts parts={view.titleParts} /></h1>
+		<p class="mt-4 text-md text-fg-muted"><MarketTextParts parts={view.overviewParts} /></p>
 		{view.notReviewed && <p data-not-reviewed class="mt-3 text-sm text-fg-muted">{view.notReviewed}</p>}
 		{view.overviewNotShares && <p data-not-shares class="mt-3 text-sm text-fg-muted">{view.overviewNotShares}</p>}
 		<div class="mt-6 flex flex-col items-start gap-3">
-			<ButtonLink href={view.terminalUrl} variant="primary" size="md" icon="external"><TextParts parts={view.ctaLabelParts} /></ButtonLink>
+			<ButtonLink href={view.terminalUrl} variant="primary" size="md" icon="external"><MarketTextParts parts={view.ctaLabelParts} /></ButtonLink>
 			<p class="text-xs text-fg-subtle">{view.risk}</p>
 		</div>
 	</section>
 
 	<section id="what-it-is" aria-labelledby="what-it-is-title" class="mt-12 max-w-3xl">
 		<h2 id="what-it-is-title" class="text-lg font-medium">{text("whatItIs.title")}</h2>
-		<p class="mt-3 text-sm text-fg-muted"><TextParts parts={view.whatItIs.referencesParts} /></p>
+		<p class="mt-3 text-sm text-fg-muted"><MarketTextParts parts={view.whatItIs.referencesParts} /></p>
 		<p class="mt-2 text-sm text-fg-muted">{view.whatItIs.position}</p>
 		{view.whatItIs.notShares && <p data-not-shares class="mt-2 text-sm text-fg-muted">{view.whatItIs.notShares}</p>}
 		{view.whatItIs.notIpo && <p data-not-ipo class="mt-2 text-sm text-fg-muted">{view.whatItIs.notIpo}</p>}
