@@ -7,15 +7,16 @@
   "kind": "task",
   "status": "recorded",
   "topics": ["jurisdiction-marketing", "i18n-runtime"],
-  "summary": "在接缝提交 53a62b6b 上做工作包 C：learn、glossary、facts、market-qa 四个集合和 glossary-pointers，显式锚点与取数标记的处理函数，文章和术语的提供者（资格、valuesHash、跨文件检查、14 天变旧告警），文章、术语和两个目录页的模板与路由，Article/BreadcrumbList/DefinedTerm/CollectionPage 结构化数据，取数标记登记模块和 checkedValues 指纹命令，learn 词典（九种译文是临时的），稿件格式说明。夹具只在 WEBSITE_FIXTURES=1 时读入。官网源码测试 193 项、构建、构建后测试 116 项、test:brand 全部通过；普通构建的 dist/ 与基线相比只差两组同哈希 SVG 的文件名。没有推送、没有开 PR、没有做交叉评审。",
+  "summary": "在接缝提交 53a62b6b 上做工作包 C：learn、glossary、facts、market-qa 四个集合和 glossary-pointers，显式锚点与取数标记的处理函数，文章和术语的提供者（资格、valuesHash、跨文件检查、14 天变旧告警），文章、术语和两个目录页的模板与路由，Article/BreadcrumbList/DefinedTerm/CollectionPage 结构化数据，取数标记登记模块和 checkedValues 指纹命令，learn 词典（九种译文是临时的），稿件格式说明。夹具只在 WEBSITE_FIXTURES=1 时读入。官网源码测试 193 项、构建、构建后测试 116 项、test:brand 全部通过；普通构建的 dist/ 与基线相比只差两组同哈希 SVG 的文件名。没有推送、没有开 PR、没有做交叉评审。同日按 Codex 只读评审（范围 53a62b6b..0c25e98e）做第 1 轮返工，提交 7839aba0：渲染后正文的二次检查（引用和列表里的标题、重复 id、只有注释的小节、源文件看不到的取数标记），字符引用或转义写出的标记让构建失败，市场页问答在单文件校验里查取数标记，变旧译文缺指向的小节时不链，跨行内格式的首次提及，14 天按时刻比，指纹命令拒绝空编号，模板给页头传 pageType，产物测试只查 C 自己的页面；合并时要改的地方记在正文。",
   "thread": null,
   "baseCommit": "53a62b6b",
-  "commits": ["02d0de65"],
+  "commits": ["02d0de65", "7839aba0"],
   "sources": [
     { "path": "apps/website/docs/content-format.md" },
     { "path": "apps/website/docs/publication-interface.md" },
     { "path": "apps/website/src/content.config.ts" },
     { "path": "apps/website/src/lib/learn/pages.ts" },
+    { "path": "apps/website/src/lib/learn/markdown.ts" },
     { "path": "apps/website/src/lib/values/registry.ts" },
     { "path": "apps/website/src/lib/values/fingerprint.ts" },
     { "path": "apps/website/tests/built/learn-fixture-build.test.mjs" }
@@ -52,6 +53,47 @@
 - `pnpm memory:test`：12 项通过。`pnpm memory:check`：退出码 1，ENOENT `apps/terminal/public/charting_library/charting_library.js`（新工作树没有取图表库，已知问题，没有为它改无关文件，所以本记录的格式没有经它核对）。
 
 没有做的：交叉评审（Codex 只读评审）没有跑；没有推送、没有开 PR；`<html lang>`、互指标注、页头页脚本地化和终端链接 `lang` 参数的产物断言留到和 B 第二步合并之后；「同一份夹具走检查器」等 F 交付。
+
+## 第 1 轮返工（2026-11-29）
+
+Codex 对固定范围 `53a62b6b..0c25e98e` 做了只读的对抗评审（11 条：阻断 3、重要 5、次要 3），协调会话定了第 2、3、7、10 条的处理方式。修正在提交 `7839aba0`。逐条：
+
+| 条 | 结论 | 处理 | 修正前会失败的测试，或文档里的对应规则 |
+|---|---|---|---|
+| 1 正文的第二个 H1、引用里无锚点的 H2、重复 id | 成立。在 `0c25e98e` 上照评审改夹具复现：构建成功，页面两个 H1，`unanchored-h2` 自动锚点，H2、H3 都是 `id="funding"` | `markdown.ts` 新增 `checkRenderedHtml()`，在 Astro 渲染出的 HTML 上再查：任何 H1、不带 `{#…}` 的 H2、和逐行分析不一致的 H2 锚点序列、应用显式锚点后重复的 `id`（模板的 `key-points`、`related`、`trade` 一并算）；`pages.ts` 的 `readDocument()` 调它，问题带文件路径；`collections.ts` 要求构建里每个条目都有渲染结果 | `learn-fixture-build` 的 `rendered-structure`（评审的三处改动，三条报错都要出现）；`learn-markdown` 的「the rendered body: a second H1…」；`learn-pages` 的「rendered bodies…」 |
+| 2 HTML 实体写的标记显示了费率、不计指纹 | 成立。复现：`&#123;&#123;value:fee.taker.base&#125;&#125;` 显示 0.045%；反斜杠转义 `\{\{value:fee.maker.base\}\}` 同样显示 0.015% | 按协调会话的决定选「构建失败」：识别仍只有 `TOKEN` 一份（`tokensIn()`、`replaceTokens()`）；`encodedTokens()` 把花括号的字符引用（十进制、十六进制、`&lbrace;` 等，数字形式不带分号也算）和 Markdown 反斜杠转义还原后再找，多出来的标记就是问题，正文、front matter、问答都查；渲染后 HTML 里的标记还必须和源文件逐个对应。`content-format.md` 第 6.4 节写明 | `encoded-token`（评审原样）；`learn-pages` 的「an encoded token is neither shown unseen by valuesHash nor hidden from the translation comparison」（含当前译文绕过标记比对的那一半） |
+| 3 合入 B 后两项产物测试把 B 的页面算进来 | 成立（测试部分）。路由不重复生成网址，评审自己也这样说 | 照协调会话：(a) 产物测试只查 C 的页面，选**前缀**：slug 以 `fixture-c-` 开头的文章和术语，加 C 的提供者声明的两个目录页（它们的子页只取 C 的编号）；测试文件开头和 `content-format.md` 第 9 节写明，全站集合留给 B。(b) 路由按 `page.provider` 过滤留到合并，见下面「合并时要改的地方」 | 叠加 B 第二步 `004db42c` 的临时副本里 `test:dist` 126 项全过（评审时 119 过 2 败） |
+| 4 只有注释和小标题的答案照样登记 | 成立。复现：构建成功 | 逐行分析不把 HTML 注释（单行、多行）算作内容；渲染后的检查另算一遍「有内容的小节」，`answers` 要两边都算有内容 | `answer-comment-only`（评审原样）；`learn-markdown` 两条 |
+| 5 旧译文生成时术语指向落到不存在的小节 | 成立（`pages.ts` 只对英文稿查锚点，`view.ts` 只看目标页是否生成） | `view.ts` 新增 `pointerReachable()`：目标在这种语言可生成**并且**这种语言的文件有这个锚点，正文链接和术语目录都用它；`content-format.md` 第 6.6 节加了这个例子 | 构建成功的夹具副本 `stale-pointer`（评审的事件序列）和测试「a stale translation without the pointer's section…」 |
+| 6 指纹命令吞掉空编号 | 成立 | 列表里有空项（`a,,b`、末尾逗号）时退出码 1、标准输出为空 | `values-fingerprint` 测试加了两组参数 |
+| 7 页头链接用首页活动代号 | 成立 | 照协调会话：文章和术语模板传 `pageType={kind}`，目录模板传 `learn` 或 `glossary`。本分支的 Nav 不认这个属性，没有影响 | 新文件 `tests/learn-templates.test.mjs` 读模板源码；产物效果合并后测。临时副本里已看到 `ja_learn`、`ja_glossary`、`en_learn` |
+| 8 非英语风险句的变异不被发现 | 成立 | 每个内容页的进终端区块必须含这种语言的 `common` 风险句（没有这种语言的文件时照 `ui.ts` 回退英文） | 照评审的变异改 `view.ts` 后，「every article and term page…」在 `de/learn/fixture-c-guide/` 失败 |
+| 9 满 15 天才报警 | 成立（先取整再比） | 按毫秒比是否超过 14 天，消息里的天数仍向下取整；`content-format.md` 第 4.3 节写了例子 | `learn-pages` 的变旧测试加了 `2026-11-24T06:00:01Z` 必须报警 |
+| 10 问答的跨文件和回答内容规则 | 成立。C 的部分已改 | 照协调会话：问答 `q`、`a` 里没登记、写法不对、编码写出的标记在单文件校验（`marketQaSchema`）里就让构建失败；跨文件锚点比对归 D 的提供者，写死数字归 F 的检查器，`content-format.md` 第 5.3 节列了分工和评审的例子 | `qa-unknown-token`（评审原样：锚点改 `qa-other`、回答 `{{value:fee.no-such}} 5%.`）；`learn-pages` 的问答测试 |
+| 11 跨行内格式时链到第二次提及 | 成立 | `terms.ts` 改为在读者看到的文字上找（跨 `em`、`strong`、`bdi` 等行内标签，别的标签和跳过的元素当分隔）；第一次提及能整个包住（必要时把紧邻的开、闭标签一起包进去）就链，包不住就这一页不链，不再链到后面 | `learn-markdown` 的「term links: a first mention across inline formatting…」，在旧 `terms.ts` 上失败 |
+
+「修正前会失败」的核对方法：把这次改过的九个源文件临时换回 `0c25e98e` 的版本，保留新测试跑一遍：源码测试 8 项失败、夹具构建测试 5 项失败（上表各条都在其中）；换回后全部通过。第 8 条另用评审的变异核对。
+
+比评审多做的、偏保守的地方：模板的三个保留锚点不管区块是否渲染都算已占用；front matter 里用字符引用写的标记也让构建失败（页面上显示为字面文字，不会显示数值，但写法同样不合规）；问答里反斜杠转义的花括号也拒绝，因为 D 怎样渲染回答还没定。
+
+### 本轮验证
+
+本机，Node 24.15.0，工作区即提交 `7839aba0`：
+
+- `pnpm --filter @sairn/website test`：204 项，通过 204，失败 0，跳过 0（上一轮 193）。
+- `pnpm --filter @sairn/website build`：退出码 0。新旧源文件（`0c25e98e` 和本轮）的普通构建各做一份比较：文件集合相同（70 个）；HTML、CSS、JS 按那两组同哈希 SVG 的文件名归一后逐字节相同，其余文件逐字节相同。
+- `pnpm --filter @sairn/website test:dist`：121 项，通过 121，失败 0，跳过 0（夹具构建测试 23 项，多了 4 份弄坏的副本和 1 份应当构建成功的副本）。
+- `pnpm test:brand`：brand:check、og:check 通过；终端 vitest 8 个文件 64 项通过；官网测试 204 项通过；跨应用品牌测试 7 项通过。
+- `tsc --noEmit -p apps/website`：只有两条既有的终端路径别名错误。
+- `pnpm memory:test`：12 项通过。`pnpm memory:check` 仍是上一轮那个 ENOENT（工作树没有终端的图表库），本记录的元数据只用 `JSON.parse` 和四个必需标题核对过。
+- 叠加 B 第二步：把本分支克隆到临时目录，`git merge --no-commit 004db42c`（无冲突），复用本工作树的依赖。`test:dist` 126 项全过；源码测试 238 项里 9 项失败，其中 `fees.test.mjs` 是因为临时副本没有终端的依赖，另 8 项都在 B 的 `tests/i18n-site-build.test.mjs`，见下一节。临时副本不属于仓库，用完删除。
+
+### 合并时要改的地方
+
+- **路由按提供者过滤**：`apps/website/src/lib/learn/routes.ts` 第 29 行（`contentPaths` 的 `.filter`）加 `C_PROVIDERS.has(page.provider)`，第 40 行（`catalogPaths` 的 `.filter`）同样加。C 的提供者编号是 `learn`（`src/lib/publication/providers/learn.ts`：真实稿件和两个目录页的声明）和 `learn-fixtures`（`providers/learn-fixtures.ts`，`fixture: true`）。`C_PROVIDERS` 建议就放在 `routes.ts`。现在不改，因为本分支的 `ResolvedPage` 还没有 B 第二步加的 `provider` 字段。
+- **页头的活动代号**：两个模板已传 `pageType`。合并后在 `learn-fixture-build.test.mjs` 加产物断言：页头的终端链接是 `<语言>_learn`（文章、学习目录）或 `<语言>_glossary`（术语、术语目录）。
+- **B 的全站测试和 C 的夹具**：`WEBSITE_FIXTURES=1` 同时打开 B 和 C 的夹具，B 的 `tests/i18n-site-build.test.mjs` 是按只有 B 夹具的全站写的（页面清单、德语和韩语没有页面、站点地图文件列表、语言切换和 404 的链接、`published.json`、终端链接），合并后失败 8 项。这不是本轮引入的，C 的夹具从第一次提交就有。合并时二选一：B 的这个测试给它的构建设 `WEBSITE_FIXTURE_CONTENT=<空目录>`，只读 B 的夹具；或者它的期望把 C 的夹具页面算进去。文件归 B。
+- 上一轮记下的仍然有效：`ui.ts` 的 `commonText` 接 B 的 `common` 词典后去掉英文回退；D 接 `market-qa` 时实现第 5.3 节归 D 的检查。
 
 ## 后续与替代关系
 
