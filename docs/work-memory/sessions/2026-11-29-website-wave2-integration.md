@@ -141,6 +141,64 @@
 - 修正 `4fe33701`：`tests/built/home-layout.test.mjs` 的页头断言在 `dist/markets/index.html` 存在时改为四个锚点加一个 `/markets/` 链接。证明：副本的夹具产物上旧断言失败、新断言通过；把页头的 `/markets/` 链接改掉后新断言失败；普通产物上新文件 16 项全过。
 - 留下的发现（没有修，不阻断合并）：D 目录行不是 `.btn`（上节，需定按钮规则）；R4 的写法表放过 `Trade 24 hours, every day` 和日语 `24時間取引できます`（语言清单没有 R4 条目，D 的 R4 只读 `AROUND_THE_CLOCK`）；R5 的 `x 1` 会误报 `USD x 1 share` 这类乘号写法；F 的 `numbers` 不认拼写出来的数字（`every eight hours`）。这些写法表本来就声明不完备，靠发布前两个模型的评审兜底。
 
+## 集成分支第 1 轮返工：DB 部分（2026-11-29 晚）
+
+工作树 `site-int-db`，分支 `feat/site-wave2-int-db`，从集成头 `482a45a5` 开出；另一个代理同时改 C、F 部分，之后由合并代理合回集成分支。范围是 Codex 对集成分支评审的 D 全部（int-d.md）、B 第二步和接缝（int-b.md），以及 C 部分第 5 条（市场问答，int-c.md）。处理方式照协调会话定的九条。提交：`f53eecae`（市场侧）、`613404db`（发布侧），这份记录另起一个提交。
+
+### 逐条结论
+
+| 条目 | 结论 | 处理 |
+|---|---|---|
+| D 阻断 / B 重要 4：首个市场首发后按钮断言失败 | 成立（482a45a5 副本写入 BTC 英语首发台账，`markets/index.html: directory_eth is not a .btn`） | 目录表格里没有单页的行，链接带 `data-directory-link`；`tests/built/button-rules.mjs` 只放过「带这个标记、在市场目录或列表页表格的市场行里、槽位是 `directory_*`、不带 `data-own-page`」的链接，标记放错地方本身报错；其余进终端的链接照常要求 `.btn`。新测试 `tests/market-first-release.test.mjs` 在网站副本里写入首发台账和第一篇博客，做普通构建，再在副本里跑 `buttons`、`markets`、`i18n-site`、`learn-no-fixtures` 四个产物测试 |
+| D 重要 1 / C 重要 5：问答文件放错目录、译文锚点不同、未登记市场 | 成立（副本里 `not-btc/en.json` 照样渲染到 BTC，`translatedFrom: 1` 的日语用 `qa-review-different` 照样构建，ATOM 静默消失） | `src/lib/markets/qa.ts` 的 `marketQaProblems`，由 `buildMarketCatalog` 在读进集合后执行：目录名必须是 `market` 的 slug，文件名必须是 `locale` 的语言表文件名，`market` 必须已登记，译文必须有英文问答、`translatedFrom` 不能大于英文 `revision`、等于时锚点集合必须相同（小于时照契约暂留）；每条报出文件位置。`site-qa.ts` 和 `tests/market-qa-files.mjs` 都把集合的 id 和路径带进来。C 的问答夹具原来指向未登记的 `fixture:CALPHA`，挪到 D 的登记夹具 `fixturedex:PENDING`（目录 `fixturedex-pending`），`learn-fixture-build` 里两处路径跟着改 |
+| D 重要 2：问答里的取数标记原样显示 | 成立 | 回答和问题按 C 的登记和格式化函数换成登记值（数字类值是参数，`MarketTextParts` 包从左到右隔离），用到的非易变值用 C 的 `valuesHash` 计入 `factsHash`（新字段 `qaValues`）；未登记编号构建失败。没有改 `src/lib/learn/` 的规则 |
+| D 重要 3：旧部署方离开快照后迁移说明缺 R1 | 成立 | `src/config/` 里原来没有部署方全称表（`deployers.ts` 只有 Pre-IPO 条款），新增 `DEPLOYER_NAMES`（xyz、para、mkts、io，取 2026-11-28 快照的写法）。部署方在快照里时用快照的名字；离开后迁移说明从这张表取全称和「不审核」声明；表里也没有时配置检查失败；表里的名字和快照不一致也失败。R1 的产物检查（`marketFacts`）读同一张表 |
+| D 重要 4：R5 把 `leverage:25X.` 当合约代码遮掉 | 成立（482a45a5 返回空，0f476bc3 报 `R5: "25X"`） | `withoutContractCodes` 只遮快照里真实存在的合约代码，或「已知部署方前缀:代码」；调用方不传时按已提交的快照和迁移 |
+| D 重要 5：R4 没守住同区块 | 成立 | 每个区块（`main`、`section`、`header`、`footer`、`article`、`aside`、`nav`、`table`、`dialog`、`details` 和市场行）只读自己的文字（不含内层区块），声称全天候交易的区块自己的文字里必须有休市声明；补「every minute of every day」，模式注明不穷举 |
+| D 次要：R10 转义数字和 `.at(-1)` | 成立 | 字符串字面量先按 JavaScript 解码 `\u`、`\u{}`、`\x` 和单字符转义再查；`.at(-1)` 进结构用途名单（只放过 -1） |
+| D 次要：`FIXTUREX` 被提供者漏掉 | 成立 | 目录的每个市场记 `fixture`（来自夹具叠加层的 `fixtureCoins`），两个市场提供者按它分，不按编号里的字样 |
+| B 重要 1：三处产物检查按 fixture 字样拒绝正式页面 | 成立 | 带夹具的构建在发布目录另写 `fixture-pages.json`（所有 `fixture: true` 的提供者报的页面）；`integration-site` 按这份名单核对普通构建的 `published.json`；`learn-no-fixtures` 改成「learn、glossary 下的文件都是 `published.json` 列出的页面」；`markets.test` 去掉路径字样检查（`/markets/` 下的文件本来就核对成注册接口生成的页面） |
+| B 重要 2：第一篇博客被未登记 HTML 检查拒绝 | 成立 | `checkRegisteredHtml` 默认放行 `src/content/blog/` 里非草稿源文件对应的 `blog/<id>/index.html`（id 照 glob 加载器：`slug` 字段或逐段 slug 化的路径）；没有源文件的照样拒绝 |
+| B 重要 3：语言首页路由漏了提供者过滤 | 成立 | 路由改用 `languageHomeRoutes()`，只取 `language-home` 提供者的页面 |
+| B 重要 5：两个出计划命令并发争用预渲染目录 | 成立（482a45a5 副本并发两轮，四次里两次退出 1，报 `.astro/.prerender/chunks/` 模块缺失） | 每次运行在 `apps/website/.release/plan-build-*/` 下用自己的输出和缓存目录，结束删掉；新测试并发跑普通计划和夹具计划 |
+| B 部分关 4：夹具清单只覆盖 B | 部分成立 | 按标志判的一半改了（上面的 `fixture-pages.json`，覆盖 B、C、D 的四个夹具提供者，新的 `fixture: true` 提供者自动进名单）；评审第一个输入 `learn/c-fixture-example` 不是任何提供者报的页面，按标志判不算夹具，现在放行，这是有意的 |
+| B 部分关 2：夹具正文写进已登记页面 | 部分成立 | 挪到未登记路径的仍被拒绝；覆盖已登记页面只能靠标记，写进待决 |
+| B 次要：页脚两个 Markets | 成立 | 页头页脚共用 `withoutReplacedAnchors()` |
+| B 次要：旧站点地图地址失效 | 成立 | 新路由 `/sitemap-0.xml`，内容和 `/sitemap-index.xml` 逐字节相同。选索引而不是英语文件：旧文件当年列的是全站页面，取索引的人能到达每种语言的文件；它不进索引、不被页面链接 |
+
+### 修正前的复现（482a45a5 的副本）
+
+副本用 `git archive` 取出，放在本会话临时目录。直接对比同一组输入：R5 `leverage:25X.` 返回空（0f476bc3 报 `R5: "25X"`）；R4 页头 `Trade 24/7` 和 `every minute of every day` 都返回空；`not-btc/en.json`、`not-btc/de.json`、锚点不同的日语、ATOM 都照样构建；日语回答渲染成 `基礎手数料は {{value:fee.taker.base}} です。`；Zzsyn 离开快照后旧侧 `deployer` 和 `notReviewed` 都是 null，表里没有它也照样构建；`FIXTUREX` 的正式提供者报 0 条；R10 `{"\u0039\u0039\u0039"}` 返回空、`.at(-1)` 报数字 1；旧的集成检查谓词把 `learn/testing-fixture`、`learn/test-fixtures-in-markets` 判成夹具，却放过夹具提供者报的 `learn/withdrawn-note`；语言首页路由只按编号和类型过滤。新的 `market-first-release` 测试在副本上失败三项：`directory_eth is not a .btn`、博客文章未登记、没有 `sitemap-0.xml`，页脚打出 `["/#markets","/markets/"]`。并发出计划见上表。新加的节点测试在副本上因新模块不存在而加载失败。
+
+### 检查结果（Node 24.15.0，`TMPDIR` 指本会话临时目录）
+
+| 命令 | 结果 |
+|---|---|
+| `pnpm --filter @sairn/website test` | 第一次 502 项 2 失败（两处测试手写的清单数据没有新字段 `fixtures`，`finishBuild` 改成缺省为空），修后 502 项全过，0 跳过 |
+| `pnpm --filter @sairn/website build` | 成功，7 页，`published.json` 5 页，`objects.json` 71 个文件（多了 `sitemap-0.xml`） |
+| `pnpm --filter @sairn/website test:dist` | 第一次 156 项 1 失败（`integration-site` 的 f 仍按原文比问答，改成比取数后的文字），修后 156 项全过，0 跳过；G-06 这次没有偶发 |
+| `pnpm test:brand` | 退出码 0：终端 8 个文件 64 项（`status-motion-surface-contract` 没有偶发）、官网 502 项、`brand-cross-app` 7 项 |
+| `tsc --noEmit -p apps/website/tsconfig.json` | 0 个错误（官网没有类型检查命令，手动跑的） |
+| 并发出计划（工作树） | 普通加夹具各三轮，六次全部退出 0，`.release/` 下没有残留 |
+| `pnpm memory:test` / `pnpm memory:check` | 12 项全过 / 失败，仍是旧记录引用 Git 忽略的 `apps/terminal/public/charting_library/charting_library.js`（ENOENT），和上一轮相同，不是这一轮的文件 |
+
+### 要协调会话改的契约
+
+- 第 5 节：问答文件的目录名、文件名、市场已登记、译文必须有英文问答、`translatedFrom` 不大于英文 `revision` 都由 D 核对，构建失败时报文件位置；问答里的取数标记渲染成登记值，非易变值计入市场页的 `factsHash`（第 6 节市场页指纹多一项）。
+- 第 8 节：合法的站点地图文件除十一个之外，保留旧地址 `/sitemap-0.xml`，内容和索引逐字节相同，不列进索引。
+- 第 7 节：出计划的临时构建放在 `apps/website/.release/plan-build-*/`（不再是系统临时目录），每次自己的缓存；带夹具的构建在发布目录另写 `fixture-pages.json`，不属于 `published.json`，发布脚本不读。
+- 第 11 节（或第 15 节的 D 部分）：`src/config/deployers.ts` 的 `DEPLOYER_NAMES` 是部署方全称的静态登记，迁移说明在部署方离开快照后用它；和快照不一致时构建失败。
+- 第 12 节：市场目录表格里没有单页的行的进终端链接不是按钮，带 `data-directory-link`，是按钮规则唯一的例外。
+
+### 待决
+
+- 夹具正文写进已经登记的页面（例如覆盖 `/blog/` 的正文）只能靠夹具路由的标记查出（B 部分关第 2 条），没有结构上的办法。
+- `src/config/` 原来没有部署方全称表，`DEPLOYER_NAMES` 是这一轮新加的，名字照抄快照；放在 `deployers.ts` 还是别处、要不要附来源，待定。
+- 契约对旧问答译文的暂留（`translatedFrom` 小于英文时用自己的锚点）和第三轮总处理里「旧译文核对不了锚点就不能暂留」不一致，这里照协调会话的指示按契约暂留。
+- F 的 `tests/built/page-rules.mjs` 的 `fixtureLeaks()` 仍按 fixture 字样判（现在只有单元测试调用），属于 F，没有动。
+- R4 的写法表仍不穷举（上一轮记下的 `Trade 24 hours, every day`、`24時間取引できます` 仍放过），由两模型核查兜底。
+- 合并时注意：C 的问答夹具挪了目录（`fixture-c-alpha` → `fixturedex-pending`），`tests/built/learn-fixture-build.test.mjs` 改了两处路径；另一个代理如果也改了这两个文件，合并代理要按新路径合。
+
 ## 后续与替代关系
 
 集成分支的头是 `14e956cd`（这份记录另起一个提交）；下一步由协调会话整体送 Codex 评审。没有替代任何记录。
