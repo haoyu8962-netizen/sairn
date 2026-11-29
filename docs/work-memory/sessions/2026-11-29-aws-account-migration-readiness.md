@@ -66,6 +66,15 @@
 
 GitHub 设置不受影响（CI 不部署，不读 AWS 凭据）；域名不变，Privy 允许的来源不用改。
 
+## 进展（同日）
+
+运营方选择自建临时管理身份。之后的每一步写操作都先得到运营方的单独批准。
+
+1. 运营方在新账号建 IAM 用户 `sairn-bootstrap`（`AdministratorAccess`，只在迁移期使用），本机 profile 同名。核对：`sts get-caller-identity` 显示 `user/sairn-bootstrap`，账号与旧账号不同；profile 的默认区域起初被填成了 profile 名，由运营方改为 `ap-northeast-1`（发布脚本不传 `--region`，依赖它）。`sairn-terminal-2026`、`sairn-website-2026` 两个桶名 `head-bucket` 返回 404，尚未被占用。
+2. 批准后申请 ACM 证书（us-east-1，`app.sairn.ai` + `testnet.sairn.ai`，DNS 验证），证书 ID `e4af8a6d-9989-4179-9c02-c830118038f9`。运营方在终端里又执行了一次同样的申请，ACM 返回同一个 ARN，账号里仍只有一张证书。
+3. 批准后在 Chrome 里往 Cloudflare `sairn.ai` 区域加两条验证 CNAME（仅 DNS）：`_5dd4f40fae9a42367f53d084c19e170d.app`、`_60619e65a4b282acd62bb8415774d356.testnet`。DoH 查得到；证书 21:47 变为 `ISSUED`。`app`、`testnet` 的现有解析未动，线上仍是旧账号的 p42。
+4. 发现本机已有 `~/我的项目/sairn-release-p43`（构建自 `871a9911`，`cloudfront-2026-11-29-p43`，2026-11-28 构建；目录的 Git 元数据已失效），不是本任务建的，未使用、未发布。
+
 ## 验证与限制
 
 - 只读核对：控制台页面截图与页面文本、`aws sts get-caller-identity --profile gatu-edge`（只比较账号是否相同）、Cloudflare DoH 查询与线上 `build-meta.json`。没有用新账号的凭据跑任何 CLI，没有 `--execute`。
