@@ -110,4 +110,4 @@
 
 ## 更新（2026-11-29）
 
-[ADR 0060](0060-terminal-visual-batch-2.md) 把 TradingView 样式表里的界面强调色从蓝紫色改为中性色（文字与图标用 `--action`；TradingView 会在上面画字的实心填充，两种主题都用中性灰 `#797f83`）。上文第 41 行「`--chart-accent`、TradingView 样式表……都不变」中关于 TradingView 样式表的部分由此被取代；`--chart-accent`、订单簿和涨跌色仍然不变。决策 1 的取值不受影响，图表强调色没有改用 `--signal`。
+[ADR 0060](0060-terminal-visual-batch-2.md) 把 TradingView 样式表里的界面强调色从蓝紫色改为中性色（文字、图标与实心填充用 `--action` 及其状态色，填充上的前景用 `--on-action`）。上文第 41 行「`--chart-accent`、TradingView 样式表……都不变」中关于 TradingView 样式表的部分由此被取代；`--chart-accent`、订单簿和涨跌色仍然不变。决策 1 的取值不受影响，图表强调色没有改用 `--signal`。

@@ -691,13 +691,19 @@ mobile regressions.
   `#1D1E26` (the shared `bg-surface` dark value) and are never flattened into
   the canvas color. The interface accent in both stylesheets is neutral
   (ADR 0060): text, icons, borders and selection tints use the `--action`
-  value of each theme (`#edeef2` dark, `#15171e` light), and the solid fills
-  the library draws text on (`--themed-color-brand*`, checked checkbox/radio,
-  active switch, `container-fill-primary-accent-bold`, drawer active item)
-  use the neutral grey `#797f83` in both themes, so that the dark theme's
-  white and the light theme's `#000626` button, check and row text stay
-  readable; `tradingview-theme-accent-contract` pins the roles and the
-  contrast. `--chart-accent` still feeds the custom-theme palette and is not
+  value of each theme (`#edeef2` dark, `#15171e` light); the solid fills the
+  library draws on (`--themed-color-brand*`, checked and pressed
+  checkbox/radio, active switch, `container-fill-primary-accent-bold`, drawer
+  pressed item) use the `--action` rest, hover and pressed values, and every
+  foreground drawn on them (button text, check mark, calendar accent date,
+  active list-row title, line-width bar, drawer item text) uses `--on-action`,
+  like the terminal's own primary button; the library's newer button,
+  text-button and selection variables (`--themed-color-btn-brand-*`,
+  `text-btn-*`, toolbar toggles, selected rows) follow the same split.
+  `tradingview-theme-accent-contract` pins each role once per theme block and
+  the 4.5:1 contrast, and fails when the library CSS gains a variable that
+  falls back to its blue and is neither set nor on the reviewed list in
+  ADR 0060. `--chart-accent` still feeds the custom-theme palette and is not
   this accent.
 - Keep the single theme-aware TradingView stylesheet used by runtime theme
   switching; changing CSS URLs on theme changes would require rebuilding the

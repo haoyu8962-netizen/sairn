@@ -1,5 +1,6 @@
 import { readdirSync, readFileSync } from "node:fs";
-import { join, relative, resolve } from "node:path";
+import { createRequire } from "node:module";
+import { dirname, join, relative, resolve } from "node:path";
 import { describe, expect, it } from "vitest";
 import { MARKET_CLOSE_FONT_SPECS, STARTUP_FONT_SPECS } from "@/lib/fonts/font-readiness";
 
@@ -7,7 +8,14 @@ const SOURCE_ROOT = resolve(__dirname, "../..");
 const UI_SOURCE_ROOT = resolve(__dirname, "../../../../../packages/ui/src");
 const stylesCss = readFileSync(resolve(SOURCE_ROOT, "styles.css"), "utf8");
 const rootRoute = readFileSync(resolve(SOURCE_ROOT, "routes/__root.tsx"), "utf8");
-const PLEX_PACKAGE_CSS = resolve(SOURCE_ROOT, "../node_modules/@fontsource-variable/ibm-plex-sans/wght.css");
+const PLEX_PACKAGE_CSS = join(
+	dirname(
+		createRequire(resolve(SOURCE_ROOT, "..", "package.json")).resolve(
+			"@fontsource-variable/ibm-plex-sans/package.json",
+		),
+	),
+	"wght.css",
+);
 
 // Stylesheets an application page loads besides those listed here come only from these imports; any
 // other `@import` could bring its own font faces and is reviewed here first.
@@ -89,6 +97,13 @@ describe("startup font display contract", () => {
 		expect(stylesCss).not.toMatch(/Inter Variable|fontsource-variable\/inter/);
 	});
 
+	it("gives every terminal font face exactly one src and one unicode-range", () => {
+		for (const face of readFontFaces(stylesCss.replace(/\/\*[\s\S]*?\*\//g, ""))) {
+			expect(face.match(/\bsrc\s*:/gi), face).toHaveLength(1);
+			expect(face.match(/\bunicode-range\s*:/gi), face).toHaveLength(1);
+		}
+	});
+
 	it("declares the IBM Plex subsets of the installed package, in its order and with its exact ranges", () => {
 		const normalize = (range: string | undefined) => range?.replace(/\s+/g, "").toUpperCase();
 		const declared = readFontFaces(stylesCss)
@@ -125,6 +140,8 @@ describe("startup font display contract", () => {
 			'"IBM Plex Sans Variable", "IBM Plex Sans", "PingFang TC", "Microsoft JhengHei", sans-serif',
 		);
 		expect(stylesCss.indexOf(":root:lang(zh-TW)")).toBeGreaterThan(stylesCss.indexOf(":root:lang(zh)"));
+		expect(stylesCss.match(/:lang\(/g)).toHaveLength(2);
+		expect(stylesCss.match(/--font-sans\s*:/g)).toHaveLength(3);
 	});
 
 	it("preloads the latin face the first paint depends on, and nothing else", () => {

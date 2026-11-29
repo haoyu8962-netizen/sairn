@@ -1,12 +1,26 @@
-import { readFileSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { describe, expect, it } from "vitest";
 
 const PUBLIC_ROOT = resolve(__dirname, "../../../public");
 const STYLESHEETS = ["tradingview-theme-dark.css", "tradingview-theme-light.css"] as const;
+type Theme = "dark" | "light";
 
-const ACTION = { dark: "#edeef2", light: "#15171e" } as const;
-const NEUTRAL_FILL = "#797f83";
+const ACTION: Record<Theme, { rest: string; hover: string; pressed: string; on: string; tint: string }> = {
+	dark: { rest: "#edeef2", hover: "#ffffff", pressed: "#d5d7de", on: "#08090d", tint: "rgba(237, 238, 242, 0.15)" },
+	light: { rest: "#15171e", hover: "#32363d", pressed: "#08090d", on: "#ffffff", tint: "rgba(21, 23, 30, 0.15)" },
+};
+
+const LIBRARY_BUNDLES = resolve(PUBLIC_ROOT, "charting_library/bundles");
+const LIBRARY_BLUES = new Set(["#2962ff", "#1e53e5", "#1848cc", "#142e61", "#bbd9fb"]);
+const LEFT_TO_THE_LIBRARY: Record<string, string> = {
+	"--themed-color-after-market-close": "extended-hours session colour, data rather than interface accent",
+	"--themed-color-post-market": "extended-hours session colour, data rather than interface accent",
+	"--themed-color-replay-mode": "bar replay is not enabled in this terminal",
+	"--themed-color-replay-mode-hover": "bar replay is not enabled in this terminal",
+	"--themed-color-tooltip-wizard-bg": "onboarding tooltip whose text colour the library sets without a variable",
+	"--themed-color-unitconversion-active": "price-unit chip whose text colour the library sets without a variable",
+};
 
 const TEXT_ACCENT_ROLES = [
 	"--tv-accent",
@@ -14,40 +28,92 @@ const TEXT_ACCENT_ROLES = [
 	"--tv-color-toolbar-button-text-active-hover",
 	"--tv-color-item-active-text",
 	"--tv-color-popup-element-text-active",
-	"--themed-color-item-active-text",
 	"--themed-color-selected-border",
 	"--themed-color-link",
+	"--themed-color-link-primary-default",
+	"--themed-color-link-primary-hover",
+	"--themed-color-link-primary-active",
 	"--themed-color-icon-selected",
+	"--themed-color-icon-selected-hover",
+	"--themed-color-favorite-checked",
+	"--themed-color-btn-brand-secondary-default-border",
+	"--themed-color-btn-brand-secondary-default-content",
+	"--themed-color-button-content-primary-accent-light-default",
+	"--themed-color-chart-active-outline",
+	"--themed-color-checkbox-focused",
+	"--themed-color-control-highlight-intent-primary",
+	"--themed-color-control-intent-primary",
+	"--themed-color-drop-target-border",
+	"--themed-color-range-slider-middle-bg",
+	"--themed-color-text-btn-activated-content",
+	"--themed-color-text-btn-content-active-brand",
+	"--themed-color-text-btn-content-brand",
+	"--themed-color-text-btn-content-checked-brand",
+	"--themed-color-text-btn-content-hover-brand",
+	"--themed-color-toolbar-button-text-active",
+	"--themed-color-toolbar-button-text-active-hover",
 ] as const;
 
-const FILL_ROLES = [
-	"--themed-color-brand",
-	"--themed-color-brand-hover",
-	"--themed-color-brand-active",
-	"--themed-color-checkbox-checked",
-	"--themed-color-checkbox-checked-hover",
-	"--themed-color-radio-checked",
-	"--themed-color-radio-checked-hover",
-	"--themed-color-active-switch-bg",
-	"--themed-color-container-fill-primary-accent-bold",
-	"--themed-color-drawer-item-active-bg",
+const FILL_ROLES = {
+	"--themed-color-brand": "rest",
+	"--themed-color-brand-hover": "hover",
+	"--themed-color-brand-active": "pressed",
+	"--themed-color-checkbox-checked": "rest",
+	"--themed-color-checkbox-checked-hover": "hover",
+	"--themed-color-checkbox-active": "pressed",
+	"--themed-color-radio-checked": "rest",
+	"--themed-color-radio-checked-hover": "hover",
+	"--themed-color-active-switch-bg": "rest",
+	"--themed-color-container-fill-primary-accent-bold": "rest",
+	"--themed-color-drawer-item-active-bg": "pressed",
+	"--themed-color-btn-brand-primary-default-bg": "rest",
+	"--themed-color-btn-brand-primary-default-border": "rest",
+	"--themed-color-btn-brand-primary-hover-bg": "hover",
+	"--themed-color-btn-brand-primary-hover-border": "hover",
+	"--themed-color-btn-brand-primary-active-bg": "pressed",
+	"--themed-color-btn-brand-primary-active-border": "pressed",
+	"--themed-color-btn-brand-secondary-hover-bg": "hover",
+	"--themed-color-btn-brand-secondary-hover-border": "hover",
+	"--themed-color-btn-brand-secondary-active-bg": "pressed",
+	"--themed-color-btn-brand-secondary-active-border": "pressed",
+	"--themed-color-button-fill-border-primary-accent-light-default": "tint",
+	"--themed-color-child-of-selected-hovered-button-background": "tint",
+	"--themed-color-item-row-selected": "tint",
+	"--themed-color-popup-element-background-active": "tint",
+	"--themed-color-popup-element-toolbox-background-active-hover": "tint",
+	"--themed-color-text-btn-activated-bg": "tint",
+	"--themed-color-text-btn-bg-active-brand": "tint",
+	"--themed-color-text-btn-bg-checked-brand": "tint",
+	"--themed-color-text-btn-bg-hover-brand": "tint",
+	"--themed-color-toolbar-toggle-button-background-active": "tint",
+	"--themed-color-toolbar-toggle-button-background-active-hover": "tint",
+	"--themed-color-unitconversion-selected-bg": "tint",
+} as const;
+
+const ON_FILL_ROLES = [
+	"--themed-color-button-text-color",
+	"--themed-color-checkbox-icon",
+	"--themed-color-drawer-item-active-text",
+	"--themed-color-calendar-accent-color",
+	"--themed-color-item-active-text",
+	"--themed-color-active-bar",
+	"--themed-color-btn-brand-primary-default-content",
+	"--themed-color-btn-brand-primary-hover-content",
+	"--themed-color-btn-brand-primary-active-content",
+	"--themed-color-btn-brand-secondary-hover-content",
+	"--themed-color-btn-brand-secondary-active-content",
 ] as const;
 
-const FOREGROUND_ON_FILL = [
-	["--themed-color-button-text-color", "--themed-color-brand", 4],
-	["--themed-color-checkbox-icon", "--themed-color-checkbox-checked", 4],
-	["--themed-color-drawer-item-active-text", "--themed-color-drawer-item-active-bg", 4],
-	["--themed-color-item-active-text", "--themed-color-brand", 3.45],
-] as const;
+const PINNED_ROLES = [...TEXT_ACCENT_ROLES, ...Object.keys(FILL_ROLES), ...ON_FILL_ROLES];
 
 function readThemeBlocks(source: string) {
-	const blocks = new Map<"dark" | "light", Map<string, string>>();
+	const blocks = new Map<Theme, Map<string, string[]>>();
 	for (const match of source.matchAll(/^(?::root,\n)?html\.theme-(dark|light) \{\n([\s\S]*?)^\}/gm)) {
-		const declarations = new Map<string, string>();
-		for (const declaration of match[2].matchAll(/^\t(--[a-z0-9-]+):\s*([^;]+);/gm)) {
-			declarations.set(declaration[1], declaration[2].trim());
+		const declarations = new Map<string, string[]>();
+		for (const declaration of match[2].matchAll(/(--[a-z0-9-]+)\s*:\s*([^;]+);/g)) {
+			declarations.set(declaration[1], [...(declarations.get(declaration[1]) ?? []), declaration[2].trim()]);
 		}
-		blocks.set(match[1] as "dark" | "light", declarations);
+		blocks.set(match[1] as Theme, declarations);
 	}
 	return blocks;
 }
@@ -65,36 +131,63 @@ function contrast(foreground: string, background: string) {
 }
 
 describe.each(STYLESHEETS)("TradingView theme accent in %s", (file) => {
-	const source = readFileSync(resolve(PUBLIC_ROOT, file), "utf8");
+	const source = readFileSync(resolve(PUBLIC_ROOT, file), "utf8").replace(/\/\*[\s\S]*?\*\//g, "");
 	const blocks = readThemeBlocks(source);
 
 	it("declares both theme blocks", () => {
 		expect([...blocks.keys()].sort()).toEqual(["dark", "light"]);
 	});
 
-	it("keeps no trace of the library's blue-violet accent", () => {
-		expect(source).not.toMatch(/#b2bcf1|#4c64d9|178,\s*188,\s*241|76,\s*100,\s*217/i);
+	it("keeps no trace of the library's blue-violet accent or the interim grey", () => {
+		expect(source).not.toMatch(/#b2bcf1|#4c64d9|#797f83|178,\s*188,\s*241|76,\s*100,\s*217/i);
+	});
+
+	it("declares every pinned role exactly once per theme block and nowhere else", () => {
+		for (const role of PINNED_ROLES) {
+			const everywhere = source.match(new RegExp(`${role}\\s*:`, "g"))?.length ?? 0;
+			expect(everywhere, role).toBe(2);
+			for (const theme of ["dark", "light"] as const)
+				expect(blocks.get(theme)?.get(role), `${theme} ${role}`).toHaveLength(1);
+		}
 	});
 
 	for (const theme of ["dark", "light"] as const) {
+		const value = (role: string) => blocks.get(theme)?.get(role)?.[0] ?? "";
+		const action = ACTION[theme];
+
 		it(`uses the ${theme} --action value for every text accent role`, () => {
-			const declarations = blocks.get(theme);
-			for (const role of TEXT_ACCENT_ROLES) expect(declarations?.get(role), role).toBe(ACTION[theme]);
+			for (const role of TEXT_ACCENT_ROLES) expect(value(role), role).toBe(action.rest);
 		});
 
-		it(`fills every solid accent role with the neutral grey in the ${theme} theme`, () => {
-			const declarations = blocks.get(theme);
-			for (const role of FILL_ROLES) expect(declarations?.get(role), role).toBe(NEUTRAL_FILL);
+		it(`fills accent surfaces with the ${theme} --action states and draws --on-action on them`, () => {
+			for (const [role, state] of Object.entries(FILL_ROLES)) expect(value(role), role).toBe(action[state]);
+			for (const role of ON_FILL_ROLES) expect(value(role), role).toBe(action.on);
 		});
 
-		it(`keeps the foreground the library draws on those fills readable in the ${theme} theme`, () => {
-			const declarations = blocks.get(theme);
-			for (const [foreground, background, minimum] of FOREGROUND_ON_FILL) {
-				const fg = declarations?.get(foreground) ?? "";
-				const bg = declarations?.get(background) ?? "";
-				expect(fg, foreground).toMatch(/^#[0-9a-f]{6}$/);
-				expect(contrast(fg, bg), `${foreground} on ${background}`).toBeGreaterThanOrEqual(minimum);
+		it(`keeps every foreground on an accent fill and the accent as text at 4.5:1 or more in the ${theme} theme`, () => {
+			for (const fill of [action.rest, action.hover, action.pressed]) {
+				expect(contrast(action.on, fill), `${action.on} on ${fill}`).toBeGreaterThanOrEqual(4.5);
+			}
+			for (const surface of [value("--tv-raised-bg"), value(theme === "dark" ? "--tv-app-bg" : "--tv-bg")]) {
+				expect(surface, "surface").toMatch(/^#[0-9a-f]{6}$/);
+				expect(contrast(action.rest, surface), `${action.rest} on ${surface}`).toBeGreaterThanOrEqual(4.5);
 			}
 		});
 	}
+});
+
+describe.skipIf(!existsSync(LIBRARY_BUNDLES))("TradingView library accent coverage", () => {
+	it("sets or explicitly leaves every library variable that falls back to the library's blue", () => {
+		const dark = readThemeBlocks(readFileSync(resolve(PUBLIC_ROOT, STYLESHEETS[0]), "utf8")).get("dark");
+		const unreviewed = new Set<string>();
+		for (const file of readdirSync(LIBRARY_BUNDLES).filter((name) => name.endsWith(".css"))) {
+			const css = readFileSync(resolve(LIBRARY_BUNDLES, file), "utf8");
+			for (const match of css.matchAll(/var\((--themed-color-[a-z0-9-]+),\s*(#[0-9a-f]{3,8})\)/gi)) {
+				if (!LIBRARY_BLUES.has(match[2].toLowerCase())) continue;
+				if (dark?.has(match[1]) || Object.hasOwn(LEFT_TO_THE_LIBRARY, match[1])) continue;
+				unreviewed.add(match[1]);
+			}
+		}
+		expect([...unreviewed].sort()).toEqual([]);
+	});
 });

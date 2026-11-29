@@ -3,9 +3,10 @@ import { resolve } from "node:path";
 import { describe, expect, it } from "vitest";
 
 const SOURCE_ROOT = resolve(__dirname, "../..");
-const read = (path: string) => readFileSync(resolve(SOURCE_ROOT, path), "utf8");
+const stripComments = (source: string) => source.replace(/\/\*[\s\S]*?\*\//g, "").replace(/^\s*\/\/.*$/gm, "");
+const read = (path: string) => stripComments(readFileSync(resolve(SOURCE_ROOT, path), "utf8"));
 const terminalStyles = read("styles.css");
-const uiStyles = readFileSync(resolve(SOURCE_ROOT, "../../../packages/ui/src/globals.css"), "utf8");
+const uiStyles = stripComments(readFileSync(resolve(SOURCE_ROOT, "../../../packages/ui/src/globals.css"), "utf8"));
 const banner = read("components/trade/geo/geo-restriction-banner.tsx");
 const topNav = read("components/trade/header/top-nav-view.tsx");
 
@@ -15,21 +16,31 @@ function luminance(hex: string) {
 	return 0.2126 * r + 0.7152 * g + 0.0722 * b;
 }
 
+function onlyDeclaration(source: string, name: string) {
+	const values = [...source.matchAll(new RegExp(`${name}\\s*:\\s*([^;]+);`, "g"))].map((match) => match[1].trim());
+	expect(values, name).toHaveLength(1);
+	return values[0];
+}
+
 describe("terminal token cleanup (visual audit batch 1)", () => {
-	it("pairs the restricted banner with its own white text token in both themes", () => {
-		const fill = terminalStyles.match(/--color-restricted:\s*(#[0-9a-f]{6});/i)?.[1] ?? "";
-		const text = terminalStyles.match(/--color-on-restricted:\s*(#[0-9a-f]{6});/i)?.[1] ?? "";
+	it("pairs the restricted banner with its own white text token, declared once for both themes", () => {
+		const fill = onlyDeclaration(terminalStyles, "--color-restricted");
+		const text = onlyDeclaration(terminalStyles, "--color-on-restricted");
 		expect(text.toLowerCase()).toBe("#ffffff");
 		const [a, b] = [luminance(text), luminance(fill)];
 		expect((Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05)).toBeGreaterThanOrEqual(4.5);
-		expect(banner).toContain("bg-restricted");
-		expect(banner).toContain("text-on-restricted");
-		expect(banner).toContain("min-h-12.5");
-		expect(banner).not.toMatch(/text-white|text-fg-inverse|min-h-\[/);
 	});
 
-	it("keeps the desktop header free of literal shadow colours", () => {
-		expect(topNav).not.toMatch(/shadow-\[[^\]]*(rgb|#)/);
+	it("styles the alert element itself with the banner tokens and a named height", () => {
+		const alert = banner.match(/role="alert"\s+className="([^"]+)"/)?.[1] ?? "";
+		const classes = alert.split(/\s+/);
+		expect(classes).toEqual(expect.arrayContaining(["bg-restricted", "text-on-restricted", "min-h-12.5"]));
+		expect(classes.filter((name) => /^(text-(white|fg-inverse)|min-h-\[)/.test(name))).toEqual([]);
+		expect(banner).not.toMatch(/style=\{\{/);
+	});
+
+	it("keeps the desktop header free of hand-written shadows", () => {
+		expect(topNav).not.toMatch(/shadow-\[|\[box-shadow|boxShadow/);
 	});
 
 	it("does not bring back the unused grey-solid primitives", () => {
