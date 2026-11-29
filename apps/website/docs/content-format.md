@@ -198,11 +198,18 @@ Hyperliquid settles funding every hour.
 
 市场页在构建时从这个集合取问答（工作包 D 的 `src/lib/markets/site-qa.ts`，集成分支 2026-11-29 接上）：按 `market` 和 `locale` 找文件，同一个市场同一种语言有两个文件时构建失败；文件的 `revision` 计入这种语言的 `factsHash`（契约第 6 节）。夹具只在 `WEBSITE_FIXTURES=1` 时读，例子是 `tests/fixtures/content/market-qa/fixturedex-stocka/`。
 
+读进来之后，`buildMarketCatalog` 再按 `src/lib/markets/qa.ts` 查下面几条，不符就构建失败，报出文件位置（集成分支第 1 轮返工，2026-11-29）：
+
+- 文件必须在 `market-qa/<市场 slug>/<语言文件名>.json`：目录名是 `market` 的 slug，文件名是 `locale` 在语言表里的「文件名」一列（`zh-Hans` → `zh-hans.json`）。BTC 的英文问答放在 `market-qa/not-btc/en.json`、或者 `locale` 是 `en` 的文件叫 `de.json`，都失败。
+- `market` 必须在市场登记表（`src/config/market-registry.ts`）里。快照里有、登记表里没有的 `ATOM` 也失败，不再静默不显示。
+- 译文必须有英文问答；`translatedFrom` 不能大于英文的 `revision`；等于英文当前 `revision` 时锚点集合必须和英文完全相同。小于时（英文已经更新、译文变旧）照契约第 5 节暂留，用它自己的锚点，等流水线重译。
+- 问题和回答里的取数标记必须已登记。页面上把它换成这种语言的登记值（和文章一样，数字类的值包在从左到右的隔离里），不显示标记本身；用到的非易变值按工作包 C 的 `valuesHash` 计入这一页的 `factsHash`，值变了页面就算变了。
+
 ### 5.2 字段
 
 | 字段 | 规则 |
 |---|---|
-| `market` | 合约代码。目录名是它的市场 slug（`xyz:TSM` → `xyz-tsm`）；这一条由工作包 D 核对 |
+| `market` | 合约代码，必须在市场登记表里。目录名是它的市场 slug（`xyz:TSM` → `xyz-tsm`）；这两条由工作包 D 核对 |
 | `locale` | 语言代号，和文件名对应 |
 | `revision`、`translatedFrom` | 同文章：译文必填 `translatedFrom`，英文不能写 |
 | `rules`、`claims` | 同文章；`claims` 的编号不在功能主张登记表里，构建失败 |
@@ -219,7 +226,7 @@ Hyperliquid settles funding every hour.
 | 检查 | 归谁 | 在哪里 |
 |---|---|---|
 | 字段、`claims`、锚点写法和不重复、**取数标记的编号和写法** | C（拥有取数登记） | 集合的单文件校验 `src/lib/learn/schema.ts` 的 `marketQaSchema`，构建读集合时就失败 |
-| 译文锚点集合和英文问答比对、`market` 和目录名对应 | D | 市场页的提供者，接入 `market-qa` 时实现 |
+| 译文锚点集合和英文问答比对、`market` 和目录名对应、文件名和语言对应、`market` 已登记、取数标记换成登记值并计入 `factsHash` | D | `src/lib/markets/qa.ts`，由 `buildMarketCatalog` 在读进集合之后执行，构建失败时报出文件位置 |
 | 回答里写死的数字（费率、金额、日期） | F | 检查器 `scripts/check-content.mjs` 的规则 |
 
 例：日语问答保留 `translatedFrom: 1`，把一条的锚点改成英文里没有的 `qa-other`、回答改成 `{{value:fee.no-such}} 5%.`：现在构建因为 `fee.no-such` 没登记而失败（C）；`qa-other` 和英文锚点不一致由 D 的提供者报，`5%` 这个写死的数字由 F 的检查器报。

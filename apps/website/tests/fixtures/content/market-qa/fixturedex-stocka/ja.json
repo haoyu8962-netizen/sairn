@@ -10,7 +10,7 @@
 			"group": "underlying:fixture stock a/hyperliquid.head",
 			"anchor": "qa-fixture-what-is",
 			"q": "Fixture question (ja)",
-			"a": "Fixture answer (ja), from the market-qa collection."
+			"a": "Fixture answer (ja), from the market-qa collection. 基礎手数料は {{value:fee.taker.base}} です。"
 		}
 	]
 }

@@ -11,10 +11,6 @@ import { MAIN_DEX } from "../../markets/rules.ts";
 import { marketTitle } from "../../markets/views.ts";
 import type { DerivedDeclaration, PageProvider, ProvidedPage, ProviderContext } from "../types.ts";
 
-/** Whether a registered market belongs to the fixtures (its coin is on the fixture dex or carries FIXTURE). */
-export function isFixtureMarketKey(key: string): boolean {
-	return key.includes("fixture");
-}
 
 /** The catalog of a build by its fixture switch: the site's (site-qa.ts), or one a test builds from its own input. */
 export type CatalogSource = (fixtures: boolean) => MarketCatalog | Promise<MarketCatalog>;
@@ -25,8 +21,15 @@ export type CatalogSource = (fixtures: boolean) => MarketCatalog | Promise<Marke
  */
 export const siteCatalogs: CatalogSource = async (fixtures) => (await import("../../markets/site-qa.ts")).getSiteCatalog(fixtures);
 
+/**
+ * The market pages of one of the two providers: the fixture provider's are the catalog's fixture markets (the ones
+ * the fixture overlay adds, CatalogMarket.fixture), the real provider's every other market. Told by where the market
+ * comes from, never by the word "fixture" in its key: a real contract FIXTUREX is the real provider's (review of the
+ * integration branch, 2026-11-29, D minor 2).
+ */
 export async function marketPages(context: ProviderContext, fixtures: boolean, catalogs: CatalogSource = siteCatalogs): Promise<ProvidedPage[]> {
-	return (await catalogs(context.fixtures)).pages(context.now, marketTitle).filter((page) => isFixtureMarketKey(page.key) === fixtures);
+	const catalog = await catalogs(context.fixtures);
+	return catalog.pages(context.now, marketTitle).filter((page) => catalog.byKey.get(page.key)?.fixture === fixtures);
 }
 
 /** The directory pages of the market pages, from the catalog of this build. */

@@ -119,9 +119,9 @@ const BROKEN = [
 	},
 	{
 		name: "qa-unknown-claim",
-		file: "market-qa/fixture-c-alpha/en.json",
+		file: "market-qa/fixturedex-pending/en.json",
 		change: (text) => text.replace('"claims": []', '"claims": ["C-unknown"]'),
-		expect: /fixture-c-alpha\/en[\s\S]*feature claim "C-unknown" is not in src\/config\/feature-claims\.ts/,
+		expect: /fixturedex-pending\/en[\s\S]*feature claim "C-unknown" is not in src\/config\/feature-claims\.ts/,
 	},
 	{
 		name: "translation-anchors",
@@ -159,13 +159,13 @@ const BROKEN = [
 	{
 		// The cross-file part (qa-other is not an anchor of the English file) is D's provider's; the token is C's.
 		name: "qa-unknown-token",
-		file: "market-qa/fixture-c-alpha/ja.json",
+		file: "market-qa/fixturedex-pending/ja.json",
 		change: (text) => {
 			const data = JSON.parse(text);
 			data.items[0] = { ...data.items[0], anchor: "qa-other", a: "{{value:fee.no-such}} 5%." };
 			return `${JSON.stringify(data, null, "\t")}\n`;
 		},
-		expect: /fixture-c-alpha\/ja[\s\S]*value token "fee\.no-such" is not registered/,
+		expect: /fixturedex-pending\/ja[\s\S]*value token "fee\.no-such" is not registered/,
 	},
 	{
 		// Codex review round 2, #1, #6 and #7 on the English-only term: an explicit anchor and a raw HTML id (written with

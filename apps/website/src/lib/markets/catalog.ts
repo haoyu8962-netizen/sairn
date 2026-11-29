@@ -11,9 +11,13 @@ import { MAIN_DEX_SOURCE, type MarketRegistryEntry } from "../../config/market-r
 import { isLocaleCode, LOCALE_CODES, type LocaleCode, localePath } from "../../i18n/locales.ts";
 import { marketSlug, RESERVED_MARKET_SLUGS } from "../publication/paths.ts";
 import type { IneligibleReason, PageAnswer, ProvidedPage } from "../publication/types.ts";
+import { valuesHash } from "../values/fingerprint.ts";
+import type { ValueSource } from "../values/registry.ts";
+import type { TextPart } from "./dictionary.ts";
 import { computeFeeExample, type FeeExample } from "./fee-example.ts";
 import { hip3DeployerFeeScale } from "./fees.ts";
 import { declaredIntents, MARKET_TEMPLATE_INTENTS, type MarketBlockId, type MarketClass } from "./intents.ts";
+import { marketQaProblems, qaTextParts, qaTokens } from "./qa.ts";
 import {
 	type PreIpoDocsInput,
 	type PreIpoMarketTerms,
@@ -56,7 +60,15 @@ export interface MarketQaItem {
 	a: string;
 }
 
+/** One Q&A item as the market page renders it: the question and the answer with their value tokens replaced. */
+export interface MarketQaItemView extends MarketQaItem {
+	qParts: TextPart[];
+	aParts: TextPart[];
+}
+
 export interface MarketQaFile {
+	/** Where the file is: its collection id (`<market slug>/<locale file>`) and its path, for the checks of qa.ts. */
+	source?: { id: string; filePath: string };
 	market: string;
 	locale: LocaleCode;
 	revision: number;
@@ -75,6 +87,22 @@ export interface CatalogInput {
 	migrations: readonly MarketMigration[];
 	/** The market-qa file of a coin in a locale; until the collection exists every lookup is null. */
 	qa: MarketQaLookup;
+	/**
+	 * Every market-qa file of the build, for the checks that need the registry or another file (qa.ts
+	 * marketQaProblems): directory and file name, registered market, the translation's anchors, value tokens. The
+	 * site's input always passes them (site-catalog.ts); a test input without them skips those checks.
+	 */
+	qaFiles?: readonly MarketQaFile[];
+	/** Where value tokens of the Q&A read their values (src/lib/values/registry.ts); defaults to `{ snapshot }`. */
+	values?: ValueSource;
+	/**
+	 * Deployer full names by dex from the static deployer table (src/config/deployers.ts DEPLOYER_NAMES): the name a
+	 * migration notice shows for an old contract whose deployer has left the snapshot. The snapshot's name wins while
+	 * the dex is listed.
+	 */
+	deployerNames?: Readonly<Record<string, string>>;
+	/** The coins the fixture overlay adds (site-catalog.ts, FIXTURE_REGISTRY): the fixture provider's markets. */
+	fixtureCoins?: readonly string[];
 	/** Deployer documentation link (apps/terminal/src/config/hip3-deployers.ts). */
 	docsUrlFor: (dex: string) => string | undefined;
 	/** Contracts that fail the build when they leave the snapshot or stop being preipo: featured and configured Pre-IPO. */
@@ -128,6 +156,8 @@ export interface CatalogMarket {
 	sameAs: string | null;
 	migratedTo: string | null;
 	feeExample: FeeExample | null;
+	/** Added by the fixture overlay (CatalogInput.fixtureCoins): reported by the fixture provider only. */
+	fixture: boolean;
 }
 
 export interface LocaleEligibility {
@@ -176,8 +206,10 @@ export interface MarketCatalog {
 	blocks(coin: string, locale: LocaleCode): MarketBlocks;
 	answers(coin: string, locale: LocaleCode, blocks?: MarketBlocks): PageAnswer[];
 	factsHash(coin: string, locale: LocaleCode): string | null;
-	/** The Q&A items a page renders in a locale, or null when the locale has no Q&A file with items. */
-	qaItems(coin: string, locale: LocaleCode): readonly MarketQaItem[] | null;
+	/** The Q&A items a page renders in a locale, value tokens replaced, or null when the locale has no Q&A file with items. */
+	qaItems(coin: string, locale: LocaleCode): readonly MarketQaItemView[] | null;
+	/** A contract's deployer, also once its dex has left the snapshot (from the static deployer table); null on the main dex. */
+	historicDeployer(coin: string): DeployerInfo | null;
 	migrationOf(coin: string): MarketMigration | null;
 	pages(now: Date, title: (market: CatalogMarket, locale: LocaleCode) => string): ProvidedPage[];
 }
@@ -359,6 +391,38 @@ export function buildMarketCatalog(input: CatalogInput): MarketCatalog {
 		if (!snapshotDex?.fullName) return null;
 		return { dex, fullName: snapshotDex.fullName, docsUrl: input.docsUrlFor(dex) ?? null };
 	};
+	/**
+	 * The deployer of a contract that may have left the snapshot (a migration's old contract): the snapshot's while
+	 * its dex is listed, else the static deployer table's (review of the integration branch, D important 3: the notice
+	 * of a deployer gone from the snapshot lost its full name and the not-reviewed statement).
+	 */
+	const historicDeployerOf = (dex: string): DeployerInfo | null => {
+		if (dex === MAIN_DEX) return null;
+		const listed = deployerOf(dex);
+		if (listed) return listed;
+		const fullName = input.deployerNames?.[dex];
+		return fullName ? { dex, fullName, docsUrl: input.docsUrlFor(dex) ?? null } : null;
+	};
+	const deployerProblems: string[] = [];
+	for (const [dex, name] of Object.entries(input.deployerNames ?? {})) {
+		const listed = input.snapshot.dexes.find((entry) => entry.dex === dex)?.fullName;
+		if (name.trim() === "") deployerProblems.push(`deployer ${dex}: the static deployer table gives no full name`);
+		else if (listed && listed !== name) {
+			deployerProblems.push(`deployer ${dex}: the snapshot names it "${listed}", the static deployer table "${name}"; update src/config/deployers.ts in a reviewed commit`);
+		}
+	}
+	for (const migration of input.migrations) {
+		const dex = dexOfCoin(migration.from);
+		if (dex !== MAIN_DEX && !historicDeployerOf(dex)) {
+			deployerProblems.push(
+				`migration ${migration.from} → ${migration.to}: deployer ${dex} is neither in the snapshot nor in the static deployer table; add its full name to DEPLOYER_NAMES in src/config/deployers.ts`,
+			);
+		}
+	}
+	if (deployerProblems.length > 0) throw new Error(`Market registry check failed:\n  - ${deployerProblems.join("\n  - ")}`);
+	const qaProblems = input.qaFiles ? marketQaProblems(input.qaFiles, new Set(input.registry.map((entry) => entry.coin))) : [];
+	if (qaProblems.length > 0) throw new Error(`Market Q&A check failed:\n  - ${qaProblems.join("\n  - ")}`);
+	const values: ValueSource = input.values ?? { snapshot: input.snapshot };
 
 	const preIpoProblems: string[] = [];
 	for (const coin of input.knownPreIpoCoins) {
@@ -437,6 +501,7 @@ export function buildMarketCatalog(input: CatalogInput): MarketCatalog {
 			signature,
 			sameAs,
 			migratedTo: migrationTarget.get(entry.coin) ?? null,
+			fixture: input.fixtureCoins?.includes(entry.coin) ?? false,
 			feeExample: listing
 				? computeFeeExample(
 						{ hip3: dex !== MAIN_DEX, growthMode: listing.growthMode, deployerFeeScale: listing.deployerFeeScale },
@@ -525,6 +590,8 @@ export function buildMarketCatalog(input: CatalogInput): MarketCatalog {
 				deployerFeeScale: market.listing.deployerFeeScale,
 				growthMode: market.listing.growthMode,
 				qaRevision: qa?.revision ?? null,
+				// The non-volatile values the Q&A shows (C's valuesHash of its value tokens): a changed fee changes the page.
+				qaValues: qa ? valuesHash([...new Set(qaTokens(qa).tokens)], values) : null,
 			}),
 		);
 	};
@@ -616,7 +683,13 @@ export function buildMarketCatalog(input: CatalogInput): MarketCatalog {
 		blocks,
 		answers,
 		factsHash,
-		qaItems: (coin, locale) => qaOf(coin, locale)?.items ?? null,
+		qaItems: (coin, locale) =>
+			qaOf(coin, locale)?.items.map((item) => ({
+				...item,
+				qParts: qaTextParts(item.q, locale, values),
+				aParts: qaTextParts(item.a, locale, values),
+			})) ?? null,
+		historicDeployer: (coin) => historicDeployerOf(dexOfCoin(coin)),
 		migrationOf: (coin) => input.migrations.find((migration) => migration.from === coin) ?? null,
 		pages,
 	};

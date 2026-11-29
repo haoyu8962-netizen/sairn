@@ -1,8 +1,9 @@
 ---
-import type { MarketQaItem } from "@/lib/markets/catalog";
+import type { MarketQaItemView } from "@/lib/markets/catalog";
+import MarketTextParts from "./MarketTextParts.astro";
 
 interface Props {
-	items: readonly MarketQaItem[];
+	items: readonly MarketQaItemView[];
 	title: string;
 }
 
@@ -15,8 +16,8 @@ const { items, title } = Astro.props;
 		<div class="mt-4 flex flex-col gap-6">
 			{items.map((item) => (
 				<section id={item.anchor} data-qa-group={item.group} aria-labelledby={`${item.anchor}-title`}>
-					<h3 id={`${item.anchor}-title`} class="text-base font-medium">{item.q}</h3>
-					<p class="mt-2 text-sm text-fg-muted">{item.a}</p>
+					<h3 id={`${item.anchor}-title`} class="text-base font-medium"><MarketTextParts parts={item.qParts} /></h3>
+					<p class="mt-2 text-sm text-fg-muted"><MarketTextParts parts={item.aParts} /></p>
 				</section>
 			))}
 		</div>

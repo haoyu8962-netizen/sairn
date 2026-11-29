@@ -31,8 +31,10 @@ const FIXTURE_TEXT = [
 	"fixture.invalid",
 ];
 
-test("the ordinary build carries no fixture market page, path or text", () => {
-	assert.deepEqual(FILES.filter((file) => /fixture/i.test(file)), []);
+// No test by the word "fixture" in a path (review of the integration branch, 2026-11-29): a real article or contract
+// may carry it (learn/testing-fixture, FIXTUREX). The files under /markets/ are held to the real providers' pages
+// below, and published.json to the fixture providers' flag by tests/built/integration-site.test.mjs.
+test("the ordinary build carries no text of work package D's fixture markets", () => {
 	const hits = [];
 	for (const file of FILES.filter((name) => /\.(?:html|xml|json|txt|js|css)$/.test(name))) {
 		const text = readFileSync(join(DIST, file), "utf8");
