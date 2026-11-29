@@ -137,9 +137,9 @@ html.theme-light {
 	--themed-color-background-selected: rgba(21, 23, 30, 0.15);
 	--themed-color-active-tab-text-color: #000626;
 
-	--themed-color-brand: #15171e;
-	--themed-color-brand-hover: #15171e;
-	--themed-color-brand-active: #15171e;
+	--themed-color-brand: #797f83;
+	--themed-color-brand-hover: #797f83;
+	--themed-color-brand-active: #797f83;
 	--themed-color-favorite-checked: #15171e;
 
 	--themed-color-scrollbar-default: color-mix(in srgb, #0011661a 60%, transparent);
@@ -155,17 +155,19 @@ html.theme-light {
 
 	--themed-color-checkbox: color-mix(in srgb, #0011661a 60%, transparent);
 	--themed-color-checkbox-hover: #000933;
-	--themed-color-checkbox-checked: #15171e;
-	--themed-color-checkbox-checked-hover: #15171e;
+	--themed-color-checkbox-checked: #797f83;
+	--themed-color-checkbox-checked-hover: #797f83;
 	--themed-color-checkbox-icon: #000626;
 	--themed-color-radio: color-mix(in srgb, #0011661a 60%, transparent);
 	--themed-color-radio-hover: #000933;
-	--themed-color-radio-checked: #15171e;
-	--themed-color-radio-checked-hover: #15171e;
+	--themed-color-radio-checked: #797f83;
+	--themed-color-radio-checked-hover: #797f83;
 
 	--themed-color-switch-bg: color-mix(in srgb, #0011661a 60%, transparent);
 	--themed-color-switch-border: color-mix(in srgb, #0011661a 60%, transparent);
-	--themed-color-active-switch-bg: #15171e;
+	--themed-color-active-switch-bg: #797f83;
+	--themed-color-drawer-item-active-bg: #797f83;
+	--themed-color-drawer-item-active-text: #000626;
 
 	--themed-color-link: #15171e;
 	--themed-color-link-primary-default: #15171e;
@@ -207,7 +209,7 @@ html.theme-light {
 	--themed-color-container-fill-secondary-neutral-normal: #ffffff;
 	--themed-color-container-fill-secondary-neutral-semi-bold: color-mix(in srgb, #0011661a 60%, transparent);
 	--themed-color-container-fill-primary-accent: rgba(21, 23, 30, 0.15);
-	--themed-color-container-fill-primary-accent-bold: #15171e;
+	--themed-color-container-fill-primary-accent-bold: #797f83;
 	--themed-color-container-fill-primary-accent-semi-bold: rgba(21, 23, 30, 0.3);
 }
 
@@ -378,6 +380,8 @@ html.theme-dark {
 	--themed-color-switch-bg: color-mix(in srgb, #ffffff1f 60%, transparent);
 	--themed-color-switch-border: color-mix(in srgb, #ffffff1f 60%, transparent);
 	--themed-color-active-switch-bg: #797f83;
+	--themed-color-drawer-item-active-bg: #797f83;
+	--themed-color-drawer-item-active-text: #ffffff;
 
 	--themed-color-link: #edeef2;
 	--themed-color-link-primary-default: #edeef2;

@@ -7,7 +7,7 @@
   "kind": "task",
   "status": "recorded",
   "topics": ["brand-identity", "i18n-runtime", "docs-governance"],
-  "summary": "运营方在选型对比页回复「第二批：1-A、2-A、3-A」。TradingView 界面强调色改为中性色（文字用 --action；深色主题里会画白字的实心填充用 #797f83），--chart-accent 不变；深色仪表盘画布 #04251f 改为网格底色 #1b2429；终端只保留 IBM Plex Sans，font-market-close 改为 font-sans 的别名，删掉 Inter 的字体面、预加载和依赖。单元测试 824 个文件全部通过（其中 3 个是单独重跑后通过的），typecheck 与 lint 通过；本机 macOS 跑完 CI 的全部浏览器回归和账户表格，结果变化只有两处原登记截断消失，已删掉这两项登记。Linux CI、真机、Safari/Firefox 都没有验证；没有推送。",
+  "summary": "运营方在选型对比页回复「第二批：1-A、2-A、3-A」。TradingView 界面强调色改为中性色（文字用 --action；深色主题里会画白字的实心填充用 #797f83），--chart-accent 不变；深色仪表盘画布 #04251f 改为网格底色 #1b2429；终端只保留 IBM Plex Sans，font-market-close 改为 font-sans 的别名，删掉 Inter 的字体面、预加载和依赖。单元测试 824 个文件中 823 个通过、1 个跳过（其中 3 个是单独重跑后通过的），typecheck 与 lint 通过；本机 macOS 跑完 CI 的全部浏览器回归和账户表格，结果变化只有两处原登记截断消失，已删掉这两项登记。Linux CI、真机、Safari/Firefox 都没有验证；没有推送。随后 Codex gpt-6.2-sol 三路只读对抗审查各给 6.5 分；成立的发现已修正：浅色图表填充改用同一中性灰、ADR 0028 改按迁移表换算并恢复正文原哈希、字体契约恢复精确 unicode-range 检查，并新增两份契约测试。",
   "thread": null,
   "baseCommit": "3dc21782",
   "commits": [],
@@ -62,7 +62,34 @@
 
 ## 后续与替代关系
 
-- 推送和开 PR 等运营方批准。CI 的 Linux Chromium 要确认越南语列头和持仓表的读数与本机一致；如果 Linux 上仍然截断，需要恢复越南语例外，并加上 `platforms: ["linux"]`。
+- 推送和开 PR 等运营方批准。订单簿布局在 CI 的浏览器回归里，下一次 CI 的 Linux Chromium 会读到越南语列头；账户表格套件不在任何 CI 工作流里（`.github/workflows/` 没有调用 `test:browser:account-tables`），持仓表在 Linux 上的读数要有人单独跑这个套件才能拿到。如果 Linux 上仍然截断，需要恢复越南语例外，并加上 `platforms: ["linux"]`。
 - TradingView 自定义调色板（`--chart-accent`）还是蓝紫色，要不要改成中性色或品牌色，需要和业绩图线色一起决定。
 - `font-market-close` 现在只是别名，可以安排一次批量改名为 `font-sans`；这会碰到很多文件，要按设计 Token 文档的建议逐文件做。
 - 第一批遗留的二维码扫描框遮罩令牌仍待设计决定。
+
+## 对抗审查（2026-11-29，Codex gpt-6.2-sol，三路，`low`）
+
+按 `docs/agent-handbook.md` §7 跑了三路只读审查（行为证伪、规范与记录、遗漏与变异），审查范围是 `9d99f568..cd6536cb` 的四个提交，三路各 6.5 / 10。提示词和报告在会话的临时目录里，没有进仓库。逐条核对后的处理如下：
+
+- **成立，已修（P1）：浅色图表的实心填充 `#15171e` 让主按钮文字和勾选标记 `#000626`（1.11:1）、列表选中行标题 `#15171e`（1:1）不可读。** 三路都报了这一项。核对图表库 CSS 后确认：前景并非写死白字，而是各有变量（`button-text-color` 红绿按钮也共用、`checkbox-icon`、`item-active-text`）。修法：浅色的 9 个填充角色也改用 `#797f83`，并补设原来回退为库蓝色的 `drawer-item-active-bg` / `-text`。改后浅色主按钮 4.91:1、选中行 4.41:1，代价是链接文字（同一变量）从 5.08:1 降到 4.06:1。ADR 0060、`runtime-guardrails` §4、CHANGELOG 同步。新增 `tradingview-theme-accent-contract.test.ts`，钉住四段的角色取值和前景对比下限。选中行在深色主题实测 3.499:1，下限按实测设为 3.45。
+- **成立，已修（P1）：ADR 0028 的两项哈希对应错误。** 见[第一批记录](2026-11-29-terminal-visual-audit-batch-1.md)的更正。
+- **成立，已修（P1）：本记录摘要把 1 个跳过的测试文件算成通过。** 已改为「823 个通过、1 个跳过」。
+- **成立，已修（P1/P2）：字体契约丢了逐项比对 `unicode-range` 的保护。** 现在拿 Plex 六个子集的文件和范围，与依赖包 `@fontsource-variable/ibm-plex-sans/wght.css` 逐项比较；另外钉住 `:root:lang(zh)`、`:root:lang(zh-TW)` 两条规则及其先后顺序。
+- **成立，已修（P2）：第一批的改动没有测试钉住。** 新增 `terminal-token-cleanup-contract.test.ts`：横幅用 `text-on-restricted`、`min-h-12.5`，白字对 `#aa112f` ≥4.5:1；头部没有带字面颜色的阴影；两份样式表不再出现 `grey-solid`。
+- **成立，已修（P2）：文档与现状不符。** 改了这几处：
+  - CHANGELOG 里越南语列头截断（标明当时是在 Inter 下测的，Plex 下 macOS 放得下，Linux 未测），字体条目的措辞收窄为「界面文字、一个拉丁预加载」；
+  - `layout-integrity.md` 第 45 行；
+  - `api-wallet-redesign-notes.md` 第 122 行；
+  - `brand-assets.md` 第 98 行，限定为只说设计稿；
+  - `design-tokens.md`：`font-market-close` 的说明，以及颜色清单只适用于共享令牌、应用专用令牌放终端 `@theme` 的说明；
+  - ADR 0060 里不实的「库写死白字」说法，以及引用 `brand-assets.md` 作为图表旧色依据的地方。
+- **成立，已记（P2）：账户表格的 Linux 验证并不在 CI 里。** 已改写「后续」。
+- **成立，已记（P2）：记录里缺记忆检查结果。** 两份记录都已补上。ADR 0060 没有和实现放在同一个提交里，这一点照实记录，提交历史不改写。
+- **成立，未改（P3）：两个提交标题 74 字符，超过 72 字符的限制。** 原因见第一批记录。
+- **已核对，不另改：** 图表库 `.common-tooltip__button` 的蓝底白字直接写在库样式里、没有变量，ADR 0060 已注明不在范围内。审查确认成立的部分：中文字体层叠、启动字体链路、Service Worker、画布的影响范围、PnL 分享卡、锁文件，以及横幅改为白字令牌。
+
+修复后的验证（本机，提交前）：
+- 三份新增或扩充的契约测试共 28 项全部通过。
+- 变异检查：手动改回以下各项，每次相应的测试都失败，即都被捕获。改动包括：深浅主题的填充色、`--tv-accent`、`:root:lang(zh)`、Plex latin 范围里删掉 `U+2215`、横幅改用 `text-fg-inverse`、横幅改回任意高度、恢复头部阴影、加回 `grey-solid`、深色画布改回旧值。唯一没有被捕获的是「浅色勾选标记改成白色」：白色压在 `#797f83` 上仍有 4.06:1，契约按可读性判断而不是钉死取值，所以这是预期结果。
+- 全量单测在沙箱外单独运行，避开端口限制和并发负载：`pnpm --filter @sairn/terminal test` 共 826 个文件，825 个通过、1 个跳过，12746 项通过。`typecheck` 退出码 0；`pnpm lint` 检查 1889 个文件无问题；`memory:check` 通过；`memory:test` 12 项通过。
+- 浏览器回归没有重跑。这一轮只改了 iframe 里的 TradingView 样式表、测试和文档，CI 的浏览器套件和账户表格套件都不渲染 TradingView。图表对话框里按钮、勾选框和选中行的实际渲染，没有在浏览器里人工检查。

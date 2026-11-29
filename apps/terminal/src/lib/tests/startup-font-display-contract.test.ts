@@ -7,6 +7,7 @@ const SOURCE_ROOT = resolve(__dirname, "../..");
 const UI_SOURCE_ROOT = resolve(__dirname, "../../../../../packages/ui/src");
 const stylesCss = readFileSync(resolve(SOURCE_ROOT, "styles.css"), "utf8");
 const rootRoute = readFileSync(resolve(SOURCE_ROOT, "routes/__root.tsx"), "utf8");
+const PLEX_PACKAGE_CSS = resolve(SOURCE_ROOT, "../node_modules/@fontsource-variable/ibm-plex-sans/wght.css");
 
 // Stylesheets an application page loads besides those listed here come only from these imports; any
 // other `@import` could bring its own font faces and is reviewed here first.
@@ -88,11 +89,42 @@ describe("startup font display contract", () => {
 		expect(stylesCss).not.toMatch(/Inter Variable|fontsource-variable\/inter/);
 	});
 
-	it("declares every IBM Plex subset in one fixed order", () => {
-		const plex = readFontFaces(stylesCss)
+	it("declares the IBM Plex subsets of the installed package, in its order and with its exact ranges", () => {
+		const normalize = (range: string | undefined) => range?.replace(/\s+/g, "").toUpperCase();
+		const declared = readFontFaces(stylesCss)
 			.filter((face) => readDescriptor(face, "font-family") === '"IBM Plex Sans Variable"')
-			.map((face) => face.match(/\/files\/ibm-plex-sans-([a-z-]+)-wght-normal\.woff2/)?.[1]);
-		expect(plex).toEqual(["cyrillic-ext", "cyrillic", "greek", "vietnamese", "latin-ext", "latin"]);
+			.map((face) => ({
+				file: face.match(/\/files\/(ibm-plex-sans-[a-z-]+-wght-normal\.woff2)/)?.[1],
+				range: normalize(readDescriptor(face, "unicode-range")),
+			}));
+		const packageCss = readFileSync(PLEX_PACKAGE_CSS, "utf8");
+		const published = readFontFaces(packageCss).map((face) => ({
+			file: face.match(/\.\/files\/(ibm-plex-sans-[a-z-]+-wght-normal\.woff2)/)?.[1],
+			range: normalize(readDescriptor(face, "unicode-range")),
+		}));
+		expect(declared.map(({ file }) => file)).toEqual([
+			"ibm-plex-sans-cyrillic-ext-wght-normal.woff2",
+			"ibm-plex-sans-cyrillic-wght-normal.woff2",
+			"ibm-plex-sans-greek-wght-normal.woff2",
+			"ibm-plex-sans-vietnamese-wght-normal.woff2",
+			"ibm-plex-sans-latin-ext-wght-normal.woff2",
+			"ibm-plex-sans-latin-wght-normal.woff2",
+		]);
+		expect(declared).toEqual(published);
+	});
+
+	it("gives Chinese its regional system faces through the default family", () => {
+		const rule = (selector: string) =>
+			stylesCss.match(
+				new RegExp(`${selector.replace(/[()]/g, "\\$&")}\\s*\\{\\s*--font-sans:\\s*([^;]+);\\s*\\}`),
+			)?.[1];
+		expect(rule(":root:lang(zh)")).toBe(
+			'"IBM Plex Sans Variable", "IBM Plex Sans", "PingFang SC", "Microsoft YaHei", sans-serif',
+		);
+		expect(rule(":root:lang(zh-TW)")).toBe(
+			'"IBM Plex Sans Variable", "IBM Plex Sans", "PingFang TC", "Microsoft JhengHei", sans-serif',
+		);
+		expect(stylesCss.indexOf(":root:lang(zh-TW)")).toBeGreaterThan(stylesCss.indexOf(":root:lang(zh)"));
 	});
 
 	it("preloads the latin face the first paint depends on, and nothing else", () => {

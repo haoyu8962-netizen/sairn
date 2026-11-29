@@ -1,11 +1,11 @@
 # ADR 0028：品牌色：青色与薄荷色强调，主按钮保持中性，终端画布不变
 
-- 状态：已接受并实施（2026-10-01，分支 `claude/from-dev-1001`，提交 `dba6c40f`；Logo 颜色令牌来自 `a971076b`；原记 `cf9479d0` / `a19e7cd3`，见文末更正）。本 ADR 是实施后同日补写的回溯记录。分支没有推送，未合入 `dev`，也未发布。悬停色由调查者提议，仍待设计方确认。决定是用户在执行前选择的[迁移计划](../brand-migration-plan.md) D4 b1；D4 子项与 D5 沿用计划的推荐默认值。 2026-10-08 补记：之后随 p24 发布（main `2af1e8a0`，2026-10-02；原记 `3ced842e`）。
+- 状态：已接受并实施（2026-10-01，分支 `claude/from-dev-1001`，提交 `cf9479d0`；Logo 颜色令牌来自 `a19e7cd3`）。本 ADR 是实施后同日补写的回溯记录。分支没有推送，未合入 `dev`，也未发布。悬停色由调查者提议，仍待设计方确认。决定是用户在执行前选择的[迁移计划](../brand-migration-plan.md) D4 b1；D4 子项与 D5 沿用计划的推荐默认值。 2026-10-08 补记：之后随 p24 发布（main `3ced842e`，2026-10-02）。
 - 关联：[ADR 0027](0027-brand-single-source-and-identifier-rename.md)（单一来源）；[品牌标识与素材](../brand-assets.md)「界面品牌色」；`.claude/rules/design-tokens.md`「Brand roles」；AGENTS.md「Trading terminal visual contract」；[执行记录](../work-memory/sessions/2026-10-01-sairn-brand-migration-execution.md)。
 
 ## 背景与约束
 
-- 改名前，`--signal` 是荧光绿：浅色 `#667311`，深色 `#d7ff3f`（`7f1ee958` 版的，原记 `8274cc3d`， `packages/ui/src/globals.css` 与 `apps/terminal/src/styles.css`）。Sairn 套件的主色是信号青/薄荷和选择琥珀，图标底色是 `#0A3038`（[LOGO-KIT.md](../../brand/LOGO-KIT.md)）。
+- 改名前，`--signal` 是荧光绿：浅色 `#667311`，深色 `#d7ff3f`（`8274cc3d` 版的 `packages/ui/src/globals.css` 与 `apps/terminal/src/styles.css`）。Sairn 套件的主色是信号青/薄荷和选择琥珀，图标底色是 `#0A3038`（[LOGO-KIT.md](../../brand/LOGO-KIT.md)）。
 - 计划 D4 给了三个选项：
   - a：只换 Logo，界面强调色保留荧光绿；
   - b1：`--signal` 及其悬停色、soft 色换成青色和薄荷色，`--action` 保持中性；
@@ -33,7 +33,7 @@
    - 浅色 `#15171e` / `#32363d` / `#08090d`，深色 `#edeef2` / `#ffffff` / `#d5d7de`。
    - Privy 的 `accentColor` 仍是 `#EDEEF2` / `#15171E`（`apps/terminal/src/config/privy.ts`）。
    - 理由：主按钮染成品牌色后，会和绿色的买入按钮难以区分。
-4. **等待中的转圈改用中性色 `text-fg-muted`。** `dba6c40f` 改了 10 处，分布在订单提示、全局弹层、用户菜单弹层、图表加载与限流提示、懒加载弹层、存款与金库弹层。理由：薄荷色在套件里也是成功色，薄荷色的转圈会被看成「已完成」。启动出错页的按钮底色从 `#D7FF3F` 改为 `#86E5D3`（`lib/bootstrap-error-page.ts`）。
+4. **等待中的转圈改用中性色 `text-fg-muted`。** `cf9479d0` 改了 10 处，分布在订单提示、全局弹层、用户菜单弹层、图表加载与限流提示、懒加载弹层、存款与金库弹层。理由：薄荷色在套件里也是成功色，薄荷色的转圈会被看成「已完成」。启动出错页的按钮底色从 `#D7FF3F` 改为 `#86E5D3`（`lib/bootstrap-error-page.ts`）。
 5. **画布与主题色不变（D5）。**
    - 深色 `--bg-base` 仍是 `#0f1a1f`，浮层 `#212d33`；浅色终端仍是白色。
    - manifest 的主题色和背景色仍是 `#0F1A1F`。
@@ -82,12 +82,12 @@
 
 ## 验证
 
-- **执行记录中 `cf9479d0`（即 `dba6c40f`）一行**：
+- **执行记录中 `cf9479d0` 一行**：
   - 终端完整测试通过；颜色改动后只有 `bootstrap-error-page` 一项需要更新期望值。
   - 对比度契约做过变异检查。
   - 用无头 Chromium 截图核对了深浅两种主题下的桌面和手机交易页。
   - 后续最终一轮的全量结果见 ADR 0027「验证」。
-- **撰写本 ADR 时的复查**（HEAD `7a511af3`，约等于本 ADR 提交 `0b8806d3` 的父提交 `c04b055d`，工作区含另一会话未提交的改动）：`node --test tests/brand-cross-app.test.mjs` 4 项通过，`brand-semantics-contract.test.ts` 4 项通过。
+- **撰写本 ADR 时的复查**（HEAD `7a511af3`，工作区含另一会话未提交的改动）：`node --test tests/brand-cross-app.test.mjs` 4 项通过，`brand-semantics-contract.test.ts` 4 项通过。
 - **没有做的**：官网配色的人工检查与焦点环的键盘走查（执行记录没有记载）；真机、Safari、Firefox；发布。
 
 ## 更新（2026-10-26）
@@ -96,18 +96,18 @@
 
 ## 更正（2026-11-29）：提交哈希
 
-仓库迁移后历史被改写，本 ADR 原来引用的五个哈希在当前仓库里都不存在（`git cat-file -t` 报无效对象）。上文已改为下表的对应提交，原哈希留在括号里，方便对照执行记录和旧链接。对应关系按提交主题、日期和内容核对，不是从旧仓库直接映射来的：
+仓库在 2026-11-13 迁移时改写了历史（[ADR 0054](0054-chart-library-outside-the-repository.md)），所以上文的哈希都是原仓库的，在当前仓库里查不到。按[工作记忆约定](../work-memory/README.md)，正文保留原哈希不改。要在当前仓库里查看这些提交，请按迁移表 [`legacy-commits.txt`](../work-memory/legacy-commits.txt) 换算，结果如下：
 
-| 原记 | 现在 | 依据 |
+| 原哈希 | 当前仓库 | 当前提交的主题 |
 | --- | --- | --- |
-| `cf9479d0` | `dba6c40f` | 2026-10-01 `feat(brand): use the sairn teal and mint accent with neutral spinners`，改了 `--signal`、悬停色与 soft 色，并把转圈改成 `text-fg-muted` |
-| `a19e7cd3` | `a971076b` | 2026-10-01 `feat(brand): switch logo, icons and chart loader to the sairn kit`，最早加入 `--logo-signal` 的提交 |
-| `8274cc3d` | `7f1ee958` | `dba6c40f` 的父提交，`packages/ui/src/globals.css` 里仍是荧光绿 `#d7ff3f` |
-| `3ced842e` | `2af1e8a0` | 2026-10-02 把 `dev` 合入 `main` 的 PR #67 合并提交，包含 `dba6c40f`；p24 没有 `cloudfront-*` 标签可以直接核对 |
-| `7a511af3` | `c04b055d`（近似） | 本 ADR 的提交 `0b8806d3` 的父提交；当时工作区还有其他会话没提交的改动，所以只是近似 |
+| `cf9479d0` | `dba6c40f` | `feat(brand): use the sairn teal and mint accent with neutral spinners` |
+| `a19e7cd3` | `a971076b` | `feat(brand): switch logo, icons and chart loader to the sairn kit` |
+| `8274cc3d` | `93fb6702` | `docs(brand): add sairn brand migration plan`（这一版的 `packages/ui/src/globals.css` 里仍是荧光绿 `#d7ff3f`） |
+| `3ced842e` | `2af1e8a0` | PR #67 把 `dev` 合入 `main` 的合并提交，包含 `dba6c40f` |
+| `7a511af3` | `ae6c888e` | `feat(terminal): use the sairn button indicator for wallet handshakes`；复查时工作区还有其他会话未提交的改动，这些改动无法从提交恢复 |
 
-[执行记录](../work-memory/sessions/2026-10-01-sairn-brand-migration-execution.md)是历史证据，里面仍然是原来的哈希，没有改。
+2026-11-29 的第一版更正曾按提交主题推断，把 `8274cc3d` 和 `7a511af3` 对应到 `7f1ee958`、`c04b055d`，还在正文里改写了哈希。两项对应都是错的，正文改写也违反了上面的约定；对抗审查发现后，这次改正为现在的写法。
 
 ## 更新（2026-11-29）
 
-[ADR 0060](0060-terminal-visual-batch-2.md) 把 TradingView 样式表里的界面强调色从蓝紫色改为中性色（文字与图标用 `--action`；深色主题里，TradingView 会在上面画白字的实心填充用 `#797f83`）。上文第 41 行「`--chart-accent`、TradingView 样式表……都不变」中关于 TradingView 样式表的部分由此被取代；`--chart-accent`、订单簿和涨跌色仍然不变。决策 1 的取值不受影响，图表强调色没有改用 `--signal`。
+[ADR 0060](0060-terminal-visual-batch-2.md) 把 TradingView 样式表里的界面强调色从蓝紫色改为中性色（文字与图标用 `--action`；TradingView 会在上面画字的实心填充，两种主题都用中性灰 `#797f83`）。上文第 41 行「`--chart-accent`、TradingView 样式表……都不变」中关于 TradingView 样式表的部分由此被取代；`--chart-accent`、订单簿和涨跌色仍然不变。决策 1 的取值不受影响，图表强调色没有改用 `--signal`。

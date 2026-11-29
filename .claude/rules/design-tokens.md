@@ -26,6 +26,8 @@ Never cause **literal doubling** of the Tailwind property prefix. If a token is 
 4. If it's used across multiple properties (bg/text), use a single semantic token and let Tailwind generate all three utilities.
 5. Update this doc.
 
+This checklist is for colours shared through `@sairn/ui`. A colour only the terminal uses (for example the restricted-jurisdiction banner's `--color-restricted` / `--color-on-restricted`) goes into the terminal `@theme` in `apps/terminal/src/styles.css`, as `.claude/rules/ui-library.md` requires for app-level tokens, and is listed in this doc.
+
 ### Surfaces — elevation (sunken → background → surface → overlay)
 - `bg-sunken` page/recessed background (light: `#f5f6fa`, shared dark default: `#0a0a0a`, terminal dark: `#000000`)
 - `bg-background` default page background (light: `#ffffff`, shared dark default: `#12131a`)
@@ -83,7 +85,7 @@ Use these with `border-*`, `ring-*`, `outline-*`, `divide-*` prefixes. The strok
 - `border-stroke-focus` focus ring / border
 - `border-stroke-disabled` disabled border
 - Trading panel (app-level, `apps/terminal/src/styles.css`): `border-trading-panel-stroke-card` (#e3e8ee 卡边), `border-trading-panel-stroke-input` (#d8dfe7 输入边), `border-trading-panel-stroke-control` (#c6cfd9 复选/虚线), `border-trading-panel-stroke-row` (#eef1f5 行分隔; dark 均映射语义令牌)
-- `market-close-*` is a second family with the same values as `trading-panel-*` for text (`fg` / `muted` / `subtle`), strokes (`stroke-card` / `stroke-input` / `stroke-control`), surfaces (`card` / `hover`) and the control and focus colours; it started in the Market Close dialog and spread to 60+ files. New code uses `trading-panel-*` (and the shared menu skin already does); keep `market-close-*` only for the tokens that family alone defines (`danger*`, `success`, `warning`, the inline-edit shadow) until a rename is scheduled. `font-market-close` is the IBM Plex Sans family of every redesigned surface, not a dialog-specific font.
+- `market-close-*` is a second family with the same values as `trading-panel-*` for text (`fg` / `muted` / `subtle`), strokes (`stroke-card` / `stroke-input` / `stroke-control`), surfaces (`card` / `hover`) and the control and focus colours; it started in the Market Close dialog and spread to 60+ files. New code uses `trading-panel-*` (and the shared menu skin already does); keep `market-close-*` only for the tokens that family alone defines (`danger*`, `success`, `warning`, the inline-edit shadow) until a rename is scheduled. `font-market-close` is an alias of `font-sans` (IBM Plex Sans) since ADR 0060, not a dialog-specific font; new code uses `font-sans`.
 - Semantic (each at 80% alpha): `border-stroke-brand-strong`, `border-stroke-error-strong`, `border-stroke-warning-strong`, `border-stroke-success-strong`, `border-stroke-info-strong`
 - Semantic soft (20% alpha): `border-stroke-brand-weak`, `border-stroke-error-weak`, etc.
 - Inverse: `border-stroke-inverse-strong` / `border-stroke-inverse-weak` / `border-stroke-inverse-disabled`
