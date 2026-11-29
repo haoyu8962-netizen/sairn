@@ -14,6 +14,8 @@ on:
       - "scripts/check-client-bundle-budget.mjs"
       - "scripts/check-client-bundle-budget.test.mjs"
       - "scripts/ci-workflows.test.mjs"
+      - "scripts/fetch-chart-library.mjs"
+      - "scripts/fetch-chart-library.test.mjs"
       - "scripts/inject-shell-preloads.mjs"
       - "scripts/inject-shell-preloads.test.mjs"
       - "scripts/collect-inline-script-hashes.mjs"
@@ -79,6 +81,7 @@ jobs:
           scripts/inject-shell-preloads.test.mjs
           scripts/collect-inline-script-hashes.test.mjs
           scripts/serve-spa-static.test.mjs
+          deploy/resolve-client-asset.test.mjs
 
       - name: Test the CloudFront release tooling
         if: matrix.shard == 1
