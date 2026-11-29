@@ -4,10 +4,32 @@
 import { getCollection } from "astro:content";
 import snapshot from "../../data/market-structure.json" with { type: "json" };
 import type { ValueSource } from "../values/registry.ts";
-import { buildContentReport, type ContentDocument, type ContentEntry, type ContentReport } from "./pages.ts";
+import { buildContentReport, ContentError, type ContentDocument, type ContentEntry, type ContentReport } from "./pages.ts";
+import { templateIds } from "./template-ids.ts";
 import type { FactsData, GlossaryData, GlossaryPointerData, LearnData } from "./schema.ts";
 
 export const VALUE_SOURCE: ValueSource = { snapshot };
+
+// The .astro sources the article and term templates may import, by path from the website root (`/src/…` → `src/…`);
+// template-ids.ts follows the imports from the two route files.
+const TEMPLATE_SOURCES = import.meta.glob(["/src/pages/**/*.astro", "/src/components/**/*.astro", "/src/layouts/**/*.astro"], {
+	query: "?raw",
+	import: "default",
+	eager: true,
+}) as Record<string, string>;
+
+let reservedIds: string[] | undefined;
+
+/** Every id the article and term templates write; a template whose ids cannot be read fails the build. */
+export function contentTemplateIds(): string[] {
+	if (reservedIds === undefined) {
+		const sources = new Map(Object.entries(TEMPLATE_SOURCES).map(([path, source]) => [path.replace(/^\//, ""), source]));
+		const result = templateIds(sources);
+		if (result.problems.length > 0) throw new ContentError(result.problems);
+		reservedIds = result.ids;
+	}
+	return reservedIds;
+}
 
 export type RenderedEntry<Data> = ContentEntry<Data>;
 
@@ -45,7 +67,7 @@ export function contentReport(scope: "real" | "fixture", now: Date): Promise<Con
 	const cacheKey = `${scope}@${now.getTime()}`;
 	let report = reports.get(cacheKey);
 	if (!report) {
-		report = loadContent().then((content) => buildContentReport({ ...content, values: VALUE_SOURCE, now, scope }));
+		report = loadContent().then((content) => buildContentReport({ ...content, values: VALUE_SOURCE, now, scope, templateIds: contentTemplateIds() }));
 		reports.set(cacheKey, report);
 	}
 	return report;

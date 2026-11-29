@@ -45,6 +45,8 @@ export interface ContentInput {
 	now: Date;
 	/** Which files to report: the real ones under src/content/, or the fixtures. Checks always see both. */
 	scope: "real" | "fixture";
+	/** Every id the article and term templates write (template-ids.ts); a rendered body may not use one. */
+	templateIds: readonly string[];
 }
 
 /** One file, checked. */
@@ -87,7 +89,12 @@ function frontMatterTexts(data: DocumentData): string[] {
 	return texts;
 }
 
-function readDocument(type: ContentType, entry: ContentEntry<DocumentData>, problems: string[]): ContentDocument | null {
+function readDocument(
+	type: ContentType,
+	entry: ContentEntry<DocumentData>,
+	templateIds: readonly string[],
+	problems: string[],
+): ContentDocument | null {
 	const filePath = entry.filePath ?? `(${type} ${entry.id})`;
 	const where = (message: string) => problems.push(`${filePath}: ${message}`);
 	const parts = entry.id.split("/");
@@ -115,7 +122,7 @@ function readDocument(type: ContentType, entry: ContentEntry<DocumentData>, prob
 		for (const fragment of encodedTokens(text, false)) where(`${encodedTokenProblem(fragment)} (front matter)`);
 	}
 	// The rendered body must agree with the source reading: the answers below use the sections both see as filled.
-	const rendered = entry.rendered === undefined ? null : checkRenderedHtml(entry.rendered.html, analysis);
+	const rendered = entry.rendered === undefined ? null : checkRenderedHtml(entry.rendered.html, analysis, templateIds);
 	for (const problem of rendered?.problems ?? []) where(problem);
 	const filled = (anchor: string) => analysis.filledSections.has(anchor) && (rendered?.filledSections.has(anchor) ?? true);
 	const tokens = [...fromFrontMatter.flatMap(({ tokens: found }) => found), ...analysis.tokens];
@@ -189,8 +196,8 @@ export function buildContentReport(input: ContentInput): ContentReport {
 	const problems: string[] = [];
 	const warnings: string[] = [];
 	const documents = [
-		...input.learn.map((entry) => readDocument("learn", entry, problems)),
-		...input.glossary.map((entry) => readDocument("glossary", entry, problems)),
+		...input.learn.map((entry) => readDocument("learn", entry, input.templateIds, problems)),
+		...input.glossary.map((entry) => readDocument("glossary", entry, input.templateIds, problems)),
 	].filter((document): document is ContentDocument => document !== null);
 
 	const byKey = new Map<string, Map<string, ContentDocument>>();

@@ -6,6 +6,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { analyzeMarkdown, checkRenderedHtml, encodedTokens, transformHtml } from "../src/lib/learn/markdown.ts";
 import { linkFirstMentions } from "../src/lib/learn/terms.ts";
+import { TEMPLATE_IDS } from "./learn-template-sources.mjs";
 
 const GOOD = `First paragraph with {{value:fee.taker.base}}.
 
@@ -92,7 +93,8 @@ test("transformHtml applies explicit anchors, replaces tokens in text and attrib
 	assert.match(result.rest, /<h2 id="one">One <em>two<\/em><\/h2>/);
 	assert.match(result.rest, /title="1 &lt; 2"/);
 	assert.match(result.rest, /<h3 id="auto">Auto<\/h3>/);
-	assert.throws(() => transformHtml('<p><a href="/x/%7B%7Bvalue:x.y%7D%7D">a</a></p>', output), /cannot be replaced/);
+	// URL encoding is not a token (a source token that ended up in an address fails checkRenderedHtml() before this).
+	assert.equal(transformHtml('<p><a href="/x/%7B%7Bvalue:x.y%7D%7D">a</a></p>', output).lead, '<a href="/x/%7B%7Bvalue:x.y%7D%7D">a</a>');
 	assert.throws(() => transformHtml("<ul><li>x</li></ul>", output), /does not start with a paragraph/);
 });
 
@@ -140,12 +142,16 @@ const RENDERED_OK =
 	'<p>Lead {{value:a.b}}.</p>\n<h2 id="funding-funding">Funding {#funding}</h2>\n<p>Text.</p>\n<h3 id="detail">Detail</h3>\n<h2 id="where-where">Where {#where}</h2>\n<p>More.</p>';
 
 function renderedProblems(html, source = RENDERED_SOURCE) {
-	return checkRenderedHtml(html, analyzeMarkdown(source)).problems;
+	return checkRenderedHtml(html, analyzeMarkdown(source), TEMPLATE_IDS).problems;
+}
+
+function filledOf(html, source = RENDERED_SOURCE) {
+	return [...checkRenderedHtml(html, analyzeMarkdown(source), TEMPLATE_IDS).filledSections];
 }
 
 test("the rendered body: a second H1, an unanchored H2 and repeated ids inside quotes and lists fail", () => {
 	assert.deepEqual(renderedProblems(RENDERED_OK), []);
-	assert.deepEqual([...checkRenderedHtml(RENDERED_OK, analyzeMarkdown(RENDERED_SOURCE)).filledSections], ["funding", "where"]);
+	assert.deepEqual(filledOf(RENDERED_OK), ["funding", "where"]);
 	const quoted = RENDERED_OK.replace(
 		"<h2 id=\"funding-funding\">",
 		'<blockquote>\n<h1 id="a-second-h1">A second H1</h1>\n</blockquote>\n<blockquote>\n<h2 id="unanchored-h2">Unanchored H2</h2>\n</blockquote>\n<h2 id="funding-funding">',
@@ -165,7 +171,7 @@ test("the rendered body: a second H1, an unanchored H2 and repeated ids inside q
 
 test("the rendered body: a section with only a subheading and a comment is not filled", () => {
 	const html = RENDERED_OK.replace("<p>Text.</p>\n<h3 id=\"detail\">Detail</h3>", '<h3 id="sub">Funding detail</h3>\n<!-- Empty answer. -->');
-	assert.deepEqual([...checkRenderedHtml(html, analyzeMarkdown(RENDERED_SOURCE)).filledSections], ["where"]);
+	assert.deepEqual(filledOf(html), ["where"]);
 });
 
 test("the rendered body: tokens the source did not list, or written as character references, fail", () => {
@@ -174,9 +180,93 @@ test("the rendered body: tokens the source did not list, or written as character
 	const entity = RENDERED_OK.replace("<p>Text.</p>", "<p>Text &#123;&#123;value:fee.taker.base&#125;&#125;.</p>");
 	assert.match(renderedProblems(entity).join("\n"), /value token "\{\{value:fee\.taker\.base\}\}" is written with character references/);
 	const inLink = RENDERED_OK.replace("<p>Lead {{value:a.b}}.</p>", '<p>Lead <a href="/x/%7B%7Bvalue:a.b%7D%7D">x</a>.</p>');
-	const problems = renderedProblems(inLink).join("\n");
-	assert.match(problems, /only in the source: \[a\.b\]/);
-	assert.match(problems, /a value token sits in a link address/);
+	assert.match(renderedProblems(inLink).join("\n"), /only in the source: \[a\.b\]/, "a token of the source that ended up in a link address");
+});
+
+// Codex review of 53a62b6b..6e22d0c4 (round 2), one test per finding; each fails on 6e22d0c4's markdown.ts / terms.ts.
+
+test("round 2 #1: ids are checked against every id the templates write, as the browser decodes them", () => {
+	assert.deepEqual(TEMPLATE_IDS, ["main", "key-points", "related", "trade"], "read from the templates, <main id> included");
+	const main = RENDERED_OK.replace('<h3 id="detail">Detail</h3>', '<h2 id="main-example-main">Main example {#main}</h2>\n<p>x</p>');
+	assert.match(renderedProblems(main, `${RENDERED_SOURCE.replace("## Where", "## Main example {#main}\n\nx\n\n## Where")}`).join("\n"), /id "main" is used twice on the page \(the template writes it too/);
+	const encoded = RENDERED_OK.replace('<h3 id="detail">Detail</h3>', '<div id="tra&#100;e">x</div>');
+	assert.match(renderedProblems(encoded).join("\n"), /id "trade" is used twice on the page/);
+	const hex = RENDERED_OK.replace('<h3 id="detail">Detail</h3>', "<div id='wh&#x65;re'>x</div>");
+	assert.match(renderedProblems(hex).join("\n"), /id "where" is used twice on the page/, "against a body anchor too");
+	const upper = RENDERED_OK.replace('<h3 id="detail">Detail</h3>', '<div ID="related">x</div>');
+	assert.match(renderedProblems(upper).join("\n"), /id "related" is used twice/, "attribute names are case-insensitive");
+});
+
+test("round 2 #2: comments and text are not markup; URL encoding is not a token", () => {
+	const commented = RENDERED_OK.replace(
+		"<p>Text.</p>",
+		'<p>Text.</p>\n<!-- Example markup: <h1>An example heading</h1> -->\n<!-- Example: id="trade" -->\n<p>Write id="trade" and &lt;h1&gt; in text.</p>',
+	);
+	assert.deepEqual(renderedProblems(commented), []);
+	const braces = RENDERED_OK.replace("<p>Text.</p>", '<p><a href="/blog/?q=%7B%7B">Braces as data</a></p>');
+	assert.deepEqual(renderedProblems(braces), []);
+});
+
+test("round 2 #3: a section whose only text is unseen has no content", () => {
+	for (const unseen of ["&shy;", "\u00ad", "&#173;", "&#x200B;", "&ZeroWidthSpace;", "&nbsp;", "&nbsp;&#8203;\u2060", "\ufeff", "&zwj;&lrm;"]) {
+		const html = RENDERED_OK.replace("<p>Text.</p>", `<p>${unseen}</p>`);
+		assert.deepEqual(filledOf(html), ["where"], JSON.stringify(unseen));
+	}
+	assert.deepEqual(filledOf(RENDERED_OK.replace("<p>Text.</p>", "<p>&amp;</p>")), ["funding", "where"], "a visible character is content");
+});
+
+test("round 2 #5: a mention is found in the text the reader sees, across references and comments", () => {
+	const terms = [{ names: ["funding rate"], href: "/learn/x/#funding" }];
+	assert.equal(
+		linkFirstMentions("<p>The funding&nbsp;<em>rate</em> is here. The funding rate follows.</p>", terms, "en"),
+		'<p>The <a href="/learn/x/#funding">funding&nbsp;<em>rate</em></a> is here. The funding rate follows.</p>',
+	);
+	assert.equal(
+		linkFirstMentions("<p>The funding<!-- note --> <em>rate</em> is here. The funding rate follows.</p>", terms, "en"),
+		'<p>The <a href="/learn/x/#funding">funding<!-- note --> <em>rate</em></a> is here. The funding rate follows.</p>',
+	);
+	assert.equal(
+		linkFirstMentions("<p>The fund&shy;ing\nrate is here. The funding rate follows.</p>", terms, "en"),
+		'<p>The <a href="/learn/x/#funding">fund&shy;ing\nrate</a> is here. The funding rate follows.</p>',
+		"a soft hyphen and a line break",
+	);
+	assert.equal(
+		linkFirstMentions("<p>The funding&nbsp;<em>rate is</em> here. The funding rate follows.</p>", terms, "en"),
+		"<p>The funding&nbsp;<em>rate is</em> here. The funding rate follows.</p>",
+		"the first readable mention cannot be wrapped: no link on the page",
+	);
+	assert.equal(
+		linkFirstMentions("<p>S&amp;P is it. S&amp;P again.</p>", [{ names: ["S&P"], href: "/g/sp/" }], "en"),
+		'<p><a href="/g/sp/">S&amp;P</a> is it. S&amp;P again.</p>',
+	);
+	assert.equal(
+		linkFirstMentions("<p><!-- funding rate --> The funding rate.</p>", terms, "en"),
+		'<p><!-- funding rate --> The <a href="/learn/x/#funding">funding rate</a>.</p>',
+		"a comment is not a mention",
+	);
+});
+
+test("round 2 #6: an H2 inside a list or quote fails, even with an anchor the source reading also saw", () => {
+	const source = "Lead {{value:a.b}}.\n\n## Funding {#funding}\n\n- List item\n\n  ## Nested {#nested}\n\n## Where {#where}\n\nMore.\n";
+	const listed = RENDERED_OK.replace(
+		"<p>Text.</p>\n<h3 id=\"detail\">Detail</h3>",
+		'<ul>\n<li>\n<p>List item</p>\n<h2 id="nested-nested">Nested {#nested}</h2>\n</li>\n</ul>',
+	);
+	assert.deepEqual(analyzeMarkdown(source).anchors, ["funding", "nested", "where"]);
+	assert.match(renderedProblems(listed, source).join("\n"), /an H2 inside a list in the rendered body \("Nested"\)/);
+	const quoted = listed.replace("<ul>\n<li>", "<blockquote>").replace("</li>\n</ul>", "</blockquote>");
+	assert.match(renderedProblems(quoted, source).join("\n"), /an H2 inside a quote in the rendered body/);
+	assert.deepEqual(renderedProblems(RENDERED_OK.replace("<p>Text.</p>", "<ul><li>x</li></ul>")), [], "after the list closes, H2s are fine");
+});
+
+test("round 2 #7: a value token in an HTML comment fails", () => {
+	const source = `${RENDERED_SOURCE}\n<!-- {{value:fee.taker.base}} -->\n`;
+	const html = `${RENDERED_OK}\n<!-- {{value:fee.taker.base}} -->`;
+	const problems = renderedProblems(html, source);
+	assert.match(problems.join("\n"), /a value token in an HTML comment/);
+	assert.ok(!problems.some((problem) => /differ from the source's/.test(problem)), problems.join("\n"));
+	assert.match(renderedProblems(`${RENDERED_OK}\n<!-- &#123;&#123;value:a.b&#125;&#125; -->`).join("\n"), /a value token in an HTML comment/);
+	assert.deepEqual(renderedProblems(`${RENDERED_OK}\n<!-- a note -->`), []);
 });
 
 test("term links: a first mention across inline formatting is linked as a whole, or the term is not linked at all", () => {

@@ -18,6 +18,7 @@ import { tmpdir } from "node:os";
 import { dirname, join, relative, resolve } from "node:path";
 import test, { after } from "node:test";
 import { fileURLToPath } from "node:url";
+import { JSDOM } from "jsdom";
 import brand from "../../../../brand/brand.json" with { type: "json" };
 import { BRAND_NAME, SITE_URL } from "../../src/config/brand.ts";
 import { RISK_SENTENCE } from "../../src/config/copy.ts";
@@ -159,6 +160,28 @@ const BROKEN = [
 		},
 		expect: /fixture-c-alpha\/ja[\s\S]*value token "fee\.no-such" is not registered/,
 	},
+	{
+		// Codex review round 2, #1, #6 and #7 on the English-only term: an explicit anchor and a raw HTML id (written with
+		// a character reference) that take the template's `main` and `trade`, an H2 inside a list item, and a token
+		// inside an HTML comment.
+		name: "round2-term-structure",
+		file: "glossary/fixture-c-twin/en.md",
+		change: (text) =>
+			`${text}\n## Main example {#main}\n\nAn example.\n\n<div id="tra&#100;e">A raw block.</div>\n\n- List item\n\n  ## Nested {#nested}\n\n<!-- {{value:fee.taker.base}} -->\n`,
+		expect: [
+			/fixture-c-twin\/en\.md: id "main" is used twice on the page/,
+			/fixture-c-twin\/en\.md: id "trade" is used twice on the page/,
+			/fixture-c-twin\/en\.md: an H2 inside a list in the rendered body \("Nested"\)/,
+			/fixture-c-twin\/en\.md: a value token in an HTML comment/,
+		],
+	},
+	{
+		// Codex review round 2, #3: an answer whose only text is a soft hyphen.
+		name: "round2-unseen-answer",
+		file: "learn/fixture-c-other/en.md",
+		change: (text) => text.replace("Longs and shorts pay each other at a rate set every hour.", "&shy;"),
+		expect: /fixture-c-other\/en\.md: answers: section "funding" \(fixture-c\.funding\) has no content/,
+	},
 ];
 
 // Copies that must still build. stale-pointer: the English article gains a section in revision 2 (no critical change)
@@ -178,6 +201,17 @@ const VARIANTS = [
 			{ file: "facts/learn/fixture-c-other.json", change: (text) => text.replace('"revision": 1,', '"revision": 2,') },
 			{ file: "glossary-pointers/fixture-c-funding-rate.json", change: (text) => text.replace('"anchor": "funding"', '"anchor": "new-section"') },
 		],
+	},
+	{
+		// Codex review round 2, #2 and #5: comments that show markup, an id and an address with %7B%7B are legal; the
+		// first mention, written `funding&nbsp;*rate*`, is the one linked.
+		name: "round2-readable",
+		file: "learn/fixture-c-guide/en.md",
+		change: (text) =>
+			text.replace(
+				"The funding rate is a different payment between longs and shorts.",
+				"The funding&nbsp;*rate* is a different payment between longs and shorts; the funding rate is paid every hour.\n\n<!-- Example markup: <h1>An example heading</h1> -->\n\n<!-- Example: id=\"trade\" -->\n\n[Braces as data](/blog/?q=%7B%7B)",
+			),
 	},
 ];
 
@@ -301,20 +335,38 @@ test("every article and term page: complete static HTML, one H1 equal to the tit
 		assert.ok(ids.every((id) => /^[a-z0-9-]+$/.test(id ?? "")), `${file}: every H2 has an anchor: ${ids}`);
 		assert.equal(new Set(ids).size, ids.length, `${file}: H2 anchors are unique`);
 		assert.doesNotMatch(html, /\{#[a-z0-9-]+\}|\{\{value:/, `${file}: no raw anchor or token syntax is left`);
-		for (const group of findAll(document, hasAttr("data-cta-group"))) {
-			const links = findAll(group, (element) => element.name === "a" && /[?&]utm_source=website(?:&|$)/.test(element.attrs.href ?? ""));
-			assert.equal(links.length, 1, `${file}: the trade block links into the terminal once`);
-			assert.ok(normalizedText(group).length > normalizedText(links[0]).length, `${file}: the trade block has its risk sentence`);
-			// The risk sentence of the page's own language (`common`, English until B ships that language's file).
-			const sentence = COMMON(getLocale(localeOfPath(`/${file.replace(/index\.html$/, "")}`)).file)["risk.sentence"];
-			assert.ok(normalizedText(group).includes(sentence), `${file}: the trade block says "${sentence}"`);
-		}
+		// Exactly one trade block on every article and term page (Codex round 2, #4: a page without one must fail here).
+		const groups = findAll(document, hasAttr("data-cta-group"));
+		assert.equal(groups.length, 1, `${file}: one trade block`);
+		const group = groups[0];
+		assert.equal(group.name, "section", `${file}: the trade block is a section`);
+		assert.equal(findAll(group, (element) => element.name === "h2" && element.attrs.id === "trade").length, 1, `${file}: under #trade`);
+		const links = findAll(group, (element) => element.name === "a" && /[?&]utm_source=website(?:&|$)/.test(element.attrs.href ?? ""));
+		assert.equal(links.length, 1, `${file}: the trade block links into the terminal once`);
+		assert.ok(normalizedText(group).length > normalizedText(links[0]).length, `${file}: the trade block has its risk sentence`);
+		// The risk sentence of the page's own language (`common`, English until B ships that language's file).
+		const sentence = COMMON(getLocale(localeOfPath(`/${file.replace(/index\.html$/, "")}`)).file)["risk.sentence"];
+		assert.ok(normalizedText(group).includes(sentence), `${file}: the trade block says "${sentence}"`);
 	}
 	const english = page("learn/fixture-c-guide/index.html");
 	const group = findAll(english.document, hasAttr("data-cta-group"))[0];
 	assert.ok(normalizedText(group).includes(RISK_SENTENCE), "the English trade block carries the risk sentence");
 	assert.ok(closest(group, byName("section")) || group.name === "section");
 	assert.match(english.html, /The rate is a share of the order value\./, "the body is in the HTML, no script needed");
+});
+
+/** Ids that occur more than once in the page's DOM, compared as the browser decodes them. */
+function duplicateIds(html) {
+	const counts = new Map();
+	for (const element of new JSDOM(html).window.document.querySelectorAll("[id]")) counts.set(element.id, (counts.get(element.id) ?? 0) + 1);
+	return [...counts].filter(([, count]) => count > 1).map(([id]) => id);
+}
+
+test("every C page: no id occurs twice in the final DOM, compared decoded (Codex round 2, #1)", () => {
+	assert.deepEqual(duplicateIds('<main id="main"><h2 id="m&#97;in">x</h2><div id="tra&#x64;e"></div><p id="trade"></p><!-- id="x" --><p id="x"></p></main>'), ["main", "trade"], "the check itself");
+	const pages = C_PAGES();
+	assert.ok(pages.length >= 20, pages.join(", "));
+	for (const file of pages) assert.deepEqual(duplicateIds(readFileSync(join(DIST, file), "utf8")), [], file);
 });
 
 test("explicit anchors: the English set, the same set in a current translation, an older set in a stale one", () => {
@@ -541,4 +593,21 @@ test("a stale translation without the pointer's section: no term link and no dir
 	const catalog = findAll(parseHtml(html("ja/glossary/index.html")), hasAttr("data-catalog-item")).map((element) => findAll(element, byName("a"))[0].attrs.href);
 	assert.deepEqual(catalog, ["/ja/glossary/fixture-c-term/"], "the Japanese directory leaves the pointer out");
 	for (const file of C_PAGES(dist)) assert.doesNotMatch(html(file), /\/ja\/learn\/fixture-c-other\/#new-section/, file);
+});
+
+test("comments with markup, a %7B%7B address and a first mention written with &nbsp; build, and that mention is linked", () => {
+	const result = variants[VARIANTS.findIndex((entry) => entry.name === "round2-readable")];
+	assert.equal(result.status, 0, result.output.slice(-4000));
+	const dist = join(WORK, "round2-readable", "dist");
+	const html = readFileSync(join(dist, "learn/fixture-c-guide/index.html"), "utf8");
+	const document = parseHtml(html);
+	assert.equal(findAll(document, byName("h1")).length, 1, "the H1 in a comment is not an H1");
+	assert.deepEqual(duplicateIds(html), []);
+	const prose = findAll(document, (element) => element.attrs.class?.includes("prose-body"))[0];
+	const links = findAll(prose, byName("a")).map((element) => [normalizedText(element).replace(/\s+/g, " "), element.attrs.href]);
+	assert.deepEqual(links.slice(0, 1), [["funding rate", "/learn/fixture-c-other/#funding"]]);
+	assert.deepEqual(links.filter(([, href]) => href === "/learn/fixture-c-other/#funding").length, 1, "linked once");
+	assert.match(html, /<a href="\/learn\/fixture-c-other\/#funding">funding(?:&nbsp;|\u00a0)<em>rate<\/em><\/a> is a different payment/, "the first mention");
+	assert.ok(links.some(([, href]) => href === "/blog/?q=%7B%7B"), "the %7B%7B address is kept");
+	for (const file of C_PAGES(dist)) assert.deepEqual(duplicateIds(readFileSync(join(dist, file), "utf8")), [], file);
 });

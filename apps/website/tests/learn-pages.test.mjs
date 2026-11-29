@@ -9,6 +9,7 @@ import { buildContentReport, ContentError, staleWarnings } from "../src/lib/lear
 import { factsSchema, glossaryPointerSchema, glossarySchema, learnSchema, marketQaSchema } from "../src/lib/learn/schema.ts";
 import { resolvePublication } from "../src/lib/publication/registry.ts";
 import { valuesFingerprint } from "../src/lib/values/fingerprint.ts";
+import { TEMPLATE_IDS } from "./learn-template-sources.mjs";
 
 const SNAPSHOT = {
 	schemaVersion: 1,
@@ -72,7 +73,7 @@ function facts(key, overrides = {}, items = [{ id: "F1", critical: true, validUn
 }
 
 function report(input) {
-	return buildContentReport({ learn: [], glossary: [], facts: [], pointers: [], values: VALUES, now: NOW, scope: "real", ...input });
+	return buildContentReport({ learn: [], glossary: [], facts: [], pointers: [], values: VALUES, now: NOW, scope: "real", templateIds: TEMPLATE_IDS, ...input });
 }
 
 function page(result, key, locale) {
@@ -379,6 +380,16 @@ test("rendered bodies: the build fails on what only the rendered HTML shows, nam
 		{ learn: [rendered(learn("guide", "en", "en"), html.replace("<p>Text.</p>", "<h3>Basics</h3>\n<!-- Empty answer. -->"))], facts: [facts("learn/guide")] },
 		/guide\/en\.md: answers: section "basics" \(guide\.what_is\) has no content/,
 	);
+});
+
+test("rendered bodies, round 2: an unseen answer has no content; an id the template writes is taken, decoded", () => {
+	const rendered = (entry, html) => ({ ...entry, rendered: { html } });
+	const html = '<p>Lead paragraph about {{value:fee.taker.base}}.</p>\n<h2 id="basics-basics">Basics {#basics}</h2>\n<p>Text.</p>\n<h2 id="more-more">More {#more}</h2>\n<p>More text.</p>';
+	const guide = (body) => ({ learn: [rendered(learn("guide", "en", "en"), body)], facts: [facts("learn/guide")] });
+	failsWith(guide(html.replace("<p>Text.</p>", "<p>&shy;</p>")), /guide\/en\.md: answers: section "basics" \(guide\.what_is\) has no content/);
+	failsWith(guide(html.replace("<p>Text.</p>", "<p>\u00ad\u200b&nbsp;</p>")), /section "basics" \(guide\.what_is\) has no content/);
+	failsWith(guide(html.replace("<p>Text.</p>", '<p>Text.</p><div id="m&#97;in">x</div>')), /guide\/en\.md: id "main" is used twice on the page/);
+	assert.doesNotThrow(() => report(guide(html.replace("<p>Text.</p>", '<p>Text.</p><!-- <h1>x</h1> id="trade" -->'))));
 });
 
 test("an encoded token is neither shown unseen by valuesHash nor hidden from the translation comparison", () => {
