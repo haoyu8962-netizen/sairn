@@ -116,6 +116,7 @@ All the above also work as `ring-stroke-*`, `outline-stroke-*`, `divide-stroke-*
 - `text-market-neutral` / `bg-market-neutral` unchanged
 - `bg-scope-perp` / `bg-scope-spot` / `bg-scope-builders` DEX category colors
 - `bg-sel` selection highlight
+- `bg-restricted` / `text-on-restricted` the restricted-jurisdiction banner (wine red `#aa112f` with white text, the same in both themes, 7.4:1). Do not use `text-fg-inverse` on it: that token turns dark ink in the dark theme
 
 ### Border Radius
 - Use named radius utilities so `--radius-factor` can tune the product consistently; never use arbitrary pixel radii. A numeric `rounded-N` exists only for the `--radius-N` values in `packages/ui/src/globals.css` (4, 8, 12, 16, 20, 24, 32): Tailwind generates no rule for any other number, so `rounded-6` or `rounded-10` renders a square corner. `design-token-ratchet.test.ts` fails on such a class in the terminal or the UI package.

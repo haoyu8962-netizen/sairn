@@ -183,16 +183,9 @@
   --text-3xl: 56px;
   --text-3xl--line-height: 64px;
 
-  /* ---- Grey Solid Primitives ---- */
-  --color-grey-solid-0: #ffffff;
-  --color-grey-solid-50: #f5f6fa;
-  --color-grey-solid-800: #292b33;
-  --color-grey-solid-850: #1d1e26;
-  --color-grey-solid-900: #12131a;
-  --color-grey-solid-1000: #000000;
-
   /* ---- Restricted-jurisdiction alert banner (wine red, same in both themes) ---- */
   --color-restricted: #aa112f;
+  --color-on-restricted: #ffffff;
 
   /* ---- Spacing Base (4px grid) ---- */
   --spacing: 4px;
