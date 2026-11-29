@@ -1,0 +1,77 @@
+<!-- work-memory
+{
+  "schemaVersion": 1,
+  "id": "2026-11-29-aws-account-migration-readiness",
+  "date": "2026-11-29",
+  "title": "迁到另一个 AWS 账号：部署前就绪核对",
+  "kind": "task",
+  "status": "recorded",
+  "topics": ["static-hosting"],
+  "summary": "运营方要求把站点重新部署到另一个 AWS 账号。在 Chrome 里只读核对新账号：已登录（根用户会话，根用户有 MFA、无访问密钥），CloudFront 分发与函数、S3 桶、ap-northeast-1 的 Lambda、us-east-1 的 ACM 证书、IAM 用户全部为空。本机 gatu-edge profile 仍指向旧账号；DNS 在 Cloudflare，app/testnet 仍 CNAME 到旧账号的两条分发，线上是 p42。结论：新账号还没有任何发布所需资源，需要先按发布手册「执行步骤」从零搭建，并解决桶名全局唯一和别名跨账号迁移两个阻断点。未做任何写操作。",
+  "thread": null,
+  "baseCommit": "9710733e",
+  "commits": [],
+  "sources": [
+    { "path": "deploy/cloudfront/README.md" },
+    { "path": "deploy/cloudfront/iam/gatu-edge-release-policy.json" },
+    { "path": "docs/agent-handbook.md" },
+    { "path": "docs/work-memory/sessions/2026-11-15-cloudfront-release-p42.md" },
+    { "url": "https://app.sairn.ai/build-meta.json" }
+  ],
+  "supersedes": []
+}
+-->
+# 迁到另一个 AWS 账号：部署前就绪核对
+
+## 背景与范围
+
+同步记录，未取得任务标识。2026-11-29（UTC+8）。运营方要求把 Sairn 站点重新部署到另一个 AWS 账号，并先在 Chrome 里查看新账号是否准备好。本记录只覆盖只读核对；没有创建或修改任何 AWS、Cloudflare、GitHub 资源，没有读取密钥或 `.env*`。账号 ID 不写入记录。
+
+基线：`origin/main` = `9710733e`（含 PR #46、#47 的视觉改动，未发布）；线上 `build-meta.json` 为 `ebb8dbe9 / cloudfront-2026-11-15-p42`。
+
+## 结论与依据
+
+**Chrome 里的新账号（AWS 控制台，只读浏览）。**
+
+| 项目 | 结果 |
+| --- | --- |
+| 登录 | 已登录。账号与 `deploy/cloudfront/iam/gatu-edge-release-policy.json` 里的旧账号不同。账号内 IAM 用户为 0，会话是根用户。根用户已开 MFA、没有活动访问密钥；IAM 角色 2 个（未逐个查看，推测是服务关联角色），策略 0 |
+| CloudFront 分发 | 0 |
+| CloudFront 函数 | 0 |
+| S3 通用桶（全部区域） | 0 |
+| Lambda（ap-northeast-1） | 0（控制台直接跳到入门页） |
+| ACM 证书（us-east-1） | 0 |
+| IAM 用户 / 发布身份 | 无 `gatu-edge` 或其它发布用户 |
+| 响应头策略、源请求策略、缓存策略、OAC、EventBridge Scheduler | 未逐项查看；分发与函数都为空，按发布手册这些也需要新建 |
+| 账单 / 账号验证状态 | 未查看（属运营方）。新账号首次建 CloudFront 资源时可能要求账号验证 |
+
+**本机与 DNS。**
+
+- 本机 AWS profile 有 `default` 与 `gatu-edge`；`aws sts get-caller-identity --profile gatu-edge` 的账号与策略文件里的旧账号一致（只比较、未打印）。新账号还没有本机发布凭据。
+- `sairn.ai` 的 NS 在 Cloudflare，Cloudflare 控制台在 Chrome 里已登录、能看到 `sairn.ai` 区域。DoH 查询：`app.sairn.ai`、`testnet.sairn.ai` 仍 CNAME 到旧账号的两条 `*.cloudfront.net` 分发；`sairn.ai` 顶点解析到 CloudFront 地址（官网分发，同在旧账号）。
+
+### 迁移需要准备的东西
+
+按 [发布手册「执行步骤」](../../../deploy/cloudfront/README.md#执行步骤) 从零搭建，全部是新账号里的写操作，需运营方逐项批准；IAM 与账单只能由运营方在控制台完成。
+
+1. **发布身份**：新账号里的 IAM 用户与策略。仓库的策略文件写死了旧账号 ID、三条分发 ID 与两个函数 ARN，要按新资源改一版；新凭据在本机用新的 profile 名（`deploy.mjs` 接受 `--profile`），不能覆盖仍指向旧账号的 `gatu-edge`，否则失去回滚能力。`gatu-edge-deploy` 只够日常发布，建资源需要另一个有创建权限的身份（运营方决定用什么）。
+2. **S3 桶名（阻断点）**：桶名全局唯一，`gatu-terminal-2026`、`gatu-dist-2026` 仍在旧账号，新账号必须换名（`deploy.mjs sync --bucket` 可传），或先删旧桶（会断站，也失去回滚）。
+3. **ACM 证书**（us-east-1）：`app.sairn.ai` + `testnet.sairn.ai`（官网另需 `sairn.ai` 等），DNS 验证 CNAME 加到 Cloudflare。
+4. **Lambda**：`gatu-terminal-api`（Node 22、arm64、512 MB、30 s、函数 URL `AWS_IAM` + Lambda OAC，环境变量 `IPDATA_API_KEY` 由运营方填写）、CSP 报告接收器 `gatu-terminal-api-csp-report`（函数 URL 变了，`edge-config.json` 的 `cspReportUri` 要更新并重新渲染函数）、保温角色与 EventBridge Scheduler、两条分发各两条资源策略。
+5. **CloudFront**：两个函数、四个响应头策略 × 两网、API 源请求策略与缓存策略、S3 OAC 与桶策略、主网与测试网两条分发。
+6. **别名切换（阻断点）**：同一个备用域名不能同时挂在两条分发上，旧账号的分发仍持有 `app.sairn.ai`、`testnet.sairn.ai`。要按 AWS 关于跨账号移动备用域名的流程操作，或接受一段摘除旧别名再挂新别名的空窗；具体做法动手前对照 AWS 当时的文档确认。切换前按手册第 9 步用 `curl --resolve` 对新分发跑 `verify`。
+7. **Cloudflare DNS**：证书验证记录、（若用 TXT 方式迁别名）验证记录，最后把两个 CNAME 改到新分发。
+8. **仓库文档**：手册与第 8 节里的资源名、分发 ID、profile、IAM 策略文件随迁移更新（进 `main` 的 PR）。
+9. **旧账号**：切换并验证后保留一个发布周期作为回滚，之后由运营方决定停用。
+
+GitHub 设置不受影响（CI 不部署，不读 AWS 凭据）；域名不变，Privy 允许的来源不用改。
+
+## 验证与限制
+
+- 只读核对：控制台页面截图与页面文本、`aws sts get-caller-identity --profile gatu-edge`（只比较账号是否相同）、Cloudflare DoH 查询与线上 `build-meta.json`。没有用新账号的凭据跑任何 CLI，没有 `--execute`。
+- 响应头 / 源请求 / 缓存策略、OAC、Scheduler、账单与账号验证状态没有逐项查看。别名跨账号迁移的做法未对照 AWS 文档核实。
+
+## 后续与替代关系
+
+- 运营方决定：谁、用什么身份在新账号建资源；新桶名；官网是否一起迁；别名切换方式与可接受的空窗。
+- 新账号资源建好之前不能发布；发布前仍按第 8 节做预检，完成后打 `cloudfront-*` 标签并写发布记录。
