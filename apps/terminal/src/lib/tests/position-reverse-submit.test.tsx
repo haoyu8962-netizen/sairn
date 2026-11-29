@@ -571,11 +571,15 @@ describe("usePositionReverseSubmit", () => {
 		mocks.activeTwapCoins = [COIN];
 		act(() => root.render(createElement(Probe)));
 
-		await expect(
-			act(async () => {
+		let caught: unknown;
+		try {
+			await act(async () => {
 				await currentHook().submit();
-			}),
-		).rejects.toThrow("Another order for this market is still being confirmed.");
+			});
+		} catch (cause) {
+			caught = cause;
+		}
+		expect((caught as Error | undefined)?.message).toBe("A TWAP is active for one of these markets.");
 		expect(mocks.clearinghouseState).not.toHaveBeenCalled();
 	});
 
