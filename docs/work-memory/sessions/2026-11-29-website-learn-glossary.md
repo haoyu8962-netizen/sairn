@@ -10,7 +10,7 @@
   "summary": "在接缝提交 53a62b6b 上做工作包 C：learn、glossary、facts、market-qa 四个集合和 glossary-pointers，显式锚点与取数标记的处理函数，文章和术语的提供者（资格、valuesHash、跨文件检查、14 天变旧告警），文章、术语和两个目录页的模板与路由，Article/BreadcrumbList/DefinedTerm/CollectionPage 结构化数据，取数标记登记模块和 checkedValues 指纹命令，learn 词典（九种译文是临时的），稿件格式说明。夹具只在 WEBSITE_FIXTURES=1 时读入。官网源码测试 193 项、构建、构建后测试 116 项、test:brand 全部通过；普通构建的 dist/ 与基线相比只差两组同哈希 SVG 的文件名。没有推送、没有开 PR、没有做交叉评审。同日按 Codex 只读评审（范围 53a62b6b..0c25e98e）做第 1 轮返工，提交 7839aba0：渲染后正文的二次检查（引用和列表里的标题、重复 id、只有注释的小节、源文件看不到的取数标记），字符引用或转义写出的标记让构建失败，市场页问答在单文件校验里查取数标记，变旧译文缺指向的小节时不链，跨行内格式的首次提及，14 天按时刻比，指纹命令拒绝空编号，模板给页头传 pageType，产物测试只查 C 自己的页面；合并时要改的地方记在正文。同日按 Codex 第二次只读评审（范围 53a62b6b..6e22d0c4，7 条）做第 2 轮返工，也是最后一轮，提交 cc0ccc93：模板写的全部 id 从路由文件顺着引入读出、按解码后的值查重，产物测试解析每个 C 页面的 DOM 查重；结构和取数检查先去掉注释，注释里的取数标记让构建失败，网址编码不算标记；小节有内容只算看得见的文字；每个文章和术语页正好一个进终端区块；术语提及按解码后的可读文字找；列表和引用里的 H2 一律失败。",
   "thread": null,
   "baseCommit": "53a62b6b",
-  "commits": ["02d0de65", "7839aba0", "cc0ccc93"],
+  "commits": ["02d0de65", "7839aba0", "cc0ccc93", "83227483", "e9c7bf2f"],
   "sources": [
     { "path": "apps/website/docs/content-format.md" },
     { "path": "apps/website/docs/publication-interface.md" },
@@ -19,6 +19,9 @@
     { "path": "apps/website/src/lib/learn/markdown.ts" },
     { "path": "apps/website/src/lib/learn/template-ids.ts" },
     { "path": "apps/website/src/lib/learn/terms.ts" },
+    { "path": "apps/website/src/lib/learn/html.ts" },
+    { "path": "apps/website/src/lib/learn/route-pages.ts" },
+    { "path": "apps/website/tests/learn-review-round3.test.mjs" },
     { "path": "apps/website/src/lib/values/registry.ts" },
     { "path": "apps/website/src/lib/values/fingerprint.ts" },
     { "path": "apps/website/tests/built/learn-fixture-build.test.mjs" }
@@ -132,6 +135,48 @@ Codex 对固定范围 `53a62b6b..6e22d0c4`（以 `0c25e98e` 为对照）做了�
 - 上一轮那几条仍然有效（路由按提供者过滤、页头活动代号的产物断言、`commonText` 去掉英文回退）。
 - B 或别的工作包以后在布局、页头页脚里加 `id`，要写成字面量：`template-ids.ts` 读不出 `id={…}` 的值，构建会失败并指出文件；加了字面量 `id` 会自动进保留集合，正文里同名的锚点随之失败。
 - 不要在官网目录（含 `tests/`、`docs/`）的英文文字里随手写 Tailwind 的类名单词，比如 `invisible`：会改共用 CSS，普通构建的 `dist/` 就和基线对不上。
+
+## 第三轮（2026-11-29 晚，负责人批准）
+
+负责人批准了第三轮（研究仓库 `docs/dev/handoff-wave2.md` 第 6 节），工作流脚本派子代理执行（Opus 5.5，high）。依据是 Codex 对 `53a62b6b..cf541ba0` 的最后一次只读复审：0 阻断、4 重要、2 次要，上一轮 7 条里 3 条已关、4 条部分关。协调会话定了处理方式，并把合并接缝里属于 C 的三件放进这一轮。修正在 `83227483`（代码、文档、测试）和 `e9c7bf2f`（把一份构建夹具里会和译文锚点检查叠在一起的改动挪到只有英文的术语上）。
+
+| 条 | 结论 | 处理 | 修正前会失败的测试 |
+|---|---|---|---|
+| 重要 1 取数替换后才重复的 `id`（`id="{{value:fee.taker.base}}"` 加 `id="0.045%"`） | 成立 | 照协调会话：查重从 `checkRenderedHtml()` 挪到 `checkFinalIds()`，`pages.ts` 对每个文件按它的语言走一遍 `transformHtml()`（取数换成格式化后的值、注释去掉、显式锚点放进 `id`）后在最终 HTML 上查，模板的 `id` 照旧保留。`tokenOutput()` 从 `view.ts` 挪到 `pages.ts`，两处用同一个 | `learn-review-round3` 的「round 3 #1」；夹具构建 `round3-final-html`；`learn-markdown` 里原来的查重断言改为对最终 HTML 断言 |
+| 重要 2 隐藏文字算已回答，只含软连字符的首段能通过 | 成立 | 照协调会话：新文件 `src/lib/learn/html.ts` 按浏览器的分词读 HTML（注释、带引号属性里的 `>`、字符引用），「看得见的文字」不算 `hidden`（自己的行内样式另设 `display` 的除外）、`aria-hidden="true"`、`sr-only` 类、行内 `display:none`、`opacity` 不大于 0、继承的 `visibility` 隐藏值（后代可以再设 `visible`）、没有 `open` 的 `details`（第一个 `summary` 除外）和 `dialog`、`template`/`script`/`style`/`noscript`，格式字符和空白不算字。条目和工作包 F 工作树里正在写的 `scripts/content-rules/visible.mjs` 逐条对齐。小节「有内容」和新加的「首段必须有看得见的字」都用它 | 「round 3 #2」两项（二十多种隐藏和显示的写法）和「visible text」；`round3-final-html` 里的 `<div hidden>` 答案和 `&shy;` 首段 |
+| 重要 3 术语链接写进属性 | 成立。旧代码用 `<[^>]*>` 切标签，`title="Compare > mark price"` 被切开 | 照协调会话：`terms.ts` 改用 `html.ts` 的分词，只在文本节点上找和插，跳过 `a`、`code`、`pre`、`kbd`、`samp`、标题、`script`、`style`、`template`。同一类问题还在 `replaceTokens()`：属性里带 `>` 时取数会换成 `<bdi>` 写进属性，一并改用分词 | 「round 3 #3」（含取数在带 `>` 的属性里）；构建成功的副本 `round3-readable` 用 DOM 断言 `span` 的 `title` 和文字完好、链接落在属性外那一处 |
+| 重要 4 注释夹在 `<em>` 里、别名含软连字符 | 成立 | 照协调会话按看得见的文字匹配：包链接时注释和看不见内容的文字段可以跨过（去找 `</em>` 或前面的开始标签）；开始标签要和要补的那个同名才包进来；术语名先去掉软连字符这类字符再比；隐藏元素里的字不算提及；名字去掉这些字符后为空的不参与 | 「round 3 #4」；`round3-readable` 断言 `funding <em>rate</em>` 整个被链 |
+| 次要 1 HTML 块里的 H2 能通过；首段前的注释被拒 | 两半都成立 | 渲染后的检查用分词跟踪所有打开的元素，H2 不在顶层（列表、引用或任何 HTML 元素里）就失败，报错写出容器；逐行检查先认「只有注释的行」再判断第一块，注释后同一行还有字的仍是 HTML 块，照旧失败；`transformHtml()` 先去掉注释再取首段 | 「round 3 minor #1」；`round3-final-html`（`<div>` 里的 H2）；`round3-readable`（术语首段前的注释）在旧头上报 `the body must start with its first paragraph` |
+| 次要 2 模板扫描误报注释、漏掉属性展开 | 两半都成立 | 扫描前去掉 `<!-- … -->` 和 `{/* … */}`；属性展开：对象字面量里的字符串 `id` 登记，非字面量、计算键、别的变量算问题；组件把自己 `Astro.props` 的剩余部分原样传下去（`Button`、`ButtonLink` 的 `{...rest}`）不算，那里的 `id` 由调用方写、调用方的模板同样被读。现有模板读出的仍是 `main`、`key-points`、`related`、`trade`，没有问题 | 「round 3 minor #2」 |
+| 接缝 有效期表的 `numbers` | 照协调会话 | `facts[].numbers` 可省略，每项是取数指纹的规范十进制字符串（`CANONICAL_NUMBER_PATTERN`，测试逐个对照 `canonicalDecimal()`），不重复；夹具 `fixture-c-guide` 的 F1 带上 `["0.045"]`，正常构建因此也经过它 | 「merge seam: numbers」（旧 schema 是 strictObject，带这个字段就失败） |
+| 接缝 夹具构建写临时发布目录 | 照协调会话 | C 的每次夹具构建把 `WEBSITE_RELEASE_DIR` 设到自己的 `node_modules/.learn-build-*/<名字>/release`。本分支的基线还没有读这个变量的代码（B 第二步的 `integrations/release-files.mjs` 才读），实际效果合并后才看得到 | 产物测试新加「every fixture build writes its release files to its own temporary directory」（核对每次构建的环境）；旧头上没有这项设置 |
+| 接缝 路由按提供者过滤 | 照协调会话 | 新文件 `src/lib/learn/route-pages.ts`：只取提供者是 `learn` 或 `learn-fixtures` 的页面（目录页由 `learn` 声明）。基线的 `ResolvedPage` 还没有 `provider` 字段（B 第二步加），没有这个字段的页面照旧按类型和文件取；合并后可以去掉这个回退 | 「merge seam: routes」：别的提供者同键同语言的页面被排除。旧头上这段过滤写在 `routes.ts` 里、不按提供者（核对时用一个照抄旧过滤的替身模块） |
+
+上一轮的七条复审结论：4、6、7 评审说已关，本轮没有再动；1、2、3、5 的剩余部分就是上表的重要 1、次要 1 后一半、重要 2、重要 4。
+
+「修正前会失败」的核对：在临时目录用 `git archive cf541ba0` 取出 `apps/website`（另取 `apps/terminal/src`、`brand`、`legal` 供导入和构建，只读），依赖链接到本工作树。新文件 `html.ts`、`route-pages.ts` 在旧头上不存在，为了让测试文件能导入，放了两个照抄旧行为的替身（旧 `markdown.ts` 的 `visibleText` 加旧 `terms.ts` 那种按 `<[^>]*>` 切的分词；旧 `routes.ts` 的过滤）。`learn-review-round3` 的 10 项在旧头上全部失败，各自断在评审描述的那一处（如旧输出把 `<a href>` 插进了 `title`、`<div hidden>` 的小节算有内容、注释夹在 `<em>` 里时两处都没链）。夹具构建只跑本轮新加的两份副本：`round3-final-html` 在旧头上构建成功、四条报错一条都没有；`round3-readable` 在旧头上因首段前的注释构建失败。
+
+本轮发现的另一件事：新代码和测试里的英文单词会让 Tailwind 生成新的类。第一次构建后共用 CSS 多了 `.collapse`、`.not-sr-only`、`.invisible`（来自 `visibility` 的那个表格值、测试里的类名、一个字段名），已改写（字段改名、那个值写成模式 `col{2}apse`、测试里拼出来）；复建后和 `cf541ba0` 的普通构建逐文件比较，见下。
+
+### 本轮验证
+
+本机，Node 24.15.0：
+
+- `pnpm --filter @sairn/website test`：223 项，通过 223，失败 0，跳过 0（上一轮 213，新加 10 项）。
+- `pnpm --filter @sairn/website build`：退出码 0。和临时目录里 `cf541ba0` 的普通构建逐文件比较：两边都是 70 个文件，除了 `xyz--BRENTOIL`/`xyz--CL`、`xyz--SKHX`/`xyz--SKHY` 两组内容相同的 SVG 取了另一个文件名，其余逐字节相同；首页把这两个文件名归一后也相同（前几轮记过的同一个现象）。
+- `pnpm --filter @sairn/website test:dist`：128 项，通过 128，失败 0，跳过 0（上一轮 125；新加两份副本 `round3-final-html`、`round3-readable` 的测试和发布目录那一项），是 `e9c7bf2f` 的测试文件在最新普通构建上的结果。
+- `pnpm test:brand`：brand:check、og:check 通过；终端 vitest 8 个文件 64 项通过；官网测试 223 项通过；跨应用品牌测试 7 项通过；退出码 0。这一轮没有遇到 G-06 或 `status-motion-surface-contract` 的偶发失败。
+- `tsc --noEmit -p apps/website`：只有两条既有的终端路径别名错误。
+- `pnpm memory:test`：12 项通过。`pnpm memory:check` 仍是 ENOENT `apps/terminal/public/charting_library/charting_library.js`（工作树没有终端的图表库），本记录的元数据用 `JSON.parse` 核对过。
+- 中途失败过的：第一次 `test:dist` 128 项里 1 项失败，是本轮新测试自己的错（按 `tagName` 找元素，测试工具的树用 `name`），改后通过。
+
+### 合并时要做的（本轮补充）
+
+- `route-pages.ts` 里「没有 `provider` 字段就照旧取」的回退，在 B 第二步合进来后去掉，并确认两个目录页的 `provider` 是 `learn`。
+- 合并后确认 C 的夹具构建不再写默认的 `.release/`（B 的 `release-files.mjs` 读 `WEBSITE_RELEASE_DIR`）。
+- 「看得见的文字」现在有两份实现：C 的 `src/lib/learn/html.ts`（在 HTML 文本上）和 F 的 `scripts/content-rules/visible.mjs`（在 DOM 树上），条目相同，集成时留一份或用同一组用例锁住两份。
+- `numbers` 现在可省略、对不是关键事实的条目也接受；要不要对关键事实必填，和 G4 的驱动脚本、F 的检查器一起定。
+- B 用 `@source` 收窄 Tailwind 的扫描范围之后，`html.ts` 里为避开类名写的模式和测试里拼字的写法可以改回直白的写法。
 
 ## 后续与替代关系
 
