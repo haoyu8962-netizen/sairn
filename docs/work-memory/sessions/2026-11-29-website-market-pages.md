@@ -10,7 +10,7 @@
   "summary": "工作包 D（市场页）。第一次实现在额度用完时中断，已提交登记表与批次、市场页与目录页与迁移说明页、测试三个提交；这一次对照工作包文档的交付物 1–13 和验收 1–11 逐条核对，补了日期链路的测试（factsHash → modifiedAt → lastmod），按工作包 C 的做法把 src/components/markets/ 下的组件平铺成 src/components/Market*.astro，并把 markets-structure、motion-contract 两个现有测试恢复成接缝提交 53a62b6b 的原样。第 1 批只对英语开放；第 2 批登记了 42 个合约，没登记 3 个（xyz:SOXL、io:TCNT、io:XIAOMI）；在临时副本里把第 2 批对英语打开出了一次计划交给 G：英语 52 个市场页里 24 个 pending、28 个 ineligible（26 个只差名字和成交额、io:ANTH 缺单位和结算、ETH 与 BTC 相同）。test 201、test:dist 97、test:brand 通过，0 跳过；普通构建的 dist/ 没有夹具页面。问答接 market-qa 集合、<html lang> 等产物断言、站点地图 lastmod 的产物断言留到合并之后。没有推送或开 PR。第 1 轮返工（Codex 对 53a62b6b..628cf16f 的对抗评审，提交 e29822a1）：TWAP 只列 taker 协议费；R1、R2 每一行、每张卡、迁移说明和公司合约的事实表都带声明，检查的期望句子写死在测试里；Pre-IPO 的单位和结算只读 deployers.ts，io:ANTH 暂扣等负责人；单位改成词典代码；被转换的旧合约退出签名比较；factsHash 计入 szDecimals；费用表一侧一行；金额和比例走 Ltr；Nav 传 pageType；状态测试用自己的输入；R10 变异测试复制整棵模块树并在 F 的布局下跑通。test 219、test:dist 97、test:brand 通过，0 跳过。第 2 轮返工（Codex 对 53a62b6b..371a819e 的对抗评审，提交 4ff2fcd0）：配置变动测试改为在已提交的配置之上追加，并在副本里跑夹具构建测试；测试的预期从配置和快照推出（品类卡、Pre-IPO 日期和估值），精选市场的快照行也固定；规则检查写死十种语言的声明句子，缺语言报问题不抛异常；迁移说明页带新旧两份合约各自的声明；USD 换 USD 的单位被拒绝并按不换算的代码比较；R4、R5、模板源码检查补上评审给的写法；配置里的金额照原样显示、整体隔离。test 231、test:dist 97、test:brand 通过，0 跳过。首页对 io:ANTH 的显示不在 D 的范围，交负责人。 第 3 轮（负责人批准，Codex 对 53a62b6b..65eee982 的最后一次复审，提交 231f58ff）：配置变动测试在副本里自己造前提（合成部署方 zzsyn、合成市场和批次），另有测试把评审列的合法状态（BTC 已首发、第 1 批对 ar 开放、两批十种语言全开、利率合约和 xyz:GME 下架）写进副本再跑整组；fromCategory 可省略，旧合约离开快照后才要求，只认快照的品类代码；品类卡检查只算上市的市场；R4、R5 补评审的写法，乘数只在整元素只有乘数时放行；R10 报代码里一切数字字面量，只放行写明理由的结构用途；市场测试只加载 D 的提供者，夹具构建的发布清单写到临时目录。test 241、test:dist 97、test:brand 通过，0 跳过。真实市场问答接线留给集成。",
   "thread": null,
   "baseCommit": "53a62b6b",
-  "commits": ["58e38c8b", "9042b9dc", "1f7a61fa", "8790b7b0", "7fd50139", "e29822a1", "371a819e", "4ff2fcd0", "231f58ff"],
+  "commits": ["58e38c8b", "9042b9dc", "1f7a61fa", "8790b7b0", "7fd50139", "e29822a1", "371a819e", "4ff2fcd0", "231f58ff", "8cf92b0e"],
   "sources": [
     { "path": "apps/website/src/config/market-registry.ts" },
     { "path": "apps/website/src/config/market-batches.ts" },
@@ -267,6 +267,8 @@ Codex 对固定范围 `53a62b6b..371a819e` 做了只读的对抗评审（重点 
 | 接缝 2 | 真实 `market-qa` 还没接线，正式环境的问答查询固定返回 `null` | 成立，只能在集成分支做 | 没有改：要用 C 的内容集合，交集成（见「后续与替代关系」） | 无 |
 
 整份新的 `market-config-changes.test.mjs`（连同 `market-config-copy.mjs`）放到 `65eee982` 上：14 条里 12 条失败（旧状态测试的固定输入不认合成批次，报 `batch 104 is not configured`；旧检查器拒绝不带 `fromCategory` 的迁移；旧的出处主机名单不认合成部署方），只有精选市场刷新和「确保 TSM、BABA 不在快照里」两条通过。
+
+提交这份记录之后另有一个小提交 `8cf92b0e`：夹具构建在测试文件加载时运行，构建失败时 node:test 不跑 `after()`，输出目录和新加的发布清单临时目录会留下（前两次没跑通的配置变动测试在临时目录里留了 28 个）；现在构建抛错时先删这两个目录再抛。验证：副本里写一条「自己迁移到自己」的迁移让构建失败，跑完不留目录；之后 `pnpm --filter @sairn/website test` 重跑一次，241 通过，0 失败，0 跳过。
 
 第 3 轮的检查（2026-11-29，Node 24.15.0，本机工作树，代码即提交 `231f58ff`，`TMPDIR` 设在会话临时目录）：
 
