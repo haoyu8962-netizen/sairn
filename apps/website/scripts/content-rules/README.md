@@ -2,7 +2,7 @@
 
 工作包 F，2026-11-29。接口以本地研究仓库开发文档的共用契约第 9 节为准；本文写官网仓库里的落点、检查了什么和没检查什么。
 
-**第三轮（2026-11-29）起检查渲染后的结果**：稿件正文不再由检查器自己解析 Markdown，而是交给官网构建用的同一个处理器渲染（`render.mjs`：Astro 7.4.2 自带的 `@astrojs/markdown-satteri`，经 `astro` 的包目录解析，不新增依赖，开关取 `astro.config.mjs` 的 `markdown` 一段，调用方式和 Astro 的内容层相同），用 jsdom（官网已有的开发依赖）解析成 DOM，再按浏览器的读法取读者看得见的文字（`document.mjs`、`visible.mjs`）。所有规则都在这份 DOM 上做；检查器只自己解析 front matter（`frontmatter.mjs`）。问答和界面词典是 JSON，页面把其中的字符串当纯文本印出来（工作包 D 的 `MarketQa.astro`），所以照旧读解析后的字符串。`checkFiles()` 因此是异步的。
+**第三轮（2026-11-29）起检查渲染后的结果**：稿件正文不再由检查器自己解析 Markdown，而是交给官网构建用的同一个处理器渲染（`render.mjs`：Astro 7.4.2 自带的 `@astrojs/markdown-satteri`，经 `astro` 的包目录解析，不新增依赖，开关取 `astro.config.mjs` 的 `markdown` 一段，调用方式和 Astro 的内容层相同），用 jsdom（官网已有的开发依赖）解析成 DOM，再按浏览器的读法取读者看得见的文字（`document.mjs`、`visible.mjs`）。所有规则都在这份 DOM 上做；检查器只自己解析 front matter（`frontmatter.mjs`）。问答和界面词典是 JSON，页面把其中的字符串当纯文本印出来（工作包 D 的 `MarketQa.astro`；问答里的取数标记换成登记值，集成第 1 轮），所以照旧读解析后的字符串；问答里有 HTML 标签或注释时，构建（C 的 `marketQaSchema`）和检查器用同一个写法拒绝。`checkFiles()` 因此是异步的。
 
 **集成第 1 轮（2026-11-29，协调会话定）**：
 
@@ -112,7 +112,7 @@ node apps/website/scripts/check-content.mjs --type <learn|glossary|market-qa|ui>
 
 - **页面类型、编号和语言按注册接口的记录取**（第三轮，`tests/built/page-types.mjs`），不靠路径，也不靠页面上的标记猜：先读 `.release/published.json`（或 `$WEBSITE_RELEASE_DIR/published.json`，共用契约第 7 节）的 `pages` 和 `notices`，再读注册接口的现有页面表（`src/lib/publication/providers/existing.ts`：404、`/blog/` 和它下面的路由不收录，不在 `pages` 里；工作包 B 第二步之前构建不写清单，英语首页和法律页也从这里来）。两边都没列的页面、清单里列了却没构建出来的文件，测试失败。法律页是 `existing` 里的 `terms`、`privacy`、`risk`、`support`；页级风险句组的页面是 `market`，以及派生页面里的 `markets`、`markets/category/<品类>`、`markets/deployers/<dex>`（部署方对比 `markets/deployers` 和迁移说明页按普通页面查）。D 的 `data-market-page` 等标记只用来在页面里找区块，另有一条交叉检查：带这三个标记之一的页面，注册接口必须把它记成页级的市场页。所以把单市场页的标记换成 `data-deployer-comparison`、把组挪进 `<section>`（第 2 轮评审的合并接缝）照样按市场页查，报缺少页级组。原先「`markets/` 下的每页都要带标记」那条按路径的断言换成了上面两条。
 - 受限地区说明：每个页面（含法律页、`/blog/`、404）有带 `data-restricted-notice` 的 `<p>`，在页脚里，链到条款页里文字以「2.2」开头的那个标题的锚点；英语要提到 restricted locations，其他语言不能还是英文句子，并且要用本语言的文字。
-- 「看得见」：和内容检查器共用 `scripts/content-rules/visible.mjs` 的一份定义（见上文「检查了什么」第 1 条）：`hidden`、`aria-hidden="true"`、`sr-only`、行内 `display:none`、`opacity:0`、继承来的 `visibility:hidden`（子元素可以改回 `visible`）、没有 `open` 的 `<dialog>` 里的不算；没有 `open` 的 `<details>` 里只有它的 `<summary>` 算，嵌在打开的 `<details>` 里的关闭的 `<details>` 也一样。
+- 「看得见」：和内容检查器共用 `scripts/content-rules/visible.mjs` 的一份定义（见上文「检查了什么」第 1 条）：`hidden`、`aria-hidden="true"`、`sr-only`、没有 `open` 的 `<dialog>` 里的不算，`style` 属性不读（内容安全策略不许行内样式，集成第 1 轮）；没有 `open` 的 `<details>` 里只有它的 `<summary>` 算，嵌在打开的 `<details>` 里的关闭的 `<details>` 也一样。
 - 链接照浏览器的规则读：先去掉 `href` 首尾的空白和控制字符、中间的制表符和换行，再判断站内还是站外，所以 `href=" https://example.invalid/terms/#22-…"`、`href="&#9;//example.invalid/terms/#22-…"` 是站外（第 2 轮返工）。锚点不是合法的百分号编码（`/terms/#%E0%A4%A`）时报 R7 的错锚点，不抛异常（第三轮）。
 - 受限地区说明的文字必须是这种语言 common 词典里的那句：有工作包 B 第二步的 `restricted.footer` 和 `restricted.termsLink` 时，等于把链接文字填进 `{termsLink}` 之后的整句，链接文字也要相同；只有骨架的 `restricted.notice` 时（现在的英文页），说明要以它（去掉句末标点）开头，骨架页脚接着写条款链接。链接必须是站内的（不带协议和主机），`https://别的主机/terms/#22-…` 不算。看不见的说明不算。
 - 风险句：带终端链接的 `[data-cta-group]` 里有本语言的、**读者看得见的**风险句（取 `src/i18n/ui/common/<文件名>.json` 的 `risk.sentence`；看不见的定义同上）。页头以外的每个终端链接都在这样一个组里面，组外的算失败，组可以就是包住链接的 `<section>`（工作包 C 的文章区块就是这样）。页级的市场页（按上面的页面类型）要求 `<main>` 上有页级的那一组、组里有风险句、每个终端链接都在它里面，拆成几个小组不算。页头不放风险句；法律页沿用原来的例外。

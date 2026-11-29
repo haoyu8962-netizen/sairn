@@ -10,7 +10,7 @@
 // question or an answer is registered (src/lib/values/registry.ts). Each problem names the file.
 
 import { getLocale, type LocaleCode } from "../../i18n/locales.ts";
-import { tokensIn } from "../learn/markdown.ts";
+import { splitTokens, tokensIn } from "../learn/markdown.ts";
 import { marketSlug } from "../publication/paths.ts";
 import { formatValue } from "../values/format.ts";
 import { getValueDefinition, hasValue, NUMERIC_KINDS, readValue, type ValueSource } from "../values/registry.ts";
@@ -94,22 +94,17 @@ export function marketQaProblems(files: readonly MarketQaFile[], registered: Rea
 }
 
 /**
- * A question or an answer split for the template: text, with each value token replaced by its registered value in
- * this language; numeric values (NUMERIC_KINDS) are parameters, which MarketTextParts isolates left to right as C's
- * articles do (`<bdi dir="ltr">`), the others plain text.
+ * A question or an answer split for the template: text, with each value token (read by C's splitTokens(), the one
+ * TOKEN of src/lib/learn/markdown.ts) replaced by its registered value in this language; numeric values
+ * (NUMERIC_KINDS) are parameters, which MarketTextParts isolates left to right as C's articles do (`<bdi dir="ltr">`),
+ * the others plain text.
  */
 export function qaTextParts(text: string, locale: LocaleCode, values: ValueSource): TextPart[] {
-	const parts: TextPart[] = [];
-	let last = 0;
-	for (const match of text.matchAll(/\{\{value:([a-z0-9.-]+)\}\}/g)) {
-		const id = match[1] as string;
-		if (match.index > last) parts.push({ text: text.slice(last, match.index) });
-		const value = formatValue(id, readValue(id, values), locale);
-		parts.push(NUMERIC_KINDS.includes(getValueDefinition(id).kind) ? { param: "value", value } : { text: value });
-		last = match.index + match[0].length;
-	}
-	if (last < text.length) parts.push({ text: text.slice(last) });
-	return parts;
+	return splitTokens(text).map((part): TextPart => {
+		if ("text" in part) return part;
+		const value = formatValue(part.id, readValue(part.id, values), locale);
+		return NUMERIC_KINDS.includes(getValueDefinition(part.id).kind) ? { param: "value", value } : { text: value };
+	});
 }
 
 /** The plain text of parts, as a reader sees it. */

@@ -9,7 +9,7 @@
 // decoded, and only visible text counts (hidden elements, soft hyphens, zero-width characters and spaces do not).
 //
 // A value token is recognised in one place only: TOKEN, through tokensIn() (the source checks, valuesHash and the
-// translation comparison read its list) and replaceTokens() (the rendering). A token spelled with HTML character
+// translation comparison read its list), replaceTokens() (the rendering) and splitTokens() (D's market Q&A rendering). A token spelled with HTML character
 // references or backslash escapes (`&#123;&#123;value:x&#125;&#125;`, `\{\{value:x\}\}`) is not a token to tokensIn() but
 // becomes one after rendering, so encodedTokens() finds it and the build fails instead of showing a value the
 // fingerprint does not cover.
@@ -67,6 +67,22 @@ export function tokensIn(text: string): { tokens: string[]; malformed: string[] 
 		.filter((match) => !wellFormed.has(match.index))
 		.map((match) => text.slice(match.index, match.index + 30).split("\n")[0] as string);
 	return { tokens, malformed };
+}
+
+/**
+ * `text` cut at its tokens, in order: plain runs as `{ text }`, each token as `{ id }`. For a renderer that is not
+ * replaceTokens() (work package D's market Q&A, src/lib/markets/qa.ts), so that it reads tokens with this TOKEN too.
+ */
+export function splitTokens(text: string): Array<{ text: string } | { id: string }> {
+	const parts: Array<{ text: string } | { id: string }> = [];
+	let last = 0;
+	for (const match of text.matchAll(TOKEN)) {
+		if (match.index > last) parts.push({ text: text.slice(last, match.index) });
+		parts.push({ id: match[1] as string });
+		last = match.index + match[0].length;
+	}
+	if (last < text.length) parts.push({ text: text.slice(last) });
+	return parts;
 }
 
 function minus(left: readonly string[], right: readonly string[]): string[] {

@@ -92,6 +92,14 @@ export function decodeHtml(text: string): string {
 }
 
 /** Spaces of every kind, format and default-ignorable characters (soft hyphen, zero-width, bidi marks), controls. */
+/**
+ * An HTML tag or comment written in plain text, a market Q&A question or answer (content-format §5.2): `<b>`, `</b>`,
+ * `<br/>`, `<img src=x>`, `<!--`. `a < b` and `<3` are not one. Q&A text is printed as text, so a tag would show as
+ * typed: C's schema (the build) and F's checker both refuse it with this one pattern (integration round 1, decision 1,
+ * which made articles and terms Markdown only; merged into the integration branch 2026-11-29).
+ */
+export const RAW_HTML_IN_TEXT = /<(?:[A-Za-z][A-Za-z0-9-]*(?=[\s/>])[^<>]*>?|\/[A-Za-z][A-Za-z0-9-]*\s*>|!--)/;
+
 export const UNSEEN = /[\p{White_Space}\p{Default_Ignorable_Code_Point}\p{Cf}\p{Cc}⠀]/gu;
 
 export interface HtmlAttribute {

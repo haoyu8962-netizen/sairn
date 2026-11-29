@@ -26,6 +26,7 @@ import { getLocale, isLocaleCode, localeFromFile } from "../../src/i18n/locales.
 import { CANONICAL_NUMBER_PATTERN } from "../../src/lib/values/fingerprint.ts";
 import { listValueIds } from "../../src/lib/values/registry.ts";
 import { MARKDOWN_SETTINGS, markdownSettingsData } from "../../markdown-options.mjs";
+import { RAW_HTML_IN_TEXT } from "../../src/lib/learn/html.ts";
 import { answerProblems, readRenderedStructure } from "../../src/lib/learn/structure.ts";
 import { EXPLICIT_ANCHOR, readRendered } from "./document.mjs";
 import { brandLiteralPattern, FORBIDDEN_CLAIMS, HIP3_CROSS_MARGIN, hip3CrossMarginSentences, LATENCY_CLAIM, PLAN_RULES } from "./english.mjs";
@@ -568,8 +569,8 @@ export function jsonStringValues(text) {
 	return values;
 }
 
-/** An HTML tag or comment in plain text: `<b>`, `</b>`, `<br/>`, `<!--`. `1 < 2` is not one. */
-const RAW_HTML_TEXT = /<(?:[A-Za-z][A-Za-z0-9-]*(?=[\s/>])[^<>]*>?|\/[A-Za-z][A-Za-z0-9-]*\s*>|!--)/;
+/** An HTML tag or comment in plain text: `<b>`, `</b>`, `<br/>`, `<!--`. `1 < 2` is not one. One pattern with C's schema. */
+const RAW_HTML_TEXT = RAW_HTML_IN_TEXT;
 
 const QA_KEYS = ["market", "locale", "revision", "translatedFrom", "rules", "claims", "items"];
 const QA_ITEM_KEYS = ["group", "anchor", "q", "a"];
