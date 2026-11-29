@@ -198,23 +198,25 @@ const BROKEN = [
 				file: "glossary/fixture-c-twin/en.md",
 				change: (text) =>
 					text
-						.replace("The order form uses it.", 'The order form uses it.\n\n<div id="{{value:fee.taker.base}}">A</div>\n\n<div id="0.045%">B</div>')
+						.replace(
+							"The order form uses it.",
+							'The order form uses it.\n\n<div id="{{value:fee.taker.base}}">A</div>\n\n<div id="0.045%">B</div>\n\n<div>\n\n## Nested in HTML {#inside-html}\n\n</div>',
+						)
 						.replace("The twin term shares its slug with an article.\n\n##", "&shy;\n\n##"),
 			},
 			{
 				file: "learn/fixture-c-other/en.md",
-				change: (text) =>
-					text
-						.replace("Longs and shorts pay each other at a rate set every hour.", "<div hidden>Funding settles hourly.</div>")
-						.replace("## Where to see it {#where}", "<div>\n\n## Nested in HTML {#inside-html}\n\n</div>\n\n## Where to see it {#where}"),
+				change: (text) => text.replace("Longs and shorts pay each other at a rate set every hour.", "<div hidden>Funding settles hourly.</div>"),
 			},
 		],
+		// The term is English only and the article keeps its anchors, so no translation check joins in.
 		expect: [
 			/fixture-c-twin\/en\.md: id "0\.045%" is used twice on the page/,
 			/fixture-c-twin\/en\.md: the first paragraph has no visible text/,
+			/fixture-c-twin\/en\.md: an H2 inside an HTML block \(<div>\) in the rendered body \("Nested in HTML"\)/,
 			/fixture-c-other\/en\.md: answers: section "funding" \(fixture-c\.funding\) has no content/,
-			/fixture-c-other\/en\.md: an H2 inside an HTML block \(<div>\) in the rendered body \("Nested in HTML"\)/,
 		],
+		unexpected: /differ from the English file's/,
 	},
 ];
 
@@ -625,6 +627,7 @@ for (const [index, entry] of BROKEN.entries()) {
 		const result = broken[index];
 		assert.notEqual(result.status, 0, `${entry.name} built`);
 		for (const expect of [entry.expect].flat()) assert.match(result.output, expect);
+		if (entry.unexpected) assert.doesNotMatch(result.output, entry.unexpected);
 	});
 }
 
