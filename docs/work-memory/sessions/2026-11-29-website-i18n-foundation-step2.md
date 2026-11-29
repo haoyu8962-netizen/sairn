@@ -122,6 +122,8 @@ Codex 对 `f06c000e..004db42c` 做了只读的对抗评审（阻断 1 条、重�
 
 **其余待决**：两次夹具构建现在产物相同，B 的断言和 C、D 共存的实效要在集成分支上再跑一次；各语言字体的真实渲染没有看过；第 2 轮评审没有做。
 
+**把关复核**（独立会话，2026-11-29）：在草稿副本里加了一个假的 C 提供者和路由（`/learn/c-example/` 的 en、de、ja），`tests/i18n-site-build.test.mjs` 仍 22 条全过；把隔离构建的 `WEBSITE_FIXTURE_PROVIDERS` 去掉后 7 条失败，说明 B 的断言确实只靠隔离构建成立。同一个提供者改成正式提供者、写进台账做普通构建，`test:dist` 101 条全过。另发现发布目录检查只按字面路径比较：经过一个指向 `dist/` 的符号链接设置 `WEBSITE_RELEASE_DIR`，真实构建退出码 0，`published.json` 写进了 `dist/`。修正为比较前先解析已存在部分的符号链接（`integrations/release-files.mjs` 的 `assertOutsideDist`），`tests/i18n-indexing.test.mjs` 第 4 条补了符号链接的情形；修正前这条失败，修正后同样的真实构建退出码 1、`dist/` 里没有清单。修正后 `test` 215/215、`build` 7 页、`test:dist` 101/101、`pnpm test:brand` 退出码 0，均无跳过。
+
 ## 后续与替代关系
 
 - 合并之后要做的（契约第 15 节「留到合并之后的」）：C、D 的路由按 `page.provider` 只取自己的页面（B 的夹具页面 `provider` 是 `fixtures`、`fixtures-site`，只按 `page.type` 过滤会和夹具路由生成同一个网址）；C、D 的模板给 `Nav` 传 `pageType`、给 `Footer` 传 `pageKey`；C、D 页面的 `<html lang>`、互指标注、页头页脚和终端链接的产物测试；F 的按语言检查受限地区说明和风险句；隔离组件的最终样式。

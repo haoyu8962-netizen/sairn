@@ -6,7 +6,7 @@
 
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test from "node:test";
@@ -117,6 +117,21 @@ test("4: the release directory must lie outside dist/; the hook fails before it 
 		assert.equal(existsSync(join(dist, ".release")), false);
 	} finally {
 		rmSync(dist, { recursive: true, force: true });
+	}
+	// A release directory reached through a symbolic link into dist/ lies inside it as well; a link elsewhere does not.
+	const site = mkdtempSync(join(tmpdir(), "site-"));
+	try {
+		mkdirSync(join(site, "dist"));
+		mkdirSync(join(site, "elsewhere"));
+		symlinkSync(join(site, "dist"), join(site, "into-dist"));
+		symlinkSync(join(site, "elsewhere"), join(site, "out"));
+		assert.throws(() => assertOutsideDist(join(site, "into-dist", "release"), join(site, "dist")), /lies inside dist\//);
+		assert.throws(() => assertOutsideDist(join(site, "into-dist"), join(site, "dist")), /lies inside dist\//);
+		assertOutsideDist(join(site, "out", "release"), join(site, "dist"));
+		assertOutsideDist(join(site, "release"), join(site, "into-dist"));
+		assert.throws(() => assertOutsideDist(join(site, "dist", "release"), join(site, "into-dist")), /lies inside dist\//);
+	} finally {
+		rmSync(site, { recursive: true, force: true });
 	}
 });
 
