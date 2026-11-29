@@ -8,14 +8,18 @@
 //
 // Runs `astro build` into a temporary directory with the plan route injected, reads the plan the registry computed
 // in plan mode, adds the commit (`git rev-parse HEAD` of the website's repository, or null outside git) and writes it
-// to --out (default apps/website/.release/plan.json). The temporary build is deleted. --fixtures turns the fixture
+// to --out (default apps/website/.release/plan.json). The temporary build is deleted. Each run has a directory of its
+// own under the Git-ignored apps/website/.release/, with its output and its own Astro cache in it: Astro stages the
+// prerender bundle under the output directory only when that lies inside the website (else in the shared
+// ./.astro/.prerender/), and the content cache defaults to the shared node_modules/.astro, so two plans run at once
+// (an ordinary and a --fixtures one) used to delete each other's chunks (review of the integration branch,
+// 2026-11-29). --fixtures turns the fixture
 // providers on (WEBSITE_FIXTURES=1). WEBSITE_PREFLIGHT=1 in the environment accepts provisional ledger records.
 // Astro's telemetry is off for this build (ASTRO_TELEMETRY_DISABLED=1).
 // Exit code 0 on success, 1 when the build or the registry fails, 2 on a usage error.
 
 import { execFileSync } from "node:child_process";
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
@@ -46,9 +50,12 @@ process.env.ASTRO_TELEMETRY_DISABLED = "1";
 const { build } = await import("astro");
 const { PLAN_ROUTE, publicationPlan } = await import("../integrations/publication.mjs");
 
-const outDir = mkdtempSync(join(tmpdir(), "website-plan-"));
+mkdirSync(join(WEBSITE_ROOT, ".release"), { recursive: true });
+const workDir = mkdtempSync(join(WEBSITE_ROOT, ".release", "plan-build-"));
+const outDir = join(workDir, "dist");
+const cacheDir = join(workDir, "cache");
 try {
-	await build({ root: WEBSITE_ROOT, outDir, logLevel: "warn", integrations: [publicationPlan()] });
+	await build({ root: WEBSITE_ROOT, outDir, cacheDir, logLevel: "warn", integrations: [publicationPlan()] });
 	const plan = JSON.parse(readFileSync(join(outDir, PLAN_ROUTE.slice(1)), "utf8"));
 	plan.commit = currentCommit();
 	mkdirSync(dirname(outFile), { recursive: true });
@@ -58,7 +65,7 @@ try {
 	console.error(`publication-plan: ${error.stack ?? error}`);
 	process.exitCode = 1;
 } finally {
-	rmSync(outDir, { recursive: true, force: true });
+	rmSync(workDir, { recursive: true, force: true });
 }
 // A failed build can leave the Fonts API's local server open; end the process with the result instead of waiting.
 process.exit(process.exitCode ?? 0);

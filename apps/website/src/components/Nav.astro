@@ -5,7 +5,7 @@ import Logo from "./Logo.astro";
 import { DEFAULT_LOCALE, type LocaleCode } from "@/i18n/locales";
 import { commonText } from "@/i18n/common";
 import { getPublication } from "@/lib/publication/site";
-import { directoryLinks, homePage } from "@/lib/publication/navigation";
+import { directoryLinks, homePage, withoutReplacedAnchors } from "@/lib/publication/navigation";
 
 interface Props {
 	/** Page language: the header's labels, its links and the terminal link's `lang` (contract §12). */
@@ -27,13 +27,16 @@ const homeHref = homePage(publication, language)?.path ?? "/";
 // The English header keeps its anchors into the home page's blocks; every language adds its generated directories.
 // Once /markets/ exists it takes the place of the "Markets" anchor, so the header never shows "Markets" twice.
 const directories = directoryLinks(publication, language);
-const homeAnchors = [
-	{ label: "Markets", href: "/#markets" },
-	{ label: "Features", href: "/#features" },
-	{ label: "Fees", href: "/#fees" },
-	{ label: "Security", href: "/#security" },
-	{ label: "FAQ", href: "/#faq" },
-].filter((anchor) => anchor.href !== "/#markets" || !directories.some((link) => link.key === "markets"));
+const homeAnchors = withoutReplacedAnchors(
+	[
+		{ label: "Markets", href: "/#markets" },
+		{ label: "Features", href: "/#features" },
+		{ label: "Fees", href: "/#fees" },
+		{ label: "Security", href: "/#security" },
+		{ label: "FAQ", href: "/#faq" },
+	],
+	directories,
+);
 const anchors = [
 	...(language === DEFAULT_LOCALE ? homeAnchors : []),
 	...directories.map((link) => ({ label: text(link.label), href: link.href })),

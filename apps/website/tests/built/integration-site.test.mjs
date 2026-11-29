@@ -23,9 +23,11 @@ import { splitFrontMatter } from "../../scripts/content-rules/frontmatter.mjs";
 import { getLocale, LOCALES, localeOfPath } from "../../src/i18n/locales.ts";
 import snapshot from "../../src/data/market-structure.json" with { type: "json" };
 import { transformHtml } from "../../src/lib/learn/markdown.ts";
-import { tokenOutput } from "../../src/lib/learn/pages.ts";
+import { formatText, tokenOutput } from "../../src/lib/learn/pages.ts";
 import { FIXTURE_COINS } from "../../src/lib/markets/fixtures.ts";
 import { EXISTING_PAGES } from "../../src/lib/publication/providers/existing.ts";
+import { FIXTURE_INVENTORY_FILE } from "../../integrations/publication.mjs";
+import { fixtureEntriesIn } from "../fixture-inventory.mjs";
 import { testSiteCatalog } from "../market-qa-files.mjs";
 import { byName, findAll, hasAttr, normalizedText, parseHtml } from "./html.mjs";
 import { expectedNotice, isMarketDocument, restrictedNoticeProblems, riskSentenceProblems, shownText, termsRestrictedAnchor } from "./page-rules.mjs";
@@ -176,7 +178,10 @@ test("f: the market Q&A of the market-qa collection is on the page, in published
 		for (const item of file.items) {
 			const section = findAll(main, (element) => element.attrs.id === item.anchor)[0];
 			assert.ok(section, `${path}: the Q&A ${item.anchor} is rendered`);
-			assert.equal(normalizedText(section), `${item.q} ${item.a}`, `${path}: the Q&A text is the collection file's`);
+			// With its value tokens as their values in this language (C's formatText), never the tokens themselves.
+			const shown = (text) => formatText(text, locale, { snapshot });
+			assert.equal(normalizedText(section), `${shown(item.q)} ${shown(item.a)}`, `${path}: the Q&A text is the collection file's`);
+			assert.doesNotMatch(normalizedText(section), /\{\{/, path);
 		}
 		const page = MERGED.published.pages.find((entry) => entry.key === key && entry.locale === locale);
 		assert.ok(page, `${key} (${locale}) is in published.json`);
@@ -215,12 +220,34 @@ test("b: the shared CSS carries no utility that only a file outside src/ names",
 	assert.doesNotMatch(css, /12\.3456rem/, "a class written in tests/ reached the built CSS");
 });
 
-test("an ordinary build's published.json names no fixture page, excluded entries and notices included", () => {
+/** The pages every fixture provider reports or declares, as the merged fixture build wrote them (fixture-pages.json). */
+const FIXTURE_INVENTORY = JSON.parse(readFileSync(join(FIXTURE.release, FIXTURE_INVENTORY_FILE), "utf8")).pages;
+
+test("an ordinary build's published.json names no fixture provider's page, excluded entries and notices included", () => {
 	const published = ORDINARY.published;
 	assert.ok(published, "the ordinary build wrote published.json");
-	const entries = [...published.pages, ...published.excluded, ...published.notices];
-	assert.deepEqual(entries.filter((entry) => /fixture/i.test(entry.key) || /fixture/i.test(entry.path ?? "")), []);
-	// The fixture build's do: the same check sees them where they belong.
-	assert.ok([...MERGED.published.pages, ...MERGED.published.excluded].some((entry) => entry.key.startsWith("learn/fixture-c-")));
-	assert.ok(MERGED.published.pages.some((entry) => entry.key === "markets/fixturedex-stocka"));
+	// Every fixture provider of B, C and D is in the inventory, by its own flag.
+	const providers = new Set(FIXTURE_INVENTORY.map((page) => page.provider));
+	for (const id of ["fixtures", "fixtures-site", "learn-fixtures", "markets-fixtures"]) assert.ok(providers.has(id), `${id} is in the fixture inventory`);
+	assert.deepEqual(fixtureEntriesIn(published, FIXTURE_INVENTORY), []);
+	// The fixture build's own manifest: the same check sees its fixture pages where they belong.
+	assert.ok(fixtureEntriesIn(MERGED.published, FIXTURE_INVENTORY).some((entry) => entry.startsWith("learn/fixture-c-")));
+	assert.ok(fixtureEntriesIn(MERGED.published, FIXTURE_INVENTORY).some((entry) => entry.startsWith("markets/fixturedex-stocka ")));
+});
+
+test("the fixture check of published.json goes by the providers' flag: a real key with \"fixture\" passes, any flagged provider's entry fails", () => {
+	const empty = { pages: [], excluded: [], notices: [] };
+	const real = (key) => ({ key, locale: "en", url: `https://example.invalid/${key}/`, file: `${key}/index.html` });
+	// The reviewer's inputs (B important 1): two real articles whose keys carry the word.
+	const published = { ...empty, pages: [real("learn/testing-fixture"), real("learn/test-fixtures-in-markets")] };
+	assert.deepEqual(fixtureEntriesIn(published, FIXTURE_INVENTORY), []);
+	// The partly closed item 4: a new provider marked fixture: true reports the withdrawn learn/withdrawn-note, and
+	// that entry reaches an ordinary build's excluded list; and an excluded entry of a page C's fixture provider
+	// reports, which B's own list (bFixtureInventory) does not cover. A key no provider reports is no fixture's.
+	const inventory = [...FIXTURE_INVENTORY, { key: "learn/withdrawn-note", locale: "en", path: "/learn/withdrawn-note/", provider: "other-fixtures" }];
+	const leaked = { ...empty, excluded: [{ key: "learn/withdrawn-note", locale: "en", reason: "withdrawn" }] };
+	assert.deepEqual(fixtureEntriesIn(leaked, inventory), ["learn/withdrawn-note en: a fixture provider's page"]);
+	const cPage = FIXTURE_INVENTORY.find((page) => page.provider === "learn-fixtures");
+	assert.ok(cPage, "a page of C's fixture provider");
+	assert.equal(fixtureEntriesIn({ ...empty, excluded: [{ key: cPage.key, locale: cPage.locale, reason: "withdrawn" }] }, FIXTURE_INVENTORY).length, 1);
 });

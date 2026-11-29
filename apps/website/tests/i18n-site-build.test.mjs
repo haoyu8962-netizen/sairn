@@ -222,7 +222,8 @@ test("4: the sitemaps are the index plus one file per language with indexable pa
 	assert.deepEqual(Object.keys(byFile), ["sitemap-en.xml", "sitemap-zh-hans.xml", "sitemap-es.xml", "sitemap-hi.xml", "sitemap-ar.xml"]);
 	assert.equal(SITE.files.includes("sitemap-de.xml"), false, "German has no page");
 	assert.equal(SITE.files.includes("sitemap-ko.xml"), false, "Korean has only a page that is not indexable");
-	assert.equal(SITE.files.some((file) => /^sitemap-\d+\.xml$|^sitemap-.*-\d+\.xml$/.test(file)), false, "no numbered file");
+	// No numbered file but the old address, which serves the index (checkSitemaps).
+	assert.equal(SITE.files.some((file) => file !== "sitemap-0.xml" && /^sitemap-\d+\.xml$|^sitemap-.*-\d+\.xml$/.test(file)), false, "no numbered file");
 	const lastmod = (loc) => Object.values(byFile).flat().find((url) => url.loc === `${SITE_URL}${loc}`)?.lastmod;
 	assert.equal(lastmod("/learn/fixture-partial/"), "2026-11-25T06:00:00Z", "modifiedAt when the ledger has one");
 	assert.equal(lastmod("/zh-hans/learn/fixture-partial/"), "2026-11-20T06:00:00Z", "publishedAt otherwise");

@@ -5,7 +5,8 @@
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
 import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
-import { join, relative, sep } from "node:path";
+import { dirname, join, relative, resolve, sep } from "node:path";
+import { fileURLToPath } from "node:url";
 import { JSDOM } from "jsdom";
 import { LOCALES, localeOfPath } from "../src/i18n/locales.ts";
 import { byName, findAll, hasAttr, normalizedText, parseHtml } from "./built/html.mjs";
@@ -70,9 +71,15 @@ export function parseXml(xml) {
 	return document;
 }
 
-/** The sitemap files of dist/: the index and the locale files with their `<url>` entries. */
+/**
+ * The old address of the site's one sitemap (the @astrojs/sitemap file before the locale sitemaps): kept, serving the
+ * sitemap index byte for byte (src/pages/sitemap-0.xml.ts; shared contract §8, changed 2026-11-29).
+ */
+export const LEGACY_SITEMAP = "sitemap-0.xml";
+
+/** The sitemap files of dist/: the index and the locale files with their `<url>` entries; the legacy alias apart. */
 export function readSitemaps(site) {
-	const names = site.files.filter((file) => /^sitemap[^/]*\.xml$/.test(file));
+	const names = site.files.filter((file) => /^sitemap[^/]*\.xml$/.test(file) && file !== LEGACY_SITEMAP);
 	const parsed = Object.fromEntries(names.map((name) => [name, parseXml(readFileSync(join(site.distDir, name), "utf8"))]));
 	return { names, parsed };
 }
@@ -173,6 +180,12 @@ export function checkSitemaps(site) {
 	const localesWithPages = LOCALES.filter((locale) => indexableUrls.some((url) => localeOfPath(new URL(url).pathname) === locale.code));
 	const expectedFiles = localesWithPages.map((locale) => `sitemap-${locale.file}.xml`);
 	assert.deepEqual([...names].sort(), ["sitemap-index.xml", ...expectedFiles].sort(), "the index plus one file per locale with indexable pages");
+	// The old address serves the index itself, so whoever submitted it reaches every locale's file.
+	assert.ok(site.files.includes(LEGACY_SITEMAP), `${LEGACY_SITEMAP} is still served`);
+	assert.ok(
+		readFileSync(join(site.distDir, LEGACY_SITEMAP)).equals(readFileSync(join(site.distDir, "sitemap-index.xml"))),
+		`${LEGACY_SITEMAP} is the sitemap index, byte for byte`,
+	);
 
 	const index = parsed["sitemap-index.xml"].documentElement;
 	assert.equal(index.localName, "sitemapindex");
@@ -326,13 +339,46 @@ export const FIXTURE_MARKERS = ["data-fixture-provider", "data-fixture-page"];
  */
 export const UNLISTED_STATIC_FILES = ["404.html", "blog/index.html"];
 
+const WEBSITE_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
+
+/** A file name segment as Astro's glob loader slugs it (github-slugger): lower case, spaces to `-`, punctuation dropped. */
+function slugSegment(segment) {
+	return segment
+		.toLowerCase()
+		.replace(/[^\p{L}\p{N}\p{M}\s_-]/gu, "")
+		.replace(/\s/g, "-");
+}
+
+/**
+ * The HTML files of the blog's posts (src/pages/blog/[...slug].astro): `blog/<id>/index.html` for every file of the
+ * `blog` collection (src/content/blog/**\/*.md) that is not a draft, `<id>` as the glob loader derives it (the
+ * front matter's `slug`, else the slugged path without `.md`, a trailing `/index` dropped). The /blog/ subtree is
+ * registered as noindex by the existing pages' provider (providers/existing.ts) and has no entries of its own, so the
+ * registered-HTML check takes the posts from their source files: a post whose source is in the collection passes, an
+ * HTML file under /blog/ without one still fails (review of the integration branch, 2026-11-29, B important 2).
+ */
+export function blogPostFiles(websiteRoot = WEBSITE_ROOT) {
+	const base = join(websiteRoot, "src/content/blog");
+	if (!existsSync(base)) return [];
+	return listFiles(base)
+		.filter((file) => file.endsWith(".md"))
+		.flatMap((file) => {
+			const text = readFileSync(join(base, file), "utf8");
+			const frontMatter = /^---\r?\n([\s\S]*?)\r?\n---/.exec(text)?.[1] ?? "";
+			if (/^draft:\s*true\s*$/m.test(frontMatter)) return [];
+			const slug = /^slug:\s*["']?([^"'\n]+?)["']?\s*$/m.exec(frontMatter)?.[1];
+			const id = slug ?? file.replace(/\.md$/, "").split("/").map(slugSegment).join("/").replace(/\/index$/, "");
+			return [`blog/${id}/index.html`];
+		});
+}
+
 /**
  * Every HTML file of dist/ is a page the registry published (review of 2026-11-29, third round, item 2): a page of
- * published.json's `pages`, a migration notice of its `notices`, or one of `staticFiles`. Anything else fails, with or
- * without the fixture markers, at any path, noindex or not: a fixture page stripped of its markers and moved under
- * /blog/ is one more HTML file nobody registered.
+ * published.json's `pages`, a migration notice of its `notices`, one of `staticFiles`, or a post of the blog
+ * collection (blogPostFiles()). Anything else fails, with or without the fixture markers, at any path, noindex or
+ * not: a fixture page stripped of its markers and moved under /blog/ is one more HTML file nobody registered.
  */
-export function checkRegisteredHtml(site, staticFiles = UNLISTED_STATIC_FILES) {
+export function checkRegisteredHtml(site, staticFiles = [...UNLISTED_STATIC_FILES, ...blogPostFiles()]) {
 	const entries = [...site.published.pages, ...site.published.notices];
 	// An entry names the file of its own URL, so no entry can vouch for some other file.
 	const fileOf = (pathname) => (pathname.endsWith("/") ? `${pathname.slice(1)}index.html` : pathname.slice(1));

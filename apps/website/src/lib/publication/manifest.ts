@@ -24,6 +24,12 @@ export interface ManifestData {
 	pages: ManifestPageData[];
 	excluded: ExcludedEntry[];
 	notices: { key: string; locale: string; path: string; file: string; target: string }[];
+	/**
+	 * Every page a fixture provider (`fixture: true`) reports or declares, in every status: what an ordinary build must
+	 * not contain. Written to the release directory as fixture-pages.json by a fixture build only (integrations/
+	 * publication.mjs), never part of published.json; an ordinary build runs no fixture provider, so it is empty.
+	 */
+	fixtures: { key: string; locale: string; path: string; provider: string }[];
 }
 
 /** The generated, indexable pages (the sitemaps' set), the excluded pages and the notices of a publication. */
@@ -46,5 +52,8 @@ export function manifestData(publication: Publication): ManifestData {
 		})),
 		excluded: publication.excluded(),
 		notices: publication.notices().map((notice) => ({ ...notice, file: distFile(notice.path) })),
+		fixtures: publication.pages
+			.filter((page) => page.fixture)
+			.map((page) => ({ key: page.key, locale: page.locale, path: page.path, provider: page.provider })),
 	};
 }
