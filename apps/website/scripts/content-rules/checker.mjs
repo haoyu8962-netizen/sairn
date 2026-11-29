@@ -1,0 +1,1086 @@
+// The content checker (shared contract §9, work package F). scripts/check-content.mjs is its command line; the
+// pipeline and the release script call that, the tests call checkFiles() directly. One file in, one result out:
+//
+//   { file, locale, type, risk: "high" | "normal", riskBasis: "facts" | "no-facts", problems: [{ line, rule, message }] }
+//
+// `rule` is a plan rule number (R2 … R14) or one of the checker's own codes: withdrawn, latency, front-matter,
+// structure, values, numbers, contracts, translation, script, residual-english, facts, format.
+// Usage errors and broken rule files throw CheckerUsageError (the command exits 2); content problems never throw.
+//
+// Since 2026-11-29 (work package F, "check the rendered result") a draft's body is not read by the checker's own
+// Markdown parser: Astro's Markdown processor renders it (render.mjs), jsdom parses the HTML, and every rule reads
+// that DOM the way a browser shows it (document.mjs, visible.mjs). Only the front matter is parsed here
+// (frontmatter.mjs). Q&A files and interface dictionaries are JSON whose strings the pages print as plain text, so
+// their parsed strings are read as they are.
+
+import { createHash } from "node:crypto";
+import { readFileSync } from "node:fs";
+import { createRequire } from "node:module";
+import { basename, resolve, sep } from "node:path";
+import { fileURLToPath } from "node:url";
+import { FEATURE_CLAIMS } from "../../src/config/feature-claims.ts";
+import { getLocale, isLocaleCode, localeFromFile } from "../../src/i18n/locales.ts";
+import { listValueIds } from "../../src/lib/values/registry.ts";
+import { EXPLICIT_ANCHOR, readRendered } from "./document.mjs";
+import { brandLiteralPattern, FORBIDDEN_CLAIMS, HIP3_CROSS_MARGIN, hip3CrossMarginSentences, LATENCY_CLAIM, PLAN_RULES } from "./english.mjs";
+import { FrontMatterError, splitFrontMatter } from "./frontmatter.mjs";
+import { LOCALE_LISTS_DIR, LocaleListError, loadLocaleLists, requireLocaleList, serializableList } from "./locale-lists.mjs";
+import { asciiDigits, BENIGN_NUMBERS, benignRanges, decimalOf, HARD_CODED_NUMBER, NUMBER_PATTERN, numbersOf } from "./numbers.mjs";
+import { astroDependencyManifest, parseFragment, renderMarkdown } from "./render.mjs";
+import {
+	ENGLISH_FUNCTION_WORDS,
+	EXEMPT_TERMS,
+	HAN_VARIANT_TABLE,
+	NATIVE_FUNCTION_WORDS,
+	residualEnglishProblem,
+	scriptProblems,
+	WRITING_THRESHOLDS,
+	withoutLatinNames,
+} from "./writing.mjs";
+
+export { decimalOf, EXEMPT_TERMS, HARD_CODED_NUMBER, NUMBER_PATTERN };
+
+export const WEBSITE_ROOT = fileURLToPath(new URL("../../", import.meta.url));
+export const DEFAULT_SNAPSHOT = resolve(WEBSITE_ROOT, "src/data/market-structure.json");
+const BRAND_JSON = resolve(WEBSITE_ROOT, "../../brand/brand.json");
+const websiteRequire = createRequire(new URL("../../package.json", import.meta.url));
+const FEATURE_TERMS = JSON.parse(readFileSync(new URL("./feature-terms.json", import.meta.url), "utf8"));
+
+export const TYPES = ["learn", "glossary", "market-qa", "ui"];
+
+/**
+ * Bumped by hand whenever the checker's own logic changes what it reports; part of rulesVersion. 4: the body is
+ * read from Astro's rendering (2026-11-29, third round).
+ */
+export const CHECKER_LOGIC_VERSION = 4;
+
+/** Shared contract §4.1: any of these rules in `rules` makes a draft high-risk. */
+export const HIGH_RISK_RULES = ["R5", "R7", "R8", "R12", "R13"];
+/** Value tokens whose id starts with one of these are fee or margin values; using one makes a draft high-risk. */
+export const RISK_VALUE_PREFIXES = ["fee.", "margin."];
+export const PLAN_RULE_CODES = Array.from({ length: 14 }, (_, index) => `R${index + 1}`);
+
+/**
+ * The legal pages exist in English only (shared contract §2; plan R6): a translation links them at their English
+ * path, never under its own language directory.
+ */
+export const LEGAL_PATHS = ["/terms/", "/privacy/", "/risk/", "/support/"];
+
+/**
+ * Contract codes, the checker's own rule (the R10 patterns of english.mjs, shared with copy-contract.test.mjs, are
+ * not this one): a dex prefix of a lowercase letter and up to 15 lowercase letters or digits, a colon, and a code of
+ * capitals and digits with at least one capital. `xyz:TSM`, `xyz:Q`, `dex2:ZZZ` and `para:2Y` are all codes.
+ */
+export const CONTRACT_CODE_PATTERN = /(?<![\p{L}\p{N}_])[a-z][a-z0-9]{0,15}:(?=[A-Z0-9]*[A-Z])[A-Z0-9]+(?![\p{L}\p{N}_])/u;
+const CONTRACT_CODE = new RegExp(CONTRACT_CODE_PATTERN.source, "gu");
+
+/** A value token exactly as work package C's Markdown handler reads it: no spaces, an id of a-z, 0-9, `.` and `-`. */
+export const VALUE_TOKEN_PATTERN = /\{\{value:([a-z0-9.-]+)\}\}/;
+const VALUE_TOKEN = new RegExp(VALUE_TOKEN_PATTERN.source, "g");
+const EXACT_VALUE_TOKEN = new RegExp(`^${VALUE_TOKEN_PATTERN.source}$`);
+const ANY_DOUBLE_BRACE = /\{\{[^{}]*\}\}/g;
+const ANCHOR = /^[a-z0-9-]+$/;
+/** A reference link the renderer left as text because its label has no definition: `[text][label]` or `[label][]`. */
+const UNRESOLVED_REFERENCE = /\[((?:[^[\]\\\n]|\\.)*)\]\[((?:[^[\]\\\n]|\\.)*)\]/g;
+/** The origin relative links are resolved against; a link to another origin leaves the site. */
+const SITE_ORIGIN = "https://site.invalid";
+
+export class CheckerUsageError extends Error {}
+
+// ---------------------------------------------------------------------------------------------------------------
+// Rule set and rulesVersion
+
+/** The versions of the packages that render a draft: changing one can change what the checker reads. */
+function rendererVersions() {
+	return {
+		astro: JSON.parse(readFileSync(websiteRequire.resolve("astro/package.json"), "utf8")).version,
+		satteriProcessor: astroDependencyManifest("@astrojs/markdown-satteri").version,
+	};
+}
+
+/**
+ * Loads every rule the checker applies. `localesDir` is for tests (fixture lists); the command always uses
+ * scripts/content-rules/locales/.
+ */
+export function loadRuleSet({ localesDir = LOCALE_LISTS_DIR, brand } = {}) {
+	let localeLists;
+	try {
+		localeLists = loadLocaleLists(localesDir);
+	} catch (error) {
+		if (error instanceof LocaleListError) throw new CheckerUsageError(error.message);
+		throw error;
+	}
+	const brandData = brand ?? JSON.parse(readFileSync(BRAND_JSON, "utf8"));
+	const ruleSet = {
+		localesDir,
+		forbiddenClaims: FORBIDDEN_CLAIMS,
+		planRules: PLAN_RULES,
+		latency: LATENCY_CLAIM,
+		hip3: HIP3_CROSS_MARGIN,
+		brandPattern: brandLiteralPattern(brandData),
+		localeLists,
+		featureTerms: FEATURE_TERMS.terms.map((term) => ({ ...term, regex: new RegExp(term.pattern, term.flags) })),
+		hanVariants: HAN_VARIANT_TABLE,
+		thresholds: WRITING_THRESHOLDS,
+		englishFunctionWords: ENGLISH_FUNCTION_WORDS,
+		nativeFunctionWords: NATIVE_FUNCTION_WORDS,
+		exemptTerms: EXEMPT_TERMS,
+		legalPaths: LEGAL_PATHS,
+		highRiskRules: HIGH_RISK_RULES,
+		riskValuePrefixes: RISK_VALUE_PREFIXES,
+		hardCodedNumbers: HARD_CODED_NUMBER,
+		benignNumbers: BENIGN_NUMBERS,
+		contractCode: CONTRACT_CODE_PATTERN,
+		number: NUMBER_PATTERN,
+		valueToken: VALUE_TOKEN_PATTERN,
+		renderer: rendererVersions(),
+	};
+	ruleSet.version = rulesVersion(ruleSet);
+	return ruleSet;
+}
+
+const regexData = (pattern) => ({ source: pattern.source, flags: pattern.flags });
+
+/** The fingerprint of a rule set: SHA-256 over a canonical JSON of every rule, threshold and word list. */
+export function rulesVersion(ruleSet) {
+	const data = {
+		logic: CHECKER_LOGIC_VERSION,
+		forbiddenClaims: ruleSet.forbiddenClaims.map(({ pattern, reason }) => ({ ...regexData(pattern), reason })),
+		planRules: ruleSet.planRules.map(({ rule, pattern, reason }) => ({ rule, ...regexData(pattern), reason })),
+		latency: regexData(ruleSet.latency),
+		hip3: {
+			sentenceBreak: regexData(ruleSet.hip3.sentenceBreak),
+			subject: regexData(ruleSet.hip3.subject),
+			crossMargin: regexData(ruleSet.hip3.crossMargin),
+			reason: ruleSet.hip3.reason,
+		},
+		brandPattern: regexData(ruleSet.brandPattern),
+		localeLists: [...ruleSet.localeLists.keys()].sort().map((code) => serializableList(ruleSet.localeLists.get(code))),
+		featureTerms: ruleSet.featureTerms.map(({ regex, ...term }) => term),
+		hanVariants: { simplified: ruleSet.hanVariants.simplified, traditional: ruleSet.hanVariants.traditional },
+		thresholds: ruleSet.thresholds,
+		englishFunctionWords: ruleSet.englishFunctionWords,
+		nativeFunctionWords: ruleSet.nativeFunctionWords,
+		exemptTerms: ruleSet.exemptTerms,
+		legalPaths: ruleSet.legalPaths,
+		highRiskRules: ruleSet.highRiskRules,
+		riskValuePrefixes: ruleSet.riskValuePrefixes,
+		hardCodedNumbers: ruleSet.hardCodedNumbers.map(({ name, pattern }) => ({ name, ...regexData(pattern) })),
+		benignNumbers: Object.fromEntries(Object.entries(ruleSet.benignNumbers).map(([locale, entries]) => [locale, entries.map(({ id, pattern, why }) => ({ id, pattern, why }))])),
+		contractCode: regexData(ruleSet.contractCode),
+		number: regexData(ruleSet.number),
+		valueToken: regexData(ruleSet.valueToken),
+		renderer: ruleSet.renderer ?? null,
+	};
+	return createHash("sha256").update(canonicalJson(data)).digest("hex");
+}
+
+function canonicalJson(value) {
+	if (Array.isArray(value)) return `[${value.map(canonicalJson).join(",")}]`;
+	if (value && typeof value === "object") {
+		return `{${Object.keys(value)
+			.sort()
+			.map((key) => `${JSON.stringify(key)}:${canonicalJson(value[key])}`)
+			.join(",")}}`;
+	}
+	return JSON.stringify(value);
+}
+
+// ---------------------------------------------------------------------------------------------------------------
+// Entry point
+
+/**
+ * Checks `files` (paths, resolved against `cwd`) of one `type`. Options mirror the command line: `against` (the
+ * English draft a translation comes from), `facts` (the draft's fact table), `snapshot` (market snapshot path).
+ * `valueIds` replaces the registered value-token ids (tests only; the command always reads the registry).
+ * Asynchronous: a draft's body is rendered by Astro's Markdown processor.
+ */
+export async function checkFiles({ type, files, against, facts, snapshot, cwd = process.cwd(), ruleSet = loadRuleSet(), valueIds }) {
+	if (!TYPES.includes(type)) throw new CheckerUsageError(`--type must be one of ${TYPES.join(", ")}`);
+	if (!Array.isArray(files) || files.length === 0) throw new CheckerUsageError("give at least one file");
+	for (const [name, value] of Object.entries({ against, facts, snapshot })) {
+		if (value !== undefined && (typeof value !== "string" || value === "")) throw new CheckerUsageError(`--${name} needs a path`);
+	}
+	if (files.some((file) => typeof file !== "string" || file === "")) throw new CheckerUsageError("a file path is empty");
+	if (type === "ui" && against !== undefined) throw new CheckerUsageError("--against does not apply to --type ui");
+	if ((type === "ui" || type === "market-qa") && facts !== undefined) throw new CheckerUsageError(`--facts does not apply to --type ${type}`);
+
+	const context = {
+		type,
+		cwd,
+		ruleSet,
+		snapshot: readSnapshot(resolve(cwd, snapshot ?? DEFAULT_SNAPSHOT)),
+		valueIds: new Set(valueIds ?? listValueIds()),
+		claimIds: new Set(FEATURE_CLAIMS.map((claim) => claim.id)),
+	};
+	const inputs = files.map((file) => ({ file, text: readInput(resolve(cwd, file), file) }));
+	const englishInput = against === undefined ? null : readInput(resolve(cwd, against), against);
+	const factTable = facts === undefined ? null : readFactTable(resolve(cwd, facts), facts);
+	const parsed = [];
+	for (const { file, text } of inputs) parsed.push(await parseFile(type, file, text, context));
+	for (const file of parsed) requireList(file.locale, ruleSet);
+
+	if (factTable) {
+		const identities = new Set(parsed.map((file) => file.identity));
+		if (identities.size > 1) throw new CheckerUsageError("--facts covers one draft: give only that draft's files");
+	}
+
+	let english = null;
+	let englishProblems = [];
+	if (against !== undefined) {
+		english = await parseFile(type, against, englishInput, context);
+		if (english.locale !== "en") throw new CheckerUsageError(`--against ${against} is not an English ${type} file`);
+		for (const file of parsed) {
+			if (file.locale === "en") throw new CheckerUsageError(`${file.file} is English; --against takes translations only`);
+			if (english.identity && file.identity && file.identity !== english.identity) {
+				throw new CheckerUsageError(`${file.file} (${file.identity}) is not a translation of ${against} (${english.identity})`);
+			}
+		}
+		// Every rule the English draft breaks, not only its parse problems: a source that fails cannot vouch for its
+		// translation, and a translation that faithfully carries its violation must not pass (review round 2, item 2).
+		englishProblems = checkOne(english, { ...context, english: null, factTable }).problems;
+	}
+
+	const results = parsed.map((file) => checkOne(file, { ...context, english, englishProblems, factTable }));
+	return {
+		ok: results.every((result) => result.problems.length === 0),
+		rulesVersion: ruleSet.version,
+		files: results,
+	};
+}
+
+function requireList(locale, ruleSet) {
+	if (!locale || locale === "en") return;
+	try {
+		requireLocaleList(ruleSet.localeLists, locale, ruleSet.localesDir);
+	} catch (error) {
+		if (error instanceof LocaleListError) throw new CheckerUsageError(error.message);
+		throw error;
+	}
+}
+
+function readInput(path, shown) {
+	try {
+		return readFileSync(path, "utf8").replace(/\r\n?/g, "\n");
+	} catch (error) {
+		throw new CheckerUsageError(`cannot read ${shown}: ${error.code ?? error.message}`);
+	}
+}
+
+function readSnapshot(path) {
+	let snapshot;
+	try {
+		snapshot = JSON.parse(readFileSync(path, "utf8"));
+	} catch (error) {
+		throw new CheckerUsageError(`cannot read the market snapshot ${path}: ${error.message}`);
+	}
+	if (!Array.isArray(snapshot?.dexes)) throw new CheckerUsageError(`${path} is not a market snapshot (no dexes)`);
+	const coins = new Set();
+	const names = new Set();
+	for (const dex of snapshot.dexes) {
+		if (dex.dex) names.add(dex.dex);
+		if (dex.fullName) names.add(dex.fullName);
+		for (const market of dex.markets ?? []) coins.add(market.coin);
+	}
+	return { coins, names };
+}
+
+/** A canonical decimal (shared contract §4.4): no grouping, no superfluous zeros, no exponent. */
+const CANONICAL_DECIMAL = /^-?(?:0|[1-9]\d*)(?:\.\d*[1-9])?$/;
+
+function readFactTable(path, shown) {
+	let table;
+	try {
+		table = JSON.parse(readFileSync(path, "utf8"));
+	} catch (error) {
+		throw new CheckerUsageError(`cannot read the fact table ${shown}: ${error.message}`);
+	}
+	if (typeof table?.key !== "string" || !Array.isArray(table.facts)) {
+		throw new CheckerUsageError(`${shown} is not a fact table: it needs "key" and a "facts" array`);
+	}
+	for (const key of ["revision", "criticalChangedInRevision"]) {
+		if (table[key] !== undefined && !(Number.isInteger(table[key]) && table[key] >= 1)) {
+			throw new CheckerUsageError(`${shown}: "${key}" must be an integer from 1`);
+		}
+	}
+	for (const [index, fact] of table.facts.entries()) {
+		if (typeof fact?.critical !== "boolean") throw new CheckerUsageError(`${shown}: facts[${index}] has no boolean "critical"`);
+		if (fact.anchors !== undefined && !(Array.isArray(fact.anchors) && fact.anchors.every((anchor) => typeof anchor === "string"))) {
+			throw new CheckerUsageError(`${shown}: facts[${index}].anchors must be a list of anchors`);
+		}
+		if (fact.numbers !== undefined && !(Array.isArray(fact.numbers) && fact.numbers.every((number) => typeof number === "string" && CANONICAL_DECIMAL.test(number)))) {
+			throw new CheckerUsageError(`${shown}: facts[${index}].numbers must be a list of canonical decimals such as "1000" and "0.045"`);
+		}
+		for (const key of ["condition", "value"]) {
+			if (fact[key] !== undefined && fact[key] !== null && typeof fact[key] !== "string" && typeof fact[key] !== "number") {
+				throw new CheckerUsageError(`${shown}: facts[${index}].${key} must be text`);
+			}
+		}
+	}
+	return table;
+}
+
+// ---------------------------------------------------------------------------------------------------------------
+// Parsing
+
+/** The locale a file name stands for: `ja.md`, `zh-hans.json`, or a last dotted part such as `draft.en.md`. */
+export function localeOfFileName(file) {
+	const stem = basename(file).replace(/\.[^.]+$/, "");
+	const direct = localeFromFile(stem);
+	if (direct) return direct.code;
+	const last = stem.split(".").at(-1);
+	return localeFromFile(last)?.code ?? null;
+}
+
+function lineOf(text, index) {
+	let line = 1;
+	for (let i = 0; i < index && i < text.length; i += 1) if (text.charCodeAt(i) === 10) line += 1;
+	return line;
+}
+
+async function parseFile(type, file, text, context) {
+	const base = { file, type, text, problems: [], locale: null, identity: null };
+	const add = (line, rule, message) => base.problems.push({ line, rule, message });
+	base.add = add;
+	const fromName = localeOfFileName(file);
+	if (type === "learn" || type === "glossary") return parseDraft(base, fromName, context);
+	if (type === "market-qa") return parseQa(base, fromName, context);
+	return parseUi(base, fromName);
+}
+
+function settleLocale(base, declared, fromName) {
+	if (declared !== undefined && declared !== null && !isLocaleCode(declared)) {
+		base.add(null, "front-matter", `locale "${declared}" is not a code of the locale table`);
+		declared = null;
+	}
+	if (declared && fromName && declared !== fromName) {
+		base.add(null, "front-matter", `locale "${declared}" does not match the file name, which stands for ${fromName}`);
+	}
+	base.locale = declared || fromName || null;
+	if (!base.locale) base.add(null, "front-matter", "no locale: set `locale` or name the file after a locale");
+}
+
+const DRAFT_KEYS = ["id", "locale", "title", "description", "keyPoints", "revision", "translatedFrom", "rules", "claims", "answers", "related", "nativeReviewed"];
+/** The front matter fields a reader sees on the page (the templates print them as text). */
+const SHOWN_KEYS = ["title", "description", "keyPoints"];
+
+/** The page a draft is rendered on, for resolving its relative links as the browser does. */
+function pageBase(type, locale, id) {
+	const segment = locale && isLocaleCode(locale) ? getLocale(locale).segment : null;
+	const prefix = segment ? `/${segment}` : "";
+	const section = type === "glossary" ? "glossary" : type === "market-qa" ? "markets" : "learn";
+	return `${SITE_ORIGIN}${prefix}/${section}/${id ?? "page"}/`;
+}
+
+async function parseDraft(base, fromName, context) {
+	const { text, add } = base;
+	let split;
+	try {
+		split = splitFrontMatter(text);
+	} catch (error) {
+		if (!(error instanceof FrontMatterError)) throw error;
+		add(error.line ?? null, "front-matter", error.message);
+		split = null;
+	}
+	const data = split?.data ?? null;
+	if (split && data === null) add(1, "front-matter", "the draft has no front matter (--- fences)");
+	const fm = data ?? {};
+	base.frontMatter = fm;
+	base.parsedFrontMatter = data !== null;
+	settleLocale(base, typeof fm.locale === "string" ? fm.locale : fm.locale === undefined ? undefined : String(fm.locale), fromName);
+	if (data) validateDraftFrontMatter(base, fm, context);
+	const prefix = base.type === "learn" ? "learn" : "glossary";
+	base.identity = typeof fm.id === "string" ? `${prefix}/${fm.id}` : null;
+
+	// The shown front matter values, parsed (escapes decoded), each at the line of its key.
+	base.strings = [];
+	for (const key of SHOWN_KEYS) {
+		const keyIndex = data && split.raw ? new RegExp(`^${key}:`, "m").exec(text)?.index : undefined;
+		const line = keyIndex === undefined ? null : lineOf(text, keyIndex);
+		for (const value of Array.isArray(fm[key]) ? fm[key] : [fm[key]]) {
+			if (typeof value === "string") base.strings.push({ text: value, line });
+		}
+	}
+
+	// The body, rendered as the website renders it and read as a browser shows it.
+	const body = split ? split.body : text;
+	const bodyLine = split?.bodyLine ?? 1;
+	base.body = body;
+	base.bodyLine = bodyLine;
+	base.html = await renderMarkdown(body);
+	const fragment = await parseFragment(base.html);
+	const model = readRendered(fragment, { body, bodyLine });
+	base.model = model;
+	base.attributeTokens = attributeTokens(fragment);
+	base.pageBase = pageBase(base.type, base.locale, typeof fm.id === "string" ? fm.id : null);
+	checkStructure(base, model, fm);
+
+	base.sections = model.sections.map((section) => ({
+		anchor: section.anchor,
+		line: section.heading?.line ?? bodyLine,
+		prose: model.prose.text.slice(section.proseStart, section.proseEnd),
+		all: model.all.text.slice(section.allStart, section.allEnd),
+		proseStart: section.proseStart,
+		links: model.links.filter((link) => link.section === model.sections.indexOf(section)).map((link) => link.href),
+	}));
+	base.anchors = model.headings.filter((heading) => heading.depth === 2 && heading.anchor !== null && ANCHOR.test(heading.anchor)).map((heading) => heading.anchor);
+	for (const [index, answer] of (Array.isArray(fm.answers) ? fm.answers : []).entries()) {
+		if (answer && typeof answer.anchor === "string" && !base.anchors.includes(answer.anchor)) {
+			add(null, "structure", `answers[${index}] points at #${answer.anchor}, which is not an H2 anchor of the body`);
+		}
+	}
+	base.claims = Array.isArray(fm.claims) ? fm.claims : [];
+	base.rules = Array.isArray(fm.rules) ? fm.rules : [];
+	base.revision = fm.revision;
+	base.translatedFrom = fm.translatedFrom;
+	base.answers = Array.isArray(fm.answers) ? fm.answers : [];
+	base.prose = [...base.strings.map((entry) => entry.text), model.prose.text].join("\n");
+
+	// id = directory name when the file sits in the website's content collection.
+	const parts = resolve(context.cwd, base.file).split(sep);
+	const collection = parts.lastIndexOf(prefix);
+	if (typeof fm.id === "string" && collection > 0 && parts[collection - 1] === "content" && parts.length === collection + 3) {
+		if (parts[collection + 1] !== fm.id) add(null, "front-matter", `id "${fm.id}" differs from its directory "${parts[collection + 1]}"`);
+	}
+	return base;
+}
+
+/** Every value token in an attribute value of the rendered body, decoded as the parser decodes it. */
+function attributeTokens(fragment) {
+	const tokens = [];
+	for (const element of fragment.querySelectorAll("*")) {
+		for (const attribute of element.attributes) for (const match of attribute.value.matchAll(VALUE_TOKEN)) tokens.push(match[1]);
+	}
+	return tokens;
+}
+
+/**
+ * Structure, on the rendered headings (shared contract §4.2): no H1 (Markdown, underlined or raw HTML, also inside a
+ * quote or a list), no heading inside a quote or a list, every H2 with an explicit anchor of a-z, 0-9 and -, unique,
+ * not qa-; the body opens with its lead paragraph; a reference link the renderer could not resolve.
+ */
+function checkStructure(base, model, fm) {
+	const add = (line, message) => base.add(line, "structure", message);
+	const seen = new Map();
+	for (const heading of model.headings) {
+		const name = `<h${heading.depth}>`;
+		if (heading.raw) {
+			add(heading.line, `the body has a raw HTML ${name}; write headings in Markdown (## Title {#anchor}), and the template prints the only H1`);
+			continue;
+		}
+		if (heading.inQuote) {
+			add(heading.line, "a heading inside a blockquote; headings are not quoted: write ## Title {#anchor} at the top level");
+			continue;
+		}
+		if (heading.inList) {
+			add(heading.line, `a heading (${name} "${heading.text}") inside a list item; write ## Title {#anchor} at the top level, outside lists`);
+			continue;
+		}
+		if (heading.depth === 1) {
+			if (heading.underline === "=") add(heading.line, `the body has an H1 ("${heading.text}" underlined with =); the template prints the title as the only H1`);
+			else add(heading.line, "the body has an H1; the template prints the title as the only H1");
+			continue;
+		}
+		if (heading.depth === 2 && heading.underline === "-") {
+			add(heading.line, `"${heading.text}" is a heading underlined with -; write ## Title {#anchor}`);
+			continue;
+		}
+		if (heading.depth !== 2) continue;
+		if (heading.anchor === null) {
+			add(heading.line, `H2 "${heading.text}" has no {#anchor}`);
+			continue;
+		}
+		const anchor = heading.anchor;
+		if (!ANCHOR.test(anchor)) add(heading.line, `anchor "${anchor}" may use only a-z, 0-9 and -`);
+		else if (anchor.startsWith("qa-")) add(heading.line, `anchor "${anchor}": the qa- prefix is reserved for market Q&A`);
+		if (seen.has(anchor)) add(heading.line, `anchor "${anchor}" is used twice (line ${seen.get(anchor)})`);
+		else seen.set(anchor, heading.line);
+	}
+	if (model.empty) add(base.bodyLine, "the body is empty");
+	else if (model.firstElement && /^h[1-6]$/.test(model.firstElement.localName)) {
+		const first = model.headings.find((heading) => heading.element === model.firstElement) ?? model.headings[0];
+		add(first?.line ?? base.bodyLine, "the body opens with a heading; it opens with the lead paragraph");
+	}
+	const prose = model.prose.text;
+	for (const match of prose.matchAll(UNRESOLVED_REFERENCE)) {
+		const label = normalizeLabel(match[2] === "" ? match[1] : match[2]);
+		add(model.prose.lineAt(match.index), `the reference link "${match[0]}" has no definition [${label}]: in the draft`);
+	}
+	void fm;
+}
+
+/** A reference label as CommonMark matches it: case-folded, inner whitespace collapsed. */
+export function normalizeLabel(label) {
+	return label.trim().replace(/\s+/g, " ").toLowerCase();
+}
+
+function validateDraftFrontMatter(base, fm, context) {
+	const add = (message) => base.add(null, "front-matter", message);
+	for (const key of Object.keys(fm)) if (!DRAFT_KEYS.includes(key)) add(`unknown field "${key}" (dates and risk are not front matter)`);
+	if (typeof fm.id !== "string" || !ANCHOR.test(fm.id)) add('"id" must be a slug of a-z, 0-9 and -');
+	for (const key of ["title", "description"]) if (typeof fm[key] !== "string" || fm[key].trim() === "") add(`"${key}" must be non-empty text`);
+	if (!Number.isInteger(fm.revision) || fm.revision < 1) add('"revision" must be an integer from 1');
+	const english = base.locale === "en";
+	if (english && fm.translatedFrom !== undefined) add('an English draft has no "translatedFrom"');
+	if (!english && base.locale && (!Number.isInteger(fm.translatedFrom) || fm.translatedFrom < 1)) {
+		add('a translation needs "translatedFrom": the English revision it was translated from');
+	}
+	const keyPoints = fm.keyPoints;
+	if (keyPoints === undefined) {
+		if (base.type === "learn") add('"keyPoints" must list 3 to 5 points');
+	} else if (!Array.isArray(keyPoints) || keyPoints.length < 3 || keyPoints.length > 5 || keyPoints.some((point) => typeof point !== "string" || point.trim() === "")) {
+		add('"keyPoints" must list 3 to 5 points');
+	}
+	if (!Array.isArray(fm.rules) || fm.rules.some((rule) => !PLAN_RULE_CODES.includes(rule)) || new Set(fm.rules).size !== fm.rules.length) {
+		add('"rules" must be a list of distinct plan rules R1 to R14');
+	}
+	validateClaims(base, fm.claims, add, context);
+	if (!Array.isArray(fm.answers)) add('"answers" must be a list (empty when the draft answers no demand group)');
+	else {
+		for (const [index, answer] of fm.answers.entries()) {
+			if (typeof answer?.group !== "string" || answer.group === "" || typeof answer.anchor !== "string" || !ANCHOR.test(answer.anchor)) {
+				add(`answers[${index}] needs "group" and an "anchor" of a-z, 0-9 and -`);
+			}
+		}
+	}
+	if (!Array.isArray(fm.related) || fm.related.some((key) => typeof key !== "string" || key === "")) add('"related" must be a list of page keys');
+	if (typeof fm.nativeReviewed !== "boolean") add('"nativeReviewed" must be true or false');
+}
+
+function validateClaims(base, claims, add, context) {
+	if (!Array.isArray(claims) || claims.some((claim) => typeof claim !== "string" || claim === "")) {
+		add('"claims" must be a list of feature-claim ids (empty when the draft cites none)');
+		return;
+	}
+	for (const claim of claims) {
+		if (!context.claimIds.has(claim)) base.add(null, "R14", `claim "${claim}" is not in src/config/feature-claims.ts`);
+	}
+}
+
+/**
+ * The string literals of a JSON text that are values (not keys), decoded, each with its file line and the key it is
+ * the value of (for a list, the list's key). Duplicate keys all count, so a value JSON.parse would drop is read too.
+ */
+export function jsonStringValues(text) {
+	const values = [];
+	let key = null;
+	for (const match of text.matchAll(/"(?:[^"\\\n]|\\.)*"/g)) {
+		let decoded;
+		try {
+			decoded = JSON.parse(match[0]);
+		} catch {
+			continue;
+		}
+		if (/^\s*:/.test(text.slice(match.index + match[0].length))) {
+			key = decoded;
+			continue;
+		}
+		values.push({ key, text: decoded, line: lineOf(text, match.index) });
+	}
+	return values;
+}
+
+const QA_KEYS = ["market", "locale", "revision", "translatedFrom", "rules", "claims", "items"];
+const QA_ITEM_KEYS = ["group", "anchor", "q", "a"];
+
+function parseQa(base, fromName, context) {
+	const { text, add } = base;
+	let data = null;
+	try {
+		data = JSON.parse(text);
+	} catch (error) {
+		add(null, "format", `not valid JSON: ${error.message}`);
+	}
+	if (data !== null && (typeof data !== "object" || Array.isArray(data))) {
+		add(1, "format", "a Q&A file is one JSON object");
+		data = null;
+	}
+	const qa = data ?? {};
+	settleLocale(base, qa.locale, fromName);
+	base.identity = typeof qa.market === "string" ? `market-qa/${qa.market}` : null;
+	base.claims = Array.isArray(qa.claims) ? qa.claims : [];
+	base.rules = Array.isArray(qa.rules) ? qa.rules : [];
+	base.revision = qa.revision;
+	base.translatedFrom = qa.translatedFrom;
+	base.items = [];
+	base.pageBase = pageBase("market-qa", base.locale, null);
+	// What the page shows: the parsed questions and answers, printed as text (work package D's MarketQa.astro).
+	const literals = data ? jsonStringValues(text) : [];
+	base.strings = literals.filter((entry) => entry.key === "q" || entry.key === "a");
+	if (data) {
+		const fm = (message) => add(null, "front-matter", message);
+		for (const key of Object.keys(qa)) if (!QA_KEYS.includes(key)) fm(`unknown field "${key}"`);
+		if (typeof qa.market !== "string" || qa.market === "") fm('"market" must be the contract code');
+		else if (!context.snapshot.coins.has(qa.market)) add(null, "contracts", `market "${qa.market}" is not in the market snapshot`);
+		if (!Number.isInteger(qa.revision) || qa.revision < 1) fm('"revision" must be an integer from 1');
+		if (base.locale === "en" && qa.translatedFrom !== undefined) fm('an English Q&A file has no "translatedFrom"');
+		if (base.locale && base.locale !== "en" && (!Number.isInteger(qa.translatedFrom) || qa.translatedFrom < 1)) {
+			fm('a translation needs "translatedFrom": the English revision it was translated from');
+		}
+		if (!Array.isArray(qa.rules) || qa.rules.some((rule) => !PLAN_RULE_CODES.includes(rule))) fm('"rules" must be a list of plan rules R1 to R14');
+		validateClaims(base, qa.claims, fm, context);
+		if (!Array.isArray(qa.items) || qa.items.length === 0) fm('"items" must be a non-empty list');
+		const anchors = new Set();
+		const anchorLines = literals.filter((entry) => entry.key === "anchor");
+		const answerLines = literals.filter((entry) => entry.key === "a");
+		const questionLines = literals.filter((entry) => entry.key === "q");
+		const items = Array.isArray(qa.items) ? qa.items : [];
+		const aligned = answerLines.length === items.length && anchorLines.length === items.length && questionLines.length === items.length;
+		for (const [index, item] of items.entries()) {
+			if (typeof item !== "object" || item === null) {
+				fm(`items[${index}] is not an object`);
+				continue;
+			}
+			const line = aligned ? anchorLines[index].line : null;
+			for (const key of Object.keys(item)) if (!QA_ITEM_KEYS.includes(key)) fm(`items[${index}]: unknown field "${key}"`);
+			for (const key of QA_ITEM_KEYS) if (typeof item[key] !== "string" || item[key].trim() === "") fm(`items[${index}]: "${key}" must be non-empty text`);
+			if (typeof item.anchor === "string") {
+				if (!/^qa-[a-z0-9-]+$/.test(item.anchor)) add(line, "structure", `anchor "${item.anchor}" must start with qa- and use only a-z, 0-9 and -`);
+				if (anchors.has(item.anchor)) add(line, "structure", `anchor "${item.anchor}" is used twice`);
+				anchors.add(item.anchor);
+			}
+			base.items.push({ ...item, line, questionLine: aligned ? questionLines[index].line : line, answerLine: aligned ? answerLines[index].line : line });
+		}
+	}
+	base.prose = base.items.flatMap((item) => [item.q, item.a].filter((part) => typeof part === "string")).join("\n");
+	base.answers = [];
+	return base;
+}
+
+function parseUi(base, fromName) {
+	const { text, add } = base;
+	base.locale = fromName;
+	if (!fromName) add(null, "format", "an interface dictionary is named after a locale file: <namespace>/<file>.json");
+	let data = null;
+	try {
+		data = JSON.parse(text);
+	} catch (error) {
+		add(null, "format", `not valid JSON: ${error.message}`);
+	}
+	const values = [];
+	base.strings = [];
+	if (data !== null) {
+		if (typeof data !== "object" || Array.isArray(data)) add(1, "format", "a dictionary is a flat JSON object");
+		else {
+			for (const [key, value] of Object.entries(data)) {
+				if (typeof value !== "string" || value.trim() === "") add(lineOf(text, text.indexOf(JSON.stringify(key))), "format", `"${key}" is not non-empty text`);
+				else values.push(value);
+			}
+			base.strings = jsonStringValues(text);
+		}
+	}
+	base.prose = values.join("\n");
+	base.claims = [];
+	base.rules = [];
+	base.answers = [];
+	return base;
+}
+
+// ---------------------------------------------------------------------------------------------------------------
+// Checks
+
+/**
+ * The texts a reader sees, each with a function from an index in it to a file line: a draft's rendered prose (shown,
+ * not code) and its shown front matter values; a Q&A file's questions and answers; a dictionary's values.
+ */
+function shownViews(file) {
+	const strings = file.strings.map(({ text, line }) => ({ text, line: () => line }));
+	if (!file.model) return strings;
+	return [{ text: file.model.prose.text, line: (index) => file.model.prose.lineAt(index) }, ...strings];
+}
+
+/** Curly quotes read as straight ones for the wording rules (smart punctuation turns ' into ’); one for one. */
+const wordingText = (text) => text.replace(/[‘’‚‛]/g, "'").replace(/[“”„‟]/g, '"');
+
+function checkOne(file, context) {
+	const { ruleSet } = context;
+	const problems = [...file.problems];
+	const seen = new Set(problems.map((problem) => `${problem.line}|${problem.rule}|${problem.message}`));
+	const add = (line, rule, message) => {
+		const key = `${line}|${rule}|${message}`;
+		if (seen.has(key)) return;
+		seen.add(key);
+		problems.push({ line, rule, message });
+	};
+	const views = shownViews(file);
+
+	// Wording rules: the existing English rules on every file in every language, then the locale's own list.
+	const list = file.locale && file.locale !== "en" ? ruleSet.localeLists.get(file.locale) : null;
+	for (const view of views) {
+		const text = wordingText(view.text);
+		const at = (match) => view.line(match.index);
+		for (const { pattern, reason } of ruleSet.forbiddenClaims) {
+			for (const match of allMatches(pattern, text)) add(at(match), "withdrawn", `"${match[0]}": ${reason}`);
+		}
+		for (const { rule, pattern, reason } of ruleSet.planRules) {
+			for (const match of allMatches(pattern, text)) add(at(match), rule, `"${match[0]}": ${reason}`);
+		}
+		for (const match of allMatches(ruleSet.latency, text)) add(at(match), "latency", `"${match[0]}": no latency claims`);
+		for (const sentence of hip3CrossMarginSentences(text)) {
+			add(view.line(text.indexOf(sentence)), "R5", `"${sentence.trim().slice(0, 120)}": ${ruleSet.hip3.reason}`);
+		}
+		for (const match of allMatches(ruleSet.brandPattern, text)) {
+			add(at(match), "R11", `"${match[0]}": write the brand and domains as value tokens or {BRAND_NAME}, never as literals`);
+		}
+		for (const entry of list?.entries ?? []) {
+			for (const match of allMatches(entry.regex, text)) add(at(match), entry.rule, `"${match[0]}" (${entry.id}): ${entry.why}`);
+		}
+	}
+
+	// Value tokens: well formed, closed and registered, wherever the rendered page has them (work package C replaces
+	// them in all of the rendered HTML, code and hidden elements too).
+	const tokens = [];
+	const tokenViews = file.model
+		? [{ text: file.model.all.text, line: (index) => file.model.all.lineAt(index) }, ...file.strings.map(({ text, line }) => ({ text, line: () => line }))]
+		: views;
+	for (const view of tokenViews) {
+		for (const match of allMatches(ANY_DOUBLE_BRACE, view.text)) {
+			const token = EXACT_VALUE_TOKEN.exec(match[0]);
+			if (!token) add(view.line(match.index), "values", `"${match[0]}" is a malformed token: write {{value:<id>}}, no spaces, an id of a-z, 0-9, . and -`);
+			else {
+				tokens.push(token[1]);
+				if (!context.valueIds.has(token[1])) add(view.line(match.index), "values", `{{value:${token[1]}}} is not in src/lib/values/registry.ts`);
+			}
+		}
+		const rest = view.text.replace(ANY_DOUBLE_BRACE, (match) => " ".repeat(match.length));
+		for (const match of rest.matchAll(/\{\{|\}\}/g)) {
+			const shown = view.text.slice(match.index, match.index + 40).split("\n")[0];
+			add(view.line(match.index), "values", `"${shown}": an unclosed or stray ${match[0]}; write {{value:<id>}}`);
+		}
+	}
+	if (file.model) {
+		// As work package C's build checks it (markdown.ts, checkRenderedHtml): the tokens of the rendered body are the
+		// tokens written in plain text in the source. A token written with character references or backslash
+		// escapes appears only once rendered; one in a comment or a link address disappears.
+		const source = [...file.body.matchAll(VALUE_TOKEN)].map((match) => match[1]);
+		const rendered = [...[...file.model.all.text.matchAll(VALUE_TOKEN)].map((match) => match[1]), ...file.attributeTokens];
+		const { missing, extra } = multisetDiff(source, rendered);
+		if (missing.length > 0 || extra.length > 0) {
+			add(
+				null,
+				"values",
+				`value tokens of the rendered body differ from the source's (only rendered: [${extra.join(", ")}], only in the source: [${missing.join(", ")}]); write tokens as {{value:<id>}} in plain text, not in comments, link addresses, escapes or character references`,
+			);
+		}
+	}
+
+	// Contract codes must be in the snapshot, read as shown (`xyz:**Q**` shows "xyz:Q").
+	for (const view of views) {
+		for (const match of allMatches(CONTRACT_CODE, view.text)) {
+			if (!context.snapshot.coins.has(match[0])) add(view.line(match.index), "contracts", `${match[0]} is not in the market snapshot`);
+		}
+	}
+
+	// Hard-coded numbers.
+	const facts = factsFor(file, context);
+	for (const problem of facts.problems) add(null, "facts", problem);
+	if (file.type === "learn" || file.type === "glossary") checkDraftNumbers(file, context, facts.allowed, add);
+	if (file.type === "market-qa") checkQaNumbers(file, add);
+
+	// Writing system and residual English, on the text a reader sees.
+	if (file.locale && isLocaleCode(file.locale)) {
+		const prose = cleanProse(file.prose ?? "");
+		for (const message of scriptProblems(file.locale, prose, ruleSet.thresholds)) add(null, "script", message);
+		const residual = residualEnglishProblem(file.locale, withoutLatinNames(withoutExemptTerms(prose, context), ruleSet.exemptTerms), ruleSet.thresholds, ruleSet.englishFunctionWords, ruleSet.nativeFunctionWords);
+		if (residual) add(null, "residual-english", residual);
+	}
+
+	// Feature words need claims (R14), read in the text a reader sees.
+	if (file.type !== "ui" && file.claims.length === 0) {
+		for (const term of ruleSet.featureTerms) {
+			if (term.locales && !term.locales.includes(file.locale)) continue;
+			for (const view of views) {
+				const match = new RegExp(term.regex.source, term.regex.flags).exec(wordingText(view.text));
+				if (!match) continue;
+				add(view.line(match.index), "R14", `"${match[0]}" names a product feature (${term.id}); cite its feature claim in "claims"`);
+				break;
+			}
+		}
+	}
+
+	// Translation against the English draft.
+	if (context.english) compareWithEnglish(file, context.english, context.englishProblems ?? [], context, add);
+
+	const riskyRules = file.rules.some((rule) => ruleSet.highRiskRules.includes(rule));
+	const riskyTokens = tokens.some((id) => ruleSet.riskValuePrefixes.some((prefix) => id.startsWith(prefix)));
+	// A draft whose front matter cannot be read is treated as high-risk: its rules are unknown.
+	const unreadable = (file.type === "learn" || file.type === "glossary") && !file.parsedFrontMatter;
+	const risk = file.type !== "ui" && (riskyRules || riskyTokens || facts.critical || unreadable) ? "high" : "normal";
+
+	problems.sort((a, b) => (a.line ?? 0) - (b.line ?? 0));
+	return { file: file.file, locale: file.locale, type: file.type, risk, riskBasis: facts.basis, problems };
+}
+
+function allMatches(pattern, text) {
+	const flags = pattern.flags.includes("g") ? pattern.flags : `${pattern.flags}g`;
+	return [...text.matchAll(new RegExp(pattern.source, flags))];
+}
+
+/** Prose for the script checks: no tokens, placeholders, anchors, URLs or contract codes. */
+export function cleanProse(text) {
+	return text
+		.replace(ANY_DOUBLE_BRACE, " ")
+		.replace(/\{[A-Za-z][A-Za-z0-9_]*\}/g, " ")
+		.replace(/\{#[^}]*\}/g, " ")
+		.replace(/\bhttps?:\/\/\S+/g, " ")
+		.replace(CONTRACT_CODE, " ");
+}
+
+function withoutExemptTerms(prose, context) {
+	const pattern = (names, flags) => {
+		const escaped = names
+			.filter(Boolean)
+			.sort((a, b) => b.length - a.length)
+			.map((name) => name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"));
+		return new RegExp(`(?<![\\p{L}\\p{N}])(?:${escaped.join("|")})(?![\\p{L}\\p{N}])`, flags);
+	};
+	// Snapshot coins and deployer names match case-sensitively: a coin called "ME" must not remove the word "me".
+	return prose
+		.replace(pattern(context.ruleSet.exemptTerms, "giu"), " ")
+		.replace(pattern([...context.snapshot.coins, ...context.snapshot.names], "gu"), " ");
+}
+
+// ---------------------------------------------------------------------------------------------------------------
+// The fact table: risk, anchors and the worked examples' numbers
+
+/**
+ * What the fact table says about `file`: its risk basis, whether it has a critical fact, its problems, and the
+ * numbers each section may write by hand (a worked example registered as a critical fact and anchored to the
+ * section: its `numbers`, shared contract §4.4, or the numbers of a full fact table's `condition` and `value`).
+ *
+ * A translation the contract lets stay online while it is stale (§4.4: `translatedFrom` below the English revision,
+ * but not below `criticalChangedInRevision`, so no critical fact changed since it was translated) is not failed
+ * because the English draft has since renamed or dropped a section a fact anchors (review round 2, important 1): the
+ * anchors of a stale translation are not compared (§4.2). Such a fact's numbers are allowed in the translation's
+ * sections that no longer exist in the current English draft (with --against), or, without it, in the sections the
+ * table does not name: where the renamed section of the translation can be. See the README for this reading.
+ */
+function factsFor(file, context) {
+	const table = context.factTable;
+	const result = { basis: table ? "facts" : "no-facts", critical: false, problems: [], allowed: new Map() };
+	if (!table) return result;
+	if (table.key !== file.identity) result.problems.push(`the fact table is for "${table.key}", not "${file.identity}"`);
+	result.critical = table.facts.some((fact) => fact.critical);
+	const anchors = file.anchors ?? null;
+	const currentRevision = Number.isInteger(context.english?.revision) ? context.english.revision : table.revision;
+	const stale = file.locale !== "en" && Number.isInteger(file.translatedFrom) && Number.isInteger(currentRevision) && file.translatedFrom < currentRevision;
+	const allowedStale = stale && Number.isInteger(table.criticalChangedInRevision) && file.translatedFrom >= table.criticalChangedInRevision;
+	const named = new Set(table.facts.flatMap((fact) => fact.anchors ?? []));
+	const englishAnchors = context.english?.anchors ? new Set(context.english.anchors) : null;
+	const orphans = anchors ? anchors.filter((anchor) => (englishAnchors ? !englishAnchors.has(anchor) : !named.has(anchor))) : [];
+	for (const fact of table.facts) {
+		const missing = anchors ? (fact.anchors ?? []).filter((anchor) => !anchors.includes(anchor)) : [];
+		if (!allowedStale) {
+			for (const anchor of missing) result.problems.push(`fact ${fact.id ?? "?"} anchors #${anchor}, which is not an H2 anchor of the draft`);
+		}
+		if (!fact.critical) continue;
+		const numbers = [...(fact.numbers ?? [])];
+		if (typeof fact.condition === "string" && fact.condition.trim() !== "") numbers.push(...numbersOf(`${fact.condition}\n${fact.value ?? ""}`, "en"));
+		const where = [...(fact.anchors ?? []).filter((anchor) => !missing.includes(anchor))];
+		if (allowedStale && missing.length > 0) where.push(...orphans);
+		for (const anchor of where) {
+			if (!result.allowed.has(anchor)) result.allowed.set(anchor, new Set());
+			for (const number of numbers) result.allowed.get(anchor).add(number);
+		}
+	}
+	return result;
+}
+
+// ---------------------------------------------------------------------------------------------------------------
+// Numbers
+
+const FORMAT_CHAR = /^\p{Cf}$/u;
+const blankOut = (match) => " ".repeat(match.length);
+
+/**
+ * The text the number rules read, from a text a reader sees: NFKC, Arabic-Indic and Devanagari digits as ASCII,
+ * invisible format characters dropped, and value tokens, anchors, URLs, contract codes and digit-bearing names
+ * (`HIP-3`) blanked, character for character; `map[i]` is the index in the input of the i-th character.
+ */
+function numberView(text) {
+	let out = "";
+	const map = [];
+	for (let index = 0; index < text.length; ) {
+		const char = String.fromCodePoint(text.codePointAt(index));
+		const normal = FORMAT_CHAR.test(char) ? "" : asciiDigits(char.normalize("NFKC"));
+		for (let k = 0; k < normal.length; k += 1) {
+			out += normal[k];
+			map.push(index);
+		}
+		index += char.length;
+	}
+	const blanked = out
+		.replace(ANY_DOUBLE_BRACE, blankOut)
+		.replace(/\{#[^}]*\}/g, blankOut)
+		.replace(/\bhttps?:\/\/\S+/g, blankOut)
+		.replace(new RegExp(CONTRACT_CODE_PATTERN.source, "gu"), blankOut)
+		.replace(/\bHIP-\d+\b/gi, blankOut);
+	return { text: blanked, map };
+}
+
+/**
+ * Every hard-coded rate, amount, duration, size and date of a text, minus the benign wordings of the locale and the
+ * numbers `permitted` in this place; `report(index, kind, written)` gets the index in `text`.
+ */
+function scanNumbers(text, locale, permitted, ruleSet, report) {
+	const view = numberView(text);
+	const benignLists = new Map(Object.entries(ruleSet.benignNumbers).map(([code, entries]) => [code, entries]));
+	const benign = benignRanges(view.text, locale, benignLists);
+	for (const { name, pattern } of ruleSet.hardCodedNumbers) {
+		for (const match of allMatches(pattern, view.text)) {
+			const start = match.index;
+			const end = start + match[0].length;
+			if (benign.some(([from, to]) => from <= start && end <= to)) continue;
+			const numbers = (match[0].match(new RegExp(NUMBER_PATTERN.source, "gu")) ?? []).map((number) => decimalOf(number, locale));
+			if (numbers.length > 0 && numbers.every((number) => permitted.has(number))) continue;
+			report(view.map[start] ?? 0, name, match[0].trim());
+		}
+	}
+}
+
+function checkDraftNumbers(file, context, allowed, add) {
+	const locale = file.locale ?? "en";
+	const message = (name, written, where) =>
+		`hard-coded ${name} "${written}" ${where}: use a {{value:…}} token; only the numbers of a worked example registered as a critical fact anchored to this section may be written`;
+	for (const { text, line } of file.strings) {
+		scanNumbers(text, locale, new Set(), context.ruleSet, (index, name, written) => add(line, "numbers", message(name, written, "in the front matter")));
+	}
+	for (const section of file.sections ?? []) {
+		const where = section.anchor ? `in #${section.anchor}` : "in the lead";
+		const permitted = (section.anchor && allowed.get(section.anchor)) || new Set();
+		scanNumbers(section.prose, locale, permitted, context.ruleSet, (index, name, written) =>
+			add(file.model.prose.lineAt(section.proseStart + index), "numbers", message(name, written, where)),
+		);
+	}
+}
+
+function checkQaNumbers(file, add) {
+	for (const item of file.items ?? []) {
+		if (typeof item.a !== "string") continue;
+		const digits = numberView(item.a).text.match(/\d+/gu);
+		if (digits) add(item.answerLine ?? null, "numbers", `the answer of ${item.anchor} writes the number ${digits.join(", ")}; Q&A answers use value tokens or point at the page's data blocks`);
+	}
+}
+
+// ---------------------------------------------------------------------------------------------------------------
+// Translations
+
+/** An href as the browser reads it (URL standard): C0 controls and spaces trimmed, tabs and line breaks removed. */
+export const browserHref = (href) => (href ?? "").replace(/^[\u0000- ]+|[\u0000- ]+$/g, "").replace(/[\t\n\r]/g, "");
+
+/**
+ * A link as the browser resolves it on the page (`base`): a link inside the site as path, query and fragment, with
+ * the page's own language directory removed except before a legal page (those exist in English only, so `/ja/risk/`
+ * stays and differs from `/risk/`); a link off the site as its full URL; an address the browser cannot parse as written.
+ */
+export function normalizeLink(href, locale, base, legalPaths = LEGAL_PATHS) {
+	const clean = browserHref(href);
+	let url;
+	try {
+		url = new URL(clean, base);
+	} catch {
+		return clean;
+	}
+	if (url.origin !== SITE_ORIGIN) return url.href;
+	const target = `${url.pathname}${url.search}${url.hash}`;
+	const segment = locale && isLocaleCode(locale) ? getLocale(locale).segment : null;
+	if (!segment || !url.pathname.startsWith(`/${segment}/`)) return target;
+	const rest = target.slice(segment.length + 1);
+	return legalPaths.includes(url.pathname.slice(segment.length + 1)) ? target : rest;
+}
+
+/** The links written in a plain-text string (a Q&A question or answer): URLs and site paths. */
+function plainTextLinks(text) {
+	const links = [];
+	for (const match of text.matchAll(/(?:https?:\/\/|mailto:)[^\s<>()[\]"'`]+[^\s<>()[\]"'`.,;:!?]|(?<![\p{L}\p{N}:/.])\/(?:[A-Za-z0-9._~%-]+\/)*(?:[A-Za-z0-9._~%-]+\/?)?(?:[?#][^\s()[\]"'`]*[^\s()[\]"'`.,;:!?])?/gu)) {
+		if (match[0] !== "/") links.push(match[0]);
+	}
+	return links;
+}
+
+function tokensOf(text) {
+	return [...text.matchAll(VALUE_TOKEN)].map((match) => match[1]);
+}
+
+function multisetDiff(expected, actual) {
+	const counts = new Map();
+	for (const item of expected) counts.set(item, (counts.get(item) ?? 0) + 1);
+	for (const item of actual) counts.set(item, (counts.get(item) ?? 0) - 1);
+	const missing = [];
+	const extra = [];
+	for (const [item, count] of counts) {
+		for (let i = 0; i < count; i += 1) missing.push(item);
+		for (let i = 0; i < -count; i += 1) extra.push(item);
+	}
+	return { missing, extra };
+}
+
+function reportDiff(add, line, what, where, { missing, extra }) {
+	if (missing.length > 0) add(line, "translation", `${where}: missing ${what} ${missing.map((item) => JSON.stringify(item)).join(", ")} of the English draft`);
+	if (extra.length > 0) add(line, "translation", `${where}: ${what} ${extra.map((item) => JSON.stringify(item)).join(", ")} not in the English draft`);
+}
+
+function compareWithEnglish(file, english, englishProblems, context, add) {
+	// The English draft's own problems, every rule, reported on the translation and marked as the English draft's.
+	for (const problem of englishProblems) {
+		add(null, "translation", `the English draft ${english.file} has a problem of its own (${problem.rule}${problem.line ? `, line ${problem.line}` : ""}): ${problem.message}`);
+	}
+	if (!Number.isInteger(english.revision) || !Number.isInteger(file.translatedFrom)) return;
+	if (file.translatedFrom > english.revision) {
+		add(null, "translation", `translatedFrom is ${file.translatedFrom} but the English draft is only revision ${english.revision}`);
+		return;
+	}
+	// Shared contract §4.2: while a translation is stale (the English draft has a newer revision), its anchors and
+	// tokens are not compared. Its own checks (wording, writing system, structure, numbers) still ran in checkOne.
+	if (file.translatedFrom < english.revision) return;
+
+	const locale = file.locale;
+	const numbers = (text, of) => numbersOf(numberView(text).text, of);
+	reportDiff(add, null, "rules", "front matter", multisetDiff(english.rules, file.rules));
+	reportDiff(add, null, "claims", "front matter", multisetDiff(english.claims, file.claims));
+	if (file.type === "market-qa") {
+		const englishAnchors = english.items.map((item) => `${item.anchor} ${item.group}`);
+		const anchors = file.items.map((item) => `${item.anchor} ${item.group}`);
+		if (englishAnchors.join("\n") !== anchors.join("\n")) {
+			add(null, "translation", `items differ from the English Q&A: expected ${englishAnchors.join(", ")}; found ${anchors.join(", ")}`);
+		}
+		const links = (text, of, base) => plainTextLinks(text).map((link) => normalizeLink(link, of, base, context.ruleSet.legalPaths));
+		for (const item of file.items) {
+			const source = english.items.find((candidate) => candidate.anchor === item.anchor);
+			if (!source) continue;
+			reportDiff(add, item.answerLine, "value tokens", item.anchor, multisetDiff(tokensOf(`${source.q}\n${source.a}`), tokensOf(`${item.q}\n${item.a}`)));
+			// The question and the answer each keep their numbers and links (review round 2, item 3).
+			for (const [key, line, part] of [["q", item.questionLine, "question"], ["a", item.answerLine, "answer"]]) {
+				const en = typeof source[key] === "string" ? source[key] : "";
+				const tr = typeof item[key] === "string" ? item[key] : "";
+				reportDiff(add, line, "numbers", `${item.anchor} ${part}`, multisetDiff(numbers(en, "en"), numbers(tr, locale)));
+				reportDiff(add, line, "links", `${item.anchor} ${part}`, multisetDiff(links(en, "en", english.pageBase), links(tr, locale, file.pageBase)));
+			}
+		}
+		return;
+	}
+	const englishAnchors = english.sections.map((section) => section.anchor);
+	const anchors = file.sections.map((section) => section.anchor);
+	if (englishAnchors.join("\n") !== anchors.join("\n")) {
+		const expected = englishAnchors.slice(1).map((anchor) => `#${anchor}`).join(", ");
+		const found = anchors.slice(1).map((anchor) => `#${anchor}`).join(", ");
+		add(null, "translation", `sections differ from the English draft (count, order or anchors): expected ${expected}; found ${found}`);
+	}
+	const answer = (entries) => entries.map((entry) => `${entry?.group} #${entry?.anchor}`);
+	reportDiff(add, null, "answers", "front matter", multisetDiff(answer(english.answers), answer(file.answers)));
+	const fmText = (draft) => draft.strings.map((entry) => entry.text).join("\n");
+	const links = (hrefs, of, base) => hrefs.map((href) => normalizeLink(href, of, base, context.ruleSet.legalPaths));
+	const pairs = [{ where: "front matter", line: null, en: { all: fmText(english), prose: fmText(english), links: [] }, tr: { all: fmText(file), prose: fmText(file), links: [] } }];
+	for (const section of file.sections) {
+		const source = english.sections.find((candidate) => candidate.anchor === section.anchor);
+		if (!source) continue;
+		pairs.push({ where: section.anchor ? `#${section.anchor}` : "the lead", line: section.line, en: source, tr: section });
+	}
+	for (const { where, line, en, tr } of pairs) {
+		reportDiff(add, line, "value tokens", where, multisetDiff(tokensOf(en.all), tokensOf(tr.all)));
+		reportDiff(add, line, "numbers", where, multisetDiff(numbers(en.prose, "en"), numbers(tr.prose, locale)));
+		reportDiff(add, line, "links", where, multisetDiff(links(en.links, "en", english.pageBase), links(tr.links, locale, file.pageBase)));
+	}
+}
+
+export { EXPLICIT_ANCHOR };

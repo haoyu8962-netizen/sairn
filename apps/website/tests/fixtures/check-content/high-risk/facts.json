@@ -1,0 +1,23 @@
+{
+	"key": "learn/fixture-how-fees-are-charged",
+	"revision": 1,
+	"criticalChangedInRevision": 1,
+	"facts": [
+		{
+			"id": "F1",
+			"critical": true,
+			"checkedOn": "2026-11-29",
+			"validUntil": "2027-02-27",
+			"anchors": ["how-fees-are-charged"],
+			"dependsOn": []
+		},
+		{
+			"id": "F2",
+			"critical": false,
+			"checkedOn": "2026-11-29",
+			"validUntil": "2027-02-27",
+			"anchors": ["where-the-rates-come-from"],
+			"dependsOn": []
+		}
+	]
+}

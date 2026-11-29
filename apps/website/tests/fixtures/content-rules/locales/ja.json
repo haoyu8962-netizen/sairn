@@ -1,0 +1,24 @@
+{
+	"locale": "ja",
+	"source": "Test fixture written by work package F to exercise the loader and the checker; not the real Japanese list.",
+	"entries": [
+		{
+			"id": "ja.fixture.max-leverage",
+			"rule": "R5",
+			"pattern": "最大レバレッジ|\\d+\\s*倍の?レバレッジ",
+			"flags": "u",
+			"positive": ["最大レバレッジで取引できます。", "50倍のレバレッジをかけられます。"],
+			"negative": ["レバレッジの上限は市場ごとに異なります。"],
+			"why": "leverage limits are per market and change"
+		},
+		{
+			"id": "ja.fixture.market-cap",
+			"rule": "R3",
+			"pattern": "時価総額",
+			"flags": "u",
+			"positive": ["この会社の時価総額は大きい。"],
+			"negative": ["価格から推定した評価額です。"],
+			"why": "a figure derived from the price is an implied valuation"
+		}
+	]
+}
