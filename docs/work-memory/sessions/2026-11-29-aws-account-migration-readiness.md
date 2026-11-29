@@ -74,6 +74,12 @@ GitHub 设置不受影响（CI 不部署，不读 AWS 凭据）；域名不变�
 2. 批准后申请 ACM 证书（us-east-1，`app.sairn.ai` + `testnet.sairn.ai`，DNS 验证），证书 ID `e4af8a6d-9989-4179-9c02-c830118038f9`。运营方在终端里又执行了一次同样的申请，ACM 返回同一个 ARN，账号里仍只有一张证书。
 3. 批准后在 Chrome 里往 Cloudflare `sairn.ai` 区域加两条验证 CNAME（仅 DNS）：`_5dd4f40fae9a42367f53d084c19e170d.app`、`_60619e65a4b282acd62bb8415774d356.testnet`。DoH 查得到；证书 21:47 变为 `ISSUED`。`app`、`testnet` 的现有解析未动，线上仍是旧账号的 p42。
 4. 发现本机已有 `~/我的项目/sairn-release-p43`（构建自 `871a9911`，`cloudfront-2026-11-29-p43`，2026-11-28 构建；目录的 Git 元数据已失效），不是本任务建的，未使用、未发布。
+5. 运营方批准第二步后（全部在 `ap-northeast-1`，profile `sairn-bootstrap`）：
+   - S3 桶 `sairn-terminal-2026`：四项公开访问封锁全开、版本控制 `Enabled`、`BucketOwnerEnforced`、默认 `AES256`。桶策略（给 CloudFront OAC）要引用分发，留到第三步。
+   - 执行角色 `gatu-terminal-api-role`（信任 `lambda.amazonaws.com`，只挂 `AWSLambdaBasicExecutionRole`）。
+   - `gatu-terminal-api`：上传 p42 发布工作树的 `dist-lambda/index.zip`（`check-lambda` 通过），`CodeSha256` 与旧账号线上同名函数逐字相同；配置照旧账号：`nodejs22.x`、arm64、512 MB、30 s、`index.handler`，环境变量只有 `SAIRN_TRUST_VIEWER_ADDRESS=true`（旧函数的变量名只有它与 `IPDATA_API_KEY`，`SAIRN_PUBLIC_ORIGIN` 未设）。函数 URL `AuthType=AWS_IAM`，不签名的请求返回 403。`IPDATA_API_KEY` 留给运营方在控制台填写。
+   - `gatu-terminal-api-csp-report`：用 p42 的 `csp-report.mjs` 打 zip（`CodeSha256` 与旧账号线上不同，旧函数的包没有取回比较），128 MB、3 s，函数 URL `AuthType=NONE` 加两条公开调用语句。`POST`（csp-report）返回 204，`GET` 返回 405，与手册一致。没有设预留并发（旧账号同样没设）。
+   - 尚未建：保温角色与 EventBridge Scheduler、Lambda OAC 与给分发的资源策略（都要等分发）。新的报告接收器 URL 要在发布前写进 `edge-config.json` 的 `cspReportUri` 并重新渲染函数（进 `main` 的 PR）。
 
 ## 验证与限制
 
