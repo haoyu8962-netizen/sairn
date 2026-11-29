@@ -174,6 +174,49 @@ describe("client error report endpoint", () => {
 		expect(options.write).toHaveBeenCalledTimes(3);
 	});
 
+	it("counts every address of one IPv6 /64 against the same client budget", async () => {
+		const options = {
+			now: () => 1000,
+			rateLimiter: createErrorReportRateLimiter(1_000, 60_000),
+			clientRateLimiter: createFixedWindowIpLimiter({ limit: 2, windowMs: 60_000, maxEntries: 100 }),
+			resolveClientIp: (request: Request) => request.headers.get("x-test-ip") ?? undefined,
+			write: vi.fn(),
+		};
+		const body = JSON.stringify(VALID_REPORT);
+		const send = (ip: string) =>
+			handleClientErrorReport(createReportRequest(body, undefined, { "x-test-ip": ip }), options);
+
+		const first = await send("2001:db8:1:2::1");
+		const second = await send("2001:db8:1:2::2");
+		const third = await send("2001:db8:1:2::3");
+		const otherNetwork = await send("2001:db8:1:3::1");
+
+		expect([first.status, second.status, third.status]).toEqual([202, 202, 429]);
+		expect(third.headers.get("retry-after")).toBe("60");
+		expect(otherNetwork.status).toBe(202);
+		expect(options.write).toHaveBeenCalledTimes(3);
+	});
+
+	it("keys an IPv4-mapped IPv6 address as its IPv4 address and keeps IPv4 clients apart", async () => {
+		const options = {
+			now: () => 1000,
+			rateLimiter: createErrorReportRateLimiter(1_000, 60_000),
+			clientRateLimiter: createFixedWindowIpLimiter({ limit: 1, windowMs: 60_000, maxEntries: 100 }),
+			resolveClientIp: (request: Request) => request.headers.get("x-test-ip") ?? undefined,
+			write: vi.fn(),
+		};
+		const body = JSON.stringify(VALID_REPORT);
+		const send = (ip: string) =>
+			handleClientErrorReport(createReportRequest(body, undefined, { "x-test-ip": ip }), options);
+
+		const ipv4 = await send("198.51.100.7");
+		const mapped = await send("::ffff:198.51.100.7");
+		const neighbour = await send("198.51.100.8");
+
+		expect([ipv4.status, mapped.status, neighbour.status]).toEqual([202, 429, 202]);
+		expect(options.write).toHaveBeenCalledTimes(2);
+	});
+
 	it("applies a fixed-window server rate limit on top of the per-client budget", async () => {
 		const limiter = createErrorReportRateLimiter(1, 60_000);
 		const options = { now: () => 1000, rateLimiter: limiter, write: vi.fn() };
