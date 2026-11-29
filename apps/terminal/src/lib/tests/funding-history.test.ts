@@ -10,6 +10,7 @@ import {
 	isFundingHistoryAddress,
 	isFundingHistoryPageSize,
 } from "@/lib/trade/funding-history";
+import { createHistoryWalkPacer } from "@/lib/trade/history-walk-pacer";
 import type { UserFunding } from "@/lib/trade/user-funding";
 
 const ADDRESS = "0x1111111111111111111111111111111111111111" as const;
@@ -72,7 +73,14 @@ describe("funding history", () => {
 		const info = { userFunding } as unknown as InfoClient;
 		const signal = new AbortController().signal;
 
-		const result = await fetchFundingHistoryWindow(info, ADDRESS, START_TIME, END_TIME, signal);
+		const result = await fetchFundingHistoryWindow(
+			info,
+			ADDRESS,
+			START_TIME,
+			END_TIME,
+			signal,
+			createHistoryWalkPacer(),
+		);
 
 		expect(result.map((funding) => funding.time)).toEqual([START_TIME + 20, START_TIME + 10]);
 		expect(userFunding).toHaveBeenCalledTimes(1);
@@ -87,7 +95,14 @@ describe("funding history", () => {
 		} as unknown as InfoClient;
 
 		await expect(
-			fetchFundingHistoryWindow(info, ADDRESS, START_TIME, END_TIME, new AbortController().signal),
+			fetchFundingHistoryWindow(
+				info,
+				ADDRESS,
+				START_TIME,
+				END_TIME,
+				new AbortController().signal,
+				createHistoryWalkPacer(),
+			),
 		).rejects.toMatchObject({ name: "MalformedHistoryPageError" });
 	});
 
@@ -97,7 +112,14 @@ describe("funding history", () => {
 		} as unknown as InfoClient;
 
 		await expect(
-			fetchFundingHistoryWindow(info, ADDRESS, START_TIME, END_TIME, new AbortController().signal),
+			fetchFundingHistoryWindow(
+				info,
+				ADDRESS,
+				START_TIME,
+				END_TIME,
+				new AbortController().signal,
+				createHistoryWalkPacer(),
+			),
 		).rejects.toMatchObject({ name: "MalformedHistoryPageError" });
 	});
 });
@@ -118,6 +140,13 @@ it("P2-9 fails the whole REST page when a funding amount is malformed", async ()
 		]),
 	} as unknown as InfoClient;
 	await expect(
-		fetchFundingHistoryWindow(info, ADDRESS, START_TIME, END_TIME, new AbortController().signal),
+		fetchFundingHistoryWindow(
+			info,
+			ADDRESS,
+			START_TIME,
+			END_TIME,
+			new AbortController().signal,
+			createHistoryWalkPacer(),
+		),
 	).rejects.toThrow();
 });

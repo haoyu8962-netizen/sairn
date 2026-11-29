@@ -5,12 +5,18 @@ import { toast } from "sonner";
 import { useWalletSession } from "@/hooks/wallet/use-wallet-session";
 import { downloadCsv } from "@/lib/csv";
 import { getInfoClient } from "@/lib/hyperliquid";
+import { getNetwork } from "@/lib/network";
 import { isValidHistoricalOrderHistoryItem } from "@/lib/trade/historical-orders";
 import {
 	fetchHistoryPageWithRetry,
 	fetchTimeRangeHistory,
 	MalformedHistoryPageError,
 } from "@/lib/trade/history-pagination";
+import {
+	getHistoryWalkPacer,
+	HISTORY_WALK_RATE_LIMIT_FALLBACK_MS,
+	requestPacedItemWeightedPage,
+} from "@/lib/trade/history-walk-pacer";
 import { buildHistoricalOrderEntries, type OrdinaryOrderHistoryEntry } from "@/lib/trade/order-history";
 import { ORDER_HISTORY_API_LIMIT } from "@/lib/trade/order-history-page";
 import { getUserFillKey, isValidUserFillHistoryItem } from "@/lib/trade/user-fills";
@@ -24,8 +30,6 @@ import { useIsTestnet } from "@/stores/use-global-settings-store";
 
 const USER_FILLS_API_PAGE_LIMIT = 2_000;
 const USER_FILLS_EXPORT_LIMIT = 10_000;
-/** Retry delay after a 429 without `Retry-After`: the per-IP budget is per minute, as the official export waits. */
-const USER_FILLS_EXPORT_RATE_LIMIT_FALLBACK_MS = 60_000;
 const USER_FUNDING_API_PAGE_LIMIT = 500;
 
 interface CsvExportOptions<T> {
@@ -111,13 +115,20 @@ export function useFundingHistoryCsvExport(options: FundingCsvExportOptions): Cs
 		try {
 			const result = await run<HistoryLoadResult<UserFunding>>(async (address, signal) => {
 				const client = getInfoClient();
+				const pacer = getHistoryWalkPacer(getNetwork());
 				const endTime = Date.now();
 				return fetchTimeRangeHistory({
 					endTime,
 					fetchPage: async (startTime, pageEndTime, pageSignal) => {
 						const response = await fetchHistoryPageWithRetry(
-							(requestSignal) => client.userFunding({ endTime: pageEndTime, startTime, user: address }, requestSignal),
-							{ signal: pageSignal },
+							(requestSignal) =>
+								requestPacedItemWeightedPage(
+									pacer,
+									USER_FUNDING_API_PAGE_LIMIT,
+									(pacedSignal) => client.userFunding({ endTime: pageEndTime, startTime, user: address }, pacedSignal),
+									requestSignal,
+								),
+							{ rateLimitFallbackMs: HISTORY_WALK_RATE_LIMIT_FALLBACK_MS, signal: pageSignal },
 						);
 						return normalizeUserFundingResponse(response as UserFundingResponse);
 					},
@@ -159,17 +170,24 @@ export function useUserFillsCsvExport(options: AccountCsvExportOptions<UserFills
 		try {
 			const result = await run<HistoryLoadResult<UserFillsResponse[number]>>(async (address, signal) => {
 				const client = getInfoClient();
+				const pacer = getHistoryWalkPacer(getNetwork());
 				const endTime = Date.now();
 				const fillsResult = await fetchTimeRangeHistory({
 					endTime,
 					fetchPage: (startTime, pageEndTime, pageSignal) =>
 						fetchHistoryPageWithRetry(
 							(requestSignal) =>
-								client.userFillsByTime(
-									{ aggregateByTime: true, endTime: pageEndTime, startTime, user: address },
+								requestPacedItemWeightedPage(
+									pacer,
+									USER_FILLS_API_PAGE_LIMIT,
+									(pacedSignal) =>
+										client.userFillsByTime(
+											{ aggregateByTime: true, endTime: pageEndTime, startTime, user: address },
+											pacedSignal,
+										),
 									requestSignal,
 								),
-							{ rateLimitFallbackMs: USER_FILLS_EXPORT_RATE_LIMIT_FALLBACK_MS, signal: pageSignal },
+							{ rateLimitFallbackMs: HISTORY_WALK_RATE_LIMIT_FALLBACK_MS, signal: pageSignal },
 						),
 					getKey: getUserFillKey,
 					getTime: (fill) => fill.time,

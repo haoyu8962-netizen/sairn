@@ -2,11 +2,18 @@
 
 import { createHash } from "node:crypto";
 import { i18n, type Messages } from "@lingui/core";
-import type { HistoricalOrdersResponse, UserFillsResponse, UserTwapSliceFillsResponse } from "@nktkas/hyperliquid";
+import type {
+	HistoricalOrdersResponse,
+	UserFillsResponse,
+	UserFundingResponse,
+	UserTwapSliceFillsResponse,
+} from "@nktkas/hyperliquid";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { act } from "react";
 import type { Root } from "react-dom/client";
 import { toast } from "sonner";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { useFundingHistory } from "@/hooks/trade/use-funding-history";
 import {
 	useFundingHistoryCsvExport,
 	useHistoricalOrdersCsvExport,
@@ -14,7 +21,7 @@ import {
 } from "@/hooks/trade/use-history-csv-export";
 import { useTwapFillHistoryCsv } from "@/hooks/trade/use-twap-fill-history-csv";
 import { formatDateTime } from "@/lib/format";
-import { clearTwapSliceFillsExportPacersForTests } from "@/lib/trade/user-fills";
+import { clearHistoryWalkPacersForTests } from "@/lib/trade/history-walk-pacer";
 import { createI18nRoot } from "./harness/react";
 
 const mocks = vi.hoisted(() => ({
@@ -45,6 +52,7 @@ vi.mock("@/lib/hyperliquid", () => ({
 		userFillsByTime: mocks.userFillsByTime,
 		userTwapSliceFillsByTime: mocks.userTwapSliceFillsByTime,
 	}),
+	useHyperliquid: () => ({ env: "Mainnet", info: { userFunding: mocks.userFunding } }),
 	useMarkets: () => ({
 		getSzDecimals: (coin: string) => (coin === "BTC" ? 5 : 2),
 	}),
@@ -113,6 +121,21 @@ function createOrder(): HistoricalOrdersResponse[number] {
 	};
 }
 
+function createRestFunding(time: number): UserFundingResponse[number] {
+	return {
+		delta: { coin: "BTC", fundingRate: "0.0001", nSamples: null, szi: "1", type: "funding", usdc: "0.1" },
+		hash: `0x${time.toString(16).padStart(64, "0")}`,
+		time,
+	};
+}
+
+function serveFundingPages(count: number) {
+	const entries = Array.from({ length: count }, (_, index) => createRestFunding(index + 1));
+	mocks.userFunding.mockImplementation(async ({ endTime, startTime }: { endTime: number; startTime: number }) =>
+		entries.filter((entry) => entry.time >= startTime && entry.time <= endTime).slice(0, 500),
+	);
+}
+
 describe("account history CSV exports", () => {
 	let container: HTMLDivElement;
 	let root: Root;
@@ -120,8 +143,10 @@ describe("account history CSV exports", () => {
 	beforeEach(() => {
 		mocks.address = "0x1111111111111111111111111111111111111111";
 		mocks.historicalOrders.mockReset();
+		mocks.userFunding.mockReset();
 		mocks.userFillsByTime.mockReset();
 		mocks.userTwapSliceFillsByTime.mockReset();
+		clearHistoryWalkPacersForTests();
 		container = document.createElement("div");
 		document.body.appendChild(container);
 		root = createI18nRoot(container);
@@ -130,8 +155,23 @@ describe("account history CSV exports", () => {
 	afterEach(() => {
 		act(() => root.unmount());
 		container.remove();
+		vi.useRealTimers();
 		vi.clearAllMocks();
 	});
+
+	function startExport(hook: { exportCsv: () => Promise<void> }) {
+		let pendingExport: Promise<void> | undefined;
+		act(() => {
+			pendingExport = hook.exportCsv();
+		});
+		return pendingExport;
+	}
+
+	async function advancePacedExport(delayMs: number) {
+		await act(async () => {
+			await vi.advanceTimersByTimeAsync(delayMs);
+		});
+	}
 
 	it("exports only non-TWAP fills from the general fills endpoint", async () => {
 		const ordinaryFill = createFill();
@@ -198,7 +238,8 @@ describe("account history CSV exports", () => {
 		expect(toast.warning).toHaveBeenCalledWith("Up to 2000 most recent ordinary orders", expect.anything());
 	});
 
-	it("walks the full fills range and exports the latest 10000 records", async () => {
+	it("walks the full fills range within the shared history budget and exports the latest 10000 records", async () => {
+		vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "performance"] });
 		const fills = Array.from({ length: 12_001 }, (_, index) =>
 			createFill({ oid: index + 1, tid: index + 1, time: index + 1 }),
 		);
@@ -216,7 +257,14 @@ describe("account history CSV exports", () => {
 		act(() => root.render(<Probe />));
 		if (!hookValue) throw new Error("Missing fills export hook");
 
-		await act(async () => hookValue?.exportCsv());
+		const pendingExport = startExport(hookValue);
+		await advancePacedExport(59_000);
+
+		expect(mocks.userFillsByTime).toHaveBeenCalledTimes(6);
+		expect(mocks.downloadCsv).not.toHaveBeenCalled();
+
+		await advancePacedExport(1_000);
+		await act(async () => pendingExport);
 
 		const rows = mocks.downloadCsv.mock.calls[0]?.[1] as string[][];
 		expect(mocks.userFillsByTime).toHaveBeenCalledTimes(7);
@@ -226,6 +274,7 @@ describe("account history CSV exports", () => {
 	});
 
 	it("does not count TWAP fills against the latest 10000 ordinary fills", async () => {
+		vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "performance"] });
 		const fills = Array.from({ length: 15_000 }, (_, index) => {
 			const id = index + 1;
 			return createFill({ oid: id, tid: id, time: id, twapId: id % 5 === 0 ? 7 : null });
@@ -244,9 +293,12 @@ describe("account history CSV exports", () => {
 		act(() => root.render(<Probe />));
 		if (!hookValue) throw new Error("Missing fills export hook");
 
-		await act(async () => hookValue?.exportCsv());
+		const pendingExport = startExport(hookValue);
+		await advancePacedExport(60_000);
+		await act(async () => pendingExport);
 
 		const rows = mocks.downloadCsv.mock.calls[0]?.[1] as string[][];
+		expect(mocks.userFillsByTime).toHaveBeenCalledTimes(8);
 		expect(rows).toHaveLength(10_000);
 		expect(rows.at(0)).toEqual(["2501"]);
 		expect(rows.at(-1)).toEqual(["14999"]);
@@ -291,6 +343,128 @@ describe("account history CSV exports", () => {
 		} finally {
 			vi.useRealTimers();
 		}
+	});
+
+	it("paces funding export pages within the shared history budget", async () => {
+		vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "performance"] });
+		serveFundingPages(20_000);
+		let hookValue: ReturnType<typeof useFundingHistoryCsvExport> | null = null;
+		function Probe() {
+			hookValue = useFundingHistoryCsvExport({
+				filename: "funding.csv",
+				buildRows: (items) => items.map((funding) => [String(funding.time)]),
+			});
+			return null;
+		}
+		act(() => root.render(<Probe />));
+		if (!hookValue) throw new Error("Missing funding export hook");
+
+		const pendingExport = startExport(hookValue);
+		await advancePacedExport(59_000);
+
+		expect(mocks.userFunding).toHaveBeenCalledTimes(16);
+		expect(mocks.downloadCsv).not.toHaveBeenCalled();
+
+		await advancePacedExport(1_000);
+
+		expect(mocks.userFunding).toHaveBeenCalledTimes(32);
+
+		await advancePacedExport(60_000);
+		await act(async () => pendingExport);
+
+		expect(mocks.userFunding).toHaveBeenCalledTimes(41);
+		expect(mocks.downloadCsv.mock.calls[0]?.[1]).toHaveLength(20_000);
+		expect(toast.success).toHaveBeenCalledWith("CSV exported.", { id: "toast-id" });
+	});
+
+	it("waits a full minute before retrying a rate-limited funding page that carries no Retry-After", async () => {
+		vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "performance"] });
+		mocks.userFunding
+			.mockRejectedValueOnce(
+				Object.assign(new Error("rate limited"), { response: { headers: { get: () => null }, status: 429 } }),
+			)
+			.mockResolvedValue([createRestFunding(1_000)]);
+		let hookValue: ReturnType<typeof useFundingHistoryCsvExport> | null = null;
+		function Probe() {
+			hookValue = useFundingHistoryCsvExport({
+				filename: "funding.csv",
+				buildRows: (items) => items.map((funding) => [String(funding.time)]),
+			});
+			return null;
+		}
+		act(() => root.render(<Probe />));
+		if (!hookValue) throw new Error("Missing funding export hook");
+
+		const pendingExport = startExport(hookValue);
+		await advancePacedExport(59_000);
+
+		expect(mocks.userFunding).toHaveBeenCalledTimes(1);
+		expect(toast.error).not.toHaveBeenCalled();
+
+		await advancePacedExport(1_000);
+		await act(async () => pendingExport);
+
+		expect(mocks.userFunding).toHaveBeenCalledTimes(2);
+		expect(mocks.downloadCsv).toHaveBeenCalledTimes(1);
+	});
+
+	it("makes the funding history page wait for the weight a TWAP export already spent in the tab", async () => {
+		vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "performance"] });
+		mocks.userTwapSliceFillsByTime.mockImplementation(
+			async ({ endTime, startTime }: { endTime: number; startTime: number }) =>
+				Array.from({ length: 12_001 }, (_, index) => ({
+					fill: createFill({ oid: index + 1, tid: index + 1, time: index + 1 }),
+					twapId: 7,
+				}))
+					.filter((entry) => entry.fill.time >= startTime && entry.fill.time <= endTime)
+					.slice(0, 2_000),
+		);
+		mocks.userFunding.mockResolvedValue([createRestFunding(Date.now() - 1_000)]);
+		const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+		let twapHook: ReturnType<typeof useTwapFillHistoryCsv> | null = null;
+		let fundingStatus: string | null = null;
+		function TwapProbe() {
+			twapHook = useTwapFillHistoryCsv();
+			return null;
+		}
+		function FundingProbe() {
+			fundingStatus = useFundingHistory(mocks.address).status;
+			return null;
+		}
+		act(() =>
+			root.render(
+				<QueryClientProvider client={queryClient}>
+					<TwapProbe />
+				</QueryClientProvider>,
+			),
+		);
+		if (!twapHook) throw new Error("Missing TWAP fill export hook");
+
+		const pendingExport = startExport(twapHook);
+		await advancePacedExport(1_000);
+		expect(mocks.userTwapSliceFillsByTime).toHaveBeenCalledTimes(6);
+
+		act(() =>
+			root.render(
+				<QueryClientProvider client={queryClient}>
+					<TwapProbe />
+					<FundingProbe />
+				</QueryClientProvider>,
+			),
+		);
+		await advancePacedExport(57_000);
+
+		expect(mocks.userFunding).not.toHaveBeenCalled();
+		expect(fundingStatus).toBe("loading");
+
+		await advancePacedExport(2_000);
+		await act(async () => pendingExport);
+		await advancePacedExport(1);
+
+		expect(mocks.userFunding).toHaveBeenCalledTimes(1);
+		expect(fundingStatus).toBe("ready");
+		expect(mocks.downloadCsv).toHaveBeenCalledTimes(1);
+		queryClient.clear();
 	});
 
 	it("keeps ordinary order export separate from TWAP lifecycle history", async () => {
@@ -399,7 +573,7 @@ describe("TWAP fill history CSV export", () => {
 		mocks.downloadCsv.mockReset();
 		mocks.userFillsByTime.mockReset();
 		mocks.userTwapSliceFillsByTime.mockReset();
-		clearTwapSliceFillsExportPacersForTests();
+		clearHistoryWalkPacersForTests();
 		hookValue = null;
 		container = document.createElement("div");
 		document.body.appendChild(container);

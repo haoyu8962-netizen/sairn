@@ -9,6 +9,12 @@ import {
 	requireCompleteHistorySnapshot,
 } from "@/lib/trade/history-pagination";
 import {
+	getHistoryWalkPacer,
+	HISTORY_WALK_RATE_LIMIT_FALLBACK_MS,
+	requestPacedItemWeightedPage,
+} from "@/lib/trade/history-walk-pacer";
+import type { InfoWeightPacer } from "@/lib/trade/info-weight-pacer";
+import {
 	getUserFundingKey,
 	isValidUserFunding,
 	normalizeUserFundingResponse,
@@ -16,6 +22,7 @@ import {
 } from "@/lib/trade/user-funding";
 
 const FUNDING_HISTORY_STALE_TIME_MS = 30_000;
+const USER_FUNDING_PAGE_LIMIT = 500;
 
 export interface FundingHistorySnapshot {
 	endTime: number;
@@ -49,19 +56,26 @@ export async function fetchFundingHistoryWindow(
 	startTime: number,
 	endTime: number,
 	signal: AbortSignal,
+	pacer: InfoWeightPacer,
 ): Promise<UserFunding[]> {
 	const result = await fetchTimeRangeHistory({
 		endTime,
 		fetchPage: async (pageStartTime, pageEndTime, pageSignal) => {
 			const response = await fetchHistoryPageWithRetry(
-				(requestSignal) => info.userFunding({ endTime: pageEndTime, startTime: pageStartTime, user }, requestSignal),
-				{ signal: pageSignal },
+				(requestSignal) =>
+					requestPacedItemWeightedPage(
+						pacer,
+						USER_FUNDING_PAGE_LIMIT,
+						(pacedSignal) => info.userFunding({ endTime: pageEndTime, startTime: pageStartTime, user }, pacedSignal),
+						requestSignal,
+					),
+				{ rateLimitFallbackMs: HISTORY_WALK_RATE_LIMIT_FALLBACK_MS, signal: pageSignal },
 			);
 			return normalizeUserFundingResponse(response as UserFundingResponse);
 		},
 		getKey: getUserFundingKey,
 		getTime: (funding) => funding.time,
-		pageLimit: 500,
+		pageLimit: USER_FUNDING_PAGE_LIMIT,
 		requireAscending: true,
 		signal,
 		startTime,
@@ -85,7 +99,8 @@ export function useFundingHistory(
 			if (!isFundingHistoryAddress(address)) throw new Error("Invalid account address.");
 			const endTime = Date.now();
 			const startTime = endTime - FUNDING_HISTORY_WINDOW_MS;
-			const fundings = await fetchFundingHistoryWindow(info, address, startTime, endTime, signal);
+			const pacer = getHistoryWalkPacer(env === "Testnet" ? "testnet" : "mainnet");
+			const fundings = await fetchFundingHistoryWindow(info, address, startTime, endTime, signal, pacer);
 			return { endTime, fundings, startTime };
 		},
 		queryKey: ["hl", "funding-history", "userFunding", env, normalizedAddress],

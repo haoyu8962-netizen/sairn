@@ -58,6 +58,20 @@ describe("createInfoWeightPacer", () => {
 		expect(clock.now()).toBe(60_000);
 	});
 
+	it("checks a request's own reserve when the caller passes one, and the default reserve otherwise", async () => {
+		const clock = createFakeClock();
+		const pacer = createInfoWeightPacer({ ...clock, reserveWeight: 120, weightPerWindow: 360 });
+		pacer.record(300);
+
+		await pacer.acquire(signal, 45);
+		pacer.record(45);
+		expect(clock.waits).toEqual([]);
+
+		await pacer.acquire(signal);
+
+		expect(clock.waits).toEqual([60_000]);
+	});
+
 	it("waits for as many old records as the reserve needs", async () => {
 		const clock = createFakeClock();
 		const pacer = createInfoWeightPacer({ ...clock, reserveWeight: 120, weightPerWindow: 300 });
