@@ -24,6 +24,14 @@ const ROUTE = "/ar/fixtures/bidi/";
 // on the wrong row. Served from memory, never written to the build.
 const NO_THEAD_ROUTE = "/ar/fixtures/bidi-no-thead/";
 const OUT = mkdtempSync(join(tmpdir(), "website-bidi-"));
+// The build's release manifests and content cache go to directories of their own (integration seam d): test:dist runs
+// its files in parallel, and locale-page-rules.test.mjs and the other dist tests read the ordinary build's
+// apps/website/.release/published.json, which a fixture build writing the default directory would replace.
+const RELEASE_DIR = mkdtempSync(join(tmpdir(), "website-bidi-release-"));
+const CACHE_DIR = mkdtempSync(join(tmpdir(), "website-bidi-cache-"));
+const DEFAULT_PUBLISHED = join(WEBSITE_ROOT, ".release/published.json");
+const readDefaultPublished = () => (existsSync(DEFAULT_PUBLISHED) ? readFileSync(DEFAULT_PUBLISHED, "utf8") : null);
+let defaultPublishedBefore;
 const TYPES = { ".html": "text/html", ".css": "text/css", ".js": "text/javascript", ".woff2": "font/woff2" };
 
 let browser;
@@ -31,9 +39,10 @@ let measured;
 let measuredWithoutThead;
 
 before(async () => {
-	const run = spawnSync(process.execPath, ["tests/fixtures/bidi/build.mjs", OUT], {
+	defaultPublishedBefore = readDefaultPublished();
+	const run = spawnSync(process.execPath, ["tests/fixtures/bidi/build.mjs", OUT, CACHE_DIR], {
 		cwd: WEBSITE_ROOT,
-		env: { ...process.env, WEBSITE_FIXTURES: "1", ASTRO_TELEMETRY_DISABLED: "1" },
+		env: { ...process.env, WEBSITE_FIXTURES: "1", WEBSITE_RELEASE_DIR: RELEASE_DIR, ASTRO_TELEMETRY_DISABLED: "1" },
 		encoding: "utf8",
 	});
 	assert.equal(run.status, 0, `the fixture build failed:\n${run.stderr}`);
@@ -60,7 +69,12 @@ before(async () => {
 
 after(async () => {
 	await browser?.close();
-	rmSync(OUT, { recursive: true, force: true });
+	for (const directory of [OUT, RELEASE_DIR, CACHE_DIR]) rmSync(directory, { recursive: true, force: true });
+});
+
+test("the fixture build writes its release manifests to its own directory, never to apps/website/.release/", () => {
+	assert.ok(existsSync(join(RELEASE_DIR, "published.json")), "the bidi build's published.json is in its own release directory");
+	assert.equal(readDefaultPublished(), defaultPublishedBefore, "apps/website/.release/published.json is the ordinary build's, unchanged");
 });
 
 /** Runs in the page: character boxes of every value, table header boxes, list labels and the inline full stop. */

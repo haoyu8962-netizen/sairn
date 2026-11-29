@@ -31,7 +31,9 @@ export const STATE_TESTS = [
 export const BUILD_TEST = "tests/market-pages-build.test.mjs";
 export const DIST_TEST = "tests/built/markets.test.mjs";
 export const CHANGES_TEST = "tests/market-config-changes.test.mjs";
-const NOT_COPIED = new Set(["node_modules", "dist", ".astro"]);
+// .release/ is Git-ignored build output (plans, manifests, and the throwaway builds other test files run at the same
+// time, such as tests/i18n-site-build.test.mjs): copying it raced those builds, whose files vanish mid-copy (ENOENT).
+const NOT_COPIED = new Set(["node_modules", "dist", ".astro", ".release"]);
 const CACHES = new Set([".astro", ".vite", ".cache"]);
 const NODE_TEST = ["--experimental-strip-types", "--disable-warning=ExperimentalWarning", "--test"];
 const DOCS_TABLE = "src/config/hip3-deployers.ts";

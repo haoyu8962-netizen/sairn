@@ -3,7 +3,7 @@
 // argument (work package F, deliverable 6). Used by tests/built/bidi-ar.test.mjs; never by the site's own build.
 // The page exists only in this build: the route is injected here, and only with WEBSITE_FIXTURES=1.
 //
-//   WEBSITE_FIXTURES=1 node tests/fixtures/bidi/build.mjs <outDir>
+//   WEBSITE_FIXTURES=1 WEBSITE_RELEASE_DIR=<dir> node tests/fixtures/bidi/build.mjs <outDir> [<cacheDir>]
 
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -15,9 +15,9 @@ if (process.env.WEBSITE_FIXTURES !== "1") {
 	process.stderr.write("bidi fixture: set WEBSITE_FIXTURES=1; the test page is built only with fixtures on\n");
 	process.exit(2);
 }
-const outDir = process.argv[2];
+const [outDir, cacheDir] = process.argv.slice(2);
 if (!outDir) {
-	process.stderr.write("usage: WEBSITE_FIXTURES=1 node tests/fixtures/bidi/build.mjs <outDir>\n");
+	process.stderr.write("usage: WEBSITE_FIXTURES=1 node tests/fixtures/bidi/build.mjs <outDir> [<cacheDir>]\n");
 	process.exit(2);
 }
 
@@ -35,7 +35,13 @@ const bidiFixture = {
 };
 
 try {
-	await build({ root: WEBSITE_ROOT, outDir: resolve(outDir), logLevel: "warn", integrations: [bidiFixture] });
+	await build({
+		root: WEBSITE_ROOT,
+		outDir: resolve(outDir),
+		...(cacheDir ? { cacheDir: resolve(cacheDir) } : {}),
+		logLevel: "warn",
+		integrations: [bidiFixture],
+	});
 } catch (error) {
 	process.stderr.write(`bidi fixture: ${error.stack ?? error}\n`);
 	process.exitCode = 1;
