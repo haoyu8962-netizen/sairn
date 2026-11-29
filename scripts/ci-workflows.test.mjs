@@ -635,3 +635,132 @@ test("builds the Lambda bundles on every production build and checks each entry 
 		"a failed Lambda check, or any other production build step, must fail the job",
 	);
 });
+
+/** Node test files that no workflow runs, each with the local command that runs it and the file that documents it. */
+const LOCAL_ONLY_NODE_TESTS = {
+	"scripts/work-memory.test.mjs": { command: "pnpm memory:test", documentedIn: "AGENTS.md" },
+};
+
+function readPackageScripts(directory) {
+	return JSON.parse(readFileSync(join(REPOSITORY_ROOT, directory, "package.json"), "utf8")).scripts ?? {};
+}
+
+function workspacePackageDirectories() {
+	const directories = new Map();
+	for (const parent of ["apps", "packages"]) {
+		for (const entry of readdirSync(join(REPOSITORY_ROOT, parent))) {
+			const manifest = join(REPOSITORY_ROOT, parent, entry, "package.json");
+			if (existsSync(manifest)) directories.set(JSON.parse(readFileSync(manifest, "utf8")).name, join(parent, entry));
+		}
+	}
+	return directories;
+}
+
+/**
+ * The file globs, relative to the repository root, that `node --test` receives from a command,
+ * following `pnpm <script>`, `pnpm --filter <package> <script>` and `pnpm --dir <directory> <script>`
+ * into the package scripts they run.
+ */
+function nodeTestGlobs(directory, command, packages, seen = new Set()) {
+	const globs = [];
+	for (const segment of command.split(/\s*(?:&&|\|\||;|\|)\s*/)) {
+		const tokens = segment.trim().split(/\s+/).filter(Boolean);
+		if (tokens[0] === "node" && tokens.includes("--test")) {
+			for (const token of tokens.slice(1)) if (!token.startsWith("-")) globs.push(join(directory, token));
+			continue;
+		}
+		if (tokens[0] !== "pnpm") continue;
+		let scriptDirectory = directory;
+		let index = 1;
+		while (tokens[index]?.startsWith("-")) {
+			const flag = tokens[index];
+			const takesValue = flag === "--filter" || flag === "--dir" || flag === "-C";
+			if (flag === "--filter") scriptDirectory = packages.get(tokens[index + 1]) ?? scriptDirectory;
+			if (flag === "--dir" || flag === "-C") scriptDirectory = join(directory, tokens[index + 1]);
+			index += takesValue ? 2 : 1;
+		}
+		if (tokens[index] === "run") index++;
+		const script = tokens[index];
+		const body = script === undefined ? undefined : readPackageScripts(scriptDirectory)[script];
+		const key = `${scriptDirectory}#${script}`;
+		if (typeof body !== "string" || seen.has(key)) continue;
+		globs.push(...nodeTestGlobs(scriptDirectory, body, packages, new Set([...seen, key])));
+	}
+	return globs;
+}
+
+function globToPattern(glob) {
+	const pattern = glob
+		.replace(/[.+?^${}()|[\]\\]/g, "\\$&")
+		.replaceAll("**", "\u0000")
+		.replaceAll("*", "[^/]*")
+		.replaceAll("\u0000", ".*");
+	return new RegExp(`^${pattern}$`);
+}
+
+function workflowCommands(name) {
+	return workflowListItems(readWorkflow(name))
+		.map(stepCommands)
+		.flatMap(({ directory, commands }) => commands.map((command) => ({ directory, command: executableCommand(command) })));
+}
+
+function pullRequestPathFilters(name) {
+	return [...readWorkflow(name).matchAll(/^      - "([^"]+)"$/gm)].map((match) => globToPattern(match[1]));
+}
+
+test("runs every node test file in a workflow or lists it as local-only", () => {
+	const packages = workspacePackageDirectories();
+	const nodeTestFiles = spawnSync("git", ["ls-files", "*.test.mjs"], { cwd: REPOSITORY_ROOT, encoding: "utf8" })
+		.stdout.split("\n")
+		.filter(Boolean)
+		// Vitest collects the `.test.mjs` files that import it, with its default include, in their package.
+		.filter((file) => !/from\s+["']vitest["']/.test(readFileSync(join(REPOSITORY_ROOT, file), "utf8")));
+	const selected = readdirSync(new URL("../.github/workflows/", import.meta.url))
+		.filter((name) => name.endsWith(".yml"))
+		.flatMap(workflowCommands)
+		.flatMap(({ directory, command }) => nodeTestGlobs(directory, command, packages))
+		.map(globToPattern);
+	const isSelected = (file) => selected.some((pattern) => pattern.test(file));
+
+	assert.equal(nodeTestFiles.includes("scripts/ci-workflows.test.mjs"), true, "the node test file list is empty");
+	assert.deepEqual(
+		nodeTestFiles.filter((file) => !isSelected(file) && !(file in LOCAL_ONLY_NODE_TESTS)),
+		[],
+		"a node test file that no workflow runs never fails a pull request; run it in a workflow or list it as local-only",
+	);
+	for (const [file, { command, documentedIn }] of Object.entries(LOCAL_ONLY_NODE_TESTS)) {
+		assert.equal(nodeTestFiles.includes(file), true, `${file} is listed as local-only but is not a node test file`);
+		assert.equal(isSelected(file), false, `${file} runs in a workflow; remove it from the local-only list`);
+		assert.equal(
+			nodeTestGlobs(".", command, packages).some((glob) => globToPattern(glob).test(file)),
+			true,
+			`${command} does not run ${file}`,
+		);
+		assert.equal(
+			readFileSync(join(REPOSITORY_ROOT, documentedIn), "utf8").includes(command),
+			true,
+			`${documentedIn} does not tell agents to run ${command}`,
+		);
+	}
+});
+
+test("starts the terminal tests and the production build for every repository script and node test they run", () => {
+	const packages = workspacePackageDirectories();
+	for (const name of ["terminal-tests.yml", "production-build.yml"]) {
+		const filters = pullRequestPathFilters(name);
+		const inputs = new Set();
+		for (const { directory, command } of workflowCommands(name)) {
+			for (const glob of nodeTestGlobs(directory, command, packages)) {
+				inputs.add(glob);
+				const subject = glob.replace(/\.test\.mjs$/, ".mjs");
+				if (subject !== glob && !subject.includes("*") && existsSync(join(REPOSITORY_ROOT, subject))) inputs.add(subject);
+			}
+			for (const [, script] of command.matchAll(/(?:^|\s)node\s+(?:--[\w-]+\s+)*((?:scripts|deploy)\/\S+\.mjs)(?=\s|$)/g)) {
+				inputs.add(join(directory, script));
+			}
+		}
+		assert.equal(inputs.size > 0, true, `${name} runs no repository script`);
+		const missing = [...inputs].filter((input) => !input.includes("*") && !filters.some((filter) => filter.test(input)));
+		assert.deepEqual(missing, [], `${name} does not start when these files change`);
+	}
+});

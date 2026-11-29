@@ -19,6 +19,7 @@ on:
       - "scripts/serve-spa-static.mjs"
       - "scripts/serve-spa-static.test.mjs"
       - "scripts/check-client-chunk-cycles.mjs"
+      - "scripts/fetch-chart-library.mjs"
       - "scripts/client-chunk-graph.*"
       - "scripts/measure/analyze-client-root-deps.mjs"
       - "package.json"
