@@ -7,7 +7,7 @@
   "kind": "task",
   "status": "recorded",
   "topics": ["brand-identity", "i18n-runtime", "docs-governance"],
-  "summary": "运营方在选型对比页回复「第二批：1-A、2-A、3-A」。TradingView 界面强调色改为中性色（文字用 --action；深色主题里会画白字的实心填充用 #797f83），--chart-accent 不变；深色仪表盘画布 #04251f 改为网格底色 #1b2429；终端只保留 IBM Plex Sans，font-market-close 改为 font-sans 的别名，删掉 Inter 的字体面、预加载和依赖。单元测试 824 个文件中 823 个通过、1 个跳过（其中 3 个是单独重跑后通过的），typecheck 与 lint 通过；本机 macOS 跑完 CI 的全部浏览器回归和账户表格，结果变化只有两处原登记截断消失，已删掉这两项登记。Linux CI、真机、Safari/Firefox 都没有验证；没有推送。随后 Codex gpt-6.2-sol 三路只读对抗审查各给 6.5 分；成立的发现已修正（第二轮对修复提交的复审又发现中性灰方案在浅色日历、链接等处对比不足，最终改为按终端主按钮成对设置：填充用 --action 状态色、填充上的前景用 --on-action，并补齐图表库较新按钮组件的变量）：ADR 0028 改按迁移表换算并恢复正文原哈希、字体契约恢复精确 unicode-range 检查，并新增两份契约测试。",
+  "summary": "运营方在选型对比页回复「第二批：1-A、2-A、3-A」。TradingView 界面强调色改为中性色（文字用 --action；深色主题里会画白字的实心填充用 #797f83），--chart-accent 不变；深色仪表盘画布 #04251f 改为网格底色 #1b2429；终端只保留 IBM Plex Sans，font-market-close 改为 font-sans 的别名，删掉 Inter 的字体面、预加载和依赖。单元测试 824 个文件中 823 个通过、1 个跳过（其中 3 个是单独重跑后通过的），typecheck 与 lint 通过；本机 macOS 跑完 CI 的全部浏览器回归和账户表格，结果变化只有两处原登记截断消失，已删掉这两项登记。真机、Safari/Firefox 没有验证；经 PR #46 并入 main（合并提交 278261c9），未发布。随后 Codex gpt-6.2-sol 三路只读对抗审查各给 6.5 分；成立的发现已修正（第二轮对修复提交的复审又发现中性灰方案在浅色日历、链接等处对比不足，最终改为按终端主按钮成对设置：填充用 --action 状态色、填充上的前景用 --on-action，并补齐图表库较新按钮组件的变量）：ADR 0028 改按迁移表换算并恢复正文原哈希、字体契约恢复精确 unicode-range 检查，并新增两份契约测试。",
   "thread": null,
   "baseCommit": "3dc21782",
   "commits": [],
@@ -145,3 +145,20 @@
   - 没有取到：单选框（它的样式块要等用到它的组件打开才加载，当时没有加载）、开关真实的按下态、浅色主题。复核时运营方也在同一个预览里操作，所以没有再切主题，也没有逐个打开对话框。
 - 运营方 2026-11-29 决定对抗审查到第三轮为止，不跑第四轮。
 - PR #46 的第一次 CI（head `e800d348`）：只有 `Terminal browser regressions (1/2)` 失败，失败项是 `orderbook-layout.pw.ts` 的阿拉伯语列头。原登记为「只在 Linux 截断」的 `book 2 USDC` 在 261.5、262、263 px 上都没有再截断，期望 3 项、实际 0 项。越南语在 Linux 上通过，印证了之前删除越南语登记是对的。这里的原因推测是：Plex 下拉丁单位 `(USDC)` 变窄了。处理是删除阿拉伯语登记，`CUT_UNIT_EXCEPTIONS` 现在为空；`orderbook-layout.md`、CHANGELOG、ADR 0060 已同步。其余检查全部通过：两片单测、静态检查、两份生产构建、官网构建、浏览器回归第 2 片。
+
+## 收尾（2026-11-29 补记）
+
+- **推送与合并**：运营方批准后推送分支，开了 [PR #46](https://github.com/haoyu8962-netizen/sairn/pull/46)，并为它开启了 Auto-fix。
+  - 第一次 CI（head `e800d348`）只有浏览器回归第 1 片失败，原因是阿拉伯语列头那条登记已经过期，处理见上文。
+  - 修复提交 `4e742f6c` 推送后，CI 八项全部通过。合并前读过 PR 的评论区，没有审查意见，也没有机器人评论。
+  - 运营方回复「合并」后，用普通合并提交（`--merge --match-head-commit 4e742f6c`）并入 `main`，合并提交是 `278261c9`，父提交为 `21729a45` 和 `4e742f6c`。`gh pr merge` 当时报了 TLS 握手超时，随后查询确认 PR 状态为 `MERGED`，`origin/main` 指向 `278261c9`。
+- **状态**：两批改动、三轮审查后的修正和本记录都在 `main` 上。没有发布：线上仍是 `cloudfront-2026-11-15-p42`，改动要随下一次 `cloudfront-*` 发布才上线。
+- **仍待验证**：
+  - 账户表格套件 `test:browser:account-tables` 不在 CI 里，持仓表「Position Value」在 Linux 上的读数还没有；
+  - 真机、Safari / Firefox；
+  - 图表的单选框、浅色主题下第三轮修复的效果，以及悬停、按下、禁用、焦点等交互状态。
+- **后续可做**：
+  - TradingView 自定义调色板（`--chart-accent`）是否改色；
+  - `font-market-close` 改名为 `font-sans`；
+  - 二维码扫描框遮罩的令牌；
+  - 图表库里几个身兼两种角色的变量。
