@@ -41,15 +41,21 @@ export function FundsActionRecoveryHost() {
 		? markers.find((candidate) => candidate.env === env && candidate.owner.toLowerCase() === owner.toLowerCase())
 		: undefined;
 	const queryOwner = marker?.owner ?? zeroAddress;
+	const markerIdentity = marker ? `${marker.env}:${marker.owner.toLowerCase()}` : null;
+	const historyNeeded =
+		markerIdentity !== null &&
+		detailsIdentity === markerIdentity &&
+		marker?.historyBaseline !== undefined &&
+		marker.stateBaseline !== undefined;
 	const vaultHistory = useInfo(
 		"userNonFundingLedgerUpdates",
 		{ user: queryOwner, startTime: getFundsActionHistoryStartTime(marker?.startedAt ?? 0) },
-		{ enabled: marker?.method === "vaultTransfer", retry: false, refetchInterval: 5_000 },
+		{ enabled: historyNeeded && marker?.method === "vaultTransfer", retry: false, refetchInterval: 5_000 },
 	);
 	const stakingHistory = useInfo(
 		"delegatorHistory",
 		{ user: queryOwner },
-		{ enabled: Boolean(marker && marker.method !== "vaultTransfer"), retry: false, refetchInterval: 5_000 },
+		{ enabled: historyNeeded && marker?.method !== "vaultTransfer", retry: false, refetchInterval: 5_000 },
 	);
 	const matchedHistory = useMemo(() => {
 		if (!marker) return null;
@@ -62,7 +68,6 @@ export function FundsActionRecoveryHost() {
 	if (!marker) return null;
 	const activeMarker = marker;
 	const confirmClear = confirmClearMarkerId === activeMarker.id;
-	const markerIdentity = `${activeMarker.env}:${activeMarker.owner.toLowerCase()}`;
 	const detailsOpen = detailsIdentity === markerIdentity;
 	const setDetailsOpen = (open: boolean) => setDetailsIdentity(open ? markerIdentity : null);
 
