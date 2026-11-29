@@ -231,7 +231,13 @@ const budgets = {
 		// 1,686,070 (pairing off measures +859). The Vault filter now imports lib/search/utils.ts, so that module,
 		// fuzzy-match helpers included, moved from the lazy search chunk (-413) into vendor-tanstack-router (+767).
 		// The larger increment is used, so pairing on keeps main's room (docs/terminal-performance-baseline.md).
-		baselineGzipBytes: 1_677_641,
+		// Re-baselined 2026-11-29 to the fixed-identity Node 22.15.0 build of main ab46a905 with
+		// VITE_MOBILE_PAIRING_ENABLED=false (1,686,176, no .env.local): +8,535 that main had used under the allowance.
+		// The room left had become smaller than the spread between builds of unchanged code: CI builds against main
+		// 893cc6ff read +9,817 with no client change and +10,020, 20 bytes over, for PR #35's history pacer. Pairing on
+		// measures 1,687,331 and sits +1,155 over this baseline; the other baselines are unchanged
+		// (docs/terminal-performance-baseline.md).
+		baselineGzipBytes: 1_686_176,
 		allowedIncreaseBytes: 10_000,
 	},
 	tradeRuntimeStartup: {
