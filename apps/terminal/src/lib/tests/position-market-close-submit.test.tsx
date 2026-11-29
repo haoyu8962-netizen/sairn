@@ -883,7 +883,7 @@ describe("usePositionMarketCloseSubmit", () => {
 		expect(mocks.clearinghouseState).not.toHaveBeenCalled();
 		expect(mocks.mutateOrder).not.toHaveBeenCalled();
 		expect(getPositionMarketCloseModal()).toBeNull();
-		expect(queueErrorMessages().at(-1)).toBe(localizedMessage("blocked-market"));
+		expect(queueErrorMessages().at(-1)).toBe(localizedMessage("active-twap"));
 	});
 
 	it("fails closed when the active TWAP baseline is stale", async () => {
@@ -1291,7 +1291,7 @@ describe("usePositionMarketCloseSubmit", () => {
 		expect(mocks.guardCalls).toBe(2);
 		expect(mocks.executeOrder).not.toHaveBeenCalled();
 		expect(getPositionMarketCloseModal()).toBeNull();
-		expect(queueErrorMessages().at(-1)).toBe(localizedMessage("blocked-market"));
+		expect(queueErrorMessages().at(-1)).toBe(localizedMessage("active-twap"));
 	});
 
 	it("revalidates the latest modal session at the SDK execution boundary", async () => {

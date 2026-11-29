@@ -433,6 +433,71 @@ The sixth round (commit `4af147fd`) changed one classification function in the d
 3,286,638 in total (+16), 1,626,663 static trade startup, 117,769 mobile and 201,070 desktop, with the desktop runtime
 increment 918 bytes under its allowance. Later commits on the branch change tests and documents only.
 
+## Static trade startup re-baseline after the deep audit batch (2026-11-29)
+
+[PR #35](https://github.com/haoyu8962-netizen/sairn/pull/35) (one pacer for the funding history window and the
+history exports, deep audit item P1-01) failed its pairing-on production build: static trade startup read 1,687,661,
++10,020 over the 1,677,641 baseline against the 10,000-byte allowance, 20 bytes over. Its pairing-off build and every
+other budget passed. The same workflow built six other pull requests against the same `main` `893cc6ff` that day
+(CI metadata, pairing on, no `.env.local`):
+
+| Pull request | Client change | Static trade startup over 1,677,641 |
+| --- | --- | ---: |
+| #40 | none (workflow files and a script test) | +9,817 |
+| #37 | none found (a server-side handler) | +9,687 |
+| #38 | order asset reservation parsing | +9,818 |
+| #39 | one feedback reason in two hooks | +9,867 |
+| #36 | two query options in the recovery host | +9,874 |
+| #41 | one barrel re-export removed | +9,595 |
+| #35 | the shared history pacer | +10,020 |
+
+`main` itself had 183 bytes left, and two builds without a client change differ by 130. As before release p37 (below),
+the room had become smaller than the spread between builds of unchanged code, so a pull request could fail on its
+build identity alone. That is an attribution from seven CI readings, not a controlled experiment: no per-asset
+comparison of these builds was made, and whether #37 leaves every client chunk unchanged was not checked.
+
+Measured after #36 to #42 were merged, in an isolated worktree of `main` `ab46a905` without `.env.local`, with Node
+22.15.0, pnpm 10.21.0 (`CI=true pnpm install --frozen-lockfile --prefer-offline`), the chart library copied from a
+local copy, `NITRO_PRESET=node-server` and the fixed identity of the reproduction protocol
+(`SAIRN_BUILD_SHA=e4e09966b175679ac7e13ea192246ce27fae15b5 SAIRN_RELEASE_ID=startup-guardrail-baseline
+SAIRN_BUILD_TIME=2026-08-27T00:00:00.000Z NODE_ENV=production pnpm --filter @sairn/terminal build`), once per pairing
+state, pairing on first, with `.output`, `.nitro` and the Vite and graph caches removed before each build. Both builds
+ran the whole chain to the end against the previous baselines. `perf:startup` ran on the pairing-off build.
+
+| Metric | pairing off (`VITE_MOBILE_PAIRING_ENABLED=false`) | pairing on (`=true`) |
+| --- | ---: | ---: |
+| Client chunks (cycle check) | 466 | 467 |
+| All client JS + CSS | 3,716,734 | 3,719,896 |
+| Route preloads only (6 files, diagnostic) | 534,218 | not read |
+| Static trade startup (107 assets) | 1,686,176 | 1,687,331 |
+| Mobile runtime increment (15 assets) | 121,603 | 121,609 |
+| Desktop runtime increment (31 assets) | 209,398 | 209,422 |
+| Mobile static + runtime (122 assets) | 1,807,779 | 1,808,940 |
+| Desktop static + runtime (138 assets) | 1,895,574 | 1,896,753 |
+| `client-root` JS static closure | 1,309,812 (37 chunks) | not read |
+| `trade-terminal-page` | 131,537 | 131,530 |
+| `vaults-page` | 30,913 | 30,913 |
+
+The static trade startup baseline becomes the pairing-off build, 1,686,176 (+8,535), as the total did before releases
+p32 and p37. That folds in what `main` had used under the allowance; the amount was not attributed to individual pull
+requests. The pairing-on build sits +1,155 over the new baseline, so 8,845 bytes are left in that state. The allowance
+stays 10,000.
+
+The other baselines are unchanged, and only the metric that failed is re-baselined:
+
+- The client total reads +1,732 pairing off and +4,894 pairing on (5,106 left). It had read +8,814 in #40's CI build;
+  #41's CI build of the same `main` read 4,081 less, after the barrel stopped re-exporting `useDeposit`.
+- The mobile runtime increment reads +8,881 and +8,887 (1,113 left) and the desktop runtime increment +6,715 and
+  +6,739 (3,261 left).
+- `trade-terminal-page` reads 131,537 and 131,530 against 127,678 plus 4,000: 141 and 148 bytes left, less than the
+  release precheck's 200. `vaults-page` has 363 left. Growth on either needs a reduction or its own documented
+  re-baseline; neither was changed here.
+
+Not measured: PR #35's increment with a fixed identity (only the CI readings above, +203 over #40's build), the
+pairing-on route preloads and `client-root` closure, and anything in a browser. After the change both pairing states
+were built again with the same inputs and the new baseline; the readings are in the task record
+(`docs/work-memory/sessions/2026-11-29-deep-audit-batch-1.md`).
+
 ## Traditional Chinese spot descriptions re-baseline (2026-11-28)
 
 The Traditional Chinese interface now shows the project's reviewed spot asset descriptions

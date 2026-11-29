@@ -162,6 +162,9 @@ changes, not evidence that a build has been deployed or accepted on real devices
 
 ### Fixed
 
+- Market Close and Reverse on a position whose market has a running TWAP now say that a TWAP is
+  active, as Close All already did, instead of "Another order for this market is still being
+  confirmed.", which suggested that waiting would help. Nothing is sent in either case.
 - On a phone, a position card's PnL and return no longer break in the middle of a number: they have
   their own row under the market and size, with the share button at its end.
 - Exporting a long funding, trade, TWAP fill or deposit and withdrawal history, or opening the

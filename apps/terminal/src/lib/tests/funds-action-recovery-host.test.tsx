@@ -31,7 +31,7 @@ const mocks = vi.hoisted(() => ({
 	env: "Mainnet" as "Mainnet" | "Testnet",
 	sessionMode: "wallet" as "wallet" | "agent-only" | "disconnected",
 	activeAgentOwner: null as { env: "Mainnet" | "Testnet"; address: `0x${string}` } | null,
-	infoCalls: [] as Array<{ method: string; params: Record<string, unknown> }>,
+	infoCalls: [] as Array<{ method: string; params: Record<string, unknown>; options: Record<string, unknown> }>,
 	isMobile: false,
 	vaultHistory: [] as unknown[],
 	stakingHistory: [] as unknown[],
@@ -71,8 +71,8 @@ vi.mock("@tanstack/react-router", () => ({
 vi.mock("@/lib/hyperliquid", () => ({
 	useActiveAgentOwner: () => mocks.activeAgentOwner,
 	useHyperliquid: () => ({ clientKey: mocks.clientKey, env: mocks.env, sessionMode: mocks.sessionMode }),
-	useInfo: (method: string, params: Record<string, unknown>) => {
-		mocks.infoCalls.push({ method, params });
+	useInfo: (method: string, params: Record<string, unknown>, options: Record<string, unknown>) => {
+		mocks.infoCalls.push({ method, params, options });
 		return {
 			data: method === "userNonFundingLedgerUpdates" ? mocks.vaultHistory : mocks.stakingHistory,
 			error: null,
@@ -200,10 +200,12 @@ describe("FundsActionRecoveryHost", async () => {
 		const marker = createVaultMarker({ owner: WALLET_OWNER });
 		expect(persistFundsActionMarker(marker)).toBe(true);
 		await renderHost();
-		expect(mocks.infoCalls).toContainEqual({
-			method: "userNonFundingLedgerUpdates",
-			params: { user: WALLET_OWNER, startTime: getFundsActionHistoryStartTime(marker.startedAt) },
-		});
+		expect(mocks.infoCalls).toContainEqual(
+			expect.objectContaining({
+				method: "userNonFundingLedgerUpdates",
+				params: { user: WALLET_OWNER, startTime: getFundsActionHistoryStartTime(marker.startedAt) },
+			}),
+		);
 		expect(getFundsActionMarkers()).toHaveLength(1);
 
 		mocks.vaultHistory = [
@@ -221,6 +223,51 @@ describe("FundsActionRecoveryHost", async () => {
 		expect(container.textContent).toContain("A new exact history event matches this request");
 		expect(container.textContent).toContain("record remains locked until both checks pass");
 		expect(getFundsActionMarkers()).toEqual([marker]);
+	});
+
+	it("polls vault history only while the Review dialog of a marker with baselines is open", async () => {
+		expect(persistFundsActionMarker(createVaultMarker({ owner: WALLET_OWNER }))).toBe(true);
+		await renderHost();
+
+		expect(container.textContent).toContain("Pending funds operation");
+		expect(lastInfoOptions("userNonFundingLedgerUpdates")).toMatchObject({ enabled: false });
+		expect(lastInfoOptions("delegatorHistory")).toMatchObject({ enabled: false });
+
+		openDetails();
+
+		expect(lastInfoOptions("userNonFundingLedgerUpdates")).toMatchObject({ enabled: true, refetchInterval: 5_000 });
+		expect(lastInfoOptions("delegatorHistory")).toMatchObject({ enabled: false });
+
+		clickButton("Open related page");
+
+		expect(container.querySelector('[data-testid="recovery-modal"]')).toBeNull();
+		expect(lastInfoOptions("userNonFundingLedgerUpdates")).toMatchObject({ enabled: false });
+	});
+
+	it("polls staking history only while the Review dialog of a staking marker is open", async () => {
+		expect(persistFundsActionMarker(createStakingMarker({ owner: WALLET_OWNER }))).toBe(true);
+		await renderHost();
+
+		expect(lastInfoOptions("delegatorHistory")).toMatchObject({ enabled: false });
+
+		openDetails();
+
+		expect(lastInfoOptions("delegatorHistory")).toMatchObject({ enabled: true, refetchInterval: 5_000 });
+		expect(lastInfoOptions("userNonFundingLedgerUpdates")).toMatchObject({ enabled: false });
+	});
+
+	it("never polls history for a marker without baselines, even with its details open", async () => {
+		expect(
+			persistFundsActionMarker(
+				createVaultMarker({ owner: WALLET_OWNER, historyBaseline: undefined, stateBaseline: undefined }),
+			),
+		).toBe(true);
+		await renderHost();
+		openDetails();
+
+		expect(container.textContent).toContain("This record predates baseline verification");
+		expect(lastInfoOptions("userNonFundingLedgerUpdates")).toMatchObject({ enabled: false });
+		expect(lastInfoOptions("delegatorHistory")).toMatchObject({ enabled: false });
 	});
 
 	it("uses the terminal mobile drawer for pending-operation details", async () => {
@@ -455,6 +502,10 @@ describe("FundsActionRecoveryHost", async () => {
 		const button = findButton(label);
 		expect(button, `${label} button`).toBeDefined();
 		act(() => button?.click());
+	}
+
+	function lastInfoOptions(method: string) {
+		return mocks.infoCalls.filter((call) => call.method === method).at(-1)?.options;
 	}
 
 	function openDetails() {

@@ -448,7 +448,7 @@ function assertNoActiveTwap(target: PositionReverseTarget, live: LiveContext): v
 		throw tradingDataChangedError();
 	}
 	if (live.activeTwaps.data.states.some(([, state]) => state.coin === target.coin)) {
-		throw positionSubmitFeedbackCause("blocked-market");
+		throw positionSubmitFeedbackCause("active-twap");
 	}
 }
 
