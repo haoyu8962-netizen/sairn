@@ -10,7 +10,7 @@ import { fileURLToPath } from "node:url";
 import ledgerJson from "../../src/data/publish-ledger.json" with { type: "json" };
 import { buildMarketCatalog } from "../../src/lib/markets/catalog.ts";
 import { FIXTURE_COINS, FIXTURE_DEX, FIXTURE_SNAPSHOT_DEX } from "../../src/lib/markets/fixtures.ts";
-import { siteCatalogInput } from "../../src/lib/markets/site-catalog.ts";
+import { testCatalogInput } from "../market-qa-files.mjs";
 import { parseLedger } from "../../src/lib/publication/ledger.ts";
 import { distFile } from "../../src/lib/publication/paths.ts";
 import { resolvePublication } from "../../src/lib/publication/registry.ts";
@@ -48,13 +48,13 @@ test("the files under /markets/ are the market pages the registry generates from
 		ledger: parseLedger(ledgerJson),
 		mode: "build",
 	});
-	const catalog = buildMarketCatalog(siteCatalogInput(false));
+	const catalog = buildMarketCatalog(testCatalogInput(false));
 	const generated = publication
 		.generatedPages()
 		.filter((page) => page.type === "market" || (page.type === "derived" && page.key.startsWith("markets")));
 	const built = FILES.filter((file) => /(?:^|\/)markets\/.*\.html$/.test(file)).sort();
 	assert.deepEqual(built, generated.map((page) => distFile(page.path)).sort());
-	const { snapshot, migrations } = siteCatalogInput(false);
+	const { snapshot, migrations } = testCatalogInput(false);
 	const markets = marketFacts(snapshot.dexes, migrations);
 	for (const page of generated) {
 		const document = parseHtml(readFileSync(join(DIST, distFile(page.path)), "utf8"));

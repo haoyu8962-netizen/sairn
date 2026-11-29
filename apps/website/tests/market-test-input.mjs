@@ -6,7 +6,7 @@
 
 import { buildMarketCatalog } from "../src/lib/markets/catalog.ts";
 import { FIXTURE_BATCHES, FIXTURE_MIGRATIONS } from "../src/lib/markets/fixtures.ts";
-import { siteCatalogInput } from "../src/lib/markets/site-catalog.ts";
+import { testCatalogInput } from "./market-qa-files.mjs";
 import { createMarketFixtureProvider, createMarketProvider } from "../src/lib/publication/providers/markets.ts";
 
 /** Batch 1 open for English from 2026-11-28, batch 2 closed: the state the tests describe. */
@@ -65,7 +65,7 @@ function pinnedSnapshot(snapshot) {
 
 /** The snapshot row a state test reads for a contract, from the pinned snapshot. */
 export function pinnedListing(coin, fixtures = false) {
-	for (const dex of pinnedSnapshot(siteCatalogInput(fixtures).snapshot).dexes) {
+	for (const dex of pinnedSnapshot(testCatalogInput(fixtures).snapshot).dexes) {
 		const listing = dex.markets.find((market) => market.coin === coin);
 		if (listing) return listing;
 	}
@@ -74,7 +74,7 @@ export function pinnedListing(coin, fixtures = false) {
 
 /** The site's catalog input with the tests' batches and their contracts, no migration but the fixtures', and the pinned snapshot rows. */
 export function pinnedInput(fixtures = false, change = {}) {
-	const input = siteCatalogInput(fixtures);
+	const input = testCatalogInput(fixtures);
 	return {
 		...input,
 		snapshot: pinnedSnapshot(input.snapshot),

@@ -6,7 +6,7 @@
 // tests pass ledgers of their own to show the expectation follows them.
 
 import { buildMarketCatalog } from "../src/lib/markets/catalog.ts";
-import { siteCatalogInput } from "../src/lib/markets/site-catalog.ts";
+import { testCatalogInput } from "./market-qa-files.mjs";
 import { distFile } from "../src/lib/publication/paths.ts";
 import { resolvePublication } from "../src/lib/publication/registry.ts";
 import { loadMarketProviders } from "./market-providers.mjs";
@@ -17,7 +17,7 @@ export async function fixtureBuildPublication(ledger, fixtures = true) {
 
 /** The market pages, notices and market directories a publication generates. */
 export function ownMarketPages(publication, fixtures = true) {
-	const catalog = buildMarketCatalog(siteCatalogInput(fixtures));
+	const catalog = buildMarketCatalog(testCatalogInput(fixtures));
 	return publication
 		.generatedPages()
 		.filter((page) => (page.type === "market" && catalog.byKey.has(page.key)) || (page.type === "derived" && page.key.startsWith("markets")));

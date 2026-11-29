@@ -8,7 +8,6 @@
 import { CATEGORY_SLUGS, type MarketCatalog } from "../../markets/catalog.ts";
 import { FIXTURE_DEX, FIXTURE_MARKET_LEDGER } from "../../markets/fixtures.ts";
 import { MAIN_DEX } from "../../markets/rules.ts";
-import { getSiteCatalog } from "../../markets/site-catalog.ts";
 import { marketTitle } from "../../markets/views.ts";
 import type { DerivedDeclaration, PageProvider, ProvidedPage, ProviderContext } from "../types.ts";
 
@@ -17,13 +16,17 @@ export function isFixtureMarketKey(key: string): boolean {
 	return key.includes("fixture");
 }
 
-/** The catalog of a build by its fixture switch: the site's (site-catalog.ts), or one a test builds from its own input. */
-export type CatalogSource = (fixtures: boolean) => MarketCatalog;
+/** The catalog of a build by its fixture switch: the site's (site-qa.ts), or one a test builds from its own input. */
+export type CatalogSource = (fixtures: boolean) => MarketCatalog | Promise<MarketCatalog>;
 
-export function marketPages(context: ProviderContext, fixtures: boolean, catalogs: CatalogSource = getSiteCatalog): ProvidedPage[] {
-	return catalogs(context.fixtures)
-		.pages(context.now, marketTitle)
-		.filter((page) => isFixtureMarketKey(page.key) === fixtures);
+/**
+ * The site's catalogs, over the market-qa collection. site-qa.ts reads astro:content, so it is imported only when a
+ * build resolves the registry; node tests pass catalog sources of their own (tests/market-providers.mjs).
+ */
+export const siteCatalogs: CatalogSource = async (fixtures) => (await import("../../markets/site-qa.ts")).getSiteCatalog(fixtures);
+
+export async function marketPages(context: ProviderContext, fixtures: boolean, catalogs: CatalogSource = siteCatalogs): Promise<ProvidedPage[]> {
+	return (await catalogs(context.fixtures)).pages(context.now, marketTitle).filter((page) => isFixtureMarketKey(page.key) === fixtures);
 }
 
 /** The directory pages of the market pages, from the catalog of this build. */
@@ -55,12 +58,12 @@ export function marketDirectories(catalog: MarketCatalog): DerivedDeclaration[] 
 }
 
 /** The market provider over a catalog source; the site's is `provider` below, tests pass catalogs of their own input. */
-export function createMarketProvider(catalogs: CatalogSource = getSiteCatalog): PageProvider {
+export function createMarketProvider(catalogs: CatalogSource = siteCatalogs): PageProvider {
 	return {
 		id: "markets",
 		pages: (context) => marketPages(context, false, catalogs),
-		derived: (context) => {
-			const catalog = catalogs(context.fixtures);
+		derived: async (context) => {
+			const catalog = await catalogs(context.fixtures);
 			if (!context.fixtures && catalog.deployers.some((deployer) => deployer.dex === FIXTURE_DEX)) {
 				throw new Error("the fixture deployer is in the catalog with the fixture switch off");
 			}
@@ -70,7 +73,7 @@ export function createMarketProvider(catalogs: CatalogSource = getSiteCatalog): 
 }
 
 /** Work package D's fixture market pages over a catalog source (providers/markets-fixtures.ts is the site's). */
-export function createMarketFixtureProvider(catalogs: CatalogSource = getSiteCatalog): PageProvider {
+export function createMarketFixtureProvider(catalogs: CatalogSource = siteCatalogs): PageProvider {
 	return {
 		id: "markets-fixtures",
 		fixture: true,

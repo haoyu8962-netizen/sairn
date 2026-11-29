@@ -16,7 +16,7 @@ import { buildMarketCatalog, findCatalogConfigProblems, marketSignature } from "
 import { computeFeeExample, formatUsd } from "../src/lib/markets/fee-example.ts";
 import { FIXTURE_COINS } from "../src/lib/markets/fixtures.ts";
 import { declaredIntents, MARKET_CLASSES, MARKET_TEMPLATE_INTENTS } from "../src/lib/markets/intents.ts";
-import { siteCatalogInput } from "../src/lib/markets/site-catalog.ts";
+import { testCatalogInput } from "./market-qa-files.mjs";
 import { MARKET_STRUCTURE } from "../src/lib/markets/structure.ts";
 import { marketsDictionary } from "../src/lib/markets/dictionary.ts";
 import { QUOTE_UNIT_CODES, unitKey } from "../src/lib/markets/terms.ts";
@@ -89,7 +89,7 @@ test("batch 1 is FEATURED_MARKETS in config order, reused; batches, openings and
 	for (const opening of MARKET_BATCHES.flatMap((batch) => batch.openings)) assert.ok(opening.basis.length > 20, opening.basis);
 	for (const migration of MARKET_MIGRATIONS) assert.ok(new URL(migration.sourceUrl).host, `${migration.from}: source`);
 	assert.deepEqual(findCatalogConfigProblems({ registry: MARKET_REGISTRY, batches: MARKET_BATCHES, migrations: MARKET_MIGRATIONS }), []);
-	assert.doesNotThrow(() => buildMarketCatalog(siteCatalogInput(false)));
+	assert.doesNotThrow(() => buildMarketCatalog(testCatalogInput(false)));
 });
 
 test("every registered name and referent comes from an allowed documentation host or the main-dex asset name", () => {
@@ -270,7 +270,7 @@ test("two contracts with one slug, a reserved slug, a duplicate, an unknown batc
 	assert.match(problems([entry("BTC", { readOn: "2026-02-30" })]).join("\n"), /readOn/);
 	assert.match(problems([entry("BTC")], [{ from: "BTC", to: "ETH", on: "2026-11-01", sourceUrl: "https://x.invalid", readOn: "2026-11-01" }]).join("\n"), /ETH is not in the market registry/);
 	assert.match(problems([entry("BTC"), entry("ETH")], [{ from: "BTC", to: "ETH", on: "2026-13-01", sourceUrl: "http://x", readOn: "2026-11-01" }]).join("\n"), /on 2026-13-01[\s\S]*https URL/);
-	assert.throws(() => buildMarketCatalog({ ...siteCatalogInput(false), registry: [...MARKET_REGISTRY, entry("xyz-tsm")] }), /share the slug xyz-tsm/);
+	assert.throws(() => buildMarketCatalog({ ...testCatalogInput(false), registry: [...MARKET_REGISTRY, entry("xyz-tsm")] }), /share the slug xyz-tsm/);
 	assert.match(
 		findCatalogConfigProblems({ registry: [], batches: [{ batch: 1, scope: "x", openings: [{ locales: ["xx"], on: "2026-11-01", basis: "" }] }], migrations: [] }).join("\n"),
 		/needs its basis[\s\S]*unknown locale xx/,
@@ -582,7 +582,7 @@ test("the rule checks hold the declaration sentences of all ten locales, equal t
 	}
 	// Review of 2026-11-29: an Arabic page threw "has no expected sentences for ar", which took the whole test down.
 	const document = parseHtml('<main id="main" data-market-page="markets/btc" data-market-coin="BTC" data-cta-group><p>x</p></main>');
-	const markets = marketFacts(siteCatalogInput(false).snapshot.dexes);
+	const markets = marketFacts(testCatalogInput(false).snapshot.dexes);
 	assert.deepEqual(allRuleProblems(document, { locale: "ar", markets }), []);
 	assert.deepEqual(allRuleProblems(document, { locale: "xx", markets }), [
 		"markets-html-rules.mjs has no expected sentences for xx; add them (copied from the markets dictionary) before rendering it",

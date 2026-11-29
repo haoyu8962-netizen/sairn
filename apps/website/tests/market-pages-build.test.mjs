@@ -16,8 +16,9 @@ import { formatIsoDate } from "../src/config/copy.ts";
 import { PRE_IPO_DOCS, PRE_IPO_TERMS } from "../src/config/deployers.ts";
 import { MARKET_REGISTRY } from "../src/config/market-registry.ts";
 import { FIXTURE_COINS, FIXTURE_DEX, FIXTURE_PRE_IPO_TERMS, FIXTURE_SNAPSHOT_DEX } from "../src/lib/markets/fixtures.ts";
-import { siteCatalogInput } from "../src/lib/markets/site-catalog.ts";
+import { testCatalogInput } from "./market-qa-files.mjs";
 import { parseLedger } from "../src/lib/publication/ledger.ts";
+import { B_FIXTURE_PROVIDERS } from "../src/lib/publication/navigation.ts";
 import { distFile } from "../src/lib/publication/paths.ts";
 import { byName, findAll, hasAttr, normalizedText, parseHtml } from "./built/html.mjs";
 import { expectedMarketFiles, fixtureBuildPublication, ownMarketPages } from "./market-build-expectations.mjs";
@@ -43,13 +44,18 @@ const OUT = mkdtempSync(join(WEBSITE_ROOT, ".astro", "market-pages-"));
 // go to a temporary directory of their own, outside OUT, never to apps/website/.release/, where the ordinary build
 // and B's dist tests read theirs.
 const RELEASE_DIR = mkdtempSync(join(tmpdir(), "market-pages-release-"));
+// Its own content cache too (integration, 2026-11-29): with the shared node_modules/.astro, the plan builds of
+// tests/publication-plan.test.mjs, running at the same time without the fixture switch, rewrote the content layer's
+// data store under this build, and once the page came out without the fixture Q&A of the market-qa collection.
+const CACHE_DIR = mkdtempSync(join(tmpdir(), "market-pages-cache-"));
 after(() => {
 	rmSync(OUT, { recursive: true, force: true });
 	rmSync(RELEASE_DIR, { recursive: true, force: true });
+	rmSync(CACHE_DIR, { recursive: true, force: true });
 });
 
 function build(outDir, env) {
-	const script = `const { build } = await import("astro"); await build({ root: ${JSON.stringify(WEBSITE_ROOT)}, outDir: ${JSON.stringify(outDir)}, logLevel: "error" }); process.exit(0);`;
+	const script = `const { build } = await import("astro"); await build({ root: ${JSON.stringify(WEBSITE_ROOT)}, outDir: ${JSON.stringify(outDir)}, cacheDir: ${JSON.stringify(CACHE_DIR)}, logLevel: "error" }); process.exit(0);`;
 	const clean = { ...process.env };
 	for (const name of ["WEBSITE_FIXTURES", "WEBSITE_PREFLIGHT", "WEBSITE_PUBLICATION_MODE", "WEBSITE_RELEASE_DIR", "NODE_TEST_CONTEXT"]) delete clean[name];
 	const result = spawnSync(process.execPath, ["--input-type=module", "-e", script], {
@@ -66,14 +72,15 @@ try {
 	// A failed build throws while the file loads, before node:test runs the after() hook: clean up here.
 	rmSync(OUT, { recursive: true, force: true });
 	rmSync(RELEASE_DIR, { recursive: true, force: true });
+	rmSync(CACHE_DIR, { recursive: true, force: true });
 	throw error;
 }
 
 // The same providers and the same committed ledger as the build (site.ts).
 const PUBLICATION = await fixtureBuildPublication(parseLedger(ledgerJson));
 const OWN = ownMarketPages(PUBLICATION);
-const SNAPSHOT_DEXES = siteCatalogInput(true).snapshot.dexes;
-const MIGRATIONS = siteCatalogInput(true).migrations;
+const SNAPSHOT_DEXES = testCatalogInput(true).snapshot.dexes;
+const MIGRATIONS = testCatalogInput(true).migrations;
 const MARKETS = marketFacts(SNAPSHOT_DEXES, MIGRATIONS);
 const EN = RULE_SENTENCES.en;
 const read = (path) => readFileSync(join(OUT, distFile(path)), "utf8");
@@ -120,9 +127,14 @@ test("the fixture build writes its release manifests to a temporary directory, o
 test("every generated market page, notice and market directory page is built, and nothing else under /markets/", () => {
 	assert.ok(OWN.length >= 15);
 	for (const entry of OWN) assert.ok(existsSync(join(OUT, distFile(entry.path))), `${entry.path} is missing`);
-	const built = listFiles(OUT)
+	const underMarkets = listFiles(OUT)
 		.map((file) => relative(OUT, file))
 		.filter((file) => /(?:^|\/)markets\//.test(file) && file.endsWith(".html"));
+	// Work package B's fixture provider reports market pages too (markets/fixture-alpha, the notice markets/fixture-old),
+	// which B's fixture route renders and marks with their provider; they are not D's to expect (integration).
+	const bProvider = (file) => B_FIXTURE_PROVIDERS.includes(findAll(parseHtml(readFileSync(join(OUT, file), "utf8")), byName("main"))[0]?.attrs["data-fixture-provider"]);
+	const built = underMarkets.filter((file) => !bProvider(file));
+	assert.ok(underMarkets.length > built.length, "B's fixture market pages are built next to D's");
 	assert.deepEqual(built.sort(), expectedMarketFiles(PUBLICATION));
 	assert.equal(existsSync(join(OUT, distFile(pathOf(FIXTURE_COINS.twin)))), false, "a market only its name and volume set apart has no page");
 	assert.equal(existsSync(join(OUT, distFile(pathOf(FIXTURE_COINS.pending)))), false, "a pending page is not built");
@@ -160,8 +172,10 @@ test("the stock page: deployer, own margin mode and fees, not shares, closed pri
 	assert.ok(findAll(main, hasAttr("data-not-shares")).length >= 3, "overview, what-it-is and the fact table");
 	assert.equal(findAll(main, hasAttr("data-closed-pricing")).length, 1);
 	assert.equal(findAll(main, hasAttr("data-not-ipo")).length, 0);
+	// The Q&A comes from the market-qa collection (C's, contract §5): the fixture file's question and answer, as written.
 	const qa = findAll(main, (element) => element.attrs.id === "qa-fixture-what-is")[0];
-	assert.equal(normalizedText(qa), "Fixture question (en) Fixture answer (en).");
+	const qaFile = JSON.parse(readFileSync(join(WEBSITE_ROOT, "tests/fixtures/content/market-qa/fixturedex-stocka/en.json"), "utf8"));
+	assert.equal(normalizedText(qa), `${qaFile.items[0].q} ${qaFile.items[0].a}`);
 	const jaMain = findAll(page(pathOf(FIXTURE_COINS.stock, "/ja")), byName("main"))[0];
 	const jaLink = findAll(jaMain, (element) => element.name === "a" && /utm_source=website/.test(element.attrs.href ?? ""))[0];
 	const url = new URL(jaLink.attrs.href);
@@ -553,52 +567,31 @@ test("R10 fails when a market template writes a dex-prefixed contract code by ha
 	assert.match(after.stdout, /src\/components\/MarketPage\.astro: \\?"xyz:T/);
 });
 
-test("R10's copy also runs work package F's layout, where the test imports its rules from ../scripts/content-rules/", () => {
-	const source = mkdtempSync(join(tmpdir(), "market-r10-f-"));
+test("R10's copy runs work package F's layout, where copy-contract.test.mjs imports its rules from ../scripts/content-rules/", () => {
+	// Since the integration F's layout is the tree itself (the test above copies it); this one shows the copy is
+	// needed: the test file alone cannot load its rules module.
+	const testFile = join(WEBSITE_ROOT, "tests/copy-contract.test.mjs");
+	assert.match(readFileSync(testFile, "utf8"), /from "\.\.\/scripts\/content-rules\/english\.mjs"/);
+	const single = mkdtempSync(join(tmpdir(), "market-r10-single-"));
 	try {
-		// A tree laid out like F's: copy-contract.test.mjs takes its R10 directories from a rules module under scripts/.
-		const website = copyWebsiteTree(WEBSITE_ROOT, source);
-		mkdirSync(join(website, "scripts/content-rules"), { recursive: true });
-		writeFileSync(
-			join(website, "scripts/content-rules/english.mjs"),
-			'export const MARKET_READERS = ["src/components/", "src/pages/", "src/layouts/", "src/scripts/"];\n',
-		);
-		const testFile = join(website, "tests/copy-contract.test.mjs");
-		const original = readFileSync(testFile, "utf8");
-		const declaration = 'const MARKET_READERS = ["src/components/", "src/pages/", "src/layouts/", "src/scripts/"];';
-		assert.ok(original.includes(declaration));
-		writeFileSync(
-			testFile,
-			`import { MARKET_READERS } from "../scripts/content-rules/english.mjs";\n${original.replace(declaration, "")}`,
-		);
-		// Copying only the test file, as the first version of this test did, cannot load it.
-		const single = mkdtempSync(join(tmpdir(), "market-r10-single-"));
-		try {
-			const lone = join(single, "apps/website");
-			cpSync(join(website, "src"), join(lone, "src"), { recursive: true });
-			mkdirSync(join(lone, "tests"), { recursive: true });
-			cpSync(testFile, join(lone, "tests/copy-contract.test.mjs"));
-			mkdirSync(join(single, "brand"), { recursive: true });
-			cpSync(join(source, "brand/brand.json"), join(single, "brand/brand.json"));
-			const lonely = runR10(lone);
-			assert.notEqual(lonely.status, 0);
-			assert.match(`${lonely.stdout}${lonely.stderr}`, /ERR_MODULE_NOT_FOUND|Cannot find module/);
-		} finally {
-			rmSync(single, { recursive: true, force: true });
-		}
-		const { before, after } = r10Mutation(website);
-		assert.equal(before.status, 0, `F's layout passes R10 before the mutation\n${before.stdout}${before.stderr}`);
-		assert.notEqual(after.status, 0);
-		assert.match(after.stdout, /src\/components\/MarketPage\.astro: \\?"xyz:T/);
+		const lone = join(single, "apps/website");
+		cpSync(join(WEBSITE_ROOT, "src"), join(lone, "src"), { recursive: true });
+		mkdirSync(join(lone, "tests"), { recursive: true });
+		cpSync(testFile, join(lone, "tests/copy-contract.test.mjs"));
+		mkdirSync(join(single, "brand"), { recursive: true });
+		cpSync(join(WEBSITE_ROOT, "../../brand/brand.json"), join(single, "brand/brand.json"));
+		const lonely = runR10(lone);
+		assert.notEqual(lonely.status, 0);
+		assert.match(`${lonely.stdout}${lonely.stderr}`, /ERR_MODULE_NOT_FOUND|Cannot find module/);
 	} finally {
-		rmSync(source, { recursive: true, force: true });
+		rmSync(single, { recursive: true, force: true });
 	}
 });
 
 function siteCatalogMarketName(key) {
 	const coin = [...MARKETS.keys()].find((candidate) => keyOf(candidate) === key);
 	if (coin === undefined) return undefined;
-	const catalog = siteCatalogInput(true).registry.find((entry) => entry.coin === coin);
+	const catalog = testCatalogInput(true).registry.find((entry) => entry.coin === coin);
 	return catalog?.name;
 }
 

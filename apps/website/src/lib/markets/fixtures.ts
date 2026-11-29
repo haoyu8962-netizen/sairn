@@ -1,5 +1,5 @@
 // Fixture markets of work package D, used only while the fixture switch is on (WEBSITE_FIXTURES=1): a fixture dex
-// added to the snapshot, its registry entries, batches, a migration, market Q&A and ledger records. Every key, coin
+// added to the snapshot, its registry entries, batches, a migration and ledger records. Every key, coin
 // and name carries "fixture", so nothing collides with a real market and a normal build shows none of it. The fee
 // scale 0.25 occurs nowhere in the real snapshot, so no fixture shares a signature with a real market.
 //
@@ -11,13 +11,15 @@
 // an old contract converted into the first stock, with notices in en and ja, none in fr, where the new contract's
 // batch is closed, and none in ko in a build, where the new page is still pending (migration-target-unavailable);
 // and an old contract whose English URL was withdrawn.
+//
+// The stock's Q&A is not here: it is two files of work package C's market-qa collection,
+// tests/fixtures/content/market-qa/fixturedex-stocka/{en,ja}.json (English revision 1, Japanese revision 2), which
+// the build reads like real Q&A (site-qa.ts) and node tests read from disk (tests/market-qa-files.mjs).
 
 import type { MarketBatch } from "../../config/market-batches.ts";
 import type { MarketMigration } from "../../config/market-migrations.ts";
 import type { MarketRegistryEntry } from "../../config/market-registry.ts";
-import type { LocaleCode } from "../../i18n/locales.ts";
 import type { Ledger, LedgerRecord } from "../publication/types.ts";
-import type { MarketQaFile } from "./catalog.ts";
 import type { SnapshotDex, SnapshotMarket } from "./rules.ts";
 import type { PreIpoTermsInput } from "./terms.ts";
 
@@ -143,28 +145,6 @@ export const FIXTURE_MIGRATIONS: readonly MarketMigration[] = [
 	{ from: FIXTURE_COINS.old, to: FIXTURE_COINS.stock, on: "2026-11-20", sourceUrl: FIXTURE_SOURCE, readOn: READ_ON, fromCategory: "stocks" },
 	{ from: FIXTURE_COINS.oldWithdrawn, to: FIXTURE_COINS.stock, on: "2026-11-20", sourceUrl: FIXTURE_SOURCE, readOn: READ_ON, fromCategory: "stocks" },
 ];
-
-function qaFile(locale: LocaleCode, revision: number): MarketQaFile {
-	return {
-		market: FIXTURE_COINS.stock,
-		locale,
-		revision,
-		...(locale === "en" ? {} : { translatedFrom: 1 }),
-		rules: [],
-		claims: [],
-		items: [
-			{
-				group: "underlying:fixture stock a/hyperliquid.head",
-				anchor: "qa-fixture-what-is",
-				q: `Fixture question (${locale})`,
-				a: `Fixture answer (${locale}).`,
-			},
-		],
-	};
-}
-
-/** Market Q&A of the fixtures: English revision 1, Japanese revision 2. */
-export const FIXTURE_QA: readonly MarketQaFile[] = [qaFile("en", 1), qaFile("ja", 2)];
 
 const PUBLISHED = "2026-11-21T06:00:00Z";
 const WITHDRAWN = "2026-11-24T06:00:00Z";

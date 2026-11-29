@@ -6,7 +6,8 @@ import { getLocale, type LocaleCode } from "../../i18n/locales.ts";
 import { translate, type UiDictionary } from "../../i18n/ui.ts";
 import { fixturesEnabled, getPublication } from "../publication/site.ts";
 import type { ResolvedPage } from "../publication/types.ts";
-import { getSiteCatalog } from "./site-catalog.ts";
+import { marketRoutePages } from "./route-pages.ts";
+import { getSiteCatalog } from "./site-qa.ts";
 import type { CommonText, ViewContext } from "./views.ts";
 
 const COMMON = import.meta.glob<{ default: UiDictionary }>("../../i18n/ui/common/*.json", { eager: true });
@@ -26,7 +27,7 @@ export async function viewContext(locale: LocaleCode): Promise<ViewContext> {
 	const publication = await getPublication();
 	return {
 		locale,
-		catalog: getSiteCatalog(fixturesEnabled()),
+		catalog: await getSiteCatalog(fixturesEnabled()),
 		isGenerated: (key, pageLocale) => publication.isGenerated(key, pageLocale),
 		common: commonText(locale),
 	};
@@ -37,8 +38,7 @@ export function localeParam(locale: LocaleCode): string | undefined {
 	return getLocale(locale).segment ?? undefined;
 }
 
-/** Generated pages of this build whose key passes `match`, for getStaticPaths. */
+/** Generated pages of this build that work package D's providers reported or declared and that pass `match`. */
 export async function generatedPages(match: (page: ResolvedPage) => boolean): Promise<ResolvedPage[]> {
-	const publication = await getPublication();
-	return publication.generatedPages().filter(match);
+	return marketRoutePages(await getPublication(), match);
 }

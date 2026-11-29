@@ -28,7 +28,11 @@ test("without a ledger record an eligible market page is pending in the plan and
 	assert.deepEqual(state(plan, "markets/xyz-tsm", "en"), ["ineligible", "batch-closed"]);
 	assert.deepEqual(state(plan, "markets/btc", "ja"), ["ineligible", "batch-closed"]);
 	assert.deepEqual(state(plan, "markets/io-anth", "en"), ["ineligible", "market-ineligible"]);
-	assert.equal(plan.pages.some((page) => page.key.includes("fixture")), false, "no fixture page without the switch");
+	// Fixture pages by the provider's fixture flag (B's review, integration), not by the word in a key.
+	const fixturePlan = await resolve("plan", { fixtures: true });
+	const fixtureKeys = new Set(fixturePlan.pages.filter((page) => page.fixture).map((page) => page.key));
+	assert.ok(fixtureKeys.size >= 5, "the fixture provider reports its pages with the switch on");
+	assert.equal(plan.pages.some((page) => page.fixture || fixtureKeys.has(page.key)), false, "no fixture page without the switch");
 	const entry = plan.plan(null).pages.find((page) => page.key === "markets/btc" && page.locale === "en");
 	assert.deepEqual([entry.coin, entry.intents, entry.revision], ["BTC", ["head", "what_is", "fees"], null]);
 	assert.match(entry.fingerprint, /^[0-9a-f]{64}$/);

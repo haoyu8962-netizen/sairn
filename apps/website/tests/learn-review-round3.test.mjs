@@ -266,8 +266,8 @@ test("merge seam: the routes build only pages of C's providers", () => {
 	const documents = new Set(["learn/guide|en", "learn/fixture-c-guide|en", "learn/fixture-partial|en", "learn/legacy|en"]);
 	assert.deepEqual(
 		contentPages(publication, documents, "learn").map((page) => page.key),
-		["learn/guide", "learn/fixture-c-guide", "learn/legacy"],
-		"another provider's page is left out even with a file of the same key; a page without the field (before B's second step) stays",
+		["learn/guide", "learn/fixture-c-guide"],
+		"another provider's page is left out even with a file of the same key; so is a page without a provider (integration: every resolved page has one)",
 	);
 	assert.deepEqual(catalogPages(publication, "learn").map((page) => page.key), ["learn"]);
 	assert.deepEqual(catalogPages(publication, "glossary"), []);
