@@ -243,4 +243,3 @@ export {
 } from "./markets";
 export { getMarketKindFromName } from "./markets/helper";
 export { type UseSpotTokensReturn, useSpotTokens } from "./markets/use-spot-tokens";
-export { type DepositStatus, type UseDepositResult, useDeposit } from "./use-deposit";
