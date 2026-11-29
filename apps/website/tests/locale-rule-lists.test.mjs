@@ -336,7 +336,7 @@ test("every pinned example, planted into a clean draft of its language, is found
 
 test("the review's violating sentences are found by the entry they belong to; ordinary sentences pass", () => {
 	const ruleSet = loadRuleSet();
-	assert.equal(REVIEW_CASES.found.length, 19, "the review's 18 sentences and the full-name VPN one");
+	assert.equal(REVIEW_CASES.found.length, 20, "round 1's 18 sentences, the full-name VPN one and round 2's 本人確認の手続きは必要ありません");
 	for (const { locale, id, text } of REVIEW_CASES.found) {
 		const problems = checkText(cleanDraft(REAL.get(locale)).replace("MARKER", text), locale, ruleSet);
 		assert.ok(problems.some((problem) => problem.message.includes(`(${id})`)), `${id}: ${JSON.stringify(text)} was not found`);

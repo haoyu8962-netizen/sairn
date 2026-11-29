@@ -429,7 +429,7 @@ test("value tokens must be registered and closed; the refusal and the acceptance
 		JSON.stringify(refused),
 	);
 	assert.ok(refused.some(([, message]) => message.includes(`{{value:${UNREGISTERED}}} is not in src/lib/values/registry.ts`)));
-	assert.ok(refused.some(([, message]) => /"\{\{broken\}\}" is not a \{\{value:<id>\}\} token/.test(message)));
+	assert.ok(refused.some(([, message]) => /"\{\{broken\}\}" is a malformed token/.test(message)));
 	assert.ok(refused.some(([, message]) => /unclosed or stray \{\{/.test(message)), "a token without its closing braces is reported");
 	// Registered (here: injected) ids pass, whatever the registry holds today.
 	const accepted = values({ valueIds: [UNREGISTERED] });
@@ -687,7 +687,8 @@ test("a translation that drops a token, changes a number, loses a section or swa
 	files["stale-wording/ja.md"] = japanese(`${faithful}\n\n最大レバレッジで取引できます。`, { translatedFrom: 2 });
 	files["ahead/ja.md"] = japanese(faithful, { translatedFrom: 4 });
 	const directory = tempDir(files);
-	const run = (name) => problemsOf(check({ type: "learn", files: [join(directory, name, "ja.md")], against: join(directory, "en.md") }));
+	// The English draft must pass on its own (review round 2, item 2), so its token is registered here.
+	const run = (name) => problemsOf(check({ type: "learn", files: [join(directory, name, "ja.md")], against: join(directory, "en.md"), valueIds: ["fee.taker.base"] }));
 	const translationProblems = (name) => run(name).filter((problem) => problem.rule === "translation").map((problem) => problem.message);
 	const reports = (name, pattern) => assert.ok(translationProblems(name).some((message) => pattern.test(message)), `${name}: ${translationProblems(name).join(" | ")}`);
 	assert.deepEqual(translationProblems("faithful"), []);
@@ -827,4 +828,258 @@ test("a forbidden wording in a dictionary is reported", () => {
 		],
 	);
 	assert.equal(result.files[0].problems[0].line, Object.keys(common).length + 2, "the line of the offending entry");
+});
+
+// --------------------------------------------------------------------------------------------------------------
+// Review round 2 (Codex, 2026-11-29, range 53a62b6b..a82dcae4). Each test names the item it closes.
+
+const FORMAL = loadRuleSet();
+const numberProblems = (result) =>
+	problemsOf(result)
+		.filter((problem) => problem.rule === "numbers")
+		.map((problem) => /"(.+?)"/.exec(problem.message)[1]);
+
+/** A clean draft of `locale` whose first section holds `sentence`. */
+function sentenceDraft(locale, sentence) {
+	return draft({
+		locale,
+		...(locale === "en" ? {} : { translatedFrom: 1 }),
+		body: `The lead paragraph answers the question in two sentences.\n\n## First section {#first-section}\n\n${sentence}\n`,
+	});
+}
+
+test("market numbers are read as the reader sees them and joined by a hyphen (round 2, blocking 1)", () => {
+	const directory = tempDir({
+		"emphasis/en.md": sentenceDraft("en", "The funding interval is **8** hours and minimum order is 10 **contracts**."),
+		"hyphen/en.md": sentenceDraft("en", "Check the 24-hour trading volume before you trade."),
+		"split/en.md": sentenceDraft("en", "Funding settles every <em>8</em>\nhours."),
+		"code/en.md": sentenceDraft("en", "The settings file reads:\n\n    funding interval: 8 hours\n\nNothing else."),
+		"invisible/en.md": sentenceDraft("en", "The funding interval is 8\u200Bhours, then 9\u00ADhours, then 10<!-- note -->hours."),
+		"dash/en.md": sentenceDraft("en", "Check the 24–hour trading volume."),
+		"heading/en.md": draft({
+			body: "The lead paragraph answers the question.\n\n## The funding interval {#first-section}\n\nIt is 8 hours.\n\n## Reading {#reading}\n\nRead this in 2 minutes.\n",
+		}),
+	});
+	const run = (name) => numberProblems(check({ type: "learn", files: [join(directory, name, "en.md")] }));
+	assert.deepEqual(run("emphasis"), ["8 hours", "10 contracts"]);
+	assert.deepEqual(run("hyphen"), ["24-hour"]);
+	assert.deepEqual(run("split"), ["8 hours"], "a number and its unit split by a tag and a line break");
+	assert.deepEqual(run("code"), [], "an indented code block is not prose");
+	assert.deepEqual(run("invisible"), ["8hours", "9hours", "10hours"], "a zero-width space, a soft hyphen or an HTML comment between them is not shown");
+	assert.deepEqual(run("dash"), ["24–hour"]);
+	assert.deepEqual(run("heading"), ["8 hours"], "a sentence under a heading about a market parameter counts; a reading time under another heading does not");
+});
+
+// Ten languages: a market parameter (duration and size) is reported, a reading time or a count of the article's own
+// content is not (round 2, important 6, second half; decided by the coordination session).
+const MARKET_NUMBER_CASES = {
+	en: {
+		market: ["The funding interval is 8 hours and the minimum order is 10 contracts.", ["8 hours", "10 contracts"]],
+		ordinary: ["Read this in 2 minutes. This article compares 10 contracts."],
+	},
+	"zh-Hans": {
+		market: ["资金费率每 8 小时结算一次，最小下单量为 10 张合约。", ["8 小时", "10 张合约"]],
+		ordinary: ["2 分钟读完。本文比较 10 份合约。这段视频长 5 分钟。"],
+	},
+	"zh-Hant": {
+		market: ["資金費率每 8 小時結算一次，最小下單量為 10 張合約。", ["8 小時", "10 張合約"]],
+		ordinary: ["2 分鐘讀完。本文比較 10 份合約。"],
+	},
+	ja: {
+		market: ["資金調達は 8 時間ごとに精算され、最小注文数量は 10 枚です。", ["8 時間", "10 枚"]],
+		ordinary: ["この記事は 2 分で読めます。この記事では 10 契約を比べます。"],
+	},
+	ko: {
+		market: ["펀딩은 8시간마다 정산되며 최소 주문 수량은 10계약입니다.", ["8시간", "10계약"]],
+		ordinary: ["이 글은 2분이면 읽을 수 있습니다. 이 글은 10계약을 비교합니다."],
+	},
+	es: {
+		market: ["El intervalo de financiación es de 8 horas y la orden mínima es de 10 contratos.", ["8 horas", "10 contratos"]],
+		ordinary: ["Lee este artículo en 2 minutos. Este artículo compara 10 contratos."],
+	},
+	fr: {
+		market: ["L’intervalle de financement est de 8 heures et l’ordre minimum est de 10 contrats.", ["8 heures", "10 contrats"]],
+		ordinary: ["Lisez cet article en 2 minutes. Cet article compare 10 contrats."],
+	},
+	de: {
+		market: ["Das Funding-Intervall beträgt 8 Stunden und die Mindestorder 10 Kontrakte.", ["8 Stunden", "10 Kontrakte"]],
+		ordinary: ["Lesezeit: 2 Minuten. Dieser Artikel vergleicht 10 Kontrakte."],
+	},
+	ar: {
+		market: ["فترة التمويل ٨ ساعات والحد الأدنى للأمر 10 عقود.", ["8 ساعات", "10 عقود"]],
+		ordinary: ["اقرأ هذا المقال في 2 دقائق. يقارن هذا المقال بين 10 عقود."],
+	},
+	hi: {
+		market: ["फंडिंग का अंतराल 8 घंटे है और न्यूनतम ऑर्डर 10 अनुबंध है।", ["8 घंटे", "10 अनुबंध"]],
+		ordinary: ["इसे 2 मिनट में पढ़ें। यह लेख 10 अनुबंध की तुलना करता है।"],
+	},
+};
+
+test("durations and sizes count only as market parameters, in all ten languages (round 2, important 6)", () => {
+	assert.deepEqual(Object.keys(MARKET_NUMBER_CASES).sort(), ["ar", "de", "en", "es", "fr", "hi", "ja", "ko", "zh-Hans", "zh-Hant"]);
+	const files = {};
+	for (const [locale, { market, ordinary }] of Object.entries(MARKET_NUMBER_CASES)) {
+		files[`market-${locale}/${locale.toLowerCase()}.md`] = sentenceDraft(locale, market[0]);
+		files[`ordinary-${locale}/${locale.toLowerCase()}.md`] = sentenceDraft(locale, ordinary[0]);
+	}
+	const directory = tempDir(files);
+	for (const [locale, { market }] of Object.entries(MARKET_NUMBER_CASES)) {
+		const run = (kind) => numberProblems(check({ type: "learn", files: [join(directory, `${kind}-${locale}`, `${locale.toLowerCase()}.md`)] }, FORMAL));
+		assert.deepEqual(run("market"), market[1], `${locale}: the market parameters are reported`);
+		assert.deepEqual(run("ordinary"), [], `${locale}: a reading time and a content count are not`);
+	}
+});
+
+test("with --against, the English draft's own rule problems are reported on the translation (round 2, blocking 2)", () => {
+	const english = readFileSync(join(FIXTURES, "normal/en.md"), "utf8").replace(
+		"Read [the risk disclosure](/risk/) before you trade.",
+		"Read [the risk disclosure](/risk/) before you trade. No KYC. Use stop **market** orders.",
+	);
+	const directory = tempDir({ "en.md": english });
+	assert.deepEqual(
+		[...new Set(problemsOf(check({ type: "learn", files: [join(directory, "en.md")] })).map((problem) => problem.rule))].sort(),
+		["R12", "R14"],
+		"the English draft alone fails R12 and R14",
+	);
+	const run = cli("--type", "learn", "--against", join(directory, "en.md"), "apps/website/tests/fixtures/check-content/normal/ja.md");
+	assert.equal(run.status, 1, run.stdout);
+	const messages = run.json.files[0].problems.filter((problem) => problem.rule === "translation").map((problem) => problem.message);
+	assert.ok(messages.some((message) => /English draft .* has a problem of its own \(R12, line 28\): "No KYC"/.test(message)), messages.join("\n"));
+	assert.ok(messages.some((message) => /English draft .* has a problem of its own \(R14, line 28\)/.test(message)), messages.join("\n"));
+});
+
+test("reference links resolve label to target; Q&A questions keep their numbers and links (round 2, important 3)", () => {
+	const english = draft({
+		body: "The lead paragraph links [the risk page][r].\n\n## First section {#first-section}\n\nThe first section.\n\n[r]: /risk/\n",
+	});
+	const japanese = (lead) =>
+		draft({
+			locale: "ja",
+			translatedFrom: 1,
+			title: "永続契約についてのテスト原稿です",
+			description: "検査のためのテスト用の短い説明文です。",
+			keyPoints: ["ひとつめの要点です。", "ふたつめの要点です。", "みっつめの要点です。"],
+			body: `${lead}\n\n## 最初の節 {#first-section}\n\n最初の節です。\n\n[r]: /risk/\n`,
+		});
+	const directory = tempDir({
+		"en.md": english,
+		"faithful/ja.md": japanese("リード段落は[リスクのページ][r]にリンクします。"),
+		"broken/ja.md": japanese("リード段落は[参照][missing]にリンクします。"),
+		"collapsed/ja.md": japanese("リード段落は[r][]にリンクします。"),
+	});
+	const run = (name) => problemsOf(check({ type: "learn", files: [join(directory, name, "ja.md")], against: join(directory, "en.md") }));
+	assert.deepEqual(run("faithful"), []);
+	assert.deepEqual(run("collapsed"), [], "a collapsed reference resolves too");
+	const broken = run("broken").map((problem) => `${problem.rule} ${problem.message}`);
+	assert.ok(broken.some((message) => /^structure the reference link "\[参照\]\[missing\]" has no definition \[missing\]/.test(message)), broken.join("\n"));
+	assert.ok(broken.some((message) => /^translation the lead: missing links "\/risk\/" of the English draft/.test(message)), broken.join("\n"));
+
+	const qa = JSON.parse(readFileSync(join(FIXTURES, "qa/en.json"), "utf8"));
+	qa.items[0].q = "How do 2 [examples](/risk/) work?";
+	const items = (q) => [
+		{ ...qa.items[0], q, a: "デプロイヤーが定める参照価格に連動する無期限先物です。株式ではなく、所有権も与えません。" },
+		{ ...qa.items[1], q: "TSM の価格はどこから来るのか", a: "参照価格はデプロイヤーが公開しています。このページからその仕様にリンクしています。" },
+	];
+	const qaDirectory = tempDir({
+		"en.json": JSON.stringify(qa),
+		"ok/ja.json": JSON.stringify({ ...qa, locale: "ja", translatedFrom: 1, items: items("2 つの[例](/risk/)はどういう仕組みですか？") }),
+		"changed/ja.json": JSON.stringify({ ...qa, locale: "ja", translatedFrom: 1, items: items("3 つの[例](/privacy/)はどういう仕組みですか？") }),
+	});
+	const qaRun = (name) => problemsOf(check({ type: "market-qa", files: [join(qaDirectory, name, "ja.json")], against: join(qaDirectory, "en.json") })).map((problem) => problem.message);
+	assert.deepEqual(qaRun("ok"), []);
+	assert.deepEqual(qaRun("changed").sort(), [
+		'qa-what-is-tsm question: links "/privacy/" not in the English draft',
+		'qa-what-is-tsm question: missing links "/risk/" of the English draft',
+		'qa-what-is-tsm question: missing numbers "2" of the English draft',
+		'qa-what-is-tsm question: numbers "3" not in the English draft',
+	]);
+});
+
+test("code blocks end where CommonMark ends them; raw HTML and quoted headings and split contract codes are found (round 2, important 5)", () => {
+	const directory = tempDir({
+		"indented/en.md": sentenceDraft("en", "An example of a banned line:\n\n    No KYC\n\nBack to prose."),
+		"quoted/en.md": sentenceDraft("en", "> ```\n> No KYC\n> ```\n\nBack to prose."),
+		"longer/en.md": sentenceDraft("en", "````\n```\nNo KYC\n````\n\nBack to prose."),
+		"list/en.md": sentenceDraft("en", "- A list item.\n\n    No KYC in the list item's second paragraph, which is prose."),
+		"after/en.md": sentenceDraft("en", "> ```\n> code\n\nNo KYC after the quote ends its fence."),
+		"headings/en.md": sentenceDraft("en", "<h1>Heading</h1>\n\n> ## Nested heading\n\nText with `<h2>` in a code span."),
+		"codes/en.md": sentenceDraft("en", "Trade xyz:**Q** or dex2:**ZZZ** here."),
+	});
+	const rules = (name) => problemsOf(check({ type: "learn", files: [join(directory, name, "en.md")] }));
+	for (const name of ["indented", "quoted", "longer"]) assert.deepEqual(rules(name), [], `${name}: the No KYC line is code`);
+	assert.ok(rules("list").some((problem) => problem.rule === "R12"), "four spaces inside a list item are its paragraph, not code");
+	assert.ok(rules("after").some((problem) => problem.rule === "R12"), "a fence inside a blockquote ends with the blockquote");
+	assert.deepEqual(
+		rules("headings").map((problem) => [problem.rule, problem.message.slice(0, 40)]),
+		[
+			["structure", "the body has a raw HTML <h1>; write head"],
+			["structure", "a heading inside a blockquote; headings "],
+		],
+	);
+	assert.deepEqual(
+		rules("codes").filter((problem) => problem.rule === "contracts").map((problem) => problem.message),
+		["xyz:Q is not in the market snapshot", "dex2:ZZZ is not in the market snapshot"],
+	);
+});
+
+test("an out-of-range character reference reads as U+FFFD instead of ending the run (round 2, minor 7)", () => {
+	const directory = tempDir({ "en.md": sentenceDraft("en", "A character &#99999999; and &#xD800; and &#0; in the text.") });
+	const run = cli("--type", "learn", join(directory, "en.md"));
+	assert.equal(run.status, 0, run.stderr);
+	assert.equal(run.json.files.length, 1);
+});
+
+test("value tokens are written exactly as work package C reads them (round 2, merge seam 11)", () => {
+	const directory = tempDir({
+		"spaced/en.md": sentenceDraft("en", "The brand is {{ value:brand.name }} here."),
+		"exact/en.md": sentenceDraft("en", "The brand is {{value:brand.name}} here."),
+		"capital/en.md": sentenceDraft("en", "The brand is {{value:Brand.Name}} here."),
+	});
+	const values = (name) =>
+		problemsOf(check({ type: "learn", files: [join(directory, name, "en.md")], valueIds: ["brand.name", "Brand.Name"] }))
+			.filter((problem) => problem.rule === "values")
+			.map((problem) => problem.message);
+	assert.deepEqual(values("exact"), []);
+	assert.ok(values("spaced").some((message) => message.startsWith('"{{ value:brand.name }}" is a malformed token')), values("spaced").join("\n"));
+	assert.ok(values("capital").some((message) => message.includes("malformed")), "ids are a-z, 0-9, . and -");
+});
+
+test("a validity table's numbers allow a worked example's numbers in the sections the fact anchors (round 2, merge seam 11)", () => {
+	const body = [
+		"The lead has no numbers.",
+		"",
+		"## Worked example {#worked-example}",
+		"",
+		"Assume a 1,000 USDC position and a 0.045% fee: the fee is 0.45 USDC.",
+		"",
+		"## Other section {#other-section}",
+		"",
+		"A 0.045% fee here is not part of the example.",
+	].join("\n");
+	const german = [
+		"Der Einleitungsabsatz enthält keine Zahlen.",
+		"",
+		"## Rechenbeispiel {#worked-example}",
+		"",
+		"Angenommen, eine Position von 1.000 USDC und eine Gebühr von 0,045 %: Die Gebühr beträgt 0,45 USDC.",
+		"",
+		"## Anderer Abschnitt {#other-section}",
+		"",
+		"Eine Gebühr von 0,045 % gehört hier nicht zum Beispiel.",
+	].join("\n");
+	const fact = { id: "F1", critical: true, checkedOn: "2026-11-29", validUntil: "2027-02-27", anchors: ["worked-example"], dependsOn: [], numbers: ["1000", "0.045", "0.45"] };
+	const table = (facts) => JSON.stringify({ key: "learn/fixture-test", revision: 1, criticalChangedInRevision: 1, facts });
+	const answers = "\n  - group: test.what_is\n    anchor: other-section";
+	const directory = tempDir({
+		"en.md": draft({ body, answers }),
+		"de.md": draft({ locale: "de", translatedFrom: 1, body: german, answers }),
+		"validity.json": table([fact]),
+		"plain.json": table([{ ...fact, critical: false }]),
+		"bad.json": table([{ ...fact, numbers: ["1,000"] }]),
+	});
+	const run = (file, facts) => numberProblems(check({ type: "learn", files: [join(directory, file)], facts: join(directory, facts) }, FORMAL));
+	assert.deepEqual(run("en.md", "validity.json"), ["0.045%"], "the example's numbers pass in its section; the same rate elsewhere is reported");
+	assert.deepEqual(run("de.md", "validity.json"), ["0,045 %"], "German writes the same numbers with a decimal comma");
+	assert.deepEqual(run("en.md", "plain.json").length, 4, "a fact that is not critical allows nothing");
+	assert.throws(() => check({ type: "learn", files: [join(directory, "en.md")], facts: join(directory, "bad.json") }), CheckerUsageError);
 });

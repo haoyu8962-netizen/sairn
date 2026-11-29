@@ -14,9 +14,12 @@ import { LOCALES } from "../src/i18n/locales.ts";
 import { parseHtml } from "./built/html.mjs";
 import {
 	BIDI_FIXTURE_MARKERS,
+	BIDI_FIXTURE_VALUES,
 	dictionarySentenceProblems,
 	expectedNotice,
 	fixtureLeaks,
+	isMarketDocument,
+	noticeLanguageProblems,
 	restrictedNoticeProblems,
 	riskSentenceProblems,
 	termsRestrictedAnchor,
@@ -195,12 +198,94 @@ test("the ordinary build's fixture check finds the bidi page wherever it lands (
 		const text = readFileSync(file, "utf8");
 		for (const marker of BIDI_FIXTURE_MARKERS) assert.ok(!text.includes(marker), `${relative(WEBSITE_ROOT, file)} carries the fixture's ${marker}`);
 	}
-	// The fixture rendered under /ar/bidi/, its data-fixture-page attribute removed.
+	// The fixture rendered under /ar/bidi/, its data-bidi-fixture attribute removed.
 	const rendered = '<html lang="ar" dir="rtl"><head><title>اختبار اتجاه النص</title></head><body><section data-variant="isolated"><span data-ltr-case="contract">xyz:TSM</span></section></body></html>';
 	const files = { "ar/bidi/index.html": rendered, "index.html": "<html><body>home</body></html>" };
 	const leaks = fixtureLeaks(Object.keys(files), (file) => files[file]);
 	assert.ok(leaks.length > 0 && leaks.every((leak) => leak.startsWith("ar/bidi/index.html")), JSON.stringify(leaks));
 	assert.deepEqual(fixtureLeaks(["index.html"], () => files["index.html"]), []);
+});
+
+// --------------------------------------------------------------------------------------------------------------
+// Review round 2 (Codex, 2026-11-29, range 53a62b6b..a82dcae4).
+
+test("an href with surrounding spaces is read as the browser reads it (round 2, important 4)", () => {
+	for (const { file, locale } of CASES) {
+		const spaced = read(file).replace('href="/terms/#22-restricted-persons"', 'href=" https://example.invalid/terms/#22-restricted-persons"');
+		assert.ok(notice(spaced, locale).some((problem) => problem.includes("not the site's own Terms page")), file);
+		const tabbed = read(file).replace('href="/terms/#22-restricted-persons"', 'href="\t/terms/#22-restricted-persons "');
+		assert.deepEqual(notice(tabbed, locale), [], `${file}: an on-site link with spaces around it is still on the site`);
+	}
+});
+
+test("text inside a closed <details> is not shown; its summary and an open <details> are (round 2, important 4)", () => {
+	const html = read("en.html");
+	const closed = html.replace(`<p>${RISK.en}</p>`, `<details><summary>Risk</summary><p>${RISK.en}</p></details>`);
+	assert.ok(risk(closed, "en", false).some((problem) => problem.includes("shows no en risk sentence")));
+	assert.deepEqual(risk(html.replace(`<p>${RISK.en}</p>`, `<details open><summary>Risk</summary><p>${RISK.en}</p></details>`), "en", false), []);
+	assert.deepEqual(risk(html.replace(`<p>${RISK.en}</p>`, `<details><summary>${RISK.en}</summary><p>More.</p></details>`), "en", false), []);
+	const market = read("ar-market.html").replace(`<p>${RISK.ar}</p>`, `<details><summary>المخاطر</summary><p>${RISK.ar}</p></details>`);
+	assert.ok(risk(market, "ar", true).some((problem) => problem.includes("shows no ar risk sentence")));
+	const hiddenNotice = html.replace(/<footer>\s*(<p data-restricted-notice>[\s\S]*?<\/p>)\s*<\/footer>/, "<footer><details><summary>Legal</summary>$1</details></footer>");
+	assert.ok(notice(hiddenNotice, "en").some((problem) => problem.includes("the notice is hidden")));
+	// A <dialog> that is not open is not shown either.
+	assert.ok(risk(html.replace(`<p>${RISK.en}</p>`, `<dialog><p>${RISK.en}</p></dialog>`), "en", false).some((problem) => problem.includes("shows no en risk sentence")));
+	assert.deepEqual(risk(html.replace(`<p>${RISK.en}</p>`, `<dialog open><p>${RISK.en}</p></dialog>`), "en", false), []);
+});
+
+// Test text in the shape of work package B step 2's dictionaries, not translations for the site.
+const LATIN = {
+	es: { "risk.sentence": "Los perpetuos usan apalancamiento; puedes perder todo tu margen.", "restricted.notice": "No disponible en EE. UU. ni en otras ubicaciones restringidas." },
+	fr: { "risk.sentence": "Les contrats perpétuels utilisent l’effet de levier ; vous pouvez perdre la totalité de votre marge.", "restricted.notice": "Non disponible aux États-Unis ni dans les autres lieux soumis à restriction." },
+	de: { "risk.sentence": "Perpetuals nutzen Hebelwirkung; Sie können Ihre gesamte Margin verlieren.", "restricted.notice": "Nicht verfügbar in den USA oder an anderen eingeschränkten Orten." },
+};
+
+test("a Spanish, French or German dictionary sentence that is English in other words fails (round 2, important 4)", () => {
+	const english = JSON.parse(readFileSync(join(COMMON, "en.json"), "utf8"));
+	const reworded = "Perpetual contracts can result in a total loss of margin.";
+	for (const [locale, dictionary] of Object.entries(LATIN)) {
+		assert.deepEqual(dictionarySentenceProblems(locale, dictionary, english), [], `${locale}: its own sentences pass`);
+		const risky = dictionarySentenceProblems(locale, { ...dictionary, "risk.sentence": reworded }, english);
+		assert.ok(risky.some((problem) => problem.startsWith("risk.sentence: residual English")), `${locale}: ${risky.join("; ")}`);
+		const noticeProblems = dictionarySentenceProblems(locale, { ...dictionary, "restricted.notice": "Not available in the US or in other places listed in the Terms." }, english);
+		assert.ok(noticeProblems.some((problem) => problem.startsWith("restricted.notice: residual English")), `${locale}: ${noticeProblems.join("; ")}`);
+		assert.ok(noticeLanguageProblems("This service is not available in the US and other places.", locale).some((problem) => problem.startsWith("residual English")), locale);
+	}
+});
+
+test("market pages are found by work package D's marker on <main>, not by their path (round 2, merge seam 9)", () => {
+	const market = read("ar-market.html");
+	for (const marker of ["data-market-page", "data-market-directory", "data-market-listing"]) {
+		assert.ok(isMarketDocument(parseHtml(market.replace("<main data-cta-group>", `<main data-cta-group ${marker}="x">`))), marker);
+	}
+	assert.equal(isMarketDocument(parseHtml(market)), false, "the fixture page has no marker");
+	// Work package B's fixture template (src/lib/publication/fixture-page.astro on its branch), built under markets/.
+	const placeholder = read("en.html").replace("<main>", '<main id="main" data-fixture-page="markets/fixture-alpha" data-fixture-provider="markets">');
+	assert.equal(isMarketDocument(parseHtml(placeholder)), false);
+	assert.deepEqual(risk(placeholder, "en", isMarketDocument(parseHtml(placeholder))), [], "checked as the ordinary page it is");
+	// D's deployer comparison and migration notices live under markets/ too, and are ordinary pages.
+	for (const marker of ["data-deployer-comparison", "data-migration-notice"]) {
+		assert.equal(isMarketDocument(parseHtml(read("en.html").replace("<main>", `<main ${marker}>`))), false, marker);
+	}
+});
+
+test("the bidi fixture's markers are its own, and its values find it after a move, a new title and removed attributes (round 2)", () => {
+	assert.ok(!BIDI_FIXTURE_MARKERS.includes("data-fixture-page"), "the generic marker belongs to work package B's fixture template");
+	const template = '<main id="main" data-fixture-page={page.key} data-fixture-provider={page.provider}>';
+	assert.deepEqual(BIDI_FIXTURE_MARKERS.filter((marker) => template.includes(marker)), [], "B's template carries no bidi marker");
+	const source = readFileSync(resolve(WEBSITE_ROOT, "tests/fixtures/bidi/ar-mixed.astro"), "utf8");
+	assert.ok(source.includes("data-bidi-fixture") && !source.includes("data-fixture-page"));
+	for (const value of BIDI_FIXTURE_VALUES) assert.ok(source.includes(`"${value}"`), `${value} is one of the fixture's values`);
+	// The fixture rendered at ar/reading/, retitled, with data-bidi-fixture and data-ltr-case removed.
+	const rendered =
+		'<html lang="ar" dir="rtl"><head><title>صفحة قراءة</title></head><body><section data-variant="isolated">' +
+		'<h2>عقد <bdi dir="ltr">xyz:TSM</bdi> بتاريخ <bdi dir="ltr">2026-11-29 14:00 UTC</bdi></h2>' +
+		'<p>سعر التمويل الحالي <span><bdi dir="ltr">-0.0125%</bdi></span> والمبلغ <span>1,250.00 USDC</span>.</p>' +
+		'<ul><li>الرسوم: <bdi dir="ltr">0.045% + 0.025% = 0.07%</bdi></li></ul></section></body></html>';
+	assert.deepEqual(fixtureLeaks(["ar/reading/index.html"], () => rendered), ["ar/reading/index.html: carries every value of the bidi fixture"]);
+	// A real market page may show one of those values; that alone is not the fixture.
+	const market = '<html lang="ar" dir="rtl"><body><main data-cta-group data-market-page="markets/xyz-tsm"><p>xyz:TSM <bdi dir="ltr">-0.0125%</bdi></p></main></body></html>';
+	assert.deepEqual(fixtureLeaks(["ar/markets/xyz-tsm/index.html"], () => market), []);
 });
 
 function listFiles(directory) {

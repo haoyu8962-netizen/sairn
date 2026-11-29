@@ -11,7 +11,7 @@ import { fileURLToPath } from "node:url";
 import { RISK_SENTENCE } from "../../src/config/copy.ts";
 import { getLocale, localeOfPath } from "../../src/i18n/locales.ts";
 import { findAll, hasAttr, parseHtml } from "./html.mjs";
-import { expectedNotice, fixtureLeaks, restrictedNoticeProblems, riskSentenceProblems, termsRestrictedAnchor } from "./page-rules.mjs";
+import { expectedNotice, fixtureLeaks, isMarketDocument, MARKET_MAIN_MARKERS, mainCarries, OTHER_MARKETS_MAIN_MARKERS, restrictedNoticeProblems, riskSentenceProblems, termsRestrictedAnchor } from "./page-rules.mjs";
 
 const WEBSITE_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "../..");
 const DIST = resolve(WEBSITE_ROOT, "dist");
@@ -30,8 +30,8 @@ function pageLocale(file) {
 	return localeOfPath(`/${file}`);
 }
 
-/** `markets/…` after the language directory: the market directory, category, deployer and market pages. */
-function isMarketPage(file, locale) {
+/** `markets/…` after the language directory: where the market directory, category, deployer and market pages are built. */
+function underMarkets(file, locale) {
 	const segment = getLocale(locale).segment;
 	const rest = segment ? file.slice(segment.length + 1) : file;
 	return rest.startsWith("markets/");
@@ -73,7 +73,8 @@ test("every block that links into the terminal carries the risk sentence of its 
 			locale,
 			riskSentence: riskSentence(locale),
 			legal: LEGAL.has(file),
-			marketPage: isMarketPage(file, locale),
+			// By the page's own market marker, not its path (review round 2, merge seam 9).
+			marketPage: isMarketDocument(document),
 			// The existing English home page keeps site.test.mjs's rule for its hero market buttons (see page-rules.mjs).
 			sectionGroups: file === "index.html",
 		})) {
@@ -98,6 +99,12 @@ test("an ordinary build carries no fixture page, fixture draft or fixture marker
 		"fixture keys, paths and drafts carry the word fixture; the bidi page carries its own markers wherever it lands",
 	);
 	assert.ok(!existsSync(resolve(DIST, "ar/fixtures")), "the Arabic mixed-direction page is built only with WEBSITE_FIXTURES=1");
+	// In an ordinary build every page under markets/ is one of work package D's pages and says which on its <main>:
+	// a market page, the directory or a listing (R6's page-level group), or the deployer comparison or a migration
+	// notice (ordinary pages). So the R6 test above, which finds market pages by their marker, cannot miss one.
+	const known = [...MARKET_MAIN_MARKERS, ...OTHER_MARKETS_MAIN_MARKERS];
+	const unmarked = PAGES.filter((file) => underMarkets(file, pageLocale(file)) && !mainCarries(readPage(file), known));
+	assert.deepEqual(unmarked, [], `pages under markets/ without one of ${known.join(", ")} on their <main>`);
 });
 
 function readPage(page) {

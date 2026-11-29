@@ -13,7 +13,7 @@
 // - Dictionaries: the risk sentence and the notice of every non-English common dictionary are written in the
 //   dictionary's own language and are not the English sentences.
 
-import { scriptProblems, WRITING_THRESHOLDS } from "../../scripts/content-rules/writing.mjs";
+import { ENGLISH_FUNCTION_WORDS, residualEnglishProblem, scriptProblems, WRITING_THRESHOLDS } from "../../scripts/content-rules/writing.mjs";
 import { byName, closest, contains, findAll, hasAttr, normalizedText } from "./html.mjs";
 
 const BASE = "https://site.test";
@@ -22,20 +22,33 @@ export const TERMINAL_LINK = (element) => element.name === "a" && /[?&]utm_sourc
 
 const BLOCKS = new Set(["article", "br", "details", "div", "figcaption", "figure", "footer", "h1", "h2", "h3", "h4", "header", "li", "main", "nav", "ol", "p", "section", "summary", "ul"]);
 
-/** An element a reader does not see: `hidden`, `aria-hidden="true"`, the `sr-only` class, or an inline display:none. */
+/**
+ * An element a reader does not see: `hidden`, `aria-hidden="true"`, the `sr-only` class, an inline display:none, or a
+ * <dialog> that is not open.
+ */
 export function isHiddenElement(element) {
 	return (
 		Object.hasOwn(element.attrs, "hidden") ||
+		(element.name === "dialog" && !Object.hasOwn(element.attrs, "open")) ||
 		element.attrs["aria-hidden"] === "true" ||
 		/(?:^|\s)sr-only(?:\s|$)/.test(element.attrs.class ?? "") ||
 		/(?:display\s*:\s*none|visibility\s*:\s*hidden)/i.test(element.attrs.style ?? "")
 	);
 }
 
-/** Whether `element` and every ancestor of it are shown. */
+/** A <details> without `open` shows only its first <summary> (HTML §4.11.1). */
+const isClosedDetails = (element) => element.name === "details" && !Object.hasOwn(element.attrs, "open");
+const summaryOf = (details) => details.children.find((child) => child.type === "element" && child.name === "summary") ?? null;
+
+/** Whether `element` and every ancestor of it are shown; inside a closed <details> only its summary is. */
 export function isShown(element) {
+	let child = null;
 	for (let current = element; current; current = current.parent) {
-		if (current.type === "element" && current.attrs && isHiddenElement(current)) return false;
+		if (current.type === "element" && current.attrs) {
+			if (isHiddenElement(current)) return false;
+			if (child && isClosedDetails(current) && child !== summaryOf(current)) return false;
+		}
+		child = current;
 	}
 	return true;
 }
@@ -44,7 +57,8 @@ function shownRaw(node) {
 	if (node.type === "text") return node.value;
 	if (node.type !== "element") return "";
 	if (node.name === "script" || node.name === "style" || node.name === "template" || isHiddenElement(node)) return "";
-	const text = node.children.map(shownRaw).join("");
+	const children = isClosedDetails(node) ? [summaryOf(node)].filter(Boolean) : node.children;
+	const text = children.map(shownRaw).join("");
 	return BLOCKS.has(node.name) ? ` ${text} ` : text;
 }
 
@@ -63,12 +77,24 @@ export function termsRestrictedAnchor(termsDocument) {
 // A notice or a dictionary sentence is short, so measure it whatever its length.
 const SHORT_TEXT_THRESHOLDS = { ...WRITING_THRESHOLDS, minLettersToMeasure: 0 };
 
-/** Problems with the notice's language: English names the restricted locations; other languages are written in their own script. */
+/**
+ * The writing problems of a short translated sentence: its script, and its residual English. The script alone cannot
+ * tell Spanish, French or German from English (all Latin), so the English-word share is measured too:
+ * "Perpetual contracts can result in a total loss of margin." fails as French (review round 2, item 4).
+ */
+export function shortTextProblems(locale, text) {
+	const problems = scriptProblems(locale, text, SHORT_TEXT_THRESHOLDS);
+	const residual = residualEnglishProblem(locale, text, SHORT_TEXT_THRESHOLDS, ENGLISH_FUNCTION_WORDS);
+	if (residual) problems.push(`residual English: ${residual}`);
+	return problems;
+}
+
+/** Problems with the notice's language: English names the restricted locations; other languages are written in their own script and words. */
 export function noticeLanguageProblems(text, locale) {
 	if (text.trim() === "") return ["the notice is empty"];
 	if (locale === "en") return /restricted locations/i.test(text) ? [] : ["the English notice does not say \"restricted locations\""];
 	if (/restricted locations/i.test(text)) return [`the ${locale} notice is still the English sentence`];
-	return scriptProblems(locale, text, SHORT_TEXT_THRESHOLDS);
+	return shortTextProblems(locale, text);
 }
 
 /**
@@ -91,8 +117,17 @@ export function expectedNotice(dictionary) {
 
 const collapse = (text) => text.replace(/\s+/g, " ").trim();
 
-/** An href that leaves the site: a scheme (`https:`, `mailto:`) or a protocol-relative `//host`. */
-const OFF_SITE = (href) => /^[a-z][a-z0-9+.-]*:/i.test(href) || href.startsWith("//");
+/**
+ * An href as the browser reads it (URL standard, basic URL parser): leading and trailing C0 controls and spaces
+ * removed, tabs and line breaks anywhere removed. So `" https://example.invalid/terms/"` leaves the site.
+ */
+export const browserHref = (href) => (href ?? "").replace(/^[\u0000-\u0020]+|[\u0000-\u0020]+$/g, "").replace(/[\t\n\r]/g, "");
+
+/** An href that leaves the site: a scheme (`https:`, `mailto:`) or a protocol-relative `//host` (or `\\host`). */
+const OFF_SITE = (href) => {
+	const clean = browserHref(href);
+	return /^[a-z][a-z0-9+.-]*:/i.test(clean) || /^[/\\]{2}/.test(clean);
+};
 
 export function restrictedNoticeProblems(document, { locale, anchor, notice: expected }) {
 	const notices = findAll(document, hasAttr("data-restricted-notice"));
@@ -104,12 +139,12 @@ export function restrictedNoticeProblems(document, { locale, anchor, notice: exp
 		if (notice.name !== "p") problems.push(`${where}: the notice is a <${notice.name}>, not a <p>`);
 		if (!closest(notice, byName("footer"))) problems.push(`${where}: the notice is not in the shared footer`);
 		if (!isShown(notice)) problems.push(`${where}: the notice is hidden`);
-		const termsLinks = findAll(notice, (element) => element.name === "a" && new URL(element.attrs.href ?? "", BASE).pathname === "/terms/");
+		const termsLinks = findAll(notice, (element) => element.name === "a" && new URL(browserHref(element.attrs.href), BASE).pathname === "/terms/");
 		if (termsLinks.length === 0) problems.push(`${where}: the notice does not link to the Terms`);
 		for (const link of termsLinks) {
 			const href = link.attrs.href ?? "";
 			if (OFF_SITE(href)) problems.push(`${where}: links to ${href}, which is not the site's own Terms page`);
-			const hash = decodeURIComponent(new URL(href, BASE).hash.slice(1));
+			const hash = decodeURIComponent(new URL(browserHref(href), BASE).hash.slice(1));
 			if (hash !== anchor) problems.push(`${where}: links to /terms/#${hash}, not to §2.2 (#${anchor})`);
 			if (expected?.linkText && shownText(link) !== expected.linkText) problems.push(`${where}: the Terms link says "${shownText(link)}", not "${expected.linkText}"`);
 		}
@@ -186,7 +221,7 @@ export function dictionarySentenceProblems(locale, dictionary, englishDictionary
 		if (typeof value !== "string") continue;
 		const text = value.replace(/\{[A-Za-z][A-Za-z0-9_]*\}/g, " ").trim();
 		if (englishDictionary && value === englishDictionary[key]) problems.push(`${key}: still the English text`);
-		for (const problem of scriptProblems(locale, text, SHORT_TEXT_THRESHOLDS)) problems.push(`${key}: ${problem}`);
+		for (const problem of shortTextProblems(locale, text)) problems.push(`${key}: ${problem}`);
 	}
 	return problems;
 }
@@ -194,9 +229,34 @@ export function dictionarySentenceProblems(locale, dictionary, englishDictionary
 /**
  * Markers that exist only in the Arabic mixed-direction test page (tests/fixtures/bidi/ar-mixed.astro); the tests
  * check that each one is in that file and in no file under src/. A page of an ordinary build that carries one is the
- * fixture leaking, whatever its path and even with data-fixture-page removed.
+ * fixture leaking, whatever its path. The attribute is the page's own `data-bidi-fixture`, not the generic
+ * `data-fixture-page` of work package B's fixture template (review round 2, merge seam 9). The page is also found by
+ * its content, with its attributes and title changed (review round 2: moved to ar/reading/, retitled, data-ltr-case
+ * removed): see BIDI_FIXTURE_VALUES.
  */
-export const BIDI_FIXTURE_MARKERS = ["data-fixture-page", "data-ltr-case", "اختبار اتجاه النص"];
+export const BIDI_FIXTURE_MARKERS = ["data-bidi-fixture", "data-ltr-case", "اختبار اتجاه النص"];
+
+/**
+ * The values the page mixes into its Arabic text. Each alone can be a real page's (a funding rate of -0.0125% on a
+ * market page, a fee sum in an article), so only a page that carries all of them together is the fixture.
+ */
+export const BIDI_FIXTURE_VALUES = ["xyz:TSM", "-0.0125%", "0.045% + 0.025% = 0.07%", "2026-11-29 14:00 UTC", "1,250.00 USDC"];
+
+/**
+ * Whether a built page is a market page in the sense of R6's page-level group (deliverable 4): its <main> carries one
+ * of work package D's market markers. A page is not taken for one by its path, so the placeholder pages of B's
+ * fixture build under markets/ are ordinary pages (review round 2, merge seam 9).
+ */
+export const MARKET_MAIN_MARKERS = ["data-market-page", "data-market-directory", "data-market-listing"];
+/** D's other pages under markets/ (the deployer comparison, a migration notice): ordinary pages for R6. */
+export const OTHER_MARKETS_MAIN_MARKERS = ["data-deployer-comparison", "data-migration-notice"];
+/** Whether the page's <main> carries one of `markers`. */
+export function mainCarries(document, markers) {
+	return findAll(document, (element) => element.name === "main" && markers.some((marker) => hasAttr(marker)(element))).length > 0;
+}
+export function isMarketDocument(document) {
+	return mainCarries(document, MARKET_MAIN_MARKERS);
+}
 
 /** The built files that are, or carry, a fixture: by name, by the word fixture, or by a bidi fixture marker. */
 export function fixtureLeaks(files, read) {
@@ -211,6 +271,7 @@ export function fixtureLeaks(files, read) {
 		const text = read(file);
 		if (/fixture/i.test(text)) leaks.push(`${file}: carries the word fixture`);
 		for (const marker of BIDI_FIXTURE_MARKERS) if (text.includes(marker)) leaks.push(`${file}: carries the bidi fixture's ${marker}`);
+		if (BIDI_FIXTURE_VALUES.every((value) => text.includes(value))) leaks.push(`${file}: carries every value of the bidi fixture`);
 	}
 	return leaks;
 }

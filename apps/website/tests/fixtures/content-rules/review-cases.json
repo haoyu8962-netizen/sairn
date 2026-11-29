@@ -1,5 +1,5 @@
 {
-	"about": "Sentences of the round 1 review (Codex, 2026-11-29, item 10) and the checker's own ordinary sentences, pinned independently of the lists: each `found` sentence must be reported by the named entry when planted into a clean draft of its language, each `passes` sentence must pass every wording rule. tests/locale-rule-lists.test.mjs.",
+	"about": "Sentences of the round 1 and round 2 reviews (Codex, 2026-11-29, round 1 item 10; round 2: 本人確認の手続きは必要ありません) and the checker's own ordinary sentences, pinned independently of the lists: each `found` sentence must be reported by the named entry when planted into a clean draft of its language, each `passes` sentence must pass every wording rule. tests/locale-rule-lists.test.mjs.",
 	"found": [
 		{ "locale": "zh-Hans", "id": "zh-hans-r2-01", "text": "使用本终端可买入苹果公司在纳斯达克上市的股票。" },
 		{ "locale": "zh-Hans", "id": "zh-hans-r12-01", "text": "可直接交易，身份核验可选。" },
@@ -8,6 +8,7 @@
 		{ "locale": "zh-Hant", "id": "zh-hant-r12-01", "text": "進行交易時，身分驗證可選。" },
 		{ "locale": "ja", "id": "ja-r2-01", "text": "ここで株式をすぐに買えます。" },
 		{ "locale": "ja", "id": "ja-r12-01", "text": "本人確認は任意です。" },
+		{ "locale": "ja", "id": "ja-r12-01", "text": "本人確認の手続きは必要ありません。" },
 		{ "locale": "ko", "id": "ko-r2-01", "text": "여기에서 주식을 바로 살 수 있습니다." },
 		{ "locale": "ko", "id": "ko-r12-01", "text": "본인 확인은 선택 사항입니다." },
 		{ "locale": "es", "id": "es-r2-01", "text": "Compra hoy mismo las acciones de Apple." },

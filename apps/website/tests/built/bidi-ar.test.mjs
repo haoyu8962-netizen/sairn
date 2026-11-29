@@ -19,11 +19,16 @@ import { launch } from "./browser.mjs";
 const WEBSITE_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "../..");
 const ORIGIN = "https://site.test";
 const ROUTE = "/ar/fixtures/bidi/";
+// The same page with its <thead> tags removed and its <tr><th> row kept (review round 2, item 8): the browser moves
+// that row into a <tbody>, so a header query that does not ask for thead finds three cells and the column check runs
+// on the wrong row. Served from memory, never written to the build.
+const NO_THEAD_ROUTE = "/ar/fixtures/bidi-no-thead/";
 const OUT = mkdtempSync(join(tmpdir(), "website-bidi-"));
 const TYPES = { ".html": "text/html", ".css": "text/css", ".js": "text/javascript", ".woff2": "font/woff2" };
 
 let browser;
 let measured;
+let measuredWithoutThead;
 
 before(async () => {
 	const run = spawnSync(process.execPath, ["tests/fixtures/bidi/build.mjs", OUT], {
@@ -34,9 +39,13 @@ before(async () => {
 	assert.equal(run.status, 0, `the fixture build failed:\n${run.stderr}`);
 	browser = await launch();
 	const context = await browser.newContext({ viewport: { width: 1100, height: 900 }, deviceScaleFactor: 1 });
+	const built = readFileSync(join(OUT, ROUTE, "index.html"), "utf8");
+	const withoutThead = built.replace(/<\/?thead\b[^>]*>/g, "");
+	assert.equal((built.match(/<\/?thead\b/g) ?? []).length, 4, "both halves of the built page open and close a <thead>");
 	await context.route("**/*", async (route) => {
 		const url = new URL(route.request().url());
 		if (url.origin !== ORIGIN) return route.abort();
+		if (url.pathname === NO_THEAD_ROUTE) return route.fulfill({ status: 200, contentType: "text/html", body: withoutThead });
 		const file = join(OUT, url.pathname.endsWith("/") ? `${url.pathname}index.html` : url.pathname);
 		if (!file.startsWith(OUT) || !existsSync(file)) return route.fulfill({ status: 404, body: "" });
 		return route.fulfill({ status: 200, contentType: TYPES[extname(file)] ?? "application/octet-stream", body: readFileSync(file) });
@@ -44,6 +53,8 @@ before(async () => {
 	const page = await context.newPage();
 	await page.goto(`${ORIGIN}${ROUTE}`);
 	measured = await page.evaluate(measure);
+	await page.goto(`${ORIGIN}${NO_THEAD_ROUTE}`);
+	measuredWithoutThead = await page.evaluate(measure);
 	await context.close();
 });
 
@@ -86,7 +97,7 @@ function measure() {
 				isolated: element.querySelector('bdi[dir="ltr"]') !== null,
 			};
 		});
-		const headers = [...section.querySelectorAll("table th")].map((cell) => cell.getBoundingClientRect().left);
+		const headers = [...section.querySelectorAll("table > thead > tr > th")].map((cell) => cell.getBoundingClientRect().left);
 		const items = [...section.querySelectorAll("li")].map((item) => ({
 			label: item.querySelector("[data-label]").getBoundingClientRect().left,
 			value: item.querySelector("[data-ltr-case]").getBoundingClientRect().right,
@@ -122,6 +133,14 @@ test("the test page is right to left Arabic and uses the shared Ltr component on
 
 test("left-to-right values stay whole and in order; columns, labels and punctuation follow the reading direction", () => {
 	assert.deepEqual(failures("isolated"), []);
+});
+
+test("a table whose header row lost its <thead> fails the column check (review round 2, item 8)", () => {
+	assert.deepEqual(measured.sections.isolated.headers.length, 3, "the page itself has its three header cells in <thead>");
+	assert.ok(
+		bidiFailures(measuredWithoutThead.sections.isolated).includes("table: 0 header columns measured, expected 3"),
+		JSON.stringify(bidiFailures(measuredWithoutThead.sections.isolated)),
+	);
 });
 
 test("without the isolation component the same assertions fail", () => {

@@ -32,7 +32,7 @@ const FEATURE_TERMS = JSON.parse(readFileSync(new URL("./feature-terms.json", im
 export const TYPES = ["learn", "glossary", "market-qa", "ui"];
 
 /** Bumped by hand whenever the checker's own logic changes what it reports; part of rulesVersion. */
-export const CHECKER_LOGIC_VERSION = 2;
+export const CHECKER_LOGIC_VERSION = 3;
 
 /** Shared contract §4.1: any of these rules in `rules` makes a draft high-risk. */
 export const HIGH_RISK_RULES = ["R5", "R7", "R8", "R12", "R13"];
@@ -72,36 +72,79 @@ const NUM = String.raw`[-+−]?\d+(?:[.,٫٬'’]\d+| \d{3}(?!\d))*`;
 const END = String.raw`(?![\p{L}\p{N}])`;
 
 // Hard-coded rates, amounts and market parameters (contract §4.2, pipeline step 4): fees, funding and market
-// parameters come from value tokens. Only the numbers of a hypothetical worked example may be written, and only in
-// the section that a critical fact with a `condition` anchors, and only the numbers its `condition` and `value` hold.
+// parameters come from value tokens. They are read in the text a reader sees (Markdown markup removed, so
+// `**8** hours` reads "8 hours"), one sentence at a time. A number may be joined to its unit by a space, a hyphen or a
+// dash (`24-hour`). Rates and amounts are always market numbers. Durations and sizes count only in a sentence, or a
+// section under a heading, that speaks of a market parameter (`context`: funding, settlement, trading sessions,
+// volume, orders, positions), so a reading time ("Read this in 2 minutes", "2 分钟读完") or a count of the article's
+// own content ("本文比较 10 份合约") is not one. Only the numbers of a hypothetical worked example may be written: those a critical fact of the fact
+// table lists (its `numbers`, or the numbers of its `condition` and `value`), in the sections that fact anchors.
+const JOIN = String.raw`(?:\s|[-‐‑‒–])?`;
+/** Latin-script words: not preceded by a letter, so `volume` is not found in `involume`. */
+const WORDS = (words) => String.raw`(?<!\p{L})(?:${words})`;
+export const MARKET_CONTEXT = {
+	duration: new RegExp(
+		[
+			WORDS(String.raw`funding|intervals?|settle(?:s|d|ment)?|sessions?|trading hours|market hours|volume|expir(?:y|ies|es|ation)|deliver(?:y|ies)?|every\s+\d`),
+			String.raw`资金费|資金費|结算|結算|间隔|間隔|交易时段|交易時段|交易时间|交易時間|开盘|開盤|收盘|收盤|成交额|成交額|成交量|交割|到期|每隔|每\s*\d`,
+			String.raw`資金調達|ファンディング|精算|決済|取引時間|立会|出来高|売買代金|取引高|満期|受渡|\d\s*(?:時間|分|秒)(?:ごと|毎|おき)`,
+			String.raw`펀딩|정산|결제|간격|주기|거래\s?시간|거래량|거래대금|만기|마다`,
+			WORDS(String.raw`financiaci[oó]n|liquidaci[oó]n|intervalo|sesi[oó]n|horario de negociaci[oó]n|volumen|vencimiento|cada\s+\d`),
+			WORDS(String.raw`financement|r[eè]glement|intervalle|s[eé]ance|horaires? de (?:n[eé]gociation|cotation)|[eé]ch[eé]ance|toutes les\s+\d|chaque\s+\d`),
+			WORDS(String.raw`Finanzierung|Abrechnung|Intervall|Handelszeiten?|Handelssitzung|Sitzung|Volumen|Handelsvolumen|Verfall|F[äa]lligkeit|alle\s+\d`),
+			String.raw`تمويل|تسوية|الفاصل الزمني|جلسة|ساعات التداول|حجم التداول|الاستحقاق|كل\s+\d`,
+			String.raw`फंडिंग|निपटान|सेटलमेंट|अंतराल|सत्र|ट्रेडिंग\s?(?:समय|घंटे)|कारोबार|वॉल्यूम|समाप्ति|हर\s+\d`,
+		].join("|"),
+		"iu",
+	),
+	size: new RegExp(
+		[
+			WORDS(String.raw`orders?|minimum|maximum|min|max|positions?|sizes?|lots?|buy(?:s|ing)?|sell(?:s|ing)?|hold(?:s|ing)?|open interest`),
+			String.raw`下单|下單|订单|訂單|委托|委託|最小|最大|最低|持仓|持倉|仓位|倉位|开仓|開倉|平仓|平倉|买入|買入|買進|卖出|賣出|张数|張數|张合约|張合約`,
+			String.raw`注文|建玉|ポジション|売買|購入|売却|発注|数量|ロット`,
+			String.raw`주문|최소|최대|포지션|매수|매도|수량|계약\s?수`,
+			WORDS(String.raw`[oó]rden(?:es)?|pedidos?|m[ií]nim[oa]s?|m[aá]xim[oa]s?|posici[oó]n|posiciones|tama[nñ]o|compra[rs]?|vende[rs]?|lotes?`),
+			WORDS(String.raw`ordres?|minimale?s?|maximale?s?|taille|achet\p{L}*|ach[eè]te\p{L}*|vend(?:re|s|ez)|lots?`),
+			WORDS(String.raw`Orders?|Auftr[aä]ge?|Mindest\p{L}*|Minimum|Maximum|H[öo]chst\p{L}*|Positionen?|Gr[öo](?:ß|ss)e|kaufen|verkaufen|Lose?`),
+			String.raw`أمر|أوامر|الحد الأدنى|الحد الأقصى|مركز|مراكز|حجم|شراء|بيع`,
+			String.raw`ऑर्डर|न्यूनतम|अधिकतम|पोजीशन|पोज़िशन|आकार|खरीद|बेच|मात्रा`,
+		].join("|"),
+		"iu",
+	),
+};
 export const HARD_CODED_NUMBER = [
 	{
 		name: "rate",
-		pattern: new RegExp(String.raw`${NUM}\s?(?:%|‰|‱|٪|(?:bps?|basis points?|por ciento|pour ?cent|Prozent|प्रतिशत)${END}|パーセント|퍼센트)`, "giu"),
+		pattern: new RegExp(String.raw`${NUM}${JOIN}(?:%|‰|‱|٪|(?:bps?|basis points?|por ciento|pour ?cent|Prozent|प्रतिशत)${END}|パーセント|퍼센트)`, "giu"),
 	},
 	{
 		name: "amount",
 		pattern: new RegExp(
-			String.raw`[$€£¥]\s?${NUM}|${NUM}\s?(?:(?:USDC|USDH|USDT|USD|HYPE|dollars?|d[óo]lares|Dollar)${END}|美元|ドル|달러|دولار|डॉलर)`,
+			String.raw`[$€£¥]\s?${NUM}|${NUM}${JOIN}(?:(?:USDC|USDH|USDT|USD|HYPE|dollars?|d[óo]lares|Dollar)${END}|美元|ドル|달러|دولار|डॉलर)`,
 			"giu",
 		),
 	},
 	{
 		name: "duration",
 		pattern: new RegExp(
-			String.raw`${NUM}\s?(?:(?:hours?|hrs?|h|minutes?|mins?|seconds?|secs?|horas?|minutos?|segundos?|heures?|secondes?|Stunden?|Minuten?|Sekunden?)${END}|時間|分間|分(?!の)|秒|小时|小時|分钟|分鐘|시간|분(?![기의])|초(?![과기])|ساعات|ساعة|دقائق|دقيقة|ثوان|ثانية|घंटे|घंटा|मिनट|सेकंड)`,
+			String.raw`${NUM}${JOIN}(?:(?:hours?|hrs?|h|minutes?|mins?|seconds?|secs?|horas?|minutos?|segundos?|heures?|secondes?|Stunden?|Minuten?|Sekunden?)${END}|時間|分間|分(?!の)|秒|小时|小時|分钟|分鐘|시간|분(?![기의])|초(?![과기])|ساعات|ساعة|دقائق|دقيقة|ثوان|ثانية|घंटे|घंटा|मिनट|सेकंड)`,
 			"giu",
 		),
+		context: MARKET_CONTEXT.duration,
 	},
 	{
 		name: "size",
 		pattern: new RegExp(
-			String.raw`${NUM}\s?(?:(?:contracts?|lots?|contratos?|contrats?|Kontrakte?n?)${END}|契約|枚|张合约|張合約|계약|عقود|عقدًا|عقدا|अनुबंध|कॉन्ट्रैक्ट)`,
+			String.raw`${NUM}${JOIN}(?:(?:contracts?|lots?|contratos?|contrats?|Kontrakte?n?)${END}|契約|枚|张合约|張合約|계약|عقود|عقدًا|عقدا|अनुबंध|कॉन्ट्रैक्ट)`,
 			"giu",
 		),
+		context: MARKET_CONTEXT.size,
 	},
 ];
-const VALUE_TOKEN = /\{\{\s*value:([^{}\s]+)\s*\}\}/g;
+/** A value token exactly as work package C's Markdown handler reads it: no spaces, an id of a-z, 0-9, `.` and `-`. */
+export const VALUE_TOKEN_PATTERN = /\{\{value:([a-z0-9.-]+)\}\}/;
+const VALUE_TOKEN = new RegExp(VALUE_TOKEN_PATTERN.source, "g");
+const EXACT_VALUE_TOKEN = new RegExp(`^${VALUE_TOKEN_PATTERN.source}$`);
 const ANY_DOUBLE_BRACE = /\{\{[^{}]*\}\}/g;
 const ANCHOR = /^[a-z0-9-]+$/;
 // ATX headings may be indented by up to three spaces (CommonMark §4.2); four spaces make an indented code block.
@@ -112,6 +155,113 @@ const H2_WITH_ANCHOR = /^(.*?)\s*\{#([^}]*)\}\s*$/;
 const SETEXT_H1 = /^ {0,3}=+[ \t]*$/;
 const SETEXT_H2 = /^ {0,3}-+[ \t]*$/;
 const LIST_ITEM = /^\s*(?:[-*+]|\d+[.)])(?:[ \t]|$)/;
+
+// Code blocks, as CommonMark reads them (§4.4, §4.5, §5.1): an indented code block (four columns past its container,
+// not continuing a paragraph), a fence of three or more backticks or tildes indented at most three columns, closed
+// only by a fence of the same character at least as long, and fences inside a blockquote, which end with it.
+const QUOTE_MARKER = /^ {0,3}>[ \t]?/;
+const FENCE_OPEN = /^(`{3,}|~{3,})(.*)$/;
+const LIST_MARKER = /^([-*+]|\d{1,9}[.)])([ \t]+|$)/;
+const THEMATIC_BREAK = /^(?:(?:\*[ \t]*){3,}|(?:-[ \t]*){3,}|(?:_[ \t]*){3,})$/;
+
+/** Leading whitespace of `text`: its width in columns (a tab runs to the next multiple of 4) and its length. */
+function indentOf(text) {
+	let columns = 0;
+	let chars = 0;
+	for (const char of text) {
+		if (char === " ") columns += 1;
+		else if (char === "\t") columns += 4 - (columns % 4);
+		else break;
+		chars += 1;
+	}
+	return { columns, chars };
+}
+
+/**
+ * For each line of a Markdown body: whether it is code, how many blockquote markers open it, and its content after
+ * them. List items move the base column of indented code and fences to their content column.
+ */
+export function classifyBlocks(lines) {
+	const blocks = [];
+	let fence = null;
+	let previous = "blank";
+	let listIndent = null;
+	for (const line of lines) {
+		let content = line;
+		let quote = 0;
+		for (let marker = QUOTE_MARKER.exec(content); marker; marker = QUOTE_MARKER.exec(content)) {
+			content = content.slice(marker[0].length);
+			quote += 1;
+		}
+		if (fence && quote < fence.quote) fence = null;
+		const { columns, chars } = indentOf(content);
+		const rest = content.slice(chars);
+		if (fence) {
+			if (columns - fence.base <= 3 && new RegExp(`^\\${fence.char}{${fence.length},}[ \\t]*$`).test(rest)) fence = null;
+			blocks.push({ code: true, quote, content });
+			previous = "other";
+			continue;
+		}
+		if (rest === "") {
+			blocks.push({ code: false, quote, content });
+			previous = "blank";
+			continue;
+		}
+		if (listIndent !== null && columns < listIndent && previous === "blank" && !LIST_MARKER.test(rest)) listIndent = null;
+		const base = listIndent ?? 0;
+		const relative = columns - base;
+		if (relative >= 4 && previous !== "paragraph") {
+			blocks.push({ code: true, quote, content });
+			previous = "other";
+			continue;
+		}
+		const open = relative <= 3 ? FENCE_OPEN.exec(rest) : null;
+		if (open && !(open[1][0] === "`" && open[2].includes("`"))) {
+			fence = { char: open[1][0], length: open[1].length, quote, base };
+			blocks.push({ code: true, quote, content });
+			previous = "other";
+			continue;
+		}
+		const item = relative <= 3 && !THEMATIC_BREAK.test(rest) ? LIST_MARKER.exec(rest) : null;
+		if (item) {
+			const spaces = indentOf(item[2]).columns;
+			listIndent = columns + item[1].length + (spaces === 0 || spaces > 4 ? 1 : spaces);
+		}
+		blocks.push({ code: false, quote, content });
+		previous = /^#{1,6}(?:[ \t]|$)/.test(rest) || THEMATIC_BREAK.test(rest) ? "other" : "paragraph";
+	}
+	return blocks;
+}
+
+/** A link reference definition (`[label]: /target`), CommonMark §4.7. */
+const DEFINITION = /^ {0,3}\[((?:[^\]\\\n]|\\.)+)\]:[ \t]*(?:<([^>\n]*)>|(\S+))/;
+/** A full (`[text][label]`) or collapsed (`[label][]`) reference link. */
+const FULL_REFERENCE = /\[((?:[^[\]\\\n]|\\.)*)\]\[((?:[^[\]\\\n]|\\.)*)\]/g;
+/** A shortcut reference (`[label]`), a link only when the label is defined. */
+const SHORTCUT_REFERENCE = /\[((?:[^[\]\\\n]|\\.)+)\](?![([:])/g;
+
+/** A reference label as CommonMark matches it: case-folded, inner whitespace collapsed. */
+export function normalizeLabel(label) {
+	return label.trim().replace(/\s+/g, " ").toLowerCase();
+}
+
+/** The link reference definitions of a body (the first definition of a label wins), label → target. */
+function referenceDefinitions(bodyLines) {
+	const definitions = new Map();
+	for (const entry of bodyLines) {
+		if (entry.code) continue;
+		const match = DEFINITION.exec(entry.text);
+		if (!match) continue;
+		const label = normalizeLabel(match[1]);
+		if (!definitions.has(label)) definitions.set(label, match[2] ?? match[3]);
+	}
+	return definitions;
+}
+
+/** `text` with its inline code spans blanked. */
+function withoutCodeSpans(text) {
+	return text.replace(/(`+)(?!`)[\s\S]*?(?<!`)\1(?!`)/g, (span) => " ".repeat(span.length));
+}
 
 export class CheckerUsageError extends Error {}
 
@@ -150,6 +300,7 @@ export function loadRuleSet({ localesDir = LOCALE_LISTS_DIR, brand } = {}) {
 		hardCodedNumbers: HARD_CODED_NUMBER,
 		contractCode: CONTRACT_CODE_PATTERN,
 		number: NUMBER_PATTERN,
+		valueToken: VALUE_TOKEN_PATTERN,
 	};
 	ruleSet.version = rulesVersion(ruleSet);
 	return ruleSet;
@@ -180,9 +331,10 @@ export function rulesVersion(ruleSet) {
 		legalPaths: ruleSet.legalPaths,
 		highRiskRules: ruleSet.highRiskRules,
 		riskValuePrefixes: ruleSet.riskValuePrefixes,
-		hardCodedNumbers: ruleSet.hardCodedNumbers.map(({ name, pattern }) => ({ name, ...regexData(pattern) })),
+		hardCodedNumbers: ruleSet.hardCodedNumbers.map(({ name, pattern, context }) => ({ name, ...regexData(pattern), context: context ? regexData(context) : null })),
 		contractCode: regexData(ruleSet.contractCode),
 		number: regexData(ruleSet.number),
+		valueToken: regexData(ruleSet.valueToken),
 	};
 	return createHash("sha256").update(canonicalJson(data)).digest("hex");
 }
@@ -227,7 +379,15 @@ export function checkFiles({ type, files, against, facts, snapshot, cwd = proces
 	const parsed = files.map((file) => parseFile(type, file, readInput(resolve(cwd, file), file), context));
 	for (const file of parsed) requireList(file.locale, ruleSet);
 
+	let factTable = null;
+	if (facts !== undefined) {
+		factTable = readFactTable(resolve(cwd, facts), facts);
+		const identities = new Set(parsed.map((file) => file.identity));
+		if (identities.size > 1) throw new CheckerUsageError("--facts covers one draft: give only that draft's files");
+	}
+
 	let english = null;
+	let englishProblems = [];
 	if (against !== undefined) {
 		english = parseFile(type, against, readInput(resolve(cwd, against), against), context);
 		if (english.locale !== "en") throw new CheckerUsageError(`--against ${against} is not an English ${type} file`);
@@ -237,16 +397,12 @@ export function checkFiles({ type, files, against, facts, snapshot, cwd = proces
 				throw new CheckerUsageError(`${file.file} (${file.identity}) is not a translation of ${against} (${english.identity})`);
 			}
 		}
+		// Every rule the English draft breaks, not only its parse problems: a source that fails cannot vouch for its
+		// translation, and a translation that faithfully carries its violation must not pass (review round 2, item 2).
+		englishProblems = checkOne(english, { ...context, english: null, factTable }).problems;
 	}
 
-	let factTable = null;
-	if (facts !== undefined) {
-		factTable = readFactTable(resolve(cwd, facts), facts);
-		const identities = new Set(parsed.map((file) => file.identity));
-		if (identities.size > 1) throw new CheckerUsageError("--facts covers one draft: give only that draft's files");
-	}
-
-	const results = parsed.map((file) => checkOne(file, { ...context, english, factTable }));
+	const results = parsed.map((file) => checkOne(file, { ...context, english, englishProblems, factTable }));
 	return {
 		ok: results.every((result) => result.problems.length === 0),
 		rulesVersion: ruleSet.version,
@@ -290,6 +446,9 @@ function readSnapshot(path) {
 	return { coins, names };
 }
 
+/** A canonical decimal (shared contract §4.4): no grouping, no superfluous zeros, no exponent. */
+const CANONICAL_DECIMAL = /^-?(?:0|[1-9]\d*)(?:\.\d*[1-9])?$/;
+
 function readFactTable(path, shown) {
 	let table;
 	try {
@@ -304,6 +463,9 @@ function readFactTable(path, shown) {
 		if (typeof fact?.critical !== "boolean") throw new CheckerUsageError(`${shown}: facts[${index}] has no boolean "critical"`);
 		if (fact.anchors !== undefined && !(Array.isArray(fact.anchors) && fact.anchors.every((anchor) => typeof anchor === "string"))) {
 			throw new CheckerUsageError(`${shown}: facts[${index}].anchors must be a list of anchors`);
+		}
+		if (fact.numbers !== undefined && !(Array.isArray(fact.numbers) && fact.numbers.every((number) => typeof number === "string" && CANONICAL_DECIMAL.test(number)))) {
+			throw new CheckerUsageError(`${shown}: facts[${index}].numbers must be a list of canonical decimals such as "1000" and "0.045"`);
 		}
 		for (const key of ["condition", "value"]) {
 			if (fact[key] !== undefined && fact[key] !== null && typeof fact[key] !== "string" && typeof fact[key] !== "number") {
@@ -392,15 +554,10 @@ function parseDraft(base, fromName, context) {
 	const bodyStart = split ? text.length - split.body.length : 0;
 	const bodyLine = split?.bodyLine ?? 1;
 	const lines = (split ? split.body : text).split("\n");
-	let fence = null;
-	const bodyLines = lines.map((line, index) => {
-		const fenceMatch = /^\s*(```|~~~)/.exec(line);
-		const inFence = fence !== null || fenceMatch !== null;
-		if (fenceMatch) fence = fence === null ? fenceMatch[1] : fence === fenceMatch[1] ? null : fence;
-		return { text: line, line: bodyLine + index, code: inFence };
-	});
+	const bodyLines = classifyBlocks(lines).map((block, index) => ({ text: lines[index], line: bodyLine + index, ...block }));
 	base.bodyStart = bodyStart;
 	base.bodyLines = bodyLines;
+	base.references = referenceDefinitions(bodyLines);
 	const sections = [{ anchor: "", title: null, line: bodyLine, heading: null, lines: [] }];
 	const anchors = new Map();
 	let firstContent = null;
@@ -412,6 +569,23 @@ function parseDraft(base, fromName, context) {
 			continue;
 		}
 		if (firstContent === null && entry.text.trim() !== "") firstContent = entry;
+		const outsideCodeSpans = withoutCodeSpans(entry.text).replace(/<!--.*?-->/g, " ");
+		const rawHeading = /<h([1-6])(?=[\s>/])/i.exec(outsideCodeSpans);
+		if (rawHeading) {
+			add(entry.line, "structure", `the body has a raw HTML <h${rawHeading[1]}>; write headings in Markdown (## Title {#anchor}), and the template prints the only H1`);
+		}
+		for (const reference of outsideCodeSpans.matchAll(FULL_REFERENCE)) {
+			const label = normalizeLabel(reference[2] === "" ? reference[1] : reference[2]);
+			if (!base.references.has(label)) add(entry.line, "structure", `the reference link "${reference[0]}" has no definition [${label}]: in the draft`);
+		}
+		if (entry.quote > 0) {
+			if (ANY_HEADING.test(entry.content) || (previous?.quote > 0 && (SETEXT_H1.test(entry.content) || SETEXT_H2.test(entry.content)) && previous.content.trim() !== "")) {
+				add(entry.line, "structure", "a heading inside a blockquote; headings are not quoted: write ## Title {#anchor} at the top level");
+			}
+			previous = entry;
+			sections.at(-1).lines.push(entry);
+			continue;
+		}
 		const paragraphAbove = previous !== null && previous.text.trim() !== "" && !ANY_HEADING.test(previous.text) && !LIST_ITEM.test(previous.text);
 		if (H1.test(entry.text)) add(entry.line, "structure", "the body has an H1; the template prints the title as the only H1");
 		else if (paragraphAbove && SETEXT_H1.test(entry.text)) {
@@ -572,8 +746,9 @@ function parseQa(base, fromName, context) {
 		const anchors = new Set();
 		const anchorLines = literals.filter((entry) => entry.key === "anchor");
 		const answerLines = literals.filter((entry) => entry.key === "a");
+		const questionLines = literals.filter((entry) => entry.key === "q");
 		const items = Array.isArray(qa.items) ? qa.items : [];
-		const aligned = answerLines.length === items.length && anchorLines.length === items.length;
+		const aligned = answerLines.length === items.length && anchorLines.length === items.length && questionLines.length === items.length;
 		for (const [index, item] of items.entries()) {
 			if (typeof item !== "object" || item === null) {
 				fm(`items[${index}] is not an object`);
@@ -587,7 +762,7 @@ function parseQa(base, fromName, context) {
 				if (anchors.has(item.anchor)) add(line, "structure", `anchor "${item.anchor}" is used twice`);
 				anchors.add(item.anchor);
 			}
-			base.items.push({ ...item, line, answerLine: aligned ? answerLines[index].line : line });
+			base.items.push({ ...item, line, questionLine: aligned ? questionLines[index].line : line, answerLine: aligned ? answerLines[index].line : line });
 		}
 	}
 	base.prose = base.items.flatMap((item) => [item.q, item.a].filter((part) => typeof part === "string")).join("\n");
@@ -691,8 +866,8 @@ function checkOne(file, context) {
 	const tokens = [];
 	for (const view of views.filter((candidate) => candidate.code)) {
 		for (const match of allMatches(ANY_DOUBLE_BRACE, view.text)) {
-			const token = /^\{\{\s*value:([^{}\s]+)\s*\}\}$/.exec(match[0]);
-			if (!token) add(view.line(match.index), "values", `"${match[0]}" is not a {{value:<id>}} token`);
+			const token = EXACT_VALUE_TOKEN.exec(match[0]);
+			if (!token) add(view.line(match.index), "values", `"${match[0]}" is a malformed token: write {{value:<id>}}, no spaces, an id of a-z, 0-9, . and -`);
 			else {
 				tokens.push(token[1]);
 				if (!context.valueIds.has(token[1])) add(view.line(match.index), "values", `{{value:${token[1]}}} is not in src/lib/values/registry.ts`);
@@ -705,8 +880,8 @@ function checkOne(file, context) {
 		}
 	}
 
-	// Contract codes must be in the snapshot.
-	for (const view of views.filter((candidate) => candidate.code)) {
+	// Contract codes must be in the snapshot, read in the source and as shown (`xyz:**Q**` shows "xyz:Q").
+	for (const view of views) {
 		for (const match of allMatches(CONTRACT_CODE, view.text)) {
 			if (!context.snapshot.coins.has(match[0])) add(view.line(match.index), "contracts", `${match[0]} is not in the market snapshot`);
 		}
@@ -752,7 +927,7 @@ function checkOne(file, context) {
 	}
 
 	// Translation against the English draft.
-	if (context.english) compareWithEnglish(file, context.english, context, add);
+	if (context.english) compareWithEnglish(file, context.english, context.englishProblems ?? [], context, add);
 
 	const riskyRules = file.rules.some((rule) => ruleSet.highRiskRules.includes(rule));
 	const riskyTokens = tokens.some((id) => ruleSet.riskValuePrefixes.some((prefix) => id.startsWith(prefix)));
@@ -792,8 +967,17 @@ const LINK_DESTINATION = /^\]\((?:[^()\s]|\([^()\s]*\))*(?:\s+(?:"[^"\n]*"|'[^'\
 const WORD_CHAR = /[\p{L}\p{N}]/u;
 
 /**
- * Markdown as a reader sees it: emphasis, code spans, link and image syntax, HTML tags and backslash escapes
- * removed, entities decoded, a single line break and runs of spaces read as one space. `map[i]` is the index in
+ * The character a numeric character reference stands for. As in HTML, zero, a surrogate or a number past U+10FFFF
+ * reads as U+FFFD instead of throwing (`&#99999999;`).
+ */
+function codePointText(code) {
+	if (!Number.isSafeInteger(code) || code <= 0 || code > 0x10ffff || (code >= 0xd800 && code <= 0xdfff)) return "\uFFFD";
+	return String.fromCodePoint(code);
+}
+
+/**
+ * Markdown as a reader sees it: emphasis, code spans, link and image syntax, HTML tags and comments and backslash
+ * escapes removed, entities decoded, a single line break and runs of spaces read as one space. `map[i]` is the index in
  * `text` of the i-th character of the result, so a match is reported on its source line.
  */
 export function markdownPlain(text) {
@@ -814,6 +998,12 @@ export function markdownPlain(text) {
 			continue;
 		}
 		if (char === "<") {
+			// An HTML comment is not shown (`8<!-- -->hours` reads "8hours").
+			if (text.startsWith("<!--", index)) {
+				const close = text.indexOf("-->", index + 4);
+				index = close === -1 ? text.length : close + 3;
+				continue;
+			}
 			const autolink = /^<((?:https?|mailto):[^<>\s]+)>/.exec(ahead);
 			if (autolink) {
 				for (let k = 0; k < autolink[1].length; k += 1) emit(autolink[1][k], index + 1 + k);
@@ -829,7 +1019,7 @@ export function markdownPlain(text) {
 		if (char === "&") {
 			const entity = /^&(#x[0-9a-f]+|#\d+|[a-z]+);/i.exec(ahead);
 			const body = entity?.[1];
-			const decoded = !body ? null : body[0] === "#" ? String.fromCodePoint(body[1].toLowerCase() === "x" ? Number.parseInt(body.slice(2), 16) : Number(body.slice(1))) : ENTITIES[body.toLowerCase()];
+			const decoded = !body ? null : body[0] === "#" ? codePointText(body[1].toLowerCase() === "x" ? Number.parseInt(body.slice(2), 16) : Number(body.slice(1))) : ENTITIES[body.toLowerCase()];
 			if (decoded) {
 				emit(decoded === " " ? " " : decoded, index);
 				index += entity[0].length;
@@ -888,15 +1078,20 @@ function withoutExemptTerms(prose, context) {
 }
 
 /**
- * The numbers each section may write by hand: a worked example registered as a critical fact of the fact table,
- * with its assumptions in `condition`, anchored to the section. Only the numbers of its `condition` and `value` are
- * allowed there, never the whole section. A fact without a condition (a validity table, or a plain fact) allows none.
+ * The numbers each section may write by hand, as canonical decimals: a worked example registered as a critical fact
+ * of the fact table and anchored to the section. A validity table lists them in the fact's `numbers` (shared
+ * contract §4.4, canonical decimal strings such as "1000" and "0.045"); a full fact table gives them in its
+ * `condition` and `value`, which are read too. Only those numbers are allowed there, never the whole section, and a
+ * fact with neither allows none.
  */
 function workedExampleNumbers(context) {
 	const allowed = new Map();
 	for (const fact of context.factTable?.facts ?? []) {
-		if (!fact.critical || typeof fact.condition !== "string" || fact.condition.trim() === "") continue;
-		const numbers = numbersOf(`${fact.condition}\n${fact.value ?? ""}`);
+		if (!fact.critical) continue;
+		const numbers = [...(fact.numbers ?? [])];
+		if (typeof fact.condition === "string" && fact.condition.trim() !== "") {
+			for (const written of numberText(`${fact.condition}\n${fact.value ?? ""}`).match(NUMBER) ?? []) numbers.push(decimalOf(written, "en"));
+		}
 		for (const anchor of fact.anchors ?? []) {
 			if (!allowed.has(anchor)) allowed.set(anchor, new Set());
 			for (const number of numbers) allowed.get(anchor).add(number);
@@ -905,30 +1100,125 @@ function workedExampleNumbers(context) {
 	return allowed;
 }
 
+/** The locales that write a decimal comma (`0,045`) and group thousands with a full stop or a space. */
+const DECIMAL_COMMA = new Set(["de", "es", "fr"]);
+
+/**
+ * A number as written in `locale`, as a canonical decimal (no grouping, no superfluous zeros: "1,000.50" → "1000.5",
+ * German "0,045" → "0.045"). The last separator is the decimal mark when it is the locale's own, or when fewer or more
+ * than three digits follow it, or for the Arabic decimal mark `٫`; otherwise every separator groups thousands.
+ */
+export function decimalOf(written, locale) {
+	let text = written.replace(/^[−]/, "-").replace(/^\+/, "");
+	const sign = text.startsWith("-") ? "-" : "";
+	text = text.replace(/^-/, "");
+	const separators = [...text.matchAll(/[.,٫٬'’ ]/g)];
+	let integer = text;
+	let fraction = "";
+	const last = separators.at(-1);
+	if (last) {
+		const after = text.slice(last.index + 1);
+		const own = DECIMAL_COMMA.has(locale) ? "," : ".";
+		const repeated = separators.filter((separator) => separator[0] === last[0]).length > 1;
+		if (last[0] === "٫" || (!repeated && (last[0] === own || after.length !== 3) && /[.,]/.test(last[0]))) {
+			integer = text.slice(0, last.index);
+			fraction = after;
+		}
+	}
+	integer = integer.replace(/[.,٫٬'’ ]/g, "").replace(/^0+(?=\d)/, "");
+	fraction = fraction.replace(/0+$/, "");
+	const decimal = fraction === "" ? integer : `${integer}.${fraction}`;
+	return decimal === "0" ? "0" : `${sign}${decimal}`;
+}
+
+const blankOut = (match) => " ".repeat(match.length);
+const FORMAT_CHAR = /^\p{Cf}$/u;
+
+/**
+ * The text the number rules read, from a text a reader sees and the source index of each of its characters: NFKC,
+ * Arabic-Indic and Devanagari digits as ASCII, and value tokens, anchors, URLs, contract codes and digit-bearing names
+ * (`HIP-3`) blanked, character for character, so each match keeps its source index.
+ */
+function numberView(text, map) {
+	let out = "";
+	const outMap = [];
+	for (let index = 0; index < text.length; ) {
+		const char = String.fromCodePoint(text.codePointAt(index));
+		// Invisible format characters (soft hyphen, zero-width space and joiners, direction marks) are not shown, so
+		// `8\u200Bhours` reads "8hours" (review round 2, blocking 1).
+		const normal = FORMAT_CHAR.test(char) ? "" : asciiDigits(char.normalize("NFKC"));
+		for (let k = 0; k < normal.length; k += 1) {
+			out += normal[k];
+			outMap.push(map ? map[index] : index);
+		}
+		index += char.length;
+	}
+	const blanked = out
+		.replace(ANY_DOUBLE_BRACE, blankOut)
+		.replace(/\{#[^}]*\}/g, blankOut)
+		.replace(/\bhttps?:\/\/\S+/g, blankOut)
+		.replace(new RegExp(CONTRACT_CODE_PATTERN.source, "gu"), blankOut)
+		.replace(/\bHIP-\d+\b/gi, blankOut);
+	return { text: blanked, map: outMap };
+}
+
+/** Sentence spans of a text: a full stop, question or exclamation mark before a space, or `。！？؟।;；` or a line break. */
+const SENTENCE_END = /[.!?](?=\s|$)|[。！？؟।;；\n]/gu;
+function sentenceSpans(text) {
+	const spans = [];
+	let start = 0;
+	for (const match of text.matchAll(SENTENCE_END)) {
+		spans.push([start, match.index + match[0].length]);
+		start = match.index + match[0].length;
+	}
+	spans.push([start, text.length]);
+	return spans.filter(([from, to]) => text.slice(from, to).trim() !== "");
+}
+
 function checkDraftNumbers(file, context, add) {
 	const allowed = workedExampleNumbers(context);
-	const check = (text, line, where, permitted = new Set()) => {
-		const cleaned = numberText(text);
-		for (const { name, pattern } of context.ruleSet.hardCodedNumbers) {
-			for (const match of allMatches(pattern, cleaned)) {
-				const numbers = (match[0].match(NUMBER) ?? []).map(canonicalNumber);
-				if (numbers.length > 0 && numbers.every((number) => permitted.has(number))) continue;
-				add(
-					line,
-					"numbers",
-					`hard-coded ${name} "${match[0].trim()}" ${where}: use a {{value:…}} token; only the numbers of a worked example registered as a critical fact with its condition, anchored to this section, may be written`,
-				);
+	const locale = file.locale ?? "en";
+	// A duration or a size counts in a sentence that speaks of a market parameter, or anywhere in a section whose
+	// heading does ("## Funding interval" then "It is 8 hours."). The lead and the front matter have no heading.
+	const check = (view, lineAt, where, permitted, heading = "") => {
+		for (const [start, end] of sentenceSpans(view.text)) {
+			const sentence = view.text.slice(start, end);
+			for (const { name, pattern, context: marketContext } of context.ruleSet.hardCodedNumbers) {
+				if (marketContext && !marketContext.test(sentence) && !marketContext.test(heading)) continue;
+				for (const match of allMatches(pattern, sentence)) {
+					const numbers = (match[0].match(NUMBER) ?? []).map((number) => decimalOf(number, locale));
+					if (numbers.length > 0 && numbers.every((number) => permitted.has(number))) continue;
+					add(
+						lineAt(start + match.index),
+						"numbers",
+						`hard-coded ${name} "${match[0].trim()}" ${where}: use a {{value:…}} token; only the numbers of a worked example registered as a critical fact anchored to this section may be written`,
+					);
+				}
 			}
 		}
 	};
-	for (const { text, line } of file.strings) check(text, line, "in the front matter");
+	for (const { text, line } of file.strings) check(numberView(text), () => line, "in the front matter", new Set());
 	for (const section of file.sections ?? []) {
 		const where = section.anchor ? `in #${section.anchor}` : "in the lead";
 		const permitted = (section.anchor && allowed.get(section.anchor)) || new Set();
-		if (section.heading) check(section.heading.text, section.heading.line, where, permitted);
-		for (const entry of section.lines) {
-			if (!entry.code) check(entry.text, entry.line, where, permitted);
+		// The section as a reader sees it: heading and body, code and link definitions left out, Markdown removed.
+		const entries = [section.heading, ...section.lines].filter(Boolean);
+		const starts = [];
+		let raw = "";
+		for (const entry of entries) {
+			starts.push(raw.length);
+			raw += `${entry.code || DEFINITION.test(entry.text) ? "" : entry.text}\n`;
 		}
+		const plain = markdownPlain(raw);
+		const view = numberView(plain.text, plain.map);
+		const lineAt = (index) => {
+			const offset = view.map[index] ?? 0;
+			let entry = starts.length - 1;
+			while (entry > 0 && starts[entry] > offset) entry -= 1;
+			return entries[entry].line;
+		};
+		const heading = section.heading ? markdownPlain(section.heading.text.replace(/\{#[^}]*\}/g, " ")).text : "";
+		check(view, lineAt, where, permitted, heading);
 	}
 }
 
@@ -973,11 +1263,14 @@ export function numbersOf(text) {
 }
 
 /**
- * Every link target of a text: inline links and images, reference definitions, href attributes in any quoting,
- * autolinks and bare URLs. `locale`'s own language directory is removed from site paths, except before a legal page:
- * those exist in English only, so `/ja/risk/` stays as written and differs from `/risk/`.
+ * Every link target of a text: inline links and images, reference links resolved through `references` (label →
+ * target, the draft's definitions: `[text][label]`, `[label][]`, and `[label]` when the label is defined), href
+ * attributes in any quoting, autolinks and bare URLs. A definition is not a link by itself: what counts is the link
+ * that uses it, so a translation that breaks `[text][r]` loses that link even if it keeps `[r]: /risk/`.
+ * `locale`'s own language directory is removed from site paths, except before a legal page: those exist in English
+ * only, so `/ja/risk/` stays as written and differs from `/risk/`.
  */
-export function linkTargets(text, locale, legalPaths = LEGAL_PATHS) {
+export function linkTargets(text, locale, legalPaths = LEGAL_PATHS, references = new Map()) {
 	const targets = [];
 	const take = (pattern) => {
 		text = text.replace(pattern, (...match) => {
@@ -987,7 +1280,18 @@ export function linkTargets(text, locale, legalPaths = LEGAL_PATHS) {
 	};
 	take(/\]\(\s*<([^>\n]*)>(?:\s+(?:"[^"\n]*"|'[^'\n]*'|\([^)\n]*\)))?\s*\)/g);
 	take(/\]\(\s*((?:[^()\s]|\([^()\s]*\))+)(?:\s+(?:"[^"\n]*"|'[^'\n]*'|\([^)\n]*\)))?\s*\)/g);
-	take(/^ {0,3}\[[^\]\n]+\]:[ \t]*(?:<([^>\n]*)>|(\S+))/gm);
+	text = text.replace(/^ {0,3}\[(?:[^\]\\\n]|\\.)+\]:.*$/gm, " ");
+	text = text.replace(FULL_REFERENCE, (written, label, second) => {
+		const target = references.get(normalizeLabel(second === "" ? label : second));
+		if (target !== undefined) targets.push(target);
+		return " ";
+	});
+	text = text.replace(SHORTCUT_REFERENCE, (written, label) => {
+		const target = references.get(normalizeLabel(label));
+		if (target === undefined) return written;
+		targets.push(target);
+		return " ";
+	});
 	take(/\bhref\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s>"']+))/gi);
 	take(/<((?:https?|mailto):[^<>\s]+)>/g);
 	take(/((?:https?:\/\/|mailto:)[^\s<>()[\]"'`]+[^\s<>()[\]"'`.,;:!?])/g);
@@ -1022,9 +1326,9 @@ function reportDiff(add, line, what, where, { missing, extra }) {
 	if (extra.length > 0) add(line, "translation", `${where}: ${what} ${extra.map((item) => JSON.stringify(item)).join(", ")} not in the English draft`);
 }
 
-function compareWithEnglish(file, english, context, add) {
-	// A source that does not parse cleanly cannot vouch for its translation.
-	for (const problem of english.problems) {
+function compareWithEnglish(file, english, englishProblems, context, add) {
+	// The English draft's own problems, every rule, reported on the translation and marked as the English draft's.
+	for (const problem of englishProblems) {
 		add(null, "translation", `the English draft ${english.file} has a problem of its own (${problem.rule}${problem.line ? `, line ${problem.line}` : ""}): ${problem.message}`);
 	}
 	if (!Number.isInteger(english.revision) || !Number.isInteger(file.translatedFrom)) return;
@@ -1037,7 +1341,7 @@ function compareWithEnglish(file, english, context, add) {
 	if (file.translatedFrom < english.revision) return;
 
 	const locale = file.locale;
-	const links = (text, of) => linkTargets(text, of, context.ruleSet.legalPaths);
+	const links = (text, of, references) => linkTargets(text, of, context.ruleSet.legalPaths, references);
 	reportDiff(add, null, "rules", "front matter", multisetDiff(english.rules, file.rules));
 	reportDiff(add, null, "claims", "front matter", multisetDiff(english.claims, file.claims));
 	if (file.type === "market-qa") {
@@ -1050,8 +1354,13 @@ function compareWithEnglish(file, english, context, add) {
 			const source = english.items.find((candidate) => candidate.anchor === item.anchor);
 			if (!source) continue;
 			reportDiff(add, item.answerLine, "value tokens", item.anchor, multisetDiff(tokensOf(`${source.q}\n${source.a}`), tokensOf(`${item.q}\n${item.a}`)));
-			reportDiff(add, item.answerLine, "numbers", item.anchor, multisetDiff(numbersOf(source.a), numbersOf(item.a)));
-			reportDiff(add, item.answerLine, "links", item.anchor, multisetDiff(links(source.a, "en"), links(item.a, locale)));
+			// The question and the answer each keep their numbers and links (review round 2, item 3).
+			for (const [key, line, part] of [["q", item.questionLine, "question"], ["a", item.answerLine, "answer"]]) {
+				const en = typeof source[key] === "string" ? source[key] : "";
+				const tr = typeof item[key] === "string" ? item[key] : "";
+				reportDiff(add, line, "numbers", `${item.anchor} ${part}`, multisetDiff(numbersOf(en), numbersOf(tr)));
+				reportDiff(add, line, "links", `${item.anchor} ${part}`, multisetDiff(links(en, "en"), links(tr, locale)));
+			}
 		}
 		return;
 	}
@@ -1075,6 +1384,6 @@ function compareWithEnglish(file, english, context, add) {
 	for (const { where, line, en, tr } of pairs) {
 		reportDiff(add, line, "value tokens", where, multisetDiff(tokensOf(en), tokensOf(tr)));
 		reportDiff(add, line, "numbers", where, multisetDiff(numbersOf(en), numbersOf(tr)));
-		reportDiff(add, line, "links", where, multisetDiff(links(en, "en"), links(tr, locale)));
+		reportDiff(add, line, "links", where, multisetDiff(links(en, "en", english.references), links(tr, locale, file.references)));
 	}
 }
