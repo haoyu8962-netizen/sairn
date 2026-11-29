@@ -13,7 +13,7 @@
 // - Dictionaries: the risk sentence and the notice of every non-English common dictionary are written in the
 //   dictionary's own language and are not the English sentences.
 
-import { isClosedDetails as closedDetailsView, ownHiding, ownVisibility, shownIn, treeView } from "../../scripts/content-rules/visible.mjs";
+import { isClosedDetails as closedDetailsView, ownHiding, shownIn, treeView } from "../../scripts/content-rules/visible.mjs";
 import { ENGLISH_FUNCTION_WORDS, residualEnglishProblem, scriptProblems, WRITING_THRESHOLDS, withoutLatinNames } from "../../scripts/content-rules/writing.mjs";
 import { byName, closest, contains, findAll, hasAttr, normalizedText } from "./html.mjs";
 
@@ -25,9 +25,9 @@ const BLOCKS = new Set(["article", "br", "details", "div", "figcaption", "figure
 
 /**
  * An element a reader does not see, by the one definition the content checker uses too
- * (scripts/content-rules/visible.mjs): `hidden`, `aria-hidden="true"`, the `sr-only` class, an inline display:none
- * or opacity:0, a <dialog> that is not open, <script>, <style>, <template>, <noscript>. An inline visibility:hidden is
- * inherited (isShown(), shownText()), as in CSS.
+ * (scripts/content-rules/visible.mjs): `hidden`, `aria-hidden="true"`, the `sr-only` class, a <dialog> that is not
+ * open, <script>, <style>, <template>, <noscript>. A `style` attribute is not read: the pages' content security policy
+ * blocks inline styles (locale-page-rules.test.mjs holds the build to that), so it hides nothing.
  */
 export function isHiddenElement(element) {
 	return element.type === "element" && Boolean(element.attrs) && ownHiding(treeView(element)) !== null;
@@ -41,25 +41,20 @@ export function isShown(element) {
 	return shownIn(element, { parentOf: (node) => node.parent, viewOf, summaryOf });
 }
 
-function shownRaw(node, visibility = null) {
-	if (node.type === "text") return visibility === "hidden" ? "" : node.value;
+/** Hidden nodes are taken out first, then block elements separate the text (as innerText reads it). */
+function shownRaw(node) {
+	if (node.type === "text") return node.value;
 	if (node.type !== "element") return "";
 	const view = viewOf(node);
 	if (view && ownHiding(view)) return "";
-	const own = view ? (ownVisibility(view) ?? visibility) : visibility;
 	const children = view && closedDetailsView(view) ? [summaryOf(node)].filter(Boolean) : node.children;
-	const text = children.map((child) => shownRaw(child, own)).join("");
+	const text = children.map((child) => shownRaw(child)).join("");
 	return BLOCKS.has(node.name) ? ` ${text} ` : text;
 }
 
 /** The text a reader is shown, whitespace collapsed: hidden elements, scripts and styles left out. */
 export function shownText(node) {
-	let visibility = null;
-	for (let current = node.parent; current && visibility === null; current = current.parent) {
-		const view = viewOf(current);
-		if (view) visibility = ownVisibility(view);
-	}
-	return shownRaw(node, visibility).replace(/\s+/g, " ").trim();
+	return shownRaw(node).replace(/\s+/g, " ").trim();
 }
 
 /** The id of the Terms heading of §2.2 ("2.2. Restricted Persons"). */
@@ -144,8 +139,12 @@ export function restrictedNoticeProblems(document, { locale, anchor, notice: exp
 		if (notice.name !== "p") problems.push(`${where}: the notice is a <${notice.name}>, not a <p>`);
 		if (!closest(notice, byName("footer"))) problems.push(`${where}: the notice is not in the shared footer`);
 		if (!isShown(notice)) problems.push(`${where}: the notice is hidden`);
-		const termsLinks = findAll(notice, (element) => element.name === "a" && parsedHref(element.attrs.href)?.pathname === "/terms/");
-		if (termsLinks.length === 0) problems.push(`${where}: the notice does not link to the Terms`);
+		const allTermsLinks = findAll(notice, (element) => element.name === "a" && parsedHref(element.attrs.href)?.pathname === "/terms/");
+		// The link itself must be one a reader can see and follow: a hidden one, or one under a hidden ancestor, is
+		// no link (integration round 1, F important 3).
+		const termsLinks = allTermsLinks.filter((link) => isShown(link));
+		if (allTermsLinks.length > termsLinks.length) problems.push(`${where}: a link to the Terms is hidden (it or an ancestor is not shown)`);
+		if (termsLinks.length === 0) problems.push(`${where}: the notice does not link to the Terms with a link a reader can see`);
 		for (const link of termsLinks) {
 			const href = link.attrs.href ?? "";
 			if (OFF_SITE(href)) problems.push(`${where}: links to ${href}, which is not the site's own Terms page`);

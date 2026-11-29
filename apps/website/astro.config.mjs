@@ -2,6 +2,7 @@ import { defineConfig, fontProviders } from "astro/config";
 import tailwindcss from "@tailwindcss/vite";
 import brand from "../../brand/brand.json" with { type: "json" };
 import { publication } from "./integrations/publication.mjs";
+import { markdownConfig } from "./markdown-options.mjs";
 
 // Latin subset only (plan §6), the same range Fontsource ships for its latin files.
 const LATIN_UNICODE_RANGE = [
@@ -96,11 +97,11 @@ export default defineConfig({
 			directives: CSP_DIRECTIVES,
 		},
 	},
-	// Shiki writes inline style attributes, which the CSP above blocks. The legal pages and the blog have no code
-	// blocks; .prose-body styles a plain <pre> if one appears.
-	markdown: {
-		syntaxHighlight: false,
-	},
+	// One copy of the Markdown settings, which the content checker renders drafts with too (markdown-options.mjs).
+	// Shiki writes inline style attributes, which the CSP above blocks, so there is no highlighter: the legal pages
+	// and the blog have no code blocks, and .prose-body styles a plain <pre> if one appears. The processor is Astro's
+	// own Sätteri processor with one plugin that makes an article or a term with raw HTML fail the build.
+	markdown: markdownConfig(),
 	// The sitemaps are endpoints under src/pages/ that read the page registry (shared contract §8), not an
 	// integration; /blog/ stays out because the existing-page provider registers it as not indexable.
 	// publication() writes the release manifests and runs the build steps of build-steps/ after every other

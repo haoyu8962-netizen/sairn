@@ -1,6 +1,9 @@
 // The content checker reads the rendered body (work package F, third round, 2026-11-29): every input of the last
 // Codex review of round 2 (range 53a62b6b..e42a00ff), run on the new implementation. Each test names the item it
-// closes. The rendering itself, compared with a direct call of Astro's processor, is in check-content-render.test.mjs.
+// closes. Since integration round 1 (2026-11-29) a draft holds no raw HTML and every number a reader sees is reported
+// (decisions 1 and 2): the inputs that used HTML now expect the raw HTML problem, and the numbers are reported as
+// numbers, without units. The rendering itself, compared with Astro's own call, is in check-content-render.test.mjs;
+// the inputs of the integration review are in check-content-int-r1.test.mjs.
 
 import assert from "node:assert/strict";
 import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
@@ -68,45 +71,47 @@ async function run(files, options = {}) {
 const one = async (text, locale = "en", options = {}) => (await run({ [`${locale.toLowerCase()}.md`]: inSection(text, locale) }, options))[0];
 const byRule = (problems, rule) => problems.filter((problem) => problem.rule === rule);
 const written = (problems) => byRule(problems, "numbers").map((problem) => /"(.+?)"/.exec(problem.message)[1]);
+const rawHtml = (problems) => byRule(problems, "structure").filter((problem) => problem.message.startsWith("raw HTML ")).map((problem) => JSON.parse(/^raw HTML ("(?:[^"\\]|\\.)*")/.exec(problem.message)[1]));
 
 // --------------------------------------------------------------------------------------------------------------
-// Blocking 1: market parameters are refused by default, wherever the context sits
+// Blocking 1: every number is refused by default, wherever its context sits
 
 test("a hard-coded market parameter is reported with its context anywhere or nowhere (blocking 1)", async () => {
 	const lead = draft({ body: "The funding interval is fixed. It is 8 hours.\n\n## First section {#first-section}\n\nText.\n" });
-	assert.deepEqual(written((await run({ "en.md": lead }))[0]), ["8 hours"], "the context one sentence earlier, in the lead");
-	assert.deepEqual(written(await one("- Funding interval.\n  - 8 hours")), ["8 hours"], "the context in the list item above");
-	assert.deepEqual(written(await one("| Parameter | Value |\n|---|---|\n| Funding interval. | 8 hours |")), ["8 hours"], "the context in the next table cell");
-	assert.deepEqual(written(await one("It is 8 hours.")), ["8 hours"], "no context at all");
-	assert.deepEqual(written(await one("最小下单量为 10 张。", "zh-Hans")), ["10 张"], "a size in 张 without 合约");
-	assert.deepEqual(written(await one("The settlement date for xyz:TSM is 2027-03-31.")), ["2027-03-31"], "a date");
-	assert.deepEqual(written(await one("Les paiements sont périodiques. Ils sont espacés de 8 heures.", "fr")), ["8 heures"], "French, the context one sentence earlier");
-	assert.deepEqual(written(await one("The taker fee is 0.045&percnt;.")), ["0.045%"], "a rate written with a character reference, as the renderer decodes it");
+	assert.deepEqual(written((await run({ "en.md": lead }))[0]), ["8"], "the context one sentence earlier, in the lead");
+	assert.deepEqual(written(await one("- Funding interval.\n  - 8 hours")), ["8"], "the context in the list item above");
+	assert.deepEqual(written(await one("| Parameter | Value |\n|---|---|\n| Funding interval. | 8 hours |")), ["8"], "the context in the next table cell");
+	assert.deepEqual(written(await one("It is 8 hours.")), ["8"], "no context at all");
+	assert.deepEqual(written(await one("最小下单量为 10 张。", "zh-Hans")), ["10"], "a size in 张 without 合约");
+	assert.deepEqual(written(await one("The settlement date for xyz:TSM is 2027-03-31.")), ["2027", "03", "31"], "a date");
+	assert.deepEqual(written(await one("Les paiements sont périodiques. Ils sont espacés de 8 heures.", "fr")), ["8"], "French, the context one sentence earlier");
+	assert.deepEqual(written(await one("The taker fee is 0.045&percnt;.")), ["0.045"], "a rate written with a character reference, as the renderer decodes it");
 });
 
-test("dates in the forms readers write them are reported", async () => {
-	assert.deepEqual(written(await one("Settles on 2027/03/31, 31/03/2027, March 31, 2027 or 31 March 2027.")), ["2027/03/31", "31/03/2027", "March 31, 2027", "31 March 2027"]);
-	assert.deepEqual(written(await one("満期は 2027年3月31日 です。", "ja")), ["2027年3月31日"]);
-	assert.deepEqual(written(await one("Echéance le 31 mars 2027.", "fr")), ["31 mars 2027"]);
-	assert.deepEqual(written(await one("HIP-3 launched in 2025 with version 1.2.3 of the spec. Step 2 may take a while.")), [], "a year alone, a version, HIP-3 and the verb may are no dates");
-	assert.deepEqual(written(await one("It settles on 31 May 2027, or on May 31.")), ["31 May 2027", "May 31"]);
-	assert.deepEqual(written(await one("这是平台上线 3 周年的纪念。", "zh-Hans")), [], "周年 is an anniversary, not a duration");
+test("dates in the forms readers write them are reported, and so is every other number", async () => {
+	// One report per number and line: a number written twice on a line is reported once.
+	assert.deepEqual(written(await one("Settles on 2027/03/31, 31/03/2027, March 31, 2027 or 31 March 2027.")), ["2027", "03", "31"]);
+	assert.deepEqual(written(await one("Settles on March 31, 2027.")), ["31", "2027"]);
+	assert.deepEqual(written(await one("満期は 2027年3月31日 です。", "ja")), ["2027", "3", "31"]);
+	assert.deepEqual(written(await one("Echéance le 31 mars 2027.", "fr")), ["31", "2027"]);
+	assert.deepEqual(written(await one("HIP-3 launched in 2025 with version 1.2.3 of the spec. Step 2 may take a while.")), ["2025", "1.2.3", "2"], "HIP-3 is a name; a year, a version and a step are numbers");
+	assert.deepEqual(written(await one("这是平台上线 3 周年的纪念。", "zh-Hans")), ["3"], "an anniversary is a number too");
 });
 
-test("only the benign wordings of the locale's list let a duration or a size through (blocking 1, review item 6)", async () => {
+test("no wording lets a number through: the allow list is empty in every language (blocking 1, review item 6)", async () => {
 	const funding = draft({ body: `${FRONT.en.lead}\n\n## Funding interval {#first-section}\n\nRead this in 2 minutes.\n` });
-	assert.deepEqual(written((await run({ "en.md": funding }))[0]), [], "a reading time is benign, also in a section about funding");
-	assert.deepEqual(written(await one("Read an update every 2 minutes.")), ["2 minutes"], "a frequency is not a reading time");
-	assert.deepEqual(written(await one("<p>Funding interval.</p><p>Read this in 2 minutes.</p>")), [], "two paragraphs stay two sentences (important 3)");
-	assert.deepEqual(written(await one("This article compares 10 contracts. The minimum is 10 contracts.")), ["10 contracts"], "only the content count is benign");
-	for (const locale of Object.keys(RULES.benignNumbers)) {
-		for (const entry of RULES.benignNumbers[locale]) assert.ok(entry.why && entry.why.length > 20, `${entry.id} says why`);
-	}
-	assert.deepEqual(Object.keys(RULES.benignNumbers).sort(), ["ar", "de", "en", "es", "fr", "hi", "ja", "ko", "zh-Hans", "zh-Hant"]);
+	assert.deepEqual(written((await run({ "en.md": funding }))[0]), ["2"], "the template prints the reading time; a draft does not");
+	assert.deepEqual(written(await one("Read an update every 2 minutes.")), ["2"]);
+	assert.deepEqual(rawHtml(await one("<p>Funding interval.</p><p>Read this in 2 minutes.</p>")), ["<p>Funding interval.</p><p>Read this in 2 minutes.</p>"], "raw HTML is refused (decision 1)");
+	assert.deepEqual(written(await one("This article compares 10 contracts. The minimum is 10 contracts.")), ["10"], "one report per number and line");
+	assert.deepEqual(Object.keys(RULES.allowedSentences).sort(), ["ar", "de", "en", "es", "fr", "hi", "ja", "ko", "zh-Hans", "zh-Hant"]);
+	for (const [locale, entries] of Object.entries(RULES.allowedSentences)) assert.deepEqual(entries, [], locale);
 });
 
 test("numbers split by markup or invisible characters are still read (round 2 table, item 1)", async () => {
-	assert.deepEqual(written(await one("The settlement cycle lasts 8&#8203;hours. Minimum order: 12 <em>contracts</em>.")), ["8hours", "12 contracts"]);
+	const problems = await one("The settlement cycle lasts 8&#8203;hours. Minimum order: 12 <em>contracts</em>.");
+	assert.deepEqual(written(problems), ["8", "12"]);
+	assert.deepEqual(rawHtml(problems), ["<em>", "</em>"]);
 });
 
 // --------------------------------------------------------------------------------------------------------------
@@ -125,18 +130,20 @@ test("--against compares numbers in each language's canonical form: 1.234 is not
 		],
 	});
 	const [changed] = await run({ "_en.json": JSON.stringify(qa), "ja.json": JSON.stringify(ja("1,234 はどういう仕組みですか？")) }, { type: "market-qa", against: "_en.json" });
-	assert.deepEqual(byRule(changed, "translation").map((problem) => problem.message).sort(), [
+	const own = (problem) => /has a problem of its own \(numbers/.test(problem.message);
+	assert.ok(byRule(changed, "translation").some(own), "the English question's number is forwarded too");
+	assert.deepEqual(byRule(changed, "translation").filter((problem) => !own(problem)).map((problem) => problem.message).sort(), [
 		'qa-what-is-tsm question: missing numbers "1.234" of the English draft',
 		'qa-what-is-tsm question: numbers "1234" not in the English draft',
 	]);
 	const [same] = await run({ "_en.json": JSON.stringify(qa), "ja.json": JSON.stringify(ja("1.234 はどういう仕組みですか？")) }, { type: "market-qa", against: "_en.json" });
-	assert.deepEqual(same, []);
+	assert.deepEqual(byRule(same, "translation").filter((problem) => !own(problem)), []);
 	// German writes the decimal comma: 1,5 there is 1.5 in English and 1.000 is a thousand, so English 1,000 copied
 	// into German as 1,000 is the number one.
 	const english = draft({ body: `${FRONT.en.lead}\n\n## First section {#first-section}\n\nA ratio of 1.5 over 1,000 trades.\n` });
 	const german = (text) => draft({ locale: "de", body: `${FRONT.de.lead}\n\n## Erster Abschnitt {#first-section}\n\n${text}\n` });
 	const [faithful] = await run({ "_en.md": english, "de.md": german("Ein Verhältnis von 1,5 über 1.000 Trades.") }, { against: "_en.md" });
-	assert.deepEqual(faithful, []);
+	assert.deepEqual(byRule(faithful, "translation").filter((problem) => !/has a problem of its own/.test(problem.message)), []);
 	const [copied] = await run({ "_en.md": english, "de.md": german("Ein Verhältnis von 1,5 über 1,000 Trades.") }, { against: "_en.md" });
 	assert.ok(byRule(copied, "translation").some((problem) => /missing numbers "1000"/.test(problem.message)), JSON.stringify(copied));
 });
@@ -151,45 +158,49 @@ test("an unclosed fence in a list item ends with the list item: No KYC after it 
 
 test("a fence right after a list marker is code; headings in list items and raw HTML headings are reported (important 2)", async () => {
 	assert.deepEqual(await one("- ```\n  No KYC\n  ```"), [], "the fenced No KYC is code");
-	for (const [text, depth] of [["- # Nested title", 1], ["- ## Nested title", 2]]) {
-		const problems = byRule(await one(text), "structure");
-		assert.deepEqual(problems.map((problem) => problem.message), [`a heading (<h${depth}> "Nested title") inside a list item; write ## Title {#anchor} at the top level, outside lists`], text);
-	}
-	const raw = byRule(await one('<h1\n id="bad">Heading</h1>'), "structure");
-	assert.deepEqual(raw.map((problem) => [problem.line, problem.message.slice(0, 40)]), [[23, "the body has a raw HTML <h1>; write head"]]);
+	assert.deepEqual(byRule(await one("- # Nested title"), "structure").map((problem) => problem.message), ['an H1 in the body ("Nested title"), also inside a quote or list; the template writes the only H1 from title']);
+	assert.deepEqual(byRule(await one("- ## Nested title"), "structure").map((problem) => problem.message), [
+		'an H2 inside a list ("Nested title"); write each H2 on its own line, outside quotes, lists and other blocks',
+		'an H2 without an anchor ("Nested title"); write "## Nested title {#anchor-id}", the {#anchor-id} plain at the end of the heading',
+	]);
+	const raw = byRule(await one('<h1\n id="bad">Heading</h1>'), "structure").filter((problem) => problem.message.startsWith("raw HTML"));
+	assert.deepEqual(raw.map((problem) => [problem.line, problem.message.slice(0, 40)]), [[22, 'raw HTML "<h1\\n id=\\"bad\\">Heading</h1>"']]);
 	assert.deepEqual(byRule(await one("Text after a paragraph:\n    No KYC"), "R12").length, 1, "four spaces right after a paragraph continue it");
 });
 
 // --------------------------------------------------------------------------------------------------------------
 // Important 3 and 4: only what a reader sees is read; links as the renderer resolves them
 
-test("code, link addresses and attribute values are not prose; a multi-line link definition resolves (important 3, 4)", async () => {
+test("code and link addresses are not prose; a multi-line link definition resolves; HTML attributes are raw HTML (important 3, 4)", async () => {
 	assert.deepEqual(await one("The example `rate = 0.125%` is code."), []);
 	assert.deepEqual(await one("See [the notes]( /risk/12% ) first."), []);
-	assert.deepEqual(await one('<span title="x > 12%">Illustration</span>'), []);
+	assert.deepEqual(rawHtml(await one('<span title="x > 12%">Illustration</span>')), ['<span title="x > 12%">', "</span>"]);
 	assert.deepEqual(await one("See [the notes][r].\n\n[r]:\n  /risk/"), [], "Astro links it to /risk/");
-	const broken = byRule(await one("See [the notes][missing]."), "structure");
-	assert.deepEqual(broken.map((problem) => problem.message), ['the reference link "[the notes][missing]" has no definition [missing]: in the draft']);
+	// A reference without a definition renders as its text; the DOM cannot tell it from escaped brackets, so it is no
+	// structure problem any more (integration round 1, F minor 2: structure is read off the rendered DOM only).
+	assert.deepEqual(await one("See [the notes][missing]."), []);
 });
 
-test("text a browser does not show is not read; visibility can be set back on a child, as in CSS", async () => {
-	assert.deepEqual(written(await one('Shown. <span hidden>8 hours</span> <span style="display:none">9 hours</span> <span style="opacity: 0 !important">10 hours</span>')), []);
-	assert.deepEqual(written(await one('<div style="visibility:hidden">Hidden <span style="visibility: visible">8 hours</span> here.</div>')), ["8 hours"]);
-	assert.deepEqual(written(await one("<details><summary>The 8 hours summary</summary>\n\nIt is 9 hours.\n\n</details>")), ["8 hours"], "a closed <details> shows its summary only");
-	assert.deepEqual(written(await one("<details open><summary>Summary</summary>\n\nIt is 9 hours.\n\n</details>")), ["9 hours"]);
-	assert.deepEqual(written(await one("<dialog>It is 9 hours.</dialog>")), []);
-	assert.deepEqual(written(await one("<!-- It is 9 hours. -->Text.")), []);
+test("text a browser does not show is not read; HTML that would hide it is refused as raw HTML", async () => {
+	const problems = await one('Shown. <span hidden>8 hours</span> <span style="display:none">9 hours</span>');
+	assert.deepEqual(rawHtml(problems), ["<span hidden>", "</span>", '<span style="display:none">', "</span>"]);
+	assert.deepEqual(written(problems), ["9"], "a style attribute hides nothing (the CSP blocks inline styles); hidden does");
+	assert.deepEqual(rawHtml(await one("<details><summary>The 8 hours summary</summary>\n\nIt is 9 hours.\n\n</details>")), ["<details><summary>The 8 hours summary</summary>", "</details>"]);
+	assert.deepEqual(written(await one("<details><summary>The 8 hours summary</summary>\n\nIt is 9 hours.\n\n</details>")), ["8"], "a closed <details> shows its summary only");
+	assert.deepEqual(rawHtml(await one("<dialog>It is 9 hours.</dialog>")), ["<dialog>It is 9 hours.</dialog>"]);
+	assert.deepEqual(rawHtml(await one("<!-- It is 9 hours. -->Text.")), ["<!-- It is 9 hours. -->Text."]);
 });
 
 test("wording rules read the rendered text: smart punctuation and character references do not hide a wording", async () => {
 	assert.deepEqual(byRule(await one("You don't need &#75;YC here, and no&nbsp;KYC there."), "R12").length, 1);
-	assert.deepEqual(byRule(await one("Use a <em>V</em>PN."), "R12").length, 1);
+	assert.deepEqual(byRule(await one("Use a *V*PN."), "R12").length, 1);
+	assert.deepEqual(byRule(await one("Use a <em>V</em>PN."), "R12").length, 1, "the raw HTML is refused and the wording still read");
 });
 
 // --------------------------------------------------------------------------------------------------------------
-// Important 1: a stale translation the contract keeps online
+// Important 1: a stale translation the contract keeps online (changed by decision 3 of integration round 1)
 
-test("a stale translation with unchanged critical facts is not failed because the English draft renamed an anchor (important 1)", async () => {
+test("a stale translation's numbers pass only in a section a critical fact of the current table anchors (important 1, decision 3)", async () => {
 	const english = draft({
 		revision: 3,
 		body: `${FRONT.en.lead}\n\n## Worked example {#funding-example-new}\n\nAssume $1000 at a 0.045% fee.\n\n## Other section {#other-section}\n\nText.\n`,
@@ -208,18 +219,21 @@ test("a stale translation with unchanged critical facts is not failed because th
 		facts: [{ id: "F1", critical: true, checkedOn: "2026-11-29", validUntil: "2027-02-27", anchors: ["funding-example-new"], dependsOn: [], numbers: ["1000", "0.045"] }],
 	});
 	const check = async (text) => (await run({ "_en.md": english, "_facts.json": table, "ja.md": text }, { against: "_en.md", facts: "_facts.json" }))[0];
-	assert.deepEqual(await check(japanese(2)), [], "translatedFrom 2 ≥ criticalChangedInRevision 2: it may stay online");
-	assert.deepEqual(
-		written(await check(japanese(2, "funding-example", "手数料は 0.05% です。"))),
-		["0.05%"],
-		"the example's numbers pass in its old section only; another rate elsewhere is reported",
-	);
+	// The anchor was renamed: the stale translation's example cannot be checked against the table.
+	const renamed = await check(japanese(2));
+	assert.equal(byRule(renamed, "stale-unverifiable").length, 1, JSON.stringify(renamed));
+	assert.deepEqual(written(renamed), ["1000", "0.045"], "its numbers are not allowed in a section the table does not anchor");
+	// The same translation with the current anchor may stay online, and only the example's numbers pass there.
+	assert.deepEqual(await check(japanese(2, "funding-example-new")), []);
+	assert.deepEqual(written(await check(japanese(2, "funding-example-new", "手数料は 0.05% です。"))), ["0.05"], "another rate elsewhere is reported");
 	const changed = await check(japanese(1));
 	assert.ok(byRule(changed, "facts").some((problem) => /anchors #funding-example-new/.test(problem.message)), "translatedFrom 1 < 2: a critical fact changed since");
-	assert.deepEqual(written(changed).sort(), ["$1000", "0.045%"]);
+	assert.deepEqual(written(changed), ["1000", "0.045"]);
 	// Without --against the same reading holds, from the table's revision.
 	const [alone] = await run({ "_facts.json": table, "ja.md": japanese(2) }, { facts: "_facts.json" });
-	assert.deepEqual(alone, []);
+	assert.equal(byRule(alone, "stale-unverifiable").length, 1);
+	const [aloneCurrent] = await run({ "_facts.json": table, "ja.md": japanese(2, "funding-example-new") }, { facts: "_facts.json" });
+	assert.deepEqual(aloneCurrent, []);
 });
 
 test("a validity table's numbers pass only in their anchored section; a renamed or removed section is reported (round 2 table, item 11)", async () => {
@@ -227,8 +241,8 @@ test("a validity table's numbers pass only in their anchored section; a renamed 
 	const table = JSON.stringify({ key: "learn/fixture-test", revision: 1, criticalChangedInRevision: 1, facts: [{ id: "F1", critical: true, anchors: ["worked-example"], numbers: ["1000", "0.045"] }] });
 	const check = async (text) => (await run({ "en.md": text, "_facts.json": table }, { facts: "_facts.json" }))[0];
 	assert.deepEqual(await check(draft({ body: body() })), []);
-	assert.deepEqual(written(await check(draft({ body: body("worked-example", " Assume $1000.") }))), ["$1000"], "moved to the lead");
-	assert.deepEqual(written(await check(draft({ body: body().replace("0.045%", "0.05%") }))), ["0.05%"], "a changed rate");
+	assert.deepEqual(written(await check(draft({ body: body("worked-example", " Assume $1000.") }))), ["1000"], "moved to the lead");
+	assert.deepEqual(written(await check(draft({ body: body().replace("0.045%", "0.05%") }))), ["0.05"], "a changed rate");
 	const renamed = await check(draft({ body: body("other-name") }));
 	assert.ok(byRule(renamed, "facts").length === 1 && written(renamed).length === 2, JSON.stringify(renamed));
 });
@@ -242,13 +256,14 @@ test("a value token written with character references or escapes is refused, as 
 		assert.ok(problems.some((problem) => /only rendered: \[brand\.name\]/.test(problem.message)), `${text}: ${JSON.stringify(problems)}`);
 	}
 	assert.deepEqual(await one("The brand is {{value:brand.name}} here.", "en", { valueIds: ["brand.name"] }), []);
-	const hidden = byRule(await one("<!-- {{value:brand.name}} --> A comment.", "en", { valueIds: ["brand.name"] }), "values");
-	assert.ok(hidden.some((problem) => /only in the source: \[brand\.name\]/.test(problem.message)), "a token in a comment is not shown");
+	const hidden = await one("<!-- {{value:brand.name}} --> A comment.", "en", { valueIds: ["brand.name"] });
+	assert.deepEqual(rawHtml(hidden), ["<!-- {{value:brand.name}} --> A comment."], "a comment is raw HTML");
 	const linked = byRule(await one("A [link](/x/{{value:brand.name}}/).", "en", { valueIds: ["brand.name"] }), "values");
 	assert.ok(linked.some((problem) => /only in the source/.test(problem.message)), "a token in a link address");
 });
 
-test("contract codes split by inline HTML are read as shown; an out-of-range reference does not end the run (round 2 table, items 5, 7)", async () => {
+test("contract codes split by markup are read as shown; an out-of-range reference does not end the run (round 2 table, items 5, 7)", async () => {
+	assert.deepEqual(byRule(await one("Trade xyz:**Q** here."), "contracts").map((problem) => problem.message), ["xyz:Q is not in the market snapshot"]);
 	assert.deepEqual(byRule(await one("Trade xyz:<em>Q</em> here."), "contracts").map((problem) => problem.message), ["xyz:Q is not in the market snapshot"]);
 	assert.deepEqual(await one("A character &#x110000; here."), []);
 });
@@ -273,7 +288,7 @@ test("a Q&A translation that keeps a number but changes a link is reported (roun
 		],
 	};
 	const [problems] = await run({ "_en.json": JSON.stringify(qa), "ja.json": JSON.stringify(translated) }, { type: "market-qa", against: "_en.json" });
-	assert.deepEqual(problems.map((problem) => problem.message).sort(), [
+	assert.deepEqual(byRule(problems, "translation").filter((problem) => !/has a problem of its own \(numbers/.test(problem.message)).map((problem) => problem.message).sort(), [
 		'qa-what-is-tsm question: links "/privacy/" not in the English draft',
 		'qa-what-is-tsm question: missing links "/risk/" of the English draft',
 	]);
@@ -296,21 +311,24 @@ test("a Spanish, French or German sentence with no function word of its language
 	for (const [locale, sentence] of Object.entries(localized)) assert.deepEqual(await one(sentence, locale), [], `${locale}: names in Latin script are no English`);
 });
 
-test("rulesVersion covers the benign number wordings, the function words of Spanish, French and German, and the renderer", async () => {
+test("rulesVersion covers the allow list, the number names, the function words of Spanish, French and German, and the renderer", async () => {
 	const { rulesVersion } = await import("../scripts/content-rules/checker.mjs");
 	const base = rulesVersion(RULES);
 	const variants = {
-		"a benign wording": (set) => {
-			set.benignNumbers = { ...set.benignNumbers, en: set.benignNumbers.en.slice(1) };
+		"an allowed sentence": (set) => {
+			set.allowedSentences = { ...set.allowedSentences, en: [{ id: "en.x", pattern: "x NUM", why: "a test entry" }] };
+		},
+		"a number name": (set) => {
+			set.numberNames = set.numberNames.slice(1);
 		},
 		"a native function word": (set) => {
 			set.nativeFunctionWords = { ...set.nativeFunctionWords, de: set.nativeFunctionWords.de.slice(1) };
 		},
+		"an English closed-class word": (set) => {
+			set.englishClosedClass = set.englishClosedClass.slice(1);
+		},
 		"the renderer's version": (set) => {
 			set.renderer = { ...set.renderer, satteriProcessor: "0.0.0" };
-		},
-		"a number kind": (set) => {
-			set.hardCodedNumbers = set.hardCodedNumbers.filter((kind) => kind.name !== "date");
 		},
 	};
 	for (const [name, change] of Object.entries(variants)) {

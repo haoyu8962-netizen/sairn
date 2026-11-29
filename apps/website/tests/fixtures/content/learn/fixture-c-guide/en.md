@@ -27,13 +27,15 @@ The rate is a share of the order value. It is charged when an order takes liquid
 
 ## How the mark price is used {#mark-price}
 
-The mark price decides unrealized profit and loss. A second mention of the mark price stays plain text.
+The mark price decides unrealized profit and loss. A second mention of the mark price stays plain text. Read [the risk disclosure][risk] before you trade.
+
+[risk]: /risk/
 
 ```text
 mark price in code is not linked
 ```
 
-## Added in revision 2 {#added-later}
+## Added in a later revision {#added-later}
 
 This section was added in the second English revision, so older translations do not have it yet.
 

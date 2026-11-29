@@ -43,6 +43,28 @@ function riskSentence(locale) {
 	return commonDictionary(locale)?.["risk.sentence"] ?? null;
 }
 
+// The visibility rules (scripts/content-rules/visible.mjs) read no style attribute because a browser applies none on
+// these pages: their content security policy lists only hashes after 'self' in style-src, with no 'unsafe-inline' or
+// 'unsafe-hashes' and no style-src-attr (integration round 1, decision 5). If that ever changes, this test fails and
+// the visibility rules must read inline styles again.
+test("the premise of the visibility rules: no page lets an inline style attribute apply", () => {
+	for (const file of PAGES) {
+		const metas = findAll(readPage(file), (element) => element.name === "meta" && element.attrs["http-equiv"] === "content-security-policy");
+		assert.equal(metas.length, 1, `${file}: one CSP meta`);
+		const directives = Object.fromEntries(
+			metas[0].attrs.content
+				.split(";")
+				.map((part) => part.trim().split(/\s+/))
+				.filter((part) => part[0])
+				.map(([name, ...values]) => [name, values]),
+		);
+		const styles = directives["style-src"] ?? directives["default-src"];
+		assert.ok(styles, `${file}: a style-src or default-src`);
+		assert.ok(!styles.includes("'unsafe-inline'") && !styles.includes("'unsafe-hashes'"), `${file}: style-src ${styles.join(" ")}`);
+		assert.ok(!("style-src-attr" in directives) && !("style-src-elem" in directives), `${file}: no style-src-attr or style-src-elem`);
+	}
+});
+
 test("every built page has a page type from published.json or the registry's existing pages", () => {
 	assert.deepEqual(TYPED.problems, []);
 	assert.deepEqual([...LEGAL].sort(), ["privacy/index.html", "risk/index.html", "support/index.html", "terms/index.html"]);

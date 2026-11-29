@@ -6,8 +6,8 @@
 //              the `{#id}` at the end of a heading removed, as work package C moves it into the heading's id
 //   all        every text node, shown or not, code included, with the same block boundaries: value tokens are read
 //              here, because work package C replaces them wherever they are in the rendered HTML
-//   headings   h1–h6 with their explicit anchor, whether they sit in a quote or a list, and whether they were written
-//              as raw HTML or with an underline (read off the source line, for the message only)
+//   headings   h1–h6 with their explicit anchor and whether they sit in a quote or a list (the structure verdicts are
+//              work package C's functions on the rendered HTML, structure.mjs; these records give sections and lines)
 //   sections   the lead and one section per <h2>, in document order, each with its range of `prose` and `all`
 //   links      a[href], area[href] and img[src], each with its section
 //
@@ -16,7 +16,7 @@
 // references change, is not compared), searching forward from the previous node. A node that cannot be found takes
 // the line after the previous one's; the line is for the report only, never for a decision.
 
-import { domSummary, domView, isClosedDetails, isCode, ownHiding, ownVisibility } from "./visible.mjs";
+import { domSummary, domView, isClosedDetails, isCode, ownHiding } from "./visible.mjs";
 
 /** Elements a browser lays out as blocks (or table cells and rows): a sentence never runs across their boundary. */
 export const BLOCK_ELEMENTS = new Set([
@@ -30,8 +30,6 @@ export const BLOCK_ELEMENTS = new Set([
 export const EXPLICIT_ANCHOR = /\s*\{#([^{}]*)\}\s*$/;
 
 const SKELETON_CHAR = /[\p{L}\p{N}]/u;
-/** A source line that opens an ATX heading, after any blockquote and list markers. */
-const ATX_LINE = /^(?:[ \t]*(?:>|[-*+]|\d{1,9}[.)])[ \t]*)*[ \t]{0,3}#{1,6}(?:[ \t]|$)/;
 
 /** Finds text of the rendered body in the Markdown source, forward from the last find. */
 class SourceLocator {
@@ -152,7 +150,7 @@ export function readRendered(fragment, { body, bodyLine }) {
 			const lineOf = (i) => start + (data.slice(0, i).match(/\n/g)?.length ?? 0);
 			lastLine = lineOf(data.length);
 			all.push(data, lineOf);
-			if (!state.hidden && state.visibility !== "hidden" && !state.code) {
+			if (!state.hidden && !state.code) {
 				// White space runs read as one space (CSS white-space: normal); none at the start of a block.
 				let chunk = "";
 				const chunkLines = [];
@@ -174,8 +172,6 @@ export function readRendered(fragment, { body, bodyLine }) {
 		const view = domView(element);
 		const tag = view.tag;
 		if (firstElement === null && state.depth === 0) firstElement = element;
-		const visibility = ownVisibility(view) ?? state.visibility;
-		// display:none and the like hide every descendant; an inherited visibility:hidden can be undone by a child.
 		const hidden = state.hidden || Boolean(ownHiding(view));
 		const code = state.code || isCode(view);
 		const block = BLOCK_ELEMENTS.has(tag);
@@ -183,8 +179,10 @@ export function readRendered(fragment, { body, bodyLine }) {
 		if (heading && heading.depth === 2) {
 			sections.push({ anchor: null, heading: null, proseStart: prose.text.length, allStart: all.text.length });
 		}
+		// A hidden element is taken out before the text is split at block boundaries, as innerText does:
+		// `N<div hidden>x</div>o` reads "No" (integration round 1, F blocking 1).
 		if (block) {
-			prose.boundary(lastLine);
+			if (!hidden) prose.boundary(lastLine);
 			all.boundary(lastLine);
 		}
 		const proseFrom = prose.text.length;
@@ -194,7 +192,7 @@ export function readRendered(fragment, { body, bodyLine }) {
 			if (element.hasAttribute("href")) links.push({ href: element.getAttribute("href"), section: sections.length - 1, line: lastLine });
 		}
 		if (tag === "img" && element.hasAttribute("src")) links.push({ href: element.getAttribute("src"), section: sections.length - 1, line: lastLine });
-		const next = { hidden, code, visibility, depth: state.depth + 1, quote: state.quote || tag === "blockquote", list: state.list || tag === "li" };
+		const next = { hidden, code, depth: state.depth + 1, quote: state.quote || tag === "blockquote", list: state.list || tag === "li" };
 		const children = [...element.childNodes];
 		const summary = isClosedDetails(view) ? domSummary(element) : null;
 		for (const child of children) {
@@ -218,16 +216,9 @@ export function readRendered(fragment, { body, bodyLine }) {
 				line,
 				inQuote: state.quote,
 				inList: state.list,
-				hidden: hidden || visibility === "hidden",
+				hidden,
 				idAttribute: element.getAttribute("id"),
-				lineCount: (text.match(/\n/g)?.length ?? 0) + 1,
 			};
-			// Markdown writes a heading with `#` at the start of its line (after quote and list markers) or with an
-			// underline, and Astro gives it an id; anything else was written as raw HTML.
-			const underline = underlineOf(locator, line + record.lineCount);
-			const atx = ATX_LINE.test(locator.sourceLine(line));
-			record.raw = record.idAttribute === null || (!atx && underline === null) || /<h[1-6](?![\p{L}\p{N}])/iu.test(locator.sourceLine(line));
-			record.underline = record.raw ? null : underline;
 			headings.push(record);
 			if (heading.depth === 2) {
 				const section = sections.at(-1);
@@ -236,11 +227,11 @@ export function readRendered(fragment, { body, bodyLine }) {
 			}
 		}
 		if (block) {
-			prose.boundary(lastLine);
+			if (!hidden) prose.boundary(lastLine);
 			all.boundary(lastLine);
 		}
 	};
-	for (const child of [...fragment.childNodes]) visit(child, { hidden: false, code: false, visibility: null, depth: 0, quote: false, list: false });
+	for (const child of [...fragment.childNodes]) visit(child, { hidden: false, code: false, depth: 0, quote: false, list: false });
 
 	for (const [index, section] of sections.entries()) {
 		const following = sections[index + 1];
@@ -257,11 +248,4 @@ export function readRendered(fragment, { body, bodyLine }) {
 		empty: fragment.textContent.trim() === "" && firstElement === null,
 		sourceLine: (line) => locator.sourceLine(line),
 	};
-}
-
-/** "=" or "-" when the source line is a Setext underline (after any blockquote markers), else null. */
-function underlineOf(locator, line) {
-	const text = locator.sourceLine(line).replace(/^(?: {0,3}>[ \t]?)+/, "");
-	const match = /^ {0,3}(=+|-+)[ \t]*$/.exec(text);
-	return match ? match[1][0] : null;
 }

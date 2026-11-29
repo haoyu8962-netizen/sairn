@@ -1,73 +1,35 @@
-// What a reader sees of an HTML tree: one definition for the content checker (a rendered draft, jsdom) and for the
-// built-page tests (tests/built/page-rules.mjs, the small tree of tests/built/html.mjs). Work package F, 2026-11-29.
+// What a reader sees of an HTML tree: one definition for the content checker (a rendered draft, jsdom), work package
+// C's build (src/lib/learn/html.ts) and the built-page tests (tests/built/page-rules.mjs, the small tree of
+// tests/built/html.mjs). Work package F, 2026-11-29; integration round 1, decision 5.
 //
 // An element and everything in it is not shown when:
-//   - it has the `hidden` attribute (the user-agent style is display:none), unless its own inline style sets another
-//     display;
+//   - it has the `hidden` attribute;
 //   - it has aria-hidden="true", or the `sr-only` class (shown to screen readers only, not to a reader's eyes);
-//   - its inline style sets display:none or opacity:0, or the nearest inline `visibility` on it or an ancestor is
-//     hidden or collapse (a descendant may set visibility:visible again, as in CSS);
 //   - it is a <dialog> without `open`, or a <script>, <style>, <template> or <noscript>;
 //   - it sits in a <details> without `open` and is not that element's first <summary> (or inside it).
 // HTML comments are not text. Code (<pre>, <code>, <kbd>, <samp>) is shown but is not prose: the content checker
 // leaves it out of the text the wording and number rules read (isCode()).
 //
-// Style sheets and computed styles are not read: the drafts and the dictionary sentences carry no classes but
-// `sr-only`, and other ways of hiding text (zero font size, off-screen positions, transparent colour) are not
-// recognised. See the README.
+// A `style` attribute is never read, so it neither hides nor shows anything: the site's content security policy has
+// no 'unsafe-inline' in style-src (astro.config.mjs; tests/built/site.test.mjs holds the built pages to it), so a
+// browser ignores every inline style of a built page. `<p hidden style="display:block">` is hidden, and
+// `<p style="display:none">` is shown. Drafts cannot carry a style attribute at all: they are Markdown only
+// (markdown-options.mjs). Style sheets and computed styles are not read either; the `sr-only` class is the one class
+// the pages hide text with.
 
 const NOT_RENDERED = new Set(["script", "style", "template", "noscript"]);
 const CODE = new Set(["pre", "code", "kbd", "samp"]);
-
-/**
- * The declarations of an inline style attribute as a browser reads them for the three properties that hide text:
- * comments removed, names and values case-folded, `!important` dropped, the last declaration of a property wins.
- */
-export function inlineStyle(style) {
-	const declarations = new Map();
-	if (!style) return declarations;
-	for (const part of style.replace(/\/\*[\s\S]*?(?:\*\/|$)/g, "").split(";")) {
-		const colon = part.indexOf(":");
-		if (colon < 0) continue;
-		const name = part.slice(0, colon).trim().toLowerCase();
-		const value = part
-			.slice(colon + 1)
-			.replace(/!\s*important\s*$/i, "")
-			.trim()
-			.toLowerCase();
-		if (name !== "" && value !== "") declarations.set(name, value);
-	}
-	return declarations;
-}
-
-/** Whether a CSS opacity value is zero: `0`, `0.0`, `.0`, `0%`, `-1` (clamped to 0). */
-export function zeroOpacity(value) {
-	const match = /^([+-]?(?:\d+\.?\d*|\.\d+))(%?)$/.exec(value ?? "");
-	return Boolean(match) && Number.parseFloat(match[1]) <= 0;
-}
 
 /**
  * Why `element` itself (not its ancestors) hides its content, or null. `view` reads the element: `tag` (lower case)
  * and `attr(name)` (the attribute's value, "" for a boolean attribute, null when absent).
  */
 export function ownHiding(view) {
-	const style = inlineStyle(view.attr("style"));
-	const display = style.get("display");
 	if (NOT_RENDERED.has(view.tag)) return `<${view.tag}>`;
-	if (view.attr("hidden") !== null && (display === undefined || display === "none")) return "the hidden attribute";
-	if (display === "none") return "display:none";
-	if (zeroOpacity(style.get("opacity"))) return "opacity:0";
+	if (view.attr("hidden") !== null) return "the hidden attribute";
 	if ((view.attr("aria-hidden") ?? "").trim().toLowerCase() === "true") return 'aria-hidden="true"';
 	if (/(?:^|\s)sr-only(?:\s|$)/.test(view.attr("class") ?? "")) return "the sr-only class";
 	if (view.tag === "dialog" && view.attr("open") === null) return "a closed <dialog>";
-	return null;
-}
-
-/** The element's own inline visibility: "hidden" (hidden or collapse), "visible", or null when it sets none. */
-export function ownVisibility(view) {
-	const value = inlineStyle(view.attr("style")).get("visibility");
-	if (value === "hidden" || value === "collapse") return "hidden";
-	if (value === "visible") return "visible";
 	return null;
 }
 
@@ -95,18 +57,16 @@ export function treeView(element) {
  * node that is not an element), and finding a closed <details>'s summary through `summaryOf`.
  */
 export function shownIn(node, { parentOf, viewOf, summaryOf }) {
-	let visibility = null;
 	let child = null;
 	for (let current = node; current; current = parentOf(current)) {
 		const view = viewOf(current);
 		if (view) {
 			if (ownHiding(view)) return false;
-			visibility ??= ownVisibility(view);
 			if (child && isClosedDetails(view) && child !== summaryOf(current)) return false;
 		}
 		child = current;
 	}
-	return visibility !== "hidden";
+	return true;
 }
 
 /** The first <summary> child of a DOM <details>. */

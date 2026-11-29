@@ -24,6 +24,7 @@ import {
 	tokensIn,
 	transformHtml,
 } from "./markdown.ts";
+import { answerProblems } from "./structure.ts";
 import type { FactsData, GlossaryData, GlossaryPointerData, LearnData } from "./schema.ts";
 
 export type ContentType = "learn" | "glossary";
@@ -127,7 +128,12 @@ function readDocument(
 		where(fixture ? `fixture slugs start with "${FIXTURE_PREFIX}"` : `"${FIXTURE_PREFIX}" slugs are for test fixtures only`);
 	}
 	const body = entry.body ?? "";
-	const analysis = analyzeMarkdown(body);
+	const source = analyzeMarkdown(body);
+	// The rendered body decides the structure (structure.ts, shared with work package F's checker); the source reading
+	// stands in only when no rendered HTML is given (node tests). The build always gives it (collections.ts).
+	const rendered = entry.rendered === undefined ? null : checkRenderedHtml(entry.rendered.html, source);
+	const analysis: MarkdownAnalysis =
+		rendered === null ? source : { ...source, anchors: rendered.anchors, filledSections: rendered.filledSections, problems: source.tokenProblems };
 	for (const problem of analysis.problems) where(problem);
 	const fromFrontMatter = frontMatterTexts(data).map((text) => tokensIn(text));
 	for (const { malformed } of fromFrontMatter) {
@@ -136,10 +142,7 @@ function readDocument(
 	for (const text of frontMatterTexts(data)) {
 		for (const fragment of encodedTokens(text, false)) where(`${encodedTokenProblem(fragment)} (front matter)`);
 	}
-	// The rendered body must agree with the source reading: the answers below use the sections both see as filled.
-	const rendered = entry.rendered === undefined ? null : checkRenderedHtml(entry.rendered.html, analysis);
 	for (const problem of rendered?.problems ?? []) where(problem);
-	const filled = (anchor: string) => analysis.filledSections.has(anchor) && (rendered?.filledSections.has(anchor) ?? true);
 	const tokens = [...fromFrontMatter.flatMap(({ tokens: found }) => found), ...analysis.tokens];
 	for (const id of new Set(tokens)) {
 		if (!hasValue(id)) where(`value token "${id}" is not registered in src/lib/values/registry.ts`);
@@ -156,13 +159,7 @@ function readDocument(
 		}
 		if (final !== null) for (const problem of checkFinalIds(final, templateIds)) where(problem);
 	}
-	for (const answer of data.answers) {
-		if (!analysis.anchors.includes(answer.anchor)) {
-			where(`answers: anchor "${answer.anchor}" (${answer.group}) is not an H2 of the body`);
-		} else if (!filled(answer.anchor)) {
-			where(`answers: section "${answer.anchor}" (${answer.group}) has no content`);
-		}
-	}
+	for (const problem of answerProblems(data.answers, analysis)) where(problem);
 	return {
 		type,
 		key: `${type}/${slug}`,
@@ -324,7 +321,7 @@ export function buildContentReport(input: ContentInput): ContentReport {
 				ineligibleReason: reason,
 				revision: document.data.revision,
 				translatedFrom,
-				fingerprint: safeFormat(() => valuesHash(document.tokens.filter(hasValue), input.values), problems, document),
+				fingerprint: safeFormat(() => valuesHash(shownTokens(document, byKey).filter(hasValue), input.values), problems, document),
 				answers,
 				hreflangGroup: key,
 			});
@@ -336,6 +333,20 @@ export function buildContentReport(input: ContentInput): ContentReport {
 		documents: documents.filter((document) => document.fixture === (input.scope === "fixture")),
 		warnings,
 	};
+}
+
+/**
+ * The tokens whose values the page shows: its own (title, description, key points, aliases, body) and those of the
+ * titles its related block prints, one link per related article or term of this language (view.ts prints their
+ * formatted titles). A related page that is not generated in the end is not shown; counting its title anyway only
+ * moves the updated date when nothing changed, never the other way (integration round 1, C important 6).
+ */
+function shownTokens(document: ContentDocument, byKey: ReadonlyMap<string, ReadonlyMap<string, ContentDocument>>): string[] {
+	const related = document.data.related.flatMap((key) => {
+		const other = byKey.get(key)?.get(document.locale);
+		return other === undefined ? [] : tokensIn(other.data.title).tokens;
+	});
+	return [...document.tokens, ...related];
 }
 
 function safeFormat(run: () => string, problems: string[], document: ContentDocument): string {
