@@ -11,6 +11,7 @@ import { THEME_QUERY_SCRIPT } from "@/lib/theme";
 import { hreflangLinks, OG_LOCALES, resolveSeo, type PageSeo } from "@/lib/seo";
 import { DEFAULT_LOCALE, getLocale, type LocaleCode } from "@/i18n/locales";
 import { getPublication } from "@/lib/publication/site";
+import { registryNoIndex } from "@/lib/publication/indexing";
 
 interface Props extends PageSeo {
 	jsonLd?: unknown | unknown[];
@@ -19,8 +20,8 @@ interface Props extends PageSeo {
 	/**
 	 * Page key in the registry (contract §2). With it the page must be generated in `locale`: its registry path is
 	 * the canonical URL when it is indexable, a page the registry marks not indexable is noindex, and an indexable
-	 * page lists its hreflang alternates (§8). Without it (the existing pages) the canonical URL and robots tag
-	 * behave as before.
+	 * page lists its hreflang alternates (§8). The registry's `indexable` alone decides: a `noIndex` that contradicts
+	 * it fails the build. Without it (the existing pages) the canonical URL and robots tag behave as before.
 	 */
 	pageKey?: string;
 }
@@ -36,7 +37,7 @@ if (pageKey !== undefined && !page?.generated) {
 const seo = resolveSeo({
 	path: Astro.url.pathname,
 	...seoOptions,
-	...(page ? { path: page.path, noIndex: seoOptions.noIndex === true || !page.indexable } : {}),
+	...(page ? { path: page.path, noIndex: registryNoIndex(page, seoOptions.noIndex) } : {}),
 });
 const alternates = page && publication && !seo.noIndex ? hreflangLinks(publication.alternates(page.key, page.locale)) : [];
 

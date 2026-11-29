@@ -11,7 +11,7 @@
 import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
-import { join, relative, resolve, sep } from "node:path";
+import { isAbsolute, join, relative, resolve, sep } from "node:path";
 
 /** The cache groups of the object manifest: content-hashed assets, HTML pages, every other fixed-name file. */
 export const CACHE_GROUPS = ["hashed", "html", "static"];
@@ -19,6 +19,18 @@ export const CACHE_GROUPS = ["hashed", "html", "static"];
 /** Where the manifests go: WEBSITE_RELEASE_DIR when set, else `<websiteRoot>/.release`. */
 export function releaseDirectory(websiteRoot, env = process.env) {
 	return env.WEBSITE_RELEASE_DIR ? resolve(env.WEBSITE_RELEASE_DIR) : join(websiteRoot, ".release");
+}
+
+/**
+ * Throws when the release directory is dist/ or lies inside it: the manifests would become files of dist/ themselves,
+ * published.json listed as an object to upload and objects.json, written after the scan, left out of its own list.
+ */
+export function assertOutsideDist(releaseDir, distDir) {
+	const inside = relative(resolve(distDir), resolve(releaseDir));
+	const outside = inside === ".." || inside.startsWith(`..${sep}`) || isAbsolute(inside);
+	if (!outside) {
+		throw new Error(`publication: the release directory ${releaseDir} lies inside dist/ (${distDir}); set WEBSITE_RELEASE_DIR outside it`);
+	}
 }
 
 /** Every file under `directory`, as sorted POSIX paths relative to it. */

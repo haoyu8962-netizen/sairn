@@ -57,3 +57,18 @@ test("internal links resolve, and every page carries the restricted notice linki
 	checkInternalLinks(SITE);
 	checkRestrictedNotice(SITE);
 });
+
+test("each language's system fonts come before the generic families in the built CSS, and the rule beats @theme", () => {
+	const css = SITE.files.filter((file) => file.endsWith(".css")).map((file) => readFileSync(resolve(DIST, file), "utf8")).join("\n");
+	// Tailwind writes @theme's `--font-sans: var(--font-plex-sans)` inside @layer theme; the unlayered rules win.
+	assert.match(css, /@layer theme\{:root,:host\{--font-sans:var\(--font-plex-sans\);/);
+	assert.match(css, /(?:^|\})\s*:root\{--font-sans:var\(--font-plex-sans\), ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif\}/m);
+	for (const [lang, first] of [["zh-Hans", "PingFang SC"], ["zh-Hant", "PingFang TC"], ["ja", "Hiragino Sans"], ["ko", "Apple SD Gothic Neo"], ["ar", "Geeza Pro"], ["hi", "Kohinoor Devanagari"]]) {
+		const rule = css.match(new RegExp(`:root:lang\\(${lang}\\)\\{--font-sans:([^}]+)\\}`))?.[1];
+		assert.ok(rule, `${lang}: a rule of its own`);
+		const names = rule.split(",").map((name) => name.trim());
+		assert.deepEqual(names.slice(0, 2), ["var(--font-plex-sans)", `"${first}"`], lang);
+		assert.ok(names.indexOf("system-ui") > names.indexOf(`"${first}"`), `${lang}: ${first} before system-ui`);
+		assert.equal(names.at(-1), "sans-serif", lang);
+	}
+});

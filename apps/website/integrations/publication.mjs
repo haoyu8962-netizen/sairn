@@ -13,6 +13,7 @@ import { existsSync, readdirSync, readFileSync, rmSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import {
+	assertOutsideDist,
 	buildTime,
 	currentCommit,
 	objectManifest,
@@ -78,6 +79,8 @@ export async function runBuildSteps(distDir, { directory = BUILD_STEPS_DIR, logg
  * objects.json. Exported for tests; the build calls it through publication().
  */
 export async function finishBuild(distDir, { directory = BUILD_STEPS_DIR, env = process.env, logger, siteUrl, now = new Date() } = {}) {
+	const releaseDir = releaseDirectory(WEBSITE_ROOT, env);
+	assertOutsideDist(releaseDir, distDir);
 	const dataFile = join(distDir, MANIFEST_ROUTE.slice(1));
 	if (!existsSync(dataFile)) throw new Error(`publication: the build did not serve ${MANIFEST_ROUTE}`);
 	const data = JSON.parse(readFileSync(dataFile, "utf8"));
@@ -85,7 +88,6 @@ export async function finishBuild(distDir, { directory = BUILD_STEPS_DIR, env = 
 	if (data.mode !== "build") throw new Error(`publication: the build resolved the registry in ${data.mode} mode`);
 	const ran = await runBuildSteps(distDir, { directory, logger });
 	if (ran.length > 0) logger?.info(`ran ${ran.length} build step(s)`);
-	const releaseDir = releaseDirectory(WEBSITE_ROOT, env);
 	const published = publishedManifest(data, { distDir, siteUrl, commit: currentCommit(WEBSITE_ROOT), builtAt: buildTime(now) });
 	writeJson(join(releaseDir, "published.json"), published);
 	// Last: every file is on disk now, the sitemaps and the build steps' files included.

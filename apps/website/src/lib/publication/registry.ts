@@ -275,10 +275,20 @@ function createPublication(mode: PublicationMode, pages: readonly ResolvedPage[]
 		get: (key, locale) => index.get(id(key, locale)),
 		isGenerated: (key, locale) => index.get(id(key, locale))?.generated ?? false,
 		generatedLocales: (key) => generated.filter((page) => page.key === key).map((page) => page.locale),
+		// The hreflang set of §8, the one source of truth for the layout's hreflang links, x-default and the manifest's
+		// `alternates`: only generated, indexable versions take part, so a version that is not indexable is in nobody's
+		// list (and an English version that is not indexable gives no x-default), and has no list of its own.
 		alternates(key, locale) {
-			const group = index.get(id(key, locale))?.hreflangGroup;
-			if (!group || !index.get(id(key, locale))?.generated) return [];
-			return generated.filter((page) => page.hreflangGroup === group && page.status !== "notice");
+			const page = index.get(id(key, locale));
+			if (!page?.hreflangGroup || !page.generated || !page.indexable || page.status === "notice") return [];
+			return generated.filter(
+				(other) => other.hreflangGroup === page.hreflangGroup && other.indexable && other.status !== "notice",
+			);
+		},
+		groupVersions(key, locale) {
+			const page = index.get(id(key, locale));
+			if (!page?.hreflangGroup || !page.generated || page.status === "notice") return [];
+			return generated.filter((other) => other.hreflangGroup === page.hreflangGroup && other.status !== "notice");
 		},
 		generatedPages: () => [...generated],
 		indexablePages: () => generated.filter((page) => page.indexable),

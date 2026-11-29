@@ -132,8 +132,17 @@ export interface Publication {
 	isGenerated(key: string, locale: string): boolean;
 	/** Locales in which the page is generated, in locale-table order. */
 	generatedLocales(key: string): string[];
-	/** Generated pages of the same hreflang group, the page itself included, in locale-table order. */
+	/**
+	 * The hreflang alternates (§8): the generated, indexable pages of the same hreflang group, the page itself included,
+	 * in locale-table order. Empty for a page that is not generated, not indexable, a notice or in no group. The layout's
+	 * hreflang links and x-default and the manifest's `alternates` all come from here.
+	 */
 	alternates(key: string, locale: string): ResolvedPage[];
+	/**
+	 * Every generated version of the same hreflang group, indexable or not (notices excepted), the page itself included:
+	 * the language switcher links them. Not for hreflang.
+	 */
+	groupVersions(key: string, locale: string): ResolvedPage[];
 	generatedPages(): ResolvedPage[];
 	/** Generated and indexable: the sitemaps and the manifest's `pages`. */
 	indexablePages(): ResolvedPage[];
@@ -195,8 +204,9 @@ export interface ResolvedPage {
 	/** Id of the provider that reported or declared the page (work package B, step 2). */
 	provider: string;
 	/**
-	 * Reported or declared by a fixture provider. Routes of real page types take `!page.fixture`: fixture pages are
-	 * rendered by the fixture route, which exists only while the fixture switch is on.
+	 * Reported or declared by a fixture provider (`fixture: true`). Not a route filter: every route takes the pages of
+	 * the providers it renders by `page.provider` (C's article and glossary providers and C's own fixture providers, D's
+	 * market providers and D's own fixture providers); B's fixture route renders B_FIXTURE_PROVIDERS (navigation.ts).
 	 */
 	fixture: boolean;
 }

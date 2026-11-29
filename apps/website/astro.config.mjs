@@ -48,12 +48,14 @@ export default defineConfig({
 	// Generated fallback metrics stay off: Astro 7.4.2 writes the metric-matched fallback face (local Arial or Courier
 	// New) without the subset's unicode-range, so it would take over every glyph outside the latin files (the → of
 	// every link, the ▲▼ of the 24h changes) instead of the system font that draws them today.
+	// Plex Sans lists no generic family: src/styles/locale-fonts.css appends them to `--font-sans` after each page
+	// language's system fonts, which could otherwise only come after `system-ui` and `sans-serif`.
 	fonts: [
 		{
 			provider: fontProviders.local(),
 			name: "IBM Plex Sans Variable",
 			cssVariable: "--font-plex-sans",
-			fallbacks: ["IBM Plex Sans", "ui-sans-serif", "system-ui", "-apple-system", "Segoe UI", "sans-serif"],
+			fallbacks: ["IBM Plex Sans"],
 			optimizedFallbacks: false,
 			options: {
 				variants: [

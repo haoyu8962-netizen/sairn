@@ -2,7 +2,7 @@
 // build-time checks must not run for pages that only need a link (header, Fees, FAQ, legal pages).
 
 import { APP_URL } from "../config/brand.ts";
-import { getLocale, type LocaleCode } from "../i18n/locales.ts";
+import { DEFAULT_LOCALE, getLocale, type LocaleCode } from "../i18n/locales.ts";
 
 const UTM = { utm_source: "website", utm_medium: "site", utm_campaign: "en_home" } as const;
 
@@ -42,6 +42,22 @@ export function terminalUrl(path: string, slot: string, options?: TerminalLinkOp
 	});
 	if (language.terminalLang !== null) query.set("lang", language.terminalLang);
 	return `${APP_URL}${path}?${query.toString()}`;
+}
+
+/**
+ * The shared header's terminal link (Nav.astro). The existing pages pass neither prop and keep the link they always
+ * had; a new page passes `pageType` (C: `learn` or `glossary`, D: `markets`, the language homes: `home`). `locale`
+ * without `pageType` throws: a default would label every article or market page `<locale>_home` (contract §12).
+ */
+export function headerTerminalUrl(locale: LocaleCode | undefined, pageType: TerminalPageType | undefined): string {
+	if (locale === undefined && pageType === undefined) return terminalUrl("/", "header");
+	if (pageType === undefined) {
+		throw new Error(
+			`Nav: locale "${locale}" without pageType; a new page passes pageType ` +
+				`(${TERMINAL_PAGE_TYPES.map((type) => `"${type}"`).join(", ")}) for its terminal campaign`,
+		);
+	}
+	return terminalUrl("/", "header", { locale: locale ?? DEFAULT_LOCALE, pageType });
 }
 
 /** `${APP_URL}/trade/<coin>` with the website UTM set. */

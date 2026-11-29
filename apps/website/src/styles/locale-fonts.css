@@ -1,37 +1,45 @@
-/* Fallback fonts per page language (work package B deliverable 11). The site ships only the latin subset of IBM Plex
-   (astro.config.mjs `fonts`); every other script falls back to fonts the operating system already has. Nothing is
-   downloaded and the content security policy is unchanged. Each list names the system fonts of macOS / iOS,
-   Windows, Android and Linux for that script, in that order, after the Plex stack of the Fonts API; the generic
-   families inside that stack resolve first where the system font covers the script, so these lists decide the face
-   where it does not (Windows and Linux mostly) and keep the choice language-specific (Japanese never draws Han
-   characters in a Chinese face, and the reverse). Base.astro sets <html lang>, which :lang() reads. */
+/* The sans-serif stack of every page, by page language (work package B deliverable 11). The site ships only the latin
+   subset of IBM Plex (astro.config.mjs `fonts`, whose `--font-plex-sans` is the Plex faces alone, without generic
+   families); every other script falls back to fonts the operating system already has. Nothing is downloaded and the
+   content security policy is unchanged.
+
+   English (and every language without a list here) keeps the stack it always had: Plex, then the generic families
+   that used to sit inside the Fonts API's variable. Each language list names the system fonts of macOS / iOS,
+   Windows, Android and Linux for that script, in that order, and sits between Plex and those generic families, so the
+   language decides the face before `system-ui` or `sans-serif` can (Japanese never draws Han characters in a Chinese
+   face, and the reverse). Base.astro sets <html lang>, which :lang() reads. These rules are not in a cascade layer,
+   so they win over the `--font-sans: var(--font-plex-sans)` of global.css's @theme. */
+
+:root {
+	--font-sans: var(--font-plex-sans), ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+}
 
 :root:lang(zh-Hans) {
 	--font-sans: var(--font-plex-sans), "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "Noto Sans CJK SC",
-		"Noto Sans SC", "Source Han Sans SC", sans-serif;
+		"Noto Sans SC", "Source Han Sans SC", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
 }
 
 :root:lang(zh-Hant) {
 	--font-sans: var(--font-plex-sans), "PingFang TC", "Microsoft JhengHei", "Noto Sans CJK TC", "Noto Sans TC",
-		"Source Han Sans TC", sans-serif;
+		"Source Han Sans TC", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
 }
 
 :root:lang(ja) {
 	--font-sans: var(--font-plex-sans), "Hiragino Sans", "Hiragino Kaku Gothic ProN", "Yu Gothic", "Meiryo",
-		"Noto Sans CJK JP", "Noto Sans JP", sans-serif;
+		"Noto Sans CJK JP", "Noto Sans JP", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
 }
 
 :root:lang(ko) {
 	--font-sans: var(--font-plex-sans), "Apple SD Gothic Neo", "Malgun Gothic", "Noto Sans CJK KR", "Noto Sans KR",
-		sans-serif;
+		ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
 }
 
 :root:lang(ar) {
 	--font-sans: var(--font-plex-sans), "Geeza Pro", "SF Arabic", "Segoe UI", "Tahoma", "Noto Sans Arabic",
-		"Noto Naskh Arabic", sans-serif;
+		"Noto Naskh Arabic", ui-sans-serif, system-ui, -apple-system, sans-serif;
 }
 
 :root:lang(hi) {
 	--font-sans: var(--font-plex-sans), "Kohinoor Devanagari", "Devanagari Sangam MN", "Nirmala UI", "Mangal",
-		"Noto Sans Devanagari", sans-serif;
+		"Noto Sans Devanagari", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
 }

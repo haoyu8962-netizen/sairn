@@ -32,6 +32,7 @@ export function loadSite({ distDir, releaseDir, siteUrl }) {
 			const document = parseHtml(html);
 			const path = file === "404.html" ? "/404.html" : `/${file.slice(0, -"index.html".length)}`;
 			const meta = (name) => findAll(document, (element) => element.name === "meta" && element.attrs.name === name)[0]?.attrs.content;
+			const property = (name) => findAll(document, (element) => element.name === "meta" && element.attrs.property === name).map((element) => element.attrs.content);
 			const links = (rel) => findAll(document, (element) => element.name === "link" && element.attrs.rel === rel);
 			const html_ = findAll(document, byName("html"))[0];
 			return {
@@ -41,6 +42,9 @@ export function loadSite({ distDir, releaseDir, siteUrl }) {
 				document,
 				lang: html_?.attrs.lang,
 				dir: html_?.attrs.dir,
+				ogLocale: property("og:locale"),
+				// Set by work package B's fixture route only (fixture-page.astro): the provider of the page it rendered.
+				fixtureProvider: findAll(document, hasAttr("data-fixture-provider"))[0]?.attrs["data-fixture-provider"] ?? null,
 				robots: meta("robots") ?? "",
 				indexable: !/\bnoindex\b/.test(meta("robots") ?? ""),
 				canonical: links("canonical").map((link) => link.attrs.href),
@@ -75,12 +79,30 @@ export function readSitemaps(site) {
 
 const localeOfLang = (lang) => LOCALES.find((locale) => locale.lang === lang)?.code;
 
+/**
+ * `og:locale` per locale, written out here rather than imported from src/lib/seo.ts, so that a wrong table there
+ * fails: Open Graph's language_TERRITORY, English keeping the `en_US` the site always had.
+ */
+export const EXPECTED_OG_LOCALES = {
+	en: "en_US",
+	"zh-Hans": "zh_CN",
+	"zh-Hant": "zh_TW",
+	ja: "ja_JP",
+	es: "es_ES",
+	fr: "fr_FR",
+	hi: "hi_IN",
+	ar: "ar_AR",
+	ko: "ko_KR",
+	de: "de_DE",
+};
+
 export function checkLanguageAndDirection(site) {
 	for (const page of site.pages) {
 		const locale = localeOfPath(page.path);
 		const row = LOCALES.find((entry) => entry.code === locale);
 		assert.equal(page.lang, row.lang, `${page.file}: <html lang> is the language of its directory`);
 		assert.equal(page.dir, row.code === "ar" ? "rtl" : "ltr", `${page.file}: dir is rtl exactly for Arabic`);
+		assert.deepEqual(page.ogLocale, [EXPECTED_OG_LOCALES[locale]], `${page.file}: og:locale is the one of its language`);
 	}
 }
 
@@ -105,6 +127,7 @@ export function checkHreflang(site) {
 			assert.match(link.href, new RegExp(`^${origin.replace(/[.]/g, "\\.")}/(?:[a-z0-9-]+/)*$`), `${page.file}: ${link.href}`);
 			const other = byUrl.get(link.href);
 			assert.ok(other, `${page.file}: ${link.href} is a page of the build`);
+			assert.ok(other.indexable, `${page.file}: ${link.href} is indexable (a noindex version is in nobody's hreflang)`);
 			assert.equal(localeOfLang(link.hreflang), localeOfPath(other.path), `${page.file}: ${link.href} is in ${link.hreflang}`);
 			assert.deepEqual(
 				[...other.alternates].sort((a, b) => a.hreflang.localeCompare(b.hreflang)),
@@ -199,8 +222,15 @@ export function checkManifests(site) {
 	assert.match(published.builtAt, /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z$/);
 	assert.ok(published.commit === null || /^[0-9a-f]{40}$/.test(published.commit));
 	const keys = ["key", "type", "locale", "url", "file", "sha256", "publishedAt", "modifiedAt", "revision", "translatedFrom", "stale", "answers", "alternates"];
+	const origin = new URL(site.siteUrl).origin;
 	for (const page of published.pages) {
 		assert.deepEqual(Object.keys(page), keys, page.url);
+		// `alternates` is the same set the page's HTML lists in hreflang (x-default aside), from one registry query.
+		const html = site.page(new URL(page.url).pathname);
+		assert.ok(html, `${page.url}: published.json lists a page of the build`);
+		assert.equal(page.url.startsWith(origin), true, page.url);
+		const hreflang = html.alternates.filter((link) => link.hreflang !== "x-default").map((link) => localeOfLang(link.hreflang));
+		assert.deepEqual([...page.alternates].sort(), [...hreflang].sort(), `${page.file}: published.json alternates = the page's hreflang`);
 		assert.ok(["learn", "glossary", "market", "derived", "existing"].includes(page.type), page.url);
 		const bytes = readFileSync(join(site.distDir, page.file));
 		assert.equal(page.sha256, createHash("sha256").update(bytes).digest("hex"), `${page.file}: sha256`);

@@ -4,7 +4,7 @@
 //   node tests/site-build.mjs <outDir> <cacheDir>
 //
 // The switches come from the environment (WEBSITE_FIXTURES, WEBSITE_RELEASE_DIR, WEBSITE_FIXTURE_SITEMAP_FAULT,
-// WEBSITE_FIXTURE_SCALE). <outDir> must lie inside apps/website/ (Astro otherwise stages its server bundle in the
+// WEBSITE_FIXTURE_SCALE, WEBSITE_FIXTURE_CASE, WEBSITE_FIXTURE_PROVIDERS). <outDir> must lie inside apps/website/ (Astro otherwise stages its server bundle in the
 // shared ./.astro/), and its own <cacheDir> keeps parallel test builds from sharing node_modules/.astro. Telemetry is
 // off. Exit code 0 when the build succeeds, 1 when it fails.
 

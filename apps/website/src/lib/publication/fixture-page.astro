@@ -13,6 +13,7 @@ import { getPublication } from "@/lib/publication/site";
 import { terminalUrl, type TerminalPageType } from "@/lib/terminal-links";
 import type { ResolvedPage } from "@/lib/publication/types";
 import { B_FIXTURE_PROVIDERS } from "@/lib/publication/navigation";
+import { fixtureCase } from "@/lib/publication/fixture-faults";
 
 export async function getStaticPaths() {
 	const publication = await getPublication();
@@ -34,14 +35,20 @@ const pageType: TerminalPageType =
 const target = page.target ? publication.get(page.target, page.locale) : undefined;
 const children =
 	page.type === "derived"
-		? publication.generatedPages().filter((child) => child.locale === page.locale && child.fixture && child.type === "learn")
+		? publication
+				.generatedPages()
+				.filter((child) => child.locale === page.locale && B_FIXTURE_PROVIDERS.includes(child.provider) && child.type === "learn")
 		: [];
 const text = (key: string) => commonText(page.locale, key);
+// Test-only cases (fixture-faults.ts): the layout must fail the build on either of these two.
+const fault = fixtureCase();
+const baseNoIndex = fault === "noindex-conflict" && page.key === "learn/fixture-partial" && page.locale === "en" ? { noIndex: true } : {};
+const navPageType = fault === "nav-without-page-type" ? {} : { pageType };
 ---
 
-<Base locale={page.locale} pageKey={page.key} title={page.title} description={`Fixture page ${page.key}`}>
-	<Nav locale={page.locale} pageType={pageType} />
-	<main id="main" data-fixture-page={page.key}>
+<Base locale={page.locale} pageKey={page.key} title={page.title} description={`Fixture page ${page.key}`} {...baseNoIndex}>
+	<Nav locale={page.locale} {...navPageType} />
+	<main id="main" data-fixture-page={page.key} data-fixture-provider={page.provider}>
 		<h1>{page.title}</h1>
 		{page.coin && <p data-fixture-coin><Ltr>{page.coin}</Ltr></p>}
 		{target && <p><a href={target.path}>{target.title}</a></p>}

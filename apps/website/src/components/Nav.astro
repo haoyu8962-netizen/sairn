@@ -1,5 +1,5 @@
 ---
-import { terminalUrl, type TerminalPageType } from "@/lib/terminal-links";
+import { headerTerminalUrl, type TerminalPageType } from "@/lib/terminal-links";
 import ButtonLink from "./ButtonLink.astro";
 import Logo from "./Logo.astro";
 import { DEFAULT_LOCALE, type LocaleCode } from "@/i18n/locales";
@@ -10,7 +10,10 @@ import { directoryLinks, homePage } from "@/lib/publication/navigation";
 interface Props {
 	/** Page language: the header's labels, its links and the terminal link's `lang` (contract §12). */
 	locale?: LocaleCode;
-	/** Page type for the terminal link's campaign (`<locale>_<pageType>`); `home` when only `locale` is given. */
+	/**
+	 * Page type for the terminal link's campaign (`<locale>_<pageType>`). Required whenever `locale` is given: C passes
+	 * `learn` or `glossary`, D `markets`, the language homes `home`; `locale` without it fails the build.
+	 */
 	pageType?: TerminalPageType;
 }
 
@@ -18,10 +21,7 @@ const { locale, pageType } = Astro.props;
 const language = locale ?? DEFAULT_LOCALE;
 const text = (key: string) => commonText(language, key);
 // Pages that pass neither (the existing English pages) keep the link they always had (contract §12).
-const terminalHref =
-	locale === undefined && pageType === undefined
-		? terminalUrl("/", "header")
-		: terminalUrl("/", "header", { locale: language, pageType: pageType ?? "home" });
+const terminalHref = headerTerminalUrl(locale, pageType);
 const publication = await getPublication();
 const homeHref = homePage(publication, language)?.path ?? "/";
 // The English header keeps its anchors into the home page's blocks; every language adds its generated directories.

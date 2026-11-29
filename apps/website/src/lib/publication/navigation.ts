@@ -17,8 +17,14 @@ export const NAV_DIRECTORIES: readonly { key: string; label: string }[] = [
 	{ key: "fixture-learn", label: "nav.learn" },
 ];
 
-/** Work package B's fixture providers, whose pages B's fixture route renders; C and D render their own. */
+/**
+ * Work package B's fixture providers, whose pages B's fixture route renders; C and D render their own fixture
+ * providers' pages. Every route takes its pages by `page.provider`, never by `page.type` or `page.fixture` alone.
+ */
 export const B_FIXTURE_PROVIDERS: readonly string[] = ["fixtures", "fixtures-site"];
+
+/** Every provider of work package B: its acceptance build runs these alone (WEBSITE_FIXTURE_PROVIDERS, source.ts). */
+export const B_PROVIDERS: readonly string[] = ["existing", "language-home", ...B_FIXTURE_PROVIDERS];
 
 export interface DirectoryLink {
 	key: string;
@@ -53,7 +59,8 @@ export interface LanguageLink {
  * Plain links in locale-table order; the current locale is not listed.
  */
 export function languageLinks(publication: Publication, current: { key?: string; locale: LocaleCode }): LanguageLink[] {
-	const alternates = current.key ? publication.alternates(current.key, current.locale) : [];
+	// Every generated version of the group, indexable or not: a reader may switch to a version search engines skip.
+	const alternates = current.key ? publication.groupVersions(current.key, current.locale) : [];
 	return LOCALES.flatMap(({ code }) => {
 		if (code === current.locale) return [];
 		const alternate = alternates.find((page) => page.locale === code);

@@ -4,6 +4,7 @@
 // they never collide with real pages; de has no fixture page at all.
 
 import { localePath, type LocaleCode } from "../../../i18n/locales.ts";
+import { fixtureCase } from "../fixture-faults.ts";
 import { marketSlug } from "../paths.ts";
 import type { IneligibleReason, Ledger, PageProvider, ProvidedPage } from "../types.ts";
 
@@ -141,7 +142,14 @@ const FIXTURE_KEYS = new Set(FIXTURE_PAGES.map((page) => page.key));
 export const provider: PageProvider = {
 	id: "fixtures",
 	fixture: true,
-	pages: () => FIXTURE_PAGES,
+	// WEBSITE_FIXTURE_CASE=english-noindex (fixture-faults.ts): the English article of learn/fixture-partial is not
+	// indexable, its translations are. Read when the registry runs the provider, so only in a fixture build.
+	pages: () =>
+		fixtureCase() === "english-noindex"
+			? FIXTURE_PAGES.map((page) =>
+					page.key === "learn/fixture-partial" && page.locale === "en" ? { ...page, indexable: false } : page,
+				)
+			: FIXTURE_PAGES,
 	ledger: FIXTURE_LEDGER,
 	// Two directory pages declared the way C and D declare theirs: one with children, one without any.
 	derived: () => [

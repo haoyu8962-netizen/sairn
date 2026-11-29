@@ -3,16 +3,25 @@
 // shared contract §3, a right-to-left language (Arabic), a language with no page at all (German), a language with
 // generated but no indexable pages (Korean) and a language whose pages are only pending (Japanese). Also: two equal
 // builds give byte-equal sitemaps, and each injected sitemap fault fails the build with a non-zero exit code.
+//
+// Two fixture builds, so that C's and D's pages never break B's checks (review of 2026-11-29, item 1):
+// - ISOLATED runs B's providers alone (WEBSITE_FIXTURE_PROVIDERS, src/lib/publication/source.ts). Every claim about
+//   the whole site that only B's fixtures make true ("German has no page", the language homes, the sitemap files,
+//   the 404 links) is checked here.
+// - SHARED runs every provider, other work packages' fixture providers included. Here only the site-wide checks run
+//   (every page against the contract, sitemaps = published.json = indexable pages, the object manifest = dist/) and
+//   the checks of B's own pages, which are told apart by the provider B's fixture route writes on them.
 
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { mkdirSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import test from "node:test";
 import { fileURLToPath } from "node:url";
 import { SITE_URL } from "../src/config/brand.ts";
 import { RISK_SENTENCE } from "../src/config/copy.ts";
 import { LOCALES, localeOfPath } from "../src/i18n/locales.ts";
+import { B_FIXTURE_PROVIDERS, B_PROVIDERS } from "../src/lib/publication/navigation.ts";
 import { byName, closest, findAll, hasAttr, normalizedText } from "./built/html.mjs";
 import {
 	checkCanonical,
@@ -52,32 +61,51 @@ function build(name, extra = {}) {
 	return { status: result.status, output: `${result.stdout}\n${result.stderr}`, distDir, releaseDir };
 }
 
-const first = build("fixtures", { WEBSITE_FIXTURES: "1" });
+const ISOLATED_ENV = { WEBSITE_FIXTURES: "1", WEBSITE_FIXTURE_PROVIDERS: B_PROVIDERS.join(",") };
+const first = build("fixtures", ISOLATED_ENV);
 assert.equal(first.status, 0, first.output);
 const SITE = loadSite({ distDir: first.distDir, releaseDir: first.releaseDir, siteUrl: SITE_URL });
-const page = (path) => {
-	const found = SITE.page(path);
+const shared = build("fixtures-shared", { WEBSITE_FIXTURES: "1" });
+assert.equal(shared.status, 0, shared.output);
+const SHARED = loadSite({ distDir: shared.distDir, releaseDir: shared.releaseDir, siteUrl: SITE_URL });
+const plain = build("plain");
+assert.equal(plain.status, 0, plain.output);
+const PLAIN = loadSite({ distDir: plain.distDir, releaseDir: plain.releaseDir, siteUrl: SITE_URL });
+const page = (path, site = SITE) => {
+	const found = site.page(path);
 	assert.ok(found, `${path} is built`);
 	return found;
 };
 
+/** The pages B's fixture route rendered, by the provider it writes on each: never another work package's page. */
+const bFixturePaths = (site) =>
+	site.pages.filter((entry) => B_FIXTURE_PROVIDERS.includes(entry.fixtureProvider)).map((entry) => entry.path).sort();
+
+const B_FIXTURE_PATHS = [
+	"/ar/glossary/fixture-rtl-term/",
+	"/es/fixture-learn/",
+	"/es/learn/fixture-partial/",
+	"/fixture-learn/",
+	"/glossary/fixture-rtl-term/",
+	"/glossary/fixture-term/",
+	"/hi/glossary/fixture-term/",
+	"/ko/fixture-unlisted/",
+	"/learn/fixture-partial/",
+	"/markets/fixture-alpha/",
+	"/markets/fixture-old/",
+	"/zh-hans/fixture-learn/",
+	"/zh-hans/learn/fixture-partial/",
+];
+
 test("the fixture build generates exactly the pages the registry says, in their languages", () => {
-	const fixturePaths = SITE.pages.map((entry) => entry.path).filter((path) => path.includes("fixture")).sort();
-	assert.deepEqual(fixturePaths, [
-		"/ar/glossary/fixture-rtl-term/",
-		"/es/fixture-learn/",
-		"/es/learn/fixture-partial/",
-		"/fixture-learn/",
-		"/glossary/fixture-rtl-term/",
-		"/glossary/fixture-term/",
-		"/hi/glossary/fixture-term/",
-		"/ko/fixture-unlisted/",
-		"/learn/fixture-partial/",
-		"/markets/fixture-alpha/",
-		"/markets/fixture-old/",
-		"/zh-hans/fixture-learn/",
-		"/zh-hans/learn/fixture-partial/",
-	]);
+	assert.deepEqual(bFixturePaths(SITE), B_FIXTURE_PATHS);
+	assert.deepEqual(bFixturePaths(SHARED), B_FIXTURE_PATHS, "the same pages of B's with every provider running");
+	// Another work package's fixture page (C's c-fixtures, say) is rendered by its own template, which writes no
+	// provider of B's: it does not change B's list, while a filter on "fixture" in the path would have taken it in.
+	const foreign = { ...page("/learn/fixture-partial/"), path: "/learn/fixture-c-example/", file: "learn/fixture-c-example/index.html", fixtureProvider: null };
+	const withForeign = { ...SITE, pages: [...SITE.pages, foreign] };
+	assert.deepEqual(bFixturePaths(withForeign), B_FIXTURE_PATHS);
+	assert.notDeepEqual(withForeign.pages.map((entry) => entry.path).filter((path) => path.includes("fixture")).sort(), B_FIXTURE_PATHS);
 	// Withdrawn, suppressed, pending and never-published pages are not built; neither is an empty directory.
 	for (const missing of [
 		"/learn/fixture-withdrawn/",
@@ -100,6 +128,25 @@ test("1: <html lang> is the language of the page's directory, and dir is rtl exa
 	assert.equal(page("/ar/glossary/fixture-rtl-term/").dir, "rtl");
 	assert.equal(page("/ar/").dir, "rtl");
 	assert.ok(SITE.pages.filter((entry) => entry.dir === "rtl").length >= 2);
+	// og:locale follows the page language too (checkLanguageAndDirection checks every page against its own table).
+	assert.deepEqual(page("/ar/glossary/fixture-rtl-term/").ogLocale, ["ar_AR"]);
+	assert.deepEqual(page("/zh-hans/learn/fixture-partial/").ogLocale, ["zh_CN"]);
+	assert.deepEqual(page("/").ogLocale, ["en_US"]);
+});
+
+test("with every provider running, the whole site still meets the contract and B's pages are unchanged", () => {
+	checkLanguageAndDirection(SHARED);
+	checkHreflang(SHARED);
+	checkCanonical(SHARED);
+	checkSitemaps(SHARED);
+	checkManifests(SHARED);
+	checkInternalLinks(SHARED);
+	checkRestrictedNotice(SHARED);
+	for (const path of B_FIXTURE_PATHS) {
+		assert.deepEqual(page(path, SHARED).alternates, page(path).alternates, `${path}: hreflang`);
+		assert.deepEqual(page(path, SHARED).canonical, page(path).canonical, `${path}: canonical`);
+		assert.equal(page(path, SHARED).robots, page(path).robots, `${path}: robots`);
+	}
 });
 
 test("2: hreflang lists the generated versions of a group, itself included, mutual, with x-default for English", () => {
@@ -133,6 +180,21 @@ test("3: canonical URLs point at the page itself; /blog/, 404, notices and the u
 	const homeLinks = findAll(main, (element) => element.name === "a" && element.attrs.hreflang).map((link) => link.attrs.href);
 	assert.deepEqual(homeLinks, ["/zh-hans/", "/es/", "/hi/", "/ar/"], "404 links to the generated language homes only");
 	assert.equal(page("/404.html").lang, "en", "404 stays an English page");
+	// The only visible text the body gains is the links' own: the same body as the plain build's 404 without the
+	// group of links, and the group's text is its links' text (review of 2026-11-29, item 7: no heading line).
+	const homes = findAll(main, hasAttr("data-language-homes"));
+	assert.equal(homes.length, 1);
+	const linkText = findAll(homes[0], byName("a")).map((link) => normalizedText(link)).join("");
+	assert.equal(normalizedText(homes[0]).replace(/\s+/g, ""), linkText.replace(/\s+/g, ""), "nothing but the links is visible");
+	const textWithout = (node, skip) =>
+		node.type === "text" ? node.value : skip(node) ? "" : (node.children ?? []).map((child) => textWithout(child, skip)).join("");
+	const plainMain = findAll(PLAIN.page("/404.html").document, byName("main"))[0];
+	assert.equal(
+		textWithout(main, (element) => element.attrs?.["data-language-homes"] !== undefined).replace(/\s+/g, " ").trim(),
+		normalizedText(plainMain),
+		"the rest of the body is the 404 body of a build without language homes",
+	);
+	assert.equal(findAll(plainMain, hasAttr("data-language-homes")).length, 0, "no language home, no group");
 });
 
 test("3, 5: every page has the localized restricted notice; the footer's legal links lead to English and say so", () => {
@@ -165,7 +227,7 @@ test("4: the sitemaps are the index plus one file per language with indexable pa
 });
 
 test("4: the same input builds byte-equal sitemaps", () => {
-	const second = build("fixtures-again", { WEBSITE_FIXTURES: "1" });
+	const second = build("fixtures-again", ISOLATED_ENV);
 	assert.equal(second.status, 0, second.output);
 	for (const file of SITE.files.filter((name) => /^sitemap-.*\.xml$/.test(name))) {
 		assert.ok(
@@ -186,9 +248,72 @@ test("4: an off-domain URL, a duplicate, too many entries and too many bytes eac
 		assert.notEqual(result.status, 0, `${fault}: the build must fail\n${result.output.slice(-2000)}`);
 		assert.match(result.output, message, fault);
 	}
-	// Without the fixture switch the fault variable is ignored: the release script and CI never set either.
-	const ignored = build("fault-ignored", { WEBSITE_FIXTURE_SITEMAP_FAULT: "duplicate" });
+});
+
+test("without the fixture switch every fixture-only input is ignored, even an invalid one", () => {
+	// The release script and CI never set them. WEBSITE_FIXTURE_SCALE=invalid used to throw while site.ts imported the
+	// providers, in the normal build too (review of 2026-11-29, item 6); it is read only when the provider runs now.
+	const ignored = build("fault-ignored", {
+		WEBSITE_FIXTURE_SITEMAP_FAULT: "duplicate",
+		WEBSITE_FIXTURE_SCALE: "invalid",
+		WEBSITE_FIXTURE_CASE: "noindex-conflict",
+		WEBSITE_FIXTURE_PROVIDERS: "no-such-provider",
+	});
 	assert.equal(ignored.status, 0, ignored.output);
+	assert.equal(existsSync(join(ignored.distDir, "learn/fixture-partial/index.html")), false);
+	// With the switch on, the same invalid scale fails: the input is checked where it is used.
+	const invalid = build("scale-invalid", { WEBSITE_FIXTURES: "1", WEBSITE_FIXTURE_SCALE: "invalid" });
+	assert.notEqual(invalid.status, 0, invalid.output.slice(-2000));
+	assert.match(invalid.output, /WEBSITE_FIXTURE_SCALE="invalid" must be a whole number/);
+});
+
+test("2: a version the registry does not index is in nobody's hreflang and gives no x-default", () => {
+	// Review of 2026-11-29, item 2: learn/fixture-partial (en) reported with indexable: false, its translations not.
+	const result = build("english-noindex", { ...ISOLATED_ENV, WEBSITE_FIXTURE_CASE: "english-noindex" });
+	assert.equal(result.status, 0, result.output);
+	const site = loadSite({ distDir: result.distDir, releaseDir: result.releaseDir, siteUrl: SITE_URL });
+	checkHreflang(site);
+	checkCanonical(site);
+	checkSitemaps(site);
+	checkManifests(site);
+	const english = page("/learn/fixture-partial/", site);
+	assert.match(english.robots, /\bnoindex\b/);
+	assert.deepEqual([english.canonical, english.alternates], [[], []]);
+	for (const path of ["/zh-hans/learn/fixture-partial/", "/es/learn/fixture-partial/"]) {
+		assert.deepEqual(page(path, site).alternates, [
+			{ hreflang: "zh-Hans", href: `${SITE_URL}/zh-hans/learn/fixture-partial/` },
+			{ hreflang: "es", href: `${SITE_URL}/es/learn/fixture-partial/` },
+		], path);
+	}
+	const published = (locale) => site.published.pages.find((entry) => entry.key === "learn/fixture-partial" && entry.locale === locale);
+	assert.equal(published("en"), undefined, "not in published.json");
+	assert.deepEqual(published("es").alternates, ["zh-Hans", "es"]);
+	// The switcher still leads readers to the English version: it is generated, only not indexed.
+	const switcher = findAll(findAll(page("/zh-hans/learn/fixture-partial/", site).document, hasAttr("data-language-switcher"))[0], byName("a"));
+	assert.ok(switcher.some((link) => link.attrs.href === "/learn/fixture-partial/" && link.attrs["data-language-link"] === "alternate"));
+});
+
+test("2: the registry alone decides indexing: a <Base noIndex> that contradicts it fails the build", () => {
+	// Review of 2026-11-29, item 2: noIndex={true} on learn/fixture-partial (en), which the registry marks indexable.
+	const result = build("noindex-conflict", { ...ISOLATED_ENV, WEBSITE_FIXTURE_CASE: "noindex-conflict" });
+	assert.notEqual(result.status, 0, result.output.slice(-2000));
+	assert.match(result.output, /page learn\/fixture-partial en is indexable in the registry, but the template passes noIndex=\{true\}/);
+});
+
+test("9: a new page's header names its page type: <Nav locale> without pageType fails the build", () => {
+	// Review of 2026-11-29, item 3: without it every article or market page's header would say <locale>_home.
+	const result = build("nav-without-page-type", { ...ISOLATED_ENV, WEBSITE_FIXTURE_CASE: "nav-without-page-type" });
+	assert.notEqual(result.status, 0, result.output.slice(-2000));
+	assert.match(result.output, /Nav: locale "[A-Za-z-]+" without pageType/);
+});
+
+test("7: a release directory inside dist/ fails the build instead of shipping an incomplete object manifest", () => {
+	// Review of 2026-11-29, item 4: published.json would be an object of dist/, objects.json missing from its own list.
+	const directory = join(WORK, "release-in-dist");
+	const result = build("release-in-dist", { ...ISOLATED_ENV, WEBSITE_RELEASE_DIR: join(directory, "dist/.release") });
+	assert.notEqual(result.status, 0, result.output.slice(-2000));
+	assert.match(result.output, /lies inside dist\//);
+	assert.equal(existsSync(join(directory, "dist/.release")), false, "nothing is written there");
 });
 
 test("5: a language without pages appears nowhere: no home, no directory, no switcher or 404 link", () => {
@@ -263,18 +388,34 @@ test("7: published.json and objects.json follow the contract; excluded pages car
 
 test("9: terminal links carry utm_source=website, the campaign of language and page type, and lang from the table", () => {
 	const checked = new Set();
+	const types = new Set();
 	const homes = new Set(LOCALES.filter((row) => row.segment).map((row) => `/${row.segment}/`));
-	for (const entry of SITE.pages.filter((candidate) => candidate.path.includes("fixture") || homes.has(candidate.path))) {
+	// The page type each page must name, from what the page is (its registry key), not from what the link says: a
+	// header fixed to "home" fails on every article, term and market (review of 2026-11-29, item 8).
+	const expectedType = (entry) => {
+		if (homes.has(entry.path)) return "home";
+		const key = findAll(entry.document, hasAttr("data-fixture-page"))[0].attrs["data-fixture-page"];
+		if (key.startsWith("glossary/")) return "glossary";
+		if (key.startsWith("markets/")) return "markets";
+		return key.includes("learn") ? "learn" : "home";
+	};
+	for (const entry of SITE.pages.filter((candidate) => B_FIXTURE_PROVIDERS.includes(candidate.fixtureProvider) || homes.has(candidate.path))) {
 		const locale = localeOfPath(entry.path);
 		const row = LOCALES.find((candidate) => candidate.code === locale);
-		for (const link of findAll(entry.document, (element) => element.name === "a" && /[?&]utm_source=website\b/.test(element.attrs.href ?? ""))) {
+		const campaign = `${locale.toLowerCase()}_${expectedType(entry)}`;
+		const links = findAll(entry.document, (element) => element.name === "a" && /[?&]utm_source=website\b/.test(element.attrs.href ?? ""));
+		const header = findAll(findAll(entry.document, byName("header"))[0], (element) => links.includes(element));
+		assert.equal(header.length, 1, `${entry.file}: the header has its terminal link`);
+		for (const link of links) {
 			const url = new URL(link.attrs.href);
-			assert.match(url.searchParams.get("utm_campaign"), new RegExp(`^${locale.toLowerCase()}_(?:home|learn|glossary|markets)$`), entry.file);
+			assert.equal(url.searchParams.get("utm_campaign"), campaign, `${entry.file}: ${link.attrs.href}`);
 			assert.deepEqual(url.searchParams.getAll("lang"), row.terminalLang ? [row.terminalLang] : [], `${entry.file}: lang`);
-			checked.add(locale);
 		}
+		checked.add(locale);
+		types.add(expectedType(entry));
 	}
 	assert.deepEqual([...checked].sort(), ["ar", "en", "es", "hi", "ko", "zh-Hans"].sort());
+	assert.deepEqual([...types].sort(), ["glossary", "home", "learn", "markets"]);
 	const home = page("/zh-hans/");
 	const group = findAll(home.document, hasAttr("data-cta-group"))[0];
 	const link = findAll(group, byName("a"))[0];
@@ -292,21 +433,31 @@ test("12: the left-to-right isolate wraps contract codes inside right-to-left pa
 	assert.equal(closest(bdi, byName("p")), coin);
 });
 
-test("without the fixture switch nothing of the fixtures reaches dist/", () => {
-	const plain = build("plain");
-	assert.equal(plain.status, 0, plain.output);
-	const site = loadSite({ distDir: plain.distDir, releaseDir: plain.releaseDir, siteUrl: SITE_URL });
+const EXISTING_PATHS = ["/", "/404.html", "/blog/", "/privacy/", "/risk/", "/support/", "/terms/"];
+
+/**
+ * What a build without the fixture switch must show whatever C and D add (review of 2026-11-29, item 1): the existing
+ * pages and the English sitemap are there, no path is a fixture's. Other pages and sitemap files may come and go; the
+ * site-wide checks (sitemaps = published.json = indexable pages) cover them.
+ */
+function checkPlainBuild(site) {
+	const paths = site.pages.map((entry) => entry.path);
+	for (const path of EXISTING_PATHS) assert.ok(paths.includes(path), `${path} is built`);
 	assert.deepEqual(site.files.filter((file) => /fixture/i.test(file)), []);
-	for (const file of site.files.filter((name) => /\.(?:html|xml|txt|json)$/.test(name))) {
+	const sitemaps = site.files.filter((file) => file.startsWith("sitemap"));
+	for (const file of ["sitemap-en.xml", "sitemap-index.xml"]) assert.ok(sitemaps.includes(file), file);
+}
+
+test("without the fixture switch nothing of the fixtures reaches dist/", () => {
+	checkPlainBuild(PLAIN);
+	for (const file of PLAIN.files.filter((name) => /\.(?:html|xml|txt|json)$/.test(name))) {
 		assert.doesNotMatch(readFileSync(join(plain.distDir, file), "utf8"), /fixture/i, file);
 	}
-	assert.doesNotMatch(JSON.stringify(site.published), /fixture/i);
-	assert.deepEqual(
-		site.pages.map((entry) => entry.path).sort(),
-		["/", "/404.html", "/blog/", "/privacy/", "/risk/", "/support/", "/terms/"],
-	);
-	assert.deepEqual(
-		site.files.filter((file) => file.startsWith("sitemap")),
-		["sitemap-en.xml", "sitemap-index.xml"],
-	);
+	assert.doesNotMatch(JSON.stringify(PLAIN.published), /fixture/i);
+	checkSitemaps(PLAIN);
+	checkManifests(PLAIN);
+	// C's and D's real pages will add to the normal build and must not fail this test: the same check passes on the
+	// site with one more language's article and sitemap file (a fixed list of seven pages would not).
+	const article = { ...PLAIN.page("/terms/"), path: "/ja/learn/some-article/", file: "ja/learn/some-article/index.html" };
+	checkPlainBuild({ ...PLAIN, pages: [...PLAIN.pages, article], files: [...PLAIN.files, article.file, "sitemap-ja.xml"].sort() });
 });

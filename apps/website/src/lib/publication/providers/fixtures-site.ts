@@ -6,7 +6,8 @@
 // - fixture-unlisted (ko): a generated page that is not indexable and is nobody's child, so Korean has generated
 //   pages but no sitemap file and no language home (acceptance 4).
 // - WEBSITE_FIXTURE_SCALE=<n>: about n more pages, live articles in all ten languages, for the scale build
-//   (acceptance 11). Unset, it adds none.
+//   (acceptance 11). Unset, it adds none. Read only when the registry runs this provider (fixture switch on), never
+//   at import: site.ts imports every provider eagerly, in the normal build too.
 
 import { LOCALE_CODES, localePath, type LocaleCode } from "../../../i18n/locales.ts";
 import type { Ledger, LedgerRecord, PageProvider, ProvidedPage } from "../types.ts";
@@ -52,43 +53,56 @@ export function scaleCount(env: Readonly<Record<string, string | undefined>> = p
 	return count;
 }
 
-const SCALE_KEYS = Math.ceil(scaleCount() / LOCALE_CODES.length);
-const SCALE_SLUGS = Array.from({ length: SCALE_KEYS }, (_, index) => `fixture-scale-${String(index).padStart(5, "0")}`);
+function scaleSlugs(env: Readonly<Record<string, string | undefined>> = process.env): string[] {
+	const keys = Math.ceil(scaleCount(env) / LOCALE_CODES.length);
+	return Array.from({ length: keys }, (_, index) => `fixture-scale-${String(index).padStart(5, "0")}`);
+}
 
-export const SITE_FIXTURE_PAGES: readonly ProvidedPage[] = [
-	term("fixture-rtl-term", "en"),
-	term("fixture-rtl-term", "ar"),
-	{
-		key: "fixture-unlisted",
-		type: "existing",
-		locale: "ko",
-		path: "/ko/fixture-unlisted/",
-		title: "Fixture page that is not indexable (ko)",
-		indexable: false,
-		eligible: true,
-		ineligibleReason: null,
-		revision: null,
-		translatedFrom: null,
-		fingerprint: null,
-		answers: [],
-		hreflangGroup: null,
-	},
-	...SCALE_SLUGS.flatMap((slug) => LOCALE_CODES.map((locale) => term(slug, locale, "learn"))),
-];
-
-export const SITE_FIXTURE_LEDGER: Ledger = {
-	"glossary/fixture-rtl-term": { en: { ...record(MODIFIED), revisionAt: PUBLISHED }, ar: record() },
-	...Object.fromEntries(
-		SCALE_SLUGS.map((slug) => [
-			`learn/${slug}`,
-			Object.fromEntries(LOCALE_CODES.map((locale) => [locale, locale === "en" ? { ...record(), revisionAt: PUBLISHED } : record()])),
-		]),
-	),
+const UNLISTED: ProvidedPage = {
+	key: "fixture-unlisted",
+	type: "existing",
+	locale: "ko",
+	path: "/ko/fixture-unlisted/",
+	title: "Fixture page that is not indexable (ko)",
+	indexable: false,
+	eligible: true,
+	ineligibleReason: null,
+	revision: null,
+	translatedFrom: null,
+	fingerprint: null,
+	answers: [],
+	hreflangGroup: null,
 };
+
+/** The pages of this provider, the scale pages of WEBSITE_FIXTURE_SCALE included. */
+export function siteFixturePages(env: Readonly<Record<string, string | undefined>> = process.env): ProvidedPage[] {
+	return [
+		term("fixture-rtl-term", "en"),
+		term("fixture-rtl-term", "ar"),
+		UNLISTED,
+		...scaleSlugs(env).flatMap((slug) => LOCALE_CODES.map((locale) => term(slug, locale, "learn"))),
+	];
+}
+
+/** The ledger of this provider, the scale pages' records included. */
+export function siteFixtureLedger(env: Readonly<Record<string, string | undefined>> = process.env): Ledger {
+	return {
+		"glossary/fixture-rtl-term": { en: { ...record(MODIFIED), revisionAt: PUBLISHED }, ar: record() },
+		...Object.fromEntries(
+			scaleSlugs(env).map((slug) => [
+				`learn/${slug}`,
+				Object.fromEntries(LOCALE_CODES.map((locale) => [locale, locale === "en" ? { ...record(), revisionAt: PUBLISHED } : record()])),
+			]),
+		),
+	};
+}
 
 export const provider: PageProvider = {
 	id: "fixtures-site",
 	fixture: true,
-	pages: () => SITE_FIXTURE_PAGES,
-	ledger: SITE_FIXTURE_LEDGER,
+	pages: () => siteFixturePages(),
+	// A getter: the registry reads it only for the providers it runs, so a normal build never evaluates it.
+	get ledger() {
+		return siteFixtureLedger();
+	},
 };

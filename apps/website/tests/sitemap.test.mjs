@@ -12,7 +12,7 @@ import { SITE_URL } from "../src/config/brand.ts";
 import { injectSitemapFault, SITEMAP_FAULTS, sitemapFault } from "../src/lib/publication/fixture-faults.ts";
 import { provider as existingProvider } from "../src/lib/publication/providers/existing.ts";
 import { FIXTURE_LEDGER, provider as fixtureProvider } from "../src/lib/publication/providers/fixtures.ts";
-import { provider as siteFixtureProvider, SITE_FIXTURE_LEDGER } from "../src/lib/publication/providers/fixtures-site.ts";
+import { provider as siteFixtureProvider, siteFixtureLedger } from "../src/lib/publication/providers/fixtures-site.ts";
 import { provider as homeProvider } from "../src/lib/publication/providers/home.ts";
 import { resolvePublication } from "../src/lib/publication/registry.ts";
 import {
@@ -26,6 +26,7 @@ import {
 } from "../src/lib/publication/sitemap.ts";
 
 const withLedger = (provider, ledger) => ({ ...provider, ledger });
+const SITE_FIXTURE_LEDGER = siteFixtureLedger({});
 
 async function sitemapsOf({ fixtures = FIXTURE_LEDGER, site = SITE_FIXTURE_LEDGER, mode = "build" } = {}) {
 	const publication = await resolvePublication({

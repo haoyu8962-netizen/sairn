@@ -6,6 +6,16 @@
 //   duplicate   an entry listed twice
 //   too-many    one more English entry than a file may hold
 //   too-large   English entries under the count limit whose file exceeds the byte limit
+//
+// WEBSITE_FIXTURE_CASE names one more case of the review of 2026-11-29, also read only in a fixture build:
+//
+//   noindex-conflict       B's fixture route passes <Base noIndex> on learn/fixture-partial (en), which the registry
+//                          marks indexable: the build must fail (indexing.ts)
+//   nav-without-page-type  B's fixture route passes <Nav locale> without pageType: the build must fail
+//                          (terminal-links.ts headerTerminalUrl)
+//   english-noindex        the fixtures provider reports learn/fixture-partial (en) with indexable: false while its
+//                          translations stay indexable: the build succeeds, and no page lists the English version in
+//                          its hreflang or x-default (registry.ts alternates)
 
 import type { SitemapEntry } from "./sitemap.ts";
 import { MAX_SITEMAP_BYTES, MAX_SITEMAP_ENTRIES } from "./sitemap.ts";
@@ -54,4 +64,17 @@ export function injectSitemapFault(entries: readonly SitemapEntry[], fault: Site
 			return [...entries, ...filler];
 		}
 	}
+}
+
+export const FIXTURE_CASES = ["noindex-conflict", "nav-without-page-type", "english-noindex"] as const;
+export type FixtureCase = (typeof FIXTURE_CASES)[number];
+
+/** The case to build, `null` when none; an unknown name throws. Read only by B's fixture route and fixture providers. */
+export function fixtureCase(env: Env = process.env): FixtureCase | null {
+	const value = env.WEBSITE_FIXTURE_CASE;
+	if (value === undefined || value === "") return null;
+	if (!(FIXTURE_CASES as readonly string[]).includes(value)) {
+		throw new Error(`WEBSITE_FIXTURE_CASE="${value}" is not one of ${FIXTURE_CASES.join(", ")}`);
+	}
+	return value as FixtureCase;
 }

@@ -66,7 +66,7 @@ test("a page is found by its URL, with or without the trailing slash Astro hands
 	assert.equal(pageAtPath(BUILD, "/404")?.key, "404");
 });
 
-test("resolved pages name their provider, and fixture pages say so (routes of real types skip them)", () => {
+test("resolved pages name their provider, and fixture pages say so (routes take their pages by provider)", () => {
 	assert.equal(BUILD.get("learn/fixture-partial", "en").provider, "fixtures");
 	assert.equal(BUILD.get("learn/fixture-partial", "en").fixture, true);
 	assert.equal(BUILD.get("glossary/fixture-rtl-term", "ar").provider, "fixtures-site");
