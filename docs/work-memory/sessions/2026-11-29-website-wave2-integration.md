@@ -10,7 +10,7 @@
   "summary": "在 53a62b6b 上的集成分支 feat/site-wave2-integration 依次 --no-ff 合并 B 第二步 5ff2ca0a、C 39270b3f、D 0f476bc3、F 04af1c8f（四个分支改的文件没有交集，没有文本冲突），再补齐交接日志记下的接缝 a 到 l：两条路由撞同一网址时构建失败；Tailwind 只扫 src/；C、D 的路由按 page.provider 过滤；bidi 和 D 的夹具构建写各自的发布目录和缓存；真实市场问答改从 C 的 market-qa 集合取、revision 计入 factsHash；D 市场页的 R4、R5 写法挪进 F 的规则模块，并按页面语言套用语言清单的 R5；B 的夹具市场页改用页级 CTA 组；C 的看得见文字直接调用 F 的 visible.mjs；有效期表的 numbers 和 criticalChangedInRevision 两边同一读法；新增全站 lang/dir、F 渲染与 C 构建一致、合并后夹具构建上的 F 页面规则等测试。每条修正都在修正前的头 cbbc0f8a 的副本上跑过、确认会失败。官网单元测试、普通构建、test:dist、test:brand 结果见正文。没有推送、没有开 PR、没有合并到 main。",
   "thread": null,
   "baseCommit": "53a62b6b",
-  "commits": ["b1c34c2f", "10345633", "266a9ea3", "cbbc0f8a", "0599409a", "daf75946", "850c5086", "d6950be4", "f9f697ec", "fec9bb07", "14e956cd", "4fe33701", "279ea5db"],
+  "commits": ["b1c34c2f", "10345633", "266a9ea3", "cbbc0f8a", "0599409a", "daf75946", "850c5086", "d6950be4", "f9f697ec", "fec9bb07", "14e956cd", "4fe33701", "279ea5db", "f53eecae", "613404db", "d2561f50", "47471bce", "984c7dc8"],
   "sources": [
     { "path": "apps/website/astro.config.mjs" },
     { "path": "apps/website/src/styles/global.css" },
@@ -27,7 +27,10 @@
     { "path": "apps/website/markdown-options.mjs" },
     { "path": "apps/website/src/lib/learn/structure.ts" },
     { "path": "apps/website/scripts/content-rules/numbers.mjs" },
-    { "path": "apps/website/tests/check-content-int-r1.test.mjs" }
+    { "path": "apps/website/tests/check-content-int-r1.test.mjs" },
+    { "path": "apps/website/src/lib/markets/qa.ts" },
+    { "path": "apps/website/src/lib/learn/schema.ts" },
+    { "path": "apps/website/tests/integration-r1-merge.test.mjs" }
   ],
   "supersedes": []
 }
@@ -237,6 +240,79 @@
 - R4 的写法表仍不穷举（上一轮记下的 `Trade 24 hours, every day`、`24時間取引できます` 仍放过），由两模型核查兜底。
 - 合并时注意：C 的问答夹具挪了目录（`fixture-c-alpha` → `fixturedex-pending`），`tests/built/learn-fixture-build.test.mjs` 改了两处路径；另一个代理如果也改了这两个文件，合并代理要按新路径合。
 
+## 集成第 1 轮返工：合回集成分支（2026-11-29 深夜到 11-30）
+
+由工作流脚本派给的合并代理执行。工作树 `.claude/worktrees/site-wave2-integration`，分支 `feat/site-wave2-integration`，头 `482a45a5`。临时文件（`git archive` 出的副本、测试的 `TMPDIR`、构建日志）只放在本会话的 `scratchpad/int-r1-merge/` 下。
+
+### 合并
+
+合并前用 `git -C` 核对：集成头 `482a45a5`，`feat/site-wave2-int-fc` 头 `32f6b299`，`feat/site-wave2-int-db` 头 `bac3d744`，和任务给的一致。
+
+| 顺序 | 分支 | 头 | 合并提交 | 冲突 |
+|---|---|---|---|---|
+| 1 | `feat/site-wave2-int-fc` | `32f6b299` | `d2561f50` | 无 |
+| 2 | `feat/site-wave2-int-db` | `bac3d744` | `47471bce` | 只有这份任务记录：两边各在「独立把关」之后加了一节，按时间先后两节都留（先 FC，后 DB），没有改动内容 |
+
+两边都改过、自动合并的文件：`docs/content-format.md`（FC 改第 5.2、6 节的规则，DB 加第 5 节 D 的核对，段落不重叠）、`tests/built/integration-site.test.mjs`（FC 改 j，DB 改 f 和夹具名单）、`tests/built/learn-fixture-build.test.mjs`（FC 改破坏夹具和报错写法，DB 把问答夹具的路径改成 `fixturedex-pending`）。合并后核对过：`learn-fixture-build` 里用的是 DB 的新路径，全树没有 `fixture-c-alpha` 目录的引用了（只剩夹具里的 `group` 编号 `fixture-c-alpha.what_is`，是需求组名，不是路径）。FC 改的夹具 `learn/fixture-c-guide/{en,ja,de}.md` DB 没有碰。
+
+合并头 `47471bce` 上：单元测试 526 项全过（FC 507、DB 502，共同的 483 项），普通构建成功，`test:dist` 159 项全过，都是 0 跳过。没有文本以外的冲突让测试失败。
+
+### 交叉处逐条
+
+| 交叉处 | 结论 | 处理 |
+|---|---|---|
+| F 禁止原生 HTML 之后，问答的 HTML | **不一致，已修**。FC 让检查器对问答 `q`、`a` 里的标签和注释报 `structure`，文章和术语在构建里也失败；但问答在构建里没有人拒绝：C 的 `marketQaSchema` 只查取数标记，DB 的 `marketQaProblems` 查位置和锚点，`MarketQa.astro` 把文字转义后原样印出，`<b>Bold</b>` 就以尖括号的样子出现在页面上 | 把检查器的写法挪成 `src/lib/learn/html.ts` 的 `RAW_HTML_IN_TEXT`，检查器改为引用它；C 的 `qaText`（问题和回答共用）加一条：有标签或注释时这个文件不合格，内容同步失败，构建失败。`content-format.md` 第 5.2、5.3、8 节和检查器 README 跟着改 |
+| 所有数字默认拒绝之后，问答的问题和回答 | 一致，没改。检查器的 `checkQaNumbers` 对 `q` 和 `a` 都用和文章同一个 `scanNumbers`；同样十个输入（`xyz:XYZ100`、`HIP-3`、`0.045%`、取数标记、`NIFTY 50 xyz:NIFTY`、全角和阿拉伯-印度数字、`24/7`、网址里的数字、`0G`、`2Z`）问答和文章报出的数字完全相同。构建对文章和问答都不查写死的数字（按契约归 F），两边口径一致 | 新测试另钉住：夹具构建读的四份问答文件过检查器的 `structure`、`numbers`、`values` 三条（夹具市场不在快照、夹具文字是英文，`contracts` 和语言检查按设计会报，不在这条里） |
+| D 渲染问答取数标记，C 的「识别标记只有一份」 | **不一致，已修**。`content-format.md` 第 6.4 节写明识别标记的实现只有 `markdown.ts` 的 `TOKEN`；DB 的 `qaTextParts` 自己写了一份同样的正则。现在两份相同，但以后改一边另一边就漏 | C 的 `markdown.ts` 新增 `splitTokens()`（用 `TOKEN` 切分），`qaTextParts` 改用它；输出逐项不变（英、德、阿三种语言对照过） |
+| FC 不读 `style` 属性，DB 的新检查 | 一致。DB 新加的 `button-rules.mjs`、`markets-html-rules.mjs`、`market-pages.mjs` 都不读行内样式；R5 有意连隐藏文字一起读。CSP 前提测试在合并后的产物上照过 | 检查器 README 里「构建产物上的按语言测试」一节还写着行内 `display:none`、`opacity:0`、`visibility:hidden` 算隐藏，是 FC 漏改的旧说法，改成和上文一致 |
+| DB 的 `withoutContractCodes` 只遮真实合约代码，F 的数字检查放行合约代码 | 一致：检查器也只放行快照里有的代码（`context.snapshot.coins`）。DB 还放行「已知部署方前缀:代码」，用在构建产物上（迁移后离开快照的市场），检查器只管稿件，没跟 | — |
+| DB 的问答夹具挪目录，FC 改 `learn-fixture-build` | 一致，见上节 | — |
+| FC 的 valuesHash 和 DB 的 `qaValues` | 两处都调 `src/lib/values/fingerprint.ts` 的 `valuesHash`，签名没变 | — |
+
+### 测试和修正前的复现
+
+新测试 `apps/website/tests/integration-r1-merge.test.mjs`（4 项），放进三个副本跑：
+
+| 副本 | 结果 |
+|---|---|
+| `482a45a5`（`git archive`） | 2 过 2 败：「schema 拒绝问答里的 HTML」失败（`<b>Bold</b> answer.` 被接受）；「问答渲染用 C 的 `TOKEN`」失败（没有 `splitTokens`）。「schema 和检查器一致」通过，因为那时两边都不拒绝；「夹具问答过 F 的规则」通过，是钉住现状 |
+| 合并头 `47471bce` | 1 过 3 败：前两项之外，「一致」也失败（检查器报、schema 不报），`qa.ts` 里有自己的标记正则 |
+| 修正后 `984c7dc8` | 4 项全过 |
+
+输入：`<b>Bold</b> answer.`、`An answer with a line<br/>break.`、`An answer <!-- editorial note --> with a comment.`、`An answer that closes a tag</span>.`、`<img src="x" alt="">`、`<a href=/risk/>the risk disclosure</a>`、`<details open>More</details>` 必须被拒绝；`Fees are {{value:fee.taker.base}} of the order value.`、`a < b holds when the mark is below the index.`、`Less than <3 is not a tag.`、`Arrows -> and <- are text.` 必须通过，问题和回答各跑一遍，schema 和检查器的结论逐条相同。
+
+### 检查结果（Node 24.15.0，`TMPDIR` 指本会话临时目录，修正后的代码）
+
+| 命令 | 结果 |
+|---|---|
+| `pnpm --filter @sairn/website test` | 530 项，530 过，0 失败，0 跳过（含 D 的 `market-pages-build`、B 的 `i18n-site-build` 两套夹具构建） |
+| `pnpm --filter @sairn/website build` | 成功，7 页；`published.json` 5 个可索引页面，`objects.json` 71 个文件 |
+| `pnpm --filter @sairn/website test:dist` | 159 项，159 过，0 失败，0 跳过（含 `learn-fixture-build`、`integration-site` 的全提供者夹具构建和夹具计划构建、`bidi-ar` 的 Chromium 断言、G-06） |
+| `pnpm test:brand` | 退出码 0：`brand:check`、`og:check` 通过；终端 vitest 8 个文件 64 项（含 `status-motion-surface-contract`）；官网 530 项；`brand-cross-app` 7 项 |
+| `tsc --noEmit -p apps/website/tsconfig.json`（根目录的 tsc 5.7.2，官网没有类型检查命令） | 3 个错误，都不是这一轮的文件：`apps/terminal` 的两个模块别名找不到，`src/lib/publication/navigation.ts` 的 `flatMap` 类型。`482a45a5` 的副本上同样有 navigation.ts 这一条（行号 64），DB 分支 `bac3d744` 的副本上也有，不是合并带来的；DB 记录里写的「0 个错误」这次没有复现 |
+| `pnpm memory:test` / `pnpm memory:check` | 12 项全过 / 失败，仍是旧记录引用 Git 忽略的 `apps/terminal/public/charting_library/charting_library.js`（ENOENT），和前几轮相同 |
+
+G-06 和 `status-motion-surface-contract` 这次都没有偶发失败。
+
+### 普通构建的 dist/ 与 482a45a5 的比较
+
+`482a45a5` 的副本做普通构建（发布目录指到临时目录），和修正后的普通构建逐文件比（`diff -rq`）：
+
+- 新增 `sitemap-0.xml`：DB 保留的旧地址，内容和 `sitemap-index.xml` 逐字节相同（`cmp` 核对过）。
+- `index.html` 不同：只有两组图标的文件名（`xyz--SKHX`/`SKHY`、`xyz--CL`/`BRENTOIL`）。两组各自内容相同的 SVG 在两次构建之间换名，是已知的旧行为；把四个文件名换成同一个占位后 `index.html` 逐字节相同，对应的 SVG 文件 `cmp` 也相同。
+- 其余 HTML、CSS、站点地图逐字节相同。
+- 发布目录（不在 `dist/` 里）：`published.json` 只差 `builtAt`、`commit`（副本不是 git 仓库，为 null）和首页的 sha256（同上图标名）；`objects.json` 差图标路径、首页大小和摘要，以及多出的 `sitemap-0.xml`。
+
+普通构建不生成文章、术语和市场页，所以这一轮 FC、DB 对它们的改动和本节的修正都不出现在普通产物里，只在夹具构建上体现（上表的产物测试）。
+
+### 留给协调会话
+
+- 契约要补（研究仓库，不在这个分支的范围）：第 5 节问答「不写 HTML」从只由检查器报，改成「C 的单文件校验让构建失败、检查器报 `structure`，两边一个写法」；第 4.2 节或 content-format 第 6.4 节「识别标记只有一份」把 D 的问答渲染也算进去（`splitTokens()`）。两个修复代理各自列的契约改动照旧有效，合并没有改变它们。
+- 数字规则遇到登记表里的市场名：`xyz:SP500`、`xyz:KR200`、`xyz:JP225` 的名称是 `S&P 500`、`Korea 200`、`Japan 225`。F 的放行只有取数标记、登记算例、快照合约代码和 `HIP-1/2/3`，所以这些市场的问答（问题来自词库，比如「what is the s&p 500 perpetual」）写不出市场名，`NIFTY 50` 同理。要不要把登记表里的市场名当作名称放行（像 `HIP-3`），或给市场名一个取数编号，要负责人定；这次没改 F 的规则。
+- 问答旧译文的暂留口径：DB 照契约，`translatedFrom` 小于英文 `revision` 时用自己的锚点暂留；FC 对文章新加了 `stale-unverifiable`（核对不了就不能暂留）。问答没有有效期表，现在不报这一条，两边是否要统一待定。
+- `navigation.ts` 的类型错误（`482a45a5` 之前就有）没有修，官网也没有类型检查命令；要不要修、要不要加检查，待定。
+- 两个修复代理的待决问题照旧（FC 8 条、DB 6 条，见上面两节），合并没有解决也没有加重它们。
+
 ## 后续与替代关系
 
-集成分支的头是 `14e956cd`（这份记录另起一个提交）；下一步由协调会话整体送 Codex 评审。没有替代任何记录。
+第 1 轮返工合回后，集成分支的代码头是 `984c7dc8`（这份记录另起一个提交）；下一步由协调会话整体送 Codex 评审。没有替代任何记录。
