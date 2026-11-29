@@ -46,11 +46,14 @@ const conflictPage = page.key === "learn/fixture-partial" && page.locale === "en
 const baseNoIndex = (fault === "noindex-conflict" || fault === "noindex-without-key") && conflictPage ? { noIndex: true } : {};
 const basePageKey = fault === "noindex-without-key" && conflictPage ? {} : { pageKey: page.key };
 const navPageType = fault === "nav-without-page-type" ? {} : { pageType };
+// A market page has one page-level call-to-action group, on its <main> (shared contract §12, the rule work package F's
+// dist tests apply by the registry's page type); the other fixture pages keep a group of their own.
+const pageLevelGroup = page.type === "market" && page.indexable;
 ---
 
 <Base locale={page.locale} {...basePageKey} title={page.title} description={`Fixture page ${page.key}`} {...baseNoIndex}>
 	<Nav locale={page.locale} {...navPageType} />
-	<main id="main" data-fixture-page={page.key} data-fixture-provider={page.provider}>
+	<main id="main" data-fixture-page={page.key} data-fixture-provider={page.provider} data-cta-group={pageLevelGroup ? "" : undefined}>
 		<h1>{page.title}</h1>
 		{page.coin && <p data-fixture-coin><Ltr>{page.coin}</Ltr></p>}
 		{target && <p><a href={target.path}>{target.title}</a></p>}
@@ -66,7 +69,7 @@ const navPageType = fault === "nav-without-page-type" ? {} : { pageType };
 			</section>
 		))}
 		{page.indexable && (
-			<div data-cta-group>
+			<div data-cta-group={pageLevelGroup ? undefined : ""}>
 				<ButtonLink href={terminalUrl("/", "fixture", { locale: page.locale, pageType })} variant="primary" size="md" icon="external">
 					{text("button.openTerminal")}
 				</ButtonLink>
