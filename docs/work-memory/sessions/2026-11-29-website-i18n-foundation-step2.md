@@ -10,7 +10,7 @@
   "summary": "工作包 B 第二步（交付物第 1 到 13 条，第 9 条只做去掉集成、自己生成站点地图）：Base 按页面语言输出 html lang dir、og:locale、规范网址和互指标注；页头页脚按语言显示，页脚带按语言的受限地区说明和语言切换器；语言首页和 404 的语言链接只对已生成的语言出现；站点地图改成读注册接口的两个端点；构建写出 .release/published.json，最后写 .release/objects.json；common 词典十种语言（九种是临时译文）；按 :lang() 的系统字体回退；夹具只在 WEBSITE_FIXTURES=1 时由注入的路由渲染。现有英文页面除页脚空白、dir=ltr 和 -ms-2 外与基线相同。website test 200 条、test:dist 100 条、test:brand 全部通过，约 4,300 页的规模构建 7.9 秒。没有推送、开 PR 或做 Codex 评审。",
   "thread": null,
   "baseCommit": "53a62b6b",
-  "commits": ["eaf6e206", "676290a2", "0cdbdefc", "1c0fac44"],
+  "commits": ["eaf6e206", "676290a2", "0cdbdefc", "1c0fac44", "14e39171", "bd9819c2"],
   "sources": [
     { "path": "apps/website/docs/publication-interface.md" },
     { "path": "apps/website/src/layouts/Base.astro" },
@@ -26,7 +26,10 @@
     { "path": "apps/website/tests/built/i18n-site.test.mjs" },
     { "path": "apps/website/src/lib/publication/indexing.ts" },
     { "path": "apps/website/src/lib/publication/source.ts" },
-    { "path": "apps/website/tests/i18n-indexing.test.mjs" }
+    { "path": "apps/website/tests/i18n-indexing.test.mjs" },
+    { "path": "apps/website/tests/i18n-review-2.test.mjs" },
+    { "path": "apps/website/tests/i18n-site-checks.mjs" },
+    { "path": "apps/website/tests/fixture-inventory.mjs" }
   ],
   "supersedes": []
 }
@@ -123,6 +126,51 @@ Codex 对 `f06c000e..004db42c` 做了只读的对抗评审（阻断 1 条、重�
 **其余待决**：两次夹具构建现在产物相同，B 的断言和 C、D 共存的实效要在集成分支上再跑一次；各语言字体的真实渲染没有看过；第 2 轮评审没有做。
 
 **把关复核**（独立会话，2026-11-29）：在草稿副本里加了一个假的 C 提供者和路由（`/learn/c-example/` 的 en、de、ja），`tests/i18n-site-build.test.mjs` 仍 22 条全过；把隔离构建的 `WEBSITE_FIXTURE_PROVIDERS` 去掉后 7 条失败，说明 B 的断言确实只靠隔离构建成立。同一个提供者改成正式提供者、写进台账做普通构建，`test:dist` 101 条全过。另发现发布目录检查只按字面路径比较：经过一个指向 `dist/` 的符号链接设置 `WEBSITE_RELEASE_DIR`，真实构建退出码 0，`published.json` 写进了 `dist/`。修正为比较前先解析已存在部分的符号链接（`integrations/release-files.mjs` 的 `assertOutsideDist`），`tests/i18n-indexing.test.mjs` 第 4 条补了符号链接的情形；修正前这条失败，修正后同样的真实构建退出码 1、`dist/` 里没有清单。修正后 `test` 215/215、`build` 7 页、`test:dist` 101/101、`pnpm test:brand` 退出码 0，均无跳过。
+
+## 第 2 轮返工（2026-11-29，Codex 复审之后）
+
+Codex 对固定范围 `f06c000e..14e39171` 做了只读复审（阻断 1 条，不是 B 的缺陷；重要 3 条；次要 2 条）。这是第 2 轮，也是规则允许的最后一轮。协调会话定的处理：只改重要 1 到 3，次要 4、5 不改，改完在临时副本里试合并 C 和 D。返工提交 `bd9819c2`（代码、测试和接口说明第 8.2、8.6、8.7、8.9 节）。
+
+逐条结论（文件和行号指 `bd9819c2`）：
+
+- **阻断：D 的 `628cf16f` 和新版 `Nav` 不能一起构建。成立，不是 B 的缺陷，B 没改。** D 的分支现在是 `4b1a0c7a`（其后的 `e29822a1` 补上了 `pageType`），工作树干净；试合并的副本里 `src/` 下没带 `pageType` 的 `<Nav>` 只剩七个现有页面（`<Nav />`，不传 `locale`，照旧）和夹具路由里故意的那一处。用这个头试合并，带夹具和不带夹具的构建都成功（见下面的试合并）。
+- **重要 1：清单文件是符号链接时能绕过发布目录检查。成立。** 推演：`assertOutsideDist()` 只看发布目录本身；`writeFileSync()` 写已存在的符号链接时跟着链接写，所以 `published.json` 和 `objects.json` 链到 `dist/leaked-*.json`，两份清单都落进 `dist/`；对象清单是在写 `objects.json` 之前扫描的，所以列了 `leaked-published.json`，没列 `leaked-objects.json`，和评审说的一致。处理：`integrations/release-files.mjs` 第 61 行的 `assertReleaseTarget()`：清单路径已存在而且是符号链接（不论指向哪里），或不是普通文件，或真实路径落在 `dist/` 里，就抛错；`finishBuild()`（`integrations/publication.mjs` 第 87 行）在读清单数据、跑构建步骤之前把两个路径都查一遍，所以只有 `objects.json` 是链接时 `published.json` 也不会写。写入改用第 82 行的 `writeReleaseFile()`：再查一次，删掉旧文件，以 `flag: "wx"`（`O_CREAT | O_EXCL`）新建，不跟随链接；指向 `dist/` 里文件的硬链接也只是被解除，不会被写穿。没用的 `writeJson()` 删了。会失败的测试：`tests/i18n-site-build.test.mjs` 的「7: a manifest path that is a symbolic link into dist/ …」用评审的输入做真实构建，要求非零退出码、`dist/` 里没有两个 `leaked-*.json`、链接原样留着；`tests/i18n-review-2.test.mjs` 的三条单元测试（两个链接、只有一个链接、链到 `dist/` 外的链接、目录、经过链到 `dist/` 的目录、硬链接）。
+- **重要 2：已注册的现有页面能绕过收录冲突检查。成立。** 推演：旧 `Base.astro` 第 31、32 行只在有 `pageKey` 时取注册页，现有页面都不传 `pageKey`，所以 `/terms/` 加 `noIndex` 后 HTML 是 `noindex`，`published.json` 和 `sitemap-en.xml` 照样收录。处理：`src/lib/publication/indexing.ts` 第 26 行的 `governingPage()`：先按网址找已生成的注册页（和页脚用的 `pageAtPath()` 是同一个查法，带不带尾斜线、`/404` 都认），找不到就取网址所在的子树页（`/blog/<文章>/` 归 `/blog/`，评审没提，但它也是现有页面，否则一篇文章去掉 `noIndex` 就会可收录却不进站点地图）。`Base.astro` 第 39、45 行：没给 `pageKey` 时用它，找到了就走同一个 `registryNoIndex()`，矛盾就让构建失败；规范网址和互指标注照旧，所以七个现有页面的产物不变（改动前后各构建一次，全部 HTML、XML、TXT 逐字节相同，文件集合相同）。会失败的测试：`noindex-without-key` 构建（`WEBSITE_FIXTURE_CASE` 新增的一种：夹具路由给 `learn/fixture-partial` 英语版传 `noIndex`、不传 `pageKey`）以非零退出码失败；`tests/i18n-review-2.test.mjs` 里 `/terms/` 加 `noIndex={true}` 抛出「page terms en is indexable in the registry」，`EXISTING_PAGES` 的每一页都能按 Astro 给的网址找到，`/blog/<文章>/` 找到 `blog`，`/blogroll/` 不算 `/blog/` 的子树，404 和 `/blog/` 现在传的 `noIndex` 与注册接口一致。`terms.astro` 本身不能放测试开关，所以 `/terms/` 这一条是在注册接口和 `registryNoIndex()` 上测的，`Base` 的接线由夹具构建那一条证明。
+- **重要 3：普通构建的夹具检查会误伤正文里写了 fixture 的合法页面。成立。** 推演：`tests/built/i18n-site.test.mjs` 旧第 30 到 35 行、`tests/i18n-site-build.test.mjs` 旧第 446、454、456 行对文件名、全部 HTML/XML/TXT/JSON 和两份清单搜 `/fixture/i`，描述里一句 testing fixture 就失败。处理：`tests/i18n-site-checks.mjs` 第 331 行的 `checkNoFixtures()` 按结构判断：没有一页带夹具路由的 `data-fixture-provider` / `data-fixture-page`；`dist/` 的文件、`objects.json` 的对象、站点地图的网址不在夹具页面的路径上或路径下；`published.json` 的 `pages`、`excluded`、`notices` 里没有夹具页面的编号加语言，也没有它们的网址。夹具页面的名单由 `tests/fixture-inventory.mjs` 在 node 里用 B 的提供者解析注册接口得到（49 条，含 `fixture-learn`、`fixture-empty` 这些夹具目录页，各种状态都算）。两处旧检查都换成它。会失败的测试：在普通构建的副本里加评审的 `/review-glossary/`（描述含 testing fixture，进 `dist/`、`sitemap-en.xml` 和两份清单），旧检查会失败（测试先断言这个词在文件里），新检查通过；另在副本里各泄漏一次：B 的夹具页放在它的路径、去掉标记后放在它的路径、带标记放在别的路径、夹具目录下的一个文件、`published.json` 多一条夹具的 `excluded`、`sitemap-en.xml` 多一个夹具网址，六种都失败。**限制**：C、D 的夹具提供者要读内容集合，node 里解析不了，名单只有 B 的夹具；它们的夹具泄漏由各自的测试查（C 有 `learn-no-fixtures.test.mjs`）。试合并时这项检查实际抓到了一次真泄漏，见下面。
+- **次要 4：契约第 8 节和 B 验收第 2 条的措辞。不由 B 改。** 核对了研究仓库当前文件：`contracts.md` 第 336、337 行已写「可生成并且可收录」并说明英语版不收录时其他版本照常互指，找不到「参与互指标注的页面总有英语版」；`wp-b-i18n-foundation.md` 验收第 2 条（第 71 行）也已是「可生成并且可收录」。看起来协调会话已改，请它确认。
+- **次要 5：两个字节相同的图标文件名不固定。成立，是已有行为，没改。** 骨架记录和本记录的验证一节都记过；这次改动前后的两次构建碰巧取了同一个名字。
+
+**试合并**（草稿目录里 `git clone --shared` 本工作树，在 `bd9819c2` 上依次合并 C 的 `cc0ccc93`（`6e22d0c4` 之后的头）和 D 的 `4b1a0c7a`，都没有冲突；依赖从本工作树复制，不是链接）：
+
+| 检查 | 结果 |
+|---|---|
+| B 的测试文件（`i18n-*`、`sitemap`、`terminal-links-locale`、`publication-*`、`platform-contract`） | tests 116，pass 116，fail 0，skipped 0；其中两次夹具构建跑着 C、D 的夹具提供者 |
+| 全部 `tests/*.test.mjs` | tests 317，pass 311，fail 6：`market-config-changes` 4 条、`market-provider` 1 条、`market-pages-build` 整个文件，都是 `ERR_UNSUPPORTED_ESM_URL_SCHEME … 'astro:'`。D 的 `tests/publication-providers.mjs` 在 node 里导入全部提供者，C 的 `learn-fixtures.ts` 用到内容集合。不含 B 第二步、只合并 C 和 D 时同样这 5 条失败（另起分支核对过），是 C、D 之间的问题 |
+| `astro build` | 成功，7 页；5 个可收录页面、70 个文件 |
+| 全部 `tests/built/*.test.mjs` | tests 133，pass 132，fail 1：D 的 `markets.test.mjs` 同一个 `astro:` 错误；B 的 `i18n-site.test.mjs` 6 条全过 |
+
+试合并里另发现一件事：C 的 `tests/built/learn-fixture-build.test.mjs` 开着夹具做构建，没有设 `WEBSITE_RELEASE_DIR`，所以把 `apps/website/.release/` 的两份清单换成了夹具构建的（`published.json` 里 51 处 `fixture-c-`）。之后单独再跑 B 的 `tests/built/i18n-site.test.mjs`，`checkNoFixtures()` 和清单一致性那几条失败，读到的正是这份夹具清单。`test:dist` 里两个文件并行跑，B 的测试先读到清单就通过，所以结果取决于先后。这要 C 的测试改（B 的测试构建都设了 `WEBSITE_RELEASE_DIR`），写进了待决。
+
+第一次试合并时把 `apps/website/node_modules` 链接到本工作树，C 的那个测试把构建目录建在 `node_modules/` 下，于是写进了本工作树的 `node_modules/`（Git 忽略）；草稿副本里的文件在那次 `test:dist` 中被删光，原因没有查清。本工作树核对过：`git status` 干净，依赖都在，留下的 `node_modules/.learn-build-*` 已删除。第二次改成复制依赖，副本完好，上面的数字都来自第二次。
+
+**命令和真实结果**（本工作树，Node 24.15.0，2026-11-29，`bd9819c2`）：
+
+| 命令 | 结果 |
+|---|---|
+| `pnpm --filter @sairn/website test` | tests 224，pass 224，fail 0，cancelled 0，skipped 0，todo 0（约 26 秒） |
+| `pnpm --filter @sairn/website build` | 成功，7 页；「5 indexable page(s) in published.json, 70 file(s) in objects.json」 |
+| `pnpm --filter @sairn/website test:dist` | tests 101，pass 101，fail 0，cancelled 0，skipped 0，todo 0 |
+| `pnpm test:brand` | 退出码 0：Brand check passed；og:check 两张图逐像素相同；终端 Test Files 8 passed，Tests 64 passed；官网 tests 224 pass 224；跨应用 tests 7 pass 7，skipped 0 |
+| 修正前核对：源码退回 `14e39171`、保留新测试 | `tests/i18n-site-build.test.mjs` 恰好新增的两条失败（符号链接那条、不带 `pageKey` 那条）；`tests/i18n-review-2.test.mjs` 因缺少新导出无法加载 |
+| 现有页面的产物 | `Base.astro` 退回 `14e39171` 和本轮各构建一次：全部 HTML、XML、TXT 逐字节相同，文件集合相同 |
+
+**需要负责人或协调会话定的**：
+
+- C 的 `learn-fixture-build.test.mjs` 做夹具构建时不设 `WEBSITE_RELEASE_DIR`，会覆盖 `apps/website/.release/` 里普通构建的两份清单，合并后 `test:dist` 的结果取决于先后。是要 C 给它的构建设 `WEBSITE_RELEASE_DIR`，还是由 B 让夹具构建在默认发布目录上失败？后者会让 C、D 现在的测试失败，本轮没有做。D 的 `market-pages-build.test.mjs` 是否也这样，没有核对（它在试合并里因 `astro:` 错误提前失败）。
+- C、D 之间的 `astro:` 导入失败（D 的测试在 node 里导入全部提供者，C 的提供者用内容集合），不是 B 的问题，要 C 或 D 改。
+- 次要 4 的契约措辞请协调会话确认是否已改完。
+
+**其余待决**：普通构建的夹具检查只认得 B 的夹具名单；`governingPage()` 只管 `Base`，`Footer` 仍用 `pageAtPath()`（只用于语言切换器，子树页不需要）；按规则这是最后一轮返工，再有阻断或重要问题就暂停这个工作包。
 
 ## 后续与替代关系
 
