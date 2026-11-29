@@ -1,0 +1,35 @@
+---
+import Base from "@/layouts/Base.astro";
+import Nav from "@/components/Nav.astro";
+import Footer from "@/components/Footer.astro";
+import MarketListing from "@/components/MarketListing.astro";
+import type { CategorySlug } from "@/lib/markets/catalog";
+import { assertMarketStructureCurrent } from "@/lib/markets/structure";
+import { generatedPages, localeParam, viewContext } from "@/lib/markets/routes";
+import { categoryPageView } from "@/lib/markets/views";
+import type { ResolvedPage } from "@/lib/publication/types";
+
+export async function getStaticPaths() {
+	const PREFIX = "markets/category/";
+	const pages = await generatedPages((page) => page.type === "derived" && page.key.startsWith(PREFIX));
+	return pages.map((page) => ({
+		params: { locale: localeParam(page.locale), category: page.key.slice(PREFIX.length) },
+		props: { page },
+	}));
+}
+
+interface Props {
+	page: ResolvedPage;
+}
+
+assertMarketStructureCurrent();
+const PREFIX = "markets/category/";
+const { page } = Astro.props;
+const view = categoryPageView(await viewContext(page.locale), page.key.slice(PREFIX.length) as CategorySlug);
+---
+
+<Base title={view.title} description={view.description} path={view.path} locale={page.locale} pageKey={page.key} jsonLd={view.jsonLd}>
+	<Nav locale={page.locale} pageType="markets" />
+	<MarketListing view={view} />
+	<Footer locale={page.locale} />
+</Base>

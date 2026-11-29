@@ -1,0 +1,24 @@
+---
+import type { MarketQaItem } from "@/lib/markets/catalog";
+
+interface Props {
+	items: readonly MarketQaItem[];
+	title: string;
+}
+
+const { items, title } = Astro.props;
+---
+
+{items.length > 0 && (
+	<section id="questions" aria-labelledby="questions-title" class="mt-12">
+		<h2 id="questions-title" class="text-lg font-medium">{title}</h2>
+		<div class="mt-4 flex flex-col gap-6">
+			{items.map((item) => (
+				<section id={item.anchor} data-qa-group={item.group} aria-labelledby={`${item.anchor}-title`}>
+					<h3 id={`${item.anchor}-title`} class="text-base font-medium">{item.q}</h3>
+					<p class="mt-2 text-sm text-fg-muted">{item.a}</p>
+				</section>
+			))}
+		</div>
+	</section>
+)}

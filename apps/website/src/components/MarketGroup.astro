@@ -1,0 +1,60 @@
+---
+import Ltr from "@/components/Ltr.astro";
+import type { MarketGroupView } from "@/lib/markets/views";
+import MarketTextParts from "./MarketTextParts.astro";
+
+interface Props {
+	group: MarketGroupView;
+	marketLabel: string;
+	deployerLabel: string;
+	pageLabel: string;
+	openLabel: string;
+}
+
+const { group, marketLabel, deployerLabel, pageLabel, openLabel } = Astro.props;
+---
+
+<section id={group.id} aria-labelledby={`${group.id}-title`} data-market-group class="mt-6">
+	<h3 id={`${group.id}-title`} class="text-base font-medium">{group.title}</h3>
+	{group.notReviewed && <p data-not-reviewed class="mt-1 text-xs text-fg-subtle">{group.notReviewed}</p>}
+	<div class="mt-3 overflow-x-auto">
+		<table class="w-full min-w-[32rem] text-left text-sm">
+			<thead class="text-xs text-fg-subtle">
+				<tr>
+					<th scope="col" class="py-2 pe-4 font-normal">{marketLabel}</th>
+					<th scope="col" class="py-2 pe-4 font-normal">{deployerLabel}</th>
+					<th scope="col" class="py-2 font-normal"><span class="sr-only">{pageLabel}</span></th>
+				</tr>
+			</thead>
+			<tbody>
+				{group.rows.map((row) => (
+					<tr data-market-row data-market-coin={row.coin} class="border-t border-stroke-weaker">
+						<td class="py-2 pe-4">
+							<span class="text-fg">{row.name}</span>
+							<Ltr class="ms-2 font-mono text-xs text-fg-subtle">{row.coin}</Ltr>
+							{row.unitParts && <span data-unit class="block text-xs text-fg-subtle"><MarketTextParts parts={row.unitParts} /></span>}
+							{row.settlementParts && <span data-settlement class="block text-xs text-fg-subtle"><MarketTextParts parts={row.settlementParts} /></span>}
+						</td>
+						<td class="py-2 pe-4 text-fg-muted">
+							{row.deployer}
+							{(row.notReviewed || row.notShares || row.notIpo) && (
+								<span data-row-statements class="block text-xs text-fg-subtle">
+									{row.notReviewed && <span data-not-reviewed>{row.notReviewed}</span>}
+									{row.notReviewed && row.notShares && " "}
+									{row.notShares && <span data-not-shares>{row.notShares}</span>}
+									{(row.notReviewed || row.notShares) && row.notIpo && " "}
+									{row.notIpo && <span data-not-ipo>{row.notIpo}</span>}
+								</span>
+							)}
+						</td>
+						<td class="py-2 text-end">
+							<a href={row.href} data-own-page={row.ownPage ? "" : undefined} class="underline underline-offset-2 hover:text-fg-muted">
+								{row.ownPage ? pageLabel : openLabel}
+							</a>
+						</td>
+					</tr>
+				))}
+			</tbody>
+		</table>
+	</div>
+</section>
