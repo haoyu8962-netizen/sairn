@@ -16,7 +16,7 @@ const { locale } = view;
 const text = (key: string) => marketsText(locale, key);
 ---
 
-<main id="main" data-cta-group data-market-page={view.key} data-market-class={view.marketClass} class="mx-auto w-full max-w-site px-5 py-10 sm:px-8 md:py-14">
+<main id="main" data-cta-group data-market-page={view.key} data-market-coin={view.coin} data-market-class={view.marketClass} class="mx-auto w-full max-w-site px-5 py-10 sm:px-8 md:py-14">
 	<MarketBreadcrumbs crumbs={view.breadcrumbs} label={text("breadcrumb.label")} />
 
 	<section id="overview" aria-labelledby="market-title" class="mt-6 max-w-3xl">
@@ -24,6 +24,7 @@ const text = (key: string) => marketsText(locale, key);
 		<p class="mt-4 text-md text-fg-muted"><MarketTextParts parts={view.overviewParts} /></p>
 		{view.notReviewed && <p data-not-reviewed class="mt-3 text-sm text-fg-muted">{view.notReviewed}</p>}
 		{view.overviewNotShares && <p data-not-shares class="mt-3 text-sm text-fg-muted">{view.overviewNotShares}</p>}
+		{view.overviewNotIpo && <p data-not-ipo class="mt-2 text-sm text-fg-muted">{view.overviewNotIpo}</p>}
 		<div class="mt-6 flex flex-col items-start gap-3">
 			<ButtonLink href={view.terminalUrl} variant="primary" size="md" icon="external"><MarketTextParts parts={view.ctaLabelParts} /></ButtonLink>
 			<p class="text-xs text-fg-subtle">{view.risk}</p>
@@ -51,6 +52,8 @@ const text = (key: string) => marketsText(locale, key);
 				</>
 			))}
 		</dl>
+		{view.factsNotShares && <p data-not-shares class="mt-3 text-xs text-fg-subtle">{view.factsNotShares}</p>}
+		{view.factsNotIpo && <p data-not-ipo class="mt-1 text-xs text-fg-subtle">{view.factsNotIpo}</p>}
 		<p class="mt-3 text-xs text-fg-subtle">{view.dataAsOf}</p>
 	</section>
 
@@ -62,13 +65,13 @@ const text = (key: string) => marketsText(locale, key);
 					{view.howItWorks.unit && (
 						<>
 							<dt class="text-fg-subtle">{text("howItWorks.unit")}</dt>
-							<dd data-unit class="mt-1 text-fg">{view.howItWorks.unit}</dd>
+							<dd data-unit class="mt-1 text-fg"><MarketTextParts parts={view.howItWorks.unit} /></dd>
 						</>
 					)}
 					{view.howItWorks.settlement && (
 						<>
 							<dt class="mt-3 text-fg-subtle">{text("howItWorks.settlement")}</dt>
-							<dd data-settlement class="mt-1 text-fg">{view.howItWorks.settlement}</dd>
+							<dd data-settlement class="mt-1 text-fg"><MarketTextParts parts={view.howItWorks.settlement} /></dd>
 						</>
 					)}
 				</dl>
@@ -87,30 +90,32 @@ const text = (key: string) => marketsText(locale, key);
 
 	{view.fees && (
 		<section id="fees" aria-labelledby="fees-title" class="mt-12 max-w-3xl">
-			<h2 id="fees-title" class="text-lg font-medium">{view.fees.title}</h2>
-			<p class="mt-3 text-sm text-fg-muted">{view.fees.intro}</p>
+			<h2 id="fees-title" class="text-lg font-medium"><MarketTextParts parts={view.fees.titleParts} /></h2>
+			<p class="mt-3 text-sm text-fg-muted"><MarketTextParts parts={view.fees.introParts} /></p>
 			{view.fees.hip3Note && <p class="mt-2 text-sm text-fg-muted">{view.fees.hip3Note}</p>}
 			<div class="mt-4 overflow-x-auto">
-				<table class="w-full min-w-[28rem] text-left text-sm">
+				<table data-fee-table class="w-full min-w-[40rem] text-left text-sm">
 					<thead class="text-xs text-fg-subtle">
 						<tr>
-							<th scope="col" class="py-2 pe-4 font-normal">{text("fees.item")}</th>
-							<th scope="col" class="py-2 pe-4 text-end font-normal">{text("fees.taker")}</th>
-							<th scope="col" class="py-2 text-end font-normal">{text("fees.maker")}</th>
+							<th scope="col" class="py-2 pe-4 align-bottom font-normal">{view.fees.sideLabel}</th>
+							{view.fees.columns.map((column) => (
+								<th scope="col" class:list={["py-2 pe-4 text-end align-bottom font-normal", column.total && "font-medium text-fg"]}><MarketTextParts parts={column.labelParts} /></th>
+							))}
 						</tr>
 					</thead>
 					<tbody>
 						{view.fees.rows.map((row) => (
-							<tr class:list={["border-t border-stroke-weaker", row.total && "font-medium text-fg"]}>
+							<tr data-fee-side={row.side} class="border-t border-stroke-weaker">
 								<th scope="row" class="py-2 pe-4 font-normal text-fg-muted">{row.label}</th>
-								<td class="py-2 pe-4 text-end"><Ltr>{row.taker}</Ltr></td>
-								<td class="py-2 text-end"><Ltr>{row.maker}</Ltr></td>
+								{row.cells.map((cell, index) => (
+									<td class:list={["py-2 pe-4 text-end", view.fees?.columns[index]?.total && "font-medium text-fg"]}><Ltr>{cell}</Ltr></td>
+								))}
 							</tr>
 						))}
 					</tbody>
 				</table>
 			</div>
-			<p class="mt-3 text-xs text-fg-subtle">{view.fees.twap}</p>
+			<p data-twap class="mt-3 text-xs text-fg-subtle"><MarketTextParts parts={view.fees.twapParts} /></p>
 		</section>
 	)}
 

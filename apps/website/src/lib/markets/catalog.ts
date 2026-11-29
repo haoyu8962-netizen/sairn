@@ -15,6 +15,16 @@ import { computeFeeExample, type FeeExample } from "./fee-example.ts";
 import { hip3DeployerFeeScale } from "./fees.ts";
 import { declaredIntents, MARKET_TEMPLATE_INTENTS, type MarketBlockId, type MarketClass } from "./intents.ts";
 import {
+	type PreIpoDocsInput,
+	type PreIpoMarketTerms,
+	type PreIpoTermsInput,
+	preIpoTermsKey,
+	preIpoTermsOf,
+	quoteTermsProblems,
+	settlementKey,
+	unitKey,
+} from "./terms.ts";
+import {
 	CATEGORY_CARD_ORDER,
 	type CategoryCard,
 	categoryCardOf,
@@ -68,6 +78,9 @@ export interface CatalogInput {
 	docsUrlFor: (dex: string) => string | undefined;
 	/** Contracts that fail the build when they leave the snapshot or stop being preipo: featured and configured Pre-IPO. */
 	knownPreIpoCoins: readonly string[];
+	/** PRE_IPO_TERMS and PRE_IPO_DOCS of src/config/deployers.ts: the one source of Pre-IPO units and settlement. */
+	preIpoTerms: readonly PreIpoTermsInput[];
+	preIpoDocs: readonly PreIpoDocsInput[];
 	builderFeeTenthsBps?: number | string;
 }
 
@@ -80,7 +93,7 @@ export interface MarketBlocks {
 	notIpo: boolean;
 	/** R4: the deployer prices the contract while the reference market is closed. */
 	closedPricing: boolean;
-	/** Unit and settlement as the registry has them. */
+	/** Unit and settlement as the registry has them, or for Pre-IPO as deployers.ts has them. */
 	terms: boolean;
 	fees: boolean;
 	qa: boolean;
@@ -102,6 +115,8 @@ export interface CatalogMarket {
 	deployer: DeployerInfo | null;
 	marketClass: MarketClass | null;
 	categorySlug: CategorySlug | null;
+	/** A Pre-IPO contract's unit and settlement from deployers.ts; null otherwise or while the registry holds them. */
+	preIpoTerms: PreIpoMarketTerms | null;
 	/** Problems with the name, referent or source (condition 1). */
 	registrationProblems: string[];
 	/** Missing fact-table fields (condition 2). */
@@ -129,6 +144,9 @@ export interface ListedMarket {
 	deployer: DeployerInfo | null;
 	category: string | null;
 	categorySlug: CategorySlug | null;
+	marketClass: MarketClass;
+	/** Pre-IPO unit and settlement from deployers.ts (held ones left out), for the directory row. */
+	preIpoTerms: PreIpoMarketTerms | null;
 	onlyIsolated: boolean;
 	growthMode: boolean;
 	deployerFeeScale: string | null;
@@ -220,6 +238,10 @@ export function findCatalogConfigProblems(input: Pick<CatalogInput, "registry" |
 		if ((entry.unit || entry.settlement) && !entry.sourceUrl && !entry.termsSourceUrls?.length) {
 			problems.push(`${entry.coin}: unit and settlement need a source`);
 		}
+		problems.push(...quoteTermsProblems(entry.coin, entry.unit, entry.settlement));
+		if (entry.preIpoTermsHeld !== undefined && entry.preIpoTermsHeld.trim() === "") {
+			problems.push(`${entry.coin}: preIpoTermsHeld needs its reason`);
+		}
 		for (const [locale] of Object.entries(entry.localNames ?? {})) {
 			if (!isLocaleCode(locale)) problems.push(`${entry.coin}: local name for unknown locale ${locale}`);
 		}
@@ -253,12 +275,13 @@ function registrationProblemsOf(entry: MarketRegistryEntry): string[] {
 	return problems;
 }
 
-/** Condition 2: the fact table's required fields, and for Pre-IPO the unit and the settlement (R3). */
+/** Condition 2: the fact table's required fields, and for Pre-IPO the unit and the settlement date (R3). */
 function missingFactsOf(
 	entry: MarketRegistryEntry,
 	listing: SnapshotMarket,
 	deployer: DeployerInfo | null,
 	marketClass: MarketClass,
+	preIpoTerms: PreIpoMarketTerms | null,
 ): string[] {
 	const missing: string[] = [];
 	const hip3 = dexOfCoin(entry.coin) !== MAIN_DEX;
@@ -268,8 +291,8 @@ function missingFactsOf(
 	if (typeof listing.onlyIsolated !== "boolean") missing.push("onlyIsolated");
 	if (!/^\d+$/.test(listing.dayNtlVlm)) missing.push("dayNtlVlm");
 	if (marketClass === "preipo") {
-		if (!entry.unit) missing.push("unit");
-		if (!entry.settlement) missing.push("settlement");
+		if (!preIpoTerms || (preIpoTerms.valuationPerPriceUsd === null && !preIpoTerms.quotedPerShare)) missing.push("unit");
+		if (!preIpoTerms?.scheduledSettlement) missing.push("settlement");
 	}
 	return missing;
 }
@@ -279,7 +302,11 @@ function missingFactsOf(
  * under, which decide its blocks, and its fee parameters, margin mode, unit and settlement. Two registered markets
  * with the same signature differ only in name and volume; the later one needs Q&A of its own for a page.
  */
-export function marketSignature(entry: MarketRegistryEntry, listing: SnapshotMarket): string {
+export function marketSignature(
+	entry: MarketRegistryEntry,
+	listing: SnapshotMarket,
+	preIpoTerms: PreIpoMarketTerms | null = null,
+): string {
 	const dex = dexOfCoin(entry.coin);
 	const hip3 = dex !== MAIN_DEX;
 	return JSON.stringify({
@@ -288,8 +315,9 @@ export function marketSignature(entry: MarketRegistryEntry, listing: SnapshotMar
 		growthMode: hip3 && listing.growthMode,
 		deployerFactor: hip3 ? hip3DeployerFeeScale(listing.deployerFeeScale).toFixed() : "1",
 		onlyIsolated: listing.onlyIsolated,
-		unit: entry.unit ?? null,
-		settlement: entry.settlement ?? null,
+		unit: unitKey(entry.unit),
+		settlement: settlementKey(entry.settlement),
+		preIpo: preIpoTermsKey(preIpoTerms),
 	});
 }
 
@@ -332,6 +360,22 @@ export function buildMarketCatalog(input: CatalogInput): MarketCatalog {
 	if (preIpoProblems.length > 0) throw new Error(`Market registry check failed:\n  - ${preIpoProblems.join("\n  - ")}`);
 
 	const migrationTarget = new Map(input.migrations.map((migration) => [migration.from, `markets/${marketSlug(migration.to)}`]));
+	const registeredByCoin = new Map(input.registry.map((entry) => [entry.coin, entry]));
+	/** Pre-IPO terms of a coin from deployers.ts, unless its registry entry holds them. */
+	const preIpoTermsFor = (coin: string, category: string | null): PreIpoMarketTerms | null => {
+		if (category !== "preipo" || registeredByCoin.get(coin)?.preIpoTermsHeld) return null;
+		return preIpoTermsOf(coin, input.preIpoTerms, input.preIpoDocs);
+	};
+	const termsProblems: string[] = [];
+	for (const entry of input.registry) {
+		const listing = findSnapshotMarket(input.snapshot, entry.coin)?.market;
+		const preIpo = listing?.category === "preipo";
+		if (preIpo && (entry.unit || entry.settlement || entry.termsSourceUrls)) {
+			termsProblems.push(`${entry.coin}: a Pre-IPO contract takes its unit and settlement from src/config/deployers.ts, not from the registry`);
+		}
+		if (entry.preIpoTermsHeld && listing && !preIpo) termsProblems.push(`${entry.coin}: preIpoTermsHeld is only for a Pre-IPO contract`);
+	}
+	if (termsProblems.length > 0) throw new Error(`Market registry check failed:\n  - ${termsProblems.join("\n  - ")}`);
 	const ordered = input.registry
 		.map((entry, index) => ({ entry, index }))
 		.sort((a, b) => a.entry.batch - b.entry.batch || a.index - b.index);
@@ -346,10 +390,14 @@ export function buildMarketCatalog(input: CatalogInput): MarketCatalog {
 		const marketClass = listing ? marketClassOf(dex, listing.category) : null;
 		const card = listing ? categoryCardOf(dex, listing.category) : undefined;
 		const registrationProblems = registrationProblemsOf(entry);
-		const missingFacts = listing && marketClass ? missingFactsOf(entry, listing, deployer, marketClass) : [];
-		const signature = listing ? marketSignature(entry, listing) : null;
+		const preIpoTerms = listing ? preIpoTermsFor(entry.coin, listing.category) : null;
+		const missingFacts = listing && marketClass ? missingFactsOf(entry, listing, deployer, marketClass, preIpoTerms) : [];
+		const signature = listing ? marketSignature(entry, listing, preIpoTerms) : null;
 		let sameAs: string | null = null;
-		if (signature && registrationProblems.length === 0 && missingFacts.length === 0) {
+		// A contract converted into another leaves the comparison: its URL only carries the notice, so it must not
+		// take the signature its successor would otherwise be compared against.
+		const migrating = migrationTarget.has(entry.coin);
+		if (signature && !migrating && registrationProblems.length === 0 && missingFacts.length === 0) {
 			sameAs = seenSignatures.get(signature) ?? null;
 			if (!sameAs) seenSignatures.set(signature, entry.coin);
 		}
@@ -362,6 +410,7 @@ export function buildMarketCatalog(input: CatalogInput): MarketCatalog {
 			deployer,
 			marketClass,
 			categorySlug: card ? categorySlugOf(card) : null,
+			preIpoTerms,
 			registrationProblems,
 			missingFacts,
 			signature,
@@ -409,7 +458,7 @@ export function buildMarketCatalog(input: CatalogInput): MarketCatalog {
 			notShares: marketClass === "stocks" || marketClass === "preipo",
 			notIpo: marketClass === "preipo",
 			closedPricing: marketClass === "stocks" || marketClass === "index-commodity-fx",
-			terms: Boolean(market.entry.unit || market.entry.settlement),
+			terms: Boolean(market.entry.unit || market.entry.settlement || market.preIpoTerms),
 			fees: market.feeExample !== null,
 			qa: qaOf(coin, locale) !== null,
 		};
@@ -438,17 +487,20 @@ export function buildMarketCatalog(input: CatalogInput): MarketCatalog {
 		const qa = qaOf(coin, locale);
 		return sha256(
 			JSON.stringify({
-				version: 1,
+				version: 2,
 				coin,
 				name: market.entry.name,
 				localName: market.entry.localNames?.[locale] ?? null,
 				referent: market.entry.referent,
-				unit: market.entry.unit ?? null,
-				settlement: market.entry.settlement ?? null,
+				unit: unitKey(market.entry.unit),
+				settlement: settlementKey(market.entry.settlement),
+				preIpo: preIpoTermsKey(market.preIpoTerms),
 				dex: dexOfCoin(coin),
 				deployer: market.deployer?.fullName ?? null,
 				category: market.listing.category,
 				onlyIsolated: market.listing.onlyIsolated,
+				// Shown in the fact table, so a change is a change of the page's facts (wider than contract §6 lists).
+				szDecimals: market.listing.szDecimals,
 				deployerFeeScale: market.listing.deployerFeeScale,
 				growthMode: market.listing.growthMode,
 				qaRevision: qa?.revision ?? null,
@@ -495,6 +547,8 @@ export function buildMarketCatalog(input: CatalogInput): MarketCatalog {
 				deployer: deployerOf(dex.dex),
 				category: listing.category,
 				categorySlug: card ? categorySlugOf(card) : null,
+				marketClass: marketClassOf(dex.dex, listing.category),
+				preIpoTerms: preIpoTermsFor(listing.coin, listing.category),
 				onlyIsolated: listing.onlyIsolated,
 				growthMode: listing.growthMode,
 				deployerFeeScale: listing.deployerFeeScale,

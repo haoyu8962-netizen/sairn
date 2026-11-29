@@ -9,10 +9,11 @@ interface Props {
 const { view } = Astro.props;
 ---
 
-<main id="main" data-migration-notice class="mx-auto flex min-h-[50vh] w-full max-w-site flex-col justify-center px-5 py-14 sm:px-8">
+<main id="main" data-migration-notice data-market-coin={view.coin} class="mx-auto flex min-h-[50vh] w-full max-w-site flex-col justify-center px-5 py-14 sm:px-8">
 	<section aria-labelledby="notice-title" class="max-w-2xl">
 		<h1 id="notice-title" class="text-2xl font-medium text-balance md:text-3xl">{view.title}</h1>
 		<p class="mt-4 text-md text-fg-muted"><MarketTextParts parts={view.textParts} /></p>
+		{view.notReviewed && <p data-not-reviewed class="mt-3 text-sm text-fg-muted">{view.notReviewed}</p>}
 		<p class="mt-4 text-md">
 			<a href={view.target.href} data-notice-target class="underline underline-offset-2 hover:text-fg-muted"><MarketTextParts parts={view.target.parts} /></a>
 		</p>

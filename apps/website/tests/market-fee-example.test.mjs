@@ -1,14 +1,18 @@
 // The market page fee example (work package D deliverable 4, plan R8): a 1,000 US dollar order at the base tier,
 // taker and maker, item by item. Checked twice: against a table computed by hand, and against an independent
 // recomputation with exact fractions of BigInt (no Big.js, no shared helper), over growth mode on and off, several
-// deployer fee scales, the main dex, and builder fees of 0, 10 and 25 tenths of a basis point. TWAP orders pay the
-// protocol fee only.
+// deployer fee scales, the main dex, and builder fees of 0, 10 and 25 tenths of a basis point. A TWAP order pays no
+// builder fee and has no maker price: the terminal estimates it at the taker rate (order-fee-quote.ts), so the example
+// and every dictionary give the taker protocol fee only.
 
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import test from "node:test";
 import { fileURLToPath } from "node:url";
+import { LOCALE_CODES } from "../src/i18n/locales.ts";
+import { placeholders } from "../src/i18n/ui.ts";
+import { marketsDictionary } from "../src/lib/markets/dictionary.ts";
 import {
 	builderRateFromTenths,
 	computeFeeExample,
@@ -97,7 +101,13 @@ test("the builder fee is the terminal's, 10 tenths of a basis point, and the tab
 	assert.equal(FEE_EXAMPLE_NOTIONAL_USD, "1000");
 });
 
-test("every row of the hand-computed table, taker and maker, with the TWAP order paying no builder fee", () => {
+test("the terminal estimates a TWAP order at the taker rate, which the example follows", () => {
+	const quote = readFileSync(resolve(WEBSITE_ROOT, "../terminal/src/domain/trade/order-fee-quote.ts"), "utf8");
+	assert.match(quote, /const canBePostOnly = input\.orderType === "limit" \|\| input\.orderType === "scale";/);
+	assert.match(quote, /return canBePostOnly && input\.tif === "Alo" \? input\.makerRate : input\.takerRate;/);
+});
+
+test("every row of the hand-computed table, taker and maker; the TWAP line is the taker protocol fee only", () => {
 	for (const row of HAND_TABLE) {
 		const example = computeFeeExample(row.market);
 		const [taker, maker] = example.rows;
@@ -113,24 +123,37 @@ test("every row of the hand-computed table, taker and maker, with the TWAP order
 			assert.equal(actual.protocolFee, expected.fee, `${where}: protocol fee`);
 			assert.equal(actual.builderFee, "0.1", `${where}: builder fee`);
 			assert.equal(actual.totalFee, expected.total, `${where}: total`);
-			assert.equal(actual.twapTotalFee, expected.fee, `${where}: a TWAP order pays the protocol fee only`);
+			assert.equal("twapTotalFee" in actual, false, `${where}: no TWAP figure per side`);
 			assert.deepEqual([actual.growthModeFactor, actual.deployerFactor], row.factors, `${where}: factors`);
 		}
+		assert.deepEqual(example.twap, { side: "taker", protocolFee: row.taker.fee, builderFee: "0" }, `${row.name}: TWAP`);
+	}
+});
+
+test("every dictionary's TWAP sentence names the taker figure only, with no maker figure", () => {
+	for (const locale of LOCALE_CODES) {
+		const dictionary = marketsDictionary(locale);
+		const twap = dictionary["fees.twap"];
+		assert.deepEqual(placeholders(twap), ["taker"], locale);
+		assert.equal(twap.includes(dictionary["fees.maker"]), false, `${locale}: ${twap}`);
+		assert.doesNotMatch(twap, /maker/i, locale);
 	}
 });
 
 test("a builder fee of 0 or 25 tenths of a basis point changes the builder line and the totals only", () => {
 	const market = { hip3: true, growthMode: true, deployerFeeScale: "1.0" };
 	const none = computeFeeExample(market, { builderFeeTenthsBps: 0 });
-	assert.deepEqual(none.rows.map((row) => [row.builderFee, row.totalFee, row.twapTotalFee]), [
-		["0", "0.09", "0.09"],
-		["0", "0.03", "0.03"],
+	assert.deepEqual(none.rows.map((row) => [row.builderFee, row.totalFee]), [
+		["0", "0.09"],
+		["0", "0.03"],
 	]);
+	assert.equal(none.twap.protocolFee, "0.09");
 	const higher = computeFeeExample(market, { builderFeeTenthsBps: 25 });
-	assert.deepEqual(higher.rows.map((row) => [row.builderRate, row.builderFee, row.totalFee, row.twapTotalFee]), [
-		["0.00025", "0.25", "0.34", "0.09"],
-		["0.00025", "0.25", "0.28", "0.03"],
+	assert.deepEqual(higher.rows.map((row) => [row.builderRate, row.builderFee, row.totalFee]), [
+		["0.00025", "0.25", "0.34"],
+		["0.00025", "0.25", "0.28"],
 	]);
+	assert.deepEqual(higher.twap, { side: "taker", protocolFee: "0.09", builderFee: "0" }, "the builder fee never reaches TWAP");
 	assert.equal(computeFeeExample(market, { builderFeeTenthsBps: -5 }).rows[0].builderFee, "0", "a negative builder fee counts as none");
 	assert.throws(() => computeFeeExample(market, { notionalUsd: "0" }), /positive notional/);
 });
@@ -166,7 +189,7 @@ function recompute(market, builderTenths) {
 	const growth = market.hip3 && market.growthMode ? fraction("0.1") : fraction("1");
 	const multiplier = market.hip3 ? deployerMultiplier(market.deployerFeeScale) : fraction("1");
 	const builder = { n: BigInt(builderTenths), d: 100000n };
-	return ["0.00045", "0.00015"].map((base) => {
+	const rows = ["0.00045", "0.00015"].map((base) => {
 		const rate = times(times(fraction(base), growth), multiplier);
 		const protocol = times(notional, rate);
 		const builderFee = times(notional, builder);
@@ -176,9 +199,11 @@ function recompute(market, builderTenths) {
 			builderFee: decimalOf(builderFee),
 			totalFee: decimalOf(plus(protocol, builderFee)),
 			totalRate: decimalOf(plus(rate, builder)),
-			twapTotalFee: decimalOf(protocol),
 		};
 	});
+	// TWAP: the taker rate on the notional, without the builder rate.
+	const twap = decimalOf(times(notional, times(times(fraction("0.00045"), growth), multiplier)));
+	return { rows, twap };
 }
 
 test("an independent BigInt recomputation agrees on every combination", () => {
@@ -189,15 +214,17 @@ test("an independent BigInt recomputation agrees on every combination", () => {
 			for (const deployerFeeScale of scales) {
 				for (const builderTenths of [0, 10, 25]) {
 					const market = { hip3, growthMode, deployerFeeScale };
-					const actual = computeFeeExample(market, { builderFeeTenthsBps: builderTenths }).rows.map((row) => ({
+					const example = computeFeeExample(market, { builderFeeTenthsBps: builderTenths });
+					const actual = example.rows.map((row) => ({
 						protocolRate: row.protocolRate,
 						protocolFee: row.protocolFee,
 						builderFee: row.builderFee,
 						totalFee: row.totalFee,
 						totalRate: row.totalRate,
-						twapTotalFee: row.twapTotalFee,
 					}));
-					assert.deepEqual(actual, recompute(market, builderTenths), JSON.stringify({ market, builderTenths }));
+					const expected = recompute(market, builderTenths);
+					assert.deepEqual(actual, expected.rows, JSON.stringify({ market, builderTenths }));
+					assert.equal(example.twap.protocolFee, expected.twap, JSON.stringify({ market, builderTenths, twap: true }));
 					cases += 1;
 				}
 			}

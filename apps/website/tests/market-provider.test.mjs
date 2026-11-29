@@ -1,21 +1,22 @@
 // The market providers through work package B's page registry (shared contract §2, §3, §7): batches and first
 // releases, withdrawn-only records, a batch closed under a published page, unregistered contracts, the directory
-// pages, the migration notices and the fixture statuses, in plan and build mode.
+// pages, the migration notices and the fixture statuses, in plan and build mode. The market providers run over pinned
+// catalogs (market-test-input.mjs), so the committed batch openings and migrations do not decide these states.
 
 import assert from "node:assert/strict";
 import test from "node:test";
 import { FIXTURE_COINS } from "../src/lib/markets/fixtures.ts";
 import { provider as existingProvider } from "../src/lib/publication/providers/existing.ts";
 import { provider as homeProvider } from "../src/lib/publication/providers/home.ts";
-import { provider as marketFixtureProvider } from "../src/lib/publication/providers/markets-fixtures.ts";
-import { provider as marketProvider } from "../src/lib/publication/providers/markets.ts";
 import { resolvePublication } from "../src/lib/publication/registry.ts";
+import { expectedMarketFiles, fixtureBuildPublication } from "./market-build-expectations.mjs";
+import { pinnedProviders } from "./market-test-input.mjs";
 
 const NOW = new Date("2026-11-29T00:00:00Z");
-const PROVIDERS = [existingProvider, homeProvider, marketProvider, marketFixtureProvider];
+const PROVIDERS = [existingProvider, homeProvider, ...pinnedProviders()];
 const RECORD = { publishedAt: "2026-11-21T06:00:00Z", factsHash: "ab12", modifiedAt: null };
-const resolve = (mode, { ledger = {}, fixtures = false } = {}) =>
-	resolvePublication({ providers: PROVIDERS, ledger, mode, now: NOW, fixtures });
+const resolve = (mode, { ledger = {}, fixtures = false, providers = PROVIDERS } = {}) =>
+	resolvePublication({ providers, ledger, mode, now: NOW, fixtures });
 const state = (publication, key, locale) => {
 	const page = publication.get(key, locale);
 	return page ? [page.status, page.reason] : undefined;
@@ -119,4 +120,28 @@ test("the fixture markets resolve to every market status in both modes", async (
 	assert.ok(fixtureBuild.excluded().some((entry) => entry.key === keyOf(FIXTURE_COINS.gone) && entry.reason === "market-missing"));
 	assert.deepEqual(fixtureBuild.generatedLocales("markets/deployers/fixturedex"), ["en", "ja"]);
 	assert.deepEqual(fixtureBuild.unpairedLedgerRecords(), []);
+});
+
+test("a contract converted while both stay listed: the new page is live and the old URL carries the notice", async () => {
+	// xyz:CL → xyz:BRENTOIL with both snapshot rows and both English records. Before the fix xyz:CL kept its signature,
+	// so xyz:BRENTOIL was market-ineligible and xyz:CL migration-target-unavailable.
+	const migrations = [{ from: "xyz:CL", to: "xyz:BRENTOIL", on: "2026-11-20", sourceUrl: "https://docs.trade.xyz/x", readOn: "2026-11-20" }];
+	const providers = [existingProvider, homeProvider, ...pinnedProviders({ migrations })];
+	const ledger = { "markets/xyz-cl": { en: RECORD }, "markets/xyz-brentoil": { en: RECORD } };
+	const build = await resolve("build", { ledger, providers });
+	assert.deepEqual(state(build, "markets/xyz-brentoil", "en"), ["live", null]);
+	assert.deepEqual(state(build, "markets/xyz-cl", "en"), ["notice", null]);
+	assert.deepEqual(build.notices().map((entry) => [entry.key, entry.target]), [["markets/xyz-cl", "markets/xyz-brentoil"]]);
+});
+
+test("the fixture build's expected files follow the ledger the build reads: a first release of BTC adds its pages", async () => {
+	const added = async (fixtures) => {
+		const empty = expectedMarketFiles(await fixtureBuildPublication({}, fixtures), fixtures);
+		const released = expectedMarketFiles(await fixtureBuildPublication({ "markets/btc": { en: RECORD } }, fixtures), fixtures);
+		return released.filter((file) => !empty.includes(file));
+	};
+	// The fixture build: the market page; the crypto category is live already through the fixture main-dex page.
+	assert.deepEqual(await added(true), ["markets/btc/index.html"]);
+	// The ordinary build: the market page, the directory and the crypto category it makes live.
+	assert.deepEqual(await added(false), ["markets/btc/index.html", "markets/category/crypto/index.html", "markets/index.html"]);
 });

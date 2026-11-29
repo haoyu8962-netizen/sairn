@@ -16,6 +16,7 @@ import {
 	FIXTURE_DOCS_URL,
 	FIXTURE_MAIN_LISTING,
 	FIXTURE_MIGRATIONS,
+	FIXTURE_PRE_IPO_TERMS,
 	FIXTURE_QA,
 	FIXTURE_REGISTRY,
 	FIXTURE_SNAPSHOT_DEX,
@@ -40,6 +41,8 @@ export function siteCatalogInput(fixtures: boolean): CatalogInput {
 		qa: () => null,
 		docsUrlFor: getHip3DeployerDocumentationUrl,
 		knownPreIpoCoins: KNOWN_PRE_IPO,
+		preIpoTerms: PRE_IPO_TERMS,
+		preIpoDocs: PRE_IPO_DOCS,
 	};
 	if (!fixtures) return base;
 	const snapshot: MarketStructureSnapshot = {
@@ -57,6 +60,7 @@ export function siteCatalogInput(fixtures: boolean): CatalogInput {
 		registry: [...MARKET_REGISTRY, ...FIXTURE_REGISTRY],
 		batches: [...MARKET_BATCHES, ...FIXTURE_BATCHES],
 		migrations: [...MARKET_MIGRATIONS, ...FIXTURE_MIGRATIONS],
+		preIpoTerms: [...PRE_IPO_TERMS, ...FIXTURE_PRE_IPO_TERMS],
 		qa: (coin, locale) => FIXTURE_QA.find((file) => file.market === coin && file.locale === locale) ?? null,
 		docsUrlFor: (dex) => (dex === FIXTURE_DEX ? FIXTURE_DOCS_URL : getHip3DeployerDocumentationUrl(dex)),
 	};

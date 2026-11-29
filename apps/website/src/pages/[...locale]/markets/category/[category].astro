@@ -29,7 +29,7 @@ const view = categoryPageView(await viewContext(page.locale), page.key.slice(PRE
 ---
 
 <Base title={view.title} description={view.description} path={view.path} locale={page.locale} pageKey={page.key} jsonLd={view.jsonLd}>
-	<Nav locale={page.locale} />
+	<Nav locale={page.locale} pageType="markets" />
 	<MarketListing view={view} />
 	<Footer locale={page.locale} />
 </Base>

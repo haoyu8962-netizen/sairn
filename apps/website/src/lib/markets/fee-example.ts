@@ -3,7 +3,9 @@
 // (apps/terminal/src/domain/trade/fees.ts): a HIP-3 market's base rate is scaled by 0.1 in growth mode, then by the
 // deployer fee multiplier; a main-dex perp pays the base rate. The builder fee comes from the terminal's builder config
 // (tenths of a basis point, order-fee-quote.ts) and applies to perp orders, not to TWAP orders, whose action has no
-// builder field. Every value is an exact decimal string computed with Big.js; formatting happens in formatFeeExample.
+// builder field. A TWAP order has no maker price: its suborders execute against the book, and the terminal estimates
+// it at the taker rate (resolveEstimatedProtocolRate in order-fee-quote.ts), so the example gives one TWAP figure, the
+// taker protocol fee. Every value is an exact decimal string computed with Big.js; the views format them.
 
 import Big from "big.js";
 import { DEFAULT_BUILDER_CONFIG } from "../../../../terminal/src/config/hyperliquid.ts";
@@ -34,8 +36,6 @@ export interface FeeExampleRow {
 	builderFee: string;
 	totalRate: string;
 	totalFee: string;
-	/** A TWAP order pays the protocol fee only. */
-	twapTotalFee: string;
 }
 
 export interface FeeExample {
@@ -45,6 +45,8 @@ export interface FeeExample {
 	growthMode: boolean;
 	deployerFeeScale: string | null;
 	rows: readonly [FeeExampleRow, FeeExampleRow];
+	/** A TWAP order of the same size: the taker protocol fee, no builder fee, no maker figure. */
+	twap: { side: "taker"; protocolFee: string; builderFee: "0" };
 }
 
 function exact(value: Big): string {
@@ -87,16 +89,17 @@ export function computeFeeExample(
 			builderFee: exact(builderFee),
 			totalRate: exact(protocolRate.plus(builderRate)),
 			totalFee: exact(protocolFee.plus(builderFee)),
-			twapTotalFee: exact(protocolFee),
 		};
 	};
+	const taker = row("taker");
 	return {
 		notionalUsd: exact(notional),
 		tier: "base",
 		hip3: market.hip3,
 		growthMode: market.hip3 && market.growthMode,
 		deployerFeeScale: market.hip3 ? market.deployerFeeScale : null,
-		rows: [row("taker"), row("maker")],
+		rows: [taker, row("maker")],
+		twap: { side: "taker", protocolFee: taker.protocolFee, builderFee: "0" },
 	};
 }
 

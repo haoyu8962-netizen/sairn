@@ -1,7 +1,8 @@
 // The market templates in a real `astro build` with the fixture switch on (WEBSITE_FIXTURES=1), into a temporary
 // directory; the repository's dist/ is not touched. Checks the generated market pages, directories and notices, the
 // copy rules on every one of them, and that each rule check fails on a mutated page (work package D acceptance 1,
-// 2, 6, 7, 9, 10 and 11). Astro's telemetry is off for this build; nothing leaves the machine.
+// 2, 6, 7, 9, 10 and 11). The expected files come from the providers and the ledger the build itself reads
+// (market-build-expectations.mjs). Astro's telemetry is off for this build; nothing leaves the machine.
 
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
@@ -10,25 +11,22 @@ import { tmpdir } from "node:os";
 import { dirname, join, relative, resolve } from "node:path";
 import test, { after } from "node:test";
 import { fileURLToPath } from "node:url";
-import { buildMarketCatalog } from "../src/lib/markets/catalog.ts";
+import ledgerJson from "../src/data/publish-ledger.json" with { type: "json" };
 import { FIXTURE_COINS, FIXTURE_DEX, FIXTURE_SNAPSHOT_DEX } from "../src/lib/markets/fixtures.ts";
 import { siteCatalogInput } from "../src/lib/markets/site-catalog.ts";
-import { MARKET_STRUCTURE } from "../src/lib/markets/structure.ts";
+import { parseLedger } from "../src/lib/publication/ledger.ts";
 import { distFile } from "../src/lib/publication/paths.ts";
-import { provider as existingProvider } from "../src/lib/publication/providers/existing.ts";
-import { provider as bFixtureProvider } from "../src/lib/publication/providers/fixtures.ts";
-import { provider as homeProvider } from "../src/lib/publication/providers/home.ts";
-import { provider as marketFixtureProvider } from "../src/lib/publication/providers/markets-fixtures.ts";
-import { provider as marketProvider } from "../src/lib/publication/providers/markets.ts";
-import { resolvePublication } from "../src/lib/publication/registry.ts";
 import { byName, findAll, hasAttr, normalizedText, parseHtml } from "./built/html.mjs";
+import { expectedMarketFiles, fixtureBuildPublication, ownMarketPages } from "./market-build-expectations.mjs";
 import {
 	allRuleProblems,
 	closedPricingProblems,
 	deployerProblems,
 	leverageProblems,
+	marketFacts,
+	pageGroupProblems,
+	RULE_SENTENCES,
 	riskProblems,
-	ruleSentences,
 	sharesProblems,
 } from "./markets-html-rules.mjs";
 
@@ -54,21 +52,17 @@ function build(outDir, env) {
 
 build(OUT, { WEBSITE_FIXTURES: "1" });
 
-const PUBLICATION = await resolvePublication({
-	providers: [existingProvider, bFixtureProvider, homeProvider, marketProvider, marketFixtureProvider],
-	ledger: {},
-	mode: "build",
-	fixtures: true,
-});
-const CATALOG = buildMarketCatalog(siteCatalogInput(true));
-const DEPLOYERS = Object.fromEntries(CATALOG.deployers.map((deployer) => [deployer.dex, deployer.fullName]));
-const OWN = PUBLICATION.generatedPages().filter(
-	(page) => (page.type === "market" && CATALOG.byKey.has(page.key)) || (page.type === "derived" && page.key.startsWith("markets")),
-);
+// The same providers and the same committed ledger as the build (site.ts).
+const PUBLICATION = await fixtureBuildPublication(parseLedger(ledgerJson));
+const OWN = ownMarketPages(PUBLICATION);
+const SNAPSHOT_DEXES = siteCatalogInput(true).snapshot.dexes;
+const MARKETS = marketFacts(SNAPSHOT_DEXES);
+const EN = RULE_SENTENCES.en;
 const read = (path) => readFileSync(join(OUT, distFile(path)), "utf8");
 const page = (path) => parseHtml(read(path));
 const keyOf = (coin) => `markets/${coin.toLowerCase().replace(/[^a-z0-9]+/g, "-")}`;
 const pathOf = (coin, prefix = "") => `${prefix}/${keyOf(coin)}/`;
+const options = (locale = "en", name = undefined) => ({ locale, markets: MARKETS, name });
 
 function mutate(path, from, to) {
 	const html = read(path);
@@ -76,14 +70,30 @@ function mutate(path, from, to) {
 	return parseHtml(html.replace(from, to));
 }
 
+/** The HTML without the element whose start tag begins at `start` (no element of the same name nested inside). */
+function withoutElementAt(html, start) {
+	const name = /^<([a-z0-9]+)/.exec(html.slice(start))[1];
+	const close = html.indexOf(`</${name}>`, start);
+	assert.ok(start >= 0 && close > start);
+	return html.slice(0, start) + html.slice(close + name.length + 3);
+}
+
+/** The HTML without the first element carrying `attribute` after `from`. */
+function withoutMarkedElement(html, attribute, from = 0) {
+	const at = html.indexOf(attribute, from);
+	assert.ok(at > 0, `no ${attribute} after ${from}`);
+	return withoutElementAt(html, html.lastIndexOf("<", at));
+}
+
+const ltrTexts = (root) => findAll(root, (element) => element.name === "bdi" && element.attrs.dir === "ltr").map(normalizedText);
+
 test("every generated market page, notice and market directory page is built, and nothing else under /markets/", () => {
 	assert.ok(OWN.length >= 15);
 	for (const entry of OWN) assert.ok(existsSync(join(OUT, distFile(entry.path))), `${entry.path} is missing`);
 	const built = listFiles(OUT)
 		.map((file) => relative(OUT, file))
 		.filter((file) => /(?:^|\/)markets\//.test(file) && file.endsWith(".html"));
-	const expected = OWN.map((entry) => distFile(entry.path)).sort();
-	assert.deepEqual(built.sort(), expected);
+	assert.deepEqual(built.sort(), expectedMarketFiles(PUBLICATION));
 	assert.equal(existsSync(join(OUT, distFile(pathOf(FIXTURE_COINS.twin)))), false, "a market only its name and volume set apart has no page");
 	assert.equal(existsSync(join(OUT, distFile(pathOf(FIXTURE_COINS.pending)))), false, "a pending page is not built");
 	assert.equal(existsSync(join(OUT, distFile(pathOf(FIXTURE_COINS.gone)))), false, "a market gone from the snapshot is suppressed");
@@ -91,11 +101,10 @@ test("every generated market page, notice and market directory page is built, an
 	assert.equal(existsSync(join(OUT, distFile(pathOf(FIXTURE_COINS.oldWithdrawn)))), false, "no notice on a withdrawn old URL");
 });
 
-test("the copy rules hold on every built market page and directory page", () => {
+test("the copy rules hold on every built market page, notice and directory page", () => {
 	for (const entry of OWN) {
-		if (entry.status === "notice") continue;
-		const market = CATALOG.byKey.get(entry.key);
-		const problems = allRuleProblems(page(entry.path), { locale: entry.locale, deployers: DEPLOYERS, name: market?.entry.name });
+		const market = siteCatalogMarketName(entry.key);
+		const problems = allRuleProblems(page(entry.path), options(entry.locale, market));
 		assert.deepEqual(problems, [], entry.path);
 	}
 });
@@ -104,14 +113,21 @@ test("the stock page: deployer, own margin mode and fees, not shares, closed pri
 	const document = page(pathOf(FIXTURE_COINS.stock));
 	const main = findAll(document, byName("main"))[0];
 	const text = normalizedText(main);
-	const sentences = ruleSentences("en");
 	assert.match(normalizedText(findAll(document, byName("h1"))[0]), /by Fixture Deployer$/);
-	assert.ok(text.includes(`Fixture Deployer deploys and runs this market. ${sentences.notReviewed}`));
+	assert.ok(text.includes(`Fixture Deployer deploys and runs this market. ${EN.notReviewedTail}`));
 	const listing = FIXTURE_SNAPSHOT_DEX.markets.find((market) => market.coin === FIXTURE_COINS.stock);
 	const isolated = findAll(main, (element) => element.attrs["data-fact"] === "Isolated margin only")[0];
 	assert.match(normalizedText(isolated), listing.onlyIsolated ? /^Yes$/ : /^No$/);
-	assert.ok(text.includes("$0.15625") && text.includes("$0.11875"), "taker and maker totals from scale 0.25 with growth mode");
-	assert.ok(findAll(main, hasAttr("data-not-shares")).length >= 2);
+	// One row per side; the totals of scale 0.25 with growth mode.
+	const rows = findAll(main, hasAttr("data-fee-side"));
+	assert.deepEqual(rows.map((row) => row.attrs["data-fee-side"]), ["taker", "maker"]);
+	assert.equal(ltrTexts(rows[0]).at(-1), "$0.15625");
+	assert.equal(ltrTexts(rows[1]).at(-1), "$0.11875");
+	// TWAP: the taker protocol fee only, isolated left to right.
+	const twap = findAll(main, hasAttr("data-twap"))[0];
+	assert.deepEqual(ltrTexts(twap), ["$0.05625"]);
+	assert.doesNotMatch(normalizedText(twap), /maker|\$0\.01875/i);
+	assert.ok(findAll(main, hasAttr("data-not-shares")).length >= 3, "overview, what-it-is and the fact table");
 	assert.equal(findAll(main, hasAttr("data-closed-pricing")).length, 1);
 	assert.equal(findAll(main, hasAttr("data-not-ipo")).length, 0);
 	const qa = findAll(main, (element) => element.attrs.id === "qa-fixture-what-is")[0];
@@ -137,9 +153,22 @@ test("the main-dex page has no deployer, not-shares or closed-pricing block; the
 	assert.equal(findAll(main, (element) => element.attrs.id === "how-it-works").length, 0);
 	assert.doesNotMatch(normalizedText(main), /Deployer/);
 	const preIpo = findAll(page(pathOf(FIXTURE_COINS.preIpo)), byName("main"))[0];
-	assert.equal(normalizedText(findAll(preIpo, hasAttr("data-not-ipo"))[0]), "It is not an IPO allocation, and it is cash-settled.");
-	assert.match(normalizedText(findAll(preIpo, hasAttr("data-unit"))[0]), /implied valuation/);
-	assert.match(normalizedText(findAll(preIpo, hasAttr("data-settlement"))[0]), /cash-settled/);
+	const overview = findAll(preIpo, (element) => element.attrs.id === "overview")[0];
+	assert.equal(normalizedText(findAll(overview, hasAttr("data-not-ipo"))[0]), EN.notIpo, "in the first paragraph's block");
+	assert.equal(findAll(preIpo, hasAttr("data-not-ipo")).length, 3, "overview, what-it-is and the fact table");
+	assert.equal(normalizedText(findAll(preIpo, hasAttr("data-unit"))[0]), "A price of US$1 stands for US$1 billion of the company's implied valuation");
+	assert.equal(normalizedText(findAll(preIpo, hasAttr("data-settlement"))[0]), "If the company has not listed by 1 Jan 2030, the contract is cash-settled");
+});
+
+test("Pre-IPO rows show the unit and the scheduled settlement deployers.ts configures, and nothing it does not", () => {
+	const rows = findAll(page("/markets/"), hasAttr("data-market-row"));
+	const row = (coin) => rows.find((entry) => entry.attrs["data-market-coin"] === coin);
+	const field = (coin, attribute) => findAll(row(coin), hasAttr(attribute)).map(normalizedText);
+	assert.deepEqual(field("io:OAI", "data-unit"), ["A price of US$1 stands for US$1 billion of the company's implied valuation"]);
+	assert.deepEqual(field("io:OAI", "data-settlement"), ["Scheduled settlement: 2 Sep 2028"]);
+	assert.deepEqual(field("xyz:OURA", "data-unit"), ["Quoted per share of the company"]);
+	assert.deepEqual(field("xyz:OURA", "data-settlement"), [], "no settlement date without a source");
+	assert.deepEqual([field("io:ANTH", "data-unit"), field("io:ANTH", "data-settlement")], [[], []], "held until the owner decides");
 });
 
 test("every answer's anchor exists on the built page and its block has content", () => {
@@ -155,7 +184,7 @@ test("every answer's anchor exists on the built page and its block has content",
 	}
 });
 
-test("the migration notice: 200, noindex, a link to the new contract's page, listed as a notice, not indexable", () => {
+test("the migration notice: 200, noindex, the deployer and not-reviewed, a link to the new page, listed as a notice", () => {
 	for (const locale of ["en", "ja"]) {
 		const prefix = locale === "en" ? "" : `/${locale}`;
 		const document = page(pathOf(FIXTURE_COINS.old, prefix));
@@ -164,6 +193,8 @@ test("the migration notice: 200, noindex, a link to the new contract's page, lis
 		assert.equal(findAll(document, (element) => element.name === "link" && element.attrs.rel === "canonical").length, 0);
 		const target = findAll(document, hasAttr("data-notice-target"))[0];
 		assert.equal(target.attrs.href, pathOf(FIXTURE_COINS.stock, prefix));
+		const text = normalizedText(findAll(document, byName("main"))[0]);
+		assert.ok(text.includes(FIXTURE_SNAPSHOT_DEX.fullName) && text.includes(RULE_SENTENCES[locale].notReviewedTail), locale);
 	}
 	assert.equal(PUBLICATION.indexablePages().some((entry) => entry.key === keyOf(FIXTURE_COINS.old)), false);
 	assert.deepEqual(
@@ -175,7 +206,7 @@ test("the migration notice: 200, noindex, a link to the new contract's page, lis
 test("the directory lists every listed market, links own pages and deep-links the rest into the terminal", () => {
 	const document = page("/markets/");
 	const rows = findAll(document, hasAttr("data-market-row"));
-	const listed = [...MARKET_STRUCTURE.dexes.flatMap((dex) => dex.markets.map((market) => market.coin)), FIXTURE_COINS.main, ...FIXTURE_SNAPSHOT_DEX.markets.map((market) => market.coin)];
+	const listed = SNAPSHOT_DEXES.flatMap((dex) => dex.markets.map((market) => market.coin));
 	assert.deepEqual(rows.map((row) => row.attrs["data-market-coin"]).sort(), [...listed].sort());
 	for (const row of rows) {
 		const coin = row.attrs["data-market-coin"];
@@ -191,110 +222,239 @@ test("the directory lists every listed market, links own pages and deep-links th
 	assert.deepEqual(schemas, ["CollectionPage", "ItemList", "BreadcrumbList"]);
 });
 
-test("every number of the deployer comparison equals a recount of the snapshot", () => {
-	const document = page("/markets/deployers/");
-	const dexes = [...MARKET_STRUCTURE.dexes.filter((dex) => dex.dex !== ""), FIXTURE_SNAPSHOT_DEX];
+// The deployer comparison, recounted from the snapshot with an independent multiplier (1 + s below 1, else 2s; 1
+// without a scale), each cell compared whole.
+function comparisonProblems(document) {
+	const dexes = SNAPSHOT_DEXES.filter((dex) => dex.dex !== "");
 	const rows = findAll(document, hasAttr("data-deployer-row"));
-	assert.deepEqual(rows.map((row) => row.attrs["data-deployer-row"]), dexes.map((dex) => dex.dex));
+	const problems = [];
+	if (rows.map((row) => row.attrs["data-deployer-row"]).join() !== dexes.map((dex) => dex.dex).join()) problems.push("rows");
+	const multiplier = (scale) => {
+		if (scale === null || !/^\d+(?:\.\d+)?$/.test(scale)) return "1";
+		const s = Number(scale);
+		return String(s < 1 ? Math.round((1 + s) * 1e6) / 1e6 : Math.round(2 * s * 1e6) / 1e6);
+	};
 	for (const row of rows) {
 		const dex = dexes.find((entry) => entry.dex === row.attrs["data-deployer-row"]);
-		const stat = (name) => normalizedText(findAll(row, (element) => element.attrs["data-stat"] === name)[0]);
+		if (!dex) continue;
+		const cellOf = (name) => findAll(row, (element) => element.attrs["data-stat"] === name)[0];
+		// The scales cell holds one line per scale; the others one text.
+		const stat = (name) =>
+			name === "scales" ? findAll(cellOf(name), byName("span")).map(normalizedText).join(" | ") : normalizedText(cellOf(name));
 		const total = dex.markets.length;
 		const isolated = dex.markets.filter((market) => market.onlyIsolated).length;
 		const growth = dex.markets.filter((market) => market.growthMode).length;
-		const percent = (count) => `${((Math.round((count * 1000) / total) / 10).toFixed(1))}%`;
-		assert.equal(stat("markets"), String(total), dex.dex);
-		assert.equal(stat("isolated"), `${isolated} of ${total} (${percent(isolated)})`, dex.dex);
-		assert.equal(stat("growth"), `${growth} of ${total} (${percent(growth)})`, dex.dex);
+		const percent = (count) => `${(Math.round((count * 1000) / total) / 10).toFixed(1)}%`;
 		const scales = new Map();
 		for (const market of dex.markets) scales.set(market.deployerFeeScale, (scales.get(market.deployerFeeScale) ?? 0) + 1);
-		for (const [scale, count] of scales) assert.ok(stat("scales").includes(`${scale ?? "none"}, multiplier`) && stat("scales").includes(`on ${count}`), `${dex.dex} ${scale}`);
-		assert.ok(normalizedText(row).includes(dex.fullName));
+		const expected = {
+			markets: String(total),
+			isolated: `${isolated} of ${total} (${percent(isolated)})`,
+			growth: `${growth} of ${total} (${percent(growth)})`,
+			scales: [...scales].map(([scale, count]) => `${scale ?? "none"}, multiplier ×${multiplier(scale)}, on ${count}`).join(" | "),
+		};
+		for (const [name, value] of Object.entries(expected)) {
+			if (stat(name) !== value) problems.push(`${dex.dex} ${name}: "${stat(name)}", expected "${value}"`);
+		}
+		if (!normalizedText(row).includes(dex.fullName)) problems.push(`${dex.dex}: no full name`);
+		// Every number and share sits in a left-to-right isolate.
+		for (const name of ["markets", "isolated", "growth", "scales"]) {
+			const isolatedText = ltrTexts(cellOf(name)).join(" ");
+			for (const number of stat(name).match(/×?\d+(?:[.,]\d+)*%?/g) ?? []) {
+				if (!isolatedText.includes(number)) problems.push(`${dex.dex} ${name}: ${number} is not isolated`);
+			}
+		}
 	}
+	return problems;
+}
+
+test("every number of the deployer comparison equals a recount of the snapshot, isolated left to right", () => {
+	assert.deepEqual(comparisonProblems(page("/markets/deployers/")), []);
 });
 
 // Mutations: each rule check must fail on a page changed the way the rule forbids.
-test("R1 fails without a HIP-3 row's deployer, or without the not-reviewed statement next to a named deployer", () => {
-	const options = { locale: "en", deployers: DEPLOYERS };
-	const row = `<td class="py-2 pe-4 text-fg-muted">Fixture Deployer</td>`;
-	assert.match(deployerProblems(mutate("/markets/", row, `<td class="py-2 pe-4 text-fg-muted"></td>`), options).join("\n"), /row of fixturedex:\w+ does not name its deployer/);
-	const sentence = ruleSentences("en").notReviewedMany;
-	const group = read("/markets/");
-	const groupStart = group.indexOf(`id="stocks-${FIXTURE_DEX}"`);
-	const statement = group.indexOf(sentence, groupStart);
-	assert.ok(groupStart > 0 && statement > groupStart);
-	const withoutGroupStatement = parseHtml(group.slice(0, statement) + group.slice(statement + sentence.length));
-	assert.match(deployerProblems(withoutGroupStatement, options).join("\n"), /names a deployer in a block without/);
-	const card = group.indexOf('data-category-card="pre-ipo"');
-	const cardStatement = group.indexOf(sentence, card);
-	const withoutCardStatement = parseHtml(group.slice(0, cardStatement) + group.slice(cardStatement + sentence.length));
-	assert.match(deployerProblems(withoutCardStatement, options).join("\n"), /names a deployer in a block without/);
-	const stock = pathOf(FIXTURE_COINS.stock);
-	const single = ruleSentences("en").notReviewed;
-	const html = read(stock);
-	const first = html.indexOf(single);
-	assert.match(deployerProblems(parseHtml(html.slice(0, first) + html.slice(first + single.length)), options).join("\n"), /names a deployer in a block without/);
-	assert.deepEqual(deployerProblems(page(stock), options), []);
+test("R1 fails without a row's deployer or its statement, a card without its statement block, a page or notice without it", () => {
+	const directory = read("/markets/");
+	const rowStart = directory.indexOf(`data-market-coin="${FIXTURE_COINS.stock}"`);
+	// The row's deployer name removed.
+	const withoutName = directory.slice(0, rowStart) + directory.slice(rowStart).replace(` ${FIXTURE_SNAPSHOT_DEX.fullName} <span data-not-reviewed`, " <span data-not-reviewed");
+	assert.match(deployerProblems(parseHtml(withoutName), options()).join("\n"), /the row of fixturedex:STOCKA does not name Fixture Deployer/);
+	// The row's own statement removed, the name kept.
+	assert.match(deployerProblems(parseHtml(withoutMarkedElement(directory, "data-not-reviewed", rowStart)), options()).join("\n"), /the row of fixturedex:STOCKA names Fixture Deployer without/);
+	// The group's statement removed.
+	const groupStart = directory.indexOf(`id="stocks-${FIXTURE_DEX}"`);
+	assert.match(deployerProblems(parseHtml(withoutMarkedElement(directory, "data-not-reviewed", groupStart)), options()).join("\n"), /the group stocks-fixturedex/);
+	// The category card's whole statement paragraph not rendered (MarketDirectory.astro), names and all.
+	const card = directory.indexOf('data-category-card="pre-ipo"');
+	assert.match(deployerProblems(parseHtml(withoutMarkedElement(directory, "data-not-reviewed", card)), options()).join("\n"), /the category card pre-ipo does not name/);
+	// Only the statement removed from the card, the names kept.
+	const cardSentence = directory.indexOf(EN.notReviewedTail, card);
+	const cardWithoutTail = directory.slice(0, cardSentence) + directory.slice(cardSentence + EN.notReviewedTail.length);
+	assert.match(deployerProblems(parseHtml(cardWithoutTail), options()).join("\n"), /the category card pre-ipo names .* without/);
+	// The market page's overview statement removed.
+	const stock = read(pathOf(FIXTURE_COINS.stock));
+	assert.match(deployerProblems(parseHtml(withoutMarkedElement(stock, "data-not-reviewed")), options()).join("\n"), /the overview names Fixture Deployer without/);
+	assert.deepEqual(deployerProblems(page(pathOf(FIXTURE_COINS.stock)), options()), []);
+	// The notice's statement removed.
+	const notice = read(pathOf(FIXTURE_COINS.old));
+	assert.match(deployerProblems(parseHtml(withoutMarkedElement(notice, "data-not-reviewed")), options()).join("\n"), /the migration notice names Fixture Deployer without/);
+	assert.match(deployerProblems(parseHtml(notice.replace("Fixture Deployer converted", "The deployer converted").replace(/<p data-not-reviewed[^]*?<\/p>/, "")), options()).join("\n"), /the migration notice does not name/);
 });
 
-test("R2 fails when not-shares moves out of the block that describes the contract", () => {
+test("R2 fails when not-shares leaves a block that describes the company's contract, or loses half of its sentence", () => {
 	const path = pathOf(FIXTURE_COINS.stock);
 	const html = read(path);
-	const notShares = ruleSentences("en").notShares;
-	const marker = `<p data-not-shares class="mt-2 text-sm text-fg-muted">${notShares}</p>`;
+	const name = "Fixture Stock A";
+	const marker = `<p data-not-shares class="mt-2 text-sm text-fg-muted">${EN.notShares}</p>`;
 	assert.ok(html.includes(marker));
 	const moved = html.replace(marker, "").replace('<h2 id="fees-title"', `${marker}<h2 id="fees-title"`);
-	assert.ok(moved.includes(marker), "the sentence now sits in the fee block");
-	assert.match(sharesProblems(parseHtml(moved), { locale: "en", name: "Fixture Stock A" }).join("\n"), /what-it-is does not say/);
-	const preIpo = pathOf(FIXTURE_COINS.preIpo);
-	const withoutIpo = mutate(preIpo, "It is not an IPO allocation, and it is cash-settled.", "");
-	assert.match(sharesProblems(withoutIpo, { locale: "en", name: "Fixture Pre-IPO Company" }).join("\n"), /not an IPO allocation/);
+	assert.match(sharesProblems(parseHtml(moved), options("en", name)).join("\n"), /what-it-is does not say/);
+	// The dictionary's overview sentence cut to its first half: the expectation is written in the test, so it fails.
+	const shortened = mutate(path, EN.overviewNotShares, "It tracks a reference price.");
+	assert.match(sharesProblems(shortened, options("en", name)).join("\n"), /the overview does not say/);
+	// The fact table's statement removed.
+	const facts = html.indexOf('id="facts"');
+	assert.match(sharesProblems(parseHtml(withoutMarkedElement(html, "data-not-shares", facts)), options("en", name)).join("\n"), /the fact table does not say/);
+	// A stock row without its statement.
+	const directory = read("/markets/");
+	const row = directory.indexOf(`data-market-coin="${FIXTURE_COINS.stock}"`);
+	assert.match(sharesProblems(parseHtml(withoutMarkedElement(directory, "data-not-shares", row)), options()).join("\n"), /the row of fixturedex:STOCKA does not say/);
+	// Pre-IPO: the first paragraph without not-an-IPO-allocation, and a Pre-IPO row without it.
+	const preIpo = read(pathOf(FIXTURE_COINS.preIpo));
+	assert.match(sharesProblems(parseHtml(withoutMarkedElement(preIpo, "data-not-ipo")), options("en", "Fixture Pre-IPO Company")).join("\n"), /the overview of a Pre-IPO page/);
+	const oai = directory.indexOf('data-market-coin="io:OAI"');
+	assert.match(sharesProblems(parseHtml(withoutMarkedElement(directory, "data-not-ipo", oai)), options()).join("\n"), /the row of io:OAI does not say "Not an IPO/);
+	// The checks do not read the markets dictionaries.
+	assert.doesNotMatch(readFileSync(join(WEBSITE_ROOT, "tests/markets-html-rules.mjs"), "utf8"), /i18n\/ui\/markets|ui", "markets|"markets", /);
 });
 
-test("R4 fails on a 24/7 claim without the closed-market note in its block; R5 on a leverage multiple; R6 without the risk sentence", () => {
+test("R4 fails on a 24/7 claim, however marked up, without the closed-market note; R5 on a leverage multiple in any form", () => {
 	const path = pathOf(FIXTURE_COINS.stock);
-	const claim = mutate(path, "What a $1,000 order on this market costs", "Trade 24/7. What a $1,000 order on this market costs");
-	assert.match(closedPricingProblems(claim, { locale: "en" }).join("\n"), /R4/);
-	assert.deepEqual(closedPricingProblems(page(path), { locale: "en" }), []);
-	const leverage = mutate(path, "What a $1,000 order on this market costs", "Trade with 20x leverage. What a $1,000 order on this market costs");
-	assert.match(leverageProblems(leverage).join("\n"), /R5: "20x"/);
+	const fees = '<h2 id="fees-title"';
+	for (const claim of ["<p>Trade 24/7.</p>", "<p>Trade 24/<b>7</b>.</p>", "<p>Trade <span>around</span> the clock.</p>"]) {
+		assert.match(closedPricingProblems(mutate(path, fees, `${claim}${fees}`), options()).join("\n"), /R4: the block fees/, claim);
+	}
+	assert.deepEqual(closedPricingProblems(page(path), options()), []);
+	for (const claim of ["Trade with 20x leverage.", "Trade with leverage of 20 times your margin.", "Up to 20-fold exposure.", "Trade with 2<b>0</b>x leverage."]) {
+		assert.match(leverageProblems(mutate(path, fees, `<p>${claim}</p>${fees}`)).join("\n"), /R5/, claim);
+	}
 	assert.match(leverageProblems(mutate(path, "Contract facts", "Contract facts with cross margin")).join("\n"), /R5/);
 	assert.deepEqual(leverageProblems(page(path)), []);
-	const risk = ruleSentences("en").risk;
-	assert.match(riskProblems(mutate(path, risk, ""), { locale: "en" }).join("\n"), /no risk sentence/);
-	assert.match(riskProblems(mutate("/markets/", risk, ""), { locale: "en" }).join("\n"), /no risk sentence/);
-	assert.match(riskProblems(mutate(path, "data-cta-group", "data-cta-gone"), { locale: "en" }).join("\n"), /outside any \[data-cta-group\]/);
 });
 
-test("R10 fails when a market template writes a dex-prefixed contract code by hand", () => {
+test("R6 fails without the risk sentence, outside any group, or with the group moved off the page's main element", () => {
+	const path = pathOf(FIXTURE_COINS.stock);
+	const risk = EN.risk;
+	assert.match(riskProblems(mutate(path, risk, ""), options()).join("\n"), /no risk sentence/);
+	assert.match(riskProblems(mutate("/markets/", risk, ""), options()).join("\n"), /no risk sentence/);
+	assert.match(riskProblems(mutate(path, "data-cta-group", "data-cta-gone"), options()).join("\n"), /outside any \[data-cta-group\]/);
+	// The group moved from <main> (MarketPage.astro) to the button's container: the link still sits with the risk
+	// sentence, but the page-level group of contract §12 is gone.
+	const html = read(path).replace("<main id=\"main\" data-cta-group ", "<main id=\"main\" ").replace('<div class="mt-6 flex flex-col items-start gap-3">', '<div data-cta-group class="mt-6 flex flex-col items-start gap-3">');
+	assert.deepEqual(riskProblems(parseHtml(html), options()), [], "the per-link check alone accepts it");
+	assert.match(pageGroupProblems(parseHtml(html)).join("\n"), /<main> of a market page or directory does not carry data-cta-group/);
+	assert.match(pageGroupProblems(mutate("/markets/", "<section id=\"categories\"", "<section data-cta-group id=\"categories\"")).join("\n"), /carry their own data-cta-group/);
+	assert.deepEqual(pageGroupProblems(page(path)), []);
+	assert.deepEqual(pageGroupProblems(page("/markets/")), []);
+});
+
+test("R8: a multiplier written by hand on the deployer comparison fails the recount", () => {
+	const html = read("/markets/deployers/");
+	assert.ok(html.includes('multiplier <bdi dir="ltr">×2</bdi>'));
+	assert.match(comparisonProblems(parseHtml(html.replace('multiplier <bdi dir="ltr">×2</bdi>', 'multiplier <bdi dir="ltr">×9</bdi>'))).join("\n"), /scales: .*×9.*expected .*×2/);
+	assert.match(comparisonProblems(parseHtml(html.replace(/(data-stat="isolated"[^>]*>)<bdi dir="ltr">(\d+)<\/bdi>/, "$1$2"))).join("\n"), /is not isolated/);
+});
+
+// R10: copy-contract.test.mjs run on a copy of the tree. The whole module tree it depends on is copied (the website's
+// src/, scripts/ and tests/, brand/brand.json and the terminal config it reads), so it runs with the test as it is now
+// and with work package F's, which imports its rules from ../scripts/content-rules/english.mjs.
+function copyWebsiteTree(fromWebsite, toRoot) {
+	const website = join(toRoot, "apps/website");
+	for (const directory of ["src", "scripts", "tests"]) {
+		if (existsSync(join(fromWebsite, directory))) cpSync(join(fromWebsite, directory), join(website, directory), { recursive: true });
+	}
+	mkdirSync(join(toRoot, "brand"), { recursive: true });
+	cpSync(join(fromWebsite, "../../brand/brand.json"), join(toRoot, "brand/brand.json"));
+	mkdirSync(join(toRoot, "apps/terminal/src/config"), { recursive: true });
+	cpSync(join(fromWebsite, "../terminal/src/config/hyperliquid.ts"), join(toRoot, "apps/terminal/src/config/hyperliquid.ts"));
+	return website;
+}
+
+function runR10(website) {
+	// Without NODE_TEST_CONTEXT, which would make the inner run report to this one instead of exiting with its result.
+	const env = { ...process.env };
+	delete env.NODE_TEST_CONTEXT;
+	return spawnSync(process.execPath, ["--test", "--test-name-pattern=R10", join(website, "tests/copy-contract.test.mjs")], { encoding: "utf8", env });
+}
+
+function r10Mutation(fromWebsite) {
 	const root = mkdtempSync(join(tmpdir(), "market-r10-"));
 	try {
-		const website = join(root, "apps/website");
-		cpSync(join(WEBSITE_ROOT, "src"), join(website, "src"), { recursive: true });
-		mkdirSync(join(website, "tests"), { recursive: true });
-		cpSync(join(WEBSITE_ROOT, "tests/copy-contract.test.mjs"), join(website, "tests/copy-contract.test.mjs"));
-		mkdirSync(join(root, "brand"), { recursive: true });
-		cpSync(join(WEBSITE_ROOT, "../../brand/brand.json"), join(root, "brand/brand.json"));
-		mkdirSync(join(root, "apps/terminal/src/config"), { recursive: true });
-		cpSync(join(WEBSITE_ROOT, "../terminal/src/config/hyperliquid.ts"), join(root, "apps/terminal/src/config/hyperliquid.ts"));
-		// Without NODE_TEST_CONTEXT, which would make the inner run report to this one instead of exiting with its result.
-		const env = { ...process.env };
-		delete env.NODE_TEST_CONTEXT;
-		const run = () =>
-			spawnSync(process.execPath, ["--test", "--test-name-pattern=R10", join(website, "tests/copy-contract.test.mjs")], {
-				encoding: "utf8",
-				env,
-			});
-		assert.equal(run().status, 0, "the copied tree passes R10 before the mutation");
+		const website = copyWebsiteTree(fromWebsite, root);
+		const before = runR10(website);
 		const template = join(website, "src/components/MarketPage.astro");
 		writeFileSync(template, readFileSync(template, "utf8").replace("<MarketQa", "<p>xyz:TSM</p>\n\t<MarketQa"));
-		const mutated = run();
-		assert.notEqual(mutated.status, 0);
-		assert.match(mutated.stdout, /src\/components\/MarketPage\.astro: \\?"xyz:T/);
+		return { before, after: runR10(website) };
 	} finally {
 		rmSync(root, { recursive: true, force: true });
 	}
+}
+
+test("R10 fails when a market template writes a dex-prefixed contract code by hand", () => {
+	const { before, after } = r10Mutation(WEBSITE_ROOT);
+	assert.equal(before.status, 0, `the copied tree passes R10 before the mutation\n${before.stdout}${before.stderr}`);
+	assert.notEqual(after.status, 0);
+	assert.match(after.stdout, /src\/components\/MarketPage\.astro: \\?"xyz:T/);
 });
+
+test("R10's copy also runs work package F's layout, where the test imports its rules from ../scripts/content-rules/", () => {
+	const source = mkdtempSync(join(tmpdir(), "market-r10-f-"));
+	try {
+		// A tree laid out like F's: copy-contract.test.mjs takes its R10 directories from a rules module under scripts/.
+		const website = copyWebsiteTree(WEBSITE_ROOT, source);
+		mkdirSync(join(website, "scripts/content-rules"), { recursive: true });
+		writeFileSync(
+			join(website, "scripts/content-rules/english.mjs"),
+			'export const MARKET_READERS = ["src/components/", "src/pages/", "src/layouts/", "src/scripts/"];\n',
+		);
+		const testFile = join(website, "tests/copy-contract.test.mjs");
+		const original = readFileSync(testFile, "utf8");
+		const declaration = 'const MARKET_READERS = ["src/components/", "src/pages/", "src/layouts/", "src/scripts/"];';
+		assert.ok(original.includes(declaration));
+		writeFileSync(
+			testFile,
+			`import { MARKET_READERS } from "../scripts/content-rules/english.mjs";\n${original.replace(declaration, "")}`,
+		);
+		// Copying only the test file, as the first version of this test did, cannot load it.
+		const single = mkdtempSync(join(tmpdir(), "market-r10-single-"));
+		try {
+			const lone = join(single, "apps/website");
+			cpSync(join(website, "src"), join(lone, "src"), { recursive: true });
+			mkdirSync(join(lone, "tests"), { recursive: true });
+			cpSync(testFile, join(lone, "tests/copy-contract.test.mjs"));
+			mkdirSync(join(single, "brand"), { recursive: true });
+			cpSync(join(source, "brand/brand.json"), join(single, "brand/brand.json"));
+			const lonely = runR10(lone);
+			assert.notEqual(lonely.status, 0);
+			assert.match(`${lonely.stdout}${lonely.stderr}`, /ERR_MODULE_NOT_FOUND|Cannot find module/);
+		} finally {
+			rmSync(single, { recursive: true, force: true });
+		}
+		const { before, after } = r10Mutation(website);
+		assert.equal(before.status, 0, `F's layout passes R10 before the mutation\n${before.stdout}${before.stderr}`);
+		assert.notEqual(after.status, 0);
+		assert.match(after.stdout, /src\/components\/MarketPage\.astro: \\?"xyz:T/);
+	} finally {
+		rmSync(source, { recursive: true, force: true });
+	}
+});
+
+function siteCatalogMarketName(key) {
+	const coin = [...MARKETS.keys()].find((candidate) => keyOf(candidate) === key);
+	if (coin === undefined) return undefined;
+	const catalog = siteCatalogInput(true).registry.find((entry) => entry.coin === coin);
+	return catalog?.name;
+}
 
 function listFiles(directory) {
 	return readdirSync(directory, { withFileTypes: true }).flatMap((entry) => {

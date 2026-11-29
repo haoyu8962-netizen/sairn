@@ -1,9 +1,11 @@
 // The market registry, the batch configuration and the market catalog (work package D deliverables 1, 2, 3, 6, 9
 // and 13): the registry's sources and batches, the single-page conditions, the blocks each contract class renders,
-// the intents and answers, factsHash, slugs, and the view of xyz:TSM, BTC and a Pre-IPO fixture.
+// the intents and answers, factsHash, slugs, and the view of xyz:TSM, BTC and a Pre-IPO fixture. Tests of the
+// committed configuration check its rules; tests of states build catalogs from pinned inputs (market-test-input.mjs).
 
 import assert from "node:assert/strict";
 import test from "node:test";
+import { PRE_IPO_DOCS, PRE_IPO_TERMS } from "../src/config/deployers.ts";
 import { FEATURED_MARKETS } from "../src/config/featured-markets.ts";
 import { MARKET_BATCHES } from "../src/config/market-batches.ts";
 import { MARKET_MIGRATIONS } from "../src/config/market-migrations.ts";
@@ -15,8 +17,11 @@ import { FIXTURE_COINS } from "../src/lib/markets/fixtures.ts";
 import { declaredIntents, MARKET_CLASSES, MARKET_TEMPLATE_INTENTS } from "../src/lib/markets/intents.ts";
 import { siteCatalogInput } from "../src/lib/markets/site-catalog.ts";
 import { MARKET_STRUCTURE } from "../src/lib/markets/structure.ts";
-import { marketPageView } from "../src/lib/markets/views.ts";
+import { marketsDictionary } from "../src/lib/markets/dictionary.ts";
+import { QUOTE_UNIT_CODES } from "../src/lib/markets/terms.ts";
+import { directoryView, marketPageView } from "../src/lib/markets/views.ts";
 import { BRAND_NAME } from "../src/config/brand.ts";
+import { partsText, pinnedCatalog, pinnedInput } from "./market-test-input.mjs";
 
 const NOW = new Date("2026-11-29T00:00:00Z");
 const COMMON = (key, params = {}) =>
@@ -48,9 +53,9 @@ const LEXICON_INTENTS = [
 const ALLOWED_SOURCE_HOSTS = ["docs.trade.xyz", "docs.entropy.io", "hyperliquid.gitbook.io"];
 const R12_BRANDS = /\b(?:MetaMask|Coinbase|OKX|Binance|WalletConnect|Rabby|Phantom)\b/i;
 
-/** The site catalog with batch 2 also open for English: the batch 2 preview of the delivery notes. */
+/** The pinned catalog with batch 2 also open for English: the batch 2 preview of the delivery notes. */
 function batchTwoOpen(fixtures = false) {
-	const input = siteCatalogInput(fixtures);
+	const input = pinnedInput(fixtures);
 	return buildMarketCatalog({
 		...input,
 		batches: input.batches.map((batch) =>
@@ -63,18 +68,24 @@ function viewContext(catalog, locale = "en") {
 	return { locale, catalog, isGenerated: () => true, common: COMMON };
 }
 
-test("batch 1 is FEATURED_MARKETS in config order, reused, and only batch 1 is open, for English only", () => {
+test("batch 1 is FEATURED_MARKETS in config order, reused; batches, openings and migrations are well formed", () => {
 	const batchOne = MARKET_REGISTRY.filter((entry) => entry.batch === 1);
 	assert.deepEqual(batchOne.map((entry) => entry.coin), FEATURED_MARKETS.map((market) => market.coin));
 	for (const entry of batchOne) {
 		assert.equal(entry.name, FEATURED_MARKETS.find((market) => market.coin === entry.coin).name);
 	}
-	assert.deepEqual(MARKET_BATCHES.map((batch) => batch.batch), [1, 2]);
-	assert.deepEqual(MARKET_BATCHES.find((batch) => batch.batch === 1).openings.flatMap((opening) => opening.locales), ["en"]);
-	assert.deepEqual(MARKET_BATCHES.find((batch) => batch.batch === 2).openings, []);
-	for (const opening of MARKET_BATCHES.flatMap((batch) => batch.openings)) assert.ok(opening.basis.length > 20);
-	assert.deepEqual(MARKET_MIGRATIONS, []);
+	assert.deepEqual(MARKET_BATCHES.slice(0, 2).map((batch) => batch.batch), [1, 2]);
+	// Batches only open: batch 1 keeps its first opening, for English from day 1 (content production plan §4.2).
+	assert.deepEqual(MARKET_BATCHES[0].openings[0], {
+		locales: ["en"],
+		on: "2026-11-28",
+		basis: MARKET_BATCHES[0].openings[0].basis,
+	});
+	// Opening a batch or adding a migration is a reviewed change; these hold for any such change.
+	for (const opening of MARKET_BATCHES.flatMap((batch) => batch.openings)) assert.ok(opening.basis.length > 20, opening.basis);
+	for (const migration of MARKET_MIGRATIONS) assert.ok(new URL(migration.sourceUrl).host, `${migration.from}: source`);
 	assert.deepEqual(findCatalogConfigProblems({ registry: MARKET_REGISTRY, batches: MARKET_BATCHES, migrations: MARKET_MIGRATIONS }), []);
+	assert.doesNotThrow(() => buildMarketCatalog(siteCatalogInput(false)));
 });
 
 test("every registered name and referent comes from an allowed documentation host or the main-dex asset name", () => {
@@ -90,32 +101,72 @@ test("every registered name and referent comes from an allowed documentation hos
 		assert.match(entry.readOn, /^\d{4}-\d{2}-\d{2}$/);
 		assert.ok(entry.name.trim() && entry.referent.trim(), entry.coin);
 		assert.doesNotMatch(`${entry.name} ${entry.referent}`, R12_BRANDS, `${entry.coin} names a brand of R12`);
-		assert.ok(MARKET_STRUCTURE.dexes.some((dex) => dex.markets.some((market) => market.coin === entry.coin)), `${entry.coin} is listed`);
+	}
+	// A registered market may leave the snapshot (it is then suppressed as market-missing); featured ones may not,
+	// and structure.ts fails the build for them.
+	for (const market of FEATURED_MARKETS) {
+		assert.ok(MARKET_STRUCTURE.dexes.some((dex) => dex.markets.some((listing) => listing.coin === market.coin)), `${market.coin} is listed`);
 	}
 	for (const left of ["xyz:SOXL", "io:TCNT", "io:XIAOMI"]) {
 		assert.equal(MARKET_REGISTRY.some((entry) => entry.coin === left), false, `${left} stays unregistered (delivery notes)`);
 	}
 });
 
-test("a Pre-IPO contract needs its unit and its settlement; io:ANTH has neither and gets no page", () => {
-	const catalog = buildMarketCatalog(siteCatalogInput(false));
+test("a Pre-IPO contract needs its unit and its settlement, from deployers.ts; io:ANTH's are held and it gets no page", () => {
+	const catalog = pinnedCatalog(false);
 	const oai = catalog.byCoin.get("io:OAI");
-	assert.ok(oai.entry.unit && oai.entry.settlement);
+	const configured = PRE_IPO_TERMS.find((terms) => terms.coin === "io:OAI");
+	assert.equal(oai.entry.unit, undefined, "the registry stores no unit of its own for a Pre-IPO contract");
+	assert.equal(oai.entry.settlement, undefined);
+	assert.equal(oai.preIpoTerms.valuationPerPriceUsd, configured.valuationPerPriceUsd);
+	assert.equal(oai.preIpoTerms.scheduledSettlement, configured.scheduledSettlement);
 	assert.equal(catalog.eligibility("io:OAI", "en", NOW).eligible, true);
 	const anth = catalog.byCoin.get("io:ANTH");
+	assert.ok(PRE_IPO_TERMS.some((terms) => terms.coin === "io:ANTH"), "deployers.ts still configures io:ANTH (owner decision)");
+	assert.match(anth.entry.preIpoTermsHeld, /owner decides/);
+	assert.equal(anth.preIpoTerms, null);
 	assert.deepEqual(anth.missingFacts, ["unit", "settlement"]);
 	assert.deepEqual(catalog.eligibility("io:ANTH", "en", NOW), { eligible: false, reason: "market-ineligible", batchOpen: true, qa: null });
+	assert.equal(catalog.listed.find((market) => market.coin === "io:ANTH").preIpoTerms, null, "its row shows no held terms");
+});
+
+test("Pre-IPO units and settlement have one source: a change in deployers.ts reaches the page and the directory row", () => {
+	const view = (catalog) => marketPageView(viewContext(catalog), "io:OAI");
+	const row = (catalog) =>
+		directoryView(viewContext(catalog))
+			.sections.flatMap((section) => section.groups.flatMap((group) => group.rows))
+			.find((entry) => entry.coin === "io:OAI");
+	const current = pinnedCatalog(false);
+	assert.equal(partsText(view(current).howItWorks.settlement).includes("2 Sep 2028"), true);
+	assert.equal(partsText(row(current).settlementParts), "Scheduled settlement: 2 Sep 2028");
+	assert.equal(partsText(row(current).unitParts), "A price of US$1 stands for US$1 billion of the company's implied valuation");
+	const moved = pinnedCatalog(false, {
+		preIpoTerms: PRE_IPO_TERMS.map((terms) => (terms.coin === "io:OAI" ? { ...terms, scheduledSettlement: "2099-09-02" } : terms)),
+	});
+	assert.match(partsText(view(moved).howItWorks.settlement), /2 Sep 2099/);
+	assert.equal(partsText(row(moved).settlementParts), "Scheduled settlement: 2 Sep 2099");
+	assert.notEqual(moved.factsHash("io:OAI", "en"), current.factsHash("io:OAI", "en"));
+	// xyz:OURA: the per-share quote on its row, and no settlement date, which no source states.
+	const oura = directoryView(viewContext(current))
+		.sections.flatMap((section) => section.groups.flatMap((group) => group.rows))
+		.find((entry) => entry.coin === "xyz:OURA");
+	assert.ok(PRE_IPO_DOCS.some((docs) => docs.coin === "xyz:OURA" && docs.quotedPerShare));
+	assert.equal(partsText(oura.unitParts), "Quoted per share of the company");
+	assert.equal(oura.settlementParts, null);
+	// A Pre-IPO registry entry with a unit or a settlement of its own fails the build.
+	const withText = MARKET_REGISTRY.map((entry) => (entry.coin === "io:OAI" ? { ...entry, settlement: { code: "index-pnl-cash-usdc" } } : entry));
+	assert.throws(() => pinnedCatalog(false, { registry: withText }), /io:OAI: a Pre-IPO contract takes its unit and settlement from src\/config\/deployers.ts/);
 });
 
 test("a market that differs from an earlier one only in name and volume gets no page, unless it has Q&A of its own", () => {
-	const catalog = buildMarketCatalog(siteCatalogInput(true));
+	const catalog = pinnedCatalog(true);
 	const twin = catalog.byCoin.get(FIXTURE_COINS.twin);
 	assert.equal(twin.sameAs, FIXTURE_COINS.stock);
 	assert.equal(marketSignature(twin.entry, twin.listing), marketSignature(catalog.byCoin.get(FIXTURE_COINS.stock).entry, catalog.byCoin.get(FIXTURE_COINS.stock).listing));
 	assert.equal(catalog.eligibility(FIXTURE_COINS.twin, "en", NOW).reason, "market-ineligible");
 	assert.equal(catalog.eligibility(FIXTURE_COINS.stock, "en", NOW).eligible, true);
 	assert.ok(catalog.listed.some((market) => market.coin === FIXTURE_COINS.twin), "it still has its directory row");
-	const input = siteCatalogInput(true);
+	const input = pinnedInput(true);
 	const withQa = buildMarketCatalog({
 		...input,
 		qa: (coin, locale) =>
@@ -125,14 +176,45 @@ test("a market that differs from an earlier one only in name and volume gets no 
 	});
 	assert.equal(withQa.eligibility(FIXTURE_COINS.twin, "en", NOW).eligible, true, "its own Q&A makes the page differ");
 	assert.equal(withQa.eligibility(FIXTURE_COINS.twin, "ja", NOW).eligible, false, "but only in the locale that has it");
-	// The real registry: ETH matches BTC, xyz:BRENTOIL matches xyz:CL.
-	const real = buildMarketCatalog(siteCatalogInput(false));
+	// The registry with pinned batches and migrations: ETH matches BTC, xyz:BRENTOIL matches xyz:CL.
+	const real = pinnedCatalog(false);
 	assert.equal(real.byCoin.get("ETH").sameAs, "BTC");
 	assert.equal(real.byCoin.get("xyz:BRENTOIL").sameAs, "xyz:CL");
 });
 
+test("a converted contract leaves the comparison: its successor gets the page, the old URL the notice", () => {
+	// xyz:CL → xyz:BRENTOIL, both still in the snapshot: before the fix the old contract kept the signature, so the
+	// new page was market-ineligible and the old one migration-target-unavailable.
+	const migrations = [{ from: "xyz:CL", to: "xyz:BRENTOIL", on: "2026-11-20", sourceUrl: "https://docs.trade.xyz/x", readOn: "2026-11-20" }];
+	const catalog = pinnedCatalog(false, { migrations });
+	assert.equal(catalog.byCoin.get("xyz:BRENTOIL").sameAs, null);
+	assert.equal(catalog.byCoin.get("xyz:CL").sameAs, null);
+	assert.equal(catalog.eligibility("xyz:BRENTOIL", "en", NOW).eligible, true);
+	const old = catalog.pages(NOW, () => "t").find((page) => page.coin === "xyz:CL" && page.locale === "en");
+	assert.deepEqual([old.eligible, old.migratedTo], [false, "markets/xyz-brentoil"]);
+});
+
+test("units are codes: the same arrangement reads the same everywhere, and rewording one cannot set it apart", () => {
+	const catalog = pinnedCatalog(false);
+	const cl = catalog.byCoin.get("xyz:CL");
+	const brent = catalog.byCoin.get("xyz:BRENTOIL");
+	assert.deepEqual([cl.entry.unit, brent.entry.unit], [{ code: "usd-per-barrel" }, { code: "usd-per-barrel" }]);
+	assert.equal(partsText(marketPageView(viewContext(batchTwoOpen()), "xyz:CL").howItWorks.unit), "US dollars per barrel");
+	// "USD per barrel" as free text is no unit any more: the registry check fails it.
+	const reworded = MARKET_REGISTRY.map((entry) => (entry.coin === "xyz:BRENTOIL" ? { ...entry, unit: "USD per barrel" } : entry));
+	assert.match(findCatalogConfigProblems({ registry: reworded, batches: MARKET_BATCHES, migrations: [] }).join("\n"), /xyz:BRENTOIL: unit must name a code/);
+	const unknown = MARKET_REGISTRY.map((entry) => (entry.coin === "xyz:BRENTOIL" ? { ...entry, unit: { code: "usd-per-bbl" } } : entry));
+	assert.match(findCatalogConfigProblems({ registry: unknown, batches: MARKET_BATCHES, migrations: [] }).join("\n"), /unit must name a code/);
+	// A new code that only rewords an existing one: every code's English sentence differs after normalizing.
+	const english = marketsDictionary("en");
+	const normalize = (text) =>
+		text.toLowerCase().replace(/\bu\.?s\.? dollars?\b|\bus\$|\busd\b/g, "usd").replace(/\bbbl\b/g, "barrel").replace(/[^a-z0-9{}]+/g, " ").trim();
+	const sentences = QUOTE_UNIT_CODES.map((code) => normalize(english[`unit.${code}`]));
+	assert.equal(new Set(sentences).size, QUOTE_UNIT_CODES.length, sentences.join(" | "));
+});
+
 test("the single-page conditions: a missing snapshot row, missing facts, an unsourced name or a closed batch", () => {
-	const input = siteCatalogInput(false);
+	const input = pinnedInput(false);
 	const tsm = MARKET_REGISTRY.find((entry) => entry.coin === "xyz:TSM");
 	const catalog = buildMarketCatalog({
 		...input,
@@ -140,7 +222,7 @@ test("the single-page conditions: a missing snapshot row, missing facts, an unso
 			...input.registry.filter((entry) => entry.coin !== "xyz:TSM"),
 			{ ...tsm, sourceUrl: "not a url" },
 			{ coin: "xyz:NOTLISTED", name: "Gone", referent: "x", sourceUrl: "https://docs.trade.xyz/x", readOn: "2026-11-28", batch: 2 },
-			{ coin: "io:EWY", name: "No category", referent: "x", sourceUrl: "https://docs.entropy.io/x", readOn: "2026-11-28", unit: "u", batch: 1 },
+			{ coin: "io:EWY", name: "No category", referent: "x", sourceUrl: "https://docs.entropy.io/x", readOn: "2026-11-28", unit: { code: "usd-per-share" }, batch: 1 },
 		],
 	});
 	assert.equal(catalog.eligibility("xyz:TSM", "en", NOW).reason, "market-ineligible");
@@ -181,7 +263,7 @@ test("two contracts with one slug, a reserved slug, a duplicate, an unknown batc
 });
 
 test("a Pre-IPO contract that leaves the snapshot or changes category fails the build instead of being suppressed", () => {
-	const input = siteCatalogInput(false);
+	const input = pinnedInput(false);
 	const without = { ...input.snapshot, dexes: input.snapshot.dexes.map((dex) => ({ ...dex, markets: dex.markets.filter((market) => market.coin !== "io:OAI") })) };
 	assert.throws(() => buildMarketCatalog({ ...input, snapshot: without }), /Pre-IPO market io:OAI left the snapshot/);
 	const recategorized = {
@@ -213,7 +295,7 @@ test("the intents list: lexicon codes, one block and anchor each, and how_it_wor
 });
 
 test("answers list the rendered blocks only: dropping the fee block drops fees; Q&A items come as { group, anchor }", () => {
-	const catalog = buildMarketCatalog(siteCatalogInput(true));
+	const catalog = pinnedCatalog(true);
 	const coin = FIXTURE_COINS.stock;
 	assert.deepEqual(catalog.answers(coin, "en"), [
 		{ intent: "head", anchor: "overview" },
@@ -234,8 +316,8 @@ test("answers list the rendered blocks only: dropping the fee block drops fees; 
 	assert.equal(answeredIntents.has("price_market_data"), false);
 });
 
-test("factsHash: volume does not count; settlement, growth mode, fee scale and this locale's Q&A revision do", () => {
-	const input = siteCatalogInput(true);
+test("factsHash: volume does not count; settlement, unit, referent, size decimals, fees and this locale's Q&A do", () => {
+	const input = pinnedInput(true);
 	const coin = FIXTURE_COINS.stock;
 	const hash = (change = {}, locale = "en") => buildMarketCatalog({ ...input, ...change }).factsHash(coin, locale);
 	const withListing = (patch) => ({
@@ -250,10 +332,12 @@ test("factsHash: volume does not count; settlement, growth mode, fee scale and t
 	assert.notEqual(hash(withListing({ growthMode: false })), original);
 	assert.notEqual(hash(withListing({ deployerFeeScale: "0.5" })), original);
 	assert.notEqual(hash(withListing({ onlyIsolated: false })), original);
-	assert.notEqual(
-		hash({ registry: input.registry.map((entry) => (entry.coin === coin ? { ...entry, settlement: "Cash-settled" } : entry)) }),
-		original,
-	);
+	assert.notEqual(hash(withListing({ szDecimals: 3 })), original, "size decimals are a fact on the page");
+	const withEntry = (patch) => ({ registry: input.registry.map((entry) => (entry.coin === coin ? { ...entry, ...patch } : entry)) });
+	assert.notEqual(hash(withEntry({ settlement: { code: "index-pnl-cash-usdc" } })), original);
+	assert.notEqual(hash(withEntry({ unit: { code: "usd-per-ads", ratio: 2 } })), original);
+	assert.notEqual(hash(withEntry({ referent: "Another fixture referent" })), original, "the referent counts");
+	assert.notEqual(hash(withEntry({ name: "Fixture Stock Z" })), original);
 	const qaRevision = (locale, revision) => ({
 		qa: (qaCoin, qaLocale) => {
 			const file = input.qa(qaCoin, qaLocale);
@@ -265,8 +349,17 @@ test("factsHash: volume does not count; settlement, growth mode, fee scale and t
 	assert.notEqual(hash(qaRevision("ja", 9), "ja"), japanese, "the Japanese Q&A revision counts on the Japanese page");
 	assert.equal(hash(qaRevision("ja", 9)), original, "but not on the English page");
 	assert.notEqual(japanese, original, "each locale counts its own Q&A");
-	// Without any Q&A the revision counts as null, as on every real page today.
-	assert.equal(buildMarketCatalog(siteCatalogInput(false)).byCoin.get("xyz:SKHX") !== undefined, true);
+	// xyz:SKHX with its size decimals changed from 3 to 4: the fact table changes, so the hash does.
+	const real = pinnedInput(false);
+	const skhx = (szDecimals) =>
+		buildMarketCatalog({
+			...real,
+			snapshot: {
+				...real.snapshot,
+				dexes: real.snapshot.dexes.map((dex) => ({ ...dex, markets: dex.markets.map((market) => (market.coin === "xyz:SKHX" ? { ...market, szDecimals } : market)) })),
+			},
+		}).factsHash("xyz:SKHX", "en");
+	assert.notEqual(skhx(4), skhx(3));
 });
 
 test("xyz:TSM: the deployer's full name and the not-reviewed statement, its own margin mode and fees, not shares, closed pricing", () => {
@@ -277,9 +370,16 @@ test("xyz:TSM: the deployer's full name and the not-reviewed statement, its own 
 	assert.equal(view.notReviewed, `XYZ deploys and runs this market. ${BRAND_NAME} is the interface and does not review these markets.`);
 	assert.equal(view.facts.find((fact) => fact.label === "Isolated margin only").value, listing.onlyIsolated ? "Yes" : "No");
 	const own = computeFeeExample({ hip3: true, growthMode: listing.growthMode, deployerFeeScale: listing.deployerFeeScale });
-	const total = view.fees.rows.find((row) => row.total);
-	assert.deepEqual([total.taker, total.maker], [formatUsd(own.rows[0].totalFee), formatUsd(own.rows[1].totalFee)]);
-	assert.deepEqual([total.taker, total.maker], ["$0.19", "$0.13"], "growth mode on, scale 1.0 in the 2026-11-28 snapshot");
+	const totalColumn = view.fees.columns.findIndex((column) => column.total);
+	assert.equal(totalColumn, view.fees.columns.length - 1);
+	assert.deepEqual(view.fees.rows.map((row) => row.side), ["taker", "maker"], "one row per side");
+	const totals = view.fees.rows.map((row) => row.cells[totalColumn]);
+	assert.deepEqual(totals, [formatUsd(own.rows[0].totalFee), formatUsd(own.rows[1].totalFee)]);
+	assert.deepEqual(totals, ["$0.19", "$0.13"], "growth mode on, scale 1.0 in the 2026-11-28 snapshot");
+	// TWAP: the taker protocol fee only, no builder fee and no maker figure.
+	const twap = partsText(view.fees.twapParts);
+	assert.match(twap, /no builder fee/);
+	assert.ok(twap.includes("$0.09") && !twap.includes("$0.03") && !/maker/i.test(twap), twap);
 	assert.ok(view.blocks.deployer && view.blocks.notShares && view.blocks.closedPricing && !view.blocks.notIpo);
 	assert.ok(view.whatItIs.notShares && view.overviewNotShares && view.howItWorks.closed);
 	const url = new URL(view.terminalUrl);
@@ -294,7 +394,7 @@ test("xyz:TSM: the deployer's full name and the not-reviewed statement, its own 
 });
 
 test("BTC: no not-shares, no closed-market pricing and no deployer block", () => {
-	const view = marketPageView(viewContext(buildMarketCatalog(siteCatalogInput(false))), "BTC");
+	const view = marketPageView(viewContext(pinnedCatalog(false)), "BTC");
 	assert.equal(view.deployer, null);
 	assert.equal(view.notReviewed, null);
 	assert.equal(view.overviewNotShares, null);
@@ -302,24 +402,27 @@ test("BTC: no not-shares, no closed-market pricing and no deployer block", () =>
 	assert.equal(view.howItWorks.closed, null);
 	assert.equal(view.blocks.terms || view.blocks.closedPricing, false, "no how-it-works section at all");
 	assert.equal(view.facts.some((fact) => fact.label === "Deployer"), false);
-	assert.equal(view.fees.rows.length, 5, "base rate, protocol rate, protocol fee, builder fee and total; no HIP-3 factors");
+	assert.equal(view.fees.columns.length, 5, "base rate, protocol rate, protocol fee, builder fee and total; no HIP-3 factors");
+	assert.equal(view.fees.rows.length, 2);
 	assert.equal(view.fees.hip3Note, null);
 });
 
 test("a Pre-IPO contract adds not-an-IPO-allocation, cash settlement and the unit next to the price", () => {
-	const view = marketPageView(viewContext(buildMarketCatalog(siteCatalogInput(true))), FIXTURE_COINS.preIpo);
+	const view = marketPageView(viewContext(pinnedCatalog(true)), FIXTURE_COINS.preIpo);
 	assert.equal(view.whatItIs.notIpo, "It is not an IPO allocation, and it is cash-settled.");
-	assert.ok(view.whatItIs.notShares);
-	assert.match(view.howItWorks.unit, /implied valuation/);
-	assert.match(view.howItWorks.settlement, /cash-settled/);
+	assert.equal(view.overviewNotIpo, "It is not an IPO allocation, and it is cash-settled.", "in the first paragraph's block too");
+	assert.ok(view.whatItIs.notShares && view.factsNotShares && view.factsNotIpo);
+	assert.match(partsText(view.howItWorks.unit), /implied valuation/);
+	assert.equal(partsText(view.howItWorks.settlement), "If the company has not listed by 1 Jan 2030, the contract is cash-settled");
 	assert.equal(view.howItWorks.closed, null, "Pre-IPO pricing follows the deployer's documentation: no closed-market note");
-	const real = marketPageView(viewContext(buildMarketCatalog(siteCatalogInput(false))), "io:OAI");
-	assert.match(real.howItWorks.unit, /US\$1 billion/);
+	const real = marketPageView(viewContext(pinnedCatalog(false)), "io:OAI");
+	assert.match(partsText(real.howItWorks.unit), /US\$1 billion/);
+	assert.match(partsText(real.howItWorks.settlement), /may settle it earlier by notice/);
 	assert.ok(real.howItWorks.sourceUrls.every((url) => url.startsWith("https://docs.entropy.io/")));
 });
 
 test("the provider reports every registered contract in every locale, with coin, intents and batchOpen", () => {
-	const catalog = buildMarketCatalog(siteCatalogInput(false));
+	const catalog = pinnedCatalog(false);
 	const pages = catalog.pages(NOW, () => "t");
 	assert.equal(pages.length, MARKET_REGISTRY.length * LOCALE_CODES.length);
 	for (const page of pages) {

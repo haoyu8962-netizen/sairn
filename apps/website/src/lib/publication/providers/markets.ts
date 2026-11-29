@@ -6,7 +6,7 @@
 // fixture markets of providers/markets-fixtures.ts as children.
 
 import { CATEGORY_SLUGS, type MarketCatalog } from "../../markets/catalog.ts";
-import { FIXTURE_DEX } from "../../markets/fixtures.ts";
+import { FIXTURE_DEX, FIXTURE_MARKET_LEDGER } from "../../markets/fixtures.ts";
 import { MAIN_DEX } from "../../markets/rules.ts";
 import { getSiteCatalog } from "../../markets/site-catalog.ts";
 import { marketTitle } from "../../markets/views.ts";
@@ -17,8 +17,11 @@ export function isFixtureMarketKey(key: string): boolean {
 	return key.includes("fixture");
 }
 
-export function marketPages(context: ProviderContext, fixtures: boolean): ProvidedPage[] {
-	return getSiteCatalog(context.fixtures)
+/** The catalog of a build by its fixture switch: the site's (site-catalog.ts), or one a test builds from its own input. */
+export type CatalogSource = (fixtures: boolean) => MarketCatalog;
+
+export function marketPages(context: ProviderContext, fixtures: boolean, catalogs: CatalogSource = getSiteCatalog): ProvidedPage[] {
+	return catalogs(context.fixtures)
 		.pages(context.now, marketTitle)
 		.filter((page) => isFixtureMarketKey(page.key) === fixtures);
 }
@@ -51,14 +54,29 @@ export function marketDirectories(catalog: MarketCatalog): DerivedDeclaration[] 
 	];
 }
 
-export const provider: PageProvider = {
-	id: "markets",
-	pages: (context) => marketPages(context, false),
-	derived: (context) => {
-		const catalog = getSiteCatalog(context.fixtures);
-		if (!context.fixtures && catalog.deployers.some((deployer) => deployer.dex === FIXTURE_DEX)) {
-			throw new Error("the fixture deployer is in the catalog with the fixture switch off");
-		}
-		return marketDirectories(catalog);
-	},
-};
+/** The market provider over a catalog source; the site's is `provider` below, tests pass catalogs of their own input. */
+export function createMarketProvider(catalogs: CatalogSource = getSiteCatalog): PageProvider {
+	return {
+		id: "markets",
+		pages: (context) => marketPages(context, false, catalogs),
+		derived: (context) => {
+			const catalog = catalogs(context.fixtures);
+			if (!context.fixtures && catalog.deployers.some((deployer) => deployer.dex === FIXTURE_DEX)) {
+				throw new Error("the fixture deployer is in the catalog with the fixture switch off");
+			}
+			return marketDirectories(catalog);
+		},
+	};
+}
+
+/** Work package D's fixture market pages over a catalog source (providers/markets-fixtures.ts is the site's). */
+export function createMarketFixtureProvider(catalogs: CatalogSource = getSiteCatalog): PageProvider {
+	return {
+		id: "markets-fixtures",
+		fixture: true,
+		pages: (context) => marketPages(context, true, catalogs),
+		ledger: FIXTURE_MARKET_LEDGER,
+	};
+}
+
+export const provider: PageProvider = createMarketProvider();

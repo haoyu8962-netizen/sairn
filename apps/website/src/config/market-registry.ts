@@ -4,13 +4,16 @@
 // what the featured config does not carry (the referent and the date it was read). Batch 2 is the candidate list
 // of work package G, limited to the contracts whose name and referent the listed documentation states.
 //
-// `unit` and `settlement` are written only where the deployer's page states them, and without the referent's name,
-// so two contracts with the same arrangement compare equal in the single-page condition (src/lib/markets/catalog.ts).
-// A field without a source is left out and the page does not show it. Not registered from the batch 2 candidates
+// `unit` and `settlement` are written only where the deployer's page states them, as codes of src/lib/markets/terms.ts
+// (the sentence comes from the `markets` dictionary), so two contracts with the same arrangement compare equal in the
+// single-page condition (src/lib/markets/catalog.ts). A field without a source is left out and the page does not show
+// it. Pre-IPO contracts carry neither: their unit and settlement come from PRE_IPO_TERMS and PRE_IPO_DOCS of
+// src/config/deployers.ts, the one source the home page reads too. Not registered from the batch 2 candidates
 // (see docs/work-memory/sessions/2026-11-29-website-market-pages.md): xyz:SOXL (the fund's name carries a leverage multiple, R5), io:TCNT and
 // io:XIAOMI (the deployer's page gives only an exchange code, no company name).
 
 import type { LocaleCode } from "../i18n/locales.ts";
+import type { QuoteUnit, Settlement } from "../lib/markets/terms.ts";
 import { FEATURED_MARKETS } from "./featured-markets.ts";
 
 export interface MarketRegistryEntry {
@@ -23,13 +26,18 @@ export interface MarketRegistryEntry {
 	sourceUrl: string;
 	/** `YYYY-MM-DD` (UTC). */
 	readOn: string;
-	/** Quote unit as the deployer states it, without the referent's name. */
-	unit?: string;
-	/** Settlement arrangement as the deployer states it. */
-	settlement?: string;
+	/** Quote unit as the deployer states it, as a code of src/lib/markets/terms.ts. Never on a Pre-IPO contract. */
+	unit?: QuoteUnit;
+	/** Settlement arrangement as the deployer states it, as a code. Never on a Pre-IPO contract. */
+	settlement?: Settlement;
 	/** Where `unit` and `settlement` were read when it is not only `sourceUrl`. */
 	termsSourceUrls?: readonly string[];
 	termsReadOn?: string;
+	/**
+	 * A Pre-IPO contract whose deployers.ts terms the market pages do not use until the owner settles them: the
+	 * reason. Its page then lacks the unit and settlement and is not generated, and its directory row shows neither.
+	 */
+	preIpoTermsHeld?: string;
 	/** Common names per locale, only with a source; the English name is used otherwise. */
 	localNames?: Partial<Record<LocaleCode, string>>;
 	batch: number;
@@ -41,42 +49,45 @@ export const MAIN_DEX_SOURCE = "main-dex perp; no deployer documentation, asset 
 const XYZ_SPECIFICATION_INDEX = "https://docs.trade.xyz/consolidated-resources/specification-index";
 const ENTROPY_EQUITY_ASSETS = "https://docs.entropy.io/asset-directory/equity-assets";
 const ENTROPY_PRE_IPO_ASSETS = "https://docs.entropy.io/asset-directory/pre-ipo-assets";
-const ENTROPY_PRE_IPO_PERPETUALS = "https://docs.entropy.io/market-types/pre-ipo-perpetuals";
-const ENTROPY_NO_IPO_RESOLUTION = "https://docs.entropy.io/pre-ipo-perp-mechanics/no-ipo-resolution";
 const READ_ON = "2026-11-28";
 
-const USD_PER_SHARE = "US dollars per share";
-const USD_PER_TROY_OUNCE = "US dollars per troy ounce";
-const KRW_CONVERTED = "US dollars per share, converted from the KRW share price at the prevailing USD/KRW rate";
-const JPY_CONVERTED = "US dollars per share, converted from the JPY share price at the prevailing USD/JPY rate";
-const INDEX_CASH_SETTLED = "Index-point profit and loss is cash-settled in USDC";
+const USD_PER_SHARE: QuoteUnit = { code: "usd-per-share" };
+const USD_PER_TROY_OUNCE: QuoteUnit = { code: "usd-per-troy-ounce" };
+const KRW_CONVERTED: QuoteUnit = { code: "usd-per-share-converted", currency: "KRW" };
+const JPY_CONVERTED: QuoteUnit = { code: "usd-per-share-converted", currency: "JPY" };
+const INDEX_CASH_SETTLED: Settlement = { code: "index-pnl-cash-usdc" };
+const indexPoints = (currency: string): QuoteUnit => ({ code: "index-points", currency });
+const perAds = (ratio: number): QuoteUnit => ({ code: "usd-per-ads", ratio });
 
 interface FeaturedSupplement {
 	referent: string;
 	readOn: string;
 	/** Replaces the featured name source when the deployer has since moved the market to another page. */
 	sourceUrl?: string;
-	unit?: string;
-	settlement?: string;
+	unit?: QuoteUnit;
 	termsSourceUrls?: readonly string[];
 	termsReadOn?: string;
+	preIpoTermsHeld?: string;
 }
 
 // io:ANTH: on 2026-11-28 EntropyIO lists ANTH among its equity assets as a post-transition pre-IPO market quoted on
-// the share price with a multiplier, while the exchange still classifies it as preipo. Its unit and settlement are
-// left out until a reviewed commit settles them, so the Pre-IPO page condition (unit and settlement) is not met.
+// the share price with a multiplier, while the exchange still classifies it as preipo and PRE_IPO_TERMS in
+// deployers.ts (read 2026-10-25) still gives it an implied-valuation unit and a 2028-08-18 settlement. Which one holds
+// is the owner's decision; until then the market pages hold its terms, so the Pre-IPO page condition (unit and
+// settlement) is not met, and neither file's data is changed here.
 const FEATURED_SUPPLEMENT: Readonly<Record<string, FeaturedSupplement>> = {
 	"io:OAI": {
 		referent: "OpenAI Group PBC, a private company, before it lists publicly",
 		readOn: READ_ON,
 		sourceUrl: ENTROPY_PRE_IPO_ASSETS,
-		unit: "A price of US$1 stands for US$1 billion of the company's fully diluted implied valuation",
-		settlement:
-			"If the company has not listed by 2028-09-02, the contract is cash-settled; the deployer may settle it earlier by notice",
-		termsSourceUrls: [ENTROPY_PRE_IPO_PERPETUALS, ENTROPY_PRE_IPO_ASSETS, ENTROPY_NO_IPO_RESOLUTION],
-		termsReadOn: READ_ON,
 	},
-	"io:ANTH": { referent: "Anthropic PBC", readOn: READ_ON, sourceUrl: ENTROPY_EQUITY_ASSETS },
+	"io:ANTH": {
+		referent: "Anthropic PBC",
+		readOn: READ_ON,
+		sourceUrl: ENTROPY_EQUITY_ASSETS,
+		preIpoTermsHeld:
+			"EntropyIO's equity assets page (2026-11-28) quotes it on the share price, while PRE_IPO_TERMS (2026-10-25) gives an implied-valuation unit; the owner decides which holds",
+	},
 	"xyz:SKHX": { referent: "1 SK hynix Inc. common share (KRX: 000660)", readOn: READ_ON, unit: KRW_CONVERTED },
 	"xyz:SNDK": {
 		referent: "1 share of Sandisk Corporation common stock (Nasdaq: SNDK)",
@@ -91,17 +102,17 @@ const FEATURED_SUPPLEMENT: Readonly<Record<string, FeaturedSupplement>> = {
 	"xyz:CL": {
 		referent: "The USD price of 1 barrel of WTI Light Sweet Crude Oil",
 		readOn: READ_ON,
-		unit: "US dollars per barrel",
+		unit: { code: "usd-per-barrel" },
 	},
 	"xyz:BRENTOIL": {
 		referent: "The USD price of 1 barrel of Brent crude oil",
 		readOn: READ_ON,
-		unit: "US dollars per barrel",
+		unit: { code: "usd-per-barrel" },
 	},
 	"xyz:JPY": {
 		referent: "The USD/JPY spot exchange rate",
 		readOn: READ_ON,
-		unit: "Japanese yen per US dollar",
+		unit: { code: "jpy-per-usd" },
 	},
 	BTC: { referent: "BTC", readOn: READ_ON },
 	ETH: { referent: "ETH", readOn: READ_ON },
@@ -116,7 +127,7 @@ function featuredEntries(): MarketRegistryEntry[] {
 	});
 }
 
-function xyz(coin: string, name: string, referent: string, unit?: string, settlement?: string): MarketRegistryEntry {
+function xyz(coin: string, name: string, referent: string, unit?: QuoteUnit, settlement?: Settlement): MarketRegistryEntry {
 	return {
 		coin,
 		name,
@@ -134,8 +145,8 @@ function entropyEquity(coin: string, name: string, referent: string): MarketRegi
 }
 
 const BATCH_2: readonly MarketRegistryEntry[] = [
-	xyz("xyz:TSM", "TSMC", "1 Taiwan Semiconductor Manufacturing Company Limited ADS (NYSE: TSM), representing 5 common shares (TWSE: 2330)", "US dollars per ADS; 1 ADS represents 5 common shares"),
-	xyz("xyz:BABA", "Alibaba", "1 Alibaba Group Holding Limited ADS (NYSE: BABA), representing 8 ordinary shares (HKEX: 9988)", "US dollars per ADS; 1 ADS represents 8 ordinary shares"),
+	xyz("xyz:TSM", "TSMC", "1 Taiwan Semiconductor Manufacturing Company Limited ADS (NYSE: TSM), representing 5 common shares (TWSE: 2330)", perAds(5)),
+	xyz("xyz:BABA", "Alibaba", "1 Alibaba Group Holding Limited ADS (NYSE: BABA), representing 8 ordinary shares (HKEX: 9988)", perAds(8)),
 	xyz("xyz:GOOGL", "Alphabet", "1 share of Alphabet Inc. Class A common stock (Nasdaq: GOOGL)", USD_PER_SHARE),
 	xyz("xyz:AMZN", "Amazon", "1 share of Amazon.com, Inc. common stock (Nasdaq: AMZN)", USD_PER_SHARE),
 	xyz("xyz:AMD", "AMD", "1 share of Advanced Micro Devices, Inc. common stock (Nasdaq: AMD)", USD_PER_SHARE),
@@ -158,16 +169,16 @@ const BATCH_2: readonly MarketRegistryEntry[] = [
 	xyz("xyz:KIOXIA", "Kioxia", "1 Kioxia Holdings Corporation ordinary share (TSE: 285A)", JPY_CONVERTED),
 	xyz("xyz:SOFTBANK", "SoftBank Group", "1 SoftBank Group Corp. ordinary share (TSE: 9984)", JPY_CONVERTED),
 	xyz("xyz:SP500", "S&P 500", "The S&P 500 Index, a benchmark of 500 leading publicly traded U.S. companies"),
-	xyz("xyz:KR200", "Korea 200", "The native KRW level of the Korea 200, an index of 200 leading South Korean equities", "Index points in KRW, with no FX conversion", INDEX_CASH_SETTLED),
-	xyz("xyz:NIFTY", "NIFTY 50", "The native INR level of the NIFTY 50, an index of 50 leading Indian equities", "Index points in INR, with no FX conversion", INDEX_CASH_SETTLED),
-	xyz("xyz:JP225", "Japan 225", "The native JPY level of the Japan 225, a price-weighted index of 225 leading Japanese equities", "Index points in JPY, with no FX conversion", INDEX_CASH_SETTLED),
+	xyz("xyz:KR200", "Korea 200", "The native KRW level of the Korea 200, an index of 200 leading South Korean equities", indexPoints("KRW"), INDEX_CASH_SETTLED),
+	xyz("xyz:NIFTY", "NIFTY 50", "The native INR level of the NIFTY 50, an index of 50 leading Indian equities", indexPoints("INR"), INDEX_CASH_SETTLED),
+	xyz("xyz:JP225", "Japan 225", "The native JPY level of the Japan 225, a price-weighted index of 225 leading Japanese equities", indexPoints("JPY"), INDEX_CASH_SETTLED),
 	xyz("xyz:GOLD", "Gold", "The USD spot price of 1 troy ounce of gold (XAU/USD)", USD_PER_TROY_OUNCE),
 	xyz("xyz:SILVER", "Silver", "The USD spot price of 1 troy ounce of silver (XAG/USD)", USD_PER_TROY_OUNCE),
 	xyz("xyz:PLATINUM", "Platinum", "The USD spot price of 1 troy ounce of platinum (XPT/USD)", USD_PER_TROY_OUNCE),
 	xyz("xyz:PALLADIUM", "Palladium", "The USD spot price of 1 troy ounce of palladium (XPD/USD)", USD_PER_TROY_OUNCE),
-	xyz("xyz:COPPER", "Copper", "The USD price of 1 pound of high-grade copper", "US dollars per pound"),
-	xyz("xyz:NATGAS", "Natural gas", "The USD price of 1 MMBtu of Henry Hub natural gas", "US dollars per MMBtu"),
-	xyz("xyz:EUR", "EUR/USD", "The EUR/USD spot exchange rate", "US dollars per euro"),
+	xyz("xyz:COPPER", "Copper", "The USD price of 1 pound of high-grade copper", { code: "usd-per-pound" }),
+	xyz("xyz:NATGAS", "Natural gas", "The USD price of 1 MMBtu of Henry Hub natural gas", { code: "usd-per-mmbtu" }),
+	xyz("xyz:EUR", "EUR/USD", "The EUR/USD spot exchange rate", { code: "usd-per-euro" }),
 	entropyEquity("io:AAPL", "Apple", "Apple Inc. (reference issuer)"),
 	entropyEquity("io:CRCL", "Circle", "Circle Internet Group Inc (reference issuer)"),
 	entropyEquity("io:INTC", "Intel", "Intel Corporation (reference issuer)"),

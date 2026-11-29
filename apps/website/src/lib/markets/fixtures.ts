@@ -18,6 +18,7 @@ import type { LocaleCode } from "../../i18n/locales.ts";
 import type { Ledger, LedgerRecord } from "../publication/types.ts";
 import type { MarketQaFile } from "./catalog.ts";
 import type { SnapshotDex, SnapshotMarket } from "./rules.ts";
+import type { PreIpoTermsInput } from "./terms.ts";
 
 export const FIXTURE_DEX = "fixturedex";
 export const FIXTURE_DOCS_URL = "https://fixture.invalid/docs";
@@ -104,7 +105,7 @@ function entry(coin: string, name: string, extra: Partial<MarketRegistryEntry> =
 		referent: `${name}, a fixture referent`,
 		sourceUrl: FIXTURE_SOURCE,
 		readOn: READ_ON,
-		unit: "US dollars per fixture share",
+		unit: { code: "usd-per-share" },
 		batch: FIXTURE_BATCH,
 		...extra,
 	};
@@ -113,18 +114,28 @@ function entry(coin: string, name: string, extra: Partial<MarketRegistryEntry> =
 export const FIXTURE_REGISTRY: readonly MarketRegistryEntry[] = [
 	entry(FIXTURE_COINS.stock, "Fixture Stock A"),
 	entry(FIXTURE_COINS.twin, "Fixture Stock B"),
-	entry(FIXTURE_COINS.preIpo, "Fixture Pre-IPO Company", {
-		unit: "A price of US$1 stands for US$1 billion of the fixture company's implied valuation",
-		settlement: "If the fixture company has not listed by 2030-01-01, the contract is cash-settled",
-	}),
-	entry(FIXTURE_COINS.index, "Fixture Index", { unit: "Index points in USD" }),
+	entry(FIXTURE_COINS.preIpo, "Fixture Pre-IPO Company", { unit: undefined }),
+	entry(FIXTURE_COINS.index, "Fixture Index", { unit: { code: "index-points", currency: "USD" } }),
 	entry(FIXTURE_COINS.main, "Fixture Main", { referent: "FIXTUREMAIN", unit: undefined }),
 	entry(FIXTURE_COINS.gone, "Fixture Gone"),
-	entry(FIXTURE_COINS.pending, "Fixture Pending", { unit: "US dollars per fixture barrel" }),
-	entry(FIXTURE_COINS.withdrawn, "Fixture Withdrawn", { unit: "US dollars per fixture euro" }),
-	entry(FIXTURE_COINS.closed, "Fixture Closed", { unit: "US dollars per fixture pound", batch: FIXTURE_CLOSED_BATCH }),
+	entry(FIXTURE_COINS.pending, "Fixture Pending", { unit: { code: "usd-per-barrel" } }),
+	entry(FIXTURE_COINS.withdrawn, "Fixture Withdrawn", { unit: { code: "usd-per-euro" } }),
+	entry(FIXTURE_COINS.closed, "Fixture Closed", { unit: { code: "usd-per-pound" }, batch: FIXTURE_CLOSED_BATCH }),
 	entry(FIXTURE_COINS.old, "Fixture Old Company", { batch: FIXTURE_OLD_BATCH }),
 	entry(FIXTURE_COINS.oldWithdrawn, "Fixture Old Gone", { batch: FIXTURE_OLD_BATCH }),
+];
+
+/** The fixture Pre-IPO contract's unit and settlement, in the shape of PRE_IPO_TERMS (src/config/deployers.ts). */
+export const FIXTURE_PRE_IPO_TERMS: readonly PreIpoTermsInput[] = [
+	{
+		coin: FIXTURE_COINS.preIpo,
+		valuationPerPriceUsd: "1000000000",
+		unitSource: { url: FIXTURE_SOURCE },
+		scheduledSettlement: "2030-01-01",
+		settlementSource: { url: FIXTURE_SOURCE },
+		earlySettlementOnNotice: false,
+		earlySettlementSource: { url: FIXTURE_SOURCE },
+	},
 ];
 
 export const FIXTURE_MIGRATIONS: readonly MarketMigration[] = [

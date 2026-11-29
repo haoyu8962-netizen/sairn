@@ -23,7 +23,7 @@ const view = directoryView(await viewContext(page.locale));
 ---
 
 <Base title={view.title} description={view.description} path={view.path} locale={page.locale} pageKey={page.key} jsonLd={view.jsonLd}>
-	<Nav locale={page.locale} />
+	<Nav locale={page.locale} pageType="markets" />
 	<MarketDirectory view={view} />
 	<Footer locale={page.locale} />
 </Base>

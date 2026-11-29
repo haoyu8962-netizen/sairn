@@ -13,11 +13,9 @@ import { FIXTURE_COINS, FIXTURE_DEX, FIXTURE_SNAPSHOT_DEX } from "../../src/lib/
 import { siteCatalogInput } from "../../src/lib/markets/site-catalog.ts";
 import { parseLedger } from "../../src/lib/publication/ledger.ts";
 import { distFile } from "../../src/lib/publication/paths.ts";
-import { provider as existingProvider } from "../../src/lib/publication/providers/existing.ts";
-import { provider as homeProvider } from "../../src/lib/publication/providers/home.ts";
-import { provider as marketProvider } from "../../src/lib/publication/providers/markets.ts";
 import { resolvePublication } from "../../src/lib/publication/registry.ts";
-import { allRuleProblems } from "../markets-html-rules.mjs";
+import { allRuleProblems, marketFacts } from "../markets-html-rules.mjs";
+import { loadProviders } from "../publication-providers.mjs";
 import { parseHtml } from "./html.mjs";
 
 const DIST = resolve(dirname(fileURLToPath(import.meta.url)), "../../dist");
@@ -45,7 +43,8 @@ test("the ordinary build carries no fixture market page, path or text", () => {
 
 test("the files under /markets/ are the market pages the registry generates from the committed ledger, and keep the rules", async () => {
 	const publication = await resolvePublication({
-		providers: [existingProvider, homeProvider, marketProvider],
+		// Every provider site.ts discovers, as the build does.
+		providers: await loadProviders(),
 		ledger: parseLedger(ledgerJson),
 		mode: "build",
 	});
@@ -55,11 +54,11 @@ test("the files under /markets/ are the market pages the registry generates from
 		.filter((page) => page.type === "market" || (page.type === "derived" && page.key.startsWith("markets")));
 	const built = FILES.filter((file) => /(?:^|\/)markets\/.*\.html$/.test(file)).sort();
 	assert.deepEqual(built, generated.map((page) => distFile(page.path)).sort());
-	const deployers = Object.fromEntries(catalog.deployers.map((deployer) => [deployer.dex, deployer.fullName]));
-	for (const page of generated.filter((entry) => entry.status !== "notice")) {
+	const markets = marketFacts(siteCatalogInput(false).snapshot.dexes);
+	for (const page of generated) {
 		const document = parseHtml(readFileSync(join(DIST, distFile(page.path)), "utf8"));
 		const name = catalog.byKey.get(page.key)?.entry.name;
-		assert.deepEqual(allRuleProblems(document, { locale: page.locale, deployers, name }), [], page.path);
+		assert.deepEqual(allRuleProblems(document, { locale: page.locale, markets, name }), [], page.path);
 	}
 });
 

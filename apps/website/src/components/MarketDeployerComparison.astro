@@ -3,6 +3,7 @@ import Ltr from "@/components/Ltr.astro";
 import { marketsText } from "@/lib/markets/dictionary";
 import type { ComparisonView } from "@/lib/markets/views";
 import MarketBreadcrumbs from "./MarketBreadcrumbs.astro";
+import MarketTextParts from "./MarketTextParts.astro";
 
 interface Props {
 	view: ComparisonView;
@@ -37,11 +38,11 @@ const text = (key: string) => marketsText(view.locale, key);
 								{row.href ? <a href={row.href} class="underline underline-offset-2 hover:text-fg-muted">{row.deployer}</a> : row.deployer}
 							</th>
 							<td data-stat="markets" class="py-2 pe-4"><Ltr>{row.markets}</Ltr></td>
-							<td data-stat="isolated" class="py-2 pe-4">{row.isolatedOnly}</td>
+							<td data-stat="isolated" class="py-2 pe-4"><MarketTextParts parts={row.isolatedOnly} /></td>
 							<td data-stat="scales" class="py-2 pe-4">
-								{row.feeScales.map((scale) => <span class="block">{scale}</span>)}
+								{row.feeScales.map((scale) => <span class="block"><MarketTextParts parts={scale} /></span>)}
 							</td>
-							<td data-stat="growth" class="py-2">{row.growthMode}</td>
+							<td data-stat="growth" class="py-2"><MarketTextParts parts={row.growthMode} /></td>
 						</tr>
 					))}
 				</tbody>

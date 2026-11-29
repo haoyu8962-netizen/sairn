@@ -33,13 +33,13 @@ const view = notice ? null : marketPageView(context, page.coin as string);
 
 {notice ? (
 	<Base title={notice.title} description={notice.title} path={notice.path} locale={page.locale} pageKey={page.key} noIndex>
-		<Nav locale={page.locale} />
+		<Nav locale={page.locale} pageType="markets" />
 		<MarketMigrationNotice view={notice} />
 		<Footer locale={page.locale} />
 	</Base>
 ) : view && (
 	<Base title={view.title} description={view.description} path={view.path} locale={page.locale} pageKey={page.key} jsonLd={view.jsonLd}>
-		<Nav locale={page.locale} />
+		<Nav locale={page.locale} pageType="markets" />
 		<MarketPage view={view} />
 		<Footer locale={page.locale} />
 	</Base>

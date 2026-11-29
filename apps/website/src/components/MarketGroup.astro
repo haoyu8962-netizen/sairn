@@ -1,6 +1,7 @@
 ---
 import Ltr from "@/components/Ltr.astro";
 import type { MarketGroupView } from "@/lib/markets/views";
+import MarketTextParts from "./MarketTextParts.astro";
 
 interface Props {
 	group: MarketGroupView;
@@ -31,8 +32,15 @@ const { group, marketLabel, deployerLabel, pageLabel, openLabel } = Astro.props;
 						<td class="py-2 pe-4">
 							<span class="text-fg">{row.name}</span>
 							<Ltr class="ms-2 font-mono text-xs text-fg-subtle">{row.coin}</Ltr>
+								{row.notShares && <span data-not-shares class="block text-xs text-fg-subtle">{row.notShares}</span>}
+								{row.notIpo && <span data-not-ipo class="block text-xs text-fg-subtle">{row.notIpo}</span>}
+								{row.unitParts && <span data-unit class="block text-xs text-fg-subtle"><MarketTextParts parts={row.unitParts} /></span>}
+								{row.settlementParts && <span data-settlement class="block text-xs text-fg-subtle"><MarketTextParts parts={row.settlementParts} /></span>}
 						</td>
-						<td class="py-2 pe-4 text-fg-muted">{row.deployer}</td>
+						<td class="py-2 pe-4 text-fg-muted">
+								{row.deployer}
+								{row.notReviewed && <span data-not-reviewed class="block text-xs text-fg-subtle">{row.notReviewed}</span>}
+							</td>
 						<td class="py-2 text-end">
 							<a href={row.href} data-own-page={row.ownPage ? "" : undefined} class="underline underline-offset-2 hover:text-fg-muted">
 								{row.ownPage ? pageLabel : openLabel}

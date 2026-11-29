@@ -3,6 +3,7 @@ import { marketsText } from "@/lib/markets/dictionary";
 import type { DirectoryView } from "@/lib/markets/views";
 import MarketBreadcrumbs from "./MarketBreadcrumbs.astro";
 import MarketGroup from "./MarketGroup.astro";
+import MarketTextParts from "./MarketTextParts.astro";
 
 interface Props {
 	view: DirectoryView;
@@ -22,7 +23,7 @@ const labels = {
 	<MarketBreadcrumbs crumbs={view.breadcrumbs} label={text("breadcrumb.label")} />
 	<section id="overview" aria-labelledby="directory-title" class="mt-6 max-w-3xl">
 		<h1 id="directory-title" class="text-2xl font-medium text-balance md:text-3xl">{view.title}</h1>
-		<p class="mt-4 text-md text-fg-muted">{view.intro}</p>
+		<p class="mt-4 text-md text-fg-muted"><MarketTextParts parts={view.introParts} /></p>
 		<p class="mt-2 text-xs text-fg-subtle">{view.dataAsOf}</p>
 		<p class="mt-2 text-xs text-fg-subtle">{view.risk}</p>
 		{view.comparisonHref && (
@@ -38,7 +39,7 @@ const labels = {
 					<h3 id={`card-${card.slug}-title`} class="text-base font-medium">
 						{card.href ? <a href={card.href} class="underline underline-offset-2 hover:text-fg-muted">{card.label}</a> : card.label}
 					</h3>
-					<p class="mt-1 text-sm text-fg-muted">{card.count}</p>
+					<p class="mt-1 text-sm text-fg-muted"><MarketTextParts parts={card.countParts} /></p>
 					{card.notReviewed && <p data-not-reviewed class="mt-2 text-xs text-fg-subtle">{card.notReviewed}</p>}
 				</section>
 			))}

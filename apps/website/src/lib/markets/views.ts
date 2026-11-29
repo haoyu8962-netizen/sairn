@@ -24,6 +24,7 @@ import type { MarketClass } from "./intents.ts";
 import { FEE_EXAMPLE_NOTIONAL_USD, formatFactor, formatRatePercent, formatUsd } from "./fee-example.ts";
 import { MAIN_DEX } from "./rules.ts";
 import { breadcrumbList, collectionPage, itemList, webPage } from "./structured-data.ts";
+import type { PreIpoMarketTerms, QuoteUnit, Settlement } from "./terms.ts";
 
 export type CommonText = (key: string, params?: Readonly<Record<string, string>>) => string;
 
@@ -40,11 +41,17 @@ export interface Crumb {
 	path: string | null;
 }
 
-export interface FeeRowView {
-	label: string;
-	taker: string;
-	maker: string;
+/** One column of the fee table: an item of the fee (base rate, factors, protocol fee, builder fee, total). */
+export interface FeeColumnView {
+	labelParts: TextPart[];
 	total?: boolean;
+}
+
+/** One row of the fee table: taker or maker, with one cell per column. */
+export interface FeeRowView {
+	side: "taker" | "maker";
+	label: string;
+	cells: string[];
 }
 
 export interface LinkView {
@@ -70,22 +77,29 @@ export interface MarketPageView {
 	overviewParts: TextPart[];
 	notReviewed: string | null;
 	overviewNotShares: string | null;
+	/** R2 for Pre-IPO in the first paragraph's block. */
+	overviewNotIpo: string | null;
 	whatItIs: { referencesParts: TextPart[]; position: string; notShares: string | null; notIpo: string | null };
 	facts: { label: string; value: string; ltr?: boolean; note?: string }[];
+	/** R2 in the fact table's block: the table describes a company's contract. */
+	factsNotShares: string | null;
+	factsNotIpo: string | null;
 	dataAsOf: string;
 	howItWorks: {
-		unit: string | null;
-		settlement: string | null;
+		unit: TextPart[] | null;
+		settlement: TextPart[] | null;
 		sourceUrls: string[];
 		sourceLabel: string | null;
 		closed: string | null;
 	};
 	fees: {
-		title: string;
-		intro: string;
+		titleParts: TextPart[];
+		introParts: TextPart[];
 		hip3Note: string | null;
+		sideLabel: string;
+		columns: FeeColumnView[];
 		rows: FeeRowView[];
-		twap: string;
+		twapParts: TextPart[];
 	} | null;
 	qa: readonly MarketQaItem[];
 	links: LinkView[];
@@ -125,6 +139,49 @@ export function marketTitle(market: CatalogMarket, locale: LocaleCode): string {
 	return marketsText(locale, market.deployer ? "page.titleHip3" : "page.title", marketTitleParams(market));
 }
 
+/** A UTC calendar day: English as the home page writes it, other locales in their own order, Latin digits. */
+export function formatDay(locale: LocaleCode, isoDate: string): string {
+	if (locale === "en") return formatIsoDate(isoDate);
+	return new Intl.DateTimeFormat(getLocale(locale).lang, { dateStyle: "medium", timeZone: "UTC", numberingSystem: "latn" }).format(
+		new Date(`${isoDate.slice(0, 10)}T00:00:00Z`),
+	);
+}
+
+/** A valuation in words, without the currency the sentence names: 1000000000 → "1 billion" in English. */
+function formatValuation(locale: LocaleCode, usd: string): string {
+	return new Intl.NumberFormat(getLocale(locale).lang, { notation: "compact", compactDisplay: "long", numberingSystem: "latn" }).format(
+		Number(usd),
+	);
+}
+
+/** The sentence of a registry unit code (src/lib/markets/terms.ts) in a locale. */
+export function unitParts(locale: LocaleCode, unit: QuoteUnit): TextPart[] {
+	const params: Record<string, string> = {};
+	if (unit.currency !== undefined) params.currency = unit.currency;
+	if (unit.ratio !== undefined) params.ratio = String(unit.ratio);
+	return marketsParts(locale, `unit.${unit.code}`, params);
+}
+
+export function settlementParts(locale: LocaleCode, settlement: Settlement): TextPart[] {
+	return marketsParts(locale, `settlement.${settlement.code}`);
+}
+
+/** A Pre-IPO unit from deployers.ts: the implied-valuation unit, or the per-share quote. */
+export function preIpoUnitParts(locale: LocaleCode, terms: PreIpoMarketTerms): TextPart[] | null {
+	if (terms.valuationPerPriceUsd !== null) {
+		return marketsParts(locale, "terms.preIpoValuation", { valuation: formatValuation(locale, terms.valuationPerPriceUsd) });
+	}
+	return terms.quotedPerShare ? marketsParts(locale, "terms.perShare") : null;
+}
+
+/** A Pre-IPO settlement from deployers.ts, or null when no date is configured (no date is ever written without one). */
+export function preIpoSettlementParts(locale: LocaleCode, terms: PreIpoMarketTerms): TextPart[] | null {
+	if (!terms.scheduledSettlement) return null;
+	return marketsParts(locale, terms.earlySettlementOnNotice ? "terms.preIpoSettlementEarly" : "terms.preIpoSettlement", {
+		date: formatDay(locale, terms.scheduledSettlement),
+	});
+}
+
 function marketName(market: CatalogMarket, locale: LocaleCode): string {
 	return market.entry.localNames?.[locale] ?? market.entry.name;
 }
@@ -154,36 +211,42 @@ export function marketPageView(context: ViewContext, coin: string): MarketPageVi
 		: null;
 	const notShares = blocks.notShares ? marketsText(locale, "whatItIs.notShares") : null;
 	const fee = market.feeExample;
-	const [taker, maker] = fee.rows;
 	const amount = formatUsd(FEE_EXAMPLE_NOTIONAL_USD, 0);
-	const feeRows: FeeRowView[] = [
-		{ label: marketsText(locale, "fees.baseRate"), taker: formatRatePercent(taker.baseRate), maker: formatRatePercent(maker.baseRate) },
+	// One row per side (taker, maker), one column per item of the fee.
+	const items: { labelParts: TextPart[]; cell: (row: (typeof fee.rows)[number]) => string; total?: boolean }[] = [
+		{ labelParts: marketsParts(locale, "fees.baseRate"), cell: (row) => formatRatePercent(row.baseRate) },
 	];
 	if (fee.hip3) {
-		feeRows.push({
-			label: marketsText(locale, fee.growthMode ? "fees.growthModeOn" : "fees.growthModeOff"),
-			taker: formatFactor(taker.growthModeFactor),
-			maker: formatFactor(maker.growthModeFactor),
-		});
-		feeRows.push({
-			label:
-				fee.deployerFeeScale === null
-					? marketsText(locale, "fees.deployerFactorNone")
-					: marketsText(locale, "fees.deployerFactor", { scale: fee.deployerFeeScale }),
-			taker: formatFactor(taker.deployerFactor),
-			maker: formatFactor(maker.deployerFactor),
-		});
+		items.push(
+			{
+				labelParts: marketsParts(locale, fee.growthMode ? "fees.growthModeOn" : "fees.growthModeOff"),
+				cell: (row) => formatFactor(row.growthModeFactor),
+			},
+			{
+				labelParts:
+					fee.deployerFeeScale === null
+						? marketsParts(locale, "fees.deployerFactorNone")
+						: marketsParts(locale, "fees.deployerFactor", { scale: fee.deployerFeeScale }),
+				cell: (row) => formatFactor(row.deployerFactor),
+			},
+		);
 	}
-	feeRows.push(
-		{ label: marketsText(locale, "fees.protocolRate"), taker: formatRatePercent(taker.protocolRate), maker: formatRatePercent(maker.protocolRate) },
-		{ label: marketsText(locale, "fees.protocolFee"), taker: formatUsd(taker.protocolFee), maker: formatUsd(maker.protocolFee) },
+	items.push(
+		{ labelParts: marketsParts(locale, "fees.protocolRate"), cell: (row) => formatRatePercent(row.protocolRate) },
+		{ labelParts: marketsParts(locale, "fees.protocolFee"), cell: (row) => formatUsd(row.protocolFee) },
 		{
-			label: marketsText(locale, "fees.builderFee", { rate: formatRatePercent(taker.builderRate) }),
-			taker: formatUsd(taker.builderFee),
-			maker: formatUsd(maker.builderFee),
+			labelParts: marketsParts(locale, "fees.builderFee", { rate: formatRatePercent(fee.rows[0].builderRate) }),
+			cell: (row) => formatUsd(row.builderFee),
 		},
-		{ label: marketsText(locale, "fees.total"), taker: formatUsd(taker.totalFee), maker: formatUsd(maker.totalFee), total: true },
+		{ labelParts: marketsParts(locale, "fees.total"), cell: (row) => formatUsd(row.totalFee), total: true },
 	);
+	const feeColumns: FeeColumnView[] = items.map((item) => ({ labelParts: item.labelParts, ...(item.total ? { total: true } : {}) }));
+	const feeRows: FeeRowView[] = fee.rows.map((row) => ({
+		side: row.side,
+		label: marketsText(locale, row.side === "taker" ? "fees.taker" : "fees.maker"),
+		cells: items.map((item) => item.cell(row)),
+	}));
+	const companyContract = blocks.notShares;
 
 	const facts: MarketPageView["facts"] = [{ label: marketsText(locale, "facts.contract"), value: coin, ltr: true }];
 	if (deployer) {
@@ -242,6 +305,7 @@ export function marketPageView(context: ViewContext, coin: string): MarketPageVi
 		overviewParts: marketsParts(locale, deployer ? "overview.hip3" : "overview.mainDex", params),
 		notReviewed,
 		overviewNotShares: blocks.notShares ? marketsText(locale, "overview.notShares") : null,
+		overviewNotIpo: blocks.notIpo ? marketsText(locale, "whatItIs.notIpo") : null,
 		whatItIs: {
 			referencesParts: marketsParts(locale, "whatItIs.references", { coin, referent: market.entry.referent }),
 			position: marketsText(locale, "whatItIs.position"),
@@ -249,23 +313,35 @@ export function marketPageView(context: ViewContext, coin: string): MarketPageVi
 			notIpo: blocks.notIpo ? marketsText(locale, "whatItIs.notIpo") : null,
 		},
 		facts,
+		factsNotShares: companyContract ? marketsText(locale, "whatItIs.notShares") : null,
+		factsNotIpo: blocks.notIpo ? marketsText(locale, "whatItIs.notIpo") : null,
 		dataAsOf: formatDataAsOf(locale, catalog.fetchedAt, common),
 		howItWorks: {
-			unit: market.entry.unit ?? null,
-			settlement: market.entry.settlement ?? null,
-			sourceUrls: [...new Set([market.entry.sourceUrl, ...(market.entry.termsSourceUrls ?? [])])].filter((url) =>
-				url.startsWith("https://"),
-			),
+			unit: market.preIpoTerms
+				? preIpoUnitParts(locale, market.preIpoTerms)
+				: market.entry.unit
+					? unitParts(locale, market.entry.unit)
+					: null,
+			settlement: market.preIpoTerms
+				? preIpoSettlementParts(locale, market.preIpoTerms)
+				: market.entry.settlement
+					? settlementParts(locale, market.entry.settlement)
+					: null,
+			sourceUrls: [
+				...new Set([market.entry.sourceUrl, ...(market.entry.termsSourceUrls ?? []), ...(market.preIpoTerms?.sourceUrls ?? [])]),
+			].filter((url) => url.startsWith("https://")),
 			sourceLabel: deployer ? marketsText(locale, "howItWorks.source") : null,
 			closed: blocks.closedPricing ? marketsText(locale, "howItWorks.closed") : null,
 		},
 		fees: blocks.fees
 			? {
-					title: marketsText(locale, "fees.title", { amount }),
-					intro: marketsText(locale, "fees.intro", { amount }),
+					titleParts: marketsParts(locale, "fees.title", { amount }),
+					introParts: marketsParts(locale, "fees.intro", { amount }),
 					hip3Note: fee.hip3 ? marketsText(locale, "fees.hip3") : null,
+					sideLabel: marketsText(locale, "fees.side"),
+					columns: feeColumns,
 					rows: feeRows,
-					twap: marketsText(locale, "fees.twap", { taker: formatUsd(taker.twapTotalFee), maker: formatUsd(maker.twapTotalFee) }),
+					twapParts: marketsParts(locale, "fees.twap", { taker: formatUsd(fee.twap.protocolFee) }),
 				}
 			: null,
 		qa: blocks.qa ? (catalog.qaItems(coin, locale) ?? []) : [],
@@ -285,6 +361,14 @@ export interface MarketRowView {
 	coin: string;
 	name: string;
 	deployer: string | null;
+	/** R1 on the row itself: the deployer's full name sits next to it. */
+	notReviewed: string | null;
+	/** R2 on a stock or Pre-IPO row. */
+	notShares: string | null;
+	notIpo: string | null;
+	/** R3 on a Pre-IPO row: the unit and the scheduled settlement deployers.ts configures. */
+	unitParts: TextPart[] | null;
+	settlementParts: TextPart[] | null;
 	href: string;
 	ownPage: boolean;
 	isolatedOnly: boolean;
@@ -305,11 +389,21 @@ function byVolume(a: ListedMarket, b: ListedMarket): number {
 }
 
 function rowOf(context: ViewContext, market: ListedMarket): MarketRowView {
-	const ownPage = market.key !== null && context.isGenerated(market.key, context.locale);
+	const { locale } = context;
+	const ownPage = market.key !== null && context.isGenerated(market.key, locale);
+	const company = market.marketClass === "stocks" || market.marketClass === "preipo";
+	const terms = market.preIpoTerms;
 	return {
 		coin: market.coin,
 		name: market.name,
 		deployer: market.deployer?.fullName ?? null,
+		notReviewed: market.deployer ? marketsText(locale, "directory.rowNotReviewed", { brand: BRAND_NAME }) : null,
+		notShares: company ? marketsText(locale, "directory.rowNotShares") : null,
+		notIpo: market.marketClass === "preipo" ? marketsText(locale, "directory.rowNotIpo") : null,
+		unitParts: terms ? preIpoUnitParts(locale, terms) : null,
+		settlementParts: terms?.scheduledSettlement
+			? marketsParts(locale, "directory.rowSettlement", { date: formatDay(locale, terms.scheduledSettlement) })
+			: null,
 		href: ownPage
 			? localePath(context.locale, `/${market.key}/`)
 			: terminalTradeUrl(market.coin, `directory_${coinSlot(market.coin)}`, { locale: context.locale, pageType: "markets" }),
@@ -342,7 +436,7 @@ function groupsByDeployer(context: ViewContext, markets: readonly ListedMarket[]
 export interface CategoryCardView {
 	slug: CategorySlug;
 	label: string;
-	count: string;
+	countParts: TextPart[];
 	href: string | null;
 	deployers: string[];
 	notReviewed: string | null;
@@ -361,7 +455,7 @@ export interface DirectoryView {
 	path: string;
 	title: string;
 	description: string;
-	intro: string;
+	introParts: TextPart[];
 	dataAsOf: string;
 	cards: CategoryCardView[];
 	sections: CategorySectionView[];
@@ -390,7 +484,7 @@ export function directoryView(context: ViewContext): DirectoryView {
 		cards.push({
 			slug,
 			label: categoryLabel(locale, slug),
-			count: marketsText(locale, "directory.categoryCount", { count: String(markets.length) }),
+			countParts: marketsParts(locale, "directory.categoryCount", { count: String(markets.length) }),
 			href,
 			deployers,
 			notReviewed: notReviewedFor(locale, deployers),
@@ -414,7 +508,7 @@ export function directoryView(context: ViewContext): DirectoryView {
 		path,
 		title,
 		description,
-		intro: marketsText(locale, "directory.intro", { count: String(catalog.listed.length) }),
+		introParts: marketsParts(locale, "directory.intro", { count: String(catalog.listed.length) }),
 		dataAsOf: formatDataAsOf(locale, catalog.fetchedAt, context.common),
 		cards,
 		sections,
@@ -430,7 +524,7 @@ export interface ListingPageView {
 	path: string;
 	title: string;
 	description: string;
-	intro: string;
+	introParts: TextPart[];
 	notReviewed: string | null;
 	dataAsOf: string;
 	groups: MarketGroupView[];
@@ -460,7 +554,7 @@ export function categoryPageView(context: ViewContext, slug: CategorySlug): List
 		path,
 		title,
 		description: marketsText(locale, "categoryPage.description", { category }),
-		intro: marketsText(locale, "categoryPage.intro", { count: String(markets.length) }),
+		introParts: marketsParts(locale, "categoryPage.intro", { count: String(markets.length) }),
 		notReviewed: notReviewedFor(locale, deployerNames(markets)),
 		dataAsOf: formatDataAsOf(locale, catalog.fetchedAt, context.common),
 		groups: groupsByDeployer(context, markets, slug),
@@ -486,7 +580,7 @@ export function deployerPageView(context: ViewContext, dex: string): ListingPage
 		path,
 		title,
 		description: marketsText(locale, "deployerPage.description", { deployer: stats.fullName }),
-		intro: marketsText(locale, "deployerPage.intro", { deployer: stats.fullName, count: String(stats.markets) }),
+		introParts: marketsParts(locale, "deployerPage.intro", { deployer: stats.fullName, count: String(stats.markets) }),
 		notReviewed: notReviewedFor(locale, [stats.fullName]),
 		dataAsOf: formatDataAsOf(locale, catalog.fetchedAt, context.common),
 		groups: groupsByDeployer(context, markets, "deployer"),
@@ -511,9 +605,9 @@ export interface ComparisonRowView {
 	deployer: string;
 	href: string | null;
 	markets: string;
-	isolatedOnly: string;
-	feeScales: string[];
-	growthMode: string;
+	isolatedOnly: TextPart[];
+	feeScales: TextPart[][];
+	growthMode: TextPart[];
 }
 
 export interface ComparisonView {
@@ -541,7 +635,7 @@ export function comparisonView(context: ViewContext): ComparisonView {
 	const title = marketsText(locale, "comparison.title");
 	const description = marketsText(locale, "comparison.description");
 	const share = (count: number, total: number) =>
-		marketsText(locale, "comparison.share", { count: String(count), total: String(total), percent: sharePercent(count, total) });
+		marketsParts(locale, "comparison.share", { count: String(count), total: String(total), percent: sharePercent(count, total) });
 	const rows = catalog.deployers.map((stats) => ({
 		dex: stats.dex,
 		deployer: stats.fullName,
@@ -549,7 +643,7 @@ export function comparisonView(context: ViewContext): ComparisonView {
 		markets: String(stats.markets),
 		isolatedOnly: share(stats.onlyIsolated, stats.markets),
 		feeScales: stats.feeScales.map((scale) =>
-			marketsText(locale, "comparison.scaleCount", {
+			marketsParts(locale, "comparison.scaleCount", {
 				scale: scale.scale ?? marketsText(locale, "comparison.noScale"),
 				factor: formatFactor(scale.multiplier),
 				count: String(scale.count),
@@ -585,8 +679,12 @@ export function comparisonView(context: ViewContext): ComparisonView {
 export interface NoticeView {
 	locale: LocaleCode;
 	path: string;
+	/** The old contract's coin. */
+	coin: string;
 	title: string;
 	textParts: TextPart[];
+	/** R1: the deployer's full name is in textParts; this is the not-reviewed statement next to it. */
+	notReviewed: string | null;
 	target: { href: string; parts: TextPart[] };
 }
 
@@ -596,15 +694,17 @@ export function noticeView(context: ViewContext, oldKey: string, targetKey: stri
 	const target = catalog.byKey.get(targetKey);
 	if (!old || !target) throw new Error(`notice ${oldKey} → ${targetKey}: both contracts must be registered`);
 	const migration = catalog.migrationOf(old.entry.coin);
+	const deployer = old.deployer;
+	const params = { oldCoin: old.entry.coin, newCoin: target.entry.coin, date: migration ? formatDay(locale, migration.on) : "" };
 	return {
 		locale,
 		path: localePath(locale, `/${old.key}/`),
+		coin: old.entry.coin,
 		title: marketsText(locale, "notice.title"),
-		textParts: marketsParts(locale, "notice.text", {
-			oldCoin: old.entry.coin,
-			newCoin: target.entry.coin,
-			date: migration ? formatIsoDate(migration.on) : "",
-		}),
+		textParts: deployer
+			? marketsParts(locale, "notice.text", { ...params, deployer: deployer.fullName })
+			: marketsParts(locale, "notice.textCore", params),
+		notReviewed: deployer ? marketsText(locale, "deployer.notReviewed", { deployer: deployer.fullName, brand: BRAND_NAME }) : null,
 		target: {
 			href: localePath(locale, `/${target.key}/`),
 			parts: marketsParts(locale, "notice.link", { name: marketName(target, locale), coin: target.entry.coin }),

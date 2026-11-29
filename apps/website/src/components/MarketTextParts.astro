@@ -4,10 +4,11 @@ import type { TextPart } from "@/lib/markets/dictionary";
 
 interface Props {
 	parts: readonly TextPart[];
-	ltr?: readonly string[];
+	/** Parameters rendered as plain text; every other parameter (codes, amounts, rates, counts, dates) is isolated. */
+	plain?: readonly string[];
 }
 
-const { parts, ltr = ["coin", "amount", "oldCoin", "newCoin"] } = Astro.props;
+const { parts, plain = ["name", "deployer", "deployers", "brand", "category", "referent"] } = Astro.props;
 ---
 
-{parts.map((part) => ("text" in part ? part.text : ltr.includes(part.param) ? <Ltr>{part.value}</Ltr> : part.value))}
+{parts.map((part) => ("text" in part ? part.text : plain.includes(part.param) ? part.value : <Ltr>{part.value}</Ltr>))}

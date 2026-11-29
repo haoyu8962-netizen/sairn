@@ -9,7 +9,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { buildMarketCatalog } from "../src/lib/markets/catalog.ts";
-import { siteCatalogInput } from "../src/lib/markets/site-catalog.ts";
+import { pinnedInput } from "./market-test-input.mjs";
 import { marketTitle } from "../src/lib/markets/views.ts";
 import { resolvePublication } from "../src/lib/publication/registry.ts";
 
@@ -57,7 +57,7 @@ async function nextRelease(input, record) {
 }
 
 test("a volume change keeps factsHash, so the next release leaves modifiedAt and lastmod as they were", async () => {
-	const input = siteCatalogInput(false);
+	const input = pinnedInput(false);
 	const record = { ...FIRST, factsHash: buildMarketCatalog(input).factsHash(COIN, "en") };
 	const page = await nextRelease(withListing(input, { dayNtlVlm: "1" }), record);
 	assert.equal(page.status, "live");
@@ -65,10 +65,10 @@ test("a volume change keeps factsHash, so the next release leaves modifiedAt and
 	assert.equal(lastmod(page), FIRST.publishedAt);
 });
 
-test("a fee scale, growth mode or margin change makes the next release move modifiedAt and lastmod", async () => {
-	const input = siteCatalogInput(false);
+test("a fee scale, growth mode, margin or size-decimals change makes the next release move modifiedAt and lastmod", async () => {
+	const input = pinnedInput(false);
 	const record = { ...FIRST, factsHash: buildMarketCatalog(input).factsHash(COIN, "en") };
-	for (const patch of [{ onlyIsolated: true }, { growthMode: true }, { deployerFeeScale: "0.5" }]) {
+	for (const patch of [{ onlyIsolated: true }, { growthMode: true }, { deployerFeeScale: "0.5" }, { szDecimals: 6 }]) {
 		const page = await nextRelease(withListing(input, patch), record);
 		assert.equal(page.status, "live", JSON.stringify(patch));
 		assert.equal(page.publishedAt, FIRST.publishedAt, "the first release date stays");
@@ -78,7 +78,7 @@ test("a fee scale, growth mode or margin change makes the next release move modi
 });
 
 test("a Q&A revision moves only its own locale's lastmod", async () => {
-	const input = siteCatalogInput(false);
+	const input = pinnedInput(false);
 	const catalog = buildMarketCatalog(input);
 	const record = { ...FIRST, factsHash: catalog.factsHash(COIN, "en") };
 	const japaneseQa = {
