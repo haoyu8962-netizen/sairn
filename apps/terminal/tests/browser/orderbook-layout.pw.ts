@@ -196,18 +196,7 @@ const CUT_UNIT_EXCEPTIONS: readonly {
 	widths: readonly number[];
 	platforms?: readonly NodeJS.Platform[];
 	reason: string;
-}[] = [
-	{
-		locale: "ar",
-		panel: "book",
-		column: 2,
-		unit: "USDC",
-		widths: [261.5, 262, 263],
-		platforms: ["linux"],
-		reason:
-			"neither webfont draws Arabic, so إجمالي comes from the system font: macOS Chrome fits (USDC) at every tested width above 261px, while CI's Linux Chromium cut it at all 3 on 2026-11-28 (operator decision 2026-11-29)",
-	},
-];
+}[] = [];
 
 interface HeadingCell {
 	column: number;

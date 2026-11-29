@@ -195,11 +195,10 @@ changes, not evidence that a build has been deployed or accepted on real devices
   only (`Tam.`, `Ukr.`, `Mik.` / `Top.`, `Разм.`, `إجمالي`), and other screens keep the full word. Two
   cases were still cut when measured with the earlier interface font (Inter). Vietnamese `Lượng` in the
   order book size column, with USDC as the unit, was less than 1.7px short at panel widths above 261px
-  and up to 266px; since the terminal moved to IBM Plex Sans it fits on macOS at the widths the browser
-  test samples (261.5, 262 and 263px), and Linux has not been re-measured. Arabic `إجمالي` in the order
-  book total column, with USDC as the unit, was cut on Linux at the default 1421px layout: the
-  interface fonts have no Arabic letters, and the Linux system font draws them wider than macOS does;
-  it has not been re-measured on Linux since the font change either. When you narrow the panel to 261px or less, the
+  and up to 266px. Arabic `إجمالي` in the order book total column, with USDC as the unit, was cut on
+  Linux at the default 1421px layout, because the interface fonts have no Arabic letters and the Linux
+  system font draws them wider than macOS does. Since the terminal moved to IBM Plex Sans, both fit at
+  the widths the browser test samples (261.5, 262 and 263px) on macOS and on Linux. When you narrow the panel to 261px or less, the
   headings drop the unit and keep the whole word, instead of cutting it off. Before, the unit was only
   dropped at 239px or less. Symbols longer than four letters still shorten after the full word.
 - The Circle deposit limits, the referral code volume threshold and the leaderboard exclusion rule

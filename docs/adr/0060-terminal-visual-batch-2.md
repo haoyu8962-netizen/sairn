@@ -49,7 +49,7 @@
 
 ## 后果与边界
 
-- 字体选 A 是三项里风险最高的：Plex 的字宽与 Inter 不同，订单簿列头、账户表格和下单面板的文字宽度都会变。2026-11-29 本机 macOS 的浏览器回归里，变化的结果只有两处，都是原来登记的截断消失了：越南语订单簿数量列的 `(USDC)` 在 261.5–263 px 放得下了，英文持仓表的「Position Value」在 1440 / 1100 px 也不再溢出单元格。两项登记已删掉（`CUT_UNIT_EXCEPTIONS`、`EN_PENDING`），其余语言和视图的读数不变。Linux 的读数还没有：订单簿布局在 CI 的浏览器回归里，下一次 CI 会读到；账户表格套件不在任何 CI 工作流里，需要有人在 Linux 上单独跑 `test:browser:account-tables`。`docs/orderbook-layout.md` 里 2026-11-28 那组列头读数是在 Inter 下量的，现在只作为历史读数。
+- 字体选 A 是三项里风险最高的：Plex 的字宽与 Inter 不同，订单簿列头、账户表格和下单面板的文字宽度都会变。2026-11-29 本机 macOS 的浏览器回归里，变化的结果只有两处，都是原来登记的截断消失了：越南语订单簿数量列的 `(USDC)` 在 261.5–263 px 放得下了，英文持仓表的「Position Value」在 1440 / 1100 px 也不再溢出单元格。两项登记已删掉（`CUT_UNIT_EXCEPTIONS`、`EN_PENDING`），其余语言和视图的读数不变。PR #46 的浏览器 CI（Linux Chromium）随后确认越南语在 Linux 上也放得下，而且原来只在 Linux 上登记的阿拉伯语累计列 `(USDC)` 截断也消失了，这一项登记也已删除；账户表格套件不在任何 CI 工作流里，需要有人在 Linux 上单独跑 `test:browser:account-tables`。`docs/orderbook-layout.md` 里 2026-11-28 那组列头读数是在 Inter 下量的，现在只作为历史读数。
 - 字体流量：首屏少预加载一个 Inter 拉丁子集，冷启动少等一个字体文件；产物里不再有 Inter 字体文件。
 - TradingView 用自定义调色板画出的元素（指标默认色、画线默认色、部分图标）仍然是 `--chart-accent` 的蓝紫色；要改它，需要另外决定业绩图的线色。
 - 深色主题里选中的周期按钮与普通按钮只差一点亮度（`#edeef2` 对 `#ffffffc7`），主要靠已有的 `font-weight: 600`（`[data-ht-active="true"]`）和半透明底来区分。
