@@ -15,7 +15,7 @@ import { parseLedger } from "../../src/lib/publication/ledger.ts";
 import { distFile } from "../../src/lib/publication/paths.ts";
 import { resolvePublication } from "../../src/lib/publication/registry.ts";
 import { allRuleProblems, marketFacts } from "../markets-html-rules.mjs";
-import { loadProviders } from "../publication-providers.mjs";
+import { loadMarketProviders } from "../market-providers.mjs";
 import { parseHtml } from "./html.mjs";
 
 const DIST = resolve(dirname(fileURLToPath(import.meta.url)), "../../dist");
@@ -43,8 +43,8 @@ test("the ordinary build carries no fixture market page, path or text", () => {
 
 test("the files under /markets/ are the market pages the registry generates from the committed ledger, and keep the rules", async () => {
 	const publication = await resolvePublication({
-		// Every provider site.ts discovers, as the build does.
-		providers: await loadProviders(),
+		// Work package D's providers (market-providers.mjs): the pages under /markets/ are theirs alone.
+		providers: loadMarketProviders(),
 		ledger: parseLedger(ledgerJson),
 		mode: "build",
 	});

@@ -39,15 +39,22 @@ const WEBSITE_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 // which run at the same time, write theirs.
 mkdirSync(join(WEBSITE_ROOT, ".astro"), { recursive: true });
 const OUT = mkdtempSync(join(WEBSITE_ROOT, ".astro", "market-pages-"));
-after(() => rmSync(OUT, { recursive: true, force: true }));
+// The release manifests of this build (published.json, objects.json; work package B's release-files integration)
+// go to a temporary directory of their own, outside OUT, never to apps/website/.release/, where the ordinary build
+// and B's dist tests read theirs.
+const RELEASE_DIR = mkdtempSync(join(tmpdir(), "market-pages-release-"));
+after(() => {
+	rmSync(OUT, { recursive: true, force: true });
+	rmSync(RELEASE_DIR, { recursive: true, force: true });
+});
 
 function build(outDir, env) {
 	const script = `const { build } = await import("astro"); await build({ root: ${JSON.stringify(WEBSITE_ROOT)}, outDir: ${JSON.stringify(outDir)}, logLevel: "error" }); process.exit(0);`;
 	const clean = { ...process.env };
-	for (const name of ["WEBSITE_FIXTURES", "WEBSITE_PREFLIGHT", "WEBSITE_PUBLICATION_MODE", "NODE_TEST_CONTEXT"]) delete clean[name];
+	for (const name of ["WEBSITE_FIXTURES", "WEBSITE_PREFLIGHT", "WEBSITE_PUBLICATION_MODE", "WEBSITE_RELEASE_DIR", "NODE_TEST_CONTEXT"]) delete clean[name];
 	const result = spawnSync(process.execPath, ["--input-type=module", "-e", script], {
 		cwd: WEBSITE_ROOT,
-		env: { ...clean, ASTRO_TELEMETRY_DISABLED: "1", ...env },
+		env: { ...clean, ASTRO_TELEMETRY_DISABLED: "1", WEBSITE_RELEASE_DIR: RELEASE_DIR, ...env },
 		encoding: "utf8",
 	});
 	assert.equal(result.status, 0, `${result.stdout}\n${result.stderr}`);
@@ -93,6 +100,15 @@ function withoutMarkedElement(html, attribute, from = 0) {
 }
 
 const ltrTexts = (root) => findAll(root, (element) => element.name === "bdi" && element.attrs.dir === "ltr").map(normalizedText);
+
+test("the fixture build writes its release manifests to a temporary directory, outside its output and .release/", () => {
+	// Merge seam with work package B (its release-files integration reads WEBSITE_RELEASE_DIR): a fixture build that
+	// wrote apps/website/.release/published.json would race B's dist tests, which read the ordinary build's.
+	for (const inside of [OUT, join(WEBSITE_ROOT, ".release"), join(WEBSITE_ROOT, "dist")]) {
+		assert.ok(!`${RELEASE_DIR}/`.startsWith(`${inside}/`), `${RELEASE_DIR} lies in ${inside}`);
+	}
+	assert.ok(existsSync(RELEASE_DIR));
+});
 
 test("every generated market page, notice and market directory page is built, and nothing else under /markets/", () => {
 	assert.ok(OWN.length >= 15);
@@ -273,7 +289,9 @@ function comparisonProblems(document) {
 		const cellOf = (name) => findAll(row, (element) => element.attrs["data-stat"] === name)[0];
 		// The scales cell holds one line per scale; the others one text.
 		const stat = (name) =>
-			name === "scales" ? findAll(cellOf(name), byName("span")).map(normalizedText).join(" | ") : normalizedText(cellOf(name));
+			name === "scales"
+				? findAll(cellOf(name), (element) => element.name === "span" && !hasAttr("data-fee-factor")(element)).map(normalizedText).join(" | ")
+				: normalizedText(cellOf(name));
 		const total = dex.markets.length;
 		const isolated = dex.markets.filter((market) => market.onlyIsolated).length;
 		const growth = dex.markets.filter((market) => market.growthMode).length;
@@ -346,6 +364,21 @@ test("R1 fails without a row's deployer or its statement, a card without its sta
 	assert.match(deployerProblems(parseHtml(notice), { ...options(), migrations: [] }).join("\n"), /has no migration in the configuration/);
 });
 
+test("R1 on category cards counts listed markets only, not the old contract of a migration that left the snapshot", () => {
+	// Review of 2026-11-29, round 3: EntropyIO's stocks all delisted, its Pre-IPO kept, io:SNDK → xyz:SNDK converted:
+	// the stocks card rightly named only the deployers still listed, and the check reported EntropyIO. Here a deployer
+	// still listed with a crypto market only (no card of its own) had a stock converted into the fixture stock.
+	const dexes = [...SNAPSHOT_DEXES, { dex: "zzold", fullName: "Zzold Labs", markets: [{ coin: "zzold:COIN", category: "crypto" }] }];
+	const migrations = [...MIGRATIONS, { from: "zzold:OLDSTOCK", to: FIXTURE_COINS.stock, on: "2026-11-20", sourceUrl: "https://zzold.invalid/x", readOn: "2026-11-20", fromCategory: "stocks" }];
+	const facts = marketFacts(dexes, migrations);
+	assert.deepEqual([facts.get("zzold:OLDSTOCK").listed, facts.get("zzold:OLDSTOCK").deployer], [false, "Zzold Labs"]);
+	const directory = page("/markets/");
+	assert.deepEqual(deployerProblems(directory, { ...options(), markets: facts, migrations }), []);
+	// Listed in stocks, the card must name it.
+	const listed = marketFacts([...SNAPSHOT_DEXES, { ...dexes.at(-1), markets: [{ coin: "zzold:OLDSTOCK", category: "stocks" }] }], migrations);
+	assert.match(deployerProblems(directory, { ...options(), markets: listed, migrations }).join("\n"), /the category card stocks does not name Zzold Labs/);
+});
+
 test("R2 fails when not-shares leaves a block that describes the company's contract, or loses half of its sentence", () => {
 	const path = pathOf(FIXTURE_COINS.stock);
 	const html = read(path);
@@ -397,6 +430,10 @@ test("R4 fails on a 24/7 claim, however marked up, without the closed-market not
 		"<p>Trade round the clock.</p>",
 		"<p>Trading 24x7.</p>",
 		"<p>The market never closes.</p>",
+		// Review of 2026-11-29, round 3: this passed the second version.
+		"<p>Trade all day, every day.</p>",
+		"<p>Trade day and night.</p>",
+		"<p>Open 24 hours, 7 days.</p>",
 	];
 	for (const claim of claims) {
 		assert.match(closedPricingProblems(mutate(path, fees, `${claim}${fees}`), options()).join("\n"), /R4: the block fees/, claim);
@@ -411,6 +448,9 @@ test("R4 fails on a 24/7 claim, however marked up, without the closed-market not
 		"Trade with ×20 leverage.",
 		"Trade with 20× leverage.",
 		'Trade with <bdi dir="ltr">×20</bdi> leverage.',
+		// Review of 2026-11-29, round 3: this passed the second version.
+		"25×. Trade with leverage.",
+		"Up to 25x.",
 	]) {
 		assert.match(leverageProblems(mutate(path, fees, `<p>${claim}</p>${fees}`)).join("\n"), /R5/, claim);
 	}
@@ -421,6 +461,19 @@ test("R4 fails on a 24/7 claim, however marked up, without the closed-market not
 	const cell = html.indexOf('<bdi dir="ltr">', factor);
 	const inCell = html.slice(0, cell) + '<bdi dir="ltr">×20 leverage</bdi>' + html.slice(html.indexOf("</bdi>", cell) + 6);
 	assert.match(leverageProblems(parseHtml(inCell)).join("\n"), /R5: "×20"/);
+	// Review of 2026-11-29, round 3: the multiplier as the whole isolate, with a leverage word beside it in the cell.
+	const besideCell = html.slice(0, cell) + '<bdi dir="ltr">×20</bdi> leverage' + html.slice(html.indexOf("</bdi>", cell) + 6);
+	assert.match(leverageProblems(parseHtml(besideCell)).join("\n"), /R5: "×20"/);
+	// The same beside a multiplier of the deployer comparison.
+	const comparison = read("/markets/deployers/");
+	const scale = comparison.indexOf("<span data-fee-factor>");
+	assert.ok(scale > 0, "the comparison marks each scale's multiplier");
+	const end = comparison.indexOf("</span>", scale) + "</span>".length;
+	const besideScale = `${comparison.slice(0, scale)}<span data-fee-factor><bdi dir="ltr">×20</bdi> leverage</span>${comparison.slice(end)}`;
+	assert.match(leverageProblems(parseHtml(besideScale)).join("\n"), /R5: "×20"/);
+	// The fee factors themselves pass (×0.1 of growth mode, ×2 of a deployer scale).
+	const factors = findAll(page(path), hasAttr("data-fee-factor")).map((element) => normalizedText(element));
+	assert.ok(factors.length > 0 && factors.every((text) => /^×\d+(?:\.\d+)?$/.test(text)), factors.join(", "));
 	assert.match(leverageProblems(mutate(path, "data-fee-factor", "data-fee-unmarked")).join("\n"), /R5: "×/, "an unmarked multiplier cell");
 	assert.deepEqual(leverageProblems(page("/markets/deployers/")), [], "the comparison's multipliers sit in marked cells");
 	assert.match(leverageProblems(mutate(path, "Contract facts", "Contract facts with cross margin")).join("\n"), /R5/);
@@ -445,8 +498,9 @@ test("R6 fails without the risk sentence, outside any group, or with the group m
 
 test("R8: a multiplier written by hand on the deployer comparison fails the recount", () => {
 	const html = read("/markets/deployers/");
-	assert.ok(html.includes('multiplier <bdi dir="ltr">×2</bdi>'));
-	assert.match(comparisonProblems(parseHtml(html.replace('multiplier <bdi dir="ltr">×2</bdi>', 'multiplier <bdi dir="ltr">×9</bdi>'))).join("\n"), /scales: .*×9.*expected .*×2/);
+	const two = 'multiplier <span data-fee-factor><bdi dir="ltr">×2</bdi></span>';
+	assert.ok(html.includes(two));
+	assert.match(comparisonProblems(parseHtml(html.replace(two, two.replace("×2", "×9")))).join("\n"), /scales: .*×9.*expected .*×2/);
 	assert.match(comparisonProblems(parseHtml(html.replace(/(data-stat="isolated"[^>]*>)<bdi dir="ltr">(\d+)<\/bdi>/, "$1$2"))).join("\n"), /is not isolated/);
 });
 

@@ -742,7 +742,7 @@ export function noticeView(context: ViewContext, oldKey: string, targetKey: stri
 	if (!migration) throw new Error(`notice ${oldKey}: ${old.entry.coin} has no migration`);
 	const params = { oldCoin: old.entry.coin, newCoin: target.entry.coin, date: formatDay(locale, migration.on) };
 	// The old contract has usually left the snapshot: its class comes from the category the migration records.
-	const oldClass = old.marketClass ?? marketClassOf(dexOfCoin(old.entry.coin), migration.fromCategory);
+	const oldClass = old.marketClass ?? marketClassOf(dexOfCoin(old.entry.coin), migration.fromCategory ?? null);
 	const contract = (market: CatalogMarket, role: "old" | "new", marketClass: MarketClass | null): NoticeContractView => {
 		const company = marketClass === "stocks" || marketClass === "preipo";
 		return {

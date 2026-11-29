@@ -39,8 +39,8 @@ const text = (key: string) => marketsText(view.locale, key);
 							</th>
 							<td data-stat="markets" class="py-2 pe-4"><Ltr>{row.markets}</Ltr></td>
 							<td data-stat="isolated" class="py-2 pe-4"><MarketTextParts parts={row.isolatedOnly} /></td>
-							<td data-stat="scales" data-fee-factor class="py-2 pe-4">
-								{row.feeScales.map((scale) => <span class="block"><MarketTextParts parts={scale} /></span>)}
+							<td data-stat="scales" class="py-2 pe-4">
+								{row.feeScales.map((scale) => <span class="block"><MarketTextParts parts={scale} factors={["factor"]} /></span>)}
 							</td>
 							<td data-stat="growth" class="py-2"><MarketTextParts parts={row.growthMode} /></td>
 						</tr>

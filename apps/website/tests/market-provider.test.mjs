@@ -6,14 +6,13 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { FIXTURE_COINS } from "../src/lib/markets/fixtures.ts";
-import { provider as existingProvider } from "../src/lib/publication/providers/existing.ts";
-import { provider as homeProvider } from "../src/lib/publication/providers/home.ts";
 import { resolvePublication } from "../src/lib/publication/registry.ts";
 import { expectedMarketFiles, fixtureBuildPublication } from "./market-build-expectations.mjs";
 import { pinnedProviders } from "./market-test-input.mjs";
 
 const NOW = new Date("2026-11-29T00:00:00Z");
-const PROVIDERS = [existingProvider, homeProvider, ...pinnedProviders()];
+// Work package D's providers only (market-providers.mjs says why): the market pages depend on no other provider's.
+const PROVIDERS = pinnedProviders();
 const RECORD = { publishedAt: "2026-11-21T06:00:00Z", factsHash: "ab12", modifiedAt: null };
 const resolve = (mode, { ledger = {}, fixtures = false, providers = PROVIDERS } = {}) =>
 	resolvePublication({ providers, ledger, mode, now: NOW, fixtures });
@@ -127,7 +126,7 @@ test("a contract converted while both stay listed: the new page is live and the 
 	// xyz:CL → xyz:BRENTOIL with both snapshot rows and both English records. Before the fix xyz:CL kept its signature,
 	// so xyz:BRENTOIL was market-ineligible and xyz:CL migration-target-unavailable.
 	const migrations = [{ from: "xyz:CL", to: "xyz:BRENTOIL", on: "2026-11-20", sourceUrl: "https://docs.trade.xyz/x", readOn: "2026-11-20", fromCategory: "commodities" }];
-	const providers = [existingProvider, homeProvider, ...pinnedProviders({ migrations })];
+	const providers = pinnedProviders({ migrations });
 	const ledger = { "markets/xyz-cl": { en: RECORD }, "markets/xyz-brentoil": { en: RECORD } };
 	const build = await resolve("build", { ledger, providers });
 	assert.deepEqual(state(build, "markets/xyz-brentoil", "en"), ["live", null]);
@@ -145,4 +144,19 @@ test("the fixture build's expected files follow the ledger the build reads: a fi
 	assert.deepEqual(await added(true), ["markets/btc/index.html"]);
 	// The ordinary build: the market page, the directory and the crypto category it makes live.
 	assert.deepEqual(await added(false), ["markets/btc/index.html", "markets/category/crypto/index.html", "markets/index.html"]);
+});
+
+test("the market test helpers load work package D's providers only, never every provider site.ts discovers", async () => {
+	// Merge seam (reviews of 2026-11-29): loadProviders() of publication-providers.mjs imports every providers/*.ts, and
+	// work package C's read astro:content, which node cannot load, so both market build tests failed after the merge.
+	const { readdirSync, readFileSync } = await import("node:fs");
+	const { MARKET_PROVIDER_FILES, loadMarketProviders } = await import("./market-providers.mjs");
+	const names = readdirSync(new URL("../src/lib/publication/providers/", import.meta.url));
+	for (const file of MARKET_PROVIDER_FILES) assert.ok(names.includes(file), file);
+	assert.deepEqual(loadMarketProviders().map((provider) => provider.id), ["markets", "markets-fixtures"]);
+	for (const helper of ["market-build-expectations.mjs", "built/markets.test.mjs", "market-pages-build.test.mjs", "market-providers.mjs", "market-test-input.mjs"]) {
+		const source = readFileSync(new URL(helper, import.meta.url), "utf8");
+		assert.doesNotMatch(source, /publication-providers\.mjs|loadProviders\(/, helper);
+		assert.doesNotMatch(source.replace(/providers\/markets(?:-fixtures)?\.ts/g, ""), /providers\/[\w-]+\.ts/, `${helper} imports another provider`);
+	}
 });

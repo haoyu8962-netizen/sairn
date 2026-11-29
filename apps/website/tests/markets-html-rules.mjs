@@ -196,9 +196,14 @@ export function marketFacts(snapshotDexes, migrations = []) {
 }
 
 // A claim of trading at any hour, in English and in the forms the other locales would use (review of 2026-11-29:
-// "24 hours a day, seven days a week" and "round-the-clock" passed the first version).
+// "24 hours a day, seven days a week" and "round-the-clock" passed the first version, "Trade all day, every day" the
+// second). Not exhaustive: after the merge these checks use work package F's rule module.
 const AROUND_THE_CLOCK = new RegExp(
 	[
+		String.raw`\ball\s+day[\s,;-]+(?:and\s+)?every\s+day\b`,
+		String.raw`\bevery\s+(?:hour|day)\s+of\s+(?:the|every)\s+(?:day|week|year)\b`,
+		String.raw`\bday\s+(?:and|or)\s+night\b`,
+		String.raw`\b(?:24|twenty-four)\s+hours?[\s,;-]+(?:7|seven)\s+days\b`,
 		String.raw`\b24\s?[/×x*-]\s?7\b`,
 		String.raw`\b7\s?[/×x*-]\s?24\b`,
 		String.raw`\b(?:24|twenty-four)\s+hours?\s+(?:a|per|each)\s+day\b`,
@@ -214,10 +219,12 @@ const AROUND_THE_CLOCK = new RegExp(
 	].join("|"),
 	"iu",
 );
-// A leverage multiple: 20x, 20×, ×20, x20. Fee multipliers (×1.5 of growth mode, ×2 of a deployer scale) are only
-// allowed as the whole text of an isolate inside a cell marked data-fee-factor (review of 2026-11-29: "×20 leverage"
-// in the fee section passed the first version).
-const LEVERAGE_MULTIPLE = /(?<![\p{L}\p{N}_.×])\d+(?:[.,]\d+)?\s?[x×](?![\p{L}\p{N}_.])/iu;
+// A leverage multiple: 20x, 20×, ×20, x20, also before a full stop ("25×. Trade with leverage.", which passed the
+// second version). Fee multipliers (×0.1 of growth mode, ×2 of a deployer scale) are only allowed where the element
+// marked data-fee-factor holds the multiplier and nothing else: a fee table cell, or one scale's multiplier in the
+// deployer comparison (review of 2026-11-29: "×20 leverage" in the fee section passed the first version, a marked
+// cell reading `<bdi>×20</bdi> leverage` the second).
+const LEVERAGE_MULTIPLE = /(?<![\p{L}\p{N}_.×])\d+(?:[.,]\d+)?\s?[x×](?![\p{L}\p{N}_]|[.,]\d)/iu;
 const LEVERAGE_PREFIX = /(?<![\p{L}\p{N}_.:/-])[x×]\s?\d+(?:[.,]\d+)?(?![\p{L}\p{N}_])/iu;
 const FEE_FACTOR = /^×\d+(?:\.\d+)?$/;
 /** Elements whose text a reader sees apart from the text around them; inline markup (2<b>0</b>x) is not. */
@@ -319,8 +326,10 @@ export function deployerProblems(document, { locale, markets, migrations = [] })
 		// HIP-3 crypto markets have no card of their own (rules.ts categoryCardOf): the crypto card holds the main dex.
 		const deployers = [
 			...new Set(
+				// Only listed markets: the old contract of a migration that has left the snapshot is in `markets` for the
+				// notice's checks (listed: false); the card rightly no longer names a deployer that only it had.
 				[...markets.values()]
-					.filter((market) => market.deployer && market.category === category && category !== "crypto")
+					.filter((market) => market.listed && market.deployer && market.category === category && category !== "crypto")
 					.map((market) => market.deployer),
 			),
 		];
@@ -415,12 +424,13 @@ export function closedPricingProblems(document, { locale }) {
 
 /**
  * The text R5 reads: every element's text apart from its neighbours' (table cells included), without the fee
- * multipliers that are the whole text of an isolate in a [data-fee-factor] cell.
+ * multipliers that are the whole text of an element marked [data-fee-factor]. A marked element with anything else
+ * in it is read like any other.
  */
 function leverageText(node) {
 	if (node.type === "text") return node.value;
 	if (["script", "style", "template"].includes(node.name)) return "";
-	if (node.name === "bdi" && closest(node, hasAttr("data-fee-factor")) && FEE_FACTOR.test(normalizedText(node))) return " ";
+	if (hasAttr("data-fee-factor")(node) && FEE_FACTOR.test(normalizedText(node).trim())) return " ";
 	const text = node.children.map(leverageText).join("");
 	return SEPARATED.has(node.name) ? ` ${text} ` : text;
 }

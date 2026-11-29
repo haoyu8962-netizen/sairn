@@ -30,6 +30,7 @@ import {
 	categoryCardOf,
 	dexOfCoin,
 	findSnapshotMarket,
+	isCategoryCard,
 	MAIN_DEX,
 	type MarketStructureSnapshot,
 	type SnapshotMarket,
@@ -257,9 +258,15 @@ export function findCatalogConfigProblems(input: Pick<CatalogInput, "registry" |
 		if (!isIsoDate(migration.on)) problems.push(`${where}: on ${migration.on} must be YYYY-MM-DD`);
 		if (!isIsoDate(migration.readOn)) problems.push(`${where}: readOn ${migration.readOn} must be YYYY-MM-DD`);
 		if (!/^https:\/\//.test(migration.sourceUrl)) problems.push(`${where}: sourceUrl must be an https URL`);
+		// Left out (records written before the field existed): the snapshot's category, checked in buildMarketCatalog.
+		// Written: one of the snapshot's category codes, as the snapshot writes them, or null. The snapshot writes the
+		// exchange's "stock" as "stocks" (rules.ts normalizePerpCategory), so "stock" is rejected, not normalized: a
+		// value the renderer and the copy checks do not know would give the notice the class of no category (no R2).
 		const category = (migration as { fromCategory?: unknown }).fromCategory;
-		if (category !== null && (typeof category !== "string" || !/^[a-z][a-z0-9-]*$/.test(category))) {
-			problems.push(`${where}: fromCategory must be the old contract's snapshot category or null`);
+		if (category !== undefined && category !== null && !(typeof category === "string" && isCategoryCard(category))) {
+			problems.push(
+				`${where}: fromCategory ${JSON.stringify(category)} is not a category code; write one of ${CATEGORY_CARD_ORDER.join(", ")} as the snapshot writes it, or null`,
+			);
 		}
 	}
 	for (const migration of input.migrations) {
@@ -362,6 +369,16 @@ export function buildMarketCatalog(input: CatalogInput): MarketCatalog {
 		}
 	}
 	if (preIpoProblems.length > 0) throw new Error(`Market registry check failed:\n  - ${preIpoProblems.join("\n  - ")}`);
+
+	// A migration without fromCategory takes the old contract's category from the snapshot; once the old contract has
+	// left it, the category is unknown and the notice could not carry its class's statements.
+	const categoryProblems = input.migrations
+		.filter((migration) => migration.fromCategory === undefined && !findSnapshotMarket(input.snapshot, migration.from))
+		.map(
+			(migration) =>
+				`migration ${migration.from} → ${migration.to}: ${migration.from} has left the snapshot and the migration has no fromCategory; add the old contract's category (one of ${CATEGORY_CARD_ORDER.join(", ")}, or null) to src/config/market-migrations.ts`,
+		);
+	if (categoryProblems.length > 0) throw new Error(`Market registry check failed:\n  - ${categoryProblems.join("\n  - ")}`);
 
 	const migrationTarget = new Map(input.migrations.map((migration) => [migration.from, `markets/${marketSlug(migration.to)}`]));
 	const registeredByCoin = new Map(input.registry.map((entry) => [entry.coin, entry]));

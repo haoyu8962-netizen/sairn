@@ -3,8 +3,11 @@
 // R10 test of copy-contract.test.mjs only looks for dex-prefixed codes, so a main-dex code such as BTC or a count such
 // as "999 markets" passed it. Every market route passes the page type to the header (pageType="markets"), so the
 // header's terminal link carries <locale>_markets once work package B's Nav uses it. Since the review of 2026-11-29
-// the check also reads the code: a number literal other than 0 and 1 ({999}, or `const count = 999` in the
-// frontmatter) and a deployer's full name in a string ({"EntropyIO"}) fail it, which the first version let through.
+// the check also reads the code: a number literal ({999}, or `const count = 999` in the frontmatter) and a deployer's
+// full name in a string ({"EntropyIO"}) fail it, which the first version let through. Since its round 3 every number
+// literal of the code fails it, in any form (9e2, 999_999, 0x3e7, .5, 1n, {1}), and so does a number written in a
+// string of the code ({"999"}), except the structural uses of STRUCTURAL_NUMBERS, each with its reason: the earlier
+// exemption of 0 and 1 everywhere let {1} through, and no exemption at all failed rows.slice(0, 3) and aria-level={2}.
 
 import assert from "node:assert/strict";
 import { readdirSync, readFileSync } from "node:fs";
@@ -44,8 +47,30 @@ const COUNT_WITH_WORD = /(?<![\w\-[.])\d+\s+\p{L}{3,}/u;
 /** Every deployer's full name in the snapshot, as a whole word. */
 const DEPLOYERS = [...new Set(MARKET_STRUCTURE.dexes.flatMap((dex) => (dex.fullName ? [dex.fullName] : [])))];
 const DEPLOYER_WORD = new RegExp(`(?<![\\p{L}\\p{N}_-])(?:${DEPLOYERS.map((name) => name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")).join("|")})(?![\\p{L}\\p{N}_-])`, "u");
-/** Structural numbers a template may use in its code (index > 0, length - 1). */
-const STRUCTURAL_NUMBERS = new Set(["0", "1"]);
+/**
+ * The structural uses of a number a template's code may write, each with the reason it is not a market fact: the
+ * number is a position in, or the length of, a list the view passes, or a heading level. Every other number literal
+ * of the code, and every number written in a string of the code, fails the check. `pattern` matches the code with
+ * comments and string contents blanked (codeWithoutStrings); the group `n` is the number it allows.
+ */
+export const STRUCTURAL_NUMBERS = [
+	{
+		use: "a loop index compared with the first position (a separator before every crumb but the first)",
+		pattern: /\bindex\s*(?:[<>]=?|[!=]==?)\s*(?<n>0)(?![\w$.])/g,
+	},
+	{ use: "the last position of a list the view passes (length - 1)", pattern: /\.length\s*-\s*(?<n>1)(?![\w$.])/g },
+	{ use: "an emptiness test of a list the view passes (length > 0, length === 0)", pattern: /\.length\s*(?:>|[!=]==?)\s*(?<n>0)(?![\w$.])/g },
+	{
+		use: "the bounds of a slice of a list the view passes: how many rows a block shows, not a count it states",
+		pattern: /\.slice\(\s*(?<n>\d+)\s*[,)]/g,
+	},
+	{ use: "the end bound of a slice (second argument)", pattern: /\.slice\(\s*\d+\s*,\s*(?<n>\d+)\s*\)/g },
+	{ use: "a heading level for assistive technology (aria-level, 1 to 6)", pattern: /\baria-level=\{\s*(?<n>[1-6])\s*\}/g },
+	{
+		use: "a subscript of a list or a tuple the view passes (columns[0]), not an array literal",
+		pattern: /(?:[\w$\])]|\?\.)\[\s*(?<n>\d+)\s*\]/g,
+	},
+];
 
 /** The markup after the frontmatter with comments, expressions and tags removed: the literal text a template writes. */
 function literalText(source) {
@@ -111,13 +136,33 @@ function codeWithoutStrings(source) {
 	return out;
 }
 
-function numberLiterals(source) {
-	return [...codeWithoutStrings(source).matchAll(/(?<![\w$.])\d+(?:\.\d+)?(?![\w.])/g)].map((match) => match[0]).filter((number) => !STRUCTURAL_NUMBERS.has(number));
+/** A JavaScript number literal in any form: 999, 9e2, 999_999, 0x3e7, 0b1, 0o7, .5, 1n. */
+const NUMBER_LITERAL = /(?<![\w$.])(?:0[xX][\da-fA-F_]+|0[bB][01_]+|0[oO][0-7_]+|(?:\d[\d_]*(?:\.[\d_]*)?|\.\d[\d_]*)(?:[eE][+-]?\d[\d_]*)?)n?(?![\w$])/g;
+
+/** Positions in the code of the numbers STRUCTURAL_NUMBERS allows. */
+function structuralPositions(code) {
+	const allowed = new Set();
+	for (const { pattern } of STRUCTURAL_NUMBERS) {
+		for (const match of code.matchAll(new RegExp(pattern.source, "gd"))) allowed.add(match.indices.groups.n[0]);
+	}
+	return allowed;
+}
+
+export function numberLiterals(source) {
+	const code = codeWithoutStrings(source);
+	const allowed = structuralPositions(code);
+	return [...code.matchAll(NUMBER_LITERAL)].filter((match) => !allowed.has(match.index)).map((match) => match[0]);
 }
 
 function stringLiterals(source) {
 	return [...source.matchAll(/"(?:[^"\\\n]|\\.)*"|'(?:[^'\\\n]|\\.)*'|`(?:[^`\\]|\\.)*`/g)].map((match) => match[0].slice(1, -1));
 }
+
+/**
+ * A number written in a string as a number ("999", "1,000", "0.5"), not a digit inside a class name or a token
+ * (py-2, md:text-3xl, min-w-[32rem], h1).
+ */
+const NUMBER_IN_STRING = /(?<![\p{L}\p{N}_\-[.:/#])\d[\d_,.]*(?![\p{L}\p{N}_\-\]])/u;
 
 export function templateProblems({ file, text }) {
 	const problems = [];
@@ -130,6 +175,8 @@ export function templateProblems({ file, text }) {
 		if (count) problems.push(`${file}: the string "${value.slice(0, 60)}" writes a count, "${count[0]}"`);
 		const deployer = DEPLOYER_WORD.exec(value);
 		if (deployer) problems.push(`${file}: the string "${value.slice(0, 60)}" names the deployer ${deployer[0]}`);
+		const number = NUMBER_IN_STRING.exec(value);
+		if (number && !count) problems.push(`${file}: the string "${value.slice(0, 60)}" writes the number ${number[0]}`);
 	}
 	for (const number of numberLiterals(text)) problems.push(`${file}: the code writes the number ${number}`);
 	return problems;
@@ -162,6 +209,55 @@ test("the check fails on a main-dex code, a count or a sentence written by hand"
 	assert.ok(DEPLOYERS.includes("EntropyIO") && DEPLOYERS.includes("XYZ"), DEPLOYERS.join(", "));
 	assert.deepEqual(numberLiterals("<p class=\"mt-6 min-w-[32rem]\">{index > 0 && crumbs.length - 1}</p><!-- 999 -->\n// 42"), []);
 	assert.deepEqual(templateProblems(page), []);
+});
+
+test("every number literal of the code fails, in any form and in a string; only the listed structural uses pass", () => {
+	const directory = TEMPLATES.find((template) => template.file.endsWith("components/MarketDirectory.astro"));
+	const page = TEMPLATES.find((template) => template.file.endsWith("components/MarketPage.astro"));
+	const mutate = (template, from, to) => {
+		assert.ok(template.text.includes(from));
+		return templateProblems({ ...template, text: template.text.replace(from, to) }).join("\n");
+	};
+	// Review of 2026-11-29 (round 3): these passed.
+	for (const [expression, number] of [
+		["{9e2}", "9e2"],
+		["{999_999}", "999_999"],
+		["{1}", "1"],
+		["{0}", "0"],
+		["{0x3e7}", "0x3e7"],
+		["{.5}", ".5"],
+		["{999n}", "999n"],
+		["{[999]}", "999"],
+		["{rows.length + 41}", "41"],
+		["{index > 41}", "41"],
+	]) {
+		assert.match(mutate(directory, "</main>", `<p>${expression}</p></main>`), new RegExp(`writes the number ${number.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}(?:\n|$)`), expression);
+	}
+	for (const [expression, number] of [
+		['{"999"}', "999"],
+		["{'1,000'}", "1,000"],
+		["{`0.5`}", "0.5"],
+		['{view.count ?? "42"}', "42"],
+	]) {
+		assert.match(mutate(directory, "</main>", `<p>${expression}</p></main>`), new RegExp(`writes the number ${number.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}`), expression);
+	}
+	// The structural uses pass, each named in STRUCTURAL_NUMBERS with its reason.
+	for (const structural of [
+		"<ul>{view.sections.slice(0, 3).map((section) => <li>{section.title}</li>)}</ul>",
+		'<p role="heading" aria-level={2}>{view.title}</p>',
+		"<p>{view.fees?.columns[0]?.labelParts.length}</p>",
+		"<p>{view.sections.length > 0 && view.title}</p>",
+		"<p>{view.sections.length === 0 && view.title}</p>",
+		"<p>{view.sections.at(view.sections.length - 1)?.title}</p>",
+	]) {
+		assert.equal(mutate(directory, "</main>", `${structural}</main>`), "", structural);
+	}
+	assert.ok(STRUCTURAL_NUMBERS.length > 0 && STRUCTURAL_NUMBERS.every((entry) => entry.use.length > 20 && entry.pattern.source.includes("(?<n>")));
+	// Class names and tokens with digits are not numbers in a string.
+	assert.equal(mutate(page, "</main>", '<p class:list={["py-2 pe-4 md:text-3xl min-w-[32rem]", "h1"]}>{view.title}</p></main>'), "");
+	// Outside the listed uses a structural-looking number still fails: an aria-level of 7, a slice bound written in a string.
+	assert.match(mutate(directory, "</main>", '<p role="heading" aria-level={7}>{view.title}</p></main>'), /writes the number 7/);
+	assert.match(mutate(directory, "</main>", '<p>{view.sections.slice("3").length}</p></main>'), /writes the number 3/);
 });
 
 test("every market route passes pageType=\"markets\" to the header", () => {

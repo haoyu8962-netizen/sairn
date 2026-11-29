@@ -22,6 +22,7 @@ import { marketsDictionary } from "../src/lib/markets/dictionary.ts";
 import { QUOTE_UNIT_CODES, unitKey } from "../src/lib/markets/terms.ts";
 import { directoryView, formatConfiguredAmount, marketPageView, noticeView, unitParts } from "../src/lib/markets/views.ts";
 import { BRAND_NAME } from "../src/config/brand.ts";
+import { getHip3DeployerDocumentationUrl } from "../../terminal/src/config/hip3-deployers.ts";
 import { parseHtml } from "./built/html.mjs";
 import { allRuleProblems, marketFacts, RULE_SENTENCES } from "./markets-html-rules.mjs";
 import { partsText, pinnedCatalog, pinnedInput, pinnedListing } from "./market-test-input.mjs";
@@ -99,7 +100,11 @@ test("every registered name and referent comes from an allowed documentation hos
 				assert.ok(!entry.coin.includes(":"), `${entry.coin}: only main-dex perps use the asset name`);
 				continue;
 			}
-			assert.ok(ALLOWED_SOURCE_HOSTS.includes(new URL(source).host), `${entry.coin}: ${source}`);
+			// The listed hosts, or the host of the deployer's documentation link the terminal gives (a deployer added in
+			// a reviewed commit, or a test's synthetic one: market-config-copy.mjs).
+			const docs = entry.coin.includes(":") ? getHip3DeployerDocumentationUrl(entry.coin.slice(0, entry.coin.indexOf(":"))) : undefined;
+			const allowed = [...ALLOWED_SOURCE_HOSTS, ...(docs ? [new URL(docs).host] : [])];
+			assert.ok(allowed.includes(new URL(source).host), `${entry.coin}: ${source}`);
 		}
 		assert.match(entry.readOn, /^\d{4}-\d{2}-\d{2}$/);
 		assert.ok(entry.name.trim() && entry.referent.trim(), entry.coin);
@@ -164,7 +169,7 @@ test("Pre-IPO units and settlement have one source: a change in deployers.ts rea
 	assert.equal(partsText(oura.unitParts), "Quoted per share of the company");
 	assert.equal(oura.settlementParts, null);
 	// A Pre-IPO registry entry with a unit or a settlement of its own fails the build.
-	const withText = MARKET_REGISTRY.map((entry) => (entry.coin === "io:OAI" ? { ...entry, settlement: { code: "index-pnl-cash-usdc" } } : entry));
+	const withText = pinnedInput(false).registry.map((entry) => (entry.coin === "io:OAI" ? { ...entry, settlement: { code: "index-pnl-cash-usdc" } } : entry));
 	assert.throws(() => pinnedCatalog(false, { registry: withText }), /io:OAI: a Pre-IPO contract takes its unit and settlement from src\/config\/deployers.ts/);
 });
 
@@ -435,7 +440,8 @@ test("a Pre-IPO contract adds not-an-IPO-allocation, cash settlement and the uni
 test("the provider reports every registered contract in every locale, with coin, intents and batchOpen", () => {
 	const catalog = pinnedCatalog(false);
 	const pages = catalog.pages(NOW, () => "t");
-	assert.equal(pages.length, MARKET_REGISTRY.length * LOCALE_CODES.length);
+	assert.equal(pages.length, pinnedInput(false).registry.length * LOCALE_CODES.length);
+	assert.deepEqual(pinnedInput(false).registry.map((entry) => entry.coin), MARKET_REGISTRY.filter((entry) => entry.batch <= 2).map((entry) => entry.coin));
 	for (const page of pages) {
 		assert.equal(typeof page.batchOpen, "boolean");
 		assert.ok(Array.isArray(page.intents));
@@ -522,10 +528,36 @@ test("a migration notice carries the statements of both contracts, across deploy
 	assert.deepEqual([gone.notReviewed !== null, gone.notShares, gone.notIpo], [true, "Not a share; gives no ownership.", null]);
 	const asIndex = noticeView(viewContext(buildMarketCatalog({ ...input, snapshot, migrations: [{ ...migration, fromCategory: "indices" }] })), "markets/xyz-tsm", "markets/io-oai").contracts[1];
 	assert.deepEqual([asIndex.notShares, asIndex.notIpo], [null, null]);
-	// A migration without the old contract's category fails the registry check.
-	const { fromCategory, ...without } = migration;
-	assert.equal(fromCategory, "stocks");
-	assert.match(findCatalogConfigProblems({ registry: MARKET_REGISTRY, batches: MARKET_BATCHES, migrations: [without] }).join("\n"), /fromCategory must be/);
+});
+
+test("fromCategory may be left out while the old contract is listed, and only takes the snapshot's category codes", () => {
+	// Review of 2026-11-29 (round 3): a record in the shape written before fromCategory existed (xyz:CL → xyz:BRENTOIL,
+	// CL still listed) failed the build; "stock" passed the check and the notice lost R2.
+	const config = (migrations) => findCatalogConfigProblems({ registry: MARKET_REGISTRY, batches: MARKET_BATCHES, migrations });
+	const base = { on: "2026-11-20", sourceUrl: "https://docs.trade.xyz/x", readOn: "2026-11-20" };
+	const legacy = { from: "xyz:CL", to: "xyz:BRENTOIL", ...base };
+	assert.deepEqual(config([legacy]), []);
+	const listed = pinnedCatalog(false, { migrations: [legacy] });
+	assert.equal(listed.migrationOf("xyz:CL"), legacy);
+	assert.equal(listed.byCoin.get("xyz:CL").migratedTo, "markets/xyz-brentoil");
+	// Left out with the old contract still listed: the notice takes the snapshot's class (stocks: not shares).
+	const tsm = { from: "xyz:TSM", to: "io:OAI", ...base };
+	const old = noticeView(viewContext(pinnedCatalog(false, { migrations: [tsm] })), "markets/xyz-tsm", "markets/io-oai").contracts[1];
+	assert.deepEqual([old.coin, old.notShares, old.notIpo], ["xyz:TSM", "Not a share; gives no ownership.", null]);
+	// Left out once the old contract has left the snapshot: the build fails and says what to add.
+	const input = pinnedInput(false, { migrations: [tsm] });
+	const snapshot = { ...input.snapshot, dexes: input.snapshot.dexes.map((dex) => ({ ...dex, markets: dex.markets.filter((market) => market.coin !== "xyz:TSM") })) };
+	assert.throws(() => buildMarketCatalog({ ...input, snapshot }), /migration xyz:TSM → io:OAI: xyz:TSM has left the snapshot and the migration has no fromCategory; add the old contract's category/);
+	assert.doesNotThrow(() => buildMarketCatalog({ ...input, snapshot, migrations: [{ ...tsm, fromCategory: "stocks" }] }));
+	assert.doesNotThrow(() => buildMarketCatalog({ ...input, snapshot, migrations: [{ ...tsm, fromCategory: null }] }));
+	// Written: only a category code as the snapshot writes it, compared as it is.
+	for (const category of ["stocks", "preipo", "indices", "commodities", "fx", "crypto", "rates", null]) {
+		assert.deepEqual(config([{ ...tsm, fromCategory: category }]), [], String(category));
+	}
+	for (const category of ["stock", "Stocks", " stocks", "pre-ipo", "equity", "", 1, false]) {
+		assert.match(config([{ ...tsm, fromCategory: category }]).join("\n"), /fromCategory .* is not a category code; write one of crypto, stocks, indices, commodities, fx, preipo, rates/, String(category));
+		assert.throws(() => buildMarketCatalog({ ...input, snapshot, migrations: [{ ...tsm, fromCategory: category }] }), /is not a category code/);
+	}
 });
 
 test("the rule checks hold the declaration sentences of all ten locales, equal to today's dictionaries; a locale without them is a problem, not a throw", () => {

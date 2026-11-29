@@ -72,12 +72,15 @@ export function pinnedListing(coin, fixtures = false) {
 	return null;
 }
 
-/** The site's catalog input with the tests' batches, no migration but the fixtures', and the pinned snapshot rows. */
+/** The site's catalog input with the tests' batches and their contracts, no migration but the fixtures', and the pinned snapshot rows. */
 export function pinnedInput(fixtures = false, change = {}) {
 	const input = siteCatalogInput(fixtures);
 	return {
 		...input,
 		snapshot: pinnedSnapshot(input.snapshot),
+		// The contracts of batches 1 and 2 (and of the fixture batches): the states these tests describe. A batch a
+		// reviewed commit adds (batch 3, or a test's synthetic one: market-config-copy.mjs) is not theirs.
+		registry: input.registry.filter((entry) => [...TEST_BATCHES, ...(fixtures ? FIXTURE_BATCHES : [])].some((batch) => batch.batch === entry.batch)),
 		batches: fixtures ? [...TEST_BATCHES, ...FIXTURE_BATCHES] : TEST_BATCHES,
 		migrations: fixtures ? FIXTURE_MIGRATIONS : [],
 		...change,
