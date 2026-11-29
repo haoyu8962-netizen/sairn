@@ -3,6 +3,7 @@ import { ORDER_RECONCILIATION_CONFIRMATION_WINDOW_MS } from "@/domain/trade/orde
 const ORDER_ASSET_LOCK_PREFIX = "sairn-order-asset-v1";
 const ORDER_ASSET_RESERVATION_PREFIX = "sairn-order-asset-reservations-v1";
 const ORDER_ASSET_RESERVATION_VERSION = 1;
+const NEWER_RESERVATION_RECORD = "newer";
 const activeLeases = new WeakSet<object>();
 
 export interface OrderAssetLockIdentity {
@@ -234,6 +235,7 @@ function readReservationsForKey(key: string, now: number): OrderAssetReservation
 	const serialized = window.localStorage.getItem(key);
 	if (!serialized) return [];
 	const parsed = parseReservations(serialized);
+	if (parsed === NEWER_RESERVATION_RECORD) return null;
 	if (!parsed) {
 		window.localStorage.removeItem(key);
 		return null;
@@ -244,9 +246,25 @@ function readReservationsForKey(key: string, now: number): OrderAssetReservation
 	return active;
 }
 
-function parseReservations(serialized: string): PersistedOrderAssetReservations | null {
-	const value: unknown = JSON.parse(serialized);
+/**
+ * Null for a record this version cannot read, which the caller removes; a record written by a newer
+ * version is kept for that version and reported separately, so this version fails closed without
+ * clearing or overwriting it.
+ */
+function parseReservations(
+	serialized: string,
+): PersistedOrderAssetReservations | typeof NEWER_RESERVATION_RECORD | null {
+	let value: unknown;
+	try {
+		value = JSON.parse(serialized);
+	} catch {
+		return null;
+	}
 	if (!value || typeof value !== "object") return null;
+	const version: unknown = (value as { version?: unknown }).version;
+	if (typeof version === "number" && Number.isSafeInteger(version) && version > ORDER_ASSET_RESERVATION_VERSION) {
+		return NEWER_RESERVATION_RECORD;
+	}
 	const record = value as Partial<PersistedOrderAssetReservations>;
 	if (record.version !== ORDER_ASSET_RESERVATION_VERSION || !Array.isArray(record.reservations)) return null;
 	if (!record.reservations.every(isOrderAssetReservation)) return null;

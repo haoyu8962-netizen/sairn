@@ -868,6 +868,16 @@ transport. Adding account subscriptions must not disturb market subscriptions.
   the clock is set back, their confirmation windows and reservations extend
   until a WebSocket result arrives or the wall clock catches up; they never
   confirm early ([ADR 0022](adr/0022-subscription-staleness-monotonic-clock.md)).
+- An order-asset reservation record (`sairn-order-asset-reservations-v1:*`,
+  `lib/trade/order-asset-lock.ts`) that is not JSON or does not match this
+  version's schema fails that check closed (`coordination-unavailable`) and is
+  removed, so the next check recovers without clearing site data. A record whose
+  `version` is higher than this build's is kept as written: this build fails
+  closed on that asset and neither clears nor overwrites it, and it does not
+  apply that record's expiry, so the asset stays unavailable in this build until
+  a build that understands the record removes it or the site data is cleared.
+  No build writes such a record today; one that changes the format must rename
+  the key or migrate (2026-11-29 deep audit, item P2-06).
 - Recovery starts when the page returns to the foreground or the network
   returns, not on the next timer ([ADR 0050](adr/0050-websocket-recovery-on-resume.md)).
   A phone suspends a hidden page, so timers stop and a connection can be closed,

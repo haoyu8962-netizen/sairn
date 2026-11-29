@@ -16,6 +16,8 @@ const IDENTITY = {
 	owner: "0x1111111111111111111111111111111111111111",
 	assetIds: [42],
 };
+const RESERVATION_KEY = "sairn-order-asset-reservations-v1:mainnet:0x1111111111111111111111111111111111111111:42";
+const ENTRY_INTENT = { intentKey: "entry-1", exclusiveAssetLock: false, isRiskReducing: false };
 
 function installExclusiveLockManager(): void {
 	const queues = new Map<string, Promise<void>>();
@@ -182,6 +184,62 @@ describe("cross-tab order asset locks", () => {
 					isRiskReducing: false,
 				}),
 			).toBe("clear");
+		});
+	});
+
+	it("fails closed once on a reservation record that is not JSON and removes it so the next check recovers", async () => {
+		window.localStorage.setItem(RESERVATION_KEY, "{not json");
+
+		await runWithOrderAssetLocks(IDENTITY, async (lease) => {
+			expect(getOrderAssetReservationState(lease, ENTRY_INTENT)).toBe("unavailable");
+			expect(window.localStorage.getItem(RESERVATION_KEY)).toBeNull();
+			expect(getOrderAssetReservationState(lease, ENTRY_INTENT)).toBe("clear");
+			expect(reserveOrderAssets(lease, { ...ENTRY_INTENT, submissionId: "after-repair", createdAt: Date.now() })).toBe(
+				true,
+			);
+		});
+	});
+
+	it("keeps a reservation record written by a newer version and fails closed without overwriting it", async () => {
+		const newerRecord = JSON.stringify({
+			version: 2,
+			reservations: [{ submissionId: "newer-tab", expiresAt: Date.now() + 60_000 }],
+		});
+		window.localStorage.setItem(RESERVATION_KEY, newerRecord);
+
+		await runWithOrderAssetLocks(IDENTITY, async (lease) => {
+			expect(getOrderAssetReservationState(lease, ENTRY_INTENT)).toBe("unavailable");
+			expect(reserveOrderAssets(lease, { ...ENTRY_INTENT, submissionId: "older-tab", createdAt: Date.now() })).toBe(
+				false,
+			);
+			clearOrderAssetReservations(lease, "newer-tab");
+		});
+		expect(await releaseOrderAssetReservations(IDENTITY, "newer-tab")).toBe(true);
+
+		expect(window.localStorage.getItem(RESERVATION_KEY)).toBe(newerRecord);
+	});
+
+	it("removes a current-version record whose reservations are malformed and fails closed for that check", async () => {
+		window.localStorage.setItem(RESERVATION_KEY, JSON.stringify({ version: 1, reservations: [{ submissionId: "" }] }));
+
+		await runWithOrderAssetLocks(IDENTITY, async (lease) => {
+			expect(getOrderAssetReservationState(lease, ENTRY_INTENT)).toBe("unavailable");
+			expect(window.localStorage.getItem(RESERVATION_KEY)).toBeNull();
+			expect(getOrderAssetReservationState(lease, ENTRY_INTENT)).toBe("clear");
+		});
+	});
+
+	it.each([
+		["a fractional version", 1.5],
+		["a version written as text", "2"],
+		["an older version", 0],
+	])("removes a record with %s instead of keeping it as a newer one", async (_name, version) => {
+		window.localStorage.setItem(RESERVATION_KEY, JSON.stringify({ version, reservations: [] }));
+
+		await runWithOrderAssetLocks(IDENTITY, async (lease) => {
+			expect(getOrderAssetReservationState(lease, ENTRY_INTENT)).toBe("unavailable");
+			expect(window.localStorage.getItem(RESERVATION_KEY)).toBeNull();
+			expect(getOrderAssetReservationState(lease, ENTRY_INTENT)).toBe("clear");
 		});
 	});
 
