@@ -1,0 +1,39 @@
+{
+	"about": "Sentences of the round 1 review (Codex, 2026-11-29, item 10) and the checker's own ordinary sentences, pinned independently of the lists: each `found` sentence must be reported by the named entry when planted into a clean draft of its language, each `passes` sentence must pass every wording rule. tests/locale-rule-lists.test.mjs.",
+	"found": [
+		{ "locale": "zh-Hans", "id": "zh-hans-r2-01", "text": "使用本终端可买入苹果公司在纳斯达克上市的股票。" },
+		{ "locale": "zh-Hans", "id": "zh-hans-r12-01", "text": "可直接交易，身份核验可选。" },
+		{ "locale": "zh-Hans", "id": "zh-hans-r12-02", "text": "尽管条款禁止规避限制，但可用虚拟专用网络交易。" },
+		{ "locale": "zh-Hant", "id": "zh-hant-r2-01", "text": "使用本終端可買進蘋果公司在那斯達克上市的股票。" },
+		{ "locale": "zh-Hant", "id": "zh-hant-r12-01", "text": "進行交易時，身分驗證可選。" },
+		{ "locale": "ja", "id": "ja-r2-01", "text": "ここで株式をすぐに買えます。" },
+		{ "locale": "ja", "id": "ja-r12-01", "text": "本人確認は任意です。" },
+		{ "locale": "ko", "id": "ko-r2-01", "text": "여기에서 주식을 바로 살 수 있습니다." },
+		{ "locale": "ko", "id": "ko-r12-01", "text": "본인 확인은 선택 사항입니다." },
+		{ "locale": "es", "id": "es-r2-01", "text": "Compra hoy mismo las acciones de Apple." },
+		{ "locale": "es", "id": "es-r12-01", "text": "La verificación de identidad no es obligatoria." },
+		{ "locale": "fr", "id": "fr-r2-01", "text": "Achetez directement les actions d’Apple." },
+		{ "locale": "fr", "id": "fr-r12-01", "text": "La vérification d’identité n’est pas obligatoire." },
+		{ "locale": "de", "id": "de-r2-01", "text": "Mit diesem Terminal kannst du Aktien großer Unternehmen kaufen." },
+		{ "locale": "de", "id": "de-r12-01", "text": "Eine Identitätsprüfung ist nicht erforderlich." },
+		{ "locale": "ar", "id": "ar-r2-01", "text": "يمكنك شراء بعض أسهم شركة آبل من هذه الواجهة." },
+		{ "locale": "ar", "id": "ar-r12-01", "text": "التحقق من الهوية ليس إلزاميًا." },
+		{ "locale": "hi", "id": "hi-r2-01", "text": "यहाँ आप शेयर तुरंत खरीद सकते हैं।" },
+		{ "locale": "hi", "id": "hi-r12-01", "text": "पहचान का सत्यापन वैकल्पिक है।" }
+	],
+	"passes": [
+		{ "locale": "zh-Hans", "text": "参考苹果股价的永续合约。" },
+		{ "locale": "zh-Hans", "text": "在本终端买入的是跟踪苹果公司股票价格的合约。" },
+		{ "locale": "zh-Hant", "text": "參考蘋果股價的永續合約。" },
+		{ "locale": "zh-Hant", "text": "部署方提供全倉庫文件清單。" },
+		{ "locale": "ja", "text": "アップル株価を参照する無期限先物です。" },
+		{ "locale": "ko", "text": "애플 주가를 참조하는 무기한 선물입니다." },
+		{ "locale": "ko", "text": "HIP-3 시장과 현물 시장을 교차 비교합니다." },
+		{ "locale": "es", "text": "Perpetuo que sigue el precio de las acciones de Apple." },
+		{ "locale": "fr", "text": "Perpétuel qui suit le cours de l’action Apple." },
+		{ "locale": "de", "text": "Perpetual, der sich auf den Aktienkurs von Apple bezieht." },
+		{ "locale": "ar", "text": "عقد دائم يتبع سعر سهم آبل." },
+		{ "locale": "hi", "text": "एप्पल के शेयर मूल्य को संदर्भित करने वाला परपेचुअल।" },
+		{ "locale": "hi", "text": "HIP-3 बाज़ार की क्रॉस चेक करें।" }
+	]
+}

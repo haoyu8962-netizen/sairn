@@ -19,14 +19,15 @@ function fail(message) {
 	process.exit(2);
 }
 
+// Every option is read as a list so that a repeated one is refused instead of silently keeping the last value.
 let parsed;
 try {
 	parsed = parseArgs({
 		options: {
-			type: { type: "string" },
-			against: { type: "string" },
-			facts: { type: "string" },
-			snapshot: { type: "string" },
+			type: { type: "string", multiple: true },
+			against: { type: "string", multiple: true },
+			facts: { type: "string", multiple: true },
+			snapshot: { type: "string", multiple: true },
 		},
 		allowPositionals: true,
 		strict: true,
@@ -35,9 +36,16 @@ try {
 	fail(error.message);
 }
 
-const { values, positionals } = parsed;
+const { positionals } = parsed;
+const values = {};
+for (const [name, given] of Object.entries(parsed.values)) {
+	if (given.length > 1) fail(`--${name} is given ${given.length} times; give it once`);
+	if (given[0] === "") fail(`--${name} needs a value`);
+	values[name] = given[0];
+}
 if (!values.type) fail("--type is required");
 if (positionals.length === 0) fail("give at least one file");
+if (positionals.some((file) => file === "")) fail("a file path is empty");
 
 try {
 	const result = checkFiles({

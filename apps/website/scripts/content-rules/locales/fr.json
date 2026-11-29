@@ -148,18 +148,21 @@
     {
       "id": "fr-r2-01",
       "rule": "R2",
-      "pattern": "(?<![\\p{L}\\p{M}])(?:(?:achet(?:er|ez|ons|ant)|ach[èe]t(?:e|es|ent|erez|eras?|erons))\\s+(?:(?:des|les|vos|une|\\p{Nd}+)\\s+)?actions?|achats?\\s+d['’]actions?)(?![\\p{L}\\p{M}])",
+      "pattern": "(?<![\\p{L}\\p{M}])(?:(?:achet(?:er|ez|ons|ant)|ach[èe]t(?:e|es|ent|erez|eras?|erons))\\s+(?:(?!(?:un|une|le|la|pas|contrats?|perp[ée]tuels?|d[ée]riv[ée]s?|qui|sur)(?![\\p{L}\\p{M}]))[\\p{L}\\p{M}\\p{Nd}]+\\s+){0,2}?(?:(?:des|les|vos|une|\\p{Nd}+)\\s+)?actions?|achats?\\s+d['’]actions?)(?![\\p{L}\\p{M}])",
       "flags": "iu",
       "positive": [
         "Achetez des actions Nvidia.",
-        "L’achat d’actions est ouvert à tous."
+        "L’achat d’actions est ouvert à tous.",
+        "Achetez directement les actions d’Apple."
       ],
       "negative": [
         "Négociez des contrats qui suivent le cours de l’action Nvidia.",
         "Achetez un perpétuel qui suit le cours de l’action Nvidia.",
-        "Avec un perpétuel, vous n’achetez pas d’actions."
+        "Avec un perpétuel, vous n’achetez pas d’actions.",
+        "Perpétuel qui suit le cours de l’action Apple",
+        "Achetez un perpétuel sur l’action Apple."
       ],
-      "why": "对应 buy … stock。交易公司参考合约不会买入股票。 Claude 核对：补上名词形 achat d’actions、将来时和数量词。法语否定「n’achetez pas d’actions」因为中间隔着 pas d’ 本来就不命中。"
+      "why": "对应 buy … stock。交易公司参考合约不会买入股票。 Claude 核对：补上名词形 achat d’actions、将来时和数量词。法语否定「n’achetez pas d’actions」因为中间隔着 pas d’ 本来就不命中。 第 1 轮返工（2026-11-29）：entre le verbe et l’article, jusqu’à deux mots (exemple de la revue « Achetez directement les actions »), sauf un, une, le, la, pas, contrat, perpétuel, dérivé, qui, sur."
     },
     {
       "id": "fr-r2-02",
@@ -328,31 +331,34 @@
     {
       "id": "fr-r12-01",
       "rule": "R12",
-      "pattern": "(?<![\\p{L}\\p{M}])(?:sans\\s+(?:contr[oô]le d['’]identit[ée]|v[ée]rification d['’]identit[ée]|KYC)|KYC\\s+(?:facultatif|non requis))(?![\\p{L}\\p{M}])",
+      "pattern": "(?<![\\p{L}\\p{M}])(?:sans\\s+(?:contr[oô]le d['’]identit[ée]|v[ée]rification d['’]identit[ée]|KYC)|KYC\\s+(?:facultatif|non requis))(?![\\p{L}\\p{M}])|(?<![\\p{L}\\p{M}])(?:KYC|v[ée]rification\\s+d['’]identit[ée]|contr[oô]le\\s+d['’]identit[ée])\\s+(?:n['’]est\\s+pas\\s+(?:obligatoire|n[ée]cessaire|requise?|exig[ée]e?)|(?:est\\s+)?facultati(?:f|ve)|(?:est\\s+)?optionnel(?:le)?)(?![\\p{L}\\p{M}])",
       "flags": "iu",
       "positive": [
-        "Tradez sans vérification d’identité."
+        "Tradez sans vérification d’identité.",
+        "La vérification d’identité n’est pas obligatoire."
       ],
       "negative": [
         "Les dépôts par carte nécessitent une vérification d’identité.",
-        "Les dépôts par carte passent par le KYC d’un tiers."
+        "Les dépôts par carte passent par le KYC d’un tiers.",
+        "La vérification d’identité est obligatoire pour les dépôts par carte."
       ],
-      "why": "对应 no KYC。刷卡入金需要第三方 KYC。"
+      "why": "对应 no KYC。刷卡入金需要第三方 KYC。 第 1 轮返工（2026-11-29）：ajoute « n’est pas obligatoire / nécessaire / requise » et « facultative » (exemple de la revue)."
     },
     {
       "id": "fr-r12-02",
       "rule": "R12",
-      "pattern": "(?<![\\p{L}\\p{M}])VPNs?(?![\\p{L}\\p{M}])|(?<!(?:interdi|ne\\s+(?:devez|doit|doivent|pouvez|peut)\\s+pas|n['’]utilisez\\s+pas|ne\\s+pas\\s+utiliser|pas\\s+autoris|enfrei|contrevien)(?:[^.!?;\\n]|\\.(?=\\d))*)(?!(?:[^.!?;\\n]|\\.(?=\\d))*(?:interdi|ne\\s+(?:devez|doit|doivent|pouvez|peut)\\s+pas|n['’]utilisez\\s+pas|ne\\s+pas\\s+utiliser|pas\\s+autoris|enfrei|contrevien))(?<![\\p{L}\\p{M}])r[ée]seaux?\\s+priv[ée]s?\\s+virtuels?(?![\\p{L}\\p{M}])",
+      "pattern": "(?<![\\p{L}\\p{M}])VPNs?(?![\\p{L}\\p{M}])|(?<![\\p{L}\\p{M}])r[ée]seaux?\\s+priv[ée]s?\\s+virtuels?(?![\\p{L}\\p{M}])",
       "flags": "iu",
       "positive": [
         "Connectez-vous via un VPN.",
-        "Passez par un réseau privé virtuel pour changer de région."
+        "Passez par un réseau privé virtuel pour changer de région.",
+        "Selon la section 2.3 des conditions, vous ne devez pas utiliser de réseau privé virtuel pour masquer votre localisation."
       ],
       "negative": [
         "Les conditions précisent les restrictions géographiques.",
-        "Selon la section 2.3 des conditions, vous ne devez pas utiliser de réseau privé virtuel, de proxy ni d’autre moyen pour masquer votre localisation."
+        "Selon la section 2.3 des conditions, vous ne devez pas masquer votre localisation ni votre identité pour contourner les restrictions."
       ],
-      "why": "对应 VPN。条款 §2.3 禁止规避地区限制，FAQ 可以引用该条款。 Claude 核对：缩写 VPN 照英文规则一律拦；全称和「代理绕过」在带禁止词的句子里不算，因为 R12 原文允许 FAQ 引条款 §2.3 的禁止规避（条款原文写的是全称 virtual private network，英文规则本来也只拦缩写）。拿不准：句子里只要有禁止词就放行，「不得…」后面接卖点的写法会漏，母语验收时看。"
+      "why": "对应 VPN。条款 §2.3 禁止规避地区限制，FAQ 可以引用该条款。 Claude 核对：缩写 VPN 照英文规则一律拦；全称和「代理绕过」在带禁止词的句子里不算，因为 R12 原文允许 FAQ 引条款 §2.3 的禁止规避（条款原文写的是全称 virtual private network，英文规则本来也只拦缩写）。 第 1 轮返工（2026-11-29）：负责人决定删掉「同句有禁止词就放行全称」的例外，全称、代理绕过和缩写一样到处都拦；引条款 §2.3 时只写「不得隐藏所在地来规避限制」，不点名工具（官网首页 FAQ 只有英文，引条款用英文）。"
     },
     {
       "id": "fr-r12-03",

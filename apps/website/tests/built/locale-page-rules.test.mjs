@@ -5,13 +5,13 @@
 
 import assert from "node:assert/strict";
 import { existsSync, readdirSync, readFileSync } from "node:fs";
-import { dirname, extname, relative, resolve } from "node:path";
+import { dirname, relative, resolve } from "node:path";
 import test from "node:test";
 import { fileURLToPath } from "node:url";
 import { RISK_SENTENCE } from "../../src/config/copy.ts";
 import { getLocale, localeOfPath } from "../../src/i18n/locales.ts";
 import { findAll, hasAttr, parseHtml } from "./html.mjs";
-import { restrictedNoticeProblems, riskSentenceProblems, termsRestrictedAnchor } from "./page-rules.mjs";
+import { expectedNotice, fixtureLeaks, restrictedNoticeProblems, riskSentenceProblems, termsRestrictedAnchor } from "./page-rules.mjs";
 
 const WEBSITE_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "../..");
 const DIST = resolve(WEBSITE_ROOT, "dist");
@@ -37,10 +37,13 @@ function isMarketPage(file, locale) {
 	return rest.startsWith("markets/");
 }
 
-function riskSentence(locale) {
+function commonDictionary(locale) {
 	const path = resolve(COMMON, `${getLocale(locale).file}.json`);
-	if (!existsSync(path)) return null;
-	return JSON.parse(readFileSync(path, "utf8"))["risk.sentence"] ?? null;
+	return existsSync(path) ? JSON.parse(readFileSync(path, "utf8")) : null;
+}
+
+function riskSentence(locale) {
+	return commonDictionary(locale)?.["risk.sentence"] ?? null;
 }
 
 test("the Terms §2.2 anchor the notices must link to is the restricted-persons section", () => {
@@ -48,11 +51,13 @@ test("the Terms §2.2 anchor the notices must link to is the restricted-persons 
 	assert.equal(riskSentence("en"), RISK_SENTENCE, "the English dictionary's risk sentence is the one the pages print");
 });
 
-test("every page, in every language, has the restricted-location notice linking to Terms §2.2 (R7)", () => {
+test("every page, in every language, has its dictionary's restricted-location notice linking to Terms §2.2 (R7)", () => {
 	assert.ok(PAGES.length >= 7, "expected the home, legal, blog and 404 pages at least");
 	for (const required of ["index.html", "404.html", "blog/index.html", ...LEGAL]) assert.ok(PAGES.includes(required), required);
 	const problems = PAGES.flatMap((file) =>
-		restrictedNoticeProblems(readPage(file), { locale: pageLocale(file), anchor: TERMS_ANCHOR }).map((problem) => `${file} (${pageLocale(file)}): ${problem}`),
+		restrictedNoticeProblems(readPage(file), { locale: pageLocale(file), anchor: TERMS_ANCHOR, notice: expectedNotice(commonDictionary(pageLocale(file))) }).map(
+			(problem) => `${file} (${pageLocale(file)}): ${problem}`,
+		),
 	);
 	assert.deepEqual(problems, []);
 });
@@ -69,6 +74,8 @@ test("every block that links into the terminal carries the risk sentence of its 
 			riskSentence: riskSentence(locale),
 			legal: LEGAL.has(file),
 			marketPage: isMarketPage(file, locale),
+			// The existing English home page keeps site.test.mjs's rule for its hero market buttons (see page-rules.mjs).
+			sectionGroups: file === "index.html",
 		})) {
 			problems.push(`${file} (${locale}): ${problem}`);
 		}
@@ -86,13 +93,10 @@ test("every language that has pages in the build has a risk sentence in its dict
 test("an ordinary build carries no fixture page, fixture draft or fixture marker", () => {
 	assert.notEqual(process.env.WEBSITE_FIXTURES, "1", "test:dist checks the ordinary build");
 	assert.deepEqual(
-		FILES.filter((file) => /fixture/i.test(file)),
+		fixtureLeaks(FILES, (file) => readFileSync(resolve(DIST, file), "utf8")),
 		[],
-		"no file of dist/ is named after a fixture",
+		"fixture keys, paths and drafts carry the word fixture; the bidi page carries its own markers wherever it lands",
 	);
-	const textual = new Set([".html", ".xml", ".json", ".txt", ".js", ".css", ".webmanifest"]);
-	const hits = FILES.filter((file) => textual.has(extname(file)) && /fixture/i.test(readFileSync(resolve(DIST, file), "utf8")));
-	assert.deepEqual(hits, [], "fixture keys, paths and drafts all carry the word fixture");
 	assert.ok(!existsSync(resolve(DIST, "ar/fixtures")), "the Arabic mixed-direction page is built only with WEBSITE_FIXTURES=1");
 });
 

@@ -13,6 +13,7 @@ import { tmpdir } from "node:os";
 import { dirname, extname, join, resolve } from "node:path";
 import { after, before, test } from "node:test";
 import { fileURLToPath } from "node:url";
+import { bidiFailures } from "./bidi-rules.mjs";
 import { launch } from "./browser.mjs";
 
 const WEBSITE_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "../..");
@@ -98,32 +99,9 @@ function measure() {
 	return { dir: document.documentElement.dir, lang: document.documentElement.lang, sections };
 }
 
-/** Every assertion of this file for one half of the page, as a list of failures. */
+/** Every assertion of this file for one half of the page, as a list of failures (tests/built/bidi-rules.mjs). */
 function failures(variant) {
-	const { values, headers, items, stop, lastValueLeft } = measured.sections[variant];
-	const failed = [];
-	for (const value of values) {
-		const where = `${value.position}/${value.name}`;
-		const visual = [...value.own].sort((a, b) => a.left - b.left).map((box) => box.char).join("");
-		if (visual !== value.logical) failed.push(`${where}: drawn as "${visual}", written as "${value.logical}"`);
-		const left = Math.min(...value.own.map((box) => box.left));
-		const right = Math.max(...value.own.map((box) => box.right));
-		const top = Math.min(...value.own.map((box) => box.top));
-		const bottom = Math.max(...value.own.map((box) => box.bottom));
-		const intruders = value.others.filter((box) => {
-			const centre = (box.left + box.right) / 2;
-			return centre > left + 0.5 && centre < right - 0.5 && box.bottom > top && box.top < bottom;
-		});
-		if (intruders.length > 0) failed.push(`${where}: split by "${intruders.map((box) => box.char).join("")}"`);
-	}
-	for (let index = 1; index < headers.length; index += 1) {
-		if (!(headers[index - 1] > headers[index])) failed.push(`table: column ${index + 1} is not to the left of column ${index}`);
-	}
-	for (const [index, item] of items.entries()) {
-		if (!(item.label > item.value)) failed.push(`list item ${index + 1}: the label is not to the right of its value`);
-	}
-	if (stop === null || !(stop < lastValueLeft)) failed.push("inline: the closing full stop is not at the left end of the sentence");
-	return failed;
+	return bidiFailures(measured.sections[variant]);
 }
 
 test("the test page is right to left Arabic and uses the shared Ltr component only in its isolated half", () => {

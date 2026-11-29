@@ -148,18 +148,21 @@
     {
       "id": "de-r2-01",
       "rule": "R2",
-      "pattern": "(?<![\\p{L}\\p{M}])(?:(?:(?:[A-Z0-9][\\p{L}\\p{N}.-]*)[- ])?Aktien?\\s+(?:von\\s+[\\p{L}\\p{N}.-]+\\s+)?kauf(?:en|t|st)|kauf(?:e|en|t|st)?\\s+(?:(?:du|Sie)\\s+)?(?:(?:die|eine|deine)\\s+)?(?:[\\p{L}\\p{N}.-]+[- ])?Aktien?)(?![\\p{L}\\p{M}])",
+      "pattern": "(?<![\\p{L}\\p{M}])(?:(?:(?:[A-Z0-9][\\p{L}\\p{N}.-]*)[- ])?Aktien?\\s+(?:(?!(?:Kurs|Preis|Perpetuals?|Kontrakte?|Derivate?|nicht|kein[\\p{L}]*)(?![\\p{L}\\p{M}]))[\\p{L}\\p{N}.-]+\\s+){0,3}?kauf(?:en|t|st)|kauf(?:e|en|t|st)?\\s+(?:(?:du|Sie)\\s+)?(?:(?:die|eine|deine)\\s+)?(?:[\\p{L}\\p{N}.-]+[- ])?Aktien?)(?![\\p{L}\\p{M}])",
       "flags": "iu",
       "positive": [
         "Kaufe Nvidia-Aktien.",
         "Du kannst Aktien von Nvidia kaufen.",
-        "Hier kaufst du Aktien von Nvidia."
+        "Hier kaufst du Aktien von Nvidia.",
+        "Mit diesem Terminal kannst du Aktien großer Unternehmen kaufen."
       ],
       "negative": [
         "Handle Perpetuals auf den Aktienkurs von Nvidia.",
-        "Kaufe einen Perpetual, der dem Kurs der Nvidia-Aktie folgt."
+        "Kaufe einen Perpetual, der dem Kurs der Nvidia-Aktie folgt.",
+        "Perpetual, der sich auf den Aktienkurs von Apple bezieht",
+        "Mit Aktien hat ein Perpetual nichts zu tun, du kaufst einen Kontrakt."
       ],
-      "why": "对应 buy … stock。交易公司参考合约不会买入股票。 Claude 核对：原式漏掉倒装语序「kaufst du Aktien」「kaufen Sie Aktien」，补上。拿不准：否定说明「kaufst du keine Aktien」随之和英文 buy … stock 一样命中。"
+      "why": "对应 buy … stock。交易公司参考合约不会买入股票。 Claude 核对：原式漏掉倒装语序「kaufst du Aktien」「kaufen Sie Aktien」，补上。拿不准：否定说明「kaufst du keine Aktien」随之和英文 buy … stock 一样命中。 第 1 轮返工（2026-11-29）：zwischen „Aktien“ und „kaufen“ bis zu drei Wörter (Beispiel der Prüfung „Aktien großer Unternehmen kaufen“), außer Kurs, Preis, Perpetual, Kontrakt, Derivat, nicht, kein."
     },
     {
       "id": "de-r2-02",
@@ -328,30 +331,33 @@
     {
       "id": "de-r12-01",
       "rule": "R12",
-      "pattern": "(?<![\\p{L}\\p{M}])(?:ohne\\s+(?:(?:KYC[- ]?)?(?:Identit[aä]tspr[uü]fung|Identit[aä]tsnachweis|Verifizierung)|KYC)|kein(?:e[rmns]?)?\\s+(?:KYC|Identit[aä]tspr[uü]fung)\\s+(?:n[öo]tig|erforderlich))(?![\\p{L}\\p{M}])",
+      "pattern": "(?<![\\p{L}\\p{M}])(?:ohne\\s+(?:(?:KYC[- ]?)?(?:Identit[aä]tspr[uü]fung|Identit[aä]tsnachweis|Verifizierung)|KYC)|kein(?:e[rmns]?)?\\s+(?:KYC|Identit[aä]tspr[uü]fung)\\s+(?:n[öo]tig|erforderlich))(?![\\p{L}\\p{M}])|(?<![\\p{L}\\p{M}])(?:KYC|Identit[aä]tspr[uü]fung|Identit[aä]tsnachweis|Verifizierung)\\s+(?:ist\\s+)?(?:nicht\\s+(?:erforderlich|n[öo]tig|notwendig|verpflichtend|vorgeschrieben)|optional|freiwillig)(?![\\p{L}\\p{M}])",
       "flags": "iu",
       "positive": [
-        "Handle ohne Identitätsprüfung."
+        "Handle ohne Identitätsprüfung.",
+        "Eine Identitätsprüfung ist nicht erforderlich."
       ],
       "negative": [
         "Karteneinzahlungen erfordern eine Identitätsprüfung.",
-        "Karteneinzahlungen laufen über das KYC eines Drittanbieters."
+        "Karteneinzahlungen laufen über das KYC eines Drittanbieters.",
+        "Eine Identitätsprüfung ist für Karteneinzahlungen erforderlich."
       ],
-      "why": "对应 no KYC。刷卡入金需要第三方 KYC。"
+      "why": "对应 no KYC。刷卡入金需要第三方 KYC。 第 1 轮返工（2026-11-29）：ergänzt „ist nicht erforderlich / nötig“ und „optional“ (Beispiel der Prüfung)."
     },
     {
       "id": "de-r12-02",
       "rule": "R12",
-      "pattern": "(?<![\\p{L}\\p{M}])VPNs?(?![\\p{L}\\p{M}])|(?<!(?:verboten|untersagt|nicht\\s+(?:erlaubt|gestattet|zulässig)|darf(?:st)?\\s+(?:du\\s+|man\\s+)?(?:kein|nicht)|dürfen\\s+(?:Sie\\s+)?(?:kein|nicht)|verstößt|Verstoß)(?:[^.!?;\\n]|\\.(?=\\d))*)(?!(?:[^.!?;\\n]|\\.(?=\\d))*(?:verboten|untersagt|nicht\\s+(?:erlaubt|gestattet|zulässig)|darf(?:st)?\\s+(?:du\\s+|man\\s+)?(?:kein|nicht)|dürfen\\s+(?:Sie\\s+)?(?:kein|nicht)|verstößt|Verstoß))(?<![\\p{L}\\p{M}])virtuell(?:e[rmns]?)?\\s+privat(?:e[rmns]?)?\\s+Netz(?:werk)?(?:e|en|s)?(?![\\p{L}\\p{M}])",
+      "pattern": "(?<![\\p{L}\\p{M}])VPNs?(?![\\p{L}\\p{M}])|(?<![\\p{L}\\p{M}])virtuell(?:e[rmns]?)?\\s+privat(?:e[rmns]?)?\\s+Netz(?:werk)?(?:e|en|s)?(?![\\p{L}\\p{M}])",
       "flags": "iu",
       "positive": [
-        "Greife über ein virtuelles privates Netzwerk zu."
+        "Greife über ein virtuelles privates Netzwerk zu.",
+        "Nach Abschnitt 2.3 der Bedingungen darfst du kein virtuelles privates Netzwerk nutzen, um deinen Standort zu verbergen."
       ],
       "negative": [
         "Die Bedingungen erläutern die regionalen Einschränkungen.",
-        "Nach Abschnitt 2.3 der Bedingungen darfst du kein virtuelles privates Netzwerk, keinen Proxy und keine andere Methode nutzen, um deinen Standort zu verbergen."
+        "Nach Abschnitt 2.3 der Bedingungen darfst du deinen Standort oder deine Identität nicht verbergen, um die Beschränkungen zu umgehen."
       ],
-      "why": "对应 VPN。条款 §2.3 禁止规避地区限制，FAQ 可以引用该条款。 Claude 核对：缩写 VPN 照英文规则一律拦；全称和「代理绕过」在带禁止词的句子里不算，因为 R12 原文允许 FAQ 引条款 §2.3 的禁止规避（条款原文写的是全称 virtual private network，英文规则本来也只拦缩写）。拿不准：句子里只要有禁止词就放行，「不得…」后面接卖点的写法会漏，母语验收时看。"
+      "why": "对应 VPN。条款 §2.3 禁止规避地区限制，FAQ 可以引用该条款。 Claude 核对：缩写 VPN 照英文规则一律拦；全称和「代理绕过」在带禁止词的句子里不算，因为 R12 原文允许 FAQ 引条款 §2.3 的禁止规避（条款原文写的是全称 virtual private network，英文规则本来也只拦缩写）。 第 1 轮返工（2026-11-29）：负责人决定删掉「同句有禁止词就放行全称」的例外，全称、代理绕过和缩写一样到处都拦；引条款 §2.3 时只写「不得隐藏所在地来规避限制」，不点名工具（官网首页 FAQ 只有英文，引条款用英文）。"
     },
     {
       "id": "de-r12-03",

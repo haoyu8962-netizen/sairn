@@ -14,7 +14,7 @@
 		{ "id": "order.tif", "category": "order option", "pattern": "\\b(?:GTC|IOC)\\b", "flags": "u", "source": "src/config/faq.ts" },
 		{ "id": "position.close-all", "category": "position action", "pattern": "\\bclose all\\b", "flags": "iu", "source": "apps/terminal/src/domain/trade/position-close-all.ts" },
 		{ "id": "position.reverse", "category": "position action", "pattern": "\\breverse (?:a |the |your )?position\\b", "flags": "iu", "source": "apps/terminal/src/domain/trade/position-reverse.ts" },
-		{ "id": "signin.email", "category": "sign-in", "pattern": "\\bemail sign[\\s-]?in\\b|\\bsign in with (?:an )?email\\b|\\bembedded wallet\\b", "flags": "iu", "source": "src/components/Features.astro; src/config/faq.ts" },
+		{ "id": "signin.email", "category": "sign-in", "pattern": "\\be-?mail (?:address )?(?:sign|log)[\\s-]?(?:in|on)\\b|\\b(?:sign|log)(?:s|ged|ging)?[\\s-]?(?:in|on)\\s+(?:with|using|via|by)\\s+(?:an\\s+|your\\s+)?e-?mail\\b|\\bembedded wallet\\b", "flags": "iu", "source": "src/components/Features.astro; src/config/faq.ts" },
 		{ "id": "signin.trading-key", "category": "sign-in", "pattern": "\\btrading keys?\\b|\\bagent wallets?\\b|\\bAPI wallets?\\b", "flags": "iu", "source": "src/components/Trust.astro (trading key); apps/terminal/src/locales/en/messages.po (API wallet, agent wallet, trading key)" },
 		{ "id": "signin.stay-connected", "category": "sign-in", "pattern": "\\bStay Connected\\b", "flags": "iu", "source": "AGENTS.md (Stay Connected preference); apps/terminal/src/locales/en/messages.po" },
 		{ "id": "signin.link-mobile", "category": "sign-in", "pattern": "\\blink (?:a )?mobile device\\b", "flags": "iu", "source": "docs/website-plan.md R13; apps/terminal/src/locales/en/messages.po msgid \"Link mobile device\"" },

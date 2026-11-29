@@ -11,9 +11,11 @@ import { dirname, join, relative, resolve } from "node:path";
 import test from "node:test";
 import { fileURLToPath } from "node:url";
 import { CheckerUsageError, checkFiles, loadRuleSet, rulesVersion } from "../scripts/content-rules/checker.mjs";
+import { ANY_DEX_MARKET } from "../scripts/content-rules/english.mjs";
 import { FrontMatterError, splitFrontMatter } from "../scripts/content-rules/frontmatter.mjs";
 import { validateLocaleList } from "../scripts/content-rules/locale-lists.mjs";
 import { UI_NAMESPACES } from "../src/i18n/ui.ts";
+import { listValueIds } from "../src/lib/values/registry.ts";
 
 const WEBSITE_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const REPO_ROOT = resolve(WEBSITE_ROOT, "../..");
@@ -141,6 +143,15 @@ test("usage and internal errors exit 2 and print nothing on standard output", ()
 		["--type", "learn", "--facts", "apps/website/tests/fixtures/check-content/high-risk/facts.json", join(two, "a/en.md"), join(two, "b/en.md")],
 		["--type", "learn", "--against", normal, normal],
 		["--type", "learn", "--snapshot", "apps/website/tests/fixtures/check-content/missing.json", normal],
+		// Review round 1, item 8: a repeated or an empty option is refused, never silently resolved.
+		["--type", "learn", "--against", "/does/not/exist", "--against", normal, "apps/website/tests/fixtures/check-content/normal/ja.md"],
+		["--type", "learn", "--against=", "apps/website/tests/fixtures/check-content/normal/ja.md"],
+		["--type", "learn", "--against", "", "apps/website/tests/fixtures/check-content/normal/ja.md"],
+		["--type", "learn", "--type", "glossary", normal],
+		["--type", "learn", "--facts", "apps/website/tests/fixtures/check-content/high-risk/facts.json", "--facts", "apps/website/tests/fixtures/check-content/high-risk/facts.json", "apps/website/tests/fixtures/check-content/high-risk/en.md"],
+		["--type", "learn", "--snapshot=", normal],
+		["--type=", normal],
+		["--type", "learn", "", normal],
 	];
 	for (const args of cases) {
 		const run = cli(...args);
@@ -158,6 +169,9 @@ test("the module refuses the same usage errors with CheckerUsageError", () => {
 	assert.throws(() => check({ type: "page", files: ["x.md"] }), CheckerUsageError);
 	assert.throws(() => check({ type: "learn", files: [] }), CheckerUsageError);
 	assert.throws(() => check({ type: "ui", files: ["src/i18n/ui/common/en.json"], against: "x.json" }), CheckerUsageError);
+	assert.throws(() => check({ type: "learn", files: ["tests/fixtures/check-content/normal/ja.md"], against: "" }), CheckerUsageError);
+	assert.throws(() => check({ type: "learn", files: ["tests/fixtures/check-content/high-risk/en.md"], facts: "" }), CheckerUsageError);
+	assert.throws(() => check({ type: "learn", files: [""] }), CheckerUsageError);
 	assert.throws(() => check({ type: "learn", files: ["tests/fixtures/check-content/normal/ja.md"] }, loadRuleSet({ localesDir: tempDir({}) })), CheckerUsageError);
 });
 
@@ -266,6 +280,22 @@ test("rulesVersion changes when any rule, list, word or threshold changes", () =
 		"a number pattern": (set) => {
 			set.hardCodedNumbers = set.hardCodedNumbers.slice(1);
 		},
+		// Review round 1, item 8: these were left out of the fingerprint.
+		"the HIP-3 reason": (set) => {
+			set.hip3 = { ...set.hip3, reason: `${set.hip3.reason}.` };
+		},
+		"the English function words": (set) => {
+			set.englishFunctionWords = set.englishFunctionWords.slice(1);
+		},
+		"the contract code pattern": (set) => {
+			set.contractCode = /[a-z]+:[A-Z]+/u;
+		},
+		"the number pattern": (set) => {
+			set.number = /\d+/u;
+		},
+		"the legal paths": (set) => {
+			set.legalPaths = set.legalPaths.slice(1);
+		},
 	};
 	for (const [name, change] of Object.entries(variants)) {
 		const copy = { ...RULES };
@@ -299,6 +329,16 @@ test("structure: no H1, every H2 anchored, anchors valid and unique, answers poi
 				"```",
 				"# not a heading inside code",
 				"```",
+				"",
+				"Extra title",
+				"===========",
+				"",
+				"  ## Unanchored heading",
+				"",
+				"Underlined heading",
+				"---",
+				"",
+				"    ## inside an indented code block",
 			].join("\n"),
 		}),
 	});
@@ -306,7 +346,11 @@ test("structure: no H1, every H2 anchored, anchors valid and unique, answers poi
 	for (const expected of [/structure the body has an H1/, /has no \{#anchor\}/, /"Bad_Anchor" may use only/, /"same" is used twice/, /qa- prefix is reserved/, /answers\[0\] points at #nowhere/]) {
 		assert.ok(messages.some((message) => expected.test(message)), `${expected}: ${messages.join("\n")}`);
 	}
-	assert.equal(messages.filter((message) => /has an H1/.test(message)).length, 1, "a # line inside a code fence is not an H1");
+	assert.ok(messages.some((message) => /has an H1 \("Extra title" underlined with =\)/.test(message)), "a Setext H1 is an H1");
+	assert.ok(messages.some((message) => /H2 "Unanchored heading" has no \{#anchor\}/.test(message)), "an ATX heading indented by up to three spaces is a heading");
+	assert.ok(messages.some((message) => /"Underlined heading" is a heading underlined with -/.test(message)), "a Setext H2 is reported");
+	assert.equal(messages.filter((message) => /has an H1/.test(message)).length, 2, "a # line inside a code fence is not an H1");
+	assert.equal(messages.some((message) => /inside an indented code block/.test(message)), false, "four spaces make code, not a heading");
 });
 
 test("front matter: required fields, types, translatedFrom only on translations, no unknown fields", () => {
@@ -361,43 +405,94 @@ test("the front matter reader takes the contract's subset and refuses the rest",
 	}
 });
 
-test("value tokens must be registered; hard-coded rates and amounts are reported outside worked examples", () => {
+// A token id nobody will ever register: the refusal must not depend on the registry being empty (work package C
+// fills it; review round 1, item 2).
+const UNREGISTERED = "test.unregistered.token";
+
+test("value tokens must be registered and closed; the refusal and the acceptance do not depend on the registry's content", () => {
 	const body = [
-		"The taker fee is {{value:fee.taker.base}} on this market. A {{broken}} token.",
+		`The taker fee is {{value:${UNREGISTERED}}} on this market. A {{broken}} token.`,
+		"",
+		"## First section {#first-section}",
+		"",
+		"The maker fee is {{value:fee.taker.base and nothing closes it.",
+	].join("\n");
+	const directory = tempDir({ "en.md": draft({ body }) });
+	const values = (options = {}) =>
+		problemsOf(check({ type: "learn", files: [join(directory, "en.md")], ...options }))
+			.filter((problem) => problem.rule === "values")
+			.map((problem) => [problem.line, problem.message]);
+	const refused = values();
+	assert.deepEqual(
+		refused.map(([line]) => line),
+		[20, 20, 24],
+		JSON.stringify(refused),
+	);
+	assert.ok(refused.some(([, message]) => message.includes(`{{value:${UNREGISTERED}}} is not in src/lib/values/registry.ts`)));
+	assert.ok(refused.some(([, message]) => /"\{\{broken\}\}" is not a \{\{value:<id>\}\} token/.test(message)));
+	assert.ok(refused.some(([, message]) => /unclosed or stray \{\{/.test(message)), "a token without its closing braces is reported");
+	// Registered (here: injected) ids pass, whatever the registry holds today.
+	const accepted = values({ valueIds: [UNREGISTERED] });
+	assert.equal(accepted.some(([, message]) => message.includes(UNREGISTERED)), false, JSON.stringify(accepted));
+	assert.equal(accepted.length, 2, "the broken and the unclosed token stay reported");
+	// Every id the real registry holds passes (empty before work package C merges, its ids after).
+	for (const id of listValueIds()) {
+		const file = join(directory, "registered.en.md");
+		writeFileSync(file, draft({ body: `The value is {{value:${id}}}.\n\n## First section {#first-section}\n\nText.\n` }));
+		assert.deepEqual(problemsOf(check({ type: "learn", files: [file] })).filter((problem) => problem.rule === "values"), [], id);
+	}
+});
+
+test("hard-coded rates, amounts and market parameters are reported; only a registered worked example's numbers may be written", () => {
+	const body = [
+		"The lead has no numbers.",
 		"",
 		"## Worked example {#worked-example}",
 		"",
-		"Assume a 1,000 USDC position and a 0.045% fee.",
+		"Assume a 1,000 USDC position and a 0.045% fee: the fee is 0.45 USDC.",
+		"",
+		"## The taker fee is 0.5% {#how-funding-works}",
+		"",
+		"The funding interval is 8 hours. The minimum order size is 10 contracts.",
 		"",
 		"## Other section {#other-section}",
 		"",
 		"Funding was 0.01% last hour and HIP-3 markets differ.",
 	].join("\n");
+	const workedExample = { id: "F1", critical: true, condition: "a 1,000 USDC position at a 0.045% taker fee", value: "0.45 USDC", anchors: ["worked-example"] };
 	const directory = tempDir({
 		"en.md": draft({ body, answers: "\n  - group: test.what_is\n    anchor: other-section" }),
-		"facts.json": JSON.stringify({ key: "learn/fixture-test", facts: [{ id: "F1", critical: true, anchors: ["worked-example"] }] }),
+		"facts.json": JSON.stringify({ key: "learn/fixture-test", facts: [workedExample] }),
+		// A critical fact about the funding interval, without a worked example's condition (review round 1, item 5).
+		"interval.json": JSON.stringify({ key: "learn/fixture-test", facts: [{ id: "F2", critical: true, value: "8 hours", anchors: ["how-funding-works"] }] }),
 	});
-	const without = problemsOf(check({ type: "learn", files: [join(directory, "en.md")] }));
-	assert.deepEqual(without.filter((problem) => problem.rule === "values").map((problem) => problem.line), [20, 20]);
-	assert.deepEqual(
-		without.filter((problem) => problem.rule === "numbers").map((problem) => [problem.line, /"(.+?)"/.exec(problem.message)[1]]),
-		[
-			[24, "0.045%"],
-			[24, "1,000 USDC"],
-			[28, "0.01%"],
-		],
-	);
-	const withFacts = problemsOf(check({ type: "learn", files: [join(directory, "en.md")], facts: join(directory, "facts.json") }));
-	assert.deepEqual(
-		withFacts.filter((problem) => problem.rule === "numbers").map((problem) => problem.line),
-		[28],
-		"a section anchored by a critical fact may hold a worked example",
-	);
+	const numbers = (facts) =>
+		problemsOf(check({ type: "learn", files: [join(directory, "en.md")], ...(facts ? { facts: join(directory, facts) } : {}) }))
+			.filter((problem) => problem.rule === "numbers")
+			.map((problem) => [problem.line, /"(.+?)"/.exec(problem.message)[1]])
+			.sort(byLineThenText);
+	const reportedElsewhere = [
+		[26, "0.5%"],
+		[28, "8 hours"],
+		[28, "10 contracts"],
+		[32, "0.01%"],
+	];
+	assert.deepEqual(numbers(), [[24, "0.045%"], [24, "1,000 USDC"], [24, "0.45 USDC"], ...reportedElsewhere].sort(byLineThenText));
+	assert.deepEqual(numbers("facts.json"), reportedElsewhere.sort(byLineThenText), "the worked example's own numbers may be written in its section");
+	assert.deepEqual(numbers("interval.json").filter(([line]) => line === 28), [[28, "10 contracts"], [28, "8 hours"]], "a plain critical fact exempts nothing");
+
+	// Another number in the worked example's section is still reported: no section is exempt as a whole.
+	writeFileSync(join(directory, "en.md"), draft({ body: body.replace("the fee is 0.45 USDC.", "the fee is 0.45 USDC. The actual taker fee is 9%."), answers: "\n  - group: test.what_is\n    anchor: other-section" }));
+	assert.deepEqual(numbers("facts.json").filter(([line]) => line === 24), [[24, "9%"]]);
 });
+
+function byLineThenText(a, b) {
+	return a[0] - b[0] || a[1].localeCompare(b[1]);
+}
 
 test("Q&A answers write no numbers at all; contract codes must be in the snapshot", () => {
 	const qa = JSON.parse(readFileSync(join(FIXTURES, "qa/en.json"), "utf8"));
-	qa.items[0].a = "Trading runs 24/7 and HIP-3 sets the rules; the fee is {{value:fee.taker.base}}.";
+	qa.items[0].a = `Trading runs 24/7 and HIP-3 sets the rules; the fee is {{value:${UNREGISTERED}}}.`;
 	qa.items[1].a = "Compare it with xyz:NOPE and xyz:NVDA on the page.";
 	const directory = tempDir({ "en.json": JSON.stringify(qa, null, "\t") });
 	const problems = problemsOf(check({ type: "market-qa", files: [join(directory, "en.json")] }));
@@ -405,10 +500,63 @@ test("Q&A answers write no numbers at all; contract codes must be in the snapsho
 	assert.equal(numbers.length, 1);
 	assert.match(numbers[0].message, /qa-what-is-tsm writes the number 24, 7/);
 	assert.deepEqual(problems.filter((problem) => problem.rule === "contracts").map((problem) => problem.message), ["xyz:NOPE is not in the market snapshot"]);
-	assert.ok(problems.some((problem) => problem.rule === "values"), "tokens are checked in Q&A too");
+	assert.deepEqual(
+		problems.filter((problem) => problem.rule === "values").map((problem) => problem.message),
+		[`{{value:${UNREGISTERED}}} is not in src/lib/values/registry.ts`],
+		"tokens are checked in Q&A too",
+	);
+	assert.deepEqual(
+		problemsOf(check({ type: "market-qa", files: [join(directory, "en.json")], valueIds: [UNREGISTERED] })).filter((problem) => problem.rule === "values"),
+		[],
+		"a registered token passes in Q&A",
+	);
 	qa.market = "xyz:NOPE";
 	writeFileSync(join(directory, "en.json"), JSON.stringify(qa));
 	assert.ok(problemsOf(check({ type: "market-qa", files: [join(directory, "en.json")] })).some((problem) => /market "xyz:NOPE"/.test(problem.message)));
+});
+
+test("contract codes with a one-letter code or a prefix with digits are checked too; the English R10 pattern is unchanged", () => {
+	const body = "Compare xyz:Q, dex2:ZZZ and para:2Y with xyz:TSM.\n\n## First section {#first-section}\n\nNo code here: ratio:3, https://example.test/a:b.\n";
+	const directory = tempDir({ "en.md": draft({ body }) });
+	const contracts = problemsOf(check({ type: "learn", files: [join(directory, "en.md")] })).filter((problem) => problem.rule === "contracts");
+	assert.deepEqual(contracts.map((problem) => problem.message), ["xyz:Q is not in the market snapshot", "dex2:ZZZ is not in the market snapshot"]);
+	assert.equal(ANY_DEX_MARKET.source, "\\b[a-z]{2,8}:[A-Z][A-Z0-9]+\\b", "the R10 pattern shared with copy-contract.test.mjs is not the checker's");
+	const qa = JSON.parse(readFileSync(join(FIXTURES, "qa/en.json"), "utf8"));
+	qa.items[1].a = "See xyz:Q on the page.";
+	writeFileSync(join(directory, "en.json"), JSON.stringify(qa));
+	assert.deepEqual(
+		problemsOf(check({ type: "market-qa", files: [join(directory, "en.json")] })).filter((problem) => problem.rule === "contracts").map((problem) => problem.message),
+		["xyz:Q is not in the market snapshot"],
+	);
+});
+
+test("the wording rules read parsed JSON and YAML strings and Markdown as shown, not raw bytes", () => {
+	const qa = JSON.parse(readFileSync(join(FIXTURES, "qa/en.json"), "utf8"));
+	const qaText = JSON.stringify(qa, null, "\t").replace(qa.items[0].a, "Trade with no \\u004bYC.");
+	const common = JSON.parse(readFileSync(resolve(WEBSITE_ROOT, "src/i18n/ui/common/en.json"), "utf8"));
+	const uiText = JSON.stringify(common, null, "\t").replace(common["risk.sentence"], "Trade with max \\u006ceverage.");
+	const directory = tempDir({
+		"qa/en.json": qaText,
+		"common/en.json": uiText,
+		"escaped/en.md": draft({ title: '"Trade with no \\u004bYC"' }),
+		"emphasis/en.md": draft({ body: "Trade with max **leverage** and *no* KYC here.\n\n## First section {#first-section}\n\nUse a <em>V</em>PN.\n" }),
+	});
+	assert.equal(JSON.parse(qaText).items[0].a, "Trade with no KYC.", "the page reads the decoded answer");
+	const rulesFor = (type, name) => problemsOf(check({ type, files: [join(directory, name)] })).map((problem) => problem.rule);
+	assert.ok(rulesFor("market-qa", "qa/en.json").includes("R12"), "an escaped answer is checked as the page shows it");
+	assert.ok(rulesFor("ui", "common/en.json").includes("R5"), "an escaped dictionary value is checked as the page shows it");
+	assert.ok(rulesFor("learn", "escaped/en.md").includes("R12"), "an escaped front matter value is checked as the page shows it");
+	const emphasis = problemsOf(check({ type: "learn", files: [join(directory, "emphasis/en.md")] }));
+	assert.deepEqual(
+		emphasis.filter((problem) => ["R5", "R12"].includes(problem.rule)).map((problem) => [problem.line, problem.rule]),
+		[
+			[20, "R5"],
+			[20, "R12"],
+			[24, "R12"],
+		],
+		JSON.stringify(emphasis),
+	);
+	assert.equal(emphasis.filter((problem) => problem.rule === "R5").length, 1, "a wording found raw and as shown is one problem");
 });
 
 // --------------------------------------------------------------------------------------------------------------
@@ -421,6 +569,9 @@ test("a draft or Q&A file that names a product feature without claims is reporte
 		"article/en.md": draft({ body: "The terminal supports scale orders and reduce-only.\n\n## First section {#first-section}\n\nText.\n" }),
 		"qa/en.json": JSON.stringify(qa, null, "\t"),
 		"cited/en.md": draft({ claims: ["orders.scale"], body: "The terminal supports scale orders.\n\n## First section {#first-section}\n\nText.\n" }),
+		// Review round 1, item 7: emphasis inside a feature word, and the everyday wording of email sign-in.
+		"emphasis/en.md": draft({ body: "Use stop **market** orders.\n\n## First section {#first-section}\n\nText.\n" }),
+		"login/en.md": draft({ body: "You can log in with your email address.\n\n## First section {#first-section}\n\nText.\n" }),
 		"ja/ja.md": draft({
 			locale: "ja",
 			translatedFrom: 1,
@@ -441,6 +592,12 @@ test("a draft or Q&A file that names a product feature without claims is reporte
 		['claim "orders.scale" is not in src/config/feature-claims.ts'],
 		"with claims the feature words pass; the claim itself must be registered",
 	);
+	const termsOf = (name) =>
+		problemsOf(check({ type: "learn", files: [join(directory, name, "en.md")] }))
+			.filter((problem) => problem.rule === "R14")
+			.map((problem) => /\((.+?)\)/.exec(problem.message)[1]);
+	assert.ok(termsOf("emphasis").includes("order.stop-market"), "an emphasised word is read as shown");
+	assert.deepEqual(termsOf("login"), ["signin.email"]);
 	const japanese = problemsOf(check({ type: "learn", files: [join(directory, "ja/ja.md")] })).filter((problem) => problem.rule === "R14");
 	assert.deepEqual(japanese.map((problem) => /\((.+?)\)/.exec(problem.message)[1]), ["ja.order-types"]);
 });
@@ -472,15 +629,17 @@ test("a translation that drops a token, changes a number, loses a section or swa
 	const english = draft({
 		revision: 3,
 		body: [
-			"The fee is {{value:fee.taker.base}} and the cap is 3 markets. See [risk](/risk/).",
+			"The fee is {{value:fee.taker.base}} and the cap is 3 markets. See [risk](/risk/) and [the markets](/markets/).",
 			"",
 			"## First section {#first-section}",
 			"",
-			"The first section has 2 examples.",
+			"The first section has 2 examples, a ratio of 10.5 and a change of -10.",
 			"",
 			"## Second section {#second-section}",
 			"",
-			"The second section links to [the terms](/terms/#22-restricted-persons).",
+			"The second section links to [the terms](/terms/#22-restricted-persons) and [the list][list].",
+			"",
+			"[list]: /markets/",
 		].join("\n"),
 	});
 	const japanese = (body, { translatedFrom = 3 } = {}) =>
@@ -493,40 +652,71 @@ test("a translation that drops a token, changes a number, loses a section or swa
 			keyPoints: ["ひとつめの要点です。", "ふたつめの要点です。", "みっつめの要点です。"],
 			body,
 		});
+	// Legal pages are linked at their English path; other site pages may be linked in the translation's own directory.
 	const faithful = [
-		"手数料は {{value:fee.taker.base}} で、上限は 3 市場です。[リスク](/ja/risk/)を参照してください。",
+		"手数料は {{value:fee.taker.base}} で、上限は 3 市場です。[リスク](/risk/)と[市場一覧](/ja/markets/)を参照してください。",
 		"",
 		"## 最初の節 {#first-section}",
 		"",
-		"最初の節には 2 つの例があります。",
+		"最初の節には 2 つの例、10.5 の比率と -10 の変化があります。",
 		"",
 		"## 二番目の節 {#second-section}",
 		"",
-		"二番目の節は[規約](/terms/#22-restricted-persons)にリンクします。",
+		"二番目の節は[規約](/terms/#22-restricted-persons)と[一覧][list]にリンクします。",
+		"",
+		"[list]: /ja/markets/",
 	].join("\n");
 	const variants = {
 		faithful,
 		"dropped token": faithful.replace("{{value:fee.taker.base}}", "所定の料率"),
 		"changed number": faithful.replace("2 つの例", "4 つの例"),
+		"decimal moved": faithful.replace("10.5 の比率", "105 の比率"),
+		"sign dropped": faithful.replace("-10 の変化", "10 の変化"),
 		"missing section": faithful.split("\n## 二番目の節")[0],
 		"swapped anchor": faithful.replace("{#second-section}", "{#other-section}"),
 		"changed link": faithful.replace("/terms/#22-restricted-persons", "/terms/#23-no-evasion"),
+		"other language": faithful.replace("[リスク](/risk/)と[市場一覧](/ja/markets/)", "[リスク](/risk/)と[市場一覧](/de/markets/)"),
+		"legal page translated": faithful.replace("[リスク](/risk/)", "[リスク](/ja/risk/)"),
+		"reference changed": faithful.replace("[list]: /ja/markets/", "[list]: /privacy/"),
+		"html link changed": faithful.replace("[規約](/terms/#22-restricted-persons)", "<a href='/privacy/'>規約</a>"),
 	};
-	const files = { "en.md": english, "stale/ja.md": japanese(faithful, { translatedFrom: 2 }) };
-	for (const [name, body] of Object.entries(variants)) files[`${name.replace(" ", "-")}/ja.md`] = japanese(body);
+	const files = { "en.md": english };
+	for (const [name, body] of Object.entries(variants)) files[`${name.replaceAll(" ", "-")}/ja.md`] = japanese(body);
+	// Stale (shared contract §4.2): an older translation is not compared, but its own wording is still checked.
+	files["stale/ja.md"] = japanese(variants["swapped anchor"].replace("{{value:fee.taker.base}}", "所定の料率"), { translatedFrom: 2 });
+	files["stale-wording/ja.md"] = japanese(`${faithful}\n\n最大レバレッジで取引できます。`, { translatedFrom: 2 });
+	files["ahead/ja.md"] = japanese(faithful, { translatedFrom: 4 });
 	const directory = tempDir(files);
-	const translationProblems = (name) =>
-		problemsOf(check({ type: "learn", files: [join(directory, name, "ja.md")], against: join(directory, "en.md") }))
-			.filter((problem) => problem.rule === "translation")
-			.map((problem) => problem.message);
+	const run = (name) => problemsOf(check({ type: "learn", files: [join(directory, name, "ja.md")], against: join(directory, "en.md") }));
+	const translationProblems = (name) => run(name).filter((problem) => problem.rule === "translation").map((problem) => problem.message);
+	const reports = (name, pattern) => assert.ok(translationProblems(name).some((message) => pattern.test(message)), `${name}: ${translationProblems(name).join(" | ")}`);
 	assert.deepEqual(translationProblems("faithful"), []);
-	assert.ok(translationProblems("dropped-token").some((message) => /the lead: missing value tokens "fee\.taker\.base"/.test(message)));
-	assert.ok(translationProblems("changed-number").some((message) => /#first-section: missing numbers "2"/.test(message)));
-	assert.ok(translationProblems("changed-number").some((message) => /#first-section: numbers "4" not in the English draft/.test(message)));
-	assert.ok(translationProblems("missing-section").some((message) => /sections differ from the English draft/.test(message)));
-	assert.ok(translationProblems("swapped-anchor").some((message) => /sections differ.*found #first-section, #other-section/.test(message)));
-	assert.ok(translationProblems("changed-link").some((message) => /missing links "\/terms\/#22-restricted-persons"/.test(message)));
-	assert.ok(translationProblems("stale").some((message) => /translatedFrom is 2 but the English draft is revision 3/.test(message)));
+	reports("dropped-token", /the lead: missing value tokens "fee\.taker\.base"/);
+	reports("changed-number", /#first-section: missing numbers "2"/);
+	reports("changed-number", /#first-section: numbers "4" not in the English draft/);
+	reports("decimal-moved", /#first-section: missing numbers "10\|5"/);
+	reports("sign-dropped", /#first-section: missing numbers "-10"/);
+	reports("missing-section", /sections differ from the English draft/);
+	reports("swapped-anchor", /sections differ.*found #first-section, #other-section/);
+	reports("changed-link", /missing links "\/terms\/#22-restricted-persons"/);
+	reports("other-language", /the lead: links "\/de\/markets\/" not in the English draft/);
+	reports("legal-page-translated", /the lead: links "\/ja\/risk\/" not in the English draft/);
+	reports("reference-changed", /#second-section: links "\/privacy\/" not in the English draft/);
+	reports("html-link-changed", /#second-section: links "\/privacy\/" not in the English draft/);
+	assert.deepEqual(translationProblems("stale"), [], "a stale translation's anchors and tokens are not compared");
+	assert.ok(run("stale-wording").some((problem) => problem.rule === "R5"), "a stale translation's wording is still checked");
+	reports("ahead", /translatedFrom is 4 but the English draft is only revision 3/);
+});
+
+test("problems of the English draft itself are reported on its translations, not dropped", () => {
+	const english = readFileSync(join(FIXTURES, "normal/en.md"), "utf8").replace("nativeReviewed: false", "nativeReviewed: maybe");
+	const directory = tempDir({ "en.md": english });
+	const result = check({ type: "learn", files: ["tests/fixtures/check-content/normal/ja.md"], against: join(directory, "en.md") });
+	assert.equal(result.ok, false);
+	assert.ok(
+		problemsOf(result).some((problem) => problem.rule === "translation" && /English draft .* has a problem of its own \(front-matter\): "nativeReviewed" must be true or false/.test(problem.message)),
+		JSON.stringify(problemsOf(result)),
+	);
 });
 
 test("a Q&A translation keeps the English items, tokens and numbers", () => {

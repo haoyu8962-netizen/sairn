@@ -118,13 +118,17 @@ export function scriptProblems(locale, text, thresholds = WRITING_THRESHOLDS) {
 	return problems;
 }
 
-/** The residual-English problem of a translation, or null. `text` is prose with the exempt terms already removed. */
-export function residualEnglishProblem(locale, text, thresholds = WRITING_THRESHOLDS) {
+/**
+ * The residual-English problem of a translation, or null. `text` is prose with the exempt terms already removed;
+ * `functionWords` is the rule set's list (part of rulesVersion).
+ */
+export function residualEnglishProblem(locale, text, thresholds = WRITING_THRESHOLDS, functionWords = ENGLISH_FUNCTION_WORDS) {
 	if (locale === "en") return null;
 	if (LATIN_LOCALES.has(locale)) {
 		const words = text.toLowerCase().match(/\p{L}+/gu) ?? [];
 		if (words.length < thresholds.minLettersToMeasure / 4) return null;
-		const english = words.filter((word) => ENGLISH_WORDS.has(word)).length;
+		const englishWords = functionWords === ENGLISH_FUNCTION_WORDS ? ENGLISH_WORDS : new Set(functionWords);
+		const english = words.filter((word) => englishWords.has(word)).length;
 		const share = english / words.length;
 		return share > thresholds.maxEnglishWordShare
 			? `${percent(share)} of the words are English function words (limit ${percent(thresholds.maxEnglishWordShare)})`

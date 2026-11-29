@@ -303,3 +303,54 @@ test("every English rule, planted into the English draft, is found; removed, the
 	found(ENGLISH_EXAMPLES.hip3, "R5", "isolated margin only");
 	assert.deepEqual(checkText(plant(""), "en", ruleSet), [], "the English draft passes without the planted sentence");
 });
+
+// --------------------------------------------------------------------------------------------------------------
+// Pinned entries and the review's sentences (review round 1, item 10). Both files live outside the lists, so a
+// deleted or renumbered entry, or a changed rule, fails here instead of taking its own examples away with it.
+
+const SNAPSHOT = JSON.parse(readFileSync(resolve(WEBSITE_ROOT, "tests/fixtures/content-rules/locale-list-snapshot.json"), "utf8"));
+const REVIEW_CASES = JSON.parse(readFileSync(resolve(WEBSITE_ROOT, "tests/fixtures/content-rules/review-cases.json"), "utf8"));
+const REAL = DIRECTORIES[0].lists;
+
+test("every real list keeps exactly its pinned entry ids and rules", () => {
+	assert.deepEqual(Object.keys(SNAPSHOT.lists).sort(), [...REAL.keys()].sort());
+	for (const [locale, pinned] of Object.entries(SNAPSHOT.lists)) {
+		assert.deepEqual(
+			REAL.get(locale).entries.map(({ id, rule }) => ({ id, rule })),
+			pinned.map(({ id, rule }) => ({ id, rule })),
+			`${locale}: entries differ from tests/fixtures/content-rules/locale-list-snapshot.json`,
+		);
+	}
+});
+
+test("every pinned example, planted into a clean draft of its language, is found by its pinned entry", () => {
+	const ruleSet = loadRuleSet();
+	for (const [locale, pinned] of Object.entries(SNAPSHOT.lists)) {
+		const clean = cleanDraft(REAL.get(locale));
+		for (const { id, rule, example } of pinned) {
+			const problems = checkText(clean.replace("MARKER", example), locale, ruleSet);
+			assert.ok(problems.some((problem) => problem.rule === rule && problem.message.includes(`(${id})`)), `${id}: ${JSON.stringify(example)} was not found`);
+		}
+	}
+});
+
+test("the review's violating sentences are found by the entry they belong to; ordinary sentences pass", () => {
+	const ruleSet = loadRuleSet();
+	assert.equal(REVIEW_CASES.found.length, 19, "the review's 18 sentences and the full-name VPN one");
+	for (const { locale, id, text } of REVIEW_CASES.found) {
+		const problems = checkText(cleanDraft(REAL.get(locale)).replace("MARKER", text), locale, ruleSet);
+		assert.ok(problems.some((problem) => problem.message.includes(`(${id})`)), `${id}: ${JSON.stringify(text)} was not found`);
+	}
+	for (const { locale, text } of REVIEW_CASES.passes) {
+		const problems = checkText(cleanDraft(REAL.get(locale)).replace("MARKER", text), locale, ruleSet).filter((problem) => WORDING_RULES.includes(problem.rule));
+		assert.deepEqual(problems, [], `${locale}: ${JSON.stringify(text)}`);
+	}
+});
+
+test("no list exempts a sentence because it carries a prohibition word (R12, decided 2026-11-29)", () => {
+	for (const list of REAL.values()) {
+		for (const entry of list.entries) {
+			assert.ok(!/\(\?<!\(\?:[^)]*(?:禁止|prohib|interdi|verboten|يحظر|निषिद्ध|금지)/.test(entry.pattern), `${entry.id} still has a prohibition guard`);
+		}
+	}
+});

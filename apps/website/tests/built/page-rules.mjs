@@ -2,18 +2,56 @@
 // functions over a parsed page so the same checks run on dist/ (locale-page-rules.test.mjs) and on the fixture pages
 // that prove they fail (tests/locale-page-checks.test.mjs).
 //
-// - Restricted-location notice (R7): every page has a <p data-restricted-notice> in the footer, in the page's
-//   language, linking to the Terms §2.2 anchor (not just any anchor of the Terms).
-// - Risk sentence (R6): every [data-cta-group] that links into the terminal holds the risk sentence of the page's
-//   language; every terminal link outside the header sits in or next to such a group (market pages: inside the
-//   page-level group); the header carries no risk text; the legal pages keep their existing exception.
+// - Restricted-location notice (R7): every page has a <p data-restricted-notice> in the footer that says exactly
+//   what its language's common dictionary says, written in that language, and links inside the site to the Terms
+//   §2.2 anchor (not just any anchor of the Terms, and not another host's /terms/).
+// - Risk sentence (R6): every [data-cta-group] that links into the terminal shows the risk sentence of the page's
+//   language (text a reader cannot see does not count); every terminal link outside the header sits inside such a
+//   group. Market pages have one page-level group on their <main>, and every terminal link sits inside it. The header
+//   carries no risk text; the legal pages keep their existing exception. The existing English home page keeps the
+//   rule site.test.mjs has always applied to it: a link may also sit in a <section> that holds such a group.
+// - Dictionaries: the risk sentence and the notice of every non-English common dictionary are written in the
+//   dictionary's own language and are not the English sentences.
 
 import { scriptProblems, WRITING_THRESHOLDS } from "../../scripts/content-rules/writing.mjs";
-import { byName, closest, findAll, hasAttr, normalizedText } from "./html.mjs";
+import { byName, closest, contains, findAll, hasAttr, normalizedText } from "./html.mjs";
 
 const BASE = "https://site.test";
 
 export const TERMINAL_LINK = (element) => element.name === "a" && /[?&]utm_source=website(?:&|$)/.test(element.attrs.href ?? "");
+
+const BLOCKS = new Set(["article", "br", "details", "div", "figcaption", "figure", "footer", "h1", "h2", "h3", "h4", "header", "li", "main", "nav", "ol", "p", "section", "summary", "ul"]);
+
+/** An element a reader does not see: `hidden`, `aria-hidden="true"`, the `sr-only` class, or an inline display:none. */
+export function isHiddenElement(element) {
+	return (
+		Object.hasOwn(element.attrs, "hidden") ||
+		element.attrs["aria-hidden"] === "true" ||
+		/(?:^|\s)sr-only(?:\s|$)/.test(element.attrs.class ?? "") ||
+		/(?:display\s*:\s*none|visibility\s*:\s*hidden)/i.test(element.attrs.style ?? "")
+	);
+}
+
+/** Whether `element` and every ancestor of it are shown. */
+export function isShown(element) {
+	for (let current = element; current; current = current.parent) {
+		if (current.type === "element" && current.attrs && isHiddenElement(current)) return false;
+	}
+	return true;
+}
+
+function shownRaw(node) {
+	if (node.type === "text") return node.value;
+	if (node.type !== "element") return "";
+	if (node.name === "script" || node.name === "style" || node.name === "template" || isHiddenElement(node)) return "";
+	const text = node.children.map(shownRaw).join("");
+	return BLOCKS.has(node.name) ? ` ${text} ` : text;
+}
+
+/** The text a reader is shown, whitespace collapsed: hidden elements, scripts and styles left out. */
+export function shownText(node) {
+	return shownRaw(node).replace(/\s+/g, " ").trim();
+}
 
 /** The id of the Terms heading of §2.2 ("2.2. Restricted Persons"). */
 export function termsRestrictedAnchor(termsDocument) {
@@ -21,6 +59,9 @@ export function termsRestrictedAnchor(termsDocument) {
 	if (headings.length !== 1 || !headings[0].attrs.id) throw new Error("the Terms page has no single §2.2 heading with an id");
 	return headings[0].attrs.id;
 }
+
+// A notice or a dictionary sentence is short, so measure it whatever its length.
+const SHORT_TEXT_THRESHOLDS = { ...WRITING_THRESHOLDS, minLettersToMeasure: 0 };
 
 /** Problems with the notice's language: English names the restricted locations; other languages are written in their own script. */
 export function noticeLanguageProblems(text, locale) {
@@ -30,55 +71,146 @@ export function noticeLanguageProblems(text, locale) {
 	return scriptProblems(locale, text, SHORT_TEXT_THRESHOLDS);
 }
 
-// A notice is one short sentence, so measure it whatever its length.
-const SHORT_TEXT_THRESHOLDS = { ...WRITING_THRESHOLDS, minLettersToMeasure: 0 };
+/**
+ * What a page's notice must say, from its language's common dictionary. With the keys of work package B step 2 it is
+ * `restricted.footer` with `{termsLink}` filled by `restricted.termsLink`, exactly, and the link says
+ * `restricted.termsLink`. A dictionary that has only `restricted.notice` (the interface skeleton, whose English footer
+ * goes on to name the Terms) gives the notice's opening: `restricted.notice` without its closing full stop.
+ */
+export function expectedNotice(dictionary) {
+	if (!dictionary) return null;
+	const footer = dictionary["restricted.footer"];
+	const link = dictionary["restricted.termsLink"];
+	if (typeof footer === "string" && typeof link === "string" && footer.includes("{termsLink}")) {
+		return { text: collapse(footer.replace("{termsLink}", link)), linkText: collapse(link) };
+	}
+	const notice = dictionary["restricted.notice"];
+	if (typeof notice === "string" && notice.trim() !== "") return { opening: collapse(notice).replace(/[.。．!！?？۔।]+$/u, "") };
+	return null;
+}
 
-export function restrictedNoticeProblems(document, { locale, anchor }) {
+const collapse = (text) => text.replace(/\s+/g, " ").trim();
+
+/** An href that leaves the site: a scheme (`https:`, `mailto:`) or a protocol-relative `//host`. */
+const OFF_SITE = (href) => /^[a-z][a-z0-9+.-]*:/i.test(href) || href.startsWith("//");
+
+export function restrictedNoticeProblems(document, { locale, anchor, notice: expected }) {
 	const notices = findAll(document, hasAttr("data-restricted-notice"));
 	if (notices.length === 0) return ["no [data-restricted-notice] on the page"];
 	const problems = [];
 	for (const notice of notices) {
-		const text = normalizedText(notice);
+		const text = shownText(notice);
 		const where = `"${text.slice(0, 60)}"`;
 		if (notice.name !== "p") problems.push(`${where}: the notice is a <${notice.name}>, not a <p>`);
 		if (!closest(notice, byName("footer"))) problems.push(`${where}: the notice is not in the shared footer`);
+		if (!isShown(notice)) problems.push(`${where}: the notice is hidden`);
 		const termsLinks = findAll(notice, (element) => element.name === "a" && new URL(element.attrs.href ?? "", BASE).pathname === "/terms/");
 		if (termsLinks.length === 0) problems.push(`${where}: the notice does not link to the Terms`);
 		for (const link of termsLinks) {
-			const hash = decodeURIComponent(new URL(link.attrs.href, BASE).hash.slice(1));
+			const href = link.attrs.href ?? "";
+			if (OFF_SITE(href)) problems.push(`${where}: links to ${href}, which is not the site's own Terms page`);
+			const hash = decodeURIComponent(new URL(href, BASE).hash.slice(1));
 			if (hash !== anchor) problems.push(`${where}: links to /terms/#${hash}, not to §2.2 (#${anchor})`);
+			if (expected?.linkText && shownText(link) !== expected.linkText) problems.push(`${where}: the Terms link says "${shownText(link)}", not "${expected.linkText}"`);
 		}
+		if (!expected) problems.push(`${where}: the ${locale} common dictionary has no restricted.notice to compare with`);
+		else if (expected.text !== undefined && text !== expected.text) problems.push(`${where}: the notice is not the ${locale} dictionary's sentence "${expected.text}"`);
+		else if (expected.opening !== undefined && !text.startsWith(expected.opening)) problems.push(`${where}: the notice does not open with the ${locale} dictionary's "${expected.opening}"`);
 		for (const problem of noticeLanguageProblems(text, locale)) problems.push(`${where}: ${problem}`);
 	}
 	return problems;
 }
 
-export function riskSentenceProblems(document, { locale, riskSentence, legal = false, marketPage = false }) {
+/**
+ * `sectionGroups` keeps, for the existing English home page only, the rule site.test.mjs applies to it: a terminal
+ * link outside any group may sit in a <section> that is or holds a group carrying the risk sentence (the hero's market
+ * buttons sit next to the hero's call-to-action group).
+ */
+export function riskSentenceProblems(document, { locale, riskSentence, legal = false, marketPage = false, sectionGroups = false }) {
 	if (legal) return [];
 	const problems = [];
-	const links = findAll(document, TERMINAL_LINK);
-	for (const group of findAll(document, hasAttr("data-cta-group"))) {
+	const carries = (group) => Boolean(riskSentence) && isShown(group) && shownText(group).includes(riskSentence);
+	const groups = findAll(document, hasAttr("data-cta-group"));
+	for (const group of groups) {
 		if (findAll(group, TERMINAL_LINK).length === 0) continue;
 		if (!riskSentence) problems.push(`a [data-cta-group] links into the terminal, but ${locale} has no risk sentence`);
-		else if (!normalizedText(group).includes(riskSentence)) problems.push(`a [data-cta-group] with terminal links has no ${locale} risk sentence`);
+		else if (!carries(group)) problems.push(`a [data-cta-group] with terminal links shows no ${locale} risk sentence`);
 	}
-	for (const link of links) {
-		const where = link.attrs.href;
-		if (closest(link, byName("header"))) continue;
-		if (marketPage) {
-			if (!closest(link, hasAttr("data-cta-group"))) problems.push(`${where}: a market page's terminal link sits outside the page-level [data-cta-group]`);
-			continue;
+	const links = findAll(document, TERMINAL_LINK).filter((link) => !closest(link, byName("header")));
+	if (marketPage) {
+		const pageGroups = findAll(document, (element) => element.name === "main" && hasAttr("data-cta-group")(element));
+		if (pageGroups.length !== 1) {
+			problems.push(`a market page has its page-level [data-cta-group] on its <main> (found ${pageGroups.length})`);
+		} else if (!carries(pageGroups[0])) {
+			problems.push(`the market page's <main data-cta-group> shows no ${locale} risk sentence`);
 		}
-		const section = closest(link, byName("section"));
-		if (!section) {
-			problems.push(`${where} sits outside any <section> or the header`);
-			continue;
+		for (const link of links) {
+			if (!pageGroups.some((group) => contains(group, link))) problems.push(`${link.attrs.href}: a market page's terminal link sits outside the page-level [data-cta-group]`);
 		}
-		const grouped = closest(section, hasAttr("data-cta-group")) || findAll(section, hasAttr("data-cta-group")).length > 0;
-		if (!grouped) problems.push(`${where}: its <section> neither sits in nor contains a [data-cta-group]`);
+	} else {
+		for (const link of links) {
+			const where = link.attrs.href;
+			const group = closest(link, hasAttr("data-cta-group"));
+			if (group && carries(group)) continue;
+			if (!group && sectionGroups) {
+				const section = closest(link, byName("section"));
+				const besides = section ? [section, ...findAll(section, hasAttr("data-cta-group"))].filter((candidate) => hasAttr("data-cta-group")(candidate)) : [];
+				if (besides.some((candidate) => carries(candidate) && findAll(candidate, TERMINAL_LINK).length > 0)) continue;
+				problems.push(`${where}: neither its [data-cta-group] nor its <section> holds a group with terminal links and the ${locale} risk sentence`);
+				continue;
+			}
+			problems.push(group ? `${where}: its [data-cta-group] shows no ${locale} risk sentence` : `${where}: sits outside any [data-cta-group] with the ${locale} risk sentence`);
+		}
 	}
 	for (const header of findAll(document, byName("header"))) {
 		if (riskSentence && normalizedText(header).includes(riskSentence)) problems.push("the header carries the risk sentence");
 	}
 	return problems;
+}
+
+/**
+ * The dictionary sentences a reader sees next to every terminal link and in every footer. The Terms link's own label
+ * (`restricted.termsLink`) is a name, not a sentence: a Japanese one may be all kanji (利用規約), so it is left out.
+ */
+export const SENTENCE_KEYS = ["risk.sentence", "restricted.notice", "restricted.footer"];
+
+/**
+ * Problems with the risk sentence and the notice of one language's common dictionary: written in the language's own
+ * script and not left as the English sentence. Missing keys are the dictionary tests' business (shared contract §10).
+ */
+export function dictionarySentenceProblems(locale, dictionary, englishDictionary) {
+	if (locale === "en") return [];
+	const problems = [];
+	for (const key of SENTENCE_KEYS) {
+		const value = dictionary[key];
+		if (typeof value !== "string") continue;
+		const text = value.replace(/\{[A-Za-z][A-Za-z0-9_]*\}/g, " ").trim();
+		if (englishDictionary && value === englishDictionary[key]) problems.push(`${key}: still the English text`);
+		for (const problem of scriptProblems(locale, text, SHORT_TEXT_THRESHOLDS)) problems.push(`${key}: ${problem}`);
+	}
+	return problems;
+}
+
+/**
+ * Markers that exist only in the Arabic mixed-direction test page (tests/fixtures/bidi/ar-mixed.astro); the tests
+ * check that each one is in that file and in no file under src/. A page of an ordinary build that carries one is the
+ * fixture leaking, whatever its path and even with data-fixture-page removed.
+ */
+export const BIDI_FIXTURE_MARKERS = ["data-fixture-page", "data-ltr-case", "اختبار اتجاه النص"];
+
+/** The built files that are, or carry, a fixture: by name, by the word fixture, or by a bidi fixture marker. */
+export function fixtureLeaks(files, read) {
+	const textual = /\.(?:html|xml|json|txt|js|css|webmanifest)$/;
+	const leaks = [];
+	for (const file of files) {
+		if (/fixture/i.test(file)) {
+			leaks.push(`${file}: named after a fixture`);
+			continue;
+		}
+		if (!textual.test(file)) continue;
+		const text = read(file);
+		if (/fixture/i.test(text)) leaks.push(`${file}: carries the word fixture`);
+		for (const marker of BIDI_FIXTURE_MARKERS) if (text.includes(marker)) leaks.push(`${file}: carries the bidi fixture's ${marker}`);
+	}
+	return leaks;
 }
