@@ -21,7 +21,7 @@ import { marketsDictionary } from "../src/lib/markets/dictionary.ts";
 import { QUOTE_UNIT_CODES } from "../src/lib/markets/terms.ts";
 import { directoryView, marketPageView } from "../src/lib/markets/views.ts";
 import { BRAND_NAME } from "../src/config/brand.ts";
-import { partsText, pinnedCatalog, pinnedInput } from "./market-test-input.mjs";
+import { partsText, pinnedCatalog, pinnedInput, pinnedListing } from "./market-test-input.mjs";
 
 const NOW = new Date("2026-11-29T00:00:00Z");
 const COMMON = (key, params = {}) =>
@@ -365,7 +365,7 @@ test("factsHash: volume does not count; settlement, unit, referent, size decimal
 test("xyz:TSM: the deployer's full name and the not-reviewed statement, its own margin mode and fees, not shares, closed pricing", () => {
 	const catalog = batchTwoOpen();
 	const view = marketPageView(viewContext(catalog), "xyz:TSM");
-	const listing = MARKET_STRUCTURE.dexes.find((dex) => dex.dex === "xyz").markets.find((market) => market.coin === "xyz:TSM");
+	const listing = pinnedListing("xyz:TSM");
 	assert.equal(view.title, "TSMC perpetual (xyz:TSM) by XYZ");
 	assert.equal(view.notReviewed, `XYZ deploys and runs this market. ${BRAND_NAME} is the interface and does not review these markets.`);
 	assert.equal(view.facts.find((fact) => fact.label === "Isolated margin only").value, listing.onlyIsolated ? "Yes" : "No");

@@ -72,7 +72,7 @@ export function templateProblems({ file, text }) {
 
 test("the market templates write no text, contract code or count of their own", () => {
 	assert.ok(TEMPLATES.length >= 14, TEMPLATES.map((template) => template.file).join(", "));
-	assert.ok(COINS.includes("BTC") && COINS.includes("TSM"));
+	assert.ok(COINS.includes("BTC") && COINS.includes("SKHX"));
 	assert.deepEqual(TEMPLATES.flatMap(templateProblems), []);
 });
 
@@ -87,7 +87,7 @@ test("the check fails on a main-dex code, a count or a sentence written by hand"
 	assert.match(mutate(page, "<MarketQa", '<p>{"BTC"}</p>\n\t<MarketQa'), /names the market BTC/);
 	assert.match(mutate(directory, "</main>", "<p>999 markets</p></main>"), /writes text of its own: "999 markets"/);
 	assert.match(mutate(directory, "</main>", '<p>{"999 markets"}</p></main>'), /writes a count, "999 markets"/);
-	assert.match(mutate(page, "<MarketQa", "<p>{view.coin === 'TSM' ? 'a' : 'b'}</p>\n\t<MarketQa"), /names the market TSM/);
+	assert.match(mutate(page, "<MarketQa", "<p>{view.coin === 'SKHX' ? 'a' : 'b'}</p>\n\t<MarketQa"), /names the market SKHX/);
 	assert.deepEqual(templateProblems(page), []);
 });
 

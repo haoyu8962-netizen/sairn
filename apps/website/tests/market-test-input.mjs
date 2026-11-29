@@ -15,11 +15,53 @@ export const TEST_BATCHES = [
 	{ batch: 2, scope: "batch 2 of the tests", openings: [] },
 ];
 
-/** The site's catalog input with the tests' batches and no migration but the fixtures'. */
+/**
+ * The snapshot rows of the non-featured contracts the state tests name, frozen from the snapshot fetched
+ * 2026-11-28T09:58:01Z. Featured markets must stay in the committed snapshot (structure.ts), these need not: a
+ * snapshot refresh after xyz:TSM or xyz:BABA is delisted, or after their volume or fee settings change, would
+ * otherwise change these tests' expectations (gate of 2026-11-29). They replace the committed rows or are added back.
+ */
+export const PINNED_LISTINGS = {
+	xyz: [
+		{ coin: "xyz:TSM", category: "stocks", displayName: "TSM", szDecimals: 3, onlyIsolated: true, growthMode: true, deployerFeeScale: "1.0", dayNtlVlm: "2583147" },
+		{ coin: "xyz:BABA", category: "stocks", displayName: "BABA", szDecimals: 3, onlyIsolated: true, growthMode: true, deployerFeeScale: "1.0", dayNtlVlm: "811707" },
+	],
+};
+
+function pinnedSnapshot(snapshot) {
+	return {
+		...snapshot,
+		dexes: snapshot.dexes.map((dex) => {
+			const pinned = PINNED_LISTINGS[dex.dex];
+			if (!pinned) return dex;
+			const byCoin = new Map(pinned.map((listing) => [listing.coin, listing]));
+			const present = new Set(dex.markets.map((listing) => listing.coin));
+			return {
+				...dex,
+				markets: [
+					...dex.markets.map((listing) => byCoin.get(listing.coin) ?? listing),
+					...pinned.filter((listing) => !present.has(listing.coin)),
+				],
+			};
+		}),
+	};
+}
+
+/** The snapshot row a state test reads for a contract, from the pinned snapshot. */
+export function pinnedListing(coin, fixtures = false) {
+	for (const dex of pinnedSnapshot(siteCatalogInput(fixtures).snapshot).dexes) {
+		const listing = dex.markets.find((market) => market.coin === coin);
+		if (listing) return listing;
+	}
+	return null;
+}
+
+/** The site's catalog input with the tests' batches, no migration but the fixtures', and the pinned snapshot rows. */
 export function pinnedInput(fixtures = false, change = {}) {
 	const input = siteCatalogInput(fixtures);
 	return {
 		...input,
+		snapshot: pinnedSnapshot(input.snapshot),
 		batches: fixtures ? [...TEST_BATCHES, ...FIXTURE_BATCHES] : TEST_BATCHES,
 		migrations: fixtures ? FIXTURE_MIGRATIONS : [],
 		...change,

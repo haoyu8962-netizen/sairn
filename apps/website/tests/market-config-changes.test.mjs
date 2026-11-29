@@ -1,5 +1,6 @@
 // Legal configuration changes leave the market tests green (work package D, review of 2026-11-29): opening batch 2,
-// adding the first migration, a non-featured market leaving the snapshot, and a normal first release written to the
+// adding the first migration, a non-featured market leaving the snapshot (also xyz:TSM and xyz:BABA, which the
+// state tests name and read from PINNED_LISTINGS of market-test-input.mjs), and a normal first release written to the
 // committed ledger. Each change is made in a copy of the website's src/ and tests/ (node_modules, apps/terminal and
 // brand/ are linked, not copied, and only read), and the market test files that assert states run there. Before
 // these tests used pinned inputs (market-test-input.mjs), the first three changes failed them: the batch test
@@ -20,6 +21,7 @@ const STATE_TESTS = [
 	"tests/market-provider.test.mjs",
 	"tests/market-lastmod.test.mjs",
 	"tests/market-fee-example.test.mjs",
+	"tests/market-template-source.test.mjs",
 ];
 
 function copyOfWebsite() {
@@ -70,6 +72,12 @@ const CHANGES = {
 		edit(website, "src/data/market-structure.json", (text) => {
 			const snapshot = JSON.parse(text);
 			for (const dex of snapshot.dexes) dex.markets = dex.markets.filter((market) => market.coin !== "xyz:GME");
+			return `${JSON.stringify(snapshot, null, "\t")}\n`;
+		}),
+	"the non-featured contracts the state tests name leave the snapshot": (website) =>
+		edit(website, "src/data/market-structure.json", (text) => {
+			const snapshot = JSON.parse(text);
+			for (const dex of snapshot.dexes) dex.markets = dex.markets.filter((market) => market.coin !== "xyz:TSM" && market.coin !== "xyz:BABA");
 			return `${JSON.stringify(snapshot, null, "\t")}\n`;
 		}),
 	"a normal first release is written to the ledger": (website) =>

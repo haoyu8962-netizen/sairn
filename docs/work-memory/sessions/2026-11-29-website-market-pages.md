@@ -203,6 +203,14 @@ Codex 对固定范围 `53a62b6b..628cf16f` 做了只读的对抗评审，协调�
 
 返工后单页资格没有变：普通构建英语仍是 7 个 `pending`（BTC、io:OAI、xyz:CL、xyz:JPY、xyz:SKHX、xyz:SNDK、xyz:XYZ100）；在进程里把第 2 批对英语打开，仍是 24 个可生成、28 个 `market-ineligible`，原因和上面「交给 G 的预览计划」相同。
 
+### 第 1 轮返工的把关（2026-11-29，`4b1a0c7a` 之后）
+
+独立把关在草稿副本里自己构造了阻断 2 的事件序列，和返工自带的测试不同：第 2 批对 `en`、`ja` 同时打开，加 `io:NVDA → xyz:NVDA` 迁移，从快照删掉 `SOL` 和 `xyz:TSM`，往台账写 `markets/xyz-cl` 的首发记录。状态测试 80 条里 3 条失败，都因为 `xyz:TSM` 离开了快照：`market-catalog.test.mjs` 的单页条件和 xyz:TSM 视图两条、`market-provider.test.mjs` 的首发一条（`xyz-tsm` 变成 `market-missing`）。返工的变异只删了测试没点名的 `xyz:GME`，所以没发现；`market-template-source.test.mjs` 也要求快照里有 `TSM`。
+
+修正：`tests/market-test-input.mjs` 加 `PINNED_LISTINGS`，把状态测试点名的两个非精选合约 `xyz:TSM`、`xyz:BABA` 的快照行冻结在 2026-11-28 的值上，`pinnedInput` 用它替换或补回；xyz:TSM 视图测试改读 `pinnedListing`；模板源码测试的例子从 `TSM` 换成精选的 `SKHX`（精选合约离开快照时 `structure.ts` 让构建失败）；`market-config-changes.test.mjs` 加一条「测试点名的非精选合约离开快照」，并把 `market-template-source.test.mjs` 加进它跑的文件。修正后同一个事件序列下 83 条全过。另外三条复核没有发现问题：`xyz:CL → xyz:BRENTOIL` 两个都在快照里时 BRENTOIL 可生成、CL 是迁移说明；把 io:OAI 的结算日改成 2099-09-02 后 `factsHash` 和目录行都变，io:ANTH 的条款为空且不可生成；十份词典的 `fees.twap` 只有 `{taker}`。
+
+把关时 `pnpm --filter @sairn/website test` 有一次 `market-pages-build.test.mjs` 以 `ENOENT … node_modules/.astro/data-store.json.tmp` 失败（同一个 `.astro` 缓存目录被并行的构建测试争用），紧接着连跑两次都是 220 条全过；没查到根因，记在这里。
+
 ## 验证与限制
 
 全部在本机工作树、Node 24.15.0 上跑（2026-11-29）。
