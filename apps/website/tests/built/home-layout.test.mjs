@@ -170,8 +170,11 @@ test("the build ships only the Plex Sans and Plex Mono latin fonts and preloads 
 		assert.match(rule, /unicode-range:U\+0000-00FF,/, "latin subset only");
 		assert.equal(rule.match(/@font-face/g)?.length, 1, "no generated fallback face (astro.config.mjs explains why)");
 	}
-	// Glyphs outside the latin files (→, ▲▼) keep coming from the same system fonts as before the Fonts API.
-	assert.match(sansFaces, /--font-plex-sans:"IBM Plex Sans Variable-\w+","IBM Plex Sans",ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-serif;/);
+	// Glyphs outside the latin files (→, ▲▼) keep coming from the same system fonts as before the Fonts API: the
+	// generic families moved from the Fonts API's variable into --font-sans (src/styles/locale-fonts.css), so that
+	// each page language's system fonts can come before them; the English stack is the same list as before.
+	assert.match(sansFaces, /--font-plex-sans:"IBM Plex Sans Variable-\w+","IBM Plex Sans";/);
+	assert.match(css, /:root\{--font-sans:var\(--font-plex-sans\), ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif\}/);
 	assert.match(monoFaces, /--font-plex-mono:"IBM Plex Mono-\w+",ui-monospace,"SF Mono",Menlo,Consolas,monospace;/);
 
 	const preloads = findAll(HOME, (element) => element.name === "link" && element.attrs.rel === "preload");

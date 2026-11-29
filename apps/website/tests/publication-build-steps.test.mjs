@@ -8,7 +8,9 @@ import test from "node:test";
 import { pathToFileURL } from "node:url";
 import {
 	BUILD_STEPS_DIR,
+	FIXTURE_ROUTE,
 	listBuildSteps,
+	MANIFEST_ROUTE,
 	PLAN_ROUTE,
 	planModeEnabled,
 	publication,
@@ -67,28 +69,68 @@ test("the committed build-steps directory lists its *.mjs steps by file name, an
 	assert.deepEqual(listBuildSteps(join(tmpdir(), "no-such-build-steps-directory")), []);
 });
 
+const EMPTY_MANIFEST_DATA = JSON.stringify({ mode: "build", pages: [], excluded: [], notices: [] });
+
 test("the build-done hook runs the steps, except in the plan build", async () => {
 	await withDirectory({ "10-mark.mjs": appendStep("ran") }, async (directory) => {
 		const logger = { info() {} };
-		for (const [env, expected] of [
+		for (const [extra, expected] of [
 			[{ WEBSITE_PUBLICATION_MODE: "plan" }, false],
 			[{}, true],
 		]) {
 			const dist = mkdtempSync(join(tmpdir(), "dist-"));
+			const release = mkdtempSync(join(tmpdir(), "release-"));
+			const env = { ...extra, WEBSITE_RELEASE_DIR: release };
 			try {
-				await publication({ directory, env }).hooks["astro:build:done"]({ dir: pathToFileURL(`${dist}/`), logger });
-				assert.equal(existsSync(join(dist, "order.txt")), expected, JSON.stringify(env));
+				writeFileSync(join(dist, MANIFEST_ROUTE.slice(1)), EMPTY_MANIFEST_DATA);
+				const integration = publication({ directory, env });
+				integration.hooks["astro:config:done"]({ config: { site: "https://example.test" } });
+				await integration.hooks["astro:build:done"]({ dir: pathToFileURL(`${dist}/`), logger });
+				assert.equal(existsSync(join(dist, "order.txt")), expected, JSON.stringify(extra));
+				assert.equal(existsSync(join(release, "objects.json")), expected, "the object manifest is written after the steps");
+				if (expected) {
+					const objects = JSON.parse(readFileSync(join(release, "objects.json"), "utf8")).objects.map((object) => object.path);
+					assert.deepEqual(objects, ["order.txt"], "the steps' file is listed and the manifest data file is gone");
+				}
 			} finally {
 				rmSync(dist, { recursive: true, force: true });
+				rmSync(release, { recursive: true, force: true });
 			}
 		}
 	});
 });
 
+test("the build-done hook fails when the build served no manifest data", async () => {
+	const dist = mkdtempSync(join(tmpdir(), "dist-"));
+	const release = mkdtempSync(join(tmpdir(), "release-"));
+	try {
+		const integration = publication({ directory: join(tmpdir(), "no-such-build-steps-directory"), env: { WEBSITE_RELEASE_DIR: release } });
+		integration.hooks["astro:config:done"]({ config: { site: "https://example.test" } });
+		await assert.rejects(
+			integration.hooks["astro:build:done"]({ dir: pathToFileURL(`${dist}/`), logger: { info() {} } }),
+			/did not serve \/publication-manifest\.json/,
+		);
+	} finally {
+		rmSync(dist, { recursive: true, force: true });
+		rmSync(release, { recursive: true, force: true });
+	}
+});
+
 test("the integrations: build steps after the build, skipped in plan mode; the plan route only in the plan build", () => {
 	assert.equal(planModeEnabled({ WEBSITE_PUBLICATION_MODE: "plan" }), true);
 	assert.equal(planModeEnabled({}), false);
-	assert.deepEqual(Object.keys(publication().hooks), ["astro:build:done"]);
+	assert.deepEqual(Object.keys(publication().hooks), ["astro:config:setup", "astro:config:done", "astro:build:done"]);
+	const routes = (env) => {
+		const list = [];
+		publication({ env }).hooks["astro:config:setup"]({ injectRoute: (route) => list.push(route) });
+		return list.map((route) => [route.pattern, route.prerender, String(route.entrypoint).replace(/^.*\/src\//, "src/")]);
+	};
+	const manifestRoute = [MANIFEST_ROUTE, true, "src/lib/publication/manifest-endpoint.ts"];
+	const fixtureRoute = [FIXTURE_ROUTE, true, "src/lib/publication/fixture-page.astro"];
+	assert.deepEqual(routes({}), [manifestRoute], "a normal build serves the manifest data and no fixture route");
+	assert.deepEqual(routes({ WEBSITE_FIXTURES: "0" }), [manifestRoute]);
+	assert.deepEqual(routes({ WEBSITE_FIXTURES: "1" }), [manifestRoute, fixtureRoute], "the fixture route only with the switch on");
+	assert.deepEqual(routes({ WEBSITE_PUBLICATION_MODE: "plan" }), [], "the plan build writes no manifests");
 	const injected = [];
 	publicationPlan().hooks["astro:config:setup"]({ injectRoute: (route) => injected.push(route) });
 	assert.equal(injected.length, 1);

@@ -1,5 +1,4 @@
 import { defineConfig, fontProviders } from "astro/config";
-import sitemap from "@astrojs/sitemap";
 import tailwindcss from "@tailwindcss/vite";
 import brand from "../../brand/brand.json" with { type: "json" };
 import { publication } from "./integrations/publication.mjs";
@@ -49,12 +48,14 @@ export default defineConfig({
 	// Generated fallback metrics stay off: Astro 7.4.2 writes the metric-matched fallback face (local Arial or Courier
 	// New) without the subset's unicode-range, so it would take over every glyph outside the latin files (the → of
 	// every link, the ▲▼ of the 24h changes) instead of the system font that draws them today.
+	// Plex Sans lists no generic family: src/styles/locale-fonts.css appends them to `--font-sans` after each page
+	// language's system fonts, which could otherwise only come after `system-ui` and `sans-serif`.
 	fonts: [
 		{
 			provider: fontProviders.local(),
 			name: "IBM Plex Sans Variable",
 			cssVariable: "--font-plex-sans",
-			fallbacks: ["IBM Plex Sans", "ui-sans-serif", "system-ui", "-apple-system", "Segoe UI", "sans-serif"],
+			fallbacks: ["IBM Plex Sans"],
 			optimizedFallbacks: false,
 			options: {
 				variants: [
@@ -100,9 +101,11 @@ export default defineConfig({
 	markdown: {
 		syntaxHighlight: false,
 	},
-	// The blog stays out of the sitemap (and noindex) until its first article is published.
-	// publication() runs the build steps of build-steps/ after every other integration has written its files.
-	integrations: [sitemap({ filter: (page) => !new URL(page).pathname.startsWith("/blog/") }), publication()],
+	// The sitemaps are endpoints under src/pages/ that read the page registry (shared contract §8), not an
+	// integration; /blog/ stays out because the existing-page provider registers it as not indexable.
+	// publication() writes the release manifests and runs the build steps of build-steps/ after every other
+	// integration has written its files, and the object manifest last.
+	integrations: [publication()],
 	vite: {
 		plugins: [tailwindcss()],
 	},

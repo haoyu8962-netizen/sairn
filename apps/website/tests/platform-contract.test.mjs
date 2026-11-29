@@ -105,7 +105,8 @@ test("the page is light by default and ?theme=dark switches it before paint, for
 	const head = BASE.slice(BASE.indexOf("<head>"), BASE.indexOf("</head>"));
 	assert.ok(head.indexOf('name="theme-color"') < head.indexOf("data-theme-query"), "the script updates a meta that precedes it");
 	assert.ok(head.indexOf('name="color-scheme" content="light"') < head.indexOf("data-theme-query"));
-	assert.match(BASE, /<html lang="en">/, "no theme class is hard-coded on <html>");
+	// <html> carries the page language and direction from the locale table (built pages: tests/built/i18n-site.test.mjs).
+	assert.match(BASE, /<html lang=\{language\.lang\} dir=\{language\.direction\}>/, "no theme class is hard-coded on <html>");
 
 	assert.deepEqual(runThemeScript("").theme, undefined);
 	const dark = runThemeScript("?theme=dark");

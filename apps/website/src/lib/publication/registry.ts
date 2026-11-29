@@ -52,28 +52,43 @@ export async function resolvePublication(input: PublicationInput): Promise<Publi
 	let ledger = input.ledger;
 	const provided: ProvidedPage[] = [];
 	const declarations: DerivedDeclaration[] = [];
+	const origins = new Map<ProvidedPage | DerivedDeclaration, PageProvider>();
 	for (const provider of providers) {
 		if (provider.ledger) {
 			if (!provider.fixture) throw new Error(`provider ${provider.id}: only fixture providers may carry a ledger`);
 			ledger = mergeLedgers(ledger, provider.ledger);
 		}
-		for (const page of (await provider.pages?.(context)) ?? []) provided.push(page);
-		for (const declaration of (await provider.derived?.(context)) ?? []) declarations.push(declaration);
+		for (const page of (await provider.pages?.(context)) ?? []) {
+			provided.push(page);
+			origins.set(page, provider);
+		}
+		for (const declaration of (await provider.derived?.(context)) ?? []) {
+			declarations.push(declaration);
+			origins.set(declaration, provider);
+		}
 	}
 	assertValidPages(provided, declarations);
-	const publication = createPublication(input.mode, resolvePages(input.mode, provided, declarations, ledger), ledger);
+	const pages = resolvePages(input.mode, provided, declarations, ledger).map((page) => {
+		const origin = origins.get(page.source) as PageProvider;
+		const { source: _, ...rest } = page;
+		return { ...rest, provider: origin.id, fixture: origin.fixture === true };
+	});
+	const publication = createPublication(input.mode, pages, ledger);
 	for (const provider of providers) await provider.onResolved?.(publication, context);
 	return publication;
 }
+
+/** A resolved page before its provider is attached, with the report or declaration it came from. */
+type Unattributed = Omit<ResolvedPage, "provider" | "fixture"> & { source: ProvidedPage | DerivedDeclaration };
 
 function resolvePages(
 	mode: PublicationMode,
 	provided: readonly ProvidedPage[],
 	declarations: readonly DerivedDeclaration[],
 	ledger: Ledger,
-): ResolvedPage[] {
-	const resolved = new Map<string, ResolvedPage>();
-	const willGenerate = (page: ResolvedPage | undefined) =>
+): Unattributed[] {
+	const resolved = new Map<string, Unattributed>();
+	const willGenerate = (page: Unattributed | undefined) =>
 		page !== undefined && (page.status === "live" || (mode === "plan" && page.status === "pending"));
 	const byKey = new Map<string, Map<string, ProvidedPage>>();
 	for (const page of provided) {
@@ -154,7 +169,7 @@ function resolveEligibility(
 	reason: IneligibleReason | null,
 	record: LedgerRecord | null,
 	mode: PublicationMode,
-): ResolvedPage {
+): Unattributed {
 	if (eligible && record) return fromProvided(page, "live", null, true, record);
 	if (eligible) return fromProvided(page, "pending", null, mode === "plan", record);
 	if (record) return fromProvided(page, "suppressed", reason, false, record);
@@ -170,9 +185,9 @@ function resolveEligibility(
 function resolveMigrated(
 	page: ProvidedPage,
 	record: LedgerRecord | null,
-	resolved: ReadonlyMap<string, ResolvedPage>,
-	willGenerate: (page: ResolvedPage | undefined) => boolean,
-): ResolvedPage {
+	resolved: ReadonlyMap<string, Unattributed>,
+	willGenerate: (page: Unattributed | undefined) => boolean,
+): Unattributed {
 	const target = page.migratedTo as string;
 	if (!record) return fromProvided(page, "ineligible", "migration-never-published", false, record);
 	if (page.locale !== DEFAULT_LOCALE && resolved.get(id(page.key, DEFAULT_LOCALE))?.status !== "notice") {
@@ -195,8 +210,9 @@ function fromProvided(
 	reason: StatusReason | null,
 	generated: boolean,
 	record: LedgerRecord | null,
-): ResolvedPage {
+): Unattributed {
 	return {
+		source: page,
 		key: page.key,
 		type: page.type,
 		locale: page.locale,
@@ -222,8 +238,9 @@ function fromProvided(
 	};
 }
 
-function fromDeclaration(declaration: DerivedDeclaration, locale: ResolvedPage["locale"], hasChild: boolean): ResolvedPage {
+function fromDeclaration(declaration: DerivedDeclaration, locale: ResolvedPage["locale"], hasChild: boolean): Unattributed {
 	return {
+		source: declaration,
 		key: declaration.key,
 		type: "derived",
 		locale,
@@ -258,10 +275,20 @@ function createPublication(mode: PublicationMode, pages: readonly ResolvedPage[]
 		get: (key, locale) => index.get(id(key, locale)),
 		isGenerated: (key, locale) => index.get(id(key, locale))?.generated ?? false,
 		generatedLocales: (key) => generated.filter((page) => page.key === key).map((page) => page.locale),
+		// The hreflang set of §8, the one source of truth for the layout's hreflang links, x-default and the manifest's
+		// `alternates`: only generated, indexable versions take part, so a version that is not indexable is in nobody's
+		// list (and an English version that is not indexable gives no x-default), and has no list of its own.
 		alternates(key, locale) {
-			const group = index.get(id(key, locale))?.hreflangGroup;
-			if (!group || !index.get(id(key, locale))?.generated) return [];
-			return generated.filter((page) => page.hreflangGroup === group && page.status !== "notice");
+			const page = index.get(id(key, locale));
+			if (!page?.hreflangGroup || !page.generated || !page.indexable || page.status === "notice") return [];
+			return generated.filter(
+				(other) => other.hreflangGroup === page.hreflangGroup && other.indexable && other.status !== "notice",
+			);
+		},
+		groupVersions(key, locale) {
+			const page = index.get(id(key, locale));
+			if (!page?.hreflangGroup || !page.generated || page.status === "notice") return [];
+			return generated.filter((other) => other.hreflangGroup === page.hreflangGroup && other.status !== "notice");
 		},
 		generatedPages: () => [...generated],
 		indexablePages: () => generated.filter((page) => page.indexable),

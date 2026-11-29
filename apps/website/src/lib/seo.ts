@@ -1,4 +1,5 @@
 import { SEO_BASE_KEYWORDS, SEO_DEFAULTS } from "@/config/seo";
+import { getLocale, type LocaleCode } from "@/i18n/locales";
 
 export interface PageSeo {
 	title?: string;
@@ -69,6 +70,36 @@ export function resolveSeo(options: PageSeo = {}): ResolvedSeo {
 		modifiedTime,
 		author,
 	};
+}
+
+/** `og:locale` per locale (Open Graph writes language_TERRITORY). English keeps the `en_US` the site always had. */
+export const OG_LOCALES: Readonly<Record<LocaleCode, string>> = {
+	en: "en_US",
+	"zh-Hans": "zh_CN",
+	"zh-Hant": "zh_TW",
+	ja: "ja_JP",
+	es: "es_ES",
+	fr: "fr_FR",
+	hi: "hi_IN",
+	ar: "ar_AR",
+	ko: "ko_KR",
+	de: "de_DE",
+};
+
+export interface HreflangLink {
+	hreflang: string;
+	href: string;
+}
+
+/**
+ * The hreflang links of a page (shared contract §8) from its generated alternates, itself included: one per locale,
+ * with the locale table's `lang` value and the absolute URL, plus `x-default` pointing at the English version when
+ * that is among them. Empty when the page takes part in no group.
+ */
+export function hreflangLinks(alternates: readonly { locale: LocaleCode; path: string }[]): HreflangLink[] {
+	const links = alternates.map((page) => ({ hreflang: getLocale(page.locale).lang, href: canonicalUrl(page.path) }));
+	const english = alternates.find((page) => page.locale === "en");
+	return english ? [...links, { hreflang: "x-default", href: canonicalUrl(english.path) }] : links;
 }
 
 /** Astro emits every page as `<route>/index.html`, and the sitemap lists `<route>/`; canonical URLs match it. */

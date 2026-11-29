@@ -1,0 +1,78 @@
+---
+// Renders the generated pages and directories of work package B's fixture providers (B_FIXTURE_PROVIDERS) at their
+// registry paths, so the built-site checks of work package B run on a site with many languages. C's and D's fixture
+// pages are theirs to render with their own templates. integrations/publication.mjs injects this route only while
+// the fixture switch is on (WEBSITE_FIXTURES=1); a normal build has no such route.
+import Base from "@/layouts/Base.astro";
+import Nav from "@/components/Nav.astro";
+import Footer from "@/components/Footer.astro";
+import ButtonLink from "@/components/ButtonLink.astro";
+import Ltr from "@/components/Ltr.astro";
+import { commonText } from "@/i18n/common";
+import { getPublication } from "@/lib/publication/site";
+import { terminalUrl, type TerminalPageType } from "@/lib/terminal-links";
+import type { ResolvedPage } from "@/lib/publication/types";
+import { B_FIXTURE_PROVIDERS } from "@/lib/publication/navigation";
+import { fixtureCase } from "@/lib/publication/fixture-faults";
+
+export async function getStaticPaths() {
+	const publication = await getPublication();
+	return publication
+		.generatedPages()
+		.filter((page) => page.fixture && B_FIXTURE_PROVIDERS.includes(page.provider))
+		.map((page) => ({ params: { fixture: page.path.slice(1, -1) }, props: { registryKey: page.key, locale: page.locale } }));
+}
+
+interface Props {
+	registryKey: string;
+	locale: ResolvedPage["locale"];
+}
+
+const publication = await getPublication();
+const page = publication.get(Astro.props.registryKey, Astro.props.locale) as ResolvedPage;
+const pageType: TerminalPageType =
+	page.type === "glossary" ? "glossary" : page.type === "market" ? "markets" : page.type === "learn" || page.key.includes("learn") ? "learn" : "home";
+const target = page.target ? publication.get(page.target, page.locale) : undefined;
+const children =
+	page.type === "derived"
+		? publication
+				.generatedPages()
+				.filter((child) => child.locale === page.locale && B_FIXTURE_PROVIDERS.includes(child.provider) && child.type === "learn")
+		: [];
+const text = (key: string) => commonText(page.locale, key);
+// Test-only cases (fixture-faults.ts): the layout must fail the build on each of these three.
+const fault = fixtureCase();
+const conflictPage = page.key === "learn/fixture-partial" && page.locale === "en";
+const baseNoIndex = (fault === "noindex-conflict" || fault === "noindex-without-key") && conflictPage ? { noIndex: true } : {};
+const basePageKey = fault === "noindex-without-key" && conflictPage ? {} : { pageKey: page.key };
+const navPageType = fault === "nav-without-page-type" ? {} : { pageType };
+---
+
+<Base locale={page.locale} {...basePageKey} title={page.title} description={`Fixture page ${page.key}`} {...baseNoIndex}>
+	<Nav locale={page.locale} {...navPageType} />
+	<main id="main" data-fixture-page={page.key} data-fixture-provider={page.provider}>
+		<h1>{page.title}</h1>
+		{page.coin && <p data-fixture-coin><Ltr>{page.coin}</Ltr></p>}
+		{target && <p><a href={target.path}>{target.title}</a></p>}
+		{children.length > 0 && (
+			<ul>
+				{children.map((child) => <li><a href={child.path}>{child.title}</a></li>)}
+			</ul>
+		)}
+		{page.answers.map((answer) => (
+			<section id={answer.anchor}>
+				<h2>{"group" in answer ? answer.group : answer.intent}</h2>
+				<p>Fixture answer.</p>
+			</section>
+		))}
+		{page.indexable && (
+			<div data-cta-group>
+				<ButtonLink href={terminalUrl("/", "fixture", { locale: page.locale, pageType })} variant="primary" size="md" icon="external">
+					{text("button.openTerminal")}
+				</ButtonLink>
+				<p>{text("risk.sentence")}</p>
+			</div>
+		)}
+	</main>
+	<Footer locale={page.locale} pageKey={page.key} />
+</Base>

@@ -1,39 +1,62 @@
 ---
-import { terminalUrl } from "@/lib/terminal-links";
+import { headerTerminalUrl, type TerminalPageType } from "@/lib/terminal-links";
 import ButtonLink from "./ButtonLink.astro";
 import Logo from "./Logo.astro";
-import type { LocaleCode } from "@/i18n/locales";
+import { DEFAULT_LOCALE, type LocaleCode } from "@/i18n/locales";
+import { commonText } from "@/i18n/common";
+import { getPublication } from "@/lib/publication/site";
+import { directoryLinks, homePage } from "@/lib/publication/navigation";
 
 interface Props {
-	/** Page language; work package B step 2 localises the header with it. */
+	/** Page language: the header's labels, its links and the terminal link's `lang` (contract §12). */
 	locale?: LocaleCode;
+	/**
+	 * Page type for the terminal link's campaign (`<locale>_<pageType>`). Required whenever `locale` is given: C passes
+	 * `learn` or `glossary`, D `markets`, the language homes `home`; `locale` without it fails the build.
+	 */
+	pageType?: TerminalPageType;
 }
 
-const terminalHref = terminalUrl("/", "header");
-const anchors = [
+const { locale, pageType } = Astro.props;
+const language = locale ?? DEFAULT_LOCALE;
+const text = (key: string) => commonText(language, key);
+// Pages that pass neither (the existing English pages) keep the link they always had (contract §12).
+const terminalHref = headerTerminalUrl(locale, pageType);
+const publication = await getPublication();
+const homeHref = homePage(publication, language)?.path ?? "/";
+// The English header keeps its anchors into the home page's blocks; every language adds its generated directories.
+// Once /markets/ exists it takes the place of the "Markets" anchor, so the header never shows "Markets" twice.
+const directories = directoryLinks(publication, language);
+const homeAnchors = [
 	{ label: "Markets", href: "/#markets" },
 	{ label: "Features", href: "/#features" },
 	{ label: "Fees", href: "/#fees" },
 	{ label: "Security", href: "/#security" },
 	{ label: "FAQ", href: "/#faq" },
+].filter((anchor) => anchor.href !== "/#markets" || !directories.some((link) => link.key === "markets"));
+const anchors = [
+	...(language === DEFAULT_LOCALE ? homeAnchors : []),
+	...directories.map((link) => ({ label: text(link.label), href: link.href })),
 ];
 ---
 
-<ButtonLink href="#main" variant="primary" size="md" icon="none" class="skip-link">Skip to content</ButtonLink>
+<ButtonLink href="#main" variant="primary" size="md" icon="none" class="skip-link">{text("nav.skip")}</ButtonLink>
 <header class="site-header sticky top-0 z-40 border-b border-stroke-weaker bg-background/75 backdrop-blur-xl">
-	<nav aria-label="Main" class="mx-auto flex h-16 w-full max-w-site items-center justify-between gap-6 px-5 sm:px-8">
-		<Logo href="/" />
+	<nav aria-label={text("nav.main")} class="mx-auto flex h-16 w-full max-w-site items-center justify-between gap-6 px-5 sm:px-8">
+		<Logo href={homeHref} />
 
-		<ul class="hidden items-center gap-1 text-sm text-fg-subtle md:flex">
-			{anchors.map((anchor) => (
-				<li>
-					<a href={anchor.href} class="inline-flex h-10 items-center rounded-8 px-3 hover:bg-fill-weaker hover:text-fg active:bg-fill-press active:text-fg any-pointer-coarse:h-11">
-						{anchor.label}
-					</a>
-				</li>
-			))}
-		</ul>
+		{anchors.length > 0 && (
+			<ul class="hidden items-center gap-1 text-sm text-fg-subtle md:flex">
+				{anchors.map((anchor) => (
+					<li>
+						<a href={anchor.href} class="inline-flex h-10 items-center rounded-8 px-3 hover:bg-fill-weaker hover:text-fg active:bg-fill-press active:text-fg any-pointer-coarse:h-11">
+							{anchor.label}
+						</a>
+					</li>
+				))}
+			</ul>
+		)}
 
-		<ButtonLink href={terminalHref} variant="primary" size="md" icon="external">Open terminal</ButtonLink>
+		<ButtonLink href={terminalHref} variant="primary" size="md" icon="external">{text("nav.openTerminal")}</ButtonLink>
 	</nav>
 </header>
