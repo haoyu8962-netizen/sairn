@@ -196,6 +196,8 @@ Hyperliquid settles funding every hour.
 
 日语的是 `src/content/market-qa/xyz-tsm/ja.json`，多一个 `"translatedFrom": 1`，`"locale": "ja"`。
 
+市场页在构建时从这个集合取问答（工作包 D 的 `src/lib/markets/site-qa.ts`，集成分支 2026-11-29 接上）：按 `market` 和 `locale` 找文件，同一个市场同一种语言有两个文件时构建失败；文件的 `revision` 计入这种语言的 `factsHash`（契约第 6 节）。夹具只在 `WEBSITE_FIXTURES=1` 时读，例子是 `tests/fixtures/content/market-qa/fixturedex-stocka/`。
+
 ### 5.2 字段
 
 | 字段 | 规则 |
@@ -234,7 +236,7 @@ Hyperliquid settles funding every hour.
 - **HTML 注释不算正文。** 上面这些结构检查和取数标记的检查都先去掉注释再做：`<!-- Example markup: <h1>An example heading</h1> -->`、`<!-- Example: id="trade" -->` 都不报错。但**注释里不能有取数标记**（`<!-- {{value:fee.taker.base}} -->`，含用字符引用或转义写的），有就构建失败：注释不显示，标记在里面既不该换值，也不该计入指纹。
 - **不用 `---` 划线写 H2**。
 - 保留给模板的锚点不能用：`key-points`、`related`、`trade`；以 `qa-` 开头的锚点留给市场页问答。
-- **小节「有内容」只算读者看得见的文字**：按浏览器的读法，去掉小标题、注释、标签，解开字符引用，再去掉空格（含不换行空格）、软连字符、零宽字符、方向标记这类格式字符之后还有字才算。下面这些元素里的字都不算：带 `hidden`（含 `hidden="until-found"`；它自己的行内样式另设了 `display` 的除外）、`aria-hidden="true"` 或 `sr-only` 类的；行内样式写了 `display: none` 或 `opacity` 为 0 及以下的（同一个属性写了两次时按最后一次）；最近一层行内 `visibility` 是 `hidden`（或表格行列用的那个同义值）的（里面的元素可以再写 `visibility: visible` 显示出来，和 CSS 一样）；没有 `open` 的 `<details>` 里除第一个 `<summary>` 以外的部分；没有 `open` 的 `<dialog>`；`<template>`、`<script>`、`<style>`、`<noscript>`。样式表不读。只写 `&shy;`、`&#8203;` 或 `&nbsp;` 的小节，和整节只有 `<div hidden>Funding settles hourly.</div>` 的小节，都和空的一样，`answers` 指向它构建失败。工作包 F 的检查器按同一个定义取看得见的文字。
+- **小节「有内容」只算读者看得见的文字**：按浏览器的读法，去掉小标题、注释、标签，解开字符引用，再去掉空格（含不换行空格）、软连字符、零宽字符、方向标记这类格式字符之后还有字才算。下面这些元素里的字都不算：带 `hidden`（含 `hidden="until-found"`；它自己的行内样式另设了 `display` 的除外）、`aria-hidden="true"` 或 `sr-only` 类的；行内样式写了 `display: none` 或 `opacity` 为 0 及以下的（同一个属性写了两次时按最后一次）；最近一层行内 `visibility` 是 `hidden`（或表格行列用的那个同义值）的（里面的元素可以再写 `visibility: visible` 显示出来，和 CSS 一样）；没有 `open` 的 `<details>` 里除第一个 `<summary>` 以外的部分；没有 `open` 的 `<dialog>`；`<template>`、`<script>`、`<style>`、`<noscript>`。样式表不读。只写 `&shy;`、`&#8203;` 或 `&nbsp;` 的小节，和整节只有 `<div hidden>Funding settles hourly.</div>` 的小节，都和空的一样，`answers` 指向它构建失败。工作包 F 的检查器按同一个定义取看得见的文字（集成后构建直接调用检查器的 `scripts/content-rules/visible.mjs`，只有一份实现）。
 - **问答**写成正文里锚点为 `faq` 的那个 H2 小节，问题用 H3。有这一节时，它必须是最后一个 H2（模板在它后面接「相关内容」和进终端的区块）。问答只收词库里出现过的问法；页面上显示，但不输出 `FAQPage`。
 - 代码块要闭合。
 

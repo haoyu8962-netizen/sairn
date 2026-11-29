@@ -61,6 +61,12 @@ node apps/website/scripts/check-content.mjs --type <learn|glossary|market-qa|ui>
 
 ## 各语言清单里拿不准的条目（留给负责人和母语验收）
 
+**集成分支（2026-11-29）补的三处**：
+
+- `market-pages.mjs`：市场页产物上的 R4（全天候交易的说法，块里要有休市定价说明）和 R5（任何写法的杠杆倍数、`times`/`fold`、`leverage of N`、cross margin，费率倍数只在 `data-fee-factor` 整格时放行）的写法，原来写在工作包 D 的 `tests/markets-html-rules.mjs`，挪到这里只留一份；D 的检查读它，另加 `english.mjs` 的 R5 和页面语言清单里的 R5 条目。合约代码先抹掉再查（`NIFTY 50 xyz:NIFTY` 不算倍数）。
+- 九份清单的 `*-r5-02`：`50x` 一支的后面不能紧跟拉丁字母（`NIFTY 50 XYZ` 原来被读成 `50 X`），其余不变。注意 `english.mjs` 的已撤回主张 `\b50\s*[×x]` 对稿件仍会拦 `NIFTY 50 XYZ`，英文规则冻结，没改。
+- 有效期表的读法和工作包 C 的集合 schema 一致：`numbers` 用同一个规范数字写法（`src/lib/values/fingerprint.ts` 的 `CANONICAL_NUMBER_PATTERN`，`-0` 不行）且不重复，`criticalChangedInRevision` 可以是 0，不能大于 `revision`。「看得见」的判断由工作包 C 的 `src/lib/learn/html.ts` 直接调用 `visible.mjs`，构建、检查器、产物测试一个定义。
+
 九份清单（`locales/<语言代号>.json`，各 29 条）由 Codex 起草，Claude 于 2026-11-29 对照规划第 9 节原文、`english.mjs` 和本地研究仓库的术语表（`editorial/glossary/`）逐条核对，每条至少补了一个自己写的反例。改过的条目在 `why` 里写「Claude 核对：…」，拿不准的写「拿不准：…」。原则：本地写法和英文规则一样严，不更宽也不更窄；英文规则本来就对每种语言的文件生效，借用的英文词（fork、VPN、cross margin、MIT 等）由它拦下。
 
 **跨语言的取舍，要负责人决定的：**
