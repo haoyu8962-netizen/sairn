@@ -13,6 +13,9 @@
 //                          marks indexable: the build must fail (indexing.ts)
 //   nav-without-page-type  B's fixture route passes <Nav locale> without pageType: the build must fail
 //                          (terminal-links.ts headerTerminalUrl)
+//   noindex-without-key    the same <Base noIndex> on the same page, but without its pageKey, as the existing pages
+//                          call Base: the build must still fail, the registry page at the URL decides (second rework,
+//                          item 2; indexing.ts governingPage)
 //   english-noindex        the fixtures provider reports learn/fixture-partial (en) with indexable: false while its
 //                          translations stay indexable: the build succeeds, and no page lists the English version in
 //                          its hreflang or x-default (registry.ts alternates)
@@ -66,7 +69,7 @@ export function injectSitemapFault(entries: readonly SitemapEntry[], fault: Site
 	}
 }
 
-export const FIXTURE_CASES = ["noindex-conflict", "nav-without-page-type", "english-noindex"] as const;
+export const FIXTURE_CASES = ["noindex-conflict", "noindex-without-key", "nav-without-page-type", "english-noindex"] as const;
 export type FixtureCase = (typeof FIXTURE_CASES)[number];
 
 /** The case to build, `null` when none; an unknown name throws. Read only by B's fixture route and fixture providers. */

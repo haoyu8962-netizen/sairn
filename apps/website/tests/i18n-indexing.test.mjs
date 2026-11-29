@@ -69,7 +69,7 @@ test("2: WEBSITE_FIXTURE_CASE=english-noindex makes the fixtures report that ver
 		if (previous === undefined) delete process.env.WEBSITE_FIXTURE_CASE;
 		else process.env.WEBSITE_FIXTURE_CASE = previous;
 	}
-	assert.deepEqual(FIXTURE_CASES, ["noindex-conflict", "nav-without-page-type", "english-noindex"]);
+	assert.deepEqual(FIXTURE_CASES, ["noindex-conflict", "noindex-without-key", "nav-without-page-type", "english-noindex"]);
 	assert.equal(fixtureCase({}), null);
 	assert.throws(() => fixtureCase({ WEBSITE_FIXTURE_CASE: "other" }), /is not one of/);
 });

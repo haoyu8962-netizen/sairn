@@ -10,7 +10,7 @@
 
 import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
-import { existsSync, mkdirSync, readdirSync, readFileSync, realpathSync, writeFileSync } from "node:fs";
+import { existsSync, lstatSync, mkdirSync, readdirSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { basename, dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
 
 /** The cache groups of the object manifest: content-hashed assets, HTML pages, every other fixed-name file. */
@@ -38,11 +38,52 @@ function physicalPath(path) {
  * Compared after resolving symbolic links, so a release directory reached through a link into dist/ fails too.
  */
 export function assertOutsideDist(releaseDir, distDir) {
-	const inside = relative(physicalPath(distDir), physicalPath(releaseDir));
-	const outside = inside === ".." || inside.startsWith(`..${sep}`) || isAbsolute(inside);
-	if (!outside) {
+	if (insideDist(releaseDir, distDir)) {
 		throw new Error(`publication: the release directory ${releaseDir} lies inside dist/ (${distDir}); set WEBSITE_RELEASE_DIR outside it`);
 	}
+}
+
+/** True when the physical path of `path` is dist/ or lies inside it. */
+function insideDist(path, distDir) {
+	const inside = relative(physicalPath(distDir), physicalPath(path));
+	return !(inside === ".." || inside.startsWith(`..${sep}`) || isAbsolute(inside));
+}
+
+/** The two manifests of the release directory, in the order the build writes them. */
+export const RELEASE_FILES = ["published.json", "objects.json"];
+
+/**
+ * Throws unless `file` may be written as a release manifest (review of 2026-11-29, second rework, item 1): a symbolic
+ * link there would be followed by an ordinary write, wherever it points, a file of dist/ included, so a link fails the
+ * build whatever its target; so does anything else that is not a plain file, and a path whose physical location lies
+ * inside dist/. The build checks both manifests before it writes either, and writeReleaseFile() checks again.
+ */
+export function assertReleaseTarget(file, distDir) {
+	let stat;
+	try {
+		stat = lstatSync(file);
+	} catch (error) {
+		if (error.code !== "ENOENT") throw error;
+	}
+	if (stat?.isSymbolicLink()) {
+		throw new Error(`publication: ${file} is a symbolic link; the release manifests are never written through a link, remove it`);
+	}
+	if (stat && !stat.isFile()) throw new Error(`publication: ${file} exists and is not a file`);
+	if (insideDist(file, distDir)) {
+		throw new Error(`publication: the release file ${file} lies inside dist/ (${distDir}); set WEBSITE_RELEASE_DIR outside it`);
+	}
+}
+
+/**
+ * Writes a release manifest as a new file: checked by assertReleaseTarget(), the old file removed (a hard link to a
+ * file of dist/ is unlinked, not written through), then created with O_CREAT | O_EXCL, which fails on any path that
+ * exists again by then, a symbolic link included, instead of following it.
+ */
+export function writeReleaseFile(file, value, distDir) {
+	assertReleaseTarget(file, distDir);
+	mkdirSync(dirname(file), { recursive: true });
+	rmSync(file, { force: true });
+	writeFileSync(file, `${JSON.stringify(value, null, "\t")}\n`, { flag: "wx" });
 }
 
 /** Every file under `directory`, as sorted POSIX paths relative to it. */
@@ -110,11 +151,6 @@ export function publishedManifest(data, { distDir, siteUrl, commit, builtAt }) {
 			return { key: notice.key, locale: notice.locale, url: `${origin}${notice.path}`, file: notice.file, target: notice.target };
 		}),
 	};
-}
-
-export function writeJson(file, value) {
-	mkdirSync(resolve(file, ".."), { recursive: true });
-	writeFileSync(file, `${JSON.stringify(value, null, "\t")}\n`);
 }
 
 /** `git rev-parse HEAD` of the website's repository, or null outside git. */

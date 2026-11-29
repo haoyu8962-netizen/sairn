@@ -14,7 +14,7 @@
 
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { cpSync, existsSync, lstatSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import test from "node:test";
 import { fileURLToPath } from "node:url";
@@ -30,11 +30,13 @@ import {
 	checkLanguageAndDirection,
 	checkLanguageHomes,
 	checkManifests,
+	checkNoFixtures,
 	checkRestrictedNotice,
 	checkSitemaps,
 	linkedLocales,
 	loadSite,
 } from "./i18n-site-checks.mjs";
+import { bFixtureInventory } from "./fixture-inventory.mjs";
 
 const WEBSITE_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const BUILD = join(WEBSITE_ROOT, "tests/site-build.mjs");
@@ -49,8 +51,9 @@ function environment(extra = {}) {
 	return { ...env, ...extra };
 }
 
-function build(name, extra = {}) {
+function build(name, extra = {}, prepare = () => {}) {
 	const directory = join(WORK, name);
+	prepare(directory);
 	const distDir = join(directory, "dist");
 	const releaseDir = join(directory, "release");
 	const result = spawnSync(process.execPath, [BUILD, distDir, join(directory, "cache")], {
@@ -443,21 +446,125 @@ const EXISTING_PATHS = ["/", "/404.html", "/blog/", "/privacy/", "/risk/", "/sup
 function checkPlainBuild(site) {
 	const paths = site.pages.map((entry) => entry.path);
 	for (const path of EXISTING_PATHS) assert.ok(paths.includes(path), `${path} is built`);
-	assert.deepEqual(site.files.filter((file) => /fixture/i.test(file)), []);
 	const sitemaps = site.files.filter((file) => file.startsWith("sitemap"));
 	for (const file of ["sitemap-en.xml", "sitemap-index.xml"]) assert.ok(sitemaps.includes(file), file);
 }
 
-test("without the fixture switch nothing of the fixtures reaches dist/", () => {
+test("without the fixture switch nothing of the fixtures reaches dist/", async () => {
 	checkPlainBuild(PLAIN);
-	for (const file of PLAIN.files.filter((name) => /\.(?:html|xml|txt|json)$/.test(name))) {
-		assert.doesNotMatch(readFileSync(join(plain.distDir, file), "utf8"), /fixture/i, file);
-	}
-	assert.doesNotMatch(JSON.stringify(PLAIN.published), /fixture/i);
+	checkNoFixtures(PLAIN, await bFixtureInventory());
 	checkSitemaps(PLAIN);
 	checkManifests(PLAIN);
 	// C's and D's real pages will add to the normal build and must not fail this test: the same check passes on the
 	// site with one more language's article and sitemap file (a fixed list of seven pages would not).
 	const article = { ...PLAIN.page("/terms/"), path: "/ja/learn/some-article/", file: "ja/learn/some-article/index.html" };
 	checkPlainBuild({ ...PLAIN, pages: [...PLAIN.pages, article], files: [...PLAIN.files, article.file, "sitemap-ja.xml"].sort() });
+});
+
+// The second rework of the review of 2026-11-29 (items 1–3), on real builds and on copies of the plain build.
+
+test("7: a manifest path that is a symbolic link into dist/ fails the build; nothing leaks into dist/", () => {
+	// Item 1, the reviewer's input: the release directory outside dist/, its published.json and objects.json links to
+	// dist/leaked-published.json and dist/leaked-objects.json. The build used to exit 0 with both files in dist/.
+	const result = build("release-links", ISOLATED_ENV, (directory) => {
+		mkdirSync(join(directory, "release"), { recursive: true });
+		symlinkSync(join(directory, "dist/leaked-published.json"), join(directory, "release/published.json"));
+		symlinkSync(join(directory, "dist/leaked-objects.json"), join(directory, "release/objects.json"));
+	});
+	assert.notEqual(result.status, 0, result.output.slice(-2000));
+	assert.match(result.output, /release\/published\.json is a symbolic link/);
+	for (const leaked of ["leaked-published.json", "leaked-objects.json"]) {
+		assert.equal(existsSync(join(result.distDir, leaked)), false, `${leaked} is not written`);
+	}
+	assert.ok(lstatSync(join(result.releaseDir, "objects.json")).isSymbolicLink(), "the links are left as they were, not written through");
+});
+
+test("2: a page rendered without its pageKey is still held to the registry: a contradicting noIndex fails", () => {
+	// Item 2: the existing pages call Base without a key, so Base finds their registry page by URL. The same noIndex
+	// on learn/fixture-partial (en), passed without the key, fails like the keyed case (tests/i18n-review-2 does /terms/).
+	const result = build("noindex-without-key", { ...ISOLATED_ENV, WEBSITE_FIXTURE_CASE: "noindex-without-key" });
+	assert.notEqual(result.status, 0, result.output.slice(-2000));
+	assert.match(result.output, /page learn\/fixture-partial en is indexable in the registry, but the template passes noIndex=\{true\}/);
+	// The existing pages build as before: their robots tag is the registry's indexable.
+	for (const entry of PLAIN.pages.filter((candidate) => EXISTING_PATHS.includes(candidate.path))) {
+		const indexable = !["/404.html", "/blog/"].includes(entry.path);
+		assert.equal(entry.indexable, indexable, entry.path);
+	}
+});
+
+/** A copy of the plain build (dist/ and the release directory), changed by `change(distDir, releaseDir)`, loaded. */
+function plainVariant(name, change) {
+	const directory = join(WORK, `variant-${name}`);
+	cpSync(plain.distDir, join(directory, "dist"), { recursive: true });
+	cpSync(plain.releaseDir, join(directory, "release"), { recursive: true });
+	change(join(directory, "dist"), join(directory, "release"));
+	return loadSite({ distDir: join(directory, "dist"), releaseDir: join(directory, "release"), siteUrl: SITE_URL });
+}
+
+const editJson = (file, edit) => writeFileSync(file, `${JSON.stringify(edit(JSON.parse(readFileSync(file, "utf8"))), null, "\t")}\n`);
+
+test("3: a real page whose text says \"testing fixture\" passes the plain build's fixture check", async () => {
+	// Item 3, the reviewer's input: an ordinary page /review-glossary/ (path, registry entry and provider all real
+	// content) whose description reads "testing fixture", in dist/, the English sitemap and both manifests.
+	const fixtures = await bFixtureInventory();
+	const site = plainVariant("review-glossary", (distDir, releaseDir) => {
+		const html = readFileSync(join(distDir, "terms/index.html"), "utf8").replace(
+			/<meta name="description" content="[^"]*"/,
+			'<meta name="description" content="How we review glossary entries before a testing fixture becomes a real term."',
+		);
+		mkdirSync(join(distDir, "review-glossary"));
+		writeFileSync(join(distDir, "review-glossary/index.html"), html);
+		const sitemap = join(distDir, "sitemap-en.xml");
+		writeFileSync(sitemap, readFileSync(sitemap, "utf8").replace("</urlset>", `<url><loc>${SITE_URL}/review-glossary/</loc></url></urlset>`));
+		editJson(join(releaseDir, "published.json"), (published) => ({
+			...published,
+			pages: [...published.pages, { ...published.pages.find((entry) => entry.key === "terms"), key: "review-glossary", url: `${SITE_URL}/review-glossary/`, file: "review-glossary/index.html" }],
+		}));
+		editJson(join(releaseDir, "objects.json"), (objects) => ({
+			objects: [...objects.objects, { path: "review-glossary/index.html", bytes: html.length, md5: "0", cacheGroup: "html" }],
+		}));
+	});
+	assert.match(readFileSync(join(site.distDir, "review-glossary/index.html"), "utf8"), /testing fixture/, "the word is there");
+	checkNoFixtures(site, fixtures);
+	checkPlainBuild(site);
+});
+
+test("3: a fixture page that does leak into the plain build still fails the check, with or without its markers", async () => {
+	const fixtures = await bFixtureInventory();
+	const leaked = readFileSync(join(first.distDir, "learn/fixture-partial/index.html"), "utf8");
+	const unmarked = leaked.replace(/ data-fixture-(?:page|provider)="[^"]*"/g, "");
+	assert.notEqual(unmarked, leaked);
+	const cases = {
+		// B's fixture page at its own path, as the fixture route writes it.
+		"page-at-its-path": (distDir) => {
+			mkdirSync(join(distDir, "learn/fixture-partial"), { recursive: true });
+			writeFileSync(join(distDir, "learn/fixture-partial/index.html"), leaked);
+		},
+		// The same page without the route's markers: its path gives it away.
+		"unmarked-page": (distDir) => {
+			mkdirSync(join(distDir, "learn/fixture-partial"), { recursive: true });
+			writeFileSync(join(distDir, "learn/fixture-partial/index.html"), unmarked);
+		},
+		// The fixture route's page at a path of its own: the markers give it away.
+		"marked-page-elsewhere": (distDir) => {
+			mkdirSync(join(distDir, "leaked"));
+			writeFileSync(join(distDir, "leaked/index.html"), leaked);
+		},
+		// A fixture-only directory's file.
+		"directory-file": (distDir) => {
+			mkdirSync(join(distDir, "es/fixture-learn"), { recursive: true });
+			writeFileSync(join(distDir, "es/fixture-learn/data.json"), "{}");
+		},
+		// A manifest entry or a sitemap URL of a fixture page, with no file.
+		"published-entry": (_, releaseDir) =>
+			editJson(join(releaseDir, "published.json"), (published) => ({ ...published, excluded: [...published.excluded, { key: "learn/fixture-withdrawn", locale: "en", reason: "withdrawn" }] })),
+		"sitemap-url": (distDir) => {
+			const sitemap = join(distDir, "sitemap-en.xml");
+			writeFileSync(sitemap, readFileSync(sitemap, "utf8").replace("</urlset>", `<url><loc>${SITE_URL}/markets/fixture-alpha/</loc></url></urlset>`));
+		},
+	};
+	for (const [name, change] of Object.entries(cases)) {
+		const site = plainVariant(name, change);
+		assert.throws(() => checkNoFixtures(site, fixtures), assert.AssertionError, name);
+	}
 });

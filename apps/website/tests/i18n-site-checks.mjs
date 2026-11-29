@@ -314,3 +314,42 @@ export function linkedLocales(site) {
 export function existsIn(site, file) {
 	return existsSync(join(site.distDir, file));
 }
+
+/** The attributes B's fixture route writes on the pages it renders (src/lib/publication/fixture-page.astro). */
+export const FIXTURE_MARKERS = ["data-fixture-provider", "data-fixture-page"];
+
+/**
+ * A build without the fixture switch has nothing of the fixtures (review of 2026-11-29, second rework, item 3), told
+ * by structure, not by the word "fixture" in a page's text, which a real article or term may contain:
+ * - no page carries a marker of B's fixture route;
+ * - no file of dist/, no object of objects.json and no sitemap URL lies at or under the path of a page the fixture
+ *   providers report to the registry (`fixtures`: their pages in every status and their derived directories, such as
+ *   /fixture-learn/), and no entry of published.json (pages, excluded, notices) names one of those pages or paths.
+ * `fixtures` is `[{ key, locale, path }]` from the registry (tests/fixture-inventory.mjs); it is the one input the
+ * checks take from outside dist/ and the manifests.
+ */
+export function checkNoFixtures(site, fixtures) {
+	assert.ok(fixtures.length > 0, "the fixture inventory is not empty");
+	const marked = site.pages.flatMap((page) =>
+		findAll(page.document, (element) => FIXTURE_MARKERS.some((name) => element.attrs?.[name] !== undefined)).map(() => page.file),
+	);
+	assert.deepEqual([...new Set(marked)], [], "no page carries the fixture route's markers");
+	const paths = [...new Set(fixtures.map((page) => page.path))];
+	const fixturePathOf = (path) => paths.find((fixture) => path === fixture || (fixture.endsWith("/") && path.startsWith(fixture)));
+	const leaks = (label, path) => (fixturePathOf(path) ? [`${label} ${path} (fixture ${fixturePathOf(path)})`] : []);
+	const keys = new Set(fixtures.map((page) => `${page.key} ${page.locale}`));
+	const { published } = site;
+	const found = [
+		...site.files.flatMap((file) => leaks("dist/", `/${file}`)),
+		...site.objects.objects.flatMap((object) => leaks("objects.json", `/${object.path}`)),
+		...[...published.pages, ...published.excluded, ...published.notices].flatMap((entry) => [
+			...(keys.has(`${entry.key} ${entry.locale}`) ? [`published.json ${entry.key} ${entry.locale}`] : []),
+			...(entry.url ? leaks("published.json", new URL(entry.url).pathname) : []),
+		]),
+	];
+	const { parsed } = readSitemaps(site);
+	for (const [file, document] of Object.entries(parsed)) {
+		for (const loc of document.getElementsByTagNameNS(SITEMAP_NAMESPACE, "loc")) found.push(...leaks(file, new URL(loc.textContent.trim()).pathname));
+	}
+	assert.deepEqual(found, [], "no file, object, manifest entry or sitemap URL is a fixture page's");
+}

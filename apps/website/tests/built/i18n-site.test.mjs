@@ -15,10 +15,12 @@ import {
 	checkInternalLinks,
 	checkLanguageAndDirection,
 	checkManifests,
+	checkNoFixtures,
 	checkRestrictedNotice,
 	checkSitemaps,
 	loadSite,
 } from "../i18n-site-checks.mjs";
+import { bFixtureInventory } from "../fixture-inventory.mjs";
 
 const WEBSITE_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "../..");
 const DIST = resolve(WEBSITE_ROOT, "dist");
@@ -26,13 +28,9 @@ const RELEASE = resolve(WEBSITE_ROOT, ".release");
 assert.ok(existsSync(resolve(RELEASE, "objects.json")), ".release/objects.json is missing: run `astro build` before test:dist");
 const SITE = loadSite({ distDir: DIST, releaseDir: RELEASE, siteUrl: SITE_URL });
 
-test("the build has no fixture page, file or manifest entry", () => {
-	assert.deepEqual(SITE.files.filter((file) => /fixture/i.test(file)), []);
-	for (const file of SITE.files.filter((name) => /\.(?:html|xml|txt|json)$/.test(name))) {
-		assert.doesNotMatch(readFileSync(resolve(DIST, file), "utf8"), /fixture/i, file);
-	}
-	assert.doesNotMatch(JSON.stringify(SITE.published), /fixture/i);
-	assert.doesNotMatch(JSON.stringify(SITE.objects), /fixture/i);
+test("the build has no fixture page, file or manifest entry", async () => {
+	// By structure (review of 2026-11-29, second rework, item 3): a real page may say "fixture" in its text.
+	checkNoFixtures(SITE, await bFixtureInventory());
 });
 
 test("every page declares its language and direction; English pages are lang en, dir ltr", () => {

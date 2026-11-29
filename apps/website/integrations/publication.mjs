@@ -14,12 +14,14 @@ import { dirname, join, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import {
 	assertOutsideDist,
+	assertReleaseTarget,
 	buildTime,
 	currentCommit,
 	objectManifest,
 	publishedManifest,
+	RELEASE_FILES,
 	releaseDirectory,
-	writeJson,
+	writeReleaseFile,
 } from "./release-files.mjs";
 
 const WEBSITE_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
@@ -81,6 +83,8 @@ export async function runBuildSteps(distDir, { directory = BUILD_STEPS_DIR, logg
 export async function finishBuild(distDir, { directory = BUILD_STEPS_DIR, env = process.env, logger, siteUrl, now = new Date() } = {}) {
 	const releaseDir = releaseDirectory(WEBSITE_ROOT, env);
 	assertOutsideDist(releaseDir, distDir);
+	// Before anything is written: a manifest path that is a link, or that resolves into dist/, fails the build here.
+	for (const name of RELEASE_FILES) assertReleaseTarget(join(releaseDir, name), distDir);
 	const dataFile = join(distDir, MANIFEST_ROUTE.slice(1));
 	if (!existsSync(dataFile)) throw new Error(`publication: the build did not serve ${MANIFEST_ROUTE}`);
 	const data = JSON.parse(readFileSync(dataFile, "utf8"));
@@ -89,10 +93,10 @@ export async function finishBuild(distDir, { directory = BUILD_STEPS_DIR, env = 
 	const ran = await runBuildSteps(distDir, { directory, logger });
 	if (ran.length > 0) logger?.info(`ran ${ran.length} build step(s)`);
 	const published = publishedManifest(data, { distDir, siteUrl, commit: currentCommit(WEBSITE_ROOT), builtAt: buildTime(now) });
-	writeJson(join(releaseDir, "published.json"), published);
+	writeReleaseFile(join(releaseDir, "published.json"), published, distDir);
 	// Last: every file is on disk now, the sitemaps and the build steps' files included.
 	const objects = objectManifest(distDir);
-	writeJson(join(releaseDir, "objects.json"), objects);
+	writeReleaseFile(join(releaseDir, "objects.json"), objects, distDir);
 	logger?.info(`${published.pages.length} indexable page(s) in published.json, ${objects.objects.length} file(s) in objects.json`);
 	return { published, objects };
 }

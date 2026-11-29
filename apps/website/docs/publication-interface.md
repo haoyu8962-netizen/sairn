@@ -359,7 +359,7 @@ pnpm --filter @sairn/website publication:plan [--out <文件>] [--fixtures]   # 
 
 | 组件 | 属性（第二步新增的标 *） | 行为 |
 |---|---|---|
-| `Base` | `locale?`、`pageKey?`，其余同 `PageSeo` | `<html lang dir>` 和 `og:locale` 按 `locale`（默认英语）。给了 `pageKey` 时：这一页必须在这种语言里生成，否则构建失败；网址取注册接口里的 `path`；**收录与否只看注册接口的 `indexable`**：可收录的页面规范网址指向自己并输出互指标注（`publication.alternates()`：同组里生成并且可收录的语言，含自己，`x-default` 只在英语版在其中时出现并指向它），不收录的页面一律 `noindex`、没有规范网址和互指标注。模板再传 `noIndex` 时只能和注册接口一致，矛盾（`indexable: true` 却 `noIndex={true}`，或反过来 `noIndex={false}`）就让构建失败（`src/lib/publication/indexing.ts`）；要改收录，改提供者报的 `indexable`。不给 `pageKey`（现有页面）时规范网址和 robots 照旧 |
+| `Base` | `locale?`、`pageKey?`，其余同 `PageSeo` | `<html lang dir>` 和 `og:locale` 按 `locale`（默认英语）。给了 `pageKey` 时：这一页必须在这种语言里生成，否则构建失败；网址取注册接口里的 `path`；**收录与否只看注册接口的 `indexable`**：可收录的页面规范网址指向自己并输出互指标注（`publication.alternates()`：同组里生成并且可收录的语言，含自己，`x-default` 只在英语版在其中时出现并指向它），不收录的页面一律 `noindex`、没有规范网址和互指标注。模板再传 `noIndex` 时只能和注册接口一致，矛盾（`indexable: true` 却 `noIndex={true}`，或反过来 `noIndex={false}`）就让构建失败（`src/lib/publication/indexing.ts`）；要改收录，改提供者报的 `indexable`。不给 `pageKey`（现有页面）时规范网址照旧，收录按网址在注册接口里找（`governingPage()`：网址上已生成的那一页，没有就取网址所在的子树页，`/blog/<文章>/` 归 `/blog/`）：找到了就同样只看它的 `indexable`，模板的 `noIndex` 与它矛盾也让构建失败；注册接口不认识的网址照旧 |
 | `Nav` | `locale?`、`pageType?` * | 文字按语言；英语保留首页各区块的锚点；每种语言加上本语言已生成的目录页（`NAV_DIRECTORIES`：`learn`、`glossary`、`markets`，`/markets/` 生成后取代英语的 `#markets` 锚点）；Logo 链到本语言首页（没有就链 `/`）。两个属性都不给时（现有页面），进终端的链接和以前逐字相同。**新页面给了 `locale` 就必须给 `pageType`**，只给 `locale` 时构建失败（`terminal-links.ts` 的 `headerTerminalUrl()`），不再默认成 `home`：C 的文章页传 `learn`、术语页传 `glossary`，D 的市场目录、品类、部署方和市场页传 `markets`，语言首页传 `home`。只给 `pageType` 时语言按英语 |
 | `Footer` | `livePause?`、`locale?`、`pageKey?` * | `locale` 不给时取网址所在的语言；`pageKey` 不给时按网址在注册接口里找。文字、受限地区说明（`<p data-restricted-notice>`，链接在句子里，指向 `/terms/#22-restricted-persons`）按语言；非英语页面的法律链接仍指英文页（带 `hreflang="en"`），并多一句「法律文件以英文为准」（`data-legal-english`）；末尾是语言切换器 |
 
@@ -384,14 +384,14 @@ C、D 的模板：`<Base locale={page.locale} pageKey={page.key} …>`（不另�
 - 夹具路由 `src/lib/publication/fixture-page.astro`（规则 `/[...fixture]`）只在 `WEBSITE_FIXTURES=1` 时由 `publication()` 注入，渲染 B 的两个夹具提供者的已生成页面（含夹具的目录页），所以普通构建里连这个路由都没有。
 - `providers/fixtures-site.ts`（`fixture: true`）补了构建检查要用的几种情况：英语和阿拉伯语都可生成的术语（从右到左的页面和阿拉伯语首页），一页生成了但不收录、也不算子页的韩语页面（韩语有页面、没有站点地图文件），以及规模构建：`WEBSITE_FIXTURE_SCALE=<n>` 再加约 n 页十种语言的文章。
 - `WEBSITE_FIXTURE_SITEMAP_FAULT=off-domain|duplicate|too-many|too-large` 只在夹具开关打开时生效，给站点地图注入一种错误，测试用它证明构建会失败（`src/lib/publication/fixture-faults.ts`）。
-- `WEBSITE_FIXTURE_CASE` 同样只在夹具构建里读，测试用它造评审指出的三种情况：`noindex-conflict`（夹具路由给 `learn/fixture-partial` 英语版传 `<Base noIndex>`，注册接口里它可收录，构建必须失败）、`nav-without-page-type`（夹具路由只给 `<Nav locale>`，构建必须失败）、`english-noindex`（夹具提供者把 `learn/fixture-partial` 英语版报成不收录、译文照旧，构建成功，任何一页的互指标注和 `x-default` 里都没有它）。
+- `WEBSITE_FIXTURE_CASE` 同样只在夹具构建里读，测试用它造评审指出的四种情况：`noindex-conflict`（夹具路由给 `learn/fixture-partial` 英语版传 `<Base noIndex>`，注册接口里它可收录，构建必须失败）、`noindex-without-key`（同一页同样的 `noIndex`，但不传 `pageKey`，像现有页面那样调用，构建同样必须失败）、`nav-without-page-type`（夹具路由只给 `<Nav locale>`，构建必须失败）、`english-noindex`（夹具提供者把 `learn/fixture-partial` 英语版报成不收录、译文照旧，构建成功，任何一页的互指标注和 `x-default` 里都没有它）。
 - 夹具专用的输入（上面两个变量、`WEBSITE_FIXTURE_SCALE`、`WEBSITE_FIXTURE_PROVIDERS`）都在用到的地方才读：夹具提供者在 `pages()` 和 `ledger` 被注册接口调用时才算规模页面，模块顶层不读环境变量。所以普通构建里设了非法值也不受影响（`site.ts` 在普通构建里也会导入全部提供者）。
-- `node tests/site-build.mjs <outDir> <cacheDir>`：把官网构建到别的目录（必须在 `apps/website/` 里面），开关从环境变量读，`WEBSITE_RELEASE_DIR` 把两份清单写到别处。`tests/i18n-site-build.test.mjs` 用它在 `.release/` 下做带夹具的构建：一次只跑 B 的提供者，B 的整站断言在它上面；一次跑全部提供者，做整站的一致性检查和 B 自己那些页面的检查（按夹具路由写在 `<main>` 上的 `data-fixture-provider` 认出 B 的页面）。
+- `node tests/site-build.mjs <outDir> <cacheDir>`：把官网构建到别的目录（必须在 `apps/website/` 里面），开关从环境变量读，`WEBSITE_RELEASE_DIR` 把两份清单写到别处。`tests/i18n-site-build.test.mjs` 用它在 `.release/` 下做带夹具的构建：一次只跑 B 的提供者，B 的整站断言在它上面；一次跑全部提供者，做整站的一致性检查和 B 自己那些页面的检查（按夹具路由写在 `<main>` 上的 `data-fixture-provider` 认出 B 的页面）。普通构建「没有夹具」按结构判断（`tests/i18n-site-checks.mjs` 的 `checkNoFixtures()`）：没有一页带夹具路由的 `data-fixture-provider` / `data-fixture-page`；`dist/` 的文件、`objects.json` 的对象、站点地图的网址都不在 B 的夹具提供者向注册接口报的页面（各种状态，含 `fixture-learn` 这类夹具目录页）的路径上或路径下，`published.json` 里也没有这些页面的编号和网址（`tests/fixture-inventory.mjs` 在 node 里解析出这份名单）。正文里写了 fixture 一词的正常页面不受影响。C、D 的夹具提供者要读内容集合，node 里解析不了，它们的夹具由各自的测试查。
 
 ### 8.7 发布清单和对象清单
 
 - `src/lib/publication/manifest.ts` 的 `manifestData(publication)` 在构建里算出 `pages`（可收录的页面：网址路径、`dist/` 里的文件、日期、`revision`、`translatedFrom`、`stale`、`answers`、`alternates`）、`excluded`、`notices`，由只在构建里存在的 `/publication-manifest.json` 交给钩子。
-- `integrations/release-files.mjs`：`publishedManifest()` 补上完整网址和每个文件的 `sha256`，文件不在 `dist/` 里就失败；`objectManifest()` 列出 `dist/` 的每个文件（路径、字节数、MD5、缓存分组：`_astro/` 下是 `hashed`，`.html` 是 `html`，其余 `static`）；`releaseDirectory()` 默认 `apps/website/.release/`，`WEBSITE_RELEASE_DIR` 可改，但**不能是 `dist/` 或它下面的目录**：那样 `published.json` 会被当成要上传的对象，最后写的 `objects.json` 又不在自己的清单里。`assertOutsideDist()` 在钩子一开始就检查，不成立就让构建失败，什么都不写。格式见共用契约第 7 节；`builtAt` 是钩子运行的时刻（到秒）。
+- `integrations/release-files.mjs`：`publishedManifest()` 补上完整网址和每个文件的 `sha256`，文件不在 `dist/` 里就失败；`objectManifest()` 列出 `dist/` 的每个文件（路径、字节数、MD5、缓存分组：`_astro/` 下是 `hashed`，`.html` 是 `html`，其余 `static`）；`releaseDirectory()` 默认 `apps/website/.release/`，`WEBSITE_RELEASE_DIR` 可改，但**不能是 `dist/` 或它下面的目录**：那样 `published.json` 会被当成要上传的对象，最后写的 `objects.json` 又不在自己的清单里。`assertOutsideDist()` 在钩子一开始就检查，不成立就让构建失败，什么都不写。两份清单的路径也在写任何东西之前逐个检查（`assertReleaseTarget()`）：已经存在而且是符号链接（不论指向哪里），或不是普通文件，或真实路径落在 `dist/` 里，构建都失败；写入（`writeReleaseFile()`）先删掉旧文件，再以 `O_CREAT | O_EXCL` 新建，所以不会顺着链接写，也不会写穿指向 `dist/` 里文件的硬链接。格式见共用契约第 7 节；`builtAt` 是钩子运行的时刻（到秒）。
 - 出计划的那次构建（`WEBSITE_PUBLICATION_MODE=plan`）不注入清单的路由、不写这两份清单、不跑 `build-steps/`。
 
 ### 8.8 方向和字体
@@ -408,3 +408,9 @@ Codex 对 `f06c000e..004db42c` 做了只读的对抗评审，下面是改动后�
 - 路由按 `page.provider` 取页面，示例和 `ResolvedPage.fixture` 的注释都改了；`<Nav locale>` 必须带 `pageType`（第 2.2、8.2 节）。
 - `WEBSITE_FIXTURE_PROVIDERS` 让夹具构建只跑列出的提供者，B 的验收构建只跑 B 的四个（第 2.5 节）。
 - 发布目录不能在 `dist/` 里（第 8.7 节）；各语言的系统字体排在通用族之前（第 8.8 节）；夹具专用的输入只在用到时读，`WEBSITE_FIXTURE_CASE` 造评审里的三种情况（第 8.6 节）；404 的语言链接没有标题行（第 8.3 节）。
+
+第二轮返工（Codex 复审 `f06c000e..14e39171`）：
+
+- 两份清单的路径是符号链接、不是普通文件或真实路径在 `dist/` 里时构建失败，写入不跟随链接（第 8.7 节）。
+- 不给 `pageKey` 的页面按网址找注册页，`noIndex` 与它矛盾时构建失败（第 8.2 节 `Base` 一行；`WEBSITE_FIXTURE_CASE=noindex-without-key`，第 8.6 节）。
+- 普通构建的夹具检查按结构判断，不再在全部文件里搜 fixture 一词（第 8.6 节）。
