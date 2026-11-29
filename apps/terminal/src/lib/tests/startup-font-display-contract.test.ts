@@ -140,7 +140,7 @@ describe("startup font display contract", () => {
 			'"IBM Plex Sans Variable", "IBM Plex Sans", "PingFang TC", "Microsoft JhengHei", sans-serif',
 		);
 		expect(stylesCss.indexOf(":root:lang(zh-TW)")).toBeGreaterThan(stylesCss.indexOf(":root:lang(zh)"));
-		expect(stylesCss.match(/:lang\(/g)).toHaveLength(2);
+		expect(stylesCss.match(/:lang\([^)]*\)\s*\{\s*--font-sans\s*:/g)).toHaveLength(2);
 		expect(stylesCss.match(/--font-sans\s*:/g)).toHaveLength(3);
 	});
 

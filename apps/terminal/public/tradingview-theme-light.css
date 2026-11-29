@@ -75,7 +75,7 @@ html.theme-light {
 	--themed-color-add-dialog-text: #000626;
 	--themed-color-load-chart-dialog-text: #000626;
 	--themed-color-button-text: #000626;
-	--themed-color-button-text-color: #ffffff;
+	--themed-color-button-text-color: #000626;
 	--themed-color-arrow-text: #000626;
 
 	--themed-color-text-secondary: #000933;
@@ -212,7 +212,7 @@ html.theme-light {
 	--themed-color-container-fill-secondary-neutral-normal: #ffffff;
 	--themed-color-container-fill-secondary-neutral-semi-bold: color-mix(in srgb, #0011661a 60%, transparent);
 	--themed-color-container-fill-primary-accent: rgba(21, 23, 30, 0.15);
-	--themed-color-container-fill-primary-accent-bold: #15171e;
+	--themed-color-container-fill-primary-accent-bold: #32363d;
 	--themed-color-container-fill-primary-accent-semi-bold: rgba(21, 23, 30, 0.3);
 
 	/* Accent roles of the library's newer button, text-button and selection components (ADR 0060). */
@@ -259,6 +259,16 @@ html.theme-light {
 	--themed-color-toolbar-toggle-button-background-active: rgba(21, 23, 30, 0.15);
 	--themed-color-toolbar-toggle-button-background-active-hover: rgba(21, 23, 30, 0.15);
 	--themed-color-unitconversion-selected-bg: rgba(21, 23, 30, 0.15);
+	--themed-color-radio-checked-bg: #ffffff;
+	--tv-spinner-color: #000933;
+	--themed-color-unitconversion-active: #15171e;
+	--themed-color-unitconversion-active-text: #ffffff;
+	--themed-color-unitconversion-highlighted-text: #15171e;
+	--themed-color-highlighted-text: #15171e;
+	--themed-color-selected-hovered-button-background: rgba(21, 23, 30, 0.25);
+	--themed-color-icon-background-selected-hover: rgba(21, 23, 30, 0.25);
+	--themed-color-list-item-bg-selected-hover: rgba(21, 23, 30, 0.25);
+	--themed-color-popup-element-toolbox-text-active-hover: #15171e;
 }
 
 html.theme-dark {
@@ -337,7 +347,7 @@ html.theme-dark {
 	--themed-color-add-dialog-text: #ffffff;
 	--themed-color-load-chart-dialog-text: #ffffff;
 	--themed-color-button-text: #ffffff;
-	--themed-color-button-text-color: #08090d;
+	--themed-color-button-text-color: #ffffff;
 	--themed-color-arrow-text: #ffffff;
 
 	--themed-color-text-secondary: var(--tv-muted-fg);
@@ -474,7 +484,7 @@ html.theme-dark {
 	--themed-color-container-fill-secondary-neutral-normal: var(--tv-raised-bg);
 	--themed-color-container-fill-secondary-neutral-semi-bold: color-mix(in srgb, #ffffff1f 60%, transparent);
 	--themed-color-container-fill-primary-accent: rgba(237, 238, 242, 0.15);
-	--themed-color-container-fill-primary-accent-bold: #edeef2;
+	--themed-color-container-fill-primary-accent-bold: #696e73;
 	--themed-color-container-fill-primary-accent-semi-bold: rgba(237, 238, 242, 0.3);
 
 	/* Accent roles of the library's newer button, text-button and selection components (ADR 0060). */
@@ -521,7 +531,36 @@ html.theme-dark {
 	--themed-color-toolbar-toggle-button-background-active: rgba(237, 238, 242, 0.15);
 	--themed-color-toolbar-toggle-button-background-active-hover: rgba(237, 238, 242, 0.15);
 	--themed-color-unitconversion-selected-bg: rgba(237, 238, 242, 0.15);
+	--themed-color-radio-checked-bg: #08090d;
+	--tv-spinner-color: #ffffffc7;
+	--themed-color-unitconversion-active: #edeef2;
+	--themed-color-unitconversion-active-text: #08090d;
+	--themed-color-unitconversion-highlighted-text: #edeef2;
+	--themed-color-highlighted-text: #edeef2;
+	--themed-color-selected-hovered-button-background: rgba(237, 238, 242, 0.25);
+	--themed-color-icon-background-selected-hover: rgba(237, 238, 242, 0.25);
+	--themed-color-list-item-bg-selected-hover: rgba(237, 238, 242, 0.25);
+	--themed-color-popup-element-toolbox-text-active-hover: #edeef2;
 }
+
+/* Primary and ghost buttons fill with the accent, so their text takes --on-action; the red and green buttons share
+   --themed-color-button-text-color and keep the value above (ADR 0060). */
+html.theme-dark .tv-button--primary,
+html.theme-dark .tv-button--primary_ghost,
+html.theme-dark .tv-button-ghost,
+html.theme-dark .tv-button--state.tv-button--primary,
+html.theme-dark .tv-button--state.tv-button-ghost-hover {
+	--themed-color-button-text-color: #08090d;
+}
+
+html.theme-light .tv-button--primary,
+html.theme-light .tv-button--primary_ghost,
+html.theme-light .tv-button-ghost,
+html.theme-light .tv-button--state.tv-button--primary,
+html.theme-light .tv-button--state.tv-button-ghost-hover {
+	--themed-color-button-text-color: #ffffff;
+}
+
 
 
 /* ========== TYPOGRAPHY ========== */

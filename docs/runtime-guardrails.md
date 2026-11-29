@@ -695,11 +695,16 @@ mobile regressions.
   library draws on (`--themed-color-brand*`, checked and pressed
   checkbox/radio, active switch, `container-fill-primary-accent-bold`, drawer
   pressed item) use the `--action` rest, hover and pressed values, and every
-  foreground drawn on them (button text, check mark, calendar accent date,
-  active list-row title, line-width bar, drawer item text) uses `--on-action`,
-  like the terminal's own primary button; the library's newer button,
-  text-button and selection variables (`--themed-color-btn-brand-*`,
-  `text-btn-*`, toolbar toggles, selected rows) follow the same split.
+  foreground drawn on them (check mark, radio centre, calendar accent date,
+  active list-row title, line-width bar, drawer item text, primary button
+  text) uses `--on-action`, like the terminal's own primary button; the
+  library's newer button, text-button and selection variables
+  (`--themed-color-btn-brand-*`, `text-btn-*`, toolbar toggles, selected rows)
+  follow the same split. `--themed-color-button-text-color` is shared with the
+  library's red and green buttons, so it keeps its earlier value at the root
+  and takes `--on-action` only on the primary and ghost button selectors; the
+  pressed switch track stays a darker neutral because the library draws a
+  white thumb on it. ADR 0060 lists the variables left to the library.
   `tradingview-theme-accent-contract` pins each role once per theme block and
   the 4.5:1 contrast, and fails when the library CSS gains a variable that
   falls back to its blue and is neither set nor on the reviewed list in

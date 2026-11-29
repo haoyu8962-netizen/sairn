@@ -6,20 +6,60 @@ const PUBLIC_ROOT = resolve(__dirname, "../../../public");
 const STYLESHEETS = ["tradingview-theme-dark.css", "tradingview-theme-light.css"] as const;
 type Theme = "dark" | "light";
 
-const ACTION: Record<Theme, { rest: string; hover: string; pressed: string; on: string; tint: string }> = {
-	dark: { rest: "#edeef2", hover: "#ffffff", pressed: "#d5d7de", on: "#08090d", tint: "rgba(237, 238, 242, 0.15)" },
-	light: { rest: "#15171e", hover: "#32363d", pressed: "#08090d", on: "#ffffff", tint: "rgba(21, 23, 30, 0.15)" },
+const ACTION: Record<
+	Theme,
+	{
+		rest: string;
+		hover: string;
+		pressed: string;
+		on: string;
+		tint: string;
+		tintHover: string;
+		switchPressed: string;
+		muted: string;
+		libraryButtonText: string;
+	}
+> = {
+	dark: {
+		rest: "#edeef2",
+		hover: "#ffffff",
+		pressed: "#d5d7de",
+		on: "#08090d",
+		tint: "rgba(237, 238, 242, 0.15)",
+		tintHover: "rgba(237, 238, 242, 0.25)",
+		switchPressed: "#696e73",
+		muted: "#ffffffc7",
+		libraryButtonText: "#ffffff",
+	},
+	light: {
+		rest: "#15171e",
+		hover: "#32363d",
+		pressed: "#08090d",
+		on: "#ffffff",
+		tint: "rgba(21, 23, 30, 0.15)",
+		tintHover: "rgba(21, 23, 30, 0.25)",
+		switchPressed: "#32363d",
+		muted: "#000933",
+		libraryButtonText: "#000626",
+	},
 };
 
+const ACCENT_BUTTONS = [
+	".tv-button--primary",
+	".tv-button--primary_ghost",
+	".tv-button-ghost",
+	".tv-button--state.tv-button--primary",
+	".tv-button--state.tv-button-ghost-hover",
+];
+
 const LIBRARY_BUNDLES = resolve(PUBLIC_ROOT, "charting_library/bundles");
-const LIBRARY_BLUES = new Set(["#2962ff", "#1e53e5", "#1848cc", "#142e61", "#bbd9fb"]);
+const LIBRARY_BLUES = new Set(["#2962ff", "#1e53e5", "#1848cc", "#142e61", "#bbd9fb", "#90bff9", "#143a87"]);
 const LEFT_TO_THE_LIBRARY: Record<string, string> = {
 	"--themed-color-after-market-close": "extended-hours session colour, data rather than interface accent",
 	"--themed-color-post-market": "extended-hours session colour, data rather than interface accent",
 	"--themed-color-replay-mode": "bar replay is not enabled in this terminal",
 	"--themed-color-replay-mode-hover": "bar replay is not enabled in this terminal",
 	"--themed-color-tooltip-wizard-bg": "onboarding tooltip whose text colour the library sets without a variable",
-	"--themed-color-unitconversion-active": "price-unit chip whose text colour the library sets without a variable",
 };
 
 const TEXT_ACCENT_ROLES = [
@@ -52,6 +92,10 @@ const TEXT_ACCENT_ROLES = [
 	"--themed-color-text-btn-content-hover-brand",
 	"--themed-color-toolbar-button-text-active",
 	"--themed-color-toolbar-button-text-active-hover",
+	"--themed-color-highlighted-text",
+	"--themed-color-unitconversion-highlighted-text",
+	"--themed-color-unitconversion-active",
+	"--themed-color-popup-element-toolbox-text-active-hover",
 ] as const;
 
 const FILL_ROLES = {
@@ -64,7 +108,11 @@ const FILL_ROLES = {
 	"--themed-color-radio-checked": "rest",
 	"--themed-color-radio-checked-hover": "hover",
 	"--themed-color-active-switch-bg": "rest",
-	"--themed-color-container-fill-primary-accent-bold": "rest",
+	"--themed-color-container-fill-primary-accent-bold": "switchPressed",
+	"--tv-spinner-color": "muted",
+	"--themed-color-selected-hovered-button-background": "tintHover",
+	"--themed-color-icon-background-selected-hover": "tintHover",
+	"--themed-color-list-item-bg-selected-hover": "tintHover",
 	"--themed-color-drawer-item-active-bg": "pressed",
 	"--themed-color-btn-brand-primary-default-bg": "rest",
 	"--themed-color-btn-brand-primary-default-border": "rest",
@@ -91,8 +139,9 @@ const FILL_ROLES = {
 } as const;
 
 const ON_FILL_ROLES = [
-	"--themed-color-button-text-color",
 	"--themed-color-checkbox-icon",
+	"--themed-color-radio-checked-bg",
+	"--themed-color-unitconversion-active-text",
 	"--themed-color-drawer-item-active-text",
 	"--themed-color-calendar-accent-color",
 	"--themed-color-item-active-text",
@@ -164,7 +213,19 @@ describe.each(STYLESHEETS)("TradingView theme accent in %s", (file) => {
 			for (const role of ON_FILL_ROLES) expect(value(role), role).toBe(action.on);
 		});
 
+		it(`keeps the library's red and green button text and gives accent buttons --on-action in the ${theme} theme`, () => {
+			expect(blocks.get(theme)?.get("--themed-color-button-text-color")).toEqual([action.libraryButtonText]);
+			const scoped = [...source.matchAll(/([^{}]+)\{\s*--themed-color-button-text-color:\s*([^;}]+);?\s*\}/g)]
+				.filter((match) => match[1].includes(`html.theme-${theme} `))
+				.map((match) => ({ selectors: match[1].split(",").map((part) => part.trim()), value: match[2].trim() }));
+			expect(scoped).toHaveLength(1);
+			expect(scoped[0].value).toBe(action.on);
+			expect(scoped[0].selectors).toEqual(ACCENT_BUTTONS.map((button) => `html.theme-${theme} ${button}`));
+			expect(source.match(/--themed-color-button-text-color\s*:/g)).toHaveLength(4);
+		});
+
 		it(`keeps every foreground on an accent fill and the accent as text at 4.5:1 or more in the ${theme} theme`, () => {
+			expect(contrast("#ffffff", action.switchPressed), "switch thumb on pressed track").toBeGreaterThanOrEqual(4.5);
 			for (const fill of [action.rest, action.hover, action.pressed]) {
 				expect(contrast(action.on, fill), `${action.on} on ${fill}`).toBeGreaterThanOrEqual(4.5);
 			}
@@ -177,14 +238,24 @@ describe.each(STYLESHEETS)("TradingView theme accent in %s", (file) => {
 });
 
 describe.skipIf(!existsSync(LIBRARY_BUNDLES))("TradingView library accent coverage", () => {
-	it("sets or explicitly leaves every library variable that falls back to the library's blue", () => {
-		const dark = readThemeBlocks(readFileSync(resolve(PUBLIC_ROOT, STYLESHEETS[0]), "utf8")).get("dark");
+	it("sets in all four theme blocks, or explicitly leaves, every library variable that falls back to the library's blue", () => {
+		const themeBlocks = STYLESHEETS.flatMap((file) => [
+			...readThemeBlocks(readFileSync(resolve(PUBLIC_ROOT, file), "utf8").replace(/\/\*[\s\S]*?\*\//g, "")).values(),
+		]);
+		expect(themeBlocks).toHaveLength(4);
+		const bundles = readdirSync(LIBRARY_BUNDLES).filter((name) => name.endsWith(".css"));
+		expect(bundles.length).toBeGreaterThan(0);
+		const normalize = (hex: string) => {
+			const value = hex.toLowerCase();
+			return value.length === 4 ? `#${[...value.slice(1)].map((digit) => digit + digit).join("")}` : value.slice(0, 7);
+		};
 		const unreviewed = new Set<string>();
-		for (const file of readdirSync(LIBRARY_BUNDLES).filter((name) => name.endsWith(".css"))) {
+		for (const file of bundles) {
 			const css = readFileSync(resolve(LIBRARY_BUNDLES, file), "utf8");
-			for (const match of css.matchAll(/var\((--themed-color-[a-z0-9-]+),\s*(#[0-9a-f]{3,8})\)/gi)) {
-				if (!LIBRARY_BLUES.has(match[2].toLowerCase())) continue;
-				if (dark?.has(match[1]) || Object.hasOwn(LEFT_TO_THE_LIBRARY, match[1])) continue;
+			for (const match of css.matchAll(/var\(\s*(--[a-z0-9-]+)\s*,\s*(#[0-9a-f]{3,8})\s*\)/gi)) {
+				if (!LIBRARY_BLUES.has(normalize(match[2]))) continue;
+				if (Object.hasOwn(LEFT_TO_THE_LIBRARY, match[1])) continue;
+				if (themeBlocks.every((block) => block.has(match[1]))) continue;
 				unreviewed.add(match[1]);
 			}
 		}

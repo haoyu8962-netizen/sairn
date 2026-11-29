@@ -3,7 +3,7 @@ import { resolve } from "node:path";
 import { describe, expect, it } from "vitest";
 
 const SOURCE_ROOT = resolve(__dirname, "../..");
-const stripComments = (source: string) => source.replace(/\/\*[\s\S]*?\*\//g, "").replace(/^\s*\/\/.*$/gm, "");
+const stripComments = (source: string) => source.replace(/\/\*[\s\S]*?\*\//g, "");
 const read = (path: string) => stripComments(readFileSync(resolve(SOURCE_ROOT, path), "utf8"));
 const terminalStyles = read("styles.css");
 const uiStyles = stripComments(readFileSync(resolve(SOURCE_ROOT, "../../../packages/ui/src/globals.css"), "utf8"));
@@ -17,7 +17,7 @@ function luminance(hex: string) {
 }
 
 function onlyDeclaration(source: string, name: string) {
-	const values = [...source.matchAll(new RegExp(`${name}\\s*:\\s*([^;]+);`, "g"))].map((match) => match[1].trim());
+	const values = [...source.matchAll(new RegExp(`${name}\\s*:\\s*([^;}]+)[;}]`, "g"))].map((match) => match[1].trim());
 	expect(values, name).toHaveLength(1);
 	return values[0];
 }
@@ -32,7 +32,8 @@ describe("terminal token cleanup (visual audit batch 1)", () => {
 	});
 
 	it("styles the alert element itself with the banner tokens and a named height", () => {
-		const alert = banner.match(/role="alert"\s+className="([^"]+)"/)?.[1] ?? "";
+		const element = banner.match(/<[a-z]+\b[^>]*\brole="alert"[^>]*>/)?.[0] ?? "";
+		const alert = element.match(/\bclassName="([^"]+)"/)?.[1] ?? "";
 		const classes = alert.split(/\s+/);
 		expect(classes).toEqual(expect.arrayContaining(["bg-restricted", "text-on-restricted", "min-h-12.5"]));
 		expect(classes.filter((name) => /^(text-(white|fg-inverse)|min-h-\[)/.test(name))).toEqual([]);

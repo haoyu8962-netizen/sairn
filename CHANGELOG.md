@@ -97,9 +97,10 @@ changes, not evidence that a build has been deployed or accepted on real devices
   font instead of PingFang SC. The first screen preloads one Latin font file instead of two (languages
   with letters beyond Latin still wait for their extra IBM Plex subsets).
 - The chart's toolbar, menus, links, checkboxes and switches use the terminal's neutral black and white
-  instead of the blue-violet that came with the chart library; filled buttons, checked boxes, switches,
-  calendar dates and the selected row in chart lists use the terminal's primary-button colours (white
-  with dark text in the dark theme, near-black with white text in the light theme).
+  instead of the blue-violet that came with the chart library; filled primary buttons, checked boxes
+  and radios, calendar dates and the selected row in chart lists use the terminal's primary-button
+  colours (white with dark text in the dark theme, near-black with white text in the light theme), and
+  the chart's loading spinner is neutral. The chart's red and green buttons keep their text colour.
   Indicator and drawing default colours and the Portfolio and Vault performance lines keep their colour.
 - The dashboard pages (Portfolio, Earn, Vaults, Staking, Referrals and the others) sit on the same dark
   background as the gaps between the trading panels instead of a dark green.
