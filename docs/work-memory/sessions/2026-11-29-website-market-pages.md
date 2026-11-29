@@ -7,10 +7,10 @@
   "kind": "task",
   "status": "recorded",
   "topics": ["jurisdiction-marketing", "i18n-runtime"],
-  "summary": "工作包 D（市场页）。第一次实现在额度用完时中断，已提交登记表与批次、市场页与目录页与迁移说明页、测试三个提交；这一次对照工作包文档的交付物 1–13 和验收 1–11 逐条核对，补了日期链路的测试（factsHash → modifiedAt → lastmod），按工作包 C 的做法把 src/components/markets/ 下的组件平铺成 src/components/Market*.astro，并把 markets-structure、motion-contract 两个现有测试恢复成接缝提交 53a62b6b 的原样。第 1 批只对英语开放；第 2 批登记了 42 个合约，没登记 3 个（xyz:SOXL、io:TCNT、io:XIAOMI）；在临时副本里把第 2 批对英语打开出了一次计划交给 G：英语 52 个市场页里 24 个 pending、28 个 ineligible（26 个只差名字和成交额、io:ANTH 缺单位和结算、ETH 与 BTC 相同）。test 201、test:dist 97、test:brand 通过，0 跳过；普通构建的 dist/ 没有夹具页面。问答接 market-qa 集合、<html lang> 等产物断言、站点地图 lastmod 的产物断言留到合并之后。没有推送或开 PR。第 1 轮返工（Codex 对 53a62b6b..628cf16f 的对抗评审，提交 e29822a1）：TWAP 只列 taker 协议费；R1、R2 每一行、每张卡、迁移说明和公司合约的事实表都带声明，检查的期望句子写死在测试里；Pre-IPO 的单位和结算只读 deployers.ts，io:ANTH 暂扣等负责人；单位改成词典代码；被转换的旧合约退出签名比较；factsHash 计入 szDecimals；费用表一侧一行；金额和比例走 Ltr；Nav 传 pageType；状态测试用自己的输入；R10 变异测试复制整棵模块树并在 F 的布局下跑通。test 219、test:dist 97、test:brand 通过，0 跳过。第 2 轮返工（Codex 对 53a62b6b..371a819e 的对抗评审，提交 4ff2fcd0）：配置变动测试改为在已提交的配置之上追加，并在副本里跑夹具构建测试；测试的预期从配置和快照推出（品类卡、Pre-IPO 日期和估值），精选市场的快照行也固定；规则检查写死十种语言的声明句子，缺语言报问题不抛异常；迁移说明页带新旧两份合约各自的声明；USD 换 USD 的单位被拒绝并按不换算的代码比较；R4、R5、模板源码检查补上评审给的写法；配置里的金额照原样显示、整体隔离。test 231、test:dist 97、test:brand 通过，0 跳过。首页对 io:ANTH 的显示不在 D 的范围，交负责人。",
+  "summary": "工作包 D（市场页）。第一次实现在额度用完时中断，已提交登记表与批次、市场页与目录页与迁移说明页、测试三个提交；这一次对照工作包文档的交付物 1–13 和验收 1–11 逐条核对，补了日期链路的测试（factsHash → modifiedAt → lastmod），按工作包 C 的做法把 src/components/markets/ 下的组件平铺成 src/components/Market*.astro，并把 markets-structure、motion-contract 两个现有测试恢复成接缝提交 53a62b6b 的原样。第 1 批只对英语开放；第 2 批登记了 42 个合约，没登记 3 个（xyz:SOXL、io:TCNT、io:XIAOMI）；在临时副本里把第 2 批对英语打开出了一次计划交给 G：英语 52 个市场页里 24 个 pending、28 个 ineligible（26 个只差名字和成交额、io:ANTH 缺单位和结算、ETH 与 BTC 相同）。test 201、test:dist 97、test:brand 通过，0 跳过；普通构建的 dist/ 没有夹具页面。问答接 market-qa 集合、<html lang> 等产物断言、站点地图 lastmod 的产物断言留到合并之后。没有推送或开 PR。第 1 轮返工（Codex 对 53a62b6b..628cf16f 的对抗评审，提交 e29822a1）：TWAP 只列 taker 协议费；R1、R2 每一行、每张卡、迁移说明和公司合约的事实表都带声明，检查的期望句子写死在测试里；Pre-IPO 的单位和结算只读 deployers.ts，io:ANTH 暂扣等负责人；单位改成词典代码；被转换的旧合约退出签名比较；factsHash 计入 szDecimals；费用表一侧一行；金额和比例走 Ltr；Nav 传 pageType；状态测试用自己的输入；R10 变异测试复制整棵模块树并在 F 的布局下跑通。test 219、test:dist 97、test:brand 通过，0 跳过。第 2 轮返工（Codex 对 53a62b6b..371a819e 的对抗评审，提交 4ff2fcd0）：配置变动测试改为在已提交的配置之上追加，并在副本里跑夹具构建测试；测试的预期从配置和快照推出（品类卡、Pre-IPO 日期和估值），精选市场的快照行也固定；规则检查写死十种语言的声明句子，缺语言报问题不抛异常；迁移说明页带新旧两份合约各自的声明；USD 换 USD 的单位被拒绝并按不换算的代码比较；R4、R5、模板源码检查补上评审给的写法；配置里的金额照原样显示、整体隔离。test 231、test:dist 97、test:brand 通过，0 跳过。首页对 io:ANTH 的显示不在 D 的范围，交负责人。 第 3 轮（负责人批准，Codex 对 53a62b6b..65eee982 的最后一次复审，提交 231f58ff）：配置变动测试在副本里自己造前提（合成部署方 zzsyn、合成市场和批次），另有测试把评审列的合法状态（BTC 已首发、第 1 批对 ar 开放、两批十种语言全开、利率合约和 xyz:GME 下架）写进副本再跑整组；fromCategory 可省略，旧合约离开快照后才要求，只认快照的品类代码；品类卡检查只算上市的市场；R4、R5 补评审的写法，乘数只在整元素只有乘数时放行；R10 报代码里一切数字字面量，只放行写明理由的结构用途；市场测试只加载 D 的提供者，夹具构建的发布清单写到临时目录。test 241、test:dist 97、test:brand 通过，0 跳过。真实市场问答接线留给集成。",
   "thread": null,
   "baseCommit": "53a62b6b",
-  "commits": ["58e38c8b", "9042b9dc", "1f7a61fa", "8790b7b0", "7fd50139", "e29822a1", "371a819e", "4ff2fcd0"],
+  "commits": ["58e38c8b", "9042b9dc", "1f7a61fa", "8790b7b0", "7fd50139", "e29822a1", "371a819e", "4ff2fcd0", "231f58ff"],
   "sources": [
     { "path": "apps/website/src/config/market-registry.ts" },
     { "path": "apps/website/src/config/market-batches.ts" },
@@ -30,7 +30,11 @@
     { "path": "apps/website/tests/market-config-changes.test.mjs" },
     { "path": "apps/website/tests/market-template-source.test.mjs" },
     { "path": "apps/website/src/components/MarketMigrationNotice.astro" },
-    { "path": "apps/website/src/components/MarketGroup.astro" }
+    { "path": "apps/website/src/components/MarketGroup.astro" },
+    { "path": "apps/website/src/components/MarketTextParts.astro" },
+    { "path": "apps/website/tests/market-config-copy.mjs" },
+    { "path": "apps/website/tests/market-config-states.test.mjs" },
+    { "path": "apps/website/tests/market-providers.mjs" }
   ],
   "supersedes": []
 }
@@ -245,6 +249,37 @@ Codex 对固定范围 `53a62b6b..371a819e` 做了只读的对抗评审（重点 
 | `tsc -p apps/website/tsconfig.json --noEmit` | 只有两条已有的错误（`apps/terminal` 的 `@/` 别名） |
 | 新测试放到 `371a819e` 的源码上 | `market-config-changes` 12 条里 4 条失败（rates、OAI 日期、精选刷新、阿拉伯语）；`market-catalog` 因新导出不存在整份失败；`market-pages-build` 7 条失败；旧检查器对评审的 R4、R5、R10 输入返回空 |
 
+### 第 3 轮（2026-11-29 晚，Codex 对 53a62b6b..65eee982 的最后一次复审）
+
+负责人批准第三轮，协调会话给了每条的处理方式（照做）。逐条对着 `65eee982` 的文件复现或推演，改在提交 `231f58ff`。「修正前会失败」一列都在 `65eee982` 的源码副本（`git archive` 解到会话临时目录，`node_modules` 逐项链接）上实际跑过：新测试文件放到旧源码上，或旧检查函数配上评审给的输入。
+
+| # | 评审条目 | 结论 | 处理 | 修正前会失败的测试 |
+|---|---|---|---|---|
+| 阻断 1 | BTC 英语已首发、第 1 批已对 ar 开放、两批十种语言全开时，配置变动测试失败 | 成立。旧文件从真实配置里挑「还没开的批次」「还没首发的第 1 批合约」，挑不到就报 `every batch is open for every locale`、`every batch 1 contract already has a record`；阿语用例写死 `{ batch: 1, locale: "ar" }` | 每个子测试在副本里自己造前提（新文件 `tests/market-config-copy.mjs`）：一个合成的部署方 `zzsyn`（全称 Zzsyn Markets，文档链接写进副本里复制出来的 `apps/terminal/src/config/hip3-deployers.ts`，真的终端不动），它的合成市场放在一个新批次里（编号排在所有已提交批次和夹具批次之后），每个市场用一个真实快照里没有的费用系数，所以各自有单页；再在这之上做要测的变动：开批次（英语、再叠加 de 和 ar+hi、一次开全部语言）、加迁移（不带和带 `fromCategory`、叠加两条、旧合约首发后离开快照）、首发（一条、叠加一条）、下架、利率品类全部下架、Pre-IPO 结算日后移、精选市场的快照刷新、阿语开放加 en/ar 首发后普通构建。状态测试的固定输入（`market-test-input.mjs`）只取第 1、2 批和夹具批次的合约，别的批次（以后的第 3 批或合成批次）不进它们的状态；`market-catalog.test.mjs` 的出处主机除了列出的三个，也接受该部署方在终端文档表里的主机。另补 `tests/market-config-states.test.mjs`：把评审列的状态（BTC 英语已首发、ar 未开；第 1 批对 ar 开放并 en/ar 首发 BTC；两批十种语言全开；三只利率合约和 xyz:GME 下架）写进副本，再在副本里跑整份配置变动测试、状态测试和夹具构建测试，要求全过、0 跳过 | `market-config-states.test.mjs` 放到 `65eee982` 上：三个状态全部失败，报的正是评审的几句（`every batch is open for every locale` 3 次、`every batch 1 contract already has a record` 2 次、`market-structure.json did not change` 2 次，利率用例删掉主 dex 后报 BTC、ETH 不在快照里） |
+| 阻断 2 | 三只利率合约已下架时，品类用例选中 `crypto` 删掉主 dex；`xyz:GME` 已下架时报快照没变 | 成立（同上，复现到同样的报错） | 品类用例先给合成部署方加两只 `rates` 市场，再从所有部署方删掉 `rates`（精选市场的品类类型里没有 rates、Pre-IPO 只能是 preipo，所以这总是合法的；删空的 HIP-3 部署方一并去掉，和快照刷新一样）；下架用例下架自己造的、已首发的合成市场；`xyz:TSM`、`xyz:BABA` 一条改成「确保不在快照里」，已经下架也成立 | 同上 |
+| 阻断 3 | 不带 `fromCategory` 的旧格式迁移记录让正式构建失败 | 按协调会话的读法处理（评审与协调会话对是否成立有分歧，见第 5 节）：`fromCategory` 改成可省略。省略时旧合约还在快照里就用快照的品类；不在快照里时 `buildMarketCatalog` 失败，提示补这个字段、可选的品类代码或 `null`。契约第 2 节要跟着改，写进待决问题 | `market-catalog.test.mjs`「fromCategory may be left out while the old contract is listed」：`xyz:CL → xyz:BRENTOIL` 不带字段，配置检查为空、目录照常；`xyz:TSM → io:OAI` 不带字段，旧侧按快照给「不是股份」；TSM 离开快照后构建失败并点名。旧源码上这条失败（旧检查器对不带字段的记录报 `fromCategory must be the old contract's snapshot category or null`） |
+| 阻断 4 | EntropyIO 股票全下架、保留 Pre-IPO，再加 `io:SNDK → xyz:SNDK`，品类卡检查误报 R1 | 成立 | `markets-html-rules.mjs` 的品类卡检查只算 `listed` 的市场 | `market-pages-build.test.mjs`「R1 on category cards counts listed markets only」：一个仍上市（只剩 crypto 市场）的部署方有一只股票迁走并离开快照，股票卡不点它的名不再报；同一只股票仍上市时照样报。旧检查器上这条失败 |
+| 重要 1 | `fromCategory: "stock"` 通过校验，旧侧漏掉 R2 | 成立 | 只接受快照的品类代码（`CATEGORY_CARD_ORDER`：crypto、stocks、indices、commodities、fx、preipo、rates）或 `null`，原样比对；`"stock"`、`"Stocks"`、`" stocks"`、`"pre-ipo"`、`""`、数字、布尔都被拒绝并报出可写的代码 | 同阻断 3 那条测试的后半；旧检查器对 `"stock"` 返回空 |
+| 重要 2 | R4 的 `Trade all day, every day`，R5 的 `25×. Trade with leverage.` 和费用格里的 `<bdi>×20</bdi> leverage` 漏检 | 成立 | R4 加 `all day, every day`、`every hour/day of the …`、`day and night`、`24 hours, 7 days`；R5 的倍数写法允许后面跟句号；乘数只在「标了 `data-fee-factor` 的元素的全部文字就是乘数」时放行，格子里多一个字就照常读。部署方对比表原来把整格标成乘数格，格里还有「0.5, multiplier ×1.25, on 3」，改成只给乘数本身套一个 `<span data-fee-factor>`（`MarketTextParts` 加 `factors` 参数），对比表的复算测试跟着改。集成时 D 的 R4、R5 改用 F 的规则模块，这里不追求穷举 | `market-pages-build.test.mjs` 的 R4、R5 加这三处和 `Trade day and night`、`Open 24 hours, 7 days`、`Up to 25x.`，以及对比表乘数旁边加「leverage」；另断言每个乘数格的全部文字都是 `×N`。旧检查器对评审的三处输入都返回空，`×0.1`、`×2` 两边都放行 |
+| 重要 3 | R10 放过 `{9e2}`、`{999_999}`、`{"999"}`、`{1}` | 成立 | 和次要 1 一起改：代码里（前置脚本和表达式）的数字字面量一律报出，任何写法（`9e2`、`999_999`、`0x3e7`、`.5`、`999n`、`{1}`、`{0}`），代码字符串里的数字（`"999"`、`'1,000'`）也报；只有 `STRUCTURAL_NUMBERS` 列出的结构用途放行，每项写明理由：循环下标和 0 比较、`length - 1`、`length > 0` / `=== 0`、`slice` 的两个参数、`aria-level={1..6}`、下标 `[N]`（不是数组字面量）。类名里的数字（`py-2`、`md:text-3xl`、`min-w-[32rem]`）不算。名单进测试，`aria-level={7}`、`slice("3")` 照样报 | `market-template-source.test.mjs`「every number literal of the code fails」。旧检查对 `{9e2}`、`{999_999}`、`{"999"}`、`{1}`、`{0x3e7}` 都放行，对 `slice(0, 3)`、`aria-level={2}` 误报 |
+| 次要 1 | R10 误报 `slice(0, 3)`、`aria-level={2}` | 成立 | 见上 | 见上 |
+| 接缝 1 | D 的两套产物测试经 `loadProviders()` 导入 C 的提供者，Node 里加载 `astro:content` 失败 | 成立，属于 D 的部分在这里改 | 新文件 `tests/market-providers.mjs` 只加载 `providers/markets.ts`、`providers/markets-fixtures.ts`；`market-build-expectations.mjs`、`tests/built/markets.test.mjs` 改用它，`market-provider.test.mjs` 也不再导入 B 的 `existing`、`home` 提供者（注册接口忽略没有提供者的台账记录，市场页和目录页不依赖别的提供者的页面）。D 的夹具构建（`market-pages-build.test.mjs`）把 `WEBSITE_RELEASE_DIR` 设到自己的临时目录（不在输出目录、`.release/`、`dist/` 下），配置变动测试的副本构建也设到副本里 | `market-provider.test.mjs`「the market test helpers load work package D's providers only」：在旧源码副本里加一个导入 `astro:content` 的提供者，旧的 `market-provider.test.mjs` 报 `ERR_UNSUPPORTED_ESM_URL_SCHEME`；换上新的辅助文件后 8 条全过；只换一部分时这条测试点出还在用 `loadProviders` 的文件。`WEBSITE_RELEASE_DIR` 只有 B 第二步的 release-files 会读，D 的树里没有它，修正前会失败的测试做不出来，只断言变量已设、位置在三个目录之外 |
+| 接缝 2 | 真实 `market-qa` 还没接线，正式环境的问答查询固定返回 `null` | 成立，只能在集成分支做 | 没有改：要用 C 的内容集合，交集成（见「后续与替代关系」） | 无 |
+
+整份新的 `market-config-changes.test.mjs`（连同 `market-config-copy.mjs`）放到 `65eee982` 上：14 条里 12 条失败（旧状态测试的固定输入不认合成批次，报 `batch 104 is not configured`；旧检查器拒绝不带 `fromCategory` 的迁移；旧的出处主机名单不认合成部署方），只有精选市场刷新和「确保 TSM、BABA 不在快照里」两条通过。
+
+第 3 轮的检查（2026-11-29，Node 24.15.0，本机工作树，代码即提交 `231f58ff`，`TMPDIR` 设在会话临时目录）：
+
+| 命令 | 结果 |
+|---|---|
+| `pnpm --filter @sairn/website test` | 241 通过，0 失败，0 跳过（`market-config-changes` 14 条；`market-config-states` 3 条，每条在副本里再跑整份配置变动测试，整份约 85 秒） |
+| `pnpm --filter @sairn/website build`（不设 `WEBSITE_FIXTURES`） | 成功，7 页，`dist/` 里没有 `/markets/` 页面 |
+| `pnpm --filter @sairn/website test:dist` | 97 通过，0 失败，0 跳过（G-06 这次一次通过） |
+| `pnpm test:brand` | 通过：品牌检查、OG 检查、终端 8 个文件 64 条（含 `status-motion-surface-contract`，一次通过）、官网 241 条、跨应用 7 条，0 失败，0 跳过 |
+| `node apps/website/scripts/publication-plan.mjs --out <临时文件>` | 666 条；市场页英语 7 个 `pending`、45 个 `ineligible`，与返工前相同 |
+| `tsc -p apps/website/tsconfig.json --noEmit` | 只有两条已有的错误（`apps/terminal` 的 `@/` 别名） |
+| 新测试放到 `65eee982` 的源码副本上 | 见上表最后一列：`market-config-states` 3 条全失败；`market-config-changes` 14 条里 12 条失败；`market-catalog` 的 `fromCategory` 一条失败；`market-pages-build` 的品类卡、R4/R5 两条失败（对比表复算一条因模板结构变了也失败）；新 R10 用例对旧检查 5 处放行、2 处误报；旧辅助文件遇到导入 `astro:content` 的提供者报 `ERR_UNSUPPORTED_ESM_URL_SCHEME` |
+
 ## 验证与限制
 
 全部在本机工作树、Node 24.15.0 上跑（2026-11-29）。
@@ -278,9 +313,9 @@ Codex 对固定范围 `53a62b6b..371a819e` 做了只读的对抗评审（重点 
 
 ## 后续与替代关系
 
-- **第 1 轮返工留下的**：(1) io:ANTH：`deployers.ts` 的 `PRE_IPO_TERMS`（2026-10-25 读，估值单位、2028-08-18 结算）和登记表引用的 EntropyIO 股票资产页（2026-11-28 读，按股价报价）不一致；市场页暂扣（`preIpoTermsHeld`），首页仍按 `PRE_IPO_TERMS` 显示，等负责人定哪份有效。(2) `factsHash` 计入 `szDecimals`，比契约第 6 节列的字段多一项，请协调会话改契约。(3) 合并时：路由和两份测试按 `page.provider` 过滤（见「合并时要改的地方」）；`RULE_SENTENCES` 已有十种语言（第 2 轮返工），风险句除英语外仍读 B 的 `common`，合并 B 之后写死；C 的提供者如果导入 `astro:*`，`loadProviders` 在 node 测试里加载不了，`market-build-expectations.mjs` 和 `tests/built/markets.test.mjs` 要换成 B 给的办法。(4) 九种语言新增的 21 个键和改写过的 `fees.twap`、`notice.text` 仍是临时译文。
+- **第 1 轮返工留下的**：(1) io:ANTH：`deployers.ts` 的 `PRE_IPO_TERMS`（2026-10-25 读，估值单位、2028-08-18 结算）和登记表引用的 EntropyIO 股票资产页（2026-11-28 读，按股价报价）不一致；市场页暂扣（`preIpoTermsHeld`），首页仍按 `PRE_IPO_TERMS` 显示，等负责人定哪份有效。(2) `factsHash` 计入 `szDecimals`，比契约第 6 节列的字段多一项，请协调会话改契约。(3) 合并时：路由和两份测试按 `page.provider` 过滤（见「合并时要改的地方」）；`RULE_SENTENCES` 已有十种语言（第 2 轮返工），风险句除英语外仍读 B 的 `common`，合并 B 之后写死；C 的提供者如果导入 `astro:*`，`loadProviders` 在 node 测试里加载不了：第 3 轮已让 D 的测试只加载 D 自己的提供者（`tests/market-providers.mjs`）。(4) 九种语言新增的 21 个键和改写过的 `fees.twap`、`notice.text` 仍是临时译文。
 
-- **留到合并之后**：问答区块接 C 的 `market-qa` 集合，`site-catalog.ts` 的 `qa` 换成读集合；`factsHash` 计入本语言问答的 `revision`（计算已写好、已测，只差数据源）；`<html lang>`、互指标注、页头页脚本地化和进终端链接语言参数的产物断言；站点地图 `lastmod` 的产物断言（B 第二步换掉 `@astrojs/sitemap` 之后）；路由按 `page.provider` 过滤（见上）。
+- **留到合并之后**：问答区块接 C 的 `market-qa` 集合，`site-catalog.ts` 的 `qa` 换成读集合（第 3 轮评审在合并副本里复现：C 接受的 BTC 英文问答没进页面，问答的 `revision` 也进不了 `factsHash`）；D 的 R4、R5 改用 F 的规则模块（F 若按 `data-fee-factor` 认费用乘数，要知道部署方对比表现在只给乘数本身套标记）；契约第 2 节写明 `fromCategory` 可省略、旧合约离开快照后必填、只认快照的品类代码；`factsHash` 计入本语言问答的 `revision`（计算已写好、已测，只差数据源）；`<html lang>`、互指标注、页头页脚本地化和进终端链接语言参数的产物断言；站点地图 `lastmod` 的产物断言（B 第二步换掉 `@astrojs/sitemap` 之后）；路由按 `page.provider` 过滤（见上）。
 - **待负责人决定**：(1) `xyz:SOXL` 登不登记（R5）。(2) 条件 3 按登记顺序判「和更早的一个相同」：第 1 批的 `ETH`、`xyz:BRENTOIL` 和第 2 批 26 个高需求的股票、指数、贵金属（`xyz:NVDA`、`xyz:TSLA`、`xyz:SP500` 等）在有自己的问答之前都没有单页。这是工作包文档的字面要求；如果想让需求更高的那一个先有页面，要改登记顺序或条件的写法。(3) `io:ANTH` 已转为按股价报价，交易所仍归为 Pre-IPO，单位和结算等复核后再填。
 - **契约要跟着改**：第 15 节 D 的文件改成 `src/components/Market*.astro`；工作包文档第 3 条的区块表补上面三类。
 - **译文**：九种 `markets` 词典是临时译文，开放下一种语言之前走一次流水线的翻译和检查。
