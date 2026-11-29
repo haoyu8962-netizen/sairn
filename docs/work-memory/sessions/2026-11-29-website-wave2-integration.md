@@ -10,7 +10,7 @@
   "summary": "在 53a62b6b 上的集成分支 feat/site-wave2-integration 依次 --no-ff 合并 B 第二步 5ff2ca0a、C 39270b3f、D 0f476bc3、F 04af1c8f（四个分支改的文件没有交集，没有文本冲突），再补齐交接日志记下的接缝 a 到 l：两条路由撞同一网址时构建失败；Tailwind 只扫 src/；C、D 的路由按 page.provider 过滤；bidi 和 D 的夹具构建写各自的发布目录和缓存；真实市场问答改从 C 的 market-qa 集合取、revision 计入 factsHash；D 市场页的 R4、R5 写法挪进 F 的规则模块，并按页面语言套用语言清单的 R5；B 的夹具市场页改用页级 CTA 组；C 的看得见文字直接调用 F 的 visible.mjs；有效期表的 numbers 和 criticalChangedInRevision 两边同一读法；新增全站 lang/dir、F 渲染与 C 构建一致、合并后夹具构建上的 F 页面规则等测试。每条修正都在修正前的头 cbbc0f8a 的副本上跑过、确认会失败。官网单元测试、普通构建、test:dist、test:brand 结果见正文。没有推送、没有开 PR、没有合并到 main。",
   "thread": null,
   "baseCommit": "53a62b6b",
-  "commits": ["b1c34c2f", "10345633", "266a9ea3", "cbbc0f8a", "0599409a", "daf75946", "850c5086", "d6950be4", "f9f697ec", "fec9bb07", "14e956cd", "4fe33701", "279ea5db", "f53eecae", "613404db", "d2561f50", "47471bce", "984c7dc8"],
+  "commits": ["b1c34c2f", "10345633", "266a9ea3", "cbbc0f8a", "0599409a", "daf75946", "850c5086", "d6950be4", "f9f697ec", "fec9bb07", "14e956cd", "4fe33701", "279ea5db", "f53eecae", "613404db", "d2561f50", "47471bce", "984c7dc8", "93f45e34"],
   "sources": [
     { "path": "apps/website/astro.config.mjs" },
     { "path": "apps/website/src/styles/global.css" },
@@ -30,7 +30,9 @@
     { "path": "apps/website/tests/check-content-int-r1.test.mjs" },
     { "path": "apps/website/src/lib/markets/qa.ts" },
     { "path": "apps/website/src/lib/learn/schema.ts" },
-    { "path": "apps/website/tests/integration-r1-merge.test.mjs" }
+    { "path": "apps/website/tests/integration-r1-merge.test.mjs" },
+    { "path": "apps/website/tests/integration-r1-gate.test.mjs" },
+    { "path": "apps/website/tests/built/page-rules.mjs" }
   ],
   "supersedes": []
 }
@@ -313,6 +315,57 @@ G-06 和 `status-motion-surface-contract` 这次都没有偶发失败。
 - `navigation.ts` 的类型错误（`482a45a5` 之前就有）没有修，官网也没有类型检查命令；要不要修、要不要加检查，待定。
 - 两个修复代理的待决问题照旧（FC 8 条、DB 6 条，见上面两节），合并没有解决也没有加重它们。
 
+## 集成第 1 轮返工：独立把关（2026-11-30）
+
+由工作流脚本派给的把关代理执行，对象是集成分支头 `3689159c`。临时文件、`git archive` 出的副本（`3689159c` 和 `482a45a5` 各一份）、测试的 `TMPDIR` 只放在本会话的 `scratchpad/int-r1-gate/` 下；变异都在副本里做，工作树里只留下面这个修正提交。
+
+### 范围核对
+
+- `git diff --name-only 53a62b6b...HEAD` 的文件只在 `apps/website/`（285 个）和 `docs/work-memory/`（5 个）下；没有 `package.json`、锁文件、`apps/terminal`、`legal/`、`brand/`、`.github/`、`deploy/`、`docs/adr/`。
+- `git ls-remote --heads origin` 里没有第二波的任何分支。
+
+### 评审输入逐条复验（合并后的代码）
+
+| 评审 | 原输入 | 同类的新输入 | 结论 |
+|---|---|---|---|
+| B 重要 1 | 名字带 fixture 的正式文章 `learn/testing-fixture` 首发 | 同时首发 BTC 英语、加第一篇博客，跑**全部** `test:dist` | **未全关，已修**：普通构建成功，但 F 的 `locale-page-rules` 仍按 fixture 字样报 `learn/testing-fixture/index.html: named after a fixture`、`learn/index.html`、`sitemap-en.xml`；改名为 `reading-the-taker-rate` 后，C 的 `learn-fixture-build` 目录测试仍失败（夹具构建也构建已发布的正式文章，测试写死了夹具清单） |
+| B/D 阻断 | BTC 英语首发后 `directory_eth is not a .btn` | 同上全量产物测试 | 已关：`buttons`、`markets`、`i18n-site`、`integration-site` 全过 |
+| C 重要 1 | `id="Nov 28&comma; 2026"` 造重复 ID | 夹具构建 | 已关：原生 HTML，`RawHtmlError` 构建失败 |
+| C 重要 4 | `<a href="/blog/?q={{value:brand.name}}">` | 术语稿里的 `<kbd>` | 已关：两者都构建失败 |
+| D 重要 1 | 问答在 `not-btc/en.json`；`translatedFrom: 1` 用 `qa-review-different` | `eth/`、`BTC/` 目录，`ko` 文件名为 `ja.json`，锚点子集，未登记的 ATOM，多一层目录 | 已关：`marketQaProblems` 每条都报文件位置 |
+| D 重要 4 | `leverage:25X.` | `leverage:25 X.`、`fee x2:40X now` | 已关：都报 R5（另见次要：`xyz:25X` 这种已知部署方前缀加不存在的代码会被遮掉） |
+| F 阻断 1 | `<div>N<div hidden>…</div>o KYC</div>`、`<p style="display:none">No KYC</p>` | `N&shy;o KYC`、`No&#x200B;KYC`、`No&#x2060; KYC` | 原输入已关（`structure`）；**新输入放行，已修**：禁用写法没有去掉浏览器不显示的格式字符 |
+| F 阻断 2 | `0.045 percent`、`6 months`、`3 standard contracts`、`₹ 500 or 20 euros`、`0.045&nbsp;&nbsp;&percnt;`、`Reading time: 8 minutes…`、`本文介绍了10张合约…` | 全角、阿拉伯-印度、天城文、泰文、数学粗体数字，上标、分数、带圈数字、键帽、`&#50;`、`1e3`、`.045`、表格、链接文字、小节标题；**段落里的 `{#0.5% of 1000 USD}`** | 都报，**只有 `{#…}` 放行，已修**：检查器把任何 `{#…}` 当锚点抹掉，但段落里的 `{#…}` 原样显示在页面上（夹具构建核对过） |
+
+原生 HTML 另外逐个试过（检查器和构建同一个插件）：块级、行内、注释、`<br>`、自闭合 `<img/>`、大写 `<DIV>`、`<details>`、`<script>`、`<style>`、自定义元素、`<svg>`、处理指令、CDATA、`<!DOCTYPE>`、表格单元格、列表、引用、链接文字、标题里、只有闭合标签，全部报 `structure`；行内代码、反斜杠转义、`&lt;b&gt;`、自动链接 `<https://…>`、代码块通过。问答的 `RAW_HTML_IN_TEXT` 放过 `<!DOCTYPE`、`<![CDATA[`、`<?php`，和文章的口径不一，已修。
+
+### 修正（`93f45e34`）
+
+- `scripts/content-rules/checker.mjs`：数字规则不再抹掉 `{#…}`（标题的锚点 `document.mjs` 本来就从文字里去掉了）；禁用写法和功能词按去掉 `\p{Cf}` 的文字查，行号按原文位置换算；`CHECKER_LOGIC_VERSION` 改为 6。
+- `src/lib/learn/html.ts`：`RAW_HTML_IN_TEXT` 加上声明、CDATA 和处理指令；顺手把被合并挤开的 `UNSEEN` 注释放回原处。
+- `tests/built/page-rules.mjs` 的 `fixtureLeaks()` 多一个可选的 `real`；`locale-page-rules.test.mjs` 从 `published.json` 取正式页面（源目录在 `src/content/` 下的文章、术语，登记表里的市场），这些页面的文件名、地址和市场代码不算 fixture 字样，别处的字样照报。
+- `tests/built/learn-fixture-build.test.mjs` 的目录测试去掉来自 `src/content/` 的条目，西语、简中目录页「不存在」的断言只在没有该语言正式文件时成立。
+- 文档：`scripts/content-rules/README.md`、`docs/content-format.md` 第 5.2 节。
+- 新测试 `tests/integration-r1-gate.test.mjs`（5 项，最后一项在网站副本里首发 BTC 和 `learn/testing-fixture`、普通构建，再跑 `learn-fixture-build`、`locale-page-rules`、`learn-no-fixtures`、`integration-site`、`buttons`、`markets` 六个产物测试）。在 `482a45a5` 和 `3689159c` 的副本上各跑一次：都是 5 项全败（`{#…}` 的数字报 `[]`、`N&shy;o KYC` 报 `[]`、`<!DOCTYPE` 不算 HTML（`482a45a5` 还没有这个模式）、`fixtureLeaks` 报 5 条、产物测试失败）；修正后 5 项全过。
+
+### 检查结果（Node 24.15.0，修正后的代码）
+
+| 命令 | 结果 |
+|---|---|
+| 修正前 `3689159c`：`test` / `build` / `test:dist` | 530/530、0 跳过 / 退出 0 / 159/159、0 跳过 |
+| `pnpm --filter @sairn/website test` | 535 项，535 过，0 失败，0 跳过（含 D、B 的夹具构建和本节的首发副本构建） |
+| `pnpm --filter @sairn/website build` | 退出 0，7 页，`published.json` 5 个可索引页面，`objects.json` 71 个文件 |
+| `pnpm --filter @sairn/website test:dist` | 159 项，159 过，0 失败，0 跳过（含 `learn-fixture-build`、`integration-site` 的夹具构建，G-06 通过） |
+| `pnpm test:brand` | 退出 0：`brand:check`、`og:check` 通过，终端 vitest 8 个文件 64 项（`status-motion-surface-contract` 通过），官网 535 项，`brand-cross-app` 7 项 |
+| 首发副本（BTC 英语、`learn/testing-fixture`、第一篇博客）全量 `test:dist`，修正前 | 159 项 157 过 2 败（上表 B 重要 1 的两条）；`reading-the-taker-rate` 158 过 1 败 |
+
+G-06 和 `status-motion-surface-contract` 这次都没有偶发失败。
+
+### 留给协调会话
+
+- 契约第 5 节「问答不写 HTML」的写法清单加上声明、CDATA、处理指令。
+- 次要，没改：图片的 `alt`、链接的 `title` 里的数字不报（读屏会读）；`withoutContractCodes` 把「已知部署方前缀:不存在的代码」整段遮掉，`up to xyz:25X` 不报 R5；正式文章标题或正文里有 fixture 这个英文词时，F 的夹具检查仍会报。
+
 ## 后续与替代关系
 
-第 1 轮返工合回后，集成分支的代码头是 `984c7dc8`（这份记录另起一个提交）；下一步由协调会话整体送 Codex 评审。没有替代任何记录。
+第 1 轮返工合回并经把关修正后，集成分支的代码头是 `93f45e34`（这份记录另起一个提交）；下一步由协调会话整体送 Codex 评审。没有替代任何记录。
