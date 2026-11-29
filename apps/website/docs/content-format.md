@@ -217,7 +217,7 @@ Hyperliquid settles funding every hour.
 | `items[].anchor` | 以 `qa-` 开头，只用 `a-z`、`0-9`、`-`，同一个文件里不重复 |
 | `items[].q`、`items[].a` | 里面的取数标记按第 6.4 节的写法：编号没登记、写法不对、用字符引用或反斜杠写出的标记（`&#123;&#123;value:…&#125;&#125;`、`\{\{value:…\}\}`），都让这个文件、也就是构建失败 |
 
-- 问题和回答是纯文本，不写 HTML 标签或注释（`<b>`、`</span>`、`<br/>`、`<!-- … -->`；`a < b` 不算）：C 的 `marketQaSchema` 让这个文件、也就是构建失败，F 的检查器报 `structure`，两边用同一个写法（`src/lib/learn/html.ts` 的 `RAW_HTML_IN_TEXT`；集成分支第 1 轮合并时补上构建这一边，2026-11-29）。
+- 问题和回答是纯文本，不写 HTML 标签或注释（`<b>`、`</span>`、`<br/>`、`<!-- … -->`，以及文章同样拒绝的声明 `<!DOCTYPE …>`、`<![CDATA[`、处理指令 `<?…`；`a < b` 不算）：C 的 `marketQaSchema` 让这个文件、也就是构建失败，F 的检查器报 `structure`，两边用同一个写法（`src/lib/learn/html.ts` 的 `RAW_HTML_IN_TEXT`；集成分支第 1 轮合并时补上构建这一边，2026-11-29）。
 - 问题和回答里不写任何数字（费率、金额、日期、时长都一样），需要时用取数标记或指向页面上由数据生成的区块；F 的检查器报 `numbers`。
 - 译文的 `translatedFrom` 等于英文问答当前的 `revision` 时，锚点集合必须和英文的相同。
 - 问答没有自己的台账和有效期表。

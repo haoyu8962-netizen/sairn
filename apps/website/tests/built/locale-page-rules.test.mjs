@@ -9,7 +9,9 @@ import { dirname, relative, resolve } from "node:path";
 import test from "node:test";
 import { fileURLToPath } from "node:url";
 import { RISK_SENTENCE } from "../../src/config/copy.ts";
+import { MARKET_REGISTRY } from "../../src/config/market-registry.ts";
 import { getLocale } from "../../src/i18n/locales.ts";
+import { marketSlug } from "../../src/lib/publication/paths.ts";
 import { EXISTING_PAGES } from "../../src/lib/publication/providers/existing.ts";
 import { findAll, hasAttr, parseHtml } from "./html.mjs";
 import { expectedNotice, fixtureLeaks, isMarketDocument, restrictedNoticeProblems, riskSentenceProblems, termsRestrictedAnchor } from "./page-rules.mjs";
@@ -116,10 +118,29 @@ test("every language that has pages in the build has a risk sentence in its dict
 	assert.ok(locales.has("en"), "the English pages are built");
 });
 
+/**
+ * The real pages of published.json (pages and notices) for fixtureLeaks: an article or a term whose source directory
+ * is under src/content/, and a market page of a market in the committed registry (its code is a name the page shows).
+ * Fixture pages come from tests/fixtures/ and D's fixture overlay, so none of them is listed here.
+ */
+function realPublishedPages() {
+	const published = readPublished(WEBSITE_ROOT);
+	if (!published) return [];
+	const markets = new Map(MARKET_REGISTRY.map((entry) => [`markets/${marketSlug(entry.coin)}`, entry.coin]));
+	return [...published.pages, ...published.notices].flatMap((entry) => {
+		const [type, slug, ...rest] = (entry.key ?? "").split("/");
+		if ((type === "learn" || type === "glossary") && slug && rest.length === 0 && existsSync(resolve(WEBSITE_ROOT, "src/content", type, slug))) {
+			return [{ file: entry.file, url: entry.url }];
+		}
+		if (markets.has(entry.key)) return [{ file: entry.file, url: entry.url, names: [markets.get(entry.key)] }];
+		return [];
+	});
+}
+
 test("an ordinary build carries no fixture page, fixture draft or fixture marker", () => {
 	assert.notEqual(process.env.WEBSITE_FIXTURES, "1", "test:dist checks the ordinary build");
 	assert.deepEqual(
-		fixtureLeaks(FILES, (file) => readFileSync(resolve(DIST, file), "utf8")),
+		fixtureLeaks(FILES, (file) => readFileSync(resolve(DIST, file), "utf8"), { real: realPublishedPages() }),
 		[],
 		"fixture keys, paths and drafts carry the word fixture; the bidi page carries its own markers wherever it lands",
 	);

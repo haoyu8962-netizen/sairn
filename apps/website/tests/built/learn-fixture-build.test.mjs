@@ -560,9 +560,28 @@ test("term links: the first mention in the body, to the term page or the pointer
 	assert.deepEqual(links("glossary/fixture-c-term/index.html"), [], "a term page does not link to itself");
 });
 
+/**
+ * Whether a directory entry's address is the page of a real file under src/content/: the fixture build also builds the
+ * committed articles and terms that are released, so once the first one is (integration round 1, gate) the directory
+ * pages list it next to the fixtures. The directory test is about the fixtures and leaves those entries out.
+ */
+function fromRealContent(href) {
+	const parts = href.split("#")[0].split("/").filter(Boolean);
+	const at = parts.findIndex((part) => part === "learn" || part === "glossary");
+	return at >= 0 && parts[at + 1] !== undefined && existsSync(join(WEBSITE_ROOT, "src/content", parts[at], parts[at + 1]));
+}
+
+/** Whether src/content/<type>/ has a real file in this language (`es.md`), which may give the language a directory page. */
+function realContentIn(type, localeFile) {
+	const base = join(WEBSITE_ROOT, "src/content", type);
+	return existsSync(base) && readdirSync(base).some((slug) => existsSync(join(base, slug, `${localeFile}.md`)));
+}
+
 test("directory pages list what is generated in their language, with CollectionPage and ItemList", () => {
 	const items = (file) =>
-		findAll(page(file).document, hasAttr("data-catalog-item")).map((element) => findAll(element, byName("a"))[0].attrs.href);
+		findAll(page(file).document, hasAttr("data-catalog-item"))
+			.map((element) => findAll(element, byName("a"))[0].attrs.href)
+			.filter((href) => !fromRealContent(href));
 	assert.deepEqual(items("learn/index.html").sort(), [
 		"/learn/fixture-c-critical-change/",
 		"/learn/fixture-c-editorial-policy/",
@@ -574,8 +593,9 @@ test("directory pages list what is generated in their language, with CollectionP
 	assert.deepEqual(items("zh-hans/learn/index.html"), ["/zh-hans/learn/fixture-c-guide/"]);
 	assert.deepEqual(items("glossary/index.html"), ["/learn/fixture-c-other/#funding", "/glossary/fixture-c-term/", "/glossary/fixture-c-twin/"]);
 	assert.deepEqual(items("ja/glossary/index.html").sort(), ["/ja/glossary/fixture-c-term/", "/ja/learn/fixture-c-other/#funding"]);
-	assert.equal(existsSync(join(DIST, "zh-hans/glossary/index.html")), false, "no zh-Hans term is generated");
-	assert.equal(existsSync(join(DIST, "es/learn/index.html")), false, "the only Spanish article lost its English source");
+	// Without a real file in the language, the directory page must be missing; a real one may give the language one.
+	assert.ok(realContentIn("glossary", "zh-hans") || !existsSync(join(DIST, "zh-hans/glossary/index.html")), "no zh-Hans term is generated");
+	assert.ok(realContentIn("learn", "es") || !existsSync(join(DIST, "es/learn/index.html")), "the only Spanish article lost its English source");
 
 	const { document, jsonLd } = page("glossary/index.html");
 	assert.equal(findAll(document, byName("h1")).length, 1);

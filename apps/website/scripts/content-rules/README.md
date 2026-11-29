@@ -47,7 +47,7 @@ node apps/website/scripts/check-content.mjs --type <learn|glossary|market-qa|ui>
 ## 检查了什么
 
 1. **现有的英文规则**：`english.mjs`，从 `tests/copy-contract.test.mjs` 原样挪来，测试和检查器都从它读（`tests/content-rules-move.test.mjs` 逐条比对挪动前的版本；`english.mjs` 和 `tests/copy-contract.test.mjs` 的相对位置不再变，工作包 D 的变异测试按这个位置复制）。对所有语言的文件都生效。
-   - **读的是读者看到的文字**（第三轮起是渲染后的 DOM）：看得见、又不是代码的文字（`<pre>`、`<code>`、`<kbd>`、`<samp>` 不算；看不见的定义见下文「看得见」），字符引用按 HTML 解码，空白按 CSS 合并成一个空格，块级元素（段落、列表项、表格单元格、标题等）之间是句子边界；标题末尾的 `{#id}` 不算文字（工作包 C 把它挪进 id）。智能标点把 `'` 变成 `’`，规则匹配时把弯引号读回直引号。front matter 读解析后的值（模板当纯文本印）；问答读解析后的每个 `q`、`a`；词典读解析后的每个值。JSON 或 YAML 的转义（`\u004b`）、强调标记、字符引用都拆不开禁用写法。
+   - **读的是读者看到的文字**（第三轮起是渲染后的 DOM）：看得见、又不是代码的文字（`<pre>`、`<code>`、`<kbd>`、`<samp>` 不算；看不见的定义见下文「看得见」），字符引用按 HTML 解码，空白按 CSS 合并成一个空格，块级元素（段落、列表项、表格单元格、标题等）之间是句子边界；标题末尾的 `{#id}` 不算文字（工作包 C 把它挪进 id）。智能标点把 `'` 变成 `’`，规则匹配时把弯引号读回直引号。front matter 读解析后的值（模板当纯文本印）；问答读解析后的每个 `q`、`a`；词典读解析后的每个值。JSON 或 YAML 的转义（`\u004b`）、强调标记、字符引用都拆不开禁用写法；看不见的格式字符（`\p{Cf}`：软连字符、零宽空格、词连接符等）浏览器不显示，禁用写法和功能词先去掉它们再查，`N&shy;o KYC`、`No&#x200B;KYC` 都报 R12（集成第 1 轮把关）。
    - **看得见**（`visible.mjs`，和构建、构建产物测试共用一份定义）：`hidden` 属性、`aria-hidden="true"`、`sr-only` 类、没有 `open` 的 `<dialog>`、`<script>`、`<style>`、`<template>`、`<noscript>` 里的不算；没有 `open` 的 `<details>` 里只有它的第一个 `<summary>` 算；HTML 注释不算。**`style` 属性一律不读**（集成第 1 轮）：官网的内容安全策略的 `style-src` 只有哈希，没有 `'unsafe-inline'`、`'unsafe-hashes'`，浏览器不应用任何行内样式，`<p style="display:none">` 照样看得见，`<p hidden style="display:block">` 照样看不见；这个前提由 `tests/built/locale-page-rules.test.mjs` 钉着，前提变了测试就失败。算文字时先去掉隐藏的节点，再按块边界断句（和 `innerText` 一样）：`N<div hidden>x</div>o KYC` 读成 `No KYC`。样式表和计算样式不读。
    - 行号：渲染器不给源码位置，检查器按字母和数字把每个文本节点在 Markdown 源文里往后找（标点不比，因为智能标点和字符引用会改它），找不到时取上一个节点的行。行号只用于报告。
 2. **该语言的禁用写法清单**：`locales/<语言代号>.json`，格式和校验见 `locales/README.md` 与 `locale-lists.mjs`。
@@ -57,7 +57,7 @@ node apps/website/scripts/check-content.mjs --type <learn|glossary|market-qa|ui>
    - **登记过的假设算例**：有效期表里 `critical: true`、`anchors` 点名这一节的事实，它的 `numbers`（共用契约 4.4，规范形式的十进制字符串，如 `["1000", "0.045"]`；写成 `"1,000"` 算用法错误，退出 2），或完整核查表 `condition`、`value` 里的数字，可以写在这一节；别的数字照报，没有哪一节整节放行，两者都没有的关键事实不放行任何数字；
    - **名称里的数字**：快照里的合约代码（`para:2Y`）和 `NUMBER_NAMES`（`HIP-1`、`HIP-2`、`HIP-3`）。不在快照里的合约代码另报 `contracts`，里面的数字照报；
    - **整句放行名单**（`ALLOWED_SENTENCES`，十种语言，现在全是空的，计入 `rulesVersion`）：阅读时长由模板生成，不写在正文里，以前的良性写法名单（阅读时长、内容计数、视频时长）删掉了。
-   - 同一行里同一个数字只报一次。数字读的是渲染后看得见的文字：`**8** hours`、`8&#8203;hours`、`0.045&percnt;` 都照样查；代码、链接地址不算。
+   - 同一行里同一个数字只报一次。数字读的是渲染后看得见的文字：`**8** hours`、`8&#8203;hours`、`0.045&percnt;` 都照样查；代码、链接地址不算。标题末尾的 `{#id}` 不显示，不算；写在段落里的 `{#…}` 原样显示，里面的数字照报（`The fee is {#0.5% of 1000 USD} today.`，集成第 1 轮把关）。
    - **已知局限**：用单词拼出来的数字（`eight hours`、`八小时`、`zwei Stunden`）检查器看不出来，由流水线的两个模型核查兜底。罗马数字、汉字数字（`一日`、`第二版`）同样不算数字。
    - **规范形式**：数字先做 NFKC，各文字的数字换成 ASCII，打头的小数点读成「0.」（英文 `.045` 是 0.045，有效期表写 `45` 不放行它），再按该语言的规则读：德语、西语、法语以 `,` 为小数点，其余语言以 `.` 为小数点；`٫` 总是小数点，`٬`、`'`、`’` 和空格总是千分位。一个按本语言规则当千分位、却不可能是千分位的分隔符（后面不是正好三位，或前面的一组是 0，如西语里写的 `0.045`），读成小数点，也就是写的人用了另一种习惯；印地语的两位分组（`1,00,000`）照千分位读。所以英语 `1.234` 是 1.234，日语 `1,234` 是 1234，德语 `1,000` 是 1。
    - 合约代码读看得见的文字（`xyz:**Q**`、`xyz:<em>Q</em>` 都读成 `xyz:Q`），必须在快照里。
@@ -70,7 +70,7 @@ node apps/website/scripts/check-content.mjs --type <learn|glossary|market-qa|ui>
    - 链接取渲染结果里的 `a[href]`、`area[href]`、`img[src]`，按浏览器的网址解析（先去掉首尾的空白和控制字符、中间的制表符和换行），相对地址按这一页的网址（`/<语言目录>/learn/<id>/`）解析。站内链接比路径、查询和片段，站外链接比完整网址；只去掉译文**自己那种语言**的目录（日语稿的 `/ja/markets/` 等于 `/markets/`，`/de/markets/` 不等于）；法律页（`/terms/`、`/privacy/`、`/risk/`、`/support/`）只有英文，译文必须原样链到英文路径，`/ja/risk/` 算不对应。引用式链接由渲染器解析（跨行的定义 `[r]:\n  /risk/` 也认）；标签没有定义的，渲染成文字，不报 `structure`（集成第 1 轮：结构只看 DOM），带 `--against` 时链接算丢了。问答的 `q`、`a` 是纯文本，链接取其中的网址和站内路径。
 8. **文字和语言相符**（`writing.mjs`）：日语要有假名，且假名占假名加汉字的 10% 以上；中文不能有假名和谚文，简体、繁体按 `han-variants.json` 里两张各自独有的常用字表（376 对）区分，对方独有字不少于本方时报问题；韩语、阿拉伯语、印地语要有本文字，且占非拉丁字母的 80% 以上；英语、西语、法语、德语里非拉丁字母不超过 10%。
 9. **残留英文**：合约代码、取数标记、占位符、链接地址、`EXEMPT_TERMS`（Hyperliquid、HIP-3、USDC、Arbitrum、TWAP 等，第三轮挪到 `writing.mjs`）、全大写的词（BTC、ETH、TP/SL 这类代码和缩写）和快照里的合约代码、部署方名称不计入。非拉丁文字的语言：拉丁字母占全部字母不超过 40%；西语、法语、德语：英语独有的虚词占全部词不超过 5%，**并且**每一句六个词以上的句子至少有一个本语言的虚词（`writing.mjs` 的 `NATIVE_FUNCTION_WORDS`，冠词、介词、连词、代词和最常用的动词，计入 `rulesVersion`）；英语也写的虚词（`ENGLISH_CLOSED_CLASS` 里的 `no`、`on`、`in`、`an`、`am`、`plus` 等，计入 `rulesVersion`）不算本语言的证据（集成第 1 轮），所以「No margin remains after severe losses.」在西语里照报。后一条是第三轮加的：「Perpetual trading involves significant financial risks.」一个英语虚词都没有，只看英语虚词比例查不出来。代价：本语言里六个词以上、一个虚词都没有的句子（一串名词的列表）会误报。少于 40 个字母的文本只做「有没有本文字」这一项（词典句子另按短句量，见下文）。
-10. **`rulesVersion`**：上面所有规则、清单、词表、字表和门槛的规范 JSON 的 SHA-256（含 HIP-3 同句规则的理由、残留英文用的英语虚词表和三种语言的本语言虚词表、合约代码和数字的写法、名称里的数字、整句放行名单、英语也写的虚词、法律页路径），另含检查器逻辑的版本号 `CHECKER_LOGIC_VERSION`（改动判断逻辑时手动加 1；第 1 轮返工改为 2，第 2 轮返工改为 3，第三轮改为 4，集成第 1 轮改为 5），渲染器的版本（`astro` 和 `@astrojs/markdown-satteri`）、Markdown 设置（`markdown-options.mjs` 的 `markdownSettingsData()`：开关和插件名）和取数标记的写法。快照不计入。
+10. **`rulesVersion`**：上面所有规则、清单、词表、字表和门槛的规范 JSON 的 SHA-256（含 HIP-3 同句规则的理由、残留英文用的英语虚词表和三种语言的本语言虚词表、合约代码和数字的写法、名称里的数字、整句放行名单、英语也写的虚词、法律页路径），另含检查器逻辑的版本号 `CHECKER_LOGIC_VERSION`（改动判断逻辑时手动加 1；第 1 轮返工改为 2，第 2 轮返工改为 3，第三轮改为 4，集成第 1 轮改为 5，集成第 1 轮把关改为 6），渲染器的版本（`astro` 和 `@astrojs/markdown-satteri`）、Markdown 设置（`markdown-options.mjs` 的 `markdownSettingsData()`：开关和插件名）和取数标记的写法。快照不计入。
 
 ## 各语言清单里拿不准的条目（留给负责人和母语验收）
 

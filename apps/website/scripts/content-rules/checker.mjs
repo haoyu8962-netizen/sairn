@@ -59,9 +59,10 @@ export const TYPES = ["learn", "glossary", "market-qa", "ui"];
 /**
  * Bumped by hand whenever the checker's own logic changes what it reports; part of rulesVersion. 4: the body is
  * read from Astro's rendering (2026-11-29, third round). 5: no raw HTML, every number, C's structure function,
- * stale-unverifiable (integration round 1).
+ * stale-unverifiable (integration round 1). 6: the wording rules read the text without invisible format characters,
+ * and a `{#…}` outside a heading's anchor is text for the number rules (integration round 1, gate).
  */
-export const CHECKER_LOGIC_VERSION = 5;
+export const CHECKER_LOGIC_VERSION = 6;
 
 /** Shared contract §4.1: any of these rules in `rules` makes a draft high-risk. */
 export const HIGH_RISK_RULES = ["R5", "R7", "R8", "R12", "R13"];
@@ -687,8 +688,27 @@ function shownViews(file) {
 	return [{ text: file.model.prose.text, line: (index) => file.model.prose.lineAt(index) }, ...strings];
 }
 
-/** Curly quotes read as straight ones for the wording rules (smart punctuation turns ' into ’); one for one. */
-const wordingText = (text) => text.replace(/[‘’‚‛]/g, "'").replace(/[“”„‟]/g, '"');
+/**
+ * The text the wording rules read: curly quotes as straight ones (smart punctuation turns ' into ’), and invisible
+ * format characters (\p{Cf}: soft hyphen, zero-width space, word joiner, …) dropped, since the browser shows
+ * `N&shy;o KYC` as "No KYC" (integration round 1, gate); `map[i]` is the index in the input of the i-th character.
+ */
+function wordingView(text) {
+	let out = "";
+	const map = [];
+	for (let index = 0; index < text.length; ) {
+		const char = String.fromCodePoint(text.codePointAt(index));
+		if (!FORMAT_CHAR.test(char)) {
+			const straight = char.replace(/[‘’‚‛]/, "'").replace(/[“”„‟]/, '"');
+			for (let k = 0; k < straight.length; k += 1) {
+				out += straight[k];
+				map.push(index + k);
+			}
+		}
+		index += char.length;
+	}
+	return { text: out, at: (index) => map[index] ?? text.length };
+}
 
 function checkOne(file, context) {
 	const { ruleSet } = context;
@@ -705,8 +725,9 @@ function checkOne(file, context) {
 	// Wording rules: the existing English rules on every file in every language, then the locale's own list.
 	const list = file.locale && file.locale !== "en" ? ruleSet.localeLists.get(file.locale) : null;
 	for (const view of views) {
-		const text = wordingText(view.text);
-		const at = (match) => view.line(match.index);
+		const wording = wordingView(view.text);
+		const text = wording.text;
+		const at = (match) => view.line(wording.at(match.index));
 		for (const { pattern, reason } of ruleSet.forbiddenClaims) {
 			for (const match of allMatches(pattern, text)) add(at(match), "withdrawn", `"${match[0]}": ${reason}`);
 		}
@@ -715,7 +736,7 @@ function checkOne(file, context) {
 		}
 		for (const match of allMatches(ruleSet.latency, text)) add(at(match), "latency", `"${match[0]}": no latency claims`);
 		for (const sentence of hip3CrossMarginSentences(text)) {
-			add(view.line(text.indexOf(sentence)), "R5", `"${sentence.trim().slice(0, 120)}": ${ruleSet.hip3.reason}`);
+			add(view.line(wording.at(text.indexOf(sentence))), "R5", `"${sentence.trim().slice(0, 120)}": ${ruleSet.hip3.reason}`);
 		}
 		for (const match of allMatches(ruleSet.brandPattern, text)) {
 			add(at(match), "R11", `"${match[0]}": write the brand and domains as value tokens or {BRAND_NAME}, never as literals`);
@@ -788,9 +809,10 @@ function checkOne(file, context) {
 		for (const term of ruleSet.featureTerms) {
 			if (term.locales && !term.locales.includes(file.locale)) continue;
 			for (const view of views) {
-				const match = new RegExp(term.regex.source, term.regex.flags).exec(wordingText(view.text));
+				const wording = wordingView(view.text);
+				const match = new RegExp(term.regex.source, term.regex.flags).exec(wording.text);
 				if (!match) continue;
-				add(view.line(match.index), "R14", `"${match[0]}" names a product feature (${term.id}); cite its feature claim in "claims"`);
+				add(view.line(wording.at(match.index)), "R14", `"${match[0]}" names a product feature (${term.id}); cite its feature claim in "claims"`);
 				break;
 			}
 		}
@@ -898,8 +920,10 @@ const escapeRegex = (text) => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 
 /**
  * The text the number rules read, from a text a reader sees: NFKC, digits of every script as ASCII, invisible format
- * characters dropped, and value tokens, anchors, contract codes of the snapshot and the names of NUMBER_NAMES
- * (`HIP-3`) blanked, character for character; `map[i]` is the index in the input of the i-th character.
+ * characters dropped, and value tokens, contract codes of the snapshot and the names of NUMBER_NAMES (`HIP-3`)
+ * blanked, character for character; `map[i]` is the index in the input of the i-th character. A heading's `{#id}` is
+ * already out of the prose (document.mjs); a `{#…}` anywhere else (`{#0.5% of 1000 USD}` in a paragraph) is text the
+ * reader sees, and its numbers are read (integration round 1, gate).
  */
 function numberView(text, context) {
 	let out = "";
@@ -916,7 +940,6 @@ function numberView(text, context) {
 	const names = context.ruleSet.numberNames ?? [];
 	let blanked = out
 		.replace(ANY_DOUBLE_BRACE, blankOut)
-		.replace(/\{#[^}]*\}/g, blankOut)
 		.replace(new RegExp(CONTRACT_CODE_PATTERN.source, "gu"), (code) => (context.snapshot.coins.has(code) ? blankOut(code) : code));
 	if (names.length > 0) blanked = blanked.replace(new RegExp(`(?<![\\p{L}\\p{N}])(?:${names.map(escapeRegex).join("|")})(?![\\p{L}\\p{N}])`, "giu"), blankOut);
 	return { text: blanked, map };
