@@ -61,5 +61,5 @@
 
 - 单元与契约测试：`tradingview-theme-accent-contract`（两份 iframe 样式表四段的强调色角色、填充色与前景对比下限）、`terminal-token-cleanup-contract`（第一批：横幅配对令牌与高度、头部无字面阴影色、`grey-solid` 不回来）、`startup-font-display-contract`（只剩一种字体、`--font-sans` 以 Plex 开头、`--font-market-close` 是别名、中文两条 `:lang` 规则、Plex 各子集的 `unicode-range` 与依赖包 `wght.css` 完全一致、只预加载一个字体）、`locale-font-subset-contract`、`root-startup-fallback`、`font-readiness`、`portfolio-surface-contract`（`#1b2429`）、`chart-theme-colors`、`brand-semantics-contract`。
 - 浏览器：CI 的浏览器回归各套件，以及 `test:browser:account-tables`（14 种语言的截断检测）。
-- 浏览器取色（2026-11-29，应用内浏览器，开发服务器）：两种主题下，设置对话框的 Ok、Cancel 和已勾选框的常态颜色与令牌一致；那一轮之后改的红绿按钮作用域、单选框、开关按下态、加载转圈，没有在浏览器里复核。
+- 浏览器取色（2026-11-29，应用内浏览器，开发服务器）：两种主题下，设置对话框的 Ok、Cancel 和已勾选框的常态颜色与令牌一致；之后又在深色主题下用临时元素在图表 iframe 里取色：主按钮 `#edeef2` 底、`#08090d` 字；红、绿按钮保持库原色 `#b22833`、`#056656` 配白字；加载转圈是中性的 `rgba(255, 255, 255, 0.78)`；开关滑块是白色，按下时轨道变量解析为 `#696e73`（按下状态本身无法用脚本触发）。单选框的样式块要到用它的组件打开时才加载，当时没有加载，所以没有取到；浅色主题的这几项也没有复核。
 - 没有做的：真机、Safari / Firefox；悬停、按下、禁用、键盘焦点等交互状态的逐个走查；自动化浏览器套件（它们不渲染 TradingView）。
