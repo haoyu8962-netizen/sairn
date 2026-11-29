@@ -1,18 +1,20 @@
 // A small HTML reader for the rendered bodies of articles and terms, the way a browser tokenizes them: comments,
 // start and end tags (quoted attribute values may hold `>` and `<`), and text; character references decoded the way a
-// browser decodes them (decodeHtml()). On top of it, "visible text" (content-format §6.1), by the definition work
-// package F's checker uses (scripts/content-rules/visible.mjs on F's branch, 2026-11-29; the integration branch keeps
-// one implementation). An element and everything in it is not shown when:
-//   - it has the `hidden` attribute (any value), unless its own inline style sets a display other than none;
-//   - it has aria-hidden="true", or the `sr-only` class;
-//   - its inline style sets display:none or an opacity of 0 or less, or the nearest inline `visibility` on it or an
-//     ancestor hides (`hidden`, or the table value that means the same here; a descendant may set it back, as in CSS);
-//   - it is a <dialog> without `open`, or a <script>, <style>, <template> or <noscript>;
-//   - it sits in a <details> without `open` and is not that element's first <summary> (or inside it).
-// Tailwind reads every file of the website for class names, so this file avoids writing that table value (and the
-// utility names of the other hiding styles) as a word: HIDING_VISIBILITY spells it as a pattern.
+// browser decodes them (decodeHtml()). On top of it, "visible text" (content-format §6.1). Which elements hide their
+// content is decided by work package F's definition, scripts/content-rules/visible.mjs (ownHiding, ownVisibility,
+// isClosedDetails), which the content checker and the built-page tests use too: one definition for the build, the
+// checker and the dist tests (integration seam l, 2026-11-29). This file only walks the tag sequence with it:
+//   - an element that hides itself (the `hidden` attribute unless its own inline style sets another display,
+//     aria-hidden="true", the `sr-only` class, an inline display:none or opacity of 0, a closed <dialog>, <script>,
+//     <style>, <template>, <noscript>) hides everything in it;
+//   - the nearest inline `visibility` on an element or an ancestor decides, and a descendant may set it back;
+//   - inside a <details> without `open` only its first <summary> is shown.
+// visible.mjs lives outside src/, which Tailwind does not scan (global.css @source), so its CSS words do not reach
+// the shared stylesheet. tests/visible-text-shared.test.mjs holds both readers to the same results.
 // Comments are not text, and neither are spaces, format and default-ignorable characters (soft hyphen, zero-width
 // characters, bidi marks) and controls. Style sheets are not read.
+
+import { isClosedDetails, ownHiding, ownVisibility as viewVisibility } from "../../../scripts/content-rules/visible.mjs";
 
 /**
  * Named character references decoded by decodeHtml(): the markup ones, the braces, and every name for a space or an
@@ -207,54 +209,24 @@ export function tokenizeHtml(html: string): HtmlPart[] {
 
 /** Elements without content: they never stay open. */
 export const VOID_ELEMENTS = new Set(["area", "base", "br", "col", "embed", "hr", "img", "input", "link", "meta", "source", "track", "wbr"]);
-/** Elements whose content is never rendered. */
-const NOT_RENDERED = new Set(["script", "style", "template", "noscript"]);
-
 export function attribute(part: HtmlPart, name: string): string | undefined {
 	return part.kind === "tag" ? part.attributes.find((entry) => entry.name === name)?.value : undefined;
 }
 
-/** An inline style's declarations: comments removed, names and values case-folded, `!important` dropped, last wins. */
-function inlineStyle(style: string | undefined): Map<string, string> {
-	const declarations = new Map<string, string>();
-	if (style === undefined) return declarations;
-	for (const declaration of style.replace(/\/\*[\s\S]*?(?:\*\/|$)/g, "").split(";")) {
-		const colon = declaration.indexOf(":");
-		if (colon < 0) continue;
-		const property = declaration.slice(0, colon).trim().toLowerCase();
-		const value = declaration.slice(colon + 1).replace(/!\s*important\s*$/i, "").trim().toLowerCase();
-		if (property !== "" && value !== "") declarations.set(property, value);
-	}
-	return declarations;
-}
-
-/** Whether a CSS opacity value is zero: `0`, `0.0`, `.0`, `0%`, or below (clamped to 0). */
-function zeroOpacity(value: string | undefined): boolean {
-	const match = /^([+-]?(?:\d+\.?\d*|\.\d+))(%?)$/.exec(value ?? "");
-	return match !== null && Number.parseFloat(match[1] as string) <= 0;
+/** The element of a start tag as visible.mjs reads one: its name and attributes ("" for a boolean one, null when absent). */
+function viewOf(part: HtmlPart): { tag: string; attr: (name: string) => string | null } {
+	return { tag: part.kind === "tag" ? part.name : "", attr: (name) => attribute(part, name) ?? null };
 }
 
 /** Whether this start tag hides itself and everything in it (not counting visibility, which descendants may undo). */
 export function hidesContent(part: HtmlPart): boolean {
 	if (part.kind !== "tag" || part.closing) return false;
-	const style = inlineStyle(attribute(part, "style"));
-	const display = style.get("display");
-	if (NOT_RENDERED.has(part.name)) return true;
-	if (attribute(part, "hidden") !== undefined && (display === undefined || display === "none")) return true;
-	if (display === "none" || zeroOpacity(style.get("opacity"))) return true;
-	if (attribute(part, "aria-hidden")?.trim().toLowerCase() === "true") return true;
-	if (/(?:^|\s)sr-only(?:\s|$)/.test(attribute(part, "class") ?? "")) return true;
-	return part.name === "dialog" && attribute(part, "open") === undefined;
+	return ownHiding(viewOf(part)) !== null;
 }
-
-/** The two `visibility` values that hide: `hidden` and the table one (see the top of this file). */
-const HIDING_VISIBILITY = /^(?:hidden|col{2}apse)$/;
 
 /** The element's own inline visibility: "hidden" (either hiding value), "visible", or null when it sets none. */
 function ownVisibility(part: HtmlPart): "hidden" | "visible" | null {
-	const value = inlineStyle(attribute(part, "style")).get("visibility");
-	if (value !== undefined && HIDING_VISIBILITY.test(value)) return "hidden";
-	return value === "visible" ? "visible" : null;
+	return viewVisibility(viewOf(part));
 }
 
 interface OpenElement {
@@ -310,7 +282,7 @@ export function readParts(parts: readonly HtmlPart[]): { shown: boolean[]; open:
 			name: part.name,
 			removed,
 			unseenHere,
-			closedDetails: part.name === "details" && attribute(part, "open") === undefined,
+			closedDetails: isClosedDetails(viewOf(part)),
 			summarySeen: false,
 		});
 	}

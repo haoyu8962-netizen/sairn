@@ -8,6 +8,7 @@
 import { z } from "astro/zod";
 import { hasFeatureClaim } from "../../config/feature-claims.ts";
 import { LOCALE_CODES } from "../../i18n/locales.ts";
+import { CANONICAL_NUMBER_PATTERN } from "../values/fingerprint.ts";
 import { hasValue, VALUE_ID_PATTERN } from "../values/registry.ts";
 import { encodedTokenProblem, encodedTokens, tokensIn } from "./markdown.ts";
 
@@ -19,11 +20,8 @@ export const RULE_PATTERN = /^R(?:[1-9]|1[0-4])$/;
 export const PAGE_KEY_PATTERN = /^[a-z0-9]+(?:-[a-z0-9]+)*(?:\/[a-z0-9]+(?:-[a-z0-9]+)*)*$/;
 const DAY_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
 const HEX64_PATTERN = /^[0-9a-f]{64}$/;
-/**
- * A number in the canonical form of the value fingerprint (contract §4.4, canonicalDecimal() in
- * src/lib/values/fingerprint.ts): no grouping, no exponent, no leading or trailing zeros, no "-0".
- */
-export const CANONICAL_NUMBER_PATTERN = /^(?!-0$)-?(?:0|[1-9][0-9]*)(?:\.[0-9]*[1-9])?$/;
+/** A number in the canonical form of the value fingerprint (contract §4.4): one pattern, in src/lib/values/fingerprint.ts. */
+export { CANONICAL_NUMBER_PATTERN };
 
 const text = z.string().trim().min(1);
 const slug = z.string().regex(SLUG_PATTERN, "lowercase a-z, 0-9 and single hyphens");

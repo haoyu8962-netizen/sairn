@@ -9,6 +9,13 @@ import { createHash } from "node:crypto";
 import Big from "big.js";
 import { getValueDefinition, hasValue, NUMERIC_KINDS, type RawValue, type ValueSource } from "./registry.ts";
 
+/**
+ * A number written in canonical form (what canonicalDecimal() returns): no grouping, no exponent, no leading or
+ * trailing zeros, no "-0". The facts tables' `numbers` (contract §4.4) use it; the collection schema
+ * (src/lib/learn/schema.ts) and the content checker (scripts/content-rules/checker.mjs) both read this one pattern.
+ */
+export const CANONICAL_NUMBER_PATTERN = /^(?!-0$)-?(?:0|[1-9][0-9]*)(?:\.[0-9]*[1-9])?$/;
+
 /** A canonical decimal: `"1.50"` → `"1.5"`, `"1e-7"` → `"0.0000001"`, `"-0"` → `"0"`. Throws on a non-number. */
 export function canonicalDecimal(value: string): string {
 	let number: Big;

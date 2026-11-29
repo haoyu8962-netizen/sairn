@@ -20,6 +20,7 @@ import { basename, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 import { FEATURE_CLAIMS } from "../../src/config/feature-claims.ts";
 import { getLocale, isLocaleCode, localeFromFile } from "../../src/i18n/locales.ts";
+import { CANONICAL_NUMBER_PATTERN } from "../../src/lib/values/fingerprint.ts";
 import { listValueIds } from "../../src/lib/values/registry.ts";
 import { EXPLICIT_ANCHOR, readRendered } from "./document.mjs";
 import { brandLiteralPattern, FORBIDDEN_CLAIMS, HIP3_CROSS_MARGIN, hip3CrossMarginSentences, LATENCY_CLAIM, PLAN_RULES } from "./english.mjs";
@@ -285,8 +286,8 @@ function readSnapshot(path) {
 	return { coins, names };
 }
 
-/** A canonical decimal (shared contract §4.4): no grouping, no superfluous zeros, no exponent. */
-const CANONICAL_DECIMAL = /^-?(?:0|[1-9]\d*)(?:\.\d*[1-9])?$/;
+// A canonical decimal (shared contract §4.4): the pattern work package C's collection schema reads too
+// (src/lib/values/fingerprint.ts), so a facts table the build accepts is one the checker accepts (integration seam k).
 
 function readFactTable(path, shown) {
 	let table;
@@ -298,18 +299,33 @@ function readFactTable(path, shown) {
 	if (typeof table?.key !== "string" || !Array.isArray(table.facts)) {
 		throw new CheckerUsageError(`${shown} is not a fact table: it needs "key" and a "facts" array`);
 	}
-	for (const key of ["revision", "criticalChangedInRevision"]) {
-		if (table[key] !== undefined && !(Number.isInteger(table[key]) && table[key] >= 1)) {
-			throw new CheckerUsageError(`${shown}: "${key}" must be an integer from 1`);
+	// As the collection schema reads a validity table (src/lib/learn/schema.ts factsSchema): a revision from 1, and
+	// criticalChangedInRevision from 0 (no critical fact changed yet) up to the revision.
+	for (const [key, least] of [
+		["revision", 1],
+		["criticalChangedInRevision", 0],
+	]) {
+		if (table[key] !== undefined && !(Number.isInteger(table[key]) && table[key] >= least)) {
+			throw new CheckerUsageError(`${shown}: "${key}" must be an integer from ${least}`);
 		}
+	}
+	if (Number.isInteger(table.revision) && Number.isInteger(table.criticalChangedInRevision) && table.criticalChangedInRevision > table.revision) {
+		throw new CheckerUsageError(`${shown}: "criticalChangedInRevision" is above "revision"`);
 	}
 	for (const [index, fact] of table.facts.entries()) {
 		if (typeof fact?.critical !== "boolean") throw new CheckerUsageError(`${shown}: facts[${index}] has no boolean "critical"`);
 		if (fact.anchors !== undefined && !(Array.isArray(fact.anchors) && fact.anchors.every((anchor) => typeof anchor === "string"))) {
 			throw new CheckerUsageError(`${shown}: facts[${index}].anchors must be a list of anchors`);
 		}
-		if (fact.numbers !== undefined && !(Array.isArray(fact.numbers) && fact.numbers.every((number) => typeof number === "string" && CANONICAL_DECIMAL.test(number)))) {
-			throw new CheckerUsageError(`${shown}: facts[${index}].numbers must be a list of canonical decimals such as "1000" and "0.045"`);
+		if (
+			fact.numbers !== undefined &&
+			!(
+				Array.isArray(fact.numbers) &&
+				fact.numbers.every((number) => typeof number === "string" && CANONICAL_NUMBER_PATTERN.test(number)) &&
+				new Set(fact.numbers).size === fact.numbers.length
+			)
+		) {
+			throw new CheckerUsageError(`${shown}: facts[${index}].numbers must be a list of distinct canonical decimals such as "1000" and "0.045"`);
 		}
 		for (const key of ["condition", "value"]) {
 			if (fact[key] !== undefined && fact[key] !== null && typeof fact[key] !== "string" && typeof fact[key] !== "number") {
