@@ -3742,8 +3742,8 @@ msgstr "現在 Hyperliquid では、このアカウントは紹介コード作�
 
 #: src/components/trade/mobile/mobile-twap-tab.tsx
 #: src/components/trade/positions/twap-tab.tsx
-msgid "Hyperliquid does not support pausing active TWAP orders."
-msgstr "Hyperliquid は稼働中の TWAP 注文の一時停止に対応していません。"
+#~ msgid "Hyperliquid does not support pausing active TWAP orders."
+#~ msgstr "Hyperliquid は稼働中の TWAP 注文の一時停止に対応していません。"
 
 #: src/components/staking/domain/staking-action-feedback.ts
 msgid "Hyperliquid history has not confirmed this operation. Do not submit it again."
@@ -5715,13 +5715,13 @@ msgstr "一部約定 {progress}"
 
 #: src/components/trade/mobile/mobile-twap-tab.tsx
 #: src/components/trade/positions/twap-tab.tsx
-msgid "Pause"
-msgstr "一時停止"
+#~ msgid "Pause"
+#~ msgstr "一時停止"
 
 #: src/components/trade/mobile/mobile-twap-tab.tsx
 #: src/components/trade/positions/twap-tab.tsx
-msgid "Pause unavailable: Hyperliquid does not support pausing active TWAP orders."
-msgstr "一時停止は利用できません：Hyperliquid は稼働中の TWAP 注文の一時停止に対応していません。"
+#~ msgid "Pause unavailable: Hyperliquid does not support pausing active TWAP orders."
+#~ msgstr "一時停止は利用できません：Hyperliquid は稼働中の TWAP 注文の一時停止に対応していません。"
 
 #: src/components/funding-history/funding-history-page.tsx
 #: src/components/funding-history/funding-history-page.tsx

@@ -274,7 +274,7 @@ export function MobilePositionCard({
 				label={isExpanded ? t`Collapse ${displayName} position details` : t`Expand ${displayName} position details`}
 				controls={detailsId}
 				onToggle={handleToggleDetails}
-				className="grid-cols-[minmax(0,1fr)_minmax(0,1fr)_minmax(0,1.3fr)_16px] items-start gap-2.5 px-3.5 py-[11px] [&>svg]:self-center"
+				className="grid-cols-[minmax(0,1fr)_minmax(0,1fr)_16px] items-start gap-x-2.5 gap-y-1 px-3.5 py-[11px] [&>svg]:col-start-3 [&>svg]:row-span-2 [&>svg]:row-start-1 [&>svg]:self-center"
 			>
 				<div className="flex min-w-0 items-center gap-[7px]">
 					<span
@@ -326,7 +326,7 @@ export function MobilePositionCard({
 						{sizeDisplay}
 					</div>
 				</div>
-				<div className="flex min-w-0 items-center gap-1">
+				<div className="col-span-2 flex min-w-0 items-center gap-1 ps-2.5">
 					<div className="min-w-0 flex-1">
 						<div className="break-words text-3xs leading-[14px] whitespace-normal text-market-close-subtle">
 							{t`PNL`} (ROE %)
@@ -335,8 +335,12 @@ export function MobilePositionCard({
 							className={cn("flex min-w-0 flex-wrap gap-x-1 text-xs font-bold leading-[17px] tabular-nums", pnlClass)}
 							title={`${pnlDisplay} (${roeDisplay})`}
 						>
-							<span className="max-w-full shrink-0 break-words">{pnlDisplay}</span>{" "}
-							<span className="max-w-full shrink-0 break-words">({roeDisplay})</span>
+							<span data-position-pnl className="shrink-0 whitespace-nowrap">
+								<bdi dir="ltr">{pnlDisplay}</bdi>
+							</span>{" "}
+							<span data-position-roe className="shrink-0 whitespace-nowrap">
+								<bdi dir="ltr">{`(${roeDisplay})`}</bdi>
+							</span>
 						</div>
 					</div>
 					<button
@@ -347,6 +351,7 @@ export function MobilePositionCard({
 						}}
 						disabled={!canShare}
 						aria-label={t`Share PNL for ${displayName}`}
+						data-position-pnl-share
 						className="pointer-events-auto relative z-10 inline-flex size-11 shrink-0 items-center justify-center rounded-8 text-market-close-subtle transition-all duration-[120ms] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-market-close-focus disabled:cursor-not-allowed disabled:opacity-40"
 					>
 						<ShareIcon aria-hidden="true" className="size-3.5" />

@@ -90,6 +90,8 @@ changes, not evidence that a build has been deployed or accepted on real devices
 
 ### Changed
 
+- An active TWAP shows only Terminate, on desktop and on the phone: the disabled Pause button next to
+  it is gone, because Hyperliquid has no pause for a TWAP and the official terminal shows none.
 - The Recent Trades column headings (Price, Size, Time) are no longer upper-case with wide letter
   spacing, on desktop and on phones. They now match the order book headings and the official terminal.
 - The surfaces set in IBM Plex Sans (header, market overview, token selector, account tables, menus and
@@ -160,6 +162,13 @@ changes, not evidence that a build has been deployed or accepted on real devices
 
 ### Fixed
 
+- On a phone, a position card's PnL and return no longer break in the middle of a number: they have
+  their own row under the market and size, with the share button at its end.
+- In the desktop account panel, the position actions (Limit, Market, Reverse) and the order
+  history's time, price, status and update time have room for their longest translations, so
+  Vietnamese, French, Turkish, Spanish, Portuguese, Japanese and Traditional Chinese text no longer
+  runs into the next column. The order history keeps fitting a 1440px window without scrolling
+  sideways.
 - The desktop order book and Recent Trades column headings no longer cut off a unit of up to four letters
   (such as USDC or HYPE) at the default 1421px layout. Spanish, Indonesian, Turkish, Russian and Arabic use a short form in these columns
   only (`Tam.`, `Ukr.`, `Mik.` / `Top.`, `Разм.`, `إجمالي`), and other screens keep the full word. Two
