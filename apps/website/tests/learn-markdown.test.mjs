@@ -4,7 +4,7 @@
 
 import assert from "node:assert/strict";
 import test from "node:test";
-import { analyzeMarkdown, checkRenderedHtml, encodedTokens, transformHtml } from "../src/lib/learn/markdown.ts";
+import { analyzeMarkdown, checkFinalIds, checkRenderedHtml, encodedTokens, transformHtml } from "../src/lib/learn/markdown.ts";
 import { linkFirstMentions } from "../src/lib/learn/terms.ts";
 import { TEMPLATE_IDS } from "./learn-template-sources.mjs";
 
@@ -142,14 +142,20 @@ const RENDERED_OK =
 	'<p>Lead {{value:a.b}}.</p>\n<h2 id="funding-funding">Funding {#funding}</h2>\n<p>Text.</p>\n<h3 id="detail">Detail</h3>\n<h2 id="where-where">Where {#where}</h2>\n<p>More.</p>';
 
 function renderedProblems(html, source = RENDERED_SOURCE) {
-	return checkRenderedHtml(html, analyzeMarkdown(source), TEMPLATE_IDS).problems;
+	return checkRenderedHtml(html, analyzeMarkdown(source)).problems;
 }
 
 function filledOf(html, source = RENDERED_SOURCE) {
-	return [...checkRenderedHtml(html, analyzeMarkdown(source), TEMPLATE_IDS).filledSections];
+	return [...checkRenderedHtml(html, analyzeMarkdown(source)).filledSections];
 }
 
-test("the rendered body: a second H1, an unanchored H2 and repeated ids inside quotes and lists fail", () => {
+/** Repeated ids of the final HTML: the rendered body through transformHtml(), tokens replaced by `value`. */
+function idProblems(html, value = "1") {
+	const body = transformHtml(html, () => ({ text: value, html: value }));
+	return checkFinalIds(`<p>${body.lead}</p>${body.rest}`, TEMPLATE_IDS);
+}
+
+test("the rendered body: a second H1 and an unanchored H2 inside quotes fail; the final HTML: repeated ids fail", () => {
 	assert.deepEqual(renderedProblems(RENDERED_OK), []);
 	assert.deepEqual(filledOf(RENDERED_OK), ["funding", "where"]);
 	const quoted = RENDERED_OK.replace(
@@ -162,11 +168,11 @@ test("the rendered body: a second H1, an unanchored H2 and repeated ids inside q
 	const anchoredInQuote = RENDERED_OK.replace("<h3 id=\"detail\">Detail</h3>", '<blockquote><h2 id="q">Quoted {#quoted}</h2></blockquote>');
 	assert.match(renderedProblems(anchoredInQuote).join("\n"), /H2 anchors of the rendered body \[funding, quoted, where\] differ from the source's \[funding, where\]/);
 	const twice = RENDERED_OK.replace('<h3 id="detail">Detail</h3>', '<h3 id="funding">Funding</h3>');
-	assert.match(renderedProblems(twice).join("\n"), /id "funding" is used twice on the page/);
+	assert.match(idProblems(twice).join("\n"), /id "funding" is used twice on the page/);
 	const template = RENDERED_OK.replace('<h3 id="detail">Detail</h3>', '<h3 id="related">Related</h3>');
-	assert.match(renderedProblems(template).join("\n"), /id "related" is used twice on the page/);
+	assert.match(idProblems(template).join("\n"), /id "related" is used twice on the page/);
 	const raw = RENDERED_OK.replace('<h3 id="detail">Detail</h3>', "<div id='where'>x</div>");
-	assert.match(renderedProblems(raw).join("\n"), /id "where" is used twice/);
+	assert.match(idProblems(raw).join("\n"), /id "where" is used twice/);
 });
 
 test("the rendered body: a section with only a subheading and a comment is not filled", () => {
@@ -188,13 +194,13 @@ test("the rendered body: tokens the source did not list, or written as character
 test("round 2 #1: ids are checked against every id the templates write, as the browser decodes them", () => {
 	assert.deepEqual(TEMPLATE_IDS, ["main", "key-points", "related", "trade"], "read from the templates, <main id> included");
 	const main = RENDERED_OK.replace('<h3 id="detail">Detail</h3>', '<h2 id="main-example-main">Main example {#main}</h2>\n<p>x</p>');
-	assert.match(renderedProblems(main, `${RENDERED_SOURCE.replace("## Where", "## Main example {#main}\n\nx\n\n## Where")}`).join("\n"), /id "main" is used twice on the page \(the template writes it too/);
+	assert.match(idProblems(main).join("\n"), /id "main" is used twice on the page \(the template writes it too/);
 	const encoded = RENDERED_OK.replace('<h3 id="detail">Detail</h3>', '<div id="tra&#100;e">x</div>');
-	assert.match(renderedProblems(encoded).join("\n"), /id "trade" is used twice on the page/);
+	assert.match(idProblems(encoded).join("\n"), /id "trade" is used twice on the page/);
 	const hex = RENDERED_OK.replace('<h3 id="detail">Detail</h3>', "<div id='wh&#x65;re'>x</div>");
-	assert.match(renderedProblems(hex).join("\n"), /id "where" is used twice on the page/, "against a body anchor too");
+	assert.match(idProblems(hex).join("\n"), /id "where" is used twice on the page/, "against a body anchor too");
 	const upper = RENDERED_OK.replace('<h3 id="detail">Detail</h3>', '<div ID="related">x</div>');
-	assert.match(renderedProblems(upper).join("\n"), /id "related" is used twice/, "attribute names are case-insensitive");
+	assert.match(idProblems(upper).join("\n"), /id "related" is used twice/, "attribute names are case-insensitive");
 });
 
 test("round 2 #2: comments and text are not markup; URL encoding is not a token", () => {

@@ -7,12 +7,11 @@ import { getLocale, localePath, type LocaleCode } from "../../i18n/locales.ts";
 import type { Publication, ResolvedPage } from "../publication/types.ts";
 import { fixturesEnabled } from "../publication/source.ts";
 import { terminalUrl } from "../terminal-links.ts";
-import { formatValue } from "../values/format.ts";
-import { getValueDefinition, NUMERIC_KINDS, readValue, type ValueSource } from "../values/registry.ts";
+import type { ValueSource } from "../values/registry.ts";
 import { GLOSSARY_CATALOG_KEY, LEARN_CATALOG_KEY } from "./catalog.ts";
 import { formatDay, formatList } from "./dates.ts";
-import { escapeHtml, type TokenOutput, transformHtml } from "./markdown.ts";
-import { EDITORIAL_POLICY_SLUG, FIXTURE_EDITORIAL_POLICY_SLUG, formatText, type ContentDocument } from "./pages.ts";
+import { transformHtml } from "./markdown.ts";
+import { EDITORIAL_POLICY_SLUG, FIXTURE_EDITORIAL_POLICY_SLUG, formatText, tokenOutput, type ContentDocument } from "./pages.ts";
 import type { GlossaryPointerData } from "./schema.ts";
 import { linkFirstMentions, type TermTarget } from "./terms.ts";
 import { commonText, learnText } from "./ui.ts";
@@ -71,16 +70,6 @@ export interface PageView {
 	trade: TradeView;
 	editorialPolicyPath: string | null;
 	labels: { keyPoints: string; related: string };
-}
-
-function tokenOutput(locale: string, values: ValueSource): (id: string) => TokenOutput {
-	return (id) => {
-		const text = formatValue(id, readValue(id, values), locale);
-		const html = NUMERIC_KINDS.includes(getValueDefinition(id).kind)
-			? `<bdi dir="ltr">${escapeHtml(text)}</bdi>`
-			: escapeHtml(text);
-		return { text, html };
-	};
 }
 
 function documentOf(context: ViewContext, key: string, locale: string): Rendered {

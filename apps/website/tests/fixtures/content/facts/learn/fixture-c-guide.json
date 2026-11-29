@@ -14,7 +14,10 @@
 			"dependsOn": [
 				"fee.taker.base"
 			],
-			"checkedValues": "50213bb3ebc407655df9b071ed372679f5a0db5505e9d5d02aaf5cfd580d53e4"
+			"checkedValues": "50213bb3ebc407655df9b071ed372679f5a0db5505e9d5d02aaf5cfd580d53e4",
+			"numbers": [
+				"0.045"
+			]
 		},
 		{
 			"id": "F2",

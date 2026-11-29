@@ -43,7 +43,7 @@ after(() => {
 
 function environment(extra) {
 	const env = { ...process.env };
-	for (const name of ["WEBSITE_FIXTURES", "WEBSITE_PREFLIGHT", "WEBSITE_PUBLICATION_MODE", "WEBSITE_FIXTURE_CONTENT"]) delete env[name];
+	for (const name of ["WEBSITE_FIXTURES", "WEBSITE_PREFLIGHT", "WEBSITE_PUBLICATION_MODE", "WEBSITE_FIXTURE_CONTENT", "WEBSITE_RELEASE_DIR"]) delete env[name];
 	return { ...env, ASTRO_TELEMETRY_DISABLED: "1", ...extra };
 }
 
@@ -57,8 +57,15 @@ function run(args, env) {
 	});
 }
 
+/** The environment of every build, by name: the release-directory check below reads it. */
+const BUILD_ENVIRONMENTS = new Map();
+
+// Each build writes the release files (published.json, objects.json; B's second step reads WEBSITE_RELEASE_DIR) to its
+// own temporary directory, never to the default apps/website/.release/ that B's built tests read in parallel.
 function build(name, extra, args = []) {
-	return run([RUNNER, join(WORK, name, "dist"), join(WORK, name, "cache"), ...args], environment({ WEBSITE_FIXTURES: "1", ...extra }));
+	const env = environment({ WEBSITE_FIXTURES: "1", WEBSITE_RELEASE_DIR: join(WORK, name, "release"), ...extra });
+	BUILD_ENVIRONMENTS.set(name, env);
+	return run([RUNNER, join(WORK, name, "dist"), join(WORK, name, "cache"), ...args], env);
 }
 
 /** A copy of the fixtures with some files changed; the build reads it through WEBSITE_FIXTURE_CONTENT. */
@@ -182,6 +189,33 @@ const BROKEN = [
 		change: (text) => text.replace("Longs and shorts pay each other at a rate set every hour.", "&shy;"),
 		expect: /fixture-c-other\/en\.md: answers: section "funding" \(fixture-c\.funding\) has no content/,
 	},
+	{
+		// Codex review round 3: an id repeated only once its token has a value (#1); an answer whose text is hidden and a
+		// first paragraph with only a soft hyphen (#2); an H2 inside an HTML block (minor #1).
+		name: "round3-final-html",
+		changes: [
+			{
+				file: "glossary/fixture-c-twin/en.md",
+				change: (text) =>
+					text
+						.replace("The order form uses it.", 'The order form uses it.\n\n<div id="{{value:fee.taker.base}}">A</div>\n\n<div id="0.045%">B</div>')
+						.replace("The twin term shares its slug with an article.\n\n##", "&shy;\n\n##"),
+			},
+			{
+				file: "learn/fixture-c-other/en.md",
+				change: (text) =>
+					text
+						.replace("Longs and shorts pay each other at a rate set every hour.", "<div hidden>Funding settles hourly.</div>")
+						.replace("## Where to see it {#where}", "<div>\n\n## Nested in HTML {#inside-html}\n\n</div>\n\n## Where to see it {#where}"),
+			},
+		],
+		expect: [
+			/fixture-c-twin\/en\.md: id "0\.045%" is used twice on the page/,
+			/fixture-c-twin\/en\.md: the first paragraph has no visible text/,
+			/fixture-c-other\/en\.md: answers: section "funding" \(fixture-c\.funding\) has no content/,
+			/fixture-c-other\/en\.md: an H2 inside an HTML block \(<div>\) in the rendered body \("Nested in HTML"\)/,
+		],
+	},
 ];
 
 // Copies that must still build. stale-pointer: the English article gains a section in revision 2 (no critical change)
@@ -212,6 +246,22 @@ const VARIANTS = [
 				"The funding rate is a different payment between longs and shorts.",
 				"The funding&nbsp;*rate* is a different payment between longs and shorts; the funding rate is paid every hour.\n\n<!-- Example markup: <h1>An example heading</h1> -->\n\n<!-- Example: id=\"trade\" -->\n\n[Braces as data](/blog/?q=%7B%7B)",
 			),
+	},
+	{
+		// Codex review round 3: a term name in an attribute value holding `>` (#3), a comment inside the emphasis of the
+		// first mention (#4), and a comment before the first paragraph (minor #1).
+		name: "round3-readable",
+		changes: [
+			{
+				file: "learn/fixture-c-guide/en.md",
+				change: (text) =>
+					text.replace(
+						"The rate is a share of the order value. It is charged when an order takes liquidity. The funding rate is a different payment between longs and shorts.",
+						'<span title="Compare > mark price">label</span> precedes the mark price.\n\nThe rate is a share of the order value. The funding *rate<!-- editorial -->* is a different payment; the funding rate is paid every hour.',
+					),
+			},
+			{ file: "glossary/fixture-c-twin/en.md", change: (text) => text.replace("---\n\nThe twin term", "---\n\n<!-- Editorial note. -->\n\nThe twin term") },
+		],
 	},
 ];
 
@@ -593,6 +643,40 @@ test("a stale translation without the pointer's section: no term link and no dir
 	const catalog = findAll(parseHtml(html("ja/glossary/index.html")), hasAttr("data-catalog-item")).map((element) => findAll(element, byName("a"))[0].attrs.href);
 	assert.deepEqual(catalog, ["/ja/glossary/fixture-c-term/"], "the Japanese directory leaves the pointer out");
 	for (const file of C_PAGES(dist)) assert.doesNotMatch(html(file), /\/ja\/learn\/fixture-c-other\/#new-section/, file);
+});
+
+test("round 3: a term name in an attribute stays there, a comment in the first mention's emphasis and before the lead are no obstacle", () => {
+	const result = variants[VARIANTS.findIndex((entry) => entry.name === "round3-readable")];
+	assert.equal(result.status, 0, result.output.slice(-4000));
+	const dist = join(WORK, "round3-readable", "dist");
+	const html = readFileSync(join(dist, "learn/fixture-c-guide/index.html"), "utf8");
+	const document = parseHtml(html);
+	const prose = findAll(document, (element) => element.attrs.class?.includes("prose-body"))[0];
+	const spans = findAll(prose, (element) => element.name === "span" && element.attrs.title !== undefined);
+	assert.deepEqual(
+		spans.map((element) => [element.attrs.title, normalizedText(element)]),
+		[["Compare > mark price", "label"]],
+		"the attribute and the text of the span are intact",
+	);
+	const links = findAll(prose, byName("a")).map((element) => [normalizedText(element).replace(/\s+/g, " "), element.attrs.href]);
+	assert.deepEqual(links.slice(0, 1), [["mark price", "/glossary/fixture-c-term/"]], "the mention after the span is the first one");
+	assert.equal(links.filter(([, href]) => href === "/glossary/fixture-c-term/").length, 1);
+	assert.match(html, /precedes the <a href="\/glossary\/fixture-c-term\/">mark price<\/a>\./);
+	assert.match(html, /The <a href="\/learn\/fixture-c-other\/#funding">funding <em>rate<\/em><\/a> is a different payment/, "the emphasis with the comment is wrapped");
+	assert.doesNotMatch(html, /editorial -->/, "comments are not in the page");
+	const twin = parseHtml(readFileSync(join(dist, "glossary/fixture-c-twin/index.html"), "utf8"));
+	assert.equal(normalizedText(findAll(twin, hasAttr("data-lead"))[0]), "The twin term shares its slug with an article.");
+	for (const file of C_PAGES(dist)) assert.deepEqual(duplicateIds(readFileSync(join(dist, file), "utf8")), [], file);
+});
+
+test("every fixture build writes its release files to its own temporary directory, not to .release/", () => {
+	assert.ok(BUILD_ENVIRONMENTS.size >= 2 + BROKEN.length + VARIANTS.length, [...BUILD_ENVIRONMENTS.keys()].join(", "));
+	const directories = new Set();
+	for (const [name, env] of BUILD_ENVIRONMENTS) {
+		assert.equal(env.WEBSITE_RELEASE_DIR, join(WORK, name, "release"), name);
+		directories.add(env.WEBSITE_RELEASE_DIR);
+	}
+	assert.equal(directories.size, BUILD_ENVIRONMENTS.size, "one directory per build");
 });
 
 test("comments with markup, a %7B%7B address and a first mention written with &nbsp; build, and that mention is linked", () => {

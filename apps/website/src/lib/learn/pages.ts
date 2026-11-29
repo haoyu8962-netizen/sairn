@@ -9,16 +9,20 @@ import { getLocale, localePath, type LocaleCode } from "../../i18n/locales.ts";
 import type { IneligibleReason, PageAnswer, ProvidedPage, Publication } from "../publication/types.ts";
 import { valuesFingerprint, valuesHash } from "../values/fingerprint.ts";
 import { formatValue } from "../values/format.ts";
-import { hasValue, readValue, type ValueSource } from "../values/registry.ts";
+import { getValueDefinition, hasValue, NUMERIC_KINDS, readValue, type ValueSource } from "../values/registry.ts";
 import { isFixtureFile } from "./files.ts";
 import {
 	analyzeMarkdown,
+	checkFinalIds,
 	checkRenderedHtml,
 	encodedTokenProblem,
 	encodedTokens,
+	escapeHtml,
 	type MarkdownAnalysis,
 	replaceTokens,
+	type TokenOutput,
 	tokensIn,
+	transformHtml,
 } from "./markdown.ts";
 import type { FactsData, GlossaryData, GlossaryPointerData, LearnData } from "./schema.ts";
 
@@ -89,14 +93,25 @@ function frontMatterTexts(data: DocumentData): string[] {
 	return texts;
 }
 
+/** A token's output in this language: the formatted value, numbers isolated left to right in running text. */
+export function tokenOutput(locale: string, values: ValueSource): (id: string) => TokenOutput {
+	return (id) => {
+		const text = formatValue(id, readValue(id, values), locale);
+		const html = NUMERIC_KINDS.includes(getValueDefinition(id).kind) ? `<bdi dir="ltr">${escapeHtml(text)}</bdi>` : escapeHtml(text);
+		return { text, html };
+	};
+}
+
 function readDocument(
 	type: ContentType,
 	entry: ContentEntry<DocumentData>,
 	templateIds: readonly string[],
+	values: ValueSource,
 	problems: string[],
 ): ContentDocument | null {
 	const filePath = entry.filePath ?? `(${type} ${entry.id})`;
 	const where = (message: string) => problems.push(`${filePath}: ${message}`);
+	const firstProblem = problems.length;
 	const parts = entry.id.split("/");
 	if (parts.length !== 2) {
 		where(`must be src/content/${type}/<${type === "learn" ? "slug" : "term"}>/<locale file>.md`);
@@ -122,12 +137,24 @@ function readDocument(
 		for (const fragment of encodedTokens(text, false)) where(`${encodedTokenProblem(fragment)} (front matter)`);
 	}
 	// The rendered body must agree with the source reading: the answers below use the sections both see as filled.
-	const rendered = entry.rendered === undefined ? null : checkRenderedHtml(entry.rendered.html, analysis, templateIds);
+	const rendered = entry.rendered === undefined ? null : checkRenderedHtml(entry.rendered.html, analysis);
 	for (const problem of rendered?.problems ?? []) where(problem);
 	const filled = (anchor: string) => analysis.filledSections.has(anchor) && (rendered?.filledSections.has(anchor) ?? true);
 	const tokens = [...fromFrontMatter.flatMap(({ tokens: found }) => found), ...analysis.tokens];
 	for (const id of new Set(tokens)) {
 		if (!hasValue(id)) where(`value token "${id}" is not registered in src/lib/values/registry.ts`);
+	}
+	// Repeated ids are looked for in the final HTML, as the page shows it in this language: tokens have their values.
+	if (entry.rendered !== undefined) {
+		let final: string | null = null;
+		try {
+			const body = transformHtml(entry.rendered.html, tokenOutput(data.locale, values));
+			final = `<p>${body.lead}</p>${body.rest}`;
+		} catch (error) {
+			// An unknown token or a missing first paragraph is reported above; anything else is reported here.
+			if (problems.length === firstProblem) where(`rendering the body: ${(error as Error).message}`);
+		}
+		if (final !== null) for (const problem of checkFinalIds(final, templateIds)) where(problem);
 	}
 	for (const answer of data.answers) {
 		if (!analysis.anchors.includes(answer.anchor)) {
@@ -196,8 +223,8 @@ export function buildContentReport(input: ContentInput): ContentReport {
 	const problems: string[] = [];
 	const warnings: string[] = [];
 	const documents = [
-		...input.learn.map((entry) => readDocument("learn", entry, input.templateIds, problems)),
-		...input.glossary.map((entry) => readDocument("glossary", entry, input.templateIds, problems)),
+		...input.learn.map((entry) => readDocument("learn", entry, input.templateIds, input.values, problems)),
+		...input.glossary.map((entry) => readDocument("glossary", entry, input.templateIds, input.values, problems)),
 	].filter((document): document is ContentDocument => document !== null);
 
 	const byKey = new Map<string, Map<string, ContentDocument>>();

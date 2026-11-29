@@ -19,6 +19,11 @@ export const RULE_PATTERN = /^R(?:[1-9]|1[0-4])$/;
 export const PAGE_KEY_PATTERN = /^[a-z0-9]+(?:-[a-z0-9]+)*(?:\/[a-z0-9]+(?:-[a-z0-9]+)*)*$/;
 const DAY_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
 const HEX64_PATTERN = /^[0-9a-f]{64}$/;
+/**
+ * A number in the canonical form of the value fingerprint (contract §4.4, canonicalDecimal() in
+ * src/lib/values/fingerprint.ts): no grouping, no exponent, no leading or trailing zeros, no "-0".
+ */
+export const CANONICAL_NUMBER_PATTERN = /^(?!-0$)-?(?:0|[1-9][0-9]*)(?:\.[0-9]*[1-9])?$/;
 
 const text = z.string().trim().min(1);
 const slug = z.string().regex(SLUG_PATTERN, "lowercase a-z, 0-9 and single hyphens");
@@ -134,6 +139,16 @@ const fact = z
 				}
 			}),
 		checkedValues: z.string().regex(HEX64_PATTERN, "a lowercase SHA-256 hex fingerprint").optional(),
+		// Contract §4.4 (2026-11-29): the numbers in the fact's condition and value, written by the driver script from the
+		// full facts table; the content checker (work package F) allows only these in the sections the fact anchors.
+		numbers: z
+			.array(
+				z
+					.string()
+					.regex(CANONICAL_NUMBER_PATTERN, 'a number in canonical form, written as a string (e.g. "1000", "0.045", "-2.5")'),
+			)
+			.refine(unique, "repeated number")
+			.optional(),
 	})
 	.superRefine((data, context) => {
 		if (data.dependsOn.length > 0 && data.checkedValues === undefined) {

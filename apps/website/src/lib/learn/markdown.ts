@@ -1,17 +1,22 @@
 // The small Markdown functions of articles and terms (shared contract §4.2): explicit H2 anchors `## Title {#id}`,
 // value tokens `{{value:<id>}}`, and the checks on the source that make the build fail (an H1 in the body, an H2
 // without an anchor, a bad or repeated anchor, a malformed token). Astro renders the Markdown as usual; the rendered
-// HTML is checked again by checkRenderedHtml() (headings inside quotes and lists, ids against the template's, sections
-// a reader sees as empty, tokens the source did not show, tokens in comments) and then goes through transformHtml(),
-// which moves each `{#id}` into the heading's id, swaps tokens for their formatted values and splits off the first
-// paragraph. The rendered checks read HTML the way a browser does: comments are not there, character references are
-// decoded (decodeHtml()), and soft hyphens, zero-width characters and spaces alone are no text (visibleText()).
+// HTML is checked again by checkRenderedHtml() (headings inside quotes, lists and HTML blocks, a first paragraph or
+// sections a reader sees as empty, tokens the source did not show, tokens in comments) and then goes through
+// transformHtml(), which drops comments, moves each `{#id}` into the heading's id, swaps tokens for their formatted
+// values and splits off the first paragraph; checkFinalIds() then looks for repeated ids in that final HTML. The
+// rendered checks read HTML the way a browser does (html.ts): comments are not there, character references are
+// decoded, and only visible text counts (hidden elements, soft hyphens, zero-width characters and spaces do not).
 //
 // A value token is recognised in one place only: TOKEN, through tokensIn() (the source checks, valuesHash and the
 // translation comparison read its list) and replaceTokens() (the rendering). A token spelled with HTML character
 // references or backslash escapes (`&#123;&#123;value:x&#125;&#125;`, `\{\{value:x\}\}`) is not a token to tokensIn() but
 // becomes one after rendering, so encodedTokens() finds it and the build fails instead of showing a value the
 // fingerprint does not cover.
+
+import { decodeHtml, type HtmlPart, idsIn, readParts, tokenizeHtml, visibleText, withoutComments } from "./html.ts";
+
+export { decodeHtml, visibleText } from "./html.ts";
 
 /**
  * H2 anchors the templates use for their own blocks; a body section may not take them (the source check's message).
@@ -104,89 +109,6 @@ export function encodedTokenProblem(fragment: string): string {
 	return `value token "${fragment}" is written with character references or escapes; write {{value:<id>}} in plain characters`;
 }
 
-/**
- * Named character references decoded by decodeHtml(): the markup ones, the braces, and every name for a space or an
- * unseen character (so that visibleText() sees through them). Any other name is left as written: it is visible
- * either way (the browser shows the character, or the reference as typed), and no other name stands for an ASCII
- * letter, digit or hyphen, the characters of the template's ids and of explicit anchors.
- */
-const NAMED_REFERENCES: Record<string, string> = {
-	amp: "&",
-	AMP: "&",
-	lt: "<",
-	LT: "<",
-	gt: ">",
-	GT: ">",
-	quot: '"',
-	QUOT: '"',
-	apos: "'",
-	lbrace: "{",
-	lcub: "{",
-	rbrace: "}",
-	rcub: "}",
-	nbsp: "\u00a0",
-	NonBreakingSpace: "\u00a0",
-	shy: "\u00ad",
-	Tab: "\t",
-	NewLine: "\n",
-	ensp: "\u2002",
-	emsp: "\u2003",
-	emsp13: "\u2004",
-	emsp14: "\u2005",
-	numsp: "\u2007",
-	puncsp: "\u2008",
-	thinsp: "\u2009",
-	ThinSpace: "\u2009",
-	hairsp: "\u200a",
-	VeryThinSpace: "\u200a",
-	ZeroWidthSpace: "\u200b",
-	NegativeVeryThinSpace: "\u200b",
-	NegativeThinSpace: "\u200b",
-	NegativeMediumSpace: "\u200b",
-	NegativeThickSpace: "\u200b",
-	zwnj: "\u200c",
-	zwj: "\u200d",
-	lrm: "\u200e",
-	rlm: "\u200f",
-	MediumSpace: "\u205f",
-	ThickSpace: "\u205f\u200a",
-	NoBreak: "\u2060",
-	af: "\u2061",
-	ApplyFunction: "\u2061",
-	it: "\u2062",
-	InvisibleTimes: "\u2062",
-	ic: "\u2063",
-	InvisibleComma: "\u2063",
-};
-/** Names a browser also reads without the `;` (the legacy ones among NAMED_REFERENCES). */
-const LEGACY_NAMES = new Set(["amp", "AMP", "lt", "LT", "gt", "GT", "quot", "QUOT", "nbsp", "shy"]);
-const REFERENCE = /&(?:#([0-9]+);?|#[xX]([0-9a-fA-F]+);?|([A-Za-z][A-Za-z0-9]*)(;?))/g;
-
-function codePoint(value: number): string {
-	if (value === 0 || value > 0x10ffff || (value >= 0xd800 && value <= 0xdfff)) return "\ufffd";
-	return String.fromCodePoint(value);
-}
-
-/** `text` (HTML text or an attribute value) with its character references decoded, as a browser reads it. */
-export function decodeHtml(text: string): string {
-	if (!text.includes("&")) return text;
-	return text.replace(REFERENCE, (whole, decimal?: string, hex?: string, name?: string, semicolon?: string) => {
-		if (decimal !== undefined) return codePoint(Number.parseInt(decimal, 10));
-		if (hex !== undefined) return codePoint(Number.parseInt(hex, 16));
-		const value = NAMED_REFERENCES[name as string];
-		if (value === undefined || (semicolon === "" && !LEGACY_NAMES.has(name as string))) return whole;
-		return value;
-	});
-}
-
-/** Spaces of every kind, format and default-ignorable characters (soft hyphen, zero-width, bidi marks), controls. */
-const INVISIBLE = /[\p{White_Space}\p{Default_Ignorable_Code_Point}\p{Cf}\p{Cc}\u2800]/gu;
-
-/** What a reader sees of an HTML fragment: comments and tags removed, references decoded, unseen characters gone. */
-export function visibleText(html: string): string {
-	return decodeHtml(html.replace(HTML_COMMENT, "").replace(/<[^>]*>/g, "")).replace(INVISIBLE, "");
-}
-
 /** Reads the body of an article or term (the Markdown after the front matter) and lists every problem. */
 export function analyzeMarkdown(body: string): MarkdownAnalysis {
 	const lines = body.split(/\r?\n/);
@@ -214,12 +136,7 @@ export function analyzeMarkdown(body: string): MarkdownAnalysis {
 			continue;
 		}
 		if (line.trim() === "") continue;
-		if (!firstBlockSeen) {
-			firstBlockSeen = true;
-			if (BLOCK_START.test(line)) {
-				problems.push(`line ${number}: the body must start with its first paragraph, not a heading, list, quote, table or code`);
-			}
-		}
+		// A line that is only a comment (or opens one) is not a block of the body, also before the first paragraph.
 		const trimmed = line.trim();
 		if (trimmed.startsWith("<!--")) {
 			const close = trimmed.indexOf("-->", 4);
@@ -228,6 +145,12 @@ export function analyzeMarkdown(body: string): MarkdownAnalysis {
 				continue;
 			}
 			if (trimmed.slice(close + 3).trim() === "") continue;
+		}
+		if (!firstBlockSeen) {
+			firstBlockSeen = true;
+			if (BLOCK_START.test(line)) {
+				problems.push(`line ${number}: the body must start with its first paragraph, not a heading, list, quote, table, code or HTML`);
+			}
 		}
 		if (fenceMatch) {
 			fence = fenceMatch[1] as string;
@@ -321,35 +244,17 @@ export interface TransformedHtml {
 }
 
 const HEADING = /<h([2-6])(\s[^>]*)?>([\s\S]*?)<\/h\1>/g;
-const HTML_H1 = /<h1(?:\s[^>]*)?>([\s\S]*?)<\/h1>/gi;
-const HTML_H2 = /<h2(?:\s[^>]*)?>([\s\S]*?)<\/h2>/gi;
 const HTML_EXPLICIT_ANCHOR = /^([\s\S]*?)\s*\{#([a-z0-9-]+)\}$/;
-/** A start or end tag; quoted attribute values may hold `>`. Text never matches: Markdown writes `<` in text as `&lt;`. */
-const HTML_TAG = /<(\/?)([a-zA-Z][a-zA-Z0-9-]*)((?:"[^"]*"|'[^']*'|[^'">])*)>/g;
-const HTML_ATTRIBUTE = /(?:^|\s)([^\s"'>\/=]+)(?:\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s"'=<>`]+)))?/g;
-const HTML_COMMENT = /<!--[\s\S]*?-->/g;
-const SUBHEADING = /<h([3-6])(?:\s[^>]*)?>[\s\S]*?<\/h\1>/gi;
-/** Elements an H2 may not sit in: lists and quotes (content-format §6.1). */
-const H2_CONTAINERS = new Set(["ul", "ol", "li", "menu", "blockquote"]);
+/** Elements whose content does not make a section "filled": its subheadings. */
+const SUBHEADINGS = new Set(["h3", "h4", "h5", "h6"]);
+const LISTS = new Set(["ul", "ol", "li", "menu"]);
 const LEAD = /^\s*<p>([\s\S]*?)<\/p>/;
-const TAG_OR_TEXT = /(<[^>]*>)/;
 
 function textOf(html: string): string {
 	return decodeHtml(html.replace(/<[^>]*>/g, "")).replace(/\s+/g, " ").trim();
 }
 
-/** The decoded value of every id attribute in `html`, in order (tags only: text and comments are not read). */
-export function idsIn(html: string): string[] {
-	const ids: string[] = [];
-	for (const tag of html.replace(HTML_COMMENT, "").matchAll(HTML_TAG)) {
-		if (tag[1] === "/") continue;
-		for (const attribute of (tag[3] as string).matchAll(HTML_ATTRIBUTE)) {
-			if ((attribute[1] as string).toLowerCase() !== "id") continue;
-			ids.push(decodeHtml(attribute[2] ?? attribute[3] ?? attribute[4] ?? ""));
-		}
-	}
-	return ids;
-}
+export { idsIn } from "./html.ts";
 
 /** Moves each heading's trailing `{#id}` into its id attribute. */
 export function applyAnchors(html: string): string {
@@ -362,66 +267,97 @@ export function applyAnchors(html: string): string {
 
 export interface RenderedCheck {
 	problems: string[];
-	/** H2 anchors of the rendered body whose section has visible text other than subheadings (visibleText()). */
+	/** H2 anchors of the rendered body whose section has visible text other than subheadings (html.ts). */
 	filledSections: Set<string>;
 }
 
+interface RenderedHeading {
+	depth: number;
+	/** The heading's content, comments left out. */
+	inner: string;
+	/** Elements open around the heading, outermost first. */
+	around: string[];
+	/** Index of its start and end tag in the parts. */
+	start: number;
+	end: number;
+}
+
+function headingsOf(parts: readonly HtmlPart[], open: readonly string[][]): RenderedHeading[] {
+	const headings: RenderedHeading[] = [];
+	for (const [index, part] of parts.entries()) {
+		if (part.kind !== "tag" || part.closing || !/^h[1-6]$/.test(part.name)) continue;
+		let depth = 0;
+		let end = index + 1;
+		for (; end < parts.length; end++) {
+			const other = parts[end] as HtmlPart;
+			if (other.kind !== "tag" || other.name !== part.name) continue;
+			if (!other.closing) depth++;
+			else if (depth === 0) break;
+			else depth--;
+		}
+		const inner = parts
+			.slice(index + 1, end)
+			.filter((other) => other.kind !== "comment")
+			.map((other) => other.raw)
+			.join("");
+		headings.push({ depth: Number(part.name[1]), inner, around: open[index] as string[], start: index, end });
+	}
+	return headings;
+}
+
+function containerOf(around: readonly string[]): string {
+	if (around.includes("blockquote")) return "a quote";
+	if (around.some((name) => LISTS.has(name))) return "a list";
+	return `an HTML block (<${around.at(-1)}>)`;
+}
+
 /**
- * The second look, at the body as Astro rendered it: what a line-by-line reading of the source cannot see. HTML
- * comments are taken out first, so nothing written in one counts, except that a value token in a comment is itself a
- * problem. Then: any H1 (also inside a quote or list), an H2 without an explicit anchor, an H2 inside a list or quote,
- * H2 anchors that differ from the source's; ids, decoded the way a browser reads them, repeated within the body or
- * taking one of `templateIds` (every id the page's templates write, template-ids.ts) once the explicit anchors are
- * applied (subheadings take an id from their text); sections with no visible text but subheadings; tokens the
- * rendered body shows that the source did not list (written with character references or escapes, or a token of the
- * source that ended up in a link address). URL encoding (`%7B`) is not decoded: braces in an address are not a token.
+ * The second look, at the body as Astro rendered it: what a line-by-line reading of the source cannot see. The HTML
+ * is read the way a browser reads it (html.ts); comments are not there, except that a value token in a comment is
+ * itself a problem. Then: any H1 (also inside a quote or list), an H2 without an explicit anchor, an H2 inside any
+ * element (a list, a quote, an HTML block), H2 anchors that differ from the source's; a body that does not start with
+ * a paragraph, or whose first paragraph has no visible text; sections with no visible text but subheadings; tokens
+ * the rendered body shows that the source did not list (written with character references or escapes, or a token of
+ * the source that ended up in a link address). URL encoding (`%7B`) is not decoded: braces in an address are not a
+ * token. Repeated ids are looked for later, in the final HTML (checkFinalIds()), once tokens have their values.
  */
-export function checkRenderedHtml(html: string, analysis: MarkdownAnalysis, templateIds: readonly string[]): RenderedCheck {
+export function checkRenderedHtml(html: string, analysis: MarkdownAnalysis): RenderedCheck {
 	const problems: string[] = [];
-	const comments = [...html.matchAll(HTML_COMMENT)].map((match) => match[0]);
+	const parts = tokenizeHtml(html);
 	const inComments: string[] = [];
-	for (const comment of comments) {
-		const revealed = revealBraces(comment, true);
+	for (const part of parts) {
+		if (part.kind !== "comment") continue;
+		const revealed = revealBraces(part.raw, true);
 		if (!revealed.includes("{{")) continue;
 		inComments.push(...tokensIn(revealed).tokens);
 		problems.push(
-			`a value token in an HTML comment ("${comment.slice(0, 60).replace(/\s+/g, " ")}"); a comment is not shown, so it may not hold one`,
+			`a value token in an HTML comment ("${part.raw.slice(0, 60).replace(/\s+/g, " ")}"); a comment is not shown, so it may not hold one`,
 		);
 	}
-	const body = html.replace(HTML_COMMENT, "");
+	const body = withoutComments(html);
+	const bodyParts = tokenizeHtml(body);
+	const { open } = readParts(bodyParts);
+	const headings = headingsOf(bodyParts, open);
 
-	for (const match of body.matchAll(HTML_H1)) {
-		problems.push(`an H1 in the rendered body ("${textOf(match[1] as string)}"), also inside a quote or list; the template writes the only H1 from title`);
-	}
-	const nested = new Map<number, string>();
-	const open = new Map<string, number>();
-	for (const tag of body.matchAll(HTML_TAG)) {
-		const name = (tag[2] as string).toLowerCase();
-		if (name === "h2" && tag[1] !== "/") {
-			const container = [...open].find(([, count]) => count > 0)?.[0];
-			if (container !== undefined) nested.set(tag.index, container);
-		}
-		if (!H2_CONTAINERS.has(name)) continue;
-		open.set(name, Math.max(0, (open.get(name) ?? 0) + (tag[1] === "/" ? -1 : 1)));
+	for (const heading of headings.filter((entry) => entry.depth === 1)) {
+		problems.push(`an H1 in the rendered body ("${textOf(heading.inner)}"), also inside a quote or list; the template writes the only H1 from title`);
 	}
 	const anchors: string[] = [];
-	const sections: { anchor: string; start: number; end: number }[] = [];
-	for (const match of body.matchAll(HTML_H2)) {
-		const container = nested.get(match.index);
-		if (container !== undefined) {
+	const h2s = headings.filter((entry) => entry.depth === 2);
+	const sections: { anchor: string; from: number; to: number }[] = [];
+	for (const [index, heading] of h2s.entries()) {
+		const explicit = HTML_EXPLICIT_ANCHOR.exec(heading.inner);
+		if (heading.around.length > 0) {
 			problems.push(
-				`an H2 inside ${container === "blockquote" ? "a quote" : "a list"} in the rendered body ("${textOf(HTML_EXPLICIT_ANCHOR.exec(match[1] as string)?.[1] ?? (match[1] as string))}"); write each H2 on its own line, outside quotes and lists`,
+				`an H2 inside ${containerOf(heading.around)} in the rendered body ("${textOf(explicit?.[1] ?? heading.inner)}"); write each H2 on its own line, outside quotes, lists and HTML blocks`,
 			);
 		}
-		const explicit = HTML_EXPLICIT_ANCHOR.exec(match[1] as string);
 		if (!explicit) {
-			problems.push(`an H2 without an anchor in the rendered body ("${textOf(match[1] as string)}"), also inside a quote or list`);
+			problems.push(`an H2 without an anchor in the rendered body ("${textOf(heading.inner)}"), also inside a quote or list`);
 			continue;
 		}
 		anchors.push(explicit[2] as string);
-		const previous = sections.at(-1);
-		if (previous) previous.end = match.index;
-		sections.push({ anchor: explicit[2] as string, start: match.index + match[0].length, end: body.length });
+		sections.push({ anchor: explicit[2] as string, from: heading.end + 1, to: h2s[index + 1]?.start ?? bodyParts.length });
 	}
 	if (anchors.join(",") !== analysis.anchors.join(",")) {
 		problems.push(
@@ -430,21 +366,18 @@ export function checkRenderedHtml(html: string, analysis: MarkdownAnalysis, temp
 	}
 	const filledSections = new Set<string>();
 	for (const section of sections) {
-		if (visibleText(body.slice(section.start, section.end).replace(SUBHEADING, "")) !== "") filledSections.add(section.anchor);
+		const html = bodyParts
+			.slice(section.from, section.to)
+			.map((part) => part.raw)
+			.join("");
+		if (visibleText(html, SUBHEADINGS) !== "") filledSections.add(section.anchor);
 	}
 
-	const reserved = new Set<string>(templateIds);
-	const seen = new Set<string>();
-	const reported = new Set<string>();
-	for (const id of idsIn(applyAnchors(body))) {
-		if ((seen.has(id) || reserved.has(id)) && !reported.has(id)) {
-			reported.add(id);
-			const template = reserved.has(id) ? ` (the template writes it too; its ids are ${[...reserved].join(", ")})` : "";
-			problems.push(
-				`id "${id}" is used twice on the page${template}; a heading without an explicit anchor takes its id from its text, and ids are compared as the browser decodes them`,
-			);
-		}
-		seen.add(id);
+	const lead = LEAD.exec(body);
+	if (!lead) {
+		problems.push("the rendered body does not start with a paragraph; the first block is the first paragraph");
+	} else if (visibleText(lead[1] as string) === "") {
+		problems.push("the first paragraph has no visible text (hidden elements, soft hyphens, zero-width characters and spaces are not text)");
 	}
 
 	const rendered = tokensIn(body).tokens;
@@ -460,26 +393,50 @@ export function checkRenderedHtml(html: string, analysis: MarkdownAnalysis, temp
 	return { problems, filledSections };
 }
 
-/** Swaps every token in `text` (plain text, or HTML when `inHtml`) for its output. */
+/**
+ * Repeated ids in the final body HTML (transformHtml()'s lead paragraph and rest, tokens replaced): ids as the
+ * browser decodes them, repeated within the body or taking one of `templateIds` (every id the page's templates write,
+ * template-ids.ts). A subheading without an explicit anchor takes its id from its text; a token in an id attribute
+ * has its value by now (`id="{{value:fee.taker.base}}"` and `id="0.045%"` are the same id).
+ */
+export function checkFinalIds(html: string, templateIds: readonly string[]): string[] {
+	const problems: string[] = [];
+	const reserved = new Set<string>(templateIds);
+	const seen = new Set<string>();
+	const reported = new Set<string>();
+	for (const id of idsIn(html)) {
+		if ((seen.has(id) || reserved.has(id)) && !reported.has(id)) {
+			reported.add(id);
+			const template = reserved.has(id) ? ` (the template writes it too; its ids are ${[...reserved].join(", ")})` : "";
+			problems.push(
+				`id "${id}" is used twice on the page${template}; a heading without an explicit anchor takes its id from its text, and ids are compared as the browser decodes them, once value tokens have their values`,
+			);
+		}
+		seen.add(id);
+	}
+	return problems;
+}
+
+/** Swaps every token in `text` (plain text, or HTML when `inHtml`: escaped text inside tags, HTML in text). */
 export function replaceTokens(text: string, output: (id: string) => TokenOutput, inHtml: boolean): string {
 	if (!inHtml) return text.replace(TOKEN, (_, id: string) => output(id).text);
-	return text
-		.split(TAG_OR_TEXT)
+	return tokenizeHtml(text)
 		.map((part) =>
-			part.startsWith("<")
-				? part.replace(TOKEN, (_, id: string) => escapeHtml(output(id).text))
-				: part.replace(TOKEN, (_, id: string) => output(id).html),
+			part.kind === "text"
+				? part.raw.replace(TOKEN, (_, id: string) => output(id).html)
+				: part.raw.replace(TOKEN, (_, id: string) => escapeHtml(output(id).text)),
 		)
 		.join("");
 }
 
 /**
- * Rendered body HTML → lead paragraph and the rest, with explicit anchors applied and tokens replaced. Throws when a
- * token is left unreplaced or the body does not start with a paragraph. (A token of the source that ended up in a link
- * address is URL-encoded there and no token any more; checkRenderedHtml() has already failed the build on it.)
+ * Rendered body HTML → lead paragraph and the rest, with comments dropped, explicit anchors applied and tokens
+ * replaced. Throws when a token is left unreplaced or the body does not start with a paragraph. (A token of the
+ * source that ended up in a link address is URL-encoded there and no token any more; checkRenderedHtml() has already
+ * failed the build on it.)
  */
 export function transformHtml(html: string, output: (id: string) => TokenOutput): TransformedHtml {
-	const replaced = replaceTokens(applyAnchors(html), output, true);
+	const replaced = replaceTokens(applyAnchors(withoutComments(html)), output, true);
 	if (replaced.includes("{{value:")) throw new Error("a value token was left unreplaced; keep tokens in text");
 	const lead = LEAD.exec(replaced);
 	if (!lead) throw new Error("the rendered body does not start with a paragraph");
