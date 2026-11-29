@@ -80,6 +80,11 @@ GitHub 设置不受影响（CI 不部署，不读 AWS 凭据）；域名不变�
    - `gatu-terminal-api`：上传 p42 发布工作树的 `dist-lambda/index.zip`（`check-lambda` 通过），`CodeSha256` 与旧账号线上同名函数逐字相同；配置照旧账号：`nodejs22.x`、arm64、512 MB、30 s、`index.handler`，环境变量只有 `SAIRN_TRUST_VIEWER_ADDRESS=true`（旧函数的变量名只有它与 `IPDATA_API_KEY`，`SAIRN_PUBLIC_ORIGIN` 未设）。函数 URL `AuthType=AWS_IAM`，不签名的请求返回 403。`IPDATA_API_KEY` 留给运营方在控制台填写。
    - `gatu-terminal-api-csp-report`：用 p42 的 `csp-report.mjs` 打 zip（`CodeSha256` 与旧账号线上不同，旧函数的包没有取回比较），128 MB、3 s，函数 URL `AuthType=NONE` 加两条公开调用语句。`POST`（csp-report）返回 204，`GET` 返回 405，与手册一致。没有设预留并发（旧账号同样没设）。
    - 尚未建：保温角色与 EventBridge Scheduler、Lambda OAC 与给分发的资源策略（都要等分发）。新的报告接收器 URL 要在发布前写进 `edge-config.json` 的 `cspReportUri` 并重新渲染函数（进 `main` 的 PR）。
+6. 运营方批准第三步后（CloudFront，profile `sairn-bootstrap`）：
+   - 两个 CloudFront 函数 `gatu-terminal-request`、`gatu-terminal-response`：代码取自旧账号的 LIVE 阶段（`gatu-edge` 只读 `get-function`），请求函数原样，响应函数只把 `REPORT_URI` 换成新账号的 CSP 报告接收器 URL（`diff` 只有这一行），注释与运行时同旧账号。已发布，取回的 LIVE 代码与上传内容逐字节相同。函数里的 CSP 哈希是 p42 页面的，与 p42 产物对应。
+   - 用 p42 发布工作树的脚本生成并创建 8 个响应头策略（`gatu-terminal-{base,trade,join,chart}-{mainnet,testnet}`）、API 源请求策略 `gatu-terminal-api`（9 个头）与缓存策略 `gatu-terminal-api-cached`；建了 S3 OAC `gatu-terminal-static-oac` 与 Lambda OAC `gatu-terminal-api-oac`（sigv4、always；旧账号的 OAC 设置 `gatu-edge` 无权读取，按手册取值）。
+   - 用 p42 的 `distribution-config.mjs` 生成两条分发配置（不挂别名、默认证书），与旧账号两条分发的 `get-distribution-config` 按行为顺序、源、策略角色、函数关联、错误页与顶层设置逐项对照：只差 (a) 旧分发多一条已退役的 `/mobile-agent-sync-ticket*` 行为，新配置没有，该路径落到默认行为，请求函数本身对它返回 404；(b) 注释里 `gatu` 改为 `sairn`。
+   - **`create-distribution` 两次都被拒：`AccessDenied`，「Your account must be verified before you can add new CloudFront resources」，要求联系 AWS Support。** 账号验证只能由运营方处理。分发没有建成，所以桶策略和给分发的 Lambda 资源策略（两者都要引用分发 ARN）也还没加。上面建好的函数、策略与 OAC 保留在账号里，验证通过后直接用生成好的配置创建分发。生成的配置与 ID 清单留在本机会话的临时目录与共享笔记目录 `cf-build-p42/`。
 
 ## 验证与限制
 
