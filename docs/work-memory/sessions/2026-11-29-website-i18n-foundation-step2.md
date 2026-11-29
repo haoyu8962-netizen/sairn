@@ -10,7 +10,7 @@
   "summary": "工作包 B 第二步（交付物第 1 到 13 条，第 9 条只做去掉集成、自己生成站点地图）：Base 按页面语言输出 html lang dir、og:locale、规范网址和互指标注；页头页脚按语言显示，页脚带按语言的受限地区说明和语言切换器；语言首页和 404 的语言链接只对已生成的语言出现；站点地图改成读注册接口的两个端点；构建写出 .release/published.json，最后写 .release/objects.json；common 词典十种语言（九种是临时译文）；按 :lang() 的系统字体回退；夹具只在 WEBSITE_FIXTURES=1 时由注入的路由渲染。现有英文页面除页脚空白、dir=ltr 和 -ms-2 外与基线相同。website test 200 条、test:dist 100 条、test:brand 全部通过，约 4,300 页的规模构建 7.9 秒。没有推送、开 PR 或做 Codex 评审。",
   "thread": null,
   "baseCommit": "53a62b6b",
-  "commits": ["eaf6e206", "676290a2", "0cdbdefc", "1c0fac44", "14e39171", "bd9819c2"],
+  "commits": ["eaf6e206", "676290a2", "0cdbdefc", "1c0fac44", "14e39171", "bd9819c2", "3819fcf0"],
   "sources": [
     { "path": "apps/website/docs/publication-interface.md" },
     { "path": "apps/website/src/layouts/Base.astro" },
@@ -29,7 +29,9 @@
     { "path": "apps/website/tests/i18n-indexing.test.mjs" },
     { "path": "apps/website/tests/i18n-review-2.test.mjs" },
     { "path": "apps/website/tests/i18n-site-checks.mjs" },
-    { "path": "apps/website/tests/fixture-inventory.mjs" }
+    { "path": "apps/website/tests/fixture-inventory.mjs" },
+    { "path": "apps/website/tests/i18n-review-3.test.mjs" },
+    { "path": "apps/website/tests/publication-plan.test.mjs" }
   ],
   "supersedes": []
 }
@@ -171,6 +173,34 @@ Codex 对固定范围 `f06c000e..14e39171` 做了只读复审（阻断 1 条，�
 - 次要 4 的契约措辞请协调会话确认是否已改完。
 
 **其余待决**：普通构建的夹具检查只认得 B 的夹具名单；`governingPage()` 只管 `Base`，`Footer` 仍用 `pageAtPath()`（只用于语言切换器，子树页不需要）；按规则这是最后一轮返工，再有阻断或重要问题就暂停这个工作包。
+
+## 第 3 轮（2026-11-29 晚，负责人批准的第三轮）
+
+Codex 对 `f06c000e..15951431` 的最后一次评审：阻断 1 条、重要 1 条、次要 1 条、合并时的接缝 2 条。处理方式由协调会话定（见研究仓库 `docs/dev/handoff-wave2.md` 第 6 节）。修正提交 `3819fcf0`（代码、测试和接口说明第 8.6、8.7 节及文末「第三轮」）。行号指 `3819fcf0`。
+
+- **阻断：发布目录写成大小写别名 `…/DIST` 能绕过检查。成立。** 在本机 APFS 上复现：旧 `insideDist()` 用 `relative(realpathSync(dist), realpathSync(path))` 比字符串，Node 的 `realpathSync` 不改大小写，`…/site/DIST`、`…/site/DIST/.release`、`via/DIST`（`via` 链到 `site`）、`VIA/Dist/sub`、`Site/dist` 五种写法都被放行。处理：`integrations/release-files.mjs` 第 48 行的 `insideDist()` 改成按设备号加 inode 判断：取路径里最近的已存在部分的真实路径，它和它的每一级父目录逐个与 `dist/` 的 `dev:ino` 比，命中就算在 `dist/` 里；`dist/` 不存在时直接报错。`assertOutsideDist()`、`assertReleaseTarget()` 都走它。会失败的测试：`tests/i18n-review-3.test.mjs` 两条（评审的输入走 `finishBuild()`；经符号链接的父目录加大小写别名、其下的清单路径），`tests/i18n-site-build.test.mjs` 第 624 行一条真实构建（`WEBSITE_RELEASE_DIR=…/DIST` 和 `…/via/Dist/.release`，要求非零退出码、`dist/` 里没有两份清单）。测试按文件系统的实际情况断言：大小写敏感的文件系统上 `…/DIST` 是另一个目录，构建应当成功，所以在那种机器上也不跳过。`tests/i18n-indexing.test.mjs` 原来用不存在的 `/site/dist` 做纯字符串的例子，改成真实目录。
+- **重要：去掉两个标记、挪到 `/blog/` 下的 B 夹具页，泄漏检查发现不了。成立。** 推演：旧 `checkNoFixtures()` 只看夹具路由的两个属性和夹具页面的路径，`/blog/review-note/` 两样都不沾，而 `/blog/` 本来就不收录，站点地图和清单检查也不管它。处理：`tests/i18n-site-checks.mjs` 第 335 行新增 `checkRegisteredHtml()`，`checkNoFixtures()` 第一步就调它：`dist/` 里每个 HTML 都必须是 `published.json` 的 `pages` 或 `notices` 里的页面，或者是第 327 行明确列出的 `UNLISTED_STATIC_FILES`（`404.html`、`blog/index.html`，即注册接口里不收录的两个现有页面；`/blog/` 的子树不在名单里），多出来的一律报错；另外每个条目的 `file` 必须是它网址对应的文件，不能替别的文件作保。会失败的测试：`tests/i18n-site-build.test.mjs` 第 581 行，在普通构建的副本里按评审的做法造 `/blog/review-note/`（夹具 `<main>`、去标记、保留 `noindex`、重算 `objects.json`），再加两个同类输入（`/support/old/`、`/404/`），三种都要求检查失败，另有一条改 `published.json` 让 `terms` 的 `file` 指向挪来的文件；`tests/i18n-review-3.test.mjs` 核对名单等于 `EXISTING_PAGES` 里不收录的页面。普通构建本身照常通过。
+- **次要：首页跨次构建的字节一致性受图标文件名影响。现象成立，不是 B 改出来的，也不在 B 的文件里，没改。** 核对：`src/assets/coins/xyz--BRENTOIL.svg` 与 `xyz--CL.svg`、`xyz--SKHX.svg` 与 `xyz--SKHY.svg` 两两字节相同，Vite 对同内容的资源只出一个文件，取哪个基名看模块处理的先后。评审也说两版都能复现。能改的地方是 `MarketIcon.astro`、`src/assets/coins/` 或 `scripts/market-icons.mjs`，契约第 15 节都没归给 B（D 的条目明确说现有的 `MarketIcon.astro` 不算 D 的）。站点地图不受影响，验收里「同样的输入构建两次，站点地图逐字节相同」照样成立。写进了待决。
+- **接缝 1：B 的清单只覆盖 B 的提供者。留到集成。** 这一轮的 `checkRegisteredHtml()` 不看提供者，C、D 的夹具页只要以 HTML 漏进普通构建就会失败；剩下的缺口是只出现在 `published.json` 的 `excluded` 里的条目（评审注入的 `learn/c-fixture-example`），要 C、D 的夹具名单，而它们的提供者只能在 Astro 构建里解析。
+- **接缝 2：出计划的测试用 `key.includes("fixture")` 判夹具。成立，已改。** `tests/fixture-inventory.mjs` 第 28 行的 `bFixtureIds()` 在 node 里解析 B 的提供者，取注册接口记的 `page.fixture`（来自提供者自己的 `fixture: true`），第 39 行的 `fixturePlanEntries()` 按它挑计划条目；`tests/publication-plan.test.mjs` 两条测试都换成它。会失败的测试：在旧头的副本里加一个模拟 C 正式文章 `learn/testing-fixture` 的提供者，旧测试第一条失败（列出的正是这条 `pending`），新测试两条都通过；`tests/i18n-review-3.test.mjs` 另用合成的计划钉住这一点。
+- **接缝 2 的另一半：Tailwind 的 `@source`。没做，留到集成。** 契约第 15 节 B 的条目里没有 `src/styles/global.css`，按协调会话的安排写进集成清单。
+
+**修正前核对**：在草稿目录里用 `git archive 15951431` 取出旧头（`apps/website`、`apps/terminal/src`、`brand`、`legal` 和根目录的配置，依赖用链接指向本工作树），放进新测试：`tests/i18n-review-3.test.mjs` 的两条阻断测试失败（「Missing expected rejection」「Missing expected exception」），`tests/i18n-indexing.test.mjs` 的第 4 条因新加的「dist/ 不存在要报错」失败；`tests/i18n-site-build.test.mjs` 只跑新加的两条（检查文件用旧的，只补上名单常量）：挪到 `/blog/review-note/` 的那条报「Missing expected exception: blog-review-note」，大小写别名那条构建退出 0；出计划的两份测试结果见上一段。
+
+**命令和真实结果**（本工作树，Node 24.15.0，`3819fcf0` 的文件，提交前跑）：
+
+| 命令 | 结果 |
+|---|---|
+| `pnpm --filter @sairn/website test` | tests 230，pass 230，fail 0，cancelled 0，skipped 0（约 28 秒） |
+| `pnpm --filter @sairn/website build` | 成功，7 页；「5 indexable page(s) in published.json, 70 file(s) in objects.json」 |
+| `pnpm --filter @sairn/website test:dist` | tests 101，pass 101，fail 0，cancelled 0，skipped 0，todo 0 |
+| `pnpm test:brand` | 退出码 0：Brand check passed；og:check 两张图逐像素相同；终端 Test Files 8 passed、Tests 64 passed；官网 tests 230 pass 230；跨应用 tests 7 pass 7，skipped 0 |
+
+`tabs-browser` 的 G-06 和终端的 `status-motion-surface-contract` 这一轮都没有偶发失败。
+
+**留给集成的**：C、D 各自核对关掉夹具开关后自己的夹具不进 `published.json`（含 `excluded`）；C、D 若有生成但不收录、又不是迁移说明页的正式页面，要列进 `UNLISTED_STATIC_FILES`，否则 `checkRegisteredHtml()` 失败；在 `src/styles/global.css` 用 `@source` 把 Tailwind 的扫描范围收窄到 `src/`；C、D 的出计划测试也按提供者的夹具标志挑条目。
+
+**待决**：同内容图标的文件名谁来固定（`MarketIcon.astro` 和图标资源不在任何一个第二波工作包的文件里）；以后要是有正式的博客文章，`/blog/<文章>/` 会被 `checkRegisteredHtml()` 拦下，到时要么进名单，要么让博客页按注册页报；有人把夹具正文直接写进 `blog/index.html` 这类名单里的文件，HTML 层的核对认不出，只靠标记和路径两项检查。
 
 ## 后续与替代关系
 
