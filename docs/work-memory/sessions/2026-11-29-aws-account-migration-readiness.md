@@ -94,6 +94,8 @@ GitHub 设置不受影响（CI 不部署，不读 AWS 凭据）；域名不变�
 10. 经默认域名 `verify`（`--public-dir` 同上）。Node 的 `fetch` 在命令沙箱里全部 `fetch failed`（同地址 curl 正常），在沙箱外重跑：主网 15/17、测试网 16/18 通过；两站都只有 `geo endpoint` 与 `referral geo` 失败，原因 `503 missing_config`，即新 Lambda 还没有 `IPDATA_API_KEY`。壳、法律页、`build-meta.json`（`ebb8dbe9 / cloudfront-2026-11-15-p42`、三闸门开）、签名 POST、`/join` 与配对页头、404、图表入口与 bundle 边缘命中、117 个 `modulepreload` 与 146 个资源、`sw.js`、4 个内联脚本哈希（`enforce`）、`img-src`、`/api/health` 204、测试网 `noindex` 全部通过。没有跑 `csp-coverage.mjs`（要等挂上正式域名）。
 11. 别名切换做法（读 AWS 文档 `alternate-domain-names-move*.html`，2026-11-30）：跨账号移动非通配符域名用 `update-domain-association`（目标账号凭据执行，源分发保持启用），前提是目标分发已关联覆盖该域名的 us-east-1 证书，并有 TXT 记录 `_app.sairn.ai` / `_testnet.sairn.ai`，值为目标分发的 `*.cloudfront.net` 域名。文档称标准（非 Anycast 静态 IP）分发整个过程持续服务；移动生效后再改 CNAME；回滚是把域名再移回源分发（需源账号凭据，`gatu-edge` 策略没有这个权限）。`associate-alias` 跨账号要先禁用源分发，会断站，不用。本机 AWS CLI 2.36.44 有 `update-domain-association` 与 `list-domain-conflicts`。尚未执行。
 12. 运营方要求「请你在 Cloudflare 添加」：先用 DoH 确认 `_app.sairn.ai`、`_testnet.sairn.ai` 都不存在（NXDOMAIN），再在 Chrome 里加两条 TXT：`_app` → `d3idsvlvd8t9ih.cloudfront.net`、`_testnet` → `d7ugad1ilu6e4.cloudfront.net`。DoH 已能查到；`app`、`testnet` 的 CNAME 仍指向旧账号分发，未改动。证书尚未关联到新分发，`update-domain-association` 尚未执行。
+13. 运营方重新登录控制台后，我在 Chrome 里打开新账号 `gatu-terminal-api` 的「编辑环境变量」，加一行并填好键 `IPDATA_API_KEY`，值由运营方粘贴并保存。核对：函数 `Active / Successful`，变量名为 `IPDATA_API_KEY`、`SAIRN_TRUST_VIEWER_ADDRESS`，代码哈希不变；按手册比较新旧账号两把密钥的 SHA-256，结果一致（未读出或打印值）。
+14. 经默认域名重跑 `verify`（沙箱外）：主网 17/17；测试网第一次 17/18，`/mobile-agent-sync` 10 秒内未应答，随后 curl 三次都约 1 秒返回 200 且头正确（`no-store`、`no-referrer`、`x-sairn-route: mobile-agent-sync`），再跑两次测试网 `verify` 都是 18/18。`/api/geo` 返回国家码，推荐地区检查给出有效决定（`blocked`，执行机出口在美国）。
 
 ## 验证与限制
 
