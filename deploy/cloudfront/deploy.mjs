@@ -1020,7 +1020,7 @@ export async function verifyDeployment({ origin, publicDir, network, fetchImpl =
 	return results;
 }
 
-export const DEFAULT_RELEASE_PROFILE = "gatu-edge";
+export const DEFAULT_RELEASE_PROFILE = "sairn-edge";
 
 /** The AWS CLI profile for every command: `--profile`, else `AWS_PROFILE`, else the release user. */
 export function resolveAwsProfile({ profile, env = process.env }) {
