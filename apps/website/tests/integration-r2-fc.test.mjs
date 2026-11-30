@@ -196,10 +196,15 @@ const tableOf = (revision, numbers) =>
 	JSON.stringify({ key: "learn/fixture-stale", revision, criticalChangedInRevision: Math.min(2, revision), facts: [{ id: "F1", critical: true, checkedOn: "2026-11-29", validUntil: "2027-02-27", anchors: ["new"], dependsOn: [], numbers }] });
 
 test("F important 1: a renamed section makes a stale translation unverifiable even when its fact has no numbers", async () => {
-	for (const against of [true, false]) {
+	// Since integration round 3 the judgment is contract §4.4 word for word (src/lib/learn/stale.ts): a section of the
+	// translation that the English draft does not have is seen with --against only; a critical fact without numbers
+	// (numbers: []) does not make a translation unverifiable, so without --against nothing is reported.
+	for (const [against, expected] of [[true, 1], [false, 0]]) {
 		const [problems] = await run({ "_en.md": STALE_EN, "_facts.json": tableOf(3, []), "ja.md": STALE_JA("old") }, { facts: "_facts.json", ...(against ? { against: "_en.md" } : {}) });
-		assert.equal(byRule(problems, "stale-unverifiable").length, 1, `${against ? "with" : "without"} --against: ${JSON.stringify(problems)}`);
+		assert.equal(byRule(problems, "stale-unverifiable").length, expected, `${against ? "with" : "without"} --against: ${JSON.stringify(problems)}`);
 	}
+	// With numbers on the fact, the missing section is seen without --against too.
+	assert.equal(byRule((await run({ "_facts.json": tableOf(3, ["5"]), "ja.md": STALE_JA("old") }, { facts: "_facts.json" }))[0], "stale-unverifiable").length, 1);
 	// The same translation with the current anchors may stay online.
 	assert.deepEqual((await run({ "_en.md": STALE_EN, "_facts.json": tableOf(3, []), "ja.md": STALE_JA("new") }, { facts: "_facts.json", against: "_en.md" }))[0], []);
 });
@@ -314,17 +319,17 @@ test("C important 4: a Q&A shows its character references decoded, and raw HTML 
 	assert.deepEqual(splitTokens("A &copy; B &amp; C."), [{ text: "A © B & C." }]);
 	assert.deepEqual(splitTokens("Fee {{value:fee.taker.base}} &amp; more"), [{ text: "Fee " }, { id: "fee.taker.base" }, { text: " & more" }]);
 	const valid = (a) => marketQaSchema.safeParse(qaWith(a)).success;
-	for (const answer of ["A &copy; B &amp; C.", "x <y and y stays positive.", "a < b", "<3"]) {
+	// Since integration round 3 (C important 3) a tag name is CommonMark's ASCII name: <x-café> is text.
+	for (const answer of ["A &copy; B &amp; C.", "x <y and y stays positive.", "a < b", "<3", "A perpetual. <x-café>Note</x-café>"]) {
 		assert.ok(valid(answer), `the schema accepts ${answer}`);
 		assert.deepEqual(byRule(await qaProblems(answer), "structure"), [], `the checker accepts ${answer}`);
 	}
-	for (const answer of ["A perpetual. <x-café>Note</x-café>", "A perpetual. <x-cafe>Note</x-cafe>", "x <y and y > 0", "<!-- note -->", "<b>bold</b>"]) {
+	for (const answer of ["A perpetual. <x-cafe>Note</x-cafe>", "x <y and y > 0", "<!-- note -->", "<b>bold</b>"]) {
 		assert.ok(!valid(answer), `the schema refuses ${answer}`);
 		assert.ok(byRule(await qaProblems(answer), "structure").length > 0, `the checker refuses ${answer}`);
 	}
 	const { rawHtmlIn } = await import("../src/lib/learn/html.ts");
 	assert.equal(rawHtmlIn("<x-café>Note</x-café>"), null, "CommonMark's ASCII names, as the Markdown renderer reads an article");
-	assert.equal(rawHtmlIn("<x-café>Note</x-café>", { anyLetter: true }), "<x-café>");
 });
 
 // ---------------------------------------------------------------------------------------------------------------

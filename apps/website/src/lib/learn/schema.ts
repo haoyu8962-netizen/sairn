@@ -51,8 +51,9 @@ const answers = z.array(
 /**
  * A question or answer of market Q&A: its value tokens are well formed and registered, and none is written with
  * character references or escapes (D may render the text as HTML or Markdown; the same token rules as articles). It is
- * plain text: raw HTML fails the file (rawHtmlIn() with any-letter names, the function F's checker reports as structure;
- * CommonMark's definition, so `x <y and y stays positive.` is text). The page prints the text with its character
+ * plain text: raw HTML fails the file (rawHtmlIn(), the function F's checker reports as structure: an HTML node of the
+ * Markdown tree Sätteri parses, the judgment of an article's body; integration round 3, C important 3), so `<div
+ * title==value>` fails and `x <y ≤ z > w` and `<x-café>Note</x-café>` are text). The page prints the text with its character
  * references decoded (splitTokens()), as a browser would.
  */
 const qaText = text.superRefine((value, context) => {
@@ -62,7 +63,7 @@ const qaText = text.superRefine((value, context) => {
 	}
 	for (const fragment of malformed) context.addIssue({ code: "custom", message: `malformed value token "${fragment}"; write {{value:<id>}}` });
 	for (const fragment of encodedTokens(value, true)) context.addIssue({ code: "custom", message: encodedTokenProblem(fragment) });
-	const tag = rawHtmlIn(value, { anyLetter: true });
+	const tag = rawHtmlIn(value);
 	if (tag !== null) context.addIssue({ code: "custom", message: `raw HTML ${JSON.stringify(tag)}: questions and answers are plain text, without HTML tags or comments` });
 });
 

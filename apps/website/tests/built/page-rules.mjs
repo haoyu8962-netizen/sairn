@@ -14,7 +14,7 @@
 //   dictionary's own language and are not the English sentences.
 
 import { isClosedDetails as closedDetailsView, ownHiding, shownIn, treeView } from "../../scripts/content-rules/visible.mjs";
-import { ENGLISH_FUNCTION_WORDS, nativeOnlyWords, residualEnglishProblem, scriptProblems, WRITING_THRESHOLDS, withoutLatinNames } from "../../scripts/content-rules/writing.mjs";
+import { ENGLISH_FUNCTION_WORDS, englishLookingProblem, residualEnglishProblem, scriptProblems, WRITING_THRESHOLDS, withoutLatinNames } from "../../scripts/content-rules/writing.mjs";
 import { byName, closest, contains, findAll, hasAttr, normalizedText } from "./html.mjs";
 
 const BASE = "https://site.test";
@@ -71,23 +71,18 @@ const SHORT_TEXT_THRESHOLDS = { ...WRITING_THRESHOLDS, minLettersToMeasure: 0 };
  * The writing problems of a short translated sentence: its script, and its residual English. The script alone cannot
  * tell Spanish, French or German from English (all Latin), so the English-word share is measured too:
  * "Perpetual contracts can result in a total loss of margin." fails as French (review round 2, item 4). And a
- * Spanish, French or German sentence must hold at least two different function words of its own language that English
- * does not write (WRITING_THRESHOLDS.minNativeWordsInShortSentence): "Trading on margin magnifies losses." and
- * "Margin trading magnifies losses." hold none (integration round 2, F important 4).
+ * Spanish, French or German sentence that looks English is reported (writing.mjs englishLookingProblem(): no function
+ * word and no letter of its own language that English does not write, or more English function words than its own):
+ * "Trading on margin magnifies losses." and "Margin trading magnifies losses." (integration round 2, F important 4),
+ * while "Riesgo de pérdida total." passes (integration round 3, F important 4).
  */
 export function shortTextProblems(locale, text) {
 	const problems = scriptProblems(locale, text, SHORT_TEXT_THRESHOLDS);
 	// Names kept in Latin script (Hyperliquid, HIP-3) and words in capitals (BTC) are not English.
 	const residual = residualEnglishProblem(locale, withoutLatinNames(text), SHORT_TEXT_THRESHOLDS, ENGLISH_FUNCTION_WORDS);
 	if (residual) problems.push(`residual English: ${residual}`);
-	if (["es", "fr", "de"].includes(locale)) {
-		const words = nativeOnlyWords(locale, withoutLatinNames(text));
-		if (words.length < WRITING_THRESHOLDS.minNativeWordsInShortSentence) {
-			problems.push(
-				`not written in ${locale}: ${words.length === 0 ? "none" : `only ${words.length} (${words.join(", ")})`} of its function words that English does not write; it needs ${WRITING_THRESHOLDS.minNativeWordsInShortSentence}`,
-			);
-		}
-	}
+	const english = englishLookingProblem(locale, withoutLatinNames(text));
+	if (english) problems.push(english);
 	return problems;
 }
 

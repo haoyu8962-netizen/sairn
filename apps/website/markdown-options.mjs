@@ -142,6 +142,33 @@ export function satteriModule() {
 	return satteriPackage;
 }
 
+let satteriParser = null;
+/**
+ * The `satteri` package that @astrojs/markdown-satteri renders with, loaded synchronously (Node's require of an ES
+ * module), for the one judgment that has to be synchronous: the market Q&A collection's schema (zod) and work
+ * package D's catalog check.
+ */
+function satteriSync() {
+	satteriParser ??= createRequire(join(astroDependency("@astrojs/markdown-satteri").directory, "package.json"))("satteri");
+	return satteriParser;
+}
+
+/**
+ * The raw HTML of a Markdown text, as the build finds it in an article's body (rawHtmlPlugin()'s `html` nodes): every
+ * `html` node of the tree Sätteri parses with the website's features, each with its line in `markdown`. A market Q&A's
+ * question or answer is judged by it too (shared contract §4.2 and §5; integration round 3, C important 3): `<div
+ * title==value>` is an HTML block, while `x <y ≤ z > w`, `Compare <日本語>.` and `<x-café>Note</x-café>` are text.
+ */
+export function rawHtmlNodes(markdown, settings = MARKDOWN_SETTINGS) {
+	const found = [];
+	const walk = (node) => {
+		if (node.type === "html") found.push({ html: node.value, line: node.position?.start?.line ?? null });
+		for (const child of node.children ?? []) walk(child);
+	};
+	walk(satteriSync().markdownToMdast(markdown, { features: { ...settings.features } }));
+	return found;
+}
+
 /**
  * The `markdown` section of astro.config.mjs: the switches, and Astro's Sätteri processor with the raw HTML plugin.
  * The checker calls it with its own `onRawHtml`; the plugin changes nothing, so the HTML is the build's.

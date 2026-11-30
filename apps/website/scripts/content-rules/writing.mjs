@@ -29,12 +29,16 @@ export const WRITING_THRESHOLDS = {
 	minLettersToMeasure: 40,
 	/** Spanish, French, German: a sentence of at least this many words must hold a function word of its language. */
 	minWordsForNativeCheck: 6,
-	/**
-	 * Spanish, French, German: a risk sentence or restricted-location notice of the common dictionary (and the notice
-	 * a built page shows) holds at least this many different function words of its language that English does not
-	 * write: `Trading on margin magnifies losses.` holds none (integration round 2, F important 4).
-	 */
-	minNativeWordsInShortSentence: 2,
+};
+
+/**
+ * Letters Spanish, French and German write and English does not: a short sentence holding one is not English
+ * (`Riesgo de pérdida total.`, `Hebelwirkung kann Verluste verstärken.`; integration round 3, F important 4).
+ */
+export const NATIVE_LETTERS = {
+	es: "áéíóúüñ¿¡",
+	fr: "àâæçéèêëîïôœùûüÿ",
+	de: "äöüß",
 };
 
 // Function words that are English and not also ordinary words of Spanish, French or German ("on", "or", "as", "an",
@@ -196,6 +200,33 @@ export function nativeOnlyWords(locale, text, nativeWords = NATIVE_FUNCTION_WORD
 	const closed = new Set(englishClosedClass);
 	const native = new Set(listed.filter((word) => !closed.has(word)));
 	return [...new Set((text.toLowerCase().match(/\p{L}+/gu) ?? []).filter((word) => native.has(word)))];
+}
+
+/**
+ * Why a short sentence of Spanish, French or German (a risk sentence or a restricted-location notice) looks English,
+ * or null (shared contract, F's specification "2026-11-30 补充"; integration round 3, F important 4). It looks English
+ * when it holds no evidence of its language, neither a function word of the language that English does not write
+ * (nativeOnlyWords()) nor a letter of the language that English does not write (NATIVE_LETTERS), or when it holds more
+ * English closed-class words (that the language does not write) than such function words. `Riesgo de pérdida total.`,
+ * `Risque de perte totale.` and `Hebelwirkung kann Verluste verstärken.` pass; `Trading on margin magnifies losses.`
+ * does not. Null for any other locale.
+ */
+export function englishLookingProblem(locale, text, nativeWords = NATIVE_FUNCTION_WORDS, englishClosedClass = ENGLISH_CLOSED_CLASS) {
+	const listed = nativeWords[locale];
+	if (!listed || !NATIVE_LETTERS[locale]) return null;
+	const words = text.toLowerCase().match(/\p{L}+/gu) ?? [];
+	const own = new Set(listed);
+	const closed = new Set(englishClosedClass);
+	const native = words.filter((word) => own.has(word) && !closed.has(word));
+	const english = words.filter((word) => closed.has(word) && !own.has(word));
+	const letters = [...new Set([...text.toLowerCase()].filter((char) => NATIVE_LETTERS[locale].includes(char)))];
+	if (native.length === 0 && letters.length === 0) {
+		return `not written in ${locale}: none of its function words that English does not write and none of its letters (${NATIVE_LETTERS[locale]})`;
+	}
+	if (english.length > native.length) {
+		return `not written in ${locale}: more English function words (${english.join(", ")}) than ${locale} ones (${native.join(", ") || "none"})`;
+	}
+	return null;
 }
 
 /**

@@ -5,7 +5,8 @@
 //     answer without visible text fails, so neither reaches published.json's answers;
 //   - important 4: R4 reads a heading and the paragraph after it apart ("<p>24/7 trading</p>" after the fee heading);
 //   - important 5: R5 reports a multiplication sign with a number, whatever punctuation stands before it;
-//   - minor 1: a `<` followed by a letter of any script is a tag in Q&A text (<x-café>);
+//   - minor 1: a `<` followed by a letter of any script is a tag in Q&A text (<x-café>; changed in integration round 3:
+//     CommonMark's ASCII tag names, so <x-café> is text);
 //   - B minor 4: the static deployer table is read by its own entries only (constructor:SYN1).
 // The R10 input (a hard-coded ISO date in a string) is in tests/market-template-source.test.mjs, next to its check.
 
@@ -80,10 +81,14 @@ test("D important 3: a question or an answer without visible text fails the buil
 	assert.equal(failure([qaFile("BTC", "en", [item("qa-fee", "Fee?", "{{value:fee.taker.base}}")])]), null);
 });
 
-test("D minor 1: a `<` followed by a letter of any script is a tag in a question or an answer", () => {
-	// The reviewer's input: "A perpetual. <x-café>Note</x-café>".
-	assert.match(failure([qaFile("BTC", "en", [item("qa-cafe", "What is it?", "A perpetual. <x-café>Note</x-café>")])]), /the answer of qa-cafe holds HTML \("<x-café>Note<\/x-café>"\)/);
-	for (const tag of ["<é>", "</é>", "<x-cafe>", "<b>", "<br/>", "<ü-x>", "<日本>"]) {
+// Integration round 3 (C important 3): a question or an answer is raw HTML by CommonMark's judgment, an article's (C's
+// rawHtmlIn()); a tag name is ASCII there, so <x-café>, <é> and <日本> are text the page prints as written. D's catalog
+// reads C's RAW_HTML_IN_QA, now CommonMark's pattern, until the merge has it call rawHtmlIn().
+test("D minor 1, changed in round 3: only a CommonMark tag is a tag in a question or an answer", () => {
+	// The reviewer's input of round 2: "A perpetual. <x-café>Note</x-café>", text since round 3.
+	assert.equal(failure([qaFile("BTC", "en", [item("qa-cafe", "What is it?", "A perpetual. <x-café>Note</x-café>")])]), null);
+	for (const text of ["<é>", "</é>", "<ü-x>", "<日本>"]) assert.equal(failure([qaFile("BTC", "en", [item("qa-tag", `Q ${text}`, "A.")])]), null, text);
+	for (const tag of ["<x-cafe>", "<b>", "<br/>"]) {
 		assert.match(failure([qaFile("BTC", "en", [item("qa-tag", `Q ${tag}`, "A.")])]) ?? "", /the question of qa-tag holds HTML/, tag);
 	}
 	// Not a tag: a comparison and a heart.

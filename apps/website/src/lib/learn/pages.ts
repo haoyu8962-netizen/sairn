@@ -24,6 +24,7 @@ import {
 	tokensIn,
 	transformHtml,
 } from "./markdown.ts";
+import { staleUnverifiableReasons } from "./stale.ts";
 import { answerProblems } from "./structure.ts";
 import type { FactsData, GlossaryData, GlossaryPointerData, LearnData } from "./schema.ts";
 
@@ -314,6 +315,20 @@ export function buildContentReport(input: ContentInput): ContentReport {
 					}
 				}
 				if (reason === null && translatedFrom < factsEntry.table.criticalChangedInRevision) reason = "stale-critical";
+				// Contract §4.4 (2026-11-30): a stale translation that cannot be checked against the current table is
+				// suppressed, by the one function the content checker reports it with (stale.ts).
+				if (
+					reason === null &&
+					staleUnverifiableReasons({
+						translatedFrom,
+						englishRevision: english.data.revision,
+						translationAnchors: document.analysis.anchors,
+						englishAnchors: english.analysis.anchors,
+						facts: factsEntry.table.facts,
+					}).length > 0
+				) {
+					reason = "stale-unverifiable";
+				}
 			}
 			if (document.fixture !== (input.scope === "fixture")) continue;
 			const answers: PageAnswer[] = document.data.answers.map((answer) => ({ group: answer.group, anchor: answer.anchor }));

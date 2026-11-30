@@ -226,7 +226,8 @@ test("risk comes from the content: the fact table, the rules and fee or margin t
 test("a fact table for another draft is reported, and its anchors must exist", async () => {
 	const directory = tempDir({
 		"en.md": draft({ id: "fixture-other" }),
-		"facts.json": JSON.stringify({ key: "learn/fixture-something-else", facts: [{ id: "F1", critical: true, anchors: ["missing-section"] }] }),
+		// A validity table always names its revision (shared contract §4.4, 2026-11-30).
+		"facts.json": JSON.stringify({ key: "learn/fixture-something-else", revision: 1, facts: [{ id: "F1", critical: true, anchors: ["missing-section"] }] }),
 	});
 	const result = (await check({ type: "learn", files: [join(directory, "en.md")], facts: join(directory, "facts.json") }));
 	assert.deepEqual(rulesOf(result).sort(), ["facts", "facts"]);
@@ -463,12 +464,13 @@ test("hard-coded rates, amounts and market parameters are reported; only a regis
 		"",
 		"Funding was 0.01% last hour and HIP-3 markets differ.",
 	].join("\n");
-	const workedExample = { id: "F1", critical: true, condition: "a 1,000 USDC position at a 0.045% taker fee", value: "0.45 USDC", anchors: ["worked-example"] };
+	// Only `numbers` allows a number (shared contract §4.4, 2026-11-30): the condition and the value are not read.
+	const workedExample = { id: "F1", critical: true, condition: "a 1,000 USDC position at a 0.045% taker fee", value: "0.45 USDC", numbers: ["1000", "0.045", "0.45"], anchors: ["worked-example"] };
 	const directory = tempDir({
 		"en.md": draft({ body, answers: "\n  - group: test.what_is\n    anchor: other-section" }),
-		"facts.json": JSON.stringify({ key: "learn/fixture-test", facts: [workedExample] }),
-		// A critical fact about the funding interval, without a worked example's condition (review round 1, item 5).
-		"interval.json": JSON.stringify({ key: "learn/fixture-test", facts: [{ id: "F2", critical: true, value: "8 hours", anchors: ["how-funding-works"] }] }),
+		"facts.json": JSON.stringify({ key: "learn/fixture-test", revision: 1, facts: [workedExample] }),
+		// A critical fact about the funding interval, without a worked example's numbers (review round 1, item 5).
+		"interval.json": JSON.stringify({ key: "learn/fixture-test", revision: 1, facts: [{ id: "F2", critical: true, value: "8 hours", anchors: ["how-funding-works"] }] }),
 	});
 	const numbers = async (facts) =>
 		problemsOf((await check({ type: "learn", files: [join(directory, "en.md")], ...(facts ? { facts: join(directory, facts) } : {}) })))
@@ -874,7 +876,7 @@ test("market numbers are read as the reader sees them and joined by a hyphen (ro
 	assert.deepEqual((await run("emphasis")), ["8", "10"]);
 	assert.deepEqual((await run("hyphen")), ["24"]);
 	assert.deepEqual((await run("split")), ["8"], "a number split from its unit by a tag (refused as raw HTML) and a line break");
-	assert.deepEqual((await run("code")), [], "an indented code block is not prose");
+	assert.deepEqual((await run("code")), ["8"], "an indented code block is text the reader sees (integration round 3, C blocking)");
 	assert.deepEqual((await run("invisible")), ["8", "9", "10"], "a zero-width space, a soft hyphen or an HTML comment between them changes nothing");
 	assert.deepEqual((await run("dash")), ["24"]);
 	assert.deepEqual((await run("heading")), ["8", "2"], "a reading time is a number too");
@@ -992,7 +994,8 @@ test("code blocks end where CommonMark ends them; raw HTML and quoted headings a
 		"codes/en.md": sentenceDraft("en", "Trade xyz:**Q** or dex2:**ZZZ** here."),
 	});
 	const rules = async (name) => problemsOf((await check({ type: "learn", files: [join(directory, name, "en.md")] })));
-	for (const name of ["indented", "quoted", "longer"]) assert.deepEqual((await rules(name)), [], `${name}: the No KYC line is code`);
+	// The No KYC line is code, and code is read as the reader sees it (integration round 3, C blocking).
+	for (const name of ["indented", "quoted", "longer"]) assert.deepEqual((await rules(name)).map((problem) => problem.rule), ["R12"], `${name}: the No KYC line is code`);
 	assert.ok((await rules("list")).some((problem) => problem.rule === "R12"), "four spaces inside a list item are its paragraph, not code");
 	assert.ok((await rules("after")).some((problem) => problem.rule === "R12"), "a fence inside a blockquote ends with the blockquote");
 	assert.deepEqual(
@@ -1002,6 +1005,8 @@ test("code blocks end where CommonMark ends them; raw HTML and quoted headings a
 			["structure", 'an H2 inside a quote ("Nested heading");'],
 			["structure", 'an H2 without an anchor ("Nested heading'],
 			["structure", 'raw HTML "<h1>Heading</h1>": a draft is '],
+			// The code span `<h2>` is no HTML, but its digit is a number the reader sees (integration round 3, C blocking).
+			["numbers", 'number "2" in ##line-26: every number a '],
 		],
 	);
 	assert.deepEqual(

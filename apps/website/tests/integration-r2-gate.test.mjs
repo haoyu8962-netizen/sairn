@@ -173,11 +173,12 @@ test("gate: a Q&A's numbers, HTML, invisible text and derived ids agree between 
 	for (const answer of ["The tier is «30».", "The tier is “７”."]) {
 		assert.ok(byRule(await qaProblems(answer), "numbers").length > 0, answer);
 	}
-	for (const answer of ["A perpetual. <Ω>Note</Ω>", "a<b>c"]) {
+	// <Ω> is text since integration round 3 (C important 3: CommonMark's judgment, an article's): see below.
+	for (const answer of ["a<b>c"]) {
 		assert.ok(byRule(await qaProblems(answer), "structure").length > 0, `checker: ${answer}`);
 		assert.ok(schemaFails(qaWith(answer)) && buildFails(qaWith(answer)), `build: ${answer}`);
 	}
-	for (const answer of ["x <y and y stays positive.", "Shown as &lt;b&gt; text.", "A &copy; B &amp; C."]) {
+	for (const answer of ["x <y and y stays positive.", "Shown as &lt;b&gt; text.", "A &copy; B &amp; C.", "A perpetual. <Ω>Note</Ω>"]) {
 		assert.deepEqual(await qaProblems(answer), [], `checker: ${answer}`);
 		assert.ok(!schemaFails(qaWith(answer)) && !buildFails(qaWith(answer)), `build: ${answer}`);
 	}

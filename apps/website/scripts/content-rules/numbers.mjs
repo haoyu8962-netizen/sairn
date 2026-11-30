@@ -35,9 +35,17 @@ export function asciiDigits(text) {
  * `’`, a space before three digits), or a leading decimal mark (`.045`, `,5`). Whatever comes before it is not looked
  * at (integration round 2, F blocking 1 and D important 2): a quote, an apostrophe, a full-width or any other mark
  * (`'500'`, `’999`, `’٣’`), a letter (`共成交123笔`, `v2`). A scan never starts inside a number, which it reads whole.
- * A `-` or `+` right after a letter or a digit is a hyphen, not a sign: `2027-03-31` is 2027, 03 and 31.
+ * A `-` or `+` right after a letter or a digit is a hyphen, not a sign: `2027-03-31` is 2027, 03 and 31. A true minus
+ * sign (U+2212; the checker reads U+FE63 and U+FF0D as one, see TRUE_MINUS) is a sign wherever it is: `USD−500` is
+ * −500 (integration round 3, F blocking 2).
  */
-export const NUMBER_PATTERN = /(?:(?<![\p{L}\p{N}])[-+−](?=[.,٫]?\d))?(?:\d+|[.,٫](?=\d))(?:[.,٫٬'’]\d+|[    ]\d{3}(?!\d))*\d*/u;
+export const NUMBER_PATTERN = /(?:(?<![\p{L}\p{N}])[-+](?=[.,٫]?\d)|−(?=[.,٫]?\d))?(?:\d+|[.,٫](?=\d))(?:[.,٫٬'’]\d+|[    ]\d{3}(?!\d))*\d*/u;
+
+/**
+ * The minus signs that are no hyphen: U+2212 MINUS SIGN, U+FE63 SMALL HYPHEN-MINUS and U+FF0D FULLWIDTH HYPHEN-MINUS
+ * (NFKC turns the last two into the ASCII hyphen, so the checker reads them as U+2212 before NFKC).
+ */
+export const TRUE_MINUS = /[−﹣－]/u;
 const NUMBER = new RegExp(NUMBER_PATTERN.source, "gu");
 
 /**

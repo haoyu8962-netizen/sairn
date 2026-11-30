@@ -15,6 +15,7 @@
 // (soft hyphen, zero-width characters, bidi marks) and controls. Style sheets are not read.
 
 import { isClosedDetails, ownHiding } from "../../../scripts/content-rules/visible.mjs";
+import { rawHtmlNodes } from "../../../markdown-options.mjs";
 import ENTITIES from "./html-entities.json" with { type: "json" };
 
 /**
@@ -68,15 +69,13 @@ export function decodeHtml(text: string, { attribute = false }: { attribute?: bo
 	);
 }
 
-// Raw HTML as CommonMark defines it (spec 0.31.2, "Raw HTML"): an open tag, a closing tag, a comment, a processing
-// instruction, a declaration or a CDATA section, each complete. `x <y and y stays positive.` holds none (the `<y`
-// tag is never closed), and neither do `a < b` and `<3`.
+// Raw HTML as CommonMark defines it (spec 0.31.2, "Raw HTML"), as a pattern: an open tag, a closing tag, a comment, a
+// processing instruction, a declaration or a CDATA section, each complete. Neither C nor F judges with it any more
+// (rawHtmlIn() below asks the Markdown parser); it is kept for the tests that compare with it and for work package
+// D's catalog check (src/lib/markets/qa.ts), which imports RAW_HTML_IN_QA until it calls rawHtmlIn().
 const WS = "[ \\t\\n\\r\\f\\v]";
 const ASCII_NAME = "[A-Za-z][A-Za-z0-9-]*";
 const ASCII_ATTRIBUTE = "[A-Za-z_:][A-Za-z0-9_.:-]*";
-/** As a browser's tokenizer reads a name: a letter of any script, then anything up to white space, `/` or `>`. */
-const ANY_NAME = "\\p{L}[^ \\t\\n\\r\\f/>\\u0000]*";
-const ANY_ATTRIBUTE = "[^ \\t\\n\\r\\f\"'>/=\\u0000][^ \\t\\n\\r\\f\"'>/=\\u0000]*";
 const VALUE = `(?:[^ \\t\\n\\r\\f\\v"'=<>\`]+|'[^']*'|"[^"]*")`;
 const rawHtml = (name: string, attribute: string) =>
 	new RegExp(
@@ -91,23 +90,25 @@ const rawHtml = (name: string, attribute: string) =>
 		"u",
 	);
 
-/**
- * Raw HTML in plain text, by CommonMark's definition (the one the Markdown renderer applies to articles and terms):
- * `<b>`, `</b>`, `<br/>`, `<img src=x>`, `<!-- note -->`, `<!DOCTYPE html>`, `<![CDATA[ x ]]>`, `<?php x ?>`.
- */
+/** CommonMark's inline raw HTML as a pattern: `<b>`, `</b>`, `<br/>`, `<img src=x>`, `<!-- note -->`, `<!DOCTYPE html>`. */
 export const RAW_HTML_IN_TEXT = rawHtml(ASCII_NAME, ASCII_ATTRIBUTE);
 /**
- * The same with tag and attribute names as a browser reads them, a letter of any script first: a market Q&A also
- * refuses `<x-café>Note</x-café>` (integration round 2, C important 4; D minor 1).
+ * The market Q&A's own tag pattern (names of any letter) is gone (integration round 3, C important 3): the name stays
+ * only so work package D's catalog check (src/lib/markets/qa.ts) still loads until the merge switches it to
+ * rawHtmlIn(); it is CommonMark's pattern above.
  */
-export const RAW_HTML_IN_QA = rawHtml(ANY_NAME, ANY_ATTRIBUTE);
+export const RAW_HTML_IN_QA = RAW_HTML_IN_TEXT;
 
 /**
- * The first raw HTML in `text`, or null: CommonMark's definition (RAW_HTML_IN_TEXT), or with `anyLetter` the one of a
- * market Q&A (RAW_HTML_IN_QA). One function for C's schema and F's checker (integration round 2, C important 4).
+ * The first raw HTML in `text`, or null, by the judgment an article's body gets in the build: an `html` node of the
+ * Markdown tree that Sätteri, the website's Markdown processor, parses with the website's settings
+ * (markdown-options.mjs rawHtmlNodes(), the parse rawHtmlPlugin() reads). A market Q&A's question and answer are
+ * judged by it (shared contract §5; integration round 3, C important 3): C's schema and F's checker call it, and D's
+ * catalog check is to call it. `<div title==value>` (an HTML block) is HTML; `x <y ≤ z > w`, `Compare <日本語>.` and
+ * `<x-café>Note</x-café>` (a tag name is ASCII in CommonMark) are text, which the page prints as written.
  */
-export function rawHtmlIn(text: string, { anyLetter = false }: { anyLetter?: boolean } = {}): string | null {
-	return (anyLetter ? RAW_HTML_IN_QA : RAW_HTML_IN_TEXT).exec(text)?.[0] ?? null;
+export function rawHtmlIn(text: string): string | null {
+	return rawHtmlNodes(text)[0]?.html ?? null;
 }
 
 /** Spaces of every kind, format and default-ignorable characters (soft hyphen, zero-width, bidi marks), controls. */
