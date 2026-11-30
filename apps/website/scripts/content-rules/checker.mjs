@@ -32,6 +32,7 @@ import { decodeHtml, rawHtmlIn } from "../../src/lib/learn/html.ts";
 import { addressTokenProblems, applyAnchors, checkFinalIds, encodedTokenProblem, encodedTokens } from "../../src/lib/learn/markdown.ts";
 import { answerProblems, readRenderedStructure } from "../../src/lib/learn/structure.ts";
 import { templateIds } from "../../src/lib/learn/template-ids.ts";
+import { hasVisibleText, QA_BLOCK_IDS, qaItemIds } from "../../src/lib/markets/qa.ts";
 import { readRendered } from "./document.mjs";
 import { brandLiteralPattern, FORBIDDEN_CLAIMS, HIP3_CROSS_MARGIN, hip3CrossMarginSentences, LATENCY_CLAIM, PLAN_RULES } from "./english.mjs";
 import { FrontMatterError, splitFrontMatter } from "./frontmatter.mjs";
@@ -64,11 +65,11 @@ export const TYPES = ["learn", "glossary", "market-qa", "ui"];
  * The files whose code decides what the checker reports, besides the data of the rule set: every rule source of
  * scripts/content-rules/ (its .mjs and .json files, the locale lists included), the website's Markdown settings, and
  * the modules of work package C the checker calls (structure, anchors, raw HTML, character references, aliases,
- * template ids). Their contents are hashed into rulesVersion, so any change of a rule, a setting or a function changes
+ * template ids) and D's Q&A rules (src/lib/markets/qa.ts: visible text, the ids the Q&A template derives). Their contents are hashed into rulesVersion, so any change of a rule, a setting or a function changes
  * it, with nothing to bump by hand (integration round 2, F minor 2).
  */
 const RULE_SOURCE_DIR = fileURLToPath(new URL("./", import.meta.url));
-const C_SOURCES = ["src/lib/learn/structure.ts", "src/lib/learn/markdown.ts", "src/lib/learn/html.ts", "src/lib/learn/html-entities.json", "src/lib/learn/aliases.ts", "src/lib/learn/template-ids.ts", "src/lib/values/fingerprint.ts"];
+const C_SOURCES = ["src/lib/learn/structure.ts", "src/lib/learn/markdown.ts", "src/lib/learn/html.ts", "src/lib/learn/html-entities.json", "src/lib/learn/aliases.ts", "src/lib/learn/template-ids.ts", "src/lib/values/fingerprint.ts", "src/lib/markets/qa.ts"];
 
 function listRuleSources(directory) {
 	return readdirSync(directory, { withFileTypes: true }).flatMap((entry) => {
@@ -703,6 +704,26 @@ function parseQa(base, fromName, context) {
 				anchors.add(item.anchor);
 			}
 			base.items.push({ ...item, line, questionLine: aligned ? questionLines[index].line : line, answerLine: aligned ? answerLines[index].line : line });
+		}
+		// What the build refuses beyond the schema (work package D's src/lib/markets/qa.ts, integration round 2, D
+		// important 3), by D's own functions, so a draft the checker passes builds (merge of round 2): every id the Q&A
+		// template derives from the anchors, and its block ids, once on the page; a question or an answer that shows no
+		// text once C's unseen characters are taken out (U+200B, &#8203;, &nbsp;) is refused.
+		const writers = new Map(QA_BLOCK_IDS.map((id) => [id, [{ what: "the Q&A block", line: null }]]));
+		for (const item of base.items) {
+			if (typeof item.anchor !== "string") continue;
+			const ids = qaItemIds(item.anchor);
+			for (const [id, what] of [[ids.section, `the section of ${item.anchor}`], [ids.title, `the heading of ${item.anchor}`]]) {
+				writers.set(id, [...(writers.get(id) ?? []), { what, line: item.line }]);
+			}
+		}
+		for (const [id, by] of writers) {
+			if (by.length > 1) add(by.findLast((writer) => writer.line !== null)?.line ?? null, "structure", `id "${id}" would be written twice on the page (${by.map((writer) => writer.what).join(", ")})`);
+		}
+		for (const item of base.items) {
+			for (const [key, field, line] of [["q", "question", item.questionLine], ["a", "answer", item.answerLine]]) {
+				if (typeof item[key] === "string" && item[key].trim() !== "" && !hasVisibleText(item[key])) add(line, "structure", `the ${field} of ${item.anchor} has no visible text`);
+			}
 		}
 	}
 	// A question or an answer is plain text and holds no HTML (integration round 1, decision 1), by the one function

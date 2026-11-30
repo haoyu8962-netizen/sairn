@@ -628,7 +628,8 @@ test("the Q&A's value tokens render as their registered values, isolated, and no
 });
 
 /** A build of a changed copy of the fixture content (WEBSITE_FIXTURE_CONTENT), expected to fail: its status and output. */
-function brokenBuild(name, change) {
+/** A build of a changed copy of the fixture content; `inspect(out)` reads its pages before they are removed. */
+function brokenBuild(name, change, inspect = undefined) {
 	const content = mkdtempSync(join(tmpdir(), `market-qa-${name}-`));
 	const out = mkdtempSync(join(WEBSITE_ROOT, ".astro", `market-qa-${name}-`));
 	const cache = mkdtempSync(join(tmpdir(), `market-qa-${name}-cache-`));
@@ -643,7 +644,9 @@ function brokenBuild(name, change) {
 			env: { ...clean, ASTRO_TELEMETRY_DISABLED: "1", WEBSITE_RELEASE_DIR: join(cache, "release"), WEBSITE_FIXTURES: "1", WEBSITE_FIXTURE_CONTENT: content },
 			encoding: "utf8",
 		});
-		return { status: result.status, output: `${result.stdout}\n${result.stderr}` };
+		const output = `${result.stdout}\n${result.stderr}`;
+		if (inspect) inspect(out, { status: result.status, output });
+		return { status: result.status, output };
 	} finally {
 		for (const directory of [content, out, cache]) rmSync(directory, { recursive: true, force: true });
 	}
@@ -693,10 +696,11 @@ test("R4 and R5 on the built stock page: a header's 24/7 claim, every minute of 
 // The integration branch's second rework (review of 2026-11-30, int2-d.md important 3, 4, 5 and minor 1), on the built
 // fixture pages and in a build of a changed copy of the fixture content.
 
-test("Q&A anchors whose derived ids collide, a Q&A without visible text and a non-ASCII tag fail the build", () => {
+test("Q&A anchors whose derived ids collide and a Q&A without visible text fail the build", () => {
 	const result = brokenBuild("ids", (root) => {
 		// The reviewer's inputs: qa-review-btc next to qa-review-btc-title (two id="qa-review-btc-title" on the page),
-		// and qa-invisible whose question and answer are a zero-width space; and the answer with <x-café>.
+		// and qa-invisible whose question and answer are a zero-width space; and an answer that is only &#8203;, which
+		// the page decodes to the same invisible character (merge of round 2).
 		editQa(join(root, "fixturedex-stocka/en.json"), (data) => ({
 			...data,
 			items: [
@@ -704,7 +708,7 @@ test("Q&A anchors whose derived ids collide, a Q&A without visible text and a no
 				{ group: "review.one", anchor: "qa-review-btc", q: "First question?", a: "First answer." },
 				{ group: "review.two", anchor: "qa-review-btc-title", q: "Second question?", a: "Second answer." },
 				{ group: "review.three", anchor: "qa-invisible", q: "​", a: "​" },
-				{ group: "review.four", anchor: "qa-cafe", q: "What is it?", a: "A perpetual. <x-café>Note</x-café>" },
+				{ group: "review.five", anchor: "qa-invisible-reference", q: "Visible?", a: "&#8203;" },
 			],
 		}));
 	});
@@ -712,7 +716,59 @@ test("Q&A anchors whose derived ids collide, a Q&A without visible text and a no
 	assert.match(result.output, /fixturedex-stocka\/en\.json: id "qa-review-btc-title" would be written twice on the page \(the heading of qa-review-btc, the section of qa-review-btc-title\)/);
 	assert.match(result.output, /fixturedex-stocka\/en\.json: the question of qa-invisible has no visible text/);
 	assert.match(result.output, /fixturedex-stocka\/en\.json: the answer of qa-invisible has no visible text/);
-	assert.match(result.output, /fixturedex-stocka\/en\.json: the answer of qa-cafe holds HTML \("<x-café>Note<\/x-café>"\)/);
+	assert.match(result.output, /fixturedex-stocka\/en\.json: the answer of qa-invisible-reference has no visible text/);
+});
+
+// Merge of round 2: the collection's schema (C's rawHtmlIn() with any-letter names, round 2 C important 4) now
+// refuses the reviewer's <x-café> before D's catalog sees the file, so the build fails on the schema's message; D's
+// catalog applies the same pattern (RAW_HTML_IN_QA) to what reaches it (tests/market-review-int2.test.mjs).
+test("a Q&A answer with a non-ASCII tag fails the build", () => {
+	const result = brokenBuild("tag", (root) => {
+		editQa(join(root, "fixturedex-stocka/en.json"), (data) => ({
+			...data,
+			items: [...data.items, { group: "review.four", anchor: "qa-cafe", q: "What is it?", a: "A perpetual. <x-café>Note</x-café>" }],
+		}));
+	});
+	assert.notEqual(result.status, 0, "the build succeeded");
+	assert.match(result.output, /market-qa → fixturedex-stocka\/en\*\* data does not match collection schema/);
+	assert.match(result.output, /raw HTML "<x-café>": questions and answers are plain text/);
+});
+
+// Merge of round 2: C's splitTokens() now hands D's template decoded text (round 2, C important 4), and D's catalog
+// takes CommonMark's complete-tag definition from C (no `<` + letter rule of its own): "A &copy; B &amp; C." shows
+// as "A © B & C.", escaped once, and "x <y and y stays positive." builds and shows as written.
+test("a built Q&A shows character references decoded once and an unclosed `<y` as text", () => {
+	let html = null;
+	const result = brokenBuild(
+		"text",
+		(root) => {
+			// In every language of the market, so a translation of the current English revision keeps its anchors.
+			for (const name of readdirSync(join(root, "fixturedex-stocka"))) {
+				editQa(join(root, "fixturedex-stocka", name), (data) => ({
+					...data,
+					items: [
+						...data.items,
+						{ group: "review.copy", anchor: "qa-review-copy", q: "Which signs?", a: "A &copy; B &amp; C." },
+						{ group: "review.less", anchor: "qa-review-less", q: "Is it plain text?", a: "x <y and y stays positive." },
+					],
+				}));
+			}
+		},
+		(out, { status }) => {
+			if (status === 0) html = readFileSync(join(out, distFile(pathOf(FIXTURE_COINS.stock))), "utf8");
+		},
+	);
+	assert.equal(result.status, 0, result.output);
+	const document = parseHtml(html);
+	const answer = (id) => {
+		const section = findAll(document, (element) => element.attrs?.id === id)[0];
+		assert.ok(section, `${id} is on the page`);
+		return normalizedText(findAll(section, byName("p"))[0]);
+	};
+	assert.equal(answer("qa-review-copy"), "A © B & C.");
+	assert.ok(html.includes("A © B &amp; C."), "the ampersand is escaped exactly once in the HTML");
+	assert.equal(answer("qa-review-less"), "x <y and y stays positive.");
+	assert.ok(html.includes("x &lt;y and y stays positive."), "the less-than sign is escaped once");
 });
 
 test("every id of a built market page is unique, the Q&A's derived ids included", () => {

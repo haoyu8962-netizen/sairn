@@ -15,11 +15,13 @@
 //     "qa-review-btc-title" in one file wrote two id="qa-review-btc-title";
 //   - a question or an answer with no visible text once the unseen characters (C's UNSEEN: spaces, format and
 //     default-ignorable characters, controls) are taken out fails, so it never reaches published.json's answers;
-//   - a `<` followed by a letter of any script (`<x-café>`, `<é>`) is a tag here, on top of C's RAW_HTML_IN_TEXT,
-//     which the schema applies (the same rule C's shared pattern takes over; the build fails either way).
+//   - a tag whose name starts with a letter of any script (`<x-café>`, `<é>`) is raw HTML: C's RAW_HTML_IN_QA, the
+//     pattern the schema (rawHtmlIn(…, { anyLetter: true })) and F's checker use too. CommonMark's complete-tag
+//     definition, so `x <y and y stays positive.` is text in all three (merge of round 2: this file's own
+//     `<` + letter rule refused it while the schema and the checker let it through).
 
 import { getLocale, type LocaleCode } from "../../i18n/locales.ts";
-import { RAW_HTML_IN_TEXT, UNSEEN } from "../learn/html.ts";
+import { RAW_HTML_IN_QA, UNSEEN } from "../learn/html.ts";
 import { splitTokens, tokensIn } from "../learn/markdown.ts";
 import { marketSlug } from "../publication/paths.ts";
 import { formatValue } from "../values/format.ts";
@@ -49,9 +51,6 @@ export const QA_BLOCK_IDS: readonly string[] = ["questions", "questions-title"];
 export function qaItemIds(anchor: string): { section: string; title: string } {
 	return { section: anchor, title: `${anchor}-title` };
 }
-
-/** A tag in Q&A text: C's pattern, or `<` (or `</`) followed by a letter of any script. */
-const LETTER_TAG = /<\/?\p{L}/u;
 
 /** Whether a question or an answer shows anything: a value token, or a character that is not unseen. */
 export function hasVisibleText(text: string): boolean {
@@ -109,7 +108,7 @@ export function marketQaProblems(files: readonly MarketQaFile[], registered: Rea
 		for (const item of file.items) {
 			for (const [field, text] of [["question", item.q], ["answer", item.a]] as const) {
 				if (!hasVisibleText(text)) problems.push(`${at}: the ${field} of ${item.anchor} has no visible text`);
-				const tag = new RegExp(RAW_HTML_IN_TEXT.source, RAW_HTML_IN_TEXT.flags.replace("g", "")).exec(text) ?? LETTER_TAG.exec(text);
+				const tag = new RegExp(RAW_HTML_IN_QA.source, RAW_HTML_IN_QA.flags.replace("g", "")).exec(text);
 				if (tag) problems.push(`${at}: the ${field} of ${item.anchor} holds HTML ("${text.slice(tag.index, tag.index + 30)}"); Q&A text is plain text`);
 			}
 		}
