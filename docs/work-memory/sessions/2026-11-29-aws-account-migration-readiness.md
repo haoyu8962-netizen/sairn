@@ -90,6 +90,8 @@ GitHub 设置不受影响（CI 不部署，不读 AWS 凭据）；域名不变�
    - 分发：主网 `ENSQPU35TE25`（`d3idsvlvd8t9ih.cloudfront.net`）、测试网 `E25Q52RZGW9P4Q`（`d7ugad1ilu6e4.cloudfront.net`），不挂别名，默认证书。
    - 桶策略：只允许 `cloudfront.amazonaws.com` 对 `sairn-terminal-2026` 做 `s3:GetObject` 与 `s3:ListBucket`，条件 `AWS:SourceArn` 为这两条分发；`get-bucket-policy-status` 为非公开。
    - `gatu-terminal-api` 资源策略：每条分发两条语句（`lambda:InvokeFunctionUrl` 与 `lambda:InvokeFunction`，主体 `cloudfront.amazonaws.com`，`SourceArn` 为该分发）。
+9. 上传 p42 静态文件：用当前检出的 `deploy.mjs sync`，`--public-dir` 指向 p42 发布工作树的产物，`--profile sairn-bootstrap`，三个 `--allow-…` 按 p42 的 `build-meta.json`。先演练核对命令，再 `--execute`：「The live edge policy allows all 4 inline script hashes of this build」「Release markers match the local build byte for byte: _shell.html, build-meta.json」，退出码 0。之后对两条新分发各 `invalidate`（`/*`）一次并等待完成。
+10. 经默认域名 `verify`（`--public-dir` 同上）。Node 的 `fetch` 在命令沙箱里全部 `fetch failed`（同地址 curl 正常），在沙箱外重跑：主网 15/17、测试网 16/18 通过；两站都只有 `geo endpoint` 与 `referral geo` 失败，原因 `503 missing_config`，即新 Lambda 还没有 `IPDATA_API_KEY`。壳、法律页、`build-meta.json`（`ebb8dbe9 / cloudfront-2026-11-15-p42`、三闸门开）、签名 POST、`/join` 与配对页头、404、图表入口与 bundle 边缘命中、117 个 `modulepreload` 与 146 个资源、`sw.js`、4 个内联脚本哈希（`enforce`）、`img-src`、`/api/health` 204、测试网 `noindex` 全部通过。没有跑 `csp-coverage.mjs`（要等挂上正式域名）。
 
 ## 验证与限制
 
