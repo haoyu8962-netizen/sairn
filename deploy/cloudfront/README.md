@@ -4,6 +4,8 @@
 
 本目录的脚本只生成配置、打印命令和做验证；没有 `--execute` 时不会碰 AWS（`verify` 只请求公开站点，见「命令输入与演练」）。资源创建由持有授权的人在确认后执行。
 
+> **2026-11-30 起终端托管在另一个 AWS 账号**（[ADR 0061](../../docs/adr/0061-terminal-hosting-new-aws-account.md)）。新账号里：桶 `sairn-terminal-2026`（旧桶名全局唯一、留在旧账号）；主网分发 `ENSQPU35TE25`（`d3idsvlvd8t9ih.cloudfront.net`）、测试网分发 `E25Q52RZGW9P4Q`（`d7ugad1ilu6e4.cloudfront.net`）；Lambda、CloudFront 函数、策略名与旧账号相同（`gatu-terminal-*`）；CSP 报告接收器是新的函数 URL（`edge-config.json`）；发布身份是 IAM 用户 `sairn-edge`，本机 profile 同名，`deploy.mjs` 默认用它（策略见 [iam/sairn-edge-release-policy.json](iam/sairn-edge-release-policy.json)）。官网（`sairn.ai`、桶 `gatu-dist-2026`、分发 `EP2DIBP3T7M3G`）仍在旧账号，照旧用 `gatu-edge`。下文 2026-11-30 之前写下的分发 ID、桶名与「已完成」状态描述的是旧账号；新账号的建设过程见[迁移记录](../../docs/work-memory/sessions/2026-11-29-aws-account-migration-readiness.md)。
+
 
 > **Sairn 改名与旧域名组退役**：转发主机名的请求头是 `x-sairn-forwarded-host`，路由标记是 `x-sairn-route`，Lambda 环境变量是 `SAIRN_*`。代码不再读写改名前的 `x-gatu-forwarded-host` 与 `x-gatu-route`（[切换方案](../../docs/sairn-domain-cutover-plan.md) PR-B，对应发布 p25）。
 > - 线上的 API 源站请求策略（`gatu-terminal-api`）白名单里仍有 `X-Gatu-Forwarded-Host`：2026-10-02 按方案 0.6 加入 `X-Sairn-Forwarded-Host` 后共 10 个头，正好是 CloudFront 的上限。`node deploy/cloudfront/distribution-config.mjs --api-origin-request-policy-config` 现在输出退役后的 9 个头。**p25 发布并验证之后**，再按方案 5.2 把线上策略更新成这 9 个头。
@@ -65,7 +67,7 @@
 
 ## 执行步骤
 
-1. **IAM 身份**（已完成，2026-09-13 建用户、2026-09-17 收紧策略）：IAM 用户 `gatu-edge` 挂载客户管理策略 `gatu-edge-deploy`，策略正文即仓库中的 [iam/gatu-edge-release-policy.json](iam/gatu-edge-release-policy.json)（只含两个桶的对象读写、三个分发的失效与配置更新、两个 CloudFront 函数的更新发布、`gatu-terminal-api*` 的代码更新与日志读取、ACM 只读）；改策略时以该文件 `aws iam create-policy-version --set-as-default` 应用。本机 `aws configure --profile gatu-edge` 使用该用户的密钥。`deploy.mjs` 默认以 `gatu-edge` profile 执行每条 `aws` 命令（`--profile <name>` 或 `AWS_PROFILE` 可覆盖），带 `--execute` 时先 `sts get-caller-identity`，身份为账号 root 时拒绝发布。账号 root 的访问密钥已于 2026-09-17 停用。
+1. **IAM 身份**（新账号：用户 `sairn-edge` 挂客户管理策略 `sairn-edge-deploy`，正文是 [iam/sairn-edge-release-policy.json](iam/sairn-edge-release-policy.json)，其中的 `<ACCOUNT_ID>` 在应用时换成本账号 ID，文件本身不写账号 ID；`deploy.test.mjs` 检查这一点。IAM 由运营方在控制台或用管理身份创建，本机 `aws configure --profile sairn-edge`。以下为旧账号的记录）旧账号（已完成，2026-09-13 建用户、2026-09-17 收紧策略）：IAM 用户 `gatu-edge` 挂载客户管理策略 `gatu-edge-deploy`，策略正文即仓库中的 [iam/gatu-edge-release-policy.json](iam/gatu-edge-release-policy.json)（只含两个桶的对象读写、三个分发的失效与配置更新、两个 CloudFront 函数的更新发布、`gatu-terminal-api*` 的代码更新与日志读取、ACM 只读）；改策略时以该文件 `aws iam create-policy-version --set-as-default` 应用。本机 `aws configure --profile gatu-edge` 使用该用户的密钥。`deploy.mjs` 默认以 `gatu-edge` profile 执行每条 `aws` 命令（`--profile <name>` 或 `AWS_PROFILE` 可覆盖），带 `--execute` 时先 `sts get-caller-identity`，身份为账号 root 时拒绝发布。账号 root 的访问密钥已于 2026-09-17 停用。
 2. **证书（us-east-1）**：
    ```bash
    aws acm request-certificate --region us-east-1 --validation-method DNS \
@@ -74,8 +76,8 @@
      --query 'Certificate.DomainValidationOptions[].ResourceRecord'
    ```
    把 CNAME 记录加到 Cloudflare（DNS-only），等待 `ISSUED`。
-3. **S3 桶**（私有，禁用公共访问，开启版本控制便于回滚）：`aws s3api create-bucket --bucket gatu-terminal-2026 --region ap-northeast-1 --create-bucket-configuration LocationConstraint=ap-northeast-1`。桶策略给 CloudFront OAC 授予 `s3:GetObject` 与 `s3:ListBucket`（有 ListBucket 时缺失对象返回 404 而不是 403，Lambda 的 403 语义得以保留）。
-4. **Lambda**：Node.js 22 运行时，处理程序 `index.handler`，环境变量 `IPDATA_API_KEY`、`SAIRN_PUBLIC_ORIGIN=https://app.sairn.ai`、`SAIRN_TRUST_VIEWER_ADDRESS=true`，内存 512 MB（arm64，冷启动更短），超时 30 s（与 CloudFront 源读取超时一致，[ADR 0006](../../docs/adr/0006-startup-preloads-and-edge-caching.md) 决策 8；此处原写 10 s，2026-11-13 更正，线上实际值未用 AWS 核实）；创建函数 URL，`AuthType=AWS_IAM`，并建 Lambda 类型的 OAC 供 CloudFront 签名调用。保温：用 root 创建执行角色 `gatu-terminal-api-warm-role`（信任 `scheduler.amazonaws.com`，只允许 `lambda:InvokeFunction` 该函数）和 EventBridge Scheduler `gatu-terminal-api-warm`（`rate(5 minutes)`，`FlexibleTimeWindow OFF`，目标为函数本身，输入是一条 `rawPath=/api/health` 的合成函数 URL 事件），`gatu-edge` 策略不含 `scheduler`。分发建好后给每条分发加**两条**资源策略（AWS 文档如此要求，只加第一条时 CloudFront 得到 403 `AccessDeniedException`）：
+3. **S3 桶**（私有，禁用公共访问，开启版本控制便于回滚；新账号的桶是 `sairn-terminal-2026`，2026-11-30 建，四项公开访问封锁、版本控制、`BucketOwnerEnforced`，桶策略只允许两条分发经 OAC 读取）：`aws s3api create-bucket --bucket gatu-terminal-2026 --region ap-northeast-1 --create-bucket-configuration LocationConstraint=ap-northeast-1`。桶策略给 CloudFront OAC 授予 `s3:GetObject` 与 `s3:ListBucket`（有 ListBucket 时缺失对象返回 404 而不是 403，Lambda 的 403 语义得以保留）。
+4. **Lambda**：Node.js 22 运行时，处理程序 `index.handler`，环境变量 `IPDATA_API_KEY`、`SAIRN_PUBLIC_ORIGIN=https://app.sairn.ai`、`SAIRN_TRUST_VIEWER_ADDRESS=true`，内存 512 MB（arm64，冷启动更短），超时 30 s（与 CloudFront 源读取超时一致，[ADR 0006](../../docs/adr/0006-startup-preloads-and-edge-caching.md) 决策 8；此处原写 10 s，2026-11-13 更正，线上实际值未用 AWS 核实）；创建函数 URL，`AuthType=AWS_IAM`，并建 Lambda 类型的 OAC 供 CloudFront 签名调用。保温：用 root 创建执行角色 `gatu-terminal-api-warm-role`（信任 `scheduler.amazonaws.com`，只允许 `lambda:InvokeFunction` 该函数）和 EventBridge Scheduler `gatu-terminal-api-warm`（`rate(5 minutes)`，`FlexibleTimeWindow OFF`，目标为函数本身，输入是一条 `rawPath=/api/health` 的合成函数 URL 事件），`gatu-edge` 策略不含 `scheduler`。**新账号尚未建保温角色与 Scheduler**（2026-11-30），在建好之前函数会有冷启动。分发建好后给每条分发加**两条**资源策略（AWS 文档如此要求，只加第一条时 CloudFront 得到 403 `AccessDeniedException`）：
    ```bash
    aws lambda add-permission --function-name gatu-terminal-api --statement-id cloudfront-mainnet \
      --action lambda:InvokeFunctionUrl --principal cloudfront.amazonaws.com \
@@ -135,10 +137,10 @@ pnpm build && pnpm --filter @sairn/terminal build:lambda
 node deploy/cloudfront/deploy.mjs functions --execute --origin https://app.sairn.ai
 node deploy/cloudfront/deploy.mjs lambda --function-name gatu-terminal-api --origin https://app.sairn.ai --execute
 # --allow-… 按本次构建的 build-meta.json 填写（sync 双向核对）；三个闸门自 2026-10-11 起默认全开
-node deploy/cloudfront/deploy.mjs sync --bucket gatu-terminal-2026 \
+node deploy/cloudfront/deploy.mjs sync --bucket sairn-terminal-2026 \
   --allow-sponsored-mainnet-deposits --allow-mobile-pairing --allow-mainnet-card-funding --execute
-node deploy/cloudfront/deploy.mjs invalidate --distribution <mainnet-id> --execute
-node deploy/cloudfront/deploy.mjs invalidate --distribution <testnet-id> --execute
+node deploy/cloudfront/deploy.mjs invalidate --distribution ENSQPU35TE25 --execute
+node deploy/cloudfront/deploy.mjs invalidate --distribution E25Q52RZGW9P4Q --execute
 node deploy/cloudfront/deploy.mjs verify --origin https://app.sairn.ai --network mainnet
 node deploy/cloudfront/deploy.mjs verify --origin https://testnet.sairn.ai --network testnet
 ```
@@ -179,10 +181,10 @@ node deploy/cloudfront/deploy.mjs functions --execute --origin https://app.sairn
   --public-dir "$OLD/apps/terminal/.output/public" --functions-dir "$OLD/deploy/cloudfront/functions"
 node deploy/cloudfront/deploy.mjs lambda --function-name gatu-terminal-api --origin https://app.sairn.ai \
   --lambda-dir "$OLD/apps/terminal/dist-lambda" --execute
-node deploy/cloudfront/deploy.mjs sync --bucket gatu-terminal-2026 --public-dir "$OLD/apps/terminal/.output/public" \
+node deploy/cloudfront/deploy.mjs sync --bucket sairn-terminal-2026 --public-dir "$OLD/apps/terminal/.output/public" \
   --allow-sponsored-mainnet-deposits --allow-mobile-pairing --allow-mainnet-card-funding --execute
-node deploy/cloudfront/deploy.mjs invalidate --distribution ET9CNVE6L1GWN --execute
-node deploy/cloudfront/deploy.mjs invalidate --distribution E3Q2SAX402CR9F --execute
+node deploy/cloudfront/deploy.mjs invalidate --distribution ENSQPU35TE25 --execute
+node deploy/cloudfront/deploy.mjs invalidate --distribution E25Q52RZGW9P4Q --execute
 node deploy/cloudfront/deploy.mjs verify --origin https://app.sairn.ai --network mainnet --public-dir "$OLD/apps/terminal/.output/public"
 node deploy/cloudfront/deploy.mjs verify --origin https://testnet.sairn.ai --network testnet --public-dir "$OLD/apps/terminal/.output/public"
 ```
@@ -194,6 +196,7 @@ node deploy/cloudfront/deploy.mjs verify --origin https://testnet.sairn.ai --net
 - `sync`：旧产物里按路径判为 `immutable` 的文件桶里都还在（`sync` 从不删除），会被跳过；其余文件、六个遗留法律页、`build-meta.json` 与 `_shell.html` 都用 `aws s3 cp` 无条件写回，最后逐字节核对壳与 `build-meta.json`。撤下版本新增的哈希资源留在桶里，没有页面再引用它们。
 - `reupload` 不能用于回滚：它只在桶内复制、重写元数据，从不上传本地文件。
 - 只回滚 Lambda（例如 `lambda` 的探活失败）时只跑第二条命令，`OLD` 是上一版的发布工作树。
+- 退回旧账号（2026-11-30 迁移之后，旧账号的两条分发仍启用、内容是 p42、没有别名）不是上面的步骤：用旧账号里有 `cloudfront:UpdateDomainAssociation` 与 `cloudfront:UpdateDistribution` 的身份把域名移回 `ET9CNVE6L1GWN` / `E3Q2SAX402CR9F`（`gatu-edge` 没有这两项权限），先把 Cloudflare 的 `_app` / `_testnet` TXT 改成旧分发的 `*.cloudfront.net` 域名，移回后再把 `app` / `testnet` 的 CNAME 改回旧分发（[ADR 0061](../../docs/adr/0061-terminal-hosting-new-aws-account.md)）。
 - 未核对的路径：跨 [ADR 0020](../../docs/adr/0020-legal-pages-in-app-shell.md) 之前版本的回滚（旧构建自带法律页，请求函数也不同），以及按 S3 对象版本恢复（桶是否开启了版本控制，本次没有核实）。
 
 ## Lambda 输出与 IPdata 密钥

@@ -15,6 +15,7 @@ AWS 资源名保留 `gatu-*`，这是有意的：它们只是现有资源的标�
 | CloudFront Function | `gatu-rewrite-index`（viewer-request） | 给目录形态的路径补 `index.html`（`/risk` 与 `/risk/` 都落到 `/risk/index.html`）。**源码不在仓库里** |
 | 错误响应 | 403、404 → `/404.html`，状态码 404 | OAC 读不到对象时返回 403，所以 403 也必须映射 |
 | 发布身份 | AWS CLI profile `gatu-edge` | 权限见 [`gatu-edge-release-policy.json`](../cloudfront/iam/gatu-edge-release-policy.json)：可读写该桶、更新并失效该分发、只读 ACM；**不能**读取或更新 `gatu-rewrite-index` |
+| 账号 | 旧 AWS 账号 | 终端 2026-11-30 迁到新账号（[ADR 0061](../../docs/adr/0061-terminal-hosting-new-aws-account.md)），官网没有迁；`gatu-edge` 只用于官网与旧账号资源。下一行的证书仍挂在官网分发上，终端在新账号用自己的证书 `e4af8a6d…` |
 | ACM 证书 | `us-east-1` | 4 名 sairn 证书 `b04a51c6…`，覆盖 `sairn.ai`、`www.sairn.ai`、`app.sairn.ai`、`testnet.sairn.ai`，与两个终端分发共用（有效期到 2027-04-16）。两张旧的 gatu 证书按[切换方案](../../docs/sairn-domain-cutover-plan.md) 5.4 在切换 30 天后删除 |
 
 ## 发布前提

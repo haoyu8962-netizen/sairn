@@ -1340,7 +1340,7 @@ test("a release fills the committed function with the build's hashes and keeps t
 });
 
 test("every aws command runs as the release profile unless one is chosen explicitly", () => {
-	assert.equal(resolveAwsProfile({ env: {} }), "gatu-edge");
+	assert.equal(resolveAwsProfile({ env: {} }), "sairn-edge");
 	assert.equal(resolveAwsProfile({ env: { AWS_PROFILE: "ci-release" } }), "ci-release");
 	assert.equal(resolveAwsProfile({ profile: "other", env: { AWS_PROFILE: "ci-release" } }), "other");
 	assert.throws(() => resolveAwsProfile({ profile: "  ", env: {} }), /profile name/);
@@ -1348,14 +1348,27 @@ test("every aws command runs as the release profile unless one is chosen explici
 
 test("an executing release refuses the account root and unknown identities", () => {
 	assert.equal(
-		assertReleaseIdentity("arn:aws:iam::018252911946:user/gatu-edge"),
-		"arn:aws:iam::018252911946:user/gatu-edge",
+		assertReleaseIdentity("arn:aws:iam::123456789012:user/sairn-edge"),
+		"arn:aws:iam::123456789012:user/sairn-edge",
 	);
 	assert.equal(
-		assertReleaseIdentity("arn:aws:sts::018252911946:assumed-role/release/ci"),
-		"arn:aws:sts::018252911946:assumed-role/release/ci",
+		assertReleaseIdentity("arn:aws:sts::123456789012:assumed-role/release/ci"),
+		"arn:aws:sts::123456789012:assumed-role/release/ci",
 	);
-	assert.throws(() => assertReleaseIdentity("arn:aws:iam::018252911946:root"), /account root/);
+	assert.throws(() => assertReleaseIdentity("arn:aws:iam::123456789012:root"), /account root/);
 	assert.throws(() => assertReleaseIdentity(""), /caller identity/);
-	assert.throws(() => assertReleaseIdentity("arn:aws:iam::018252911946:group/ops"), /Unexpected/);
+	assert.throws(() => assertReleaseIdentity("arn:aws:iam::123456789012:group/ops"), /Unexpected/);
+});
+
+test("the release policy names the terminal resources and leaves the account id to be filled in when applied", () => {
+	const text = readFileSync(new URL("./iam/sairn-edge-release-policy.json", import.meta.url), "utf8");
+	assert.doesNotMatch(text, /\d{12}/);
+	const policy = JSON.parse(text);
+	const resources = policy.Statement.flatMap((statement) => [statement.Resource].flat());
+	for (const resource of resources.filter((value) => value.startsWith("arn:aws:cloudfront") || value.startsWith("arn:aws:lambda") || value.startsWith("arn:aws:logs"))) {
+		assert.match(resource, /:<ACCOUNT_ID>:/);
+	}
+	assert.ok(resources.includes("arn:aws:s3:::sairn-terminal-2026/*"));
+	assert.ok(resources.some((value) => value.endsWith(":distribution/ENSQPU35TE25")));
+	assert.ok(resources.some((value) => value.endsWith(":distribution/E25Q52RZGW9P4Q")));
 });

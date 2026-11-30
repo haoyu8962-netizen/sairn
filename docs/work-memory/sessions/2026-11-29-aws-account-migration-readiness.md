@@ -102,6 +102,7 @@ GitHub 设置不受影响（CI 不部署，不读 AWS 凭据）；域名不变�
    - `csp-coverage.mjs`（从 p42 发布工作树运行，本工作树没装依赖）对 `https://app.sairn.ai` 两次都在第一步 `page.goto … waiting until "load"` 超时 60 s；同一页面 curl 2 秒内返回 200、头正确；同一脚本对旧账号分发默认域名同样超时。判断为本机网络环境下某个子资源不结束，与迁移无关，**CSP 浏览器覆盖检查没有完成**。替代证据：在运营方 Chrome 里打开 `https://app.sairn.ai/trade/BTC`，图表、订单簿与行情正常，开启控制台记录后刷新，没有错误也没有 CSP 违规（只覆盖这一页，不等于脚本的 33 步）。
    - 随后在 Chrome 里把 Cloudflare 的 `testnet`、`app` CNAME 分别改为 `d7ugad1ilu6e4.cloudfront.net`、`d3idsvlvd8t9ih.cloudfront.net`（仅 DNS，TTL 自动 = 300 s）。DoH 已返回新目标；两站 `build-meta.json` 为 `cloudfront-2026-11-15-p42`，`/api/health` 204，CSP 指向新接收器。
    - 回滚：把域名再移回旧分发，需旧账号里有 `cloudfront:UpdateDomainAssociation` 与 `UpdateDistribution` 的身份（`gatu-edge` 没有），并把 `_app` / `_testnet` TXT 改成旧分发的域名；DNS 已改到新分发后还要把 CNAME 改回。
+16. 运营方「好，开 PR」：仓库侧对齐新账号。`edge-config.json` 的 `cspReportUri` 换成新接收器并重新渲染 `functions/terminal-response.js`（只变 `REPORT_URI` 一行，与线上新函数一致）；新增 `iam/sairn-edge-release-policy.json`（只含终端资源，账号写成 `<ACCOUNT_ID>`）；`deploy.mjs` 默认 profile 改为 `sairn-edge`，测试同步改并把夹具里的账号号换成 `123456789012`；新增测试检查策略文件不含 12 位数字、ARN 用占位符并指向新桶与两条新分发（把一个占位符改成数字后该测试失败，恢复后通过）。发布手册加迁移说明、IAM/桶/保温现状、日常发布与回滚里的桶名和分发 ID、退回旧账号的做法；工作手册第 8、9 节更新；官网 README 注明官网仍在旧账号；新增 [ADR 0061](../../adr/0061-terminal-hosting-new-aws-account.md) 并登记到 ADR 索引。`pnpm test:cloudfront` 等价命令 125/125 通过；Biome 配置不覆盖 `deploy/`；`git diff --check` 与新改文档的相对链接检查通过。
 
 ## 验证与限制
 

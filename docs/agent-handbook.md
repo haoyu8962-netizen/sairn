@@ -134,7 +134,7 @@
 - `lambda`（[ADR 0051](adr/0051-release-script-rollback-and-lambda-probe.md)）：打包前拒绝拆了块的输出（输出目录里的符号链接、入口以外的模块文件、入口里的相对导入，包括两个入口互相导入）；更新应答只打印 `Version`、`CodeSize`、`CodeSha256`、`State`、`LastUpdateStatus` 一行，不再输出环境变量；`wait function-updated` 之后立即经 `--origin` 探活 `/api/health` 与 `/api/geo`，没有 `--origin` 时拒绝执行；每次请求有 10 秒截止时间，`verify` 的每个请求也带同样的截止时间。探活失败说明两个网络已经在用这个包：停下，不要继续 `sync`，先用上一版发布工作树的包重传（`lambda --function-name gatu-terminal-api --origin https://app.sairn.ai --lambda-dir <上一版工作树>/apps/terminal/dist-lambda --execute`），再看失败明细（`/api/geo` 也可能是 IPdata 自身故障）。2026-11-12 之前的发布日志与会话记录可能含有 IPdata 密钥，是否轮换由运营方决定（[发布手册「Lambda 输出与 IPdata 密钥」](../deploy/cloudfront/README.md#lambda-输出与-ipdata-密钥)）。
 - `sync`：按路径判为 `immutable` 的文件（`assets/` 下全部文件与带哈希的图表文件）用 `aws s3 sync`，其余文件一律 `aws s3 cp`；文件名或产物目录的绝对路径含 `*`、`?`、`[`、`]` 时拒绝上传；`build-meta.json` 在壳之前、`_shell.html` 是最后一条上传。中途失败时脚本只说明本次运行里哪些阶段已返回成功、失败那条命令的对象状态未知、后面的阶段没有写；它不知道运行前桶里是什么。处理方式都是原样重跑同一条 `sync`，再 `verify`。结尾按内容核对壳与 `build-meta.json`，打印 `Release markers match the local build byte for byte`。
 - **回滚**（没有演练过，步骤见[发布手册「回滚」](../deploy/cloudfront/README.md#回滚)）：用**当前检出里的脚本**，经 `--public-dir`、`--lambda-dir`、`--functions-dir` 指向上一版发布工作树里已经构建好的产物，按 `functions` → `lambda` → `sync`（`--allow-…` 按旧产物的 `build-meta.json`）→ 两次 `invalidate` → 两网 `verify`（同样带 `--public-dir`）的顺序执行。不要在旧工作树里重新构建，也不要运行旧工作树里的 `deploy.mjs`：2026-11-12 之前的版本对大小相同的壳与 `build-meta.json` 会跳过上传却报成功，`lambda` 还会打印环境变量。`reupload` 只重写桶内元数据，不能用来回滚。第一次真实回滚把每一步的输出写进发布记录。
-- 资源名沿用 `gatu-*`（[ADR 0027](adr/0027-brand-single-source-and-identifier-rename.md)）：桶 `gatu-terminal-2026`，Lambda `gatu-terminal-api`，主网分发 `ET9CNVE6L1GWN`，测试网分发 `E3Q2SAX402CR9F`，官网分发 `EP2DIBP3T7M3G`。发布身份是 IAM 用户 `gatu-edge`，本机 AWS profile 同名，`deploy.mjs` 默认使用它并拒绝 root。账号级操作（IAM、计费）只能由运营方在控制台完成。
+- 终端 2026-11-30 起托管在另一个 AWS 账号（[ADR 0061](adr/0061-terminal-hosting-new-aws-account.md)）：桶 `sairn-terminal-2026`，Lambda `gatu-terminal-api`，主网分发 `ENSQPU35TE25`，测试网分发 `E25Q52RZGW9P4Q`；Lambda、函数与策略名沿用 `gatu-*`（[ADR 0027](adr/0027-brand-single-source-and-identifier-rename.md)）。发布身份是新账号的 IAM 用户 `sairn-edge`，本机 AWS profile 同名，`deploy.mjs` 默认使用它并拒绝 root；在它建好之前用运营方给的临时管理 profile `sairn-bootstrap`（`--profile`），迁移收尾后由运营方删除。官网仍在旧账号：桶 `gatu-dist-2026`、分发 `EP2DIBP3T7M3G`，身份 `gatu-edge`。旧账号的终端分发 `ET9CNVE6L1GWN`、`E3Q2SAX402CR9F` 与桶 `gatu-terminal-2026` 保留作回滚，停用由运营方决定。账号级操作（IAM、计费）只能由运营方在控制台完成。
 - 线上状态以 `https://app.sairn.ai/build-meta.json` 为准；`sync` 中断后标记可能先于壳更新，这时以 `verify` 的壳对比为准；各次发布的开关与验证结果见工作记忆里的发布记录。
 - Privy 控制台的同一个账号下有多个应用，线上用的是名为 Sairn 的那个，控制台默认打开的可能是别的应用（[银行卡入金验收清单「已核对的事实」](privy-card-funding-launch-checklist.md)）。
 
@@ -149,7 +149,7 @@
 | `CLAUDE_CODE_OAUTH_TOKEN` | GitHub 仓库密钥 | 只有要用 @claude 工作流时才需要（第 3 节） |
 | Codex 配置与会话 | `~/.codex/` | 审查命令在命令行显式指定参数（第 7 节） |
 | 开发与构建环境变量 | `apps/terminal/.env.local` | Git 忽略；模板是 `deploy/env.build.example` |
-| AWS 发布凭据 | 本机 profile `gatu-edge` | 密钥由运营方配置 |
+| AWS 发布凭据 | 本机 profile `sairn-edge`（终端，新账号）与 `gatu-edge`（官网，旧账号） | 密钥由运营方配置 |
 | GitHub CLI 登录与 SSH 密钥 | `gh auth`、`~/.ssh` | 推送走 SSH |
 | 本地证据 | `.worklog/` | Git 忽略，只在本机 |
 | 发布工作树 | 仓库外的 `gatu-release-*` | 回滚产物，按发布记录保留或删除 |

@@ -26,7 +26,7 @@ var SCRIPT_HASHES_MODE = "enforce";
 // Same switch for the narrowed image sources.
 var IMAGE_SOURCES_MODE = "enforce";
 // Report receiver from edge-config.json; empty switches the report-only header off.
-var REPORT_URI = "https://siqpvdjvlkzrxgcpsevl4f5kui0ynupf.lambda-url.ap-northeast-1.on.aws/";
+var REPORT_URI = "https://zdqusarlajqpn66ewbjoea3tce0rrigp.lambda-url.ap-northeast-1.on.aws/";
 
 function policy(frameAncestors, imgSrc, scriptSrc) {
 	return CSP_TEMPLATE.replace('{FA}', frameAncestors).replace('{IMG}', imgSrc).replace('{SCRIPT}', scriptSrc);
