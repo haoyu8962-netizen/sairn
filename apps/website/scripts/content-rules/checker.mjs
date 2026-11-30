@@ -783,7 +783,8 @@ function shownViews(file) {
 }
 
 /**
- * The text the wording rules read: curly quotes as straight ones (smart punctuation turns ' into ’), and the
+ * The text the wording rules read: compatibility characters (full-width letters, ligatures) as NFKC reads them,
+ * curly quotes as straight ones (smart punctuation turns ' into ’), and the
  * characters a browser draws as nothing dropped: every Default_Ignorable_Code_Point (soft hyphen, zero-width
  * characters, word joiner, combining grapheme joiner U+034F, variation selectors such as U+FE0F, …) and every format
  * character (\p{Cf}), so `N&shy;o KYC` and `N&#847;o KYC` read "No KYC" (integration round 1 gate; round 2, F blocking
@@ -796,10 +797,14 @@ function wordingView(text) {
 	for (let index = 0; index < text.length; ) {
 		const char = String.fromCodePoint(text.codePointAt(index));
 		if (!FORMAT_CHAR.test(char)) {
-			const straight = char.replace(/[‘’‚‛]/, "'").replace(/[“”„‟]/, '"');
+			// A compatibility character as the one it stands for (integration round 2 gate: "Ｎｏ ＫＹＣ" reads "No KYC");
+			// only where NFKC differs from NFC, so a canonical form a list writes (Devanagari nukta letters) is kept.
+			const compatible = char.normalize("NFKC");
+			const shown = compatible === char.normalize("NFC") ? char : compatible;
+			const straight = shown.replace(/[‘’‚‛]/g, "'").replace(/[“”„‟]/g, '"');
 			for (let k = 0; k < straight.length; k += 1) {
 				out += straight[k];
-				map.push(index + k);
+				map.push(shown === char ? index + k : index);
 			}
 		}
 		index += char.length;

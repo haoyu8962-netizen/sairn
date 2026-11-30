@@ -10,6 +10,7 @@
 
 import { CONTRACT_CODE_PATTERN } from "./checker.mjs";
 import { PLAN_RULES } from "./english.mjs";
+import { asciiDigits } from "./numbers.mjs";
 
 // R4: a claim of trading at any hour, in English and in the forms the other locales would use (D's reviews of
 // 2026-11-29: "24 hours a day, seven days a week" and "round-the-clock" passed the first version, "Trade all day, every
@@ -52,6 +53,16 @@ export const LEVERAGE_PREFIX = /(?:×\s?\d+(?:[.,]\d+)?|(?<![\p{L}\p{N}_])x\s?\d
 export const LEVERAGE_TIMES = /\b\d+(?:[.,]\d+)?\s?(?:-\s?)?(?:times|fold)\b/i;
 export const LEVERAGE_OF = /\bleverage of \d/i;
 export const CROSS_MARGIN = /cross[\s-]?margin/i;
+
+/**
+ * The text R4 and R5 match: NFKC, so full-width and other compatibility digits and letters read as the ASCII ones a
+ * reader takes them for ("２４/７", "×２５", "ｘ25"), digits of every script as ASCII ("×٢٥"), and without the characters a browser draws as nothing
+ * (Default_Ignorable_Code_Point, \p{Cf}: "24&#8203;/7", "×&#8288;25"), as the content checker reads drafts
+ * (integration round 2 gate).
+ */
+export function ruleText(text) {
+	return asciiDigits(text.normalize("NFKC").replace(/[\p{Default_Ignorable_Code_Point}\p{Cf}]/gu, ""));
+}
 
 // Fee multipliers (×0.1 of growth mode, ×2 of a deployer scale) are allowed only where the element marked
 // data-fee-factor holds the multiplier and nothing else: a fee table cell, or the span around one scale's multiplier

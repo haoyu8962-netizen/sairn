@@ -3,7 +3,9 @@
 //
 //   prose      the text a reader sees: shown (visible.mjs) and not code; character references decoded by the parser,
 //              runs of white space read as one space, a line break between block elements (a sentence boundary);
-//              the start number an author gave an ordered list (`24. First item.` renders <ol start="24">). The
+//              the start number an author gave an ordered list (`24. First item.` renders <ol start="24">); a
+//              link's or an image's `title` (a tooltip) and an image's `alt` (shown in the image's place when it does
+//              not load, and read out), each on a line of its own after the block that holds it. The
 //              HTML is read after work package C's applyAnchors() (the checker calls it): a heading's `{#id}` the
 //              build moves into the id is gone, and any `{#…}` it leaves is text the reader sees
 //   all        every text node, shown or not, code included, with the same block boundaries: value tokens are read
@@ -133,6 +135,17 @@ export function readRendered(fragment, { body, bodyLine }) {
 	const sections = [{ anchor: "", heading: null, proseStart: 0, allStart: 0 }];
 	let lastLine = bodyLine;
 	let firstElement = null;
+	// The `title` and `alt` text of the elements of the current block, read after it (integration round 2 gate):
+	// `[risk](/risk/ "No KYC 500")` and `![No KYC 2025](/a.png)` show their words to the reader. They wait for the
+	// block's end, so the sentence they sit in is not split.
+	const attributeTexts = [];
+	const flushAttributes = () => {
+		for (const { text, line } of attributeTexts.splice(0)) {
+			prose.boundary(line);
+			prose.push(text, line);
+			prose.boundary(line);
+		}
+	};
 
 	const lineFor = (node) => {
 		const parts = node.data.split("\n");
@@ -190,6 +203,12 @@ export function readRendered(fragment, { body, bodyLine }) {
 			prose.push(`${element.getAttribute("start")}.`, lastLine);
 			prose.boundary(lastLine);
 		}
+		if (!hidden && !code) {
+			for (const name of tag === "img" ? ["alt", "title"] : ["title"]) {
+				const text = element.getAttribute(name)?.replace(/\s+/g, " ").trim();
+				if (text) attributeTexts.push({ text, line: lastLine });
+			}
+		}
 		const allFrom = all.text.length;
 		const headingLineBefore = lastLine;
 		if (tag === "a" || tag === "area") {
@@ -226,9 +245,11 @@ export function readRendered(fragment, { body, bodyLine }) {
 		if (block) {
 			if (!hidden) prose.boundary(lastLine);
 			all.boundary(lastLine);
+			flushAttributes();
 		}
 	};
 	for (const child of [...fragment.childNodes]) visit(child, { hidden: false, code: false, depth: 0, quote: false, list: false });
+	flushAttributes();
 
 	for (const [index, section] of sections.entries()) {
 		const following = sections[index + 1];

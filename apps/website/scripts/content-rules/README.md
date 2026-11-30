@@ -16,9 +16,9 @@
 
 **集成第 2 轮（2026-11-30，协调会话定；只补评审找到的漏口，不放宽）**：
 
-- **数字不看前一个字符**：引号、撇号、全角或别的标点后面的数字照报（`'500'`、`’999`、`’٣’`）。只有**已经认成合法取数标记的那一段**豁免，标记、快照里的合约代码和专名都在读者看到的原文上认，再做 NFKC；形似标记的文字（全角花括号 `｛｛0.045%｝｝`、夹零宽字符的 `{&#8203;{0.045%}&#8288;}`）里的数字照报。作者给有序列表写的起始数字（`24. First item.` 渲染成 `<ol start="24">`）也报。
+- **数字不看前一个字符**：引号、撇号、全角或别的标点后面的数字照报（`'500'`、`’999`、`’٣’`）。只有**已经认成合法取数标记的那一段**豁免，标记、快照里的合约代码和专名都在读者看到的原文上认，再做 NFKC；形似标记的文字（全角花括号 `｛｛0.045%｝｝`、夹零宽字符的 `{&#8203;{0.045%}&#8288;}`）里的数字照报。作者给有序列表写的起始数字（`24. First item.` 渲染成 `<ol start="24">`）也报。链接和图片的 `title`（鼠标悬停时显示）、图片的 `alt`（图片没加载时显示、读屏软件读出）也是读者看到的文字，数字和禁用写法照查（`[risk](/risk/ "No KYC 500")`、`![No KYC 2025](/a.png)`，集成第 2 轮把关）。
 - **标题锚点和构建同一个函数**：检查器先调工作包 C 的 `applyAnchors()`（`src/lib/learn/markdown.ts`，判断哪个 `{#…}` 挪进 id 的是 `structure.ts` 的 `headingAnchor()`，构建也调它）再读 DOM，构建没挪走的后缀（`### Scope {#5%}`、`### Scope **{#500}**`、`### A quote **{#No KYC}**`）就是读者看得见的文字，照查数字和禁用写法。H3 到 H6 的显式锚点和 H2 一样查格式、模板保留、`qa-` 前缀和唯一性（`### Extra {#UPPER}`、和 H2 重复的 `### Extra {#mark-price}` 都报），最终 HTML 的 id 也照构建查重（`checkFinalIds()`，含模板写的 id，从 `src/pages`、`src/components`、`src/layouts` 的 `.astro` 源文读）。
-- **看不见的字符**：禁用写法、功能词和数字都先去掉 Unicode 的 `Default_Ignorable_Code_Point`（含 U+034F、变体选择符 U+FE0F）和 `\p{Cf}` 再查；不因为有这些字符拒稿（印地语、阿拉伯语要用 ZWJ、ZWNJ）。
+- **看不见的字符**：禁用写法、功能词和数字都先去掉 Unicode 的 `Default_Ignorable_Code_Point`（含 U+034F、变体选择符 U+FE0F）和 `\p{Cf}` 再查；不因为有这些字符拒稿（印地语、阿拉伯语要用 ZWJ、ZWNJ）。禁用写法另把兼容字符按 NFKC 读（全角 `Ｎｏ ＫＹＣ` 报 R12），只换 NFKC 和 NFC 不同的字符，规范形式（天城文带点字母）不动（集成第 2 轮把关）。
 - **链接地址里不许有取数标记**：`href`、`src` 里原样的或百分号编码后的 `{{value:…}}` 都报 `values`（`<https://example.test/?q={{value:brand.name}}>` 这类自动链接也算），用的是 C 的 `addressTokenProblems()`；只有编码的花括号、没有标记的（`/blog/?q=%7B%7B`）不报。
 - **问答**按浏览器规则解码字符引用后检查（页面也这样显示，C 的 `splitTokens()`）；原生 HTML 的判定是 C 的 `rawHtmlIn()`：CommonMark 的定义，要有完整的标签（`x <y and y stays positive.` 不算），问答里标签名和属性名的第一个字可以是任何文字的字母（`<x-café>` 算）。取数标记用字符引用或转义写的，照构建的 schema 报 `values`。
 - **问答的可见文字和派生 id**（合并第 2 轮时补）：构建由工作包 D 的 `src/lib/markets/qa.ts` 拒绝的两条，检查器调同一组函数报 `structure`：没有看得见文字的问题或回答（`hasVisibleText()`，`\u200B`、`&#8203;`、`&nbsp;` 都算没有），以及模板由锚点派生的 id 在一页上重复（`qaItemIds()`、`QA_BLOCK_IDS`；`qa-x` 和 `qa-x-title` 同在一个文件）。`qa.ts` 也计入 `rulesVersion`。
@@ -90,7 +90,7 @@ node apps/website/scripts/check-content.mjs --type <learn|glossary|market-qa|ui>
 
 **集成分支（2026-11-29）补的三处**：
 
-- `market-pages.mjs`：市场页产物上的 R4（全天候交易的说法，块里要有休市定价说明）和 R5（任何写法的杠杆倍数、`times`/`fold`、`leverage of N`、cross margin，费率倍数只在 `data-fee-factor` 整格时放行）的写法，原来写在工作包 D 的 `tests/markets-html-rules.mjs`，挪到这里只留一份；D 的检查读它，另加 `english.mjs` 的 R5 和页面语言清单里的 R5 条目。合约代码先抹掉再查（`NIFTY 50 xyz:NIFTY` 不算倍数）。
+- `market-pages.mjs`：市场页产物上的 R4（全天候交易的说法，块里要有休市定价说明）和 R5（任何写法的杠杆倍数、`times`/`fold`、`leverage of N`、cross margin，费率倍数只在 `data-fee-factor` 整格时放行）的写法，原来写在工作包 D 的 `tests/markets-html-rules.mjs`，挪到这里只留一份；D 的检查读它，另加 `english.mjs` 的 R5 和页面语言清单里的 R5 条目。合约代码先抹掉再查（`NIFTY 50 xyz:NIFTY` 不算倍数）。R4、R5 匹配前做 NFKC、各文字数字换成 ASCII、去掉看不见的字符（`ruleText()`）：`２４/７`、`٢٤/٧`、`24&#8203;/7`、`×２５`、`×٢٥`、`×&#8203;25` 都报（集成第 2 轮把关）。
 - 九份清单的 `*-r5-02`：`50x` 一支的后面不能紧跟拉丁字母（`NIFTY 50 XYZ` 原来被读成 `50 X`），其余不变。注意 `english.mjs` 的已撤回主张 `\b50\s*[×x]` 对稿件仍会拦 `NIFTY 50 XYZ`，英文规则冻结，没改。
 - 有效期表的读法和工作包 C 的集合 schema 一致：`numbers` 用同一个规范数字写法（`src/lib/values/fingerprint.ts` 的 `CANONICAL_NUMBER_PATTERN`，`-0` 不行）且不重复，`criticalChangedInRevision` 可以是 0，不能大于 `revision`。「看得见」的判断由工作包 C 的 `src/lib/learn/html.ts` 直接调用 `visible.mjs`，构建、检查器、产物测试一个定义。
 

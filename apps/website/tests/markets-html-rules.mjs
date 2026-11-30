@@ -27,7 +27,7 @@ import snapshotJson from "../src/data/market-structure.json" with { type: "json"
 import { getLocale } from "../src/i18n/locales.ts";
 import { BLOCK_ELEMENTS } from "../scripts/content-rules/document.mjs";
 import { loadLocaleLists } from "../scripts/content-rules/locale-lists.mjs";
-import { AROUND_THE_CLOCK, leverageText, marketLeveragePatterns, withoutContractCodes } from "../scripts/content-rules/market-pages.mjs";
+import { AROUND_THE_CLOCK, leverageText, marketLeveragePatterns, ruleText, withoutContractCodes } from "../scripts/content-rules/market-pages.mjs";
 import { byName, closest, findAll, hasAttr, normalizedText, walk } from "./built/html.mjs";
 
 const COMMON_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "../src/i18n/ui/common");
@@ -435,7 +435,7 @@ export function closedPricingProblems(document, { locale }) {
 	return blocks
 		.filter((block) => {
 			const text = ownText(block);
-			return AROUND_THE_CLOCK.test(text) && !text.includes(closedPricing);
+			return AROUND_THE_CLOCK.test(ruleText(text)) && !text.includes(closedPricing);
 		})
 		.map((block) => `R4: the block ${block.attrs.id ?? block.name} claims 24/7 trading without the closed-market pricing note`);
 }
@@ -451,7 +451,7 @@ export function leverageProblems(document, { locale = "en", markets = COMMITTED_
 	const body = main(document);
 	if (!body) return [];
 	// Only codes of the snapshot, or with a known deployer's prefix, are names (market-pages.mjs withoutContractCodes).
-	const text = withoutContractCodes(leverageText(body), knownContractCodes(markets)).replace(/\s+/g, " ");
+	const text = ruleText(withoutContractCodes(leverageText(body), knownContractCodes(markets))).replace(/\s+/g, " ");
 	const problems = [];
 	for (const pattern of marketLeveragePatterns(locale, LOCALE_LISTS)) {
 		const match = new RegExp(pattern.source, pattern.flags.replace("g", "")).exec(text);
