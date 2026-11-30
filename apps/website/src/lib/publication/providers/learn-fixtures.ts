@@ -18,6 +18,7 @@ export const provider: PageProvider = {
 		return report.pages;
 	},
 	onResolved: async (publication, context) => {
+		(await contentReport("fixture", context.now)).settleFingerprints(publication, "learn-fixtures");
 		const keys = new Set(Object.keys(LEARN_FIXTURE_LEDGER));
 		for (const warning of staleWarnings(publication, keys, context.now)) console.warn(`[learn fixtures] ${warning}`);
 	},

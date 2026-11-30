@@ -3,7 +3,9 @@
 //
 //   prose      the text a reader sees: shown (visible.mjs) and not code; character references decoded by the parser,
 //              runs of white space read as one space, a line break between block elements (a sentence boundary);
-//              the `{#id}` at the end of a heading removed, as work package C moves it into the heading's id
+//              the start number an author gave an ordered list (`24. First item.` renders <ol start="24">). The
+//              HTML is read after work package C's applyAnchors() (the checker calls it): a heading's `{#id}` the
+//              build moves into the id is gone, and any `{#…}` it leaves is text the reader sees
 //   all        every text node, shown or not, code included, with the same block boundaries: value tokens are read
 //              here, because work package C replaces them wherever they are in the rendered HTML
 //   headings   h1–h6 with their explicit anchor and whether they sit in a quote or a list (the structure verdicts are
@@ -25,9 +27,6 @@ export const BLOCK_ELEMENTS = new Set([
 	"li", "main", "nav", "ol", "p", "pre", "section", "summary", "table", "tbody", "td", "tfoot", "th", "thead", "tr",
 	"ul", "menu",
 ]);
-
-/** An explicit anchor at the end of a heading's text, as work package C writes and moves it: `Title {#anchor-id}`. */
-export const EXPLICIT_ANCHOR = /\s*\{#([^{}]*)\}\s*$/;
 
 const SKELETON_CHAR = /[\p{L}\p{N}]/u;
 
@@ -185,7 +184,12 @@ export function readRendered(fragment, { body, bodyLine }) {
 			if (!hidden) prose.boundary(lastLine);
 			all.boundary(lastLine);
 		}
-		const proseFrom = prose.text.length;
+		// The list's first number, when the author wrote one other than 1: the reader sees it (integration round 2, F
+		// minor 1). Its own line of the prose, so the number rules read it in its section.
+		if (tag === "ol" && element.hasAttribute("start") && !hidden && !code) {
+			prose.push(`${element.getAttribute("start")}.`, lastLine);
+			prose.boundary(lastLine);
+		}
 		const allFrom = all.text.length;
 		const headingLineBefore = lastLine;
 		if (tag === "a" || tag === "area") {
@@ -200,19 +204,12 @@ export function readRendered(fragment, { body, bodyLine }) {
 			visit(child, closed ? { ...next, hidden: true } : next);
 		}
 		if (heading) {
-			const text = element.textContent;
-			const explicit = EXPLICIT_ANCHOR.exec(text);
-			const shownText = (explicit ? text.slice(0, explicit.index) : text).replace(/\s+/g, " ").trim();
-			// The `{#id}` is not shown: work package C moves it into the id.
-			if (explicit) {
-				const proseMatch = EXPLICIT_ANCHOR.exec(prose.text.slice(proseFrom));
-				if (proseMatch) prose.truncate(proseFrom + proseMatch.index);
-			}
 			const line = all.lines[allFrom] ?? headingLineBefore;
+			// The anchors are work package C's reading (structure.ts); the checker gives each section its anchor.
 			const record = {
 				depth: heading.depth,
-				text: shownText,
-				anchor: explicit ? explicit[1] : null,
+				text: element.textContent.replace(/\s+/g, " ").trim(),
+				anchor: null,
 				line,
 				inQuote: state.quote,
 				inList: state.list,

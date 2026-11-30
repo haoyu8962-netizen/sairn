@@ -29,6 +29,12 @@ export const WRITING_THRESHOLDS = {
 	minLettersToMeasure: 40,
 	/** Spanish, French, German: a sentence of at least this many words must hold a function word of its language. */
 	minWordsForNativeCheck: 6,
+	/**
+	 * Spanish, French, German: a risk sentence or restricted-location notice of the common dictionary (and the notice
+	 * a built page shows) holds at least this many different function words of its language that English does not
+	 * write: `Trading on margin magnifies losses.` holds none (integration round 2, F important 4).
+	 */
+	minNativeWordsInShortSentence: 2,
 };
 
 // Function words that are English and not also ordinary words of Spanish, French or German ("on", "or", "as", "an",
@@ -64,16 +70,20 @@ export const NATIVE_FUNCTION_WORDS = {
 		"el", "la", "los", "las", "lo", "un", "una", "unos", "unas", "de", "del", "al", "y", "e", "o", "u", "que", "en", "es",
 		"son", "por", "para", "con", "sin", "se", "su", "sus", "no", "ni", "como", "más", "pero", "si", "este", "esta",
 		"estos", "estas", "ese", "esa", "hay", "ser", "está", "están", "puede", "pueden", "tu", "tus", "te", "le", "les",
+		// Prepositions, added with the two-word rule for short sentences (integration round 2, F important 4).
+		"sobre", "entre", "desde", "hasta", "hacia", "según", "durante", "ante", "bajo", "tras",
 	],
 	fr: [
 		"le", "la", "les", "l", "un", "une", "des", "de", "du", "d", "et", "ou", "que", "qu", "qui", "en", "est", "sont",
 		"pour", "par", "avec", "sans", "se", "s", "sa", "son", "ses", "ne", "n", "pas", "ni", "au", "aux", "ce", "cet",
 		"cette", "ces", "il", "elle", "ils", "vous", "votre", "vos", "nous", "on", "dans", "sur", "peut", "peuvent", "plus", "si",
+		"entre", "chez", "vers", "depuis", "pendant", "selon", "sous",
 	],
 	de: [
 		"der", "die", "das", "den", "dem", "des", "ein", "eine", "einen", "einem", "einer", "eines", "und", "oder", "ist",
 		"sind", "zu", "zum", "zur", "im", "in", "mit", "von", "vom", "für", "auf", "aus", "bei", "nicht", "kein", "keine",
 		"sich", "sie", "es", "er", "wir", "ihr", "ihre", "ihren", "kann", "können", "als", "auch", "wie", "an", "am", "nach", "wird", "werden",
+		"über", "unter", "zwischen", "durch", "gegen", "ohne", "um", "bis", "seit", "während",
 	],
 };
 const NATIVE_WORDS = Object.fromEntries(Object.entries(NATIVE_FUNCTION_WORDS).map(([locale, words]) => [locale, new Set(words)]));
@@ -173,6 +183,19 @@ export function scriptProblems(locale, text, thresholds = WRITING_THRESHOLDS) {
 			throw new Error(`no script rule for locale "${locale}"`);
 	}
 	return problems;
+}
+
+/**
+ * The different function words of `locale` (Spanish, French or German) in `text` that are not English closed-class
+ * words too: the evidence that a short sentence is written in the language ("los", "tu"; not "no", "on", "in").
+ * Empty for any other locale.
+ */
+export function nativeOnlyWords(locale, text, nativeWords = NATIVE_FUNCTION_WORDS, englishClosedClass = ENGLISH_CLOSED_CLASS) {
+	const listed = nativeWords[locale];
+	if (!listed) return [];
+	const closed = new Set(englishClosedClass);
+	const native = new Set(listed.filter((word) => !closed.has(word)));
+	return [...new Set((text.toLowerCase().match(/\p{L}+/gu) ?? []).filter((word) => native.has(word)))];
 }
 
 /**

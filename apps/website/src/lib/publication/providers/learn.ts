@@ -18,6 +18,8 @@ export const provider: PageProvider = {
 	derived: async () => catalogDeclarations(await contentKeys()),
 	onResolved: async (publication, context) => {
 		const report = await contentReport("real", context.now);
+		// The fingerprints of the resolved pages count only the related titles the pages show (C important 1, round 2).
+		report.settleFingerprints(publication, "learn");
 		const keys = new Set(report.pages.map((page) => page.key));
 		for (const warning of staleWarnings(publication, keys, context.now)) console.warn(`[learn] ${warning}`);
 	},

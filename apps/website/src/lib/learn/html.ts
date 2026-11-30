@@ -15,91 +15,100 @@
 // (soft hyphen, zero-width characters, bidi marks) and controls. Style sheets are not read.
 
 import { isClosedDetails, ownHiding } from "../../../scripts/content-rules/visible.mjs";
+import ENTITIES from "./html-entities.json" with { type: "json" };
 
 /**
- * Named character references decoded by decodeHtml(): the markup ones, the braces, and every name for a space or an
- * unseen character (so that visible text sees through them). Any other name is left as written: it is visible either
- * way (the browser shows the character, or the reference as typed), and no other name stands for an ASCII letter,
- * digit or hyphen, the characters of the template's ids and of explicit anchors.
+ * The HTML standard's named character references (all 2,231 of them; html-entities.json, generated from the decode
+ * tree of the `entities` package the HTML parsers use and checked against jsdom's parser): `names` maps each name to
+ * its characters, `legacy` lists the names a browser also reads without the `;` (integration round 2, C important 4:
+ * a market Q&A shows `A &copy; B` as "A © B").
  */
-const NAMED_REFERENCES: Record<string, string> = {
-	amp: "&",
-	AMP: "&",
-	lt: "<",
-	LT: "<",
-	gt: ">",
-	GT: ">",
-	quot: '"',
-	QUOT: '"',
-	apos: "'",
-	lbrace: "{",
-	lcub: "{",
-	rbrace: "}",
-	rcub: "}",
-	nbsp: " ",
-	NonBreakingSpace: " ",
-	shy: "­",
-	Tab: "\t",
-	NewLine: "\n",
-	ensp: " ",
-	emsp: " ",
-	emsp13: " ",
-	emsp14: " ",
-	numsp: " ",
-	puncsp: " ",
-	thinsp: " ",
-	ThinSpace: " ",
-	hairsp: " ",
-	VeryThinSpace: " ",
-	ZeroWidthSpace: "​",
-	NegativeVeryThinSpace: "​",
-	NegativeThinSpace: "​",
-	NegativeMediumSpace: "​",
-	NegativeThickSpace: "​",
-	zwnj: "‌",
-	zwj: "‍",
-	lrm: "‎",
-	rlm: "‏",
-	MediumSpace: " ",
-	ThickSpace: "  ",
-	NoBreak: "⁠",
-	af: "⁡",
-	ApplyFunction: "⁡",
-	it: "⁢",
-	InvisibleTimes: "⁢",
-	ic: "⁣",
-	InvisibleComma: "⁣",
+const NAMES: Record<string, string> = ENTITIES.names;
+const LEGACY = new Set<string>(ENTITIES.legacy);
+const LONGEST_NAME = Math.max(...Object.keys(NAMES).map((name) => name.length));
+/** The numeric references a browser reads as Windows-1252 (HTML standard, "numeric character reference end state"). */
+const WINDOWS_1252: Record<number, number> = {
+	0x80: 0x20ac, 0x82: 0x201a, 0x83: 0x0192, 0x84: 0x201e, 0x85: 0x2026, 0x86: 0x2020, 0x87: 0x2021, 0x88: 0x02c6,
+	0x89: 0x2030, 0x8a: 0x0160, 0x8b: 0x2039, 0x8c: 0x0152, 0x8e: 0x017d, 0x91: 0x2018, 0x92: 0x2019, 0x93: 0x201c,
+	0x94: 0x201d, 0x95: 0x2022, 0x96: 0x2013, 0x97: 0x2014, 0x98: 0x02dc, 0x99: 0x2122, 0x9a: 0x0161, 0x9b: 0x203a,
+	0x9c: 0x0153, 0x9e: 0x017e, 0x9f: 0x0178,
 };
-/** Names a browser also reads without the `;` (the legacy ones among NAMED_REFERENCES). */
-const LEGACY_NAMES = new Set(["amp", "AMP", "lt", "LT", "gt", "GT", "quot", "QUOT", "nbsp", "shy"]);
-const REFERENCE = /&(?:#([0-9]+);?|#[xX]([0-9a-fA-F]+);?|([A-Za-z][A-Za-z0-9]*)(;?))/g;
+const REFERENCE = /&(?:#[xX]([0-9a-fA-F]+);?|#([0-9]+);?|([A-Za-z0-9]+)(;?))/g;
 
-function codePoint(value: number): string {
-	if (value === 0 || value > 0x10ffff || (value >= 0xd800 && value <= 0xdfff)) return "�";
-	return String.fromCodePoint(value);
-}
-
-/** `text` (HTML text or an attribute value) with its character references decoded, as a browser reads it. */
-export function decodeHtml(text: string): string {
-	if (!text.includes("&")) return text;
-	return text.replace(REFERENCE, (whole, decimal?: string, hex?: string, name?: string, semicolon?: string) => {
-		if (decimal !== undefined) return codePoint(Number.parseInt(decimal, 10));
-		if (hex !== undefined) return codePoint(Number.parseInt(hex, 16));
-		const value = NAMED_REFERENCES[name as string];
-		if (value === undefined || (semicolon === "" && !LEGACY_NAMES.has(name as string))) return whole;
-		return value;
-	});
+function codePoint(digits: string, radix: number): string {
+	const value = digits.replace(/^0+/, "").length > 8 ? Number.POSITIVE_INFINITY : Number.parseInt(digits, radix);
+	if (value === 0 || value > 0x10ffff || (value >= 0xd800 && value <= 0xdfff)) return "\uFFFD";
+	return String.fromCodePoint(WINDOWS_1252[value] ?? value);
 }
 
 /**
- * An HTML tag or comment written in plain text, a market Q&A question or answer (content-format §5.2): `<b>`, `</b>`,
- * `<br/>`, `<img src=x>`, `<!--`, and the other raw HTML forms of CommonMark that drafts also refuse: a declaration
- * (`<!DOCTYPE html>`), a CDATA section (`<![CDATA[`) and a processing instruction (`<?php`) (integration round 1,
- * gate). `a < b` and `<3` are not one. Q&A text is printed as text, so a tag would show as typed: C's schema (the
- * build) and F's checker both refuse it with this one pattern (integration round 1, decision 1, which made articles
- * and terms Markdown only; merged into the integration branch 2026-11-29).
+ * `text` (HTML text, or an attribute value with `attribute`) with its character references decoded as a browser's
+ * parser decodes them: numeric references (Windows-1252 for 0x80–0x9F, U+FFFD for 0, surrogates and values above
+ * U+10FFFF), and named ones by the standard's table: a name with its `;`, or else the longest legacy name the run of
+ * letters and digits starts with, without the `;` (in an attribute value not when a letter, a digit or `=` follows).
  */
-export const RAW_HTML_IN_TEXT = /<(?:[A-Za-z][A-Za-z0-9-]*(?=[\s/>])[^<>]*>?|\/[A-Za-z][A-Za-z0-9-]*\s*>|!--|![A-Za-z]|!\[CDATA\[|\?)/;
+export function decodeHtml(text: string, { attribute = false }: { attribute?: boolean } = {}): string {
+	if (!text.includes("&")) return text;
+	return text.replace(
+		REFERENCE,
+		(whole, hex: string | undefined, decimal: string | undefined, run: string | undefined, semicolon: string | undefined, offset: number) => {
+			if (hex !== undefined) return codePoint(hex, 16);
+			if (decimal !== undefined) return codePoint(decimal, 10);
+			const name = run as string;
+			if (semicolon === ";" && Object.hasOwn(NAMES, name)) return NAMES[name] as string;
+			for (let length = Math.min(name.length, LONGEST_NAME); length > 0; length--) {
+				const prefix = name.slice(0, length);
+				if (!LEGACY.has(prefix)) continue;
+				const next = length < name.length ? name[length] : semicolon === ";" ? ";" : text[offset + whole.length];
+				if (attribute && next !== undefined && /[A-Za-z0-9=]/.test(next)) return whole;
+				return `${NAMES[prefix]}${name.slice(length)}${semicolon}`;
+			}
+			return whole;
+		},
+	);
+}
+
+// Raw HTML as CommonMark defines it (spec 0.31.2, "Raw HTML"): an open tag, a closing tag, a comment, a processing
+// instruction, a declaration or a CDATA section, each complete. `x <y and y stays positive.` holds none (the `<y`
+// tag is never closed), and neither do `a < b` and `<3`.
+const WS = "[ \\t\\n\\r\\f\\v]";
+const ASCII_NAME = "[A-Za-z][A-Za-z0-9-]*";
+const ASCII_ATTRIBUTE = "[A-Za-z_:][A-Za-z0-9_.:-]*";
+/** As a browser's tokenizer reads a name: a letter of any script, then anything up to white space, `/` or `>`. */
+const ANY_NAME = "\\p{L}[^ \\t\\n\\r\\f/>\\u0000]*";
+const ANY_ATTRIBUTE = "[^ \\t\\n\\r\\f\"'>/=\\u0000][^ \\t\\n\\r\\f\"'>/=\\u0000]*";
+const VALUE = `(?:[^ \\t\\n\\r\\f\\v"'=<>\`]+|'[^']*'|"[^"]*")`;
+const rawHtml = (name: string, attribute: string) =>
+	new RegExp(
+		[
+			`<${name}(?:${WS}+${attribute}(?:${WS}*=${WS}*${VALUE})?)*${WS}*/?>`,
+			`</${name}${WS}*>`,
+			"<!--(?:>|->|[\\s\\S]*?-->)",
+			"<\\?[\\s\\S]*?\\?>",
+			"<![A-Za-z][^>]*>",
+			"<!\\[CDATA\\[[\\s\\S]*?\\]\\]>",
+		].join("|"),
+		"u",
+	);
+
+/**
+ * Raw HTML in plain text, by CommonMark's definition (the one the Markdown renderer applies to articles and terms):
+ * `<b>`, `</b>`, `<br/>`, `<img src=x>`, `<!-- note -->`, `<!DOCTYPE html>`, `<![CDATA[ x ]]>`, `<?php x ?>`.
+ */
+export const RAW_HTML_IN_TEXT = rawHtml(ASCII_NAME, ASCII_ATTRIBUTE);
+/**
+ * The same with tag and attribute names as a browser reads them, a letter of any script first: a market Q&A also
+ * refuses `<x-café>Note</x-café>` (integration round 2, C important 4; D minor 1).
+ */
+export const RAW_HTML_IN_QA = rawHtml(ANY_NAME, ANY_ATTRIBUTE);
+
+/**
+ * The first raw HTML in `text`, or null: CommonMark's definition (RAW_HTML_IN_TEXT), or with `anyLetter` the one of a
+ * market Q&A (RAW_HTML_IN_QA). One function for C's schema and F's checker (integration round 2, C important 4).
+ */
+export function rawHtmlIn(text: string, { anyLetter = false }: { anyLetter?: boolean } = {}): string | null {
+	return (anyLetter ? RAW_HTML_IN_QA : RAW_HTML_IN_TEXT).exec(text)?.[0] ?? null;
+}
 
 /** Spaces of every kind, format and default-ignorable characters (soft hyphen, zero-width, bidi marks), controls. */
 export const UNSEEN = /[\p{White_Space}\p{Default_Ignorable_Code_Point}\p{Cf}\p{Cc}⠀]/gu;
@@ -157,7 +166,7 @@ function readTag(html: string, at: number): { part: HtmlPart; end: number } | nu
 				}
 			}
 		}
-		attributes.push({ name: attribute.toLowerCase(), value: decodeHtml(value) });
+		attributes.push({ name: attribute.toLowerCase(), value: decodeHtml(value, { attribute: true }) });
 	}
 	const raw = html.slice(at, index + 1);
 	return { part: { kind: "tag", raw, name: name.toLowerCase(), closing, attributes: closing ? [] : attributes }, end: index + 1 };

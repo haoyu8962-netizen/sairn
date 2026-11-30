@@ -73,6 +73,13 @@ export interface ContentReport {
 	pages: ProvidedPage[];
 	documents: ContentDocument[];
 	warnings: string[];
+	/**
+	 * Called by the provider in its onResolved hook (work package B's registry): sets the fingerprint of each of its
+	 * resolved pages (`provider` is its id) to the valuesHash of what the page finally shows, the titles of only those
+	 * related pages that are generated in its language (integration round 2, C important 1). Before resolution the
+	 * report cannot know which related pages will be generated, so `pages` counts every related title.
+	 */
+	settleFingerprints(publication: Publication, provider: string): void;
 }
 
 export const FIXTURE_PREFIX = "fixture-";
@@ -332,17 +339,30 @@ export function buildContentReport(input: ContentInput): ContentReport {
 		pages,
 		documents: documents.filter((document) => document.fixture === (input.scope === "fixture")),
 		warnings,
+		settleFingerprints(publication, provider) {
+			for (const page of publication.pages) {
+				if (page.provider !== provider || page.fingerprint === null) continue;
+				const document = byKey.get(page.key)?.get(page.locale);
+				if (document === undefined) continue;
+				const shown = shownTokens(document, byKey, (key) => publication.isGenerated(key, page.locale));
+				page.fingerprint = valuesHash(shown.filter(hasValue), input.values);
+			}
+		},
 	};
 }
 
 /**
  * The tokens whose values the page shows: its own (title, description, key points, aliases, body) and those of the
- * titles its related block prints, one link per related article or term of this language (view.ts prints their
- * formatted titles). A related page that is not generated in the end is not shown; counting its title anyway only
- * moves the updated date when nothing changed, never the other way (integration round 1, C important 6).
+ * titles its related block prints, one link per related article or term of this language that is generated (view.ts
+ * prints their formatted titles; `generated` tells which are, once the registry has resolved the pages, see
+ * settleFingerprints(); without it every related page counts).
  */
-function shownTokens(document: ContentDocument, byKey: ReadonlyMap<string, ReadonlyMap<string, ContentDocument>>): string[] {
-	const related = document.data.related.flatMap((key) => {
+function shownTokens(
+	document: ContentDocument,
+	byKey: ReadonlyMap<string, ReadonlyMap<string, ContentDocument>>,
+	generated: (key: string) => boolean = () => true,
+): string[] {
+	const related = document.data.related.filter(generated).flatMap((key) => {
 		const other = byKey.get(key)?.get(document.locale);
 		return other === undefined ? [] : tokensIn(other.data.title).tokens;
 	});
