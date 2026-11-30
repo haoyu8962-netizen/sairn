@@ -366,6 +366,55 @@ G-06 和 `status-motion-surface-contract` 这次都没有偶发失败。
 - 契约第 5 节「问答不写 HTML」的写法清单加上声明、CDATA、处理指令。
 - 次要，没改：图片的 `alt`、链接的 `title` 里的数字不报（读屏会读）；`withoutContractCodes` 把「已知部署方前缀:不存在的代码」整段遮掉，`up to xyz:25X` 不报 R5；正式文章标题或正文里有 fixture 这个英文词时，F 的夹具检查仍会报。
 
+## 集成第 2 轮返工：D 和 B 部分（2026-11-30）
+
+由工作流脚本派给的返工代理执行（DB 部分），工作树 `site-int-db`，分支 `feat/site-wave2-int-db`，从集成分支的 `d2a2a6a2` 开出；F、C 的部分由另一个代理在 `site-int-fc` 同时做，之后由合并代理合回。评审原文是协调会话存的 `int2-d.md`、`int2-b.md`。临时文件、`d2a2a6a2` 的 `git archive` 副本只放在本会话的 `scratchpad/int-r2-db/` 下。
+
+### 逐条结论和处理
+
+| 评审 | 结论 | 处理 |
+|---|---|---|
+| D 重要 1（带数字的登记市场名）、D 重要 2（引号里的数字） | 按代码成立（`numbers.mjs` 的专名表只有 HIP-1/2/3，数字起点的后视排除了 `'` `’`） | 按分工归另一个代理，这边没改 |
+| D 重要 3 问答锚点和空问答 | 成立 | `src/lib/markets/qa.ts`：`qaItemIds()`、`QA_BLOCK_IDS` 是模板写的全部问答 id，`MarketQa.astro` 改用它；一页上的 id（含 `-title`）撞了、`q` 或 `a` 去掉 C 的 `UNSEEN` 后没有可见文字（取数标记算可见），都让构建失败，所以进不了 `answers` |
+| D 重要 4 R4 | 成立 | `tests/markets-html-rules.mjs` 的 `ownText()` 在 F 的 `BLOCK_ELEMENTS`（`scripts/content-rules/document.mjs`）前后都插入边界 |
+| D 重要 5 R5 | 成立 | `scripts/content-rules/market-pages.mjs`：`×` 加数字不论前后是什么都报；字母 `x` 只在词中和数中（`max25`、`0x25`、`25xl`）不算，前面是任何标点都报 |
+| D 次要 1 `<x-café>` | 成立 | `marketQaProblems()` 在 C 的 `RAW_HTML_IN_TEXT` 之外再拒 `<` 或 `</` 后紧跟任何文字的字母（`\p{L}`）；C 的共用模式由另一个代理改，两边口径相同，合并后这里的补充可以去掉 |
+| D 次要 2 R10 日期 | 成立 | `NUMBER_IN_STRING` 不再因为挨着连字符就放过数字：字母加连字符后的数字（`py-2`）和挨着字母的数字仍算类名；`2028-10-02` 报 |
+| B 重要 1 按字样认夹具 | 成立 | 删掉 `fixtureLeaks()`（F 的 `page-rules.mjs`）里的 fixture 字样、`learn-no-fixtures` 的 `fixture-c-` 和标题清单、`markets.test.mjs` 的夹具文字清单；`markets.test.mjs` 改按 D 的夹具提供者的页面路径查全部文件；bidi 页自己的标记照旧 |
+| B 重要 2 博客文章页 | 成立 | `astro:build:done` 的 `assets` 里 `/404`、`/blog`、`/blog/[...slug]` 三个路由的产物写进 `published.json` 的新字段 `staticPages`（带 `sha256`）；`checkRegisteredHtml()` 默认读它，`checkStaticPages()` 核对每项在不收录的现有页面上或其下、是 noindex、指纹一致；删掉 `blogPostFiles()` 和 `UNLISTED_STATIC_FILES` |
+| B 重要 3 全提供者清单接到文件和对象 | 成立 | `integration-site.test.mjs` 用合并夹具构建的 `fixture-pages.json` 对普通构建跑整套 `checkNoFixtures()`；后半句「已登记博客页上的夹具正文覆盖」由 `staticPages` 的 `sha256` 查出（只改 `objects.json` 时） |
+| B 重要 4 两代清单 | 成立 | `finishBuild()` 先查三个目标、先判普通构建的夹具页、先算完三份；`replaceReleaseFiles()` 写临时文件，改名前再查，依次改名，`objects.json` 最后 |
+| B 次要 1 按钮豁免 | 成立 | `button-rules.mjs`：只认行的最后一格、槽位等于 `directory_<coinSlot(行的市场)>`，空后缀、别的市场、没有市场代码的行都拒 |
+| B 次要 2 出计划 | 成立 | 打印自己的目录，收到 `SIGINT`/`SIGTERM`/`SIGHUP` 时删掉再退出（128 加信号编号）；`.release` 落在 `dist/` 里（`liesInside()`，按设备号和 inode）时退出 1 |
+| B 次要 3 站点地图 | 成立（和契约不一致） | 按协调会话的决定保留 `/sitemap-0.xml`，契约第 8 节由协调会话改 |
+| B 次要 4 部署方静态表 | 成立 | `catalog.ts` 的 `historicDeployerOf()` 和 `markets-html-rules.mjs` 的 `marketFacts()` 都用 `Object.hasOwn` |
+
+「行内第一格」一句：评审的输入是把 BTC 链接插进 ETH 行的第一格并预期被拒；模板本身把目录链接放在行的最后一格（`MarketGroup.astro`），照「只认第一格」做会拒掉真实的 ETH 链接，所以实现成「只认模板放链接的那一格，即最后一格」，评审的输入照样被拒。
+
+### 修正前的复现（`d2a2a6a2` 的副本）
+
+- 新测试 `tests/market-review-int2.test.mjs` 6 项全败（问答三条的构建都成功、R4 返回空、`leverage:×25.` 不报、`constructor:SYN1` 不报错）；`market-template-source.test.mjs` 新的一项失败（`{"2028-10-02"}` 不报）。
+- 新测试 `tests/i18n-review-int2.test.mjs` 8 项全败（注入夹具数组后 `published.json` 已换；`fixture-pages.json` 是目录或链接时清单已换；没有 `replaceReleaseFiles`、`staticPages`；ETH 行第一格的 BTC 链接通过；出计划没有这个行为；`.release` 链到 `dist/` 时出计划成功）。另手工在副本里起一次出计划，目录建好后发 `SIGTERM`，`.release/plan-build-*` 留着。
+- 新测试 `tests/integration-r2-release.test.mjs`（网站副本里首发 BTC、三篇标题或编号带 fixture 的正式文章、评审的两篇博客）在副本上失败 3 项：`locale-page-rules` 报四页 `carries the word fixture`，`learn-no-fixtures` 报 `fixture-c-`，`i18n-site` 报 `blog/nested-review/index.html` 未登记。
+- 普通 `dist/` 加 `/markets/fixturedex-stocka/probe.txt` 并重算 `objects.json`：原有的 `i18n-site`、`integration-site` 各项照样通过；新加的两项和 `markets.test.mjs` 新的一项报出这个文件（试完删掉，重新构建）。
+- `market-pages-build.test.mjs` 新加的三项（夹具内容副本的构建、页面 id 唯一、已构建股票页上的 R4/R5）没有在副本上跑（要两次整站构建）；它们用的检查函数在副本上的失败已由上面的 node 测试证明。
+
+### 检查结果（Node 24.15.0，修正后的代码）
+
+| 命令 | 结果 |
+|---|---|
+| `pnpm --filter @sairn/website build` | 退出 0，7 页，`published.json` 5 个可索引页面、`staticPages` 2 项（`/404`、`/blog`），`objects.json` 71 个文件 |
+| `pnpm --filter @sairn/website test:dist` | 160 项，160 过，0 失败，0 跳过（G-06 通过） |
+| `pnpm --filter @sairn/website test` | 554 项，554 过，0 失败，0 跳过（含 D、B 的夹具构建、两次网站副本首发构建） |
+| `pnpm test:brand` | 退出 0：`brand:check`、`og:check` 通过，终端 vitest 8 个文件 64 项（`status-motion-surface-contract` 通过），官网 554 项，`brand-cross-app` 7 项 |
+
+G-06 和 `status-motion-surface-contract` 这次都没有偶发失败。
+
+### 留给协调会话和合并代理
+
+- 契约第 7 节：`published.json` 多一个 `staticPages`（`[{ key, route, file, sha256 }]`）；出计划打印自己的目录、被信号中断时退出码 128 加信号编号、`.release` 落在 `dist/` 里时退出 1。第 5 节：问答模板由锚点派生的 id 一页内唯一、问答要有可见文字、`<` 后紧跟字母即标签。第 12 节：目录链接的豁免只在行的最后一格、槽位 `directory_<coinSlot(市场)>`。第 8 节的站点地图由协调会话改。
+- 合并时注意：`tests/built/page-rules.mjs` 和 `tests/built/locale-page-rules.test.mjs` 是 F 的文件，这边只删了 `fixtureLeaks()` 的字样部分；`qa.ts` 的 `LETTER_TAG` 和另一个代理改的 C 的共用模式口径相同，合并后可以只留共用的；C 的 `docs/content-format.md` 第 5.2 节没有改。
+
 ## 后续与替代关系
 
-第 1 轮返工合回并经把关修正后，集成分支的代码头是 `93f45e34`（这份记录另起一个提交）；下一步由协调会话整体送 Codex 评审。没有替代任何记录。
+第 1 轮返工合回并经把关修正后，集成分支的代码头是 `93f45e34`（这份记录另起一个提交）；下一步由协调会话整体送 Codex 评审。没有替代任何记录。第 2 轮返工的 D、B 部分在 `feat/site-wave2-int-db` 上，等合并代理和 F、C 部分一起合回集成分支。
