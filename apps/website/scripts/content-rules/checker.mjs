@@ -1066,7 +1066,11 @@ function numberContinues(digits, rest) {
 	// character before a per cent sign (`S&P 500&#160;&#x2060;%`) continue the number as the scan would read it
 	// (integration round 3 check, F blocking 1 and D important 1).
 	let view = "";
-	for (const char of rest.slice(0, 64)) view += FORMAT_CHAR.test(char) ? "" : TRUE_MINUS.test(char) ? "−" : asciiDigits(char.normalize("NFKC"));
+	// Up to 64 characters a browser draws, however many invisible ones are between them (round 3 re-check).
+	for (const char of rest) {
+		if (view.length >= 64) break;
+		view += FORMAT_CHAR.test(char) ? "" : TRUE_MINUS.test(char) ? "−" : asciiDigits(char.normalize("NFKC"));
+	}
 	if (/^\s*[%‰٪]/u.test(view)) return true;
 	const own = asciiDigits(digits.normalize("NFKC"));
 	NUMBER_START.lastIndex = 0;

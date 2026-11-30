@@ -195,12 +195,12 @@ test("3: canonical URLs point at the page itself; /blog/, 404, notices and the u
 	const textWithout = (node, skip) =>
 		node.type === "text" ? node.value : skip(node) ? "" : (node.children ?? []).map((child) => textWithout(child, skip)).join("");
 	const plainMain = findAll(PLAIN.page("/404.html").document, byName("main"))[0];
-	assert.equal(
-		textWithout(main, (element) => element.attrs?.["data-language-homes"] !== undefined).replace(/\s+/g, " ").trim(),
-		normalizedText(plainMain),
-		"the rest of the body is the 404 body of a build without language homes",
-	);
-	assert.equal(findAll(plainMain, hasAttr("data-language-homes")).length, 0, "no language home, no group");
+	// Both bodies without their group of language homes: the plain build has one too once a real home in another
+	// language is published (the first Spanish article; integration round 3 re-check).
+	const withoutHomes = (node) => textWithout(node, (element) => element.attrs?.["data-language-homes"] !== undefined).replace(/\s+/g, " ").trim();
+	assert.equal(withoutHomes(main), withoutHomes(plainMain), "the rest of the body is the 404 body of a build without language homes");
+	const plainHomes = PLAIN.published.pages.filter((entry) => entry.key === "home" && entry.locale !== "en").length;
+	assert.equal(findAll(plainMain, hasAttr("data-language-homes")).length, plainHomes > 0 ? 1 : 0, "a group exactly when a language home is published");
 });
 
 test("3, 5: every page has the localized restricted notice; the footer's legal links lead to English and say so", () => {

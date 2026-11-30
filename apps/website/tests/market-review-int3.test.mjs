@@ -194,6 +194,15 @@ test("round 3 check, D minor 3: a statement R1 or R2 requires does not count whe
 	// The not-reviewed statement hidden next to the deployer's name is R1.
 	const hiddenR1 = notice("xyz:MSTR", "xyz:CL", `XYZ deploys and runs this market. <p hidden>${EN.notReviewedTail}</p> ${EN.rowNotShares}`, newBlock);
 	assert.match(deployerProblems(hiddenR1, { locale: "en", markets, migrations: [stocks] }).join("\n"), /R1:/);
+	// The same attributes on an ancestor of the whole statement (round 3 re-check).
+	for (const wrap of [(text) => `<div hidden><p>${text}</p></div>`, (text) => `<div aria-hidden="true"><p>${text}</p></div>`, (text) => `<div class="sr-only"><p>${text}</p></div>`]) {
+		const html = notice("xyz:MSTR", "xyz:CL", `${shown} ${wrap(EN.rowNotShares)}`, newBlock);
+		assert.match(sharesProblems(html, { locale: "en", markets, migrations: [stocks] }).join("\n"), /R2: the migration notice's block of xyz:MSTR does not say/, wrap("…"));
+		// And on an ancestor of the old contract's whole block.
+		const block = parseHtml(`<main data-migration-notice data-market-coin="xyz:MSTR"><section data-notice-contract="xyz:CL">${newBlock}</section>${wrap(`</p><section data-notice-contract="xyz:MSTR">${shown} ${EN.rowNotShares}</section><p>`)}</main>`);
+		assert.match(sharesProblems(block, { locale: "en", markets, migrations: [stocks] }).join("\n"), /R2: the migration notice's block of xyz:MSTR does not say/, `block: ${wrap("…")}`);
+		assert.match(deployerProblems(block, { locale: "en", markets, migrations: [stocks] }).join("\n"), /R1:/, `block R1: ${wrap("…")}`);
+	}
 	// Shown, both pass.
 	assert.deepEqual(sharesProblems(notice("xyz:MSTR", "xyz:CL", `${shown} <p>${EN.rowNotShares}</p>`, newBlock), { locale: "en", markets, migrations: [stocks] }), []);
 });

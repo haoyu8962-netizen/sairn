@@ -212,6 +212,7 @@ export function nativeOnlyWords(locale, text, nativeWords = NATIVE_FUNCTION_WORD
  * does not. Null for any other locale.
  */
 export function englishLookingProblem(locale, text, nativeWords = NATIVE_FUNCTION_WORDS, englishClosedClass = ENGLISH_CLOSED_CLASS) {
+	text = text.normalize("NFC"); // a decomposed é (e + U+0301) is the letter é (round 3 re-check)
 	const listed = nativeWords[locale];
 	if (!listed || !NATIVE_LETTERS[locale]) return null;
 	const words = text.toLowerCase().match(/\p{L}+/gu) ?? [];
@@ -237,6 +238,7 @@ export function englishLookingProblem(locale, text, nativeWords = NATIVE_FUNCTIO
  * English function words at most 5% of all words.
  */
 export function residualEnglishProblem(locale, text, thresholds = WRITING_THRESHOLDS, functionWords = ENGLISH_FUNCTION_WORDS, nativeWords = NATIVE_FUNCTION_WORDS, englishClosedClass = ENGLISH_CLOSED_CLASS) {
+	text = text.normalize("NFC"); // as englishLookingProblem()
 	if (locale === "en") return null;
 	if (LATIN_LOCALES.has(locale)) {
 		const closed = englishClosedClass === ENGLISH_CLOSED_CLASS ? ENGLISH_CLOSED : new Set(englishClosedClass);

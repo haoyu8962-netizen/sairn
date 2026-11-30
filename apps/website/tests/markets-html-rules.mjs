@@ -445,6 +445,8 @@ function ownText(block) {
  * statement only inside <p hidden> passed).
  */
 function seenText(element) {
+	// A statement inside a hidden ancestor is not seen either (round 3 re-check, minor).
+	if (!isShownElement(element)) return "";
 	const parts = [];
 	const visit = (node) => {
 		if (node.type === "text") parts.push(node.value);

@@ -25,6 +25,7 @@ import { RISK_SENTENCE } from "../../src/config/copy.ts";
 import { getLocale, localeOfPath } from "../../src/i18n/locales.ts";
 import { formatValue } from "../../src/lib/values/format.ts";
 import { readValue } from "../../src/lib/values/registry.ts";
+import { readReleaseFiles } from "../../integrations/release-files.mjs";
 import { byName, closest, findAll, hasAttr, normalizedText, parseHtml, walk } from "./html.mjs";
 
 const WEBSITE_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "../..");
@@ -321,26 +322,38 @@ function inOrder(document) {
 }
 
 /** C's pages in a build: fixture-c- articles and terms, and the two directory pages (see the header). */
-const C_PAGE = /^(?:[a-z-]+\/)?(?:learn|glossary)\/(?:fixture-c-[a-z0-9-]+\/)?index\.html$/;
-const C_CONTENT = /\/?fixture-c-[a-z0-9-]+\/index\.html$/;
+const C_PAGE = /^(?:[a-z-]+\/)?(?:learn|glossary)\/(?:[a-z0-9-]+\/)?index\.html$/;
+/** The dist file of a page path (`/ja/learn/x/` → `ja/learn/x/index.html`). */
+const fileOfPath = (path) => `${path.replace(/^\//, "").replace(/\/?$/, "/")}index.html`.replace(/^\//, "");
 /**
- * A directory page is C's here only when its language has a fixture page of C under it: once a real article is
- * published in a language that has none (a first Spanish article), its `/es/learn/` is built in the fixture build
- * too, and it is not a fixture page (integration round 3 check, C important 2).
+ * C's fixture pages and their keys, by the fixture flag of their provider (`learn-fixtures` in the good build's
+ * fixture-pages.json), never by the `fixture-c-` in a path (shared contract §7; integration round 3 re-check).
  */
-function cPagesOf(htmlFiles) {
+const C_FIXTURES = () => readReleaseFiles(join(WORK, "good", "release")).fixtures.pages.filter((page) => page.provider === "learn-fixtures");
+const C_FIXTURE_FILES = () => new Set(C_FIXTURES().map((page) => fileOfPath(page.path)));
+/**
+ * C's pages of a build: its fixture pages, and a directory page only when its language has a fixture page of C under
+ * it. Once a real article is published in a language that has none (a first Spanish article), its `/es/learn/` is built
+ * in the fixture build too, and it is not one of C's fixture pages (integration round 3 check, C important 2).
+ */
+function cPagesOf(htmlFiles, fixtureFiles) {
 	const files = htmlFiles.filter((file) => C_PAGE.test(file));
-	const directories = new Set(files.filter((file) => C_CONTENT.test(file)).map((file) => file.replace(C_CONTENT, "/index.html").replace(/^\//, "")));
-	return files.filter((file) => C_CONTENT.test(file) || directories.has(file));
+	const directories = new Set(files.filter((file) => fixtureFiles.has(file)).map((file) => file.replace(/[^/]+\/index\.html$/, "index.html")));
+	return files.filter((file) => fixtureFiles.has(file) || directories.has(file));
 }
-const C_PAGES = (dist = DIST) => cPagesOf(listHtml(dist));
+const C_PAGES = (dist = DIST) => cPagesOf(listHtml(dist), C_FIXTURE_FILES());
 
 test("round 3 check, C important 2: a real language's directory page is not taken for one of C's fixture pages", () => {
 	const real = ["es/learn/index.html", "es/learn/perpetual-contracts/index.html", "learn/perpetual-contracts/index.html"];
 	const fixture = ["de/learn/fixture-c-guide/index.html", "de/learn/index.html", "glossary/fixture-c-term/index.html", "glossary/index.html", "learn/index.html"];
-	assert.deepEqual(cPagesOf([...real, ...fixture].sort()), ["de/learn/fixture-c-guide/index.html", "de/learn/index.html", "glossary/fixture-c-term/index.html", "glossary/index.html"]);
+	const flagged = new Set(["de/learn/fixture-c-guide/index.html", "glossary/fixture-c-term/index.html"]);
+	assert.deepEqual(cPagesOf([...real, ...fixture].sort(), flagged), ["de/learn/fixture-c-guide/index.html", "de/learn/index.html", "glossary/fixture-c-term/index.html", "glossary/index.html"]);
+	// A page named like a fixture but not flagged is not C's; the flag decides.
+	assert.deepEqual(cPagesOf(["learn/fixture-c-real/index.html", "learn/index.html"], new Set()), []);
+	assert.equal(fileOfPath("/ja/learn/fixture-c-guide/"), "ja/learn/fixture-c-guide/index.html");
+	assert.equal(fileOfPath("/glossary/fixture-c-term/"), "glossary/fixture-c-term/index.html");
 });
-const CONTENT_PAGES = () => C_PAGES().filter((file) => /\/fixture-c-[a-z0-9-]+\/index\.html$/.test(file));
+const CONTENT_PAGES = () => C_PAGES().filter((file) => C_FIXTURE_FILES().has(file));
 const COMMON = (file) => {
 	const path = join(WEBSITE_ROOT, "src/i18n/ui/common", `${file}.json`);
 	return JSON.parse(readFileSync(existsSync(path) ? path : join(WEBSITE_ROOT, "src/i18n/ui/common/en.json"), "utf8"));
@@ -373,6 +386,13 @@ test("exactly the eligible fixture pages and directories of C are built, per lan
 		"zh-hans/learn/fixture-c-guide/index.html",
 		"zh-hans/learn/index.html",
 	]);
+	// Any other directory page of the build has real content under it: a page of published.json that is not flagged.
+	const published = readReleaseFiles(join(WORK, "good", "release")).published.pages;
+	const fixtureFiles = C_FIXTURE_FILES();
+	for (const file of listHtml(DIST).filter((name) => /^(?:[a-z-]+\/)?(?:learn|glossary)\/index\.html$/.test(name) && !C_PAGES().includes(name))) {
+		const directory = file.replace(/index\.html$/, "");
+		assert.ok(published.some((entry) => entry.file.startsWith(directory) && entry.file !== file && !fixtureFiles.has(entry.file)), `${file}: real content under it`);
+	}
 	assert.equal(existsSync(join(DIST, "blog/index.html")), true, "/blog/ is still built");
 });
 
@@ -646,8 +666,14 @@ test("the plan: suppressed, withdrawn and stale fixtures with their reason codes
 	assert.deepEqual(status("glossary/fixture-c-twin", "en"), ["live", null]);
 	assert.deepEqual(status("glossary/fixture-c-term", "zh-Hans"), ["withdrawn", "withdrawn"]);
 	assert.deepEqual(status("learn/fixture-c-guide", "zh-Hans"), ["live", null]);
-	assert.deepEqual(status("learn", "es"), ["suppressed", "no-children"]);
-	assert.deepEqual(status("glossary", "zh-Hans"), ["suppressed", "no-children"]);
+	// A directory page without a child is suppressed unless the site has real content there (a first Spanish article
+	// makes /es/learn/ live; integration round 3 re-check): the children are told apart by the fixture flag.
+	// Every fixture provider's pages (B's fixtures report pages under learn/ too), by the flag.
+	const fixtureKeys = new Set(readReleaseFiles(join(WORK, "good", "release")).fixtures.pages.map((page) => `${page.key}|${page.locale}`));
+	const realChild = (collection, locale) =>
+		entries.some((entry) => entry.key.startsWith(`${collection}/`) && entry.locale === locale && entry.status === "live" && !fixtureKeys.has(`${entry.key}|${entry.locale}`));
+	assert.deepEqual(status("learn", "es"), realChild("learn", "es") ? ["live", null] : ["suppressed", "no-children"]);
+	assert.deepEqual(status("glossary", "zh-Hans"), realChild("glossary", "zh-Hans") ? ["live", null] : ["suppressed", "no-children"]);
 	assert.deepEqual(status("learn", "de"), ["live", null]);
 	const guide = entries.find((entry) => entry.key === "learn/fixture-c-guide" && entry.locale === "en");
 	assert.equal(guide.revision, 2);

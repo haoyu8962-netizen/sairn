@@ -59,7 +59,9 @@ export async function pageVisibilityProblems({ riskSentence, notice: noticeText 
 			if (![...group.querySelectorAll("a")].some((link) => terminal(link) && shown(link))) continue;
 			// The elements that carry the whole sentence in their markup and have no child that does: the sentence's own element.
 			// Not case-sensitive, as holdsWhole(): the text may be written in capitals (round 3 check, F important 5).
-			const carries = (element) => normalize(element.textContent).toLowerCase().includes(normalize(riskSentence).toLowerCase());
+			// Without white space too: a <br> adds none to textContent ("CAN<br>RESULT"), innerText then reads a line break.
+			const squash = (text) => text.replace(/\s+/g, "").toLowerCase();
+			const carries = (element) => squash(element.textContent).includes(squash(riskSentence));
 			const carriers = [group, ...group.querySelectorAll("*")].filter((element) => carries(element) && ![...element.children].some(carries));
 			if (carriers.length === 0) problems.push(`R6: ${where(group)}: no element carries the risk sentence`);
 			else if (!carriers.some(shown)) problems.push(`R6: ${where(group)}: the risk sentence is not visible in the browser (${carriers.map(where).join(", ")})`);

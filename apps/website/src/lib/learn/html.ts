@@ -105,7 +105,8 @@ export function rawHtmlIn(text: string): string | null {
 	// The leading white space of a line is not read: a Q&A is plain text, shown as written, so indentation cannot turn
 	// HTML into an indented code block (`    <div title==value>`, `\t<!-- note -->`), and C's schema, which trims, and
 	// F's checker, which does not, judge the same text (integration round 3 check, C important 1).
-	return rawHtmlNodes(text.replace(/^[ \t]+/gm, ""))[0]?.html ?? null;
+	// Any white space but a line break, U+00A0 included, as the schema's trim() removes it (round 3 re-check).
+	return rawHtmlNodes(text.replace(/^[^\S\n]+/gm, ""))[0]?.html ?? null;
 }
 
 /** Spaces of every kind, format and default-ignorable characters (soft hyphen, zero-width, bidi marks), controls. */

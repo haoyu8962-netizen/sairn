@@ -279,3 +279,23 @@ test("round 3 check, F important 5: a risk sentence written in capitals is found
 		assert.deepEqual(result.browserProblems.filter((problem) => problem.startsWith("R6:")), [], `${viewport.width}`);
 	}
 });
+
+test("round 3 re-check: a risk sentence broken over two lines by a <br> is found and seen whole (R6)", async () => {
+	const sentence = riskSentence("en");
+	const broken = (text) => {
+		const group = [...document.querySelectorAll("[data-cta-group]")].find((element) => element.textContent.includes(text));
+		const carrier = [...group.querySelectorAll("*")].filter((element) => element.textContent.includes(text)).at(-1);
+		const words = text.toUpperCase().split(" ");
+		const half = Math.ceil(words.length / 2);
+		const before = carrier.textContent.slice(0, carrier.textContent.indexOf(text));
+		const after = carrier.textContent.slice(carrier.textContent.indexOf(text) + text.length);
+		carrier.textContent = "";
+		carrier.append(before + words.slice(0, half).join(" "), document.createElement("br"), words.slice(half).join(" ") + after);
+		return carrier.innerText;
+	};
+	for (const viewport of VIEWPORTS) {
+		const result = await problemsOf("index.html", `(${broken})(${JSON.stringify(sentence)})`, viewport);
+		assert.match(result.changed, /\n/, "the browser shows a line break");
+		assert.deepEqual(result.browserProblems.filter((problem) => problem.startsWith("R6:")), [], `${viewport.width}`);
+	}
+});

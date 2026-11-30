@@ -45,7 +45,8 @@ test("the files under /markets/ are the market pages the registry generates from
 	const generated = publication
 		.generatedPages()
 		.filter((page) => page.type === "market" || (page.type === "derived" && page.key.startsWith("markets")));
-	const built = FILES.filter((file) => /(?:^|\/)markets\/.*\.html$/.test(file)).sort();
+	// Only a locale prefix may come before markets/: /blog/notes/markets/prices/ is a blog post (round 3 re-check).
+	const built = FILES.filter((file) => /^(?:[a-z]{2}(?:-[a-z]{4})?\/)?markets\/.*\.html$/.test(file)).sort();
 	assert.deepEqual(built, generated.map((page) => distFile(page.path)).sort());
 	const { snapshot, migrations } = testCatalogInput(false);
 	const markets = marketFacts(snapshot.dexes, migrations);

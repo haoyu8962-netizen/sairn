@@ -452,6 +452,9 @@ test("round 3 check, F blocking 1 and D important 1: a grouped number, a small f
 	// The names alone, and a later number of four digits, stay apart.
 	assert.deepEqual(await reported("The S&P 500 2025 outlook."), ["2025"]);
 	assert.deepEqual(await reported("HIP-3 markets follow the S&P 500 index."), []);
+	// However many invisible characters stand between (round 3 re-check: 65 word joiners passed a 64-character scan).
+	assert.deepEqual(await reported(`The fee is S&P 500${"\u2060".repeat(65)}%.`), ["500"]);
+	assert.ok(byRule(await qaProblems(`The fee is S&P 500${"&#x2060;".repeat(65)}%.`), "numbers").length > 0);
 });
 
 test("round 3 check, F important 2: a malformed value token in a link title or an image's alt text is reported as values", async () => {
@@ -466,7 +469,7 @@ test("round 3 check, F important 2: a malformed value token in a link title or a
 
 test("round 3 check, C important 1: a Q&A's indentation does not turn raw HTML into a code block for the checker", async () => {
 	const { rawHtmlIn } = await import("../src/lib/learn/html.ts");
-	for (const a of ["    <div title==value>", "\t<!-- note -->", "A perpetual.\n    <div title==value>"]) {
+	for (const a of ["    <div title==value>", "\t<!-- note -->", "A perpetual.\n    <div title==value>", "\u00a0<div title==value>", "\u00a0\u00a0\u00a0\u00a0<!-- note -->"]) {
 		assert.notEqual(rawHtmlIn(a), null, JSON.stringify(a));
 		assert.equal(marketQaSchema.safeParse(qaWith(a)).success, false, `schema: ${JSON.stringify(a)}`);
 		assert.ok(byRule(await qaProblems(a), "structure").some((problem) => /raw HTML/.test(problem.message)), `checker: ${JSON.stringify(a)}`);
@@ -485,5 +488,13 @@ test("round 3 check, F important 4: natural Spanish and French sentences with le
 	}
 	for (const locale of ["es", "fr", "de"]) {
 		assert.ok(shortTextProblems(locale, "Perpetual contracts can result in a total loss of margin.").length > 0, locale);
+	}
+	// The same sentences with their accents decomposed (NFD) read the same (round 3 re-check).
+	for (const [locale, sentence] of [
+		["es", "Atención, operar implica pérdidas potencialmente graves."],
+		["fr", "Attention, levier élevé, pertes graves voire totales possibles."],
+		["es", "Riesgo de pérdida total."],
+	]) {
+		assert.deepEqual(shortTextProblems(locale, sentence.normalize("NFD")), [], `${locale} NFD: ${sentence}`);
 	}
 });

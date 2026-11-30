@@ -133,7 +133,7 @@ test("every generated market page, notice and market directory page is built, an
 	for (const entry of OWN) assert.ok(existsSync(join(OUT, distFile(entry.path))), `${entry.path} is missing`);
 	const underMarkets = listFiles(OUT)
 		.map((file) => relative(OUT, file))
-		.filter((file) => /(?:^|\/)markets\//.test(file) && file.endsWith(".html"));
+		.filter((file) => /^(?:[a-z]{2}(?:-[a-z]{4})?\/)?markets\//.test(file) && file.endsWith(".html")); // a locale prefix only (round 3 re-check)
 	// Work package B's fixture provider reports market pages too (markets/fixture-alpha, the notice markets/fixture-old),
 	// which B's fixture route renders and marks with their provider; they are not D's to expect (integration).
 	const bProvider = (file) => B_FIXTURE_PROVIDERS.includes(findAll(parseHtml(readFileSync(join(OUT, file), "utf8")), byName("main"))[0]?.attrs["data-fixture-provider"]);

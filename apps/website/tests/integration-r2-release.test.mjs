@@ -103,7 +103,10 @@ test("real titles and slugs with the word fixture, BTC and the reviewer's two bl
 		}
 		// Every post of the collection, in subdirectories too (src/content/blog/notes/limits.md is /blog/notes/limits/;
 		// round 3 check, B important 2).
-		const posts = readdirSync(join(website, "src/content/blog"), { recursive: true }).filter((name) => /\.mdx?$/.test(String(name)));
+		// A draft (`draft: true`) is left out of the build, so it has no entry (round 3 re-check).
+		const posts = readdirSync(join(website, "src/content/blog"), { recursive: true })
+			.filter((name) => /\.mdx?$/.test(String(name)))
+			.filter((name) => !/^draft:\s*true\s*$/m.test(readFileSync(join(website, "src/content/blog", String(name)), "utf8").split(/\n---\s*\n/)[0]));
 		const others = entries.filter((entry) => !["/404 404.html", "/blog blog/index.html"].includes(entry));
 		assert.equal(others.length, posts.length, `one entry per post: ${entries.join(", ")}`);
 		for (const entry of others) assert.match(entry, /^\/blog\/\[\.\.\.slug\] blog\/(?:[a-z0-9-]+\/)+index\.html$/, entry);
