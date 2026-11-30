@@ -366,6 +366,56 @@ G-06 和 `status-motion-surface-contract` 这次都没有偶发失败。
 - 契约第 5 节「问答不写 HTML」的写法清单加上声明、CDATA、处理指令。
 - 次要，没改：图片的 `alt`、链接的 `title` 里的数字不报（读屏会读）；`withoutContractCodes` 把「已知部署方前缀:不存在的代码」整段遮掉，`up to xyz:25X` 不报 R5；正式文章标题或正文里有 fixture 这个英文词时，F 的夹具检查仍会报。
 
+## 集成第 2 轮返工：F 与 C 部分（2026-11-30）
+
+由工作流脚本派给的 FC 代理执行，工作树 `site-int-fc`，分支 `feat/site-wave2-int-fc`，从集成分支 `d2a2a6a2` 开出；D 和 B 部分由另一个代理在别的工作树并行改，之后由合并代理合回。评审原文读自研究仓库被忽略的 `.automation/drafts/reviews/int2-f.md`、`int2-c.md`，以及 `int2-d.md` 里分给本部分的两条（带数字的登记市场名、引号里的数字）。处理方式照协调会话定的 13 条，只补漏口，不放宽。临时文件、`git archive` 出的 `d2a2a6a2` 副本和测试的临时目录只放在本会话的 `scratchpad/int-r2-fc/` 下。没有改 `src/lib/markets/`、`MarketQa.astro`、`scripts/content-rules/market-pages.mjs`。
+
+### 逐条
+
+| 评审 | 结论 | 处理 |
+|---|---|---|
+| F 阻断 1、D 重要 2：引号、撇号后的数字，形似取数标记的文字 | 成立 | `numbers.mjs` 的数字写法去掉对前一个字符的限制（只保留「字母或数字后面的 `-`、`+` 是连字符不是正负号」，日期 `2027-03-31` 仍读成三段）；`checker.mjs` 的 `numberView()` 改为先在读者看到的原文上认出合法取数标记、快照里的合约代码和专名，只把这几段空掉，再做 NFKC，所以 `｛｛0.045%｝｝`、`{&#8203;{0.045%}&#8288;}` 照报 |
+| F 阻断 2、C 重要 3：H3 的可见后缀；H3 以下的锚点；最终 id | 成立 | 判断哪个 `{#…}` 挪进 id 的逻辑抽成 `structure.ts` 的 `headingAnchor()`，`applyAnchors()` 和 `readRenderedStructure()` 都调它；检查器先调 `applyAnchors()` 再解析 DOM，`document.mjs` 不再自己猜锚点。所有级别的显式锚点按 H2 的同一套规则查（格式、模板保留、`qa-`、唯一）。检查器照构建调 `checkFinalIds()`，模板 id 从 `.astro` 源文读 |
+| F 阻断 3：U+034F、U+FE0F 拆词 | 成立 | 禁用写法、功能词和数字前去掉 `Default_Ignorable_Code_Point` 和 `\p{Cf}`；不因这些字符拒稿 |
+| F 重要 1：旧译文的 `stale-unverifiable` 太窄；旧表放行新稿 | 成立 | 有效期表任何一条事实（不论关键与否、有没有 `numbers`）锚定的小节在旧译文里没有，或带 `--against` 时译文的 H2 锚点不在英文稿里，报一条 `stale-unverifiable`（列出全部原因）。带 `--facts` 时表的 `revision` 不等于当前英文稿（`--against` 的或检查的就是英文稿）就报用法错误、退出 2；表里没写 `revision`（流水线的完整核查表）时不比，记入待决 |
+| F 重要 2、3：外部样式表藏起的风险句；`inert` 的条款链接 | 成立 | 新增 `tests/built/browser-visibility.mjs`、`locale-page-browser.test.mjs`：每个页面在 Chromium 里打开，风险句元素 `checkVisibility()`（含透明度和 `visibility`），受限说明可见，§2.2 链接可见、不在 `inert` 子树、`focus()` 拿得到焦点、中心点命中自己或后代。静态检查保留。测试同时证明 `class="hidden"`、`inert`、整页遮罩静态检查都放行而浏览器检查报出 |
+| F 重要 4：es/fr/de 的短英文风险句 | 成立 | `shortTextProblems()`（词典和页脚说明都走它）要求至少两个不同的、英语里不写的本语言虚词（`writing.mjs` 的 `nativeOnlyWords()`、门槛 `minNativeWordsInShortSentence: 2`，计入 `rulesVersion`）。为了让原有的西语正例「Hyperliquid ofrece mercados HIP-3 sobre BTC; …」不误报，三种语言的虚词表各补了一组介词（`sobre`、`entre`、`über`、`chez` 等）；现有九份词典全部通过 |
+| F 重要 5、D 重要 1：带数字的指数名；HIP-3 紧挨汉字 | 成立 | 注册表里每个市场带数字的完整显示名（`S&P 500`、`Korea 200`、`Japan 225`、`NIFTY 50`、`XYZ100`，含本地名）由 `numberNames()` 从 `MARKET_REGISTRY` 生成，按完整名整体匹配；`HIP-1/2/3` 仍写在 `numbers.mjs`，README 写明改动走代码评审。专名两边只禁止拉丁字母、数字和下划线，「这是HIP-3的市场」「HIP-3の市場」「HIP-3의 시장」不报。`\b50\s*[×x]` 拦「NIFTY 50 XYZ」没改 |
+| F 次要 1：有序列表起始数字 | 成立 | `document.mjs` 把 `<ol start>` 的值作为一行读进正文 |
+| F 次要 2：指纹漏掉代码改动 | 成立 | 删掉手工的 `CHECKER_LOGIC_VERSION`；`rulesVersion` 计入 `ruleSourceDigests()`：`scripts/content-rules/` 下所有 `.mjs`、`.json`（含清单）、`markdown-options.mjs`，以及检查器调用的 C 的 `structure.ts`、`markdown.ts`、`html.ts`、`html-entities.json`、`aliases.ts`、`template-ids.ts` 和 `fingerprint.ts` |
+| C 重要 1：未生成的相关页改变指纹 | 成立 | `buildContentReport()` 的结果多一个 `settleFingerprints(publication, providerId)`，`learn`、`learn-fixtures` 两个提供者在 `onResolved` 里调它，按 `publication.isGenerated()` 只计本语言最终生成的相关页标题 |
+| C 重要 2：自动链接地址里的取数标记 | 成立 | `markdown.ts` 的 `addressTokenProblems()`：`href`、`src` 里原样或百分号编码的标记都报，构建（`checkRenderedHtml()`）和检查器（`values`）同一个函数；`/blog/?q=%7B%7B` 照旧通过 |
+| C 重要 4：问答字符引用重复转义；`x <y and …` 误报 | 成立 | `html.ts` 的 `decodeHtml()` 换成完整的 HTML 命名字符引用表（2,231 条，`html-entities.json`，从 `entities` 包的解码树生成、逐条和 jsdom 核对；`&fork;` 一名用 JSON 转义写，免得 `copy-contract` 把它当文案）和浏览器的数字引用规则；`splitTokens()` 的文字段先解码，D 的模板照旧按文字印，只转义一次。原生 HTML 改用 `rawHtmlIn()`：CommonMark 的完整标签定义，问答里标签名、属性名的首字可以是任何文字的字母（`<x-café>` 拒绝）；schema 和检查器都调它，检查器也按解码后的文字查问答 |
+| C 重要 5：别名去重口径 | 成立 | 新增 `src/lib/learn/aliases.ts`（去首尾空白、NFC、查重），schema 和检查器同用 |
+| C 次要 1：模板扫描器 | 成立 | 属性展开只在标签的属性位置认；对象字面量按顶层逗号拆属性，字符串里的 `id:` 不算，同一对象有两个 `id` 取最后一个 |
+| C 次要 2：文档与入口；原生 HTML 行号 | 成立 | `docs/content-format.md`：首段前的注释不再列为可用；下划线写的 H2 照 `##` 处理、要锚点；别名、问答解码、自动链接、H3 锚点照新口径写。`markdown-options.mjs` 的 `RawHtmlError` 按原文件行号报（`bodyLineOffset()` 按 Astro 的 front matter 写法算出正文前的行数） |
+
+评审表里标「部分关」、但不在协调会话 13 条里的两处没改，记入待决：`[Risk][]` 这类未定义引用原有的诊断消失；`esmEntry()` 按固定顺序挑条件、包目录仍从 `require.resolve()` 起步。
+
+### 测试和修正前的复现
+
+- 新测试 `tests/integration-r2-fc.test.mjs`（18 项），评审里的每个具体输入都在里面；新函数在测试内动态导入，文件在旧代码上也能加载。在 `d2a2a6a2` 的 `git archive` 副本（`node_modules` 指向本工作树）上跑：**18 项全败**，都是断言失败或新接口不存在（`ruleSourceDigests`、`settleFingerprints`）；修正后 18 项全过。
+- `tests/built/locale-page-browser.test.mjs`（2 项）是新增的浏览器检查本身，旧代码没有对应物；用 `d2a2a6a2` 的静态 `riskSentenceProblems()`、`restrictedNoticeProblems()` 读本次构建的首页、加上 `class="hidden"` 或 `inert` 后，两者都返回 `[]`，证明静态检查看不出。
+- 跟着改的旧测试：无。为保留原有正例补了虚词表；`stale-unverifiable` 每篇只报一条，原有两项计数断言照旧成立。
+
+### 检查结果（Node 24.15.0，修正后的代码）
+
+| 命令 | 结果 |
+|---|---|
+| `pnpm --filter @sairn/website test` | 553 项，553 过，0 失败，0 跳过 |
+| `pnpm --filter @sairn/website build` | 退出 0，7 页，`published.json` 5 个可索引页面，`objects.json` 71 个文件 |
+| `pnpm --filter @sairn/website test:dist` | 161 项，161 过，0 失败，0 跳过（含 `learn-fixture-build`、`integration-site`、`bidi-ar` 的夹具构建和新的 Chromium 检查；G-06 通过） |
+| `pnpm test:brand` | 退出 0：`brand:check`、`og:check` 通过，终端 vitest 8 个文件 64 项（`status-motion-surface-contract` 通过），官网 553 项，`brand-cross-app` 7 项 |
+
+G-06 和 `status-motion-surface-contract` 这次都没有偶发失败。
+
+### 留给协调会话
+
+- 契约：第 4.4 节写明检查器带 `--facts` 时要求表的 `revision` 等于当前英文稿；第 4.2 节旧译文暂留的条件改为「小节都还在当前英文稿里」；第 5 节问答的原生 HTML 定义改为 CommonMark 的完整标签、标签名首字可为任何字母，并写明页面按浏览器规则解码字符引用后显示；第 9 节 `rulesVersion` 改为含规则源文件的内容哈希；B 骨架 `onResolved` 的说明加上「提供者可以在这里定下自己页面的指纹」（`src/lib/publication/types.ts` 归 B，本部分没改）。
+- 要和 D+B 代理对齐：`splitTokens()` 的文字段现在是解码后的，D 的 `qaTextParts()` 不用改，但最好在 D 的产物测试里加一条 `A &copy; B &amp; C.` 显示成「A © B & C.」；D 自己的问答检查若另有 HTML 判定，改调 `rawHtmlIn(text, { anyLetter: true })`。
+- 待负责人：`\b50\s*[×x]` 拦「NIFTY 50 XYZ」；注册表专名的大小写现在不分（`nifty 50` 也放行），要不要改成区分；合约代码在汉字、假名旁边（`xyz:SP500の価格`）认不出、里面的数字照报。
+- 待决：表里没写 `revision` 的完整核查表要不要也拒；未定义引用 `[Risk][]` 的诊断；`esmEntry()` 的条件顺序。
+
 ## 后续与替代关系
 
-第 1 轮返工合回并经把关修正后，集成分支的代码头是 `93f45e34`（这份记录另起一个提交）；下一步由协调会话整体送 Codex 评审。没有替代任何记录。
+第 1 轮返工合回并经把关修正后，集成分支的代码头是 `93f45e34`（这份记录另起一个提交）；下一步由协调会话整体送 Codex 评审。第 2 轮返工的 F 与 C 部分在 `feat/site-wave2-int-fc` 上，等合并代理和 D+B 部分一起合回集成分支。没有替代任何记录。
