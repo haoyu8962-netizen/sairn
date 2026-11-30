@@ -310,7 +310,11 @@ const budgets = {
 		// their chunk, and one locale read shared by the description query): pairing on 131,499 minus main 708b43aa's
 		// 131,445 (pairing off +37: 131,506 minus 131,469). Main already kept less than the 200 bytes the release
 		// precheck asks for (155 off, 179 on), so the raise keeps main's room rather than restoring 200.
-		{ name: "trade-terminal-page", baselineGzipBytes: 127_678, allowedIncreaseBytes: 4_000 },
+		// Raised 2026-11-30 by +260 before release p43, by the operator's decision: the p43 release precheck read 131,687
+		// (+4,009, 9 over). Paired protocol builds show PR #46 added nothing here (main 21729a45 to 9710733e: pairing
+		// off 131,552 to 131,538, on 131,530 to 131,530); the release configuration reads 157 above the protocol build,
+		// and main had kept less than that since 2026-11-28. Protocol room becomes 400 (off), release room 251.
+		{ name: "trade-terminal-page", baselineGzipBytes: 127_938, allowedIncreaseBytes: 4_000 },
 		// Raised 2026-11-27 by +866 for the same fixes (selector busy and retry states, favourites highlight, row
 		// accessibility): pairing on 16,275 minus main ce3259b6's 15,409 (pairing off +847).
 		{ name: "token-selector-popup", baselineGzipBytes: 15_221, allowedIncreaseBytes: 1_500 },
