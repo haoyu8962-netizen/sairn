@@ -286,7 +286,7 @@ export function deployerProblems(document, { locale, markets, migrations = [] })
 	const problems = [];
 	const names = [...new Set([...markets.values()].flatMap((market) => (market.deployer ? [market.deployer] : [])))];
 	const needs = (element, name, sentence, where) => {
-		const text = element ? normalizedText(element) : "";
+		const text = element ? seenText(element) : "";
 		if (!element) problems.push(`R1: ${where} is missing`);
 		else if (!text.includes(name)) problems.push(`R1: ${where} does not name ${name}`);
 		else if (!text.includes(sentence)) problems.push(`R1: ${where} names ${name} without the not-reviewed statement`);
@@ -294,7 +294,7 @@ export function deployerProblems(document, { locale, markets, migrations = [] })
 	// A block that names a deployer anywhere says the brand does not review it ("XYZ", not the XYZ of "XYZ100").
 	const named = names.map((name) => new RegExp(`(?<![\\p{L}\\p{N}])${name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}(?![\\p{L}\\p{N}])`, "u"));
 	for (const node of textNodes(body, (value) => named.some((pattern) => pattern.test(value)))) {
-		const text = normalizedText(blockOf(node));
+		const text = seenText(blockOf(node));
 		if (!text.includes(notReviewedTail) && !text.includes(rowNotReviewed)) {
 			problems.push(`R1: "${node.value.trim().slice(0, 60)}" names a deployer in a block without the not-reviewed statement`);
 		}
@@ -362,7 +362,7 @@ export function sharesProblems(document, { locale, markets, name, migrations = [
 	if (!sentences) return [missingSentencesProblem(locale)];
 	const problems = [];
 	const needs = (element, sentence, where) => {
-		if (!element || !normalizedText(element).includes(sentence)) problems.push(`R2: ${where} does not say "${sentence}"`);
+		if (!element || !seenText(element).includes(sentence)) problems.push(`R2: ${where} does not say "${sentence}"`);
 	};
 	for (const row of findAll(body, hasAttr("data-market-row"))) {
 		const market = markets.get(coinOfRow(row));
@@ -394,7 +394,7 @@ export function sharesProblems(document, { locale, markets, name, migrations = [
 		}
 		if (market?.company && name) {
 			for (const node of textNodes(body, (value) => value.includes(name))) {
-				const text = normalizedText(blockOf(node));
+				const text = seenText(blockOf(node));
 				if (!text.includes(sentences.notShares) && !text.includes(sentences.overviewNotShares)) {
 					problems.push(`R2: "${node.value.trim().slice(0, 60)}" names the company in a block without the not-shares statement`);
 				}
@@ -435,6 +435,30 @@ function ownText(block) {
 		}
 	};
 	visit(block);
+	return parts.join("").replace(/\s+/g, " ").trim();
+}
+
+/**
+ * An element's text as a reader sees it, for the statements R1 and R2 require: what visible.mjs hides (`hidden`,
+ * aria-hidden="true", sr-only, a closed <dialog>, <script>, <style>, <template>, <noscript>, a closed <details> but
+ * its first <summary>) is no statement, as for R4 (integration round 3 check, D minor 3: a stock's "not shares"
+ * statement only inside <p hidden> passed).
+ */
+function seenText(element) {
+	const parts = [];
+	const visit = (node) => {
+		if (node.type === "text") parts.push(node.value);
+		else if (node.type === "element") {
+			const view = treeView(node);
+			if (ownHiding(view)) return;
+			const separated = BLOCK_ELEMENTS.has(node.name);
+			if (separated) parts.push(" ");
+			const children = isClosedDetails(view) ? [summaryOf(node)].filter(Boolean) : (node.children ?? []);
+			for (const child of children) visit(child);
+			if (separated) parts.push(" ");
+		}
+	};
+	visit(element);
 	return parts.join("").replace(/\s+/g, " ").trim();
 }
 

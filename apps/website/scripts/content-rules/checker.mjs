@@ -1059,7 +1059,20 @@ function namePattern(names) {
  * `．５`) or a per cent or per mille sign, after white space too (`%`, `％`, `٪`, `‰`, `﹪`), with any character a
  * browser draws as nothing in between. A digit cannot follow: the name and code patterns already refuse one.
  */
-const NUMBER_CONTINUES = /^[\p{Default_Ignorable_Code_Point}\p{Cf}]*(?:[.,٫．，][\p{Default_Ignorable_Code_Point}\p{Cf}]*\p{Nd}|\s*[%％٪‰﹪])/u;
+const NUMBER_START = new RegExp(NUMBER_PATTERN.source, "uy");
+function numberContinues(digits, rest) {
+	// The rest as the number rules read it (numberView(): nothing a browser draws as nothing, NFKC, ASCII digits), so a
+	// grouping space (`S&P 500 000` with U+202F), a small full stop (`S&P 500﹒5`) or white space and an invisible
+	// character before a per cent sign (`S&P 500&#160;&#x2060;%`) continue the number as the scan would read it
+	// (integration round 3 check, F blocking 1 and D important 1).
+	let view = "";
+	for (const char of rest.slice(0, 64)) view += FORMAT_CHAR.test(char) ? "" : TRUE_MINUS.test(char) ? "−" : asciiDigits(char.normalize("NFKC"));
+	if (/^\s*[%‰٪]/u.test(view)) return true;
+	const own = asciiDigits(digits.normalize("NFKC"));
+	NUMBER_START.lastIndex = 0;
+	const whole = NUMBER_START.exec(own + view);
+	return whole !== null && whole[0].length > own.length;
+}
 
 /**
  * The spans of `text` (as the reader sees it) that are not numbers: a well-formed value token (the build fills it),
@@ -1074,7 +1087,7 @@ function exemptSpans(text, context) {
 	const exempt = (match) => {
 		const end = match.index + match[0].length;
 		const digits = /\p{Nd}+$/u.exec(match[0]);
-		spans.push([match.index, digits && NUMBER_CONTINUES.test(text.slice(end)) ? end - digits[0].length : end]);
+		spans.push([match.index, digits && numberContinues(digits[0], text.slice(end)) ? end - digits[0].length : end]);
 	};
 	for (const match of text.matchAll(VALUE_TOKEN)) spans.push([match.index, match.index + match[0].length]);
 	for (const match of text.matchAll(CONTRACT_CODE)) if (context.snapshot.coins.has(match[0])) exempt(match);

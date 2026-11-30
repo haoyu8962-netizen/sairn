@@ -214,10 +214,14 @@ test("F important 1: English adding a background section with a non-critical fac
 	const critical = { ...input, facts: table(3, 1, [fact("F1", ["what"]), fact("F2", ["background"], { numbers: ["5"] })]) };
 	assert.deepEqual(await checkerStale(critical), { against: 1, alone: 1 });
 	assert.equal((await buildStale(critical)).reason, "stale-unverifiable");
-	// A critical fact without numbers on it is not.
-	const plain = { ...input, facts: table(3, 1, [fact("F1", ["what"]), fact("F2", ["background"])]) };
-	assert.deepEqual(await checkerStale(plain), { against: 0, alone: 0 });
-	assert.equal((await buildStale(plain)).eligible, true);
+	// So is one without numbers, or with `numbers: []` (round 3 check, F important 3: contract §4.4 now says any
+	// critical fact): the translation lacks the section the critical fact is about.
+	for (const numbers of [undefined, []]) {
+		const plain = { ...input, facts: table(3, 1, [fact("F1", ["what"]), fact("F2", ["background"], { numbers })]) };
+		assert.deepEqual(await checkerStale(plain), { against: 1, alone: 1 }, JSON.stringify(numbers));
+		assert.equal((await buildStale(plain)).reason, "stale-unverifiable", JSON.stringify(numbers));
+	}
+	// A non-critical fact on the new section still leaves it online (above).
 });
 
 test("C important 1: the checker and the build call the one judgment of src/lib/learn/stale.ts", async () => {
@@ -425,5 +429,61 @@ test("F important 4: natural short sentences of Spanish, French and German pass;
 		const english = JSON.parse(readFileSync(join(WEBSITE_ROOT, "src/i18n/ui/common/en.json"), "utf8"));
 		assert.deepEqual(dictionarySentenceProblems(locale, { ...dictionary, "risk.sentence": sentence }, english), [], `${locale}: ${sentence}`);
 		assert.ok(dictionarySentenceProblems(locale, { ...dictionary, "risk.sentence": "Trading on margin magnifies losses." }, english).length > 0, locale);
+	}
+});
+
+// ---------------------------------------------------------------------------------------------------------------
+// The Codex check of round 3 (2026-11-30): the (a) items of C and F
+
+test("round 3 check, F blocking 1 and D important 1: a grouped number, a small full stop, or white space and an invisible character before a per cent sign continue a name's number", async () => {
+	// The reviewers' inputs: a grouping space (U+202F), a small full stop (U+FE52); a no-break space and a word joiner
+	// before the per cent sign, in an article and in a Q&A answer.
+	assert.deepEqual(await reported("The index S&P 500 000 rose."), ["500 000"]);
+	assert.deepEqual(await reported("The index S&P 500﹒5 rose."), ["500.5"]);
+	assert.deepEqual(await reported("The fee is S&P 500&#160;&#x2060;%."), ["500"]);
+	for (const answer of ["The fee is S&P 500&#160;&#x2060;%.", "The fee is xyz:SP500&#160;&#x2060;％."]) {
+		assert.ok(byRule(await qaProblems(answer), "numbers").length > 0, answer);
+	}
+	// In a worked example whose fact registers only the tail, the whole number is still read.
+	const english = (text) => `${front("en", 1)}${LEAD_EN}\n\n## Worked example {#example}\n\n${text}\n`;
+	const check = async (text, numbers) => written((await problemsOf({ "en.md": english(text), "_facts.json": table(1, 1, [fact("F1", ["example"], { numbers })]) }, { facts: "_facts.json" }))[0]);
+	assert.deepEqual(await check("The index S&P 500 000 rose.", ["0"]), ["500 000"]);
+	assert.deepEqual(await check("The index S&P 500﹒5 rose.", ["0.5"]), ["500.5"]);
+	// The names alone, and a later number of four digits, stay apart.
+	assert.deepEqual(await reported("The S&P 500 2025 outlook."), ["2025"]);
+	assert.deepEqual(await reported("HIP-3 markets follow the S&P 500 index."), []);
+});
+
+test("round 3 check, F important 2: a malformed value token in a link title or an image's alt text is reported as values", async () => {
+	for (const text of ['[risk](/risk/ "{{value: fee.taker.base }}")', '![{{value:brand name}}](/a.png)', '![x](/a.png "{{value:fee.taker.base")']) {
+		const [file] = await run({ "en.md": `${NORMAL_EN.trimEnd()}\n\n${text}\n` });
+		assert.ok(byRule(file.problems, "values").some((problem) => /title|alt text/.test(problem.message)), `${text}: ${JSON.stringify(file.problems)}`);
+	}
+	// A brace that starts no token in a link address is still data.
+	const [plain] = await run({ "en.md": `${NORMAL_EN.trimEnd()}\n\n[Braces as data](/blog/?q=%7B%7B)\n` });
+	assert.deepEqual(byRule(plain.problems, "values"), []);
+});
+
+test("round 3 check, C important 1: a Q&A's indentation does not turn raw HTML into a code block for the checker", async () => {
+	const { rawHtmlIn } = await import("../src/lib/learn/html.ts");
+	for (const a of ["    <div title==value>", "\t<!-- note -->", "A perpetual.\n    <div title==value>"]) {
+		assert.notEqual(rawHtmlIn(a), null, JSON.stringify(a));
+		assert.equal(marketQaSchema.safeParse(qaWith(a)).success, false, `schema: ${JSON.stringify(a)}`);
+		assert.ok(byRule(await qaProblems(a), "structure").some((problem) => /raw HTML/.test(problem.message)), `checker: ${JSON.stringify(a)}`);
+	}
+	// Plain text with indentation stays plain text.
+	assert.equal(rawHtmlIn("    x <y and y stays positive."), null);
+});
+
+test("round 3 check, F important 4: natural Spanish and French sentences with letters of their own pass the residual English check", () => {
+	for (const [locale, sentence] of [
+		["es", "Atención, operar implica pérdidas potencialmente graves."],
+		["fr", "Attention, levier élevé, pertes graves voire totales possibles."],
+		["de", "Achtung, gehebelter Handel führt möglicherweise zu großen Verlusten."],
+	]) {
+		assert.deepEqual(shortTextProblems(locale, sentence), [], `${locale}: ${sentence}`);
+	}
+	for (const locale of ["es", "fr", "de"]) {
+		assert.ok(shortTextProblems(locale, "Perpetual contracts can result in a total loss of margin.").length > 0, locale);
 	}
 });

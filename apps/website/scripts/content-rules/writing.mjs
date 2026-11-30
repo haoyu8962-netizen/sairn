@@ -244,10 +244,14 @@ export function residualEnglishProblem(locale, text, thresholds = WRITING_THRESH
 		// Evidence of the language: its function words that English does not also write.
 		const native = listed ? new Set([...listed].filter((word) => !closed.has(word))) : null;
 		// Sentence by sentence: one of six words or more without a single function word of the language is English
-		// (or another language) left in, whatever its English function words.
+		// (or another language) left in, whatever its English function words. A letter of the language that English
+		// does not write (NATIVE_LETTERS) is evidence too: "Atención, operar implica pérdidas potencialmente graves."
+		// is Spanish (integration round 3 check, F important 4; F's 2026-11-30 supplement).
+		const letters = NATIVE_LETTERS[locale] ?? "";
 		for (const sentence of text.split(/[.!?;:\n。！？]+(?=\s|$)|\n/u)) {
 			const sentenceWords = sentence.toLowerCase().match(/\p{L}+/gu) ?? [];
-			if (native && sentenceWords.length >= thresholds.minWordsForNativeCheck && !sentenceWords.some((word) => native.has(word))) {
+			const nativeLetter = [...sentence.toLowerCase()].some((char) => letters.includes(char));
+			if (native && sentenceWords.length >= thresholds.minWordsForNativeCheck && !nativeLetter && !sentenceWords.some((word) => native.has(word))) {
 				return `"${sentence.trim().slice(0, 80)}" has ${sentenceWords.length} words and no ${locale} function word: it is not written in ${locale}`;
 			}
 		}

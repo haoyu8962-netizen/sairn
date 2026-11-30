@@ -179,3 +179,21 @@ test("D important 5: R4 does not count a hidden closed-market note as disclosure
 	assert.deepEqual(closedPricingProblems(feesPage("<p hidden>Trade 24/7.</p>"), { locale: "en" }), []);
 	assert.deepEqual(closedPricingProblems(parseHtml('<main data-market-page><section id="x" hidden><p>Trade 24/7.</p></section></main>'), { locale: "en" }), []);
 });
+
+test("round 3 check, D minor 3: a statement R1 or R2 requires does not count when the reader cannot see it", () => {
+	const dexes = input({ delisted: ["xyz:MSTR"] }).snapshot.dexes;
+	const stocks = migration("xyz:MSTR", "xyz:CL", "stocks");
+	const markets = marketFacts(dexes, [stocks]);
+	const newBlock = `XYZ deploys and runs this market. ${EN.notReviewedTail}`;
+	const shown = `XYZ deploys and runs this market. ${EN.notReviewedTail}`;
+	// The reviewer's input: the stock's R2 statement only inside <p hidden> on the old side.
+	for (const hidden of [`<p hidden>${EN.rowNotShares}</p>`, `<p aria-hidden="true">${EN.rowNotShares}</p>`, `<span class="sr-only">${EN.rowNotShares}</span>`]) {
+		const html = notice("xyz:MSTR", "xyz:CL", `${shown} ${hidden}`, newBlock);
+		assert.match(sharesProblems(html, { locale: "en", markets, migrations: [stocks] }).join("\n"), /R2: the migration notice's block of xyz:MSTR does not say/, hidden);
+	}
+	// The not-reviewed statement hidden next to the deployer's name is R1.
+	const hiddenR1 = notice("xyz:MSTR", "xyz:CL", `XYZ deploys and runs this market. <p hidden>${EN.notReviewedTail}</p> ${EN.rowNotShares}`, newBlock);
+	assert.match(deployerProblems(hiddenR1, { locale: "en", markets, migrations: [stocks] }).join("\n"), /R1:/);
+	// Shown, both pass.
+	assert.deepEqual(sharesProblems(notice("xyz:MSTR", "xyz:CL", `${shown} <p>${EN.rowNotShares}</p>`, newBlock), { locale: "en", markets, migrations: [stocks] }), []);
+});

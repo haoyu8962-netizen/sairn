@@ -322,7 +322,24 @@ function inOrder(document) {
 
 /** C's pages in a build: fixture-c- articles and terms, and the two directory pages (see the header). */
 const C_PAGE = /^(?:[a-z-]+\/)?(?:learn|glossary)\/(?:fixture-c-[a-z0-9-]+\/)?index\.html$/;
-const C_PAGES = (dist = DIST) => listHtml(dist).filter((file) => C_PAGE.test(file));
+const C_CONTENT = /\/?fixture-c-[a-z0-9-]+\/index\.html$/;
+/**
+ * A directory page is C's here only when its language has a fixture page of C under it: once a real article is
+ * published in a language that has none (a first Spanish article), its `/es/learn/` is built in the fixture build
+ * too, and it is not a fixture page (integration round 3 check, C important 2).
+ */
+function cPagesOf(htmlFiles) {
+	const files = htmlFiles.filter((file) => C_PAGE.test(file));
+	const directories = new Set(files.filter((file) => C_CONTENT.test(file)).map((file) => file.replace(C_CONTENT, "/index.html").replace(/^\//, "")));
+	return files.filter((file) => C_CONTENT.test(file) || directories.has(file));
+}
+const C_PAGES = (dist = DIST) => cPagesOf(listHtml(dist));
+
+test("round 3 check, C important 2: a real language's directory page is not taken for one of C's fixture pages", () => {
+	const real = ["es/learn/index.html", "es/learn/perpetual-contracts/index.html", "learn/perpetual-contracts/index.html"];
+	const fixture = ["de/learn/fixture-c-guide/index.html", "de/learn/index.html", "glossary/fixture-c-term/index.html", "glossary/index.html", "learn/index.html"];
+	assert.deepEqual(cPagesOf([...real, ...fixture].sort()), ["de/learn/fixture-c-guide/index.html", "de/learn/index.html", "glossary/fixture-c-term/index.html", "glossary/index.html"]);
+});
 const CONTENT_PAGES = () => C_PAGES().filter((file) => /\/fixture-c-[a-z0-9-]+\/index\.html$/.test(file));
 const COMMON = (file) => {
 	const path = join(WEBSITE_ROOT, "src/i18n/ui/common", `${file}.json`);

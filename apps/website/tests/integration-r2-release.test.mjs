@@ -101,10 +101,12 @@ test("real titles and slugs with the word fixture, BTC and the reviewer's two bl
 		for (const expected of ["/404 404.html", "/blog blog/index.html", "/blog/[...slug] blog/nested-review/index.html", "/blog/[...slug] blog/review-entry/index.html"]) {
 			assert.equal(entries.filter((entry) => entry === expected).length, 1, expected);
 		}
-		const posts = readdirSync(join(website, "src/content/blog")).filter((name) => /\.mdx?$/.test(name));
+		// Every post of the collection, in subdirectories too (src/content/blog/notes/limits.md is /blog/notes/limits/;
+		// round 3 check, B important 2).
+		const posts = readdirSync(join(website, "src/content/blog"), { recursive: true }).filter((name) => /\.mdx?$/.test(String(name)));
 		const others = entries.filter((entry) => !["/404 404.html", "/blog blog/index.html"].includes(entry));
 		assert.equal(others.length, posts.length, `one entry per post: ${entries.join(", ")}`);
-		for (const entry of others) assert.match(entry, /^\/blog\/\[\.\.\.slug\] blog\/[a-z0-9-]+\/index\.html$/, entry);
+		for (const entry of others) assert.match(entry, /^\/blog\/\[\.\.\.slug\] blog\/(?:[a-z0-9-]+\/)+index\.html$/, entry);
 	} finally {
 		rmSync(root, { recursive: true, force: true });
 	}

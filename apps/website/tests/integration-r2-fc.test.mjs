@@ -197,11 +197,15 @@ const tableOf = (revision, numbers) =>
 
 test("F important 1: a renamed section makes a stale translation unverifiable even when its fact has no numbers", async () => {
 	// Since integration round 3 the judgment is contract §4.4 word for word (src/lib/learn/stale.ts): a section of the
-	// translation that the English draft does not have is seen with --against only; a critical fact without numbers
-	// (numbers: []) does not make a translation unverifiable, so without --against nothing is reported.
-	for (const [against, expected] of [[true, 1], [false, 0]]) {
+	// translation that the English draft does not have is seen with --against only; since the round 3 check (F
+	// important 3) a critical fact's section the translation lacks counts whatever its numbers (numbers: [] too), so it
+	// is seen without --against as well.
+	for (const against of [true, false]) {
 		const [problems] = await run({ "_en.md": STALE_EN, "_facts.json": tableOf(3, []), "ja.md": STALE_JA("old") }, { facts: "_facts.json", ...(against ? { against: "_en.md" } : {}) });
-		assert.equal(byRule(problems, "stale-unverifiable").length, expected, `${against ? "with" : "without"} --against: ${JSON.stringify(problems)}`);
+		const reported = byRule(problems, "stale-unverifiable");
+		assert.ok(reported.length > 0, `${against ? "with" : "without"} --against: ${JSON.stringify(problems)}`);
+		assert.ok(reported.some((problem) => /critical fact F1 anchors #new/.test(problem.message)), JSON.stringify(reported));
+		if (against) assert.ok(reported.some((problem) => /#old is not a section of the current English draft/.test(problem.message)), JSON.stringify(reported));
 	}
 	// With numbers on the fact, the missing section is seen without --against too.
 	assert.equal(byRule((await run({ "_facts.json": tableOf(3, ["5"]), "ja.md": STALE_JA("old") }, { facts: "_facts.json" }))[0], "stale-unverifiable").length, 1);

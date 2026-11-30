@@ -668,7 +668,9 @@ test("B important 1 (third rework): the first real blog post passes the plain bu
 	// noindex page from the blog's template, here a copy of /blog/), listed by Astro under /blog/[...slug] with its
 	// SHA-256; objects.json recomputed. The list fixed at the 404 page and /blog/ rejected this third entry. (Run in a
 	// copy whose source already has that post, the reviewer's other address, /blog/field-notes/, is used instead.)
-	const file = existing.includes("blog/review-entry/index.html") ? "blog/field-notes/index.html" : "blog/review-entry/index.html";
+	// (A name no post of the source already uses, so the probe never overwrites one: round 3 check, B important 1.)
+	let file = "blog/review-entry/index.html";
+	for (let n = 2; existing.includes(file); n += 1) file = `blog/review-entry-${n}/index.html`;
 	const blog = readFileSync(join(plain.distDir, "blog/index.html"), "utf8");
 	const sha256 = (text) => createHash("sha256").update(text).digest("hex");
 	const addPost = (distDir) => {

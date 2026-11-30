@@ -263,3 +263,19 @@ test("round 3: a risk paragraph with display: contents is judged by the text it 
 		assert.ok(result.browserProblems.some((problem) => problem.includes("risk sentence is not visible")), `${viewport.width}: ${JSON.stringify(result.browserProblems)}`);
 	}
 });
+
+test("round 3 check, F important 5: a risk sentence written in capitals is found and seen whole, on a desktop and a phone (R6)", async () => {
+	const sentence = riskSentence("en");
+	// The reviewer's input: the sentence's own text in capitals (not text-transform), as PERPETUALS CAN RESULT IN ….
+	const capitals = (text) => {
+		const group = [...document.querySelectorAll("[data-cta-group]")].find((element) => element.textContent.includes(text));
+		const carrier = [...group.querySelectorAll("*")].filter((element) => element.textContent.includes(text)).at(-1);
+		carrier.textContent = carrier.textContent.replace(text, text.toUpperCase());
+		return carrier.innerText;
+	};
+	for (const viewport of VIEWPORTS) {
+		const result = await problemsOf("index.html", `(${capitals})(${JSON.stringify(sentence)})`, viewport);
+		assert.ok(result.changed.includes(sentence.toUpperCase()), result.changed);
+		assert.deepEqual(result.browserProblems.filter((problem) => problem.startsWith("R6:")), [], `${viewport.width}`);
+	}
+});

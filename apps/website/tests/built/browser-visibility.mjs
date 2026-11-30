@@ -58,9 +58,9 @@ export async function pageVisibilityProblems({ riskSentence, notice: noticeText 
 			// A group whose terminal links the reader does not see (all hidden at this width) owes no sentence here.
 			if (![...group.querySelectorAll("a")].some((link) => terminal(link) && shown(link))) continue;
 			// The elements that carry the whole sentence in their markup and have no child that does: the sentence's own element.
-			const carriers = [group, ...group.querySelectorAll("*")].filter(
-				(element) => normalize(element.textContent).includes(riskSentence) && ![...element.children].some((child) => normalize(child.textContent).includes(riskSentence)),
-			);
+			// Not case-sensitive, as holdsWhole(): the text may be written in capitals (round 3 check, F important 5).
+			const carries = (element) => normalize(element.textContent).toLowerCase().includes(normalize(riskSentence).toLowerCase());
+			const carriers = [group, ...group.querySelectorAll("*")].filter((element) => carries(element) && ![...element.children].some(carries));
 			if (carriers.length === 0) problems.push(`R6: ${where(group)}: no element carries the risk sentence`);
 			else if (!carriers.some(shown)) problems.push(`R6: ${where(group)}: the risk sentence is not visible in the browser (${carriers.map(where).join(", ")})`);
 			else if (!carriers.some((carrier) => shown(carrier) && holdsWhole(carrier, riskSentence))) {

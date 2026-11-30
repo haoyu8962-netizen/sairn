@@ -4,8 +4,9 @@
 // (scripts/content-rules/checker.mjs, which reports it as `stale-unverifiable`), so the two never disagree.
 //
 // The contract's words: a stale translation (`translatedFrom` below the English draft's `revision`) that has any
-// section anchor that is not in the current English draft, or that does not have a section a critical fact with
-// `numbers` anchors, cannot be checked against the current table and cannot stay online. Every other stale translation
+// section anchor that is not in the current English draft, or that does not have a section a critical fact anchors
+// (with or without `numbers`; 2026-11-30, round 3 check, F important 3), cannot be checked against the current table
+// and cannot stay online. Every other stale translation
 // stays online under the old rule (it is marked stale). A section anchor is an H2 anchor (structure.ts `anchors`).
 
 /** What the decision reads of a fact of the validity table. */
@@ -31,7 +32,7 @@ export interface StaleCheckInput {
 
 /**
  * Why a translation cannot be checked against the current table: one reason per section anchor it has that the current
- * English draft does not, and one per anchor of a critical fact with `numbers` that it does not have. Empty when the
+ * English draft does not, and one per anchor of a critical fact that it does not have (`numbers: []` included). Empty when the
  * translation is not stale (`translatedFrom` not below the English revision) or when it can stay online.
  */
 export function staleUnverifiableReasons(input: StaleCheckInput): string[] {
@@ -43,10 +44,10 @@ export function staleUnverifiableReasons(input: StaleCheckInput): string[] {
 		}
 	}
 	for (const fact of input.facts) {
-		if (!fact.critical || (fact.numbers ?? []).length === 0) continue;
+		if (!fact.critical) continue;
 		for (const anchor of fact.anchors ?? []) {
 			if (!input.translationAnchors.includes(anchor)) {
-				reasons.push(`critical fact ${fact.id ?? "?"} with numbers anchors #${anchor}, a section it does not have`);
+				reasons.push(`critical fact ${fact.id ?? "?"} anchors #${anchor}, a section it does not have`);
 			}
 		}
 	}

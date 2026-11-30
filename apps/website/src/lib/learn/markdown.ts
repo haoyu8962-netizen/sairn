@@ -123,9 +123,12 @@ export function addressTokenProblems(html: string): string[] {
 			const address = attribute.name === "href" || attribute.name === "src";
 			const shown = attribute.name === "title" || (attribute.name === "alt" && part.name === "img");
 			if (!address && !shown) continue;
-			const tokens = address ? tokensInAddress(attribute.value) : [...new Set(tokensIn(attribute.value).tokens)];
-			if (tokens.length === 0) continue;
-			const list = tokens.map((id) => `{{value:${id}}}`).join(", ");
+			// A title or an alt text holds no token at all, so a malformed one (`{{value: fee.taker.base }}`) is reported
+			// here too, as the build reports it (integration round 3 check, F important 2).
+			const found = address ? { tokens: tokensInAddress(attribute.value), malformed: [] as string[] } : tokensIn(attribute.value);
+			const tokens = [...new Set(found.tokens)];
+			if (tokens.length === 0 && found.malformed.length === 0) continue;
+			const list = [...tokens.map((id) => `{{value:${id}}}`), ...found.malformed.map((fragment) => `"${fragment}"`)].join(", ");
 			problems.push(
 				address
 					? `a value token in a link address (${attribute.name}="${attribute.value.slice(0, 80)}": ${list}); a link address holds no value tokens, written or encoded`
