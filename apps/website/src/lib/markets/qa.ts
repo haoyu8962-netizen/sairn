@@ -15,13 +15,15 @@
 //     "qa-review-btc-title" in one file wrote two id="qa-review-btc-title";
 //   - a question or an answer with no visible text once the unseen characters (C's UNSEEN: spaces, format and
 //     default-ignorable characters, controls) are taken out fails, so it never reaches published.json's answers;
-//   - a tag whose name starts with a letter of any script (`<x-café>`, `<é>`) is raw HTML: C's RAW_HTML_IN_QA, the
-//     pattern the schema (rawHtmlIn(…, { anyLetter: true })) and F's checker use too. CommonMark's complete-tag
-//     definition, so `x <y and y stays positive.` is text in all three (merge of round 2: this file's own
-//     `<` + letter rule refused it while the schema and the checker let it through).
+//   - raw HTML is C's rawHtmlIn() (src/lib/learn/html.ts), the one judgment of the schema and F's checker: an HTML
+//     node of the Markdown tree Sätteri, the website's Markdown processor, parses, as in an article's body (shared
+//     contract §5; integration round 3, C important 3, and its merge). So `<div title==value>` (an HTML block) is
+//     HTML, while `x <y and y stays positive.`, `x <y ≤ z > w`, `Compare <日本語>.` and `<x-café>Note</x-café>` (a
+//     tag name is ASCII in CommonMark) are text the page prints as written. (Round 2 had a pattern of its own here
+//     with names of any letter; the merge of round 3 removed it, as C's schema had.)
 
 import { getLocale, type LocaleCode } from "../../i18n/locales.ts";
-import { RAW_HTML_IN_QA, UNSEEN } from "../learn/html.ts";
+import { rawHtmlIn, UNSEEN } from "../learn/html.ts";
 import { splitTokens, tokensIn } from "../learn/markdown.ts";
 import { marketSlug } from "../publication/paths.ts";
 import { formatValue } from "../values/format.ts";
@@ -108,8 +110,8 @@ export function marketQaProblems(files: readonly MarketQaFile[], registered: Rea
 		for (const item of file.items) {
 			for (const [field, text] of [["question", item.q], ["answer", item.a]] as const) {
 				if (!hasVisibleText(text)) problems.push(`${at}: the ${field} of ${item.anchor} has no visible text`);
-				const tag = new RegExp(RAW_HTML_IN_QA.source, RAW_HTML_IN_QA.flags.replace("g", "")).exec(text);
-				if (tag) problems.push(`${at}: the ${field} of ${item.anchor} holds HTML ("${text.slice(tag.index, tag.index + 30)}"); Q&A text is plain text`);
+				const tag = rawHtmlIn(text);
+				if (tag !== null) problems.push(`${at}: the ${field} of ${item.anchor} holds HTML ("${tag.slice(0, 30)}"); Q&A text is plain text`);
 			}
 		}
 	}

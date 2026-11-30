@@ -83,7 +83,7 @@ test("D important 3: a question or an answer without visible text fails the buil
 
 // Integration round 3 (C important 3): a question or an answer is raw HTML by CommonMark's judgment, an article's (C's
 // rawHtmlIn()); a tag name is ASCII there, so <x-café>, <é> and <日本> are text the page prints as written. D's catalog
-// reads C's RAW_HTML_IN_QA, now CommonMark's pattern, until the merge has it call rawHtmlIn().
+// calls rawHtmlIn() since the merge of round 3.
 test("D minor 1, changed in round 3: only a CommonMark tag is a tag in a question or an answer", () => {
 	// The reviewer's input of round 2: "A perpetual. <x-café>Note</x-café>", text since round 3.
 	assert.equal(failure([qaFile("BTC", "en", [item("qa-cafe", "What is it?", "A perpetual. <x-café>Note</x-café>")])]), null);

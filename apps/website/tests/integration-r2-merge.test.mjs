@@ -1,8 +1,9 @@
 // Merge of the integration branch's round 2 rework (feat/site-wave2-int-fc 00e962d1 and feat/site-wave2-int-db
 // b982bebe into feat/site-wave2-integration, 2026-11-30): where the two parts meet, the build (C's marketQaSchema, then
 // D's catalog check in src/lib/markets/qa.ts) and F's checker decide a market Q&A the same way.
-//   - raw HTML: one pattern, C's RAW_HTML_IN_QA (CommonMark's complete tags, names of any letter). D's own `<` +
-//     letter rule refused "x <y and y stays positive.", which the schema and the checker let through;
+//   - raw HTML: one judgment. D's own `<` + letter rule refused "x <y and y stays positive.", which the schema and
+//     the checker let through. Since the merge of round 3 all three call C's rawHtmlIn() (an HTML node of the
+//     Markdown tree Sätteri parses, as in an article's body);
 //   - visible text and the ids the template derives: D's catalog refused a question or an answer that shows nothing
 //     (U+200B, &#8203;, &nbsp;: C's splitTokens() now decodes character references) and anchors whose derived ids
 //     collide (qa-x next to qa-x-title); the checker passed both, so a draft it accepted failed the build.
@@ -99,9 +100,11 @@ test("the checker names the derived id and the empty field as the build does", a
 	assert.deepEqual(await checkerStructure(invisible), ["the question of qa-invisible has no visible text", "the answer of qa-invisible has no visible text"]);
 });
 
-test("D's catalog calls HTML exactly what C's rawHtmlIn() with any-letter names does", () => {
-	for (const text of ["x <y and y stays positive.", "<x-café>Note</x-café>", "<é>", "</é>", "<日本>", "<x-cafe>", "<br/>", "a < b", "<3", "1 <= 2", "<!-- n -->", "<?x ?>", "<![CDATA[ x ]]>", "<!DOCTYPE html>"]) {
-		// The catalog alone (on a real build the schema refuses first), so its own pattern is what is compared.
+// Merge of round 3: D's catalog calls rawHtmlIn() itself, so the comparison is with that function (the reviewer's
+// inputs of int3-c.md, C important 3, among them: <div title==value>, x <y ≤ z > w, Compare <日本語>.).
+test("D's catalog calls HTML exactly what C's rawHtmlIn() does", () => {
+	for (const text of ["x <y and y stays positive.", "<x-café>Note</x-café>", "<x-東京>Note</x-東京>", "<é>", "</é>", "<日本>", "<x-cafe>", "<br/>", "a < b", "<3", "1 <= 2", "<!-- n -->", "<?x ?>", "<![CDATA[ x ]]>", "<!DOCTYPE html>", "<div title==value>", "x <y ≤ z > w", "Compare <日本語>."]) {
+		// The catalog alone (on a real build the schema refuses first), so its own check is what is compared.
 		let catalog = null;
 		try {
 			const files = [{ market: "BTC", locale: "en", revision: 1, rules: [], claims: [], items: [item("qa-one", "Q?", text)], source: { id: "btc/en", filePath: "src/content/market-qa/btc/en.json" } }];
@@ -109,7 +112,7 @@ test("D's catalog calls HTML exactly what C's rawHtmlIn() with any-letter names 
 		} catch (error) {
 			catalog = error.message;
 		}
-		assert.equal(/holds HTML/.test(catalog ?? ""), rawHtmlIn(text, { anyLetter: true }) !== null, `${text}: ${catalog}`);
+		assert.equal(/holds HTML/.test(catalog ?? ""), rawHtmlIn(text) !== null, `${text}: ${catalog}`);
 	}
 });
 

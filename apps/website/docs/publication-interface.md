@@ -77,7 +77,8 @@ interface ProvidedPage {
   eligible: boolean;        // 内容条件
   ineligibleReason: IneligibleReason | null;   // eligible 为假时必填；english-unavailable、
                                                // migration-target-unavailable、migration-never-published
-                                               // 由接口算，提供者不报
+                                               // 由接口算，提供者不报；提供者报的代号见契约第 3 节，
+                                               // 含 C 的旧译文判定 stale-unverifiable（src/lib/learn/stale.ts）
   revision: number | null;        // 文章和术语：本语言这一稿的 revision；市场页和现有页面为 null
   translatedFrom: number | null;  // 文章和术语的译文必填；英文稿和其他类型为 null
   fingerprint: string | null;     // 文章和术语的 valuesHash，市场页的 factsHash；有资格的页面必填

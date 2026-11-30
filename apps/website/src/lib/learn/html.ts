@@ -71,8 +71,8 @@ export function decodeHtml(text: string, { attribute = false }: { attribute?: bo
 
 // Raw HTML as CommonMark defines it (spec 0.31.2, "Raw HTML"), as a pattern: an open tag, a closing tag, a comment, a
 // processing instruction, a declaration or a CDATA section, each complete. Neither C nor F judges with it any more
-// (rawHtmlIn() below asks the Markdown parser); it is kept for the tests that compare with it and for work package
-// D's catalog check (src/lib/markets/qa.ts), which imports RAW_HTML_IN_QA until it calls rawHtmlIn().
+// (rawHtmlIn() below asks the Markdown parser), nor does work package D's catalog check (src/lib/markets/qa.ts, which
+// calls rawHtmlIn() since the merge of integration round 3); it is kept for the tests that compare with it.
 const WS = "[ \\t\\n\\r\\f\\v]";
 const ASCII_NAME = "[A-Za-z][A-Za-z0-9-]*";
 const ASCII_ATTRIBUTE = "[A-Za-z_:][A-Za-z0-9_.:-]*";
@@ -92,19 +92,13 @@ const rawHtml = (name: string, attribute: string) =>
 
 /** CommonMark's inline raw HTML as a pattern: `<b>`, `</b>`, `<br/>`, `<img src=x>`, `<!-- note -->`, `<!DOCTYPE html>`. */
 export const RAW_HTML_IN_TEXT = rawHtml(ASCII_NAME, ASCII_ATTRIBUTE);
-/**
- * The market Q&A's own tag pattern (names of any letter) is gone (integration round 3, C important 3): the name stays
- * only so work package D's catalog check (src/lib/markets/qa.ts) still loads until the merge switches it to
- * rawHtmlIn(); it is CommonMark's pattern above.
- */
-export const RAW_HTML_IN_QA = RAW_HTML_IN_TEXT;
 
 /**
  * The first raw HTML in `text`, or null, by the judgment an article's body gets in the build: an `html` node of the
  * Markdown tree that Sätteri, the website's Markdown processor, parses with the website's settings
  * (markdown-options.mjs rawHtmlNodes(), the parse rawHtmlPlugin() reads). A market Q&A's question and answer are
- * judged by it (shared contract §5; integration round 3, C important 3): C's schema and F's checker call it, and D's
- * catalog check is to call it. `<div title==value>` (an HTML block) is HTML; `x <y ≤ z > w`, `Compare <日本語>.` and
+ * judged by it (shared contract §5; integration round 3, C important 3): C's schema, F's checker and D's catalog
+ * check (src/lib/markets/qa.ts) call it. `<div title==value>` (an HTML block) is HTML; `x <y ≤ z > w`, `Compare <日本語>.` and
  * `<x-café>Note</x-café>` (a tag name is ASCII in CommonMark) are text, which the page prints as written.
  */
 export function rawHtmlIn(text: string): string | null {
