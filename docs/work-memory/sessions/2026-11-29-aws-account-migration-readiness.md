@@ -86,6 +86,10 @@ GitHub 设置不受影响（CI 不部署，不读 AWS 凭据）；域名不变�
    - 用 p42 的 `distribution-config.mjs` 生成两条分发配置（不挂别名、默认证书），与旧账号两条分发的 `get-distribution-config` 按行为顺序、源、策略角色、函数关联、错误页与顶层设置逐项对照：只差 (a) 旧分发多一条已退役的 `/mobile-agent-sync-ticket*` 行为，新配置没有，该路径落到默认行为，请求函数本身对它返回 404；(b) 注释里 `gatu` 改为 `sairn`。
    - **`create-distribution` 两次都被拒：`AccessDenied`，「Your account must be verified before you can add new CloudFront resources」，要求联系 AWS Support。** 账号验证只能由运营方处理。分发没有建成，所以桶策略和给分发的 Lambda 资源策略（两者都要引用分发 ARN）也还没加。上面建好的函数、策略与 OAC 保留在账号里，验证通过后直接用生成好的配置创建分发。生成的配置与 ID 清单留在本机会话的临时目录与共享笔记目录 `cf-build-p42/`。
 7. 运营方要求「直接创建工单」。在 Chrome 的 AWS Support（新版合并体验）里，运营方此前已开过两次 AI 对话，没有建成工单；沿用其中最近一次对话的「创建工单」，提交了一张：案例类型「账户和账单」、服务「账户」、类别 `Other Account Issues`、严重程度「一般问题」（基础支持计划只有这一档，24 小时内回复）、联系方式「网站」、沟通语言中文；主题 `Account verification needed to create CloudFront distributions`，正文是第 6 步报错的原文加说明（与此前给运营方看过的英文草稿相同）。案例 ID `179596130100926`，状态「正在进行」。另一次 AI 对话没有动。
+8. 2026-11-30：运营方转来 AWS 的答复「我们已验证您的账户。您现在可以创建一个 Amazon CloudFront 分发服务了。」按已批准的第三步继续。会话临时目录已被清空，改用共享笔记目录 `cf-build-p42/` 里保存的同一份配置；先核对它引用的 8 个响应头策略、源请求与缓存策略、两个 OAC 都仍在账号里。
+   - 分发：主网 `ENSQPU35TE25`（`d3idsvlvd8t9ih.cloudfront.net`）、测试网 `E25Q52RZGW9P4Q`（`d7ugad1ilu6e4.cloudfront.net`），不挂别名，默认证书。
+   - 桶策略：只允许 `cloudfront.amazonaws.com` 对 `sairn-terminal-2026` 做 `s3:GetObject` 与 `s3:ListBucket`，条件 `AWS:SourceArn` 为这两条分发；`get-bucket-policy-status` 为非公开。
+   - `gatu-terminal-api` 资源策略：每条分发两条语句（`lambda:InvokeFunctionUrl` 与 `lambda:InvokeFunction`，主体 `cloudfront.amazonaws.com`，`SourceArn` 为该分发）。
 
 ## 验证与限制
 
