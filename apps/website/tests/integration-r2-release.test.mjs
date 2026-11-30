@@ -9,7 +9,7 @@
 
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
-import { mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import test from "node:test";
 import { readReleaseFiles } from "../integrations/release-files.mjs";
@@ -94,13 +94,17 @@ test("real titles and slugs with the word fixture, BTC and the reviewer's two bl
 		assert.equal(tests.status, 0, tests.output.split("\n").filter((line) => !/^\s+at /.test(line)).join("\n").slice(-6000));
 		assert.match(tests.output, /ℹ fail 0/);
 		assert.match(tests.output, /ℹ skipped 0/);
-		// The posts as Astro built them: the commented slug gives /blog/nested-review/.
-		assert.deepEqual(published.staticPages.map((page) => `${page.route} ${page.file}`), [
-			"/404 404.html",
-			"/blog blog/index.html",
-			"/blog/[...slug] blog/nested-review/index.html",
-			"/blog/[...slug] blog/review-entry/index.html",
-		]);
+		// The posts as Astro built them: the commented slug gives /blog/nested-review/. The website's own posts, once
+		// there are any, are copied with it: one /blog/[...slug] entry each (merge of integration round 3: with the first
+		// real post in the source, the fixed list of two posts failed `pnpm test`, B important 1's case).
+		const entries = published.staticPages.map((page) => `${page.route} ${page.file}`);
+		for (const expected of ["/404 404.html", "/blog blog/index.html", "/blog/[...slug] blog/nested-review/index.html", "/blog/[...slug] blog/review-entry/index.html"]) {
+			assert.equal(entries.filter((entry) => entry === expected).length, 1, expected);
+		}
+		const posts = readdirSync(join(website, "src/content/blog")).filter((name) => /\.mdx?$/.test(name));
+		const others = entries.filter((entry) => !["/404 404.html", "/blog blog/index.html"].includes(entry));
+		assert.equal(others.length, posts.length, `one entry per post: ${entries.join(", ")}`);
+		for (const entry of others) assert.match(entry, /^\/blog\/\[\.\.\.slug\] blog\/[a-z0-9-]+\/index\.html$/, entry);
 	} finally {
 		rmSync(root, { recursive: true, force: true });
 	}
