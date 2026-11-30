@@ -433,6 +433,62 @@ The sixth round (commit `4af147fd`) changed one classification function in the d
 3,286,638 in total (+16), 1,626,663 static trade startup, 117,769 mobile and 201,070 desktop, with the desktop runtime
 increment 918 bytes under its allowance. Later commits on the branch change tests and documents only.
 
+## Trade-page re-baseline before release p43 (2026-11-30)
+
+The release precheck for p43 built `main` `9710733e` in the release worktree `sairn-release-p43-1130` with the release
+settings: pairing on, the production `.env.local`, Node 22.15.0, pnpm 10.21.0 and release identity
+`cloudfront-2026-11-30-p43`. The build stopped at the budget check, with 467 client chunks and no circular static
+imports:
+
+- `trade-terminal-page` read 131,687, +4,009 over its 127,678 baseline against the 4,000-byte allowance, 9 bytes over.
+
+The other readings passed: total 3,719,890 (+4,888, 5,112 left), static trade startup 1,687,617 (+1,441), mobile
+runtime increment 121,589 (+8,867, 1,133 left), desktop runtime increment 209,401 (+6,718), `token-selector-popup`
+16,242 (479 left), `vaults-page` 30,910 (366 left). The Lambda package built.
+
+Paired protocol builds, run one after the other in two clean detached worktrees on the same machine: `main` `21729a45`
+(before [PR #46](https://github.com/haoyu8962-netizen/sairn/pull/46), the second visual batch of ADR 0060) and `main`
+`9710733e` (after it and the record-only PR #47). Both with Node 22.15.0, pnpm 10.21.0,
+`pnpm install --frozen-lockfile --prefer-offline`, the chart library installed with `scripts/fetch-chart-library.mjs
+--from` a local copy, no `apps/terminal/.env.local`, `NODE_ENV=production`, `NITRO_PRESET=node-server` and the same
+fixed identity (`SAIRN_BUILD_SHA=9710733ef1fac3f0d9b6063330a7d12d8966b9f0`,
+`SAIRN_RELEASE_ID=visual-batch-2-rebaseline`, `SAIRN_BUILD_TIME=2026-11-30T00:00:00.000Z`), pairing off then pairing
+on, each followed by `perf:startup`. All eight steps exited 0. The script, every log and a copy of each client asset
+directory are in the Git-ignored `.worklog/2026-11-30/p43-trade-page-rebaseline/` of the branch worktree.
+
+| Metric | `21729a45` off | `9710733e` off | Change | `21729a45` on | `9710733e` on | Change |
+|---|---:|---:|---:|---:|---:|---:|
+| Client chunks | 466 | 466 | 0 | 467 | 467 | 0 |
+| All client JS + CSS | 3,716,913 | 3,716,657 | −256 | 3,719,895 | 3,719,811 | −84 |
+| Static trade startup (107 assets) | 1,686,372 | 1,686,113 | −259 | 1,687,397 | 1,687,243 | −154 |
+| Mobile runtime increment | 121,598 | 121,595 | −3 | 121,604 | 121,603 | −1 |
+| Desktop runtime increment | 209,556 | 209,439 | −117 | 209,436 | 209,451 | +15 |
+| `trade-terminal-page` | 131,552 | 131,538 | −14 | 131,530 | 131,530 | 0 |
+
+PR #46 therefore did not grow `trade-terminal-page`; it shrank the total and the static startup (the Inter faces left
+the stylesheet). The release precheck reads 157 bytes above the pairing-on protocol build of the same commit
+(131,687 against 131,530), close to the 156 measured before p42 and the 139 before p40. Since the 2026-11-28 raise
+`main` had kept less room than that (155 off, 179 on then; 140 off, 148 on now), so any release build of `main` was
+going to stop here, whatever the next change was. The p42 section below names raising the allowance for this gap as an
+operator decision; on 2026-11-30 the operator chose to re-baseline before p43 rather than cut bytes.
+
+Change to the baselines:
+
+- `trade-terminal-page` is raised by +260 to 127,938; its allowance stays 4,000. Against the new baseline the protocol
+  builds of `9710733e` have 400 (off) and 408 (on) bytes left, and the p43 precheck build 251, above the 200 bytes the
+  release precheck asks for with room for the build-identity spread of about 130 bytes recorded in the 2026-11-29
+  section below.
+- The other baselines are unchanged.
+
+Limits:
+
+- This is a byte measurement, not a browser timing, and the +260 is room, not a measured code change: a later change
+  that grows the page still needs its own paired measurement.
+- The 251 bytes are a reading of one precheck build of `9710733e`. The release itself is built from the merge commit
+  that carries this change, whose identity differs.
+- Both protocol sides use one fixed identity that names the head commit; that is a label, not the base tree's
+  commit.
+
 ## Static trade startup re-baseline after the deep audit batch (2026-11-29)
 
 [PR #35](https://github.com/haoyu8962-netizen/sairn/pull/35) (one pacer for the funding history window and the
