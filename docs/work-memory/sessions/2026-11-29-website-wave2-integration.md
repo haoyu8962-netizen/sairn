@@ -10,7 +10,7 @@
   "summary": "在 53a62b6b 上的集成分支 feat/site-wave2-integration 依次 --no-ff 合并 B 第二步 5ff2ca0a、C 39270b3f、D 0f476bc3、F 04af1c8f（四个分支改的文件没有交集，没有文本冲突），再补齐交接日志记下的接缝 a 到 l：两条路由撞同一网址时构建失败；Tailwind 只扫 src/；C、D 的路由按 page.provider 过滤；bidi 和 D 的夹具构建写各自的发布目录和缓存；真实市场问答改从 C 的 market-qa 集合取、revision 计入 factsHash；D 市场页的 R4、R5 写法挪进 F 的规则模块，并按页面语言套用语言清单的 R5；B 的夹具市场页改用页级 CTA 组；C 的看得见文字直接调用 F 的 visible.mjs；有效期表的 numbers 和 criticalChangedInRevision 两边同一读法；新增全站 lang/dir、F 渲染与 C 构建一致、合并后夹具构建上的 F 页面规则等测试。每条修正都在修正前的头 cbbc0f8a 的副本上跑过、确认会失败。官网单元测试、普通构建、test:dist、test:brand 结果见正文。没有推送、没有开 PR、没有合并到 main。",
   "thread": null,
   "baseCommit": "53a62b6b",
-  "commits": ["b1c34c2f", "10345633", "266a9ea3", "cbbc0f8a", "0599409a", "daf75946", "850c5086", "d6950be4", "f9f697ec", "fec9bb07", "14e956cd", "4fe33701", "279ea5db", "f53eecae", "613404db", "d2561f50", "47471bce", "984c7dc8", "93f45e34", "5c26761e", "911a1acd", "28cb569e", "a1bfc40c", "835e8205"],
+  "commits": ["b1c34c2f", "10345633", "266a9ea3", "cbbc0f8a", "0599409a", "daf75946", "850c5086", "d6950be4", "f9f697ec", "fec9bb07", "14e956cd", "4fe33701", "279ea5db", "f53eecae", "613404db", "d2561f50", "47471bce", "984c7dc8", "93f45e34", "5c26761e", "911a1acd", "28cb569e", "a1bfc40c", "835e8205", "743d05b7"],
   "sources": [
     { "path": "apps/website/astro.config.mjs" },
     { "path": "apps/website/src/styles/global.css" },
@@ -34,7 +34,10 @@
     { "path": "apps/website/tests/integration-r1-gate.test.mjs" },
     { "path": "apps/website/tests/built/page-rules.mjs" },
     { "path": "apps/website/tests/integration-r2-merge.test.mjs" },
-    { "path": "apps/website/tests/market-pages-build.test.mjs" }
+    { "path": "apps/website/tests/market-pages-build.test.mjs" },
+    { "path": "apps/website/src/lib/learn/stale.ts" },
+    { "path": "apps/website/tests/integration-r3-fc.test.mjs" },
+    { "path": "apps/website/tests/built/browser-visibility.mjs" }
   ],
   "supersedes": []
 }
@@ -572,6 +575,58 @@ G-06 和 `status-motion-surface-contract` 这次都没有偶发失败。构建�
 
 - 契约第 4.2 节「读者看到的每个数字」写明含链接和图片的 `title`、图片的 `alt`；禁用写法按 NFKC 读兼容字符；第 12 节或 D 的规则写明 R4、R5 按 NFKC、ASCII 数字、去不可见字符后匹配。
 - 次要，没改（第 1 轮把关已记）：`withoutContractCodes` 把「已知部署方前缀:不存在的代码」整段遮掉，`up to xyz:25X` 仍不报 R5。
+
+## 集成第 3 轮返工：F 与 C 部分（2026-11-30）
+
+负责人加给的一轮，由工作流脚本派给的 FC 代理执行。工作树 `site-int-fc`，分支 `feat/site-wave2-int-fc`，先 `git merge --ff-only 2fa56023` 快进到集成分支头（工作区干净，快进成功）；D 和 B 部分由另一个代理在 `site-int-db` 并行改。评审原文读自研究仓库被忽略的 `.automation/drafts/reviews/int3-c.md`、`int3-f.md`、`int3-d.md`（`int3-b.md` 只读，不归本部分）。范围是协调会话定的**封闭清单** 10 条，清单外的问题只记不修；规格以协调会话刚改过的契约第 2、3、4.2、4.4、7 节和 F 的「2026-11-30 补充」为准。没有改 `src/lib/markets/`、`Market*.astro`、`scripts/content-rules/market-pages.mjs`、`integrations/`、`tests/i18n-*`；B 的注册接口只在 `src/lib/publication/types.ts` 的原因代号里加了 `stale-unverifiable`。临时文件和 `2fa56023` 的 `git archive` 副本只放在本会话的 `scratchpad/int-r3-fc/` 下。代码提交 `743d05b7`。
+
+### 逐条
+
+| 清单 | 评审条目 | 结论 | 处理 |
+|---|---|---|---|
+| 1 | C 阻断：代码里的数字 | 成立 | `document.mjs` 不再把 `<pre>`、`<code>`、`<kbd>`、`<samp>` 排除在正文外，`<pre>` 里每行是一行；`visible.mjs` 删掉 `isCode()`。`` `987.65` `` 和围栏里的 `987.65 percent` 都报 `numbers`，代码里的 `No KYC` 报 R12，代码里的快照合约代码照认 |
+| 2 | C 重要 1、F 重要 1：旧译文 | 成立（两半都成立） | 新文件 `src/lib/learn/stale.ts` 的 `staleUnverifiableReasons()` 照契约 4.4 逐字实现；检查器 `factsFor()` 和构建 `pages.ts` 都调它。构建把它按被抑制处理，原因 `stale-unverifiable`，原因的先后是 `critical-fact-expired`、`value-changed`、`stale-critical`、`stale-unverifiable`。检查器去掉了「只在 `translatedFrom ≥ criticalChangedInRevision` 时才查」的门槛和「任何事实」的宽口径：只认 H2 锚点不在当前英文稿里（带 `--against`），或带 `numbers` 的关键事实锚定的小节缺了 |
+| 3 | C 重要 3：问答的原生 HTML | 成立 | `markdown-options.mjs` 新增 `rawHtmlNodes()`（用 Node 的同步 `require` 载入 Sätteri 的 `satteri` 包，`markdownToMdast()` 加官网的功能开关，找 `html` 节点）；`html.ts` 的 `rawHtmlIn(text)` 改调它，schema 和检查器都调；问答自己的任意字母标签正则删了。`RAW_HTML_IN_QA` 这个名字只为 D 的 `qa.ts` 还能载入而保留，改成 CommonMark 的行内标签写法（`RAW_HTML_IN_TEXT`），等合并时 D 改调 `rawHtmlIn()` 再删 |
+| 4 | F 阻断 1：属性里的取数标记 | 成立 | C 的 `addressTokenProblems()` 加上链接和图片的 `title`、图片的 `alt`：检查器报 `values`，构建（`checkRenderedHtml()`）失败；标题里的 `fee.` 标记仍算高风险 |
+| 5 | F 阻断 2、D 重要 3：豁免的边界 | 成立 | `exemptSpans()`：以数字结尾的专名或合约代码后面紧跟小数部分或百分号、千分号时，名字末尾的数字不豁免；`numbers.mjs` 的数字写法让 U+2212 总是符号，`numberView()` 先把 U+FE63、U+FF0D 读成 U+2212 再做 NFKC。有效期表缺 `revision` 报用法错误；`condition`、`value` 不再读，形状检查也删了 |
+| 6 | D 重要 4：合约代码紧挨汉字 | 成立 | `CONTRACT_CODE_PATTERN` 的边界只看 ASCII 字母、数字和下划线 |
+| 7 | F 阻断 3 的一部分 | 部分成立的那一半修了 | `browser-visibility.mjs`：承载元素的 `innerText`（规整空白、不分大小写）要含词典里的整句风险句、整句受限说明；全部页面在 1280×900 和 390×844 各跑一次。`position: fixed` 移出屏幕那一半按协调会话的决定不在这一轮，写进已知局限 |
+| 8 | F 重要 2：命中检查误报 | 成立 | 瞬间滚动（`behavior: "instant"`）后等两帧；每个 `getClientRects()` 矩形取中心点；依次试 `block` 的 center、start、end；`display: contents` 的元素按子节点判可见、按所在的盒子读 `innerText`。组里在这个宽度下读者看不见任何终端链接时，不要求这一组的风险句（窄屏把整组连链接一起藏起来的情形） |
+| 9 | F 重要 4：西、法、德短句 | 成立 | `writing.mjs` 新增 `NATIVE_LETTERS` 和 `englishLookingProblem()`，替换第 2 轮的「至少两个本语言虚词」门槛（删掉 `minNativeWordsInShortSentence`）；`page-rules.mjs` 的 `shortTextProblems()` 调它 |
+| 10 | 已知局限 | — | `scripts/content-rules/README.md` 末尾新增「已知局限」一节，11 条逐条写明写法、为什么这一轮不修、靠什么兜底 |
+
+README 另补了「集成第 3 轮」一段，第 4、7 条和产物测试一节照新口径改；`docs/content-format.md` 补了 `stale-unverifiable` 一行和原因先后、问答的 HTML 判定、标题和替代文字里的标记、代码和专名边界里的数字。
+
+### 改了口径而跟着改的旧测试
+
+都是协调会话这一轮的决定直接改变了预期，没有放宽：
+
+- `tests/check-content.test.mjs`、`tests/check-content-rendered.test.mjs`：代码块、行内代码不再「不算正文」（`rate = 0.125%`、缩进代码块里的 `8`、`No KYC`、代码里的 `<h2>` 的 `2` 现在都报）；有效期表补上 `revision`，算例改用 `numbers` 放行；`translatedFrom` 小于 `criticalChangedInRevision` 的旧译文从报 `facts` 改为报 `stale-unverifiable`。
+- `tests/integration-r2-fc.test.mjs`：关键事实 `numbers: []` 时，不带 `--against` 不再报 `stale-unverifiable`（契约只算带 `numbers` 的关键事实），另加一条带 `numbers` 时照报；`<x-café>` 改为放行，删掉 `anyLetter` 的断言。
+- `tests/integration-r2-gate.test.mjs`：`<Ω>Note</Ω>` 从拒绝改为放行。
+- `tests/integration-r2-merge.test.mjs`：`<x-café>`、`<é>`、`</é>` 从「两边都拒」改为「两边都放」，加上评审的三个新输入。
+- D 的 `tests/market-review-int2.test.mjs`（第 2 轮的 D 次要 1）：`<x-café>`、`<é>`、`</é>`、`<ü-x>`、`<日本>` 改为放行，ASCII 标签照拒。D 的 `tests/market-pages-build.test.mjs`：「非 ASCII 标签让构建失败」改成「`<div title==value>` 让构建在 schema 处失败」；问答显示的那条夹具构建加了 `<x-café>`、`<x-東京>`、`x <y ≤ z > w`、`Compare <日本語>.`，断言原样作为文字显示、HTML 里转义、不生成元素（照协调会话的要求，`<x-café>`、`<x-東京>` 按 CommonMark 不算标签）。这两份是 D 的测试，改它们只因为 C 的 schema 和 `RAW_HTML_IN_QA` 的口径变了，合并时要和 D+B 代理的改动对齐。
+
+### 测试和修正前的复现
+
+- 新测试 `tests/integration-r3-fc.test.mjs`（14 项），评审里分给本部分的每个具体输入都在里面（C 重要 1 用和 `fixture-c-other` 同形的合成稿：英文 revision 2 把 `#where` 改成 `#where-now`、日译 `translatedFrom: 1` 留着 `#where`，走 C 的 `buildContentReport()`、注册接口和 `manifestData()`，断言日译 `stale-unverifiable`、不在 `pages`、在 `excluded`）。在 `2fa56023` 的 `git archive` 副本（`node_modules` 指向本工作树）上跑：**14 项全败**，13 项是断言失败，1 项是新模块 `stale.ts` 不存在；修正后 14 项全过。
+- `tests/built/locale-page-browser.test.mjs` 新增 6 项（藏掉大半句、只在窄屏藏、平滑滚动、折行链接、固定页头、`display: contents`），全量页面那一项改成两种视口。把新测试文件放进同一个副本、`dist/` 指向本工作树的构建，用旧的 `browser-visibility.mjs` 跑：**6 项新测试全败**，原有 2 项通过。其中「只在窄屏藏」一项在旧代码上失败，只因为断言要求新的 `R6:` 前缀：旧函数在 390 宽下其实也报得出，旧缺口是测试只开 1280 一种视口。另外四项的场景本身在测试里自证：折行时边界框中心落不到链接上、固定页头下居中时链接被盖住、`display: contents` 的元素 `checkVisibility()` 为假。
+
+### 检查结果（Node 24.15.0，修正后的代码）
+
+| 命令 | 结果 |
+|---|---|
+| `pnpm --filter @sairn/website test` | 600 项，600 过，0 失败，0 跳过 |
+| `pnpm --filter @sairn/website build` | 退出 0，7 页，`published.json` 5 个可索引页面，`objects.json` 71 个文件 |
+| `pnpm --filter @sairn/website test:dist` | 168 项，168 过，0 失败，0 跳过（含 `learn-fixture-build`、`integration-site`、`bidi-ar` 的夹具构建，Chromium 两种视口；G-06 这次通过） |
+| `pnpm test:brand` | 退出 0：`brand:check`、`og:check` 通过，终端 vitest 8 个文件 64 项，官网 600 项，`brand-cross-app` 7 项 |
+
+### 留给协调会话和合并代理
+
+- **D 的问答目录检查要改调 `rawHtmlIn()`**：函数在 `apps/website/src/lib/learn/html.ts`，签名 `rawHtmlIn(text: string): string | null`（旧的第二个参数 `{ anyLetter }` 不再有意义，传了也忽略）。D 的 `src/lib/markets/qa.ts` 现在还用 `RAW_HTML_IN_QA` 这个正则（本部分把它改成了 CommonMark 的行内标签写法，所以 `<div title==value>` 这类 HTML 块只有 schema 拦得住，正式构建里 schema 先跑，不漏）。改调之后删掉 `RAW_HTML_IN_QA`，并把 `tests/integration-r2-merge.test.mjs` 里「D 的目录检查和 `rawHtmlIn()` 一致」那项改成直接比 `rawHtmlIn()`。
+- 契约：第 4.4 节写明「小节锚点」指 H2 锚点、检查器不带 `--against` 时看不到第一个条件；第 3 节或 C 的文档写明同时成立时原因的先后；第 5 节写明问答的原生 HTML 判定是「Sätteri 解析出 HTML 节点」（和文章同一个）；F 的「2026-11-30 补充」写明「组里这个宽度下没有看得见的终端链接时不要求风险句」，以及浏览器里的整句比较不分大小写（为了 `text-transform`）。B 的 `docs/publication-interface.md` 的原因代号表要加 `stale-unverifiable`（B 的文档，本部分没改）。
+- `CONTRACT_CODE_PATTERN` 的边界改了，D 的 `market-pages.mjs` 也引用它，紧挨汉字、假名的合约代码在 D 的产物规则里也会被认作代码。
+- 清单外、只记不修：首页在不要求减少动效时，市场目录那块的风险句是滚动进入视口才淡入的（加载时透明度为 0），浏览器检查要是不设 `reducedMotion: "reduce"` 就会报 R6；现在的测试都用减少动效打开页面。
 
 ## 后续与替代关系
 

@@ -1,8 +1,10 @@
 // Reads a rendered draft body (render.mjs) the way a browser shows it (work package F, 2026-11-29). Every rule that
 // looks at a draft's body reads this one model:
 //
-//   prose      the text a reader sees: shown (visible.mjs) and not code; character references decoded by the parser,
-//              runs of white space read as one space, a line break between block elements (a sentence boundary);
+//   prose      the text a reader sees: shown (visible.mjs), inline code and code blocks included (a reader sees them;
+//              shared contract §4.2, 2026-11-30, integration round 3, C blocking); character references decoded by the
+//              parser, runs of white space read as one space (each line of a <pre> its own line), a line break
+//              between block elements (a sentence boundary);
 //              the start number an author gave an ordered list (`24. First item.` renders <ol start="24">); a
 //              link's or an image's `title` (a tooltip) and an image's `alt` (shown in the image's place when it does
 //              not load, and read out), each on a line of its own after the block that holds it. The
@@ -20,7 +22,7 @@
 // references change, is not compared), searching forward from the previous node. A node that cannot be found takes
 // the line after the previous one's; the line is for the report only, never for a decision.
 
-import { domSummary, domView, isClosedDetails, isCode, ownHiding } from "./visible.mjs";
+import { domSummary, domView, isClosedDetails, ownHiding } from "./visible.mjs";
 
 /** Elements a browser lays out as blocks (or table cells and rows): a sentence never runs across their boundary. */
 export const BLOCK_ELEMENTS = new Set([
@@ -162,12 +164,24 @@ export function readRendered(fragment, { body, bodyLine }) {
 			const lineOf = (i) => start + (data.slice(0, i).match(/\n/g)?.length ?? 0);
 			lastLine = lineOf(data.length);
 			all.push(data, lineOf);
-			if (!state.hidden && !state.code) {
-				// White space runs read as one space (CSS white-space: normal); none at the start of a block.
+			if (!state.hidden) {
+				// White space runs read as one space (CSS white-space: normal); none at the start of a block. In a <pre>,
+				// a line break ends a line the reader sees, so it is a sentence boundary there.
 				let chunk = "";
-				const chunkLines = [];
+				let chunkLines = [];
+				const flush = () => {
+					const lines = chunkLines;
+					prose.push(chunk, (i) => lines[i]);
+					chunk = "";
+					chunkLines = [];
+				};
 				for (let i = 0; i < data.length; i += 1) {
 					const char = data[i];
+					if (state.pre && (char === "\n" || char === "\r")) {
+						flush();
+						prose.boundary(lineOf(i));
+						continue;
+					}
 					if (/[ \t\n\r\f]/.test(char)) {
 						const previous = chunk === "" ? prose.text.at(-1) : chunk.at(-1);
 						if (previous === undefined || previous === " " || previous === "\n") continue;
@@ -175,7 +189,7 @@ export function readRendered(fragment, { body, bodyLine }) {
 					} else chunk += char;
 					chunkLines.push(lineOf(i));
 				}
-				prose.push(chunk, (i) => chunkLines[i]);
+				flush();
 			}
 			return;
 		}
@@ -185,7 +199,6 @@ export function readRendered(fragment, { body, bodyLine }) {
 		const tag = view.tag;
 		if (firstElement === null && state.depth === 0) firstElement = element;
 		const hidden = state.hidden || Boolean(ownHiding(view));
-		const code = state.code || isCode(view);
 		const block = BLOCK_ELEMENTS.has(tag);
 		const heading = /^h[1-6]$/.test(tag) ? { depth: Number(tag[1]), element } : null;
 		if (heading && heading.depth === 2) {
@@ -199,11 +212,11 @@ export function readRendered(fragment, { body, bodyLine }) {
 		}
 		// The list's first number, when the author wrote one other than 1: the reader sees it (integration round 2, F
 		// minor 1). Its own line of the prose, so the number rules read it in its section.
-		if (tag === "ol" && element.hasAttribute("start") && !hidden && !code) {
+		if (tag === "ol" && element.hasAttribute("start") && !hidden) {
 			prose.push(`${element.getAttribute("start")}.`, lastLine);
 			prose.boundary(lastLine);
 		}
-		if (!hidden && !code) {
+		if (!hidden) {
 			for (const name of tag === "img" ? ["alt", "title"] : ["title"]) {
 				const text = element.getAttribute(name)?.replace(/\s+/g, " ").trim();
 				if (text) attributeTexts.push({ text, line: lastLine });
@@ -215,7 +228,7 @@ export function readRendered(fragment, { body, bodyLine }) {
 			if (element.hasAttribute("href")) links.push({ href: element.getAttribute("href"), section: sections.length - 1, line: lastLine });
 		}
 		if (tag === "img" && element.hasAttribute("src")) links.push({ href: element.getAttribute("src"), section: sections.length - 1, line: lastLine });
-		const next = { hidden, code, depth: state.depth + 1, quote: state.quote || tag === "blockquote", list: state.list || tag === "li" };
+		const next = { hidden, pre: state.pre || tag === "pre", depth: state.depth + 1, quote: state.quote || tag === "blockquote", list: state.list || tag === "li" };
 		const children = [...element.childNodes];
 		const summary = isClosedDetails(view) ? domSummary(element) : null;
 		for (const child of children) {
@@ -248,7 +261,7 @@ export function readRendered(fragment, { body, bodyLine }) {
 			flushAttributes();
 		}
 	};
-	for (const child of [...fragment.childNodes]) visit(child, { hidden: false, code: false, depth: 0, quote: false, list: false });
+	for (const child of [...fragment.childNodes]) visit(child, { hidden: false, pre: false, depth: 0, quote: false, list: false });
 	flushAttributes();
 
 	for (const [index, section] of sections.entries()) {

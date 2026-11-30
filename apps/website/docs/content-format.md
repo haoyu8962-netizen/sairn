@@ -171,9 +171,10 @@ Hyperliquid settles funding every hour.
 | 译文的 `translatedFrom` 小于 `criticalChangedInRevision` | 这份译文失去资格 | `stale-critical` |
 | 非关键事实过期或依赖的值变了 | 只在构建日志里报警 | — |
 | 英文版不可生成（被抑制、已撤下） | 各语言译文一起不生成 | `english-unavailable`（注册接口算） |
-| 译文的 `translatedFrom` 小于英文稿的 `revision`，但不小于 `criticalChangedInRevision` | 照常生成，发布清单标 `stale`；英文稿那次版本变大的发布（台账 `revisionAt`）之后超过 14 天时构建报警：按时刻比，14 天整不报，多一秒就报（`revisionAt` 为 `2026-11-10T06:00:00Z` 时，`2026-11-24T06:00:01Z` 的构建报警） | — |
+| 旧译文（`translatedFrom` 小于英文稿的 `revision`）按当前有效期表核对不了：它的某个 H2 锚点不在当前英文稿里，或某条带 `numbers` 的关键事实锚定的小节它没有（共用契约 4.4，2026-11-30；`src/lib/learn/stale.ts`，F 的检查器调同一个函数报 `stale-unverifiable`） | 这份译文失去资格，不进发布清单的 `pages`，要重译 | `stale-unverifiable` |
+| 其余旧译文：`translatedFrom` 小于英文稿的 `revision`，但不小于 `criticalChangedInRevision` | 照常生成，发布清单标 `stale`；英文稿那次版本变大的发布（台账 `revisionAt`）之后超过 14 天时构建报警：按时刻比，14 天整不报，多一秒就报（`revisionAt` 为 `2026-11-10T06:00:00Z` 时，`2026-11-24T06:00:01Z` 的构建报警） | — |
 
-过期一条和依赖的值变了同时出现时，报 `critical-fact-expired`。失去资格是可恢复的：复核后更新这份表，页面在下一次构建重新生成，首发日期不变。
+过期一条和依赖的值变了同时出现时，报 `critical-fact-expired`；几条同时成立时依次取 `critical-fact-expired`、`value-changed`、`stale-critical`、`stale-unverifiable` 的第一条。失去资格是可恢复的：复核后更新这份表，页面在下一次构建重新生成，首发日期不变。
 
 ## 5 市场页的问答 `market-qa`
 
@@ -217,7 +218,7 @@ Hyperliquid settles funding every hour.
 | `items[].anchor` | 以 `qa-` 开头，只用 `a-z`、`0-9`、`-`，同一个文件里不重复。模板由锚点派生的 id（条目的 `<anchor>`、标题的 `<anchor>-title`）和问答区块自己的 `questions`、`questions-title` 在一页上也不能重复：`qa-x` 和 `qa-x-title` 同在一个文件里会写出两个 `id="qa-x-title"`，构建失败（工作包 D 的 `src/lib/markets/qa.ts`），检查器报 `structure` |
 | `items[].q`、`items[].a` | 里面的取数标记按第 6.4 节的写法：编号没登记、写法不对、用字符引用或反斜杠写出的标记（`&#123;&#123;value:…&#125;&#125;`、`\{\{value:…\}\}`），都让这个文件、也就是构建失败 |
 
-- 问题和回答是纯文本，不写原生 HTML。判定照 CommonMark 对原生 HTML 的定义，要有完整的标签（`<b>`、`</span>`、`<br/>`、`<!-- … -->`、声明 `<!DOCTYPE …>`、`<![CDATA[ … ]]>`、处理指令 `<? … ?>`）；`a < b`、`<3` 和没有闭合的 `x <y and y stays positive.` 不算。问答里标签名的第一个字可以是任何文字的字母（`<x-café>Note</x-café>` 也算）。C 的 `marketQaSchema` 让这个文件、也就是构建失败，F 的检查器报 `structure`，两边调同一个函数（`src/lib/learn/html.ts` 的 `rawHtmlIn()`；2026-11-30 集成第 2 轮）。
+- 问题和回答是纯文本，不写原生 HTML。判定照 CommonMark 对原生 HTML 的定义，要有完整的标签（`<b>`、`</span>`、`<br/>`、`<!-- … -->`、声明 `<!DOCTYPE …>`、`<![CDATA[ … ]]>`、处理指令 `<? … ?>`）；`a < b`、`<3` 和没有闭合的 `x <y and y stays positive.` 不算。判定和文章正文同一个（2026-11-30 集成第 3 轮）：把问题或回答交给官网的 Markdown 处理器 Sätteri 解析，解析出 HTML 节点就算原生 HTML。所以 HTML 块的开头 `<div title==value>` 也算；标签名只认 ASCII 字母，`x <y ≤ z > w`、`Compare <日本語>.`、`<x-café>Note</x-café>` 都是文字，页面原样显示。C 的 `marketQaSchema` 让这个文件、也就是构建失败，F 的检查器报 `structure`，两边调同一个函数（`src/lib/learn/html.ts` 的 `rawHtmlIn()`）。
 - 问题和回答要有看得见的文字：解码字符引用、去掉看不见的字符（空白、`\p{Cf}`、`Default_Ignorable_Code_Point`、控制字符，C 的 `UNSEEN`）之后什么都不剩的（`\u200B`、`&#8203;`、`&nbsp;`），构建失败，检查器报 `structure`；只有一个取数标记的算有文字。两边调工作包 D 的 `hasVisibleText()`。
 - 页面按浏览器的规则解码字符引用后显示问题和回答，只转义一次：`A &copy; B &amp; C.` 显示成「A © B & C.」（C 的 `splitTokens()`，工作包 D 的模板读它）。F 的检查器也按解码后的文字查。
 - 问题和回答里不写任何数字（费率、金额、日期、时长都一样），需要时用取数标记或指向页面上由数据生成的区块；F 的检查器报 `numbers`。
@@ -267,9 +268,9 @@ Hyperliquid settles funding every hour.
 
 ### 6.4 取数标记
 
-- 会变的数字和品牌名不写进正文，写 `{{value:<编号>}}`，例如 `{{value:fee.taker.base}}`、`{{value:brand.name}}`。可以用在 `title`、`description`、`keyPoints`、`aliases` 和正文里；不能用在链接地址里，含 `<https://…>` 自动链接：渲染后地址里不论是原样的还是网址编码后的标记，构建都失败（2026-11-30 集成第 2 轮）。
+- 会变的数字和品牌名不写进正文，写 `{{value:<编号>}}`，例如 `{{value:fee.taker.base}}`、`{{value:brand.name}}`。可以用在 `title`、`description`、`keyPoints`、`aliases` 和正文里；不能用在链接地址里，含 `<https://…>` 自动链接：渲染后地址里不论是原样的还是网址编码后的标记，构建都失败（2026-11-30 集成第 2 轮）；也不能用在链接标题（`[risk](/risk/ "…")`）、图片的替代文字和图片标题里，构建失败（集成第 3 轮）。
 - 编号必须已登记（第 7 节），否则构建失败。写法必须一字不差：两个花括号、`value:`、编号、两个花括号，中间没有空格；任何别的 `{{` 写法构建失败。
-- **正文里的数字**（F 的检查器，集成第 1 轮定）：读者看得见的每一个数字（任何文字的数字，含全角、阿拉伯-印度数字、天城文数字）都报 `numbers`，除非它来自取数标记、是有效期表 `numbers` 字段在它锚定的小节里登记过的算例数字、属于快照里的合约代码，或是 `HIP-3` 这类名称里的数字。不按单位判断：`0.045 percent`、`6 months`、`3 standard contracts`、`₹ 500` 一样报。阅读时长由模板生成，不写在正文里。用英文单词拼出的数字（`eight hours`）检查器看不出，靠流水线的两模型核查。规则写在 `scripts/content-rules/README.md`。
+- **正文里的数字**（F 的检查器，集成第 1 轮定）：读者看得见的每一个数字（任何文字的数字，含全角、阿拉伯-印度数字、天城文数字）都报 `numbers`，行内代码和代码块里的也算（集成第 3 轮），除非它来自取数标记、是有效期表 `numbers` 字段在它锚定的小节里登记过的算例数字、属于快照里的合约代码，或是 `HIP-3`、`S&P 500` 这类名称里的数字。名称的豁免只到名称本身：`S&P 500%`、`S&P 500.5`、`HIP-3.5` 照报；真正的负号（`−`）总算进数字。不按单位判断：`0.045 percent`、`6 months`、`3 standard contracts`、`₹ 500` 一样报。阅读时长由模板生成，不写在正文里。用英文单词拼出的数字（`eight hours`）检查器看不出，靠流水线的两模型核查。规则写在 `scripts/content-rules/README.md`。
 - **花括号写普通字符。** 用 HTML 字符引用（`&#123;`、`&#x7b;`、`&lbrace;`、`&lcub;` 和对应的右括号）或 Markdown 的反斜杠转义（`\{`）写出的标记，渲染后读者会看到一个值，源文件的检查却看不到它，它就不计入 `valuesHash`，也绕过译文的标记比对。所以这样写一律让构建失败（正文、front matter 和问答都查），不当作标记处理。另外渲染出的 HTML 里的标记必须和源文件里的逐个对应，不对应（例如标记落进了链接地址）也失败。只解 HTML 字符引用和 Markdown 反斜杠转义，**不解网址编码**：链接地址里的 `%7B%7B` 只是数据，`[Braces as data](/blog/?q=%7B%7B)` 能构建；写在链接地址里的 `{{value:…}}` 渲染后变成网址编码，构建把地址按网址编码解开再找标记，照样失败（自动链接的显示文字里还留着一个标记、计数对得上，也失败）。
 - 识别标记的实现只有一份（`src/lib/learn/markdown.ts` 的 `TOKEN`）：源文件检查、渲染时换值、`valuesHash` 和译文的标记比对都用它。
 - 构建时取值并按页面语言格式化：同一个费率在英语是 `0.045%`，在德语是 `0,045 %`，数值相同；数字一律用拉丁数字。正文里的数字值外面包一层从左到右的隔离（`<bdi dir="ltr">`），阿拉伯语里不会被打乱。

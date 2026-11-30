@@ -719,19 +719,19 @@ test("Q&A anchors whose derived ids collide and a Q&A without visible text fail 
 	assert.match(result.output, /fixturedex-stocka\/en\.json: the answer of qa-invisible-reference has no visible text/);
 });
 
-// Merge of round 2: the collection's schema (C's rawHtmlIn() with any-letter names, round 2 C important 4) now
-// refuses the reviewer's <x-café> before D's catalog sees the file, so the build fails on the schema's message; D's
-// catalog applies the same pattern (RAW_HTML_IN_QA) to what reaches it (tests/market-review-int2.test.mjs).
-test("a Q&A answer with a non-ASCII tag fails the build", () => {
+// Integration round 3 (C important 3): the collection's schema judges raw HTML as an article's body is judged (C's
+// rawHtmlIn(): an HTML node of the Markdown tree Sätteri parses). The reviewer's HTML block fails the build on the
+// schema's message; <x-café> is text in CommonMark and shows as written (next test).
+test("a Q&A answer that opens an HTML block fails the build", () => {
 	const result = brokenBuild("tag", (root) => {
 		editQa(join(root, "fixturedex-stocka/en.json"), (data) => ({
 			...data,
-			items: [...data.items, { group: "review.four", anchor: "qa-cafe", q: "What is it?", a: "A perpetual. <x-café>Note</x-café>" }],
+			items: [...data.items, { group: "review.four", anchor: "qa-block", q: "What is it?", a: "<div title==value>" }],
 		}));
 	});
 	assert.notEqual(result.status, 0, "the build succeeded");
 	assert.match(result.output, /market-qa → fixturedex-stocka\/en\*\* data does not match collection schema/);
-	assert.match(result.output, /raw HTML "<x-café>": questions and answers are plain text/);
+	assert.match(result.output, /raw HTML "<div title==value>": questions and answers are plain text/);
 });
 
 // Merge of round 2: C's splitTokens() now hands D's template decoded text (round 2, C important 4), and D's catalog
@@ -750,6 +750,11 @@ test("a built Q&A shows character references decoded once and an unclosed `<y` a
 						...data.items,
 						{ group: "review.copy", anchor: "qa-review-copy", q: "Which signs?", a: "A &copy; B &amp; C." },
 						{ group: "review.less", anchor: "qa-review-less", q: "Is it plain text?", a: "x <y and y stays positive." },
+						// Integration round 3 (C important 3): text in CommonMark, so text on the page.
+						{ group: "review.cafe", anchor: "qa-review-cafe", q: "Is it a tag?", a: "A perpetual. <x-café>Note</x-café>" },
+						{ group: "review.tokyo", anchor: "qa-review-tokyo", q: "Is it a tag?", a: "A perpetual. <x-東京>Note</x-東京>" },
+						{ group: "review.compare", anchor: "qa-review-compare", q: "Is it a tag?", a: "x <y ≤ z > w" },
+						{ group: "review.japanese", anchor: "qa-review-japanese", q: "Is it a tag?", a: "Compare <日本語>." },
 					],
 				}));
 			}
@@ -769,6 +774,16 @@ test("a built Q&A shows character references decoded once and an unclosed `<y` a
 	assert.ok(html.includes("A © B &amp; C."), "the ampersand is escaped exactly once in the HTML");
 	assert.equal(answer("qa-review-less"), "x <y and y stays positive.");
 	assert.ok(html.includes("x &lt;y and y stays positive."), "the less-than sign is escaped once");
+	for (const [id, text] of [
+		["qa-review-cafe", "A perpetual. <x-café>Note</x-café>"],
+		["qa-review-tokyo", "A perpetual. <x-東京>Note</x-東京>"],
+		["qa-review-compare", "x <y ≤ z > w"],
+		["qa-review-japanese", "Compare <日本語>."],
+	]) {
+		assert.equal(answer(id), text, `${id} shows as written`);
+		assert.ok(html.includes(text.replaceAll("<", "&lt;").replaceAll(">", "&gt;")) || html.includes(text.replaceAll("<", "&lt;")), `${id}: escaped, no element`);
+	}
+	assert.equal(findAll(document, (element) => element.name === "x-café" || element.name === "x-東京" || element.name === "日本語").length, 0, "no element is made");
 });
 
 test("every id of a built market page is unique, the Q&A's derived ids included", () => {

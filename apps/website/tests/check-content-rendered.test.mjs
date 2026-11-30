@@ -157,7 +157,9 @@ test("an unclosed fence in a list item ends with the list item: No KYC after it 
 });
 
 test("a fence right after a list marker is code; headings in list items and raw HTML headings are reported (important 2)", async () => {
-	assert.deepEqual(await one("- ```\n  No KYC\n  ```"), [], "the fenced No KYC is code");
+	// The fence is code, and code is text the reader sees: its wording is read (integration round 3, C blocking).
+	assert.deepEqual(byRule(await one("- ```\n  No KYC\n  ```"), "R12").length, 1, "the fenced No KYC is code, read as shown");
+	assert.deepEqual(byRule(await one("- ```\n  No KYC\n  ```"), "structure"), [], "and no heading or HTML");
 	assert.deepEqual(byRule(await one("- # Nested title"), "structure").map((problem) => problem.message), ['an H1 in the body ("Nested title"), also inside a quote or list; the template writes the only H1 from title']);
 	assert.deepEqual(byRule(await one("- ## Nested title"), "structure").map((problem) => problem.message), [
 		'an H2 inside a list ("Nested title"); write each H2 on its own line, outside quotes, lists and other blocks',
@@ -171,8 +173,9 @@ test("a fence right after a list marker is code; headings in list items and raw 
 // --------------------------------------------------------------------------------------------------------------
 // Important 3 and 4: only what a reader sees is read; links as the renderer resolves them
 
-test("code and link addresses are not prose; a multi-line link definition resolves; HTML attributes are raw HTML (important 3, 4)", async () => {
-	assert.deepEqual(await one("The example `rate = 0.125%` is code."), []);
+test("link addresses are not prose; a multi-line link definition resolves; HTML attributes are raw HTML (important 3, 4)", async () => {
+	// Code is text the reader sees since integration round 3 (C blocking): its number is reported.
+	assert.deepEqual(written(await one("The example `rate = 0.125%` is code.")), ["0.125"]);
 	assert.deepEqual(await one("See [the notes]( /risk/12% ) first."), []);
 	assert.deepEqual(rawHtml(await one('<span title="x > 12%">Illustration</span>')), ['<span title="x > 12%">', "</span>"]);
 	assert.deepEqual(await one("See [the notes][r].\n\n[r]:\n  /risk/"), [], "Astro links it to /risk/");
@@ -227,7 +230,10 @@ test("a stale translation's numbers pass only in a section a critical fact of th
 	assert.deepEqual(await check(japanese(2, "funding-example-new")), []);
 	assert.deepEqual(written(await check(japanese(2, "funding-example-new", "手数料は 0.05% です。"))), ["0.05"], "another rate elsewhere is reported");
 	const changed = await check(japanese(1));
-	assert.ok(byRule(changed, "facts").some((problem) => /anchors #funding-example-new/.test(problem.message)), "translatedFrom 1 < 2: a critical fact changed since");
+	// translatedFrom 1 < 2: a critical fact changed since. Since integration round 3 every stale translation is judged
+	// by the one rule of contract §4.4 (src/lib/learn/stale.ts): the critical fact with numbers anchors a section it
+	// does not have, so it is stale-unverifiable (the build suppresses it as stale-critical first).
+	assert.ok(byRule(changed, "stale-unverifiable").some((problem) => /anchors #funding-example-new/.test(problem.message)), JSON.stringify(changed));
 	assert.deepEqual(written(changed), ["1000", "0.045"]);
 	// Without --against the same reading holds, from the table's revision.
 	const [alone] = await run({ "_facts.json": table, "ja.md": japanese(2) }, { facts: "_facts.json" });

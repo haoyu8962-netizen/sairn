@@ -30,6 +30,7 @@ import { MARKDOWN_SETTINGS, markdownSettingsData } from "../../markdown-options.
 import { aliasProblems } from "../../src/lib/learn/aliases.ts";
 import { decodeHtml, rawHtmlIn } from "../../src/lib/learn/html.ts";
 import { addressTokenProblems, applyAnchors, checkFinalIds, encodedTokenProblem, encodedTokens } from "../../src/lib/learn/markdown.ts";
+import { staleUnverifiableReasons } from "../../src/lib/learn/stale.ts";
 import { answerProblems, readRenderedStructure } from "../../src/lib/learn/structure.ts";
 import { templateIds } from "../../src/lib/learn/template-ids.ts";
 import { hasVisibleText, QA_BLOCK_IDS, qaItemIds } from "../../src/lib/markets/qa.ts";
@@ -37,7 +38,7 @@ import { readRendered } from "./document.mjs";
 import { brandLiteralPattern, FORBIDDEN_CLAIMS, HIP3_CROSS_MARGIN, hip3CrossMarginSentences, LATENCY_CLAIM, PLAN_RULES } from "./english.mjs";
 import { FrontMatterError, splitFrontMatter } from "./frontmatter.mjs";
 import { LOCALE_LISTS_DIR, LocaleListError, loadLocaleLists, requireLocaleList, serializableList } from "./locale-lists.mjs";
-import { ALLOWED_SENTENCES, asciiDigits, decimalOf, NUMBER_NAMES, NUMBER_PATTERN, numberMatches, numbersOf, sentencesOf } from "./numbers.mjs";
+import { ALLOWED_SENTENCES, asciiDigits, decimalOf, NUMBER_NAMES, NUMBER_PATTERN, numberMatches, numbersOf, sentencesOf, TRUE_MINUS } from "./numbers.mjs";
 import { astroDependencyManifest, parseFragment, renderDraft } from "./render.mjs";
 import {
 	ENGLISH_CLOSED_CLASS,
@@ -69,7 +70,7 @@ export const TYPES = ["learn", "glossary", "market-qa", "ui"];
  * it, with nothing to bump by hand (integration round 2, F minor 2).
  */
 const RULE_SOURCE_DIR = fileURLToPath(new URL("./", import.meta.url));
-const C_SOURCES = ["src/lib/learn/structure.ts", "src/lib/learn/markdown.ts", "src/lib/learn/html.ts", "src/lib/learn/html-entities.json", "src/lib/learn/aliases.ts", "src/lib/learn/template-ids.ts", "src/lib/values/fingerprint.ts", "src/lib/markets/qa.ts"];
+const C_SOURCES = ["src/lib/learn/structure.ts", "src/lib/learn/stale.ts", "src/lib/learn/markdown.ts", "src/lib/learn/html.ts", "src/lib/learn/html-entities.json", "src/lib/learn/aliases.ts", "src/lib/learn/template-ids.ts", "src/lib/values/fingerprint.ts", "src/lib/markets/qa.ts"];
 
 function listRuleSources(directory) {
 	return readdirSync(directory, { withFileTypes: true }).flatMap((entry) => {
@@ -104,9 +105,12 @@ export const LEGAL_PATHS = ["/terms/", "/privacy/", "/risk/", "/support/"];
 /**
  * Contract codes, the checker's own rule (the R10 patterns of english.mjs, shared with copy-contract.test.mjs, are
  * not this one): a dex prefix of a lowercase letter and up to 15 lowercase letters or digits, a colon, and a code of
- * capitals and digits with at least one capital. `xyz:TSM`, `xyz:Q`, `dex2:ZZZ` and `para:2Y` are all codes.
+ * capitals and digits with at least one capital. `xyz:TSM`, `xyz:Q`, `dex2:ZZZ` and `para:2Y` are all codes. Its edges
+ * look only at ASCII letters, digits and the underscore (shared contract §4.2, 2026-11-30; integration round 3, D
+ * important 4): `xyz:SP500の価格は何ですか。` and `合约xyz:SP500参考什么？` hold the code xyz:SP500, while
+ * `xyz:SP500X` and `axyz:SP500` are other codes (not in the snapshot).
  */
-export const CONTRACT_CODE_PATTERN = /(?<![\p{L}\p{N}_])[a-z][a-z0-9]{0,15}:(?=[A-Z0-9]*[A-Z])[A-Z0-9]+(?![\p{L}\p{N}_])/u;
+export const CONTRACT_CODE_PATTERN = /(?<![A-Za-z0-9_])[a-z][a-z0-9]{0,15}:(?=[A-Z0-9]*[A-Z])[A-Z0-9]+(?![A-Za-z0-9_])/u;
 const CONTRACT_CODE = new RegExp(CONTRACT_CODE_PATTERN.source, "gu");
 
 /** A value token exactly as work package C's Markdown handler reads it: no spaces, an id of a-z, 0-9, `.` and `-`. */
@@ -284,8 +288,7 @@ export async function checkFiles({ type, files, against, facts, snapshot, cwd = 
 	// checked without --against has no English revision to compare with; its table's revision stands for it.
 	if (factTable) {
 		const englishRevision = english?.revision ?? parsed.find((file) => file.locale === "en")?.revision;
-		// A full fact table of the pipeline names no revision and is not compared; a validity table always does.
-		if (Number.isInteger(englishRevision) && factTable.revision !== undefined && factTable.revision !== englishRevision) {
+		if (Number.isInteger(englishRevision) && factTable.revision !== englishRevision) {
 			throw new CheckerUsageError(
 				`--facts ${facts} is the table of revision ${factTable.revision}, but the English draft is revision ${englishRevision}: give the table of the current English draft`,
 			);
@@ -349,8 +352,10 @@ function readFactTable(path, shown) {
 	if (typeof table?.key !== "string" || !Array.isArray(table.facts)) {
 		throw new CheckerUsageError(`${shown} is not a fact table: it needs "key" and a "facts" array`);
 	}
-	// As the collection schema reads a validity table (src/lib/learn/schema.ts factsSchema): a revision from 1, and
-	// criticalChangedInRevision from 0 (no critical fact changed yet) up to the revision.
+	// As the collection schema reads a validity table (src/lib/learn/schema.ts factsSchema): a revision from 1, always
+	// there (shared contract §4.4, 2026-11-30: a table without one is a usage error), and criticalChangedInRevision from
+	// 0 (no critical fact changed yet) up to the revision.
+	if (table.revision === undefined) throw new CheckerUsageError(`${shown}: the fact table has no "revision"; give the validity table of the current English draft`);
 	for (const [key, least] of [
 		["revision", 1],
 		["criticalChangedInRevision", 0],
@@ -376,11 +381,6 @@ function readFactTable(path, shown) {
 			)
 		) {
 			throw new CheckerUsageError(`${shown}: facts[${index}].numbers must be a list of distinct canonical decimals such as "1000" and "0.045"`);
-		}
-		for (const key of ["condition", "value"]) {
-			if (fact[key] !== undefined && fact[key] !== null && typeof fact[key] !== "string" && typeof fact[key] !== "number") {
-				throw new CheckerUsageError(`${shown}: facts[${index}].${key} must be text`);
-			}
 		}
 	}
 	return table;
@@ -727,10 +727,11 @@ function parseQa(base, fromName, context) {
 		}
 	}
 	// A question or an answer is plain text and holds no HTML (integration round 1, decision 1), by the one function
-	// C's schema calls (rawHtmlIn(): CommonMark's raw HTML, names of any letter; round 2), on the text as written; and,
-	// as the schema does, a value token written with character references or escapes is refused.
+	// C's schema calls (rawHtmlIn(): an HTML node of the Markdown tree Sätteri parses, the judgment of an article's
+	// body; integration round 3, C important 3), on the text as written; and, as the schema does, a value token
+	// written with character references or escapes is refused.
 	for (const entry of base.strings) {
-		const tag = rawHtmlIn(entry.raw, { anyLetter: true });
+		const tag = rawHtmlIn(entry.raw);
 		if (tag !== null) add(entry.line, "structure", `raw HTML ${JSON.stringify(tag)} in a Q&A ${entry.key === "q" ? "question" : "answer"}: questions and answers are plain text, without HTML tags or comments`);
 		for (const fragment of encodedTokens(entry.raw, true)) add(entry.line, "values", encodedTokenProblem(fragment));
 	}
@@ -774,7 +775,7 @@ function parseUi(base, fromName) {
 
 /**
  * The texts a reader sees, each with a function from an index in it to a file line: a draft's rendered prose (shown,
- * not code) and its shown front matter values; a Q&A file's questions and answers; a dictionary's values.
+ * code included since integration round 3) and its shown front matter values; a Q&A file's questions and answers; a dictionary's values.
  */
 function shownViews(file) {
 	const strings = file.strings.map(({ text, line }) => ({ text, line: () => line }));
@@ -924,7 +925,8 @@ function checkOne(file, context) {
 	if (context.english) compareWithEnglish(file, context.english, context.englishProblems ?? [], context, add);
 
 	const riskyRules = file.rules.some((rule) => ruleSet.highRiskRules.includes(rule));
-	const riskyTokens = tokens.some((id) => ruleSet.riskValuePrefixes.some((prefix) => id.startsWith(prefix)));
+	// A token in an attribute (refused, values) still tells the risk the draft was written with (integration round 3).
+	const riskyTokens = [...tokens, ...(file.attributeTokens ?? [])].some((id) => ruleSet.riskValuePrefixes.some((prefix) => id.startsWith(prefix)));
 	// A draft whose front matter cannot be read is treated as high-risk: its rules are unknown.
 	const unreadable = (file.type === "learn" || file.type === "glossary") && !file.parsedFrontMatter;
 	const risk = file.type !== "ui" && (riskyRules || riskyTokens || facts.critical || unreadable) ? "high" : "normal";
@@ -967,18 +969,16 @@ function withoutExemptTerms(prose, context) {
 
 /**
  * What the fact table says about `file`: its risk basis, whether it has a critical fact, its problems ({ rule,
- * message }), and the numbers each section may write by hand (a worked example registered as a critical fact and
- * anchored to the section: its `numbers`, shared contract §4.4, or the numbers of a full fact table's `condition` and
- * `value`).
+ * message }), and the numbers each section may write by hand: a worked example registered as a critical fact and
+ * anchored to the section, by its `numbers` and nothing else (shared contract §4.4, 2026-11-30: `condition`, `value`
+ * and every other field are not read).
  *
- * A translation the contract lets stay online while it is stale (§4.4: `translatedFrom` below the English revision,
- * but not below `criticalChangedInRevision`) is not compared anchor by anchor (§4.2). But it can stay online only
- * while its sections are still the current English draft's: when one of its H2 anchors is not an anchor of the
- * current English draft (--against), or an anchor of any fact of the current table (critical or not, with numbers or
- * not) is not one of its sections, the English draft has renamed or added a section since: that is
- * `stale-unverifiable` (it cannot stay online; it needs a new translation; integration round 1, decision 3; round 2,
- * F important 1). Its numbers are allowed only in its sections whose anchor is an anchor of a critical fact of the
- * table; elsewhere they are reported as `numbers`.
+ * A stale translation (`translatedFrom` below the English revision: --against's, or the table's without it) is judged
+ * by work package C's staleUnverifiableReasons() (src/lib/learn/stale.ts), the function the build suppresses it with:
+ * a section anchor of it that the current English draft does not have (known only with --against), or a section a
+ * critical fact with `numbers` anchors that it does not have, is `stale-unverifiable` (integration round 3, C important
+ * 1 and F important 1). Other differences of a stale translation's sections are no problem (§4.2). Its numbers are
+ * allowed only in its sections a critical fact anchors; elsewhere they are reported as `numbers`.
  */
 function factsFor(file, context) {
 	const table = context.factTable;
@@ -987,36 +987,32 @@ function factsFor(file, context) {
 	const problem = (rule, message) => result.problems.push({ rule, message });
 	if (table.key !== file.identity) problem("facts", `the fact table is for "${table.key}", not "${file.identity}"`);
 	result.critical = table.facts.some((fact) => fact.critical);
-	const anchors = file.anchors ?? null;
+	const anchors = file.anchors ?? [];
 	const currentRevision = Number.isInteger(context.english?.revision) ? context.english.revision : table.revision;
 	const stale = file.locale !== "en" && Number.isInteger(file.translatedFrom) && Number.isInteger(currentRevision) && file.translatedFrom < currentRevision;
-	const allowedStale = stale && Number.isInteger(table.criticalChangedInRevision) && file.translatedFrom >= table.criticalChangedInRevision;
-	// One problem per translation, with every reason.
-	const reasons = [];
-	const unverifiable = (reason) => reasons.push(reason);
-	if (allowedStale && anchors && Array.isArray(context.english?.anchors)) {
-		for (const anchor of anchors.filter((anchor) => !context.english.anchors.includes(anchor))) unverifiable(`its section #${anchor} is not an H2 anchor of the current English draft`);
+	if (stale) {
+		const reasons = staleUnverifiableReasons({
+			translatedFrom: file.translatedFrom,
+			englishRevision: currentRevision,
+			translationAnchors: anchors,
+			englishAnchors: Array.isArray(context.english?.anchors) ? context.english.anchors : null,
+			facts: table.facts,
+		});
+		if (reasons.length > 0) {
+			problem(
+				"stale-unverifiable",
+				`this stale translation (translatedFrom ${file.translatedFrom}, English revision ${currentRevision}) cannot be checked against the current table (${reasons.join("; ")}), so it cannot stay online; translate it again`,
+			);
+		}
 	}
 	for (const fact of table.facts) {
-		const missing = anchors ? (fact.anchors ?? []).filter((anchor) => !anchors.includes(anchor)) : [];
-		const numbers = [...(fact.numbers ?? [])];
-		if (fact.critical && typeof fact.condition === "string" && fact.condition.trim() !== "") numbers.push(...numbersOf(`${fact.condition}\n${fact.value ?? ""}`, "en"));
-		if (!allowedStale) {
-			for (const anchor of missing) problem("facts", `fact ${fact.id ?? "?"} anchors #${anchor}, which is not an H2 anchor of the draft`);
-		} else {
-			for (const anchor of missing) unverifiable(`fact ${fact.id ?? "?"}${fact.critical ? " (critical)" : ""} anchors #${anchor}, which it does not have`);
-		}
+		const missing = (fact.anchors ?? []).filter((anchor) => !anchors.includes(anchor));
+		if (!stale) for (const anchor of missing) problem("facts", `fact ${fact.id ?? "?"} anchors #${anchor}, which is not an H2 anchor of the draft`);
 		if (!fact.critical) continue;
 		for (const anchor of (fact.anchors ?? []).filter((anchor) => !missing.includes(anchor))) {
 			if (!result.allowed.has(anchor)) result.allowed.set(anchor, new Set());
-			for (const number of numbers) result.allowed.get(anchor).add(number);
+			for (const number of fact.numbers ?? []) result.allowed.get(anchor).add(number);
 		}
-	}
-	if (reasons.length > 0) {
-		problem(
-			"stale-unverifiable",
-			`this stale translation (translatedFrom ${file.translatedFrom}, English revision ${currentRevision}) no longer has the current English draft's sections (${reasons.join("; ")}), so it cannot be checked against the current table and cannot stay online; translate it again`,
-		);
 	}
 	return result;
 }
@@ -1058,17 +1054,32 @@ function namePattern(names) {
 }
 
 /**
+ * What may follow a name or a code that ends in a digit and makes that digit part of a number (shared contract §4.2,
+ * 2026-11-30; integration round 3, F blocking 2 and D important 3): a decimal part (`.5`, `,5`, `٫5`, full-width
+ * `．５`) or a per cent or per mille sign, after white space too (`%`, `％`, `٪`, `‰`, `﹪`), with any character a
+ * browser draws as nothing in between. A digit cannot follow: the name and code patterns already refuse one.
+ */
+const NUMBER_CONTINUES = /^[\p{Default_Ignorable_Code_Point}\p{Cf}]*(?:[.,٫．，][\p{Default_Ignorable_Code_Point}\p{Cf}]*\p{Nd}|\s*[%％٪‰﹪])/u;
+
+/**
  * The spans of `text` (as the reader sees it) that are not numbers: a well-formed value token (the build fills it),
  * a contract code of the snapshot and a name of numberNames(), each found in the text as it is. Only a token
  * recognised as one is left out: `｛｛0.045%｝｝` and `{&#8203;{0.045%}&#8288;}` are text with a number (integration
- * round 2, F blocking 1).
+ * round 2, F blocking 1). A name's or a code's exemption ends where the name ends: when a decimal part or a per cent
+ * sign follows its last digits, those digits are read with what follows, as one number (`S&P 500%`, `s&p 500 %`,
+ * `S&P 500.5`, `HIP-3.5`, `xyz:SP500.5`; integration round 3, F blocking 2 and D important 3).
  */
 function exemptSpans(text, context) {
 	const spans = [];
+	const exempt = (match) => {
+		const end = match.index + match[0].length;
+		const digits = /\p{Nd}+$/u.exec(match[0]);
+		spans.push([match.index, digits && NUMBER_CONTINUES.test(text.slice(end)) ? end - digits[0].length : end]);
+	};
 	for (const match of text.matchAll(VALUE_TOKEN)) spans.push([match.index, match.index + match[0].length]);
-	for (const match of text.matchAll(CONTRACT_CODE)) if (context.snapshot.coins.has(match[0])) spans.push([match.index, match.index + match[0].length]);
+	for (const match of text.matchAll(CONTRACT_CODE)) if (context.snapshot.coins.has(match[0])) exempt(match);
 	const names = namePattern(context.ruleSet.numberNames ?? []);
-	if (names) for (const match of text.matchAll(names)) spans.push([match.index, match.index + match[0].length]);
+	if (names) for (const match of text.matchAll(names)) exempt(match);
 	return spans;
 }
 
@@ -1085,7 +1096,8 @@ function numberView(text, context) {
 	const map = [];
 	for (let index = 0; index < text.length; ) {
 		const char = String.fromCodePoint(text.codePointAt(index));
-		const normal = exempt[index] ? " " : FORMAT_CHAR.test(char) ? "" : asciiDigits(char.normalize("NFKC"));
+		// A true minus sign stays one (NFKC turns U+FE63 and U+FF0D into the ASCII hyphen; numbers.mjs TRUE_MINUS).
+		const normal = exempt[index] ? " " : FORMAT_CHAR.test(char) ? "" : TRUE_MINUS.test(char) ? "−" : asciiDigits(char.normalize("NFKC"));
 		for (let k = 0; k < normal.length; k += 1) {
 			out += normal[k];
 			map.push(index);

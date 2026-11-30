@@ -108,17 +108,28 @@ export function tokensInAddress(address: string): string[] {
 	return [...new Set(found)];
 }
 
-/** Link addresses of the rendered HTML (href and src) that hold a value token, with the problem text. */
+/**
+ * The attributes of the rendered HTML that hold a value token, with the problem text: a link address (href, src),
+ * written or percent-encoded, and a link's or an image's title and an image's alt text (shared contract §4.2,
+ * 2026-11-30: a token goes in the body's text only; integration round 3, F blocking 1:
+ * `[risk](/risk/ "{{value:fee.taker.base}}")`, `![{{value:brand.name}}](/a.png)`, `![x](/a.png "{{value:x}}")`).
+ * One function for the build (checkRenderedHtml()) and the content checker (`values`).
+ */
 export function addressTokenProblems(html: string): string[] {
 	const problems: string[] = [];
 	for (const part of tokenizeHtml(html)) {
 		if (part.kind !== "tag" || part.closing) continue;
 		for (const attribute of part.attributes) {
-			if (attribute.name !== "href" && attribute.name !== "src") continue;
-			const tokens = tokensInAddress(attribute.value);
+			const address = attribute.name === "href" || attribute.name === "src";
+			const shown = attribute.name === "title" || (attribute.name === "alt" && part.name === "img");
+			if (!address && !shown) continue;
+			const tokens = address ? tokensInAddress(attribute.value) : [...new Set(tokensIn(attribute.value).tokens)];
 			if (tokens.length === 0) continue;
+			const list = tokens.map((id) => `{{value:${id}}}`).join(", ");
 			problems.push(
-				`a value token in a link address (${attribute.name}="${attribute.value.slice(0, 80)}": ${tokens.map((id) => `{{value:${id}}}`).join(", ")}); a link address holds no value tokens, written or encoded`,
+				address
+					? `a value token in a link address (${attribute.name}="${attribute.value.slice(0, 80)}": ${list}); a link address holds no value tokens, written or encoded`
+					: `a value token in the ${attribute.name === "alt" ? "alt text of an image" : `title of ${part.name === "img" ? "an image" : "a link"}`} (${attribute.name}="${attribute.value.slice(0, 80)}": ${list}); write value tokens in the body's text only`,
 			);
 		}
 	}

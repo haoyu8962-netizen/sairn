@@ -7,8 +7,9 @@
 //   - it has aria-hidden="true", or the `sr-only` class (shown to screen readers only, not to a reader's eyes);
 //   - it is a <dialog> without `open`, or a <script>, <style>, <template> or <noscript>;
 //   - it sits in a <details> without `open` and is not that element's first <summary> (or inside it).
-// HTML comments are not text. Code (<pre>, <code>, <kbd>, <samp>) is shown but is not prose: the content checker
-// leaves it out of the text the wording and number rules read (isCode()).
+// HTML comments are not text. Code (<pre>, <code>, <kbd>, <samp>) is shown, and the content checker reads it with the
+// rest of the prose: its numbers and wording are checked like any other text (shared contract §4.2, 2026-11-30;
+// integration round 3, C blocking).
 //
 // A `style` attribute is never read, so it neither hides nor shows anything: the site's content security policy has
 // no 'unsafe-inline' in style-src (astro.config.mjs; tests/built/site.test.mjs holds the built pages to it), so a
@@ -18,7 +19,6 @@
 // the pages hide text with.
 
 const NOT_RENDERED = new Set(["script", "style", "template", "noscript"]);
-const CODE = new Set(["pre", "code", "kbd", "samp"]);
 
 /**
  * Why `element` itself (not its ancestors) hides its content, or null. `view` reads the element: `tag` (lower case)
@@ -36,8 +36,6 @@ export function ownHiding(view) {
 /** Whether `view` is a <details> without `open`. */
 export const isClosedDetails = (view) => view.tag === "details" && view.attr("open") === null;
 
-/** Whether the element is code: shown, but not prose. */
-export const isCode = (view) => CODE.has(view.tag);
 
 // ---------------------------------------------------------------------------------------------------------------
 // The two trees

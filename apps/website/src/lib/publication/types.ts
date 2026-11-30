@@ -25,6 +25,8 @@ export type IneligibleReason =
 	| "market-ineligible"
 	| "english-unavailable"
 	| "stale-critical"
+	/** A stale translation that cannot be checked against the current fact table (§4.4, src/lib/learn/stale.ts). */
+	| "stale-unverifiable"
 	| "migration-target-unavailable"
 	| "migration-never-published"
 	| "batch-closed";
