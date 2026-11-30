@@ -10,7 +10,7 @@
   "summary": "在 53a62b6b 上的集成分支 feat/site-wave2-integration 依次 --no-ff 合并 B 第二步 5ff2ca0a、C 39270b3f、D 0f476bc3、F 04af1c8f（四个分支改的文件没有交集，没有文本冲突），再补齐交接日志记下的接缝 a 到 l：两条路由撞同一网址时构建失败；Tailwind 只扫 src/；C、D 的路由按 page.provider 过滤；bidi 和 D 的夹具构建写各自的发布目录和缓存；真实市场问答改从 C 的 market-qa 集合取、revision 计入 factsHash；D 市场页的 R4、R5 写法挪进 F 的规则模块，并按页面语言套用语言清单的 R5；B 的夹具市场页改用页级 CTA 组；C 的看得见文字直接调用 F 的 visible.mjs；有效期表的 numbers 和 criticalChangedInRevision 两边同一读法；新增全站 lang/dir、F 渲染与 C 构建一致、合并后夹具构建上的 F 页面规则等测试。每条修正都在修正前的头 cbbc0f8a 的副本上跑过、确认会失败。官网单元测试、普通构建、test:dist、test:brand 结果见正文。没有推送、没有开 PR、没有合并到 main。",
   "thread": null,
   "baseCommit": "53a62b6b",
-  "commits": ["b1c34c2f", "10345633", "266a9ea3", "cbbc0f8a", "0599409a", "daf75946", "850c5086", "d6950be4", "f9f697ec", "fec9bb07", "14e956cd", "4fe33701", "279ea5db", "f53eecae", "613404db", "d2561f50", "47471bce", "984c7dc8", "93f45e34"],
+  "commits": ["b1c34c2f", "10345633", "266a9ea3", "cbbc0f8a", "0599409a", "daf75946", "850c5086", "d6950be4", "f9f697ec", "fec9bb07", "14e956cd", "4fe33701", "279ea5db", "f53eecae", "613404db", "d2561f50", "47471bce", "984c7dc8", "93f45e34", "5c26761e", "911a1acd", "28cb569e", "a1bfc40c", "835e8205"],
   "sources": [
     { "path": "apps/website/astro.config.mjs" },
     { "path": "apps/website/src/styles/global.css" },
@@ -32,7 +32,9 @@
     { "path": "apps/website/src/lib/learn/schema.ts" },
     { "path": "apps/website/tests/integration-r1-merge.test.mjs" },
     { "path": "apps/website/tests/integration-r1-gate.test.mjs" },
-    { "path": "apps/website/tests/built/page-rules.mjs" }
+    { "path": "apps/website/tests/built/page-rules.mjs" },
+    { "path": "apps/website/tests/integration-r2-merge.test.mjs" },
+    { "path": "apps/website/tests/market-pages-build.test.mjs" }
   ],
   "supersedes": []
 }
@@ -465,6 +467,62 @@ G-06 和 `status-motion-surface-contract` 这次都没有偶发失败。
 - 契约第 7 节：`published.json` 多一个 `staticPages`（`[{ key, route, file, sha256 }]`）；出计划打印自己的目录、被信号中断时退出码 128 加信号编号、`.release` 落在 `dist/` 里时退出 1。第 5 节：问答模板由锚点派生的 id 一页内唯一、问答要有可见文字、`<` 后紧跟字母即标签。第 12 节：目录链接的豁免只在行的最后一格、槽位 `directory_<coinSlot(市场)>`。第 8 节的站点地图由协调会话改。
 - 合并时注意：`tests/built/page-rules.mjs` 和 `tests/built/locale-page-rules.test.mjs` 是 F 的文件，这边只删了 `fixtureLeaks()` 的字样部分；`qa.ts` 的 `LETTER_TAG` 和另一个代理改的 C 的共用模式口径相同，合并后可以只留共用的；C 的 `docs/content-format.md` 第 5.2 节没有改。
 
+## 集成第 2 轮返工：合回集成分支（2026-11-30）
+
+由工作流脚本派给的合并代理执行，工作树 `site-wave2-integration`。临时文件、`git archive` 出的 `d2a2a6a2` 和 `a1bfc40c` 副本（`node_modules` 链到本工作树）、测试的 `TMPDIR` 只放在本会话的 `scratchpad/int-r2-merge/` 下。没有推送、没有开 PR、没有合并到 main。
+
+### 合并
+
+- 合并前用 `git -C` 核对：集成分支头 `d2a2a6a2`，`feat/site-wave2-int-fc` 头 `00e962d1`，`feat/site-wave2-int-db` 头 `b982bebe`，两条分支的分叉点都是 `d2a2a6a2`。
+- `28cb569e`：`--no-ff` 合并 F 与 C 部分，没有冲突。（第一次用 `merge:` 开头的提交信息被 commitlint 拒了，改用前几次合并的 `chore(website): merge …` 写法。）
+- `a1bfc40c`：`--no-ff` 合并 D 与 B 部分。代码没有文本冲突：两边都改了 `tests/built/page-rules.mjs`，F 与 C 改的是 `shortTextProblems()`（es/fr/de 要两个本语言虚词），D 与 B 删的是 `fixtureLeaks()` 的 fixture 字样和 `real` 参数，改动不在同一处，自动合并；F 与 C 没有在别处用 `real` 参数调 `fixtureLeaks()`。唯一的冲突在这份记录：两边各追加了一节、各自的「检查结果」表和「后续与替代关系」。处理：两节都留，各带自己的检查结果表；「后续与替代关系」合成一段。
+
+### 交叉处逐条
+
+| 交叉处 | 合并后的情况 | 处理 |
+|---|---|---|
+| 问答的原生 HTML：C 的 schema 和 F 的检查器用 `rawHtmlIn(…, { anyLetter: true })`（CommonMark 完整标签，名字首字可为任何字母），D 的 `qa.ts` 另有 `LETTER_TAG`（`<` 或 `</` 后紧跟字母就算） | 不一致：`x <y and y stays positive.`（C 重要 4 评审点名的误报）schema 和检查器放行，D 的目录检查让构建失败 | `qa.ts` 删掉 `LETTER_TAG`，改用 C 导出的 `RAW_HTML_IN_QA`（就是 `rawHtmlIn` 的 any-letter 模式）。D 的测试里评审的输入（`<x-café>`、`<é>`、`</é>`、`<日本>`、`<b>`、`<br/>`）照样拒，`a < b`、`<3`、`1 <= 2` 照样过 |
+| 问答没有可见文字：D 的构建按 `hasVisibleText()` 拒（去掉 C 的 `UNSEEN` 后什么都不剩） | 合并后 `splitTokens()` 先解码（F 与 C 部分），所以 `&#8203;`、`&nbsp;` 这类字符引用也被认作看不见，和页面一致；但检查器只查 `trim()` 后非空，`\u200B`、`&#8203;`、`&nbsp;` 都通过，构建却失败 | 检查器对问答调 D 的 `hasVisibleText()`，报 `structure`，带行号 |
+| 问答派生 id：D 的构建拒 `qa-x` 和 `qa-x-title` 同文件（两个 `id="qa-x-title"`） | 检查器只查锚点本身重复，放行 | 检查器调 D 的 `qaItemIds()`、`QA_BLOCK_IDS`，信息和构建的一字不差，报 `structure`。`src/lib/markets/qa.ts` 加进 `ruleSourceDigests()`，计入 `rulesVersion` |
+| D 的产物测试「派生 id 撞车、无可见文字、非 ASCII 标签让构建失败」 | 合并后失败：C 的 schema 现在先拒 `<x-café>`（Astro 报 `InvalidContentEntryDataError`），构建走不到 D 的目录检查，测试等的 D 的四条信息都不出现。网站单元测试 18 项失败都是它（另外 17 项是在法律变更副本里重跑市场测试的外层测试） | 拆成两次构建：派生 id 和无可见文字（加一条只有 `&#8203;` 的回答）等 D 的信息；`<x-café>` 等 schema 的信息 |
+| F 与 C 代理的待决 1：`splitTokens()` 交给 D 的模板的是解码后的文字 | D 的 `qaTextParts()` 不用改；没有产物测试 | 新增产物测试：夹具股票页的问答加 `A &copy; B &amp; C.` 和 `x <y and y stays positive.`（英文、日文两份都加，免得译文锚点不齐），页面上显示成「A © B & C.」和原文，HTML 里 `&amp;`、`&lt;` 各只转义一次 |
+| 所有数字默认拒绝后问答的回答 | 检查器按解码后的问答文字查数字：`The fee is 500 dollars.`、`It is '500'.`、`It is &#53;00 dollars.`、`It is 5\u034F00.` 在问答回答里都报 `numbers`（本次手工核对；引号一项 F 与 C 的测试已覆盖）。构建本来就不按数字拒稿（文章也一样，数字规则是检查器的），没改 | 无 |
+| D 与 B 代理的合并提示：`page-rules.mjs`、`locale-page-rules.test.mjs` | 见上「合并」，没有交叉 | 无 |
+| D 与 B 代理的待决：C 的 `docs/content-format.md` 第 5.2 节没写新的问答规则 | 原生 HTML 和解码已由 F 与 C 部分写进；派生 id 唯一、要有可见文字没写 | 第 5.2 节补这两条；`scripts/content-rules/README.md` 补检查器的这两条和 `rulesVersion` 的新源文件 |
+
+### 测试和修正前的复现
+
+- 新测试 `tests/integration-r2-merge.test.mjs`（4 项）：16 个问答输入上构建（schema 加 D 的目录检查）和检查器的取舍逐条相同；检查器的信息和构建的相同；D 的目录认作 HTML 的正好是 `rawHtmlIn(…, { anyLetter: true })` 认的（14 个输入）；`rulesVersion` 含 `qa.ts`。在修正前的合并头 `a1bfc40c` 的副本上：**4 项全败**（第一项败在 `x <y` 被构建拒，第二项败在检查器不报派生 id，第三项败在 `x <y`，第四项 `qa.ts` 不在指纹里）。在 `d2a2a6a2` 的副本上整个文件加载失败（没有 `ruleSourceDigests`），算 1 项失败。修正后 4 项全过。
+- `tests/market-pages-build.test.mjs`：拆开的两项是测试本身的修正（原来那一项在 `a1bfc40c` 上失败，见上表），在 `a1bfc40c` 副本上两项都过；新加的「解码一次、`<y` 是文字」在 `a1bfc40c` 副本上**失败**（构建报 `the answer of qa-review-less holds HTML ("<y and y stays positive.")`，英文、日文两份），修正后通过。
+- 评审里的每个具体输入：问答这几条（`<x-café>`、`qa-review-btc`/`qa-review-btc-title`、U+200B、`x <y and y stays positive.`、`A &copy; B &amp; C.`）都进了上面两个文件。
+
+### 检查结果（Node 24.15.0，`TMPDIR` 指本会话临时目录，修正后的代码）
+
+| 命令 | 结果 |
+|---|---|
+| 合并后、修正前 `pnpm --filter @sairn/website test` | 572 项，554 过，18 失败，0 跳过（都出自上表 D 的产物测试） |
+| `pnpm --filter @sairn/website test` | 578 项，578 过，0 失败，0 跳过（含 D、B 的夹具构建和网站副本构建） |
+| `pnpm --filter @sairn/website build` | 退出 0，7 页，`published.json` 5 个可索引页面、`staticPages` 2 项，`objects.json` 71 个文件 |
+| `pnpm --filter @sairn/website test:dist` | 162 项，162 过，0 失败，0 跳过（含 `learn-fixture-build`、`integration-site`、`bidi-ar` 的夹具构建和 Chromium 检查；G-06 通过） |
+| `pnpm test:brand` | 退出 0：`brand:check`、`og:check` 通过，终端 vitest 8 个文件 64 项（`status-motion-surface-contract` 通过），官网 578 项，`brand-cross-app` 7 项 |
+| `pnpm memory:test` / `pnpm memory:check` | 12 项全过 / 失败，仍是旧记录引用 Git 忽略的 `apps/terminal/public/charting_library/charting_library.js`（ENOENT），和前几轮相同 |
+
+G-06 和 `status-motion-surface-contract` 这次都没有偶发失败。构建和检查是在修正提交前的工作树上跑的（代码和 `835e8205` 相同），所以 `published.json` 的 `commit` 记的是 `a1bfc40c`。
+
+### 普通构建的 dist/ 与 d2a2a6a2 的比较
+
+`d2a2a6a2` 的 `git archive` 副本上普通构建（不带 `WEBSITE_FIXTURES`），和本次普通构建逐文件比较：
+
+- `dist/` 下只有一处不同：两份内容相同的图标 `xyz--SKHX.CbyBNWDf.svg`、`xyz--SKHY.CbyBNWDf.svg` 这次输出的是后一个名字，`index.html` 里四处 `src` 跟着变。把这两个名字换成同一个占位后 `index.html` 逐字节相同，两个 SVG `cmp` 相同。这是前几节记过的旧行为（内容相同的图标在两次构建之间换名），不是这一轮的改动。
+- `.release/published.json`：多了 D 与 B 部分的 `staticPages`（`/404`、`/blog` 两项）；首页的 `sha256` 跟着上面的图标名变；`builtAt` 不同；`commit` 副本里是 `null`（副本不是 git 仓库）。去掉这几项后两份相同。
+- `.release/objects.json`：图标的路径和 `index.html` 的 `md5`，原因同上。
+
+### 留给协调会话
+
+- 契约第 5 节（问答）：两份修正的说法要合成一条。F 与 C 部分写的是「原生 HTML 照 CommonMark 的完整标签定义，标签名、属性名首字可为任何文字的字母」；D 与 B 部分写的是「`<` 或 `</` 后紧跟任何字母就是标签」。合并后实现的是前者（`x <y and y stays positive.` 不算），三处（schema、D 的目录检查、检查器）同一个模式。另加：派生 id 唯一、要有可见文字，检查器也报 `structure`。
+- 契约第 9 节：`rulesVersion` 的源文件哈希另含 D 的 `src/lib/markets/qa.ts`（检查器现在调它）。
+- 两个修复代理的其余待决和契约改动原样转交，见上两节；这次合并没有替它们定。
+
 ## 后续与替代关系
 
-第 1 轮返工合回并经把关修正后，集成分支的代码头是 `93f45e34`。第 2 轮返工的 F 与 C 部分（`feat/site-wave2-int-fc`）和 D 与 B 部分（`feat/site-wave2-int-db`）已由合并代理合回集成分支，见下一节。没有替代任何记录。
+第 1 轮返工合回并经把关修正后，集成分支的代码头是 `93f45e34`。第 2 轮返工的 F 与 C 部分（`feat/site-wave2-int-fc`，`00e962d1`）和 D 与 B 部分（`feat/site-wave2-int-db`，`b982bebe`）已合回集成分支（`28cb569e`、`a1bfc40c`），交叉处的修正是 `835e8205`（这份记录另起一个提交）；下一步由协调会话安排把关。没有替代任何记录。
