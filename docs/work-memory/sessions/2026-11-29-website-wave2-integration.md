@@ -523,6 +523,56 @@ G-06 和 `status-motion-surface-contract` 这次都没有偶发失败。构建�
 - 契约第 9 节：`rulesVersion` 的源文件哈希另含 D 的 `src/lib/markets/qa.ts`（检查器现在调它）。
 - 两个修复代理的其余待决和契约改动原样转交，见上两节；这次合并没有替它们定。
 
+## 集成第 2 轮返工：独立把关（2026-11-30）
+
+由工作流脚本派给的把关代理执行，对象是集成分支头 `d1fc88a7`。临时文件、`git archive` 出的副本（`d1fc88a7` 两份：一份做变异、一份做首发；`d2a2a6a2` 一份）、测试的 `TMPDIR` 只放在本会话的 `scratchpad/int-r2-gate/` 下；变异都在副本里做，工作树里只留下面这个修正提交。
+
+### 范围核对
+
+- `git diff --name-only 53a62b6b...HEAD` 的文件只在 `apps/website/`（295 个）和 `docs/work-memory/`（5 个）下；没有 `package.json`、锁文件、`apps/terminal`、`legal/`、`brand/`、`.github/`、`deploy/`、`docs/adr/`。
+- `git ls-remote --heads origin` 只有 `main`，没有第二波的任何分支。
+
+### 评审输入逐条复验（合并后的代码）
+
+| 评审 | 原输入 | 同类的新输入 | 结论 |
+|---|---|---|---|
+| B 重要 1 | 标题 `Testing fixture` 的正式文章首发 | 再加 slug `jig-and-fixture-c-guide`、BTC 和 ETH 英语写入首发台账、普通构建，跑**全部** `test:dist` | 已关：162/162、0 跳过（slug 以 `fixture-` 开头的正式文章被 C 的构建按规则拒绝，属预期） |
+| B 重要 2、3 | `slug: "nested-review" # stable address`；`/markets/fixturedex-stocka/probe.txt` | `slug: 'kept-address'   # stable`；普通 `dist/` 里加 `/learn/fixture-c-expired/probe.txt`、`/markets/fixturedex-pending/notes.json` 并改 `objects.json` | 已关：博客页登记进 `staticPages`；两个文件在 `dist/` 和 `objects.json` 两处都被 `integration-site`、`markets` 报出 |
+| C 重要 2 | `<https://example.test/?q={{value:brand.name}}>` | 路径里的标记、小写 `%7b%7b`、图片地址里的标记；`/blog/?q=%7B%7B` 对照 | 已关：都报 `values`，对照通过 |
+| C 重要 3、4 | `### Extra {#mark-price}`、`{#UPPER}`；问答 `A &copy; B &amp; C.`、`x <y and …` | H4 重复锚点、H6 `{#Bad_ID}`、H3 `{#trade}`；`Shown as &lt;b&gt; text.` | 已关：锚点都报 `structure`；字符引用和不完整的 `<` 检查器、schema、D 的目录检查都通过 |
+| D 重要 1、2 | `What does S&P 500 track?`；`'30'`、`’٣’` | `S&P 5001`、`HIP-31`；`«30»`、`“７”` | 已关：专名通过，多出的数字照报 |
+| D 重要 3 | `qa-review-btc` 与 `-title`；只有 U+200B | `qa-x`/`qa-x-title`；U+3164、`&shy;&#x2060;`、问题只有 U+034F；`qa-questions` 对照 | 已关：检查器和构建都报，对照都通过 |
+| D 重要 4、5 | `<p>24/7 trading</p>`；`leverage:×25.` | `２４/７`、`٢٤/٧`、`24&#8203;/7`；`×２５`、`×٢٥`、`×&#8203;25` | **新输入放行，已修**：R4、R5 按原文匹配，不做 NFKC、不换数字、不去不可见字符 |
+| F 阻断 1、2 | `’999 units`、`｛｛0.045%｝｝`、`{&#8203;{0.045%}&#8288;}`；`### Scope **{#500}**` | `«42»`、`‘12’`、`′88`、`"７"`、`5&#847;00`、`&#53;&#48;`、紧贴取数标记的 `7`、链接文字、表格、`7)` 列表、泰米尔数字；`#### Scope *{#25%}*`；**链接 `title`、图片 `alt` 里的数字** | 其余都报；**`title`、`alt` 放行，已修**（第 1 轮把关已记为次要未改，读屏和悬停提示都显示这些字） |
+| F 阻断 3 | `N&#847;o KYC`、`N&#65039;o KYC` | U+3164、U+115F、U+E0020；**全角 `Ｎｏ ＫＹＣ`**；**链接 `title`、图片 `alt` 里的 `No KYC`** | 不可见字符都报；**全角和 `title`/`alt` 放行，已修** |
+
+稿件里的原生 HTML 另外逐个试过（检查器和构建用的同一个处理器）：`<details>`、`<svg>`、无引号属性的 `<img>`/`<a>`、单独的 `</div>`、`<!DOCTYPE>`、处理指令、CDATA、`<br>`、大写 `<SCRIPT>`、自闭合自定义元素、跨行标签、表格单元格、链接文字、标题、列表、引用、注释、带属性的 `<abbr>`，全部报 `structure`，处理器也都找到原生 HTML；行内代码、`&lt;b&gt;`、`a < b > c` 通过；文章里的 `<x-café>` 不是 CommonMark 的 HTML，按文字转义显示，两边一致。
+
+### 修正
+
+- `scripts/content-rules/document.mjs`：链接和图片的 `title`、图片的 `alt` 作为读者看到的文字，在所在块结束后各占一行读进 `prose`（不拆开所在句子，`Guaranteed [profit](… "…")` 仍是一句）。
+- `scripts/content-rules/checker.mjs`：`wordingView()` 把 NFKC 和 NFC 不同的兼容字符换成 NFKC 的写法（全角字母、连字），规范形式（天城文带点字母）不动；行号映射跟着改。
+- `scripts/content-rules/market-pages.mjs` 新增 `ruleText()`（NFKC、各文字数字换 ASCII、去 `Default_Ignorable_Code_Point` 和 `\p{Cf}`），`tests/markets-html-rules.mjs` 的 R4、R5 先过它再匹配；R4 的休市说明仍按原文比。
+- `scripts/content-rules/README.md` 补三处说明。规则源文件的哈希进 `rulesVersion`，所以指纹跟着变。
+- 新测试 `tests/integration-r2-gate.test.mjs`（8 项：4 项是修正，4 项把其余新输入固定下来）。在 `d2a2a6a2` 副本上 7 败 1 过，在修正前的 `d1fc88a7` 副本上 4 败 4 过（败的正是 4 项修正）；修正后 8 项全过。
+
+### 检查结果（Node 24.15.0）
+
+| 命令 | 结果 |
+|---|---|
+| 修正前 `d1fc88a7`：`test` / `build` / `test:dist` / `test:brand` | 578/578、0 跳过 / 退出 0 / 162 项 161 过 1 败（G-06 偶发，单独重跑 1/1 通过）/ 退出 0（终端 8 个文件 64 项，官网 578，`brand-cross-app` 7） |
+| 修正前首发副本（BTC、ETH 英语，两篇带 fixture 字样的正式文章，带注释 slug 的博客）普通构建 + 全部 `test:dist` | 退出 0，11 个可索引页面；162/162、0 跳过 |
+| `pnpm --filter @sairn/website test` | 586 项，586 过，0 失败，0 跳过 |
+| `pnpm --filter @sairn/website build` | 退出 0，7 页，`published.json` 5 个可索引页面，`objects.json` 71 个文件 |
+| `pnpm --filter @sairn/website test:dist` | 162 项，162 过，0 失败，0 跳过（G-06 这次通过） |
+| `pnpm test:brand` | 退出 0：`brand:check`、`og:check` 通过，终端 vitest 8 个文件 64 项（`status-motion-surface-contract` 通过），官网 586 项，`brand-cross-app` 7 项 |
+| 修正后的首发副本：普通构建 + 全部 `test:dist` | 退出 0，11 个可索引页面；162/162、0 跳过 |
+
+### 留给协调会话
+
+- 契约第 4.2 节「读者看到的每个数字」写明含链接和图片的 `title`、图片的 `alt`；禁用写法按 NFKC 读兼容字符；第 12 节或 D 的规则写明 R4、R5 按 NFKC、ASCII 数字、去不可见字符后匹配。
+- 次要，没改（第 1 轮把关已记）：`withoutContractCodes` 把「已知部署方前缀:不存在的代码」整段遮掉，`up to xyz:25X` 仍不报 R5。
+
 ## 后续与替代关系
 
-第 1 轮返工合回并经把关修正后，集成分支的代码头是 `93f45e34`。第 2 轮返工的 F 与 C 部分（`feat/site-wave2-int-fc`，`00e962d1`）和 D 与 B 部分（`feat/site-wave2-int-db`，`b982bebe`）已合回集成分支（`28cb569e`、`a1bfc40c`），交叉处的修正是 `835e8205`（这份记录另起一个提交）；下一步由协调会话安排把关。没有替代任何记录。
+第 1 轮返工合回并经把关修正后，集成分支的代码头是 `93f45e34`。第 2 轮返工的 F 与 C 部分（`feat/site-wave2-int-fc`，`00e962d1`）和 D 与 B 部分（`feat/site-wave2-int-db`，`b982bebe`）已合回集成分支（`28cb569e`、`a1bfc40c`），交叉处的修正是 `835e8205`（这份记录另起一个提交）；下一步由协调会话安排把关。第 2 轮把关的修正见上一节。没有替代任何记录。
