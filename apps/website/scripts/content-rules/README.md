@@ -194,5 +194,8 @@ node apps/website/scripts/check-content.mjs --type <learn|glossary|market-qa|ui>
 | 没有定义的引用式链接（`[Reference][missing]`、`[Risk][]`）渲染成文字、按文字通过 | 渲染后的 DOM 分不出它和转义的方括号 | 带 `--against` 时链接算丢了；两模型核验 |
 | `markdown-options.mjs` 的 `esmEntry()` 固定按 `import`、`node`、`default` 的顺序挑导出条件，不按包里写的顺序 | 当前的 Astro 和 Sätteri 组合解析正确；只有包改了导出写法才会挑错 | 依赖升级要过评审；`tests/check-content-render.test.mjs` 钉住检查器渲染的 HTML 和构建一致 |
 | 条款链接写成 `/terms/#%ZZ` 时，浏览器检查的 `decodeURIComponent()` 抛 `URIError`，中断这次检查 | 抛异常也是测试失败，不会放行；只是没有带页面上下文的诊断 | 静态检查对同一页报 R7 的错锚点 |
+| 市场页 R5（`market-pages.mjs`）的费用系数豁免先于数字归一：费表格 `<td data-fee-factor><bdi>×٠.١</bdi></td>`、部署方对比表的 `×２` 报 `×0.1`、`×2`（D 次要 1；同样的格写 ASCII 数字放行） | 豁免按格里的原文匹配，归一在豁免之后做；现有模板在所有语言都输出 ASCII 数字，只有改模板才会碰到，而且是误拦（构建测试失败），不会放过违规 | `market-pages-build.test.mjs` 在各语言的夹具页上跑 R5；模板评审 |
+| 市场页 R5 漏掉 `Leverage: .5×.`（小数点前没有数字；`0.5×` 报）和 `data-fee-factor` 标记里的倍数（概览里 `Leverage <span data-fee-factor><bdi>×25</bdi></span>.` 不报，不带标记的 `×25` 报）（D 次要 2） | 倍数模式要求小数点前有数字；`data-fee-factor` 是豁免标记，只由我们自己的费表模板写，这两种写法只能出现在我们自己的模板里 | 模板评审（核对 `data-fee-factor` 只出现在费表的系数格里）；两模型核验 |
+| R10 漏掉模板里本地化的写死日期：`<p>{"２０２８-１０-０２"}</p>`、`<p>{"2028年10月02日"}</p>` 不报（ASCII 的 `{"2028-10-02"}` 报）（D 次要 3；检查在 `tests/market-template-source.test.mjs`） | 字符串数字检查用 `\d`，只认 ASCII 数字，汉字紧挨数字时又按类名处理；日期本应一律经 `formatDay()` 从配置读 | 模板评审 |
 | `NIFTY 50 XYZ`、`NIFTY 50 Xyz` 的数字按登记市场名豁免，但冻结的英文规则 `\b50\s*[×x]` 报 `withdrawn` | 两条规则冲突，放宽哪一条要负责人定 | 待负责人决定 |
 
