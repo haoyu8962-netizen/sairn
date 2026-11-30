@@ -26,7 +26,7 @@ import { transformHtml } from "../../src/lib/learn/markdown.ts";
 import { formatText, tokenOutput } from "../../src/lib/learn/pages.ts";
 import { FIXTURE_COINS } from "../../src/lib/markets/fixtures.ts";
 import { EXISTING_PAGES } from "../../src/lib/publication/providers/existing.ts";
-import { FIXTURE_INVENTORY_FILE } from "../../integrations/publication.mjs";
+import { readReleaseFiles } from "../../integrations/release-files.mjs";
 import { SITE_URL } from "../../src/config/brand.ts";
 import { fixtureEntriesIn } from "../fixture-inventory.mjs";
 import { checkNoFixtures, loadSite as loadI18nSite } from "../i18n-site-checks.mjs";
@@ -238,8 +238,11 @@ test("b: the shared CSS carries no utility that only a file outside src/ names",
 	assert.doesNotMatch(css, /12\.3456rem/, "a class written in tests/ reached the built CSS");
 });
 
-/** The pages every fixture provider reports or declares, as the merged fixture build wrote them (fixture-pages.json). */
-const FIXTURE_INVENTORY = JSON.parse(readFileSync(join(FIXTURE.release, FIXTURE_INVENTORY_FILE), "utf8")).pages;
+/**
+ * The pages every fixture provider reports or declares, as the merged fixture build wrote them (fixture-pages.json),
+ * read with the build's other two release files: a mix of two generations throws (shared contract §7).
+ */
+const FIXTURE_INVENTORY = readReleaseFiles(FIXTURE.release).fixtures.pages;
 
 test("an ordinary build's published.json names no fixture provider's page, excluded entries and notices included", () => {
 	const published = ORDINARY.published;

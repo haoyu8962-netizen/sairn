@@ -56,9 +56,15 @@ export const FIXTURE_COINS = {
 	oldWithdrawn: `${FIXTURE_DEX}:OLDGONE`,
 } as const;
 
+/**
+ * The fixture deployer in the shape of the static deployer table (src/config/deployers.ts DEPLOYER_NAMES): the fixture
+ * migrations' notices name their old contracts' deployer from there only (shared contract §2, 2026-11-30).
+ */
+export const FIXTURE_DEPLOYER_NAMES: Readonly<Record<string, string>> = { [FIXTURE_DEX]: "Fixture Deployer" };
+
 export const FIXTURE_SNAPSHOT_DEX: SnapshotDex = {
 	dex: FIXTURE_DEX,
-	fullName: "Fixture Deployer",
+	fullName: FIXTURE_DEPLOYER_NAMES[FIXTURE_DEX],
 	markets: [
 		listing("STOCKA", { dayNtlVlm: "5000000" }),
 		listing("STOCKB", { dayNtlVlm: "7000000" }),

@@ -3,9 +3,10 @@
 // publication(): injects the route that serves the registry's manifest data inside the build (and, with the fixture
 // switch on, the route that renders the fixture pages). After the build it reads and deletes that data file, runs
 // every module in apps/website/build-steps/ in file-name order (the steps of other work packages that write files
-// into dist/, such as work package E's version marker), computes .release/published.json and, last, the object
-// manifest .release/objects.json (nothing may change dist/ after it), and replaces them together with the fixture
-// inventory (finishBuild()). The plan build does none of this.
+// into dist/, such as work package E's version marker), computes .release/published.json, the fixture inventory
+// .release/fixture-pages.json and, last, the object manifest .release/objects.json (nothing may change dist/ after
+// it), all three with one new generation, and replaces them (finishBuild()). When the build starts it removes the
+// temporary files a killed build left in the release directory. The plan build does none of this.
 //
 // publicationPlan(): only for scripts/publication-plan.mjs. Injects the route that serves the plan, so the plan is
 // computed inside the Astro build, where providers can use content collections.
@@ -18,9 +19,13 @@ import {
 	assertReleaseTarget,
 	buildTime,
 	currentCommit,
+	FIXTURE_PAGES_FILE,
+	GENERATION_FILES,
+	newGeneration,
 	objectManifest,
 	publishedManifest,
 	releaseDirectory,
+	removeStaleTemporaries,
 	replaceReleaseFiles,
 } from "./release-files.mjs";
 
@@ -31,10 +36,15 @@ export const PLAN_ROUTE = "/publication-plan.json";
 export const MANIFEST_ROUTE = "/publication-manifest.json";
 /** Rest route of the fixture pages, injected only while the fixture switch is on. */
 export const FIXTURE_ROUTE = "/[...fixture]";
-/** What a fixture build writes next to the two release manifests: `{ pages: [{ key, locale, path, provider }] }`. */
-export const FIXTURE_INVENTORY_FILE = "fixture-pages.json";
+/**
+ * What every build writes next to the two release manifests: `{ generation, pages: [{ key, locale, path, provider }] }`,
+ * the pages of every fixture provider; an ordinary build runs none, so its list is empty (shared contract §7, 2026-11-30).
+ */
+export const FIXTURE_INVENTORY_FILE = FIXTURE_PAGES_FILE;
 /** Every file of the release directory the build replaces: the two release manifests and the fixture inventory. */
 export const BUILD_RELEASE_FILES = ["published.json", "objects.json", FIXTURE_INVENTORY_FILE];
+/** The order of the renames: GENERATION_FILES, objects.json last. */
+const RENAME_ORDER = GENERATION_FILES;
 
 /**
  * The routes outside the registry whose pages the build writes without listing them in `pages`: the existing noindex
@@ -114,30 +124,35 @@ export async function runBuildSteps(distDir, { directory = BUILD_STEPS_DIR, logg
 
 /**
  * Reads and deletes the manifest data the build served, runs the build steps, then replaces published.json,
- * objects.json and (a fixture build) fixture-pages.json together. Exported for tests; the build calls it through
- * publication(), with `assets` from Astro (staticPagesOf()).
+ * fixture-pages.json and objects.json, all three with one new generation (newGeneration()). Exported for tests; the
+ * build calls it through publication(), with `assets` from Astro (staticPagesOf()). `generation` and `afterRename`
+ * are for tests (release-files.mjs replaceReleaseFiles()).
  *
- * All or nothing (review of the integration branch, 2026-11-30, B important 4): every target is checked first (a
- * link, a directory or anything else that is not a plain file fails, and so does a path inside dist/), the fixture
- * inventory of an ordinary build must be empty, and every manifest is computed in full, before any file of the
- * release directory changes. Then each is written to a new temporary file in the release directory, the targets are
- * checked once more, and the temporary files are renamed onto them, objects.json last; a failure before the renames
- * removes the temporary files and leaves the previous build's manifests as they were.
+ * All or nothing up to the renames (review of the integration branch, 2026-11-30, B important 4 and third rework, B
+ * blocker): the temporary files an earlier, killed build left are removed; every target is checked first (a link, a
+ * directory or anything else that is not a plain file fails, and so does a path inside dist/), the fixture inventory
+ * of an ordinary build must be empty, and every file is computed in full, before any file of the release directory
+ * changes. Then each is written to a new temporary file in the release directory and read back, the targets are
+ * checked once more, and the temporary files are renamed onto them one by one, objects.json last. A failure before the
+ * renames removes the temporary files and leaves the previous build's files as they were; a kill between two renames
+ * leaves two generations, which every reader refuses (readReleaseFiles()) until the next build.
  */
 export async function finishBuild(
 	distDir,
-	{ directory = BUILD_STEPS_DIR, env = process.env, logger, siteUrl, now = new Date(), assets } = {},
+	{ directory = BUILD_STEPS_DIR, env = process.env, logger, siteUrl, now = new Date(), assets, generation = newGeneration(), afterRename } = {},
 ) {
 	const releaseDir = releaseDirectory(WEBSITE_ROOT, env);
 	assertOutsideDist(releaseDir, distDir);
-	// Before anything is read, written or removed: every file the build replaces, the fixture inventory included.
+	const stale = removeStaleTemporaries(releaseDir);
+	if (stale.length > 0) logger?.warn(`removed ${stale.length} temporary release file(s) an interrupted build left: ${stale.join(", ")}`);
+	// Before anything is read, written or replaced: every file the build replaces, the fixture inventory included.
 	for (const name of BUILD_RELEASE_FILES) assertReleaseTarget(join(releaseDir, name), distDir);
 	const dataFile = join(distDir, MANIFEST_ROUTE.slice(1));
 	if (!existsSync(dataFile)) throw new Error(`publication: the build did not serve ${MANIFEST_ROUTE}`);
 	const data = JSON.parse(readFileSync(dataFile, "utf8"));
 	rmSync(dataFile);
 	if (data.mode !== "build") throw new Error(`publication: the build resolved the registry in ${data.mode} mode`);
-	// A fixture build also writes every fixture provider's pages (manifest.ts `fixtures`), for the tests that hold an
+	// A fixture build also lists every fixture provider's pages (manifest.ts `fixtures`), for the tests that hold an
 	// ordinary build's manifests to them by the providers' flag, not by the word "fixture" in a key or a path.
 	const fixturePages = data.fixtures ?? [];
 	const fixtureBuild = fixturesEnabled(env);
@@ -149,21 +164,18 @@ export async function finishBuild(
 	if (ran.length > 0) logger?.info(`ran ${ran.length} build step(s)`);
 	const published = publishedManifest(
 		{ ...data, staticPages: staticPagesOf(assets, distDir) },
-		{ distDir, siteUrl, commit: currentCommit(WEBSITE_ROOT), builtAt: buildTime(now) },
+		{ distDir, siteUrl, commit: currentCommit(WEBSITE_ROOT), builtAt: buildTime(now), generation },
 	);
 	// Last: every file is on disk now, the sitemaps and the build steps' files included.
-	const objects = objectManifest(distDir);
+	const objects = { generation, ...objectManifest(distDir) };
+	const values = { "published.json": published, [FIXTURE_INVENTORY_FILE]: { generation, pages: fixturePages }, "objects.json": objects };
 	replaceReleaseFiles(
 		releaseDir,
-		[
-			{ name: "published.json", value: published },
-			...(fixtureBuild ? [{ name: FIXTURE_INVENTORY_FILE, value: { pages: fixturePages } }] : []),
-			{ name: "objects.json", value: objects },
-		],
-		{ distDir, checked: BUILD_RELEASE_FILES, remove: fixtureBuild ? [] : [FIXTURE_INVENTORY_FILE] },
+		RENAME_ORDER.map((name) => ({ name, value: values[name] })),
+		{ distDir, checked: BUILD_RELEASE_FILES, generation, afterRename },
 	);
-	logger?.info(`${published.pages.length} indexable page(s) in published.json, ${objects.objects.length} file(s) in objects.json`);
-	return { published, objects };
+	logger?.info(`${published.pages.length} indexable page(s) in published.json, ${objects.objects.length} file(s) in objects.json, generation ${generation}`);
+	return { published, objects, generation };
 }
 
 /** `directory` and `env` are for tests; astro.config.mjs calls publication() without them. */
@@ -190,6 +202,13 @@ export function publication({ directory = BUILD_STEPS_DIR, env = process.env } =
 			},
 			"astro:config:done": ({ config }) => {
 				siteUrl = config.site;
+			},
+			// Shared contract §7: a build starts by clearing the temporary release files a killed build left behind
+			// (finishBuild() clears them again before it writes, for callers that do not run this hook).
+			"astro:build:start": ({ logger }) => {
+				if (planModeEnabled(env)) return;
+				const stale = removeStaleTemporaries(releaseDirectory(WEBSITE_ROOT, env));
+				if (stale.length > 0) logger.warn(`removed ${stale.length} temporary release file(s) an interrupted build left: ${stale.join(", ")}`);
 			},
 			"astro:build:done": async ({ dir, logger, assets }) => {
 				if (planModeEnabled(env)) return;

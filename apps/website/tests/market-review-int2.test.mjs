@@ -141,7 +141,7 @@ test("B minor 4: an inherited property of the static deployer table is no deploy
 	const migration = { from: "constructor:SYN1", to: "xyz:SNDK", on: "2026-11-20", sourceUrl: "https://docs.syn.invalid/x", readOn: "2026-11-20", fromCategory: "stocks" };
 	assert.throws(
 		() => buildMarketCatalog({ ...input, registry: [...input.registry, entry], migrations: [...input.migrations, migration], deployerNames: DEPLOYER_NAMES }),
-		/migration constructor:SYN1 → xyz:SNDK: deployer constructor is neither in the snapshot nor in the static deployer table/,
+		/migration constructor:SYN1 → xyz:SNDK: deployer constructor is not in the static deployer table/,
 	);
 	// The rule check's lookup reads own entries only too.
 	const markets = marketFacts(input.snapshot.dexes, [migration], DEPLOYER_NAMES);

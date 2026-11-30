@@ -83,10 +83,11 @@ export const PRE_IPO_DOCS: readonly PreIpoDocumentation[] = [
 /**
  * HIP-3 deployer full names by dex, as the exchange's perpDexs list gives them (src/data/market-structure.json
  * `dexes[].fullName`, snapshot of 2026-11-28). The market pages take the name from the snapshot while the dex is
- * listed; this table is what a migration notice shows for an old contract whose deployer has left the snapshot
- * with it (R1: the deployer's full name and the not-reviewed statement), and the build fails when a migration names
- * a deployer neither the snapshot nor this table knows. A name here that differs from the snapshot's fails the build
- * too: update both in a reviewed commit. Keep a deployer here after it leaves the snapshot.
+ * listed; this table is the only source of what a migration notice shows for the old contract's deployer (R1: the
+ * deployer's full name and the not-reviewed statement), whether or not the snapshot still lists it, and the build
+ * fails when a migration's old contract has a deployer this table does not name, even one the snapshot lists (shared
+ * contract §2, 2026-11-30). A name here that differs from the snapshot's fails the build too: update both in a
+ * reviewed commit. Keep a deployer here after it leaves the snapshot.
  */
 export const DEPLOYER_NAMES: Readonly<Record<string, string>> = {
 	xyz: "XYZ",

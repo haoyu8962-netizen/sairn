@@ -12,6 +12,7 @@ import { spawn } from "node:child_process";
 import { mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import test from "node:test";
+import { readReleaseFiles } from "../integrations/release-files.mjs";
 import { copyOfWebsite, readJson, release, writeJson } from "./market-config-copy.mjs";
 
 const DIST_TESTS = [
@@ -83,7 +84,7 @@ test("real titles and slugs with the word fixture, BTC and the reviewer's two bl
 
 		const build = await run(["--input-type=module", "-e", 'const { build } = await import("astro"); await build({ logLevel: "error" }); process.exit(0);'], website);
 		assert.equal(build.status, 0, build.output.slice(-3000));
-		const published = JSON.parse(readFileSync(join(website, ".release/published.json"), "utf8"));
+		const { published } = readReleaseFiles(join(website, ".release"));
 		for (const article of ARTICLES) assert.ok(published.pages.some((page) => page.key === `learn/${article.slug}` && page.locale === "en"), `${article.slug} is published`);
 		assert.ok(published.pages.some((page) => page.key === "markets/btc" && page.locale === "en"), "BTC's page is published");
 		const titles = (file) => /<title>([^<]*)<\/title>/.exec(readFileSync(join(website, "dist", file), "utf8"))?.[1] ?? "";

@@ -119,7 +119,8 @@ test("the build-done hook fails when the build served no manifest data", async (
 test("the integrations: build steps after the build, skipped in plan mode; the plan route only in the plan build", () => {
 	assert.equal(planModeEnabled({ WEBSITE_PUBLICATION_MODE: "plan" }), true);
 	assert.equal(planModeEnabled({}), false);
-	assert.deepEqual(Object.keys(publication().hooks), ["astro:config:setup", "astro:config:done", "astro:build:done"]);
+	// astro:build:start clears the temporary release files a killed build left (shared contract §7, 2026-11-30).
+	assert.deepEqual(Object.keys(publication().hooks), ["astro:config:setup", "astro:config:done", "astro:build:start", "astro:build:done"]);
 	const routes = (env) => {
 		const list = [];
 		publication({ env }).hooks["astro:config:setup"]({ injectRoute: (route) => list.push(route) });

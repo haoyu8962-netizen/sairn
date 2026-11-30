@@ -55,6 +55,14 @@ test("published.json and objects.json match dist/; the object manifest lists the
 	assert.ok(SITE.objects.objects.some((object) => object.path === "sitemap-en.xml"));
 });
 
+test("the ordinary build's three release files carry one generation, the fixture inventory with no page", () => {
+	// Shared contract §7, 2026-11-30 (integration branch, third rework, B blocker): loadSite() read them through
+	// readReleaseFiles(), which refuses two generations; an ordinary build writes the inventory instead of deleting it.
+	assert.match(SITE.generation, /^[0-9a-f]{32}$/);
+	for (const file of [SITE.published, SITE.objects, SITE.fixtures]) assert.equal(file.generation, SITE.generation);
+	assert.deepEqual(SITE.fixtures.pages, []);
+});
+
 test("internal links resolve, and every page carries the restricted notice linking to Terms §2.2", () => {
 	checkInternalLinks(SITE);
 	checkRestrictedNotice(SITE);

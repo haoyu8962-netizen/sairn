@@ -92,7 +92,7 @@ test("B important 4: a target that is no plain file when the files are staged le
 		const before = state();
 		// objects.json.d stands for a target that changed into a directory after the build's first check.
 		assert.throws(
-			() => releaseFiles.replaceReleaseFiles(release, [{ name: "published.json", value: { new: 1 } }, { name: "objects.json.d", value: { new: 2 } }], { distDir: dist, checked: publication.BUILD_RELEASE_FILES }),
+			() => releaseFiles.replaceReleaseFiles(release, [{ name: "published.json", value: { generation: "g1", new: 1 } }, { name: "objects.json.d", value: { generation: "g1", new: 2 } }], { distDir: dist, checked: publication.BUILD_RELEASE_FILES, generation: "g1" }),
 			/objects\.json\.d exists and is not a file/,
 		);
 		assert.deepEqual(state(), before);
@@ -101,9 +101,11 @@ test("B important 4: a target that is no plain file when the files are staged le
 	}
 });
 
-test("B important 4: a build replaces all its files together and leaves no temporary file; an ordinary build drops an old inventory", async () => {
+test("B important 4: a build replaces all its files together and leaves no temporary file; an ordinary build writes an empty inventory", async () => {
+	// Third rework (shared contract §7, 2026-11-30): an ordinary build writes fixture-pages.json with no page instead of
+	// deleting it, so that all three files carry its generation.
 	for (const [label, env, expected] of [
-		["ordinary", {}, ["objects.json", "published.json"]],
+		["ordinary", {}, ["fixture-pages.json", "objects.json", "published.json"]],
 		["fixture", { WEBSITE_FIXTURES: "1" }, ["fixture-pages.json", "objects.json", "published.json"]],
 	]) {
 		const { root, release, finish } = site({ old: ["published.json", "objects.json", FIXTURE_INVENTORY_FILE] });
@@ -136,7 +138,7 @@ test("B important 2: the static pages are the HTML files Astro reports for the s
 		]);
 		await finish({}, assets);
 		const published = JSON.parse(readFileSync(join(release, "published.json"), "utf8"));
-		assert.deepEqual(Object.keys(published), ["builtAt", "commit", "pages", "excluded", "notices", "staticPages"]);
+		assert.deepEqual(Object.keys(published), ["generation", "builtAt", "commit", "pages", "excluded", "notices", "staticPages"]);
 		assert.deepEqual(published.staticPages.map((page) => [page.key, page.route, page.file, page.sha256.length]), [
 			["404", "/404", "404.html", 64],
 			["blog", "/blog/[...slug]", "blog/review-entry/index.html", 64],
@@ -208,6 +210,10 @@ test("B minor 2: an interrupted plan removes its own build directory, twice in a
 			}
 			assert.ok(directory, `attempt ${attempt}: the plan named its directory\n${run.output()}`);
 			assert.ok(existsSync(directory), `attempt ${attempt}: the directory exists while it builds`);
+			// The script prints the directory just before it installs its signal handlers; a signal in between ends it
+			// with the default action and leaves the directory (a known limitation, docs/publication-interface.md §9;
+			// integration branch, third rework, B minor 1). This test is about the handlers, so it waits past that window.
+			await new Promise((wake) => setTimeout(wake, 250));
 			run.child.kill("SIGTERM");
 			const result = await run.done;
 			assert.equal(result.status, 128 + 15, `attempt ${attempt}: exit code 143\n${result.output}`);

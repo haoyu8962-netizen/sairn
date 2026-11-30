@@ -96,9 +96,10 @@ export interface CatalogInput {
 	/** Where value tokens of the Q&A read their values (src/lib/values/registry.ts); defaults to `{ snapshot }`. */
 	values?: ValueSource;
 	/**
-	 * Deployer full names by dex from the static deployer table (src/config/deployers.ts DEPLOYER_NAMES): the name a
-	 * migration notice shows for an old contract whose deployer has left the snapshot. The snapshot's name wins while
-	 * the dex is listed.
+	 * Deployer full names by dex from the static deployer table (src/config/deployers.ts DEPLOYER_NAMES): the only
+	 * source of the name a migration notice shows for the old contract's deployer, whether or not the snapshot still
+	 * lists it (shared contract §2, 2026-11-30). A migration whose old contract's deployer is not in it fails the
+	 * configuration check; the snapshot never stands in for it.
 	 */
 	deployerNames?: Readonly<Record<string, string>>;
 	/** The coins the fixture overlay adds (site-catalog.ts, FIXTURE_REGISTRY): the fixture provider's markets. */
@@ -290,14 +291,15 @@ export function findCatalogConfigProblems(input: Pick<CatalogInput, "registry" |
 		if (!isIsoDate(migration.on)) problems.push(`${where}: on ${migration.on} must be YYYY-MM-DD`);
 		if (!isIsoDate(migration.readOn)) problems.push(`${where}: readOn ${migration.readOn} must be YYYY-MM-DD`);
 		if (!/^https:\/\//.test(migration.sourceUrl)) problems.push(`${where}: sourceUrl must be an https URL`);
-		// Left out (records written before the field existed): the snapshot's category, checked in buildMarketCatalog.
-		// Written: one of the snapshot's category codes, as the snapshot writes them, or null. The snapshot writes the
+		// Left out (records written before the field existed) or null: the snapshot's category while the old contract is
+		// listed; once it has left the snapshot, buildMarketCatalog fails on both (shared contract §2, 2026-11-30).
+		// Written: one of the snapshot's category codes, as the snapshot writes them. The snapshot writes the
 		// exchange's "stock" as "stocks" (rules.ts normalizePerpCategory), so "stock" is rejected, not normalized: a
 		// value the renderer and the copy checks do not know would give the notice the class of no category (no R2).
 		const category = (migration as { fromCategory?: unknown }).fromCategory;
 		if (category !== undefined && category !== null && !(typeof category === "string" && isCategoryCard(category))) {
 			problems.push(
-				`${where}: fromCategory ${JSON.stringify(category)} is not a category code; write one of ${CATEGORY_CARD_ORDER.join(", ")} as the snapshot writes it, or null`,
+				`${where}: fromCategory ${JSON.stringify(category)} is not a category code; write one of ${CATEGORY_CARD_ORDER.join(", ")} as the snapshot writes it (null only while the old contract is listed)`,
 			);
 		}
 	}
@@ -392,19 +394,17 @@ export function buildMarketCatalog(input: CatalogInput): MarketCatalog {
 		return { dex, fullName: snapshotDex.fullName, docsUrl: input.docsUrlFor(dex) ?? null };
 	};
 	/**
-	 * The deployer of a contract that may have left the snapshot (a migration's old contract): the snapshot's while
-	 * its dex is listed, else the static deployer table's (review of the integration branch, D important 3: the notice
-	 * of a deployer gone from the snapshot lost its full name and the not-reviewed statement).
+	 * The deployer of a migration's old contract, from the static deployer table only (shared contract §2, 2026-11-30;
+	 * integration branch, third rework, B important 4 and D important 2): a dex still in the snapshot does not stand in
+	 * for a missing entry, so the notice's full name and not-reviewed statement never depend on the snapshot.
 	 */
 	const historicDeployerOf = (dex: string): DeployerInfo | null => {
 		if (dex === MAIN_DEX) return null;
-		const listed = deployerOf(dex);
-		if (listed) return listed;
 		// Own entries of the table only (Object.hasOwn): `constructor:SYN1` must not find Object's constructor as the
 		// full name of a deployer "constructor" (review of the integration branch, 2026-11-30, B minor 4).
 		const table = input.deployerNames ?? {};
 		const fullName = Object.hasOwn(table, dex) ? table[dex] : undefined;
-		return typeof fullName === "string" && fullName !== "" ? { dex, fullName, docsUrl: input.docsUrlFor(dex) ?? null } : null;
+		return typeof fullName === "string" && fullName.trim() !== "" ? { dex, fullName, docsUrl: input.docsUrlFor(dex) ?? null } : null;
 	};
 	const deployerProblems: string[] = [];
 	for (const [dex, name] of Object.entries(input.deployerNames ?? {})) {
@@ -418,7 +418,7 @@ export function buildMarketCatalog(input: CatalogInput): MarketCatalog {
 		const dex = dexOfCoin(migration.from);
 		if (dex !== MAIN_DEX && !historicDeployerOf(dex)) {
 			deployerProblems.push(
-				`migration ${migration.from} → ${migration.to}: deployer ${dex} is neither in the snapshot nor in the static deployer table; add its full name to DEPLOYER_NAMES in src/config/deployers.ts`,
+				`migration ${migration.from} → ${migration.to}: deployer ${dex} is not in the static deployer table (the snapshot does not stand in for it); add its full name to DEPLOYER_NAMES in src/config/deployers.ts`,
 			);
 		}
 	}
@@ -437,13 +437,14 @@ export function buildMarketCatalog(input: CatalogInput): MarketCatalog {
 	}
 	if (preIpoProblems.length > 0) throw new Error(`Market registry check failed:\n  - ${preIpoProblems.join("\n  - ")}`);
 
-	// A migration without fromCategory takes the old contract's category from the snapshot; once the old contract has
-	// left it, the category is unknown and the notice could not carry its class's statements.
+	// A migration without fromCategory, or with null, takes the old contract's category from the snapshot; once the old
+	// contract has left it, the category is unknown and the notice could not carry its class's statements (R2 for a
+	// stock), so both fail (shared contract §2, 2026-11-30; integration branch, third rework, D important 2).
 	const categoryProblems = input.migrations
-		.filter((migration) => migration.fromCategory === undefined && !findSnapshotMarket(input.snapshot, migration.from))
+		.filter((migration) => (migration.fromCategory === undefined || migration.fromCategory === null) && !findSnapshotMarket(input.snapshot, migration.from))
 		.map(
 			(migration) =>
-				`migration ${migration.from} → ${migration.to}: ${migration.from} has left the snapshot and the migration has no fromCategory; add the old contract's category (one of ${CATEGORY_CARD_ORDER.join(", ")}, or null) to src/config/market-migrations.ts`,
+				`migration ${migration.from} → ${migration.to}: ${migration.from} has left the snapshot and the migration's fromCategory is ${migration.fromCategory === null ? "null" : "missing"}; write the old contract's category (one of ${CATEGORY_CARD_ORDER.join(", ")}) in src/config/market-migrations.ts`,
 		);
 	if (categoryProblems.length > 0) throw new Error(`Market registry check failed:\n  - ${categoryProblems.join("\n  - ")}`);
 
