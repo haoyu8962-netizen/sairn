@@ -59,7 +59,7 @@ test("a migration notice names the deployer that left the snapshot, from the sta
 });
 
 test("a migration from a deployer neither the snapshot nor the static deployer table knows fails the configuration check", () => {
-	assert.throws(() => buildMarketCatalog(zzsynInput(DEPLOYER_NAMES)), /migration zzsyn:SYN1 → xyz:SNDK: deployer zzsyn is neither in the snapshot nor in the static deployer table/);
+	assert.throws(() => buildMarketCatalog(zzsynInput(DEPLOYER_NAMES)), /migration zzsyn:SYN1 → xyz:SNDK: deployer zzsyn is not in the static deployer table/);
 	// The table and the snapshot agree on every listed deployer; a name that differs fails too.
 	const snapshotNames = Object.fromEntries(testCatalogInput(false).snapshot.dexes.filter((dex) => dex.dex !== "").map((dex) => [dex.dex, dex.fullName]));
 	for (const [dex, name] of Object.entries(DEPLOYER_NAMES)) if (snapshotNames[dex]) assert.equal(name, snapshotNames[dex], dex);

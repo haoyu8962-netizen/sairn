@@ -82,7 +82,10 @@ const PUBLICATION = await fixtureBuildPublication(parseLedger(ledgerJson));
 const OWN = ownMarketPages(PUBLICATION);
 const SNAPSHOT_DEXES = testCatalogInput(true).snapshot.dexes;
 const MIGRATIONS = testCatalogInput(true).migrations;
-const MARKETS = marketFacts(SNAPSHOT_DEXES, MIGRATIONS);
+// The static deployer table of the fixture build (DEPLOYER_NAMES with the fixture deployer): the notices name their
+// old contracts' deployer from it only (shared contract §2, 2026-11-30).
+const DEPLOYER_TABLE = testCatalogInput(true).deployerNames;
+const MARKETS = marketFacts(SNAPSHOT_DEXES, MIGRATIONS, DEPLOYER_TABLE);
 const EN = RULE_SENTENCES.en;
 const read = (path) => readFileSync(join(OUT, distFile(path)), "utf8");
 const page = (path) => parseHtml(read(path));
@@ -392,12 +395,13 @@ test("R1 on category cards counts listed markets only, not the old contract of a
 	// still listed with a crypto market only (no card of its own) had a stock converted into the fixture stock.
 	const dexes = [...SNAPSHOT_DEXES, { dex: "zzold", fullName: "Zzold Labs", markets: [{ coin: "zzold:COIN", category: "crypto" }] }];
 	const migrations = [...MIGRATIONS, { from: "zzold:OLDSTOCK", to: FIXTURE_COINS.stock, on: "2026-11-20", sourceUrl: "https://zzold.invalid/x", readOn: "2026-11-20", fromCategory: "stocks" }];
-	const facts = marketFacts(dexes, migrations);
+	const table = { ...DEPLOYER_TABLE, zzold: "Zzold Labs" };
+	const facts = marketFacts(dexes, migrations, table);
 	assert.deepEqual([facts.get("zzold:OLDSTOCK").listed, facts.get("zzold:OLDSTOCK").deployer], [false, "Zzold Labs"]);
 	const directory = page("/markets/");
 	assert.deepEqual(deployerProblems(directory, { ...options(), markets: facts, migrations }), []);
 	// Listed in stocks, the card must name it.
-	const listed = marketFacts([...SNAPSHOT_DEXES, { ...dexes.at(-1), markets: [{ coin: "zzold:OLDSTOCK", category: "stocks" }] }], migrations);
+	const listed = marketFacts([...SNAPSHOT_DEXES, { ...dexes.at(-1), markets: [{ coin: "zzold:OLDSTOCK", category: "stocks" }] }], migrations, table);
 	assert.match(deployerProblems(directory, { ...options(), markets: listed, migrations }).join("\n"), /the category card stocks does not name Zzold Labs/);
 });
 

@@ -19,6 +19,7 @@ import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import test from "node:test";
 import { fileURLToPath } from "node:url";
+import { readReleaseFiles } from "../integrations/release-files.mjs";
 import { checkFiles, loadRuleSet } from "../scripts/content-rules/checker.mjs";
 import { marketQaSchema } from "../src/lib/learn/schema.ts";
 import { fixtureLeaks } from "./built/page-rules.mjs";
@@ -148,7 +149,7 @@ test("BTC and a real article learn/testing-fixture released: the ordinary build 
 
 		const build = await run(["--input-type=module", "-e", 'const { build } = await import("astro"); await build({ logLevel: "error" }); process.exit(0);'], website);
 		assert.equal(build.status, 0, build.output.slice(-3000));
-		const published = JSON.parse(readFileSync(join(website, ".release/published.json"), "utf8"));
+		const { published } = readReleaseFiles(join(website, ".release"));
 		assert.ok(published.pages.some((page) => page.key === `learn/${slug}` && page.locale === "en"), "the article is published");
 		assert.ok(published.pages.some((page) => page.key === "markets/btc" && page.locale === "en"), "BTC's page is published");
 		const tests = await run(["--experimental-strip-types", "--disable-warning=ExperimentalWarning", "--test", ...DIST_TESTS], website);

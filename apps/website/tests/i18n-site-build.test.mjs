@@ -14,6 +14,7 @@
 
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
+import { createHash } from "node:crypto";
 import { cpSync, existsSync, lstatSync, mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
@@ -524,6 +525,7 @@ test("3: a real page whose text says \"testing fixture\" passes the plain build'
 			pages: [...published.pages, { ...published.pages.find((entry) => entry.key === "terms"), key: "review-glossary", url: `${SITE_URL}/review-glossary/`, file: "review-glossary/index.html" }],
 		}));
 		editJson(join(releaseDir, "objects.json"), (objects) => ({
+			...objects,
 			objects: [...objects.objects, { path: "review-glossary/index.html", bytes: html.length, md5: "0", cacheGroup: "html" }],
 		}));
 	});
@@ -575,8 +577,9 @@ test("3: a fixture page that does leak into the plain build still fails the chec
 // The third round of the review of 2026-11-29: the release directory compared by device and inode (blocker) and every
 // HTML file of the plain build held to the registry's published pages (item 2).
 
-/** `objects.json` of a changed copy recomputed from its dist/, as the build would write it. */
-const recomputeObjects = (distDir, releaseDir) => writeFileSync(join(releaseDir, "objects.json"), `${JSON.stringify(objectManifest(distDir), null, "\t")}\n`);
+/** `objects.json` of a changed copy recomputed from its dist/, as the build would write it (with the copy's generation). */
+const recomputeObjects = (distDir, releaseDir) =>
+	editJson(join(releaseDir, "objects.json"), ({ generation }) => ({ generation, ...objectManifest(distDir) }));
 
 test("3: a fixture page without its markers, moved under /blog/ or elsewhere, fails the plain build's check", async () => {
 	const fixtures = await bFixtureInventory();
@@ -634,9 +637,65 @@ test("3: a fixture page without its markers, moved under /blog/ or elsewhere, fa
 	// The plain build itself passes, and its static pages (published.json `staticPages`, as Astro generated them) are
 	// exactly what it writes beyond the pages and notices: no list fixed in a test (review of 2026-11-30, B important 2).
 	checkNoFixtures(PLAIN, fixtures);
-	const listed = new Set([...PLAIN.published.pages, ...PLAIN.published.notices].map((entry) => entry.file));
-	assert.deepEqual(PLAIN.pages.map((entry) => entry.file).filter((file) => !listed.has(file)), PLAIN.published.staticPages.map((entry) => entry.file));
-	assert.deepEqual(PLAIN.published.staticPages.map((entry) => `${entry.route} ${entry.file}`), ["/404 404.html", "/blog blog/index.html"]);
+	checkStaticPageRoutes(PLAIN);
+});
+
+/**
+ * The plain build's static pages by what the build registered (published.json `staticPages`, from Astro's routes),
+ * never by a list of files fixed here: exactly the HTML files beyond the pages and notices; the 404 page and /blog/
+ * once each; every other entry a post of the blog's collection (route /blog/[...slug], key blog, a file below blog/).
+ * Integration branch, third rework, B important 1: the list fixed at the 404 page and /blog/ failed the source tests
+ * once the first real post, src/content/blog/review-entry.md, was added.
+ */
+function checkStaticPageRoutes(site) {
+	const listed = new Set([...site.published.pages, ...site.published.notices].map((entry) => entry.file));
+	assert.deepEqual(site.pages.map((entry) => entry.file).filter((file) => !listed.has(file)), site.published.staticPages.map((entry) => entry.file));
+	const posts = site.published.staticPages.filter((entry) => entry.route === "/blog/[...slug]");
+	const others = site.published.staticPages.filter((entry) => entry.route !== "/blog/[...slug]");
+	assert.deepEqual(others.map((entry) => `${entry.route} ${entry.file}`), ["/404 404.html", "/blog blog/index.html"]);
+	for (const post of posts) {
+		assert.equal(post.key, "blog", post.file);
+		assert.match(post.file, /^blog\/(?:[^/]+\/)+index\.html$/, `${post.file}: a post's page below /blog/`);
+	}
+	return posts.map((post) => post.file);
+}
+
+test("B important 1 (third rework): the first real blog post passes the plain build's checks; the static pages follow the registration", async () => {
+	const fixtures = await bFixtureInventory();
+	// Whatever posts the source has: the check takes them from the registration, so it holds with none and with some.
+	const existing = checkStaticPageRoutes(PLAIN);
+	// The reviewer's input, as the build registers it: src/content/blog/review-entry.md gives /blog/review-entry/ (a
+	// noindex page from the blog's template, here a copy of /blog/), listed by Astro under /blog/[...slug] with its
+	// SHA-256; objects.json recomputed. The list fixed at the 404 page and /blog/ rejected this third entry. (Run in a
+	// copy whose source already has that post, the reviewer's other address, /blog/field-notes/, is used instead.)
+	const file = existing.includes("blog/review-entry/index.html") ? "blog/field-notes/index.html" : "blog/review-entry/index.html";
+	const blog = readFileSync(join(plain.distDir, "blog/index.html"), "utf8");
+	const sha256 = (text) => createHash("sha256").update(text).digest("hex");
+	const addPost = (distDir) => {
+		mkdirSync(join(distDir, dirname(file)), { recursive: true });
+		writeFileSync(join(distDir, file), blog);
+	};
+	const withPost = plainVariant("first-blog-post", (distDir, releaseDir) => {
+		addPost(distDir);
+		editJson(join(releaseDir, "published.json"), (published) => ({
+			...published,
+			staticPages: [...published.staticPages, { key: "blog", route: "/blog/[...slug]", file, sha256: sha256(blog) }].sort((a, b) => (a.file < b.file ? -1 : 1)),
+		}));
+		recomputeObjects(distDir, releaseDir);
+	});
+	checkManifests(withPost);
+	checkNoFixtures(withPost, fixtures);
+	assert.deepEqual(checkStaticPageRoutes(withPost), [...existing, file].sort());
+	// Still refused: the post's file not registered by Astro, and a post entry with another page's key, and a missing 404.
+	const unregistered = plainVariant("blog-post-unregistered", (distDir, releaseDir) => {
+		addPost(distDir);
+		recomputeObjects(distDir, releaseDir);
+	});
+	assert.throws(() => checkStaticPageRoutes(unregistered));
+	assert.throws(() => checkNoFixtures(unregistered, fixtures), /every HTML file of dist\/ is a page or notice of published\.json/);
+	const edit = (change) => ({ ...withPost, published: { ...withPost.published, staticPages: change(withPost.published.staticPages) } });
+	assert.throws(() => checkStaticPageRoutes(edit((pages) => pages.map((entry) => (entry.file === file ? { ...entry, key: "404" } : entry)))), new RegExp(file.replace(/[/.]/g, "\\$&")));
+	assert.throws(() => checkStaticPageRoutes(edit((pages) => pages.filter((entry) => entry.route !== "/404"))));
 });
 
 test("7: a release directory that is dist/ by another name, in other case or through a linked parent, fails the build", (t) => {

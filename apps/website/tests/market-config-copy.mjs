@@ -121,6 +121,13 @@ function today() {
 	return new Date().toISOString().slice(0, 10);
 }
 
+/** Adds the synthetic deployer to the copy's static deployer table (src/config/deployers.ts DEPLOYER_NAMES), once. */
+function addSyntheticDeployerName(website) {
+	const text = readFileSync(join(website, "src/config/deployers.ts"), "utf8");
+	if (text.includes(`${SYNTHETIC.dex}: ${JSON.stringify(SYNTHETIC.fullName)}`)) return;
+	extendExport(website, "src/config/deployers.ts", "DEPLOYER_NAMES", "Readonly<Record<string, string>>", (previous) => `{ ...${previous}, ${SYNTHETIC.dex}: ${JSON.stringify(SYNTHETIC.fullName)} }`);
+}
+
 /** Gives the copy's terminal a documentation link for the synthetic deployer (once per copy). */
 function addSyntheticDocs(website) {
 	const file = join(website, "../terminal", DOCS_TABLE);
@@ -222,6 +229,9 @@ export async function openEverywhere(website, batches = null) {
 /** Adds a migration; `fromCategory` undefined leaves the field out (the shape written before it existed). */
 export function addMigration(website, from, to, fromCategory = undefined) {
 	const migration = { from, to, on: "2026-11-20", sourceUrl: SYNTHETIC.sourceUrl, readOn: "2026-11-20", ...(fromCategory === undefined ? {} : { fromCategory }) };
+	// A migration's old contract names its deployer from the static deployer table only (shared contract §2,
+	// 2026-11-30): the reviewed commit that adds the migration adds the synthetic deployer there, as the snapshot names it.
+	if (from.startsWith(`${SYNTHETIC.dex}:`)) addSyntheticDeployerName(website);
 	extendExport(website, "src/config/market-migrations.ts", "MARKET_MIGRATIONS", "readonly MarketMigration[]", (previous) =>
 		`[...${previous}, ${JSON.stringify(migration)}]`,
 	);

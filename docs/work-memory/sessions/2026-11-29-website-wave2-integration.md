@@ -10,7 +10,7 @@
   "summary": "在 53a62b6b 上的集成分支 feat/site-wave2-integration 依次 --no-ff 合并 B 第二步 5ff2ca0a、C 39270b3f、D 0f476bc3、F 04af1c8f（四个分支改的文件没有交集，没有文本冲突），再补齐交接日志记下的接缝 a 到 l：两条路由撞同一网址时构建失败；Tailwind 只扫 src/；C、D 的路由按 page.provider 过滤；bidi 和 D 的夹具构建写各自的发布目录和缓存；真实市场问答改从 C 的 market-qa 集合取、revision 计入 factsHash；D 市场页的 R4、R5 写法挪进 F 的规则模块，并按页面语言套用语言清单的 R5；B 的夹具市场页改用页级 CTA 组；C 的看得见文字直接调用 F 的 visible.mjs；有效期表的 numbers 和 criticalChangedInRevision 两边同一读法；新增全站 lang/dir、F 渲染与 C 构建一致、合并后夹具构建上的 F 页面规则等测试。每条修正都在修正前的头 cbbc0f8a 的副本上跑过、确认会失败。官网单元测试、普通构建、test:dist、test:brand 结果见正文。没有推送、没有开 PR、没有合并到 main。",
   "thread": null,
   "baseCommit": "53a62b6b",
-  "commits": ["b1c34c2f", "10345633", "266a9ea3", "cbbc0f8a", "0599409a", "daf75946", "850c5086", "d6950be4", "f9f697ec", "fec9bb07", "14e956cd", "4fe33701", "279ea5db", "f53eecae", "613404db", "d2561f50", "47471bce", "984c7dc8", "93f45e34", "5c26761e", "911a1acd", "28cb569e", "a1bfc40c", "835e8205", "743d05b7"],
+  "commits": ["b1c34c2f", "10345633", "266a9ea3", "cbbc0f8a", "0599409a", "daf75946", "850c5086", "d6950be4", "f9f697ec", "fec9bb07", "14e956cd", "4fe33701", "279ea5db", "f53eecae", "613404db", "d2561f50", "47471bce", "984c7dc8", "93f45e34", "5c26761e", "911a1acd", "28cb569e", "a1bfc40c", "835e8205", "743d05b7", "6524f7a5"],
   "sources": [
     { "path": "apps/website/astro.config.mjs" },
     { "path": "apps/website/src/styles/global.css" },
@@ -37,7 +37,10 @@
     { "path": "apps/website/tests/market-pages-build.test.mjs" },
     { "path": "apps/website/src/lib/learn/stale.ts" },
     { "path": "apps/website/tests/integration-r3-fc.test.mjs" },
-    { "path": "apps/website/tests/built/browser-visibility.mjs" }
+    { "path": "apps/website/tests/built/browser-visibility.mjs" },
+    { "path": "apps/website/integrations/release-files.mjs" },
+    { "path": "apps/website/tests/i18n-review-int3.test.mjs" },
+    { "path": "apps/website/tests/market-review-int3.test.mjs" }
   ],
   "supersedes": []
 }
@@ -626,8 +629,54 @@ README 另补了「集成第 3 轮」一段，第 4、7 条和产物测试一节
 - **D 的问答目录检查要改调 `rawHtmlIn()`**：函数在 `apps/website/src/lib/learn/html.ts`，签名 `rawHtmlIn(text: string): string | null`（旧的第二个参数 `{ anyLetter }` 不再有意义，传了也忽略）。D 的 `src/lib/markets/qa.ts` 现在还用 `RAW_HTML_IN_QA` 这个正则（本部分把它改成了 CommonMark 的行内标签写法，所以 `<div title==value>` 这类 HTML 块只有 schema 拦得住，正式构建里 schema 先跑，不漏）。改调之后删掉 `RAW_HTML_IN_QA`，并把 `tests/integration-r2-merge.test.mjs` 里「D 的目录检查和 `rawHtmlIn()` 一致」那项改成直接比 `rawHtmlIn()`。
 - 契约：第 4.4 节写明「小节锚点」指 H2 锚点、检查器不带 `--against` 时看不到第一个条件；第 3 节或 C 的文档写明同时成立时原因的先后；第 5 节写明问答的原生 HTML 判定是「Sätteri 解析出 HTML 节点」（和文章同一个）；F 的「2026-11-30 补充」写明「组里这个宽度下没有看得见的终端链接时不要求风险句」，以及浏览器里的整句比较不分大小写（为了 `text-transform`）。B 的 `docs/publication-interface.md` 的原因代号表要加 `stale-unverifiable`（B 的文档，本部分没改）。
 - `CONTRACT_CODE_PATTERN` 的边界改了，D 的 `market-pages.mjs` 也引用它，紧挨汉字、假名的合约代码在 D 的产物规则里也会被认作代码。
-- 清单外、只记不修：首页在不要求减少动效时，市场目录那块的风险句是滚动进入视口才淡入的（加载时透明度为 0），浏览器检查要是不设 `reducedMotion: "reduce"` 就会报 R6；现在的测试都用减少动效打开页面。
+- 清单外、只记不修：首页在不要求减少动效时，市场目录那块的风险句是滚动进入视口才淡入的（加载时透明度为 0），浏览器检查要是不设 `reducedMotion: "reduce"` 就会报 R6；现在的测试都用减少动效打开页面。,
+## 集成分支第 3 轮返工：DB 部分（2026-11-30）
+
+代码提交 `6524f7a5`。负责人在两轮返工熔断后按协调会话的建议加的一轮（交接日志第 8 节），清单是封闭的：只修清单里的条目，清单外的问题只记下。由工作流脚本派给的返工代理执行（DB 部分），工作树 `site-int-db`，分支 `feat/site-wave2-int-db`，先从 `b982bebe` 快进到集成分支头 `2fa56023`；F、C 的部分由另一个代理在 `site-int-fc` 同时做，之后由合并代理合回。评审原文是协调会话存的 `int3-b.md`、`int3-d.md`（`int3-c.md`、`int3-f.md` 只读过，不归这边）。临时文件、`2fa56023` 的 `git archive` 副本（`apps/website`、`apps/terminal/src`，依赖用链接）和测试的 `TMPDIR` 只放在本会话的 `scratchpad/int-r3-db/` 下。
+
+### 逐条结论和处理
+
+| 清单 | 结论 | 处理 |
+|---|---|---|
+| 1 B 阻断（清单混代） | 成立。`2fa56023` 副本上真发 `SIGKILL`（打补丁的 `renameSync` 改名一次后自杀）：普通构建留下新 `published.json`、旧 `objects.json`、一个待改名的临时文件，旧的 `fixture-pages.json` 已被删掉；夹具构建留下新 `published.json`、旧 `objects.json` 和旧 `fixture-pages.json`、两个临时文件；读取方各自解析单个文件，照常往下走 | `integrations/release-files.mjs`：`newGeneration()`；三份都带同一个 `generation`（`published.json`、`objects.json` 里排第一个）；`replaceReleaseFiles()` 要求每份带这次的 `generation`，写成临时文件后逐个读回核对，改名前再查目标，再按 `published.json`、`fixture-pages.json`、`objects.json` 逐个改名，`afterRename` 钩子给测试模拟中断；`readReleaseFiles()` 是唯一的读法：三份都不在返回 `null`，缺一份、没有 `generation` 或不同代都抛 `RELEASE_MIXED_GENERATION`；`removeStaleTemporaries()` 只删 `.<名字>.<pid>-<12 位十六进制>.tmp`。`integrations/publication.mjs`：普通构建也写 `fixture-pages.json`（`pages: []`），不再删它；新加 `astro:build:start` 钩子（出计划时不动）在构建开始时清临时文件，`finishBuild()` 写之前再清一次。读取方改成经 `readReleaseFiles()`：`tests/i18n-site-checks.mjs` 的 `loadSite()`（多给 `generation`、`fixtures`，`checkManifests()` 核对三份的字段）、`tests/built/page-types.mjs` 的 `readPublished()`、`tests/built/integration-site.test.mjs` 的夹具名单、两个网站副本里的首发测试（`integration-r1-gate`、`integration-r2-release`）；`tests/built/i18n-site.test.mjs` 新加一项核对普通构建三份同代、夹具名单为空。出计划不读这三份（它在自己的目录里构建，只写 `plan.json`），没有可核对的地方，见下面「留给协调会话」 |
+| 2 B 重要 1（首篇博客让源码验收失败） | 成立。副本加 `src/content/blog/review-entry.md` 跑 `tests/i18n-site-build.test.mjs`：28 项 27 过 1 败，败在写死的 `["/404 404.html", "/blog blog/index.html"]` | 改成按注册结果判（`checkStaticPageRoutes()`）：`dist/` 里页面和说明页之外的 HTML 正好是 `staticPages`；`/404`、`/blog` 各一条；其余每条都是 `/blog/[...slug]`、键 `blog`、`blog/` 下的 `index.html`。新加一项用登记进 `staticPages` 的 `/blog/review-entry/` 变体跑 `checkManifests`、`checkNoFixtures`，没登记的、键不对的、缺 404 的仍被拒；这一项不假设源码里有没有文章 |
+| 3 B 重要 4 + D 重要 2（迁移绕过部署方登记） | 成立。`2fa56023` 上评审的输入都不报错：删掉静态表的 `xyz`，快照里的 `XYZ` 顶上；`fromCategory: null` 在旧合约离开快照后通过；两者同时时副本普通构建退出 0，说明页旧侧没有「不是股份」，产物规则返回空 | `src/lib/markets/catalog.ts`：`historicDeployerOf()` 只读静态表（只认自有属性、去掉空白后非空），迁移的旧合约部署方不在静态表就配置检查失败，快照里有也不行；旧合约离开快照后 `fromCategory` 缺失或为 `null` 都失败（提示分别写 `missing`、`null`）。`src/config/market-migrations.ts`、`deployers.ts` 的说明跟着改。夹具构建的静态表加上夹具部署方（`fixtures.ts` 的 `FIXTURE_DEPLOYER_NAMES`，`site-catalog.ts` 合进 `deployerNames`）。`tests/markets-html-rules.mjs`：`marketFacts()` 给每个迁移的旧合约记 `noticeDeployer`，只取静态表；R1 对说明页旧侧只认它；R2 对离开快照又没有品类的旧合约直接报问题，股票旧侧缺「不是股份、不给所有权」照报。`market-config-copy.mjs` 的 `addMigration()` 在副本里给合成部署方 `zzsyn` 补静态表条目（加迁移的评审提交要做的事） |
+| 4 D 重要 5（R4 读入隐藏元素） | 成立。`2fa56023` 上评审的输入返回空 | `tests/markets-html-rules.mjs` 的 `ownText()` 和 R4 的块列表改用 F 的 `scripts/content-rules/visible.mjs`（`ownHiding`、`treeView`、`isClosedDetails`、`shownIn`）：`hidden`、`aria-hidden="true"`、`sr-only`、未打开的 `<dialog>`、`<script>`/`<style>`/`<template>`/`<noscript>` 不算文字，关着的 `<details>` 只读第一个 `<summary>`；看不见的块不算声明也不算披露 |
+| 5 已知局限 | 评审的输入在当前代码上都复现了（R5 的五个输入用 `leverageProblems()` 逐个试过） | B 的三条写进 `apps/website/docs/publication-interface.md` 新的第 9 节；D 在 `apps/website/docs/` 下没有自己的开发说明，三条写在下一小节 |
+| 6 目录链接格位 | 实现和契约第 12 节（这一行的最后一格）一致 | 原有测试只有「第一格放 BTC 链接」被拒；补了「第一格放本行正确的 `directory_eth` 也被拒、最后一格通过」。这一项在 `2fa56023` 上也通过（实现本来就拒），不是修正 |
+
+另：`tests/i18n-review-int2.test.mjs` 的「出计划被中断两次」在第一次全量测试里偶发失败一次（第二次中断时 `SIGTERM` 落在打印目录和装处理器之间，进程按默认动作退出，状态 `null`），正是清单 5 的 B 次要 1。按已知局限处理，代码不改；测试改成看到目录后等 250 ms 再发信号（它测的是处理器），单独连跑三次都通过。
+
+### D 的已知局限（市场页规则，集成分支第 3 轮评审 `int3-d.md` 的三条次要）
+
+- **R5 的费用系数豁免先于数字归一**。写法：费表格写成 `<td data-fee-factor><bdi>×٠.١</bdi></td>`，部署方对比表写成 `×２`，报 `×0.1`、`×2`；同样的格写 ASCII 数字（`×0.1`）放行。为什么不修：豁免按格里的原文匹配，归一在豁免之后做；现有模板在所有语言（含阿拉伯语、日语夹具页）都输出 ASCII 数字，只有改模板让系数按本地数字输出才会碰到，而且结果是误拦（构建测试失败），不会放过违规。兜底：`market-pages-build.test.mjs` 在各语言的夹具页上跑 R5，模板一改就会报出来；模板改动走代码评审。
+- **R5 漏掉 `.5×` 和标记里的倍数**。写法：`Leverage: .5×.` 不报（`0.5×` 报）；概览里 `Leverage <span data-fee-factor><bdi>×25</bdi></span>.` 不报（不带标记的 `×25` 报）。为什么不修：倍数模式要求小数点前有数字；`data-fee-factor` 是豁免标记，只由我们自己的费表模板写。这两种写法只能出现在我们自己写的模板里，问答和稿件里的数字另有内容检查器按来源核对。兜底：模板评审和两模型核验；评审时核对 `data-fee-factor` 只出现在费表的系数格里。
+- **R10 漏掉本地化的写死日期**。写法：目录模板里写 `<p>{"２０２８-１０-０２"}</p>` 或 `<p>{"2028年10月02日"}</p>`，`tests/market-template-source.test.mjs` 的字符串数字检查不报（ASCII 的 `{"2028-10-02"}` 报）。为什么不修：检查用 `\d` 只认 ASCII 数字，汉字紧挨数字时又按类名处理；日期应当一律经 `formatDay()` 从配置读，模板里写死日期本来就是评审要拦的写法。兜底：模板评审；`deployers.ts` 的日期另有读取日期和结算日期的规则（`assertMarketStructureCurrent()`）。
+
+### 修正前的复现（`2fa56023` 的副本）
+
+- 新测试 `tests/i18n-review-int3.test.mjs` 7 项里 6 败 1 过：三份同代、每次改名后中断、真 `SIGKILL`、读取方拒绝缺份和无代、改名前读回核对、构建开始清临时文件都败；过的是目录链接第一格的那项（见上表第 6 条）。
+- 新测试 `tests/market-review-int3.test.mjs` 6 项全败（含副本普通构建：评审的组合输入构建退出 0）。
+- 真 `SIGKILL` 的探针（`scratchpad/int-r3-db/kill-probe.mjs`，改名一次后自杀）：旧代码普通构建留下新 `published.json` + 旧 `objects.json` + 1 个临时文件、`fixture-pages.json` 已删；夹具构建留下新 `published.json` + 旧 `objects.json` + 旧 `fixture-pages.json` + 2 个临时文件。新代码两种模式都留下新 `published.json` 和两份旧文件，`readReleaseFiles()` 报不同代。
+- 副本加 `review-entry.md` 跑 `tests/i18n-site-build.test.mjs`：28 项 27 过 1 败（败在写死的静态页名单）。修正后的网站副本加同一篇文章：29/29。
+
+### 检查结果（Node 24.15.0，`TMPDIR` 指本会话临时目录，修正后的代码）
+
+| 命令 | 结果 |
+|---|---|
+| `pnpm --filter @sairn/website build` | 退出 0，7 页，`published.json` 5 个可索引页面、`staticPages` 2 项，`objects.json` 71 个文件，`fixture-pages.json` 0 页，三份同一个 `generation` |
+| `pnpm --filter @sairn/website test:dist` | 163 项，163 过，0 失败，0 跳过（G-06 首跑通过） |
+| `pnpm --filter @sairn/website test` | 600 项，600 过，0 失败，0 跳过（含 B、D 的夹具构建、网站副本里的首发构建和这一轮的副本构建） |
+| `pnpm test:brand` | 退出 0：`brand:check`、`og:check` 通过，终端 vitest 8 个文件 64 项（`status-motion-surface-contract` 通过），官网 600 项，`brand-cross-app` 7 项 |
+| 修正后的网站副本加 `review-entry.md`，跑 `tests/i18n-site-build.test.mjs` | 29/29 |
+
+过程中的两次全量 `test`：第一次 600 项 580 过 20 败，败的是还按旧行为断言的老测试（`fromCategory: null` 离开快照后通过、旧报错文案、钩子列表没有 `astro:build:start`、副本测试加迁移时没给合成部署方登记静态表、一个手改 `objects.json` 的变体丢了 `generation`），逐个改了断言或副本助手；第二次 599 过 1 败，是上面说的出计划中断竞争。失败那次留下的 `.release/plan-build-Wki3kd` 已删。
+
+### 留给协调会话和合并代理
+
+- 契约第 7 节：读取方的列举里有「出计划」，但出计划不读这三份文件（它在 `.release/plan-build-*` 里自己构建，只写 `plan.json`），建议改成「产物测试、发布脚本」，或写明出计划不读；`fixture-pages.json` 的格式（`{ generation, pages: [{ key, locale, path, provider }] }`）、`generation` 是 32 位小写十六进制、`published.json` 里 `generation` 排第一个字段、三份的改名顺序、临时文件的名字（`.<名字>.<pid>-<12 位十六进制>.tmp`）和「构建开始时清理」的挂点（`astro:build:start`）可以写进契约；读取方的共用函数是 `integrations/release-files.mjs` 的 `readReleaseFiles()`，工作包 E 的发布脚本也该经它读。
+- 合并时注意：`tests/built/page-types.mjs` 是 F 的文件，这边只改了 `readPublished()` 的读法；`tests/built/integration-site.test.mjs`、`tests/integration-r1-gate.test.mjs`、`tests/integration-r2-release.test.mjs` 只改了读清单的一行；`tests/market-catalog.test.mjs` 里 `fromCategory: null` 在旧合约离开快照后从「通过」改成「失败」；B 的原因代号枚举没动；`MarketQa.astro` 的原生 HTML 判定没动（由合并代理接 C 的 CommonMark 函数）。
 
 ## 后续与替代关系
 
-第 1 轮返工合回并经把关修正后，集成分支的代码头是 `93f45e34`。第 2 轮返工的 F 与 C 部分（`feat/site-wave2-int-fc`，`00e962d1`）和 D 与 B 部分（`feat/site-wave2-int-db`，`b982bebe`）已合回集成分支（`28cb569e`、`a1bfc40c`），交叉处的修正是 `835e8205`（这份记录另起一个提交）；下一步由协调会话安排把关。第 2 轮把关的修正见上一节。没有替代任何记录。
+第 1 轮返工合回并经把关修正后，集成分支的代码头是 `93f45e34`。第 2 轮返工的 F 与 C 部分（`feat/site-wave2-int-fc`，`00e962d1`）和 D 与 B 部分（`feat/site-wave2-int-db`，`b982bebe`）已合回集成分支（`28cb569e`、`a1bfc40c`），交叉处的修正是 `835e8205`（这份记录另起一个提交）；下一步由协调会话安排把关。第 2 轮把关的修正见上一节。第 3 轮返工的 D 与 B 部分在 `feat/site-wave2-int-db` 上（见「集成分支第 3 轮返工：DB 部分」），等合并代理合回。没有替代任何记录。

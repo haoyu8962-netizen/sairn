@@ -10,18 +10,21 @@
 //      package B step 2 the build writes no manifest at all, so the English home and the legal pages come from here.
 // A built page that neither lists is reported: its type is never guessed from its path or its markup.
 
-import { existsSync, readFileSync } from "node:fs";
-import { join, resolve } from "node:path";
+import { dirname, join, resolve } from "node:path";
+import { readReleaseFiles } from "../../integrations/release-files.mjs";
 
 /** The release manifest's path: $WEBSITE_RELEASE_DIR/published.json, else <websiteRoot>/.release/published.json. */
 export function publishedPath(websiteRoot, env = process.env) {
 	return join(env.WEBSITE_RELEASE_DIR ? resolve(env.WEBSITE_RELEASE_DIR) : join(websiteRoot, ".release"), "published.json");
 }
 
-/** The parsed published.json, or null when the build wrote none. */
+/**
+ * The parsed published.json, or null when the build wrote no release files. Read with the other two release files
+ * (readReleaseFiles(), integrations/release-files.mjs): when the release directory mixes two builds' generations it
+ * throws, so no check goes on with any of them (shared contract §7, 2026-11-30).
+ */
 export function readPublished(websiteRoot, env = process.env) {
-	const path = publishedPath(websiteRoot, env);
-	return existsSync(path) ? JSON.parse(readFileSync(path, "utf8")) : null;
+	return readReleaseFiles(dirname(publishedPath(websiteRoot, env)))?.published ?? null;
 }
 
 /** The dist file of a site path: `/` → index.html, `/terms/` → terms/index.html, `/404.html` → 404.html. */

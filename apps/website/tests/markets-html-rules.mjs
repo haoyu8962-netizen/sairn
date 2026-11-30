@@ -26,6 +26,7 @@ import { MARKET_MIGRATIONS } from "../src/config/market-migrations.ts";
 import snapshotJson from "../src/data/market-structure.json" with { type: "json" };
 import { getLocale } from "../src/i18n/locales.ts";
 import { BLOCK_ELEMENTS } from "../scripts/content-rules/document.mjs";
+import { isClosedDetails, ownHiding, shownIn, treeView } from "../scripts/content-rules/visible.mjs";
 import { loadLocaleLists } from "../scripts/content-rules/locale-lists.mjs";
 import { AROUND_THE_CLOCK, leverageText, marketLeveragePatterns, ruleText, withoutContractCodes } from "../scripts/content-rules/market-pages.mjs";
 import { byName, closest, findAll, hasAttr, normalizedText, walk } from "./built/html.mjs";
@@ -185,9 +186,12 @@ function factsOf(dex, deployer, category) {
 /**
  * What the checks need to know about each listed market, from the snapshot: its dex, its deployer's full name (null
  * on the main dex) and whether it is a company contract (stocks, preipo) or a Pre-IPO one. The old contract of a
- * migration that has left the snapshot is added with the category the migration records and its dex's deployer
- * (`listed: false`), so the notice's statements can be checked; a deployer that has left the snapshot too is named by
- * the static deployer table (`deployerNames`, src/config/deployers.ts DEPLOYER_NAMES), as the notice names it.
+ * migration that has left the snapshot is added with the category the migration records (`listed: false`), so the
+ * notice's statements can be checked. Every migration's old contract carries `noticeDeployer`, the name its notice
+ * must show: from the static deployer table (`deployerNames`, src/config/deployers.ts DEPLOYER_NAMES) only, never
+ * from the snapshot, whether or not the snapshot still lists the contract or its dex (shared contract §2, 2026-11-30;
+ * integration branch, third rework, B important 4: with `xyz` taken out of the table the check still found "XYZ" in
+ * the snapshot).
  */
 export function marketFacts(snapshotDexes, migrations = [], deployerNames = DEPLOYER_NAMES) {
 	const markets = new Map();
@@ -195,12 +199,14 @@ export function marketFacts(snapshotDexes, migrations = [], deployerNames = DEPL
 		for (const market of dex.markets) markets.set(market.coin, factsOf(dex.dex, dex.fullName, market.category));
 	}
 	for (const migration of migrations) {
-		if (markets.has(migration.from)) continue;
 		const dex = migration.from.includes(":") ? migration.from.slice(0, migration.from.indexOf(":")) : "";
 		// Own entries of the table only: an inherited property (constructor) is no deployer's name (review of the
 		// integration branch, 2026-11-30, B minor 4).
-		const deployer = snapshotDexes.find((entry) => entry.dex === dex)?.fullName ?? (Object.hasOwn(deployerNames, dex) ? deployerNames[dex] : null);
-		markets.set(migration.from, { ...factsOf(dex, deployer, migration.fromCategory ?? null), listed: false });
+		const own = Object.hasOwn(deployerNames, dex) ? deployerNames[dex] : null;
+		const noticeDeployer = dex !== "" && typeof own === "string" && own.trim() !== "" ? own : null;
+		const listed = markets.get(migration.from);
+		if (listed) markets.set(migration.from, { ...listed, noticeDeployer });
+		else markets.set(migration.from, { ...factsOf(dex, noticeDeployer, migration.fromCategory ?? null), listed: false, noticeDeployer });
 	}
 	return markets;
 }
@@ -265,7 +271,7 @@ function noticeContracts(body, migrations, problems) {
 	]) {
 		const block = findAll(body, (element) => element.attrs["data-notice-contract"] === contract)[0];
 		if (!block) problems.push(`the migration notice has no block for the ${role} contract ${contract}`);
-		else contracts.push({ coin: contract, block, where: `the migration notice's block of ${contract}` });
+		else contracts.push({ coin: contract, role, block, where: `the migration notice's block of ${contract}` });
 	}
 	return contracts;
 }
@@ -334,12 +340,15 @@ export function deployerProblems(document, { locale, markets, migrations = [] })
 	}
 	// A migration notice: the block of each contract it names, old and new, names that contract's deployer with
 	// the statement (the review of 2026-11-29 found xyz:TSM → io:OAI naming XYZ only).
+	// The old contract's deployer is the static deployer table's (marketFacts() noticeDeployer), never the snapshot's.
 	if (hasAttr("data-migration-notice")(body)) {
-		for (const { coin, block, where } of noticeContracts(body, migrations, problems)) {
+		for (const { coin, role, block, where } of noticeContracts(body, migrations, problems)) {
 			const market = markets.get(coin);
+			const deployer = role === "old" ? market?.noticeDeployer : market?.deployer;
 			if (!market) problems.push(`R1: ${coin} of the migration notice is neither listed nor a migration's old contract`);
-			else if (market.dex && !market.deployer) problems.push(`R1: the dex of ${coin} is neither in the snapshot nor in the static deployer table`);
-			else if (market.deployer) needs(block, market.deployer, notReviewedTail, where);
+			else if (role === "old" && market.dex && !deployer) problems.push(`R1: the dex of ${coin} is not in the static deployer table`);
+			else if (market.dex && !deployer) problems.push(`R1: the dex of ${coin} is not in the snapshot`);
+			else if (deployer) needs(block, deployer, notReviewedTail, where);
 		}
 	}
 	return problems;
@@ -360,10 +369,13 @@ export function sharesProblems(document, { locale, markets, name, migrations = [
 		if (market?.company) needs(row, sentences.rowNotShares, `the row of ${coinOfRow(row)}`);
 		if (market?.preIpo) needs(row, sentences.rowNotIpo, `the row of ${coinOfRow(row)}`);
 	}
-	// A migration notice: each contract's block carries the statements of its class.
+	// A migration notice: each contract's block carries the statements of its class. An old HIP-3 contract that has
+	// left the snapshot without a recorded category has no class to check (D important 2, integration branch, third
+	// rework: fromCategory null let a stock's notice lose "not shares, no ownership"), so it is a problem itself.
 	if (hasAttr("data-migration-notice")(body)) {
 		for (const { coin, block, where } of noticeContracts(body, migrations, [])) {
 			const market = markets.get(coin);
+			if (market && !market.listed && market.dex && !market.category) problems.push(`R2: ${coin} has left the snapshot and its migration records no category`);
 			if (market?.company) needs(block, sentences.rowNotShares, where);
 			if (market?.preIpo) needs(block, sentences.rowNotIpo, where);
 		}
@@ -408,15 +420,36 @@ function ownText(block) {
 	const visit = (node) => {
 		if (node.type === "text") parts.push(node.value);
 		else if (node.type === "element" && node !== block && isR4Block(node)) parts.push(" ");
-		else if (node.type === "element" && !["script", "style", "template"].includes(node.name)) {
+		else if (node.type === "element") {
+			// What a reader sees only (work package F's scripts/content-rules/visible.mjs, the one definition of visible
+			// text): an element with `hidden`, aria-hidden="true", the sr-only class, a closed <dialog>, <script>, <style>,
+			// <template> or <noscript> adds nothing, and of a closed <details> only its first <summary> counts. A hidden
+			// closed-market note is no disclosure (integration branch, third rework, D important 5).
+			const view = treeView(node);
+			if (ownHiding(view)) return;
 			const separated = BLOCK_ELEMENTS.has(node.name);
 			if (separated) parts.push(" ");
-			for (const child of node.children ?? []) visit(child);
+			const children = isClosedDetails(view) ? [summaryOf(node)].filter(Boolean) : (node.children ?? []);
+			for (const child of children) visit(child);
 			if (separated) parts.push(" ");
 		}
 	};
 	visit(block);
 	return parts.join("").replace(/\s+/g, " ").trim();
+}
+
+/** The first <summary> child of a <details> of the tree. */
+function summaryOf(details) {
+	return (details.children ?? []).find((child) => child.type === "element" && child.name === "summary") ?? null;
+}
+
+/** Whether an element of the tree is shown: neither it nor an ancestor hides it (visible.mjs shownIn()). */
+function isShownElement(element) {
+	return shownIn(element, {
+		parentOf: (node) => node.parent,
+		viewOf: (node) => (node.type === "element" && node.attrs && node.name !== "#document" ? treeView(node) : null),
+		summaryOf,
+	});
 }
 
 /**
@@ -431,7 +464,8 @@ export function closedPricingProblems(document, { locale }) {
 	const sentences = sentencesFor(locale);
 	if (!sentences) return [missingSentencesProblem(locale)];
 	const { closedPricing } = sentences;
-	const blocks = [body, ...findAll(body, (element) => element !== body && isR4Block(element))];
+	// Only blocks a reader sees: a claim in a hidden block is not shown, and a note there discloses nothing.
+	const blocks = [body, ...findAll(body, (element) => element !== body && isR4Block(element))].filter(isShownElement);
 	return blocks
 		.filter((block) => {
 			const text = ownText(block);

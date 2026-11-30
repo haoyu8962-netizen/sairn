@@ -1,6 +1,8 @@
 // Checks of a built site against the multilingual contract (work package B, step 2: acceptance 1–9), shared by the
 // fixture build (tests/i18n-site-build.test.mjs) and the normal build (tests/built/i18n-site.test.mjs). Each check
-// reads only dist/ and the two release manifests, never the registry, so it tests what the build actually wrote.
+// reads only dist/ and the release files, never the registry, so it tests what the build actually wrote. The release
+// files are read through readReleaseFiles() (integrations/release-files.mjs): a release directory that mixes two
+// builds' generations fails loadSite() before any check reads it (shared contract §7, 2026-11-30).
 
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
@@ -9,6 +11,7 @@ import { dirname, join, relative, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 import { JSDOM } from "jsdom";
 import { STATIC_ROUTES } from "../integrations/publication.mjs";
+import { readReleaseFiles } from "../integrations/release-files.mjs";
 import { LOCALES, localeOfPath } from "../src/i18n/locales.ts";
 import { EXISTING_PAGES } from "../src/lib/publication/providers/existing.ts";
 import { byName, findAll, hasAttr, normalizedText, parseHtml } from "./built/html.mjs";
@@ -55,15 +58,19 @@ export function loadSite({ distDir, releaseDir, siteUrl }) {
 				sitemapLinks: links("sitemap").map((link) => link.attrs.href),
 			};
 		});
-	const readJson = (name) => JSON.parse(readFileSync(join(releaseDir, name), "utf8"));
+	// One build's files or none: two generations, or a file missing beside the others, throw here.
+	const release = readReleaseFiles(releaseDir);
+	if (!release) throw new Error(`${releaseDir} holds no release files: run the build first`);
 	return {
 		distDir,
 		siteUrl,
 		files,
 		pages,
 		page: (path) => pages.find((page) => page.path === path),
-		published: readJson("published.json"),
-		objects: readJson("objects.json"),
+		generation: release.generation,
+		published: release.published,
+		objects: release.objects,
+		fixtures: release.fixtures,
 	};
 }
 
@@ -232,8 +239,12 @@ export function checkSitemaps(site) {
 
 /** published.json against the contract format and dist/; objects.json against dist/. */
 export function checkManifests(site) {
-	const { published, objects } = site;
-	assert.deepEqual(Object.keys(published), ["builtAt", "commit", "pages", "excluded", "notices", "staticPages"]);
+	const { published, objects, fixtures } = site;
+	// One generation in all three files (loadSite() already refused a mix), 32 hexadecimal digits.
+	assert.match(site.generation, /^[0-9a-f]{32}$/);
+	assert.deepEqual(Object.keys(published), ["generation", "builtAt", "commit", "pages", "excluded", "notices", "staticPages"]);
+	assert.deepEqual(Object.keys(fixtures), ["generation", "pages"]);
+	assert.ok(Array.isArray(fixtures.pages), "fixture-pages.json lists the fixture providers' pages");
 	assert.match(published.builtAt, /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z$/);
 	assert.ok(published.commit === null || /^[0-9a-f]{40}$/.test(published.commit));
 	const keys = ["key", "type", "locale", "url", "file", "sha256", "publishedAt", "modifiedAt", "revision", "translatedFrom", "stale", "answers", "alternates"];
@@ -265,7 +276,7 @@ export function checkManifests(site) {
 	}
 	checkStaticPages(site);
 
-	assert.deepEqual(Object.keys(objects), ["objects"]);
+	assert.deepEqual(Object.keys(objects), ["generation", "objects"]);
 	assert.deepEqual(objects.objects.map((object) => object.path), site.files, "objects.json lists exactly the files of dist/");
 	for (const object of objects.objects) {
 		assert.deepEqual(Object.keys(object), ["path", "bytes", "md5", "cacheGroup"]);

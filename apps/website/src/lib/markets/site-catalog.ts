@@ -14,6 +14,7 @@ import { MARKET_REGISTRY } from "../../config/market-registry.ts";
 import type { CatalogInput, MarketQaFile } from "./catalog.ts";
 import {
 	FIXTURE_BATCHES,
+	FIXTURE_DEPLOYER_NAMES,
 	FIXTURE_DEX,
 	FIXTURE_DOCS_URL,
 	FIXTURE_MAIN_LISTING,
@@ -73,6 +74,7 @@ export function siteCatalogInput(fixtures: boolean, qaFiles: readonly MarketQaFi
 		fixtureCoins: FIXTURE_REGISTRY.map((entry) => entry.coin),
 		batches: [...MARKET_BATCHES, ...FIXTURE_BATCHES],
 		migrations: [...MARKET_MIGRATIONS, ...FIXTURE_MIGRATIONS],
+		deployerNames: { ...DEPLOYER_NAMES, ...FIXTURE_DEPLOYER_NAMES },
 		preIpoTerms: [...PRE_IPO_TERMS, ...FIXTURE_PRE_IPO_TERMS],
 		docsUrlFor: (dex) => (dex === FIXTURE_DEX ? FIXTURE_DOCS_URL : getHip3DeployerDocumentationUrl(dex)),
 	};

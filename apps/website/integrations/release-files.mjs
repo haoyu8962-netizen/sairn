@@ -1,12 +1,17 @@
-// The two release manifests the build writes next to dist/ (shared contract §7), never into it:
+// The release files the build writes next to dist/ (shared contract §7), never into it:
 //
-//   .release/published.json  the generated, indexable pages with URL, file and SHA-256, the excluded pages with their
-//                            reason codes and the migration notices; for the release script, the post-release check
-//                            and the research repository's coverage script.
-//   .release/objects.json    every file of dist/: path, bytes, MD5 and cache group. Written last; dist/ does not
-//                            change after it.
+//   .release/published.json      the generated, indexable pages with URL, file and SHA-256, the excluded pages with
+//                                their reason codes and the migration notices; for the release script, the
+//                                post-release check and the research repository's coverage script.
+//   .release/fixture-pages.json  the pages of every fixture provider (empty in an ordinary build).
+//   .release/objects.json        every file of dist/: path, bytes, MD5 and cache group. Computed last; dist/ does not
+//                                change after it.
 //
-// WEBSITE_RELEASE_DIR moves both (tests build into temporary directories); unset, they go to apps/website/.release/.
+// All three carry the same `generation`, a random identifier of the build that wrote them (newGeneration()). They are
+// renamed into place one by one, so a build killed between two renames leaves files of two generations; every reader
+// goes through readReleaseFiles(), which refuses such a directory (review of the integration branch, 2026-11-30, third
+// rework, B blocker). WEBSITE_RELEASE_DIR moves them (tests build into temporary directories); unset, they go to
+// apps/website/.release/.
 
 import { execFileSync } from "node:child_process";
 import { createHash, randomBytes } from "node:crypto";
@@ -74,6 +79,74 @@ export function liesInside(path, directory) {
 /** The two manifests of the release directory, in the order the build writes them. */
 export const RELEASE_FILES = ["published.json", "objects.json"];
 
+/** The fixture inventory every build writes beside the two manifests: `{ generation, pages: [{ key, locale, path, provider }] }`. */
+export const FIXTURE_PAGES_FILE = "fixture-pages.json";
+
+/** The three files of one build, all with the same `generation`, in the order the build renames them into place. */
+export const GENERATION_FILES = ["published.json", FIXTURE_PAGES_FILE, "objects.json"];
+
+/** A new build's generation: 128 random bits as 32 lowercase hexadecimal digits. */
+export function newGeneration() {
+	return randomBytes(16).toString("hex");
+}
+
+/** The names of the temporary files replaceReleaseFiles() writes: `.<name>.<pid>-<12 hex digits>.tmp`. */
+const TEMPORARY = /^\.(?:published|objects|fixture-pages)\.json\.\d+-[0-9a-f]{12}\.tmp$/;
+
+/**
+ * Removes the temporary files an earlier build left in the release directory when it was killed between writing them
+ * and renaming the last one (shared contract §7: the next build starts by clearing them). Only names of the form
+ * replaceReleaseFiles() writes, and only plain files or links (a link itself is removed, never followed); returns the
+ * names removed. A missing directory has none.
+ */
+export function removeStaleTemporaries(releaseDir) {
+	let entries;
+	try {
+		entries = readdirSync(releaseDir, { withFileTypes: true });
+	} catch (error) {
+		if (error.code === "ENOENT" || error.code === "ENOTDIR") return [];
+		throw error;
+	}
+	const removed = [];
+	for (const entry of entries) {
+		if (!TEMPORARY.test(entry.name) || !(entry.isFile() || entry.isSymbolicLink())) continue;
+		rmSync(join(releaseDir, entry.name), { force: true });
+		removed.push(entry.name);
+	}
+	return removed.sort();
+}
+
+/** The error readReleaseFiles() throws for a release directory that is not one build's (`code` RELEASE_MIXED_GENERATION). */
+function mixed(releaseDir, detail) {
+	const error = new Error(
+		`release files: ${releaseDir} does not hold one build's files (${detail}); a build was interrupted between its renames. Nothing may use these files: run the build again`,
+	);
+	error.code = "RELEASE_MIXED_GENERATION";
+	return error;
+}
+
+/**
+ * The three release files of one build, `{ generation, published, objects, fixtures }`, or null when the release
+ * directory holds none of them (no build has written it). Throws (code RELEASE_MIXED_GENERATION) when only some of the
+ * three are there, when one has no generation, or when their generations differ: the directory then mixes two builds
+ * and no file of it may be used, whichever reader (shared contract §7: the built-site tests, the plan, the release
+ * script). The next build replaces all three.
+ */
+export function readReleaseFiles(releaseDir) {
+	const present = GENERATION_FILES.filter((name) => existsSync(join(releaseDir, name)));
+	if (present.length === 0) return null;
+	const missing = GENERATION_FILES.filter((name) => !present.includes(name));
+	if (missing.length > 0) throw mixed(releaseDir, `${missing.join(", ")} missing beside ${present.join(", ")}`);
+	const files = Object.fromEntries(GENERATION_FILES.map((name) => [name, JSON.parse(readFileSync(join(releaseDir, name), "utf8"))]));
+	const generations = GENERATION_FILES.map((name) => files[name]?.generation);
+	const without = GENERATION_FILES.filter((_, index) => typeof generations[index] !== "string" || generations[index] === "");
+	if (without.length > 0) throw mixed(releaseDir, `no generation in ${without.join(", ")}`);
+	if (new Set(generations).size !== 1) {
+		throw mixed(releaseDir, `generations ${GENERATION_FILES.map((name, index) => `${name} ${generations[index]}`).join(", ")}`);
+	}
+	return { generation: generations[0], published: files["published.json"], objects: files["objects.json"], fixtures: files[FIXTURE_PAGES_FILE] };
+}
+
 /**
  * Throws unless `file` may be written as a release manifest (review of 2026-11-29, second rework, item 1): a symbolic
  * link there would be followed by an ordinary write, wherever it points, a file of dist/ included, so a link fails the
@@ -110,15 +183,24 @@ export function writeReleaseFile(file, value, distDir) {
 }
 
 /**
- * Replaces several release files as one step (review of the integration branch, 2026-11-30, B important 4): `files`
- * (`[{ name, value }]`, in the order of the renames) are each written as JSON to a new temporary file in `releaseDir`
- * (O_EXCL, never through a link), every name of `checked` and of `remove` is checked once more with
- * assertReleaseTarget(), then the names of `remove` are deleted and the temporary files renamed onto their targets.
- * Anything that fails before the renames removes the temporary files and leaves every target as it was. A rename
- * replaces the directory entry itself, so a target that became a link after the check is replaced, not followed.
+ * Replaces the release files of one build (shared contract §7; review of the integration branch, 2026-11-30, third
+ * rework, B blocker): `files` (`[{ name, value }]`, in the order of the renames) each carry `generation`. Every name of
+ * `checked` and of `files` is checked with assertReleaseTarget(); each value is written as JSON to a new temporary file
+ * in `releaseDir` (O_EXCL, never through a link); each temporary file is read back and must parse with the same
+ * generation; the targets are checked once more; only then are the temporary files renamed onto their targets, one by
+ * one. Anything that fails before the first rename removes the temporary files and leaves every target as it was. A
+ * rename replaces the directory entry itself, so a target that became a link after the check is replaced, not
+ * followed. The renames cannot be made one step: a process killed between two of them leaves files of two
+ * generations (and the temporary files not yet renamed), which readReleaseFiles() refuses and the next build's
+ * removeStaleTemporaries() and renames clear. `afterRename(name)` runs after each rename, for the tests that stop the
+ * replacement there as a kill would.
  */
-export function replaceReleaseFiles(releaseDir, files, { distDir, checked = [], remove = [] }) {
-	const names = [...new Set([...checked, ...remove, ...files.map((file) => file.name)])];
+export function replaceReleaseFiles(releaseDir, files, { distDir, checked = [], generation, afterRename = () => {} }) {
+	if (typeof generation !== "string" || generation === "") throw new Error("publication: the release files need a generation");
+	for (const { name, value } of files) {
+		if (value?.generation !== generation) throw new Error(`publication: ${name} does not carry this build's generation ${generation}`);
+	}
+	const names = [...new Set([...checked, ...files.map((file) => file.name)])];
 	for (const name of names) assertReleaseTarget(join(releaseDir, name), distDir);
 	mkdirSync(releaseDir, { recursive: true });
 	const staged = [];
@@ -128,14 +210,22 @@ export function replaceReleaseFiles(releaseDir, files, { distDir, checked = [], 
 			writeFileSync(temporary, `${JSON.stringify(value, null, "\t")}\n`, { flag: "wx" });
 			staged.push({ name, temporary });
 		}
+		// Read back what is on disk: each temporary file a plain file that parses, with this build's generation.
+		for (const { name, temporary } of staged) {
+			if (!lstatSync(temporary).isFile()) throw new Error(`publication: the temporary file of ${name} is not a plain file`);
+			const written = JSON.parse(readFileSync(temporary, "utf8"));
+			if (written?.generation !== generation) throw new Error(`publication: the temporary file of ${name} does not read back with generation ${generation}`);
+		}
 		// Once more right before the renames: a target that turned into a directory or a link since fails here.
 		for (const name of names) assertReleaseTarget(join(releaseDir, name), distDir);
 	} catch (error) {
 		for (const { temporary } of staged) rmSync(temporary, { force: true });
 		throw error;
 	}
-	for (const name of remove) rmSync(join(releaseDir, name), { force: true });
-	for (const { name, temporary } of staged) renameSync(temporary, join(releaseDir, name));
+	for (const { name, temporary } of staged) {
+		renameSync(temporary, join(releaseDir, name));
+		afterRename(name);
+	}
 }
 
 /** Every file under `directory`, as sorted POSIX paths relative to it. */
@@ -174,13 +264,14 @@ function sha256(distDir, file, what) {
 }
 
 /**
- * published.json from the registry data the build served (src/lib/publication/manifest.ts): adds the absolute URL
- * and the SHA-256 of each page's file, and lists the static pages (`data.staticPages`, `[{ key, route, file }]`)
- * with theirs. Throws when a listed page, notice or static page has no file in dist/.
+ * published.json from the registry data the build served (src/lib/publication/manifest.ts): the build's generation
+ * first, then the absolute URL and the SHA-256 of each page's file, and the static pages (`data.staticPages`,
+ * `[{ key, route, file }]`) with theirs. Throws when a listed page, notice or static page has no file in dist/.
  */
-export function publishedManifest(data, { distDir, siteUrl, commit, builtAt }) {
+export function publishedManifest(data, { distDir, siteUrl, commit, builtAt, generation }) {
 	const origin = new URL(siteUrl).origin;
 	return {
+		generation,
 		builtAt,
 		commit,
 		pages: data.pages.map((page) => ({

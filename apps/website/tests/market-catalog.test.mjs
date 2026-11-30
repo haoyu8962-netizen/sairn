@@ -544,12 +544,13 @@ test("fromCategory may be left out while the old contract is listed, and only ta
 	const tsm = { from: "xyz:TSM", to: "io:OAI", ...base };
 	const old = noticeView(viewContext(pinnedCatalog(false, { migrations: [tsm] })), "markets/xyz-tsm", "markets/io-oai").contracts[1];
 	assert.deepEqual([old.coin, old.notShares, old.notIpo], ["xyz:TSM", "Not a share; gives no ownership.", null]);
-	// Left out once the old contract has left the snapshot: the build fails and says what to add.
+	// Left out, or null, once the old contract has left the snapshot: the build fails and says what to write (shared
+	// contract §2, 2026-11-30; integration branch, third rework, D important 2: null used to pass and the notice lost R2).
 	const input = pinnedInput(false, { migrations: [tsm] });
 	const snapshot = { ...input.snapshot, dexes: input.snapshot.dexes.map((dex) => ({ ...dex, markets: dex.markets.filter((market) => market.coin !== "xyz:TSM") })) };
-	assert.throws(() => buildMarketCatalog({ ...input, snapshot }), /migration xyz:TSM → io:OAI: xyz:TSM has left the snapshot and the migration has no fromCategory; add the old contract's category/);
+	assert.throws(() => buildMarketCatalog({ ...input, snapshot }), /migration xyz:TSM → io:OAI: xyz:TSM has left the snapshot and the migration's fromCategory is missing; write the old contract's category/);
 	assert.doesNotThrow(() => buildMarketCatalog({ ...input, snapshot, migrations: [{ ...tsm, fromCategory: "stocks" }] }));
-	assert.doesNotThrow(() => buildMarketCatalog({ ...input, snapshot, migrations: [{ ...tsm, fromCategory: null }] }));
+	assert.throws(() => buildMarketCatalog({ ...input, snapshot, migrations: [{ ...tsm, fromCategory: null }] }), /xyz:TSM has left the snapshot and the migration's fromCategory is null/);
 	// Written: only a category code as the snapshot writes it, compared as it is.
 	for (const category of ["stocks", "preipo", "indices", "commodities", "fx", "crypto", "rates", null]) {
 		assert.deepEqual(config([{ ...tsm, fromCategory: category }]), [], String(category));
