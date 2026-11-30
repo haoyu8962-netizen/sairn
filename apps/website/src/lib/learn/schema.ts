@@ -10,7 +10,8 @@ import { hasFeatureClaim } from "../../config/feature-claims.ts";
 import { LOCALE_CODES } from "../../i18n/locales.ts";
 import { CANONICAL_NUMBER_PATTERN } from "../values/fingerprint.ts";
 import { hasValue, VALUE_ID_PATTERN } from "../values/registry.ts";
-import { RAW_HTML_IN_TEXT } from "./html.ts";
+import { aliasProblems, normalizeAlias } from "./aliases.ts";
+import { rawHtmlIn } from "./html.ts";
 import { encodedTokenProblem, encodedTokens, tokensIn } from "./markdown.ts";
 
 export const SLUG_PATTERN = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
@@ -50,7 +51,9 @@ const answers = z.array(
 /**
  * A question or answer of market Q&A: its value tokens are well formed and registered, and none is written with
  * character references or escapes (D may render the text as HTML or Markdown; the same token rules as articles). It is
- * plain text: an HTML tag or comment fails the file (RAW_HTML_IN_TEXT, the pattern F's checker reports as structure).
+ * plain text: raw HTML fails the file (rawHtmlIn() with any-letter names, the function F's checker reports as structure;
+ * CommonMark's definition, so `x <y and y stays positive.` is text). The page prints the text with its character
+ * references decoded (splitTokens()), as a browser would.
  */
 const qaText = text.superRefine((value, context) => {
 	const { tokens, malformed } = tokensIn(value);
@@ -59,8 +62,8 @@ const qaText = text.superRefine((value, context) => {
 	}
 	for (const fragment of malformed) context.addIssue({ code: "custom", message: `malformed value token "${fragment}"; write {{value:<id>}}` });
 	for (const fragment of encodedTokens(value, true)) context.addIssue({ code: "custom", message: encodedTokenProblem(fragment) });
-	const tag = RAW_HTML_IN_TEXT.exec(value);
-	if (tag) context.addIssue({ code: "custom", message: `raw HTML ${JSON.stringify(tag[0])}: questions and answers are plain text, without HTML tags or comments` });
+	const tag = rawHtmlIn(value, { anyLetter: true });
+	if (tag !== null) context.addIssue({ code: "custom", message: `raw HTML ${JSON.stringify(tag)}: questions and answers are plain text, without HTML tags or comments` });
 });
 
 function unique(values: readonly unknown[]): boolean {
@@ -118,7 +121,14 @@ export const glossarySchema = z
 	.strictObject({
 		...shared,
 		keyPoints: z.array(text).min(3).max(5).optional(),
-		aliases: z.array(text).refine(unique, "repeated alias").default([]),
+		// Normalised and checked by the function F's checker calls too (aliases.ts): trimmed, NFC, no repeats.
+		aliases: z
+			.array(z.string())
+			.superRefine((names, context) => {
+				for (const problem of aliasProblems(names)) context.addIssue({ code: "custom", message: `${problem}; aliases are distinct non-empty names` });
+			})
+			.transform((names) => names.map(normalizeAlias))
+			.default([]),
 	})
 	.superRefine(translationRule)
 	.superRefine(answerRule);

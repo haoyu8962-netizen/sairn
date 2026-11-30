@@ -7,8 +7,9 @@
 //      source, where the token is still a token, so its value is never in the text;
 //   2. it is one of the numbers a critical fact of the validity table lists in `numbers`, in a section that fact
 //      anchors (a worked example; contract §4.4);
-//   3. it is part of a contract code of the market snapshot (`para:2Y`), or of a product name in NUMBER_NAMES
-//      (`HIP-3`), which are names, not numbers;
+//   3. it is part of a contract code of the market snapshot (`para:2Y`), of a product name in NUMBER_NAMES
+//      (`HIP-3`), or of the full display name of a registered market (`S&P 500`, `NIFTY 50`; the checker reads the
+//      names from src/config/market-registry.ts), which are names, not numbers;
 //   4. its whole sentence matches an entry of the locale's allow list (ALLOWED_SENTENCES), which is empty: the
 //      reading time is printed by the template, never written in a draft.
 // There is no list of units any more: "0.045 percent", "6 months", "3 standard contracts", "₹ 500" are all numbers.
@@ -31,13 +32,18 @@ export function asciiDigits(text) {
 
 /**
  * One number as written (digits already ASCII): a sign, digits, and groups after a separator (`.` `,` `٫` `٬` `'`
- * `’`, a space before three digits), or a leading decimal mark (`.045`, `,5`). Letters may touch it on either side
- * (`共成交123笔`, `v2`): only another digit or separator may not.
+ * `’`, a space before three digits), or a leading decimal mark (`.045`, `,5`). Whatever comes before it is not looked
+ * at (integration round 2, F blocking 1 and D important 2): a quote, an apostrophe, a full-width or any other mark
+ * (`'500'`, `’999`, `’٣’`), a letter (`共成交123笔`, `v2`). A scan never starts inside a number, which it reads whole.
+ * A `-` or `+` right after a letter or a digit is a hyphen, not a sign: `2027-03-31` is 2027, 03 and 31.
  */
-export const NUMBER_PATTERN = /(?<![\d.,٫٬'’])(?:[-+−](?=[.,٫]?\d))?(?:\d+|[.,٫](?=\d))(?:[.,٫٬'’]\d+|[    ]\d{3}(?!\d))*\d*/u;
+export const NUMBER_PATTERN = /(?:(?<![\p{L}\p{N}])[-+−](?=[.,٫]?\d))?(?:\d+|[.,٫](?=\d))(?:[.,٫٬'’]\d+|[    ]\d{3}(?!\d))*\d*/u;
 const NUMBER = new RegExp(NUMBER_PATTERN.source, "gu");
 
-/** Product names that hold a digit and are names, not numbers. Part of rulesVersion. */
+/**
+ * Product names that hold a digit and are names, not numbers. Written here, so a change goes through code review
+ * (README, "专名"); the registered markets' names are added by the checker from the registry. Part of rulesVersion.
+ */
 export const NUMBER_NAMES = ["HIP-1", "HIP-2", "HIP-3"];
 
 /**

@@ -14,8 +14,8 @@
 // becomes one after rendering, so encodedTokens() finds it and the build fails instead of showing a value the
 // fingerprint does not cover.
 
-import { idsIn, tokenizeHtml, withoutComments } from "./html.ts";
-import { FAQ_ANCHOR, readRenderedStructure, TEMPLATE_ANCHORS } from "./structure.ts";
+import { decodeHtml, idsIn, tokenizeHtml, withoutComments } from "./html.ts";
+import { FAQ_ANCHOR, headingAnchor, readRenderedStructure, TEMPLATE_ANCHORS } from "./structure.ts";
 
 export { decodeHtml, visibleText } from "./html.ts";
 /**
@@ -72,17 +72,57 @@ export function tokensIn(text: string): { tokens: string[]; malformed: string[] 
 /**
  * `text` cut at its tokens, in order: plain runs as `{ text }`, each token as `{ id }`. For a renderer that is not
  * replaceTokens() (work package D's market Q&A, src/lib/markets/qa.ts), so that it reads tokens with this TOKEN too.
+ * A plain run is the text as a browser shows it: its character references decoded (decodeHtml()), so a template that
+ * prints it as text escapes it once (`A &copy; B &amp; C.` shows "A © B & C."; integration round 2, C important 4).
+ * Tokens are cut first, so a reference never makes one (and the schema refuses a token written with references).
  */
 export function splitTokens(text: string): Array<{ text: string } | { id: string }> {
 	const parts: Array<{ text: string } | { id: string }> = [];
 	let last = 0;
 	for (const match of text.matchAll(TOKEN)) {
-		if (match.index > last) parts.push({ text: text.slice(last, match.index) });
+		if (match.index > last) parts.push({ text: decodeHtml(text.slice(last, match.index)) });
 		parts.push({ id: match[1] as string });
 		last = match.index + match[0].length;
 	}
-	if (last < text.length) parts.push({ text: text.slice(last) });
+	if (last < text.length) parts.push({ text: decodeHtml(text.slice(last)) });
 	return parts;
+}
+
+/** `address` with its percent-encoded bytes decoded (UTF-8, byte by byte where a sequence is not valid UTF-8). */
+function percentDecoded(address: string): string {
+	try {
+		return decodeURIComponent(address);
+	} catch {
+		return address.replace(/%([0-9A-Fa-f]{2})/g, (_, hex: string) => String.fromCharCode(Number.parseInt(hex, 16)));
+	}
+}
+
+/**
+ * The value tokens in a link address (an href or a src, character references already decoded), written as they are
+ * or percent-encoded: an address holds none (integration round 2, C important 2). `<https://e.test/?q={{value:x}}>`
+ * prints the token's value as the link text but keeps `%7B%7Bvalue:x%7D%7D` in the href. Plain encoded braces
+ * (`/blog/?q=%7B%7B`) are no token.
+ */
+export function tokensInAddress(address: string): string[] {
+	const found = [...address.matchAll(TOKEN), ...percentDecoded(address).matchAll(TOKEN)].map((match) => match[1] as string);
+	return [...new Set(found)];
+}
+
+/** Link addresses of the rendered HTML (href and src) that hold a value token, with the problem text. */
+export function addressTokenProblems(html: string): string[] {
+	const problems: string[] = [];
+	for (const part of tokenizeHtml(html)) {
+		if (part.kind !== "tag" || part.closing) continue;
+		for (const attribute of part.attributes) {
+			if (attribute.name !== "href" && attribute.name !== "src") continue;
+			const tokens = tokensInAddress(attribute.value);
+			if (tokens.length === 0) continue;
+			problems.push(
+				`a value token in a link address (${attribute.name}="${attribute.value.slice(0, 80)}": ${tokens.map((id) => `{{value:${id}}}`).join(", ")}); a link address holds no value tokens, written or encoded`,
+			);
+		}
+	}
+	return problems;
 }
 
 function minus(left: readonly string[], right: readonly string[]): string[] {
@@ -267,17 +307,19 @@ export interface TransformedHtml {
 }
 
 const HEADING = /<h([2-6])(\s[^>]*)?>([\s\S]*?)<\/h\1>/g;
-const HTML_EXPLICIT_ANCHOR = /^([\s\S]*?)\s*\{#([a-z0-9-]+)\}$/;
 const LEAD = /^\s*<p>([\s\S]*?)<\/p>/;
 
 export { idsIn } from "./html.ts";
 
-/** Moves each heading's trailing `{#id}` into its id attribute. */
+/**
+ * Moves each heading's trailing `{#id}` into its id attribute (structure.ts headingAnchor(): only an id of a-z, 0-9
+ * and -; any other `{#…}` stays text the reader sees). Work package F's checker reads the body after this function.
+ */
 export function applyAnchors(html: string): string {
 	return html.replace(HEADING, (whole, depth: string, _attributes: string | undefined, inner: string) => {
-		const match = HTML_EXPLICIT_ANCHOR.exec(inner);
-		if (!match) return whole;
-		return `<h${depth} id="${match[2]}">${match[1]}</h${depth}>`;
+		const found = headingAnchor(inner);
+		if (!found?.moved) return whole;
+		return `<h${depth} id="${found.anchor}">${found.before}</h${depth}>`;
 	});
 }
 
@@ -326,6 +368,7 @@ export function checkRenderedHtml(html: string, analysis: MarkdownAnalysis): Ren
 		);
 	}
 	for (const fragment of encodedTokens(body, false)) problems.push(encodedTokenProblem(fragment));
+	problems.push(...addressTokenProblems(body));
 	return { problems, anchors: structure.anchors, filledSections: structure.filledSections };
 }
 

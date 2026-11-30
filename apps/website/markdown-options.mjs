@@ -30,7 +30,21 @@ export const RAW_HTML_PLUGIN = "website-drafts-markdown-only";
 /** An article or a term: `…/learn/<slug>/<file>.md` or `…/glossary/<term>/<file>.md`, real or fixture. */
 export const DRAFT_FILE = /(?:^|[\\/])(?:learn|glossary)[\\/][^\\/]+[\\/][^\\/]+\.md$/;
 
-/** The raw HTML of one draft, with lines of the rendered body (the text after the front matter, trimmed). */
+/**
+ * How many lines of a Markdown file come before the body Astro renders: its front matter (found as Astro's content
+ * layer finds it, astro/…/internal-helpers frontmatter.js) and the blank lines the loader trims. A line of the
+ * rendered body plus this is a line of the file (integration round 2, C minor 2: the build named body lines).
+ */
+export function bodyLineOffset(source) {
+	const match = /(?:^\uFEFF?|^\s*\n)(?:---|\+\+\+)([\s\S]*?\n)(?:---|\+\+\+)/.exec(source);
+	let start = 0;
+	if (match) start = match.index + match[0].length;
+	const rest = source.slice(start);
+	start += rest.length - rest.trimStart().length;
+	return source.slice(0, start).split("\n").length - 1;
+}
+
+/** The raw HTML of one draft, each with its line in the file (the front matter counted). */
 export class RawHtmlError extends Error {
 	constructor(file, found) {
 		const list = found.map((entry) => `line ${entry.line ?? "?"}: ${JSON.stringify(entry.html.slice(0, 60))}`).join("; ");
@@ -63,7 +77,14 @@ export function rawHtmlPlugin({ onRawHtml } = {}) {
 			}
 			if (found.length === 0) return;
 			const file = ctx.fileURL ? fileURLToPath(ctx.fileURL) : null;
-			if (file !== null && DRAFT_FILE.test(file)) throw new RawHtmlError(file, found);
+			if (file === null || !DRAFT_FILE.test(file)) return;
+			let offset = 0;
+			try {
+				offset = bodyLineOffset(readFileSync(file, "utf8"));
+			} catch {
+				// A render without the file on disk (a test) names body lines.
+			}
+			throw new RawHtmlError(file, found.map((entry) => ({ ...entry, line: entry.line === null ? null : entry.line + offset })));
 		},
 	};
 }

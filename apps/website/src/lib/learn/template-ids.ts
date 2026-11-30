@@ -29,7 +29,6 @@ const STRING_EXPRESSION = /^\s*(?:"([^"\\]*)"|'([^'\\]*)'|`([^`\\$]*)`)\s*$/;
 const COMMENTS = /<!--[\s\S]*?-->|\{\s*\/\*[\s\S]*?\*\/\s*\}/g;
 const PROPS_REST = /\.\.\.\s*([A-Za-z_$][\w$]*)\s*\}\s*=\s*Astro\.props\b/g;
 const IDENTIFIER = /^\s*([A-Za-z_$][\w$]*)\s*$/;
-const OBJECT_ID = /(?:^|[{,])\s*(?:id|"id"|'id')\s*(?::\s*([^,}]*))?(?=[,}])/;
 
 /** The index after the balanced `{…}` that starts at `markup[at]`, strings skipped (markup.length when unclosed). */
 function expressionEnd(markup: string, at: number): number {
@@ -51,6 +50,12 @@ function expressionEnd(markup: string, at: number): number {
 
 type IdValue = { kind: "string"; value: string } | { kind: "expression"; value: string };
 
+interface TagAttributes {
+	ids: IdValue[];
+	/** The expression of every attribute spread `{...expression}` in a tag's attribute list (not in a value). */
+	spreads: string[];
+}
+
 const RAW_TEXT = new Set(["script", "style"]);
 
 /**
@@ -58,8 +63,9 @@ const RAW_TEXT = new Set(["script", "style"]);
  * quoted, unquoted (`id=main`) or an expression (`id={…}`); an `id="…"` inside another attribute's value is not one.
  * The contents of <script> and <style> are not markup.
  */
-function idAttributes(markup: string): IdValue[] {
+function idAttributes(markup: string): TagAttributes {
 	const ids: IdValue[] = [];
+	const spreads: string[] = [];
 	let index = 0;
 	while (index < markup.length) {
 		const open = markup.indexOf("<", index);
@@ -83,7 +89,12 @@ function idAttributes(markup: string): IdValue[] {
 				break;
 			}
 			if (character === "{") {
-				index = expressionEnd(markup, index);
+				const end = expressionEnd(markup, index);
+				// An attribute spread sits where an attribute name would: `<div {...props}>`. The same characters in a
+				// quoted value (`title="{...example}"`) are text (integration round 2, C minor 1).
+				const spread = /^\{\s*\.\.\.([\s\S]*)\}$/.exec(markup.slice(index, end));
+				if (spread) spreads.push(spread[1] as string);
+				index = end;
 				continue;
 			}
 			const start = index;
@@ -121,33 +132,42 @@ function idAttributes(markup: string): IdValue[] {
 			index = close < 0 ? markup.length : close;
 		}
 	}
-	return ids;
+	return { ids, spreads };
 }
 
-/** The expression of every attribute spread `{...expression}` in `markup`, braces balanced, strings skipped. */
-function spreadsIn(markup: string): string[] {
-	const spreads: string[] = [];
-	for (const match of markup.matchAll(/\{\s*\.\.\./g)) {
-		let depth = 0;
-		let quote: string | null = null;
-		let end = -1;
-		for (let index = match.index; index < markup.length; index++) {
-			const character = markup[index] as string;
-			if (quote !== null) {
-				if (character === "\\") index++;
-				else if (character === quote) quote = null;
-				continue;
-			}
-			if (character === '"' || character === "'" || character === "`") quote = character;
-			else if (character === "{") depth++;
-			else if (character === "}" && --depth === 0) {
-				end = index;
-				break;
-			}
+/**
+ * The top-level properties of an object literal's body (`id: "a", title: 'x,y'`), split at the commas outside strings
+ * and brackets: each as `{ key, value }`, `key` null for a property that is not `name: value` with a plain name
+ * (a computed key, a shorthand, a method, a spread).
+ */
+function objectProperties(body: string): { key: string | null; value: string }[] {
+	const pieces: string[] = [];
+	let depth = 0;
+	let quote: string | null = null;
+	let start = 0;
+	for (let index = 0; index < body.length; index++) {
+		const character = body[index] as string;
+		if (quote !== null) {
+			if (character === "\\") index++;
+			else if (character === quote) quote = null;
+			continue;
 		}
-		spreads.push(markup.slice(match.index + match[0].length, end < 0 ? markup.length : end));
+		if (character === '"' || character === "'" || character === "`") quote = character;
+		else if ("{[(".includes(character)) depth++;
+		else if ("}])".includes(character)) depth--;
+		else if (character === "," && depth === 0) {
+			pieces.push(body.slice(start, index));
+			start = index + 1;
+		}
 	}
-	return spreads;
+	pieces.push(body.slice(start));
+	return pieces
+		.filter((piece) => piece.trim() !== "")
+		.map((piece) => {
+			const property = /^\s*(?:([A-Za-z_$][\w$]*)|"([^"\\]*)"|'([^'\\]*)')\s*:([\s\S]*)$/.exec(piece);
+			if (property === null) return { key: null, value: piece };
+			return { key: (property[1] ?? property[2] ?? property[3]) as string, value: property[4] as string };
+		});
 }
 
 function directoryOf(path: string): string {
@@ -196,7 +216,8 @@ export function templateIds(sources: ReadonlyMap<string, string>, entries: reado
 			if (target === null) problems.push(`${file}: cannot resolve the template import "${match[1]}"`);
 			else queue.push(target);
 		}
-		for (const attribute of idAttributes(markup)) {
+		const tags = idAttributes(markup);
+		for (const attribute of tags.ids) {
 			let id: string | undefined = attribute.kind === "string" ? attribute.value : undefined;
 			if (attribute.kind === "expression") {
 				const literal = STRING_EXPRESSION.exec(attribute.value);
@@ -206,26 +227,30 @@ export function templateIds(sources: ReadonlyMap<string, string>, entries: reado
 				problems.push(`${file}: id={${attribute.value}} is not a plain literal; the body check reserves the template's ids, so write them literally`);
 				continue;
 			}
-			const decoded = decodeHtml(id);
+			const decoded = decodeHtml(id, { attribute: true });
 			if (!ids.includes(decoded)) ids.push(decoded);
 		}
-		for (const spread of spreadsIn(markup)) {
+		for (const spread of tags.spreads) {
 			const name = IDENTIFIER.exec(spread)?.[1];
 			if (name !== undefined && propsRest.has(name)) continue;
 			const object = /^\s*\{([\s\S]*)\}\s*$/.exec(spread)?.[1];
-			if (object === undefined || object.includes("[") || object.includes("...")) {
+			const properties = object === undefined ? null : objectProperties(object);
+			// Only an object literal of plain `name: value` properties can be read; a computed key, a shorthand or a
+			// nested spread could write an id.
+			if (properties === null || properties.some((property) => property.key === null)) {
 				problems.push(`${file}: the attribute spread {...${spread.trim()}} cannot be read; write ids literally`);
 				continue;
 			}
-			const idEntry = OBJECT_ID.exec(`{${object}}`);
-			if (idEntry === null) continue;
-			const literal = idEntry[1] === undefined ? null : STRING_EXPRESSION.exec(idEntry[1]);
+			// As in JavaScript, the last `id` of the object is the one it has.
+			const idProperty = properties.filter((property) => property.key === "id").at(-1);
+			if (idProperty === undefined) continue;
+			const literal = STRING_EXPRESSION.exec(idProperty.value);
 			const id = literal ? (literal[1] ?? literal[2] ?? literal[3]) : undefined;
 			if (id === undefined) {
 				problems.push(`${file}: the id in the attribute spread {...${spread.trim()}} is not a plain literal; write ids literally`);
 				continue;
 			}
-			const decoded = decodeHtml(id);
+			const decoded = decodeHtml(id, { attribute: true });
 			if (!ids.includes(decoded)) ids.push(decoded);
 		}
 	}

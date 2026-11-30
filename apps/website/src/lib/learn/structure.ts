@@ -8,9 +8,9 @@
 // term that holds any, and the checker reports it. The HTML is the renderer's own (well-formed, no comments).
 //
 // Rules: no H1 anywhere; every H2 at the top level (not inside a quote, a list or any other element) with an explicit
-// anchor `{#id}` at the end of its text (the last text of the heading, as applyAnchors() moves it), of a-z, 0-9 and -,
-// not one the template uses (TEMPLATE_ANCHORS), not qa-, not used twice, and the Q&A section (#faq) last; no empty
-// heading; the body opens with a paragraph that has visible text. A section is filled when it has visible text other
+// anchor `{#id}` at the end of its text (the last text of the heading, as applyAnchors() moves it); every explicit
+// anchor, of an H2 or of an H3 to H6, of a-z, 0-9 and -, not one the template uses (TEMPLATE_ANCHORS), not qa-, not
+// used twice; the Q&A section (#faq) last; no empty heading; the body opens with a paragraph that has visible text. A section is filled when it has visible text other
 // than its subheadings.
 
 import { decodeHtml, type HtmlPart, readParts, tokenizeHtml, UNSEEN, visibleText } from "./html.ts";
@@ -23,6 +23,21 @@ export const FAQ_ANCHOR = "faq";
 const ANCHOR = /^[a-z0-9-]+$/;
 /** The `{#id}` at the end of a heading's inner HTML, any id (checked against ANCHOR afterwards). */
 const TRAILING_ANCHOR = /^([\s\S]*?)\s*\{#([^{}<>]*)\}$/;
+
+/**
+ * The explicit anchor written at the end of a heading's inner HTML (as the renderer gives it), or null: `before` is
+ * the inner HTML without it, `anchor` the id as written, and `moved` whether the build moves it into the heading's id
+ * (an id of a-z, 0-9 and -; applyAnchors() of markdown.ts calls this function). A `{#…}` that is not moved stays in
+ * the heading's text, where the reader sees it: `### Scope {#5%}`, `### Scope **{#500}**` (inside emphasis it is not
+ * the end of the inner HTML). The content checker reads the heading after applyAnchors(), so it reads exactly that
+ * text (integration round 2, F blocking 2 and C important 3).
+ */
+export function headingAnchor(inner: string): { before: string; anchor: string; moved: boolean } | null {
+	const match = TRAILING_ANCHOR.exec(inner);
+	if (match === null) return null;
+	const anchor = match[2] as string;
+	return { before: match[1] as string, anchor, moved: ANCHOR.test(anchor) };
+}
 const SUBHEADINGS = new Set(["h3", "h4", "h5", "h6"]);
 const LISTS = new Set(["ul", "ol", "li", "menu"]);
 const LEAD = /^\s*<p>([\s\S]*?)<\/p>/;
@@ -101,12 +116,25 @@ export function readRenderedStructure(html: string): RenderedStructure {
 	if (body.replace(UNSEEN, "") === "") problems.push("the body is empty; it starts with the first paragraph");
 	const h2s = headings.filter((heading) => heading.depth === 2);
 	for (const heading of headings) {
-		const explicit = TRAILING_ANCHOR.exec(heading.inner);
-		const text = textOf(explicit ? (explicit[1] as string) : heading.inner);
+		const explicit = headingAnchor(heading.inner);
+		const text = textOf(explicit ? explicit.before : heading.inner);
 		if (text.replace(UNSEEN, "") === "") problems.push(`an H${heading.depth} without text`);
 		if (heading.depth === 1) {
 			problems.push(`an H1 in the body ("${text}"), also inside a quote or list; the template writes the only H1 from title`);
 			continue;
+		}
+		// Every heading's explicit anchor, H3 to H6 too, follows the rules of an H2's (integration round 2, C important
+		// 3): a-z, 0-9 and -, not the template's, not qa-, and used once among all of them.
+		let anchor: string | null = null;
+		if (explicit) {
+			if (!explicit.moved) problems.push(`anchor "${explicit.anchor}" may use only a-z, 0-9 and -`);
+			else {
+				anchor = explicit.anchor;
+				if (TEMPLATE_ANCHORS.includes(anchor)) problems.push(`anchor "${anchor}" is reserved for the template (${TEMPLATE_ANCHORS.join(", ")})`);
+				if (anchor.startsWith("qa-")) problems.push(`anchor "${anchor}": the qa- prefix is reserved for market Q&A anchors`);
+				if (seen.has(anchor)) problems.push(`anchor "${anchor}" is used twice`);
+				seen.add(anchor);
+			}
 		}
 		if (heading.depth !== 2) continue;
 		const record: StructureHeading = { depth: 2, text, anchor: null };
@@ -118,16 +146,8 @@ export function readRenderedStructure(html: string): RenderedStructure {
 			problems.push(`an H2 without an anchor ("${text}"); write "## ${text} {#anchor-id}", the {#anchor-id} plain at the end of the heading`);
 			continue;
 		}
-		const anchor = explicit[2] as string;
-		if (!ANCHOR.test(anchor)) {
-			problems.push(`anchor "${anchor}" may use only a-z, 0-9 and -`);
-			continue;
-		}
+		if (anchor === null) continue;
 		record.anchor = anchor;
-		if (TEMPLATE_ANCHORS.includes(anchor)) problems.push(`anchor "${anchor}" is reserved for the template (${TEMPLATE_ANCHORS.join(", ")})`);
-		if (anchor.startsWith("qa-")) problems.push(`anchor "${anchor}": the qa- prefix is reserved for market Q&A anchors`);
-		if (seen.has(anchor)) problems.push(`anchor "${anchor}" is used twice`);
-		seen.add(anchor);
 		anchors.push(anchor);
 		const next = h2s[h2s.indexOf(heading) + 1];
 		sections.push({ anchor, from: heading.end + 1, to: next?.start ?? parts.length });
