@@ -37,7 +37,6 @@ import {
 	checkSitemaps,
 	linkedLocales,
 	loadSite,
-	UNLISTED_STATIC_FILES,
 } from "./i18n-site-checks.mjs";
 import { bFixtureInventory } from "./fixture-inventory.mjs";
 
@@ -616,10 +615,28 @@ test("3: a fixture page without its markers, moved under /blog/ or elsewhere, fa
 		}));
 	});
 	assert.throws(() => checkNoFixtures(vouched, fixtures), /file is the file of its URL/);
-	// The plain build itself passes, and its static list is exactly what it writes beyond published.json.
+	// Second rework (2026-11-30, int2-b.md, B important 3, its last sentence): the fixture's <main> written over the
+	// registered /blog/ page itself, objects.json recomputed. The static pages carry the SHA-256 the build recorded.
+	const overlaid = plainVariant("blog-overlay", (distDir, releaseDir) => {
+		writeFileSync(join(distDir, "blog/index.html"), blog.replace(/<main\b[\s\S]*<\/main>/, () => unmarkedMain));
+		recomputeObjects(distDir, releaseDir);
+	});
+	assert.throws(() => checkManifests(overlaid), /blog\/index\.html: sha256/);
+	// A static page the build did not record, or one moved out of the existing noindex pages, fails too.
+	const unrecorded = plainVariant("blog-unrecorded", (_, releaseDir) =>
+		editJson(join(releaseDir, "published.json"), (published) => ({ ...published, staticPages: published.staticPages.filter((entry) => entry.file !== "blog/index.html") })),
+	);
+	assert.throws(() => checkManifests(unrecorded), /\/blog\/: the existing noindex page is a static page of published\.json/);
+	const elsewhere = plainVariant("static-elsewhere", (_, releaseDir) =>
+		editJson(join(releaseDir, "published.json"), (published) => ({ ...published, staticPages: published.staticPages.map((entry) => (entry.file === "blog/index.html" ? { ...entry, file: "support/index.html" } : entry)) })),
+	);
+	assert.throws(() => checkManifests(elsewhere), /support\/index\.html: at or below \/blog\//);
+	// The plain build itself passes, and its static pages (published.json `staticPages`, as Astro generated them) are
+	// exactly what it writes beyond the pages and notices: no list fixed in a test (review of 2026-11-30, B important 2).
 	checkNoFixtures(PLAIN, fixtures);
 	const listed = new Set([...PLAIN.published.pages, ...PLAIN.published.notices].map((entry) => entry.file));
-	assert.deepEqual(PLAIN.pages.map((entry) => entry.file).filter((file) => !listed.has(file)), [...UNLISTED_STATIC_FILES].sort());
+	assert.deepEqual(PLAIN.pages.map((entry) => entry.file).filter((file) => !listed.has(file)), PLAIN.published.staticPages.map((entry) => entry.file));
+	assert.deepEqual(PLAIN.published.staticPages.map((entry) => `${entry.route} ${entry.file}`), ["/404 404.html", "/blog blog/index.html"]);
 });
 
 test("7: a release directory that is dist/ by another name, in other case or through a linked parent, fails the build", (t) => {

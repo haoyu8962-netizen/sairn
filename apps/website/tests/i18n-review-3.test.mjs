@@ -9,11 +9,10 @@ import { existsSync, mkdirSync, mkdtempSync, rmSync, statSync, symlinkSync, writ
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test from "node:test";
-import { finishBuild, MANIFEST_ROUTE } from "../integrations/publication.mjs";
+import { finishBuild, MANIFEST_ROUTE, STATIC_ROUTES } from "../integrations/publication.mjs";
 import { assertOutsideDist, assertReleaseTarget, RELEASE_FILES } from "../integrations/release-files.mjs";
 import { EXISTING_PAGES } from "../src/lib/publication/providers/existing.ts";
 import { bFixtureIds, fixturePlanEntries } from "./fixture-inventory.mjs";
-import { UNLISTED_STATIC_FILES } from "./i18n-site-checks.mjs";
 
 const NO_STEPS = join(tmpdir(), "no-such-build-steps-directory");
 
@@ -81,13 +80,15 @@ test("blocker: a linked parent with the last part in other case, and every manif
 	}
 });
 
-test("2: the static pages allowed beyond published.json are the registry's existing noindex pages, no route below them", () => {
-	const fileOf = (path) => (path.endsWith("/") ? `${path.slice(1)}index.html` : path.slice(1));
+test("2: the static routes beyond published.json's pages are the registry's existing noindex pages and the posts below /blog/", () => {
+	// The files themselves come from Astro at build time (published.json `staticPages`, integrations/publication.mjs);
+	// here only the routes they may come from: one per existing noindex page, and the blog's post route below /blog/.
 	const noindex = EXISTING_PAGES.filter((page) => !page.indexable);
-	assert.deepEqual([...UNLISTED_STATIC_FILES].sort(), noindex.map((page) => fileOf(page.path)).sort());
-	// /blog/ registers its subtree as noindex; the list still names only /blog/ itself, so a page moved below it fails.
-	assert.ok(noindex.some((page) => page.subtree));
-	assert.equal(UNLISTED_STATIC_FILES.some((file) => file.startsWith("blog/") && file !== "blog/index.html"), false);
+	assert.deepEqual([...new Set(STATIC_ROUTES.values())].sort(), noindex.map((page) => page.key).sort());
+	assert.deepEqual([...STATIC_ROUTES.keys()].sort(), ["/404", "/blog", "/blog/[...slug]"]);
+	assert.ok(noindex.some((page) => page.subtree && page.key === STATIC_ROUTES.get("/blog/[...slug]")));
+	// No route of the registry's pages (learn, glossary, markets, the language homes, the fixture route) is static.
+	for (const route of ["/[...locale]/learn/[slug]", "/[...fixture]", "/[locale]", "/", "/terms"]) assert.equal(STATIC_ROUTES.has(route), false, route);
 });
 
 test("merge seam: plan entries are B's fixtures by the provider's flag; a real key containing \"fixture\" is not one", async () => {

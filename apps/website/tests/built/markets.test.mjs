@@ -22,24 +22,15 @@ const DIST = resolve(dirname(fileURLToPath(import.meta.url)), "../../dist");
 assert.ok(existsSync(join(DIST, "index.html")), "dist/index.html is missing: run `astro build` before test:dist");
 const FILES = listFiles(DIST).map((file) => relative(DIST, file));
 
-const FIXTURE_TEXT = [
-	FIXTURE_DEX,
-	FIXTURE_SNAPSHOT_DEX.fullName,
-	FIXTURE_COINS.main,
-	...FIXTURE_SNAPSHOT_DEX.markets.map((market) => market.coin),
-	"Fixture Stock A",
-	"fixture.invalid",
-];
-
-// No test by the word "fixture" in a path (review of the integration branch, 2026-11-29): a real article or contract
-// may carry it (learn/testing-fixture, FIXTUREX). The files under /markets/ are held to the real providers' pages
-// below, and published.json to the fixture providers' flag by tests/built/integration-site.test.mjs.
-test("the ordinary build carries no text of work package D's fixture markets", () => {
-	const hits = [];
-	for (const file of FILES.filter((name) => /\.(?:html|xml|json|txt|js|css)$/.test(name))) {
-		const text = readFileSync(join(DIST, file), "utf8");
-		for (const token of FIXTURE_TEXT) if (text.includes(token)) hits.push(`${file}: ${token}`);
-	}
+// No test by the word "fixture" or by a fixture's names and texts (review of the integration branch, 2026-11-30, B
+// important 1): a real article or contract may carry any of them (learn/testing-fixture, FIXTUREX). D's fixture
+// provider says which pages are fixtures, by its flag: no file of dist/, of any kind, lies at or below one of them.
+test("no file of the ordinary build lies at or below a page of D's fixture provider", async () => {
+	const publication = await resolvePublication({ providers: loadMarketProviders(), ledger: parseLedger(ledgerJson), mode: "build", fixtures: true });
+	const fixturePaths = [...new Set(publication.pages.filter((page) => page.fixture).map((page) => page.path))];
+	assert.ok(fixturePaths.length > 5, "D's fixture provider reports its pages");
+	assert.ok(fixturePaths.every((path) => path !== "/" && path.endsWith("/") && !/^\/(?:[a-z-]+\/)?markets\/$/.test(path)), "no directory page of the real markets is a fixture's");
+	const hits = FILES.map((file) => `/${file.split("\\").join("/")}`).filter((path) => fixturePaths.some((fixture) => path.startsWith(fixture)));
 	assert.deepEqual(hits, []);
 });
 

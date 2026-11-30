@@ -271,30 +271,19 @@ export function isMarketDocument(document) {
 }
 
 /**
- * The built files that are, or carry, a fixture: by name, by the word fixture, or by a bidi fixture marker.
- *
- * `real` lists the real pages of the build (`{ file, url, names }`: a published page whose source is a real one, see
- * the caller): a real article's slug may hold the word (learn/testing-fixture, review of the integration branch,
- * 2026-11-29, B important 1; integration round 1, gate), so a real page's file is not taken for a fixture by its name,
- * and its address (path and full URL) and `names` (a real market's code) are taken out of every text before the word
- * is looked for. Anything else that holds the word is still reported.
+ * The built files that carry the bidi fixture page's own markers or all of its values together. Fixtures are never
+ * told by the word "fixture" in a file's name, path or text, nor by a fixture's slug or title (review of the
+ * integration branch, 2026-11-30, B important 1: the real titles "Testing fixture" and "Test fixtures in markets" and
+ * the real slug hardware-fixture-c-alignment were reported): which pages are fixtures is the registry's word, by the
+ * providers' fixture flag. The ordinary build is held to every fixture provider's pages (the fixture build's
+ * fixture-pages.json) in tests/built/integration-site.test.mjs and to B's in tests/built/i18n-site.test.mjs.
  */
-export function fixtureLeaks(files, read, { real = [] } = {}) {
+export function fixtureLeaks(files, read) {
 	const textual = /\.(?:html|xml|json|txt|js|css|webmanifest)$/;
-	const realFiles = new Set(real.map((page) => page.file));
-	const realStrings = [...new Set(real.flatMap((page) => [page.url, page.url ? new URL(page.url).pathname : null, ...(page.names ?? [])]))]
-		.filter((value) => typeof value === "string" && /fixture/i.test(value))
-		.sort((a, b) => b.length - a.length);
-	const withoutReal = (text) => realStrings.reduce((rest, value) => rest.split(value).join(" "), text);
 	const leaks = [];
 	for (const file of files) {
-		if (/fixture/i.test(file) && !realFiles.has(file)) {
-			leaks.push(`${file}: named after a fixture`);
-			continue;
-		}
 		if (!textual.test(file)) continue;
 		const text = read(file);
-		if (/fixture/i.test(withoutReal(text))) leaks.push(`${file}: carries the word fixture`);
 		for (const marker of BIDI_FIXTURE_MARKERS) if (text.includes(marker)) leaks.push(`${file}: carries the bidi fixture's ${marker}`);
 		if (BIDI_FIXTURE_VALUES.every((value) => text.includes(value))) leaks.push(`${file}: carries every value of the bidi fixture`);
 	}

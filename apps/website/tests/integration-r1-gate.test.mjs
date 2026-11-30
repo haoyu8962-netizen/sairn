@@ -85,7 +85,7 @@ test("a declaration, a CDATA section and a processing instruction are raw HTML i
 	}
 });
 
-test("F's fixture check takes a real page's slug and address out of the word check, and nothing else", () => {
+test("F's fixture check no longer reads the word fixture in a name, a path or a text (second rework, B important 1)", () => {
 	const files = {
 		"learn/testing-fixture/index.html": "<html><body>A real article.</body></html>",
 		"learn/index.html": '<html><body><a href="/learn/testing-fixture/">Reading the rate</a></body></html>',
@@ -93,13 +93,10 @@ test("F's fixture check takes a real page's slug and address out of the word che
 		"learn/fixture-c-guide/index.html": "<html><body>A fixture page.</body></html>",
 		"index.html": "<html><body>This fixture copy leaked.</body></html>",
 	};
-	const real = [{ file: "learn/testing-fixture/index.html", url: "https://sairn.ai/learn/testing-fixture/" }];
-	assert.deepEqual(fixtureLeaks(Object.keys(files), (file) => files[file], { real }), [
-		"learn/fixture-c-guide/index.html: named after a fixture",
-		"index.html: carries the word fixture",
-	]);
-	// Without the list, as before: every one is reported.
-	assert.equal(fixtureLeaks(Object.keys(files), (file) => files[file]).length, 5);
+	// Fixture pages are the providers' word (fixture-pages.json, tests/built/integration-site.test.mjs), never a word.
+	assert.deepEqual(fixtureLeaks(Object.keys(files), (file) => files[file]), []);
+	// The bidi page's own markers still give it away wherever it lands.
+	assert.deepEqual(fixtureLeaks(["ar/reading/index.html"], () => '<main data-bidi-fixture="">x</main>'), ["ar/reading/index.html: carries the bidi fixture's data-bidi-fixture"]);
 });
 
 function run(args, cwd) {

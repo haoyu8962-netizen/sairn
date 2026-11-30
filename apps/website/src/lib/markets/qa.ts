@@ -8,8 +8,18 @@
 // in the market registry; a translation whose translatedFrom is the English file's current revision has exactly the
 // English file's anchors (an older one keeps its own until it is retranslated, contract §5); every value token of a
 // question or an answer is registered (src/lib/values/registry.ts). Each problem names the file.
+//
+// Second rework of the integration branch (2026-11-30, int2-d.md, D important 3 and minor 1):
+//   - the ids the template derives from the anchors (qaItemIds(): the item's <section> and its heading's
+//     `<anchor>-title`) and the ids of the Q&A block (QA_BLOCK_IDS) are unique on the page: "qa-review-btc" and
+//     "qa-review-btc-title" in one file wrote two id="qa-review-btc-title";
+//   - a question or an answer with no visible text once the unseen characters (C's UNSEEN: spaces, format and
+//     default-ignorable characters, controls) are taken out fails, so it never reaches published.json's answers;
+//   - a `<` followed by a letter of any script (`<x-café>`, `<é>`) is a tag here, on top of C's RAW_HTML_IN_TEXT,
+//     which the schema applies (the same rule C's shared pattern takes over; the build fails either way).
 
 import { getLocale, type LocaleCode } from "../../i18n/locales.ts";
+import { RAW_HTML_IN_TEXT, UNSEEN } from "../learn/html.ts";
 import { splitTokens, tokensIn } from "../learn/markdown.ts";
 import { marketSlug } from "../publication/paths.ts";
 import { formatValue } from "../values/format.ts";
@@ -30,6 +40,22 @@ export function marketQaLookup(files: readonly MarketQaFile[]): MarketQaLookup {
 
 function where(file: MarketQaFile): string {
 	return file.source?.filePath ?? `the market-qa file of ${file.market} in ${file.locale}`;
+}
+
+/** The ids the Q&A block of a market page writes around its items (MarketQa.astro). */
+export const QA_BLOCK_IDS: readonly string[] = ["questions", "questions-title"];
+
+/** The ids MarketQa.astro derives from one item's anchor: its <section> and its heading. */
+export function qaItemIds(anchor: string): { section: string; title: string } {
+	return { section: anchor, title: `${anchor}-title` };
+}
+
+/** A tag in Q&A text: C's pattern, or `<` (or `</`) followed by a letter of any script. */
+const LETTER_TAG = /<\/?\p{L}/u;
+
+/** Whether a question or an answer shows anything: a value token, or a character that is not unseen. */
+export function hasVisibleText(text: string): boolean {
+	return splitTokens(text).some((part) => "id" in part || part.text.replace(UNSEEN, "") !== "");
 }
 
 /** The value token ids of a file's questions and answers, in order, repeats included, and the malformed ones. */
@@ -68,6 +94,24 @@ export function marketQaProblems(files: readonly MarketQaFile[], registered: Rea
 		for (const fragment of malformed) problems.push(`${at}: malformed value token "${fragment}"`);
 		for (const id of new Set(tokens)) {
 			if (!hasValue(id)) problems.push(`${at}: value token "${id}" is not registered in src/lib/values/registry.ts`);
+		}
+		// Every id the Q&A block writes, the derived ones included, once on the page.
+		const writers = new Map<string, string[]>(QA_BLOCK_IDS.map((id) => [id, ["the Q&A block"]]));
+		for (const item of file.items) {
+			const ids = qaItemIds(item.anchor);
+			for (const [id, what] of [[ids.section, `the section of ${item.anchor}`], [ids.title, `the heading of ${item.anchor}`]] as const) {
+				writers.set(id, [...(writers.get(id) ?? []), what]);
+			}
+		}
+		for (const [id, by] of writers) {
+			if (by.length > 1) problems.push(`${at}: id "${id}" would be written twice on the page (${by.join(", ")})`);
+		}
+		for (const item of file.items) {
+			for (const [field, text] of [["question", item.q], ["answer", item.a]] as const) {
+				if (!hasVisibleText(text)) problems.push(`${at}: the ${field} of ${item.anchor} has no visible text`);
+				const tag = new RegExp(RAW_HTML_IN_TEXT.source, RAW_HTML_IN_TEXT.flags.replace("g", "")).exec(text) ?? LETTER_TAG.exec(text);
+				if (tag) problems.push(`${at}: the ${field} of ${item.anchor} holds HTML ("${text.slice(tag.index, tag.index + 30)}"); Q&A text is plain text`);
+			}
 		}
 	}
 	const english = new Map(files.filter((file) => file.locale === "en").map((file) => [file.market, file]));

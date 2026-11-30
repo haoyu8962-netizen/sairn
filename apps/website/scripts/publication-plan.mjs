@@ -16,7 +16,11 @@
 // 2026-11-29). --fixtures turns the fixture
 // providers on (WEBSITE_FIXTURES=1). WEBSITE_PREFLIGHT=1 in the environment accepts provisional ledger records.
 // Astro's telemetry is off for this build (ASTRO_TELEMETRY_DISABLED=1).
-// Exit code 0 on success, 1 when the build or the registry fails, 2 on a usage error.
+// The run's own directory is removed when the run ends, and also when it is interrupted (SIGINT, SIGTERM, SIGHUP:
+// exit code 128 + the signal's number), so interrupted runs do not pile up under .release/. It refuses to run when
+// apps/website/.release is dist/ or lies inside it by another name (a symbolic link to dist/, say): the run's
+// directory would land in dist/ (review of the integration branch, 2026-11-30, B minor 2).
+// Exit code 0 on success, 1 when the build or the registry fails or .release lies in dist/, 2 on a usage error.
 
 import { execFileSync } from "node:child_process";
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
@@ -49,11 +53,26 @@ process.env.ASTRO_TELEMETRY_DISABLED = "1";
 
 const { build } = await import("astro");
 const { PLAN_ROUTE, publicationPlan } = await import("../integrations/publication.mjs");
+const { liesInside } = await import("../integrations/release-files.mjs");
 
-mkdirSync(join(WEBSITE_ROOT, ".release"), { recursive: true });
-const workDir = mkdtempSync(join(WEBSITE_ROOT, ".release", "plan-build-"));
+const RELEASE_ROOT = join(WEBSITE_ROOT, ".release");
+if (liesInside(RELEASE_ROOT, join(WEBSITE_ROOT, "dist"))) {
+	console.error(`publication-plan: ${RELEASE_ROOT} is dist/ or lies inside it; the plan's build directory would land in dist/. Make .release a directory of its own.`);
+	process.exit(1);
+}
+mkdirSync(RELEASE_ROOT, { recursive: true });
+const workDir = mkdtempSync(join(RELEASE_ROOT, "plan-build-"));
 const outDir = join(workDir, "dist");
 const cacheDir = join(workDir, "cache");
+console.log(`publication-plan: building in ${workDir}`);
+const SIGNALS = { SIGHUP: 1, SIGINT: 2, SIGTERM: 15 };
+for (const [signal, number] of Object.entries(SIGNALS)) {
+	process.once(signal, () => {
+		rmSync(workDir, { recursive: true, force: true });
+		console.error(`publication-plan: ${signal}, removed ${workDir}`);
+		process.exit(128 + number);
+	});
+}
 try {
 	await build({ root: WEBSITE_ROOT, outDir, cacheDir, logLevel: "warn", integrations: [publicationPlan()] });
 	const plan = JSON.parse(readFileSync(join(outDir, PLAN_ROUTE.slice(1)), "utf8"));

@@ -9,8 +9,8 @@
 // WEBSITE_RELEASE_DIR moves both (tests build into temporary directories); unset, they go to apps/website/.release/.
 
 import { execFileSync } from "node:child_process";
-import { createHash } from "node:crypto";
-import { existsSync, lstatSync, mkdirSync, readdirSync, readFileSync, realpathSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { createHash, randomBytes } from "node:crypto";
+import { existsSync, lstatSync, mkdirSync, readdirSync, readFileSync, realpathSync, renameSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { dirname, join, relative, resolve, sep } from "node:path";
 
 /** The cache groups of the object manifest: content-hashed assets, HTML pages, every other fixed-name file. */
@@ -61,6 +61,16 @@ function insideDist(path, distDir) {
 	}
 }
 
+/**
+ * True when `path` is `directory` or lies inside it, by device and inode as insideDist() decides it; false when
+ * `directory` does not exist (nothing can lie inside it then). For scripts/publication-plan.mjs, which refuses to
+ * run when apps/website/.release is dist/ by another name (review of the integration branch, 2026-11-30, B minor 2).
+ */
+export function liesInside(path, directory) {
+	if (!existsSync(directory)) return false;
+	return insideDist(path, directory);
+}
+
 /** The two manifests of the release directory, in the order the build writes them. */
 export const RELEASE_FILES = ["published.json", "objects.json"];
 
@@ -97,6 +107,35 @@ export function writeReleaseFile(file, value, distDir) {
 	mkdirSync(dirname(file), { recursive: true });
 	rmSync(file, { force: true });
 	writeFileSync(file, `${JSON.stringify(value, null, "\t")}\n`, { flag: "wx" });
+}
+
+/**
+ * Replaces several release files as one step (review of the integration branch, 2026-11-30, B important 4): `files`
+ * (`[{ name, value }]`, in the order of the renames) are each written as JSON to a new temporary file in `releaseDir`
+ * (O_EXCL, never through a link), every name of `checked` and of `remove` is checked once more with
+ * assertReleaseTarget(), then the names of `remove` are deleted and the temporary files renamed onto their targets.
+ * Anything that fails before the renames removes the temporary files and leaves every target as it was. A rename
+ * replaces the directory entry itself, so a target that became a link after the check is replaced, not followed.
+ */
+export function replaceReleaseFiles(releaseDir, files, { distDir, checked = [], remove = [] }) {
+	const names = [...new Set([...checked, ...remove, ...files.map((file) => file.name)])];
+	for (const name of names) assertReleaseTarget(join(releaseDir, name), distDir);
+	mkdirSync(releaseDir, { recursive: true });
+	const staged = [];
+	try {
+		for (const { name, value } of files) {
+			const temporary = join(releaseDir, `.${name}.${process.pid}-${randomBytes(6).toString("hex")}.tmp`);
+			writeFileSync(temporary, `${JSON.stringify(value, null, "\t")}\n`, { flag: "wx" });
+			staged.push({ name, temporary });
+		}
+		// Once more right before the renames: a target that turned into a directory or a link since fails here.
+		for (const name of names) assertReleaseTarget(join(releaseDir, name), distDir);
+	} catch (error) {
+		for (const { temporary } of staged) rmSync(temporary, { force: true });
+		throw error;
+	}
+	for (const name of remove) rmSync(join(releaseDir, name), { force: true });
+	for (const { name, temporary } of staged) renameSync(temporary, join(releaseDir, name));
 }
 
 /** Every file under `directory`, as sorted POSIX paths relative to it. */
@@ -136,7 +175,8 @@ function sha256(distDir, file, what) {
 
 /**
  * published.json from the registry data the build served (src/lib/publication/manifest.ts): adds the absolute URL
- * and the SHA-256 of each page's file. Throws when a listed page or notice has no file in dist/.
+ * and the SHA-256 of each page's file, and lists the static pages (`data.staticPages`, `[{ key, route, file }]`)
+ * with theirs. Throws when a listed page, notice or static page has no file in dist/.
  */
 export function publishedManifest(data, { distDir, siteUrl, commit, builtAt }) {
 	const origin = new URL(siteUrl).origin;
@@ -163,6 +203,14 @@ export function publishedManifest(data, { distDir, siteUrl, commit, builtAt }) {
 			sha256(distDir, notice.file, `notice ${notice.key} ${notice.locale}`);
 			return { key: notice.key, locale: notice.locale, url: `${origin}${notice.path}`, file: notice.file, target: notice.target };
 		}),
+		// The noindex HTML files the build writes outside the registry's pages: the existing 404 and /blog/ pages and
+		// the blog's posts, as Astro generated them (integrations/publication.mjs staticPagesOf()).
+		staticPages: (data.staticPages ?? []).map((page) => ({
+			key: page.key,
+			route: page.route,
+			file: page.file,
+			sha256: sha256(distDir, page.file, `static page ${page.file}`),
+		})),
 	};
 }
 

@@ -7,8 +7,7 @@
 //   - minor 1: the header and the footer drop the "Markets" anchor by one rule once /markets/ exists.
 
 import assert from "node:assert/strict";
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { readFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import test from "node:test";
 import { fileURLToPath } from "node:url";
@@ -18,34 +17,20 @@ import { provider as siteFixtureProvider } from "../src/lib/publication/provider
 import { provider as homeProvider } from "../src/lib/publication/providers/home.ts";
 import { LANGUAGE_HOME_PROVIDER, languageHomeRoutes, withoutReplacedAnchors } from "../src/lib/publication/navigation.ts";
 import { resolvePublication } from "../src/lib/publication/registry.ts";
-import { blogPostFiles, checkRegisteredHtml, UNLISTED_STATIC_FILES } from "./i18n-site-checks.mjs";
+import { checkRegisteredHtml } from "./i18n-site-checks.mjs";
 
 const WEBSITE_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 
-test("a blog post with its source in the blog collection passes the registered-HTML check; a file under /blog/ without one fails", () => {
-	const root = mkdtempSync(join(tmpdir(), "blog-posts-"));
-	try {
-		const blog = join(root, "src/content/blog");
-		mkdirSync(join(blog, "Notes"), { recursive: true });
-		// The reviewer's input: src/content/blog/review-entry.md, written from the existing template.
-		writeFileSync(join(blog, "review-entry.md"), '---\ntitle: "Review entry"\ndescription: "A post."\ndate: 2026-11-28\n---\n\nText.\n');
-		writeFileSync(join(blog, "draft-post.md"), '---\ntitle: "Draft"\ndescription: "Not yet."\ndate: 2026-11-28\ndraft: true\n---\n\nText.\n');
-		writeFileSync(join(blog, "Notes/Second Post.md"), '---\ntitle: "Second"\ndescription: "A post."\ndate: 2026-11-28\n---\n\nText.\n');
-		writeFileSync(join(blog, "renamed.md"), '---\ntitle: "Renamed"\ndescription: "A post."\ndate: 2026-11-28\nslug: other-name\n---\n\nText.\n');
-		const posts = blogPostFiles(root).sort();
-		assert.deepEqual(posts, ["blog/notes/second-post/index.html", "blog/other-name/index.html", "blog/review-entry/index.html"]);
-		const site = (files) => ({ published: { pages: [], notices: [] }, pages: files.map((file) => ({ file })) });
-		const allowed = [...UNLISTED_STATIC_FILES, ...posts];
-		checkRegisteredHtml(site(["404.html", "blog/index.html", "blog/review-entry/index.html"]), allowed);
-		// The earlier review's input stays refused: a fixture's <main> moved to /blog/review-note/, no source file.
-		assert.throws(() => checkRegisteredHtml(site(["blog/review-note/index.html"]), allowed), /every HTML file of dist\/ is a page or notice/);
-		// A draft is not built, so its file is not allowed either.
-		assert.throws(() => checkRegisteredHtml(site(["blog/draft-post/index.html"]), allowed), /every HTML file of dist\/ is a page or notice/);
-	} finally {
-		rmSync(root, { recursive: true, force: true });
-	}
-	// The site's own collection is what the check reads by default (none yet: the list is empty, not an error).
-	assert.ok(Array.isArray(blogPostFiles()));
+test("a blog post Astro generated (published.json staticPages) passes the registered-HTML check; a file under /blog/ without one fails", () => {
+	// Since the second rework (2026-11-30, B important 2) the posts come from the build's own record of what Astro
+	// generated, not from the source files: the reviewer's posts are built in tests/integration-r2-release.test.mjs.
+	const staticPages = ["404.html", "blog/index.html", "blog/review-entry/index.html", "blog/nested-review/index.html"].map((file) => ({ file }));
+	const site = (files) => ({ published: { pages: [], notices: [], staticPages }, pages: files.map((file) => ({ file })) });
+	checkRegisteredHtml(site(["404.html", "blog/index.html", "blog/review-entry/index.html", "blog/nested-review/index.html"]));
+	// The earlier review's input stays refused: a fixture's <main> moved to /blog/review-note/, which Astro never wrote.
+	assert.throws(() => checkRegisteredHtml(site(["blog/review-note/index.html"])), /every HTML file of dist\/ is a page or notice/);
+	// A draft is not built, so Astro reports no file for it.
+	assert.throws(() => checkRegisteredHtml(site(["blog/draft-post/index.html"])), /every HTML file of dist\/ is a page or notice/);
 });
 
 test("the language-home route renders the language-home provider's pages only, not a home another provider declares", async () => {

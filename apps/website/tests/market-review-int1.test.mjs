@@ -137,6 +137,6 @@ test("the directory's table link is exempt from the button rules only in a marke
 	assert.equal(directoryLinkProblem(row(`<a href="${href}">Open in terminal</a>`)), null, "no marker, no exemption: the button rules apply");
 	const outside = findAll(parseHtml(`<main data-market-page><section><a href="${href}" data-directory-link>Trade</a></section></main>`), (element) => element.name === "a")[0];
 	assert.match(directoryLinkProblem(outside), /outside a market row of a market directory's table/);
-	assert.match(directoryLinkProblem(row(`<a href="${href.replace("directory_eth", "hero_market")}" data-directory-link>Trade</a>`)), /slot hero_market, not directory_\*/);
+	assert.match(directoryLinkProblem(row(`<a href="${href.replace("directory_eth", "hero_market")}" data-directory-link>Trade</a>`)), /slot hero_market, not directory_eth of its row/);
 	assert.match(directoryLinkProblem(row(`<a href="${href}" data-directory-link data-own-page>Open</a>`)), /data-directory-link and data-own-page/);
 });

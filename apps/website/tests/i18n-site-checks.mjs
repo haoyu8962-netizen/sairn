@@ -8,7 +8,9 @@ import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { dirname, join, relative, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 import { JSDOM } from "jsdom";
+import { STATIC_ROUTES } from "../integrations/publication.mjs";
 import { LOCALES, localeOfPath } from "../src/i18n/locales.ts";
+import { EXISTING_PAGES } from "../src/lib/publication/providers/existing.ts";
 import { byName, findAll, hasAttr, normalizedText, parseHtml } from "./built/html.mjs";
 
 export const SITEMAP_NAMESPACE = "http://www.sitemaps.org/schemas/sitemap/0.9";
@@ -231,7 +233,7 @@ export function checkSitemaps(site) {
 /** published.json against the contract format and dist/; objects.json against dist/. */
 export function checkManifests(site) {
 	const { published, objects } = site;
-	assert.deepEqual(Object.keys(published), ["builtAt", "commit", "pages", "excluded", "notices"]);
+	assert.deepEqual(Object.keys(published), ["builtAt", "commit", "pages", "excluded", "notices", "staticPages"]);
 	assert.match(published.builtAt, /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z$/);
 	assert.ok(published.commit === null || /^[0-9a-f]{40}$/.test(published.commit));
 	const keys = ["key", "type", "locale", "url", "file", "sha256", "publishedAt", "modifiedAt", "revision", "translatedFrom", "stale", "answers", "alternates"];
@@ -261,6 +263,7 @@ export function checkManifests(site) {
 		const page = site.page(new URL(notice.url).pathname);
 		assert.ok(page && !page.indexable, `${notice.url}: a notice page is built and noindex`);
 	}
+	checkStaticPages(site);
 
 	assert.deepEqual(Object.keys(objects), ["objects"]);
 	assert.deepEqual(objects.objects.map((object) => object.path), site.files, "objects.json lists exactly the files of dist/");
@@ -332,53 +335,49 @@ export function existsIn(site, file) {
 export const FIXTURE_MARKERS = ["data-fixture-provider", "data-fixture-page"];
 
 /**
- * The HTML files a build without the fixture switch writes that published.json does not list: the existing pages the
- * registry generates but does not index (src/lib/publication/providers/existing.ts), by file. Only these two files:
- * a route below /blog/ is not on the list (tests/i18n-review-3.test.mjs holds the list to the registry). A real
- * noindex page that C or D add has to be listed here, or it fails checkRegisteredHtml().
+ * The static pages of published.json (`staticPages`, integrations/publication.mjs STATIC_ROUTES): the HTML files the
+ * build writes outside the registry's pages, as Astro reported it generated them: the existing noindex pages (404,
+ * /blog/) and the blog's posts below /blog/. Each names an existing noindex page of the registry (providers/
+ * existing.ts) and a route of STATIC_ROUTES that belongs to it, lies at that page's file or (for a subtree, /blog/)
+ * below its directory, is a noindex page of dist/ with the SHA-256 the build recorded, and is no page or notice of
+ * published.json. The blog's posts are never derived from their source files here (review of the integration
+ * branch, 2026-11-30, B important 2: the test's reading of the front matter and its fixed list of two files both
+ * disagreed with what Astro built).
  */
-export const UNLISTED_STATIC_FILES = ["404.html", "blog/index.html"];
-
-const WEBSITE_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
-
-/** A file name segment as Astro's glob loader slugs it (github-slugger): lower case, spaces to `-`, punctuation dropped. */
-function slugSegment(segment) {
-	return segment
-		.toLowerCase()
-		.replace(/[^\p{L}\p{N}\p{M}\s_-]/gu, "")
-		.replace(/\s/g, "-");
-}
-
-/**
- * The HTML files of the blog's posts (src/pages/blog/[...slug].astro): `blog/<id>/index.html` for every file of the
- * `blog` collection (src/content/blog/**\/*.md) that is not a draft, `<id>` as the glob loader derives it (the
- * front matter's `slug`, else the slugged path without `.md`, a trailing `/index` dropped). The /blog/ subtree is
- * registered as noindex by the existing pages' provider (providers/existing.ts) and has no entries of its own, so the
- * registered-HTML check takes the posts from their source files: a post whose source is in the collection passes, an
- * HTML file under /blog/ without one still fails (review of the integration branch, 2026-11-29, B important 2).
- */
-export function blogPostFiles(websiteRoot = WEBSITE_ROOT) {
-	const base = join(websiteRoot, "src/content/blog");
-	if (!existsSync(base)) return [];
-	return listFiles(base)
-		.filter((file) => file.endsWith(".md"))
-		.flatMap((file) => {
-			const text = readFileSync(join(base, file), "utf8");
-			const frontMatter = /^---\r?\n([\s\S]*?)\r?\n---/.exec(text)?.[1] ?? "";
-			if (/^draft:\s*true\s*$/m.test(frontMatter)) return [];
-			const slug = /^slug:\s*["']?([^"'\n]+?)["']?\s*$/m.exec(frontMatter)?.[1];
-			const id = slug ?? file.replace(/\.md$/, "").split("/").map(slugSegment).join("/").replace(/\/index$/, "");
-			return [`blog/${id}/index.html`];
-		});
+export function checkStaticPages(site) {
+	const { staticPages } = site.published;
+	assert.ok(Array.isArray(staticPages), "published.json lists its static pages");
+	const fileOf = (path) => (path.endsWith("/") ? `${path.slice(1)}index.html` : path.slice(1));
+	const listed = new Set([...site.published.pages, ...site.published.notices].map((entry) => entry.file));
+	const seen = new Set();
+	for (const entry of staticPages) {
+		assert.deepEqual(Object.keys(entry), ["key", "route", "file", "sha256"], entry.file);
+		assert.equal(STATIC_ROUTES.get(entry.route), entry.key, `${entry.file}: the route ${entry.route} is a static route of ${entry.key}`);
+		const existing = EXISTING_PAGES.find((page) => page.key === entry.key);
+		assert.ok(existing && !existing.indexable, `${entry.file}: ${entry.key} is an existing noindex page of the registry`);
+		const own = fileOf(existing.path);
+		const below = existing.subtree === true && entry.file.startsWith(own.replace(/index\.html$/, "")) && entry.file.endsWith("/index.html");
+		assert.ok(entry.file === own || below, `${entry.file}: at or below ${existing.path}`);
+		assert.ok(!seen.has(entry.file), `${entry.file}: listed once`);
+		seen.add(entry.file);
+		assert.ok(!listed.has(entry.file), `${entry.file}: a static page is no page or notice of published.json`);
+		const page = site.pages.find((candidate) => candidate.file === entry.file);
+		assert.ok(page, `${entry.file}: a static page of published.json is built`);
+		assert.equal(page.indexable, false, `${entry.file}: a static page is noindex`);
+		assert.equal(entry.sha256, createHash("sha256").update(readFileSync(join(site.distDir, entry.file))).digest("hex"), `${entry.file}: sha256`);
+	}
+	for (const page of EXISTING_PAGES.filter((candidate) => !candidate.indexable)) {
+		assert.ok(seen.has(fileOf(page.path)), `${page.path}: the existing noindex page is a static page of published.json`);
+	}
 }
 
 /**
  * Every HTML file of dist/ is a page the registry published (review of 2026-11-29, third round, item 2): a page of
- * published.json's `pages`, a migration notice of its `notices`, one of `staticFiles`, or a post of the blog
- * collection (blogPostFiles()). Anything else fails, with or without the fixture markers, at any path, noindex or
+ * published.json's `pages`, a migration notice of its `notices`, or one of `staticFiles`, by default published.json's
+ * `staticPages` (checkStaticPages()). Anything else fails, with or without the fixture markers, at any path, noindex or
  * not: a fixture page stripped of its markers and moved under /blog/ is one more HTML file nobody registered.
  */
-export function checkRegisteredHtml(site, staticFiles = [...UNLISTED_STATIC_FILES, ...blogPostFiles()]) {
+export function checkRegisteredHtml(site, staticFiles = (site.published.staticPages ?? []).map((entry) => entry.file)) {
 	const entries = [...site.published.pages, ...site.published.notices];
 	// An entry names the file of its own URL, so no entry can vouch for some other file.
 	const fileOf = (pathname) => (pathname.endsWith("/") ? `${pathname.slice(1)}index.html` : pathname.slice(1));

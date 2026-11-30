@@ -41,8 +41,14 @@ export const AROUND_THE_CLOCK = new RegExp(
 // R5: a leverage multiple, 20x, 20×, ×20, x20, also before a full stop ("25×. Trade with leverage." passed D's second
 // version); "20 times", "20-fold"; "leverage of 20"; cross margin anywhere on a market page (HIP-3 markets are
 // isolated-only for the most part, and the main dex's cross margin is not the page's to describe).
-export const LEVERAGE_MULTIPLE = /(?<![\p{L}\p{N}_.×])\d+(?:[.,]\d+)?\s?[x×](?![\p{L}\p{N}_]|[.,]\d)/iu;
-export const LEVERAGE_PREFIX = /(?<![\p{L}\p{N}_.:/-])[x×]\s?\d+(?:[.,]\d+)?(?![\p{L}\p{N}_])/iu;
+// A multiplication sign with a number next to it is a multiple whatever stands around it: a colon, a space, any other
+// punctuation, a letter or a digit (review of the integration branch, 2026-11-30, D important 5: "leverage:×25." passed,
+// the colon being taken for a contract code's). The letter x is one only when it is not part of a word or a number
+// (max25, 0x25, 25xl), but any punctuation before or after it still leaves it a multiple (":x25", "-x25", "25x."). The
+// fee multipliers of the marked cells are taken out first (leverageText()), and so are the real contract codes
+// (withoutContractCodes()).
+export const LEVERAGE_MULTIPLE = /(?:(?<![\p{L}\p{N}_.])\d+(?:[.,]\d+)?\s?×|(?<![\p{L}\p{N}_.])\d+(?:[.,]\d+)?\s?x(?![\p{L}\p{N}_]|[.,]\d))/iu;
+export const LEVERAGE_PREFIX = /(?:×\s?\d+(?:[.,]\d+)?|(?<![\p{L}\p{N}_])x\s?\d+(?:[.,]\d+)?(?![\p{L}\p{N}_]))/iu;
 export const LEVERAGE_TIMES = /\b\d+(?:[.,]\d+)?\s?(?:-\s?)?(?:times|fold)\b/i;
 export const LEVERAGE_OF = /\bleverage of \d/i;
 export const CROSS_MARGIN = /cross[\s-]?margin/i;

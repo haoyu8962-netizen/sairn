@@ -174,10 +174,12 @@ function stringLiterals(source) {
 }
 
 /**
- * A number written in a string as a number ("999", "1,000", "0.5"), not a digit inside a class name or a token
- * (py-2, md:text-3xl, min-w-[32rem], h1).
+ * A number written in a string as a number ("999", "1,000", "0.5"), a date included ("2028-10-02", review of the
+ * integration branch, 2026-11-30, D minor 2: a hyphen next to the digits let a hard-coded settlement date through),
+ * not a digit inside a class name or a token (py-2, -mt-4, md:text-3xl, min-w-[32rem], h1): a digit after a letter
+ * and a hyphen, or with a letter right before or after it, belongs to a word.
  */
-const NUMBER_IN_STRING = /(?<![\p{L}\p{N}_\-[.:/#])\d[\d_,.]*(?![\p{L}\p{N}_\-\]])/u;
+const NUMBER_IN_STRING = /(?<![\p{L}\p{N}_[.:/#])(?<!\p{L}-)\d[\d_,.]*(?:-\d[\d_,.]*)*(?![\p{L}\p{N}_\]])(?!-\p{L})/u;
 
 export function templateProblems({ file, text }) {
 	const problems = [];
@@ -285,6 +287,29 @@ test("every number literal of the code fails, in any form and in a string; only 
 	// The escapes decode as JavaScript reads them; a string without escapes is unchanged.
 	assert.equal(decodeEscapes("\\u0039\\x39\\u{39}\\n\\'a"), "999\n'a");
 	assert.equal(decodeEscapes("plain py-2"), "plain py-2");
+});
+
+test("a date or any other number written in a string of the code fails; class names and tokens with digits pass", () => {
+	// Review of the integration branch, 2026-11-30 (int2-d.md, D minor 2): a hard-coded settlement date passed.
+	const directory = TEMPLATES.find((template) => template.file.endsWith("components/MarketDirectory.astro"));
+	const mutate = (from, to) => {
+		assert.ok(directory.text.includes(from));
+		return templateProblems({ ...directory, text: directory.text.replace(from, to) }).join("\n");
+	};
+	for (const [expression, number] of [
+		['{"2028-10-02"}', "2028-10-02"],
+		["{'2028-10-02T00:00:00Z'}", "2028-10"],
+		["{`Settles on 2028-10-02`}", "2028-10-02"],
+		['{"10-02"}', "10-02"],
+		['{"2028/10/02"}', "2028"],
+		['{"-1"}', "1"],
+		['{"\\x32\\u0030\\u{32}8-10-02"}', "2028-10-02"],
+	]) {
+		assert.match(mutate("</main>", `<p>${expression}</p></main>`), new RegExp(`writes the number ${number.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}`), expression);
+	}
+	for (const tokens of ['"py-2 -mt-4 md:text-3xl min-w-[32rem] h1 grid-cols-3 w-1/2"', '"card-2-title"', '"x-2"']) {
+		assert.equal(mutate("</main>", `<p class:list={[${tokens}]}>{view.title}</p></main>`), "", tokens);
+	}
 });
 
 test("every market route passes pageType=\"markets\" to the header", () => {
