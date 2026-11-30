@@ -10,7 +10,7 @@
   "summary": "在 53a62b6b 上的集成分支 feat/site-wave2-integration 依次 --no-ff 合并 B 第二步 5ff2ca0a、C 39270b3f、D 0f476bc3、F 04af1c8f（四个分支改的文件没有交集，没有文本冲突），再补齐交接日志记下的接缝 a 到 l：两条路由撞同一网址时构建失败；Tailwind 只扫 src/；C、D 的路由按 page.provider 过滤；bidi 和 D 的夹具构建写各自的发布目录和缓存；真实市场问答改从 C 的 market-qa 集合取、revision 计入 factsHash；D 市场页的 R4、R5 写法挪进 F 的规则模块，并按页面语言套用语言清单的 R5；B 的夹具市场页改用页级 CTA 组；C 的看得见文字直接调用 F 的 visible.mjs；有效期表的 numbers 和 criticalChangedInRevision 两边同一读法；新增全站 lang/dir、F 渲染与 C 构建一致、合并后夹具构建上的 F 页面规则等测试。每条修正都在修正前的头 cbbc0f8a 的副本上跑过、确认会失败。官网单元测试、普通构建、test:dist、test:brand 结果见正文。没有推送、没有开 PR、没有合并到 main。",
   "thread": null,
   "baseCommit": "53a62b6b",
-  "commits": ["b1c34c2f", "10345633", "266a9ea3", "cbbc0f8a", "0599409a", "daf75946", "850c5086", "d6950be4", "f9f697ec", "fec9bb07", "14e956cd", "4fe33701", "279ea5db", "f53eecae", "613404db", "d2561f50", "47471bce", "984c7dc8", "93f45e34", "5c26761e", "911a1acd", "28cb569e", "a1bfc40c", "835e8205", "743d05b7", "6524f7a5", "fa2c2b07", "15033427", "28a69ff9", "6f14453a"],
+  "commits": ["b1c34c2f", "10345633", "266a9ea3", "cbbc0f8a", "0599409a", "daf75946", "850c5086", "d6950be4", "f9f697ec", "fec9bb07", "14e956cd", "4fe33701", "279ea5db", "f53eecae", "613404db", "d2561f50", "47471bce", "984c7dc8", "93f45e34", "5c26761e", "911a1acd", "28cb569e", "a1bfc40c", "835e8205", "743d05b7", "6524f7a5", "fa2c2b07", "15033427", "28a69ff9", "6f14453a", "c09e7fa2"],
   "sources": [
     { "path": "apps/website/astro.config.mjs" },
     { "path": "apps/website/src/styles/global.css" },
@@ -44,7 +44,9 @@
     { "path": "apps/website/src/lib/markets/qa.ts" },
     { "path": "apps/website/tests/integration-r3-merge.test.mjs" },
     { "path": "apps/website/tests/built/integration-r3-stale.test.mjs" },
-    { "path": "apps/website/tests/integration-r2-release.test.mjs" }
+    { "path": "apps/website/tests/integration-r2-release.test.mjs" },
+    { "path": "apps/website/scripts/content-rules/README.md" },
+    { "path": "apps/website/tests/integration-r3-gate.test.mjs" }
   ],
   "supersedes": []
 }
@@ -734,6 +736,55 @@ README 另补了「集成第 3 轮」一段，第 4、7 条和产物测试一节
 - 两个修复代理的契约改动原样转交（F 与 C：第 4.4 节「小节锚点」指 H2 锚点、不带 `--against` 时看不到第一个条件；第 3 节原因代号的先后；第 5 节和 4.2 节问答的原生 HTML 判定和文章相同；F 的「2026-11-30 补充」两处解释。D 与 B：第 7 节读取方去掉「出计划」或写明它不读，另写明 `fixture-pages.json` 格式、`generation` 写法、改名顺序、临时文件名、清理挂点、共用的 `readReleaseFiles()`）。B 的原因代号说明已在 `publication-interface.md` 补上，F 与 C 的那条待决可以划掉。
 - 两个修复代理的其余待决原样转交：首页不减少动效时市场目录风险句淡入（R6）；D 的已知局限要不要在 `apps/website/docs/` 下另立文档；B 次要 1 的出计划信号竞争；B 次要 3（研究仓库 B 验收第 4 条和契约第 8 节对 `/sitemap-0.xml` 的说法不一致）。
 
+## 第 3 轮
+
+集成第 3 轮返工合回后的独立把关（2026-11-30），由工作流脚本派给的把关代理执行，对象是 `3984082c`。只核这一轮的封闭清单（交接日志第 8 节：F+C 的 1 到 9、D+B 的 1 到 4），清单外的问题只记不修。临时文件、`git archive` 出的副本（`3984082c`、`2fa56023`、首发副本、夹具构建）都在本会话的 `scratchpad/int-r3-gate/` 下，变异只做在副本里；工作树只多了下面一个提交和这份记录。没有推送、没有开 PR、没有合并到 `main`、没有运行 `gh` 写操作、没有触发发布；没有改 `package.json`、依赖和锁文件；没碰 `apps/terminal`、`legal/`、`brand/`、`.github/`、`deploy/`、`docs/adr/` 和主检出。
+
+### 范围核对
+
+- `git diff --name-only 53a62b6b...HEAD` 全在 `apps/website/` 和 `docs/work-memory/` 下；没有 `package.json`、锁文件和上述目录（`2fa56023..HEAD` 改了 52 个文件）。
+- `git ls-remote --heads origin` 只有 `main` 和 `claude/p43-trade-page-rebaseline`，没有第二波的分支。
+
+### 清单逐条（评审输入加一个同类新输入，在副本上跑，和 `2fa56023` 副本对照）
+
+| 条目 | 评审输入 | 新输入 | 结论 |
+|---|---|---|---|
+| FC1 代码里的数字和禁用写法（C 阻断） | `` `987.65` ``、围栏里的 `987.65 percent` 报 `numbers`（`2fa56023` 都过） | 缩进代码块的 `321`、双反引号 `` ``fee 4.2`` ``、`` `No KYC` `` 报 R12、`` `xyz:FOO` `` 报 `contracts`、`` `25x` max `` 报 `withdrawn` | 已修 |
+| FC2 旧译文一个判定（C 重要 1、F 重要 1） | `fixture-c-guide` 英文 rev 3 改名小节、日译 `translatedFrom: 2` 留旧锚点，带 `--against` 报 `stale-unverifiable`；只加背景小节和非关键事实时不报（`2fa56023` 误报）；`fixture-c-other` 的原输入由合并代理的产物测试真构建 | 英文改名带 `numbers` 的关键事实所在小节：不带 `--against` 也报；夹具构建：改名 `#mark-price` 时日、德、简中三份都进 `excluded`（`stale-unverifiable`），`dist/` 没有；只加背景小节时三份照旧 `stale: true` 在线 | 已修 |
+| FC3 问答原生 HTML（C 重要 3） | `<div title==value>` 拒；`x <y ≤ z > w`、`Compare <日本語>.`、`<x-東京>Note</x-東京>` 放行（`2fa56023` 反过来） | `rawHtmlIn()`：`<p class=a>hi`、`a <b> c`、`<!-- c -->`、`<ruby>`、`<DIV>` 拒，`x < y` 放行；`qa.ts`、schema、检查器都调它 | 已修 |
+| FC4 属性里的取数标记（F 阻断 1） | 链接标题里的 `{{value:not.a.real.id}}`、`fee.taker.base` 报 `values` | 引用式链接定义的标题、括号标题里用字符引用写的标记、图片 `alt` 和图片标题；普通风险稿标题里的 `fee.` 标记判 `high`；构建路径由 `integration-r3-fc` 钉着 | 已修 |
+| FC5 豁免只到名字、负号、有效期表（F 阻断 2、D 重要 3） | `USD−500` 报 `−500`；`S&P 500.5`、`HIP-3.5` 报；问答 `S&P 500%`、`s&p 500 %` 报 500；缺 `revision` 退出 2；`condition`、`value` 不放行 | `EUR﹣500`、`EUR－500`、`EUR&#8722;500` 都报 `−500`；`Japan 225.5`、`Korea 200‰`、`Japan 225 ％`、`S&P 500,5`、`NIFTY 50.25` 报；`S&P 500`、`HIP-3`、`USD-500` 放行；构建的 `factsSchema` 也拒缺 `revision` 的表 | 已修 |
+| FC6 合约代码紧挨汉字、假名（D 重要 4） | `xyz:SP500の価格は何ですか。`、`合约xyz:SP500参考什么？` 不报数字 | 文章里的 `指数xyz:SP500の価格。`、问答 `東京xyz:SP500参考。` 不报；`xyz:SP500X` 报 `contracts`、`xyz:SP500.5の` 报 500.5 | 已修 |
+| FC7 浏览器按整句、两种视口（F 阻断 3 的一部分） | 由 `locale-page-browser` 钉着（首页 `span.hidden` 半句、只在窄屏藏） | 合并夹具构建（另加一份法语译文）上：日语文章风险句后半截 `visibility: hidden`、西语受限说明正文 `span.hidden` 两种视口都报；法语受限说明只在窄屏藏，390 报、1280 不报 | 已修；零宽 `overflow: hidden` 的盒子不报，属已知局限的「样式手法」一类 |
+| FC8 命中检查四种误报（F 重要 2） | 平滑滚动、折行链接、固定页头、`display: contents` 由 `locale-page-browser` 钉着 | 英文文章折行链接、日语页底部固定栏盖住中心、德语受限说明 `display: contents`、法语平滑滚动（不减少动效）都不报；西语整窗覆盖照报 | 已修 |
+| FC9 西、法、德只拦像英文的句子（F 重要 4） | `Riesgo de pérdida total.`、`Risque de perte totale.`、`Hebelwirkung kann Verluste verstärken.` 放行，三句英文三种语言都拒 | `Les pertes peuvent dépasser le dépôt.`、`Totalverlust möglich.`、`Pérdidas posibles.` 放行；`Losses can exceed deposits.`、`Risk of total loss.` 三种语言都拒 | 已修（`Perte totale possible.` 被拒，见下） |
+| DB1 三份清单同一 `generation`（B 阻断） | 在第 1、第 2 次改名后 `SIGKILL`：`readReleaseFiles()` 报 `RELEASE_MIXED_GENERATION`，`i18n-site`、`locale-page-rules` 载入即失败；下一次构建清掉留下的临时文件，三份同代 | 普通构建写 0 页的 `fixture-pages.json` | 已修 |
+| DB2 首篇博客的源码验收（B 重要 1） | 首发副本：一篇文章、`markets/btc` 英语、博客 `first-post` 和评审的 `review-entry` 两篇 | 构建退出 0，10 个可索引页、`staticPages` 4 项；`tests/built/*` 172/172、`tests/*` 620/620，都 0 跳过 | 已修 |
+| DB3 迁移说明（B 重要 4、D 重要 2） | 由 `market-review-int3` 钉着（含副本真构建） | `xyz:NVDA → xyz:SNDK` 下架后照建；`io:OAI` 下架、`fromCategory` 缺、`"equities"`、`""` 都拒；股票旧侧缺「不是股份」报 R2 | 已修（旧侧这句放在 `hidden` 里不报，见下） |
+| DB4 R4 不读隐藏元素（D 重要 5） | 由 `market-review-int3` 钉着 | 说明放在没有 `open` 的 `<dialog>`、两层 `hidden` 祖先里都报 R4 | 已修 |
+
+### 已知局限的两处文档
+
+交接日志第 8 节列的十四类里，F+C 的十条在 `scripts/content-rules/README.md`「已知局限」，B 的三条在 `docs/publication-interface.md` 第 9 节；**D 的三条（R5 费用系数豁免先于数字归一、R5 的 `.5×` 和标记里的倍数、R10 本地化日期）只写在这份记录里**，两处文档都没有。补进检查器 README 的表（R5 的写法在 `scripts/content-rules/market-pages.mjs`），新测试 `tests/integration-r3-gate.test.mjs` 把清单的每一类钉到它的文档：在 `3984082c` 副本上失败（缺那三条），补上后通过（`c09e7fa2`）。没有清单里要修的条目被写成局限。
+
+### 检查结果（Node 24.15.0）
+
+| 命令 | 结果 |
+|---|---|
+| `pnpm --filter @sairn/website test`（`3984082c`） | 620 项，620 过，0 失败，0 跳过 |
+| 同上（`c09e7fa2`） | 621 项，621 过，0 失败，0 跳过 |
+| `pnpm --filter @sairn/website build` | 退出 0，7 页，5 个可索引页面，`objects.json` 71 个文件 |
+| `pnpm --filter @sairn/website test:dist` | 172 项，172 过，0 失败，0 跳过（含 `learn-fixture-build`、`integration-site`、`integration-r3-stale` 的夹具构建；G-06 没有偶发失败） |
+| `pnpm test:brand`（两次） | 退出 0：`brand:check`、`og:check` 通过，终端 vitest 8 个文件 64 项，官网 620 / 621 项，`brand-cross-app` 7 项 |
+| 合并夹具构建加法语译文，Chromium 1280 和 390 遍历全部页面 | 页面和视口的组合：英 68、日 26、西 6、法 6、德 6 个页面视口组合 0 误报；只有有意不登记的 `ko/fixture-unlisted` 因页面类型未知按英文词典比对报 R7（探针的限制，`integration-site` 另有处理） |
+
+### 清单外，记下不修
+
+- 市场页 D 的其余产物规则（R1、R2 等，`markets-html-rules.mjs` 的 `normalizedText()`）仍读隐藏元素：迁移说明旧侧的「不是股份」放在 `<span hidden>` 里时 `sharesProblems()` 返回空。和 D 重要 5 同类，只出现在我们自己的模板里。
+- 法语 `Perte totale possible.` 这类没有虚词、没有法语特有字母的短句被当成英文拒绝；符合 F「2026-11-30 补充」的字面判据，误拦不是漏放。
+- 构建在写完 `dist/`、改名之前失败时，`.release/` 里留着上一次构建的同代三份文件；读取方认它们，和新的 `dist/` 对不上靠产物测试的「对象清单等于 `dist/`」抓。
+- 合并代理记下的 `杠杆xyz:25X` 不报 R5 照旧转交。
+
 ## 后续与替代关系
 
-第 1 轮返工合回并经把关修正后，集成分支的代码头是 `93f45e34`。第 2 轮返工的 F 与 C 部分（`feat/site-wave2-int-fc`，`00e962d1`）和 D 与 B 部分（`feat/site-wave2-int-db`，`b982bebe`）已合回集成分支（`28cb569e`、`a1bfc40c`），交叉处的修正是 `835e8205`（这份记录另起一个提交）；下一步由协调会话安排把关。第 2 轮把关的修正见上一节。第 3 轮返工的 F 与 C 部分（`b477348a`）和 D 与 B 部分（`3d23bf5b`）已合回集成分支（`fa2c2b07`、`15033427`），交叉处的修正是 `28a69ff9`、`6f14453a`（这份记录另起一个提交，见「集成第 3 轮返工：合回集成分支」）；下一步由协调会话安排把关。没有替代任何记录。
+第 1 轮返工合回并经把关修正后，集成分支的代码头是 `93f45e34`。第 2 轮返工的 F 与 C 部分（`feat/site-wave2-int-fc`，`00e962d1`）和 D 与 B 部分（`feat/site-wave2-int-db`，`b982bebe`）已合回集成分支（`28cb569e`、`a1bfc40c`），交叉处的修正是 `835e8205`（这份记录另起一个提交）；下一步由协调会话安排把关。第 2 轮把关的修正见上一节。第 3 轮返工的 F 与 C 部分（`b477348a`）和 D 与 B 部分（`3d23bf5b`）已合回集成分支（`fa2c2b07`、`15033427`），交叉处的修正是 `28a69ff9`、`6f14453a`（这份记录另起一个提交，见「集成第 3 轮返工：合回集成分支」）；独立把关见「第 3 轮」，修正是 `c09e7fa2`，下一步由协调会话送 Codex 核对。没有替代任何记录。
