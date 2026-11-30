@@ -25,6 +25,7 @@ import { DEPLOYER_NAMES } from "../src/config/deployers.ts";
 import { MARKET_MIGRATIONS } from "../src/config/market-migrations.ts";
 import snapshotJson from "../src/data/market-structure.json" with { type: "json" };
 import { getLocale } from "../src/i18n/locales.ts";
+import { BLOCK_ELEMENTS } from "../scripts/content-rules/document.mjs";
 import { loadLocaleLists } from "../scripts/content-rules/locale-lists.mjs";
 import { AROUND_THE_CLOCK, leverageText, marketLeveragePatterns, withoutContractCodes } from "../scripts/content-rules/market-pages.mjs";
 import { byName, closest, findAll, hasAttr, normalizedText, walk } from "./built/html.mjs";
@@ -196,7 +197,9 @@ export function marketFacts(snapshotDexes, migrations = [], deployerNames = DEPL
 	for (const migration of migrations) {
 		if (markets.has(migration.from)) continue;
 		const dex = migration.from.includes(":") ? migration.from.slice(0, migration.from.indexOf(":")) : "";
-		const deployer = snapshotDexes.find((entry) => entry.dex === dex)?.fullName ?? deployerNames[dex] ?? null;
+		// Own entries of the table only: an inherited property (constructor) is no deployer's name (review of the
+		// integration branch, 2026-11-30, B minor 4).
+		const deployer = snapshotDexes.find((entry) => entry.dex === dex)?.fullName ?? (Object.hasOwn(deployerNames, dex) ? deployerNames[dex] : null);
 		markets.set(migration.from, { ...factsOf(dex, deployer, migration.fromCategory ?? null), listed: false });
 	}
 	return markets;
@@ -393,13 +396,24 @@ export function sharesProblems(document, { locale, markets, name, migrations = [
 const R4_BLOCKS = new Set(["main", "section", "header", "footer", "article", "aside", "nav", "table", "dialog", "details"]);
 const isR4Block = (element) => R4_BLOCKS.has(element.name) || hasAttr("data-market-row")(element);
 
-/** A block's own text: what is in it but in none of the blocks inside it (each of those leaves a space). */
+/**
+ * A block's own text: what is in it but in none of the blocks inside it (each of those leaves a space). Every block
+ * element of work package F's list (scripts/content-rules/document.mjs BLOCK_ELEMENTS, the boundaries the content
+ * checker reads a rendered draft with) is read apart from its neighbours, as a browser lays it out: a heading and
+ * the paragraph after it are two runs of text (review of the integration branch, 2026-11-30, D important 4:
+ * `</h2><p>24/7 trading</p>` read as "Fees24/7 trading", where `\b24` does not match).
+ */
 function ownText(block) {
 	const parts = [];
 	const visit = (node) => {
 		if (node.type === "text") parts.push(node.value);
 		else if (node.type === "element" && node !== block && isR4Block(node)) parts.push(" ");
-		else if (node.type === "element" && !["script", "style", "template"].includes(node.name)) for (const child of node.children ?? []) visit(child);
+		else if (node.type === "element" && !["script", "style", "template"].includes(node.name)) {
+			const separated = BLOCK_ELEMENTS.has(node.name);
+			if (separated) parts.push(" ");
+			for (const child of node.children ?? []) visit(child);
+			if (separated) parts.push(" ");
+		}
 	};
 	visit(block);
 	return parts.join("").replace(/\s+/g, " ").trim();

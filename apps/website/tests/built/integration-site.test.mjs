@@ -27,7 +27,9 @@ import { formatText, tokenOutput } from "../../src/lib/learn/pages.ts";
 import { FIXTURE_COINS } from "../../src/lib/markets/fixtures.ts";
 import { EXISTING_PAGES } from "../../src/lib/publication/providers/existing.ts";
 import { FIXTURE_INVENTORY_FILE } from "../../integrations/publication.mjs";
+import { SITE_URL } from "../../src/config/brand.ts";
 import { fixtureEntriesIn } from "../fixture-inventory.mjs";
+import { checkNoFixtures, loadSite as loadI18nSite } from "../i18n-site-checks.mjs";
 import { testSiteCatalog } from "../market-qa-files.mjs";
 import { byName, findAll, hasAttr, normalizedText, parseHtml } from "./html.mjs";
 import { expectedNotice, isMarketDocument, restrictedNoticeProblems, riskSentenceProblems, shownText, termsRestrictedAnchor } from "./page-rules.mjs";
@@ -266,4 +268,34 @@ test("the fixture check of published.json goes by the providers' flag: a real ke
 	const cPage = FIXTURE_INVENTORY.find((page) => page.provider === "learn-fixtures");
 	assert.ok(cPage, "a page of C's fixture provider");
 	assert.equal(fixtureEntriesIn({ ...empty, excluded: [{ key: cPage.key, locale: cPage.locale, reason: "withdrawn" }] }, FIXTURE_INVENTORY).length, 1);
+});
+
+// Review of the integration branch, 2026-11-30 (int2-b.md, B important 3): the all-provider fixture inventory held only
+// published.json; now the ordinary build's files and objects.json are held to it too, every kind of file, by B's
+// checkNoFixtures() (registered HTML, the fixture route's markers, every file, object, manifest entry and sitemap URL
+// at or below a fixture provider's page), with every provider's pages instead of B's alone.
+const ORDINARY_SITE = loadI18nSite({ distDir: DIST, releaseDir: join(WEBSITE_ROOT, ".release"), siteUrl: SITE_URL });
+
+test("the ordinary build has no file, object, entry or sitemap URL at a page of any fixture provider (B, C and D)", () => {
+	checkNoFixtures(ORDINARY_SITE, FIXTURE_INVENTORY);
+	// C's and D's fixture pages are in the inventory, at their own paths.
+	const paths = FIXTURE_INVENTORY.map((page) => page.path);
+	assert.ok(paths.includes("/markets/fixturedex-stocka/"));
+	assert.ok(paths.some((path) => path.startsWith("/learn/fixture-c-")));
+});
+
+test("a file of any kind at a fixture provider's page fails the ordinary build's check; a real path with the word passes", () => {
+	const withFile = (path, content = "Directory snapshot.") => {
+		const object = { path, bytes: content.length, md5: "0".repeat(32), cacheGroup: "static" };
+		return { ...ORDINARY_SITE, files: [...ORDINARY_SITE.files, path].sort(), objects: { objects: [...ORDINARY_SITE.objects.objects, object] } };
+	};
+	// The reviewer's input: /markets/fixturedex-stocka/probe.txt reading "Directory snapshot.", objects.json recomputed.
+	assert.throws(() => checkNoFixtures(withFile("markets/fixturedex-stocka/probe.txt"), FIXTURE_INVENTORY), /dist\/ \/markets\/fixturedex-stocka\/probe\.txt \(fixture \/markets\/fixturedex-stocka\/\)/);
+	// The same kind for C's fixture article and B's fixture directory: a JSON file and an image.
+	const cPath = FIXTURE_INVENTORY.find((page) => page.provider === "learn-fixtures").path;
+	assert.throws(() => checkNoFixtures(withFile(`${cPath.slice(1)}data.json`), FIXTURE_INVENTORY), /objects\.json/);
+	assert.throws(() => checkNoFixtures(withFile("fixture-learn/cover.png"), FIXTURE_INVENTORY), /fixture \/fixture-learn\//);
+	// A real article's path with the word in it is no fixture's.
+	checkNoFixtures(withFile("learn/testing-fixture/notes.txt"), FIXTURE_INVENTORY);
+	checkNoFixtures(withFile("learn/hardware-fixture-c-alignment/notes.txt"), FIXTURE_INVENTORY);
 });

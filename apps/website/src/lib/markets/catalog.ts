@@ -400,8 +400,11 @@ export function buildMarketCatalog(input: CatalogInput): MarketCatalog {
 		if (dex === MAIN_DEX) return null;
 		const listed = deployerOf(dex);
 		if (listed) return listed;
-		const fullName = input.deployerNames?.[dex];
-		return fullName ? { dex, fullName, docsUrl: input.docsUrlFor(dex) ?? null } : null;
+		// Own entries of the table only (Object.hasOwn): `constructor:SYN1` must not find Object's constructor as the
+		// full name of a deployer "constructor" (review of the integration branch, 2026-11-30, B minor 4).
+		const table = input.deployerNames ?? {};
+		const fullName = Object.hasOwn(table, dex) ? table[dex] : undefined;
+		return typeof fullName === "string" && fullName !== "" ? { dex, fullName, docsUrl: input.docsUrlFor(dex) ?? null } : null;
 	};
 	const deployerProblems: string[] = [];
 	for (const [dex, name] of Object.entries(input.deployerNames ?? {})) {

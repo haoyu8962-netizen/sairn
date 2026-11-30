@@ -1,6 +1,8 @@
-// The ordinary build (dist/, no fixture switch) carries no fixture article, term, directory entry or text: every
-// learn and glossary page in dist/ comes from a file under src/content/, and no file anywhere in dist/ names a
-// fixture slug, title or description of work package C (tests/fixtures/content/).
+// The ordinary build (dist/, no fixture switch) carries no fixture article or term: every learn and glossary page in
+// dist/ is a page published.json lists and comes from a file under src/content/. No file is told a fixture by a slug,
+// a title or the word "fixture" in it (review of the integration branch, 2026-11-30, B important 1: the real slug
+// hardware-fixture-c-alignment held "fixture-c-", which this test looked for): the pages of C's fixture provider are
+// held away from the ordinary build by the providers' flag, in tests/built/integration-site.test.mjs.
 
 import assert from "node:assert/strict";
 import { existsSync, readdirSync, readFileSync } from "node:fs";
@@ -12,7 +14,6 @@ import { readPublished } from "./page-types.mjs";
 
 const WEBSITE_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "../..");
 const DIST = join(WEBSITE_ROOT, "dist");
-const FIXTURES = join(WEBSITE_ROOT, "tests/fixtures/content");
 
 assert.ok(existsSync(join(DIST, "index.html")), "dist/index.html is missing: run `astro build` before test:dist");
 
@@ -26,16 +27,6 @@ function listFiles(directory) {
 
 const FILES = listFiles(DIST).map((file) => relative(DIST, file).split("\\").join("/"));
 const SEGMENTS = new Set(LOCALES.map((locale) => locale.segment).filter(Boolean));
-
-function fixtureStrings() {
-	const strings = new Set(["fixture-c-"]);
-	for (const file of listFiles(FIXTURES).filter((path) => path.endsWith(".md"))) {
-		for (const [, text] of readFileSync(file, "utf8").matchAll(/^(?:title|description): "?(.*?)"?$/gm)) {
-			if (/fixture|フィクスチャ|夹具|픽스처/i.test(text)) strings.add(text.split("{{")[0].trim() || text);
-		}
-	}
-	return [...strings];
-}
 
 test("every file under a learn or glossary directory of dist/ is the HTML of a page published.json lists", () => {
 	// By registration, not by the word "fixture" in a path, which a real article's slug may carry (review of the
@@ -51,17 +42,6 @@ test("every file under a learn or glossary directory of dist/ is the HTML of a p
 		return (rest[0] === "learn" || rest[0] === "glossary") && rest.length > 1 && !listed.has(file);
 	});
 	assert.deepEqual(unlisted, []);
-});
-
-test("no file in dist/ carries a fixture slug or a fixture title", () => {
-	const strings = fixtureStrings();
-	assert.ok(strings.length > 10, "expected the fixture titles");
-	const hits = [];
-	for (const file of FILES.filter((path) => /\.(?:html|xml|json|txt|js|css)$/.test(path))) {
-		const text = readFileSync(join(DIST, file), "utf8");
-		for (const string of strings) if (text.includes(string)) hits.push(`${file}: "${string}"`);
-	}
-	assert.deepEqual(hits, []);
 });
 
 test("every learn and glossary page in dist/ comes from a file under src/content/", () => {

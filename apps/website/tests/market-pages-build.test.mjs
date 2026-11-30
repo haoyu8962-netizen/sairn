@@ -689,3 +689,64 @@ test("R4 and R5 on the built stock page: a header's 24/7 claim, every minute of 
 	assert.match(leverageProblems(mutate(path, fees, `<p>leverage:25X.</p>${fees}`), options()).join("\n"), /R5: "25X"/);
 	assert.deepEqual(leverageProblems(page(path), options()), []);
 });
+
+// The integration branch's second rework (review of 2026-11-30, int2-d.md important 3, 4, 5 and minor 1), on the built
+// fixture pages and in a build of a changed copy of the fixture content.
+
+test("Q&A anchors whose derived ids collide, a Q&A without visible text and a non-ASCII tag fail the build", () => {
+	const result = brokenBuild("ids", (root) => {
+		// The reviewer's inputs: qa-review-btc next to qa-review-btc-title (two id="qa-review-btc-title" on the page),
+		// and qa-invisible whose question and answer are a zero-width space; and the answer with <x-café>.
+		editQa(join(root, "fixturedex-stocka/en.json"), (data) => ({
+			...data,
+			items: [
+				...data.items,
+				{ group: "review.one", anchor: "qa-review-btc", q: "First question?", a: "First answer." },
+				{ group: "review.two", anchor: "qa-review-btc-title", q: "Second question?", a: "Second answer." },
+				{ group: "review.three", anchor: "qa-invisible", q: "​", a: "​" },
+				{ group: "review.four", anchor: "qa-cafe", q: "What is it?", a: "A perpetual. <x-café>Note</x-café>" },
+			],
+		}));
+	});
+	assert.notEqual(result.status, 0, "the build succeeded");
+	assert.match(result.output, /fixturedex-stocka\/en\.json: id "qa-review-btc-title" would be written twice on the page \(the heading of qa-review-btc, the section of qa-review-btc-title\)/);
+	assert.match(result.output, /fixturedex-stocka\/en\.json: the question of qa-invisible has no visible text/);
+	assert.match(result.output, /fixturedex-stocka\/en\.json: the answer of qa-invisible has no visible text/);
+	assert.match(result.output, /fixturedex-stocka\/en\.json: the answer of qa-cafe holds HTML \("<x-café>Note<\/x-café>"\)/);
+});
+
+test("every id of a built market page is unique, the Q&A's derived ids included", () => {
+	for (const entry of OWN) {
+		const ids = findAll(page(entry.path), (element) => element.attrs?.id !== undefined).map((element) => element.attrs.id);
+		const repeated = ids.filter((id, index) => ids.indexOf(id) !== index);
+		assert.deepEqual(repeated, [], entry.path);
+	}
+	assert.ok(OWN.length > 3);
+});
+
+test("R4 on the built stock page: <p>24/7 trading</p> right after the fee heading; R5: leverage:×25. in the fees", () => {
+	const path = pathOf(FIXTURE_COINS.stock);
+	const html = read(path);
+	const heading = html.indexOf('<h2 id="fees-title"');
+	assert.ok(heading > 0, "the fee heading");
+	const close = html.indexOf("</h2>", heading) + "</h2>".length;
+	const after = (insert) => parseHtml(`${html.slice(0, close)}${insert}${html.slice(close)}`);
+	// The reviewer's input: the closed-market note stays in how-it-works; the fee section's own text claims 24/7.
+	assert.match(closedPricingProblems(after("<p>24/7 trading</p>"), options()).join("\n"), /R4: the block fees claims 24\/7 trading/);
+	assert.match(closedPricingProblems(after("<p>Trade 24/7</p>"), options()).join("\n"), /R4: the block fees/);
+	// The reviewer's input: a multiplication sign right after a colon, then the other punctuation around it.
+	for (const [text, expected] of [
+		["leverage:×25.", "×25"],
+		["leverage: ×25.", "×25"],
+		["leverage;×25", "×25"],
+		["(×25)", "×25"],
+		["leverage:25×.", "25×"],
+		["leverage:x25.", "x25"],
+		["leverage-x25", "x25"],
+		["leverage:25x.", "25x"],
+	]) {
+		assert.match(leverageProblems(after(`<p>${text}</p>`), options()).join("\n"), new RegExp(`R5: "${expected}"`), text);
+	}
+	assert.deepEqual(closedPricingProblems(page(path), options()), []);
+	assert.deepEqual(leverageProblems(page(path), options()), []);
+});
