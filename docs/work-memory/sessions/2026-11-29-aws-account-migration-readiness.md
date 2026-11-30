@@ -96,6 +96,12 @@ GitHub 设置不受影响（CI 不部署，不读 AWS 凭据）；域名不变�
 12. 运营方要求「请你在 Cloudflare 添加」：先用 DoH 确认 `_app.sairn.ai`、`_testnet.sairn.ai` 都不存在（NXDOMAIN），再在 Chrome 里加两条 TXT：`_app` → `d3idsvlvd8t9ih.cloudfront.net`、`_testnet` → `d7ugad1ilu6e4.cloudfront.net`。DoH 已能查到；`app`、`testnet` 的 CNAME 仍指向旧账号分发，未改动。证书尚未关联到新分发，`update-domain-association` 尚未执行。
 13. 运营方重新登录控制台后，我在 Chrome 里打开新账号 `gatu-terminal-api` 的「编辑环境变量」，加一行并填好键 `IPDATA_API_KEY`，值由运营方粘贴并保存。核对：函数 `Active / Successful`，变量名为 `IPDATA_API_KEY`、`SAIRN_TRUST_VIEWER_ADDRESS`，代码哈希不变；按手册比较新旧账号两把密钥的 SHA-256，结果一致（未读出或打印值）。
 14. 经默认域名重跑 `verify`（沙箱外）：主网 17/17；测试网第一次 17/18，`/mobile-agent-sync` 10 秒内未应答，随后 curl 三次都约 1 秒返回 200 且头正确（`no-store`、`no-referrer`、`x-sairn-route: mobile-agent-sync`），再跑两次测试网 `verify` 都是 18/18。`/api/geo` 返回国家码，推荐地区检查给出有效决定（`blocked`，执行机出口在美国）。
+15. 运营方「批准切换」后（2026-11-30，时间为本机 UTC+8）：
+   - 16:3x 用 `update-distribution` 把证书 `e4af8a6d-…` 挂到两条新分发（`sni-only`、`TLSv1.2_2021`，不加别名），16:34 两条都 `Deployed`。
+   - `list-domain-conflicts` 显示两个域名分别在旧账号的 `…E6L1GWN`、`…402CR9F` 上（与旧分发 ID 吻合）。先迁测试网：`update-domain-association --domain testnet.sairn.ai --target-resource DistributionId=E25Q52RZGW9P4Q`，16:35 起 `testnet.sairn.ai` 的 CSP `report-uri` 已是新接收器（新旧唯一可见差别），正式域名 `verify` 18/18。再迁主网 `app.sairn.ai` → `ENSQPU35TE25`，16:36 起由新分发服务，`/api/health` 连续 204，正式域名 `verify` 17/17（`/api/geo` 国家码 SG，推荐地区决定 `allowed`）。迁移后旧账号两条分发仍启用、别名数为 0。
+   - `csp-coverage.mjs`（从 p42 发布工作树运行，本工作树没装依赖）对 `https://app.sairn.ai` 两次都在第一步 `page.goto … waiting until "load"` 超时 60 s；同一页面 curl 2 秒内返回 200、头正确；同一脚本对旧账号分发默认域名同样超时。判断为本机网络环境下某个子资源不结束，与迁移无关，**CSP 浏览器覆盖检查没有完成**。替代证据：在运营方 Chrome 里打开 `https://app.sairn.ai/trade/BTC`，图表、订单簿与行情正常，开启控制台记录后刷新，没有错误也没有 CSP 违规（只覆盖这一页，不等于脚本的 33 步）。
+   - 随后在 Chrome 里把 Cloudflare 的 `testnet`、`app` CNAME 分别改为 `d7ugad1ilu6e4.cloudfront.net`、`d3idsvlvd8t9ih.cloudfront.net`（仅 DNS，TTL 自动 = 300 s）。DoH 已返回新目标；两站 `build-meta.json` 为 `cloudfront-2026-11-15-p42`，`/api/health` 204，CSP 指向新接收器。
+   - 回滚：把域名再移回旧分发，需旧账号里有 `cloudfront:UpdateDomainAssociation` 与 `UpdateDistribution` 的身份（`gatu-edge` 没有），并把 `_app` / `_testnet` TXT 改成旧分发的域名；DNS 已改到新分发后还要把 CNAME 改回。
 
 ## 验证与限制
 
@@ -105,4 +111,5 @@ GitHub 设置不受影响（CI 不部署，不读 AWS 凭据）；域名不变�
 ## 后续与替代关系
 
 - 运营方决定：谁、用什么身份在新账号建资源；新桶名；官网是否一起迁；别名切换方式与可接受的空窗。
-- 新账号资源建好之前不能发布；发布前仍按第 8 节做预检，完成后打 `cloudfront-*` 标签并写发布记录。
+- 线上自 2026-11-30 16:36 起由新账号服务（仍是 p42，没有新发布，所以不打新的 `cloudfront-*` 标签）。
+- 待办：在正常网络下补跑 `csp-coverage.mjs`；进 `main` 的 PR 更新手册与第 8 节的资源名、分发 ID、profile、IAM 策略文件与 `edge-config.json` 的 `cspReportUri`；在新账号建发布用户（替代 `sairn-bootstrap`，之后由运营方删除该管理用户）；补建保温角色与 EventBridge Scheduler；旧账号保留一个发布周期后由运营方决定停用；切换稳定后可删除 `_app` / `_testnet` TXT。
