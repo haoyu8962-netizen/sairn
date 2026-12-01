@@ -221,7 +221,12 @@ export function TwapReconciliation() {
 		const submission = actions.readSubmission(id);
 		if (submission === null) return "unavailable";
 		if (!submission || submission.env !== env || submission.user !== owner) return;
-		const candidate = findMatchingCandidate(submission, activeCandidates, historyCandidates);
+		const candidate = findMatchingCandidate(
+			submission,
+			activeCandidates,
+			historyCandidates,
+			creationTasks.current.get(id)?.idsSeenWhileUnreadable,
+		);
 		if (candidate === "ambiguous") {
 			actions.disableIntentMatching(id);
 			return;
@@ -238,33 +243,39 @@ export function TwapReconciliation() {
 		for (const entry of submissions) {
 			if (entry.env !== env || entry.user !== owner || activeSubmissionIds.has(entry.id)) continue;
 			const previous = tasks.get(entry.id);
-			let match = readMatch(entry.id);
+			const match = readMatch(entry.id);
+			if (!match) continue;
+			const submission = match === "unavailable" ? entry : match.submission;
+			const twapId = match === "unavailable" ? undefined : match.candidate.twapId;
+			const { unconfirmedAt } = submission;
+			let idsSeenWhileUnreadable = previous?.idsSeenWhileUnreadable;
 			if (match === "unavailable") {
+				if (entry.twapId === undefined && unconfirmedAt === undefined) {
+					idsSeenWhileUnreadable ??= { active: new Set(), history: new Set() };
+				}
+				const active = observeTwapCandidates(entry, activeCandidates, idsSeenWhileUnreadable?.active);
+				const history = observeTwapCandidates(entry, historyCandidates, idsSeenWhileUnreadable?.history);
 				if (previous) {
+					previous.idsSeenWhileUnreadable = idsSeenWhileUnreadable;
 					eligible.add(entry.id);
 					continue;
 				}
-				if (entry.twapId === undefined) continue;
-				const candidate = findMatchingCandidate(entry, activeCandidates, historyCandidates);
-				if (!candidate || candidate === "ambiguous") continue;
-				match = { submission: entry, candidate };
+				if (!active && !history) continue;
 			}
-			if (!match) continue;
 			eligible.add(entry.id);
-			const { unconfirmedAt } = match.submission;
 			if (
 				previous &&
 				!previous.waitingForStorage &&
-				previous.twapId === match.candidate.twapId &&
+				previous.twapId === twapId &&
 				previous.unconfirmedAt === unconfirmedAt
 			)
 				continue;
 			if (previous) stopCreationTask(previous);
-			const task = { controller: new AbortController(), twapId: match.candidate.twapId, unconfirmedAt };
+			const task: CreationTask = { controller: new AbortController(), twapId, unconfirmedAt, idsSeenWhileUnreadable };
 			tasks.set(entry.id, task);
 			void coordinateTwapReconciliation(
 				task,
-				match.submission,
+				submission,
 				() => readMatch(entry.id),
 				() => {
 					if (tasks.get(entry.id) === task) tasks.delete(entry.id);
@@ -494,22 +505,44 @@ function getLatestTwapHistoryCandidates(history: readonly TwapHistoryEntry[]): T
 	}));
 }
 
+interface ObservedTwapIds {
+	active: Set<number>;
+	history: Set<number>;
+}
+
+function observeTwapCandidates(
+	submission: PendingTwapSubmission,
+	candidates: TwapCandidate[],
+	seen?: Set<number>,
+): boolean {
+	let found = false;
+	for (const candidate of candidates) {
+		if (submission.twapId !== undefined && candidate.twapId !== submission.twapId) continue;
+		if (!matchesTwapIntent(submission.intent, candidate.state)) continue;
+		found = true;
+		seen?.add(candidate.twapId);
+	}
+	return found;
+}
+
 function findMatchingCandidate(
 	submission: PendingTwapSubmission,
 	activeCandidates: TwapCandidate[],
 	historyCandidates: TwapCandidate[],
+	idsSeenWhileUnreadable?: ObservedTwapIds,
 ): TwapCandidate | "ambiguous" | undefined {
 	const knownIds = new Set([...submission.activeBaseline.knownIds, ...submission.historyBaseline.knownIds]);
-	const eligible = new Map<number, TwapCandidate>();
-	function consider(candidate: TwapCandidate, baselineReady: boolean) {
-		const matchesId =
-			submission.twapId === undefined
-				? baselineReady && !knownIds.has(candidate.twapId)
-				: submission.twapId === candidate.twapId;
-		if (matchesId && matchesTwapIntent(submission.intent, candidate.state)) eligible.set(candidate.twapId, candidate);
+	const eligible = new Map<number, TwapCandidate | undefined>();
+	function consider(id: number, baselineReady: boolean, candidate?: TwapCandidate) {
+		const matchesId = submission.twapId === undefined ? baselineReady && !knownIds.has(id) : submission.twapId === id;
+		if (matchesId && (!candidate || matchesTwapIntent(submission.intent, candidate.state))) eligible.set(id, candidate);
 	}
-	for (const candidate of activeCandidates) consider(candidate, submission.activeBaseline.ready);
-	for (const candidate of historyCandidates) consider(candidate, submission.historyBaseline.ready);
+	if (idsSeenWhileUnreadable && submission.twapId === undefined) {
+		for (const id of idsSeenWhileUnreadable.active) consider(id, submission.activeBaseline.ready);
+		for (const id of idsSeenWhileUnreadable.history) consider(id, submission.historyBaseline.ready);
+	}
+	for (const candidate of activeCandidates) consider(candidate.twapId, submission.activeBaseline.ready, candidate);
+	for (const candidate of historyCandidates) consider(candidate.twapId, submission.historyBaseline.ready, candidate);
 	if (eligible.size > 1) return "ambiguous";
 	if (
 		submission.twapId === undefined &&
@@ -526,7 +559,8 @@ interface CreationTask {
 	controller: AbortController;
 	retry?: number;
 	waitingForStorage?: boolean;
-	twapId: number;
+	idsSeenWhileUnreadable?: ObservedTwapIds;
+	twapId?: number;
 	unconfirmedAt?: number;
 }
 
@@ -557,7 +591,8 @@ async function coordinateTwapReconciliation(
 		if (task.unconfirmedAt === undefined && now >= deadline) return;
 		const match = readMatch();
 		if (match === "unavailable") return match;
-		if (match?.candidate.twapId === task.twapId && match.submission.unconfirmedAt === task.unconfirmedAt) return match;
+		if (!match || match.submission.unconfirmedAt !== task.unconfirmedAt) return;
+		if (task.twapId === undefined || match.candidate.twapId === task.twapId) return match;
 	}
 
 	async function settle(lease: OrderAssetLockLease) {
@@ -583,6 +618,7 @@ async function coordinateTwapReconciliation(
 	let remaining = currentMatch();
 	if (remaining && remaining !== "unavailable") {
 		task.waitingForStorage = false;
+		task.twapId = remaining.candidate.twapId;
 		try {
 			if (task.unconfirmedAt === undefined) await runWithOrderAssetLocks(identity, settle, signal);
 			else await runWithAvailableOrderAssetLocks(identity, settle);

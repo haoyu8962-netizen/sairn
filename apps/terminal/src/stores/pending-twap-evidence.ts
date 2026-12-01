@@ -84,7 +84,10 @@ export function readTwapEvidence(
 		return withoutTwapBaselineMatching({ ...submission, twapId: undefined, conflictingTwapIds: [...ids] });
 	}
 	if (raw === null) return submission;
-	if (!evidence) return withoutTwapBaselineMatching(submission);
+	if (!evidence) {
+		if (requireReadable) throw new Error("Invalid pending TWAP evidence");
+		return withoutTwapBaselineMatching(submission);
+	}
 	return {
 		...submission,
 		...(evidence.twapId !== undefined && { twapId: evidence.twapId }),

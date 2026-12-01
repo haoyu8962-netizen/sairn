@@ -88,7 +88,9 @@ describe("pending TWAP store", () => {
 	it("returns the persisted submission exactly once when reconciliation resolves it", () => {
 		const submission = addSubmission(8);
 
-		expect(getPendingTwapActions().resolve(submission.id)).toEqual(submission);
+		expect(getPendingTwapActions().resolve(submission.id)).toBeNull();
+		expect(getPendingTwapActions().recordTwapId(submission.id, 70)).toBe(true);
+		expect(getPendingTwapActions().resolve(submission.id)).toEqual({ ...submission, twapId: 70 });
 		expect(getPendingTwapActions().resolve(submission.id)).toBeNull();
 		expect(hasPendingTwapForAsset("Mainnet", USER, 8)).toBe(false);
 	});
@@ -244,6 +246,42 @@ describe("pending TWAP store", () => {
 		expect(restored.recordTwapId(submission.id, 79)).toBe(true);
 		expect(restored.canUseTwapId(restored.add(createInput()), 79)).toBe(false);
 	});
+
+	it.each(["read error", "invalid JSON", "missing key"])(
+		"requires readable own evidence to settle after a legacy write, %s",
+		(fault) => {
+			const storage = new MemoryStorage();
+			const actions = createPendingTwapStore(storage).getState().actions;
+			const submission = actions.add(createInput());
+			expect(actions.recordTwapId(submission.id, 70)).toBe(true);
+			createLegacyTwapStore(storage)
+				.getState()
+				.actions.markUnconfirmed(submission.id, submission.createdAt + 120_000);
+			const main = `${SUBMISSION_STORAGE_PREFIX}Mainnet:${USER}:${submission.id}`;
+			const previous = storage.getItem(main);
+			expect(JSON.parse(previous ?? "null")).not.toHaveProperty("twapId");
+			const evidence = Array.from({ length: storage.length }, (_, index) => storage.key(index)).find((key) =>
+				key?.includes(":evidence-v1:"),
+			);
+			if (!evidence) throw new Error("Expected independent TWAP evidence");
+			const saved = storage.getItem(evidence);
+			if (!saved) throw new Error("Expected bound TWAP evidence");
+			const reopened = createPendingTwapStore(storage).getState().actions;
+			const get = storage.getItem.bind(storage);
+			const denied = vi.spyOn(storage, "getItem").mockImplementation((name) => {
+				if (fault === "read error" && name === evidence) throw new Error("temporarily unreadable");
+				return get(name);
+			});
+			if (fault === "invalid JSON") storage.setItem(evidence, "{");
+			if (fault === "missing key") storage.removeItem(evidence);
+			expect(reopened.resolve(submission.id)).toBeNull();
+			expect(storage.getItem(main)).toBe(previous);
+			denied.mockRestore();
+			storage.setItem(evidence, saved);
+			expect(reopened.resolve(submission.id)).toMatchObject({ id: submission.id, twapId: 70 });
+			expect(storage.getItem(main)).toBeNull();
+		},
+	);
 
 	it("never treats a repeated ordinary baseline ID as an exchange binding", () => {
 		const storage = new MemoryStorage();
@@ -463,6 +501,7 @@ describe("pending TWAP store", () => {
 				.submissions.map((submission) => submission.id),
 		).toEqual([second.id]);
 
+		expect(tabB.getState().actions.recordTwapId(second.id, 72)).toBe(true);
 		const third = tabA.getState().actions.add(createInput(23));
 		expect(tabB.getState().actions.resolve(second.id)?.id).toBe(second.id);
 		tabB.getState().actions.markUnconfirmed(third.id, 12_000);

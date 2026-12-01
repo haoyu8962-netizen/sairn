@@ -1134,6 +1134,172 @@ describe("TwapReconciliation", () => {
 		});
 	});
 
+	describe("recovers the first finished snapshot after a storage fault", () => {
+		function publishFinished(ids: number[]) {
+			mocks.historyData = {
+				user: USER,
+				isSnapshot: true,
+				history: ids.map((twapId) => ({
+					twapId,
+					state: createTwapState(),
+					time: Date.now(),
+					status: { status: "finished" },
+				})),
+			};
+		}
+
+		function denyRead(key: string) {
+			const getItem = Storage.prototype.getItem;
+			return vi.spyOn(Storage.prototype, "getItem").mockImplementation(function (this: Storage, name) {
+				if (name === key) throw new Error("TWAP storage temporarily unreadable");
+				return getItem.call(this, name);
+			});
+		}
+
+		function storageKey(id: string, evidence: boolean) {
+			const key = Object.keys(localStorage).find((name) => (evidence ? name.includes(`:${id}:`) : name.endsWith(id)));
+			if (!key) throw new Error("Missing TWAP fixture key");
+			return key;
+		}
+
+		function expectFinished() {
+			const item = getOrderQueueItem("first-snapshot");
+			expect(item?.status).toBe("success");
+			expect(item?.message && i18n._(item.message)).toBe("TWAP finished");
+		}
+
+		it.each(["main", "own evidence", "other evidence"])(
+			"rechecks an initiating page without an ID after %s recovers",
+			async (fault) => {
+				const actions = getPendingTwapActions();
+				const previous = addSubmission();
+				expect(actions.recordTwapId(previous.id, 69)).toBe(true);
+				actions.remove(previous.id);
+				await act(async () => root.render(createReconciliation()));
+				const submission = await act(async () => addSubmission({ queueId: "first-snapshot" }));
+				const key = storageKey(fault === "other evidence" ? previous.id : submission.id, fault !== "main");
+				const denied = denyRead(key);
+				const lockRequest = vi.spyOn(navigator.locks, "request");
+				const assetLock = getOrderAssetLockName({ env: "Mainnet", owner: USER }, 7);
+				publishFinished([70]);
+				await act(async () => root.render(createReconciliation()));
+				expect(lockRequest.mock.calls.some(([name]) => name === assetLock)).toBe(false);
+				expect(getOrderQueueItem("first-snapshot")?.status).toBe("confirming");
+				denied.mockRestore();
+				await act(() => vi.advanceTimersByTimeAsync(1_000));
+				expectFinished();
+			},
+		);
+
+		it.each([false, true])(
+			"keeps an initiating request unknown when an unreadable snapshot with two candidates shrinks, disable read fault=%s",
+			async (blockDisable) => {
+				await act(async () => root.render(createReconciliation()));
+				const submission = await act(async () => addSubmission({ queueId: "first-snapshot" }));
+				const denied = denyRead(storageKey(submission.id, false));
+				publishFinished([70, 71]);
+				await act(async () => root.render(createReconciliation()));
+				denied.mockRestore();
+				if (blockDisable) {
+					const actions = getPendingTwapActions();
+					const disable = actions.disableIntentMatching;
+					const main = storageKey(submission.id, false);
+					vi.spyOn(actions, "disableIntentMatching").mockImplementation((id) => {
+						const fault = denyRead(main);
+						try {
+							disable(id);
+						} finally {
+							fault.mockRestore();
+						}
+					});
+				}
+				publishFinished([71]);
+				await act(async () => root.render(createReconciliation()));
+				publishFinished([71]);
+				await act(async () => root.render(createReconciliation()));
+				await act(() => vi.advanceTimersByTimeAsync(TWAP_RECONCILIATION_CONFIRMATION_WINDOW_MS));
+				expect(getOrderQueueItem("first-snapshot")?.status).toBe("unconfirmed");
+				expect(getPendingTwapActions().readSubmission(submission.id)?.twapId).toBeUndefined();
+			},
+		);
+
+		it("uses an observation during the fault only while a fresh matching candidate is still present", async () => {
+			await act(async () => root.render(createReconciliation()));
+			const submission = await act(async () => addSubmission({ queueId: "first-snapshot" }));
+			const denied = denyRead(storageKey(submission.id, false));
+			publishFinished([70]);
+			await act(async () => root.render(createReconciliation()));
+			publishFinished([]);
+			await act(async () => root.render(createReconciliation()));
+			denied.mockRestore();
+			await act(() => vi.advanceTimersByTimeAsync(1_000));
+			expect(getOrderQueueItem("first-snapshot")?.status).toBe("confirming");
+			expect(getPendingTwapActions().readSubmission(submission.id)?.twapId).toBeUndefined();
+		});
+
+		it("preserves an SDK receipt through quota retries, timeout and a first read fault", async () => {
+			const tab = createPendingTwapStore(localStorage);
+			readFromTwapTab(() => tab);
+			const actions = tab.getState().actions;
+			const submission = addSubmission({ queueId: "first-snapshot" }, actions.add);
+			const key = storageKey(submission.id, false);
+			const quota = vi.spyOn(Storage.prototype, "setItem").mockImplementation(() => {
+				throw new DOMException("full", "QuotaExceededError");
+			});
+			expect(actions.recordTwapId(submission.id, 70, "sdk")).toBe(false);
+			const seen: Array<number | undefined> = [];
+			const unsubscribe = tab.subscribe((state) => {
+				const pending = state.submissions.find((entry) => entry.id === submission.id);
+				if (pending) seen.push(pending.twapId);
+			});
+			actions.prune(Date.now());
+			vi.setSystemTime(submission.createdAt + TWAP_RECONCILIATION_CONFIRMATION_WINDOW_MS);
+			actions.markUnconfirmed(submission.id, Date.now());
+			const denied = denyRead(key);
+			publishFinished([70]);
+			await act(async () => root.render(createReconciliation()));
+			expect(getOrderQueueItem("first-snapshot")?.status).toBe("unconfirmed");
+			denied.mockRestore();
+			await act(() => vi.advanceTimersByTimeAsync(2_000));
+			unsubscribe();
+			expect.soft(seen).not.toContain(undefined);
+			expect.soft(tab.getState().submissions[0]?.twapId).toBe(70);
+			expect(getOrderQueueItem("first-snapshot")?.status).toBe("unconfirmed");
+			quota.mockRestore();
+			await act(() => vi.advanceTimersByTimeAsync(1_000));
+			expectFinished();
+		});
+
+		it.each([true, false])("checks the recovered evidence on a cold tab, bound=%s", async (bound) => {
+			const actions = getPendingTwapActions();
+			const submission = addSubmission({ queueId: "first-snapshot" });
+			if (bound) {
+				expect(actions.recordTwapId(submission.id, 70)).toBe(true);
+				vi.setSystemTime(submission.createdAt + TWAP_RECONCILIATION_CONFIRMATION_WINDOW_MS);
+				createLegacyTwapStore(localStorage).getState().actions.markUnconfirmed(submission.id, Date.now());
+			}
+			const denied = denyRead(storageKey(submission.id, true));
+			const cold = createPendingTwapStore(localStorage);
+			expect(cold.getState().submissions[0]?.twapId).toBeUndefined();
+			readFromTwapTab(() => cold);
+			publishFinished(bound ? [71, 70] : [70]);
+			await act(async () => root.render(createReconciliation()));
+			expect(getOrderQueueItem("first-snapshot")?.status).toBe(bound ? "unconfirmed" : "confirming");
+			denied.mockRestore();
+			await act(() => vi.advanceTimersByTimeAsync(1_000));
+			if (bound) {
+				expectFinished();
+				const evidence = JSON.parse(localStorage.getItem(storageKey(submission.id, true)) ?? "null");
+				expect(evidence.twapId).toBe(70);
+			} else {
+				expect(getOrderQueueItem("first-snapshot")?.status).toBe("confirming");
+				await act(() => vi.advanceTimersByTimeAsync(TWAP_RECONCILIATION_CONFIRMATION_WINDOW_MS - 1_000));
+				expect(getOrderQueueItem("first-snapshot")?.status).toBe("unconfirmed");
+				expect(cold.getState().submissions[0]?.id).toBe(submission.id);
+			}
+		});
+	});
+
 	it("stops retrying a busy asset when the unconfirmed submission reaches its retention deadline", async () => {
 		const submission = addSubmission();
 		expect(getPendingTwapActions().recordTwapId(submission.id, 70)).toBe(true);
