@@ -176,6 +176,11 @@ changes, not evidence that a build has been deployed or accepted on real devices
 
 ### Fixed
 
+- The desktop order form shows the selected advanced order type and the margin, leverage and account cards in
+  full in every interface language at 1440 and 1100px. The three order-type tabs and the three cards stay equal
+  unless one label needs more room, the take-profit types use the same short names as the phone (`TP Market`,
+  `TP Limit`; French, Vietnamese and Arabic now shorten them too), and the full name stays in the menu and the tab's
+  title. The active tab's underline no longer slides between tabs.
 - The phone order form shows the whole order-type name in every interface language at 320, 375 and 390px
   wide; it used to cut off `Stop Market` and both take-profit types even in English. The name now takes the
   room left by the margin and leverage buttons and wraps onto a second line when needed; the two take-profit

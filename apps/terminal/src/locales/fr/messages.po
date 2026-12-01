@@ -10277,12 +10277,12 @@ msgstr "Volume total"
 #: src/config/trade.ts
 msgctxt "Compact order type"
 msgid "TP Limit"
-msgstr "Take Profit Limit"
+msgstr "TP Limit"
 
 #: src/config/trade.ts
 msgctxt "Compact order type"
 msgid "TP Market"
-msgstr "Take Profit Market"
+msgstr "TP Market"
 
 #: src/components/trade/tradebox/trade-form-tp-sl.tsx
 #: src/lib/errors/definitions/tpsl.ts

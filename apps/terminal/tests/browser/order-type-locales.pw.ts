@@ -76,55 +76,12 @@ for (const width of [320, 375, 390]) {
  * Desktop order-entry header (margin, leverage and account cards and the Market / Limit / advanced tabs) and the
  * advanced order-type menu, read with the layout-integrity probe in every language at 1440 and 1100px with each
  * advanced type selected. English is read first and every other language is compared with it element by element.
- * The advanced tab is one of three equal tabs, so a selected advanced type longer than the tab is cut off in English
- * as well; its full name stays in the menu, the tab's accessible name and its title. These are registered below until
- * a design decision on the tab strip (docs/layout-integrity.md, pending list).
+ * Both are empty since 2026-12-01: the cards and the tabs are equal columns that never go below their content
+ * (`repeat(3, minmax(min-content, 1fr))`), and the advanced tab names the two take-profit types by their
+ * `Compact order type` short forms (docs/order-entry-surface-parity.md, docs/layout-integrity.md).
  */
-const DESKTOP_EN_PENDING: Record<1440 | 1100, readonly string[]> = {
-	1440: [
-		"advanced-0 truncated «Stop Market» ×1",
-		"advanced-2 truncated «Take Profit Market» ×1",
-		"advanced-3 truncated «Take Profit Limit» ×1",
-	],
-	1100: ["advanced-2 truncated «Take Profit Market» ×1", "advanced-3 truncated «Take Profit Limit» ×1"],
-};
-/**
- * Language-only cuts (first read 2026-12-01). The advanced tab entries are the same tab-strip limitation on another
- * element order; `Apalancamiento` (leverage card label) and `Thủ công` (manual account mode value) are the 1440px
- * cards above the tabs, cut at 1440px only. All of them wait for the same design decision as the tab strip.
- */
-const DESKTOP_LOCALE_ONLY_PENDING: Partial<
-	Record<(typeof HEADER_LOCALES)[number], Partial<Record<1440 | 1100, readonly string[]>>>
-> = {
-	ar: { 1100: ["advanced-0 truncated «وقف بسعر السوق» ×1"] },
-	es: {
-		1440: [
-			"advanced-0 truncated «Apalancamiento» ×1",
-			"advanced-1 truncated «Apalancamiento» ×1",
-			"advanced-1 truncated «Stop límite» ×1",
-			"advanced-2 truncated «Apalancamiento» ×1",
-			"advanced-3 truncated «Apalancamiento» ×1",
-			"advanced-4 truncated «Apalancamiento» ×1",
-			"advanced-5 truncated «Apalancamiento» ×1",
-		],
-		1100: ["advanced-0 truncated «Stop a mercado» ×1"],
-	},
-	pt: { 1440: ["advanced-1 truncated «Stop limite» ×1"] },
-	ru: { 1440: ["advanced-1 truncated «Стоп-лимит» ×1"], 1100: ["advanced-0 truncated «Стоп-маркет» ×1"] },
-	vi: {
-		1440: [
-			"advanced-0 truncated «Thủ công» ×1",
-			"advanced-1 truncated «Thủ công» ×1",
-			"advanced-2 truncated «Thủ công» ×1",
-			"advanced-3 truncated «Thủ công» ×1",
-			"advanced-4 truncated «Thủ công» ×1",
-			"advanced-5 truncated «Thủ công» ×1",
-		],
-	},
-};
-
 for (const width of [1440, 1100] as const) {
-	test(`registers the desktop order-entry header and order-type menu in all languages at ${width}px`, async ({ page }) => {
+	test(`shows the desktop order-entry header and order-type menu in full in all languages at ${width}px`, async ({ page }) => {
 		test.setTimeout(900_000);
 		await page.setViewportSize({ width, height: 900 });
 		type Finding = Awaited<ReturnType<typeof findLayoutIntegrityIssues>>[number] & { surface: string };
@@ -141,6 +98,7 @@ for (const width of [1440, 1100] as const) {
 			await trigger.evaluate((element: HTMLElement) => element.click());
 			await expect(items.first()).toBeVisible();
 			const count = await items.count();
+			const names = (await items.allInnerTexts()).map((name) => name.trim());
 			await page.locator('[role="menu"]:visible').evaluate((element) => element.setAttribute("data-locale-scan", ""));
 			for (const finding of await findLayoutIntegrityIssues(page, { root: "[data-locale-scan]" })) {
 				findings.push({ ...finding, surface: "menu" });
@@ -153,6 +111,7 @@ for (const width of [1440, 1100] as const) {
 				await expect(items).toHaveCount(count);
 				await items.nth(index).evaluate((element: HTMLElement) => element.click());
 				await expect(items).toHaveCount(0);
+				await expect(trigger).toHaveAttribute("title", names[index]);
 				for (const finding of await findLayoutIntegrityIssues(page, { root: '[data-slot="trade-panel-header"]' })) {
 					findings.push({ ...finding, surface: `advanced-${index}` });
 				}
@@ -176,13 +135,6 @@ for (const width of [1440, 1100] as const) {
 			);
 			if (own.length > 0) localeOnly[locale] = summarize(own);
 		}
-		expect({ en: summarize(english), localeOnly }).toEqual({
-			en: DESKTOP_EN_PENDING[width],
-			localeOnly: Object.fromEntries(
-				Object.entries(DESKTOP_LOCALE_ONLY_PENDING).flatMap(([locale, widths]) =>
-					widths?.[width]?.length ? [[locale, [...widths[width]]]] : [],
-				),
-			),
-		});
+		expect({ en: summarize(english), localeOnly }).toEqual({ en: [], localeOnly: {} });
 	});
 }

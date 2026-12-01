@@ -72,7 +72,6 @@ export function TradeHeader({
 	const modes = useAccountModeLabels();
 	const { getAdvancedOrderLabel, getAdvancedOrderTypeLabel } = useOrderDisplayLabels();
 	const tabsOrderType = getTabsOrderType(orderType);
-	const orderTypeIndex = tabsOrderType === "market" ? 0 : tabsOrderType === "limit" ? 1 : 2;
 	const orderTypeLabel =
 		tabsOrderType === "advanced"
 			? getAdvancedOrderLabel(orderType, t(TRADE_PANEL_LABELS.other))
@@ -86,6 +85,7 @@ export function TradeHeader({
 		tabsOrderType === "advanced"
 			? getAdvancedOrderLabel(orderType, t(TRADE_PANEL_LABELS.advanced))
 			: t(TRADE_PANEL_LABELS.advanced);
+	const advancedOrderTabLabel = compactOrderTypeMessage ? t(compactOrderTypeMessage) : advancedOrderLabel;
 	const advancedOrderTriggerAriaLabel =
 		tabsOrderType === "advanced"
 			? `${t(TRADE_PANEL_LABELS.advancedOrderTypes)}: ${advancedOrderLabel}`
@@ -178,7 +178,6 @@ export function TradeHeader({
 	return (
 		<TradeHeaderView
 			compact={!!compact}
-			orderTypeIndex={orderTypeIndex}
 			controls={
 				<>
 					{isLeveraged && (
@@ -236,12 +235,9 @@ export function TradeHeader({
 						renderTrigger={
 							<OrderTypeTabView
 								active={tabsOrderType === "advanced"}
-								label={advancedOrderLabel}
-								labelCompact={
-									tabsOrderType === "advanced"
-										? getAdvancedOrderLabel(orderType, t(TRADE_PANEL_LABELS.other))
-										: t(TRADE_PANEL_LABELS.other)
-								}
+								label={advancedOrderTabLabel}
+								labelCompact={tabsOrderType === "advanced" ? advancedOrderTabLabel : t(TRADE_PANEL_LABELS.other)}
+								title={tabsOrderType === "advanced" ? advancedOrderLabel : undefined}
 							/>
 						}
 						items={advancedOrderTypeItems}
