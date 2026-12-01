@@ -176,7 +176,7 @@ changes, not evidence that a build has been deployed or accepted on real devices
 
 ### Fixed
 
-- A trading connection, Enable, API wallet authorization or Link mobile device confirmed while offline
+- A trading connection, Enable, API wallet authorization or removal, or Link mobile device confirmed while offline
   now fails at once with the existing message. If the connection came back within a few seconds, the old
   click could still open the wallet approval; you now confirm again once you are online.
 - Market Close and Reverse on a position whose market has a running TWAP now say that a TWAP is

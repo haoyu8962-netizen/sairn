@@ -290,7 +290,7 @@ export function useApiWalletController({
 			closeAction();
 			return;
 		}
-		if (current.approval && deadline.startedOffline) {
+		if (deadline.startedOffline) {
 			updateAction({ ...current, failure: API_WALLET_PREFLIGHT_UNAVAILABLE });
 			return;
 		}

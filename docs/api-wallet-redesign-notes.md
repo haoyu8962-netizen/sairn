@@ -157,7 +157,7 @@ The handoff source is `designs/Gatu标志加载动画/tokens.json`. The project'
 - The action progress indicator includes the required reconciliation step.
 - Loading and error fixtures retain the complete, disabled authorization form so every non-operable state can be checked for both disabled behavior and styling; the HTML runtime hides that form.
 - Unsupported “never expires”, fixed `5` capacity, 24-character names, absolute transfer/permission claims, and past-expiry deletion are replaced with official behavior.
-- Confirming a new API wallet while offline leaves the candidate in review and shows the existing fresh-data failure. The user can confirm again once online.
+- Confirming an API wallet authorization or removal while offline keeps the request in review and shows the existing fresh-data failure before the `extraAgents` preflight. After reconnecting, the user must confirm again to start that preflight and request a signature.
 - Removal sends the zero address with the exact original `extraAgents` name. Historical names are not normalized or revalidated before removal.
 - Development screenshot fixtures isolate the page from live application chrome so a mock account state cannot contradict a real disconnected header. Production always renders the normal desktop/mobile shell.
 - The protocol offers no compare-and-delete form of `approveAgent`. A fresh exact-tuple preflight closes the review-to-sign stale window as far as the API allows, but another client can still replace a same-name Agent after preflight and before the signed request is processed.
