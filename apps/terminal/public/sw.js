@@ -192,7 +192,7 @@ function afterShellPut(put, cache, cacheKey, spare, firstTakeover) {
 	return put.then(
 		() => {
 			shellWrites += 1;
-			return queueAssetSync(firstTakeover);
+			return queueAssetSync(firstTakeover, shellWrites === 1 ? spare : undefined);
 		},
 		async (error) => {
 			if (error?.name !== "QuotaExceededError") return;
@@ -203,13 +203,14 @@ function afterShellPut(put, cache, cacheKey, spare, firstTakeover) {
 				.catch(() => false);
 			if (!emptied) quotaCleanups -= 1;
 			if (shellWrites !== writes) return emptied ? queueAssetSync() : undefined;
+			const firstShell = !emptied && writes === 0 ? spare.clone() : undefined;
 			try {
 				await cache.put(cacheKey, spare);
 				shellWrites += 1;
 			} catch {
 				if (!emptied) return;
 			}
-			return queueAssetSync(emptied ? false : firstTakeover);
+			return queueAssetSync(emptied ? false : firstTakeover, firstShell);
 		},
 	);
 }
@@ -218,8 +219,8 @@ function assetManifestKey() {
 	return new URL(ASSET_MANIFEST, self.location.origin).href;
 }
 
-function queueAssetSync(firstTakeover = false) {
-	const run = assetSyncQueue.then(() => syncAssets(firstTakeover)).catch(() => undefined);
+function queueAssetSync(firstTakeover = false, firstShell) {
+	const run = assetSyncQueue.then(() => syncAssets(firstTakeover, firstShell)).catch(() => undefined);
 	assetSyncQueue = run;
 	return run;
 }
@@ -227,11 +228,11 @@ function queueAssetSync(firstTakeover = false) {
 // One sync at a time; every failure is ignored. The time limit aborts only the requests the sync makes: the sync then
 // waits for its Cache API operations to finish on their own, so a late delete can never land after the next sync. A
 // Cache API operation that never returns therefore holds back every later sync of this worker (never a shell write).
-async function syncAssets(firstTakeover) {
+async function syncAssets(firstTakeover, firstShell) {
 	const controller = new AbortController();
 	const timer = setTimeout(() => controller.abort(), ASSET_SYNC_TIMEOUT_MS);
 	try {
-		await reconcileAssets(controller.signal, firstTakeover);
+		await reconcileAssets(controller.signal, firstTakeover, firstShell);
 	} finally {
 		clearTimeout(timer);
 		controller.abort();
@@ -243,7 +244,7 @@ async function syncAssets(firstTakeover) {
 // asset cache was last reconciled with. On first takeover it is just the first list seen, whose assets the page's own
 // loads store (the other layout's list and the locale catalogs of other languages are not guaranteed to be cached). It
 // moves only after every listed asset is in the cache, so an interrupted sync is simply done again by the next one.
-async function reconcileAssets(signal, firstTakeover) {
+async function reconcileAssets(signal, firstTakeover, firstShell) {
 	const shellCache = await openCache(SHELL_CACHE);
 	if (!shellCache || signal.aborted) return;
 	const cache = await openCache(ASSET_CACHE);
@@ -253,9 +254,15 @@ async function reconcileAssets(signal, firstTakeover) {
 	if (!state.recorded) {
 		const cold = await firstTakeover;
 		if (signal.aborted) return;
-		if (cold && shellWrites === 1 && quotaCleanups === 0) {
-			await writeAssetManifest(cache, state.wanted);
-			return;
+		if (cold && firstShell && quotaCleanups === 0) {
+			// Both tabs can receive the first shell while the second navigation refreshes the cached shell.
+			const servedAssetsMatch = shellWrites === 1 ||
+				sameAssets(await firstShell.text().then(shellAssetUrls, () => undefined), state.wanted);
+			if (signal.aborted) return;
+			if (servedAssetsMatch && quotaCleanups === 0) {
+				await writeAssetManifest(cache, state.wanted);
+				return;
+			}
 		}
 		await writeAssetManifest(cache, []).catch(() => undefined);
 		if (signal.aborted) return;

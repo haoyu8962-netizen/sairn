@@ -1033,6 +1033,72 @@ describe("service worker asset sync", () => {
 		},
 	);
 
+	it.each(["B", "C"])("reconciles overlapping first visits when the second shell is %s", async (release) => {
+		vi.useFakeTimers();
+		const harness = createHarness();
+		const gate = deferred<void>();
+		const open = harness.open.getMockImplementation();
+		if (!open) throw new Error("the harness has no open implementation");
+		harness.open.mockImplementation(async (name) => {
+			if (name === "assets-v11") await gate.promise;
+			return open(name);
+		});
+
+		const entry = `/assets/index-${release}.js`;
+		const firstResponse = deferred<Response>();
+		harness.respond("/trade/BTC", () => firstResponse.promise);
+		const secondResponse = deferred<Response>();
+		harness.respond("/trade/ETH", () => secondResponse.promise);
+		harness.respond(entry, () => asset(release));
+		const first = harness.navigate("/trade/BTC");
+		const coldSecond = release === "B" ? harness.navigate("/trade/ETH") : undefined;
+		await vi.advanceTimersByTimeAsync(50);
+		firstResponse.resolve(shell(["/assets/index-B.js"]));
+		await vi.advanceTimersByTimeAsync(50);
+		const second = coldSecond ?? harness.navigate("/trade/ETH");
+		await vi.advanceTimersByTimeAsync(50);
+		secondResponse.resolve(shell([entry], "<title>second</title>"));
+		await vi.advanceTimersByTimeAsync(50);
+		expect(await (await first.response)?.text()).toContain("/assets/index-B.js");
+		const servedToSecond = await (await second.response)?.text();
+		expect(servedToSecond).toContain("/assets/index-B.js");
+		expect(servedToSecond?.includes("<title>second</title>")).toBe(release === "B");
+		expect(await harness.cachedText("shell-v11", shellKey)).toContain("<title>second</title>");
+		gate.resolve();
+		await finishCacheIO(Promise.all([first.settled(), second.settled()]));
+		expect(await harness.manifest()).toEqual([entry]);
+		if (release === "B") {
+			expect(harness.requestedAssets()).toEqual([]);
+			return;
+		}
+		expect(harness.requests(entry)).toBe(1);
+		harness.fetch.mockRejectedValue(new TypeError("offline"));
+		const offline = harness.navigate("/portfolio");
+		await finishCacheIO(offline.settled());
+		expect(await (await offline.response)?.text()).toContain(entry);
+		expect(await finishCacheIO(harness.load(entry))).toBe("C");
+	});
+
+	it("retries only the uncacheable vendor after manual asset clearing", async () => {
+		vi.useFakeTimers();
+		const harness = createHarness();
+		const entry = "/assets/index-F.js";
+		const vendor = "/assets/vendor-F.js";
+		await finishCacheIO(seedRelease(harness, [entry, vendor]));
+		await harness.deleteCache("assets-v11");
+		harness.respond("/trade/BTC", () => shell([entry, vendor]));
+		harness.respond(entry, () => asset("F"));
+		harness.respond(vendor, () => asset("vendor", "text/javascript", "no-cache"));
+		for (const attempts of [1, 2]) {
+			await finishCacheIO(harness.navigate("/trade/BTC").settled());
+			expect(await harness.manifest()).toEqual([]);
+			expect(await harness.cachedText("assets-v11", entry)).toBe("F");
+			expect(await harness.cachedText("assets-v11", vendor)).toBeUndefined();
+			expect(harness.requests(entry)).toBe(1);
+			expect(harness.requests(vendor)).toBe(attempts);
+		}
+	});
+
 	it("does not list, delete or fetch anything when the recorded assets match the shell", async () => {
 		const harness = createHarness();
 		await seedRelease(harness, ["/assets/index-A.js"]);
