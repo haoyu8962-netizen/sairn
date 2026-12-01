@@ -329,11 +329,13 @@ attempt, so a balance change cannot replace the persistent unknown-status warnin
 with the "previous authorization is still active" failure of an attempt that could
 never sign. The host checks again one second after that authorization's
 `validBefore`, so the same balance is deposited once it has expired, without waiting
-for a balance change or a reload. From then on the host's attempt asks Arbitrum
-whether the authorization can still execute and, while it can or while the
-answer is unavailable, asks again every
+for a balance change or a reload. Once the device clock has passed `validBefore`
+the host asks Arbitrum whether the authorization can still execute and, while it
+can or while the answer is unavailable, asks again every
 `CCTP_AUTHORIZATION_CHAIN_RECHECK_SECONDS` (30 seconds) instead of every second;
-an attempt that finds no stored intent sends no request. This also holds for the host's own attempt that
+a latched failed attempt, and its unknown status, are released only after that
+answer. A re-render never postpones a scheduled check or cancels one in flight,
+and an attempt that finds no stored intent sends no request. This also holds for the host's own attempt that
 failed without a hash on the current page: until 2026-11-19 only an attempt that
 found an earlier authorization scheduled the check, and a page whose own attempt
 had failed stayed latched after expiry. When the check runs, the intent is read
@@ -579,15 +581,25 @@ whose amount is not bound to the full balance, both deposits could then succeed.
 Now the deposit gate and the automatic host keep the intent until the latest
 block answers: before the device clock reaches `validBefore` they block without a
 request, and after it they read the latest block and `authorizationState(owner,
-authNonce)` at that block. A used authorization is released too, since it can
+authNonce)` at that block's number (the two reads are not bound by block hash, so a
+reorganisation between them is not detected; Arbitrum's sequencer makes one
+unlikely). A used authorization is released too, since it can
 never execute again; which transaction used it is not looked up, as before.
-A failed, timed-out or malformed answer keeps the block, so an RPC that stays
-unavailable keeps it until Arbitrum answers.
+A failed, timed-out or malformed answer keeps the block (an answer carrying a
+JSON-RPC `error`, or an `authorizationState` result other than one 32-byte word
+equal to 0 or 1, counts as malformed), so an RPC that stays unavailable keeps it
+until Arbitrum answers. Only the deposit gate removes the intent, inside the
+owner's funds-action lock where new intents are written, so it cannot delete an
+intent that another tab saved after the inspection read the old one; the
+automatic host only inspects it (`inspectCctpSponsoredAuthorizationIntent`) and,
+once Arbitrum shows it finished, starts an attempt whose gate removes it.
 
 A revert or a mismatched receipt keeps the intent until it expires, as for the
 sponsored path: the authorization is public in the reverted calldata and stays
-valid until then. The longest block is therefore the one-hour authorization
-window (`CCTP_AUTHORIZATION_WINDOW_SECONDS`), never a permanent one, and the
+valid until then. On a reachable RPC the longest block is therefore the
+one-hour authorization window (`CCTP_AUTHORIZATION_WINDOW_SECONDS`) plus Arbitrum's
+lag behind the device clock; while no RPC answer can be verified the block stays,
+however long that takes. The
 persistent `Deposit status unknown` warning of the original page still tells the
 user to check wallet activity.
 

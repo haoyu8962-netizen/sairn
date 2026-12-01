@@ -74,7 +74,7 @@ vi.mock("@/lib/trade/cctp-deposit-tracking", () => ({
 	CCTP_AUTHORIZATION_CHAIN_RECHECK_SECONDS: 30,
 	isCctpAuthorizationIntentLocallyActive: () => false,
 	readCctpSponsoredAuthorizationIntent: () => null,
-	settleCctpSponsoredAuthorizationIntent: async () => ({ status: "none" }),
+	inspectCctpSponsoredAuthorizationIntent: async () => ({ status: "none" }),
 }));
 vi.mock("@/lib/hyperliquid/use-deposit", () => ({
 	useDeposit: () => ({

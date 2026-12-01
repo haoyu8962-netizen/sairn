@@ -193,6 +193,7 @@ const CCTP_DEPOSIT_TRACKING_PROBE_PREFIX = "sairn:cctp-deposit-tracking-probe:v1
 const CCTP_SOURCE_RECEIPT_TIMEOUT_MS = 10_000;
 const MAX_FUTURE_CLOCK_SKEW_MS = 5 * 60 * 1000;
 const BYTES_32_PATTERN = /^0x[0-9a-fA-F]{64}$/;
+const ABI_BOOL_WORD_PATTERN = /^0x0{63}[01]$/;
 const POSITIVE_DECIMAL_PATTERN = /^(?:0|[1-9][0-9]*)(?:\.[0-9]+)?$/;
 const CIRCLE_CCTP_API_ORIGINS = {
 	Mainnet: "https://iris-api.circle.com",
@@ -500,6 +501,13 @@ function readRpcBlock(response: unknown, id: number, expectedNumber?: bigint): {
 		throw new ArbitrumCctpSourceReceiptError("Arbitrum block response does not match the requested block.");
 	}
 	return { number, timestamp: readRpcQuantity(block.timestamp, "block timestamp") };
+}
+
+function rejectJsonRpcError(value: unknown): unknown {
+	if (isRecord(value) && "error" in value) {
+		throw new ArbitrumCctpSourceReceiptError("Arbitrum JSON-RPC request returned an error.");
+	}
+	return value;
 }
 
 function readJsonRpcResult(value: unknown, id: number): unknown {
@@ -892,6 +900,10 @@ export type CctpAuthorizationIntentSettlement =
 	| { status: "none" }
 	| { status: "unresolved"; intent: CctpSponsoredAuthorizationIntent };
 
+export type CctpAuthorizationIntentInspection =
+	| CctpAuthorizationIntentSettlement
+	| { status: "can-no-longer-execute"; intent: CctpSponsoredAuthorizationIntent };
+
 export interface SettleCctpSponsoredAuthorizationIntentOptions extends CctpDepositTrackingStorageOptions {
 	signal?: AbortSignal;
 	fetchImpl?: typeof fetch;
@@ -900,17 +912,17 @@ export interface SettleCctpSponsoredAuthorizationIntentOptions extends CctpDepos
 
 /**
  * An unresolved authorization may still execute on Arbitrum until a block's timestamp reaches its `validBefore`.
- * The device clock cannot prove that: it can run ahead of the chain. The intent is therefore released only on
+ * The device clock cannot prove that: it can run ahead of the chain. The intent therefore counts as finished only on
  * Arbitrum's evidence, read from the latest block: the authorization is used (it can never execute again), or it is
- * unused and the latest block is at or past `validBefore` (USDC rejects it from then on, and block timestamps never
- * decrease). Before the local clock reaches `validBefore` no request is made, and a failed or ambiguous request keeps
- * the intent, so another authorization is never signed while the earlier one can still execute.
+ * unused and that block's timestamp is at or past `validBefore` (USDC rejects it from then on, and block timestamps
+ * never decrease). Before the local clock reaches `validBefore` no request is made, and a failed or ambiguous answer
+ * keeps the intent unresolved. Inspecting writes nothing.
  */
-export async function settleCctpSponsoredAuthorizationIntent(
+export async function inspectCctpSponsoredAuthorizationIntent(
 	env: CctpDepositEnvironment,
 	owner: string,
 	options: SettleCctpSponsoredAuthorizationIntentOptions = {},
-): Promise<CctpAuthorizationIntentSettlement> {
+): Promise<CctpAuthorizationIntentInspection> {
 	const { signal, fetchImpl, timeoutMs, ...storageOptions } = options;
 	const intent = readCctpSponsoredAuthorizationIntent(env, owner, storageOptions);
 	if (intent === null) return { status: "none" };
@@ -934,8 +946,27 @@ export async function settleCctpSponsoredAuthorizationIntent(
 	if (!chainState.used && chainState.latestBlockTimestamp < BigInt(intent.validBefore)) {
 		return { status: "unresolved", intent };
 	}
+	return { status: "can-no-longer-execute", intent };
+}
+
+/**
+ * Inspects the stored authorization and removes it once Arbitrum shows it can no longer execute. Only the deposit
+ * gate calls this, inside the owner's funds-action lock, which is also where a new intent is written, so the removal
+ * cannot delete an intent saved after the inspection read it.
+ */
+export async function settleCctpSponsoredAuthorizationIntent(
+	env: CctpDepositEnvironment,
+	owner: string,
+	options: SettleCctpSponsoredAuthorizationIntentOptions = {},
+): Promise<CctpAuthorizationIntentSettlement> {
+	const inspection = await inspectCctpSponsoredAuthorizationIntent(env, owner, options);
+	if (inspection.status !== "can-no-longer-execute") return inspection;
+	const { intent } = inspection;
 	try {
-		removeCctpSponsoredAuthorizationIntent(env, intent.owner, intent.authNonce, storageOptions);
+		removeCctpSponsoredAuthorizationIntent(env, intent.owner, intent.authNonce, {
+			storage: options.storage,
+			nowMs: options.nowMs,
+		});
 	} catch {
 		return { status: "unresolved", intent };
 	}
@@ -973,32 +1004,30 @@ async function fetchCctpAuthorizationChainState({
 				request: { jsonrpc: "2.0", id, method, params },
 				signal: controller.signal,
 			});
-		const latestBlock = readRpcBlock(await request(1, "eth_getBlockByNumber", ["latest", false]), 1);
+		const latestBlock = readRpcBlock(
+			rejectJsonRpcError(await request(1, "eth_getBlockByNumber", ["latest", false])),
+			1,
+		);
 		const authorizationStateResult = readJsonRpcResult(
-			await request(2, "eth_call", [
-				{
-					to: config.usdc,
-					data: encodeFunctionData({
-						abi: USDC_EIP3009_AUTHORIZATION_ABI,
-						functionName: "authorizationState",
-						args: [owner, authNonce],
-					}),
-				},
-				numberToHex(latestBlock.number),
-			]),
+			rejectJsonRpcError(
+				await request(2, "eth_call", [
+					{
+						to: config.usdc,
+						data: encodeFunctionData({
+							abi: USDC_EIP3009_AUTHORIZATION_ABI,
+							functionName: "authorizationState",
+							args: [owner, authNonce],
+						}),
+					},
+					numberToHex(latestBlock.number),
+				]),
+			),
 			2,
 		);
-		let used: boolean;
-		try {
-			used = decodeFunctionResult({
-				abi: USDC_EIP3009_AUTHORIZATION_ABI,
-				functionName: "authorizationState",
-				data: authorizationStateResult as `0x${string}`,
-			});
-		} catch (cause) {
-			throw new ArbitrumCctpSourceReceiptError("Arbitrum USDC authorization state response is malformed.", { cause });
+		if (typeof authorizationStateResult !== "string" || !ABI_BOOL_WORD_PATTERN.test(authorizationStateResult)) {
+			throw new ArbitrumCctpSourceReceiptError("Arbitrum USDC authorization state response is malformed.");
 		}
-		return { used, latestBlockTimestamp: latestBlock.timestamp };
+		return { used: authorizationStateResult.endsWith("1"), latestBlockTimestamp: latestBlock.timestamp };
 	} finally {
 		clearTimeout(timeout);
 		signal?.removeEventListener("abort", handleAbort);
