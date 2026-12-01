@@ -228,30 +228,34 @@ await exchangeClient.withdraw3({
 
 ## Complete Method → Signing Type Reference
 
+Checked on 2026-12-01 against `@nktkas/hyperliquid` 0.33.3 (`executeL1Action` or `executeUserSignedAction` in each `api/exchange/_methods` file) and `USER_SIGNED_METHODS` in `packages/hl-react/src/registries/exchange.ts`; the registry routes the user-signed rows to the owner client. Earlier versions of this table listed `cDeposit`, `cWithdraw`, `linkStakingUser` and `convertToMultiSigUser` as L1 actions.
+
 ### L1 Actions (Chain ID: 1337)
 
 | Category | Methods |
 |----------|---------|
 | **Orders** | `order`, `cancel`, `cancelByCloid`, `modify`, `batchModify` |
 | **TWAP** | `twapOrder`, `twapCancel` |
-| **Position** | `updateLeverage`, `updateIsolatedMargin` |
+| **Position** | `updateLeverage`, `updateIsolatedMargin`, `topUpIsolatedOnlyMargin` |
 | **Schedule** | `scheduleCancel` |
 | **Sub-accounts** | `createSubAccount`, `subAccountTransfer`, `subAccountSpotTransfer`, `subAccountModify` |
 | **Vaults** | `createVault`, `vaultTransfer`, `vaultModify`, `vaultDistribute` |
-| **Account** | `setDisplayName`, `setReferrer`, `registerReferrer`, `claimRewards` |
-| **Staking (L1)** | `cDeposit`, `cWithdraw`, `linkStakingUser`, `cSignerAction`, `cValidatorAction` |
-| **Advanced** | `evmUserModify`, `perpDeploy`, `spotDeploy`, `reserveRequestWeight`, `agentEnableDexAbstraction`, `convertToMultiSigUser`, `noop` |
+| **Account** | `setDisplayName`, `setReferrer`, `registerReferrer`, `claimRewards`, `agentSetAbstraction`, `agentSendAsset` |
+| **Borrow / lend** | `borrowLend` |
+| **Validators (L1)** | `cSignerAction`, `cValidatorAction` |
+| **Advanced** | `evmUserModify`, `perpDeploy`, `spotDeploy`, `reserveRequestWeight`, `agentEnableDexAbstraction`, `noop` |
 
 ### User-Signed Actions (Chain ID: the signer's chain)
 
 | Category | Methods |
 |----------|---------|
 | **Withdrawals** | `withdraw3` |
-| **External Transfers** | `usdSend`, `spotSend` |
+| **External Transfers** | `usdSend`, `spotSend`, `sendToEvmWithData` |
 | **Internal Transfers** | `usdClassTransfer`, `sendAsset` |
 | **Approvals** | `approveAgent`, `approveBuilderFee` |
-| **Staking** | `tokenDelegate` |
-| **Advanced** | `userDexAbstraction` |
+| **Staking** | `cDeposit`, `cWithdraw`, `tokenDelegate`, `linkStakingUser`, `stakingLinkDisableTradingUser` |
+| **Account mode** | `userSetAbstraction`, `userPortfolioMargin` |
+| **Advanced** | `userDexAbstraction`, `convertToMultiSigUser` |
 
 ### Arbitrum EVM Transactions (Chain ID: 42161)
 
