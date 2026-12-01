@@ -91,3 +91,22 @@ Client bundle budget: index-BRVzclkp-CRG6FmIP.js 1414290 raw / 411421 gzip; tota
 ## 后续与替代关系
 
 本记录完成 Batch 1 留给 Batch 2 的 P2-15 范围。待 Claude 逐行审查、复跑并提交。未取得会话标识。
+
+### Gemini 4 Neon 复核第 11 条（基线 3ef7f719）
+
+两个独立夹具复现了按工作区应用包名导入时的漏检。包边界夹具导入 `@sairn/terminal` 和 `@sairn/website/src/page` 的类型或值，用 `@sairn/terminal-tools` 作前缀对照。模块图夹具让终端模块通过 `@sairn/ui` 导入 UI，再由 UI 通过 `@sairn/terminal/src/config/app` 回到终端。旧检查对两者均返回空列表。
+
+共享路径解析现在从 `apps/*/package.json` 读取包名和目录，匹配完整包名或斜线分隔的子路径。边界断言能报告裸包名，模块图只在找到对应源码文件时添加值边。终端和官网当前均未声明裸包名的模块入口。扩大识别范围后的真实源码扫描通过，没有新增例外。
+
+| 检查 | 实测结果 |
+| --- | --- |
+| 原实现加两个回归用例 | 2 失败，4 通过 |
+| 应用修复 | 6 通过 |
+| 临时移除应用包名匹配，再恢复 | 同两项失败、4 通过；恢复后 6 通过 |
+| 上文两组 Vitest 文件合并运行 | 24 个文件，300 项通过 |
+| Biome | 首次报告一处数组断言换行格式，格式化后通过 |
+
+另两项只读实验使用 Git 中对应提交的源码，未修改其他分支负责的文件。
+
+- `5a835af8` 的 `use-token-selector.ts:315`：按仓库 Babel 插件顺序编译，hook 未生成缓存，编译器诊断首先指向 `useReactTable()`（`IncompatibleLibrary`）。在内存中移除 ref 分支仍是同一诊断；仅替换该表格调用则停在第 364 行的 `useVirtualizer()`；将两个调用都替换后才报告第 280、282、285 行的 `Refs`。这证实跳过编译与 ref 诊断，但没有测量运行时搜索次数。
+- `19678e42` 的 `locale-format-contract.test.ts:320`：将给定条件展开夹具传入该版本的 `findDecimalInputViolations`，实际输出 `inputMode union: true valueDeclaration: undefined` 和 `violations: []`。直接写十进制输入和未归一化处理函数的对照得到 `[{ line: 1, tag: "input" }]`。漏报发生在识别输入模式时。该检查器归另一分支，本分支仅记录复现。

@@ -17,6 +17,11 @@ const TERMINAL_SRC = "apps/terminal/src";
 const SOURCE_ROOTS = [TERMINAL_SRC, "packages/hl-react/src", "packages/ui/src"];
 const terminalRequire = createRequire(posix.join(REPO_ROOT, "apps/terminal/package.json"));
 
+const appPackages = globSync("apps/*/package.json", { cwd: REPO_ROOT }).map((path) => {
+	const { name }: { name: string } = JSON.parse(readFileSync(posix.join(REPO_ROOT, path), "utf8"));
+	return { name, directory: posix.dirname(path) };
+});
+
 // Exact equality also rejects obsolete exceptions.
 const KNOWN_CYCLES: ReadonlyArray<{ modules: readonly string[]; reason: string }> = [];
 const KNOWN_PACKAGE_APP_IMPORTS: ReadonlyArray<{ edge: string; reason: string }> = [];
@@ -24,6 +29,10 @@ const KNOWN_PACKAGE_APP_IMPORTS: ReadonlyArray<{ edge: string; reason: string }>
 function localModulePath(fromPath: string, specifier: string): string | null {
 	if (specifier.startsWith("@/")) return posix.join(TERMINAL_SRC, specifier.slice(2));
 	if (specifier.startsWith(".")) return posix.join(posix.dirname(fromPath), specifier);
+	for (const { name, directory } of appPackages) {
+		if (specifier === name) return directory;
+		if (specifier.startsWith(`${name}/`)) return posix.join(directory, specifier.slice(name.length + 1));
+	}
 	return null;
 }
 
@@ -188,6 +197,28 @@ describe("module import cycle contract", () => {
 			`${path} -> apps/terminal/src/config`,
 			`${path} -> apps/site/src/settings`,
 		]);
+	});
+
+	it("reports workspace app package names and subpaths at the package boundary", () => {
+		const path = "packages/ui/src/example.ts";
+		const source = [
+			'import { app } from "@sairn/terminal";',
+			'import type { Page } from "@sairn/website/src/page";',
+			'import "@sairn/terminal-tools";',
+		].join("\n");
+
+		expect(packageAppImports(path, source)).toEqual([`${path} -> apps/terminal`, `${path} -> apps/website/src/page`]);
+	});
+
+	it("detects a cycle through a workspace app package subpath", () => {
+		const app = "apps/terminal/src/config/app.ts";
+		const ui = "packages/ui/src/index.ts";
+		const sources = new Map([
+			[app, 'import "@sairn/ui";'],
+			[ui, 'import "@sairn/terminal/src/config/app";'],
+		]);
+
+		expect(findCycles(buildGraph(sources))).toEqual([[app, ui]]);
 	});
 
 	it("counts runtime edges and ignores type-only ones", () => {
