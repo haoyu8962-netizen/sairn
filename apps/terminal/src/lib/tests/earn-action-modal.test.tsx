@@ -758,6 +758,23 @@ describe("earn action modal", () => {
 			"Hyperliquid requires at least $1 to stay supplied. Withdraw everything with Max, or leave at least $1.",
 		);
 	});
+	it("shows an unknown borrow rejection exactly as the exchange sent it, without truncating it", async () => {
+		const rejection =
+			"Borrow/Lend error: test-only unknown rejection, not an exchange sample: the borrow would exceed a limit that this terminal cannot query; the token, the amount and the limit stay exactly as sent so the user can report them";
+		expect(rejection.length).toBeGreaterThan(200);
+		testState.borrowLend.mockRejectedValue(Object.assign(new Error(rejection), { name: "ApiRequestError" }));
+		const onOpenChange = render("borrow", 0, createData());
+		act(() => container.querySelector<HTMLButtonElement>('[data-testid="max"]')?.click());
+		act(() => getSubmit(container).click());
+		await flush();
+
+		expect(testState.borrowLend).toHaveBeenCalledExactlyOnceWith({ operation: "borrow", token: 0, amount: "5029.4" });
+		expect(toastMocks.error).toHaveBeenCalledOnce();
+		expect(toastText(toastMocks.error.mock.calls[0]?.[0])).toBe(rejection);
+		expect(toastMocks.success).not.toHaveBeenCalled();
+		expect(onOpenChange).toHaveBeenCalledWith(false);
+	});
+
 	it("keeps a limited Max exact even after the full position becomes available", async () => {
 		render("withdraw", 0, createUsdcData({ supplied: "100", reserveBalance: "50" }));
 		act(() => container.querySelector<HTMLButtonElement>('[data-testid="max"]')?.click());
