@@ -1,13 +1,13 @@
+import { useLingui } from "@lingui/react";
 import { useInfo } from "@sairn/hl-react";
 import { getCoreRowModel, getSortedRowModel, type Row, type SortingState, useReactTable } from "@tanstack/react-table";
 import { useVirtualizer, type VirtualItem } from "@tanstack/react-virtual";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useTransition } from "react";
 import { TOKEN_SELECTOR_OVERSCAN, TOKEN_SELECTOR_ROW_HEIGHT_PX } from "@/config/layout";
-import { marketSearchConfig } from "@/config/search";
 import type { ExchangeScope } from "@/domain/market";
 import { CRYPTO_MARKET_SECTORS } from "@/domain/market/crypto-taxonomy";
-import { useMarketsInfo } from "@/lib/hyperliquid";
-import { createSearcher, type SearchConfig } from "@/lib/search";
+import { useMarkets, useMarketsInfo } from "@/lib/hyperliquid";
+import { getMarketSelectorSearcher } from "@/lib/search/market-selector";
 import { useExchangeScope } from "@/providers/exchange-scope";
 import { useFavoriteMarkets, useMarketActions } from "@/stores/use-market-store";
 import {
@@ -51,21 +51,6 @@ const CRYPTO_MARKET_SUBCATEGORIES: MarketSubcategory[] = [
 	{ value: "all", label: "All" },
 	...CRYPTO_MARKET_SECTORS.map((sector) => ({ value: sector, label: CRYPTO_MARKET_SUBCATEGORY_LABELS[sector] })),
 ];
-
-const TOKEN_SELECTOR_SEARCH_CONFIG: SearchConfig<MarketRow> = {
-	...marketSearchConfig,
-	fields: {
-		...marketSearchConfig.fields,
-		annotationDisplayName: {
-			extract: (market) => market.annotation?.displayName,
-			weight: 1.8,
-		},
-		annotationKeywords: {
-			extract: (market) => market.annotation?.keywords,
-			weight: 1,
-		},
-	},
-};
 
 export interface UseTokenSelectorOptions {
 	value: string;
@@ -301,22 +286,20 @@ export function useTokenSelector({
 		scopeFilteredMarkets = filteredByScope;
 	}
 
-	const searcher = useMemo(
-		() => createSearcher(scopeFilteredMarkets, TOKEN_SELECTOR_SEARCH_CONFIG),
-		[scopeFilteredMarkets],
-	);
+	const { all: catalog } = useMarkets();
+	const { i18n } = useLingui();
+	const searcher = getMarketSelectorSearcher(catalog, perpAnnotations, i18n.locale);
+
+	const matches = deferredSearch ? searcher.search(deferredSearch) : null;
 
 	const filteredMarkets = useMemo(() => {
-		if (!deferredSearch) {
+		if (!matches) {
 			return scopeFilteredMarkets;
 		}
 
 		const marketByName = new Map(scopeFilteredMarkets.map((m) => [m.name, m]));
-		return searcher
-			.search(deferredSearch)
-			.map((result) => marketByName.get(result.item.name))
-			.filter((m): m is MarketRow => m != null);
-	}, [deferredSearch, scopeFilteredMarkets, searcher]);
+		return matches.map((result) => marketByName.get(result.item.name)).filter((m): m is MarketRow => m != null);
+	}, [matches, scopeFilteredMarkets]);
 
 	const effectiveSorting = resolveVisibleMarketSorting(sorting, scope, mobile);
 

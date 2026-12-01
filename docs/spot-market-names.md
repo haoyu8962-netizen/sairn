@@ -75,6 +75,8 @@ A token listed after the last sync shows its protocol name until the table is re
 - Not changed, follow-ups: the accessible names `Switch to {coin} market` and the market filters of the trade-history and order-history pages name a spot market by its API coin (`@142`), as before; changing the messages needs new translations.
 - The PnL share card shows positions, which are perps; the website links only to perps (`apps/website/src/data/market-structure.json`); neither carries a spot name.
 
+The token selector indexes the catalog names and perp annotation names and keywords for the active language. A catalog, annotation or language change rebuilds the index. Search hits resolve by protocol market name against the current filtered rows, so an open search follows live quotes and sorting.
+
 ## Addresses
 
 `getTradeRouteMarketFromPath` parses the path, `TradeTerminalPage` resolves it (`getMarketByName`, `getMarketInfo`, then `findCanonicalMarketForRoute`), and `getTradeRouteRedirectPath` decides the replacement. Official evidence is the 2026-10-31 bundle (`index-CT3XnY0E.js` `Pw`/`Fw`, `config-BhZylSmU.js` `iO`, `sO`, `P8`, `b8`) and a read-only headless check of app.hyperliquid.xyz on 2026-11-01.

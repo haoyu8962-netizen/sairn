@@ -12,12 +12,17 @@ import { TokenSelectorContent } from "@/components/trade/chart/token-selector-co
 import { useTokenSelector } from "@/components/trade/chart/use-token-selector";
 import type { ExchangeScope } from "@/domain/market/scope";
 
+import { createSearcher } from "@/lib/search";
+
+vi.mock("@/lib/search", { spy: true });
+
 const testState = vi.hoisted(() => ({
 	annotations: undefined as PerpConciseAnnotationsResponse | undefined,
 	annotationsPending: false,
 	annotationsError: false,
 	refetchAnnotations: vi.fn(),
 	markets: [] as MarketRow[],
+	catalog: undefined as MarketRow[] | undefined,
 	marketsLoading: false,
 	toggleFavoriteMarket: vi.fn(),
 	onValueChange: vi.fn(),
@@ -47,6 +52,7 @@ vi.mock("@tanstack/react-virtual", () => ({
 }));
 
 vi.mock("@/lib/hyperliquid", () => ({
+	useMarkets: () => ({ all: testState.catalog ?? testState.markets }),
 	useMarketsInfo: () => {
 		const builderMarkets = testState.markets.filter((market) => market.kind === "builderPerp");
 		return {
@@ -168,7 +174,11 @@ function SelectorHookProbe() {
 			<button type="button" data-testid="sort-change" onClick={() => selector.handleSort("24h-change")}>
 				Sort by change
 			</button>
+			<button type="button" data-testid="find" onClick={() => selector.setSearch("幣")}>
+				Search
+			</button>
 			<output
+				data-price={selector.rows[0]?.original.markPx}
 				data-loading={String(selector.isLoading)}
 				data-error={String(selector.hasClassificationError)}
 				data-markets={selector.rows.map((row) => row.original.name).join(",")}
@@ -193,6 +203,7 @@ describe("token selector wiring", () => {
 		testState.annotationsPending = false;
 		testState.annotationsError = false;
 		testState.markets = [BTC_MARKET, AAPL_MARKET];
+		testState.catalog = undefined;
 		testState.marketsLoading = false;
 		testState.refetchAnnotations.mockReset();
 		testState.refetchAnnotations.mockResolvedValue({ data: undefined });
@@ -213,7 +224,11 @@ describe("token selector wiring", () => {
 
 	function renderHookProbe(scope: "crypto" | "traditional" | "prelaunch" | null = "crypto") {
 		act(() => {
-			root.render(<SelectorHookProbe />);
+			root.render(
+				<I18nProvider i18n={i18n}>
+					<SelectorHookProbe />
+				</I18nProvider>,
+			);
 		});
 		if (scope) {
 			act(() => {
@@ -225,6 +240,31 @@ describe("token selector wiring", () => {
 		if (!output) throw new Error("Missing token selector probe output");
 		return output;
 	}
+
+	it("reuses the search index across live frames and refreshes it for catalog and language changes", () => {
+		testState.catalog = testState.markets;
+		const output = renderHookProbe(null);
+		for (const markPx of ["101", "102", "103"]) {
+			testState.markets = [{ ...BTC_MARKET, markPx }, AAPL_MARKET];
+			renderHookProbe(null);
+		}
+		expect(createSearcher).toHaveBeenCalledTimes(1);
+		act(() => container.querySelector<HTMLButtonElement>('[data-testid="find"]')?.click());
+		expect(output.dataset.markets).toBe("");
+		testState.markets = [{ ...BTC_MARKET, shortName: "比特幣", markPx: "104" }, AAPL_MARKET];
+		testState.catalog = testState.markets;
+		renderHookProbe(null);
+		expect(createSearcher).toHaveBeenCalledTimes(2);
+		expect(output.dataset.markets).toBe("BTC");
+		expect(output.dataset.price).toBe("104");
+		act(() => i18n.loadAndActivate({ locale: "zh-TW", messages: {} }));
+		expect(createSearcher).toHaveBeenCalledTimes(3);
+		expect(output.dataset.markets).toBe("BTC");
+		testState.markets = [{ ...testState.markets[0], markPx: "105" }, AAPL_MARKET];
+		renderHookProbe(null);
+		expect(output.dataset.price).toBe("105");
+		expect(createSearcher).toHaveBeenCalledTimes(3);
+	});
 
 	it("maps a pending annotation query to loading and suppresses classified rows", () => {
 		testState.annotationsPending = true;
@@ -336,9 +376,9 @@ describe("token selector wiring", () => {
 		expect(output.getAttribute("data-subcategory")).toBe("meme");
 
 		testState.open = false;
-		act(() => root.render(<SelectorHookProbe />));
+		renderHookProbe(null);
 		testState.open = true;
-		act(() => root.render(<SelectorHookProbe />));
+		renderHookProbe(null);
 
 		expect(output.getAttribute("data-scope")).toBe("crypto");
 		expect(output.getAttribute("data-subcategory")).toBe("meme");
@@ -377,7 +417,7 @@ describe("token selector wiring", () => {
 		expect(output.getAttribute("data-subcategory")).toBe("xyz");
 
 		testState.exchangeDex = undefined;
-		act(() => root.render(<SelectorHookProbe />));
+		renderHookProbe(null);
 
 		expect(output.getAttribute("data-scope")).toBe("hip3");
 		expect(output.getAttribute("data-subcategory")).toBe("all");
@@ -400,9 +440,9 @@ describe("token selector wiring", () => {
 		expect(output.getAttribute("data-subcategory")).toBe("USDT");
 
 		testState.open = false;
-		act(() => root.render(<SelectorHookProbe />));
+		renderHookProbe(null);
 		testState.open = true;
-		act(() => root.render(<SelectorHookProbe />));
+		renderHookProbe(null);
 
 		expect(output.getAttribute("data-scope")).toBe("spot");
 		expect(output.getAttribute("data-subcategory")).toBe("USDT");

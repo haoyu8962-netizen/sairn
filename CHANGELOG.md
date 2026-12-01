@@ -90,6 +90,10 @@ changes, not evidence that a build has been deployed or accepted on real devices
 
 ### Changed
 
+- The market selector keeps its search index while it is open instead of rebuilding it on every price
+  frame (about once a second). Results, favourites, categories and searches in every language are
+  unchanged; the index is rebuilt only when the market catalog, the perp annotations or the language
+  changes.
 - The terminal's interface text uses one web font, IBM Plex Sans. The order book, most of the order
   form and the other surfaces that used Inter now match the header, the account tables and the website;
   the chart keeps its system font. Chinese keeps its regional system fonts; Japanese, Korean, Hindi and
