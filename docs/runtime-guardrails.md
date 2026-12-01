@@ -1010,9 +1010,17 @@ transport. Adding account subscriptions must not disturb market subscriptions.
   a ten-second monotonic receipt age (`isLiveExecutionPriceReceiptFresh`).
 - Hyperliquid limits each IP address to 10 WebSocket connections and 30 new
   connections a minute. One terminal tab holds at most five: the shared socket
-  and four pooled order-book transports, so two tabs reach the limit. The pool
-  opens at most 24 order-book connections a minute; the shared socket's
-  reconnects are outside that budget, so nothing caps one tab at 30 a minute. The phone layout does not warm a full-depth
+  and four pooled order-book transports, so two tabs reach the limit. Since
+  2026-12-01 (C-06) one rolling budget of 24 new connections a minute per page,
+  across both networks (`internal/websocket/connection-open-budget.ts`), counts
+  every pooled order-book connection and every open of the shared socket: its
+  first open, the SDK's automatic retries and explicit `reconnect()` calls all
+  wait in the URL factory that `@nktkas/rews` awaits before it constructs a
+  socket. A recovery with room in the budget still starts at once and never
+  waits for the old socket's `close`; without room the shared socket waits for
+  the next free slot (repeated recovery requests meanwhile become one open) and
+  gets it before a new pooled connection, which fails fast as before. The budget
+  bounds this page only, not other tabs on the same IP. The phone layout does not warm a full-depth
   order-book connection at startup (`lib/trade/orderbook-boot.ts`), because its
   trade page reads the compact book. The official terminal tells the user to
   close other tabs when the server refuses a connection with a reason starting
