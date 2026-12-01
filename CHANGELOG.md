@@ -90,6 +90,9 @@ changes, not evidence that a build has been deployed or accepted on real devices
 
 ### Changed
 
+- The Send and Transfer dialogs now have a test that renders the real dialog, submits through the real
+  exchange path and compares the amount, asset, recipient and direction the dialog showed with the
+  request it sent. It found no difference; deposits are not covered yet.
 - The terminal's interface text uses one web font, IBM Plex Sans. The order book, most of the order
   form and the other surfaces that used Inter now match the header, the account tables and the website;
   the chart keeps its system font. Chinese keeps its regional system fonts; Japanese, Korean, Hindi and
