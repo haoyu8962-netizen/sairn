@@ -41,7 +41,7 @@
 | 待决项 | 官方做法（2026-12-01 打包代码 / 文档） | 裁定 |
 |---|---|---|
 | B-05 Send 系统地址 | `config-*.js` 中 Send 的禁用条件：目的地址是系统地址（`0x2222…2222` 或前缀 `0x200000000000000000000000`）时，除非正好是所选现货代币自己的系统地址，否则禁用；永续一律禁用。HyperCore 与 HyperEVM 之间的划转另有「EVM Transfer」弹层，带 HYPE gas 提示、精度截断、合约核实提示和排除名单。文档：向 `0x2222…` 发送 HYPE 以外的资产会丢失。 | Send 拦截全部系统地址（大小写不敏感，表单与执行守卫各判一次）。比官方严：Sairn 没有那套 EVM 划转保护，Send 文案又是「发到另一个账户」。自转账照官方不拦。分支 `claude/b03-b05-send-earn`。 |
-| B-03 借款上限 | `BorrowLendPage-*.js` 的 Max 不读任何上限；info 接口与 SDK 没有上限字段；上限表只出现在文档正文。官方 supply/repay 的 Max 现在是现货 total − hold。 | 不改公式，继续发精确数量；更正 `docs/earn.md` 对官方的描述，补上限偏差和「无拒绝原文样本」，补一条未知拒绝原文逐字显示的测试。同一分支。 |
+| B-03 借款上限 | `BorrowLendPage-*.js` 的 Max 不读任何上限；info 接口与 SDK 没有上限字段；上限表只出现在文档正文。官方 supply/repay 的 Max 现在是现货 total − hold。 | 不改公式，继续发精确数量；更正 `docs/earn.md` 对官方的描述，补上限偏差和「无拒绝原文样本」，补一条未知拒绝原文逐字显示的测试。另按运营方在编排会话中给出的口径（「SDK 拿不到权威上限时禁止硬编码，界面标注为估算值」，记于 `2026-12-01-protocol-audit-b-funds-followup`），借入弹窗把 Max 标为 `Estimated max` 并加一行说明；官方前端不标注，这是有意的偏差。同一分支。 |
 | B-04 Vault 统一账户 | Max 按模式取现货；提交后不对账，只看 `status: ok`。文档：统一账户和组合保证金下 "Individual perp dex user states are not meaningful"。 | 对账次级余额按模式取值（统一/组合保证金取现货，其他取永续；提取不新增硬失败），marker 加可选 `balanceSource`；统一账户存入不再被无关的永续读取失败挡住。分支 `claude/b04-vault-unified-reconciliation`。 |
 | (b) 两条充值通知并存 | 一笔充值一个 toast ID，从 `Deposit pending` 原位变成 `Deposit confirmed`。 | 本分支：弹窗「状态未知」提示改由页面通知器接管，结果原位替换。 |
 | (a) 锁外删除意向 | 官方没有锁，也没有意向记录。 | 编排会话已改为在资金锁内删除，不再单独处理。 |
