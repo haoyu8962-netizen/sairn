@@ -90,6 +90,9 @@ changes, not evidence that a build has been deployed or accepted on real devices
 
 ### Changed
 
+- The Vaults list sorts once when the Vault data or your account changes instead of on every keystroke
+  of the search box; the order is unchanged. The public Vault list request now gives up after 20 seconds
+  and shows the usual Retry instead of loading indefinitely.
 - The terminal's interface text uses one web font, IBM Plex Sans. The order book, most of the order
   form and the other surfaces that used Inter now match the header, the account tables and the website;
   the chart keeps its system font. Chinese keeps its regional system fonts; Japanese, Korean, Hindi and
