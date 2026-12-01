@@ -751,6 +751,80 @@ describe("desktop cancel all orders confirmation", () => {
 		);
 	});
 
+	describe.each([
+		{ field: "order size", confirm: "Confirm order size change", draft: "1.500", order },
+		{ field: "order price", confirm: "Confirm order price change", draft: "150.00", order },
+		{ field: "trigger price", confirm: "Confirm trigger price change", draft: "165.00", order: triggerOrder },
+	])("open inline draft for $field", ({ field, confirm, draft, order: editingOrder }) => {
+		it.each(["loading", "error", "paused", "partial"] as const)(
+			"keeps the draft editable and confirmation quiet when the catalog is %s",
+			(state) => {
+				mocks.orders = [editingOrder];
+				mocks.markPriceLive = true;
+				act(() => root.render(<ReviewedOrders />));
+				const label = `[aria-label="Edit xyz:ORCL ${field}"]`;
+				act(() => container.querySelector<HTMLButtonElement>(`button${label}`)?.click());
+				const input = container.querySelector<HTMLInputElement>(`input${label}`);
+				if (!input) throw new Error("Inline editor did not open");
+				act(() => changeInput(input, draft));
+				if (state === "loading" || state === "error") mocks.marketCatalogStatus = state;
+				else {
+					mocks.catalogState = state === "paused" ? pausedCatalog : partialCatalog;
+					mocks.assetId = undefined;
+				}
+				act(() => root.render(<ReviewedOrders />));
+				const submit = container.querySelector<HTMLButtonElement>(`button[aria-label="${confirm}"]`);
+				expect(input.value).toBe(draft);
+				expect(input.disabled).toBe(false);
+				expect(document.activeElement).toBe(input);
+				act(() => pressKey(input, "Enter"));
+				act(() => submit?.click());
+				expect(container.querySelector('[role="alert"]')?.textContent).toBeUndefined();
+				expect(submit?.disabled).toBe(true);
+				expect(mocks.modifyOrders).not.toHaveBeenCalled();
+
+				mocks.marketCatalogStatus = "ready";
+				mocks.catalogState = { canResolveNotFound: true };
+				mocks.assetId = undefined;
+				act(() => root.render(<ReviewedOrders />));
+				expect(submit?.disabled).toBe(false);
+				act(() => submit?.click());
+				expect(container.querySelector('[role="alert"]')?.textContent).toBe(
+					"Market metadata changed. Refresh and try again.",
+				);
+				expect(mocks.modifyOrders).not.toHaveBeenCalled();
+				mocks.catalogState = partialCatalog;
+				act(() => root.render(<ReviewedOrders />));
+				expect(submit?.disabled).toBe(true);
+				act(() => pressKey(input, "Escape"));
+				expect(container.querySelector(`input${label}`)).toBeNull();
+			},
+		);
+	});
+
+	it("reports a changed binding for an open inline draft and allows outside dismissal while the market is unresolved", () => {
+		act(() => root.render(<ReviewedOrders />));
+		const label = '[aria-label="Edit xyz:ORCL order size"]';
+		act(() => container.querySelector<HTMLButtonElement>(`button${label}`)?.click());
+		const input = container.querySelector<HTMLInputElement>(`input${label}`);
+		if (!input) throw new Error("Inline editor did not open");
+		mocks.assetId = 120_002;
+		mocks.catalogState = partialCatalog;
+		act(() => root.render(<ReviewedOrders />));
+		act(() => {
+			changeInput(input, "1.500");
+			pressKey(input, "Enter");
+		});
+		expect(container.querySelector('[role="alert"]')?.textContent).toBe(
+			"Market metadata changed. Refresh and try again.",
+		);
+		mocks.assetId = undefined;
+		act(() => root.render(<ReviewedOrders />));
+		act(() => document.body.dispatchEvent(new Event("pointerdown", { bubbles: true })));
+		expect(container.querySelector(`input${label}`)).toBeNull();
+		expect(mocks.modifyOrders).not.toHaveBeenCalled();
+	});
+
 	it("preserves raw input, focuses the editor, and cancels with Escape or an outside pointer", () => {
 		act(() => root.render(<ReviewedOrders />));
 
@@ -1469,6 +1543,71 @@ describe("desktop cancel all orders confirmation", () => {
 		act(() => root.render(<ReviewedOrders />));
 
 		expect(() => queuedGuard?.(params)).toThrow("Open orders changed. Reopen the confirmation and try again.");
+	});
+
+	it.each(["awaiting", "unconfirmed"] as const)(
+		"preserves the feedback for a reserved cancellation in phase %s",
+		async (phase) => {
+			mocks.orders = [order, outcomeOrder];
+			act(() => root.render(<ReviewedOrders />));
+			const locked = container.querySelector<HTMLElement>('[aria-label="Select order xyz:ORCL"]');
+			act(() => locked?.click());
+			const selected = container.querySelector<HTMLButtonElement>('button[aria-label="Cancel selected orders"]');
+			act(() => selected?.click());
+			const [params, callbacks] = mocks.cancelOrders.mock.calls[0];
+			await act(async () => {
+				if (phase === "awaiting") {
+					callbacks.onSuccess({ status: "ok", response: { type: "cancel", data: { statuses: [{}] } } });
+				} else {
+					mocks.cancelGuard?.(params);
+					mocks.cancelGuard?.(params);
+					callbacks.onError(new HttpRequestError({ detail: "Connection lost" }));
+				}
+			});
+			expect(getPendingTradingActionSnapshot().orderCancellations[0]).toMatchObject({ oids: [42], phase });
+			const message = "The cancellation response could not be confirmed. Refresh open orders before retrying.";
+			expect(container.textContent).toContain(message);
+			act(() => selected?.click());
+			expect(container.textContent).toContain(message);
+			expect(selected?.textContent).toBe("Cancel selected");
+			expect(selected?.disabled).toBe(true);
+			expect(mocks.cancelOrders).toHaveBeenCalledOnce();
+
+			const all = container.querySelector<HTMLElement>('[aria-label="Select all orders"]');
+			act(() => all?.click());
+			expect(selected?.disabled).toBe(false);
+			act(() => all?.click());
+			expect(locked?.getAttribute("aria-checked")).toBe("true");
+			expect(selected?.disabled).toBe(true);
+			expect(container.textContent).toContain(message);
+			act(() => all?.click());
+			act(() => selected?.click());
+			expect(mocks.cancelOrders).toHaveBeenCalledTimes(2);
+			expect(mocks.cancelOrders.mock.calls[1][0]).toEqual({ cancels: [{ a: 100_000_010, o: 43 }] });
+		},
+	);
+
+	it("skips an unselected row with a reserved cancellation when toggling all", async () => {
+		mocks.orders = [order, outcomeOrder];
+		act(() => root.render(<ReviewedOrders />));
+		const locked = container.querySelector<HTMLElement>('[aria-label="Select order xyz:ORCL"]');
+		act(() => locked?.closest("tr")?.querySelector<HTMLButtonElement>('button[aria-label="Cancel order"]')?.click());
+		await act(async () => {
+			mocks.cancelOrders.mock.calls[0][1].onSuccess({
+				status: "ok",
+				response: { type: "cancel", data: { statuses: [{}] } },
+			});
+		});
+		const all = container.querySelector<HTMLElement>('[aria-label="Select all orders"]');
+		const other = container.querySelector<HTMLElement>('[aria-label="Select order #10"]');
+		act(() => all?.click());
+		expect(locked?.getAttribute("aria-checked")).toBe("false");
+		expect(other?.getAttribute("aria-checked")).toBe("true");
+		expect(all?.getAttribute("aria-checked")).toBe("true");
+		act(() => all?.click());
+		expect(other?.getAttribute("aria-checked")).toBe("false");
+		expect(all?.getAttribute("aria-checked")).toBe("false");
+		expect(mocks.cancelOrders).toHaveBeenCalledOnce();
 	});
 
 	it("disables Cancel selected until the row cancellation settles, then sends only the selected OID", async () => {

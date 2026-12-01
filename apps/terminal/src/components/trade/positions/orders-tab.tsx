@@ -669,22 +669,14 @@ export function OrdersTab({ toolbarTarget }: Props = {}) {
 		resetModifyError();
 	}, [selectionSessionKey, resetCancelError, resetModifyError]);
 
-	const openIds = new Set(openOrders.map((order) => order.oid));
 	const displayedOrders = openOrders.filter((order) =>
 		matchesToolbarOrderFilters(order, orderTypeFilter, orderDirectionFilter),
 	);
-	const validSelectedIds = new Set<number>();
-	for (const id of selectedOrderIds) {
-		if (openIds.has(id)) validSelectedIds.add(id);
-	}
-
-	const displayedSelectedCount = displayedOrders.reduce(
-		(count, order) => count + (validSelectedIds.has(order.oid) ? 1 : 0),
-		0,
-	);
-	const selectedCount = displayedSelectedCount;
-	const allSelected = displayedOrders.length > 0 && displayedSelectedCount === displayedOrders.length;
-	const someSelected = displayedSelectedCount > 0 && displayedSelectedCount < displayedOrders.length;
+	const selectableOrders = displayedOrders.filter((order) => !sharedCancellingOids.has(order.oid));
+	const cancellableSelectedOrders = selectableOrders.filter((order) => selectedOrderIds.has(order.oid));
+	const selectedCount = displayedOrders.filter((order) => selectedOrderIds.has(order.oid)).length;
+	const allSelected = selectableOrders.length > 0 && cancellableSelectedOrders.length === selectableOrders.length;
+	const someSelected = cancellableSelectedOrders.length > 0 && !allSelected;
 
 	function handleOrderTypeFilterChange(value: string | null) {
 		if (modifyPhaseRef.current !== "idle") return;
@@ -703,7 +695,7 @@ export function OrdersTab({ toolbarTarget }: Props = {}) {
 	function handleToggleAll(value: boolean | "indeterminate") {
 		setSelectedOrderIds((current) => {
 			const next = new Set(current);
-			for (const order of displayedOrders) {
+			for (const order of selectableOrders) {
 				if (value === true) next.add(order.oid);
 				else next.delete(order.oid);
 			}
@@ -727,7 +719,6 @@ export function OrdersTab({ toolbarTarget }: Props = {}) {
 		if (ordersToCancel.length === 0 || modifyPhaseRef.current !== "idle" || cancelExecutionRef.current !== null) {
 			return false;
 		}
-		setCancelValidationError(null);
 
 		const fresh = ordersToCancel.filter((order) => !sharedCancellingOids.has(order.oid));
 		if (fresh.length === 0) return false;
@@ -761,6 +752,7 @@ export function OrdersTab({ toolbarTarget }: Props = {}) {
 			oids: fresh.map((order) => order.oid),
 		});
 		if (!pendingAction) return false;
+		setCancelValidationError(null);
 		ensurePendingTradingActionFeedback(pendingAction, "cancel");
 		const execution: CancelExecutionContext = {
 			actionId: pendingAction.id,
@@ -860,8 +852,7 @@ export function OrdersTab({ toolbarTarget }: Props = {}) {
 	}
 
 	function handleCancelSelected() {
-		const ordersToCancel = displayedOrders.filter((order) => validSelectedIds.has(order.oid));
-		handleCancel(ordersToCancel, "selected");
+		handleCancel(cancellableSelectedOrders, "selected");
 	}
 
 	function getCancelAllBlockDescriptor(reason: CancelAllConfirmationBlockReason): MessageDescriptor {
@@ -985,7 +976,7 @@ export function OrdersTab({ toolbarTarget }: Props = {}) {
 	async function handleConfirmEdit() {
 		if (getModifyPhase() !== "idle") return;
 		const target = editTargetRef.current;
-		if (!target) return;
+		if (!target || !canResolveOrderEditMarket(markets, markets.getMarket(target.order.coin) !== undefined)) return;
 
 		const value = editValueRef.current;
 		const plan = buildPlanFromLive(target, value);
@@ -1111,7 +1102,8 @@ export function OrdersTab({ toolbarTarget }: Props = {}) {
 
 	const hasActiveModification = sessionModifications.some((action) => action.phase !== "unconfirmed");
 	const isModifyLocked = modifyPhase !== "idle" || hasActiveModification;
-	const disableCancelSelected = !hasCurrentOrders || pendingScopes.size > 0 || selectedCount === 0 || isModifyLocked;
+	const disableCancelSelected =
+		!hasCurrentOrders || pendingScopes.size > 0 || cancellableSelectedOrders.length === 0 || isModifyLocked;
 	const disableCancelAll = !hasCurrentOrders || pendingScopes.size > 0 || openOrders.length === 0 || isModifyLocked;
 	const actionError = visibleCancelValidationError ?? visibleModifyValidationError;
 	const modifyActionErrorId =
@@ -1235,7 +1227,7 @@ export function OrdersTab({ toolbarTarget }: Props = {}) {
 								<OrdersTableHeader
 									allSelected={allSelected}
 									someSelected={someSelected}
-									disabled={displayedOrders.length === 0}
+									disabled={selectableOrders.length === 0}
 									onToggleAll={handleToggleAll}
 								/>
 								<TableBody className={cn(positionsPanelTableBodyClass, "block")}>
@@ -1260,7 +1252,7 @@ export function OrdersTab({ toolbarTarget }: Props = {}) {
 														: ""
 												}
 												quoteSymbol={quoteSymbol}
-												isSelected={validSelectedIds.has(order.oid)}
+												isSelected={selectedOrderIds.has(order.oid)}
 												isCancelling={sharedCancellingOids.has(order.oid)}
 												editField={
 													modifyPhase === "idle" && editTarget?.order.oid === order.oid ? editTarget.field : null
@@ -1580,6 +1572,7 @@ function OrderRow({
 								confirmText={t`Confirm`}
 								describedBy={editInvalid ? editErrorId : undefined}
 								disabled={editDisabled}
+								confirmDisabled={!canResolveEditMarket}
 								invalid={editInvalid}
 								onChange={onEditValueChange}
 								onCancel={onCancelEdit}
@@ -1642,6 +1635,7 @@ function OrderRow({
 								confirmText={t`Confirm`}
 								describedBy={editInvalid ? editErrorId : undefined}
 								disabled={editDisabled}
+								confirmDisabled={!canResolveEditMarket}
 								invalid={editInvalid}
 								onChange={onEditValueChange}
 								onCancel={onCancelEdit}
@@ -1692,6 +1686,7 @@ function OrderRow({
 							describedBy={editInvalid ? editErrorId : undefined}
 							align="left"
 							disabled={editDisabled}
+							confirmDisabled={!canResolveEditMarket}
 							invalid={editInvalid}
 							onChange={onEditValueChange}
 							onCancel={onCancelEdit}
