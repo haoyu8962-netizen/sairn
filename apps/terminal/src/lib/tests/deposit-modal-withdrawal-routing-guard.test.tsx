@@ -4200,6 +4200,47 @@ describe("DepositModal withdrawal route pre-execution guard wiring", () => {
 			expect(toastMocks.dismiss).toHaveBeenCalledWith(dialogNotice.id);
 		});
 
+		it("keeps an adopted notice the user closed hidden across reopening the dialog until the result", async () => {
+			const { dialogNotice, verifyReplacement } = await timeOutWhileTheChainStillWaits();
+			testState.modalOpen = false;
+			await renderDialogAndNotifier();
+			const adopted = toastMocks.warning.mock.calls.at(-1)?.[1] as { id: string; onDismiss?: () => void };
+			expect(adopted.id).toBe(dialogNotice.id);
+			adopted.onDismiss?.();
+			const warningsAfterDismissal = toastMocks.warning.mock.calls.length;
+
+			testState.depositStatus = "idle";
+			testState.depositError = null;
+			testState.depositHash = undefined;
+			testState.modalOpen = true;
+			await renderDialogAndNotifier();
+			testState.modalOpen = false;
+			await renderDialogAndNotifier();
+
+			expect(toastMocks.loading).not.toHaveBeenCalled();
+			expect(toastMocks.warning).toHaveBeenCalledTimes(warningsAfterDismissal);
+
+			await verifyReplacement();
+			await act(async () => {
+				await vi.waitFor(() =>
+					expect(toastMocks.success).toHaveBeenCalledWith("Deposit submitted to Hyperliquid", expect.anything()),
+				);
+			});
+			expect(toastMocks.success).toHaveBeenCalledOnce();
+			expect((toastMocks.success.mock.calls[0]?.[1] as { id: string }).id).not.toBe(dialogNotice.id);
+		});
+
+		it("withdraws a dialog notice not yet adopted when the account changes", async () => {
+			const { dialogNotice } = await timeOutWhileTheChainStillWaits();
+			expect(toastMocks.dismiss).not.toHaveBeenCalledWith(dialogNotice.id);
+
+			testState.walletAddress = "0x2222222222222222222222222222222222222222";
+			testState.modalOpen = false;
+			await renderDialogAndNotifier();
+
+			expect(toastMocks.dismiss).toHaveBeenCalledWith(dialogNotice.id);
+		});
+
 		it("retires the adopted notice when another tab removes the tracked deposit without a result here", async () => {
 			const { dialogNotice } = await timeOutWhileTheChainStillWaits();
 			testState.modalOpen = false;

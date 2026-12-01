@@ -11,7 +11,11 @@ import { STATUS_GLYPH_UNKNOWN } from "@/lib/brand/status-glyph.gen";
 import { formatTransferError } from "@/lib/errors/format";
 import { useNumberFormat } from "@/lib/format";
 import { isDefinitiveDepositSourceFailure } from "@/lib/hyperliquid/deposit-source-error";
-import { getCctpDepositNotificationKey, takeCctpDepositNoticeHandoff } from "@/lib/trade/cctp-deposit-notice-handoff";
+import {
+	getCctpDepositNotificationKey,
+	takeCctpDepositNoticeHandoff,
+	takeCctpDepositNoticeHandoffs,
+} from "@/lib/trade/cctp-deposit-notice-handoff";
 import { CctpDepositOutcomeUnknownError } from "@/lib/trade/cctp-deposit-tracking";
 import { useDepositModalOpen } from "@/stores/use-global-modal-store";
 import { useIsTestnet } from "@/stores/use-global-settings-store";
@@ -67,6 +71,7 @@ export function CctpDepositTrackingNotifier() {
 				toast.dismiss(notification.presentationId);
 				notifications.delete(id);
 			}
+			for (const handoff of takeCctpDepositNoticeHandoffs(prefix)) toast.dismiss(handoff.presentationId);
 		};
 	}, [identity]);
 
@@ -78,6 +83,13 @@ export function CctpDepositTrackingNotifier() {
 	useEffect(() => {
 		const notifications = notificationsRef.current;
 		for (const [id, notification] of notifications) {
+			if (notification.phase === "dialog-unknown" && depositModalOpen && id === notificationKey) {
+				if (!notification.dismissed) {
+					notification.dismissed = true;
+					toast.dismiss(notification.presentationId);
+				}
+				continue;
+			}
 			const followsTracking = notification.phase === "forwarding" || notification.phase === "dialog-unknown";
 			if (followsTracking && (depositModalOpen || id !== notificationKey)) {
 				notification.retired = true;

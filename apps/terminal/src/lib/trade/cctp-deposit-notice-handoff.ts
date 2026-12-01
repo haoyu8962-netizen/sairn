@@ -35,3 +35,13 @@ export function takeCctpDepositNoticeHandoff(key: string): CctpDepositNoticeHand
 	handoffs.delete(key);
 	return handoff;
 }
+
+export function takeCctpDepositNoticeHandoffs(keyPrefix: string): CctpDepositNoticeHandoff[] {
+	const taken: CctpDepositNoticeHandoff[] = [];
+	for (const [key, handoff] of handoffs) {
+		if (!key.startsWith(keyPrefix)) continue;
+		taken.push(handoff);
+		handoffs.delete(key);
+	}
+	return taken;
+}
