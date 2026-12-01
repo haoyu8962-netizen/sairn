@@ -84,3 +84,34 @@
 - **C 路的 `9062056c3`（较新的订单状态不被迟到的旧回复覆盖）** 改了 `order-reconciliation.tsx`、`use-pending-order-store.ts` 和 `packages/hl-react/src/registries/historical-orders.ts`。它动的是下单提交的子单状态合并，本分支动的是同一文件里的改单与撤单对账，文本上能自动合并，但没有人核对过语义：变基后先读它在 `order-reconciliation.tsx` 里的改动，确认 R3-M01、R3-M02 的修法不绕过它的「新状态优先」规则，再跑 `order-reconciliation.test.tsx` 与 `pending-order-store.test.ts`。
 - 变基后必跑：本记录「验证与限制」里的 20 个文件清单，加 `pending-order-store.test.ts`、`order-size.test.ts`；`pnpm --filter @sairn/terminal typecheck`；`pnpm memory:check`（主检出有图表库，可直接跑；工作树里缺 `apps/terminal/public/charting_library/charting_library.js` 时该命令会因旧记录的路径检查报 ENOENT，与本任务无关）。
 - 对抗评审沿用 Codex CLI 只读沙盒，调用时要关掉标准输入（`< /dev/null`），否则会一直等输入。
+
+## 收口：四项修复（2026-12-01 夜）
+
+同步记录，按上一节的边界执行，没有任务标识。
+
+- **基线。** `fix/a-audit-p1` 变基到本地 `main` `27b92299b`，只有预告的两处冲突（`CHANGELOG.md`、`order-intent.test.ts`），都并列保留两边。变基后三个修复提交是 `f75ca3bfd`、`7cf72a8a6`、`7399a6096`（变基前为 `2ffcf7256`、`152a8cfbf`、`338a70546`）。
+- **与 C 路 `9062056c3` 的语义核对。** 它在 `order-reconciliation.tsx` 里只把 `statusTimestamp` 传进下单子单的 `resolve`（`orderUpdates` 推送与 `orderStatus` 轮询两处）；本批改的是同文件里读 `openOrders` 快照的改单与撤单对账，不调用 `resolve`，也不碰 `use-pending-order-store.ts`，两者没有共用状态。
+- **R3-M01。** 带回执 OID 的改单在确认窗口内（`awaiting`）既不下「已不在」也不下「订单已变化」的结论；窗口到期后的缺行结论要一张在 `monotonicUnconfirmedAt` 之后收到的快照。没有回执 OID 的改单（含 `waitingForFill` / `waitingForTrigger` 回执）行为不变，原有的即时「订单已变化」用例原样通过。
+- **R3-M02。** 新增 `getModificationTrackedOid`（`receiptOid ?? oid`）；`confirmOrderCancellation`、`completeCancellation` 和对账的跳过条件只认它，`modificationTargetsOid` 与两处认领互斥不动。
+- **R3-M03。** `filled` 回执的 `totalSz` 小于请求量时结算为 `status: partial`、`totalCount: 1`，`execution` 保留回执的实际数量、均价与 OID，通知显示既有的「Modify order · Partially filled」，没有新增文案。改单通知带标题，现有渲染不为带标题的通知输出「已成交 / 请求」数量行，所以实际数量保留在队列项里而不在文字里；要显示数量得改 `order-notification-copy.ts` 的渲染条件，留给运营方决定。交易所对各可改单型是否会返回数量小于请求的 `filled` 回执，没有运行证据。
+- **R3-T01。** `reconcileTwapOrderAssetReservation` 增加 `confirmActive`，在资产锁内、写占位前调用；对账 effect 把算出的历史与新鲜活动列表候选写进模块级的 `mountedTwapEvidence`（第一版是宿主内的 ref，评审第 1 轮后改为模块级，见下），按账户、网络与 ID 重读。重读到终态时在同一把锁里清掉 `active-twap:<id>` 与待确认占位，并按终态结算；读不到本账户证据时不写、稍后重试。占位存储结构未动。
+- **R3-Q01。** `tracked-twap-hook.test.tsx` 在拦截第一次 `active-twap:99` 写入时断言存储里的待确认记录已有 `twapId=99`。
+- **未动。** R3-T02 / T-05、T-02 残余、T-03 两条残余、T-04、T-06 跨页清理、T-08、T-10、改单回包信封校验仍是 `[TECH_DEBT]`；A-08 仍是 BLOCKED。
+
+### 验证
+
+- 先红后绿：新增 8 条用例（R3-M01 四条、R3-M02 两条、R3-M03 一条、R3-T01 一条）在改业务代码前全部失败，改后通过；另加一条不依赖修复的 R3-T01 正向用例和 R3-Q01 的断言。没有 `.skip`，没有改动或删除原有断言。
+- `vitest run` 精准清单最后一次 36 个文件 992 条通过（提交 `51906c6c3`；第一个修复提交 `6e2696b7a` 时是 989 条）（引用被改模块的全部测试文件，加 `pending-order-store`、`order-size`、`order-intent`、`order-history`、`order-submission-wiring`、`decimal-display-contract`）。
+- `tsc --noEmit`（terminal）：只剩工作树缺授权图表库导致的错误，没有其他错误。改动文件 `biome check` 通过。
+- 未跑：全量 Vitest、构建、浏览器套件、真实交易。
+
+### 对抗评审与熔断
+
+Codex CLI 0.172.0，只读沙盒，每轮全新会话；输入只有提交范围、四项的规格和冻结清单，本节在评审期间不在工作树里。两轮都只做静态阅读，没有运行测试。
+
+- **第 1 轮（`6e2696b7a`）：FAIL。** R3-M01、R3-M02、R3-M03 成立。R3-T01 报两条 P1：先收到终态、等锁期间又到同秒冲突终态时仍按首帧结算（T01-1）；等锁期间宿主卸载重挂，旧回调读旧宿主的 ref（T01-2）。另有一条 P2：R3-M02 的集成用例分不出通知条件是否修对（M02-1）。
+- **返工第 1 轮（`51906c6c3`）。** 先终态的路径也在锁内重读，结论未知时不结算；证据改为模块级 `mountedTwapEvidence`，宿主卸载时清空；补一条同时撤 `41` 与 `99` 的用例，把 `completeCancellation` 的条件改回双 OID 时该用例失败（已做变异核对后还原）。新增的两条 R3-T01 用例改前失败、改后通过。
+- **第 2 轮（`6e2696b7a` + `51906c6c3`）：FAIL，熔断。** 三项改单修复仍判成立。R3-T01 剩两条：
+  - **R3-T01-A（评审定 P0，属实，未修）。** 先终态的路径在锁内重读之前，已经用另一把锁释放了 `active-twap:<id>`（`coordinateTwapReconciliation` 里先调用的 `releaseActiveTwapOrderAssetReservation`）。等锁期间出现同秒冲突终态时，记录保留为确认中，但活动占位已被删除。要修就得把「重读、释放活动占位、释放待确认占位」放进同一把锁；现有用例「releases the active reservation of a bound TWAP that ended」断言了那次单独的调用，合并后要么改这条断言，要么保留一次多余的调用，两者都需要运营方决定。实际影响的说明：触发条件是同一个 TWAP 在同一秒出现两种不同的终态，两条证据都表示它已结束；变基前的代码在同样输入下也会删除活动占位，并且还会按首帧报结果。
+  - **R3-T01-B（评审定 P1，有分歧，未修）。** 订阅已收到终态、React effect 还没执行时放锁，锁内读到的仍是上一帧。上一节的边界指定的机制就是宿主引用（`twapHistoryRef` 同样在 effect 里更新），按该机制这是预期的时序边界；要消除它得绕过 React 直接读订阅存储，`@sairn/hl-react` 目前没有这样的读取入口，属于新增接口。
+- 按运营方规则（自动返工最多两轮，遇分歧立刻停）在第 2 轮评审后停下，没有做第 2 轮返工，R3-T01-A 与 R3-T01-B 等裁定。分支仍只有本地提交，未推送、未开 PR、未合入 `main`。
