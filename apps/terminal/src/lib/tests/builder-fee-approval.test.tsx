@@ -15,6 +15,8 @@ const BUILDER = "0x2222222222222222222222222222222222222222";
 
 const testState = vi.hoisted(() => ({
 	clientKey: "0x1111111111111111111111111111111111111111",
+	exchangeSession: { active: true },
+	info: { maxBuilderFee: vi.fn() },
 	approveBuilderFee: vi.fn(),
 	refetchBuilderFee: vi.fn(),
 }));
@@ -23,6 +25,9 @@ vi.mock("@sairn/hl-react/provider", () => ({
 	useHyperliquid: () => ({
 		builderConfig: { b: BUILDER, f: 10 },
 		clientKey: testState.clientKey,
+		env: "Mainnet",
+		exchangeSession: testState.exchangeSession,
+		info: testState.info,
 	}),
 }));
 
@@ -60,6 +65,14 @@ describe("useBuilderFeeApproval", () => {
 	let queryClient: QueryClient;
 
 	beforeEach(() => {
+		Object.defineProperty(navigator, "locks", {
+			configurable: true,
+			value: {
+				request: async (name: string, _options: LockOptions, callback: LockGrantedCallback) =>
+					callback({ name, mode: "exclusive" }),
+			},
+		});
+		testState.info.maxBuilderFee.mockResolvedValue(0);
 		container = document.createElement("div");
 		document.body.appendChild(container);
 		root = createRoot(container);
@@ -77,6 +90,7 @@ describe("useBuilderFeeApproval", () => {
 	});
 
 	afterEach(() => {
+		Reflect.deleteProperty(navigator, "locks");
 		onlineManager.setOnline(true);
 		vi.useRealTimers();
 		act(() => root.unmount());
@@ -101,6 +115,10 @@ describe("useBuilderFeeApproval", () => {
 			await hook.approve();
 		});
 
+		expect(testState.info.maxBuilderFee).toHaveBeenCalledWith(
+			{ user: OWNER, builder: BUILDER },
+			expect.any(AbortSignal),
+		);
 		expect(testState.approveBuilderFee).toHaveBeenCalledWith({
 			builder: BUILDER,
 			maxFeeRate: "0.01%",
@@ -118,6 +136,7 @@ describe("useBuilderFeeApproval", () => {
 
 		expect(testState.approveBuilderFee).not.toHaveBeenCalled();
 		expect(testState.refetchBuilderFee).toHaveBeenCalledOnce();
+		expect(testState.info.maxBuilderFee).not.toHaveBeenCalled();
 	});
 
 	it("rejects a confirmation for the previous wallet when the final query settles", async () => {

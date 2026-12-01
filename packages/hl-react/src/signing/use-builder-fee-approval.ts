@@ -2,8 +2,8 @@ import { useMutation } from "@tanstack/react-query";
 import { useEffect, useRef, useState } from "react";
 import type { Address } from "viem";
 import { useExchange } from "../hooks/useExchange";
+import { submitBuilderFeeIfNeeded } from "../internal/exchange/builder-fee-approval-lock";
 import {
-	assertExchangeSigningDeadline,
 	ExchangeRequestInvalidatedError,
 	type ExchangeSigningDeadlineSlot,
 	startExchangeActionDeadline,
@@ -26,7 +26,9 @@ export interface UseBuilderFeeApprovalResult {
 }
 
 export function useBuilderFeeApproval(): UseBuilderFeeApprovalResult {
-	const { builderConfig, clientKey } = useHyperliquid();
+	const { builderConfig, clientKey, env, exchangeSession, info } = useHyperliquid();
+	const builderRef = useRef(builderConfig);
+	builderRef.current = builderConfig;
 	const ownerSigner = useHyperliquidOwnerSigner();
 	const address = clientKey === "disconnected" ? undefined : (clientKey as Address);
 	const addressRef = useRef(address);
@@ -51,6 +53,13 @@ export function useBuilderFeeApproval(): UseBuilderFeeApprovalResult {
 		ownerSigner?.assertCurrent();
 		if (addressRef.current?.toLowerCase() !== startAddress.toLowerCase()) {
 			throw new Error(WALLET_CHANGED_MESSAGE);
+		}
+		if (
+			!exchangeSession.active ||
+			builderRef.current?.b?.toLowerCase() !== builderConfig?.b?.toLowerCase() ||
+			builderRef.current?.f !== builderConfig?.f
+		) {
+			throw new ExchangeRequestInvalidatedError();
 		}
 	}
 
@@ -88,31 +97,39 @@ export function useBuilderFeeApproval(): UseBuilderFeeApprovalResult {
 			if (!requirements.needsBuilderFee) return;
 			if (!builderConfig?.b || builderConfig.f === undefined)
 				throw new Error("Builder fee configuration is unavailable");
-			assertExchangeSigningDeadline(deadline);
+			const approveAndConfirm = async (onWalletTimeout: (error: Error) => void) => {
+				const submitted = await submitBuilderFeeIfNeeded(
+					{
+						env,
+						owner: startAddress,
+						builder: builderConfig,
+						info,
+						deadline,
+						assertCurrent: () => assertSameWallet(startAddress),
+					},
+					async () => {
+						setAwaitingWallet(true);
+						const submission = approveBuilderFee.mutateAsync({
+							builder: builderConfig.b,
+							maxFeeRate: convertFeeToPercentageString(builderConfig.f),
+						});
+						// A wallet timeout ends the visible attempt. The lock still owns the SDK request until it settles.
+						await withWalletApprovalTimeout(submission, { onTimeout: onWalletTimeout })
+							.catch(() => undefined)
+							.finally(() => setAwaitingWallet(false));
+						await submission;
+					},
+				);
+				if (!submitted) return;
+				assertSameWalletAfterSubmission(startAddress);
+				const confirmed = await confirmAfterSubmission();
+				assertSameWalletAfterSubmission(startAddress);
+				if (confirmed.needsBuilderFee) throw new Error("Builder fee approval could not be confirmed");
+			};
 
-			setAwaitingWallet(true);
-			const approvalPromise = approveBuilderFee.mutateAsync({
-				builder: builderConfig.b,
-				maxFeeRate: convertFeeToPercentageString(builderConfig.f),
+			return new Promise<void>((resolve, reject) => {
+				approveAndConfirm(reject).then(resolve, reject);
 			});
-			try {
-				await withWalletApprovalTimeout(approvalPromise);
-			} catch (error) {
-				void approvalPromise
-					.then(() => {
-						assertSameWallet(startAddress);
-						return agentStatus.refetchBuilderFee();
-					})
-					.catch(() => undefined);
-				throw error;
-			} finally {
-				setAwaitingWallet(false);
-			}
-
-			assertSameWalletAfterSubmission(startAddress);
-			const confirmed = await confirmAfterSubmission();
-			assertSameWalletAfterSubmission(startAddress);
-			if (confirmed.needsBuilderFee) throw new Error("Builder fee approval could not be confirmed");
 		},
 	});
 

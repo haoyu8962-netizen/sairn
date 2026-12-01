@@ -192,7 +192,23 @@ The terminal must preserve this ordering:
    Loading, failed, or malformed routing or geo data never permits submission.
 8. **Approve the builder fee when needed for an action.** Do not add this
    signature to first-time Agent setup. `useTradingAuthorization` requests it
-   before the first action that needs the configured builder code.
+   before the first action that needs the configured builder code. If the
+   initial check finds the allowance insufficient, the explicit approval takes
+   an exclusive Web Lock keyed by network, lowercase owner and lowercase builder.
+   Inside the lock it requests `maxBuilderFee` directly for that pair. A current
+   allowance at or above the configured rate completes the step without a
+   signature. An unavailable lock or an unsuccessful or malformed read fails
+   closed. Lock acquisition and the fresh read share the original signing
+   deadline described below. The owner, session and configured fee are checked
+   again before submission.
+
+   A wallet prompt that times out in the UI keeps the lock until the underlying
+   SDK request settles. The submitting tab then confirms its result outside
+   the lock. After an unknown exchange result, a subsequent explicit
+   approval checks the allowance afresh under the lock. A sufficient allowance
+   requires no signature. A confirmed lower allowance permits that request to
+   set the configured maximum again. Each approval sets a cap for this builder.
+   Login, refresh and passive checks only read the allowance.
 
 The legal gate has priority over signer readiness, Agent setup and trading or
 funds dialogs. It waits for a visible Privy window to close before it opens:
@@ -660,7 +676,9 @@ At minimum, changes to this flow must cover:
 - same-owner funds actions serializing across tabs until the first SDK promise
   settles, with unavailable Web Locks and bounded acquisition waits failing
   closed;
-- builder-fee approval remaining separate from Agent registration;
+- builder-fee approval remaining separate from Agent registration, simultaneous
+  explicit approvals in two tabs, independent owner/network/builder scopes,
+  lock and read deadlines, wallet timeout and verification after an unknown result;
 - desktop and mobile modal presentation.
 
 Production deployment preflight validation also requires a non-empty, unquoted
