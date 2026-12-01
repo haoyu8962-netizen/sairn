@@ -10,7 +10,7 @@
   "summary": "Portfolio 概览三个下拉框改为按内容取宽或换行（新增 Select 的 valueClassName），汇总金额不换行，阿拉伯语收益曲线日期不再越界；手机下单首行改为订单类型取剩余宽度、可折两行，止盈两种在触发器上用带上下文的短名，14 种语言 320/375/390、全仓逐仓都完整显示。新增 Portfolio、弹窗与菜单（12 个对话框和筛选菜单，1440/390）与订单类型多语言（手机三宽、桌面头部两宽）三个本地浏览器套件，先英文、其余语言逐元素对照；弹窗与菜单零发现，桌面下单头部的高级订单页签与两处卡片标签登记为待处理。读数为 macOS Chrome 的脚本读取，未做真机与母语审校。",
   "thread": null,
   "baseCommit": "9a1b4e8e",
-  "commits": [],
+  "commits": ["e6bd9e97"],
   "sources": [
     { "path": "apps/terminal/src/components/portfolio/portfolio-overview.tsx" },
     { "path": "apps/terminal/src/components/portfolio/portfolio-performance-chart.tsx" },
