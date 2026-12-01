@@ -137,3 +137,16 @@ AssertionError: expected [ 10 ] to deeply equal [ 8, 10 ]
 - 当前产品源码未新增例外。单一展开中的属性跟随所属分支，多个独立条件展开之间的谓词关系不做控制流证明，可能保守报错。本轮未改产品代码，也未连接真实服务或做真机验收。
 
 最终工作树 `pnpm exec biome check apps/terminal/src/lib/tests/locale-format-contract.test.ts` 输出 `Checked 1 file in 148ms. No fixes applied.`。`pnpm --filter @sairn/terminal typecheck` 退出 0。按 AGENTS.md 的 Number and date formatting 分组运行 Vitest（与上文相同的命令），输出 `Test Files  36 passed (36)`、`Tests  770 passed (770)`。完整本地输出在上述日志目录的 `neon-group-final.log`。
+
+### Gemini 第二次复核（最终轮）
+
+本轮基线为 `faebdf429bccfe99678c289c9d25dc259b3a6ed6`。两个条目均在该版本复现。只修改契约测试和文档，未新增例外。
+
+| 条目 | 基线上的复现 | 单独还原该项实现 | 恢复修复 |
+| --- | --- | --- | --- |
+| 1．空值输入模式 | 条件表达式和类型化展开中的 `"numeric" 或 undefined`、显式 undefined、显式 null 及 void 均误报 | 5 条失败，51 条通过 | 56/56 通过 |
+| 2．展开别名的类型与剩余属性 | 经 ComponentProps 注解、ComponentProps 断言和 Partial 断言后均漏报小数输入；剩余对象别名被误判为覆盖已排除的 onChange | 4 条失败，52 条通过 | 56/56 通过 |
+
+初次仅加入样例，`pnpm --dir apps/terminal exec vitest run src/lib/tests/locale-format-contract.test.ts` 输出 `9 failed | 47 passed (56)`。只补测试的两个对照在基线和修复后都通过：可能为 decimal 的可省略模式仍报违规；初始化器类型不明时，展开变量上明确声明的 decimal 类型仍生效。复现与两次单独还原的完整输出保存在本地 `.worklog/2026-12-01/locale-format-contract-elements/neon2-red.log`、同目录 `neon2-revert-1.log` 和 `neon2-revert-2.log`。本轮没有发现待修产品输入框，未运行浏览器或真实接口。
+
+另以 `git show` 读取两个历史版本的检查器，在内存中对同一份条件表达式源码运行：`19678e42` 返回 `[]`，`faebdf42` 返回 `[{"line":2,"tag":"input"}]`，确认第 1 项路径 A 是版本回归。最终工作树的 Biome 输出 `Checked 1 file in 59ms. No fixes applied.`，终端 typecheck 与 `git diff --check` 均退出 0。沿用上文的 Number and date formatting 分组命令，输出 `Test Files  36 passed (36)`、`Tests  781 passed (781)`，本地日志为上述目录的 `neon2-group.log`。

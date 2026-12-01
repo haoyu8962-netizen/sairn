@@ -73,6 +73,36 @@ const field: ComponentProps<"input"> = {
 	});
 
 	it.each([
+		'const field: ComponentProps<"input"> = extra; return <input {...field} />;',
+		'return <input {...(extra as ComponentProps<"input">)} />;',
+		"const field = extra as Partial<typeof extra>; return <input {...field} />;",
+	])("reports decimal props behind an opaque type: %s", (body) => {
+		const source = `import type { ComponentProps } from "react";
+function Field(extra: { inputMode: "decimal"; onChange: Handler }) {
+	${body}
+}`;
+		expect(findDecimalInputViolations(source, "form.tsx")).toEqual([{ line: 3, tag: "input" }]);
+	});
+
+	it("preserves the handler excluded from an aliased rest spread", () => {
+		const source = `${EVENT_IMPORT}
+import type { ComponentProps } from "react";
+function Field({ onChange, ...rest }: ComponentProps<"input">) {
+	const passthrough = rest;
+	return <input inputMode="decimal" onChange={e => normalizeDecimalInputEvent(e)} {...passthrough} />;
+}`;
+		expect(findDecimalInputViolations(source, "form.tsx")).toEqual([]);
+	});
+
+	it("keeps the explicit decimal type of an otherwise unknown spread", () => {
+		const source = `function Field(extra: any) {
+	const field: { inputMode: "decimal"; onChange: Handler } = extra;
+	return <input {...field} />;
+}`;
+		expect(findDecimalInputViolations(source, "form.tsx")).toEqual([{ line: 3, tag: "input" }]);
+	});
+
+	it.each([
 		[
 			"ternary introduces decimal",
 			'<input {...(flag ? {inputMode: "decimal", onChange: e => setX(e.target.value)} : {className: "a"})} />',
@@ -212,6 +242,24 @@ const inputs = <><input inputMode="decimal" {...(maybe ?? safe)} /><input inputM
 		["raw object method", '<input {...{inputMode: "decimal", onChange(e) { save(e.target.value) }}} />', [2]],
 		["conditional mode", '<input inputMode={allowDecimals ? "decimal" : "numeric"} onChange={props.change} />', [2]],
 		["forwarded mode", "<input inputMode={props.inputMode} onChange={props.change} />", [2]],
+		[
+			"numeric or omitted mode",
+			'function Field(flag: boolean) { return <input inputMode={flag ? "numeric" : undefined} onChange={raw} /> }',
+			[],
+		],
+		[
+			"numeric or undefined typed mode",
+			'function Field(props: { inputMode: "numeric" | undefined; onChange: Handler }) { return <input {...props} /> }',
+			[],
+		],
+		["explicit undefined mode", "<input inputMode={undefined} onChange={raw} />", []],
+		["explicit null mode", "<input inputMode={null} onChange={raw} />", []],
+		["void mode", "function Field(mode: void) { return <input inputMode={mode} onChange={raw} /> }", []],
+		[
+			"decimal or omitted mode",
+			'function Field(flag: boolean) { return <input inputMode={flag ? "decimal" : undefined} onChange={raw} /> }',
+			[2],
+		],
 		["numeric mode", '<input inputMode="numeric" onChange={props.change} />', []],
 		[
 			"string helper in onInput",
@@ -342,7 +390,10 @@ function canBeDecimal(mode: ts.Expression, checker: ts.TypeChecker): boolean {
 
 function typeAllowsDecimal(type: ts.Type): boolean {
 	const alternatives = type.isUnion() ? type.types : [type];
-	return alternatives.some((alternative) => !alternative.isStringLiteral() || alternative.value === "decimal");
+	return alternatives.some((alternative) => {
+		if (alternative.flags & (ts.TypeFlags.Null | ts.TypeFlags.Undefined | ts.TypeFlags.Void)) return false;
+		return !alternative.isStringLiteral() || alternative.value === "decimal";
+	});
 }
 
 // inputMode means "possibly decimal"; an event prop means "known to normalize".
@@ -459,10 +510,13 @@ function spreadVariants(
 			return result;
 		}
 	}
-	const type = checker.getTypeAtLocation(expression);
+	let type = checker.getTypeAtLocation(expression);
+	if (init !== expression && type.flags & (ts.TypeFlags.Any | ts.TypeFlags.Unknown)) {
+		type = checker.getTypeAtLocation(init);
+	}
 	return (type.isUnion() ? type.types : [type]).filter(accept).flatMap((member) => {
 		if (member.flags & (ts.TypeFlags.Any | ts.TypeFlags.Unknown)) {
-			return variants.map((props) => unknownOverrides(props, (key) => !restExcludes(expression, key, checker)));
+			return variants.map((props) => unknownOverrides(props, (key) => !restExcludes(init, key, checker)));
 		}
 		let result = variants;
 		for (const key of inputKeys) {
