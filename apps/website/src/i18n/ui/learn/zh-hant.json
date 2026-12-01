@@ -1,15 +1,14 @@
 {
 	"article.keyPoints": "重點",
 	"article.related": "相關內容",
+	"catalog.glossary.back": "返回術語表",
 	"catalog.glossary.description": "這些指南用到的術語的簡短定義。",
 	"catalog.glossary.inArticle": "詳見{article}",
 	"catalog.glossary.title": "術語表",
+	"catalog.learn.back": "返回學習中心",
 	"catalog.learn.description": "以淺白的語言介紹 Hyperliquid 永續合約、HIP-3 市場和交易終端。",
 	"catalog.learn.title": "學習",
 	"nav.breadcrumb": "麵包屑導覽",
 	"nav.home": "首頁",
-	"term.aliases": "也稱{aliases}",
-	"trade.button": "開啟終端",
-	"trade.heading": "在終端中試試",
-	"trade.riskLink": "風險揭露"
+	"term.aliases": "也稱{aliases}"
 }

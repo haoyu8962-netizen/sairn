@@ -1,12 +1,11 @@
 // What the article, term and directory templates render, computed outside the components: the transformed body,
 // dates, breadcrumbs, related links and term links that only point to pages generated in the page's language, the
-// editorial policy link, and the link into the terminal (contract §12, through terminalUrl).
+// editorial policy link, return to the directory, and risk disclosure.
 
 import { RISK_PATH } from "../../config/copy.ts";
 import { getLocale, localePath, type LocaleCode } from "../../i18n/locales.ts";
 import type { Publication, ResolvedPage } from "../publication/types.ts";
 import { fixturesEnabled } from "../publication/source.ts";
-import { terminalUrl } from "../terminal-links.ts";
 import type { ValueSource } from "../values/registry.ts";
 import { GLOSSARY_CATALOG_KEY, LEARN_CATALOG_KEY } from "./catalog.ts";
 import { formatDay, formatList } from "./dates.ts";
@@ -43,14 +42,6 @@ export interface DateView {
 	label: string;
 }
 
-export interface TradeView {
-	heading: string;
-	button: string;
-	href: string;
-	risk: string;
-	riskLink: Link;
-}
-
 export interface PageView {
 	key: string;
 	locale: LocaleCode;
@@ -67,7 +58,9 @@ export interface PageView {
 	aliases: string | null;
 	aliasNames: string[];
 	related: Link[];
-	trade: TradeView;
+	catalogLink: Link | null;
+	risk: string;
+	riskLink: Link;
 	editorialPolicyPath: string | null;
 	labels: { keyPoints: string; related: string };
 }
@@ -136,7 +129,7 @@ export function pageView(page: ResolvedPage, context: ViewContext): PageView {
 	const lead = /^<p>([\s\S]*?)<\/p>/.exec(linked) as RegExpExecArray;
 	const aliases = "aliases" in document.data ? document.data.aliases.map((alias) => formatText(alias, locale, values)) : [];
 	const title = formatText(document.data.title, locale, values);
-	const pageType = type === "learn" ? "learn" : "glossary";
+	const catalogPath = publication.isGenerated(catalogKey, locale) ? localePath(locale, `/${catalogKey}/`) : null;
 	return {
 		key: page.key,
 		locale,
@@ -150,7 +143,7 @@ export function pageView(page: ResolvedPage, context: ViewContext): PageView {
 				{ name: learnText(locale, "nav.home"), path: homePath(publication, locale) },
 				{
 					name: catalogTitle,
-					path: publication.isGenerated(catalogKey, locale) ? localePath(locale, `/${catalogKey}/`) : null,
+					path: catalogPath,
 				},
 				{ name: title, path: page.path },
 			],
@@ -165,7 +158,9 @@ export function pageView(page: ResolvedPage, context: ViewContext): PageView {
 		related: document.data.related
 			.filter((key) => publication.isGenerated(key, locale))
 			.map((key) => ({ title: publication.get(key, locale)?.title ?? key, href: localePath(locale, `/${key}/`) })),
-		trade: tradeView(locale, pageType, type === "learn" ? "learn_article" : "glossary_term"),
+		catalogLink: catalogPath ? { title: learnText(locale, type === "learn" ? "catalog.learn.back" : "catalog.glossary.back"), href: catalogPath } : null,
+		risk: commonText(locale, "risk.sentence"),
+		riskLink: { title: commonText(locale, "footer.riskDisclosure"), href: RISK_PATH },
 		editorialPolicyPath: editorialPolicyPath(publication, locale),
 		labels: { keyPoints: learnText(locale, "article.keyPoints"), related: learnText(locale, "article.related") },
 	};
@@ -175,16 +170,6 @@ export function pageView(page: ResolvedPage, context: ViewContext): PageView {
 export function termSetOf(publication: Publication, locale: LocaleCode): { name: string; path: string } | null {
 	if (!publication.isGenerated(GLOSSARY_CATALOG_KEY, locale)) return null;
 	return { name: learnText(locale, "catalog.glossary.title"), path: localePath(locale, `/${GLOSSARY_CATALOG_KEY}/`) };
-}
-
-export function tradeView(locale: LocaleCode, pageType: "learn" | "glossary", slot: string): TradeView {
-	return {
-		heading: learnText(locale, "trade.heading"),
-		button: learnText(locale, "trade.button"),
-		href: terminalUrl("/", slot, { locale, pageType }),
-		risk: commonText(locale, "risk.sentence"),
-		riskLink: { title: learnText(locale, "trade.riskLink"), href: RISK_PATH },
-	};
 }
 
 export interface CatalogItem {

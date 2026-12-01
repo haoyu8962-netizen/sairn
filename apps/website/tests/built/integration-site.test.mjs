@@ -31,6 +31,7 @@ import { SITE_URL } from "../../src/config/brand.ts";
 import { fixtureEntriesIn } from "../fixture-inventory.mjs";
 import { checkNoFixtures, loadSite as loadI18nSite } from "../i18n-site-checks.mjs";
 import { testSiteCatalog } from "../market-qa-files.mjs";
+import { launch, openPage, ORIGIN } from "./browser.mjs";
 import { byName, findAll, hasAttr, normalizedText, parseHtml } from "./html.mjs";
 import { expectedNotice, isMarketDocument, restrictedNoticeProblems, riskSentenceProblems, shownText, termsRestrictedAnchor } from "./page-rules.mjs";
 import { fileOfPath, pageTypes, readPublished, riskMode } from "./page-types.mjs";
@@ -106,6 +107,57 @@ function loadSite(distDir, releaseDir, plan = null) {
 
 const ORDINARY = loadSite(DIST, join(WEBSITE_ROOT, ".release"));
 const MERGED = loadSite(FIXTURE.dist, FIXTURE.release, FIXTURE_PLAN);
+
+test("readers can go from a Chinese article to its catalog and home using visible navigation without JavaScript", async () => {
+	const browser = await launch();
+	try {
+		for (const width of [320, 390, 1280]) {
+			const articlePath = "/zh-hans/learn/fixture-c-guide/";
+			const { context, page } = await openPage(browser, articlePath, {
+				distDir: FIXTURE.dist, viewport: { width, height: 844 }, javaScriptEnabled: false,
+			});
+			try {
+				await page.goto(ORIGIN + articlePath);
+				const header = page.locator("header nav");
+				const home = header.getByRole("link", { name: "首页", exact: true });
+				const section = header.locator('a[href="/zh-hans/learn/"]');
+				for (const link of [home, section]) {
+					const box = await link.boundingBox();
+					assert.ok(box && box.x >= 0 && box.x + box.width <= width && box.y + box.height <= 844, `visible navigation at ${width}px`);
+				}
+				assert.equal(await section.getAttribute("aria-current"), "location");
+				await page.locator("main [data-catalog-return]").click();
+				assert.equal(new URL(page.url()).pathname, "/zh-hans/learn/");
+				assert.equal(await section.getAttribute("aria-current"), "page");
+				await home.click();
+				assert.equal(new URL(page.url()).pathname, "/zh-hans/");
+				assert.equal(await home.getAttribute("aria-current"), "page");
+			} finally {
+				await context.close();
+			}
+		}
+	} finally {
+		await browser.close();
+	}
+});
+
+test("a wide RTL market table scrolls inside the directory and keeps the site navigation within the phone viewport", async () => {
+	const browser = await launch();
+	try {
+		const path = "/ar/markets/";
+		const { context, page } = await openPage(browser, path, { distDir: FIXTURE.dist, viewport: { width: 320, height: 800 } });
+		try {
+			await page.goto(ORIGIN + path);
+			assert.equal(await page.locator("html").getAttribute("dir"), "rtl");
+			assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), 320);
+			assert.ok(await page.locator("table").first().evaluate(table => table.getBoundingClientRect().width > innerWidth));
+		} finally {
+			await context.close();
+		}
+	} finally {
+		await browser.close();
+	}
+});
 
 test("every page of both builds has a page type from the registry", () => {
 	assert.deepEqual(ORDINARY.problems, []);

@@ -1,15 +1,14 @@
 {
 	"article.keyPoints": "النقاط الرئيسية",
 	"article.related": "ذو صلة",
+	"catalog.glossary.back": "العودة إلى المسرد",
 	"catalog.glossary.description": "تعريفات قصيرة للمصطلحات المستخدمة في هذه الأدلة.",
 	"catalog.glossary.inArticle": "مشروح في {article}",
 	"catalog.glossary.title": "المسرد",
+	"catalog.learn.back": "العودة إلى مركز التعلّم",
 	"catalog.learn.description": "أدلة مبسطة عن العقود الدائمة على Hyperliquid وأسواق HIP-3 والمنصة.",
 	"catalog.learn.title": "تعلّم",
 	"nav.breadcrumb": "مسار التنقل",
 	"nav.home": "الرئيسية",
-	"term.aliases": "ويسمى أيضًا {aliases}",
-	"trade.button": "افتح المنصة",
-	"trade.heading": "جرّبه في المنصة",
-	"trade.riskLink": "الإفصاح عن المخاطر"
+	"term.aliases": "ويسمى أيضًا {aliases}"
 }

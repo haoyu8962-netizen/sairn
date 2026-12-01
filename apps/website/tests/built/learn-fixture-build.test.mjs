@@ -20,8 +20,8 @@ import test, { after } from "node:test";
 import { fileURLToPath } from "node:url";
 import { JSDOM } from "jsdom";
 import brand from "../../../../brand/brand.json" with { type: "json" };
-import { BRAND_NAME, SITE_URL } from "../../src/config/brand.ts";
-import { RISK_SENTENCE } from "../../src/config/copy.ts";
+import { APP_URL, BRAND_NAME, SITE_URL } from "../../src/config/brand.ts";
+import { RISK_PATH } from "../../src/config/copy.ts";
 import { getLocale, localeOfPath } from "../../src/i18n/locales.ts";
 import { formatValue } from "../../src/lib/values/format.ts";
 import { readValue } from "../../src/lib/values/registry.ts";
@@ -419,23 +419,29 @@ test("every article and term page: complete static HTML, one H1 equal to the tit
 		assert.ok(ids.every((id) => /^[a-z0-9-]+$/.test(id ?? "")), `${file}: every H2 has an anchor: ${ids}`);
 		assert.equal(new Set(ids).size, ids.length, `${file}: H2 anchors are unique`);
 		assert.doesNotMatch(html, /\{#[a-z0-9-]+\}|\{\{value:/, `${file}: no raw anchor or token syntax is left`);
-		// Exactly one trade block on every article and term page (Codex round 2, #4: a page without one must fail here).
-		const groups = findAll(document, hasAttr("data-cta-group"));
-		assert.equal(groups.length, 1, `${file}: one trade block`);
-		const group = groups[0];
-		assert.equal(group.name, "section", `${file}: the trade block is a section`);
-		assert.equal(findAll(group, (element) => element.name === "h2" && element.attrs.id === "trade").length, 1, `${file}: under #trade`);
-		const links = findAll(group, (element) => element.name === "a" && /[?&]utm_source=website(?:&|$)/.test(element.attrs.href ?? ""));
-		assert.equal(links.length, 1, `${file}: the trade block links into the terminal once`);
-		assert.ok(normalizedText(group).length > normalizedText(links[0]).length, `${file}: the trade block has its risk sentence`);
-		// The risk sentence of the page's own language (`common`, English until B ships that language's file).
-		const sentence = COMMON(getLocale(localeOfPath(`/${file.replace(/index\.html$/, "")}`)).file)["risk.sentence"];
-		assert.ok(normalizedText(group).includes(sentence), `${file}: the trade block says "${sentence}"`);
+		const article = findAll(document, byName("article"))[0];
+		const terminalButtons = findAll(article, (element) => element.name === "a" && new URL(element.attrs.href, SITE_URL).origin === APP_URL);
+		assert.equal(terminalButtons.length, 0, `${file}: the article does not repeat the header's terminal action`);
+		const riskSections = findAll(article, (element) => element.name === "section" && element.attrs["aria-labelledby"] === "trade");
+		assert.equal(riskSections.length, 1, `${file}: one risk disclosure at the existing #trade anchor`);
+		const locale = getLocale(localeOfPath(`/${file}`)).file;
+		const headings = findAll(riskSections[0], (element) => element.name === "h2" && element.attrs.id === "trade");
+		assert.equal(headings.length, 1);
+		const disclosure = findAll(headings[0], (element) => element.name === "a" && element.attrs.href === RISK_PATH);
+		assert.equal(disclosure.length, 1);
+		assert.equal(normalizedText(disclosure[0]), COMMON(locale)["footer.riskDisclosure"]);
+		assert.ok(normalizedText(riskSections[0]).includes(COMMON(locale)["risk.sentence"]), `${file}: risk sentence in the article's language`);
+
+		const catalog = file.split("/").slice(0, -2).join("/");
+		const backLinks = findAll(article, hasAttr("data-catalog-return"));
+		if (existsSync(join(DIST, catalog, "index.html"))) {
+			assert.equal(backLinks.length, 1, `${file}: one return link`);
+			assert.equal(backLinks[0].attrs.href, `/${catalog}/`, `${file}: back to the same-language directory`);
+		} else {
+			assert.equal(backLinks.length, 0, `${file}: no link to an unpublished directory`);
+		}
 	}
 	const english = page("learn/fixture-c-guide/index.html");
-	const group = findAll(english.document, hasAttr("data-cta-group"))[0];
-	assert.ok(normalizedText(group).includes(RISK_SENTENCE), "the English trade block carries the risk sentence");
-	assert.ok(closest(group, byName("section")) || group.name === "section");
 	assert.match(english.html, /The rate is a share of the order value\./, "the body is in the HTML, no script needed");
 });
 

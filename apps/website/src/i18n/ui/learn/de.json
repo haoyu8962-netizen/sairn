@@ -1,15 +1,14 @@
 {
 	"article.keyPoints": "Das Wichtigste",
 	"article.related": "Verwandte Seiten",
+	"catalog.glossary.back": "Zurück zum Glossar",
 	"catalog.glossary.description": "Kurze Definitionen der Begriffe aus diesen Anleitungen.",
 	"catalog.glossary.inArticle": "Erklärt in {article}",
 	"catalog.glossary.title": "Glossar",
+	"catalog.learn.back": "Zurück zur Lernübersicht",
 	"catalog.learn.description": "Leicht verständliche Anleitungen zu Hyperliquid-Perpetuals, HIP-3-Märkten und dem Terminal.",
 	"catalog.learn.title": "Lernen",
 	"nav.breadcrumb": "Brotkrümelnavigation",
 	"nav.home": "Startseite",
-	"term.aliases": "Auch genannt {aliases}",
-	"trade.button": "Terminal öffnen",
-	"trade.heading": "Im Terminal ausprobieren",
-	"trade.riskLink": "Risikohinweis"
+	"term.aliases": "Auch genannt {aliases}"
 }

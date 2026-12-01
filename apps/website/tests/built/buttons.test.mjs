@@ -70,7 +70,7 @@ test("the home page's named buttons keep their copy, variant, size and arrow", (
 	};
 	const byText = (text) => buttons.filter((element) => normalizedText(element) === text).map(describe);
 	assert.deepEqual(byText("Skip to content"), [["Skip to content", "btn-primary btn-md", "none"]]);
-	assert.deepEqual(byText("Open terminal"), [["Open terminal", "btn-primary btn-md", "btn-arrow-external"]]);
+	assert.deepEqual(byText("Open terminal"), [["Open terminal", "btn-secondary btn-md", "btn-arrow-external"]]);
 	assert.deepEqual(byText("Start trading"), Array(3).fill(["Start trading", "btn-primary btn-lg", "btn-arrow-external"]), "hero, Start and FAQ");
 	assert.deepEqual(byText("Browse markets"), [["Browse markets", "btn-secondary btn-lg", "btn-arrow-down"]], "the chip replaces the text arrow");
 	assert.deepEqual(byText("Show live view"), [["Show live view", "btn-primary btn-md", "btn-arrow-right"]]);

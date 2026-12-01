@@ -22,7 +22,7 @@ import test from "node:test";
 import { fileURLToPath } from "node:url";
 import { objectManifest, RELEASE_FILES } from "../integrations/release-files.mjs";
 import { SITE_URL } from "../src/config/brand.ts";
-import { RISK_SENTENCE } from "../src/config/copy.ts";
+import { commonText } from "../src/i18n/common.ts";
 import { LOCALES, localeOfPath } from "../src/i18n/locales.ts";
 import { B_FIXTURE_PROVIDERS, B_PROVIDERS } from "../src/lib/publication/navigation.ts";
 import { byName, closest, findAll, hasAttr, normalizedText } from "./built/html.mjs";
@@ -413,6 +413,11 @@ test("9: terminal links carry utm_source=website, the campaign of language and p
 		const links = findAll(entry.document, (element) => element.name === "a" && /[?&]utm_source=website\b/.test(element.attrs.href ?? ""));
 		const header = findAll(findAll(entry.document, byName("header"))[0], (element) => links.includes(element));
 		assert.equal(header.length, 1, `${entry.file}: the header has its terminal link`);
+		if (homes.has(entry.path)) {
+			assert.equal(links.length, 1, `${entry.file}: the header is the only terminal entry`);
+			const main = findAll(entry.document, byName("main"))[0];
+			assert.ok(findAll(main, byName("p")).some((paragraph) => normalizedText(paragraph) === commonText(locale, "risk.sentence")), `${entry.file}: shows the localized risk notice`);
+		}
 		for (const link of links) {
 			const url = new URL(link.attrs.href);
 			assert.equal(url.searchParams.get("utm_campaign"), campaign, `${entry.file}: ${link.attrs.href}`);
@@ -423,13 +428,9 @@ test("9: terminal links carry utm_source=website, the campaign of language and p
 	}
 	assert.deepEqual([...checked].sort(), ["ar", "en", "es", "hi", "ko", "zh-Hans"].sort());
 	assert.deepEqual([...types].sort(), ["glossary", "home", "learn", "markets"]);
-	const home = page("/zh-hans/");
-	const group = findAll(home.document, hasAttr("data-cta-group"))[0];
-	const link = findAll(group, byName("a"))[0];
-	assert.equal(new URL(link.attrs.href).searchParams.get("utm_campaign"), "zh-hans_home");
-	assert.equal(new URL(link.attrs.href).searchParams.get("lang"), "zh");
-	assert.match(normalizedText(group), /保证金/, "the language home's call to action carries its risk sentence");
-	assert.equal(normalizedText(group).includes(RISK_SENTENCE), false, "in its own language");
+	const homeMain = findAll(page("/zh-hans/").document, byName("main"))[0];
+	const browse = findAll(homeMain, byName("nav"))[0];
+	assert.deepEqual(findAll(browse, byName("a")).map((link) => link.attrs.href), ["/zh-hans/fixture-learn/"]);
 });
 
 test("12: the left-to-right isolate wraps contract codes inside right-to-left pages too", () => {

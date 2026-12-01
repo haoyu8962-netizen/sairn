@@ -5,7 +5,7 @@ import Footer from "@/components/Footer.astro";
 import LearnBreadcrumbs from "./LearnBreadcrumbs.astro";
 import LearnDateLine from "./LearnDateLine.astro";
 import LearnRelatedLinks from "./LearnRelatedLinks.astro";
-import LearnTradeBlock from "./LearnTradeBlock.astro";
+import LearnReadingFooter from "./LearnReadingFooter.astro";
 import type { PageView } from "@/lib/learn/view";
 
 interface Props {
@@ -51,7 +51,7 @@ const { view, jsonLd, kind } = Astro.props;
 				<Fragment set:html={view.restHtml} />
 			</div>
 			<LearnRelatedLinks heading={view.labels.related} links={view.related} />
-			<LearnTradeBlock trade={view.trade} />
+			<LearnReadingFooter catalogLink={view.catalogLink} risk={view.risk} riskLink={view.riskLink} />
 		</article>
 	</main>
 	<Footer locale={view.locale} />

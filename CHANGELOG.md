@@ -86,6 +86,8 @@ changes, not evidence that a build has been deployed or accepted on real devices
 
 ### Changed
 
+- Website readers can return to their language’s homepage or browse its sections from the header on phones and desktops. Learning articles and glossary entries now end with a link back to their directory.
+
 - The surfaces set in IBM Plex Sans (header, market overview, token selector, account tables, menus and
   funds dialogs) now draw Latin Extended, Vietnamese, Cyrillic and Greek letters, for example in a token
   name, in IBM Plex instead of a system font. Hovering, pressing or focusing the language button starts

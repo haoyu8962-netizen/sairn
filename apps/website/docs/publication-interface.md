@@ -370,7 +370,7 @@ C、D 的模板：`<Base locale={page.locale} pageKey={page.key} …>`（不另�
 ### 8.3 语言切换器、语言首页、404
 
 - `src/lib/publication/navigation.ts`：`languageLinks(publication, { key?, locale })` 给出切换器的链接（别的每种语言：同组的对等版本 → 那种语言的首页 → 不显示）；`directoryLinks(publication, locale)`；`languageHomes(publication)`；`homePage(publication, locale)`；`pageAtPath(publication, path)`。组件 `LanguageLinks.astro`（页脚里）、`LanguageHomeLinks.astro`（404 正文里）只渲染这些结果，都是普通链接，不写 Cookie、不用浏览器存储。
-- 语言首页的内容取自英语首页已有的句子（Hero 的眉题、账户区块的两句），加本语言的目录页入口、进终端的按钮（`utm_campaign=<语言>_home`，带 `lang`）和本语言的风险句（同在 `data-cta-group` 里）。它只有指向自己的规范网址，没有互指标注。
+- 语言首页的内容取自英语首页已有的句子（Hero 的眉题、账户区块的两句），正文列出本语言已生成的目录，附上本语言的风险句。进终端的入口统一放在页头（`utm_campaign=<语言>_home`，按语言表带 `lang`）。它只有指向自己的规范网址，没有互指标注。
 - 404 仍是英文页、不收录，正文里只多一组已生成的语言首页的链接；这组链接没有标题行，组名只是 `<nav>` 的 `aria-label`，可见文字只有各语言的名称。
 
 ### 8.4 界面词典 `common`

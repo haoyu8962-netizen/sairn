@@ -250,12 +250,12 @@ Hyperliquid settles funding every hour.
 - **用 `---` 划线写的标题照 `##` 处理**：`Title {#underlined}` 下一行写 `---` 渲染成 H2，和 `## Title {#underlined}` 一样要带显式锚点、一样查锚点；不带锚点就失败。建议统一写 `##`。
 - 保留给模板的锚点不能用：`key-points`、`related`、`trade`；以 `qa-` 开头的锚点留给市场页问答。
 - **小节「有内容」只算读者看得见的文字**：按浏览器的读法，去掉小标题、注释、标签，解开字符引用，再去掉空格（含不换行空格）、软连字符、零宽字符、方向标记这类格式字符之后还有字才算。下面这些元素里的字都不算：带 `hidden`（含 `hidden="until-found"`）、`aria-hidden="true"` 或 `sr-only` 类的；没有 `open` 的 `<details>` 里除第一个 `<summary>` 以外的部分；没有 `open` 的 `<dialog>`；`<template>`、`<script>`、`<style>`、`<noscript>`。**`style` 属性一律不读**（集成第 1 轮定）：官网的内容安全策略不许行内样式（`style-src` 里只有哈希，没有 `'unsafe-inline'`，构建后的测试钉着这一条），浏览器根本不应用它，所以 `style="display:none"` 藏不住字，`hidden` 也不会被行内样式改回显示。样式表不读。只写 `&shy;`、`&#8203;` 或 `&nbsp;` 的小节，和整节只有 `<div hidden>Funding settles hourly.</div>` 的小节，都和空的一样，`answers` 指向它构建失败。工作包 F 的检查器按同一个定义取看得见的文字（集成后构建直接调用检查器的 `scripts/content-rules/visible.mjs`，只有一份实现）。
-- **问答**写成正文里锚点为 `faq` 的那个 H2 小节，问题用 H3。有这一节时，它必须是最后一个 H2（模板在它后面接「相关内容」和进终端的区块）。问答只收词库里出现过的问法；页面上显示，但不输出 `FAQPage`。
+- **问答**写成正文里锚点为 `faq` 的那个 H2 小节，问题用 H3。有这一节时，它必须是最后一个 H2（模板在它后面接相关内容、风险披露和目录返回链接）。问答只收词库里出现过的问法；页面上显示，但不输出 `FAQPage`。
 - 代码块要闭合。
 
 ### 6.2 页面自上而下
 
-面包屑 → H1（`title`）→ 日期行 → 首段 → （术语：别名）→ 要点（`keyPoints`，标题锚点 `key-points`）→ 正文其余部分 → 相关内容（`related` 里本语言可生成的，锚点 `related`）→ 进终端的区块（带本语言的风险句，锚点 `trade`）。日期行不是段落（`<div>` 里的两个 `<time>`），所以 H1 之后的第一段 `<p>` 就是首段。视频和动画暂不做，模板在首段之后留了一个位置。
+面包屑 → H1（`title`）→ 日期行 → 首段 → （术语：别名）→ 要点（`keyPoints`，标题锚点 `key-points`）→ 正文其余部分 → 相关内容（`related` 里本语言可生成的，锚点 `related`）→ 风险披露链接和本语言风险句（沿用既有锚点 `trade`）→ 返回本语言学习中心或术语表的链接（仅在该目录生成时显示）。日期行不是段落（`<div>` 里的两个 `<time>`），所以 H1 之后的第一段 `<p>` 就是首段。视频和动画暂不做，模板在首段之后留了一个位置。
 
 ### 6.3 译文和英文稿对齐
 
@@ -383,11 +383,11 @@ node apps/website/scripts/values-fingerprint.mjs --ids <编号,编号…> [--sna
 
 - 夹具稿件在 `tests/fixtures/content/` 下，目录结构和 `src/content/` 相同，slug 一律以 `fixture-c-` 开头。它们在 `src/` 之外，普通构建读不到；只有 `WEBSITE_FIXTURES=1` 时内容集合的加载器才读它们（`WEBSITE_FIXTURE_CONTENT=<绝对路径>` 可以换一个夹具目录，构建测试用它故意弄坏一份）。夹具的台账在 `src/lib/learn/fixture-ledger.ts`，由夹具提供者 `src/lib/publication/providers/learn-fixtures.ts` 带进注册接口。
 - 打开夹具开关时，夹具里的 `fixture-c-editorial-policy` 代替真实的编辑政策页做结构化数据里发布者的链接目标。
-- `tests/built/learn-fixture-build.test.mjs`（在 `test:dist` 里跑）用夹具做真实构建：一次正常构建（检查页面结构、每个文章和术语页面正好一个进终端的区块、最终 DOM 里按解码后的值没有重复的 `id`、取数、日期、结构化数据、术语链接、目录页），一次出计划（检查各状态和原因代号），每份故意弄坏的夹具各一次、都必须失败，以及改过但仍应构建成功的夹具副本各一次（如变旧译文缺指向的小节）。这些测试只查 C 自己的页面：slug 以 `fixture-c-` 开头的文章和术语，加上 C 的提供者声明的两个目录页；B 的夹具页面和全站页面集合归 B 的测试。这些构建各用自己的输出目录（`node_modules/.learn-build-*`，在工作目录里，Astro 才不会让它们共用 `.astro/.prerender`）、内容缓存和发布目录（`WEBSITE_RELEASE_DIR`，B 第二步的发布清单和对象清单写到这里，不写默认的 `.release/`），一次跑一个，不碰 `dist/`。
+- `tests/built/learn-fixture-build.test.mjs`（在 `test:dist` 里跑）用夹具做真实构建：一次正常构建（检查页面结构、每篇文章和术语的风险披露与同语言返回链接、正文不重复页头的终端按钮、最终 DOM 里按解码后的值没有重复的 `id`、取数、日期、结构化数据、术语链接、目录页），一次出计划（检查各状态和原因代号），每份故意弄坏的夹具各一次、都必须失败，以及改过但仍应构建成功的夹具副本各一次（如变旧译文缺指向的小节）。这些测试只查 C 自己的页面：slug 以 `fixture-c-` 开头的文章和术语，加上 C 的提供者声明的两个目录页；B 的夹具页面和全站页面集合归 B 的测试。这些构建各用自己的输出目录（`node_modules/.learn-build-*`，在工作目录里，Astro 才不会让它们共用 `.astro/.prerender`）、内容缓存和发布目录（`WEBSITE_RELEASE_DIR`，B 第二步的发布清单和对象清单写到这里，不写默认的 `.release/`），一次跑一个，不碰 `dist/`。
 - `tests/built/learn-no-fixtures.test.mjs` 证明普通构建的 `dist/` 里没有任何夹具页面、夹具 slug 或夹具标题。
 
 ## 10 界面词典 `learn`
 
-`src/i18n/ui/learn/<文件名>.json`，扁平的「键 → 文字」，英文是源。键：面包屑（`nav.breadcrumb`、`nav.home`）、目录页（`catalog.learn.*`、`catalog.glossary.*`）、要点和相关内容的标题（`article.keyPoints`、`article.related`）、别名（`term.aliases`，占位符 `{aliases}`）、进终端的区块（`trade.heading`、`trade.button`、`trade.riskLink`）。日期标签（`date.published`、`date.updated`）和风险句（`risk.sentence`）取 `common` 词典（工作包 B）；某种语言的 `common` 文件还没有时，这几句暂时用英文。
+`src/i18n/ui/learn/<文件名>.json`，扁平的「键 → 文字」，英文是源。键：面包屑（`nav.breadcrumb`、`nav.home`）、目录页（`catalog.learn.*`、`catalog.glossary.*`）、要点和相关内容的标题（`article.keyPoints`、`article.related`）、别名（`term.aliases`，占位符 `{aliases}`）；返回目录的链接文字使用 `catalog.learn.back` 或 `catalog.glossary.back`。日期标签（`date.published`、`date.updated`）、风险句（`risk.sentence`）和风险披露链接文字（`footer.riskDisclosure`）取 `common` 词典（工作包 B）；某种语言的 `common` 文件还没有时，这几句暂时用英文。
 
 **九种译文是临时的**（2026-11-29，工作包 C 写，只为让带夹具的构建和测试能跑）：守住了文案规则，但没有经过翻译和核对流程；正式译文由 Codex 从英文重新翻译后覆盖。

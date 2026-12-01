@@ -37,7 +37,7 @@ test("the ids a body may not take are read from the templates the route files im
 	const sources = templateSources();
 	const result = templateIds(sources);
 	assert.deepEqual(result.problems, []);
-	for (const file of [...CONTENT_TEMPLATE_ENTRIES, "src/components/LearnContentPage.astro", "src/components/LearnTradeBlock.astro", "src/layouts/Base.astro", "src/components/Nav.astro", "src/components/Footer.astro"]) {
+	for (const file of [...CONTENT_TEMPLATE_ENTRIES, "src/components/LearnContentPage.astro", "src/components/LearnReadingFooter.astro", "src/layouts/Base.astro", "src/components/Nav.astro", "src/components/Footer.astro"]) {
 		assert.ok(result.files.includes(file), `${file} is read`);
 	}
 	assert.ok(TEMPLATE_IDS.includes("main"), "<main id> of the content template");

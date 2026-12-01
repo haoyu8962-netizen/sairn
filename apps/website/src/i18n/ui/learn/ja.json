@@ -1,15 +1,14 @@
 {
 	"article.keyPoints": "要点",
 	"article.related": "関連",
+	"catalog.glossary.back": "用語集に戻る",
 	"catalog.glossary.description": "これらのガイドで使う用語の短い定義。",
 	"catalog.glossary.inArticle": "{article}で解説",
 	"catalog.glossary.title": "用語集",
+	"catalog.learn.back": "学習ガイド一覧に戻る",
 	"catalog.learn.description": "Hyperliquid の無期限先物、HIP-3 市場、取引ターミナルをわかりやすく解説します。",
 	"catalog.learn.title": "学ぶ",
 	"nav.breadcrumb": "パンくずリスト",
 	"nav.home": "ホーム",
-	"term.aliases": "別名：{aliases}",
-	"trade.button": "ターミナルを開く",
-	"trade.heading": "ターミナルで試す",
-	"trade.riskLink": "リスク開示"
+	"term.aliases": "別名：{aliases}"
 }

@@ -64,6 +64,10 @@ export function copyOfWebsite() {
 	for (const entry of readdirSync(join(WEBSITE_ROOT, "node_modules"))) {
 		if (!CACHES.has(entry)) symlinkSync(join(WEBSITE_ROOT, "node_modules", entry), join(website, "node_modules", entry));
 	}
+	// Browser checks run in the copy as they do in the monorepo, using the root's installed Playwright.
+	const playwrightScope = join(root, "node_modules/@playwright");
+	mkdirSync(playwrightScope, { recursive: true });
+	symlinkSync(resolve(WEBSITE_ROOT, "../../node_modules/@playwright/test"), join(playwrightScope, "test"), "dir");
 	const terminal = resolve(WEBSITE_ROOT, "../terminal");
 	const copy = join(root, "apps/terminal");
 	linkEntries(terminal, copy, "src");
