@@ -1,7 +1,8 @@
 // @vitest-environment jsdom
 
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { act, type ReactNode } from "react";
+import Big from "big.js";
+import { act, type ReactNode, useLayoutEffect } from "react";
 import type { Root } from "react-dom/client";
 import { toast } from "sonner";
 import { getAddress } from "viem";
@@ -10,6 +11,11 @@ import { create } from "zustand";
 import { SendModal } from "@/components/trade/positions/send-modal";
 import { TransferModal } from "@/components/trade/positions/transfer-modal";
 import { STORAGE_KEYS } from "@/config/app";
+import {
+	getNumberFormatLocale,
+	getResolvedFormatLocale,
+	useGlobalSettingsActions,
+} from "@/stores/use-global-settings-store";
 import { resetSendDraft } from "@/stores/use-send-draft-store";
 import { stubReducedMotion } from "./harness/media-query";
 import { createI18nRoot } from "./harness/react";
@@ -89,6 +95,20 @@ async function click(control: HTMLElement) {
 	await act(async () => control.click());
 }
 
+async function selectOption(field: string, label: string) {
+	const trigger = element(`[role="combobox"][aria-label="${field}"]`);
+	await click(trigger);
+	const option = Array.from(document.querySelectorAll<HTMLElement>('[role="option"]')).find(
+		(candidate) => candidate.textContent === label,
+	);
+	if (!option) throw new Error(`Missing ${field} option: ${label}`);
+	act(() => {
+		option.dispatchEvent(new MouseEvent("mousemove", { bubbles: true }));
+	});
+	await click(option);
+	expect(trigger.textContent).toBe(label);
+}
+
 function inputValue(input: HTMLInputElement, value: string) {
 	const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")?.set;
 	if (!setter) throw new Error("Native input setter unavailable");
@@ -151,22 +171,41 @@ let root: Root;
 let container: HTMLElement;
 let client: QueryClient;
 const close = vi.fn();
+let previousLocale: string;
+
+function GermanNumberFormat() {
+	const { setNumberFormatLocale } = useGlobalSettingsActions();
+	useLayoutEffect(() => {
+		const previous = getNumberFormatLocale();
+		const stored = localStorage.getItem(STORAGE_KEYS.GLOBAL_SETTINGS);
+		setNumberFormatLocale("de-DE");
+		return () => {
+			setNumberFormatLocale(previous);
+			if (stored === null) localStorage.removeItem(STORAGE_KEYS.GLOBAL_SETTINGS);
+			else localStorage.setItem(STORAGE_KEYS.GLOBAL_SETTINGS, stored);
+		};
+	}, [setNumberFormatLocale]);
+	return null;
+}
 
 function render(modal: ReactNode) {
-	act(() => root.render(<QueryClientProvider client={client}>{modal}</QueryClientProvider>));
+	act(() =>
+		root.render(
+			<QueryClientProvider client={client}>
+				<GermanNumberFormat />
+				{modal}
+			</QueryClientProvider>,
+		),
+	);
 }
 
 beforeEach(async () => {
+	previousLocale = getResolvedFormatLocale();
 	vi.useFakeTimers();
 	stubReducedMotion();
 	client = new QueryClient();
 	container = document.body.appendChild(document.createElement("div"));
 	root = createI18nRoot(container);
-	localStorage.setItem(
-		STORAGE_KEYS.GLOBAL_SETTINGS,
-		JSON.stringify({ state: { numberFormatLocale: "de-DE" }, version: 4 }),
-	);
-	window.dispatchEvent(new StorageEvent("storage", { key: STORAGE_KEYS.GLOBAL_SETTINGS }));
 	useBalances.setState(initialBalances());
 	resetSendDraft();
 	close.mockClear();
@@ -183,11 +222,10 @@ afterEach(() => {
 	client.clear();
 	container.remove();
 	resetSendDraft();
-	localStorage.removeItem(STORAGE_KEYS.GLOBAL_SETTINGS);
-	window.dispatchEvent(new StorageEvent("storage", { key: STORAGE_KEYS.GLOBAL_SETTINGS }));
 	vi.restoreAllMocks();
 	vi.unstubAllGlobals();
 	vi.useRealTimers();
+	expect(getResolvedFormatLocale()).toBe(previousLocale);
 });
 
 function capturedAction() {
@@ -198,7 +236,7 @@ function capturedAction() {
 
 describe("Send display to SDK request", () => {
 	it("sends the spot Max to the checksummed recipient and for the asset shown on fee review", async () => {
-		preTransferCheck.mockResolvedValue({ ...activeDestination, fee: "1", userHasSentTx: false });
+		preTransferCheck.mockResolvedValue({ ...activeDestination, fee: "1.25", userHasSentTx: false });
 		render(<SendModal open onOpenChange={close} initialAsset="UBTC" />);
 		const address = enterRecipient();
 		expect(element('[aria-label="Account"]').textContent).toBe("Spot Account");
@@ -207,6 +245,7 @@ describe("Send display to SDK request", () => {
 		expect(max).toEqual({ amount: "2.12345678", asset: selectedAsset });
 		await click(button("Send"));
 		expect(exchange.request).not.toHaveBeenCalled();
+		expect(element('[role="dialog"]').textContent).toContain("one-time fee of 1,25 in a USD stablecoin");
 		const reviewedAddress = reviewedField("Destination address");
 		const [amount, asset] = reviewedField("Amount").split(" ");
 		expect(reviewedAddress).toBe(address);
@@ -226,6 +265,28 @@ describe("Send display to SDK request", () => {
 			token: displayedTokenId(asset),
 			amount: protocolAmount(amount),
 		});
+	});
+
+	it("submits the spot asset selected after changing the account in the dialog", async () => {
+		render(<SendModal open onOpenChange={close} initialAccountType="perp" />);
+		const address = enterRecipient();
+		expect(element('[aria-label="Account"]').textContent).toBe("Perps Account");
+		inputValue(amountInput(), "12");
+
+		await selectOption("Account", "Spot Account");
+		expect(amountInput().value).toBe("");
+		expect(available().asset).toBe("USDC");
+		inputValue(amountInput(), "3");
+		await selectOption("Asset", "BTC");
+		expect(amountInput().value).toBe("");
+		const max = await clickDisplayedMax();
+		expect(max.asset).toBe("BTC");
+		expect(element<HTMLInputElement>('input[aria-label="Destination address"]').value).toBe(address);
+		await click(button("Send"));
+
+		const action = capturedAction();
+		expect(getAddress(String(action.destination))).toBe(getAddress(address));
+		expect(action).toMatchObject({ type: "spotSend", token: displayedTokenId(max.asset), amount: max.amount });
 	});
 
 	it.each([
@@ -278,6 +339,20 @@ describe("Transfer display to SDK request", () => {
 		expect(action).toMatchObject({ type: "usdClassTransfer", amount: max.amount, toPerp: direction[1] === "Perp" });
 	});
 
+	it("pads the displayed USDC Max and sends its canonical decimal string", async () => {
+		useBalances.setState({ withdrawable: "100.5" });
+		render(<TransferModal open onOpenChange={close} />);
+		expect(available().amount).toBe("100,50");
+		const max = await clickDisplayedMax();
+		expect(max.amount).toBe("100.50");
+		await click(button("Transfer"));
+		expect(capturedAction()).toMatchObject({
+			type: "usdClassTransfer",
+			amount: new Big(max.amount).toString(),
+			toPerp: false,
+		});
+	});
+
 	it("transfers exactly the tiny amount accepted from a comma decimal input", async () => {
 		render(<TransferModal open onOpenChange={close} initialDirection="toPerp" />);
 		const amount = inputValue(amountInput(), "0,01999999");
@@ -288,33 +363,38 @@ describe("Transfer display to SDK request", () => {
 	});
 });
 
-it.each(["Send", "Transfer"] as const)(
-	"%s rejects the clicked Max if its source balance falls before the SDK call",
-	async (action) => {
-		const error = vi.spyOn(toast, "error");
-		const release = exchange.delayLegalCheck();
-		if (action === "Send") {
-			render(<SendModal open onOpenChange={close} />);
-			enterRecipient();
-		} else {
-			render(<TransferModal open onOpenChange={close} />);
-		}
-		const max = await clickDisplayedMax();
-		try {
-			await click(button(action));
-			expect(exchange.legalCheck).toHaveBeenCalledOnce();
-			act(() => {
-				if (action === "Transfer") useBalances.setState({ withdrawable: "0.01" });
-				else useBalances.setState({ spotBalances: [{ coin: "USDC", token: 0, total: "0.01", hold: "0" }] });
-			});
-			expect(available().amount).toBe("0,01");
-			expect(amountInput().value).toBe(max.amount);
-		} finally {
-			await act(async () => release());
-		}
-		expect(exchange.signTypedData).not.toHaveBeenCalled();
-		expect(exchange.request).not.toHaveBeenCalled();
-		expect(error).toHaveBeenCalledWith("Balance changed before submission. Review the updated balance and try again.");
-		expect(close).toHaveBeenCalledExactlyOnceWith(false);
-	},
-);
+it.each([
+	["Send", "disabled", "spot"],
+	["Send", "disabled", "perp"],
+	["Send", "unifiedAccount", "spot"],
+	["Send", "portfolioMargin", "spot"],
+	["Transfer", "disabled", "perp"],
+	["Transfer", "disabled", "spot"],
+] as const)("%s in %s rejects Max if the %s source balance falls before the SDK call", async (action, mode, source) => {
+	useBalances.setState({ accountAbstraction: mode });
+	const error = vi.spyOn(toast, "error");
+	const release = exchange.delayLegalCheck();
+	if (action === "Send") {
+		render(<SendModal open onOpenChange={close} initialAccountType={source} />);
+		enterRecipient();
+	} else {
+		render(<TransferModal open onOpenChange={close} initialDirection={source === "spot" ? "toPerp" : "toSpot"} />);
+	}
+	const max = await clickDisplayedMax();
+	try {
+		await click(button(action));
+		expect(exchange.legalCheck).toHaveBeenCalledOnce();
+		act(() => {
+			if (source === "perp") useBalances.setState({ withdrawable: "0.01" });
+			else useBalances.setState({ spotBalances: [{ coin: "USDC", token: 0, total: "0.01", hold: "0" }] });
+		});
+		expect(available().amount).toBe("0,01");
+		expect(amountInput().value).toBe(max.amount);
+	} finally {
+		await act(async () => release());
+	}
+	expect(exchange.signTypedData).not.toHaveBeenCalled();
+	expect(exchange.request).not.toHaveBeenCalled();
+	expect(error).toHaveBeenCalledWith("Balance changed before submission. Review the updated balance and try again.");
+	expect(close).toHaveBeenCalledExactlyOnceWith(false);
+});
