@@ -211,6 +211,9 @@ changes, not evidence that a build has been deployed or accepted on real devices
   whole-lot size splits into levels within that amount, the form says "Order value exceeds the amount
   entered" and blocks the order instead of sending the larger size; submission re-checks the signed
   levels against the amount, including when the confirmation is skipped.
+- Switching the order size between the base token and USD now converts the exact quantity instead of
+  a rounded number, so a very large quantity (past about 9 quadrillion units) can no longer come back
+  one unit larger than the one entered.
 - A scale order's start or end price that is not on the market's tick is now rejected in the form
   with a valid example inside the range, as limit prices already were, instead of being rounded past
   the range or to a different price than the confirmation showed.

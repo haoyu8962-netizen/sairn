@@ -61,7 +61,7 @@ interface SizeForPercentInput {
 }
 
 interface SizeModeToggleInput {
-	sizeValue: number;
+	sizeValue: Numeric;
 	sizeMode: SizeMode;
 	price: number;
 	szDecimals: number;
@@ -289,12 +289,13 @@ export function getSizeForPercent(input: SizeForPercentInput): string {
 }
 
 export function getSizeValueForModeToggle(input: SizeModeToggleInput): string {
-	if (input.sizeValue <= 0 || input.price <= 0) return "";
+	const size = toBig(input.sizeValue);
+	if (!size || size.lte(0) || input.price <= 0) return "";
 
 	if (input.sizeMode === "base") {
-		return Big(input.sizeValue).times(input.price).toFixed(QUOTE_SIZE_INPUT_MAX_DECIMALS, Big.roundDown);
+		return size.times(input.price).toFixed(QUOTE_SIZE_INPUT_MAX_DECIMALS, Big.roundDown);
 	}
-	return formatSizeForInput(input.sizeValue, input.szDecimals);
+	return formatSizeForInput(size, input.szDecimals);
 }
 
 export function getSliderValue(sizeValue: number, maxSize: number): number {

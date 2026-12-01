@@ -124,6 +124,22 @@ describe("size unit conversion", () => {
 		expect(convertedSize).toBeLessThanOrEqual(input.sizeValue);
 		expect(getSizeValueForModeToggle({ ...input, sizeValue: convertedSize, sizeMode: "quote" })).toBe("1000.00");
 	});
+
+	it("converts the exact base string, so switching to quote cannot round a quantity past 2^53 up", () => {
+		const sizeForOrder = "9999999999999999";
+		const quoteInput = getSizeValueForModeToggle({
+			sizeValue: sizeForOrder,
+			sizeMode: "base",
+			price: 0.00000002,
+			szDecimals: 0,
+		});
+
+		expect(quoteInput).toBe("199999999.99");
+		expect(
+			getSizeValueFromInput({ sizeInput: quoteInput, sizeMode: "quote", price: 0.00000002, szDecimals: 0 }),
+		).toBeLessThanOrEqual(Number(sizeForOrder));
+		expect(getSizeValueForModeToggle({ sizeValue: "0", sizeMode: "base", price: 1, szDecimals: 0 })).toBe("");
+	});
 });
 
 function percentInput(

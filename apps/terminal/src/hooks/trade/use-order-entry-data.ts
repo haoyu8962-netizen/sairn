@@ -275,7 +275,7 @@ export function useOrderEntryData({
 
 	function convertSizeForModeToggle(): string {
 		return getSizeValueForModeToggle({
-			sizeValue: derived.sizeValue,
+			sizeValue: derived.sizeForOrder,
 			sizeMode,
 			price: conversionPrice,
 			szDecimals: derived.szDecimals,
