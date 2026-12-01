@@ -65,12 +65,17 @@ function readCompatibleTwapRecord(record: PendingTwapSubmission): PendingTwapSub
 	return { ...record, twapId, activeBaseline: { ready: false, knownIds: ids.slice(2) } };
 }
 
-export function readTwapEvidence(storage: PendingTwapStorage, record: PendingTwapSubmission): PendingTwapSubmission {
+export function readTwapEvidence(
+	storage: PendingTwapStorage,
+	record: PendingTwapSubmission,
+	requireReadable: boolean,
+): PendingTwapSubmission {
 	const submission = readCompatibleTwapRecord(record);
 	let raw: string | null | undefined;
 	try {
 		raw = storage.getItem(keyOf(submission));
-	} catch {
+	} catch (error) {
+		if (requireReadable) throw error;
 		// A read failure cannot supply a baseline for matching by intent.
 	}
 	const evidence = raw ? parseEvidence(raw) : undefined;
@@ -112,41 +117,70 @@ export function writeTwapEvidence(storage: PendingTwapStorage, submission: Pendi
 	}
 }
 
-/** Called under the asset lock before binding an ID. A removed pending record can still own the ID. */
-export function canUseTwapId(
-	storage: PendingTwapStorage | null,
-	submission: PendingTwapSubmission,
-	twapId: number,
-): boolean {
-	if (!storage || !Number.isSafeInteger(twapId) || twapId < 0) return false;
+export type TwapIdClaim = "available" | "owned" | "conflict" | "unavailable";
+
+function readClaimEvidence(storage: PendingTwapStorage, key: string): TwapEvidence | undefined {
 	try {
-		const prefix = scope(submission);
-		const ownKey = keyOf(submission);
-		for (let index = 0; index < storage.length; index += 1) {
-			const key = storage.key(index);
-			if (!key?.startsWith(prefix)) continue;
-			const evidence = parseEvidence(storage.getItem(key) ?? "");
-			if (!evidence) return false;
-			if (evidence.twapId === undefined) continue;
-			if (key === ownKey && evidence.twapId !== twapId) return false;
-			if (key !== ownKey && evidence.twapId === twapId) return false;
-		}
-		return true;
+		return parseEvidence(storage.getItem(key) ?? "");
 	} catch {
-		return false;
+		return undefined;
 	}
 }
 
-/** Discard an obsolete guessable baseline after a write failure. A stored ambiguity still applies on reload. */
-export function forgetUnboundTwapEvidence(storage: PendingTwapStorage | null, submission: PendingTwapSubmission): void {
+/** A removed pending record can still own an ID. Unreadable evidence cannot hide a proven conflict. */
+export function readTwapIdClaim(
+	storage: PendingTwapStorage | null,
+	submission: PendingTwapSubmission,
+	twapId: number,
+): TwapIdClaim {
+	if (!storage || !Number.isSafeInteger(twapId) || twapId < 0) return "unavailable";
 	try {
+		const prefix = scope(submission);
+		const ownKey = keyOf(submission);
+		let owned = false;
+		let unreadable = false;
+		for (let index = 0; index < storage.length; index += 1) {
+			const key = storage.key(index);
+			if (!key?.startsWith(prefix)) continue;
+			const evidence = readClaimEvidence(storage, key);
+			if (!evidence) {
+				unreadable = true;
+				continue;
+			}
+			if (evidence.twapId === undefined) continue;
+			if (key === ownKey) {
+				if (evidence.twapId !== twapId) return "conflict";
+				owned = true;
+			} else if (evidence.twapId === twapId) {
+				return "conflict";
+			}
+		}
+		if (unreadable) return "unavailable";
+		return owned ? "owned" : "available";
+	} catch {
+		return "unavailable";
+	}
+}
+
+/** A pending submission must retain its ambiguity marker. Once its main key is gone, only an ID claim is needed. */
+export function forgetUnboundTwapEvidence(
+	storage: PendingTwapStorage | null,
+	submission: PendingTwapSubmission,
+	removedSubmissionKey?: string,
+): void {
+	try {
+		if (removedSubmissionKey !== undefined && storage?.getItem(removedSubmissionKey) !== null) return;
 		const key = keyOf(submission);
 		const raw = storage?.getItem(key);
 		const evidence = raw ? parseEvidence(raw) : undefined;
-		if (evidence && evidence.twapId === undefined && (evidence.activeReady || evidence.historyReady))
+		if (
+			evidence &&
+			evidence.twapId === undefined &&
+			(removedSubmissionKey !== undefined || evidence.activeReady || evidence.historyReady)
+		)
 			storage?.removeItem(key);
 	} catch {
-		// The submitting tab also retains the ID in memory while storage is inaccessible.
+		// Keep any evidence whose scope or binding could not be checked.
 	}
 }
 

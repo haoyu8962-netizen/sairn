@@ -161,7 +161,7 @@ export function useTrackedTwapOrder(options: UseTrackedTwapOrderOptions = {}) {
 				const twapId = getRunningTwapId(result);
 				const promoted =
 					twapId !== undefined &&
-					getPendingTwapActions().recordTwapId(submission.id, twapId) &&
+					getPendingTwapActions().recordTwapId(submission.id, twapId, "sdk") &&
 					promoteTwapReservationToActive(lease, {
 						intent,
 						pendingSubmissionId: submission.id,

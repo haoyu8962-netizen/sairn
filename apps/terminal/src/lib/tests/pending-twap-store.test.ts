@@ -93,6 +93,50 @@ describe("pending TWAP store", () => {
 		expect(hasPendingTwapForAsset("Mainnet", USER, 8)).toBe(false);
 	});
 
+	it("rolls back unbound evidence when add cannot write the pending key", () => {
+		const storage = new MemoryStorage();
+		const actions = createPendingTwapStore(storage).getState().actions;
+		const write = storage.setItem.bind(storage);
+		const set = vi.spyOn(storage, "setItem").mockImplementation((key, value) => {
+			if (key.startsWith(SUBMISSION_STORAGE_PREFIX)) throw new DOMException("full", "QuotaExceededError");
+			write(key, value);
+		});
+		expect(() => actions.add(createInput())).toThrow(PendingTwapPersistenceError);
+		expect(set.mock.calls.some(([key]) => key.includes(":evidence-v1:"))).toBe(true);
+		expect(storage.length).toBe(0);
+	});
+
+	it.each([true, false])("discards orphan evidence on removal with baseline ready=%s", (ready) => {
+		const storage = new MemoryStorage();
+		const actions = createPendingTwapStore(storage).getState().actions;
+		const input = createInput();
+		const submission = actions.add({
+			...input,
+			activeBaseline: { ...input.activeBaseline, ready },
+			historyBaseline: { ...input.historyBaseline, ready },
+		});
+		actions.remove(submission.id);
+		expect(storage.length).toBe(0);
+	});
+
+	it("retains the disabled evidence while removal of the pending key is denied", () => {
+		const storage = new MemoryStorage();
+		const actions = createPendingTwapStore(storage).getState().actions;
+		const submission = actions.add(createInput());
+		actions.disableIntentMatching(submission.id);
+		const remove = storage.removeItem.bind(storage);
+		vi.spyOn(storage, "removeItem").mockImplementation((key) => {
+			if (key.startsWith(SUBMISSION_STORAGE_PREFIX)) throw new Error("cannot remove pending");
+			remove(key);
+		});
+		actions.remove(submission.id);
+		expect(storage.length).toBe(2);
+		expect(createPendingTwapStore(storage).getState().actions.readSubmission(submission.id)).toMatchObject({
+			activeBaseline: { ready: false },
+			historyBaseline: { ready: false },
+		});
+	});
+
 	it("keeps the pending fact readable by older tabs without letting them guess a returned ID", () => {
 		const storage = new MemoryStorage();
 		const actions = createPendingTwapStore(storage).getState().actions;
@@ -144,6 +188,34 @@ describe("pending TWAP store", () => {
 		expect(snapshot).toMatchObject([
 			{ id: submission.id, activeBaseline: { ready: false }, historyBaseline: { ready: false } },
 		]);
+	});
+
+	it("does not recreate a pending record removed by another tab during an ambiguity write", () => {
+		vi.useFakeTimers();
+		try {
+			const storage = new MemoryStorage();
+			const actions = createPendingTwapStore(storage).getState().actions;
+			const submission = createLegacyTwapStore(storage).getState().actions.add(createInput());
+			const otherTab = createPendingTwapStore(storage).getState().actions;
+			const key = `${SUBMISSION_STORAGE_PREFIX}Mainnet:${USER}:${submission.id}`;
+			const expiry = submission.createdAt + TWAP_RECONCILIATION_MAX_AGE_MS;
+			vi.setSystemTime(expiry - 1);
+			const write = storage.setItem.bind(storage);
+			let absentBeforeMainUpdate = false;
+			vi.spyOn(storage, "setItem").mockImplementation((name, value) => {
+				write(name, value);
+				if (name.startsWith(SUBMISSION_STORAGE_PREFIX)) return;
+				vi.setSystemTime(expiry);
+				otherTab.prune(expiry);
+				absentBeforeMainUpdate = storage.getItem(key) === null;
+			});
+			actions.disableIntentMatching(submission.id);
+			expect(absentBeforeMainUpdate).toBe(true);
+			expect(storage.getItem(key)).toBeNull();
+			expect(createPendingTwapStore(storage).getState().submissions).toHaveLength(0);
+		} finally {
+			vi.useRealTimers();
+		}
 	});
 
 	it("recovers the exact ID after a failed evidence write and a legacy tab rewrites the timeout", () => {
@@ -240,6 +312,24 @@ describe("pending TWAP store", () => {
 		},
 	);
 
+	it("rejects a settled ID without changing the next submission or preventing its actual ID", () => {
+		const storage = new MemoryStorage();
+		const actions = createPendingTwapStore(storage).getState().actions;
+		const first = actions.add(createInput());
+		expect(actions.recordTwapId(first.id, 73)).toBe(true);
+		expect(actions.resolve(first.id)?.id).toBe(first.id);
+		const second = actions.add(createInput());
+		const evidenceKey = Array.from({ length: storage.length }, (_, index) => storage.key(index)).find(
+			(key) => key?.includes(":evidence-v1:") && key.includes(second.id),
+		);
+		if (!evidenceKey) throw new Error("Expected baseline evidence");
+		const baseline = storage.getItem(evidenceKey);
+		expect(actions.recordTwapId(second.id, 73)).toBe(false);
+		expect([actions.readSubmission(second.id), storage.getItem(evidenceKey)]).toEqual([second, baseline]);
+		expect(actions.canUseTwapId(second, 74)).toBe(true);
+		expect(actions.recordTwapId(second.id, 74)).toBe(true);
+	});
+
 	it("keeps the exchange ID attributed after its submission leaves the pending set", () => {
 		const storage = new MemoryStorage();
 		const actions = createPendingTwapStore(storage).getState().actions;
@@ -255,6 +345,18 @@ describe("pending TWAP store", () => {
 		expect(nextTab.recordTwapId(testnet.id, 73)).toBe(true);
 		nextTab.prune(Date.now() + TWAP_RECONCILIATION_MAX_AGE_MS);
 		expect(storage.length).toBe(0);
+	});
+
+	it("does not turn an unverifiable snapshot candidate into a receipt", () => {
+		const storage = new MemoryStorage();
+		const actions = createPendingTwapStore(storage).getState().actions;
+		const submission = actions.add(createInput());
+		const unreadable = `${STORAGE_KEYS.PENDING_TWAPS}:evidence-v1:Mainnet:${USER}:older:${Date.now()}`;
+		storage.setItem(unreadable, "{");
+		expect(actions.recordTwapId(submission.id, 73)).toBe(false);
+		storage.removeItem(unreadable);
+		expect(actions.readSubmission(submission.id)).toEqual(submission);
+		expect(actions.recordTwapId(submission.id, 74)).toBe(true);
 	});
 
 	it("persists ambiguity for both submissions when an unknown legacy intent is retried", () => {

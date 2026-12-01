@@ -5,6 +5,7 @@ import { act, createElement, Fragment } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { TwapReconciliation } from "@/components/trade/twap-reconciliation";
+import { STORAGE_KEYS } from "@/config/app";
 import { TWAP_RECONCILIATION_CONFIRMATION_WINDOW_MS, type TwapStateLike } from "@/domain/trade/twap";
 import { useTrackedTwapOrder } from "@/hooks/trade/use-tracked-twap-order";
 import {
@@ -293,6 +294,47 @@ describe("useTrackedTwapOrder", () => {
 		},
 	);
 
+	it("keeps an unbound request unknown when the host left during the original send", async () => {
+		vi.useFakeTimers();
+		const host = (observe: boolean) =>
+			createElement(Fragment, null, createElement(Probe), observe && createElement(TwapReconciliation));
+		await act(async () => root.render(host(true)));
+		if (!hookValue) throw new Error("Expected tracked TWAP hook");
+		const { submitTwap } = hookValue;
+		let rejectRequest!: (error: Error) => void;
+		mocks.mutateAsync.mockImplementationOnce(
+			() =>
+				new Promise<never>((_, reject) => {
+					rejectRequest = reject;
+				}),
+		);
+		let pending!: ReturnType<typeof submitTwap>;
+		await act(async () => {
+			pending = submitTwap(createParams(), {
+				coin: "BTC",
+				queueId: "interrupted-send",
+				riskContext: CROSS_PERP_RISK_CONTEXT,
+			});
+		});
+		expect(mocks.mutateAsync).toHaveBeenCalledOnce();
+		await act(async () => root.render(host(false)));
+		mocks.activeStates = [
+			[
+				73,
+				{ coin: "BTC", side: "B", sz: "1.25", minutes: 30, reduceOnly: false, randomize: true, timestamp: Date.now() },
+			],
+		];
+		await act(async () => root.render(host(true)));
+		const result = await act(async () => {
+			rejectRequest(new HttpRequestError({ detail: "Request timed out after 10000 ms" }));
+			return pending;
+		});
+		if (result.state !== "reconciling") throw new Error("Expected an ambiguous TWAP result");
+		await act(() => vi.advanceTimersByTimeAsync(TWAP_RECONCILIATION_CONFIRMATION_WINDOW_MS));
+		expect(getOrderQueueItem("interrupted-send")?.status).toBe("unconfirmed");
+		expect(getPendingTwapActions().readSubmission(result.submissionId)?.twapId).toBeUndefined();
+	});
+
 	it("marks an HTTP timeout as reconciling and blocks another TWAP for the same asset", async () => {
 		mocks.mutateAsync.mockRejectedValueOnce(new HttpRequestError({ detail: "Request timed out after 10000 ms" }));
 		if (!hookValue) throw new Error("Expected tracked TWAP hook");
@@ -422,6 +464,7 @@ describe("useTrackedTwapOrder", () => {
 		});
 
 		expect(hasPendingTwapForAsset("Mainnet", USER, 10)).toBe(false);
+		expect(Object.keys(localStorage).filter((key) => key.includes(":evidence-v1:"))).toEqual([]);
 	});
 
 	it("treats HTTP 429 as a definitive rejection without leaving the asset blocked", async () => {
@@ -648,6 +691,106 @@ describe("useTrackedTwapOrder", () => {
 		const restored = createPendingTwapStore().getState().submissions;
 		expect(restored).toMatchObject([{ twapId: 79 }]);
 		expect(result).toEqual({ state: "reconciling", submissionId: restored[0]?.id });
+	});
+
+	it.each(["invalid JSON", "failed read", "unreadable baseline"])(
+		"keeps a duplicate SDK receipt pending with %s",
+		async (failure) => {
+			const accepted = {
+				status: "ok",
+				response: { type: "twapOrder", data: { status: { running: { twapId: 73 } } } },
+			};
+			mocks.mutateAsync.mockResolvedValue(accepted);
+			if (!hookValue) throw new Error("Expected tracked TWAP hook");
+			const { submitTwap } = hookValue;
+			const options = { coin: "BTC", riskContext: CROSS_PERP_RISK_CONTEXT };
+			await act(async () => {
+				await expect(submitTwap(createParams(20), options)).resolves.toMatchObject({ state: "confirmed" });
+			});
+			const invalid = `${STORAGE_KEYS.PENDING_TWAPS}:evidence-v1:Mainnet:${USER}:older:${Date.now()}`;
+			const claimedKey = Object.keys(localStorage).find((key) => key.includes(":evidence-v1:"));
+			if (!claimedKey) throw new Error("Expected the first SDK receipt");
+			const claim = localStorage.getItem(claimedKey);
+			if (!claim) throw new Error("Expected a persisted claim");
+			localStorage.removeItem(claimedKey);
+			localStorage.setItem(invalid, "{");
+			localStorage.setItem(claimedKey, claim);
+			let unreadableKey = failure === "failed read" ? invalid : undefined;
+			if (failure === "unreadable baseline") {
+				mocks.mutateAsync.mockImplementationOnce(async () => {
+					unreadableKey = Object.keys(localStorage).find(
+						(key) => key.includes(":evidence-v1:") && key !== invalid && key !== claimedKey,
+					);
+					return accepted;
+				});
+			}
+			const getItem = Storage.prototype.getItem;
+			const read = vi.spyOn(Storage.prototype, "getItem").mockImplementation(function (this: Storage, key: string) {
+				if (key === unreadableKey) throw new Error("storage read unavailable");
+				return getItem.call(this, key);
+			});
+			const result = await act(() => submitTwap(createParams(21), options));
+			if (result.state !== "reconciling") throw new Error("Expected the duplicate receipt to remain pending");
+			read.mockRestore();
+			localStorage.removeItem(invalid);
+			const actions = getPendingTwapActions();
+			const pending = actions.readSubmission(result.submissionId);
+			if (!pending) throw new Error("Expected the second submission to remain pending");
+			expect(pending.twapId).toBeUndefined();
+			mocks.activeStates = [
+				[
+					74,
+					{
+						coin: "BTC",
+						side: "B",
+						sz: "1.25",
+						minutes: 30,
+						reduceOnly: false,
+						randomize: true,
+						timestamp: Date.now(),
+					},
+				],
+			];
+			await act(async () => root.render(createElement(TwapReconciliation)));
+			expect(actions.readSubmission(result.submissionId)?.id).toBe(result.submissionId);
+			expect(actions.canUseTwapId(pending, 74)).toBe(false);
+			expect(localStorage.getItem(claimedKey)).toBe(claim);
+		},
+	);
+
+	it("retains the SDK receipt across reload while another TWAP evidence record is unreadable", async () => {
+		const invalid = `${STORAGE_KEYS.PENDING_TWAPS}:evidence-v1:Mainnet:${USER}:older:${Date.now() - 60_000}`;
+		localStorage.setItem(invalid, "{");
+		mocks.mutateAsync.mockResolvedValueOnce({
+			status: "ok",
+			response: { type: "twapOrder", data: { status: { running: { twapId: 80 } } } },
+		});
+		if (!hookValue) throw new Error("Expected tracked TWAP hook");
+		const { submitTwap } = hookValue;
+		const result = await act(() => submitTwap(createParams(21), { coin: "BTC", riskContext: CROSS_PERP_RISK_CONTEXT }));
+		if (result.state !== "reconciling") throw new Error("Expected a pending submission");
+		const { submissionId } = result;
+		const reopened = createPendingTwapStore().getState().actions;
+		const pending = reopened.readSubmission(submissionId);
+		expect(pending).toMatchObject({ id: submissionId, twapId: 80 });
+		if (!pending) throw new Error("Expected a persisted SDK receipt");
+		const evidenceKey = Object.keys(localStorage).find(
+			(key) => key.includes(":evidence-v1:") && key.includes(submissionId),
+		);
+		if (!evidenceKey) throw new Error("Expected the original baseline evidence");
+		expect(JSON.parse(localStorage.getItem(evidenceKey) ?? "null")).toEqual({ activeReady: true, historyReady: true });
+		expect(reopened.canUseTwapId(pending, 80)).toBeNull();
+		expect(reopened.resolve(submissionId)).toBeNull();
+		expect(localStorage.getItem(invalid)).toBe("{");
+		localStorage.setItem(invalid, JSON.stringify({ activeReady: true, historyReady: true, twapId: 80 }));
+		expect(reopened.recordTwapId(submissionId, 80)).toBe(false);
+		expect(reopened.resolve(submissionId)).toBeNull();
+		localStorage.removeItem(invalid);
+		expect(reopened.canUseTwapId(pending, 81)).toBe(false);
+		expect(reopened.resolve(submissionId)).toBeNull();
+		expect(reopened.recordTwapId(submissionId, 80)).toBe(true);
+		expect(reopened.resolve(submissionId)).toMatchObject({ id: submissionId, twapId: 80 });
+		expect(mocks.mutateAsync).toHaveBeenCalledOnce();
 	});
 
 	it("keeps an accepted TWAP pending when its returned ID cannot be persisted", async () => {
