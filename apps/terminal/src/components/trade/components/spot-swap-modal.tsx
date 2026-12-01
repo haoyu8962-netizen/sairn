@@ -10,7 +10,7 @@ import { ORDER_MIN_NOTIONAL_USD } from "@/config/trade";
 import { TRADE_PANEL_LABELS } from "@/config/trade-panel-labels";
 import { getSpotAvailable, getSpotAvailableValue, getSpotBalance } from "@/domain/trade/balances";
 import { getCloseOrderFeedbackChildren } from "@/domain/trade/close-order-feedback";
-import { formatPriceForOrder, formatSizeForOrder, throwIfAnyResponseError } from "@/domain/trade/orders";
+import { formatSizeForOrder, throwIfAnyResponseError } from "@/domain/trade/orders";
 import {
 	assertSpotSwapExecutionAllowed,
 	type SpotSwapExecutionState,
@@ -201,6 +201,7 @@ function SpotSwapModalContent({ initialFromToken, initialToToken, mode, opening,
 				bids: liveOrderbook?.levels[0],
 				asks: liveOrderbook?.levels[1],
 				referencePrice: spotMarket?.markPx,
+				assetId: spotMarket?.assetId ?? -1,
 				szDecimals,
 				slippageBps: DEFAULT_SWAP_SLIPPAGE_BPS,
 				takerFeeRate: takerRate,
@@ -212,6 +213,7 @@ function SpotSwapModalContent({ initialFromToken, initialToToken, mode, opening,
 			builderConfig?.f,
 			isBuying,
 			liveOrderbook?.levels,
+			spotMarket?.assetId,
 			spotMarket?.markPx,
 			spotMarket?.isStablePair,
 			szDecimals,
@@ -223,7 +225,7 @@ function SpotSwapModalContent({ initialFromToken, initialToToken, mode, opening,
 		return {
 			a: spotMarket.assetId,
 			b: isBuying,
-			p: formatPriceForOrder(quote.limitPrice, { assetId: spotMarket.assetId, szDecimals }),
+			p: quote.limitPrice,
 			s: formatSizeForOrder(quote.orderSize, szDecimals),
 			r: false,
 			t: { limit: { tif: "FrontendMarket" as const } },

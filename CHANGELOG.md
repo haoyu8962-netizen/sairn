@@ -176,6 +176,12 @@ changes, not evidence that a build has been deployed or accepted on real devices
 
 ### Fixed
 
+- Spot Swap no longer signs a price past the 1% slippage tolerance. The protection price used to be
+  rounded to the market's tick only when the order was built, so a buy could round up (for example
+  0.0005151 to 0.00052) and spend more than the quote checked against the balance; it is now rounded
+  toward the user (down for a buy, up for a sell) before the quote is computed, the same price sizes
+  the depth, the maximum spend and the order, and the last check before signing refuses an order
+  whose price times size exceeds the confirmed maximum or the balance.
 - Market Close and Reverse on a position whose market has a running TWAP now say that a TWAP is
   active, as Close All already did, instead of "Another order for this market is still being
   confirmed.", which suggested that waiting would help. Nothing is sent in either case.
