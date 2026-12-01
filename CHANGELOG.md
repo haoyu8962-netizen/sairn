@@ -183,6 +183,20 @@ changes, not evidence that a build has been deployed or accepted on real devices
   the depth, the maximum spend and the order, and the last check before signing refuses an order
   whose maximum spend (price times size for a buy, the size for a sell) exceeds the confirmed maximum
   or the balance of the token it spends.
+- A Vault deposit or withdrawal is reconciled against the whole ledger window, not only its first
+  500 entries: on a busy account the new transfer could sit on the second page, so the result stayed
+  unconfirmed even after the Vault changed. A ledger that cannot be read completely now stops the
+  request before signing and keeps the pending record after signing.
+- Close All and other multi-order confirmations no longer let an older order status replace a newer
+  one: a late reply that said an order was still open could undo its confirmed fill and leave the
+  whole batch unconfirmed. A final status never goes back to open, and reports are ordered by the
+  exchange's status time.
+- The funding chart and the deposits and withdrawals list now share the per-minute history budget
+  with the exports, and that budget reserves a request's weight when it lets it through, so reads
+  that start together can no longer pass one check and exceed it.
+- Reconnects of the shared WebSocket now count against the same per-minute connection budget as the
+  order-book connections. A recovery still starts at once while there is room; a tab whose network
+  kept dropping could otherwise open more new connections a minute than Hyperliquid allows.
 - Market Close and Reverse on a position whose market has a running TWAP now say that a TWAP is
   active, as Close All already did, instead of "Another order for this market is still being
   confirmed.", which suggested that waiting would help. Nothing is sent in either case.
