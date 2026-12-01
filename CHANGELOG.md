@@ -90,6 +90,8 @@ changes, not evidence that a build has been deployed or accepted on real devices
 
 ### Changed
 
+- The leaderboard API parses each trader's sort value once per sort instead of in every comparison, so
+  the first sort after a snapshot refresh is several times faster; the order is unchanged.
 - The Vaults list sorts once when the Vault data or your account changes instead of on every keystroke
   of the search box; the order is unchanged. The public Vault list request now gives up after 20 seconds
   and shows the usual Retry instead of loading indefinitely.
