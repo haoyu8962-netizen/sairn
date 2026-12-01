@@ -267,7 +267,13 @@ export function OrderReconciliation() {
 			) {
 				continue;
 			}
-			const completed = getPendingOrderActions().resolve(env, address, update.order.cloid, update.status);
+			const completed = getPendingOrderActions().resolve(
+				env,
+				address,
+				update.order.cloid,
+				update.status,
+				update.statusTimestamp,
+			);
 			if (completed) completeReconciliation(completed);
 		}
 	}, [activeSubmissionIds, address, env, orderUpdates, submissions]);
@@ -304,7 +310,13 @@ export function OrderReconciliation() {
 						try {
 							const result = await info.orderStatus({ user, oid: child.cloid });
 							if (result.status !== "order" || !getPendingOrderActions().owns(child.submissionId)) return;
-							const completed = getPendingOrderActions().resolve(env, user, child.cloid, result.order.status);
+							const completed = getPendingOrderActions().resolve(
+								env,
+								user,
+								child.cloid,
+								result.order.status,
+								result.order.statusTimestamp,
+							);
 							if (completed) completeReconciliation(completed);
 						} catch {
 							return;

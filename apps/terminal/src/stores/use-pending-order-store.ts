@@ -1,3 +1,7 @@
+import {
+	hasHistoricalOrderStatusPhase,
+	shouldReplaceHistoricalOrder,
+} from "@sairn/hl-react/registries/historical-orders";
 import { create } from "zustand";
 import { STORAGE_KEYS } from "@/config/app";
 import { isPartialIocExecutionForOrder, isValidOrderExecutionSummary } from "@/domain/trade/order-execution-summary";
@@ -109,6 +113,7 @@ const pendingOrderSubmissionSchema = z.object({
 			assetId: z.number().int().nonnegative(),
 			cloid: cloidSchema,
 			status: z.string().optional(),
+			statusTimestamp: z.number().int().nonnegative().optional(),
 			attempts: z.number().int().nonnegative(),
 			nextCheckAt: z.number().int().nonnegative(),
 		}),
@@ -121,6 +126,8 @@ const PENDING_ORDER_SUBMISSION_STORAGE_PREFIX = `${STORAGE_KEYS.PENDING_ORDERS}:
 
 export interface PendingOrderChild extends TrackedOrderChild {
 	status?: OrderProcessingStatus;
+	/** Exchange time of `status`, when the source reported one. */
+	statusTimestamp?: number;
 	attempts: number;
 	nextCheckAt: number;
 }
@@ -182,6 +189,7 @@ interface PendingOrderStore {
 			user: string,
 			cloid: string,
 			status: OrderProcessingStatus,
+			statusTimestamp?: number,
 		) => PendingOrderSubmission | null;
 		markUnconfirmed: (id: string, markedAt: number) => PendingOrderSubmission | null;
 		prune: (now: number) => void;
@@ -454,7 +462,7 @@ export function createPendingOrderStore(storage: PendingOrderStorage | null = ge
 					return { submissions: mergeMutationWithPersistedSnapshot(storage, submissions, changed) };
 				});
 			},
-			resolve: (env, user, cloid, status) => {
+			resolve: (env, user, cloid, status, statusTimestamp) => {
 				let completed: PendingOrderSubmission | null = null;
 				set((state) => {
 					const normalizedUser = user.toLowerCase();
@@ -465,11 +473,11 @@ export function createPendingOrderStore(storage: PendingOrderStorage | null = ge
 					const submissions = current.flatMap((submission) => {
 						if (submission.env !== env || submission.user !== normalizedUser) return [submission];
 						const matchingChild = submission.children.find((child) => child.cloid.toLowerCase() === normalizedCloid);
-						if (!matchingChild || matchingChild.status === status) return [submission];
+						if (!matchingChild || !shouldApplyOrderStatus(matchingChild, status, statusTimestamp)) return [submission];
 						const next = {
 							...submission,
 							children: submission.children.map((child) =>
-								child.cloid.toLowerCase() === normalizedCloid ? { ...child, status } : child,
+								child.cloid.toLowerCase() === normalizedCloid ? { ...child, status, statusTimestamp } : child,
 							),
 						};
 						if (next.children.every((child) => isOrderStatusFinalForSubmission(next, child.status))) {
@@ -664,6 +672,32 @@ export function isOrderStatusFinalForSubmission(
 ): boolean {
 	if (status === undefined) return false;
 	if (submission.confirmationMode !== "filled") return true;
+	return status !== "open" && status !== "triggered";
+}
+
+/**
+ * Whether a reported order status may replace the one already recorded. A status the protocol treats as
+ * final never goes back to `open` or `triggered`, whatever the source; with both exchange timestamps
+ * known, an older report is ignored and reports of the same millisecond are ordered by phase.
+ */
+function shouldApplyOrderStatus(
+	current: Pick<PendingOrderChild, "status" | "statusTimestamp">,
+	status: OrderProcessingStatus,
+	statusTimestamp: number | undefined,
+): boolean {
+	if (current.status === undefined) return true;
+	if (current.status === status) return false;
+	if (isProtocolFinalOrderStatus(current.status) && !isProtocolFinalOrderStatus(status)) return false;
+	if (current.statusTimestamp === undefined || statusTimestamp === undefined) return true;
+	if (statusTimestamp !== current.statusTimestamp) return statusTimestamp > current.statusTimestamp;
+	if (!hasHistoricalOrderStatusPhase(current.status) || !hasHistoricalOrderStatusPhase(status)) return true;
+	return shouldReplaceHistoricalOrder(
+		{ status: current.status, statusTimestamp: current.statusTimestamp },
+		{ status, statusTimestamp },
+	);
+}
+
+function isProtocolFinalOrderStatus(status: OrderProcessingStatus): boolean {
 	return status !== "open" && status !== "triggered";
 }
 

@@ -80,7 +80,9 @@ const mocks = vi.hoisted(() => ({
 	infoToast: vi.fn(),
 	errorToast: vi.fn(),
 	dismissToast: vi.fn(),
-	orderUpdatesData: undefined as Array<{ order: { cloid?: `0x${string}` }; status: OrderProcessingStatus }> | undefined,
+	orderUpdatesData: undefined as
+		| Array<{ order: { cloid?: `0x${string}` }; status: OrderProcessingStatus; statusTimestamp?: number }>
+		| undefined,
 	openOrdersData: undefined as
 		| { orders: Array<{ oid: number; sz: string; triggerPx: string; limitPx?: string }> }
 		| undefined,
@@ -319,6 +321,48 @@ describe("OrderReconciliation", () => {
 		expect(hasPendingOrderForAssets("Mainnet", USER, [8])).toBe(false);
 		expect(findQueueForAsset(8)).toMatchObject({ status: "success", outcome: "filled" });
 		expect(mocks.successToast).not.toHaveBeenCalled();
+	});
+
+	it("close-all-reconciliation-ignores-late-older-rest-state", async () => {
+		const first = "0x00000000000000000000000000000071" as const;
+		const second = "0x00000000000000000000000000000072" as const;
+		getPendingOrderActions().add({
+			env: "Mainnet",
+			user: USER,
+			intentKey: "close-all",
+			exclusiveAssetLock: true,
+			confirmationMode: "filled",
+			children: [
+				{ assetId: 71, cloid: first },
+				{ assetId: 72, cloid: second },
+			],
+		});
+		let answerFirst: ((value: unknown) => void) | undefined;
+		mocks.infoOrderStatus.mockImplementation(({ oid }: { oid: string }) =>
+			oid === first
+				? new Promise((resolve) => {
+						answerFirst = resolve;
+					})
+				: Promise.resolve({ status: "order", order: { status: "open", statusTimestamp: 90 } }),
+		);
+
+		act(() => root.render(createReconciliation()));
+		await act(() => vi.advanceTimersByTimeAsync(3_000));
+		expect(answerFirst).toBeDefined();
+
+		mocks.orderUpdatesData = [{ order: { cloid: first }, status: "filled", statusTimestamp: 200 }];
+		act(() => root.render(createReconciliation()));
+		mocks.orderUpdatesData = [];
+		act(() => root.render(createReconciliation()));
+		await act(async () => {
+			answerFirst?.({ status: "order", order: { status: "open", statusTimestamp: 100 } });
+		});
+
+		mocks.orderUpdatesData = [{ order: { cloid: second }, status: "filled", statusTimestamp: 300 }];
+		act(() => root.render(createReconciliation()));
+
+		expect(hasPendingOrderForAssets("Mainnet", USER, [71, 72])).toBe(false);
+		expect(findQueueForAsset(71)).toMatchObject({ status: "success", outcome: "filled" });
 	});
 
 	it("keeps unknown orders pending and limits each polling pass", async () => {

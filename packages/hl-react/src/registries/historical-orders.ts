@@ -38,6 +38,11 @@ const STATUS_PHASE = {
 	tooManyOpenOrdersRejected: 2,
 } as const satisfies Record<HistoricalOrderStatus, 0 | 1 | 2>;
 
+/** Whether `status` has a known lifecycle phase; a status newer than the SDK types has none. */
+export function hasHistoricalOrderStatusPhase(status: string): status is HistoricalOrderStatus {
+	return Object.hasOwn(STATUS_PHASE, status);
+}
+
 export function shouldReplaceHistoricalOrder(
 	existing: HistoricalOrderSnapshot,
 	incoming: HistoricalOrderSnapshot,

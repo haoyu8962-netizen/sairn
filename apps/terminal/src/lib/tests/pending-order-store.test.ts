@@ -186,6 +186,83 @@ describe("pending order store", () => {
 		expect(hasPendingOrderForAssets("Mainnet", USER, [0])).toBe(false);
 	});
 
+	describe("close-all-reconciliation-ignores-late-older-rest-state", () => {
+		function addFilledConfirmation(cloids: `0x${string}`[]) {
+			return getPendingOrderActions().add({
+				env: "Mainnet",
+				user: USER,
+				intentKey: "close-all",
+				exclusiveAssetLock: true,
+				confirmationMode: "filled",
+				children: cloids.map((cloid, index) => ({ assetId: 60 + index, cloid })),
+			});
+		}
+
+		function childStatus(cloid: string) {
+			return createPendingOrderStore(window.localStorage)
+				.getState()
+				.submissions.flatMap((submission) => submission.children)
+				.find((child) => child.cloid === cloid)?.status;
+		}
+
+		it("keeps a newer fill when an older open reply arrives later", () => {
+			const first = "0x00000000000000000000000000000061" as const;
+			const second = "0x00000000000000000000000000000062" as const;
+			addFilledConfirmation([first, second]);
+
+			expect(getPendingOrderActions().resolve("Mainnet", USER, first, "filled", 200)).toBeNull();
+			expect(getPendingOrderActions().resolve("Mainnet", USER, first, "open", 100)).toBeNull();
+			expect(childStatus(first)).toBe("filled");
+
+			const completed = getPendingOrderActions().resolve("Mainnet", USER, second, "filled", 300);
+			expect(completed?.children.map((child) => child.status)).toEqual(["filled", "filled"]);
+			expect(hasPendingOrderForAssets("Mainnet", USER, [60, 61])).toBe(false);
+		});
+
+		it("never moves a protocol final status back to open or triggered, even with a later timestamp or none", () => {
+			const first = "0x00000000000000000000000000000063" as const;
+			const second = "0x00000000000000000000000000000064" as const;
+			addFilledConfirmation([first, second]);
+
+			getPendingOrderActions().resolve("Mainnet", USER, first, "canceled");
+			getPendingOrderActions().resolve("Mainnet", USER, first, "open", 500);
+			getPendingOrderActions().resolve("Mainnet", USER, first, "triggered");
+			expect(childStatus(first)).toBe("canceled");
+		});
+
+		it("orders updates of the same millisecond by phase and ignores older final updates", () => {
+			const first = "0x00000000000000000000000000000065" as const;
+			const second = "0x00000000000000000000000000000066" as const;
+			addFilledConfirmation([first, second]);
+
+			getPendingOrderActions().resolve("Mainnet", USER, first, "triggered", 100);
+			getPendingOrderActions().resolve("Mainnet", USER, first, "open", 100);
+			expect(childStatus(first)).toBe("triggered");
+			getPendingOrderActions().resolve("Mainnet", USER, first, "open", 150);
+			expect(childStatus(first)).toBe("open");
+
+			getPendingOrderActions().resolve("Mainnet", USER, second, "filled", 300);
+			getPendingOrderActions().resolve("Mainnet", USER, second, "canceled", 250);
+			expect(childStatus(second)).toBe("filled");
+		});
+
+		it("restores a status timestamp from storage and still rejects an older reply", () => {
+			const first = "0x00000000000000000000000000000067" as const;
+			const second = "0x00000000000000000000000000000068" as const;
+			addFilledConfirmation([first, second]);
+			getPendingOrderActions().resolve("Mainnet", USER, first, "triggered", 400);
+
+			const reloaded = createPendingOrderStore(window.localStorage);
+			reloaded.getState().actions.resolve("Mainnet", USER, first, "open", 300);
+			expect(
+				reloaded
+					.getState()
+					.submissions.flatMap((submission) => submission.children)
+					.find((child) => child.cloid === first)?.status,
+			).toBe("triggered");
+		});
+	});
+
 	it("scopes duplicate protection by network and actual user", () => {
 		getPendingOrderActions().add({
 			env: "Mainnet",
