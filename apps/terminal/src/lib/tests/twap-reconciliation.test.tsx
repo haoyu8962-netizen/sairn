@@ -300,6 +300,65 @@ describe("TwapReconciliation", () => {
 		]);
 	});
 
+	it("keeps the original unconfirmed when the same intent is retried and only the retry succeeds", async () => {
+		const original = addSubmission({ queueId: "unknown-original" });
+		await act(async () => root.render(createReconciliation()));
+		await act(async () => vi.advanceTimersByTimeAsync(TWAP_RECONCILIATION_CONFIRMATION_WINDOW_MS));
+		expect(getOrderQueueItem("unknown-original")?.status).toBe("unconfirmed");
+
+		await act(async () => {
+			const retry = addSubmission({ intent: { size: "1.25" } });
+			getPendingTwapActions().remove(retry.id);
+			mocks.activeData = { dex: "", user: USER, states: [[13, createTwapState()]] };
+			root.render(createReconciliation());
+		});
+		expect(getOrderQueueItem("unknown-original")?.status).toBe("unconfirmed");
+		expect(
+			createPendingTwapStore()
+				.getState()
+				.submissions.map((entry) => entry.id),
+		).toEqual([original.id]);
+	});
+
+	it("keeps an ambiguous pair of new exchange IDs unconfirmed even after one leaves the snapshot", async () => {
+		addSubmission({ queueId: "ambiguous-pair", activeKnownIds: [10] });
+		const earlier = createTwapState();
+		const later = createTwapState({ timestamp: earlier.timestamp + 1 });
+		mocks.activeData = {
+			dex: "",
+			user: USER,
+			states: [
+				[11, earlier],
+				[12, later],
+			],
+		};
+		await act(async () => root.render(createReconciliation()));
+		await act(async () => vi.advanceTimersByTimeAsync(TWAP_RECONCILIATION_CONFIRMATION_WINDOW_MS));
+		expect(getOrderQueueItem("ambiguous-pair")?.status).toBe("unconfirmed");
+
+		mocks.activeData = { dex: "", user: USER, states: [[11, earlier]] };
+		await act(async () => root.render(createReconciliation()));
+		expect(getOrderQueueItem("ambiguous-pair")?.status).toBe("unconfirmed");
+	});
+
+	it("waits for the ID returned by the exchange and settles from its own history", async () => {
+		const submission = addSubmission({ queueId: "known-exchange-id" });
+		expect(getPendingTwapActions().recordTwapId(submission.id, 79)).toBe(true);
+		mocks.activeData = { dex: "", user: USER, states: [[80, createTwapState()]] };
+		await act(async () => root.render(createReconciliation()));
+		expect(getOrderQueueItem("known-exchange-id")?.status).toBe("confirming");
+
+		mocks.historyData = {
+			isSnapshot: true,
+			user: USER,
+			history: [{ twapId: 79, state: createTwapState(), time: Date.now(), status: { status: "finished" } }],
+		};
+		await act(async () => root.render(createReconciliation()));
+		const completed = getOrderQueueItem("known-exchange-id");
+		expect(completed?.status).toBe("success");
+		expect(completed?.message && i18n._(completed.message)).toBe("TWAP finished");
+	});
+
 	it("does not consume a TWAP ID that was already present in the pre-submit baseline", () => {
 		addSubmission({ activeKnownIds: [52] });
 		mocks.activeData = { dex: "", user: USER, states: [[52, createTwapState()]] };

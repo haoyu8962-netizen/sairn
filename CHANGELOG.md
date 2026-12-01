@@ -176,6 +176,9 @@ changes, not evidence that a build has been deployed or accepted on real devices
 
 ### Fixed
 
+- TWAP: a later TWAP with the same market, side, size and duration no longer marks an earlier TWAP whose
+  result was unknown as created. When the exchange returns the TWAP's ID it is now kept and used to
+  confirm that exact TWAP; without an ID, an ambiguous match stays unconfirmed.
 - Market Close and Reverse on a position whose market has a running TWAP now say that a TWAP is
   active, as Close All already did, instead of "Another order for this market is still being
   confirmed.", which suggested that waiting would help. Nothing is sent in either case.

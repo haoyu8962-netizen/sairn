@@ -92,6 +92,129 @@ describe("pending TWAP store", () => {
 		expect(hasPendingTwapForAsset("Mainnet", USER, 8)).toBe(false);
 	});
 
+	it("keeps the pending fact readable by older tabs without letting them guess a returned ID", () => {
+		const storage = new MemoryStorage();
+		const actions = createPendingTwapStore(storage).getState().actions;
+		const submission = actions.add(createInput());
+		const key = `${SUBMISSION_STORAGE_PREFIX}Mainnet:${USER}:${submission.id}`;
+		const raw = JSON.parse(storage.getItem(key) ?? "null");
+		expect(raw).toMatchObject({
+			id: submission.id,
+			activeBaseline: { ready: false },
+			historyBaseline: { ready: false },
+		});
+		expect(actions.recordTwapId(submission.id, 73)).toBe(true);
+
+		// A pre-upgrade tab strips unknown fields and writes its own unconfirmed time.
+		const { id, env, user, intent, activeBaseline, historyBaseline, createdAt } = JSON.parse(
+			storage.getItem(key) ?? "null",
+		);
+		storage.setItem(
+			key,
+			JSON.stringify({
+				id,
+				env,
+				user,
+				intent,
+				activeBaseline,
+				historyBaseline,
+				createdAt,
+				unconfirmedAt: createdAt + 120_000,
+			}),
+		);
+		expect(createPendingTwapStore(storage).getState().submissions).toMatchObject([
+			{ id: submission.id, twapId: 73, unconfirmedAt: submission.createdAt + 120_000 },
+		]);
+	});
+
+	it("keeps the exchange ID attributed after its submission leaves the pending set", () => {
+		const storage = new MemoryStorage();
+		const actions = createPendingTwapStore(storage).getState().actions;
+		const first = actions.add(createInput());
+		expect(actions.recordTwapId(first.id, 73)).toBe(true);
+		expect(actions.recordTwapId(first.id, 74)).toBe(false);
+		actions.remove(first.id);
+		const nextTab = createPendingTwapStore(storage).getState().actions;
+		const second = nextTab.add(createInput());
+		expect(nextTab.canUseTwapId(second, 73)).toBe(false);
+		expect(nextTab.recordTwapId(second.id, 73)).toBe(false);
+		const testnet = nextTab.add({ ...createInput(), env: "Testnet" });
+		expect(nextTab.recordTwapId(testnet.id, 73)).toBe(true);
+		nextTab.prune(Date.now() + TWAP_RECONCILIATION_MAX_AGE_MS);
+		expect(storage.length).toBe(0);
+	});
+
+	it("persists ambiguity for both submissions when an unknown legacy intent is retried", () => {
+		const storage = new MemoryStorage();
+		const key = `${SUBMISSION_STORAGE_PREFIX}Mainnet:${USER}:legacy`;
+		storage.setItem(key, JSON.stringify({ ...createInput(), id: "legacy", createdAt: Date.now() - 120_000 }));
+		const actions = createPendingTwapStore(storage).getState().actions;
+		const input = createInput();
+		const retry = actions.add({ ...input, intent: { ...input.intent, size: "1.00" } });
+		const next = createPendingTwapStore(storage);
+		expect(next.getState().submissions).toEqual([
+			expect.objectContaining({ id: "legacy", activeBaseline: { ...input.activeBaseline, ready: false } }),
+			expect.objectContaining({ id: retry.id, historyBaseline: { ...input.historyBaseline, ready: false } }),
+		]);
+		expect(JSON.parse(storage.getItem(key) ?? "null").historyBaseline.ready).toBe(false);
+		next.getState().actions.remove(retry.id);
+		expect(createPendingTwapStore(storage).getState().submissions[0]?.activeBaseline.ready).toBe(false);
+	});
+
+	it("retains pending execution facts when reconciliation evidence is unreadable", () => {
+		const storage = new MemoryStorage();
+		const actions = createPendingTwapStore(storage).getState().actions;
+		const submission = actions.add(createInput());
+		const evidenceKey = Array.from({ length: storage.length }, (_, index) => storage.key(index)).find(
+			(key) => key && !key.startsWith(SUBMISSION_STORAGE_PREFIX),
+		);
+		expect(evidenceKey).toBeTruthy();
+		if (!evidenceKey) throw new Error("Expected a separate TWAP evidence key");
+		storage.setItem(evidenceKey, "{");
+		expect(createPendingTwapStore(storage).getState().submissions).toMatchObject([
+			{ id: submission.id, activeBaseline: { ready: false }, historyBaseline: { ready: false } },
+		]);
+		expect(actions.recordTwapId(submission.id, 73)).toBe(false);
+		expect(storage.getItem(evidenceKey)).toBe("{");
+	});
+
+	it("remembers an exact ID through a failed evidence write and fails closed after refresh", () => {
+		const storage = new MemoryStorage();
+		const actions = createPendingTwapStore(storage).getState().actions;
+		const submission = actions.add(createInput());
+		const blocked = vi.spyOn(storage, "setItem").mockImplementation(() => {
+			throw new Error("quota");
+		});
+		expect(actions.recordTwapId(submission.id, 73)).toBe(false);
+		blocked.mockRestore();
+		expect(actions.readSubmission(submission.id)?.twapId).toBe(73);
+		expect(actions.recordTwapId(submission.id, 74)).toBe(false);
+		expect(createPendingTwapStore(storage).getState().submissions).toMatchObject([
+			{ id: submission.id, activeBaseline: { ready: false }, historyBaseline: { ready: false } },
+		]);
+		expect(actions.recordTwapId(submission.id, 73)).toBe(true);
+		expect(createPendingTwapStore(storage).getState().submissions[0]?.twapId).toBe(73);
+	});
+
+	it("respects an exact ID in another pending record after only its evidence write failed", () => {
+		const storage = new MemoryStorage();
+		const sender = createPendingTwapStore(storage).getState().actions;
+		const first = sender.add(createInput());
+		const write = storage.setItem.bind(storage);
+		const quota = vi.spyOn(storage, "setItem").mockImplementation((key, value) => {
+			if (!key.startsWith(SUBMISSION_STORAGE_PREFIX)) throw new Error("quota");
+			write(key, value);
+		});
+		expect(sender.recordTwapId(first.id, 73)).toBe(false);
+		quota.mockRestore();
+
+		const otherTab = createPendingTwapStore(storage).getState().actions;
+		expect(otherTab.readSubmission(first.id)?.twapId).toBe(73);
+		const second = otherTab.add(createInput());
+		expect([otherTab.canUseTwapId(second, 73), otherTab.recordTwapId(second.id, 73)]).toEqual([false, false]);
+		expect(otherTab.recordTwapId(first.id, 73)).toBe(true);
+	});
+
 	it("releases duplicate protection after the confirmation window", () => {
 		const submission = addSubmission(9);
 		vi.spyOn(Date, "now").mockReturnValue(submission.createdAt + TWAP_RECONCILIATION_CONFIRMATION_WINDOW_MS);

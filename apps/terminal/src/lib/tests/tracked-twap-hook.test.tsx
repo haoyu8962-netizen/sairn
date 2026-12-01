@@ -1,9 +1,11 @@
 // @vitest-environment jsdom
 
 import { HttpRequestError } from "@nktkas/hyperliquid";
-import { act, createElement } from "react";
+import { act, createElement, Fragment } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { TwapReconciliation } from "@/components/trade/twap-reconciliation";
+import { TWAP_RECONCILIATION_CONFIRMATION_WINDOW_MS, type TwapStateLike } from "@/domain/trade/twap";
 import { useTrackedTwapOrder } from "@/hooks/trade/use-tracked-twap-order";
 import {
 	clearOrderAssetReservations,
@@ -12,8 +14,9 @@ import {
 	runWithOrderAssetLocks,
 } from "@/lib/trade/order-asset-lock";
 import { getActiveTwapReservationId } from "@/lib/trade/twap-order-asset-reservation";
+import { getOrderQueueItem } from "@/stores/use-order-queue-store";
 import { getPendingOrderActions } from "@/stores/use-pending-order-store";
-import { getPendingTwapActions, hasPendingTwapForAsset } from "@/stores/use-pending-twap-store";
+import { createPendingTwapStore, getPendingTwapActions, hasPendingTwapForAsset } from "@/stores/use-pending-twap-store";
 
 const USER = "0x1111111111111111111111111111111111111111" as const;
 const CROSS_PERP_RISK_CONTEXT = { marketKind: "perp", marginMode: "cross" } as const;
@@ -22,6 +25,7 @@ const mocks = vi.hoisted(() => ({
 	mutateAsync: vi.fn(),
 	reset: vi.fn(),
 	activeStatus: "active",
+	activeStates: [] as Array<[number, TwapStateLike & { timestamp: number }]>,
 	activeStale: false,
 	historyStatus: "active",
 	historyStale: false,
@@ -34,7 +38,7 @@ vi.mock("@/lib/hyperliquid", () => ({
 		if (method === "twapStates") {
 			return {
 				status: mocks.activeStatus,
-				data: { dex: "", user: USER, states: [] },
+				data: { dex: "", user: USER, states: mocks.activeStates },
 				error: null,
 				isStale: mocks.activeStale,
 			};
@@ -134,6 +138,7 @@ describe("useTrackedTwapOrder", () => {
 		mocks.mutateAsync.mockReset();
 		mocks.reset.mockReset();
 		mocks.activeStatus = "active";
+		mocks.activeStates = [];
 		mocks.activeStale = false;
 		mocks.historyStatus = "active";
 		mocks.historyStale = false;
@@ -174,6 +179,44 @@ describe("useTrackedTwapOrder", () => {
 		hookValue = null;
 		Object.defineProperty(window.navigator, "locks", { configurable: true, value: undefined });
 		vi.restoreAllMocks();
+		vi.useRealTimers();
+	});
+
+	it("leaves an ambiguous submission unconfirmed when only its successful retry appears", async () => {
+		vi.useFakeTimers();
+		const renderHost = () =>
+			root.render(createElement(Fragment, null, createElement(Probe), createElement(TwapReconciliation)));
+		act(renderHost);
+		if (!hookValue) throw new Error("Expected tracked TWAP hook");
+		const { submitTwap } = hookValue;
+		const options = { coin: "BTC", riskContext: CROSS_PERP_RISK_CONTEXT };
+		mocks.mutateAsync.mockRejectedValueOnce(new HttpRequestError({ detail: "Request timed out after 10000 ms" }));
+		await act(async () => {
+			await expect(submitTwap(createParams(), { ...options, queueId: "first-twap" })).resolves.toMatchObject({
+				state: "reconciling",
+			});
+		});
+		await act(async () => vi.advanceTimersByTimeAsync(TWAP_RECONCILIATION_CONFIRMATION_WINDOW_MS));
+		expect(getOrderQueueItem("first-twap")?.status).toBe("unconfirmed");
+
+		mocks.mutateAsync.mockResolvedValueOnce({
+			status: "ok",
+			response: { type: "twapOrder", data: { status: { running: { twapId: 92 } } } },
+		});
+		await act(async () => {
+			await expect(submitTwap(createParams(), options)).resolves.toMatchObject({ state: "confirmed" });
+		});
+		mocks.activeStates = [
+			[
+				92,
+				{ coin: "BTC", side: "B", sz: "1.25", minutes: 30, reduceOnly: false, randomize: true, timestamp: Date.now() },
+			],
+		];
+		await act(async () => renderHost());
+
+		expect(getOrderQueueItem("first-twap")?.status).toBe("unconfirmed");
+		expect(createPendingTwapStore().getState().submissions).toMatchObject([{ queueId: "first-twap" }]);
+		expect(mocks.mutateAsync).toHaveBeenCalledTimes(2);
 	});
 
 	it("marks an HTTP timeout as reconciling and blocks another TWAP for the same asset", async () => {
@@ -484,7 +527,7 @@ describe("useTrackedTwapOrder", () => {
 		});
 	});
 
-	it("keeps the pending reservation when active TWAP promotion cannot be persisted", async () => {
+	it("persists the returned TWAP ID and keeps the pending reservation when promotion fails", async () => {
 		const nativeSetItem = Storage.prototype.setItem;
 		vi.spyOn(Storage.prototype, "setItem").mockImplementation(function (this: Storage, key, value) {
 			if (key.startsWith("sairn-order-asset-reservations") && value.includes("active-twap:79")) {
@@ -507,6 +550,28 @@ describe("useTrackedTwapOrder", () => {
 		});
 
 		expect(result?.state).toBe("reconciling");
+		expect(hasPendingTwapForAsset("Mainnet", USER, 21)).toBe(true);
+		const restored = createPendingTwapStore().getState().submissions;
+		expect(restored).toMatchObject([{ twapId: 79 }]);
+		expect(result).toEqual({ state: "reconciling", submissionId: restored[0]?.id });
+	});
+
+	it("keeps an accepted TWAP pending when its returned ID cannot be persisted", async () => {
+		mocks.mutateAsync.mockImplementationOnce(async () => {
+			const nativeSetItem = Storage.prototype.setItem;
+			vi.spyOn(Storage.prototype, "setItem").mockImplementation(function (this: Storage, key, value) {
+				if (!key.startsWith("sairn-order-asset-reservations")) throw new Error("storage unavailable");
+				return nativeSetItem.call(this, key, value);
+			});
+			return { status: "ok", response: { type: "twapOrder", data: { status: { running: { twapId: 80 } } } } };
+		});
+		if (!hookValue) throw new Error("Expected tracked TWAP hook");
+
+		await act(async () => {
+			await expect(
+				hookValue?.submitTwap(createParams(21), { coin: "BTC", riskContext: CROSS_PERP_RISK_CONTEXT }),
+			).resolves.toMatchObject({ state: "reconciling" });
+		});
 		expect(hasPendingTwapForAsset("Mainnet", USER, 21)).toBe(true);
 	});
 

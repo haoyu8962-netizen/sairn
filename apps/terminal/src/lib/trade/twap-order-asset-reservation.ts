@@ -66,21 +66,22 @@ export async function reconcileTwapOrderAssetReservation(input: {
 	intent: TwapIntent;
 	pendingSubmissionId: string;
 	active?: { twapId: number; startedAt: number };
+	claimCandidate?: () => boolean;
 }): Promise<boolean> {
-	if (!input.active) {
-		return releaseOrderAssetReservations(input.identity, input.pendingSubmissionId);
-	}
-	const active = input.active;
-
 	try {
-		const result = await runWithOrderAssetLocks(input.identity, async (lease) =>
-			promoteTwapReservationToActive(lease, {
+		const result = await runWithOrderAssetLocks(input.identity, async (lease) => {
+			if (input.claimCandidate && !input.claimCandidate()) return false;
+			if (!input.active) {
+				clearOrderAssetReservations(lease, input.pendingSubmissionId);
+				return true;
+			}
+			return promoteTwapReservationToActive(lease, {
 				intent: input.intent,
 				pendingSubmissionId: input.pendingSubmissionId,
-				twapId: active.twapId,
-				startedAt: active.startedAt,
-			}),
-		);
+				twapId: input.active.twapId,
+				startedAt: input.active.startedAt,
+			});
+		});
 		return result.supported && result.value;
 	} catch {
 		return false;
