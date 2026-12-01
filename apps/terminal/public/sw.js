@@ -45,6 +45,8 @@ const JAVASCRIPT_TYPES = new Set([
 
 let assetSyncQueue = Promise.resolve();
 let shellWrites = 0;
+let quotaCleanups = 0;
+let recordedQuotaCleanups = 0;
 
 self.addEventListener("install", () => self.skipWaiting());
 self.addEventListener("activate", (event) => {
@@ -189,10 +191,11 @@ function afterShellPut(put, cache, cacheKey, spare) {
 		async (error) => {
 			if (error?.name !== "QuotaExceededError") return;
 			const writes = shellWrites;
-			await Promise.resolve()
+			const emptied = await Promise.resolve()
 				.then(() => caches.delete(ASSET_CACHE))
-				.catch(() => undefined);
-			if (shellWrites !== writes) return;
+				.catch(() => false);
+			if (emptied) quotaCleanups += 1;
+			if (shellWrites !== writes) return emptied ? queueAssetSync() : undefined;
 			await cache.put(cacheKey, spare);
 			shellWrites += 1;
 			return queueAssetSync();
@@ -232,8 +235,15 @@ async function syncAssets() {
 async function reconcileAssets(signal) {
 	const shellCache = await openCache(SHELL_CACHE);
 	if (!shellCache || signal.aborted) return;
+	const cleanups = quotaCleanups;
 	const cache = await openCache(ASSET_CACHE);
 	if (!cache || signal.aborted) return;
+	if (cleanups !== recordedQuotaCleanups) {
+		// Persist an empty baseline before fetching: a later worker can resume even if this sync only partly succeeds.
+		await writeAssetManifest(cache, []);
+		recordedQuotaCleanups = cleanups;
+		if (signal.aborted) return;
+	}
 	let state = await readAssetState(shellCache, cache);
 	if (!state || signal.aborted || sameAssets(state.recorded, state.wanted)) return;
 	if (!state.recorded) {
@@ -278,11 +288,9 @@ async function readAssetState(shellCache, cache) {
 	return { wanted: shellAssetUrls(html), recorded: Array.isArray(recorded) ? recorded : undefined };
 }
 
-function readCachedText(cache, key) {
-	return Promise.resolve()
-		.then(() => cache.match(key))
-		.then((value) => value?.text())
-		.catch(() => undefined);
+async function readCachedText(cache, key) {
+	const response = await cache.match(key);
+	return response?.text();
 }
 
 function writeAssetManifest(cache, hrefs) {

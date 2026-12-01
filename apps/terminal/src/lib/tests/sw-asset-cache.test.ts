@@ -70,6 +70,7 @@ function createHarness({ quotaBytes }: HarnessOptions = {}) {
 	const handlers = new Map<string, Handler>();
 	const requested: string[] = [];
 	const failingPuts = new Set<string>();
+	const failingMatches = new Set<string>();
 	const hangingMatches = new Set<string>();
 	const hangingOpens = new Set<string>();
 	const putFilters: Array<(name: string, key: string, body: string) => Error | undefined> = [];
@@ -122,6 +123,7 @@ function createHarness({ quotaBytes }: HarnessOptions = {}) {
 		return {
 			match: async (request: Request | string, options?: { ignoreVary?: boolean }) => {
 				if (hangingMatches.has(name)) await new Promise(() => {});
+				if (failingMatches.has(keyOf(request))) throw new Error("cache read failed");
 				const found = entries.get(keyOf(request))?.response;
 				if (found?.headers.has("vary") && !options?.ignoreVary) return undefined;
 				return found?.clone();
@@ -173,17 +175,20 @@ function createHarness({ quotaBytes }: HarnessOptions = {}) {
 		}
 		return undefined;
 	}
-	runInNewContext(serviceWorker, {
-		self,
-		caches: { open, match, delete: deleteCache },
-		fetch,
-		Request,
-		Response,
-		URL,
-		AbortController,
-		setTimeout,
-		clearTimeout,
-	});
+	function startWorker() {
+		runInNewContext(serviceWorker, {
+			self,
+			caches: { open, match, delete: deleteCache },
+			fetch,
+			Request,
+			Response,
+			URL,
+			AbortController,
+			setTimeout,
+			clearTimeout,
+		});
+	}
+	startWorker();
 	function dispatch(request: Request) {
 		let response: Promise<Response> | undefined;
 		const background: Promise<unknown>[] = [];
@@ -249,6 +254,7 @@ function createHarness({ quotaBytes }: HarnessOptions = {}) {
 	}
 	return {
 		fetch,
+		startWorker,
 		open,
 		opened,
 		deleteCache,
@@ -264,6 +270,7 @@ function createHarness({ quotaBytes }: HarnessOptions = {}) {
 		manifest,
 		seed,
 		failingPuts,
+		failingMatches,
 		hangingMatches,
 		hangingOpens,
 		putFilters,
@@ -287,6 +294,21 @@ async function seedRelease(harness: Harness, assets: string[], extra = "") {
 		new Response(JSON.stringify(assets.map((path) => `${origin}${path}`).sort())),
 	);
 	for (const path of assets) await harness.seed("assets-v11", path, typedAsset(path));
+}
+
+async function finishCacheIO<T>(operation: Promise<T>) {
+	await vi.advanceTimersByTimeAsync(50);
+	return operation;
+}
+
+async function fullQuotaRelease() {
+	vi.useFakeTimers();
+	const harness = createHarness({ quotaBytes: 1_000 });
+	await finishCacheIO(seedRelease(harness, ["/assets/index-A.js"]));
+	await finishCacheIO(harness.seed("assets-v11", "/assets/lazy-A.js", asset("x".repeat(700))));
+	const bigger = `<!doctype html><html><head><script type="module" src="/assets/index-B.js"></script><meta name="filler" content="${"y".repeat(300)}"/></head></html>`;
+	harness.respond("/trade/BTC", () => html(bigger));
+	return { harness, bigger };
 }
 
 function localeCatalogMeta(localeCatalogs: string[]) {
@@ -592,22 +614,61 @@ describe("service worker shell writes keep the v10 path", () => {
 	});
 
 	it("empties the asset cache and stores the shell when the origin's quota is full", async () => {
-		const harness = createHarness({ quotaBytes: 1_000 });
-		await seedRelease(harness, ["/assets/index-A.js"]);
-		await harness.seed("assets-v11", "/assets/lazy-A.js", asset("x".repeat(700)));
-		const bigger = `<!doctype html><html><head><link rel="modulepreload" href="/assets/index-B.js"/><meta name="filler" content="${"y".repeat(300)}"/></head></html>`;
-		harness.respond("/trade/BTC", () => html(bigger));
+		const { harness, bigger } = await fullQuotaRelease();
 		harness.respond("/assets/index-B.js", () => asset("index B"));
-		await harness.navigate("/trade/BTC").settled();
+		const first = harness.navigate("/trade/BTC");
+		await finishCacheIO(first.settled());
+		expect(await (await first.response)?.text()).toContain("/assets/index-A.js");
 		expect(await harness.cachedText("shell-v11", shellKey)).toBe(bigger);
 		expect(harness.deleteCache).toHaveBeenCalledWith("assets-v11");
 		expect(await harness.manifest()).toEqual(["/assets/index-B.js"]);
-		expect(await (await harness.navigate("/portfolio").response)?.text()).toBe(bigger);
+
+		await finishCacheIO(harness.navigate("/trade/BTC").settled());
+		expect(await harness.cachedText("assets-v11", "/assets/index-B.js")).toBe("index B");
+		expect(await harness.manifest()).toEqual(["/assets/index-B.js"]);
+		expect(harness.requests("/assets/index-B.js")).toBe(1);
+
+		harness.fetch.mockRejectedValue(new TypeError("offline"));
+		const offline = harness.navigate("/portfolio");
+		await finishCacheIO(offline.settled());
+		expect(await (await offline.response)?.text()).toBe(bigger);
+		expect(await finishCacheIO(harness.load("/assets/index-B.js"))).toBe("index B");
+	});
+
+	it("continues quota recovery on the next navigation after a failed entry fetch and a worker restart", async () => {
+		const { harness, bigger } = await fullQuotaRelease();
+		harness.respond("/assets/index-B.js", busy);
+		await finishCacheIO(harness.navigate("/trade/BTC").settled());
+		expect(await harness.cachedText("shell-v11", shellKey)).toBe(bigger);
+		expect(await harness.cachedText("assets-v11", "/assets/index-B.js")).toBeUndefined();
+		expect(await harness.manifest()).not.toContain("/assets/index-B.js");
+		expect(harness.requests("/assets/index-B.js")).toBe(1);
+
+		harness.startWorker();
+		harness.respond("/assets/index-B.js", () => asset("index B"));
+		await finishCacheIO(harness.navigate("/trade/BTC").settled());
+		expect(await harness.cachedText("assets-v11", "/assets/index-B.js")).toBe("index B");
+		expect(await harness.manifest()).toEqual(["/assets/index-B.js"]);
+		expect(harness.requests("/assets/index-B.js")).toBe(2);
+	});
+
+	it("continues quota recovery when the manifest lookup temporarily fails", async () => {
+		const { harness } = await fullQuotaRelease();
+		harness.failingMatches.add(manifestKey);
+		harness.respond("/assets/index-B.js", () => asset("index B"));
+		await finishCacheIO(harness.navigate("/trade/BTC").settled());
+		expect(await harness.manifest()).not.toContain("/assets/index-B.js");
+
+		harness.failingMatches.clear();
+		await finishCacheIO(harness.navigate("/trade/BTC").settled());
+		expect(await harness.cachedText("assets-v11", "/assets/index-B.js")).toBe("index B");
+		expect(await harness.manifest()).toEqual(["/assets/index-B.js"]);
 	});
 
 	it("does not retry a failed write when another shell was stored while the asset cache was being emptied", async () => {
+		vi.useFakeTimers();
 		const harness = createHarness();
-		await seedRelease(harness, ["/assets/index-A.js"]);
+		await finishCacheIO(seedRelease(harness, ["/assets/index-A.js"]));
 		harness.putFilters.push((name, key, body) =>
 			name === "shell-v11" && key === shellKey && body.includes("index-B")
 				? new DOMException("quota exceeded", "QuotaExceededError")
@@ -617,17 +678,19 @@ describe("service worker shell writes keep the v10 path", () => {
 		harness.cacheDeleteGate.current = gate.promise;
 		harness.respond("/trade/BTC", () => shell(["/assets/index-B.js"]));
 		const older = harness.navigate("/trade/BTC");
-		await ticks(30);
+		await vi.advanceTimersByTimeAsync(30);
 		expect(harness.deleteCache).toHaveBeenCalledWith("assets-v11");
 		harness.respond("/trade/BTC", () => shell(["/assets/index-C.js"]));
 		harness.respond("/assets/index-C.js", () => asset("index C"));
 		const newer = harness.navigate("/trade/BTC");
-		await ticks(30);
+		await vi.advanceTimersByTimeAsync(30);
 		expect(await harness.cachedText("shell-v11", shellKey)).toContain("/assets/index-C.js");
 		harness.putFilters.length = 0;
 		gate.resolve();
-		await Promise.all([older.settled(), newer.settled()]);
+		await finishCacheIO(Promise.all([older.settled(), newer.settled()]));
 		expect(await harness.cachedText("shell-v11", shellKey)).toContain("/assets/index-C.js");
+		expect(await harness.cachedText("assets-v11", "/assets/index-C.js")).toBe("index C");
+		expect(await harness.manifest()).toEqual(["/assets/index-C.js"]);
 	});
 
 	it("handles a write that fails for any other reason exactly as v10: no cleanup and no retry", async () => {
