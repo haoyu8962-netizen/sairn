@@ -94,8 +94,8 @@ changes, not evidence that a build has been deployed or accepted on real devices
   five seconds instead of on every price change, and right away when the page is hidden or closed.
   Entries older than an hour are removed when the store is read or written, and a damaged store is
   replaced instead of blocking later saves.
-- The market selector keeps its search index while it is open instead of rebuilding it on every price
-  frame (about once a second). Results, favourites, categories and searches in every language are
+- The market selector and the ⌘K command menu keep their search index while open instead of rebuilding
+  it on every price frame (about once a second). Results, favourites, categories and searches in every language are
   unchanged; the index is rebuilt only when the market catalog, the perp annotations or the language
   changes.
 - The terminal's interface text uses one web font, IBM Plex Sans. The order book, most of the order

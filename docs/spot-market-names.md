@@ -75,7 +75,9 @@ A token listed after the last sync shows its protocol name until the table is re
 - Not changed, follow-ups: the accessible names `Switch to {coin} market` and the market filters of the trade-history and order-history pages name a spot market by its API coin (`@142`), as before; changing the messages needs new translations.
 - The PnL share card shows positions, which are perps; the website links only to perps (`apps/website/src/data/market-structure.json`); neither carries a spot name.
 
-The token selector indexes the catalog names and perp annotation names and keywords for the active language. A catalog, annotation or language change rebuilds the index. Search hits resolve by protocol market name against the current filtered rows, so an open search follows live quotes and sorting.
+The token selector and the ⌘K command menu each cache their search index by catalog array identity and interface language. The command menu uses the base market search fields. The token selector also indexes perp annotation names and keywords and rebuilds when the annotations change.
+
+Both surfaces resolve hits by protocol market name against current rows so prices follow live quotes. The selector applies its filters and table sorting. The command menu shows every hit in descending score order, with catalog order breaking ties. Clearing the query restores the live array’s order.
 
 ## Addresses
 
