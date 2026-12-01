@@ -65,17 +65,20 @@ export function reconcileTwapOrderAssetReservation(
 	input: {
 		intent: TwapIntent;
 		pendingSubmissionId: string;
-		active?: { twapId: number; startedAt: number };
+		twapId: number;
+		activeStartedAt?: number;
 	},
 ): boolean {
-	if (!input.active) {
+	if (input.activeStartedAt === undefined) {
 		clearOrderAssetReservations(lease, input.pendingSubmissionId);
+		clearOrderAssetReservations(lease, getActiveTwapReservationId(input.twapId));
 		return true;
 	}
 	return promoteTwapReservationToActive(lease, {
 		intent: input.intent,
 		pendingSubmissionId: input.pendingSubmissionId,
-		...input.active,
+		twapId: input.twapId,
+		startedAt: input.activeStartedAt,
 	});
 }
 

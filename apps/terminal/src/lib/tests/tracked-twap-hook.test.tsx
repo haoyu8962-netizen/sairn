@@ -219,6 +219,80 @@ describe("useTrackedTwapOrder", () => {
 		expect(mocks.mutateAsync).toHaveBeenCalledTimes(2);
 	});
 
+	it.each([true, false])(
+		"leaves the original unconfirmed after a legacy tab completed a retry (timeout persisted: %s)",
+		async (persistTimeout) => {
+			vi.useFakeTimers();
+			const options = { coin: "BTC", riskContext: CROSS_PERP_RISK_CONTEXT };
+			await act(async () => {
+				root.render(createElement(Fragment, null, createElement(Probe), createElement(TwapReconciliation)));
+			});
+			if (!hookValue) throw new Error("Expected tracked TWAP hook");
+			mocks.mutateAsync.mockRejectedValueOnce(new HttpRequestError({ detail: "Request timed out after 10000 ms" }));
+			const { submitTwap } = hookValue;
+			const original = await act(() => submitTwap(createParams(), { ...options, queueId: "legacy-retry-A" }));
+			if (original.state !== "reconciling") throw new Error("Expected the first TWAP to remain pending");
+			await act(async () => root.render(null));
+			await act(() => vi.advanceTimersByTimeAsync(TWAP_RECONCILIATION_CONFIRMATION_WINDOW_MS));
+
+			const legacy = await import("../../../tests/fixtures/twap-9a1b4e8e/use-tracked-twap-order");
+			const { getPendingTwapActions: getLegacyActions } = await import(
+				"../../../tests/fixtures/twap-9a1b4e8e/use-pending-twap-store"
+			);
+			const legacyActions = getLegacyActions();
+			if (persistTimeout) legacyActions.markUnconfirmed(original.submissionId, Date.now());
+			function LegacyProbe() {
+				hookValue = legacy.useTrackedTwapOrder();
+				return null;
+			}
+			await act(async () => root.render(createElement(LegacyProbe)));
+			const retry = { status: "ok", response: { type: "twapOrder", data: { status: { running: { twapId: 73 } } } } };
+			mocks.mutateAsync.mockResolvedValueOnce(retry);
+			if (!hookValue) throw new Error("Expected legacy TWAP hook");
+			const { submitTwap: submitLegacy } = hookValue;
+			await act(async () => {
+				await expect(submitLegacy(createParams(), { ...options, queueId: "legacy-retry-B" })).resolves.toEqual({
+					state: "confirmed",
+					result: retry,
+				});
+			});
+			expect(mocks.mutateAsync).toHaveBeenCalledTimes(2);
+			const key = Object.keys(localStorage).find((key) => key.startsWith("sairn-order-asset-reservations"));
+			expect(key && JSON.parse(localStorage.getItem(key) ?? "null").reservations).toMatchObject([
+				{ submissionId: getActiveTwapReservationId(73) },
+			]);
+			expect(
+				createPendingTwapStore()
+					.getState()
+					.submissions.map((item) => item.id),
+			).toEqual([original.submissionId]);
+			await act(async () => root.render(null));
+
+			vi.resetModules();
+			const { TwapReconciliation: ReopenedHost } = await import("@/components/trade/twap-reconciliation");
+			const { getOrderQueueItem: readReopenedQueue } = await import("@/stores/use-order-queue-store");
+			const { getPendingTwapActions: readReopenedActions } = await import("@/stores/use-pending-twap-store");
+			mocks.activeStates = [
+				[
+					73,
+					{
+						coin: "BTC",
+						side: "B",
+						sz: "1.25",
+						minutes: 30,
+						reduceOnly: false,
+						randomize: true,
+						timestamp: Date.now(),
+					},
+				],
+			];
+			await act(async () => root.render(createElement(ReopenedHost)));
+			expect(readReopenedQueue("legacy-retry-A")?.status).toBe("unconfirmed");
+			expect(readReopenedActions().readSubmission(original.submissionId)?.twapId).toBeUndefined();
+			expect(readReopenedActions().readSubmission(original.submissionId)?.unconfirmedAt).toBe(Date.now());
+		},
+	);
+
 	it("marks an HTTP timeout as reconciling and blocks another TWAP for the same asset", async () => {
 		mocks.mutateAsync.mockRejectedValueOnce(new HttpRequestError({ detail: "Request timed out after 10000 ms" }));
 		if (!hookValue) throw new Error("Expected tracked TWAP hook");
@@ -497,6 +571,26 @@ describe("useTrackedTwapOrder", () => {
 			).toBe("conflict");
 			clearOrderAssetReservations(lease, getActiveTwapReservationId(77));
 		});
+	});
+
+	it("keeps a direct acceptance reconciling until its main-record deletion succeeds", async () => {
+		const remove = Storage.prototype.removeItem;
+		vi.spyOn(Storage.prototype, "removeItem").mockImplementation(function (this: Storage, key) {
+			if (key.includes(":submission:")) throw new Error("storage deletion failed");
+			return remove.call(this, key);
+		});
+		mocks.mutateAsync.mockResolvedValueOnce({
+			status: "ok",
+			response: { type: "twapOrder", data: { status: { running: { twapId: 77 } } } },
+		});
+		if (!hookValue) throw new Error("Expected tracked TWAP hook");
+		let result: Awaited<ReturnType<typeof hookValue.submitTwap>> | undefined;
+		await act(async () => {
+			result = await hookValue?.submitTwap(createParams(18), { coin: "BTC", riskContext: CROSS_PERP_RISK_CONTEXT });
+		});
+		expect(result?.state).toBe("reconciling");
+		expect(createPendingTwapStore().getState().submissions).toMatchObject([{ twapId: 77 }]);
+		expect(mocks.mutateAsync).toHaveBeenCalledOnce();
 	});
 
 	it("keeps an accepted response reconciling when no valid active TWAP ID can be reserved", async () => {

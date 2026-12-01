@@ -8,6 +8,7 @@ export type PendingTwapStorage = Pick<Storage, "getItem" | "key" | "length" | "r
 // Older tabs round-trip only the fields in their schema. They see the pending fact with both
 // baselines disabled; reconciliation evidence lives in keys their reader never touches.
 export const TWAP_EVIDENCE_PREFIX = `${STORAGE_KEYS.PENDING_TWAPS}:evidence-v1:`;
+export const TWAP_SUBMISSION_V2_PREFIX = "pending-twap-v2-";
 
 const evidenceSchema = z.looseObject({
 	activeReady: z.boolean(),
@@ -42,24 +43,49 @@ export function withoutTwapBaselineMatching(submission: PendingTwapSubmission): 
 	};
 }
 
-export function readTwapEvidence(
-	storage: PendingTwapStorage,
+// The old schema round-trips this list even when it strips twapId. In v2, ordinary baselines
+// are sets; a repeated leading ID in the disabled active baseline is reserved for a binding.
+export function toCompatibleTwapRecord(
 	submission: PendingTwapSubmission,
+	evidenceSaved: boolean,
 ): PendingTwapSubmission {
+	const record = withoutTwapBaselineMatching(submission);
+	if (!submission.id.startsWith(TWAP_SUBMISSION_V2_PREFIX)) return record;
+	const knownIds = [...new Set(submission.activeBaseline.knownIds)];
+	if (!evidenceSaved && submission.twapId !== undefined) knownIds.unshift(submission.twapId, submission.twapId);
+	return { ...record, activeBaseline: { ready: false, knownIds } };
+}
+
+function readCompatibleTwapRecord(record: PendingTwapSubmission): PendingTwapSubmission {
+	if (!record.id.startsWith(TWAP_SUBMISSION_V2_PREFIX) || record.activeBaseline.ready || record.historyBaseline.ready)
+		return record;
+	const ids = record.activeBaseline.knownIds;
+	const twapId = ids[0];
+	if (twapId === undefined || twapId !== ids[1]) return record;
+	return { ...record, twapId, activeBaseline: { ready: false, knownIds: ids.slice(2) } };
+}
+
+export function readTwapEvidence(storage: PendingTwapStorage, record: PendingTwapSubmission): PendingTwapSubmission {
+	const submission = readCompatibleTwapRecord(record);
+	let raw: string | null | undefined;
 	try {
-		const raw = storage.getItem(keyOf(submission));
-		if (raw === null) return submission;
-		const evidence = parseEvidence(raw);
-		if (!evidence) return withoutTwapBaselineMatching(submission);
-		return {
-			...submission,
-			...(evidence.twapId !== undefined && { twapId: evidence.twapId }),
-			activeBaseline: { ...submission.activeBaseline, ready: evidence.activeReady },
-			historyBaseline: { ...submission.historyBaseline, ready: evidence.historyReady },
-		};
+		raw = storage.getItem(keyOf(submission));
 	} catch {
-		return withoutTwapBaselineMatching(submission);
+		// A read failure cannot supply a baseline for matching by intent.
 	}
+	const evidence = raw ? parseEvidence(raw) : undefined;
+	const ids = new Set([record.twapId, submission.twapId, evidence?.twapId].filter((id) => id !== undefined));
+	if (ids.size > 1) {
+		return withoutTwapBaselineMatching({ ...submission, twapId: undefined, conflictingTwapIds: [...ids] });
+	}
+	if (raw === null) return submission;
+	if (!evidence) return withoutTwapBaselineMatching(submission);
+	return {
+		...submission,
+		...(evidence.twapId !== undefined && { twapId: evidence.twapId }),
+		activeBaseline: { ...submission.activeBaseline, ready: evidence.activeReady },
+		historyBaseline: { ...submission.historyBaseline, ready: evidence.historyReady },
+	};
 }
 
 export function writeTwapEvidence(storage: PendingTwapStorage, submission: PendingTwapSubmission): boolean {
@@ -111,13 +137,14 @@ export function canUseTwapId(
 	}
 }
 
-/** The compatibility record already forbids guessing; removing unbound evidence preserves that on reload. */
+/** Discard an obsolete guessable baseline after a write failure. A stored ambiguity still applies on reload. */
 export function forgetUnboundTwapEvidence(storage: PendingTwapStorage | null, submission: PendingTwapSubmission): void {
 	try {
 		const key = keyOf(submission);
 		const raw = storage?.getItem(key);
 		const evidence = raw ? parseEvidence(raw) : undefined;
-		if (evidence && evidence.twapId === undefined) storage?.removeItem(key);
+		if (evidence && evidence.twapId === undefined && (evidence.activeReady || evidence.historyReady))
+			storage?.removeItem(key);
 	} catch {
 		// The submitting tab also retains the ID in memory while storage is inaccessible.
 	}

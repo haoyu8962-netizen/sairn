@@ -14,6 +14,7 @@ import {
 	runWithAvailableOrderAssetLocks,
 	runWithOrderAssetLocks,
 } from "@/lib/trade/order-asset-lock";
+import type { TwapHistoryEntry } from "@/lib/trade/order-history";
 import {
 	orderReconciliationError,
 	withdrawNotificationsSettledElsewhere,
@@ -49,6 +50,7 @@ interface TwapCandidate {
 	state: TwapStateLike & { timestamp: number };
 	status: "activated" | "waitingForTrigger" | "terminated" | "finished" | "stopped" | "error";
 	error?: string;
+	conflictingStatus?: boolean;
 }
 
 const TWAP_RECONCILIATION_RETRY_MS = 1_000;
@@ -181,6 +183,7 @@ export function TwapReconciliation() {
 			markExpiredSubmissions(eligible, now, creationTasks.current);
 			getPendingTwapActions().prune(now);
 			const nextDeadline = Math.min(
+				getPendingTwapActions().retryUnconfirmedWrites(now) ?? Number.POSITIVE_INFINITY,
 				...eligible
 					.map((submission) => submission.createdAt + TWAP_RECONCILIATION_CONFIRMATION_WINDOW_MS)
 					.filter((deadline) => deadline > now),
@@ -209,17 +212,7 @@ export function TwapReconciliation() {
 		twapHistory?.user?.toLowerCase() === owner &&
 		historyStatus === "active" &&
 		!historyStale
-			? twapHistory.history.flatMap((entry) => {
-					if (typeof entry.twapId !== "number") return [];
-					return [
-						{
-							twapId: entry.twapId,
-							state: entry.state,
-							status: entry.status.status,
-							error: entry.status.status === "error" ? entry.status.description : undefined,
-						},
-					];
-				})
+			? getLatestTwapHistoryCandidates(twapHistory.history)
 			: [];
 
 	const readMatch = useEffectEvent((id: string): CreationMatch | undefined => {
@@ -249,7 +242,14 @@ export function TwapReconciliation() {
 			if (previous) stopCreationTask(previous);
 			const task = { controller: new AbortController(), twapId: match.candidate.twapId, unconfirmedAt };
 			tasks.set(entry.id, task);
-			void coordinateTwapReconciliation(task, match.submission, () => readMatch(entry.id));
+			void coordinateTwapReconciliation(
+				task,
+				match.submission,
+				() => readMatch(entry.id),
+				() => {
+					if (tasks.get(entry.id) === task) tasks.delete(entry.id);
+				},
+			);
 		}
 		for (const [id, task] of tasks) {
 			if (eligible.has(id)) continue;
@@ -447,6 +447,30 @@ function completeUnconfirmedTwapReconciliation(submission: PendingTwapSubmission
 	updateOrderQueueItem(ensureTwapSubmissionQueue(submission), { status: "unconfirmed", error });
 }
 
+function getLatestTwapHistoryCandidates(history: readonly TwapHistoryEntry[]): TwapCandidate[] {
+	const latest = new Map<number, { entry: TwapHistoryEntry; conflictingStatus: boolean }>();
+	for (const entry of history) {
+		const id = entry.twapId;
+		if (typeof id !== "number") continue;
+		const previous = latest.get(id);
+		if (previous && previous.entry.time > entry.time) continue;
+		if (previous && previous.entry.time === entry.time && TWAP_ENDED_STATUSES.has(previous.entry.status.status)) {
+			if (TWAP_ENDED_STATUSES.has(entry.status.status) && entry.status.status !== previous.entry.status.status) {
+				previous.conflictingStatus = true;
+			}
+			continue;
+		}
+		latest.set(id, { entry, conflictingStatus: false });
+	}
+	return Array.from(latest, ([twapId, { entry, conflictingStatus }]) => ({
+		twapId,
+		state: entry.state,
+		status: entry.status.status,
+		error: entry.status.status === "error" ? entry.status.description : undefined,
+		conflictingStatus,
+	}));
+}
+
 function findMatchingCandidate(
 	submission: PendingTwapSubmission,
 	activeCandidates: TwapCandidate[],
@@ -464,7 +488,15 @@ function findMatchingCandidate(
 	for (const candidate of activeCandidates) consider(candidate, submission.activeBaseline.ready);
 	for (const candidate of historyCandidates) consider(candidate, submission.historyBaseline.ready);
 	if (eligible.size > 1) return "ambiguous";
-	return eligible.values().next().value;
+	if (
+		submission.twapId === undefined &&
+		(submission.unconfirmedAt !== undefined ||
+			Date.now() - submission.createdAt >= TWAP_RECONCILIATION_CONFIRMATION_WINDOW_MS)
+	) {
+		return;
+	}
+	const candidate = eligible.values().next().value;
+	return candidate?.conflictingStatus ? undefined : candidate;
 }
 
 interface CreationTask {
@@ -488,6 +520,7 @@ async function coordinateTwapReconciliation(
 	task: CreationTask,
 	submission: PendingTwapSubmission,
 	readMatch: () => CreationMatch | undefined,
+	finish: () => void,
 ): Promise<void> {
 	const { signal } = task.controller;
 	const identity = { env: submission.env, owner: submission.user, assetIds: [submission.intent.assetId] };
@@ -511,7 +544,8 @@ async function coordinateTwapReconciliation(
 			!reconcileTwapOrderAssetReservation(lease, {
 				intent: match.submission.intent,
 				pendingSubmissionId: submission.id,
-				active: active ? { twapId: candidate.twapId, startedAt: candidate.state.timestamp } : undefined,
+				twapId: candidate.twapId,
+				activeStartedAt: active ? candidate.state.timestamp : undefined,
 			})
 		)
 			return;
@@ -519,18 +553,17 @@ async function coordinateTwapReconciliation(
 		if (completed) completeTwapReconciliation(completed, candidate);
 	}
 
-	if (!currentMatch()) return;
+	if (!currentMatch()) return finish();
 	try {
 		if (task.unconfirmedAt === undefined) await runWithOrderAssetLocks(identity, settle, signal);
 		else await runWithAvailableOrderAssetLocks(identity, settle);
 	} catch {
-		if (signal.aborted) return;
+		if (signal.aborted) return finish();
 	}
-	if (currentMatch()) {
-		task.retry = window.setTimeout(() => {
-			void coordinateTwapReconciliation(task, submission, readMatch);
-		}, TWAP_RECONCILIATION_RETRY_MS);
-	}
+	if (!currentMatch()) return finish();
+	task.retry = window.setTimeout(() => {
+		void coordinateTwapReconciliation(task, submission, readMatch, finish);
+	}, TWAP_RECONCILIATION_RETRY_MS);
 }
 
 function completeTwapReconciliation(submission: PendingTwapSubmission, candidate: TwapCandidate): void {

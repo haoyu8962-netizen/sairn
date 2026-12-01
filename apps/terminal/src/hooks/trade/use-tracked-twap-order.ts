@@ -168,14 +168,13 @@ export function useTrackedTwapOrder(options: UseTrackedTwapOrderOptions = {}) {
 						twapId,
 						startedAt: Date.now(),
 					});
-				if (!promoted) {
+				if (!promoted || !getPendingTwapActions().resolve(submission.id)) {
 					retainPendingReservation = true;
 					if (options.queueId) {
 						updateOrderQueueItem(options.queueId, { status: "confirming", error: undefined });
 					}
 					return { state: "reconciling", submissionId: submission.id } as const;
 				}
-				getPendingTwapActions().remove(submission.id);
 				return { state: "confirmed", result } as const;
 			} catch (error) {
 				if (isAmbiguousOrderRequestError(error)) {

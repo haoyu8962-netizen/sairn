@@ -176,6 +176,10 @@ changes, not evidence that a build has been deployed or accepted on real devices
 
 ### Fixed
 
+- TWAP confirmation never reports success it cannot prove: a TWAP that was terminated is no longer shown
+  as started when its history also lists the earlier start; a TWAP without a returned ID stays unconfirmed
+  once its two-minute window has passed instead of being matched to a later TWAP with the same
+  parameters; and a full or failing browser storage no longer loops the page or confirms one TWAP twice.
 - TWAP: while confirming a new TWAP waits for another tab to release the market's order lock, the
   two-minute confirmation limit still applies, so the notification turns to unconfirmed instead of
   staying on confirming, and another tab of the same account can take over the confirmation.
