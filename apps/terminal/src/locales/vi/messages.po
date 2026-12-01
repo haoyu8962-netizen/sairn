@@ -3393,7 +3393,6 @@ msgid "Forwarding deposit"
 msgstr "Đang chuyển tiếp khoản nạp"
 
 #: src/components/api-wallet/use-api-wallet-controller.ts
-#: src/components/api-wallet/use-api-wallet-controller.ts
 msgid "Fresh API wallet data could not be verified before signing."
 msgstr "Không thể xác minh dữ liệu ví API mới nhất trước khi ký."
 

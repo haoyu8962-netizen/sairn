@@ -3835,7 +3835,6 @@ msgstr "Transfert du dépôt"
 #~ msgstr "Fréquence"
 
 #: src/components/api-wallet/use-api-wallet-controller.ts
-#: src/components/api-wallet/use-api-wallet-controller.ts
 msgid "Fresh API wallet data could not be verified before signing."
 msgstr "Les données actualisées du portefeuille API n’ont pas pu être vérifiées avant la signature."
 

@@ -5,23 +5,23 @@ import { BuilderFeeApprovalInProgressError } from "../internal/exchange/builder-
 import {
 	ExchangeActionDeadlineError,
 	ExchangeRequestInvalidatedError,
+	type ExchangeSigningDeadlineSlot,
 	startExchangeActionDeadline,
 } from "../internal/exchange/request-scheduler";
 import { readPersistTradingConnection } from "./agent-storage";
 import { type HyperliquidOwnerSigner, useHyperliquidOwnerSigner } from "./owner-signer-provider";
 import type { RegistrationStatus } from "./types";
 import { useAgentRegistration } from "./use-agent-registration";
+import { AgentStatusError } from "./use-agent-status";
 import { useBuilderFeeApproval } from "./use-builder-fee-approval";
 import { type TradingRequirements, useTradingStatus } from "./use-trading-status";
 
 /**
- * The Agent approval of this authorization went through and the builder-fee step after it was not sent: it was
- * not signed in time, or the scheduler dropped it because the session changed. It is not reported as the
- * deadline or identity-change error, whose texts say that nothing was signed or sent.
+ * The Agent was already approved. Report a partial authorization when the builder-fee step cannot start.
  */
 export class TradingAuthorizationIncompleteError extends Error {
 	constructor(options?: ErrorOptions) {
-		super("The Agent was approved, but the builder fee approval was not signed in time", options);
+		super("The Agent was approved, but the builder fee approval was not sent", options);
 		this.name = "TradingAuthorizationIncompleteError";
 	}
 }
@@ -81,9 +81,9 @@ export function useTradingAuthorization(options: UseTradingAuthorizationOptions 
 		],
 		// The deadline starts at the click (ADR 0053); the request never waits offline before it.
 		networkMode: "always",
-		mutationFn: async (): Promise<Address> => {
+		mutationFn: async (deadline: ExchangeSigningDeadlineSlot): Promise<Address> => {
+			if (deadline.startedOffline) throw new AgentStatusError("network");
 			ownerSigner?.assertCurrent();
-			const deadline = startExchangeActionDeadline();
 			const refetchRequirements = requiresBuilderFee ? tradingStatus.refetch : tradingStatus.refetchSigner;
 			let registeredAddress = tradingStatus.signerAddress;
 			let newlyVerifiedAgentAddress: Address | undefined;
@@ -102,6 +102,9 @@ export function useTradingAuthorization(options: UseTradingAuthorizationOptions 
 				builderFeeDeadline = startExchangeActionDeadline();
 				submitted = true;
 				assertOwnerAfterSubmission(ownerSigner);
+				if (requiresBuilderFee && requirements.needsBuilderFee && builderFeeDeadline.startedOffline) {
+					throw new TradingAuthorizationIncompleteError({ cause: new AgentStatusError("network") });
+				}
 				newlyVerifiedAgentAddress = registeredAddress;
 				requirements = await queryAfterSubmission(() => refetchRequirements(newlyVerifiedAgentAddress));
 				assertOwnerAfterSubmission(ownerSigner);
@@ -116,6 +119,7 @@ export function useTradingAuthorization(options: UseTradingAuthorizationOptions 
 						newlyVerifiedAgentAddress &&
 						(error instanceof ExchangeActionDeadlineError ||
 							error instanceof ExchangeRequestInvalidatedError ||
+							(builderFeeDeadline.startedOffline && error instanceof AgentStatusError && error.reason === "network") ||
 							error instanceof BuilderFeeApprovalInProgressError)
 					) {
 						throw new TradingAuthorizationIncompleteError({ cause: error });
@@ -153,7 +157,7 @@ export function useTradingAuthorization(options: UseTradingAuthorizationOptions 
 	}
 
 	return {
-		authorize: authorization.mutateAsync,
+		authorize: () => authorization.mutateAsync(startExchangeActionDeadline()),
 		status,
 		error: authorization.error ?? (requiresBuilderFee ? builderFeeApproval.error : null) ?? agentRegistration.error,
 	};

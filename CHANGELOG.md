@@ -182,6 +182,9 @@ changes, not evidence that a build has been deployed or accepted on real devices
   Locks API cannot approve the builder fee, as they already cannot run funds actions. While one tab's
   approval is still open in the wallet, another tab says so instead of asking again; once that tab is
   closed, the next approval re-reads the approved amount and continues.
+- A trading connection, Enable, API wallet authorization or removal, or Link mobile device confirmed while offline
+  now fails at once with the existing message. If the connection came back within a few seconds, the old
+  click could still open the wallet approval; you now confirm again once you are online.
 - Market Close and Reverse on a position whose market has a running TWAP now say that a TWAP is
   active, as Close All already did, instead of "Another order for this market is still being
   confirmed.", which suggested that waiting would help. Nothing is sent in either case.

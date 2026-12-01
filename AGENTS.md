@@ -239,6 +239,8 @@ pnpm --dir apps/terminal exec vitest run \
   src/lib/tests/use-agent-status-cache.test.tsx \
   src/lib/tests/use-agent-wallet.test.tsx \
   src/lib/tests/establish-connection-modal.test.tsx \
+  src/lib/tests/establish-connection-offline.test.tsx \
+  src/lib/tests/vault-agent-registration-offline.test.tsx \
   src/lib/tests/use-explicit-agent-approval.test.tsx \
   src/lib/tests/hl-active-owner-lease.test.ts \
   src/lib/tests/hl-agent-signer-eviction.test.ts \

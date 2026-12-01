@@ -174,7 +174,55 @@ describe("useBuilderFeeApproval", () => {
 		expect(testState.refetchBuilderFee).toHaveBeenCalledTimes(2);
 	});
 
-	it("does not sign when the builder fee status query paused offline answers 120 seconds after the click", async () => {
+	it.each(["always", "online"] as const)(
+		"rejects a direct offline fee approval immediately with host mutation networkMode %s",
+		async (networkMode) => {
+			vi.useFakeTimers();
+			queryClient.setDefaultOptions({ mutations: { retry: false, networkMode }, queries: { retry: false } });
+			testState.refetchBuilderFee.mockImplementation(() =>
+				queryClient.fetchQuery({
+					queryKey: ["builder-fee-status"],
+					queryFn: async () => requirements(testState.approveBuilderFee.mock.calls.length === 0),
+				}),
+			);
+			const hook = renderHook();
+			onlineManager.setOnline(false);
+			let failure: unknown;
+			await act(async () => {
+				hook.approve().catch((error: unknown) => {
+					failure = error;
+				});
+				await vi.advanceTimersByTimeAsync(0);
+			});
+			const failureBeforeReconnect = failure;
+			await act(async () => {
+				await vi.advanceTimersByTimeAsync(5_000);
+				onlineManager.setOnline(true);
+				await vi.advanceTimersByTimeAsync(0);
+			});
+			expect(testState.approveBuilderFee.mock.calls.length).toBe(0);
+			expect(failureBeforeReconnect).toMatchObject({ name: "AgentStatusError", reason: "network" });
+			expect(testState.refetchBuilderFee).not.toHaveBeenCalled();
+
+			await act(async () => hook.approve());
+			expect(testState.approveBuilderFee).toHaveBeenCalledOnce();
+		},
+	);
+
+	it("remembers a direct offline fee approval when the connection returns before the mutation starts", async () => {
+		testState.refetchBuilderFee.mockResolvedValueOnce(requirements(true)).mockResolvedValueOnce(requirements(false));
+		const hook = renderHook();
+		await act(async () => {
+			onlineManager.setOnline(false);
+			const approval = hook.approve();
+			onlineManager.setOnline(true);
+			await expect(approval).rejects.toMatchObject({ name: "AgentStatusError", reason: "network" });
+		});
+		expect(testState.refetchBuilderFee).not.toHaveBeenCalled();
+		expect(testState.approveBuilderFee).not.toHaveBeenCalled();
+	});
+
+	it("does not sign when the fee status query pauses after an online click and answers 120 seconds later", async () => {
 		vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "setInterval", "clearInterval", "Date"] });
 		queryClient.setDefaultOptions({ mutations: { retry: false, networkMode: "always" }, queries: { retry: false } });
 		testState.refetchBuilderFee.mockImplementation(() =>
@@ -186,13 +234,13 @@ describe("useBuilderFeeApproval", () => {
 			}),
 		);
 		const hook = renderHook();
-		onlineManager.setOnline(false);
 
 		let failure: unknown;
 		await act(async () => {
 			hook.approve().catch((error: unknown) => {
 				failure = error;
 			});
+			onlineManager.setOnline(false);
 			await vi.advanceTimersByTimeAsync(120_000);
 		});
 		expect(failure).toBeUndefined();

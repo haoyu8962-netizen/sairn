@@ -14,6 +14,7 @@ import { infoKey } from "../query/info";
 import { convertFeeToPercentageString } from "./agent-utils";
 import { useHyperliquidOwnerSigner } from "./owner-signer-provider";
 import type { RegistrationStatus } from "./types";
+import { AgentStatusError } from "./use-agent-status";
 import { useTradingStatus } from "./use-trading-status";
 import { withWalletApprovalTimeout } from "./wallet-approval-timeout";
 
@@ -89,9 +90,10 @@ export function useBuilderFeeApproval(): UseBuilderFeeApprovalResult {
 
 	const approval = useMutation({
 		mutationKey: ["hl", "builderFeeApproval", address],
+		networkMode: "always",
 		retry: false,
-		mutationFn: async (flowDeadline?: ExchangeSigningDeadlineSlot): Promise<void> => {
-			const deadline = flowDeadline ?? startExchangeActionDeadline();
+		mutationFn: async (deadline: ExchangeSigningDeadlineSlot): Promise<void> => {
+			if (deadline.startedOffline) throw new AgentStatusError("network");
 			const startAddress = address;
 			if (!startAddress) throw new Error("No wallet connected");
 			assertSameWallet(startAddress);
@@ -157,7 +159,7 @@ export function useBuilderFeeApproval(): UseBuilderFeeApprovalResult {
 	}
 
 	return {
-		approve: approval.mutateAsync,
+		approve: (deadline = startExchangeActionDeadline()) => approval.mutateAsync(deadline),
 		status,
 		error: approval.error,
 		reset,
