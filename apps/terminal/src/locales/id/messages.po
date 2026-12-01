@@ -5509,6 +5509,10 @@ msgstr "Jenis order"
 msgid "Order Value"
 msgstr "Nilai order"
 
+#: src/lib/errors/definitions/scale.ts
+msgid "Order value exceeds the amount entered"
+msgstr "Nilai order melebihi jumlah yang dimasukkan"
+
 #: src/lib/errors/exchange-error-text.ts
 msgid "Order value must be at least {amount} {token}."
 msgstr "Nilai order minimal {amount} {token}."
@@ -6049,6 +6053,8 @@ msgstr "Harga di bawah {price}"
 msgid "Price grouping"
 msgstr "Pengelompokan harga"
 
+#: src/components/trade/positions/position-tpsl-modal.tsx
+#: src/components/trade/positions/position-tpsl-modal.tsx
 #: src/lib/errors/definitions/price-tick.ts
 msgid "Price must be a multiple of the tick size, with at most 5 significant figures. E.g., {validPrice}"
 msgstr "Harga harus berupa kelipatan ukuran tick, dengan maksimal 5 angka signifikan. Misalnya, {validPrice}"

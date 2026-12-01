@@ -6240,6 +6240,10 @@ msgstr "订单类型"
 msgid "Order Value"
 msgstr "订单价值"
 
+#: src/lib/errors/definitions/scale.ts
+msgid "Order value exceeds the amount entered"
+msgstr "订单价值超过输入的金额"
+
 #: src/lib/errors/exchange-error-text.ts
 msgid "Order value must be at least {amount} {token}."
 msgstr "订单价值至少为 {amount} {token}。"
@@ -6845,6 +6849,8 @@ msgstr "价格低于 {price}"
 msgid "Price grouping"
 msgstr "价格合并"
 
+#: src/components/trade/positions/position-tpsl-modal.tsx
+#: src/components/trade/positions/position-tpsl-modal.tsx
 #: src/lib/errors/definitions/price-tick.ts
 msgid "Price must be a multiple of the tick size, with at most 5 significant figures. E.g., {validPrice}"
 msgstr "价格必须是最小价格变动单位的整数倍，且最多 5 位有效数字。例如：{validPrice}"

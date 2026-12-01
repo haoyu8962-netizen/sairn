@@ -207,6 +207,16 @@ changes, not evidence that a build has been deployed or accepted on real devices
   original transaction timed out after the replacement had already been verified, it used to show
   "Deposit status unknown" and delete the tracked deposit, so the verified result never followed. The
   dialog now also finds the tracked deposit when the wallet returned the transaction hash in upper case.
+- A scale order sized in USD no longer sends levels that cost more than the amount typed. When no
+  whole-lot size splits into levels within that amount, the form says "Order value exceeds the amount
+  entered" and blocks the order instead of sending the larger size; submission re-checks the signed
+  levels against the amount, including when the confirmation is skipped.
+- A scale order's start or end price that is not on the market's tick is now rejected in the form
+  with a valid example inside the range, as limit prices already were, instead of being rounded past
+  the range or to a different price than the confirmation showed.
+- A position TP/SL limit (execution) price that is not on the market's tick is now rejected with a
+  valid example instead of being rounded to a worse price when sent; nothing is cancelled or placed
+  while it is off the tick.
 - Market Close and Reverse on a position whose market has a running TWAP now say that a TWAP is
   active, as Close All already did, instead of "Another order for this market is still being
   confirmed.", which suggested that waiting would help. Nothing is sent in either case.

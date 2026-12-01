@@ -14,6 +14,7 @@ import {
 	buildOrders,
 	formatPriceForOrder,
 	formatSizeForOrder,
+	getOffTickPriceExample,
 	isValidSizeDecimalsForAsset,
 } from "@/domain/trade/orders";
 import { resolvePositionMarketCloseSize } from "@/domain/trade/position-market-close";
@@ -492,6 +493,10 @@ function buildPositionTpSlOrder({
 		const normalizedLimitPrice = toBig(orderPx);
 		const normalizedTriggerPrice = toBig(triggerPx);
 		if (!normalizedLimitPrice?.gt(0)) throw new Error(`${legLabel} limit price is below market precision`);
+		const validLimitPrice = getOffTickPriceExample(limitPriceValue, priceFormat, isBuy ? "buy" : "sell");
+		if (validLimitPrice !== null) {
+			throw new Error(`${legLabel} limit price must be on the tick, e.g., ${validLimitPrice}`);
+		}
 		if (!normalizedTriggerPrice) throw new Error("Trigger price is below market precision");
 		if (isBuy && normalizedLimitPrice.lt(normalizedTriggerPrice)) {
 			throw new Error(`${legLabel} buy limit price must be greater than or equal to the trigger price`);

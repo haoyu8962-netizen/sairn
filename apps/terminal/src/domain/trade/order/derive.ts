@@ -68,6 +68,13 @@ export interface OrderEntryDerived {
 	spotBuyQuoteCost: number;
 	sizeValue: number;
 	sizeForOrder: string;
+	/**
+	 * The amount typed in the quote token when the size was converted from it and checked against
+	 * what the order's levels cost; submission re-checks the levels it signs against this bound.
+	 */
+	quoteAmountLimit: string | undefined;
+	/** Whether no size converted from the amount typed costs no more than that amount. */
+	exceedsQuoteAmount: boolean;
 	orderValue: number;
 	sizeModeLabel: string;
 }
@@ -150,10 +157,16 @@ export function deriveOrderEntry(inputs: OrderEntryInputs): OrderEntryDerived {
 			price: inputs.conversionPrice,
 			szDecimals,
 		});
-	const sizeForOrder =
+	const quoteAmountLimit =
 		inputs.selectedBaseSize === undefined && inputs.sizeMode === "quote" && inputs.orderValueForSize
-			? capSizeToQuoteAmount(convertedSize, inputs.sizeInput, szDecimals, inputs.orderValueForSize)
+			? inputs.sizeInput
+			: undefined;
+	const cappedSize =
+		quoteAmountLimit !== undefined && inputs.orderValueForSize
+			? capSizeToQuoteAmount(convertedSize, quoteAmountLimit, szDecimals, inputs.orderValueForSize)
 			: convertedSize;
+	const exceedsQuoteAmount = cappedSize === null;
+	const sizeForOrder = cappedSize ?? convertedSize;
 
 	const sizeValue = Number(sizeForOrder);
 	const exceedsMaxSize =
@@ -192,6 +205,8 @@ export function deriveOrderEntry(inputs: OrderEntryInputs): OrderEntryDerived {
 		spotBuyQuoteCost,
 		sizeValue,
 		sizeForOrder,
+		quoteAmountLimit,
+		exceedsQuoteAmount,
 		orderValue,
 		sizeModeLabel,
 	};

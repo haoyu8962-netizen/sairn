@@ -6240,6 +6240,10 @@ msgstr "نوع الأمر"
 msgid "Order Value"
 msgstr "قيمة الطلب"
 
+#: src/lib/errors/definitions/scale.ts
+msgid "Order value exceeds the amount entered"
+msgstr "قيمة الأمر تتجاوز المبلغ المُدخل"
+
 #: src/lib/errors/exchange-error-text.ts
 msgid "Order value must be at least {amount} {token}."
 msgstr "يجب ألا تقل قيمة الأمر عن {amount} {token}."
@@ -6845,6 +6849,8 @@ msgstr "السعر أدنى من {price}"
 msgid "Price grouping"
 msgstr "تجميع الأسعار"
 
+#: src/components/trade/positions/position-tpsl-modal.tsx
+#: src/components/trade/positions/position-tpsl-modal.tsx
 #: src/lib/errors/definitions/price-tick.ts
 msgid "Price must be a multiple of the tick size, with at most 5 significant figures. E.g., {validPrice}"
 msgstr "يجب أن يكون السعر من مضاعفات حجم التكة، وألا يتجاوز 5 أرقام معنوية. مثال: {validPrice}"

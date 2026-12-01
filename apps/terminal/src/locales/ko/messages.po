@@ -5509,6 +5509,10 @@ msgstr "주문 유형"
 msgid "Order Value"
 msgstr "주문 금액"
 
+#: src/lib/errors/definitions/scale.ts
+msgid "Order value exceeds the amount entered"
+msgstr "주문 금액이 입력한 금액을 초과합니다"
+
 #: src/lib/errors/exchange-error-text.ts
 msgid "Order value must be at least {amount} {token}."
 msgstr "주문 금액은 최소 {amount} {token} 이상이어야 합니다."
@@ -6049,6 +6053,8 @@ msgstr "가격 {price} 미만"
 msgid "Price grouping"
 msgstr "호가 단위"
 
+#: src/components/trade/positions/position-tpsl-modal.tsx
+#: src/components/trade/positions/position-tpsl-modal.tsx
 #: src/lib/errors/definitions/price-tick.ts
 msgid "Price must be a multiple of the tick size, with at most 5 significant figures. E.g., {validPrice}"
 msgstr "가격은 최소 호가 단위의 배수여야 하며 유효숫자는 최대 5자리입니다. 예: {validPrice}"

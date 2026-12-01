@@ -6240,6 +6240,10 @@ msgstr "ऑर्डर प्रकार"
 msgid "Order Value"
 msgstr "ऑर्डर वैल्यू"
 
+#: src/lib/errors/definitions/scale.ts
+msgid "Order value exceeds the amount entered"
+msgstr "ऑर्डर मूल्य दर्ज की गई राशि से अधिक है"
+
 #: src/lib/errors/exchange-error-text.ts
 msgid "Order value must be at least {amount} {token}."
 msgstr "ऑर्डर वैल्यू कम से कम {amount} {token} होनी चाहिए।"
@@ -6845,6 +6849,8 @@ msgstr "कीमत {price} से नीचे"
 msgid "Price grouping"
 msgstr "प्राइस ग्रुपिंग"
 
+#: src/components/trade/positions/position-tpsl-modal.tsx
+#: src/components/trade/positions/position-tpsl-modal.tsx
 #: src/lib/errors/definitions/price-tick.ts
 msgid "Price must be a multiple of the tick size, with at most 5 significant figures. E.g., {validPrice}"
 msgstr "मूल्य टिक साइज़ का गुणज होना चाहिए और उसमें अधिकतम 5 सार्थक अंक हों। उदाहरण: {validPrice}"

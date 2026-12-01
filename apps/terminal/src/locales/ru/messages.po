@@ -5509,6 +5509,10 @@ msgstr "Тип ордера"
 msgid "Order Value"
 msgstr "Стоимость ордера"
 
+#: src/lib/errors/definitions/scale.ts
+msgid "Order value exceeds the amount entered"
+msgstr "Стоимость ордера превышает введённую сумму"
+
 #: src/lib/errors/exchange-error-text.ts
 msgid "Order value must be at least {amount} {token}."
 msgstr "Стоимость ордера должна быть не менее {amount} {token}."
@@ -6049,6 +6053,8 @@ msgstr "Цена ниже {price}"
 msgid "Price grouping"
 msgstr "Группировка цен"
 
+#: src/components/trade/positions/position-tpsl-modal.tsx
+#: src/components/trade/positions/position-tpsl-modal.tsx
 #: src/lib/errors/definitions/price-tick.ts
 msgid "Price must be a multiple of the tick size, with at most 5 significant figures. E.g., {validPrice}"
 msgstr "Цена должна быть кратна шагу цены и содержать не более 5 значащих цифр. Например, {validPrice}"

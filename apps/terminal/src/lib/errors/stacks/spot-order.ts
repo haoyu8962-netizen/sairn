@@ -10,6 +10,8 @@ import { liveMarkPriceValidator, marketNotReadyValidator, noMarketValidator } fr
 import {
 	limitPriceTickValidator,
 	type PriceTickContext,
+	scaleEndPriceTickValidator,
+	scaleStartPriceTickValidator,
 	twapStopPriceTickValidator,
 	twapTriggerPriceTickValidator,
 } from "../definitions/price-tick";
@@ -19,6 +21,7 @@ import {
 	scaleLevelMinNotionalValidator,
 	scaleLevelsRangeValidator,
 	scalePricePrecisionValidator,
+	scaleQuoteBudgetValidator,
 	scaleSizeAllocationValidator,
 	scaleSkewAllocationValidator,
 	scaleSkewRangeValidator,
@@ -83,6 +86,8 @@ const spotOrderValidators: Validator<SpotOrderContext>[] = [
 	limitPriceTickValidator,
 	twapTriggerPriceTickValidator,
 	twapStopPriceTickValidator,
+	scaleStartPriceTickValidator,
+	scaleEndPriceTickValidator,
 	spotEnterSizeValidator,
 	spotMinOrderNotionalValidator,
 	enterPriceRangeValidator,
@@ -93,6 +98,7 @@ const spotOrderValidators: Validator<SpotOrderContext>[] = [
 	scaleLevelMinNotionalValidator,
 	scaleSkewRangeValidator,
 	scaleSkewAllocationValidator,
+	scaleQuoteBudgetValidator,
 	twapMinutesRangeValidator,
 	twapMinNotionalValidator,
 	twapTriggerPricePositiveValidator,

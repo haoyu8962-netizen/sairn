@@ -5607,6 +5607,10 @@ msgstr "注文タイプ"
 msgid "Order Value"
 msgstr "注文金額"
 
+#: src/lib/errors/definitions/scale.ts
+msgid "Order value exceeds the amount entered"
+msgstr "注文金額が入力した金額を超えています"
+
 #: src/lib/errors/exchange-error-text.ts
 msgid "Order value must be at least {amount} {token}."
 msgstr "注文金額は {amount} {token} 以上にしてください。"
@@ -6152,6 +6156,8 @@ msgstr "{price} より低い価格"
 msgid "Price grouping"
 msgstr "価格の集約単位"
 
+#: src/components/trade/positions/position-tpsl-modal.tsx
+#: src/components/trade/positions/position-tpsl-modal.tsx
 #: src/lib/errors/definitions/price-tick.ts
 msgid "Price must be a multiple of the tick size, with at most 5 significant figures. E.g., {validPrice}"
 msgstr "価格は呼値単位の倍数で、有効数字は最大 5 桁にしてください。例：{validPrice}"

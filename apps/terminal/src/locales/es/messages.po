@@ -6240,6 +6240,10 @@ msgstr "Tipo de orden"
 msgid "Order Value"
 msgstr "Valor orden"
 
+#: src/lib/errors/definitions/scale.ts
+msgid "Order value exceeds the amount entered"
+msgstr "El valor de la orden supera el importe introducido"
+
 #: src/lib/errors/exchange-error-text.ts
 msgid "Order value must be at least {amount} {token}."
 msgstr "El valor de la orden debe ser de al menos {amount} {token}."
@@ -6845,6 +6849,8 @@ msgstr "Precio inferior a {price}"
 msgid "Price grouping"
 msgstr "Agrupación de precios"
 
+#: src/components/trade/positions/position-tpsl-modal.tsx
+#: src/components/trade/positions/position-tpsl-modal.tsx
 #: src/lib/errors/definitions/price-tick.ts
 msgid "Price must be a multiple of the tick size, with at most 5 significant figures. E.g., {validPrice}"
 msgstr "El precio debe ser un múltiplo del tamaño de tick, con un máximo de 5 cifras significativas. Por ejemplo: {validPrice}"

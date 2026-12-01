@@ -5509,6 +5509,10 @@ msgstr "Loại lệnh"
 msgid "Order Value"
 msgstr "Giá trị lệnh"
 
+#: src/lib/errors/definitions/scale.ts
+msgid "Order value exceeds the amount entered"
+msgstr "Giá trị lệnh vượt quá số tiền đã nhập"
+
 #: src/lib/errors/exchange-error-text.ts
 msgid "Order value must be at least {amount} {token}."
 msgstr "Giá trị lệnh phải đạt tối thiểu {amount} {token}."
@@ -6049,6 +6053,8 @@ msgstr "Giá dưới {price}"
 msgid "Price grouping"
 msgstr "Gộp giá"
 
+#: src/components/trade/positions/position-tpsl-modal.tsx
+#: src/components/trade/positions/position-tpsl-modal.tsx
 #: src/lib/errors/definitions/price-tick.ts
 msgid "Price must be a multiple of the tick size, with at most 5 significant figures. E.g., {validPrice}"
 msgstr "Giá phải là bội số của bước giá và có tối đa 5 chữ số có nghĩa. Ví dụ: {validPrice}"

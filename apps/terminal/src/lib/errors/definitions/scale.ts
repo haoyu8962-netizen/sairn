@@ -13,6 +13,8 @@ export interface ScaleContext {
 	scaleLevelsNum: number | null;
 	scaleSkewNum: number | null;
 	sizeValue: number;
+	/** Set when no size converted from the quote amount typed has levels that cost no more than it. */
+	exceedsQuoteAmount?: boolean;
 }
 
 export const enterPriceRangeValidator: Validator<ScaleContext> = createValidator({
@@ -102,6 +104,15 @@ export const scaleSkewAllocationValidator: Validator<ScaleContext> = createValid
 	validate: (ctx) => !hasScalePlanIssue(ctx, "insufficient-size-for-skew"),
 });
 
+export const scaleQuoteBudgetValidator: Validator<ScaleContext> = createValidator({
+	id: "scale-quote-budget",
+	code: "SCL_009",
+	category: "scale",
+	priority: 408,
+	getMessage: (_ctx, translate) => translate(msg`Order value exceeds the amount entered`),
+	validate: (ctx) => !ctx.scaleOrder || ctx.exceedsQuoteAmount !== true,
+});
+
 function isScaleLevelsInRange(levels: number | null): boolean {
 	return levels !== null && Number.isSafeInteger(levels) && levels >= SCALE_LEVELS_MIN && levels <= SCALE_LEVELS_MAX;
 }
@@ -136,4 +147,5 @@ export const scaleValidators: Validator<ScaleContext>[] = [
 	scaleLevelMinNotionalValidator,
 	scaleSkewRangeValidator,
 	scaleSkewAllocationValidator,
+	scaleQuoteBudgetValidator,
 ];

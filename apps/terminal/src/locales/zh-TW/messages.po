@@ -5509,6 +5509,10 @@ msgstr "委託類型"
 msgid "Order Value"
 msgstr "委託價值"
 
+#: src/lib/errors/definitions/scale.ts
+msgid "Order value exceeds the amount entered"
+msgstr "訂單價值超過輸入的金額"
+
 #: src/lib/errors/exchange-error-text.ts
 msgid "Order value must be at least {amount} {token}."
 msgstr "委託價值至少需為 {amount} {token}。"
@@ -6049,6 +6053,8 @@ msgstr "價格低於 {price}"
 msgid "Price grouping"
 msgstr "價格合併"
 
+#: src/components/trade/positions/position-tpsl-modal.tsx
+#: src/components/trade/positions/position-tpsl-modal.tsx
 #: src/lib/errors/definitions/price-tick.ts
 msgid "Price must be a multiple of the tick size, with at most 5 significant figures. E.g., {validPrice}"
 msgstr "價格必須是最小價格變動單位的整數倍，且最多 5 位有效數字。例如：{validPrice}"

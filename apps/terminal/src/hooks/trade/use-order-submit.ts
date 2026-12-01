@@ -4,7 +4,12 @@ import { getReduceOnlyMarginHint } from "@/domain/trade/insufficient-margin-hint
 import { getOrderExecutionSummary, type OrderExecutionSummary } from "@/domain/trade/order-execution-summary";
 import { buildOrderPlan } from "@/domain/trade/order-intent";
 import { isOrderBatchResolutionError, type TrackedOrderParams } from "@/domain/trade/order-tracking";
-import { formatLimitPriceForOrder, formatPriceForOrder, formatSizeForOrder } from "@/domain/trade/orders";
+import {
+	exceedsQuoteAmount,
+	formatLimitPriceForOrder,
+	formatPriceForOrder,
+	formatSizeForOrder,
+} from "@/domain/trade/orders";
 import {
 	buildTwapOrderDetails,
 	getTwapTriggerDirection,
@@ -55,6 +60,8 @@ export interface OrderSubmitInput {
 	orderType: OrderType;
 	sizeValue: number;
 	sizeForOrder?: string;
+	/** The quote amount a scale order's size was converted from; the levels signed must cost no more. */
+	quoteAmountLimit?: string;
 	price: number;
 	executionReferencePx: number;
 	markPx: number;
@@ -348,6 +355,14 @@ export function useOrderSubmit(options: UseOrderSubmitOptions = {}): UseOrderSub
 
 				if (plan.errors.length > 0) {
 					updateOrder(orderId, { status: "failed", error: getOrderPlanSubmissionFeedback(plan.errors[0]) });
+					return;
+				}
+				if (
+					input.scaleOrder &&
+					input.quoteAmountLimit !== undefined &&
+					exceedsQuoteAmount(plan.orders, input.quoteAmountLimit)
+				) {
+					updateOrder(orderId, { status: "failed", error: orderSubmissionFeedback("order-conditions-changed") });
 					return;
 				}
 
