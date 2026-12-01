@@ -10,7 +10,7 @@
   "summary": "运营方要求待决项先看 app.hyperliquid.xyz 的实践与官方开发文档再决定。读取 2026-12-01 官方生产打包代码（445 个文件，未登录、未签名）与 Hyperliquid 文档后裁定：B-05 Send 拦截全部 HyperCore 系统地址（比官方严，原因是 Sairn 没有官方独立 EVM 划转弹层的保护）；B-03 不改 Max、只更正文档并补测试；B-04 对账余额按账户模式取值；B-01 跟进 (b) 充值弹窗的「状态未知」与页面通知器的后续结果合并为同一条通知（本分支，跟随官方一笔充值一个 toast ID）。B-05/B-03 与 B-04 各在自己的分支。只做本地提交。",
   "thread": null,
   "baseCommit": "27b92299",
-  "commits": ["609cf245"],
+  "commits": ["609cf245", "c1af4504", "1b0d0dab"],
   "sources": [
     { "url": "https://app.hyperliquid.xyz/trade/HYPE" },
     { "url": "https://hyperliquid.gitbook.io/hyperliquid-docs/onboarding/how-to-use-the-hyperevm" },
