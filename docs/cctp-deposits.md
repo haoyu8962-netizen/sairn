@@ -701,12 +701,15 @@ The record keeps its original key and hash, so the explorer link still names the
 original transaction (Arbiscan shows it as replaced). The dialog's own wait still
 follows the original hash and ends in the unknown state after its ten-minute
 confirmation limit; the page-level tracker then resolves the replacement. When
-the dialog reports that unknown state it closes without removing the tracking
-record, even if its own tracking query has already verified the replacement as
-forwarded, so the page-level tracker announces the verified replacement after the
-dialog closes. Every other close still removes a record the dialog's query shows
-as forwarded, or one whose source failed definitively (fixed 2026-12-01; before,
-the unknown close removed it too and nothing corrected the unknown notice).
+the dialog's own tracking query has already verified the replacement as forwarded
+for that hash, the dialog shows no unknown notice: it closes without removing the
+tracking record, and the page-level tracker announces "Deposit submitted to
+Hyperliquid" for it. When the replacement is verified only after the dialog
+closed, the dialog's persistent unknown notice stays beside the tracker's later
+result, as before. Every other close still removes a record the dialog's query
+shows as forwarded, or one whose source failed definitively (fixed 2026-12-01;
+before, the dialog reported unknown and removed the verified record, so nothing
+followed).
 Records written before this change, without these fields, keep the earlier
 behaviour. Detecting a replacement does not depend on the original transaction's
 account nonce, which viem's `onReplaced` needs and which a node may already have

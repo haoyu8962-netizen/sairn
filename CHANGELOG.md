@@ -203,9 +203,9 @@ changes, not evidence that a build has been deployed or accepted on real devices
   longer shrink to a few pixels next to their long labels: the input keeps at least 48px and the
   label ends with an ellipsis, with its full name in a tooltip.
 - An external-wallet CCTP deposit that was sped up in the wallet while the deposit dialog stayed open
-  is reported again once the dialog closes: when the dialog's own wait for the original transaction
-  ended in "Deposit status unknown", it used to delete the tracked deposit even though the replacement
-  had already been verified, so "Deposit submitted to Hyperliquid" never followed.
+  reports "Deposit submitted to Hyperliquid" once the dialog closes. When the dialog's own wait for the
+  original transaction timed out after the replacement had already been verified, it used to show
+  "Deposit status unknown" and delete the tracked deposit, so the verified result never followed.
 - Market Close and Reverse on a position whose market has a running TWAP now say that a TWAP is
   active, as Close All already did, instead of "Another order for this market is still being
   confirmed.", which suggested that waiting would help. Nothing is sent in either case.

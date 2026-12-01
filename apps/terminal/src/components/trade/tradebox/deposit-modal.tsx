@@ -1423,6 +1423,15 @@ export function DepositModal({ onSurfaceChange }: Props) {
 		const hasSubmittedDeposit = !!depositHash;
 		const depositStatusUnknown =
 			submissionOutcomeUnknown || (hasSubmittedDeposit && !isDefinitiveDepositSourceFailure(depositError));
+		const trackingVerifiedForwarding =
+			depositExecutionRoute === "cctp" &&
+			!!depositHash &&
+			cctpDepositTracking.data?.status === "forward-submitted" &&
+			cctpDepositTracking.trackedSourceHash?.toLowerCase() === depositHash.toLowerCase();
+		if (depositStatusUnknown && trackingVerifiedForwarding) {
+			closeDialog({ keepTrackingRecord: true });
+			return;
+		}
 		if (depositStatusUnknown) {
 			toast.warning(t`Deposit status unknown`, {
 				icon: <StatusGlyph glyph={STATUS_GLYPH_UNKNOWN} />,

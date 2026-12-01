@@ -228,7 +228,7 @@ await exchangeClient.withdraw3({
 
 ## Complete Method → Signing Type Reference
 
-Checked on 2026-12-01 against `@nktkas/hyperliquid` 0.33.3 (`executeL1Action` or `executeUserSignedAction` in each `api/exchange/_methods` file) and `USER_SIGNED_METHODS` in `packages/hl-react/src/registries/exchange.ts`; the registry routes the user-signed rows to the owner client. Earlier versions of this table listed `cDeposit`, `cWithdraw`, `linkStakingUser` and `convertToMultiSigUser` as L1 actions.
+Checked on 2026-12-01 against `@nktkas/hyperliquid` 0.33.3 (`executeL1Action` or `executeUserSignedAction` in each `api/exchange/_methods` file) and `USER_SIGNED_METHODS` in `packages/hl-react/src/registries/exchange.ts`; the registry routes the user-signed rows to the owner client. The tables list all 42 L1 and 17 user-signed methods of that version. Earlier versions of this table listed `cDeposit`, `cWithdraw`, `linkStakingUser` and `convertToMultiSigUser` as L1 actions.
 
 ### L1 Actions (Chain ID: 1337)
 
@@ -243,7 +243,8 @@ Checked on 2026-12-01 against `@nktkas/hyperliquid` 0.33.3 (`executeL1Action` or
 | **Account** | `setDisplayName`, `setReferrer`, `registerReferrer`, `claimRewards`, `agentSetAbstraction`, `agentSendAsset` |
 | **Borrow / lend** | `borrowLend` |
 | **Validators (L1)** | `cSignerAction`, `cValidatorAction` |
-| **Advanced** | `evmUserModify`, `perpDeploy`, `spotDeploy`, `reserveRequestWeight`, `agentEnableDexAbstraction`, `noop` |
+| **Advanced** | `evmUserModify`, `finalizeEvmContract`, `perpDeploy`, `spotDeploy`, `spotUser`, `reserveRequestWeight`, `agentEnableDexAbstraction`, `noop` |
+| **Outcomes and other protocol roles** | `activateOutcomeDeployer`, `userOutcome`, `authorizeAqav2Role`, `gossipPriorityBid`, `hip3LiquidatorTransfer`, `validatorL1Stream` |
 
 ### User-Signed Actions (Chain ID: the signer's chain)
 
