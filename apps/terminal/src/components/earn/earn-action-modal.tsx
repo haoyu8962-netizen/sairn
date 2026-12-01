@@ -523,6 +523,7 @@ function EarnActionSummary({ operation, row, maxAmount }: SummaryProps) {
 		);
 	}
 	if (operation === "borrow") {
+		if (maxAmount === null) return null;
 		return (
 			<p className="px-2 text-2xs text-fg-muted">
 				{t`Estimated from your collateral and the pool's available liquidity. Hyperliquid also applies account and global borrow caps, which this terminal cannot read, so a borrow within this amount can still be rejected.`}

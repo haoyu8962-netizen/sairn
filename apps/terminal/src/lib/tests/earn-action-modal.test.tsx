@@ -219,13 +219,18 @@ function userResponse(hypeSupplied: string) {
 	};
 }
 
-function createData(hypeSupplied = "100", freshHypeSupplied = hypeSupplied): EarnData {
-	const reserves = parseEarnReserves(RESERVES);
+function createData(
+	hypeSupplied = "100",
+	freshHypeSupplied = hypeSupplied,
+	reserveResponse: unknown = RESERVES,
+	tokens: Map<number, EarnTokenMeta> = TOKENS,
+): EarnData {
+	const reserves = parseEarnReserves(reserveResponse);
 	const userState = parseEarnUserState(userResponse(hypeSupplied));
 	const freshUser = parseEarnUserState(userResponse(freshHypeSupplied));
 	if (!reserves || !userState || !freshUser) throw new Error("fixture must parse");
 	const snapshotInputs = {
-		tokens: TOKENS,
+		tokens,
 		portfolioMargin: false,
 		spotBalances: new Map([
 			[0, { token: 0, available: "700", total: "700" }],
@@ -398,10 +403,28 @@ describe("earn action modal", () => {
 		);
 	});
 
-	it("keeps the plain Max label and no cap note for the other Earn actions", () => {
-		render("supply", 0, createData());
+	it.each(["supply", "withdraw", "repay"] as const)("keeps the plain Max label and no cap note for %s", (operation) => {
+		render(operation, operation === "withdraw" ? 150 : 0, createData());
 
 		expect(container.textContent).toContain("Max:");
+		expect(container.textContent).not.toContain("Estimated max");
+		expect(container.textContent).not.toContain("borrow caps");
+	});
+
+	it("shows no cap note while the borrow estimate cannot be computed", () => {
+		const unpricedToken = 200;
+		const reserves = [...RESERVES, [unpricedToken, { ...(RESERVES[0]?.[1] as object), oraclePx: "0" }]];
+		const tokens = new Map(TOKENS).set(unpricedToken, {
+			index: unpricedToken,
+			name: "UNPRICED",
+			displayName: "UNPRICED",
+			weiDecimals: 8,
+			szDecimals: 2,
+		});
+		render("borrow", unpricedToken, createData("100", "100", reserves, tokens));
+
+		expect(container.textContent).toContain("UNPRICED");
+		expect(container.querySelector('[data-testid="max"]')?.textContent).toBe("");
 		expect(container.textContent).not.toContain("Estimated max");
 		expect(container.textContent).not.toContain("borrow caps");
 	});
