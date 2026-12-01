@@ -1282,6 +1282,40 @@ describe("OrderReconciliation", () => {
 			expectActionFeedback(action.id, "success", "Modified");
 		});
 
+		it("leaves the modification and its notification alone while only the original order id's cancel settles (R3-M02)", async () => {
+			const { action, now, monotonicNow } = claimSizeReduction(41);
+			settleModifyReceipt(action, [{ resting: { oid: 99 } }]);
+			getPendingTradingActionActions().markModificationUnconfirmed(action.id, now + 1, monotonicNow + 1);
+			const actions = getPendingTradingActionActions();
+			const replacementCancel = actions.claimOrderCancellation({ env: "Mainnet", owner: USER, oids: [99] });
+			const originalCancel = actions.claimOrderCancellation({ env: "Mainnet", owner: USER, oids: [41] });
+			if (!replacementCancel || !originalCancel) throw new Error("Expected cancellation claims");
+			actions.markOrderCancellationRequestStarted(replacementCancel.id, now + 2, monotonicNow + 2);
+			actions.markOrderCancellationAwaiting(replacementCancel.id, now + 3, monotonicNow + 3);
+			actions.markOrderCancellationRequestStarted(originalCancel.id, now + 2, monotonicNow + 2);
+			actions.markOrderCancellationUnconfirmed(originalCancel.id, now + 3, monotonicNow + 3);
+			mocks.infoOrderStatus.mockResolvedValue({ status: "order", order: { status: "canceled" } });
+			publish([{ oid: 99, sz: "6", origSz: "6", triggerPx: "0", limitPx: "100" }], now + 10, monotonicNow + 10);
+
+			await act(async () => {
+				root.render(createReconciliation());
+				for (let index = 0; index < 5; index += 1) await Promise.resolve();
+			});
+
+			expectActionFeedback(originalCancel.id, "success", "Canceled");
+			expect(getPendingTradingActionSnapshot().orderCancellations.map((cancel) => cancel.id)).toEqual([
+				replacementCancel.id,
+			]);
+			expect(getPendingTradingActionSnapshot().modifications.map((modification) => modification.id)).toEqual([
+				action.id,
+			]);
+			expectActionFeedback(
+				action.id,
+				"unconfirmed",
+				"The order update was not confirmed by live data. Refresh before retrying; cancellation remains available.",
+			);
+		});
+
 		it("reports a receipt that filled less than the requested size as partially filled (R3-M03)", () => {
 			const { action } = claimSizeReduction(41);
 

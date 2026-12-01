@@ -729,6 +729,75 @@ describe("TwapReconciliation", () => {
 			).toBe(false);
 		});
 
+		function holdAssetLock() {
+			const assetLock = getOrderAssetLockName({ env: "Mainnet", owner: USER }, 7);
+			let heldElsewhere = true;
+			const waiting: Array<() => void> = [];
+			const manager = {
+				request(name: string, _options: LockOptions, callback: (lock: Lock | null) => unknown) {
+					const run = () => Promise.resolve(callback({ name, mode: "exclusive" } as Lock));
+					if (name !== assetLock || !heldElsewhere) return run();
+					return new Promise((resolve) => waiting.push(() => resolve(run())));
+				},
+			} as unknown as LockManager;
+			Object.defineProperty(window.navigator, "locks", { configurable: true, value: manager });
+			return {
+				waiting,
+				release() {
+					heldElsewhere = false;
+					for (const resume of waiting.splice(0)) resume();
+				},
+			};
+		}
+		async function renderAndFlush() {
+			await act(async () => {
+				root.render(createReconciliation());
+				for (let index = 0; index < 10; index += 1) await Promise.resolve();
+			});
+		}
+
+		it("does not settle on an ending that a conflicting ending contradicts while it waits for the asset lock (R3-T01)", async () => {
+			const lock = holdAssetLock();
+			const submission = addSubmission({ twapId: 42 });
+			mocks.historyData = { user: USER, isSnapshot: true, history: [historyEvent("finished", seconds)] };
+			await renderAndFlush();
+			expect(lock.waiting).toHaveLength(1);
+
+			mocks.historyData = {
+				user: USER,
+				isSnapshot: true,
+				history: [historyEvent("finished", seconds), historyEvent("terminated", seconds)],
+			};
+			await renderAndFlush();
+			lock.release();
+			await renderAndFlush();
+
+			expect(getOrderQueueItem(`reconcile-${submission.id}`)).toMatchObject({ status: "confirming" });
+			expect(hasPendingTwapForAsset("Mainnet", USER, 7)).toBe(true);
+		});
+
+		it("reads the evidence of the host mounted when the asset lock is acquired (R3-T01)", async () => {
+			const lock = holdAssetLock();
+			const submission = addSubmission({ twapId: 42 });
+			mocks.activeData = { dex: "", user: USER, states: [[42, createTwapState()]] };
+			await renderAndFlush();
+			expect(lock.waiting).toHaveLength(1);
+
+			act(() => root.unmount());
+			root = createI18nRoot(container);
+			mocks.historyData = { user: USER, isSnapshot: true, history: [historyEvent("terminated", seconds + 1)] };
+			await renderAndFlush();
+			lock.release();
+			await renderAndFlush();
+
+			const item = getOrderQueueItem(`reconcile-${submission.id}`);
+			expect(item).toMatchObject({ status: "canceled" });
+			expect(item?.message ? i18n._(item.message) : null).toBe("TWAP terminated");
+			expect(
+				Object.keys(window.localStorage).some((key) => window.localStorage.getItem(key)?.includes("active-twap:42")),
+			).toBe(false);
+		});
+
 		it("promotes with the evidence read under the asset lock when the TWAP is still running (R3-T01)", async () => {
 			const submission = addSubmission({ twapId: 42 });
 			mocks.activeData = { dex: "", user: USER, states: [[42, createTwapState()]] };

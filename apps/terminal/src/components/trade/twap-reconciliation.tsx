@@ -101,7 +101,6 @@ export function TwapReconciliation() {
 			entries: twapHistory.history,
 		};
 	}, [env, twapHistory]);
-	const twapEvidenceRef = useRef<TwapEvidence>(undefined);
 	const cancellationTasksRef = useRef<TwapCancellationTasks>(undefined);
 	useEffect(() => {
 		const tasks: TwapCancellationTasks = {
@@ -183,10 +182,7 @@ export function TwapReconciliation() {
 	}, [activeSubmissionIds, submissions]);
 
 	useEffect(() => {
-		if (!address) {
-			twapEvidenceRef.current = undefined;
-			return;
-		}
+		if (!address) return;
 
 		const owner = address.toLowerCase();
 		const activeCandidates: TwapCandidate[] =
@@ -207,7 +203,8 @@ export function TwapReconciliation() {
 					];
 				})
 			: [];
-		twapEvidenceRef.current = { env, owner, candidates: [...historyCandidates, ...activeCandidates] };
+		const evidence = { env, owner, candidates: [...historyCandidates, ...activeCandidates] };
+		mountedTwapEvidence = evidence;
 
 		for (const submission of submissions) {
 			if (
@@ -226,9 +223,12 @@ export function TwapReconciliation() {
 			if (!candidate) continue;
 			getPendingTwapActions().markActive(submission.id);
 			void coordinateTwapReconciliation(submission, candidate, () =>
-				readTwapCandidate(twapEvidenceRef.current, submission, twapId),
+				readTwapCandidate(mountedTwapEvidence, submission, twapId),
 			);
 		}
+		return () => {
+			if (mountedTwapEvidence === evidence) mountedTwapEvidence = undefined;
+		};
 	}, [activeSubmissionIds, activeTwaps, activeTwapsStale, activeTwapsStatus, address, env, submissions, twapHistory]);
 
 	return null;
@@ -241,8 +241,15 @@ function isOwnedBy<T extends { user?: unknown }>(event: T | undefined, owner: st
 type TwapEvidence = { env: string; owner: string; candidates: readonly TwapCandidate[] } | undefined;
 
 /**
- * The lifecycle the host's latest history and fresh active list show for one TWAP id, read only while
- * that evidence belongs to the submission's account and network.
+ * The history and fresh active list of the host that is mounted now. A reconciliation can outlive the
+ * host that started it (it waits for the asset lock), so it reads what the current host received, and
+ * finds nothing while no host is mounted.
+ */
+let mountedTwapEvidence: TwapEvidence;
+
+/**
+ * The lifecycle the mounted host's latest history and fresh active list show for one TWAP id, read
+ * only while that evidence belongs to the submission's account and network.
  */
 function readTwapCandidate(
 	evidence: TwapEvidence,
