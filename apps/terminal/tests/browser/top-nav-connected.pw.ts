@@ -93,6 +93,7 @@ interface Measurement {
 	depositIconOffset: number | null;
 	fontsReady: boolean;
 	accountIdentifiers: number;
+	accountIdentifierStyles: string[];
 	linkMobile: { visible: boolean; enabled: boolean };
 	deposit: { present: boolean; enabled: boolean; label: string; name: string } | null;
 }
@@ -239,6 +240,15 @@ async function measure(page: Page, fontText: string | undefined): Promise<Measur
 						: document.fonts.check(`${weight} 13px "IBM Plex Sans Variable"`, fontText),
 				),
 			accountIdentifiers: Array.from(document.querySelectorAll(accountIdentifier)).filter(visible).length,
+			accountIdentifierStyles: Array.from(document.querySelectorAll<HTMLElement>(accountIdentifier))
+				.filter(visible)
+				.flatMap((element) => [element, ...element.querySelectorAll<HTMLElement>("*")])
+				.map((element) => {
+					const style = getComputedStyle(element);
+					return element.matches(accountIdentifier)
+						? `${style.textOverflow} ${style.clipPath}`
+						: `${style.clipPath} ${style.overflowX}`;
+				}),
 			linkMobile: (() => {
 				const labels = window.__sairnTopNavConnected?.labels;
 				const button = Array.from(header.querySelectorAll("button")).find(
@@ -326,6 +336,9 @@ async function recordScenario(page: Page, scenario: Scenario) {
 		.toEqual([]);
 	if (scenario.session !== "disconnected") {
 		expect.soft(result.accountIdentifiers, `${id}: the ellipsis exception names the account chip`).toBe(1);
+		expect
+			.soft(result.accountIdentifierStyles, `${id}: the account chip ends in an ellipsis and is not clipped otherwise`)
+			.toEqual(["ellipsis none", "none visible"]);
 		const labels = await page.evaluate(() => window.__sairnTopNavConnected?.labels);
 		expect
 			.soft(result.linkMobile, `${id}: Link mobile device follows the pairing flag`)
@@ -398,6 +411,18 @@ test("disconnected header keeps its margin at every width", async ({ page }) => 
 	}
 	expect(errors).toEqual([]);
 });
+
+// The default matrix runs connected sessions with pairing on; this one checks that pairing off hides the entry.
+if (!FULL_MATRIX) {
+	test("en address deposit-available pairing-off dark", async ({ page }) => {
+		const errors: string[] = [];
+		page.on("pageerror", (error) => errors.push(error.message));
+		for (const width of WIDTHS) {
+			await recordScenario(page, { width, locale: "en", session: "address", deposit: "available", pairing: "off", theme: "dark" });
+		}
+		expect(errors).toEqual([]);
+	});
+}
 
 for (const locale of ADDED_LOCALES) {
 	test(`${locale} email deposit-available pairing-on dark`, async ({ page }) => {

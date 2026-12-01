@@ -476,6 +476,9 @@ async function advancedTabLabels(page: Page) {
 				return {
 					text: label.textContent ?? "",
 					ellipsis: getComputedStyle(label).textOverflow === "ellipsis",
+					unclipped: [label, ...label.querySelectorAll("*")].every(
+						(node) => getComputedStyle(node).clipPath === "none" && getComputedStyle(node).visibility === "visible",
+					),
 					truncated: label.scrollWidth > label.clientWidth + 1,
 					fillsTab: width >= content - 2,
 				};
@@ -504,6 +507,7 @@ async function expectLocalizedHeader(
 	const advanced = await advancedTabLabels(page);
 	expect(advanced, `${context} one visible advanced tab label`).toHaveLength(1);
 	for (const label of advanced) {
+		expect(label.unclipped, `${context} advanced tab label is not clipped by clip-path`).toBe(true);
 		if (order >= 2) expect(label.text, `${context} advanced tab label`).toBe(copy.orders[order]);
 		if (!advancedEllipsis) expect(label.truncated, `${context} advanced tab label is whole`).toBe(false);
 		else if (label.truncated) {

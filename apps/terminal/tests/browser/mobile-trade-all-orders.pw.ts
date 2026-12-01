@@ -367,6 +367,7 @@ async function expectHeaderHitTargets(page: Page, copy: HeaderCopy = ENGLISH_OR_
 					clientWidth: text.clientWidth,
 					overflowPx: text.scrollWidth - text.clientWidth,
 					textOverflow: getComputedStyle(text).textOverflow,
+					clipPath: getComputedStyle(text).clipPath,
 					textWidth: textRect.width,
 					availableWidth: buttonRect.width - paddingX - arrowRect.width - gap,
 				};
@@ -383,6 +384,7 @@ async function expectHeaderHitTargets(page: Page, copy: HeaderCopy = ENGLISH_OR_
 		: orderLabel.overflowPx > 1;
 	if (designedEllipsis) {
 		expect(orderLabel.textOverflow, `order type label "${orderLabel.text}" ends in an ellipsis`).toBe("ellipsis");
+		expect(orderLabel.clipPath, `order type label "${orderLabel.text}" is not clipped by clip-path`).toBe("none");
 		expect(
 			orderLabel.textWidth,
 			`order type label "${orderLabel.text}" narrowed below available column width`,
@@ -988,6 +990,13 @@ test("keeps a mobile Limit draft and the margin mode through hot switches across
 	const drafts = await Promise.all(inputs.map((input) => input?.evaluate((node) => (node as HTMLInputElement).value)));
 	expect(drafts).toEqual(["101.5", "1.25"]);
 	const form = page.locator("[data-fixture-form]");
+	const submit = await form.getByRole("button", { name: "Long", exact: true }).elementHandle();
+	const captured = page.getByRole("status", { name: "Captured orders", exact: true });
+	const capturedOrders = async () => JSON.parse((await captured.textContent()) ?? "[]");
+	const expected = [expect.objectContaining({ orderType: "limit", limitPriceInput: "101.5", sizeValue: 1.25 })];
+	// The one submission the spec allows happens in a target language, not after returning to English.
+	const submitLocale = "ru";
+	let submitted = false;
 	for (const locale of [...ADDED_LOCALES, "en"]) {
 		const labels = await activateLocale(page, locale);
 		const orderType = page.getByRole("button", { name: labels.orderType, exact: true });
@@ -1013,16 +1022,17 @@ test("keeps a mobile Limit draft and the margin mode through hot switches across
 		await expect(form, locale).toHaveAttribute("data-order-type", "limit");
 		await expectMobileGeometry(page);
 		await expectHeaderHitTargets(page, localizedHeader(labels));
-		await expect(page.getByRole("status", { name: "Captured orders", exact: true }), locale).toHaveText("[]");
+		expect(await capturedOrders(), `${locale}: switching submits nothing`).toEqual(submitted ? expected : []);
+		if (locale === submitLocale) {
+			expect(await submit?.evaluate((node) => node.isConnected), `${locale} keeps the submit button`).toBe(true);
+			await submit?.click();
+			const confirmation = page.getByRole("dialog");
+			if (await confirmation.isVisible()) await confirmation.getByRole("button").last().click();
+			await expect.poll(capturedOrders, `${locale} submits the drafted protocol values`).toEqual(expected);
+			submitted = true;
+		}
 	}
-	await page.locator("[data-fixture-form]").getByRole("button", { name: "Long", exact: true }).click();
-	const confirmation = page.getByRole("dialog");
-	if (await confirmation.isVisible()) await confirmation.getByRole("button").last().click();
-	await expect
-		.poll(async () =>
-			JSON.parse((await page.getByRole("status", { name: "Captured orders", exact: true }).textContent()) ?? "[]"),
-		)
-		.toEqual([expect.objectContaining({ orderType: "limit", limitPriceInput: "101.5", sizeValue: 1.25 })]);
+	expect(submitted).toBe(true);
 	await setMarginMode(page, "cross");
 	await expect(page.getByRole("button", { name: "Cross", exact: true })).toBeVisible();
 });
