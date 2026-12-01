@@ -303,6 +303,7 @@ function migrateLegacyPendingTwaps(storage: PendingTwapStorage | null): void {
 /** Creates an isolated store instance; separate instances model independent browser tabs sharing one Storage. */
 export function createPendingTwapStore(storage: PendingTwapStorage | null = getBrowserPendingTwapStorage()) {
 	migrateLegacyPendingTwaps(storage);
+	const sending = new Set<string>();
 	const unpersistedEvidence = new Map<string, PendingTwapSubmission>();
 	function hasPendingIdConflict(
 		submission: PendingTwapSubmission,
@@ -420,11 +421,14 @@ export function createPendingTwapStore(storage: PendingTwapStorage | null = getB
 			owns: (id) => sharing.owns(id),
 			takeRemovedElsewhere: () => sharing.takeRemovedElsewhere(),
 			markActive: (id) => {
+				sending.add(id);
 				set((state) => ({ activeSubmissionIds: new Set(state.activeSubmissionIds).add(id) }));
 			},
 			clearActive: (id) => {
+				if (!sending.delete(id)) return;
 				set((state) => {
 					if (!state.activeSubmissionIds.has(id)) return state;
+					if (state.submissions.some((submission) => submission.id === id) && !sharing.owns(id)) return state;
 					const activeSubmissionIds = new Set(state.activeSubmissionIds);
 					activeSubmissionIds.delete(id);
 					return { activeSubmissionIds };
@@ -532,8 +536,12 @@ export function createPendingTwapStore(storage: PendingTwapStorage | null = getB
 		});
 	}
 
-	const sharing: PendingSubmissionSharing = shareSubmissionsBetweenTabs(store, "sairn-pending-twap-owner-v1:", (id) =>
-		(readPersistedPendingTwaps(storage) ?? store.getState().submissions).some((submission) => submission.id === id),
+	const sharing: PendingSubmissionSharing = shareSubmissionsBetweenTabs(
+		store,
+		"sairn-pending-twap-owner-v1:",
+		(id) =>
+			(readPersistedPendingTwaps(storage) ?? store.getState().submissions).some((submission) => submission.id === id),
+		(id) => sending.has(id),
 	);
 	return store;
 }

@@ -1,8 +1,19 @@
 import { msg } from "@lingui/core/macro";
-import { useEffect, useRef } from "react";
+import { useEffect, useEffectEvent, useLayoutEffect, useRef } from "react";
 import { HL_ALL_DEXS } from "@/config/app";
-import { matchesTwapIntent, TWAP_RECONCILIATION_CONFIRMATION_WINDOW_MS, type TwapStateLike } from "@/domain/trade/twap";
+import {
+	matchesTwapIntent,
+	TWAP_RECONCILIATION_CONFIRMATION_WINDOW_MS,
+	TWAP_RECONCILIATION_MAX_AGE_MS,
+	type TwapStateLike,
+} from "@/domain/trade/twap";
 import { useHyperliquid, useSubscription } from "@/lib/hyperliquid";
+import {
+	clearOrderAssetReservations,
+	type OrderAssetLockLease,
+	runWithAvailableOrderAssetLocks,
+	runWithOrderAssetLocks,
+} from "@/lib/trade/order-asset-lock";
 import {
 	orderReconciliationError,
 	withdrawNotificationsSettledElsewhere,
@@ -112,10 +123,16 @@ export function TwapReconciliation() {
 			for (const timer of tasks.timers) window.clearTimeout(timer);
 		};
 	}, [address, env]);
-	useEffect(() => {
+	const creationTasks = useRef(new Map<string, CreationTask>());
+	useLayoutEffect(() => {
+		const tasks = creationTasks.current;
 		const user = address?.toLowerCase();
 		getPendingTwapActions().serve(user ? { env, user } : null);
-		return () => getPendingTwapActions().serve(null);
+		return () => {
+			for (const task of tasks.values()) stopCreationTask(task);
+			tasks.clear();
+			getPendingTwapActions().serve(null);
+		};
 	}, [address, env]);
 
 	useEffect(() => {
@@ -158,80 +175,88 @@ export function TwapReconciliation() {
 		const eligible = submissions.filter(
 			(submission) => submission.unconfirmedAt === undefined && !activeSubmissionIds.has(submission.id),
 		);
-		const now = Date.now();
-		markExpiredSubmissions(eligible, now);
-		getPendingTwapActions().prune(now);
-
-		const nextDeadline = Math.min(
-			...eligible
-				.map((submission) => submission.createdAt + TWAP_RECONCILIATION_CONFIRMATION_WINDOW_MS)
-				.filter((deadline) => deadline > now),
-		);
-		if (!Number.isFinite(nextDeadline)) return;
-
-		const timer = window.setTimeout(() => {
-			const checkedAt = Date.now();
-			markExpiredSubmissions(eligible, checkedAt);
-			getPendingTwapActions().prune(checkedAt);
-		}, nextDeadline - now);
+		let timer: number | undefined;
+		function expireDue() {
+			const now = Date.now();
+			markExpiredSubmissions(eligible, now, creationTasks.current);
+			getPendingTwapActions().prune(now);
+			const nextDeadline = Math.min(
+				...eligible
+					.map((submission) => submission.createdAt + TWAP_RECONCILIATION_CONFIRMATION_WINDOW_MS)
+					.filter((deadline) => deadline > now),
+				...submissions
+					.map((submission) => submission.createdAt + TWAP_RECONCILIATION_MAX_AGE_MS)
+					.filter((deadline) => deadline > now),
+			);
+			if (Number.isFinite(nextDeadline)) timer = window.setTimeout(expireDue, nextDeadline - now);
+		}
+		expireDue();
 		return () => window.clearTimeout(timer);
 	}, [activeSubmissionIds, submissions]);
 
-	useEffect(() => {
-		if (!address || submissions.length === 0) return;
+	const owner = address?.toLowerCase();
+	const activeCandidates: TwapCandidate[] =
+		submissions.length > 0 &&
+		owner &&
+		activeTwaps?.user?.toLowerCase() === owner &&
+		activeTwapsStatus === "active" &&
+		!activeTwapsStale
+			? activeTwaps.states.map(([twapId, state]) => ({ twapId, state, status: "activated" }))
+			: [];
+	const historyCandidates: TwapCandidate[] =
+		submissions.length > 0 &&
+		owner &&
+		twapHistory?.user?.toLowerCase() === owner &&
+		historyStatus === "active" &&
+		!historyStale
+			? twapHistory.history.flatMap((entry) => {
+					if (typeof entry.twapId !== "number") return [];
+					return [
+						{
+							twapId: entry.twapId,
+							state: entry.state,
+							status: entry.status.status,
+							error: entry.status.status === "error" ? entry.status.description : undefined,
+						},
+					];
+				})
+			: [];
 
-		const owner = address.toLowerCase();
-		const activeCandidates: TwapCandidate[] =
-			activeTwaps?.user?.toLowerCase() === owner && activeTwapsStatus === "active" && !activeTwapsStale
-				? activeTwaps.states.map(([twapId, state]) => ({ twapId, state, status: "activated" }))
-				: [];
-		const historyCandidates: TwapCandidate[] =
-			twapHistory?.user?.toLowerCase() === owner && historyStatus === "active" && !historyStale
-				? twapHistory.history.flatMap((entry) => {
-						if (typeof entry.twapId !== "number") return [];
-						return [
-							{
-								twapId: entry.twapId,
-								state: entry.state,
-								status: entry.status.status,
-								error: entry.status.status === "error" ? entry.status.description : undefined,
-							},
-						];
-					})
-				: [];
-
-		for (const submission of submissions) {
-			if (
-				submission.env !== env ||
-				submission.user !== address.toLowerCase() ||
-				activeSubmissionIds.has(submission.id)
-			) {
-				continue;
-			}
-
-			const latest = getPendingTwapActions().readSubmission(submission.id);
-			if (!latest) continue;
-			const candidate = findMatchingCandidate(latest, activeCandidates, historyCandidates);
-			if (candidate === "ambiguous") {
-				getPendingTwapActions().disableIntentMatching(submission.id);
-				continue;
-			}
-			if (!candidate || !getPendingTwapActions().canUseTwapId(latest, candidate.twapId)) continue;
-			getPendingTwapActions().markActive(submission.id);
-			void coordinateTwapReconciliation(latest, candidate);
+	const readMatch = useEffectEvent((id: string): CreationMatch | undefined => {
+		const actions = getPendingTwapActions();
+		if (!owner || activeSubmissionIds.has(id) || !actions.owns(id)) return;
+		const submission = actions.readSubmission(id);
+		if (!submission || submission.env !== env || submission.user !== owner) return;
+		const candidate = findMatchingCandidate(submission, activeCandidates, historyCandidates);
+		if (candidate === "ambiguous") {
+			actions.disableIntentMatching(id);
+			return;
 		}
-	}, [
-		activeSubmissionIds,
-		activeTwaps,
-		activeTwapsStatus,
-		activeTwapsStale,
-		address,
-		env,
-		historyStale,
-		historyStatus,
-		submissions,
-		twapHistory,
-	]);
+		if (candidate && actions.canUseTwapId(submission, candidate.twapId)) return { submission, candidate };
+	});
+
+	useEffect(() => {
+		const tasks = creationTasks.current;
+		const eligible = new Set<string>();
+		for (const entry of submissions) {
+			if (entry.env !== env || entry.user !== owner || activeSubmissionIds.has(entry.id)) continue;
+			const match = readMatch(entry.id);
+			if (!match) continue;
+			eligible.add(entry.id);
+			const previous = tasks.get(entry.id);
+			const { unconfirmedAt } = match.submission;
+			if (previous && previous.twapId === match.candidate.twapId && previous.unconfirmedAt === unconfirmedAt) continue;
+			if (previous) stopCreationTask(previous);
+			const task = { controller: new AbortController(), twapId: match.candidate.twapId, unconfirmedAt };
+			tasks.set(entry.id, task);
+			void coordinateTwapReconciliation(task, match.submission, () => readMatch(entry.id));
+		}
+		for (const [id, task] of tasks) {
+			if (eligible.has(id)) continue;
+			stopCreationTask(task);
+			tasks.delete(id);
+		}
+	});
 
 	return null;
 }
@@ -386,20 +411,38 @@ function markExpiredTwapCancellations(
 	}
 }
 
-function markExpiredSubmissions(submissions: PendingTwapSubmission[], now: number): void {
+function markExpiredSubmissions(
+	submissions: PendingTwapSubmission[],
+	now: number,
+	tasks: Map<string, CreationTask>,
+): void {
 	for (const submission of submissions) {
 		if (now - submission.createdAt < TWAP_RECONCILIATION_CONFIRMATION_WINDOW_MS) continue;
+		if (!getPendingTwapActions().owns(submission.id)) continue;
 		const unconfirmed = getPendingTwapActions().markUnconfirmed(submission.id, now);
-		if (unconfirmed) completeUnconfirmedTwapReconciliation(unconfirmed);
+		if (!unconfirmed) continue;
+		const task = tasks.get(submission.id);
+		if (task) {
+			stopCreationTask(task);
+			tasks.delete(submission.id);
+		}
+		completeUnconfirmedTwapReconciliation(unconfirmed);
 	}
 }
 
 function completeUnconfirmedTwapReconciliation(submission: PendingTwapSubmission): void {
-	void reconcileTwapOrderAssetReservation({
-		identity: { env: submission.env, owner: submission.user, assetIds: [submission.intent.assetId] },
-		intent: submission.intent,
-		pendingSubmissionId: submission.id,
-	});
+	void runWithAvailableOrderAssetLocks(
+		{ env: submission.env, owner: submission.user, assetIds: [submission.intent.assetId] },
+		async (lease) => {
+			const actions = getPendingTwapActions();
+			if (
+				actions.owns(submission.id) &&
+				actions.readSubmission(submission.id)?.unconfirmedAt === submission.unconfirmedAt
+			) {
+				clearOrderAssetReservations(lease, submission.id);
+			}
+		},
+	).catch(() => undefined);
 	const error = orderReconciliationError("twap-status-unconfirmed");
 	updateOrderQueueItem(ensureTwapSubmissionQueue(submission), { status: "unconfirmed", error });
 }
@@ -424,37 +467,70 @@ function findMatchingCandidate(
 	return eligible.values().next().value;
 }
 
+interface CreationTask {
+	controller: AbortController;
+	retry?: number;
+	twapId: number;
+	unconfirmedAt?: number;
+}
+
+function stopCreationTask(task: CreationTask): void {
+	task.controller.abort();
+	window.clearTimeout(task.retry);
+}
+
+interface CreationMatch {
+	submission: PendingTwapSubmission;
+	candidate: TwapCandidate;
+}
+
 async function coordinateTwapReconciliation(
+	task: CreationTask,
 	submission: PendingTwapSubmission,
-	candidate: TwapCandidate,
+	readMatch: () => CreationMatch | undefined,
 ): Promise<void> {
-	const coordinated = await reconcileTwapOrderAssetReservation({
-		identity: { env: submission.env, owner: submission.user, assetIds: [submission.intent.assetId] },
-		intent: submission.intent,
-		pendingSubmissionId: submission.id,
-		claimCandidate: () => {
-			const actions = getPendingTwapActions();
-			const latest = actions.readSubmission(submission.id);
-			if (!latest || latest.twapId !== submission.twapId) return false;
-			if (latest.twapId === undefined && !latest.activeBaseline.ready && !latest.historyBaseline.ready) return false;
-			return actions.recordTwapId(submission.id, candidate.twapId);
-		},
-		active:
-			candidate.status === "activated" || candidate.status === "waitingForTrigger"
-				? { twapId: candidate.twapId, startedAt: candidate.state.timestamp }
-				: undefined,
-	});
-	if (!coordinated) {
-		window.setTimeout(() => getPendingTwapActions().clearActive(submission.id), TWAP_RECONCILIATION_RETRY_MS);
-		return;
+	const { signal } = task.controller;
+	const identity = { env: submission.env, owner: submission.user, assetIds: [submission.intent.assetId] };
+	const deadline = submission.createdAt + TWAP_RECONCILIATION_CONFIRMATION_WINDOW_MS;
+	function currentMatch() {
+		const now = Date.now();
+		if (signal.aborted || now - submission.createdAt >= TWAP_RECONCILIATION_MAX_AGE_MS) return;
+		if (task.unconfirmedAt === undefined && now >= deadline) return;
+		const match = readMatch();
+		if (match?.candidate.twapId === task.twapId && match.submission.unconfirmedAt === task.unconfirmedAt) return match;
 	}
 
-	const completed = getPendingTwapActions().resolve(submission.id);
-	if (!completed) {
-		getPendingTwapActions().clearActive(submission.id);
-		return;
+	async function settle(lease: OrderAssetLockLease) {
+		const match = currentMatch();
+		if (!match) return;
+		const actions = getPendingTwapActions();
+		const { candidate } = match;
+		if (!actions.recordTwapId(submission.id, candidate.twapId)) return;
+		const active = candidate.status === "activated" || candidate.status === "waitingForTrigger";
+		if (
+			!reconcileTwapOrderAssetReservation(lease, {
+				intent: match.submission.intent,
+				pendingSubmissionId: submission.id,
+				active: active ? { twapId: candidate.twapId, startedAt: candidate.state.timestamp } : undefined,
+			})
+		)
+			return;
+		const completed = actions.resolve(submission.id);
+		if (completed) completeTwapReconciliation(completed, candidate);
 	}
-	completeTwapReconciliation(completed, candidate);
+
+	if (!currentMatch()) return;
+	try {
+		if (task.unconfirmedAt === undefined) await runWithOrderAssetLocks(identity, settle, signal);
+		else await runWithAvailableOrderAssetLocks(identity, settle);
+	} catch {
+		if (signal.aborted) return;
+	}
+	if (currentMatch()) {
+		task.retry = window.setTimeout(() => {
+			void coordinateTwapReconciliation(task, submission, readMatch);
+		}, TWAP_RECONCILIATION_RETRY_MS);
+	}
 }
 
 function completeTwapReconciliation(submission: PendingTwapSubmission, candidate: TwapCandidate): void {

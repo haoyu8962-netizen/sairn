@@ -176,6 +176,9 @@ changes, not evidence that a build has been deployed or accepted on real devices
 
 ### Fixed
 
+- TWAP: while confirming a new TWAP waits for another tab to release the market's order lock, the
+  two-minute confirmation limit still applies, so the notification turns to unconfirmed instead of
+  staying on confirming, and another tab of the same account can take over the confirmation.
 - TWAP: a later TWAP with the same market, side, size and duration no longer marks an earlier TWAP whose
   result was unknown as created. When the exchange returns the TWAP's ID it is now kept and used to
   confirm that exact TWAP; without an ID, an ambiguous match stays unconfirmed.
