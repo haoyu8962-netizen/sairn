@@ -28,6 +28,7 @@ import type { DepositReview, DepositSessionCheck, DepositSessionSettlement } fro
 import { notifyNumberFormatChange } from "@/lib/number-format-reactivity";
 import {
 	readCctpDepositTrackingRecords,
+	removeCctpDepositTrackingRecord,
 	saveCctpDepositTrackingRecord,
 	saveCctpSponsoredAuthorizationIntent,
 } from "@/lib/trade/cctp-deposit-tracking";
@@ -4127,6 +4128,14 @@ describe("DepositModal withdrawal route pre-execution guard wiring", () => {
 						await queryClient.refetchQueries({ type: "active" });
 					});
 				},
+				settleAsUsedWithoutConsumer: async () => {
+					chain = createAuthorizationChainFetch({ authorizationUsed: true, blockTimestamp: VALID_BEFORE + 600 });
+					for (let poll = 0; poll < CCTP_CONSUMER_NOT_FOUND_POLLS_BEFORE_UNKNOWN; poll += 1) {
+						await act(async () => {
+							await queryClient.refetchQueries({ type: "active" });
+						});
+					}
+				},
 				expireUnused: async () => {
 					chain = createAuthorizationChainFetch({ authorizationUsed: false, blockTimestamp: VALID_BEFORE });
 					await act(async () => {
@@ -4156,6 +4165,52 @@ describe("DepositModal withdrawal route pre-execution guard wiring", () => {
 				);
 			});
 			expect(toastMocks.loading).not.toHaveBeenCalled();
+			const successOptions = toastMocks.success.mock.calls.at(-1)?.[1] as Record<string, unknown>;
+			expect(Object.hasOwn(successOptions, "icon") && successOptions.icon === undefined).toBe(true);
+			expect(Object.hasOwn(successOptions, "closeButton") && successOptions.closeButton === undefined).toBe(true);
+		});
+
+		it("turns the dialog's unknown notice into the tracker's final unknown result in place", async () => {
+			const { dialogNotice, settleAsUsedWithoutConsumer } = await timeOutWhileTheChainStillWaits();
+			testState.modalOpen = false;
+			await renderDialogAndNotifier();
+			const warningsBefore = toastMocks.warning.mock.calls.length;
+
+			await settleAsUsedWithoutConsumer();
+			await renderDialogAndNotifier();
+
+			const finalUnknown = toastMocks.warning.mock.calls.slice(warningsBefore).at(-1)?.[1] as Record<string, unknown>;
+			expect(finalUnknown?.id).toBe(dialogNotice.id);
+			expect(Object.hasOwn(finalUnknown, "icon") && finalUnknown.icon === undefined).toBe(true);
+			expect(toastMocks.dismiss).not.toHaveBeenCalledWith(dialogNotice.id);
+		});
+
+		it("hands the adopted notice back to the dialog when it is opened again", async () => {
+			const { dialogNotice } = await timeOutWhileTheChainStillWaits();
+			testState.modalOpen = false;
+			await renderDialogAndNotifier();
+			expect(toastMocks.dismiss).not.toHaveBeenCalledWith(dialogNotice.id);
+
+			testState.depositStatus = "idle";
+			testState.depositError = null;
+			testState.depositHash = undefined;
+			testState.modalOpen = true;
+			await renderDialogAndNotifier();
+
+			expect(toastMocks.dismiss).toHaveBeenCalledWith(dialogNotice.id);
+		});
+
+		it("retires the adopted notice when another tab removes the tracked deposit without a result here", async () => {
+			const { dialogNotice } = await timeOutWhileTheChainStillWaits();
+			testState.modalOpen = false;
+			await renderDialogAndNotifier();
+
+			await act(async () => {
+				removeCctpDepositTrackingRecord("Mainnet", OWNER, SOURCE_HASH);
+			});
+			await renderDialogAndNotifier();
+
+			expect(toastMocks.dismiss).toHaveBeenCalledWith(dialogNotice.id);
 		});
 
 		it("turns the dialog's unknown notice into a failure in place when the authorization expires unused", async () => {
@@ -4173,6 +4228,8 @@ describe("DepositModal withdrawal route pre-execution guard wiring", () => {
 				);
 			});
 			expect(toastMocks.success).not.toHaveBeenCalled();
+			const failureOptions = toastMocks.error.mock.calls.at(-1)?.[1] as Record<string, unknown>;
+			expect(Object.hasOwn(failureOptions, "icon") && failureOptions.icon === undefined).toBe(true);
 		});
 
 		it("does not reopen a dismissed unknown notice, and still shows the verified result", async () => {

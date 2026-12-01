@@ -756,7 +756,15 @@ hash like the tracker's, and `CctpDepositTrackingNotifier` adopts it after the
 dialog closes. The notice stays as it is while the deposit is unchanged and is
 replaced in place by "Deposit submitted to Hyperliquid", "Deposit failed" or the
 tracker's own unknown result; a notice the user dismissed is not shown again for
-an unchanged state, and the result then gets a new notification. The no-hash
+an unchanged state, and the result then gets a new notification. Like the
+forwarding notice, the adopted notice gives way when the deposit dialog opens
+again (the dialog shows the deposit's status itself) and when the tracking record
+disappears without a result on this page, for example after another tab settled
+it; a result updated in place drops the unknown icon and close button the notice
+carried. Two edges stay: a dismissal clicked in the same frame in which the
+result replaces the notice can remove the result too (the forwarding-to-success
+update has the same race), and a notice the dialog presented just before an
+account or network switch, not yet adopted, stays until it is closed. The no-hash
 notice, the notice of a deposit whose recovery could not be saved and the
 embedded-wallet path keep the dialog's own notice, because the tracker cannot
 follow them or another host presents them. Every other close still removes a record the dialog's query

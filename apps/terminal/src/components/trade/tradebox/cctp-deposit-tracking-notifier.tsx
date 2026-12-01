@@ -78,7 +78,8 @@ export function CctpDepositTrackingNotifier() {
 	useEffect(() => {
 		const notifications = notificationsRef.current;
 		for (const [id, notification] of notifications) {
-			if (notification.phase === "forwarding" && (depositModalOpen || id !== notificationKey)) {
+			const followsTracking = notification.phase === "forwarding" || notification.phase === "dialog-unknown";
+			if (followsTracking && (depositModalOpen || id !== notificationKey)) {
 				notification.retired = true;
 				toast.dismiss(notification.presentationId);
 				notifications.delete(id);
@@ -160,6 +161,7 @@ export function CctpDepositTrackingNotifier() {
 			if (notification.phase === "failed") {
 				toast.error(t`Deposit failed`, {
 					...lifecycle,
+					icon: undefined,
 					description: (
 						<span className="flex flex-col gap-1">
 							<span>{describeNotificationError(notification.error)}</span>
@@ -187,6 +189,7 @@ export function CctpDepositTrackingNotifier() {
 			} else if (notification.phase === "unknown") {
 				toast.warning(t`Deposit status unknown`, {
 					...lifecycle,
+					icon: undefined,
 					description: (
 						<span className="flex flex-col gap-1">
 							<span>
@@ -201,6 +204,8 @@ export function CctpDepositTrackingNotifier() {
 			} else if (notification.phase === "success") {
 				toast.success(t`Deposit submitted to Hyperliquid`, {
 					...lifecycle,
+					icon: undefined,
+					closeButton: undefined,
 					description: (
 						<span className="flex flex-col gap-1">
 							<span>{t`Your balance updates once Hyperliquid credits it.`}</span>
@@ -239,6 +244,7 @@ export function CctpDepositTrackingNotifier() {
 		statusUnavailable,
 		t,
 		notificationKey,
+		trackingEnv,
 		txChain,
 		unacknowledgedOutcomes,
 	]);
