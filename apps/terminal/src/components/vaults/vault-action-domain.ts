@@ -173,15 +173,21 @@ export function getVaultBalance(
  * hold when the account shares its quote balance with perps (Unified account, Portfolio Margin),
  * otherwise the perp withdrawable. Any other or unknown account mode fails closed.
  */
+/** Account modes a Vault deposit can be funded from; any other or unknown mode fails closed. */
+export function vaultDepositModeIsSupported(accountAbstraction: unknown): boolean {
+	return (
+		vaultDepositUsesSpotBalance(accountAbstraction) ||
+		accountAbstraction === "disabled" ||
+		accountAbstraction === "dexAbstraction"
+	);
+}
+
 export function getVaultDepositAvailable({
 	accountAbstraction,
 	...snapshots
 }: VaultDepositBalanceSnapshots): string | null {
-	if (vaultDepositUsesSpotBalance(accountAbstraction)) return getVaultBalance("spot", snapshots);
-	if (accountAbstraction === "disabled" || accountAbstraction === "dexAbstraction") {
-		return getVaultBalance("perp", snapshots);
-	}
-	return null;
+	if (!vaultDepositModeIsSupported(accountAbstraction)) return null;
+	return getVaultBalance(getVaultBalanceSource(accountAbstraction), snapshots);
 }
 
 /**

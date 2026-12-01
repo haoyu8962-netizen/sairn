@@ -73,6 +73,7 @@ import {
 	type VaultBalanceSnapshots,
 	type VaultFundsAction,
 	VaultLocalPreDispatchError,
+	vaultDepositModeIsSupported,
 	verifyVaultActionPreflight,
 } from "./vault-action-domain";
 
@@ -1103,6 +1104,7 @@ async function awaitVaultBalance(
 	accountAbstraction: unknown,
 	reads: Record<FundsActionVaultBalanceSource, Promise<unknown>>,
 ): Promise<VaultBalanceReading | null> {
+	if (action === "deposit" && !vaultDepositModeIsSupported(accountAbstraction)) return null;
 	if (getVaultBalanceSource(accountAbstraction) === "spot") {
 		const spot: VaultBalanceReading = {
 			balanceSource: "spot",

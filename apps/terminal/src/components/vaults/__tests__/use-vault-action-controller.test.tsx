@@ -1111,6 +1111,53 @@ describe("useVaultActionController", () => {
 				expect(getFundsActionMarkers()).toHaveLength(0);
 			});
 
+			it("ends a deposit at once when the re-read account mode cannot fund it, without waiting for the perp read", async () => {
+				setUnifiedDeposit();
+				mocks.queries.set("userAbstraction", refetching("unifiedAccount", { data: "default", error: null }));
+				const perp = deferred<{ data: unknown; error: unknown }>();
+				mocks.queries.set("clearinghouseState", {
+					data: { withdrawable: "50" },
+					isSuccess: true,
+					refetch: vi.fn(() => perp.promise),
+				});
+				act(() => root.render(<Probe />));
+				await openAndReview();
+				const { confirmation } = await confirmFor(1_000);
+
+				expect(vaultErrorText()).toBe(DATA_UNVERIFIED);
+				expect(mocks.exchangeSubmit).not.toHaveBeenCalled();
+				expect(mocks.exchangeMutate).not.toHaveBeenCalled();
+				expect(getFundsActionMarkers()).toHaveLength(0);
+
+				perp.resolve({ data: { withdrawable: "50" }, error: null });
+				await act(async () => {
+					await vi.runAllTimersAsync();
+					await confirmation;
+				});
+				expect(mocks.exchangeMutate).not.toHaveBeenCalled();
+			});
+
+			it("ends a deposit at once when the account mode read inside the funds lock cannot fund it", async () => {
+				setUnifiedDeposit();
+				act(() => root.render(<Probe />));
+				await openAndReview();
+				const perp = deferred<unknown>();
+				mocks.lockReads = { userAbstraction: "default", clearinghouseState: perp.promise };
+				const { confirmation } = await confirmFor(1_000);
+
+				expect(mocks.exchangeSubmit).toHaveBeenCalledOnce();
+				expect(mocks.exchangeMutate).not.toHaveBeenCalled();
+				expect(current().action).toMatchObject({ state: { stage: "done", result: "apiError" } });
+				expect(getFundsActionMarkers()).toHaveLength(0);
+
+				perp.resolve({ withdrawable: "50" });
+				await act(async () => {
+					await vi.runAllTimersAsync();
+					await confirmation;
+				});
+				expect(mocks.exchangeMutate).not.toHaveBeenCalled();
+			});
+
 			it("waits for the perp balance a withdrawal falls back to when its account mode cannot be re-read", async () => {
 				setUnifiedSpot("100");
 				mocks.queries.set(
