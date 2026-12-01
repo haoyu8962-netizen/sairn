@@ -18,6 +18,7 @@ import {
 import {
 	getOrderEntryLimitPx,
 	getOrderEntryMarginNotionalForSize,
+	getOrderEntryQuoteCostForSize,
 	getOrderEntryValueForSize,
 } from "@/domain/trade/order/entry-limit-price";
 import {
@@ -358,6 +359,9 @@ export function MobileTradeView({ active = true, className, embedded, sizeMode, 
 		sizeInput,
 		limitPx: getOrderEntryLimitPx(entryPriceInput),
 		orderValueForSize: (size: string) => getOrderEntryValueForSize(entryPriceInput, size),
+		quoteCostForSize: isScaleOrderType(orderType)
+			? (size: string) => getOrderEntryQuoteCostForSize(entryPriceInput, size)
+			: undefined,
 		marginNotionalForSize: (size: string) => getOrderEntryMarginNotionalForSize(entryPriceInput, size, side, markPx),
 		reduceOnly,
 		positionSnapshot: {

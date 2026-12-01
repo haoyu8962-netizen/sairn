@@ -199,32 +199,34 @@ export function getSizeStringFromInput(input: SizeValueInput): string {
 const MAX_QUOTE_CAP_STEPS = 200;
 
 /**
- * Lowers a size converted from a quote amount by whole lots until what it actually costs (a scale
- * order's lot-rounded levels) is no more than the amount typed, as size × price already is for other
- * orders. Every candidate is checked on its own, because a lot split's cost need not fall with its
- * size, and a candidate whose cost cannot be computed (no valid level split) is skipped. Null when
- * some candidate could be priced but none fits within the step limit: the order would cost more than
- * the amount typed and must not be submitted. The size stays unchanged when no candidate can be
- * priced at all, which the scale range and size validators report.
+ * The whole-lot size a quote amount buys when its cost is what a scale order's lot-rounded levels
+ * actually cost: the largest size whose levels form a valid split and cost no more than the amount
+ * typed, as size × price already is for other orders. The search starts one lot above the size
+ * converted at the (floating-point) average price, which can round a lot away, and checks every
+ * candidate exactly on its own, because a lot split's cost need not fall with its size; a candidate
+ * without a valid split (`costForSize` undefined) is skipped. Null when some candidate has a valid
+ * split but none fits within the step limit: the order would cost more than the amount typed and must
+ * not be submitted. The size stays unchanged when no candidate has a valid split, which the scale
+ * range, size and minimum-value validators report.
  */
 export function capSizeToQuoteAmount(
 	size: string,
 	quoteAmount: string,
 	szDecimals: number,
-	valueForSize: (size: string) => number | undefined,
+	costForSize: (size: string) => Numeric | undefined,
 ): string | null {
 	const limit = toBig(quoteAmount);
 	const start = toBig(size);
 	if (!limit?.gt(0) || !start?.gt(0)) return size;
 	const lot = Big(1).div(Big(10).pow(szDecimals));
 	let priced = false;
-	let candidate = start;
-	for (let step = 0; step <= MAX_QUOTE_CAP_STEPS && candidate.gt(0); step += 1) {
+	let candidate = start.plus(lot);
+	for (let step = 0; step <= MAX_QUOTE_CAP_STEPS + 1 && candidate.gt(0); step += 1) {
 		const candidateSize = candidate.toFixed(szDecimals);
-		const value = valueForSize(candidateSize);
-		if (value !== undefined) {
+		const cost = toBig(costForSize(candidateSize));
+		if (cost) {
 			priced = true;
-			if (Big(value).lte(limit)) return step === 0 ? size : candidateSize;
+			if (cost.lte(limit)) return candidate.eq(start) ? size : candidateSize;
 		}
 		candidate = candidate.minus(lot);
 	}

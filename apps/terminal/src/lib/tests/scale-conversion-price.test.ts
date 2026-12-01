@@ -4,6 +4,7 @@ import { deriveOrderEntry } from "@/domain/trade/order/derive";
 import {
 	getOrderEntryLimitPx,
 	getOrderEntryMarginNotionalForSize,
+	getOrderEntryQuoteCostForSize,
 	getOrderEntryValueForSize,
 } from "@/domain/trade/order/entry-limit-price";
 import {
@@ -138,6 +139,7 @@ describe("scale order conversion price", () => {
 			side: "buy",
 			conversionPrice: 60,
 			orderValueForSize: (size) => getOrderEntryValueForSize(input, size),
+			quoteCostForSize: (size) => getOrderEntryQuoteCostForSize(input, size),
 			sizeMode: "quote",
 			sizeInput: "180",
 			spotBalances: [],
@@ -155,6 +157,7 @@ describe("scale order conversion price", () => {
 				side: "buy",
 				conversionPrice: 60,
 				orderValueForSize: (size) => getOrderEntryValueForSize(input, size),
+				quoteCostForSize: (size) => getOrderEntryQuoteCostForSize(input, size),
 				sizeMode: "quote",
 				sizeInput: "180",
 				spotBalances: [],

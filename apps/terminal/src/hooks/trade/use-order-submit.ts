@@ -27,7 +27,7 @@ import {
 	getOrderSubmissionFeedback,
 	orderSubmissionFeedback,
 } from "@/lib/trade/order-submission-feedback";
-import { usesLimitPrice } from "@/lib/trade/order-types";
+import { isScaleOrderType, usesLimitPrice } from "@/lib/trade/order-types";
 import { classifyTradingActionError } from "@/lib/trade/trading-action-failure";
 import type { Side } from "@/lib/trade/types";
 import {
@@ -358,7 +358,7 @@ export function useOrderSubmit(options: UseOrderSubmitOptions = {}): UseOrderSub
 					return;
 				}
 				if (
-					input.scaleOrder &&
+					isScaleOrderType(orderType) &&
 					input.quoteAmountLimit !== undefined &&
 					exceedsQuoteAmount(plan.orders, input.quoteAmountLimit)
 				) {

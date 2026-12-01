@@ -1,7 +1,7 @@
 import Big from "big.js";
 import { describe, expect, it } from "vitest";
 import { deriveOrderEntry } from "@/domain/trade/order/derive";
-import { getOrderEntryValueForSize } from "@/domain/trade/order/entry-limit-price";
+import { getOrderEntryQuoteCostForSize, getOrderEntryValueForSize } from "@/domain/trade/order/entry-limit-price";
 import { capSizeToQuoteAmount } from "@/domain/trade/order/size";
 import { buildOrderConfirmationRows, type OrderConfirmationDraft } from "@/domain/trade/order-confirmation";
 import { buildOrderPlan, type EntryOrderIntent } from "@/domain/trade/order-intent";
@@ -145,10 +145,10 @@ describe("scale_quote_budget_rejects_when_no_valid_plan_fits (A-01)", () => {
 		scaleLevelsNum: 2,
 		scaleSkewInput: "4",
 	};
-	const valueForSize = (size: string) => getOrderEntryValueForSize(spotScale, size);
+	const valueForSize = (size: string) => getOrderEntryQuoteCostForSize(spotScale, size);
 
 	it("rejects a 240 amount whose only splittable size costs 250, and keeps 250", () => {
-		expect(valueForSize("3")).toBe(250);
+		expect(valueForSize("3")).toBe("250");
 		expect(valueForSize("2")).toBeUndefined();
 		expect(valueForSize("1")).toBeUndefined();
 
@@ -161,10 +161,50 @@ describe("scale_quote_budget_rejects_when_no_valid_plan_fits (A-01)", () => {
 		expect(capSizeToQuoteAmount("5", "250", 0, (size) => costs[size])).toBe("3");
 	});
 
-	it("verifies every candidate when costs are not monotonic", () => {
-		const costs: Record<string, number> = { "5": 260, "4": 255, "3": 249, "2": 120 };
-		expect(capSizeToQuoteAmount("5", "250", 0, (size) => costs[size])).toBe("3");
-		expect(capSizeToQuoteAmount("5", "100", 0, (size) => costs[size] ?? 50)).toBe("1");
+	it("verifies every candidate when a larger size costs less than a smaller one", () => {
+		const wide = {
+			...spotScale,
+			scaleStartPriceInput: "10",
+			scaleEndPriceInput: "100",
+			scaleLevelsNum: 3,
+			scaleSkewInput: "0.1",
+		};
+		const costForSize = (size: string) => getOrderEntryQuoteCostForSize(wide, size);
+		expect(costForSize("25")).toBe("790");
+		expect(costForSize("26")).toBe("755");
+
+		expect(capSizeToQuoteAmount("25", "760", 0, costForSize)).toBe("26");
+	});
+
+	it("skips a size within the amount whose split has a level below the minimum value", () => {
+		const small = {
+			...spotScale,
+			scaleStartPriceInput: "1",
+			scaleEndPriceInput: "2",
+			scaleLevelsNum: 3,
+			scaleSkewInput: "0.25",
+		};
+		const costForSize = (size: string) => getOrderEntryQuoteCostForSize(small, size);
+		expect(costForSize("35")).toBeUndefined();
+		expect(costForSize("34")).toBe("44.5");
+
+		expect(capSizeToQuoteAmount("36", "46.80", 0, costForSize)).toBe("34");
+	});
+
+	it("compares exact decimal costs, not their floating-point values", () => {
+		const costs: Record<string, string> = {
+			"1.000001": "67108864.09000001",
+			"1.000000": "67108864.08999996",
+		};
+		expect(capSizeToQuoteAmount("1", "67108864.09", 6, (size) => costs[size])).toBe("1");
+		expect(capSizeToQuoteAmount("1.000001", "67108864.09", 6, (size) => costs[size])).toBe("1.000000");
+	});
+
+	it("recovers the lot a floating-point average price rounds away", () => {
+		const exact = { ...spotScale, scaleStartPriceInput: "22", scaleEndPriceInput: "6", scaleSkewInput: "2" };
+		expect(getOrderEntryQuoteCostForSize(exact, "3")).toBe("34");
+
+		expect(capSizeToQuoteAmount("2", "34", 0, (size) => getOrderEntryQuoteCostForSize(exact, size))).toBe("3");
 	});
 
 	it("fails closed when the bounded search ends without a fitting size", () => {
@@ -194,6 +234,7 @@ describe("scale quote budget reaches the order form (A-01)", () => {
 			side: "buy",
 			conversionPrice: 80,
 			orderValueForSize: (size) => getOrderEntryValueForSize(spotScale, size),
+			quoteCostForSize: (size) => getOrderEntryQuoteCostForSize(spotScale, size),
 			sizeMode,
 			sizeInput,
 			spotBalances: [],

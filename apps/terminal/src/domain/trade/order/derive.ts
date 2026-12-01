@@ -36,6 +36,11 @@ export interface OrderEntryInputs {
 	markPx?: number;
 	/** The order value of a total size when it is not size × conversion price (a scale order's levels). */
 	orderValueForSize?: (size: string) => number | undefined;
+	/**
+	 * The exact cost of a scale order's levels for a total size when they form a valid split; when set,
+	 * a size converted from a quote amount is capped so that this cost stays within the amount.
+	 */
+	quoteCostForSize?: (size: string) => string | undefined;
 	/** What a perp order of a total size reserves margin on when it rests below or above mark. */
 	marginNotionalForSize?: (size: string) => number | undefined;
 	sizeMode: SizeMode;
@@ -158,12 +163,12 @@ export function deriveOrderEntry(inputs: OrderEntryInputs): OrderEntryDerived {
 			szDecimals,
 		});
 	const quoteAmountLimit =
-		inputs.selectedBaseSize === undefined && inputs.sizeMode === "quote" && inputs.orderValueForSize
+		inputs.selectedBaseSize === undefined && inputs.sizeMode === "quote" && inputs.quoteCostForSize
 			? inputs.sizeInput
 			: undefined;
 	const cappedSize =
-		quoteAmountLimit !== undefined && inputs.orderValueForSize
-			? capSizeToQuoteAmount(convertedSize, quoteAmountLimit, szDecimals, inputs.orderValueForSize)
+		quoteAmountLimit !== undefined && inputs.quoteCostForSize
+			? capSizeToQuoteAmount(convertedSize, quoteAmountLimit, szDecimals, inputs.quoteCostForSize)
 			: convertedSize;
 	const exceedsQuoteAmount = cappedSize === null;
 	const sizeForOrder = cappedSize ?? convertedSize;

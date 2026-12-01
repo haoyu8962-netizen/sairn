@@ -87,6 +87,8 @@ interface UseOrderEntryDataOptions {
 	limitPx?: number;
 	/** A scale order's value for a total size, from its actual levels; see `getOrderEntryValueForSize`. */
 	orderValueForSize?: (size: string) => number | undefined;
+	/** A scale order's exact level cost for a total size; see `getOrderEntryQuoteCostForSize`. */
+	quoteCostForSize?: (size: string) => string | undefined;
 	/** The margin a resting perp order reserves; see `getOrderEntryMarginNotionalForSize`. */
 	marginNotionalForSize?: (size: string) => number | undefined;
 	marketOrderSizing: MarketOrderSizingInput | null;
@@ -110,6 +112,7 @@ export function useOrderEntryData({
 	sizeInput,
 	limitPx,
 	orderValueForSize,
+	quoteCostForSize,
 	marginNotionalForSize,
 	marketOrderSizing,
 	reduceOnly = false,
@@ -225,6 +228,7 @@ export function useOrderEntryData({
 		conversionPrice,
 		markPx,
 		orderValueForSize,
+		quoteCostForSize,
 		marginNotionalForSize,
 		sizeMode,
 		sizeInput,
