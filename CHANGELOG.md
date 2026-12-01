@@ -176,6 +176,9 @@ changes, not evidence that a build has been deployed or accepted on real devices
 
 ### Fixed
 
+- Desktop Open Orders: while the market catalog is loading or unavailable, the size and price edit
+  buttons are disabled instead of answering "Market metadata changed", as on phones. That message now
+  appears only when the catalog is loaded and the order's market is missing.
 - Desktop Open Orders: `Cancel selected` is disabled while another cancellation is still pending, as
   `Cancel all` already was. It used to stay enabled and a click did nothing.
 - Market Close and Reverse on a position whose market has a running TWAP now say that a TWAP is

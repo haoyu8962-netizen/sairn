@@ -277,6 +277,7 @@ export function OrdersTab({ toolbarTarget }: Props = {}) {
 	);
 	const { clientKey, env } = useHyperliquid();
 	const markets = useMarkets();
+	const isMarketCatalogReady = !markets.isLoading && !markets.error;
 	const { getMarketInfo } = useMarketsInfo();
 	const openOrders = openOrdersEvent?.orders ?? [];
 	const hasCurrentOrders = status === "active" && !isStale && openOrdersEvent !== undefined;
@@ -392,7 +393,7 @@ export function OrdersTab({ toolbarTarget }: Props = {}) {
 	}, [editTarget]);
 
 	function getMarketBinding(coin: string): OpenOrderModifyMarketBinding | null {
-		if (markets.isLoading || markets.error) return null;
+		if (!isMarketCatalogReady) return null;
 		const market = markets.getMarket(coin);
 		if (!market) return null;
 		const marketInfo = getMarketInfo(coin);
@@ -934,6 +935,7 @@ export function OrdersTab({ toolbarTarget }: Props = {}) {
 
 	function handleStartEdit(order: OpenOrder, field: OpenOrderModifyField) {
 		if (
+			!isMarketCatalogReady ||
 			modifyPhaseRef.current !== "idle" ||
 			pendingScopes.size > 0 ||
 			sharedCancellingOids.has(order.oid) ||
@@ -1263,6 +1265,7 @@ export function OrdersTab({ toolbarTarget }: Props = {}) {
 													modifyPhase === "idle" && editTarget?.order.oid === order.oid ? editTarget.field : null
 												}
 												editValue={editValue}
+												isMarketCatalogReady={isMarketCatalogReady}
 												editDisabled={
 													isModifyLocked ||
 													sessionModifications.some((action) => action.oid === order.oid) ||
@@ -1415,6 +1418,7 @@ interface OrderRowProps {
 	isCancelling: boolean;
 	editField: OpenOrderModifyField | null;
 	editValue: string;
+	isMarketCatalogReady: boolean;
 	editDisabled: boolean;
 	editInvalid: boolean;
 	editErrorId?: string;
@@ -1440,6 +1444,7 @@ function OrderRow({
 	isCancelling,
 	editField,
 	editValue,
+	isMarketCatalogReady,
 	editDisabled,
 	editInvalid,
 	editErrorId,
@@ -1463,6 +1468,7 @@ function OrderRow({
 	const isClosePosition = isClosePositionOrder(order);
 	const sideLabel = getOrderSideLabel(order.side, order.reduceOnly);
 	const modifyCapabilities = getOpenOrderModifyCapabilities(order);
+	const startEditDisabled = editDisabled || !isMarketCatalogReady;
 	const metrics = getToolbarOrderMetrics({
 		isTrigger: order.isTrigger,
 		limitPx: order.limitPx,
@@ -1592,7 +1598,7 @@ function OrderRow({
 									type="button"
 									className="inline-flex size-4 shrink-0 items-center justify-center rounded-[4px] text-market-close-subtle transition-colors duration-[120ms] hover:bg-market-close-hover hover:text-market-close-fg focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-market-close-focus disabled:cursor-not-allowed disabled:opacity-50"
 									aria-label={t`Edit ${order.coin} order size`}
-									disabled={editDisabled}
+									disabled={startEditDisabled}
 									onClick={() => onStartEdit(order, "size")}
 								>
 									<PencilIcon className="size-2.5" aria-hidden="true" />
@@ -1654,7 +1660,7 @@ function OrderRow({
 									type="button"
 									className="inline-flex size-4 shrink-0 items-center justify-center rounded-8 text-market-close-subtle transition-colors duration-[120ms] hover:bg-market-close-hover hover:text-market-close-fg focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-market-close-focus disabled:cursor-not-allowed disabled:opacity-50"
 									aria-label={t`Edit ${order.coin} order price`}
-									disabled={editDisabled}
+									disabled={startEditDisabled}
 									onClick={() => onStartEdit(order, "limitPrice")}
 								>
 									<PencilIcon className="size-2.5" aria-hidden="true" />
@@ -1705,7 +1711,7 @@ function OrderRow({
 									type="button"
 									className="inline-flex size-4 shrink-0 items-center justify-center rounded-[4px] text-market-close-subtle transition-colors duration-[120ms] hover:bg-market-close-hover hover:text-market-close-fg focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-market-close-focus disabled:cursor-not-allowed disabled:opacity-50"
 									aria-label={t`Edit ${order.coin} trigger price`}
-									disabled={editDisabled}
+									disabled={startEditDisabled}
 									onClick={() => onStartEdit(order, "triggerPrice")}
 								>
 									<PencilIcon className="size-2.5" aria-hidden="true" />

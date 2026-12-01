@@ -74,6 +74,7 @@ const mocks = vi.hoisted(() => ({
 	env: "Mainnet" as "Mainnet" | "Testnet",
 	getOrderSideLabel: vi.fn(() => "Close Short"),
 	markPx: "160",
+	marketCatalogStatus: "ready" as "ready" | "loading" | "error",
 	modifyError: null as Error | null,
 	modifyOrders: vi.fn(),
 	orders: [] as OpenOrder[],
@@ -206,7 +207,7 @@ vi.mock("@/lib/hyperliquid", () => ({
 	},
 	useHyperliquid: () => ({ clientKey: mocks.clientKey, env: mocks.env }),
 	useMarkets: () => ({
-		error: null,
+		error: mocks.marketCatalogStatus === "error" ? new Error("Market catalog unavailable") : null,
 		getAssetId: () => mocks.assetId,
 		getMarket: () =>
 			mocks.assetId === undefined
@@ -219,7 +220,7 @@ vi.mock("@/lib/hyperliquid", () => ({
 						szDecimals: 3,
 					},
 		getSzDecimals: () => 3,
-		isLoading: false,
+		isLoading: mocks.marketCatalogStatus === "loading",
 	}),
 	useMarketsInfo: () => ({
 		getMarketInfo: () => ({
@@ -318,6 +319,7 @@ describe("desktop cancel all orders confirmation", () => {
 		mocks.env = "Mainnet";
 		mocks.markPx = "160";
 		mocks.markPriceLive = false;
+		mocks.marketCatalogStatus = "ready";
 		mocks.modifyError = null;
 		mocks.orders = [order];
 		mocks.quoteSymbol = "USDC";
@@ -690,6 +692,34 @@ describe("desktop cancel all orders confirmation", () => {
 		expect(container.querySelectorAll("thead th")).toHaveLength(12);
 		expect(container.querySelector('button[aria-label="Cancel selected orders"]')).toBeNull();
 		expect(container.querySelector('button[aria-label="Cancel all orders"]')).toBeNull();
+	});
+
+	it.each(["loading", "error", "missing market"] as const)("gates edit entry when the catalog reports %s", (state) => {
+		mocks.orders = [order, { ...triggerOrder, oid: 43 }];
+		if (state === "missing market") mocks.assetId = undefined;
+		else mocks.marketCatalogStatus = state;
+		act(() => root.render(<ReviewedOrders />));
+
+		const missingMarket = state === "missing market";
+		const size = container.querySelector<HTMLButtonElement>('button[aria-label="Edit xyz:ORCL order size"]');
+		act(() => size?.click());
+		if (missingMarket) expect(mocks.toastInfo).toHaveBeenCalledWith("Market metadata changed. Refresh and try again.");
+		else expect(mocks.toastInfo).not.toHaveBeenCalled();
+		expect(container.querySelector('input[aria-label^="Edit "]')).toBeNull();
+		expect(mocks.modifyOrders).not.toHaveBeenCalled();
+		for (const label of ["Edit xyz:ORCL order size", "Edit xyz:ORCL order price", "Edit xyz:ORCL trigger price"]) {
+			expect(container.querySelector<HTMLButtonElement>(`button[aria-label="${label}"]`)?.disabled).toBe(
+				!missingMarket,
+			);
+		}
+
+		mocks.assetId = 120_001;
+		mocks.marketCatalogStatus = "ready";
+		act(() => root.render(<ReviewedOrders />));
+		act(() => container.querySelector<HTMLButtonElement>('button[aria-label="Edit xyz:ORCL order size"]')?.click());
+		expect(container.querySelector<HTMLInputElement>('input[aria-label="Edit xyz:ORCL order size"]')?.value).toBe(
+			"2.000",
+		);
 	});
 
 	it("preserves raw input, focuses the editor, and cancels with Escape or an outside pointer", () => {
