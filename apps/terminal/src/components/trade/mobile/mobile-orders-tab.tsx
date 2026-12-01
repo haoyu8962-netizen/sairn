@@ -85,6 +85,7 @@ import { useOrderEntryActions } from "@/stores/use-order-entry-store";
 import type { OrderQueueItem } from "@/stores/use-order-queue-store";
 import {
 	getPendingTradingActionActions,
+	modificationTargetsOid,
 	usePendingOrderCancellations,
 	usePendingOrderModifications,
 } from "@/stores/use-pending-trading-action-store";
@@ -690,7 +691,7 @@ export function MobileOrdersTab({ className, disclosureState, scrollMode = "cont
 			modifyPhaseRef.current !== "idle" ||
 			pendingScopes.size > 0 ||
 			sharedCancellingOids.has(order.oid) ||
-			sessionModifications.some((action) => action.oid === order.oid)
+			sessionModifications.some((action) => modificationTargetsOid(action, order.oid))
 		) {
 			return;
 		}
@@ -1269,7 +1270,7 @@ export function MobileOrdersTab({ className, disclosureState, scrollMode = "cont
 									modifyDisabled={
 										!isMarketCatalogReady ||
 										isModifyBusy ||
-										sessionModifications.some((action) => action.oid === order.oid) ||
+										sessionModifications.some((action) => modificationTargetsOid(action, order.oid)) ||
 										pendingScopes.size > 0 ||
 										sharedCancellingOids.has(order.oid)
 									}

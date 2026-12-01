@@ -1,4 +1,5 @@
 import { msg } from "@lingui/core/macro";
+import { toBig } from "@/lib/trade/numbers";
 import {
 	getPendingTradingActionActions,
 	type PendingOrderModification,
@@ -20,6 +21,14 @@ function readOid(value: unknown): number | null {
 	return typeof oid === "number" && Number.isSafeInteger(oid) && oid >= 0 ? oid : null;
 }
 
+function hasFillAmounts(value: unknown): boolean {
+	if (!value || typeof value !== "object" || !("totalSz" in value) || !("avgPx" in value)) return false;
+	const { totalSz, avgPx } = value;
+	return (
+		typeof totalSz === "string" && typeof avgPx === "string" && Boolean(toBig(totalSz)?.gt(0) && toBig(avgPx)?.gt(0))
+	);
+}
+
 /**
  * What the exchange answered for a single-order modify (`batchModify` with one entry): the order it
  * now rests as, a fill, a waiting status, or nothing that accepts the modification.
@@ -35,7 +44,7 @@ export function parseModifyReceipt(statuses: readonly unknown[] | undefined): Mo
 	}
 	if ("filled" in status) {
 		const oid = readOid(status.filled);
-		return oid === null ? { kind: "none" } : { kind: "filled", oid };
+		return oid === null || !hasFillAmounts(status.filled) ? { kind: "none" } : { kind: "filled", oid };
 	}
 	return { kind: "none" };
 }

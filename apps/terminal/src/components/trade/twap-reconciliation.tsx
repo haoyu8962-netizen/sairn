@@ -185,9 +185,10 @@ export function TwapReconciliation() {
 		if (!address) return;
 
 		const owner = address.toLowerCase();
-		const activeCandidates: TwapCandidate[] = isOwnedBy(activeTwaps, owner)
-			? activeTwaps.states.map(([twapId, state]) => ({ twapId, state, status: "activated" }))
-			: [];
+		const activeCandidates: TwapCandidate[] =
+			activeTwapsStatus === "active" && !activeTwapsStale && isOwnedBy(activeTwaps, owner)
+				? activeTwaps.states.map(([twapId, state]) => ({ twapId, state, status: "activated" }))
+				: [];
 		const historyCandidates: TwapCandidate[] = isOwnedBy(twapHistory, owner)
 			? twapHistory.history.flatMap((entry) => {
 					if (typeof entry.twapId !== "number") return [];
@@ -221,7 +222,7 @@ export function TwapReconciliation() {
 			getPendingTwapActions().markActive(submission.id);
 			void coordinateTwapReconciliation(submission, candidate);
 		}
-	}, [activeSubmissionIds, activeTwaps, address, env, submissions, twapHistory]);
+	}, [activeSubmissionIds, activeTwaps, activeTwapsStale, activeTwapsStatus, address, env, submissions, twapHistory]);
 
 	return null;
 }
@@ -402,8 +403,14 @@ async function coordinateTwapReconciliation(
 	submission: PendingTwapSubmission,
 	candidate: TwapCandidate,
 ): Promise<void> {
+	const identity = { env: submission.env, owner: submission.user, assetIds: [submission.intent.assetId] };
+	const ended = candidate.status !== "activated" && candidate.status !== "waitingForTrigger";
+	if (ended && !(await releaseActiveTwapOrderAssetReservation(identity, candidate.twapId))) {
+		window.setTimeout(() => getPendingTwapActions().clearActive(submission.id), TWAP_RECONCILIATION_RETRY_MS);
+		return;
+	}
 	const coordinated = await reconcileTwapOrderAssetReservation({
-		identity: { env: submission.env, owner: submission.user, assetIds: [submission.intent.assetId] },
+		identity,
 		intent: submission.intent,
 		pendingSubmissionId: submission.id,
 		active:

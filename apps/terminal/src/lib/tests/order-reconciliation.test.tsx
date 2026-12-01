@@ -36,6 +36,7 @@ import {
 import {
 	getPendingTradingActionActions,
 	getPendingTradingActionSnapshot,
+	modificationTargetsOid,
 	TRADING_ACTION_CONFIRMATION_TIMEOUT_MS,
 } from "@/stores/use-pending-trading-action-store";
 
@@ -1032,7 +1033,7 @@ describe("OrderReconciliation", () => {
 			expect(settleModifyReceipt(action, [{ resting: { oid: 99 } }])).toBe("awaiting");
 			publish(
 				[
-					{ oid: 41, sz: "6", origSz: "10", triggerPx: "0", limitPx: "100" },
+					{ oid: 41, sz: "10", origSz: "10", triggerPx: "0", limitPx: "100" },
 					{ oid: 99, sz: "6", origSz: "6", triggerPx: "0", limitPx: "100" },
 				],
 				now + 5_000,
@@ -1043,6 +1044,48 @@ describe("OrderReconciliation", () => {
 
 			expect(getPendingTradingActionSnapshot().modifications).toHaveLength(0);
 			expectActionFeedback(action.id, "success", "Modified");
+		});
+
+		it("waits for a snapshot after the receipt before concluding the replacement is gone", () => {
+			const { action, now, monotonicNow } = claimSizeReduction(41);
+			publish([{ oid: 41, sz: "10", origSz: "10", triggerPx: "0", limitPx: "100" }], now, monotonicNow - 1);
+			expect(settleModifyReceipt(action, [{ resting: { oid: 99 } }])).toBe("awaiting");
+
+			act(() => root.render(createReconciliation()));
+			expect(getPendingTradingActionSnapshot().modifications).toHaveLength(1);
+
+			publish([{ oid: 99, sz: "6", origSz: "6", triggerPx: "0", limitPx: "100" }], now + 5_000, monotonicNow + 5_000);
+			act(() => root.render(createReconciliation()));
+			expectActionFeedback(action.id, "success", "Modified");
+		});
+
+		it("confirms a replacement that partly filled before the first snapshot", () => {
+			const { action, now, monotonicNow } = claimSizeReduction(41);
+			expect(settleModifyReceipt(action, [{ resting: { oid: 99 } }])).toBe("awaiting");
+			publish([{ oid: 99, sz: "5", origSz: "6", triggerPx: "0", limitPx: "100" }], now + 5_000, monotonicNow + 5_000);
+
+			act(() => root.render(createReconciliation()));
+
+			expectActionFeedback(action.id, "success", "Modified");
+		});
+
+		it("treats the receipt's order id as the modified order for locking and cancellation", () => {
+			const { action } = claimSizeReduction(41);
+			settleModifyReceipt(action, [{ resting: { oid: 99 } }]);
+			const current = getPendingTradingActionSnapshot().modifications[0];
+
+			expect(current && modificationTargetsOid(current, 99)).toBe(true);
+			expect(
+				getPendingTradingActionActions().claimModification({
+					env: "Mainnet",
+					owner: USER,
+					oid: 99,
+					originalSize: "6",
+					originalTriggerPx: "0",
+					originalLimitPx: "100",
+					expectedSize: "5",
+				}),
+			).toBeNull();
 		});
 
 		it("confirms a same-id resting receipt by the remaining size", () => {
@@ -1063,7 +1106,7 @@ describe("OrderReconciliation", () => {
 			expectActionFeedback(action.id, "success", "Filled");
 		});
 
-		it.each([[[]], [undefined], [[{ unexpected: true }]], [["success"]]] as const)(
+		it.each([[[]], [undefined], [[{ unexpected: true }]], [["success"]], [[{ filled: { oid: 99 } }]]] as const)(
 			"keeps a receipt without a valid status (%j) unconfirmed",
 			(statuses) => {
 				const { action } = claimSizeReduction(41);

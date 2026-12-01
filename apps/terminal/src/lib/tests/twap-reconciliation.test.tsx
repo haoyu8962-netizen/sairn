@@ -104,6 +104,7 @@ const mocks = vi.hoisted(() => ({
 		| undefined,
 	activeLastMessageAt: undefined as number | undefined,
 	activeMonotonicLastMessageAt: undefined as number | undefined,
+	activeStale: false,
 	successToast: vi.fn(),
 	errorToast: vi.fn(),
 	warningToast: vi.fn(),
@@ -127,7 +128,7 @@ vi.mock("@/lib/hyperliquid", () => ({
 		data: method === "twapStates" ? mocks.activeData : mocks.historyData,
 		status: "active",
 		error: null,
-		isStale: false,
+		isStale: method === "twapStates" ? mocks.activeStale : false,
 		lastMessageAt: method === "twapStates" ? mocks.activeLastMessageAt : undefined,
 		monotonicLastMessageAt: method === "twapStates" ? mocks.activeMonotonicLastMessageAt : undefined,
 	}),
@@ -266,6 +267,7 @@ describe("TwapReconciliation", () => {
 		mocks.env = "Mainnet";
 		mocks.activeLastMessageAt = undefined;
 		mocks.activeMonotonicLastMessageAt = undefined;
+		mocks.activeStale = false;
 		getPendingTwapActions().prune(Number.MAX_SAFE_INTEGER);
 		getPendingTradingActionActions().reset();
 		window.localStorage.clear();
@@ -739,8 +741,8 @@ describe("TwapReconciliation", () => {
 				dex: "",
 				user: USER,
 				states: [
-					[42, createTwapState({ timestamp: Date.now() - 60_000 })],
-					[99, createTwapState()],
+					[99, createTwapState({ timestamp: Date.now() - 60_000 })],
+					[42, createTwapState()],
 				],
 			};
 			const reconcile = vi.spyOn(twapReservations, "reconcileTwapOrderAssetReservation");
@@ -757,6 +759,53 @@ describe("TwapReconciliation", () => {
 			expect(reconcile).toHaveBeenCalledWith(
 				expect.objectContaining({ active: expect.objectContaining({ twapId: 99 }) }),
 			);
+		});
+
+		it("ignores an active list that went stale after a disconnect", async () => {
+			const submission = addSubmission({ twapId: 42 });
+			mocks.activeData = { dex: "", user: USER, states: [[42, createTwapState()]] };
+			mocks.activeStale = true;
+
+			await act(async () => {
+				root.render(createReconciliation());
+				await Promise.resolve();
+			});
+
+			expect(getOrderQueueItem(`reconcile-${submission.id}`)).toMatchObject({ status: "confirming" });
+			expect(hasPendingTwapForAsset("Mainnet", USER, 7)).toBe(true);
+		});
+
+		it("releases the active reservation of a bound TWAP that ended", async () => {
+			const submission = addSubmission({ twapId: 42 });
+			const release = vi.spyOn(twapReservations, "releaseActiveTwapOrderAssetReservation");
+			mocks.historyData = {
+				user: USER,
+				isSnapshot: true,
+				history: [
+					{ twapId: 42, time: Math.floor(Date.now() / 1000), state: createTwapState(), status: { status: "stopped" } },
+				],
+			};
+
+			await act(async () => {
+				root.render(createReconciliation());
+				await Promise.resolve();
+			});
+
+			expect(release).toHaveBeenCalledWith({ env: "Mainnet", owner: USER, assetIds: [7] }, 42);
+			expect(getOrderQueueItem(`reconcile-${submission.id}`)).toMatchObject({ status: "canceled" });
+		});
+
+		it("does not claim a TWAP with the same fields that appears after an id-less submission timed out", async () => {
+			const submission = addSubmission();
+			getPendingTwapActions().markUnconfirmed(submission.id, submission.createdAt + 1);
+			mocks.activeData = { dex: "", user: USER, states: [[77, createTwapState()]] };
+
+			await act(async () => {
+				root.render(createReconciliation());
+				await Promise.resolve();
+			});
+
+			expect(getOrderQueueItem(`reconcile-${submission.id}`)?.status).not.toBe("success");
 		});
 
 		it("keeps the receipt id in this tab when writing it to storage fails", () => {

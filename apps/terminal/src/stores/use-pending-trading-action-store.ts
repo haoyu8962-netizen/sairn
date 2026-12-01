@@ -259,6 +259,14 @@ function expireAwaitingAction<T extends TransitionableAction>(
 	return expired ? { actions: next, expired } : { actions, expired };
 }
 
+/** Whether a pending modification concerns an order id: the order it was sent for or the one its receipt named. */
+export function modificationTargetsOid(
+	modification: Pick<PendingOrderModification, "oid" | "receiptOid">,
+	oid: number,
+): boolean {
+	return modification.oid === oid || modification.receiptOid === oid;
+}
+
 export function getPendingTradingActionToastId(id: string): string {
 	return `pending-trading-action:${id}`;
 }
@@ -272,7 +280,7 @@ const usePendingTradingActionStore = create<PendingTradingActionStore>()((set, g
 			const owner = normalizeOwner(input.owner);
 			const state = get();
 			const modificationExists = state.modifications.some(
-				(action) => hasIdentity(action, input.env, owner) && action.oid === input.oid,
+				(action) => hasIdentity(action, input.env, owner) && modificationTargetsOid(action, input.oid),
 			);
 			const cancellationExists = state.orderCancellations.some(
 				(action) => hasIdentity(action, input.env, owner) && action.oids.includes(input.oid),

@@ -101,6 +101,13 @@ interface PendingTwapStore {
 	};
 }
 
+function withoutBoundTwapId(bound: ReadonlyMap<string, number>, id: string): ReadonlyMap<string, number> {
+	if (!bound.has(id)) return bound;
+	const next = new Map(bound);
+	next.delete(id);
+	return next;
+}
+
 type PendingTwapStorage = Pick<Storage, "getItem" | "key" | "length" | "removeItem" | "setItem">;
 
 function createSubmissionId(): string {
@@ -319,6 +326,7 @@ export function createPendingTwapStore(storage: PendingTwapStorage | null = getB
 					return {
 						submissions: mergeMutationWithPersistedSnapshot(storage, submissions, [], new Set([id])),
 						activeSubmissionIds,
+						boundTwapIds: withoutBoundTwapId(state.boundTwapIds, id),
 					};
 				});
 			},
@@ -337,6 +345,7 @@ export function createPendingTwapStore(storage: PendingTwapStorage | null = getB
 					return {
 						submissions: mergeMutationWithPersistedSnapshot(storage, submissions, [], new Set([id])),
 						activeSubmissionIds,
+						boundTwapIds: withoutBoundTwapId(state.boundTwapIds, id),
 					};
 				});
 				return completed;
@@ -391,6 +400,7 @@ export function createPendingTwapStore(storage: PendingTwapStorage | null = getB
 					return {
 						submissions: mergeMutationWithPersistedSnapshot(storage, submissions, [], removedIds),
 						activeSubmissionIds,
+						boundTwapIds: new Map([...state.boundTwapIds].filter(([id]) => retainedIds.has(id))),
 					};
 				});
 			},
