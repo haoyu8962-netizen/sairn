@@ -421,6 +421,12 @@ export function EmbeddedDepositAutoBridge() {
 			if (authorization.kind === "unresolved" && depositEmbeddedWalletAddress) {
 				scheduleAuthorizationRecheck(authorization.recheckAtSeconds, depositEmbeddedWalletAddress);
 			}
+			if (authorization.kind === "unreadable" && depositEmbeddedWalletAddress) {
+				scheduleAuthorizationRecheck(
+					Math.floor(Date.now() / 1000) + CCTP_AUTHORIZATION_CHAIN_RECHECK_SECONDS,
+					depositEmbeddedWalletAddress,
+				);
+			}
 			return;
 		}
 

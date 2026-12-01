@@ -88,6 +88,7 @@ import {
 	readCctpDepositTrackingRecords,
 	removeCctpDepositTrackingRecord,
 	removeCctpSponsoredAuthorizationIntent,
+	removeCctpSponsoredAuthorizationIntentUnderFundsLock,
 	saveCctpDepositTrackingRecord,
 	saveCctpSponsoredAuthorizationIntent,
 	settleCctpSponsoredAuthorizationIntent,
@@ -1821,11 +1822,11 @@ export function useDeposit({
 							receipt,
 							user: cctpDepositUser,
 						});
-						try {
-							removeCctpSponsoredAuthorizationIntent(cctpTrackingEnv, cctpDepositUser, cctpAuthorizationNonce);
-						} catch {
-							// The authorization is already consumed. Leave an expiring tombstone if local storage cannot be updated.
-						}
+						void removeCctpSponsoredAuthorizationIntentUnderFundsLock(
+							cctpTrackingEnv,
+							cctpDepositUser,
+							cctpAuthorizationNonce,
+						);
 					} catch (cause) {
 						throw new DefinitiveDepositSourceFailureError("source-receipt-mismatch", toError(cause).message, { cause });
 					}
@@ -1849,11 +1850,11 @@ export function useDeposit({
 							user: cctpDepositUser,
 						})
 					) {
-						try {
-							removeCctpSponsoredAuthorizationIntent(cctpTrackingEnv, cctpDepositUser, directAuthorization.authNonce);
-						} catch {
-							// The authorization is already consumed. Leave an expiring tombstone if local storage cannot be updated.
-						}
+						void removeCctpSponsoredAuthorizationIntentUnderFundsLock(
+							cctpTrackingEnv,
+							cctpDepositUser,
+							directAuthorization.authNonce,
+						);
 					}
 				}
 

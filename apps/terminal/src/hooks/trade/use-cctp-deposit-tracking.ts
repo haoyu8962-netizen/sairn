@@ -14,7 +14,7 @@ import {
 	readCctpDepositAuthorizationConsumer,
 	readCctpDepositTrackingRecords,
 	removeCctpDepositTrackingRecord,
-	removeCctpSponsoredAuthorizationIntent,
+	removeCctpSponsoredAuthorizationIntentUnderFundsLock,
 	saveCctpDepositAuthorizationConsumer,
 	subscribeCctpDepositTrackingRecords,
 } from "@/lib/trade/cctp-deposit-tracking";
@@ -238,11 +238,7 @@ export function useCctpDepositTracking({
 				}
 			}
 			if (recoveryRecord.authNonce) {
-				try {
-					removeCctpSponsoredAuthorizationIntent(env, recoveryRecord.owner, recoveryRecord.authNonce);
-				} catch {
-					// A consumed authorization may safely retain its expiring local tombstone.
-				}
+				void removeCctpSponsoredAuthorizationIntentUnderFundsLock(env, recoveryRecord.owner, recoveryRecord.authNonce);
 			}
 			return fetchCircleCctpDepositStatus({
 				amount: recoveryRecord.amount,
@@ -278,12 +274,7 @@ export function useCctpDepositTracking({
 				query.error instanceof CctpDepositOutcomeUnknownError) &&
 			recoveryRecord.authNonce
 		) {
-			try {
-				removeCctpSponsoredAuthorizationIntent(env, owner, recoveryRecord.authNonce);
-			} catch {
-				// The authorization can no longer execute: expired unused, or used. Another authorization's
-				// placeholder, or storage that cannot be updated, stays until it expires.
-			}
+			void removeCctpSponsoredAuthorizationIntentUnderFundsLock(env, owner, recoveryRecord.authNonce);
 		}
 		try {
 			removeCctpDepositTrackingRecord(env, owner, trackedSourceHash);

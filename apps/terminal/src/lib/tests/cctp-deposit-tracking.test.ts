@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 
+import { getFundsActionLockName } from "@sairn/hl-react/internal/exchange/funds-action-lock";
 import type { Address, Hex } from "viem";
 import { concatHex, encodeAbiParameters, encodeEventTopics, encodeFunctionData, numberToHex } from "viem";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -34,6 +35,7 @@ import {
 	readCctpSponsoredAuthorizationIntent,
 	removeCctpDepositTrackingRecord,
 	removeCctpSponsoredAuthorizationIntent,
+	removeCctpSponsoredAuthorizationIntentUnderFundsLock,
 	saveCctpDepositAuthorizationConsumer,
 	saveCctpDepositTrackingRecord,
 	saveCctpSponsoredAuthorizationIntent,
@@ -939,6 +941,95 @@ describe("CCTP deposit tracking persistence", () => {
 
 		removeCctpSponsoredAuthorizationIntent("Mainnet", OWNER, AUTH_NONCE, { storage, nowMs: NOW_MS });
 		expect(readCctpSponsoredAuthorizationIntent("Mainnet", OWNER, { storage, nowMs: NOW_MS })).toBeNull();
+	});
+
+	describe("removing an authorization intent under the funds-action lock", () => {
+		afterEach(() => {
+			Reflect.deleteProperty(window.navigator, "locks");
+		});
+
+		function holdFundsActionLock() {
+			let release: () => void = () => {};
+			const held = new Promise<void>((resolve) => {
+				release = resolve;
+			});
+			const request = vi.fn(
+				async (
+					name: string,
+					_options: LockOptions,
+					callback: (lock: Lock | null) => unknown | PromiseLike<unknown>,
+				) => {
+					await held;
+					return callback({ name, mode: "exclusive" } as Lock);
+				},
+			);
+			Object.defineProperty(window.navigator, "locks", { configurable: true, value: { request } });
+			return { release, request };
+		}
+
+		function saveIntent(storage: Storage, authNonce: Hex) {
+			return saveCctpSponsoredAuthorizationIntent(
+				{ authNonce, env: "Mainnet", owner: OWNER, amount: "5", validBefore: Math.floor(NOW_MS / 1000) + 3_600 },
+				{ storage, nowMs: NOW_MS },
+			);
+		}
+
+		it("compares and removes only while holding the owner's lock, so a newer intent saved meanwhile stays", async () => {
+			const storage = new MemoryStorage();
+			const newerNonce = `0x${"3".repeat(64)}` as Hex;
+			saveIntent(storage, AUTH_NONCE);
+			const lock = holdFundsActionLock();
+
+			const removal = removeCctpSponsoredAuthorizationIntentUnderFundsLock("Mainnet", OWNER, AUTH_NONCE, {
+				storage,
+				nowMs: NOW_MS,
+			});
+			await Promise.resolve();
+			expect(lock.request).toHaveBeenCalledWith(
+				getFundsActionLockName("Mainnet", OWNER),
+				expect.objectContaining({ mode: "exclusive" }),
+				expect.any(Function),
+			);
+			expect(readCctpSponsoredAuthorizationIntent("Mainnet", OWNER, { storage, nowMs: NOW_MS })?.authNonce).toBe(
+				AUTH_NONCE,
+			);
+
+			removeCctpSponsoredAuthorizationIntent("Mainnet", OWNER, AUTH_NONCE, { storage, nowMs: NOW_MS });
+			saveIntent(storage, newerNonce);
+			lock.release();
+
+			await expect(removal).resolves.toBe(false);
+			expect(readCctpSponsoredAuthorizationIntent("Mainnet", OWNER, { storage, nowMs: NOW_MS })?.authNonce).toBe(
+				newerNonce,
+			);
+		});
+
+		it("removes the matching intent once the lock is granted", async () => {
+			const storage = new MemoryStorage();
+			saveIntent(storage, AUTH_NONCE);
+			const lock = holdFundsActionLock();
+
+			const removal = removeCctpSponsoredAuthorizationIntentUnderFundsLock("Mainnet", OWNER, AUTH_NONCE, {
+				storage,
+				nowMs: NOW_MS,
+			});
+			lock.release();
+
+			await expect(removal).resolves.toBe(true);
+			expect(readCctpSponsoredAuthorizationIntent("Mainnet", OWNER, { storage, nowMs: NOW_MS })).toBeNull();
+		});
+
+		it("keeps the intent when the funds-action lock is unavailable", async () => {
+			const storage = new MemoryStorage();
+			saveIntent(storage, AUTH_NONCE);
+
+			await expect(
+				removeCctpSponsoredAuthorizationIntentUnderFundsLock("Mainnet", OWNER, AUTH_NONCE, { storage, nowMs: NOW_MS }),
+			).resolves.toBe(false);
+			expect(readCctpSponsoredAuthorizationIntent("Mainnet", OWNER, { storage, nowMs: NOW_MS })?.authNonce).toBe(
+				AUTH_NONCE,
+			);
+		});
 	});
 
 	it("keeps a sponsored authorization past the device clock's expiry and fails closed for invalid or unavailable storage", () => {

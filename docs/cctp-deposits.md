@@ -338,7 +338,10 @@ answer. A re-render never postpones a scheduled check or cancels one in flight,
 and an attempt that finds no stored intent sends no request. This also holds for the host's own attempt that
 failed without a hash on the current page: until 2026-11-19 only an attempt that
 found an earlier authorization scheduled the check, and a page whose own attempt
-had failed stayed latched after expiry. When the check runs, the intent is read
+had failed stayed latched after expiry. A no-hash failure whose intent storage cannot be read when the host first handles
+it schedules the same check 30 seconds later (since 2026-12-01; before, only a read
+failure at a later check scheduled one, and the attempt stayed latched until a
+balance change or a reload). When the check runs, the intent is read
 again; one that is still unresolved (another tab signed a newer one) keeps the
 attempt latched and moves the check to its expiry. The check belongs to the
 network and account that scheduled it: since 2026-11-20 (Gemini final review,
@@ -589,13 +592,17 @@ never execute again; which transaction used it is not looked up, as before.
 A failed, timed-out or malformed answer keeps the block (an answer carrying a
 JSON-RPC `error`, or an `authorizationState` result other than one 32-byte word
 equal to 0 or 1, counts as malformed), so an RPC that stays unavailable keeps it
-until Arbitrum answers. Of the removals on this chain evidence, only the deposit
-gate's runs, inside the owner's funds-action lock where new intents are written,
-so it cannot delete an intent that another tab saved after the inspection read
-the old one (the removals after a matching receipt, in the dialog or in recovery,
-still run outside the lock and compare the nonce immediately before removing); the
-automatic host only inspects it (`inspectCctpSponsoredAuthorizationIntent`) and,
-once Arbitrum shows it finished, starts an attempt whose gate removes it.
+until Arbitrum answers. Every removal runs inside the owner's funds-action lock, where new intents are
+written, so none can delete an intent that another tab saved after the removal
+read the old one: the deposit gate's removal on chain evidence, and since
+2026-12-01 also the removals after a matching receipt in the dialog and in
+recovery (`removeCctpSponsoredAuthorizationIntentUnderFundsLock`), which compare
+the nonce and remove it inside the lock. Those receipt removals do not wait for
+the lock before the deposit result is reported; a lock that cannot be taken
+within its wait limit, or is unavailable, keeps the intent, which the deposit gate
+then settles from Arbitrum's evidence. The automatic host only inspects the intent
+(`inspectCctpSponsoredAuthorizationIntent`) and, once Arbitrum shows it finished,
+starts an attempt whose gate removes it.
 
 A revert or a mismatched receipt keeps the intent until it expires, as for the
 sponsored path: the authorization is public in the reverted calldata and stays

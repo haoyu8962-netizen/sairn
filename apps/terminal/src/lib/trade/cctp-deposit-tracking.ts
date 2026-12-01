@@ -1,3 +1,4 @@
+import { runWithFundsActionLock } from "@sairn/hl-react/internal/exchange/funds-action-lock";
 import type { Hash, TransactionReceipt } from "viem";
 import {
 	decodeFunctionResult,
@@ -1087,6 +1088,28 @@ export function removeCctpSponsoredAuthorizationIntent(
 		);
 	}
 	removeTrackingRecordStorageKey(storage, getCctpSponsoredAuthorizationIntentStorageKey(env, normalizedOwner));
+}
+
+/**
+ * Removes the stored authorization intent inside the owner's funds-action lock, the lock under which a deposit writes a
+ * new intent, so a removal decided from a receipt or a recovery poll cannot delete an intent another tab saved after the
+ * nonce comparison. A lock that cannot be taken, or storage that cannot be updated, keeps the intent: the deposit gate
+ * then settles it from Arbitrum's evidence before it signs anything new.
+ */
+export async function removeCctpSponsoredAuthorizationIntentUnderFundsLock(
+	env: CctpDepositEnvironment,
+	owner: string,
+	authNonce: string,
+	options: CctpDepositTrackingStorageOptions = {},
+): Promise<boolean> {
+	try {
+		await runWithFundsActionLock(env, owner, async () => {
+			removeCctpSponsoredAuthorizationIntent(env, owner, authNonce, options);
+		});
+		return true;
+	} catch {
+		return false;
+	}
 }
 
 export function getCctpDepositTrackingStorageSnapshot(env: CctpDepositEnvironment, owner: string): string {

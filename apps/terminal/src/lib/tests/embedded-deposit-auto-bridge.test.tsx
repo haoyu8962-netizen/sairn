@@ -564,6 +564,32 @@ describe.each([
 		expect(testState.resetDeposit).toHaveBeenCalledTimes(1);
 	});
 
+	it("schedules a check when storage cannot be read as a no-hash failure is first handled", async () => {
+		await act(async () => {
+			root.render(createElement(EmbeddedDepositAutoBridge));
+		});
+		expect(testState.deposit).toHaveBeenCalledTimes(1);
+
+		testState.depositStatus = "error";
+		testState.depositError = new Error("provider unavailable");
+		testState.authorizationIntentError = new Error("storage unavailable");
+		await act(async () => {
+			root.render(createElement(EmbeddedDepositAutoBridge));
+		});
+
+		await act(() => vi.advanceTimersByTimeAsync(31_000));
+		expect(testState.chainInspections).toBe(0);
+		expect(testState.resetDeposit).not.toHaveBeenCalled();
+
+		testState.authorizationIntentError = null;
+		testState.authorizationIntent = { authNonce: "0x01", validBefore: Math.floor(Date.now() / 1000) - 1 };
+		testState.chainShowsAuthorizationSpent = true;
+		await act(() => vi.advanceTimersByTimeAsync(31_000));
+		expect(testState.chainInspections).toBe(1);
+		expect(testState.resetDeposit).toHaveBeenCalledTimes(1);
+		expect(testState.deposit).toHaveBeenCalledTimes(1);
+	});
+
 	it("cancels an Arbitrum check that is still running when the host unmounts", async () => {
 		await latchFailedNoHashAttempt(-1);
 		testState.chainAnswer = new Promise<void>(() => {});
