@@ -459,9 +459,14 @@ only network, timeout, 408, 429, and 5xx failures receive bounded retries.
   cleanup. Time spent in an external wallet's prompt is not counted: when one
   authorization needs both the Agent and the builder fee, the builder-fee step
   counts from the moment the Agent registration returned, not from the click.
-  Called on their own, without a deadline, both flows start their own. The vault dialog
-  passes the deadline and offline state of its original Deposit or Withdraw click to Agent
-  registration. Its legal, region and signer checks can resume on reconnect. If those checks
+  If the Agent returns offline and the fee still needs approval, Enable immediately shows
+  “Failed to enable trading”. Once online, the user clicks Enable again for the remaining fee.
+  Read-only verification can finish on reconnect. If it then discovers a fee approval is
+  needed, the same offline start still blocks that signature.
+  Called on their own, both flows capture the deadline and network state at invocation.
+  A direct `useBuilderFeeApproval().approve()` call made offline fails before reading the fee.
+  The vault dialog passes the deadline and offline state of its original Deposit or Withdraw
+  click to Agent registration. Its legal, region and signer checks can resume on reconnect. If those checks
   then require a new Agent, registration rejects the offline click before touching its key.
   The vault can be opened with a signer the checks already verified.
   The API wallet page and Link mobile device pass their deadlines

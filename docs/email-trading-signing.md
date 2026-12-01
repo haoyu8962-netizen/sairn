@@ -49,7 +49,9 @@ identities and stub or fixture-generated signatures.
    page's reviewed authorize and remove actions pass `applicationReview:
    "confirmed"` and therefore sign without the Privy prompt. An offline click on
    Enable, API wallet authorization or Link mobile device fails before approval.
-   The user must confirm again online. See [ADR 0053, decision 6](adr/0053-exchange-action-start-deadline.md).
+   Calling `useBuilderFeeApproval().approve()` directly while offline also fails
+   before checking the fee or asking the embedded owner to sign. The user must
+   confirm again online. See [ADR 0053, decision 6](adr/0053-exchange-action-start-deadline.md).
 5. Route desktop, mobile, shared trading dialogs, referrals and vault actions
    through trading signer readiness. Agent management continues to query real
    Agent approval. Preserve exact owner signing for withdrawals and other funds

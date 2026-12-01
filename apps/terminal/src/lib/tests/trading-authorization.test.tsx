@@ -9,7 +9,7 @@ import {
 	type ExchangeSigningDeadlineSlot,
 } from "@sairn/hl-react/internal/exchange/request-scheduler";
 import { PERSIST_TRADING_CONNECTION_STORAGE_KEY } from "@sairn/hl-react/signing/agent-storage";
-import { deriveAgentRequirements } from "@sairn/hl-react/signing/use-agent-status";
+import { AgentStatusError, deriveAgentRequirements } from "@sairn/hl-react/signing/use-agent-status";
 import { useTradingAuthorization } from "@sairn/hl-react/signing/use-trading-authorization";
 import { onlineManager, QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { act, createElement } from "react";
@@ -361,6 +361,14 @@ describe("trading authorization contracts", () => {
 			return failure;
 		}
 
+		function disconnectOnAgentApproval() {
+			testState.registerAgent.mockImplementationOnce(async () => {
+				signAgent();
+				onlineManager.setOnline(false);
+				return AGENT;
+			});
+		}
+
 		it("rejects an offline authorization before the Agent status check and only signs after a new online click", async () => {
 			testState.refetch.mockImplementation(() =>
 				queryClient.fetchQuery({
@@ -475,6 +483,95 @@ describe("trading authorization contracts", () => {
 			expect(signAgent).toHaveBeenCalledOnce();
 			expect(signBuilderFee).not.toHaveBeenCalled();
 		});
+
+		it("requires a new Enable after the Agent returns offline with a builder fee approval still due", async () => {
+			testState.refetch.mockImplementation(() =>
+				queryClient.fetchQuery({
+					queryKey: ["authorization-status"],
+					queryFn: async () => requirements(signBuilderFee.mock.calls.length === 0, signAgent.mock.calls.length === 0),
+				}),
+			);
+			disconnectOnAgentApproval();
+			const hook = renderHook();
+			let failure: unknown;
+			await act(async () => {
+				hook.authorize().catch((error: unknown) => {
+					failure = error;
+				});
+				await vi.advanceTimersByTimeAsync(0);
+			});
+			const failureBeforeReconnect = failure;
+			await act(async () => {
+				await vi.advanceTimersByTimeAsync(5_000);
+				onlineManager.setOnline(true);
+				await vi.advanceTimersByTimeAsync(0);
+			});
+
+			expect(signAgent).toHaveBeenCalledOnce();
+			expect(signBuilderFee).not.toHaveBeenCalled();
+			expect(testState.refetch).toHaveBeenCalledOnce();
+			expect(failureBeforeReconnect).toMatchObject({
+				name: "TradingAuthorizationIncompleteError",
+				cause: { name: "AgentStatusError", reason: "network" },
+			});
+			expect(isExchangeRequestNotSentError(failureBeforeReconnect)).toBe(false);
+			expect(
+				formatTransferError(failureBeforeReconnect as Error, (descriptor) => i18n._(descriptor), getNumberFormatters()),
+			).toBe("Failed to enable trading");
+
+			await act(async () => {
+				await hook.authorize();
+			});
+			expect(signAgent).toHaveBeenCalledOnce();
+			expect(signBuilderFee).toHaveBeenCalledOnce();
+		});
+
+		it("reports a fee approval first found on reconnection as incomplete when its step started offline", async () => {
+			disconnectOnAgentApproval();
+			testState.refetch.mockResolvedValueOnce(requirements(false, true)).mockImplementation(() =>
+				queryClient.fetchQuery({
+					queryKey: ["authorization-status"],
+					queryFn: async () => requirements(true, false),
+				}),
+			);
+			const offline = new AgentStatusError("network");
+			testState.approveBuilderFee.mockImplementation(async (deadline: ExchangeSigningDeadlineSlot) => {
+				if (deadline.startedOffline) throw offline;
+				signBuilderFee();
+			});
+			const hook = renderHook();
+			await act(async () => {
+				const outcome = hook.authorize().catch((error: unknown) => error);
+				await vi.advanceTimersByTimeAsync(5_000);
+				onlineManager.setOnline(true);
+				expect(await outcome).toMatchObject({ name: "TradingAuthorizationIncompleteError", cause: offline });
+			});
+			expect(signAgent).toHaveBeenCalledOnce();
+			expect(signBuilderFee).not.toHaveBeenCalled();
+		});
+
+		it.each([true, false])(
+			"can confirm the Agent after reconnecting when no fee signature is due (requiresBuilderFee=%s)",
+			async (requiresBuilderFee) => {
+				disconnectOnAgentApproval();
+				const refetch = requiresBuilderFee ? testState.refetch : testState.refetchAgent;
+				refetch.mockImplementation(() =>
+					queryClient.fetchQuery({
+						queryKey: ["authorization-status"],
+						queryFn: async () => requirements(!requiresBuilderFee, signAgent.mock.calls.length === 0),
+					}),
+				);
+				const hook = renderHook(requiresBuilderFee);
+				await act(async () => {
+					const outcome = hook.authorize().catch((error: unknown) => error);
+					await vi.advanceTimersByTimeAsync(5_000);
+					onlineManager.setOnline(true);
+					expect(await outcome).toBe(AGENT);
+				});
+				expect(signAgent).toHaveBeenCalledOnce();
+				expect(testState.approveBuilderFee).not.toHaveBeenCalled();
+			},
+		);
 
 		it("still says that nothing was signed when the builder fee alone was refused as too late", async () => {
 			slowFirstStatus(requirements(true, false), requirements(false, false), 120_000);

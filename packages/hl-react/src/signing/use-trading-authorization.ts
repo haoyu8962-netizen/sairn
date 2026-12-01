@@ -16,13 +16,11 @@ import { useBuilderFeeApproval } from "./use-builder-fee-approval";
 import { type TradingRequirements, useTradingStatus } from "./use-trading-status";
 
 /**
- * The Agent approval of this authorization went through and the builder-fee step after it was not sent: it was
- * not signed in time, or the scheduler dropped it because the session changed. It is not reported as the
- * deadline or identity-change error, whose texts say that nothing was signed or sent.
+ * The Agent was already approved. Report a partial authorization when the builder-fee step cannot start.
  */
 export class TradingAuthorizationIncompleteError extends Error {
 	constructor(options?: ErrorOptions) {
-		super("The Agent was approved, but the builder fee approval was not signed in time", options);
+		super("The Agent was approved, but the builder fee approval was not sent", options);
 		this.name = "TradingAuthorizationIncompleteError";
 	}
 }
@@ -103,6 +101,9 @@ export function useTradingAuthorization(options: UseTradingAuthorizationOptions 
 				builderFeeDeadline = startExchangeActionDeadline();
 				submitted = true;
 				assertOwnerAfterSubmission(ownerSigner);
+				if (requiresBuilderFee && requirements.needsBuilderFee && builderFeeDeadline.startedOffline) {
+					throw new TradingAuthorizationIncompleteError({ cause: new AgentStatusError("network") });
+				}
 				newlyVerifiedAgentAddress = registeredAddress;
 				requirements = await queryAfterSubmission(() => refetchRequirements(newlyVerifiedAgentAddress));
 				assertOwnerAfterSubmission(ownerSigner);
@@ -115,7 +116,9 @@ export function useTradingAuthorization(options: UseTradingAuthorizationOptions 
 				} catch (error) {
 					if (
 						newlyVerifiedAgentAddress &&
-						(error instanceof ExchangeActionDeadlineError || error instanceof ExchangeRequestInvalidatedError)
+						(error instanceof ExchangeActionDeadlineError ||
+							error instanceof ExchangeRequestInvalidatedError ||
+							(builderFeeDeadline.startedOffline && error instanceof AgentStatusError && error.reason === "network"))
 					) {
 						throw new TradingAuthorizationIncompleteError({ cause: error });
 					}
