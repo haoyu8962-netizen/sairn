@@ -173,7 +173,8 @@ describe("scale_quote_budget_rejects_when_no_valid_plan_fits (A-01)", () => {
 		expect(costForSize("25")).toBe("790");
 		expect(costForSize("26")).toBe("755");
 
-		expect(capSizeToQuoteAmount("25", "760", 0, costForSize)).toBe("26");
+		expect(capSizeToQuoteAmount("26", "760", 0, costForSize)).toBe("26");
+		expect(capSizeToQuoteAmount("27", "760", 0, costForSize)).toBe("26");
 	});
 
 	it("skips a size within the amount whose split has a level below the minimum value", () => {
@@ -191,20 +192,35 @@ describe("scale_quote_budget_rejects_when_no_valid_plan_fits (A-01)", () => {
 		expect(capSizeToQuoteAmount("36", "46.80", 0, costForSize)).toBe("34");
 	});
 
-	it("compares exact decimal costs, not their floating-point values", () => {
-		const costs: Record<string, string> = {
-			"1.000001": "67108864.09000001",
-			"1.000000": "67108864.08999996",
+	it("compares the exact level cost, which a floating-point value would round under the amount", () => {
+		const fine = {
+			...spotScale,
+			szDecimals: 7,
+			scaleStartPriceInput: "8192.1",
+			scaleEndPriceInput: "8192.2",
+			scaleSkewInput: "1",
 		};
-		expect(capSizeToQuoteAmount("1", "67108864.09", 6, (size) => costs[size])).toBe("1");
-		expect(capSizeToQuoteAmount("1.000001", "67108864.09", 6, (size) => costs[size])).toBe("1.000000");
+		const costForSize = (size: string) => getOrderEntryQuoteCostForSize(fine, size);
+		const size = "16400.0483414";
+		expect(costForSize(size)).toBe("134351656.02000001");
+		expect(Number(costForSize(size))).toBe(134351656.02);
+
+		expect(capSizeToQuoteAmount(size, "134351656.02", 7, costForSize)).toBe("16400.0483413");
 	});
 
-	it("recovers the lot a floating-point average price rounds away", () => {
-		const exact = { ...spotScale, scaleStartPriceInput: "22", scaleEndPriceInput: "6", scaleSkewInput: "2" };
-		expect(getOrderEntryQuoteCostForSize(exact, "3")).toBe("34");
+	it("never raises a size converted from an amount filled in from a base size", () => {
+		const even = {
+			...spotScale,
+			scaleStartPriceInput: "10",
+			scaleEndPriceInput: "70",
+			scaleLevelsNum: 4,
+			scaleSkewInput: "1",
+		};
+		const costForSize = (size: string) => getOrderEntryQuoteCostForSize(even, size);
+		expect(costForSize("5")).toBe("170");
+		expect(costForSize("6")).toBe("200");
 
-		expect(capSizeToQuoteAmount("2", "34", 0, (size) => getOrderEntryQuoteCostForSize(exact, size))).toBe("3");
+		expect(capSizeToQuoteAmount("5", "200.00", 0, costForSize)).toBe("5");
 	});
 
 	it("fails closed when the bounded search ends without a fitting size", () => {

@@ -178,6 +178,12 @@ describe("scale order commitments at the submit boundary (A-01, A-02)", () => {
 		expect(queue.at(-1)?.status).toBe("failed");
 	});
 
+	it("checks the amount by order type, not by the scale flag of the draft", async () => {
+		await act(async () => hookValue.handleSubmit(scaleInput({ quoteAmountLimit: "240", scaleOrder: false })));
+
+		expect(mocks.order).not.toHaveBeenCalled();
+	});
+
 	it("sends the levels when they cost exactly the amount typed", async () => {
 		await act(async () => hookValue.handleSubmit(scaleInput({ quoteAmountLimit: "250" })));
 
