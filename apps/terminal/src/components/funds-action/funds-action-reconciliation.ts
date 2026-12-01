@@ -1,5 +1,10 @@
 import Big from "big.js";
-import type { FundsActionHistoryBaseline, FundsActionReference, FundsActionStateBaseline } from "./funds-action-marker";
+import type {
+	FundsActionHistoryBaseline,
+	FundsActionReference,
+	FundsActionStateBaseline,
+	FundsActionVaultBalanceSource,
+} from "./funds-action-marker";
 
 // Hyperliquid accepts signing nonces from (block time - 2 days, block time + 1 day).
 // Anchoring every read to this persisted lookback tolerates an accepted client
@@ -160,7 +165,10 @@ export function reconcileStakingFundsAction(marker: FundsActionReference, snapsh
 export interface VaultReconciliationState {
 	detailValid: boolean;
 	vaultEquity: string;
-	withdrawable: string;
+	/** The owner's balance read from the source the baseline recorded; null when that read failed. */
+	withdrawable: string | null;
+	/** The source the freshly read account mode keeps the balance in; null when the mode could not be read. */
+	balanceSource: FundsActionVaultBalanceSource | null;
 }
 
 export interface StakingReconciliationState {
@@ -172,7 +180,8 @@ export interface StakingReconciliationState {
 	targetDelegation: string;
 }
 
-function compareUnsigned(left: string, right: string): -1 | 0 | 1 | null {
+function compareUnsigned(left: string | null, right: string): -1 | 0 | 1 | null {
+	if (left === null) return null;
 	try {
 		const comparison = new Big(left).cmp(new Big(right));
 		return comparison < 0 ? -1 : comparison > 0 ? 1 : 0;
@@ -193,7 +202,10 @@ function getBaseline<TKind extends FundsActionStateBaseline["kind"]>(
 /**
  * The exact ledger event remains the primary truth. This secondary check proves
  * that all authoritative snapshots parsed and at least one relevant balance
- * moved in the requested direction before the marker can be cleared.
+ * moved in the requested direction before the marker can be cleared. The owner's
+ * balance counts only while the account mode still keeps it where the baseline
+ * read it; after a mode change, or when the mode cannot be read, the Vault equity
+ * alone decides.
  */
 export function verifyVaultReconciliationState(
 	marker: FundsActionReference,
@@ -202,7 +214,10 @@ export function verifyVaultReconciliationState(
 	const baseline = getBaseline(marker, "vault");
 	if (!baseline || !state?.detailValid) return false;
 	const equity = compareUnsigned(state.vaultEquity, baseline.vaultEquity);
-	const withdrawable = compareUnsigned(state.withdrawable, baseline.withdrawable);
+	const withdrawable =
+		state.balanceSource === (baseline.balanceSource ?? "perp")
+			? compareUnsigned(state.withdrawable, baseline.withdrawable)
+			: 0;
 	if (equity === null || withdrawable === null) return false;
 	return marker.direction === "deposit"
 		? equity === 1 || withdrawable === -1

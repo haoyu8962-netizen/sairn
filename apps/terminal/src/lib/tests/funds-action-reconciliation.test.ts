@@ -16,7 +16,7 @@ const HASH = `0x${"a".repeat(64)}`;
 const OLD_HASH = `0x${"b".repeat(64)}`;
 const SECOND_HASH = `0x${"c".repeat(64)}`;
 
-function vaultReference(direction: "deposit" | "withdraw") {
+function vaultReference(direction: "deposit" | "withdraw", balanceSource?: "perp" | "spot") {
 	return createFundsActionReference({
 		env: "Mainnet",
 		owner: OWNER,
@@ -30,7 +30,12 @@ function vaultReference(direction: "deposit" | "withdraw") {
 		startedAt: 1000,
 		identityEpoch: "epoch",
 		historyBaseline: { version: 1, observedAt: 1000, hashes: [OLD_HASH], paginated: true },
-		stateBaseline: { kind: "vault", vaultEquity: "10", withdrawable: "100" },
+		stateBaseline: {
+			kind: "vault",
+			vaultEquity: "10",
+			withdrawable: "100",
+			...(balanceSource === undefined ? {} : { balanceSource }),
+		},
 	});
 }
 
@@ -236,6 +241,7 @@ describe("funds action reconciliation", () => {
 				detailValid: true,
 				vaultEquity: "22.5",
 				withdrawable: "87.5",
+				balanceSource: "perp",
 			}),
 		).toBe(true);
 		expect(
@@ -243,6 +249,7 @@ describe("funds action reconciliation", () => {
 				detailValid: true,
 				vaultEquity: "10",
 				withdrawable: "100",
+				balanceSource: "perp",
 			}),
 		).toBe(false);
 		expect(
@@ -250,8 +257,107 @@ describe("funds action reconciliation", () => {
 				detailValid: false,
 				vaultEquity: "0",
 				withdrawable: "112",
+				balanceSource: "perp",
 			}),
 		).toBe(false);
+	});
+
+	it("compares a spot baseline with the spot balance, which a Vault deposit lowers and a withdrawal raises", () => {
+		const deposit = vaultReference("deposit", "spot");
+		const withdrawal = vaultReference("withdraw", "spot");
+
+		expect(
+			verifyVaultReconciliationState(deposit, {
+				detailValid: true,
+				vaultEquity: "9.99",
+				withdrawable: "87.5",
+				balanceSource: "spot",
+			}),
+		).toBe(true);
+		expect(
+			verifyVaultReconciliationState(deposit, {
+				detailValid: true,
+				vaultEquity: "9.99",
+				withdrawable: "100",
+				balanceSource: "spot",
+			}),
+		).toBe(false);
+		expect(
+			verifyVaultReconciliationState(withdrawal, {
+				detailValid: true,
+				vaultEquity: "10.01",
+				withdrawable: "112.5",
+				balanceSource: "spot",
+			}),
+		).toBe(true);
+		expect(
+			verifyVaultReconciliationState(withdrawal, {
+				detailValid: true,
+				vaultEquity: "10.01",
+				withdrawable: null,
+				balanceSource: "spot",
+			}),
+		).toBe(false);
+	});
+
+	it("reads a baseline saved without a balance source as a perp baseline", () => {
+		expect(
+			verifyVaultReconciliationState(vaultReference("deposit"), {
+				detailValid: true,
+				vaultEquity: "9.99",
+				withdrawable: "87.5",
+				balanceSource: "perp",
+			}),
+		).toBe(true);
+		expect(
+			verifyVaultReconciliationState(vaultReference("deposit"), {
+				detailValid: true,
+				vaultEquity: "9.99",
+				withdrawable: "87.5",
+				balanceSource: "spot",
+			}),
+		).toBe(false);
+	});
+
+	it.each([
+		{ change: "the account mode now reads a different balance", balanceSource: "perp" as const },
+		{ change: "the account mode could not be read", balanceSource: null },
+	])("lets only the Vault equity decide when $change", ({ balanceSource }) => {
+		const deposit = vaultReference("deposit", "spot");
+		const withdrawal = vaultReference("withdraw", "spot");
+
+		expect(
+			verifyVaultReconciliationState(deposit, {
+				detailValid: true,
+				vaultEquity: "9.99",
+				withdrawable: "0",
+				balanceSource,
+			}),
+		).toBe(false);
+		expect(
+			verifyVaultReconciliationState(deposit, {
+				detailValid: true,
+				vaultEquity: "22.5",
+				withdrawable: null,
+				balanceSource,
+			}),
+		).toBe(true);
+		expect(
+			verifyVaultReconciliationState(withdrawal, {
+				detailValid: true,
+				vaultEquity: "10.01",
+				withdrawable: "500",
+				balanceSource,
+			}),
+		).toBe(false);
+		expect(
+			verifyVaultReconciliationState(withdrawal, {
+				detailValid: true,
+				vaultEquity: "0",
+				withdrawable: null,
+				balanceSource,
+			}),
+		).toBe(true);
 	});
 
 	it("requires each Staking action to move an authoritative balance in its direction", () => {

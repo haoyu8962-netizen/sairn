@@ -68,12 +68,27 @@ const mocks = vi.hoisted(() => ({
 	reconciliationData: {
 		equities: [{ vaultAddress: "0x2222222222222222222222222222222222222222", equity: "11", lockedUntilTimestamp: 1 }],
 		clearinghouse: { withdrawable: "49" },
-	},
+		spotClearinghouse: { balances: [] },
+		userAbstraction: "disabled",
+	} as ReconciliationData,
 }));
+
+interface ReconciliationData {
+	equities: unknown;
+	clearinghouse: unknown;
+	spotClearinghouse?: unknown;
+	userAbstraction?: unknown;
+}
 
 function lockRead(method: string): unknown {
 	if (!mocks.inLock) return undefined;
 	return method in mocks.lockReads ? mocks.lockReads[method] : mocks.queries.get(method)?.data;
+}
+
+async function infoRead(method: string, reconciliationValue: unknown): Promise<unknown> {
+	const value = lockRead(method) ?? reconciliationValue;
+	if (value instanceof Error) throw value;
+	return value;
 }
 
 vi.mock("sonner", () => ({ toast: { error: mocks.toastError } }));
@@ -135,9 +150,9 @@ vi.mock("@/lib/hyperliquid", () => ({
 			userNonFundingLedgerUpdates: mocks.history,
 			vaultDetails: async () => lockRead("vaultDetails") ?? mocks.queries.get("vaultDetails")?.data,
 			userVaultEquities: async () => lockRead("userVaultEquities") ?? mocks.reconciliationData.equities,
-			clearinghouseState: async () => lockRead("clearinghouseState") ?? mocks.reconciliationData.clearinghouse,
-			spotClearinghouseState: async () => lockRead("spotClearinghouseState"),
-			userAbstraction: async () => lockRead("userAbstraction"),
+			clearinghouseState: () => infoRead("clearinghouseState", mocks.reconciliationData.clearinghouse),
+			spotClearinghouseState: () => infoRead("spotClearinghouseState", mocks.reconciliationData.spotClearinghouse),
+			userAbstraction: () => infoRead("userAbstraction", mocks.reconciliationData.userAbstraction),
 		},
 	}),
 	useInfo: (method: string) => {
@@ -208,6 +223,8 @@ describe("useVaultActionController", () => {
 		mocks.reconciliationData = {
 			equities: [{ vaultAddress: VAULT, equity: "11", lockedUntilTimestamp: 1 }],
 			clearinghouse: { withdrawable: "49" },
+			spotClearinghouse: { balances: [] },
+			userAbstraction: "disabled",
 		};
 		mocks.agentRegister.mockReset();
 		mocks.agentRefetch.mockReset().mockResolvedValue({ isSignerReady: true, needsAgent: false });
@@ -673,6 +690,251 @@ describe("useVaultActionController", () => {
 		await act(async () => current().confirm());
 
 		expect(mocks.exchangeMutate).toHaveBeenCalledWith({ vaultAddress: VAULT, isDeposit: true, usd: 80_000_000 });
+	});
+
+	describe("for an account whose balance lives in spot", () => {
+		const PERP_DOWN = new Error("perp state unavailable");
+		const DATA_UNVERIFIED = "Fresh Vault balances and limits could not be verified.";
+
+		function spotBalance(total: string) {
+			return { balances: [{ coin: "USDC", token: 0, total, hold: "0.0", entryNtl: "0.0" }] };
+		}
+
+		function setVaultEquity(before: string, after: string) {
+			mocks.queries.set("userVaultEquities", query([{ vaultAddress: VAULT, equity: before, lockedUntilTimestamp: 1 }]));
+			mocks.reconciliationData = {
+				...mocks.reconciliationData,
+				equities: [{ vaultAddress: VAULT, equity: after, lockedUntilTimestamp: 1 }],
+			};
+		}
+
+		function captureStateBaseline() {
+			const baselines: unknown[] = [];
+			mocks.exchangeMutate.mockImplementation(async () => {
+				baselines.push(getFundsActionMarkers()[0]?.stateBaseline);
+				return { status: "ok", response: { type: "default" } };
+			});
+			return baselines;
+		}
+
+		function serveWithdrawalLedger() {
+			mocks.history.mockImplementation(async () => {
+				const marker = getFundsActionMarkers()[0];
+				return marker
+					? [
+							{
+								time: marker.startedAt,
+								hash: HASH,
+								delta: {
+									type: "vaultWithdraw",
+									vault: VAULT,
+									user: OWNER,
+									requestedUsd: marker.displayAmount,
+									netWithdrawnUsd: marker.displayAmount,
+									commission: "0",
+									closingCost: "0",
+								},
+							},
+						]
+					: [];
+			});
+		}
+
+		async function confirmAndSettle() {
+			vi.useFakeTimers();
+			let confirmation!: Promise<void>;
+			act(() => {
+				confirmation = current().confirm();
+			});
+			await act(async () => {
+				await vi.runAllTimersAsync();
+				await confirmation;
+			});
+		}
+
+		it.each([
+			{ mode: "unifiedAccount", action: "deposit" as const, usd: 5_000_000 },
+			{ mode: "portfolioMargin", action: "withdraw" as const, usd: 1_000_000 },
+		])("signs a $mode $action when only the unused perp re-read fails", async ({ mode, action, usd }) => {
+			setUnifiedSpot("100");
+			mocks.queries.set("userAbstraction", query(mode));
+			mocks.queries.set(
+				"clearinghouseState",
+				refetching({ withdrawable: "0.0" }, { data: undefined, error: PERP_DOWN }),
+			);
+			act(() => root.render(<Probe />));
+			await openAndReview(action);
+			await act(async () => current().confirm());
+
+			expect(mocks.exchangeMutate).toHaveBeenCalledWith({ vaultAddress: VAULT, isDeposit: action === "deposit", usd });
+		});
+
+		it("signs a Unified account's deposit when the perp read inside the funds lock fails", async () => {
+			setUnifiedSpot("100");
+			act(() => root.render(<Probe />));
+			await openAndReview();
+			mocks.lockReads = { clearinghouseState: PERP_DOWN };
+			await act(async () => current().confirm());
+
+			expect(mocks.exchangeMutate).toHaveBeenCalledWith({ vaultAddress: VAULT, isDeposit: true, usd: 5_000_000 });
+		});
+
+		it("still signs nothing for a standard account whose perp balance cannot be re-read", async () => {
+			mocks.queries.set(
+				"clearinghouseState",
+				refetching({ withdrawable: "50" }, { data: { withdrawable: "50" }, error: PERP_DOWN }),
+			);
+			act(() => root.render(<Probe />));
+			await openAndReview();
+			await act(async () => current().confirm());
+
+			expect(vaultErrorText()).toBe(DATA_UNVERIFIED);
+			expect(mocks.exchangeSubmit).not.toHaveBeenCalled();
+			expect(getFundsActionMarkers()).toHaveLength(0);
+
+			mocks.queries.set("clearinghouseState", query({ withdrawable: "50" }));
+			act(() => root.render(<Probe />));
+			mocks.lockReads = { clearinghouseState: PERP_DOWN };
+			await act(async () => current().confirm());
+
+			expect(mocks.exchangeSubmit).toHaveBeenCalledTimes(1);
+			expect(mocks.exchangeMutate).not.toHaveBeenCalled();
+			expect(current().action?.state).toMatchObject({ stage: "done", result: "apiError" });
+			expect(vaultErrorText()).toBe(DATA_UNVERIFIED);
+			expect(getFundsActionMarkers()).toHaveLength(0);
+		});
+
+		it.each(["disabled", "unifiedAccount"])(
+			"still signs no %s withdrawal when neither balance it could be checked against can be re-read",
+			async (mode) => {
+				mocks.queries.set("userAbstraction", query(mode));
+				mocks.queries.set(
+					"clearinghouseState",
+					refetching({ withdrawable: "50" }, { data: { withdrawable: "50" }, error: PERP_DOWN }),
+				);
+				mocks.queries.set(
+					"spotClearinghouseState",
+					refetching(spotBalance("100"), { data: spotBalance("100"), error: new Error("spot down") }),
+				);
+				act(() => root.render(<Probe />));
+				await openAndReview("withdraw");
+				await act(async () => current().confirm());
+
+				expect(vaultErrorText()).toBe(DATA_UNVERIFIED);
+				expect(mocks.exchangeSubmit).not.toHaveBeenCalled();
+				expect(getFundsActionMarkers()).toHaveLength(0);
+			},
+		);
+
+		it.each([
+			{ mode: "unifiedAccount", balanceSource: "spot", perp: "0.0", withdrawable: "100" },
+			{ mode: "portfolioMargin", balanceSource: "spot", perp: "0.0", withdrawable: "100" },
+			{ mode: "disabled", balanceSource: "perp", perp: "50", withdrawable: "50" },
+		])(
+			"records a $mode deposit's baseline from the $balanceSource balance it draws on",
+			async ({ mode, balanceSource, perp, withdrawable }) => {
+				setUnifiedSpot("100");
+				mocks.queries.set("userAbstraction", query(mode));
+				mocks.queries.set("clearinghouseState", query({ withdrawable: perp }));
+				const baselines = captureStateBaseline();
+				act(() => root.render(<Probe />));
+				await openAndReview();
+				await act(async () => current().confirm());
+
+				expect(baselines).toEqual([{ kind: "vault", vaultEquity: "10", withdrawable, balanceSource }]);
+			},
+		);
+
+		it("confirms a Unified deposit from its exact ledger entry and lower spot balance while the Vault equity drifts down", async () => {
+			setUnifiedSpot("100");
+			mocks.queries.set("clearinghouseState", query({ withdrawable: "0.0" }));
+			setVaultEquity("100000", "99997.5");
+			mocks.reconciliationData = {
+				...mocks.reconciliationData,
+				clearinghouse: { withdrawable: "0.0" },
+				spotClearinghouse: spotBalance("95"),
+				userAbstraction: "unifiedAccount",
+			};
+			act(() => root.render(<Probe />));
+			await openAndReview();
+			await confirmAndSettle();
+
+			expect(current().action).toMatchObject({ state: { stage: "done", result: "success" }, receipt: { hash: HASH } });
+			expect(getFundsActionMarkers()).toHaveLength(0);
+		});
+
+		it("lets only the Vault equity decide when the account left Unified between the baseline and the check", async () => {
+			setUnifiedSpot("100");
+			mocks.queries.set("clearinghouseState", query({ withdrawable: "50" }));
+			setVaultEquity("100000", "99997.5");
+			mocks.reconciliationData = {
+				...mocks.reconciliationData,
+				clearinghouse: { withdrawable: "45" },
+				spotClearinghouse: spotBalance("95"),
+				userAbstraction: "disabled",
+			};
+			act(() => root.render(<Probe />));
+			await openAndReview();
+			await confirmAndSettle();
+
+			expect(current().action).toMatchObject({ state: { stage: "done", result: "unknown" } });
+			expect(getFundsActionMarkers()).toHaveLength(1);
+			expect(mocks.exchangeMutate).toHaveBeenCalledOnce();
+		});
+
+		it("lets only the Vault equity decide when the account mode cannot be read during the check", async () => {
+			mocks.queries.set("clearinghouseState", query({ withdrawable: "50" }));
+			setVaultEquity("100000", "99997.5");
+			mocks.reconciliationData = {
+				...mocks.reconciliationData,
+				clearinghouse: { withdrawable: "45" },
+				userAbstraction: new Error("mode down"),
+			};
+			act(() => root.render(<Probe />));
+			await openAndReview();
+			await confirmAndSettle();
+
+			expect(current().action).toMatchObject({ state: { stage: "done", result: "unknown" } });
+			expect(getFundsActionMarkers()).toHaveLength(1);
+		});
+
+		it.each([
+			{
+				change: "the account mode cannot be re-read",
+				setup: () => {
+					mocks.queries.set(
+						"userAbstraction",
+						refetching("unifiedAccount", { data: "unifiedAccount", error: new Error("mode down") }),
+					);
+				},
+			},
+			{
+				change: "a Unified account's spot balance cannot be re-read",
+				setup: () => {
+					setUnifiedSpot("100");
+					mocks.queries.set(
+						"spotClearinghouseState",
+						refetching(spotBalance("100"), { data: spotBalance("100"), error: new Error("spot down") }),
+					);
+				},
+			},
+		])("withdraws against the perp baseline when $change", async ({ setup }) => {
+			setup();
+			const baselines = captureStateBaseline();
+			serveWithdrawalLedger();
+			mocks.reconciliationData = {
+				...mocks.reconciliationData,
+				equities: [{ vaultAddress: VAULT, equity: "9", lockedUntilTimestamp: 1 }],
+				userAbstraction: new Error("mode down"),
+			};
+			act(() => root.render(<Probe />));
+			await openAndReview("withdraw");
+			await confirmAndSettle();
+
+			expect(mocks.exchangeMutate).toHaveBeenCalledWith({ vaultAddress: VAULT, isDeposit: false, usd: 1_000_000 });
+			expect(baselines).toEqual([{ kind: "vault", vaultEquity: "10", withdrawable: "50", balanceSource: "perp" }]);
+			expect(current().action).toMatchObject({ state: { stage: "done", result: "success" } });
+		});
 	});
 
 	it.each([

@@ -12,6 +12,7 @@ import {
 	acquireFundsActionMarker,
 	createFundsActionReference,
 	type FundsActionReference,
+	type FundsActionVaultBalanceSource,
 	findPendingFundsAction,
 	fundsActionReferencesEqual,
 	removeFundsActionMarkerSafely,
@@ -64,13 +65,14 @@ import {
 import {
 	classifyVaultMutationFailure,
 	formatVaultOperationReference,
+	getVaultBalance,
+	getVaultBalanceSource,
 	getVaultDepositAvailable,
-	parseClearinghouseWithdrawable,
 	type VaultActionPreflightFailure,
 	type VaultActionReceipt,
+	type VaultBalanceSnapshots,
 	type VaultFundsAction,
 	VaultLocalPreDispatchError,
-	vaultDepositUsesSpotBalance,
 	verifyVaultActionPreflight,
 } from "./vault-action-domain";
 
@@ -362,7 +364,7 @@ export function useVaultActionController({
 			await Promise.all([
 				info.vaultDetails({ vaultAddress: lease.vaultAddress, user }, signal),
 				params.isDeposit ? undefined : info.userVaultEquities({ user }, signal),
-				params.isDeposit ? info.clearinghouseState({ user }, signal) : undefined,
+				params.isDeposit ? info.clearinghouseState({ user }, signal).catch(() => undefined) : undefined,
 				params.isDeposit ? info.userAbstraction({ user }, signal) : undefined,
 				params.isDeposit ? info.spotClearinghouseState({ user }, signal).catch(() => undefined) : undefined,
 			]);
@@ -638,12 +640,18 @@ export function useVaultActionController({
 				throw new LocalizedActionError(SIGNER_UNVERIFIED);
 			}
 			const isDeposit = current.action === "deposit";
+			const accountAbstraction = freshAccountAbstraction.error ? undefined : freshAccountAbstraction.data;
+			const balanceSnapshots: VaultBalanceSnapshots = {
+				clearinghouseSnapshot: freshClearinghouse.error ? undefined : freshClearinghouse.data,
+				spotClearinghouseSnapshot: freshSpotClearinghouse.error ? undefined : freshSpotClearinghouse.data,
+			};
+			const balanceSource = getVaultBaselineBalanceSource(current.action, accountAbstraction, balanceSnapshots);
 			if (
 				freshDetail.error ||
 				freshEquities.error ||
-				freshClearinghouse.error ||
 				(isDeposit && freshAccountAbstraction.error) ||
-				(isDeposit && vaultDepositUsesSpotBalance(freshAccountAbstraction.data) && freshSpotClearinghouse.error)
+				(balanceSource === "perp" && freshClearinghouse.error) ||
+				(balanceSource === "spot" && freshSpotClearinghouse.error)
 			) {
 				throw new LocalizedActionError(VAULT_DATA_UNVERIFIED);
 			}
@@ -655,9 +663,8 @@ export function useVaultActionController({
 				amountAtomic: scaledAmount.atomicAmount,
 				detailSnapshot: freshDetail.data,
 				equitiesSnapshot: freshEquities.data,
-				clearinghouseSnapshot: freshClearinghouse.data,
-				spotClearinghouseSnapshot: freshSpotClearinghouse.error ? undefined : freshSpotClearinghouse.data,
-				accountAbstraction: freshAccountAbstraction.data,
+				...balanceSnapshots,
+				accountAbstraction,
 				now: Date.now(),
 			});
 			if (!preflight.valid) throw new VaultActionPreflightError(preflight.error);
@@ -672,9 +679,8 @@ export function useVaultActionController({
 			const historyBaseline = createFundsActionHistoryBaseline(freshHistory, Date.now(), { paginated: true });
 			const stateBaseline = createVaultStateBaseline(
 				startRoute.vaultAddress,
-				freshDetail.data,
-				freshEquities.data,
-				freshClearinghouse.data,
+				{ detailSnapshot: freshDetail.data, equitiesSnapshot: freshEquities.data, ...balanceSnapshots },
+				balanceSource,
 			);
 			if (!historyBaseline || !stateBaseline) {
 				throw new Error("Fresh Vault reconciliation baseline could not be verified");
@@ -926,12 +932,16 @@ async function reconcileMarker(
 		vaultDetails: (params: { vaultAddress: `0x${string}`; user?: `0x${string}` }) => Promise<unknown>;
 		userVaultEquities: (params: { user: `0x${string}` }) => Promise<unknown>;
 		clearinghouseState: (params: { user: `0x${string}` }) => Promise<unknown>;
+		spotClearinghouseState: (params: { user: `0x${string}` }) => Promise<unknown>;
+		userAbstraction: (params: { user: `0x${string}` }) => Promise<unknown>;
 	},
 ): Promise<VaultReconciliationProof | null> {
 	if (!/^0x[a-fA-F0-9]{40}$/.test(marker.target)) return null;
+	const baselineSource =
+		marker.stateBaseline?.kind === "vault" ? (marker.stateBaseline.balanceSource ?? "perp") : "perp";
 	for (let attempt = 0; attempt < RECONCILIATION_ATTEMPTS; attempt += 1) {
 		try {
-			const [history, detail, equities, clearinghouse] = await Promise.all([
+			const [history, detail, equities, balanceSnapshot, accountAbstraction] = await Promise.all([
 				fetchFundsActionLedger({
 					info,
 					pacer: getFundsActionLedgerPacer(marker.env),
@@ -941,10 +951,24 @@ async function reconcileMarker(
 				}),
 				info.vaultDetails({ vaultAddress: marker.target as `0x${string}`, user: marker.owner }),
 				info.userVaultEquities({ user: marker.owner }),
-				info.clearinghouseState({ user: marker.owner }),
+				(baselineSource === "spot"
+					? info.spotClearinghouseState({ user: marker.owner })
+					: info.clearinghouseState({ user: marker.owner })
+				).catch(() => undefined),
+				info.userAbstraction({ user: marker.owner }).catch(() => undefined),
 			]);
 			const match = reconcileVaultFundsAction(marker, history);
-			const state = parseVaultReconciliationState(marker.target, detail, equities, clearinghouse);
+			const state = parseVaultReconciliationState(
+				marker.target,
+				{
+					detailSnapshot: detail,
+					equitiesSnapshot: equities,
+					clearinghouseSnapshot: baselineSource === "perp" ? balanceSnapshot : undefined,
+					spotClearinghouseSnapshot: baselineSource === "spot" ? balanceSnapshot : undefined,
+				},
+				baselineSource,
+				typeof accountAbstraction === "string" ? getVaultBalanceSource(accountAbstraction) : null,
+			);
 			if (match && verifyVaultReconciliationState(marker, state)) return { match, stateVerified: true };
 		} catch {
 			// A read failure cannot turn an already dispatched request into a safe retry.
@@ -1049,27 +1073,48 @@ interface VaultReconciliationProof {
 	stateVerified: true;
 }
 
-function createVaultStateBaseline(
-	vaultAddress: string,
-	detailSnapshot: unknown,
-	equitiesSnapshot: unknown,
-	clearinghouseSnapshot: unknown,
-): FundsActionReference["stateBaseline"] | null {
-	const state = parseVaultReconciliationState(vaultAddress, detailSnapshot, equitiesSnapshot, clearinghouseSnapshot);
-	if (!state) return null;
-	return { kind: "vault", vaultEquity: state.vaultEquity, withdrawable: state.withdrawable };
+interface VaultStateSnapshots extends VaultBalanceSnapshots {
+	detailSnapshot: unknown;
+	equitiesSnapshot: unknown;
 }
 
+/**
+ * The balance a reconciliation baseline records comes from where the account mode keeps it, read by the same helper
+ * as the deposit Max. A withdrawal never gains a failure from this: an unreadable mode already reads as perp, and a
+ * spot balance that cannot be read falls back to the perp balance a withdrawal was always checked against.
+ */
+function getVaultBaselineBalanceSource(
+	action: VaultFundsAction,
+	accountAbstraction: unknown,
+	snapshots: VaultBalanceSnapshots,
+): FundsActionVaultBalanceSource {
+	const source = getVaultBalanceSource(accountAbstraction);
+	return action === "withdraw" && getVaultBalance(source, snapshots) === null ? "perp" : source;
+}
+
+function createVaultStateBaseline(
+	vaultAddress: string,
+	snapshots: VaultStateSnapshots,
+	balanceSource: FundsActionVaultBalanceSource,
+): FundsActionReference["stateBaseline"] | null {
+	const state = parseVaultReconciliationState(vaultAddress, snapshots, balanceSource, balanceSource);
+	if (!state || state.withdrawable === null) return null;
+	return { kind: "vault", vaultEquity: state.vaultEquity, withdrawable: state.withdrawable, balanceSource };
+}
+
+/**
+ * `balanceSource` is where the baseline read the owner's balance and `freshBalanceSource` where the account mode keeps
+ * it now; the reconciliation check ignores the balance when the two differ.
+ */
 function parseVaultReconciliationState(
 	vaultAddress: string,
-	detailSnapshot: unknown,
-	equitiesSnapshot: unknown,
-	clearinghouseSnapshot: unknown,
+	{ detailSnapshot, equitiesSnapshot, ...balanceSnapshots }: VaultStateSnapshots,
+	balanceSource: FundsActionVaultBalanceSource,
+	freshBalanceSource: FundsActionVaultBalanceSource | null,
 ): VaultReconciliationState | null {
 	const detail = parseVaultDetailsSnapshot(detailSnapshot);
 	const equities = parseVaultEquitiesSnapshot(equitiesSnapshot);
-	const withdrawable = parseClearinghouseWithdrawable(clearinghouseSnapshot);
-	if (detail.status !== "valid" || equities.status !== "valid" || withdrawable === null) return null;
+	if (detail.status !== "valid" || equities.status !== "valid") return null;
 	if (detail.detail.vaultAddress.toLowerCase() !== vaultAddress.toLowerCase()) return null;
 	const owner = deriveVaultOwnerView({
 		detail: detail.detail,
@@ -1077,7 +1122,12 @@ function parseVaultReconciliationState(
 		now: 0,
 	});
 	if (owner.status !== "ready") return null;
-	return { detailValid: true, vaultEquity: owner.equity, withdrawable };
+	return {
+		detailValid: true,
+		vaultEquity: owner.equity,
+		withdrawable: getVaultBalance(balanceSource, balanceSnapshots),
+		balanceSource: freshBalanceSource,
+	};
 }
 
 function waitForReconciliationAttempt(): Promise<void> {

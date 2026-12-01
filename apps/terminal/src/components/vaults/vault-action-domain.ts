@@ -1,4 +1,5 @@
 import Big from "big.js";
+import type { FundsActionVaultBalanceSource } from "@/components/funds-action/funds-action-marker";
 import type { FundsActionMatch } from "@/components/funds-action/funds-action-reconciliation";
 import { USDC_ATOMIC_DECIMALS } from "@/components/funds-action/funds-amount";
 import { isWalletRejectionError } from "@/lib/errors/action-error";
@@ -6,6 +7,7 @@ import { formatDecimalFloor } from "@/lib/trade/numbers";
 import {
 	deriveVaultOwnerView,
 	getVaultMinimumDeposit,
+	isSignedDecimal,
 	isUnsignedDecimal,
 	isVaultLeader,
 	normalizeVaultAddress,
@@ -132,10 +134,38 @@ export function verifyVaultActionPreflight({
 	};
 }
 
-interface VaultDepositBalanceSnapshots {
-	accountAbstraction: unknown;
+export interface VaultBalanceSnapshots {
 	clearinghouseSnapshot: unknown;
 	spotClearinghouseSnapshot: unknown;
+}
+
+interface VaultDepositBalanceSnapshots extends VaultBalanceSnapshots {
+	accountAbstraction: unknown;
+}
+
+/** Unified and Portfolio Margin accounts fund a Vault deposit from spot USDC, like the official terminal. */
+export function vaultDepositUsesSpotBalance(accountAbstraction: unknown): boolean {
+	return accountAbstraction === "unifiedAccount" || accountAbstraction === "portfolioMargin";
+}
+
+/**
+ * Where an account mode keeps the balance a Vault transfer draws from and returns to. Hyperliquid documents that a
+ * Unified or Portfolio Margin account holds every balance in its spot clearinghouse state and that its individual
+ * perp dex states are not meaningful; every other mode, an unknown one included, keeps it in the perp dex, as the
+ * official terminal assumes.
+ */
+export function getVaultBalanceSource(accountAbstraction: unknown): FundsActionVaultBalanceSource {
+	return vaultDepositUsesSpotBalance(accountAbstraction) ? "spot" : "perp";
+}
+
+/** The owner's balance in one source: spot USDC that is not on hold, or the main perp dex `withdrawable`. */
+export function getVaultBalance(
+	source: FundsActionVaultBalanceSource,
+	{ clearinghouseSnapshot, spotClearinghouseSnapshot }: VaultBalanceSnapshots,
+): string | null {
+	return source === "spot"
+		? parseSpotUsdcAvailable(spotClearinghouseSnapshot)
+		: parseClearinghouseWithdrawable(clearinghouseSnapshot);
 }
 
 /**
@@ -143,19 +173,13 @@ interface VaultDepositBalanceSnapshots {
  * hold when the account shares its quote balance with perps (Unified account, Portfolio Margin),
  * otherwise the perp withdrawable. Any other or unknown account mode fails closed.
  */
-/** Unified and Portfolio Margin accounts fund a Vault deposit from spot USDC, like the official terminal. */
-export function vaultDepositUsesSpotBalance(accountAbstraction: unknown): boolean {
-	return accountAbstraction === "unifiedAccount" || accountAbstraction === "portfolioMargin";
-}
-
 export function getVaultDepositAvailable({
 	accountAbstraction,
-	clearinghouseSnapshot,
-	spotClearinghouseSnapshot,
+	...snapshots
 }: VaultDepositBalanceSnapshots): string | null {
-	if (vaultDepositUsesSpotBalance(accountAbstraction)) return parseSpotUsdcAvailable(spotClearinghouseSnapshot);
+	if (vaultDepositUsesSpotBalance(accountAbstraction)) return getVaultBalance("spot", snapshots);
 	if (accountAbstraction === "disabled" || accountAbstraction === "dexAbstraction") {
-		return parseClearinghouseWithdrawable(clearinghouseSnapshot);
+		return getVaultBalance("perp", snapshots);
 	}
 	return null;
 }
@@ -167,7 +191,7 @@ function parseSpotUsdcAvailable(value: unknown): string | null {
 	const usdc = usdcBalances[0];
 	if (!usdc) return "0";
 	const hold = usdc.spotHold ?? usdc.hold;
-	if (!isUnsignedDecimal(usdc.total) || !isUnsignedDecimal(hold)) return null;
+	if (!isSignedDecimal(usdc.total) || !isUnsignedDecimal(hold)) return null;
 	const available = new Big(usdc.total).minus(hold);
 	return available.gt(0) ? formatDecimalFloor(available.toString(), USDC_ATOMIC_DECIMALS) : "0";
 }

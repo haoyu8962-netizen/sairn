@@ -93,6 +93,14 @@ changes, not evidence that a build has been deployed or accepted on real devices
 - The Earn borrow dialog labels its maximum "Estimated max" and explains under the amount that it is
   estimated from collateral and pool liquidity: Hyperliquid also applies account and global borrow
   caps that the terminal cannot read, so a borrow within that amount can still be rejected.
+- For Unified and Portfolio Margin accounts, the check that follows a Vault deposit or withdrawal now
+  compares the account's spot USDC, where Hyperliquid keeps these accounts' balances, instead of the
+  main perp balance, which Hyperliquid documents as not meaningful for them; the exact ledger entry is
+  still required, and when the account mode has changed or cannot be read only the Vault equity counts.
+  A deposit from such an account is no longer stopped when only the unused perp balance cannot be read,
+  and a Portfolio Margin account that is borrowing USDC shows nothing available to deposit instead of a
+  balance that could not be verified. A withdrawal whose account mode or spot balance cannot be read is
+  still checked against the perp balance.
 - The terminal's interface text uses one web font, IBM Plex Sans. The order book, most of the order
   form and the other surfaces that used Inter now match the header, the account tables and the website;
   the chart keeps its system font. Chinese keeps its regional system fonts; Japanese, Korean, Hindi and

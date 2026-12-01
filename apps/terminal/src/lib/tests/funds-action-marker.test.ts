@@ -8,6 +8,7 @@ import {
 	createFundsActionReference,
 	FUNDS_ACTION_MARKER_STORAGE_KEY,
 	findPendingFundsAction,
+	fundsActionReferencesEqual,
 	getFundsActionMarkerStorageSnapshot,
 	getFundsActionMarkers,
 	persistFundsActionMarker,
@@ -139,6 +140,45 @@ describe("funds action marker", () => {
 		expect(persistFundsActionMarker(marker)).toBe(true);
 		expect(getFundsActionMarkerStorageSnapshot()).toEqual({ status: "available", markers: [marker] });
 	});
+
+	it("reads a Vault baseline saved before it recorded its balance source as a perp baseline", () => {
+		const marker = reference();
+		expect(marker.stateBaseline).toEqual({ kind: "vault", vaultEquity: "0", withdrawable: "100" });
+		window.localStorage.setItem(FUNDS_ACTION_MARKER_STORAGE_KEY, JSON.stringify([marker]));
+
+		expect(getFundsActionMarkerStorageSnapshot()).toEqual({ status: "available", markers: [marker] });
+	});
+
+	it.each(["perp", "spot"] as const)("keeps a Vault baseline whose balance source is %s across storage", (source) => {
+		const marker = reference({
+			stateBaseline: { kind: "vault", vaultEquity: "0", withdrawable: "100", balanceSource: source },
+		});
+
+		expect(persistFundsActionMarker(marker)).toBe(true);
+		const stored = findPendingFundsAction("Mainnet", OWNER);
+		expect(stored).toEqual(marker);
+		expect(stored && fundsActionReferencesEqual(stored, marker)).toBe(true);
+		expect(
+			fundsActionReferencesEqual(marker, {
+				...marker,
+				stateBaseline: { kind: "vault", vaultEquity: "0", withdrawable: "100" },
+			}),
+		).toBe(false);
+	});
+
+	it.each(["", "Spot", "unifiedAccount", null, 1, true])(
+		"treats a Vault baseline whose balance source is %j as corrupt",
+		(balanceSource) => {
+			const marker = reference({
+				stateBaseline: { kind: "vault", vaultEquity: "0", withdrawable: "100", balanceSource },
+			});
+			window.localStorage.setItem(FUNDS_ACTION_MARKER_STORAGE_KEY, JSON.stringify([marker]));
+
+			expect(getFundsActionMarkerStorageSnapshot()).toEqual({ status: "corrupt" });
+			window.localStorage.removeItem(FUNDS_ACTION_MARKER_STORAGE_KEY);
+			expect(persistFundsActionMarker(marker)).toBe(false);
+		},
+	);
 
 	it("refuses to persist a marker with mismatched action semantics", () => {
 		const marker = reference({ direction: "delegate" });
