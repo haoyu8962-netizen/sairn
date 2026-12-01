@@ -49,6 +49,18 @@ export function parseModifyReceipt(statuses: readonly unknown[] | undefined): Mo
 	return { kind: "none" };
 }
 
+function isFillWithinRequest(action: PendingOrderModification, statuses: readonly unknown[] | undefined): boolean {
+	const status = statuses?.[0];
+	if (!status || typeof status !== "object" || !("filled" in status)) return false;
+	const filled = status.filled;
+	if (!filled || typeof filled !== "object" || !("totalSz" in filled) || typeof filled.totalSz !== "string") {
+		return false;
+	}
+	const totalSz = toBig(filled.totalSz);
+	const requested = toBig(action.expectedSize ?? action.originalSize);
+	return Boolean(totalSz && requested && totalSz.lte(requested));
+}
+
 /**
  * Records a modify receipt on its pending action: a fill settles it at once, a resting or waiting
  * status leaves it awaiting the open-orders snapshot (tracked by the receipt's order id), and an answer
@@ -60,6 +72,11 @@ export function settleModifyReceipt(
 ): "awaiting" | "filled" | "unconfirmed" {
 	const receipt = parseModifyReceipt(statuses);
 	const actions = getPendingTradingActionActions();
+	if (receipt.kind === "filled" && !isFillWithinRequest(action, statuses)) {
+		actions.markModificationUnconfirmed(action.id);
+		syncPendingTradingActionFeedback({ ...action, phase: "unconfirmed" }, "modify");
+		return "unconfirmed";
+	}
 	if (receipt.kind === "filled") {
 		actions.resolveModification(action.id);
 		updatePendingTradingActionFeedback(action, "modify", { status: "success", message: msg`Filled` });

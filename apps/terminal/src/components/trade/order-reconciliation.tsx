@@ -168,6 +168,7 @@ export function OrderReconciliation() {
 			const matches = openOrders.filter((order) => order.oid === trackedOid);
 			if (matches.length === 0) {
 				if (!wasReceivedAfter(openOrdersReceivedAt, modification.monotonicConfirmationStartedAt)) continue;
+				if (modification.receiptOid !== null && modification.phase !== "unconfirmed") continue;
 				getPendingTradingActionActions().resolveModification(modification.id);
 				updatePendingTradingActionFeedback(modification, "modify", {
 					status: "unconfirmed",

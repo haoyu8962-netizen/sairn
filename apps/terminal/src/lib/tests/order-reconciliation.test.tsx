@@ -1088,6 +1088,41 @@ describe("OrderReconciliation", () => {
 			).toBeNull();
 		});
 
+		it("keeps waiting while a snapshot after the receipt still lacks the receipt's order", () => {
+			const { action, now, monotonicNow } = claimSizeReduction(41);
+			expect(settleModifyReceipt(action, [{ resting: { oid: 99 } }])).toBe("awaiting");
+			publish([{ oid: 41, sz: "10", origSz: "10", triggerPx: "0", limitPx: "100" }], now + 5_000, monotonicNow + 5_000);
+
+			act(() => root.render(createReconciliation()));
+
+			expect(getPendingTradingActionSnapshot().modifications).toHaveLength(1);
+		});
+
+		it("lets a cancel of the receipt's order settle and remove the modification", () => {
+			const { action } = claimSizeReduction(41);
+			settleModifyReceipt(action, [{ resting: { oid: 99 } }]);
+			expect(
+				getPendingTradingActionActions().claimOrderCancellation({ env: "Mainnet", owner: USER, oids: [99] }),
+			).toBeNull();
+
+			getPendingTradingActionActions().markModificationUnconfirmed(action.id);
+			const cancellation = getPendingTradingActionActions().claimOrderCancellation({
+				env: "Mainnet",
+				owner: USER,
+				oids: [99],
+			});
+			if (!cancellation) throw new Error("Expected a cancellation claim");
+			getPendingTradingActionActions().confirmOrderCancellation(cancellation.id);
+
+			expect(getPendingTradingActionSnapshot().modifications).toHaveLength(0);
+		});
+
+		it("does not report a fill larger than the requested size as filled", () => {
+			const { action } = claimSizeReduction(41);
+
+			expect(settleModifyReceipt(action, [{ filled: { oid: 99, totalSz: "600", avgPx: "100" } }])).toBe("unconfirmed");
+		});
+
 		it("confirms a same-id resting receipt by the remaining size", () => {
 			const { action, now, monotonicNow } = claimSizeReduction(41);
 			expect(settleModifyReceipt(action, [{ resting: { oid: 41 } }])).toBe("awaiting");

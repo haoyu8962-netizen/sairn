@@ -345,7 +345,9 @@ const usePendingTradingActionStore = create<PendingTradingActionStore>()((set, g
 			);
 			const activeModificationExists = state.modifications.some(
 				(action) =>
-					hasIdentity(action, input.env, owner) && requestedOids.has(action.oid) && action.phase !== "unconfirmed",
+					hasIdentity(action, input.env, owner) &&
+					oids.some((oid) => modificationTargetsOid(action, oid)) &&
+					action.phase !== "unconfirmed",
 			);
 			if (cancellationExists || activeModificationExists) return null;
 
@@ -415,7 +417,9 @@ const usePendingTradingActionStore = create<PendingTradingActionStore>()((set, g
 				return {
 					orderCancellations: state.orderCancellations.filter((action) => action.id !== id),
 					modifications: state.modifications.filter(
-						(action) => !hasIdentity(action, completed.env, completed.owner) || !completedOids.has(action.oid),
+						(action) =>
+							!hasIdentity(action, completed.env, completed.owner) ||
+							![...completedOids].some((oid) => modificationTargetsOid(action, oid)),
 					),
 				};
 			});

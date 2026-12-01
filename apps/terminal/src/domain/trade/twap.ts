@@ -114,5 +114,5 @@ export function selectTwapLifecycle<T extends TwapLifecycleEvidence>(evidence: r
 	const latest = events.filter((entry) => entry.time === newest);
 	const endings = latest.filter((entry) => isTerminalTwapStatus(entry.status));
 	if (new Set(endings.map((entry) => entry.status)).size > 1) return null;
-	return endings[0] ?? latest[0];
+	return endings[0] ?? latest.find((entry) => entry.status === "activated") ?? latest[0];
 }

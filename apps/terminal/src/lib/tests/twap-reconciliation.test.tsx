@@ -7,7 +7,7 @@ import type { Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { OrderToast } from "@/components/trade/tradebox/order-toast";
 import { TwapReconciliation } from "@/components/trade/twap-reconciliation";
-import { TWAP_RECONCILIATION_CONFIRMATION_WINDOW_MS, type TwapIntent } from "@/domain/trade/twap";
+import { selectTwapLifecycle, TWAP_RECONCILIATION_CONFIRMATION_WINDOW_MS, type TwapIntent } from "@/domain/trade/twap";
 import {
 	getOrderAssetReservationState,
 	reserveOrderAssets,
@@ -679,6 +679,13 @@ describe("TwapReconciliation", () => {
 				const item = await reconcile(statuses.map((status) => historyEvent(status, seconds)));
 
 				expect(item).toMatchObject({ status: "canceled" });
+			},
+		);
+
+		it.each([[["waitingForTrigger", "activated"]], [["activated", "waitingForTrigger"]]] as const)(
+			"prefers a running TWAP over waiting for trigger within the same second (%j)",
+			(statuses) => {
+				expect(selectTwapLifecycle(statuses.map((status) => ({ status, time: seconds })))?.status).toBe("activated");
 			},
 		);
 
