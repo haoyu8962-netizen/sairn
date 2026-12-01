@@ -8962,6 +8962,16 @@ msgstr "Total nilai terkunci"
 msgid "Total volume"
 msgstr "Total volume"
 
+#: src/config/trade.ts
+msgctxt "Compact order type"
+msgid "TP Limit"
+msgstr "TP limit"
+
+#: src/config/trade.ts
+msgctxt "Compact order type"
+msgid "TP Market"
+msgstr "TP market"
+
 #: src/components/trade/tradebox/trade-form-tp-sl.tsx
 #: src/lib/errors/definitions/tpsl.ts
 msgid "TP must be above entry"

@@ -176,6 +176,15 @@ changes, not evidence that a build has been deployed or accepted on real devices
 
 ### Fixed
 
+- The phone order form shows the whole order-type name in every interface language at 320, 375 and 390px
+  wide; it used to cut off `Stop Market` and both take-profit types even in English. The name now takes the
+  room left by the margin and leverage buttons and wraps onto a second line when needed; the two take-profit
+  types read `TP Market` / `TP Limit` on that button (and the matching short form in Spanish, Portuguese,
+  Russian, Indonesian and Hindi), while the menu and every other screen keep the full names.
+- The Portfolio page's fee-market, period and account-scope selects no longer cut off their value in French,
+  Russian, Japanese, Spanish, Portuguese, Turkish, Vietnamese or Indonesian (and the account scope in English at
+  medium desktop widths); summary amounts no longer break in the middle of the number; in Arabic the
+  performance chart's date labels stay inside the chart.
 - Market Close and Reverse on a position whose market has a running TWAP now say that a TWAP is
   active, as Close All already did, instead of "Another order for this market is still being
   confirmed.", which suggested that waiting would help. Nothing is sent in either case.

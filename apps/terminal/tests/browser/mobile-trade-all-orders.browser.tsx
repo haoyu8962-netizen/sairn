@@ -11,6 +11,7 @@ const owner = "0x0000000000000000000000000000000000000001";
 const listeners = new Set<() => void>();
 const empty = () => {};
 const builderUsdh = new URLSearchParams(window.location.search).get("market") === "builder-usdh";
+const fixtureMarginMode = new URLSearchParams(window.location.search).get("margin") === "isolated" ? "isolated" : "cross";
 let state = {
 	connected: true,
 	funded: true,
@@ -131,7 +132,7 @@ export function useAssetLeverage() {
 		maxTradeSzs: current.funded ? [10, 10] : [0, 0],
 		maxTradeSzsRaw: current.funded ? ["10", "10"] : ["0", "0"],
 		availableToTrade: [balance, balance],
-		marginMode: "cross",
+		marginMode: fixtureMarginMode,
 		hasPosition: false,
 		positionStateReady: true,
 		switchMarginMode: async () => {},

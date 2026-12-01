@@ -1,7 +1,13 @@
 import { useLingui } from "@lingui/react/macro";
 import { Dropdown } from "@sairn/ui";
 import { orderControl } from "@/components/trade/mobile/mobile-trade-header-view";
-import { ADVANCED_ORDER_TYPES, ORDER_TYPE_MESSAGES, type OrderType, SPOT_ALLOWED_TYPES } from "@/config/trade";
+import {
+	ADVANCED_ORDER_TYPES,
+	getCompactOrderTypeMessage,
+	ORDER_TYPE_MESSAGES,
+	type OrderType,
+	SPOT_ALLOWED_TYPES,
+} from "@/config/trade";
 import { TRADE_PANEL_LABELS } from "@/config/trade-panel-labels";
 import type { SideLabels } from "@/config/ui-text";
 import type { AccountAbstraction } from "@/hooks/trade/use-account-balances";
@@ -73,6 +79,8 @@ export function TradeHeader({
 			: tabsOrderType === "market"
 				? t(ORDER_TYPE_MESSAGES.market)
 				: t(TRADE_PANEL_LABELS.limit);
+	const compactOrderTypeMessage = tabsOrderType === "advanced" ? getCompactOrderTypeMessage(orderType) : undefined;
+	const mobileOrderTypeLabel = compactOrderTypeMessage ? t(compactOrderTypeMessage) : orderTypeLabel;
 
 	const advancedOrderLabel =
 		tabsOrderType === "advanced"
@@ -142,7 +150,7 @@ export function TradeHeader({
 				onLeverageClick={handleLeverageClick}
 				orderTypeControl={
 					<Dropdown
-						renderTrigger={<MobileOrderTypeTriggerView label={orderTypeLabel} />}
+						renderTrigger={<MobileOrderTypeTriggerView label={mobileOrderTypeLabel} fullLabel={orderTypeLabel} />}
 						items={mobileOrderTypeItems}
 						size="sm"
 						align="start"

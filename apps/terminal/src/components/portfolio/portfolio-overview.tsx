@@ -83,7 +83,7 @@ export function PortfolioOverview() {
 							options={feeMarketOptions}
 							triggerAriaLabel={t`Fee market for taker and maker rates`}
 							size="xxs"
-							className="w-20"
+							className="w-fit min-w-20 shrink-0"
 							triggerClassName="min-h-6 border-0 bg-transparent px-1 shadow-none"
 						/>
 					}
@@ -103,6 +103,7 @@ export function PortfolioOverview() {
 						size="xxs"
 						className="min-w-0 flex-1"
 						triggerClassName="min-h-6 border-0 bg-transparent shadow-none"
+						valueClassName="min-w-0 break-words"
 					/>
 					<Select
 						value={period}
@@ -110,7 +111,7 @@ export function PortfolioOverview() {
 						options={periodOptions}
 						triggerAriaLabel={t`Portfolio performance period`}
 						size="xxs"
-						className="w-22 shrink-0"
+						className="w-fit min-w-22 shrink-0"
 						triggerClassName="min-h-6 border-0 bg-transparent shadow-none"
 					/>
 				</div>
@@ -199,7 +200,12 @@ function SummaryRow({ label, value, tone }: { label: React.ReactNode; value: str
 	return (
 		<div className="flex min-h-6 items-center justify-between gap-3">
 			<span className="min-w-0 text-fg-muted">{label}</span>
-			<span className={cn("min-w-0 break-words text-right font-medium tabular-nums", toneClassName)}>{value}</span>
+			<span
+				data-portfolio-summary-value
+				className={cn("shrink-0 whitespace-nowrap text-end font-medium tabular-nums", toneClassName)}
+			>
+				{value}
+			</span>
 		</div>
 	);
 }

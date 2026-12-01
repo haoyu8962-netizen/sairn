@@ -273,7 +273,12 @@ async function expectHeaderHitTargets(page: Page) {
 		const side = sideList.getBoundingClientRect();
 		const balance = available.getBoundingClientRect();
 		return {
-			columnDifference: Math.abs(first.width - grid.children[1].getBoundingClientRect().width),
+			fillsRow: Math.abs(
+				first.width +
+					[...grid.children].slice(1).reduce((sum, child) => sum + child.getBoundingClientRect().width, 0) +
+					Number.parseFloat(getComputedStyle(grid).columnGap || "0") * (grid.children.length - 1) -
+					grid.getBoundingClientRect().width,
+			),
 			sideGap: side.top - first.bottom,
 			sideHeight: side.height,
 			balanceGap: balance.top - side.bottom,
@@ -281,7 +286,7 @@ async function expectHeaderHitTargets(page: Page) {
 			totalHeight: balance.bottom - first.top,
 		};
 	});
-	expect(headerGeometry.columnDifference).toBeLessThan(1);
+	expect(headerGeometry.fillsRow).toBeLessThan(1);
 	expect(headerGeometry).toMatchObject({
 		sideGap: 2,
 		sideHeight: 33,
@@ -318,7 +323,7 @@ async function expectHeaderHitTargets(page: Page) {
 		return {
 			viewportWidth: window.innerWidth,
 			items: buttons.map((button) => {
-				const text = button.querySelector<HTMLElement>(".truncate");
+				const text = button.querySelector<HTMLElement>("[title]") ?? button.querySelector<HTMLElement>(".truncate");
 				const arrow = button.querySelector("svg");
 				if (!text || !arrow) throw new Error(`Missing header label or caret in ${button.textContent}`);
 				const buttonRect = button.getBoundingClientRect();
@@ -333,7 +338,8 @@ async function expectHeaderHitTargets(page: Page) {
 					title: text.getAttribute("title"),
 					scrollWidth: text.scrollWidth,
 					clientWidth: text.clientWidth,
-					overflowPx: text.scrollWidth - text.clientWidth,
+					overflowPx: Math.max(text.scrollWidth - text.clientWidth, text.scrollHeight - text.clientHeight),
+					lines: Math.round(textRect.height / Number.parseFloat(getComputedStyle(text).lineHeight)),
 					textWidth: textRect.width,
 					availableWidth: buttonRect.width - paddingX - arrowRect.width - gap,
 				};
@@ -342,22 +348,12 @@ async function expectHeaderHitTargets(page: Page) {
 	});
 	const [orderLabel, marginLabel, leverageLabel] = headerLabels.items;
 	expect(orderLabel.text.length).toBeGreaterThan(0);
-	expect(orderLabel.title).toBe(orderLabel.text);
+	expect(orderLabel.title?.length).toBeGreaterThan(0);
 	expect(marginLabel.overflowPx, `margin label "${marginLabel.text}" truncated`).toBeLessThanOrEqual(1);
 	expect(leverageLabel.overflowPx, `leverage label "${leverageLabel.text}" truncated`).toBeLessThanOrEqual(1);
-	const knownWideEnglishTriggers =
-		headerLabels.viewportWidth < 375
-			? new Set(["Stop Market", "Stop Limit", "Take Profit Market", "Take Profit Limit"])
-			: new Set(["Stop Market", "Take Profit Market", "Take Profit Limit"]);
-	if (knownWideEnglishTriggers.has(orderLabel.text)) {
-		expect(
-			orderLabel.textWidth,
-			`order type label "${orderLabel.text}" narrowed below available column width`,
-		).toBeGreaterThanOrEqual(orderLabel.availableWidth - 2);
-	} else {
-		expect(orderLabel.overflowPx, `order type label "${orderLabel.text}" truncated`).toBeLessThanOrEqual(1);
-		await expectPaintedLabelCoverage(page, orderType.locator(".truncate"), orderLabel.text);
-	}
+	expect(orderLabel.overflowPx, `order type label "${orderLabel.text}" truncated`).toBeLessThanOrEqual(1);
+	expect(orderLabel.lines, `order type label "${orderLabel.text}" lines`).toBeLessThanOrEqual(2);
+	await expectPaintedLabelCoverage(page, orderType.locator("[title]"), orderLabel.text);
 }
 
 async function expectInputHitTarget(page: Page, name: string) {

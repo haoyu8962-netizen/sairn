@@ -97,6 +97,15 @@ export const ORDER_TYPE_MESSAGES = {
 	scale: msg`Scale`,
 } satisfies Record<OrderType, MessageDescriptor>;
 
+export const COMPACT_ORDER_TYPE_MESSAGES = {
+	takeProfitMarket: msg({ message: "TP Market", context: "Compact order type" }),
+	takeProfitLimit: msg({ message: "TP Limit", context: "Compact order type" }),
+} satisfies Partial<Record<OrderType, MessageDescriptor>>;
+
+export function getCompactOrderTypeMessage(type: OrderType): MessageDescriptor | undefined {
+	return type === "takeProfitMarket" || type === "takeProfitLimit" ? COMPACT_ORDER_TYPE_MESSAGES[type] : undefined;
+}
+
 export type AdvancedOrderType = Exclude<OrderType, "market" | "limit">;
 export type AdvancedOrderGroup = "trigger" | "execution";
 export type ExchangeOrder = OrderParameters["orders"][number];
