@@ -181,7 +181,8 @@ changes, not evidence that a build has been deployed or accepted on real devices
   0.0005151 to 0.00052) and spend more than the quote checked against the balance; it is now rounded
   toward the user (down for a buy, up for a sell) before the quote is computed, the same price sizes
   the depth, the maximum spend and the order, and the last check before signing refuses an order
-  whose price times size exceeds the confirmed maximum or the balance.
+  whose maximum spend (price times size for a buy, the size for a sell) exceeds the confirmed maximum
+  or the balance of the token it spends.
 - Market Close and Reverse on a position whose market has a running TWAP now say that a TWAP is
   active, as Close All already did, instead of "Another order for this market is still being
   confirmed.", which suggested that waiting would help. Nothing is sent in either case.
