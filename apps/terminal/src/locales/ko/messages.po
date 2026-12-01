@@ -2432,6 +2432,7 @@ msgid "Deposit native USDC on Arbitrum from your connected wallet."
 msgstr "연결된 지갑에서 Arbitrum 상의 네이티브 USDC를 입금합니다."
 
 #: src/components/trade/tradebox/cctp-deposit-tracking-notifier.tsx
+#: src/components/trade/tradebox/cctp-deposit-tracking-notifier.tsx
 #: src/components/trade/tradebox/deposit-modal.tsx
 #: src/components/trade/tradebox/deposit-modal.tsx
 #: src/components/trade/tradebox/embedded-deposit-auto-bridge.tsx
@@ -8140,6 +8141,7 @@ msgstr "Arbitrum 트랜잭션이 확인한 입금 정보와 일치하지 않습�
 msgid "The Arbitrum transaction was submitted, but Circle status is temporarily unavailable. Tracking will resume when you return."
 msgstr "Arbitrum 트랜잭션이 제출되었으나 Circle 상태를 일시적으로 확인할 수 없습니다. 페이지로 돌아오면 추적이 재개됩니다."
 
+#: src/components/trade/tradebox/cctp-deposit-tracking-notifier.tsx
 #: src/components/trade/tradebox/cctp-deposit-tracking-notifier.tsx
 #: src/components/trade/tradebox/deposit-modal.tsx
 #: src/components/trade/tradebox/deposit-modal.tsx

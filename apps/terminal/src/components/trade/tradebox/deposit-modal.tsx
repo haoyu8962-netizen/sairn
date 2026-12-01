@@ -84,6 +84,11 @@ import {
 	getCctpDepositMinimumRaw,
 	reviewCctpDepositFee,
 } from "@/lib/trade/cctp-deposit";
+import {
+	getCctpDepositNotificationKey,
+	markCctpDepositNoticeHandoffDismissed,
+	startCctpDepositNoticeHandoff,
+} from "@/lib/trade/cctp-deposit-notice-handoff";
 import { removeCctpDepositTrackingRecord } from "@/lib/trade/cctp-deposit-tracking";
 import {
 	FundsActionFeedbackCause,
@@ -1433,7 +1438,24 @@ export function DepositModal({ onSurfaceChange }: Props) {
 			return;
 		}
 		if (depositStatusUnknown) {
+			const trackingNoticeKey =
+				depositExecutionRoute === "cctp" &&
+				depositHash &&
+				!cctpRecoveryUnavailable &&
+				!isEmbeddedDeposit &&
+				cctpTrackingOwner
+					? getCctpDepositNotificationKey(isTestnet ? "Testnet" : "Mainnet", cctpTrackingOwner, depositHash)
+					: null;
+			const handoff = trackingNoticeKey ? startCctpDepositNoticeHandoff(trackingNoticeKey) : null;
+			const handoffLifecycle =
+				trackingNoticeKey && handoff
+					? {
+							id: handoff.presentationId,
+							onDismiss: () => markCctpDepositNoticeHandoffDismissed(trackingNoticeKey, handoff.presentationId),
+						}
+					: {};
 			toast.warning(t`Deposit status unknown`, {
+				...handoffLifecycle,
 				icon: <StatusGlyph glyph={STATUS_GLYPH_UNKNOWN} />,
 				description: (
 					<span className="flex flex-col gap-1">

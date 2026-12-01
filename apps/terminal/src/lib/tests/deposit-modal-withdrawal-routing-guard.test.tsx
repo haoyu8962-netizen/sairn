@@ -4090,6 +4090,111 @@ describe("DepositModal withdrawal route pre-execution guard wiring", () => {
 			},
 		);
 
+		async function timeOutWhileTheChainStillWaits() {
+			const replacementHash = `0x${"c".repeat(64)}` as const;
+			let chain = createAuthorizationChainFetch({ authorizationUsed: false });
+			vi.stubGlobal(
+				"fetch",
+				vi.fn((input: RequestInfo | URL, init?: RequestInit) => chain.fetch(input, init)),
+			);
+			testState.modalOpen = true;
+			testState.depositExecutionRoute = "cctp";
+			testState.depositHash = SOURCE_HASH;
+			testState.depositStatus = "confirming";
+			await renderDialogAndNotifier();
+			await act(async () => {
+				await vi.waitFor(() => expect(chain.methods).toContain("eth_call"));
+			});
+
+			testState.depositStatus = "error";
+			testState.depositError = new Error("Timed out waiting for the Arbitrum receipt");
+			await renderDialogAndNotifier();
+			expect(toastMocks.warning).toHaveBeenCalledWith(
+				"Deposit status unknown",
+				expect.objectContaining({
+					id: expect.stringMatching(
+						new RegExp(`^cctp-deposit:Mainnet:${OWNER}:${SOURCE_HASH}:presentation:dialog-\\d+$`),
+					),
+				}),
+			);
+			expect(closeDepositModal).toHaveBeenCalled();
+			const dialogNotice = toastMocks.warning.mock.calls[0]?.[1] as { id: string; onDismiss?: () => void };
+			return {
+				dialogNotice,
+				verifyReplacement: async () => {
+					chain = createAuthorizationChainFetch({ authorizationUsed: true, consumer: replacementHash });
+					await act(async () => {
+						await queryClient.refetchQueries({ type: "active" });
+					});
+				},
+				expireUnused: async () => {
+					chain = createAuthorizationChainFetch({ authorizationUsed: false, blockTimestamp: VALID_BEFORE });
+					await act(async () => {
+						await queryClient.refetchQueries({ type: "active" });
+					});
+				},
+			};
+		}
+
+		it("turns the dialog's unknown notice into the verified result in place", async () => {
+			const { dialogNotice, verifyReplacement } = await timeOutWhileTheChainStillWaits();
+
+			testState.modalOpen = false;
+			await renderDialogAndNotifier();
+			expect(toastMocks.loading).not.toHaveBeenCalled();
+			for (const [, options] of toastMocks.warning.mock.calls) {
+				expect((options as { id?: string }).id).toBe(dialogNotice.id);
+			}
+
+			await verifyReplacement();
+			await act(async () => {
+				await vi.waitFor(() =>
+					expect(toastMocks.success).toHaveBeenCalledWith(
+						"Deposit submitted to Hyperliquid",
+						expect.objectContaining({ id: dialogNotice.id }),
+					),
+				);
+			});
+			expect(toastMocks.loading).not.toHaveBeenCalled();
+		});
+
+		it("turns the dialog's unknown notice into a failure in place when the authorization expires unused", async () => {
+			const { dialogNotice, expireUnused } = await timeOutWhileTheChainStillWaits();
+			testState.modalOpen = false;
+			await renderDialogAndNotifier();
+
+			await expireUnused();
+			await act(async () => {
+				await vi.waitFor(() =>
+					expect(toastMocks.error).toHaveBeenCalledWith(
+						"Deposit failed",
+						expect.objectContaining({ id: dialogNotice.id }),
+					),
+				);
+			});
+			expect(toastMocks.success).not.toHaveBeenCalled();
+		});
+
+		it("does not reopen a dismissed unknown notice, and still shows the verified result", async () => {
+			const { dialogNotice, verifyReplacement } = await timeOutWhileTheChainStillWaits();
+			dialogNotice.onDismiss?.();
+
+			testState.modalOpen = false;
+			await renderDialogAndNotifier();
+			expect(toastMocks.warning).toHaveBeenCalledOnce();
+			expect(toastMocks.loading).not.toHaveBeenCalled();
+
+			await verifyReplacement();
+			await act(async () => {
+				await vi.waitFor(() =>
+					expect(toastMocks.success).toHaveBeenCalledWith("Deposit submitted to Hyperliquid", expect.anything()),
+				);
+			});
+			const successOptions = toastMocks.success.mock.calls.at(-1)?.[1] as { id: string };
+			expect(successOptions.id).not.toBe(dialogNotice.id);
+			expect(toastMocks.warning).toHaveBeenCalledOnce();
+		});
+
 		it("still removes a forwarded record when a successful deposit closes the dialog", async () => {
 			const replacementHash = `0x${"c".repeat(64)}` as const;
 			const chain = createAuthorizationChainFetch({ authorizationUsed: true, consumer: replacementHash });

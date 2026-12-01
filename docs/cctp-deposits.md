@@ -746,9 +746,20 @@ confirmation limit; the page-level tracker then resolves the replacement. When
 the dialog's own tracking query has already verified the replacement as forwarded
 for that hash, the dialog shows no unknown notice: it closes without removing the
 tracking record, and the page-level tracker announces "Deposit submitted to
-Hyperliquid" for it. When the replacement is verified only after the dialog
-closed, the dialog's persistent unknown notice stays beside the tracker's later
-result, as before. Every other close still removes a record the dialog's query
+Hyperliquid" for it. When the deposit is still unverified as the dialog closes,
+its persistent unknown notice and the tracker's later result are one
+notification (2026-12-01, following the official terminal, whose deposit keeps one
+toast id from pending to confirmed): for an external-wallet deposit whose tracking
+record was saved, the dialog presents the notice under an id from
+`lib/trade/cctp-deposit-notice-handoff.ts`, keyed by network, owner and source
+hash like the tracker's, and `CctpDepositTrackingNotifier` adopts it after the
+dialog closes. The notice stays as it is while the deposit is unchanged and is
+replaced in place by "Deposit submitted to Hyperliquid", "Deposit failed" or the
+tracker's own unknown result; a notice the user dismissed is not shown again for
+an unchanged state, and the result then gets a new notification. The no-hash
+notice, the notice of a deposit whose recovery could not be saved and the
+embedded-wallet path keep the dialog's own notice, because the tracker cannot
+follow them or another host presents them. Every other close still removes a record the dialog's query
 shows as forwarded, or one whose source failed definitively (fixed 2026-12-01;
 before, the dialog reported unknown and removed the verified record, so nothing
 followed).

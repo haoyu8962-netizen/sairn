@@ -2432,6 +2432,7 @@ msgid "Deposit native USDC on Arbitrum from your connected wallet."
 msgstr "Nạp USDC gốc trên Arbitrum từ ví đã kết nối của bạn."
 
 #: src/components/trade/tradebox/cctp-deposit-tracking-notifier.tsx
+#: src/components/trade/tradebox/cctp-deposit-tracking-notifier.tsx
 #: src/components/trade/tradebox/deposit-modal.tsx
 #: src/components/trade/tradebox/deposit-modal.tsx
 #: src/components/trade/tradebox/embedded-deposit-auto-bridge.tsx
@@ -8140,6 +8141,7 @@ msgstr "Giao dịch Arbitrum không khớp với giao dịch nạp đã xem xét
 msgid "The Arbitrum transaction was submitted, but Circle status is temporarily unavailable. Tracking will resume when you return."
 msgstr "Giao dịch Arbitrum đã được gửi, nhưng trạng thái Circle tạm thời không khả dụng. Quá trình theo dõi sẽ tiếp tục khi bạn quay lại."
 
+#: src/components/trade/tradebox/cctp-deposit-tracking-notifier.tsx
 #: src/components/trade/tradebox/cctp-deposit-tracking-notifier.tsx
 #: src/components/trade/tradebox/deposit-modal.tsx
 #: src/components/trade/tradebox/deposit-modal.tsx

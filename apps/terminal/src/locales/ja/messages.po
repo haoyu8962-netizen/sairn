@@ -2460,6 +2460,7 @@ msgid "Deposit native USDC on Arbitrum from your connected wallet."
 msgstr "接続中のウォレットから Arbitrum 上のネイティブ USDC を入金します。"
 
 #: src/components/trade/tradebox/cctp-deposit-tracking-notifier.tsx
+#: src/components/trade/tradebox/cctp-deposit-tracking-notifier.tsx
 #: src/components/trade/tradebox/deposit-modal.tsx
 #: src/components/trade/tradebox/deposit-modal.tsx
 #: src/components/trade/tradebox/embedded-deposit-auto-bridge.tsx
@@ -8303,6 +8304,7 @@ msgstr "Arbitrum トランザクションが確認した入金と一致しませ
 msgid "The Arbitrum transaction was submitted, but Circle status is temporarily unavailable. Tracking will resume when you return."
 msgstr "Arbitrum トランザクションは送信されましたが、Circle の状況を一時的に取得できません。ページに戻ると追跡を再開します。"
 
+#: src/components/trade/tradebox/cctp-deposit-tracking-notifier.tsx
 #: src/components/trade/tradebox/cctp-deposit-tracking-notifier.tsx
 #: src/components/trade/tradebox/deposit-modal.tsx
 #: src/components/trade/tradebox/deposit-modal.tsx

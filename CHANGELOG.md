@@ -198,6 +198,10 @@ changes, not evidence that a build has been deployed or accepted on real devices
   and reports that nothing was sent. The official terminal still lets a token go to its own system
   address from its Send dialog; this terminal has no HyperEVM transfer dialog yet, so it refuses that
   case too. Withdrawals, which go to another chain, are unchanged.
+- An external-wallet CCTP deposit that ends the deposit dialog in "Deposit status unknown" keeps one
+  notification: when the deposit is later verified, failed or settled as unknown, that result replaces
+  the unknown notice in place instead of appearing next to it. A notice that was dismissed is not shown
+  again until the result changes.
 - Spot Swap no longer signs a price past the 1% slippage tolerance. The protection price used to be
   rounded to the market's tick only when the order was built, so a buy could round up (for example
   0.0005151 to 0.00052) and spend more than the quote checked against the balance; it is now rounded
