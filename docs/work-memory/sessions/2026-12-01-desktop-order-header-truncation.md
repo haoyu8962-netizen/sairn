@@ -10,7 +10,7 @@
   "summary": "桌面下单头部的三张控制卡片和市价 / 限价 / 高级三个页签由三等分改为 repeat(3, minmax(min-content, 1fr))：放得下时仍等宽，放不下的一栏按内容取宽；卡片标签与值改用 self-stretch。高级页签上的止盈两种改用手机已有的 Compact order type 短名，fr、vi、ar 补上带 TP 的短名；下划线改由当前页签自己画，不再滑动。order-type-locales.pw.ts 的两份待处理清单删除，1440 / 1100、14 种语言直接断言零发现，头部高度不变。读数为 macOS Chrome 脚本读取，新短名未做母语审校。",
   "thread": null,
   "baseCommit": "05cbdb87",
-  "commits": [],
+  "commits": ["bbff1be5"],
   "sources": [
     { "path": "apps/terminal/src/components/trade/tradebox/trade-header.tsx" },
     { "path": "apps/terminal/src/components/trade/tradebox/trade-header-view.tsx" },
