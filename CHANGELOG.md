@@ -179,7 +179,9 @@ changes, not evidence that a build has been deployed or accepted on real devices
 - Offline start after a release on a nearly full device: when storing the new page shell ran out of space,
   the service worker emptied its asset cache and then recorded the new startup scripts as cached without
   fetching them, so a later offline start could load the new shell without its entry script. It now fetches
-  and checks them first, and keeps trying on later visits until they are stored.
+  and checks them first, and keeps trying on later visits until they are stored, also after a restart of the
+  service worker. When even the retried shell does not fit, the previous shell's assets are fetched back so
+  the shell left in the cache can still start offline.
 - Market Close and Reverse on a position whose market has a running TWAP now say that a TWAP is
   active, as Close All already did, instead of "Another order for this market is still being
   confirmed.", which suggested that waiting would help. Nothing is sent in either case.

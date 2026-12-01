@@ -13,7 +13,7 @@
 //      WebKit exposes no way to stop a worker from Playwright, so this step is skipped there;
 //   7. release F serves one asset with `Cache-Control: no-cache`; it is never stored;
 //   7a. the startup error page's reload clears the `assets-*` caches; the manifest goes with them, and
-//      the next navigation records the current shell again while the page's own loads refill the cache;
+//      the next navigation restores F's cacheable entry and leaves its manifest incomplete;
 //   8. a font outside /assets/ is stored in the font cache (the clone fix).
 // The releases are synthetic two-file builds, not the terminal: this proves the worker's cache
 // behaviour in Chromium and WebKit, not the startup time of the real application or of iOS.
@@ -259,12 +259,12 @@ for (const engine of engines) {
 		await page.waitForFunction(() => document.title === "F ready", undefined, { timeout: 10_000 });
 		const refilled = await waitFor(
 			page,
-			(state) => state.manifest?.includes("/assets/entry-F.js") && state.assets.includes("/assets/entry-F.js"),
+			(state) => state.manifest?.length === 0 && state.assets.includes("/assets/entry-F.js"),
 			"refilled after clearing",
 		);
 		check(
-			"the next navigation records the current shell again and the page's own loads refill the cache",
-			refilled.assets.includes("/assets/entry-F.js") && refilled.manifest.includes("/assets/entry-F.js"),
+			"the cleared cache recovers the entry while the no-cache vendor keeps F's manifest incomplete",
+			!refilled.assets.includes("/assets/vendor-F.js") && refilled.manifest.length === 0,
 			{ refilled, serverRequests: assetRequests.slice(before) },
 		);
 	} catch (error) {
