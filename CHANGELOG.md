@@ -90,6 +90,9 @@ changes, not evidence that a build has been deployed or accepted on real devices
 
 ### Changed
 
+- The Earn borrow dialog labels its maximum "Estimated max" and explains under the amount that it is
+  estimated from collateral and pool liquidity: Hyperliquid also applies account and global borrow
+  caps that the terminal cannot read, so a borrow within that amount can still be rejected.
 - The terminal's interface text uses one web font, IBM Plex Sans. The order book, most of the order
   form and the other surfaces that used Inter now match the header, the account tables and the website;
   the chart keeps its system font. Chinese keeps its regional system fonts; Japanese, Korean, Hindi and

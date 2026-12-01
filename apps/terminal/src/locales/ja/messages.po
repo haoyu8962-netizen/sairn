@@ -3014,10 +3014,18 @@ msgstr "推定 APR {0}"
 msgid "Estimated fee"
 msgstr "推定手数料"
 
+#: src/components/earn/earn-action-modal.tsx
+msgid "Estimated from your collateral and the pool's available liquidity. Hyperliquid also applies account and global borrow caps, which this terminal cannot read, so a borrow within this amount can still be rejected."
+msgstr "担保と資金プールの利用可能な流動性から推定した値です。Hyperliquid はアカウントと全体の借入上限も適用しますが、この端末はそれを読み取れないため、この金額以内の借入でも拒否されることがあります。"
+
 #: src/components/trade/positions/position-reverse-confirmation-modal.tsx
 #: src/domain/trade/order-confirmation.ts
 msgid "Estimated Liquidation Price"
 msgstr "推定清算価格"
+
+#: src/components/earn/earn-action-modal.tsx
+msgid "Estimated max"
+msgstr "推定最大"
 
 #: src/components/trade/positions/position-close-all-modal.tsx
 #: src/components/trade/positions/position-limit-close-modal.tsx

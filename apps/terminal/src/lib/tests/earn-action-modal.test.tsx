@@ -389,6 +389,23 @@ describe("earn action modal", () => {
 		expect(onOpenChange).toHaveBeenCalledWith(false);
 	});
 
+	it("labels the borrow maximum as an estimate and names the caps it cannot include", () => {
+		render("borrow", 0, createData());
+
+		expect(container.querySelector('[data-testid="max"]')?.textContent).toContain("Estimated max: 5,029.40 USDC");
+		expect(container.textContent).toContain(
+			"Estimated from your collateral and the pool's available liquidity. Hyperliquid also applies account and global borrow caps, which this terminal cannot read, so a borrow within this amount can still be rejected.",
+		);
+	});
+
+	it("keeps the plain Max label and no cap note for the other Earn actions", () => {
+		render("supply", 0, createData());
+
+		expect(container.textContent).toContain("Max:");
+		expect(container.textContent).not.toContain("Estimated max");
+		expect(container.textContent).not.toContain("borrow caps");
+	});
+
 	it("rewrites a shown success notice when the number format and the language change", async () => {
 		render("borrow", 0, createData());
 		act(() => container.querySelector<HTMLButtonElement>('[data-testid="max"]')?.click());

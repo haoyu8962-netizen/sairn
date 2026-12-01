@@ -2969,10 +2969,18 @@ msgstr "Tahmini APR {0}"
 msgid "Estimated fee"
 msgstr "Tahmini ücret"
 
+#: src/components/earn/earn-action-modal.tsx
+msgid "Estimated from your collateral and the pool's available liquidity. Hyperliquid also applies account and global borrow caps, which this terminal cannot read, so a borrow within this amount can still be rejected."
+msgstr "Teminatınıza ve havuzun kullanılabilir likiditesine göre tahmin edilir. Hyperliquid ayrıca bu terminalin okuyamadığı hesap ve genel borç limitleri uygular; bu nedenle bu tutarın içindeki bir borç da reddedilebilir."
+
 #: src/components/trade/positions/position-reverse-confirmation-modal.tsx
 #: src/domain/trade/order-confirmation.ts
 msgid "Estimated Liquidation Price"
 msgstr "Tahmini likidasyon fiyatı"
+
+#: src/components/earn/earn-action-modal.tsx
+msgid "Estimated max"
+msgstr "Tahmini maks."
 
 #: src/components/trade/positions/position-close-all-modal.tsx
 #: src/components/trade/positions/position-limit-close-modal.tsx

@@ -2969,10 +2969,18 @@ msgstr "APR estimado {0}"
 msgid "Estimated fee"
 msgstr "Taxa estimada"
 
+#: src/components/earn/earn-action-modal.tsx
+msgid "Estimated from your collateral and the pool's available liquidity. Hyperliquid also applies account and global borrow caps, which this terminal cannot read, so a borrow within this amount can still be rejected."
+msgstr "Estimado com base na sua garantia e na liquidez disponível do pool. A Hyperliquid também aplica limites de empréstimo por conta e globais que este terminal não consegue ler, então um empréstimo dentro deste valor ainda pode ser rejeitado."
+
 #: src/components/trade/positions/position-reverse-confirmation-modal.tsx
 #: src/domain/trade/order-confirmation.ts
 msgid "Estimated Liquidation Price"
 msgstr "Preço de liquidação estimado"
+
+#: src/components/earn/earn-action-modal.tsx
+msgid "Estimated max"
+msgstr "Máx. estimado"
 
 #: src/components/trade/positions/position-close-all-modal.tsx
 #: src/components/trade/positions/position-limit-close-modal.tsx

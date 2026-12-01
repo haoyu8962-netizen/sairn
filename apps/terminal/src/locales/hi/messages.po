@@ -3327,10 +3327,18 @@ msgstr "अनुमानित APR {0}"
 msgid "Estimated fee"
 msgstr "अनुमानित शुल्क"
 
+#: src/components/earn/earn-action-modal.tsx
+msgid "Estimated from your collateral and the pool's available liquidity. Hyperliquid also applies account and global borrow caps, which this terminal cannot read, so a borrow within this amount can still be rejected."
+msgstr "आपके कोलैटरल और पूल की उपलब्ध लिक्विडिटी से अनुमानित। Hyperliquid खाते और कुल उधार सीमाएँ भी लागू करता है, जिन्हें यह टर्मिनल नहीं पढ़ सकता, इसलिए इस राशि के भीतर का उधार भी अस्वीकार हो सकता है।"
+
 #: src/components/trade/positions/position-reverse-confirmation-modal.tsx
 #: src/domain/trade/order-confirmation.ts
 msgid "Estimated Liquidation Price"
 msgstr "अनुमानित लिक्विडेशन मूल्य"
+
+#: src/components/earn/earn-action-modal.tsx
+msgid "Estimated max"
+msgstr "अनुमानित अधिकतम"
 
 #: src/components/trade/positions/position-close-all-modal.tsx
 #: src/components/trade/positions/position-limit-close-modal.tsx

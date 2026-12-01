@@ -2969,10 +2969,18 @@ msgstr "예상 APR {0}"
 msgid "Estimated fee"
 msgstr "예상 수수료"
 
+#: src/components/earn/earn-action-modal.tsx
+msgid "Estimated from your collateral and the pool's available liquidity. Hyperliquid also applies account and global borrow caps, which this terminal cannot read, so a borrow within this amount can still be rejected."
+msgstr "담보와 풀의 가용 유동성으로 추정한 값입니다. Hyperliquid는 계정 및 전체 대출 한도도 적용하지만 이 터미널은 이를 읽을 수 없으므로, 이 금액 이내의 대출도 거부될 수 있습니다."
+
 #: src/components/trade/positions/position-reverse-confirmation-modal.tsx
 #: src/domain/trade/order-confirmation.ts
 msgid "Estimated Liquidation Price"
 msgstr "예상 청산가"
+
+#: src/components/earn/earn-action-modal.tsx
+msgid "Estimated max"
+msgstr "추정 최대"
 
 #: src/components/trade/positions/position-close-all-modal.tsx
 #: src/components/trade/positions/position-limit-close-modal.tsx

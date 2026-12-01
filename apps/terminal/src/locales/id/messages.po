@@ -2969,10 +2969,18 @@ msgstr "Estimasi APR {0}"
 msgid "Estimated fee"
 msgstr "Estimasi biaya"
 
+#: src/components/earn/earn-action-modal.tsx
+msgid "Estimated from your collateral and the pool's available liquidity. Hyperliquid also applies account and global borrow caps, which this terminal cannot read, so a borrow within this amount can still be rejected."
+msgstr "Diperkirakan dari kolateral Anda dan likuiditas pool yang tersedia. Hyperliquid juga menerapkan batas pinjaman per akun dan global yang tidak dapat dibaca terminal ini, sehingga pinjaman dalam jumlah ini tetap bisa ditolak."
+
 #: src/components/trade/positions/position-reverse-confirmation-modal.tsx
 #: src/domain/trade/order-confirmation.ts
 msgid "Estimated Liquidation Price"
 msgstr "Estimasi harga likuidasi"
+
+#: src/components/earn/earn-action-modal.tsx
+msgid "Estimated max"
+msgstr "Perkiraan maks"
 
 #: src/components/trade/positions/position-close-all-modal.tsx
 #: src/components/trade/positions/position-limit-close-modal.tsx

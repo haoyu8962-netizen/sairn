@@ -2969,10 +2969,18 @@ msgstr "Ориент. APR {0}"
 msgid "Estimated fee"
 msgstr "Ориент. комиссия"
 
+#: src/components/earn/earn-action-modal.tsx
+msgid "Estimated from your collateral and the pool's available liquidity. Hyperliquid also applies account and global borrow caps, which this terminal cannot read, so a borrow within this amount can still be rejected."
+msgstr "Оценка по вашему обеспечению и доступной ликвидности пула. Hyperliquid также применяет лимиты займа для аккаунта и общие лимиты, которые этот терминал не может прочитать, поэтому заём в пределах этой суммы всё равно может быть отклонён."
+
 #: src/components/trade/positions/position-reverse-confirmation-modal.tsx
 #: src/domain/trade/order-confirmation.ts
 msgid "Estimated Liquidation Price"
 msgstr "Ориент. цена ликвидации"
+
+#: src/components/earn/earn-action-modal.tsx
+msgid "Estimated max"
+msgstr "Оценочный макс."
 
 #: src/components/trade/positions/position-close-all-modal.tsx
 #: src/components/trade/positions/position-limit-close-modal.tsx

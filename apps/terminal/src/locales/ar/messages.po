@@ -3327,10 +3327,18 @@ msgstr "معدل العائد السنوي التقديري {0}"
 msgid "Estimated fee"
 msgstr "الرسوم المقدرة"
 
+#: src/components/earn/earn-action-modal.tsx
+msgid "Estimated from your collateral and the pool's available liquidity. Hyperliquid also applies account and global borrow caps, which this terminal cannot read, so a borrow within this amount can still be rejected."
+msgstr "تقدير مبني على ضمانك والسيولة المتاحة في المجمع. تطبّق Hyperliquid أيضًا حدود اقتراض للحساب وحدودًا عامة لا تستطيع هذه المنصة قراءتها، لذا قد يُرفض اقتراض ضمن هذا المبلغ."
+
 #: src/components/trade/positions/position-reverse-confirmation-modal.tsx
 #: src/domain/trade/order-confirmation.ts
 msgid "Estimated Liquidation Price"
 msgstr "سعر التصفية المقدر"
+
+#: src/components/earn/earn-action-modal.tsx
+msgid "Estimated max"
+msgstr "الأقصى التقديري"
 
 #: src/components/trade/positions/position-close-all-modal.tsx
 #: src/components/trade/positions/position-limit-close-modal.tsx

@@ -85,7 +85,7 @@ Hyperliquid 文档《How to use the HyperEVM》写明，向 `0x2222…` 发送 H
   - 写明 USDH 是官方包里唯一写死的借贷限制，本页已对齐。
 - `earn-action-modal.test.tsx` 新增一条用例：借入 Max 被拒，拒绝原文是一条超过 200 字符、标明「test-only, not an exchange sample」的未知 `Borrow/Lend error: …`；断言通知原样完整显示这段文本，并核对实际发送的精确数量。这条用例在改动前后都通过，只用来固定已有行为。
 
-与总记录中运营方口径的差异：总记录写的是「B-03：SDK 拿不到权威上限时禁止硬编码，界面标注为估算值」。本次编排给定的决定是只改文档并加一条测试，没有在界面上把 Max 标为估算值。这一项留作待运营方确认（见后续）。
+与总记录中运营方口径的差异：总记录写的是「B-03：SDK 拿不到权威上限时禁止硬编码，界面标注为估算值」。实现子代理按编排给定的决定只改了文档并加一条测试；编排随后按运营方口径补上界面标注：借入弹窗的 Max 标为 `Estimated max`，金额下方一行灰字说明估算依据和读不到的上限（13 种语言已翻译），存入、提取、偿还不变。先红后绿：标注测试在改动前失败，改动后通过。
 
 ## 验证与限制
 
@@ -134,7 +134,7 @@ Hyperliquid 文档《How to use the HyperEVM》写明，向 `0x2222…` 发送 H
   - [2026-10-30 全功能审查](2026-10-30-full-feature-audit.md) D1 中「系统地址是否会被接受未证实」，已在该记录末尾追加 2026-12-01 更正，指向本记录。
   - `docs/earn.md` 第 56 行关于官方 Max 的说法，由同文件新增的 2026-12-01 更正取代，原句保留。
   - 总记录 [2026-12-01-protocol-audit-b-funds-followup](2026-12-01-protocol-audit-b-funds-followup.md) 中 B-05、B-03「待拍板」的状态，由本记录落实。
-- 待运营方确认：B-03 是否按总记录口径，在界面上把借入 Max 标为估算值。本次没有做。
+- B-03 的界面标注已按运营方口径补上（见上文），不再待确认。
 - B-03 拿到真实上限拒绝原文后，在 `lib/errors/exchange-error-text.ts` 加精确匹配，并在 `action-error.test.ts` 和 `earn-action-modal.test.tsx` 补用例。组合保证金的 `Borrow Cap Used` / `PM Cap Used` 留到组合保证金开放之前处理。
 - 如果以后要做 HyperCore→HyperEVM 划转，应另做独立弹层：披露 HYPE gas、按 EVM 精度截断、提示核实合约、排除部分代币，并强制走 `sendAsset` spot→spot。在那之前，Send 继续拦截所有系统地址。
 - B-04 不在本分支。

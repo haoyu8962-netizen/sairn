@@ -2969,10 +2969,18 @@ msgstr "APR ước tính {0}"
 msgid "Estimated fee"
 msgstr "Phí ước tính"
 
+#: src/components/earn/earn-action-modal.tsx
+msgid "Estimated from your collateral and the pool's available liquidity. Hyperliquid also applies account and global borrow caps, which this terminal cannot read, so a borrow within this amount can still be rejected."
+msgstr "Ước tính từ tài sản thế chấp và thanh khoản khả dụng của pool. Hyperliquid còn áp dụng hạn mức vay theo tài khoản và toàn cục mà terminal này không đọc được, nên khoản vay trong mức này vẫn có thể bị từ chối."
+
 #: src/components/trade/positions/position-reverse-confirmation-modal.tsx
 #: src/domain/trade/order-confirmation.ts
 msgid "Estimated Liquidation Price"
 msgstr "Giá thanh lý ước tính"
+
+#: src/components/earn/earn-action-modal.tsx
+msgid "Estimated max"
+msgstr "Tối đa ước tính"
 
 #: src/components/trade/positions/position-close-all-modal.tsx
 #: src/components/trade/positions/position-limit-close-modal.tsx

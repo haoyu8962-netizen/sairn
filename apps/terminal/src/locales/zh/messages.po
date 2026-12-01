@@ -3327,10 +3327,18 @@ msgstr "预计 APR {0}"
 msgid "Estimated fee"
 msgstr "预估费用"
 
+#: src/components/earn/earn-action-modal.tsx
+msgid "Estimated from your collateral and the pool's available liquidity. Hyperliquid also applies account and global borrow caps, which this terminal cannot read, so a borrow within this amount can still be rejected."
+msgstr "根据抵押品和资金池可用流动性估算。Hyperliquid 还会执行账户和全局借款上限，本终端无法读取，因此在此金额以内的借款仍可能被拒绝。"
+
 #: src/components/trade/positions/position-reverse-confirmation-modal.tsx
 #: src/domain/trade/order-confirmation.ts
 msgid "Estimated Liquidation Price"
 msgstr "预估强平价格"
+
+#: src/components/earn/earn-action-modal.tsx
+msgid "Estimated max"
+msgstr "预估最大"
 
 #: src/components/trade/positions/position-close-all-modal.tsx
 #: src/components/trade/positions/position-limit-close-modal.tsx
