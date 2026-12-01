@@ -7,6 +7,7 @@ import {
 import { useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
 import { zeroAddress } from "viem";
+import { fetchFundsActionLedger, getFundsActionLedgerPacer } from "@/components/funds-action/funds-action-ledger";
 import {
 	acquireFundsActionMarker,
 	createFundsActionReference,
@@ -605,9 +606,12 @@ export function useVaultActionController({
 				clearinghouseQuery.refetch({ cancelRefetch: true }),
 				spotClearinghouseQuery.refetch({ cancelRefetch: true }),
 				accountAbstractionQuery.refetch({ cancelRefetch: true }),
-				hyperliquid.info.userNonFundingLedgerUpdates({
-					user: ownerAddress,
+				fetchFundsActionLedger({
+					info: hyperliquid.info,
+					pacer: getFundsActionLedgerPacer(startRoute.env),
+					signal: preflightAbort.signal,
 					startTime: getFundsActionHistoryStartTime(startedAt),
+					user: ownerAddress,
 				}),
 			]);
 			assertVaultActionCurrent(
@@ -918,7 +922,7 @@ export function useVaultActionController({
 async function reconcileMarker(
 	marker: FundsActionReference,
 	info: {
-		userNonFundingLedgerUpdates: (params: { user: `0x${string}`; startTime?: number }) => Promise<unknown>;
+		userNonFundingLedgerUpdates: (params: { user: `0x${string}`; startTime: number }) => Promise<unknown>;
 		vaultDetails: (params: { vaultAddress: `0x${string}`; user?: `0x${string}` }) => Promise<unknown>;
 		userVaultEquities: (params: { user: `0x${string}` }) => Promise<unknown>;
 		clearinghouseState: (params: { user: `0x${string}` }) => Promise<unknown>;
@@ -928,9 +932,12 @@ async function reconcileMarker(
 	for (let attempt = 0; attempt < RECONCILIATION_ATTEMPTS; attempt += 1) {
 		try {
 			const [history, detail, equities, clearinghouse] = await Promise.all([
-				info.userNonFundingLedgerUpdates({
-					user: marker.owner,
+				fetchFundsActionLedger({
+					info,
+					pacer: getFundsActionLedgerPacer(marker.env),
+					signal: new AbortController().signal,
 					startTime: getFundsActionHistoryStartTime(marker.startedAt),
+					user: marker.owner,
 				}),
 				info.vaultDetails({ vaultAddress: marker.target as `0x${string}`, user: marker.owner }),
 				info.userVaultEquities({ user: marker.owner }),

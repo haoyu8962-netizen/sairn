@@ -9,6 +9,7 @@ import { useIsMobile } from "@/hooks/use-mobile";
 import { STATUS_GLYPH_UNKNOWN } from "@/lib/brand/status-glyph.gen";
 import { formatDateTime, useNumberFormat } from "@/lib/format";
 import { useActiveAgentOwner, useHyperliquid, useInfo } from "@/lib/hyperliquid";
+import { useFundsActionLedger } from "./funds-action-ledger";
 import {
 	clearCorruptFundsActionMarkerStorageSafely,
 	type FundsActionReference,
@@ -47,10 +48,9 @@ export function FundsActionRecoveryHost() {
 		detailsIdentity === markerIdentity &&
 		marker?.historyBaseline !== undefined &&
 		marker.stateBaseline !== undefined;
-	const vaultHistory = useInfo(
-		"userNonFundingLedgerUpdates",
+	const vaultHistory = useFundsActionLedger(
 		{ user: queryOwner, startTime: getFundsActionHistoryStartTime(marker?.startedAt ?? 0) },
-		{ enabled: historyNeeded && marker?.method === "vaultTransfer", retry: false, refetchInterval: 5_000 },
+		{ enabled: historyNeeded && marker?.method === "vaultTransfer", refetchInterval: 5_000 },
 	);
 	const stakingHistory = useInfo(
 		"delegatorHistory",

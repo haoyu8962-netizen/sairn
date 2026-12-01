@@ -24,6 +24,7 @@ import { createVaultIdentityKey, useVaultActionController } from "@/components/v
 import { describeActionFailure } from "@/lib/errors/action-error";
 import { getNumberFormatters } from "@/lib/format";
 import { createI18nRoot } from "@/lib/tests/harness/react";
+import { clearHistoryWalkPacersForTests } from "@/lib/trade/history-walk-pacer";
 
 const OWNER = "0x1111111111111111111111111111111111111111" as const;
 const VAULT = "0x2222222222222222222222222222222222222222" as const;
@@ -182,6 +183,7 @@ describe("useVaultActionController", () => {
 	let root: Root;
 
 	beforeEach(() => {
+		clearHistoryWalkPacersForTests();
 		mocks.locksRequest
 			.mockReset()
 			.mockImplementation(async (_name: string, _options: LockOptions, callback: (lock: object) => unknown) =>
