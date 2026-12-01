@@ -10,6 +10,7 @@ import {
 	CCTP_EXTENSION_ABI,
 	CCTP_EXTENSION_V2_ABI,
 	encodeCctpForwardHookData,
+	USDC_EIP3009_AUTHORIZATION_ABI,
 } from "@/lib/trade/cctp-deposit";
 import {
 	ArbitrumCctpSourceReceiptError,
@@ -627,8 +628,13 @@ describe("CCTP deposit tracking persistence", () => {
 				if (request.method === "eth_call") {
 					const call = request.params[0] as { to: string; data: string };
 					expect(call.to.toLowerCase()).toBe("0xaf88d065e77c8cc2239327c5edb3a432268e5831");
-					expect(call.data.toLowerCase()).toContain(OWNER.slice(2).toLowerCase());
-					expect(call.data.toLowerCase()).toContain(AUTH_NONCE.slice(2));
+					expect(call.data).toBe(
+						encodeFunctionData({
+							abi: USDC_EIP3009_AUTHORIZATION_ABI,
+							functionName: "authorizationState",
+							args: [OWNER, AUTH_NONCE],
+						}),
+					);
 					expect(request.params[1]).toBe("0x100");
 					return new Response(
 						JSON.stringify({
@@ -719,6 +725,10 @@ describe("CCTP deposit tracking persistence", () => {
 					result: `0x${"0".repeat(63)}1`,
 					error: { code: -32000, message: "execution reverted" },
 				}),
+			},
+			{
+				name: "an authorizationState answer with a null error member",
+				answer: (id: number) => ({ jsonrpc: "2.0", id, result: `0x${"0".repeat(63)}1`, error: null }),
 			},
 			{
 				name: "an authorizationState word other than 0 or 1",

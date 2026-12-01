@@ -516,6 +516,67 @@ describe.each([
 		expect(testState.resetDeposit).toHaveBeenCalledTimes(1);
 	});
 
+	async function latchFailedNoHashAttempt(validBeforeOffsetSeconds: number) {
+		await act(async () => {
+			root.render(createElement(EmbeddedDepositAutoBridge));
+		});
+		testState.authorizationIntent = {
+			authNonce: "0x01",
+			validBefore: Math.floor(Date.now() / 1000) + validBeforeOffsetSeconds,
+		};
+		testState.depositStatus = "error";
+		testState.depositError = new Error("provider unavailable");
+		testState.submissionOutcomeUnknown = true;
+		await act(async () => {
+			root.render(createElement(EmbeddedDepositAutoBridge));
+		});
+	}
+
+	it("stays latched when another tab saved a newer authorization while Arbitrum answered about the old one", async () => {
+		await latchFailedNoHashAttempt(-1);
+		let answerChain = () => {};
+		testState.chainAnswer = new Promise<void>((resolve) => {
+			answerChain = resolve;
+		});
+		testState.chainShowsAuthorizationSpent = true;
+		await act(() => vi.advanceTimersByTimeAsync(31_000));
+		expect(testState.chainInspections).toBe(1);
+
+		testState.authorizationIntent = { authNonce: "0x02", validBefore: Math.floor(Date.now() / 1000) + 600 };
+		await act(async () => {
+			answerChain();
+		});
+
+		expect(testState.resetDeposit).not.toHaveBeenCalled();
+		expect(testState.deposit).toHaveBeenCalledTimes(1);
+	});
+
+	it("checks again after storage could not be read once at the recheck", async () => {
+		await latchFailedNoHashAttempt(600);
+		testState.authorizationIntentError = new Error("storage unavailable");
+		await act(() => vi.advanceTimersByTimeAsync(601_000));
+		expect(testState.chainInspections).toBe(0);
+
+		testState.authorizationIntentError = null;
+		testState.chainShowsAuthorizationSpent = true;
+		await act(() => vi.advanceTimersByTimeAsync(31_000));
+		expect(testState.chainInspections).toBe(1);
+		expect(testState.resetDeposit).toHaveBeenCalledTimes(1);
+	});
+
+	it("cancels an Arbitrum check that is still running when the host unmounts", async () => {
+		await latchFailedNoHashAttempt(-1);
+		testState.chainAnswer = new Promise<void>(() => {});
+		await act(() => vi.advanceTimersByTimeAsync(31_000));
+		expect(testState.chainInspectionSignals[0]?.aborted).toBe(false);
+
+		await act(async () => {
+			root.render(null);
+		});
+
+		expect(testState.chainInspectionSignals[0]?.aborted).toBe(true);
+	});
+
 	it("checks again one second after the authorization of its own failed no-hash attempt expires", async () => {
 		await act(async () => {
 			root.render(createElement(EmbeddedDepositAutoBridge));

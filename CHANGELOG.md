@@ -395,8 +395,9 @@ changes, not evidence that a build has been deployed or accepted on real devices
   and recovers it on the next run after an interruption.
 - An external-wallet deposit whose wallet returned no transaction hash (for example after a
   disconnect) now blocks another deposit signature for the same account and network, across
-  reloads and tabs, until the wallet's earlier authorization is shown to be used or has expired (at
-  most one hour). A rejection in the wallet still allows an immediate retry.
+  reloads and tabs, until the wallet's earlier authorization is shown to be used or has expired
+  (about one hour; since 2026-12-01 the expiry is read from Arbitrum, so the block lasts while
+  Arbitrum cannot be reached). A rejection in the wallet still allows an immediate retry.
 - A deposit that the wallet sped up is now followed through the transaction that actually used the
   authorization, and one that was cancelled or dropped is settled once its authorization expires,
   instead of waiting on the original hash for up to 30 days.

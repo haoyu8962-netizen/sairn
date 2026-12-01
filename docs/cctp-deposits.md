@@ -472,8 +472,9 @@ application also persists a minimal unresolved intent containing the environment
 exact owner, amount, authorization nonce, and expiry. If the Bundler or Paymaster call ends
 without returning a source hash, reloads remain fail-closed and cannot sign a
 second authorization until Arbitrum shows that intent can no longer execute
-([details](#external-wallet-authorization-intent-and-replaced-transactions)). The intent is removed only
-after the exact source-chain success described below; no authorization
+([details](#external-wallet-authorization-intent-and-replaced-transactions)). Besides that
+chain evidence, the intent is removed after the exact source-chain success
+described below, or when the wallet refused before broadcasting; no authorization
 signature or transaction calldata is persisted. Returning a Bundler hash does
 not clear this tombstone: it remains until the exact
 `SponsoredDepositForBurn` success receipt proves that EIP-3009 authorization
@@ -588,9 +589,11 @@ never execute again; which transaction used it is not looked up, as before.
 A failed, timed-out or malformed answer keeps the block (an answer carrying a
 JSON-RPC `error`, or an `authorizationState` result other than one 32-byte word
 equal to 0 or 1, counts as malformed), so an RPC that stays unavailable keeps it
-until Arbitrum answers. Only the deposit gate removes the intent, inside the
-owner's funds-action lock where new intents are written, so it cannot delete an
-intent that another tab saved after the inspection read the old one; the
+until Arbitrum answers. Of the removals on this chain evidence, only the deposit
+gate's runs, inside the owner's funds-action lock where new intents are written,
+so it cannot delete an intent that another tab saved after the inspection read
+the old one (the removals after a matching receipt, in the dialog or in recovery,
+still run outside the lock and compare the nonce immediately before removing); the
 automatic host only inspects it (`inspectCctpSponsoredAuthorizationIntent`) and,
 once Arbitrum shows it finished, starts an attempt whose gate removes it.
 

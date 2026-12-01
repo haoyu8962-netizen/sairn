@@ -270,7 +270,10 @@ export function EmbeddedDepositAutoBridge() {
 				}
 				authorizationRecheckScopeRef.current = null;
 				const authorization = readSponsoredAuthorizationState(cctpTrackingEnv, owner);
-				if (authorization.kind === "unreadable") return;
+				if (authorization.kind === "unreadable") {
+					scheduleAuthorizationRecheck(Math.floor(Date.now() / 1000) + CCTP_AUTHORIZATION_CHAIN_RECHECK_SECONDS, owner);
+					return;
+				}
 				if (authorization.kind === "none") {
 					releaseAuthorizationRecheck();
 					return;
@@ -294,12 +297,32 @@ export function EmbeddedDepositAutoBridge() {
 							scheduleAuthorizationRecheck(toUnresolvedAuthorizationState(result.intent).recheckAtSeconds, owner);
 							return;
 						}
+						let current: CctpSponsoredAuthorizationIntent | null;
+						try {
+							current = readCctpSponsoredAuthorizationIntent(cctpTrackingEnv, owner.toLowerCase());
+						} catch {
+							scheduleAuthorizationRecheck(
+								Math.floor(Date.now() / 1000) + CCTP_AUTHORIZATION_CHAIN_RECHECK_SECONDS,
+								owner,
+							);
+							return;
+						}
+						const finishedNonce = result.status === "can-no-longer-execute" ? result.intent.authNonce : null;
+						if (current && current.authNonce !== finishedNonce) {
+							scheduleAuthorizationRecheck(toUnresolvedAuthorizationState(current).recheckAtSeconds, owner);
+							return;
+						}
 						releaseAuthorizationRecheck();
 					},
 					() => {
 						if (authorizationRecheckAbortRef.current !== inspection) return;
 						authorizationRecheckAbortRef.current = null;
 						authorizationRecheckScopeRef.current = null;
+						if (authorizationScopeRef.current !== scope) return;
+						scheduleAuthorizationRecheck(
+							Math.floor(Date.now() / 1000) + CCTP_AUTHORIZATION_CHAIN_RECHECK_SECONDS,
+							owner,
+						);
 					},
 				);
 			}, dueMs - Date.now());
