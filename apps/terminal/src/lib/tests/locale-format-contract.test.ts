@@ -72,6 +72,56 @@ const field: ComponentProps<"input"> = {
 		expect(findDecimalInputViolations(source, "form.tsx")).toEqual([]);
 	});
 
+	it.each([
+		[
+			"ternary introduces decimal",
+			'<input {...(flag ? {inputMode: "decimal", onChange: e => setX(e.target.value)} : {className: "a"})} />',
+		],
+		["AND introduces decimal", '<input {...(flag && {inputMode: "decimal"})} onChange={e => setX(e.target.value)} />'],
+		[
+			"ternary overrides change",
+			'<input inputMode="decimal" onChange={e => normalizeDecimalInputEvent(e)} {...(flag ? {onChange: e => setX(e.target.value)} : {className: "a"})} />',
+		],
+		[
+			"AND overrides change",
+			'<input inputMode="decimal" onChange={e => normalizeDecimalInputEvent(e)} {...(flag && {onChange: e => setX(e.target.value)})} />',
+		],
+		["OR introduces decimal", '<input {...(flag || {inputMode: "decimal", onChange: raw})} />'],
+		["nullish fallback introduces decimal", '<input {...(extra ?? {inputMode: "decimal", onChange: raw})} />'],
+		["typed union introduces decimal", "<input {...extra} />"],
+		[
+			"typed union overrides change",
+			'<input inputMode="decimal" onChange={e => normalizeDecimalInputEvent(e)} {...extra} />',
+		],
+	])("conditional spread: %s", (_name, element) => {
+		const source = `${EVENT_IMPORT}
+function Field(flag: boolean, extra: {inputMode: "decimal"; onChange: Handler} | {className: string} | undefined) {
+	return ${element};
+}`;
+		expect(findDecimalInputViolations(source, "form.tsx")).toEqual([{ line: 3, tag: "input" }]);
+	});
+
+	it.each([
+		[
+			"const aliases",
+			'const normalize = e => setX(normalizeDecimalInputEvent(e).target.value); const onChange = normalize; <input inputMode="decimal" onChange={onChange} />',
+		],
+		[
+			"satisfies",
+			'const onChange = ((e) => setX(normalizeDecimalInputEvent(e).target.value)) satisfies Handler; <input inputMode="decimal" onChange={onChange} />',
+		],
+		[
+			"as and parentheses",
+			'<input inputMode="decimal" onChange={(((e) => setX(normalizeDecimalInputEvent(e).target.value)) as Handler)} />',
+		],
+		[
+			"object method",
+			'import type { ComponentProps } from "react"; const field: ComponentProps<"input"> = {inputMode: "decimal", onChange(e) { setX(normalizeDecimalInputEvent(e).target.value) }}; <input {...field} />',
+		],
+	])("normalized handler: %s", (_name, source) => {
+		expect(findDecimalInputViolations(`${EVENT_IMPORT}\n${source}`, "form.tsx")).toEqual([]);
+	});
+
 	it.each<[string, string, number[]]>([
 		[
 			"inline normalization",
@@ -136,6 +186,30 @@ function Form({change}) { return <input inputMode="decimal" onChange={change} />
 			'<input inputMode="decimal" onChange={e => { function unused() { normalizeDecimalInputEvent(e) } setX(e.target.value) }} />',
 			[2],
 		],
+		[
+			"decimal and numeric branches keep their own handlers",
+			`const field = flag ? { inputMode: "decimal", onInput: e => normalizeDecimalInputEvent(e) } : { inputMode: "numeric", onChange: raw };
+<input {...field} />`,
+			[],
+		],
+		[
+			"a later explicit change handler fixes either branch",
+			'<input inputMode="decimal" {...(flag && {onChange: raw})} onChange={e => normalizeDecimalInputEvent(e)} />',
+			[],
+		],
+		[
+			"nullish and OR fallbacks supply the missing handler",
+			`const safe = { onChange: e => normalizeDecimalInputEvent(e) };
+const maybe = flag ? safe : undefined;
+const inputs = <><input inputMode="decimal" {...(maybe ?? safe)} /><input inputMode="decimal" {...(maybe || safe)} /></>;`,
+			[],
+		],
+		[
+			"typed numeric-only branch",
+			'function Field(props: {inputMode: "numeric"; onChange: Handler} | {className: string}) { return <input {...props} /> }',
+			[],
+		],
+		["raw object method", '<input {...{inputMode: "decimal", onChange(e) { save(e.target.value) }}} />', [2]],
 		["conditional mode", '<input inputMode={allowDecimals ? "decimal" : "numeric"} onChange={props.change} />', [2]],
 		["forwarded mode", "<input inputMode={props.inputMode} onChange={props.change} />", [2]],
 		["numeric mode", '<input inputMode="numeric" onChange={props.change} />', []],
@@ -201,7 +275,13 @@ function findDecimalInputViolations(source: string, relativePath: string) {
 	const path = resolve(SRC_DIR, relativePath);
 	const file = ts.createSourceFile(path, source, ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX);
 	// Bind local names with their lexical scope without loading the app or its dependency tree.
-	const options: ts.CompilerOptions = { noResolve: true, noLib: true, types: [], jsx: ts.JsxEmit.Preserve };
+	const options: ts.CompilerOptions = {
+		noResolve: true,
+		strictNullChecks: true,
+		noLib: true,
+		types: [],
+		jsx: ts.JsxEmit.Preserve,
+	};
 	const host = ts.createCompilerHost(options);
 	host.getSourceFile = (filename) => (filename === path ? file : undefined);
 	const checker = ts.createProgram([path], options, host).getTypeChecker();
@@ -209,18 +289,14 @@ function findDecimalInputViolations(source: string, relativePath: string) {
 
 	function visit(node: ts.Node) {
 		if (ts.isJsxOpeningElement(node) || ts.isJsxSelfClosingElement(node)) {
-			const mode = attributeValue(node.attributes, "inputMode", checker);
 			if (
-				mode !== undefined &&
-				(!mode || canBeDecimal(mode, checker)) &&
-				!NORMALIZING_COMPONENTS.has(importedName(node.tagName, checker))
+				!NORMALIZING_COMPONENTS.has(importedName(node.tagName, checker)) &&
+				inputVariants(node.attributes.properties, [{}], checker, new Set()).some(
+					(props) => props.inputMode && !(props.onChange ?? props.onInput),
+				)
 			) {
-				const change = attributeValue(node.attributes, "onChange", checker);
-				const handler = change === undefined ? attributeValue(node.attributes, "onInput", checker) : change;
-				if (!handler || !handlerNormalizes(handler, checker)) {
-					const { line } = file.getLineAndCharacterOfPosition(node.getStart(file));
-					violations.push({ line: line + 1, tag: node.tagName.getText(file) });
-				}
+				const { line } = file.getLineAndCharacterOfPosition(node.getStart(file));
+				violations.push({ line: line + 1, tag: node.tagName.getText(file) });
 			}
 		}
 		ts.forEachChild(node, visit);
@@ -261,71 +337,143 @@ function localInitializer(expression: ts.Expression, checker: ts.TypeChecker): t
 function canBeDecimal(mode: ts.Expression, checker: ts.TypeChecker): boolean {
 	const initializer = localInitializer(mode, checker);
 	if (ts.isStringLiteralLike(initializer)) return initializer.text === "decimal";
-	const type = checker.getTypeAtLocation(initializer);
+	return typeAllowsDecimal(checker.getTypeAtLocation(initializer));
+}
+
+function typeAllowsDecimal(type: ts.Type): boolean {
 	const alternatives = type.isUnion() ? type.types : [type];
 	return alternatives.some((alternative) => !alternative.isStringLiteral() || alternative.value === "decimal");
 }
 
-function attributeValue(
-	attributes: ts.JsxAttributes,
-	name: string,
-	checker: ts.TypeChecker,
-): ts.Expression | null | undefined {
-	let value: ts.Expression | null | undefined;
-	for (const prop of attributes.properties) {
-		if (ts.isJsxAttribute(prop)) {
-			if (prop.name.getText() === name) {
-				const init = prop.initializer;
-				value = (init && ts.isJsxExpression(init) ? init.expression : init) ?? null;
-			}
-			continue;
-		}
-		value = spreadValue(prop.expression, name, checker, value, new Set());
-	}
-	return value;
+// inputMode means "possibly decimal"; an event prop means "known to normalize".
+const inputKeys = ["inputMode", "onChange", "onInput"] as const;
+type InputKey = (typeof inputKeys)[number];
+type InputProps = Partial<Record<InputKey, boolean>>;
+
+function distinct(variants: InputProps[]): InputProps[] {
+	return variants.filter(
+		(props, index) => variants.findIndex((other) => inputKeys.every((key) => other[key] === props[key])) === index,
+	);
 }
 
-function spreadValue(
-	expression: ts.Expression,
-	name: string,
+function inputVariants(
+	members: readonly (ts.JsxAttributeLike | ts.ObjectLiteralElementLike)[],
+	variants: InputProps[],
 	checker: ts.TypeChecker,
-	value: ts.Expression | null | undefined,
-	visiting: Set<ts.ObjectLiteralExpression>,
-): ts.Expression | null | undefined {
-	const initializer = localInitializer(expression, checker);
-	if (ts.isObjectLiteralExpression(initializer)) {
-		if (visiting.has(initializer)) return null;
-		visiting.add(initializer);
-		for (const member of initializer.properties) {
-			if (ts.isSpreadAssignment(member)) {
-				value = spreadValue(member.expression, name, checker, value, visiting);
-				continue;
-			}
-			const key = ts.isComputedPropertyName(member.name)
-				? localInitializer(member.name.expression, checker)
-				: member.name;
-			if (ts.isComputedPropertyName(member.name) && !ts.isStringLiteralLike(key)) {
-				if (value !== undefined) value = null;
-				continue;
-			}
-			if (!(ts.isIdentifier(key) || ts.isStringLiteralLike(key)) || key.text !== name) continue;
-			if (ts.isPropertyAssignment(member)) value = member.initializer;
-			else if (ts.isShorthandPropertyAssignment(member)) value = member.name;
-			else value = null;
+	visiting: Set<ts.Expression>,
+): InputProps[] {
+	for (const member of members) {
+		if (ts.isSpreadAssignment(member) || ts.isJsxSpreadAttribute(member)) {
+			variants = distinct(spreadVariants(member.expression, variants, checker, visiting));
+			continue;
 		}
-		visiting.delete(initializer);
-		return value;
+		const name = member.name;
+		const key = ts.isComputedPropertyName(name) ? localInitializer(name.expression, checker) : name;
+		if (ts.isComputedPropertyName(name) && !ts.isStringLiteralLike(key)) {
+			variants = variants.map((props) => unknownOverrides(props, () => true));
+			continue;
+		}
+		if (!(ts.isIdentifier(key) || ts.isStringLiteralLike(key))) continue;
+		const prop = inputKeys.find((prop) => prop === key.text);
+		if (!prop) continue;
+		const checked = checkMember(prop, member, checker);
+		variants = variants.map((props) => ({ ...props, [prop]: checked }));
 	}
-	const spread = checker.getTypeAtLocation(expression);
-	const declaration = spread.getProperty(name)?.valueDeclaration;
-	if (declaration && ts.isPropertyAssignment(declaration)) {
-		value = declaration.initializer;
-	} else if (declaration && ts.isShorthandPropertyAssignment(declaration)) {
-		value = declaration.name;
-	} else if (declaration || (value !== undefined && spread.flags & (ts.TypeFlags.Any | ts.TypeFlags.Unknown))) {
-		if (!restExcludes(expression, name, checker)) value = null;
+	return variants;
+}
+
+function checkMember(key: InputKey, member: ts.Node | undefined, checker: ts.TypeChecker): boolean {
+	let value: ts.Expression | ts.MethodDeclaration | undefined;
+	if (member && ts.isJsxAttribute(member)) {
+		const init = member.initializer;
+		value = init && ts.isJsxExpression(init) ? init.expression : init;
+	} else if (member && ts.isPropertyAssignment(member)) value = member.initializer;
+	else if (member && ts.isShorthandPropertyAssignment(member)) value = member.name;
+	else if (member && ts.isMethodDeclaration(member)) value = member;
+
+	if (key === "inputMode") {
+		if (member && ts.isPropertySignature(member) && member.type)
+			return typeAllowsDecimal(checker.getTypeFromTypeNode(member.type));
+		return !value || ts.isMethodDeclaration(value) || canBeDecimal(value, checker);
 	}
-	return value;
+	return !!value && handlerNormalizes(value, checker);
+}
+
+function unknownOverrides(props: InputProps, mayOverride: (key: InputKey) => boolean): InputProps {
+	const result = { ...props };
+	for (const key of inputKeys) {
+		if (props[key] !== undefined && mayOverride(key)) result[key] = key === "inputMode";
+	}
+	return result;
+}
+
+function passesSpreadCondition(
+	type: ts.Type,
+	nullishCoalescing: boolean,
+	checker: ts.TypeChecker,
+): boolean | undefined {
+	if (type.flags & (ts.TypeFlags.Null | ts.TypeFlags.Undefined | ts.TypeFlags.Void)) return false;
+	if (nullishCoalescing) {
+		if (type.flags & (ts.TypeFlags.Any | ts.TypeFlags.Unknown)) return undefined;
+		return checker.getNonNullableType(type) === type ? true : undefined;
+	}
+	if (type.flags & ts.TypeFlags.Object) return true;
+	if (type.isStringLiteral() || type.isNumberLiteral()) return Boolean(type.value);
+	if (type.flags & ts.TypeFlags.BooleanLiteral) return checker.typeToString(type) === "true";
+	return undefined;
+}
+
+function spreadVariants(
+	expression: ts.Expression,
+	variants: InputProps[],
+	checker: ts.TypeChecker,
+	visiting: Set<ts.Expression>,
+	accept: (type: ts.Type) => boolean = () => true,
+): InputProps[] {
+	const init = localInitializer(expression, checker);
+	if (visiting.has(init)) return [{ inputMode: true, onChange: false }];
+	const path = new Set(visiting).add(init);
+	const branch = (value: ts.Expression) => spreadVariants(value, variants, checker, path, accept);
+	if (ts.isObjectLiteralExpression(init)) {
+		return accept(checker.getTypeAtLocation(init)) ? inputVariants(init.properties, variants, checker, path) : [];
+	}
+	if (ts.isConditionalExpression(init)) return [...branch(init.whenTrue), ...branch(init.whenFalse)];
+	if (ts.isBinaryExpression(init)) {
+		const op = init.operatorToken.kind;
+		const and = op === ts.SyntaxKind.AmpersandAmpersandToken;
+		const coalesce = op === ts.SyntaxKind.QuestionQuestionToken;
+		if (and || coalesce || op === ts.SyntaxKind.BarBarToken) {
+			const left = checker.getTypeAtLocation(init.left);
+			const members = left.isUnion() ? left.types : [left];
+			const passes = (type: ts.Type) => passesSpreadCondition(type, coalesce, checker);
+			const result: InputProps[] = [];
+			if (and) {
+				if (members.some((type) => passes(type) !== true && accept(type))) result.push(...variants);
+			} else {
+				result.push(
+					...spreadVariants(init.left, variants, checker, path, (type) => passes(type) !== false && accept(type)),
+				);
+			}
+			const canUseRight = members.some((type) => (and ? passes(type) !== false : passes(type) !== true));
+			if (canUseRight) result.push(...branch(init.right));
+			return result;
+		}
+	}
+	const type = checker.getTypeAtLocation(expression);
+	return (type.isUnion() ? type.types : [type]).filter(accept).flatMap((member) => {
+		if (member.flags & (ts.TypeFlags.Any | ts.TypeFlags.Unknown)) {
+			return variants.map((props) => unknownOverrides(props, (key) => !restExcludes(expression, key, checker)));
+		}
+		let result = variants;
+		for (const key of inputKeys) {
+			const property = member.getProperty(key);
+			if (!property) continue;
+			const checked = checkMember(key, property.valueDeclaration, checker);
+			const overridden = result.map((props) => ({ ...props, [key]: checked }));
+			result = property.flags & ts.SymbolFlags.Optional ? [...result, ...overridden] : overridden;
+		}
+		return result;
+	});
 }
 
 // NumberInput spreads its remaining props after onChange, having already destructured onChange out.
@@ -357,25 +505,23 @@ function importedName(reference: ts.Node, checker: ts.TypeChecker): string {
 	return resolvedModule ? `${relative(SRC_DIR, resolvedModule.resolvedFileName)}#${name}` : "";
 }
 
-function handlerNormalizes(handler: ts.Expression, checker: ts.TypeChecker): boolean {
+function handlerNormalizes(handler: ts.Expression | ts.MethodDeclaration, checker: ts.TypeChecker): boolean {
+	let callback = ts.isMethodDeclaration(handler) ? handler : localInitializer(handler, checker);
+	if (ts.isCallExpression(callback) && importedName(callback.expression, checker) === "react#useCallback") {
+		const argument = callback.arguments[0];
+		if (!argument) return false;
+		callback = localInitializer(argument, checker);
+	}
 	let body: ts.Node | undefined;
-	let callback: ts.Expression | undefined = handler;
-	if (ts.isIdentifier(handler)) {
-		const symbol = checker.getSymbolAtLocation(handler);
-		let declaration = symbol?.valueDeclaration;
-		if (declaration && ts.isShorthandPropertyAssignment(declaration)) {
-			declaration = checker.getShorthandAssignmentValueSymbol(declaration)?.valueDeclaration;
-		}
+	if (ts.isIdentifier(callback)) {
+		const symbol = ts.isShorthandPropertyAssignment(callback.parent)
+			? checker.getShorthandAssignmentValueSymbol(callback.parent)
+			: checker.getSymbolAtLocation(callback);
+		const declaration = symbol?.valueDeclaration;
 		if (declaration && ts.isFunctionDeclaration(declaration)) body = declaration.body;
-		callback =
-			declaration && ts.isVariableDeclaration(declaration) && declaration.parent.flags & ts.NodeFlags.Const
-				? declaration.initializer
-				: undefined;
+	} else if (ts.isMethodDeclaration(callback) || ts.isArrowFunction(callback) || ts.isFunctionExpression(callback)) {
+		body = callback.body;
 	}
-	if (callback && ts.isCallExpression(callback) && importedName(callback.expression, checker) === "react#useCallback") {
-		callback = callback.arguments[0];
-	}
-	if (callback && (ts.isArrowFunction(callback) || ts.isFunctionExpression(callback))) body = callback.body;
 
 	function callsNormalizer(node: ts.Node): boolean {
 		if (ts.isFunctionLike(node)) return false;

@@ -126,3 +126,14 @@ AssertionError: expected [ 10 ] to deeply equal [ 8, 10 ]
 恢复修复后 28/28 通过，现行产品源码只命中原登记的占位框。没有修改产品文件或增加例外。检查边界见数字格式规范规则 6，此轮没有运行浏览器、真机或真实接口。
 
 本轮格式分组使用上文相同的命令与 `VITEST_MAX_WORKERS=3`，最终输出 `Test Files  36 passed (36)`、`Tests  753 passed (753)`。本地日志为 `.worklog/2026-12-01/locale-format-contract-elements/local-const-review.log`。`pnpm exec biome check apps/terminal/src/lib/tests/locale-format-contract.test.ts` 输出 `Checked 1 file in 66ms. No fixes applied.`；`pnpm --filter @sairn/terminal typecheck` 和 `git diff --check` 均退出 0。
+
+### Gemini 独立复核第 9、10 项跟进
+
+本轮工作树基线为 `19678e4285a9aaae689e048457c67d3b4e0e495c`。复核原文只读了代码，以下结论来自本轮运行。
+
+- 第 9 项部分成立。分别用 `git show` 取出 `70148e65` 和 `19678e42` 的检查器，在内存中通过 TypeScript 转译，用报告的解构布尔参数跑 A、B 两条路径的三元和 AND 直接写法。八次结果都是 `[{"line":3,"tag":"input"}]`。这四种具体写法已能报告违规。当前基线的 OR、空值合并，以及类型声明为联合的 props 引入小数或覆盖处理器，则确实漏报。修复逐分支保留同一元素的输入模式、onChange、onInput 和后续覆盖顺序；类型回退也逐个处理联合成员。
+- 第 10 项成立。当前基线误报多级 const 别名、satisfies、as 加括号，以及对象方法简写。修复复用同文件初始化器解析，检查实际的方法体；未规范化的方法仍报错。
+- 初次仅加入 11 条用例，`pnpm --dir apps/terminal exec vitest run src/lib/tests/locale-format-contract.test.ts` 输出 `Tests  7 failed | 32 passed (39)`。最终保留全部用例，临时将检查器实现整体还原到基线，第 9、10 项各有 4 条失败，`Tests  8 failed | 37 passed (45)`。两类断言分别为 `AssertionError: expected [] to deeply equal [ { line: 3, tag: 'input' } ]` 和 `AssertionError: expected [ { line: 2, tag: 'input' } ] to deeply equal []`。恢复实现后同一命令 45/45 通过。两次红测的完整本地输出分别在同目录的 `neon-red.log`、`neon-revert.log`（目录为 `.worklog/2026-12-01/locale-format-contract-elements/`）。
+- 当前产品源码未新增例外。单一展开中的属性跟随所属分支，多个独立条件展开之间的谓词关系不做控制流证明，可能保守报错。本轮未改产品代码，也未连接真实服务或做真机验收。
+
+最终工作树 `pnpm exec biome check apps/terminal/src/lib/tests/locale-format-contract.test.ts` 输出 `Checked 1 file in 148ms. No fixes applied.`。`pnpm --filter @sairn/terminal typecheck` 退出 0。按 AGENTS.md 的 Number and date formatting 分组运行 Vitest（与上文相同的命令），输出 `Test Files  36 passed (36)`、`Tests  770 passed (770)`。完整本地输出在上述日志目录的 `neon-group-final.log`。
