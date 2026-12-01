@@ -444,6 +444,11 @@ only network, timeout, 408, 429, and 5xx failures receive bounded retries.
   initial Agent query may block the action, but background revalidation must
   not repeatedly disable the explicit Enable Trading entry; registration
   still refetches the definitive status before requesting a signature.
+- Establish Connection, Enable Trading, API wallet authorization and Link mobile device read the
+  network state at confirmation. If TanStack Query or the browser reports offline, the
+  action shows its existing preflight failure immediately. After reconnecting, the user must
+  confirm again to start the approval. The API wallet page
+  prepares its candidate separately when the user clicks Generate.
 - An explicit authorization (`useTradingAuthorization.authorize()`, reached
   from Enable Trading or from a confirm button that shows `Enable`) starts one
   15-second deadline when it is entered and hands it to the Agent registration
@@ -455,9 +460,12 @@ only network, timeout, 408, 429, and 5xx failures receive bounded retries.
   authorization needs both the Agent and the builder fee, the builder-fee step
   counts from the moment the Agent registration returned, not from the click.
   Called on their own, without a deadline, both flows start their own. The vault dialog
-  passes the deadline of its own click to the Agent registration it triggers,
-  and the API wallet page and Link mobile device pass theirs to the approval
-  implementation through `AgentApprovalOptions.deadline`.
+  passes the deadline and offline state of its original Deposit or Withdraw click to Agent
+  registration. Its legal, region and signer checks can resume on reconnect. If those checks
+  then require a new Agent, registration rejects the offline click before touching its key.
+  The vault can be opened with a signer the checks already verified.
+  The API wallet page and Link mobile device pass their deadlines
+  to the approval implementation through `AgentApprovalOptions.deadline`.
   `use-explicit-agent-approval` checks it before it creates the signer and binds
   it to the approval client (`createExchangeClient`'s fifth argument), so the
   wallet guard checks it again when the SDK reaches `signTypedData`, after the

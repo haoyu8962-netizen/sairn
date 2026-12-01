@@ -3831,7 +3831,6 @@ msgstr "जमा फ़ॉरवर्ड किया जा रहा है"
 #~ msgstr "आवृत्ति"
 
 #: src/components/api-wallet/use-api-wallet-controller.ts
-#: src/components/api-wallet/use-api-wallet-controller.ts
 msgid "Fresh API wallet data could not be verified before signing."
 msgstr "हस्ताक्षर से पहले नया API वॉलेट डेटा सत्यापित नहीं किया जा सका।"
 

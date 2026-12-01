@@ -3389,7 +3389,6 @@ msgid "Forwarding deposit"
 msgstr "正在轉發存入資金"
 
 #: src/components/api-wallet/use-api-wallet-controller.ts
-#: src/components/api-wallet/use-api-wallet-controller.ts
 msgid "Fresh API wallet data could not be verified before signing."
 msgstr "簽署前無法驗證最新的 API 錢包資料。"
 

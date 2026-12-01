@@ -4,12 +4,14 @@ import { zeroAddress } from "viem";
 import {
 	ExchangeActionDeadlineError,
 	ExchangeRequestInvalidatedError,
+	type ExchangeSigningDeadlineSlot,
 	startExchangeActionDeadline,
 } from "../internal/exchange/request-scheduler";
 import { readPersistTradingConnection } from "./agent-storage";
 import { type HyperliquidOwnerSigner, useHyperliquidOwnerSigner } from "./owner-signer-provider";
 import type { RegistrationStatus } from "./types";
 import { useAgentRegistration } from "./use-agent-registration";
+import { AgentStatusError } from "./use-agent-status";
 import { useBuilderFeeApproval } from "./use-builder-fee-approval";
 import { type TradingRequirements, useTradingStatus } from "./use-trading-status";
 
@@ -80,9 +82,9 @@ export function useTradingAuthorization(options: UseTradingAuthorizationOptions 
 		],
 		// The deadline starts at the click (ADR 0053); the request never waits offline before it.
 		networkMode: "always",
-		mutationFn: async (): Promise<Address> => {
+		mutationFn: async (deadline: ExchangeSigningDeadlineSlot): Promise<Address> => {
+			if (deadline.startedOffline) throw new AgentStatusError("network");
 			ownerSigner?.assertCurrent();
-			const deadline = startExchangeActionDeadline();
 			const refetchRequirements = requiresBuilderFee ? tradingStatus.refetch : tradingStatus.refetchSigner;
 			let registeredAddress = tradingStatus.signerAddress;
 			let newlyVerifiedAgentAddress: Address | undefined;
@@ -150,7 +152,7 @@ export function useTradingAuthorization(options: UseTradingAuthorizationOptions 
 	}
 
 	return {
-		authorize: authorization.mutateAsync,
+		authorize: () => authorization.mutateAsync(startExchangeActionDeadline()),
 		status,
 		error: authorization.error ?? (requiresBuilderFee ? builderFeeApproval.error : null) ?? agentRegistration.error,
 	};
