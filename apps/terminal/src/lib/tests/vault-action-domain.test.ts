@@ -149,6 +149,44 @@ describe("Vault action preflight", () => {
 		expect(getVaultBalanceSource(accountAbstraction)).toBe(source);
 	});
 
+	function spotUsdc(balances: unknown[]) {
+		return getVaultBalance("spot", { clearinghouseSnapshot: undefined, spotClearinghouseSnapshot: { balances } });
+	}
+
+	it.each([
+		{ rows: "a row that is not an object", balances: [null] },
+		{ rows: "a row without a coin", balances: [{ total: "100", hold: "0" }] },
+		{ rows: "a row whose coin is not a string", balances: [{ coin: 0, total: "100", hold: "0" }] },
+		{ rows: "an unidentifiable row beside another coin", balances: [{ coin: "HYPE", total: "1", hold: "0" }, null] },
+		{
+			rows: "an unidentifiable row beside USDC",
+			balances: [
+				{ coin: "USDC", total: "100", hold: "0" },
+				{ total: "1", hold: "0" },
+			],
+		},
+	])("reads no spot USDC balance from a snapshot with $rows", ({ balances }) => {
+		expect(spotUsdc(balances)).toBeNull();
+		expect(
+			getVaultDepositAvailable({
+				accountAbstraction: "unifiedAccount",
+				clearinghouseSnapshot: undefined,
+				spotClearinghouseSnapshot: { balances },
+			}),
+		).toBeNull();
+	});
+
+	it("reads a missing USDC row as zero only when every spot row names its coin", () => {
+		expect(spotUsdc([])).toBe("0");
+		expect(spotUsdc([{ coin: "HYPE", token: 150, total: "3", hold: "0", entryNtl: "0" }])).toBe("0");
+		expect(
+			spotUsdc([
+				{ coin: "HYPE", token: 150, total: "3", hold: "0", entryNtl: "0" },
+				{ coin: "USDC", token: 0, total: "7", hold: "2", entryNtl: "0" },
+			]),
+		).toBe("5");
+	});
+
 	it("reads each balance source from its own snapshot", () => {
 		const snapshots = {
 			clearinghouseSnapshot: { withdrawable: "7.5" },

@@ -167,7 +167,10 @@ export interface VaultReconciliationState {
 	vaultEquity: string;
 	/** The owner's balance read from the source the baseline recorded; null when that read failed. */
 	withdrawable: string | null;
-	/** The source the freshly read account mode keeps the balance in; null when the mode could not be read. */
+	/**
+	 * The source the freshly read account mode keeps the balance in; null when the mode could not be read, which fails
+	 * the check.
+	 */
 	balanceSource: FundsActionVaultBalanceSource | null;
 }
 
@@ -202,17 +205,17 @@ function getBaseline<TKind extends FundsActionStateBaseline["kind"]>(
 /**
  * The exact ledger event remains the primary truth. This secondary check proves
  * that all authoritative snapshots parsed and at least one relevant balance
- * moved in the requested direction before the marker can be cleared. The owner's
- * balance counts only while the account mode still keeps it where the baseline
- * read it; after a mode change, or when the mode cannot be read, the Vault equity
- * alone decides.
+ * moved in the requested direction before the marker can be cleared. The account
+ * mode is one of those snapshots: when it cannot be read the check fails. The
+ * owner's balance counts only while the freshly read mode still keeps it where the
+ * baseline read it; after a mode change that moved it, the Vault equity alone decides.
  */
 export function verifyVaultReconciliationState(
 	marker: FundsActionReference,
 	state: VaultReconciliationState | null,
 ): boolean {
 	const baseline = getBaseline(marker, "vault");
-	if (!baseline || !state?.detailValid) return false;
+	if (!baseline || !state?.detailValid || state.balanceSource === null) return false;
 	const equity = compareUnsigned(state.vaultEquity, baseline.vaultEquity);
 	const withdrawable =
 		state.balanceSource === (baseline.balanceSource ?? "perp")

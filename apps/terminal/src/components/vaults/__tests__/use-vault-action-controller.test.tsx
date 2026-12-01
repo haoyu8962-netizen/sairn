@@ -80,6 +80,8 @@ interface ReconciliationData {
 	userAbstraction?: unknown;
 }
 
+const scheduler = await vi.hoisted(() => import("@sairn/hl-react/internal/exchange/request-scheduler"));
+
 function lockRead(method: string): unknown {
 	if (!mocks.inLock) return undefined;
 	return method in mocks.lockReads ? mocks.lockReads[method] : mocks.queries.get(method)?.data;
@@ -128,6 +130,7 @@ vi.mock("@/lib/hyperliquid", () => ({
 		mocks.exchangeGuard = options.executionGuard;
 		return {
 			mutateAsync: async (params: { vaultAddress: `0x${string}`; isDeposit: boolean; usd: number }) => {
+				const signingDeadline = scheduler.startExchangeActionDeadline();
 				mocks.exchangeSubmit(params);
 				options.executionGuard?.(params);
 				if (mocks.failBeforeSdkBoundary) throw mocks.failBeforeSdkBoundary;
@@ -138,6 +141,7 @@ vi.mock("@/lib/hyperliquid", () => ({
 					mocks.inLock = false;
 				}
 				options.executionGuard?.(params);
+				scheduler.assertExchangeSigningDeadline(signingDeadline);
 				return mocks.exchangeMutate(params);
 			},
 		};
@@ -402,6 +406,7 @@ describe("useVaultActionController", () => {
 
 	it("returns the real withdrawal hash, net amount, commission, and closing cost from the exact ledger event", async () => {
 		mocks.reconciliationData = {
+			...mocks.reconciliationData,
 			equities: [{ vaultAddress: VAULT, equity: "9", lockedUntilTimestamp: 1 }],
 			clearinghouse: { withdrawable: "50.91" },
 		};
@@ -882,21 +887,84 @@ describe("useVaultActionController", () => {
 			expect(mocks.exchangeMutate).toHaveBeenCalledOnce();
 		});
 
-		it("lets only the Vault equity decide when the account mode cannot be read during the check", async () => {
+		it.each([
+			{
+				check: "the account mode and the balance cannot be read",
+				userAbstraction: new Error("mode down") as unknown,
+				clearinghouse: PERP_DOWN as unknown,
+				result: "unknown",
+			},
+			{
+				check: "the account mode cannot be read and the balance fell",
+				userAbstraction: new Error("mode down"),
+				clearinghouse: { withdrawable: "45" },
+				result: "unknown",
+			},
+			{
+				check: "the account mode is read and the balance fell",
+				userAbstraction: "disabled",
+				clearinghouse: { withdrawable: "45" },
+				result: "success",
+			},
+		])(
+			"ends a deposit whose ledger entry matches and whose Vault equity rose by 0.01 as $result when $check",
+			async ({ userAbstraction, clearinghouse, result }) => {
+				mocks.queries.set("clearinghouseState", query({ withdrawable: "50" }));
+				setVaultEquity("100000", "100000.01");
+				mocks.reconciliationData = { ...mocks.reconciliationData, clearinghouse, userAbstraction };
+				act(() => root.render(<Probe />));
+				await openAndReview();
+				await confirmAndSettle();
+
+				expect(mocks.exchangeMutate).toHaveBeenCalledOnce();
+				expect(mocks.history.mock.calls.length).toBeGreaterThan(1);
+				expect(current().action).toMatchObject({ state: { stage: "done", result } });
+				expect(getFundsActionMarkers()).toHaveLength(result === "success" ? 0 : 1);
+			},
+		);
+
+		it("keeps a deposit without a ledger entry pending when the account mode and balance cannot be read and the Vault equity rose", async () => {
+			mocks.history.mockReset().mockResolvedValue([]);
 			mocks.queries.set("clearinghouseState", query({ withdrawable: "50" }));
-			setVaultEquity("100000", "99997.5");
+			setVaultEquity("100000", "100000.01");
 			mocks.reconciliationData = {
 				...mocks.reconciliationData,
-				clearinghouse: { withdrawable: "45" },
+				clearinghouse: PERP_DOWN,
 				userAbstraction: new Error("mode down"),
 			};
 			act(() => root.render(<Probe />));
 			await openAndReview();
 			await confirmAndSettle();
 
+			expect(mocks.exchangeMutate).toHaveBeenCalledOnce();
 			expect(current().action).toMatchObject({ state: { stage: "done", result: "unknown" } });
 			expect(getFundsActionMarkers()).toHaveLength(1);
 		});
+
+		it.each([
+			{ snapshot: "a row that is not an object", balances: [null] as unknown[] },
+			{ snapshot: "a row without a coin", balances: [{ total: "100", hold: "0" }] },
+		])(
+			"keeps a Unified deposit pending when the spot balance read for the check has $snapshot",
+			async ({ balances }) => {
+				setUnifiedSpot("100");
+				mocks.queries.set("clearinghouseState", query({ withdrawable: "0.0" }));
+				setVaultEquity("10", "10");
+				mocks.reconciliationData = {
+					...mocks.reconciliationData,
+					spotClearinghouse: { balances },
+					userAbstraction: "unifiedAccount",
+				};
+				act(() => root.render(<Probe />));
+				await openAndReview();
+				await confirmAndSettle();
+
+				expect(mocks.exchangeMutate).toHaveBeenCalledOnce();
+				expect(mocks.history.mock.calls.length).toBeGreaterThan(1);
+				expect(current().action).toMatchObject({ state: { stage: "done", result: "unknown" } });
+				expect(getFundsActionMarkers()).toHaveLength(1);
+			},
+		);
 
 		it.each([
 			{
@@ -925,7 +993,7 @@ describe("useVaultActionController", () => {
 			mocks.reconciliationData = {
 				...mocks.reconciliationData,
 				equities: [{ vaultAddress: VAULT, equity: "9", lockedUntilTimestamp: 1 }],
-				userAbstraction: new Error("mode down"),
+				userAbstraction: "unifiedAccount",
 			};
 			act(() => root.render(<Probe />));
 			await openAndReview("withdraw");
@@ -934,6 +1002,133 @@ describe("useVaultActionController", () => {
 			expect(mocks.exchangeMutate).toHaveBeenCalledWith({ vaultAddress: VAULT, isDeposit: false, usd: 1_000_000 });
 			expect(baselines).toEqual([{ kind: "vault", vaultEquity: "10", withdrawable: "50", balanceSource: "perp" }]);
 			expect(current().action).toMatchObject({ state: { stage: "done", result: "success" } });
+		});
+
+		describe("while a balance read before the signature is slow", () => {
+			const DEPOSIT = { vaultAddress: VAULT, isDeposit: true, usd: 5_000_000 };
+			const NOT_SENT = "The checks before this request took too long. Nothing was signed or sent. Try again.";
+
+			beforeEach(() => {
+				vi.useFakeTimers();
+			});
+
+			function readAfter<T>(ms: number, value: T): Promise<T> {
+				return new Promise((resolve) => {
+					setTimeout(() => resolve(value), ms);
+				});
+			}
+
+			function slowRefetch(cached: unknown, ms: number, fresh: { data: unknown; error: unknown }): QueryState {
+				return { data: cached, isSuccess: true, refetch: vi.fn(() => readAfter(ms, fresh)) };
+			}
+
+			function setUnifiedDeposit() {
+				setUnifiedSpot("100");
+				mocks.queries.set("clearinghouseState", query({ withdrawable: "0.0" }));
+			}
+
+			async function confirmFor(ms: number): Promise<{ confirmation: Promise<void> }> {
+				let confirmation!: Promise<void>;
+				act(() => {
+					confirmation = current().confirm();
+				});
+				await act(async () => {
+					await vi.advanceTimersByTimeAsync(ms);
+				});
+				return { confirmation };
+			}
+
+			it("signs a Unified deposit at once while the unused perp re-read is still pending after 16 seconds", async () => {
+				setUnifiedDeposit();
+				const perp = deferred<{ data: unknown; error: unknown }>();
+				mocks.queries.set("clearinghouseState", {
+					data: { withdrawable: "0.0" },
+					isSuccess: true,
+					refetch: vi.fn(() => perp.promise),
+				});
+				act(() => root.render(<Probe />));
+				await openAndReview();
+				const { confirmation } = await confirmFor(16_000);
+
+				expect(mocks.exchangeMutate).toHaveBeenCalledOnce();
+				expect(mocks.exchangeMutate).toHaveBeenCalledWith(DEPOSIT);
+
+				perp.resolve({ data: undefined, error: PERP_DOWN });
+				await act(async () => {
+					await vi.runAllTimersAsync();
+					await confirmation;
+				});
+				expect(current().action).toMatchObject({ state: { stage: "done", result: "success" } });
+			});
+
+			it("signs a Unified deposit at once while the unused perp read inside the funds lock is still pending after 16 seconds", async () => {
+				setUnifiedDeposit();
+				act(() => root.render(<Probe />));
+				await openAndReview();
+				const perp = deferred<unknown>();
+				mocks.lockReads = { clearinghouseState: perp.promise };
+				const { confirmation } = await confirmFor(16_000);
+
+				expect(mocks.exchangeMutate).toHaveBeenCalledOnce();
+				expect(mocks.exchangeMutate).toHaveBeenCalledWith(DEPOSIT);
+
+				perp.resolve({ withdrawable: "0.0" });
+				await act(async () => {
+					await vi.runAllTimersAsync();
+					await confirmation;
+				});
+				expect(current().action).toMatchObject({ state: { stage: "done", result: "success" } });
+			});
+
+			it("signs nothing when the spot re-read a Unified deposit draws on returns 16 seconds after Confirm", async () => {
+				setUnifiedDeposit();
+				mocks.queries.set(
+					"spotClearinghouseState",
+					slowRefetch(spotBalance("100"), 16_000, { data: spotBalance("100"), error: null }),
+				);
+				act(() => root.render(<Probe />));
+				await openAndReview();
+				await (await confirmFor(16_000)).confirmation;
+
+				expect(mocks.exchangeSubmit).not.toHaveBeenCalled();
+				expect(mocks.exchangeMutate).not.toHaveBeenCalled();
+				expect(current().action).toMatchObject({ state: { stage: "done", result: "apiError" } });
+				expect(vaultErrorText()).toBe(NOT_SENT);
+				expect(getFundsActionMarkers()).toHaveLength(0);
+			});
+
+			it("signs nothing when the spot read a Unified deposit draws on inside the funds lock returns after 16 seconds", async () => {
+				setUnifiedDeposit();
+				act(() => root.render(<Probe />));
+				await openAndReview();
+				mocks.lockReads = { spotClearinghouseState: readAfter(16_000, spotBalance("100")) };
+				await (await confirmFor(16_000)).confirmation;
+
+				expect(mocks.exchangeSubmit).toHaveBeenCalledOnce();
+				expect(mocks.exchangeMutate).not.toHaveBeenCalled();
+				expect(current().action).toMatchObject({ state: { stage: "done", result: "apiError" } });
+				expect(vaultErrorText()).toBe(NOT_SENT);
+				expect(getFundsActionMarkers()).toHaveLength(0);
+			});
+
+			it("waits for the perp balance a withdrawal falls back to when its account mode cannot be re-read", async () => {
+				setUnifiedSpot("100");
+				mocks.queries.set(
+					"userAbstraction",
+					refetching("unifiedAccount", { data: "unifiedAccount", error: new Error("mode down") }),
+				);
+				mocks.queries.set(
+					"clearinghouseState",
+					slowRefetch({ withdrawable: "50" }, 16_000, { data: { withdrawable: "50" }, error: null }),
+				);
+				act(() => root.render(<Probe />));
+				await openAndReview("withdraw");
+				await (await confirmFor(16_000)).confirmation;
+
+				expect(mocks.exchangeSubmit).not.toHaveBeenCalled();
+				expect(vaultErrorText()).toBe(NOT_SENT);
+				expect(getFundsActionMarkers()).toHaveLength(0);
+			});
 		});
 	});
 

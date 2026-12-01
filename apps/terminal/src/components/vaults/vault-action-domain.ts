@@ -184,9 +184,15 @@ export function getVaultDepositAvailable({
 	return null;
 }
 
+/**
+ * A snapshot proves that the account holds no USDC only when every row names its coin: a row that cannot be identified
+ * could be the USDC row, so it makes the balance unreadable rather than zero.
+ */
 function parseSpotUsdcAvailable(value: unknown): string | null {
 	if (!isRecord(value) || !Array.isArray(value.balances)) return null;
-	const usdcBalances = value.balances.filter((balance) => isRecord(balance) && balance.coin === "USDC");
+	const balances: unknown[] = value.balances;
+	if (!balances.every(isSpotBalanceRow)) return null;
+	const usdcBalances = balances.filter((balance) => balance.coin === "USDC");
 	if (usdcBalances.length > 1) return null;
 	const usdc = usdcBalances[0];
 	if (!usdc) return "0";
@@ -277,4 +283,8 @@ export interface VaultActionReceipt extends FundsActionMatch {
 
 function isRecord(value: unknown): value is Record<string, unknown> {
 	return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
+function isSpotBalanceRow(value: unknown): value is Record<string, unknown> & { coin: string } {
+	return isRecord(value) && typeof value.coin === "string";
 }

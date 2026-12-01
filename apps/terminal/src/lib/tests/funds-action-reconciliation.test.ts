@@ -319,10 +319,32 @@ describe("funds action reconciliation", () => {
 		).toBe(false);
 	});
 
-	it.each([
-		{ change: "the account mode now reads a different balance", balanceSource: "perp" as const },
-		{ change: "the account mode could not be read", balanceSource: null },
-	])("lets only the Vault equity decide when $change", ({ balanceSource }) => {
+	it("fails the check whatever moved when the account mode could not be read", () => {
+		const deposit = vaultReference("deposit", "spot");
+		const withdrawal = vaultReference("withdraw", "spot");
+
+		for (const [reference, vaultEquity, withdrawable] of [
+			[deposit, "22.5", null],
+			[deposit, "22.5", "87.5"],
+			[deposit, "9.99", "87.5"],
+			[withdrawal, "0", null],
+			[withdrawal, "0", "112.5"],
+			[withdrawal, "10.01", "112.5"],
+		] as const) {
+			expect(
+				verifyVaultReconciliationState(reference, {
+					detailValid: true,
+					vaultEquity,
+					withdrawable,
+					balanceSource: null,
+				}),
+				`${reference.direction} ${vaultEquity} ${withdrawable}`,
+			).toBe(false);
+		}
+	});
+
+	it("lets only the Vault equity decide when the account mode now reads a different balance", () => {
+		const balanceSource = "perp" as const;
 		const deposit = vaultReference("deposit", "spot");
 		const withdrawal = vaultReference("withdraw", "spot");
 
