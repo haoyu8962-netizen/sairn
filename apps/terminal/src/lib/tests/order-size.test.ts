@@ -7,6 +7,7 @@ import {
 	getRestingMarginPrice,
 	getSizeForPercent,
 	getSizeInputMaxDecimals,
+	getSizeStringFromInput,
 	getSizeValueForModeToggle,
 	getSizeValueFromInput,
 	getSliderValue,
@@ -135,9 +136,13 @@ describe("size unit conversion", () => {
 		});
 
 		expect(quoteInput).toBe("199999999.99");
-		expect(
-			getSizeValueFromInput({ sizeInput: quoteInput, sizeMode: "quote", price: 0.00000002, szDecimals: 0 }),
-		).toBeLessThanOrEqual(Number(sizeForOrder));
+		const roundTrip = getSizeStringFromInput({
+			sizeInput: quoteInput,
+			sizeMode: "quote",
+			price: 0.00000002,
+			szDecimals: 0,
+		});
+		expect(Big(roundTrip).lte(sizeForOrder)).toBe(true);
 		expect(getSizeValueForModeToggle({ sizeValue: "0", sizeMode: "base", price: 1, szDecimals: 0 })).toBe("");
 	});
 });
