@@ -101,8 +101,9 @@ changes, not evidence that a build has been deployed or accepted on real devices
   pass and the transfer stays unconfirmed. A deposit from such an account is no longer stopped, or held
   past its signing deadline, by the unused perp balance; a spot balance list with an entry that names no
   token counts as unreadable instead of as no USDC; and a Portfolio Margin account that is borrowing
-  USDC shows nothing available to deposit instead of a balance that could not be verified. A withdrawal
-  whose account mode or spot balance cannot be read is still checked against the perp balance.
+  USDC shows nothing available to deposit instead of a balance that could not be verified, and a deposit
+  in an account mode that cannot fund it ends at once. Before signing a withdrawal, an unreadable account
+  mode or spot balance makes the terminal use the perp balance for its baseline.
 - The terminal's interface text uses one web font, IBM Plex Sans. The order book, most of the order
   form and the other surfaces that used Inter now match the header, the account tables and the website;
   the chart keeps its system font. Chinese keeps its regional system fonts; Japanese, Korean, Hindi and

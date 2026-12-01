@@ -134,6 +134,10 @@
 - `pnpm memory:check`：「Work-memory records verified.」；`pnpm memory:test`：12 项通过、0 项失败。检查时临时放了一个空的 `apps/terminal/public/charting_library/charting_library.js`，检查后删除，未提交。
 - 未运行全量终端 Vitest、AGENTS.md 的整组回归、浏览器套件与生产构建；没有真实存取。审查列出的另外几处可能存活的变异（对账读取换成别的地址、标记接受 `"PERP"` 等值）不在本轮修正范围，未补测。
 
+### Codex 第 2 轮（`gpt-6.2-astra`，只读，强度 low）与最后一轮返工
+
+- 第 2 轮 8.5/10，无 P0/P1；两项 P2 由编排会话修复（提交 `ce90a94b` 与随后的文档提交）：存入在新读到的账户模式不支持存入（如 `default`）时立即失败，不再等永续读取（新增 `vaultDepositModeIsSupported`，签名前与锁内各一条测试，先红后绿，删除提前返回的变异两条都会失败）；CHANGELOG 中提取那句改为只描述签名前的基线。按「最多自动返工 2 轮」到此为止；该轮列出的其余测试缺口（非字符串模式答复、标准账户挂起现货读取等）未补。
+
 ## 后续与替代关系
 
 需要测试网账户核实的三项（核实前，不一致时仍为 unknown 并保留标记）：
