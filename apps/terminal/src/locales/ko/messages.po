@@ -263,6 +263,10 @@ msgstr "8시간 펀딩 비율"
 msgid "90 days"
 msgstr "90일"
 
+#: src/lib/errors/action-error.ts
+msgid "A builder fee approval is still pending. Check the wallet or browser tab where you started it."
+msgstr "빌더 수수료 승인이 아직 대기 중입니다. 승인을 시작한 지갑이나 브라우저 탭을 확인하세요."
+
 #: src/components/trade/components/global-settings-modal.tsx
 msgid "A confirmation is shown before each market close."
 msgstr "시장가 종료 시마다 확인 창이 표시됩니다."
@@ -8569,6 +8573,10 @@ msgstr "이 브릿지 경로는 지원되지 않는 메시지 서명이 필요�
 #: src/lib/lifi/bridge-execution-state.ts
 msgid "This bridge was interrupted by a page reload. Retry to resume status tracking."
 msgstr "페이지 새로고침으로 인해 이 브릿지가 중단되었습니다. 다시 시도하여 상태 추적을 재개하세요."
+
+#: src/lib/errors/action-error.ts
+msgid "This browser cannot safely coordinate builder fee approvals across tabs. Check site storage or use a supported browser."
+msgstr "이 브라우저에서는 여러 탭에서 진행되는 빌더 수수료 승인을 안전하게 조율할 수 없습니다. 사이트 저장소 설정을 확인하거나 지원되는 브라우저를 사용하세요."
 
 #: src/lib/errors/action-error.ts
 msgid "This browser cannot safely coordinate funds operations across tabs. Use a supported browser."

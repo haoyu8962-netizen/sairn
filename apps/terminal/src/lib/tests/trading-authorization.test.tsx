@@ -2,6 +2,7 @@
 
 import { i18n } from "@lingui/core";
 import { useTradingGuard } from "@sairn/hl-react/hooks/useTradingGuard";
+import { BuilderFeeApprovalInProgressError } from "@sairn/hl-react/internal/exchange/builder-fee-approval-errors";
 import {
 	assertExchangeSigningDeadline,
 	ExchangeActionDeadlineError,
@@ -282,6 +283,20 @@ describe("trading authorization contracts", () => {
 		expect(formatTransferError(failure as Error, (descriptor) => i18n._(descriptor), getNumberFormatters())).toBe(
 			"Failed to enable trading",
 		);
+	});
+
+	it("reports an incomplete authorization when another builder fee approval is pending after Agent approval", async () => {
+		testState.refetch.mockResolvedValueOnce(requirements(true, true)).mockResolvedValue(requirements(true, false));
+		const pending = new BuilderFeeApprovalInProgressError();
+		testState.approveBuilderFee.mockRejectedValue(pending);
+		const hook = renderHook();
+		await act(async () => {
+			await expect(hook.authorize()).rejects.toMatchObject({
+				name: "TradingAuthorizationIncompleteError",
+				cause: pending,
+			});
+		});
+		expect(testState.registerAgent).toHaveBeenCalledOnce();
 	});
 
 	it("keeps a builder fee dropped by the scheduler as not sent when no Agent was approved", async () => {

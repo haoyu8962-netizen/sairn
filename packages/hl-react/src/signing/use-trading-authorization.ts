@@ -1,6 +1,7 @@
 import { useMutation } from "@tanstack/react-query";
 import type { Address } from "viem";
 import { zeroAddress } from "viem";
+import { BuilderFeeApprovalInProgressError } from "../internal/exchange/builder-fee-approval-errors";
 import {
 	ExchangeActionDeadlineError,
 	ExchangeRequestInvalidatedError,
@@ -113,7 +114,9 @@ export function useTradingAuthorization(options: UseTradingAuthorizationOptions 
 				} catch (error) {
 					if (
 						newlyVerifiedAgentAddress &&
-						(error instanceof ExchangeActionDeadlineError || error instanceof ExchangeRequestInvalidatedError)
+						(error instanceof ExchangeActionDeadlineError ||
+							error instanceof ExchangeRequestInvalidatedError ||
+							error instanceof BuilderFeeApprovalInProgressError)
 					) {
 						throw new TradingAuthorizationIncompleteError({ cause: error });
 					}

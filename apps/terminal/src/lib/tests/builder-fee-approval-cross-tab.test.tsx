@@ -1,13 +1,19 @@
 // @vitest-environment jsdom
 
-import { FundsActionLockUnavailableError } from "@sairn/hl-react/internal/exchange/funds-action-lock";
+import { AbstractWalletError } from "@nktkas/hyperliquid";
+import {
+	BuilderFeeApprovalInProgressError,
+	BuilderFeeApprovalUnavailableError,
+} from "@sairn/hl-react/internal/exchange/builder-fee-approval-errors";
 import {
 	ExchangeActionDeadlineError,
+	type ExchangeSigningDeadlineSlot,
 	startExchangeActionDeadline,
 } from "@sairn/hl-react/internal/exchange/request-scheduler";
 import type { HyperliquidExchangeSessionLease } from "@sairn/hl-react/provider";
 import { infoKey } from "@sairn/hl-react/query/info";
 import { useBuilderFeeApproval } from "@sairn/hl-react/signing/use-builder-fee-approval";
+import { useTradingAuthorization } from "@sairn/hl-react/signing/use-trading-authorization";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { act, createContext, useContext } from "react";
 import { createRoot } from "react-dom/client";
@@ -17,6 +23,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 const OWNER = "0x1234567890abcdef1234567890abcdef12345678";
 const BUILDER = "0xabcdefabcdefabcdefabcdefabcdefabcdefabcd";
 const FEE = 10;
+const APPROVAL_LOCK = `hyperliquid_builder_fee:Mainnet:${OWNER}:${BUILDER}`;
+const PENDING_KEY = `${APPROVAL_LOCK}:pending:v1`;
 
 interface TabIdentity {
 	env: "Mainnet" | "Testnet";
@@ -38,7 +46,7 @@ function allowanceKey(env: TabIdentity["env"], user: Address, builder: Address) 
 
 function mockInfo(env: TabIdentity["env"]) {
 	return {
-		maxBuilderFee: vi.fn(async ({ user, builder }: { user: Address; builder: Address }) => {
+		maxBuilderFee: vi.fn(async ({ user, builder }: { user: Address; builder: Address }, _signal?: AbortSignal) => {
 			return allowances.get(allowanceKey(env, user, builder)) ?? 0;
 		}),
 	};
@@ -83,6 +91,10 @@ vi.mock("@sairn/hl-react/hooks/useExchange", () => ({
 	},
 }));
 
+vi.mock("@sairn/hl-react/signing/use-agent-registration", () => ({
+	useAgentRegistration: () => ({ status: "idle", error: null, register: vi.fn() }),
+}));
+
 Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
 
 function gate() {
@@ -95,13 +107,20 @@ function gate() {
 
 function installLocks(initialHolder: Promise<void> = Promise.resolve()) {
 	const tails = new Map<string, Promise<void>>();
-	const request = vi.fn(async (name: string, options: LockOptions, callback: (lock: Lock) => Promise<void>) => {
+	const holders = new Map<string, () => void>();
+	async function dispatch(name: string, options: LockOptions, callback: (lock: Lock | null) => unknown) {
+		if (options.ifAvailable && tails.has(name)) return callback(null);
 		const previous = tails.get(name) ?? initialHolder;
 		const held = gate();
-		tails.set(
-			name,
-			previous.then(() => held.promise),
-		);
+		const tail = previous.then(() => held.promise);
+		tails.set(name, tail);
+		void tail.then(() => {
+			if (tails.get(name) === tail) tails.delete(name);
+		});
+		function release() {
+			if (holders.get(name) === release) holders.delete(name);
+			held.release();
+		}
 		const signal = options.signal;
 		let abort!: () => void;
 		const aborted = new Promise<never>((_, reject) => {
@@ -111,24 +130,46 @@ function installLocks(initialHolder: Promise<void> = Promise.resolve()) {
 		});
 		try {
 			await Promise.race([previous, aborted]);
+			holders.set(name, release);
 			return await callback({ name, mode: "exclusive" });
 		} finally {
 			signal?.removeEventListener("abort", abort);
-			held.release();
+			release();
 		}
+	}
+	const request = vi.fn(dispatch);
+	const query = async () => ({
+		held: Array.from(holders.keys(), (name) => ({ name, mode: "exclusive" })),
+		pending: [],
 	});
-	Object.defineProperty(navigator, "locks", { configurable: true, value: { request } });
-	return request;
+	Object.defineProperty(navigator, "locks", { configurable: true, value: { request, query } });
+	return {
+		request,
+		dispatch,
+		closeHoldingPage: () => {
+			for (const release of holders.values()) release();
+		},
+	};
 }
 
-const cleanups: (() => void)[] = [];
+const cleanups = new Set<() => void>();
 
-async function mountTab(identity: TabIdentity) {
+function useApproveFee() {
+	return useBuilderFeeApproval().approve;
+}
+
+function useAuthorizeTrading() {
+	return useTradingAuthorization().authorize;
+}
+
+type Approve = (deadline?: ExchangeSigningDeadlineSlot) => Promise<unknown>;
+
+async function mountTab(identity: TabIdentity, useApprove: () => Approve = useApproveFee) {
 	const root = createRoot(document.createElement("div"));
 	const client = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } });
-	let hook!: ReturnType<typeof useBuilderFeeApproval>;
+	let approve!: Approve;
 	function Probe() {
-		hook = useBuilderFeeApproval();
+		approve = useApprove();
 		return null;
 	}
 
@@ -150,21 +191,25 @@ async function mountTab(identity: TabIdentity) {
 	}
 
 	await render(identity);
-	cleanups.push(() => {
+	function unmount() {
+		cleanups.delete(unmount);
+		exchangeSession.active = false;
 		act(() => root.unmount());
 		client.clear();
-	});
-	return { approve: hook.approve, render, client };
+	}
+	cleanups.add(unmount);
+	return { approve, render, client, unmount };
 }
 
 describe("cross-tab builder fee approval", () => {
 	beforeEach(() => {
 		vi.useFakeTimers();
+		localStorage.clear();
 		installLocks();
 	});
 
 	afterEach(() => {
-		for (const cleanup of cleanups.splice(0)) cleanup();
+		for (const cleanup of cleanups) cleanup();
 		Reflect.deleteProperty(navigator, "locks");
 		allowances.clear();
 		vi.resetAllMocks();
@@ -174,25 +219,38 @@ describe("cross-tab builder fee approval", () => {
 	it("reads two initially insufficient allowances and signs only once for the same owner and builder", async () => {
 		const first = await mountTab(primary);
 		const second = await mountTab({ ...primary, owner: getAddress(OWNER), builder: getAddress(BUILDER) });
-		const initialReads = gate();
+		const { request, dispatch } = installLocks();
+		const grantFirst = gate();
+		const grantSecond = gate();
+		request
+			.mockImplementationOnce(async (...args) => {
+				await grantFirst.promise;
+				return dispatch(...args);
+			})
+			.mockImplementationOnce(async (...args) => {
+				await grantSecond.promise;
+				return dispatch(...args);
+			});
 		const readFee = info.Mainnet.maxBuilderFee;
 		readFee.mockClear();
-		const initiallyInsufficient = async () => {
-			await initialReads.promise;
-			return 0;
-		};
-		readFee.mockImplementationOnce(initiallyInsufficient).mockImplementationOnce(initiallyInsufficient);
+		readFee.mockResolvedValueOnce(0).mockResolvedValueOnce(0);
 		await act(async () => {
-			const both = Promise.all([first.approve(), second.approve()]);
+			const one = first.approve();
+			const two = second.approve();
 			await vi.advanceTimersByTimeAsync(0);
 			expect(readFee).toHaveBeenCalledTimes(2);
 			expect(signApproval).not.toHaveBeenCalled();
-			initialReads.release();
-			await both;
+			expect(request).toHaveBeenCalledTimes(2);
+			grantFirst.release();
+			await one;
+			grantSecond.release();
+			await two;
 		});
 		expect(signApproval).toHaveBeenCalledTimes(1);
 		expect(readFee).toHaveBeenCalledTimes(5);
 		expect(await readFee.mock.results.at(-1)?.value).toBe(FEE);
+		const key = infoKey("maxBuilderFee", { user: getAddress(OWNER), builder: getAddress(BUILDER) }, "Mainnet");
+		expect(second.client.getQueryData(key)).toBe(FEE);
 	});
 
 	it.each([
@@ -226,7 +284,7 @@ describe("cross-tab builder fee approval", () => {
 
 	it("abandons the lock wait at the original deadline without signing or replaying", async () => {
 		const holder = gate();
-		const request = installLocks(holder.promise);
+		const { request } = installLocks(holder.promise);
 		const tab = await mountTab(primary);
 		const deadline = startExchangeActionDeadline();
 		await act(async () => {
@@ -239,7 +297,7 @@ describe("cross-tab builder fee approval", () => {
 			expect(request).toHaveBeenCalledOnce();
 			expect(failure).toBeUndefined();
 			await vi.advanceTimersByTimeAsync(1);
-			expect(failure).toBeInstanceOf(ExchangeActionDeadlineError);
+			expect(failure).toBeInstanceOf(BuilderFeeApprovalInProgressError);
 			holder.release();
 			await done;
 			await vi.advanceTimersByTimeAsync(0);
@@ -295,43 +353,66 @@ describe("cross-tab builder fee approval", () => {
 		await act(async () => {
 			failure = await tab.approve().catch((error: unknown) => error);
 		});
-		expect(failure).toBeInstanceOf(FundsActionLockUnavailableError);
+		expect(failure).toBeInstanceOf(BuilderFeeApprovalUnavailableError);
 		expect(signApproval).not.toHaveBeenCalled();
 	});
 
-	it("reads the allowance inside the lock independently of a pre-lock query still in flight", async () => {
-		const holder = gate();
-		installLocks(holder.promise);
+	it("reports unavailable coordination when both Web Locks and randomUUID are missing", async () => {
+		Reflect.deleteProperty(navigator, "locks");
 		const tab = await mountTab(primary);
-		const passiveFetch = gate();
-		const readFee = info.Mainnet.maxBuilderFee;
-		readFee.mockClear();
-		const key = infoKey("maxBuilderFee", { user: OWNER, builder: BUILDER }, "Mainnet");
-
-		await act(async () => {
-			let completed = false;
-			const approval = tab.approve().then(() => {
-				completed = true;
+		vi.stubGlobal("crypto", {});
+		try {
+			await act(async () => {
+				await expect(tab.approve()).rejects.toBeInstanceOf(BuilderFeeApprovalUnavailableError);
 			});
-			await vi.advanceTimersByTimeAsync(0);
-			expect(readFee).toHaveBeenCalledOnce();
-			readFee.mockImplementationOnce(async () => {
-				await passiveFetch.promise;
-				return 0;
-			});
-			const oldQuery = tab.client.resetQueries({ queryKey: key, exact: true });
-			await vi.advanceTimersByTimeAsync(0);
-			expect(readFee).toHaveBeenCalledTimes(2);
-			allowances.set(allowanceKey(primary.env, OWNER, BUILDER), FEE);
-			holder.release();
-			await vi.advanceTimersByTimeAsync(0);
-			const completedWhileOldQueryPending = completed;
-			passiveFetch.release();
-			await Promise.all([approval, oldQuery]);
-			expect(completedWhileOldQueryPending).toBe(true);
-		});
-		expect(signApproval).not.toHaveBeenCalled();
+			expect(signApproval).not.toHaveBeenCalled();
+		} finally {
+			vi.unstubAllGlobals();
+		}
 	});
+
+	it.each([
+		["approval", useApproveFee, 1],
+		["trading authorization", useAuthorizeTrading, 2],
+	] as const)(
+		"confirms %s independently of a pre-lock query still in flight",
+		async (_flow, useApprove, initialReads) => {
+			const holder = gate();
+			installLocks(holder.promise);
+			const tab = await mountTab(primary, useApprove);
+			const passiveFetch = gate();
+			const readFee = info.Mainnet.maxBuilderFee;
+			readFee.mockClear();
+			const approvedAllowance = FEE + 1;
+			const key = infoKey("maxBuilderFee", { user: OWNER, builder: BUILDER }, "Mainnet");
+
+			await act(async () => {
+				let completed = false;
+				const approval = tab.approve().then(() => {
+					completed = true;
+				});
+				await vi.advanceTimersByTimeAsync(0);
+				expect(readFee).toHaveBeenCalledTimes(initialReads);
+				readFee.mockImplementationOnce(async () => {
+					await passiveFetch.promise;
+					return 0;
+				});
+				const oldQuery = tab.client.resetQueries({ queryKey: key, exact: true });
+				await vi.advanceTimersByTimeAsync(0);
+				expect(readFee).toHaveBeenCalledTimes(initialReads + 1);
+				expect(tab.client.getQueryData(key)).toBeUndefined();
+				allowances.set(allowanceKey(primary.env, OWNER, BUILDER), approvedAllowance);
+				holder.release();
+				await vi.advanceTimersByTimeAsync(0);
+				const completedWhileOldQueryPending = completed;
+				passiveFetch.release();
+				await Promise.all([approval, oldQuery]);
+				expect(completedWhileOldQueryPending).toBe(true);
+			});
+			expect(tab.client.getQueryData(key)).toBe(approvedAllowance);
+			expect(signApproval).not.toHaveBeenCalled();
+		},
+	);
 
 	it("fails closed when the locked allowance query fails", async () => {
 		const tab = await mountTab(primary);
@@ -355,10 +436,12 @@ describe("cross-tab builder fee approval", () => {
 		expect(signApproval).not.toHaveBeenCalled();
 	});
 
-	it("does not sign when the locked allowance arrives after the deadline", async () => {
+	it("aborts a locked allowance read when its timer expires", async () => {
 		const tab = await mountTab(primary);
 		const reading = gate();
-		info.Mainnet.maxBuilderFee.mockResolvedValueOnce(0).mockImplementationOnce(async () => {
+		let lockedReadSignal: AbortSignal | undefined;
+		info.Mainnet.maxBuilderFee.mockResolvedValueOnce(0).mockImplementationOnce(async (_params, signal) => {
+			lockedReadSignal = signal;
 			await reading.promise;
 			return 0;
 		});
@@ -366,6 +449,7 @@ describe("cross-tab builder fee approval", () => {
 		await act(async () => {
 			const pending = tab.approve().catch((error: unknown) => error);
 			await vi.advanceTimersByTimeAsync(15_001);
+			expect(lockedReadSignal?.aborted).toBe(true);
 			reading.release();
 			failure = await pending;
 		});
@@ -373,7 +457,56 @@ describe("cross-tab builder fee approval", () => {
 		expect(signApproval).not.toHaveBeenCalled();
 	});
 
-	it("keeps a timed-out wallet request coordinated until its underlying approval settles", async () => {
+	it.each([
+		["insufficient", 0],
+		["sufficient", FEE],
+	] as const)(
+		"handles a wall-clock jump before the read timer fires with a %s allowance",
+		async (_state, allowance) => {
+			const tab = await mountTab(primary);
+			const reading = gate();
+			const started = gate();
+			info.Mainnet.maxBuilderFee.mockResolvedValueOnce(0).mockImplementationOnce(async () => {
+				started.release();
+				await reading.promise;
+				return allowance;
+			});
+			await act(async () => {
+				const pending = tab.approve().catch((error: unknown) => error);
+				await started.promise;
+				vi.setSystemTime(Date.now() + 16_000);
+				reading.release();
+				const result = await pending;
+				expect(signApproval).not.toHaveBeenCalled();
+				if (allowance === FEE) expect(result).toBeUndefined();
+				else expect(result).toBeInstanceOf(ExchangeActionDeadlineError);
+			});
+		},
+	);
+
+	it("expires before signing if the wall clock jumps during the fresh read for an orphaned attempt", async () => {
+		const tab = await mountTab(primary);
+		const pending = JSON.stringify({ id: "pending-elsewhere", startedAt: Date.now(), fee: FEE, unknown: false });
+		localStorage.setItem(PENDING_KEY, pending);
+		const reading = gate();
+		const started = gate();
+		info.Mainnet.maxBuilderFee.mockResolvedValueOnce(0).mockImplementationOnce(async () => {
+			started.release();
+			await reading.promise;
+			return 0;
+		});
+		await act(async () => {
+			const request = tab.approve().catch((error: unknown) => error);
+			await started.promise;
+			vi.setSystemTime(Date.now() + 16_000);
+			reading.release();
+			expect(await request).toBeInstanceOf(ExchangeActionDeadlineError);
+		});
+		expect(signApproval).not.toHaveBeenCalled();
+		expect(localStorage.getItem(PENDING_KEY)).toBeNull();
+	});
+
+	it("releases the main Web Lock while the wallet is pending and blocks a duplicate after a timeout and reconnect", async () => {
 		const first = await mountTab(primary);
 		const second = await mountTab(primary);
 		const wallet = gate();
@@ -381,55 +514,401 @@ describe("cross-tab builder fee approval", () => {
 			await wallet.promise;
 			allowances.set(allowanceKey(primary.env, OWNER, BUILDER), FEE);
 		});
+		let firstDone!: Promise<unknown>;
 		await act(async () => {
-			let firstFailure: unknown;
-			const firstDone = first.approve().catch((error: unknown) => {
-				firstFailure = error;
-			});
+			firstDone = first.approve().catch((error: unknown) => error);
+			await vi.advanceTimersByTimeAsync(0);
+			expect(signApproval).toHaveBeenCalledOnce();
+			const acquired = await navigator.locks.request(APPROVAL_LOCK, { ifAvailable: true }, (lock) => lock !== null);
+			expect(acquired).toBe(true);
 			await vi.advanceTimersByTimeAsync(60_000);
-			expect(firstFailure).toMatchObject({ message: expect.stringContaining("Wallet approval timed out") });
-			await firstDone;
-
-			const secondDone = second.approve().catch((error: unknown) => error);
+			expect(await firstDone).toBeInstanceOf(BuilderFeeApprovalInProgressError);
+		});
+		await first.render({ ...primary, env: "Testnet" });
+		await first.render(primary);
+		await act(async () => {
+			const attempt = second.approve().catch((error: unknown) => error);
 			await vi.advanceTimersByTimeAsync(15_000);
+			expect(await attempt).toBeInstanceOf(BuilderFeeApprovalInProgressError);
+			expect(signApproval).toHaveBeenCalledOnce();
 			wallet.release();
 			await vi.advanceTimersByTimeAsync(0);
-			expect(await secondDone).toBeInstanceOf(ExchangeActionDeadlineError);
-			expect(signApproval).toHaveBeenCalledOnce();
-			expect(await info.Mainnet.maxBuilderFee.mock.results.at(-1)?.value).toBe(FEE);
 			await second.approve();
 		});
 		expect(signApproval).toHaveBeenCalledOnce();
 	});
 
+	it("rechecks the signing deadline when the attempt lock is granted late", async () => {
+		const tab = await mountTab(primary);
+		const { request, dispatch } = installLocks();
+		const grantAttempt = gate();
+		request.mockImplementation(async (name, options, callback) => {
+			if (name !== APPROVAL_LOCK) await grantAttempt.promise;
+			return dispatch(name, options, callback);
+		});
+		await act(async () => {
+			const approval = tab.approve().catch((error: unknown) => error);
+			await vi.advanceTimersByTimeAsync(0);
+			expect(signApproval).not.toHaveBeenCalled();
+			vi.setSystemTime(Date.now() + 16_000);
+			grantAttempt.release();
+			expect(await approval).toBeInstanceOf(ExchangeActionDeadlineError);
+		});
+		expect(signApproval).not.toHaveBeenCalled();
+		expect(localStorage.getItem(PENDING_KEY)).toBeNull();
+		expect((await navigator.locks.query()).held).toEqual([]);
+	});
+
+	it("keeps the pending record and signs nothing when its live lock cannot be probed", async () => {
+		const tab = await mountTab(primary);
+		const { request, dispatch } = installLocks();
+		const oldAttemptLock = `hyperliquid_builder_fee_pending:Mainnet:${OWNER}:${BUILDER}:unreachable-holder`;
+		const record = JSON.stringify({ id: "unreachable-holder", fee: FEE, startedAt: 0, unknown: false });
+		localStorage.setItem(PENDING_KEY, record);
+		request.mockImplementation(async (name, options, callback) => {
+			if (name === oldAttemptLock && options.ifAvailable)
+				throw new DOMException("Unable to query lock", "SecurityError");
+			return dispatch(name, options, callback);
+		});
+		await act(async () => {
+			await expect(tab.approve()).rejects.toBeInstanceOf(BuilderFeeApprovalUnavailableError);
+		});
+		expect(request).toHaveBeenCalledWith(
+			oldAttemptLock,
+			expect.objectContaining({ ifAvailable: true }),
+			expect.any(Function),
+		);
+		expect(signApproval).not.toHaveBeenCalled();
+		expect(localStorage.getItem(PENDING_KEY)).toBe(record);
+	});
+
+	it("fails before asking the wallet if the shared pending approval cannot be stored", async () => {
+		const first = await mountTab(primary);
+		const setItem = vi.spyOn(Storage.prototype, "setItem").mockImplementation(() => {
+			throw new Error("storage denied");
+		});
+		try {
+			await act(async () => {
+				await expect(first.approve()).rejects.toBeInstanceOf(BuilderFeeApprovalUnavailableError);
+			});
+			expect(signApproval).not.toHaveBeenCalled();
+		} finally {
+			setItem.mockRestore();
+		}
+	});
+
+	it("blocks signing while a shared pending record is malformed", async () => {
+		const tab = await mountTab(primary);
+		const invalid = JSON.stringify({ id: null, startedAt: Date.now(), fee: FEE });
+		localStorage.setItem(PENDING_KEY, invalid);
+		await act(async () => {
+			await expect(tab.approve()).rejects.toBeInstanceOf(BuilderFeeApprovalUnavailableError);
+		});
+		expect(signApproval).not.toHaveBeenCalled();
+		expect(localStorage.getItem(PENDING_KEY)).toBe(invalid);
+	});
+
+	it("blocks signing when reading the shared pending record is denied", async () => {
+		const tab = await mountTab(primary);
+		const getItem = Storage.prototype.getItem;
+		const read = vi.spyOn(Storage.prototype, "getItem").mockImplementation(function (this: Storage, key) {
+			if (key === PENDING_KEY) throw new Error("storage access denied");
+			return getItem.call(this, key);
+		});
+		try {
+			await act(async () => {
+				await expect(tab.approve()).rejects.toBeInstanceOf(BuilderFeeApprovalUnavailableError);
+			});
+			expect(signApproval).not.toHaveBeenCalled();
+		} finally {
+			read.mockRestore();
+		}
+	});
+
+	it("retires an unknown pending record after a locked read confirms its allowance", async () => {
+		const tab = await mountTab(primary);
+		localStorage.setItem(
+			PENDING_KEY,
+			JSON.stringify({ id: "pending-elsewhere", startedAt: 0, fee: FEE, unknown: true }),
+		);
+		info.Mainnet.maxBuilderFee.mockResolvedValueOnce(0).mockResolvedValueOnce(FEE);
+		await act(async () => {
+			await tab.approve();
+		});
+		expect(signApproval).not.toHaveBeenCalled();
+		expect(localStorage.getItem(PENDING_KEY)).toBeNull();
+	});
+
+	it("leaves a replacement record intact when the old wallet settles", async () => {
+		const tab = await mountTab(primary);
+		const wallet = gate();
+		const refusal = new AbstractWalletError("Wallet rejected signature");
+		signApproval.mockImplementationOnce(async () => {
+			await wallet.promise;
+			throw refusal;
+		});
+		const replacement = JSON.stringify({ id: "other-attempt", startedAt: Date.now(), fee: FEE, unknown: true });
+		await act(async () => {
+			const done = tab.approve().catch((error: unknown) => error);
+			await vi.advanceTimersByTimeAsync(0);
+			expect(signApproval).toHaveBeenCalledOnce();
+			expect(localStorage.getItem(PENDING_KEY)).not.toBeNull();
+			localStorage.setItem(PENDING_KEY, replacement);
+			wallet.release();
+			expect(await done).toBe(refusal);
+		});
+		expect(localStorage.getItem(PENDING_KEY)).toBe(replacement);
+	});
+
+	it("keeps a pending wallet protected on an open page when the approval component unmounts", async () => {
+		const first = await mountTab(primary);
+		const wallet = gate();
+		signApproval.mockImplementationOnce(async () => {
+			await wallet.promise;
+			throw new AbstractWalletError("Wallet rejected signature");
+		});
+		let done!: Promise<unknown>;
+		await act(async () => {
+			done = first.approve().catch((error: unknown) => error);
+			await vi.advanceTimersByTimeAsync(0);
+			expect(signApproval).toHaveBeenCalledOnce();
+		});
+		first.unmount();
+		await act(async () => {
+			await vi.advanceTimersByTimeAsync(60_000);
+			expect(await done).toBeInstanceOf(BuilderFeeApprovalInProgressError);
+		});
+		const next = await mountTab(primary);
+		await act(async () => {
+			const retry = next.approve().catch((error: unknown) => error);
+			await vi.advanceTimersByTimeAsync(15_000);
+			expect(await retry).toBeInstanceOf(BuilderFeeApprovalInProgressError);
+			wallet.release();
+			await vi.advanceTimersByTimeAsync(0);
+		});
+		expect(signApproval).toHaveBeenCalledOnce();
+	});
+
 	it.each([
-		["still insufficient", 0, 2],
-		["sufficient", FEE, 1],
+		["insufficient", 0, 1],
+		["sufficient", FEE + 1, 0],
+	] as const)("recovers after the holding page closes with %s allowance", async (_state, observed, newSignatures) => {
+		const { closeHoldingPage } = installLocks();
+		const first = await mountTab(primary);
+		const pendingWallet = gate();
+		signApproval.mockImplementationOnce(() => pendingWallet.promise);
+		await act(async () => {
+			void first.approve().catch(() => undefined);
+			await vi.advanceTimersByTimeAsync(0);
+		});
+		expect(signApproval).toHaveBeenCalledOnce();
+		first.unmount();
+		closeHoldingPage();
+		expect(localStorage.getItem(PENDING_KEY)).not.toBeNull();
+		const next = await mountTab(primary);
+		const readFee = info.Mainnet.maxBuilderFee;
+		readFee.mockClear();
+		readFee.mockResolvedValueOnce(0).mockImplementationOnce(async () => {
+			expect(localStorage.getItem(PENDING_KEY)).toBeNull();
+			return observed;
+		});
+		signApproval.mockClear();
+		await act(async () => {
+			await expect(next.approve()).resolves.toBeUndefined();
+		});
+		expect(readFee.mock.calls[1]?.[0]).toEqual({ user: OWNER, builder: BUILDER });
+		expect(signApproval).toHaveBeenCalledTimes(newSignatures);
+		expect(localStorage.getItem(PENDING_KEY)).toBeNull();
+	});
+
+	it("reports a live approval immediately and succeeds on a fresh click after it settles", async () => {
+		const first = await mountTab(primary);
+		const second = await mountTab(primary);
+		const wallet = gate();
+		signApproval.mockImplementationOnce(async () => {
+			await wallet.promise;
+			allowances.set(allowanceKey(primary.env, OWNER, BUILDER), FEE);
+		});
+		const key = infoKey("maxBuilderFee", { user: OWNER, builder: BUILDER }, "Mainnet");
+		await act(async () => {
+			const submission = first.approve();
+			await vi.advanceTimersByTimeAsync(0);
+			const record = JSON.parse(localStorage.getItem(PENDING_KEY) ?? "null");
+			expect(record?.id).toEqual(expect.any(String));
+			const { held } = await navigator.locks.query();
+			expect(held?.map((lock) => lock.name)).toEqual([expect.stringContaining(record.id)]);
+			let outcome: unknown;
+			const attempt = second.approve().catch((error: unknown) => {
+				outcome = error;
+			});
+			await vi.advanceTimersByTimeAsync(0);
+			expect(outcome).toBeInstanceOf(BuilderFeeApprovalInProgressError);
+			expect(signApproval).toHaveBeenCalledOnce();
+			wallet.release();
+			await Promise.all([submission, attempt]);
+			expect((await navigator.locks.query()).held).toEqual([]);
+			await second.approve();
+			expect(second.client.getQueryData(key)).toBe(FEE);
+		});
+		expect(signApproval).toHaveBeenCalledOnce();
+	});
+
+	it("allows a new explicit approval after a definite wallet rejection", async () => {
+		const first = await mountTab(primary);
+		const second = await mountTab(primary);
+		const refusal = new AbstractWalletError("Wallet rejected signature");
+		signApproval.mockRejectedValueOnce(refusal);
+		await act(async () => {
+			await expect(first.approve()).rejects.toBe(refusal);
+			await second.approve();
+		});
+		expect(signApproval).toHaveBeenCalledTimes(2);
+	});
+
+	it("keeps the live attempt until a definite rejection can clear its record under the main lock", async () => {
+		const first = await mountTab(primary);
+		const wallet = gate();
+		const refusal = new AbstractWalletError("Wallet rejected signature");
+		signApproval.mockImplementationOnce(async () => {
+			await wallet.promise;
+			throw refusal;
+		});
+		await act(async () => {
+			const original = first.approve().catch((error: unknown) => error);
+			await vi.advanceTimersByTimeAsync(0);
+			const record = localStorage.getItem(PENDING_KEY);
+			expect(record).not.toBeNull();
+			const blocker = gate();
+			const hold = navigator.locks.request(APPROVAL_LOCK, { mode: "exclusive" }, () => blocker.promise);
+			await vi.advanceTimersByTimeAsync(0);
+			wallet.release();
+			await vi.advanceTimersByTimeAsync(12_000);
+			expect(localStorage.getItem(PENDING_KEY)).toBe(record);
+			expect((await navigator.locks.query()).held).toHaveLength(2);
+			blocker.release();
+			await hold;
+			expect(await original).toBe(refusal);
+			expect(localStorage.getItem(PENDING_KEY)).toBeNull();
+			expect((await navigator.locks.query()).held).toEqual([]);
+		});
+		expect(signApproval).toHaveBeenCalledOnce();
+	});
+
+	it("lets a new tab recover the record after settlement times out waiting for the main lock", async () => {
+		const first = await mountTab(primary);
+		const next = await mountTab(primary);
+		const wallet = gate();
+		const refusal = new AbstractWalletError("Wallet rejected signature");
+		signApproval.mockImplementationOnce(async () => {
+			await wallet.promise;
+			throw refusal;
+		});
+		await act(async () => {
+			const original = first.approve().catch((error: unknown) => error);
+			await vi.advanceTimersByTimeAsync(0);
+			const record = localStorage.getItem(PENDING_KEY);
+			expect(record).not.toBeNull();
+			const blocker = gate();
+			const hold = navigator.locks.request(APPROVAL_LOCK, { mode: "exclusive" }, () => blocker.promise);
+			await vi.advanceTimersByTimeAsync(0);
+			wallet.release();
+			await vi.advanceTimersByTimeAsync(14_999);
+			expect((await navigator.locks.query()).held).toHaveLength(2);
+			await vi.advanceTimersByTimeAsync(1);
+			expect((await navigator.locks.query()).held?.map((lock) => lock.name)).toEqual([APPROVAL_LOCK]);
+			expect(await original).toBe(refusal);
+			expect(localStorage.getItem(PENDING_KEY)).toBe(record);
+			blocker.release();
+			await hold;
+			info.Mainnet.maxBuilderFee.mockResolvedValueOnce(0).mockImplementationOnce(async () => {
+				expect(localStorage.getItem(PENDING_KEY)).toBeNull();
+				return 0;
+			});
+			await next.approve();
+			expect(localStorage.getItem(PENDING_KEY)).toBeNull();
+		});
+		expect(signApproval).toHaveBeenCalledTimes(2);
+	});
+
+	it.each([
+		["insufficient", 0],
+		["sufficient", FEE + 1],
 	] as const)(
-		"checks the %s allowance after the first submission has an unknown outcome",
-		async (_case, amount, expectedSignatures) => {
-			const first = await mountTab(primary);
-			const second = await mountTab(primary);
+		"reconciles an unknown SDK outcome against %s allowance before releasing the live lock",
+		async (_case, amount) => {
+			const tab = await mountTab(primary);
+			const next = await mountTab(primary);
 			const response = gate();
+			const observed = gate();
+			const unknown = new Error("lost exchange response");
+			const readFee = info.Mainnet.maxBuilderFee;
 			signApproval.mockImplementationOnce(async () => {
 				await response.promise;
-				allowances.set(allowanceKey(primary.env, OWNER, BUILDER), amount);
-				throw new Error("lost exchange response");
+				throw unknown;
 			});
-
+			let readStarted = false;
 			await act(async () => {
-				const firstDone = first.approve().catch((error: unknown) => error);
+				const original = tab.approve().catch((error: unknown) => error);
 				await vi.advanceTimersByTimeAsync(0);
-				expect(signApproval).toHaveBeenCalledOnce();
-				const secondDone = second.approve();
-				await vi.advanceTimersByTimeAsync(0);
-				const signaturesBeforeFirstSettled = signApproval.mock.calls.length;
+				const record = localStorage.getItem(PENDING_KEY);
+				expect(record).not.toBeNull();
+				readFee.mockImplementationOnce(async () => {
+					readStarted = true;
+					await observed.promise;
+					allowances.set(allowanceKey(primary.env, OWNER, BUILDER), amount);
+					return amount;
+				});
 				response.release();
-				expect(await firstDone).toMatchObject({ message: "lost exchange response" });
-				await secondDone;
-				expect(signaturesBeforeFirstSettled).toBe(1);
+				await vi.advanceTimersByTimeAsync(0);
+				expect(readStarted).toBe(true);
+				const id = JSON.parse(record ?? "null").id;
+				expect((await navigator.locks.query()).held?.map((lock) => lock.name)).toContainEqual(
+					expect.stringContaining(id),
+				);
+				expect(localStorage.getItem(PENDING_KEY)).not.toBeNull();
+				observed.release();
+				if (amount < FEE) expect(await original).toBe(unknown);
+				else {
+					expect(await original).toBeUndefined();
+					const key = infoKey("maxBuilderFee", { user: OWNER, builder: BUILDER }, primary.env);
+					expect(tab.client.getQueryData(key)).toBe(amount);
+				}
+				expect(localStorage.getItem(PENDING_KEY)).toBeNull();
+				expect((await navigator.locks.query()).held).toEqual([]);
+				expect(signApproval).toHaveBeenCalledOnce();
+				await next.approve();
+				expect(signApproval).toHaveBeenCalledTimes(amount < FEE ? 2 : 1);
 			});
-			expect(signApproval).toHaveBeenCalledTimes(expectedSignatures);
 		},
 	);
+
+	it("allows an explicit retry after the unknown outcome read times out", async () => {
+		const tab = await mountTab(primary);
+		const next = await mountTab(primary);
+		const readFee = info.Mainnet.maxBuilderFee;
+		const reading = gate();
+		const unknown = new Error("lost exchange response");
+		let readSignal: AbortSignal | undefined;
+		signApproval.mockImplementationOnce(async () => {
+			readFee.mockImplementationOnce(async (_params, signal) => {
+				readSignal = signal;
+				await reading.promise;
+				return 0;
+			});
+			throw unknown;
+		});
+		await act(async () => {
+			const original = tab.approve().catch((error: unknown) => error);
+			await vi.advanceTimersByTimeAsync(9_999);
+			expect(readSignal?.aborted).toBe(false);
+			await vi.advanceTimersByTimeAsync(1);
+			expect(readSignal?.aborted).toBe(true);
+			expect(await original).toBe(unknown);
+			expect(localStorage.getItem(PENDING_KEY)).toBeNull();
+			expect((await navigator.locks.query()).held).toEqual([]);
+			reading.release();
+			await next.approve();
+		});
+		expect(signApproval).toHaveBeenCalledTimes(2);
+	});
 });

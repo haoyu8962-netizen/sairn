@@ -307,6 +307,10 @@ msgstr "8小时资金费率"
 msgid "90 days"
 msgstr "90 天"
 
+#: src/lib/errors/action-error.ts
+msgid "A builder fee approval is still pending. Check the wallet or browser tab where you started it."
+msgstr "有一笔 Builder 手续费授权仍在等待确认。请查看发起授权时使用的钱包或浏览器标签页。"
+
 #: src/components/trade/components/global-settings-modal.tsx
 msgid "A confirmation is shown before each market close."
 msgstr "每次市价平仓前都会显示确认。"
@@ -9783,6 +9787,10 @@ msgstr "此跨链路径需要不受支持的消息签名，未提交。"
 #: src/lib/lifi/bridge-execution-state.ts
 msgid "This bridge was interrupted by a page reload. Retry to resume status tracking."
 msgstr "此次跨链因页面刷新而中断。请重试以恢复状态跟踪。"
+
+#: src/lib/errors/action-error.ts
+msgid "This browser cannot safely coordinate builder fee approvals across tabs. Check site storage or use a supported browser."
+msgstr "此浏览器无法在多个标签页之间安全协调 Builder 手续费授权。请检查网站存储设置，或使用受支持的浏览器。"
 
 #: src/lib/errors/action-error.ts
 msgid "This browser cannot safely coordinate funds operations across tabs. Use a supported browser."

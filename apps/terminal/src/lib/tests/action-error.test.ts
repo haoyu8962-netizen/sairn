@@ -6,6 +6,10 @@ import { i18n, type Messages } from "@lingui/core";
 import { msg } from "@lingui/core/macro";
 import { AbstractWalletError, ApiRequestError, HttpRequestError } from "@nktkas/hyperliquid";
 import {
+	BuilderFeeApprovalInProgressError,
+	BuilderFeeApprovalUnavailableError,
+} from "@sairn/hl-react/internal/exchange/builder-fee-approval-errors";
+import {
 	FundsActionLockTimeoutError,
 	FundsActionLockUnavailableError,
 } from "@sairn/hl-react/internal/exchange/funds-action-lock";
@@ -15,6 +19,7 @@ import {
 } from "@sairn/hl-react/internal/exchange/request-scheduler";
 import { LegalActionNotAllowedError } from "@sairn/hl-react/legal";
 import { AgentRegistrationPreExecutionGuardTimeoutError } from "@sairn/hl-react/signing/agent-registration-session";
+import { TradingAuthorizationIncompleteError } from "@sairn/hl-react/signing/use-trading-authorization";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { OrderBatchResolutionError } from "@/domain/trade/order-tracking";
 import {
@@ -554,6 +559,23 @@ describe("classifyActionError", () => {
 		],
 	])("maps the hl-react and wallet adapter message %s", (message, expected) => {
 		expect(describeActionError(new Error(message), translate, getNumberFormatters())).toBe(expected);
+	});
+
+	it.each([
+		[
+			new BuilderFeeApprovalInProgressError(),
+			"A builder fee approval is still pending. Check the wallet or browser tab where you started it.",
+		],
+		[
+			new BuilderFeeApprovalUnavailableError(),
+			"This browser cannot safely coordinate builder fee approvals across tabs. Check site storage or use a supported browser.",
+		],
+		[
+			new TradingAuthorizationIncompleteError({ cause: new BuilderFeeApprovalInProgressError() }),
+			"A builder fee approval is still pending. Check the wallet or browser tab where you started it.",
+		],
+	])("describes builder fee coordination for %s", (error, expected) => {
+		expect(describeActionError(error, translate, getNumberFormatters())).toBe(expected);
 	});
 
 	it("uses stable hl-react and deposit error names instead of their English messages", () => {

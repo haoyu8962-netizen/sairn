@@ -263,6 +263,10 @@ msgstr "8時間資金調達率"
 msgid "90 days"
 msgstr "90日"
 
+#: src/lib/errors/action-error.ts
+msgid "A builder fee approval is still pending. Check the wallet or browser tab where you started it."
+msgstr "ビルダー手数料の承認が保留中です。承認を開始したウォレットまたはブラウザーのタブを確認してください。"
+
 #: src/components/trade/components/global-settings-modal.tsx
 msgid "A confirmation is shown before each market close."
 msgstr "成行決済のたびに確認画面を表示します。"
@@ -8760,6 +8764,10 @@ msgstr "このブリッジ経路は未対応のメッセージ署名を必要と
 #: src/lib/lifi/bridge-execution-state.ts
 msgid "This bridge was interrupted by a page reload. Retry to resume status tracking."
 msgstr "ページの再読み込みによりブリッジが中断されました。再試行して状況追跡を再開してください。"
+
+#: src/lib/errors/action-error.ts
+msgid "This browser cannot safely coordinate builder fee approvals across tabs. Check site storage or use a supported browser."
+msgstr "このブラウザーでは、複数のタブ間でビルダー手数料の承認を安全に管理できません。サイトのストレージ設定を確認するか、対応ブラウザーを使用してください。"
 
 #: src/lib/errors/action-error.ts
 msgid "This browser cannot safely coordinate funds operations across tabs. Use a supported browser."

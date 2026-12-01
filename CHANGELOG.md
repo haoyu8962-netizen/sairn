@@ -179,7 +179,9 @@ changes, not evidence that a build has been deployed or accepted on real devices
 - Builder fee approval: two tabs of the same account no longer each ask the wallet to approve the same
   builder fee. Approvals for one network, account and builder now wait for each other, and the second
   re-reads the approved amount and signs nothing when it is already approved. Browsers without the Web
-  Locks API cannot approve the builder fee, as they already cannot run funds actions.
+  Locks API cannot approve the builder fee, as they already cannot run funds actions. While one tab's
+  approval is still open in the wallet, another tab says so instead of asking again; once that tab is
+  closed, the next approval re-reads the approved amount and continues.
 - Market Close and Reverse on a position whose market has a running TWAP now say that a TWAP is
   active, as Close All already did, instead of "Another order for this market is still being
   confirmed.", which suggested that waiting would help. Nothing is sent in either case.

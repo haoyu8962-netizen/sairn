@@ -307,6 +307,10 @@ msgstr "Financiación 8 h"
 msgid "90 days"
 msgstr "90 días"
 
+#: src/lib/errors/action-error.ts
+msgid "A builder fee approval is still pending. Check the wallet or browser tab where you started it."
+msgstr "Hay una autorización de comisión de Builder pendiente. Revisa la cartera o la pestaña del navegador desde la que la iniciaste."
+
 #: src/components/trade/components/global-settings-modal.tsx
 msgid "A confirmation is shown before each market close."
 msgstr "Se muestra una confirmación antes de cada cierre a mercado."
@@ -9783,6 +9787,10 @@ msgstr "Esta ruta de puente requiere una firma de mensaje no compatible y no se 
 #: src/lib/lifi/bridge-execution-state.ts
 msgid "This bridge was interrupted by a page reload. Retry to resume status tracking."
 msgstr "Este puente se interrumpió al recargar la página. Vuelve a intentarlo para reanudar el seguimiento del estado."
+
+#: src/lib/errors/action-error.ts
+msgid "This browser cannot safely coordinate builder fee approvals across tabs. Check site storage or use a supported browser."
+msgstr "Este navegador no puede coordinar de forma segura las autorizaciones de comisiones de Builder entre pestañas. Revisa la configuración de almacenamiento del sitio o usa un navegador compatible."
 
 #: src/lib/errors/action-error.ts
 msgid "This browser cannot safely coordinate funds operations across tabs. Use a supported browser."
