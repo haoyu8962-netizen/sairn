@@ -1,19 +1,25 @@
 import { readdirSync, readFileSync } from "node:fs";
 import { relative, resolve } from "node:path";
+import ts from "typescript";
 import { describe, expect, it } from "vitest";
 
 const SRC_DIR = resolve(__dirname, "../..");
 const FORMAT_MODULE = resolve(SRC_DIR, "lib/format.ts");
-const NUMBER_INPUT_MODULE = resolve(SRC_DIR, "components/ui/number-input.tsx");
 const RAW_INTL_PATTERN = /\.toLocale(?:String|TimeString|DateString)\(|\bIntl\.[A-Z][A-Za-z]+\(/g;
-const DECIMAL_INPUT_PATTERN = /inputMode="decimal"/g;
-const NORMALIZING_INPUT_OWNERS = new Set(["NumberInput", "PriceInput", "MobileTradePriceField"]);
-const DECIMAL_NORMALIZERS = ["normalizeDecimalInput(", "normalizeDecimalInputEvent("];
-/**
- * Bare decimal inputs that are placeholders only: every product caller of the frame passes its own
- * `input`, and the bare element exists for geometry parity (`trade-form-views.test.tsx`).
- */
-const PLACEHOLDER_DECIMAL_INPUTS = new Set(["components/trade/tradebox/trade-input-frame-view.tsx"]);
+// The external change handler of these components receives NumberInput's normalized event.
+const NORMALIZING_COMPONENTS = new Set([
+	"components/ui/number-input.tsx#NumberInput",
+	"components/ui/price-input.tsx#PriceInput",
+	"components/trade/mobile/mobile-trade-price-field.tsx#MobileTradePriceField",
+]);
+const NORMALIZERS = new Set([
+	"lib/format.ts#normalizeDecimalInput",
+	"components/ui/decimal-input-event.ts#normalizeDecimalInputEvent",
+]);
+const EXPECTED_VIOLATIONS = [
+	// Geometry fallback only. The production callers supply their own input (trade-form-views.test.tsx).
+	"components/trade/tradebox/trade-input-frame-view.tsx:47 <input>",
+];
 
 describe("locale format contract", () => {
 	it("keeps every Intl formatter inside lib/format.ts", () => {
@@ -35,28 +41,255 @@ describe("locale format contract", () => {
 
 		for (const filePath of findSourceFiles(SRC_DIR)) {
 			const relativePath = relative(SRC_DIR, filePath);
-			if (filePath === NUMBER_INPUT_MODULE || PLACEHOLDER_DECIMAL_INPUTS.has(relativePath)) continue;
+			if (!filePath.endsWith(".tsx")) continue;
 			const source = readFileSync(filePath, "utf8");
-			const normalizes = DECIMAL_NORMALIZERS.some((token) => source.includes(token));
-			for (const match of source.matchAll(DECIMAL_INPUT_PATTERN)) {
-				const owner = enclosingTagName(source, match.index);
-				if (NORMALIZING_INPUT_OWNERS.has(owner) || normalizes) continue;
-				violations.push(`${relativePath}:${lineOf(source, match.index)} <${owner} inputMode="decimal">`);
+			for (const { line, tag } of findDecimalInputViolations(source, relativePath)) {
+				violations.push(`${relativePath}:${line} <${tag}>`);
 			}
 		}
 
-		expect(violations).toEqual([]);
+		expect(violations).toEqual(EXPECTED_VIOLATIONS);
 	});
 });
 
-function lineOf(source: string, index: number): number {
-	return source.slice(0, index).split("\n").length;
+const EVENT_IMPORT = 'import { normalizeDecimalInputEvent } from "@/components/ui/decimal-input-event";';
+
+describe("decimal input contract checker", () => {
+	it.each<[string, string, number[]]>([
+		[
+			"inline normalization",
+			'<input inputMode="decimal" onChange={e => setX(normalizeDecimalInputEvent(e).target.value)} />',
+			[],
+		],
+		["raw value", '<input inputMode="decimal" onChange={e => setX(e.target.value)} />', [2]],
+		[
+			"one raw sibling",
+			`<>
+<input inputMode="decimal" onChange={e => setX(normalizeDecimalInputEvent(e).target.value)} />
+<input inputMode="decimal" onChange={e => setY(e.target.value)} />
+</>`,
+			[4],
+		],
+		[
+			"named declaration",
+			`function change(e) { setX(normalizeDecimalInputEvent(e).target.value) }
+<input inputMode="decimal" onChange={change} />`,
+			[],
+		],
+		[
+			"named arrow",
+			`const change = e => setX(normalizeDecimalInputEvent(e).target.value);
+<input inputMode="decimal" onChange={change} />`,
+			[],
+		],
+		[
+			"shadowed handler",
+			`function change(e) { normalizeDecimalInputEvent(e) }
+function Form({change}) { return <input inputMode="decimal" onChange={change} /> }`,
+			[3],
+		],
+		[
+			"different handler",
+			`function change(e) { setX(e.target.value) }
+<input inputMode="decimal" onBlur={e => normalizeDecimalInputEvent(e)} onChange={change} />`,
+			[3],
+		],
+		[
+			"imported handler",
+			`import { change } from "./other";
+<input inputMode="decimal" onChange={change} />`,
+			[3],
+		],
+		[
+			"nested function",
+			'<input inputMode="decimal" onChange={e => { function unused() { normalizeDecimalInputEvent(e) } setX(e.target.value) }} />',
+			[2],
+		],
+		["conditional mode", '<input inputMode={allowDecimals ? "decimal" : "numeric"} onChange={props.change} />', [2]],
+		["forwarded mode", "<input inputMode={props.inputMode} onChange={props.change} />", [2]],
+		["numeric mode", '<input inputMode="numeric" onChange={props.change} />', []],
+		[
+			"string helper in onInput",
+			`import { normalizeDecimalInput as decimal } from "@/lib/format";
+<input inputMode={'decimal'} onInput={e => setX(decimal(e.target.value))} />`,
+			[],
+		],
+		[
+			"raw onChange next to normalized onInput",
+			'<input inputMode="decimal" onInput={e => normalizeDecimalInputEvent(e)} onChange={props.change} />',
+			[2],
+		],
+		[
+			"onInput side effect alongside change",
+			'<input inputMode="decimal" onInput={clearMaxSelection} onChange={e => normalizeDecimalInputEvent(e)} />',
+			[],
+		],
+		[
+			"typed spread props",
+			'function Field(props: {inputMode: "decimal", onChange: Handler}) { return <input {...props} /> }',
+			[2],
+		],
+		[
+			"spread props",
+			`const props = {inputMode: "decimal", onChange: e => setX(e.target.value)};
+<input {...props} />`,
+			[3],
+		],
+		[
+			"shorthand handler",
+			`const onChange = e => normalizeDecimalInputEvent(e);
+<input {...{inputMode: "decimal", onChange}} />`,
+			[],
+		],
+		["known spread handler", '<input {...{inputMode: "decimal", onChange: e => normalizeDecimalInputEvent(e)}} />', []],
+		["opaque override", '<input inputMode="decimal" onChange={e => normalizeDecimalInputEvent(e)} {...props} />', [2]],
+		[
+			"unresolved import resembling a source path",
+			`import { normalizeDecimalInput as normalize } from "lib/format";
+<input inputMode="decimal" onChange={e => setX(normalize(e.target.value))} />`,
+			[3],
+		],
+		[
+			"shadowed normalizer",
+			'function Field({normalizeDecimalInputEvent}) { return <input inputMode="decimal" onChange={e => normalizeDecimalInputEvent(e)} /> }',
+			[2],
+		],
+		[
+			"unrelated component named NumberInput",
+			'const NumberInput = other; <NumberInput inputMode="decimal" onChange={props.change} />',
+			[2],
+		],
+	])("checks %s", (_case, source, lines) => {
+		const violations = findDecimalInputViolations(`${EVENT_IMPORT}\n${source}`, "form.tsx");
+		expect(violations.map(({ line }) => line)).toEqual(lines);
+	});
+});
+
+function findDecimalInputViolations(source: string, relativePath: string) {
+	if (!source.includes("inputMode")) return [];
+	const path = resolve(SRC_DIR, relativePath);
+	const file = ts.createSourceFile(path, source, ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX);
+	// Bind local names with their lexical scope without loading the app or its dependency tree.
+	const options: ts.CompilerOptions = { noResolve: true, noLib: true, types: [], jsx: ts.JsxEmit.Preserve };
+	const host = ts.createCompilerHost(options);
+	host.getSourceFile = (filename) => (filename === path ? file : undefined);
+	const checker = ts.createProgram([path], options, host).getTypeChecker();
+	const violations: { line: number; tag: string }[] = [];
+
+	function visit(node: ts.Node) {
+		if (ts.isJsxOpeningElement(node) || ts.isJsxSelfClosingElement(node)) {
+			const mode = attributeValue(node.attributes, "inputMode", checker);
+			if (
+				mode !== undefined &&
+				(!mode || canBeDecimal(mode)) &&
+				!NORMALIZING_COMPONENTS.has(importedName(node.tagName, checker))
+			) {
+				const change = attributeValue(node.attributes, "onChange", checker);
+				const handler = change === undefined ? attributeValue(node.attributes, "onInput", checker) : change;
+				if (!handler || !handlerNormalizes(handler, checker)) {
+					const { line } = file.getLineAndCharacterOfPosition(node.getStart(file));
+					violations.push({ line: line + 1, tag: node.tagName.getText(file) });
+				}
+			}
+		}
+		ts.forEachChild(node, visit);
+	}
+	visit(file);
+	return violations;
 }
 
-function enclosingTagName(source: string, index: number): string {
-	const opening = source.lastIndexOf("<", index);
-	const match = /^<([A-Za-z][A-Za-z0-9.]*)/.exec(source.slice(opening));
-	return match?.[1] ?? "";
+function canBeDecimal(mode: ts.Expression): boolean {
+	if (ts.isStringLiteralLike(mode)) return mode.text === "decimal";
+	if (ts.isConditionalExpression(mode)) return canBeDecimal(mode.whenTrue) || canBeDecimal(mode.whenFalse);
+	return true;
+}
+
+function attributeValue(
+	attributes: ts.JsxAttributes,
+	name: string,
+	checker: ts.TypeChecker,
+): ts.Expression | null | undefined {
+	let value: ts.Expression | null | undefined;
+	for (const prop of attributes.properties) {
+		if (ts.isJsxAttribute(prop)) {
+			if (prop.name.getText() === name) {
+				const init = prop.initializer;
+				value = (init && ts.isJsxExpression(init) ? init.expression : init) ?? null;
+			}
+			continue;
+		}
+		const spread = checker.getTypeAtLocation(prop.expression);
+		const declaration = spread.getProperty(name)?.valueDeclaration;
+		if (declaration && ts.isPropertyAssignment(declaration)) {
+			value = declaration.initializer;
+		} else if (declaration && ts.isShorthandPropertyAssignment(declaration)) {
+			value = declaration.name;
+		} else if (declaration || (value !== undefined && spread.flags & (ts.TypeFlags.Any | ts.TypeFlags.Unknown))) {
+			if (!restExcludes(prop.expression, name, checker)) value = null;
+		}
+	}
+	return value;
+}
+
+// NumberInput spreads its remaining props after onChange, having already destructured onChange out.
+function restExcludes(expression: ts.Expression, name: string, checker: ts.TypeChecker): boolean {
+	const rest = checker.getSymbolAtLocation(expression)?.valueDeclaration;
+	if (!rest || !ts.isBindingElement(rest) || !rest.dotDotDotToken || !ts.isObjectBindingPattern(rest.parent))
+		return false;
+	return rest.parent.elements.some(
+		(binding) => !binding.dotDotDotToken && (binding.propertyName ?? binding.name).getText() === name,
+	);
+}
+
+function importedName(reference: ts.Node, checker: ts.TypeChecker): string {
+	const declaration = checker.getSymbolAtLocation(reference)?.declarations?.[0];
+	if (!declaration || !ts.isImportSpecifier(declaration)) return "";
+	const specifier = declaration.parent.parent.parent.moduleSpecifier;
+	if (!ts.isStringLiteral(specifier)) return "";
+	const name = (declaration.propertyName ?? declaration.name).text;
+	if (specifier.text === "react") return `react#${name}`;
+	const { resolvedModule } = ts.resolveModuleName(
+		specifier.text,
+		reference.getSourceFile().fileName,
+		{
+			moduleResolution: ts.ModuleResolutionKind.Bundler,
+			paths: { "@/*": [resolve(SRC_DIR, "*")] },
+		},
+		ts.sys,
+	);
+	return resolvedModule ? `${relative(SRC_DIR, resolvedModule.resolvedFileName)}#${name}` : "";
+}
+
+function handlerNormalizes(handler: ts.Expression, checker: ts.TypeChecker): boolean {
+	let body: ts.Node | undefined;
+	let callback: ts.Expression | undefined = handler;
+	if (ts.isIdentifier(handler)) {
+		const symbol = checker.getSymbolAtLocation(handler);
+		let declaration = symbol?.valueDeclaration;
+		if (declaration && ts.isShorthandPropertyAssignment(declaration)) {
+			declaration = checker.getShorthandAssignmentValueSymbol(declaration)?.valueDeclaration;
+		}
+		if (declaration && ts.isFunctionDeclaration(declaration)) body = declaration.body;
+		callback =
+			declaration && ts.isVariableDeclaration(declaration) && declaration.parent.flags & ts.NodeFlags.Const
+				? declaration.initializer
+				: undefined;
+	}
+	if (callback && ts.isCallExpression(callback) && importedName(callback.expression, checker) === "react#useCallback") {
+		callback = callback.arguments[0];
+	}
+	if (callback && (ts.isArrowFunction(callback) || ts.isFunctionExpression(callback))) body = callback.body;
+
+	function callsNormalizer(node: ts.Node): boolean {
+		if (ts.isFunctionLike(node)) return false;
+		if (ts.isCallExpression(node) && NORMALIZERS.has(importedName(node.expression, checker))) return true;
+		return ts.forEachChild(node, (child) => callsNormalizer(child) || undefined) ?? false;
+	}
+	return !!body && callsNormalizer(body);
+}
+
+function lineOf(source: string, index: number): number {
+	return source.slice(0, index).split("\n").length;
 }
 
 function findSourceFiles(directory: string): string[] {
