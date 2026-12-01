@@ -90,6 +90,10 @@ changes, not evidence that a build has been deployed or accepted on real devices
 
 ### Changed
 
+- The last mark price kept for the selected market is written to browser storage at most once every
+  five seconds instead of on every price change, and right away when the page is hidden or closed.
+  Entries older than an hour are removed when the store is read or written, and a damaged store is
+  replaced instead of blocking later saves.
 - The market selector keeps its search index while it is open instead of rebuilding it on every price
   frame (about once a second). Results, favourites, categories and searches in every language are
   unchanged; the index is rebuilt only when the market catalog, the perp annotations or the language

@@ -23,13 +23,16 @@ function installStorage(initialValue?: string): StorageHarness {
 			return values.size;
 		},
 	} as Storage;
+	const testDocument = Object.assign(new EventTarget(), { visibilityState: "visible" });
 	const testWindow = {
+		document: testDocument,
 		addEventListener: events.addEventListener.bind(events),
 		removeEventListener: events.removeEventListener.bind(events),
 		dispatchEvent: events.dispatchEvent.bind(events),
 	} as unknown as Window;
 	Object.defineProperty(testWindow, "localStorage", { configurable: true, value: storage });
 
+	vi.stubGlobal("document", testDocument);
 	vi.stubGlobal("window", testWindow);
 	vi.stubGlobal("localStorage", storage);
 	return { values, storage, window: testWindow };
@@ -44,9 +47,11 @@ function storageEvent(key: string | null) {
 describe("last mark cache", () => {
 	beforeEach(() => {
 		vi.resetModules();
+		vi.useFakeTimers();
 	});
 
 	afterEach(() => {
+		vi.useRealTimers();
 		vi.unstubAllGlobals();
 		vi.restoreAllMocks();
 	});
@@ -74,6 +79,8 @@ describe("last mark cache", () => {
 		saveLastMark("Mainnet", "BTC", "100", "99");
 
 		expect(harness.storage.getItem).toHaveBeenCalledTimes(1);
+		vi.advanceTimersByTime(5000);
+		expect(harness.storage.getItem).toHaveBeenCalledTimes(2);
 		expect(harness.storage.setItem).toHaveBeenCalledTimes(1);
 		expect(parseSpy).toHaveBeenCalledTimes(1);
 		expect(stringifySpy).toHaveBeenCalledTimes(1);
@@ -82,17 +89,79 @@ describe("last mark cache", () => {
 		});
 	});
 
-	it("persists actual mark and oracle changes", async () => {
-		vi.spyOn(Date, "now").mockReturnValue(3_000_000);
+	it("coalesces changing marks and persists the latest mark and oracle at the deadline", async () => {
+		const harness = installStorage();
+		const { saveLastMark, loadLastMark } = await import("@/lib/last-mark-cache");
+		for (let tick = 0; tick < 10; tick++) {
+			saveLastMark("Mainnet", "BTC", String(tick), String(tick + 1));
+			vi.advanceTimersByTime(100);
+		}
+		expect(loadLastMark("Mainnet", "BTC")?.markPx).toBe("9");
+		expect(harness.storage.setItem).not.toHaveBeenCalled();
+		vi.advanceTimersByTime(4000);
+		expect(harness.storage.setItem).toHaveBeenCalledTimes(1);
+		expect(JSON.parse(harness.values.get(STORAGE_KEYS.LAST_MARK) ?? "{}")["Mainnet:BTC"]).toMatchObject({
+			markPx: "9",
+			oraclePx: "10",
+		});
+	});
+
+	it.each(["visibilitychange", "pagehide"])("flushes pending values on %s only once", async (event) => {
 		const harness = installStorage();
 		const { saveLastMark } = await import("@/lib/last-mark-cache");
+		saveLastMark("Mainnet", "BTC", "1");
+		saveLastMark("Mainnet", "BTC", "2");
+		document.dispatchEvent(new Event("visibilitychange"));
+		expect(harness.storage.setItem).not.toHaveBeenCalled();
+		if (event === "pagehide") harness.window.dispatchEvent(new Event(event));
+		else {
+			Object.defineProperty(document, "visibilityState", { value: "hidden" });
+			document.dispatchEvent(new Event(event));
+		}
+		expect(JSON.parse(harness.values.get(STORAGE_KEYS.LAST_MARK) ?? "{}")["Mainnet:BTC"].markPx).toBe("2");
+		vi.advanceTimersByTime(5000);
+		expect(harness.storage.setItem).toHaveBeenCalledTimes(1);
+	});
 
-		saveLastMark("Mainnet", "BTC", "100", "99");
-		saveLastMark("Mainnet", "BTC", "101", "99");
-		saveLastMark("Mainnet", "BTC", "101", "100");
+	it.each(["read", "write"])("prunes other expired entries on %s", async (operation) => {
+		const harness = installStorage(
+			JSON.stringify({ "Mainnet:OLD": { markPx: "1", savedAt: Date.now() - LAST_MARK_TTL_MS } }),
+		);
+		const { saveLastMark, loadLastMark } = await import("@/lib/last-mark-cache");
+		expect(loadLastMark("Mainnet", "OLD")).not.toBeNull();
+		vi.advanceTimersByTime(1);
+		if (operation === "read") loadLastMark("Mainnet", "BTC");
+		else saveLastMark("Mainnet", "BTC", "2");
+		vi.advanceTimersByTime(5000);
+		expect(JSON.parse(harness.values.get(STORAGE_KEYS.LAST_MARK) ?? "{}")).not.toHaveProperty("Mainnet:OLD");
+	});
 
-		expect(harness.storage.getItem).toHaveBeenCalledTimes(1);
-		expect(harness.storage.setItem).toHaveBeenCalledTimes(3);
+	it("merges pending changes with a newer cross-document snapshot", async () => {
+		const harness = installStorage();
+		const { saveLastMark, loadLastMark } = await import("@/lib/last-mark-cache");
+		saveLastMark("Mainnet", "BTC", "1");
+		saveLastMark("Mainnet", "ETH", "2");
+		vi.advanceTimersByTime(1);
+		harness.values.set(STORAGE_KEYS.LAST_MARK, JSON.stringify({ "Mainnet:ETH": { markPx: "3", savedAt: Date.now() } }));
+		harness.window.dispatchEvent(storageEvent(STORAGE_KEYS.LAST_MARK));
+		expect(loadLastMark("Mainnet", "BTC")?.markPx).toBe("1");
+		expect(loadLastMark("Mainnet", "ETH")?.markPx).toBe("3");
+		vi.advanceTimersByTime(5000);
+		expect(Object.keys(JSON.parse(harness.values.get(STORAGE_KEYS.LAST_MARK) ?? "{}")).sort()).toEqual([
+			"Mainnet:BTC",
+			"Mainnet:ETH",
+		]);
+	});
+
+	it("preserves another tab's update when its storage event has not arrived before flushing", async () => {
+		const harness = installStorage();
+		const { saveLastMark } = await import("@/lib/last-mark-cache");
+		saveLastMark("Mainnet", "BTC", "1");
+		harness.values.set(STORAGE_KEYS.LAST_MARK, JSON.stringify({ "Testnet:BTC": { markPx: "2", savedAt: Date.now() } }));
+		harness.window.dispatchEvent(new Event("pagehide"));
+		const saved = JSON.parse(harness.values.get(STORAGE_KEYS.LAST_MARK) ?? "{}");
+		expect(saved["Mainnet:BTC"]?.markPx).toBe("1");
+		expect(saved["Testnet:BTC"]?.markPx).toBe("2");
 	});
 
 	it("refreshes an unchanged entry only after its TTL expires", async () => {
@@ -102,6 +171,7 @@ describe("last mark cache", () => {
 		const { loadLastMark, saveLastMark } = await import("@/lib/last-mark-cache");
 
 		saveLastMark("Mainnet", "BTC", "100");
+		vi.advanceTimersByTime(5000);
 		now += LAST_MARK_TTL_MS;
 		saveLastMark("Mainnet", "BTC", "100");
 		expect(harness.storage.setItem).toHaveBeenCalledTimes(1);
@@ -109,6 +179,7 @@ describe("last mark cache", () => {
 		now += 1;
 		expect(loadLastMark("Mainnet", "BTC")).toBeNull();
 		saveLastMark("Mainnet", "BTC", "100");
+		vi.advanceTimersByTime(5000);
 		expect(harness.storage.setItem).toHaveBeenCalledTimes(2);
 		expect(loadLastMark("Mainnet", "BTC")?.savedAt).toBe(now);
 	});
@@ -176,14 +247,19 @@ describe("last mark cache", () => {
 		expect(harness.storage.setItem).not.toHaveBeenCalled();
 	});
 
-	it("fails closed when a persisted entry has an invalid shape", async () => {
-		const harness = installStorage(JSON.stringify({ "Mainnet:BTC": { markPx: 100, savedAt: "now" } }));
-		const { loadLastMark, saveLastMark } = await import("@/lib/last-mark-cache");
-
-		expect(loadLastMark("Mainnet", "BTC")).toBeNull();
-		expect(() => saveLastMark("Mainnet", "BTC", "100")).not.toThrow();
-		expect(harness.storage.setItem).not.toHaveBeenCalled();
-	});
+	it.each(["{", "[]", JSON.stringify({ "Mainnet:BTC": { markPx: 100, savedAt: "now" } })])(
+		"repairs malformed storage %s",
+		async (value) => {
+			const harness = installStorage(value);
+			const { loadLastMark, saveLastMark } = await import("@/lib/last-mark-cache");
+			expect(loadLastMark("Mainnet", "BTC")).toBeNull();
+			vi.advanceTimersByTime(5000);
+			expect(harness.values.get(STORAGE_KEYS.LAST_MARK)).toBe("{}");
+			saveLastMark("Mainnet", "BTC", "100");
+			vi.advanceTimersByTime(5000);
+			expect(JSON.parse(harness.values.get(STORAGE_KEYS.LAST_MARK) ?? "{}")["Mainnet:BTC"].markPx).toBe("100");
+		},
+	);
 
 	it("fails closed when the browser blocks localStorage access", async () => {
 		const events = new EventTarget();
