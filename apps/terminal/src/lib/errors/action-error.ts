@@ -262,6 +262,7 @@ const NAMED_ERROR_FAILURES: Record<string, ActionFailure> = {
 	CctpDepositTrackingPersistenceError: msg`This browser could not store deposit recovery data, so this deposit was not submitted. Allow site storage, then try again.`,
 	ExchangeActionDeadlineError: NOT_SENT_IN_TIME,
 	ExchangeRequestInvalidatedError: coded("identity-changed"),
+	ExchangeResponseUnverifiedError: coded("request-unconfirmed"),
 	FundsActionLockTimeoutError: coded("funds-operation-busy"),
 	FundsActionLockUnavailableError: coded("funds-coordination-unavailable"),
 	MissingWalletError: coded("wallet-unavailable"),

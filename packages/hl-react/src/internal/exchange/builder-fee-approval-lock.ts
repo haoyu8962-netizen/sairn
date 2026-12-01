@@ -14,6 +14,7 @@ import {
 	ExchangeActionDeadlineError,
 	ExchangeRequestInvalidatedError,
 	type ExchangeSigningDeadlineSlot,
+	hasExchangeActionDeadlinePassed,
 } from "./request-scheduler";
 
 interface BuilderFeeApproval {
@@ -63,9 +64,14 @@ async function readAllowance(
 	}
 }
 
-async function withBuilderFeeLock<T>(name: string, waitMs: number, task: () => Promise<T>): Promise<T> {
+async function withBuilderFeeLock<T>(
+	name: string,
+	waitMs: number,
+	timeoutError: Error,
+	task: () => Promise<T>,
+): Promise<T> {
 	try {
-		return await runWithExclusiveActionLock(name, task, waitMs, new BuilderFeeApprovalInProgressError());
+		return await runWithExclusiveActionLock(name, task, waitMs, timeoutError);
 	} catch (error) {
 		if (error instanceof FundsActionLockUnavailableError)
 			throw new BuilderFeeApprovalUnavailableError({ cause: error });
@@ -138,26 +144,34 @@ export async function submitBuilderFeeIfNeeded(
 	const id = globalThis.crypto?.randomUUID?.();
 	if (!id) throw new BuilderFeeApprovalUnavailableError();
 
+	const busyError = new BuilderFeeApprovalInProgressError();
+	const deadlineError = new ExchangeActionDeadlineError();
+
 	// Acquire this attempt's lock before publishing its ID. Browser context destruction releases it.
-	return withBuilderFeeLock(pendingLock + id, remainingTime(deadline), async () => {
-		const observed = await withBuilderFeeLock(lockName, remainingTime(deadline), async () => {
+	return withBuilderFeeLock(pendingLock + id, remainingTime(deadline), deadlineError, async () => {
+		const observed = await withBuilderFeeLock(lockName, remainingTime(deadline), busyError, async () => {
 			assertCurrent();
 			const pending = readPendingBuilderFee(key);
 			if (pending !== null) {
-				if (await isAttemptLive(pendingLock + pending)) throw new BuilderFeeApprovalInProgressError();
+				if (await isAttemptLive(pendingLock + pending)) throw busyError;
 				writePendingBuilderFee(key, null);
 			}
-			const allowance = await readAllowance(approval, remainingTime(deadline), new ExchangeActionDeadlineError());
+			const allowance = await readAllowance(approval, remainingTime(deadline), deadlineError);
 			assertCurrent();
 			if (isBuilderFeeApproved(allowance, builder.f)) return allowance;
+			assertExchangeSigningDeadline(deadline);
 			writePendingBuilderFee(key, id);
+			if (hasExchangeActionDeadlinePassed(deadline)) {
+				writePendingBuilderFee(key, null);
+				throw deadlineError;
+			}
 		});
 		if (observed !== undefined) return { submitted: false, allowance: observed };
 		try {
 			return await submitAndVerify(approval, submit);
 		} finally {
 			// If cleanup fails, the next explicit attempt can reclaim the record once this lock is released.
-			await withBuilderFeeLock(lockName, EXCHANGE_ACTION_START_DEADLINE_MS, async () => {
+			await withBuilderFeeLock(lockName, EXCHANGE_ACTION_START_DEADLINE_MS, busyError, async () => {
 				if (readPendingBuilderFee(key) === id) writePendingBuilderFee(key, null);
 			}).catch(() => undefined);
 		}

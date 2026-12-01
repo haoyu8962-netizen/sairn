@@ -282,10 +282,12 @@ describe("cross-tab builder fee approval", () => {
 		},
 	);
 
-	it("abandons the lock wait at the original deadline without signing or replaying", async () => {
+	it("abandons the shared approval lock wait at the original deadline without signing or replaying", async () => {
 		const holder = gate();
-		const { request } = installLocks(holder.promise);
+		const { request } = installLocks();
+		const held = navigator.locks.request(APPROVAL_LOCK, { mode: "exclusive" }, () => holder.promise);
 		const tab = await mountTab(primary);
+		request.mockClear();
 		const deadline = startExchangeActionDeadline();
 		await act(async () => {
 			await vi.advanceTimersByTimeAsync(6_000);
@@ -294,13 +296,33 @@ describe("cross-tab builder fee approval", () => {
 				failure = error;
 			});
 			await vi.advanceTimersByTimeAsync(8_999);
-			expect(request).toHaveBeenCalledOnce();
+			expect(request.mock.calls.map(([name]) => name)).toEqual([
+				expect.stringMatching(/^hyperliquid_builder_fee_pending:/),
+				APPROVAL_LOCK,
+			]);
 			expect(failure).toBeUndefined();
 			await vi.advanceTimersByTimeAsync(1);
 			expect(failure).toBeInstanceOf(BuilderFeeApprovalInProgressError);
+			expect((await navigator.locks.query()).held?.map(({ name }) => name)).toEqual([APPROVAL_LOCK]);
 			holder.release();
-			await done;
+			await Promise.all([done, held]);
 			await vi.advanceTimersByTimeAsync(0);
+		});
+		expect(signApproval).not.toHaveBeenCalled();
+	});
+
+	it("reports a signing deadline if the browser delays granting the new attempt lock", async () => {
+		const grant = gate();
+		const { request } = installLocks(grant.promise);
+		const tab = await mountTab(primary);
+		await act(async () => {
+			const result = tab.approve().catch((error: unknown) => error);
+			await vi.advanceTimersByTimeAsync(15_000);
+			expect(request.mock.calls.map(([name]) => name)).toEqual([
+				expect.stringMatching(/^hyperliquid_builder_fee_pending:/),
+			]);
+			expect(await result).toBeInstanceOf(ExchangeActionDeadlineError);
+			grant.release();
 		});
 		expect(signApproval).not.toHaveBeenCalled();
 	});
@@ -378,7 +400,7 @@ describe("cross-tab builder fee approval", () => {
 		"confirms %s independently of a pre-lock query still in flight",
 		async (_flow, useApprove, initialReads) => {
 			const holder = gate();
-			installLocks(holder.promise);
+			const held = navigator.locks.request(APPROVAL_LOCK, { mode: "exclusive" }, () => holder.promise);
 			const tab = await mountTab(primary, useApprove);
 			const passiveFetch = gate();
 			const readFee = info.Mainnet.maxBuilderFee;
@@ -406,7 +428,7 @@ describe("cross-tab builder fee approval", () => {
 				await vi.advanceTimersByTimeAsync(0);
 				const completedWhileOldQueryPending = completed;
 				passiveFetch.release();
-				await Promise.all([approval, oldQuery]);
+				await Promise.all([approval, oldQuery, held]);
 				expect(completedWhileOldQueryPending).toBe(true);
 			});
 			expect(tab.client.getQueryData(key)).toBe(approvedAllowance);
@@ -481,6 +503,48 @@ describe("cross-tab builder fee approval", () => {
 				if (allowance === FEE) expect(result).toBeUndefined();
 				else expect(result).toBeInstanceOf(ExchangeActionDeadlineError);
 			});
+		},
+	);
+
+	it.each(["before publishing", "during storage write"])(
+		"lets the queued tab approve if the earlier attempt expires %s",
+		async (when) => {
+			const first = await mountTab(primary);
+			const second = await mountTab({ ...primary, owner: getAddress(OWNER) });
+			const { request } = installLocks();
+			const reading = gate();
+			const started = gate();
+			info.Mainnet.maxBuilderFee.mockResolvedValueOnce(0).mockImplementationOnce(async () => {
+				started.release();
+				await reading.promise;
+				return 0;
+			});
+			const setItem = Storage.prototype.setItem;
+			const writes = vi.spyOn(Storage.prototype, "setItem").mockImplementation(function (this: Storage, key, value) {
+				setItem.call(this, key, value);
+				if (key === PENDING_KEY && when === "during storage write") vi.setSystemTime(Date.now() + 1);
+			});
+			try {
+				await act(async () => {
+					const old = first.approve().catch((error: unknown) => error);
+					await started.promise;
+					await vi.advanceTimersByTimeAsync(10_000);
+					const fresh = second.approve().catch((error: unknown) => error);
+					await vi.advanceTimersByTimeAsync(0);
+					expect(request.mock.calls.filter(([name]) => name === APPROVAL_LOCK)).toHaveLength(2);
+					vi.setSystemTime(Date.now() + (when === "before publishing" ? 6_000 : 4_999));
+					reading.release();
+					expect(await old).toBeInstanceOf(ExchangeActionDeadlineError);
+					expect(await fresh).toBeUndefined();
+					expect(signApproval).toHaveBeenCalledOnce();
+					expect(signApproval.mock.calls[0][0].owner).toBe(getAddress(OWNER));
+					if (when === "before publishing") {
+						expect(writes.mock.calls.filter(([key]) => key === PENDING_KEY)).toHaveLength(1);
+					}
+				});
+			} finally {
+				writes.mockRestore();
+			}
 		},
 	);
 

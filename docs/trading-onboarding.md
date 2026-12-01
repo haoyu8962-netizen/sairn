@@ -208,8 +208,13 @@ The terminal must preserve this ordering:
    any older query for this network, owner and builder and caches the observed
    amount. This read-only success can finish after the signing deadline. Lock
    acquisition and the fresh pre-signing read share the original deadline.
-   For an insufficient allowance, the tab writes and verifies its attempt ID
-   under the shared lock. After releasing the shared lock it rechecks the owner,
+   If the browser delays granting the new attempt's own lock until that
+   deadline, Enable reports that the request expired. A timeout waiting for
+   another tab to release the shared lock reports an approval in progress.
+   For an insufficient allowance, the tab checks its deadline before writing
+   its attempt ID under the shared lock. If the write and readback cross the
+   deadline, it removes the ID before handing the lock to the next tab.
+   After releasing the shared lock it rechecks the owner,
    session, configured rate and deadline immediately before asking the wallet.
    Unavailable coordination or an unsuccessful or malformed allowance read
    fails closed.
@@ -222,7 +227,10 @@ The terminal must preserve this ordering:
    network, owner and builder. This read has its own ten-second timeout, the
    pinned SDK's default HTTP request timeout. A sufficient allowance confirms
    the approval. A low allowance, a failed read or a timeout preserves the
-   original approval error. To clear its record, the page waits up to 15 seconds
+   original approval error. When the exchange sent an unverified acknowledgement
+   and this read cannot confirm approval, Enable reports the request status as
+   unconfirmed and asks the user to review the account before retrying.
+   To clear its record, the page waits up to 15 seconds
    for the shared lock and checks the attempt ID. It releases the attempt's
    lock even if cleanup fails, so a later explicit call can recover the record
    and check the allowance again. A late SDK result still runs this cleanup

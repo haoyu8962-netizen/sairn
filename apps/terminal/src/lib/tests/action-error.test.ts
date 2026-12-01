@@ -5,6 +5,7 @@ import { SDKError, UnknownError } from "@lifi/sdk";
 import { i18n, type Messages } from "@lingui/core";
 import { msg } from "@lingui/core/macro";
 import { AbstractWalletError, ApiRequestError, HttpRequestError } from "@nktkas/hyperliquid";
+import { ExchangeResponseUnverifiedError } from "@sairn/hl-react/internal/exchange/action-acknowledgement";
 import {
 	BuilderFeeApprovalInProgressError,
 	BuilderFeeApprovalUnavailableError,
@@ -40,6 +41,7 @@ import {
 	formatExchangeErrorText,
 	parseExchangeErrorText,
 } from "@/lib/errors/exchange-error-text";
+import { formatTransferError } from "@/lib/errors/format";
 import { LocalizedActionError } from "@/lib/errors/localized-action-error";
 import { getNumberFormatters } from "@/lib/format";
 import { fundsActionFeedbackCause } from "@/lib/trade/funds-action-feedback";
@@ -327,6 +329,14 @@ describe("classifyActionError", () => {
 			entries: [{ index: 1, text: "Invalid TP/SL price." }],
 		});
 		expect(describeActionError(bulk, translate, getNumberFormatters())).toBe("Invalid TP/SL price.");
+	});
+
+	it("reports an unverified builder fee acknowledgement as unconfirmed", () => {
+		const error = new ExchangeResponseUnverifiedError("approveBuilderFee");
+		expect.soft(classifyActionError(error)).toEqual({ kind: "action-error", code: "request-unconfirmed" });
+		expect(formatTransferError(error, translate, getNumberFormatters())).toBe(
+			"The request status could not be confirmed. Review your account before retrying.",
+		);
 	});
 
 	it("reports transport results by status", () => {
