@@ -40,10 +40,10 @@ import {
 	usePendingOrderSubmissions,
 } from "@/stores/use-pending-order-store";
 import {
+	getModificationTrackedOid,
 	getNextTradingActionExpiryDelayMs,
 	getPendingTradingActionActions,
 	getPendingTradingActionSnapshot,
-	modificationTargetsOid,
 	type PendingOrderCancellation,
 	type PendingOrderModification,
 	usePendingOrderCancellations,
@@ -153,22 +153,28 @@ export function OrderReconciliation() {
 		}
 
 		for (const modification of modifications) {
+			const trackedOid = getModificationTrackedOid(modification);
 			if (
 				modification.env !== env ||
 				modification.owner !== owner ||
 				modification.phase === "submitting" ||
-				[modification.oid, modification.receiptOid].some(
-					(oid) => oid !== null && (completedCancellationOids.has(oid) || activeCancellationOids.has(oid)),
-				)
+				completedCancellationOids.has(trackedOid) ||
+				activeCancellationOids.has(trackedOid)
 			) {
 				continue;
 			}
 			if (!wasReceivedAfter(openOrdersReceivedAt, modification.monotonicRequestStartedAt)) continue;
-			const trackedOid = modification.receiptOid ?? modification.oid;
+			const awaitsReceiptOrder = modification.receiptOid !== null && modification.phase !== "unconfirmed";
 			const matches = openOrders.filter((order) => order.oid === trackedOid);
 			if (matches.length === 0) {
 				if (!wasReceivedAfter(openOrdersReceivedAt, modification.monotonicConfirmationStartedAt)) continue;
-				if (modification.receiptOid !== null && modification.phase !== "unconfirmed") continue;
+				if (awaitsReceiptOrder) continue;
+				if (
+					modification.receiptOid !== null &&
+					!wasReceivedAfter(openOrdersReceivedAt, modification.monotonicUnconfirmedAt)
+				) {
+					continue;
+				}
 				getPendingTradingActionActions().resolveModification(modification.id);
 				updatePendingTradingActionFeedback(modification, "modify", {
 					status: "unconfirmed",
@@ -199,6 +205,7 @@ export function OrderReconciliation() {
 				continue;
 			}
 			if (hasModificationTargetChanged(modification, latest)) {
+				if (awaitsReceiptOrder) continue;
 				const negativeConclusionStartedAt =
 					modification.phase === "unconfirmed"
 						? modification.monotonicUnconfirmedAt
@@ -365,7 +372,7 @@ function completeCancellation(
 		if (
 			modification.env === cancellation.env &&
 			modification.owner === cancellation.owner &&
-			cancellation.oids.some((oid) => modificationTargetsOid(modification, oid))
+			cancellation.oids.includes(getModificationTrackedOid(modification))
 		) {
 			updatePendingTradingActionFeedback(modification, "modify", {
 				status: "canceled",

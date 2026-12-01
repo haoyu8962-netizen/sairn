@@ -1,4 +1,5 @@
 import { msg } from "@lingui/core/macro";
+import type { OrderExecutionSummary } from "@/domain/trade/order-execution-summary";
 import { toBig } from "@/lib/trade/numbers";
 import {
 	getPendingTradingActionActions,
@@ -49,33 +50,58 @@ export function parseModifyReceipt(statuses: readonly unknown[] | undefined): Mo
 	return { kind: "none" };
 }
 
-function isFillWithinRequest(action: PendingOrderModification, statuses: readonly unknown[] | undefined): boolean {
+/**
+ * The fill a `filled` receipt reports against the size the modification asked for, or undefined when
+ * the receipt names more than was requested (which no modification of this order can explain).
+ */
+function readReceiptExecution(
+	action: PendingOrderModification,
+	statuses: readonly unknown[] | undefined,
+): OrderExecutionSummary | undefined {
 	const status = statuses?.[0];
-	if (!status || typeof status !== "object" || !("filled" in status)) return false;
+	if (!status || typeof status !== "object" || !("filled" in status)) return;
 	const filled = status.filled;
-	if (!filled || typeof filled !== "object" || !("totalSz" in filled) || typeof filled.totalSz !== "string") {
-		return false;
-	}
-	const totalSz = toBig(filled.totalSz);
-	const requested = toBig(action.expectedSize ?? action.originalSize);
-	return Boolean(totalSz && requested && totalSz.lte(requested));
+	const oid = readOid(filled);
+	if (oid === null || !filled || typeof filled !== "object" || !("totalSz" in filled) || !("avgPx" in filled)) return;
+	const { totalSz, avgPx } = filled;
+	if (typeof totalSz !== "string" || typeof avgPx !== "string") return;
+	const requestedSize = action.expectedSize ?? action.originalSize;
+	const filledSize = toBig(totalSz);
+	const requested = toBig(requestedSize);
+	if (!filledSize || !requested || filledSize.gt(requested)) return;
+	return {
+		evidence: "exchange-response",
+		filledSize: totalSz,
+		requestedSize,
+		averagePrice: avgPx,
+		orderIds: [oid],
+		completeness: filledSize.eq(requested) ? "full" : "partial",
+	};
 }
 
 /**
- * Records a modify receipt on its pending action: a fill settles it at once, a resting or waiting
+ * Records a modify receipt on its pending action: a fill settles it at once (Filled when it is the
+ * requested size, partially filled with the reported amount when it is less), a resting or waiting
  * status leaves it awaiting the open-orders snapshot (tracked by the receipt's order id), and an answer
- * without a valid status leaves it unconfirmed, so a remaining size alone cannot confirm it later.
+ * without a valid status, or a fill larger than requested, leaves it unconfirmed, so a remaining size
+ * alone cannot confirm it later.
  */
 export function settleModifyReceipt(
 	action: PendingOrderModification,
 	statuses: readonly unknown[] | undefined,
-): "awaiting" | "filled" | "unconfirmed" {
+): "awaiting" | "filled" | "partial" | "unconfirmed" {
 	const receipt = parseModifyReceipt(statuses);
 	const actions = getPendingTradingActionActions();
-	if (receipt.kind === "filled" && !isFillWithinRequest(action, statuses)) {
+	const execution = receipt.kind === "filled" ? readReceiptExecution(action, statuses) : undefined;
+	if (receipt.kind === "filled" && !execution) {
 		actions.markModificationUnconfirmed(action.id);
 		syncPendingTradingActionFeedback({ ...action, phase: "unconfirmed" }, "modify");
 		return "unconfirmed";
+	}
+	if (execution?.completeness === "partial") {
+		actions.resolveModification(action.id);
+		updatePendingTradingActionFeedback(action, "modify", { status: "partial", totalCount: 1, execution });
+		return "partial";
 	}
 	if (receipt.kind === "filled") {
 		actions.resolveModification(action.id);

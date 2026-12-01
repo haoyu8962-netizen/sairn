@@ -101,6 +101,7 @@ export function TwapReconciliation() {
 			entries: twapHistory.history,
 		};
 	}, [env, twapHistory]);
+	const twapEvidenceRef = useRef<TwapEvidence>(undefined);
 	const cancellationTasksRef = useRef<TwapCancellationTasks>(undefined);
 	useEffect(() => {
 		const tasks: TwapCancellationTasks = {
@@ -182,7 +183,10 @@ export function TwapReconciliation() {
 	}, [activeSubmissionIds, submissions]);
 
 	useEffect(() => {
-		if (!address) return;
+		if (!address) {
+			twapEvidenceRef.current = undefined;
+			return;
+		}
 
 		const owner = address.toLowerCase();
 		const activeCandidates: TwapCandidate[] =
@@ -203,6 +207,7 @@ export function TwapReconciliation() {
 					];
 				})
 			: [];
+		twapEvidenceRef.current = { env, owner, candidates: [...historyCandidates, ...activeCandidates] };
 
 		for (const submission of submissions) {
 			if (
@@ -220,7 +225,9 @@ export function TwapReconciliation() {
 			);
 			if (!candidate) continue;
 			getPendingTwapActions().markActive(submission.id);
-			void coordinateTwapReconciliation(submission, candidate);
+			void coordinateTwapReconciliation(submission, candidate, () =>
+				readTwapCandidate(twapEvidenceRef.current, submission, twapId),
+			);
 		}
 	}, [activeSubmissionIds, activeTwaps, activeTwapsStale, activeTwapsStatus, address, env, submissions, twapHistory]);
 
@@ -229,6 +236,25 @@ export function TwapReconciliation() {
 
 function isOwnedBy<T extends { user?: unknown }>(event: T | undefined, owner: string): event is T {
 	return typeof event?.user === "string" && event.user.toLowerCase() === owner;
+}
+
+type TwapEvidence = { env: string; owner: string; candidates: readonly TwapCandidate[] } | undefined;
+
+/**
+ * The lifecycle the host's latest history and fresh active list show for one TWAP id, read only while
+ * that evidence belongs to the submission's account and network.
+ */
+function readTwapCandidate(
+	evidence: TwapEvidence,
+	submission: PendingTwapSubmission,
+	twapId: number,
+): TwapCandidate | undefined {
+	if (!evidence || evidence.env !== submission.env || evidence.owner !== submission.user) return;
+	return selectTwapLifecycle(evidence.candidates.filter((entry) => entry.twapId === twapId)) ?? undefined;
+}
+
+function isRunningTwapStatus(status: TwapLifecycleStatus): boolean {
+	return status === "activated" || status === "waitingForTrigger";
 }
 
 type TwapCancellationOutcome = Parameters<typeof updatePendingTradingActionFeedback>[2];
@@ -399,12 +425,19 @@ function completeUnconfirmedTwapReconciliation(submission: PendingTwapSubmission
 	updateOrderQueueItem(ensureTwapSubmissionQueue(submission), { status: "unconfirmed", error });
 }
 
+/**
+ * Settles a submission from the evidence for its TWAP id. Promoting a running TWAP waits for the asset
+ * lock, which another tab may hold for a while, so the evidence is read again once the lock is held:
+ * an ending that arrived meanwhile releases the reservations and is reported instead of the start.
+ */
 async function coordinateTwapReconciliation(
 	submission: PendingTwapSubmission,
 	candidate: TwapCandidate,
+	readLatestCandidate: () => TwapCandidate | undefined,
 ): Promise<void> {
 	const identity = { env: submission.env, owner: submission.user, assetIds: [submission.intent.assetId] };
-	const ended = candidate.status !== "activated" && candidate.status !== "waitingForTrigger";
+	const ended = !isRunningTwapStatus(candidate.status);
+	let adopted = candidate;
 	if (ended && !(await releaseActiveTwapOrderAssetReservation(identity, candidate.twapId))) {
 		window.setTimeout(() => getPendingTwapActions().clearActive(submission.id), TWAP_RECONCILIATION_RETRY_MS);
 		return;
@@ -413,10 +446,13 @@ async function coordinateTwapReconciliation(
 		identity,
 		intent: submission.intent,
 		pendingSubmissionId: submission.id,
-		active:
-			candidate.status === "activated" || candidate.status === "waitingForTrigger"
-				? { twapId: candidate.twapId, startedAt: candidate.state.timestamp }
-				: undefined,
+		active: ended ? undefined : { twapId: candidate.twapId, startedAt: candidate.state.timestamp },
+		confirmActive: () => {
+			const latest = readLatestCandidate();
+			if (!latest) return;
+			adopted = latest;
+			return isRunningTwapStatus(latest.status) ? { twapId: latest.twapId, startedAt: latest.state.timestamp } : null;
+		},
 	});
 	if (!coordinated) {
 		window.setTimeout(() => getPendingTwapActions().clearActive(submission.id), TWAP_RECONCILIATION_RETRY_MS);
@@ -428,7 +464,7 @@ async function coordinateTwapReconciliation(
 		getPendingTwapActions().clearActive(submission.id);
 		return;
 	}
-	completeTwapReconciliation(completed, candidate);
+	completeTwapReconciliation(completed, adopted);
 }
 
 function completeTwapReconciliation(submission: PendingTwapSubmission, candidate: TwapCandidate): void {

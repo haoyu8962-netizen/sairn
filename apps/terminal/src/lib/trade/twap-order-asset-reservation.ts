@@ -61,11 +61,21 @@ export function promoteTwapReservationToActive(
 	return true;
 }
 
+type ActiveTwap = { twapId: number; startedAt: number };
+
+/**
+ * Releases the pending reservation, or promotes it to the active reservation of `active`. Waiting for
+ * the asset lock can take as long as another tab holds it, so `confirmActive` is read once the lock is
+ * held and before anything is written: it returns the TWAP still running, `null` once it has ended
+ * (its active and pending reservations are released instead), or `undefined` when nothing can be
+ * concluded, in which case nothing is written and the call reports failure.
+ */
 export async function reconcileTwapOrderAssetReservation(input: {
 	identity: OrderAssetLockIdentity;
 	intent: TwapIntent;
 	pendingSubmissionId: string;
-	active?: { twapId: number; startedAt: number };
+	active?: ActiveTwap;
+	confirmActive?: () => ActiveTwap | null | undefined;
 }): Promise<boolean> {
 	if (!input.active) {
 		return releaseOrderAssetReservations(input.identity, input.pendingSubmissionId);
@@ -73,14 +83,21 @@ export async function reconcileTwapOrderAssetReservation(input: {
 	const active = input.active;
 
 	try {
-		const result = await runWithOrderAssetLocks(input.identity, async (lease) =>
-			promoteTwapReservationToActive(lease, {
+		const result = await runWithOrderAssetLocks(input.identity, async (lease) => {
+			const current = input.confirmActive ? input.confirmActive() : active;
+			if (current === undefined) return false;
+			if (current === null) {
+				clearOrderAssetReservations(lease, getActiveTwapReservationId(active.twapId));
+				clearOrderAssetReservations(lease, input.pendingSubmissionId);
+				return true;
+			}
+			return promoteTwapReservationToActive(lease, {
 				intent: input.intent,
 				pendingSubmissionId: input.pendingSubmissionId,
-				twapId: active.twapId,
-				startedAt: active.startedAt,
-			}),
-		);
+				twapId: current.twapId,
+				startedAt: current.startedAt,
+			});
+		});
 		return result.supported && result.value;
 	} catch {
 		return false;

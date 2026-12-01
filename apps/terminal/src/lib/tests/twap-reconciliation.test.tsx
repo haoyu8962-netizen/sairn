@@ -9,6 +9,7 @@ import { OrderToast } from "@/components/trade/tradebox/order-toast";
 import { TwapReconciliation } from "@/components/trade/twap-reconciliation";
 import { selectTwapLifecycle, TWAP_RECONCILIATION_CONFIRMATION_WINDOW_MS, type TwapIntent } from "@/domain/trade/twap";
 import {
+	getOrderAssetLockName,
 	getOrderAssetReservationState,
 	reserveOrderAssets,
 	runWithOrderAssetLocks,
@@ -688,6 +689,63 @@ describe("TwapReconciliation", () => {
 				expect(selectTwapLifecycle(statuses.map((status) => ({ status, time: seconds })))?.status).toBe("activated");
 			},
 		);
+
+		it("adopts an ending that arrives while the promotion waits for the asset lock (R3-T01)", async () => {
+			const assetLock = getOrderAssetLockName({ env: "Mainnet", owner: USER }, 7);
+			let heldElsewhere = true;
+			const waiting: Array<() => void> = [];
+			const manager = {
+				request(name: string, _options: LockOptions, callback: (lock: Lock | null) => unknown) {
+					const run = () => Promise.resolve(callback({ name, mode: "exclusive" } as Lock));
+					if (name !== assetLock || !heldElsewhere) return run();
+					return new Promise((resolve) => waiting.push(() => resolve(run())));
+				},
+			} as unknown as LockManager;
+			Object.defineProperty(window.navigator, "locks", { configurable: true, value: manager });
+			async function settle() {
+				await act(async () => {
+					root.render(createReconciliation());
+					for (let index = 0; index < 10; index += 1) await Promise.resolve();
+				});
+			}
+			const submission = addSubmission({ twapId: 42 });
+			mocks.activeData = { dex: "", user: USER, states: [[42, createTwapState()]] };
+			await settle();
+			expect(waiting).toHaveLength(1);
+			expect(getOrderQueueItem(`reconcile-${submission.id}`)).toMatchObject({ status: "confirming" });
+
+			mocks.historyData = { user: USER, isSnapshot: true, history: [historyEvent("terminated", seconds + 1)] };
+			await settle();
+			heldElsewhere = false;
+			for (const resume of waiting.splice(0)) resume();
+			await settle();
+
+			const item = getOrderQueueItem(`reconcile-${submission.id}`);
+			expect(item).toMatchObject({ status: "canceled" });
+			expect(item?.message ? i18n._(item.message) : null).toBe("TWAP terminated");
+			expect(hasPendingTwapForAsset("Mainnet", USER, 7)).toBe(false);
+			expect(
+				Object.keys(window.localStorage).some((key) => window.localStorage.getItem(key)?.includes("active-twap:42")),
+			).toBe(false);
+		});
+
+		it("promotes with the evidence read under the asset lock when the TWAP is still running (R3-T01)", async () => {
+			const submission = addSubmission({ twapId: 42 });
+			mocks.activeData = { dex: "", user: USER, states: [[42, createTwapState()]] };
+
+			await act(async () => {
+				root.render(createReconciliation());
+				for (let index = 0; index < 10; index += 1) await Promise.resolve();
+			});
+
+			expect(getOrderQueueItem(`reconcile-${submission.id}`)).toMatchObject({
+				status: "success",
+				outcome: "twapStarted",
+			});
+			expect(
+				Object.keys(window.localStorage).some((key) => window.localStorage.getItem(key)?.includes("active-twap:42")),
+			).toBe(true);
+		});
 
 		it("leaves the outcome unknown when two endings disagree within the same second", async () => {
 			const item = await reconcile([historyEvent("finished", seconds), historyEvent("terminated", seconds)]);

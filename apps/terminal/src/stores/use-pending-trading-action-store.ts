@@ -267,6 +267,15 @@ export function modificationTargetsOid(
 	return modification.oid === oid || modification.receiptOid === oid;
 }
 
+/**
+ * The order a pending modification is settled by: the one its receipt named, else the one it was sent
+ * for. Once a receipt names another order, the original id no longer stands for the replacement, so a
+ * cancel of the original must not settle or remove the modification.
+ */
+export function getModificationTrackedOid(modification: Pick<PendingOrderModification, "oid" | "receiptOid">): number {
+	return modification.receiptOid ?? modification.oid;
+}
+
 export function getPendingTradingActionToastId(id: string): string {
 	return `pending-trading-action:${id}`;
 }
@@ -419,7 +428,7 @@ const usePendingTradingActionStore = create<PendingTradingActionStore>()((set, g
 					modifications: state.modifications.filter(
 						(action) =>
 							!hasIdentity(action, completed.env, completed.owner) ||
-							![...completedOids].some((oid) => modificationTargetsOid(action, oid)),
+							!completedOids.has(getModificationTrackedOid(action)),
 					),
 				};
 			});
