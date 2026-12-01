@@ -1231,6 +1231,11 @@ msgid "Buy / Long"
 msgstr "買い / ロング"
 
 #: src/config/trade-panel-labels.ts
+msgctxt "phone order side"
+msgid "Buy / Long"
+msgstr "ロング"
+
+#: src/config/trade-panel-labels.ts
 msgid "Buy Long"
 msgstr "買い・ロング"
 
@@ -7228,6 +7233,11 @@ msgstr "売り"
 #: src/domain/trade/order-confirmation.ts
 msgid "Sell / Short"
 msgstr "売り / ショート"
+
+#: src/config/trade-panel-labels.ts
+msgctxt "phone order side"
+msgid "Sell / Short"
+msgstr "ショート"
 
 #: src/components/trade/components/spot-swap-modal.tsx
 #~ msgid "Sell amount"

@@ -4,6 +4,7 @@ import { MobileTradeView } from "@/components/trade/mobile/mobile-trade-view";
 import { TradeFormFields } from "@/components/trade/tradebox/trade-form-fields";
 import { useOrderEntryData } from "@/hooks/trade/use-order-entry-data";
 import { useIsMobile } from "@/hooks/use-mobile";
+import { i18nReady } from "@/lib/i18n";
 import { createI18nRoot } from "@/lib/tests/harness/react";
 import { toNumberOrZero } from "@/lib/trade/numbers";
 import { messages } from "@/locales/en/messages.po";
@@ -174,5 +175,4 @@ function Fixture() {
 }
 const root = document.getElementById("root");
 if (!root) throw new Error("Missing fixture root");
-i18n.loadAndActivate({ locale: "en", messages });
-createI18nRoot(root).render(<Fixture />);
+void i18nReady.then(() => createI18nRoot(root).render(<Fixture />));

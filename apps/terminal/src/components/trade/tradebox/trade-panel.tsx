@@ -232,6 +232,7 @@ export function TradePanel() {
 		sizeForOrder,
 		orderValue,
 		sideLabels,
+		perpActionLabel,
 		applySizePercent,
 		beginSizePercentGesture,
 		endSizePercentGesture,
@@ -454,6 +455,7 @@ export function TradePanel() {
 		accountMode: accountAbstraction,
 		marginTiers,
 		dataReady:
+			isConnected &&
 			(orderType === "market" || orderType === "limit") &&
 			positionStateReady &&
 			market?.marginMetadataReady === true &&
@@ -763,6 +765,9 @@ export function TradePanel() {
 	const visibleValidationErrors = getOrderValidationPresentation(
 		validation.validationErrors,
 		validationPresentationState,
+		!isConnected && !isResolving && !isAvailabilityBlocked
+			? { input: { ...baseInput, maxSize, markPx }, translate: (message) => t(message) }
+			: undefined,
 	);
 	const inlineTpSlPriceErrors = getTpSlPriceErrors({
 		assetId: market?.assetId ?? null,
@@ -802,7 +807,7 @@ export function TradePanel() {
 		canApprove,
 		approvalUnavailableReason: ownerApprovalReason,
 		side,
-		sideLabel: sideLabels[side],
+		sideLabel: perpActionLabel ?? sideLabels[side],
 		isSubmitting,
 		onConnectWallet: () => setActiveModal("wallet"),
 		onDeposit: () => openDepositModal("deposit"),
@@ -842,7 +847,7 @@ export function TradePanel() {
 					scaleLevels={scaleLevelsNum}
 					scaleSkew={scaleSkewNum}
 					orderValue={orderValue}
-					marginRequired={marginRequired}
+					marginRequired={isConnected ? marginRequired : null}
 					feeQuote={feeQuote}
 					szDecimals={market?.szDecimals}
 					marketKind={market?.kind}
@@ -855,7 +860,7 @@ export function TradePanel() {
 				liqPrice={liqPrice}
 				liqWarning={liqWarning}
 				orderValue={orderValue}
-				marginRequired={marginRequired}
+				marginRequired={isConnected ? marginRequired : null}
 				takerFeeQuote={takerFeeQuote}
 				makerFeeQuote={makerFeeQuote}
 				slippagePercent={slippagePercent}
@@ -870,6 +875,7 @@ export function TradePanel() {
 
 	return (
 		<TradePanelBodyView
+			disabled={isResolving}
 			onIntent={warmDesktopTradeSettingsModals}
 			overlays={
 				<>

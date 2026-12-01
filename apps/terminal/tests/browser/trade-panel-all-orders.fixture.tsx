@@ -165,7 +165,7 @@ function FixtureTradePanel({ feedback, hasPosition, sizeMessage }: FixtureTradeP
 						compact
 						orderType={orderType}
 						side={side}
-						sideLabels={{ buy: t`Long`, sell: t`Short`, buyAria: t`Buy Long`, sellAria: t`Sell Short` }}
+						sideLabels={{ buy: t`Buy / Long`, sell: t`Sell / Short`, buyAria: t`Buy Long`, sellAria: t`Sell Short` }}
 						marketKind="perp"
 						onOrderTypeChange={actions.setOrderType}
 						onSideChange={actions.setSide}

@@ -1211,6 +1211,11 @@ msgid "Buy / Long"
 msgstr "買入 / 做多"
 
 #: src/config/trade-panel-labels.ts
+msgctxt "phone order side"
+msgid "Buy / Long"
+msgstr "買入 / 做多"
+
+#: src/config/trade-panel-labels.ts
 msgid "Buy Long"
 msgstr "買入做多"
 
@@ -7083,6 +7088,11 @@ msgstr "賣出"
 #: src/components/trade/positions/position-reverse-confirmation-modal.tsx
 #: src/components/trade/positions/twap-tab.tsx
 #: src/domain/trade/order-confirmation.ts
+msgid "Sell / Short"
+msgstr "賣出 / 做空"
+
+#: src/config/trade-panel-labels.ts
+msgctxt "phone order side"
 msgid "Sell / Short"
 msgstr "賣出 / 做空"
 

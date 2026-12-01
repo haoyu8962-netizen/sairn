@@ -1211,6 +1211,11 @@ msgid "Buy / Long"
 msgstr "Купить / Лонг"
 
 #: src/config/trade-panel-labels.ts
+msgctxt "phone order side"
+msgid "Buy / Long"
+msgstr "Лонг"
+
+#: src/config/trade-panel-labels.ts
 msgid "Buy Long"
 msgstr "Купить лонг"
 
@@ -7085,6 +7090,11 @@ msgstr "Продать"
 #: src/domain/trade/order-confirmation.ts
 msgid "Sell / Short"
 msgstr "Продать / Шорт"
+
+#: src/config/trade-panel-labels.ts
+msgctxt "phone order side"
+msgid "Sell / Short"
+msgstr "Шорт"
 
 #: src/config/trade-panel-labels.ts
 msgid "Sell Short"

@@ -1211,6 +1211,11 @@ msgid "Buy / Long"
 msgstr "Mua / Long"
 
 #: src/config/trade-panel-labels.ts
+msgctxt "phone order side"
+msgid "Buy / Long"
+msgstr "Long"
+
+#: src/config/trade-panel-labels.ts
 msgid "Buy Long"
 msgstr "Mua Long"
 
@@ -7085,6 +7090,11 @@ msgstr "Bán"
 #: src/domain/trade/order-confirmation.ts
 msgid "Sell / Short"
 msgstr "Bán / Short"
+
+#: src/config/trade-panel-labels.ts
+msgctxt "phone order side"
+msgid "Sell / Short"
+msgstr "Short"
 
 #: src/config/trade-panel-labels.ts
 msgid "Sell Short"

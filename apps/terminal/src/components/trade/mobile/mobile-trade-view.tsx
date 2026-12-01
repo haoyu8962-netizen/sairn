@@ -329,6 +329,7 @@ export function MobileTradeView({ active = true, className, embedded, sizeMode, 
 		sizeForOrder,
 		orderValue,
 		sideLabels,
+		perpActionLabel,
 		applySizePercent,
 		beginSizePercentGesture,
 		endSizePercentGesture,
@@ -349,6 +350,7 @@ export function MobileTradeView({ active = true, className, embedded, sizeMode, 
 		isSwitchingMode,
 		allowsIsolatedMarginRemoval,
 	} = useOrderEntryData({
+		layout: "mobile",
 		market,
 		side,
 		markPx,
@@ -495,6 +497,7 @@ export function MobileTradeView({ active = true, className, embedded, sizeMode, 
 		accountMode: accountAbstraction,
 		marginTiers,
 		dataReady:
+			isConnected &&
 			(orderType === "market" || orderType === "limit") &&
 			positionStateReady &&
 			market?.marginMetadataReady === true &&
@@ -594,6 +597,9 @@ export function MobileTradeView({ active = true, className, embedded, sizeMode, 
 	const visibleValidationErrors = getOrderValidationPresentation(
 		validation.validationErrors,
 		validationPresentationState,
+		!isConnected && !isResolving && !isAvailabilityBlocked
+			? { input: { ...baseInput, maxSize, markPx }, translate: (message) => t(message) }
+			: undefined,
 	);
 	const inlineTpSlPriceErrors = getTpSlPriceErrors({
 		assetId: market?.assetId ?? null,
@@ -872,7 +878,7 @@ export function MobileTradeView({ active = true, className, embedded, sizeMode, 
 		approvalUnavailableReason: ownerApprovalReason,
 		isSubmitting,
 		side,
-		sideLabel: sideLabels[side],
+		sideLabel: perpActionLabel ?? sideLabels[side],
 		labels: {
 			connect: t`Connect Wallet`,
 			deposit: t`Deposit`,
@@ -890,10 +896,9 @@ export function MobileTradeView({ active = true, className, embedded, sizeMode, 
 		buttonContent.action();
 	}
 
+	const isDraftDisabled = isResolving || isAvailabilityBlocked;
 	const isFormDisabled =
-		!isConnected ||
-		isAvailabilityBlocked ||
-		(!reduceOnly && requiresAvailableBalance !== false && availableBalance <= 0);
+		!isConnected || isDraftDisabled || (!reduceOnly && requiresAvailableBalance !== false && availableBalance <= 0);
 	const maxSizeLabel = reduceOnly ? t`Use max reducible size` : t`Use max available balance`;
 	const sizeModeLabel = sizeMode === "base" ? baseToken || "—" : quoteToken || "—";
 	const priceUnitLabel = quoteToken || "USDC";
@@ -965,7 +970,7 @@ export function MobileTradeView({ active = true, className, embedded, sizeMode, 
 					</div>
 				</div>
 			</div>
-			<MobileTradeScrollArea embedded={embedded}>
+			<MobileTradeScrollArea embedded={embedded} disabled={isResolving}>
 				<TradeHeader
 					orderType={orderType}
 					side={side}
@@ -1010,7 +1015,7 @@ export function MobileTradeView({ active = true, className, embedded, sizeMode, 
 						szDecimals={market?.szDecimals}
 						marketType={marketType}
 						assetId={market?.assetId}
-						disabled={isFormDisabled}
+						disabled={isDraftDisabled}
 					/>
 				)}
 
@@ -1036,14 +1041,14 @@ export function MobileTradeView({ active = true, className, embedded, sizeMode, 
 							szDecimals={market?.szDecimals}
 							marketType={marketType}
 							assetId={market?.assetId}
-							disabled={isFormDisabled}
+							disabled={isDraftDisabled}
 						/>
 					</div>
 				)}
 
 				<MobileTradeSizeControl
 					canUsePercent={!isFormDisabled && maxSize > 0}
-					disabled={isFormDisabled}
+					disabled={isDraftDisabled}
 					sliderPaused={isConnected && isAvailabilityBlocked}
 					errorId={validationSnapshot.hasSizeError ? validationErrorId : undefined}
 					hasError={validationSnapshot.hasSizeError}
@@ -1071,7 +1076,7 @@ export function MobileTradeView({ active = true, className, embedded, sizeMode, 
 						szDecimals={szDecimals}
 						marketType={marketType}
 						assetId={market?.assetId}
-						disabled={isFormDisabled}
+						disabled={isDraftDisabled}
 						compact
 						mobileSafe
 					/>
@@ -1081,9 +1086,14 @@ export function MobileTradeView({ active = true, className, embedded, sizeMode, 
 					<TradeFormTwap
 						reduceOnly={
 							capabilities.hasReduceOnly
-								? { checked: reduceOnlyChecked, disabled: !isConnected, onCheckedChange: setReduceOnlyChecked }
+								? {
+										checked: reduceOnlyChecked,
+										disabled: isResolving || !isConnected,
+										onCheckedChange: setReduceOnlyChecked,
+									}
 								: undefined
 						}
+						priceFieldsDisabled={isDraftDisabled}
 						disabled={isFormDisabled}
 						triggerPriceInvalid={twapTriggerHasError}
 						stopPriceInvalid={twapStopHasError}
@@ -1111,7 +1121,7 @@ export function MobileTradeView({ active = true, className, embedded, sizeMode, 
 							capabilities.hasReduceOnly
 								? {
 										checked: reduceOnlyChecked,
-										disabled: !isConnected,
+										disabled: isResolving || !isConnected,
 										onCheckedChange: setReduceOnlyChecked,
 									}
 								: undefined
@@ -1166,7 +1176,7 @@ export function MobileTradeView({ active = true, className, embedded, sizeMode, 
 							scaleLevels={scaleLevelsNum}
 							scaleSkew={scaleSkewNum}
 							orderValue={orderValue}
-							marginRequired={marginRequired}
+							marginRequired={isConnected ? marginRequired : null}
 							feeQuote={feeQuote}
 							szDecimals={market?.szDecimals}
 							marketKind={market?.kind}
@@ -1189,7 +1199,12 @@ export function MobileTradeView({ active = true, className, embedded, sizeMode, 
 							{capabilities.isLeveraged && (
 								<MobileSummaryRowView
 									label={t`Margin Req.`}
-									value={formatSummaryAmount(marginRequired, priceUnitLabel, numberFormat, notApplicable)}
+									value={formatSummaryAmount(
+										isConnected ? marginRequired : null,
+										priceUnitLabel,
+										numberFormat,
+										notApplicable,
+									)}
 									compact={embedded}
 								/>
 							)}
