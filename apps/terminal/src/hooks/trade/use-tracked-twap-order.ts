@@ -159,6 +159,7 @@ export function useTrackedTwapOrder(options: UseTrackedTwapOrderOptions = {}) {
 			try {
 				const result = await mutation.mutateAsync(params);
 				const twapId = getRunningTwapId(result);
+				if (twapId !== undefined) getPendingTwapActions().bindTwapId(submission.id, twapId);
 				const promoted =
 					twapId !== undefined &&
 					promoteTwapReservationToActive(lease, {

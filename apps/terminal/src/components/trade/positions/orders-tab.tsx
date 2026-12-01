@@ -72,6 +72,7 @@ import {
 	useMarketsInfo,
 	useSubscription,
 } from "@/lib/hyperliquid";
+import { settleModifyReceipt } from "@/lib/trade/modify-receipt";
 import {
 	isClosePositionOrder,
 	isMarketTriggerOrder,
@@ -996,6 +997,7 @@ export function OrdersTab({ toolbarTarget }: Props = {}) {
 			owner: target.owner,
 			oid: target.order.oid,
 			originalSize: target.order.sz,
+			originalOrigSz: target.order.origSz,
 			originalTriggerPx: target.order.triggerPx,
 			originalLimitPx: target.order.limitPx,
 			...getModificationExpectation(target.field, plan.normalizedValue),
@@ -1021,8 +1023,7 @@ export function OrdersTab({ toolbarTarget }: Props = {}) {
 		try {
 			const result = await modifyOrders(plan.params);
 			throwIfAnyResponseError(result.response?.data?.statuses);
-			getPendingTradingActionActions().markModificationAwaiting(execution.actionId);
-			syncPendingTradingActionFeedback({ ...pendingAction, phase: "awaiting" }, "modify");
+			settleModifyReceipt(pendingAction, result.response?.data?.statuses);
 			if (!mountedRef.current || modifyExecutionRef.current !== execution) return;
 			const live = liveModifyContextRef.current;
 			if (

@@ -87,6 +87,17 @@ describe("order history normalization", () => {
 		expect(entry && getOrderHistoryStatusCategory(entry)).toBe("filled");
 	});
 
+	it("twap_reconciliation_keeps_latest_terminal_event: keeps an ending over a running status of the same second", () => {
+		const active = createTwapEntry({ time: 1_700_000_004 });
+		const terminated = createTwapEntry({ status: { status: "terminated" }, time: 1_700_000_004 });
+
+		expect(mergeTwapHistorySources([terminated], [active])).toEqual([terminated]);
+		expect(mergeTwapHistorySources([active], [terminated])).toEqual([terminated]);
+		expect(mergeTwapHistorySources([terminated], [createTwapEntry({ time: 1_700_000_005 })])).toEqual([
+			createTwapEntry({ time: 1_700_000_005 }),
+		]);
+	});
+
 	it("preserves lifecycle events and reports planned or elapsed runtime", () => {
 		const active = createTwapEntry();
 		const finished = createTwapEntry({ status: { status: "finished" }, time: 1_700_000_004 });

@@ -81,3 +81,38 @@ function areEqualDecimals(left: string, right: string): boolean {
 		return false;
 	}
 }
+
+export type TwapLifecycleStatus = "activated" | "waitingForTrigger" | "terminated" | "finished" | "stopped" | "error";
+
+const TWAP_TERMINAL_STATUSES: ReadonlySet<TwapLifecycleStatus> = new Set([
+	"terminated",
+	"finished",
+	"stopped",
+	"error",
+]);
+
+export function isTerminalTwapStatus(status: string): boolean {
+	return TWAP_TERMINAL_STATUSES.has(status as TwapLifecycleStatus);
+}
+
+/** One piece of evidence about a TWAP: a history event (with its time in seconds) or an active-list entry (without). */
+export interface TwapLifecycleEvidence {
+	status: TwapLifecycleStatus;
+	time?: number;
+}
+
+/**
+ * The current state of one TWAP from every piece of evidence about it. The newest history event
+ * wins; within the same second an ending beats a running status; endings that disagree within the
+ * same second leave the state unknown (null). The active list, which can lag, counts only without any
+ * history event.
+ */
+export function selectTwapLifecycle<T extends TwapLifecycleEvidence>(evidence: readonly T[]): T | null {
+	const events = evidence.filter((entry) => entry.time !== undefined);
+	if (events.length === 0) return evidence[0] ?? null;
+	const newest = Math.max(...events.map((entry) => entry.time ?? 0));
+	const latest = events.filter((entry) => entry.time === newest);
+	const endings = latest.filter((entry) => isTerminalTwapStatus(entry.status));
+	if (new Set(endings.map((entry) => entry.status)).size > 1) return null;
+	return endings[0] ?? latest[0];
+}

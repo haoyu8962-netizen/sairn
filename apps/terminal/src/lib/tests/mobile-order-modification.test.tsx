@@ -475,6 +475,53 @@ describe("mobile order modification", () => {
 		});
 	});
 
+	it.each([
+		["the same order id", [{ resting: { oid: 42 } }], { phase: "awaiting", receiptOid: 42, accepted: true }],
+		["a new order id", [{ resting: { oid: 99 } }], { phase: "awaiting", receiptOid: 99, accepted: true }],
+		["no valid status", [{ unexpected: true }], { phase: "unconfirmed", receiptOid: null }],
+	] as const)(
+		"modify_timeout_does_not_treat_old_order_fill_as_success: records a receipt with %s",
+		async (_label, statuses, expected) => {
+			mocks.modifyOrders.mockImplementation(async (params: unknown) => {
+				mocks.batchModifyGuard?.(params);
+				mocks.batchModifyGuard?.(params);
+				return { response: { data: { statuses } } };
+			});
+			const { size } = openEditor();
+			await act(async () => {
+				if (!size) return;
+				changeInput(size, "1.500");
+				pressKey(size, "Enter");
+				await Promise.resolve();
+			});
+
+			expect(mocks.modifyOrders).toHaveBeenCalledOnce();
+			expect(getPendingTradingActionSnapshot().modifications[0]).toMatchObject({
+				oid: 42,
+				originalOrigSz: "5.000",
+				expectedSize: "1.5",
+				...expected,
+			});
+		},
+	);
+
+	it("settles a modify whose replacement filled at once from its receipt", async () => {
+		mocks.modifyOrders.mockImplementation(async (params: unknown) => {
+			mocks.batchModifyGuard?.(params);
+			mocks.batchModifyGuard?.(params);
+			return { response: { data: { statuses: [{ filled: { oid: 42, totalSz: "1.5", avgPx: "170" } }] } } };
+		});
+		const { size } = openEditor();
+		await act(async () => {
+			if (!size) return;
+			changeInput(size, "1.500");
+			pressKey(size, "Enter");
+			await Promise.resolve();
+		});
+
+		expect(getPendingTradingActionSnapshot().modifications).toEqual([]);
+	});
+
 	it("changes only the price, closes at once and waits for the new price alone", async () => {
 		let settle!: () => void;
 		mocks.modifyOrders.mockImplementation(async (params: unknown) => {

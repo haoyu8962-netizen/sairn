@@ -24,6 +24,7 @@ const pendingTwapSubmissionSchema = z.object({
 	queueId: z.string().optional(),
 	createdAt: z.number().int().nonnegative(),
 	unconfirmedAt: z.number().int().nonnegative().optional(),
+	twapId: z.number().int().nonnegative().optional(),
 	intent: z.object({
 		assetId: z.number().int().nonnegative(),
 		coin: z.string().min(1),
@@ -56,12 +57,14 @@ export interface PendingTwapSubmission {
 	queueId?: string;
 	createdAt: number;
 	unconfirmedAt?: number;
+	/** The TWAP id the exchange's `running` receipt named; reconciliation then follows this id only. */
+	twapId?: number;
 	intent: TwapIntent;
 	activeBaseline: TwapBaseline;
 	historyBaseline: TwapBaseline;
 }
 
-interface AddPendingTwapInput extends Omit<PendingTwapSubmission, "id" | "createdAt" | "user"> {
+interface AddPendingTwapInput extends Omit<PendingTwapSubmission, "id" | "createdAt" | "user" | "twapId"> {
 	user: `0x${string}`;
 }
 
@@ -77,6 +80,8 @@ export class PendingTwapPersistenceError extends Error {
 interface PendingTwapStore {
 	submissions: PendingTwapSubmission[];
 	activeSubmissionIds: Set<string>;
+	/** TWAP ids this tab received in a receipt, kept even when writing them to storage failed. */
+	boundTwapIds: ReadonlyMap<string, number>;
 	actions: {
 		add: (input: AddPendingTwapInput) => PendingTwapSubmission;
 		markActive: (id: string) => void;
@@ -90,6 +95,8 @@ interface PendingTwapStore {
 		remove: (id: string) => void;
 		resolve: (id: string) => PendingTwapSubmission | null;
 		markUnconfirmed: (id: string, markedAt: number) => PendingTwapSubmission | null;
+		/** Binds the exchange's TWAP id to a submission before anything else may fail. */
+		bindTwapId: (id: string, twapId: number) => void;
 		prune: (now: number) => void;
 	};
 }
@@ -258,6 +265,7 @@ export function createPendingTwapStore(storage: PendingTwapStorage | null = getB
 	const store = create<PendingTwapStore>()((set) => ({
 		submissions: readPersistedPendingTwaps(storage) ?? [],
 		activeSubmissionIds: new Set(),
+		boundTwapIds: new Map(),
 		actions: {
 			add: (input) => {
 				const now = Date.now();
@@ -351,6 +359,18 @@ export function createPendingTwapStore(storage: PendingTwapStorage | null = getB
 				});
 				return marked;
 			},
+			bindTwapId: (id, twapId) => {
+				set((state) => {
+					const boundTwapIds = new Map(state.boundTwapIds).set(id, twapId);
+					const current = readPersistedPendingTwaps(storage) ?? state.submissions;
+					const submission = current.find((entry) => entry.id === id);
+					if (!submission) return { boundTwapIds };
+					const next = { ...submission, twapId };
+					writePersistedPendingTwap(storage, next);
+					const submissions = current.map((entry) => (entry.id === id ? next : entry));
+					return { boundTwapIds, submissions: mergeMutationWithPersistedSnapshot(storage, submissions, [next]) };
+				});
+			},
 			prune: (now) => {
 				set((state) => {
 					const current = readPersistedPendingTwaps(storage) ?? state.submissions;
@@ -408,6 +428,11 @@ export function usePendingTwapSubmissions(): PendingTwapSubmission[] {
 
 export function usePendingTwapActiveSubmissionIds(): ReadonlySet<string> {
 	return usePendingTwapStore((state) => state.activeSubmissionIds);
+}
+
+/** The TWAP id a submission is known by in this tab, from its receipt, or undefined when none was received. */
+export function getBoundTwapId(submission: Pick<PendingTwapSubmission, "id" | "twapId">): number | undefined {
+	return usePendingTwapStore.getState().boundTwapIds.get(submission.id) ?? submission.twapId;
 }
 
 export function getPendingTwapActions() {

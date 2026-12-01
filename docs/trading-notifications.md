@@ -158,3 +158,13 @@ TWAP 终止在同一资产的锁被占用时排队等待，最多等 15 秒（�
 两个标签页各对同一 TWAP 点一次 `Terminate`：资产锁只把两次请求串行，第二次照常签名发出，本地不做跨标签页去重。官方文档写明对已终止或已结束的 TWAP 再发 `twapCancel`，交易所返回 `{"status":"ok","response":{"type":"twapCancel","data":{"status":{"error":"TWAP was never placed, already canceled, or filled."}}}}`（[Exchange endpoint · Cancel a TWAP order](https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/exchange-endpoint)），SDK 0.33.3 把它作为 `ApiRequestError` 抛出，第二个标签页按 ADR 0024 原样显示这句交易所原文、记为失败；TWAP ID 不复用，第二次请求不会影响别的订单。共享的本地终止记录要处理写入失败、另一页崩溃后的残留和对账快照迟迟不来等情况，任何一处出错都会挡住一次降风险的撤单，代价大于一次被交易所拒绝的重复请求，所以没有采用。
 
 已知边界：执行宿主仍在页签面板里，所以切换页签会让排队中的终止作废；把它搬到页面层（像 `PositionMarketCloseSubmitHost`）是后续项。真实浏览器的 Web Locks 对中止信号的处理与跨标签页排队没有验证。
+
+## 改单回执、TWAP 归属与持仓 TP/SL 保护腿（2026-12-01）
+
+依据 2026-12-01 的 A 路交叉复核记录（运营方本地文档，写本节时尚未并入仓库）的 A-04 至 A-07。
+
+- **改单回执（A-06）。** 双端改单都经 `settleModifyReceipt`（`lib/trade/modify-receipt.ts`）解析单条 `batchModify` 回包：`resting` 记下回执里的 `oid`（`receiptOid`），对账按它而不是原 OID 找订单；`filled` 当场结算为成功「Filled」；`waitingForFill` / `waitingForTrigger` 照常等待快照；没有有效状态的回包按未确认处理。回包被受理时挂起动作带 `accepted`。没有受理回执的纯减量改单（请求结果不明、或回包无效），快照里只是剩余数量等于目标数量不算成功：要有 `origSz` 等于目标数量、且不等于原单 `origSz`（`originalOrigSz`）的替换证据；原单被成交到目标数量（`origSz` 仍是原值）时保持未确认，最终报「修改未确认，重试前请查看订单」。
+- **TWAP 归属（A-05、A-07）。** `twapOrder` 没有 `cloid`，同参数的订单不能证明是本次提交。拿到 `running.twapId` 后先 `bindTwapId` 绑定到待确认记录（写入存储失败时保留在本页内存的 `boundTwapIds`），再提升资产占位；对账只按这个 ID 找结果，不再按参数匹配不在基线里的订单。没有回执 ID 的提交（请求结果不明）不认领任何候选，确认窗口到期后报未确认，资产占位按原有的未确认路径处理。同一 ID 的多条证据用 `selectTwapLifecycle` 归并：历史事件按秒级时间取最新，同一秒终态优先于运行中，同一秒互相冲突的终态视为未知、不下结论；有历史事件时不采用可能滞后的活动列表。只采用与当前账户相同 `user` 的活动列表与历史。`mergeTwapHistorySources` 同一秒也让终态优先。
+- **持仓 TP/SL 的市价腿（A-04）。** 已有市价腿的保护价（`limitPx`）由各终端按触发价推导、取整方式不同，不作为「是否编辑」的依据；市价腿只比较触发价、数量与执行方式。新增止盈不再连带撤掉并重挂官方终端创建的市价止损。限价腿照旧比较执行限价。
+
+回归：`order-reconciliation.test.tsx`、`mobile-order-modification.test.tsx`、`order-submission-wiring.test.ts`（改单回执与双端接线），`twap-reconciliation.test.tsx`、`tracked-twap-hook.test.tsx`、`order-history.test.ts`（TWAP 生命周期与归属；原先依赖按参数认领的用例改为绑定回执 ID 后断言不变），`order-intent.test.ts`（市价腿）。未做：真实下单、`batchModify` 替换 OID 的服务端策略与真实回执核实。

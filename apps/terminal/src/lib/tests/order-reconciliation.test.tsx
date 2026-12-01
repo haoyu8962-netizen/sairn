@@ -11,6 +11,7 @@ import {
 	ORDER_RECONCILIATION_MAX_AGE_MS,
 	type OrderProcessingStatus,
 } from "@/domain/trade/order-tracking";
+import { settleModifyReceipt } from "@/lib/trade/modify-receipt";
 import { settlePartialOrderCancellation } from "@/lib/trade/pending-trading-action-feedback";
 import {
 	getPositionMarketCloseActions,
@@ -976,6 +977,102 @@ describe("OrderReconciliation", () => {
 		mocks.openOrdersMonotonicLastMessageAt = monotonicNow;
 		return action;
 	}
+
+	describe("modify_timeout_does_not_treat_old_order_fill_as_success (A-06)", () => {
+		function claimSizeReduction(oid: number) {
+			const now = Date.now();
+			const monotonicNow = performance.now();
+			const action = getPendingTradingActionActions().claimModification({
+				env: "Mainnet",
+				owner: USER,
+				oid,
+				originalSize: "10",
+				originalOrigSz: "10",
+				originalTriggerPx: "0",
+				originalLimitPx: "100",
+				expectedSize: "6",
+			});
+			if (!action) throw new Error("Expected modification claim");
+			getPendingTradingActionActions().markModificationRequestStarted(action.id, now - 3, monotonicNow - 3);
+			return { action, now, monotonicNow };
+		}
+		function publish(orders: object[], now: number, monotonicNow: number) {
+			mocks.openOrdersData = { orders } as never;
+			mocks.openOrdersLastMessageAt = now;
+			mocks.openOrdersMonotonicLastMessageAt = monotonicNow;
+		}
+
+		it("leaves a timed-out size reduction unconfirmed when the original order filled down to the requested size", () => {
+			const { action, now, monotonicNow } = claimSizeReduction(41);
+			getPendingTradingActionActions().markModificationUnconfirmed(action.id, now - 2, monotonicNow - 2);
+			publish([{ oid: 41, sz: "6", origSz: "10", triggerPx: "0", limitPx: "100" }], now, monotonicNow);
+
+			act(() => root.render(createReconciliation()));
+
+			expect(getPendingTradingActionSnapshot().modifications).toHaveLength(0);
+			expectActionFeedback(
+				action.id,
+				"unconfirmed",
+				"The modification was not confirmed. Review the order before retrying.",
+			);
+		});
+
+		it("confirms a timed-out size reduction when the open order's original size shows the replacement", () => {
+			const { action, now, monotonicNow } = claimSizeReduction(41);
+			getPendingTradingActionActions().markModificationUnconfirmed(action.id, now - 2, monotonicNow - 2);
+			publish([{ oid: 41, sz: "6", origSz: "6", triggerPx: "0", limitPx: "100" }], now, monotonicNow);
+
+			act(() => root.render(createReconciliation()));
+
+			expectActionFeedback(action.id, "success", "Modified");
+		});
+
+		it("follows the order id from a resting receipt instead of the original one", () => {
+			const { action, now, monotonicNow } = claimSizeReduction(41);
+			expect(settleModifyReceipt(action, [{ resting: { oid: 99 } }])).toBe("awaiting");
+			publish(
+				[
+					{ oid: 41, sz: "6", origSz: "10", triggerPx: "0", limitPx: "100" },
+					{ oid: 99, sz: "6", origSz: "6", triggerPx: "0", limitPx: "100" },
+				],
+				now + 5_000,
+				monotonicNow + 5_000,
+			);
+
+			act(() => root.render(createReconciliation()));
+
+			expect(getPendingTradingActionSnapshot().modifications).toHaveLength(0);
+			expectActionFeedback(action.id, "success", "Modified");
+		});
+
+		it("confirms a same-id resting receipt by the remaining size", () => {
+			const { action, now, monotonicNow } = claimSizeReduction(41);
+			expect(settleModifyReceipt(action, [{ resting: { oid: 41 } }])).toBe("awaiting");
+			publish([{ oid: 41, sz: "6", triggerPx: "0", limitPx: "100" }], now + 5_000, monotonicNow + 5_000);
+
+			act(() => root.render(createReconciliation()));
+
+			expectActionFeedback(action.id, "success", "Modified");
+		});
+
+		it("settles a filled receipt at once", () => {
+			const { action } = claimSizeReduction(41);
+
+			expect(settleModifyReceipt(action, [{ filled: { oid: 41, totalSz: "6", avgPx: "100" } }])).toBe("filled");
+			expect(getPendingTradingActionSnapshot().modifications).toHaveLength(0);
+			expectActionFeedback(action.id, "success", "Filled");
+		});
+
+		it.each([[[]], [undefined], [[{ unexpected: true }]], [["success"]]] as const)(
+			"keeps a receipt without a valid status (%j) unconfirmed",
+			(statuses) => {
+				const { action } = claimSizeReduction(41);
+
+				expect(settleModifyReceipt(action, statuses as unknown[] | undefined)).toBe("unconfirmed");
+				expect(getPendingTradingActionSnapshot().modifications[0]?.phase).toBe("unconfirmed");
+			},
+		);
+	});
 
 	it("confirms a price modification after the replaced order partly filled", () => {
 		const action = claimAwaitingModification(51, { expectedLimitPx: "101" }, { sz: "1.5", limitPx: "101" });

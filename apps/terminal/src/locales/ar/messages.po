@@ -3725,6 +3725,7 @@ msgstr "حالة التنفيذ"
 #: src/components/trade/tradebox/order-toast.tsx
 #: src/hooks/trade/use-order-display-labels.ts
 #: src/hooks/trade/use-order-display-labels.ts
+#: src/lib/trade/modify-receipt.ts
 #: src/lib/trade/order-notification-copy.ts
 msgid "Filled"
 msgstr "منفذ"
@@ -9373,6 +9374,7 @@ msgstr "توقّع المحفظة الرئيسية المطابقة موافقة
 msgid "The minimum supply is $1."
 msgstr "الحد الأدنى للإيداع هو 1 دولار."
 
+#: src/components/trade/order-reconciliation.tsx
 #: src/components/trade/order-reconciliation.tsx
 msgid "The modification was not confirmed. Review the order before retrying."
 msgstr "لم يُؤكد التعديل. راجع الأمر قبل إعادة المحاولة."

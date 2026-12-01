@@ -13,7 +13,7 @@ import {
 } from "@/lib/trade/order-asset-lock";
 import { getActiveTwapReservationId } from "@/lib/trade/twap-order-asset-reservation";
 import { getPendingOrderActions } from "@/stores/use-pending-order-store";
-import { getPendingTwapActions, hasPendingTwapForAsset } from "@/stores/use-pending-twap-store";
+import { getBoundTwapId, getPendingTwapActions, hasPendingTwapForAsset } from "@/stores/use-pending-twap-store";
 
 const USER = "0x1111111111111111111111111111111111111111" as const;
 const CROSS_PERP_RISK_CONTEXT = { marketKind: "perp", marginMode: "cross" } as const;
@@ -508,6 +508,34 @@ describe("useTrackedTwapOrder", () => {
 
 		expect(result?.state).toBe("reconciling");
 		expect(hasPendingTwapForAsset("Mainnet", USER, 21)).toBe(true);
+	});
+
+	it("twap_reconciliation_requires_authoritative_order_identity: binds the receipt id before promotion can fail", async () => {
+		const nativeSetItem = Storage.prototype.setItem;
+		vi.spyOn(Storage.prototype, "setItem").mockImplementation(function (this: Storage, key, value) {
+			if (key.startsWith("sairn-order-asset-reservations") && value.includes("active-twap:99")) {
+				throw new Error("storage unavailable");
+			}
+			return nativeSetItem.call(this, key, value);
+		});
+		mocks.mutateAsync.mockResolvedValueOnce({
+			status: "ok",
+			response: { type: "twapOrder", data: { status: { running: { twapId: 99 } } } },
+		});
+		if (!hookValue) throw new Error("Expected tracked TWAP hook");
+
+		let result: Awaited<ReturnType<typeof hookValue.submitTwap>> | undefined;
+		await act(async () => {
+			result = await hookValue?.submitTwap(createParams(22), {
+				coin: "BTC",
+				riskContext: CROSS_PERP_RISK_CONTEXT,
+			});
+		});
+
+		expect(result?.state).toBe("reconciling");
+		const submissionId = result?.state === "reconciling" ? result.submissionId : "";
+		const submission = getPendingTwapActions().resolve(submissionId);
+		expect(submission && getBoundTwapId(submission)).toBe(99);
 	});
 
 	it("blocks synchronous reentry before a TWAP exchange request settles", async () => {

@@ -1,7 +1,12 @@
 import { msg } from "@lingui/core/macro";
 import { useEffect, useRef } from "react";
 import { HL_ALL_DEXS } from "@/config/app";
-import { matchesTwapIntent, TWAP_RECONCILIATION_CONFIRMATION_WINDOW_MS, type TwapStateLike } from "@/domain/trade/twap";
+import {
+	selectTwapLifecycle,
+	TWAP_RECONCILIATION_CONFIRMATION_WINDOW_MS,
+	type TwapLifecycleStatus,
+	type TwapStateLike,
+} from "@/domain/trade/twap";
 import { useHyperliquid, useSubscription } from "@/lib/hyperliquid";
 import {
 	orderReconciliationError,
@@ -27,6 +32,7 @@ import {
 	wasReceivedAfter,
 } from "@/stores/use-pending-trading-action-store";
 import {
+	getBoundTwapId,
 	getPendingTwapActions,
 	type PendingTwapSubmission,
 	usePendingTwapActiveSubmissionIds,
@@ -36,7 +42,9 @@ import {
 interface TwapCandidate {
 	twapId: number;
 	state: TwapStateLike & { timestamp: number };
-	status: "activated" | "waitingForTrigger" | "terminated" | "finished" | "stopped" | "error";
+	status: TwapLifecycleStatus;
+	/** The history event's time in seconds; absent for an entry of the active list. */
+	time?: number;
 	error?: string;
 }
 
@@ -176,24 +184,24 @@ export function TwapReconciliation() {
 	useEffect(() => {
 		if (!address) return;
 
-		const activeCandidates: TwapCandidate[] =
-			activeTwaps?.states.map(([twapId, state]) => ({
-				twapId,
-				state,
-				status: "activated",
-			})) ?? [];
-		const historyCandidates: TwapCandidate[] =
-			twapHistory?.history.flatMap((entry) => {
-				if (typeof entry.twapId !== "number") return [];
-				return [
-					{
-						twapId: entry.twapId,
-						state: entry.state,
-						status: entry.status.status,
-						error: entry.status.status === "error" ? entry.status.description : undefined,
-					},
-				];
-			}) ?? [];
+		const owner = address.toLowerCase();
+		const activeCandidates: TwapCandidate[] = isOwnedBy(activeTwaps, owner)
+			? activeTwaps.states.map(([twapId, state]) => ({ twapId, state, status: "activated" }))
+			: [];
+		const historyCandidates: TwapCandidate[] = isOwnedBy(twapHistory, owner)
+			? twapHistory.history.flatMap((entry) => {
+					if (typeof entry.twapId !== "number") return [];
+					return [
+						{
+							twapId: entry.twapId,
+							state: entry.state,
+							status: entry.status.status,
+							time: entry.time,
+							error: entry.status.status === "error" ? entry.status.description : undefined,
+						},
+					];
+				})
+			: [];
 
 		for (const submission of submissions) {
 			if (
@@ -204,7 +212,11 @@ export function TwapReconciliation() {
 				continue;
 			}
 
-			const candidate = findMatchingCandidate(submission, activeCandidates, historyCandidates);
+			const twapId = getBoundTwapId(submission);
+			if (twapId === undefined) continue;
+			const candidate = selectTwapLifecycle(
+				[...historyCandidates, ...activeCandidates].filter((entry) => entry.twapId === twapId),
+			);
 			if (!candidate) continue;
 			getPendingTwapActions().markActive(submission.id);
 			void coordinateTwapReconciliation(submission, candidate);
@@ -212,6 +224,10 @@ export function TwapReconciliation() {
 	}, [activeSubmissionIds, activeTwaps, address, env, submissions, twapHistory]);
 
 	return null;
+}
+
+function isOwnedBy<T extends { user?: unknown }>(event: T | undefined, owner: string): event is T {
+	return typeof event?.user === "string" && event.user.toLowerCase() === owner;
 }
 
 type TwapCancellationOutcome = Parameters<typeof updatePendingTradingActionFeedback>[2];
@@ -380,33 +396,6 @@ function completeUnconfirmedTwapReconciliation(submission: PendingTwapSubmission
 	});
 	const error = orderReconciliationError("twap-status-unconfirmed");
 	updateOrderQueueItem(ensureTwapSubmissionQueue(submission), { status: "unconfirmed", error });
-}
-
-function findMatchingCandidate(
-	submission: PendingTwapSubmission,
-	activeCandidates: TwapCandidate[],
-	historyCandidates: TwapCandidate[],
-): TwapCandidate | undefined {
-	const knownIds = new Set([...submission.activeBaseline.knownIds, ...submission.historyBaseline.knownIds]);
-	const eligibleCandidates = new Map<number, TwapCandidate>();
-
-	if (submission.activeBaseline.ready) {
-		for (const candidate of activeCandidates) {
-			if (!knownIds.has(candidate.twapId) && matchesTwapIntent(submission.intent, candidate.state)) {
-				eligibleCandidates.set(candidate.twapId, candidate);
-			}
-		}
-	}
-
-	if (submission.historyBaseline.ready) {
-		for (const candidate of historyCandidates) {
-			if (!knownIds.has(candidate.twapId) && matchesTwapIntent(submission.intent, candidate.state)) {
-				eligibleCandidates.set(candidate.twapId, candidate);
-			}
-		}
-	}
-
-	return [...eligibleCandidates.values()].sort((left, right) => right.state.timestamp - left.state.timestamp)[0];
 }
 
 async function coordinateTwapReconciliation(

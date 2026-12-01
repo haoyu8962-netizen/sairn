@@ -1,0 +1,72 @@
+import { msg } from "@lingui/core/macro";
+import {
+	getPendingTradingActionActions,
+	type PendingOrderModification,
+} from "@/stores/use-pending-trading-action-store";
+import {
+	syncPendingTradingActionFeedback,
+	updatePendingTradingActionFeedback,
+} from "./pending-trading-action-feedback";
+
+export type ModifyReceipt =
+	| { kind: "resting"; oid: number }
+	| { kind: "filled"; oid: number }
+	| { kind: "waiting" }
+	| { kind: "none" };
+
+function readOid(value: unknown): number | null {
+	if (!value || typeof value !== "object" || !("oid" in value)) return null;
+	const { oid } = value;
+	return typeof oid === "number" && Number.isSafeInteger(oid) && oid >= 0 ? oid : null;
+}
+
+/**
+ * What the exchange answered for a single-order modify (`batchModify` with one entry): the order it
+ * now rests as, a fill, a waiting status, or nothing that accepts the modification.
+ */
+export function parseModifyReceipt(statuses: readonly unknown[] | undefined): ModifyReceipt {
+	if (!statuses || statuses.length !== 1) return { kind: "none" };
+	const [status] = statuses;
+	if (status === "waitingForFill" || status === "waitingForTrigger") return { kind: "waiting" };
+	if (!status || typeof status !== "object") return { kind: "none" };
+	if ("resting" in status) {
+		const oid = readOid(status.resting);
+		return oid === null ? { kind: "none" } : { kind: "resting", oid };
+	}
+	if ("filled" in status) {
+		const oid = readOid(status.filled);
+		return oid === null ? { kind: "none" } : { kind: "filled", oid };
+	}
+	return { kind: "none" };
+}
+
+/**
+ * Records a modify receipt on its pending action: a fill settles it at once, a resting or waiting
+ * status leaves it awaiting the open-orders snapshot (tracked by the receipt's order id), and an answer
+ * without a valid status leaves it unconfirmed, so a remaining size alone cannot confirm it later.
+ */
+export function settleModifyReceipt(
+	action: PendingOrderModification,
+	statuses: readonly unknown[] | undefined,
+): "awaiting" | "filled" | "unconfirmed" {
+	const receipt = parseModifyReceipt(statuses);
+	const actions = getPendingTradingActionActions();
+	if (receipt.kind === "filled") {
+		actions.resolveModification(action.id);
+		updatePendingTradingActionFeedback(action, "modify", { status: "success", message: msg`Filled` });
+		return "filled";
+	}
+	if (receipt.kind === "none") {
+		actions.markModificationUnconfirmed(action.id);
+		syncPendingTradingActionFeedback({ ...action, phase: "unconfirmed" }, "modify");
+		return "unconfirmed";
+	}
+	actions.markModificationAwaiting(
+		action.id,
+		undefined,
+		undefined,
+		receipt.kind === "resting" ? receipt.oid : undefined,
+	);
+	syncPendingTradingActionFeedback({ ...action, phase: "awaiting" }, "modify");
+	return "awaiting";
+}

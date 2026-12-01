@@ -3351,6 +3351,7 @@ msgstr "約定状況"
 #: src/components/trade/tradebox/order-toast.tsx
 #: src/hooks/trade/use-order-display-labels.ts
 #: src/hooks/trade/use-order-display-labels.ts
+#: src/lib/trade/modify-receipt.ts
 #: src/lib/trade/order-notification-copy.ts
 msgid "Filled"
 msgstr "約定済み"
@@ -8428,6 +8429,7 @@ msgstr "一致するマスターウォレットが、このアカウント単位
 msgid "The minimum supply is $1."
 msgstr "最低預入額は $1 です。"
 
+#: src/components/trade/order-reconciliation.tsx
 #: src/components/trade/order-reconciliation.tsx
 msgid "The modification was not confirmed. Review the order before retrying."
 msgstr "変更を確認できませんでした。再試行する前に注文を確認してください。"

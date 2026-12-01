@@ -15,8 +15,14 @@ export interface PendingOrderModification extends TradingActionIdentity {
 	id: string;
 	oid: number;
 	originalSize: string;
+	/** The original order's `origSz`, so a snapshot showing it reduced by fills is not taken for the replacement. */
+	originalOrigSz: string | null;
 	originalTriggerPx: string;
 	originalLimitPx: string;
+	/** The order id the exchange's `resting` receipt named, which the replacement is tracked by. */
+	receiptOid: number | null;
+	/** The exchange answered the modify with a status that accepts it. */
+	accepted?: true;
 	expectedSize: string | null;
 	expectedTriggerPx: string | null;
 	expectedLimitPx: string | null;
@@ -33,6 +39,7 @@ export interface PendingOrderModification extends TradingActionIdentity {
 interface ClaimOrderModificationInput extends TradingActionIdentity {
 	oid: number;
 	originalSize: string;
+	originalOrigSz?: string;
 	originalTriggerPx: string;
 	originalLimitPx: string;
 	expectedSize?: string;
@@ -102,7 +109,7 @@ interface PendingTradingActionStore {
 	actions: {
 		claimModification: (input: ClaimOrderModificationInput) => PendingOrderModification | null;
 		markModificationRequestStarted: (id: string, now?: number, monotonicNow?: number) => void;
-		markModificationAwaiting: (id: string, now?: number, monotonicNow?: number) => void;
+		markModificationAwaiting: (id: string, now?: number, monotonicNow?: number, receiptOid?: number) => void;
 		markModificationUnconfirmed: (id: string, now?: number, monotonicNow?: number) => void;
 		expireModificationAwaiting: (id: string, now?: number, monotonicNow?: number) => boolean;
 		resolveModification: (id: string) => void;
@@ -277,6 +284,8 @@ const usePendingTradingActionStore = create<PendingTradingActionStore>()((set, g
 				...input,
 				id: createActionId(),
 				owner,
+				originalOrigSz: input.originalOrigSz ?? null,
+				receiptOid: null,
 				expectedSize: input.expectedSize ?? null,
 				expectedTriggerPx: input.expectedTriggerPx ?? null,
 				expectedLimitPx: input.expectedLimitPx ?? null,
@@ -295,8 +304,12 @@ const usePendingTradingActionStore = create<PendingTradingActionStore>()((set, g
 		markModificationRequestStarted: (id, now = Date.now(), monotonicNow = performance.now()) => {
 			set((state) => ({ modifications: markRequestStarted(state.modifications, id, now, monotonicNow) }));
 		},
-		markModificationAwaiting: (id, now = Date.now(), monotonicNow = performance.now()) => {
-			set((state) => ({ modifications: transitionAction(state.modifications, id, "awaiting", now, monotonicNow) }));
+		markModificationAwaiting: (id, now = Date.now(), monotonicNow = performance.now(), receiptOid) => {
+			set((state) => ({
+				modifications: transitionAction(state.modifications, id, "awaiting", now, monotonicNow, true).map((action) =>
+					action.id === id && receiptOid !== undefined ? { ...action, receiptOid } : action,
+				),
+			}));
 		},
 		markModificationUnconfirmed: (id, now = Date.now(), monotonicNow = performance.now()) => {
 			set((state) => ({ modifications: transitionAction(state.modifications, id, "unconfirmed", now, monotonicNow) }));

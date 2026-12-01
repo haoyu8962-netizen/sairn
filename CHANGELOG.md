@@ -250,6 +250,15 @@ changes, not evidence that a build has been deployed or accepted on real devices
   Arbitrum shows that its authorization can no longer execute. The block used to lift when the
   device clock passed the authorization's expiry, so a device whose clock ran ahead of the chain
   could sign a second deposit while the first could still go through.
+- Adding a take profit to a position no longer cancels and re-places an existing market stop loss
+  that another terminal created with a slightly different protection price.
+- A TWAP is reported started, finished or terminated only by the TWAP id the exchange returned for
+  it. A later ending in the history now wins over an earlier activation or a lagging active list,
+  and a TWAP with the same settings started elsewhere is no longer claimed as this order; without a
+  returned id the order is reported unconfirmed instead.
+- An order modification whose request timed out is no longer reported as Modified when the original
+  order simply filled down to the requested size. Modifications follow the order id the exchange
+  returns, and a modification that filled at once is reported as filled.
 - Market Close and Reverse on a position whose market has a running TWAP now say that a TWAP is
   active, as Close All already did, instead of "Another order for this market is still being
   confirmed.", which suggested that waiting would help. Nothing is sent in either case.

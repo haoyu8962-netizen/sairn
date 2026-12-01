@@ -281,10 +281,13 @@ function hasSamePositionTpSlOrder(order: ExchangeOrder, existing: ReconcilePosit
 	if (!numericValuesEqual(order.t.trigger.triggerPx, existing.existingPrice)) return false;
 
 	// Older callers only knew dynamic whole-position market TP/SL. Preserve that default while
-	// requiring the expanded snapshot for partial-size and trigger-limit reconciliation.
+	// requiring the expanded snapshot for partial-size and trigger-limit reconciliation. A market leg's
+	// protection price is derived, not edited, and other terminals round it differently, so it never
+	// marks a leg as changed.
 	const existingSize = existing.existingSize ?? "0";
 	const existingIsMarket = existing.existingIsMarket ?? true;
 	if (!numericValuesEqual(order.s, existingSize) || order.t.trigger.isMarket !== existingIsMarket) return false;
+	if (order.t.trigger.isMarket) return true;
 	if (existing.existingLimitPrice !== undefined && !numericValuesEqual(order.p, existing.existingLimitPrice)) {
 		return false;
 	}

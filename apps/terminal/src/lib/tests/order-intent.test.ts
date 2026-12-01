@@ -878,3 +878,66 @@ describe("position_tpsl_rejects_off_tick_limit_before_cancel (A-03)", () => {
 		expect(short.orders[0]).toMatchObject({ b: true, p: "100", t: { trigger: { triggerPx: "100", tpsl: "sl" } } });
 	});
 });
+
+describe("adding_position_tp_keeps_existing_market_sl (A-04)", () => {
+	const officialShortSl = {
+		existingSlPrice: "123.46",
+		existingSlOrderId: 11,
+		existingSlSize: "0",
+		existingSlIsMarket: true,
+		existingSlLimitPrice: "135.80",
+	};
+
+	it("sends only the new TP and leaves a market SL with a different protection price alone", () => {
+		const plan = buildPositionTpSlUpdatePlan({
+			...positionTpSl({ isLong: false, tpPriceNum: "90", slPriceNum: "123.46" }),
+			...officialShortSl,
+		});
+
+		expect(plan.errors).toEqual([]);
+		expect(plan.cancels).toEqual([]);
+		expect(plan.modifies).toEqual([]);
+		expect(plan.orders).toHaveLength(1);
+		expect(plan.orders[0]).toMatchObject({ b: true, t: { trigger: { triggerPx: "90", tpsl: "tp" } } });
+	});
+
+	it("does not touch the market SL when nothing is edited", () => {
+		const plan = buildPositionTpSlUpdatePlan({
+			...positionTpSl({ isLong: false, tpPriceNum: null, slPriceNum: "123.46" }),
+			...officialShortSl,
+		});
+
+		expect(plan.hasChanges).toBe(false);
+	});
+
+	it.each([
+		["size", { sizeNum: "1" }, { existingSlSize: "0" }],
+		["trigger price", { slPriceNum: "124" }, {}],
+		["execution mode", { executionMode: "limit" as const, slLimitPriceNum: "130" }, {}],
+	] as const)("replaces the market SL when its %s is edited", (_label, edit, existing) => {
+		const plan = buildPositionTpSlUpdatePlan({
+			...positionTpSl({ isLong: false, tpPriceNum: null, slPriceNum: "123.46", ...edit }),
+			...officialShortSl,
+			...existing,
+		});
+
+		expect(plan.modifies.map((modify) => modify.oid)).toEqual([11]);
+	});
+
+	it("still compares the execution price of a limit leg", () => {
+		const plan = buildPositionTpSlUpdatePlan({
+			...positionTpSl({
+				isLong: false,
+				tpPriceNum: null,
+				slPriceNum: "123.46",
+				executionMode: "limit",
+				slLimitPriceNum: "130",
+			}),
+			...officialShortSl,
+			existingSlIsMarket: false,
+			existingSlLimitPrice: "131",
+		});
+
+		expect(plan.modifies.map((modify) => modify.order.p)).toEqual(["130"]);
+	});
+});

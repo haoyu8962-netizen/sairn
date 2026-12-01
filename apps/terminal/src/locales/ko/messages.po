@@ -3298,6 +3298,7 @@ msgstr "체결 상태"
 #: src/components/trade/tradebox/order-toast.tsx
 #: src/hooks/trade/use-order-display-labels.ts
 #: src/hooks/trade/use-order-display-labels.ts
+#: src/lib/trade/modify-receipt.ts
 #: src/lib/trade/order-notification-copy.ts
 msgid "Filled"
 msgstr "체결됨"
@@ -8257,6 +8258,7 @@ msgstr "일치하는 마스터 지갑으로 이 계정 단위 에이전트 승�
 msgid "The minimum supply is $1."
 msgstr "최소 예치 금액은 $1입니다."
 
+#: src/components/trade/order-reconciliation.tsx
 #: src/components/trade/order-reconciliation.tsx
 msgid "The modification was not confirmed. Review the order before retrying."
 msgstr "수정이 확인되지 않았습니다. 다시 시도하기 전에 주문을 확인하세요."

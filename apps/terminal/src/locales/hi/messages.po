@@ -3725,6 +3725,7 @@ msgstr "फिल स्थिति"
 #: src/components/trade/tradebox/order-toast.tsx
 #: src/hooks/trade/use-order-display-labels.ts
 #: src/hooks/trade/use-order-display-labels.ts
+#: src/lib/trade/modify-receipt.ts
 #: src/lib/trade/order-notification-copy.ts
 msgid "Filled"
 msgstr "पूर्ण"
@@ -9373,6 +9374,7 @@ msgstr "मेल खाता मास्टर वॉलेट इस खा�
 msgid "The minimum supply is $1."
 msgstr "न्यूनतम सप्लाई $1 है।"
 
+#: src/components/trade/order-reconciliation.tsx
 #: src/components/trade/order-reconciliation.tsx
 msgid "The modification was not confirmed. Review the order before retrying."
 msgstr "संशोधन की पुष्टि नहीं हुई। फिर प्रयास करने से पहले ऑर्डर की समीक्षा करें।"

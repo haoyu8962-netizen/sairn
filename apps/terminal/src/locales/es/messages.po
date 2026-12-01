@@ -3725,6 +3725,7 @@ msgstr "Estado de ejecución"
 #: src/components/trade/tradebox/order-toast.tsx
 #: src/hooks/trade/use-order-display-labels.ts
 #: src/hooks/trade/use-order-display-labels.ts
+#: src/lib/trade/modify-receipt.ts
 #: src/lib/trade/order-notification-copy.ts
 msgid "Filled"
 msgstr "Ejecutado"
@@ -9373,6 +9374,7 @@ msgstr "El monedero maestro correspondiente firma esta aprobación de agente a n
 msgid "The minimum supply is $1."
 msgstr "El suministro mínimo es de $1."
 
+#: src/components/trade/order-reconciliation.tsx
 #: src/components/trade/order-reconciliation.tsx
 msgid "The modification was not confirmed. Review the order before retrying."
 msgstr "No se confirmó la modificación. Revisa la orden antes de volver a intentarlo."

@@ -64,6 +64,7 @@ import {
 	useSubscription,
 } from "@/lib/hyperliquid";
 import { getMarketDexLabel, getMarketListLabel } from "@/lib/hyperliquid/markets/helper";
+import { settleModifyReceipt } from "@/lib/trade/modify-receipt";
 import {
 	isClosePositionOrder,
 	isMarketTriggerOrder,
@@ -781,6 +782,7 @@ export function MobileOrdersTab({ className, disclosureState, scrollMode = "cont
 			owner: session.clientKey,
 			oid: target.size.order.oid,
 			originalSize: target.size.order.sz,
+			originalOrigSz: target.size.order.origSz,
 			originalTriggerPx: target.size.order.triggerPx,
 			originalLimitPx: target.size.order.limitPx,
 			...plan.expectation,
@@ -811,8 +813,7 @@ export function MobileOrdersTab({ className, disclosureState, scrollMode = "cont
 		try {
 			const result = await modifyOrders(plan.params);
 			throwIfAnyResponseError(result.response?.data?.statuses);
-			getPendingTradingActionActions().markModificationAwaiting(execution.actionId);
-			syncPendingTradingActionFeedback({ ...pendingAction, phase: "awaiting" }, "modify");
+			settleModifyReceipt(pendingAction, result.response?.data?.statuses);
 			if (!mountedRef.current || modifyExecutionRef.current !== execution) return;
 			const live = liveModifyContextRef.current;
 			if (getModifyPhase() !== "submitting" || !isModifyExecutionSessionCurrent(execution, live)) {
