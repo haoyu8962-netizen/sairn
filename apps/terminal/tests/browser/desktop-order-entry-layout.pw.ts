@@ -4,6 +4,7 @@ import {
 	ADDED_LOCALES,
 	activateLocale,
 	escapeRegExp,
+	expectSameNode,
 	ORDER_TYPE_IDS,
 	type OrderEntryLabels,
 	setMarginMode,
@@ -474,6 +475,7 @@ async function advancedTabLabels(page: Page) {
 				const width = label.getBoundingClientRect().width;
 				return {
 					text: label.textContent ?? "",
+					ellipsis: getComputedStyle(label).textOverflow === "ellipsis",
 					truncated: label.scrollWidth > label.clientWidth + 1,
 					fillsTab: width >= content - 2,
 				};
@@ -504,7 +506,10 @@ async function expectLocalizedHeader(
 	for (const label of advanced) {
 		if (order >= 2) expect(label.text, `${context} advanced tab label`).toBe(copy.orders[order]);
 		if (!advancedEllipsis) expect(label.truncated, `${context} advanced tab label is whole`).toBe(false);
-		else if (label.truncated) expect(label.fillsTab, `${context} cut-off label uses the whole tab`).toBe(true);
+		else if (label.truncated) {
+			expect(label.ellipsis, `${context} cut-off label ends in an ellipsis`).toBe(true);
+			expect(label.fillsTab, `${context} cut-off label uses the whole tab`).toBe(true);
+		}
 	}
 }
 
@@ -533,6 +538,15 @@ for (const locale of ADDED_LOCALES) {
 					`${locale} ${viewport.width}px ${ORDER_TYPE_IDS[order]}`,
 					true,
 				);
+				if (ORDER_TYPE_IDS[order] === "twap") {
+					const settings = page.getByRole("checkbox", { name: copy.advancedSettings, exact: true });
+					await settings.check();
+					await expect(page.getByRole("textbox", { name: `${copy.triggerPrice} (USDC)`, exact: true })).toBeVisible();
+					await expect(page.getByRole("textbox", { name: `${copy.maxPrice} (USDC)`, exact: true })).toBeVisible();
+					await expectPanelFits(page);
+					expect(await panelGeometry(page)).toEqual(geometry);
+					await settings.uncheck();
+				}
 			}
 		}
 		await expect(page.getByRole("status", { name: "Captured orders", exact: true })).toHaveText("[]");
@@ -565,6 +579,18 @@ test("keeps a desktop TWAP draft and the margin mode through hot switches across
 		).toBeVisible();
 		await expect(page.locator("[data-fixture-form]"), locale).toHaveAttribute("data-order-type", "twap");
 		await expect(page.getByRole("textbox", { name: copy.size, exact: true }), locale).toHaveValue("1.5");
+		for (const [index, name] of [copy.size, `${copy.triggerPrice} (USDC)`, `${copy.maxPrice} (USDC)`].entries()) {
+			await expectSameNode(
+				page.getByRole("textbox", { name, exact: true }),
+				inputs[index],
+				`${locale} names «${name}» in its own language`,
+			);
+		}
+		await expectSameNode(
+			page.getByRole("checkbox", { name: copy.advancedSettings, exact: true }),
+			settings,
+			`${locale} names Advanced Settings in its own language`,
+		);
 		for (const [index, input] of inputs.entries()) {
 			expect(
 				await input?.evaluate((node) => ({ mounted: node.isConnected, value: (node as HTMLInputElement).value })),

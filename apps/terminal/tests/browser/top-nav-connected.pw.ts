@@ -93,6 +93,8 @@ interface Measurement {
 	depositIconOffset: number | null;
 	fontsReady: boolean;
 	accountIdentifiers: number;
+	linkMobile: { visible: boolean; enabled: boolean };
+	deposit: { present: boolean; enabled: boolean; label: string; name: string } | null;
 }
 
 function scenarioId({ width, locale, session, deposit, pairing, theme }: Scenario) {
@@ -237,6 +239,21 @@ async function measure(page: Page, fontText: string | undefined): Promise<Measur
 						: document.fonts.check(`${weight} 13px "IBM Plex Sans Variable"`, fontText),
 				),
 			accountIdentifiers: Array.from(document.querySelectorAll(accountIdentifier)).filter(visible).length,
+			linkMobile: (() => {
+				const labels = window.__sairnTopNavConnected?.labels;
+				const button = Array.from(header.querySelectorAll("button")).find(
+					(element) => element.getAttribute("aria-label") === labels?.linkMobile,
+				);
+				return { visible: !!button && visible(button), enabled: !!button && !button.disabled };
+			})(),
+			deposit: deposit
+				? {
+						present: visible(deposit),
+						enabled: !(deposit as HTMLButtonElement).disabled,
+						label: depositLabel && !isSrOnly(depositLabel) ? (depositLabel.textContent ?? "").trim() : "",
+						name: deposit.getAttribute("aria-label") ?? "",
+					}
+				: null,
 		};
 	}, { fontText, accountIdentifier: ACCOUNT_IDENTIFIER });
 }
@@ -309,6 +326,18 @@ async function recordScenario(page: Page, scenario: Scenario) {
 		.toEqual([]);
 	if (scenario.session !== "disconnected") {
 		expect.soft(result.accountIdentifiers, `${id}: the ellipsis exception names the account chip`).toBe(1);
+		const labels = await page.evaluate(() => window.__sairnTopNavConnected?.labels);
+		expect
+			.soft(result.linkMobile, `${id}: Link mobile device follows the pairing flag`)
+			.toEqual(scenario.pairing === "on" ? { visible: true, enabled: true } : { visible: false, enabled: false });
+		if (scenario.deposit === "available") {
+			expect.soft(result.deposit, `${id}: Deposit is shown and enabled`).toEqual({
+				present: true,
+				enabled: true,
+				label: scenario.width > DESKTOP_NAV_COMPACT_MAX_PX ? labels?.deposit : "",
+				name: labels?.deposit,
+			});
+		}
 	}
 	if (result.depositIconOffset !== null) {
 		expect.soft(result.depositIconOffset, `${id}: icon-only deposit centred`).toBeLessThanOrEqual(1);

@@ -3,6 +3,8 @@ import { expect, type Locator, type Page, test } from "@playwright/test";
 import {
 	ADDED_LOCALES,
 	activateLocale,
+	escapeRegExp,
+	expectSameNode,
 	LONG_ADDED_LOCALES,
 	ORDER_TYPE_IDS,
 	type OrderEntryLabels,
@@ -364,6 +366,7 @@ async function expectHeaderHitTargets(page: Page, copy: HeaderCopy = ENGLISH_OR_
 					scrollWidth: text.scrollWidth,
 					clientWidth: text.clientWidth,
 					overflowPx: text.scrollWidth - text.clientWidth,
+					textOverflow: getComputedStyle(text).textOverflow,
 					textWidth: textRect.width,
 					availableWidth: buttonRect.width - paddingX - arrowRect.width - gap,
 				};
@@ -379,6 +382,7 @@ async function expectHeaderHitTargets(page: Page, copy: HeaderCopy = ENGLISH_OR_
 		? copy.knownWideTriggers(headerLabels.viewportWidth).has(orderLabel.text)
 		: orderLabel.overflowPx > 1;
 	if (designedEllipsis) {
+		expect(orderLabel.textOverflow, `order type label "${orderLabel.text}" ends in an ellipsis`).toBe("ellipsis");
 		expect(
 			orderLabel.textWidth,
 			`order type label "${orderLabel.text}" narrowed below available column width`,
@@ -954,6 +958,14 @@ for (const { viewport, locales } of [
 				await expect(page.getByRole("textbox", { name: labels.size, exact: true })).toBeVisible();
 				await expectMobileGeometry(page);
 				await expectHeaderHitTargets(page, localizedHeader(labels));
+				if (ORDER_TYPE_IDS[index] === "scale") {
+					for (const name of [labels.startPrice, labels.endPrice]) {
+						const width = await page
+							.getByRole("textbox", { name, exact: true })
+							.evaluate((node) => node.getBoundingClientRect().width);
+						expect(width, `${name} keeps its 48px input`).toBeGreaterThanOrEqual(48);
+					}
+				}
 			}
 			await expect(page.getByRole("status", { name: "Captured orders", exact: true })).toHaveText("[]");
 		});
@@ -982,6 +994,16 @@ test("keeps a mobile Limit draft and the margin mode through hot switches across
 		await expect(orderType, locale).toHaveText(labels.orders[1]);
 		await expect(page.getByRole("button", { name: labels.isolated, exact: true }), locale).toBeVisible();
 		await expect(page.getByRole("textbox", { name: labels.size, exact: true }), locale).toHaveValue("1.25");
+		await expectSameNode(
+			page.getByRole("textbox", { name: new RegExp(`^${escapeRegExp(labels.price)}(?: \\(USDC\\))?$`) }),
+			inputs[0],
+			`${locale} names the price draft in its own language`,
+		);
+		await expectSameNode(
+			page.getByRole("textbox", { name: labels.size, exact: true }),
+			inputs[1],
+			`${locale} names the size draft in its own language`,
+		);
 		for (const [index, input] of inputs.entries()) {
 			expect(
 				await input?.evaluate((node) => ({ mounted: node.isConnected, value: (node as HTMLInputElement).value })),
@@ -993,6 +1015,14 @@ test("keeps a mobile Limit draft and the margin mode through hot switches across
 		await expectHeaderHitTargets(page, localizedHeader(labels));
 		await expect(page.getByRole("status", { name: "Captured orders", exact: true }), locale).toHaveText("[]");
 	}
+	await page.locator("[data-fixture-form]").getByRole("button", { name: "Long", exact: true }).click();
+	const confirmation = page.getByRole("dialog");
+	if (await confirmation.isVisible()) await confirmation.getByRole("button").last().click();
+	await expect
+		.poll(async () =>
+			JSON.parse((await page.getByRole("status", { name: "Captured orders", exact: true }).textContent()) ?? "[]"),
+		)
+		.toEqual([expect.objectContaining({ orderType: "limit", limitPriceInput: "101.5", sizeValue: 1.25 })]);
 	await setMarginMode(page, "cross");
 	await expect(page.getByRole("button", { name: "Cross", exact: true })).toBeVisible();
 });

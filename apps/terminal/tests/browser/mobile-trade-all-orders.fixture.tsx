@@ -107,6 +107,12 @@ const orderEntryFixture = {
 			marginMode: i18n._(TRADE_PANEL_LABELS.marginMode),
 			size: i18n._(TRADE_PANEL_LABELS.size),
 			useMax: i18n._(msg`Use max available balance`),
+			price: i18n._(msg`Price`),
+			startPrice: i18n._(msg`Start Price`),
+			endPrice: i18n._(msg`End Price`),
+			advancedSettings: i18n._(msg`Advanced Settings`),
+			triggerPrice: i18n._(msg`Trigger Price`),
+			maxPrice: i18n._(msg`Max Price`),
 		};
 	},
 };

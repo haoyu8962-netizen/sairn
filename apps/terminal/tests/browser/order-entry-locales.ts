@@ -1,4 +1,4 @@
-import { expect, type Page } from "@playwright/test";
+import { type ElementHandle, expect, type Locator, type Page } from "@playwright/test";
 
 /** The interface languages added in p43; the order-entry suites switch to each through the real catalog. */
 export const ADDED_LOCALES = ["ko", "zh-TW", "vi", "tr", "ru", "pt", "id"] as const;
@@ -25,6 +25,12 @@ export interface OrderEntryLabels {
 	marginMode: string;
 	size: string;
 	useMax: string;
+	price: string;
+	startPrice: string;
+	endPrice: string;
+	advancedSettings: string;
+	triggerPrice: string;
+	maxPrice: string;
 }
 
 interface OrderEntryFixtureApi {
@@ -52,6 +58,12 @@ export async function activateLocale(page: Page, locale: string): Promise<OrderE
 	if (locale !== "en") expect(labels.orderType, `${locale} renders its own catalog`).not.toBe("Order type");
 	expect(new Set(labels.orders).size, `${locale} order type labels are distinct`).toBe(ORDER_TYPE_IDS.length);
 	return labels;
+}
+
+/** Fails unless `locator` resolves to the very element `handle` held before the language switch. */
+export async function expectSameNode(locator: Locator, handle: ElementHandle | null, message: string): Promise<void> {
+	expect(handle, message).not.toBeNull();
+	expect(await locator.evaluate((node, held) => node === held, handle), message).toBe(true);
 }
 
 export function escapeRegExp(text: string): string {
