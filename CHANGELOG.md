@@ -86,6 +86,7 @@ changes, not evidence that a build has been deployed or accepted on real devices
 
 ### Changed
 
+- Website section directories open directly on the section title. The learning directory shows article summaries and publication dates in cards that stack on small screens. Glossary entries remain easy to scan by term.
 - Website readers can return to their language’s homepage or browse its sections from the header on phones and desktops. Learning articles and glossary entries now end with a link back to their directory.
 
 - The surfaces set in IBM Plex Sans (header, market overview, token selector, account tables, menus and

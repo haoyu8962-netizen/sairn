@@ -174,6 +174,7 @@ export function termSetOf(publication: Publication, locale: LocaleCode): { name:
 
 export interface CatalogItem {
 	name: string;
+	published?: DateView | null;
 	description: string;
 	path: string;
 	hash?: string;
@@ -187,15 +188,7 @@ export interface CatalogView {
 	title: string;
 	description: string;
 	items: CatalogItem[];
-	breadcrumbs: { label: string; crumbs: { name: string; path: string | null }[] };
-}
-
-function byPublishedThenTitle(publication: Publication, locale: string) {
-	return (a: CatalogItem & { key: string }, b: CatalogItem & { key: string }) => {
-		const first = publication.get(a.key, locale)?.publishedAt ?? "";
-		const second = publication.get(b.key, locale)?.publishedAt ?? "";
-		return second.localeCompare(first) || a.name.localeCompare(b.name);
-	};
+	articlesLabel: string | null;
 }
 
 export function catalogView(page: ResolvedPage, context: ViewContext): CatalogView {
@@ -207,14 +200,14 @@ export function catalogView(page: ResolvedPage, context: ViewContext): CatalogVi
 		(document) => document.type === type && document.locale === locale && publication.isGenerated(document.key, locale),
 	);
 	const entries = documents.map((document) => ({
-		key: document.key,
 		name: formatText(document.data.title, locale, values),
 		description: formatText(document.data.description, locale, values),
 		path: localePath(locale, `/${document.key}/`),
+		...(isLearn && { published: dateView(publication.get(document.key, locale)?.publishedAt ?? null, locale, "date.published") }),
 	}));
 	let items: CatalogItem[];
 	if (isLearn) {
-		items = entries.sort(byPublishedThenTitle(publication, locale)).map(({ key: _key, ...item }) => item);
+		items = entries.sort((a, b) => (b.published?.datetime ?? "").localeCompare(a.published?.datetime ?? "") || a.name.localeCompare(b.name));
 	} else {
 		const pointerItems: CatalogItem[] = context.pointers.flatMap((pointer) => {
 			const names = pointer.data.names[locale];
@@ -230,7 +223,7 @@ export function catalogView(page: ResolvedPage, context: ViewContext): CatalogVi
 			];
 		});
 		const collator = new Intl.Collator(getLocale(locale).lang);
-		items = [...entries.map(({ key: _key, ...item }) => item), ...pointerItems].sort((a, b) => collator.compare(a.name, b.name));
+		items = [...entries, ...pointerItems].sort((a, b) => collator.compare(a.name, b.name));
 	}
 	const title = learnText(locale, isLearn ? "catalog.learn.title" : "catalog.glossary.title");
 	return {
@@ -241,12 +234,6 @@ export function catalogView(page: ResolvedPage, context: ViewContext): CatalogVi
 		title,
 		description: learnText(locale, isLearn ? "catalog.learn.description" : "catalog.glossary.description"),
 		items,
-		breadcrumbs: {
-			label: learnText(locale, "nav.breadcrumb"),
-			crumbs: [
-				{ name: learnText(locale, "nav.home"), path: homePath(publication, locale) },
-				{ name: title, path: page.path },
-			],
-		},
+		articlesLabel: isLearn ? learnText(locale, "catalog.learn.articles") : null,
 	};
 }

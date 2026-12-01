@@ -599,7 +599,11 @@ test("term links: the first mention in the body, to the term page or the pointer
 		["マーク価格", "/ja/glossary/fixture-c-term/"],
 		["リスクの説明", "/risk/"],
 	]);
-	assert.deepEqual(links("zh-hans/learn/fixture-c-guide/index.html"), [], "the zh-Hans term is withdrawn and the pointer's article has no zh-Hans page");
+	assert.deepEqual(
+		links("zh-hans/learn/fixture-c-guide/index.html"),
+		[["Hyperliquid 官方费率表", "https://hyperliquid.gitbook.io/hyperliquid-docs/trading/fees"]],
+		"the authored source remains linked; the withdrawn zh-Hans term and the pointer without a zh-Hans article stay plain text",
+	);
 	assert.deepEqual(links("glossary/fixture-c-term/index.html"), [], "a term page does not link to itself");
 });
 
@@ -651,6 +655,32 @@ test("directory pages list what is generated in their language, with CollectionP
 		items("glossary/index.html").map((href) => (href.includes("#") ? `${canonical(href.split("#")[0])}#${href.split("#")[1]}` : canonical(href))),
 	);
 	assert.equal(page("ko/learn/index.html").jsonLd[0].inLanguage, "ko");
+});
+
+test("directories omit the duplicate path and match their structured list; article cards carry the published date", () => {
+	for (const file of ["learn/index.html", "ja/learn/index.html", "zh-hans/learn/index.html", "glossary/index.html"]) {
+		const { document, jsonLd } = page(file);
+		const catalog = findAll(document, hasAttr("data-catalog"))[0];
+		const entries = findAll(catalog, hasAttr("data-catalog-item"));
+		assert.equal(findAll(catalog, byName("nav")).length, 0, file);
+		assert.deepEqual(jsonLd.map((entry) => entry["@type"]), ["CollectionPage"], file);
+		assert.deepEqual(jsonLd[0].mainEntity.itemListElement.map((entry) => entry.name), entries.map((entry) => normalizedText(findAll(entry, byName("a"))[0])), file);
+		if (catalog.attrs["data-catalog"] === "glossary") {
+			assert.equal(findAll(catalog, byName("dt")).length, entries.length, file);
+			continue;
+		}
+		assert.equal(normalizedText(findAll(catalog, byName("h2"))[0]).match(/\((\d+)\)/)?.[1], String(entries.length), file);
+		for (const entry of entries) {
+			const title = findAll(entry, byName("h3"))[0];
+			const href = findAll(title, byName("a"))[0].attrs.href;
+			const detail = page(href.slice(1) + "index.html");
+			assert.equal(normalizedText(findAll(entry, byName("p"))[0]), detail.jsonLd[0].description, href);
+			const date = findAll(entry, byName("time"))[0];
+			const published = findAll(detail.document, (element) => element.attrs["data-date"] === "published")[0];
+			assert.equal(date?.attrs.datetime, detail.jsonLd[0].datePublished, href);
+			if (published) assert.equal(normalizedText(date), normalizedText(published), href);
+		}
+	}
 });
 
 test("the plan: suppressed, withdrawn and stale fixtures with their reason codes, the same name kept apart", () => {

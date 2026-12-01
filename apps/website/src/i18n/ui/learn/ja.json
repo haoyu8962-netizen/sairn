@@ -5,6 +5,7 @@
 	"catalog.glossary.description": "これらのガイドで使う用語の短い定義。",
 	"catalog.glossary.inArticle": "{article}で解説",
 	"catalog.glossary.title": "用語集",
+	"catalog.learn.articles": "記事",
 	"catalog.learn.back": "学習ガイド一覧に戻る",
 	"catalog.learn.description": "Hyperliquid の無期限先物、HIP-3 市場、取引ターミナルをわかりやすく解説します。",
 	"catalog.learn.title": "学ぶ",

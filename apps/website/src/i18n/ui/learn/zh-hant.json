@@ -5,6 +5,7 @@
 	"catalog.glossary.description": "這些指南用到的術語的簡短定義。",
 	"catalog.glossary.inArticle": "詳見{article}",
 	"catalog.glossary.title": "術語表",
+	"catalog.learn.articles": "文章",
 	"catalog.learn.back": "返回學習中心",
 	"catalog.learn.description": "以淺白的語言介紹 Hyperliquid 永續合約、HIP-3 市場和交易終端。",
 	"catalog.learn.title": "學習",

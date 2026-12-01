@@ -492,7 +492,6 @@ export interface DirectoryView {
 	sections: CategorySectionView[];
 	comparisonHref: string | null;
 	risk: string;
-	breadcrumbs: Crumb[];
 	jsonLd: unknown[];
 }
 
@@ -532,7 +531,6 @@ export function directoryView(context: ViewContext): DirectoryView {
 			groups: groupsByDeployer(context, others, "other"),
 		});
 	}
-	const breadcrumbs: Crumb[] = [{ name: marketsText(locale, "breadcrumb.markets"), path }];
 	const items = cards.flatMap((card) => (card.href ? [{ name: card.label, path: card.href }] : []));
 	return {
 		locale,
@@ -545,8 +543,7 @@ export function directoryView(context: ViewContext): DirectoryView {
 		sections,
 		comparisonHref: context.isGenerated("markets/deployers", locale) ? localePath(locale, "/markets/deployers/") : null,
 		risk: context.common("risk.sentence"),
-		breadcrumbs,
-		jsonLd: [collectionPage({ name: title, description, path, locale }), itemList(items), breadcrumbList([{ name: title, path }])],
+		jsonLd: [collectionPage({ name: title, description, path, locale }), itemList(items)],
 	};
 }
 

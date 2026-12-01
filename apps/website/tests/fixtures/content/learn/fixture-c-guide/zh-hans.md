@@ -24,7 +24,7 @@ nativeReviewed: false
 
 ## 费率是什么 {#what-the-rate-is}
 
-费率是订单金额的一个比例。资金费率是多空之间的另一种支付。
+费率是订单金额的一个比例。各档交易费率见 [Hyperliquid 官方费率表](https://hyperliquid.gitbook.io/hyperliquid-docs/trading/fees)（英文）。资金费率是多空之间的另一种支付。
 
 ## 标记价格怎样使用 {#mark-price}
 

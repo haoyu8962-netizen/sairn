@@ -5,6 +5,7 @@
 	"catalog.glossary.description": "Kurze Definitionen der Begriffe aus diesen Anleitungen.",
 	"catalog.glossary.inArticle": "Erklärt in {article}",
 	"catalog.glossary.title": "Glossar",
+	"catalog.learn.articles": "Artikel",
 	"catalog.learn.back": "Zurück zur Lernübersicht",
 	"catalog.learn.description": "Leicht verständliche Anleitungen zu Hyperliquid-Perpetuals, HIP-3-Märkten und dem Terminal.",
 	"catalog.learn.title": "Lernen",

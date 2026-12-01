@@ -5,6 +5,7 @@
 	"catalog.glossary.description": "Short definitions of the terms these guides use.",
 	"catalog.glossary.inArticle": "Explained in {article}",
 	"catalog.glossary.title": "Glossary",
+	"catalog.learn.articles": "Articles",
 	"catalog.learn.back": "Back to Learn",
 	"catalog.learn.description": "Guides to Hyperliquid perpetuals, HIP-3 markets and the terminal, in plain language.",
 	"catalog.learn.title": "Learn",

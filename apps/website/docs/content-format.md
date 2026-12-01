@@ -255,6 +255,10 @@ Hyperliquid settles funding every hour.
 
 ### 6.2 页面自上而下
 
+学习与术语的一级目录从栏目标题开始，页头标出当前栏目。学习目录展示本语言的实际篇数、标题、摘要和已知的发布日期。术语目录逐行显示词名和释义。两者都按可见条目生成 `CollectionPage` 和 `ItemList`。
+
+文章和术语详情保留可见的上级路径与相应的 `BreadcrumbList`。
+
 面包屑 → H1（`title`）→ 日期行 → 首段 → （术语：别名）→ 要点（`keyPoints`，标题锚点 `key-points`）→ 正文其余部分 → 相关内容（`related` 里本语言可生成的，锚点 `related`）→ 风险披露链接和本语言风险句（沿用既有锚点 `trade`）→ 返回本语言学习中心或术语表的链接（仅在该目录生成时显示）。日期行不是段落（`<div>` 里的两个 `<time>`），所以 H1 之后的第一段 `<p>` 就是首段。视频和动画暂不做，模板在首段之后留了一个位置。
 
 ### 6.3 译文和英文稿对齐
@@ -285,7 +289,7 @@ Hyperliquid settles funding every hour.
 - 每个词每页只链一次；标题、已有的链接和代码里的不算；术语页里不链它自己，文章里不链指向它自己的词。
 - 只在正文的文字里加链接：正文按 HTML 读，属性值（`<span title="Compare > mark price">` 里的 mark price）、注释、已有的链接、标题、代码里都不加。
 - 按读者看到的文字找，跨过行内格式：`The funding *rate* is here.` 里第一次出现的 funding rate 整个链上（链接包住 `<em>`）。字符引用先解开（`funding&nbsp;*rate*` 里的不换行空格、换行都当空格，软连字符和零宽字符当不存在），HTML 注释当不存在（`funding<!-- note --> *rate*` 也是一次提及，`funding *rate<!-- editorial -->*` 也整个链上，注释里的字不算提及），隐藏元素里的字不算提及（隐藏的定义同第 6.1 节「有内容」）。术语名本身含软连字符（别名写成 `marking­ price`）时也按看得见的字比：正文里同样写的那一处就是第一次提及。第一次可读的提及没法完整包住时（`funding *rate is*`，链接会把强调切成两半），这个词这一页不链，不会改链到后面第二次出现的地方。段落、列表项之间不连起来找。
-- 想手写链接就用普通的 Markdown 链接，自动链接会跳过它。
+- 引用一手资料时，在对应事实旁写普通 Markdown 链接，例如 `[Hyperliquid 官方费率表](https://hyperliquid.gitbook.io/hyperliquid-docs/trading/fees)`。正文渲染为带下划线的原生链接，术语匹配会跳过已有的链接。来源与正文语言不同时，可在旁边注明来源语言。
 
 ### 6.6 术语指向 `glossary-pointers`
 

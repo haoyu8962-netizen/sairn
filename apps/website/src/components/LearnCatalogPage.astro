@@ -2,7 +2,6 @@
 import Base from "@/layouts/Base.astro";
 import Nav from "@/components/Nav.astro";
 import Footer from "@/components/Footer.astro";
-import LearnBreadcrumbs from "./LearnBreadcrumbs.astro";
 import type { CatalogView } from "@/lib/learn/view";
 
 interface Props {
@@ -11,27 +10,52 @@ interface Props {
 }
 
 const { view, jsonLd } = Astro.props;
-// Nav takes the page type for the header's terminal campaign (`<locale>_learn`, `<locale>_glossary`, contract §12)
-// from work package B's second step on; until then the attribute is ignored.
+const isLearn = view.key === "learn";
 ---
 
 <Base title={view.title} description={view.description} path={view.path} jsonLd={jsonLd} locale={view.locale} pageKey={view.key}>
 	<Nav locale={view.locale} pageType={view.key === "learn" ? "learn" : "glossary"} />
 	<main id="main">
-		<section lang={view.lang} data-catalog={view.key} class="mx-auto w-full max-w-3xl px-5 sm:px-6 pt-16 pb-20 md:pt-24 md:pb-28">
-			<LearnBreadcrumbs label={view.breadcrumbs.label} crumbs={view.breadcrumbs.crumbs} />
-			<h1 class="mt-8 text-2xl md:text-3xl font-medium tracking-display leading-[1.05]">{view.title}</h1>
-			<p class="mt-4 max-w-xl text-sm md:text-base text-fg-muted leading-relaxed">{view.description}</p>
-			<ul class="mt-10 divide-y divide-stroke-weaker border-y border-stroke-weaker">
-				{view.items.map((item) => (
-					<li data-catalog-item>
-						<a href={item.hash === undefined ? item.path : `${item.path}#${item.hash}`} class="group flex flex-col gap-1.5 py-6">
-							<span class="text-base md:text-lg font-medium leading-snug group-hover:text-fg-muted">{item.name}</span>
-							<span class="text-sm text-fg-muted leading-relaxed">{item.description}</span>
-						</a>
-					</li>
-				))}
-			</ul>
+		<section lang={view.lang} data-catalog={view.key} class:list={[
+			"mx-auto w-full px-5 pt-12 pb-20 sm:px-6 md:pt-20 md:pb-28",
+			isLearn && view.items.length > 1 ? "max-w-5xl" : "max-w-3xl",
+		]}>
+			<header class="border-b border-stroke-weak pb-8 md:pb-10">
+				<h1 class="text-2xl font-medium leading-[1.05] tracking-display md:text-3xl">{view.title}</h1>
+				<p class="mt-4 max-w-2xl text-base leading-relaxed text-fg-muted md:text-md">{view.description}</p>
+			</header>
+			{isLearn ? (
+				<>
+					<h2 class="mt-8 mb-4 flex items-baseline gap-2 text-md font-medium">
+						{view.articlesLabel} <span class="text-sm font-normal tabular-nums text-fg-subtle">({view.items.length})</span>
+					</h2>
+					<ul class:list={["grid gap-4", { "md:grid-cols-2": view.items.length > 1 }]}>
+						{view.items.map((item) => (
+							<li data-catalog-item class="min-w-0">
+								<article class="group relative flex h-full flex-col rounded-24 border border-stroke-weak bg-surface p-5 hover:border-stroke-strong focus-within:border-stroke-focus sm:p-7">
+									<h3 class="flex items-start justify-between gap-4 text-lg leading-snug font-medium">
+										<a href={item.path} class="min-w-0 wrap-anywhere after:absolute after:inset-0 after:rounded-24 group-hover:text-signal hover:underline underline-offset-4">{item.name}</a>
+										<span aria-hidden="true" class="shrink-0 text-signal rtl:rotate-180">→</span>
+									</h3>
+									<p class="mt-3 text-base leading-relaxed text-fg-muted">{item.description}</p>
+									{item.published && <time class="mt-auto pt-6 text-2sm text-fg-subtle" datetime={item.published.datetime}>{item.published.label}</time>}
+								</article>
+							</li>
+						))}
+					</ul>
+				</>
+			) : (
+				<dl class="divide-y divide-stroke-weak border-b border-stroke-weak">
+					{view.items.map((item) => (
+						<div data-catalog-item class="py-5">
+							<dt class="text-md font-medium leading-snug">
+								<a href={item.hash === undefined ? item.path : `${item.path}#${item.hash}`} class="text-signal hover:underline underline-offset-4">{item.name}</a>
+							</dt>
+							<dd class="mt-1.5 text-base leading-relaxed text-fg-muted">{item.description}</dd>
+						</div>
+					))}
+				</dl>
+			)}
 		</section>
 	</main>
 	<Footer locale={view.locale} />

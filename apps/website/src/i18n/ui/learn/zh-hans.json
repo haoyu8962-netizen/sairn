@@ -5,6 +5,7 @@
 	"catalog.glossary.description": "这些指南里用到的术语的简短定义。",
 	"catalog.glossary.inArticle": "详见{article}",
 	"catalog.glossary.title": "术语表",
+	"catalog.learn.articles": "文章",
 	"catalog.learn.back": "返回学习中心",
 	"catalog.learn.description": "用通俗的语言介绍 Hyperliquid 永续合约、HIP-3 市场和交易终端。",
 	"catalog.learn.title": "学习",

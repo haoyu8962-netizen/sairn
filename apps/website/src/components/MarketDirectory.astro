@@ -1,7 +1,6 @@
 ---
 import { marketsText } from "@/lib/markets/dictionary";
 import type { DirectoryView } from "@/lib/markets/views";
-import MarketBreadcrumbs from "./MarketBreadcrumbs.astro";
 import MarketGroup from "./MarketGroup.astro";
 import MarketTextParts from "./MarketTextParts.astro";
 
@@ -20,8 +19,7 @@ const labels = {
 ---
 
 <main id="main" data-cta-group data-market-directory class="mx-auto w-full max-w-site px-5 py-10 sm:px-8 md:py-14">
-	<MarketBreadcrumbs crumbs={view.breadcrumbs} label={text("breadcrumb.label")} />
-	<section id="overview" aria-labelledby="directory-title" class="mt-6 max-w-3xl">
+	<section id="overview" aria-labelledby="directory-title" class="max-w-3xl">
 		<h1 id="directory-title" class="text-2xl font-medium text-balance md:text-3xl">{view.title}</h1>
 		<p class="mt-4 text-md text-fg-muted"><MarketTextParts parts={view.introParts} /></p>
 		<p class="mt-2 text-xs text-fg-subtle">{view.dataAsOf}</p>

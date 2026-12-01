@@ -290,10 +290,14 @@ test("the directory lists every listed market, links own pages and deep-links th
 	);
 	const cards = findAll(document, hasAttr("data-category-card")).map((card) => card.attrs["data-category-card"]);
 	assert.deepEqual(cards, order.filter((slug) => present.has(slug)));
+	const directory = findAll(document, hasAttr("data-market-directory"))[0];
+	assert.equal(findAll(directory, byName("nav")).length, 0, "the top-level directory has no extra location trail");
 	const schemas = findAll(document, (element) => element.name === "script" && element.attrs.type === "application/ld+json").map(
-		(script) => JSON.parse(script.children[0].value)["@type"],
+		(script) => JSON.parse(script.children[0].value),
 	);
-	assert.deepEqual(schemas, ["CollectionPage", "ItemList", "BreadcrumbList"]);
+	assert.deepEqual(schemas.map((schema) => schema["@type"]), ["CollectionPage", "ItemList"]);
+	const categoryLinks = findAll(directory, hasAttr("data-category-card")).flatMap((card) => findAll(card, byName("a")));
+	assert.deepEqual(schemas[1].itemListElement.map((entry) => [entry.name, new URL(entry.url).pathname]), categoryLinks.map((link) => [normalizedText(link), link.attrs.href]));
 });
 
 // The deployer comparison, recounted from the snapshot with an independent multiplier (1 + s below 1, else 2s; 1
