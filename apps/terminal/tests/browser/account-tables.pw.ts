@@ -531,26 +531,10 @@ function phonePnlProblems({ cards: expectedCards, longest }: { cards: number; lo
 	return problems;
 }
 
-for (const width of PHONE_PNL_WIDTHS) {
-	test(`keeps each phone position PnL row on one line at ${width}px in every language`, async ({ page }) => {
-		const outside: string[] = [];
-		await guardNetwork(page, outside);
-		await page.clock.setFixedTime(ACCOUNT_TABLES_NOW);
-		await page.setViewportSize({ width, height: 844 });
-		for (const locale of ["en", ...LOCALES] as const) {
-			await page.goto(`/account-tables.html?locale=${locale}`);
-			await expect(page.locator("html")).toHaveAttribute("lang", locale);
-			await expect(page.locator("html")).toHaveAttribute("dir", locale === "ar" ? "rtl" : "ltr");
-			await openView(page, width, VIEWS[0]);
-			expect
-				.soft(await page.evaluate(phonePnlProblems, { cards: VIEWS[0].items, longest: LONGEST_PNL }), locale)
-				.toEqual([]);
-		}
-		expect(outside).toEqual([]);
-	});
-}
-
-for (const viewport of VIEWPORTS) {
+// Each comparison is followed by one PnL check, so sharding by test (`--fully-parallel --shard`) gives every CI job one
+// of the long comparisons and one of the short checks.
+VIEWPORTS.forEach((viewport, index) => {
+	const width = PHONE_PNL_WIDTHS[index];
 	test(`compares account tables at ${viewport.width}px in every language with English`, async ({ page }, testInfo) => {
 		const outside: string[] = [];
 		await guardNetwork(page, outside);
@@ -583,4 +567,21 @@ for (const viewport of VIEWPORTS) {
 		await attachReport(testInfo, viewport.width, report);
 		expect(outside).toEqual([]);
 	});
-}
+
+	test(`keeps each phone position PnL row on one line at ${width}px in every language`, async ({ page }) => {
+		const outside: string[] = [];
+		await guardNetwork(page, outside);
+		await page.clock.setFixedTime(ACCOUNT_TABLES_NOW);
+		await page.setViewportSize({ width, height: 844 });
+		for (const locale of ["en", ...LOCALES] as const) {
+			await page.goto(`/account-tables.html?locale=${locale}`);
+			await expect(page.locator("html")).toHaveAttribute("lang", locale);
+			await expect(page.locator("html")).toHaveAttribute("dir", locale === "ar" ? "rtl" : "ltr");
+			await openView(page, width, VIEWS[0]);
+			expect
+				.soft(await page.evaluate(phonePnlProblems, { cards: VIEWS[0].items, longest: LONGEST_PNL }), locale)
+				.toEqual([]);
+		}
+		expect(outside).toEqual([]);
+	});
+});

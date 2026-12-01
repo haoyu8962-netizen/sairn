@@ -199,6 +199,9 @@ changes, not evidence that a build has been deployed or accepted on real devices
 - Reconnects of the shared WebSocket now count against the same per-minute connection budget as the
   order-book connections. A recovery still starts at once while there is room; a tab whose network
   kept dropping could otherwise open more new connections a minute than Hyperliquid allows.
+- On a 320px phone in Russian or Turkish, the Start Price and End Price fields of a Scale order no
+  longer shrink to a few pixels next to their long labels: the input keeps at least 48px and the
+  label ends with an ellipsis, with its full name in a tooltip.
 - Market Close and Reverse on a position whose market has a running TWAP now say that a TWAP is
   active, as Close All already did, instead of "Another order for this market is still being
   confirmed.", which suggested that waiting would help. Nothing is sent in either case.

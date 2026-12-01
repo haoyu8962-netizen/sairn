@@ -1360,7 +1360,13 @@ measures every locale, session, deposit and pairing state, and `TOP_NAV_CONNECTE
 chooses where its JSONL measurements go. It mounts the real `TopNav`, `UserMenu`, deposit
 availability, catalogs and stylesheet; the wallet session, geo verdict, pairing flag and
 modals are stubs, and nothing signs. The shared config excludes `top-nav-connected.pw.ts`;
-the regression matrix runs in both CI browser shards.
+the regression matrix runs in both CI browser shards. Besides the Latin locales it measures the
+seven languages added in p43 (`ko`, `zh-TW`, `vi`, `tr`, `ru`, `pt`, `id`) in the widest connected
+state (long e-mail, Deposit available, Link mobile device on) at 1380, 1379, 1151, 1150 and 1001px,
+after loading the font subsets each catalog draws (`fontTextForLocale`). Every scenario also runs
+the layout-integrity probe (`docs/layout-integrity.md`) on the header: no text may be cut off or
+clipped except the account chip's identifier, whose ellipsis is by design and which each connected
+scenario must find exactly once.
 
 The phone history cards fixture uses the sibling cache `node_modules/.vite-mobile-history-cards`
 and port 4191; the shared config excludes its page and test file. It mounts the real phone trade,
