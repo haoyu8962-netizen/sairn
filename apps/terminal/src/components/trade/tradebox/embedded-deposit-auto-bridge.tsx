@@ -17,7 +17,13 @@ import { useNumberFormat } from "@/lib/format";
 import { isDefinitiveDepositSourceFailure } from "@/lib/hyperliquid/deposit-source-error";
 import { useDeposit } from "@/lib/hyperliquid/use-deposit";
 import { meetsCctpDepositMinimum } from "@/lib/trade/cctp-deposit";
-import { readCctpSponsoredAuthorizationIntent } from "@/lib/trade/cctp-deposit-tracking";
+import {
+	CCTP_AUTHORIZATION_CHAIN_RECHECK_SECONDS,
+	type CctpSponsoredAuthorizationIntent,
+	isCctpAuthorizationIntentLocallyActive,
+	readCctpSponsoredAuthorizationIntent,
+	settleCctpSponsoredAuthorizationIntent,
+} from "@/lib/trade/cctp-deposit-tracking";
 import { formatFundsActionFeedback } from "@/lib/trade/funds-action-feedback";
 import { runWithExclusiveBrowserLock } from "@/lib/wallet/exclusive-browser-lock";
 import { getPrivyEmailAddress } from "@/lib/wallet/privy-wagmi";
@@ -29,15 +35,30 @@ const AUTO_DEPOSIT_RETRY_DELAY_MS = 30_000;
 const AUTO_DEPOSIT_MAX_RETRY_DELAY_MS = 5 * 60_000;
 let notificationPresentationSequence = 0;
 
-type SponsoredAuthorizationState =
-	| { kind: "none" }
-	| { kind: "unresolved"; validBefore: number }
-	| { kind: "unreadable" };
+interface UnresolvedAuthorizationState {
+	kind: "unresolved";
+	recheckAtSeconds: number;
+	locallyActive: boolean;
+}
+
+type SponsoredAuthorizationState = { kind: "none" } | UnresolvedAuthorizationState | { kind: "unreadable" };
+
+function toUnresolvedAuthorizationState(intent: CctpSponsoredAuthorizationIntent): UnresolvedAuthorizationState {
+	const nowMs = Date.now();
+	const locallyActive = isCctpAuthorizationIntentLocallyActive(intent, nowMs);
+	return {
+		kind: "unresolved",
+		locallyActive,
+		recheckAtSeconds: locallyActive
+			? intent.validBefore
+			: Math.floor(nowMs / 1000) + CCTP_AUTHORIZATION_CHAIN_RECHECK_SECONDS,
+	};
+}
 
 function readSponsoredAuthorizationState(env: "Mainnet" | "Testnet", owner: string): SponsoredAuthorizationState {
 	try {
 		const intent = readCctpSponsoredAuthorizationIntent(env, owner.toLowerCase());
-		return intent ? { kind: "unresolved", validBefore: intent.validBefore } : { kind: "none" };
+		return intent ? toUnresolvedAuthorizationState(intent) : { kind: "none" };
 	} catch {
 		return { kind: "unreadable" };
 	}
@@ -224,8 +245,8 @@ export function EmbeddedDepositAutoBridge() {
 				authorizationRecheckScopeRef.current = null;
 				if (authorizationScopeRef.current !== scope) return;
 				const authorization = readSponsoredAuthorizationState(cctpTrackingEnv, owner);
-				if (authorization.kind === "unresolved") {
-					scheduleAuthorizationRecheck(authorization.validBefore, owner);
+				if (authorization.kind === "unresolved" && authorization.locallyActive) {
+					scheduleAuthorizationRecheck(authorization.recheckAtSeconds, owner);
 					return;
 				}
 				if (authorization.kind === "unreadable") return;
@@ -325,7 +346,7 @@ export function EmbeddedDepositAutoBridge() {
 			}
 			retryKeyRef.current = null;
 			if (authorization.kind === "unresolved" && depositEmbeddedWalletAddress) {
-				scheduleAuthorizationRecheck(authorization.validBefore, depositEmbeddedWalletAddress);
+				scheduleAuthorizationRecheck(authorization.recheckAtSeconds, depositEmbeddedWalletAddress);
 			}
 			return;
 		}
@@ -344,10 +365,20 @@ export function EmbeddedDepositAutoBridge() {
 			name: lockName,
 			signal: abortController.signal,
 			task: async () => {
-				const unresolvedAuthorization = readCctpSponsoredAuthorizationIntent(cctpTrackingEnv, normalizedWalletAddress);
-				if (unresolvedAuthorization) {
-					scheduleAuthorizationRecheck(unresolvedAuthorization.validBefore, normalizedWalletAddress);
-					return;
+				if (readCctpSponsoredAuthorizationIntent(cctpTrackingEnv, normalizedWalletAddress)) {
+					const earlierAuthorization = await settleCctpSponsoredAuthorizationIntent(
+						cctpTrackingEnv,
+						normalizedWalletAddress,
+						{ signal: abortController.signal },
+					);
+					if (abortController.signal.aborted) return;
+					if (earlierAuthorization.status === "unresolved") {
+						scheduleAuthorizationRecheck(
+							toUnresolvedAuthorizationState(earlierAuthorization.intent).recheckAtSeconds,
+							normalizedWalletAddress,
+						);
+						return;
+					}
 				}
 				const currentBalanceRaw = await refreshBalance();
 				if (abortController.signal.aborted) return;

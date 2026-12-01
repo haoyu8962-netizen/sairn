@@ -220,6 +220,10 @@ changes, not evidence that a build has been deployed or accepted on real devices
 - A position TP/SL limit (execution) price that is not on the market's tick is now rejected with a
   valid example instead of being rounded to a worse price when sent; nothing is cancelled or placed
   while it is off the tick.
+- A CCTP deposit whose wallet never returned a transaction hash keeps blocking another deposit until
+  Arbitrum shows that its authorization can no longer execute. The block used to lift when the
+  device clock passed the authorization's expiry, so a device whose clock ran ahead of the chain
+  could sign a second deposit while the first could still go through.
 - Market Close and Reverse on a position whose market has a running TWAP now say that a TWAP is
   active, as Close All already did, instead of "Another order for this market is still being
   confirmed.", which suggested that waiting would help. Nothing is sent in either case.

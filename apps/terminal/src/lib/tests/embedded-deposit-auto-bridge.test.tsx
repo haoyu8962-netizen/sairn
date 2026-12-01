@@ -57,6 +57,8 @@ const testState = vi.hoisted(() => ({
 		| { userAllowed: boolean; canPerformActions: boolean; acceptedTerms: boolean }
 		| undefined,
 	authorizationIntent: null as null | { authNonce: string; validBefore: number },
+	chainSettlements: 0,
+	chainShowsAuthorizationSpent: false,
 	authorizationIntentsByScope: {} as Record<string, null | { authNonce: string; validBefore: number }>,
 	authorizationIntentError: null as Error | null,
 	submissionOutcomeUnknown: false,
@@ -187,13 +189,31 @@ vi.mock("@/lib/trade/cctp-deposit", () => ({
 vi.mock("@sairn/hl-react", () => ({
 	useLegalStatus: () => ({ data: testState.legalStatus }),
 }));
-vi.mock("@/lib/trade/cctp-deposit-tracking", () => ({
-	readCctpSponsoredAuthorizationIntent: (env: string, owner: string) => {
+vi.mock("@/lib/trade/cctp-deposit-tracking", () => {
+	function readCctpSponsoredAuthorizationIntent(env: string, owner: string) {
 		if (testState.authorizationIntentError) throw testState.authorizationIntentError;
 		const scoped = testState.authorizationIntentsByScope[`${env}:${owner.toLowerCase()}`];
 		return scoped === undefined ? testState.authorizationIntent : scoped;
-	},
-}));
+	}
+	function isCctpAuthorizationIntentLocallyActive(intent: { validBefore: number }, nowMs = Date.now()) {
+		return intent.validBefore > Math.floor(nowMs / 1000);
+	}
+	return {
+		CCTP_AUTHORIZATION_CHAIN_RECHECK_SECONDS: 30,
+		isCctpAuthorizationIntentLocallyActive,
+		readCctpSponsoredAuthorizationIntent,
+		settleCctpSponsoredAuthorizationIntent: async (env: string, owner: string) => {
+			testState.chainSettlements += 1;
+			const intent = readCctpSponsoredAuthorizationIntent(env, owner);
+			if (!intent) return { status: "none" };
+			if (!isCctpAuthorizationIntentLocallyActive(intent) && testState.chainShowsAuthorizationSpent) {
+				testState.authorizationIntent = null;
+				return { status: "none" };
+			}
+			return { status: "unresolved", intent };
+		},
+	};
+});
 vi.mock("@/lib/hyperliquid/use-deposit", () => ({
 	useDeposit: (options: Record<string, unknown>) => {
 		testState.useDepositOptions = options;
@@ -243,6 +263,8 @@ describe.each([
 		testState.toastWarning.mockReset();
 		testState.legalStatus = { userAllowed: true, canPerformActions: true, acceptedTerms: true };
 		testState.authorizationIntent = null;
+		testState.chainSettlements = 0;
+		testState.chainShowsAuthorizationSpent = false;
 		testState.authorizationIntentsByScope = {};
 		testState.authorizationIntentError = null;
 		testState.submissionOutcomeUnknown = false;
@@ -406,6 +428,28 @@ describe.each([
 		await act(async () => {
 			await vi.advanceTimersByTimeAsync(3_000);
 		});
+		expect(testState.deposit).toHaveBeenCalledTimes(1);
+	});
+
+	it("keeps waiting on Arbitrum when the device clock has passed validBefore but the chain has not", async () => {
+		testState.authorizationIntent = { authNonce: "0x01", validBefore: Math.floor(Date.now() / 1000) - 1 };
+		await act(async () => {
+			root.render(createElement(EmbeddedDepositAutoBridge));
+		});
+
+		expect(testState.chainSettlements).toBe(1);
+		expect(testState.refreshBalance).not.toHaveBeenCalled();
+		expect(testState.deposit).not.toHaveBeenCalled();
+
+		await act(() => vi.advanceTimersByTimeAsync(29_000));
+		expect(testState.chainSettlements).toBe(1);
+		await act(() => vi.advanceTimersByTimeAsync(2_000));
+		expect(testState.chainSettlements).toBe(2);
+		expect(testState.deposit).not.toHaveBeenCalled();
+
+		testState.chainShowsAuthorizationSpent = true;
+		await act(() => vi.advanceTimersByTimeAsync(31_000));
+		expect(testState.chainSettlements).toBe(3);
 		expect(testState.deposit).toHaveBeenCalledTimes(1);
 	});
 

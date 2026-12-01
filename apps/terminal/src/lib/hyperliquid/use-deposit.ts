@@ -86,11 +86,11 @@ import {
 import {
 	assertCctpDepositTrackingStorageWritable,
 	readCctpDepositTrackingRecords,
-	readCctpSponsoredAuthorizationIntent,
 	removeCctpDepositTrackingRecord,
 	removeCctpSponsoredAuthorizationIntent,
 	saveCctpDepositTrackingRecord,
 	saveCctpSponsoredAuthorizationIntent,
+	settleCctpSponsoredAuthorizationIntent,
 } from "@/lib/trade/cctp-deposit-tracking";
 import type { Translate } from "@/lib/translate";
 import { hasSameWalletAddress, isPrivyEmbeddedWallet } from "@/lib/wallet/privy-wagmi";
@@ -1537,7 +1537,8 @@ export function useDeposit({
 							msg`Another Circle CCTP deposit is still pending for this account. Wait for it to finish before submitting another deposit.`,
 						);
 					}
-					if (readCctpSponsoredAuthorizationIntent(cctpTrackingEnv, ready.address)) {
+					const earlierAuthorization = await settleCctpSponsoredAuthorizationIntent(cctpTrackingEnv, ready.address);
+					if (earlierAuthorization.status !== "none") {
 						throw new LocalizedActionError(
 							msg`A previous deposit authorization is still active, but its submission could not be confirmed. Another deposit is blocked until that authorization is resolved or expires.`,
 						);

@@ -329,7 +329,11 @@ attempt, so a balance change cannot replace the persistent unknown-status warnin
 with the "previous authorization is still active" failure of an attempt that could
 never sign. The host checks again one second after that authorization's
 `validBefore`, so the same balance is deposited once it has expired, without waiting
-for a balance change or a reload. This also holds for the host's own attempt that
+for a balance change or a reload. From then on the host's attempt asks Arbitrum
+whether the authorization can still execute and, while it can or while the
+answer is unavailable, asks again every
+`CCTP_AUTHORIZATION_CHAIN_RECHECK_SECONDS` (30 seconds) instead of every second;
+an attempt that finds no stored intent sends no request. This also holds for the host's own attempt that
 failed without a hash on the current page: until 2026-11-19 only an attempt that
 found an earlier authorization scheduled the check, and a page whose own attempt
 had failed stayed latched after expiry. When the check runs, the intent is read
@@ -465,7 +469,8 @@ before an external wallet is asked to broadcast
 application also persists a minimal unresolved intent containing the environment,
 exact owner, amount, authorization nonce, and expiry. If the Bundler or Paymaster call ends
 without returning a source hash, reloads remain fail-closed and cannot sign a
-second authorization until that intent expires. The intent is removed only
+second authorization until Arbitrum shows that intent can no longer execute
+([details](#external-wallet-authorization-intent-and-replaced-transactions)). The intent is removed only
 after the exact source-chain success described below; no authorization
 signature or transaction calldata is persisted. Returning a Bundler hash does
 not clear this tombstone: it remains until the exact
@@ -561,8 +566,23 @@ on these facts:
   counts only for an error without any code;
 - a successful receipt that carries USDC's `AuthorizationUsed(owner, authNonce)`
   event, in the dialog or in recovery;
-- the authorization's `validBefore` has passed, after which USDC rejects it
-  ("authorization is expired"), so it can no longer execute.
+- Arbitrum shows that the authorization can no longer execute: at the latest
+  block it is already used, or it is unused and that block's timestamp is at or
+  after `validBefore`, after which USDC rejects it ("authorization is expired").
+
+Expiry is read from Arbitrum, never from the device clock
+(`settleCctpSponsoredAuthorizationIntent`, since 2026-12-01). A device whose clock
+runs ahead of the chain used to delete the intent at its own `validBefore`, so a
+second authorization could be signed and broadcast while the first, held in a
+wallet or the mempool, could still execute on Arbitrum; for an external wallet,
+whose amount is not bound to the full balance, both deposits could then succeed.
+Now the deposit gate and the automatic host keep the intent until the latest
+block answers: before the device clock reaches `validBefore` they block without a
+request, and after it they read the latest block and `authorizationState(owner,
+authNonce)` at that block. A used authorization is released too, since it can
+never execute again; which transaction used it is not looked up, as before.
+A failed, timed-out or malformed answer keeps the block, so an RPC that stays
+unavailable keeps it until Arbitrum answers.
 
 A revert or a mismatched receipt keeps the intent until it expires, as for the
 sponsored path: the authorization is public in the reverted calldata and stays
@@ -675,7 +695,7 @@ open (tracking pauses in a hidden tab; nothing runs with no page open):
 | Situation | Longest block | Released by |
 | --- | --- | --- |
 | Tracked or replacement transaction confirmed, Circle forwarding | until Circle returns `forwardTxHash` | removal at forward-submitted |
-| Transaction reverted or calldata does not match | one poll | definitive failure removes the record (the intent stays until `validBefore`, at most one hour) |
+| Transaction reverted or calldata does not match | one poll | definitive failure removes the record (the intent stays until Arbitrum passes `validBefore`, about one hour) |
 | Recovery RPC behind `sourceBlock` | until the RPC reaches it | the next answer from a current RPC |
 | Authorization unused, chain before `validBefore` | until `validBefore` (at most one hour after signing) | expiry on chain settles the record and lifts the intent |
 | Authorization used, log not yet visible | until 600 s of chain time past `validBefore` plus three polls (about 70 minutes after signing) | consumer found, or settled as status unknown |

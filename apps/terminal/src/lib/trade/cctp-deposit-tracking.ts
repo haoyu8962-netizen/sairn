@@ -172,6 +172,9 @@ export const CCTP_AUTHORIZATION_LOG_SCAN_BLOCKS = 2_000;
 // A used authorization was consumed in a block before `validBefore`. Once the chain is this far
 // past it, a log the RPC still does not return is not indexing lag of a recent block.
 export const CCTP_AUTHORIZATION_CONSUMER_SEARCH_MARGIN_SECONDS = 600;
+// How long an unresolved authorization waits before Arbitrum is asked again once the device clock has passed its
+// `validBefore` but the chain has not yet shown that it can no longer execute.
+export const CCTP_AUTHORIZATION_CHAIN_RECHECK_SECONDS = 30;
 
 const ARBITRUM_CCTP_SOURCE_DOMAIN = 3;
 const CCTP_V2_MESSAGE_VERSION = 1;
@@ -875,10 +878,131 @@ export function readCctpSponsoredAuthorizationIntent(
 			{ cause },
 		);
 	}
-	if (intent.validBefore > Math.floor(nowMs / 1000)) return intent;
+	return intent;
+}
 
-	removeTrackingRecordStorageKey(storage, key);
-	return null;
+export function isCctpAuthorizationIntentLocallyActive(
+	intent: Pick<CctpSponsoredAuthorizationIntent, "validBefore">,
+	nowMs: number = Date.now(),
+): boolean {
+	return intent.validBefore > Math.floor(nowMs / 1000);
+}
+
+export type CctpAuthorizationIntentSettlement =
+	| { status: "none" }
+	| { status: "unresolved"; intent: CctpSponsoredAuthorizationIntent };
+
+export interface SettleCctpSponsoredAuthorizationIntentOptions extends CctpDepositTrackingStorageOptions {
+	signal?: AbortSignal;
+	fetchImpl?: typeof fetch;
+	timeoutMs?: number;
+}
+
+/**
+ * An unresolved authorization may still execute on Arbitrum until a block's timestamp reaches its `validBefore`.
+ * The device clock cannot prove that: it can run ahead of the chain. The intent is therefore released only on
+ * Arbitrum's evidence, read from the latest block: the authorization is used (it can never execute again), or it is
+ * unused and the latest block is at or past `validBefore` (USDC rejects it from then on, and block timestamps never
+ * decrease). Before the local clock reaches `validBefore` no request is made, and a failed or ambiguous request keeps
+ * the intent, so another authorization is never signed while the earlier one can still execute.
+ */
+export async function settleCctpSponsoredAuthorizationIntent(
+	env: CctpDepositEnvironment,
+	owner: string,
+	options: SettleCctpSponsoredAuthorizationIntentOptions = {},
+): Promise<CctpAuthorizationIntentSettlement> {
+	const { signal, fetchImpl, timeoutMs, ...storageOptions } = options;
+	const intent = readCctpSponsoredAuthorizationIntent(env, owner, storageOptions);
+	if (intent === null) return { status: "none" };
+	if (isCctpAuthorizationIntentLocallyActive(intent, getNowMs(storageOptions.nowMs))) {
+		return { status: "unresolved", intent };
+	}
+	let chainState: { used: boolean; latestBlockTimestamp: bigint };
+	try {
+		chainState = await fetchCctpAuthorizationChainState({
+			env,
+			owner: intent.owner,
+			authNonce: intent.authNonce,
+			signal,
+			fetchImpl,
+			timeoutMs,
+		});
+	} catch (error) {
+		if (signal?.aborted) throw signal.reason ?? error;
+		return { status: "unresolved", intent };
+	}
+	if (!chainState.used && chainState.latestBlockTimestamp < BigInt(intent.validBefore)) {
+		return { status: "unresolved", intent };
+	}
+	try {
+		removeCctpSponsoredAuthorizationIntent(env, intent.owner, intent.authNonce, storageOptions);
+	} catch {
+		return { status: "unresolved", intent };
+	}
+	return { status: "none" };
+}
+
+async function fetchCctpAuthorizationChainState({
+	env,
+	owner,
+	authNonce,
+	signal,
+	fetchImpl = fetch,
+	timeoutMs = CCTP_SOURCE_RECEIPT_TIMEOUT_MS,
+}: {
+	env: CctpDepositEnvironment;
+	owner: `0x${string}`;
+	authNonce: Hash;
+	signal?: AbortSignal;
+	fetchImpl?: typeof fetch;
+	timeoutMs?: number;
+}): Promise<{ used: boolean; latestBlockTimestamp: bigint }> {
+	const controller = new AbortController();
+	const handleAbort = () => controller.abort(signal?.reason);
+	if (signal?.aborted) handleAbort();
+	else signal?.addEventListener("abort", handleAbort, { once: true });
+	const timeout = setTimeout(() => {
+		controller.abort(new DOMException("Arbitrum authorization state request timed out.", "TimeoutError"));
+	}, timeoutMs);
+	try {
+		const config = getCctpDepositConfig(env === "Testnet");
+		const request = (id: number, method: string, params: unknown[]) =>
+			fetchArbitrumJsonRpc({
+				fetchImpl,
+				rpcUrl: config.rpcUrl,
+				request: { jsonrpc: "2.0", id, method, params },
+				signal: controller.signal,
+			});
+		const latestBlock = readRpcBlock(await request(1, "eth_getBlockByNumber", ["latest", false]), 1);
+		const authorizationStateResult = readJsonRpcResult(
+			await request(2, "eth_call", [
+				{
+					to: config.usdc,
+					data: encodeFunctionData({
+						abi: USDC_EIP3009_AUTHORIZATION_ABI,
+						functionName: "authorizationState",
+						args: [owner, authNonce],
+					}),
+				},
+				numberToHex(latestBlock.number),
+			]),
+			2,
+		);
+		let used: boolean;
+		try {
+			used = decodeFunctionResult({
+				abi: USDC_EIP3009_AUTHORIZATION_ABI,
+				functionName: "authorizationState",
+				data: authorizationStateResult as `0x${string}`,
+			});
+		} catch (cause) {
+			throw new ArbitrumCctpSourceReceiptError("Arbitrum USDC authorization state response is malformed.", { cause });
+		}
+		return { used, latestBlockTimestamp: latestBlock.timestamp };
+	} finally {
+		clearTimeout(timeout);
+		signal?.removeEventListener("abort", handleAbort);
+	}
 }
 
 export function saveCctpSponsoredAuthorizationIntent(
