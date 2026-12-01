@@ -880,6 +880,10 @@ export function DepositModal({ onSurfaceChange }: Props) {
 	}
 
 	function handleClose() {
+		closeDialog({ keepTrackingRecord: false });
+	}
+
+	function closeDialog({ keepTrackingRecord }: { keepTrackingRecord: boolean }) {
 		const completedTrackingHash =
 			cctpDepositTracking.data?.status === "forward-submitted" ? cctpDepositTracking.trackedSourceHash : undefined;
 		const definitivelyFailedTrackingHash =
@@ -887,7 +891,7 @@ export function DepositModal({ onSurfaceChange }: Props) {
 				? depositHash
 				: undefined;
 		const removableTrackingHash = completedTrackingHash ?? definitivelyFailedTrackingHash;
-		if (removableTrackingHash && cctpTrackingOwner) {
+		if (removableTrackingHash && cctpTrackingOwner && !keepTrackingRecord) {
 			try {
 				removeCctpDepositTrackingRecord(isTestnet ? "Testnet" : "Mainnet", cctpTrackingOwner, removableTrackingHash);
 			} catch {
@@ -1435,7 +1439,7 @@ export function DepositModal({ onSurfaceChange }: Props) {
 				duration: Number.POSITIVE_INFINITY,
 				closeButton: true,
 			});
-			handleClose();
+			closeDialog({ keepTrackingRecord: true });
 			return;
 		}
 

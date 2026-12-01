@@ -4048,6 +4048,41 @@ describe("DepositModal withdrawal route pre-execution guard wiring", () => {
 			expect(getButton("Submit deposit").disabled).toBe(false);
 		});
 
+		it("leaves a replacement verified while the dialog waited for the original hash to the page-level tracker", async () => {
+			const replacementHash = `0x${"c".repeat(64)}` as const;
+			const chain = createAuthorizationChainFetch({ authorizationUsed: true, consumer: replacementHash });
+			vi.stubGlobal("fetch", vi.fn(chain.fetch));
+			testState.modalOpen = true;
+			testState.depositExecutionRoute = "cctp";
+			testState.depositHash = SOURCE_HASH;
+			testState.depositStatus = "confirming";
+			await renderDialogAndNotifier();
+			await act(async () => {
+				await vi.waitFor(() => expect(chain.circleHashes).toEqual([replacementHash]));
+			});
+
+			testState.depositStatus = "error";
+			testState.depositError = new Error("Timed out waiting for the Arbitrum receipt");
+			await renderDialogAndNotifier();
+
+			expect(toastMocks.warning).toHaveBeenCalledExactlyOnceWith("Deposit status unknown", expect.anything());
+			expect(closeDepositModal).toHaveBeenCalled();
+			expect(readCctpDepositTrackingRecords("Mainnet", OWNER).map((record) => record.sourceHash)).toEqual([
+				SOURCE_HASH,
+			]);
+
+			testState.modalOpen = false;
+			await renderDialogAndNotifier();
+			await act(async () => {
+				await vi.waitFor(() =>
+					expect(toastMocks.success).toHaveBeenCalledWith("Deposit submitted to Hyperliquid", expect.anything()),
+				);
+			});
+			await act(async () => {
+				await vi.waitFor(() => expect(readCctpDepositTrackingRecords("Mainnet", OWNER)).toEqual([]));
+			});
+		});
+
 		it("shows a definitive source failure that settles while the dialog is open as a failure", async () => {
 			const chain = createAuthorizationChainFetch({ authorizationUsed: false, blockTimestamp: VALID_BEFORE });
 			vi.stubGlobal("fetch", vi.fn(chain.fetch));
