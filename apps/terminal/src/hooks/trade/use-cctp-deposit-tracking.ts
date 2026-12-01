@@ -130,7 +130,7 @@ export function useCctpDepositTracking({
 	owner,
 	poll = true,
 	removeOnForwardSubmitted = false,
-	sourceHash,
+	sourceHash: requestedSourceHash,
 }: {
 	enabled: boolean;
 	env: CctpDepositEnvironment;
@@ -139,6 +139,7 @@ export function useCctpDepositTracking({
 	removeOnForwardSubmitted?: boolean;
 	sourceHash?: Hash;
 }) {
+	const sourceHash = requestedSourceHash?.toLowerCase() as Hash | undefined;
 	const subscribe = useCallback(
 		(onStoreChange: () => void) => {
 			if (!enabled || !owner) return () => undefined;
