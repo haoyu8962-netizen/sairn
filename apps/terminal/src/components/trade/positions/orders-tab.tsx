@@ -1108,8 +1108,7 @@ export function OrdersTab({ toolbarTarget }: Props = {}) {
 
 	const hasActiveModification = sessionModifications.some((action) => action.phase !== "unconfirmed");
 	const isModifyLocked = modifyPhase !== "idle" || hasActiveModification;
-	const disableCancelSelected =
-		!hasCurrentOrders || pendingScopes.has("selected") || selectedCount === 0 || isModifyLocked;
+	const disableCancelSelected = !hasCurrentOrders || pendingScopes.size > 0 || selectedCount === 0 || isModifyLocked;
 	const disableCancelAll = !hasCurrentOrders || pendingScopes.size > 0 || openOrders.length === 0 || isModifyLocked;
 	const actionError = visibleCancelValidationError ?? visibleModifyValidationError;
 	const modifyActionErrorId =

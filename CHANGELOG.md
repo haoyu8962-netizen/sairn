@@ -176,6 +176,8 @@ changes, not evidence that a build has been deployed or accepted on real devices
 
 ### Fixed
 
+- Desktop Open Orders: `Cancel selected` is disabled while another cancellation is still pending, as
+  `Cancel all` already was. It used to stay enabled and a click did nothing.
 - Market Close and Reverse on a position whose market has a running TWAP now say that a TWAP is
   active, as Close All already did, instead of "Another order for this market is still being
   confirmed.", which suggested that waiting would help. Nothing is sent in either case.

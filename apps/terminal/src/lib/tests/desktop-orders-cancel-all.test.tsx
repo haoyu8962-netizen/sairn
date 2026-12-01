@@ -1412,6 +1412,32 @@ describe("desktop cancel all orders confirmation", () => {
 		expect(() => queuedGuard?.(params)).toThrow("Open orders changed. Reopen the confirmation and try again.");
 	});
 
+	it("disables Cancel selected until the row cancellation settles, then sends only the selected OID", async () => {
+		mocks.orders = [order, outcomeOrder];
+		act(() => root.render(<ReviewedOrders />));
+		act(() => container.querySelector<HTMLButtonElement>('tbody [aria-label="Select order #10"]')?.click());
+		const selected = container.querySelector<HTMLButtonElement>('button[aria-label="Cancel selected orders"]');
+		expect(selected?.disabled).toBe(false);
+		const row = container.querySelector('[aria-label="Select order xyz:ORCL"]')?.closest("tr");
+		act(() => row?.querySelector<HTMLButtonElement>('button[aria-label="Cancel order"]')?.click());
+		expect(mocks.cancelOrders).toHaveBeenNthCalledWith(1, { cancels: [{ a: 120_001, o: 42 }] }, expect.anything());
+		expect(selected?.textContent).toBe("Cancel selected");
+		expect(selected?.disabled).toBe(true);
+		act(() => selected?.click());
+		expect(mocks.cancelOrders).toHaveBeenCalledOnce();
+
+		await act(async () => {
+			mocks.cancelOrders.mock.calls[0][1].onSuccess({
+				status: "ok",
+				response: { type: "cancel", data: { statuses: ["success"] } },
+			});
+		});
+		expect(selected?.disabled).toBe(false);
+		act(() => selected?.click());
+		expect(mocks.cancelOrders).toHaveBeenCalledTimes(2);
+		expect(mocks.cancelOrders).toHaveBeenNthCalledWith(2, { cancels: [{ a: 100_000_010, o: 43 }] }, expect.anything());
+	});
+
 	it("does not start cancel all while a row cancellation is unresolved", () => {
 		act(() => root.render(<ReviewedOrders />));
 
