@@ -26,8 +26,9 @@ concurrency:
 jobs:
   account-tables:
     # The account table suite compares every interface language with English element by element
-    # (docs/layout-integrity.md). It took 17.6 minutes in one local Chrome run, more than the room left in
-    # the two shards of Terminal Browser Tests (13-14 minutes of a 25-minute limit), so it runs beside them.
+    # (docs/layout-integrity.md). Two local Chrome runs took 17.6 and 5.0 minutes (2026-12-01, a shared machine
+    # under different load); the two shards of Terminal Browser Tests already take 13-14 of their 25 minutes,
+    # so it runs beside them as its own job.
     # Its six tests alternate a slow desktop or phone comparison with a short phone PnL check, and
     # `--fully-parallel` shards by test, so each of the three jobs gets one of each.
     strategy:
