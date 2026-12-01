@@ -69,3 +69,4 @@
 
 - 金库全额提取：按官方实践决定照做（见上文「按官方实践处理的待定事项」），但另开任务，先在测试网核实。
 - E2 的其余部分、E5/E9/E13 被动数据展示等仍在第二批。
+- 2026-12-01 更正（追加，上文保留原样）：E1 条写的「对账基线不变（存入后金库权益增加即通过）」已由 [2026-12-01-vault-unified-reconciliation](2026-12-01-vault-unified-reconciliation.md) 调整。重新考虑的原因：Hyperliquid 文档写明统一账户与组合保证金账户的余额都在现货 clearinghouse state，各永续 dex 状态「not meaningful」，而基线一直取主 dex 永续 `withdrawable`，对这两类账户次级检查实际只剩金库权益方向。现在基线按账户模式记录现货或永续余额，资金动作标记加可选字段 `balanceSource`。E1 的存入可用额规则不变。
