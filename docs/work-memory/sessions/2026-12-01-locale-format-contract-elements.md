@@ -107,3 +107,22 @@ AssertionError: expected "vi.fn()" to be called once with arguments: [ '1.5' ]
 ## 后续与替代关系
 
 核对当前契约可见范围时，以数字格式规范的规则 6 为准。此记录补充 P2-09 的工作树证据，交由审核人复跑和提交。
+
+### 独立复核第 4 项跟进
+
+本轮从审核人提交的 `70148e65c168fc51abccdcb9aa378e456f91ef3d` 开始。先在原检查器中加入复核的两个反例。运行 `pnpm --dir apps/terminal exec vitest run src/lib/tests/locale-format-contract.test.ts`，结果为 `2 failed | 25 passed (27)`。带 React 类型注解的 props 展开漏掉第 8 行，提取的数字键盘模式常量误报第 1 行。
+
+扫描器沿词法绑定读取同文件常量的初始化器，解开括号与断言，按源顺序合并 JSX 和对象的属性。初始化器无法确定属性时沿用类型查询。另加一条包含四个输入元素的样例，交换展开和显式属性的顺序，确认只报告最终采用裸处理函数的小数输入。
+
+保留全部用例，把扫描器实现临时替换成上述提交的版本，复跑同一命令，三个新增用例均失败：
+
+```text
+AssertionError: expected [] to deeply equal [ { line: 8, tag: 'input' } ]
+AssertionError: expected [ { line: 1, tag: 'input' } ] to deeply equal []
+AssertionError: expected [ 10 ] to deeply equal [ 8, 10 ]
+      Tests  3 failed | 25 passed (28)
+```
+
+恢复修复后 28/28 通过，现行产品源码只命中原登记的占位框。没有修改产品文件或增加例外。检查边界见数字格式规范规则 6，此轮没有运行浏览器、真机或真实接口。
+
+本轮格式分组使用上文相同的命令与 `VITEST_MAX_WORKERS=3`，最终输出 `Test Files  36 passed (36)`、`Tests  753 passed (753)`。本地日志为 `.worklog/2026-12-01/locale-format-contract-elements/local-const-review.log`。`pnpm exec biome check apps/terminal/src/lib/tests/locale-format-contract.test.ts` 输出 `Checked 1 file in 66ms. No fixes applied.`；`pnpm --filter @sairn/terminal typecheck` 和 `git diff --check` 均退出 0。

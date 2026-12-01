@@ -55,11 +55,42 @@ describe("locale format contract", () => {
 const EVENT_IMPORT = 'import { normalizeDecimalInputEvent } from "@/components/ui/decimal-input-event";';
 
 describe("decimal input contract checker", () => {
+	it("reports the raw handler in a ComponentProps spread", () => {
+		const source = `import type { ComponentProps } from "react";
+
+const field: ComponentProps<"input"> = {
+  inputMode: "decimal",
+  onChange: e => save(e.target.value),
+};
+
+<input {...field} />`;
+		expect(findDecimalInputViolations(source, "form.tsx")).toEqual([{ line: 8, tag: "input" }]);
+	});
+
+	it("allows a raw handler for a numeric mode const", () => {
+		const source = 'const mode = "numeric" as const; <input inputMode={mode} onChange={raw} />';
+		expect(findDecimalInputViolations(source, "form.tsx")).toEqual([]);
+	});
+
 	it.each<[string, string, number[]]>([
 		[
 			"inline normalization",
 			'<input inputMode="decimal" onChange={e => setX(normalizeDecimalInputEvent(e).target.value)} />',
 			[],
+		],
+		[
+			"JSX and local object spreads in source order",
+			`import type { ComponentProps } from "react";
+const raw: ComponentProps<"input"> = { inputMode: "decimal", onChange: e => save(e.target.value) };
+const safe = { ...raw, onChange: e => save(normalizeDecimalInputEvent(e).target.value) };
+const field = safe;
+const form = <>
+<input {...raw} {...field} />
+<input {...field} {...raw} />
+<input {...raw} inputMode="numeric" />
+<input inputMode="numeric" {...raw} />
+</>;`,
+			[8, 10],
 		],
 		["raw value", '<input inputMode="decimal" onChange={e => setX(e.target.value)} />', [2]],
 		[
@@ -181,7 +212,7 @@ function findDecimalInputViolations(source: string, relativePath: string) {
 			const mode = attributeValue(node.attributes, "inputMode", checker);
 			if (
 				mode !== undefined &&
-				(!mode || canBeDecimal(mode)) &&
+				(!mode || canBeDecimal(mode, checker)) &&
 				!NORMALIZING_COMPONENTS.has(importedName(node.tagName, checker))
 			) {
 				const change = attributeValue(node.attributes, "onChange", checker);
@@ -198,10 +229,41 @@ function findDecimalInputViolations(source: string, relativePath: string) {
 	return violations;
 }
 
-function canBeDecimal(mode: ts.Expression): boolean {
-	if (ts.isStringLiteralLike(mode)) return mode.text === "decimal";
-	if (ts.isConditionalExpression(mode)) return canBeDecimal(mode.whenTrue) || canBeDecimal(mode.whenFalse);
-	return true;
+function localInitializer(expression: ts.Expression, checker: ts.TypeChecker): ts.Expression {
+	const seen = new Set<ts.Expression>();
+	while (!seen.has(expression)) {
+		seen.add(expression);
+		if (
+			ts.isParenthesizedExpression(expression) ||
+			ts.isAsExpression(expression) ||
+			ts.isSatisfiesExpression(expression)
+		) {
+			expression = expression.expression;
+			continue;
+		}
+		if (!ts.isIdentifier(expression)) break;
+		const symbol = ts.isShorthandPropertyAssignment(expression.parent)
+			? checker.getShorthandAssignmentValueSymbol(expression.parent)
+			: checker.getSymbolAtLocation(expression);
+		const declaration = symbol?.valueDeclaration;
+		if (
+			!declaration ||
+			!ts.isVariableDeclaration(declaration) ||
+			!(declaration.parent.flags & ts.NodeFlags.Const) ||
+			!declaration.initializer
+		)
+			break;
+		expression = declaration.initializer;
+	}
+	return expression;
+}
+
+function canBeDecimal(mode: ts.Expression, checker: ts.TypeChecker): boolean {
+	const initializer = localInitializer(mode, checker);
+	if (ts.isStringLiteralLike(initializer)) return initializer.text === "decimal";
+	const type = checker.getTypeAtLocation(initializer);
+	const alternatives = type.isUnion() ? type.types : [type];
+	return alternatives.some((alternative) => !alternative.isStringLiteral() || alternative.value === "decimal");
 }
 
 function attributeValue(
@@ -218,15 +280,50 @@ function attributeValue(
 			}
 			continue;
 		}
-		const spread = checker.getTypeAtLocation(prop.expression);
-		const declaration = spread.getProperty(name)?.valueDeclaration;
-		if (declaration && ts.isPropertyAssignment(declaration)) {
-			value = declaration.initializer;
-		} else if (declaration && ts.isShorthandPropertyAssignment(declaration)) {
-			value = declaration.name;
-		} else if (declaration || (value !== undefined && spread.flags & (ts.TypeFlags.Any | ts.TypeFlags.Unknown))) {
-			if (!restExcludes(prop.expression, name, checker)) value = null;
+		value = spreadValue(prop.expression, name, checker, value, new Set());
+	}
+	return value;
+}
+
+function spreadValue(
+	expression: ts.Expression,
+	name: string,
+	checker: ts.TypeChecker,
+	value: ts.Expression | null | undefined,
+	visiting: Set<ts.ObjectLiteralExpression>,
+): ts.Expression | null | undefined {
+	const initializer = localInitializer(expression, checker);
+	if (ts.isObjectLiteralExpression(initializer)) {
+		if (visiting.has(initializer)) return null;
+		visiting.add(initializer);
+		for (const member of initializer.properties) {
+			if (ts.isSpreadAssignment(member)) {
+				value = spreadValue(member.expression, name, checker, value, visiting);
+				continue;
+			}
+			const key = ts.isComputedPropertyName(member.name)
+				? localInitializer(member.name.expression, checker)
+				: member.name;
+			if (ts.isComputedPropertyName(member.name) && !ts.isStringLiteralLike(key)) {
+				if (value !== undefined) value = null;
+				continue;
+			}
+			if (!(ts.isIdentifier(key) || ts.isStringLiteralLike(key)) || key.text !== name) continue;
+			if (ts.isPropertyAssignment(member)) value = member.initializer;
+			else if (ts.isShorthandPropertyAssignment(member)) value = member.name;
+			else value = null;
 		}
+		visiting.delete(initializer);
+		return value;
+	}
+	const spread = checker.getTypeAtLocation(expression);
+	const declaration = spread.getProperty(name)?.valueDeclaration;
+	if (declaration && ts.isPropertyAssignment(declaration)) {
+		value = declaration.initializer;
+	} else if (declaration && ts.isShorthandPropertyAssignment(declaration)) {
+		value = declaration.name;
+	} else if (declaration || (value !== undefined && spread.flags & (ts.TypeFlags.Any | ts.TypeFlags.Unknown))) {
+		if (!restExcludes(expression, name, checker)) value = null;
 	}
 	return value;
 }
