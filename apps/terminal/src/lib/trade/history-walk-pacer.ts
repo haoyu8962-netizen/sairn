@@ -49,7 +49,8 @@ export function clearHistoryWalkPacersForTests(): void {
 
 /**
  * Waits for room for a page of `reserveItems` in `pacer`, then records the attempt: a returned page at
- * its item-weighted cost, any other outcome at the reserve, since the server may have counted it.
+ * its item-weighted cost, any other outcome at the reserve, since the server may have counted it. An
+ * attempt cancelled before it was sent releases its reservation and sends nothing.
  */
 export async function requestPacedItemWeightedPage<T>(
 	pacer: InfoWeightPacer,
@@ -58,7 +59,7 @@ export async function requestPacedItemWeightedPage<T>(
 	signal: AbortSignal,
 ): Promise<T> {
 	const reserve = getItemWeightedInfoRequestWeight(reserveItems);
-	await pacer.acquire(signal, reserve);
+	await acquireUnlessCancelled(pacer, signal, reserve);
 	let weight = reserve;
 	try {
 		const page = await request(signal);
@@ -79,10 +80,18 @@ export async function requestPacedBaseWeightPage<T>(
 	request: (signal: AbortSignal) => Promise<T>,
 	signal: AbortSignal,
 ): Promise<T> {
-	await pacer.acquire(signal, INFO_REQUEST_BASE_WEIGHT);
+	await acquireUnlessCancelled(pacer, signal, INFO_REQUEST_BASE_WEIGHT);
 	try {
 		return await request(signal);
 	} finally {
 		pacer.record(INFO_REQUEST_BASE_WEIGHT);
 	}
+}
+
+/** Reserves `reserve`, then releases it again when the request was cancelled before it could be sent. */
+async function acquireUnlessCancelled(pacer: InfoWeightPacer, signal: AbortSignal, reserve: number): Promise<void> {
+	await pacer.acquire(signal, reserve);
+	if (!signal.aborted) return;
+	pacer.record(0);
+	throw signal.reason ?? new DOMException("The operation was aborted.", "AbortError");
 }

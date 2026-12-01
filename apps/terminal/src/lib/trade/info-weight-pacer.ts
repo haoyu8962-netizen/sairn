@@ -18,9 +18,16 @@ export function getItemWeightedInfoRequestWeight(itemCount: number): number {
 }
 
 export interface InfoWeightPacer {
-	/** Resolves once another request of `reserve` (the pacer's `reserveWeight` when omitted) fits the sliding window. */
+	/**
+	 * Resolves once another request of `reserve` (the pacer's `reserveWeight` when omitted) fits the sliding
+	 * window, and reserves that weight in the same step, so requests that wait at the same time cannot all pass
+	 * one check.
+	 */
 	acquire: (signal: AbortSignal, reserve?: number) => Promise<void>;
-	/** Records the weight a completed request actually cost. */
+	/**
+	 * Records the weight a request actually cost: it settles the oldest open reservation, or adds a new record
+	 * when none is open. A request cancelled before it was sent records 0 to release its reservation.
+	 */
 	record: (weight: number) => void;
 }
 
@@ -37,11 +44,13 @@ export interface InfoWeightPacerOptions {
 interface RecordedWeight {
 	time: number;
 	weight: number;
+	reserved: boolean;
 }
 
 /**
- * Sliding-window pacer for sequential requests. A weight is recorded when its response arrives,
- * which is never earlier than the server counted the request, so the window errs on the safe side.
+ * Sliding-window pacer for requests that may run at the same time. A request reserves its weight when it is
+ * let through, and the reservation is settled when its response arrives, stamped with that later time, which is
+ * never earlier than the server counted the request, so the window errs on the safe side.
  */
 export function createInfoWeightPacer(options: InfoWeightPacerOptions): InfoWeightPacer {
 	const {
@@ -69,10 +78,13 @@ export function createInfoWeightPacer(options: InfoWeightPacerOptions): InfoWeig
 		for (let delayMs = getDelayMs(now(), reserve); delayMs > 0; delayMs = getDelayMs(now(), reserve)) {
 			await wait(delayMs, signal);
 		}
+		recorded.push({ time: now(), weight: reserve, reserved: true });
 	}
 
 	function record(weight: number): void {
-		recorded.push({ time: now(), weight });
+		const reservationIndex = recorded.findIndex((entry) => entry.reserved);
+		if (reservationIndex >= 0) recorded.splice(reservationIndex, 1);
+		if (weight > 0) recorded.push({ time: now(), weight, reserved: false });
 	}
 
 	return { acquire, record };
