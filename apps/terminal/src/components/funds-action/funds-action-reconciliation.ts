@@ -53,6 +53,7 @@ function getHistoryEntry(value: unknown): { time: number; hash: string; delta: R
 export function createFundsActionHistoryBaseline(
 	snapshot: unknown,
 	observedAt = Date.now(),
+	{ paginated = false }: { paginated?: boolean } = {},
 ): FundsActionHistoryBaseline | null {
 	if (!Array.isArray(snapshot) || !Number.isSafeInteger(observedAt) || observedAt < 0) return null;
 	const hashes = new Set<string>();
@@ -61,7 +62,8 @@ export function createFundsActionHistoryBaseline(
 		if (!entry) return null;
 		hashes.add(entry.hash.toLowerCase());
 	}
-	return { version: 1, observedAt, hashes: [...hashes].sort() };
+	const baseline: FundsActionHistoryBaseline = { version: 1, observedAt, hashes: [...hashes].sort() };
+	return paginated ? { ...baseline, paginated: true } : baseline;
 }
 
 function getFreshHistoryEntries(marker: FundsActionReference, snapshot: unknown) {
@@ -77,7 +79,7 @@ function getFreshHistoryEntries(marker: FundsActionReference, snapshot: unknown)
 }
 
 export function reconcileVaultFundsAction(marker: FundsActionReference, snapshot: unknown): FundsActionMatch | null {
-	if (marker.method !== "vaultTransfer") return null;
+	if (marker.method !== "vaultTransfer" || marker.historyBaseline?.paginated !== true) return null;
 	const entries = getFreshHistoryEntries(marker, snapshot);
 	if (!entries) return null;
 	const target = marker.target.toLocaleLowerCase();

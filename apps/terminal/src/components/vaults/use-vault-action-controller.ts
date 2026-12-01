@@ -669,7 +669,7 @@ export function useVaultActionController({
 				mountedRef.current,
 				preflightAbort.signal,
 			);
-			const historyBaseline = createFundsActionHistoryBaseline(freshHistory);
+			const historyBaseline = createFundsActionHistoryBaseline(freshHistory, Date.now(), { paginated: true });
 			const stateBaseline = createVaultStateBaseline(
 				startRoute.vaultAddress,
 				freshDetail.data,

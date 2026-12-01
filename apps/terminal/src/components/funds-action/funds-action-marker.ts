@@ -18,6 +18,11 @@ export interface FundsActionHistoryBaseline {
 	version: 1;
 	observedAt: number;
 	hashes: readonly string[];
+	/**
+	 * Set when the hashes come from a complete paginated ledger read (Vault, since 2026-12-01). A Vault marker
+	 * saved earlier holds only the first page and is never matched automatically.
+	 */
+	paginated?: true;
 }
 
 export type FundsActionStateBaseline =
@@ -84,6 +89,7 @@ function isHistoryBaseline(value: unknown): value is FundsActionHistoryBaseline 
 	const candidate = value as Partial<FundsActionHistoryBaseline>;
 	return (
 		candidate.version === 1 &&
+		(candidate.paginated === undefined || candidate.paginated === true) &&
 		isSafeTimestamp(candidate.observedAt) &&
 		Array.isArray(candidate.hashes) &&
 		candidate.hashes.every((hash) => typeof hash === "string" && HASH_PATTERN.test(hash)) &&

@@ -49,7 +49,7 @@ function read(userNonFundingLedgerUpdates: ReturnType<typeof serveLedger>, start
 }
 
 function marker(startedAt: number, baseline: unknown) {
-	const historyBaseline = createFundsActionHistoryBaseline(baseline);
+	const historyBaseline = createFundsActionHistoryBaseline(baseline, Date.now(), { paginated: true });
 	if (!historyBaseline) throw new Error("Expected a baseline");
 	return createFundsActionReference({
 		env: "Mainnet",
@@ -125,6 +125,36 @@ describe("vault-reconciliation-paginates-ledger", () => {
 		);
 
 		await expect(read(ledger, EXCHANGE_NOW)).rejects.toBeInstanceOf(IncompleteHistorySnapshotError);
+	});
+
+	it("never matches a marker whose baseline was saved from a single page before this change", async () => {
+		const entries = [...fullFirstPage, deposit(501, EXCHANGE_NOW - 10)];
+		const ledger = serveLedger(() => entries);
+		const legacy = {
+			...marker(EXCHANGE_NOW, []),
+			historyBaseline: {
+				version: 1 as const,
+				observedAt: EXCHANGE_NOW,
+				hashes: fullFirstPage.map((entry) => entry.hash),
+			},
+		};
+
+		expect(reconcileVaultFundsAction(legacy, await read(ledger, EXCHANGE_NOW))).toBeNull();
+	});
+
+	it("deduplicates an overlapping entry whose delta fields arrive in another order", async () => {
+		const overlap = deposit(77, EXCHANGE_NOW - 1_000_000 + 499);
+		const pages = [
+			[...fullFirstPage.slice(0, 499), overlap],
+			[{ ...overlap, delta: { usdc: "12.5", vault: VAULT, type: "vaultDeposit" } }, deposit(9_999, EXCHANGE_NOW + 5)],
+		];
+		const ledger = vi.fn(async () => pages.shift() ?? []);
+		const reference = marker(EXCHANGE_NOW, []);
+
+		const snapshot = await read(ledger, EXCHANGE_NOW);
+
+		expect(snapshot).toHaveLength(FUNDS_ACTION_LEDGER_PAGE_LIMIT + 1);
+		expect(reconcileVaultFundsAction(reference, snapshot)).toBeNull();
 	});
 
 	it("reserves the base Info weight from the history pacer for every page", async () => {

@@ -473,7 +473,19 @@ export function createPendingOrderStore(storage: PendingOrderStorage | null = ge
 					const submissions = current.flatMap((submission) => {
 						if (submission.env !== env || submission.user !== normalizedUser) return [submission];
 						const matchingChild = submission.children.find((child) => child.cloid.toLowerCase() === normalizedCloid);
-						if (!matchingChild || !shouldApplyOrderStatus(matchingChild, status, statusTimestamp)) return [submission];
+						if (!matchingChild) return [submission];
+						if (!shouldApplyOrderStatus(matchingChild, status, statusTimestamp)) {
+							if (!isNewerEvidenceForSameStatus(matchingChild, status, statusTimestamp)) return [submission];
+							const advanced = {
+								...submission,
+								children: submission.children.map((child) =>
+									child.cloid.toLowerCase() === normalizedCloid ? { ...child, statusTimestamp } : child,
+								),
+							};
+							upserts.push(advanced);
+							writePersistedPendingOrder(storage, advanced);
+							return [advanced];
+						}
 						const next = {
 							...submission,
 							children: submission.children.map((child) =>
@@ -694,6 +706,19 @@ function shouldApplyOrderStatus(
 	return shouldReplaceHistoricalOrder(
 		{ status: current.status, statusTimestamp: current.statusTimestamp },
 		{ status, statusTimestamp },
+	);
+}
+
+/** A repeated status that carries a later exchange time moves the child's evidence time forward. */
+function isNewerEvidenceForSameStatus(
+	current: Pick<PendingOrderChild, "status" | "statusTimestamp">,
+	status: OrderProcessingStatus,
+	statusTimestamp: number | undefined,
+): boolean {
+	return (
+		current.status === status &&
+		statusTimestamp !== undefined &&
+		(current.statusTimestamp === undefined || statusTimestamp > current.statusTimestamp)
 	);
 }
 

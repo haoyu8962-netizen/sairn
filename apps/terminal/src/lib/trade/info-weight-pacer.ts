@@ -17,18 +17,24 @@ export function getItemWeightedInfoRequestWeight(itemCount: number): number {
 	return INFO_REQUEST_BASE_WEIGHT + Math.ceil(Math.max(itemCount, 0) / INFO_ITEMS_PER_EXTRA_WEIGHT);
 }
 
+export interface InfoWeightReservation {
+	/** Replaces this reservation with the weight its response actually cost, counted from now. */
+	settle: (weight: number) => void;
+	/** Drops this reservation; for a request cancelled before it was sent. */
+	release: () => void;
+}
+
 export interface InfoWeightPacer {
-	/**
-	 * Resolves once another request of `reserve` (the pacer's `reserveWeight` when omitted) fits the sliding
-	 * window, and reserves that weight in the same step, so requests that wait at the same time cannot all pass
-	 * one check.
-	 */
+	/** Resolves once another request of `reserve` (the pacer's `reserveWeight` when omitted) fits the sliding window. */
 	acquire: (signal: AbortSignal, reserve?: number) => Promise<void>;
-	/**
-	 * Records the weight a request actually cost: it settles the oldest open reservation, or adds a new record
-	 * when none is open. A request cancelled before it was sent records 0 to release its reservation.
-	 */
+	/** Records the weight a completed request actually cost. */
 	record: (weight: number) => void;
+	/**
+	 * Like `acquire`, but takes the weight in the same step that lets the request through, so requests waiting
+	 * at the same time cannot all pass one check. Only the returned handle settles or releases it. Optional so
+	 * that test doubles with `acquire` and `record` alone keep working; the paced requests fall back to those.
+	 */
+	reserve?: (signal: AbortSignal, reserve?: number) => Promise<InfoWeightReservation>;
 }
 
 export interface InfoWeightPacerOptions {
@@ -44,15 +50,17 @@ export interface InfoWeightPacerOptions {
 interface RecordedWeight {
 	time: number;
 	weight: number;
-	reserved: boolean;
 }
 
 /**
- * Sliding-window pacer for requests that may run at the same time. A request reserves its weight when it is
- * let through, and the reservation is settled when its response arrives, stamped with that later time, which is
- * never earlier than the server counted the request, so the window errs on the safe side.
+ * Sliding-window pacer. A weight is recorded when its response arrives, which is never earlier than the server
+ * counted the request, so the window errs on the safe side; `reserve` also holds the weight while the request
+ * is in flight, so requests that run at the same time are counted before any of them returns.
  */
-export function createInfoWeightPacer(options: InfoWeightPacerOptions): InfoWeightPacer {
+/** The pacer `createInfoWeightPacer` returns: every real pacer can reserve. */
+export type ReservingInfoWeightPacer = InfoWeightPacer & Required<Pick<InfoWeightPacer, "reserve">>;
+
+export function createInfoWeightPacer(options: InfoWeightPacerOptions): ReservingInfoWeightPacer {
 	const {
 		now = () => performance.now(),
 		reserveWeight,
@@ -63,7 +71,11 @@ export function createInfoWeightPacer(options: InfoWeightPacerOptions): InfoWeig
 	const recorded: RecordedWeight[] = [];
 
 	function getDelayMs(currentTime: number, reserve: number): number {
-		while (recorded.length > 0 && (recorded[0]?.time ?? currentTime) + windowMs <= currentTime) recorded.shift();
+		for (let index = recorded.length - 1; index >= 0; index--) {
+			const entry = recorded[index];
+			if (entry && entry.time + windowMs <= currentTime) recorded.splice(index, 1);
+		}
+		recorded.sort((left, right) => left.time - right.time);
 		let excess = recorded.reduce((sum, entry) => sum + entry.weight, 0) + reserve - weightPerWindow;
 		if (excess <= 0) return 0;
 		for (const entry of recorded) {
@@ -78,14 +90,37 @@ export function createInfoWeightPacer(options: InfoWeightPacerOptions): InfoWeig
 		for (let delayMs = getDelayMs(now(), reserve); delayMs > 0; delayMs = getDelayMs(now(), reserve)) {
 			await wait(delayMs, signal);
 		}
-		recorded.push({ time: now(), weight: reserve, reserved: true });
 	}
 
 	function record(weight: number): void {
-		const reservationIndex = recorded.findIndex((entry) => entry.reserved);
-		if (reservationIndex >= 0) recorded.splice(reservationIndex, 1);
-		if (weight > 0) recorded.push({ time: now(), weight, reserved: false });
+		recorded.push({ time: now(), weight });
 	}
 
-	return { acquire, record };
+	async function reserve(signal: AbortSignal, weight = reserveWeight): Promise<InfoWeightReservation> {
+		for (let delayMs = getDelayMs(now(), weight); delayMs > 0; delayMs = getDelayMs(now(), weight)) {
+			await wait(delayMs, signal);
+		}
+		const entry: RecordedWeight = { time: now(), weight };
+		recorded.push(entry);
+		let open = true;
+		function drop() {
+			const index = recorded.indexOf(entry);
+			if (index >= 0) recorded.splice(index, 1);
+		}
+		return {
+			settle: (actual) => {
+				if (!open) return;
+				open = false;
+				drop();
+				if (actual > 0) record(actual);
+			},
+			release: () => {
+				if (!open) return;
+				open = false;
+				drop();
+			},
+		};
+	}
+
+	return { acquire, record, reserve };
 }

@@ -186,14 +186,16 @@ changes, not evidence that a build has been deployed or accepted on real devices
 - A Vault deposit or withdrawal is reconciled against the whole ledger window, not only its first
   500 entries: on a busy account the new transfer could sit on the second page, so the result stayed
   unconfirmed even after the Vault changed. A ledger that cannot be read completely now stops the
-  request before signing and keeps the pending record after signing.
+  request before signing and keeps the pending record after signing. A record saved by an earlier
+  version is no longer confirmed automatically, because its baseline holds only the first page; it
+  stays pending until it is checked and cleared by hand.
 - Close All and other multi-order confirmations no longer let an older order status replace a newer
   one: a late reply that said an order was still open could undo its confirmed fill and leave the
-  whole batch unconfirmed. A final status never goes back to open, and reports are ordered by the
-  exchange's status time.
+  whole batch unconfirmed. A final status never goes back to open, reports carrying an exchange
+  status time are ordered by it, and a repeated status still moves that time forward.
 - The funding chart and the deposits and withdrawals list now share the per-minute history budget
-  with the exports, and that budget reserves a request's weight when it lets it through, so reads
-  that start together can no longer pass one check and exceed it.
+  with the exports, and that budget reserves a request's weight when it lets it through and releases
+  it only for that request, so reads that start together can no longer pass one check and exceed it.
 - Reconnects of the shared WebSocket now count against the same per-minute connection budget as the
   order-book connections. A recovery still starts at once while there is room; a tab whose network
   kept dropping could otherwise open more new connections a minute than Hyperliquid allows.

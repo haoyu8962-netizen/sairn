@@ -246,6 +246,19 @@ describe("pending order store", () => {
 			expect(childStatus(second)).toBe("filled");
 		});
 
+		it("advances the evidence time on a repeated status, so an older different status cannot follow", () => {
+			const first = "0x00000000000000000000000000000069" as const;
+			const second = "0x0000000000000000000000000000006a" as const;
+			addFilledConfirmation([first, second]);
+
+			getPendingOrderActions().resolve("Mainnet", USER, first, "filled", 100);
+			getPendingOrderActions().resolve("Mainnet", USER, first, "filled", 300);
+			const reloaded = createPendingOrderStore(window.localStorage);
+			reloaded.getState().actions.resolve("Mainnet", USER, first, "canceled", 200);
+
+			expect(childStatus(first)).toBe("filled");
+		});
+
 		it("restores a status timestamp from storage and still rejects an older reply", () => {
 			const first = "0x00000000000000000000000000000067" as const;
 			const second = "0x00000000000000000000000000000068" as const;

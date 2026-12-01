@@ -80,7 +80,7 @@ export async function fetchFundsActionLedger({
 			if (!Array.isArray(page)) throw new MalformedHistoryPageError();
 			return page as LedgerEntry[];
 		},
-		getKey: (entry) => `${entry.time}:${entry.hash.toLowerCase()}:${JSON.stringify(entry.delta)}`,
+		getKey: (entry) => `${entry.time}:${entry.hash.toLowerCase()}:${stableStringify(entry.delta)}`,
 		getTime: (entry) => entry.time,
 		maxPages: FUNDS_ACTION_LEDGER_MAX_PAGES,
 		pageLimit: FUNDS_ACTION_LEDGER_PAGE_LIMIT,
@@ -121,4 +121,17 @@ export function useFundsActionLedger(
 		refetchOnWindowFocus: false,
 		retry: false,
 	});
+}
+
+/** JSON with object keys sorted, so one ledger entry served twice with its fields in another order has one key. */
+function stableStringify(value: unknown): string {
+	if (Array.isArray(value)) return `[${value.map(stableStringify).join(",")}]`;
+	if (value && typeof value === "object") {
+		const record = value as Record<string, unknown>;
+		return `{${Object.keys(record)
+			.sort()
+			.map((key) => `${JSON.stringify(key)}:${stableStringify(record[key])}`)
+			.join(",")}}`;
+	}
+	return JSON.stringify(value) ?? "null";
 }

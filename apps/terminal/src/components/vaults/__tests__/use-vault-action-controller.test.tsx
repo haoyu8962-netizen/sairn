@@ -1578,7 +1578,7 @@ function createPendingVaultMarker({
 		asset: "USDC",
 		startedAt,
 		identityEpoch: `${identityKey}:${createdAt}:${sequence}`,
-		historyBaseline: { version: 1, observedAt: createdAt, hashes: [] },
+		historyBaseline: { version: 1, observedAt: createdAt, hashes: [], paginated: true },
 		stateBaseline: { kind: "vault", vaultEquity: "10", withdrawable: "50" },
 	});
 }

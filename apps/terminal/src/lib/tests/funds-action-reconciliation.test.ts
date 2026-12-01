@@ -29,7 +29,7 @@ function vaultReference(direction: "deposit" | "withdraw") {
 		asset: "USDC",
 		startedAt: 1000,
 		identityEpoch: "epoch",
-		historyBaseline: { version: 1, observedAt: 1000, hashes: [OLD_HASH] },
+		historyBaseline: { version: 1, observedAt: 1000, hashes: [OLD_HASH], paginated: true },
 		stateBaseline: { kind: "vault", vaultEquity: "10", withdrawable: "100" },
 	});
 }

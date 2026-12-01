@@ -538,7 +538,7 @@ function createVaultMarker(
 		asset: "USDC",
 		startedAt: 1_786_000_000_000,
 		identityEpoch: "vault-submit-epoch-7",
-		historyBaseline: { version: 1, observedAt: 1_786_000_000_000, hashes: [OLD_HASH] },
+		historyBaseline: { version: 1, observedAt: 1_786_000_000_000, hashes: [OLD_HASH], paginated: true },
 		stateBaseline: { kind: "vault", vaultEquity: "100", withdrawable: "900" },
 		...rest,
 	};

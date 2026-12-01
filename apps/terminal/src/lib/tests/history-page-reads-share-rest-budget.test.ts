@@ -37,7 +37,7 @@ describe("history-page-reads-share-rest-budget", () => {
 		const pacer = createInfoWeightPacer({ ...clock, reserveWeight: 60, weightPerWindow: 100 });
 		const signal = new AbortController().signal;
 
-		await Promise.all([pacer.acquire(signal, 60), pacer.acquire(signal, 60)]);
+		await Promise.all([pacer.reserve(signal, 60), pacer.reserve(signal, 60)]);
 
 		expect(clock.waits).toEqual([60_000]);
 	});
@@ -47,11 +47,41 @@ describe("history-page-reads-share-rest-budget", () => {
 		const pacer = createInfoWeightPacer({ ...clock, reserveWeight: 60, weightPerWindow: 100 });
 		const signal = new AbortController().signal;
 
-		await pacer.acquire(signal, 60);
-		pacer.record(20);
-		await pacer.acquire(signal, 60);
+		const reservation = await pacer.reserve(signal, 60);
+		reservation.settle(20);
+		await pacer.reserve(signal, 60);
 
 		expect(clock.waits).toEqual([]);
+	});
+
+	it("settles each reservation by its own handle, whatever order the responses arrive in", async () => {
+		const clock = createClock();
+		const pacer = createInfoWeightPacer({ ...clock, reserveWeight: 120, weightPerWindow: 720 });
+		const signal = new AbortController().signal;
+		pacer.record(580);
+		const fills = await pacer.reserve(signal, 120);
+		const ledger = await pacer.reserve(signal, 20);
+
+		ledger.settle(20);
+		await pacer.reserve(signal, 100);
+		expect(clock.waits).toEqual([60_000]);
+
+		fills.settle(120);
+	});
+
+	it("releases only its own reservation when a request is cancelled before it is sent", async () => {
+		const clock = createClock();
+		const pacer = createInfoWeightPacer({ ...clock, reserveWeight: 120, weightPerWindow: 140 });
+		const signal = new AbortController().signal;
+		await pacer.reserve(signal, 120);
+		const cancelled = await pacer.reserve(signal, 20);
+
+		cancelled.release();
+		cancelled.release();
+		await pacer.reserve(signal, 20);
+		expect(clock.waits).toEqual([]);
+		await pacer.reserve(signal, 1);
+		expect(clock.waits).toEqual([60_000]);
 	});
 
 	it("releases a reservation whose request was cancelled before it was sent", async () => {
@@ -64,7 +94,7 @@ describe("history-page-reads-share-rest-budget", () => {
 		await expect(requestPacedItemWeightedPage(pacer, 500, request, controller.signal)).rejects.toMatchObject({
 			name: "AbortError",
 		});
-		await pacer.acquire(new AbortController().signal, 45);
+		await pacer.reserve(new AbortController().signal, 45);
 
 		expect(request).not.toHaveBeenCalled();
 		expect(clock.waits).toEqual([]);
