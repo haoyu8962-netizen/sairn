@@ -22,6 +22,7 @@ import {
 	getPendingTradingActionSnapshot,
 	getPendingTradingActionToastId,
 } from "@/stores/use-pending-trading-action-store";
+import { partialCatalog, pausedCatalog } from "./fixtures/order-edit-market-catalog";
 import { type CatalogEntry, loadCatalogMessages, readCatalogTranslation } from "./harness/catalog-messages";
 import { createI18nRoot } from "./harness/react";
 
@@ -66,6 +67,7 @@ const mocks = vi.hoisted(() => ({
 	markPriceLive: false,
 	address: "0x1111111111111111111111111111111111111111",
 	assetId: 120_001 as number | undefined,
+	catalogState: { canResolveNotFound: true },
 	batchModifyGuard: undefined as ((params: unknown) => void) | undefined,
 	cancelError: null as Error | null,
 	cancelGuard: undefined as ((params: unknown) => void) | undefined,
@@ -207,6 +209,7 @@ vi.mock("@/lib/hyperliquid", () => ({
 	},
 	useHyperliquid: () => ({ clientKey: mocks.clientKey, env: mocks.env }),
 	useMarkets: () => ({
+		catalogState: mocks.catalogState,
 		error: mocks.marketCatalogStatus === "error" ? new Error("Market catalog unavailable") : null,
 		getAssetId: () => mocks.assetId,
 		getMarket: () =>
@@ -311,6 +314,7 @@ describe("desktop cancel all orders confirmation", () => {
 		document.body.appendChild(container);
 		root = createI18nRoot(container);
 		mocks.address = "0x1111111111111111111111111111111111111111";
+		mocks.catalogState = { canResolveNotFound: true };
 		mocks.assetId = 120_001;
 		mocks.batchModifyGuard = undefined;
 		mocks.cancelError = null;
@@ -692,6 +696,31 @@ describe("desktop cancel all orders confirmation", () => {
 		expect(container.querySelectorAll("thead th")).toHaveLength(12);
 		expect(container.querySelector('button[aria-label="Cancel selected orders"]')).toBeNull();
 		expect(container.querySelector('button[aria-label="Cancel all orders"]')).toBeNull();
+	});
+
+	it.each([
+		["paused", pausedCatalog],
+		["partial", partialCatalog],
+	] as const)("waits for a missing edit market in a %s catalog", (state, catalog) => {
+		expect(catalog.status).toBe(state === "paused" ? "paused" : "ready");
+		expect(catalog.canResolveNotFound).toBe(false);
+		mocks.catalogState = catalog;
+		mocks.assetId = undefined;
+		act(() => root.render(<ReviewedOrders />));
+		const edit = container.querySelector<HTMLButtonElement>('button[aria-label="Edit xyz:ORCL order size"]');
+		act(() => edit?.click());
+		expect(mocks.toastInfo).not.toHaveBeenCalled();
+		expect(edit?.disabled).toBe(true);
+		expect(container.querySelector('input[aria-label^="Edit "]')).toBeNull();
+		expect(mocks.modifyOrders).not.toHaveBeenCalled();
+
+		mocks.assetId = 120_001;
+		mocks.catalogState = partialCatalog;
+		act(() => root.render(<ReviewedOrders />));
+		act(() => edit?.click());
+		expect(container.querySelector<HTMLInputElement>('input[aria-label="Edit xyz:ORCL order size"]')?.value).toBe(
+			"2.000",
+		);
 	});
 
 	it.each(["loading", "error", "missing market"] as const)("gates edit entry when the catalog reports %s", (state) => {

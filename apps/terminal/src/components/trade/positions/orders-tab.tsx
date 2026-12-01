@@ -35,6 +35,7 @@ import {
 } from "@/domain/trade/open-order-cancel";
 import {
 	buildOpenOrderModifyPlan,
+	canResolveOrderEditMarket,
 	createOpenOrderModifyTarget,
 	formatOpenOrderEditValue,
 	getOpenOrderModifyCapabilities,
@@ -935,7 +936,6 @@ export function OrdersTab({ toolbarTarget }: Props = {}) {
 
 	function handleStartEdit(order: OpenOrder, field: OpenOrderModifyField) {
 		if (
-			!isMarketCatalogReady ||
 			modifyPhaseRef.current !== "idle" ||
 			pendingScopes.size > 0 ||
 			sharedCancellingOids.has(order.oid) ||
@@ -945,6 +945,7 @@ export function OrdersTab({ toolbarTarget }: Props = {}) {
 		}
 
 		const market = getMarketBinding(order.coin);
+		if (!canResolveOrderEditMarket(markets, market !== null)) return;
 		if (!market) {
 			toast.info(getModifyBlockMessage("invalid-market-binding"));
 			return;
@@ -1265,7 +1266,7 @@ export function OrdersTab({ toolbarTarget }: Props = {}) {
 													modifyPhase === "idle" && editTarget?.order.oid === order.oid ? editTarget.field : null
 												}
 												editValue={editValue}
-												isMarketCatalogReady={isMarketCatalogReady}
+												canResolveEditMarket={canResolveOrderEditMarket(markets, market !== undefined)}
 												editDisabled={
 													isModifyLocked ||
 													sessionModifications.some((action) => action.oid === order.oid) ||
@@ -1418,7 +1419,7 @@ interface OrderRowProps {
 	isCancelling: boolean;
 	editField: OpenOrderModifyField | null;
 	editValue: string;
-	isMarketCatalogReady: boolean;
+	canResolveEditMarket: boolean;
 	editDisabled: boolean;
 	editInvalid: boolean;
 	editErrorId?: string;
@@ -1444,7 +1445,7 @@ function OrderRow({
 	isCancelling,
 	editField,
 	editValue,
-	isMarketCatalogReady,
+	canResolveEditMarket,
 	editDisabled,
 	editInvalid,
 	editErrorId,
@@ -1468,7 +1469,7 @@ function OrderRow({
 	const isClosePosition = isClosePositionOrder(order);
 	const sideLabel = getOrderSideLabel(order.side, order.reduceOnly);
 	const modifyCapabilities = getOpenOrderModifyCapabilities(order);
-	const startEditDisabled = editDisabled || !isMarketCatalogReady;
+	const startEditDisabled = editDisabled || !canResolveEditMarket;
 	const metrics = getToolbarOrderMetrics({
 		isTrigger: order.isTrigger,
 		limitPx: order.limitPx,

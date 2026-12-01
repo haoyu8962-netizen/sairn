@@ -199,6 +199,7 @@ vi.mock("@/lib/hyperliquid", () => ({
 	},
 	useHyperliquid: () => ({ clientKey: mocks.clientKey, env: mocks.env }),
 	useMarkets: () => ({
+		catalogState: { canResolveNotFound: true },
 		error: null,
 		getAssetId: (coin: string) => mocks.marketsByCoin?.[coin]?.assetId ?? mocks.assetId,
 		getMarket: (coin: string) => {
