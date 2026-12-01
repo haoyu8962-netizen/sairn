@@ -373,6 +373,34 @@ implementation.
   guard compares with Big.js; a JavaScript number rounds a large balance (such
   as `999999999.99999999`) up, so a Max taken from it could exceed the balance
   and be refused on every retry (2026-10-31, P2 D8).
+- Send refuses every HyperCore system address as its destination (2026-12-01):
+  `0x2222…2222` for HYPE, and `0x2000…` followed by a token index (the first 24
+  hex digits are `2` and 23 zeros). The match ignores letter case and needs a
+  complete 40-digit address (`domain/trade/hypercore-system-address.ts`, which the
+  account ledger uses to label the same addresses). The destination field says
+  why and Send stays disabled from the Perps, Spot and unified Trading accounts,
+  so `preTransferCheck` is not asked; the SDK execution guard of both `sendAsset`
+  and `spotSend` refuses such a destination again, and the Send is reported as
+  not sent. Withdrawals keep `isFundsDestinationAddress`, which does not refuse
+  these addresses, because their destination is on another chain.
+  Official terminal (bundle `config-_mD74-kR.js`, read 2026-12-01): `U8(address)`
+  is `address === "0x2222…2222" || address.startsWith("0x200000000000000000000000")`
+  on the typed text, without lower-casing; `G8(index)` gives `0x2222…2222` for
+  HYPE and `0x2000…0000 + index` otherwise; Send is disabled while
+  `U8(destination) && (token === null || destination !== G8(token))`, where
+  `token` is the selected spot token's index and `null` for the Perps account. So
+  it refuses every system address from Perps and, from Spot, every one except the
+  selected token's own; its recent-recipient list leaves system addresses out.
+  Moves between HyperCore and HyperEVM have a separate EVM Transfer dialog there,
+  with a HYPE gas-fee notice, amounts truncated to the EVM decimals, a contract
+  warning for linked tokens other than HYPE, PURR and USDC, and a list of
+  excluded tokens. Deliberate deviation: this terminal also refuses the
+  selected token's own system address, because it has no HyperEVM transfer
+  dialog to carry those protections, its Send copy promises a transfer to another
+  Hyperliquid account, and Hyperliquid's HyperEVM guide says assets other than
+  HYPE sent to `0x2222…` are lost; it also compares in lower case, so a checksum
+  form cannot pass. A Send to the user's own address stays allowed, as on the
+  official terminal, and the zero address stays refused.
 - Email-wallet withdrawals name their Arbitrum destination. Refuse the wallet's
   own address (the automatic email-wallet deposit would put it straight back),
   the native USDC token contracts of both networks and the zero address
@@ -543,6 +571,8 @@ implementation.
 - `apps/terminal/src/lib/trade/cctp-deposit-tracking.ts`
 - `apps/terminal/src/components/trade/tradebox/deposit-modal.tsx`
 - `apps/terminal/src/components/trade/tradebox/embedded-deposit-auto-bridge.tsx`
+- `apps/terminal/src/components/trade/positions/send-modal.tsx`
+- `apps/terminal/src/domain/trade/hypercore-system-address.ts`
 - `docs/hyperliquid-signing.md`
 - `docs/withdrawals.md`
 
@@ -569,6 +599,13 @@ implementation.
 - Withdrawals use only the protocol-selected route. A pre-submit route change
   aborts before signing and requires the user to review the updated fees and
   action.
+- Send refuses HyperCore system addresses: `funds-destination-rules.test.ts`
+  holds the address table (HYPE, `0x2000…` with token indexes, checksum and
+  upper-case forms, near misses), and `funds-action-balances.test.tsx` renders
+  the real Send dialog from the Perps, Spot and unified Trading accounts (field
+  error, disabled Send, no `preTransferCheck`, no SDK call) and drives both
+  pre-execution guards and the SDK execution guard with a destination that
+  became a system address after the form check.
 
 ## 3. Market, Symbol, And Perp Dex Mapping
 

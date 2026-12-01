@@ -8631,6 +8631,10 @@ msgstr "Bu Gas gerektirmeyen imza, hızlı işlem için özel bir API cüzdanı 
 msgid "This is a definitive empty result for the selected filter."
 msgstr "Bu, seçili filtre için kesin olarak boş bir sonuçtur."
 
+#: src/components/trade/positions/send-modal.tsx
+msgid "This is a HyperCore system address used for transfers to HyperEVM. Send cannot transfer to it."
+msgstr "Bu, HyperEVM'e transferler için kullanılan bir HyperCore sistem adresidir. Gönder ile bu adrese transfer yapılamaz."
+
 #: src/components/trade/components/mobile-agent-qr-scanner.tsx
 msgid "This is a WalletConnect QR. Scan the Link Desktop Wallet QR instead."
 msgstr "Bu bir WalletConnect QR kodudur. Bunun yerine Masaüstü cüzdanı bağla QR kodunu tarayın."

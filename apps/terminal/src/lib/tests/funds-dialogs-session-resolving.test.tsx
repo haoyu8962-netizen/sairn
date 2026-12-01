@@ -323,7 +323,7 @@ const CONNECT_TO_SEND = "Connect your wallet to send funds.";
 const AGENT_ONLY_REASON =
 	"This phone uses a desktop-approved trading key. Deposits, withdrawals and transfers need the master wallet on desktop.";
 const GEO_RESTRICTED = "Funds actions are not available in your region.";
-const DESTINATION = "0x2222222222222222222222222222222222222222";
+const DESTINATION = "0x4444444444444444444444444444444444444444";
 
 describe("funds dialogs while the wallet session resolves", () => {
 	let container: HTMLDivElement;

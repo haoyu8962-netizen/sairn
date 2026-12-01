@@ -9875,6 +9875,10 @@ msgstr "此免 Gas 签名会创建一个用于快速交易的专用 API 钱包�
 msgid "This is a definitive empty result for the selected filter."
 msgstr "这是所选筛选条件下明确的空结果。"
 
+#: src/components/trade/positions/send-modal.tsx
+msgid "This is a HyperCore system address used for transfers to HyperEVM. Send cannot transfer to it."
+msgstr "这是 HyperCore 用于向 HyperEVM 转账的系统地址。“发送”无法转账到该地址。"
+
 #: src/components/trade/components/mobile-agent-qr-scanner.tsx
 msgid "This is a WalletConnect QR. Scan the Link Desktop Wallet QR instead."
 msgstr "这是 WalletConnect 二维码。请改为扫描“关联桌面钱包”二维码。"

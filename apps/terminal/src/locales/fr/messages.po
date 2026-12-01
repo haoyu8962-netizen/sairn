@@ -9875,6 +9875,10 @@ msgstr "Cette signature sans frais de gas crée un portefeuille API dédié aux 
 msgid "This is a definitive empty result for the selected filter."
 msgstr "Il s’agit d’un résultat définitivement vide pour le filtre sélectionné."
 
+#: src/components/trade/positions/send-modal.tsx
+msgid "This is a HyperCore system address used for transfers to HyperEVM. Send cannot transfer to it."
+msgstr "Il s'agit d'une adresse système HyperCore utilisée pour les transferts vers HyperEVM. Envoyer ne peut pas transférer vers cette adresse."
+
 #: src/components/trade/components/mobile-agent-qr-scanner.tsx
 msgid "This is a WalletConnect QR. Scan the Link Desktop Wallet QR instead."
 msgstr "Ceci est un QR WalletConnect. Scannez plutôt le QR Associer un portefeuille de bureau."

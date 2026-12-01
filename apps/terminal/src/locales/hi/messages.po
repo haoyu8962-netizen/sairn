@@ -9875,6 +9875,10 @@ msgstr "यह गैस-मुक्त हस्ताक्षर तेज�
 msgid "This is a definitive empty result for the selected filter."
 msgstr "यह चुने गए फ़िल्टर के लिए निश्चित रूप से खाली परिणाम है।"
 
+#: src/components/trade/positions/send-modal.tsx
+msgid "This is a HyperCore system address used for transfers to HyperEVM. Send cannot transfer to it."
+msgstr "यह HyperEVM पर ट्रांसफ़र के लिए इस्तेमाल होने वाला HyperCore सिस्टम पता है। भेजें से इस पते पर ट्रांसफ़र नहीं किया जा सकता।"
+
 #: src/components/trade/components/mobile-agent-qr-scanner.tsx
 msgid "This is a WalletConnect QR. Scan the Link Desktop Wallet QR instead."
 msgstr "यह WalletConnect QR है। इसके बजाय डेस्कटॉप वॉलेट लिंक वाला QR स्कैन करें।"

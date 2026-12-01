@@ -9875,6 +9875,10 @@ msgstr "This gas-free signature creates a dedicated API wallet for fast trading.
 msgid "This is a definitive empty result for the selected filter."
 msgstr "This is a definitive empty result for the selected filter."
 
+#: src/components/trade/positions/send-modal.tsx
+msgid "This is a HyperCore system address used for transfers to HyperEVM. Send cannot transfer to it."
+msgstr "This is a HyperCore system address used for transfers to HyperEVM. Send cannot transfer to it."
+
 #: src/components/trade/components/mobile-agent-qr-scanner.tsx
 msgid "This is a WalletConnect QR. Scan the Link Desktop Wallet QR instead."
 msgstr "This is a WalletConnect QR. Scan the Link Desktop Wallet QR instead."

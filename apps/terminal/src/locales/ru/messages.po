@@ -8631,6 +8631,10 @@ msgstr "Эта подпись без комиссии за газ создает
 msgid "This is a definitive empty result for the selected filter."
 msgstr "Это подтвержденно пустой результат для выбранного фильтра."
 
+#: src/components/trade/positions/send-modal.tsx
+msgid "This is a HyperCore system address used for transfers to HyperEVM. Send cannot transfer to it."
+msgstr "Это системный адрес HyperCore для переводов в HyperEVM. Функция «Отправить» не может переводить на него средства."
+
 #: src/components/trade/components/mobile-agent-qr-scanner.tsx
 msgid "This is a WalletConnect QR. Scan the Link Desktop Wallet QR instead."
 msgstr "Это QR-код WalletConnect. Вместо него отсканируйте QR-код «Привязать кошелек с компьютера»."

@@ -8631,6 +8631,10 @@ msgstr "Chữ ký không tốn gas này sẽ tạo một ví API chuyên dụng 
 msgid "This is a definitive empty result for the selected filter."
 msgstr "Đây là kết quả trống đã xác nhận cho bộ lọc đã chọn."
 
+#: src/components/trade/positions/send-modal.tsx
+msgid "This is a HyperCore system address used for transfers to HyperEVM. Send cannot transfer to it."
+msgstr "Đây là địa chỉ hệ thống HyperCore dùng để chuyển sang HyperEVM. Không thể dùng Gửi để chuyển đến địa chỉ này."
+
 #: src/components/trade/components/mobile-agent-qr-scanner.tsx
 msgid "This is a WalletConnect QR. Scan the Link Desktop Wallet QR instead."
 msgstr "Đây là mã QR WalletConnect. Hãy quét mã QR Liên kết ví máy tính thay thế."

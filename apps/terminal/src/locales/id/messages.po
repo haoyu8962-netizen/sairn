@@ -8631,6 +8631,10 @@ msgstr "Tanda tangan bebas gas ini membuat dompet API khusus untuk trading cepat
 msgid "This is a definitive empty result for the selected filter."
 msgstr "Ini adalah hasil yang dipastikan kosong untuk filter yang dipilih."
 
+#: src/components/trade/positions/send-modal.tsx
+msgid "This is a HyperCore system address used for transfers to HyperEVM. Send cannot transfer to it."
+msgstr "Ini adalah alamat sistem HyperCore untuk transfer ke HyperEVM. Kirim tidak dapat mentransfer ke alamat ini."
+
 #: src/components/trade/components/mobile-agent-qr-scanner.tsx
 msgid "This is a WalletConnect QR. Scan the Link Desktop Wallet QR instead."
 msgstr "Ini adalah QR WalletConnect. Pindai QR Tautkan dompet desktop sebagai gantinya."

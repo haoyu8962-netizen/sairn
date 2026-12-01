@@ -8631,6 +8631,10 @@ msgstr "이 가스비 무료 서명으로 빠른 거래를 위한 전용 API 지
 msgid "This is a definitive empty result for the selected filter."
 msgstr "선택한 필터에 대해 확정적으로 비어 있는 결과입니다."
 
+#: src/components/trade/positions/send-modal.tsx
+msgid "This is a HyperCore system address used for transfers to HyperEVM. Send cannot transfer to it."
+msgstr "HyperEVM으로 이전할 때 쓰는 HyperCore 시스템 주소입니다. 전송으로는 이 주소에 보낼 수 없습니다."
+
 #: src/components/trade/components/mobile-agent-qr-scanner.tsx
 msgid "This is a WalletConnect QR. Scan the Link Desktop Wallet QR instead."
 msgstr "이 코드는 WalletConnect QR 코드입니다. 대신 '데스크톱 지갑 연결' QR 코드를 스캔하세요."

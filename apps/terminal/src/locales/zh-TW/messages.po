@@ -8631,6 +8631,10 @@ msgstr "此免 Gas 簽署將建立一個專用於快速交易的 API 錢包。�
 msgid "This is a definitive empty result for the selected filter."
 msgstr "這是所選篩選條件下明確的空結果。"
 
+#: src/components/trade/positions/send-modal.tsx
+msgid "This is a HyperCore system address used for transfers to HyperEVM. Send cannot transfer to it."
+msgstr "這是 HyperCore 用於向 HyperEVM 轉帳的系統地址。「發送」無法轉帳至此地址。"
+
 #: src/components/trade/components/mobile-agent-qr-scanner.tsx
 msgid "This is a WalletConnect QR. Scan the Link Desktop Wallet QR instead."
 msgstr "這是 WalletConnect 的 QR Code。請改為掃描「連結桌面版錢包」QR Code。"

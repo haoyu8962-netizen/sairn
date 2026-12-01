@@ -8822,6 +8822,10 @@ msgstr "このガス代不要の署名は、高速取引用の専用 API ウォ�
 msgid "This is a definitive empty result for the selected filter."
 msgstr "選択したフィルターの結果は、空であることが確認されています。"
 
+#: src/components/trade/positions/send-modal.tsx
+msgid "This is a HyperCore system address used for transfers to HyperEVM. Send cannot transfer to it."
+msgstr "これは HyperEVM への転送に使われる HyperCore のシステムアドレスです。「送金」ではこのアドレスに送れません。"
+
 #: src/components/trade/components/mobile-agent-qr-scanner.tsx
 msgid "This is a WalletConnect QR. Scan the Link Desktop Wallet QR instead."
 msgstr "これは WalletConnect の QR コードです。「デスクトップウォレットをリンク」の QR コードを読み取ってください。"
