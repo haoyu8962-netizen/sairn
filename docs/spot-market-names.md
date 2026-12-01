@@ -77,7 +77,7 @@ A token listed after the last sync shows its protocol name until the table is re
 
 The token selector and the ⌘K command menu each cache their search index by catalog array identity and interface language. The command menu uses the base market search fields. The token selector also indexes perp annotation names and keywords and rebuilds when the annotations change.
 
-Both surfaces resolve hits by protocol market name against current rows so prices follow live quotes. The selector applies its filters and table sorting. The command menu shows every hit in descending score order, with catalog order breaking ties. Clearing the query restores the live array’s order.
+Both surfaces resolve hits by protocol market name against current rows so prices follow live quotes. The selector keeps the ranked hits for the same query and index while sorting or receiving quote updates. While open, it maps those hits onto the current scope’s live rows and applies the selected table sorting. When closed with the same query, index and scope membership, it reuses the filtered row array across quote updates. The command menu shows every hit in descending score order, with catalog order breaking ties. Clearing the query restores the live array’s order.
 
 ## Addresses
 

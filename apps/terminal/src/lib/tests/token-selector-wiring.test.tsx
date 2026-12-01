@@ -4,7 +4,7 @@ import { createHash } from "node:crypto";
 import { i18n } from "@lingui/core";
 import { I18nProvider } from "@lingui/react";
 import type { PerpConciseAnnotationsResponse } from "@nktkas/hyperliquid";
-import { act } from "react";
+import { act, useLayoutEffect } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { MarketRow } from "@/components/trade/chart/token-selector-categories";
@@ -24,6 +24,8 @@ const testState = vi.hoisted(() => ({
 	markets: [] as MarketRow[],
 	catalog: undefined as MarketRow[] | undefined,
 	marketsLoading: false,
+	favorites: [] as string[],
+	recordResults: vi.fn<(rows: MarketRow[]) => void>(),
 	toggleFavoriteMarket: vi.fn(),
 	onValueChange: vi.fn(),
 	measure: vi.fn(),
@@ -72,7 +74,7 @@ vi.mock("@/providers/exchange-scope", () => ({
 }));
 
 vi.mock("@/stores/use-market-store", () => ({
-	useFavoriteMarkets: () => [],
+	useFavoriteMarkets: () => testState.favorites,
 	useMarketActions: () => ({ toggleFavoriteMarket: testState.toggleFavoriteMarket }),
 }));
 
@@ -133,17 +135,27 @@ const PRELAUNCH_ANNOTATIONS = [
 ] as PerpConciseAnnotationsResponse;
 const NOOP = () => {};
 
-function SelectorHookProbe() {
+interface SelectorProbeProps {
+	open: boolean;
+}
+
+function SelectorHookProbe({ open }: SelectorProbeProps) {
 	const selector = useTokenSelector({
 		value: "",
 		onValueChange: testState.onValueChange,
-		open: testState.open,
+		open,
 		onOpenChange: NOOP,
 	});
 
+	useLayoutEffect(() => testState.recordResults(selector.filteredMarkets), [selector.filteredMarkets]);
+
 	return (
 		<div>
-			<input data-testid="selector-keyboard" onKeyDown={selector.handleKeyDown} />
+			<input
+				data-testid="selector-keyboard"
+				onKeyDown={selector.handleKeyDown}
+				onInput={(event) => selector.setSearch(event.currentTarget.value)}
+			/>
 			<button type="button" data-testid="crypto-scope" onClick={() => selector.handleScopeSelect("crypto")}>
 				Crypto
 			</button>
@@ -174,10 +186,9 @@ function SelectorHookProbe() {
 			<button type="button" data-testid="sort-change" onClick={() => selector.handleSort("24h-change")}>
 				Sort by change
 			</button>
-			<button type="button" data-testid="find" onClick={() => selector.setSearch("幣")}>
-				Search
-			</button>
 			<output
+				data-open={String(selector.open)}
+				data-search={selector.search}
 				data-price={selector.rows[0]?.original.markPx}
 				data-loading={String(selector.isLoading)}
 				data-error={String(selector.hasClassificationError)}
@@ -226,7 +237,7 @@ describe("token selector wiring", () => {
 		act(() => {
 			root.render(
 				<I18nProvider i18n={i18n}>
-					<SelectorHookProbe />
+					<SelectorHookProbe open={testState.open} />
 				</I18nProvider>,
 			);
 		});
@@ -241,6 +252,63 @@ describe("token selector wiring", () => {
 		return output;
 	}
 
+	function enterSearch(query: string) {
+		const input = container.querySelector<HTMLInputElement>('[data-testid="selector-keyboard"]');
+		if (!input) throw new Error("Missing search input");
+		act(() => {
+			input.value = query;
+			input.dispatchEvent(new Event("input", { bubbles: true }));
+		});
+	}
+
+	it.each(["sort", "closed frame"])("retains search matches and filtered rows on %s", (interaction) => {
+		testState.catalog = testState.markets;
+		const output = renderHookProbe(null);
+		const search = vi.spyOn(vi.mocked(createSearcher).mock.results[0].value, "search");
+		enterSearch("BTC");
+		expect(search).toHaveBeenCalledWith("BTC");
+		expect(output.dataset.markets).toBe("BTC");
+		if (interaction === "closed frame") {
+			testState.open = false;
+			renderHookProbe(null);
+			expect(output.dataset.open).toBe("false");
+			expect(output.dataset.search).toBe("BTC");
+		}
+		search.mockClear();
+		testState.recordResults.mockClear();
+		if (interaction === "sort") {
+			act(() => container.querySelector<HTMLButtonElement>('[data-testid="sort-price"]')?.click());
+		} else {
+			testState.markets = [{ ...BTC_MARKET, markPx: "64000" }, AAPL_MARKET];
+			renderHookProbe(null);
+		}
+		expect(search).not.toHaveBeenCalled();
+		expect(testState.recordResults).not.toHaveBeenCalled();
+	});
+
+	it.each(["Cupertino", "果園"])("finds %s when annotations arrive for the same catalog", (query) => {
+		testState.catalog = testState.markets;
+		const output = renderHookProbe(null);
+		enterSearch(query);
+		expect(output.dataset.markets).toBe("");
+		expect(createSearcher).toHaveBeenCalledTimes(1);
+		testState.annotations = [["xyz:AAPL", { category: "stocks", displayName: "果園", keywords: ["Cupertino"] }]];
+		renderHookProbe(null);
+		expect(createSearcher).toHaveBeenCalledTimes(2);
+		expect(output.dataset.markets).toBe("xyz:AAPL");
+	});
+
+	it("intersects catalog search hits with the active scope", () => {
+		const output = renderHookProbe(null);
+		enterSearch("AAPL");
+		expect(output.dataset.markets).toBe("xyz:AAPL");
+		act(() => container.querySelector<HTMLButtonElement>('[data-testid="crypto-scope"]')?.click());
+		expect(output.dataset.markets).toBe("");
+		enterSearch("BTC");
+		expect(output.dataset.markets).toBe("BTC");
+		expect(createSearcher).toHaveBeenCalledTimes(1);
+	});
+
 	it("reuses the search index across live frames and refreshes it for catalog and language changes", () => {
 		testState.catalog = testState.markets;
 		const output = renderHookProbe(null);
@@ -249,7 +317,7 @@ describe("token selector wiring", () => {
 			renderHookProbe(null);
 		}
 		expect(createSearcher).toHaveBeenCalledTimes(1);
-		act(() => container.querySelector<HTMLButtonElement>('[data-testid="find"]')?.click());
+		enterSearch("幣");
 		expect(output.dataset.markets).toBe("");
 		testState.markets = [{ ...BTC_MARKET, shortName: "比特幣", markPx: "104" }, AAPL_MARKET];
 		testState.catalog = testState.markets;

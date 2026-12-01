@@ -27,6 +27,7 @@ let timer: ReturnType<typeof setTimeout> | undefined;
 let listeningWindow: Window | null = null;
 
 function handleStorageChange(event: StorageEvent) {
+	if (event.storageArea && event.storageArea !== cachedStorage) return;
 	if (event.key !== null && event.key !== STORAGE_KEYS.LAST_MARK) return;
 	cachedStore = null;
 	if (event.key === null || event.newValue === null) {

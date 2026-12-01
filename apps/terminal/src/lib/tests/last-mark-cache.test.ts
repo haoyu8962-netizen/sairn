@@ -8,12 +8,8 @@ interface StorageHarness {
 	window: Window;
 }
 
-function installStorage(initialValue?: string): StorageHarness {
-	const values = new Map<string, string>();
-	if (initialValue !== undefined) values.set(STORAGE_KEYS.LAST_MARK, initialValue);
-
-	const events = new EventTarget();
-	const storage = {
+function createStorage(values: Map<string, string>): Storage {
+	return {
 		getItem: vi.fn((key: string) => values.get(key) ?? null),
 		setItem: vi.fn((key: string, value: string) => values.set(key, value)),
 		removeItem: vi.fn((key: string) => values.delete(key)),
@@ -23,6 +19,14 @@ function installStorage(initialValue?: string): StorageHarness {
 			return values.size;
 		},
 	} as Storage;
+}
+
+function installStorage(initialValue?: string): StorageHarness {
+	const values = new Map<string, string>();
+	if (initialValue !== undefined) values.set(STORAGE_KEYS.LAST_MARK, initialValue);
+
+	const events = new EventTarget();
+	const storage = createStorage(values);
 	const testDocument = Object.assign(new EventTarget(), { visibilityState: "visible" });
 	const testWindow = {
 		document: testDocument,
@@ -38,10 +42,9 @@ function installStorage(initialValue?: string): StorageHarness {
 	return { values, storage, window: testWindow };
 }
 
-function storageEvent(key: string | null) {
+function storageEvent(key: string | null, init: Pick<StorageEventInit, "newValue" | "storageArea"> = {}) {
 	const event = new Event("storage");
-	Object.defineProperty(event, "key", { value: key });
-	return event;
+	return Object.assign(event, { key, ...init });
 }
 
 describe("last mark cache", () => {
@@ -164,6 +167,30 @@ describe("last mark cache", () => {
 		expect(saved["Testnet:BTC"]?.markPx).toBe("2");
 	});
 
+	it("ignores a clear from another storage area while a mark is pending", async () => {
+		const harness = installStorage();
+		const sessionStorage = createStorage(new Map());
+		const { saveLastMark } = await import("@/lib/last-mark-cache");
+		saveLastMark("Mainnet", "BTC", "100");
+		harness.window.dispatchEvent(storageEvent(null, { newValue: null, storageArea: sessionStorage }));
+		vi.advanceTimersByTime(5000);
+		expect(harness.storage.setItem).toHaveBeenCalledTimes(1);
+		expect(JSON.parse(harness.values.get(STORAGE_KEYS.LAST_MARK) ?? "{}")["Mainnet:BTC"].markPx).toBe("100");
+	});
+
+	it.each([null, STORAGE_KEYS.LAST_MARK])("discards pending writes after localStorage deletes %s", async (key) => {
+		const harness = installStorage(JSON.stringify({ "Mainnet:BTC": { markPx: "99", savedAt: Date.now() } }));
+		const { loadLastMark, saveLastMark } = await import("@/lib/last-mark-cache");
+		saveLastMark("Mainnet", "BTC", "100");
+		if (key === null) harness.storage.clear();
+		else harness.storage.removeItem(key);
+		harness.window.dispatchEvent(storageEvent(key, { newValue: null, storageArea: harness.storage }));
+		vi.advanceTimersByTime(5000);
+		expect(harness.storage.setItem).not.toHaveBeenCalled();
+		expect(harness.values.has(STORAGE_KEYS.LAST_MARK)).toBe(false);
+		expect(loadLastMark("Mainnet", "BTC")).toBeNull();
+	});
+
 	it("refreshes an unchanged entry only after its TTL expires", async () => {
 		let now = 4_000_000;
 		vi.spyOn(Date, "now").mockImplementation(() => now);
@@ -174,6 +201,7 @@ describe("last mark cache", () => {
 		vi.advanceTimersByTime(5000);
 		now += LAST_MARK_TTL_MS;
 		saveLastMark("Mainnet", "BTC", "100");
+		vi.advanceTimersByTime(5000);
 		expect(harness.storage.setItem).toHaveBeenCalledTimes(1);
 
 		now += 1;

@@ -290,7 +290,7 @@ export function useTokenSelector({
 	const { i18n } = useLingui();
 	const searcher = getMarketSelectorSearcher(catalog, perpAnnotations, i18n.locale);
 
-	const matches = deferredSearch ? searcher.search(deferredSearch) : null;
+	const matches = useMemo(() => (deferredSearch ? searcher.search(deferredSearch) : null), [deferredSearch, searcher]);
 
 	const filteredMarkets = useMemo(() => {
 		if (!matches) {
