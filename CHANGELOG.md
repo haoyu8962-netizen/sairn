@@ -212,6 +212,8 @@ changes, not evidence that a build has been deployed or accepted on real devices
 
 ### Fixed
 
+- Mobile order receipts appear below the header. A verified single-position market close shows its filled quantity inline. Timed notifications keep their remaining reading time while covered, in the background, or focused with the keyboard.
+
 - Send no longer accepts a HyperCore system address as its destination (`0x2222…2222` for HYPE, or
   `0x2000…` followed by a token index, in any letter case). Those addresses move tokens to HyperEVM, and
   Hyperliquid's guide says assets other than HYPE sent to `0x2222…` are lost; Send only moves funds

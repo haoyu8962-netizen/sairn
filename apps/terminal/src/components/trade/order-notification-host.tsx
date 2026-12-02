@@ -1,6 +1,7 @@
 import { useEffect, useRef } from "react";
-import { toast, useSonner } from "sonner";
+import { toast } from "sonner";
 import { ORDER_TOAST_SUCCESS_DURATION_MS, TOAST_DEFAULT_DURATION_MS } from "@/config/time";
+import { useIsMobile } from "@/hooks/use-mobile";
 import { useHyperliquid } from "@/lib/hyperliquid";
 import {
 	createOrderNotificationPresentation,
@@ -14,8 +15,8 @@ import {
 } from "@/stores/use-order-queue-store";
 import { OrderNotification } from "./order-notification";
 
-function getDisplayDuration(order: OrderQueueItem, isFront: boolean) {
-	if (!isFront || order.status === "pending" || order.status === "confirming") return Infinity;
+function getDisplayDuration(order: OrderQueueItem) {
+	if (order.status === "pending" || order.status === "confirming") return Infinity;
 	if (order.status === "success") return order.successDurationMs ?? ORDER_TOAST_SUCCESS_DURATION_MS;
 	return TOAST_DEFAULT_DURATION_MS;
 }
@@ -23,7 +24,7 @@ function getDisplayDuration(order: OrderQueueItem, isFront: boolean) {
 interface DisplayedOrder {
 	order: OrderQueueItem;
 	presentation: OrderNotificationPresentation;
-	duration: number;
+	atTop: boolean;
 }
 
 function dismissPresentation(presentation: OrderNotificationPresentation) {
@@ -34,8 +35,7 @@ function dismissPresentation(presentation: OrderNotificationPresentation) {
 export function OrderNotificationHost() {
 	const { clientKey, env } = useHyperliquid();
 	const orders = useOrderQueue();
-	const { toasts } = useSonner();
-	const frontId = toasts[0]?.id;
+	const isMobile = useIsMobile();
 	const displayed = useRef(new Map<string, DisplayedOrder>());
 	const owner = clientKey === "disconnected" ? null : clientKey.toLowerCase();
 
@@ -52,10 +52,11 @@ export function OrderNotificationHost() {
 			}
 			for (const order of visible) {
 				const previous = displayed.current.get(order.id);
+				if (previous?.order === order) continue;
 				const presentation = previous?.presentation ?? createOrderNotificationPresentation(order.id);
-				const duration = getDisplayDuration(order, presentation.toastId === frontId);
-				if (previous?.order === order && previous.duration === duration) continue;
-				displayed.current.set(order.id, { order, presentation, duration });
+				// Moving a live toast to another Sonner list would remount it and restart its timer.
+				const atTop = previous?.atTop ?? (isMobile && Boolean(order.operation || order.orderType || order.side));
+				displayed.current.set(order.id, { order, presentation, atTop });
 				function dismissDisplayed(renderedOrder: OrderQueueItem) {
 					const current = displayed.current.get(order.id);
 					if (
@@ -70,7 +71,20 @@ export function OrderNotificationHost() {
 				}
 				toast.custom(() => <OrderNotification presentation={presentation} onDismiss={dismissDisplayed} />, {
 					id: presentation.toastId,
-					duration,
+					duration: getDisplayDuration(order),
+					budgetKey: JSON.stringify([
+						order.status,
+						order.outcome,
+						order.title?.id,
+						order.message?.id,
+						order.error && typeof order.error === "object" && "id" in order.error ? order.error.id : order.error,
+						order.execution,
+						order.children,
+						order.acceptedCount,
+						order.totalCount,
+						order.positionsClosed,
+					]),
+					...(atTop && { position: "top-center" }),
 					dismissible: true,
 					onDismiss: () => dismissDisplayed(order),
 					onAutoClose: () => dismissDisplayed(order),
@@ -81,7 +95,7 @@ export function OrderNotificationHost() {
 		return () => {
 			canceled = true;
 		};
-	}, [env, orders, owner, frontId]);
+	}, [env, orders, owner, isMobile]);
 
 	useEffect(() => {
 		const current = displayed.current;

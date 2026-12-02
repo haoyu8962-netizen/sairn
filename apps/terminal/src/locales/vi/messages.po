@@ -283,7 +283,7 @@ msgstr "TP/SL thị trường có thể khớp với trượt giá lớn do số
 msgid "A new delegation is locked to this validator for one day. Rewards are distributed daily and automatically redelegated."
 msgstr "Khoản ủy quyền mới sẽ bị khóa tại Validator này trong 1 ngày. Phần thưởng được phân phối hằng ngày và tự động tái ủy quyền."
 
-#: src/components/funds-action/funds-action-recovery-host.tsx
+#: src/components/funds-action/funds-recovery-history-match.tsx
 msgid "A new exact history event matches this request. Open the related page to verify fresh account state; the record remains locked until both checks pass."
 msgstr "Có sự kiện lịch sử mới khớp chính xác với yêu cầu này. Hãy mở trang liên quan để xác minh trạng thái tài khoản mới nhất; bản ghi sẽ vẫn bị khóa cho đến khi cả hai bước kiểm tra đều đạt."
 

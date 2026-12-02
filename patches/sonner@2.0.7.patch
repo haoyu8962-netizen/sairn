@@ -1,48 +1,592 @@
+diff --git a/dist/index.d.mts b/dist/index.d.mts
+index d5819a36779ebbe3752b200dc2bdae379da34891..2368051aad48367c3c0acf8621370a40e99993fe 100644
+--- a/dist/index.d.mts
++++ b/dist/index.d.mts
+@@ -58,6 +58,8 @@ interface ToastT {
+     dismissible?: boolean;
+     description?: (() => React.ReactNode) | React.ReactNode;
+     duration?: number;
++    /** Start a fresh reading period when the displayed result changes. */
++    budgetKey?: string;
+     delete?: boolean;
+     action?: Action | React.ReactNode;
+     cancel?: Action | React.ReactNode;
+diff --git a/dist/index.d.ts b/dist/index.d.ts
+index d5819a36779ebbe3752b200dc2bdae379da34891..2368051aad48367c3c0acf8621370a40e99993fe 100644
+--- a/dist/index.d.ts
++++ b/dist/index.d.ts
+@@ -58,6 +58,8 @@ interface ToastT {
+     dismissible?: boolean;
+     description?: (() => React.ReactNode) | React.ReactNode;
+     duration?: number;
++    /** Start a fresh reading period when the displayed result changes. */
++    budgetKey?: string;
+     delete?: boolean;
+     action?: Action | React.ReactNode;
+     cancel?: Action | React.ReactNode;
 diff --git a/dist/index.js b/dist/index.js
-index bd21e898f431298b70e941833c78819a1eb53a36..f15333ab13e3fa3785b12e8cfdb6d45a2db6b597 100644
+index bd21e898f431298b70e941833c78819a1eb53a36..5748a7fd55ee136d6bb244b5a745aeb6775660ce 100644
 --- a/dist/index.js
 +++ b/dist/index.js
-@@ -507,6 +507,9 @@ const Toast = (props)=>{
+@@ -451,6 +451,7 @@ const Toast = (props)=>{
+     const [swipeOutDirection, setSwipeOutDirection] = React__default.default.useState(null);
+     const [mounted, setMounted] = React__default.default.useState(false);
+     const [removed, setRemoved] = React__default.default.useState(false);
++    const exitTimer = React__default.default.useRef(null);
+     const [swiping, setSwiping] = React__default.default.useState(false);
+     const [swipeOut, setSwipeOut] = React__default.default.useState(false);
+     const [isSwiped, setIsSwiped] = React__default.default.useState(false);
+@@ -481,9 +482,8 @@ const Toast = (props)=>{
+         toast.duration,
+         durationFromToaster
+     ]);
+-    const closeTimerStartTimeRef = React__default.default.useRef(0);
++    const [focusedElement, setFocusedElement] = React__default.default.useState(null);
+     const offset = React__default.default.useRef(0);
+-    const lastCloseTimerStartTimeRef = React__default.default.useRef(0);
+     const pointerStartRef = React__default.default.useRef(null);
+     const [y, x] = position.split('-');
+     const toastsHeightBefore = React__default.default.useMemo(()=>{
+@@ -507,8 +507,12 @@ const Toast = (props)=>{
      ]);
      React__default.default.useEffect(()=>{
          remainingTime.current = duration;
-+        // A new duration starts a new period: time counted against the previous one must not be
-+        // subtracted again by the next pause (the timer effect skips an infinite duration).
-+        lastCloseTimerStartTimeRef.current = closeTimerStartTimeRef.current;
++        setRemoved(false);
++        // A new result can arrive during the old result's exit animation.
++        return ()=>clearTimeout(exitTimer.current);
      }, [
-         duration
+-        duration
++        duration,
++        toast.budgetKey
      ]);
-@@ -1146,7 +1149,8 @@ const Toaster = /*#__PURE__*/ React__default.default.forwardRef(function Toaster
+     React__default.default.useEffect(()=>{
+         // Trigger enter animation without using CSS animation
+@@ -576,7 +580,8 @@ const Toast = (props)=>{
+         setRemoved(true);
+         setOffsetBeforeRemove(offset.current);
+         setHeights((h)=>h.filter((height)=>height.toastId !== toast.id));
+-        setTimeout(()=>{
++        clearTimeout(exitTimer.current);
++        exitTimer.current = setTimeout(()=>{
+             removeToast(toast);
+         }, TIME_BEFORE_UNMOUNT);
+     }, [
+@@ -586,41 +591,33 @@ const Toast = (props)=>{
+         offset
+     ]);
+     React__default.default.useEffect(()=>{
+-        if (toast.promise && toastType === 'loading' || toast.duration === Infinity || toast.type === 'loading') return;
+-        let timeoutId;
+-        // Pause the timer on each hover
+-        const pauseTimer = ()=>{
+-            if (lastCloseTimerStartTimeRef.current < closeTimerStartTimeRef.current) {
+-                // Get the elapsed time since the timer started
+-                const elapsedTime = new Date().getTime() - closeTimerStartTimeRef.current;
+-                remainingTime.current = remainingTime.current - elapsedTime;
+-            }
+-            lastCloseTimerStartTimeRef.current = new Date().getTime();
+-        };
+-        const startTimer = ()=>{
+-            // setTimeout(, Infinity) behaves as if the delay is 0.
+-            // As a result, the toast would be closed immediately, giving the appearance that it was never rendered.
+-            // See: https://github.com/denysdovhan/wtfjs?tab=readme-ov-file#an-infinite-timeout
+-            if (remainingTime.current === Infinity) return;
+-            closeTimerStartTimeRef.current = new Date().getTime();
+-            // Let the toast know it has started
+-            timeoutId = setTimeout(()=>{
+-                toast.onAutoClose == null ? void 0 : toast.onAutoClose.call(toast, toast);
+-                deleteToast();
+-            }, remainingTime.current);
++        // Removing a focused action during an update does not dispatch blur.
++        const activeElement = document.activeElement;
++        const reading = focusedElement && focusedElement === activeElement ||
++            props.listFocused && toastRef.current?.parentElement === activeElement;
++        if (removed || toast.delete || toastType === 'loading' || duration === Infinity ||
++            !isFront || expanded || interacting || isDocumentHidden || reading) return;
++        const started = performance.now();
++        const timeoutId = setTimeout(()=>{
++            toast.onAutoClose == null ? void 0 : toast.onAutoClose.call(toast, toast);
++            deleteToast();
++        }, remainingTime.current);
++        // Cleanups run before new effects, including the reset for a new result's budget.
++        return ()=>{
++            clearTimeout(timeoutId);
++            remainingTime.current = Math.max(0, remainingTime.current - (performance.now() - started));
+         };
+-        if (expanded || interacting || isDocumentHidden) {
+-            pauseTimer();
+-        } else {
+-            startTimer();
+-        }
+-        return ()=>clearTimeout(timeoutId);
+     }, [
++        duration,
++        removed,
++        isFront,
+         expanded,
+         interacting,
+         toast,
+         toastType,
+         isDocumentHidden,
++        focusedElement,
++        props.listFocused,
+         deleteToast
+     ]);
+     React__default.default.useEffect(()=>{
+@@ -632,6 +629,15 @@ const Toast = (props)=>{
+         deleteToast,
+         toast.delete
+     ]);
++    function resetSwipe(event) {
++        dragStartTime.current = null;
++        pointerStartRef.current = null;
++        setIsSwiped(false);
++        setSwiping(false);
++        setSwipeDirection(null);
++        event.currentTarget.style.setProperty('--swipe-amount-x', '0px');
++        event.currentTarget.style.setProperty('--swipe-amount-y', '0px');
++    }
+     function getLoadingIcon() {
+         var _toast_classNames;
+         if (icons == null ? void 0 : icons.loading) {
+@@ -651,6 +657,10 @@ const Toast = (props)=>{
+     return /*#__PURE__*/ React__default.default.createElement("li", {
+         tabIndex: 0,
+         ref: toastRef,
++        onFocus: (event)=>setFocusedElement(event.target),
++        onBlur: (event)=>{
++            if (!event.currentTarget.contains(event.relatedTarget)) setFocusedElement(null);
++        },
+         className: cn(className, toastClassname, classNames == null ? void 0 : classNames.toast, toast == null ? void 0 : (_toast_classNames = toast.classNames) == null ? void 0 : _toast_classNames.toast, classNames == null ? void 0 : classNames.default, classNames == null ? void 0 : classNames[toastType], toast == null ? void 0 : (_toast_classNames1 = toast.classNames) == null ? void 0 : _toast_classNames1[toastType]),
+         "data-sonner-toast": "",
+         "data-rich-colors": (_toast_richColors = toast.richColors) != null ? _toast_richColors : defaultRichColors,
+@@ -700,7 +710,9 @@ const Toast = (props)=>{
+                 y: event.clientY
+             };
+         },
+-        onPointerUp: ()=>{
++        // Native scrolling can cancel a gesture after it has already moved the toast.
++        onPointerCancel: resetSwipe,
++        onPointerUp: (event)=>{
+             var _toastRef_current, _toastRef_current1, _dragStartTime_current;
+             if (swipeOut || !dismissible) return;
+             pointerStartRef.current = null;
+@@ -720,14 +732,8 @@ const Toast = (props)=>{
+                 deleteToast();
+                 setSwipeOut(true);
+                 return;
+-            } else {
+-                var _toastRef_current2, _toastRef_current3;
+-                (_toastRef_current2 = toastRef.current) == null ? void 0 : _toastRef_current2.style.setProperty('--swipe-amount-x', `0px`);
+-                (_toastRef_current3 = toastRef.current) == null ? void 0 : _toastRef_current3.style.setProperty('--swipe-amount-y', `0px`);
+             }
+-            setIsSwiped(false);
+-            setSwiping(false);
+-            setSwipeDirection(null);
++            resetSwipe(event);
+         },
+         onPointerMove: (event)=>{
+             var _window_getSelection, // Apply transform using both x and y values
+@@ -936,9 +942,9 @@ const Toaster = /*#__PURE__*/ React__default.default.forwardRef(function Toaster
+         id
+     ]);
+     const possiblePositions = React__default.default.useMemo(()=>{
+-        return Array.from(new Set([
+-            position
+-        ].concat(filteredToasts.filter((toast)=>toast.position).map((toast)=>toast.position))));
++        const positions = new Set(filteredToasts.map((toast)=>toast.position || position));
++        if (!positions.delete(position)) return Array.from(positions);
++        return [position, ...positions];
+     }, [
+         filteredToasts,
+         position
+@@ -946,6 +952,7 @@ const Toaster = /*#__PURE__*/ React__default.default.forwardRef(function Toaster
+     const [heights, setHeights] = React__default.default.useState([]);
+     const [expanded, setExpanded] = React__default.default.useState(false);
+     const [interacting, setInteracting] = React__default.default.useState(false);
++    const [focusedList, setFocusedList] = React__default.default.useState(null);
+     const [actualTheme, setActualTheme] = React__default.default.useState(theme !== 'system' ? theme : typeof window !== 'undefined' ? window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light' : 'light');
+     const listRef = React__default.default.useRef(null);
+     const hotkeyLabel = hotkey.join('+').replace(/Key/g, '').replace(/Digit/g, '');
+@@ -1059,7 +1066,7 @@ const Toaster = /*#__PURE__*/ React__default.default.forwardRef(function Toaster
+                 setExpanded(true);
+                 (_listRef_current1 = listRef.current) == null ? void 0 : _listRef_current1.focus();
+             }
+-            if (event.code === 'Escape' && (document.activeElement === listRef.current || ((_listRef_current = listRef.current) == null ? void 0 : _listRef_current.contains(document.activeElement)))) {
++            if (event.code === 'Escape' && (document.activeElement === listRef.current || ((_listRef_current = listRef.current) == null ? void 0 : _listRef_current.parentElement.contains(document.activeElement)))) {
+                 setExpanded(false);
+             }
+         };
+@@ -1081,7 +1088,7 @@ const Toaster = /*#__PURE__*/ React__default.default.forwardRef(function Toaster
+             };
+         }
+     }, [
+-        listRef.current
++        filteredToasts.length > 0
+     ]);
+     return(// Remove item from normal navigation flow, only available via hotkey
+     /*#__PURE__*/ React__default.default.createElement("section", {
+@@ -1092,29 +1099,31 @@ const Toaster = /*#__PURE__*/ React__default.default.forwardRef(function Toaster
+         "aria-relevant": "additions text",
+         "aria-atomic": "false",
+         suppressHydrationWarning: true
+-    }, possiblePositions.map((position, index)=>{
+-        var _heights_;
+-        const [y, x] = position.split('-');
+-        if (!filteredToasts.length) return null;
++    }, possiblePositions.map((stackPosition, index)=>{
++        const toastsAtPosition = filteredToasts.filter((toast)=>(toast.position || position) === stackPosition);
++        const heightsAtPosition = heights.filter((height)=>(height.position || position) === stackPosition);
++        const frontHeight = heightsAtPosition.find((height)=>height.toastId === toastsAtPosition[0]?.id);
++        const [y, x] = stackPosition.split('-');
+         return /*#__PURE__*/ React__default.default.createElement("ol", {
+-            key: position,
++            key: stackPosition,
+             dir: dir === 'auto' ? getDocumentDirection() : dir,
+             tabIndex: -1,
+-            ref: listRef,
++            ref: index === 0 ? listRef : undefined,
+             className: className,
+             "data-sonner-toaster": true,
+             "data-sonner-theme": actualTheme,
+             "data-y-position": y,
+             "data-x-position": x,
+             style: {
+-                '--front-toast-height': `${((_heights_ = heights[0]) == null ? void 0 : _heights_.height) || 0}px`,
++                '--front-toast-height': `${frontHeight?.height || 0}px`,
+                 '--width': `${TOAST_WIDTH}px`,
+                 '--gap': `${gap}px`,
+                 ...style,
+                 ...assignOffset(offset, mobileOffset)
+             },
+             onBlur: (event)=>{
+-                if (isFocusWithinRef.current && !event.currentTarget.contains(event.relatedTarget)) {
++                setFocusedList(null);
++                if (isFocusWithinRef.current && !event.currentTarget.parentElement.contains(event.relatedTarget)) {
+                     isFocusWithinRef.current = false;
+                     if (lastFocusedElementRef.current) {
+                         lastFocusedElementRef.current.focus({
+@@ -1125,6 +1134,7 @@ const Toaster = /*#__PURE__*/ React__default.default.forwardRef(function Toaster
+                 }
+             },
+             onFocus: (event)=>{
++                setFocusedList(event.target === event.currentTarget ? stackPosition : null);
+                 const isNotDismissible = event.target instanceof HTMLElement && event.target.dataset.dismissible === 'false';
+                 if (isNotDismissible) return;
+                 if (!isFocusWithinRef.current) {
+@@ -1146,8 +1156,9 @@ const Toaster = /*#__PURE__*/ React__default.default.forwardRef(function Toaster
                  if (isNotDismissible) return;
                  setInteracting(true);
              },
 -            onPointerUp: ()=>setInteracting(false)
+-        }, filteredToasts.filter((toast)=>!toast.position && index === 0 || toast.position === position).map((toast, index)=>{
 +            onPointerUp: ()=>setInteracting(false),
 +            onPointerCancel: ()=>setInteracting(false)
-         }, filteredToasts.filter((toast)=>!toast.position && index === 0 || toast.position === position).map((toast, index)=>{
++        }, toastsAtPosition.map((toast, index)=>{
              var _toastOptions_duration, _toastOptions_closeButton;
              return /*#__PURE__*/ React__default.default.createElement(Toast, {
+                 key: toast.id,
+@@ -1162,7 +1173,8 @@ const Toaster = /*#__PURE__*/ React__default.default.forwardRef(function Toaster
+                 visibleToasts: visibleToasts,
+                 closeButton: (_toastOptions_closeButton = toastOptions == null ? void 0 : toastOptions.closeButton) != null ? _toastOptions_closeButton : closeButton,
+                 interacting: interacting,
+-                position: position,
++                listFocused: focusedList === stackPosition,
++                position: stackPosition,
+                 style: toastOptions == null ? void 0 : toastOptions.style,
+                 unstyled: toastOptions == null ? void 0 : toastOptions.unstyled,
+                 classNames: toastOptions == null ? void 0 : toastOptions.classNames,
+@@ -1170,8 +1182,8 @@ const Toaster = /*#__PURE__*/ React__default.default.forwardRef(function Toaster
+                 actionButtonStyle: toastOptions == null ? void 0 : toastOptions.actionButtonStyle,
+                 closeButtonAriaLabel: toastOptions == null ? void 0 : toastOptions.closeButtonAriaLabel,
+                 removeToast: removeToast,
+-                toasts: filteredToasts.filter((t)=>t.position == toast.position),
+-                heights: heights.filter((h)=>h.position == toast.position),
++                toasts: toastsAtPosition,
++                heights: heightsAtPosition,
+                 setHeights: setHeights,
+                 expandByDefault: expand,
+                 gap: gap,
 diff --git a/dist/index.mjs b/dist/index.mjs
-index d0c7a5a1fa1ed8b19c27bea968bb404f2437a07e..b3648dcc5277dfea5b25eab4d6be2f7aeead2c82 100644
+index d0c7a5a1fa1ed8b19c27bea968bb404f2437a07e..5e9e225b5834743581e5ff8df2db8eb070d9d8d8 100644
 --- a/dist/index.mjs
 +++ b/dist/index.mjs
-@@ -500,6 +500,9 @@ const Toast = (props)=>{
+@@ -444,6 +444,7 @@ const Toast = (props)=>{
+     const [swipeOutDirection, setSwipeOutDirection] = React.useState(null);
+     const [mounted, setMounted] = React.useState(false);
+     const [removed, setRemoved] = React.useState(false);
++    const exitTimer = React.useRef(null);
+     const [swiping, setSwiping] = React.useState(false);
+     const [swipeOut, setSwipeOut] = React.useState(false);
+     const [isSwiped, setIsSwiped] = React.useState(false);
+@@ -474,9 +475,8 @@ const Toast = (props)=>{
+         toast.duration,
+         durationFromToaster
+     ]);
+-    const closeTimerStartTimeRef = React.useRef(0);
++    const [focusedElement, setFocusedElement] = React.useState(null);
+     const offset = React.useRef(0);
+-    const lastCloseTimerStartTimeRef = React.useRef(0);
+     const pointerStartRef = React.useRef(null);
+     const [y, x] = position.split('-');
+     const toastsHeightBefore = React.useMemo(()=>{
+@@ -500,8 +500,12 @@ const Toast = (props)=>{
      ]);
      React.useEffect(()=>{
          remainingTime.current = duration;
-+        // A new duration starts a new period: time counted against the previous one must not be
-+        // subtracted again by the next pause (the timer effect skips an infinite duration).
-+        lastCloseTimerStartTimeRef.current = closeTimerStartTimeRef.current;
++        setRemoved(false);
++        // A new result can arrive during the old result's exit animation.
++        return ()=>clearTimeout(exitTimer.current);
      }, [
-         duration
+-        duration
++        duration,
++        toast.budgetKey
      ]);
-@@ -1139,7 +1142,8 @@ const Toaster = /*#__PURE__*/ React.forwardRef(function Toaster(props, ref) {
+     React.useEffect(()=>{
+         // Trigger enter animation without using CSS animation
+@@ -569,7 +573,8 @@ const Toast = (props)=>{
+         setRemoved(true);
+         setOffsetBeforeRemove(offset.current);
+         setHeights((h)=>h.filter((height)=>height.toastId !== toast.id));
+-        setTimeout(()=>{
++        clearTimeout(exitTimer.current);
++        exitTimer.current = setTimeout(()=>{
+             removeToast(toast);
+         }, TIME_BEFORE_UNMOUNT);
+     }, [
+@@ -579,41 +584,33 @@ const Toast = (props)=>{
+         offset
+     ]);
+     React.useEffect(()=>{
+-        if (toast.promise && toastType === 'loading' || toast.duration === Infinity || toast.type === 'loading') return;
+-        let timeoutId;
+-        // Pause the timer on each hover
+-        const pauseTimer = ()=>{
+-            if (lastCloseTimerStartTimeRef.current < closeTimerStartTimeRef.current) {
+-                // Get the elapsed time since the timer started
+-                const elapsedTime = new Date().getTime() - closeTimerStartTimeRef.current;
+-                remainingTime.current = remainingTime.current - elapsedTime;
+-            }
+-            lastCloseTimerStartTimeRef.current = new Date().getTime();
+-        };
+-        const startTimer = ()=>{
+-            // setTimeout(, Infinity) behaves as if the delay is 0.
+-            // As a result, the toast would be closed immediately, giving the appearance that it was never rendered.
+-            // See: https://github.com/denysdovhan/wtfjs?tab=readme-ov-file#an-infinite-timeout
+-            if (remainingTime.current === Infinity) return;
+-            closeTimerStartTimeRef.current = new Date().getTime();
+-            // Let the toast know it has started
+-            timeoutId = setTimeout(()=>{
+-                toast.onAutoClose == null ? void 0 : toast.onAutoClose.call(toast, toast);
+-                deleteToast();
+-            }, remainingTime.current);
++        // Removing a focused action during an update does not dispatch blur.
++        const activeElement = document.activeElement;
++        const reading = focusedElement && focusedElement === activeElement ||
++            props.listFocused && toastRef.current?.parentElement === activeElement;
++        if (removed || toast.delete || toastType === 'loading' || duration === Infinity ||
++            !isFront || expanded || interacting || isDocumentHidden || reading) return;
++        const started = performance.now();
++        const timeoutId = setTimeout(()=>{
++            toast.onAutoClose == null ? void 0 : toast.onAutoClose.call(toast, toast);
++            deleteToast();
++        }, remainingTime.current);
++        // Cleanups run before new effects, including the reset for a new result's budget.
++        return ()=>{
++            clearTimeout(timeoutId);
++            remainingTime.current = Math.max(0, remainingTime.current - (performance.now() - started));
+         };
+-        if (expanded || interacting || isDocumentHidden) {
+-            pauseTimer();
+-        } else {
+-            startTimer();
+-        }
+-        return ()=>clearTimeout(timeoutId);
+     }, [
++        duration,
++        removed,
++        isFront,
+         expanded,
+         interacting,
+         toast,
+         toastType,
+         isDocumentHidden,
++        focusedElement,
++        props.listFocused,
+         deleteToast
+     ]);
+     React.useEffect(()=>{
+@@ -625,6 +622,15 @@ const Toast = (props)=>{
+         deleteToast,
+         toast.delete
+     ]);
++    function resetSwipe(event) {
++        dragStartTime.current = null;
++        pointerStartRef.current = null;
++        setIsSwiped(false);
++        setSwiping(false);
++        setSwipeDirection(null);
++        event.currentTarget.style.setProperty('--swipe-amount-x', '0px');
++        event.currentTarget.style.setProperty('--swipe-amount-y', '0px');
++    }
+     function getLoadingIcon() {
+         var _toast_classNames;
+         if (icons == null ? void 0 : icons.loading) {
+@@ -644,6 +650,10 @@ const Toast = (props)=>{
+     return /*#__PURE__*/ React.createElement("li", {
+         tabIndex: 0,
+         ref: toastRef,
++        onFocus: (event)=>setFocusedElement(event.target),
++        onBlur: (event)=>{
++            if (!event.currentTarget.contains(event.relatedTarget)) setFocusedElement(null);
++        },
+         className: cn(className, toastClassname, classNames == null ? void 0 : classNames.toast, toast == null ? void 0 : (_toast_classNames = toast.classNames) == null ? void 0 : _toast_classNames.toast, classNames == null ? void 0 : classNames.default, classNames == null ? void 0 : classNames[toastType], toast == null ? void 0 : (_toast_classNames1 = toast.classNames) == null ? void 0 : _toast_classNames1[toastType]),
+         "data-sonner-toast": "",
+         "data-rich-colors": (_toast_richColors = toast.richColors) != null ? _toast_richColors : defaultRichColors,
+@@ -693,7 +703,9 @@ const Toast = (props)=>{
+                 y: event.clientY
+             };
+         },
+-        onPointerUp: ()=>{
++        // Native scrolling can cancel a gesture after it has already moved the toast.
++        onPointerCancel: resetSwipe,
++        onPointerUp: (event)=>{
+             var _toastRef_current, _toastRef_current1, _dragStartTime_current;
+             if (swipeOut || !dismissible) return;
+             pointerStartRef.current = null;
+@@ -713,14 +725,8 @@ const Toast = (props)=>{
+                 deleteToast();
+                 setSwipeOut(true);
+                 return;
+-            } else {
+-                var _toastRef_current2, _toastRef_current3;
+-                (_toastRef_current2 = toastRef.current) == null ? void 0 : _toastRef_current2.style.setProperty('--swipe-amount-x', `0px`);
+-                (_toastRef_current3 = toastRef.current) == null ? void 0 : _toastRef_current3.style.setProperty('--swipe-amount-y', `0px`);
+             }
+-            setIsSwiped(false);
+-            setSwiping(false);
+-            setSwipeDirection(null);
++            resetSwipe(event);
+         },
+         onPointerMove: (event)=>{
+             var _window_getSelection, // Apply transform using both x and y values
+@@ -929,9 +935,9 @@ const Toaster = /*#__PURE__*/ React.forwardRef(function Toaster(props, ref) {
+         id
+     ]);
+     const possiblePositions = React.useMemo(()=>{
+-        return Array.from(new Set([
+-            position
+-        ].concat(filteredToasts.filter((toast)=>toast.position).map((toast)=>toast.position))));
++        const positions = new Set(filteredToasts.map((toast)=>toast.position || position));
++        if (!positions.delete(position)) return Array.from(positions);
++        return [position, ...positions];
+     }, [
+         filteredToasts,
+         position
+@@ -939,6 +945,7 @@ const Toaster = /*#__PURE__*/ React.forwardRef(function Toaster(props, ref) {
+     const [heights, setHeights] = React.useState([]);
+     const [expanded, setExpanded] = React.useState(false);
+     const [interacting, setInteracting] = React.useState(false);
++    const [focusedList, setFocusedList] = React.useState(null);
+     const [actualTheme, setActualTheme] = React.useState(theme !== 'system' ? theme : typeof window !== 'undefined' ? window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light' : 'light');
+     const listRef = React.useRef(null);
+     const hotkeyLabel = hotkey.join('+').replace(/Key/g, '').replace(/Digit/g, '');
+@@ -1052,7 +1059,7 @@ const Toaster = /*#__PURE__*/ React.forwardRef(function Toaster(props, ref) {
+                 setExpanded(true);
+                 (_listRef_current1 = listRef.current) == null ? void 0 : _listRef_current1.focus();
+             }
+-            if (event.code === 'Escape' && (document.activeElement === listRef.current || ((_listRef_current = listRef.current) == null ? void 0 : _listRef_current.contains(document.activeElement)))) {
++            if (event.code === 'Escape' && (document.activeElement === listRef.current || ((_listRef_current = listRef.current) == null ? void 0 : _listRef_current.parentElement.contains(document.activeElement)))) {
+                 setExpanded(false);
+             }
+         };
+@@ -1074,7 +1081,7 @@ const Toaster = /*#__PURE__*/ React.forwardRef(function Toaster(props, ref) {
+             };
+         }
+     }, [
+-        listRef.current
++        filteredToasts.length > 0
+     ]);
+     return(// Remove item from normal navigation flow, only available via hotkey
+     /*#__PURE__*/ React.createElement("section", {
+@@ -1085,29 +1092,31 @@ const Toaster = /*#__PURE__*/ React.forwardRef(function Toaster(props, ref) {
+         "aria-relevant": "additions text",
+         "aria-atomic": "false",
+         suppressHydrationWarning: true
+-    }, possiblePositions.map((position, index)=>{
+-        var _heights_;
+-        const [y, x] = position.split('-');
+-        if (!filteredToasts.length) return null;
++    }, possiblePositions.map((stackPosition, index)=>{
++        const toastsAtPosition = filteredToasts.filter((toast)=>(toast.position || position) === stackPosition);
++        const heightsAtPosition = heights.filter((height)=>(height.position || position) === stackPosition);
++        const frontHeight = heightsAtPosition.find((height)=>height.toastId === toastsAtPosition[0]?.id);
++        const [y, x] = stackPosition.split('-');
+         return /*#__PURE__*/ React.createElement("ol", {
+-            key: position,
++            key: stackPosition,
+             dir: dir === 'auto' ? getDocumentDirection() : dir,
+             tabIndex: -1,
+-            ref: listRef,
++            ref: index === 0 ? listRef : undefined,
+             className: className,
+             "data-sonner-toaster": true,
+             "data-sonner-theme": actualTheme,
+             "data-y-position": y,
+             "data-x-position": x,
+             style: {
+-                '--front-toast-height': `${((_heights_ = heights[0]) == null ? void 0 : _heights_.height) || 0}px`,
++                '--front-toast-height': `${frontHeight?.height || 0}px`,
+                 '--width': `${TOAST_WIDTH}px`,
+                 '--gap': `${gap}px`,
+                 ...style,
+                 ...assignOffset(offset, mobileOffset)
+             },
+             onBlur: (event)=>{
+-                if (isFocusWithinRef.current && !event.currentTarget.contains(event.relatedTarget)) {
++                setFocusedList(null);
++                if (isFocusWithinRef.current && !event.currentTarget.parentElement.contains(event.relatedTarget)) {
+                     isFocusWithinRef.current = false;
+                     if (lastFocusedElementRef.current) {
+                         lastFocusedElementRef.current.focus({
+@@ -1118,6 +1127,7 @@ const Toaster = /*#__PURE__*/ React.forwardRef(function Toaster(props, ref) {
+                 }
+             },
+             onFocus: (event)=>{
++                setFocusedList(event.target === event.currentTarget ? stackPosition : null);
+                 const isNotDismissible = event.target instanceof HTMLElement && event.target.dataset.dismissible === 'false';
+                 if (isNotDismissible) return;
+                 if (!isFocusWithinRef.current) {
+@@ -1139,8 +1149,9 @@ const Toaster = /*#__PURE__*/ React.forwardRef(function Toaster(props, ref) {
                  if (isNotDismissible) return;
                  setInteracting(true);
              },
 -            onPointerUp: ()=>setInteracting(false)
+-        }, filteredToasts.filter((toast)=>!toast.position && index === 0 || toast.position === position).map((toast, index)=>{
 +            onPointerUp: ()=>setInteracting(false),
 +            onPointerCancel: ()=>setInteracting(false)
-         }, filteredToasts.filter((toast)=>!toast.position && index === 0 || toast.position === position).map((toast, index)=>{
++        }, toastsAtPosition.map((toast, index)=>{
              var _toastOptions_duration, _toastOptions_closeButton;
              return /*#__PURE__*/ React.createElement(Toast, {
+                 key: toast.id,
+@@ -1155,7 +1166,8 @@ const Toaster = /*#__PURE__*/ React.forwardRef(function Toaster(props, ref) {
+                 visibleToasts: visibleToasts,
+                 closeButton: (_toastOptions_closeButton = toastOptions == null ? void 0 : toastOptions.closeButton) != null ? _toastOptions_closeButton : closeButton,
+                 interacting: interacting,
+-                position: position,
++                listFocused: focusedList === stackPosition,
++                position: stackPosition,
+                 style: toastOptions == null ? void 0 : toastOptions.style,
+                 unstyled: toastOptions == null ? void 0 : toastOptions.unstyled,
+                 classNames: toastOptions == null ? void 0 : toastOptions.classNames,
+@@ -1163,8 +1175,8 @@ const Toaster = /*#__PURE__*/ React.forwardRef(function Toaster(props, ref) {
+                 actionButtonStyle: toastOptions == null ? void 0 : toastOptions.actionButtonStyle,
+                 closeButtonAriaLabel: toastOptions == null ? void 0 : toastOptions.closeButtonAriaLabel,
+                 removeToast: removeToast,
+-                toasts: filteredToasts.filter((t)=>t.position == toast.position),
+-                heights: heights.filter((h)=>h.position == toast.position),
++                toasts: toastsAtPosition,
++                heights: heightsAtPosition,
+                 setHeights: setHeights,
+                 expandByDefault: expand,
+                 gap: gap,

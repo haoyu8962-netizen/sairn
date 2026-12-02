@@ -327,7 +327,7 @@ msgstr "A market TP/SL may fill with large slippage because of this position's s
 msgid "A new delegation is locked to this validator for one day. Rewards are distributed daily and automatically redelegated."
 msgstr "A new delegation is locked to this validator for one day. Rewards are distributed daily and automatically redelegated."
 
-#: src/components/funds-action/funds-action-recovery-host.tsx
+#: src/components/funds-action/funds-recovery-history-match.tsx
 msgid "A new exact history event matches this request. Open the related page to verify fresh account state; the record remains locked until both checks pass."
 msgstr "A new exact history event matches this request. Open the related page to verify fresh account state; the record remains locked until both checks pass."
 

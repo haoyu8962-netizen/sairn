@@ -8,10 +8,11 @@ import {
 import { Button } from "@sairn/ui";
 import { useQueryClient } from "@tanstack/react-query";
 import { Suspense, useEffect, useLayoutEffect, useRef, useState } from "react";
-import { toast } from "sonner";
+import { toast as trackingToast } from "sonner";
 import { type Address, formatUnits, parseUnits, zeroAddress } from "viem";
 import { arbitrum, arbitrumSepolia } from "viem/chains";
 import { StatusGlyph } from "@/components/brand/status-glyph";
+import { accountOutcomeToast } from "@/components/funds-action/account-outcome-toast";
 import { PassiveDataPlaceholder } from "@/components/trade/positions/passive-data-placeholder";
 import { DEFAULT_QUOTE_TOKEN } from "@/config/app";
 import { isCctpExternalDepositEnabled, isCctpSponsoredDepositEnabled } from "@/config/cctp-deposit";
@@ -221,6 +222,7 @@ export function DepositModal({ onSurfaceChange }: Props) {
 	const observedWithdrawalRouteRef = useRef<WithdrawalRoute | null>(null);
 	const queryClient = useQueryClient();
 	const { clientKey, env, info, sessionMode } = useHyperliquid();
+	const toast = accountOutcomeToast({ env, owner: clientKey });
 	const isTestnet = useIsTestnet();
 	const depositAvailability = useDepositAvailability();
 	const depositTxChain = isTestnet ? arbitrumSepolia : arbitrum;
@@ -1454,7 +1456,8 @@ export function DepositModal({ onSurfaceChange }: Props) {
 							onDismiss: () => markCctpDepositNoticeHandoffDismissed(trackingNoticeKey, handoff.presentationId),
 						}
 					: {};
-			toast.warning(t`Deposit status unknown`, {
+			const notices = handoff ? trackingToast : toast;
+			notices.warning(t`Deposit status unknown`, {
 				...handoffLifecycle,
 				icon: <StatusGlyph glyph={STATUS_GLYPH_UNKNOWN} />,
 				description: (

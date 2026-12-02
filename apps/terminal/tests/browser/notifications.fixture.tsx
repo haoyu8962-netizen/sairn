@@ -1,8 +1,11 @@
 import { i18n } from "@lingui/core";
 import { I18nProvider } from "@lingui/react";
+import { AdaptiveModal } from "@sairn/ui";
 import { StrictMode, useState } from "react";
 import { createRoot } from "react-dom/client";
 import { toast } from "sonner";
+import { MobileHeaderView } from "@/components/trade/mobile/mobile-header-view";
+import { observeMobileHeader } from "@/components/trade/mobile/observe-mobile-header";
 import { OrderNotificationGate } from "@/components/trade/order-notification-gate";
 import { Toaster } from "@/components/ui/sonner";
 import { messages as englishMessages } from "@/locales/en/messages.po";
@@ -22,6 +25,7 @@ function Fixture() {
 	const theme = useTheme();
 	const setTheme = useSetTheme();
 	const { setNumberFormatLocale } = useGlobalSettingsActions();
+	const [sheetOpen, setSheetOpen] = useState(false);
 	const [owner, setOwner] = useState(OWNER_A);
 	const [route, setRoute] = useState("trade");
 	const orders = useOrderQueue();
@@ -62,6 +66,17 @@ function Fixture() {
 				orderIds: [101],
 				completeness: "full",
 			},
+		});
+	}
+	function marketClose() {
+		addOrderQueueItem({
+			owner,
+			env: "Mainnet",
+			operation: "market-close",
+			market: "HYPE",
+			status: "success",
+			outcome: "filled",
+			children: [{ assetId: 0, market: "HYPE", size: "8.75", filledSize: "8.75", status: "filled" }],
 		});
 	}
 	function rejection(batch = false, withChildren = false) {
@@ -120,6 +135,19 @@ function Fixture() {
 		<NotificationIdentity.Provider value={{ clientKey: owner, env: "Mainnet" }}>
 			<Toaster />
 			<OrderNotificationGate />
+			<div data-mobile-header-region="" className="sticky top-0 min-[1001px]:hidden">
+				<MobileHeaderView
+					ref={observeMobileHeader}
+					drawer={null}
+					logo="Fixture header"
+					account={null}
+					language={null}
+					settings={null}
+				/>
+			</div>
+			<AdaptiveModal open={sheetOpen} onOpenChange={setSheetOpen} presentation="drawer" closeLabel="Close sheet">
+				<div className="h-[85dvh] p-4">Synthetic sheet</div>
+			</AdaptiveModal>
 			<main className="p-6 text-fg space-y-4 bg-background min-h-dvh">
 				<h1>Notification fixture</h1>
 				<p>
@@ -148,6 +176,12 @@ function Fixture() {
 						}}
 					>
 						Switch theme
+					</button>
+					<button type="button" onClick={() => setSheetOpen(true)}>
+						Open sheet
+					</button>
+					<button type="button" onClick={marketClose}>
+						Close HYPE
 					</button>
 					<button type="button" onClick={pending}>
 						Start task

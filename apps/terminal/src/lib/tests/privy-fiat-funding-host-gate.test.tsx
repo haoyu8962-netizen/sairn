@@ -252,7 +252,7 @@ describe("card funding host loading", () => {
 		expect(toasts()).toHaveLength(0);
 	});
 
-	it("gives the failure notice its full time when it returns to the front while the stack is held open", async () => {
+	it("resumes the failure notice’s remaining reading time when it returns to the front while the stack is held open", async () => {
 		vi.doMock(HOST_MODULE, () => {
 			throw new Error(IMPORT_ERROR);
 		});
@@ -287,7 +287,7 @@ describe("card funding host loading", () => {
 		await act(async () => {
 			stack.dispatchEvent(new MouseEvent("mouseout", { bubbles: true }));
 		});
-		await clock.timers(9_800);
+		await clock.timers(8_800);
 		expect(cards()).toHaveLength(1);
 		await clock.timers(400);
 		await clock.settle();

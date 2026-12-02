@@ -3,9 +3,10 @@ import { XIcon } from "@phosphor-icons/react";
 import { Button } from "@sairn/ui";
 import { useEffect, useRef, useState } from "react";
 import { StatusGlyph } from "@/components/brand/status-glyph";
+import { useIsMobile } from "@/hooks/use-mobile";
 import { cn } from "@/lib/cn";
 import { useNumberFormat } from "@/lib/format";
-import { getOrderNotificationCopy } from "@/lib/trade/order-notification-copy";
+import { getCompactMarketCloseFilledSize, getOrderNotificationCopy } from "@/lib/trade/order-notification-copy";
 import { getOrderNotificationGlyph } from "@/lib/trade/order-notification-glyph";
 import { formatOrderChildError } from "@/lib/trade/order-status-reasons";
 import type { OrderQueueItem } from "@/stores/use-order-queue-store";
@@ -107,7 +108,9 @@ export function OrderToast({ order, onDismiss }: Props) {
 	const glyph = getOrderNotificationGlyph(order);
 	const successful = order.status === "success";
 	const failed = order.status === "failed";
-	const hasChildren = Boolean(order.children?.length);
+	const isMobile = useIsMobile();
+	const compactFilledSize = isMobile ? getCompactMarketCloseFilledSize(order) : undefined;
+	const hasChildren = !compactFilledSize && Boolean(order.children?.length);
 	const stackVisibility = useHiddenInCollapsedStack();
 	const bodyRegion = useScrollableRegion();
 	const childrenRegion = useScrollableRegion(hasChildren);
@@ -147,6 +150,12 @@ export function OrderToast({ order, onDismiss }: Props) {
 						<div role={failed ? "alert" : "status"} aria-atomic="true" className="space-y-1">
 							<p data-order-summary dir="auto" className="font-medium">
 								{copy.summary}
+								{compactFilledSize && (
+									<>
+										{" "}
+										<bdi>{numberFormat.formatDecimalString(compactFilledSize)}</bdi>
+									</>
+								)}
 							</p>
 							{copy.detail && (
 								<p data-order-detail dir="auto">

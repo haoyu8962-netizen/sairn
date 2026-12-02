@@ -283,7 +283,7 @@ msgstr "이 포지션의 수량이 커서 시장가 TP/SL은 큰 슬리피지로
 msgid "A new delegation is locked to this validator for one day. Rewards are distributed daily and automatically redelegated."
 msgstr "새 위임은 이 검증인에게 1일간 잠금 처리됩니다. 리워드는 매일 분배되며 자동으로 재위임됩니다."
 
-#: src/components/funds-action/funds-action-recovery-host.tsx
+#: src/components/funds-action/funds-recovery-history-match.tsx
 msgid "A new exact history event matches this request. Open the related page to verify fresh account state; the record remains locked until both checks pass."
 msgstr "이 요청과 정확히 일치하는 새 내역 이벤트가 있습니다. 관련 페이지를 열어 최신 계정 상태를 확인하세요. 두 가지 확인이 모두 통과할 때까지 기록은 잠금 상태로 유지됩니다."
 

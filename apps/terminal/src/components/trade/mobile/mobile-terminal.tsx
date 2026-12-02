@@ -33,11 +33,11 @@ export function MobileTerminal({ className, marketReady = true, orderEntryDraftR
 		<MobileTerminalFrameView
 			className={cn("overflow-hidden overscroll-none", className)}
 			header={
-				<>
+				<div data-mobile-header-region="" className="shrink-0">
 					<MobileHeader />
 					<GeoRestrictionBanner />
 					<OfflineBanner />
-				</>
+				</div>
 			}
 			content={
 				<Suspense

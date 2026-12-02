@@ -327,7 +327,7 @@ msgstr "Un TP/SL au marché peut être exécuté avec un glissement important en
 msgid "A new delegation is locked to this validator for one day. Rewards are distributed daily and automatically redelegated."
 msgstr "Une nouvelle délégation est verrouillée auprès de ce validateur pendant un jour. Les récompenses sont distribuées chaque jour et automatiquement redéléguées."
 
-#: src/components/funds-action/funds-action-recovery-host.tsx
+#: src/components/funds-action/funds-recovery-history-match.tsx
 msgid "A new exact history event matches this request. Open the related page to verify fresh account state; the record remains locked until both checks pass."
 msgstr "Un nouvel événement précis de l’historique correspond à cette demande. Ouvrez la page associée pour vérifier l’état actualisé du compte ; l’enregistrement reste verrouillé jusqu’à la réussite des deux vérifications."
 

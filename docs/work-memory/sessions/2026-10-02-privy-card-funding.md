@@ -38,7 +38,7 @@
     { "path": "apps/terminal/src/components/trade/tradebox/privy-fiat-funding-notice-toast.tsx" },
     { "path": "apps/terminal/src/lib/trade/privy-fiat-funding-feedback.ts" },
     { "path": "apps/terminal/src/hooks/trade/use-privy-fiat-funding-destination.ts" },
-    { "path": "apps/terminal/src/hooks/ui/use-is-front-toast.ts" }
+    { "url": "https://github.com/haoyu8962-netizen/sairn/blob/119d6d79241aa4ded568abdb67ceacf9b635aed9/apps/terminal/src/hooks/ui/use-is-front-toast.ts" }
   ],
   "supersedes": []
 }

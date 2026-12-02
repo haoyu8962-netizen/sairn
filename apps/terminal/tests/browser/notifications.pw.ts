@@ -92,7 +92,7 @@ test("updates one card in place across repeated lazy host mounts under StrictMod
 		const feedback = page.locator(feedbackSelector);
 		await waitForInitialFeedback(feedback);
 		await expect(feedback).toContainText("Submitting");
-		await expect(page.locator("[data-sonner-toaster]")).toHaveCount(1);
+		await expect(page.locator("[data-sonner-toaster]:has(> [data-sonner-toast])")).toHaveCount(1);
 		const original = await feedback.elementHandle();
 		expect(original).not.toBeNull();
 		await page.getByRole("button", { name: "Fill synthetic order" }).click();
@@ -141,20 +141,36 @@ test("hides the initiating account's card and restores its current result", asyn
 });
 
 for (const viewport of viewports) {
-	test(`shares the Sonner stack within the ${viewport.width}px viewport in both themes`, async ({ page }, testInfo) => {
+	test(`positions ordinary notices and orders within the ${viewport.width}px viewport in both themes`, async ({ page }, testInfo) => {
 		await page.setViewportSize(viewport);
 		await page.getByRole("button", { name: "Start task", exact: true }).click();
 		const feedback = page.locator(feedbackSelector);
 		await waitForInitialFeedback(feedback);
 		await expect(feedback).toContainText("Close All Positions");
-		await page.getByRole("button", { name: "Ordinary notice", exact: true }).click();
-		await expect(page.locator("[data-sonner-toaster]")).toHaveCount(1);
+		await page.getByRole("button", { name: "Ordinary notice", exact: true }).press("Enter");
+		await expect(page.locator("[data-sonner-toaster]:has(> [data-sonner-toast])")).toHaveCount(
+			viewport.width <= 1000 ? 2 : 1,
+		);
 		await expect(page.locator("[data-sonner-toast]")).toHaveCount(2);
-		await expect(page.getByText("Ordinary notification", { exact: true })).toBeVisible();
+		const ordinary = page.getByText("Ordinary notification", { exact: true });
+		await expect(ordinary).toBeVisible();
 		for (let theme = 0; theme < 2; theme += 1) {
-			await page.getByRole("button", { name: "Switch theme" }).click();
-			await page.getByText("Ordinary notification", { exact: true }).hover();
-			await expect(page.locator('[data-sonner-toast][data-expanded="true"]')).toHaveCount(2);
+			await page.getByRole("button", { name: "Switch theme" }).press("Enter");
+			await ordinary.hover();
+			if (viewport.width > 1000) {
+				await expect(page.locator('[data-sonner-toast][data-expanded="true"]')).toHaveCount(2);
+			} else {
+				const header = page.locator("header");
+				await expect(async () => {
+					const order = await feedback.boundingBox();
+					const other = await ordinary.boundingBox();
+					const bar = await header.boundingBox();
+					if (!order || !other || !bar) throw new Error("Expected both notices and the mobile header");
+					expect(order.y).toBeGreaterThanOrEqual(bar.y + bar.height + 11);
+					expect(order.y + order.height).toBeLessThan(other.y);
+					expect(Math.abs(order.x + order.width / 2 - viewport.width / 2)).toBeLessThan(2);
+				}).toPass();
+			}
 			const notices = page.locator("[data-sonner-toast]");
 			await expect(async () => {
 				for (const notice of await notices.all()) {
@@ -171,7 +187,7 @@ for (const viewport of viewports) {
 				animations: "disabled",
 			});
 		}
-		await page.getByRole("button", { name: "Switch route" }).click();
+		await page.getByRole("button", { name: "Switch route" }).press("Enter");
 		await expect(feedback).toHaveCount(1);
 	});
 
@@ -185,9 +201,9 @@ for (const viewport of viewports) {
 		const original = await feedback.elementHandle();
 		const taskId = await feedback.getAttribute("data-order-feedback");
 		for (let theme = 0; theme < 2; theme += 1) {
-			await page.getByRole("button", { name: "Switch theme" }).click();
+			await page.getByRole("button", { name: "Switch theme" }).press("Enter");
 			for (const locale of ["English", "Chinese"]) {
-				await page.getByRole("button", { name: locale, exact: true }).click();
+				await page.getByRole("button", { name: locale, exact: true }).press("Enter");
 				await feedback.hover();
 				await expectReadableCopy(
 					feedback.locator("[data-order-summary]"),
@@ -201,7 +217,7 @@ for (const viewport of viewports) {
 				await expect(feedback).not.toContainText("Size:");
 				await expect(feedback).toHaveAttribute("data-order-feedback", taskId ?? "");
 				expect(await feedback.evaluate((element, initial) => element === initial, original)).toBe(true);
-				await expect(page.locator("[data-sonner-toaster]")).toHaveCount(1);
+				await expect(page.locator("[data-sonner-toaster]:has(> [data-sonner-toast])")).toHaveCount(1);
 				await expect(feedback.locator("[data-order-scroll]")).not.toHaveAttribute("tabindex");
 				await page.locator("[data-sonner-toast]").focus();
 				await page.keyboard.press("Tab");
@@ -232,7 +248,7 @@ for (const viewport of viewports) {
 	}, testInfo) => {
 		await page.setViewportSize(viewport);
 		for (let theme = 0; theme < 2; theme += 1) {
-			await page.getByRole("button", { name: "Switch theme" }).click();
+			await page.getByRole("button", { name: "Switch theme" }).press("Enter");
 			for (const scenario of ["Long market fill", "Long rejection", "Twenty rejections"]) {
 				await page.getByRole("button", { name: scenario, exact: true }).click();
 				const feedback = page.locator(feedbackSelector);
@@ -373,6 +389,15 @@ test.describe("touch scrolling", () => {
 			await page.waitForTimeout(20);
 		}
 		await cdp.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+		const toast = page.locator("[data-sonner-toast]");
+		await expect(toast).toHaveAttribute("data-swiping", "false");
+		for (const axis of ["x", "y"]) {
+			const offset = await toast.evaluate(
+				(element, name) => getComputedStyle(element).getPropertyValue(name).trim(),
+				`--swipe-amount-${axis}`,
+			);
+			expect(offset === "" || Number.parseFloat(offset) === 0).toBe(true);
+		}
 		await expect.poll(() => body.evaluate((element) => element.scrollTop)).toBeGreaterThan(0);
 		await expect(feedback).toHaveCount(1);
 		await expect(page.getByRole("status", { name: "Queued tasks" })).toHaveText("1");
@@ -382,4 +407,64 @@ test.describe("touch scrolling", () => {
 		await expect(feedback).toHaveCount(0);
 		await expect(page.getByRole("status", { name: "Queued tasks" })).toHaveText("0");
 	});
+});
+
+test("keeps both stacks and the sheet close control reachable when a phone rotates", async ({ page }) => {
+	await page.setViewportSize({ width: 320, height: 568 });
+	await page.getByRole("button", { name: "Start task", exact: true }).click();
+	const feedback = page.locator(feedbackSelector);
+	await waitForInitialFeedback(feedback);
+	const initial = await feedback.elementHandle();
+	await page.getByRole("button", { name: "Ordinary notice", exact: true }).press("Enter");
+	const top = page.locator('.toaster[data-y-position="top"]');
+	const bottom = page.locator('.toaster[data-y-position="bottom"]');
+	for (const size of [{ width: 320, height: 568 }, { width: 568, height: 320 }, { width: 844, height: 390 }]) {
+		await page.setViewportSize(size);
+		await expect(async () => {
+			const upper = await top.boundingBox();
+			const lower = await bottom.boundingBox();
+			if (!upper || !lower) throw new Error("Both notification stacks are required");
+			expect(upper.y + upper.height).toBeLessThan(lower.y);
+		}).toPass();
+		await page.getByRole("button", { name: "Open sheet" }).press("Enter");
+		const close = page.getByRole("button", { name: "Close sheet" });
+		await close.click({ timeout: 3000 });
+		await expect(close).toHaveCount(0);
+		expect(await feedback.evaluate((element, original) => element === original, initial)).toBe(true);
+	}
+	// Reach the close buttons using the keyboard with both regions mounted.
+	await page.keyboard.press("Alt+KeyT");
+	await expect(bottom).toBeFocused();
+	await page.keyboard.press("Tab");
+	await expect(bottom.locator("[data-sonner-toast]")).toBeFocused();
+	await page.keyboard.press("Tab");
+	await expect(bottom.getByRole("button")).toBeFocused();
+	await page.keyboard.press("Tab");
+	await expect(top.locator("[data-sonner-toast]")).toBeFocused();
+	await page.keyboard.press("Tab");
+	await expect(feedback.getByRole("button")).toBeFocused();
+	await page.keyboard.press("Enter");
+	await expect(feedback).toHaveCount(0);
+});
+
+test("keeps a single market-close fill below the live header and clear of its position details", async ({ page }) => {
+	await page.setViewportSize({ width: 390, height: 844 });
+	await page.getByRole("button", { name: "Close HYPE" }).click();
+	const feedback = page.locator(feedbackSelector);
+	await waitForInitialFeedback(feedback);
+	await feedback.hover();
+	await expect(feedback.locator("[data-order-summary]")).toContainText("8.75");
+	await expect(feedback.getByRole("list")).toHaveCount(0);
+	const region = page.locator("[data-mobile-header-region]");
+	for (const additionalHeight of [0, 64, 0]) {
+		await region.evaluate((element, height) => {
+			element.style.paddingBottom = `${height}px`;
+		}, additionalHeight);
+		await expect(async () => {
+			const header = await region.boundingBox();
+			const card = await feedback.boundingBox();
+			if (!header || !card) throw new Error("Expected the mobile header and the receipt");
+			expect(Math.abs(card.y - (header.y + header.height + 12))).toBeLessThan(2);
+		}).toPass();
+	}
 });

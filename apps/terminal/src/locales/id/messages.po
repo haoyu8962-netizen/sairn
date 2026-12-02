@@ -283,7 +283,7 @@ msgstr "TP/SL market dapat terisi dengan slippage besar karena ukuran posisi ini
 msgid "A new delegation is locked to this validator for one day. Rewards are distributed daily and automatically redelegated."
 msgstr "Delegasi baru dikunci pada validator ini selama satu hari. Imbalan didistribusikan setiap hari dan didelegasikan ulang secara otomatis."
 
-#: src/components/funds-action/funds-action-recovery-host.tsx
+#: src/components/funds-action/funds-recovery-history-match.tsx
 msgid "A new exact history event matches this request. Open the related page to verify fresh account state; the record remains locked until both checks pass."
 msgstr "Peristiwa riwayat baru yang cocok persis ditemukan untuk permintaan ini. Buka halaman terkait untuk memverifikasi status akun terbaru; catatan tetap terkunci hingga kedua pemeriksaan lulus."
 

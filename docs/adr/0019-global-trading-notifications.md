@@ -65,3 +65,9 @@
 - 代码证据：`components/app-toaster.tsx`、`components/trade/order-notification-host.tsx`、`tradebox/order-toast.tsx`、`stores/use-order-queue-store.ts`、pending order/TWAP store、两个 reconciliation 与各提交入口。完整入口矩阵与时长例外由 Reference 单独维护。
 - 回归要求：迟到结果与身份切换、状态转换清错、成功实际到前台才过期、dismiss 不解锁、刷新兼容旧/损坏 metadata、部分成交和未知数量、资金恢复同栈、语言切换，以及 600/601/1000/1001px 断点。
 - 实际执行的命令、失败修正、最终版本和浏览器观察由[本次交付任务记录](../work-memory/sessions/2026-09-21-global-sonner-notifications.md)保存，本文列出的要求不冒充已执行结果。mock / 隔离浏览器验证不能证明主网资金、外部钱包和真实触屏行为；未在本次迁移中执行新的真实交易或发布。
+
+## 2026-12-03 手机成交回执与可读时间
+
+截图中的市价平仓回执盖住了刚更新的持仓。手机新建的订单回执放在页头下方，普通操作和资金提示仍在底部。一个 Sonner 宿主管理两个位置，展示实例创建时选定位置，跨断点时仍可以读完同一条。桌面新建的通知在右下角。单仓完整成交量有证据时合并重复的市场与数量行。
+
+按位置累计前排可读时间，保留既有的 3 秒、5 秒、专用资金时长与常驻规则。后排短提示可以在前排常驻通知关闭后继续显示。这个取舍可能延后较早的提示，也使用户有机会读到被盖住的资金结果。键盘阅读暂停，鼠标或触摸按住时两个位置可同时暂停。单纯延长超时无法解决后排不可见的问题。实现与实际验证范围见[手机通知任务记录](../work-memory/sessions/2026-12-03-mobile-notification-read-time.md)。

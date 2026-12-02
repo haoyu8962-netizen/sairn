@@ -283,7 +283,7 @@ msgstr "Bu pozisyonun miktarı nedeniyle piyasa TP/SL emri yüksek kaymayla ger�
 msgid "A new delegation is locked to this validator for one day. Rewards are distributed daily and automatically redelegated."
 msgstr "Yeni bir delegasyon bu doğrulayıcıda bir gün boyunca kilitli kalır. Ödüller günlük olarak dağıtılır ve otomatik olarak yeniden delege edilir."
 
-#: src/components/funds-action/funds-action-recovery-host.tsx
+#: src/components/funds-action/funds-recovery-history-match.tsx
 msgid "A new exact history event matches this request. Open the related page to verify fresh account state; the record remains locked until both checks pass."
 msgstr "Yeni ve tam eşleşen bir geçmiş olayı bu istekle örtüşüyor. Güncel hesap durumunu doğrulamak için ilgili sayfayı açın; her iki kontrol de geçilene kadar kayıt kilitli kalır."
 

@@ -24,6 +24,8 @@ import { createI18nRoot } from "./harness/react";
 const identity = vi.hoisted(() => ({ clientKey: "0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", env: "Mainnet" }));
 const IdentityContext = createContext(identity);
 vi.mock("@/lib/hyperliquid", () => ({ useHyperliquid: () => useContext(IdentityContext) }));
+const viewport = vi.hoisted(() => ({ mobile: false }));
+vi.mock("@/hooks/use-mobile", () => ({ useIsMobile: () => viewport.mobile }));
 const ids: string[] = [];
 
 function add(status: OrderQueueItem["status"] = "pending") {
@@ -61,6 +63,7 @@ describe("global order notifications", () => {
 	let root: Root;
 	beforeEach(() => {
 		vi.useFakeTimers();
+		viewport.mobile = false;
 		identity.clientKey = "0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa";
 		identity.env = "Mainnet";
 		i18n.loadAndActivate({ locale: "en", messages: {} });
@@ -85,6 +88,60 @@ describe("global order notifications", () => {
 	async function flush() {
 		await act(() => vi.advanceTimersByTimeAsync(0));
 	}
+	async function waitForFrontOrder(id: string) {
+		const frontOrder = () =>
+			container.querySelector('[data-front="true"] [data-order-feedback]')?.getAttribute("data-order-feedback");
+		for (let frame = 0; frame < 60 && frontOrder() !== id; frame++) {
+			await act(() => vi.advanceTimersByTimeAsync(16));
+		}
+		expect(frontOrder()).toBe(id);
+	}
+
+	it("pins an order to its initial stack while account operations use the default position", async () => {
+		viewport.mobile = true;
+		let mobileOrder = "";
+		let accountAction = "";
+		act(() => {
+			mobileOrder = add();
+			accountAction = addOrderQueueItem({
+				owner: identity.clientKey,
+				env: "Mainnet",
+				status: "pending",
+				title: { id: "account-settings" },
+			});
+			ids.push(accountAction);
+		});
+		await flush();
+		const stack = (id: string) =>
+			container.querySelector(`[data-order-feedback="${id}"]`)?.closest("[data-sonner-toaster]");
+		expect(stack(mobileOrder)?.getAttribute("data-y-position")).toBe("top");
+		expect(stack(accountAction)?.getAttribute("data-y-position")).toBe("bottom");
+		const originalCard = stack(mobileOrder);
+		viewport.mobile = false;
+		let desktopOrder = "";
+		act(() => {
+			updateOrderQueueItem(mobileOrder, { status: "success", outcome: "filled" });
+			desktopOrder = add();
+		});
+		await flush();
+		expect(stack(mobileOrder)).toBe(originalCard);
+		expect(stack(desktopOrder)).toBe(stack(accountAction));
+	});
+	it("gives a different result its full reading time even if both are successes", async () => {
+		let id = "";
+		act(() => {
+			id = add("success");
+			updateOrderQueueItem(id, { status: "success", outcome: "resting" });
+		});
+		await flush();
+		await act(() => vi.advanceTimersByTimeAsync(4000));
+		act(() => updateOrderQueueItem(id, { status: "success", outcome: "filled" }));
+		await flush();
+		await act(() => vi.advanceTimersByTimeAsync(4999));
+		expect(getOrderQueueItem(id)?.outcome).toBe("filled");
+		await act(() => vi.advanceTimersByTimeAsync(1));
+		expect(getOrderQueueItem(id)).toBeUndefined();
+	});
 	it("shows the status glyph of each order state and never an error glyph for an unknown result", async () => {
 		const expected: [OrderQueueItem["status"], string, boolean][] = [
 			["pending", "submitting", true],
@@ -327,8 +384,6 @@ describe("global order notifications", () => {
 				id = add(status);
 			});
 			await flush();
-			// Sonner publishes the initial toast and its front-of-stack duration on separate timer turns.
-			await act(() => vi.advanceTimersByTimeAsync(1));
 			await act(() => vi.advanceTimersByTimeAsync(2999));
 			expect(container.querySelector(`[data-order-feedback="${id}"]`)).not.toBeNull();
 			expect(getOrderQueueItem(id)).toMatchObject({ status });
@@ -531,7 +586,7 @@ describe("global order notifications", () => {
 		await act(() => vi.advanceTimersByTimeAsync(10_000));
 		expect(getOrderQueueItem(older)).toBeDefined();
 		act(() => removeOrderQueueItem(newer));
-		await act(() => vi.advanceTimersByTimeAsync(500));
+		await waitForFrontOrder(older);
 		expect(container.textContent).toContain("order filled");
 		await act(() => vi.advanceTimersByTimeAsync(5300));
 		expect(getOrderQueueItem(older)).toBeUndefined();
@@ -550,7 +605,7 @@ describe("global order notifications", () => {
 		await act(() => vi.advanceTimersByTimeAsync(10_000));
 		expect(getOrderQueueItem(older)?.dismissed).not.toBe(true);
 		act(() => removeOrderQueueItem(newer));
-		await act(() => vi.advanceTimersByTimeAsync(500));
+		await waitForFrontOrder(older);
 		expect(getOrderQueueItem(older)?.dismissed).not.toBe(true);
 		await act(() => vi.advanceTimersByTimeAsync(2000));
 		expect(getOrderQueueItem(older)?.dismissed).not.toBe(true);

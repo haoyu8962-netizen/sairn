@@ -283,7 +283,7 @@ msgstr "Um TP/SL a mercado pode ser executado com slippage elevado devido ao tam
 msgid "A new delegation is locked to this validator for one day. Rewards are distributed daily and automatically redelegated."
 msgstr "Uma nova delegação fica bloqueada neste validador por um dia. As recompensas são distribuídas diariamente e redelegadas automaticamente."
 
-#: src/components/funds-action/funds-action-recovery-host.tsx
+#: src/components/funds-action/funds-recovery-history-match.tsx
 msgid "A new exact history event matches this request. Open the related page to verify fresh account state; the record remains locked until both checks pass."
 msgstr "Um novo evento exato no histórico corresponde a esta solicitação. Abra a página relacionada para verificar o estado atualizado da conta; o registro permanece bloqueado até que ambas as verificações sejam concluídas."
 

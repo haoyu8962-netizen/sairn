@@ -283,7 +283,7 @@ msgstr "受此部位數量影響，市價停利/停損可能以較大滑價成�
 msgid "A new delegation is locked to this validator for one day. Rewards are distributed daily and automatically redelegated."
 msgstr "新的委任將鎖定於此驗證者 1 天。獎勵每日發放並自動重新委任。"
 
-#: src/components/funds-action/funds-action-recovery-host.tsx
+#: src/components/funds-action/funds-recovery-history-match.tsx
 msgid "A new exact history event matches this request. Open the related page to verify fresh account state; the record remains locked until both checks pass."
 msgstr "有新的相符歷史事件符合此請求。請開啟相關頁面以驗證最新帳戶狀態；在兩項檢查皆通過前，該紀錄將保持鎖定。"
 

@@ -283,7 +283,7 @@ msgstr "このポジションの数量が大きいため、成行 TP/SL は大�
 msgid "A new delegation is locked to this validator for one day. Rewards are distributed daily and automatically redelegated."
 msgstr "新規の委任は1日間このバリデーターにロックされます。報酬は毎日分配され、自動的に再委任されます。"
 
-#: src/components/funds-action/funds-action-recovery-host.tsx
+#: src/components/funds-action/funds-recovery-history-match.tsx
 msgid "A new exact history event matches this request. Open the related page to verify fresh account state; the record remains locked until both checks pass."
 msgstr "このリクエストに完全一致する新しい履歴イベントがあります。関連ページを開き、最新のアカウント状態を確認してください。両方の確認が完了するまで記録はロックされます。"
 

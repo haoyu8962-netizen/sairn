@@ -327,7 +327,7 @@ msgstr "इस पोज़िशन के आकार के कारण म
 msgid "A new delegation is locked to this validator for one day. Rewards are distributed daily and automatically redelegated."
 msgstr "नया डेलीगेशन इस वैलिडेटर के साथ एक दिन के लिए लॉक रहता है। पुरस्कार प्रतिदिन वितरित होते हैं और अपने-आप फिर से डेलीगेट हो जाते हैं।"
 
-#: src/components/funds-action/funds-action-recovery-host.tsx
+#: src/components/funds-action/funds-recovery-history-match.tsx
 msgid "A new exact history event matches this request. Open the related page to verify fresh account state; the record remains locked until both checks pass."
 msgstr "इतिहास की एक नई सटीक घटना इस अनुरोध से मेल खाती है। खाते की नवीनतम स्थिति सत्यापित करने के लिए संबंधित पेज खोलें; दोनों जाँच पूरी होने तक रिकॉर्ड लॉक रहेगा।"
 
