@@ -199,6 +199,40 @@ describe("public Hyperliquid stats data", () => {
 		await expect(fetchPublicLeaderboard("Mainnet", controller.signal)).rejects.toBe(abortError);
 	});
 
+	it.each(["timeout", "caller"] as const)(
+		"cancels an unfinished Vault response body on %s and clears its timer",
+		async (cause) => {
+			vi.useFakeTimers();
+			const caller = new AbortController();
+			const callerReason = new DOMException("Query cancelled", "AbortError");
+			const fetchMock = vi.fn(
+				async (_url: string, { signal }: RequestInit) =>
+					new Response(
+						new ReadableStream({
+							start(controller) {
+								signal?.addEventListener("abort", () => controller.error(signal.reason), { once: true });
+							},
+						}),
+					),
+			);
+			vi.stubGlobal("fetch", fetchMock);
+			try {
+				const outcome = fetchPublicVaults("Testnet", caller.signal).catch((error: unknown) => error);
+				await vi.advanceTimersByTimeAsync(19_999);
+				const signal = fetchMock.mock.calls[0][1].signal;
+				expect(signal?.aborted).toBe(false);
+				if (cause === "caller") caller.abort(callerReason);
+				else await vi.advanceTimersByTimeAsync(1);
+				expect(signal?.aborted).toBe(true);
+				if (cause === "caller") expect(await outcome).toBe(callerReason);
+				else expect(await outcome).toMatchObject({ name: "TimeoutError" });
+				expect(vi.getTimerCount()).toBe(0);
+			} finally {
+				vi.useRealTimers();
+			}
+		},
+	);
+
 	it("accepts a streamed JSON body exactly at the byte limit", async () => {
 		const limit = PUBLIC_STATS_DATA_LIMITS.vaults.maximumContentLength;
 		vi.stubGlobal(

@@ -29,6 +29,7 @@ vi.mock("@sairn/hl-react", () => ({
 }));
 
 vi.mock("@/lib/hyperliquid", () => ({
+	useMarkets: () => ({ all: testState.markets }),
 	useMarketsInfo: () => ({
 		markets: testState.markets,
 		perpMarkets: testState.markets.filter((market) => market.kind === "perp"),
@@ -143,41 +144,39 @@ function SelectorWithRealMarketStore() {
 	});
 
 	return (
-		<I18nProvider i18n={i18n}>
-			<TokenSelectorContent
-				selectedMarket={undefined}
-				scope={selector.scope}
-				subcategory={selector.subcategory}
-				subcategories={selector.subcategories}
-				search={selector.search}
-				setSearch={selector.setSearch}
-				isLoading={selector.isLoading}
-				hasCatalogError={selector.hasCatalogError}
-				onRetryCatalog={selector.retryCatalog}
-				hasClassificationError={selector.hasClassificationError}
-				onRetryClassifications={selector.retryClassifications}
-				isFavorite={selector.isFavorite}
-				sorting={selector.sorting}
-				handleSort={selector.handleSort}
-				handleSelect={selector.handleSelect}
-				handleSubcategorySelect={selector.handleSubcategorySelect}
-				handleScopeSelect={selector.handleScopeSelect}
-				toggleFavorite={selector.toggleFavorite}
-				table={selector.table}
-				rows={selector.rows}
-				virtualItems={selector.virtualItems}
-				virtualTotalSize={selector.virtualTotalSize}
-				containerRef={selector.containerRef}
-				searchInputRef={selector.searchInputRef}
-				filteredMarkets={selector.filteredMarkets}
-				highlightedIndex={selector.highlightedIndex}
-				handleListKeyDown={selector.handleKeyDown}
-				onFavoriteFocus={selector.handleFavoriteFocus}
-				onFavoriteBlur={selector.handleFavoriteBlur}
-				onFavoriteButtonRef={selector.setFavoriteButtonRef}
-				headingId="real-store-selector-heading"
-			/>
-		</I18nProvider>
+		<TokenSelectorContent
+			selectedMarket={undefined}
+			scope={selector.scope}
+			subcategory={selector.subcategory}
+			subcategories={selector.subcategories}
+			search={selector.search}
+			setSearch={selector.setSearch}
+			isLoading={selector.isLoading}
+			hasCatalogError={selector.hasCatalogError}
+			onRetryCatalog={selector.retryCatalog}
+			hasClassificationError={selector.hasClassificationError}
+			onRetryClassifications={selector.retryClassifications}
+			isFavorite={selector.isFavorite}
+			sorting={selector.sorting}
+			handleSort={selector.handleSort}
+			handleSelect={selector.handleSelect}
+			handleSubcategorySelect={selector.handleSubcategorySelect}
+			handleScopeSelect={selector.handleScopeSelect}
+			toggleFavorite={selector.toggleFavorite}
+			table={selector.table}
+			rows={selector.rows}
+			virtualItems={selector.virtualItems}
+			virtualTotalSize={selector.virtualTotalSize}
+			containerRef={selector.containerRef}
+			searchInputRef={selector.searchInputRef}
+			filteredMarkets={selector.filteredMarkets}
+			highlightedIndex={selector.highlightedIndex}
+			handleListKeyDown={selector.handleKeyDown}
+			onFavoriteFocus={selector.handleFavoriteFocus}
+			onFavoriteBlur={selector.handleFavoriteBlur}
+			onFavoriteButtonRef={selector.setFavoriteButtonRef}
+			headingId="real-store-selector-heading"
+		/>
 	);
 }
 
@@ -243,7 +242,11 @@ describe("token selector cross-tab favorites sync with real market store", () =>
 		syncFavoritesFromOtherTab(["ETH"]);
 
 		act(() => {
-			root.render(<SelectorWithRealMarketStore />);
+			root.render(
+				<I18nProvider i18n={i18n}>
+					<SelectorWithRealMarketStore />
+				</I18nProvider>,
+			);
 		});
 
 		const favScopeBtn = [...container.querySelectorAll<HTMLButtonElement>("button")].find(

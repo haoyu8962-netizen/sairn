@@ -66,6 +66,20 @@ export async function runWithFundsActionLock<T>(
 	action: () => Promise<T>,
 	waitTimeoutMs = FUNDS_ACTION_LOCK_WAIT_TIMEOUT_MS,
 ): Promise<T> {
+	return runWithExclusiveActionLock(
+		getFundsActionLockName(env, owner),
+		action,
+		waitTimeoutMs,
+		new FundsActionLockTimeoutError(),
+	);
+}
+
+export async function runWithExclusiveActionLock<T>(
+	lockName: string,
+	action: () => Promise<T>,
+	waitTimeoutMs: number,
+	timeoutError: Error,
+): Promise<T> {
 	if (typeof navigator === "undefined" || !navigator.locks || typeof navigator.locks.request !== "function") {
 		throw new FundsActionLockUnavailableError();
 	}
@@ -73,9 +87,7 @@ export async function runWithFundsActionLock<T>(
 		throw new FundsActionLockUnavailableError();
 	}
 
-	const lockName = getFundsActionLockName(env, owner);
 	const controller = new AbortController();
-	const timeoutError = new FundsActionLockTimeoutError();
 	let acquired = false;
 	let timeout: ReturnType<typeof setTimeout> | undefined = setTimeout(() => {
 		if (!acquired) controller.abort(timeoutError);
