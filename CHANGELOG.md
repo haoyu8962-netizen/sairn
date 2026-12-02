@@ -299,8 +299,8 @@ changes, not evidence that a build has been deployed or accepted on real devices
   whose exchange ID was saved; without that ID the notification becomes unconfirmed at the deadline.
 - TWAP: a later TWAP with the same market, side, size and duration no longer marks an earlier TWAP whose
   result was unknown as created. When the exchange returns the TWAP's ID it is kept and used to confirm
-  that exact TWAP, also after a reload. Without an ID the TWAP is not matched by its parameters, not even
-  on the page that submitted it, and stays unconfirmed.
+  that exact TWAP, also after a reload once the ID was saved before the page closed. Without an ID the
+  TWAP is not matched by its parameters, not even on the page that submitted it, and stays unconfirmed.
 - Open Orders on desktop and phones: while the market catalog is loading, unavailable, paused or not yet
   able to say that the order's market is missing, the edit buttons are disabled instead of answering
   "Market metadata changed". That message now appears only when the catalog can confirm that the

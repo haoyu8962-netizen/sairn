@@ -209,14 +209,13 @@ export function TwapReconciliation() {
 		!activeTwapsStale
 			? activeTwaps.states.map(([twapId, state]) => ({ twapId, state, status: "activated" }))
 			: [];
+	const ownedHistory =
+		submissions.length > 0 && owner && twapHistory?.user?.toLowerCase() === owner ? twapHistory : undefined;
+	const historyFresh = historyStatus === "active" && !historyStale;
 	const historyCandidates: TwapCandidate[] =
-		submissions.length > 0 &&
-		owner &&
-		twapHistory?.user?.toLowerCase() === owner &&
-		historyStatus === "active" &&
-		!historyStale
-			? getLatestTwapHistoryCandidates(twapHistory.history)
-			: [];
+		ownedHistory && historyFresh ? getLatestTwapHistoryCandidates(ownedHistory.history) : [];
+	const endedInUnavailableHistory: ReadonlySet<number> =
+		ownedHistory && !historyFresh ? getEndedTwapIds(ownedHistory.history) : NO_TWAP_IDS;
 
 	const readMatch = useEffectEvent((id: string): CreationRead => {
 		const actions = getPendingTwapActions();
@@ -228,6 +227,7 @@ export function TwapReconciliation() {
 			submission,
 			activeCandidates,
 			historyCandidates,
+			endedInUnavailableHistory,
 			creationTasks.current.get(id)?.idsSeenWhileUnreadable,
 		);
 		if (candidate === "ambiguous") {
@@ -492,7 +492,9 @@ function getLatestTwapHistoryCandidates(history: readonly TwapHistoryEntry[]): T
 	}
 	return Array.from(eventsById, ([twapId, events]) => {
 		const latest = selectTwapLifecycle(events);
-		const { entry } = latest ?? events.reduce((newest, event) => (event.time > newest.time ? event : newest));
+		const newestTime = Math.max(...events.map((event) => event.time));
+		const { entry } =
+			latest ?? events.find((event) => event.time === newestTime && isTerminalTwapStatus(event.status)) ?? events[0];
 		return {
 			twapId,
 			state: entry.state,
@@ -501,6 +503,16 @@ function getLatestTwapHistoryCandidates(history: readonly TwapHistoryEntry[]): T
 			conflictingStatus: latest === null,
 		};
 	});
+}
+
+const NO_TWAP_IDS: ReadonlySet<number> = new Set();
+
+function getEndedTwapIds(history: readonly TwapHistoryEntry[]): ReadonlySet<number> {
+	return new Set(
+		getLatestTwapHistoryCandidates(history)
+			.filter((candidate) => candidate.conflictingStatus || isTerminalTwapStatus(candidate.status))
+			.map((candidate) => candidate.twapId),
+	);
 }
 
 interface ObservedTwapIds {
@@ -523,28 +535,40 @@ function observeTwapCandidates(
 	return found;
 }
 
+/**
+ * A bound submission takes the evidence of its exact id, its fresh history before the active list, and
+ * settles nothing when that evidence disagrees with the order, contradicts itself, or is only an active
+ * row while history that is no longer fresh already shows the id ended. An unbound submission is never
+ * matched; its candidates are counted only to detect ambiguity.
+ */
 function findMatchingCandidate(
 	submission: PendingTwapSubmission,
 	activeCandidates: TwapCandidate[],
 	historyCandidates: TwapCandidate[],
+	endedInUnavailableHistory: ReadonlySet<number>,
 	idsSeenWhileUnreadable?: ObservedTwapIds,
 ): TwapCandidate | "ambiguous" | undefined {
-	const knownIds = new Set([...submission.activeBaseline.knownIds, ...submission.historyBaseline.knownIds]);
-	const eligible = new Map<number, TwapCandidate | undefined>();
-	function consider(id: number, baselineReady: boolean, candidate?: TwapCandidate) {
-		const matchesId = submission.twapId === undefined ? baselineReady && !knownIds.has(id) : submission.twapId === id;
-		if (matchesId && (!candidate || matchesTwapIntent(submission.intent, candidate.state))) eligible.set(id, candidate);
+	const { twapId } = submission;
+	if (twapId !== undefined) {
+		const candidate =
+			historyCandidates.find((entry) => entry.twapId === twapId) ??
+			(endedInUnavailableHistory.has(twapId) ? undefined : activeCandidates.find((entry) => entry.twapId === twapId));
+		if (!candidate || candidate.conflictingStatus || !matchesTwapIntent(submission.intent, candidate.state)) return;
+		return candidate;
 	}
-	if (idsSeenWhileUnreadable && submission.twapId === undefined) {
+	const knownIds = new Set([...submission.activeBaseline.knownIds, ...submission.historyBaseline.knownIds]);
+	const eligible = new Set<number>();
+	function consider(id: number, baselineReady: boolean, candidate?: TwapCandidate) {
+		if (!baselineReady || knownIds.has(id)) return;
+		if (!candidate || matchesTwapIntent(submission.intent, candidate.state)) eligible.add(id);
+	}
+	if (idsSeenWhileUnreadable) {
 		for (const id of idsSeenWhileUnreadable.active) consider(id, submission.activeBaseline.ready);
 		for (const id of idsSeenWhileUnreadable.history) consider(id, submission.historyBaseline.ready);
 	}
 	for (const candidate of activeCandidates) consider(candidate.twapId, submission.activeBaseline.ready, candidate);
 	for (const candidate of historyCandidates) consider(candidate.twapId, submission.historyBaseline.ready, candidate);
 	if (eligible.size > 1) return "ambiguous";
-	if (submission.twapId === undefined) return;
-	const candidate = eligible.values().next().value;
-	return candidate?.conflictingStatus ? undefined : candidate;
 }
 
 interface CreationTask {
