@@ -115,3 +115,24 @@ Codex CLI 0.172.0，只读沙盒，每轮全新会话；输入只有提交范围
   - **R3-T01-A（评审定 P0，属实，未修）。** 先终态的路径在锁内重读之前，已经用另一把锁释放了 `active-twap:<id>`（`coordinateTwapReconciliation` 里先调用的 `releaseActiveTwapOrderAssetReservation`）。等锁期间出现同秒冲突终态时，记录保留为确认中，但活动占位已被删除。要修就得把「重读、释放活动占位、释放待确认占位」放进同一把锁；现有用例「releases the active reservation of a bound TWAP that ended」断言了那次单独的调用，合并后要么改这条断言，要么保留一次多余的调用，两者都需要运营方决定。实际影响的说明：触发条件是同一个 TWAP 在同一秒出现两种不同的终态，两条证据都表示它已结束；变基前的代码在同样输入下也会删除活动占位，并且还会按首帧报结果。
   - **R3-T01-B（评审定 P1，有分歧，未修）。** 订阅已收到终态、React effect 还没执行时放锁，锁内读到的仍是上一帧。上一节的边界指定的机制就是宿主引用（`twapHistoryRef` 同样在 effect 里更新），按该机制这是预期的时序边界；要消除它得绕过 React 直接读订阅存储，`@sairn/hl-react` 目前没有这样的读取入口，属于新增接口。
 - 按运营方规则（自动返工最多两轮，遇分歧立刻停）在第 2 轮评审后停下，没有做第 2 轮返工，R3-T01-A 与 R3-T01-B 等裁定。分支仍只有本地提交，未推送、未开 PR、未合入 `main`。
+
+## 裁定后的最后一次返工（2026-12-02）
+
+同步记录，没有任务标识。运营方对上一节三项的裁定：
+
+- **R3-M03：维持现状。** 「Modify order · Partially filled」已够用，不改 `order-notification-copy.ts`。
+- **R3-T01-A：单锁方案，允许改旧断言。** `coordinateTwapReconciliation` 不再先单独调用 `releaseActiveTwapOrderAssetReservation`；`reconcileTwapOrderAssetReservation` 新增 `endedTwapId`，取得资产锁并重读证据确认终态之后，才在这同一把锁里释放 `active-twap:<id>` 与待确认占位。重读结论未知时两种占位都不动。用例「releases the active reservation of a bound TWAP that ended」由断言那次单独调用改为先建立 `active-twap:42` 占位、再断言它被释放（这是运营方批准的唯一一处原有断言改动）；新增用例「keeps the active reservation when the ending it started from is contradicted while it waits for the asset lock (R3-T01-A)」，在旧实现上失败、改后通过。TWAP 终止确认路径（`confirmTwapCancellation`）仍用 `releaseActiveTwapOrderAssetReservation`，未动。
+- **R3-T01-B：冻结为 `[TECH_DEBT]`。** 订阅已收到终态、React effect 尚未执行时放锁，锁内读到的仍是上一帧。本轮不改 `@sairn/hl-react`；消除它需要一个绕过 React 的订阅读取入口。已写入 `docs/trading-notifications.md` 的已知边界。
+
+### 验证
+
+- `vitest run`：受影响精准清单 31 个文件 846 条加 `order-asset-lock.test.ts` 11 条，全部通过，0 失败、0 跳过（`twap-reconciliation.test.tsx` 67 条）。
+- `tsc --noEmit`（terminal）：只剩工作树缺授权图表库导致的错误。改动文件 `biome check` 通过。
+- 未跑：全量 Vitest、构建、浏览器套件、真实交易。
+
+### 最后一次复核
+
+Codex CLI 0.172.0，只读沙盒，全新会话，只复核提交 `b2355116a`；输入写明 R3-T01-B 已由运营方冻结为 `[TECH_DEBT]`，本节在复核期间不在工作树里。静态阅读，没有运行测试。
+
+- **结论：PASS。** R3-T01-A 已修复，没有新的 P0 / P1。复核方指出：冲突终态下「待确认资产占位保留」这一点由代码静态核实，新增用例直接断言的是活动占位与待确认提交记录。
+- 之后按运营方指示变基到本地 `main` 并快进合入，合入后的提交号见 `git log`，不在此预写。
