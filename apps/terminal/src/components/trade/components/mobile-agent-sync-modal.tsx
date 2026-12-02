@@ -170,6 +170,10 @@ function MobileAgentSyncDialog({
 	async function handleApprove() {
 		if (!canApprove || !walletAddress || isBusy) return;
 		const deadline = startExchangeActionDeadline();
+		if (deadline.startedOffline) {
+			setState({ status: "error", error: { code: "activation_unknown" } });
+			return;
+		}
 		operationRef.current?.abort();
 		const operation = new AbortController();
 		operationRef.current = operation;

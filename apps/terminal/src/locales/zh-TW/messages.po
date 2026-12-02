@@ -263,6 +263,10 @@ msgstr "8 小時資金費率"
 msgid "90 days"
 msgstr "90 天"
 
+#: src/lib/errors/action-error.ts
+msgid "A builder fee approval is still pending. Check the wallet or browser tab where you started it."
+msgstr "有一筆 Builder 手續費授權仍在等待確認。請查看發起授權時使用的錢包或瀏覽器分頁。"
+
 #: src/components/trade/components/global-settings-modal.tsx
 msgid "A confirmation is shown before each market close."
 msgstr "每次市價平倉前都會顯示確認提示。"
@@ -3393,7 +3397,6 @@ msgstr "例如：grid-bot"
 msgid "Forwarding deposit"
 msgstr "正在轉發存入資金"
 
-#: src/components/api-wallet/use-api-wallet-controller.ts
 #: src/components/api-wallet/use-api-wallet-controller.ts
 msgid "Fresh API wallet data could not be verified before signing."
 msgstr "簽署前無法驗證最新的 API 錢包資料。"
@@ -8579,6 +8582,10 @@ msgstr "此跨鏈路徑需要不支援的訊息簽署，因此未送出。"
 #: src/lib/lifi/bridge-execution-state.ts
 msgid "This bridge was interrupted by a page reload. Retry to resume status tracking."
 msgstr "此跨鏈操作因頁面重新載入而中斷。請重試以恢復狀態追蹤。"
+
+#: src/lib/errors/action-error.ts
+msgid "This browser cannot safely coordinate builder fee approvals across tabs. Check site storage or use a supported browser."
+msgstr "此瀏覽器無法在多個分頁之間安全協調 Builder 手續費授權。請檢查網站儲存空間設定，或使用支援的瀏覽器。"
 
 #: src/lib/errors/action-error.ts
 msgid "This browser cannot safely coordinate funds operations across tabs. Use a supported browser."

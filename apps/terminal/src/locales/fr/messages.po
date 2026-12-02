@@ -307,6 +307,10 @@ msgstr "Financement 8 h"
 msgid "90 days"
 msgstr "90 jours"
 
+#: src/lib/errors/action-error.ts
+msgid "A builder fee approval is still pending. Check the wallet or browser tab where you started it."
+msgstr "Une autorisation de frais Builder est toujours en attente. Vérifiez le portefeuille ou l’onglet du navigateur depuis lequel vous l’avez lancée."
+
 #: src/components/trade/components/global-settings-modal.tsx
 msgid "A confirmation is shown before each market close."
 msgstr "Une confirmation est affichée avant chaque clôture au marché."
@@ -3835,7 +3839,6 @@ msgstr "Transfert du dépôt"
 #~ msgid "Frequency"
 #~ msgstr "Fréquence"
 
-#: src/components/api-wallet/use-api-wallet-controller.ts
 #: src/components/api-wallet/use-api-wallet-controller.ts
 msgid "Fresh API wallet data could not be verified before signing."
 msgstr "Les données actualisées du portefeuille API n’ont pas pu être vérifiées avant la signature."
@@ -9793,6 +9796,10 @@ msgstr "Cet itinéraire nécessite une signature de message non prise en charge 
 #: src/lib/lifi/bridge-execution-state.ts
 msgid "This bridge was interrupted by a page reload. Retry to resume status tracking."
 msgstr "Ce transfert a été interrompu par un rechargement de la page. Réessayez pour reprendre le suivi du statut."
+
+#: src/lib/errors/action-error.ts
+msgid "This browser cannot safely coordinate builder fee approvals across tabs. Check site storage or use a supported browser."
+msgstr "Ce navigateur ne peut pas coordonner en toute sécurité les autorisations de frais Builder entre plusieurs onglets. Vérifiez les paramètres de stockage du site ou utilisez un navigateur compatible."
 
 #: src/lib/errors/action-error.ts
 msgid "This browser cannot safely coordinate funds operations across tabs. Use a supported browser."
