@@ -7,6 +7,8 @@ import {
 	type ExchangeSigningDeadlineSlot,
 	hasExchangeActionDeadlinePassed,
 } from "@sairn/hl-react/internal/exchange/request-scheduler";
+import { createMobileAgentApproval } from "@sairn/hl-react/signing/mobile-agent";
+import { onlineManager } from "@tanstack/react-query";
 import { act, createElement, Fragment, type ReactNode } from "react";
 import type { Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -129,13 +131,13 @@ vi.mock("@sairn/hl-react/signing/mobile-agent", async (importOriginal) => {
 	const actual = await importOriginal<typeof import("@sairn/hl-react/signing/mobile-agent")>();
 	return {
 		...actual,
-		createMobileAgentApproval: () => ({
+		createMobileAgentApproval: vi.fn(() => ({
 			agentNameBase: "Mobile QR",
 			agentName: AGENT_NAME,
 			agentValidUntilMs: AGENT_VALID_UNTIL_MS,
 			privateKey: AGENT_PRIVATE_KEY,
 			publicKey: AGENT_ADDRESS,
-		}),
+		})),
 	};
 });
 
@@ -585,6 +587,34 @@ describe("MobileAgentSyncModal", () => {
 		const [, options] = testState.approveAgent.mock.calls[callIndex] as [unknown, ApprovalCallOptions];
 		return options.deadline;
 	}
+
+	it("rejects an offline approval click before checking activation or generating a mobile key", async () => {
+		await renderModal();
+		const browserOnline = vi.spyOn(navigator, "onLine", "get").mockReturnValue(false);
+		onlineManager.setOnline(false);
+		try {
+			const answerActivated = await clickApproveWithPendingActivationCheck();
+			const immediateError = container.querySelector('[role="alert"]')?.textContent;
+			await advanceTime(5_000);
+			browserOnline.mockReturnValue(true);
+			onlineManager.setOnline(true);
+			await answerActivated();
+
+			expect(testState.approveAgent.mock.calls.length).toBe(0);
+			expect(vi.mocked(createMobileAgentApproval).mock.calls.length).toBe(0);
+			expect(testState.maxBuilderFee.mock.calls.length).toBe(0);
+			expect(immediateError).toBe(
+				"Could not check on Hyperliquid whether trading is activated. Nothing was signed. Try again.",
+			);
+			testState.maxBuilderFee.mockReset().mockResolvedValue(10);
+			await approve();
+			expect(vi.mocked(createMobileAgentApproval).mock.calls.length).toBe(1);
+			expect(testState.approveAgent.mock.calls.length).toBe(1);
+		} finally {
+			browserOnline.mockRestore();
+			onlineManager.setOnline(true);
+		}
+	});
 
 	it("reports nothing signed and offers no QR when the activation check of a frozen page answers sixteen seconds after the click", async () => {
 		await renderModal();

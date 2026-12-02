@@ -43,11 +43,13 @@ function getLockManager(): LockManager | undefined {
  * so a lookup that returns after the lock moved to another tab writes nothing. `takeRemovedElsewhere`
  * hands the host each submission that left the store while another tab held it, so the host can
  * withdraw the notification it showed for it without claiming a result it never saw.
+ * TWAP tracks sending separately so handing off ownership cannot clear an in-flight send.
  */
 export function shareSubmissionsBetweenTabs<S extends TabOwnedSubmissionState>(
 	store: StoreApi<S>,
 	lockPrefix: string,
 	isStored: (id: string) => boolean,
+	isSending?: (id: string) => boolean,
 ): PendingSubmissionSharing {
 	const claims = new Map<string, Claim>();
 	const removedElsewhere = new Set<string>();
@@ -65,7 +67,7 @@ export function shareSubmissionsBetweenTabs<S extends TabOwnedSubmissionState>(
 		store.setState((state) => {
 			const activeSubmissionIds = new Set(state.activeSubmissionIds);
 			if (blocked) activeSubmissionIds.add(id);
-			else activeSubmissionIds.delete(id);
+			else if (!isSending?.(id)) activeSubmissionIds.delete(id);
 			return { activeSubmissionIds } as Partial<S>;
 		});
 	}
@@ -81,7 +83,7 @@ export function shareSubmissionsBetweenTabs<S extends TabOwnedSubmissionState>(
 		locks
 			.request(`${lockPrefix}${id}`, { mode: "exclusive", signal: controller.signal }, () => {
 				if (controller.signal.aborted) return;
-				const sending = claim.own && store.getState().activeSubmissionIds.has(id);
+				const sending = claim.own && (isSending?.(id) ?? store.getState().activeSubmissionIds.has(id));
 				if (!isStored(id) || (!serves(id) && !sending)) {
 					claim.state = "idle";
 					claim.own = false;
@@ -123,7 +125,7 @@ export function shareSubmissionsBetweenTabs<S extends TabOwnedSubmissionState>(
 				}
 				if (!locks || claim.state === "unlocked") continue;
 				const eligible = serves(id);
-				if (claim.state === "held" && !eligible && !activeSubmissionIds.has(id)) {
+				if (claim.state === "held" && !eligible && !(isSending?.(id) ?? activeSubmissionIds.has(id))) {
 					claim.release?.();
 					claim.state = "idle";
 					claim.own = false;

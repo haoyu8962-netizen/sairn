@@ -307,6 +307,10 @@ msgstr "تمويل 8 ساعات"
 msgid "90 days"
 msgstr "90 يومًا"
 
+#: src/lib/errors/action-error.ts
+msgid "A builder fee approval is still pending. Check the wallet or browser tab where you started it."
+msgstr "لا تزال الموافقة على رسوم المنشئ معلّقة. تحقّق من المحفظة أو علامة تبويب المتصفح التي بدأت منها الموافقة."
+
 #: src/components/trade/components/global-settings-modal.tsx
 msgid "A confirmation is shown before each market close."
 msgstr "يظهر تأكيد قبل كل إغلاق بسعر السوق."
@@ -3830,7 +3834,6 @@ msgstr "جارٍ تحويل الإيداع"
 #~ msgid "Frequency"
 #~ msgstr "التكرار"
 
-#: src/components/api-wallet/use-api-wallet-controller.ts
 #: src/components/api-wallet/use-api-wallet-controller.ts
 msgid "Fresh API wallet data could not be verified before signing."
 msgstr "تعذّر التحقق من بيانات حديثة لمحفظة API قبل التوقيع."
@@ -9783,6 +9786,10 @@ msgstr "يتطلب مسار الجسر هذا توقيع رسالة غير مد�
 #: src/lib/lifi/bridge-execution-state.ts
 msgid "This bridge was interrupted by a page reload. Retry to resume status tracking."
 msgstr "انقطع هذا الجسر بسبب إعادة تحميل الصفحة. أعد المحاولة لاستئناف تتبع الحالة."
+
+#: src/lib/errors/action-error.ts
+msgid "This browser cannot safely coordinate builder fee approvals across tabs. Check site storage or use a supported browser."
+msgstr "لا يستطيع هذا المتصفح تنسيق الموافقات على رسوم المنشئ بأمان بين علامات التبويب. تحقّق من إعدادات تخزين الموقع أو استخدم متصفحًا مدعومًا."
 
 #: src/lib/errors/action-error.ts
 msgid "This browser cannot safely coordinate funds operations across tabs. Use a supported browser."

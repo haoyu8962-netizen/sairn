@@ -9,10 +9,21 @@ import { act, type ReactNode } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { CommandMenu } from "@/components/trade/components/command-menu";
+import { marketSearchConfig } from "@/config/search";
 import { createMarketCatalogState, type MarketCatalogQueries } from "@/lib/hyperliquid/markets/market-catalog-state";
+import { createSearcher } from "@/lib/search";
+
+vi.mock("@/lib/search", { spy: true });
+
+interface MockMarket {
+	name: string;
+	shortName: string;
+	[key: string]: unknown;
+}
 
 const mocks = vi.hoisted(() => ({
-	markets: [] as unknown[],
+	markets: [] as MockMarket[],
+	catalog: [] as MockMarket[],
 	isLoading: false,
 	error: null as Error | null,
 	catalogState: undefined as unknown,
@@ -46,8 +57,10 @@ vi.mock("@/components/trade/components/asset-display", () => ({
 }));
 
 vi.mock("@/lib/hyperliquid", () => ({
+	useMarkets: () => ({ all: mocks.catalog }),
 	useMarketsInfo: () => ({
 		markets: mocks.markets,
+		getMarketByName: (name: string) => mocks.markets.find((market) => market.name === name),
 		isLoading: mocks.isLoading,
 		error: mocks.error,
 		catalogState: mocks.catalogState,
@@ -86,7 +99,32 @@ describe("command menu", () => {
 	let container: HTMLDivElement;
 	let root: Root;
 
+	function renderMenu() {
+		act(() =>
+			root.render(
+				<I18nProvider i18n={i18n}>
+					<CommandMenu />
+				</I18nProvider>,
+			),
+		);
+	}
+
+	function searchFor(query: string) {
+		const input = container.querySelector<HTMLInputElement>("input");
+		const valueSetter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")?.set;
+		act(() => {
+			valueSetter?.call(input, query);
+			input?.dispatchEvent(new Event("input", { bubbles: true }));
+		});
+	}
+
+	function rows() {
+		return [...container.querySelectorAll("[data-item]")].map((row) => row.textContent);
+	}
+
 	beforeEach(() => {
+		vi.useFakeTimers({ toFake: ["Date"] });
+		vi.mocked(createSearcher).mockClear();
 		(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 		mocks.isLoading = false;
 		mocks.error = null;
@@ -137,22 +175,18 @@ describe("command menu", () => {
 				markPriceReceivedAt: now,
 			},
 		];
+		mocks.catalog = mocks.markets;
 		i18n.loadAndActivate({ locale: "zh", messages: readChineseMessages() });
 		container = document.createElement("div");
 		document.body.append(container);
 		root = createRoot(container);
-		act(() =>
-			root.render(
-				<I18nProvider i18n={i18n}>
-					<CommandMenu />
-				</I18nProvider>,
-			),
-		);
+		renderMenu();
 	});
 
 	afterEach(() => {
 		act(() => root.unmount());
 		container.remove();
+		vi.useRealTimers();
 		i18n.loadAndActivate({ locale: "en", messages: {} });
 	});
 
@@ -166,9 +200,43 @@ describe("command menu", () => {
 	});
 
 	it("labels each market kind like the market selector and prices spot markets with spot decimals", () => {
-		const rows = [...container.querySelectorAll("[data-item]")].map((row) => row.textContent);
+		expect(rows()).toEqual(["BTC$77,559永续", "@107$0.0012346现货", "xyz:AAPL$0.1235xyz"]);
+	});
 
-		expect(rows).toEqual(["BTC$77,559永续", "@107$0.0012346现货", "xyz:AAPL$0.1235xyz"]);
+	it("reuses the catalog index while search hits follow each live price frame", () => {
+		searchFor("BTC");
+		for (const markPx of ["101", "102", "103"]) {
+			mocks.markets = mocks.markets.map((market) => (market.name === "BTC" ? { ...market, markPx } : market));
+			renderMenu();
+			expect(rows()).toEqual([`BTC$${markPx}.0永续`]);
+		}
+		expect(createSearcher).toHaveBeenCalledTimes(1);
+	});
+
+	it("refreshes an open search when the catalog or the language changes", () => {
+		searchFor("比特幣");
+		expect(rows()).toEqual([]);
+		mocks.markets = mocks.markets.map((market) =>
+			market.name === "BTC" ? { ...market, shortName: "比特幣" } : market,
+		);
+		mocks.catalog = mocks.markets;
+		renderMenu();
+		expect(rows()).toEqual(["BTC$77,559永续"]);
+		expect(createSearcher).toHaveBeenCalledTimes(2);
+
+		act(() => i18n.loadAndActivate({ locale: "en", messages: {} }));
+		expect(rows()).toEqual(["BTC$77,559Perp"]);
+		expect(createSearcher).toHaveBeenCalledTimes(3);
+	});
+
+	it("keeps every hit in score order and restores live row order when the query is cleared", () => {
+		expect(vi.mocked(createSearcher).mock.calls[0]?.[1]).toEqual(marketSearchConfig);
+		searchFor("USDC");
+		expect(rows()).toEqual(["@107$0.0012346现货", "BTC$77,559永续", "xyz:AAPL$0.1235xyz"]);
+		mocks.markets = [...mocks.markets].reverse();
+		renderMenu();
+		searchFor("");
+		expect(rows()).toEqual(["xyz:AAPL$0.1235xyz", "@107$0.0012346现货", "BTC$77,559永续"]);
 	});
 
 	it("renders a placeholder instead of stale prices when quote freshness fails", () => {
@@ -184,16 +252,9 @@ describe("command menu", () => {
 				markPriceReceivedAt: Date.now() - 20_000,
 			},
 		];
-		act(() =>
-			root.render(
-				<I18nProvider i18n={i18n}>
-					<CommandMenu />
-				</I18nProvider>,
-			),
-		);
+		renderMenu();
 
-		const rows = [...container.querySelectorAll("[data-item]")].map((row) => row.textContent);
-		expect(rows).toEqual(["BTC-永续"]);
+		expect(rows()).toEqual(["BTC-永续"]);
 	});
 
 	it("renders a busy placeholder while the catalog is loading and neutral retry on catalog error", () => {
@@ -208,13 +269,7 @@ describe("command menu", () => {
 			isStale: true,
 			error: null,
 		};
-		act(() =>
-			root.render(
-				<I18nProvider i18n={i18n}>
-					<CommandMenu />
-				</I18nProvider>,
-			),
-		);
+		renderMenu();
 
 		expect(container.querySelector("[data-empty]")).toBeNull();
 		expect(container.querySelector('[aria-busy="true"]')).not.toBeNull();
@@ -230,13 +285,7 @@ describe("command menu", () => {
 			isStale: true,
 			error: mocks.error,
 		};
-		act(() =>
-			root.render(
-				<I18nProvider i18n={i18n}>
-					<CommandMenu />
-				</I18nProvider>,
-			),
-		);
+		renderMenu();
 
 		expect(container.querySelector("[data-empty]")).toBeNull();
 		expect(container.querySelector('[role="alert"]')).toBeNull();
@@ -269,24 +318,12 @@ describe("command menu", () => {
 			isStale: true,
 			error: null,
 		};
-		act(() =>
-			root.render(
-				<I18nProvider i18n={i18n}>
-					<CommandMenu />
-				</I18nProvider>,
-			),
-		);
+		renderMenu();
 
 		expect(container.querySelectorAll("[data-item]")).toHaveLength(1);
 		expect(container.querySelector("[data-empty]")).toBeNull();
 
-		const input = container.querySelector<HTMLInputElement>("input");
-		expect(input).not.toBeNull();
-		const valueSetter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")?.set;
-		act(() => {
-			valueSetter?.call(input, "HYPE");
-			input?.dispatchEvent(new Event("input", { bubbles: true }));
-		});
+		searchFor("HYPE");
 
 		expect(container.querySelector("[data-empty]")).toBeNull();
 		expect(container.querySelector('[aria-busy="true"]')).not.toBeNull();
@@ -300,13 +337,7 @@ describe("command menu", () => {
 			isStale: true,
 			error: new Error("spot catalog failed"),
 		};
-		act(() =>
-			root.render(
-				<I18nProvider i18n={i18n}>
-					<CommandMenu />
-				</I18nProvider>,
-			),
-		);
+		renderMenu();
 
 		expect(container.querySelector("[data-empty]")).toBeNull();
 		expect(container.querySelector('[role="alert"]')).toBeNull();
@@ -388,24 +419,13 @@ describe("command menu", () => {
 			hasUsableMarkets: true,
 			queries: staleQueries,
 		});
-		act(() =>
-			root.render(
-				<I18nProvider i18n={i18n}>
-					<CommandMenu />
-				</I18nProvider>,
-			),
-		);
+		renderMenu();
 
 		expect(container.querySelectorAll("[data-item]")).toHaveLength(1);
 		expect(container.querySelector("[data-empty]")).toBeNull();
 		expect(container.querySelector('[aria-busy="true"]')).toBeNull();
 
-		const input = container.querySelector<HTMLInputElement>("input");
-		const valueSetter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")?.set;
-		act(() => {
-			valueSetter?.call(input, "NO_SUCH_MARKET");
-			input?.dispatchEvent(new Event("input", { bubbles: true }));
-		});
+		searchFor("NO_SUCH_MARKET");
 
 		expect(container.querySelector('[aria-busy="true"]')).toBeNull();
 		expect(container.querySelector("[data-empty]")).toBeNull();
@@ -431,13 +451,7 @@ describe("command menu", () => {
 				perpDexs: { ...staleQueries.perpDexs, isStale: false },
 			},
 		});
-		act(() =>
-			root.render(
-				<I18nProvider i18n={i18n}>
-					<CommandMenu />
-				</I18nProvider>,
-			),
-		);
+		renderMenu();
 
 		expect(container.querySelector('[aria-busy="true"]')).toBeNull();
 		expect(container.querySelector("[data-empty]")).toBeNull();
@@ -454,13 +468,7 @@ describe("command menu", () => {
 				perpDexs: { ...staleQueries.perpDexs, fetchStatus: "fetching" },
 			},
 		});
-		act(() =>
-			root.render(
-				<I18nProvider i18n={i18n}>
-					<CommandMenu />
-				</I18nProvider>,
-			),
-		);
+		renderMenu();
 
 		expect(container.querySelector('[aria-busy="true"]')).not.toBeNull();
 		expect(container.querySelector("button")).toBeNull();
