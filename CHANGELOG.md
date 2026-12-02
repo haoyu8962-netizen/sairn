@@ -274,6 +274,9 @@ changes, not evidence that a build has been deployed or accepted on real devices
   and a TWAP with the same settings started elsewhere is no longer claimed as this order; without a
   returned id the order is reported unconfirmed instead. An ending that arrives while the terminal
   waits for another tab is reported instead of "started".
+- A TWAP termination whose result was unknown is no longer reported as Terminated, or as finished before it
+  could be terminated, when the TWAP history lists two different endings in the same second; it stays
+  unconfirmed.
 - An order modification whose request timed out is no longer reported as Modified when the original
   order simply filled down to the requested size. Modifications follow the order id the exchange
   returns, and a modification that filled at once is reported as filled, or as partially filled when
@@ -296,7 +299,8 @@ changes, not evidence that a build has been deployed or accepted on real devices
 - TWAP: while confirming a new TWAP waits for another tab to release the market's order lock, the
   two-minute confirmation limit still applies, so the notification turns to unconfirmed instead of
   staying on confirming. Another tab of the same account and network can take over and confirm a TWAP
-  whose exchange ID was saved; without that ID the notification becomes unconfirmed at the deadline.
+  whose exchange ID was saved; without that ID the notification becomes unconfirmed at the deadline, or on
+  the first check after a request that was still being sent returns.
 - TWAP: a later TWAP with the same market, side, size and duration no longer marks an earlier TWAP whose
   result was unknown as created. When the exchange returns the TWAP's ID it is kept and used to confirm
   that exact TWAP, also after a reload once the ID was saved before the page closed. Without an ID the

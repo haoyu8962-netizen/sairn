@@ -297,9 +297,7 @@ export function TwapReconciliation() {
 
 type TwapCancellationOutcome = Parameters<typeof updatePendingTradingActionFeedback>[2];
 type ReadTwapCancellationOutcome = (final: boolean) => TwapCancellationOutcome | undefined;
-type TwapHistorySnapshot =
-	| { env: string; user: string; entries: ReadonlyArray<{ twapId?: number; status: { status: string } }> }
-	| undefined;
+type TwapHistorySnapshot = { env: string; user: string; entries: readonly TwapHistoryEntry[] } | undefined;
 
 /**
  * The terminations one mounted host is settling, for its owner and network only: unmounting the host
@@ -313,7 +311,6 @@ interface TwapCancellationTasks {
 	disposed: boolean;
 }
 
-const TWAP_ENDED_STATUSES: ReadonlySet<string> = new Set(["terminated", "finished", "stopped", "error"]);
 const TWAP_CANCELLATION_OUTCOME_WAIT_ATTEMPTS = TRADING_ACTION_CONFIRMATION_TIMEOUT_MS / TWAP_RECONCILIATION_RETRY_MS;
 
 function scheduleTwapCancellationTask(tasks: TwapCancellationTasks, run: () => void, delay: number): void {
@@ -336,14 +333,20 @@ function readTwapCancellationOutcome(
 	final: boolean,
 ): TwapCancellationOutcome | undefined {
 	const entries = history?.env === cancellation.env && history.user === cancellation.owner ? history.entries : [];
-	const ended = cancellation.accepted
-		? "terminated"
-		: entries.find((entry) => entry.twapId === cancellation.twapId && TWAP_ENDED_STATUSES.has(entry.status.status))
-				?.status.status;
+	const ended = cancellation.accepted ? "terminated" : readTwapEnding(entries, cancellation.twapId);
 	if (ended === "terminated") return { status: "success", message: msg`Terminated` };
 	if (ended === "finished") return { status: "failed", message: msg`TWAP finished before it could be terminated.` };
 	if (!ended && !final) return;
 	return { status: "unconfirmed", message: msg`TWAP is no longer active. Check TWAP history before retrying.` };
+}
+
+function readTwapEnding(entries: readonly TwapHistoryEntry[], twapId: number): TwapLifecycleStatus | undefined {
+	const latest = selectTwapLifecycle(
+		entries
+			.filter((entry) => entry.twapId === twapId)
+			.map((entry) => ({ status: entry.status.status, time: entry.time })),
+	);
+	return latest && isTerminalTwapStatus(latest.status) ? latest.status : undefined;
 }
 
 async function confirmTwapCancellation(

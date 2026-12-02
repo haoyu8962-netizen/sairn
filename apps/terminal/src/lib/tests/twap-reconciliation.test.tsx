@@ -987,6 +987,15 @@ describe("TwapReconciliation", () => {
 			expectNoActiveReservation();
 		});
 
+		it("settles a grant that arrives one millisecond before the deadline", async () => {
+			const { first, submission } = await startWaiting();
+			vi.setSystemTime(submission.createdAt + TWAP_RECONCILIATION_CONFIRMATION_WINDOW_MS - 1);
+			await act(() => first.grant());
+			expect(getOrderQueueItem("waiting-twap")).toMatchObject({ status: "success", outcome: "twapStarted" });
+			expect(hasActiveTwapReservation(70)).toBe(true);
+			expect(getPendingTwapActions().readSubmission(submission.id)).toBeUndefined();
+		});
+
 		it.each([0, 1])("checks the deadline at grant when the expiry timer has not run yet (+%i ms)", async (offset) => {
 			const { first, submission } = await startWaiting();
 			vi.setSystemTime(submission.createdAt + TWAP_RECONCILIATION_CONFIRMATION_WINDOW_MS + offset);
@@ -1153,21 +1162,20 @@ describe("TwapReconciliation", () => {
 			expectNoActiveReservation();
 		});
 
-		it.each(["activated", "waitingForTrigger"] as const)(
-			"does not promote a TWAP read as ended before the asset lock that reads as %s under it until a later read agrees",
-			async (running) => {
+		it.each(
+			(["terminated", "finished", "stopped", "error"] as const).flatMap((ending) =>
+				(["activated", "waitingForTrigger"] as const).map((running) => ({ ending, running })),
+			),
+		)(
+			"does not promote a TWAP read as $ending before the asset lock that reads as $running under it until a later read agrees",
+			async ({ ending, running }) => {
 				const trigger = running === "waitingForTrigger" ? { px: "2500", above: true } : null;
+				const submission = addSubmission({ queueId: "waiting-twap", intent: { trigger }, twapId: 70 });
+				await reservePendingSubmission(submission, submission.createdAt + 60 * 60_000);
 				const held = holdAssetLockRequests();
-				await act(async () => root.render(createReconciliation()));
-				const submission = await act(async () =>
-					addSubmission({ queueId: "waiting-twap", intent: { trigger }, twapId: 70 }),
-				);
 				const state = createTwapState({ trigger });
-				mocks.historyData = {
-					user: USER,
-					isSnapshot: true,
-					history: [{ twapId: 70, state, time: 200, status: { status: "finished" } }],
-				};
+				const status = ending === "error" ? { status: ending, description: "TWAP rejected" } : { status: ending };
+				mocks.historyData = { user: USER, isSnapshot: true, history: [{ twapId: 70, state, time: 200, status }] };
 				await act(async () => root.render(createReconciliation()));
 				expect(held).toHaveLength(1);
 
@@ -1185,7 +1193,8 @@ describe("TwapReconciliation", () => {
 				await act(() => held[0].grant());
 				expect(getOrderQueueItem("waiting-twap")?.status).toBe("confirming");
 				expect(getPendingTwapActions().readSubmission(submission.id)).toMatchObject({ id: submission.id, twapId: 70 });
-				expectNoActiveReservation();
+				expect(hasReservation(submission.id)).toBe(true);
+				expect(hasActiveTwapReservation(70)).toBe(false);
 
 				await act(() => vi.advanceTimersByTimeAsync(1_000));
 				expect(held).toHaveLength(2);
@@ -1194,6 +1203,52 @@ describe("TwapReconciliation", () => {
 				expect(item?.status).toBe("success");
 				if (running === "activated") expect(item?.outcome).toBe("twapStarted");
 				else expect(item?.message && i18n._(item.message)).toBe("TWAP waiting for trigger");
+				expect(hasReservation(submission.id)).toBe(false);
+				expect(hasActiveTwapReservation(70)).toBe(true);
+			},
+		);
+
+		it.each([
+			{ label: "terminated", endings: ["terminated"], settled: { status: "canceled", message: "TWAP terminated" } },
+			{ label: "finished", endings: ["finished"], settled: { status: "success", message: "TWAP finished" } },
+			{ label: "stopped", endings: ["stopped"], settled: { status: "canceled", message: "TWAP stopped" } },
+			{ label: "error", endings: ["error"], settled: { status: "failed", message: undefined } },
+			{ label: "two different endings in one second", endings: ["finished", "terminated"], settled: undefined },
+		] as const)(
+			"does not let a fresh active row settle a TWAP whose history is stale and already shows it $label",
+			async ({ endings, settled }) => {
+				const { first, held, submission } = await startWaiting();
+				mocks.historyData = {
+					user: USER,
+					isSnapshot: true,
+					history: endings.map((ending) => ({
+						twapId: 70,
+						state: createTwapState(),
+						time: 200,
+						status: ending === "error" ? { status: ending, description: "TWAP rejected" } : { status: ending },
+					})),
+				};
+				mocks.historyStale = true;
+				await act(async () => root.render(createReconciliation()));
+				await act(() => first.grant());
+				expect(getOrderQueueItem("waiting-twap")?.status).toBe("confirming");
+				expect(getPendingTwapActions().readSubmission(submission.id)).toMatchObject({ id: submission.id, twapId: 70 });
+				expectNoActiveReservation();
+
+				mocks.historyStale = false;
+				await act(async () => root.render(createReconciliation()));
+				if (!settled) {
+					expect(held).toHaveLength(1);
+					expect(getOrderQueueItem("waiting-twap")?.status).toBe("confirming");
+					expectNoActiveReservation();
+					return;
+				}
+				expect(held.length).toBeGreaterThan(1);
+				await act(() => held[held.length - 1].grant());
+				const item = getOrderQueueItem("waiting-twap");
+				expect(item?.status).toBe(settled.status);
+				if (settled.message) expect(item?.message && i18n._(item.message)).toBe(settled.message);
+				expectNoActiveReservation();
 			},
 		);
 
@@ -1225,29 +1280,34 @@ describe("TwapReconciliation", () => {
 			expectNoActiveReservation();
 		});
 
-		it("releases the pending and the exact active reservation of an ended TWAP in the one lease it settles in", async () => {
-			const submission = addSubmission({ queueId: "same-lease", twapId: 42 });
-			await reservePendingSubmission(submission, submission.createdAt + 60 * 60_000);
-			await reserveActiveTwap(42);
-			expect(hasReservation(submission.id)).toBe(true);
-			expect(hasActiveTwapReservation(42)).toBe(true);
-			const held = holdAssetLockRequests();
-			mocks.historyData = {
-				user: USER,
-				isSnapshot: true,
-				history: [{ twapId: 42, state: createTwapState(), time: 200, status: { status: "terminated" } }],
-			};
-			await act(async () => root.render(createReconciliation()));
-			expect(held).toHaveLength(1);
+		it.each([42, 0])(
+			"releases the pending and the exact active reservation of an ended TWAP in the one lease it settles in (ID %i)",
+			async (twapId) => {
+				const submission = addSubmission({ queueId: "same-lease", twapId });
+				await reservePendingSubmission(submission, submission.createdAt + 60 * 60_000);
+				await reserveActiveTwap(twapId);
+				await reserveActiveTwap(twapId + 1);
+				expect(hasReservation(submission.id)).toBe(true);
+				expect(hasActiveTwapReservation(twapId)).toBe(true);
+				const held = holdAssetLockRequests();
+				mocks.historyData = {
+					user: USER,
+					isSnapshot: true,
+					history: [{ twapId, state: createTwapState(), time: 200, status: { status: "terminated" } }],
+				};
+				await act(async () => root.render(createReconciliation()));
+				expect(held).toHaveLength(1);
 
-			await act(() => held[0].grant());
-			expect(held).toHaveLength(1);
-			expect(hasReservation(submission.id)).toBe(false);
-			expect(hasActiveTwapReservation(42)).toBe(false);
-			const item = getOrderQueueItem("same-lease");
-			expect(item?.status).toBe("canceled");
-			expect(item?.message && i18n._(item.message)).toBe("TWAP terminated");
-		});
+				await act(() => held[0].grant());
+				expect(held).toHaveLength(1);
+				expect(hasReservation(submission.id)).toBe(false);
+				expect(hasActiveTwapReservation(twapId)).toBe(false);
+				expect(hasActiveTwapReservation(twapId + 1)).toBe(true);
+				const item = getOrderQueueItem("same-lease");
+				expect(item?.status).toBe("canceled");
+				expect(item?.message && i18n._(item.message)).toBe("TWAP terminated");
+			},
+		);
 	});
 
 	describe("resumes the same unconfirmed TWAP after storage is unreadable at lock grant", () => {
@@ -1889,6 +1949,29 @@ describe("TwapReconciliation", () => {
 				expect(getOrderQueueItem(`reconcile-${submission.id}`)).toMatchObject({ status: "unconfirmed" });
 			},
 		);
+
+		it("does not claim a matching TWAP that waits for its trigger without a receipt id", async () => {
+			const trigger = { px: "2500", above: true };
+			const held = holdAssetLockRequests();
+			await act(async () => root.render(createReconciliation()));
+			const submission = await act(async () => addSubmission({ queueId: "waiting-trigger", intent: { trigger } }));
+			mocks.historyData = {
+				user: USER,
+				isSnapshot: true,
+				history: [
+					{ twapId: 80, state: createTwapState({ trigger }), time: 200, status: { status: "waitingForTrigger" } },
+				],
+			};
+			await act(async () => root.render(createReconciliation()));
+			expect(held).toHaveLength(0);
+			expect(getOrderQueueItem("waiting-trigger")?.status).toBe("confirming");
+			expect(getPendingTwapActions().readSubmission(submission.id)?.twapId).toBeUndefined();
+
+			await act(() => vi.advanceTimersByTimeAsync(TWAP_RECONCILIATION_CONFIRMATION_WINDOW_MS));
+			expect(getOrderQueueItem("waiting-trigger")?.status).toBe("unconfirmed");
+			expect(getPendingTwapActions().readSubmission(submission.id)?.twapId).toBeUndefined();
+			expect(held).toHaveLength(0);
+		});
 
 		it("follows the receipt id even when an earlier TWAP with the same fields is listed", async () => {
 			const submission = addSubmission({ twapId: 99 });
@@ -2595,6 +2678,25 @@ describe("TwapReconciliation", () => {
 			expect(getPendingTradingActionSnapshot().twapCancellations).toHaveLength(0);
 			expectActionFeedback(cancellation.id, "failed", "TWAP finished before it could be terminated.");
 		});
+
+		it.each([
+			["terminated", "finished"],
+			["finished", "terminated"],
+		] as const)(
+			"stays neutral when the history lists %s and %s for the TWAP in the same second",
+			async (first, second) => {
+				setHistory([
+					{ twapId: 96, status: first },
+					{ twapId: 96, status: second },
+				]);
+				const cancellation = await renderWithoutActiveTwap(96);
+				expect(getPendingTradingActionSnapshot().twapCancellations).toHaveLength(1);
+
+				await act(() => vi.advanceTimersByTimeAsync(TRADING_ACTION_CONFIRMATION_TIMEOUT_MS));
+				expect(getPendingTradingActionSnapshot().twapCancellations).toHaveLength(0);
+				expectActionFeedback(cancellation.id, "unconfirmed", NEUTRAL);
+			},
+		);
 
 		it("stays neutral once the confirmation window passes without a final history entry", async () => {
 			setHistory([{ twapId: 93, status: "activated" }]);
