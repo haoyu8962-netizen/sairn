@@ -241,6 +241,26 @@ async function reservePendingSubmission(
 	);
 }
 
+async function reserveActiveTwap(twapId: number): Promise<void> {
+	await runWithOrderAssetLocks({ env: "Mainnet", owner: USER, assetIds: [7] }, async (lease) => {
+		expect(
+			reserveOrderAssets(lease, {
+				submissionId: getActiveTwapReservationId(twapId),
+				intentKey: `active-twap-${twapId}`,
+				exclusiveAssetLock: false,
+				isRiskReducing: false,
+				createdAt: Date.now(),
+				expiresAt: Date.now() + 60 * 60_000,
+			}),
+		).toBe(true);
+	});
+}
+
+function hasActiveTwapReservation(twapId: number): boolean {
+	const id = getActiveTwapReservationId(twapId);
+	return Object.keys(window.localStorage).some((key) => window.localStorage.getItem(key)?.includes(id));
+}
+
 describe("TwapReconciliation", () => {
 	let container: HTMLDivElement;
 	let root: Root;
@@ -776,6 +796,29 @@ describe("TwapReconciliation", () => {
 			expect(hasPendingTwapForAsset("Mainnet", USER, 7)).toBe(true);
 		});
 
+		it("keeps the active reservation when the ending it started from is contradicted while it waits for the asset lock (R3-T01-A)", async () => {
+			await reserveActiveTwap(42);
+			const lock = holdAssetLock();
+			const submission = addSubmission({ twapId: 42 });
+			mocks.historyData = { user: USER, isSnapshot: true, history: [historyEvent("finished", seconds)] };
+			await renderAndFlush();
+			expect(lock.waiting).toHaveLength(1);
+
+			mocks.historyData = {
+				user: USER,
+				isSnapshot: true,
+				history: [historyEvent("finished", seconds), historyEvent("terminated", seconds)],
+			};
+			await renderAndFlush();
+			lock.release();
+			await renderAndFlush();
+
+			expect(lock.waiting).toHaveLength(0);
+			expect(hasActiveTwapReservation(42)).toBe(true);
+			expect(getOrderQueueItem(`reconcile-${submission.id}`)).toMatchObject({ status: "confirming" });
+			expect(hasPendingTwapForAsset("Mainnet", USER, 7)).toBe(true);
+		});
+
 		it("reads the evidence of the host mounted when the asset lock is acquired (R3-T01)", async () => {
 			const lock = holdAssetLock();
 			const submission = addSubmission({ twapId: 42 });
@@ -911,7 +954,7 @@ describe("TwapReconciliation", () => {
 
 		it("releases the active reservation of a bound TWAP that ended", async () => {
 			const submission = addSubmission({ twapId: 42 });
-			const release = vi.spyOn(twapReservations, "releaseActiveTwapOrderAssetReservation");
+			await reserveActiveTwap(42);
 			mocks.historyData = {
 				user: USER,
 				isSnapshot: true,
@@ -922,10 +965,10 @@ describe("TwapReconciliation", () => {
 
 			await act(async () => {
 				root.render(createReconciliation());
-				await Promise.resolve();
+				for (let index = 0; index < 10; index += 1) await Promise.resolve();
 			});
 
-			expect(release).toHaveBeenCalledWith({ env: "Mainnet", owner: USER, assetIds: [7] }, 42);
+			expect(hasActiveTwapReservation(42)).toBe(false);
 			expect(getOrderQueueItem(`reconcile-${submission.id}`)).toMatchObject({ status: "canceled" });
 		});
 

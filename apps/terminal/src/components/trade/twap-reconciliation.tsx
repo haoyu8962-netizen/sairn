@@ -433,9 +433,10 @@ function completeUnconfirmedTwapReconciliation(submission: PendingTwapSubmission
 }
 
 /**
- * Settles a submission from the evidence for its TWAP id. Promoting a running TWAP waits for the asset
- * lock, which another tab may hold for a while, so the evidence is read again once the lock is held:
- * an ending that arrived meanwhile releases the reservations and is reported instead of the start.
+ * Settles a submission from the evidence for its TWAP id. Every outcome waits for the asset lock, which
+ * another tab may hold for a while, so the evidence is read again once the lock is held and nothing is
+ * released or promoted before that: an ending that arrived meanwhile releases the reservations and is
+ * reported instead of the start, and an ending that is no longer conclusive leaves both in place.
  */
 async function coordinateTwapReconciliation(
 	submission: PendingTwapSubmission,
@@ -445,15 +446,12 @@ async function coordinateTwapReconciliation(
 	const identity = { env: submission.env, owner: submission.user, assetIds: [submission.intent.assetId] };
 	const ended = !isRunningTwapStatus(candidate.status);
 	let adopted = candidate;
-	if (ended && !(await releaseActiveTwapOrderAssetReservation(identity, candidate.twapId))) {
-		window.setTimeout(() => getPendingTwapActions().clearActive(submission.id), TWAP_RECONCILIATION_RETRY_MS);
-		return;
-	}
 	const coordinated = await reconcileTwapOrderAssetReservation({
 		identity,
 		intent: submission.intent,
 		pendingSubmissionId: submission.id,
 		active: ended ? undefined : { twapId: candidate.twapId, startedAt: candidate.state.timestamp },
+		endedTwapId: candidate.twapId,
 		confirmActive: () => {
 			const latest = readLatestCandidate();
 			if (!latest) return;

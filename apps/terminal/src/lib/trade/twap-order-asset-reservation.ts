@@ -67,15 +67,17 @@ type ActiveTwap = { twapId: number; startedAt: number };
  * Releases the pending reservation, or promotes it to the active reservation of `active`. Waiting for
  * the asset lock can take as long as another tab holds it, so `confirmActive` is read once the lock is
  * held and before anything is written: it returns the TWAP still running, `null` once it has ended
- * (its active and pending reservations are released instead), or `undefined` when nothing can be
- * concluded. Nothing is written, and the call reports failure, when nothing can be concluded or when
- * a TWAP the caller took for ended (no `active`) turns out to be running.
+ * (the pending reservation and the active reservation of `active` or `endedTwapId` are released under
+ * that same lock), or `undefined` when nothing can be concluded. Nothing is written, and the call
+ * reports failure, when nothing can be concluded or when a TWAP the caller took for ended (no `active`)
+ * turns out to be running.
  */
 export async function reconcileTwapOrderAssetReservation(input: {
 	identity: OrderAssetLockIdentity;
 	intent: TwapIntent;
 	pendingSubmissionId: string;
 	active?: ActiveTwap;
+	endedTwapId?: number;
 	confirmActive?: () => ActiveTwap | null | undefined;
 }): Promise<boolean> {
 	const { active, confirmActive } = input;
@@ -88,7 +90,8 @@ export async function reconcileTwapOrderAssetReservation(input: {
 			const current = confirmActive ? confirmActive() : active;
 			if (current === undefined) return false;
 			if (current === null) {
-				if (active) clearOrderAssetReservations(lease, getActiveTwapReservationId(active.twapId));
+				const endedTwapId = active?.twapId ?? input.endedTwapId;
+				if (endedTwapId !== undefined) clearOrderAssetReservations(lease, getActiveTwapReservationId(endedTwapId));
 				clearOrderAssetReservations(lease, input.pendingSubmissionId);
 				return true;
 			}
