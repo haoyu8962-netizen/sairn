@@ -1422,8 +1422,9 @@ request fails the test. The browser clock is pinned to the data's instant (`acco
 time zone UTC), and the test asserts that each language renders its own catalog, that every table row or
 phone card the data implies is present and expanded, and that every webfont subset the measured text uses
 has loaded. Run it with `pnpm --dir apps/terminal test:browser:account-tables`; it compares every interface
-language with English by element (`docs/layout-integrity.md`) and takes about three and a half minutes. It
-is not yet part of the CI browser shards.
+language with English by element (`docs/layout-integrity.md`, which also records its run times). It is not
+part of the CI browser shards: CI runs it in its own three-shard workflow, `account-tables-browser.yml`, on
+Linux, and readings that only Linux gives are listed apart (`docs/layout-integrity.md`, Linux readings).
 
 The brand surface fixture uses the sibling cache `node_modules/.vite-brand-surfaces` and also
 serves its page from memory (`/brand-surfaces.html`). Run it with

@@ -9,7 +9,8 @@ import { findLayoutIntegrityIssues, findTableCellSpill, type LayoutIntegrityFind
  * the real account panel; 390 renders the phone account view with every card expanded. Each language is
  * compared with English element by element (`anchor`): a finding English shares is an existing limitation
  * (EN_PENDING), a finding only the language has is new (LOCALE_ONLY_PENDING). docs/work-memory holds the
- * dated reading with the texts and measurements.
+ * dated reading with the texts and measurements. Readings only Linux gives are listed apart (LINUX_*); for
+ * those only CI's summary lines were captured (docs/layout-integrity.md, Linux readings).
  */
 
 const LOCALES = ["zh", "zh-TW", "ja", "ko", "vi", "id", "hi", "es", "pt", "fr", "tr", "ru", "ar"] as const;
@@ -102,6 +103,50 @@ const LOCALE_ONLY_PENDING: Partial<Record<Locale, Partial<Record<Width, readonly
 		],
 	},
 };
+
+/**
+ * Readings only Linux gives. CI runs these checks on the ubuntu-24.04 runner image (20261122.23.1 at the first
+ * reading) in Playwright's headless Chromium (chromium-headless-shell v1217), with the image's fonts plus those
+ * `playwright install --with-deps chromium` adds. First read on PR #66 (2026-12-02) from the summary lines CI
+ * prints; the per-element report stays on the runner, so the elements behind them were not inspected. The same
+ * commit reads none of them on macOS, in Chrome or in the same headless Chromium build, so they stay out of the
+ * lists above and apply only on Linux. Like those lists they carry no anchor. Whether the columns should grow for
+ * Linux is an open decision (docs/layout-integrity.md, Linux readings).
+ */
+const ON_LINUX = process.platform === "linux";
+
+const LINUX_EN_PENDING: Partial<Record<Width, readonly string[]>> = {
+	1100: ["history spilled cell-spill «Size» ×3"],
+};
+
+const LINUX_LOCALE_ONLY_PENDING: Partial<Record<Locale, Partial<Record<Width, readonly string[]>>>> = {
+	ar: {
+		1440: [
+			"orders truncated table-scroll-container ×1",
+			"positions spilled cell-spill «الأرباح والخسائر (ROE %) ▾عرض نسبة تغير السعر» ×1",
+		],
+		1100: [
+			"orders truncated table-scroll-container ×1",
+			"positions spilled cell-spill «الأرباح والخسائر (ROE %) ▾عرض نسبة تغير السعر» ×1",
+		],
+	},
+};
+
+/** Measured columns (MEASURED_COLUMNS below) that Linux reads with less than MIN_COLUMN_SLACK to spare. */
+const LINUX_COLUMN_PENDING: Partial<Record<Locale, Partial<Record<Width, readonly string[]>>>> = {
+	es: {
+		1440: [
+			"orders-history «Precio» 182.0px leaves 7.0px beyond «EjecuciónMercadoPrecio de protección $0.00012345»",
+		],
+		1100: [
+			"orders-history «Precio» 182.0px leaves 7.0px beyond «EjecuciónMercadoPrecio de protección $0.00012345»",
+		],
+	},
+};
+
+function expectedReadings(listed: readonly string[] = [], linuxOnly: readonly string[] = []) {
+	return [...listed, ...(ON_LINUX ? linuxOnly : [])].sort();
+}
 
 type ViewFinding = Omit<LayoutIntegrityFinding, "kind"> & { kind: LayoutIntegrityFinding["kind"] | "spilled"; view: string };
 
@@ -547,12 +592,16 @@ VIEWPORTS.forEach((viewport, index) => {
 		} = await readLocale(page, viewport.width, "en");
 		const englishKeys = new Set(english.map(key));
 		const report: Record<string, unknown> = { en: english };
-		expect.soft(summarize(english), "en").toEqual([...EN_PENDING[viewport.width]].sort());
+		expect
+			.soft(summarize(english), "en")
+			.toEqual(expectedReadings(EN_PENDING[viewport.width], LINUX_EN_PENDING[viewport.width]));
 		expect.soft(englishColumns, "en measured columns").toEqual([]);
 		for (const locale of LOCALES) {
 			const { findings, tabs, columnProblems } = await readLocale(page, viewport.width, locale);
 			expect.soft(tabs, `${locale} renders its own catalog`).not.toBe(englishTabs);
-			expect.soft(columnProblems, `${locale} measured columns`).toEqual([]);
+			expect
+				.soft([...columnProblems].sort(), `${locale} measured columns`)
+				.toEqual(expectedReadings([], LINUX_COLUMN_PENDING[locale]?.[viewport.width]));
 			const localeOnly = findings.filter((finding) => !englishKeys.has(key(finding)));
 			const localeKeys = new Set(findings.map(key));
 			report[locale] = {
@@ -562,7 +611,9 @@ VIEWPORTS.forEach((viewport, index) => {
 			};
 			expect
 				.soft(summarize(localeOnly), locale)
-				.toEqual([...(LOCALE_ONLY_PENDING[locale]?.[viewport.width] ?? [])].sort());
+				.toEqual(
+					expectedReadings(LOCALE_ONLY_PENDING[locale]?.[viewport.width], LINUX_LOCALE_ONLY_PENDING[locale]?.[viewport.width]),
+				);
 		}
 		await attachReport(testInfo, viewport.width, report);
 		expect(outside).toEqual([]);
