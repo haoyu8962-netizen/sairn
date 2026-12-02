@@ -9,7 +9,9 @@ import { createExchangeHarness } from "./hyperliquid-exchange";
 
 const OWNER = "0x1111111111111111111111111111111111111111";
 
-export async function installScheduledExchange() {
+export async function installScheduledExchange(
+	info: Partial<Pick<provider.HyperliquidContextValue["info"], "preTransferCheck" | "userAbstraction">> = {},
+) {
 	const sdk = createExchangeHarness(false);
 	const heldLocks = new Set<string>();
 	const previousLocks = Object.getOwnPropertyDescriptor(navigator, "locks");
@@ -53,7 +55,7 @@ export async function installScheduledExchange() {
 		sessionMode: "wallet",
 		env: "Mainnet",
 		exchangeLifecycle: { active: true, id: Symbol() },
-		info: { legalCheck },
+		info: { ...info, legalCheck },
 		enforceLegalActions: true,
 	} as unknown as provider.HyperliquidContextValue);
 	const wallet = vi

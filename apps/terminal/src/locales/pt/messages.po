@@ -263,6 +263,10 @@ msgstr "Financiamento 8h"
 msgid "90 days"
 msgstr "90 dias"
 
+#: src/lib/errors/action-error.ts
+msgid "A builder fee approval is still pending. Check the wallet or browser tab where you started it."
+msgstr "Uma aprovação de taxa de builder ainda está pendente. Verifique a carteira ou a aba do navegador em que você iniciou a aprovação."
+
 #: src/components/trade/components/global-settings-modal.tsx
 msgid "A confirmation is shown before each market close."
 msgstr "Uma confirmação é exibida antes de cada fechamento a mercado."
@@ -3388,7 +3392,6 @@ msgstr "Por exemplo: grid-bot"
 msgid "Forwarding deposit"
 msgstr "Encaminhando depósito"
 
-#: src/components/api-wallet/use-api-wallet-controller.ts
 #: src/components/api-wallet/use-api-wallet-controller.ts
 msgid "Fresh API wallet data could not be verified before signing."
 msgstr "Não foi possível verificar os dados atualizados da carteira API antes da assinatura."
@@ -8569,6 +8572,10 @@ msgstr "Esta rota de bridge exige uma assinatura de mensagem sem suporte e não 
 #: src/lib/lifi/bridge-execution-state.ts
 msgid "This bridge was interrupted by a page reload. Retry to resume status tracking."
 msgstr "Esta bridge foi interrompida por um recarregamento da página. Tente novamente para retomar o acompanhamento de status."
+
+#: src/lib/errors/action-error.ts
+msgid "This browser cannot safely coordinate builder fee approvals across tabs. Check site storage or use a supported browser."
+msgstr "Este navegador não consegue coordenar com segurança as aprovações de taxas de builder entre abas. Verifique as configurações de armazenamento do site ou use um navegador compatível."
 
 #: src/lib/errors/action-error.ts
 msgid "This browser cannot safely coordinate funds operations across tabs. Use a supported browser."

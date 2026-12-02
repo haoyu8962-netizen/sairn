@@ -252,12 +252,17 @@ const LEGAL_REASON_CODES: Record<string, ActionErrorCode> = {
 
 const NOT_SENT_IN_TIME = msg`The checks before this request took too long. Nothing was signed or sent. Try again.`;
 
+const BUILDER_FEE_APPROVAL_PENDING = msg`A builder fee approval is still pending. Check the wallet or browser tab where you started it.`;
+
 const NAMED_ERROR_FAILURES: Record<string, ActionFailure> = {
 	AgentRegistrationPreExecutionGuardTimeoutError: NOT_SENT_IN_TIME,
 	AgentRegistrationResetRequiredError: msg`This browser no longer has the exact trading key for the pending approval. Reset the trading connection before trying again.`,
+	BuilderFeeApprovalInProgressError: BUILDER_FEE_APPROVAL_PENDING,
+	BuilderFeeApprovalUnavailableError: msg`This browser cannot safely coordinate builder fee approvals across tabs. Check site storage or use a supported browser.`,
 	CctpDepositTrackingPersistenceError: msg`This browser could not store deposit recovery data, so this deposit was not submitted. Allow site storage, then try again.`,
 	ExchangeActionDeadlineError: NOT_SENT_IN_TIME,
 	ExchangeRequestInvalidatedError: coded("identity-changed"),
+	ExchangeResponseUnverifiedError: coded("request-unconfirmed"),
 	FundsActionLockTimeoutError: coded("funds-operation-busy"),
 	FundsActionLockUnavailableError: coded("funds-coordination-unavailable"),
 	MissingWalletError: coded("wallet-unavailable"),
@@ -368,6 +373,13 @@ export function classifyActionError(error: unknown): ActionFailure {
 	if (error.name === "AbstractWalletError") return getWalletSigningFailure(error.cause);
 	if (error.name === "LegalActionNotAllowedError" && typeof error.reason === "string") {
 		return coded(LEGAL_REASON_CODES[error.reason] ?? "access-unavailable");
+	}
+	if (
+		error.name === "TradingAuthorizationIncompleteError" &&
+		isRecord(error.cause) &&
+		error.cause.name === "BuilderFeeApprovalInProgressError"
+	) {
+		return BUILDER_FEE_APPROVAL_PENDING;
 	}
 	if (error.name === "AgentStatusError") {
 		return coded(error.reason === "rate_limited" ? "rate-limited" : "trading-authorization");

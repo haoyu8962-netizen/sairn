@@ -45,6 +45,8 @@ const JAVASCRIPT_TYPES = new Set([
 
 let assetSyncQueue = Promise.resolve();
 let shellWrites = 0;
+// A pending or completed quota deletion invalidates a concurrent navigation's observation that no shell existed.
+let quotaCleanups = 0;
 
 self.addEventListener("install", () => self.skipWaiting());
 self.addEventListener("activate", (event) => {
@@ -131,7 +133,8 @@ self.addEventListener("fetch", (event) => {
 
 function navigationStaleWhileRevalidate(request, cacheName, cacheKey, event) {
 	const cache = caches.open(cacheName).catch(() => undefined);
-	const cached = cache.then((value) => value?.match(cacheKey)).catch(() => undefined);
+	const cached = cache.then((value) => value?.match(cacheKey));
+	const firstTakeover = cached.then((shell) => !shell, () => false);
 	const fetched = fetch(request);
 	const refresh = fetched
 		.then(async (response) => {
@@ -139,11 +142,11 @@ function navigationStaleWhileRevalidate(request, cacheName, cacheKey, event) {
 			const copy = response.clone();
 			const spare = response.clone();
 			const value = await cache;
-			if (value) await afterShellPut(value.put(cacheKey, copy), value, cacheKey, spare);
+			if (value) await afterShellPut(value.put(cacheKey, copy), value, cacheKey, spare, firstTakeover);
 		})
 		.catch(() => undefined);
 	event.waitUntil(refresh);
-	return cached.then((value) => value || fetched);
+	return cached.then((value) => value || fetched, () => fetched);
 }
 
 function isCacheableShell(response) {
@@ -162,8 +165,13 @@ async function navigationNetworkFirst(request, cacheName, cacheKey, event) {
 		if (isCacheableShell(response)) {
 			const copy = response.clone();
 			const spare = response.clone();
+			// The background sync needs to distinguish a first visit from a missing manifest after cleanup. Start the
+			// lookup alongside the write; neither the network response nor the shell put waits for it.
+			const firstTakeover = cache.then((value) => value?.match(cacheKey)).then((shell) => !shell, () => false);
 			event.waitUntil(
-				cache.then((value) => value && afterShellPut(value.put(cacheKey, copy), value, cacheKey, spare)).catch(() => undefined),
+				cache
+					.then((value) => value && afterShellPut(value.put(cacheKey, copy), value, cacheKey, spare, firstTakeover))
+					.catch(() => undefined),
 			);
 			return response;
 		}
@@ -179,23 +187,30 @@ async function navigationNetworkFirst(request, cacheName, cacheKey, event) {
 
 // Runs after the v10 shell write. A write refused for quota empties the asset cache, which is rebuildable and shares
 // the origin's quota with the shell, and tries once more with the spare copy, unless another shell was stored in the
-// meantime; any other failure is swallowed as in v10. A stored shell queues the asset sync.
-function afterShellPut(put, cache, cacheKey, spare) {
+// meantime. Every successful cleanup needs a sync of the surviving shell, even if the second put fails.
+function afterShellPut(put, cache, cacheKey, spare, firstTakeover) {
 	return put.then(
 		() => {
 			shellWrites += 1;
-			return queueAssetSync();
+			return queueAssetSync(firstTakeover, shellWrites === 1 ? spare : undefined);
 		},
 		async (error) => {
 			if (error?.name !== "QuotaExceededError") return;
 			const writes = shellWrites;
-			await Promise.resolve()
+			quotaCleanups += 1;
+			const emptied = await Promise.resolve()
 				.then(() => caches.delete(ASSET_CACHE))
-				.catch(() => undefined);
-			if (shellWrites !== writes) return;
-			await cache.put(cacheKey, spare);
-			shellWrites += 1;
-			return queueAssetSync();
+				.catch(() => false);
+			if (!emptied) quotaCleanups -= 1;
+			if (shellWrites !== writes) return emptied ? queueAssetSync() : undefined;
+			const firstShell = !emptied && writes === 0 ? spare.clone() : undefined;
+			try {
+				await cache.put(cacheKey, spare);
+				shellWrites += 1;
+			} catch {
+				if (!emptied) return;
+			}
+			return queueAssetSync(emptied ? false : firstTakeover, firstShell);
 		},
 	);
 }
@@ -204,8 +219,8 @@ function assetManifestKey() {
 	return new URL(ASSET_MANIFEST, self.location.origin).href;
 }
 
-function queueAssetSync() {
-	const run = assetSyncQueue.then(syncAssets).catch(() => undefined);
+function queueAssetSync(firstTakeover = false, firstShell) {
+	const run = assetSyncQueue.then(() => syncAssets(firstTakeover, firstShell)).catch(() => undefined);
 	assetSyncQueue = run;
 	return run;
 }
@@ -213,11 +228,11 @@ function queueAssetSync() {
 // One sync at a time; every failure is ignored. The time limit aborts only the requests the sync makes: the sync then
 // waits for its Cache API operations to finish on their own, so a late delete can never land after the next sync. A
 // Cache API operation that never returns therefore holds back every later sync of this worker (never a shell write).
-async function syncAssets() {
+async function syncAssets(firstTakeover, firstShell) {
 	const controller = new AbortController();
 	const timer = setTimeout(() => controller.abort(), ASSET_SYNC_TIMEOUT_MS);
 	try {
-		await reconcileAssets(controller.signal);
+		await reconcileAssets(controller.signal, firstTakeover, firstShell);
 	} finally {
 		clearTimeout(timer);
 		controller.abort();
@@ -229,7 +244,7 @@ async function syncAssets() {
 // asset cache was last reconciled with. On first takeover it is just the first list seen, whose assets the page's own
 // loads store (the other layout's list and the locale catalogs of other languages are not guaranteed to be cached). It
 // moves only after every listed asset is in the cache, so an interrupted sync is simply done again by the next one.
-async function reconcileAssets(signal) {
+async function reconcileAssets(signal, firstTakeover, firstShell) {
 	const shellCache = await openCache(SHELL_CACHE);
 	if (!shellCache || signal.aborted) return;
 	const cache = await openCache(ASSET_CACHE);
@@ -237,14 +252,26 @@ async function reconcileAssets(signal) {
 	let state = await readAssetState(shellCache, cache);
 	if (!state || signal.aborted || sameAssets(state.recorded, state.wanted)) return;
 	if (!state.recorded) {
-		await writeAssetManifest(cache, state.wanted);
-		return;
+		const cold = await firstTakeover;
+		if (signal.aborted) return;
+		if (cold && firstShell && quotaCleanups === 0) {
+			// Both tabs can receive the first shell while the second navigation refreshes the cached shell.
+			const servedAssetsMatch = shellWrites === 1 ||
+				sameAssets(await firstShell.text().then(shellAssetUrls, () => undefined), state.wanted);
+			if (signal.aborted) return;
+			if (servedAssetsMatch && quotaCleanups === 0) {
+				await writeAssetManifest(cache, state.wanted);
+				return;
+			}
+		}
+		await writeAssetManifest(cache, []).catch(() => undefined);
+		if (signal.aborted) return;
 	}
 	const keys = await cache.keys();
 	if (signal.aborted) return;
 	state = await readAssetState(shellCache, cache);
-	if (!state?.recorded || signal.aborted || sameAssets(state.recorded, state.wanted)) return;
-	const { wanted, recorded } = state;
+	if (!state || signal.aborted || sameAssets(state.recorded, state.wanted)) return;
+	const { wanted, recorded = [] } = state;
 	const keep = new Set([...wanted, ...recorded, assetManifestKey()]);
 	await Promise.allSettled(keys.filter((key) => !keep.has(key.url)).map((key) => cache.delete(key)));
 	const queue = [...wanted];
@@ -278,11 +305,9 @@ async function readAssetState(shellCache, cache) {
 	return { wanted: shellAssetUrls(html), recorded: Array.isArray(recorded) ? recorded : undefined };
 }
 
-function readCachedText(cache, key) {
-	return Promise.resolve()
-		.then(() => cache.match(key))
-		.then((value) => value?.text())
-		.catch(() => undefined);
+async function readCachedText(cache, key) {
+	const response = await cache.match(key);
+	return response?.text();
 }
 
 function writeAssetManifest(cache, hrefs) {
