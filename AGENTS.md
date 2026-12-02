@@ -212,6 +212,7 @@ pnpm --dir apps/terminal exec vitest run \
   src/lib/tests/exchange-start-deadline.test.tsx \
   src/lib/tests/exchange-signing-deadline.test.tsx \
   src/lib/tests/builder-fee-approval.test.tsx \
+  src/lib/tests/builder-fee-approval-cross-tab.test.tsx \
   src/lib/tests/global-settings-store.test.ts \
   src/lib/tests/global-settings-cross-window.test.ts \
   src/lib/tests/global-settings-modal.test.tsx \
@@ -238,6 +239,8 @@ pnpm --dir apps/terminal exec vitest run \
   src/lib/tests/use-agent-status-cache.test.tsx \
   src/lib/tests/use-agent-wallet.test.tsx \
   src/lib/tests/establish-connection-modal.test.tsx \
+  src/lib/tests/establish-connection-offline.test.tsx \
+  src/lib/tests/vault-agent-registration-offline.test.tsx \
   src/lib/tests/use-explicit-agent-approval.test.tsx \
   src/lib/tests/hl-active-owner-lease.test.ts \
   src/lib/tests/hl-agent-signer-eviction.test.ts \
