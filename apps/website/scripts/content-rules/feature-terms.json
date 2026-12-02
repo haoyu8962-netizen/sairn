@@ -1,5 +1,19 @@
 {
 	"about": "Product-feature wording (work package F, deliverable 1): a draft, glossary term or Q&A file that uses one of these terms must cite feature claims (front matter or top-level `claims`, plan R14). Only features confirmed in the website or terminal source are listed; `source` names where. English terms apply to every locale, because the product names stay in Latin script in translations too. `locales` limits a localized term to those locales; the localized terms are the terminal's own translations of the same interface label.",
+	"protocolUse": {
+		"about": "R14 and the protocol's own staking (operator decision 2026-12-03): the staking and withdrawal words of the terms listed in `terms` also describe how the protocol works (a HIP-3 deployer stakes HYPE, validators slash it, the deployer withdraws it). A match of `words` passes without a claim only when its sentence matches one of `subjects` (who stakes) and neither `users` (a user doing it) nor `imperative` (the bare verb first), and the lines within `window` lines of it (a paragraph, heading, list item or table cell is one line) match none of `product` (this website or terminal, the reader, offering it, money to earn). Anything else needs a claim: when the checker cannot tell a protocol use from a product use, it refuses.",
+		"terms": ["account.staking", "funds.withdraw", "zh-hans.account", "zh-hant.account", "ja.account", "ko.account"],
+		"words": { "pattern": "^(?:stak(?:e|es|ed|ing)|withdraw(?:s|al|als|ing|n)?|质押|質押|ステーキング|스테이킹)$", "flags": "iu" },
+		"subjects": [
+			{ "pattern": "\\bHYPE\\b", "flags": "u" },
+			{ "pattern": "\\b(?:deployers?|validators?|delegators?|HIP-3|the protocol|protocol's)\\b|\\bslash(?:es|ed|ing)?\\b", "flags": "iu" },
+			{ "pattern": "部署方|部署者|验证者|驗證者|验证人|驗證人|协议|協議|罚没|罰沒|デプロイヤー|デプロイ者|バリデーター|プロトコル|スラッシュ|배포자|디플로이어|검증자|밸리데이터|프로토콜|슬래싱", "flags": "u" }
+		],
+		"users": { "pattern": "\\b(?:users?|traders?|customers?|clients?|investors?|holders?|anyone|everyone|everybody|people|retail|members?)\\b|用户|用戶|交易者|投资者|投資者|任何人|大家|ユーザー|トレーダー|投資家|誰でも|사용자|이용자|트레이더|투자자|누구나", "flags": "iu" },
+		"imperative": { "pattern": "^[\\s*_\"'(\\[-]*(?:stake|unstake|withdraw)\\b", "flags": "iu" },
+		"product": { "pattern": "\\{\\{\\s*value:\\s*brand\\.|\\{BRAND_[A-Z_]+\\}|\\b(?:we|our|ours|us|you|your|yours|yourself)\\b|\\b(?:apps?|application|terminal|platform|site|website|dashboard|interface|UI|buttons?|tabs?|menus?|screens?|click(?:s|ing)?|tap(?:s|ping)?|one-click|sign(?:ing)?[\\s-]?(?:in|up)|log(?:ging)?[\\s-]?in|connect(?:ing)? (?:a |your )?wallet)\\b|\\b(?:offer(?:s|ed|ing)?|available|availability|features?|tools?|services?|directly|instantly|easily|easy|simple|seamless(?:ly)?|here)\\b|\\b(?:earn(?:s|ed|ing)?|rewards?|yields?|APY|APR|income|profits?)\\b|我们|我們|本站|本平台|你|您|应用|應用|终端|終端|平台|一键|一鍵|点击|點擊|收益|奖励|獎勵|年化|立即|提供|可用|私たち|当社|本サイト|あなた|アプリ|ターミナル|プラットフォーム|ワンクリック|クリック|タップ|報酬|利回り|今すぐ|우리|저희|당사|당신|여러분|앱|터미널|플랫폼|원클릭|클릭|보상|수익|이자|지금", "flags": "iu" },
+		"window": 2
+	},
 	"terms": [
 		{ "id": "order.twap", "category": "order type", "pattern": "\\bTWAP\\b", "flags": "u", "source": "src/config/faq.ts (order types answer); apps/terminal/src/domain/trade/twap.ts" },
 		{ "id": "order.scale", "category": "order type", "pattern": "\\bscal(?:e|ed) orders?\\b", "flags": "iu", "source": "src/config/faq.ts; src/components/Features.astro" },

@@ -1,0 +1,130 @@
+// R14 and the protocol's own staking (operator decision 2026-12-03): "stake", "staking" and "withdraw" also describe
+// how the protocol works (a HIP-3 deployer stakes HYPE; validators slash it; the deployer withdraws it once its markets
+// are settled). Such a use passes without a feature claim. Wording that suggests this website or its terminal offers
+// staking or withdrawals still needs a claim, and so does anything the checker cannot tell apart: a sentence passes
+// only when it names who stakes (a deployer, a validator, HYPE, HIP-3, the protocol), names no user, does not start
+// with the bare verb, and neither it nor the lines around it speak of this product, the reader, or money to be earned.
+
+import assert from "node:assert/strict";
+import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { dirname, join, resolve } from "node:path";
+import test from "node:test";
+import { fileURLToPath } from "node:url";
+import { checkFiles, loadRuleSet, rulesVersion } from "../scripts/content-rules/checker.mjs";
+
+const WEBSITE_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
+const RULES = loadRuleSet({ localesDir: resolve(WEBSITE_ROOT, "tests/fixtures/content-rules/locales") });
+
+function draft(body, { locale = "en", claims = [] } = {}) {
+	const english = locale === "en";
+	return [
+		"---",
+		"id: fixture-r14",
+		`locale: ${locale}`,
+		`title: ${english ? "A test draft about perpetual contracts" : "永续合约测试稿件的标题"}`,
+		`description: ${english ? "A short description of the test draft for the checker." : "这是一篇给检查器用的测试稿件的简短说明。"}`,
+		"keyPoints:",
+		...(english
+			? ["  - The first point of the draft.", "  - The second point of the draft.", "  - The third point of the draft."]
+			: ["  - 第一个要点。", "  - 第二个要点。", "  - 第三个要点。"]),
+		"revision: 1",
+		...(english ? [] : ["translatedFrom: 1"]),
+		"rules: [R1]",
+		`claims: [${claims.join(", ")}]`,
+		"answers:\n  - group: test.what_is\n    anchor: first-section",
+		"related: []",
+		"nativeReviewed: false",
+		"---",
+		"",
+		body,
+	].join("\n");
+}
+
+async function r14(body, options = {}) {
+	const directory = mkdtempSync(join(tmpdir(), "check-r14-"));
+	const name = `${options.locale ?? "en"}.md`;
+	mkdirSync(directory, { recursive: true });
+	writeFileSync(join(directory, name), draft(body, options));
+	const result = await checkFiles({ ruleSet: RULES, cwd: WEBSITE_ROOT, type: "learn", files: [join(directory, name)] });
+	return result.files.flatMap((file) => file.problems).filter((problem) => problem.rule === "R14");
+}
+
+const article = (lead, section = "The section explains the idea.") =>
+	`${lead}\n\n## First section {#first-section}\n\n${section}\n`;
+const LEAD = "HIP-3 markets are perpetual markets that a deployer defines and runs on Hyperliquid.";
+
+const PROTOCOL = [
+	"A deployer must stake HYPE before it can deploy a perp dex.",
+	"Validators can slash a deployer's staked HYPE through a stake-weighted vote.",
+	"Once all of a dex's assets are settled, the deployer can withdraw its staked HYPE.",
+	"The deployer staking requirement is set by the protocol.",
+	"Under HIP-3, the staking requirement is maintained for a period after the dex is deployed.",
+	"Slashed stake is burned under HIP-3 rules.",
+];
+
+test("staking and withdrawals that describe the protocol pass without a claim", async () => {
+	for (const sentence of PROTOCOL) {
+		assert.deepEqual(await r14(article(LEAD, sentence)), [], sentence);
+	}
+	assert.deepEqual(await r14(article(`${LEAD} A deployer stakes HYPE to list markets.`)), [], "in the lead");
+	assert.deepEqual(await r14(`${LEAD}\n\n## Deployer staking {#first-section}\n\nThe deployer stakes HYPE.\n`), [], "a heading that names the deployer");
+	const table = "| Role | Duty |\n| --- | --- |\n| Deployer | Stakes HYPE |\n| Validators | Vote to slash a deployer |\n";
+	assert.deepEqual(await r14(article(LEAD, table)), [], "a table cell that names HYPE");
+	assert.deepEqual(await r14(article(LEAD, "- A deployer stakes HYPE.\n- Validators can slash it.\n")), [], "list items");
+});
+
+test("wording that offers staking or withdrawals, or cannot be told apart, still needs a claim", async () => {
+	const product = [
+		"You can stake HYPE in a few taps.",
+		"Stake HYPE with {{value:brand.name}}.",
+		"Deployers stake HYPE on our platform.",
+		"Staking is available for HIP-3 deployers.",
+		"Users can withdraw USDC at any time.",
+		"Traders can withdraw from HIP-3 markets.",
+		"Validators earn staking rewards.",
+		"Staking matters.",
+		"Withdraw your stake once the deployer settles.",
+		"The terminal shows a deployer's staked HYPE.",
+		"Deployers stake HYPE. You can do the same here.",
+	];
+	for (const sentence of product) {
+		const problems = await r14(article(LEAD, sentence));
+		assert.ok(problems.length >= 1, sentence);
+	}
+	assert.equal((await r14(`${LEAD}\n\n## Staking requirement {#first-section}\n\nA deployer stakes HYPE.\n`)).length, 1, "a heading without a protocol role");
+	const row = "| Deployer | Stakes HYPE | Available in the app |\n| --- | --- | --- |\n| a | b | c |\n";
+	assert.equal((await r14(article(LEAD, row))).length, 1, "a table row that offers it");
+});
+
+test("the protocol exception covers only staking and withdrawals", async () => {
+	const terms = async (sentence) => (await r14(article(LEAD, sentence))).map((problem) => /\((.+?)\)/.exec(problem.message)[1]);
+	assert.deepEqual(await terms("A deployer can place limit orders on its dex."), ["order.limit"]);
+	assert.ok((await terms("A deployer can deposit HYPE into vaults.")).includes("account.vaults"));
+	assert.ok((await terms("A deployer can deposit HYPE into vaults.")).includes("funds.deposit"));
+	assert.deepEqual(await terms("A deployer can swap HYPE."), ["funds.swap"]);
+});
+
+test("a protocol use does not hide a later use of the same word that is not one", async () => {
+	const near = await r14(article("A deployer stakes HYPE. Staking is one tap away.", "Text."));
+	assert.equal(near.length, 1, "a product cue on the same line refuses the protocol sentence too");
+
+	const problems = await r14(article("A deployer stakes HYPE.", "Staking matters."));
+	assert.equal(problems.length, 1);
+	assert.match(problems[0].message, /"Staking" names a product feature \(account\.staking\)/);
+});
+
+test("the localized staking words follow the same rule", async () => {
+	const zh = (lead) => `${lead}\n\n## 第一节 {#first-section}\n\n这一节解释这个概念的含义和背景。\n`;
+	assert.deepEqual(await r14(zh("部署方需要质押 HYPE 才能部署永续合约交易所，验证者可以罚没这部分质押。"), { locale: "zh-Hans" }), []);
+	assert.equal((await r14(zh("在我们的应用里一键质押 HYPE，部署方也这样做。"), { locale: "zh-Hans" })).length, 1);
+	assert.equal((await r14(zh("用户可以质押 HYPE 获得收益。"), { locale: "zh-Hans" })).length, 1);
+	assert.equal((await r14(zh("部署方可以使用金库。"), { locale: "zh-Hans" })).length, 1, "金库 is not covered");
+});
+
+test("the protocol-use lists are part of the rules version", () => {
+	assert.ok(RULES.protocolUse, "the rule set carries the protocol-use lists");
+	assert.equal(rulesVersion(RULES), RULES.version);
+	const wider = { ...RULES, protocolUse: { ...RULES.protocolUse, window: RULES.protocolUse.window + 1 } };
+	assert.notEqual(rulesVersion(wider), RULES.version);
+});
