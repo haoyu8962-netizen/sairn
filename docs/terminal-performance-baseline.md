@@ -433,6 +433,51 @@ The sixth round (commit `4af147fd`) changed one classification function in the d
 3,286,638 in total (+16), 1,626,663 static trade startup, 117,769 mobile and 201,070 desktop, with the desktop runtime
 increment 918 bytes under its allowance. Later commits on the branch change tests and documents only.
 
+## Quota batch total re-baseline (2026-12-02)
+
+Ten pull requests, [#54](https://github.com/haoyu8962-netizen/sairn/pull/54) to
+[#63](https://github.com/haoyu8962-netizen/sairn/pull/63), each passed CI on its own branch. Built together, the
+pairing-on client total read +10,272 over the 3,715,002 baseline against the 10,000-byte allowance, 272 bytes over; every
+other reading passed. The operator chose on 2026-12-02 to merge them and re-baseline afterwards.
+
+Paired protocol builds, run one after the other in two clean detached worktrees on the same machine: `main` `9a1b4e8e`
+(before the ten merges) and `main` `08e473b2` (after them). Both with Node 22.15.0, pnpm 10.21.0,
+`pnpm install --frozen-lockfile --prefer-offline`, the chart library copied from a local checkout, no
+`apps/terminal/.env.local`, `NODE_ENV=production`, `NITRO_PRESET=node-server` and the same fixed identity
+(`SAIRN_BUILD_SHA=08e473b20959394ea706b981df95952df6b2a119`, `SAIRN_RELEASE_ID=quota-batch-rebaseline`,
+`SAIRN_BUILD_TIME=2026-12-02T00:00:00.000Z`), pairing off then pairing on, each followed by `perf:startup`. All steps
+exited 0 except the pairing-on build of `08e473b2`, which stopped at the budget check as expected.
+
+| Metric | `9a1b4e8e` off | `08e473b2` off | Change | `9a1b4e8e` on | `08e473b2` on | Change |
+|---|---:|---:|---:|---:|---:|---:|
+| Client chunks | 466 | 466 | 0 | 467 | 467 | 0 |
+| All client JS + CSS | 3,717,131 | 3,722,832 | +5,701 | 3,719,571 | 3,725,252 | +5,681 |
+| Static trade startup (107 assets) | 1,686,187 | 1,690,595 | +4,408 | 1,687,250 | 1,691,445 | +4,195 |
+| Mobile runtime increment | 121,607 | 121,766 | +159 | 121,606 | 121,749 | +143 |
+| Desktop runtime increment | 209,521 | 209,656 | +135 | 209,411 | 209,583 | +172 |
+| `trade-terminal-page` | 131,559 | 131,566 | +7 | 131,531 | 131,550 | +19 |
+| `token-selector-popup` | 16,246 | 16,222 | −24 | 16,244 | 16,216 | −28 |
+| `vaults-page` | 30,913 | 30,832 | −81 | 30,911 | 30,827 | −84 |
+
+A chunk-by-chunk comparison of the pairing-on asset directories (gzip level 9, so approximate) puts the increase in the
+market search code moving into the new `market-selector` chunk (+2,264 against −2,086 in `search`), the TWAP
+attribution and lock-wait logic in `use-pending-twap-store` (+2,104), the signing changes bundled into
+`vendor-tanstack-router` (+1,681: offline click capture, builder fee coordination), the lazily loaded catalogs
+(+1,157: two builder fee messages in all 14 languages) and `client-root` (+357).
+
+Change to the baselines:
+
+- The client total is raised by the measured pairing-on increase, +5,681, to 3,720,683; its allowance stays 10,000.
+  `08e473b2` then has 5,431 bytes left with pairing on (the room `9a1b4e8e` had) and 7,851 with pairing off.
+- The other baselines are unchanged: every other reading passed, `trade-terminal-page` keeps 372 (off) and 388 (on)
+  bytes, above the 200 the release precheck asks for, and the mobile runtime increment keeps 956 (off) and 973 (on).
+
+Limits:
+
+- This is a byte measurement, not a browser timing.
+- Both sides use one fixed identity that names the head commit; that is a label, not the base tree's commit. A release
+  is built from the merge commit that carries this change, whose identity differs.
+
 ## Trade-page re-baseline before release p43 (2026-11-30)
 
 The release precheck for p43 built `main` `9710733e` in the release worktree `sairn-release-p43-1130` with the release
