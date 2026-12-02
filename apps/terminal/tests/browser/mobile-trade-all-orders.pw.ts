@@ -1003,7 +1003,7 @@ for (const { viewport, locales } of [
 				await orderType.click();
 				await page.getByRole("menuitem", { name: order, exact: true }).click();
 				await expect(page.locator("[data-fixture-form]")).toHaveAttribute("data-order-type", ORDER_TYPE_IDS[index]);
-				await expect(orderType).toHaveText(order);
+				await expect(orderType).toHaveText(labels.triggers[index]);
 				await expect(page.getByRole("button", { name: labels.isolated, exact: true })).toBeVisible();
 				await expect(page.getByRole("textbox", { name: labels.size, exact: true })).toBeVisible();
 				await expectMobileGeometry(page);

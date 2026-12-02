@@ -3,7 +3,7 @@ import { msg } from "@lingui/core/macro";
 import { MobileTradeOrderSplit } from "@/components/trade/mobile/mobile-trade-order-split";
 import { MobileTradeView } from "@/components/trade/mobile/mobile-trade-view";
 import { TradeFormFields } from "@/components/trade/tradebox/trade-form-fields";
-import { ADVANCED_ORDER_TYPES, ORDER_TYPE_MESSAGES } from "@/config/trade";
+import { ADVANCED_ORDER_TYPES, getCompactOrderTypeMessage, ORDER_TYPE_MESSAGES } from "@/config/trade";
 import { TRADE_PANEL_LABELS } from "@/config/trade-panel-labels";
 import { useOrderEntryData } from "@/hooks/trade/use-order-entry-data";
 import { useIsMobile } from "@/hooks/use-mobile";
@@ -117,6 +117,11 @@ const orderEntryFixture = {
 				i18n._(ORDER_TYPE_MESSAGES.market),
 				i18n._(TRADE_PANEL_LABELS.limit),
 				...ADVANCED_ORDER_TYPES.map((type) => i18n._(ORDER_TYPE_MESSAGES[type])),
+			],
+			triggers: [
+				i18n._(ORDER_TYPE_MESSAGES.market),
+				i18n._(TRADE_PANEL_LABELS.limit),
+				...ADVANCED_ORDER_TYPES.map((type) => i18n._(getCompactOrderTypeMessage(type) ?? ORDER_TYPE_MESSAGES[type])),
 			],
 			cross: i18n._(TRADE_PANEL_LABELS.cross),
 			isolated: i18n._(msg`Isolated`),

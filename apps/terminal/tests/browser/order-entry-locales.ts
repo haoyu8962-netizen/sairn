@@ -20,6 +20,8 @@ export interface OrderEntryLabels {
 	orderType: string;
 	advancedOrderTypes: string;
 	orders: string[];
+	/** What the phone order-type trigger shows: the take-profit types use their compact names there. */
+	triggers: string[];
 	cross: string;
 	isolated: string;
 	marginMode: string;
