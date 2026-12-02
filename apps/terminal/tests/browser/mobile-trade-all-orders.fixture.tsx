@@ -1,9 +1,14 @@
 import { i18n } from "@lingui/core";
+import { msg } from "@lingui/core/macro";
 import { MobileTradeOrderSplit } from "@/components/trade/mobile/mobile-trade-order-split";
 import { MobileTradeView } from "@/components/trade/mobile/mobile-trade-view";
 import { TradeFormFields } from "@/components/trade/tradebox/trade-form-fields";
+import { ADVANCED_ORDER_TYPES, ORDER_TYPE_MESSAGES } from "@/config/trade";
+import { TRADE_PANEL_LABELS } from "@/config/trade-panel-labels";
 import { useOrderEntryData } from "@/hooks/trade/use-order-entry-data";
 import { useIsMobile } from "@/hooks/use-mobile";
+import { areFontsReady, fontTextForLocale, waitForFonts } from "@/lib/fonts/font-readiness";
+import { dynamicActivate } from "@/lib/i18n";
 import { createI18nRoot } from "@/lib/tests/harness/react";
 import { toNumberOrZero } from "@/lib/trade/numbers";
 import { messages } from "@/locales/en/messages.po";
@@ -20,6 +25,7 @@ import {
 } from "@/stores/use-order-entry-store";
 import { DesktopOrderEntryGrid } from "./desktop-order-entry-grid.fixture";
 import {
+	type FixtureMarginMode,
 	setFixtureState,
 	useFixtureState,
 	useSelectedMarketInfo,
@@ -68,6 +74,55 @@ function DesktopFields() {
 }
 
 const quietAudit = new URLSearchParams(window.location.search).has("quiet-audit");
+
+const ORDER_ENTRY_FONT_SPECS = ["400", "500", "600", "700"].map((weight) => `${weight} 13px "IBM Plex Sans Variable"`);
+
+/**
+ * Switches the interface language the way the language menu does (`dynamicActivate` with the real lazy catalog),
+ * without adding a control that would change the fixture's layout, and reads the expected header labels from the
+ * active catalog through the same message descriptors the order form renders.
+ */
+const orderEntryFixture = {
+	async activate(locale: string) {
+		await dynamicActivate(locale);
+		const text = fontTextForLocale(locale);
+		await waitForFonts(ORDER_ENTRY_FONT_SPECS, text);
+		await document.fonts.ready;
+		return { locale: i18n.locale, fontsReady: areFontsReady(ORDER_ENTRY_FONT_SPECS, text) };
+	},
+	setMarginMode(marginMode: FixtureMarginMode) {
+		setFixtureState({ marginMode });
+	},
+	labels() {
+		return {
+			orderType: i18n._(TRADE_PANEL_LABELS.orderType),
+			advancedOrderTypes: i18n._(TRADE_PANEL_LABELS.advancedOrderTypes),
+			orders: [
+				i18n._(ORDER_TYPE_MESSAGES.market),
+				i18n._(TRADE_PANEL_LABELS.limit),
+				...ADVANCED_ORDER_TYPES.map((type) => i18n._(ORDER_TYPE_MESSAGES[type])),
+			],
+			cross: i18n._(TRADE_PANEL_LABELS.cross),
+			isolated: i18n._(msg`Isolated`),
+			marginMode: i18n._(TRADE_PANEL_LABELS.marginMode),
+			size: i18n._(TRADE_PANEL_LABELS.size),
+			useMax: i18n._(msg`Use max available balance`),
+			price: i18n._(msg`Price`),
+			startPrice: i18n._(msg`Start Price`),
+			endPrice: i18n._(msg`End Price`),
+			advancedSettings: i18n._(msg`Advanced Settings`),
+			triggerPrice: i18n._(msg`Trigger Price`),
+			maxPrice: i18n._(msg`Max Price`),
+		};
+	},
+};
+
+declare global {
+	interface Window {
+		__orderEntryFixture?: typeof orderEntryFixture;
+	}
+}
+window.__orderEntryFixture = orderEntryFixture;
 
 function Fixture() {
 	const { data: market } = useSelectedMarketInfo();

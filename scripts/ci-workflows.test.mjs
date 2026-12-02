@@ -17,6 +17,7 @@ const PULL_REQUEST_WORKFLOWS = [
 	"static-checks.yml",
 	"website-build.yml",
 	"slider-browser.yml",
+	"account-tables-browser.yml",
 	"claude-code-review.yml",
 ];
 const TERMINAL_VITEST_STEP = "Test every terminal Vitest file";
@@ -25,6 +26,7 @@ const TERMINAL_VITEST_FLAGS = ["--maxWorkers=4", "--shard=expression/2"];
 const SINGLE_JOB_WORKFLOWS = {
 	"terminal-tests.yml": "terminal-tests",
 	"slider-browser.yml": "terminal-browser",
+	"account-tables-browser.yml": "account-tables",
 	"production-build.yml": "terminal",
 	"website-build.yml": "website",
 };
@@ -220,6 +222,28 @@ test("shards every browser invocation by test, in two jobs", () => {
 		true,
 		"a shard runs every browser suite and outran a 15-minute limit; keep at least 25 minutes",
 	);
+});
+
+test("runs the account table locale regression in its own sharded workflow, started like the browser regressions", () => {
+	const tables = readWorkflow("account-tables-browser.yml");
+	const browser = readWorkflow("slider-browser.yml");
+	const pathFilters = (source) => [.../^      - "([^"]+)"$/gm[Symbol.matchAll](source)].map((match) => match[1]);
+
+	assert.deepEqual(pathFilters(tables), [
+		".github/workflows/account-tables-browser.yml",
+		...pathFilters(browser).filter((path) => path !== ".github/workflows/slider-browser.yml"),
+	], "both browser workflows must start for the same changes, each also for its own file");
+	assert.match(tables, /\n    strategy:\n      fail-fast: false\n      matrix:\n        shard: \[1, 2, 3\]\n    name: /);
+	assert.equal(countOccurrences(tables, "exec playwright test"), 1);
+	assert.equal(
+		tables.includes(
+			"--config tests/browser/account-tables.playwright.config.ts\n          --fully-parallel --shard=${{ matrix.shard }}/3",
+		),
+		true,
+		"the account table suite must run sharded by test in all three jobs",
+	);
+	assert.equal(browser.includes("account-tables.playwright.config.ts"), false, "the suite would run twice");
+	assert.equal(Number(jobValue(workflowJobs(tables)["account-tables"], "timeout-minutes")) >= 25, true);
 });
 
 /** The one Vitest call of `terminal-tests.yml`: every collected file of apps/terminal, without path filters. */

@@ -1,6 +1,7 @@
 import type { UserNonFundingLedgerUpdatesResponse } from "@nktkas/hyperliquid";
 import Big from "big.js";
 import { CCTP_NETWORKS } from "@/config/cctp";
+import { isHyperCoreSystemAddress } from "@/domain/trade/hypercore-system-address";
 import { fetchTimeRangeHistory } from "@/lib/trade/history-pagination";
 
 type SdkAccountLedgerDelta = UserNonFundingLedgerUpdatesResponse[number]["delta"];
@@ -79,8 +80,6 @@ export interface AccountLedgerUsdcBridge {
 
 /** USDC is spot token 0 on both networks, so its system address is the base `0x2000…0000`. */
 const USDC_SPOT_SYSTEM_ADDRESS = "0x2000000000000000000000000000000000000000";
-const HYPE_SYSTEM_ADDRESS = "0x2222222222222222222222222222222222222222";
-const SPOT_SYSTEM_ADDRESS_PREFIX = "0x200000000000000000000000";
 
 const ARBITRUM_LOCATION: AccountLedgerLocation = { kind: "arbitrum" };
 const EARN_LOCATION: AccountLedgerLocation = { kind: "earn" };
@@ -122,14 +121,8 @@ export function getAccountLedgerUsdcBridge(isTestnet: boolean): AccountLedgerUsd
 	};
 }
 
-/** HyperCore moves tokens to HyperEVM through system addresses: `0x2222…` for HYPE, `0x2000…` plus the token index otherwise. */
-function isSystemAddress(address: string): boolean {
-	const normalized = address.toLowerCase();
-	return normalized === HYPE_SYSTEM_ADDRESS || normalized.startsWith(SPOT_SYSTEM_ADDRESS_PREFIX);
-}
-
 function getSendLocation(dex: string, address: string): AccountLedgerLocation {
-	return dex === "spot" && isSystemAddress(address) ? HYPEREVM_LOCATION : getDexLocation(dex);
+	return dex === "spot" && isHyperCoreSystemAddress(address) ? HYPEREVM_LOCATION : getDexLocation(dex);
 }
 
 /** The official terminal's classification of a `send` when it has no CCTP record for the transfer. */
@@ -183,7 +176,8 @@ function getSendAction(
 		return "withdrawal";
 	}
 	const betweenOwnBalances = hasSameAddress(delta.user, user) && hasSameAddress(delta.destination, user);
-	if (betweenOwnBalances || isSystemAddress(delta.user) || isSystemAddress(delta.destination)) return "transfer";
+	if (betweenOwnBalances || isHyperCoreSystemAddress(delta.user) || isHyperCoreSystemAddress(delta.destination))
+		return "transfer";
 	if (hasSameAddress(delta.destination, user) && hasSameAddress(delta.user, usdcBridge.evmContract)) return "deposit";
 	return "send";
 }
@@ -432,7 +426,7 @@ function buildAccountLedgerRowUnchecked(
 		case "spotTransfer": {
 			const incoming = hasSameAddress(delta.destination, user);
 			const nativeFee = createFee(delta.nativeTokenFee, "HYPE");
-			const throughHyperEvm = isSystemAddress(delta.user) || isSystemAddress(delta.destination);
+			const throughHyperEvm = isHyperCoreSystemAddress(delta.user) || isHyperCoreSystemAddress(delta.destination);
 			return {
 				...base,
 				action: getSpotTransferAction(delta, throughHyperEvm, subAccounts),

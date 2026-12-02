@@ -23,6 +23,12 @@ import {
 	MalformedHistoryPageError,
 	requireCompleteHistorySnapshot,
 } from "@/lib/trade/history-pagination";
+import {
+	getHistoryWalkPacer,
+	HISTORY_WALK_RATE_LIMIT_FALLBACK_MS,
+	requestPacedBaseWeightPage,
+} from "@/lib/trade/history-walk-pacer";
+import type { InfoWeightPacer } from "@/lib/trade/info-weight-pacer";
 
 const EMPTY_ADDRESS = "0x0000000000000000000000000000000000000000";
 const ACCOUNT_LEDGER_STALE_TIME_MS = 30_000;
@@ -56,6 +62,7 @@ export async function fetchRecentAccountLedgerUpdates(
 	info: InfoClient,
 	user: `0x${string}`,
 	signal: AbortSignal,
+	pacer: InfoWeightPacer,
 ): Promise<AccountLedgerUpdate[]> {
 	const endTime = Date.now();
 	const startTime = endTime - ACCOUNT_LEDGER_LIST_LOOKBACK_MS;
@@ -64,8 +71,13 @@ export async function fetchRecentAccountLedgerUpdates(
 		fetchPage: (pageStartTime, pageEndTime, pageSignal) =>
 			fetchHistoryPageWithRetry(
 				(requestSignal) =>
-					info.userNonFundingLedgerUpdates({ endTime: pageEndTime, startTime: pageStartTime, user }, requestSignal),
-				{ signal: pageSignal },
+					requestPacedBaseWeightPage(
+						pacer,
+						(pacedSignal) =>
+							info.userNonFundingLedgerUpdates({ endTime: pageEndTime, startTime: pageStartTime, user }, pacedSignal),
+						requestSignal,
+					),
+				{ rateLimitFallbackMs: HISTORY_WALK_RATE_LIMIT_FALLBACK_MS, signal: pageSignal },
 			),
 		getKey: getAccountLedgerUpdateKey,
 		getTime: (update) => update.time,
@@ -86,7 +98,13 @@ export function useAccountLedger({ enabled: requestedEnabled = true }: AccountLe
 	const user = address ?? EMPTY_ADDRESS;
 	const ledgerQuery = useQuery({
 		enabled,
-		queryFn: ({ signal }) => fetchRecentAccountLedgerUpdates(info, user, signal),
+		queryFn: ({ signal }) =>
+			fetchRecentAccountLedgerUpdates(
+				info,
+				user,
+				signal,
+				getHistoryWalkPacer(env === "Testnet" ? "testnet" : "mainnet"),
+			),
 		queryKey: accountLedgerQueryKey(env, user),
 		refetchOnReconnect: true,
 		refetchOnWindowFocus: false,

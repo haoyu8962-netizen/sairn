@@ -10,6 +10,7 @@ import {
 } from "@/domain/market/funding-rate-history";
 import { useOnlineStatus } from "@/hooks/use-mobile";
 import { useHyperliquid } from "@/lib/hyperliquid";
+import { getHistoryWalkPacer } from "@/lib/trade/history-walk-pacer";
 import { fetchMarketFundingHistory } from "@/lib/trade/market-funding-history";
 
 const MARKET_FUNDING_HISTORY_STALE_TIME_MS = 5 * 60_000;
@@ -97,7 +98,14 @@ export function useMarketFundingHistory({ coin, enabled, range }: Options): Mark
 	const query = useQuery({
 		enabled: queryEnabled,
 		queryFn: async ({ signal }): Promise<MarketFundingHistorySnapshot> => {
-			const rows = await fetchMarketFundingHistory({ coin, info, now: Date.now(), range, signal });
+			const rows = await fetchMarketFundingHistory({
+				coin,
+				info,
+				now: Date.now(),
+				pacer: getHistoryWalkPacer(env === "Testnet" ? "testnet" : "mainnet"),
+				range,
+				signal,
+			});
 			return {
 				buckets: bucketFundingRates(rows, FUNDING_HISTORY_RANGES[range].bucketMs),
 				receipt: { monotonicReceivedAt: performance.now(), receivedAt: Date.now() },

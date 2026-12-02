@@ -60,6 +60,12 @@ export function promoteTwapReservationToActive(
 	return true;
 }
 
+/**
+ * Settles the reservations of one creation under the asset lock the caller already holds, after it
+ * re-read the evidence under that lock. A TWAP that has ended (no `activeStartedAt`) releases the
+ * pending reservation and the active reservation of its exact id in this same lease, so neither is
+ * released before the ending was confirmed; a running TWAP promotes the pending reservation.
+ */
 export function reconcileTwapOrderAssetReservation(
 	lease: OrderAssetLockLease,
 	input: {

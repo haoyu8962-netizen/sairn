@@ -25,6 +25,10 @@ Send transfers tokens between accounts on Hyperliquid (HyperCore). Its dialog na
 the network and directs users wanting Arbitrum USDC to Withdraw. It does not bridge
 to Arbitrum; `signatureChainId` identifies the signing domain, not the destination
 network. Withdraw keeps its route-selected Arbitrum behavior described below.
+Send refuses HyperCore system addresses (`0x2222…` and `0x2000…` plus a token index),
+which move tokens to HyperEVM, in the form and at the execution boundary; the rule,
+the official terminal's behavior and the deliberate deviation are in
+[Runtime guardrails §2](runtime-guardrails.md#2-funding-paths) (Send rules, 2026-12-01).
 
 In Deposits and Withdrawals a CCTP withdrawal, which HyperCore records as a `send` to
 USDC's spot system address, is listed as Withdrawal with HyperEVM as its destination;

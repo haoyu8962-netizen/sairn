@@ -2436,6 +2436,7 @@ msgid "Deposit native USDC on Arbitrum from your connected wallet."
 msgstr "從您已連結的錢包存入 Arbitrum 上的原生 USDC。"
 
 #: src/components/trade/tradebox/cctp-deposit-tracking-notifier.tsx
+#: src/components/trade/tradebox/cctp-deposit-tracking-notifier.tsx
 #: src/components/trade/tradebox/deposit-modal.tsx
 #: src/components/trade/tradebox/deposit-modal.tsx
 #: src/components/trade/tradebox/embedded-deposit-auto-bridge.tsx
@@ -2973,10 +2974,18 @@ msgstr "預估 APR {0}"
 msgid "Estimated fee"
 msgstr "預估手續費"
 
+#: src/components/earn/earn-action-modal.tsx
+msgid "Estimated from your collateral and the pool's available liquidity. Hyperliquid also applies account and global borrow caps, which this terminal cannot read, so a borrow within this amount can still be rejected."
+msgstr "依據擔保品和資金池可用流動性估算。Hyperliquid 還會套用帳戶與全域借款上限，本終端無法讀取，因此在此金額以內的借入仍可能被拒絕。"
+
 #: src/components/trade/positions/position-reverse-confirmation-modal.tsx
 #: src/domain/trade/order-confirmation.ts
 msgid "Estimated Liquidation Price"
 msgstr "預估強平價格"
+
+#: src/components/earn/earn-action-modal.tsx
+msgid "Estimated max"
+msgstr "預估最大"
 
 #: src/components/trade/positions/position-close-all-modal.tsx
 #: src/components/trade/positions/position-limit-close-modal.tsx
@@ -3293,6 +3302,7 @@ msgstr "成交狀態"
 #: src/components/trade/tradebox/order-toast.tsx
 #: src/hooks/trade/use-order-display-labels.ts
 #: src/hooks/trade/use-order-display-labels.ts
+#: src/lib/trade/modify-receipt.ts
 #: src/lib/trade/order-notification-copy.ts
 msgid "Filled"
 msgstr "已成交"
@@ -5512,6 +5522,10 @@ msgstr "委託類型"
 msgid "Order Value"
 msgstr "委託價值"
 
+#: src/lib/errors/definitions/scale.ts
+msgid "Order value exceeds the amount entered"
+msgstr "訂單價值超過輸入的金額"
+
 #: src/lib/errors/exchange-error-text.ts
 msgid "Order value must be at least {amount} {token}."
 msgstr "委託價值至少需為 {amount} {token}。"
@@ -6052,6 +6066,8 @@ msgstr "價格低於 {price}"
 msgid "Price grouping"
 msgstr "價格合併"
 
+#: src/components/trade/positions/position-tpsl-modal.tsx
+#: src/components/trade/positions/position-tpsl-modal.tsx
 #: src/lib/errors/definitions/price-tick.ts
 msgid "Price must be a multiple of the tick size, with at most 5 significant figures. E.g., {validPrice}"
 msgstr "價格必須是最小價格變動單位的整數倍，且最多 5 位有效數字。例如：{validPrice}"
@@ -8130,6 +8146,7 @@ msgid "The Arbitrum transaction was submitted, but Circle status is temporarily 
 msgstr "Arbitrum 交易已送出，但暫時無法取得 Circle 狀態。您返回後將繼續追蹤。"
 
 #: src/components/trade/tradebox/cctp-deposit-tracking-notifier.tsx
+#: src/components/trade/tradebox/cctp-deposit-tracking-notifier.tsx
 #: src/components/trade/tradebox/deposit-modal.tsx
 #: src/components/trade/tradebox/deposit-modal.tsx
 #: src/components/trade/tradebox/embedded-deposit-auto-bridge.tsx
@@ -8244,6 +8261,7 @@ msgstr "相符的主錢包將簽署此帳戶層級 Agent 授權。"
 msgid "The minimum supply is $1."
 msgstr "最低供應金額為 $1。"
 
+#: src/components/trade/order-reconciliation.tsx
 #: src/components/trade/order-reconciliation.tsx
 msgid "The modification was not confirmed. Review the order before retrying."
 msgstr "修改尚未確認。重試前請先檢視該筆委託。"
@@ -8631,6 +8649,10 @@ msgstr "此免 Gas 簽署將建立一個專用於快速交易的 API 錢包。�
 #: src/components/vaults/vaults-list.tsx
 msgid "This is a definitive empty result for the selected filter."
 msgstr "這是所選篩選條件下明確的空結果。"
+
+#: src/components/trade/positions/send-modal.tsx
+msgid "This is a HyperCore system address used for transfers to HyperEVM. Send cannot transfer to it."
+msgstr "這是 HyperCore 用於向 HyperEVM 轉帳的系統地址。「發送」無法轉帳至此地址。"
 
 #: src/components/trade/components/mobile-agent-qr-scanner.tsx
 msgid "This is a WalletConnect QR. Scan the Link Desktop Wallet QR instead."

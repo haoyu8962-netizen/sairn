@@ -146,6 +146,8 @@ SDK 0.33.3 的 `fastAssetCtxs` 把每帧接在同一个 Promise 链上解压，�
 
 每个 IP 最多 10 条 WebSocket 连接、每分钟新建 30 条。本终端每个标签页最多 5 条（共享连接 1 条加连接池 4 条），两个标签页就到上限。连接池自己的预算是每分钟 24 条，只约束订单簿连接；共享连接的 `socket.reconnect()` 与 SDK 的重连循环不走这个预算，所以没有任何机制保证单个标签页每分钟新建的连接不超过 30 条。官方在连接被拒、关闭原因以 `Cannot open more than` 开头时提示用户关闭其他标签页；本终端目前不识别这个原因。是否加这个提示属于新增一类被动数据提示，按[被动数据展示规范](../mobile-data-presentation.md)要先更新规范，交运营方决定。
 
+2026-12-01 补记（C-06）：共享连接已纳入同一预算。每个页面一份 60 秒内 24 次的滚动预算（两个网络合计，`internal/websocket/connection-open-budget.ts`），连接池每新建一条计一次；共享连接的初连、SDK 自动重连和 `socket.reconnect()` 都在 `@nktkas/rews` 每次建 socket 前 await 的 URL 工厂里计入。预算有余量时恢复立即开始，仍不等旧 socket 的 `close`；没有余量时共享连接等待下一个空位，期间重复的恢复请求合并为一次建连，并先于新的订单簿连接取得空位，连接池照旧直接失败。该预算只约束本页，不约束同一 IP 的其他标签页。回归：`pool-and-shared-reconnect-share-rolling-open-budget.test.ts`。
+
 ### 验证
 
 - 单测（`apps/terminal/src/lib/tests/`）：`ws-transport-monitor`（积压帧不算应答、平时 15 秒探测与应答后保留、其他帧到达时仍按期限重连、隐藏或离线时不探测、默认常量下 15 秒探测）、`visibility`（后台解冻保持隐藏、之后回到前台照常通知）、`l2-book-transport-pool-resume`（心跳无应答则关闭且可重新订阅、积压帧不救、有应答则保留、再次隐藏或断网时不关闭）、`compact-asset-ctxs`（`fastAssetCtxs` 顺序、坏帧与监听器异常经 `onError` 上报一次）、`use-markets-info-subscriptions`（不支持解压时不订阅并由上下文给价）、`orderbook-boot`（手机布局不预热）。新测试都先在未修复的代码上确认失败（12 项）。

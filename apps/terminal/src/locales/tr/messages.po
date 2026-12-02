@@ -2436,6 +2436,7 @@ msgid "Deposit native USDC on Arbitrum from your connected wallet."
 msgstr "Bağlı cüzdanınızdan Arbitrum üzerindeki yerel USDC'yi yatırın."
 
 #: src/components/trade/tradebox/cctp-deposit-tracking-notifier.tsx
+#: src/components/trade/tradebox/cctp-deposit-tracking-notifier.tsx
 #: src/components/trade/tradebox/deposit-modal.tsx
 #: src/components/trade/tradebox/deposit-modal.tsx
 #: src/components/trade/tradebox/embedded-deposit-auto-bridge.tsx
@@ -2973,10 +2974,18 @@ msgstr "Tahmini APR {0}"
 msgid "Estimated fee"
 msgstr "Tahmini ücret"
 
+#: src/components/earn/earn-action-modal.tsx
+msgid "Estimated from your collateral and the pool's available liquidity. Hyperliquid also applies account and global borrow caps, which this terminal cannot read, so a borrow within this amount can still be rejected."
+msgstr "Teminatınıza ve havuzun kullanılabilir likiditesine göre tahmin edilir. Hyperliquid ayrıca bu terminalin okuyamadığı hesap ve genel borç limitleri uygular; bu nedenle bu tutarın içindeki bir borç da reddedilebilir."
+
 #: src/components/trade/positions/position-reverse-confirmation-modal.tsx
 #: src/domain/trade/order-confirmation.ts
 msgid "Estimated Liquidation Price"
 msgstr "Tahmini likidasyon fiyatı"
+
+#: src/components/earn/earn-action-modal.tsx
+msgid "Estimated max"
+msgstr "Tahmini maks."
 
 #: src/components/trade/positions/position-close-all-modal.tsx
 #: src/components/trade/positions/position-limit-close-modal.tsx
@@ -3293,6 +3302,7 @@ msgstr "Gerçekleşme durumu"
 #: src/components/trade/tradebox/order-toast.tsx
 #: src/hooks/trade/use-order-display-labels.ts
 #: src/hooks/trade/use-order-display-labels.ts
+#: src/lib/trade/modify-receipt.ts
 #: src/lib/trade/order-notification-copy.ts
 msgid "Filled"
 msgstr "Gerçekleşti"
@@ -5512,6 +5522,10 @@ msgstr "Emir türü"
 msgid "Order Value"
 msgstr "Emir değeri"
 
+#: src/lib/errors/definitions/scale.ts
+msgid "Order value exceeds the amount entered"
+msgstr "Emir değeri girilen tutarı aşıyor"
+
 #: src/lib/errors/exchange-error-text.ts
 msgid "Order value must be at least {amount} {token}."
 msgstr "Emir değeri en az {amount} {token} olmalıdır."
@@ -6052,6 +6066,8 @@ msgstr "Fiyat {price} altında"
 msgid "Price grouping"
 msgstr "Fiyat gruplama"
 
+#: src/components/trade/positions/position-tpsl-modal.tsx
+#: src/components/trade/positions/position-tpsl-modal.tsx
 #: src/lib/errors/definitions/price-tick.ts
 msgid "Price must be a multiple of the tick size, with at most 5 significant figures. E.g., {validPrice}"
 msgstr "Fiyat, en fazla 5 anlamlı basamakla fiyat adımının tam katı olmalıdır. Örn. {validPrice}"
@@ -8130,6 +8146,7 @@ msgid "The Arbitrum transaction was submitted, but Circle status is temporarily 
 msgstr "Arbitrum işlemi gönderildi, ancak Circle durumu geçici olarak kullanılamıyor. Geri döndüğünüzde takip devam edecektir."
 
 #: src/components/trade/tradebox/cctp-deposit-tracking-notifier.tsx
+#: src/components/trade/tradebox/cctp-deposit-tracking-notifier.tsx
 #: src/components/trade/tradebox/deposit-modal.tsx
 #: src/components/trade/tradebox/deposit-modal.tsx
 #: src/components/trade/tradebox/embedded-deposit-auto-bridge.tsx
@@ -8244,6 +8261,7 @@ msgstr "Eşleşen ana cüzdan bu hesap düzeyindeki Agent onayını imzalar."
 msgid "The minimum supply is $1."
 msgstr "Minimum sağlama tutarı $1."
 
+#: src/components/trade/order-reconciliation.tsx
 #: src/components/trade/order-reconciliation.tsx
 msgid "The modification was not confirmed. Review the order before retrying."
 msgstr "Değişiklik onaylanmadı. Tekrar denemeden önce emri inceleyin."
@@ -8631,6 +8649,10 @@ msgstr "Bu Gas gerektirmeyen imza, hızlı işlem için özel bir API cüzdanı 
 #: src/components/vaults/vaults-list.tsx
 msgid "This is a definitive empty result for the selected filter."
 msgstr "Bu, seçili filtre için kesin olarak boş bir sonuçtur."
+
+#: src/components/trade/positions/send-modal.tsx
+msgid "This is a HyperCore system address used for transfers to HyperEVM. Send cannot transfer to it."
+msgstr "Bu, HyperEVM'e transferler için kullanılan bir HyperCore sistem adresidir. Gönder ile bu adrese transfer yapılamaz."
 
 #: src/components/trade/components/mobile-agent-qr-scanner.tsx
 msgid "This is a WalletConnect QR. Scan the Link Desktop Wallet QR instead."

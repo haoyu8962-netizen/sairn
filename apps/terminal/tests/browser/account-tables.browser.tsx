@@ -656,6 +656,13 @@ export function useDepositAvailability() {
 	};
 }
 
+export class FundsActionGeoExecutionError extends Error {
+	constructor(readonly reason: "restricted" | "unavailable") {
+		super(reason);
+		this.name = "FundsActionGeoExecutionError";
+	}
+}
+
 export function useFundsActionAvailability() {
 	const available = { available: true, reason: null, unavailableReason: null };
 	return { assertFreshGeoAllowed: async () => undefined, internalTransfer: available, withdrawal: available };

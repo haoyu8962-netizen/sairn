@@ -2436,6 +2436,7 @@ msgid "Deposit native USDC on Arbitrum from your connected wallet."
 msgstr "Deposit USDC native di Arbitrum dari dompet Anda yang terhubung."
 
 #: src/components/trade/tradebox/cctp-deposit-tracking-notifier.tsx
+#: src/components/trade/tradebox/cctp-deposit-tracking-notifier.tsx
 #: src/components/trade/tradebox/deposit-modal.tsx
 #: src/components/trade/tradebox/deposit-modal.tsx
 #: src/components/trade/tradebox/embedded-deposit-auto-bridge.tsx
@@ -2973,10 +2974,18 @@ msgstr "Estimasi APR {0}"
 msgid "Estimated fee"
 msgstr "Estimasi biaya"
 
+#: src/components/earn/earn-action-modal.tsx
+msgid "Estimated from your collateral and the pool's available liquidity. Hyperliquid also applies account and global borrow caps, which this terminal cannot read, so a borrow within this amount can still be rejected."
+msgstr "Diperkirakan dari kolateral Anda dan likuiditas pool yang tersedia. Hyperliquid juga menerapkan batas pinjaman per akun dan global yang tidak dapat dibaca terminal ini, sehingga pinjaman dalam jumlah ini tetap bisa ditolak."
+
 #: src/components/trade/positions/position-reverse-confirmation-modal.tsx
 #: src/domain/trade/order-confirmation.ts
 msgid "Estimated Liquidation Price"
 msgstr "Estimasi harga likuidasi"
+
+#: src/components/earn/earn-action-modal.tsx
+msgid "Estimated max"
+msgstr "Perkiraan maks"
 
 #: src/components/trade/positions/position-close-all-modal.tsx
 #: src/components/trade/positions/position-limit-close-modal.tsx
@@ -3293,6 +3302,7 @@ msgstr "Status eksekusi"
 #: src/components/trade/tradebox/order-toast.tsx
 #: src/hooks/trade/use-order-display-labels.ts
 #: src/hooks/trade/use-order-display-labels.ts
+#: src/lib/trade/modify-receipt.ts
 #: src/lib/trade/order-notification-copy.ts
 msgid "Filled"
 msgstr "Terisi"
@@ -5512,6 +5522,10 @@ msgstr "Jenis order"
 msgid "Order Value"
 msgstr "Nilai order"
 
+#: src/lib/errors/definitions/scale.ts
+msgid "Order value exceeds the amount entered"
+msgstr "Nilai order melebihi jumlah yang dimasukkan"
+
 #: src/lib/errors/exchange-error-text.ts
 msgid "Order value must be at least {amount} {token}."
 msgstr "Nilai order minimal {amount} {token}."
@@ -6052,6 +6066,8 @@ msgstr "Harga di bawah {price}"
 msgid "Price grouping"
 msgstr "Pengelompokan harga"
 
+#: src/components/trade/positions/position-tpsl-modal.tsx
+#: src/components/trade/positions/position-tpsl-modal.tsx
 #: src/lib/errors/definitions/price-tick.ts
 msgid "Price must be a multiple of the tick size, with at most 5 significant figures. E.g., {validPrice}"
 msgstr "Harga harus berupa kelipatan ukuran tick, dengan maksimal 5 angka signifikan. Misalnya, {validPrice}"
@@ -8130,6 +8146,7 @@ msgid "The Arbitrum transaction was submitted, but Circle status is temporarily 
 msgstr "Transaksi Arbitrum telah dikirim, tetapi status Circle sementara tidak tersedia. Pelacakan akan dilanjutkan saat Anda kembali."
 
 #: src/components/trade/tradebox/cctp-deposit-tracking-notifier.tsx
+#: src/components/trade/tradebox/cctp-deposit-tracking-notifier.tsx
 #: src/components/trade/tradebox/deposit-modal.tsx
 #: src/components/trade/tradebox/deposit-modal.tsx
 #: src/components/trade/tradebox/embedded-deposit-auto-bridge.tsx
@@ -8244,6 +8261,7 @@ msgstr "Dompet utama yang cocok menandatangani persetujuan Agent tingkat akun in
 msgid "The minimum supply is $1."
 msgstr "Suplai minimum adalah $1."
 
+#: src/components/trade/order-reconciliation.tsx
 #: src/components/trade/order-reconciliation.tsx
 msgid "The modification was not confirmed. Review the order before retrying."
 msgstr "Perubahan tidak dikonfirmasi. Tinjau order sebelum mencoba lagi."
@@ -8631,6 +8649,10 @@ msgstr "Tanda tangan bebas gas ini membuat dompet API khusus untuk trading cepat
 #: src/components/vaults/vaults-list.tsx
 msgid "This is a definitive empty result for the selected filter."
 msgstr "Ini adalah hasil yang dipastikan kosong untuk filter yang dipilih."
+
+#: src/components/trade/positions/send-modal.tsx
+msgid "This is a HyperCore system address used for transfers to HyperEVM. Send cannot transfer to it."
+msgstr "Ini adalah alamat sistem HyperCore untuk transfer ke HyperEVM. Kirim tidak dapat mentransfer ke alamat ini."
 
 #: src/components/trade/components/mobile-agent-qr-scanner.tsx
 msgid "This is a WalletConnect QR. Scan the Link Desktop Wallet QR instead."

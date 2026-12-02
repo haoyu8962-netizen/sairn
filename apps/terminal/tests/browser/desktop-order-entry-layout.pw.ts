@@ -1,4 +1,14 @@
 import { expect, type Locator, type Page, test } from "@playwright/test";
+import { findLayoutIntegrityIssues } from "./layout-integrity";
+import {
+	ADDED_LOCALES,
+	activateLocale,
+	escapeRegExp,
+	expectSameNode,
+	ORDER_TYPE_IDS,
+	type OrderEntryLabels,
+	setMarginMode,
+} from "./order-entry-locales";
 
 const labels = {
 	en: {
@@ -44,8 +54,8 @@ const labels = {
 	},
 } as const;
 
-async function openFixture(page: Page, locale: keyof typeof labels) {
-	await page.goto("/mobile-trade-all-orders.html?quiet-audit");
+async function openFixture(page: Page, locale: keyof typeof labels, query = "") {
+	await page.goto(`/mobile-trade-all-orders.html?quiet-audit${query}`);
 	const theme = page.getByRole("button", { name: "Theme", exact: true });
 	if ((await theme.getAttribute("aria-pressed")) === "true") await theme.click();
 	await expect(page.locator("html")).toHaveClass(/\blight\b/);
@@ -420,4 +430,183 @@ test("keeps one body scroll owner and reachable fields and action in a shortened
 	await chooseOrder(page, 7, "en");
 	await expect(header.getByRole("button", { name: "Limit", exact: true })).toBeInViewport();
 	await expect(page.getByRole("status", { name: "Captured orders", exact: true })).toHaveText("[]");
+});
+
+async function chooseLocalizedOrder(page: Page, copy: OrderEntryLabels, order: number) {
+	const header = page.locator('[data-slot="trade-panel-header"]');
+	if (order < 2) await header.getByRole("button", { name: copy.orders[order], exact: true }).click();
+	else {
+		await header
+			.getByRole("button", { name: new RegExp(`^${escapeRegExp(copy.advancedOrderTypes)}(?:: .+)?$`) })
+			.click();
+		await page.getByRole("menuitem", { name: copy.orders[order], exact: true }).click();
+	}
+	await expect(page.locator("[data-fixture-form]")).toHaveAttribute("data-order-type", ORDER_TYPE_IDS[order]);
+}
+
+// The advanced tab gets a third of the header and ends a long selected type with its `truncate` ellipsis. English is
+// cut the same way (read 2026-12-01: "Stop Market" at 1001px, "Take Profit Market" at 1400px), so this is the existing
+// desktop design, not a language defect: the visible label must be the catalog label and use the whole tab, and the
+// trigger's accessible name carries the full name. Every other header text must render whole.
+const ADVANCED_TAB_LABEL = '[data-slot="trade-panel-header"] :is(.trade-full-label, .trade-compact-label)';
+
+async function headerIntegrity(page: Page) {
+	return (
+		await findLayoutIntegrityIssues(page, {
+			root: '[data-slot="trade-panel-header"]',
+			exceptions: [{ selector: ADVANCED_TAB_LABEL, reason: "checked by advancedTabLabels" }],
+		})
+	).map(({ kind, path, text, detail }) => `${kind} ${path} «${text}» ${detail}`);
+}
+
+/** The visible label of the advanced tab: its text, whether it is cut off and whether it uses the tab's width. */
+async function advancedTabLabels(page: Page) {
+	return page.locator(ADVANCED_TAB_LABEL).evaluateAll((labels) =>
+		labels
+			.filter((label) => label.getClientRects().length > 0 && getComputedStyle(label).visibility !== "hidden")
+			.map((label) => {
+				const button = label.closest("button");
+				if (!button) throw new Error("Missing advanced order tab");
+				const style = getComputedStyle(button);
+				const content =
+					button.getBoundingClientRect().width -
+					(Number.parseFloat(style.paddingLeft) || 0) -
+					(Number.parseFloat(style.paddingRight) || 0);
+				const width = label.getBoundingClientRect().width;
+				return {
+					text: label.textContent ?? "",
+					ellipsis: getComputedStyle(label).textOverflow === "ellipsis",
+					unclipped: [label, ...label.querySelectorAll("*")].every(
+						(node) => getComputedStyle(node).clipPath === "none" && getComputedStyle(node).visibility === "visible",
+					),
+					truncated: label.scrollWidth > label.clientWidth + 1,
+					fillsTab: width >= content - 2,
+				};
+			}),
+	);
+}
+
+async function expectLocalizedHeader(
+	page: Page,
+	copy: OrderEntryLabels,
+	order: number,
+	context: string,
+	advancedEllipsis: boolean,
+) {
+	const header = page.locator('[data-slot="trade-panel-header"]');
+	const margin = header.getByRole("button", { name: new RegExp(`${escapeRegExp(copy.isolated)}$`) });
+	await expect(margin, `${context} isolated margin control`).toBeVisible();
+	await expect(margin, `${context} isolated margin control`).toHaveAttribute("title", copy.isolated);
+	if (order >= 2) {
+		await expect(
+			header.getByRole("button", { name: `${copy.advancedOrderTypes}: ${copy.orders[order]}`, exact: true }),
+			`${context} selected advanced order`,
+		).toBeVisible();
+	}
+	expect(await headerIntegrity(page), `${context} header text is whole`).toEqual([]);
+	const advanced = await advancedTabLabels(page);
+	expect(advanced, `${context} one visible advanced tab label`).toHaveLength(1);
+	for (const label of advanced) {
+		expect(label.unclipped, `${context} advanced tab label is not clipped by clip-path`).toBe(true);
+		if (order >= 2) expect(label.text, `${context} advanced tab label`).toBe(copy.orders[order]);
+		if (!advancedEllipsis) expect(label.truncated, `${context} advanced tab label is whole`).toBe(false);
+		else if (label.truncated) {
+			expect(label.ellipsis, `${context} cut-off label ends in an ellipsis`).toBe(true);
+			expect(label.fillsTab, `${context} cut-off label uses the whole tab`).toBe(true);
+		}
+	}
+}
+
+for (const locale of ADDED_LOCALES) {
+	test(`fits every order type with isolated margin in ${locale} at 1001px and 1400px`, async ({ page }) => {
+		test.setTimeout(120_000);
+		await page.setViewportSize({ width: 1001, height: 900 });
+		await openFixture(page, "en", "&margin=isolated");
+		const copy = await activateLocale(page, locale);
+		for (const viewport of [
+			{ width: 1001, height: 900 },
+			{ width: 1400, height: 1330 },
+		]) {
+			await page.setViewportSize(viewport);
+			await page.getByRole("button", { name: "Reset", exact: true }).click();
+			await chooseLocalizedOrder(page, copy, 0);
+			const geometry = await panelGeometry(page);
+			for (let order = 0; order < copy.orders.length; order++) {
+				await chooseLocalizedOrder(page, copy, order);
+				await expectPanelFits(page);
+				expect(await panelGeometry(page)).toEqual(geometry);
+				await expectLocalizedHeader(
+					page,
+					copy,
+					order,
+					`${locale} ${viewport.width}px ${ORDER_TYPE_IDS[order]}`,
+					true,
+				);
+				if (ORDER_TYPE_IDS[order] === "twap") {
+					const settings = page.getByRole("checkbox", { name: copy.advancedSettings, exact: true });
+					await settings.check();
+					await expect(page.getByRole("textbox", { name: `${copy.triggerPrice} (USDC)`, exact: true })).toBeVisible();
+					await expect(page.getByRole("textbox", { name: `${copy.maxPrice} (USDC)`, exact: true })).toBeVisible();
+					await expectPanelFits(page);
+					expect(await panelGeometry(page)).toEqual(geometry);
+					await settings.uncheck();
+				}
+			}
+		}
+		await expect(page.getByRole("status", { name: "Captured orders", exact: true })).toHaveText("[]");
+	});
+}
+
+test("keeps a desktop TWAP draft and the margin mode through hot switches across the added languages", async ({
+	page,
+}) => {
+	await page.setViewportSize({ width: 1400, height: 1330 });
+	await openFixture(page, "en");
+	await chooseOrder(page, 6, "en");
+	await page.getByRole("checkbox", { name: labels.en.settings, exact: true }).check();
+	const fields = [labels.en.size, labels.en.trigger, labels.en.stop].map((name) =>
+		page.getByRole("textbox", { name, exact: true }),
+	);
+	for (const [index, value] of ["1.5", "110", "120"].entries()) await fields[index].fill(value);
+	await fields[0].blur();
+	await setMarginMode(page, "isolated");
+	const inputs = await Promise.all(fields.map((field) => field.elementHandle()));
+	const settings = await page.getByRole("checkbox", { name: labels.en.settings, exact: true }).elementHandle();
+	const drafts = await Promise.all(inputs.map((input) => input?.evaluate((node) => (node as HTMLInputElement).value)));
+	expect(drafts).toEqual(["1.5", "110", "120"]);
+	for (const locale of [...ADDED_LOCALES, "en"]) {
+		const copy = await activateLocale(page, locale);
+		const header = page.locator('[data-slot="trade-panel-header"]');
+		await expect(
+			header.getByRole("button", { name: `${copy.advancedOrderTypes}: ${copy.orders[6]}`, exact: true }),
+			locale,
+		).toBeVisible();
+		await expect(page.locator("[data-fixture-form]"), locale).toHaveAttribute("data-order-type", "twap");
+		await expect(page.getByRole("textbox", { name: copy.size, exact: true }), locale).toHaveValue("1.5");
+		for (const [index, name] of [copy.size, `${copy.triggerPrice} (USDC)`, `${copy.maxPrice} (USDC)`].entries()) {
+			await expectSameNode(
+				page.getByRole("textbox", { name, exact: true }),
+				inputs[index],
+				`${locale} names «${name}» in its own language`,
+			);
+		}
+		await expectSameNode(
+			page.getByRole("checkbox", { name: copy.advancedSettings, exact: true }),
+			settings,
+			`${locale} names Advanced Settings in its own language`,
+		);
+		for (const [index, input] of inputs.entries()) {
+			expect(
+				await input?.evaluate((node) => ({ mounted: node.isConnected, value: (node as HTMLInputElement).value })),
+				`${locale} keeps the mounted input and its protocol string`,
+			).toEqual({ mounted: true, value: drafts[index] });
+		}
+		expect(
+			await settings?.evaluate((node) => ({ mounted: node.isConnected, checked: node.getAttribute("aria-checked") })),
+			`${locale} keeps Advanced Settings on`,
+		).toEqual({ mounted: true, checked: "true" });
+		await expectLocalizedHeader(page, copy, 6, `${locale} hot switch`, false);
+		await expectPanelFits(page);
+		await expect(page.getByRole("status", { name: "Captured orders", exact: true }), locale).toHaveText("[]");
+	}
 });

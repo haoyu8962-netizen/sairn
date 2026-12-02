@@ -2,9 +2,12 @@ import { msg } from "@lingui/core/macro";
 import { useEffect, useEffectEvent, useLayoutEffect, useRef } from "react";
 import { HL_ALL_DEXS } from "@/config/app";
 import {
+	isTerminalTwapStatus,
 	matchesTwapIntent,
+	selectTwapLifecycle,
 	TWAP_RECONCILIATION_CONFIRMATION_WINDOW_MS,
 	TWAP_RECONCILIATION_MAX_AGE_MS,
+	type TwapLifecycleStatus,
 	type TwapStateLike,
 } from "@/domain/trade/twap";
 import { useHyperliquid, useSubscription } from "@/lib/hyperliquid";
@@ -48,7 +51,7 @@ import {
 interface TwapCandidate {
 	twapId: number;
 	state: TwapStateLike & { timestamp: number };
-	status: "activated" | "waitingForTrigger" | "terminated" | "finished" | "stopped" | "error";
+	status: TwapLifecycleStatus;
 	error?: string;
 	conflictingStatus?: boolean;
 }
@@ -206,14 +209,13 @@ export function TwapReconciliation() {
 		!activeTwapsStale
 			? activeTwaps.states.map(([twapId, state]) => ({ twapId, state, status: "activated" }))
 			: [];
+	const ownedHistory =
+		submissions.length > 0 && owner && twapHistory?.user?.toLowerCase() === owner ? twapHistory : undefined;
+	const historyFresh = historyStatus === "active" && !historyStale;
 	const historyCandidates: TwapCandidate[] =
-		submissions.length > 0 &&
-		owner &&
-		twapHistory?.user?.toLowerCase() === owner &&
-		historyStatus === "active" &&
-		!historyStale
-			? getLatestTwapHistoryCandidates(twapHistory.history)
-			: [];
+		ownedHistory && historyFresh ? getLatestTwapHistoryCandidates(ownedHistory.history) : [];
+	const endedInUnavailableHistory: ReadonlySet<number> =
+		ownedHistory && !historyFresh ? getEndedTwapIds(ownedHistory.history) : NO_TWAP_IDS;
 
 	const readMatch = useEffectEvent((id: string): CreationRead => {
 		const actions = getPendingTwapActions();
@@ -225,6 +227,7 @@ export function TwapReconciliation() {
 			submission,
 			activeCandidates,
 			historyCandidates,
+			endedInUnavailableHistory,
 			creationTasks.current.get(id)?.idsSeenWhileUnreadable,
 		);
 		if (candidate === "ambiguous") {
@@ -294,9 +297,7 @@ export function TwapReconciliation() {
 
 type TwapCancellationOutcome = Parameters<typeof updatePendingTradingActionFeedback>[2];
 type ReadTwapCancellationOutcome = (final: boolean) => TwapCancellationOutcome | undefined;
-type TwapHistorySnapshot =
-	| { env: string; user: string; entries: ReadonlyArray<{ twapId?: number; status: { status: string } }> }
-	| undefined;
+type TwapHistorySnapshot = { env: string; user: string; entries: readonly TwapHistoryEntry[] } | undefined;
 
 /**
  * The terminations one mounted host is settling, for its owner and network only: unmounting the host
@@ -310,7 +311,6 @@ interface TwapCancellationTasks {
 	disposed: boolean;
 }
 
-const TWAP_ENDED_STATUSES: ReadonlySet<string> = new Set(["terminated", "finished", "stopped", "error"]);
 const TWAP_CANCELLATION_OUTCOME_WAIT_ATTEMPTS = TRADING_ACTION_CONFIRMATION_TIMEOUT_MS / TWAP_RECONCILIATION_RETRY_MS;
 
 function scheduleTwapCancellationTask(tasks: TwapCancellationTasks, run: () => void, delay: number): void {
@@ -333,14 +333,20 @@ function readTwapCancellationOutcome(
 	final: boolean,
 ): TwapCancellationOutcome | undefined {
 	const entries = history?.env === cancellation.env && history.user === cancellation.owner ? history.entries : [];
-	const ended = cancellation.accepted
-		? "terminated"
-		: entries.find((entry) => entry.twapId === cancellation.twapId && TWAP_ENDED_STATUSES.has(entry.status.status))
-				?.status.status;
+	const ended = cancellation.accepted ? "terminated" : readTwapEnding(entries, cancellation.twapId);
 	if (ended === "terminated") return { status: "success", message: msg`Terminated` };
 	if (ended === "finished") return { status: "failed", message: msg`TWAP finished before it could be terminated.` };
 	if (!ended && !final) return;
 	return { status: "unconfirmed", message: msg`TWAP is no longer active. Check TWAP history before retrying.` };
+}
+
+function readTwapEnding(entries: readonly TwapHistoryEntry[], twapId: number): TwapLifecycleStatus | undefined {
+	const latest = selectTwapLifecycle(
+		entries
+			.filter((entry) => entry.twapId === twapId)
+			.map((entry) => ({ status: entry.status.status, time: entry.time })),
+	);
+	return latest && isTerminalTwapStatus(latest.status) ? latest.status : undefined;
 }
 
 async function confirmTwapCancellation(
@@ -479,30 +485,37 @@ function completeUnconfirmedTwapReconciliation(submission: PendingTwapSubmission
 }
 
 function getLatestTwapHistoryCandidates(history: readonly TwapHistoryEntry[]): TwapCandidate[] {
-	const latest = new Map<number, { entry: TwapHistoryEntry; conflictingStatus: boolean }>();
+	const eventsById = new Map<number, Array<{ entry: TwapHistoryEntry; status: TwapLifecycleStatus; time: number }>>();
 	for (const entry of history) {
-		const id = entry.twapId;
-		if (typeof id !== "number") continue;
-		const previous = latest.get(id);
-		if (previous && previous.entry.time > entry.time) continue;
-		if (previous?.entry.time === entry.time) {
-			const previousStatus = previous.entry.status.status;
-			const status = entry.status.status;
-			if (TWAP_ENDED_STATUSES.has(previousStatus)) {
-				if (TWAP_ENDED_STATUSES.has(status) && status !== previousStatus) previous.conflictingStatus = true;
-				continue;
-			}
-			if (previousStatus === "activated" && status === "waitingForTrigger") continue;
-		}
-		latest.set(id, { entry, conflictingStatus: false });
+		if (typeof entry.twapId !== "number") continue;
+		const event = { entry, status: entry.status.status, time: entry.time };
+		const events = eventsById.get(entry.twapId);
+		if (events) events.push(event);
+		else eventsById.set(entry.twapId, [event]);
 	}
-	return Array.from(latest, ([twapId, { entry, conflictingStatus }]) => ({
-		twapId,
-		state: entry.state,
-		status: entry.status.status,
-		error: entry.status.status === "error" ? entry.status.description : undefined,
-		conflictingStatus,
-	}));
+	return Array.from(eventsById, ([twapId, events]) => {
+		const latest = selectTwapLifecycle(events);
+		const newestTime = Math.max(...events.map((event) => event.time));
+		const { entry } =
+			latest ?? events.find((event) => event.time === newestTime && isTerminalTwapStatus(event.status)) ?? events[0];
+		return {
+			twapId,
+			state: entry.state,
+			status: entry.status.status,
+			error: entry.status.status === "error" ? entry.status.description : undefined,
+			conflictingStatus: latest === null,
+		};
+	});
+}
+
+const NO_TWAP_IDS: ReadonlySet<number> = new Set();
+
+function getEndedTwapIds(history: readonly TwapHistoryEntry[]): ReadonlySet<number> {
+	return new Set(
+		getLatestTwapHistoryCandidates(history)
+			.filter((candidate) => candidate.conflictingStatus || isTerminalTwapStatus(candidate.status))
+			.map((candidate) => candidate.twapId),
+	);
 }
 
 interface ObservedTwapIds {
@@ -525,34 +538,40 @@ function observeTwapCandidates(
 	return found;
 }
 
+/**
+ * A bound submission takes the evidence of its exact id, its fresh history before the active list, and
+ * settles nothing when that evidence disagrees with the order, contradicts itself, or is only an active
+ * row while history that is no longer fresh already shows the id ended. An unbound submission is never
+ * matched; its candidates are counted only to detect ambiguity.
+ */
 function findMatchingCandidate(
 	submission: PendingTwapSubmission,
 	activeCandidates: TwapCandidate[],
 	historyCandidates: TwapCandidate[],
+	endedInUnavailableHistory: ReadonlySet<number>,
 	idsSeenWhileUnreadable?: ObservedTwapIds,
 ): TwapCandidate | "ambiguous" | undefined {
-	const knownIds = new Set([...submission.activeBaseline.knownIds, ...submission.historyBaseline.knownIds]);
-	const eligible = new Map<number, TwapCandidate | undefined>();
-	function consider(id: number, baselineReady: boolean, candidate?: TwapCandidate) {
-		const matchesId = submission.twapId === undefined ? baselineReady && !knownIds.has(id) : submission.twapId === id;
-		if (matchesId && (!candidate || matchesTwapIntent(submission.intent, candidate.state))) eligible.set(id, candidate);
+	const { twapId } = submission;
+	if (twapId !== undefined) {
+		const candidate =
+			historyCandidates.find((entry) => entry.twapId === twapId) ??
+			(endedInUnavailableHistory.has(twapId) ? undefined : activeCandidates.find((entry) => entry.twapId === twapId));
+		if (!candidate || candidate.conflictingStatus || !matchesTwapIntent(submission.intent, candidate.state)) return;
+		return candidate;
 	}
-	if (idsSeenWhileUnreadable && submission.twapId === undefined) {
+	const knownIds = new Set([...submission.activeBaseline.knownIds, ...submission.historyBaseline.knownIds]);
+	const eligible = new Set<number>();
+	function consider(id: number, baselineReady: boolean, candidate?: TwapCandidate) {
+		if (!baselineReady || knownIds.has(id)) return;
+		if (!candidate || matchesTwapIntent(submission.intent, candidate.state)) eligible.add(id);
+	}
+	if (idsSeenWhileUnreadable) {
 		for (const id of idsSeenWhileUnreadable.active) consider(id, submission.activeBaseline.ready);
 		for (const id of idsSeenWhileUnreadable.history) consider(id, submission.historyBaseline.ready);
 	}
 	for (const candidate of activeCandidates) consider(candidate.twapId, submission.activeBaseline.ready, candidate);
 	for (const candidate of historyCandidates) consider(candidate.twapId, submission.historyBaseline.ready, candidate);
 	if (eligible.size > 1) return "ambiguous";
-	if (
-		submission.twapId === undefined &&
-		(submission.unconfirmedAt !== undefined ||
-			Date.now() - submission.createdAt >= TWAP_RECONCILIATION_CONFIRMATION_WINDOW_MS)
-	) {
-		return;
-	}
-	const candidate = eligible.values().next().value;
-	return candidate?.conflictingStatus ? undefined : candidate;
 }
 
 interface CreationTask {
@@ -576,6 +595,13 @@ interface CreationMatch {
 
 type CreationRead = CreationMatch | "unavailable" | undefined;
 
+/**
+ * Settles one creation from its exact TWAP id. The asset lock can take as long as another tab holds
+ * it, so the evidence is read again once the lock is held and only that read is written: an ending
+ * that arrived meanwhile releases both reservations in the same lease and is reported instead of the
+ * start, an ending that became contradictory writes nothing, and a TWAP read as ended before the lock
+ * that reads as running under it writes nothing this round and is read again on the next one.
+ */
 async function coordinateTwapReconciliation(
 	task: CreationTask,
 	submission: PendingTwapSubmission,
@@ -585,6 +611,7 @@ async function coordinateTwapReconciliation(
 	const { signal } = task.controller;
 	const identity = { env: submission.env, owner: submission.user, assetIds: [submission.intent.assetId] };
 	const deadline = submission.createdAt + TWAP_RECONCILIATION_CONFIRMATION_WINDOW_MS;
+	let endedBeforeLock = false;
 	function currentMatch() {
 		const now = Date.now();
 		if (signal.aborted || now - submission.createdAt >= TWAP_RECONCILIATION_MAX_AGE_MS) return;
@@ -600,8 +627,9 @@ async function coordinateTwapReconciliation(
 		if (!match || match === "unavailable") return;
 		const actions = getPendingTwapActions();
 		const { candidate } = match;
+		const active = !isTerminalTwapStatus(candidate.status);
+		if (active && endedBeforeLock) return;
 		if (!actions.recordTwapId(submission.id, candidate.twapId)) return;
-		const active = candidate.status === "activated" || candidate.status === "waitingForTrigger";
 		if (
 			!reconcileTwapOrderAssetReservation(lease, {
 				intent: match.submission.intent,
@@ -619,6 +647,7 @@ async function coordinateTwapReconciliation(
 	if (remaining && remaining !== "unavailable") {
 		task.waitingForStorage = false;
 		task.twapId = remaining.candidate.twapId;
+		endedBeforeLock = isTerminalTwapStatus(remaining.candidate.status);
 		try {
 			if (task.unconfirmedAt === undefined) await runWithOrderAssetLocks(identity, settle, signal);
 			else await runWithAvailableOrderAssetLocks(identity, settle);
