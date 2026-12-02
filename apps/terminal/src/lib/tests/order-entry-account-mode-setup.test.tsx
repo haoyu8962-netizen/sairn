@@ -1,9 +1,11 @@
 // @vitest-environment jsdom
+import { i18n } from "@lingui/core";
 import { act, createElement } from "react";
 import type { Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { UnifiedMarketInfo } from "@/lib/hyperliquid/hooks/useMarketsInfo";
 import { clearAccountModeSetup, publishAccountModeSetup } from "@/stores/use-account-mode-setup-store";
+import { loadCatalogMessages } from "./harness/catalog-messages";
 import { createI18nRoot } from "./harness/react";
 
 const OWNER = "0x00000000000000000000000000000000000000aa";
@@ -89,9 +91,10 @@ describe("order entry availability for a new account (ADR 0041)", () => {
 	let container: HTMLDivElement;
 	let latest: OrderEntry | null;
 
-	function Probe() {
+	function Probe({ market, layout }: { market: UnifiedMarketInfo; layout: "desktop" | "mobile" }) {
 		latest = useOrderEntryData({
-			market: BTC_MARKET,
+			layout,
+			market,
 			side: "buy",
 			markPx: 80_000,
 			sizeMode: "base",
@@ -101,8 +104,8 @@ describe("order entry availability for a new account (ADR 0041)", () => {
 		return null;
 	}
 
-	function render(): OrderEntry {
-		act(() => root.render(createElement(Probe)));
+	function render(market = BTC_MARKET, layout: "desktop" | "mobile" = "desktop"): OrderEntry {
+		act(() => root.render(createElement(Probe, { market, layout })));
 		if (!latest) throw new Error("hook not captured");
 		return latest;
 	}
@@ -120,8 +123,42 @@ describe("order entry availability for a new account (ADR 0041)", () => {
 
 	afterEach(() => {
 		act(() => root.unmount());
+		i18n.loadAndActivate({ locale: "en", messages: {} });
 		container.remove();
 		clearAccountModeSetup(OWNER);
+	});
+
+	it("shows both perp directions and keeps the spot labels short", () => {
+		expect(render().sideLabels).toMatchObject({ buy: "Buy / Long", sell: "Sell / Short" });
+		const market = {
+			...BTC_MARKET,
+			kind: "spot",
+			tokensInfo: [{ name: "BTC" }, { name: "USDC" }],
+		} as UnifiedMarketInfo;
+		for (const layout of ["mobile", "desktop"] as const) {
+			expect(render(market, layout).sideLabels).toMatchObject({ buy: "Buy", sell: "Sell" });
+		}
+	});
+
+	it("switches the mounted phone perp labels across locales using full and short labels", () => {
+		render(BTC_MARKET, "mobile");
+		for (const [locale, buy, sell] of [
+			["en", "Long", "Short"],
+			["zh", "买入 / 做多", "卖出 / 做空"],
+			["zh-TW", "買入 / 做多", "賣出 / 做空"],
+			["ko", "매수 / 롱", "매도 / 숏"],
+			["ja", "ロング", "ショート"],
+		] as const) {
+			const messages = loadCatalogMessages(locale, [
+				["Buy / Long", "phone order side"],
+				["Sell / Short", "phone order side"],
+				["Buy / Long", ""],
+				["Sell / Short", ""],
+			]);
+			act(() => i18n.loadAndActivate({ locale, messages }));
+			expect(latest?.sideLabels).toMatchObject({ buy, sell });
+		}
+		expect(render().sideLabels).toMatchObject({ buy: "買い / ロング", sell: "売り / ショート" });
 	});
 
 	it("flags a new account with no funds for the Deposit action while order entry itself stays blocked", () => {

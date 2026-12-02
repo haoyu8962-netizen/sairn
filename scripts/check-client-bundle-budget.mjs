@@ -164,7 +164,17 @@ const budgets = {
 	// Node 22.15.0 pairing-on builds without .env.local: 3,722,044 for the branch minus 3,709,304 for main 708b43aa
 	// (pairing off measures +12,292: 3,718,863 minus 3,706,571), so the room stays at main's 2,958
 	// (docs/terminal-performance-baseline.md).
-	totalGzipBaselineBytes: 3_715_002,
+	// Raised 2026-12-02 by +5,681 for the ten quota-batch PRs (#54-#63: offline approval rejection, builder fee
+	// coordination, TWAP attribution, order edit gating, service worker quota recovery, search index reuse, vault and
+	// leaderboard sorting). Paired fixed-identity Node 22.15.0 pairing-on builds without .env.local: 3,725,252 for main
+	// 08e473b2 minus 3,719,571 for main 9a1b4e8e (pairing off measures +5,701: 3,722,832 minus 3,717,131), so the room
+	// stays at 9a1b4e8e's 5,431 (docs/terminal-performance-baseline.md).
+	// Raised 2026-12-02 by +8,478 for the Hyperliquid protocol audit fixes, measured after merging main bb03ffc2
+	// (#54-#65, the TWAP conflict resolution included). Paired fixed-identity Node 22.15.0 pairing-off builds without
+	// .env.local: 3,731,020 for 77d81e68 minus 3,722,542 for main bb03ffc2 (pairing on measures +7,968: 3,733,426
+	// minus 3,725,458). The larger increment is used, so pairing off keeps main's 8,141 and pairing on has 5,735 (main
+	// 5,225). The 13 lazily loaded message catalogs take +1,968 of it (docs/terminal-performance-baseline.md).
+	totalGzipBaselineBytes: 3_729_161,
 	totalGzipAllowedIncreaseBytes: 10_000,
 	tradeStartup: {
 		requiredRouteIds: ["__root__", "/trade/$symbol"],
@@ -259,7 +269,11 @@ const budgets = {
 				// Raised 2026-11-27 by +1,623 for the multi-model UI review fixes (PR #21): pairing on 121,976 minus main
 				// ce3259b6's 120,353 (pairing off +1,600). The growth is token-selector-popup (+866), the command search
 				// (+496) and the toaster stylesheet (+217); pairing on keeps main's 746 bytes.
-				baselineGzipBytes: 112_722,
+				// Raised 2026-12-02 by +1,510 for the protocol audit fixes (see the total above): pairing on 123,264 minus
+				// main bb03ffc2's 121,754 (pairing off +1,499). funds-action-recovery-host now imports the new
+				// funds-action-ledger chunk (+1,027), which with the Privy funding store (+222), the toaster (+156) and the
+				// funds-action reconciliation (+106) makes up the increment; pairing on keeps main's 968 bytes.
+				baselineGzipBytes: 114_232,
 				allowedIncreaseBytes: 10_000,
 			},
 			{
@@ -314,7 +328,14 @@ const budgets = {
 		// (+4,009, 9 over). Paired protocol builds show PR #46 added nothing here (main 21729a45 to 9710733e: pairing
 		// off 131,552 to 131,538, on 131,530 to 131,530); the release configuration reads 157 above the protocol build,
 		// and main had kept less than that since 2026-11-28. Protocol room becomes 400 (off), release room 251.
-		{ name: "trade-terminal-page", baselineGzipBytes: 127_938, allowedIncreaseBytes: 4_000 },
+		// Raised 2026-12-02 by +413 for the protocol audit fixes (see the total above): +385 measured, pairing off
+		// 131,951 minus main bb03ffc2's 131,566 (pairing on +377), plus 28 bytes of room the operator asked for, so the
+		// protocol builds keep the 400 (off) and 413 (on) bytes the p43 decision set instead of main's 372 and 377.
+		// Raised 2026-12-02 by +521 for the first-order changes (PR #51: draft-only validation while disconnected, the phone
+		// side labels and the draft fieldsets): pairing off 132,077 minus main 86daf20b's 131,556 (pairing on +513:
+		// 132,070 minus 131,557), so the protocol room above stays where the previous raise left it. First measured on
+		// 2026-12-01 against main 9a1b4e8e at +530 (docs/terminal-performance-baseline.md).
+		{ name: "trade-terminal-page", baselineGzipBytes: 128_872, allowedIncreaseBytes: 4_000 },
 		// Raised 2026-11-27 by +866 for the same fixes (selector busy and retry states, favourites highlight, row
 		// accessibility): pairing on 16,275 minus main ce3259b6's 15,409 (pairing off +847).
 		{ name: "token-selector-popup", baselineGzipBytes: 15_221, allowedIncreaseBytes: 1_500 },
@@ -333,7 +354,10 @@ const budgets = {
 		// Raised 2026-11-27 by +396 for the multi-model UI review fixes (PR #21): pairing off 30,883 minus main
 		// ce3259b6's 30,487 (pairing on +394). Without it the chunk was 3 bytes over its allowance with pairing off and
 		// 4 with pairing on.
-		{ name: "vaults-page", baselineGzipBytes: 28_276, allowedIncreaseBytes: 3_000 },
+		// Raised 2026-12-02 by +457 for the protocol audit fixes (see the total above; the vault transfer reconciliation
+		// by ledger window and account mode): pairing on 31,283 minus main bb03ffc2's 30,826 (pairing off +454). Without
+		// it the chunk was 9 bytes over with pairing off and 7 with pairing on; pairing on keeps main's 450.
+		{ name: "vaults-page", baselineGzipBytes: 28_733, allowedIncreaseBytes: 3_000 },
 		// Added 2026-09-27 with the Funding Comparison route (Node 22.15.0 build of the SDK feature batch).
 		{ name: "fundingComparison", baselineGzipBytes: 11_133, allowedIncreaseBytes: 1_500 },
 		{ name: "funding-history-panel", baselineGzipBytes: 8_661, allowedIncreaseBytes: 1_500 },

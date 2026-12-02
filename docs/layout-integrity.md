@@ -38,7 +38,7 @@
 | 探针自测 | `tests/browser/layout-integrity.pw.ts`（共用配置） | 四项通过 |
 | 金库列表与详情，320 / 375 / 1440px，en 与 zh | `tests/browser/vaults-list.pw.ts`（共用配置） | 12 项无发现 |
 | 交易页手机历史卡片（成交、委托、资金费），320 / 375 / 393px，en 与 zh，展开全部（另含 320px HIP-3 身份回归项） | `tests/browser/mobile-history-cards.pw.ts`（独立配置，`pnpm --dir apps/terminal test:browser:mobile-history-cards`，端口 4191，缓存 `node_modules/.vite-mobile-history-cards`） | 现行直接断言零发现（原 2026-11-21 / 2026-11-24 待处理清单已清空移除） |
-| 有数据的账户表格：桌面账户面板（持仓、当前委托、TWAP 当前 / 历史 / 成交、成交历史、资金费、委托历史）放在真实桌面网格里，1440 / 1100px；手机账户视图同样六个页签（八个视图，不含余额页签）、卡片全部展开，390px；另在 320 / 375 / 390px 检查手机持仓卡片的盈亏单行；14 种界面语言 | `tests/browser/account-tables.pw.ts`（独立配置，`pnpm --dir apps/terminal test:browser:account-tables`，端口 4192，缓存 `node_modules/.vite-account-tables`，约 6 分钟） | 英文清单 `EN_PENDING` 与各语言独有清单 `LOCALE_ONLY_PENDING`，见下；盈亏单行直接断言零问题 |
+| 有数据的账户表格：桌面账户面板（持仓、当前委托、TWAP 当前 / 历史 / 成交、成交历史、资金费、委托历史）放在真实桌面网格里，1440 / 1100px；手机账户视图同样六个页签（八个视图，不含余额页签）、卡片全部展开，390px；另在 320 / 375 / 390px 检查手机持仓卡片的盈亏单行；14 种界面语言 | `tests/browser/account-tables.pw.ts`（独立配置，`pnpm --dir apps/terminal test:browser:account-tables`，端口 4192，缓存 `node_modules/.vite-account-tables`；2026-12-01 本机 Chrome 两次全套分别为 17.6 分钟和 5.0 分钟（同一台共享机器，负载不同），CI 由 `account-tables-browser.yml` 分三片运行，2026-12-02 在 PR #66 首跑时每片 3.5–7.2 分钟，含安装依赖与浏览器） | 英文清单 `EN_PENDING` 与各语言独有清单 `LOCALE_ONLY_PENDING`，见下；只在 Linux 上出现的读数另列在 `LINUX_EN_PENDING`、`LINUX_LOCALE_ONLY_PENDING` 与 `LINUX_COLUMN_PENDING`（见「Linux 读数」）；盈亏单行直接断言零问题 |
 | Portfolio 概览（14 日成交量、费率、汇总、收益曲线，有数据），1440 / 1100 / 390px，14 种语言；三个下拉框逐个选过每个值，各读一次展开的选项列表，汇总金额不得换行 | `tests/browser/portfolio-overview.pw.ts`（独立配置，`pnpm --dir apps/terminal test:browser:portfolio-overview`，端口 4193，缓存 `node_modules/.vite-portfolio-overview`，约 4 分钟） | 直接断言零发现（2026-12-01） |
 | 手机下单首行（订单类型、保证金、杠杆）与订单类型菜单，320 / 375 / 390px，14 种语言，全仓与逐仓，八种订单类型逐个选中；桌面下单头部（保证金、杠杆、账户卡片与市价 / 限价 / 高级页签）与高级订单菜单，1440 / 1100px | `tests/browser/order-type-locales.pw.ts`（独立配置，`pnpm --dir apps/terminal test:browser:order-type-locales`，端口 4195，与订单录入夹具共用 `node_modules/.vite-mobile-trade-all-orders` 缓存，不要和订单录入套件同时跑；约 25 分钟） | 手机直接断言零发现且不超过两行；桌面直接断言零发现（2026-12-01 修复后），见下 |
 | 弹窗与菜单（有账户数据）：持仓行打开的市价平仓、限价平仓、反向开仓、TP/SL、逐仓保证金、盈亏分享，夹具打开的杠杆、保证金模式、划转、发送、存款、提款；账户各页签工具栏的筛选菜单；1440 与 390px，14 种语言 | `tests/browser/locale-dialogs.pw.ts`（独立配置，`pnpm --dir apps/terminal test:browser:locale-dialogs`，端口 4194，缓存 `node_modules/.vite-locale-dialogs`，约 11 分钟） | 英文与各语言清单都为空（2026-12-01） |
@@ -60,11 +60,11 @@
 | 委托历史状态 | 112 | pt 156.2（部分成交「Parcialmente executada」）、es 153.5、fr 149.8、ja 142 | 166 |
 | 委托历史更新时间（与时间同格式） | 160 | zh-TW 153.9 | 162 |
 
-桌面对照测试另外断言：上表各列（持仓操作；TWAP 当前表操作；委托历史的时间、类型、价格、状态、更新时间）在 14 种语言、1440 与 1100 宽下都比最宽内容的不换行宽度至少宽 8px，且这些格子的行数不超过设计行数（价格列两行：执行方式与保护价或触发价；其余一行），1440 宽的委托历史不横向滚动，`0.00012345` 样本确实渲染出来。读数依赖字体，这条断言目前只在本机 macOS Chrome 上跑过。
+桌面对照测试另外断言：上表各列（持仓操作；TWAP 当前表操作；委托历史的时间、类型、价格、状态、更新时间）在 14 种语言、1440 与 1100 宽下都比最宽内容的不换行宽度至少宽 8px，且这些格子的行数不超过设计行数（价格列两行：执行方式与保护价或触发价；其余一行），1440 宽的委托历史不横向滚动，`0.00012345` 样本确实渲染出来。读数依赖字体与平台：上表是 macOS Chrome 的读数；2026-12-02 起这条断言也在 CI 的 Linux 上运行，西班牙文价格列在 Linux 上只剩 7.0px 余量，低于 8px（见下「Linux 读数」）。
 
 委托历史的类型列不设宽度，最宽的是 es「Conversión de saldos residuales spot」239。固定列合计 908，表格最小宽度定为 1160px（用像素写，与像素列宽同一单位，不随根字号缩放）：1440 宽时账户面板 1165，表格不横向滚动（余 5px），类型列 257；1100 宽时面板 781，表格按 1160 横向滚动，类型列 252。持仓表在 1440（面板 1165）与 1100 宽本来就横向滚动，加宽只让滚动多 48px，其余列宽不变。
 
-CJK 字体：macOS 上中文、日文由 PingFang SC / TC 绘制，韩文由 Apple SD Gothic Neo 绘制；换成 Hiragino Sans GB 读数不变，韩文换 AppleGothic 最多多 13px（持仓操作 151），都在上表的新宽度内。Linux 的 Noto Sans CJK 与 Windows 的微软雅黑本机没有，没有量。
+CJK 字体：macOS 上中文、日文由 PingFang SC / TC 绘制，韩文由 Apple SD Gothic Neo 绘制；换成 Hiragino Sans GB 读数不变，韩文换 AppleGothic 最多多 13px（持仓操作 151），都在上表的新宽度内。Linux 的 Noto Sans CJK 与 Windows 的微软雅黑本机没有，没有量。2026-12-02 CI 在 Linux（`ubuntu-24.04`）上首跑时，中、日、韩文在 1440、1100 与 390 宽都没有新增结果；Linux 上实际由哪款字体绘制没有核对。
 
 手机持仓卡片的盈亏原来挤在表头第三栏（390 宽时数值区 64.7px，320 宽时 37.1px），单个金额就要 69.9–91.6px，所以每个非零盈亏都从数字中间换行。现在表头分两行：第一行市场、数量和展开箭头（箭头跨两行），第二行是盈亏，分享按钮（44px）在行尾。交易页改后实测数值区在 320 / 375 / 390 宽为 178 / 233 / 248px，最长的一对 164.9px 放得下一行。资产组合页复用同一组卡片，外面多一层 `px-4`，按此推算 320 宽时数值区约 146px（未实测），最长的一对会在两段之间换行，段内仍不断开。金额与回报率各是一段不换行的 `<bdi dir="ltr">`。`account-tables.pw.ts` 在交易页 320、375、390 宽、14 种语言下断言：页面不横向滚动；每张卡片恰好一个金额、一个回报率和一个分享按钮；每段的直接子级恰好一个 `bdi[dir="ltr"]`；按文本节点矩形分行（顶部相差超过 2px 算另一行），每段只占一行，两段在同一行；文字不超出卡片及卡片内任何隐藏溢出的祖先（含标记元素与 `bdi` 本身，按内边距盒）；不压分享按钮，分享按钮至少 44×44px；ETH 卡片显示完整的最长一对。
 
@@ -82,12 +82,28 @@ CJK 字体：macOS 上中文、日文由 PingFang SC / TC 绘制，韩文由 App
 
 同日修复（负责人批准方案后）：卡片和页签都改为 `repeat(3, minmax(min-content, 1fr))`，内容放得下时仍三等分，放不下的那一栏按内容取宽；卡片标签与值从 `w-full`（百分比宽度让最小内容宽度算成 0，列宽规则不起作用，试验时 es 仍是 73/65）改为 `self-stretch`。只改页签列宽时，1440 宽 vi、es、pt、fr、ru、ar 的止盈两种仍放不下（文字空间 104–135px，最长 ru `Тейк-профит рыночный` 165），所以高级页签和手机触发器一样用 `Compact order type` 短名，并给 fr、vi、ar 补上带 `TP` 的短名（`TP Market` 67、`TP thị trường` 86、`TP بسعر السوق` 93px）。修复后 1440 宽三个页签多为 75 / 75 / 92px（中文 81 / 81 / 81，es 选中止损市价时 64 / 64 / 115），1100 宽多为 95 / 95 / 95；es 杠杆卡片按内容加宽，其余卡片仍等宽；头部高度在两个宽度、14 种语言、六种高级类型下都是 140px，与改前相同。两份清单删除，测试直接断言英文与各语言都零发现，并断言高级页签的 `title` 等于菜单里的全名。容器 12.4375rem 及以下仍三等分并截断，这个宽度不在默认几何里，套件没有读。高级订单菜单本身在两个宽度、14 种语言下零发现。记录见 [任务记录](work-memory/sessions/2026-12-01-desktop-order-header-truncation.md)。
 
-CI 的浏览器分片覆盖金库列表与详情。探针自测、手机历史夹具、账户表格夹具、Portfolio 概览夹具、弹窗夹具和订单类型多语言夹具目前使用本地命令运行：读数依赖本机字体（中日韩、印地、阿拉伯文落到系统字体），清单都是 macOS Chrome 上读的。CI 的订单录入套件只跑同一夹具的英文与中文检查（`mobile-trade-all-orders.pw.ts`，订单类型标签不截断、不超过两行）。
+CI 的浏览器分片覆盖金库列表与详情。账户表格夹具由 2026-12-01 加入的独立工作流 `.github/workflows/account-tables-browser.yml` 分三片运行，2026-12-02 在 PR #66 上首次运行：六个用例按一次逐语言对照、一次手机盈亏检查交替排列，按用例分片后每片各得一个；它不放进 `Terminal Browser Tests` 的两个分片：那两片在运行 46261473604 里已用 25 分钟限额中的 13–14 分钟（PR #66 上为 15.3 与 10.8 分钟，含安装依赖与浏览器），而本机实测全套最长 17.6 分钟。探针自测、手机历史夹具、Portfolio 概览夹具、弹窗夹具和订单类型多语言夹具目前使用本地命令运行：读数依赖本机字体（中日韩、印地、阿拉伯文落到系统字体），清单都是 macOS Chrome 上读的。CI 的订单录入套件只跑同一夹具的英文与中文检查（`mobile-trade-all-orders.pw.ts`，订单类型标签不截断、不超过两行）。
+
+### Linux 读数（2026-12-02）
+
+PR #66 第一次在 CI 上跑这套夹具：runner 镜像 `ubuntu-24.04`（版本 20261122.23.1），Playwright 的无头 Chromium（chromium-headless-shell v1217，147.0.7727.15）；字体是镜像自带的（如 fonts-liberation）加上 `playwright install --with-deps chromium` 新装的包（日志列出 fonts-wqy-zenhei、fonts-ipafont-gothic、fonts-freefont-ttf、fonts-unifont 等），镜像更新可能改变系统字体绘制的读数。手机 390 宽的逐语言对照与 320 / 375 / 390 宽的盈亏单行全部通过；两个桌面宽度多出下面这些 macOS 上没有的读数：
+
+| 宽度 | 语言 | 测试输出 | 说明 |
+| --- | --- | --- | --- |
+| 1100 | 英文 | `history spilled cell-spill «Size» ×3` | 成交历史数量一栏下有 3 处文字溢出所在单元格（表头单元格也在扫描范围内） |
+| 1440、1100 | 西班牙文 | `orders-history «Precio» 182.0px leaves 7.0px beyond «EjecuciónMercadoPrecio de protección $0.00012345»` | 委托历史价格列比最宽内容（保护价那一行）只宽 7.0px，低于 8px 的规则；文字没有被裁切 |
+| 1440、1100 | 阿拉伯文 | `orders truncated table-scroll-container ×1`；`positions spilled cell-spill «الأرباح والخسائر (ROE %) ▾عرض نسبة تغير السعر» ×1` | 当前委托有 1 处截断结果，没有字段标签；持仓盈亏一栏下有 1 处文字溢出所在单元格 |
+
+CI 只打印这些汇总行。按元素的报告（anchor、文字、溢出量）留在 runner 上，工作流不上传，所以没有照「待处理清单」一节的要求先查看原始定位与实际渲染：说不出是哪几个元素，当前委托那一处截断也可能是「局限」里 `scrollHeight` 一类的误报。
+
+同一提交 `e6cde0f2b` 在本机 macOS 上复跑都通过：1100 宽在 Chrome 与同一版无头 Chromium（chromium-headless-shell v1217）上各一次，1440 宽在同一版无头 Chromium 上一次，所以差异来自平台而不是代码。拉丁文字用的是同一份 IBM Plex Sans，差异应来自 Linux 的文字渲染；阿拉伯文由系统字体绘制，两个平台的字体不同。这两点是推断，没有在 Linux 上逐项核对。
+
+运营方 2026-12-02 决定（PR #66）：这些读数按平台登记，只在 Linux 上期望它们（`LINUX_EN_PENDING`、`LINUX_LOCALE_ONLY_PENDING`、`LINUX_COLUMN_PENDING`，以 `process.platform === "linux"` 判断），macOS 的清单不变。登记的是测试输出的汇总原文，和现有清单一样不含 anchor：多出或少了结果、次数或文字变了都会失败，但同一标签下换成另一个元素而次数不变时不会失败。这偏离了两条约定：[p43 回归记录](work-memory/sessions/2026-12-01-p43-i18n-regressions.md)「只对确有设计依据的 CJK 字体差异登记精确例外」（这些读数不是 CJK，也没有设计依据），以及上面「待处理清单」要求的先核对定位与渲染。是否为 Linux 加宽这几列待决；在决定之前产品代码不改，CI 的 Linux 环境里读到的这几处保持原样，真实 Linux 桌面上是否同样出现没有核对。
 
 ## 局限
 
 - 探针以普通布局中的 DOM 祖先和内边距盒估算裁切。脱离祖先裁切的固定定位、`overflow-clip-margin` 扩大的可见区、以及滚动视口本身被裁切，都需要在页面上复核。探针也不判断换行后的排版是否美观。
 - 纵向截断按 `scrollHeight` 判断，绝对定位的伪元素也计入其中：手机当前委托卡片的市场按钮用 44px 的 `::after` 扩大触控区，被报成「内容高 31px、盒子 17px」，文字其实完整（2026-11-27 截图核对；合并 PR #21 的卡片布局后这个按钮不再触发）。这类结果在清单里注明，不当作截断修复。
-- 拉丁、越南文与西里尔字母由 IBM Plex Sans 网页字体绘制（2026-11-29 起是唯一网页字体，ADR 0060；之前的读数是 Inter 与 Plex 混用时量的），各平台一致；中、日、韩、印地与阿拉伯文落到系统回退字体，账户表格夹具里这几种语言的读数只代表读取时的操作系统（2026-11-27 为 macOS 上的 Chrome）。
+- 拉丁、越南文与西里尔字母由 IBM Plex Sans 网页字体绘制（2026-11-29 起是唯一网页字体，ADR 0060；之前的读数是 Inter 与 Plex 混用时量的）；中、日、韩、印地与阿拉伯文落到系统回退字体。原先这里写拉丁文字的读数「各平台一致」，2026-12-02 CI 在 Linux 上的首跑否定了这一点：同一份网页字体在 Linux 上也读得更宽（见「Linux 读数」）。所以账户表格夹具的所有读数都只代表读取时的平台：清单按 macOS 上的 Chrome 读出（2026-11-27 起），只在 Linux 上出现的读数另列。
 - Chromium 的结果不代表 iOS Safari 与 Android Chrome：字体回退和行高在真机上可能不同，换行与截断的临界宽度会变。真机或模拟器上的结论要单独记录，并写明构建版本。
 - 选择器式的例外（以及首次接入表面若临时采用按字段汇总的过渡清单）都依赖 `data-testid` / `data-slot` 和标签文字；标签改名会让选择器或过渡清单失配，这时更新对应选择器或清单即可，不要放宽探针。

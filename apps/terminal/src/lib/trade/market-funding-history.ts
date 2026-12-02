@@ -5,6 +5,8 @@ import {
 	fetchTimeRangeHistory,
 	requireCompleteHistorySnapshot,
 } from "@/lib/trade/history-pagination";
+import { HISTORY_WALK_RATE_LIMIT_FALLBACK_MS, requestPacedItemWeightedPage } from "@/lib/trade/history-walk-pacer";
+import type { InfoWeightPacer } from "@/lib/trade/info-weight-pacer";
 
 export type MarketFundingRate = FundingHistoryResponse[number];
 
@@ -17,6 +19,8 @@ interface FetchMarketFundingHistoryOptions {
 	coin: string;
 	info: Pick<InfoClient, "fundingHistory">;
 	now: number;
+	/** The tab's history pacer for the request's network; every page attempt, retries included, waits for it. */
+	pacer: InfoWeightPacer;
 	range: FundingHistoryRange;
 	signal: AbortSignal;
 	wait?: (delayMs: number, signal: AbortSignal) => Promise<void>;
@@ -44,6 +48,7 @@ export async function fetchMarketFundingHistory({
 	coin,
 	info,
 	now,
+	pacer,
 	range,
 	signal,
 	wait,
@@ -51,10 +56,16 @@ export async function fetchMarketFundingHistory({
 	const result = await fetchTimeRangeHistory<MarketFundingRate>({
 		endTime: now,
 		fetchPage: (startTime, endTime, pageSignal) =>
-			fetchHistoryPageWithRetry((requestSignal) => info.fundingHistory({ coin, endTime, startTime }, requestSignal), {
-				signal: pageSignal,
-				wait,
-			}),
+			fetchHistoryPageWithRetry(
+				(requestSignal) =>
+					requestPacedItemWeightedPage(
+						pacer,
+						MARKET_FUNDING_HISTORY_PAGE_LIMIT,
+						(pacedSignal) => info.fundingHistory({ coin, endTime, startTime }, pacedSignal),
+						requestSignal,
+					),
+				{ rateLimitFallbackMs: HISTORY_WALK_RATE_LIMIT_FALLBACK_MS, signal: pageSignal, wait },
+			),
 		getKey: (item) => String(item.time),
 		getTime: (item) => item.time,
 		maxPages: MARKET_FUNDING_HISTORY_MAX_PAGES,

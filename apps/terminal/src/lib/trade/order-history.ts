@@ -1,6 +1,7 @@
 import type { HistoricalOrdersResponse, TwapHistoryResponse } from "@nktkas/hyperliquid";
 import Big from "big.js";
 import { isCanceledOrderStatus } from "@/domain/trade/order-tracking";
+import { isTerminalTwapStatus } from "@/domain/trade/twap";
 
 const MILLISECONDS_PER_SECOND = 1000;
 
@@ -86,11 +87,19 @@ export function mergeTwapHistorySources(
 		for (const incoming of source ?? []) {
 			const key = getTwapHistoryKey(incoming);
 			const existing = historyById.get(key);
-			if (!existing || incoming.time >= existing.time) historyById.set(key, incoming);
+			if (!existing || isNewerTwapHistoryEntry(incoming, existing)) historyById.set(key, incoming);
 		}
 	}
 
 	return [...historyById.values()].sort((left, right) => right.time - left.time);
+}
+
+/** A later event replaces an earlier one; within the same second an ending replaces a running status. */
+function isNewerTwapHistoryEntry(incoming: TwapHistoryEntry, existing: TwapHistoryEntry): boolean {
+	if (incoming.time !== existing.time) return incoming.time > existing.time;
+	const incomingEnded = isTerminalTwapStatus(incoming.status.status);
+	const existingEnded = isTerminalTwapStatus(existing.status.status);
+	return incomingEnded || !existingEnded;
 }
 
 export function mergeTwapHistoryEventSources(

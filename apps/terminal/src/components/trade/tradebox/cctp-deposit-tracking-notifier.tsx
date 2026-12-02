@@ -3,12 +3,19 @@ import { useEffect, useEffectEvent, useLayoutEffect, useRef } from "react";
 import { toast } from "sonner";
 import type { Hash } from "viem";
 import { arbitrum, arbitrumSepolia } from "viem/chains";
+import { StatusGlyph } from "@/components/brand/status-glyph";
 import { FUNDS_OUTCOME_TOAST_DURATION_MS } from "@/config/time";
 import { useCctpDepositTracking } from "@/hooks/trade/use-cctp-deposit-tracking";
 import { useWalletSession } from "@/hooks/wallet/use-wallet-session";
+import { STATUS_GLYPH_UNKNOWN } from "@/lib/brand/status-glyph.gen";
 import { formatTransferError } from "@/lib/errors/format";
 import { useNumberFormat } from "@/lib/format";
 import { isDefinitiveDepositSourceFailure } from "@/lib/hyperliquid/deposit-source-error";
+import {
+	getCctpDepositNotificationKey,
+	takeCctpDepositNoticeHandoff,
+	takeCctpDepositNoticeHandoffs,
+} from "@/lib/trade/cctp-deposit-notice-handoff";
 import { CctpDepositOutcomeUnknownError } from "@/lib/trade/cctp-deposit-tracking";
 import { useDepositModalOpen } from "@/stores/use-global-modal-store";
 import { useIsTestnet } from "@/stores/use-global-settings-store";
@@ -17,7 +24,7 @@ import { DepositExplorerLink } from "./deposit-explorer-link";
 interface DepositNotification {
 	presentationId: string;
 	sourceHash: Hash;
-	phase: "forwarding" | "success" | "failed" | "unknown";
+	phase: "dialog-unknown" | "forwarding" | "success" | "failed" | "unknown";
 	error: Error | null;
 	statusUnavailable: boolean;
 	locale: string;
@@ -45,7 +52,8 @@ export function CctpDepositTrackingNotifier() {
 	const notificationsRef = useRef(new Map<string, DepositNotification>());
 	const identity = `${isTestnet ? "Testnet" : "Mainnet"}:${owner?.toLowerCase() ?? "disconnected"}`;
 	const sourceHash = tracking.recoveryRecord?.sourceHash ?? tracking.trackedSourceHash;
-	const notificationKey = sourceHash && owner ? `cctp-deposit:${identity}:${sourceHash.toLowerCase()}` : null;
+	const trackingEnv = isTestnet ? "Testnet" : "Mainnet";
+	const notificationKey = sourceHash && owner ? getCctpDepositNotificationKey(trackingEnv, owner, sourceHash) : null;
 	const forwardSubmitted = tracking.data?.status === "forward-submitted";
 	const definitiveFailure = isDefinitiveDepositSourceFailure(tracking.error) ? tracking.error : null;
 	const outcomeUnknown = tracking.error instanceof CctpDepositOutcomeUnknownError;
@@ -63,6 +71,7 @@ export function CctpDepositTrackingNotifier() {
 				toast.dismiss(notification.presentationId);
 				notifications.delete(id);
 			}
+			for (const handoff of takeCctpDepositNoticeHandoffs(prefix)) toast.dismiss(handoff.presentationId);
 		};
 	}, [identity]);
 
@@ -74,17 +83,42 @@ export function CctpDepositTrackingNotifier() {
 	useEffect(() => {
 		const notifications = notificationsRef.current;
 		for (const [id, notification] of notifications) {
-			if (notification.phase === "forwarding" && (depositModalOpen || id !== notificationKey)) {
+			if (notification.phase === "dialog-unknown" && depositModalOpen && id === notificationKey) {
+				if (!notification.dismissed) {
+					notification.dismissed = true;
+					toast.dismiss(notification.presentationId);
+				}
+				continue;
+			}
+			const followsTracking = notification.phase === "forwarding" || notification.phase === "dialog-unknown";
+			if (followsTracking && (depositModalOpen || id !== notificationKey)) {
 				notification.retired = true;
 				toast.dismiss(notification.presentationId);
 				notifications.delete(id);
 			}
 		}
+		function adoptDialogNotice(key: string, noticeSourceHash: Hash) {
+			if (notifications.has(key)) return;
+			const handoff = takeCctpDepositNoticeHandoff(key);
+			if (!handoff) return;
+			notifications.set(key, {
+				presentationId: handoff.presentationId,
+				sourceHash: noticeSourceHash,
+				phase: "dialog-unknown",
+				error: null,
+				statusUnavailable: false,
+				locale: "",
+				dismissed: handoff.dismissed,
+				retired: false,
+			});
+		}
 		if (owner && !depositModalOpen) {
+			if (notificationKey && sourceHash) adoptDialogNotice(notificationKey, sourceHash);
 			for (const outcome of unacknowledgedOutcomes) {
-				const outcomeKey = `cctp-deposit:${identity}:${outcome.sourceHash.toLowerCase()}`;
+				const outcomeKey = getCctpDepositNotificationKey(trackingEnv, owner, outcome.sourceHash);
+				adoptDialogNotice(outcomeKey, outcome.sourceHash);
 				const previous = notifications.get(outcomeKey);
-				if (!previous || previous.phase === "forwarding") {
+				if (!previous || previous.phase === "forwarding" || previous.phase === "dialog-unknown") {
 					const failure = isDefinitiveDepositSourceFailure(outcome.error) ? outcome.error : null;
 					const presentationId = previous?.dismissed ? undefined : previous?.presentationId;
 					notifications.set(outcomeKey, {
@@ -106,7 +140,8 @@ export function CctpDepositTrackingNotifier() {
 			if (
 				!previous ||
 				(previous.phase === "forwarding" &&
-					(previous.phase !== phase || previous.statusUnavailable !== statusUnavailable))
+					(previous.phase !== phase || previous.statusUnavailable !== statusUnavailable)) ||
+				(previous.phase === "dialog-unknown" && phase === "success")
 			) {
 				const presentationId = previous?.dismissed ? undefined : previous?.presentationId;
 				notifications.set(notificationKey, {
@@ -138,6 +173,7 @@ export function CctpDepositTrackingNotifier() {
 			if (notification.phase === "failed") {
 				toast.error(t`Deposit failed`, {
 					...lifecycle,
+					icon: undefined,
 					description: (
 						<span className="flex flex-col gap-1">
 							<span>{describeNotificationError(notification.error)}</span>
@@ -147,9 +183,25 @@ export function CctpDepositTrackingNotifier() {
 					duration: Number.POSITIVE_INFINITY,
 					closeButton: true,
 				});
+			} else if (notification.phase === "dialog-unknown") {
+				toast.warning(t`Deposit status unknown`, {
+					...lifecycle,
+					icon: <StatusGlyph glyph={STATUS_GLYPH_UNKNOWN} />,
+					description: (
+						<span className="flex flex-col gap-1">
+							<span>
+								{t`The Arbitrum transaction was submitted, but its final status could not be verified. Check the transaction before retrying.`}
+							</span>
+							{explorerLink}
+						</span>
+					),
+					duration: Number.POSITIVE_INFINITY,
+					closeButton: true,
+				});
 			} else if (notification.phase === "unknown") {
 				toast.warning(t`Deposit status unknown`, {
 					...lifecycle,
+					icon: undefined,
 					description: (
 						<span className="flex flex-col gap-1">
 							<span>
@@ -164,6 +216,8 @@ export function CctpDepositTrackingNotifier() {
 			} else if (notification.phase === "success") {
 				toast.success(t`Deposit submitted to Hyperliquid`, {
 					...lifecycle,
+					icon: undefined,
+					closeButton: undefined,
 					description: (
 						<span className="flex flex-col gap-1">
 							<span>{t`Your balance updates once Hyperliquid credits it.`}</span>
@@ -202,6 +256,7 @@ export function CctpDepositTrackingNotifier() {
 		statusUnavailable,
 		t,
 		notificationKey,
+		trackingEnv,
 		txChain,
 		unacknowledgedOutcomes,
 	]);

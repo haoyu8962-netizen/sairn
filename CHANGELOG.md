@@ -90,6 +90,42 @@ changes, not evidence that a build has been deployed or accepted on real devices
 
 ### Changed
 
+- On phones, email and WalletConnect now appear before “Link Desktop Wallet”. Signed-in users see “Reconnect wallet” first.
+
+- Preview order values and fees on desktop and mobile by entering prices and sizes before connecting a wallet or funding an account. Connecting keeps the draft.
+- Desktop perpetual order forms now show “Buy / Long” and “Sell / Short”. Phones show the full labels only in Simplified Chinese, Traditional Chinese and Korean. All other languages use their existing “Long” and “Short” translations to fit the narrower order column at 320px, including builder markets and Scale orders. Spot forms keep “Buy” and “Sell”.
+
+- The Earn borrow dialog labels its maximum "Estimated max" and explains under the amount that it is
+  estimated from collateral and pool liquidity: Hyperliquid also applies account and global borrow
+  caps that the terminal cannot read, so a borrow within that amount can still be rejected.
+- For Unified and Portfolio Margin accounts, the check that follows a Vault deposit or withdrawal now
+  compares the account's spot USDC, where Hyperliquid keeps these accounts' balances, instead of the
+  main perp balance, which Hyperliquid documents as not meaningful for them. The exact ledger entry is
+  still required. Only the Vault equity counts when the account mode now keeps the balance somewhere
+  other than where it was read before signing; when the account mode cannot be read, the check does not
+  pass and the transfer stays unconfirmed. A deposit from such an account is no longer stopped, or held
+  past its signing deadline, by the unused perp balance; a spot balance list with an entry that names no
+  token counts as unreadable instead of as no USDC; and a Portfolio Margin account that is borrowing
+  USDC shows nothing available to deposit instead of a balance that could not be verified, and a deposit
+  in an account mode that cannot fund it no longer waits for either balance read before it is refused. Before signing a withdrawal, an unreadable account
+  mode or spot balance makes the terminal use the perp balance for its baseline.
+- The Send and Transfer dialogs now have a test that renders the real dialog, submits through the real
+  exchange path and compares the amount, asset, recipient and direction the dialog showed with the
+  request it sent. It found no difference; deposits are not covered yet.
+- The last mark price kept for the selected market is written to browser storage at most once every
+  five seconds instead of on every price change, and right away when the page is hidden or closed.
+  Entries older than an hour are removed when the store is read or written, and a damaged store is
+  replaced instead of blocking later saves.
+- The market selector and the ⌘K command menu keep their search index while open instead of rebuilding
+  it on every price frame (about once a second). Results, favourites, categories and searches in every language are
+  unchanged; the index is rebuilt only when the market catalog, the perp annotations or the language
+  changes.
+- The leaderboard API parses each trader's sort value once per sort instead of in every comparison, which
+  shortens the first sort after a snapshot refresh; the order is unchanged.
+- The Vaults list sorts once when the Vault data or your account changes instead of on every keystroke
+  of the search box, as long as every open Vault has a usable TVL (otherwise each search result is sorted
+  as before); the order is unchanged. The public Vault list request now gives up after 20 seconds
+  and shows the usual Retry instead of loading indefinitely.
 - The terminal's interface text uses one web font, IBM Plex Sans. The order book, most of the order
   form and the other surfaces that used Inter now match the header, the account tables and the website;
   the chart keeps its system font. Chinese keeps its regional system fonts; Japanese, Korean, Hindi and
@@ -190,6 +226,116 @@ changes, not evidence that a build has been deployed or accepted on real devices
   Russian, Japanese, Spanish, Portuguese, Turkish, Vietnamese or Indonesian (and the account scope in English at
   medium desktop widths); summary amounts no longer break in the middle of the number; in Arabic the
   performance chart's date labels stay inside the chart.
+- Send no longer accepts a HyperCore system address as its destination (`0x2222…2222` for HYPE, or
+  `0x2000…` followed by a token index, in any letter case). Those addresses move tokens to HyperEVM, and
+  Hyperliquid's guide says assets other than HYPE sent to `0x2222…` are lost; Send only moves funds
+  between Hyperliquid accounts. The destination field explains why and Send stays disabled from the
+  Perps, Spot and unified Trading accounts, and the last check before signing refuses such a destination
+  and reports that nothing was sent. The official terminal still lets a token go to its own system
+  address from its Send dialog; this terminal has no HyperEVM transfer dialog yet, so it refuses that
+  case too. Withdrawals, which go to another chain, are unchanged.
+- An external-wallet CCTP deposit that ends the deposit dialog in "Deposit status unknown" keeps one
+  notification: when the deposit is later verified, failed or settled as unknown, that result replaces
+  the unknown notice in place instead of appearing next to it. A notice that was dismissed is not shown
+  again until the result changes.
+- Spot Swap no longer signs a price past the 1% slippage tolerance. The protection price used to be
+  rounded to the market's tick only when the order was built, so a buy could round up (for example
+  0.0005151 to 0.00052) and spend more than the quote checked against the balance; it is now rounded
+  toward the user (down for a buy, up for a sell) before the quote is computed, the same price sizes
+  the depth, the maximum spend and the order, and the last check before signing refuses an order
+  whose maximum spend (price times size for a buy, the size for a sell) exceeds the confirmed maximum
+  or the balance of the token it spends.
+- A Vault deposit or withdrawal is reconciled against the whole ledger window, not only its first
+  500 entries: on a busy account the new transfer could sit on the second page, so the result stayed
+  unconfirmed even after the Vault changed. A ledger that cannot be read completely now stops the
+  request before signing and keeps the pending record after signing. A record saved by an earlier
+  version is no longer confirmed automatically, because its baseline holds only the first page; it
+  stays pending until it is checked and cleared by hand.
+- Close All and other multi-order confirmations no longer let an older order status replace a newer
+  one: a late reply that said an order was still open could undo its confirmed fill and leave the
+  whole batch unconfirmed. A final status never goes back to open, reports carrying an exchange
+  status time are ordered by it, and a repeated status still moves that time forward.
+- The funding chart and the deposits and withdrawals list now share the per-minute history budget
+  with the exports, and that budget reserves a request's weight when it lets it through and releases
+  it only for that request, so reads that start together can no longer pass one check and exceed it.
+- Reconnects of the shared WebSocket now count against the same per-minute connection budget as the
+  order-book connections. A recovery still starts at once while there is room; a tab whose network
+  kept dropping could otherwise open more new connections a minute than Hyperliquid allows.
+- On a 320px phone in Russian or Turkish, the Start Price and End Price fields of a Scale order no
+  longer shrink to a few pixels next to their long labels: the input keeps at least 48px and the
+  label ends with an ellipsis, with its full name in a tooltip.
+- An external-wallet CCTP deposit that was sped up in the wallet while the deposit dialog stayed open
+  reports "Deposit submitted to Hyperliquid" once the dialog closes. When the dialog's own wait for the
+  original transaction timed out after the replacement had already been verified, it used to show
+  "Deposit status unknown" and delete the tracked deposit, so the verified result never followed. The
+  dialog now also finds the tracked deposit when the wallet returned the transaction hash in upper case.
+- A scale order sized in USD no longer sends levels that cost more than the amount typed. When no
+  whole-lot size splits into levels within that amount, the form says "Order value exceeds the amount
+  entered" and blocks the order instead of sending the larger size; submission re-checks the signed
+  levels against the amount, including when the confirmation is skipped.
+- Switching the order size between the base token and USD now converts the exact quantity instead of
+  a rounded number, so a very large quantity (past about 9 quadrillion units) can no longer come back
+  one unit larger than the one entered.
+- A scale order's start or end price that is not on the market's tick is now rejected in the form
+  with a valid example inside the range, as limit prices already were, instead of being rounded past
+  the range or to a different price than the confirmation showed.
+- A position TP/SL limit (execution) price that is not on the market's tick is now rejected with a
+  valid example instead of being rounded to a worse price when sent; nothing is cancelled or placed
+  while it is off the tick.
+- A CCTP deposit whose wallet never returned a transaction hash keeps blocking another deposit until
+  Arbitrum shows that its authorization can no longer execute. The block used to lift when the
+  device clock passed the authorization's expiry, so a device whose clock ran ahead of the chain
+  could sign a second deposit while the first could still go through.
+- Adding a take profit to a position no longer cancels and re-places an existing market stop loss
+  that another terminal created with a slightly different protection price.
+- A TWAP is reported started, finished or terminated only by the TWAP id the exchange returned for
+  it. A later ending in the history now wins over an earlier activation or a lagging active list,
+  and a TWAP with the same settings started elsewhere is no longer claimed as this order; without a
+  returned id the order is reported unconfirmed instead. An ending that arrives while the terminal
+  waits for another tab is reported instead of "started".
+- A TWAP termination whose result was unknown is no longer reported as Terminated, or as finished before it
+  could be terminated, when the newest second of the TWAP's history lists two different endings and no later
+  entry settles it; it then stays unconfirmed.
+- An order modification whose request timed out is no longer reported as Modified when the original
+  order simply filled down to the requested size. Modifications follow the order id the exchange
+  returns, and a modification that filled at once is reported as filled, or as partially filled when
+  the exchange reports less than the requested size. A modification is no longer called gone or
+  changed from open orders received before its confirmation timed out, and cancelling the original
+  order id no longer reports the replacement order as canceled while it is still open.
+- Builder fee approval: two tabs of the same account no longer each ask the wallet to approve the same
+  builder fee. Approvals for one network, account and builder now wait for each other, and the second
+  re-reads the approved amount and signs nothing when it is already approved. Browsers without the Web
+  Locks API cannot approve the builder fee, as they already cannot run funds actions. While one tab's
+  approval is still open in the wallet, another tab says so instead of asking again; once that tab is
+  closed, the next approval re-reads the approved amount and continues.
+- A trading connection, Enable, API wallet authorization or removal, or Link mobile device confirmed while offline
+  now fails at once with the existing message. If the connection came back within a few seconds, the old
+  click could still open the wallet approval; you now confirm again once you are online.
+- TWAP confirmation never reports success it cannot prove: a TWAP that was terminated is no longer shown
+  as started when its history also lists the earlier start; a TWAP without a returned ID stays unconfirmed
+  once its two-minute window has passed instead of being matched to a later TWAP with the same
+  parameters; and a full or failing browser storage no longer loops the page or confirms one TWAP twice.
+- TWAP: while confirming a new TWAP waits for another tab to release the market's order lock, the
+  two-minute confirmation limit still applies, so the notification turns to unconfirmed instead of
+  staying on confirming. Another tab of the same account and network can take over and confirm a TWAP
+  whose exchange ID was saved; without that ID the notification becomes unconfirmed at the deadline, or on
+  the first check after a request that was still being sent returns.
+- TWAP: a later TWAP with the same market, side, size and duration no longer marks an earlier TWAP whose
+  result was unknown as created. When the exchange returns the TWAP's ID it is kept and used to confirm
+  that exact TWAP, also after a reload once the ID was saved before the page closed. Without an ID the
+  TWAP is not matched by its parameters, not even on the page that submitted it, and stays unconfirmed.
+- Open Orders on desktop and phones: while the market catalog is loading, unavailable, paused or not yet
+  able to say that the order's market is missing, the edit buttons are disabled instead of answering
+  "Market metadata changed". That message now appears only when the catalog can confirm that the
+  market is gone; an order whose market is already in a partly loaded catalog can be edited.
+- Desktop Open Orders: `Cancel selected` is disabled while another cancellation is still pending, as
+  `Cancel all` already was. It used to stay enabled and a click did nothing.
+- Offline start after a release on a nearly full device: when storing the new page shell ran out of space,
+  the service worker emptied its asset cache and then recorded the new startup scripts as cached without
+  fetching them, so a later offline start could load the new shell without its entry script. It now fetches
+  and checks them first, and keeps trying on later visits until they are stored, also after a restart of the
+  service worker. When even the retried shell does not fit, the previous shell's assets are fetched back so
+  the shell left in the cache can still start offline.
 - Market Close and Reverse on a position whose market has a running TWAP now say that a TWAP is
   active, as Close All already did, instead of "Another order for this market is still being
   confirmed.", which suggested that waiting would help. Nothing is sent in either case.
@@ -361,8 +507,9 @@ changes, not evidence that a build has been deployed or accepted on real devices
   and recovers it on the next run after an interruption.
 - An external-wallet deposit whose wallet returned no transaction hash (for example after a
   disconnect) now blocks another deposit signature for the same account and network, across
-  reloads and tabs, until the wallet's earlier authorization is shown to be used or has expired (at
-  most one hour). A rejection in the wallet still allows an immediate retry.
+  reloads and tabs, until the wallet's earlier authorization is shown to be used or has expired
+  (about one hour; since 2026-12-01 the expiry is read from Arbitrum, so the block lasts while
+  Arbitrum cannot be reached). A rejection in the wallet still allows an immediate retry.
 - A deposit that the wallet sped up is now followed through the transaction that actually used the
   authorization, and one that was cancelled or dropped is settled once its authorization expires,
   instead of waiting on the original hash for up to 30 days.

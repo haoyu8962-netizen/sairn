@@ -329,10 +329,19 @@ attempt, so a balance change cannot replace the persistent unknown-status warnin
 with the "previous authorization is still active" failure of an attempt that could
 never sign. The host checks again one second after that authorization's
 `validBefore`, so the same balance is deposited once it has expired, without waiting
-for a balance change or a reload. This also holds for the host's own attempt that
+for a balance change or a reload. Once the device clock has passed `validBefore`
+the host asks Arbitrum whether the authorization can still execute and, while it
+can or while the answer is unavailable, asks again every
+`CCTP_AUTHORIZATION_CHAIN_RECHECK_SECONDS` (30 seconds) instead of every second;
+a latched failed attempt, and its unknown status, are released only after that
+answer. A re-render never postpones a scheduled check or cancels one in flight,
+and an attempt that finds no stored intent sends no request. This also holds for the host's own attempt that
 failed without a hash on the current page: until 2026-11-19 only an attempt that
 found an earlier authorization scheduled the check, and a page whose own attempt
-had failed stayed latched after expiry. When the check runs, the intent is read
+had failed stayed latched after expiry. A no-hash failure whose intent storage cannot be read when the host first handles
+it schedules the same check 30 seconds later (since 2026-12-01; before, only a read
+failure at a later check scheduled one, and the attempt stayed latched until a
+balance change or a reload). When the check runs, the intent is read
 again; one that is still unresolved (another tab signed a newer one) keeps the
 attempt latched and moves the check to its expiry. The check belongs to the
 network and account that scheduled it: since 2026-11-20 (Gemini final review,
@@ -465,8 +474,10 @@ before an external wallet is asked to broadcast
 application also persists a minimal unresolved intent containing the environment,
 exact owner, amount, authorization nonce, and expiry. If the Bundler or Paymaster call ends
 without returning a source hash, reloads remain fail-closed and cannot sign a
-second authorization until that intent expires. The intent is removed only
-after the exact source-chain success described below; no authorization
+second authorization until Arbitrum shows that intent can no longer execute
+([details](#external-wallet-authorization-intent-and-replaced-transactions)). Besides that
+chain evidence, the intent is removed after the exact source-chain success
+described below, or when the wallet refused before broadcasting; no authorization
 signature or transaction calldata is persisted. Returning a Bundler hash does
 not clear this tombstone: it remains until the exact
 `SponsoredDepositForBurn` success receipt proves that EIP-3009 authorization
@@ -561,13 +572,44 @@ on these facts:
   counts only for an error without any code;
 - a successful receipt that carries USDC's `AuthorizationUsed(owner, authNonce)`
   event, in the dialog or in recovery;
-- the authorization's `validBefore` has passed, after which USDC rejects it
-  ("authorization is expired"), so it can no longer execute.
+- Arbitrum shows that the authorization can no longer execute: at the latest
+  block it is already used, or it is unused and that block's timestamp is at or
+  after `validBefore`, after which USDC rejects it ("authorization is expired").
+
+Expiry is read from Arbitrum, never from the device clock
+(`settleCctpSponsoredAuthorizationIntent`, since 2026-12-01). A device whose clock
+runs ahead of the chain used to delete the intent at its own `validBefore`, so a
+second authorization could be signed and broadcast while the first, held in a
+wallet or the mempool, could still execute on Arbitrum; for an external wallet,
+whose amount is not bound to the full balance, both deposits could then succeed.
+Now the deposit gate and the automatic host keep the intent until the latest
+block answers: before the device clock reaches `validBefore` they block without a
+request, and after it they read the latest block and `authorizationState(owner,
+authNonce)` at that block's number (the two reads are not bound by block hash, so a
+reorganisation between them is not detected; Arbitrum's sequencer makes one
+unlikely). A used authorization is released too, since it can
+never execute again; which transaction used it is not looked up, as before.
+A failed, timed-out or malformed answer keeps the block (an answer carrying a
+JSON-RPC `error`, or an `authorizationState` result other than one 32-byte word
+equal to 0 or 1, counts as malformed), so an RPC that stays unavailable keeps it
+until Arbitrum answers. Every removal runs inside the owner's funds-action lock, where new intents are
+written, so none can delete an intent that another tab saved after the removal
+read the old one: the deposit gate's removal on chain evidence, and since
+2026-12-01 also the removals after a matching receipt in the dialog and in
+recovery (`removeCctpSponsoredAuthorizationIntentUnderFundsLock`), which compare
+the nonce and remove it inside the lock. Those receipt removals do not wait for
+the lock before the deposit result is reported; a lock that cannot be taken
+within its wait limit, or is unavailable, keeps the intent, which the deposit gate
+then settles from Arbitrum's evidence. The automatic host only inspects the intent
+(`inspectCctpSponsoredAuthorizationIntent`) and, once Arbitrum shows it finished,
+starts an attempt whose gate removes it.
 
 A revert or a mismatched receipt keeps the intent until it expires, as for the
 sponsored path: the authorization is public in the reverted calldata and stays
-valid until then. The longest block is therefore the one-hour authorization
-window (`CCTP_AUTHORIZATION_WINDOW_SECONDS`), never a permanent one, and the
+valid until then. On a reachable RPC the longest block is therefore the
+one-hour authorization window (`CCTP_AUTHORIZATION_WINDOW_SECONDS`) plus Arbitrum's
+lag behind the device clock; while no RPC answer can be verified the block stays,
+however long that takes. The
 persistent `Deposit status unknown` warning of the original page still tells the
 user to check wallet activity.
 
@@ -675,7 +717,7 @@ open (tracking pauses in a hidden tab; nothing runs with no page open):
 | Situation | Longest block | Released by |
 | --- | --- | --- |
 | Tracked or replacement transaction confirmed, Circle forwarding | until Circle returns `forwardTxHash` | removal at forward-submitted |
-| Transaction reverted or calldata does not match | one poll | definitive failure removes the record (the intent stays until `validBefore`, at most one hour) |
+| Transaction reverted or calldata does not match | one poll | definitive failure removes the record (the intent stays until Arbitrum passes `validBefore`, about one hour) |
 | Recovery RPC behind `sourceBlock` | until the RPC reaches it | the next answer from a current RPC |
 | Authorization unused, chain before `validBefore` | until `validBefore` (at most one hour after signing) | expiry on chain settles the record and lifts the intent |
 | Authorization used, log not yet visible | until 600 s of chain time past `validBefore` plus three polls (about 70 minutes after signing) | consumer found, or settled as status unknown |
@@ -700,7 +742,39 @@ invalid (another RPC, a reorganisation), for a case that only shortens a retry.
 The record keeps its original key and hash, so the explorer link still names the
 original transaction (Arbiscan shows it as replaced). The dialog's own wait still
 follows the original hash and ends in the unknown state after its ten-minute
-confirmation limit; the page-level tracker then resolves the replacement.
+confirmation limit; the page-level tracker then resolves the replacement. When
+the dialog's own tracking query has already verified the replacement as forwarded
+for that hash, the dialog shows no unknown notice: it closes without removing the
+tracking record, and the page-level tracker announces "Deposit submitted to
+Hyperliquid" for it. When the deposit is still unverified as the dialog closes,
+its persistent unknown notice and the tracker's later result are one
+notification (2026-12-01, following the official terminal, whose deposit keeps one
+toast id from pending to confirmed): for an external-wallet deposit whose tracking
+record was saved, the dialog presents the notice under an id from
+`lib/trade/cctp-deposit-notice-handoff.ts`, keyed by network, owner and source
+hash like the tracker's, and `CctpDepositTrackingNotifier` adopts it after the
+dialog closes. The notice stays as it is while the deposit is unchanged and is
+replaced in place by "Deposit submitted to Hyperliquid", "Deposit failed" or the
+tracker's own unknown result; a notice the user dismissed is not shown again for
+an unchanged state, and the result then gets a new notification. When the
+deposit dialog opens again the adopted notice is hidden, because the dialog shows
+the deposit's status itself, and it counts as closed: after the dialog closes it
+does not come back as "Forwarding deposit" for the unchanged deposit, and the
+result arrives as a new notification. It is withdrawn when the tracking record
+disappears without a result on this page (for example after another tab settled
+it) and, adopted or not yet, when the account or network changes. A result
+updated in place drops the unknown icon and close button the notice carried. Two
+edges stay: a dismissal clicked in the frame in which the result replaces the
+notice also removes the result (the forwarding-to-success update has the same
+race; a failed or unknown result stays unacknowledged and is shown again for that
+account, a submitted one is not); and a notice whose tracking record another tab
+removes before this page adopted it stays until it is closed. The no-hash
+notice, the notice of a deposit whose recovery could not be saved and the
+embedded-wallet path keep the dialog's own notice, because the tracker cannot
+follow them or another host presents them. Every other close still removes a record the dialog's query
+shows as forwarded, or one whose source failed definitively (fixed 2026-12-01;
+before, the dialog reported unknown and removed the verified record, so nothing
+followed).
 Records written before this change, without these fields, keep the earlier
 behaviour. Detecting a replacement does not depend on the original transaction's
 account nonce, which viem's `onReplaced` needs and which a node may already have

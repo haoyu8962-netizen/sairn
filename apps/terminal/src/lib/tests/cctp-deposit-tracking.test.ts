@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 
+import { getFundsActionLockName } from "@sairn/hl-react/internal/exchange/funds-action-lock";
 import type { Address, Hex } from "viem";
 import { concatHex, encodeAbiParameters, encodeEventTopics, encodeFunctionData, numberToHex } from "viem";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -10,6 +11,7 @@ import {
 	CCTP_EXTENSION_ABI,
 	CCTP_EXTENSION_V2_ABI,
 	encodeCctpForwardHookData,
+	USDC_EIP3009_AUTHORIZATION_ABI,
 } from "@/lib/trade/cctp-deposit";
 import {
 	ArbitrumCctpSourceReceiptError,
@@ -24,6 +26,7 @@ import {
 	getCctpDepositTrackingRecordStorageKey,
 	getCctpDepositTrackingStorageKey,
 	getCctpSponsoredAuthorizationIntentStorageKey,
+	inspectCctpSponsoredAuthorizationIntent,
 	parseArbitrumCctpSourceReceiptResponse,
 	parseArbitrumCctpSourceTransactionResponse,
 	parseCircleCctpMessagesResponse,
@@ -32,9 +35,11 @@ import {
 	readCctpSponsoredAuthorizationIntent,
 	removeCctpDepositTrackingRecord,
 	removeCctpSponsoredAuthorizationIntent,
+	removeCctpSponsoredAuthorizationIntentUnderFundsLock,
 	saveCctpDepositAuthorizationConsumer,
 	saveCctpDepositTrackingRecord,
 	saveCctpSponsoredAuthorizationIntent,
+	settleCctpSponsoredAuthorizationIntent,
 	subscribeCctpDepositTrackingRecords,
 } from "@/lib/trade/cctp-deposit-tracking";
 
@@ -599,6 +604,296 @@ describe("CCTP deposit tracking persistence", () => {
 		expect(storage.getItem(consumerKey)).toBeNull();
 	});
 
+	describe("settling an unresolved authorization on Arbitrum's evidence", () => {
+		const VALID_BEFORE = Math.floor(NOW_MS / 1000) + 3_600;
+
+		function saveIntent(storage: Storage) {
+			return saveCctpSponsoredAuthorizationIntent(
+				{ authNonce: AUTH_NONCE, env: "Mainnet", owner: OWNER, amount: "20", validBefore: VALID_BEFORE },
+				{ storage, nowMs: NOW_MS },
+			);
+		}
+
+		function chainFetch({ blockTimestamp, used }: { blockTimestamp: number; used: boolean }) {
+			return vi.fn(async (_input: RequestInfo | URL, init?: RequestInit) => {
+				const request = JSON.parse(String(init?.body)) as { id: number; method: string; params: unknown[] };
+				if (request.method === "eth_getBlockByNumber") {
+					expect(request.params).toEqual(["latest", false]);
+					return new Response(
+						JSON.stringify({
+							jsonrpc: "2.0",
+							id: request.id,
+							result: { number: "0x100", timestamp: `0x${blockTimestamp.toString(16)}` },
+						}),
+					);
+				}
+				if (request.method === "eth_call") {
+					const call = request.params[0] as { to: string; data: string };
+					expect(call.to.toLowerCase()).toBe("0xaf88d065e77c8cc2239327c5edb3a432268e5831");
+					expect(call.data).toBe(
+						encodeFunctionData({
+							abi: USDC_EIP3009_AUTHORIZATION_ABI,
+							functionName: "authorizationState",
+							args: [OWNER, AUTH_NONCE],
+						}),
+					);
+					expect(request.params[1]).toBe("0x100");
+					return new Response(
+						JSON.stringify({
+							jsonrpc: "2.0",
+							id: request.id,
+							result: `0x${(used ? 1 : 0).toString(16).padStart(64, "0")}`,
+						}),
+					);
+				}
+				throw new Error(`Unexpected RPC method ${request.method}`);
+			});
+		}
+
+		it("does not ask Arbitrum while the device clock is before validBefore", async () => {
+			const storage = new MemoryStorage();
+			const intent = saveIntent(storage);
+			const fetchImpl = chainFetch({ blockTimestamp: VALID_BEFORE + 1, used: false });
+
+			await expect(
+				settleCctpSponsoredAuthorizationIntent("Mainnet", OWNER, { storage, nowMs: NOW_MS + 60_000, fetchImpl }),
+			).resolves.toEqual({ status: "unresolved", intent });
+			expect(fetchImpl).not.toHaveBeenCalled();
+		});
+
+		it("keeps the authorization when the device clock jumps past validBefore but Arbitrum has not reached it", async () => {
+			const storage = new MemoryStorage();
+			const intent = saveIntent(storage);
+			const deviceAheadMs = (VALID_BEFORE + 1) * 1000;
+			const fetchImpl = chainFetch({ blockTimestamp: Math.floor(NOW_MS / 1000) + 20, used: false });
+
+			await expect(
+				settleCctpSponsoredAuthorizationIntent("Mainnet", OWNER, { storage, nowMs: deviceAheadMs, fetchImpl }),
+			).resolves.toEqual({ status: "unresolved", intent });
+			expect(fetchImpl).toHaveBeenCalled();
+			expect(readCctpSponsoredAuthorizationIntent("Mainnet", OWNER, { storage, nowMs: deviceAheadMs })).toEqual(intent);
+		});
+
+		it.each([
+			{
+				name: "Arbitrum is past validBefore and the authorization is unused",
+				blockTimestamp: VALID_BEFORE,
+				used: false,
+			},
+			{ name: "the authorization is already used", blockTimestamp: VALID_BEFORE - 600, used: true },
+		])("releases the authorization once $name", async ({ blockTimestamp, used }) => {
+			const storage = new MemoryStorage();
+			saveIntent(storage);
+			const deviceAheadMs = (VALID_BEFORE + 1) * 1000;
+
+			await expect(
+				settleCctpSponsoredAuthorizationIntent("Mainnet", OWNER, {
+					storage,
+					nowMs: deviceAheadMs,
+					fetchImpl: chainFetch({ blockTimestamp, used }),
+				}),
+			).resolves.toEqual({ status: "none" });
+			expect(readCctpSponsoredAuthorizationIntent("Mainnet", OWNER, { storage, nowMs: deviceAheadMs })).toBeNull();
+		});
+
+		it.each([
+			{ name: "the RPC is unreachable", fetchImpl: vi.fn().mockRejectedValue(new Error("RPC unavailable")) },
+			{ name: "the RPC answers HTTP 503", fetchImpl: vi.fn().mockResolvedValue(new Response(null, { status: 503 })) },
+			{
+				name: "the block response is malformed",
+				fetchImpl: vi.fn().mockResolvedValue(new Response(JSON.stringify({ jsonrpc: "2.0", id: 1, result: null }))),
+			},
+		])("keeps the authorization when $name", async ({ fetchImpl }) => {
+			const storage = new MemoryStorage();
+			const intent = saveIntent(storage);
+			const deviceAheadMs = (VALID_BEFORE + 1) * 1000;
+
+			await expect(
+				settleCctpSponsoredAuthorizationIntent("Mainnet", OWNER, { storage, nowMs: deviceAheadMs, fetchImpl }),
+			).resolves.toEqual({ status: "unresolved", intent });
+			expect(readCctpSponsoredAuthorizationIntent("Mainnet", OWNER, { storage, nowMs: deviceAheadMs })).toEqual(intent);
+		});
+
+		it.each([
+			{
+				name: "an authorizationState word with trailing bytes",
+				answer: (id: number) => ({ jsonrpc: "2.0", id, result: `0x${"0".repeat(63)}1ff` }),
+			},
+			{
+				name: "an authorizationState answer that also carries an error",
+				answer: (id: number) => ({
+					jsonrpc: "2.0",
+					id,
+					result: `0x${"0".repeat(63)}1`,
+					error: { code: -32000, message: "execution reverted" },
+				}),
+			},
+			{
+				name: "an authorizationState answer with a null error member",
+				answer: (id: number) => ({ jsonrpc: "2.0", id, result: `0x${"0".repeat(63)}1`, error: null }),
+			},
+			{
+				name: "an authorizationState word other than 0 or 1",
+				answer: (id: number) => ({ jsonrpc: "2.0", id, result: `0x${"0".repeat(63)}2` }),
+			},
+		])("keeps the authorization for $name", async ({ answer }) => {
+			const storage = new MemoryStorage();
+			const intent = saveIntent(storage);
+			const deviceAheadMs = (VALID_BEFORE + 1) * 1000;
+			const blockOnly = chainFetch({ blockTimestamp: Math.floor(NOW_MS / 1000) + 20, used: false });
+			const fetchImpl = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+				const request = JSON.parse(String(init?.body)) as { id: number; method: string };
+				if (request.method === "eth_call") return new Response(JSON.stringify(answer(request.id)));
+				return blockOnly(input, init);
+			});
+
+			await expect(
+				settleCctpSponsoredAuthorizationIntent("Mainnet", OWNER, { storage, nowMs: deviceAheadMs, fetchImpl }),
+			).resolves.toEqual({ status: "unresolved", intent });
+			expect(readCctpSponsoredAuthorizationIntent("Mainnet", OWNER, { storage, nowMs: deviceAheadMs })).toEqual(intent);
+		});
+
+		it("keeps the authorization when the block answer carries an error", async () => {
+			const storage = new MemoryStorage();
+			const intent = saveIntent(storage);
+			const deviceAheadMs = (VALID_BEFORE + 1) * 1000;
+			const fetchImpl = vi.fn(async (_input: RequestInfo | URL, init?: RequestInit) => {
+				const request = JSON.parse(String(init?.body)) as { id: number };
+				return new Response(
+					JSON.stringify({
+						jsonrpc: "2.0",
+						id: request.id,
+						result: { number: "0x100", timestamp: `0x${VALID_BEFORE.toString(16)}` },
+						error: { code: -32000, message: "header not found" },
+					}),
+				);
+			});
+
+			await expect(
+				settleCctpSponsoredAuthorizationIntent("Mainnet", OWNER, { storage, nowMs: deviceAheadMs, fetchImpl }),
+			).resolves.toEqual({ status: "unresolved", intent });
+		});
+
+		it("keeps the authorization when Arbitrum does not answer within the request budget", async () => {
+			vi.useFakeTimers();
+			try {
+				const storage = new MemoryStorage();
+				const intent = saveIntent(storage);
+				const deviceAheadMs = (VALID_BEFORE + 1) * 1000;
+				const fetchImpl = vi.fn(
+					(_input: RequestInfo | URL, init?: RequestInit) =>
+						new Promise<Response>((_resolve, reject) => {
+							init?.signal?.addEventListener("abort", () => reject(init.signal?.reason), { once: true });
+						}),
+				);
+				const settlement = settleCctpSponsoredAuthorizationIntent("Mainnet", OWNER, {
+					storage,
+					nowMs: deviceAheadMs,
+					fetchImpl,
+				});
+				await vi.advanceTimersByTimeAsync(10_000);
+
+				await expect(settlement).resolves.toEqual({ status: "unresolved", intent });
+				expect(readCctpSponsoredAuthorizationIntent("Mainnet", OWNER, { storage, nowMs: deviceAheadMs })).toEqual(
+					intent,
+				);
+			} finally {
+				vi.useRealTimers();
+			}
+		});
+
+		it("rethrows the caller's abort instead of reporting the authorization unresolved", async () => {
+			const storage = new MemoryStorage();
+			saveIntent(storage);
+			const controller = new AbortController();
+			const reason = new DOMException("left the page", "AbortError");
+			const fetchImpl = vi.fn(
+				(_input: RequestInfo | URL, init?: RequestInit) =>
+					new Promise<Response>((_resolve, reject) => {
+						init?.signal?.addEventListener("abort", () => reject(init.signal?.reason), { once: true });
+					}),
+			);
+			const settlement = settleCctpSponsoredAuthorizationIntent("Mainnet", OWNER, {
+				storage,
+				nowMs: (VALID_BEFORE + 1) * 1000,
+				fetchImpl,
+				signal: controller.signal,
+			});
+			controller.abort(reason);
+
+			await expect(settlement).rejects.toBe(reason);
+		});
+
+		it("inspects without writing, and settling keeps the authorization when it cannot be removed", async () => {
+			const storage = new MemoryStorage();
+			const intent = saveIntent(storage);
+			const deviceAheadMs = (VALID_BEFORE + 1) * 1000;
+			const fetchImpl = chainFetch({ blockTimestamp: VALID_BEFORE, used: false });
+
+			await expect(
+				inspectCctpSponsoredAuthorizationIntent("Mainnet", OWNER, { storage, nowMs: deviceAheadMs, fetchImpl }),
+			).resolves.toEqual({ status: "can-no-longer-execute", intent });
+			expect(readCctpSponsoredAuthorizationIntent("Mainnet", OWNER, { storage, nowMs: deviceAheadMs })).toEqual(intent);
+
+			vi.spyOn(storage, "removeItem").mockImplementation(() => {
+				throw new Error("storage unavailable");
+			});
+			await expect(
+				settleCctpSponsoredAuthorizationIntent("Mainnet", OWNER, { storage, nowMs: deviceAheadMs, fetchImpl }),
+			).resolves.toEqual({ status: "unresolved", intent });
+		});
+
+		it("keeps a newer authorization saved while Arbitrum was answering about the older one", async () => {
+			const storage = new MemoryStorage();
+			saveIntent(storage);
+			const deviceAheadMs = (VALID_BEFORE + 1) * 1000;
+			const newerNonce = `0x${"2".repeat(64)}`;
+			const answers = chainFetch({ blockTimestamp: VALID_BEFORE, used: false });
+			const fetchImpl = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+				const request = JSON.parse(String(init?.body)) as { method: string };
+				if (request.method === "eth_call") {
+					storage.setItem(
+						getCctpSponsoredAuthorizationIntentStorageKey("Mainnet", OWNER),
+						JSON.stringify({
+							amount: "20",
+							authNonce: newerNonce,
+							createdAt: deviceAheadMs,
+							env: "Mainnet",
+							owner: OWNER,
+							status: "submission-unresolved",
+							validBefore: VALID_BEFORE + 7_200,
+							version: 1,
+						}),
+					);
+				}
+				return answers(input, init);
+			});
+
+			const settlement = await settleCctpSponsoredAuthorizationIntent("Mainnet", OWNER, {
+				storage,
+				nowMs: deviceAheadMs,
+				fetchImpl,
+			});
+
+			expect(settlement.status).toBe("unresolved");
+			expect(readCctpSponsoredAuthorizationIntent("Mainnet", OWNER, { storage, nowMs: deviceAheadMs })?.authNonce).toBe(
+				newerNonce,
+			);
+		});
+
+		it("reports none without a request when no authorization is stored", async () => {
+			const fetchImpl = vi.fn();
+			await expect(
+				settleCctpSponsoredAuthorizationIntent("Mainnet", OWNER, {
+					storage: new MemoryStorage(),
+					nowMs: NOW_MS,
+					fetchImpl,
+				}),
+			).resolves.toEqual({ status: "none" });
+			expect(fetchImpl).not.toHaveBeenCalled();
+		});
+	});
+
 	it("persists a minimal unresolved sponsored authorization before submission", () => {
 		const storage = new MemoryStorage();
 		const validBefore = Math.floor(NOW_MS / 1000) + 3_600;
@@ -648,10 +943,99 @@ describe("CCTP deposit tracking persistence", () => {
 		expect(readCctpSponsoredAuthorizationIntent("Mainnet", OWNER, { storage, nowMs: NOW_MS })).toBeNull();
 	});
 
-	it("removes an expired sponsored authorization and fails closed for invalid or unavailable storage", () => {
+	describe("removing an authorization intent under the funds-action lock", () => {
+		afterEach(() => {
+			Reflect.deleteProperty(window.navigator, "locks");
+		});
+
+		function holdFundsActionLock() {
+			let release: () => void = () => {};
+			const held = new Promise<void>((resolve) => {
+				release = resolve;
+			});
+			const request = vi.fn(
+				async (
+					name: string,
+					_options: LockOptions,
+					callback: (lock: Lock | null) => unknown | PromiseLike<unknown>,
+				) => {
+					await held;
+					return callback({ name, mode: "exclusive" } as Lock);
+				},
+			);
+			Object.defineProperty(window.navigator, "locks", { configurable: true, value: { request } });
+			return { release, request };
+		}
+
+		function saveIntent(storage: Storage, authNonce: Hex) {
+			return saveCctpSponsoredAuthorizationIntent(
+				{ authNonce, env: "Mainnet", owner: OWNER, amount: "5", validBefore: Math.floor(NOW_MS / 1000) + 3_600 },
+				{ storage, nowMs: NOW_MS },
+			);
+		}
+
+		it("compares and removes only while holding the owner's lock, so a newer intent saved meanwhile stays", async () => {
+			const storage = new MemoryStorage();
+			const newerNonce = `0x${"3".repeat(64)}` as Hex;
+			saveIntent(storage, AUTH_NONCE);
+			const lock = holdFundsActionLock();
+
+			const removal = removeCctpSponsoredAuthorizationIntentUnderFundsLock("Mainnet", OWNER, AUTH_NONCE, {
+				storage,
+				nowMs: NOW_MS,
+			});
+			await Promise.resolve();
+			expect(lock.request).toHaveBeenCalledWith(
+				getFundsActionLockName("Mainnet", OWNER),
+				expect.objectContaining({ mode: "exclusive" }),
+				expect.any(Function),
+			);
+			expect(readCctpSponsoredAuthorizationIntent("Mainnet", OWNER, { storage, nowMs: NOW_MS })?.authNonce).toBe(
+				AUTH_NONCE,
+			);
+
+			removeCctpSponsoredAuthorizationIntent("Mainnet", OWNER, AUTH_NONCE, { storage, nowMs: NOW_MS });
+			saveIntent(storage, newerNonce);
+			lock.release();
+
+			await expect(removal).resolves.toBe(false);
+			expect(readCctpSponsoredAuthorizationIntent("Mainnet", OWNER, { storage, nowMs: NOW_MS })?.authNonce).toBe(
+				newerNonce,
+			);
+		});
+
+		it("removes the matching intent once the lock is granted", async () => {
+			const storage = new MemoryStorage();
+			saveIntent(storage, AUTH_NONCE);
+			const lock = holdFundsActionLock();
+
+			const removal = removeCctpSponsoredAuthorizationIntentUnderFundsLock("Mainnet", OWNER, AUTH_NONCE, {
+				storage,
+				nowMs: NOW_MS,
+			});
+			lock.release();
+
+			await expect(removal).resolves.toBe(true);
+			expect(readCctpSponsoredAuthorizationIntent("Mainnet", OWNER, { storage, nowMs: NOW_MS })).toBeNull();
+		});
+
+		it("keeps the intent when the funds-action lock is unavailable", async () => {
+			const storage = new MemoryStorage();
+			saveIntent(storage, AUTH_NONCE);
+
+			await expect(
+				removeCctpSponsoredAuthorizationIntentUnderFundsLock("Mainnet", OWNER, AUTH_NONCE, { storage, nowMs: NOW_MS }),
+			).resolves.toBe(false);
+			expect(readCctpSponsoredAuthorizationIntent("Mainnet", OWNER, { storage, nowMs: NOW_MS })?.authNonce).toBe(
+				AUTH_NONCE,
+			);
+		});
+	});
+
+	it("keeps a sponsored authorization past the device clock's expiry and fails closed for invalid or unavailable storage", () => {
 		const storage = new MemoryStorage();
 		const key = getCctpSponsoredAuthorizationIntentStorageKey("Mainnet", OWNER);
-		saveCctpSponsoredAuthorizationIntent(
+		const intent = saveCctpSponsoredAuthorizationIntent(
 			{
 				authNonce: AUTH_NONCE,
 				env: "Mainnet",
@@ -661,8 +1045,8 @@ describe("CCTP deposit tracking persistence", () => {
 			},
 			{ storage, nowMs: NOW_MS },
 		);
-		expect(readCctpSponsoredAuthorizationIntent("Mainnet", OWNER, { storage, nowMs: NOW_MS + 1_000 })).toBeNull();
-		expect(storage.getItem(key)).toBeNull();
+		expect(readCctpSponsoredAuthorizationIntent("Mainnet", OWNER, { storage, nowMs: NOW_MS + 1_000 })).toEqual(intent);
+		expect(storage.getItem(key)).not.toBeNull();
 
 		storage.setItem(key, "not-json");
 		expect(() => readCctpSponsoredAuthorizationIntent("Mainnet", OWNER, { storage, nowMs: NOW_MS })).toThrow(

@@ -1,4 +1,5 @@
-import { describe, expect, it } from "vitest";
+import Big from "big.js";
+import { describe, expect, it, vi } from "vitest";
 import {
 	createVaultAccountFacts,
 	createVaultListItem,
@@ -126,6 +127,52 @@ describe("Vault list domain", () => {
 		const leading = selectVaultRows({ rows: BASE_ROWS, filter: "leading", query: "", account });
 		expect(deposited.status === "ready" ? deposited.rows.map((row) => row.vaultAddress) : []).toEqual([VAULT_A]);
 		expect(leading.status === "ready" ? leading.rows.map((row) => row.vaultAddress) : []).toEqual([VAULT_B]);
+	});
+
+	it("reads the TVL sort key once per open row", () => {
+		const read = vi.fn((index: number) => String((index * 73) % 127));
+		const rows = Array.from({ length: 128 }, (_, index) => ({
+			...BASE_ROWS[0],
+			get tvl() {
+				return read(index);
+			},
+		}));
+		const comparisons = vi.spyOn(Big.prototype, "cmp");
+		try {
+			selectVaultRows({ rows, account: EMPTY_ACCOUNT, filter: "all", query: "" });
+			expect(read).toHaveBeenCalledTimes(rows.length);
+			const keys = new Set(comparisons.mock.contexts);
+			for (const [operand] of comparisons.mock.calls) {
+				expect(operand).toBeInstanceOf(Big);
+				keys.add(operand);
+			}
+			expect(keys.size).toBe(rows.length);
+		} finally {
+			comparisons.mockRestore();
+		}
+	});
+
+	it("matches filter-then-sort for tied, unknown and high-precision TVL", () => {
+		const values = ["0.00000000000000000001", "-1", "9007199254740993.02", "5.00", "5", "", "9007199254740993.01"];
+		const rows = values.map((tvl, index) => ({
+			...BASE_ROWS[0],
+			tvl,
+			name: index % 2 ? `Other ${index}` : `Match ${index}`,
+		}));
+		for (const query of ["", "Match", "Other"]) {
+			const expected = rows
+				.filter((row) => row.name.includes(query))
+				.map((row, index) => ({ row, index }))
+				.sort((left, right) => {
+					if (left.row.tvl && right.row.tvl && !left.row.tvl.startsWith("-") && !right.row.tvl.startsWith("-")) {
+						const compared = Big(right.row.tvl).cmp(Big(left.row.tvl));
+						if (compared) return compared;
+					}
+					return left.index - right.index;
+				})
+				.map(({ row }) => row);
+			expect(selectVaultRows({ rows, filter: "all", query, account: EMPTY_ACCOUNT })).toMatchObject({ rows: expected });
+		}
 	});
 
 	it("orders positive account equity first, then TVL descending, with stable ties", () => {

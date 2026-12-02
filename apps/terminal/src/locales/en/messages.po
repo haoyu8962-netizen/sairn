@@ -307,6 +307,10 @@ msgstr "8h Funding"
 msgid "90 days"
 msgstr "90 days"
 
+#: src/lib/errors/action-error.ts
+msgid "A builder fee approval is still pending. Check the wallet or browser tab where you started it."
+msgstr "A builder fee approval is still pending. Check the wallet or browser tab where you started it."
+
 #: src/components/trade/components/global-settings-modal.tsx
 msgid "A confirmation is shown before each market close."
 msgstr "A confirmation is shown before each market close."
@@ -1364,6 +1368,11 @@ msgstr "Buy"
 #: src/domain/trade/order-confirmation.ts
 msgid "Buy / Long"
 msgstr "Buy / Long"
+
+#: src/config/trade-panel-labels.ts
+msgctxt "phone order side"
+msgid "Buy / Long"
+msgstr "Long"
 
 #: src/config/trade-panel-labels.ts
 msgid "Buy Long"
@@ -2733,6 +2742,7 @@ msgid "Deposit native USDC on Arbitrum from your connected wallet."
 msgstr "Deposit native USDC on Arbitrum from your connected wallet."
 
 #: src/components/trade/tradebox/cctp-deposit-tracking-notifier.tsx
+#: src/components/trade/tradebox/cctp-deposit-tracking-notifier.tsx
 #: src/components/trade/tradebox/deposit-modal.tsx
 #: src/components/trade/tradebox/deposit-modal.tsx
 #: src/components/trade/tradebox/embedded-deposit-auto-bridge.tsx
@@ -3327,10 +3337,18 @@ msgstr "Estimated APR {0}"
 msgid "Estimated fee"
 msgstr "Estimated fee"
 
+#: src/components/earn/earn-action-modal.tsx
+msgid "Estimated from your collateral and the pool's available liquidity. Hyperliquid also applies account and global borrow caps, which this terminal cannot read, so a borrow within this amount can still be rejected."
+msgstr "Estimated from your collateral and the pool's available liquidity. Hyperliquid also applies account and global borrow caps, which this terminal cannot read, so a borrow within this amount can still be rejected."
+
 #: src/components/trade/positions/position-reverse-confirmation-modal.tsx
 #: src/domain/trade/order-confirmation.ts
 msgid "Estimated Liquidation Price"
 msgstr "Estimated Liquidation Price"
+
+#: src/components/earn/earn-action-modal.tsx
+msgid "Estimated max"
+msgstr "Estimated max"
 
 #: src/components/trade/positions/position-close-all-modal.tsx
 #: src/components/trade/positions/position-limit-close-modal.tsx
@@ -3716,6 +3734,7 @@ msgstr "Fill status"
 #: src/components/trade/tradebox/order-toast.tsx
 #: src/hooks/trade/use-order-display-labels.ts
 #: src/hooks/trade/use-order-display-labels.ts
+#: src/lib/trade/modify-receipt.ts
 #: src/lib/trade/order-notification-copy.ts
 msgid "Filled"
 msgstr "Filled"
@@ -3830,7 +3849,6 @@ msgstr "Forwarding deposit"
 #~ msgid "Frequency"
 #~ msgstr "Frequency"
 
-#: src/components/api-wallet/use-api-wallet-controller.ts
 #: src/components/api-wallet/use-api-wallet-controller.ts
 msgid "Fresh API wallet data could not be verified before signing."
 msgstr "Fresh API wallet data could not be verified before signing."
@@ -6240,6 +6258,10 @@ msgstr "Order type"
 msgid "Order Value"
 msgstr "Order Value"
 
+#: src/lib/errors/definitions/scale.ts
+msgid "Order value exceeds the amount entered"
+msgstr "Order value exceeds the amount entered"
+
 #: src/lib/errors/exchange-error-text.ts
 msgid "Order value must be at least {amount} {token}."
 msgstr "Order value must be at least {amount} {token}."
@@ -6845,6 +6867,8 @@ msgstr "Price below {price}"
 msgid "Price grouping"
 msgstr "Price grouping"
 
+#: src/components/trade/positions/position-tpsl-modal.tsx
+#: src/components/trade/positions/position-tpsl-modal.tsx
 #: src/lib/errors/definitions/price-tick.ts
 msgid "Price must be a multiple of the tick size, with at most 5 significant figures. E.g., {validPrice}"
 msgstr "Price must be a multiple of the tick size, with at most 5 significant figures. E.g., {validPrice}"
@@ -8061,6 +8085,11 @@ msgstr "Sell"
 msgid "Sell / Short"
 msgstr "Sell / Short"
 
+#: src/config/trade-panel-labels.ts
+msgctxt "phone order side"
+msgid "Sell / Short"
+msgstr "Short"
+
 #: src/components/trade/components/spot-swap-modal.tsx
 #~ msgid "Sell amount"
 #~ msgstr "Sell amount"
@@ -9227,6 +9256,7 @@ msgid "The Arbitrum transaction was submitted, but Circle status is temporarily 
 msgstr "The Arbitrum transaction was submitted, but Circle status is temporarily unavailable. Tracking will resume when you return."
 
 #: src/components/trade/tradebox/cctp-deposit-tracking-notifier.tsx
+#: src/components/trade/tradebox/cctp-deposit-tracking-notifier.tsx
 #: src/components/trade/tradebox/deposit-modal.tsx
 #: src/components/trade/tradebox/deposit-modal.tsx
 #: src/components/trade/tradebox/embedded-deposit-auto-bridge.tsx
@@ -9357,6 +9387,7 @@ msgstr "The matching master wallet signs this account-level agent approval."
 msgid "The minimum supply is $1."
 msgstr "The minimum supply is $1."
 
+#: src/components/trade/order-reconciliation.tsx
 #: src/components/trade/order-reconciliation.tsx
 msgid "The modification was not confirmed. Review the order before retrying."
 msgstr "The modification was not confirmed. Review the order before retrying."
@@ -9785,6 +9816,10 @@ msgid "This bridge was interrupted by a page reload. Retry to resume status trac
 msgstr "This bridge was interrupted by a page reload. Retry to resume status tracking."
 
 #: src/lib/errors/action-error.ts
+msgid "This browser cannot safely coordinate builder fee approvals across tabs. Check site storage or use a supported browser."
+msgstr "This browser cannot safely coordinate builder fee approvals across tabs. Check site storage or use a supported browser."
+
+#: src/lib/errors/action-error.ts
 msgid "This browser cannot safely coordinate funds operations across tabs. Use a supported browser."
 msgstr "This browser cannot safely coordinate funds operations across tabs. Use a supported browser."
 
@@ -9868,6 +9903,10 @@ msgstr "This gas-free signature creates a dedicated API wallet for fast trading.
 #: src/components/vaults/vaults-list.tsx
 msgid "This is a definitive empty result for the selected filter."
 msgstr "This is a definitive empty result for the selected filter."
+
+#: src/components/trade/positions/send-modal.tsx
+msgid "This is a HyperCore system address used for transfers to HyperEVM. Send cannot transfer to it."
+msgstr "This is a HyperCore system address used for transfers to HyperEVM. Send cannot transfer to it."
 
 #: src/components/trade/components/mobile-agent-qr-scanner.tsx
 msgid "This is a WalletConnect QR. Scan the Link Desktop Wallet QR instead."

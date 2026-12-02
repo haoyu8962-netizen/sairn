@@ -831,6 +831,47 @@ describe("PositionTpSlModal live data", () => {
 		}
 	});
 
+	it.each([
+		["a new leg", false],
+		["a replacement leg", true],
+	] as const)(
+		"position_tpsl_rejects_off_tick_limit_before_cancel: blocks an off-tick execution limit for %s",
+		async (_label, existing) => {
+			if (existing) testState.orders = [openOrder()];
+			renderModal();
+			const describedText = (input: HTMLInputElement) =>
+				(input.getAttribute("aria-describedby") ?? "")
+					.split(/\s+/)
+					.filter(Boolean)
+					.map((id) => document.getElementById(id)?.textContent ?? "")
+					.join(" ");
+			act(() => setInputValue(getInput(container, "Take Profit"), "27500"));
+			act(() => setInputValue(getInput(container, "Stop Loss"), "31000"));
+			act(() => getInput(container, "Limit execution").click());
+			act(() => setInputValue(getInput(container, "Take profit limit price"), "27600.5"));
+			act(() => setInputValue(getInput(container, "Stop loss limit price"), "31100.5"));
+
+			expect(describedText(getInput(container, "Take profit limit price"))).toBe(
+				"Price must be a multiple of the tick size, with at most 5 significant figures. E.g., 27,600",
+			);
+			expect(describedText(getInput(container, "Stop loss limit price"))).toBe(
+				"Price must be a multiple of the tick size, with at most 5 significant figures. E.g., 31,100",
+			);
+			const confirm = getButton(container, "Confirm");
+			expect(confirm.disabled).toBe(true);
+			await act(async () => confirm.click());
+			expect(testState.cancelOrders).not.toHaveBeenCalled();
+			expect(testState.placeOrder).not.toHaveBeenCalled();
+
+			act(() => setInputValue(getInput(container, "Take profit limit price"), "27600"));
+			act(() => setInputValue(getInput(container, "Stop loss limit price"), "31100"));
+			expect(getButton(container, "Confirm").disabled).toBe(false);
+			await act(async () => getButton(container, "Confirm").click());
+			const placed = testState.placeOrder.mock.calls.at(-1)?.[0] as { orders: { p: string }[] } | undefined;
+			expect(placed?.orders.map((order) => order.p)).toEqual(["27600", "31100"]);
+		},
+	);
+
 	it("blocks zero percent without replacing or deleting existing protection", () => {
 		testState.orders = [openOrder({ triggerPx: "27500" })];
 		renderModal();

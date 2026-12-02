@@ -49,24 +49,18 @@ export function clearHistoryWalkPacersForTests(): void {
 
 /**
  * Waits for room for a page of `reserveItems` in `pacer`, then records the attempt: a returned page at
- * its item-weighted cost, any other outcome at the reserve, since the server may have counted it.
+ * its item-weighted cost, any other outcome at the reserve, since the server may have counted it. An
+ * attempt cancelled before it was sent releases its reservation and sends nothing.
  */
-export async function requestPacedItemWeightedPage<T>(
+export function requestPacedItemWeightedPage<T>(
 	pacer: InfoWeightPacer,
 	reserveItems: number,
 	request: (signal: AbortSignal) => Promise<T>,
 	signal: AbortSignal,
 ): Promise<T> {
-	const reserve = getItemWeightedInfoRequestWeight(reserveItems);
-	await pacer.acquire(signal, reserve);
-	let weight = reserve;
-	try {
-		const page = await request(signal);
-		weight = getItemWeightedInfoRequestWeight(Array.isArray(page) ? page.length : 0);
-		return page;
-	} finally {
-		pacer.record(weight);
-	}
+	return requestPaced(pacer, getItemWeightedInfoRequestWeight(reserveItems), request, signal, (page) =>
+		getItemWeightedInfoRequestWeight(Array.isArray(page) ? page.length : 0),
+	);
 }
 
 /**
@@ -74,15 +68,43 @@ export async function requestPacedItemWeightedPage<T>(
  * the outcome. For walks of an endpoint that Hyperliquid does not list as item-weighted
  * (`userNonFundingLedgerUpdates`).
  */
-export async function requestPacedBaseWeightPage<T>(
+export function requestPacedBaseWeightPage<T>(
 	pacer: InfoWeightPacer,
 	request: (signal: AbortSignal) => Promise<T>,
 	signal: AbortSignal,
 ): Promise<T> {
-	await pacer.acquire(signal, INFO_REQUEST_BASE_WEIGHT);
+	return requestPaced(pacer, INFO_REQUEST_BASE_WEIGHT, request, signal, () => INFO_REQUEST_BASE_WEIGHT);
+}
+
+async function requestPaced<T>(
+	pacer: InfoWeightPacer,
+	reserve: number,
+	request: (signal: AbortSignal) => Promise<T>,
+	signal: AbortSignal,
+	getWeight: (page: T) => number,
+): Promise<T> {
+	if (!pacer.reserve) {
+		await pacer.acquire(signal, reserve);
+		let weight = reserve;
+		try {
+			const page = await request(signal);
+			weight = getWeight(page);
+			return page;
+		} finally {
+			pacer.record(weight);
+		}
+	}
+	const reservation = await pacer.reserve(signal, reserve);
+	if (signal.aborted) {
+		reservation.release();
+		throw signal.reason ?? new DOMException("The operation was aborted.", "AbortError");
+	}
+	let weight = reserve;
 	try {
-		return await request(signal);
+		const page = await request(signal);
+		weight = getWeight(page);
+		return page;
 	} finally {
-		pacer.record(INFO_REQUEST_BASE_WEIGHT);
+		reservation.settle(weight);
 	}
 }

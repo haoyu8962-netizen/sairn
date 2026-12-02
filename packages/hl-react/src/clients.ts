@@ -5,6 +5,8 @@ import {
 	InfoClient,
 	type IRequestTransport,
 	type ISubscriptionTransport,
+	MAINNET_API_WS_URL,
+	TESTNET_API_WS_URL,
 	WebSocketTransport,
 	type WebSocketTransportOptions,
 } from "@nktkas/hyperliquid";
@@ -20,6 +22,7 @@ import {
 	registerExchangeSigningDeadline,
 } from "./internal/exchange/request-scheduler";
 import { createServerClock, type ServerClock } from "./internal/exchange/server-clock";
+import { createBudgetedWsUrl, createConnectionOpenBudget } from "./internal/websocket/connection-open-budget";
 import { getSdkReconnectionDelayMs } from "./internal/websocket/reliability";
 import { createWsTransportMonitor, type WsTransportMonitor } from "./internal/websocket/transport-monitor";
 import { LRU } from "./lru";
@@ -29,6 +32,7 @@ import { createL2BookTransportPool } from "./subscriptions/l2-book-transport-poo
 import type { SubParams } from "./types/clients";
 
 const cache = new Map<string, unknown>();
+const connectionOpenBudget = createConnectionOpenBudget();
 const bookTransports = createL2BookTransportPool(
 	(isTestnet) =>
 		new WebSocketTransport({
@@ -36,6 +40,7 @@ const bookTransports = createL2BookTransportPool(
 			resubscribe: false,
 			reconnect: { maxRetries: 0, connectionTimeout: 10_000 },
 		}),
+	connectionOpenBudget,
 );
 
 function getOrCreate<T>(key: string, create: () => T): T {
@@ -58,6 +63,12 @@ function getHttpOptions(isTestnet: boolean): HttpTransportOptions {
 function getWsOptions(isTestnet: boolean): WebSocketTransportOptions {
 	return {
 		isTestnet,
+		// The SDK passes `url` straight to `@nktkas/rews`, which accepts and awaits a URL factory before every
+		// socket it constructs; its own type only names a string. See `connection-open-budget.ts`.
+		url: createBudgetedWsUrl(
+			connectionOpenBudget,
+			isTestnet ? TESTNET_API_WS_URL : MAINNET_API_WS_URL,
+		) as unknown as WebSocketTransportOptions["url"],
 		reconnect: {
 			maxRetries: Infinity,
 			connectionTimeout: 10_000,

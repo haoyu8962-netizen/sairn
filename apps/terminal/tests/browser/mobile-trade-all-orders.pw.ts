@@ -1,5 +1,16 @@
 import { inflateSync } from "node:zlib";
 import { expect, type Locator, type Page, test } from "@playwright/test";
+import type { LocaleCode } from "../../src/config/i18n";
+import {
+	ADDED_LOCALES,
+	activateLocale,
+	escapeRegExp,
+	expectSameNode,
+	LONG_ADDED_LOCALES,
+	ORDER_TYPE_IDS,
+	type OrderEntryLabels,
+	setMarginMode,
+} from "./order-entry-locales";
 
 const PNG_SIGNATURE = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
 
@@ -239,9 +250,19 @@ async function expectMobileGeometry(page: Page) {
 		.toEqual([]);
 }
 
-async function expectHeaderHitTargets(page: Page) {
+interface HeaderCopy {
+	orderType: RegExp | string;
+	useMax: RegExp | string;
+}
+
+const ENGLISH_OR_CHINESE_HEADER: HeaderCopy = {
+	orderType: /^(Order type|订单类型)$/,
+	useMax: /^(Use max available balance|使用全部可用余额)$/,
+};
+
+async function expectHeaderHitTargets(page: Page, copy: HeaderCopy = ENGLISH_OR_CHINESE_HEADER) {
 	const controls = page.locator('[data-fixture-form] [aria-haspopup="dialog"], [data-fixture-form] [role="tab"]');
-	const orderType = page.getByRole("button", { name: /^(Order type|订单类型)$/ });
+	const orderType = page.getByRole("button", { name: copy.orderType, exact: true });
 	const headerControls = [orderType, ...(await controls.all())];
 	expect(headerControls).toHaveLength(5);
 	for (const control of headerControls) {
@@ -249,6 +270,7 @@ async function expectHeaderHitTargets(page: Page) {
 			const rect = node.getBoundingClientRect();
 			const centerY = rect.top + rect.height / 2;
 			return {
+				label: node.getAttribute("aria-label") ?? node.textContent,
 				height: rect.height,
 				width: rect.width,
 				hits: [
@@ -261,7 +283,7 @@ async function expectHeaderHitTargets(page: Page) {
 		});
 		expect(geometry.width).toBeGreaterThanOrEqual(24);
 		expect(geometry.height).toBe((await control.getAttribute("role")) === "tab" ? 31 : 35);
-		expect(geometry.hits).toEqual([true, true, true, true]);
+		expect(geometry.hits, `Hit targets for ${geometry.label}`).toEqual([true, true, true, true]);
 	}
 	const headerGeometry = await orderType.evaluate((node) => {
 		const header = node.parentElement?.parentElement?.parentElement;
@@ -294,7 +316,7 @@ async function expectHeaderHitTargets(page: Page) {
 		balanceHeight: 15,
 		totalHeight: 93,
 	});
-	const available = page.getByTitle(/^(Use max available balance|使用全部可用余额)$/);
+	const available = page.getByTitle(copy.useMax, { exact: true });
 	expect(
 		await available.evaluate((node) => {
 			const rect = node.getBoundingClientRect();
@@ -310,7 +332,13 @@ async function expectHeaderHitTargets(page: Page) {
 		await orderType.evaluate((node) => {
 			const rect = node.getBoundingClientRect();
 			const arrow = node.querySelector("svg")?.getBoundingClientRect();
-			return !!arrow && arrow.width >= 9 && arrow.left >= rect.left && arrow.right <= rect.right;
+			return (
+				!!arrow &&
+				arrow.width >= 9 &&
+				arrow.left >= rect.left &&
+				arrow.right <= rect.right &&
+				document.elementFromPoint(arrow.left + arrow.width / 2, arrow.top + arrow.height / 2)?.closest("button") === node
+			);
 		}),
 	).toBe(true);
 	const headerLabels = await orderType.evaluate((node) => {
@@ -379,6 +407,61 @@ test.beforeEach(async ({ page }) => {
 		new URL(route.request().url()).hostname === "127.0.0.1" ? route.continue() : route.abort(),
 	);
 });
+
+const phoneSideLabels = {
+	en: ["Long", "Short"],
+	zh: ["买入 / 做多", "卖出 / 做空"],
+	"zh-TW": ["買入 / 做多", "賣出 / 做空"],
+	ja: ["ロング", "ショート"],
+	ko: ["매수 / 롱", "매도 / 숏"],
+	vi: ["Long", "Short"],
+	id: ["Long", "Short"],
+	hi: ["लॉन्ग", "शॉर्ट"],
+	es: ["Largo", "Corto"],
+	pt: ["Long", "Short"],
+	fr: ["Achat", "Vente"],
+	tr: ["Long", "Short"],
+	ru: ["Лонг", "Шорт"],
+	ar: ["شراء", "بيع"],
+} satisfies Record<LocaleCode, [string, string]>;
+
+for (const [locale, labels] of Object.entries(phoneSideLabels)) {
+	test(`shows both phone perp side labels in full for ${locale}`, async ({ page }) => {
+		await page.setViewportSize({ width: 320, height: 800 });
+		await openFixture(page, `?quiet-audit&lang=${locale}`);
+		await expect(page.locator("html")).toHaveAttribute("lang", locale);
+		const tabs = page.locator("[data-fixture-form]").getByRole("tab");
+		await expect(tabs).toHaveText(labels);
+
+		for (const width of [320, 375, 390]) {
+			await page.setViewportSize({ width, height: 800 });
+			for (const [index, label] of labels.entries()) {
+				const tab = tabs.nth(index);
+				await expect(tab).toBeVisible();
+				const clippedBy = await tab.evaluate(async (button) => {
+					await document.fonts.ready;
+					const range = document.createRange();
+					range.selectNodeContents(button);
+					const text = range.getBoundingClientRect();
+					if (!text.width || !text.height) return "empty text range";
+					for (let el: Element | null = button; el; el = el.parentElement) {
+						const style = getComputedStyle(el);
+						const rect = el.getBoundingClientRect();
+						const left = rect.left + el.clientLeft;
+						const top = rect.top + el.clientTop;
+						const clipsX = ["hidden", "clip"].includes(style.overflowX);
+						const clipsY = ["hidden", "clip"].includes(style.overflowY);
+						const outsideX = text.left < left - 1 || text.right > left + el.clientWidth + 1;
+						const outsideY = text.top < top - 1 || text.bottom > top + el.clientHeight + 1;
+						if ((clipsX && outsideX) || (clipsY && outsideY)) return `${el.tagName}.${el.className}`;
+					}
+					return null;
+				});
+				expect(clippedBy, `${width}px ${locale} “${label}”`).toBeNull();
+			}
+		}
+	});
+}
 
 for (const viewport of [
 	{ width: 320, height: 568 },
@@ -712,20 +795,24 @@ test("keeps USDH return inputs usable at 320px in a builder market", async ({ pa
 	await page.screenshot({ animations: "disabled", path: test.info().outputPath("tp-sl-usdh-large-320.png") });
 });
 
-test("disables real inputs on missing funding, disconnection and stale data without losing drafts", async ({
+test("keeps drafts editable without funding or a wallet and pauses editing on stale data", async ({
 	page,
 }) => {
 	await page.setViewportSize({ width: 375, height: 666 });
 	await openFixture(page);
+	await expect(page.getByRole("tab", { name: "Buy Long", exact: true })).toHaveText("Long");
 	const size = page.getByRole("textbox", { name: "Size", exact: true });
 	await size.fill("1");
-	for (const mode of ["Funding", "Connection", "Freshness"]) {
-		await page.getByRole("button", { name: mode, exact: true }).click();
-		await expect(size).toBeDisabled();
-		await expect(size).toHaveValue("1");
+	for (const mode of ["Funding", "Connection"]) {
 		await page.getByRole("button", { name: mode, exact: true }).click();
 		await expect(size).toBeEnabled();
+		await size.fill("2");
+		await page.getByRole("button", { name: mode, exact: true }).click();
+		await expect(size).toHaveValue("2");
 	}
+	await page.getByRole("button", { name: "Freshness", exact: true }).click();
+	await expect(size).toBeDisabled();
+	await expect(size).toHaveValue("2");
 	await expect(page.getByRole("status", { name: "Captured orders", exact: true })).toHaveText("[]");
 });
 
@@ -895,3 +982,105 @@ for (const desktop of [false, true]) {
 		await page.screenshot({ path: test.info().outputPath(`quiet-${desktop ? "desktop" : "mobile"}.png`) });
 	});
 }
+
+function localizedHeader(labels: OrderEntryLabels): HeaderCopy {
+	return { orderType: labels.orderType, useMax: labels.useMax };
+}
+
+for (const { viewport, locales } of [
+	{ viewport: { width: 375, height: 666 }, locales: ADDED_LOCALES },
+	{ viewport: { width: 320, height: 568 }, locales: LONG_ADDED_LOCALES },
+]) {
+	for (const locale of locales) {
+		test(`renders every real mobile order form with isolated margin in ${locale} at ${viewport.width}px`, async ({
+			page,
+		}) => {
+			await page.setViewportSize(viewport);
+			await openFixture(page, "?margin=isolated");
+			const labels = await activateLocale(page, locale);
+			const orderType = page.getByRole("button", { name: labels.orderType, exact: true });
+			for (const [index, order] of labels.orders.entries()) {
+				await orderType.click();
+				await page.getByRole("menuitem", { name: order, exact: true }).click();
+				await expect(page.locator("[data-fixture-form]")).toHaveAttribute("data-order-type", ORDER_TYPE_IDS[index]);
+				await expect(orderType).toHaveText(order);
+				await expect(page.getByRole("button", { name: labels.isolated, exact: true })).toBeVisible();
+				await expect(page.getByRole("textbox", { name: labels.size, exact: true })).toBeVisible();
+				await expectMobileGeometry(page);
+				await expectHeaderHitTargets(page, localizedHeader(labels));
+				if (ORDER_TYPE_IDS[index] === "scale") {
+					for (const name of [labels.startPrice, labels.endPrice]) {
+						const width = await page
+							.getByRole("textbox", { name, exact: true })
+							.evaluate((node) => node.getBoundingClientRect().width);
+						expect(width, `${name} keeps its 48px input`).toBeGreaterThanOrEqual(48);
+					}
+				}
+			}
+			await expect(page.getByRole("status", { name: "Captured orders", exact: true })).toHaveText("[]");
+		});
+	}
+}
+
+test("keeps a mobile Limit draft and the margin mode through hot switches across the added languages", async ({
+	page,
+}) => {
+	await page.setViewportSize({ width: 375, height: 666 });
+	await openFixture(page);
+	await selectOrder(page, "Limit");
+	const price = page.getByRole("textbox", { name: /^Price(?: \(USDC\))?$/ });
+	const size = page.getByRole("textbox", { name: "Size", exact: true });
+	await price.fill("101.5");
+	await size.fill("1.25");
+	await size.blur();
+	await setMarginMode(page, "isolated");
+	const inputs = [await price.elementHandle(), await size.elementHandle()];
+	const drafts = await Promise.all(inputs.map((input) => input?.evaluate((node) => (node as HTMLInputElement).value)));
+	expect(drafts).toEqual(["101.5", "1.25"]);
+	const form = page.locator("[data-fixture-form]");
+	const submit = await form.getByRole("button", { name: "Long", exact: true }).elementHandle();
+	const captured = page.getByRole("status", { name: "Captured orders", exact: true });
+	const capturedOrders = async () => JSON.parse((await captured.textContent()) ?? "[]");
+	const expected = [expect.objectContaining({ orderType: "limit", limitPriceInput: "101.5", sizeValue: 1.25 })];
+	// The one submission the spec allows happens in a target language, not after returning to English.
+	const submitLocale = "ru";
+	let submitted = false;
+	for (const locale of [...ADDED_LOCALES, "en"]) {
+		const labels = await activateLocale(page, locale);
+		const orderType = page.getByRole("button", { name: labels.orderType, exact: true });
+		await expect(orderType, locale).toHaveText(labels.orders[1]);
+		await expect(page.getByRole("button", { name: labels.isolated, exact: true }), locale).toBeVisible();
+		await expect(page.getByRole("textbox", { name: labels.size, exact: true }), locale).toHaveValue("1.25");
+		await expectSameNode(
+			page.getByRole("textbox", { name: new RegExp(`^${escapeRegExp(labels.price)}(?: \\(USDC\\))?$`) }),
+			inputs[0],
+			`${locale} names the price draft in its own language`,
+		);
+		await expectSameNode(
+			page.getByRole("textbox", { name: labels.size, exact: true }),
+			inputs[1],
+			`${locale} names the size draft in its own language`,
+		);
+		for (const [index, input] of inputs.entries()) {
+			expect(
+				await input?.evaluate((node) => ({ mounted: node.isConnected, value: (node as HTMLInputElement).value })),
+				`${locale} keeps the mounted input and its protocol string`,
+			).toEqual({ mounted: true, value: drafts[index] });
+		}
+		await expect(form, locale).toHaveAttribute("data-order-type", "limit");
+		await expectMobileGeometry(page);
+		await expectHeaderHitTargets(page, localizedHeader(labels));
+		expect(await capturedOrders(), `${locale}: switching submits nothing`).toEqual(submitted ? expected : []);
+		if (locale === submitLocale) {
+			expect(await submit?.evaluate((node) => node.isConnected), `${locale} keeps the submit button`).toBe(true);
+			await submit?.click();
+			const confirmation = page.getByRole("dialog");
+			if (await confirmation.isVisible()) await confirmation.getByRole("button").last().click();
+			await expect.poll(capturedOrders, `${locale} submits the drafted protocol values`).toEqual(expected);
+			submitted = true;
+		}
+	}
+	expect(submitted).toBe(true);
+	await setMarginMode(page, "cross");
+	await expect(page.getByRole("button", { name: "Cross", exact: true })).toBeVisible();
+});

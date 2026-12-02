@@ -221,6 +221,7 @@ export type ScaleOrderPlanIssue =
 	| "invalid-levels"
 	| "invalid-precision"
 	| "invalid-price-range"
+	| "off-tick-price"
 	| "invalid-skew"
 	| "insufficient-size"
 	| "insufficient-size-for-skew"
@@ -258,6 +259,10 @@ export function createScaleOrderLevelPlan(params: ScaleOrderPlanParams): ScaleOr
 	if (!start || !end || start.lte(0) || end.lte(0) || start.eq(end)) {
 		return { levels: [], issues: ["invalid-price-range"] };
 	}
+	if (getOffTickPriceExample(start, params) !== null || getOffTickPriceExample(end, params) !== null) {
+		return { levels: [], issues: ["off-tick-price"] };
+	}
+	const [lowestPrice, highestPrice] = start.lt(end) ? [start, end] : [end, start];
 
 	const skew = resolveScaleSkew(params.scaleSkew);
 	if (!skew) return { levels: [], issues: ["invalid-skew"] };
@@ -283,7 +288,7 @@ export function createScaleOrderLevelPlan(params: ScaleOrderPlanParams): ScaleOr
 		const priceValue = toBig(price);
 		const sizeValue = toBig(size);
 
-		if (!priceValue || priceValue.lte(0)) issues.add("invalid-price-range");
+		if (!priceValue || priceValue.lt(lowestPrice) || priceValue.gt(highestPrice)) issues.add("invalid-price-range");
 		if (!sizeValue || sizeValue.lte(0)) issues.add("insufficient-size");
 		if (formattedPrices.has(price)) issues.add("duplicate-price");
 		formattedPrices.add(price);
@@ -415,6 +420,8 @@ function getScaleOrderPlanError(issue: ScaleOrderPlanIssue): string {
 			return "Order market precision is invalid";
 		case "invalid-price-range":
 			return "Enter a valid scale price range";
+		case "off-tick-price":
+			return "Scale prices must be on the tick";
 		case "invalid-skew":
 			return "Enter a valid scale skew";
 		case "insufficient-size":
@@ -564,6 +571,23 @@ function buildTpSlOrder(orders: ExchangeOrder[], params: TpSlOrderParams): void 
 		r: true,
 		t: { trigger: { isMarket: true, triggerPx, tpsl: params.tpsl } },
 	});
+}
+
+/**
+ * Whether the orders cost more in the quote token than `quoteAmount`: the sum of each order's price
+ * times its size, which is what a scale order's levels lock. An amount that cannot be read fails closed.
+ */
+export function exceedsQuoteAmount(orders: readonly Pick<ExchangeOrder, "p" | "s">[], quoteAmount: Numeric): boolean {
+	const limit = toBig(quoteAmount);
+	if (!limit?.gt(0)) return true;
+	let cost = Big(0);
+	for (const order of orders) {
+		const price = toBig(order.p);
+		const size = toBig(order.s);
+		if (!price || !size) return true;
+		cost = cost.plus(price.times(size));
+	}
+	return cost.gt(limit);
 }
 
 function extractResponseError(status: unknown): string | null {

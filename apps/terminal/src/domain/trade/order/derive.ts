@@ -36,6 +36,11 @@ export interface OrderEntryInputs {
 	markPx?: number;
 	/** The order value of a total size when it is not size × conversion price (a scale order's levels). */
 	orderValueForSize?: (size: string) => number | undefined;
+	/**
+	 * The exact cost of a scale order's levels for a total size when they form a valid split; when set,
+	 * a size converted from a quote amount is capped so that this cost stays within the amount.
+	 */
+	quoteCostForSize?: (size: string) => string | undefined;
 	/** What a perp order of a total size reserves margin on when it rests below or above mark. */
 	marginNotionalForSize?: (size: string) => number | undefined;
 	sizeMode: SizeMode;
@@ -68,6 +73,13 @@ export interface OrderEntryDerived {
 	spotBuyQuoteCost: number;
 	sizeValue: number;
 	sizeForOrder: string;
+	/**
+	 * The amount typed in the quote token when the size was converted from it and checked against
+	 * what the order's levels cost; submission re-checks the levels it signs against this bound.
+	 */
+	quoteAmountLimit: string | undefined;
+	/** Whether no size converted from the amount typed costs no more than that amount. */
+	exceedsQuoteAmount: boolean;
 	orderValue: number;
 	sizeModeLabel: string;
 }
@@ -150,10 +162,16 @@ export function deriveOrderEntry(inputs: OrderEntryInputs): OrderEntryDerived {
 			price: inputs.conversionPrice,
 			szDecimals,
 		});
-	const sizeForOrder =
-		inputs.selectedBaseSize === undefined && inputs.sizeMode === "quote" && inputs.orderValueForSize
-			? capSizeToQuoteAmount(convertedSize, inputs.sizeInput, szDecimals, inputs.orderValueForSize)
+	const quoteAmountLimit =
+		inputs.selectedBaseSize === undefined && inputs.sizeMode === "quote" && inputs.quoteCostForSize
+			? inputs.sizeInput
+			: undefined;
+	const cappedSize =
+		quoteAmountLimit !== undefined && inputs.quoteCostForSize
+			? capSizeToQuoteAmount(convertedSize, quoteAmountLimit, szDecimals, inputs.quoteCostForSize)
 			: convertedSize;
+	const exceedsQuoteAmount = cappedSize === null;
+	const sizeForOrder = cappedSize ?? convertedSize;
 
 	const sizeValue = Number(sizeForOrder);
 	const exceedsMaxSize =
@@ -192,6 +210,8 @@ export function deriveOrderEntry(inputs: OrderEntryInputs): OrderEntryDerived {
 		spotBuyQuoteCost,
 		sizeValue,
 		sizeForOrder,
+		quoteAmountLimit,
+		exceedsQuoteAmount,
 		orderValue,
 		sizeModeLabel,
 	};

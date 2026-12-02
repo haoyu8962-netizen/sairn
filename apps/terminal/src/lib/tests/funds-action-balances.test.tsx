@@ -32,6 +32,10 @@ const GEO_UNAVAILABLE = "Unable to verify regional availability. This funds acti
 const GEO_UNAVAILABLE_AR = "تعذّر التحقق من التوفر في منطقتك. لم يتم إرسال عملية إدارة الأموال هذه.";
 const INVALID_DESTINATION = "Enter a valid Ethereum address.";
 const INVALID_DESTINATION_AR = "أدخل عنوان Ethereum صالحًا.";
+const SYSTEM_ADDRESS_DESTINATION =
+	"This is a HyperCore system address used for transfers to HyperEVM. Send cannot transfer to it.";
+const HYPE_SYSTEM_ADDRESS = "0x2222222222222222222222222222222222222222";
+const USDC_SYSTEM_ADDRESS = "0x2000000000000000000000000000000000000000";
 const RAW_EXCHANGE_ERROR = "Exchange rejected the funds action with code TEST-RAW";
 const STATUS_UNKNOWN_DESCRIPTION = "Check your balances and the Deposits & Withdrawals history before retrying.";
 
@@ -423,7 +427,7 @@ describe("funds action balance wiring", () => {
 			);
 			const destinationInput = container.querySelector<HTMLInputElement>('input[placeholder="Destination address"]');
 			if (!destinationInput) throw new Error("Destination input not found");
-			act(() => setInputValue(destinationInput, "0x2222222222222222222222222222222222222222"));
+			act(() => setInputValue(destinationInput, "0x4444444444444444444444444444444444444444"));
 			clickAvailableBalance(container);
 			expect(getAmountInput(container).value).toBe("1000000000000000.99");
 			expect(getButton(container, "Send").disabled).toBe(false);
@@ -446,7 +450,7 @@ describe("funds action balance wiring", () => {
 			if (dialog === "send") {
 				const destinationInput = container.querySelector<HTMLInputElement>('input[placeholder="Destination address"]');
 				if (!destinationInput) throw new Error("Destination input not found");
-				act(() => setInputValue(destinationInput, "0x2222222222222222222222222222222222222222"));
+				act(() => setInputValue(destinationInput, "0x4444444444444444444444444444444444444444"));
 			}
 			act(() => setInputValue(getAmountInput(container), "1"));
 			const submit = getButton(container, dialog === "transfer" ? "Transfer" : "Send");
@@ -544,7 +548,7 @@ describe("funds action balance wiring", () => {
 		const destinationInput = container.querySelector<HTMLInputElement>('input[placeholder="Destination address"]');
 		if (!destinationInput) throw new Error("Destination input not found");
 		act(() => {
-			setInputValue(destinationInput, "0x2222222222222222222222222222222222222222");
+			setInputValue(destinationInput, "0x4444444444444444444444444444444444444444");
 			setInputValue(getAmountInput(container), "1");
 		});
 
@@ -552,7 +556,7 @@ describe("funds action balance wiring", () => {
 
 		expect(testState.exchangeMutations.sendAsset).toHaveBeenCalledWith({
 			amount: "1",
-			destination: "0x2222222222222222222222222222222222222222",
+			destination: "0x4444444444444444444444444444444444444444",
 			destinationDex: "spot",
 			sourceDex: "spot",
 			token: "USDC:0",
@@ -917,7 +921,7 @@ describe("funds action balance wiring", () => {
 			const destinationInput = container.querySelector<HTMLInputElement>('input[placeholder="Destination address"]');
 			if (!destinationInput) throw new Error("Destination input not found");
 			act(() => {
-				setInputValue(destinationInput, "0x2222222222222222222222222222222222222222");
+				setInputValue(destinationInput, "0x4444444444444444444444444444444444444444");
 				setInputValue(getAmountInput(container), "1");
 			});
 			await clickAndFlush(getGuardedSubmitButton("spotSend"));
@@ -940,7 +944,7 @@ describe("funds action balance wiring", () => {
 		act(() => root.render(createElement(SendModal, { onOpenChange: vi.fn(), open: false })));
 		act(() => root.render(createElement(SendModal, { onOpenChange: vi.fn(), open: true })));
 		const restored = container.querySelector<HTMLInputElement>('input[placeholder="Destination address"]');
-		expect(restored?.value).toBe("0x2222222222222222222222222222222222222222");
+		expect(restored?.value).toBe("0x4444444444444444444444444444444444444444");
 		expect(getAmountInput(container).value).toBe("1");
 
 		testState.exchangeIdentity.clientKey = "0x3333333333333333333333333333333333333333";
@@ -1403,7 +1407,7 @@ describe("funds action balance wiring", () => {
 		expect(container.querySelector('[role="alert"]')).toBeNull();
 		if (kind === "send") {
 			expect(container.querySelector<HTMLInputElement>('input[placeholder="Destination address"]')?.value).toBe(
-				"0x2222222222222222222222222222222222222222",
+				"0x4444444444444444444444444444444444444444",
 			);
 		}
 	});
@@ -1414,7 +1418,7 @@ describe("funds action balance wiring", () => {
 
 		expect(testState.exchangeIdentity.info.preTransferCheck).toHaveBeenCalledWith(
 			{
-				user: "0x2222222222222222222222222222222222222222",
+				user: "0x4444444444444444444444444444444444444444",
 				source: "0x1111111111111111111111111111111111111111",
 			},
 			expect.any(AbortSignal),
@@ -1437,7 +1441,7 @@ describe("funds action balance wiring", () => {
 			"This transfer will incur a one-time fee of 1.0 in a USD stablecoin to activate the destination account.",
 		);
 		expect(container.textContent).toContain("The destination address has never sent a transaction on Hyperliquid.");
-		expect(container.textContent).toContain("0x2222222222222222222222222222222222222222");
+		expect(container.textContent).toContain("0x4444444444444444444444444444444444444444");
 		const confirm = getButton(container, "Send with Fee");
 		expect(confirm.disabled).toBe(true);
 
@@ -1448,7 +1452,7 @@ describe("funds action balance wiring", () => {
 
 		expect(testState.exchangeMutations.spotSend).toHaveBeenCalledOnce();
 		expect(testState.exchangeMutations.spotSend).toHaveBeenCalledWith(
-			expect.objectContaining({ amount: "1", destination: "0x2222222222222222222222222222222222222222" }),
+			expect.objectContaining({ amount: "1", destination: "0x4444444444444444444444444444444444444444" }),
 		);
 	});
 
@@ -1540,7 +1544,7 @@ describe("funds action balance wiring", () => {
 		act(() => root.render(createElement(SendModal, { onOpenChange: vi.fn(), open: true })));
 		const destinationInput = container.querySelector<HTMLInputElement>('input[placeholder="Destination address"]');
 		act(() => {
-			if (destinationInput) setInputValue(destinationInput, "0x2222222222222222222222222222222222222222");
+			if (destinationInput) setInputValue(destinationInput, "0x4444444444444444444444444444444444444444");
 			setInputValue(getAmountInput(container), amount);
 		});
 		await clickAndFlush(getButton(container, "Send"));
@@ -1649,7 +1653,7 @@ describe("funds action balance wiring", () => {
 				const check = testState.exchangeIdentity.info.preTransferCheck;
 				expect(check).toHaveBeenCalledTimes(2);
 				expect(check.mock.calls[1]?.[0]).toEqual({
-					user: "0x2222222222222222222222222222222222222222",
+					user: "0x4444444444444444444444444444444444444444",
 					source: "0x1111111111111111111111111111111111111111",
 				});
 				expect(check.mock.calls[1]?.[1]).toBeInstanceOf(AbortSignal);
@@ -1692,7 +1696,7 @@ describe("funds action balance wiring", () => {
 			act(() => root.render(createElement(SendModal, { onOpenChange: vi.fn(), open: false })));
 			act(() => root.render(createElement(SendModal, { onOpenChange: vi.fn(), open: true })));
 			expect(container.querySelector<HTMLInputElement>('input[placeholder="Destination address"]')?.value).toBe(
-				"0x2222222222222222222222222222222222222222",
+				"0x4444444444444444444444444444444444444444",
 			);
 			expect(getAmountInput(container).value).toBe("1");
 		});
@@ -1724,6 +1728,101 @@ describe("funds action balance wiring", () => {
 	});
 
 	it.each([
+		["the Perps account", "disabled", "perp", USDC_SYSTEM_ADDRESS],
+		["the Perps account", "disabled", "perp", HYPE_SYSTEM_ADDRESS],
+		["the Spot account", "disabled", "spot", HYPE_SYSTEM_ADDRESS],
+		["the Spot account", "disabled", "spot", USDC_SYSTEM_ADDRESS],
+		["the Spot account", "disabled", "spot", "0x20000000000000000000000000000000000000C8"],
+		["the unified Trading Account", "unifiedAccount", "spot", USDC_SYSTEM_ADDRESS],
+		["the unified Trading Account", "unifiedAccount", "perp", HYPE_SYSTEM_ADDRESS],
+	] as const)(
+		"refuses a HyperCore system address as a Send destination from %s (%s mode, %s entry, %s) without checking or sending",
+		async (_account, mode, initialAccountType, systemAddress) => {
+			testState.balances.accountAbstraction = mode;
+			testState.runGuardsOnMutation = true;
+			act(() => root.render(createElement(SendModal, { initialAccountType, onOpenChange: vi.fn(), open: true })));
+			const destinationInput = container.querySelector<HTMLInputElement>('input[placeholder="Destination address"]');
+			if (!destinationInput) throw new Error("Destination input not found");
+			act(() => {
+				setInputValue(destinationInput, systemAddress);
+				setInputValue(getAmountInput(container), "1");
+			});
+
+			expect(container.querySelector('[data-testid="field-error"]')?.textContent).toBe(SYSTEM_ADDRESS_DESTINATION);
+			expect(destinationInput.getAttribute("aria-invalid")).toBe("true");
+			expect(getButton(container, "Send").disabled).toBe(true);
+			await clickAndFlush(getButton(container, "Send"));
+			expect(testState.exchangeIdentity.info.preTransferCheck).not.toHaveBeenCalled();
+			expect(testState.exchangeMutations.sendAsset).not.toHaveBeenCalled();
+			expect(testState.exchangeMutations.spotSend).not.toHaveBeenCalled();
+			expect(toastMocks.error).not.toHaveBeenCalled();
+
+			act(() => setInputValue(destinationInput, "0x4444444444444444444444444444444444444444"));
+			expect(container.querySelector('[data-testid="field-error"]')).toBeNull();
+			expect(getButton(container, "Send").disabled).toBe(false);
+		},
+	);
+
+	it("refuses a HyperCore system address in both send pre-execution guards before asking about the destination", async () => {
+		act(() => root.render(createElement(SendModal, { onOpenChange: vi.fn(), open: true })));
+		const signal = new AbortController().signal;
+
+		await expect(
+			testState.exchangeGuards.get("sendAsset")?.(
+				{
+					amount: "1",
+					destination: HYPE_SYSTEM_ADDRESS,
+					destinationDex: "spot",
+					sourceDex: "spot",
+					token: "USDC:0",
+				},
+				signal,
+			),
+		).rejects.toMatchObject({ name: "LocalizedActionError", message: SYSTEM_ADDRESS_DESTINATION });
+		await expect(
+			testState.exchangeGuards.get("spotSend")?.(
+				{ amount: "1", destination: USDC_SYSTEM_ADDRESS, token: "USDC:0" },
+				signal,
+			),
+		).rejects.toMatchObject({ name: "LocalizedActionError", message: SYSTEM_ADDRESS_DESTINATION });
+		expect(testState.exchangeIdentity.info.preTransferCheck).not.toHaveBeenCalled();
+		expect(testState.exchangeMutations.sendAsset).not.toHaveBeenCalled();
+		expect(testState.exchangeMutations.spotSend).not.toHaveBeenCalled();
+	});
+
+	it.each([
+		["spotSend", "disabled", "spot"],
+		["sendAsset", "disabled", "perp"],
+		["sendAsset", "unifiedAccount", "spot"],
+	] as const)(
+		"refuses at the %s SDK boundary (%s mode, %s entry) a destination that became a HyperCore system address after the form check",
+		async (method, mode, initialAccountType) => {
+			testState.balances.accountAbstraction = mode;
+			testState.runGuardsOnMutation = true;
+			testState.beforeSdk.mockImplementationOnce(async (_method: string, params: { destination?: string }) => {
+				params.destination = HYPE_SYSTEM_ADDRESS;
+			});
+			const onOpenChange = vi.fn();
+			renderValidSend(root, container, onOpenChange, initialAccountType);
+			await clickAndFlush(getButton(container, "Send"));
+
+			await vi.waitFor(() => expect(toastMocks.error).toHaveBeenCalledExactlyOnceWith(SYSTEM_ADDRESS_DESTINATION));
+			expect(testState.beforeSdk).toHaveBeenCalledExactlyOnceWith(method, expect.any(Object));
+			expect(testState.exchangeMutations.sendAsset).not.toHaveBeenCalled();
+			expect(testState.exchangeMutations.spotSend).not.toHaveBeenCalled();
+			expect(toastMocks.success).not.toHaveBeenCalled();
+			expect(toastMocks.warning).not.toHaveBeenCalled();
+			expect(onOpenChange).toHaveBeenCalledExactlyOnceWith(false);
+
+			act(() => root.render(createElement(SendModal, { initialAccountType, onOpenChange: vi.fn(), open: false })));
+			act(() => root.render(createElement(SendModal, { initialAccountType, onOpenChange: vi.fn(), open: true })));
+			expect(container.querySelector<HTMLInputElement>('input[placeholder="Destination address"]')?.value).toBe(
+				"0x4444444444444444444444444444444444444444",
+			);
+		},
+	);
+
+	it.each([
 		["a failed request", () => testState.exchangeIdentity.info.preTransferCheck.mockRejectedValue(new Error("down"))],
 		[
 			"an unexpected answer",
@@ -1744,7 +1843,7 @@ describe("funds action balance wiring", () => {
 	});
 
 	describe("when the destination check answers long after the Send click", () => {
-		const DESTINATION = "0x2222222222222222222222222222222222222222";
+		const DESTINATION = "0x4444444444444444444444444444444444444444";
 		const KNOWN_DESTINATION = { fee: "0.0", isSanctioned: false, userExists: true, userHasSentTx: true };
 		const answerAfter = (ms: number, answer: object) => () =>
 			new Promise<object>((resolve) => setTimeout(() => resolve(answer), ms));
@@ -1838,7 +1937,7 @@ function renderValidSend(
 	const destinationInput = container.querySelector<HTMLInputElement>('input[placeholder="Destination address"]');
 	if (!destinationInput) throw new Error("Destination input not found");
 	act(() => {
-		setInputValue(destinationInput, "0x2222222222222222222222222222222222222222");
+		setInputValue(destinationInput, "0x4444444444444444444444444444444444444444");
 		setInputValue(getAmountInput(container), "1");
 	});
 }

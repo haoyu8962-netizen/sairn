@@ -452,7 +452,7 @@ function EarnActionModalBody({ open, operation, initialToken, data, onOpenChange
 							labelValue={
 								row && maxAmount !== null ? (
 									<>
-										{t`Max`}:{" "}
+										{operation === "borrow" ? t`Estimated max` : t`Max`}:{" "}
 										<bdi dir="ltr" className="underline decoration-dashed underline-offset-2 decoration-stroke-weak">
 											{formatNumber(maxAmount)} {row.displayName}
 										</bdi>
@@ -520,6 +520,14 @@ function EarnActionSummary({ operation, row, maxAmount }: SummaryProps) {
 			<InfoRowGroup>
 				<InfoRow label={t`Total Borrowed`} value={formatAssetAmount(row.borrowed, row, numberFormat)} />
 			</InfoRowGroup>
+		);
+	}
+	if (operation === "borrow") {
+		if (maxAmount === null) return null;
+		return (
+			<p className="px-2 text-2xs text-fg-muted">
+				{t`Estimated from your collateral and the pool's available liquidity. Hyperliquid also applies account and global borrow caps, which this terminal cannot read, so a borrow within this amount can still be rejected.`}
+			</p>
 		);
 	}
 	if (operation === "withdraw") {

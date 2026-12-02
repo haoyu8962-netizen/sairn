@@ -145,11 +145,8 @@ describe("history walk pacing", () => {
 		]);
 
 		expect(requestTwapPage).toHaveBeenCalledTimes(8);
-		// The check is not a reservation: two walks may both pass it before either records, so the
-		// window can exceed the budget by at most one page of the largest walk.
-		expect(getLargestWindowWeight(requests)).toBeLessThanOrEqual(
-			HISTORY_WALK_WEIGHT_PER_MINUTE + getItemWeightedInfoRequestWeight(TWAP_PAGE_SIZE),
-		);
+		// A request reserves its weight when it is let through, so two walks cannot both pass one check.
+		expect(getLargestWindowWeight(requests)).toBeLessThanOrEqual(HISTORY_WALK_WEIGHT_PER_MINUTE);
 	});
 
 	it("records a returned page at its item-weighted cost and any other attempt at the reserve", async () => {
