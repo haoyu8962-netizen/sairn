@@ -22,6 +22,7 @@ vi.mock("@/components/trade/components/asset-display", () => ({
 }));
 
 vi.mock("@/lib/hyperliquid", () => ({
+	useMarkets: () => ({ all: mocks.markets }),
 	useMarketsInfo: () => ({
 		markets: mocks.markets,
 		isLoading: mocks.isLoading,

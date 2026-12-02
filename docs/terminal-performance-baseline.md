@@ -433,39 +433,50 @@ The sixth round (commit `4af147fd`) changed one classification function in the d
 3,286,638 in total (+16), 1,626,663 static trade startup, 117,769 mobile and 201,070 desktop, with the desktop runtime
 increment 918 bytes under its allowance. Later commits on the branch change tests and documents only.
 
-## Total client re-baseline for the first-order changes (2026-12-02)
+## Quota batch total re-baseline (2026-12-02)
 
-After `main` moved to `86daf20b` (pull requests #54 to #59), [PR #51](https://github.com/haoyu8962-netizen/sairn/pull/51)
-was merged with it (`9d2a0653`) and its pairing-on production build failed on the total: 3,726,170, +11,168 over the
-3,715,002 baseline against the 10,000-byte allowance. Its pairing-off build and every other budget passed. The CI
-builds of #59 and #58 against the same `main` already read +9,452 and +9,891 with pairing on.
+Ten pull requests, [#54](https://github.com/haoyu8962-netizen/sairn/pull/54) to
+[#63](https://github.com/haoyu8962-netizen/sairn/pull/63), each passed CI on its own branch. Built together, the
+pairing-on client total read +10,272 over the 3,715,002 baseline against the 10,000-byte allowance, 272 bytes over; every
+other reading passed. The operator chose on 2026-12-02 to merge them and re-baseline afterwards.
 
-Paired protocol builds, as in the 2026-12-01 section below: `main` `86daf20b` and the PR head `9d2a0653`, two clean
-detached worktrees, Node 22.15.0, pnpm 10.21.0, no `apps/terminal/.env.local`, one fixed identity
-(`SAIRN_BUILD_SHA=9d2a0653585ed29ca1b67c325ee3fd5547a82457`, `SAIRN_RELEASE_ID=pr51-total-rebaseline`,
-`SAIRN_BUILD_TIME=2026-12-02T00:00:00.000Z`), pairing off then on. Every step exited 0 except the head's pairing-on
-build, which stopped at this budget. Logs are in the Git-ignored `.worklog/2026-12-02/pr51-total-rebaseline/` of the
-branch worktree.
+Paired protocol builds, run one after the other in two clean detached worktrees on the same machine: `main` `9a1b4e8e`
+(before the ten merges) and `main` `08e473b2` (after them). Both with Node 22.15.0, pnpm 10.21.0,
+`pnpm install --frozen-lockfile --prefer-offline`, the chart library copied from a local checkout, no
+`apps/terminal/.env.local`, `NODE_ENV=production`, `NITRO_PRESET=node-server` and the same fixed identity
+(`SAIRN_BUILD_SHA=08e473b20959394ea706b981df95952df6b2a119`, `SAIRN_RELEASE_ID=quota-batch-rebaseline`,
+`SAIRN_BUILD_TIME=2026-12-02T00:00:00.000Z`), pairing off then pairing on, each followed by `perf:startup`. All steps
+exited 0 except the pairing-on build of `08e473b2`, which stopped at the budget check as expected.
 
-| Metric | `86daf20b` off | `9d2a0653` off | Change | `86daf20b` on | `9d2a0653` on | Change |
+| Metric | `9a1b4e8e` off | `08e473b2` off | Change | `9a1b4e8e` on | `08e473b2` on | Change |
 |---|---:|---:|---:|---:|---:|---:|
 | Client chunks | 466 | 466 | 0 | 467 | 467 | 0 |
-| All client JS + CSS | 3,722,036 | 3,722,399 | +363 | 3,724,884 | 3,725,546 | +662 |
-| Static trade startup (107 assets) | 1,690,105 | 1,690,514 | +409 | 1,691,097 | 1,691,626 | +529 |
-| Mobile runtime increment | 121,589 | 121,579 | −10 | 121,601 | 121,605 | +4 |
-| Desktop runtime increment | 209,410 | 209,602 | +192 | 209,412 | 209,548 | +136 |
-| `trade-terminal-page` | 131,556 | 132,077 | +521 | 131,557 | 132,070 | +513 |
+| All client JS + CSS | 3,717,131 | 3,722,832 | +5,701 | 3,719,571 | 3,725,252 | +5,681 |
+| Static trade startup (107 assets) | 1,686,187 | 1,690,595 | +4,408 | 1,687,250 | 1,691,445 | +4,195 |
+| Mobile runtime increment | 121,607 | 121,766 | +159 | 121,606 | 121,749 | +143 |
+| Desktop runtime increment | 209,521 | 209,656 | +135 | 209,411 | 209,583 | +172 |
+| `trade-terminal-page` | 131,559 | 131,566 | +7 | 131,531 | 131,550 | +19 |
+| `token-selector-popup` | 16,246 | 16,222 | −24 | 16,244 | 16,216 | −28 |
+| `vaults-page` | 30,913 | 30,832 | −81 | 30,911 | 30,827 | −84 |
 
-`main` alone had 118 bytes of protocol room with pairing on (CI read 548), less than the spread between builds of
-unchanged code (the protocol and CI readings of the same tree differ by up to about 600 bytes here, in either
-direction), so a pull request with any client change failed on its build identity. As on 2026-11-29 and before releases
-p32 and p37, the total baseline becomes the pairing-off build, here of the merged head: 3,722,399 (+7,397). It folds
-in what `main` had used under the allowance since the last re-baseline; that amount is not attributed to individual
-pull requests. PR #51's own part is +363 (off) and +662 (on). The pairing-on build sits +3,147 over the new baseline
-(CI +3,771), so about 6,850 bytes are left in that state. The allowance stays 10,000; the other baselines are
-unchanged (`trade-terminal-page` keeps the 2026-12-01 value, 128,468, with 391 bytes of protocol room).
+A chunk-by-chunk comparison of the pairing-on asset directories (gzip level 9, so approximate) puts the increase in the
+market search code moving into the new `market-selector` chunk (+2,264 against −2,086 in `search`), the TWAP
+attribution and lock-wait logic in `use-pending-twap-store` (+2,104), the signing changes bundled into
+`vendor-tanstack-router` (+1,681: offline click capture, builder fee coordination), the lazily loaded catalogs
+(+1,157: two builder fee messages in all 14 languages) and `client-root` (+357).
 
-Limits: a byte measurement, not a browser timing; the fixed identity names the head commit for both sides.
+Change to the baselines:
+
+- The client total is raised by the measured pairing-on increase, +5,681, to 3,720,683; its allowance stays 10,000.
+  `08e473b2` then has 5,431 bytes left with pairing on (the room `9a1b4e8e` had) and 7,851 with pairing off.
+- The other baselines are unchanged: every other reading passed, `trade-terminal-page` keeps 372 (off) and 388 (on)
+  bytes, above the 200 the release precheck asks for, and the mobile runtime increment keeps 956 (off) and 973 (on).
+
+Limits:
+
+- This is a byte measurement, not a browser timing.
+- Both sides use one fixed identity that names the head commit; that is a label, not the base tree's commit. A release
+  is built from the merge commit that carries this change, whose identity differs.
 
 ## Trade-page re-baseline for the first-order changes (2026-12-01)
 

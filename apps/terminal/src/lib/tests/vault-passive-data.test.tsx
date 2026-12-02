@@ -2,7 +2,9 @@
 
 import { i18n } from "@lingui/core";
 import { I18nProvider } from "@lingui/react";
+import { fetchPublicVaults } from "@sairn/hl-react/public-stats-data";
 import { QueryClient, QueryClientProvider, useQuery } from "@tanstack/react-query";
+import Big from "big.js";
 import { act, type ReactNode } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -206,7 +208,8 @@ describe("Vault pages passive data", () => {
 	async function flush() {
 		for (let step = 0; step < 6; step += 1) {
 			await act(async () => {
-				await new Promise((resolve) => setTimeout(resolve, 0));
+				if (vi.isFakeTimers()) await vi.advanceTimersByTimeAsync(1);
+				else await new Promise((resolve) => setTimeout(resolve, 0));
 			});
 		}
 	}
@@ -420,6 +423,57 @@ describe("Vault pages passive data", () => {
 	});
 
 	describe("list", () => {
+		it("keeps the sorted rows across consecutive search edits", async () => {
+			const values = ["1234", "5678"];
+			answerAll({
+				userVaultEquities: async () => [],
+				publicVaults: async () =>
+					values.map((tvl, index) => ({
+						...rawPublicVault(),
+						tvl,
+						name: `Alpha ${index}`,
+						vaultAddress: index ? VAULT : LEADER,
+					})),
+			});
+			const comparisons = vi.spyOn(Big.prototype, "cmp");
+			const sortComparisons = () =>
+				comparisons.mock.calls.filter(([value]) => value instanceof Big && values.includes(value.toString())).length;
+			try {
+				await render(<VaultsPage />);
+				expect(sortComparisons()).toBeGreaterThan(0);
+				comparisons.mockClear();
+				for (const query of ["A", "Al", "Alp", "Alpha 1"]) await search(query);
+				expect(container.textContent).toContain("Alpha 1");
+				expect(container.textContent).not.toContain("Alpha 0");
+				expect(sortComparisons()).toBe(0);
+			} finally {
+				comparisons.mockRestore();
+			}
+		});
+
+		it("offers neutral retry when the public Vault request times out", async () => {
+			vi.useFakeTimers();
+			const fetchMock = vi.fn(
+				(_url: string, { signal }: RequestInit) =>
+					new Promise<Response>((_resolve, reject) => signal?.addEventListener("abort", () => reject(signal.reason))),
+			);
+			vi.stubGlobal("fetch", fetchMock);
+			answerAll({ publicVaults: () => fetchPublicVaults("Mainnet") });
+			try {
+				await render(<VaultsPage />);
+				expect(fetchMock).toHaveBeenCalledTimes(1);
+				expect(retryButtons()).toHaveLength(0);
+				await act(async () => vi.advanceTimersByTimeAsync(20_000));
+				await flush();
+				expect(retryButtons()).toHaveLength(1);
+				expectNoFailureCopy();
+				expect(container.textContent).not.toMatch(/abort|timed out/i);
+			} finally {
+				vi.useRealTimers();
+				vi.unstubAllGlobals();
+			}
+		});
+
 		it("offers only a neutral Retry when the public feed never loads", async () => {
 			answerAll({ publicVaults: fail() });
 			await render(<VaultsPage />);

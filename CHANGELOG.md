@@ -98,6 +98,20 @@ changes, not evidence that a build has been deployed or accepted on real devices
 - The Send and Transfer dialogs now have a test that renders the real dialog, submits through the real
   exchange path and compares the amount, asset, recipient and direction the dialog showed with the
   request it sent. It found no difference; deposits are not covered yet.
+- The last mark price kept for the selected market is written to browser storage at most once every
+  five seconds instead of on every price change, and right away when the page is hidden or closed.
+  Entries older than an hour are removed when the store is read or written, and a damaged store is
+  replaced instead of blocking later saves.
+- The market selector and the ⌘K command menu keep their search index while open instead of rebuilding
+  it on every price frame (about once a second). Results, favourites, categories and searches in every language are
+  unchanged; the index is rebuilt only when the market catalog, the perp annotations or the language
+  changes.
+- The leaderboard API parses each trader's sort value once per sort instead of in every comparison, which
+  shortens the first sort after a snapshot refresh; the order is unchanged.
+- The Vaults list sorts once when the Vault data or your account changes instead of on every keystroke
+  of the search box, as long as every open Vault has a usable TVL (otherwise each search result is sorted
+  as before); the order is unchanged. The public Vault list request now gives up after 20 seconds
+  and shows the usual Retry instead of loading indefinitely.
 - The terminal's interface text uses one web font, IBM Plex Sans. The order book, most of the order
   form and the other surfaces that used Inter now match the header, the account tables and the website;
   the chart keeps its system font. Chinese keeps its regional system fonts; Japanese, Korean, Hindi and
