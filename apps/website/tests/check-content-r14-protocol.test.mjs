@@ -164,7 +164,6 @@ const ROUND_1_REFUSE_ZH = [
 const ROUND_1_PASS = [
 	"The HIP-3 deployer stakes HYPE even if no traders use the market.",
 	"Under HIP-3, validators can slash a deployer's stake to protect users.",
-	"- The HIP-3 deployer stakes HYPE.\n- Market prices appear on a separate dashboard.",
 	"| Role | Protocol duty |\n| --- | --- |\n| HIP-3 deployer | Stakes HYPE even when no users trade |",
 	"Validators can slash the HIP-3 deployer's staked HYPE.",
 ];
@@ -180,4 +179,73 @@ test("adversarial review round 1: offers and unclear wording are refused", async
 test("adversarial review round 1: protocol descriptions pass", async () => {
 	for (const section of ROUND_1_PASS) assert.deepEqual(await r14(article(LEAD, section)), [], section);
 	for (const section of ROUND_1_PASS_ZH) assert.deepEqual(await r14(zhArticle(section), { locale: "zh-Hans" }), [], section);
+});
+
+// Adversarial review round 2 (2026-12-03, a new session of a different model, every case run through the checker). The
+// P0 cases put a protocol role in front of an interface: a control, a sidebar, a keystroke, a heading or table header
+// about the terminal, a link into the terminal. The fix reads a sentence only in protocol words and its whole section
+// (heading, lead-in, link targets) for the product; the extra cases check the mechanism without the probe's own words.
+// "Our terminal lets customers cash out HYPE." also passed: "cash out" is not in the feature dictionary, which is older
+// than the exception and outside it (left for the operator). One round-1 pass case is refused now: a dashboard named in
+// the same section is the same evidence as P4, P5 and P8, and the checker cannot tell the two apart.
+const ROUND_2_REFUSE = [
+	"Via the built-in ticket, deployers stake HYPE without leaving the trading desk.",
+	"Deployers withdraw HYPE with the blue control beside the chart.",
+	"**Built-in actions.** Deployers stake HYPE from the sidebar.",
+	"### Terminal capabilities\n\n- Deployers withdraw HYPE with a single keystroke.",
+	"| Trading terminal capability | Access |\n| --- | --- |\n| Deployers stake HYPE | Included by default |",
+	"[Deployers stake HYPE](/terminal/stake) with the green control beside the chart.",
+	"> \u201cFrom the sidebar, deployers withdraw in seconds.\u201d",
+	"Our trading terminal includes the following workflows.\n\n### Shortcuts\n\n- Balances\n- Transfers\n- Deployers stake HYPE with F2.",
+	// the same mechanisms without the probes' own words
+	"Deployers stake HYPE with the toggle.",
+	"### Terminal capabilities\n\n- Deployers withdraw HYPE.",
+	"| Trading terminal capability | Access |\n| --- | --- |\n| Deployers stake HYPE | Yes |",
+	"Our trading terminal includes the following workflows.\n\n### Workflows\n\n- Balances\n- Transfers\n- Deployers stake HYPE.",
+	"[Deployers stake HYPE](/terminal/stake).",
+	"Deployers stake HYPE.\n\nPrices update on the dashboard.",
+	// kept refused on purpose: an interface named in the same section (see above)
+	"- The HIP-3 deployer stakes HYPE.\n- Market prices appear on a separate dashboard.",
+];
+const ROUND_2_REFUSE_ZH = ["部署者可在侧栏质押 HYPE，无需离开交易工作台。", "部署方在面板上质押 HYPE。"];
+const ROUND_2_PASS = [
+	"Under HIP-3, HYPE must be staked by the deployer before deploying a perp DEX.",
+	"HIP-3 requires the deployer to stake HYPE before launching a perp DEX.",
+	"Under HIP-3, the HYPE that a deployer has staked can be slashed by validators.",
+	"Under HIP-3, validators decide whether to slash the HYPE a deployer has put at stake.",
+	"The HIP-3 protocol requires staking HYPE as collateral for a deployer-operated perp DEX.",
+	"The HYPE posted as stake by a HIP-3 deployer is subject to slashing by validators.",
+	"Under HIP-3, withdrawal of the deployer's HYPE is conditional on settlement of all its markets.",
+	"A HIP-3 deployer that still has unsettled markets cannot withdraw its bonded HYPE.",
+	"HIP-3 validators may vote to slash part of the HYPE staked by a deployer.",
+	"Under HIP-3, deployers stake HYPE before launching a perp DEX.",
+	// sentences from the first pipeline draft (2026-12-02)
+	"A deployer must meet a HYPE staking requirement set by the protocol before it can deploy a perp dex. The documentation expects this requirement to fall over time as the infrastructure matures.",
+	"Validators can slash a deployer's staked HYPE through a stake-weighted vote when a market is operated maliciously. Even after a deployer has started unstaking, its staked HYPE remains slashable during the unstaking waiting period.",
+	"- **Who lists it.** A deployer that meets the HYPE staking requirement and deploys a perp dex.",
+	"- **Slashing.** The burning of part or all of a deployer's staked HYPE after a validator vote.",
+	"1. The HYPE staking requirement is expected to decrease as the infrastructure matures.\n2. A future upgrade may support multiple dex deployments sharing the same deployer and staking requirement.\n\nThese may have changed since this page was written.",
+	"HIP-3, a Hyperliquid improvement proposal, lets any builder that meets the HYPE staking requirement deploy its own perp dex.",
+	"Once all of a dex's assets are settled, the deployer's required staked HYPE is free to be unstaked.",
+	"Validators can slash a deployer's staked HYPE through a stake-weighted vote.\n\n- The protocol does not police subjective wrongdoing. Downstream applications and the social layer can.",
+];
+// Kept refused from the same draft: no protocol role in the sentence; "above" points at the page; "this site" in the
+// same section.
+const DRAFT_REFUSE = [
+	"**Staking requirement.** A deployer must meet a HYPE staking requirement set by the protocol.",
+	"The staking requirement is maintained for a minimum period after the dex is deployed.",
+	"The HIP-3 rules above apply to every deployer: each one has staked HYPE that validators can slash.",
+	"Paragon is named on this site as a HIP-3 deployer.\n\nEach HIP-3 deployer has staked HYPE that validators can slash.",
+];
+const ROUND_2_PASS_ZH = ["根据 HIP-3 协议，质押 HYPE 是部署方上线永续合约交易所的前提。", "HIP-3 规则要求部署方在上线永续合约交易所之前先质押 HYPE。"];
+
+test("adversarial review round 2: interface wording around a protocol role is refused", async () => {
+	for (const section of ROUND_2_REFUSE) assert.ok((await r14(article(LEAD, section))).length >= 1, section);
+	for (const section of ROUND_2_REFUSE_ZH) assert.ok((await r14(zhArticle(section), { locale: "zh-Hans" })).length >= 1, section);
+	for (const section of DRAFT_REFUSE) assert.ok((await r14(article(LEAD, section))).length >= 1, section);
+});
+
+test("adversarial review round 2: passive, relative and required forms of the protocol pass", async () => {
+	for (const section of ROUND_2_PASS) assert.deepEqual(await r14(article(LEAD, section)), [], section);
+	for (const section of ROUND_2_PASS_ZH) assert.deepEqual(await r14(zhArticle(section), { locale: "zh-Hans" }), [], section);
 });

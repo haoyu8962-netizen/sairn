@@ -783,7 +783,8 @@ function parseUi(base, fromName) {
 function shownViews(file) {
 	const strings = file.strings.map(({ text, line }) => ({ text, line: () => line }));
 	if (!file.model) return strings;
-	return [{ text: file.model.prose.text, line: (index) => file.model.prose.lineAt(index) }, ...strings];
+	const { prose, sections, links } = file.model;
+	return [{ text: prose.text, line: (index) => prose.lineAt(index), sections, links }, ...strings];
 }
 
 /**
@@ -814,6 +815,22 @@ function wordingView(text) {
 		index += char.length;
 	}
 	return { text: out, at: (index) => map[index] ?? text.length };
+}
+
+/**
+ * For the protocol-use test (R14): `(index) => text` of the body section (the lead, or an <h2> with everything under
+ * it) around `index` of the wording view, read the same way, followed by the targets of the links in it. A string
+ * outside the body is one section.
+ */
+function protocolSection(view, wording) {
+	if (!view.sections) return () => wording.text;
+	return (index) => {
+		const at = wording.at(index);
+		const number = view.sections.findLastIndex((section) => section.proseStart <= at);
+		const section = view.sections[Math.max(0, number)];
+		const hrefs = view.links.filter((link) => link.section === Math.max(0, number)).map((link) => link.href);
+		return [wordingView(view.text.slice(section.proseStart, section.proseEnd)).text, ...hrefs].join("\n");
+	};
 }
 
 function checkOne(file, context) {
@@ -918,7 +935,8 @@ function checkOne(file, context) {
 			if (term.locales && !term.locales.includes(file.locale)) continue;
 			for (const view of views) {
 				const wording = wordingView(view.text);
-				const match = allMatches(term.regex, wording.text).find((found) => !protocol(term.id, found, wording.text, sentencesOf));
+				const sectionOf = protocolSection(view, wording);
+				const match = allMatches(term.regex, wording.text).find((found) => !protocol(term.id, found, wording.text, sentencesOf, sectionOf));
 				if (!match) continue;
 				add(view.line(wording.at(match.index)), "R14", `"${match[0]}" names a product feature (${term.id}); cite its feature claim in "claims"`);
 				break;
