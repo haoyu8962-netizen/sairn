@@ -35,6 +35,7 @@ import { answerProblems, readRenderedStructure } from "../../src/lib/learn/struc
 import { templateIds } from "../../src/lib/learn/template-ids.ts";
 import { hasVisibleText, QA_BLOCK_IDS, qaItemIds } from "../../src/lib/markets/qa.ts";
 import { readRendered } from "./document.mjs";
+import { PROTOCOL_USE, protocolUseData, protocolUseTest } from "./protocol-use.mjs";
 import { brandLiteralPattern, FORBIDDEN_CLAIMS, HIP3_CROSS_MARGIN, hip3CrossMarginSentences, LATENCY_CLAIM, PLAN_RULES } from "./english.mjs";
 import { FrontMatterError, splitFrontMatter } from "./frontmatter.mjs";
 import { LOCALE_LISTS_DIR, LocaleListError, loadLocaleLists, requireLocaleList, serializableList } from "./locale-lists.mjs";
@@ -157,7 +158,7 @@ export function loadRuleSet({ localesDir = LOCALE_LISTS_DIR, brand, markdown = M
 		brandPattern: brandLiteralPattern(brandData),
 		localeLists,
 		featureTerms: FEATURE_TERMS.terms.map((term) => ({ ...term, regex: new RegExp(term.pattern, term.flags) })),
-		protocolUse: FEATURE_TERMS.protocolUse,
+		protocolUse: PROTOCOL_USE,
 		hanVariants: HAN_VARIANT_TABLE,
 		thresholds: WRITING_THRESHOLDS,
 		englishFunctionWords: ENGLISH_FUNCTION_WORDS,
@@ -198,7 +199,7 @@ export function rulesVersion(ruleSet) {
 		brandPattern: regexData(ruleSet.brandPattern),
 		localeLists: [...ruleSet.localeLists.keys()].sort().map((code) => serializableList(ruleSet.localeLists.get(code))),
 		featureTerms: ruleSet.featureTerms.map(({ regex, ...term }) => term),
-		protocolUse: ruleSet.protocolUse ?? null,
+		protocolUse: ruleSet.protocolUse ? protocolUseData(ruleSet.protocolUse) : null,
 		hanVariants: { simplified: ruleSet.hanVariants.simplified, traditional: ruleSet.hanVariants.traditional },
 		thresholds: ruleSet.thresholds,
 		englishFunctionWords: ruleSet.englishFunctionWords,
@@ -910,14 +911,14 @@ function checkOne(file, context) {
 	}
 
 	// Feature words need claims (R14), read in the text a reader sees. A staking or withdrawal word that describes the
-	// protocol passes (feature-terms.json `protocolUse`); the first other match of a term is reported.
+	// protocol passes (protocol-use.mjs); the first other match of a term is reported.
 	if (file.type !== "ui" && file.claims.length === 0) {
 		const protocol = protocolUseTest(ruleSet.protocolUse);
 		for (const term of ruleSet.featureTerms) {
 			if (term.locales && !term.locales.includes(file.locale)) continue;
 			for (const view of views) {
 				const wording = wordingView(view.text);
-				const match = allMatches(term.regex, wording.text).find((found) => !protocol(term.id, found, wording.text));
+				const match = allMatches(term.regex, wording.text).find((found) => !protocol(term.id, found, wording.text, sentencesOf));
 				if (!match) continue;
 				add(view.line(wording.at(match.index)), "R14", `"${match[0]}" names a product feature (${term.id}); cite its feature claim in "claims"`);
 				break;
@@ -942,34 +943,6 @@ function checkOne(file, context) {
 function allMatches(pattern, text) {
 	const flags = pattern.flags.includes("g") ? pattern.flags : `${pattern.flags}g`;
 	return [...text.matchAll(new RegExp(pattern.source, flags))];
-}
-
-/**
- * R14, protocol use (operator decision 2026-12-03): `(termId, match, text) => true` when the match is a staking or
- * withdrawal word that describes the protocol (see feature-terms.json `protocolUse`): its sentence names who stakes and
- * no user, does not start with the bare verb, and no line within `window` lines speaks of this product, the reader,
- * offering it or money to earn. A line is a paragraph, heading, list item or table cell of the shown text.
- */
-function protocolUseTest(rules) {
-	if (!rules) return () => false;
-	const regex = ({ pattern, flags }) => new RegExp(pattern, flags);
-	const words = regex(rules.words);
-	const subjects = rules.subjects.map(regex);
-	const users = regex(rules.users);
-	const imperative = regex(rules.imperative);
-	const product = regex(rules.product);
-	const terms = new Set(rules.terms);
-	return (termId, match, text) => {
-		if (!terms.has(termId) || !words.test(match[0])) return false;
-		const sentence = sentencesOf(text).find(({ index, text: piece }) => index <= match.index && match.index < index + piece.length);
-		if (!sentence) return false;
-		if (!subjects.some((subject) => subject.test(sentence.text))) return false;
-		if (users.test(sentence.text) || imperative.test(sentence.text)) return false;
-		const lines = text.split("\n");
-		const lineIndex = text.slice(0, match.index).split("\n").length - 1;
-		const around = lines.slice(Math.max(0, lineIndex - rules.window), lineIndex + rules.window + 1).join("\n");
-		return !product.test(around);
-	};
 }
 
 /** Prose for the script checks: no tokens, placeholders, anchors, URLs or contract codes. */

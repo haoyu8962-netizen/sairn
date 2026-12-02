@@ -128,3 +128,56 @@ test("the protocol-use lists are part of the rules version", () => {
 	const wider = { ...RULES, protocolUse: { ...RULES.protocolUse, window: RULES.protocolUse.window + 1 } };
 	assert.notEqual(rulesVersion(wider), RULES.version);
 });
+
+// Adversarial review round 1 (2026-12-03, a different model, every case run through the checker). P0 cases offer the
+// feature through this site or its interface; P1 cases describe the protocol. Seven protocol descriptions stay refused
+// on purpose: the staking word is not tied to a protocol role in its own sentence (a noun-first definition, a label, a
+// pronoun), or the sentence also speaks to the reader or of a terminal, which the checker cannot tell from an offer.
+const ROUND_1_REFUSE = [
+	"Use this form to stake HYPE.",
+	"Select Confirm below to withdraw HYPE.",
+	"- Choose HYPE and press Continue to start staking.",
+	"**Quick start:** Select HYPE to enable staking in this account.",
+	"### Start staking HYPE with this form",
+	"| Action | Control |\n| --- | --- |\n| Withdraw HYPE | Press Confirm below |",
+	"This trading workspace handles HYPE withdrawals.",
+	"Our terminal supports the following actions.\n\nFor funded accounts:\n\n- Initiate a HYPE withdrawal.",
+	"You can stake HYPE on our terminal.",
+	"This form lets a HIP-3 deployer withdraw collateral.",
+	"| Action | Control |\n| --- | --- |\n| HYPE withdrawal | Press Confirm below |",
+	"HYPE staking is enabled.",
+	// kept refused on purpose (see above)
+	"Stake is the collateral a HIP-3 deployer risks.",
+	"No terminal controls whether validators slash a HIP-3 deployer's stake.",
+	"If you ask who posts collateral under HIP-3, the deployer stakes HYPE.",
+	"The HIP-3 deployer posts the collateral. It can withdraw that collateral once all its markets have settled.",
+	"**Stake at risk:** Validators can slash the HIP-3 deployer's collateral.",
+];
+const ROUND_1_REFUSE_ZH = [
+	"请在本页填写金额并确认质押 HYPE。",
+	"选择 HYPE 后按下方确认键即可质押。",
+	"**账户操作：** 本页面支持 HYPE 质押。",
+	// kept refused on purpose
+	"HIP-3 部署方质押的 HYPE 可以被验证者罚没，与交易终端无关。",
+	"如果你想知道谁承担罚没风险，HIP-3 部署方质押的是自己的 HYPE。",
+];
+const ROUND_1_PASS = [
+	"The HIP-3 deployer stakes HYPE even if no traders use the market.",
+	"Under HIP-3, validators can slash a deployer's stake to protect users.",
+	"- The HIP-3 deployer stakes HYPE.\n- Market prices appear on a separate dashboard.",
+	"| Role | Protocol duty |\n| --- | --- |\n| HIP-3 deployer | Stakes HYPE even when no users trade |",
+	"Validators can slash the HIP-3 deployer's staked HYPE.",
+];
+const ROUND_1_PASS_ZH = ["HIP-3 部署方必须质押 HYPE，即使没有用户交易也一样。", "部署方可以质押 HYPE。"];
+const ZH_LEAD = "本文介绍永续合约和相关的协议机制。";
+const zhArticle = (section) => `${ZH_LEAD}\n\n## 第一节 {#first-section}\n\n${section}\n`;
+
+test("adversarial review round 1: offers and unclear wording are refused", async () => {
+	for (const section of ROUND_1_REFUSE) assert.ok((await r14(article(LEAD, section))).length >= 1, section);
+	for (const section of ROUND_1_REFUSE_ZH) assert.ok((await r14(zhArticle(section), { locale: "zh-Hans" })).length >= 1, section);
+});
+
+test("adversarial review round 1: protocol descriptions pass", async () => {
+	for (const section of ROUND_1_PASS) assert.deepEqual(await r14(article(LEAD, section)), [], section);
+	for (const section of ROUND_1_PASS_ZH) assert.deepEqual(await r14(zhArticle(section), { locale: "zh-Hans" }), [], section);
+});
