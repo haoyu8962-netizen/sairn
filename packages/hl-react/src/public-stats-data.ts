@@ -2,6 +2,7 @@ import { isAddress } from "viem";
 import type { HyperliquidEnv } from "./signing/types";
 
 const STATS_DATA_BASE_URL = "https://stats-data.hyperliquid.xyz";
+const PUBLIC_VAULT_REQUEST_TIMEOUT_MS = 20_000;
 const DECIMAL_PATTERN = /^-?(?:0|[1-9]\d*)(?:\.\d+)?$/;
 const PUBLIC_STATS_WINDOWS = ["day", "week", "month", "allTime"] as const;
 
@@ -431,7 +432,21 @@ export async function fetchPublicLeaderboard(
 }
 
 export async function fetchPublicVaults(env: HyperliquidEnv, signal?: AbortSignal): Promise<readonly PublicVaultRow[]> {
-	return fetchPublicStatsData(env, "vaults", normalizePublicVaults, signal);
+	const controller = new AbortController();
+	const abortRequest = () => controller.abort(signal?.reason);
+	if (signal?.aborted) abortRequest();
+	else signal?.addEventListener("abort", abortRequest, { once: true });
+
+	const timeout = setTimeout(
+		() => controller.abort(new DOMException("Public Vault request timed out", "TimeoutError")),
+		PUBLIC_VAULT_REQUEST_TIMEOUT_MS,
+	);
+	try {
+		return await fetchPublicStatsData(env, "vaults", normalizePublicVaults, controller.signal);
+	} finally {
+		clearTimeout(timeout);
+		signal?.removeEventListener("abort", abortRequest);
+	}
 }
 
 function resourceLimit(dataset: PublicStatsDataset, env: HyperliquidEnv, path: string): never {

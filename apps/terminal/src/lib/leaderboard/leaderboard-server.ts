@@ -435,13 +435,15 @@ function getSortedIndexes(snapshot: LeaderboardSnapshot, query: LeaderboardApiQu
 		return cached;
 	}
 
+	const rows = snapshot.leaderboard.data;
+	const values = new Array<Big>(rows.length);
+	for (const index of snapshot.eligibleIndexes) {
+		values[index] = getLeaderboardSortValue(rows[index], query);
+	}
 	const sorted = new Uint32Array(snapshot.eligibleIndexes).sort((leftIndex, rightIndex) => {
-		const left = snapshot.leaderboard.data[leftIndex];
-		const right = snapshot.leaderboard.data[rightIndex];
-		if (!left || !right) return leftIndex - rightIndex;
-		const compared = getLeaderboardSortValue(left, query).cmp(getLeaderboardSortValue(right, query));
+		const compared = values[leftIndex].cmp(values[rightIndex]);
 		if (compared !== 0) return query.sortDirection === "descending" ? -compared : compared;
-		return left.address.localeCompare(right.address);
+		return rows[leftIndex].address.localeCompare(rows[rightIndex].address);
 	});
 	if (snapshot.sortedIndexes.size >= MAX_SORT_INDEXES_PER_SNAPSHOT) {
 		const oldestKey = snapshot.sortedIndexes.keys().next().value;
