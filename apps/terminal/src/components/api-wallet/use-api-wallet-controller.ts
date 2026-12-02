@@ -54,6 +54,7 @@ import type {
 type ExtraAgentsResponse = InfoResponse<"extraAgents">;
 
 const API_WALLET_REQUEST_REJECTED = msg`The API wallet request was rejected.`;
+const API_WALLET_PREFLIGHT_UNAVAILABLE = msg`Fresh API wallet data could not be verified before signing.`;
 
 interface ActiveAction {
 	state: ApiWalletActionState;
@@ -289,6 +290,10 @@ export function useApiWalletController({
 			closeAction();
 			return;
 		}
+		if (deadline.startedOffline) {
+			updateAction({ ...current, failure: API_WALLET_PREFLIGHT_UNAVAILABLE });
+			return;
+		}
 		const lease = startExecution(current.identityKey);
 		updateAction({ ...current, failure: undefined, isPreflighting: true });
 		let freshSnapshot: Awaited<ReturnType<typeof agentsQuery.refetch>>;
@@ -300,7 +305,7 @@ export function useApiWalletController({
 			if (latest) {
 				updateAction({
 					...latest,
-					failure: msg`Fresh API wallet data could not be verified before signing.`,
+					failure: API_WALLET_PREFLIGHT_UNAVAILABLE,
 					isPreflighting: false,
 				});
 			}
@@ -314,7 +319,7 @@ export function useApiWalletController({
 				if (latest) {
 					updateAction({
 						...latest,
-						failure: msg`Fresh API wallet data could not be verified before signing.`,
+						failure: API_WALLET_PREFLIGHT_UNAVAILABLE,
 						isPreflighting: false,
 					});
 				}

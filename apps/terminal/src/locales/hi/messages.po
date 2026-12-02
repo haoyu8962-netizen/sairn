@@ -307,6 +307,10 @@ msgstr "8 घंटे की फंडिंग"
 msgid "90 days"
 msgstr "90 दिन"
 
+#: src/lib/errors/action-error.ts
+msgid "A builder fee approval is still pending. Check the wallet or browser tab where you started it."
+msgstr "बिल्डर शुल्क की स्वीकृति अभी लंबित है। वह वॉलेट या ब्राउज़र टैब देखें जहाँ आपने स्वीकृति शुरू की थी।"
+
 #: src/components/trade/components/global-settings-modal.tsx
 msgid "A confirmation is shown before each market close."
 msgstr "हर मार्केट क्लोज़ से पहले एक पुष्टि दिखाई जाती है।"
@@ -3830,7 +3834,6 @@ msgstr "जमा फ़ॉरवर्ड किया जा रहा है"
 #~ msgid "Frequency"
 #~ msgstr "आवृत्ति"
 
-#: src/components/api-wallet/use-api-wallet-controller.ts
 #: src/components/api-wallet/use-api-wallet-controller.ts
 msgid "Fresh API wallet data could not be verified before signing."
 msgstr "हस्ताक्षर से पहले नया API वॉलेट डेटा सत्यापित नहीं किया जा सका।"
@@ -9783,6 +9786,10 @@ msgstr "इस ब्रिज रूट के लिए असमर्थि�
 #: src/lib/lifi/bridge-execution-state.ts
 msgid "This bridge was interrupted by a page reload. Retry to resume status tracking."
 msgstr "पेज रीलोड होने से यह ब्रिज बाधित हो गया। स्थिति ट्रैकिंग फिर से शुरू करने के लिए पुनः प्रयास करें।"
+
+#: src/lib/errors/action-error.ts
+msgid "This browser cannot safely coordinate builder fee approvals across tabs. Check site storage or use a supported browser."
+msgstr "यह ब्राउज़र अलग-अलग टैब में बिल्डर शुल्क की स्वीकृतियों का सुरक्षित रूप से समन्वय नहीं कर सकता। साइट की स्टोरेज सेटिंग जाँचें या समर्थित ब्राउज़र का उपयोग करें।"
 
 #: src/lib/errors/action-error.ts
 msgid "This browser cannot safely coordinate funds operations across tabs. Use a supported browser."
