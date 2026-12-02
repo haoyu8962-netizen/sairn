@@ -7,6 +7,7 @@ import { TOUCH_PRESS_CLASS } from "@/components/ui/touch-press";
 import { cn } from "@/lib/cn";
 import { formatTime, shortenAddress, useNumberFormat } from "@/lib/format";
 import {
+	filterVaultRows,
 	formatVaultCompactUsd,
 	formatVaultRatio,
 	formatVaultUsd,
@@ -16,7 +17,7 @@ import {
 	getVaultPeriodSeries,
 	groupVaultRows,
 	isLeadingVault,
-	selectVaultRows,
+	prepareVaultDiscoveryRows,
 	sumVaultTvl,
 	VAULT_UNKNOWN_VALUE,
 	type VaultAccountFactsState,
@@ -42,7 +43,17 @@ export interface VaultsListProps {
 	onRetry: () => void;
 }
 
-export function VaultsList({
+export function VaultsList(props: VaultsListProps) {
+	const discovery = prepareVaultDiscoveryRows(props.rows, props.account);
+	return <VaultsListView {...props} discovery={discovery} />;
+}
+
+interface VaultsListViewProps extends VaultsListProps {
+	discovery: ReturnType<typeof prepareVaultDiscoveryRows>;
+}
+
+function VaultsListView({
+	discovery,
 	state,
 	rows,
 	account,
@@ -51,14 +62,14 @@ export function VaultsList({
 	isRefreshing = false,
 	fetchedAt = null,
 	onRetry,
-}: VaultsListProps) {
+}: VaultsListViewProps) {
 	const { t, i18n } = useLingui();
 	const numberFormat = useNumberFormat();
 	const [filter, setFilter] = useState<VaultFilter>("all");
 	const [period, setPeriod] = useState<VaultPeriod>("month");
 	const [query, setQuery] = useState("");
 	const [page, setPage] = useState(1);
-	const selection = useMemo(() => selectVaultRows({ rows, filter, query, account }), [account, filter, query, rows]);
+	const selection = filterVaultRows(discovery, filter, query);
 	const totalTvl = useMemo(() => (state === "normal" || state === "empty" ? sumVaultTvl(rows) : null), [rows, state]);
 	const selectedRows = selection.status === "ready" ? selection.rows : [];
 	const totalPages = Math.max(1, Math.ceil(selectedRows.length / PAGE_SIZE));

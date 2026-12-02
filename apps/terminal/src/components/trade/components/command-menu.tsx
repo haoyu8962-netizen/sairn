@@ -1,18 +1,17 @@
 import { useLingui } from "@lingui/react/macro";
 import { Button } from "@sairn/ui";
-import { useMemo, useState } from "react";
+import { useState } from "react";
 import {
 	canConfirmEmptyMarketCatalog,
 	resolveMarketCatalogDisplayState,
 } from "@/components/trade/chart/token-selector-metrics";
 import { CommandDialog, CommandEmpty, CommandInput, CommandItem, CommandList } from "@/components/ui/command";
-import { marketSearchConfig } from "@/config/search";
 import { getMarketSelectorPrice } from "@/domain/market/selector-quote";
 import { useMarketNavigation } from "@/hooks/trade/use-market-navigation";
 import { cn } from "@/lib/cn";
 import { useNumberFormat } from "@/lib/format";
-import { type UnifiedMarketInfo, useMarketsInfo } from "@/lib/hyperliquid";
-import { createSearcher } from "@/lib/search";
+import { type UnifiedMarketInfo, useMarkets, useMarketsInfo } from "@/lib/hyperliquid";
+import { getCommandMenuSearcher } from "@/lib/search/market-selector";
 import { useCommandMenuActions, useCommandMenuOpen } from "@/stores/use-global-modal-store";
 import { AssetDisplay } from "./asset-display";
 
@@ -20,17 +19,22 @@ const COMMAND_DIALOG_MAX_WIDTH_CLASS = "sm:max-w-[30rem]";
 const COMMAND_LIST_HEIGHT_CLASS = "h-[22.5rem] max-h-[22.5rem]";
 
 export function CommandMenu() {
-	const { t } = useLingui();
+	const { i18n, t } = useLingui();
 	const { formatPrice } = useNumberFormat();
 	const open = useCommandMenuOpen();
 	const { close } = useCommandMenuActions();
-	const { markets, isLoading, error, catalogState, retryMarketCatalog } = useMarketsInfo();
+	const { all: catalog } = useMarkets();
+	const { markets, getMarketByName, isLoading, error, catalogState, retryMarketCatalog } = useMarketsInfo();
 	const navigateToMarket = useMarketNavigation();
 
 	const [query, setQuery] = useState("");
-	const searcher = useMemo(() => createSearcher(markets, marketSearchConfig), [markets]);
-	const results = query ? searcher.search(query) : [];
-	const displayItems = query ? results.map((r) => r.item) : markets;
+	const searcher = getCommandMenuSearcher(catalog, i18n.locale);
+	const displayItems = query
+		? searcher
+				.search(query)
+				.map(({ item }) => getMarketByName(item.name))
+				.filter((market) => market !== undefined)
+		: markets;
 	const catalogDisplayState = resolveMarketCatalogDisplayState({
 		visibleMarketCount: displayItems.length,
 		isLoading,

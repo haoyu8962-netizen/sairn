@@ -263,6 +263,10 @@ msgstr "8s fonlama"
 msgid "90 days"
 msgstr "90 gün"
 
+#: src/lib/errors/action-error.ts
+msgid "A builder fee approval is still pending. Check the wallet or browser tab where you started it."
+msgstr "Bir Builder ücreti onayı hâlâ beklemede. Onayı başlattığınız cüzdanı veya tarayıcı sekmesini kontrol edin."
+
 #: src/components/trade/components/global-settings-modal.tsx
 msgid "A confirmation is shown before each market close."
 msgstr "Her piyasa fiyatıyla kapatma öncesinde onay gösterilir."
@@ -3398,7 +3402,6 @@ msgstr "Örneğin: grid-bot"
 msgid "Forwarding deposit"
 msgstr "Yatırma yönlendiriliyor"
 
-#: src/components/api-wallet/use-api-wallet-controller.ts
 #: src/components/api-wallet/use-api-wallet-controller.ts
 msgid "Fresh API wallet data could not be verified before signing."
 msgstr "İmzalamadan önce güncel API cüzdanı verileri doğrulanamadı."
@@ -8587,6 +8590,10 @@ msgstr "Bu köprü rotası desteklenmeyen bir mesaj imzası gerektirdiğinden g�
 #: src/lib/lifi/bridge-execution-state.ts
 msgid "This bridge was interrupted by a page reload. Retry to resume status tracking."
 msgstr "Bu köprü işlemi sayfa yenilemesi nedeniyle kesintiye uğradı. Durum takibine devam etmek için tekrar deneyin."
+
+#: src/lib/errors/action-error.ts
+msgid "This browser cannot safely coordinate builder fee approvals across tabs. Check site storage or use a supported browser."
+msgstr "Bu tarayıcı, Builder ücreti onaylarını sekmeler arasında güvenli bir şekilde koordine edemiyor. Site depolama ayarlarını kontrol edin veya desteklenen bir tarayıcı kullanın."
 
 #: src/lib/errors/action-error.ts
 msgid "This browser cannot safely coordinate funds operations across tabs. Use a supported browser."

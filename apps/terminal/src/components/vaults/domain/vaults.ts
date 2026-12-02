@@ -299,8 +299,46 @@ function getFoldedVaultName(row: VaultListItem): string {
 	return folded;
 }
 
-export function selectVaultRows({ rows, filter, query, account }: VaultListSelectionInput): VaultListSelection {
-	const classificationAvailable = rows.every((row) => row.classification !== null);
+interface VaultDiscoveryEntry {
+	row: VaultListItem;
+	index: number;
+	tvl: Big | null;
+	deposited: boolean;
+}
+
+function compareVaultDiscoveryRows(left: VaultDiscoveryEntry, right: VaultDiscoveryEntry): number {
+	if (left.deposited !== right.deposited) return left.deposited ? -1 : 1;
+	if (left.tvl && right.tvl) {
+		const order = right.tvl.cmp(left.tvl);
+		if (order !== 0) return order;
+	}
+	return left.index - right.index;
+}
+
+export function prepareVaultDiscoveryRows(rows: readonly VaultListItem[], account: VaultAccountFactsState) {
+	const entries = rows
+		.filter((row) => !row.isClosed)
+		.map((row, index) => ({
+			row,
+			index,
+			tvl: toBig(row.tvl, false),
+			deposited: account.status === "ready" && hasPositiveVaultEquity(account.facts, row.vaultAddress),
+		}));
+	// Unknown TVL compares by feed position even against known TVL. That ordering depends on the matching subset.
+	const hasUnknownTvl = entries.some((entry) => entry.tvl === null);
+	if (!hasUnknownTvl) entries.sort(compareVaultDiscoveryRows);
+	return { entries, account, hasUnknownTvl, classificationAvailable: rows.every((row) => row.classification !== null) };
+}
+
+export function selectVaultRows({ rows, account, filter, query }: VaultListSelectionInput): VaultListSelection {
+	return filterVaultRows(prepareVaultDiscoveryRows(rows, account), filter, query);
+}
+
+export function filterVaultRows(
+	{ entries, account, hasUnknownTvl, classificationAvailable }: ReturnType<typeof prepareVaultDiscoveryRows>,
+	filter: VaultFilter,
+	query: string,
+): VaultListSelection {
 	if ((filter === "official" || filter === "user") && !classificationAvailable) {
 		return { status: "unavailable", reason: "classification" };
 	}
@@ -313,14 +351,11 @@ export function selectVaultRows({ rows, filter, query, account }: VaultListSelec
 	const trimmedQuery = query.trim();
 	const nameQuery = foldSearchText(trimmedQuery).trim();
 	const addressQuery = trimmedQuery.toLowerCase();
-	const filtered = rows.filter((row) => {
-		if (row.isClosed) return false;
+	const filtered = entries.filter(({ row, deposited }) => {
 		if (filter === "official" || filter === "user") {
 			if (row.classification !== filter) return false;
 		} else if (filter === "deposited") {
-			if (account.status !== "ready" || !hasPositiveVaultEquity(account.facts, row.vaultAddress)) {
-				return false;
-			}
+			if (!deposited) return false;
 		} else if (filter === "leading") {
 			if (account.status !== "ready" || !account.facts.leadingAddresses.has(normalizeVaultAddress(row.vaultAddress))) {
 				return false;
@@ -335,37 +370,14 @@ export function selectVaultRows({ rows, filter, query, account }: VaultListSelec
 		);
 	});
 
-	const sorted = filtered
-		.map((row, index) => ({ row, index }))
-		.sort((left, right) => compareVaultDiscoveryRows(left, right, account))
-		.map(({ row }) => row);
+	if (hasUnknownTvl) filtered.sort(compareVaultDiscoveryRows);
 
 	return {
 		status: "ready",
-		rows: sorted,
+		rows: filtered.map(({ row }) => row),
 		isSearchNoResults: trimmedQuery.length > 0 && filtered.length === 0,
 		classificationAvailable,
 	};
-}
-
-function compareVaultDiscoveryRows(
-	left: { row: VaultListItem; index: number },
-	right: { row: VaultListItem; index: number },
-	account: VaultAccountFactsState,
-): number {
-	if (account.status === "ready") {
-		const leftDeposited = hasPositiveVaultEquity(account.facts, left.row.vaultAddress);
-		const rightDeposited = hasPositiveVaultEquity(account.facts, right.row.vaultAddress);
-		if (leftDeposited !== rightDeposited) return leftDeposited ? -1 : 1;
-	}
-
-	const leftTvl = toBig(left.row.tvl, false);
-	const rightTvl = toBig(right.row.tvl, false);
-	if (leftTvl && rightTvl) {
-		const tvlOrder = rightTvl.cmp(leftTvl);
-		if (tvlOrder !== 0) return tvlOrder;
-	}
-	return left.index - right.index;
 }
 
 function hasPositiveVaultEquity(facts: VaultAccountFacts, vaultAddress: string): boolean {

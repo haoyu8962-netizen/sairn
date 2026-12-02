@@ -263,6 +263,10 @@ msgstr "Ставка за 8 ч"
 msgid "90 days"
 msgstr "90 дн."
 
+#: src/lib/errors/action-error.ts
+msgid "A builder fee approval is still pending. Check the wallet or browser tab where you started it."
+msgstr "Одобрение комиссии билдера ещё ожидает подтверждения. Проверьте кошелёк или вкладку браузера, где вы начали одобрение."
+
 #: src/components/trade/components/global-settings-modal.tsx
 msgid "A confirmation is shown before each market close."
 msgstr "Перед каждым закрытием по рынку запрашивается подтверждение."
@@ -3398,7 +3402,6 @@ msgstr "Например: grid-bot"
 msgid "Forwarding deposit"
 msgstr "Перенаправление пополнения"
 
-#: src/components/api-wallet/use-api-wallet-controller.ts
 #: src/components/api-wallet/use-api-wallet-controller.ts
 msgid "Fresh API wallet data could not be verified before signing."
 msgstr "Не удалось проверить актуальные данные API-кошелька перед подписанием."
@@ -8587,6 +8590,10 @@ msgstr "Этот маршрут моста требует неподдержив
 #: src/lib/lifi/bridge-execution-state.ts
 msgid "This bridge was interrupted by a page reload. Retry to resume status tracking."
 msgstr "Этот перевод через мост был прерван из-за перезагрузки страницы. Повторите попытку, чтобы возобновить отслеживание статуса."
+
+#: src/lib/errors/action-error.ts
+msgid "This browser cannot safely coordinate builder fee approvals across tabs. Check site storage or use a supported browser."
+msgstr "Этот браузер не может безопасно координировать одобрение комиссий билдера между вкладками. Проверьте настройки хранилища сайта или воспользуйтесь поддерживаемым браузером."
 
 #: src/lib/errors/action-error.ts
 msgid "This browser cannot safely coordinate funds operations across tabs. Use a supported browser."

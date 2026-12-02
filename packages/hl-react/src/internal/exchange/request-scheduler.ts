@@ -1,4 +1,5 @@
 import type { ExchangeClient } from "@nktkas/hyperliquid";
+import { onlineManager } from "@tanstack/react-query";
 import type { SessionMode } from "../../signing/agent-session";
 import type { HyperliquidEnv } from "../../signing/types";
 import type { ExchangeMethod } from "../../types/clients";
@@ -58,6 +59,8 @@ interface ExchangeSigningSlotEntry {
  * before every signature, and its transport checks that the session was not replaced before sending (ADR 0058).
  */
 export interface ExchangeSigningDeadlineSlot {
+	/** Preserves an offline click across authorization preflights that can resume on reconnect. */
+	readonly startedOffline?: true;
 	current?: ExchangeSigningSlotEntry;
 }
 
@@ -205,13 +208,13 @@ function hasPassedDeadline(entry: ExchangeSigningSlotEntry): boolean {
 
 /** A deadline that starts now, for a flow that signs outside the scheduler (builder fee, Agent approval). */
 export function startExchangeActionDeadline(): ExchangeSigningDeadlineSlot {
-	return {
-		current: {
-			queuedAt: Date.now(),
-			queuedAtMonotonic: performance.now(),
-			deadlineMs: EXCHANGE_ACTION_START_DEADLINE_MS,
-		},
+	const current = {
+		queuedAt: Date.now(),
+		queuedAtMonotonic: performance.now(),
+		deadlineMs: EXCHANGE_ACTION_START_DEADLINE_MS,
 	};
+	const offline = !onlineManager.isOnline() || (typeof navigator !== "undefined" && navigator.onLine === false);
+	return offline ? { current, startedOffline: true } : { current };
 }
 
 export function hasExchangeActionDeadlinePassed(slot: ExchangeSigningDeadlineSlot): boolean {

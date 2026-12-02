@@ -1,6 +1,7 @@
 import { create } from "zustand";
 import { STORAGE_KEYS } from "@/config/app";
 import {
+	matchesTwapIntent,
 	TWAP_RECONCILIATION_CONFIRMATION_WINDOW_MS,
 	TWAP_RECONCILIATION_MAX_AGE_MS,
 	type TwapIntent,
@@ -11,6 +12,18 @@ import {
 	shareSubmissionsBetweenTabs,
 } from "@/lib/trade/pending-submission-tab-ownership";
 import { z } from "@/lib/zod";
+import {
+	forgetUnboundTwapEvidence,
+	type PendingTwapStorage,
+	pruneTwapEvidence,
+	readTwapEvidence,
+	readTwapIdClaim,
+	TWAP_EVIDENCE_PREFIX,
+	TWAP_SUBMISSION_V2_PREFIX,
+	toCompatibleTwapRecord,
+	withoutTwapBaselineMatching,
+	writeTwapEvidence,
+} from "./pending-twap-evidence";
 
 const baselineSchema = z.object({
 	ready: z.boolean(),
@@ -24,7 +37,6 @@ const pendingTwapSubmissionSchema = z.object({
 	queueId: z.string().optional(),
 	createdAt: z.number().int().nonnegative(),
 	unconfirmedAt: z.number().int().nonnegative().optional(),
-	twapId: z.number().int().nonnegative().optional(),
 	intent: z.object({
 		assetId: z.number().int().nonnegative(),
 		coin: z.string().min(1),
@@ -57,14 +69,15 @@ export interface PendingTwapSubmission {
 	queueId?: string;
 	createdAt: number;
 	unconfirmedAt?: number;
-	/** The TWAP id the exchange's `running` receipt named; reconciliation then follows this id only. */
 	twapId?: number;
+	readonly conflictingTwapIds?: readonly number[];
 	intent: TwapIntent;
 	activeBaseline: TwapBaseline;
 	historyBaseline: TwapBaseline;
 }
 
-interface AddPendingTwapInput extends Omit<PendingTwapSubmission, "id" | "createdAt" | "user" | "twapId"> {
+interface AddPendingTwapInput
+	extends Omit<PendingTwapSubmission, "id" | "createdAt" | "user" | "twapId" | "conflictingTwapIds"> {
 	user: `0x${string}`;
 }
 
@@ -80,10 +93,13 @@ export class PendingTwapPersistenceError extends Error {
 interface PendingTwapStore {
 	submissions: PendingTwapSubmission[];
 	activeSubmissionIds: Set<string>;
-	/** TWAP ids this tab received in a receipt, kept even when writing them to storage failed. */
-	boundTwapIds: ReadonlyMap<string, number>;
 	actions: {
 		add: (input: AddPendingTwapInput) => PendingTwapSubmission;
+		/** A missing row is undefined. A strict storage read that could not complete is null. */
+		readSubmission: (id: string) => PendingTwapSubmission | null | undefined;
+		canUseTwapId: (submission: PendingTwapSubmission, twapId: number) => boolean | null;
+		recordTwapId: (id: string, twapId: number, source?: "snapshot" | "sdk") => boolean;
+		disableIntentMatching: (id: string) => void;
 		markActive: (id: string) => void;
 		/** The owner and network this tab can reconcile now, or null while it cannot reconcile any. */
 		serve: (identity: PendingSubmissionIdentity | null) => void;
@@ -95,24 +111,15 @@ interface PendingTwapStore {
 		remove: (id: string) => void;
 		resolve: (id: string) => PendingTwapSubmission | null;
 		markUnconfirmed: (id: string, markedAt: number) => PendingTwapSubmission | null;
-		/** Binds the exchange's TWAP id to a submission before anything else may fail. */
-		bindTwapId: (id: string, twapId: number) => void;
+		retryUnconfirmedWrites: (now: number) => number | undefined;
 		prune: (now: number) => void;
 	};
 }
 
-function withoutBoundTwapId(bound: ReadonlyMap<string, number>, id: string): ReadonlyMap<string, number> {
-	if (!bound.has(id)) return bound;
-	const next = new Map(bound);
-	next.delete(id);
-	return next;
-}
-
-type PendingTwapStorage = Pick<Storage, "getItem" | "key" | "length" | "removeItem" | "setItem">;
-
 function createSubmissionId(): string {
-	if (typeof crypto !== "undefined" && typeof crypto.randomUUID === "function") return crypto.randomUUID();
-	return `pending-twap-${Date.now()}-${Math.random().toString(36).slice(2)}`;
+	if (typeof crypto !== "undefined" && typeof crypto.randomUUID === "function")
+		return `${TWAP_SUBMISSION_V2_PREFIX}${crypto.randomUUID()}`;
+	return `${TWAP_SUBMISSION_V2_PREFIX}${Date.now()}-${Math.random().toString(36).slice(2)}`;
 }
 
 function getBrowserPendingTwapStorage(): PendingTwapStorage | null {
@@ -144,6 +151,7 @@ function getPendingTwapStorageKeys(storage: PendingTwapStorage): string[] | null
 function readPersistedPendingTwaps(
 	storage: PendingTwapStorage | null,
 	failClosedOnInvalidRecord = false,
+	requiredEvidenceId?: string,
 ): PendingTwapSubmission[] | null {
 	if (!storage) return null;
 	const keys = getPendingTwapStorageKeys(storage);
@@ -156,16 +164,19 @@ function readPersistedPendingTwaps(
 			if (!serialized) continue;
 
 			try {
-				const parsed = pendingTwapSubmissionSchema.safeParse(JSON.parse(serialized));
+				const raw = JSON.parse(serialized);
+				const parsed = pendingTwapSubmissionSchema.safeParse(raw);
 				if (!parsed.success) {
 					if (failClosedOnInvalidRecord) return null;
 					storage.removeItem(key);
 					continue;
 				}
-				submissions.push({
+				const submission = {
 					...parsed.data,
 					user: parsed.data.user.toLowerCase() as `0x${string}`,
-				} as PendingTwapSubmission);
+				} as PendingTwapSubmission;
+				if (Number.isSafeInteger(raw.twapId) && raw.twapId >= 0) submission.twapId = raw.twapId;
+				submissions.push(readTwapEvidence(storage, submission, submission.id === requiredEvidenceId));
 			} catch {
 				if (failClosedOnInvalidRecord) return null;
 				storage.removeItem(key);
@@ -178,13 +189,61 @@ function readPersistedPendingTwaps(
 	}
 }
 
-function writePersistedPendingTwap(storage: PendingTwapStorage | null, submission: PendingTwapSubmission): boolean {
+function writePersistedPendingTwap(
+	storage: PendingTwapStorage | null,
+	submission: PendingTwapSubmission,
+	update?: Partial<PendingTwapSubmission>,
+): boolean {
 	if (!storage) return false;
 	try {
 		const key = getSubmissionStorageKey(submission);
-		const serialized = JSON.stringify(submission);
+		const raw = storage.getItem(key);
+		if (raw === null && update !== undefined) return false;
+		const previous = JSON.parse(raw ?? "{}");
+		const serialized = JSON.stringify({ ...previous, ...(update ?? submission) });
 		storage.setItem(key, serialized);
 		return storage.getItem(key) === serialized;
+	} catch {
+		return false;
+	}
+}
+
+function storeTwapEvidence(storage: PendingTwapStorage | null, submission: PendingTwapSubmission): boolean {
+	if (!storage || submission.conflictingTwapIds) return false;
+	const savedEvidence = writeTwapEvidence(storage, submission);
+	const savedPending = writePersistedPendingTwap(
+		storage,
+		submission,
+		toCompatibleTwapRecord(submission, savedEvidence),
+	);
+	return savedPending && savedEvidence;
+}
+
+function overlappingUnknownSubmissions(
+	submission: PendingTwapSubmission,
+	submissions: PendingTwapSubmission[],
+	now: number,
+): PendingTwapSubmission[] {
+	if (submission.twapId !== undefined) return [];
+	const state = { ...submission.intent, sz: submission.intent.size };
+	return submissions.filter(
+		(other) =>
+			other.id !== submission.id &&
+			other.twapId === undefined &&
+			other.env === submission.env &&
+			other.user === submission.user &&
+			now - other.createdAt < TWAP_RECONCILIATION_MAX_AGE_MS &&
+			matchesTwapIntent(other.intent, state),
+	);
+}
+
+function deleteSettledTwap(storage: PendingTwapStorage | null, submission: PendingTwapSubmission): boolean {
+	if (!storage) return false;
+	const key = getSubmissionStorageKey(submission);
+	try {
+		if (storage.getItem(key) === null) return false;
+		storage.removeItem(key);
+		return storage.getItem(key) === null;
 	} catch {
 		return false;
 	}
@@ -205,12 +264,12 @@ function removePersistedPendingTwap(storage: PendingTwapStorage | null, id: stri
 }
 
 function mergeMutationWithPersistedSnapshot(
-	storage: PendingTwapStorage | null,
+	readCurrent: () => PendingTwapSubmission[] | null,
 	fallback: PendingTwapSubmission[],
 	upserts: readonly PendingTwapSubmission[] = [],
 	removedIds: ReadonlySet<string> = new Set(),
 ): PendingTwapSubmission[] {
-	const persisted = readPersistedPendingTwaps(storage);
+	const persisted = readCurrent();
 	if (!persisted) return fallback;
 
 	const merged = new Map(
@@ -269,14 +328,56 @@ function migrateLegacyPendingTwaps(storage: PendingTwapStorage | null): void {
 /** Creates an isolated store instance; separate instances model independent browser tabs sharing one Storage. */
 export function createPendingTwapStore(storage: PendingTwapStorage | null = getBrowserPendingTwapStorage()) {
 	migrateLegacyPendingTwaps(storage);
+	const submittedHere = new Set<string>();
+	const sending = new Set<string>();
+	const unpersistedEvidence = new Map<string, PendingTwapSubmission>();
+	const timeoutWrites = new Map<string, { markedAt: number; retryAt: number; delay: number }>();
+	function withLocalEvidence(submission: PendingTwapSubmission): PendingTwapSubmission {
+		const local = unpersistedEvidence.get(submission.id);
+		if (!local || submission.conflictingTwapIds) return submission;
+		if (local.twapId === undefined) return withoutTwapBaselineMatching(submission);
+		if (submission.twapId !== undefined && local.twapId !== submission.twapId) {
+			return withoutTwapBaselineMatching({
+				...submission,
+				twapId: undefined,
+				conflictingTwapIds: [submission.twapId, local.twapId],
+			});
+		}
+		return { ...submission, twapId: local.twapId };
+	}
+	function readCurrent(strict = false, requiredEvidenceId?: string): PendingTwapSubmission[] | null {
+		const current = readPersistedPendingTwaps(storage, strict, requiredEvidenceId);
+		if (!current || (!timeoutWrites.size && !unpersistedEvidence.size)) return current;
+		return current.map((persisted) => {
+			const entry = withLocalEvidence(persisted);
+			const local = timeoutWrites.get(entry.id);
+			if (local && entry.unconfirmedAt === undefined) return { ...entry, unconfirmedAt: local.markedAt };
+			return entry;
+		});
+	}
+	function hasPendingIdConflict(
+		submission: PendingTwapSubmission,
+		twapId: number,
+		persisted: PendingTwapSubmission[],
+	): boolean {
+		if (submission.conflictingTwapIds || (submission.twapId !== undefined && submission.twapId !== twapId)) return true;
+		for (const pending of [...persisted, ...unpersistedEvidence.values()]) {
+			if (pending.env !== submission.env || pending.user !== submission.user) continue;
+			if (pending.conflictingTwapIds && (pending.id === submission.id || pending.conflictingTwapIds.includes(twapId)))
+				return true;
+			if (pending.twapId === undefined) continue;
+			if (pending.id === submission.id && pending.twapId !== twapId) return true;
+			if (pending.id !== submission.id && pending.twapId === twapId) return true;
+		}
+		return false;
+	}
 	const store = create<PendingTwapStore>()((set) => ({
-		submissions: readPersistedPendingTwaps(storage) ?? [],
+		submissions: readCurrent() ?? [],
 		activeSubmissionIds: new Set(),
-		boundTwapIds: new Map(),
 		actions: {
 			add: (input) => {
 				const now = Date.now();
-				const submission: PendingTwapSubmission = {
+				let submission: PendingTwapSubmission = {
 					...input,
 					id: createSubmissionId(),
 					user: input.user.toLowerCase() as `0x${string}`,
@@ -284,29 +385,123 @@ export function createPendingTwapStore(storage: PendingTwapStorage | null = getB
 				};
 				sharing.claim(submission.id);
 				set(() => {
-					const current = readPersistedPendingTwaps(storage);
+					const current = readCurrent();
 					if (!current) throw new PendingTwapPersistenceError();
-					if (!writePersistedPendingTwap(storage, submission)) throw new PendingTwapPersistenceError();
+					const currentIds = new Set(current.map((entry) => entry.id));
+					for (const id of submittedHere) if (!currentIds.has(id)) submittedHere.delete(id);
+					const overlaps = overlappingUnknownSubmissions(submission, current, now);
+					for (const other of overlaps) {
+						if (other.conflictingTwapIds) continue;
+						if (!storeTwapEvidence(storage, withoutTwapBaselineMatching(other)))
+							throw new PendingTwapPersistenceError();
+					}
+					if (overlaps.length > 0) submission = withoutTwapBaselineMatching(submission);
+					// Write the evidence first. If the pending fact cannot be written, nothing is submitted.
+					if (
+						!storage ||
+						!writeTwapEvidence(storage, submission) ||
+						!writePersistedPendingTwap(storage, toCompatibleTwapRecord(submission, true))
+					) {
+						forgetUnboundTwapEvidence(storage, submission, getSubmissionStorageKey(submission));
+						throw new PendingTwapPersistenceError();
+					}
+					pruneTwapEvidence(storage, now);
+					submittedHere.add(submission.id);
 					const expiredIds = new Set(
 						current.filter((entry) => now - entry.createdAt >= TWAP_RECONCILIATION_MAX_AGE_MS).map((entry) => entry.id),
 					);
 					for (const id of expiredIds) removePersistedPendingTwap(storage, id);
 					const fallback = [...current.filter((entry) => !expiredIds.has(entry.id)), submission];
 					return {
-						submissions: mergeMutationWithPersistedSnapshot(storage, fallback, [submission], expiredIds),
+						submissions: mergeMutationWithPersistedSnapshot(readCurrent, fallback, [submission], expiredIds),
 					};
 				});
 				return submission;
 			},
-			serve: (identity) => sharing.serve(identity),
+			readSubmission: (id) => {
+				const current = readCurrent(true, id);
+				if (!current) return null;
+				const submission = current.find((entry) => entry.id === id);
+				if (!submission) return undefined;
+				if (submission.conflictingTwapIds || unpersistedEvidence.has(id)) return submission;
+				const overlaps = overlappingUnknownSubmissions(submission, current, Date.now());
+				if (overlaps.length === 0) return submission;
+				for (const entry of [submission, ...overlaps]) {
+					if (entry.activeBaseline.ready || entry.historyBaseline.ready) {
+						storeTwapEvidence(storage, withoutTwapBaselineMatching(entry));
+					}
+				}
+				return withoutTwapBaselineMatching(submission);
+			},
+			canUseTwapId: (submission, twapId) => {
+				if (submission.twapId === undefined && !submittedHere.has(submission.id)) return false;
+				const persisted = readCurrent(true);
+				if (!persisted) return null;
+				if (hasPendingIdConflict(submission, twapId, persisted)) return false;
+				const claim = readTwapIdClaim(storage, submission, twapId);
+				if (claim === "unavailable") return null;
+				return claim !== "conflict";
+			},
+			recordTwapId: (id, twapId, source = "snapshot") => {
+				const persisted = readCurrent(true);
+				const submission = (persisted ?? store.getState().submissions).find((entry) => entry.id === id);
+				if (!submission || !Number.isSafeInteger(twapId) || twapId < 0) return false;
+				const claim = readTwapIdClaim(storage, submission, twapId);
+				if (claim === "conflict" || hasPendingIdConflict(submission, twapId, persisted ?? [])) {
+					if (source === "sdk" && submission.twapId === undefined) store.getState().actions.disableIntentMatching(id);
+					return false;
+				}
+				const bound = { ...submission, twapId };
+				if (!persisted || claim === "unavailable") {
+					if (source !== "sdk") return false;
+					// Keep the direct response on the pending fact until ownership can be verified.
+					if (persisted) writePersistedPendingTwap(storage, submission, toCompatibleTwapRecord(bound, false));
+				} else if (storeTwapEvidence(storage, bound)) {
+					unpersistedEvidence.delete(id);
+					const current = readCurrent();
+					if (current && !arePendingTwapSnapshotsEqual(store.getState().submissions, current))
+						set({ submissions: current });
+					return true;
+				} else {
+					forgetUnboundTwapEvidence(storage, submission);
+				}
+				unpersistedEvidence.set(id, bound);
+				if (!store.getState().submissions.some((entry) => entry.id === id && entry.twapId === twapId)) {
+					set((state) => ({ submissions: state.submissions.map((entry) => (entry.id === id ? bound : entry)) }));
+				}
+				return false;
+			},
+			disableIntentMatching: (id) => {
+				submittedHere.delete(id);
+				const current = readCurrent(true, id);
+				const submission = current?.find((entry) => entry.id === id);
+				if (!submission || (!submission.activeBaseline.ready && !submission.historyBaseline.ready)) return;
+				const disabled = withoutTwapBaselineMatching(submission);
+				if (!storeTwapEvidence(storage, disabled)) {
+					if (!unpersistedEvidence.has(id)) unpersistedEvidence.set(id, disabled);
+					forgetUnboundTwapEvidence(storage, submission);
+				}
+				set((state) => ({ submissions: state.submissions.map((entry) => (entry.id === id ? disabled : entry)) }));
+			},
+			serve: (identity) => {
+				for (const submission of store.getState().submissions) {
+					if (submission.env !== identity?.env || submission.user !== identity.user) {
+						submittedHere.delete(submission.id);
+					}
+				}
+				sharing.serve(identity);
+			},
 			owns: (id) => sharing.owns(id),
 			takeRemovedElsewhere: () => sharing.takeRemovedElsewhere(),
 			markActive: (id) => {
+				sending.add(id);
 				set((state) => ({ activeSubmissionIds: new Set(state.activeSubmissionIds).add(id) }));
 			},
 			clearActive: (id) => {
+				if (!sending.delete(id)) return;
 				set((state) => {
 					if (!state.activeSubmissionIds.has(id)) return state;
+					if (state.submissions.some((submission) => submission.id === id) && !sharing.owns(id)) return state;
 					const activeSubmissionIds = new Set(state.activeSubmissionIds);
 					activeSubmissionIds.delete(id);
 					return { activeSubmissionIds };
@@ -314,38 +509,46 @@ export function createPendingTwapStore(storage: PendingTwapStorage | null = getB
 			},
 			remove: (id) => {
 				set((state) => {
-					const current = readPersistedPendingTwaps(storage) ?? state.submissions;
+					const current = readCurrent() ?? state.submissions;
 					const submissions = current.filter((submission) => submission.id !== id);
 					const wasActive = state.activeSubmissionIds.has(id);
 					if (submissions.length === current.length && !wasActive) {
 						return arePendingTwapSnapshotsEqual(state.submissions, current) ? state : { submissions: current };
 					}
 					removePersistedPendingTwap(storage, id);
+					const removed = current.find((entry) => entry.id === id);
+					if (removed) forgetUnboundTwapEvidence(storage, removed, getSubmissionStorageKey(removed));
 					const activeSubmissionIds = new Set(state.activeSubmissionIds);
 					activeSubmissionIds.delete(id);
 					return {
-						submissions: mergeMutationWithPersistedSnapshot(storage, submissions, [], new Set([id])),
+						submissions: mergeMutationWithPersistedSnapshot(readCurrent, submissions, [], new Set([id])),
 						activeSubmissionIds,
-						boundTwapIds: withoutBoundTwapId(state.boundTwapIds, id),
 					};
 				});
 			},
 			resolve: (id) => {
 				let completed: PendingTwapSubmission | null = null;
 				set((state) => {
-					const current = readPersistedPendingTwaps(storage) ?? state.submissions;
-					completed = current.find((submission) => submission.id === id) ?? null;
-					if (!completed) {
+					const current = readCurrent(true, id);
+					if (!current) return state;
+					const submission = current.find((entry) => entry.id === id);
+					const boundId = submission?.twapId;
+					if (
+						!submission ||
+						boundId === undefined ||
+						hasPendingIdConflict(submission, boundId, current) ||
+						readTwapIdClaim(storage, submission, boundId) !== "owned"
+					) {
 						return arePendingTwapSnapshotsEqual(state.submissions, current) ? state : { submissions: current };
 					}
-					removePersistedPendingTwap(storage, id);
+					if (!deleteSettledTwap(storage, submission)) return state;
+					completed = submission;
 					const submissions = current.filter((submission) => submission.id !== id);
 					const activeSubmissionIds = new Set(state.activeSubmissionIds);
 					activeSubmissionIds.delete(id);
 					return {
-						submissions: mergeMutationWithPersistedSnapshot(storage, submissions, [], new Set([id])),
+						submissions: mergeMutationWithPersistedSnapshot(readCurrent, submissions, [], new Set([id])),
 						activeSubmissionIds,
-						boundTwapIds: withoutBoundTwapId(state.boundTwapIds, id),
 					};
 				});
 				return completed;
@@ -353,36 +556,62 @@ export function createPendingTwapStore(storage: PendingTwapStorage | null = getB
 			markUnconfirmed: (id, markedAt) => {
 				let marked: PendingTwapSubmission | null = null;
 				set((state) => {
-					const current = readPersistedPendingTwaps(storage) ?? state.submissions;
+					const current = readCurrent() ?? state.submissions;
 					const submission = current.find((entry) => entry.id === id);
 					if (!submission || submission.unconfirmedAt !== undefined) {
 						return arePendingTwapSnapshotsEqual(state.submissions, current) ? state : { submissions: current };
 					}
 					const next = { ...submission, unconfirmedAt: markedAt };
 					marked = next;
-					writePersistedPendingTwap(storage, next);
+					if (!writePersistedPendingTwap(storage, submission, { unconfirmedAt: markedAt })) {
+						timeoutWrites.set(id, { markedAt, retryAt: Date.now() + 1_000, delay: 1_000 });
+					}
 					const submissions = current.map((entry) => (entry.id === id ? next : entry));
 					return {
-						submissions: mergeMutationWithPersistedSnapshot(storage, submissions, [next]),
+						submissions: mergeMutationWithPersistedSnapshot(readCurrent, submissions, [next]),
 					};
 				});
 				return marked;
 			},
-			bindTwapId: (id, twapId) => {
-				set((state) => {
-					const boundTwapIds = new Map(state.boundTwapIds).set(id, twapId);
-					const current = readPersistedPendingTwaps(storage) ?? state.submissions;
-					const submission = current.find((entry) => entry.id === id);
-					if (!submission) return { boundTwapIds };
-					const next = { ...submission, twapId };
-					writePersistedPendingTwap(storage, next);
-					const submissions = current.map((entry) => (entry.id === id ? next : entry));
-					return { boundTwapIds, submissions: mergeMutationWithPersistedSnapshot(storage, submissions, [next]) };
-				});
+			retryUnconfirmedWrites: (now) => {
+				let next = Number.POSITIVE_INFINITY;
+				for (const [id, write] of timeoutWrites) {
+					if (!sharing.owns(id)) continue;
+					if (write.retryAt <= now) {
+						const current = readPersistedPendingTwaps(storage, true);
+						const entry = current?.find((submission) => submission.id === id);
+						if (
+							current &&
+							(!entry ||
+								entry.unconfirmedAt !== undefined ||
+								writePersistedPendingTwap(storage, entry, { unconfirmedAt: write.markedAt }))
+						) {
+							timeoutWrites.delete(id);
+							continue;
+						}
+						write.delay = Math.min(write.delay * 2, 30_000);
+						write.retryAt = now + write.delay;
+					}
+					next = Math.min(next, write.retryAt);
+				}
+				return Number.isFinite(next) ? next : undefined;
 			},
 			prune: (now) => {
+				pruneTwapEvidence(storage, now);
+				for (const id of timeoutWrites.keys()) {
+					if (
+						!store
+							.getState()
+							.submissions.some((entry) => entry.id === id && now - entry.createdAt < TWAP_RECONCILIATION_MAX_AGE_MS)
+					) {
+						timeoutWrites.delete(id);
+					}
+				}
+				for (const [id, submission] of unpersistedEvidence) {
+					if (now - submission.createdAt >= TWAP_RECONCILIATION_MAX_AGE_MS) unpersistedEvidence.delete(id);
+				}
 				set((state) => {
-					const current = readPersistedPendingTwaps(storage) ?? state.submissions;
+					const current = readCurrent() ?? state.submissions;
 					const submissions = current.filter(
 						(submission) => now - submission.createdAt < TWAP_RECONCILIATION_MAX_AGE_MS,
 					);
@@ -398,9 +627,8 @@ export function createPendingTwapStore(storage: PendingTwapStorage | null = getB
 						Array.from(state.activeSubmissionIds).filter((id) => retainedIds.has(id)),
 					);
 					return {
-						submissions: mergeMutationWithPersistedSnapshot(storage, submissions, [], removedIds),
+						submissions: mergeMutationWithPersistedSnapshot(readCurrent, submissions, [], removedIds),
 						activeSubmissionIds,
-						boundTwapIds: new Map([...state.boundTwapIds].filter(([id]) => retainedIds.has(id))),
 					};
 				});
 			},
@@ -412,20 +640,24 @@ export function createPendingTwapStore(storage: PendingTwapStorage | null = getB
 			if (
 				event.key !== null &&
 				event.key !== STORAGE_KEYS.PENDING_TWAPS &&
-				!event.key.startsWith(PENDING_TWAP_SUBMISSION_STORAGE_PREFIX)
+				!event.key.startsWith(PENDING_TWAP_SUBMISSION_STORAGE_PREFIX) &&
+				!event.key.startsWith(TWAP_EVIDENCE_PREFIX)
 			) {
 				return;
 			}
 			if (event.key === STORAGE_KEYS.PENDING_TWAPS) migrateLegacyPendingTwaps(storage);
-			const submissions = readPersistedPendingTwaps(storage);
+			const submissions = readCurrent();
 			if (submissions && !arePendingTwapSnapshotsEqual(store.getState().submissions, submissions)) {
 				store.setState({ submissions });
 			}
 		});
 	}
 
-	const sharing: PendingSubmissionSharing = shareSubmissionsBetweenTabs(store, "sairn-pending-twap-owner-v1:", (id) =>
-		(readPersistedPendingTwaps(storage) ?? store.getState().submissions).some((submission) => submission.id === id),
+	const sharing: PendingSubmissionSharing = shareSubmissionsBetweenTabs(
+		store,
+		"sairn-pending-twap-owner-v1:",
+		(id) => (readCurrent() ?? store.getState().submissions).some((submission) => submission.id === id),
+		(id) => sending.has(id),
 	);
 	return store;
 }
@@ -438,11 +670,6 @@ export function usePendingTwapSubmissions(): PendingTwapSubmission[] {
 
 export function usePendingTwapActiveSubmissionIds(): ReadonlySet<string> {
 	return usePendingTwapStore((state) => state.activeSubmissionIds);
-}
-
-/** The TWAP id a submission is known by in this tab, from its receipt, or undefined when none was received. */
-export function getBoundTwapId(submission: Pick<PendingTwapSubmission, "id" | "twapId">): number | undefined {
-	return usePendingTwapStore.getState().boundTwapIds.get(submission.id) ?? submission.twapId;
 }
 
 export function getPendingTwapActions() {

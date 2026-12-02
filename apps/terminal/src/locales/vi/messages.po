@@ -263,6 +263,10 @@ msgstr "Funding 8h"
 msgid "90 days"
 msgstr "90 ngày"
 
+#: src/lib/errors/action-error.ts
+msgid "A builder fee approval is still pending. Check the wallet or browser tab where you started it."
+msgstr "Một yêu cầu phê duyệt phí Builder vẫn đang chờ xử lý. Hãy kiểm tra ví hoặc thẻ trình duyệt nơi bạn đã bắt đầu phê duyệt."
+
 #: src/components/trade/components/global-settings-modal.tsx
 msgid "A confirmation is shown before each market close."
 msgstr "Hiển thị xác nhận trước mỗi lần đóng vị thế theo giá thị trường."
@@ -3398,7 +3402,6 @@ msgstr "Ví dụ: grid-bot"
 msgid "Forwarding deposit"
 msgstr "Đang chuyển tiếp khoản nạp"
 
-#: src/components/api-wallet/use-api-wallet-controller.ts
 #: src/components/api-wallet/use-api-wallet-controller.ts
 msgid "Fresh API wallet data could not be verified before signing."
 msgstr "Không thể xác minh dữ liệu ví API mới nhất trước khi ký."
@@ -8587,6 +8590,10 @@ msgstr "Lộ trình bridge này yêu cầu ký thông điệp không được h�
 #: src/lib/lifi/bridge-execution-state.ts
 msgid "This bridge was interrupted by a page reload. Retry to resume status tracking."
 msgstr "Giao dịch bridge này đã bị gián đoạn do tải lại trang. Hãy thử lại để tiếp tục theo dõi trạng thái."
+
+#: src/lib/errors/action-error.ts
+msgid "This browser cannot safely coordinate builder fee approvals across tabs. Check site storage or use a supported browser."
+msgstr "Trình duyệt này không thể điều phối an toàn việc phê duyệt phí Builder giữa các thẻ. Hãy kiểm tra cài đặt lưu trữ của trang web hoặc dùng trình duyệt được hỗ trợ."
 
 #: src/lib/errors/action-error.ts
 msgid "This browser cannot safely coordinate funds operations across tabs. Use a supported browser."

@@ -10,7 +10,6 @@ import {
 	type OrderAssetReservationIntent,
 	releaseOrderAssetReservations,
 	reserveOrderAssets,
-	runWithOrderAssetLocks,
 } from "@/lib/trade/order-asset-lock";
 
 const ACTIVE_TWAP_RESERVATION_PREFIX = "active-twap";
@@ -61,52 +60,32 @@ export function promoteTwapReservationToActive(
 	return true;
 }
 
-type ActiveTwap = { twapId: number; startedAt: number };
-
 /**
- * Releases the pending reservation, or promotes it to the active reservation of `active`. Waiting for
- * the asset lock can take as long as another tab holds it, so `confirmActive` is read once the lock is
- * held and before anything is written: it returns the TWAP still running, `null` once it has ended
- * (the pending reservation and the active reservation of `active` or `endedTwapId` are released under
- * that same lock), or `undefined` when nothing can be concluded. Nothing is written, and the call
- * reports failure, when nothing can be concluded or when a TWAP the caller took for ended (no `active`)
- * turns out to be running.
+ * Settles the reservations of one creation under the asset lock the caller already holds, after it
+ * re-read the evidence under that lock. A TWAP that has ended (no `activeStartedAt`) releases the
+ * pending reservation and the active reservation of its exact id in this same lease, so neither is
+ * released before the ending was confirmed; a running TWAP promotes the pending reservation.
  */
-export async function reconcileTwapOrderAssetReservation(input: {
-	identity: OrderAssetLockIdentity;
-	intent: TwapIntent;
-	pendingSubmissionId: string;
-	active?: ActiveTwap;
-	endedTwapId?: number;
-	confirmActive?: () => ActiveTwap | null | undefined;
-}): Promise<boolean> {
-	const { active, confirmActive } = input;
-	if (!active && !confirmActive) {
-		return releaseOrderAssetReservations(input.identity, input.pendingSubmissionId);
+export function reconcileTwapOrderAssetReservation(
+	lease: OrderAssetLockLease,
+	input: {
+		intent: TwapIntent;
+		pendingSubmissionId: string;
+		twapId: number;
+		activeStartedAt?: number;
+	},
+): boolean {
+	if (input.activeStartedAt === undefined) {
+		clearOrderAssetReservations(lease, input.pendingSubmissionId);
+		clearOrderAssetReservations(lease, getActiveTwapReservationId(input.twapId));
+		return true;
 	}
-
-	try {
-		const result = await runWithOrderAssetLocks(input.identity, async (lease) => {
-			const current = confirmActive ? confirmActive() : active;
-			if (current === undefined) return false;
-			if (current === null) {
-				const endedTwapId = active?.twapId ?? input.endedTwapId;
-				if (endedTwapId !== undefined) clearOrderAssetReservations(lease, getActiveTwapReservationId(endedTwapId));
-				clearOrderAssetReservations(lease, input.pendingSubmissionId);
-				return true;
-			}
-			if (!active) return false;
-			return promoteTwapReservationToActive(lease, {
-				intent: input.intent,
-				pendingSubmissionId: input.pendingSubmissionId,
-				twapId: current.twapId,
-				startedAt: current.startedAt,
-			});
-		});
-		return result.supported && result.value;
-	} catch {
-		return false;
-	}
+	return promoteTwapReservationToActive(lease, {
+		intent: input.intent,
+		pendingSubmissionId: input.pendingSubmissionId,
+		twapId: input.twapId,
+		startedAt: input.activeStartedAt,
+	});
 }
 
 export async function releaseActiveTwapOrderAssetReservation(

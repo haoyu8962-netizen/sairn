@@ -164,7 +164,12 @@ const budgets = {
 	// Node 22.15.0 pairing-on builds without .env.local: 3,722,044 for the branch minus 3,709,304 for main 708b43aa
 	// (pairing off measures +12,292: 3,718,863 minus 3,706,571), so the room stays at main's 2,958
 	// (docs/terminal-performance-baseline.md).
-	totalGzipBaselineBytes: 3_715_002,
+	// Raised 2026-12-02 by +5,681 for the ten quota-batch PRs (#54-#63: offline approval rejection, builder fee
+	// coordination, TWAP attribution, order edit gating, service worker quota recovery, search index reuse, vault and
+	// leaderboard sorting). Paired fixed-identity Node 22.15.0 pairing-on builds without .env.local: 3,725,252 for main
+	// 08e473b2 minus 3,719,571 for main 9a1b4e8e (pairing off measures +5,701: 3,722,832 minus 3,717,131), so the room
+	// stays at 9a1b4e8e's 5,431 (docs/terminal-performance-baseline.md).
+	totalGzipBaselineBytes: 3_720_683,
 	totalGzipAllowedIncreaseBytes: 10_000,
 	tradeStartup: {
 		requiredRouteIds: ["__root__", "/trade/$symbol"],

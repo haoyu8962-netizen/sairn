@@ -263,6 +263,10 @@ msgstr "Pendanaan 8j"
 msgid "90 days"
 msgstr "90 hari"
 
+#: src/lib/errors/action-error.ts
+msgid "A builder fee approval is still pending. Check the wallet or browser tab where you started it."
+msgstr "Persetujuan biaya builder masih tertunda. Periksa dompet atau tab browser tempat Anda memulai persetujuan."
+
 #: src/components/trade/components/global-settings-modal.tsx
 msgid "A confirmation is shown before each market close."
 msgstr "Konfirmasi ditampilkan sebelum setiap penutupan dengan order market."
@@ -3398,7 +3402,6 @@ msgstr "Misalnya: grid-bot"
 msgid "Forwarding deposit"
 msgstr "Meneruskan deposit"
 
-#: src/components/api-wallet/use-api-wallet-controller.ts
 #: src/components/api-wallet/use-api-wallet-controller.ts
 msgid "Fresh API wallet data could not be verified before signing."
 msgstr "Data dompet API terbaru tidak dapat diverifikasi sebelum penandatanganan."
@@ -8587,6 +8590,10 @@ msgstr "Rute bridge ini memerlukan penandatanganan pesan yang tidak didukung dan
 #: src/lib/lifi/bridge-execution-state.ts
 msgid "This bridge was interrupted by a page reload. Retry to resume status tracking."
 msgstr "Bridge ini terhenti karena pemuatan ulang halaman. Coba lagi untuk melanjutkan pelacakan status."
+
+#: src/lib/errors/action-error.ts
+msgid "This browser cannot safely coordinate builder fee approvals across tabs. Check site storage or use a supported browser."
+msgstr "Browser ini tidak dapat mengoordinasikan persetujuan biaya builder antartab dengan aman. Periksa pengaturan penyimpanan situs atau gunakan browser yang didukung."
 
 #: src/lib/errors/action-error.ts
 msgid "This browser cannot safely coordinate funds operations across tabs. Use a supported browser."
