@@ -46,6 +46,7 @@ const state = vi.hoisted(() => ({
 vi.mock("@sairn/hl-react/clients", async (importOriginal) => ({
 	...(await importOriginal<typeof import("@sairn/hl-react/clients")>()),
 	createWsReconnectTrigger: () => () => {},
+	getInfoClient: () => ({ maxBuilderFee: async () => 0 }),
 	getSubscriptionClient: () => ({}),
 	getWsTransport: () => ({}),
 	initializeClients: () => {},

@@ -35,6 +35,7 @@ import {
 } from "@/domain/trade/open-order-cancel";
 import {
 	buildOpenOrderModifyPlan,
+	canResolveOrderEditMarket,
 	createOpenOrderModifyTarget,
 	formatOpenOrderEditValue,
 	getOpenOrderModifyCapabilities,
@@ -277,6 +278,7 @@ export function OrdersTab({ toolbarTarget }: Props = {}) {
 	);
 	const { clientKey, env } = useHyperliquid();
 	const markets = useMarkets();
+	const isMarketCatalogReady = !markets.isLoading && !markets.error;
 	const { getMarketInfo } = useMarketsInfo();
 	const openOrders = openOrdersEvent?.orders ?? [];
 	const hasCurrentOrders = status === "active" && !isStale && openOrdersEvent !== undefined;
@@ -392,7 +394,7 @@ export function OrdersTab({ toolbarTarget }: Props = {}) {
 	}, [editTarget]);
 
 	function getMarketBinding(coin: string): OpenOrderModifyMarketBinding | null {
-		if (markets.isLoading || markets.error) return null;
+		if (!isMarketCatalogReady) return null;
 		const market = markets.getMarket(coin);
 		if (!market) return null;
 		const marketInfo = getMarketInfo(coin);
@@ -667,22 +669,14 @@ export function OrdersTab({ toolbarTarget }: Props = {}) {
 		resetModifyError();
 	}, [selectionSessionKey, resetCancelError, resetModifyError]);
 
-	const openIds = new Set(openOrders.map((order) => order.oid));
 	const displayedOrders = openOrders.filter((order) =>
 		matchesToolbarOrderFilters(order, orderTypeFilter, orderDirectionFilter),
 	);
-	const validSelectedIds = new Set<number>();
-	for (const id of selectedOrderIds) {
-		if (openIds.has(id)) validSelectedIds.add(id);
-	}
-
-	const displayedSelectedCount = displayedOrders.reduce(
-		(count, order) => count + (validSelectedIds.has(order.oid) ? 1 : 0),
-		0,
-	);
-	const selectedCount = displayedSelectedCount;
-	const allSelected = displayedOrders.length > 0 && displayedSelectedCount === displayedOrders.length;
-	const someSelected = displayedSelectedCount > 0 && displayedSelectedCount < displayedOrders.length;
+	const selectableOrders = displayedOrders.filter((order) => !sharedCancellingOids.has(order.oid));
+	const cancellableSelectedOrders = selectableOrders.filter((order) => selectedOrderIds.has(order.oid));
+	const selectedCount = displayedOrders.filter((order) => selectedOrderIds.has(order.oid)).length;
+	const allSelected = selectableOrders.length > 0 && cancellableSelectedOrders.length === selectableOrders.length;
+	const someSelected = cancellableSelectedOrders.length > 0 && !allSelected;
 
 	function handleOrderTypeFilterChange(value: string | null) {
 		if (modifyPhaseRef.current !== "idle") return;
@@ -701,7 +695,7 @@ export function OrdersTab({ toolbarTarget }: Props = {}) {
 	function handleToggleAll(value: boolean | "indeterminate") {
 		setSelectedOrderIds((current) => {
 			const next = new Set(current);
-			for (const order of displayedOrders) {
+			for (const order of selectableOrders) {
 				if (value === true) next.add(order.oid);
 				else next.delete(order.oid);
 			}
@@ -725,7 +719,6 @@ export function OrdersTab({ toolbarTarget }: Props = {}) {
 		if (ordersToCancel.length === 0 || modifyPhaseRef.current !== "idle" || cancelExecutionRef.current !== null) {
 			return false;
 		}
-		setCancelValidationError(null);
 
 		const fresh = ordersToCancel.filter((order) => !sharedCancellingOids.has(order.oid));
 		if (fresh.length === 0) return false;
@@ -759,6 +752,7 @@ export function OrdersTab({ toolbarTarget }: Props = {}) {
 			oids: fresh.map((order) => order.oid),
 		});
 		if (!pendingAction) return false;
+		setCancelValidationError(null);
 		ensurePendingTradingActionFeedback(pendingAction, "cancel");
 		const execution: CancelExecutionContext = {
 			actionId: pendingAction.id,
@@ -858,8 +852,7 @@ export function OrdersTab({ toolbarTarget }: Props = {}) {
 	}
 
 	function handleCancelSelected() {
-		const ordersToCancel = displayedOrders.filter((order) => validSelectedIds.has(order.oid));
-		handleCancel(ordersToCancel, "selected");
+		handleCancel(cancellableSelectedOrders, "selected");
 	}
 
 	function getCancelAllBlockDescriptor(reason: CancelAllConfirmationBlockReason): MessageDescriptor {
@@ -943,6 +936,7 @@ export function OrdersTab({ toolbarTarget }: Props = {}) {
 		}
 
 		const market = getMarketBinding(order.coin);
+		if (!canResolveOrderEditMarket(markets, market !== null)) return;
 		if (!market) {
 			toast.info(getModifyBlockMessage("invalid-market-binding"));
 			return;
@@ -982,7 +976,7 @@ export function OrdersTab({ toolbarTarget }: Props = {}) {
 	async function handleConfirmEdit() {
 		if (getModifyPhase() !== "idle") return;
 		const target = editTargetRef.current;
-		if (!target) return;
+		if (!target || !canResolveOrderEditMarket(markets, markets.getMarket(target.order.coin) !== undefined)) return;
 
 		const value = editValueRef.current;
 		const plan = buildPlanFromLive(target, value);
@@ -1109,7 +1103,7 @@ export function OrdersTab({ toolbarTarget }: Props = {}) {
 	const hasActiveModification = sessionModifications.some((action) => action.phase !== "unconfirmed");
 	const isModifyLocked = modifyPhase !== "idle" || hasActiveModification;
 	const disableCancelSelected =
-		!hasCurrentOrders || pendingScopes.has("selected") || selectedCount === 0 || isModifyLocked;
+		!hasCurrentOrders || pendingScopes.size > 0 || cancellableSelectedOrders.length === 0 || isModifyLocked;
 	const disableCancelAll = !hasCurrentOrders || pendingScopes.size > 0 || openOrders.length === 0 || isModifyLocked;
 	const actionError = visibleCancelValidationError ?? visibleModifyValidationError;
 	const modifyActionErrorId =
@@ -1233,7 +1227,7 @@ export function OrdersTab({ toolbarTarget }: Props = {}) {
 								<OrdersTableHeader
 									allSelected={allSelected}
 									someSelected={someSelected}
-									disabled={displayedOrders.length === 0}
+									disabled={selectableOrders.length === 0}
 									onToggleAll={handleToggleAll}
 								/>
 								<TableBody className={cn(positionsPanelTableBodyClass, "block")}>
@@ -1258,12 +1252,13 @@ export function OrdersTab({ toolbarTarget }: Props = {}) {
 														: ""
 												}
 												quoteSymbol={quoteSymbol}
-												isSelected={validSelectedIds.has(order.oid)}
+												isSelected={selectedOrderIds.has(order.oid)}
 												isCancelling={sharedCancellingOids.has(order.oid)}
 												editField={
 													modifyPhase === "idle" && editTarget?.order.oid === order.oid ? editTarget.field : null
 												}
 												editValue={editValue}
+												canResolveEditMarket={canResolveOrderEditMarket(markets, market !== undefined)}
 												editDisabled={
 													isModifyLocked ||
 													sessionModifications.some((action) => action.oid === order.oid) ||
@@ -1416,6 +1411,7 @@ interface OrderRowProps {
 	isCancelling: boolean;
 	editField: OpenOrderModifyField | null;
 	editValue: string;
+	canResolveEditMarket: boolean;
 	editDisabled: boolean;
 	editInvalid: boolean;
 	editErrorId?: string;
@@ -1441,6 +1437,7 @@ function OrderRow({
 	isCancelling,
 	editField,
 	editValue,
+	canResolveEditMarket,
 	editDisabled,
 	editInvalid,
 	editErrorId,
@@ -1464,6 +1461,7 @@ function OrderRow({
 	const isClosePosition = isClosePositionOrder(order);
 	const sideLabel = getOrderSideLabel(order.side, order.reduceOnly);
 	const modifyCapabilities = getOpenOrderModifyCapabilities(order);
+	const startEditDisabled = editDisabled || !canResolveEditMarket;
 	const metrics = getToolbarOrderMetrics({
 		isTrigger: order.isTrigger,
 		limitPx: order.limitPx,
@@ -1574,6 +1572,7 @@ function OrderRow({
 								confirmText={t`Confirm`}
 								describedBy={editInvalid ? editErrorId : undefined}
 								disabled={editDisabled}
+								confirmDisabled={!canResolveEditMarket}
 								invalid={editInvalid}
 								onChange={onEditValueChange}
 								onCancel={onCancelEdit}
@@ -1593,7 +1592,7 @@ function OrderRow({
 									type="button"
 									className="inline-flex size-4 shrink-0 items-center justify-center rounded-[4px] text-market-close-subtle transition-colors duration-[120ms] hover:bg-market-close-hover hover:text-market-close-fg focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-market-close-focus disabled:cursor-not-allowed disabled:opacity-50"
 									aria-label={t`Edit ${order.coin} order size`}
-									disabled={editDisabled}
+									disabled={startEditDisabled}
 									onClick={() => onStartEdit(order, "size")}
 								>
 									<PencilIcon className="size-2.5" aria-hidden="true" />
@@ -1636,6 +1635,7 @@ function OrderRow({
 								confirmText={t`Confirm`}
 								describedBy={editInvalid ? editErrorId : undefined}
 								disabled={editDisabled}
+								confirmDisabled={!canResolveEditMarket}
 								invalid={editInvalid}
 								onChange={onEditValueChange}
 								onCancel={onCancelEdit}
@@ -1655,7 +1655,7 @@ function OrderRow({
 									type="button"
 									className="inline-flex size-4 shrink-0 items-center justify-center rounded-8 text-market-close-subtle transition-colors duration-[120ms] hover:bg-market-close-hover hover:text-market-close-fg focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-market-close-focus disabled:cursor-not-allowed disabled:opacity-50"
 									aria-label={t`Edit ${order.coin} order price`}
-									disabled={editDisabled}
+									disabled={startEditDisabled}
 									onClick={() => onStartEdit(order, "limitPrice")}
 								>
 									<PencilIcon className="size-2.5" aria-hidden="true" />
@@ -1686,6 +1686,7 @@ function OrderRow({
 							describedBy={editInvalid ? editErrorId : undefined}
 							align="left"
 							disabled={editDisabled}
+							confirmDisabled={!canResolveEditMarket}
 							invalid={editInvalid}
 							onChange={onEditValueChange}
 							onCancel={onCancelEdit}
@@ -1706,7 +1707,7 @@ function OrderRow({
 									type="button"
 									className="inline-flex size-4 shrink-0 items-center justify-center rounded-[4px] text-market-close-subtle transition-colors duration-[120ms] hover:bg-market-close-hover hover:text-market-close-fg focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-market-close-focus disabled:cursor-not-allowed disabled:opacity-50"
 									aria-label={t`Edit ${order.coin} trigger price`}
-									disabled={editDisabled}
+									disabled={startEditDisabled}
 									onClick={() => onStartEdit(order, "triggerPrice")}
 								>
 									<PencilIcon className="size-2.5" aria-hidden="true" />

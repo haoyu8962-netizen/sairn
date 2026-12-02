@@ -22,6 +22,7 @@ import {
 	isConfirmedOpenOrderCancelResponse,
 } from "@/domain/trade/open-order-cancel";
 import {
+	canResolveOrderEditMarket,
 	formatOpenOrderEditValue,
 	getOpenOrderModifyCapabilities,
 	isReduceOnlyBatchModify,
@@ -685,7 +686,6 @@ export function MobileOrdersTab({ className, disclosureState, scrollMode = "cont
 
 	function handleRequestModify(order: OpenOrder) {
 		if (
-			!isMarketCatalogReady ||
 			modifyPhaseRef.current !== "idle" ||
 			pendingScopes.size > 0 ||
 			sharedCancellingOids.has(order.oid) ||
@@ -694,6 +694,7 @@ export function MobileOrdersTab({ className, disclosureState, scrollMode = "cont
 			return;
 		}
 		const market = getMarketBinding(order.coin);
+		if (!canResolveOrderEditMarket(markets, market !== null)) return;
 		if (!market) {
 			setModifyValidationError({ kind: "modify-block", reason: "invalid-market-binding" });
 			return;
@@ -1093,7 +1094,10 @@ export function MobileOrdersTab({ className, disclosureState, scrollMode = "cont
 	const draftModifyPlan = modifyTarget
 		? buildPlanFromLive(modifyTarget, modifySize, modifyTriggerPrice, modifyLimitPrice)
 		: null;
-	const draftModifyBlock = getDisplayableOpenOrderModifyBlock(draftModifyPlan, isMarketCatalogReady);
+	const canResolveDraftMarket =
+		modifyTarget !== null &&
+		canResolveOrderEditMarket(markets, markets.getMarket(modifyTarget.size.order.coin) !== undefined);
+	const draftModifyBlock = getDisplayableOpenOrderModifyBlock(draftModifyPlan, canResolveDraftMarket);
 	const draftModifyError = draftModifyBlock ? getModifyBlockMessage(draftModifyBlock.reason) : null;
 	const draftInvalidField = draftModifyBlock?.field ?? null;
 	const modalError = visibleModifyValidationError ?? draftModifyError;
@@ -1266,7 +1270,7 @@ export function MobileOrdersTab({ className, disclosureState, scrollMode = "cont
 									actionsDisabled={isModifyBusy || pendingScopes.size > 0}
 									canModify={modifyCapability.supported}
 									modifyDisabled={
-										!isMarketCatalogReady ||
+										!canResolveOrderEditMarket(markets, market !== undefined) ||
 										isModifyBusy ||
 										sessionModifications.some((action) => action.oid === order.oid) ||
 										pendingScopes.size > 0 ||

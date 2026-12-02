@@ -22,7 +22,7 @@ import {
 } from "./agent-registration-session";
 import { type AgentStorageScope, inspectAgentStorageRecord } from "./agent-storage";
 import type { HyperliquidEnv, RegistrationStatus } from "./types";
-import { type AgentMissingReason, useAgentStatus } from "./use-agent-status";
+import { type AgentMissingReason, AgentStatusError, useAgentStatus } from "./use-agent-status";
 import { withWalletApprovalTimeout } from "./wallet-approval-timeout";
 
 export type RegistrationStep = "agent" | null;
@@ -171,19 +171,23 @@ export function useAgentRegistration(options: { enabled?: boolean } = {}): UseAg
 
 	const registration = useMutation({
 		mutationKey: ["hl", "registration", env, address],
+		networkMode: "always",
 		retry: false,
-		mutationFn: async (options?: AgentRegistrationOptions): Promise<Address> => {
+		mutationFn: async (
+			options: AgentRegistrationOptions & { deadline: ExchangeSigningDeadlineSlot },
+		): Promise<Address> => {
 			if (!enabled) throw new Error("Agent registration is disabled for owner-wallet trading");
-			const deadline = options?.deadline ?? startExchangeActionDeadline();
+			const { deadline } = options;
 			const registrationIdentity = { address, env };
 			let phase: AgentRegistrationFailurePhase = "preflight";
 			let resetAllowed = false;
 			safeSetFailure(registrationIdentity, null);
 			const approvalOptions =
-				options?.approval?.applicationReview === "confirmed"
+				options.approval?.applicationReview === "confirmed"
 					? ({ applicationReview: "confirmed" } satisfies AgentApprovalOptions)
 					: undefined;
 			try {
+				if (deadline.startedOffline) throw new AgentStatusError("network");
 				const startAddress = registrationIdentity.address;
 				if (!startAddress) throw new Error("No wallet connected");
 				const verifiedAddress: Address = startAddress;
@@ -488,7 +492,7 @@ export function useAgentRegistration(options: { enabled?: boolean } = {}): UseAg
 	}
 
 	function register(options?: AgentRegistrationOptions) {
-		return registration.mutateAsync(options);
+		return registration.mutateAsync({ ...options, deadline: options?.deadline ?? startExchangeActionDeadline() });
 	}
 
 	async function resetConnection() {
