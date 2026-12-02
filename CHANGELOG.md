@@ -176,6 +176,12 @@ changes, not evidence that a build has been deployed or accepted on real devices
 
 ### Fixed
 
+- Builder fee approval: two tabs of the same account no longer each ask the wallet to approve the same
+  builder fee. Approvals for one network, account and builder now wait for each other, and the second
+  re-reads the approved amount and signs nothing when it is already approved. Browsers without the Web
+  Locks API cannot approve the builder fee, as they already cannot run funds actions. While one tab's
+  approval is still open in the wallet, another tab says so instead of asking again; once that tab is
+  closed, the next approval re-reads the approved amount and continues.
 - A trading connection, Enable, API wallet authorization or removal, or Link mobile device confirmed while offline
   now fails at once with the existing message. If the connection came back within a few seconds, the old
   click could still open the wallet approval; you now confirm again once you are online.

@@ -192,7 +192,51 @@ The terminal must preserve this ordering:
    Loading, failed, or malformed routing or geo data never permits submission.
 8. **Approve the builder fee when needed for an action.** Do not add this
    signature to first-time Agent setup. `useTradingAuthorization` requests it
-   before the first action that needs the configured builder code.
+   before the first action that needs the configured builder code. If the
+   initial check finds the allowance insufficient, the tab acquires a Web Lock
+   named for this attempt's unique ID. It then takes the shared coordination
+   lock for the network, lowercase owner and lowercase builder. If local storage
+   contains a pending record, the tab probes the attempt lock named by that
+   record. A held lock means the earlier approval is still in progress. The
+   competing call reports this and asks for no signature. The browser releases
+   the attempt lock when the originating page closes or crashes. An available
+   attempt lock lets the new caller remove the orphaned record. With no
+   pending record, it reads `maxBuilderFee` directly for that owner and builder
+   while holding the shared lock.
+
+   A sufficient allowance completes the step without signing. The tab cancels
+   any older query for this network, owner and builder and caches the observed
+   amount. This read-only success can finish after the signing deadline. Lock
+   acquisition and the fresh pre-signing read share the original deadline.
+   If the browser delays granting the new attempt's own lock until that
+   deadline, Enable reports that the request expired. A timeout waiting for
+   another tab to release the shared lock reports an approval in progress.
+   For an insufficient allowance, the tab checks its deadline before writing
+   its attempt ID under the shared lock. If the write and readback cross the
+   deadline, it removes the ID before handing the lock to the next tab.
+   After releasing the shared lock it rechecks the owner,
+   session, configured rate and deadline immediately before asking the wallet.
+   Unavailable coordination or an unsuccessful or malformed allowance read
+   fails closed.
+
+   The shared lock is released while the wallet is open. The page holds the
+   attempt's lock through SDK settlement and cleanup, even if the approval
+   component unmounts or the wallet prompt times out in the UI. A documented
+   acknowledgement or a definitive rejection leads directly to cleanup. On an
+   ambiguous result the page reads `maxBuilderFee` once for the original
+   network, owner and builder. This read has its own ten-second timeout, the
+   pinned SDK's default HTTP request timeout. A sufficient allowance confirms
+   the approval. A low allowance, a failed read or a timeout preserves the
+   original approval error. When the exchange sent an unverified acknowledgement
+   and this read cannot confirm approval, Enable reports the request status as
+   unconfirmed and asks the user to review the account before retrying.
+   To clear its record, the page waits up to 15 seconds
+   for the shared lock and checks the attempt ID. It releases the attempt's
+   lock even if cleanup fails, so a later explicit call can recover the record
+   and check the allowance again. A late SDK result still runs this cleanup
+   after a visible wallet timeout. Login, refresh and passive checks only read
+   the allowance. Coordination covers participating tabs that share an origin
+   and site storage in the same browser.
 
 The legal gate has priority over signer readiness, Agent setup and trading or
 funds dialogs. It waits for a visible Privy window to close before it opens:
@@ -673,7 +717,11 @@ At minimum, changes to this flow must cover:
 - same-owner funds actions serializing across tabs until the first SDK promise
   settles, with unavailable Web Locks and bounded acquisition waits failing
   closed;
-- builder-fee approval remaining separate from Agent registration;
+- builder-fee approval remaining separate from Agent registration, simultaneous
+  explicit approvals in two tabs, independent owner/network/builder scopes,
+  the second tab's query cache, lock and read deadlines with a throttled timer,
+  a wallet that outlives the UI, recovery after the originating page closes,
+  and allowance verification after an unknown result;
 - desktop and mobile modal presentation.
 
 Production deployment preflight validation also requires a non-empty, unquoted
