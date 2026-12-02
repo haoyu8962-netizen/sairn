@@ -9,6 +9,7 @@ import {
 import { formatSizeForInput } from "@/domain/trade/order/size";
 import { formatPriceForInput, formatPriceForOrder, formatSizeForOrder } from "@/domain/trade/orders";
 import type { ExchangeParams } from "@/lib/hyperliquid";
+import type { MarketsContextValue } from "@/lib/hyperliquid/markets/use-markets";
 import { toBig } from "@/lib/trade/numbers";
 import type { OpenOrder } from "@/lib/trade/open-orders";
 
@@ -39,6 +40,13 @@ export type OpenOrderModifyBlockReason =
 	| "unsupported-order-type"
 	| "unsupported-system-order"
 	| "unsupported-tif";
+
+export function canResolveOrderEditMarket(
+	markets: Pick<MarketsContextValue, "isLoading" | "error" | "catalogState">,
+	hasMarket: boolean,
+): boolean {
+	return !markets.isLoading && !markets.error && (hasMarket || markets.catalogState.canResolveNotFound);
+}
 
 export interface OpenOrderModifyCapability {
 	supported: boolean;

@@ -288,6 +288,8 @@ pnpm --dir apps/terminal exec vitest run \
 # Mobile data presentation
 pnpm --dir apps/terminal exec vitest run \
   src/lib/tests/mobile-data-presentation-contract.test.ts \
+  src/lib/tests/desktop-orders-cancel-all.test.tsx \
+  src/lib/tests/mobile-order-modification.test.tsx \
   src/lib/tests/funds-action-availability.test.ts \
   src/lib/tests/user-positions-readiness.test.tsx \
   src/lib/tests/deposit-empty-balances-entry.test.tsx \
