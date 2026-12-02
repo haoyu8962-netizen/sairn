@@ -1,3 +1,4 @@
+import { msg } from "@lingui/core/macro";
 import { useLingui } from "@lingui/react/macro";
 import { InfoIcon, PaperPlaneTiltIcon, WarningCircleIcon } from "@phosphor-icons/react";
 import {
@@ -31,6 +32,7 @@ import {
 import { getFundsAvailabilityNotice } from "@/domain/trade/data-presentation";
 import { isFundsDestinationAddress } from "@/domain/trade/funds-destination-address";
 import { assertFreshFundsAmount, FundsExecutionError } from "@/domain/trade/funds-execution-guard";
+import { isHyperCoreSystemAddress } from "@/domain/trade/hypercore-system-address";
 import { PreTransferCheckExecutionError } from "@/domain/trade/pre-transfer-check";
 import {
 	assertSendDestinationUnchanged,
@@ -59,6 +61,7 @@ import {
 	isAmbiguousExchangeActionError,
 	isExchangeRequestNotSentError,
 } from "@/lib/errors/format";
+import { LocalizedActionError } from "@/lib/errors/localized-action-error";
 import { useNumberFormat } from "@/lib/format";
 import { type ExchangeParams, useExchange, useHyperliquid } from "@/lib/hyperliquid";
 import { useSpotTokens } from "@/lib/hyperliquid/markets/use-spot-tokens";
@@ -73,6 +76,8 @@ import { clearSendDraft, getSendDraft, saveSendDraft } from "@/stores/use-send-d
 import { PendingActionModal } from "../components/pending-action-modal";
 
 type AccountType = "perp" | "spot";
+
+const SYSTEM_ADDRESS_DESTINATION = msg`This is a HyperCore system address used for transfers to HyperEVM. Send cannot transfer to it.`;
 
 interface SendSubmission {
 	identity: object;
@@ -284,6 +289,7 @@ function SendModalBody({ onOpenChange, initialAsset, initialAccountType, open }:
 		method: SendSubmission["method"],
 		params: ExchangeParams<"sendAsset"> | ExchangeParams<"spotSend">,
 	): void {
+		if (isHyperCoreSystemAddress(params.destination)) throw new LocalizedActionError(SYSTEM_ADDRESS_DESTINATION);
 		const submission = submissionRef.current;
 		const boundSubmission = requestSubmissionsRef.current.get(params);
 		if (
@@ -435,7 +441,14 @@ function SendModalBody({ onOpenChange, initialAsset, initialAccountType, open }:
 	};
 
 	const isValidDestination = isFundsDestinationAddress(destination);
-	const destinationError = destination && !isValidDestination ? t`Enter a valid Ethereum address.` : undefined;
+	const isSystemDestination = isHyperCoreSystemAddress(destination);
+	function getDestinationError(): string | undefined {
+		if (!destination) return undefined;
+		if (!isValidDestination) return t`Enter a valid Ethereum address.`;
+		if (isSystemDestination) return t(SYSTEM_ADDRESS_DESTINATION);
+		return undefined;
+	}
+	const destinationError = getDestinationError();
 	const isValidAmount = isAmountWithinBalance(amount, availableBalanceExact);
 	const amountExceedsBalance = accountDataReady && exceedsBalance(amount, availableBalanceExact);
 	const canSend =
@@ -445,6 +458,7 @@ function SendModalBody({ onOpenChange, initialAsset, initialAccountType, open }:
 		accountDataReady &&
 		hasWalletAccess &&
 		isValidDestination &&
+		!isSystemDestination &&
 		isValidAmount &&
 		!!tokenId &&
 		!isPending &&

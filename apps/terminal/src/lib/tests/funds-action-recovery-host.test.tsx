@@ -68,6 +68,13 @@ vi.mock("@tanstack/react-router", () => ({
 	Link: ({ children }: { children: ReactNode }) => <a href="/related">{children}</a>,
 }));
 
+vi.mock("@/components/funds-action/funds-action-ledger", () => ({
+	useFundsActionLedger: (params: Record<string, unknown>, options: Record<string, unknown>) => {
+		mocks.infoCalls.push({ method: "userNonFundingLedgerUpdates", params, options });
+		return { data: mocks.vaultHistory, error: null, isLoading: false, refetch: vi.fn() };
+	},
+}));
+
 vi.mock("@/lib/hyperliquid", () => ({
 	useActiveAgentOwner: () => mocks.activeAgentOwner,
 	useHyperliquid: () => ({ clientKey: mocks.clientKey, env: mocks.env, sessionMode: mocks.sessionMode }),
@@ -531,7 +538,7 @@ function createVaultMarker(
 		asset: "USDC",
 		startedAt: 1_786_000_000_000,
 		identityEpoch: "vault-submit-epoch-7",
-		historyBaseline: { version: 1, observedAt: 1_786_000_000_000, hashes: [OLD_HASH] },
+		historyBaseline: { version: 1, observedAt: 1_786_000_000_000, hashes: [OLD_HASH], paginated: true },
 		stateBaseline: { kind: "vault", vaultEquity: "100", withdrawable: "900" },
 		...rest,
 	};

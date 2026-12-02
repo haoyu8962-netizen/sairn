@@ -14,6 +14,7 @@ import {
 	decodeFunctionData,
 	encodeAbiParameters,
 	encodeEventTopics,
+	encodeFunctionData,
 	type Hash,
 	type Hex,
 	type TransactionReceipt,
@@ -113,6 +114,40 @@ function createAuthorizationUsedLog(authNonce: Hex) {
 	};
 }
 
+const AUTHORIZATION_STATE_SELECTOR = encodeFunctionData({
+	abi: USDC_EIP3009_AUTHORIZATION_ABI,
+	functionName: "authorizationState",
+	args: ["0x0000000000000000000000000000000000000001", `0x${"0".repeat(64)}`],
+}).slice(0, 10);
+
+const arbitrumAuthorizationChain: { latestBlockTimestamp: number; used: boolean } = {
+	latestBlockTimestamp: 0,
+	used: false,
+};
+
+function answerArbitrumAuthorizationState(body: { id?: number; method?: string; params?: unknown[] } | null) {
+	if (body?.method === "eth_getBlockByNumber") {
+		return new Response(
+			JSON.stringify({
+				jsonrpc: "2.0",
+				id: body.id,
+				result: { number: "0x10", timestamp: `0x${arbitrumAuthorizationChain.latestBlockTimestamp.toString(16)}` },
+			}),
+		);
+	}
+	const call = body?.method === "eth_call" ? (body.params?.[0] as { data?: string } | undefined) : undefined;
+	if (call?.data?.startsWith(AUTHORIZATION_STATE_SELECTOR)) {
+		return new Response(
+			JSON.stringify({
+				jsonrpc: "2.0",
+				id: body?.id,
+				result: `0x${(arbitrumAuthorizationChain.used ? 1 : 0).toString(16).padStart(64, "0")}`,
+			}),
+		);
+	}
+	return null;
+}
+
 function stubSuccessfulCctpCapacity(
 	balanceRaw = 5_000_000n,
 	balanceBeforeSubmissionRaw = balanceRaw,
@@ -122,7 +157,12 @@ function stubSuccessfulCctpCapacity(
 	vi.stubGlobal(
 		"fetch",
 		vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
-			const body = typeof init?.body === "string" ? (JSON.parse(init.body) as { method?: string }) : null;
+			const body =
+				typeof init?.body === "string"
+					? (JSON.parse(init.body) as { id?: number; method?: string; params?: unknown[] })
+					: null;
+			const authorizationStateAnswer = answerArbitrumAuthorizationState(body);
+			if (authorizationStateAnswer) return authorizationStateAnswer;
 			if (body?.method === "eth_call") {
 				const currentBalanceRaw = balanceRequestCount === 0 ? balanceRaw : balanceBeforeSubmissionRaw;
 				balanceRequestCount += 1;
@@ -283,6 +323,8 @@ describe("useDeposit fresh USDC route guard", () => {
 		reportClientError.mockReset();
 		vi.clearAllMocks();
 		window.localStorage.clear();
+		arbitrumAuthorizationChain.latestBlockTimestamp = 0;
+		arbitrumAuthorizationChain.used = false;
 		testState.isTestnet = false;
 		testState.lockRequest.mockImplementation(
 			async (name: string, _options: LockOptions, callback: (lock: Lock | null) => unknown | PromiseLike<unknown>) =>
@@ -1511,7 +1553,7 @@ describe("useDeposit fresh USDC route guard", () => {
 			expect(testState.walletWriteContract).toHaveBeenCalledTimes(2);
 		});
 
-		it("releases the block once the earlier authorization has expired", async () => {
+		it("releases the block once Arbitrum shows the earlier authorization expired unused", async () => {
 			vi.useFakeTimers({ toFake: ["Date"] });
 			vi.setSystemTime(new Date("2026-11-19T12:00:00Z"));
 			testState.routingResponse = { depositRoute: "cctp", withdrawalRoute: "cctp" };
@@ -1521,15 +1563,71 @@ describe("useDeposit fresh USDC route guard", () => {
 			await submit("wallet", "cctp");
 			const intent = readCctpSponsoredAuthorizationIntent("Mainnet", WALLET_ADDRESS);
 			expect(intent).not.toBeNull();
+			const validBefore = intent?.validBefore ?? 0;
 
-			vi.setSystemTime(((intent?.validBefore ?? 0) - 1) * 1000);
+			vi.setSystemTime((validBefore - 1) * 1000);
 			await submitAgainAfterReset();
 			expect(testState.walletWriteContract).toHaveBeenCalledOnce();
 
-			vi.setSystemTime((intent?.validBefore ?? 0) * 1000);
+			arbitrumAuthorizationChain.latestBlockTimestamp = validBefore;
+			arbitrumAuthorizationChain.used = false;
+			vi.setSystemTime(validBefore * 1000);
 			await submitAgainAfterReset();
 			expect(testState.permitSign).toHaveBeenCalledTimes(2);
 			expect(testState.walletWriteContract).toHaveBeenCalledTimes(2);
+		});
+
+		it("keeps the block when the device clock passes validBefore before Arbitrum does", async () => {
+			vi.useFakeTimers({ toFake: ["Date"] });
+			vi.setSystemTime(new Date("2026-11-19T12:00:00Z"));
+			testState.routingResponse = { depositRoute: "cctp", withdrawalRoute: "cctp" };
+			stubSuccessfulCctpCapacity();
+			testState.walletWriteContract.mockRejectedValue(providerError(4900, "Provider disconnected"));
+
+			await submit("wallet", "cctp");
+			const intent = readCctpSponsoredAuthorizationIntent("Mainnet", WALLET_ADDRESS);
+			expect(intent).not.toBeNull();
+			const validBefore = intent?.validBefore ?? 0;
+
+			arbitrumAuthorizationChain.latestBlockTimestamp = Math.floor(Date.parse("2026-11-19T12:00:20Z") / 1000);
+			arbitrumAuthorizationChain.used = false;
+			vi.setSystemTime((validBefore + 1) * 1000);
+			await submitAgainAfterReset();
+
+			expect(testState.permitSign).toHaveBeenCalledOnce();
+			expect(testState.walletWriteContract).toHaveBeenCalledOnce();
+			expect(capturedDeposit?.error?.message).toContain("A previous deposit authorization is still active");
+			expect(readCctpSponsoredAuthorizationIntent("Mainnet", WALLET_ADDRESS)).toMatchObject({
+				authNonce: intent?.authNonce,
+				status: "submission-unresolved",
+			});
+		});
+
+		it("keeps the block when Arbitrum cannot be asked after the device clock passes validBefore", async () => {
+			vi.useFakeTimers({ toFake: ["Date"] });
+			vi.setSystemTime(new Date("2026-11-19T12:00:00Z"));
+			testState.routingResponse = { depositRoute: "cctp", withdrawalRoute: "cctp" };
+			stubSuccessfulCctpCapacity();
+			testState.walletWriteContract.mockRejectedValue(providerError(4900, "Provider disconnected"));
+
+			await submit("wallet", "cctp");
+			const validBefore = readCctpSponsoredAuthorizationIntent("Mainnet", WALLET_ADDRESS)?.validBefore ?? 0;
+			const capacityFetch = vi.mocked(fetch).getMockImplementation();
+			vi.stubGlobal(
+				"fetch",
+				vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+					const body = typeof init?.body === "string" ? (JSON.parse(init.body) as { method?: string }) : null;
+					if (body?.method === "eth_getBlockByNumber") throw new TypeError("Failed to fetch");
+					return capacityFetch?.(input, init) ?? new Response(null, { status: 500 });
+				}),
+			);
+
+			vi.setSystemTime((validBefore + 1) * 1000);
+			await submitAgainAfterReset();
+
+			expect(testState.permitSign).toHaveBeenCalledOnce();
+			expect(testState.walletWriteContract).toHaveBeenCalledOnce();
+			expect(readCctpSponsoredAuthorizationIntent("Mainnet", WALLET_ADDRESS)).not.toBeNull();
 		});
 
 		it.each([

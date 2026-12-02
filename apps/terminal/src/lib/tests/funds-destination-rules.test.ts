@@ -1,6 +1,7 @@
 import { zeroAddress } from "viem";
 import { describe, expect, it } from "vitest";
 import { isFundsDestinationAddress } from "@/domain/trade/funds-destination-address";
+import { isHyperCoreSystemAddress } from "@/domain/trade/hypercore-system-address";
 import { PreTransferCheckExecutionError } from "@/domain/trade/pre-transfer-check";
 import { assertSendDestinationUnchanged, getSendDestinationVerdict } from "@/domain/trade/send-destination";
 import { getWithdrawDestinationIssue } from "@/domain/trade/withdraw-destination";
@@ -125,6 +126,44 @@ describe("funds destination address", () => {
 		expect(isFundsDestinationAddress("0x0000000000000000000000000000000000000001")).toBe(true);
 		expect(isFundsDestinationAddress("not-an-address")).toBe(false);
 		expect(isFundsDestinationAddress("")).toBe(false);
+	});
+});
+
+describe("HyperCore system addresses", () => {
+	it.each([
+		["the HYPE system address", "0x2222222222222222222222222222222222222222"],
+		["the USDC system address (token 0)", "0x2000000000000000000000000000000000000000"],
+		["the PURR system address (token 200)", "0x20000000000000000000000000000000000000c8"],
+		["the highest token index the prefix allows", "0x200000000000000000000000ffffffffffffffff"],
+		["a checksum form", "0x20000000000000000000000000000000000000C8"],
+		["a mixed-case checksum form", "0x200000000000000000000000ffFFFFFffFffFfff"],
+		["an upper-case form", "0x200000000000000000000000FFFFFFFFFFFFFFFF"],
+		["an upper-case prefix", "0X2222222222222222222222222222222222222222"],
+	])("recognises %s", (_case, address) => {
+		expect(isHyperCoreSystemAddress(address)).toBe(true);
+	});
+
+	it.each([
+		["an address one digit past the HYPE system address", "0x2222222222222222222222222222222222222223"],
+		["an address that starts with 0x21", "0x2100000000000000000000000000000000000000"],
+		["an address with a non-zero digit inside the prefix", "0x2000000000000000000000010000000000000000"],
+		["the address one below the prefix", "0x1fffffffffffffffffffffffffffffffffffffff"],
+		["a small address", "0x0000000000000000000000000000000000000001"],
+		["the zero address", "0x0000000000000000000000000000000000000000"],
+		["an ordinary checksum address", OWNER],
+		["an ordinary repeated-digit address", "0x4444444444444444444444444444444444444444"],
+		["the prefix alone", "0x200000000000000000000000"],
+		["a prefix with too many digits", "0x20000000000000000000000000000000000000000"],
+		["a prefix with a non-hex digit", "0x20000000000000000000000000000000000000zz"],
+		["the HYPE system address with surrounding spaces", " 0x2222222222222222222222222222222222222222 "],
+		["malformed text", "not-an-address"],
+		["an empty field", ""],
+	])("does not treat %s as a system address", (_case, address) => {
+		expect(isHyperCoreSystemAddress(address)).toBe(false);
+	});
+
+	it("stays a valid funds destination for withdrawals, which go to another chain", () => {
+		expect(isFundsDestinationAddress("0x2000000000000000000000000000000000000000")).toBe(true);
 	});
 });
 

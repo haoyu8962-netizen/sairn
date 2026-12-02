@@ -41,7 +41,7 @@ Sairn 与官方的差异：页签条对所有市场保持固定高度（现货�
 - `startTime = max(0, now − 窗口)`，`endTime = now`，`now` 在每次查询开始时取 `Date.now()`。显式给出 `endTime`，这样客户端时钟落后时不会把服务端较新的记录当作越界。
 - 复用 `fetchTimeRangeHistory`：包含式 `startTime` 游标、按 `String(time)` 去重、每页最多 500 条、要求升序、最多 20 页。满页时从本页最后一条的时间继续；不足 500 条即结束。走满 20 页仍未结束时 `requireCompleteHistorySnapshot` 抛出 `IncompleteHistorySnapshotError`，不画截断的累计线。
 - 每条记录校验：`coin` 相同、`time` 为非负安全整数、`fundingRate` 符合协议小数格式 `^-?[0-9]+(\.[0-9]+)?$`；任一条不合格整页视为 `MalformedHistoryPageError`。`premium` 不使用。
-- 单页请求经 `fetchHistoryPageWithRetry` 重试 408、429、5xx 与无响应的传输错误，最多 3 次，429 遵守 `Retry-After`。
+- 单页请求经 `fetchHistoryPageWithRetry` 重试 408、429、5xx 与无响应的传输错误，最多 3 次，429 遵守 `Retry-After`。2026-12-01（C-05）起每次尝试（重试也算）都先经本标签页、本网络的历史分页节流器（`getHistoryWalkPacer`，每分钟 720 权重）预留整页权重 45，返回后按实际条数结算；没有 `Retry-After` 的 429 等 60 秒。
 
 2026-09-27 用 curl 对公开 `POST /info` 核对（不含任何用户地址）：BTC 30 天窗口第一页正好返回 500 条、按时间升序，时间戳比整点晚十几到几十毫秒（如 `1790344800040`）。
 

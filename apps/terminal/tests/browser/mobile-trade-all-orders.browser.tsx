@@ -11,6 +11,7 @@ const owner = "0x0000000000000000000000000000000000000001";
 const listeners = new Set<() => void>();
 const empty = () => {};
 const builderUsdh = new URLSearchParams(window.location.search).get("market") === "builder-usdh";
+export type FixtureMarginMode = "cross" | "isolated";
 let state = {
 	connected: true,
 	funded: true,
@@ -19,6 +20,9 @@ let state = {
 	positionPending: false,
 	positionStatus: "success" as MarkPriceStatus,
 	positionSize: new URLSearchParams(window.location.search).get("position") ?? "0",
+	marginMode: (new URLSearchParams(window.location.search).get("margin") === "isolated"
+		? "isolated"
+		: "cross") as FixtureMarginMode,
 	submissions: [] as OrderSubmitDraftInput[],
 };
 export function setFixtureState(next: Partial<typeof state>) {
@@ -131,10 +135,10 @@ export function useAssetLeverage() {
 		maxTradeSzs: current.funded ? [10, 10] : [0, 0],
 		maxTradeSzsRaw: current.funded ? ["10", "10"] : ["0", "0"],
 		availableToTrade: [balance, balance],
-		marginMode: "cross",
+		marginMode: current.marginMode,
 		hasPosition: false,
 		positionStateReady: true,
-		switchMarginMode: async () => {},
+		switchMarginMode: async (marginMode: FixtureMarginMode) => setFixtureState({ marginMode }),
 		applyMarginAndLeverage: async () => {},
 		isUpdating: false,
 		updateError: null,

@@ -3,6 +3,8 @@ import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { expect, type Page, test } from "@playwright/test";
 import { DESKTOP_NAV_COMPACT_MAX_PX, DESKTOP_NAV_NARROW_MAX_PX, MOBILE_BREAKPOINT_PX } from "../../src/config/layout";
+import { fontTextForLocale } from "../../src/lib/fonts/font-readiness";
+import { findLayoutIntegrityIssues, type LayoutIntegrityFinding } from "./layout-integrity";
 
 // The default run is the regression matrix: the Latin locales, whose labels render in the bundled IBM Plex
 // webfont on every platform, the widest account labels, pairing on and the widths on each side of the two
@@ -34,6 +36,24 @@ const LOCALES = FULL_MATRIX ? (["en", "zh", "zh-TW", "ja", "ko", "vi", "id", "hi
 const SESSIONS = FULL_MATRIX ? (["address", "ens", "email"] as const) : (["address", "email"] as const);
 const DEPOSITS = ["available", "unavailable"] as const;
 const PAIRINGS = FULL_MATRIX ? (["off", "on"] as const) : (["on"] as const);
+// The seven languages added in p43 run in the default matrix too, in the widest connected state (long e-mail,
+// Deposit available, Link mobile device on) on each side of the compact and narrow collapse points. Their catalogs
+// draw glyphs outside the Latin subset (vi, tr, ru) or from system CJK fonts (ko, zh-TW), so these cases are the
+// ones a platform font change moves first. The full matrix already includes them.
+const ADDED_LOCALES = FULL_MATRIX ? ([] as const) : (["ko", "zh-TW", "vi", "tr", "ru", "pt", "id"] as const);
+const ADDED_LOCALE_WIDTHS = [
+	DESKTOP_NAV_COMPACT_MAX_PX + 1,
+	DESKTOP_NAV_COMPACT_MAX_PX,
+	DESKTOP_NAV_NARROW_MAX_PX + 1,
+	DESKTOP_NAV_NARROW_MAX_PX,
+	MOBILE_BREAKPOINT_PX + 1,
+];
+// The account chip caps the address, ENS name or e-mail on purpose and ends it with an ellipsis (user-menu.tsx);
+// its full value stays in the menu. Every other header text must render whole.
+const ACCOUNT_IDENTIFIER = 'header [aria-haspopup] span:has(> bdi[dir="ltr"])';
+const HEADER_INTEGRITY_EXCEPTIONS = [
+	{ selector: ACCOUNT_IDENTIFIER, reason: "the account identifier is capped with an ellipsis by design" },
+] as const;
 const LIGHT_CASES = FULL_MATRIX ? ({ locales: ["en", "fr"], widths: [DESKTOP_NAV_COMPACT_MAX_PX + 1] } as const) : null;
 const MIN_GAP_PX = 16;
 
@@ -72,14 +92,18 @@ interface Measurement {
 	verticalOverflow: string[];
 	depositIconOffset: number | null;
 	fontsReady: boolean;
+	accountIdentifiers: number;
+	accountIdentifierStyles: string[];
+	linkMobile: { visible: boolean; enabled: boolean };
+	deposit: { present: boolean; enabled: boolean; label: string; name: string } | null;
 }
 
 function scenarioId({ width, locale, session, deposit, pairing, theme }: Scenario) {
 	return `${locale}-${width}-${session}-deposit-${deposit}-pairing-${pairing}-${theme}`;
 }
 
-async function measure(page: Page): Promise<Measurement> {
-	return page.evaluate(() => {
+async function measure(page: Page, fontText: string | undefined): Promise<Measurement> {
+	return page.evaluate(({ fontText, accountIdentifier }) => {
 		const header = document.querySelector("header");
 		if (!header) throw new Error("Missing header");
 		const [leftBlock, rightBlock] = Array.from(header.children) as HTMLElement[];
@@ -210,10 +234,38 @@ async function measure(page: Page): Promise<Measurement> {
 			depositIconOffset,
 			fontsReady:
 				document.fonts.status === "loaded" &&
-				document.fonts.check('600 13px "IBM Plex Sans Variable"') &&
-				document.fonts.check('700 13px "IBM Plex Sans Variable"'),
+				["600", "700"].every((weight) =>
+					fontText === undefined
+						? document.fonts.check(`${weight} 13px "IBM Plex Sans Variable"`)
+						: document.fonts.check(`${weight} 13px "IBM Plex Sans Variable"`, fontText),
+				),
+			accountIdentifiers: Array.from(document.querySelectorAll(accountIdentifier)).filter(visible).length,
+			accountIdentifierStyles: Array.from(document.querySelectorAll<HTMLElement>(accountIdentifier))
+				.filter(visible)
+				.flatMap((element) => [element, ...element.querySelectorAll<HTMLElement>("*")])
+				.map((element) => {
+					const style = getComputedStyle(element);
+					return element.matches(accountIdentifier)
+						? `${style.textOverflow} ${style.clipPath}`
+						: `${style.clipPath} ${style.overflowX}`;
+				}),
+			linkMobile: (() => {
+				const labels = window.__sairnTopNavConnected?.labels;
+				const button = Array.from(header.querySelectorAll("button")).find(
+					(element) => element.getAttribute("aria-label") === labels?.linkMobile,
+				);
+				return { visible: !!button && visible(button), enabled: !!button && !button.disabled };
+			})(),
+			deposit: deposit
+				? {
+						present: visible(deposit),
+						enabled: !(deposit as HTMLButtonElement).disabled,
+						label: depositLabel && !isSrOnly(depositLabel) ? (depositLabel.textContent ?? "").trim() : "",
+						name: deposit.getAttribute("aria-label") ?? "",
+					}
+				: null,
 		};
-	});
+	}, { fontText, accountIdentifier: ACCOUNT_IDENTIFIER });
 }
 
 async function loadScenario(page: Page, scenario: Scenario) {
@@ -227,38 +279,48 @@ async function loadScenario(page: Page, scenario: Scenario) {
 	});
 	await page.goto(`/top-nav-connected.html?${query.toString()}`);
 	await page.waitForFunction(() => window.__sairnTopNavConnected?.ready === true);
-	await page.evaluate(async () => {
-		await document.fonts.load('600 13px "IBM Plex Sans Variable"');
-		await document.fonts.load('700 13px "IBM Plex Sans Variable"');
+	await expect(page.locator("html")).toHaveAttribute("lang", scenario.locale);
+	await page.evaluate(async (fontText) => {
+		for (const weight of ["600", "700"]) {
+			const spec = `${weight} 13px "IBM Plex Sans Variable"`;
+			await (fontText === undefined ? document.fonts.load(spec) : document.fonts.load(spec, fontText));
+		}
 		await document.fonts.ready;
 		await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
-	});
+	}, fontTextForLocale(scenario.locale));
 }
 
 async function recordScenario(page: Page, scenario: Scenario) {
 	await loadScenario(page, scenario);
-	let result = await measure(page);
+	const fontText = fontTextForLocale(scenario.locale);
+	let result = await measure(page, fontText);
 	await page.waitForTimeout(120);
-	let second = await measure(page);
+	let second = await measure(page, fontText);
 	if (!second.fontsReady) {
 		await page.evaluate(() => document.fonts.ready);
-		second = await measure(page);
+		second = await measure(page, fontText);
 	}
 	const stable = Math.abs(second.gap - result.gap) < 0.01;
 	result = second;
 	const id = scenarioId(scenario);
+	const integrity: LayoutIntegrityFinding[] = await findLayoutIntegrityIssues(page, {
+		root: "header",
+		exceptions: HEADER_INTEGRITY_EXCEPTIONS,
+	});
 	const flagged =
 		result.gap < shotGapPx ||
 		result.overlaps.length > 0 ||
 		result.offscreen.length > 0 ||
-		result.headerScrollOverflow > 0;
+		result.headerScrollOverflow > 0 ||
+		result.wrapped.length > 0 ||
+		integrity.length > 0;
 	if (flagged) {
 		await page.screenshot({
 			path: join(outDir, `${id}.png`),
 			clip: { x: 0, y: 0, width: scenario.width, height: 56 },
 		});
 	}
-	appendFileSync(resultsFile, `${JSON.stringify({ id, ...scenario, stable, ...result })}\n`);
+	appendFileSync(resultsFile, `${JSON.stringify({ id, ...scenario, stable, ...result, integrity })}\n`);
 	expect.soft(result.fontsReady, `${id}: fonts ready`).toBe(true);
 	expect.soft(result.gap, `${id}: gap between navigation and wallet controls`).toBeGreaterThanOrEqual(MIN_GAP_PX);
 	expect.soft(result.overlaps, `${id}: overlapping controls`).toEqual([]);
@@ -266,6 +328,30 @@ async function recordScenario(page: Page, scenario: Scenario) {
 	expect.soft(result.headerScrollOverflow, `${id}: header overflow`).toBeLessThanOrEqual(0);
 	expect.soft(result.documentScrollOverflow, `${id}: page overflow`).toBeLessThanOrEqual(0);
 	expect.soft(result.wrapped, `${id}: wrapped labels`).toEqual([]);
+	expect
+		.soft(
+			integrity.map(({ kind, path, text, detail }) => `${kind} ${path} «${text}» ${detail}`),
+			`${id}: cut-off or clipped header text`,
+		)
+		.toEqual([]);
+	if (scenario.session !== "disconnected") {
+		expect.soft(result.accountIdentifiers, `${id}: the ellipsis exception names the account chip`).toBe(1);
+		expect
+			.soft(result.accountIdentifierStyles, `${id}: the account chip ends in an ellipsis and is not clipped otherwise`)
+			.toEqual(["ellipsis none", "none visible"]);
+		const labels = await page.evaluate(() => window.__sairnTopNavConnected?.labels);
+		expect
+			.soft(result.linkMobile, `${id}: Link mobile device follows the pairing flag`)
+			.toEqual(scenario.pairing === "on" ? { visible: true, enabled: true } : { visible: false, enabled: false });
+		if (scenario.deposit === "available") {
+			expect.soft(result.deposit, `${id}: Deposit is shown and enabled`).toEqual({
+				present: true,
+				enabled: true,
+				label: scenario.width > DESKTOP_NAV_COMPACT_MAX_PX ? labels?.deposit : "",
+				name: labels?.deposit,
+			});
+		}
+	}
 	if (result.depositIconOffset !== null) {
 		expect.soft(result.depositIconOffset, `${id}: icon-only deposit centred`).toBeLessThanOrEqual(1);
 	}
@@ -325,6 +411,36 @@ test("disconnected header keeps its margin at every width", async ({ page }) => 
 	}
 	expect(errors).toEqual([]);
 });
+
+// The default matrix runs connected sessions with pairing on; this one checks that pairing off hides the entry.
+if (!FULL_MATRIX) {
+	test("en address deposit-available pairing-off dark", async ({ page }) => {
+		const errors: string[] = [];
+		page.on("pageerror", (error) => errors.push(error.message));
+		for (const width of WIDTHS) {
+			await recordScenario(page, { width, locale: "en", session: "address", deposit: "available", pairing: "off", theme: "dark" });
+		}
+		expect(errors).toEqual([]);
+	});
+}
+
+for (const locale of ADDED_LOCALES) {
+	test(`${locale} email deposit-available pairing-on dark`, async ({ page }) => {
+		const errors: string[] = [];
+		page.on("pageerror", (error) => errors.push(error.message));
+		for (const width of ADDED_LOCALE_WIDTHS) {
+			await recordScenario(page, {
+				width,
+				locale,
+				session: "email",
+				deposit: "available",
+				pairing: "on",
+				theme: "dark",
+			});
+		}
+		expect(errors).toEqual([]);
+	});
+}
 
 for (const locale of LIGHT_CASES?.locales ?? []) {
 	test(`${locale} light`, async ({ page }) => {

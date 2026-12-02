@@ -7,10 +7,12 @@ import {
 import { useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
 import { zeroAddress } from "viem";
+import { fetchFundsActionLedger, getFundsActionLedgerPacer } from "@/components/funds-action/funds-action-ledger";
 import {
 	acquireFundsActionMarker,
 	createFundsActionReference,
 	type FundsActionReference,
+	type FundsActionVaultBalanceSource,
 	findPendingFundsAction,
 	fundsActionReferencesEqual,
 	removeFundsActionMarkerSafely,
@@ -63,13 +65,15 @@ import {
 import {
 	classifyVaultMutationFailure,
 	formatVaultOperationReference,
+	getVaultBalance,
+	getVaultBalanceSource,
 	getVaultDepositAvailable,
-	parseClearinghouseWithdrawable,
 	type VaultActionPreflightFailure,
 	type VaultActionReceipt,
+	type VaultBalanceSnapshots,
 	type VaultFundsAction,
 	VaultLocalPreDispatchError,
-	vaultDepositUsesSpotBalance,
+	vaultDepositModeIsSupported,
 	verifyVaultActionPreflight,
 } from "./vault-action-domain";
 
@@ -357,14 +361,18 @@ export function useVaultActionController({
 		const lease = getCurrentExecutionLease(params);
 		const user = lease.ownerAddress;
 		const { info } = hyperliquid;
-		const [detailSnapshot, equitiesSnapshot, clearinghouseSnapshot, accountAbstraction, spotClearinghouseSnapshot] =
-			await Promise.all([
-				info.vaultDetails({ vaultAddress: lease.vaultAddress, user }, signal),
-				params.isDeposit ? undefined : info.userVaultEquities({ user }, signal),
-				params.isDeposit ? info.clearinghouseState({ user }, signal) : undefined,
-				params.isDeposit ? info.userAbstraction({ user }, signal) : undefined,
-				params.isDeposit ? info.spotClearinghouseState({ user }, signal).catch(() => undefined) : undefined,
-			]);
+		const balanceReads = params.isDeposit
+			? {
+					perp: info.clearinghouseState({ user }, signal).catch(() => undefined),
+					spot: info.spotClearinghouseState({ user }, signal).catch(() => undefined),
+				}
+			: null;
+		const [detailSnapshot, equitiesSnapshot, accountAbstraction] = await Promise.all([
+			info.vaultDetails({ vaultAddress: lease.vaultAddress, user }, signal),
+			params.isDeposit ? undefined : info.userVaultEquities({ user }, signal),
+			params.isDeposit ? info.userAbstraction({ user }, signal) : undefined,
+		]);
+		const balance = balanceReads ? await awaitVaultBalance("deposit", accountAbstraction, balanceReads) : null;
 		signal.throwIfAborted();
 		if (getCurrentExecutionLease(params) !== lease) throw new VaultLocalPreDispatchError();
 		const verified = verifyVaultActionPreflight({
@@ -374,8 +382,7 @@ export function useVaultActionController({
 			amountAtomic: lease.reference.atomicAmount,
 			detailSnapshot,
 			equitiesSnapshot,
-			clearinghouseSnapshot,
-			spotClearinghouseSnapshot,
+			...(balance?.snapshots ?? NO_VAULT_BALANCE),
 			accountAbstraction,
 			now: Date.now(),
 		});
@@ -586,30 +593,26 @@ export function useVaultActionController({
 			}
 			const startedAt = Date.now();
 
-			const [
-				legal,
-				geoResult,
-				requirements,
-				freshDetail,
-				freshEquities,
-				freshClearinghouse,
-				freshSpotClearinghouse,
-				freshAccountAbstraction,
-				freshHistory,
-			] = await Promise.all([
-				legalStatus.refetch(),
-				geo.retry(),
-				tradingStatus.refetchSigner(),
-				detailQuery.refetch({ cancelRefetch: true }),
-				equitiesQuery.refetch({ cancelRefetch: true }),
-				clearinghouseQuery.refetch({ cancelRefetch: true }),
-				spotClearinghouseQuery.refetch({ cancelRefetch: true }),
-				accountAbstractionQuery.refetch({ cancelRefetch: true }),
-				hyperliquid.info.userNonFundingLedgerUpdates({
-					user: ownerAddress,
-					startTime: getFundsActionHistoryStartTime(startedAt),
-				}),
-			]);
+			const balanceReads = {
+				perp: freshSnapshot(clearinghouseQuery.refetch({ cancelRefetch: true })),
+				spot: freshSnapshot(spotClearinghouseQuery.refetch({ cancelRefetch: true })),
+			};
+			const [legal, geoResult, requirements, freshDetail, freshEquities, freshAccountAbstraction, freshHistory] =
+				await Promise.all([
+					legalStatus.refetch(),
+					geo.retry(),
+					tradingStatus.refetchSigner(),
+					detailQuery.refetch({ cancelRefetch: true }),
+					equitiesQuery.refetch({ cancelRefetch: true }),
+					accountAbstractionQuery.refetch({ cancelRefetch: true }),
+					fetchFundsActionLedger({
+						info: hyperliquid.info,
+						pacer: getFundsActionLedgerPacer(startRoute.env),
+						signal: preflightAbort.signal,
+						startTime: getFundsActionHistoryStartTime(startedAt),
+						user: ownerAddress,
+					}),
+				]);
 			assertVaultActionCurrent(
 				current,
 				actionRef.current,
@@ -633,16 +636,21 @@ export function useVaultActionController({
 			if (!requirements.isSignerReady) {
 				throw new LocalizedActionError(SIGNER_UNVERIFIED);
 			}
-			const isDeposit = current.action === "deposit";
-			if (
-				freshDetail.error ||
-				freshEquities.error ||
-				freshClearinghouse.error ||
-				(isDeposit && freshAccountAbstraction.error) ||
-				(isDeposit && vaultDepositUsesSpotBalance(freshAccountAbstraction.data) && freshSpotClearinghouse.error)
-			) {
+			const accountAbstraction = freshAccountAbstraction.error ? undefined : freshAccountAbstraction.data;
+			if (freshDetail.error || freshEquities.error || (current.action === "deposit" && freshAccountAbstraction.error)) {
 				throw new LocalizedActionError(VAULT_DATA_UNVERIFIED);
 			}
+			const balance = await awaitVaultBalance(current.action, accountAbstraction, balanceReads);
+			assertVaultActionCurrent(
+				current,
+				actionRef.current,
+				startRoute,
+				routeIdentityRef.current,
+				mountedRef.current,
+				preflightAbort.signal,
+			);
+			if (!balance) throw new LocalizedActionError(VAULT_DATA_UNVERIFIED);
+			const { balanceSource, snapshots: balanceSnapshots } = balance;
 
 			const preflight = verifyVaultActionPreflight({
 				action: current.action,
@@ -651,9 +659,8 @@ export function useVaultActionController({
 				amountAtomic: scaledAmount.atomicAmount,
 				detailSnapshot: freshDetail.data,
 				equitiesSnapshot: freshEquities.data,
-				clearinghouseSnapshot: freshClearinghouse.data,
-				spotClearinghouseSnapshot: freshSpotClearinghouse.error ? undefined : freshSpotClearinghouse.data,
-				accountAbstraction: freshAccountAbstraction.data,
+				...balanceSnapshots,
+				accountAbstraction,
 				now: Date.now(),
 			});
 			if (!preflight.valid) throw new VaultActionPreflightError(preflight.error);
@@ -665,12 +672,11 @@ export function useVaultActionController({
 				mountedRef.current,
 				preflightAbort.signal,
 			);
-			const historyBaseline = createFundsActionHistoryBaseline(freshHistory);
+			const historyBaseline = createFundsActionHistoryBaseline(freshHistory, Date.now(), { paginated: true });
 			const stateBaseline = createVaultStateBaseline(
 				startRoute.vaultAddress,
-				freshDetail.data,
-				freshEquities.data,
-				freshClearinghouse.data,
+				{ detailSnapshot: freshDetail.data, equitiesSnapshot: freshEquities.data, ...balanceSnapshots },
+				balanceSource,
 			);
 			if (!historyBaseline || !stateBaseline) {
 				throw new Error("Fresh Vault reconciliation baseline could not be verified");
@@ -918,26 +924,47 @@ export function useVaultActionController({
 async function reconcileMarker(
 	marker: FundsActionReference,
 	info: {
-		userNonFundingLedgerUpdates: (params: { user: `0x${string}`; startTime?: number }) => Promise<unknown>;
+		userNonFundingLedgerUpdates: (params: { user: `0x${string}`; startTime: number }) => Promise<unknown>;
 		vaultDetails: (params: { vaultAddress: `0x${string}`; user?: `0x${string}` }) => Promise<unknown>;
 		userVaultEquities: (params: { user: `0x${string}` }) => Promise<unknown>;
 		clearinghouseState: (params: { user: `0x${string}` }) => Promise<unknown>;
+		spotClearinghouseState: (params: { user: `0x${string}` }) => Promise<unknown>;
+		userAbstraction: (params: { user: `0x${string}` }) => Promise<unknown>;
 	},
 ): Promise<VaultReconciliationProof | null> {
 	if (!/^0x[a-fA-F0-9]{40}$/.test(marker.target)) return null;
+	const baselineSource =
+		marker.stateBaseline?.kind === "vault" ? (marker.stateBaseline.balanceSource ?? "perp") : "perp";
 	for (let attempt = 0; attempt < RECONCILIATION_ATTEMPTS; attempt += 1) {
 		try {
-			const [history, detail, equities, clearinghouse] = await Promise.all([
-				info.userNonFundingLedgerUpdates({
-					user: marker.owner,
+			const [history, detail, equities, balanceSnapshot, accountAbstraction] = await Promise.all([
+				fetchFundsActionLedger({
+					info,
+					pacer: getFundsActionLedgerPacer(marker.env),
+					signal: new AbortController().signal,
 					startTime: getFundsActionHistoryStartTime(marker.startedAt),
+					user: marker.owner,
 				}),
 				info.vaultDetails({ vaultAddress: marker.target as `0x${string}`, user: marker.owner }),
 				info.userVaultEquities({ user: marker.owner }),
-				info.clearinghouseState({ user: marker.owner }),
+				(baselineSource === "spot"
+					? info.spotClearinghouseState({ user: marker.owner })
+					: info.clearinghouseState({ user: marker.owner })
+				).catch(() => undefined),
+				info.userAbstraction({ user: marker.owner }).catch(() => undefined),
 			]);
 			const match = reconcileVaultFundsAction(marker, history);
-			const state = parseVaultReconciliationState(marker.target, detail, equities, clearinghouse);
+			const state = parseVaultReconciliationState(
+				marker.target,
+				{
+					detailSnapshot: detail,
+					equitiesSnapshot: equities,
+					clearinghouseSnapshot: baselineSource === "perp" ? balanceSnapshot : undefined,
+					spotClearinghouseSnapshot: baselineSource === "spot" ? balanceSnapshot : undefined,
+				},
+				baselineSource,
+				typeof accountAbstraction === "string" ? getVaultBalanceSource(accountAbstraction) : null,
+			);
 			if (match && verifyVaultReconciliationState(marker, state)) return { match, stateVerified: true };
 		} catch {
 			// A read failure cannot turn an already dispatched request into a safe retry.
@@ -1042,27 +1069,79 @@ interface VaultReconciliationProof {
 	stateVerified: true;
 }
 
-function createVaultStateBaseline(
-	vaultAddress: string,
-	detailSnapshot: unknown,
-	equitiesSnapshot: unknown,
-	clearinghouseSnapshot: unknown,
-): FundsActionReference["stateBaseline"] | null {
-	const state = parseVaultReconciliationState(vaultAddress, detailSnapshot, equitiesSnapshot, clearinghouseSnapshot);
-	if (!state) return null;
-	return { kind: "vault", vaultEquity: state.vaultEquity, withdrawable: state.withdrawable };
+interface VaultStateSnapshots extends VaultBalanceSnapshots {
+	detailSnapshot: unknown;
+	equitiesSnapshot: unknown;
 }
 
+interface VaultBalanceReading {
+	balanceSource: FundsActionVaultBalanceSource;
+	snapshots: VaultBalanceSnapshots;
+}
+
+const NO_VAULT_BALANCE: VaultBalanceSnapshots = {
+	clearinghouseSnapshot: undefined,
+	spotClearinghouseSnapshot: undefined,
+};
+
+/** The snapshot a React Query refetch read, or undefined when it failed and its `data` is only the earlier value. */
+function freshSnapshot(refetch: Promise<{ data: unknown; error: unknown }>): Promise<unknown> {
+	return refetch.then(
+		(fresh) => (fresh.error ? undefined : fresh.data),
+		() => undefined,
+	);
+}
+
+/**
+ * Waits for the one balance the action uses, taken from where the account mode keeps it and read by the same helper
+ * as the deposit Max. Both reads may already be in flight; the other one is never awaited, so a slow read the action
+ * does not need cannot spend the signing deadline (ADR 0053). A withdrawal never gains a failure from this: an
+ * unreadable mode already reads as perp, and a spot balance that cannot be read falls back to the perp balance a
+ * withdrawal was always checked against, which it then waits for. Null when the read the action needs failed.
+ */
+async function awaitVaultBalance(
+	action: VaultFundsAction,
+	accountAbstraction: unknown,
+	reads: Record<FundsActionVaultBalanceSource, Promise<unknown>>,
+): Promise<VaultBalanceReading | null> {
+	if (action === "deposit" && !vaultDepositModeIsSupported(accountAbstraction)) return null;
+	if (getVaultBalanceSource(accountAbstraction) === "spot") {
+		const spot: VaultBalanceReading = {
+			balanceSource: "spot",
+			snapshots: { clearinghouseSnapshot: undefined, spotClearinghouseSnapshot: await reads.spot },
+		};
+		if (action === "deposit") return spot.snapshots.spotClearinghouseSnapshot === undefined ? null : spot;
+		if (getVaultBalance("spot", spot.snapshots) !== null) return spot;
+	}
+	const clearinghouseSnapshot = await reads.perp;
+	return clearinghouseSnapshot === undefined
+		? null
+		: { balanceSource: "perp", snapshots: { clearinghouseSnapshot, spotClearinghouseSnapshot: undefined } };
+}
+
+function createVaultStateBaseline(
+	vaultAddress: string,
+	snapshots: VaultStateSnapshots,
+	balanceSource: FundsActionVaultBalanceSource,
+): FundsActionReference["stateBaseline"] | null {
+	const state = parseVaultReconciliationState(vaultAddress, snapshots, balanceSource, balanceSource);
+	if (!state || state.withdrawable === null) return null;
+	return { kind: "vault", vaultEquity: state.vaultEquity, withdrawable: state.withdrawable, balanceSource };
+}
+
+/**
+ * `balanceSource` is where the baseline read the owner's balance and `freshBalanceSource` where the account mode keeps
+ * it now; the reconciliation check ignores the balance when the two differ.
+ */
 function parseVaultReconciliationState(
 	vaultAddress: string,
-	detailSnapshot: unknown,
-	equitiesSnapshot: unknown,
-	clearinghouseSnapshot: unknown,
+	{ detailSnapshot, equitiesSnapshot, ...balanceSnapshots }: VaultStateSnapshots,
+	balanceSource: FundsActionVaultBalanceSource,
+	freshBalanceSource: FundsActionVaultBalanceSource | null,
 ): VaultReconciliationState | null {
 	const detail = parseVaultDetailsSnapshot(detailSnapshot);
 	const equities = parseVaultEquitiesSnapshot(equitiesSnapshot);
-	const withdrawable = parseClearinghouseWithdrawable(clearinghouseSnapshot);
-	if (detail.status !== "valid" || equities.status !== "valid" || withdrawable === null) return null;
+	if (detail.status !== "valid" || equities.status !== "valid") return null;
 	if (detail.detail.vaultAddress.toLowerCase() !== vaultAddress.toLowerCase()) return null;
 	const owner = deriveVaultOwnerView({
 		detail: detail.detail,
@@ -1070,7 +1149,12 @@ function parseVaultReconciliationState(
 		now: 0,
 	});
 	if (owner.status !== "ready") return null;
-	return { detailValid: true, vaultEquity: owner.equity, withdrawable };
+	return {
+		detailValid: true,
+		vaultEquity: owner.equity,
+		withdrawable: getVaultBalance(balanceSource, balanceSnapshots),
+		balanceSource: freshBalanceSource,
+	};
 }
 
 function waitForReconciliationAttempt(): Promise<void> {

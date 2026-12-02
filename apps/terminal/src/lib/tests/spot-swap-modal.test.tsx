@@ -20,6 +20,7 @@ function spotBalanceRejection() {
 
 const mocks = vi.hoisted(() => ({
 	spotTotal: "1000",
+	bookLevels: [[{ px: "24.9", sz: "500" }], [{ px: "25", sz: "500" }]],
 	closeSwap: vi.fn(),
 	opening: "swap:1" as string | null,
 	owner: "0x1111111111111111111111111111111111111111",
@@ -148,7 +149,7 @@ vi.mock("@/lib/hyperliquid", async () => {
 		useSubscription: () => ({
 			data: {
 				coin: "@107",
-				levels: [[{ px: "24.9", sz: "500" }], [{ px: "25", sz: "500" }]],
+				levels: mocks.bookLevels,
 			},
 			status: "active",
 			isStale: false,
@@ -213,6 +214,7 @@ describe("SpotSwapModal submission", () => {
 		mocks.modalType = "swap";
 		mocks.owner = "0x1111111111111111111111111111111111111111";
 		mocks.spotTotal = "1000";
+		mocks.bookLevels = [[{ px: "24.9", sz: "500" }], [{ px: "25", sz: "500" }]];
 		container = document.createElement("div");
 		document.body.appendChild(container);
 		root = createI18nRoot(container);
@@ -302,6 +304,22 @@ describe("SpotSwapModal submission", () => {
 		const expected = getMaxSwapInput(exactBalance, true, DEFAULT_SWAP_SLIPPAGE_BPS, 8);
 		expect(amount?.value).toBe(expected);
 		expect(getMaxSwapInput(Number(exactBalance), true, DEFAULT_SWAP_SLIPPAGE_BPS, 8)).not.toBe(expected);
+	});
+
+	it("signs the slippage bound rounded toward the user, the same price that sized the confirmed debit", () => {
+		mocks.bookLevels = [[{ px: "24.9", sz: "500" }], [{ px: "24.95", sz: "500" }]];
+		act(() => root.render(createElement(SpotSwapModal)));
+		const amount = container.querySelector<HTMLInputElement>('input[aria-label="Swap amount"]');
+		if (!amount) throw new Error("Expected the swap amount input");
+		act(() => setInputValue(amount, "101"));
+		act(() => setInputValue(amount, "100"));
+		mocks.submitOrder.mockImplementationOnce(() => new Promise(() => {}));
+
+		act(() => confirm().click());
+
+		const params = mocks.submitOrder.mock.calls[0]?.[0];
+		expect(params?.orders[0]).toMatchObject({ b: true, p: "25.199", s: "4" });
+		expect(() => mocks.executionGuard?.(params)).not.toThrow();
 	});
 
 	it("hides the dialog at click and creates one scoped pending task before receiving the outcome", async () => {

@@ -14,6 +14,7 @@ import {
 	buildOrders,
 	formatPriceForOrder,
 	formatSizeForOrder,
+	getOffTickPriceExample,
 	isValidSizeDecimalsForAsset,
 } from "@/domain/trade/orders";
 import { resolvePositionMarketCloseSize } from "@/domain/trade/position-market-close";
@@ -280,10 +281,13 @@ function hasSamePositionTpSlOrder(order: ExchangeOrder, existing: ReconcilePosit
 	if (!numericValuesEqual(order.t.trigger.triggerPx, existing.existingPrice)) return false;
 
 	// Older callers only knew dynamic whole-position market TP/SL. Preserve that default while
-	// requiring the expanded snapshot for partial-size and trigger-limit reconciliation.
+	// requiring the expanded snapshot for partial-size and trigger-limit reconciliation. A market leg's
+	// protection price is derived, not edited, and other terminals round it differently, so it never
+	// marks a leg as changed.
 	const existingSize = existing.existingSize ?? "0";
 	const existingIsMarket = existing.existingIsMarket ?? true;
 	if (!numericValuesEqual(order.s, existingSize) || order.t.trigger.isMarket !== existingIsMarket) return false;
+	if (order.t.trigger.isMarket) return true;
 	if (existing.existingLimitPrice !== undefined && !numericValuesEqual(order.p, existing.existingLimitPrice)) {
 		return false;
 	}
@@ -492,6 +496,10 @@ function buildPositionTpSlOrder({
 		const normalizedLimitPrice = toBig(orderPx);
 		const normalizedTriggerPrice = toBig(triggerPx);
 		if (!normalizedLimitPrice?.gt(0)) throw new Error(`${legLabel} limit price is below market precision`);
+		const validLimitPrice = getOffTickPriceExample(limitPriceValue, priceFormat, isBuy ? "buy" : "sell");
+		if (validLimitPrice !== null) {
+			throw new Error(`${legLabel} limit price must be on the tick, e.g., ${validLimitPrice}`);
+		}
 		if (!normalizedTriggerPrice) throw new Error("Trigger price is below market precision");
 		if (isBuy && normalizedLimitPrice.lt(normalizedTriggerPrice)) {
 			throw new Error(`${legLabel} buy limit price must be greater than or equal to the trigger price`);

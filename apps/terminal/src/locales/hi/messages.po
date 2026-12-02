@@ -2742,6 +2742,7 @@ msgid "Deposit native USDC on Arbitrum from your connected wallet."
 msgstr "अपने कनेक्ट किए गए वॉलेट से Arbitrum पर नेटिव USDC जमा करें।"
 
 #: src/components/trade/tradebox/cctp-deposit-tracking-notifier.tsx
+#: src/components/trade/tradebox/cctp-deposit-tracking-notifier.tsx
 #: src/components/trade/tradebox/deposit-modal.tsx
 #: src/components/trade/tradebox/deposit-modal.tsx
 #: src/components/trade/tradebox/embedded-deposit-auto-bridge.tsx
@@ -3336,10 +3337,18 @@ msgstr "अनुमानित APR {0}"
 msgid "Estimated fee"
 msgstr "अनुमानित शुल्क"
 
+#: src/components/earn/earn-action-modal.tsx
+msgid "Estimated from your collateral and the pool's available liquidity. Hyperliquid also applies account and global borrow caps, which this terminal cannot read, so a borrow within this amount can still be rejected."
+msgstr "आपके कोलैटरल और पूल की उपलब्ध लिक्विडिटी से अनुमानित। Hyperliquid खाते और कुल उधार सीमाएँ भी लागू करता है, जिन्हें यह टर्मिनल नहीं पढ़ सकता, इसलिए इस राशि के भीतर का उधार भी अस्वीकार हो सकता है।"
+
 #: src/components/trade/positions/position-reverse-confirmation-modal.tsx
 #: src/domain/trade/order-confirmation.ts
 msgid "Estimated Liquidation Price"
 msgstr "अनुमानित लिक्विडेशन मूल्य"
+
+#: src/components/earn/earn-action-modal.tsx
+msgid "Estimated max"
+msgstr "अनुमानित अधिकतम"
 
 #: src/components/trade/positions/position-close-all-modal.tsx
 #: src/components/trade/positions/position-limit-close-modal.tsx
@@ -3725,6 +3734,7 @@ msgstr "फिल स्थिति"
 #: src/components/trade/tradebox/order-toast.tsx
 #: src/hooks/trade/use-order-display-labels.ts
 #: src/hooks/trade/use-order-display-labels.ts
+#: src/lib/trade/modify-receipt.ts
 #: src/lib/trade/order-notification-copy.ts
 msgid "Filled"
 msgstr "पूर्ण"
@@ -6248,6 +6258,10 @@ msgstr "ऑर्डर प्रकार"
 msgid "Order Value"
 msgstr "ऑर्डर वैल्यू"
 
+#: src/lib/errors/definitions/scale.ts
+msgid "Order value exceeds the amount entered"
+msgstr "ऑर्डर मूल्य दर्ज की गई राशि से अधिक है"
+
 #: src/lib/errors/exchange-error-text.ts
 msgid "Order value must be at least {amount} {token}."
 msgstr "ऑर्डर वैल्यू कम से कम {amount} {token} होनी चाहिए।"
@@ -6853,6 +6867,8 @@ msgstr "कीमत {price} से नीचे"
 msgid "Price grouping"
 msgstr "प्राइस ग्रुपिंग"
 
+#: src/components/trade/positions/position-tpsl-modal.tsx
+#: src/components/trade/positions/position-tpsl-modal.tsx
 #: src/lib/errors/definitions/price-tick.ts
 msgid "Price must be a multiple of the tick size, with at most 5 significant figures. E.g., {validPrice}"
 msgstr "मूल्य टिक साइज़ का गुणज होना चाहिए और उसमें अधिकतम 5 सार्थक अंक हों। उदाहरण: {validPrice}"
@@ -9240,6 +9256,7 @@ msgid "The Arbitrum transaction was submitted, but Circle status is temporarily 
 msgstr "Arbitrum ट्रांज़ैक्शन सबमिट हो गया है, लेकिन Circle की स्थिति अस्थायी रूप से उपलब्ध नहीं है। आपके लौटने पर ट्रैकिंग फिर शुरू हो जाएगी।"
 
 #: src/components/trade/tradebox/cctp-deposit-tracking-notifier.tsx
+#: src/components/trade/tradebox/cctp-deposit-tracking-notifier.tsx
 #: src/components/trade/tradebox/deposit-modal.tsx
 #: src/components/trade/tradebox/deposit-modal.tsx
 #: src/components/trade/tradebox/embedded-deposit-auto-bridge.tsx
@@ -9370,6 +9387,7 @@ msgstr "मेल खाता मास्टर वॉलेट इस खा�
 msgid "The minimum supply is $1."
 msgstr "न्यूनतम सप्लाई $1 है।"
 
+#: src/components/trade/order-reconciliation.tsx
 #: src/components/trade/order-reconciliation.tsx
 msgid "The modification was not confirmed. Review the order before retrying."
 msgstr "संशोधन की पुष्टि नहीं हुई। फिर प्रयास करने से पहले ऑर्डर की समीक्षा करें।"
@@ -9885,6 +9903,10 @@ msgstr "यह गैस-मुक्त हस्ताक्षर तेज�
 #: src/components/vaults/vaults-list.tsx
 msgid "This is a definitive empty result for the selected filter."
 msgstr "यह चुने गए फ़िल्टर के लिए निश्चित रूप से खाली परिणाम है।"
+
+#: src/components/trade/positions/send-modal.tsx
+msgid "This is a HyperCore system address used for transfers to HyperEVM. Send cannot transfer to it."
+msgstr "यह HyperEVM पर ट्रांसफ़र के लिए इस्तेमाल होने वाला HyperCore सिस्टम पता है। भेजें से इस पते पर ट्रांसफ़र नहीं किया जा सकता।"
 
 #: src/components/trade/components/mobile-agent-qr-scanner.tsx
 msgid "This is a WalletConnect QR. Scan the Link Desktop Wallet QR instead."

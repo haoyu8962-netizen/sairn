@@ -2742,6 +2742,7 @@ msgid "Deposit native USDC on Arbitrum from your connected wallet."
 msgstr "أودِع USDC الأصلية على Arbitrum من محفظتك المتصلة."
 
 #: src/components/trade/tradebox/cctp-deposit-tracking-notifier.tsx
+#: src/components/trade/tradebox/cctp-deposit-tracking-notifier.tsx
 #: src/components/trade/tradebox/deposit-modal.tsx
 #: src/components/trade/tradebox/deposit-modal.tsx
 #: src/components/trade/tradebox/embedded-deposit-auto-bridge.tsx
@@ -3336,10 +3337,18 @@ msgstr "معدل العائد السنوي التقديري {0}"
 msgid "Estimated fee"
 msgstr "الرسوم المقدرة"
 
+#: src/components/earn/earn-action-modal.tsx
+msgid "Estimated from your collateral and the pool's available liquidity. Hyperliquid also applies account and global borrow caps, which this terminal cannot read, so a borrow within this amount can still be rejected."
+msgstr "تقدير مبني على ضمانك والسيولة المتاحة في المجمع. تطبّق Hyperliquid أيضًا حدود اقتراض للحساب وحدودًا عامة لا تستطيع هذه المنصة قراءتها، لذا قد يُرفض اقتراض ضمن هذا المبلغ."
+
 #: src/components/trade/positions/position-reverse-confirmation-modal.tsx
 #: src/domain/trade/order-confirmation.ts
 msgid "Estimated Liquidation Price"
 msgstr "سعر التصفية المقدر"
+
+#: src/components/earn/earn-action-modal.tsx
+msgid "Estimated max"
+msgstr "الأقصى التقديري"
 
 #: src/components/trade/positions/position-close-all-modal.tsx
 #: src/components/trade/positions/position-limit-close-modal.tsx
@@ -3725,6 +3734,7 @@ msgstr "حالة التنفيذ"
 #: src/components/trade/tradebox/order-toast.tsx
 #: src/hooks/trade/use-order-display-labels.ts
 #: src/hooks/trade/use-order-display-labels.ts
+#: src/lib/trade/modify-receipt.ts
 #: src/lib/trade/order-notification-copy.ts
 msgid "Filled"
 msgstr "منفذ"
@@ -6248,6 +6258,10 @@ msgstr "نوع الأمر"
 msgid "Order Value"
 msgstr "قيمة الطلب"
 
+#: src/lib/errors/definitions/scale.ts
+msgid "Order value exceeds the amount entered"
+msgstr "قيمة الأمر تتجاوز المبلغ المُدخل"
+
 #: src/lib/errors/exchange-error-text.ts
 msgid "Order value must be at least {amount} {token}."
 msgstr "يجب ألا تقل قيمة الأمر عن {amount} {token}."
@@ -6853,6 +6867,8 @@ msgstr "السعر أدنى من {price}"
 msgid "Price grouping"
 msgstr "تجميع الأسعار"
 
+#: src/components/trade/positions/position-tpsl-modal.tsx
+#: src/components/trade/positions/position-tpsl-modal.tsx
 #: src/lib/errors/definitions/price-tick.ts
 msgid "Price must be a multiple of the tick size, with at most 5 significant figures. E.g., {validPrice}"
 msgstr "يجب أن يكون السعر من مضاعفات حجم التكة، وألا يتجاوز 5 أرقام معنوية. مثال: {validPrice}"
@@ -9240,6 +9256,7 @@ msgid "The Arbitrum transaction was submitted, but Circle status is temporarily 
 msgstr "أُرسلت معاملة Arbitrum، لكن حالة Circle غير متاحة مؤقتًا. سيُستأنف التتبع عند عودتك."
 
 #: src/components/trade/tradebox/cctp-deposit-tracking-notifier.tsx
+#: src/components/trade/tradebox/cctp-deposit-tracking-notifier.tsx
 #: src/components/trade/tradebox/deposit-modal.tsx
 #: src/components/trade/tradebox/deposit-modal.tsx
 #: src/components/trade/tradebox/embedded-deposit-auto-bridge.tsx
@@ -9370,6 +9387,7 @@ msgstr "توقّع المحفظة الرئيسية المطابقة موافقة
 msgid "The minimum supply is $1."
 msgstr "الحد الأدنى للإيداع هو 1 دولار."
 
+#: src/components/trade/order-reconciliation.tsx
 #: src/components/trade/order-reconciliation.tsx
 msgid "The modification was not confirmed. Review the order before retrying."
 msgstr "لم يُؤكد التعديل. راجع الأمر قبل إعادة المحاولة."
@@ -9885,6 +9903,10 @@ msgstr "ينشئ هذا التوقيع المعفى من رسوم الغاز م�
 #: src/components/vaults/vaults-list.tsx
 msgid "This is a definitive empty result for the selected filter."
 msgstr "هذه نتيجة فارغة نهائية لعامل التصفية المحدد."
+
+#: src/components/trade/positions/send-modal.tsx
+msgid "This is a HyperCore system address used for transfers to HyperEVM. Send cannot transfer to it."
+msgstr "هذا عنوان نظام في HyperCore يُستخدم للتحويلات إلى HyperEVM. لا يمكن لميزة الإرسال التحويل إليه."
 
 #: src/components/trade/components/mobile-agent-qr-scanner.tsx
 msgid "This is a WalletConnect QR. Scan the Link Desktop Wallet QR instead."

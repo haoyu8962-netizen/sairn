@@ -2469,6 +2469,7 @@ msgid "Deposit native USDC on Arbitrum from your connected wallet."
 msgstr "接続中のウォレットから Arbitrum 上のネイティブ USDC を入金します。"
 
 #: src/components/trade/tradebox/cctp-deposit-tracking-notifier.tsx
+#: src/components/trade/tradebox/cctp-deposit-tracking-notifier.tsx
 #: src/components/trade/tradebox/deposit-modal.tsx
 #: src/components/trade/tradebox/deposit-modal.tsx
 #: src/components/trade/tradebox/embedded-deposit-auto-bridge.tsx
@@ -3023,10 +3024,18 @@ msgstr "推定 APR {0}"
 msgid "Estimated fee"
 msgstr "推定手数料"
 
+#: src/components/earn/earn-action-modal.tsx
+msgid "Estimated from your collateral and the pool's available liquidity. Hyperliquid also applies account and global borrow caps, which this terminal cannot read, so a borrow within this amount can still be rejected."
+msgstr "担保と資金プールの利用可能な流動性から推定した値です。Hyperliquid はアカウントと全体の借入上限も適用しますが、この端末はそれを読み取れないため、この金額以内の借入でも拒否されることがあります。"
+
 #: src/components/trade/positions/position-reverse-confirmation-modal.tsx
 #: src/domain/trade/order-confirmation.ts
 msgid "Estimated Liquidation Price"
 msgstr "推定清算価格"
+
+#: src/components/earn/earn-action-modal.tsx
+msgid "Estimated max"
+msgstr "推定最大"
 
 #: src/components/trade/positions/position-close-all-modal.tsx
 #: src/components/trade/positions/position-limit-close-modal.tsx
@@ -3351,6 +3360,7 @@ msgstr "約定状況"
 #: src/components/trade/tradebox/order-toast.tsx
 #: src/hooks/trade/use-order-display-labels.ts
 #: src/hooks/trade/use-order-display-labels.ts
+#: src/lib/trade/modify-receipt.ts
 #: src/lib/trade/order-notification-copy.ts
 msgid "Filled"
 msgstr "約定済み"
@@ -5615,6 +5625,10 @@ msgstr "注文タイプ"
 msgid "Order Value"
 msgstr "注文金額"
 
+#: src/lib/errors/definitions/scale.ts
+msgid "Order value exceeds the amount entered"
+msgstr "注文金額が入力した金額を超えています"
+
 #: src/lib/errors/exchange-error-text.ts
 msgid "Order value must be at least {amount} {token}."
 msgstr "注文金額は {amount} {token} 以上にしてください。"
@@ -6160,6 +6174,8 @@ msgstr "{price} より低い価格"
 msgid "Price grouping"
 msgstr "価格の集約単位"
 
+#: src/components/trade/positions/position-tpsl-modal.tsx
+#: src/components/trade/positions/position-tpsl-modal.tsx
 #: src/lib/errors/definitions/price-tick.ts
 msgid "Price must be a multiple of the tick size, with at most 5 significant figures. E.g., {validPrice}"
 msgstr "価格は呼値単位の倍数で、有効数字は最大 5 桁にしてください。例：{validPrice}"
@@ -8303,6 +8319,7 @@ msgid "The Arbitrum transaction was submitted, but Circle status is temporarily 
 msgstr "Arbitrum トランザクションは送信されましたが、Circle の状況を一時的に取得できません。ページに戻ると追跡を再開します。"
 
 #: src/components/trade/tradebox/cctp-deposit-tracking-notifier.tsx
+#: src/components/trade/tradebox/cctp-deposit-tracking-notifier.tsx
 #: src/components/trade/tradebox/deposit-modal.tsx
 #: src/components/trade/tradebox/deposit-modal.tsx
 #: src/components/trade/tradebox/embedded-deposit-auto-bridge.tsx
@@ -8425,6 +8442,7 @@ msgstr "一致するマスターウォレットが、このアカウント単位
 msgid "The minimum supply is $1."
 msgstr "最低預入額は $1 です。"
 
+#: src/components/trade/order-reconciliation.tsx
 #: src/components/trade/order-reconciliation.tsx
 msgid "The modification was not confirmed. Review the order before retrying."
 msgstr "変更を確認できませんでした。再試行する前に注文を確認してください。"
@@ -8832,6 +8850,10 @@ msgstr "このガス代不要の署名は、高速取引用の専用 API ウォ�
 #: src/components/vaults/vaults-list.tsx
 msgid "This is a definitive empty result for the selected filter."
 msgstr "選択したフィルターの結果は、空であることが確認されています。"
+
+#: src/components/trade/positions/send-modal.tsx
+msgid "This is a HyperCore system address used for transfers to HyperEVM. Send cannot transfer to it."
+msgstr "これは HyperEVM への転送に使われる HyperCore のシステムアドレスです。「送金」ではこのアドレスに送れません。"
 
 #: src/components/trade/components/mobile-agent-qr-scanner.tsx
 msgid "This is a WalletConnect QR. Scan the Link Desktop Wallet QR instead."

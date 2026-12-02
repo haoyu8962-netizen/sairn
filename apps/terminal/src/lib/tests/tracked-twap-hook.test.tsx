@@ -812,6 +812,41 @@ describe("useTrackedTwapOrder", () => {
 		expect(hasPendingTwapForAsset("Mainnet", USER, 21)).toBe(true);
 	});
 
+	it("twap_reconciliation_requires_authoritative_order_identity: binds the receipt id before promotion can fail", async () => {
+		const nativeSetItem = Storage.prototype.setItem;
+		let boundBeforePromotion: boolean | undefined;
+		vi.spyOn(Storage.prototype, "setItem").mockImplementation(function (this: Storage, key, value) {
+			if (key.startsWith("sairn-order-asset-reservations") && value.includes("active-twap:99")) {
+				boundBeforePromotion ??= Object.keys(window.localStorage).some(
+					(storedKey) =>
+						!storedKey.startsWith("sairn-order-asset-reservations") &&
+						Boolean(window.localStorage.getItem(storedKey)?.includes('"twapId":99')),
+				);
+				throw new Error("storage unavailable");
+			}
+			return nativeSetItem.call(this, key, value);
+		});
+		mocks.mutateAsync.mockResolvedValueOnce({
+			status: "ok",
+			response: { type: "twapOrder", data: { status: { running: { twapId: 99 } } } },
+		});
+		if (!hookValue) throw new Error("Expected tracked TWAP hook");
+
+		let result: Awaited<ReturnType<typeof hookValue.submitTwap>> | undefined;
+		await act(async () => {
+			result = await hookValue?.submitTwap(createParams(22), {
+				coin: "BTC",
+				riskContext: CROSS_PERP_RISK_CONTEXT,
+			});
+		});
+
+		expect(result?.state).toBe("reconciling");
+		expect(boundBeforePromotion).toBe(true);
+		const submissionId = result?.state === "reconciling" ? result.submissionId : "";
+		const submission = getPendingTwapActions().resolve(submissionId);
+		expect(submission?.twapId).toBe(99);
+	});
+
 	it("blocks synchronous reentry before a TWAP exchange request settles", async () => {
 		let resolveRequest: ((value: unknown) => void) | undefined;
 		mocks.mutateAsync.mockReturnValueOnce(

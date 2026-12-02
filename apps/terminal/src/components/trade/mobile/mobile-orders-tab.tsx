@@ -65,6 +65,7 @@ import {
 	useSubscription,
 } from "@/lib/hyperliquid";
 import { getMarketDexLabel, getMarketListLabel } from "@/lib/hyperliquid/markets/helper";
+import { settleModifyReceipt } from "@/lib/trade/modify-receipt";
 import {
 	isClosePositionOrder,
 	isMarketTriggerOrder,
@@ -85,6 +86,7 @@ import { useOrderEntryActions } from "@/stores/use-order-entry-store";
 import type { OrderQueueItem } from "@/stores/use-order-queue-store";
 import {
 	getPendingTradingActionActions,
+	modificationTargetsOid,
 	usePendingOrderCancellations,
 	usePendingOrderModifications,
 } from "@/stores/use-pending-trading-action-store";
@@ -689,7 +691,7 @@ export function MobileOrdersTab({ className, disclosureState, scrollMode = "cont
 			modifyPhaseRef.current !== "idle" ||
 			pendingScopes.size > 0 ||
 			sharedCancellingOids.has(order.oid) ||
-			sessionModifications.some((action) => action.oid === order.oid)
+			sessionModifications.some((action) => modificationTargetsOid(action, order.oid))
 		) {
 			return;
 		}
@@ -782,6 +784,7 @@ export function MobileOrdersTab({ className, disclosureState, scrollMode = "cont
 			owner: session.clientKey,
 			oid: target.size.order.oid,
 			originalSize: target.size.order.sz,
+			originalOrigSz: target.size.order.origSz,
 			originalTriggerPx: target.size.order.triggerPx,
 			originalLimitPx: target.size.order.limitPx,
 			...plan.expectation,
@@ -812,8 +815,7 @@ export function MobileOrdersTab({ className, disclosureState, scrollMode = "cont
 		try {
 			const result = await modifyOrders(plan.params);
 			throwIfAnyResponseError(result.response?.data?.statuses);
-			getPendingTradingActionActions().markModificationAwaiting(execution.actionId);
-			syncPendingTradingActionFeedback({ ...pendingAction, phase: "awaiting" }, "modify");
+			settleModifyReceipt(pendingAction, result.response?.data?.statuses);
 			if (!mountedRef.current || modifyExecutionRef.current !== execution) return;
 			const live = liveModifyContextRef.current;
 			if (getModifyPhase() !== "submitting" || !isModifyExecutionSessionCurrent(execution, live)) {
@@ -1272,7 +1274,7 @@ export function MobileOrdersTab({ className, disclosureState, scrollMode = "cont
 									modifyDisabled={
 										!canResolveOrderEditMarket(markets, market !== undefined) ||
 										isModifyBusy ||
-										sessionModifications.some((action) => action.oid === order.oid) ||
+										sessionModifications.some((action) => modificationTargetsOid(action, order.oid)) ||
 										pendingScopes.size > 0 ||
 										sharedCancellingOids.has(order.oid)
 									}

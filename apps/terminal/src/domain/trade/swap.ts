@@ -3,6 +3,7 @@ import { DEFAULT_QUOTE_TOKEN, FILLED_AMOUNT_MIN_DECIMALS } from "@/config/app";
 import { ORDER_MIN_NOTIONAL_USD } from "@/config/trade";
 import { STABLE_PAIR_FEE_SCALE } from "@/domain/trade/fees";
 import { builderFeeTenthsBpsToRate } from "@/domain/trade/order-fee-quote";
+import { formatLimitPriceForOrder } from "@/domain/trade/orders";
 import type { SpotMarketInfo } from "@/lib/hyperliquid/hooks/useMarketsInfo";
 import type { SpotToken } from "@/lib/hyperliquid/markets";
 import { formatDecimalFloor, toBig } from "@/lib/trade/numbers";
@@ -25,6 +26,7 @@ interface BuildSwapQuoteParams {
 	bids: SwapBookLevel[] | undefined;
 	asks: SwapBookLevel[] | undefined;
 	referencePrice?: string;
+	assetId: number;
 	szDecimals: number;
 	slippageBps: number;
 	takerFeeRate: number;
@@ -153,6 +155,7 @@ export function buildSwapQuote({
 	bids,
 	asks,
 	referencePrice,
+	assetId,
 	szDecimals,
 	slippageBps,
 	takerFeeRate,
@@ -168,9 +171,12 @@ export function buildSwapQuote({
 	if (!levels || !bestPrice || bestPrice.lte(0)) return null;
 
 	const slippageFraction = Big(slippageBps).div(BPS_DIVISOR);
-	const limitPrice = isBuying
+	const slippageBound = isBuying
 		? bestPrice.times(Big(1).plus(slippageFraction))
 		: bestPrice.times(Big(1).minus(slippageFraction));
+	const signedLimitPrice = formatLimitPriceForOrder(slippageBound, { assetId, szDecimals }, isBuying ? "buy" : "sell");
+	const limitPrice = toBig(signedLimitPrice);
+	if (!limitPrice || limitPrice.lte(0)) return null;
 	const parsedReferencePrice = toBig(referencePrice);
 	const sizeReferencePrice = isBuying ? bestPrice : parsedReferencePrice?.gt(0) ? parsedReferencePrice : bestPrice;
 	const requestedSize = (isBuying ? amountValue.div(sizeReferencePrice) : amountValue).round(szDecimals, Big.roundDown);
@@ -214,7 +220,7 @@ export function buildSwapQuote({
 		filledInput: filledInput.toString(),
 		isPartial: filledSize.lt(requestedSize),
 		isBelowMinimumNotional: orderNotional.lt(ORDER_MIN_NOTIONAL_USD),
-		limitPrice: limitPrice.toString(),
+		limitPrice: signedLimitPrice,
 		maxInput: maxInput.toString(),
 		orderNotional: orderNotional.toString(),
 		orderSize: requestedSize.toString(),

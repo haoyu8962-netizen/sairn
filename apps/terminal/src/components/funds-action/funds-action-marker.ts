@@ -18,13 +18,26 @@ export interface FundsActionHistoryBaseline {
 	version: 1;
 	observedAt: number;
 	hashes: readonly string[];
+	/**
+	 * Set when the hashes come from a complete paginated ledger read (Vault, since 2026-12-01). A Vault marker
+	 * saved earlier holds only the first page and is never matched automatically.
+	 */
+	paginated?: true;
 }
+
+/**
+ * Where a Vault baseline reads the owner's balance: the main perp dex `withdrawable`, or spot USDC that is not on hold
+ * for a Unified or Portfolio Margin account, whose perp dex states are not meaningful.
+ */
+export type FundsActionVaultBalanceSource = "perp" | "spot";
 
 export type FundsActionStateBaseline =
 	| {
 			kind: "vault";
 			vaultEquity: string;
 			withdrawable: string;
+			/** Missing on a marker saved before 2026-12-01, which always read the perp balance. */
+			balanceSource?: FundsActionVaultBalanceSource;
 	  }
 	| {
 			kind: "staking";
@@ -84,6 +97,7 @@ function isHistoryBaseline(value: unknown): value is FundsActionHistoryBaseline 
 	const candidate = value as Partial<FundsActionHistoryBaseline>;
 	return (
 		candidate.version === 1 &&
+		(candidate.paginated === undefined || candidate.paginated === true) &&
 		isSafeTimestamp(candidate.observedAt) &&
 		Array.isArray(candidate.hashes) &&
 		candidate.hashes.every((hash) => typeof hash === "string" && HASH_PATTERN.test(hash)) &&
@@ -99,7 +113,13 @@ function isStateBaseline(value: unknown): value is FundsActionStateBaseline {
 	if (!value || typeof value !== "object") return false;
 	const candidate = value as Partial<FundsActionStateBaseline> & Record<string, unknown>;
 	if (candidate.kind === "vault") {
-		return isUnsignedDecimalValue(candidate.vaultEquity) && isUnsignedDecimalValue(candidate.withdrawable);
+		return (
+			isUnsignedDecimalValue(candidate.vaultEquity) &&
+			isUnsignedDecimalValue(candidate.withdrawable) &&
+			(candidate.balanceSource === undefined ||
+				candidate.balanceSource === "perp" ||
+				candidate.balanceSource === "spot")
+		);
 	}
 	if (candidate.kind !== "staking") return false;
 	return (

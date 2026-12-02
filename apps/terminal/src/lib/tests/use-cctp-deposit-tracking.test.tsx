@@ -61,6 +61,18 @@ describe("useCctpDepositTracking cross-tab reactivity", () => {
 		trackingData = undefined;
 		trackingError = null;
 		vi.stubGlobal("fetch", vi.fn().mockResolvedValue(createSourceReceiptResponse(null)));
+		Object.defineProperty(window.navigator, "locks", {
+			configurable: true,
+			value: {
+				request: vi.fn(
+					async (
+						name: string,
+						_options: LockOptions,
+						callback: (lock: Lock | null) => unknown | PromiseLike<unknown>,
+					) => callback({ name, mode: "exclusive" } as Lock),
+				),
+			},
+		});
 	});
 
 	afterEach(() => {
@@ -69,6 +81,7 @@ describe("useCctpDepositTracking cross-tab reactivity", () => {
 		container.remove();
 		window.localStorage.clear();
 		vi.unstubAllGlobals();
+		Reflect.deleteProperty(window.navigator, "locks");
 	});
 
 	function Probe() {
@@ -229,6 +242,37 @@ describe("useCctpDepositTracking cross-tab reactivity", () => {
 		expect(readCctpSponsoredAuthorizationIntent("Mainnet", OWNER)).toBeNull();
 		const rpcRequest = JSON.parse(String(vi.mocked(fetch).mock.calls[0]?.[1]?.body)) as { method?: string };
 		expect(rpcRequest.method).toBe("eth_getTransactionReceipt");
+	});
+
+	it("keeps the sponsored authorization when its receipt arrives but the funds-action lock is unavailable", async () => {
+		Reflect.deleteProperty(window.navigator, "locks");
+		saveCctpSponsoredAuthorizationIntent({
+			authNonce: AUTH_NONCE,
+			env: "Mainnet",
+			owner: OWNER,
+			amount: "5",
+			validBefore: Math.floor(Date.now() / 1000) + 3_600,
+		});
+		saveCctpDepositTrackingRecord({
+			authNonce: AUTH_NONCE,
+			env: "Mainnet",
+			mode: "sponsored",
+			owner: OWNER,
+			sourceHash: SOURCE_HASH,
+			amount: "5",
+		});
+		vi.mocked(fetch).mockImplementation(createSponsoredRecoveryFetch());
+
+		act(() => {
+			root.render(createElement(QueryClientProvider, { client: queryClient }, createElement(Probe)));
+		});
+		await act(async () => {
+			await vi.waitFor(() =>
+				expect(trackingData).toEqual({ status: "forward-submitted", forwardTxHash: FORWARD_HASH }),
+			);
+		});
+
+		expect(readCctpSponsoredAuthorizationIntent("Mainnet", OWNER)?.authNonce).toBe(AUTH_NONCE);
 	});
 
 	it("retains the sponsored authorization tombstone after a skipped recovery receipt", async () => {

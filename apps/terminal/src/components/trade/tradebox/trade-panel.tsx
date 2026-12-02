@@ -19,6 +19,7 @@ import {
 import {
 	getOrderEntryLimitPx,
 	getOrderEntryMarginNotionalForSize,
+	getOrderEntryQuoteCostForSize,
 	getOrderEntryValueForSize,
 } from "@/domain/trade/order/entry-limit-price";
 import {
@@ -198,6 +199,9 @@ export function TradePanel() {
 		sizeInput,
 		limitPx: getOrderEntryLimitPx(entryPriceInput),
 		orderValueForSize: (size: string) => getOrderEntryValueForSize(entryPriceInput, size),
+		quoteCostForSize: isScaleOrderType(orderType)
+			? (size: string) => getOrderEntryQuoteCostForSize(entryPriceInput, size)
+			: undefined,
 		marginNotionalForSize: (size: string) => getOrderEntryMarginNotionalForSize(entryPriceInput, size, side, markPx),
 		reduceOnly,
 		positionSnapshot: {
@@ -230,6 +234,8 @@ export function TradePanel() {
 		spotBuyQuoteCost,
 		sizeValue,
 		sizeForOrder,
+		quoteAmountLimit,
+		exceedsQuoteAmount,
 		orderValue,
 		sideLabels,
 		perpActionLabel,
@@ -497,6 +503,9 @@ export function TradePanel() {
 		triggerPriceNum,
 		scaleOrder,
 		twapOrder,
+		scaleStartPriceInput,
+		scaleEndPriceInput,
+		exceedsQuoteAmount,
 		scaleStartPriceNum,
 		scaleEndPriceNum,
 		scaleLevelsNum,
@@ -712,6 +721,7 @@ export function TradePanel() {
 				orderType,
 				sizeValue,
 				sizeForOrder,
+				quoteAmountLimit,
 				marginMode,
 				slippageBps,
 				reduceOnly,
