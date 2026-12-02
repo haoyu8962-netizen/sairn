@@ -10,7 +10,7 @@
   "summary": "协议审查 B 的 B-04（P3）。金库存取签名后的状态检查改为按账户模式取余额：统一账户与组合保证金账户取现货 USDC 可用额，其他模式取主 dex 永续 withdrawable；资金动作标记的金库基线加可选 balanceSource，存储键与版本不变。签名前只要求所用余额可读；提取不新增失败；组合保证金负余额读作 0。未在真实账户复现过误判 unknown，三项协议事实待测试网核实。Codex 复审 6.5 分后第二轮修正：签名前与锁内只等所需的一份余额，有无法识别的现货行时不推出 0，对账时账户模式读不到即该次尝试失败。只有本地提交，未推送。",
   "thread": null,
   "baseCommit": "27b92299b",
-  "commits": ["815add77a"],
+  "commits": ["a7e931c94"],
   "sources": [
     { "path": "apps/terminal/src/components/vaults/use-vault-action-controller.ts" },
     { "path": "apps/terminal/src/components/vaults/vault-action-domain.ts" },
@@ -147,3 +147,5 @@
 3. 金库提取的入账是否与账本记录同时出现在现货 `total` 里。
 
 本记录修订 [`2026-10-30-p1-vault-dashboard`](2026-10-30-p1-vault-dashboard.md) E1 条的「对账基线不变」（该记录已追加更正链接，原文保留）。不取代任何记录。金库全额提取（`usd: 0`）仍是另立的任务。
+
+2026-12-02 合入：按运营方要求变基到已合入 `claude/b03-b05-send-earn` 的本地 `main`（`7faa64e67`）后快进合入。只有 `CHANGELOG.md` 文本冲突，两边条目并列保留，原文不改。变基改写了提交号：`815add77a`→`a7e931c94`、`95c854555`→`27539c0f6`、`83fac8b39`→`c1c0dbce4`、`ce90a94bb`→`5c1d648ab`、`f5b1d5844`→`41235dd9f`、`8550978a8`→`36806b785`；元数据 `commits` 已改为新提交号，正文里的旧提交号指变基前的同一改动。`git range-diff` 核对：除 `CHANGELOG.md` 的上下文外逐提交一致。三个分支全部合入后的本地 `main`（`7b4c1e73f`）上，`pnpm --filter @sairn/terminal typecheck`、`pnpm memory:check`、`pnpm memory:test` 通过；合入后没有再跑 Vitest。

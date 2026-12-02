@@ -10,7 +10,7 @@
   "summary": "运营方要求待决项先看 app.hyperliquid.xyz 的实践与官方开发文档再决定。读取 2026-12-01 官方生产打包代码（445 个文件，未登录、未签名）与 Hyperliquid 文档后裁定：B-05 Send 拦截全部 HyperCore 系统地址（比官方严，原因是 Sairn 没有官方独立 EVM 划转弹层的保护）；B-03 不改 Max、只更正文档并补测试；B-04 对账余额按账户模式取值；B-01 跟进 (b) 充值弹窗的「状态未知」与页面通知器的后续结果合并为同一条通知（本分支，跟随官方一笔充值一个 toast ID）。B-05/B-03 与 B-04 各在自己的分支。只做本地提交。",
   "thread": null,
   "baseCommit": "27b92299",
-  "commits": ["609cf245", "c1af4504", "1b0d0dab"],
+  "commits": ["9f23cc8d", "a81d8cd1", "5450f78a"],
   "sources": [
     { "url": "https://app.hyperliquid.xyz/trade/HYPE" },
     { "url": "https://hyperliquid.gitbook.io/hyperliquid-docs/onboarding/how-to-use-the-hyperevm" },
@@ -67,3 +67,4 @@
 
 - B-05/B-03、B-04 各有自己的任务记录（各自分支）。
 - 本记录不取代旧记录；`2026-12-01-protocol-audit-b-funds-followup` 中「待运营方决定」的各项由本记录给出裁定。
+- 2026-12-02 合入：按运营方要求变基到已合入 B-03/B-05 与 B-04 分支的本地 `main`（`36806b785`）后快进合入。只有 `CHANGELOG.md` 文本冲突，两边条目并列保留，原文不改；B-03/B-05 分支也改过的 13 个语言目录自动合并，没有冲突。变基改写了提交号：`609cf2450`→`9f23cc8d9`、`6e48c5801`→`82236aef3`、`c1af45043`→`a81d8cd11`、`1b0d0dab0`→`5450f78ad`、`be8ecc8d5`→`8befdde2b`、`5b5507653`→`7b4c1e73f`；元数据 `commits` 已改为新提交号。`git range-diff` 核对：除 `CHANGELOG.md` 的上下文外逐提交一致。三个分支全部合入后的本地 `main`（`7b4c1e73f`）上，`pnpm --filter @sairn/terminal typecheck`、`pnpm memory:check`、`pnpm memory:test` 通过；合入后没有再跑 Vitest。

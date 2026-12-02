@@ -142,3 +142,4 @@ Hyperliquid 文档《How to use the HyperEVM》写明，向 `0x2222…` 发送 H
 - B-03 拿到真实上限拒绝原文后，在 `lib/errors/exchange-error-text.ts` 加精确匹配，并在 `action-error.test.ts` 和 `earn-action-modal.test.tsx` 补用例。组合保证金的 `Borrow Cap Used` / `PM Cap Used` 留到组合保证金开放之前处理。
 - 如果以后要做 HyperCore→HyperEVM 划转，应另做独立弹层：披露 HYPE gas、按 EVM 精度截断、提示核实合约、排除部分代币，并强制走 `sendAsset` spot→spot。在那之前，Send 继续拦截所有系统地址。
 - B-04 不在本分支。
+- 2026-12-02 合入：本分支的基线就是当时的本地 `main`，变基无改动，按运营方要求快进合入，提交号不变。随后 B-04 与充值提示两个分支变基后依次合入。三个分支全部合入后的本地 `main`（`7b4c1e73f`）上，`pnpm --filter @sairn/terminal typecheck`、`pnpm memory:check`、`pnpm memory:test` 通过；合入后没有再跑 Vitest。
