@@ -728,6 +728,28 @@ describe("TwapReconciliation", () => {
 		expect(mocks.successToast).not.toHaveBeenCalled();
 	});
 
+	it("does not count a TWAP ID from the pre-submit baseline towards ambiguity", async () => {
+		const submission = addSubmission({ queueId: "baseline-known", activeKnownIds: [52] });
+		const state = createTwapState();
+		mocks.activeData = {
+			dex: "",
+			user: USER,
+			states: [
+				[52, state],
+				[53, state],
+			],
+		};
+
+		await act(async () => root.render(createReconciliation()));
+
+		expect(createPendingTwapStore(window.localStorage).getState().actions.readSubmission(submission.id)).toMatchObject({
+			activeBaseline: { ready: true },
+			historyBaseline: { ready: true },
+		});
+		expect(getPendingTwapActions().readSubmission(submission.id)?.twapId).toBeUndefined();
+		expect(getOrderQueueItem("baseline-known")?.status).toBe("confirming");
+	});
+
 	it("prefers an exchange history error over an active snapshot for the same TWAP ID", async () => {
 		addSubmission({ twapId: 53 });
 		const state = createTwapState();
@@ -808,6 +830,21 @@ describe("TwapReconciliation", () => {
 
 		expect(hasPendingTwapForAsset("Mainnet", USER, 7)).toBe(true);
 		expect(mocks.successToast).not.toHaveBeenCalled();
+	});
+
+	it("does not settle a bound TWAP from an active row whose fields do not match the order", async () => {
+		const submission = addSubmission({ queueId: "mismatched-active", twapId: 54 });
+		await reservePendingSubmission(submission, submission.createdAt + 60 * 60_000);
+		const held = holdAssetLockRequests();
+		mocks.activeData = { dex: "", user: USER, states: [[54, createTwapState({ minutes: 60 })]] };
+
+		await act(async () => root.render(createReconciliation()));
+
+		expect(held).toHaveLength(0);
+		expect(hasReservation(submission.id)).toBe(true);
+		expect(hasActiveTwapReservation(54)).toBe(false);
+		expect(getOrderQueueItem("mismatched-active")?.status).toBe("confirming");
+		expect(getPendingTwapActions().readSubmission(submission.id)).toMatchObject({ id: submission.id, twapId: 54 });
 	});
 
 	it("releases the TWAP lock and warns when positive reconciliation times out", async () => {
@@ -1280,13 +1317,17 @@ describe("TwapReconciliation", () => {
 			expectNoActiveReservation();
 		});
 
-		it.each([42, 0])(
-			"releases the pending and the exact active reservation of an ended TWAP in the one lease it settles in (ID %i)",
-			async (twapId) => {
+		it.each([
+			{ twapId: 42, neighbour: 43 },
+			{ twapId: 0, neighbour: 1 },
+			{ twapId: 4_294_967_296, neighbour: 0 },
+		])(
+			"releases the pending and the exact active reservation of an ended TWAP in the one lease it settles in (ID $twapId)",
+			async ({ twapId, neighbour }) => {
 				const submission = addSubmission({ queueId: "same-lease", twapId });
 				await reservePendingSubmission(submission, submission.createdAt + 60 * 60_000);
 				await reserveActiveTwap(twapId);
-				await reserveActiveTwap(twapId + 1);
+				await reserveActiveTwap(neighbour);
 				expect(hasReservation(submission.id)).toBe(true);
 				expect(hasActiveTwapReservation(twapId)).toBe(true);
 				const held = holdAssetLockRequests();
@@ -1302,7 +1343,7 @@ describe("TwapReconciliation", () => {
 				expect(held).toHaveLength(1);
 				expect(hasReservation(submission.id)).toBe(false);
 				expect(hasActiveTwapReservation(twapId)).toBe(false);
-				expect(hasActiveTwapReservation(twapId + 1)).toBe(true);
+				expect(hasActiveTwapReservation(neighbour)).toBe(true);
 				const item = getOrderQueueItem("same-lease");
 				expect(item?.status).toBe("canceled");
 				expect(item?.message && i18n._(item.message)).toBe("TWAP terminated");
@@ -1950,28 +1991,33 @@ describe("TwapReconciliation", () => {
 			},
 		);
 
-		it("does not claim a matching TWAP that waits for its trigger without a receipt id", async () => {
-			const trigger = { px: "2500", above: true };
-			const held = holdAssetLockRequests();
-			await act(async () => root.render(createReconciliation()));
-			const submission = await act(async () => addSubmission({ queueId: "waiting-trigger", intent: { trigger } }));
-			mocks.historyData = {
-				user: USER,
-				isSnapshot: true,
-				history: [
-					{ twapId: 80, state: createTwapState({ trigger }), time: 200, status: { status: "waitingForTrigger" } },
-				],
-			};
-			await act(async () => root.render(createReconciliation()));
-			expect(held).toHaveLength(0);
-			expect(getOrderQueueItem("waiting-trigger")?.status).toBe("confirming");
-			expect(getPendingTwapActions().readSubmission(submission.id)?.twapId).toBeUndefined();
+		it.each(["activated", "waitingForTrigger", "finished", "terminated", "stopped", "error"] as const)(
+			"does not claim a unique matching TWAP in history as %s without a receipt id",
+			async (historyStatus) => {
+				const trigger = { px: "2500", above: true };
+				const held = holdAssetLockRequests();
+				await act(async () => root.render(createReconciliation()));
+				const submission = await act(async () => addSubmission({ queueId: "waiting-trigger", intent: { trigger } }));
+				const status =
+					historyStatus === "error"
+						? { status: historyStatus, description: "TWAP rejected" }
+						: { status: historyStatus };
+				mocks.historyData = {
+					user: USER,
+					isSnapshot: true,
+					history: [{ twapId: 80, state: createTwapState({ trigger }), time: 200, status }],
+				};
+				await act(async () => root.render(createReconciliation()));
+				expect(held).toHaveLength(0);
+				expect(getOrderQueueItem("waiting-trigger")?.status).toBe("confirming");
+				expect(getPendingTwapActions().readSubmission(submission.id)?.twapId).toBeUndefined();
 
-			await act(() => vi.advanceTimersByTimeAsync(TWAP_RECONCILIATION_CONFIRMATION_WINDOW_MS));
-			expect(getOrderQueueItem("waiting-trigger")?.status).toBe("unconfirmed");
-			expect(getPendingTwapActions().readSubmission(submission.id)?.twapId).toBeUndefined();
-			expect(held).toHaveLength(0);
-		});
+				await act(() => vi.advanceTimersByTimeAsync(TWAP_RECONCILIATION_CONFIRMATION_WINDOW_MS));
+				expect(getOrderQueueItem("waiting-trigger")?.status).toBe("unconfirmed");
+				expect(getPendingTwapActions().readSubmission(submission.id)?.twapId).toBeUndefined();
+				expect(held).toHaveLength(0);
+			},
+		);
 
 		it("follows the receipt id even when an earlier TWAP with the same fields is listed", async () => {
 			const submission = addSubmission({ twapId: 99 });

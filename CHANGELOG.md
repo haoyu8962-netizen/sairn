@@ -275,8 +275,8 @@ changes, not evidence that a build has been deployed or accepted on real devices
   returned id the order is reported unconfirmed instead. An ending that arrives while the terminal
   waits for another tab is reported instead of "started".
 - A TWAP termination whose result was unknown is no longer reported as Terminated, or as finished before it
-  could be terminated, when the TWAP history lists two different endings in the same second; it stays
-  unconfirmed.
+  could be terminated, when the newest second of the TWAP's history lists two different endings and no later
+  entry settles it; it then stays unconfirmed.
 - An order modification whose request timed out is no longer reported as Modified when the original
   order simply filled down to the requested size. Modifications follow the order id the exchange
   returns, and a modification that filled at once is reported as filled, or as partially filled when
