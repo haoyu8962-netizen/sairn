@@ -1162,7 +1162,10 @@ have an install capability.
   release reviews them.
 - The mobile Email and WalletConnect entries launch Privy with explicit login
   methods; wallet selection remains Ethereum-only. An authenticated user takes
-  the explicit reconnect path instead of starting a new login flow.
+  the explicit reconnect path instead of starting a new login flow. In the phone
+  chooser, show Email, OR, then WalletConnect for login, or Reconnect wallet
+  for an authenticated session. Link Desktop Wallet follows these choices
+  when enabled, before any available PWA offer.
 - The PWA entry is capability-driven. Show it only for a captured browser
   install prompt or supported iOS instructions, and hide it when installed or
   unsupported.

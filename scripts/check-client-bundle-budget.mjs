@@ -331,7 +331,11 @@ const budgets = {
 		// Raised 2026-12-02 by +413 for the protocol audit fixes (see the total above): +385 measured, pairing off
 		// 131,951 minus main bb03ffc2's 131,566 (pairing on +377), plus 28 bytes of room the operator asked for, so the
 		// protocol builds keep the 400 (off) and 413 (on) bytes the p43 decision set instead of main's 372 and 377.
-		{ name: "trade-terminal-page", baselineGzipBytes: 128_351, allowedIncreaseBytes: 4_000 },
+		// Raised 2026-12-02 by +521 for the first-order changes (PR #51: draft-only validation while disconnected, the phone
+		// side labels and the draft fieldsets): pairing off 132,077 minus main 86daf20b's 131,556 (pairing on +513:
+		// 132,070 minus 131,557), so the protocol room above stays where the previous raise left it. First measured on
+		// 2026-12-01 against main 9a1b4e8e at +530 (docs/terminal-performance-baseline.md).
+		{ name: "trade-terminal-page", baselineGzipBytes: 128_872, allowedIncreaseBytes: 4_000 },
 		// Raised 2026-11-27 by +866 for the same fixes (selector busy and retry states, favourites highlight, row
 		// accessibility): pairing on 16,275 minus main ce3259b6's 15,409 (pairing off +847).
 		{ name: "token-selector-popup", baselineGzipBytes: 15_221, allowedIncreaseBytes: 1_500 },

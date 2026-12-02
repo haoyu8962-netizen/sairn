@@ -8,7 +8,7 @@ import { TRADE_PANEL_LABELS } from "@/config/trade-panel-labels";
 import { useOrderEntryData } from "@/hooks/trade/use-order-entry-data";
 import { useIsMobile } from "@/hooks/use-mobile";
 import { areFontsReady, fontTextForLocale, waitForFonts } from "@/lib/fonts/font-readiness";
-import { dynamicActivate } from "@/lib/i18n";
+import { dynamicActivate, i18nReady } from "@/lib/i18n";
 import { createI18nRoot } from "@/lib/tests/harness/react";
 import { toNumberOrZero } from "@/lib/trade/numbers";
 import { messages } from "@/locales/en/messages.po";
@@ -229,5 +229,4 @@ function Fixture() {
 }
 const root = document.getElementById("root");
 if (!root) throw new Error("Missing fixture root");
-i18n.loadAndActivate({ locale: "en", messages });
-createI18nRoot(root).render(<Fixture />);
+void i18nReady.then(() => createI18nRoot(root).render(<Fixture />));

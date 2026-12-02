@@ -189,7 +189,7 @@ describe("WalletModal", () => {
 		expect(testState.reconnectWallet).toHaveBeenCalledTimes(2);
 	});
 
-	it("shows the official mobile connection order before opening the QR scanner", async () => {
+	it("opens the QR scanner from the last mobile connection method", async () => {
 		testState.isMobileQrSurface = true;
 		const onOpenChange = vi.fn();
 		const { WalletModal } = await import("@/components/trade/components/wallet-modal");
@@ -199,12 +199,28 @@ describe("WalletModal", () => {
 		});
 
 		expect(testState.login).not.toHaveBeenCalled();
-		expect(getButtonLabels(container)).toEqual(["Link Desktop Wallet", "Log in with Email", "WalletConnect"]);
+		expect(getButtonLabels(container)).toEqual(["Log in with Email", "WalletConnect", "Link Desktop Wallet"]);
 		expect(container.querySelector("h2")?.textContent).toBe("Connect");
 
 		act(() => findButton(container, "Link Desktop Wallet")?.click());
 		expect(container.textContent).toContain("In-app QR scanner");
 		expect(testState.login).not.toHaveBeenCalled();
+	});
+
+	it("places desktop linking after login or reconnect and before the available PWA offer in DOM order", async () => {
+		testState.isMobileQrSurface = true;
+		testState.pwaCapability = "ios-instructions";
+		const { WalletModal } = await import("@/components/trade/components/wallet-modal");
+		for (const authenticated of [false, true]) {
+			testState.authenticated = authenticated;
+			act(() => root.render(createElement(WalletModal, { open: true, onOpenChange: vi.fn() })));
+			const choices = container.querySelectorAll("button, div[aria-hidden='true']");
+			expect(Array.from(choices, (choice) => choice.textContent?.trim())).toEqual([
+				...(authenticated ? ["Reconnect wallet"] : ["Log in with Email", "OR", "WalletConnect"]),
+				"Link Desktop Wallet",
+				"Prefer an app-like experience? Try the PWA.",
+			]);
+		}
 	});
 
 	it("starts only the Privy email flow after closing the mobile chooser", async () => {

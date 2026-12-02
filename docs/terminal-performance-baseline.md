@@ -585,6 +585,55 @@ Limits:
 - Both sides use one fixed identity that names the head commit; that is a label, not the base tree's commit. A release
   is built from the merge commit that carries this change, whose identity differs.
 
+## Trade-page re-baseline for the first-order changes (2026-12-01)
+
+[PR #51](https://github.com/haoyu8962-netizen/sairn/pull/51) (order-form drafts while disconnected, phone perp side
+labels, the phone connect sheet order) failed both production builds in CI: `trade-terminal-page` read 132,065
+(pairing off) and 132,062 (pairing on), +4,127 and +4,124 over the 127,938 baseline against the 4,000-byte allowance.
+Every other budget passed.
+
+Paired protocol builds, run one after the other in two clean detached worktrees on the same machine: `main` `9a1b4e8e`
+and the PR head `b5ca0638`. Both with Node 22.15.0, pnpm 10.21.0, `pnpm install --frozen-lockfile --prefer-offline`,
+the chart library installed with `scripts/fetch-chart-library.mjs --from` a local copy, no `apps/terminal/.env.local`,
+`NODE_ENV=production`, `NITRO_PRESET=node-server` and the same fixed identity
+(`SAIRN_BUILD_SHA=b5ca0638ac8a16db66f44e4b7afdf9130a67f557`, `SAIRN_RELEASE_ID=pr51-first-order-rebaseline`,
+`SAIRN_BUILD_TIME=2026-12-01T00:00:00.000Z`), pairing off then pairing on, each followed by `perf:startup`. Installs,
+chart copies and the four `perf:startup` runs exited 0; the base builds exited 0 and the head builds stopped at this
+budget only. The script and every log are in the Git-ignored `.worklog/2026-12-01/pr51-trade-page-rebaseline/` of the
+branch worktree.
+
+| Metric | `9a1b4e8e` off | `b5ca0638` off | Change | `9a1b4e8e` on | `b5ca0638` on | Change |
+|---|---:|---:|---:|---:|---:|---:|
+| Client chunks | 466 | 466 | 0 | 467 | 467 | 0 |
+| All client JS + CSS | 3,716,968 | 3,717,504 | +536 | 3,719,848 | 3,720,910 | +1,062 |
+| Static trade startup (107 assets) | 1,686,237 | 1,686,628 | +391 | 1,687,264 | 1,687,863 | +599 |
+| Mobile runtime increment | 121,600 | 121,589 | −11 | 121,602 | 121,615 | +13 |
+| Desktop runtime increment | 209,467 | 209,616 | +149 | 209,424 | 209,633 | +209 |
+| `trade-terminal-page` | 131,542 | 132,072 | +530 | 131,527 | 132,049 | +522 |
+
+The growth is the intended code: the draft-only validation path that runs while disconnected, the layout-aware perp
+side labels with their phone message context, and the draft `fieldset` wrappers on both order forms. It cannot be
+removed without removing the behaviour, so this is an intentional re-baseline rather than a regression.
+
+Change to the baselines:
+
+- `trade-terminal-page` is raised by +530 to 128,468; its allowance stays 4,000. Against the new baseline the protocol
+  builds of `b5ca0638` have 396 (off) and 419 (on) bytes left, the same room `main` had before (396 off, 411 on).
+- The other baselines are unchanged.
+
+Limits:
+
+- This is a byte measurement, not a browser timing.
+- Both sides use one fixed identity that names the head commit; that is a label, not the base tree's commit. The CI
+  build of the merge commit and a release precheck use other identities and settings (the p43 precheck read 157 above
+  the protocol build).
+
+Update (2026-12-02): `main` raised the same baseline by +413 to 128,351 for the protocol audit fixes before this pull
+request merged. The paired builds of `main` `86daf20b` and the merged head `9d2a0653` (2026-12-02, logged in
+`.worklog/2026-12-02/pr51-total-rebaseline/`) measure this pull request's own part again at +521 (off, 131,556 to
+132,077) and +513 (on, 131,557 to 132,070), so the merge stacks +521 on `main`'s value: 128,872. The 2026-12-02
+total-client re-baseline that this branch briefly carried was dropped when `main` re-baselined the total itself.
+
 ## Trade-page re-baseline before release p43 (2026-11-30)
 
 The release precheck for p43 built `main` `9710733e` in the release worktree `sairn-release-p43-1130` with the release

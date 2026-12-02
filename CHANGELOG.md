@@ -90,6 +90,11 @@ changes, not evidence that a build has been deployed or accepted on real devices
 
 ### Changed
 
+- On phones, email and WalletConnect now appear before “Link Desktop Wallet”. Signed-in users see “Reconnect wallet” first.
+
+- Preview order values and fees on desktop and mobile by entering prices and sizes before connecting a wallet or funding an account. Connecting keeps the draft.
+- Desktop perpetual order forms now show “Buy / Long” and “Sell / Short”. Phones show the full labels only in Simplified Chinese, Traditional Chinese and Korean. All other languages use their existing “Long” and “Short” translations to fit the narrower order column at 320px, including builder markets and Scale orders. Spot forms keep “Buy” and “Sell”.
+
 - The Earn borrow dialog labels its maximum "Estimated max" and explains under the amount that it is
   estimated from collateral and pool liquidity: Hyperliquid also applies account and global borrow
   caps that the terminal cannot read, so a borrow within that amount can still be rejected.

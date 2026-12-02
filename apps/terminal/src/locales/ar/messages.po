@@ -1370,6 +1370,11 @@ msgid "Buy / Long"
 msgstr "شراء / طويل"
 
 #: src/config/trade-panel-labels.ts
+msgctxt "phone order side"
+msgid "Buy / Long"
+msgstr "شراء"
+
+#: src/config/trade-panel-labels.ts
 msgid "Buy Long"
 msgstr "شراء طويل"
 
@@ -8079,6 +8084,11 @@ msgstr "بيع"
 #: src/domain/trade/order-confirmation.ts
 msgid "Sell / Short"
 msgstr "بيع / بيع على المكشوف"
+
+#: src/config/trade-panel-labels.ts
+msgctxt "phone order side"
+msgid "Sell / Short"
+msgstr "بيع"
 
 #: src/components/trade/components/spot-swap-modal.tsx
 #~ msgid "Sell amount"

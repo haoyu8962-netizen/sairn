@@ -1,5 +1,6 @@
 import { inflateSync } from "node:zlib";
 import { expect, type Locator, type Page, test } from "@playwright/test";
+import type { LocaleCode } from "../../src/config/i18n";
 import {
 	ADDED_LOCALES,
 	activateLocale,
@@ -275,6 +276,7 @@ async function expectHeaderHitTargets(page: Page, copy: HeaderCopy = ENGLISH_OR_
 			const rect = node.getBoundingClientRect();
 			const centerY = rect.top + rect.height / 2;
 			return {
+				label: node.getAttribute("aria-label") ?? node.textContent,
 				height: rect.height,
 				width: rect.width,
 				hits: [
@@ -287,7 +289,7 @@ async function expectHeaderHitTargets(page: Page, copy: HeaderCopy = ENGLISH_OR_
 		});
 		expect(geometry.width).toBeGreaterThanOrEqual(24);
 		expect(geometry.height).toBe((await control.getAttribute("role")) === "tab" ? 31 : 35);
-		expect(geometry.hits).toEqual([true, true, true, true]);
+		expect(geometry.hits, `Hit targets for ${geometry.label}`).toEqual([true, true, true, true]);
 	}
 	const headerGeometry = await orderType.evaluate((node) => {
 		const header = node.parentElement?.parentElement?.parentElement;
@@ -418,6 +420,61 @@ test.beforeEach(async ({ page }) => {
 		new URL(route.request().url()).hostname === "127.0.0.1" ? route.continue() : route.abort(),
 	);
 });
+
+const phoneSideLabels = {
+	en: ["Long", "Short"],
+	zh: ["买入 / 做多", "卖出 / 做空"],
+	"zh-TW": ["買入 / 做多", "賣出 / 做空"],
+	ja: ["ロング", "ショート"],
+	ko: ["매수 / 롱", "매도 / 숏"],
+	vi: ["Long", "Short"],
+	id: ["Long", "Short"],
+	hi: ["लॉन्ग", "शॉर्ट"],
+	es: ["Largo", "Corto"],
+	pt: ["Long", "Short"],
+	fr: ["Achat", "Vente"],
+	tr: ["Long", "Short"],
+	ru: ["Лонг", "Шорт"],
+	ar: ["شراء", "بيع"],
+} satisfies Record<LocaleCode, [string, string]>;
+
+for (const [locale, labels] of Object.entries(phoneSideLabels)) {
+	test(`shows both phone perp side labels in full for ${locale}`, async ({ page }) => {
+		await page.setViewportSize({ width: 320, height: 800 });
+		await openFixture(page, `?quiet-audit&lang=${locale}`);
+		await expect(page.locator("html")).toHaveAttribute("lang", locale);
+		const tabs = page.locator("[data-fixture-form]").getByRole("tab");
+		await expect(tabs).toHaveText(labels);
+
+		for (const width of [320, 375, 390]) {
+			await page.setViewportSize({ width, height: 800 });
+			for (const [index, label] of labels.entries()) {
+				const tab = tabs.nth(index);
+				await expect(tab).toBeVisible();
+				const clippedBy = await tab.evaluate(async (button) => {
+					await document.fonts.ready;
+					const range = document.createRange();
+					range.selectNodeContents(button);
+					const text = range.getBoundingClientRect();
+					if (!text.width || !text.height) return "empty text range";
+					for (let el: Element | null = button; el; el = el.parentElement) {
+						const style = getComputedStyle(el);
+						const rect = el.getBoundingClientRect();
+						const left = rect.left + el.clientLeft;
+						const top = rect.top + el.clientTop;
+						const clipsX = ["hidden", "clip"].includes(style.overflowX);
+						const clipsY = ["hidden", "clip"].includes(style.overflowY);
+						const outsideX = text.left < left - 1 || text.right > left + el.clientWidth + 1;
+						const outsideY = text.top < top - 1 || text.bottom > top + el.clientHeight + 1;
+						if ((clipsX && outsideX) || (clipsY && outsideY)) return `${el.tagName}.${el.className}`;
+					}
+					return null;
+				});
+				expect(clippedBy, `${width}px ${locale} “${label}”`).toBeNull();
+			}
+		}
+	});
+}
 
 for (const viewport of [
 	{ width: 320, height: 568 },
@@ -751,20 +808,24 @@ test("keeps USDH return inputs usable at 320px in a builder market", async ({ pa
 	await page.screenshot({ animations: "disabled", path: test.info().outputPath("tp-sl-usdh-large-320.png") });
 });
 
-test("disables real inputs on missing funding, disconnection and stale data without losing drafts", async ({
+test("keeps drafts editable without funding or a wallet and pauses editing on stale data", async ({
 	page,
 }) => {
 	await page.setViewportSize({ width: 375, height: 666 });
 	await openFixture(page);
+	await expect(page.getByRole("tab", { name: "Buy Long", exact: true })).toHaveText("Long");
 	const size = page.getByRole("textbox", { name: "Size", exact: true });
 	await size.fill("1");
-	for (const mode of ["Funding", "Connection", "Freshness"]) {
-		await page.getByRole("button", { name: mode, exact: true }).click();
-		await expect(size).toBeDisabled();
-		await expect(size).toHaveValue("1");
+	for (const mode of ["Funding", "Connection"]) {
 		await page.getByRole("button", { name: mode, exact: true }).click();
 		await expect(size).toBeEnabled();
+		await size.fill("2");
+		await page.getByRole("button", { name: mode, exact: true }).click();
+		await expect(size).toHaveValue("2");
 	}
+	await page.getByRole("button", { name: "Freshness", exact: true }).click();
+	await expect(size).toBeDisabled();
+	await expect(size).toHaveValue("2");
 	await expect(page.getByRole("status", { name: "Captured orders", exact: true })).toHaveText("[]");
 });
 

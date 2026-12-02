@@ -81,7 +81,7 @@ vi.mock("wagmi", async () => {
 };
 });
 
-vi.mock("@/components/trade/tradebox/trade-form-fields", () => ({ TradeFormFields: () => null }));
+vi.mock("@/components/trade/tradebox/trade-form-tif", () => ({ TradeFormTif: () => null }));
 vi.mock("@/components/trade/tradebox/trade-header", () => ({ TradeHeader: () => null }));
 vi.mock("@/components/trade/tradebox/order-summary", () => ({ OrderSummary: () => null }));
 vi.mock("@/components/trade/tradebox/scale-order-summary", () => ({
@@ -145,6 +145,9 @@ vi.mock("@/hooks/trade/use-order-entry-data", () => ({
 			availabilityStatus: testState.accountModeBlocked ? "error" : "success",
 			availableBalance: testState.availableBalance,
 			baseToken: "BTC",
+			displayAvailableBalance: testState.availableBalance,
+			sizeModeLabel: "BTC",
+			capabilities: { hasReduceOnly: false, hasTpSl: false },
 			committedLeverage: null,
 			conversionPrice: 100,
 			currentLeverage: 10,
@@ -266,7 +269,8 @@ vi.mock("@/stores/use-order-entry-store", () => ({
 	useLimitPrice: () => testState.limitPrice,
 	useOrderEntryActions: () => testState.actions,
 	useOrderSide: () => "buy",
-	useOrderSize: () => "1",
+	useOrderSize: () => testState.sizeForOrder,
+	useOrderSizeSource: () => null,
 	useOrderType: () => testState.orderType,
 	useReduceOnly: () => false,
 	useScaleEnd: () => testState.scaleEnd,
@@ -323,10 +327,17 @@ describe("desktop TradePanel order button while the wallet session resolves", ()
 		return button;
 	}
 
+	function sizeInput() {
+		const input = Array.from(container.querySelectorAll("label")).find((label) => label.textContent === "Size")?.control;
+		if (!(input instanceof HTMLInputElement)) throw new Error("Expected the size input");
+		return input;
+	}
+
 	beforeEach(async () => {
 		i18n.loadAndActivate({ locale: "en", messages: {} });
 		window.sessionStorage.clear();
 		resetWalletSessionStage("connected");
+		testState.sizeForOrder = "1";
 		testState.availableBalance = 100;
 		testState.accountModeBlocked = false;
 		testState.isAwaitingFirstDeposit = false;
@@ -354,6 +365,47 @@ describe("desktop TradePanel order button while the wallet session resolves", ()
 		vi.clearAllMocks();
 	});
 
+	it("checks the disconnected draft's tick and validates its size against the account on connection", async () => {
+		testState.orderType = "limit";
+		testState.limitPrice = "100.123456";
+		testState.actions.setSize.mockImplementationOnce((value: string) => {
+			testState.sizeForOrder = value;
+		});
+		await show("signed-out");
+		const input = sizeInput();
+		expect(input.disabled).toBe(false);
+		await act(async () => {
+			Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")?.set?.call(input, "12");
+			input.dispatchEvent(new Event("input", { bubbles: true }));
+		});
+		expect(testState.actions.setSize).toHaveBeenCalledWith("12");
+		await show("wallet-missing");
+		expect(input.value).toBe("12");
+		expect(container.textContent).toContain("Price must be a multiple of the tick size");
+		expect(container.textContent).not.toContain("Exceeds max size");
+		await act(async () => orderButton().click());
+		expect(testState.requestSubmit).not.toHaveBeenCalled();
+		expect(testState.submitOrder).not.toHaveBeenCalled();
+
+		await show("connected");
+		expect(sizeInput()).toBe(input);
+		expect(input.value).toBe("12");
+		expect(container.textContent).toContain("Exceeds max size");
+	});
+
+	it("allows a draft with zero balance and locks it when availability is blocked", async () => {
+		await show("signed-out");
+		testState.availableBalance = 0;
+		await show("connected");
+		expect(sizeInput().disabled).toBe(false);
+		expect(orderButton().textContent?.trim()).toBe("Deposit");
+
+		await show("signed-out");
+		testState.accountModeBlocked = true;
+		await show("connected");
+		expect(sizeInput().disabled).toBe(true);
+	});
+
 	it("offers the order to the exact owner", async () => {
 		expect(orderButton().textContent?.trim()).toBe("Place Buy Order");
 		expect(orderButton().disabled).toBe(false);
@@ -369,6 +421,7 @@ describe("desktop TradePanel order button while the wallet session resolves", ()
 		"reconnecting",
 	] as const)("keeps the action name, disabled, while the session is %s", async (stage) => {
 		await show(stage);
+		expect(sizeInput().disabled).toBe(true);
 
 		expect(orderButton().textContent?.trim()).toBe("Place Buy Order");
 		expect(orderButton().disabled).toBe(true);
@@ -390,6 +443,8 @@ describe("desktop TradePanel order button while the wallet session resolves", ()
 		"authentication-initialising-first-visit",
 	] as const)("offers Connect Wallet once the session is %s", async (stage) => {
 		await show(stage);
+		expect(sizeInput().disabled).toBe(false);
+		expect(sizeInput().getAttribute("aria-invalid")).toBeNull();
 
 		expect(orderButton().textContent?.trim()).toBe("Connect Wallet");
 		expect(orderButton().disabled).toBe(false);

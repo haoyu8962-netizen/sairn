@@ -108,7 +108,7 @@ export function TradeFormFields({
 	const sizeUnitId = useId();
 	const sizeToggleHintId = useId();
 
-	const { isConnected } = useWalletSession();
+	const { isConnected, isResolving } = useWalletSession();
 	const { data: market } = useSelectedMarketInfo();
 
 	const side = useOrderSide();
@@ -146,9 +146,10 @@ export function TradeFormFields({
 	const { setSize, setLimitPriceFromPrefill, setLimitPriceFromUser, setTriggerPrice, setReduceOnly, setTpSlEnabled } =
 		useOrderEntryActions();
 
+	const isDraftDisabled = isResolving || isAvailabilityBlocked;
 	const isFormDisabled =
 		!isConnected ||
-		isAvailabilityBlocked ||
+		isDraftDisabled ||
 		(!(capabilities.hasReduceOnly && reduceOnly) && requiresAvailableBalance !== false && availableBalance <= 0);
 	const isSizeSliderPaused = isConnected && isAvailabilityBlocked;
 	const isSizeSliderDisabled = !isSizeSliderPaused && (isFormDisabled || maxSize <= 0);
@@ -268,7 +269,7 @@ export function TradeFormFields({
 						) : null
 					}
 					positionLabel={
-						!isSpotMarket && positionSize !== 0 ? (
+						isConnected && !isSpotMarket && positionSize !== 0 ? (
 							<Tooltip content={t`Your current open position on this market`} side="top">
 								<span className="cursor-default whitespace-nowrap text-trading-panel-muted">
 									{t(TRADE_PANEL_LABELS.position)}
@@ -291,7 +292,7 @@ export function TradeFormFields({
 					{usesTriggerPrice && (
 						<TradeInputFrameView
 							id={triggerFieldId}
-							frameClassName={cn(triggerHasError && tradingInputFrameErrorClass, isFormDisabled && "opacity-50")}
+							frameClassName={cn(triggerHasError && tradingInputFrameErrorClass, isDraftDisabled && "opacity-50")}
 							label={
 								<>
 									{t`Trigger Price`} <span className="trade-card-label-full">({quoteToken})</span>
@@ -308,7 +309,7 @@ export function TradeFormFields({
 										value={triggerPriceInput}
 										onChange={(e) => setTriggerPrice(e.target.value)}
 										className={TRADE_INPUT_CLASS}
-										disabled={isFormDisabled}
+										disabled={isDraftDisabled}
 									/>
 									{triggerErrorMessage ? (
 										<span id={triggerErrorId} hidden>
@@ -325,7 +326,7 @@ export function TradeFormFields({
 							<TradeInputFrameView
 								id={limitFieldId}
 								label={t`Price`}
-								frameClassName={cn(limitHasError && tradingInputFrameErrorClass, isFormDisabled && "opacity-50")}
+								frameClassName={cn(limitHasError && tradingInputFrameErrorClass, isDraftDisabled && "opacity-50")}
 								input={
 									<>
 										<NumberInput
@@ -336,7 +337,7 @@ export function TradeFormFields({
 											value={limitPriceInput}
 											onChange={(e) => setLimitPriceFromUser(limitPrefillIdentity, e.target.value)}
 											className={TRADE_INPUT_CLASS}
-											disabled={isFormDisabled}
+											disabled={isDraftDisabled}
 										/>
 										{limitErrorMessage ? (
 											<span id={limitErrorId} hidden>
@@ -353,7 +354,7 @@ export function TradeFormFields({
 										<button
 											type="button"
 											onClick={() => formattedMid && setLimitPriceFromUser(limitPrefillIdentity, formattedMid)}
-											disabled={isFormDisabled || !formattedMid}
+											disabled={isDraftDisabled || !formattedMid}
 											aria-pressed={!!formattedMid && limitPriceInput === formattedMid}
 											className="ms-2 h-8 shrink-0 cursor-pointer whitespace-nowrap text-xs font-semibold text-trading-panel-success disabled:cursor-not-allowed"
 										>
@@ -370,7 +371,7 @@ export function TradeFormFields({
 				<TradeInputFrameView
 					id={sizeFieldId}
 					label={t(TRADE_PANEL_LABELS.size)}
-					frameClassName={cn(hasDisplayedSizeError && tradingInputFrameErrorClass, isFormDisabled && "opacity-50")}
+					frameClassName={cn(hasDisplayedSizeError && tradingInputFrameErrorClass, isDraftDisabled && "opacity-50")}
 					input={
 						<NumberInput
 							id={sizeFieldId}
@@ -381,7 +382,7 @@ export function TradeFormFields({
 							onChange={(e) => setSize(e.target.value)}
 							maxAllowedDecimals={getSizeInputMaxDecimals(sizeMode, szDecimals)}
 							className={TRADE_INPUT_CLASS}
-							disabled={isFormDisabled}
+							disabled={isDraftDisabled}
 						/>
 					}
 					trailing={
@@ -391,7 +392,7 @@ export function TradeFormFields({
 								unitId={sizeUnitId}
 								onClick={onSizeModeToggle}
 								aria-describedby={sizeToggleHintId}
-								disabled={isFormDisabled}
+								disabled={isDraftDisabled}
 							/>
 							<span id={sizeToggleHintId} hidden>
 								{t`Toggle size mode`}
@@ -457,7 +458,7 @@ export function TradeFormFields({
 							szDecimals={szDecimals}
 							marketType={marketType}
 							assetId={market?.assetId}
-							disabled={isFormDisabled}
+							disabled={isDraftDisabled}
 						/>
 					)}
 
@@ -465,10 +466,11 @@ export function TradeFormFields({
 						<TradeFormTwap
 							reduceOnly={
 								capabilities.hasReduceOnly
-									? { checked: reduceOnly, disabled: !isConnected, onCheckedChange: setReduceOnly }
+									? { checked: reduceOnly, disabled: isResolving || !isConnected, onCheckedChange: setReduceOnly }
 									: undefined
 							}
 							desktop
+							priceFieldsDisabled={isDraftDisabled}
 							disabled={isFormDisabled}
 							triggerPriceInvalid={twapTriggerHasError}
 							stopPriceInvalid={twapStopHasError}
@@ -496,7 +498,7 @@ export function TradeFormFields({
 								capabilities.hasReduceOnly
 									? {
 											checked: reduceOnly,
-											disabled: !isConnected,
+											disabled: isResolving || !isConnected,
 											onCheckedChange: setReduceOnly,
 										}
 									: undefined

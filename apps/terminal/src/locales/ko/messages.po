@@ -1215,6 +1215,11 @@ msgid "Buy / Long"
 msgstr "매수 / 롱"
 
 #: src/config/trade-panel-labels.ts
+msgctxt "phone order side"
+msgid "Buy / Long"
+msgstr "매수 / 롱"
+
+#: src/config/trade-panel-labels.ts
 msgid "Buy Long"
 msgstr "롱 매수"
 
@@ -7102,6 +7107,11 @@ msgstr "매도"
 #: src/components/trade/positions/position-reverse-confirmation-modal.tsx
 #: src/components/trade/positions/twap-tab.tsx
 #: src/domain/trade/order-confirmation.ts
+msgid "Sell / Short"
+msgstr "매도 / 숏"
+
+#: src/config/trade-panel-labels.ts
+msgctxt "phone order side"
 msgid "Sell / Short"
 msgstr "매도 / 숏"
 
