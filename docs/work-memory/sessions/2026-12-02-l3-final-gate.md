@@ -7,7 +7,7 @@
   "kind": "task",
   "status": "recorded",
   "topics": ["pairing-release", "order-entry", "pr-review"],
-  "summary": "推送前 L3 门禁。第一轮全量单测失败，原因是 5dd6ae43c 之后 scale 测试夹具过期，已只改夹具修复（498403d1c）。第二轮 typecheck、工作记忆检查、CI 契约测试与四段全量单测通过（terminal 段按手册用 --maxWorkers=4 重跑，存量 websocket-soak 跳过经运营方豁免）。CI 等价生产构建的打包预算检查未通过：同设置成对构建 origin/main 9a1b4e8e1 通过，本地 62 个提交使客户端总量 +8,946、移动端运行时启动 +1,516、vaults-page +446 gzip 字节，HEAD 分别超出 385、397、83 字节，trade-terminal-page 只剩 2 字节。等运营方裁定上调基线还是削减体积；配对开构建与主检出构建未跑，未推送。",
+  "summary": "推送前 L3 门禁。第一轮因 5dd6ae43c 之后 scale 测试夹具过期失败，已只改夹具修复（498403d1c）；第二轮 typecheck、工作记忆检查、CI 契约与四段全量单测通过（terminal 段按手册用 --maxWorkers=4，存量 websocket-soak 跳过经运营方豁免）。CI 等价生产构建的打包预算超限，运营方裁定上调基线；对 origin/main 9a1b4e8e 的固定身份成对测量已完成（总量 +8,301、移动端运行时 +1,520、vaults-page +444、trade-terminal-page +404，均取开关两态中较大者），但测量期间 origin/main 前移到 08e473b20（PR #54–#63，本地领先 63、落后 53），合并预演在 7 个文件冲突，集中在 TWAP 对账（与 PR #56 重叠）。基线改动未提交，存为本地补丁；整合方式待运营方裁定，未推送。",
   "thread": null,
   "baseCommit": "4f2dbab1e592dcfd1d33d8cf85369a6aa8af29ce",
   "commits": [
@@ -15,7 +15,10 @@
     "498403d1c286b1461f59916451b87b52eb91b53a",
     "5dd6ae43c4b5485116f05acdc0eabe968a3e1e0a",
     "7e0b66111",
-    "d46e8b1ff"
+    "d46e8b1ff",
+    "b50e7da387e1abd7b4c9fa9a56282a6e74df6c40",
+    "08e473b20",
+    "7e861b55f"
   ],
   "sources": [
     { "path": "apps/terminal/src/lib/tests/order-slider-sdk-contract.test.tsx" },
@@ -73,6 +76,27 @@
   - 分块是按入口模块命名的共享块，同一块里还有其他模块，所以这里只给到分块和改动过其源文件的提交，没有拆到单个函数。
 - **对 CI 的判断（推断）。** 两项超出超过 100 字节，按手册，本地读数在这个幅度上能预测 CI，所以推送后 Production Builds 的配对关作业大概率失败；`vaults-page` 只超 83 字节、`trade-terminal-page` 只余 2 字节，都落在本地读数预测不了 CI 的 100 字节区间内。配对开没有测量；按脚本注释里的历史记录，配对开的读数通常不小于配对关。
 
+## 运营方裁定后的基线测量与推送基线前移（2026-12-02 下午）
+
+同步记录。运营方裁定按方案一上调预算基线，不为几百字节在发版前改业务代码，并要求把只剩 2 字节余量的 `trade-terminal-page` 一并校准。
+
+- **成对测量（对 `9a1b4e8e`）。** 按 `docs/terminal-performance-baseline.md` 的复现规程，在两个干净的临时分离工作树里依次构建 `9a1b4e8e` 与 `b50e7da38`。环境：Node 22.15.0，pnpm 10.21.0，`pnpm install --frozen-lockfile --prefer-offline --ignore-scripts`，图表库从主检出拷入，无 `.env.local`，`NODE_ENV=production`、`NITRO_PRESET=node-server`，同一固定身份（`SAIRN_BUILD_SHA=b50e7da3…`、`SAIRN_RELEASE_ID=p43-audit-fixes-rebaseline`、`SAIRN_BUILD_TIME=2026-12-02T00:00:00.000Z`）。先配对关再配对开，每次构建前清缓存，构建后跑 `perf:startup`。`9a1b4e8e` 两次构建退出码 0；`b50e7da38` 两次在预算检查处停下，正是要上调的部分。增量（关 / 开，gzip 字节）：
+  - 客户端总量 +8273 / +8301；
+  - 移动端运行时启动 +1520 / +1505；
+  - `vaults-page` +444 / +439；
+  - `trade-terminal-page` +393 / +404；
+  - 静态启动 +3412 / +3415，桌面端运行时 +1572 / +1601，`client-root` 闭包 +1955 / +1968。
+
+  按惯例取较大者，拟定的新基线为：总量 3723303，移动端 114242，`trade-terminal-page` 128342，`vaults-page` 28720。日志、分析结果和产物副本在本机被 Git 忽略的 `.worklog/2026-12-02/l3-budget-rebaseline/`。
+- **对抗复核否决了提交。** 三个只读代理复核未提交的脚本与文档改动，所有数字都能从证据复现，但都判 FAIL。阻断问题是推送基线变了：测量在 15:06–15:17 进行，本机另一进程在 15:18–15:26 fetch 了 `origin/main`，它从 `9a1b4e8e` 快进到 `08e473b20`，合入了 PR #54–#63（`claude/quota-*` 一批）。本地 `main` 因此领先 63、落后 53。`git merge-tree` 预演在 7 个文件冲突：
+  - `CHANGELOG.md`、`docs/trading-notifications.md`；
+  - `twap-reconciliation.tsx`、`twap-order-asset-reservation.ts`、`use-pending-twap-store.ts`；
+  - `tracked-twap-hook.test.tsx`、`twap-reconciliation.test.tsx`。
+
+  代码冲突来自 PR #56（`claude/quota-twap-reconciliation`）的 5 个提交（`7e861b55f` 起），与本地 A 路的 A-05、A-07、R3-T01 是同一组问题的两套实现。CI 会构建与新 `main` 合并后的树，对 `9a1b4e8e` 量出的增量和余量对它没有保证。上游没有改预算脚本和性能基线文档。
+- **复核的其他意见，留到重测时一并改。** 文档里“改动后已重新构建”一句是预写的，要等真正跑完再写。`messages` 的 +1987 是 13 份懒加载目录，英文目录在 `vendor-tanstack-router` 里，不是“14 种语言”。表中分块数来自循环检查，闭包来自 `perf:startup`，不全来自 `analyzeClientBundle`。脚本注释里“其余”少算 2 字节。文档应写出完整构建命令。CI 元数据下的总量增量是 +8946，比 +8301 大 645。
+- **处理。** 基线改动没有提交，存为本地补丁 `.worklog/2026-12-02/l3-budget-rebaseline/uncommitted-rebaseline-vs-9a1b4e8e.patch`，两份文件恢复原样，主检出干净；两个测量工作树已移除。
+
 ## 验证与限制
 
 - 版本：第一轮在 `643805b20`；夹具修复与第二轮在 `498403d1c`（工作区干净）；成对基线是 `origin/main` `9a1b4e8e1`。命令与日志都在本机 scratchpad，没有归档到 `.worklog/`。
@@ -84,7 +108,7 @@
 
 ## 后续与替代关系
 
-- **待运营方裁定：打包预算。** 方案一是按仓库惯例上调基线：在同一构建身份下补测配对开的成对读数，取较大的增量写进 `scripts/check-client-bundle-budget.mjs` 的注释与 `docs/terminal-performance-baseline.md`，涉及总量、移动端运行时启动和 `vaults-page`，`trade-terminal-page` 也宜一起评估。方案二是削减体积，例如让 `funds-action-ledger` 不进启动集合；但光这一项不足以让总量回到线内，而且属于发布前的行为相关改动。裁定之后重跑构建的剩余步骤（配对开整轮、`perf:startup`、懒加载图、图表资产核对、主检出 `pnpm build`），再等推送指令。
+- **待运营方裁定：与新 `origin/main` 整合。** 本地 `main` 与 `08e473b20` 分叉，TWAP 对账的三份代码要做语义合并。按 ADR 0055，宜用合并提交而不是变基，以免改动记录里引用的提交号。整合并通过测试后，再对新的 `origin/main` 做固定身份成对测量、按增量上调基线（数字会变，补丁只作参考），然后跑完整 L3 门禁：typecheck、记忆检查、全量单测、CI 契约测试，以及配对关、开两套 CI 等价构建，从 Lambda 包一直到图表资产核对。
 - 推送、开 PR 与发布等运营方指示。正式发布按手册在发布工作树重新构建，本记录的本地构建只作推送前的预判。
 - `order-slider-sdk-contract.test.tsx` 的 scale × quote 用例可补传 `quoteAmountLimit`，让这个契约测试经过报价预算复核（见上文第二条次要意见）。
 - 全量单测在机器高负载时仍会触发手册第 6 节列出的偶发超时；需要干净证据时按手册用 `--maxWorkers=4` 重跑。
