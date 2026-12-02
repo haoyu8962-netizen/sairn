@@ -508,7 +508,7 @@ async function expectLocalizedHeader(
 	expect(advanced, `${context} one visible advanced tab label`).toHaveLength(1);
 	for (const label of advanced) {
 		expect(label.unclipped, `${context} advanced tab label is not clipped by clip-path`).toBe(true);
-		if (order >= 2) expect(label.text, `${context} advanced tab label`).toBe(copy.orders[order]);
+		if (order >= 2) expect(label.text, `${context} advanced tab label`).toBe(copy.triggers[order]);
 		if (!advancedEllipsis) expect(label.truncated, `${context} advanced tab label is whole`).toBe(false);
 		else if (label.truncated) {
 			expect(label.ellipsis, `${context} cut-off label ends in an ellipsis`).toBe(true);
