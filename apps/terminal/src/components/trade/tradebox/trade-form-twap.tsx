@@ -29,6 +29,7 @@ import {
 
 interface Props {
 	disabled: boolean;
+	priceFieldsDisabled?: boolean;
 	triggerPriceInvalid?: boolean;
 	stopPriceInvalid?: boolean;
 	triggerPriceErrorMessage?: string;
@@ -60,6 +61,7 @@ const DAYS_MAX = Math.floor(TWAP_MINUTES_MAX / MINUTES_PER_DAY);
 
 export function TradeFormTwap({
 	disabled,
+	priceFieldsDisabled = disabled,
 	triggerPriceInvalid = false,
 	stopPriceInvalid = false,
 	triggerPriceErrorMessage,
@@ -247,7 +249,7 @@ export function TradeFormTwap({
 						className={cn(
 							priceFieldClass,
 							triggerPriceInvalid && tradingInputFrameErrorClass,
-							disabled && "opacity-50",
+							priceFieldsDisabled && "opacity-50",
 						)}
 					>
 						<label htmlFor={triggerFieldId} className={priceTextClass}>
@@ -263,7 +265,7 @@ export function TradeFormTwap({
 							aria-describedby={triggerPriceErrorMessage ? triggerErrorId : undefined}
 							onChange={(e) => setTwapTriggerPrice(e.target.value)}
 							className={fieldInputClass}
-							disabled={disabled || !advancedEnabled}
+							disabled={priceFieldsDisabled || !advancedEnabled}
 							mobileSafe={mobileSafe}
 						/>
 					</div>
@@ -295,7 +297,13 @@ export function TradeFormTwap({
 						</p>
 					)}
 				</div>
-				<div className={cn(priceFieldClass, stopPriceInvalid && tradingInputFrameErrorClass, disabled && "opacity-50")}>
+				<div
+					className={cn(
+						priceFieldClass,
+						stopPriceInvalid && tradingInputFrameErrorClass,
+						priceFieldsDisabled && "opacity-50",
+					)}
+				>
 					<label htmlFor={stopFieldId} className={priceTextClass}>
 						{stopPriceLabel}
 						<span className={quoteUnitClass}> ({quoteToken})</span>
@@ -309,7 +317,7 @@ export function TradeFormTwap({
 						aria-describedby={stopPriceErrorMessage ? stopErrorId : undefined}
 						onChange={(e) => setTwapStopPrice(e.target.value)}
 						className={fieldInputClass}
-						disabled={disabled || !advancedEnabled}
+						disabled={priceFieldsDisabled || !advancedEnabled}
 						mobileSafe={mobileSafe}
 					/>
 				</div>

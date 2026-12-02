@@ -1,5 +1,6 @@
 import { msg } from "@lingui/core/macro";
 import { getOffTickPriceExample } from "@/domain/trade/orders";
+import { toBig } from "@/lib/trade/numbers";
 import type { Side } from "@/lib/trade/types";
 import type { Translate } from "@/lib/translate";
 import { createValidator, type Validator } from "../types";
@@ -12,6 +13,9 @@ export interface PriceTickContext {
 	usesTriggerPrice: boolean;
 	limitPriceInput: string;
 	triggerPriceInput: string;
+	scaleOrder: boolean;
+	scaleStartPriceInput: string;
+	scaleEndPriceInput: string;
 	twapOrder: boolean;
 	twapPricesEnabled: boolean;
 	twapTriggerPriceInput: string;
@@ -47,6 +51,36 @@ export const triggerPriceTickValidator: Validator<PriceTickContext> = createVali
 	priority: 106,
 	getMessage: (ctx, translate) => getTickMessage(ctx, getExample(ctx, ctx.triggerPriceInput), translate),
 	validate: (ctx) => !ctx.usesTriggerPrice || getExample(ctx, ctx.triggerPriceInput) === null,
+});
+
+/** A scale bound's example is rounded toward the other bound, so it stays inside the range typed. */
+function getScaleBoundExample(ctx: PriceTickContext, value: string, otherBound: string): string | null {
+	const bound = toBig(value);
+	const other = toBig(otherBound);
+	const roundUp = Boolean(bound && other?.gt(bound));
+	return getExample(ctx, value, roundUp ? "sell" : "buy");
+}
+
+export const scaleStartPriceTickValidator: Validator<PriceTickContext> = createValidator({
+	id: "scale-start-price-tick",
+	code: "INP_010",
+	category: "input",
+	priority: 109,
+	getMessage: (ctx, translate) =>
+		getTickMessage(ctx, getScaleBoundExample(ctx, ctx.scaleStartPriceInput, ctx.scaleEndPriceInput), translate),
+	validate: (ctx) =>
+		!ctx.scaleOrder || getScaleBoundExample(ctx, ctx.scaleStartPriceInput, ctx.scaleEndPriceInput) === null,
+});
+
+export const scaleEndPriceTickValidator: Validator<PriceTickContext> = createValidator({
+	id: "scale-end-price-tick",
+	code: "INP_011",
+	category: "input",
+	priority: 110,
+	getMessage: (ctx, translate) =>
+		getTickMessage(ctx, getScaleBoundExample(ctx, ctx.scaleEndPriceInput, ctx.scaleStartPriceInput), translate),
+	validate: (ctx) =>
+		!ctx.scaleOrder || getScaleBoundExample(ctx, ctx.scaleEndPriceInput, ctx.scaleStartPriceInput) === null,
 });
 
 function usesTwapPrices(ctx: PriceTickContext): boolean {

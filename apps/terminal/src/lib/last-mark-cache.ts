@@ -16,18 +16,24 @@ export interface LastMarkEntry {
 
 type Store = Record<string, LastMarkEntry>;
 
-interface StoreSnapshot {
-	storage: Storage;
-	store: Store;
-}
-
+const WRITE_INTERVAL_MS = 5_000;
 let cachedStorage: Storage | null = null;
 let cachedStore: Store | null = null;
+let cachedRaw: string | null = null;
+let earliestExpiry = Infinity;
+let dirty = false;
+const pending = new Map<string, LastMarkEntry>();
+let timer: ReturnType<typeof setTimeout> | undefined;
 let listeningWindow: Window | null = null;
 
 function handleStorageChange(event: StorageEvent) {
+	if (event.storageArea && event.storageArea !== cachedStorage) return;
 	if (event.key !== null && event.key !== STORAGE_KEYS.LAST_MARK) return;
 	cachedStore = null;
+	if (event.key === null || event.newValue === null) {
+		pending.clear();
+		dirty = false;
+	}
 }
 
 function isLastMarkEntry(value: unknown): value is LastMarkEntry {
@@ -50,77 +56,110 @@ function isStore(value: unknown): value is Store {
 	);
 }
 
-function getStorage(): Storage | null {
-	if (typeof window === "undefined") return null;
+function scheduleFlush() {
+	if (timer === undefined) timer = setTimeout(flush, WRITE_INTERVAL_MS);
+}
 
+function prune(store: Store, now: number) {
+	if (now <= earliestExpiry) return;
+	earliestExpiry = Infinity;
+	for (const [key, entry] of Object.entries(store)) {
+		const expiresAt = entry.savedAt + LAST_MARK_TTL_MS;
+		if (now > expiresAt) {
+			delete store[key];
+			pending.delete(key);
+			dirty = true;
+		} else {
+			earliestExpiry = Math.min(earliestExpiry, expiresAt);
+		}
+	}
+}
+
+function readSnapshot(storage: Storage) {
+	const raw = storage.getItem(STORAGE_KEYS.LAST_MARK);
+	if (cachedStore && raw === cachedRaw) return cachedStore;
+	let parsed: unknown;
+	try {
+		parsed = JSON.parse(raw ?? "{}");
+	} catch {}
+	const store = isStore(parsed) ? parsed : {};
+	dirty = store !== parsed;
+	for (const [key, entry] of pending) {
+		if (store[key] && store[key].savedAt > entry.savedAt) pending.delete(key);
+		else store[key] = entry;
+	}
+	earliestExpiry = -Infinity;
+	cachedRaw = raw;
+	cachedStore = store;
+	return store;
+}
+
+function flush() {
+	clearTimeout(timer);
+	timer = undefined;
+	if ((!dirty && !pending.size) || !cachedStorage) return;
+	try {
+		const store = readSnapshot(cachedStorage);
+		prune(store, Date.now());
+		if (!dirty && !pending.size) return;
+		const raw = JSON.stringify(store);
+		cachedStorage.setItem(STORAGE_KEYS.LAST_MARK, raw);
+		cachedRaw = raw;
+		pending.clear();
+		dirty = false;
+	} catch {}
+}
+
+function flushWhenHidden() {
+	if (document.visibilityState === "hidden") flush();
+}
+
+function loadStore(): Store | null {
+	if (typeof window === "undefined") return null;
 	try {
 		const storage = window.localStorage;
-
 		if (listeningWindow !== window) {
 			listeningWindow?.removeEventListener("storage", handleStorageChange);
+			listeningWindow?.removeEventListener("pagehide", flush);
+			listeningWindow?.document?.removeEventListener("visibilitychange", flushWhenHidden);
 			window.addEventListener("storage", handleStorageChange);
+			window.addEventListener("pagehide", flush);
+			window.document?.addEventListener("visibilitychange", flushWhenHidden);
 			listeningWindow = window;
 		}
-
-		return storage;
+		if (cachedStorage !== storage) {
+			clearTimeout(timer);
+			timer = undefined;
+			pending.clear();
+			dirty = false;
+			cachedStorage = storage;
+			cachedStore = null;
+			try {
+				storage.removeItem(STORAGE_KEYS.LEGACY_LAST_MARK);
+			} catch {}
+		}
+		const store = cachedStore ?? readSnapshot(storage);
+		prune(store, Date.now());
+		if (dirty || pending.size) scheduleFlush();
+		return store;
 	} catch {
 		return null;
 	}
-}
-
-function loadStore(): StoreSnapshot | null {
-	const storage = getStorage();
-	if (!storage) return null;
-
-	if (cachedStorage !== storage) {
-		cachedStorage = storage;
-		cachedStore = null;
-	}
-
-	if (cachedStore) return { storage, store: cachedStore };
-
-	try {
-		storage.removeItem(STORAGE_KEYS.LEGACY_LAST_MARK);
-	} catch {}
-
-	try {
-		const parsed = JSON.parse(storage.getItem(STORAGE_KEYS.LAST_MARK) ?? "{}") as unknown;
-		if (!isStore(parsed)) return null;
-		cachedStore = parsed;
-		return { storage, store: cachedStore };
-	} catch {
-		return null;
-	}
-}
-
-function getEntryKey(network: LastMarkNetwork, coin: string): string {
-	return `${network}:${coin}`;
 }
 
 export function loadLastMark(network: LastMarkNetwork, coin: string): LastMarkEntry | null {
-	const entry = loadStore()?.store[getEntryKey(network, coin)];
-	if (!entry) return null;
-	if (Date.now() - entry.savedAt > LAST_MARK_TTL_MS) return null;
-	return entry;
+	return loadStore()?.[`${network}:${coin}`] ?? null;
 }
 
 export function saveLastMark(network: LastMarkNetwork, coin: string, markPx: string, oraclePx?: string) {
-	const snapshot = loadStore();
-	if (!snapshot) return;
-
-	try {
-		const key = getEntryKey(network, coin);
-		const current = snapshot.store[key];
-		const now = Date.now();
-		if (current?.markPx === markPx && current.oraclePx === oraclePx && now - current.savedAt <= LAST_MARK_TTL_MS) {
-			return;
-		}
-
-		const nextStore = {
-			...snapshot.store,
-			[key]: { markPx, oraclePx, savedAt: now },
-		};
-		snapshot.storage.setItem(STORAGE_KEYS.LAST_MARK, JSON.stringify(nextStore));
-		cachedStore = nextStore;
-	} catch {}
+	const store = loadStore();
+	if (!store) return;
+	const key = `${network}:${coin}`;
+	const current = store[key];
+	if (current?.markPx === markPx && current.oraclePx === oraclePx) return;
+	const entry = { markPx, oraclePx, savedAt: Date.now() };
+	store[key] = entry;
+	earliestExpiry = Math.min(earliestExpiry, entry.savedAt + LAST_MARK_TTL_MS);
+	pending.set(key, entry);
+	scheduleFlush();
 }

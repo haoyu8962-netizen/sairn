@@ -1,6 +1,12 @@
+import Big from "big.js";
 import type { OrderType } from "@/config/trade";
 import { getRestingMarginPrice } from "@/domain/trade/order/size";
-import { getScaleAveragePrice, getScaleOrderMarginNotional, getScaleOrderNotional } from "@/domain/trade/orders";
+import {
+	createScaleOrderLevelPlan,
+	getScaleAveragePrice,
+	getScaleOrderMarginNotional,
+	getScaleOrderNotional,
+} from "@/domain/trade/orders";
 import { toBig, toNumberOrZero } from "@/lib/trade/numbers";
 import { isScaleOrderType, usesLimitPrice } from "@/lib/trade/order-types";
 import type { Side } from "@/lib/trade/types";
@@ -33,6 +39,26 @@ export function getOrderEntryValueForSize(input: OrderEntryLimitPxInput, size: s
 		scaleSkew: input.scaleSkewInput,
 	});
 	return notional === null ? undefined : notional.toNumber();
+}
+
+/**
+ * The exact quote-token cost of a scale order's levels for a total size, as a decimal string, only
+ * when that size splits into levels the exchange accepts (no plan issue such as a level below the
+ * minimum value). Undefined otherwise, and for other order types.
+ */
+export function getOrderEntryQuoteCostForSize(input: OrderEntryLimitPxInput, size: string): string | undefined {
+	if (!isScaleOrderType(input.orderType) || input.assetId === null) return undefined;
+	const plan = createScaleOrderLevelPlan({
+		assetId: input.assetId,
+		szDecimals: input.szDecimals,
+		sizeValue: size,
+		scaleStartPriceInput: input.scaleStartPriceInput,
+		scaleEndPriceInput: input.scaleEndPriceInput,
+		scaleLevelsNum: input.scaleLevelsNum,
+		scaleSkew: input.scaleSkewInput,
+	});
+	if (plan.levels.length === 0 || plan.issues.length > 0) return undefined;
+	return plan.levels.reduce((sum, level) => sum.plus(level.notional), Big(0)).toString();
 }
 
 /**

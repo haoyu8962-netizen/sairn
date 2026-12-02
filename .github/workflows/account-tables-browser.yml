@@ -1,0 +1,72 @@
+name: Account Table Browser Tests
+
+on:
+  pull_request:
+    paths:
+      - ".github/workflows/account-tables-browser.yml"
+      - "apps/terminal/package.json"
+      - "apps/terminal/tests/browser/**"
+      - "apps/terminal/src/**"
+      # A pull request that only changes unit tests cannot change what a browser fixture renders.
+      # The shared harness under src/lib/tests/harness is not a *.test file, so it still counts.
+      - "!apps/terminal/src/**/*.test.ts"
+      - "!apps/terminal/src/**/*.test.tsx"
+      - "packages/ui/src/**"
+      - "packages/ui/package.json"
+      - "pnpm-lock.yaml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  account-tables:
+    # The account table suite compares every interface language with English element by element
+    # (docs/layout-integrity.md). Two local Chrome runs took 17.6 and 5.0 minutes (2026-12-01, a shared machine
+    # under different load); the two shards of Terminal Browser Tests already take 13-14 of their 25 minutes,
+    # so it runs beside them as its own job.
+    # Its six tests alternate a slow desktop or phone comparison with a short phone PnL check, and
+    # `--fully-parallel` shards by test, so each of the three jobs gets one of each.
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3]
+    name: Account table locale regressions (${{ matrix.shard }}/3)
+    # Pinned for the same reason as Terminal Browser Tests: Playwright 1.59.1 cannot install Chromium on ubuntu-26.04.
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
+
+      - uses: pnpm/action-setup@b906affcce14559ad1aafd4ab0e942779e9f58b1 # v4.4.0
+
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: 22.15.0
+          cache: pnpm
+
+      - name: Check out the private chart library
+        uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
+        with:
+          repository: ${{ github.repository_owner }}/gatu-chart-library
+          token: ${{ secrets.CHART_LIBRARY_TOKEN }}
+          path: .chart-library-src
+          persist-credentials: false
+
+      - name: Install and verify the chart library
+        run: node scripts/fetch-chart-library.mjs --from .chart-library-src
+
+      - run: pnpm install --frozen-lockfile
+
+      - name: Install Chromium
+        run: pnpm --dir apps/terminal exec playwright install --with-deps chromium
+
+      - name: Run account table locale regressions
+        run: >-
+          pnpm --dir apps/terminal exec playwright test
+          --config tests/browser/account-tables.playwright.config.ts
+          --fully-parallel --shard=${{ matrix.shard }}/3

@@ -11,6 +11,9 @@ import {
 	ORDER_RECONCILIATION_MAX_AGE_MS,
 	type OrderProcessingStatus,
 } from "@/domain/trade/order-tracking";
+import { getNumberFormatters } from "@/lib/format";
+import { settleModifyReceipt } from "@/lib/trade/modify-receipt";
+import { getOrderNotificationCopy } from "@/lib/trade/order-notification-copy";
 import { settlePartialOrderCancellation } from "@/lib/trade/pending-trading-action-feedback";
 import {
 	getPositionMarketCloseActions,
@@ -35,6 +38,7 @@ import {
 import {
 	getPendingTradingActionActions,
 	getPendingTradingActionSnapshot,
+	modificationTargetsOid,
 	TRADING_ACTION_CONFIRMATION_TIMEOUT_MS,
 } from "@/stores/use-pending-trading-action-store";
 
@@ -80,7 +84,9 @@ const mocks = vi.hoisted(() => ({
 	infoToast: vi.fn(),
 	errorToast: vi.fn(),
 	dismissToast: vi.fn(),
-	orderUpdatesData: undefined as Array<{ order: { cloid?: `0x${string}` }; status: OrderProcessingStatus }> | undefined,
+	orderUpdatesData: undefined as
+		| Array<{ order: { cloid?: `0x${string}` }; status: OrderProcessingStatus; statusTimestamp?: number }>
+		| undefined,
 	openOrdersData: undefined as
 		| { orders: Array<{ oid: number; sz: string; triggerPx: string; limitPx?: string }> }
 		| undefined,
@@ -319,6 +325,48 @@ describe("OrderReconciliation", () => {
 		expect(hasPendingOrderForAssets("Mainnet", USER, [8])).toBe(false);
 		expect(findQueueForAsset(8)).toMatchObject({ status: "success", outcome: "filled" });
 		expect(mocks.successToast).not.toHaveBeenCalled();
+	});
+
+	it("close-all-reconciliation-ignores-late-older-rest-state", async () => {
+		const first = "0x00000000000000000000000000000071" as const;
+		const second = "0x00000000000000000000000000000072" as const;
+		getPendingOrderActions().add({
+			env: "Mainnet",
+			user: USER,
+			intentKey: "close-all",
+			exclusiveAssetLock: true,
+			confirmationMode: "filled",
+			children: [
+				{ assetId: 71, cloid: first },
+				{ assetId: 72, cloid: second },
+			],
+		});
+		let answerFirst: ((value: unknown) => void) | undefined;
+		mocks.infoOrderStatus.mockImplementation(({ oid }: { oid: string }) =>
+			oid === first
+				? new Promise((resolve) => {
+						answerFirst = resolve;
+					})
+				: Promise.resolve({ status: "order", order: { status: "open", statusTimestamp: 90 } }),
+		);
+
+		act(() => root.render(createReconciliation()));
+		await act(() => vi.advanceTimersByTimeAsync(3_000));
+		expect(answerFirst).toBeDefined();
+
+		mocks.orderUpdatesData = [{ order: { cloid: first }, status: "filled", statusTimestamp: 200 }];
+		act(() => root.render(createReconciliation()));
+		mocks.orderUpdatesData = [];
+		act(() => root.render(createReconciliation()));
+		await act(async () => {
+			answerFirst?.({ status: "order", order: { status: "open", statusTimestamp: 100 } });
+		});
+
+		mocks.orderUpdatesData = [{ order: { cloid: second }, status: "filled", statusTimestamp: 300 }];
+		act(() => root.render(createReconciliation()));
+
+		expect(hasPendingOrderForAssets("Mainnet", USER, [71, 72])).toBe(false);
+		expect(findQueueForAsset(71)).toMatchObject({ status: "success", outcome: "filled" });
 	});
 
 	it("keeps unknown orders pending and limits each polling pass", async () => {
@@ -932,6 +980,368 @@ describe("OrderReconciliation", () => {
 		mocks.openOrdersMonotonicLastMessageAt = monotonicNow;
 		return action;
 	}
+
+	describe("modify_timeout_does_not_treat_old_order_fill_as_success (A-06)", () => {
+		function claimSizeReduction(oid: number) {
+			const now = Date.now();
+			const monotonicNow = performance.now();
+			const action = getPendingTradingActionActions().claimModification({
+				env: "Mainnet",
+				owner: USER,
+				oid,
+				originalSize: "10",
+				originalOrigSz: "10",
+				originalTriggerPx: "0",
+				originalLimitPx: "100",
+				expectedSize: "6",
+			});
+			if (!action) throw new Error("Expected modification claim");
+			getPendingTradingActionActions().markModificationRequestStarted(action.id, now - 3, monotonicNow - 3);
+			return { action, now, monotonicNow };
+		}
+		function publish(orders: object[], now: number, monotonicNow: number) {
+			mocks.openOrdersData = { orders } as never;
+			mocks.openOrdersLastMessageAt = now;
+			mocks.openOrdersMonotonicLastMessageAt = monotonicNow;
+		}
+
+		it("leaves a timed-out size reduction unconfirmed when the original order filled down to the requested size", () => {
+			const { action, now, monotonicNow } = claimSizeReduction(41);
+			getPendingTradingActionActions().markModificationUnconfirmed(action.id, now - 2, monotonicNow - 2);
+			publish([{ oid: 41, sz: "6", origSz: "10", triggerPx: "0", limitPx: "100" }], now, monotonicNow);
+
+			act(() => root.render(createReconciliation()));
+
+			expect(getPendingTradingActionSnapshot().modifications).toHaveLength(0);
+			expectActionFeedback(
+				action.id,
+				"unconfirmed",
+				"The modification was not confirmed. Review the order before retrying.",
+			);
+		});
+
+		it("confirms a timed-out size reduction when the open order's original size shows the replacement", () => {
+			const { action, now, monotonicNow } = claimSizeReduction(41);
+			getPendingTradingActionActions().markModificationUnconfirmed(action.id, now - 2, monotonicNow - 2);
+			publish([{ oid: 41, sz: "6", origSz: "6", triggerPx: "0", limitPx: "100" }], now, monotonicNow);
+
+			act(() => root.render(createReconciliation()));
+
+			expectActionFeedback(action.id, "success", "Modified");
+		});
+
+		it("follows the order id from a resting receipt instead of the original one", () => {
+			const { action, now, monotonicNow } = claimSizeReduction(41);
+			expect(settleModifyReceipt(action, [{ resting: { oid: 99 } }])).toBe("awaiting");
+			publish(
+				[
+					{ oid: 41, sz: "10", origSz: "10", triggerPx: "0", limitPx: "100" },
+					{ oid: 99, sz: "6", origSz: "6", triggerPx: "0", limitPx: "100" },
+				],
+				now + 5_000,
+				monotonicNow + 5_000,
+			);
+
+			act(() => root.render(createReconciliation()));
+
+			expect(getPendingTradingActionSnapshot().modifications).toHaveLength(0);
+			expectActionFeedback(action.id, "success", "Modified");
+		});
+
+		it("waits for a snapshot after the receipt before concluding the replacement is gone", () => {
+			const { action, now, monotonicNow } = claimSizeReduction(41);
+			publish([{ oid: 41, sz: "10", origSz: "10", triggerPx: "0", limitPx: "100" }], now, monotonicNow - 1);
+			expect(settleModifyReceipt(action, [{ resting: { oid: 99 } }])).toBe("awaiting");
+
+			act(() => root.render(createReconciliation()));
+			expect(getPendingTradingActionSnapshot().modifications).toHaveLength(1);
+
+			publish([{ oid: 99, sz: "6", origSz: "6", triggerPx: "0", limitPx: "100" }], now + 5_000, monotonicNow + 5_000);
+			act(() => root.render(createReconciliation()));
+			expectActionFeedback(action.id, "success", "Modified");
+		});
+
+		it("confirms a replacement that partly filled before the first snapshot", () => {
+			const { action, now, monotonicNow } = claimSizeReduction(41);
+			expect(settleModifyReceipt(action, [{ resting: { oid: 99 } }])).toBe("awaiting");
+			publish([{ oid: 99, sz: "5", origSz: "6", triggerPx: "0", limitPx: "100" }], now + 5_000, monotonicNow + 5_000);
+
+			act(() => root.render(createReconciliation()));
+
+			expectActionFeedback(action.id, "success", "Modified");
+		});
+
+		it("treats the receipt's order id as the modified order for locking and cancellation", () => {
+			const { action } = claimSizeReduction(41);
+			settleModifyReceipt(action, [{ resting: { oid: 99 } }]);
+			const current = getPendingTradingActionSnapshot().modifications[0];
+
+			expect(current && modificationTargetsOid(current, 99)).toBe(true);
+			expect(
+				getPendingTradingActionActions().claimModification({
+					env: "Mainnet",
+					owner: USER,
+					oid: 99,
+					originalSize: "6",
+					originalTriggerPx: "0",
+					originalLimitPx: "100",
+					expectedSize: "5",
+				}),
+			).toBeNull();
+		});
+
+		it("keeps waiting while a snapshot after the receipt still lacks the receipt's order", () => {
+			const { action, now, monotonicNow } = claimSizeReduction(41);
+			expect(settleModifyReceipt(action, [{ resting: { oid: 99 } }])).toBe("awaiting");
+			publish([{ oid: 41, sz: "10", origSz: "10", triggerPx: "0", limitPx: "100" }], now + 5_000, monotonicNow + 5_000);
+
+			act(() => root.render(createReconciliation()));
+
+			expect(getPendingTradingActionSnapshot().modifications).toHaveLength(1);
+		});
+
+		it("lets a cancel of the receipt's order settle and remove the modification", () => {
+			const { action } = claimSizeReduction(41);
+			settleModifyReceipt(action, [{ resting: { oid: 99 } }]);
+			expect(
+				getPendingTradingActionActions().claimOrderCancellation({ env: "Mainnet", owner: USER, oids: [99] }),
+			).toBeNull();
+
+			getPendingTradingActionActions().markModificationUnconfirmed(action.id);
+			const cancellation = getPendingTradingActionActions().claimOrderCancellation({
+				env: "Mainnet",
+				owner: USER,
+				oids: [99],
+			});
+			if (!cancellation) throw new Error("Expected a cancellation claim");
+			getPendingTradingActionActions().confirmOrderCancellation(cancellation.id);
+
+			expect(getPendingTradingActionSnapshot().modifications).toHaveLength(0);
+		});
+
+		it("does not report a fill larger than the requested size as filled", () => {
+			const { action } = claimSizeReduction(41);
+
+			expect(settleModifyReceipt(action, [{ filled: { oid: 99, totalSz: "600", avgPx: "100" } }])).toBe("unconfirmed");
+		});
+
+		it("confirms a same-id resting receipt by the remaining size", () => {
+			const { action, now, monotonicNow } = claimSizeReduction(41);
+			expect(settleModifyReceipt(action, [{ resting: { oid: 41 } }])).toBe("awaiting");
+			publish([{ oid: 41, sz: "6", triggerPx: "0", limitPx: "100" }], now + 5_000, monotonicNow + 5_000);
+
+			act(() => root.render(createReconciliation()));
+
+			expectActionFeedback(action.id, "success", "Modified");
+		});
+
+		it("settles a filled receipt at once", () => {
+			const { action } = claimSizeReduction(41);
+
+			expect(settleModifyReceipt(action, [{ filled: { oid: 41, totalSz: "6", avgPx: "100" } }])).toBe("filled");
+			expect(getPendingTradingActionSnapshot().modifications).toHaveLength(0);
+			expectActionFeedback(action.id, "success", "Filled");
+		});
+
+		it.each([[[]], [undefined], [[{ unexpected: true }]], [["success"]], [[{ filled: { oid: 99 } }]]] as const)(
+			"keeps a receipt without a valid status (%j) unconfirmed",
+			(statuses) => {
+				const { action } = claimSizeReduction(41);
+
+				expect(settleModifyReceipt(action, statuses as unknown[] | undefined)).toBe("unconfirmed");
+				expect(getPendingTradingActionSnapshot().modifications[0]?.phase).toBe("unconfirmed");
+			},
+		);
+
+		it("does not reuse a frame from before the timeout to conclude the receipt's order is gone (R3-M01)", () => {
+			const { action, now, monotonicNow } = claimSizeReduction(41);
+			expect(settleModifyReceipt(action, [{ resting: { oid: 99 } }])).toBe("awaiting");
+			publish([{ oid: 41, sz: "10", origSz: "10", triggerPx: "0", limitPx: "100" }], now + 100, monotonicNow + 100);
+			act(() => root.render(createReconciliation()));
+
+			act(() => vi.advanceTimersByTime(TRADING_ACTION_CONFIRMATION_TIMEOUT_MS));
+
+			expect(getPendingTradingActionSnapshot().modifications[0]?.phase).toBe("unconfirmed");
+			expectActionFeedback(
+				action.id,
+				"unconfirmed",
+				"The order update was not confirmed by live data. Refresh before retrying; cancellation remains available.",
+			);
+
+			publish(
+				[{ oid: 99, sz: "6", origSz: "6", triggerPx: "0", limitPx: "100" }],
+				now + TRADING_ACTION_CONFIRMATION_TIMEOUT_MS + 1_000,
+				monotonicNow + TRADING_ACTION_CONFIRMATION_TIMEOUT_MS + 1_000,
+			);
+			act(() => root.render(createReconciliation()));
+
+			expect(getPendingTradingActionSnapshot().modifications).toHaveLength(0);
+			expectActionFeedback(action.id, "success", "Modified");
+		});
+
+		it("concludes the receipt's order is gone from a frame received after the timeout (R3-M01)", () => {
+			const { action, now, monotonicNow } = claimSizeReduction(41);
+			expect(settleModifyReceipt(action, [{ resting: { oid: 99 } }])).toBe("awaiting");
+			publish([], now + 100, monotonicNow + 100);
+			act(() => root.render(createReconciliation()));
+			act(() => vi.advanceTimersByTime(TRADING_ACTION_CONFIRMATION_TIMEOUT_MS));
+			expect(getPendingTradingActionSnapshot().modifications).toHaveLength(1);
+
+			publish(
+				[],
+				now + TRADING_ACTION_CONFIRMATION_TIMEOUT_MS + 1_000,
+				monotonicNow + TRADING_ACTION_CONFIRMATION_TIMEOUT_MS + 1_000,
+			);
+			act(() => root.render(createReconciliation()));
+
+			expect(getPendingTradingActionSnapshot().modifications).toHaveLength(0);
+			expectActionFeedback(action.id, "unconfirmed", "The modified order is no longer open.");
+		});
+
+		it("keeps waiting inside the window when a late frame contradicts a same-id receipt (R3-M01)", () => {
+			const { action, now, monotonicNow } = claimSizeReduction(41);
+			expect(settleModifyReceipt(action, [{ resting: { oid: 41 } }])).toBe("awaiting");
+			publish([{ oid: 41, sz: "8", origSz: "10", triggerPx: "0", limitPx: "100" }], now + 100, monotonicNow + 100);
+
+			act(() => root.render(createReconciliation()));
+
+			expect(getPendingTradingActionSnapshot().modifications).toHaveLength(1);
+			expect(getOrderQueueItem(`pending-trading-action:${action.id}`)?.status).toBe("confirming");
+
+			publish([{ oid: 41, sz: "6", origSz: "6", triggerPx: "0", limitPx: "100" }], now + 5_000, monotonicNow + 5_000);
+			act(() => root.render(createReconciliation()));
+
+			expectActionFeedback(action.id, "success", "Modified");
+		});
+
+		it("still reports a changed order once the window passed and a later frame contradicts the receipt (R3-M01)", () => {
+			const { action, now, monotonicNow } = claimSizeReduction(41);
+			expect(settleModifyReceipt(action, [{ resting: { oid: 41 } }])).toBe("awaiting");
+			publish([{ oid: 41, sz: "8", origSz: "10", triggerPx: "0", limitPx: "100" }], now + 100, monotonicNow + 100);
+			act(() => root.render(createReconciliation()));
+			act(() => vi.advanceTimersByTime(TRADING_ACTION_CONFIRMATION_TIMEOUT_MS));
+			expect(getPendingTradingActionSnapshot().modifications).toHaveLength(1);
+
+			publish(
+				[{ oid: 41, sz: "8", origSz: "10", triggerPx: "0", limitPx: "100" }],
+				now + TRADING_ACTION_CONFIRMATION_TIMEOUT_MS + 1_000,
+				monotonicNow + TRADING_ACTION_CONFIRMATION_TIMEOUT_MS + 1_000,
+			);
+			act(() => root.render(createReconciliation()));
+
+			expectActionFeedback(
+				action.id,
+				"failed",
+				"The order changed before the requested modification was confirmed. Review the latest order before retrying.",
+			);
+		});
+
+		it("keeps the modification when a cancel of the original order id settles (R3-M02)", () => {
+			const { action } = claimSizeReduction(41);
+			settleModifyReceipt(action, [{ resting: { oid: 99 } }]);
+			getPendingTradingActionActions().markModificationUnconfirmed(action.id);
+			const cancellation = getPendingTradingActionActions().claimOrderCancellation({
+				env: "Mainnet",
+				owner: USER,
+				oids: [41],
+			});
+			if (!cancellation) throw new Error("Expected a cancellation claim");
+
+			getPendingTradingActionActions().confirmOrderCancellation(cancellation.id);
+
+			expect(getPendingTradingActionSnapshot().orderCancellations).toHaveLength(0);
+			expect(getPendingTradingActionSnapshot().modifications.map((modification) => modification.id)).toEqual([
+				action.id,
+			]);
+		});
+
+		it("does not report the replacement canceled when the original order id's cancel is confirmed (R3-M02)", async () => {
+			const { action, now, monotonicNow } = claimSizeReduction(41);
+			settleModifyReceipt(action, [{ resting: { oid: 99 } }]);
+			getPendingTradingActionActions().markModificationUnconfirmed(action.id, now + 1, monotonicNow + 1);
+			const cancellation = getPendingTradingActionActions().claimOrderCancellation({
+				env: "Mainnet",
+				owner: USER,
+				oids: [41],
+			});
+			if (!cancellation) throw new Error("Expected a cancellation claim");
+			getPendingTradingActionActions().markOrderCancellationRequestStarted(cancellation.id, now + 2, monotonicNow + 2);
+			getPendingTradingActionActions().markOrderCancellationUnconfirmed(cancellation.id, now + 3, monotonicNow + 3);
+			mocks.infoOrderStatus.mockResolvedValue({ status: "order", order: { status: "canceled" } });
+			publish([{ oid: 99, sz: "6", origSz: "6", triggerPx: "0", limitPx: "100" }], now + 10, monotonicNow + 10);
+
+			await act(async () => {
+				root.render(createReconciliation());
+				for (let index = 0; index < 5; index += 1) await Promise.resolve();
+			});
+
+			expect(mocks.infoOrderStatus).toHaveBeenCalledExactlyOnceWith({ user: USER, oid: 41 });
+			expect(getPendingTradingActionSnapshot().orderCancellations).toHaveLength(0);
+			expectActionFeedback(cancellation.id, "success", "Canceled");
+			expect(getPendingTradingActionSnapshot().modifications).toHaveLength(0);
+			expectActionFeedback(action.id, "success", "Modified");
+		});
+
+		it("leaves the modification and its notification alone while only the original order id's cancel settles (R3-M02)", async () => {
+			const { action, now, monotonicNow } = claimSizeReduction(41);
+			settleModifyReceipt(action, [{ resting: { oid: 99 } }]);
+			getPendingTradingActionActions().markModificationUnconfirmed(action.id, now + 1, monotonicNow + 1);
+			const actions = getPendingTradingActionActions();
+			const replacementCancel = actions.claimOrderCancellation({ env: "Mainnet", owner: USER, oids: [99] });
+			const originalCancel = actions.claimOrderCancellation({ env: "Mainnet", owner: USER, oids: [41] });
+			if (!replacementCancel || !originalCancel) throw new Error("Expected cancellation claims");
+			actions.markOrderCancellationRequestStarted(replacementCancel.id, now + 2, monotonicNow + 2);
+			actions.markOrderCancellationAwaiting(replacementCancel.id, now + 3, monotonicNow + 3);
+			actions.markOrderCancellationRequestStarted(originalCancel.id, now + 2, monotonicNow + 2);
+			actions.markOrderCancellationUnconfirmed(originalCancel.id, now + 3, monotonicNow + 3);
+			mocks.infoOrderStatus.mockResolvedValue({ status: "order", order: { status: "canceled" } });
+			publish([{ oid: 99, sz: "6", origSz: "6", triggerPx: "0", limitPx: "100" }], now + 10, monotonicNow + 10);
+
+			await act(async () => {
+				root.render(createReconciliation());
+				for (let index = 0; index < 5; index += 1) await Promise.resolve();
+			});
+
+			expectActionFeedback(originalCancel.id, "success", "Canceled");
+			expect(getPendingTradingActionSnapshot().orderCancellations.map((cancel) => cancel.id)).toEqual([
+				replacementCancel.id,
+			]);
+			expect(getPendingTradingActionSnapshot().modifications.map((modification) => modification.id)).toEqual([
+				action.id,
+			]);
+			expectActionFeedback(
+				action.id,
+				"unconfirmed",
+				"The order update was not confirmed by live data. Refresh before retrying; cancellation remains available.",
+			);
+		});
+
+		it("reports a receipt that filled less than the requested size as partially filled (R3-M03)", () => {
+			const { action } = claimSizeReduction(41);
+
+			expect(settleModifyReceipt(action, [{ filled: { oid: 99, totalSz: "2", avgPx: "100" } }])).toBe("partial");
+
+			expect(getPendingTradingActionSnapshot().modifications).toHaveLength(0);
+			const item = getOrderQueueItem(`pending-trading-action:${action.id}`);
+			expect(item).toMatchObject({
+				status: "partial",
+				totalCount: 1,
+				execution: {
+					evidence: "exchange-response",
+					filledSize: "2",
+					requestedSize: "6",
+					averagePrice: "100",
+					orderIds: [99],
+					completeness: "partial",
+				},
+			});
+			expect(item?.message).toBeUndefined();
+			if (!item) throw new Error("Expected modify feedback");
+			expect(getOrderNotificationCopy(item, (descriptor) => i18n._(descriptor), getNumberFormatters()).summary).toBe(
+				"Modify order · Partially filled",
+			);
+		});
+	});
 
 	it("confirms a price modification after the replaced order partly filled", () => {
 		const action = claimAwaitingModification(51, { expectedLimitPx: "101" }, { sz: "1.5", limitPx: "101" });

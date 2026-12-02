@@ -61,7 +61,7 @@ interface SizeForPercentInput {
 }
 
 interface SizeModeToggleInput {
-	sizeValue: number;
+	sizeValue: Numeric;
 	sizeMode: SizeMode;
 	price: number;
 	szDecimals: number;
@@ -199,30 +199,38 @@ export function getSizeStringFromInput(input: SizeValueInput): string {
 const MAX_QUOTE_CAP_STEPS = 200;
 
 /**
- * Lowers a size converted from a quote amount by whole lots until what it actually costs (a scale
- * order's lot-rounded levels) is no more than the amount typed, as size × price already is for other
- * orders. The size stays unchanged when its cost cannot be computed or no smaller size fits within
- * the step limit.
+ * The whole-lot size a quote amount buys when its cost is what a scale order's lot-rounded levels
+ * actually cost: the largest size, from the converted one down, whose levels form a valid split and
+ * cost no more than the amount typed, as size × price already is for other orders. It never goes above
+ * the converted size, so a amount filled in from a base size keeps that size. Every candidate is
+ * checked exactly on its own, because a lot split's cost need not fall with its size; a candidate
+ * without a valid split (`costForSize` undefined) is skipped. Null when some candidate has a valid
+ * split but none fits within the step limit: the order would cost more than the amount typed and must
+ * not be submitted. The size stays unchanged when no candidate has a valid split, which the scale
+ * range, size and minimum-value validators report.
  */
 export function capSizeToQuoteAmount(
 	size: string,
 	quoteAmount: string,
 	szDecimals: number,
-	valueForSize: (size: string) => number | undefined,
-): string {
+	costForSize: (size: string) => Numeric | undefined,
+): string | null {
 	const limit = toBig(quoteAmount);
 	const start = toBig(size);
 	if (!limit?.gt(0) || !start?.gt(0)) return size;
 	const lot = Big(1).div(Big(10).pow(szDecimals));
+	let priced = false;
 	let candidate = start;
 	for (let step = 0; step <= MAX_QUOTE_CAP_STEPS && candidate.gt(0); step += 1) {
 		const candidateSize = candidate.toFixed(szDecimals);
-		const value = valueForSize(candidateSize);
-		if (value === undefined) return size;
-		if (Big(value).lte(limit)) return step === 0 ? size : candidateSize;
+		const cost = toBig(costForSize(candidateSize));
+		if (cost) {
+			priced = true;
+			if (cost.lte(limit)) return step === 0 ? size : candidateSize;
+		}
 		candidate = candidate.minus(lot);
 	}
-	return size;
+	return priced ? null : size;
 }
 
 export function getSizeValueFromInput(input: SizeValueInput): number {
@@ -281,12 +289,13 @@ export function getSizeForPercent(input: SizeForPercentInput): string {
 }
 
 export function getSizeValueForModeToggle(input: SizeModeToggleInput): string {
-	if (input.sizeValue <= 0 || input.price <= 0) return "";
+	const size = toBig(input.sizeValue);
+	if (!size || size.lte(0) || input.price <= 0) return "";
 
 	if (input.sizeMode === "base") {
-		return Big(input.sizeValue).times(input.price).toFixed(QUOTE_SIZE_INPUT_MAX_DECIMALS, Big.roundDown);
+		return size.times(input.price).toFixed(QUOTE_SIZE_INPUT_MAX_DECIMALS, Big.roundDown);
 	}
-	return formatSizeForInput(input.sizeValue, input.szDecimals);
+	return formatSizeForInput(size, input.szDecimals);
 }
 
 export function getSliderValue(sizeValue: number, maxSize: number): number {

@@ -70,6 +70,7 @@ function createHarness({ quotaBytes }: HarnessOptions = {}) {
 	const handlers = new Map<string, Handler>();
 	const requested: string[] = [];
 	const failingPuts = new Set<string>();
+	const failingMatches = new Set<string>();
 	const hangingMatches = new Set<string>();
 	const hangingOpens = new Set<string>();
 	const putFilters: Array<(name: string, key: string, body: string) => Error | undefined> = [];
@@ -122,6 +123,7 @@ function createHarness({ quotaBytes }: HarnessOptions = {}) {
 		return {
 			match: async (request: Request | string, options?: { ignoreVary?: boolean }) => {
 				if (hangingMatches.has(name)) await new Promise(() => {});
+				if (failingMatches.has(keyOf(request))) throw new Error("cache read failed");
 				const found = entries.get(keyOf(request))?.response;
 				if (found?.headers.has("vary") && !options?.ignoreVary) return undefined;
 				return found?.clone();
@@ -173,17 +175,20 @@ function createHarness({ quotaBytes }: HarnessOptions = {}) {
 		}
 		return undefined;
 	}
-	runInNewContext(serviceWorker, {
-		self,
-		caches: { open, match, delete: deleteCache },
-		fetch,
-		Request,
-		Response,
-		URL,
-		AbortController,
-		setTimeout,
-		clearTimeout,
-	});
+	function startWorker() {
+		runInNewContext(serviceWorker, {
+			self,
+			caches: { open, match, delete: deleteCache },
+			fetch,
+			Request,
+			Response,
+			URL,
+			AbortController,
+			setTimeout,
+			clearTimeout,
+		});
+	}
+	startWorker();
 	function dispatch(request: Request) {
 		let response: Promise<Response> | undefined;
 		const background: Promise<unknown>[] = [];
@@ -249,6 +254,7 @@ function createHarness({ quotaBytes }: HarnessOptions = {}) {
 	}
 	return {
 		fetch,
+		startWorker,
 		open,
 		opened,
 		deleteCache,
@@ -264,6 +270,7 @@ function createHarness({ quotaBytes }: HarnessOptions = {}) {
 		manifest,
 		seed,
 		failingPuts,
+		failingMatches,
 		hangingMatches,
 		hangingOpens,
 		putFilters,
@@ -287,6 +294,21 @@ async function seedRelease(harness: Harness, assets: string[], extra = "") {
 		new Response(JSON.stringify(assets.map((path) => `${origin}${path}`).sort())),
 	);
 	for (const path of assets) await harness.seed("assets-v11", path, typedAsset(path));
+}
+
+async function finishCacheIO<T>(operation: Promise<T>) {
+	await vi.advanceTimersByTimeAsync(50);
+	return operation;
+}
+
+async function fullQuotaRelease() {
+	vi.useFakeTimers();
+	const harness = createHarness({ quotaBytes: 1_000 });
+	await finishCacheIO(seedRelease(harness, ["/assets/index-A.js"]));
+	await finishCacheIO(harness.seed("assets-v11", "/assets/lazy-A.js", asset("x".repeat(700))));
+	const bigger = `<!doctype html><html><head><script type="module" src="/assets/index-B.js"></script><meta name="filler" content="${"y".repeat(300)}"/></head></html>`;
+	harness.respond("/trade/BTC", () => html(bigger));
+	return { harness, bigger };
 }
 
 function localeCatalogMeta(localeCatalogs: string[]) {
@@ -592,22 +614,152 @@ describe("service worker shell writes keep the v10 path", () => {
 	});
 
 	it("empties the asset cache and stores the shell when the origin's quota is full", async () => {
-		const harness = createHarness({ quotaBytes: 1_000 });
-		await seedRelease(harness, ["/assets/index-A.js"]);
-		await harness.seed("assets-v11", "/assets/lazy-A.js", asset("x".repeat(700)));
-		const bigger = `<!doctype html><html><head><link rel="modulepreload" href="/assets/index-B.js"/><meta name="filler" content="${"y".repeat(300)}"/></head></html>`;
-		harness.respond("/trade/BTC", () => html(bigger));
+		const { harness, bigger } = await fullQuotaRelease();
 		harness.respond("/assets/index-B.js", () => asset("index B"));
-		await harness.navigate("/trade/BTC").settled();
+		const first = harness.navigate("/trade/BTC");
+		await finishCacheIO(first.settled());
+		expect(await (await first.response)?.text()).toContain("/assets/index-A.js");
 		expect(await harness.cachedText("shell-v11", shellKey)).toBe(bigger);
 		expect(harness.deleteCache).toHaveBeenCalledWith("assets-v11");
 		expect(await harness.manifest()).toEqual(["/assets/index-B.js"]);
-		expect(await (await harness.navigate("/portfolio").response)?.text()).toBe(bigger);
+
+		await finishCacheIO(harness.navigate("/trade/BTC").settled());
+		expect(await harness.cachedText("assets-v11", "/assets/index-B.js")).toBe("index B");
+		expect(await harness.manifest()).toEqual(["/assets/index-B.js"]);
+		expect(harness.requests("/assets/index-B.js")).toBe(1);
+
+		harness.fetch.mockRejectedValue(new TypeError("offline"));
+		const offline = harness.navigate("/portfolio");
+		await finishCacheIO(offline.settled());
+		expect(await (await offline.response)?.text()).toBe(bigger);
+		expect(await finishCacheIO(harness.load("/assets/index-B.js"))).toBe("index B");
+	});
+
+	it("continues quota recovery on the next navigation after a failed entry fetch and a worker restart", async () => {
+		const { harness, bigger } = await fullQuotaRelease();
+		harness.respond("/assets/index-B.js", busy);
+		await finishCacheIO(harness.navigate("/trade/BTC").settled());
+		expect(await harness.cachedText("shell-v11", shellKey)).toBe(bigger);
+		expect(await harness.cachedText("assets-v11", "/assets/index-B.js")).toBeUndefined();
+		expect(await harness.manifest()).not.toContain("/assets/index-B.js");
+		expect(harness.requests("/assets/index-B.js")).toBe(1);
+
+		harness.startWorker();
+		harness.respond("/assets/index-B.js", () => asset("index B"));
+		await finishCacheIO(harness.navigate("/trade/BTC").settled());
+		expect(await harness.cachedText("assets-v11", "/assets/index-B.js")).toBe("index B");
+		expect(await harness.manifest()).toEqual(["/assets/index-B.js"]);
+		expect(harness.requests("/assets/index-B.js")).toBe(2);
+	});
+
+	it("restores the old shell's offline entry when the spare shell also exceeds quota", async () => {
+		const { harness, bigger } = await fullQuotaRelease();
+		const oldShell = await harness.cachedText("shell-v11", shellKey);
+		harness.respond("/trade/BTC", () => html(bigger + "x".repeat(1_000)));
+		harness.respond("/assets/index-A.js", () => typedAsset("/assets/index-A.js"));
+		await finishCacheIO(harness.navigate("/trade/BTC").settled());
+		expect(harness.deleteCache).toHaveBeenCalledWith("assets-v11");
+		expect(await harness.cachedText("shell-v11", shellKey)).toBe(oldShell);
+		expect(await harness.cachedText("assets-v11", "/assets/index-A.js")).toBe("/assets/index-A.js");
+		expect(harness.requests("/assets/index-B.js")).toBe(0);
+
+		harness.fetch.mockRejectedValue(new TypeError("offline"));
+		const offline = harness.navigate("/portfolio");
+		await finishCacheIO(offline.settled());
+		expect(await (await offline.response)?.text()).toBe(oldShell);
+		expect(await finishCacheIO(harness.load("/assets/index-A.js"))).toBe("/assets/index-A.js");
+	});
+
+	it("refills the surviving shell if quota cleanup overtakes its first takeover sync", async () => {
+		vi.useFakeTimers();
+		const harness = createHarness({ quotaBytes: 1_000 });
+		await finishCacheIO(harness.seed("assets-v11", "/assets/index-A.js", asset("index A")));
+		const open = harness.open.getMockImplementation();
+		if (!open) throw new Error("the harness has no open implementation");
+		const gate = deferred<void>();
+		harness.open.mockImplementation(async (name) => {
+			if (name === "assets-v11") await gate.promise;
+			return open(name);
+		});
+
+		harness.respond("/trade/BTC", () => shell(["/assets/index-A.js"]));
+		harness.respond("/assets/index-A.js", () => asset("index A"));
+		const first = harness.navigate("/trade/BTC");
+		await vi.advanceTimersByTimeAsync(50);
+		expect(await harness.cachedText("shell-v11", shellKey)).toContain("/assets/index-A.js");
+		harness.respond("/trade/BTC", () => shell(["/assets/index-B.js"], "x".repeat(1_000)));
+		const next = harness.navigate("/trade/BTC");
+		await vi.advanceTimersByTimeAsync(50);
+		expect(harness.deleteCache).toHaveBeenCalledWith("assets-v11");
+		gate.resolve();
+		await finishCacheIO(Promise.all([first.settled(), next.settled()]));
+		expect(await harness.cachedText("assets-v11", "/assets/index-A.js")).toBe("index A");
+		expect(await harness.manifest()).toEqual(["/assets/index-A.js"]);
+	});
+
+	it("defers downloads on a first shell retry when there was no asset cache to clear", async () => {
+		vi.useFakeTimers();
+		const harness = createHarness();
+		let shellPuts = 0;
+		harness.putFilters.push((name) => {
+			if (name !== "shell-v11") return;
+			shellPuts += 1;
+			if (shellPuts === 1) return new DOMException("quota exceeded", "QuotaExceededError");
+		});
+		harness.respond("/trade/BTC", () => shell(["/assets/index-A.js"]));
+		await finishCacheIO(harness.navigate("/trade/BTC").settled());
+		expect(shellPuts).toBe(2);
+		expect(harness.requests("/assets/index-A.js")).toBe(0);
+		expect(await harness.manifest()).toEqual(["/assets/index-A.js"]);
+	});
+
+	it.each(["/trade/BTC", "/trade/BTC?lang=ja"])(
+		"refetches the missing entry on %s after the empty manifest write fails and the worker restarts",
+		async (path) => {
+			const { harness, bigger } = await fullQuotaRelease();
+			const rejectBaseline = vi.fn((name: string, key: string, body: string) => {
+				if (name === "assets-v11" && key === manifestKey && body === "[]") {
+					return new DOMException("quota exceeded", "QuotaExceededError");
+				}
+			});
+			harness.putFilters.push(rejectBaseline);
+			harness.respond("/assets/index-B.js", busy);
+			await finishCacheIO(harness.navigate("/trade/BTC").settled());
+			expect(rejectBaseline).toHaveBeenCalledWith("assets-v11", manifestKey, "[]");
+			expect(await harness.cachedText("shell-v11", shellKey)).toBe(bigger);
+			expect(await harness.manifest()).toBeUndefined();
+			expect(await harness.cachedText("assets-v11", "/assets/index-B.js")).toBeUndefined();
+
+			harness.startWorker();
+			harness.putFilters.length = 0;
+			harness.respond(path, () => html(bigger));
+			harness.respond("/assets/index-B.js", () => asset("index B"));
+			const resumed = harness.navigate(path);
+			await vi.advanceTimersByTimeAsync(50);
+			expect(await (await resumed.response)?.text()).toBe(bigger);
+			await finishCacheIO(resumed.settled());
+			expect(await harness.cachedText("assets-v11", "/assets/index-B.js")).toBe("index B");
+			expect(await harness.manifest()).toEqual(["/assets/index-B.js"]);
+		},
+	);
+
+	it("continues quota recovery when the manifest lookup temporarily fails", async () => {
+		const { harness } = await fullQuotaRelease();
+		harness.failingMatches.add(manifestKey);
+		harness.respond("/assets/index-B.js", () => asset("index B"));
+		await finishCacheIO(harness.navigate("/trade/BTC").settled());
+		expect(await harness.manifest()).toBeUndefined();
+
+		harness.failingMatches.clear();
+		await finishCacheIO(harness.navigate("/trade/BTC").settled());
+		expect(await harness.cachedText("assets-v11", "/assets/index-B.js")).toBe("index B");
+		expect(await harness.manifest()).toEqual(["/assets/index-B.js"]);
 	});
 
 	it("does not retry a failed write when another shell was stored while the asset cache was being emptied", async () => {
+		vi.useFakeTimers();
 		const harness = createHarness();
-		await seedRelease(harness, ["/assets/index-A.js"]);
+		await finishCacheIO(seedRelease(harness, ["/assets/index-A.js"]));
 		harness.putFilters.push((name, key, body) =>
 			name === "shell-v11" && key === shellKey && body.includes("index-B")
 				? new DOMException("quota exceeded", "QuotaExceededError")
@@ -617,17 +769,19 @@ describe("service worker shell writes keep the v10 path", () => {
 		harness.cacheDeleteGate.current = gate.promise;
 		harness.respond("/trade/BTC", () => shell(["/assets/index-B.js"]));
 		const older = harness.navigate("/trade/BTC");
-		await ticks(30);
+		await vi.advanceTimersByTimeAsync(30);
 		expect(harness.deleteCache).toHaveBeenCalledWith("assets-v11");
 		harness.respond("/trade/BTC", () => shell(["/assets/index-C.js"]));
 		harness.respond("/assets/index-C.js", () => asset("index C"));
 		const newer = harness.navigate("/trade/BTC");
-		await ticks(30);
+		await vi.advanceTimersByTimeAsync(30);
 		expect(await harness.cachedText("shell-v11", shellKey)).toContain("/assets/index-C.js");
 		harness.putFilters.length = 0;
 		gate.resolve();
-		await Promise.all([older.settled(), newer.settled()]);
+		await finishCacheIO(Promise.all([older.settled(), newer.settled()]));
 		expect(await harness.cachedText("shell-v11", shellKey)).toContain("/assets/index-C.js");
+		expect(await harness.cachedText("assets-v11", "/assets/index-C.js")).toBe("index C");
+		expect(await harness.manifest()).toEqual(["/assets/index-C.js"]);
 	});
 
 	it("handles a write that fails for any other reason exactly as v10: no cleanup and no retry", async () => {
@@ -864,16 +1018,85 @@ describe("service worker asset sync", () => {
 		expect(await harness.manifest()).toEqual(["/assets/index-C.js"]);
 	});
 
-	it("records the assets on first takeover without fetching them", async () => {
+	it.each(["/trade/ETH", "/trade/ETH?lang=ja"])(
+		"records the assets on first takeover at %s without fetching them",
+		async (path) => {
+			const harness = createHarness();
+			harness.respond(path, () => shell(["/assets/index-B.js"]));
+			harness.respond("/assets/index-B.js", () => asset("index B"));
+			const navigation = harness.navigate(path);
+			expect(await (await navigation.response)?.text()).toContain("/assets/index-B.js");
+			await navigation.settled();
+			expect(await harness.manifest()).toEqual(["/assets/index-B.js"]);
+			expect(harness.requests("/assets/index-B.js")).toBe(0);
+			expect(harness.keysCalls.get("assets-v11")).toBeUndefined();
+		},
+	);
+
+	it.each(["B", "C"])("reconciles overlapping first visits when the second shell is %s", async (release) => {
+		vi.useFakeTimers();
 		const harness = createHarness();
-		harness.respond("/trade/ETH", () => shell(["/assets/index-B.js"]));
-		harness.respond("/assets/index-B.js", () => asset("index B"));
-		const navigation = harness.navigate("/trade/ETH");
-		expect(await (await navigation.response)?.text()).toContain("/assets/index-B.js");
-		await navigation.settled();
-		expect(await harness.manifest()).toEqual(["/assets/index-B.js"]);
-		expect(harness.requests("/assets/index-B.js")).toBe(0);
-		expect(harness.keysCalls.get("assets-v11")).toBeUndefined();
+		const gate = deferred<void>();
+		const open = harness.open.getMockImplementation();
+		if (!open) throw new Error("the harness has no open implementation");
+		harness.open.mockImplementation(async (name) => {
+			if (name === "assets-v11") await gate.promise;
+			return open(name);
+		});
+
+		const entry = `/assets/index-${release}.js`;
+		const firstResponse = deferred<Response>();
+		harness.respond("/trade/BTC", () => firstResponse.promise);
+		const secondResponse = deferred<Response>();
+		harness.respond("/trade/ETH", () => secondResponse.promise);
+		harness.respond(entry, () => asset(release));
+		const first = harness.navigate("/trade/BTC");
+		const coldSecond = release === "B" ? harness.navigate("/trade/ETH") : undefined;
+		await vi.advanceTimersByTimeAsync(50);
+		firstResponse.resolve(shell(["/assets/index-B.js"]));
+		await vi.advanceTimersByTimeAsync(50);
+		const second = coldSecond ?? harness.navigate("/trade/ETH");
+		await vi.advanceTimersByTimeAsync(50);
+		secondResponse.resolve(shell([entry], "<title>second</title>"));
+		await vi.advanceTimersByTimeAsync(50);
+		expect(await (await first.response)?.text()).toContain("/assets/index-B.js");
+		const servedToSecond = await (await second.response)?.text();
+		expect(servedToSecond).toContain("/assets/index-B.js");
+		expect(servedToSecond?.includes("<title>second</title>")).toBe(release === "B");
+		expect(await harness.cachedText("shell-v11", shellKey)).toContain("<title>second</title>");
+		gate.resolve();
+		await finishCacheIO(Promise.all([first.settled(), second.settled()]));
+		expect(await harness.manifest()).toEqual([entry]);
+		if (release === "B") {
+			expect(harness.requestedAssets()).toEqual([]);
+			return;
+		}
+		expect(harness.requests(entry)).toBe(1);
+		harness.fetch.mockRejectedValue(new TypeError("offline"));
+		const offline = harness.navigate("/portfolio");
+		await finishCacheIO(offline.settled());
+		expect(await (await offline.response)?.text()).toContain(entry);
+		expect(await finishCacheIO(harness.load(entry))).toBe("C");
+	});
+
+	it("retries only the uncacheable vendor after manual asset clearing", async () => {
+		vi.useFakeTimers();
+		const harness = createHarness();
+		const entry = "/assets/index-F.js";
+		const vendor = "/assets/vendor-F.js";
+		await finishCacheIO(seedRelease(harness, [entry, vendor]));
+		await harness.deleteCache("assets-v11");
+		harness.respond("/trade/BTC", () => shell([entry, vendor]));
+		harness.respond(entry, () => asset("F"));
+		harness.respond(vendor, () => asset("vendor", "text/javascript", "no-cache"));
+		for (const attempts of [1, 2]) {
+			await finishCacheIO(harness.navigate("/trade/BTC").settled());
+			expect(await harness.manifest()).toEqual([]);
+			expect(await harness.cachedText("assets-v11", entry)).toBe("F");
+			expect(await harness.cachedText("assets-v11", vendor)).toBeUndefined();
+			expect(harness.requests(entry)).toBe(1);
+			expect(harness.requests(vendor)).toBe(attempts);
+		}
 	});
 
 	it("does not list, delete or fetch anything when the recorded assets match the shell", async () => {
@@ -888,15 +1111,16 @@ describe("service worker asset sync", () => {
 		expect(harness.cachedKeys("assets-v11")).toEqual(["/assets/index-A.js", "/assets/lazy-A.js"]);
 	});
 
-	it("starts again after the asset cache was deleted on its own, since the manifest went with it", async () => {
+	it("refills a manually cleared asset cache for a shell that already exists", async () => {
 		const harness = createHarness();
 		await seedRelease(harness, ["/assets/index-A.js"]);
 		await harness.deleteCache("assets-v11");
 		expect(await harness.manifest()).toBeUndefined();
 		harness.respond("/trade/BTC", () => shell(["/assets/index-A.js"]));
+		harness.respond("/assets/index-A.js", () => asset("index A"));
 		await harness.navigate("/trade/BTC").settled();
 		expect(await harness.manifest()).toEqual(["/assets/index-A.js"]);
-		expect(harness.cachedKeys("assets-v11")).toEqual([]);
+		expect(await harness.cachedText("assets-v11", "/assets/index-A.js")).toBe("index A");
 		expect(harness.cachedKeys("shell-v11")).toEqual(["/shell-v11"]);
 	});
 

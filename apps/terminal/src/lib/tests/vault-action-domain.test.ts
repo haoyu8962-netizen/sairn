@@ -6,6 +6,9 @@ import {
 	classifyVaultMutationFailure,
 	floorDecimalStringToAtomic,
 	formatVaultOperationReference,
+	getVaultBalance,
+	getVaultBalanceSource,
+	getVaultDepositAvailable,
 	verifyVaultActionPreflight,
 } from "@/components/vaults/vault-action-domain";
 
@@ -107,6 +110,93 @@ describe("Vault action preflight", () => {
 			expect(deposit({ accountAbstraction })).toEqual({ valid: false, error: "balanceUnavailable" });
 		},
 	);
+
+	it("reads a borrowing Portfolio Margin account's negative USDC total as nothing available, not as unreadable", () => {
+		const borrowing = { balances: [{ coin: "USDC", token: 0, total: "-12.5", hold: "0.0", entryNtl: "0.0" }] };
+		expect(
+			getVaultDepositAvailable({
+				accountAbstraction: "portfolioMargin",
+				clearinghouseSnapshot: undefined,
+				spotClearinghouseSnapshot: borrowing,
+			}),
+		).toBe("0");
+		expect(getVaultBalance("spot", { clearinghouseSnapshot: undefined, spotClearinghouseSnapshot: borrowing })).toBe(
+			"0",
+		);
+		expect(
+			deposit({ accountAbstraction: "portfolioMargin", spotClearinghouseSnapshot: borrowing, amountAtomic: "5000000" }),
+		).toEqual({ valid: false, error: "amountExceedsAvailable" });
+		for (const total of ["-", "-1.", "--1", "-01", "-1e3"]) {
+			expect(
+				getVaultBalance("spot", {
+					clearinghouseSnapshot: undefined,
+					spotClearinghouseSnapshot: { balances: [{ coin: "USDC", total, hold: "0" }] },
+				}),
+				total,
+			).toBeNull();
+		}
+	});
+
+	it.each([
+		["unifiedAccount", "spot"],
+		["portfolioMargin", "spot"],
+		["disabled", "perp"],
+		["dexAbstraction", "perp"],
+		["default", "perp"],
+		[undefined, "perp"],
+		["somethingNew", "perp"],
+	])("reads the balance of a %s account from %s", (accountAbstraction, source) => {
+		expect(getVaultBalanceSource(accountAbstraction)).toBe(source);
+	});
+
+	function spotUsdc(balances: unknown[]) {
+		return getVaultBalance("spot", { clearinghouseSnapshot: undefined, spotClearinghouseSnapshot: { balances } });
+	}
+
+	it.each([
+		{ rows: "a row that is not an object", balances: [null] },
+		{ rows: "a row without a coin", balances: [{ total: "100", hold: "0" }] },
+		{ rows: "a row whose coin is not a string", balances: [{ coin: 0, total: "100", hold: "0" }] },
+		{ rows: "an unidentifiable row beside another coin", balances: [{ coin: "HYPE", total: "1", hold: "0" }, null] },
+		{
+			rows: "an unidentifiable row beside USDC",
+			balances: [
+				{ coin: "USDC", total: "100", hold: "0" },
+				{ total: "1", hold: "0" },
+			],
+		},
+	])("reads no spot USDC balance from a snapshot with $rows", ({ balances }) => {
+		expect(spotUsdc(balances)).toBeNull();
+		expect(
+			getVaultDepositAvailable({
+				accountAbstraction: "unifiedAccount",
+				clearinghouseSnapshot: undefined,
+				spotClearinghouseSnapshot: { balances },
+			}),
+		).toBeNull();
+	});
+
+	it("reads a missing USDC row as zero only when every spot row names its coin", () => {
+		expect(spotUsdc([])).toBe("0");
+		expect(spotUsdc([{ coin: "HYPE", token: 150, total: "3", hold: "0", entryNtl: "0" }])).toBe("0");
+		expect(
+			spotUsdc([
+				{ coin: "HYPE", token: 150, total: "3", hold: "0", entryNtl: "0" },
+				{ coin: "USDC", token: 0, total: "7", hold: "2", entryNtl: "0" },
+			]),
+		).toBe("5");
+	});
+
+	it("reads each balance source from its own snapshot", () => {
+		const snapshots = {
+			clearinghouseSnapshot: { withdrawable: "7.5" },
+			spotClearinghouseSnapshot: { balances: [{ coin: "USDC", total: "20", hold: "15", spotHold: "2" }] },
+		};
+		expect(getVaultBalance("perp", snapshots)).toBe("7.5");
+		expect(getVaultBalance("spot", snapshots)).toBe("18");
+		expect(getVaultBalance("perp", { ...snapshots, clearinghouseSnapshot: undefined })).toBeNull();
+		expect(getVaultBalance("spot", { ...snapshots, spotClearinghouseSnapshot: undefined })).toBeNull();
+	});
 
 	it("lets the leader add to its own Vault after deposits from others are disabled", () => {
 		const closedToOthers = rawDetail({ allowDeposits: false });

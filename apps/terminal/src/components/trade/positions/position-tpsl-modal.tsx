@@ -26,7 +26,7 @@ import {
 	isOrderBatchResolutionError,
 	resolveOrderBatchResponse,
 } from "@/domain/trade/order-tracking";
-import { formatPriceForInput } from "@/domain/trade/orders";
+import { formatPriceForInput, getOffTickPriceExample } from "@/domain/trade/orders";
 import { getPositionTpSlSizeForPercent, getPositionTpSlSizePercent } from "@/domain/trade/position-tpsl-size";
 import { shouldWarnPositionTpSlSlippage } from "@/domain/trade/position-tpsl-slippage";
 import { useMaxMarketOrderNotionals } from "@/hooks/trade/use-max-market-order-notionals";
@@ -523,7 +523,8 @@ function PositionTpSlForm({
 	onOpenChange,
 }: FormProps) {
 	const { t } = useLingui();
-	const { formatPercent, formatPrice, formatQuoteAmount, formatToken, formatUSD } = useNumberFormat();
+	const { formatDecimalString, formatPercent, formatPrice, formatQuoteAmount, formatToken, formatUSD } =
+		useNumberFormat();
 	const decimals = szDecimalsToPriceDecimals(positionRef.szDecimals);
 	const liveSignedSize = toBig(position.szi);
 	const [signedSize] = useState(() => toBig(position.szi));
@@ -860,6 +861,11 @@ function PositionTpSlForm({
 
 	const tpLimitValid = !isLimitExecution || !hasTp || isLimitPriceValid(effectiveTpPriceInput, tpLimitPriceInput);
 	const slLimitValid = !isLimitExecution || !hasSl || isLimitPriceValid(effectiveSlPriceInput, slLimitPriceInput);
+	const closeSide = isLong ? "sell" : "buy";
+	const tpLimitTickExample =
+		isLimitExecution && hasTp ? getOffTickPriceExample(tpLimitPriceInput, priceMarket, closeSide) : null;
+	const slLimitTickExample =
+		isLimitExecution && hasSl ? getOffTickPriceExample(slLimitPriceInput, priceMarket, closeSide) : null;
 
 	function isLinkedReturnDraftInvalid(type: "tp" | "sl", draft: string | null): boolean {
 		return draft !== null && draft !== "" && calculatePriceFromLinkedReturn(type, draft) === null;
@@ -944,6 +950,8 @@ function PositionTpSlForm({
 		slPriceInputValid &&
 		tpLimitValid &&
 		slLimitValid &&
+		tpLimitTickExample === null &&
+		slLimitTickExample === null &&
 		!tpReturnDraftInvalid &&
 		!slReturnDraftInvalid &&
 		!configurationConflict &&
@@ -978,12 +986,18 @@ function PositionTpSlForm({
 		tpLimitError = isLong
 			? t`Take profit limit must be at or below its trigger.`
 			: t`Take profit limit must be at or above its trigger.`;
+	} else if (tpLimitTickExample !== null) {
+		const validPrice = formatDecimalString(tpLimitTickExample);
+		tpLimitError = t`Price must be a multiple of the tick size, with at most 5 significant figures. E.g., ${validPrice}`;
 	}
 	let slLimitError: string | null = null;
 	if (isLimitExecution && hasSl && !slLimitValid) {
 		slLimitError = isLong
 			? t`Stop loss limit must be at or below its trigger.`
 			: t`Stop loss limit must be at or above its trigger.`;
+	} else if (slLimitTickExample !== null) {
+		const validPrice = formatDecimalString(slLimitTickExample);
+		slLimitError = t`Price must be a multiple of the tick size, with at most 5 significant figures. E.g., ${validPrice}`;
 	}
 	const planError =
 		updatePlan.errors.length > 0 && !sizeError && !tpLimitError && !slLimitError

@@ -15,8 +15,14 @@ export interface PendingOrderModification extends TradingActionIdentity {
 	id: string;
 	oid: number;
 	originalSize: string;
+	/** The original order's `origSz`, so a snapshot showing it reduced by fills is not taken for the replacement. */
+	originalOrigSz: string | null;
 	originalTriggerPx: string;
 	originalLimitPx: string;
+	/** The order id the exchange's `resting` receipt named, which the replacement is tracked by. */
+	receiptOid: number | null;
+	/** The exchange answered the modify with a status that accepts it. */
+	accepted?: true;
 	expectedSize: string | null;
 	expectedTriggerPx: string | null;
 	expectedLimitPx: string | null;
@@ -33,6 +39,7 @@ export interface PendingOrderModification extends TradingActionIdentity {
 interface ClaimOrderModificationInput extends TradingActionIdentity {
 	oid: number;
 	originalSize: string;
+	originalOrigSz?: string;
 	originalTriggerPx: string;
 	originalLimitPx: string;
 	expectedSize?: string;
@@ -102,7 +109,7 @@ interface PendingTradingActionStore {
 	actions: {
 		claimModification: (input: ClaimOrderModificationInput) => PendingOrderModification | null;
 		markModificationRequestStarted: (id: string, now?: number, monotonicNow?: number) => void;
-		markModificationAwaiting: (id: string, now?: number, monotonicNow?: number) => void;
+		markModificationAwaiting: (id: string, now?: number, monotonicNow?: number, receiptOid?: number) => void;
 		markModificationUnconfirmed: (id: string, now?: number, monotonicNow?: number) => void;
 		expireModificationAwaiting: (id: string, now?: number, monotonicNow?: number) => boolean;
 		resolveModification: (id: string) => void;
@@ -252,6 +259,23 @@ function expireAwaitingAction<T extends TransitionableAction>(
 	return expired ? { actions: next, expired } : { actions, expired };
 }
 
+/** Whether a pending modification concerns an order id: the order it was sent for or the one its receipt named. */
+export function modificationTargetsOid(
+	modification: Pick<PendingOrderModification, "oid" | "receiptOid">,
+	oid: number,
+): boolean {
+	return modification.oid === oid || modification.receiptOid === oid;
+}
+
+/**
+ * The order a pending modification is settled by: the one its receipt named, else the one it was sent
+ * for. Once a receipt names another order, the original id no longer stands for the replacement, so a
+ * cancel of the original must not settle or remove the modification.
+ */
+export function getModificationTrackedOid(modification: Pick<PendingOrderModification, "oid" | "receiptOid">): number {
+	return modification.receiptOid ?? modification.oid;
+}
+
 export function getPendingTradingActionToastId(id: string): string {
 	return `pending-trading-action:${id}`;
 }
@@ -265,7 +289,7 @@ const usePendingTradingActionStore = create<PendingTradingActionStore>()((set, g
 			const owner = normalizeOwner(input.owner);
 			const state = get();
 			const modificationExists = state.modifications.some(
-				(action) => hasIdentity(action, input.env, owner) && action.oid === input.oid,
+				(action) => hasIdentity(action, input.env, owner) && modificationTargetsOid(action, input.oid),
 			);
 			const cancellationExists = state.orderCancellations.some(
 				(action) => hasIdentity(action, input.env, owner) && action.oids.includes(input.oid),
@@ -277,6 +301,8 @@ const usePendingTradingActionStore = create<PendingTradingActionStore>()((set, g
 				...input,
 				id: createActionId(),
 				owner,
+				originalOrigSz: input.originalOrigSz ?? null,
+				receiptOid: null,
 				expectedSize: input.expectedSize ?? null,
 				expectedTriggerPx: input.expectedTriggerPx ?? null,
 				expectedLimitPx: input.expectedLimitPx ?? null,
@@ -295,8 +321,12 @@ const usePendingTradingActionStore = create<PendingTradingActionStore>()((set, g
 		markModificationRequestStarted: (id, now = Date.now(), monotonicNow = performance.now()) => {
 			set((state) => ({ modifications: markRequestStarted(state.modifications, id, now, monotonicNow) }));
 		},
-		markModificationAwaiting: (id, now = Date.now(), monotonicNow = performance.now()) => {
-			set((state) => ({ modifications: transitionAction(state.modifications, id, "awaiting", now, monotonicNow) }));
+		markModificationAwaiting: (id, now = Date.now(), monotonicNow = performance.now(), receiptOid) => {
+			set((state) => ({
+				modifications: transitionAction(state.modifications, id, "awaiting", now, monotonicNow, true).map((action) =>
+					action.id === id && receiptOid !== undefined ? { ...action, receiptOid } : action,
+				),
+			}));
 		},
 		markModificationUnconfirmed: (id, now = Date.now(), monotonicNow = performance.now()) => {
 			set((state) => ({ modifications: transitionAction(state.modifications, id, "unconfirmed", now, monotonicNow) }));
@@ -324,7 +354,9 @@ const usePendingTradingActionStore = create<PendingTradingActionStore>()((set, g
 			);
 			const activeModificationExists = state.modifications.some(
 				(action) =>
-					hasIdentity(action, input.env, owner) && requestedOids.has(action.oid) && action.phase !== "unconfirmed",
+					hasIdentity(action, input.env, owner) &&
+					oids.some((oid) => modificationTargetsOid(action, oid)) &&
+					action.phase !== "unconfirmed",
 			);
 			if (cancellationExists || activeModificationExists) return null;
 
@@ -394,7 +426,9 @@ const usePendingTradingActionStore = create<PendingTradingActionStore>()((set, g
 				return {
 					orderCancellations: state.orderCancellations.filter((action) => action.id !== id),
 					modifications: state.modifications.filter(
-						(action) => !hasIdentity(action, completed.env, completed.owner) || !completedOids.has(action.oid),
+						(action) =>
+							!hasIdentity(action, completed.env, completed.owner) ||
+							!completedOids.has(getModificationTrackedOid(action)),
 					),
 				};
 			});

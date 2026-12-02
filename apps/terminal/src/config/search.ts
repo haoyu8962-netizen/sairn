@@ -1,7 +1,7 @@
-import type { UnifiedMarketInfo } from "@/lib/hyperliquid";
+import type { UnifiedMarket } from "@sairn/hl-react";
 import type { SearchConfig } from "@/lib/search/types";
 
-export const marketSearchConfig: SearchConfig<UnifiedMarketInfo> = {
+export const marketSearchConfig: SearchConfig<UnifiedMarket> = {
 	fields: {
 		baseCoin: {
 			extract: (m) => m.shortName,

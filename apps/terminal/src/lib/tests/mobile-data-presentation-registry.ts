@@ -400,6 +400,8 @@ export const REVIEWED_PRESENTATION: Record<string, ReviewedPresentation> = {
 			"Check your balances and the Deposits & Withdrawals history before retrying.": "action-feedback",
 			"Send failed": "action-feedback",
 			"Connect your wallet to send funds.": "confirmed-restriction",
+			"This is a HyperCore system address used for transfers to HyperEVM. Send cannot transfer to it.":
+				"input-validation",
 		},
 		why: {
 			"action-feedback": "Toasts for the outcome of a Send the user confirmed, including the unknown outcome.",
@@ -407,7 +409,8 @@ export const REVIEWED_PRESENTATION: Record<string, ReviewedPresentation> = {
 				"Review-step notices from the destination check the user triggered: the one-time activation fee and the warning that the destination never sent a transaction (the official Send confirmation warns the same way).",
 			"confirmed-restriction":
 				"The region or Agent-only notice from getFundsAvailabilityNotice(), and the Connect warning, which shows only once the session is definitively not connected: not while it resolves and not to an Agent-only session.",
-			"input-validation": "Red border of an amount above the confirmed balance.",
+			"input-validation":
+				"Red border of an amount above the confirmed balance, and the destination field error for a typed HyperCore system address, a check on the text alone that needs no data; the SDK execution guard throws the same message if such a destination ever reaches it, and the Send then reports it as not sent.",
 		},
 	},
 	"trade/positions/position-isolated-margin-modal.tsx": {

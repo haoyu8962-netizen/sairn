@@ -19,6 +19,7 @@ import {
 import {
 	getOrderEntryLimitPx,
 	getOrderEntryMarginNotionalForSize,
+	getOrderEntryQuoteCostForSize,
 	getOrderEntryValueForSize,
 } from "@/domain/trade/order/entry-limit-price";
 import {
@@ -198,6 +199,9 @@ export function TradePanel() {
 		sizeInput,
 		limitPx: getOrderEntryLimitPx(entryPriceInput),
 		orderValueForSize: (size: string) => getOrderEntryValueForSize(entryPriceInput, size),
+		quoteCostForSize: isScaleOrderType(orderType)
+			? (size: string) => getOrderEntryQuoteCostForSize(entryPriceInput, size)
+			: undefined,
 		marginNotionalForSize: (size: string) => getOrderEntryMarginNotionalForSize(entryPriceInput, size, side, markPx),
 		reduceOnly,
 		positionSnapshot: {
@@ -230,8 +234,11 @@ export function TradePanel() {
 		spotBuyQuoteCost,
 		sizeValue,
 		sizeForOrder,
+		quoteAmountLimit,
+		exceedsQuoteAmount,
 		orderValue,
 		sideLabels,
+		perpActionLabel,
 		applySizePercent,
 		beginSizePercentGesture,
 		endSizePercentGesture,
@@ -454,6 +461,7 @@ export function TradePanel() {
 		accountMode: accountAbstraction,
 		marginTiers,
 		dataReady:
+			isConnected &&
 			(orderType === "market" || orderType === "limit") &&
 			positionStateReady &&
 			market?.marginMetadataReady === true &&
@@ -495,6 +503,9 @@ export function TradePanel() {
 		triggerPriceNum,
 		scaleOrder,
 		twapOrder,
+		scaleStartPriceInput,
+		scaleEndPriceInput,
+		exceedsQuoteAmount,
 		scaleStartPriceNum,
 		scaleEndPriceNum,
 		scaleLevelsNum,
@@ -710,6 +721,7 @@ export function TradePanel() {
 				orderType,
 				sizeValue,
 				sizeForOrder,
+				quoteAmountLimit,
 				marginMode,
 				slippageBps,
 				reduceOnly,
@@ -763,6 +775,9 @@ export function TradePanel() {
 	const visibleValidationErrors = getOrderValidationPresentation(
 		validation.validationErrors,
 		validationPresentationState,
+		!isConnected && !isResolving && !isAvailabilityBlocked
+			? { input: { ...baseInput, maxSize, markPx }, translate: (message) => t(message) }
+			: undefined,
 	);
 	const inlineTpSlPriceErrors = getTpSlPriceErrors({
 		assetId: market?.assetId ?? null,
@@ -802,7 +817,7 @@ export function TradePanel() {
 		canApprove,
 		approvalUnavailableReason: ownerApprovalReason,
 		side,
-		sideLabel: sideLabels[side],
+		sideLabel: perpActionLabel ?? sideLabels[side],
 		isSubmitting,
 		onConnectWallet: () => setActiveModal("wallet"),
 		onDeposit: () => openDepositModal("deposit"),
@@ -842,7 +857,7 @@ export function TradePanel() {
 					scaleLevels={scaleLevelsNum}
 					scaleSkew={scaleSkewNum}
 					orderValue={orderValue}
-					marginRequired={marginRequired}
+					marginRequired={isConnected ? marginRequired : null}
 					feeQuote={feeQuote}
 					szDecimals={market?.szDecimals}
 					marketKind={market?.kind}
@@ -855,7 +870,7 @@ export function TradePanel() {
 				liqPrice={liqPrice}
 				liqWarning={liqWarning}
 				orderValue={orderValue}
-				marginRequired={marginRequired}
+				marginRequired={isConnected ? marginRequired : null}
 				takerFeeQuote={takerFeeQuote}
 				makerFeeQuote={makerFeeQuote}
 				slippagePercent={slippagePercent}
@@ -870,6 +885,7 @@ export function TradePanel() {
 
 	return (
 		<TradePanelBodyView
+			disabled={isResolving}
 			onIntent={warmDesktopTradeSettingsModals}
 			overlays={
 				<>

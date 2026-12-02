@@ -124,6 +124,73 @@ describe("leaderboard API server", () => {
 		}
 	});
 
+	it("compares one pre-parsed key per eligible row on an index miss", async () => {
+		const rows = Array.from({ length: 128 }, (_, index) =>
+			rawLeaderboardRow(`0x${(index + 1).toString(16).padStart(40, "0")}`, "", String((index * 73) % 127)),
+		);
+		const handler = createLeaderboardApiHandler({
+			fetch: async (url) => jsonResponse(url.endsWith("/leaderboard") ? { leaderboardRows: rows } : [], '"v1"'),
+			now: () => GENERATED_AT,
+		});
+		const comparisons = vi.spyOn(Big.prototype, "cmp");
+		expect((await handler(request())).status).toBe(200);
+		const keys = new Set<unknown>();
+		for (const [index, [operand]] of comparisons.mock.calls.entries()) {
+			if (operand instanceof Big) {
+				keys.add(operand);
+				keys.add(comparisons.mock.contexts[index]);
+			}
+		}
+		expect(keys.size).toBe(rows.length);
+	});
+
+	it.each(["ascending", "descending"])(
+		"preserves exact PnL order and address ties across pages (%s)",
+		async (direction) => {
+			const values = [
+				"0",
+				"-0.0000000000000000001",
+				"9007199254740993.01",
+				"5.0",
+				"5",
+				"9007199254740993.02",
+				"-42",
+				"0.00",
+			];
+			const rows = values.map((pnl, index) =>
+				rawLeaderboardRow(`0x${(values.length - index).toString(16).padStart(40, "0")}`, "", pnl),
+			);
+			const handler = createLeaderboardApiHandler({
+				fetch: async (url) => jsonResponse(url.endsWith("/leaderboard") ? { leaderboardRows: rows } : [], '"v1"'),
+				now: () => GENERATED_AT,
+			});
+			const expected = rows
+				.map((row, index) => ({ address: row.ethAddress, pnl: values[index] }))
+				.sort((left, right) => {
+					const comparison = Big(left.pnl).cmp(Big(right.pnl));
+					return comparison * (direction === "descending" ? -1 : 1) || left.address.localeCompare(right.address);
+				});
+			const actual = [];
+			for (const page of ["1", "2"]) {
+				const response = await handler(request({}, { page, sortDirection: direction }));
+				expect(response.status).toBe(200);
+				actual.push(...(await response.json()).rows);
+			}
+			expect(actual.map(({ address, pnl }) => ({ address, pnl }))).toEqual(expected);
+		},
+	);
+
+	it("rejects a missing numeric sort value before ranking a cold snapshot", async () => {
+		const rows = [{ ...rawLeaderboardRow(TRADER_A, "", "0"), accountValue: null }];
+		const handler = createLeaderboardApiHandler({
+			fetch: async (url) => jsonResponse(url.endsWith("/leaderboard") ? { leaderboardRows: rows } : [], '"v1"'),
+			now: () => GENERATED_AT,
+		});
+		const response = await handler(request({}, { sortKey: "accountValue" }));
+		expect(response.status).toBe(503);
+		expect(await response.json()).toEqual({ error: "temporarily_unavailable" });
+	});
+
 	it("reuses one global sort index across pages and searches", async () => {
 		const rows = Array.from({ length: 12 }, (_, index) =>
 			rawLeaderboardRow(`0x${(index + 16).toString(16).padStart(40, "0")}`, `Trader ${index + 1}`, String(12 - index)),

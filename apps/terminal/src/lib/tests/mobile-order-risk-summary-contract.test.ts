@@ -17,7 +17,9 @@ describe("mobile order risk summary contract", () => {
 		expect(mobileTradeView).toMatch(
 			/\{capabilities\.isLeveraged && \(\s*<MobileSummaryRowView\s+label=\{t`Liq\. Price`\}/,
 		);
-		expect(mobileTradeView).toMatch(/dataReady:\s*\(orderType === "market" \|\| orderType === "limit"\) &&/);
+		expect(mobileTradeView).toMatch(
+			/dataReady:\s*isConnected &&\s*\(orderType === "market" \|\| orderType === "limit"\) &&/,
+		);
 		expect(mobileTradeView).toContain("estimateProspectiveLiquidation({");
 		expect(mobileTradeView).toContain("canEstimateProspectiveLiquidationDraft({");
 		expect(mobileTradeView).toContain('valueClass={liqWarning ? "text-trading-panel-error" : undefined}');
@@ -36,7 +38,7 @@ describe("mobile order risk summary contract", () => {
 			/label=\{t`Order Value`\}\s+value=\{formatSummaryAmount\(orderValue, priceUnitLabel, numberFormat, notApplicable\)\}/,
 		);
 		expect(mobileTradeView).toMatch(
-			/label=\{t`Margin Req\.`\}\s+value=\{formatSummaryAmount\(marginRequired, priceUnitLabel, numberFormat, notApplicable\)\}/,
+			/label=\{t`Margin Req\.`\}\s+value=\{formatSummaryAmount\(\s*isConnected \? marginRequired : null,\s*priceUnitLabel,\s*numberFormat,\s*notApplicable,?\s*\)\}/,
 		);
 	});
 

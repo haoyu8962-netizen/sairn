@@ -1,7 +1,27 @@
 import { isOrderSizeValidationError } from "@/domain/trade/order-size-validation";
 import type { TpSlPriceErrors } from "@/domain/trade/tpsl-price-validation";
-import type { ValidationError } from "@/lib/errors/types";
+import {
+	enterLimitPriceValidator,
+	enterSizeValidator,
+	enterTriggerPriceValidator,
+	type OrderInputContext,
+} from "@/lib/errors/definitions/order-input";
+import {
+	limitPriceTickValidator,
+	triggerPriceTickValidator,
+	twapStopPriceTickValidator,
+	twapTriggerPriceTickValidator,
+} from "@/lib/errors/definitions/price-tick";
+import { scaleValidators } from "@/lib/errors/definitions/scale";
+import {
+	twapMinutesRangeValidator,
+	twapStopPricePositiveValidator,
+	twapTriggerPricePositiveValidator,
+} from "@/lib/errors/definitions/twap";
+import { runValidators, type ValidationError } from "@/lib/errors/types";
 import { toBig } from "@/lib/trade/numbers";
+import type { BaseOrderInput } from "@/lib/trade/use-order-validation";
+import type { Translate } from "@/lib/translate";
 
 interface PresentationState {
 	accountReady: boolean;
@@ -21,12 +41,30 @@ interface PresentationState {
 const MARKET_PRICE_COMPARISON_CODES = new Set(["TRG_001", "TRG_002", "TRG_003", "TRG_004", "TWAP_005", "TWAP_006"]);
 const POSITION_DEPENDENT_CODES = new Set(["TRG_005", "TRG_006", "TRG_007"]);
 
+const draftValidators = [
+	enterSizeValidator,
+	enterLimitPriceValidator,
+	enterTriggerPriceValidator,
+	limitPriceTickValidator,
+	triggerPriceTickValidator,
+	twapTriggerPriceTickValidator,
+	twapStopPriceTickValidator,
+	twapMinutesRangeValidator,
+	twapTriggerPricePositiveValidator,
+	twapStopPricePositiveValidator,
+	...scaleValidators,
+];
+
 export function getOrderValidationPresentation(
 	errors: readonly ValidationError[],
 	state: PresentationState,
+	disconnectedDraft?: { input: BaseOrderInput & OrderInputContext & { markPx: number }; translate: Translate },
 ): ValidationError[] {
-	if (!state.accountReady) return [];
-	return errors.filter((error) => {
+	if (!state.accountReady && !disconnectedDraft) return [];
+	const visibleErrors = disconnectedDraft
+		? runValidators(draftValidators, disconnectedDraft.input, disconnectedDraft.translate)
+		: errors;
+	return visibleErrors.filter((error) => {
 		if (error.category === "connection" || error.category === "market" || error.id === "no-balance") return false;
 		if (
 			!state.marketReady &&

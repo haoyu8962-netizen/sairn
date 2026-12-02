@@ -24,6 +24,8 @@ import {
 import {
 	limitPriceTickValidator,
 	type PriceTickContext,
+	scaleEndPriceTickValidator,
+	scaleStartPriceTickValidator,
 	triggerPriceTickValidator,
 	twapStopPriceTickValidator,
 	twapTriggerPriceTickValidator,
@@ -39,6 +41,7 @@ import {
 	scaleLevelMinNotionalValidator,
 	scaleLevelsRangeValidator,
 	scalePricePrecisionValidator,
+	scaleQuoteBudgetValidator,
 	scaleSizeAllocationValidator,
 	scaleSkewAllocationValidator,
 	scaleSkewRangeValidator,
@@ -121,6 +124,8 @@ const perpOrderValidators: Validator<PerpOrderContext>[] = [
 	triggerPriceTickValidator,
 	twapTriggerPriceTickValidator,
 	twapStopPriceTickValidator,
+	scaleStartPriceTickValidator,
+	scaleEndPriceTickValidator,
 	enterSizeValidator,
 	minOrderNotionalValidator,
 	{
@@ -146,6 +151,7 @@ const perpOrderValidators: Validator<PerpOrderContext>[] = [
 	scaleLevelMinNotionalValidator,
 	scaleSkewRangeValidator,
 	scaleSkewAllocationValidator,
+	scaleQuoteBudgetValidator,
 	twapMinutesRangeValidator,
 	twapMinNotionalValidator,
 	twapTriggerPricePositiveValidator,

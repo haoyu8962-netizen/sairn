@@ -29,6 +29,9 @@ export interface BaseOrderInput {
 	formatDecimalString: (value: string) => string;
 	scaleOrder: boolean;
 	twapOrder: boolean;
+	scaleStartPriceInput: string;
+	scaleEndPriceInput: string;
+	exceedsQuoteAmount: boolean;
 	scaleStartPriceNum: number | null;
 	scaleEndPriceNum: number | null;
 	scaleLevelsNum: number | null;

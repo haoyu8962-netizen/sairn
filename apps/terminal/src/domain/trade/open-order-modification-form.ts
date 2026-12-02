@@ -106,12 +106,12 @@ export function createOpenOrderModifyFormTarget(
 /**
  * What the editor may show of a blocked draft plan: the red message, the red field border and `aria-invalid` all
  * come from this one result. A read state is left out (the open-orders snapshot or the mark price is not live,
- * or the market catalog is loading or failed), and so is an unchanged draft. Presentation only: the confirm
+ * or the catalog cannot resolve the target market), and so is an unchanged draft. Presentation only: the confirm
  * control and the execution guard keep reading the plan itself.
  */
 export function getDisplayableOpenOrderModifyBlock(
 	plan: OpenOrderModifyFormPlan | null,
-	isMarketCatalogReady: boolean,
+	canResolveDraftMarket: boolean,
 ): Extract<OpenOrderModifyFormPlan, { status: "blocked" }> | null {
 	if (plan?.status !== "blocked") return null;
 	switch (plan.reason) {
@@ -120,7 +120,7 @@ export function getDisplayableOpenOrderModifyBlock(
 		case "mark-price-unavailable":
 			return null;
 		case "market-binding-changed":
-			return isMarketCatalogReady ? plan : null;
+			return canResolveDraftMarket ? plan : null;
 		default:
 			return plan;
 	}

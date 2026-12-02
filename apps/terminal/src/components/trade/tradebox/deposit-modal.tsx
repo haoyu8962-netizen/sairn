@@ -84,6 +84,11 @@ import {
 	getCctpDepositMinimumRaw,
 	reviewCctpDepositFee,
 } from "@/lib/trade/cctp-deposit";
+import {
+	getCctpDepositNotificationKey,
+	markCctpDepositNoticeHandoffDismissed,
+	startCctpDepositNoticeHandoff,
+} from "@/lib/trade/cctp-deposit-notice-handoff";
 import { removeCctpDepositTrackingRecord } from "@/lib/trade/cctp-deposit-tracking";
 import {
 	FundsActionFeedbackCause,
@@ -880,6 +885,10 @@ export function DepositModal({ onSurfaceChange }: Props) {
 	}
 
 	function handleClose() {
+		closeDialog({ keepTrackingRecord: false });
+	}
+
+	function closeDialog({ keepTrackingRecord }: { keepTrackingRecord: boolean }) {
 		const completedTrackingHash =
 			cctpDepositTracking.data?.status === "forward-submitted" ? cctpDepositTracking.trackedSourceHash : undefined;
 		const definitivelyFailedTrackingHash =
@@ -887,7 +896,7 @@ export function DepositModal({ onSurfaceChange }: Props) {
 				? depositHash
 				: undefined;
 		const removableTrackingHash = completedTrackingHash ?? definitivelyFailedTrackingHash;
-		if (removableTrackingHash && cctpTrackingOwner) {
+		if (removableTrackingHash && cctpTrackingOwner && !keepTrackingRecord) {
 			try {
 				removeCctpDepositTrackingRecord(isTestnet ? "Testnet" : "Mainnet", cctpTrackingOwner, removableTrackingHash);
 			} catch {
@@ -1419,8 +1428,34 @@ export function DepositModal({ onSurfaceChange }: Props) {
 		const hasSubmittedDeposit = !!depositHash;
 		const depositStatusUnknown =
 			submissionOutcomeUnknown || (hasSubmittedDeposit && !isDefinitiveDepositSourceFailure(depositError));
+		const trackingVerifiedForwarding =
+			depositExecutionRoute === "cctp" &&
+			!!depositHash &&
+			cctpDepositTracking.data?.status === "forward-submitted" &&
+			cctpDepositTracking.trackedSourceHash?.toLowerCase() === depositHash.toLowerCase();
+		if (depositStatusUnknown && trackingVerifiedForwarding) {
+			closeDialog({ keepTrackingRecord: true });
+			return;
+		}
 		if (depositStatusUnknown) {
+			const trackingNoticeKey =
+				depositExecutionRoute === "cctp" &&
+				depositHash &&
+				!cctpRecoveryUnavailable &&
+				!isEmbeddedDeposit &&
+				cctpTrackingOwner
+					? getCctpDepositNotificationKey(isTestnet ? "Testnet" : "Mainnet", cctpTrackingOwner, depositHash)
+					: null;
+			const handoff = trackingNoticeKey ? startCctpDepositNoticeHandoff(trackingNoticeKey) : null;
+			const handoffLifecycle =
+				trackingNoticeKey && handoff
+					? {
+							id: handoff.presentationId,
+							onDismiss: () => markCctpDepositNoticeHandoffDismissed(trackingNoticeKey, handoff.presentationId),
+						}
+					: {};
 			toast.warning(t`Deposit status unknown`, {
+				...handoffLifecycle,
 				icon: <StatusGlyph glyph={STATUS_GLYPH_UNKNOWN} />,
 				description: (
 					<span className="flex flex-col gap-1">
@@ -1435,7 +1470,7 @@ export function DepositModal({ onSurfaceChange }: Props) {
 				duration: Number.POSITIVE_INFINITY,
 				closeButton: true,
 			});
-			handleClose();
+			closeDialog({ keepTrackingRecord: true });
 			return;
 		}
 

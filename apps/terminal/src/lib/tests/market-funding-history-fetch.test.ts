@@ -9,6 +9,7 @@ import {
 } from "@/lib/trade/market-funding-history";
 
 const HOUR_MS = 3_600_000;
+const OPEN_PACER = { acquire: async () => {}, record: () => {} };
 const NOW = 1_790_600_000_000;
 
 interface FundingHistoryParameters {
@@ -54,6 +55,7 @@ describe("fetchMarketFundingHistory", () => {
 			coin: "BTC",
 			info,
 			now: NOW,
+			pacer: OPEN_PACER,
 			range: "8h",
 			signal: new AbortController().signal,
 		});
@@ -78,6 +80,7 @@ describe("fetchMarketFundingHistory", () => {
 			coin: "BTC",
 			info,
 			now: NOW,
+			pacer: OPEN_PACER,
 			range: "8h",
 			signal: new AbortController().signal,
 		});
@@ -90,7 +93,14 @@ describe("fetchMarketFundingHistory", () => {
 	it("stops after a page shorter than the page limit", async () => {
 		const { fundingHistory, info } = createInfo(async () => hourlyRows(NOW - 10 * HOUR_MS, 10));
 
-		await fetchMarketFundingHistory({ coin: "BTC", info, now: NOW, range: "1h", signal: new AbortController().signal });
+		await fetchMarketFundingHistory({
+			coin: "BTC",
+			info,
+			now: NOW,
+			pacer: OPEN_PACER,
+			range: "1h",
+			signal: new AbortController().signal,
+		});
 
 		expect(fundingHistory).toHaveBeenCalledTimes(1);
 	});
@@ -101,7 +111,14 @@ describe("fetchMarketFundingHistory", () => {
 		);
 
 		await expect(
-			fetchMarketFundingHistory({ coin: "BTC", info, now: NOW, range: "1d", signal: new AbortController().signal }),
+			fetchMarketFundingHistory({
+				coin: "BTC",
+				info,
+				now: NOW,
+				pacer: OPEN_PACER,
+				range: "1d",
+				signal: new AbortController().signal,
+			}),
 		).rejects.toBeInstanceOf(IncompleteHistorySnapshotError);
 		expect(fundingHistory).toHaveBeenCalledTimes(MARKET_FUNDING_HISTORY_MAX_PAGES);
 	});
@@ -116,7 +133,14 @@ describe("fetchMarketFundingHistory", () => {
 		const { info } = createInfo(async () => page);
 
 		await expect(
-			fetchMarketFundingHistory({ coin: "BTC", info, now: NOW, range: "1h", signal: new AbortController().signal }),
+			fetchMarketFundingHistory({
+				coin: "BTC",
+				info,
+				now: NOW,
+				pacer: OPEN_PACER,
+				range: "1h",
+				signal: new AbortController().signal,
+			}),
 		).rejects.toBeInstanceOf(MalformedHistoryPageError);
 	});
 
@@ -128,6 +152,7 @@ describe("fetchMarketFundingHistory", () => {
 				coin: "xyz:AAPL",
 				info,
 				now: NOW,
+				pacer: OPEN_PACER,
 				range: "1h",
 				signal: new AbortController().signal,
 			}),
@@ -149,7 +174,15 @@ describe("fetchMarketFundingHistory", () => {
 		const controller = new AbortController();
 
 		await expect(
-			fetchMarketFundingHistory({ coin: "BTC", info, now: NOW, range: "1h", signal: controller.signal, wait }),
+			fetchMarketFundingHistory({
+				coin: "BTC",
+				info,
+				now: NOW,
+				pacer: OPEN_PACER,
+				range: "1h",
+				signal: controller.signal,
+				wait,
+			}),
 		).resolves.toHaveLength(1);
 		expect(fundingHistory).toHaveBeenCalledTimes(2);
 		expect(wait).toHaveBeenCalledWith(2_000, controller.signal);
@@ -163,7 +196,14 @@ describe("fetchMarketFundingHistory", () => {
 		});
 
 		await expect(
-			fetchMarketFundingHistory({ coin: "BTC", info, now: NOW, range: "8h", signal: controller.signal }),
+			fetchMarketFundingHistory({
+				coin: "BTC",
+				info,
+				now: NOW,
+				pacer: OPEN_PACER,
+				range: "8h",
+				signal: controller.signal,
+			}),
 		).rejects.toMatchObject({ name: "AbortError" });
 		expect(fundingHistory).toHaveBeenCalledTimes(1);
 	});

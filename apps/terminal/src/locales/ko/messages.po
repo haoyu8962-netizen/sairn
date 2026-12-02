@@ -263,6 +263,10 @@ msgstr "8시간 펀딩 비율"
 msgid "90 days"
 msgstr "90일"
 
+#: src/lib/errors/action-error.ts
+msgid "A builder fee approval is still pending. Check the wallet or browser tab where you started it."
+msgstr "빌더 수수료 승인이 아직 대기 중입니다. 승인을 시작한 지갑이나 브라우저 탭을 확인하세요."
+
 #: src/components/trade/components/global-settings-modal.tsx
 msgid "A confirmation is shown before each market close."
 msgstr "시장가 종료 시마다 확인 창이 표시됩니다."
@@ -1207,6 +1211,11 @@ msgstr "매수"
 #: src/components/trade/positions/position-reverse-confirmation-modal.tsx
 #: src/components/trade/positions/twap-tab.tsx
 #: src/domain/trade/order-confirmation.ts
+msgid "Buy / Long"
+msgstr "매수 / 롱"
+
+#: src/config/trade-panel-labels.ts
+msgctxt "phone order side"
 msgid "Buy / Long"
 msgstr "매수 / 롱"
 
@@ -2432,6 +2441,7 @@ msgid "Deposit native USDC on Arbitrum from your connected wallet."
 msgstr "연결된 지갑에서 Arbitrum 상의 네이티브 USDC를 입금합니다."
 
 #: src/components/trade/tradebox/cctp-deposit-tracking-notifier.tsx
+#: src/components/trade/tradebox/cctp-deposit-tracking-notifier.tsx
 #: src/components/trade/tradebox/deposit-modal.tsx
 #: src/components/trade/tradebox/deposit-modal.tsx
 #: src/components/trade/tradebox/embedded-deposit-auto-bridge.tsx
@@ -2969,10 +2979,18 @@ msgstr "예상 APR {0}"
 msgid "Estimated fee"
 msgstr "예상 수수료"
 
+#: src/components/earn/earn-action-modal.tsx
+msgid "Estimated from your collateral and the pool's available liquidity. Hyperliquid also applies account and global borrow caps, which this terminal cannot read, so a borrow within this amount can still be rejected."
+msgstr "담보와 풀의 가용 유동성으로 추정한 값입니다. Hyperliquid는 계정 및 전체 대출 한도도 적용하지만 이 터미널은 이를 읽을 수 없으므로, 이 금액 이내의 대출도 거부될 수 있습니다."
+
 #: src/components/trade/positions/position-reverse-confirmation-modal.tsx
 #: src/domain/trade/order-confirmation.ts
 msgid "Estimated Liquidation Price"
 msgstr "예상 청산가"
+
+#: src/components/earn/earn-action-modal.tsx
+msgid "Estimated max"
+msgstr "추정 최대"
 
 #: src/components/trade/positions/position-close-all-modal.tsx
 #: src/components/trade/positions/position-limit-close-modal.tsx
@@ -3289,6 +3307,7 @@ msgstr "체결 상태"
 #: src/components/trade/tradebox/order-toast.tsx
 #: src/hooks/trade/use-order-display-labels.ts
 #: src/hooks/trade/use-order-display-labels.ts
+#: src/lib/trade/modify-receipt.ts
 #: src/lib/trade/order-notification-copy.ts
 msgid "Filled"
 msgstr "체결됨"
@@ -3388,7 +3407,6 @@ msgstr "예: grid-bot"
 msgid "Forwarding deposit"
 msgstr "입금 전달 중"
 
-#: src/components/api-wallet/use-api-wallet-controller.ts
 #: src/components/api-wallet/use-api-wallet-controller.ts
 msgid "Fresh API wallet data could not be verified before signing."
 msgstr "서명 전에 최신 API 지갑 데이터를 확인할 수 없습니다."
@@ -5509,6 +5527,10 @@ msgstr "주문 유형"
 msgid "Order Value"
 msgstr "주문 금액"
 
+#: src/lib/errors/definitions/scale.ts
+msgid "Order value exceeds the amount entered"
+msgstr "주문 금액이 입력한 금액을 초과합니다"
+
 #: src/lib/errors/exchange-error-text.ts
 msgid "Order value must be at least {amount} {token}."
 msgstr "주문 금액은 최소 {amount} {token} 이상이어야 합니다."
@@ -6049,6 +6071,8 @@ msgstr "가격 {price} 미만"
 msgid "Price grouping"
 msgstr "호가 단위"
 
+#: src/components/trade/positions/position-tpsl-modal.tsx
+#: src/components/trade/positions/position-tpsl-modal.tsx
 #: src/lib/errors/definitions/price-tick.ts
 msgid "Price must be a multiple of the tick size, with at most 5 significant figures. E.g., {validPrice}"
 msgstr "가격은 최소 호가 단위의 배수여야 하며 유효숫자는 최대 5자리입니다. 예: {validPrice}"
@@ -7083,6 +7107,11 @@ msgstr "매도"
 #: src/components/trade/positions/position-reverse-confirmation-modal.tsx
 #: src/components/trade/positions/twap-tab.tsx
 #: src/domain/trade/order-confirmation.ts
+msgid "Sell / Short"
+msgstr "매도 / 숏"
+
+#: src/config/trade-panel-labels.ts
+msgctxt "phone order side"
 msgid "Sell / Short"
 msgstr "매도 / 숏"
 
@@ -8127,6 +8156,7 @@ msgid "The Arbitrum transaction was submitted, but Circle status is temporarily 
 msgstr "Arbitrum 트랜잭션이 제출되었으나 Circle 상태를 일시적으로 확인할 수 없습니다. 페이지로 돌아오면 추적이 재개됩니다."
 
 #: src/components/trade/tradebox/cctp-deposit-tracking-notifier.tsx
+#: src/components/trade/tradebox/cctp-deposit-tracking-notifier.tsx
 #: src/components/trade/tradebox/deposit-modal.tsx
 #: src/components/trade/tradebox/deposit-modal.tsx
 #: src/components/trade/tradebox/embedded-deposit-auto-bridge.tsx
@@ -8241,6 +8271,7 @@ msgstr "일치하는 마스터 지갑으로 이 계정 단위 에이전트 승�
 msgid "The minimum supply is $1."
 msgstr "최소 예치 금액은 $1입니다."
 
+#: src/components/trade/order-reconciliation.tsx
 #: src/components/trade/order-reconciliation.tsx
 msgid "The modification was not confirmed. Review the order before retrying."
 msgstr "수정이 확인되지 않았습니다. 다시 시도하기 전에 주문을 확인하세요."
@@ -8571,6 +8602,10 @@ msgid "This bridge was interrupted by a page reload. Retry to resume status trac
 msgstr "페이지 새로고침으로 인해 이 브릿지가 중단되었습니다. 다시 시도하여 상태 추적을 재개하세요."
 
 #: src/lib/errors/action-error.ts
+msgid "This browser cannot safely coordinate builder fee approvals across tabs. Check site storage or use a supported browser."
+msgstr "이 브라우저에서는 여러 탭에서 진행되는 빌더 수수료 승인을 안전하게 조율할 수 없습니다. 사이트 저장소 설정을 확인하거나 지원되는 브라우저를 사용하세요."
+
+#: src/lib/errors/action-error.ts
 msgid "This browser cannot safely coordinate funds operations across tabs. Use a supported browser."
 msgstr "이 브라우저에서는 여러 탭 간 자금 작업을 안전하게 조율할 수 없습니다. 지원되는 브라우저를 사용하세요."
 
@@ -8624,6 +8659,10 @@ msgstr "이 가스비 무료 서명으로 빠른 거래를 위한 전용 API 지
 #: src/components/vaults/vaults-list.tsx
 msgid "This is a definitive empty result for the selected filter."
 msgstr "선택한 필터에 대해 확정적으로 비어 있는 결과입니다."
+
+#: src/components/trade/positions/send-modal.tsx
+msgid "This is a HyperCore system address used for transfers to HyperEVM. Send cannot transfer to it."
+msgstr "HyperEVM으로 이전할 때 쓰는 HyperCore 시스템 주소입니다. 전송으로는 이 주소에 보낼 수 없습니다."
 
 #: src/components/trade/components/mobile-agent-qr-scanner.tsx
 msgid "This is a WalletConnect QR. Scan the Link Desktop Wallet QR instead."

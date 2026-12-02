@@ -49,9 +49,36 @@ vi.mock("@/stores/use-order-entry-store", () => ({
 }));
 
 const markets = [
-	{ assetId: 0, kind: "perp", name: "BTC", szDecimals: 5, price: 80_123, maxSize: 0.12345 },
-	{ assetId: 120_031, kind: "perp", name: "xyz:SMSN", szDecimals: 3, price: 1378.9, maxSize: 1.234 },
-	{ assetId: 10_000, kind: "spot", name: "@0", szDecimals: 2, price: 0.1234567, maxSize: 12_345.67 },
+	{
+		assetId: 0,
+		kind: "perp",
+		name: "BTC",
+		szDecimals: 5,
+		price: 80_123,
+		maxSize: 0.12345,
+		scaleStartPrice: "72110",
+		scaleEndPrice: "88135",
+	},
+	{
+		assetId: 120_031,
+		kind: "perp",
+		name: "xyz:SMSN",
+		szDecimals: 3,
+		price: 1378.9,
+		maxSize: 1.234,
+		scaleStartPrice: "1241",
+		scaleEndPrice: "1516.8",
+	},
+	{
+		assetId: 10_000,
+		kind: "spot",
+		name: "@0",
+		szDecimals: 2,
+		price: 0.1234567,
+		maxSize: 12_345.67,
+		scaleStartPrice: "0.11111",
+		scaleEndPrice: "0.13579",
+	},
 ] as const;
 
 type MarketFixture = (typeof markets)[number];
@@ -75,8 +102,8 @@ function orderInput(market: MarketFixture, overrides: Partial<OrderSubmitInput> 
 		tif: "Gtc",
 		limitPriceInput: String(market.price),
 		triggerPriceInput: String(market.price),
-		scaleStartPriceInput: Big(market.price).times("0.9").toString(),
-		scaleEndPriceInput: Big(market.price).times("1.1").toString(),
+		scaleStartPriceInput: market.scaleStartPrice,
+		scaleEndPriceInput: market.scaleEndPrice,
 		scaleLevelsNum: 4,
 		scaleSkewInput: "1",
 		twapMinutesNum: 30,

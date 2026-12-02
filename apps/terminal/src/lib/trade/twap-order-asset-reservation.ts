@@ -10,7 +10,6 @@ import {
 	type OrderAssetReservationIntent,
 	releaseOrderAssetReservations,
 	reserveOrderAssets,
-	runWithOrderAssetLocks,
 } from "@/lib/trade/order-asset-lock";
 
 const ACTIVE_TWAP_RESERVATION_PREFIX = "active-twap";
@@ -61,30 +60,32 @@ export function promoteTwapReservationToActive(
 	return true;
 }
 
-export async function reconcileTwapOrderAssetReservation(input: {
-	identity: OrderAssetLockIdentity;
-	intent: TwapIntent;
-	pendingSubmissionId: string;
-	active?: { twapId: number; startedAt: number };
-}): Promise<boolean> {
-	if (!input.active) {
-		return releaseOrderAssetReservations(input.identity, input.pendingSubmissionId);
+/**
+ * Settles the reservations of one creation under the asset lock the caller already holds, after it
+ * re-read the evidence under that lock. A TWAP that has ended (no `activeStartedAt`) releases the
+ * pending reservation and the active reservation of its exact id in this same lease, so neither is
+ * released before the ending was confirmed; a running TWAP promotes the pending reservation.
+ */
+export function reconcileTwapOrderAssetReservation(
+	lease: OrderAssetLockLease,
+	input: {
+		intent: TwapIntent;
+		pendingSubmissionId: string;
+		twapId: number;
+		activeStartedAt?: number;
+	},
+): boolean {
+	if (input.activeStartedAt === undefined) {
+		clearOrderAssetReservations(lease, input.pendingSubmissionId);
+		clearOrderAssetReservations(lease, getActiveTwapReservationId(input.twapId));
+		return true;
 	}
-	const active = input.active;
-
-	try {
-		const result = await runWithOrderAssetLocks(input.identity, async (lease) =>
-			promoteTwapReservationToActive(lease, {
-				intent: input.intent,
-				pendingSubmissionId: input.pendingSubmissionId,
-				twapId: active.twapId,
-				startedAt: active.startedAt,
-			}),
-		);
-		return result.supported && result.value;
-	} catch {
-		return false;
-	}
+	return promoteTwapReservationToActive(lease, {
+		intent: input.intent,
+		pendingSubmissionId: input.pendingSubmissionId,
+		twapId: input.twapId,
+		startedAt: input.activeStartedAt,
+	});
 }
 
 export async function releaseActiveTwapOrderAssetReservation(

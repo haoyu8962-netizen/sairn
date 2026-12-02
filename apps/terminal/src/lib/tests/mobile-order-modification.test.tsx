@@ -20,6 +20,7 @@ import {
 	getPendingTradingActionSnapshot,
 	getPendingTradingActionToastId,
 } from "@/stores/use-pending-trading-action-store";
+import { partialCatalog, pausedCatalog } from "./fixtures/order-edit-market-catalog";
 import { createI18nRoot } from "./harness/react";
 
 const GEO_QUERY_KEY = ["geo", null];
@@ -60,6 +61,7 @@ const mocks = vi.hoisted(() => ({
 	markPriceLive: false,
 	address: "0x1111111111111111111111111111111111111111",
 	assetId: 120_001 as number | undefined,
+	catalogState: { canResolveNotFound: true },
 	batchModifyGuard: undefined as ((params: unknown) => void) | undefined,
 	cancelOrders: vi.fn(),
 	clientKey: "0x1111111111111111111111111111111111111111",
@@ -155,6 +157,7 @@ vi.mock("@/lib/hyperliquid", () => ({
 	},
 	useHyperliquid: () => ({ clientKey: mocks.clientKey, env: mocks.env }),
 	useMarkets: () => ({
+		catalogState: mocks.catalogState,
 		error: mocks.marketsError,
 		getAssetId: () => mocks.assetId,
 		getMarket: () =>
@@ -245,6 +248,7 @@ describe("mobile order modification", () => {
 		document.body.appendChild(container);
 		root = createI18nRoot(container);
 		mocks.address = "0x1111111111111111111111111111111111111111";
+		mocks.catalogState = { canResolveNotFound: true };
 		mocks.assetId = 120_001;
 		mocks.batchModifyGuard = undefined;
 		mocks.clientKey = "0x1111111111111111111111111111111111111111";
@@ -475,6 +479,53 @@ describe("mobile order modification", () => {
 		});
 	});
 
+	it.each([
+		["the same order id", [{ resting: { oid: 42 } }], { phase: "awaiting", receiptOid: 42, accepted: true }],
+		["a new order id", [{ resting: { oid: 99 } }], { phase: "awaiting", receiptOid: 99, accepted: true }],
+		["no valid status", [{ unexpected: true }], { phase: "unconfirmed", receiptOid: null }],
+	] as const)(
+		"modify_timeout_does_not_treat_old_order_fill_as_success: records a receipt with %s",
+		async (_label, statuses, expected) => {
+			mocks.modifyOrders.mockImplementation(async (params: unknown) => {
+				mocks.batchModifyGuard?.(params);
+				mocks.batchModifyGuard?.(params);
+				return { response: { data: { statuses } } };
+			});
+			const { size } = openEditor();
+			await act(async () => {
+				if (!size) return;
+				changeInput(size, "1.500");
+				pressKey(size, "Enter");
+				await Promise.resolve();
+			});
+
+			expect(mocks.modifyOrders).toHaveBeenCalledOnce();
+			expect(getPendingTradingActionSnapshot().modifications[0]).toMatchObject({
+				oid: 42,
+				originalOrigSz: "5.000",
+				expectedSize: "1.5",
+				...expected,
+			});
+		},
+	);
+
+	it("settles a modify whose replacement filled at once from its receipt", async () => {
+		mocks.modifyOrders.mockImplementation(async (params: unknown) => {
+			mocks.batchModifyGuard?.(params);
+			mocks.batchModifyGuard?.(params);
+			return { response: { data: { statuses: [{ filled: { oid: 42, totalSz: "1.5", avgPx: "170" } }] } } };
+		});
+		const { size } = openEditor();
+		await act(async () => {
+			if (!size) return;
+			changeInput(size, "1.500");
+			pressKey(size, "Enter");
+			await Promise.resolve();
+		});
+
+		expect(getPendingTradingActionSnapshot().modifications).toEqual([]);
+	});
+
 	it("changes only the price, closes at once and waits for the new price alone", async () => {
 		let settle!: () => void;
 		mocks.modifyOrders.mockImplementation(async (params: unknown) => {
@@ -682,6 +733,55 @@ describe("mobile order modification", () => {
 		expect(ready?.disabled).toBe(false);
 		act(() => ready?.click());
 		expect(document.body.querySelector<HTMLInputElement>('input[aria-label="Size"]')?.value).toBe("2.000");
+	});
+
+	it.each([
+		["paused", pausedCatalog],
+		["partial", partialCatalog],
+	] as const)("waits for a missing edit market in a %s catalog", (state, catalog) => {
+		expect(catalog.status).toBe(state === "paused" ? "paused" : "ready");
+		expect(catalog.canResolveNotFound).toBe(false);
+		mocks.catalogState = catalog;
+		mocks.assetId = undefined;
+		act(() => root.render(<ReviewedOrders />));
+		act(() =>
+			container.querySelector<HTMLButtonElement>('button[aria-label="Expand xyz:ORCL order details"]')?.click(),
+		);
+		const modify = findButton("Modify Order", container);
+		act(() => modify?.click());
+		expect(container.querySelector('[role="alert"]')?.textContent).toBeUndefined();
+		expect(modify?.disabled).toBe(true);
+		expect(document.body.querySelector('input[aria-label="Size"]')).toBeNull();
+		expect(mocks.modifyOrders).not.toHaveBeenCalled();
+
+		mocks.assetId = 120_001;
+		mocks.catalogState = partialCatalog;
+		act(() => root.render(<ReviewedOrders />));
+		act(() => findButton("Modify Order", container)?.click());
+		expect(document.body.querySelector<HTMLInputElement>('input[aria-label="Size"]')?.value).toBe("2.000");
+	});
+
+	it("keeps a missing edit market quiet in an open drawer until the catalog can confirm absence", () => {
+		const { size } = openEditor();
+		act(() => {
+			if (size) changeInput(size, "1.500");
+		});
+		mocks.assetId = undefined;
+		mocks.catalogState = partialCatalog;
+		act(() => root.render(<ReviewedOrders />));
+		expect(size?.value).toBe("1.500");
+		expect(document.body.textContent).not.toContain("Market metadata changed");
+		expectQuietBlockedEditor(size);
+		act(() => {
+			if (size) pressKey(size, "Enter");
+		});
+		expect(mocks.modifyOrders).not.toHaveBeenCalled();
+
+		mocks.catalogState = { canResolveNotFound: true };
+		act(() => root.render(<ReviewedOrders />));
+		expect(document.body.querySelector('[role="alert"]')?.textContent).toBe(
+			"Market metadata changed. Refresh and try again.",
+		);
 	});
 
 	it("answers a Modify Order tap for a market a loaded catalog does not have", () => {

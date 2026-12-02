@@ -203,13 +203,24 @@ describe("scale order planning", () => {
 			assetId: 0,
 			sizeValue: 4,
 			szDecimals: 0,
-			scaleStartPriceInput: "100.001",
-			scaleEndPriceInput: "100.004",
+			scaleStartPriceInput: "100.01",
+			scaleEndPriceInput: "100.03",
 			scaleLevelsNum: 4,
 			scaleSkew: 1,
 		});
 
 		expect(plan.issues).toContain("duplicate-price");
+		expect(
+			createScaleOrderLevelPlan({
+				assetId: 0,
+				sizeValue: 4,
+				szDecimals: 0,
+				scaleStartPriceInput: "100.001",
+				scaleEndPriceInput: "100.004",
+				scaleLevelsNum: 4,
+				scaleSkew: 1,
+			}).issues,
+		).toEqual(["off-tick-price"]);
 	});
 
 	it("rejects out-of-range levels instead of clamping them", () => {

@@ -176,7 +176,7 @@ const kinds = [
 	},
 ];
 
-describe.each(kinds)("pending $name submission ownership between tabs", ({ lockPrefix, createTab }) => {
+describe.each(kinds)("pending $name submission ownership between tabs", ({ name, lockPrefix, createTab }) => {
 	afterEach(() => {
 		Object.defineProperty(window.navigator, "locks", { configurable: true, value: undefined });
 	});
@@ -197,6 +197,22 @@ describe.each(kinds)("pending $name submission ownership between tabs", ({ lockP
 		beforeEach(() => {
 			locks = installLockManager();
 		});
+
+		if (name === "TWAP") {
+			it("preserves another tab's ownership blocker after local sending has ended", async () => {
+				const storage = new MemoryStorage();
+				const sender = openTab(storage, USER_X);
+				const submission = sender.add();
+				const other = openTab(storage, USER_X);
+				await settle();
+
+				sender.actions().serve(null);
+				await settle();
+				expect(other.actions().owns(submission.id)).toBe(true);
+				sender.actions().clearActive(submission.id);
+				expect(isBlocked(sender, submission.id)).toBe(true);
+			});
+		}
 
 		it("keeps a submission with the tab that sent it while that tab holds it", async () => {
 			const storage = new MemoryStorage();

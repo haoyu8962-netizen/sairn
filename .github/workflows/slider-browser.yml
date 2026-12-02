@@ -121,8 +121,9 @@ jobs:
           --config tests/browser/brand-surfaces.playwright.config.ts
           --fully-parallel --shard=${{ matrix.shard }}/2
 
-      # The Latin locales of the connected header at each side of the compact and narrow widths
-      # (runtime guardrails §11); the full locale matrix runs locally with TOP_NAV_CONNECTED_MATRIX=full.
+      # The Latin locales of the connected header at each side of the compact and narrow widths, and the
+      # seven languages added in p43 in the widest connected state (runtime guardrails §11); the full
+      # locale matrix runs locally with TOP_NAV_CONNECTED_MATRIX=full.
       - name: Run connected header width regressions
         run: >-
           pnpm --dir apps/terminal exec playwright test

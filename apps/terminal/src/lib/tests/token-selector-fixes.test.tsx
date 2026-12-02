@@ -57,6 +57,7 @@ vi.mock("@sairn/hl-react", () => ({
 
 vi.mock("@/lib/hyperliquid", () => ({
 	useHyperliquid: () => ({ env: "mainnet" }),
+	useMarkets: () => ({ all: testState.markets }),
 	useMarketsInfo: () => {
 		const builderMarkets = testState.markets.filter((market) => market.kind === "builderPerp");
 		return {
@@ -188,42 +189,40 @@ function SelectorHarness({ mobile = false, selectedName = "" }: { mobile?: boole
 	const selectedMarket = testState.markets.find((m) => m.name === selectedName);
 
 	return (
-		<I18nProvider i18n={i18n}>
-			<TokenSelectorContent
-				selectedMarket={selectedMarket}
-				scope={selector.scope}
-				subcategory={selector.subcategory}
-				subcategories={selector.subcategories}
-				search={selector.search}
-				setSearch={selector.setSearch}
-				isLoading={selector.isLoading}
-				hasCatalogError={selector.hasCatalogError}
-				onRetryCatalog={selector.retryCatalog}
-				hasClassificationError={selector.hasClassificationError}
-				onRetryClassifications={selector.retryClassifications}
-				isFavorite={selector.isFavorite}
-				sorting={selector.sorting}
-				handleSort={selector.handleSort}
-				handleSelect={selector.handleSelect}
-				handleSubcategorySelect={selector.handleSubcategorySelect}
-				handleScopeSelect={selector.handleScopeSelect}
-				toggleFavorite={selector.toggleFavorite}
-				table={selector.table}
-				rows={selector.rows}
-				virtualItems={selector.virtualItems}
-				virtualTotalSize={selector.virtualTotalSize}
-				containerRef={selector.containerRef}
-				searchInputRef={selector.searchInputRef}
-				filteredMarkets={selector.filteredMarkets}
-				highlightedIndex={selector.highlightedIndex}
-				handleListKeyDown={selector.handleKeyDown}
-				onFavoriteFocus={selector.handleFavoriteFocus}
-				onFavoriteBlur={selector.handleFavoriteBlur}
-				onFavoriteButtonRef={selector.setFavoriteButtonRef}
-				headingId="test-selector-heading"
-				mobile={mobile}
-			/>
-		</I18nProvider>
+		<TokenSelectorContent
+			selectedMarket={selectedMarket}
+			scope={selector.scope}
+			subcategory={selector.subcategory}
+			subcategories={selector.subcategories}
+			search={selector.search}
+			setSearch={selector.setSearch}
+			isLoading={selector.isLoading}
+			hasCatalogError={selector.hasCatalogError}
+			onRetryCatalog={selector.retryCatalog}
+			hasClassificationError={selector.hasClassificationError}
+			onRetryClassifications={selector.retryClassifications}
+			isFavorite={selector.isFavorite}
+			sorting={selector.sorting}
+			handleSort={selector.handleSort}
+			handleSelect={selector.handleSelect}
+			handleSubcategorySelect={selector.handleSubcategorySelect}
+			handleScopeSelect={selector.handleScopeSelect}
+			toggleFavorite={selector.toggleFavorite}
+			table={selector.table}
+			rows={selector.rows}
+			virtualItems={selector.virtualItems}
+			virtualTotalSize={selector.virtualTotalSize}
+			containerRef={selector.containerRef}
+			searchInputRef={selector.searchInputRef}
+			filteredMarkets={selector.filteredMarkets}
+			highlightedIndex={selector.highlightedIndex}
+			handleListKeyDown={selector.handleKeyDown}
+			onFavoriteFocus={selector.handleFavoriteFocus}
+			onFavoriteBlur={selector.handleFavoriteBlur}
+			onFavoriteButtonRef={selector.setFavoriteButtonRef}
+			headingId="test-selector-heading"
+			mobile={mobile}
+		/>
 	);
 }
 
@@ -285,7 +284,11 @@ describe("token selector G3a regression suite", () => {
 
 	function renderHarness(props: { mobile?: boolean; selectedName?: string } = {}) {
 		act(() => {
-			root.render(<SelectorHarness {...props} />);
+			root.render(
+				<I18nProvider i18n={i18n}>
+					<SelectorHarness {...props} />
+				</I18nProvider>,
+			);
 		});
 	}
 
