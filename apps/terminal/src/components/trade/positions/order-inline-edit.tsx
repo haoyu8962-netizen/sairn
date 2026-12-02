@@ -10,6 +10,7 @@ interface Props {
 	describedBy?: string;
 	align?: "left" | "right";
 	disabled: boolean;
+	confirmDisabled: boolean;
 	invalid: boolean;
 	onChange: (value: string) => void;
 	onCancel: () => void;
@@ -24,6 +25,7 @@ export function OrderInlineEdit({
 	describedBy,
 	align = "right",
 	disabled,
+	confirmDisabled,
 	invalid,
 	onChange,
 	onCancel,
@@ -52,7 +54,7 @@ export function OrderInlineEdit({
 		if (event.nativeEvent.isComposing) return;
 		if (event.key === "Enter") {
 			event.preventDefault();
-			onConfirm();
+			if (!disabled && !confirmDisabled) onConfirm();
 			return;
 		}
 		if (event.key === "Escape") {
@@ -93,7 +95,7 @@ export function OrderInlineEdit({
 				type="button"
 				className="inline-flex h-[27px] min-w-11 shrink-0 items-center justify-center gap-1 rounded-[7px] bg-market-close-control px-2.5 text-xs font-semibold text-market-close-on-control transition-opacity duration-[120ms] hover:opacity-90 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-market-close-focus disabled:cursor-not-allowed disabled:opacity-60"
 				aria-label={confirmLabel}
-				disabled={disabled}
+				disabled={disabled || confirmDisabled}
 				onClick={onConfirm}
 			>
 				<span>{confirmText}</span>

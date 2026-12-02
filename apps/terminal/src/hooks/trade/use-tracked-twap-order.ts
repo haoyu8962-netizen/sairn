@@ -161,20 +161,20 @@ export function useTrackedTwapOrder(options: UseTrackedTwapOrderOptions = {}) {
 				const twapId = getRunningTwapId(result);
 				const promoted =
 					twapId !== undefined &&
+					getPendingTwapActions().recordTwapId(submission.id, twapId, "sdk") &&
 					promoteTwapReservationToActive(lease, {
 						intent,
 						pendingSubmissionId: submission.id,
 						twapId,
 						startedAt: Date.now(),
 					});
-				if (!promoted) {
+				if (!promoted || !getPendingTwapActions().resolve(submission.id)) {
 					retainPendingReservation = true;
 					if (options.queueId) {
 						updateOrderQueueItem(options.queueId, { status: "confirming", error: undefined });
 					}
 					return { state: "reconciling", submissionId: submission.id } as const;
 				}
-				getPendingTwapActions().remove(submission.id);
 				return { state: "confirmed", result } as const;
 			} catch (error) {
 				if (isAmbiguousOrderRequestError(error)) {

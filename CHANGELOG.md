@@ -176,6 +176,34 @@ changes, not evidence that a build has been deployed or accepted on real devices
 
 ### Fixed
 
+- Builder fee approval: two tabs of the same account no longer each ask the wallet to approve the same
+  builder fee. Approvals for one network, account and builder now wait for each other, and the second
+  re-reads the approved amount and signs nothing when it is already approved. Browsers without the Web
+  Locks API cannot approve the builder fee, as they already cannot run funds actions. While one tab's
+  approval is still open in the wallet, another tab says so instead of asking again; once that tab is
+  closed, the next approval re-reads the approved amount and continues.
+- A trading connection, Enable, API wallet authorization or removal, or Link mobile device confirmed while offline
+  now fails at once with the existing message. If the connection came back within a few seconds, the old
+  click could still open the wallet approval; you now confirm again once you are online.
+- TWAP confirmation never reports success it cannot prove: a TWAP that was terminated is no longer shown
+  as started when its history also lists the earlier start; a TWAP without a returned ID stays unconfirmed
+  once its two-minute window has passed instead of being matched to a later TWAP with the same
+  parameters; and a full or failing browser storage no longer loops the page or confirms one TWAP twice.
+- TWAP: while confirming a new TWAP waits for another tab to release the market's order lock, the
+  two-minute confirmation limit still applies, so the notification turns to unconfirmed instead of
+  staying on confirming. Another tab of the same account and network can take over and confirm a TWAP
+  whose exchange ID was saved; without that ID the notification becomes unconfirmed at the deadline.
+- TWAP: a later TWAP with the same market, side, size and duration no longer marks an earlier TWAP whose
+  result was unknown as created. When the exchange returns the TWAP's ID it is kept and used to confirm
+  that exact TWAP, also after a reload. Without an ID, only the page that submitted it may match a single
+  candidate by its parameters, within two minutes and while it keeps serving the same account and
+  network; anything else stays unconfirmed.
+- Open Orders on desktop and phones: while the market catalog is loading, unavailable, paused or not yet
+  able to say that the order's market is missing, the edit buttons are disabled instead of answering
+  "Market metadata changed". That message now appears only when the catalog can confirm that the
+  market is gone; an order whose market is already in a partly loaded catalog can be edited.
+- Desktop Open Orders: `Cancel selected` is disabled while another cancellation is still pending, as
+  `Cancel all` already was. It used to stay enabled and a click did nothing.
 - Offline start after a release on a nearly full device: when storing the new page shell ran out of space,
   the service worker emptied its asset cache and then recorded the new startup scripts as cached without
   fetching them, so a later offline start could load the new shell without its entry script. It now fetches

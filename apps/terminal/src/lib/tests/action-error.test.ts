@@ -5,6 +5,11 @@ import { SDKError, UnknownError } from "@lifi/sdk";
 import { i18n, type Messages } from "@lingui/core";
 import { msg } from "@lingui/core/macro";
 import { AbstractWalletError, ApiRequestError, HttpRequestError } from "@nktkas/hyperliquid";
+import { ExchangeResponseUnverifiedError } from "@sairn/hl-react/internal/exchange/action-acknowledgement";
+import {
+	BuilderFeeApprovalInProgressError,
+	BuilderFeeApprovalUnavailableError,
+} from "@sairn/hl-react/internal/exchange/builder-fee-approval-errors";
 import {
 	FundsActionLockTimeoutError,
 	FundsActionLockUnavailableError,
@@ -15,6 +20,7 @@ import {
 } from "@sairn/hl-react/internal/exchange/request-scheduler";
 import { LegalActionNotAllowedError } from "@sairn/hl-react/legal";
 import { AgentRegistrationPreExecutionGuardTimeoutError } from "@sairn/hl-react/signing/agent-registration-session";
+import { TradingAuthorizationIncompleteError } from "@sairn/hl-react/signing/use-trading-authorization";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { OrderBatchResolutionError } from "@/domain/trade/order-tracking";
 import {
@@ -35,6 +41,7 @@ import {
 	formatExchangeErrorText,
 	parseExchangeErrorText,
 } from "@/lib/errors/exchange-error-text";
+import { formatTransferError } from "@/lib/errors/format";
 import { LocalizedActionError } from "@/lib/errors/localized-action-error";
 import { getNumberFormatters } from "@/lib/format";
 import { fundsActionFeedbackCause } from "@/lib/trade/funds-action-feedback";
@@ -324,6 +331,14 @@ describe("classifyActionError", () => {
 		expect(describeActionError(bulk, translate, getNumberFormatters())).toBe("Invalid TP/SL price.");
 	});
 
+	it("reports an unverified builder fee acknowledgement as unconfirmed", () => {
+		const error = new ExchangeResponseUnverifiedError("approveBuilderFee");
+		expect.soft(classifyActionError(error)).toEqual({ kind: "action-error", code: "request-unconfirmed" });
+		expect(formatTransferError(error, translate, getNumberFormatters())).toBe(
+			"The request status could not be confirmed. Review your account before retrying.",
+		);
+	});
+
 	it("reports transport results by status", () => {
 		expect(classifyActionError(new HttpRequestError({ detail: "Request timed out after 10000 ms" }))).toEqual({
 			kind: "action-error",
@@ -554,6 +569,23 @@ describe("classifyActionError", () => {
 		],
 	])("maps the hl-react and wallet adapter message %s", (message, expected) => {
 		expect(describeActionError(new Error(message), translate, getNumberFormatters())).toBe(expected);
+	});
+
+	it.each([
+		[
+			new BuilderFeeApprovalInProgressError(),
+			"A builder fee approval is still pending. Check the wallet or browser tab where you started it.",
+		],
+		[
+			new BuilderFeeApprovalUnavailableError(),
+			"This browser cannot safely coordinate builder fee approvals across tabs. Check site storage or use a supported browser.",
+		],
+		[
+			new TradingAuthorizationIncompleteError({ cause: new BuilderFeeApprovalInProgressError() }),
+			"A builder fee approval is still pending. Check the wallet or browser tab where you started it.",
+		],
+	])("describes builder fee coordination for %s", (error, expected) => {
+		expect(describeActionError(error, translate, getNumberFormatters())).toBe(expected);
 	});
 
 	it("uses stable hl-react and deposit error names instead of their English messages", () => {
