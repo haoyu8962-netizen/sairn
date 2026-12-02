@@ -98,6 +98,7 @@
 ## 后续与替代关系
 
 - 推送后核对 `Account Table Browser Tests` 三片和 `Terminal Browser Tests` 两片在 Linux 上的耗时与结果，只对确有设计依据的 CJK 字体差异登记精确例外。
+  - 2026-12-02 补记：账户表格工作流在 PR #66 上首次运行，`Terminal Browser Tests` 也第一次跑到本记录的改动。`Terminal Browser Tests` 两片通过；账户表格第 3 片通过，第 1、2 片因只在 Linux 上出现的读数失败。这些读数是英文、西班牙文与阿拉伯文，不是 CJK，也没有设计依据（是否加宽尚未决定）；同一提交在本机 macOS 上复跑通过。运营方当天决定把它们按平台精确登记，所以上面「只对确有设计依据的 CJK 字体差异登记精确例外」这条对这几条读数不再适用。读数与登记方式见 `docs/layout-integrity.md`「Linux 读数」，过程见 [本地 main 合并记录](2026-12-02-origin-main-twap-merge.md)。
 - 桌面高级订单页签的省略（含英文）需要设计决定，例如缩小字号、允许两行或改变三等分。之后取消本轮登记的例外。
 - 西班牙语「Apalancamiento」裁切和阿拉伯语菜单超时都不在本轮范围内，留待单独排查。
 - 本记录实施了定稿的两项 P1；定稿本身仍在本地分支 `docs/p43-i18n-cross-review` 上。

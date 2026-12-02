@@ -3,16 +3,17 @@
   "schemaVersion": 1,
   "id": "2026-12-02-origin-main-twap-merge",
   "date": "2026-12-02",
-  "title": "本地 main 合并 origin/main：TWAP 冲突合成、复核熔断后的裁定与 L3 收口",
+  "title": "本地 main 合并 origin/main：TWAP 冲突合成、熔断后的裁定、L3 收口与 PR #66",
   "kind": "task",
   "status": "recorded",
   "topics": [
     "order-entry",
     "hyperliquid-api",
     "pr-review",
-    "pairing-release"
+    "pairing-release",
+    "i18n-runtime"
   ],
-  "summary": "以合并提交 619d07c99 把 origin/main bb03ffc22（PR #54–#65）并入本地 main，TWAP 按「上游结构加本地三条更严规则」合成，只按交易所返回的 ID 结算。Codex 复核三轮、返工两轮后熔断；运营方裁定 A3-01（混版时绑定来源无法区分）冻结为技术债，前提是下一次发布必然包含本合并、不单独发布 bb03ffc22，并授权一轮只改测试与文档的返工（d801a831f、77d81e683），单点复核 PASS。以 bb03ffc22 为基线成对重测后上调总量、移动端运行时、trade-terminal-page（含运营方要求的 28 字节余量）与 vaults-page 基线（ca61d8cde），配对关与开两套 CI 等价构建和全量单测等 L3 门禁全部通过。未推送、未开 PR。",
+  "summary": "以合并提交 619d07c99 把 origin/main bb03ffc22（PR #54–#65）并入本地 main，TWAP 按「上游结构加本地三条更严规则」合成，只按交易所返回的 ID 结算。Codex 复核三轮、返工两轮后熔断；运营方裁定 A3-01（混版时绑定来源无法区分）冻结为技术债，前提是下一次发布必然包含本合并、不单独发布 bb03ffc22，并授权一轮只改测试与文档的返工（d801a831f、77d81e683），单点复核 PASS。以 bb03ffc22 为基线成对重测后上调总量、移动端运行时、trade-terminal-page（含运营方要求的 28 字节余量）与 vaults-page 基线（ca61d8cde），配对关与开两套 CI 等价构建和全量单测等 L3 门禁全部通过。运营方放行推送后，直推 main 被分支保护拒绝（须经 PR），改推分支 merge/origin-main-twap-l3 开 PR #66。CI 首跑 10 项中账户表格两片失败，原因是 Linux 上才有的读数（同一提交在本机 macOS 复跑通过）；运营方决定只改测试与文档，按平台精确登记这些读数，是否加宽待决。未合并。",
   "thread": null,
   "baseCommit": "0857787ecb86372970deefc48986d3381d8b50a2",
   "commits": [
@@ -23,6 +24,8 @@
     "d801a831f",
     "77d81e683",
     "ca61d8cde",
+    "e6cde0f2b",
+    "1e6fe93ea",
     "bb03ffc223921ee706dd2fdfbd931daaac43523e",
     "08e473b20"
   ],
@@ -59,12 +62,24 @@
     },
     {
       "path": "scripts/check-client-bundle-budget.mjs"
+    },
+    {
+      "path": "apps/terminal/tests/browser/account-tables.pw.ts"
+    },
+    {
+      "path": "docs/layout-integrity.md"
+    },
+    {
+      "path": "docs/runtime-guardrails.md"
+    },
+    {
+      "url": "https://github.com/haoyu8962-netizen/sairn/pull/66"
     }
   ],
   "supersedes": []
 }
 -->
-# 本地 main 合并 origin/main：TWAP 冲突合成、复核熔断后的裁定与 L3 收口
+# 本地 main 合并 origin/main：TWAP 冲突合成、熔断后的裁定、L3 收口与 PR #66
 
 ## 背景与范围
 
@@ -73,6 +88,8 @@
 开始时本地 `main` 是 `0857787ec`。运营方写的 `origin/main` 是 `08e473b20`（含 PR #54–#63），而本机的 `origin/main` 在 16:15 已被另一进程 fetch 到 `bb03ffc22`，多了 PR #64（客户端总量基线 +5,681）与 PR #65（纯工作记录）。`git diff 08e473b20 bb03ffc22 -- apps packages pnpm-lock.yaml package.json patches` 为空，两者的打包内容相同；对两者预演合并的冲突都是同样 7 个文件。所以按手册「同步 main」合并当前的 `origin/main`（`bb03ffc22`），以免预算脚本和性能基线文档在下一次同步时再冲突一次；测量基线仍按运营方的指示取 `08e473b20`。
 
 熔断汇报之后，运营方当晚裁定：A3-01 冻结为 `[TECH_DEBT]`，下一次发布必然包含本次合并，不单独发布 `bb03ffc22`；授权一轮只补测试与文档措辞的最终返工，不改生产代码，经 Codex 单点复核通过后直接进入第二阶段。第二阶段的测量基线改为最新的 `origin/main` `bb03ffc22`（与 `08e473b20` 打包内容相同，并已含 PR #64 的总量基线）。全程仍只做本地提交，不推送、不开 PR。
+
+2026-12-02 晚补记：运营方随后放行推送；直接推送被分支保护拒绝后改开 PR #66，见「推送与 PR #66」。
 
 ## 结论与依据
 
@@ -192,6 +209,16 @@ Codex 单点复核（`gpt-6.2-sol`，推理强度 `low`，只读，审查 `d801a
 - `pnpm check` 在主检出里退出 1，报的是「Found a nested root configuration」：主检出里有其他会话的 `.claude/worktrees/*`，每个都有自己的 `biome.json`，与代码无关。CI 的检出里没有这些目录。改在仓库外的干净分离工作树（`ca61d8cde`，`pnpm install --frozen-lockfile --prefer-offline --ignore-scripts`）里运行，结果是 `Checked 1912 files … No fixes applied.`，退出 0；该工作树已移除。
 - 日志在 Git 忽略的 `.worklog/2026-12-02/l3-final-gate-tests/`。全量单测没有出现手册里那几个高负载偶发超时，运行时机器的负载均值约 20。
 
+## 推送与 PR #66（2026-12-02 晚）
+
+- **直接推送被分支保护拒绝。** 运营方放行把本地 `main`（`e6cde0f2b`）推到 `origin main`。推送前核对通过：`git fetch` 与 `ls-remote` 都显示 `origin/main` 仍是 `bb03ffc22`，工作区干净，可以快进，没有 pre-push 钩子，也没有会顺带推标签的配置。`git push origin main` 被拒：`GH006: Protected branch update failed for refs/heads/main.`、`Changes must be made through a pull request.`，远端没有变化。只读查询的分支保护：必须经 PR（审批数 0），对管理员也生效，没有必过检查；仓库只允许合并提交，auto-merge 关闭。[Agent 工作手册](../../agent-handbook.md) 第 19 行早有这条记载，推送前没有对照。ADR 0055 第 37 行「`main` 目前没有分支保护」已经过时，运营方要求以后单独改。另外，除 `claude.yml`（响应 issue、评论与评审事件）外，工作流只响应 PR、手动运行与发布标签；没有一个响应分支推送，所以直接推送即使成功也不会触发 CI。
+- **改走 PR。** 运营方同意后，把 `e6cde0f2b` 普通推送到新分支 `merge/origin-main-twap-l3`，开 [PR #66](https://github.com/haoyu8962-netizen/sairn/pull/66)；要求不加提交、不合并，等 CI 跑完再定。
+- **CI 首跑（`e6cde0f2b`）。** 10 项里 8 项通过：两套 `Production Builds`（配对关 5.3 分钟、配对开 5.4 分钟）、`Static Checks`（2.2）、`Terminal Tests` 两片（4.7 / 5.2）、`Terminal Browser Tests` 两片（15.3 / 10.8）、账户表格第 3 片（4.0）。账户表格第 1 片（1440 对照，7.2 分钟）与第 2 片（1100 对照，3.5 分钟）失败，两片里的手机盈亏检查都通过。这是账户表格套件第一次在 Linux 上跑。
+- **失败来自平台差异，不是代码。** 多出来的读数：英文成交历史数量一栏下 3 处文字溢出所在单元格（只在 1100）；西班牙文委托历史价格列余量 7.0px，低于 8px 的规则，但文字没被裁切；阿拉伯文当前委托 1 处截断结果、持仓盈亏一栏下 1 处溢出。这些只是 CI 打印的汇总行，按元素的报告留在 runner 上。详细写法见 `docs/layout-integrity.md`「Linux 读数」。同一提交在本机 macOS 上复跑：1100 对照在 Chrome 与 CI 同版的无头 Chromium（chromium-headless-shell v1217，147.0.7727.15）上各通过一次，1440 对照在同版无头 Chromium 上通过。工作流不上传测试报告，CI 原始日志与本机复跑日志都存在 Git 忽略的 `.worklog/2026-12-02/pr66-account-tables/`。
+- **运营方决定。** 当时给出两条路：先不合并，在 PR 上加修复提交、CI 全绿后再合并；或者先合并、再单独开 PR 修，代价是修好之前 `main` 和其他 PR 上这条工作流一直是红的。修复又有两种做法：只改测试与文档，按平台登记这些读数（建议）；或者加宽这几处列宽，这是用户可见的列宽改动，要在两个平台上重读并重新记录列宽依据，工作量和风险都更大。运营方按建议选了前者：先不合并，加一个只改测试与文档的提交，按平台精确登记，macOS 的清单不变，是否加宽待决。这偏离了 [p43 回归记录](2026-12-01-p43-i18n-regressions.md)「只对确有设计依据的 CJK 字体差异登记精确例外」的约定，已在那份记录的后续里补记。
+- **修复提交 `1e6fe93ea`。** 在工作树 `.claude/worktrees/pr66-linux-account-tables`（分支 `merge/origin-main-twap-l3`）提交。`account-tables.pw.ts` 新增 `LINUX_EN_PENDING`、`LINUX_LOCALE_ONLY_PENDING`、`LINUX_COLUMN_PENDING`：字符串由脚本从 CI 原始日志逐字取出，核对过没有不可见字符；这些只是汇总行，没有照 `docs/layout-integrity.md`「待处理清单」的要求先核对定位与渲染，这一点也写进了「Linux 读数」；只在 `process.platform === "linux"` 时加入期望；列测量改为排序后再比较。`docs/layout-integrity.md` 新增「Linux 读数」，并更正局限里「拉丁文字读数各平台一致」的说法；`docs/runtime-guardrails.md` 写明 CI 用独立的三分片工作流。
+- **修复提交的本机验证。** 终端 `typecheck` 通过；macOS Chrome 上全套 6 项通过（4.9 分钟）；把 `ON_LINUX` 写死为 `true` 的变异让 1100 对照在 CI 同版无头 Chromium 上失败，失败的正好是新登记的三组（英文缺 `Size` ×3，西班牙文列测量缺价格列那一条，阿拉伯文缺两条），没有别的差异；恢复后文件与改动逐字节一致。这三项跑在独立评审之前；评审之后测试文件只改了注释，`typecheck` 重跑通过，`memory:check` 与 `memory:test`（12/12）通过。修复提交在 CI 上的结果看 PR #66，本记录不再补写：按手册，CI 跑完后若只剩补记，另开文档 PR，不为补记再推一次代码分支。
+
 ## 验证与限制
 
 - **合并提交前，在主检出的合并工作区运行，未提交。**
@@ -203,11 +230,17 @@ Codex 单点复核（`gpt-6.2-sol`，推理强度 `low`，只读，审查 `d801a
 - **复核只读。** Codex 在只读沙盒里跑不了 Vitest，三轮结论都是静态阅读；测试与变异都是本机运行的。复核材料、提示词、各轮报告、返工差异与变异脚本和结果在 Git 忽略的 `.worklog/2026-12-02/twap-merge-review/`。
 - **熔断时未运行、之后已补跑：** 第二阶段的成对预算重测、预算与基线文档提交、两套 CI 等价构建、全量单测与 `memory:test`，结果见上面两节（以 `bb03ffc22` 为基线，而不是熔断时写的 `08e473b20`）。
 - **始终未运行：** 浏览器套件（CI 的浏览器回归与账户表格套件）、发布配置（生产 `.env.local`、发布身份）的预检构建、真实交易与钱包流程、真实多标签页验收；本机是 macOS，CI 在 Linux，本改动还没有任何 CI 运行。
+  - 2026-12-02 晚补记：浏览器回归与账户表格套件已在 PR #66 的 CI 上运行，结果见「推送与 PR #66」一节；发布预检构建、真实交易与钱包流程、真实多标签页验收仍未运行。
+- **PR #66 阶段的限制。** Linux 读数没有在本机复现，只来自 CI 日志里的汇总行，按元素的定位与渲染没有核对；「拉丁文字的差异来自 Linux 的文字渲染、阿拉伯文的差异来自系统字体」是推断，没有逐项核对；Windows 没有量；写这份记录时修复提交在 CI 上还没有结果。
 - 上一轮的 `.worklog/2026-12-02/l3-budget-rebaseline/uncommitted-rebaseline-vs-9a1b4e8e.patch` 按运营方指示废弃，不再套用，文件保留作证据。
 
 ## 后续与替代关系
 
 - **A3-01 已冻结为 `[TECH_DEBT]`（运营方 2026-12-02 裁定）。** 前提：下一次发布必然包含本次合并，不单独发布 `bb03ffc22`；若这个前提改变，要先处理 A3-01（在证据里记录 ID 来源，属存储重设计）。已写入 `docs/trading-notifications.md` 的已知边界。
-- **推送、开 PR 与发布等运营方指示。** 正式发布按手册在发布工作树用发布配置重新构建并预检；本记录的构建都是本地预判。`trade-terminal-page` 发布余量约 256 是按 p43 前测得的 157 字节差估算的，没有实测。
+- **合并 PR #66 等运营方确认。** 修复提交的 CI 全绿后由运营方决定是否合并（仓库只允许合并提交）；合并后本地 `main` 用 `git pull --ff-only` 跟上。正式发布按手册在发布工作树用发布配置重新构建并预检；本记录的构建都是本地预判。`trade-terminal-page` 发布余量约 256 是按 p43 前测得的 157 字节差估算的，没有实测。
+- **Linux 读数是否加宽待决**（`docs/layout-integrity.md`「Linux 读数」）。决定加宽时，改列宽、在两个平台上重读，并删掉对应的 `LINUX_*` 条目。
+- **核对 Linux 读数的元素与渲染。** 取得按元素的报告后再核对，必要时改写这几条登记；取得的办法例如给工作流加失败时上传报告（改工作流，需另行批准），或在 Playwright 的 Linux 镜像里跑。
+- **ADR 0055 第 37 行「`main` 目前没有分支保护」已过时**，运营方要求另行修改，不放进 PR #66。ADR 0060 第 52 行「账户表格套件不在任何 CI 工作流里」也已过时（p43 起有独立工作流），一并另行修改。
+- **补记**：修复提交的 CI 结果与 PR #66 的合并结果，按手册另开文档 PR，或并入下一个任务记录。
 - 仍有效的冻结项：R3-T01-B、R3-T02/T-05、T-02、T-03、T-04、T-06、T-08、T-10、改单回包信封校验、A-08、A-01 读回边界（`docs/trading-notifications.md`）。
 - 本记录不替代 [推送前 L3 门禁记录](2026-12-02-l3-final-gate.md)，其中 scale × quote 用例补 `quoteAmountLimit` 的后续仍然有效。
