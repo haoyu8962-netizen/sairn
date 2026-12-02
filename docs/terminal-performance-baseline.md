@@ -433,6 +433,40 @@ The sixth round (commit `4af147fd`) changed one classification function in the d
 3,286,638 in total (+16), 1,626,663 static trade startup, 117,769 mobile and 201,070 desktop, with the desktop runtime
 increment 918 bytes under its allowance. Later commits on the branch change tests and documents only.
 
+## Total client re-baseline for the first-order changes (2026-12-02)
+
+After `main` moved to `86daf20b` (pull requests #54 to #59), [PR #51](https://github.com/haoyu8962-netizen/sairn/pull/51)
+was merged with it (`9d2a0653`) and its pairing-on production build failed on the total: 3,726,170, +11,168 over the
+3,715,002 baseline against the 10,000-byte allowance. Its pairing-off build and every other budget passed. The CI
+builds of #59 and #58 against the same `main` already read +9,452 and +9,891 with pairing on.
+
+Paired protocol builds, as in the 2026-12-01 section below: `main` `86daf20b` and the PR head `9d2a0653`, two clean
+detached worktrees, Node 22.15.0, pnpm 10.21.0, no `apps/terminal/.env.local`, one fixed identity
+(`SAIRN_BUILD_SHA=9d2a0653585ed29ca1b67c325ee3fd5547a82457`, `SAIRN_RELEASE_ID=pr51-total-rebaseline`,
+`SAIRN_BUILD_TIME=2026-12-02T00:00:00.000Z`), pairing off then on. Every step exited 0 except the head's pairing-on
+build, which stopped at this budget. Logs are in the Git-ignored `.worklog/2026-12-02/pr51-total-rebaseline/` of the
+branch worktree.
+
+| Metric | `86daf20b` off | `9d2a0653` off | Change | `86daf20b` on | `9d2a0653` on | Change |
+|---|---:|---:|---:|---:|---:|---:|
+| Client chunks | 466 | 466 | 0 | 467 | 467 | 0 |
+| All client JS + CSS | 3,722,036 | 3,722,399 | +363 | 3,724,884 | 3,725,546 | +662 |
+| Static trade startup (107 assets) | 1,690,105 | 1,690,514 | +409 | 1,691,097 | 1,691,626 | +529 |
+| Mobile runtime increment | 121,589 | 121,579 | −10 | 121,601 | 121,605 | +4 |
+| Desktop runtime increment | 209,410 | 209,602 | +192 | 209,412 | 209,548 | +136 |
+| `trade-terminal-page` | 131,556 | 132,077 | +521 | 131,557 | 132,070 | +513 |
+
+`main` alone had 118 bytes of protocol room with pairing on (CI read 548), less than the spread between builds of
+unchanged code (the protocol and CI readings of the same tree differ by up to about 600 bytes here, in either
+direction), so a pull request with any client change failed on its build identity. As on 2026-11-29 and before releases
+p32 and p37, the total baseline becomes the pairing-off build, here of the merged head: 3,722,399 (+7,397). It folds
+in what `main` had used under the allowance since the last re-baseline; that amount is not attributed to individual
+pull requests. PR #51's own part is +363 (off) and +662 (on). The pairing-on build sits +3,147 over the new baseline
+(CI +3,771), so about 6,850 bytes are left in that state. The allowance stays 10,000; the other baselines are
+unchanged (`trade-terminal-page` keeps the 2026-12-01 value, 128,468, with 391 bytes of protocol room).
+
+Limits: a byte measurement, not a browser timing; the fixed identity names the head commit for both sides.
+
 ## Trade-page re-baseline for the first-order changes (2026-12-01)
 
 [PR #51](https://github.com/haoyu8962-netizen/sairn/pull/51) (order-form drafts while disconnected, phone perp side

@@ -164,7 +164,12 @@ const budgets = {
 	// Node 22.15.0 pairing-on builds without .env.local: 3,722,044 for the branch minus 3,709,304 for main 708b43aa
 	// (pairing off measures +12,292: 3,718,863 minus 3,706,571), so the room stays at main's 2,958
 	// (docs/terminal-performance-baseline.md).
-	totalGzipBaselineBytes: 3_715_002,
+	// Re-baselined 2026-12-02 to 3,722,399 for PR #51 (first-order changes), the pairing-off fixed-identity build of
+	// its merge with main 86daf20b: main itself measured +9,882 with pairing on (118 bytes of room, CI read 548), less
+	// than the spread between builds of unchanged code, so any pull request failed on build identity. PR #51 adds +363
+	// (off) and +662 (on) to the total; the rest is what main had used under the allowance, folded in as before
+	// releases p32 and p37 and on 2026-11-29 (docs/terminal-performance-baseline.md).
+	totalGzipBaselineBytes: 3_722_399,
 	totalGzipAllowedIncreaseBytes: 10_000,
 	tradeStartup: {
 		requiredRouteIds: ["__root__", "/trade/$symbol"],
