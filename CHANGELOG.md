@@ -94,7 +94,8 @@ changes, not evidence that a build has been deployed or accepted on real devices
   show scrollbars. They still scroll with the mouse wheel, a trackpad, touch and the arrow keys; Shift + wheel
   scrolls a wide table sideways. The Positions table keeps each row's Limit, Market and Reverse buttons and
   Close All Positions pinned at the end of the row while the other columns scroll under them, in left-to-right and
-  right-to-left layouts, and keyboard focus no longer stops under the table header or that pinned column.
+  right-to-left layouts, and keyboard focus no longer stops under the table header or that pinned column. In
+  right-to-left layouts the TP/SL and Adjust Margin tooltips open away from the pinned buttons, not over them.
 - An empty phone Positions list keeps its filter row, with Close all and expand/collapse disabled, and Go to Trade
   no longer appears on the Trade page itself.
 - The TP and SL labels in the desktop positions table and the desktop “Asset:” filter are translated as whole

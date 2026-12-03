@@ -1,3 +1,4 @@
+import { useDirection } from "@base-ui/react/direction-provider";
 import { useLingui } from "@lingui/react/macro";
 import { ShareIcon } from "@phosphor-icons/react";
 import { TableCell, TableHead, TableRow, Tooltip } from "@sairn/ui";
@@ -92,6 +93,7 @@ export function PositionRow({
 	} = useNumberFormat();
 	const collateralFormat = { formatQuoteAmount, formatUSD };
 	const { t } = useLingui();
+	const inlineStartSide = useDirection() === "rtl" ? "right" : "left";
 	const sizeValue = toBig(p.szi);
 	const isLong = sizeValue?.gt(0) ?? false;
 	const absSize = sizeValue?.abs().toString();
@@ -424,7 +426,7 @@ export function PositionRow({
 				</span>
 			</TableCell>
 			<TableCell size="dense" className={positionTableCellClass}>
-				<Tooltip content={tpSlLabels.tooltip} side="left">
+				<Tooltip content={tpSlLabels.tooltip} side={inlineStartSide}>
 					<button
 						type="button"
 						onClick={handleOpenTpSl}
@@ -448,7 +450,7 @@ export function PositionRow({
 			<TableCell size="dense" className={cn(positionTableCellClass, "text-market-close-fg")}>
 				{p.leverage.type === "isolated" ? (
 					<>
-						<Tooltip content={t`Adjust Margin`} side="left">
+						<Tooltip content={t`Adjust Margin`} side={inlineStartSide}>
 							<button
 								type="button"
 								onClick={handleAdjustMargin}
