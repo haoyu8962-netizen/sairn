@@ -8494,6 +8494,10 @@ msgstr "最新データで注文の更新を確認できませんでした。再
 msgid "The order was never placed, was already canceled, or has filled."
 msgstr "注文は発注されていないか、すでにキャンセルまたは約定しています。"
 
+#: src/lib/trade/order-submission-feedback.ts
+msgid "The order was not sent because the order form closed first. Review the order and submit it again."
+msgstr "注文フォームが先に閉じられたため、注文は送信されませんでした。注文を確認して再送信してください。"
+
 #: src/lib/errors/exchange-error-text.ts
 msgid "The order would exceed the maximum position size at the current leverage."
 msgstr "この注文は現在のレバレッジでの最大ポジション数量を超えます。"

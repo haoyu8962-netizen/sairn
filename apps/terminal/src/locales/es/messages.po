@@ -9451,6 +9451,10 @@ msgstr "La actualización de la orden no fue confirmada por los datos en vivo. A
 msgid "The order was never placed, was already canceled, or has filled."
 msgstr "La orden nunca se colocó, ya se canceló o ya se ejecutó."
 
+#: src/lib/trade/order-submission-feedback.ts
+msgid "The order was not sent because the order form closed first. Review the order and submit it again."
+msgstr "La orden no se envió porque el formulario de la orden se cerró antes. Revisa la orden y vuelve a enviarla."
+
 #: src/lib/errors/exchange-error-text.ts
 msgid "The order would exceed the maximum position size at the current leverage."
 msgstr "La orden superaría el tamaño máximo de posición con el apalancamiento actual."

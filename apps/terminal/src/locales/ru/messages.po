@@ -8323,6 +8323,10 @@ msgstr "Обновление ордера не подтверждено акту
 msgid "The order was never placed, was already canceled, or has filled."
 msgstr "Ордер не был размещен, уже отменен или исполнен."
 
+#: src/lib/trade/order-submission-feedback.ts
+msgid "The order was not sent because the order form closed first. Review the order and submit it again."
+msgstr "Ордер не был отправлен, так как форма ордера закрылась раньше. Проверьте ордер и отправьте его снова."
+
 #: src/lib/errors/exchange-error-text.ts
 msgid "The order would exceed the maximum position size at the current leverage."
 msgstr "Ордер отклонен: он превысил бы максимальный размер позиции при текущем плече."

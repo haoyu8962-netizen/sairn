@@ -1,7 +1,17 @@
 import { useLingui } from "@lingui/react/macro";
 import { useConnectionWalletClient } from "@sairn/hl-react";
 import { Button } from "@sairn/ui";
-import { type ChangeEvent, Suspense, useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
+import {
+	type ChangeEvent,
+	Suspense,
+	useCallback,
+	useEffect,
+	useId,
+	useLayoutEffect,
+	useMemo,
+	useRef,
+	useState,
+} from "react";
 import { ButtonLoading } from "@/components/brand/button-loading";
 import { depositModalIntentProps } from "@/components/trade/components/deposit-modal-intent";
 import { LazyDialogHost } from "@/components/ui/lazy-dialog-host";
@@ -379,7 +389,7 @@ export function MobileTradeView({ active = true, className, embedded, sizeMode, 
 	});
 
 	const orderExecutionStateRef = useRef<EntryOrderExecutionState>({
-		active,
+		active: true,
 		assetId: market?.assetId,
 		szDecimals: market?.szDecimals,
 		availabilityStatus,
@@ -398,7 +408,7 @@ export function MobileTradeView({ active = true, className, embedded, sizeMode, 
 		openInterestCapped: isOpenInterestCapped,
 	});
 	orderExecutionStateRef.current = {
-		active,
+		active: true,
 		assetId: market?.assetId,
 		szDecimals: market?.szDecimals,
 		availabilityStatus,
@@ -442,12 +452,12 @@ export function MobileTradeView({ active = true, className, embedded, sizeMode, 
 	});
 	const accountModeControl = useAccountAbstractionControl(accountAbstraction);
 
-	useEffect(() => {
-		orderExecutionStateRef.current.active = active;
+	useLayoutEffect(() => {
+		orderExecutionStateRef.current.active = true;
 		return () => {
 			orderExecutionStateRef.current.active = false;
 		};
-	}, [active]);
+	}, []);
 
 	useEffect(() => {
 		if (active && isSpotMarket && isTriggerOrder) setOrderType("market");

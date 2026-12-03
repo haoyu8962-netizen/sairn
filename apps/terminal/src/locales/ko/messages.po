@@ -8323,6 +8323,10 @@ msgstr "실시간 데이터에서 주문 변경이 확인되지 않았습니다.
 msgid "The order was never placed, was already canceled, or has filled."
 msgstr "주문이 등록되지 않았거나 이미 취소 또는 체결되었습니다."
 
+#: src/lib/trade/order-submission-feedback.ts
+msgid "The order was not sent because the order form closed first. Review the order and submit it again."
+msgstr "주문 양식이 먼저 닫혀 주문이 전송되지 않았습니다. 주문을 검토한 후 다시 제출하세요."
+
 #: src/lib/errors/exchange-error-text.ts
 msgid "The order would exceed the maximum position size at the current leverage."
 msgstr "현재 레버리지의 최대 포지션 수량을 초과하게 되어 주문이 거부되었습니다."

@@ -8323,6 +8323,10 @@ msgstr "Emir güncellemesi canlı verilerle onaylanmadı. Tekrar denemeden önce
 msgid "The order was never placed, was already canceled, or has filled."
 msgstr "Emir hiç verilmedi, zaten iptal edildi veya gerçekleşti."
 
+#: src/lib/trade/order-submission-feedback.ts
+msgid "The order was not sent because the order form closed first. Review the order and submit it again."
+msgstr "Emir formu daha önce kapandığı için emir gönderilmedi. Emri inceleyip tekrar gönderin."
+
 #: src/lib/errors/exchange-error-text.ts
 msgid "The order would exceed the maximum position size at the current leverage."
 msgstr "Emir reddedildi: kabul edilseydi mevcut kaldıraçtaki maksimum pozisyon miktarını aşacaktı."

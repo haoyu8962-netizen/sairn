@@ -9451,6 +9451,10 @@ msgstr "实时数据尚未确认委托更新。重试前请刷新；仍可取消
 msgid "The order was never placed, was already canceled, or has filled."
 msgstr "该订单未曾下达、已被取消或已成交。"
 
+#: src/lib/trade/order-submission-feedback.ts
+msgid "The order was not sent because the order form closed first. Review the order and submit it again."
+msgstr "下单表单已先行关闭，订单未发出。请重新核对后再提交。"
+
 #: src/lib/errors/exchange-error-text.ts
 msgid "The order would exceed the maximum position size at the current leverage."
 msgstr "该订单会超过当前杠杆下的最大仓位规模。"

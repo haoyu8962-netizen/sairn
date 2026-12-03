@@ -9451,6 +9451,10 @@ msgstr "लाइव डेटा से ऑर्डर अपडेट की 
 msgid "The order was never placed, was already canceled, or has filled."
 msgstr "ऑर्डर कभी दिया ही नहीं गया, पहले ही रद्द हो चुका है, या भर चुका है।"
 
+#: src/lib/trade/order-submission-feedback.ts
+msgid "The order was not sent because the order form closed first. Review the order and submit it again."
+msgstr "ऑर्डर नहीं भेजा गया, क्योंकि ऑर्डर फ़ॉर्म उससे पहले बंद हो गया। ऑर्डर की समीक्षा करके उसे फिर भेजें।"
+
 #: src/lib/errors/exchange-error-text.ts
 msgid "The order would exceed the maximum position size at the current leverage."
 msgstr "यह ऑर्डर मौजूदा लीवरेज पर अधिकतम पोज़िशन आकार से अधिक हो जाएगा।"
