@@ -7,11 +7,20 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 const session = vi.hoisted(() => ({
 	address: "0x1111111111111111111111111111111111111111" as string | undefined,
 	isResolving: false,
+	walletAddress: "0x1111111111111111111111111111111111111111" as string | undefined,
+	walletConnected: true,
+	connectedWalletAddress: "0x1111111111111111111111111111111111111111" as string | undefined,
 	env: "Mainnet" as "Mainnet" | "Testnet",
 }));
 
 vi.mock("@/hooks/wallet/use-wallet-session", () => ({
-	useWalletSession: () => ({ address: session.address, isResolving: session.isResolving }),
+	useWalletSession: () => ({
+		address: session.address,
+		isResolving: session.isResolving,
+		walletAddress: session.walletAddress,
+		walletConnected: session.walletConnected,
+		connectedWalletAddress: session.connectedWalletAddress,
+	}),
 }));
 vi.mock("@/lib/hyperliquid", () => ({
 	useHyperliquid: () => ({ env: session.env }),
@@ -41,7 +50,14 @@ describe("useOwnerScopedSelection", () => {
 	}
 
 	beforeEach(() => {
-		Object.assign(session, { address: A, isResolving: false, env: "Mainnet" });
+		Object.assign(session, {
+			address: A,
+			isResolving: false,
+			walletAddress: A,
+			walletConnected: true,
+			connectedWalletAddress: A,
+			env: "Mainnet",
+		});
 		container = document.createElement("div");
 		document.body.appendChild(container);
 		root = createRoot(container);
@@ -78,6 +94,24 @@ describe("useOwnerScopedSelection", () => {
 
 		rerender({ address: A, isResolving: false });
 		expect(selection.value).toBe("card");
+	});
+
+	it("keeps the selection while the same wallet reconnects", () => {
+		act(() => selection.select("card"));
+		rerender({ address: undefined, isResolving: true, walletAddress: undefined, connectedWalletAddress: A });
+		expect(selection.value).toBe("card");
+
+		rerender({ address: A, isResolving: false, walletAddress: A });
+		expect(selection.value).toBe("card");
+	});
+
+	it("drops the selection once another wallet account is observed while the session resolves", () => {
+		act(() => selection.select("card"));
+		rerender({ address: undefined, isResolving: true, walletAddress: undefined, connectedWalletAddress: B });
+		expect(selection.value).toBeNull();
+
+		rerender({ address: A, isResolving: false, walletAddress: A, connectedWalletAddress: A });
+		expect(selection.value).toBeNull();
 	});
 
 	it("selects nothing without an account and clears on request", () => {
