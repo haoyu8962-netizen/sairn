@@ -66,6 +66,8 @@ export const NAMED_PRESENTATION_FILES = [
 	"trade/positions/position-market-close-modal.tsx",
 	"trade/positions/position-limit-close-modal.tsx",
 	"trade/positions/position-tpsl-modal.tsx",
+	"trade/positions/position-reverse-confirmation-modal.tsx",
+	"trade/positions/position-reverse-confirmation-controller.tsx",
 	"trade/components/spot-swap-modal.tsx",
 	"trade/positions/account-transfers-tab.tsx",
 	"trade/positions/transfer-modal.tsx",
@@ -492,6 +494,41 @@ export const REVIEWED_PRESENTATION: Record<string, ReviewedPresentation> = {
 			"input-validation": 'Limit price and sizing errors in the same role="alert" box.',
 			"destructive-action": "Static danger styling of the confirm control.",
 			"data-value": "Estimated PnL in the danger colour when negative.",
+		},
+	},
+	"trade/positions/position-reverse-confirmation-modal.tsx": {
+		announcers: { 'role="alert"': 1, "aria-live": 1 },
+		icons: { WarningIcon: 1 },
+		tones: {
+			"bg-error-soft": 1,
+			"border-stroke-error-weak": 1,
+			"text-error": 1,
+			"text-icon-error": 1,
+			"bg-market-close-danger": 1,
+			"bg-market-close-danger-disabled": 1,
+			"text-market-close-danger": 1,
+			"text-market-close-danger-text": 1,
+			'intent="error"': 1,
+		},
+		copy: {
+			Unavailable: "static-copy",
+			"A reliable pre-trade liquidation price is not available for a reverse order. Review the resulting position after execution.":
+				"risk-disclosure",
+			"This action cannot be undone after execution.": "risk-disclosure",
+		},
+		why: {
+			"confirmed-change":
+				"The alert box that reports, while the dialog is open, a reverse target that closed, changed sides or changed size or margin mode; the controller passes it only from a complete, current snapshot of the same identity.",
+			"static-copy": "The estimated liquidation price of a reverse order is always shown as unavailable.",
+			"risk-disclosure": "Static irreversibility wording and the static note on the missing liquidation estimate.",
+			"destructive-action": "Static danger styling of the confirm control and the direction change.",
+		},
+	},
+	"trade/positions/position-reverse-confirmation-controller.tsx": {
+		copy: { "This position is no longer open.": "confirmed-change" },
+		why: {
+			"confirmed-change":
+				"The notice text for a reverse target that a complete, current snapshot of the same identity no longer shows.",
 		},
 	},
 	"trade/positions/position-tpsl-modal.tsx": {
