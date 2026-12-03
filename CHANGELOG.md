@@ -212,6 +212,9 @@ changes, not evidence that a build has been deployed or accepted on real devices
 
 ### Fixed
 
+- The page scrolls again when the pointer rests on an order notification whose text fits. The notification's text
+  areas kept the mouse wheel to themselves even when they had nothing to scroll; they now do so only while their
+  content overflows.
 - The desktop order form shows the selected advanced order type and the margin, leverage and account cards in
   full in every interface language at 1440 and 1100px. The three order-type tabs and the three cards stay equal
   unless one label needs more room, the take-profit types use the same short names as the phone (`TP Market`,
