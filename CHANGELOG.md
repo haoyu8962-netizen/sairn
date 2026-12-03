@@ -124,8 +124,10 @@ changes, not evidence that a build has been deployed or accepted on real devices
   shortens the first sort after a snapshot refresh; the order is unchanged.
 - The Vaults list sorts once when the Vault data or your account changes instead of on every keystroke
   of the search box, as long as every open Vault has a usable TVL (otherwise each search result is sorted
-  as before); the order is unchanged. The public Vault list request now gives up after 20 seconds
-  and shows the usual Retry instead of loading indefinitely.
+  as before); the order is unchanged. The public Vault list request now gives up when its response
+  has not started within 20 seconds, when the list then stops arriving for 20 seconds, or after five
+  minutes in all, and shows the usual Retry instead of loading indefinitely; a slow connection that
+  keeps receiving the list still loads it, as long as the whole list arrives within those five minutes.
 - The terminal's interface text uses one web font, IBM Plex Sans. The order book, most of the order
   form and the other surfaces that used Inter now match the header, the account tables and the website;
   the chart keeps its system font. Chinese keeps its regional system fonts; Japanese, Korean, Hindi and
@@ -225,7 +227,9 @@ changes, not evidence that a build has been deployed or accepted on real devices
 - The Portfolio page's fee-market, period and account-scope selects no longer cut off their value in French,
   Russian, Japanese, Spanish, Portuguese, Turkish, Vietnamese or Indonesian (and the account scope in English at
   medium desktop widths); summary amounts no longer break in the middle of the number; in Arabic the
-  performance chart's date labels stay inside the chart.
+  performance chart's date labels stay inside the chart. On phones the fee card's market select moves
+  under the card's title when the two do not fit side by side, so it stays inside the card and the page
+  does not scroll sideways on a 320px phone; desktop widths keep both on one row.
 - Send no longer accepts a HyperCore system address as its destination (`0x2222…2222` for HYPE, or
   `0x2000…` followed by a token index, in any letter case). Those addresses move tokens to HyperEVM, and
   Hyperliquid's guide says assets other than HYPE sent to `0x2222…` are lost; Send only moves funds
@@ -246,11 +250,18 @@ changes, not evidence that a build has been deployed or accepted on real devices
   whose maximum spend (price times size for a buy, the size for a sell) exceeds the confirmed maximum
   or the balance of the token it spends.
 - A Vault deposit or withdrawal is reconciled against the whole ledger window, not only its first
-  500 entries: on a busy account the new transfer could sit on the second page, so the result stayed
-  unconfirmed even after the Vault changed. A ledger that cannot be read completely now stops the
+  page: on a busy account the new transfer could sit on the second page, so the result stayed
+  unconfirmed even after the Vault changed. The window is read to its end however many entries the
+  exchange puts on a page. A ledger that cannot be read completely now stops the
   request before signing and keeps the pending record after signing. A record saved by an earlier
   version is no longer confirmed automatically, because its baseline holds only the first page; it
   stays pending until it is checked and cleared by hand.
+- While a Vault deposit or withdrawal runs its checks after Confirm, Close and Back now work at once
+  until the request's pending record is saved, the last step before signing: they cancel the checks,
+  including the ledger read they started, where they used to do nothing until the checks ended. The
+  checks also stop 15 seconds after the click, the limit that already applied to the signature, and
+  the review then says that nothing was signed or sent instead of waiting for a slow, rate-limited or
+  offline read.
 - Close All and other multi-order confirmations no longer let an older order status replace a newer
   one: a late reply that said an order was still open could undo its confirmed fill and leave the
   whole batch unconfirmed. A final status never goes back to open, reports carrying an exchange

@@ -13,13 +13,14 @@ import {
 } from "@/lib/trade/history-walk-pacer";
 import type { InfoWeightPacer } from "@/lib/trade/info-weight-pacer";
 
-/** Most entries Hyperliquid returns for one time-range Info request. */
-export const FUNDS_ACTION_LEDGER_PAGE_LIMIT = 500;
 /** Pages one read may walk; a busier account fails closed instead of reconciling against a partial ledger. */
 export const FUNDS_ACTION_LEDGER_MAX_PAGES = 20;
 
 interface LedgerInfo {
-	userNonFundingLedgerUpdates: (params: { user: `0x${string}`; startTime: number }) => Promise<unknown>;
+	userNonFundingLedgerUpdates: (
+		params: { user: `0x${string}`; startTime: number },
+		signal?: AbortSignal,
+	) => Promise<unknown>;
 }
 
 interface FetchFundsActionLedgerOptions {
@@ -52,11 +53,15 @@ function isLedgerEntry(value: unknown): value is LedgerEntry {
 }
 
 /**
- * Reads every non-funding ledger entry from `startTime` on, following the inclusive `startTime` cursor across
- * pages of up to 500 and deduplicating the overlap by event identity. No end time is sent, so each page ends
- * at the exchange's own clock rather than the device's. A truncated walk (a full page that cannot advance, or
- * more pages than the limit) and a malformed page fail instead of returning part of the ledger. Every page,
- * retries included, waits for the tab's history pacer at the base Info weight.
+ * Reads every non-funding ledger entry from `startTime` on, following the inclusive `startTime` cursor and
+ * deduplicating the overlap by event identity. The walk ends at an empty page or at a page with no new event,
+ * never at a short page, so it does not depend on how many entries the exchange puts on a page (Hyperliquid
+ * documents 500; a review request reported a Mainnet page of 2,000 on 2026-12-03, sourced in
+ * docs/leaderboard-vaults-staking-redesign-notes.md). No end time is sent, so each page ends at the
+ * exchange's own clock rather than the device's. A truncated walk (a page of 500 or more that cannot advance,
+ * or more pages than the limit) and a malformed page fail instead of returning part of the ledger. Every page,
+ * retries included, waits for the tab's history pacer at the base Info weight, and every request carries
+ * `signal`, so aborting the read also aborts the request in flight.
  */
 export async function fetchFundsActionLedger({
 	info,
@@ -72,7 +77,7 @@ export async function fetchFundsActionLedger({
 				(requestSignal) =>
 					requestPacedBaseWeightPage(
 						pacer,
-						() => info.userNonFundingLedgerUpdates({ user, startTime: pageStartTime }),
+						(pacedSignal) => info.userNonFundingLedgerUpdates({ user, startTime: pageStartTime }, pacedSignal),
 						requestSignal,
 					),
 				{ rateLimitFallbackMs: HISTORY_WALK_RATE_LIMIT_FALLBACK_MS, signal: pageSignal },
@@ -83,7 +88,6 @@ export async function fetchFundsActionLedger({
 		getKey: (entry) => `${entry.time}:${entry.hash.toLowerCase()}:${stableStringify(entry.delta)}`,
 		getTime: (entry) => entry.time,
 		maxPages: FUNDS_ACTION_LEDGER_MAX_PAGES,
-		pageLimit: FUNDS_ACTION_LEDGER_PAGE_LIMIT,
 		signal,
 		startTime,
 		validateItem: isLedgerEntry,
