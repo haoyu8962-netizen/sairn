@@ -685,6 +685,226 @@ function stickyActionProblems({ root, atEnd }: { root: string; atEnd: boolean })
 	return { problems, covered: [...covered].map(([label, count]) => `${label} ×${count}`).sort() };
 }
 
+/**
+ * The positions viewport is a named region and a tab stop exactly while its content overflows, and follows
+ * content that grows or shrinks while the viewport keeps its size (rows added or removed). A window this wide
+ * gives the account panel more room than the table's 1380px minimum, so the table fits on both axes and must
+ * fill the viewport; injected styles then make the rows taller and the table wider without resizing the viewport.
+ */
+const WIDE_POSITIONS_WINDOW = { width: 2200, height: 1200 } as const;
+
+function readRegionState(selector: string) {
+	const viewport = document.querySelector<HTMLElement>(`${selector} [data-slot="scroll-area-viewport"]`);
+	const table = viewport?.querySelector("table");
+	if (!viewport || !table) return null;
+	return {
+		role: viewport.getAttribute("role"),
+		name: viewport.getAttribute("aria-label"),
+		tabIndex: viewport.tabIndex,
+		overflowX: viewport.scrollWidth > viewport.clientWidth,
+		overflowY: viewport.scrollHeight > viewport.clientHeight,
+		tableWidth: Math.round(table.getBoundingClientRect().width),
+		viewportWidth: viewport.clientWidth,
+	};
+}
+
+type RegionState = NonNullable<ReturnType<typeof readRegionState>>;
+
+async function regionFollowsContentProblems(page: Page, root: string, name: string) {
+	const problems: string[] = [];
+	const viewportSelector = `${root} [data-slot="scroll-area-viewport"]`;
+	const matches = (state: RegionState | null, overflowing: { x: boolean; y: boolean }) => {
+		if (!state || state.overflowX !== overflowing.x || state.overflowY !== overflowing.y) return false;
+		const region = overflowing.x || overflowing.y;
+		return region
+			? state.role === "region" && state.name === name && state.tabIndex === 0
+			: state.role === "presentation" && state.name === null && state.tabIndex === -1;
+	};
+	const settleOn = async (step: string, overflowing: { x: boolean; y: boolean }) => {
+		let state = await page.evaluate(readRegionState, root);
+		for (let attempt = 0; attempt < 40 && !matches(state, overflowing); attempt += 1) {
+			await page.waitForTimeout(50);
+			state = await page.evaluate(readRegionState, root);
+		}
+		if (!state) {
+			problems.push(`${step}: no positions table`);
+		} else if (!matches(state, overflowing)) {
+			const axes = (x: boolean, y: boolean) => `${x ? "x" : "-"}${y ? "y" : "-"}`;
+			problems.push(
+				`${step}: overflow ${axes(state.overflowX, state.overflowY)} (expected ${axes(overflowing.x, overflowing.y)}), role ${state.role} «${state.name}», tabIndex ${state.tabIndex}`,
+			);
+		}
+		return state;
+	};
+	const fillsViewport = (step: string, state: RegionState | null) => {
+		if (state && Math.abs(state.tableWidth - state.viewportWidth) > 1) {
+			problems.push(`${step}: the table is ${state.tableWidth}px in a ${state.viewportWidth}px viewport`);
+		}
+	};
+	await page.setViewportSize(WIDE_POSITIONS_WINDOW);
+	const fits = await settleOn("wide window", { x: false, y: false });
+	if (fits && fits.viewportWidth <= 1380) problems.push(`wide window: the viewport is only ${fits.viewportWidth}px`);
+	fillsViewport("wide window", fits);
+	const tallRows = await page.addStyleTag({ content: `${viewportSelector} tbody :is(td, th) { height: 120px !important; }` });
+	await settleOn("taller rows", { x: false, y: true });
+	await tallRows.evaluate((node) => node.parentNode?.removeChild(node));
+	fillsViewport("rows restored", await settleOn("rows restored", { x: false, y: false }));
+	const wideTable = await page.addStyleTag({ content: `${viewportSelector} table { min-width: 3000px !important; }` });
+	const wide = await settleOn("wider table", { x: true, y: false });
+	if (wide && wide.tableWidth !== 3000) problems.push(`wider table: the table is ${wide.tableWidth}px, expected 3000px`);
+	await wideTable.evaluate((node) => node.parentNode?.removeChild(node));
+	fillsViewport("table restored", await settleOn("table restored", { x: false, y: false }));
+	return problems;
+}
+
+/**
+ * The positions viewport's keyboard focus ring must show along the whole of all four edges of the table area, over
+ * the sticky header row and the sticky Actions column. Each edge's 2px band (without its 24px corners) is captured
+ * with nothing focused and again with the viewport focused after a key press (so it matches `:focus-visible`); both
+ * captures are decoded in the page, and every stretch of at least four pixels along an edge where no pixel changed
+ * is reported, because something is drawn over the ring there. This compares screenshots of one Chromium build,
+ * not colours.
+ */
+async function focusRingProblems(page: Page, root: string) {
+	const bands = await page.evaluate((selector) => {
+		const area = document.querySelector<HTMLElement>(`${selector} [data-slot="scroll-area"]`);
+		const viewport = area?.querySelector<HTMLElement>('[data-slot="scroll-area-viewport"]');
+		if (!area || !viewport) return null;
+		viewport.scrollTop = 0;
+		viewport.scrollLeft = 0;
+		if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
+		const box = area.getBoundingClientRect();
+		const inset = 24;
+		return {
+			top: { x: box.left + inset, y: box.top, width: box.width - 2 * inset, height: 2 },
+			bottom: { x: box.left + inset, y: box.bottom - 2, width: box.width - 2 * inset, height: 2 },
+			left: { x: box.left, y: box.top + inset, width: 2, height: box.height - 2 * inset },
+			right: { x: box.right - 2, y: box.top + inset, width: 2, height: box.height - 2 * inset },
+		};
+	}, root);
+	if (!bands) return ["no positions scroll area"];
+	const edges = ["top", "bottom", "left", "right"] as const;
+	const shoot = () =>
+		Promise.all(edges.map((edge) => page.screenshot({ clip: bands[edge], animations: "disabled", caret: "hide" })));
+	const unfocused = await shoot();
+	await page.keyboard.press("Shift");
+	const focused = await page.evaluate((selector) => {
+		const viewport = document.querySelector<HTMLElement>(`${selector} [data-slot="scroll-area-viewport"]`);
+		viewport?.focus({ preventScroll: true });
+		return !!viewport && document.activeElement === viewport && viewport.matches(":focus-visible");
+	}, root);
+	if (!focused) return ["the viewport did not take keyboard focus"];
+	const ringed = await shoot();
+	await page.evaluate(() => {
+		if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
+	});
+	const captures = edges.map((edge, index) => ({
+		edge,
+		before: unfocused[index].toString("base64"),
+		after: ringed[index].toString("base64"),
+	}));
+	return page.evaluate(async (bandCaptures) => {
+		const pixelsOf = async (base64: string) => {
+			const bytes = Uint8Array.from(atob(base64), (char) => char.charCodeAt(0));
+			const bitmap = await createImageBitmap(new Blob([bytes], { type: "image/png" }));
+			const context = new OffscreenCanvas(bitmap.width, bitmap.height).getContext("2d");
+			if (!context) return null;
+			context.drawImage(bitmap, 0, 0);
+			return context.getImageData(0, 0, bitmap.width, bitmap.height);
+		};
+		const problems: string[] = [];
+		for (const { edge, before, after } of bandCaptures) {
+			const [plain, ringed] = await Promise.all([pixelsOf(before), pixelsOf(after)]);
+			if (!plain || !ringed || plain.width !== ringed.width || plain.height !== ringed.height) {
+				problems.push(`the ${edge} edge captures could not be compared`);
+				continue;
+			}
+			const horizontal = edge === "top" || edge === "bottom";
+			const length = horizontal ? plain.width : plain.height;
+			const thickness = horizontal ? plain.height : plain.width;
+			const changedAt = (position: number) => {
+				for (let offset = 0; offset < thickness; offset += 1) {
+					const x = horizontal ? position : offset;
+					const y = horizontal ? offset : position;
+					const index = (y * plain.width + x) * 4;
+					for (let channel = 0; channel < 4; channel += 1) {
+						if (plain.data[index + channel] !== ringed.data[index + channel]) return true;
+					}
+				}
+				return false;
+			};
+			let bareFrom = -1;
+			for (let position = 0; position <= length; position += 1) {
+				const bare = position < length && !changedAt(position);
+				if (bare && bareFrom < 0) bareFrom = position;
+				if (bare || bareFrom < 0) continue;
+				if (position - bareFrom >= 4) {
+					problems.push(`no focus ring along ${bareFrom}-${position}px of the ${edge} edge (${length}px long)`);
+				}
+				bareFrom = -1;
+			}
+		}
+		return problems;
+	}, captures);
+}
+
+/**
+ * Every PnL amount made wider than its column overflows away from the side its header hugs (the right in both
+ * directions), so the amount and the share button keep the header's edge. The amounts are replaced in place; the
+ * page is reloaded before the next language.
+ */
+function overflowingPnlProblems(root: string) {
+	const table = document.querySelector(`${root} [data-slot="scroll-area-viewport"] table`);
+	if (!(table instanceof HTMLTableElement) || !table.tHead) return ["no positions table"];
+	const headRow = table.tHead.rows[0];
+	const pnlIndex = 5;
+	const edgesOf = (cell: HTMLTableCellElement | undefined) => {
+		if (!cell) return null;
+		const boxes: DOMRect[] = [];
+		const walker = document.createTreeWalker(cell, NodeFilter.SHOW_TEXT);
+		for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+			const parent = node.parentElement;
+			if (!node.textContent?.trim() || !parent || parent.closest("[hidden], .sr-only")) continue;
+			const range = document.createRange();
+			range.selectNodeContents(node);
+			boxes.push(...[...range.getClientRects()].filter((box) => box.width > 0 && box.height > 0));
+		}
+		for (const control of cell.querySelectorAll("button")) {
+			const box = control.getBoundingClientRect();
+			if (box.width > 0 && box.height > 0) boxes.push(box);
+		}
+		if (boxes.length === 0) return null;
+		const style = getComputedStyle(cell);
+		const box = cell.getBoundingClientRect();
+		const start = box.left + Number.parseFloat(style.paddingLeft);
+		const end = box.right - Number.parseFloat(style.paddingRight);
+		return {
+			left: Math.min(...boxes.map((entry) => entry.left)) - start,
+			right: end - Math.max(...boxes.map((entry) => entry.right)),
+		};
+	};
+	const header = edgesOf(headRow.cells[pnlIndex]);
+	if (!header || header.right > 1.5) return [`the PnL header does not hug the right (${header?.right.toFixed(1)})`];
+	const rows = [...(table.tBodies[0]?.rows ?? [])];
+	for (const row of rows) {
+		const amount = row.cells[pnlIndex]?.querySelector("bdi");
+		if (amount) amount.textContent = "+12,345,678,901.23 USDT";
+	}
+	const problems: string[] = [];
+	rows.forEach((row, index) => {
+		const edges = edgesOf(row.cells[pnlIndex]);
+		if (!edges) {
+			problems.push(`row ${index}: no PnL content`);
+			return;
+		}
+		if (edges.left >= 0) problems.push(`row ${index}: the long PnL fits (${edges.left.toFixed(1)}px spare)`);
+		if (Math.abs(edges.right) > 1.5) {
+			problems.push(`row ${index}: the long PnL ends ${(-edges.right).toFixed(1)}px past the header's right edge`);
+		}
+	});
+	return problems;
+}
+
 /** For each column but the market, the side its header content hugs and the body cells that hug the other side. */
 function columnAlignmentProblems(root: string) {
 	const table = document.querySelector(`${root} [data-slot="scroll-area-viewport"] table`);
@@ -764,6 +984,10 @@ function declareStickyActionsTest(width: (typeof STICKY_POSITION_WIDTHS)[number]
 			expect.soft(stops.length, `${locale} sticky cell hover stops`).toBeGreaterThan(0);
 			expect.soft(new Set(stops), `${locale} sticky cell hover colour`).toEqual(new Set([hovered.row]));
 			await page.mouse.move(1, 1);
+			expect.soft(await focusRingProblems(page, root), `${locale} viewport focus ring`).toEqual([]);
+			expect
+				.soft(await regionFollowsContentProblems(page, root, POSITIONS_REGION_NAME[locale]), `${locale} region follows its content`)
+				.toEqual([]);
 		}
 		expect(outside).toEqual([]);
 	});
@@ -781,6 +1005,7 @@ function declareColumnAlignmentTest(width: (typeof STICKY_POSITION_WIDTHS)[numbe
 				if (viewport) viewport.scrollLeft = 0;
 			}, root);
 			expect.soft(await page.evaluate(columnAlignmentProblems, root), locale).toEqual([]);
+			expect.soft(await page.evaluate(overflowingPnlProblems, root), `${locale} overflowing PnL`).toEqual([]);
 		}
 		expect(outside).toEqual([]);
 	});
@@ -804,6 +1029,12 @@ function declareFocusRevealTest(width: (typeof STICKY_POSITION_WIDTHS)[number]) 
 					const headRow = table.tHead.rows[0];
 					const corner = headRow.cells[headRow.cells.length - 1].getBoundingClientRect();
 					const box = active.getBoundingClientRect();
+					const style = getComputedStyle(active);
+					const reach =
+						style.outlineStyle === "none"
+							? 0
+							: Number.parseFloat(style.outlineWidth) + Number.parseFloat(style.outlineOffset);
+					const outline = { top: box.top - reach, left: box.left - reach, right: box.right + reach };
 					const hit = document.elementFromPoint(box.left + box.width / 2, box.top + box.height / 2);
 					const rtl = getComputedStyle(viewport).direction === "rtl";
 					const cell = active.closest("td, th");
@@ -812,16 +1043,20 @@ function declareFocusRevealTest(width: (typeof STICKY_POSITION_WIDTHS)[number]) 
 					return {
 						label: active.getAttribute("aria-label") ?? active.textContent?.trim() ?? active.tagName,
 						scrollLeft: viewport.scrollLeft,
+						reach,
 						topmost: !!hit && active.contains(hit),
-						underHeader: inBody && box.top < corner.bottom - 0.5,
-						underActions: !sticky && (rtl ? box.left < corner.right - 0.5 : box.right > corner.left + 0.5),
+						underHeader: inBody && outline.top < corner.bottom - 0.5,
+						underActions: !sticky && (rtl ? outline.left < corner.right - 0.5 : outline.right > corner.left + 0.5),
 					};
 				}, root);
 			const problemsOf = (state: Awaited<ReturnType<typeof read>>, step: string) => {
 				if (!state) return [`${locale} ${step}: no focused control`];
 				const problems: string[] = [];
-				if (state.underHeader) problems.push(`${locale} ${step}: ${state.label} is under the header`);
-				if (state.underActions) problems.push(`${locale} ${step}: ${state.label} is under the Actions column`);
+				if (state.reach <= 0) problems.push(`${locale} ${step}: ${state.label} draws no focus outline`);
+				if (state.underHeader) problems.push(`${locale} ${step}: ${state.label} or its focus outline is under the header`);
+				if (state.underActions) {
+					problems.push(`${locale} ${step}: ${state.label} or its focus outline is under the Actions column`);
+				}
 				if (!state.topmost) problems.push(`${locale} ${step}: ${state.label} is not topmost at its centre`);
 				return problems;
 			};

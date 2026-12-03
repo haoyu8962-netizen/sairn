@@ -155,9 +155,9 @@ describe("position values reach assistive technology", () => {
 
 	it("keeps the edit actions named by verb and describes each row's own TP/SL and margin", () => {
 		renderRow({ tpSlInfo: { tpPrice: "6.5", slPrice: "8.1" } });
-		const tpSl = container.querySelector<HTMLButtonElement>('button[aria-label="Edit TP/SL for CXMT-USDC"]');
+		const tpSl = container.querySelector<HTMLButtonElement>('button[aria-label="Edit TP/SL for CXMT (xyz)"]');
 		const margin = container.querySelector<HTMLButtonElement>(
-			'button[aria-label="Adjust isolated margin for CXMT-USDC"]',
+			'button[aria-label="Adjust isolated margin for CXMT (xyz)"]',
 		);
 		const [tpText, slText] = [...(tpSl?.querySelectorAll("span.font-semibold") ?? [])].map((node) => node.textContent);
 		expect(tpText).toContain("6.5");
@@ -170,15 +170,15 @@ describe("position values reach assistive technology", () => {
 			tpSlInfo: { tpPrice: "6.2" },
 			position: { ...position, marginUsed: "42.5" },
 		});
-		expect(describedText(container.querySelector('button[aria-label="Edit TP/SL for CXMT-USDC"]'))).toMatch(
+		expect(describedText(container.querySelector('button[aria-label="Edit TP/SL for CXMT (xyz)"]'))).toMatch(
 			/^TP 6\.2\d* SL —$/,
 		);
 		expect(
-			describedText(container.querySelector('button[aria-label="Adjust isolated margin for CXMT-USDC"]')),
+			describedText(container.querySelector('button[aria-label="Adjust isolated margin for CXMT (xyz)"]')),
 		).toContain("42.5");
 
 		renderRow();
-		const add = container.querySelector<HTMLButtonElement>('button[aria-label="Add TP/SL for CXMT-USDC"]');
+		const add = container.querySelector<HTMLButtonElement>('button[aria-label="Add TP/SL for CXMT (xyz)"]');
 		expect(add?.getAttribute("aria-describedby")).toBeNull();
 	});
 

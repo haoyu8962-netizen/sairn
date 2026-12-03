@@ -83,8 +83,18 @@ describe("RTL financial UI contract", () => {
 		]) {
 			expect(source.match(new RegExp(`<bdi dir="ltr">\\{${value}\\}</bdi>`, "gu")), value).toHaveLength(1);
 		}
-		expect(source).toContain("ml-auto flex w-fit min-w-0 items-center gap-1");
 		expect(source.match(/items-end gap-px[^"]*rtl:items-start/gu)).toHaveLength(3);
+	});
+
+	it("keeps an overflowing desktop PnL on its header's right edge in both directions", () => {
+		const source = readSource("components/trade/positions/position-row.tsx");
+		const pnlCell = source.slice(source.indexOf("pnlClass)}>"), source.indexOf("{t`Share PNL`}"));
+		const wrapper = /<div className="([^"]+)">/u.exec(pnlCell)?.[1]?.split(/\s+/) ?? [];
+
+		expect(wrapper).toEqual(expect.arrayContaining(["flex", "min-w-0", "justify-end", "rtl:justify-start"]));
+		expect(wrapper.filter((token) => /^(?:w-fit|ml-auto|mr-auto|ms-auto|me-auto|inline-flex)$/u.test(token))).toEqual(
+			[],
+		);
 	});
 
 	it("isolates Trade History price, size, fee, and PNL values independently", () => {

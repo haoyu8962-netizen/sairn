@@ -69,6 +69,34 @@ const listedMarkets = {
 
 const unlistedMarkets = { getMarket: () => undefined } as unknown as Markets;
 
+const xyzCxmt: Position = {
+	...btc,
+	dex: "xyz",
+	coin: "xyz:CXMT",
+	szi: "205.9",
+	entryPx: "7.79995",
+	positionValue: "1559.84",
+	unrealizedPnl: "46.18",
+	liquidationPx: "6.27304",
+	marginUsed: "137.19",
+};
+
+const flxCxmt: Position = { ...xyzCxmt, dex: "flx", coin: "flx:CXMT", szi: "12.5", unrealizedPnl: "-3.2" };
+
+const sameBaseMarkets = {
+	getMarket: (coin: string) => ({
+		kind: "builderPerp",
+		name: coin,
+		dex: coin.split(":")[0],
+		shortName: "CXMT",
+		pairName: "CXMT-USDC",
+		assetId: coin.startsWith("xyz:") ? 120_031 : 140_007,
+		szDecimals: 1,
+		marginMode: "noCross",
+		quoteToken: { displayName: "USDC" },
+	}),
+} as unknown as Markets;
+
 const TP_SL: TpSlOrderInfo = { tpPrice: "70000", slPrice: "55000" };
 
 function rowProps(position: Position, overrides: Partial<Parameters<typeof PositionRow>[0]> = {}) {
@@ -164,21 +192,23 @@ describe("desktop position row semantics", () => {
 		}
 
 		for (const label of [
-			"Limit Close BTC-USDC",
-			"Market Close BTC-USDC",
-			"Reverse BTC-USDC position",
-			"Edit TP/SL for BTC-USDC",
-			"Adjust isolated margin for BTC-USDC",
-			"Limit Close ETH-USDC",
-			"Market Close ETH-USDC",
-			"Reverse ETH-USDC position",
-			"Add TP/SL for ETH-USDC",
+			"Limit Close BTC",
+			"Market Close BTC",
+			"Reverse BTC position",
+			"Edit TP/SL for BTC",
+			"Adjust isolated margin for BTC",
+			"Share PNL for BTC",
+			"Limit Close ETH",
+			"Market Close ETH",
+			"Reverse ETH position",
+			"Add TP/SL for ETH",
+			"Share PNL for ETH",
 		]) {
 			expect(button(label)).toBeInstanceOf(HTMLButtonElement);
 		}
-		expect(button("Limit Close BTC-USDC").textContent).toBe("Limit");
-		expect(button("Market Close BTC-USDC").textContent).toBe("Market");
-		expect(button("Reverse BTC-USDC position").textContent).toBe("Reverse");
+		expect(button("Limit Close BTC").textContent).toBe("Limit");
+		expect(button("Market Close BTC").textContent).toBe("Market");
+		expect(button("Reverse BTC position").textContent).toBe("Reverse");
 
 		const names = [...container.querySelectorAll("tbody button[aria-label]")].map((node) =>
 			node.getAttribute("aria-label"),
@@ -186,7 +216,40 @@ describe("desktop position row semantics", () => {
 		expect(new Set(names).size).toBe(names.length);
 
 		renderRows(rowProps(btc, { isTpSlReady: false }));
-		expect(button("TP/SL for BTC-USDC")).toBeInstanceOf(HTMLButtonElement);
+		expect(button("TP/SL for BTC")).toBeInstanceOf(HTMLButtonElement);
+	});
+
+	it("keeps two deployers' positions on the same base apart in every row action name", () => {
+		const onShare = vi.fn();
+		renderRows(
+			rowProps(xyzCxmt, { markets: sameBaseMarkets, markPx: "7.9", onShare }),
+			rowProps(flxCxmt, { markets: sameBaseMarkets, markPx: "7.9", onShare }),
+		);
+
+		const rows = [...container.querySelectorAll("tbody tr")];
+		const rowNames = rows.map((row) =>
+			[...row.querySelectorAll("button[aria-label]")].map((node) => node.getAttribute("aria-label") ?? ""),
+		);
+		expect(rowNames[0]).toEqual(
+			expect.arrayContaining([
+				"Switch to CXMT (xyz) market, long position",
+				"Share PNL for CXMT (xyz)",
+				"Add TP/SL for CXMT (xyz)",
+				"Adjust isolated margin for CXMT (xyz)",
+				"Limit Close CXMT (xyz)",
+				"Market Close CXMT (xyz)",
+				"Reverse CXMT (xyz) position",
+			]),
+		);
+		expect(rowNames[1]).toEqual(
+			expect.arrayContaining(["Switch to CXMT (flx) market, long position", "Market Close CXMT (flx)"]),
+		);
+		const names = rowNames.flat();
+		expect(names).toHaveLength(14);
+		expect(new Set(names).size).toBe(names.length);
+
+		act(() => button("Share PNL for CXMT (flx)").click());
+		expect(onShare).toHaveBeenCalledWith(expect.objectContaining({ coin: "flx:CXMT", symbol: "CXMT-USDC" }));
 	});
 
 	it("names the desktop row actions from their own catalog context", () => {
@@ -199,15 +262,15 @@ describe("desktop position row semantics", () => {
 		act(() => i18n.loadAndActivate({ locale: "zh", messages: loadCatalogMessages("zh", entries) }));
 		renderRows(rowProps(btc));
 
-		expect(button("限价平仓 BTC-USDC")).toBeInstanceOf(HTMLButtonElement);
-		expect(button("市价平仓 BTC-USDC")).toBeInstanceOf(HTMLButtonElement);
-		expect(button("反手 BTC-USDC 仓位")).toBeInstanceOf(HTMLButtonElement);
-		expect(button("调整 BTC-USDC 的逐仓保证金")).toBeInstanceOf(HTMLButtonElement);
+		expect(button("限价平仓 BTC")).toBeInstanceOf(HTMLButtonElement);
+		expect(button("市价平仓 BTC")).toBeInstanceOf(HTMLButtonElement);
+		expect(button("反手 BTC 仓位")).toBeInstanceOf(HTMLButtonElement);
+		expect(button("调整 BTC 的逐仓保证金")).toBeInstanceOf(HTMLButtonElement);
 	});
 
 	it("describes the desktop and phone market buttons with the position's direction and leverage", () => {
 		renderRows(rowProps(btc));
-		const desktopMarket = button("Switch to BTC-USDC market, long position");
+		const desktopMarket = button("Switch to BTC market, long position");
 		expect(describedText(desktopMarket)).toContain("Long");
 		expect(describedText(desktopMarket)).toContain("10x");
 
@@ -226,7 +289,7 @@ describe("desktop position row semantics", () => {
 		act(() => i18n.loadAndActivate({ locale: "zh", messages }));
 		renderRows(rowProps(btc, { tpSlInfo: { tpPrice: "6.5", slPrice: "8.1" } }));
 
-		const tpSl = button("Edit TP/SL for BTC-USDC");
+		const tpSl = button("Edit TP/SL for BTC");
 		const labels = [...tpSl.querySelectorAll(".text-market-close-subtle")].map((node) => node.textContent);
 		expect(labels).toEqual(["止盈", "止损"]);
 		expect(tpSl.textContent).not.toMatch(/\b(?:TP|SL)\b/u);
