@@ -278,12 +278,37 @@ function resolvePositionTpSlCancelResponse(
 	return { status: "partial", errors };
 }
 
+type PositionTpSlStatusScreen =
+	| { kind: "pending"; loading: boolean }
+	| { kind: "disconnected" }
+	| { kind: "identity-changed" }
+	| { kind: "no-position" };
+
+interface PositionTpSlStatusScreenInput {
+	holdsForm: boolean;
+	hasHeldForm: boolean;
+	pendingLoading: boolean;
+	isConnected: boolean;
+	hasAddress: boolean;
+	identityMatches: boolean;
+	hasActivePosition: boolean;
+}
+
+function getPositionTpSlStatusScreen(input: PositionTpSlStatusScreenInput): PositionTpSlStatusScreen | null {
+	if (input.holdsForm) return input.hasHeldForm ? null : { kind: "pending", loading: input.pendingLoading };
+	if (!input.isConnected || !input.hasAddress) return { kind: "disconnected" };
+	if (!input.identityMatches) return { kind: "identity-changed" };
+	if (!input.hasActivePosition) return { kind: "no-position" };
+	return null;
+}
+
 function PositionTpSlModalBody({ open, position, isMobile, onOpenChange, onSubmitStart }: BodyProps) {
 	const { t } = useLingui();
 	const { address, isConnected, isResolving } = useWalletSession();
 	const { clientKey, env, info } = useHyperliquid();
 	const heldFormRef = useRef<HeldTpSlForm | null>(null);
 	const shownPositionValuesCurrentRef = useRef(false);
+	const shownStatusScreenRef = useRef<PositionTpSlStatusScreen | null>(null);
 	const [submitted, setSubmitted] = useState(false);
 	const sessionIdentity = useRef<PositionTpSlSessionIdentity>({
 		owner: position.owner.toLowerCase(),
@@ -396,9 +421,24 @@ function PositionTpSlModalBody({ open, position, isMobile, onOpenChange, onSubmi
 		!currentPositionSize.eq(0)
 			? { position: currentPosition, currentTpSlInfo, quoteSymbol }
 			: null;
+	const held = heldFormRef.current;
+	const liveStatusScreen = getPositionTpSlStatusScreen({
+		holdsForm,
+		hasHeldForm: held !== null,
+		pendingLoading: isResolving || positionLoading || openOrdersAwaited,
+		isConnected,
+		hasAddress: !!address,
+		identityMatches,
+		hasActivePosition: !!currentPosition && !!currentPositionSize && !currentPositionSize.eq(0),
+	});
+	const shownStatusScreen = shownStatusScreenRef.current;
+	const statusScreen = !dialogShown && liveStatusScreen && shownStatusScreen ? shownStatusScreen : liveStatusScreen;
 	useLayoutEffect(() => {
 		if (!holdsForm) heldFormRef.current = liveForm;
-		if (dialogShown) shownPositionValuesCurrentRef.current = !holdsForm && positionValuesCurrent;
+		if (dialogShown) {
+			shownPositionValuesCurrentRef.current = !holdsForm && positionValuesCurrent;
+			shownStatusScreenRef.current = liveStatusScreen;
+		}
 	});
 
 	function handleSubmitStart() {
@@ -406,19 +446,28 @@ function PositionTpSlModalBody({ open, position, isMobile, onOpenChange, onSubmi
 		onSubmitStart();
 	}
 
-	if (holdsForm) {
-		const held = heldFormRef.current;
-		if (!held) {
-			return (
-				<PositionTpSlStatus
-					open={open}
-					isMobile={isMobile}
-					position={position}
-					loading={isResolving || positionLoading || openOrdersAwaited}
-					onClose={onOpenChange}
-				/>
-			);
+	function getStatusMessage(screen: PositionTpSlStatusScreen): string | undefined {
+		if (screen.kind === "disconnected") return t`Connect wallet to view positions`;
+		if (screen.kind === "identity-changed") {
+			return t`Trading data changed while this dialog was open. Close and reopen it before submitting.`;
 		}
+		if (screen.kind === "no-position") return t`No active positions.`;
+		return undefined;
+	}
+
+	if (statusScreen) {
+		return (
+			<PositionTpSlStatus
+				open={open}
+				isMobile={isMobile}
+				position={position}
+				message={getStatusMessage(statusScreen)}
+				loading={statusScreen.kind === "pending" && statusScreen.loading}
+				onClose={onOpenChange}
+			/>
+		);
+	}
+	if (holdsForm && held) {
 		return (
 			<PositionTpSlForm
 				open={open}
@@ -442,39 +491,7 @@ function PositionTpSlModalBody({ open, position, isMobile, onOpenChange, onSubmi
 			/>
 		);
 	}
-	if (!isConnected || !address) {
-		return (
-			<PositionTpSlStatus
-				open={open}
-				isMobile={isMobile}
-				position={position}
-				message={t`Connect wallet to view positions`}
-				onClose={onOpenChange}
-			/>
-		);
-	}
-	if (!identityMatches) {
-		return (
-			<PositionTpSlStatus
-				open={open}
-				isMobile={isMobile}
-				position={position}
-				message={t`Trading data changed while this dialog was open. Close and reopen it before submitting.`}
-				onClose={onOpenChange}
-			/>
-		);
-	}
-	if (!currentPosition || !currentPositionSize || currentPositionSize.eq(0)) {
-		return (
-			<PositionTpSlStatus
-				open={open}
-				isMobile={isMobile}
-				position={position}
-				message={t`No active positions.`}
-				onClose={onOpenChange}
-			/>
-		);
-	}
+	if (!currentPosition) return null;
 	const liveDataReady =
 		identityMatches &&
 		!positionLoading &&
