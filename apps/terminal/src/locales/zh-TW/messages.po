@@ -151,6 +151,10 @@ msgstr "{positionCount, plural, =1 {這將為目前部位送出市價平倉委�
 msgid "{requestedPercent}% requested; {effectivePercent}% after size precision"
 msgstr "已指定 {requestedPercent}%；受數量精度限制，實際為 {effectivePercent}%"
 
+#: src/components/trade/tradebox/order-toast.tsx
+msgid "{summary} <0>{filledSize}</0>"
+msgstr "{summary} <0>{filledSize}</0>"
+
 #: src/components/trade/tradebox/bridge/success-screen.tsx
 msgid "{totalSeconds} seconds"
 msgstr "{totalSeconds} 秒"
@@ -283,7 +287,7 @@ msgstr "受此部位數量影響，市價停利/停損可能以較大滑價成�
 msgid "A new delegation is locked to this validator for one day. Rewards are distributed daily and automatically redelegated."
 msgstr "新的委任將鎖定於此驗證者 1 天。獎勵每日發放並自動重新委任。"
 
-#: src/components/funds-action/funds-action-recovery-host.tsx
+#: src/components/funds-action/funds-recovery-history-match.tsx
 msgid "A new exact history event matches this request. Open the related page to verify fresh account state; the record remains locked until both checks pass."
 msgstr "有新的相符歷史事件符合此請求。請開啟相關頁面以驗證最新帳戶狀態；在兩項檢查皆通過前，該紀錄將保持鎖定。"
 
@@ -9553,6 +9557,7 @@ msgstr "無法驗證目前的 Hyperliquid 提領路徑。"
 msgid "Unable to verify withdrawal eligibility. Request was not submitted."
 msgstr "無法驗證提領資格。請求尚未送出。"
 
+#: src/components/trade/mobile/mobile-market-bar.tsx
 #: src/components/trade/positions/position-reverse-confirmation-modal.tsx
 #: src/components/trade/tradebox/account-mode-modal.tsx
 #: src/components/vaults/vault-detail-view.tsx

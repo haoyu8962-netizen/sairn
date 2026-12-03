@@ -102,7 +102,7 @@ export function MobileMarketBar({ className }: Props) {
 	const change24h = get24hChange(prevDayPx, displayPrice);
 	const changeAmount = getPriceChangeAmount(displayPrice, prevDayPx);
 	const changeColorClass = getPriceChangeColorClass(change24h);
-	const priceText = formatDisplayPrice(displayPrice, priceDecimals, numberFormat);
+	const priceText = displayPrice == null ? null : formatDisplayPrice(displayPrice, priceDecimals, numberFormat);
 	const changeAmountText = formatSignedFixed(changeAmount, priceDecimals, numberFormat);
 	const changePercentText = formatSignedPercent(change24h, numberFormat);
 	const oiUsd = getOiUsd(openInterest, marketMarkPx);
@@ -128,6 +128,7 @@ export function MobileMarketBar({ className }: Props) {
 			priceSequence={priceFlash.sequence}
 			priceDirection={visiblePriceDirection}
 			priceText={priceText}
+			pricePlaceholderLabel={`${t(MARKET_HEADER_LABELS.price)} · ${t`Unavailable`}`}
 			changeClassName={
 				changeAmountText === FALLBACK_VALUE_PLACEHOLDER || changePercentText === FALLBACK_VALUE_PLACEHOLDER
 					? "invisible text-trading-panel-subtle"

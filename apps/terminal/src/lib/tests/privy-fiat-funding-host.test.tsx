@@ -527,7 +527,7 @@ describe("PrivyFiatFundingHost", () => {
 		expect(cards().map((card) => card.dataset.privyFiatFundingNotice)).toEqual(["submitted"]);
 	});
 
-	it("retranslates a shown notice in place and lets Sonner measure it again without shortening its time", async () => {
+	it("retranslates a shown notice in place and lets Sonner measure it again while retaining its remaining reading time", async () => {
 		await purchase({ resolve: { status: "confirmed" } });
 		await clock.timers();
 		const shown = toasts()[0];
@@ -550,7 +550,7 @@ describe("PrivyFiatFundingHost", () => {
 		expect(republished.jsx).not.toBe(published.jsx);
 		expect(republished.duration).toBe(published.duration);
 		expect(toasts()[0]).toBe(shown);
-		await clock.timers(9_800);
+		await clock.timers(3_800);
 		expect(cards()).toHaveLength(1);
 		await clock.timers(300);
 		await clock.settle();
@@ -717,7 +717,7 @@ describe("PrivyFiatFundingHost", () => {
 		expect(toasts()).toHaveLength(0);
 	});
 
-	it("gives a result its full time when it returns to the front while the stack is held open", async () => {
+	it("resumes the remaining time when a result returns to the front while the stack is held open", async () => {
 		await purchase({ reject: new Error("status never confirmed") });
 		await purchase({ resolve: { status: "confirmed" } });
 		await clock.timers(1_000);
@@ -739,7 +739,7 @@ describe("PrivyFiatFundingHost", () => {
 		await act(async () => {
 			stack.dispatchEvent(new MouseEvent("mouseout", { bubbles: true }));
 		});
-		await clock.timers(9_800);
+		await clock.timers(8_800);
 		expect(cards().map((card) => card.dataset.privyFiatFundingNotice)).toEqual(["confirmed", "unknown"]);
 		await clock.timers(400);
 		await clock.settle();

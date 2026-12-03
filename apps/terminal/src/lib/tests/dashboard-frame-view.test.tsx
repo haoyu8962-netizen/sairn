@@ -43,7 +43,7 @@ describe("dashboard frame runtime layout", () => {
 				);
 				const frame = required(host.firstElementChild);
 				expect(frame.className).toBe(
-					`${preset.canvasClassName}${mobile ? "" : ` pb-8 ${testnet ? "pt-[5.5rem]" : "pt-14"}`}${testnet ? " testnet-bg" : ""}`,
+					`${preset.canvasClassName} [@media(max-width:1000px)]:[overflow-anchor:none]${mobile ? "" : ` pb-8 ${testnet ? "pt-[5.5rem]" : "pt-14"}`}${testnet ? " testnet-bg" : ""}`,
 				);
 			}
 	});
@@ -53,7 +53,7 @@ describe("dashboard frame runtime layout", () => {
 			<DashboardFrameView {...DASHBOARD_FRAMES["/vaults"]} headerOffset={false} header={null} main={<section />} />,
 		);
 		expect(fixture.firstElementChild?.className).toBe(
-			"min-h-dvh bg-dashboard-canvas font-sans text-fg min-[1001px]:pb-8",
+			"min-h-dvh bg-dashboard-canvas font-sans text-fg [@media(max-width:1000px)]:[overflow-anchor:none] min-[1001px]:pb-8",
 		);
 		expect(fixture.querySelector("header, footer")).toBeNull();
 		const apiFixture = dom(
@@ -68,7 +68,7 @@ describe("dashboard frame runtime layout", () => {
 			/>,
 		);
 		expect(apiFixture.firstElementChild?.className).toBe(
-			"min-h-dvh bg-dashboard-canvas font-sans text-fg pb-8 testnet-bg",
+			"min-h-dvh bg-dashboard-canvas font-sans text-fg [@media(max-width:1000px)]:[overflow-anchor:none] pb-8 testnet-bg",
 		);
 	});
 

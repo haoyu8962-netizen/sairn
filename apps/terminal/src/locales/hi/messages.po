@@ -183,6 +183,10 @@ msgstr "{positionCount, plural, one {इससे खुली पोज़ि�
 msgid "{requestedPercent}% requested; {effectivePercent}% after size precision"
 msgstr "{requestedPercent}% अनुरोध किया गया; साइज़ की सटीकता लागू करने के बाद {effectivePercent}%"
 
+#: src/components/trade/tradebox/order-toast.tsx
+msgid "{summary} <0>{filledSize}</0>"
+msgstr "{summary} <0>{filledSize}</0>"
+
 #: src/components/trade/tradebox/bridge/success-screen.tsx
 msgid "{totalSeconds} seconds"
 msgstr "{totalSeconds} सेकंड"
@@ -327,7 +331,7 @@ msgstr "इस पोज़िशन के आकार के कारण म
 msgid "A new delegation is locked to this validator for one day. Rewards are distributed daily and automatically redelegated."
 msgstr "नया डेलीगेशन इस वैलिडेटर के साथ एक दिन के लिए लॉक रहता है। पुरस्कार प्रतिदिन वितरित होते हैं और अपने-आप फिर से डेलीगेट हो जाते हैं।"
 
-#: src/components/funds-action/funds-action-recovery-host.tsx
+#: src/components/funds-action/funds-recovery-history-match.tsx
 msgid "A new exact history event matches this request. Open the related page to verify fresh account state; the record remains locked until both checks pass."
 msgstr "इतिहास की एक नई सटीक घटना इस अनुरोध से मेल खाती है। खाते की नवीनतम स्थिति सत्यापित करने के लिए संबंधित पेज खोलें; दोनों जाँच पूरी होने तक रिकॉर्ड लॉक रहेगा।"
 
@@ -10934,6 +10938,7 @@ msgstr "Hyperliquid के मौजूदा निकासी रूट क�
 msgid "Unable to verify withdrawal eligibility. Request was not submitted."
 msgstr "निकासी पात्रता सत्यापित नहीं की जा सकी। अनुरोध सबमिट नहीं किया गया।"
 
+#: src/components/trade/mobile/mobile-market-bar.tsx
 #: src/components/trade/positions/position-reverse-confirmation-modal.tsx
 #: src/components/trade/tradebox/account-mode-modal.tsx
 #: src/components/vaults/vault-detail-view.tsx

@@ -3,7 +3,7 @@
 import { i18n } from "@lingui/core";
 import { I18nProvider } from "@lingui/react";
 import type { ReactNode } from "react";
-import { act } from "react";
+import { act, useEffect } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { Toaster, toast } from "sonner";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -31,6 +31,7 @@ const mocks = vi.hoisted(() => ({
 	env: "Mainnet" as "Mainnet" | "Testnet",
 	sessionMode: "wallet" as "wallet" | "agent-only" | "disconnected",
 	activeAgentOwner: null as { env: "Mainnet" | "Testnet"; address: `0x${string}` } | null,
+	vaultPollActive: false,
 	infoCalls: [] as Array<{ method: string; params: Record<string, unknown>; options: Record<string, unknown> }>,
 	isMobile: false,
 	vaultHistory: [] as unknown[],
@@ -70,6 +71,12 @@ vi.mock("@tanstack/react-router", () => ({
 
 vi.mock("@/components/funds-action/funds-action-ledger", () => ({
 	useFundsActionLedger: (params: Record<string, unknown>, options: Record<string, unknown>) => {
+		useEffect(() => {
+			mocks.vaultPollActive = Boolean(options.enabled);
+			return () => {
+				mocks.vaultPollActive = false;
+			};
+		}, [options.enabled]);
 		mocks.infoCalls.push({ method: "userNonFundingLedgerUpdates", params, options });
 		return { data: mocks.vaultHistory, error: null, isLoading: false, refetch: vi.fn() };
 	},
@@ -207,12 +214,7 @@ describe("FundsActionRecoveryHost", async () => {
 		const marker = createVaultMarker({ owner: WALLET_OWNER });
 		expect(persistFundsActionMarker(marker)).toBe(true);
 		await renderHost();
-		expect(mocks.infoCalls).toContainEqual(
-			expect.objectContaining({
-				method: "userNonFundingLedgerUpdates",
-				params: { user: WALLET_OWNER, startTime: getFundsActionHistoryStartTime(marker.startedAt) },
-			}),
-		);
+		expect(mocks.infoCalls).toHaveLength(0);
 		expect(getFundsActionMarkers()).toHaveLength(1);
 
 		mocks.vaultHistory = [
@@ -225,7 +227,13 @@ describe("FundsActionRecoveryHost", async () => {
 			{ time: marker.startedAt + 2, hash: NEW_HASH, delta: { type: "vaultDeposit", vault: VAULT, usdc: "12.34" } },
 		];
 		await renderHost();
-		openDetails();
+		await openHistory();
+		expect(mocks.infoCalls).toContainEqual(
+			expect.objectContaining({
+				method: "userNonFundingLedgerUpdates",
+				params: { user: WALLET_OWNER, startTime: getFundsActionHistoryStartTime(marker.startedAt) },
+			}),
+		);
 
 		expect(container.textContent).toContain("A new exact history event matches this request");
 		expect(container.textContent).toContain("record remains locked until both checks pass");
@@ -237,27 +245,26 @@ describe("FundsActionRecoveryHost", async () => {
 		await renderHost();
 
 		expect(container.textContent).toContain("Pending funds operation");
-		expect(lastInfoOptions("userNonFundingLedgerUpdates")).toMatchObject({ enabled: false });
-		expect(lastInfoOptions("delegatorHistory")).toMatchObject({ enabled: false });
+		expect(mocks.infoCalls).toHaveLength(0);
 
-		openDetails();
+		await openHistory();
 
 		expect(lastInfoOptions("userNonFundingLedgerUpdates")).toMatchObject({ enabled: true, refetchInterval: 5_000 });
 		expect(lastInfoOptions("delegatorHistory")).toMatchObject({ enabled: false });
 
+		expect(mocks.vaultPollActive).toBe(true);
 		clickButton("Open related page");
-
 		expect(container.querySelector('[data-testid="recovery-modal"]')).toBeNull();
-		expect(lastInfoOptions("userNonFundingLedgerUpdates")).toMatchObject({ enabled: false });
+		expect(mocks.vaultPollActive).toBe(false);
 	});
 
 	it("polls staking history only while the Review dialog of a staking marker is open", async () => {
 		expect(persistFundsActionMarker(createStakingMarker({ owner: WALLET_OWNER }))).toBe(true);
 		await renderHost();
 
-		expect(lastInfoOptions("delegatorHistory")).toMatchObject({ enabled: false });
+		expect(mocks.infoCalls).toHaveLength(0);
 
-		openDetails();
+		await openHistory();
 
 		expect(lastInfoOptions("delegatorHistory")).toMatchObject({ enabled: true, refetchInterval: 5_000 });
 		expect(lastInfoOptions("userNonFundingLedgerUpdates")).toMatchObject({ enabled: false });
@@ -273,8 +280,34 @@ describe("FundsActionRecoveryHost", async () => {
 		openDetails();
 
 		expect(container.textContent).toContain("This record predates baseline verification");
-		expect(lastInfoOptions("userNonFundingLedgerUpdates")).toMatchObject({ enabled: false });
-		expect(lastInfoOptions("delegatorHistory")).toMatchObject({ enabled: false });
+		expect(mocks.infoCalls).toHaveLength(0);
+	});
+
+	it("keeps the Review dialog and its manual controls usable when optional history cannot load", async () => {
+		const path = "@/components/funds-action/funds-recovery-history-match";
+		const failure = vi.fn(() => {
+			throw new Error("history chunk unavailable");
+		});
+		vi.doMock(path, failure);
+		try {
+			const marker = createVaultMarker({ owner: WALLET_OWNER });
+			expect(persistFundsActionMarker(marker)).toBe(true);
+			await renderHost();
+			expect(failure).not.toHaveBeenCalled();
+			openDetails();
+			await act(async () => {
+				await vi.waitFor(() => expect(failure).toHaveBeenCalled());
+			});
+			expect(container.textContent).not.toContain("A new exact history event matches");
+			expect(container.textContent).toContain(marker.identityEpoch);
+			clickButton("Clear record");
+			expect(findButton("Confirm clear record")).toBeDefined();
+			clickButton("Open related page");
+			expect(container.querySelector('[data-testid="recovery-modal"]')).toBeNull();
+			expect(getFundsActionMarkers()).toEqual([marker]);
+		} finally {
+			vi.doUnmock(path);
+		}
 	});
 
 	it("uses the terminal mobile drawer for pending-operation details", async () => {
@@ -513,6 +546,13 @@ describe("FundsActionRecoveryHost", async () => {
 
 	function lastInfoOptions(method: string) {
 		return mocks.infoCalls.filter((call) => call.method === method).at(-1)?.options;
+	}
+
+	async function openHistory() {
+		openDetails();
+		await act(async () => {
+			await import("@/components/funds-action/funds-recovery-history-match");
+		});
 	}
 
 	function openDetails() {

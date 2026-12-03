@@ -40,6 +40,7 @@ interface FixtureOptions {
 	pending?: boolean;
 	locale?: keyof typeof catalogs;
 	pairName?: string;
+	referencePrice?: string | null;
 	sizeMode?: "base" | "quote";
 	bookView?: "book" | "trades";
 }
@@ -96,7 +97,7 @@ window.setOrderbookLayoutFixture = (options) => {
 	i18n.loadAndActivate({ locale, messages: catalogs[locale] });
 	document.documentElement.lang = locale;
 	document.documentElement.dir = locale === "ar" ? "rtl" : "ltr";
-	setBrowserMarketPairName(pairName);
+	setBrowserMarketPairName(pairName, options.referencePrice);
 	getOrderbookActionsStore().actions.clearSelectedPrice();
 	if (pending) setBrowserOrderbookPending();
 	else

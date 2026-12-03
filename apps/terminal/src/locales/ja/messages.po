@@ -151,6 +151,10 @@ msgstr "{positionCount, plural, =1 {保有ポジションの成行決済注文�
 msgid "{requestedPercent}% requested; {effectivePercent}% after size precision"
 msgstr "指定 {requestedPercent}%、数量精度の適用後 {effectivePercent}%"
 
+#: src/components/trade/tradebox/order-toast.tsx
+msgid "{summary} <0>{filledSize}</0>"
+msgstr "{summary} <0>{filledSize}</0>"
+
 #: src/components/trade/tradebox/bridge/success-screen.tsx
 msgid "{totalSeconds} seconds"
 msgstr "{totalSeconds} 秒"
@@ -283,7 +287,7 @@ msgstr "このポジションの数量が大きいため、成行 TP/SL は大�
 msgid "A new delegation is locked to this validator for one day. Rewards are distributed daily and automatically redelegated."
 msgstr "新規の委任は1日間このバリデーターにロックされます。報酬は毎日分配され、自動的に再委任されます。"
 
-#: src/components/funds-action/funds-action-recovery-host.tsx
+#: src/components/funds-action/funds-recovery-history-match.tsx
 msgid "A new exact history event matches this request. Open the related page to verify fresh account state; the record remains locked until both checks pass."
 msgstr "このリクエストに完全一致する新しい履歴イベントがあります。関連ページを開き、最新のアカウント状態を確認してください。両方の確認が完了するまで記録はロックされます。"
 
@@ -9756,6 +9760,7 @@ msgstr "現在の Hyperliquid 出金経路を確認できません。"
 msgid "Unable to verify withdrawal eligibility. Request was not submitted."
 msgstr "出金資格を確認できません。リクエストは送信されていません。"
 
+#: src/components/trade/mobile/mobile-market-bar.tsx
 #: src/components/trade/positions/position-reverse-confirmation-modal.tsx
 #: src/components/trade/tradebox/account-mode-modal.tsx
 #: src/components/vaults/vault-detail-view.tsx

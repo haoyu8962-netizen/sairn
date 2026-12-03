@@ -225,6 +225,18 @@ changes, not evidence that a build has been deployed or accepted on real devices
   treats the switch as a closed form, and the notification no longer says the order's market does not match. If the
   form really closes first (for example because the market changed), the order is not sent and the notification says
   so in every interface language.
+- The mobile trade header shows `0` until a valid quote arrives. Order book placeholders align with live
+  prices and sizes, and the grouping selector waits for available options. Open order and TWAP counts
+  wait for their own first snapshots.
+- Mobile margin and leverage controls show confirmed account settings and keep an open draft while account
+  data refreshes or resubscribes; a wallet reconnect still discards it. While the first trading
+  authorization check loads, the mobile order button keeps the selected direction; afterwards Enable
+  Trading stays available as on desktop, including while a check refreshes or has failed.
+- Mobile order receipts appear in a lane below the header that moves the page down instead of covering it,
+  including on a scrolled dashboard page. The lane does not resize while a pointer is pressed outside the
+  price chart, or between a tap and its click, so a press lands on the control where it started. A verified
+  single-position market close shows its filled quantity inline. Timed notifications keep their remaining
+  reading time while covered, in the background, or focused with the keyboard.
 - The page scrolls again when the pointer rests on an order notification whose text fits. The notification's text
   areas kept the mouse wheel to themselves even when they had nothing to scroll; they now do so only while their
   content overflows.

@@ -151,6 +151,10 @@ msgstr "{positionCount, plural, =1 {Tindakan ini mengirimkan penutupan dengan or
 msgid "{requestedPercent}% requested; {effectivePercent}% after size precision"
 msgstr "{requestedPercent}% diminta; {effectivePercent}% setelah presisi ukuran"
 
+#: src/components/trade/tradebox/order-toast.tsx
+msgid "{summary} <0>{filledSize}</0>"
+msgstr "{summary} <0>{filledSize}</0>"
+
 #: src/components/trade/tradebox/bridge/success-screen.tsx
 msgid "{totalSeconds} seconds"
 msgstr "{totalSeconds} detik"
@@ -283,7 +287,7 @@ msgstr "TP/SL market dapat terisi dengan slippage besar karena ukuran posisi ini
 msgid "A new delegation is locked to this validator for one day. Rewards are distributed daily and automatically redelegated."
 msgstr "Delegasi baru dikunci pada validator ini selama satu hari. Imbalan didistribusikan setiap hari dan didelegasikan ulang secara otomatis."
 
-#: src/components/funds-action/funds-action-recovery-host.tsx
+#: src/components/funds-action/funds-recovery-history-match.tsx
 msgid "A new exact history event matches this request. Open the related page to verify fresh account state; the record remains locked until both checks pass."
 msgstr "Peristiwa riwayat baru yang cocok persis ditemukan untuk permintaan ini. Buka halaman terkait untuk memverifikasi status akun terbaru; catatan tetap terkunci hingga kedua pemeriksaan lulus."
 
@@ -9553,6 +9557,7 @@ msgstr "Tidak dapat memverifikasi rute penarikan Hyperliquid saat ini."
 msgid "Unable to verify withdrawal eligibility. Request was not submitted."
 msgstr "Tidak dapat memverifikasi kelayakan penarikan. Permintaan tidak dikirim."
 
+#: src/components/trade/mobile/mobile-market-bar.tsx
 #: src/components/trade/positions/position-reverse-confirmation-modal.tsx
 #: src/components/trade/tradebox/account-mode-modal.tsx
 #: src/components/vaults/vault-detail-view.tsx

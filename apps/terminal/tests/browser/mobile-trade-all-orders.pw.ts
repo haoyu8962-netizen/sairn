@@ -1022,6 +1022,36 @@ for (const { viewport, locales } of [
 	}
 }
 
+test("opens mobile margin settings before the first snapshot and preserves the edit during recovery", async ({ page }) => {
+	await page.setViewportSize({ width: 375, height: 666 });
+	await openFixture(page, "?quiet-audit&margin=isolated");
+	await page.getByRole("button", { name: "Account loading", exact: true }).click();
+	const form = page.locator("[data-fixture-form]");
+	await form.getByRole("button", { name: "Margin mode", exact: true }).click();
+	const drawer = page.getByRole("dialog");
+	const cross = drawer.getByRole("button", { name: /^Cross/ });
+	const isolated = drawer.getByRole("button", { name: /^Isolated/ });
+	const confirm = drawer.getByRole("button", { name: "Confirm", exact: true });
+	await expect(drawer.getByRole("tab", { name: "Account type", exact: true })).toBeVisible();
+	await expect(drawer.getByRole("button", { name: "Close", exact: true })).toBeVisible();
+	await expect(cross).toHaveCount(0);
+	await expect(isolated).toHaveCount(0);
+	await expect(confirm).toBeDisabled();
+
+	await page.evaluate(() => window.__orderEntryFixture?.setAccountStatus("success"));
+	await expect(isolated).toHaveAttribute("aria-pressed", "true");
+	await expect(isolated).toContainText("Current");
+	await expect(confirm).toBeDisabled();
+	await cross.click();
+	await expect(confirm).toBeEnabled();
+	await page.evaluate(() => window.__orderEntryFixture?.setAccountStatus("stale"));
+	await expect(cross).toHaveAttribute("aria-pressed", "true");
+	await expect(confirm).toBeDisabled();
+	await page.evaluate(() => window.__orderEntryFixture?.setAccountStatus("success"));
+	await expect(cross).toHaveAttribute("aria-pressed", "true");
+	await expect(confirm).toBeEnabled();
+});
+
 test("keeps a mobile Limit draft and the margin mode through hot switches across the added languages", async ({
 	page,
 }) => {

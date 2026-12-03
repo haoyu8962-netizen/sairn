@@ -5,6 +5,7 @@ import { isValidOrderExecutionSummary } from "@/domain/trade/order-execution-sum
 import { formatActionFailure } from "@/lib/errors/action-error";
 import { type ExchangeErrorEntry, formatExchangeErrorText } from "@/lib/errors/exchange-error-text";
 import type { NumberFormatters } from "@/lib/format";
+import { toBig } from "@/lib/trade/numbers";
 import { formatOrderReconciliationError } from "@/lib/trade/order-reconciliation-feedback";
 import { formatOrderSubmissionFeedback } from "@/lib/trade/order-submission-feedback";
 import { formatPositionSubmitFeedback } from "@/lib/trade/position-submit-feedback";
@@ -29,6 +30,33 @@ export interface OrderNotificationCopy {
 	notice?: string;
 	count?: string;
 	error?: string;
+}
+
+/** Only replace a redundant child row when its verified fill accounts for the entire requested quantity. */
+export function getCompactMarketCloseFilledSize(order: OrderQueueItem): string | undefined {
+	if (
+		order.operation !== "market-close" ||
+		order.status !== "success" ||
+		order.outcome !== "filled" ||
+		!order.market ||
+		order.children?.length !== 1 ||
+		order.error ||
+		order.message ||
+		order.title ||
+		order.execution ||
+		order.positionsClosed ||
+		order.tpPrice ||
+		order.slPrice ||
+		(order.totalCount !== undefined && order.totalCount !== 1) ||
+		(order.acceptedCount !== undefined && order.acceptedCount !== 1)
+	)
+		return;
+
+	const [child] = order.children;
+	if (child.status !== "filled" || child.market !== order.market || child.error || !child.filledSize) return;
+	const filled = toBig(child.filledSize);
+	const requested = toBig(child.size);
+	if (filled?.gt(0) && requested && filled.eq(requested)) return child.filledSize;
 }
 
 export function getOrderNotificationCopy(

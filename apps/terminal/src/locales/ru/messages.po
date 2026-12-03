@@ -151,6 +151,10 @@ msgstr "{positionCount, plural, =1 {Будет отправлен ордер н�
 msgid "{requestedPercent}% requested; {effectivePercent}% after size precision"
 msgstr "Запрошено {requestedPercent}%; с учетом точности размера — {effectivePercent}%"
 
+#: src/components/trade/tradebox/order-toast.tsx
+msgid "{summary} <0>{filledSize}</0>"
+msgstr "{summary} <0>{filledSize}</0>"
+
 #: src/components/trade/tradebox/bridge/success-screen.tsx
 msgid "{totalSeconds} seconds"
 msgstr "{totalSeconds} сек."
@@ -283,7 +287,7 @@ msgstr "Из-за размера этой позиции рыночный TP/SL 
 msgid "A new delegation is locked to this validator for one day. Rewards are distributed daily and automatically redelegated."
 msgstr "Новое делегирование блокируется у этого валидатора на 1 день. Награды распределяются ежедневно и автоматически ределегируются."
 
-#: src/components/funds-action/funds-action-recovery-host.tsx
+#: src/components/funds-action/funds-recovery-history-match.tsx
 msgid "A new exact history event matches this request. Open the related page to verify fresh account state; the record remains locked until both checks pass."
 msgstr "Новое событие в истории точно соответствует этому запросу. Откройте соответствующую страницу, чтобы проверить актуальное состояние аккаунта; запись останется заблокированной до прохождения обеих проверок."
 
@@ -9553,6 +9557,7 @@ msgstr "Не удалось проверить текущий маршрут в�
 msgid "Unable to verify withdrawal eligibility. Request was not submitted."
 msgstr "Не удалось проверить возможность вывода. Запрос не отправлен."
 
+#: src/components/trade/mobile/mobile-market-bar.tsx
 #: src/components/trade/positions/position-reverse-confirmation-modal.tsx
 #: src/components/trade/tradebox/account-mode-modal.tsx
 #: src/components/vaults/vault-detail-view.tsx

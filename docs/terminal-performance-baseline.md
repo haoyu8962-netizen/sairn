@@ -472,6 +472,166 @@ runtime increment 919, the desktop runtime increment 1,087 and `trade-terminal-p
 Verification after the change, same inputs: the pairing-on reading was checked with `perf:budget` on the pairing-on
 build above, and pairing off was built again from clean caches; both passed. Not measured: a build with the CI
 identity, `perf:startup`, anything on Linux, and anything in a browser.
+## PR #67 review fixes mobile-runtime re-baseline (2026-12-03)
+
+The review fixes for PR #67 (`docs/work-memory/sessions/2026-12-03-pr67-review-fixes.md`) were built on top of the PR
+head `604a2f39c` (commits `e52f12298` and `604a2f39c` over `main` `119d6d792`; `origin/main` not merged). Against the
+previous baselines one reading was over its allowance, in both pairing states: the mobile runtime increment, +10,920
+(920 over) pairing off and +10,924 (924 over) pairing on. The PR head alone read +9,924 and +9,928.
+
+Paired protocol builds, run one after the other on the same machine: `main` `119d6d792` and the PR head `604a2f39c` in
+two clean detached worktrees outside the repository, and the review-fix worktree (the PR head plus the uncommitted
+fixes). All three with Node 22.15.0, pnpm 10.21.0, `pnpm install --frozen-lockfile --prefer-offline`, the chart
+library copied from the main checkout's installed copy and checked with `node scripts/fetch-chart-library.mjs --check`,
+no `apps/terminal/.env.local` and the same fixed identity, pairing off then pairing on; the two detached worktrees were
+new, and `.output`, `.nitro` and the Vite caches were removed from the review-fix worktree before each of its builds:
+
+```bash
+env SAIRN_BUILD_SHA=604a2f39cec8e3e425a785ca4929ef11d123c75a \
+  SAIRN_RELEASE_ID=pr67-review-fixes-rebaseline SAIRN_BUILD_TIME=2026-12-03T00:00:00.000Z \
+  NODE_ENV=production NITRO_PRESET=node-server VITE_MOBILE_PAIRING_ENABLED=false \
+  pnpm --filter @sairn/terminal build
+pnpm --filter @sairn/terminal perf:startup
+```
+
+and the same with `VITE_MOBILE_PAIRING_ENABLED=true`. The `119d6d792` and `604a2f39c` builds exited 0. The review-fix
+worktree was built again whenever the fixes changed the bundle: the first build against the previous baselines stopped at
+the budget check (+10,787 and +10,788 at that state). The final code was rebuilt with the new baseline below in place
+and exited 0; the table reads that build, and the over-allowance readings above are its increments against the previous
+baseline. The chunk counts come from the cycle check, the `client-root` closure from `perf:startup`, and every other
+reading from `analyzeClientBundle`, the function the budget check uses, run on each build's output. The route preloads
+and surfaces were read from the pairing-on outputs only. The scripts, logs and per-file readings are in the session
+scratch directory of the task, not in the repository.
+
+| Metric | `119d6d792` off | `604a2f39c` off | fixes off | Change | `119d6d792` on | fixes on | Change |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| Client chunks (cycle check) | 468 | 472 | 473 | +5 | 469 | 474 | +5 |
+| All client JS + CSS | 3,731,348 | 3,733,381 | 3,735,554 | +4,206 | 3,734,674 | 3,738,713 | +4,039 |
+| Route preloads only (6 files, diagnostic) | — | — | — | — | 537,271 | 537,282 | +11 |
+| Static trade startup (107 → 102 assets) | 1,694,325 | 1,688,830 | 1,689,255 | −5,070 | 1,695,369 | 1,690,257 | −5,112 |
+| Mobile runtime increment (16 → 19 assets) | 123,257 | 124,156 | 125,152 | +1,895 | 123,269 | 125,156 | +1,887 |
+| Desktop runtime increment (32 → 35 assets) | 211,365 | 211,282 | 212,318 | +953 | 211,427 | 212,301 | +874 |
+| Mobile static + runtime | 1,817,582 | 1,812,986 | 1,814,407 | −3,175 | 1,818,638 | 1,815,413 | −3,225 |
+| Desktop static + runtime | 1,905,690 | 1,900,112 | 1,901,573 | −4,117 | 1,906,796 | 1,902,558 | −4,238 |
+| `client-root` JS static closure (`perf:startup`) | 1,315,960 (37) | 1,316,327 (38) | 1,316,444 (38) | +484 | 1,316,877 (37) | 1,317,331 (38) | +454 |
+
+Where the mobile increment is, from the per-file readings with the content hashes removed (pairing off; pairing on
+differs by at most 5 bytes per chunk). About half of it is the PR head's own commits, half the review fixes:
+
+- The PR head over `main`, +899:
+  - The funds-action chunks were regrouped: `funds-action-reconciliation` (3,082) and `funds-action-ledger` (1,025)
+    became `funds-action-marker` (2,154), `status-glyph.gen` (1,647) and `pending-action-modal` (648), net +342.
+  - The toaster stylesheet +456 for the mobile top stack, and `use-held-while-resolving` +437 for the loading states.
+  - The toaster script −308, and the other chunks −28 together.
+- The review fixes over the PR head, +996:
+  - The toaster script +769 for the notification lane observer and the Sonner patch, and its stylesheet +41 for the
+    lane and the pending-press rule.
+  - The funds receipt session hold: `use-funds-session-hold` +340 (new), while `use-held-while-resolving` loses 179 that
+    moved into it.
+  - The other chunks +25 together.
+
+The desktop increment carries the same chunks (+1,901) and loses 948 bytes net elsewhere: `positions-tab`,
+`history-tab`, `orders-history-tab`, `funding-tab`, `account-panel`, `orderbook-panel`, `tradingview-chart` and
+`trade-panel` are 103 to 143 bytes smaller than on `main` (−990, mostly from the PR head's loading changes),
+`positions-panel` is 36 bytes larger and the rest moved by +6 together.
+
+Change to the baselines: the mobile runtime increment is raised by the larger of its two increments, +1,895, to
+116,127; pairing off keeps main's 975 bytes and pairing on has 971 (main 963). The allowance is unchanged. This is an
+intentional re-baseline for behaviour this pull request adds under review: commits A and B (the mobile top stack, the
+funds-action regrouping and the loading states) and the review fixes (the operator's 2026-12-03 decision that top
+receipts push the page instead of covering it, and the funds receipt session hold). The operator approved this
+re-baseline on 2026-12-03; removing the regression instead would have meant cutting about 920 bytes from these chunks.
+
+Not re-baselined, because they stay under their allowances:
+
+- The total reads +6,393 (off) and +9,552 (on) over 3,729,161, so 448 bytes are left pairing on (main 4,487). That is
+  under the 1,000 bytes the release precheck in `docs/agent-handbook.md` asks for, so a release from a tree with this
+  change needs a total re-baseline or a cut first.
+- The desktop runtime increment reads +9,635 and +9,618 over 202,683, so 365 bytes are left pairing off (main 1,318).
+  That is above the 200 bytes the release precheck asks of budgets other than the total, but under the 1 kB at which
+  `docs/agent-handbook.md` asks for a second reading with CI-style metadata.
+- Static trade startup reads +3,079 and +4,081 over 1,686,176. Of the surfaces (pairing on), `trade-terminal-page`
+  reads 131,814, 646 bytes below `main`; the others moved by −113 (`funding-history-panel`) to +77 (`staking`) bytes,
+  and the budget check reported none of them over.
+
+Limits:
+
+- This is a byte measurement, not a browser timing; a later change still needs its own paired measurement.
+- All three sides use one fixed identity that names the PR head; that is a label, not each tree's commit.
+- The review-fix side is an uncommitted worktree measured before its commit; the commit that carries this change was
+  not rebuilt with CI metadata, and no CI run of it exists yet. Local readings are macOS builds; CI builds on Linux.
+
+### After merging `origin/main` `b0bee6123` (2026-12-03): total re-baseline
+
+The branch was then merged with `origin/main` `b0bee6123` (27 commits after `119d6d792`), merge commit `d469a79e4`,
+and built again in both pairing states with the pull-request job's environment (`SAIRN_BUILD_SHA` set to the merge
+commit, `SAIRN_RELEASE_ID=ci-47022011235-1`, `NODE_ENV=production`, `NITRO_PRESET=node-server`, Node 22.15.0, no
+fixed build time). Against the total baseline of that moment, 3,729,161, pairing off exited 0 and pairing on failed
+the budget check on the total alone:
+
+| Reading (gzip bytes) | Budget limit | Branch before the merge, off | Merged, off | Room, off | Branch before the merge, on | Merged, on | Room, on |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Total | 3,739,161 | 3,735,554 | 3,737,259 | 1,902 | 3,738,713 | 3,739,787 | **−626** |
+| Static trade startup | 1,696,176 | 1,689,255 | 1,689,703 | 6,473 | 1,690,257 | 1,690,592 | 5,584 |
+| Mobile runtime increment | 126,127 | 125,152 | 125,207 | 920 | 125,156 | 125,200 | 927 |
+| Desktop runtime increment | 212,683 | 212,318 | 212,538 | 145 | 212,301 | 212,502 | 181 |
+
+- Pairing on, the total reads +10,626 over 3,729,161 against an allowance of 10,000. The branch alone added +4,039
+  over `119d6d792` (3,734,674); the merge added another +1,074 pairing on and +1,705 pairing off. `origin/main`
+  `b0bee6123` was not built on its own, so its share is that difference, not a direct reading.
+- The desktop runtime increment keeps 145 (off) and 181 (on) bytes, under the 200 the release precheck asks for.
+- Of the surfaces (pairing on), `vaults-page` reads 31,602 and keeps 131 bytes of its allowance, 245 more than
+  before the merge; `trade-terminal-page` reads 131,835 and the others moved by at most 22 bytes.
+- The branch-before-merge columns use the fixed identity of the section above and the merged columns the
+  pull-request identity, so the differences carry a few bytes of identity noise.
+
+Change to the baselines: on 2026-12-03 the operator approved raising the total by +4,039 to 3,733,200
+(`docs/work-memory/sessions/2026-12-03-pr67-review-fixes.md`). +4,039 is the branch's own pairing-on increment over
+`119d6d792` in the table of the section above (pairing off measures +4,206). The allowance is unchanged, so the limit
+is 3,743,200: the merged readings above keep 5,941 bytes pairing off and 3,413 pairing on, and pairing on is the 4,487
+that `119d6d792` had less the 1,074 the merge added.
+
+Confirmation builds with the new baseline in place, in the same environment, from `b1c87e4ce` (the merge plus one
+commit that changes documents only) with the baseline change in the working tree. Both pairing states exited 0:
+
+| Reading (gzip bytes) | Budget limit | Off | Room, off | On | Room, on |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Total | 3,743,200 | 3,737,445 | 5,755 | 3,740,078 | 3,122 |
+| Static trade startup | 1,696,176 | 1,689,789 | 6,387 | 1,690,674 | 5,502 |
+| Mobile runtime increment | 126,127 | 125,228 | 899 | 125,228 | 899 |
+| Desktop runtime increment | 212,683 | 212,630 | 53 | 212,545 | 138 |
+
+These builds and the merged builds above compile the same source; only the build identity differs: the commit hash
+and, because the pull-request job fixes no build time, the time of the build, both compiled into the client
+(`apps/terminal/vite.config.ts`). The readings still moved: the total by +186 (off) and +291 (on), static startup by
++86 and +82, the mobile runtime by +21 and +28 and the desktop runtime by +92 and +43. Of the 35 desktop runtime files
+only 6 kept their file name between the two builds, and 21 (off) and 27 (on) changed size, by at most 21 bytes each:
+a changed identity renames the chunk that holds it and, through the import paths, most chunks that reach it. This is
+one pair of builds per pairing state, not a distribution, but it shows that a room of about 100 bytes on a runtime
+budget, or about 300 on the total, is inside the difference between two builds of the same source.
+
+Not re-baselined, by the operator's decision of the same day, and left to the release precheck:
+
+- The desktop runtime increment: 53 and 138 bytes left in the confirmation builds, 145 and 181 in the merged builds.
+  That is under the 200 bytes the precheck asks for and inside the variation above, so a pull-request build of this
+  tree can fail on it without any source change.
+- `vaults-page`: 31,596 pairing on in the confirmation build, 137 bytes under its limit of 31,733.
+
+`origin/main` moved to `3660f232a` (PR #73, the API wallet approval fixes) while this was being checked, and was not
+merged into the branch. Because a pull-request build checks out the merge result, the branch was merged with it in a
+throwaway worktree (`git merge --no-commit`, never committed or pushed) and built the same way with the new baseline.
+Both pairing states exited 0:
+
+| Reading (gzip bytes) | Budget limit | Off | Room, off | On | Room, on |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Total | 3,743,200 | 3,738,523 | 4,677 | 3,741,141 | 2,059 |
+| Static trade startup | 1,696,176 | 1,689,923 | 6,253 | 1,690,759 | 5,417 |
+| Mobile runtime increment | 126,127 | 125,222 | 905 | 125,212 | 915 |
+| Desktop runtime increment | 212,683 | 212,590 | 93 | 212,452 | 231 |
+
+Pairing on, `api-wallet` reads 19,651 there, 316 bytes under its limit of 19,967 (18,600 before the trial merge), and
+`vaults-page` 31,600. These are local macOS builds with the identity of `b1c87e4ce`, not CI readings: the
+pull-request job compiles in the pushed head's hash, its own run number and its own build time.
 
 ## Protocol audit fixes re-baseline after merging main (2026-12-02)
 

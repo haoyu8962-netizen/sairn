@@ -79,6 +79,8 @@ const toastMocks = vi.hoisted(() => ({
 	warning: vi.fn(),
 }));
 vi.mock("sonner", () => ({ toast: toastMocks }));
+const scopedOutcomes = vi.hoisted(() => vi.fn(() => toastMocks));
+vi.mock("@/components/funds-action/account-outcome-toast", () => ({ accountOutcomeToast: scopedOutcomes }));
 const closeDepositModal = vi.hoisted(() => vi.fn());
 type GlobalModalStoreModule = typeof import("@/stores/use-global-modal-store");
 const realGlobalModalStore = vi.hoisted(() => ({ module: null as GlobalModalStoreModule | null }));
@@ -1449,6 +1451,7 @@ describe("DepositModal withdrawal route pre-execution guard wiring", () => {
 				"Withdrawal submitted",
 				expect.objectContaining({ description: expect.anything() }),
 			);
+			expect(scopedOutcomes).toHaveBeenCalledWith({ env: "Mainnet", owner: OWNER });
 			expect(getToastText(toastMocks.success.mock.calls[0])).toBe(
 				"Withdrawal submitted You'll receive $1.00 on Arbitrum after confirmation.",
 			);

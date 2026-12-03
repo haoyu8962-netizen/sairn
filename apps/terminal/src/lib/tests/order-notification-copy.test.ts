@@ -2,7 +2,7 @@ import { createHash } from "node:crypto";
 import { setupI18n } from "@lingui/core";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { getNumberFormatters } from "@/lib/format";
-import { getOrderNotificationCopy } from "@/lib/trade/order-notification-copy";
+import { getCompactMarketCloseFilledSize, getOrderNotificationCopy } from "@/lib/trade/order-notification-copy";
 import type { OrderQueueItem } from "@/stores/use-order-queue-store";
 
 const formatSettings = vi.hoisted(() => ({ numberFormatLocale: "en-US" }));
@@ -37,6 +37,35 @@ const execution = {
 	orderIds: [42],
 	completeness: "full" as const,
 };
+
+describe("compact market close receipt", () => {
+	const child = { assetId: 0, market: base.market, status: "filled" as const, size: "1.250", filledSize: "1.25" };
+	const close: OrderQueueItem = { ...base, operation: "market-close", children: [child] };
+
+	it("uses the exact decimal string from the verified market fill", () => {
+		expect(getCompactMarketCloseFilledSize(close)).toBe("1.25");
+	});
+	it.each<Partial<OrderQueueItem>>([
+		{ operation: "close-all" },
+		{ status: "partial" },
+		{ outcome: "resting" },
+		{ totalCount: 2 },
+		{ execution },
+		{ message: { id: "extra feedback" } },
+		{ error: "extra feedback" },
+		{ positionsClosed: true },
+		{ children: [child, child] },
+		{ children: [{ ...child, status: "filled-unverified" }] },
+		{ children: [{ ...child, market: `dex:${child.market}` }] },
+		{ children: [{ ...child, error: "detail" }] },
+		{ children: [{ ...child, size: undefined }] },
+		{ children: [{ ...child, size: "0", filledSize: "0" }] },
+		{ children: [{ ...child, filledSize: "n/a" }] },
+		{ children: [{ ...child, filledSize: "1.249999999999999999999" }] },
+	])("keeps full details for %j", (override) => {
+		expect(getCompactMarketCloseFilledSize({ ...close, ...override })).toBeUndefined();
+	});
+});
 function copy(update: Partial<OrderQueueItem> = {}) {
 	const result = getOrderNotificationCopy(
 		{ ...base, ...update },
