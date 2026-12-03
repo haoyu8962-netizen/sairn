@@ -226,9 +226,11 @@ changes, not evidence that a build has been deployed or accepted on real devices
   - A HIP-3 position whose market or collateral token has not loaded shows its PnL, margin, funding and value as
     a bare number instead of a guessed USDC amount, and Share PnL waits for the collateral. The Market Close,
     Limit Close and TP/SL dialogs write a HIP-3 position's PnL in its collateral token and its prices without a
-    dollar sign; the isolated-margin dialog writes its current margin, liquidation price and amount unit in that
-    DEX's collateral, which is what the transfer moves. Dialogs, the Close All list and the TP/SL size row name a
-    HIP-3 market by its display name and deployer (for example `GOLD (xyz)`).
+    dollar sign, and the TP/SL dialog's estimated take-profit and stop-loss PnL and Risk/Reward amounts use the
+    same collateral (a bare number while it is unknown); the isolated-margin dialog writes its current margin,
+    liquidation price and amount unit in that DEX's collateral, which is what the transfer moves. Dialogs, the
+    Close All list and the TP/SL size row name a HIP-3 market by its display name and deployer (for example
+    `GOLD (xyz)`).
   - The isolated-margin and TP/SL dialogs no longer present values from a failed, stale, refreshing or
     other-account positions snapshot as current; they show a neutral placeholder and keep the draft. The phone
     card no longer shows “no TP/SL” while open orders are loading, stale or failed, and the phone Positions tab no
@@ -237,34 +239,48 @@ changes, not evidence that a build has been deployed or accepted on real devices
     and the phone card show the exchange's exact size and prices. The PnL share card writes prices with the same
     digits as the row.
   - Position dialogs left open when you leave the Trade or Portfolio page no longer reappear on their own when
-    you come back or block new dialogs; one whose request was still running finishes in the background.
+    you come back or block new dialogs. A confirmed Market Close, Close All or Reverse that had not reached the
+    exchange yet is cancelled and reported as failed, an order already sent keeps its result, and a confirmed
+    Limit Close, TP/SL or isolated-margin change still finishes on the data the dialog last showed.
   - Switching to another account or network closes an unconfirmed Close All, Limit Close, Reverse or Market Close
     confirmation instead of hiding it, so it no longer reopens without a click when you switch back; a confirmed
-    one keeps running and reports through its notification. While the wallet reconnects, Close All stays open
-    with its confirm button disabled. A TP/SL update you confirmed no longer reopens when the account changes or
-    the position closes during submission, and the PnL share card no longer reopens with another account's data.
+    one is not closed: if it had not reached the exchange yet, its own account check stops it and its
+    notification says so, and one already sent reports its result. While the wallet reconnects, Close All and
+    Market Close stay open with their controls disabled and no message; Market Close no longer says “This
+    position is no longer open.” and keeps the close size you entered when the same account returns. A TP/SL
+    update you confirmed no longer reopens when the account changes or the position closes during submission,
+    and the PnL share card no longer reopens with another account's data.
   - The Reverse confirmation says when the position was closed, changed sides, or changed size or margin mode
     while it was open, and disables its confirm button until you reopen it; it is also disabled while positions
     or markets are loading or stale.
   - Clicking Market Close while another Market Close is still in progress shows a short notice instead of doing
     nothing, and the “closing” state shows only for the account and network that started the close. A Market
     Close running in the background no longer stops Deposit, Settings, Swap, Send, Transfer, Link mobile device or
-    the command menu from opening.
+    the command menu from opening, and switching to a third-party (HIP-3) market you have not accepted during
+    that time shows the market's disclaimer at once instead of after the close finishes.
   - Screen readers hear the market in every desktop position action and the phone TP/SL entry (for example
-    “Limit Close BTC-USDC”, “Edit TP/SL for BTC-USDC”), the desktop market cell is the row header, the market
+    “Limit Close BTC”, “Edit TP/SL for BTC”, and “Market Close CXMT (xyz)” for a HIP-3 market, so two deployers'
+    positions on the same base have different names), the desktop market cell is the row header, the market
     button carries the direction and leverage, the Mark Price, PnL, Liquidation Price and Funding headers read
     their help text, the phone card explains a disabled Share PnL and a region-blocked Reverse, and the scrolling
-    table is a region named “Positions” while it overflows. Every button's visible words are part of its name in
-    every interface language (Chinese now writes 反手 for Reverse everywhere; Russian, Hindi, Indonesian and
-    Portuguese names were adjusted).
+    table is a region named “Positions” while it overflows, also when positions open or close without the panel
+    changing size. A desktop account table that has keyboard focus shows its focus ring inside the panel; the
+    ring used to be cut off by the panel edge. Each position button's visible label is part of its name in every
+    interface language (Chinese now writes 反手 throughout the Reverse flow and 止盈止损 in the phone TP/SL names;
+    the French, Spanish and Arabic market buttons say their own long and short words; Russian, Hindi, Indonesian
+    and Portuguese names were adjusted).
   - After you confirm Market Close, keyboard focus returns to the row's button on both surfaces instead of being
     lost; the closing row's buttons stay focusable but inactive.
-  - In Arabic, position values stay in one piece on both surfaces and in the share card, and each desktop column
-    lines up with its header. Arabic order, trade and position counts use the dual and the other plural forms
+  - In Arabic, position values stay in one piece on both surfaces and in the share card, as do the Funding tab's
+    payments and the amounts and prices in the isolated-margin and TP/SL dialogs, and each desktop column lines
+    up with its header. Arabic order, trade and position counts use the dual and the other plural forms
     the count needs, and Hindi writes margin, long, short and the close buttons in Devanagari.
   - The phone cards respond to a press on every control, Limit Close, Market Close and Reverse have 44px tap
     targets, and `PNL (ROE %)` is translated as one phrase. Phone position filters stay set when switching account
-    tabs or between Markets and Trade, and the desktop PnL percentage mode is kept when switching account tabs.
+    tabs or between Markets and Trade and while the wallet reconnects to the same account, expanded position
+    cards stay open through such a reconnect, and an open PnL share card no longer restarts when the positions
+    list reloads, goes stale or fails to load. The desktop PnL percentage mode is kept when switching account
+    tabs.
   - The isolated-margin target-leverage hint is one translatable sentence.
 - The desktop order form shows the selected advanced order type and the margin, leverage and account cards in
   full in every interface language at 1440 and 1100px. The three order-type tabs and the three cards stay equal
