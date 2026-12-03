@@ -9569,6 +9569,7 @@ msgstr "签名前的地区可用性检查已过期。本次推荐请求未提交
 #~ msgid "The replacement expired before Hyperliquid confirmed it. Review and sign a new revocation."
 #~ msgstr "替代密钥在 Hyperliquid 确认前已过期。请重新检查并签署新的撤销操作。"
 
+#: src/components/api-wallet/use-api-wallet-controller.ts
 #: src/lib/errors/action-error.ts
 msgid "The request could not be completed. Try again."
 msgstr "请求未能完成，请重试。"

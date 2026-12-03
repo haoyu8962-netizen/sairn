@@ -8405,6 +8405,7 @@ msgstr "Обновленные данные хранилища не соотве
 msgid "The regional availability check expired before signing. This referral request was not submitted."
 msgstr "Срок действия проверки региональной доступности истек до подписания. Этот реферальный запрос не был отправлен."
 
+#: src/components/api-wallet/use-api-wallet-controller.ts
 #: src/lib/errors/action-error.ts
 msgid "The request could not be completed. Try again."
 msgstr "Не удалось выполнить запрос. Повторите попытку."

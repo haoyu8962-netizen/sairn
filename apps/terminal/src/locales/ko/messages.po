@@ -8405,6 +8405,7 @@ msgstr "새로고침된 볼트 정보가 확인한 작업과 일치하지 않습
 msgid "The regional availability check expired before signing. This referral request was not submitted."
 msgstr "서명 전에 지역 이용 가능 여부 확인이 만료되었습니다. 이 추천 요청은 제출되지 않았습니다."
 
+#: src/components/api-wallet/use-api-wallet-controller.ts
 #: src/lib/errors/action-error.ts
 msgid "The request could not be completed. Try again."
 msgstr "요청을 완료할 수 없습니다. 다시 시도하세요."

@@ -8405,6 +8405,7 @@ msgstr "重新整理後的金庫資訊與此次已確認的操作不相符。"
 msgid "The regional availability check expired before signing. This referral request was not submitted."
 msgstr "簽署前的地區可用性檢查已過期。此次推薦請求未送出。"
 
+#: src/components/api-wallet/use-api-wallet-controller.ts
 #: src/lib/errors/action-error.ts
 msgid "The request could not be completed. Try again."
 msgstr "無法完成請求，請重試。"

@@ -9569,6 +9569,7 @@ msgstr "انتهت صلاحية التحقق من التوفر الإقليمي 
 #~ msgid "The replacement expired before Hyperliquid confirmed it. Review and sign a new revocation."
 #~ msgstr "انتهت صلاحية الاستبدال قبل أن يؤكده Hyperliquid. راجع ووقّع عملية إلغاء جديدة."
 
+#: src/components/api-wallet/use-api-wallet-controller.ts
 #: src/lib/errors/action-error.ts
 msgid "The request could not be completed. Try again."
 msgstr "تعذّر إكمال الطلب. حاول مرة أخرى."

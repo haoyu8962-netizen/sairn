@@ -458,7 +458,7 @@ export function ApiWalletActionModal({
 								"flex-1 rounded-20 active:scale-100",
 								action.kind === "authorize" && "bg-api-wallet-control text-api-wallet-on-control",
 							)}
-							disabled={action.locked}
+							disabled={action.locked || action.confirmDisabled === true}
 							onClick={onConfirm}
 						>
 							{action.kind === "remove" ? <Trans>Confirm removal</Trans> : <Trans>Sign and authorize</Trans>}

@@ -9569,6 +9569,7 @@ msgstr "La comprobación de disponibilidad regional caducó antes de firmar. Est
 #~ msgid "The replacement expired before Hyperliquid confirmed it. Review and sign a new revocation."
 #~ msgstr "El reemplazo caducó antes de que Hyperliquid lo confirmara. Revisa y firma una nueva revocación."
 
+#: src/components/api-wallet/use-api-wallet-controller.ts
 #: src/lib/errors/action-error.ts
 msgid "The request could not be completed. Try again."
 msgstr "No se pudo completar la solicitud. Vuelve a intentarlo."

@@ -23,10 +23,14 @@ vi.mock("@sairn/hl-react", () => ({ useActiveAgentOwner: () => null }));
 vi.mock("@sairn/hl-react/transport-provider", () => ({
 	useHyperliquidTransport: () => ({ env: "Mainnet", info: { extraAgents: mocks.read } }),
 }));
-vi.mock("@/lib/hyperliquid", () => ({
-	useInfo,
-	useHyperliquid: () => ({ env: "Mainnet" }),
-}));
+vi.mock("@/lib/hyperliquid", async () => {
+	const { infoQueryOptions } = await import("@sairn/hl-react/query/info");
+	return {
+		infoQueryOptions,
+		useInfo,
+		useHyperliquid: () => ({ env: "Mainnet", info: { extraAgents: mocks.read } }),
+	};
+});
 vi.mock("@/hooks/wallet/use-wallet-session", () => ({
 	useReconnectWallet: () => ({ reconnectWallet: vi.fn() }),
 	useWalletSession: () => ({
@@ -107,6 +111,11 @@ describe("API wallet verification after a real query failure", () => {
 			const submission = current().onConfirmAction();
 			await vi.runAllTimersAsync();
 			await submission;
+		});
+		expect(queryClient.getQueryCache().getAll()[0]?.state.status).toBe("success");
+		await act(async () => {
+			current().onRetry();
+			await vi.runAllTimersAsync();
 		});
 		expect(queryClient.getQueryCache().getAll()[0]?.state.status).toBe("error");
 		expect(current().pageState).toBe("retained");

@@ -9569,6 +9569,7 @@ msgstr "हस्ताक्षर से पहले क्षेत्री
 #~ msgid "The replacement expired before Hyperliquid confirmed it. Review and sign a new revocation."
 #~ msgstr "Hyperliquid द्वारा पुष्टि किए जाने से पहले प्रतिस्थापन की समय-सीमा समाप्त हो गई। नए निरसन की समीक्षा करें और उस पर हस्ताक्षर करें।"
 
+#: src/components/api-wallet/use-api-wallet-controller.ts
 #: src/lib/errors/action-error.ts
 msgid "The request could not be completed. Try again."
 msgstr "अनुरोध पूरा नहीं हो सका। फिर से प्रयास करें।"

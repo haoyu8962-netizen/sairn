@@ -34,6 +34,7 @@ import {
 import { createExternalAgentSigner } from "@/lib/wallet/external-agent-signer";
 import { createPrivyAgentSigner } from "@/lib/wallet/privy-agent-signer";
 import { hasSameWalletAddress } from "@/lib/wallet/privy-wagmi";
+import { recordExplicitApprovalDelivery } from "./explicit-approval-delivery";
 import { useWalletSession } from "./use-wallet-session";
 
 export interface ExplicitAgentApproval {
@@ -100,6 +101,20 @@ export function useExplicitAgentApproval(): ExplicitAgentApproval {
 	async function mutateAsync(
 		params: ExchangeParams<"approveAgent">,
 		options: ExplicitAgentApprovalOptions = {},
+	): Promise<ExchangeResponse<"approveAgent">> {
+		const delivery = { requested: false };
+		try {
+			return await approve(params, options, delivery);
+		} catch (error) {
+			recordExplicitApprovalDelivery(error, delivery.requested ? "maybe-sent" : "not-sent");
+			throw error;
+		}
+	}
+
+	async function approve(
+		params: ExchangeParams<"approveAgent">,
+		options: ExplicitAgentApprovalOptions,
+		delivery: { requested: boolean },
 	): Promise<ExchangeResponse<"approveAgent">> {
 		const applicationReview = options.applicationReview === "confirmed" ? "confirmed" : undefined;
 		const registrationPublicKey = options.registrationPublicKey;
@@ -263,8 +278,10 @@ export function useExplicitAgentApproval(): ExplicitAgentApproval {
 				const transport: IRequestTransport = {
 					isTestnet: baseTransport.isTestnet,
 					async request<T>(endpoint: "info" | "exchange", payload: unknown, signal?: AbortSignal): Promise<T> {
-						const execute = () =>
-							baseTransport.request<T>(endpoint, payload, registrationPublicKey ? undefined : signal);
+						const execute = () => {
+							delivery.requested = true;
+							return baseTransport.request<T>(endpoint, payload, registrationPublicKey ? undefined : signal);
+						};
 						const canSend = () => isGrantRegionAllowed() && canSubmit();
 						const submission = registrationPublicKey
 							? await startAgentRegistrationSubmission(registrationLease, canSend, execute)

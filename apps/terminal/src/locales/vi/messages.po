@@ -8405,6 +8405,7 @@ msgstr "Thông tin định danh Vault sau khi làm mới không khớp với tha
 msgid "The regional availability check expired before signing. This referral request was not submitted."
 msgstr "Bước kiểm tra khả dụng theo khu vực đã hết hạn trước khi ký. Yêu cầu giới thiệu này chưa được gửi."
 
+#: src/components/api-wallet/use-api-wallet-controller.ts
 #: src/lib/errors/action-error.ts
 msgid "The request could not be completed. Try again."
 msgstr "Không thể hoàn tất yêu cầu. Vui lòng thử lại."

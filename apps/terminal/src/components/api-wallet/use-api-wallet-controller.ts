@@ -2,21 +2,19 @@ import { msg } from "@lingui/core/macro";
 import { useLingui } from "@lingui/react/macro";
 import { useActiveAgentOwner } from "@sairn/hl-react";
 import { startExchangeActionDeadline } from "@sairn/hl-react/internal/exchange/request-scheduler";
-import { useEffect, useRef, useState } from "react";
+import { useQueryClient } from "@tanstack/react-query";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import type { Address, Hex } from "viem";
 import { useDataReceivedSinceMount } from "@/hooks/portfolio/use-data-received-since-mount";
+import { useFundsSessionHold } from "@/hooks/trade/use-funds-session-hold";
 import { useMasterWalletActionReason } from "@/hooks/trade/use-master-wallet-action-reason";
+import { getExplicitApprovalDelivery } from "@/hooks/wallet/explicit-approval-delivery";
 import { useExplicitAgentApproval } from "@/hooks/wallet/use-explicit-agent-approval";
+import { useHeldWhileResolving } from "@/hooks/wallet/use-held-while-resolving";
 import { useReconnectWallet, useWalletSession } from "@/hooks/wallet/use-wallet-session";
-import {
-	type ActionFailure,
-	classifyActionErrorOr,
-	formatActionFailure,
-	isWalletRejectionError,
-} from "@/lib/errors/action-error";
+import { type ActionFailure, classifyActionErrorOr, formatActionFailure } from "@/lib/errors/action-error";
 import { formatDateTime, type NumberFormatters, useNumberFormat } from "@/lib/format";
-import { TradingRegionBlockedError } from "@/lib/geo/trading-region";
-import { type InfoResponse, useHyperliquid, useInfo } from "@/lib/hyperliquid";
+import { type InfoResponse, infoQueryOptions, useHyperliquid, useInfo } from "@/lib/hyperliquid";
 import type { Translate } from "@/lib/translate";
 import {
 	type ApiWalletActionState,
@@ -24,13 +22,27 @@ import {
 	isApiWalletActionLocked,
 	transitionApiWalletAction,
 } from "./api-wallet-action-state";
+import { classifyApiWalletApprovalFailure } from "./api-wallet-approval-errors";
 import {
 	type ApiWalletCredential,
 	createApiWalletCredential,
 	downloadApiWalletCredential,
 } from "./api-wallet-credentials";
-import { type ApiWalletReconciliationTarget, reconcileApiWalletAction } from "./api-wallet-reconciliation";
 import {
+	type ApiWalletReconciliationTarget,
+	type ApiWalletSnapshotResult,
+	reconcileApiWalletAction,
+} from "./api-wallet-reconciliation";
+import {
+	type ApiWalletSessionIdentity,
+	canKeepApiWalletActionAway,
+	createApiWalletIdentityKey,
+	isUnsavedApiWalletAuthorization,
+	type ObservedWalletAccount,
+	settleApiWalletIdentity,
+} from "./api-wallet-session";
+import {
+	type ApiWalletAgentTuple,
 	type ApiWalletApproval,
 	type ApiWalletExpiryDays,
 	type ApiWalletRemoval,
@@ -55,10 +67,17 @@ type ExtraAgentsResponse = InfoResponse<"extraAgents">;
 
 const API_WALLET_REQUEST_REJECTED = msg`The API wallet request was rejected.`;
 const API_WALLET_PREFLIGHT_UNAVAILABLE = msg`Fresh API wallet data could not be verified before signing.`;
+const API_WALLET_REQUEST_NOT_COMPLETED = msg`The request could not be completed. Try again.`;
+const API_WALLET_READ_TIMEOUT_MS = 10_000;
 
 interface ActiveAction {
 	state: ApiWalletActionState;
 	identityKey: string;
+	identity: ApiWalletSessionIdentity;
+	/** The settled identity this action was kept under after its own identity left (E2). */
+	keptUnder?: string;
+	/** How the signature was requested, fixed at that moment so a reconnect cannot change the progress copy. */
+	signer?: ApiWalletActionSigner;
 	ownerAddress: string;
 	approval?: ApiWalletApproval;
 	removal?: ApiWalletRemoval;
@@ -99,7 +118,9 @@ export function useApiWalletController({
 	const translate: Translate = (descriptor) => t(descriptor);
 	const numberFormat = useNumberFormat();
 	const wallet = useWalletSession();
-	const { env } = useHyperliquid();
+	const { env, info } = useHyperliquid();
+	const queryClient = useQueryClient();
+	const sessionHeld = useFundsSessionHold();
 	const activeAgentOwner = useActiveAgentOwner();
 	const approvalMutation = useExplicitAgentApproval();
 	const { reconnectWallet } = useReconnectWallet();
@@ -111,6 +132,21 @@ export function useApiWalletController({
 				: undefined
 			: wallet.address;
 	const signingAddress = wallet.hasWalletAccess ? wallet.walletAddress : undefined;
+	const actionSigner: ApiWalletActionSigner = wallet.walletIntent === "embedded" ? "embedded" : "external";
+	const liveIdentity: ApiWalletSessionIdentity = {
+		env,
+		accountAddress: accountAddress?.toLowerCase(),
+		signingAddress: signingAddress?.toLowerCase(),
+		sessionMode: wallet.sessionMode,
+	};
+	const heldAccountAddress = useHeldWhileResolving(liveIdentity.accountAddress, sessionHeld);
+	const heldSigningAddress = useHeldWhileResolving(liveIdentity.signingAddress, sessionHeld);
+	const heldSessionMode = useHeldWhileResolving(liveIdentity.sessionMode, sessionHeld);
+	const sessionIdentity = settleApiWalletIdentity(liveIdentity, {
+		accountAddress: heldAccountAddress,
+		signingAddress: heldSigningAddress,
+		sessionMode: heldSessionMode,
+	});
 	const agentsQuery = useInfo(
 		"extraAgents",
 		{ user: accountAddress ?? "" },
@@ -124,13 +160,18 @@ export function useApiWalletController({
 	const activeActionRef = useRef<ActiveAction | undefined>(undefined);
 	const executionRef = useRef<ExecutionLease | undefined>(undefined);
 	const mountedRef = useRef(true);
-	const identityKey = createIdentityKey(env, accountAddress, signingAddress, wallet.sessionMode);
+	const identityKey = createApiWalletIdentityKey(sessionIdentity);
 	const identityKeyRef = useRef(identityKey);
-	identityKeyRef.current = identityKey;
-	const identityBoundAction = activeAction?.identityKey === identityKey ? activeAction : undefined;
+	const sessionHeldRef = useRef(sessionHeld);
+	const identityBoundAction = bindActionToIdentity(activeAction, identityKey, sessionIdentity, {
+		signedIn: wallet.authenticated === true,
+		connected: wallet.walletConnected,
+		address: wallet.connectedWalletAddress,
+	});
+	const actionLeftIdentity = activeAction !== undefined && identityBoundAction === undefined;
+	const credentialIdentityKey = identityBoundAction?.identityKey ?? identityKey;
 	const identityBoundCredential =
-		credentialRef.current?.identityKey === identityKey ? credentialRef.current : undefined;
-	activeActionRef.current = identityBoundAction;
+		credentialRef.current?.identityKey === credentialIdentityKey ? credentialRef.current : undefined;
 	const validatedAgents = isApiWalletExtraAgentSnapshot(agentsQuery.data) ? agentsQuery.data : undefined;
 	const agentsSourceKey = `${env}:${accountAddress ?? ""}`;
 	const agentsReceivedSinceMount = useDataReceivedSinceMount(agentsSourceKey, agentsQuery.dataUpdatedAt);
@@ -158,14 +199,34 @@ export function useApiWalletController({
 		};
 	}, []);
 
-	useEffect(() => {
+	useLayoutEffect(() => {
 		identityKeyRef.current = identityKey;
+		sessionHeldRef.current = sessionHeld;
+		activeActionRef.current = identityBoundAction;
+	});
+
+	useEffect(() => {
 		executionRef.current?.abortController.abort();
 		executionRef.current = undefined;
-		credentialRef.current = undefined;
 		setGeneratedAddress(undefined);
-		setActiveAction(undefined);
+		const boundAction = activeActionRef.current;
+		if (!boundAction) {
+			credentialRef.current = undefined;
+			setActiveAction(undefined);
+			return;
+		}
+		const keptUnder = boundAction.identityKey === identityKey ? undefined : identityKey;
+		if (boundAction.keptUnder === keptUnder) return;
+		const next = { ...boundAction, keptUnder };
+		activeActionRef.current = next;
+		setActiveAction(next);
 	}, [identityKey]);
+
+	useEffect(() => {
+		if (!actionLeftIdentity) return;
+		credentialRef.current = undefined;
+		setActiveAction(undefined);
+	}, [actionLeftIdentity]);
 
 	const pageStateInput = {
 		isConnected: wallet.isConnected,
@@ -224,6 +285,7 @@ export function useApiWalletController({
 		updateAction({
 			state: transitionApiWalletAction(createApiWalletActionState("authorize"), { type: "review" }),
 			identityKey,
+			identity: sessionIdentity,
 			ownerAddress: accountAddress,
 			approval,
 			privateKeyVisible: false,
@@ -242,6 +304,7 @@ export function useApiWalletController({
 		updateAction({
 			state: transitionApiWalletAction(createApiWalletActionState("remove"), { type: "review" }),
 			identityKey,
+			identity: sessionIdentity,
 			ownerAddress: accountAddress,
 			removal,
 			privateKeyVisible: false,
@@ -252,14 +315,7 @@ export function useApiWalletController({
 	function closeAction(): void {
 		const current = activeActionRef.current;
 		if (!current || current.isPreflighting || isApiWalletActionLocked(current.state)) return;
-		if (
-			current.state.action === "authorize" &&
-			current.state.stage === "done" &&
-			current.state.result === "success" &&
-			!current.state.credentialsSaved
-		) {
-			return;
-		}
+		if (isUnsavedApiWalletAuthorization(current.state)) return;
 		abortExecution();
 		clearCredential();
 		updateAction(undefined);
@@ -277,6 +333,10 @@ export function useApiWalletController({
 			return;
 		}
 		if (current.state.stage !== "review") return;
+		if (sessionHeld) {
+			updateAction({ ...current, failure: API_WALLET_PREFLIGHT_UNAVAILABLE });
+			return;
+		}
 
 		const target = toReconciliationTarget(current);
 		if (!target || !isCurrentIdentityOperable(current.identityKey, identityKeyRef.current, pageState)) {
@@ -296,25 +356,10 @@ export function useApiWalletController({
 		}
 		const lease = startExecution(current.identityKey);
 		updateAction({ ...current, failure: undefined, isPreflighting: true });
-		let freshSnapshot: Awaited<ReturnType<typeof agentsQuery.refetch>>;
-		try {
-			freshSnapshot = await agentsQuery.refetch({ cancelRefetch: true });
-		} catch {
-			if (!executionIsCurrent(lease)) return;
-			const latest = activeActionRef.current;
-			if (latest) {
-				updateAction({
-					...latest,
-					failure: API_WALLET_PREFLIGHT_UNAVAILABLE,
-					isPreflighting: false,
-				});
-			}
-			finishExecution(lease);
-			return;
-		}
+		const freshSnapshot = await readAgentsSnapshot(current.ownerAddress, lease.abortController.signal);
 		try {
 			if (!executionIsCurrent(lease)) return;
-			if (freshSnapshot.error != null || !isApiWalletExtraAgentSnapshot(freshSnapshot.data)) {
+			if (sessionHeldRef.current || freshSnapshot.error != null || !isApiWalletExtraAgentSnapshot(freshSnapshot.data)) {
 				const latest = activeActionRef.current;
 				if (latest) {
 					updateAction({
@@ -343,6 +388,7 @@ export function useApiWalletController({
 			updateAction({
 				...preflighted,
 				state: transitionApiWalletAction(preflighted.state, { type: "requestSignature" }),
+				signer: actionSigner,
 				isPreflighting: false,
 			});
 			await approvalMutation.mutateAsync(getApprovalParameters(current), {
@@ -356,17 +402,23 @@ export function useApiWalletController({
 			const submittedState = transitionApiWalletAction(awaiting.state, { type: "signatureAccepted" });
 			const reconcilingState = transitionApiWalletAction(submittedState, { type: "submissionAccepted" });
 			updateAction({ ...awaiting, state: reconcilingState });
-			await reconcileCurrentAction(lease, target);
+			await reconcileCurrentAction(lease, target, current.ownerAddress);
 		} catch (error) {
 			if (!executionIsCurrent(lease) || lease.abortController.signal.aborted) return;
 			const latest = activeActionRef.current;
 			if (!latest) return;
-			if (error instanceof TradingRegionBlockedError) {
-				updateAction({ ...latest, state: current.state, failure: error.descriptor, isPreflighting: false });
+			const failure = classifyApiWalletApprovalFailure(error, getExplicitApprovalDelivery(error));
+			if (failure.kind === "not-sent") {
+				updateAction({
+					...latest,
+					state: current.state,
+					failure: classifyActionErrorOr(failure.reason, API_WALLET_REQUEST_NOT_COMPLETED),
+					isPreflighting: false,
+				});
 				finishExecution(lease);
 				return;
 			}
-			if (!isDeterministicApprovalError(error) && isWalletRejectionError(error)) {
+			if (failure.kind === "wallet-rejected") {
 				updateAction({
 					...latest,
 					state: transitionApiWalletAction(latest.state, { type: "resolve", result: "rejected" }),
@@ -374,13 +426,13 @@ export function useApiWalletController({
 				finishExecution(lease);
 				return;
 			}
-			if (!isDeterministicApprovalError(error)) {
+			if (failure.kind === "maybe-sent") {
 				const submitted =
 					latest.state.stage === "awaiting"
 						? transitionApiWalletAction(latest.state, { type: "signatureAccepted" })
 						: latest.state;
 				updateAction({ ...latest, state: transitionApiWalletAction(submitted, { type: "reconcile" }) });
-				await reconcileCurrentAction(lease, target);
+				await reconcileCurrentAction(lease, target, current.ownerAddress);
 				return;
 			}
 			const submitted =
@@ -396,15 +448,43 @@ export function useApiWalletController({
 		}
 	}
 
-	async function reconcileCurrentAction(lease: ExecutionLease, target: ApiWalletReconciliationTarget): Promise<void> {
+	async function readAgentsSnapshot(owner: string, signal: AbortSignal): Promise<ApiWalletSnapshotResult> {
+		const params = { user: owner as Address };
+		const { queryKey } = infoQueryOptions(info, "extraAgents", params, env);
+		const updatesBeforeRead = queryClient.getQueryState(queryKey)?.dataUpdateCount ?? 0;
+		const read = new AbortController();
+		const stopRead = () => read.abort();
+		const timeout = window.setTimeout(stopRead, API_WALLET_READ_TIMEOUT_MS);
+		signal.addEventListener("abort", stopRead, { once: true });
+		try {
+			signal.throwIfAborted();
+			const data = await settleBeforeAbort(info.extraAgents(params, read.signal), read.signal);
+			signal.throwIfAborted();
+			if (isApiWalletExtraAgentSnapshot(data)) {
+				await queryClient.cancelQueries({ exact: true, queryKey });
+				signal.throwIfAborted();
+				const updatesAfterRead = queryClient.getQueryState(queryKey)?.dataUpdateCount ?? 0;
+				if (updatesAfterRead === updatesBeforeRead) queryClient.setQueryData(queryKey, data);
+			}
+			return { data };
+		} catch (error) {
+			return { error };
+		} finally {
+			window.clearTimeout(timeout);
+			signal.removeEventListener("abort", stopRead);
+		}
+	}
+
+	async function reconcileCurrentAction(
+		lease: ExecutionLease,
+		target: ApiWalletReconciliationTarget,
+		owner: string,
+	): Promise<void> {
 		try {
 			const result = await reconcileApiWalletAction({
 				target,
 				signal: lease.abortController.signal,
-				loadSnapshot: async () => {
-					const snapshot = await agentsQuery.refetch({ cancelRefetch: true });
-					return { data: snapshot.data, error: snapshot.error };
-				},
+				loadSnapshot: () => readAgentsSnapshot(owner, lease.abortController.signal),
 			});
 			if (!executionIsCurrent(lease)) return;
 			const current = activeActionRef.current;
@@ -442,10 +522,15 @@ export function useApiWalletController({
 			return;
 		}
 		const target = toReconciliationTarget(current);
-		if (!target || !isCurrentIdentityReadable(current.identityKey, identityKeyRef.current, pageState)) return;
+		if (
+			!target ||
+			!isCurrentIdentityReadable(current.identityKey, identityKeyRef.current, pageState, sessionHeldRef.current)
+		) {
+			return;
+		}
 		const lease = startExecution(current.identityKey);
 		updateAction({ ...current, state: transitionApiWalletAction(current.state, { type: "retry" }) });
-		await reconcileCurrentAction(lease, target);
+		await reconcileCurrentAction(lease, target, current.ownerAddress);
 	}
 
 	function handleCredentialSavedChange(saved: boolean): void {
@@ -465,7 +550,7 @@ export function useApiWalletController({
 			!current?.approval ||
 			!credential ||
 			current.state.result !== "success" ||
-			!actionIdentityIsCurrent(current, identityKeyRef.current) ||
+			credential.identityKey !== current.identityKey ||
 			credential.address.toLowerCase() !== current.approval.address.toLowerCase()
 		) {
 			return;
@@ -482,21 +567,20 @@ export function useApiWalletController({
 	function finishAction(): void {
 		const current = activeActionRef.current;
 		if (!current || current.state.stage !== "done" || current.state.result !== "success") return;
-		if (!actionIdentityIsCurrent(current, identityKeyRef.current)) return;
 		if (current.state.action === "authorize" && !current.state.credentialsSaved) return;
 		abortExecution();
 		clearCredential();
 		setName("");
 		updateAction(undefined);
-		void agentsQuery.refetch({ cancelRefetch: true });
+		if (accountAddress) void agentsQuery.refetch({ cancelRefetch: true });
 	}
 
-	const actionSigner: ApiWalletActionSigner = wallet.walletIntent === "embedded" ? "embedded" : "external";
 	const actionView = createActionView(
 		identityBoundAction,
 		identityBoundCredential?.privateKey,
 		i18n.locale,
-		actionSigner,
+		identityBoundAction?.signer ?? actionSigner,
+		sessionHeld,
 		translate,
 		numberFormat,
 	);
@@ -572,6 +656,7 @@ function createActionView(
 	privateKey: Hex | undefined,
 	locale: string,
 	signer: ApiWalletActionSigner,
+	sessionHeld: boolean,
 	translate: Translate,
 	numberFormat: NumberFormatters,
 ): ApiWalletActionView | null {
@@ -598,6 +683,7 @@ function createActionView(
 		credentialDownloaded: action.credentialDownloaded,
 		credentialSaved: action.state.credentialsSaved,
 		locked: isApiWalletActionLocked(action.state) || action.isPreflighting === true,
+		confirmDisabled: sessionHeld,
 	};
 }
 
@@ -676,7 +762,7 @@ function getApprovalParameters(action: ActiveAction): { agentAddress: string; ag
 	throw new Error("API wallet action is missing approval parameters");
 }
 
-function preflightApiWalletAction(action: ActiveAction, agents: ExtraAgentsResponse): boolean {
+function preflightApiWalletAction(action: ActiveAction, agents: readonly ApiWalletAgentTuple[]): boolean {
 	if (action.approval) {
 		const normalizedName = action.approval.baseName.toLowerCase();
 		return !agents.some((agent) => agent.name.toLowerCase() === normalizedName);
@@ -704,24 +790,49 @@ function isCurrentIdentityReadable(
 	expected: string,
 	current: string,
 	pageState: ApiWalletViewProps["pageState"],
+	sessionHeld: boolean,
 ): boolean {
-	return expected === current && pageState !== "disconnected" && pageState !== "nonMaster";
+	return expected === current && (sessionHeld || (pageState !== "disconnected" && pageState !== "nonMaster"));
 }
 
-function isDeterministicApprovalError(error: unknown): boolean {
-	if (!(error instanceof Error)) return false;
-	return (
-		error.name === "ApiRequestError" || error.name === "ValidationError" || error.name === "ExchangeActionDeadlineError"
-	);
+/**
+ * The action the page shows for the settled identity: the one started under it, or a successful authorization
+ * whose one-time key had not been saved when the wallet left without anyone else taking its place
+ * (`canKeepApiWalletActionAway`). Once kept, saving the key does not end it, so the user can still finish; any
+ * further identity change does.
+ */
+function bindActionToIdentity(
+	action: ActiveAction | undefined,
+	identityKey: string,
+	identity: ApiWalletSessionIdentity,
+	observedWallet: ObservedWalletAccount,
+): ActiveAction | undefined {
+	if (!action) return undefined;
+	if (action.identityKey === identityKey) return action;
+	if (!canKeepApiWalletActionAway(action.identity, identity, observedWallet)) return undefined;
+	return isUnsavedApiWalletAuthorization(action.state) || action.keptUnder === identityKey ? action : undefined;
 }
 
-function createIdentityKey(
-	env: string,
-	accountAddress: string | undefined,
-	signingAddress: string | undefined,
-	sessionMode: string,
-): string {
-	return `${env}:${accountAddress?.toLowerCase() ?? "disconnected"}:${signingAddress?.toLowerCase() ?? "no-signer"}:${sessionMode}`;
+/**
+ * Settles with `promise`, or rejects as soon as `signal` aborts (the read's ten-second timer or the action's lease),
+ * so a read that is held by the network or the browser cannot keep an action from reaching its outcome.
+ */
+function settleBeforeAbort<T>(promise: Promise<T>, signal: AbortSignal): Promise<T> {
+	return new Promise<T>((resolve, reject) => {
+		const abort = () => reject(new DOMException("API wallet data did not arrive in time.", "AbortError"));
+		promise.then(
+			(value) => {
+				signal.removeEventListener("abort", abort);
+				resolve(value);
+			},
+			(error: unknown) => {
+				signal.removeEventListener("abort", abort);
+				reject(error);
+			},
+		);
+		if (signal.aborted) abort();
+		else signal.addEventListener("abort", abort, { once: true });
+	});
 }
 
 function actionIdentityIsCurrent(action: ActiveAction, currentIdentityKey: string): boolean {
