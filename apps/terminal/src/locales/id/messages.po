@@ -8401,6 +8401,7 @@ msgstr "Identitas Vault yang dimuat ulang tidak cocok dengan tindakan yang ditin
 msgid "The regional availability check expired before signing. This referral request was not submitted."
 msgstr "Pemeriksaan ketersediaan wilayah kedaluwarsa sebelum penandatanganan. Permintaan referral ini tidak dikirim."
 
+#: src/components/api-wallet/use-api-wallet-controller.ts
 #: src/lib/errors/action-error.ts
 msgid "The request could not be completed. Try again."
 msgstr "Permintaan tidak dapat diselesaikan. Coba lagi."

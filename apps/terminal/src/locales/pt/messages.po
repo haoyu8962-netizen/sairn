@@ -8401,6 +8401,7 @@ msgstr "A identidade atualizada do cofre não correspondeu a esta ação revisad
 msgid "The regional availability check expired before signing. This referral request was not submitted."
 msgstr "A verificação de disponibilidade regional expirou antes da assinatura. Esta solicitação de indicação não foi enviada."
 
+#: src/components/api-wallet/use-api-wallet-controller.ts
 #: src/lib/errors/action-error.ts
 msgid "The request could not be completed. Try again."
 msgstr "Não foi possível concluir a solicitação. Tente novamente."
