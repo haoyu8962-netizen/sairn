@@ -15,6 +15,7 @@ import { formatCollateralAmount, getCollateralSymbol } from "@/lib/trade/collate
 import { getMarketPriceFormatOptions } from "@/lib/trade/market-price-format";
 import { toBig } from "@/lib/trade/numbers";
 import type { TpSlOrderInfo } from "@/lib/trade/open-orders";
+import { getPositionRowMarketName } from "@/lib/trade/position-market-name";
 import type { Side } from "@/lib/trade/types";
 import { getValueColorClass } from "@/lib/ui/value-color";
 import { AssetBadge } from "../components/asset-badge";
@@ -98,7 +99,8 @@ export function PositionRow({
 	const assetId = market?.assetId;
 	const szDecimals = market?.szDecimals;
 	const markPxValue = toBig(markPxRaw);
-	const displayName = market?.pairName ?? p.coin;
+	const displayName = getPositionRowMarketName(market, p.coin, p.dex);
+	const shareSymbol = market?.pairName ?? p.coin;
 	const sizeSymbol = market?.shortName ?? p.coin.split(":").pop() ?? p.coin;
 	const marginConstraint = market?.kind === "spot" ? undefined : getPerpMarginConstraint(market);
 	const quoteSymbol = getCollateralSymbol(p.coin, market);
@@ -264,7 +266,7 @@ export function PositionRow({
 			position: p,
 			markPx: markPxRaw,
 			env,
-			symbol: displayName,
+			symbol: shareSymbol,
 			quoteSymbol,
 			szDecimals,
 		});
@@ -383,7 +385,7 @@ export function PositionRow({
 				</span>
 			</TableCell>
 			<TableCell size="dense" className={cn(positionTableCellClass, pnlClass)}>
-				<div className="ml-auto flex w-fit min-w-0 items-center gap-1">
+				<div className="flex min-w-0 items-center justify-end gap-1 rtl:justify-start">
 					<span
 						className="flex flex-col items-end gap-px tabular-nums rtl:items-start"
 						title={`${pnlDisplay} (${pnlPercentDisplay})`}

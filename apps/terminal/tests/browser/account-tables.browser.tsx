@@ -570,9 +570,13 @@ export function useUserPositions() {
 	};
 }
 
+const NO_OPEN_ORDERS: typeof OPEN_ORDERS = [];
+
+/** `?orders=none` subscribes to an account without open orders, so the open-orders tab shows its empty state. */
 export function useSubscription(method: string) {
 	if (method === "openOrders") {
-		return { data: { user: OWNER, dex: "ALL_DEXS", orders: OPEN_ORDERS }, status: "active", isStale: false, error: null };
+		const orders = new URLSearchParams(location.search).get("orders") === "none" ? NO_OPEN_ORDERS : OPEN_ORDERS;
+		return { data: { user: OWNER, dex: "ALL_DEXS", orders }, status: "active", isStale: false, error: null };
 	}
 	if (method === "twapStates") {
 		return { data: { user: OWNER, dex: "ALL_DEXS", states: TWAP_STATES }, status: "active", isStale: false, error: null };

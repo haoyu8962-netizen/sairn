@@ -43,6 +43,8 @@ const POSITION_LIMIT_CLOSE_MODAL_SOURCE = readPositionSource("position-limit-clo
 const POSITION_CLOSE_ALL_MODAL_SOURCE = readPositionSource("position-close-all-modal.tsx");
 const MOBILE_POSITION_CARD_SOURCE = readMobilePositionSource("mobile-position-card.tsx");
 const COLLATERAL_AMOUNT_SOURCE = readFileSync(resolve(TEST_DIR, "../trade/collateral-amount.ts"), "utf8");
+const SCROLL_AREA_SOURCE = readFileSync(resolve(TEST_DIR, "../..", "components/ui/scroll-area.tsx"), "utf8");
+const UI_BUTTON_SOURCE = readFileSync(resolve(TEST_DIR, "../../../../..", "packages/ui/src/button.tsx"), "utf8");
 
 describe("positions table visual contract", () => {
 	it("uses the compact official-style hierarchy with a sticky table header", () => {
@@ -275,28 +277,57 @@ describe("positions table visual contract", () => {
 		expect(POSITION_TABLE_COLUMNS.at(-1)?.id).toBe("actions");
 	});
 
-	it("keeps a focused position control clear of the sticky header row and the sticky Actions column", () => {
-		const headerHeight = /(?:^|\s)h-\[(\d+)px\]/u.exec(positionTableHeadClass)?.[1];
-		const actionsWidth = POSITION_TABLE_COLUMNS.find((column) => column.id === "actions")?.width;
+	it("keeps a focused position control and its focus outline clear of the sticky header row and the sticky Actions column", () => {
+		const headerHeight = Number(/(?:^|\s)h-\[(\d+)px\]/u.exec(positionTableHeadClass)?.[1]);
+		const actionsWidth = POSITION_TABLE_COLUMNS.find((column) => column.id === "actions")?.width ?? Number.NaN;
+		const focusClassLists = [
+			positionTableInlineActionClass,
+			...[POSITION_ROW_SOURCE, POSITIONS_TAB_SOURCE, UI_BUTTON_SOURCE].flatMap((source) =>
+				[...source.matchAll(/"([^"]*focus-visible:[^"]*)"/gu)].map((match) => match[1] ?? ""),
+			),
+		];
+		const outlineReaches = focusClassLists.map((classes) => {
+			const width = /(?:^|\s)focus-visible:outline-(\d+)(?:\s|$)/u.exec(classes)?.[1];
+			const offset = /(?:^|\s)focus-visible:outline-offset-(\d+)(?:\s|$)/u.exec(classes)?.[1];
+			return width === undefined ? 0 : Number(width) + Number(offset ?? 0);
+		});
+		const outlineReach = Math.max(...outlineReaches);
 		const head = cn(positionTableHeadClass).split(/\s+/);
 		const corner = cn(positionTableHeadClass, positionTableStickyActionsHeadClass).split(/\s+/);
 		const cell = cn(positionTableCellClass).split(/\s+/);
 		const stickyCell = cn(positionTableCellClass, "pe-5", positionTableStickyActionsCellClass).split(/\s+/);
+		const topMargin = `[&_button]:scroll-mt-[${headerHeight + outlineReach}px]`;
+		const endMargin = `[&_button]:scroll-me-[${actionsWidth + outlineReach}px]`;
 
-		expect(headerHeight).toBe("33");
+		expect(headerHeight).toBe(33);
 		expect(actionsWidth).toBe(232);
-		expect(cell).toEqual(
-			expect.arrayContaining([`[&_button]:scroll-mt-[${headerHeight}px]`, `[&_button]:scroll-me-[${actionsWidth}px]`]),
-		);
-		expect(stickyCell).toEqual(
-			expect.arrayContaining([`[&_button]:scroll-mt-[${headerHeight}px]`, "[&_button]:scroll-me-0"]),
-		);
-		expect(stickyCell).not.toContain(`[&_button]:scroll-me-[${actionsWidth}px]`);
-		expect(head).toContain(`[&_button]:scroll-me-[${actionsWidth}px]`);
+		expect(focusClassLists.length).toBeGreaterThan(5);
+		expect(outlineReach).toBe(4);
+		expect(cell).toEqual(expect.arrayContaining([topMargin, endMargin]));
+		expect(stickyCell).toEqual(expect.arrayContaining([topMargin, "[&_button]:scroll-me-0"]));
+		expect(stickyCell).not.toContain(endMargin);
+		expect(head).toContain(endMargin);
 		expect(head.filter((token) => token.includes("scroll-mt"))).toEqual([]);
 		expect(corner).toContain("[&_button]:scroll-me-0");
-		expect(corner).not.toContain(`[&_button]:scroll-me-[${actionsWidth}px]`);
+		expect(corner).not.toContain(endMargin);
+		for (const tokens of [head, corner, cell, stickyCell]) {
+			expect(tokens.filter((token) => /scroll-m/u.test(token) && ![topMargin, endMargin].includes(token))).toEqual(
+				tokens.includes("[&_button]:scroll-me-0") ? ["[&_button]:scroll-me-0"] : [],
+			);
+		}
 		expect(POSITIONS_TAB_SOURCE).toContain("onFocus={revealKeyboardFocusedControl}");
+	});
+
+	it("draws the table's keyboard focus ring above the sticky header and Actions column", () => {
+		const ringClasses =
+			/data-slot="scroll-area-focus-ring"[^>]*className="([^"]+)"/u.exec(SCROLL_AREA_SOURCE)?.[1] ?? "";
+		const ring = ringClasses.split(/\s+/);
+		const corner = cn(positionTableHeadClass, positionTableStickyActionsHeadClass).split(/\s+/);
+		const zIndex = (tokens: readonly string[]) => Number(tokens.find((token) => /^z-\d+$/u.test(token))?.slice(2));
+
+		expect(ring).toEqual(expect.arrayContaining(["absolute", "inset-0", "pointer-events-none"]));
+		expect(zIndex(ring)).toBeGreaterThan(zIndex(corner));
+		expect(POSITIONS_TAB_SOURCE).toContain('import { ScrollArea } from "@/components/ui/scroll-area";');
 	});
 
 	it("keeps the edge cue of the sticky Actions column pending an operator decision", () => {

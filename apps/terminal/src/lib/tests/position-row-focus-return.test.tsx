@@ -33,7 +33,7 @@ const markets = {
 	getMarket: () => ({ kind: "perp", name: "BTC", shortName: "BTC", pairName: "BTC-USDC", assetId: 0, szDecimals: 5 }),
 } as unknown as Markets;
 
-const MARKET_CLOSE = "Market Close BTC-USDC";
+const MARKET_CLOSE = "Market Close BTC";
 
 interface HarnessProps {
 	isMobile: boolean;
@@ -184,7 +184,7 @@ describe("desktop position row focus during a market close", () => {
 			),
 		);
 
-		for (const label of ["Limit Close BTC-USDC", MARKET_CLOSE, "Reverse BTC-USDC position"]) {
+		for (const label of ["Limit Close BTC", MARKET_CLOSE, "Reverse BTC position"]) {
 			const button = container.querySelector<HTMLButtonElement>(`button[aria-label="${label}"]`);
 			if (!button) throw new Error(`Missing ${label}`);
 			expect(button.disabled, label).toBe(false);

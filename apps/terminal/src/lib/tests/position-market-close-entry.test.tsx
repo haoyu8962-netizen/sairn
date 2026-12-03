@@ -106,7 +106,7 @@ describe("PositionRow market close entry", () => {
 		expect(metricTitles.every((title) => title !== undefined && !title.includes(" / "))).toBe(true);
 		expect(cells[1]?.querySelector("span")?.classList).toContain("text-market-close-danger");
 
-		const marketButton = container.querySelector<HTMLButtonElement>('button[aria-label="Market Close CXMT-USDC"]');
+		const marketButton = container.querySelector<HTMLButtonElement>('button[aria-label="Market Close CXMT (xyz)"]');
 		if (!(marketButton instanceof HTMLButtonElement)) throw new Error("Desktop market close entry was not rendered");
 
 		act(() => marketButton.click());
@@ -121,7 +121,7 @@ describe("PositionRow market close entry", () => {
 			marginMode: "isolated",
 		});
 
-		const shareButton = container.querySelector<HTMLButtonElement>('button[aria-label="Share PNL for CXMT-USDC"]');
+		const shareButton = container.querySelector<HTMLButtonElement>('button[aria-label="Share PNL for CXMT (xyz)"]');
 		if (!shareButton) throw new Error("Desktop PNL share entry was not rendered");
 		act(() => shareButton.click());
 		expect(onShare).toHaveBeenCalledWith(
@@ -140,13 +140,13 @@ describe("PositionRow market close entry", () => {
 		expect(document.body.querySelector('[role="menuitem"]')).toBeNull();
 
 		const adjustMarginButton = container.querySelector<HTMLButtonElement>(
-			'button[aria-label="Adjust isolated margin for CXMT-USDC"]',
+			'button[aria-label="Adjust isolated margin for CXMT (xyz)"]',
 		);
 		if (!adjustMarginButton) throw new Error("Desktop isolated margin entry was not rendered");
 		act(() => adjustMarginButton.click());
 		expect(onAdjustMargin).toHaveBeenCalledOnce();
 
-		const tpSlButton = container.querySelector<HTMLButtonElement>('button[aria-label="Add TP/SL for CXMT-USDC"]');
+		const tpSlButton = container.querySelector<HTMLButtonElement>('button[aria-label="Add TP/SL for CXMT (xyz)"]');
 		if (!tpSlButton) throw new Error("Desktop TP/SL entry was not rendered");
 		act(() => tpSlButton.click());
 		expect(onOpenTpSl).toHaveBeenCalledWith({
@@ -158,12 +158,14 @@ describe("PositionRow market close entry", () => {
 			marginMode: "isolated",
 		});
 
-		const reverseButton = container.querySelector<HTMLButtonElement>('button[aria-label="Reverse CXMT-USDC position"]');
+		const reverseButton = container.querySelector<HTMLButtonElement>(
+			'button[aria-label="Reverse CXMT (xyz) position"]',
+		);
 		if (!reverseButton) throw new Error("Desktop reverse entry was not rendered");
 		act(() => reverseButton.click());
 		expect(onReverse).toHaveBeenCalledOnce();
 
-		const limitButton = container.querySelector<HTMLButtonElement>('button[aria-label="Limit Close CXMT-USDC"]');
+		const limitButton = container.querySelector<HTMLButtonElement>('button[aria-label="Limit Close CXMT (xyz)"]');
 		if (!limitButton) throw new Error("Desktop limit close entry was not rendered");
 		act(() => limitButton.click());
 
@@ -216,8 +218,8 @@ describe("PositionRow market close entry", () => {
 			);
 		});
 
-		const marketButton = container.querySelector<HTMLButtonElement>('button[aria-label="Market Close CXMT-USDC"]');
-		const limitButton = container.querySelector<HTMLButtonElement>('button[aria-label="Limit Close CXMT-USDC"]');
+		const marketButton = container.querySelector<HTMLButtonElement>('button[aria-label="Market Close CXMT (xyz)"]');
+		const limitButton = container.querySelector<HTMLButtonElement>('button[aria-label="Limit Close CXMT (xyz)"]');
 		expect(marketButton?.disabled).toBe(false);
 		expect(limitButton?.disabled).toBe(false);
 		expect(container.querySelector('[aria-label="Loading..."]')).toBeNull();
@@ -282,10 +284,10 @@ describe("PositionRow market close entry", () => {
 
 		expect(container.querySelector('[aria-label^="Mark price is unavailable"]')).toBeNull();
 		expect(container.querySelectorAll("tbody tr > :is(th, td)")[4]?.textContent).toBe("-");
-		expect(container.querySelector<HTMLButtonElement>('button[aria-label="Market Close CXMT-USDC"]')?.disabled).toBe(
+		expect(container.querySelector<HTMLButtonElement>('button[aria-label="Market Close CXMT (xyz)"]')?.disabled).toBe(
 			false,
 		);
-		expect(container.querySelector<HTMLButtonElement>('button[aria-label="Limit Close CXMT-USDC"]')?.disabled).toBe(
+		expect(container.querySelector<HTMLButtonElement>('button[aria-label="Limit Close CXMT (xyz)"]')?.disabled).toBe(
 			false,
 		);
 	});
@@ -410,7 +412,7 @@ describe("PositionRow market close entry", () => {
 			);
 		});
 
-		expect(container.querySelector<HTMLButtonElement>('button[aria-label="Share PNL for CXMT-USDC"]')?.disabled).toBe(
+		expect(container.querySelector<HTMLButtonElement>('button[aria-label="Share PNL for CXMT (xyz)"]')?.disabled).toBe(
 			true,
 		);
 	});
@@ -455,14 +457,14 @@ describe("PositionRow market close entry", () => {
 			);
 		});
 
-		const inlineActionLabels = ["Limit Close CXMT-USDC", "Market Close CXMT-USDC", "Reverse CXMT-USDC position"];
+		const inlineActionLabels = ["Limit Close CXMT (xyz)", "Market Close CXMT (xyz)", "Reverse CXMT (xyz) position"];
 		for (const label of inlineActionLabels) {
 			const button = container.querySelector<HTMLButtonElement>(`button[aria-label="${label}"]`);
 			expect(button?.disabled, label).toBe(false);
 			expect(button?.getAttribute("aria-disabled"), label).toBe("true");
 			act(() => button?.click());
 		}
-		const editLabels = ["Add TP/SL for CXMT-USDC", "Adjust isolated margin for CXMT-USDC"];
+		const editLabels = ["Add TP/SL for CXMT (xyz)", "Adjust isolated margin for CXMT (xyz)"];
 		for (const label of editLabels) {
 			const button = container.querySelector<HTMLButtonElement>(`button[aria-label="${label}"]`);
 			expect(button?.disabled, label).toBe(true);
@@ -513,11 +515,11 @@ describe("PositionRow market close entry", () => {
 			);
 		});
 
-		const reverse = container.querySelector<HTMLButtonElement>('button[aria-label="Reverse CXMT-USDC position"]');
+		const reverse = container.querySelector<HTMLButtonElement>('button[aria-label="Reverse CXMT (xyz) position"]');
 		expect(reverse?.disabled).toBe(true);
 		act(() => reverse?.click());
 		expect(onReverse).not.toHaveBeenCalled();
-		expect(container.querySelector<HTMLButtonElement>('button[aria-label="Market Close CXMT-USDC"]')?.disabled).toBe(
+		expect(container.querySelector<HTMLButtonElement>('button[aria-label="Market Close CXMT (xyz)"]')?.disabled).toBe(
 			false,
 		);
 	});

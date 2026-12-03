@@ -21,11 +21,20 @@ const ScrollArea = forwardRef<HTMLDivElement, ScrollAreaProps>(
 		<ScrollAreaPrimitive.Root ref={ref} data-slot="scroll-area" className={cn("relative", className)} {...props}>
 			<ScrollAreaPrimitive.Viewport
 				data-slot="scroll-area-viewport"
-				className="size-full rounded-[inherit] outline-none focus-visible:ring-[2px] focus-visible:ring-stroke-focus/40"
+				className="peer size-full rounded-[inherit] outline-none"
 				render={scrollableRegionLabel ? createRegionViewport(scrollableRegionLabel) : undefined}
 			>
-				{children}
+				{scrollableRegionLabel ? (
+					<ScrollAreaPrimitive.Content data-slot="scroll-area-content">{children}</ScrollAreaPrimitive.Content>
+				) : (
+					children
+				)}
 			</ScrollAreaPrimitive.Viewport>
+			<span
+				aria-hidden="true"
+				data-slot="scroll-area-focus-ring"
+				className="pointer-events-none absolute inset-0 z-4 rounded-[inherit] peer-focus-visible:outline-2 peer-focus-visible:-outline-offset-2 peer-focus-visible:outline-stroke-focus"
+			/>
 		</ScrollAreaPrimitive.Root>
 	),
 );
