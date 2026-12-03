@@ -227,7 +227,9 @@ changes, not evidence that a build has been deployed or accepted on real devices
 - The Portfolio page's fee-market, period and account-scope selects no longer cut off their value in French,
   Russian, Japanese, Spanish, Portuguese, Turkish, Vietnamese or Indonesian (and the account scope in English at
   medium desktop widths); summary amounts no longer break in the middle of the number; in Arabic the
-  performance chart's date labels stay inside the chart.
+  performance chart's date labels stay inside the chart. On phones the fee card's market select moves
+  under the card's title when the two do not fit side by side, so it stays inside the card and the page
+  does not scroll sideways on a 320px phone; desktop widths keep both on one row.
 - Send no longer accepts a HyperCore system address as its destination (`0x2222…2222` for HYPE, or
   `0x2000…` followed by a token index, in any letter case). Those addresses move tokens to HyperEVM, and
   Hyperliquid's guide says assets other than HYPE sent to `0x2222…` are lost; Send only moves funds
