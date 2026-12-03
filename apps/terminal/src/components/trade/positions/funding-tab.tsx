@@ -218,9 +218,11 @@ export function FundingTab({ toolbarTarget }: Props = {}) {
 												className={cn(positionsPanelTableCellClass, fundingTableCellClass, "text-right font-semibold")}
 											>
 												<span className={paymentClass}>
-													{formatToken(update.usdc, {
-														symbol: getCollateralSymbol(update.coin, market) ?? undefined,
-													})}
+													<bdi dir="ltr">
+														{formatToken(update.usdc, {
+															symbol: getCollateralSymbol(update.coin, market) ?? undefined,
+														})}
+													</bdi>
 												</span>
 											</TableCell>
 

@@ -1350,31 +1350,41 @@ function PositionTpSlForm({
 					<InfoRow
 						className="p-0"
 						label={t`Size`}
-						value={formatToken(size, { decimals: positionRef.szDecimals, symbol: sizeSymbol })}
+						value={<bdi dir="ltr">{formatToken(size, { decimals: positionRef.szDecimals, symbol: sizeSymbol })}</bdi>}
 						valueClassName="font-medium"
 					/>
 					<InfoRow
 						className="p-0"
 						label={t`Entry Price`}
-						value={formatPrice(positionValuesCurrent ? entryPx : undefined, {
-							szDecimals: positionRef.szDecimals,
-							style: priceStyle,
-						})}
+						value={
+							<bdi dir="ltr">
+								{formatPrice(positionValuesCurrent ? entryPx : undefined, {
+									szDecimals: positionRef.szDecimals,
+									style: priceStyle,
+								})}
+							</bdi>
+						}
 						valueClassName="font-medium"
 					/>
 					<InfoRow
 						className="p-0"
 						label={t`Mark Price`}
-						value={formatPrice(markPx, { szDecimals: positionRef.szDecimals, style: priceStyle })}
+						value={
+							<bdi dir="ltr">{formatPrice(markPx, { szDecimals: positionRef.szDecimals, style: priceStyle })}</bdi>
+						}
 						valueClassName={cn("font-medium", markReady ? "text-warning" : "text-fg-muted")}
 					/>
 					<InfoRow
 						className="p-0"
 						label={t`Liquidation Price`}
-						value={formatPrice(positionValuesCurrent ? position.liquidationPx : undefined, {
-							szDecimals: positionRef.szDecimals,
-							style: priceStyle,
-						})}
+						value={
+							<bdi dir="ltr">
+								{formatPrice(positionValuesCurrent ? position.liquidationPx : undefined, {
+									szDecimals: positionRef.szDecimals,
+									style: priceStyle,
+								})}
+							</bdi>
+						}
 						valueClassName="font-medium"
 					/>
 					<InfoRow
@@ -1382,9 +1392,11 @@ function PositionTpSlForm({
 						label={t`Unrealized P&L`}
 						value={
 							<>
-								{unrealizedPnlDisplay}
+								<bdi dir="ltr">{unrealizedPnlDisplay}</bdi>
 								{positionValuesCurrent && (
-									<span className="ms-1 font-normal text-fg-muted">({formatPercent(roe, 1)})</span>
+									<span className="ms-1 font-normal text-fg-muted">
+										(<bdi dir="ltr">{formatPercent(roe, 1)}</bdi>)
+									</span>
 								)}
 							</>
 						}
@@ -1412,6 +1424,7 @@ function PositionTpSlForm({
 					mobileTouchSafe
 					preserveFinancialPrecision
 					quoteSymbol={quoteSymbol}
+					pnlCollateralSymbol={collateralSymbol}
 					linkedReturnInputs={{
 						unitLabel: returnUnitLabel,
 						onUnitToggle: handleReturnUnitToggle,

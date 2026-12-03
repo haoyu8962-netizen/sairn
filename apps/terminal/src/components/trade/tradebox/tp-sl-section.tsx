@@ -44,6 +44,7 @@ interface Props {
 	mobileTouchSafe?: boolean;
 	preserveFinancialPrecision?: boolean;
 	quoteSymbol?: string | null;
+	pnlCollateralSymbol?: string | null;
 	linkedReturnInputs?: {
 		unitLabel: string;
 		onUnitToggle: () => void;
@@ -86,17 +87,20 @@ export function TpSlSection({
 	mobileTouchSafe = false,
 	preserveFinancialPrecision = false,
 	quoteSymbol = DEFAULT_QUOTE_TOKEN,
+	pnlCollateralSymbol,
 	linkedReturnInputs,
 }: Props) {
 	const { t } = useLingui();
 	const numberFormat = useNumberFormat();
 	const { formatQuoteAmount, formatUSD } = numberFormat;
 	const normalizedQuoteSymbol = quoteSymbol?.trim() || null;
+	const pnlSymbol = pnlCollateralSymbol === undefined ? normalizedQuoteSymbol : pnlCollateralSymbol?.trim() || null;
+	const estimatesPnl = pnlCollateralSymbol !== undefined || normalizedQuoteSymbol !== null;
 	function formatPnlValue(value: string | number): string {
-		if (!normalizedQuoteSymbol) return "";
-		return normalizedQuoteSymbol === DEFAULT_QUOTE_TOKEN
+		if (!estimatesPnl) return "";
+		return pnlSymbol === DEFAULT_QUOTE_TOKEN
 			? formatUSD(value, { signDisplay: "exceptZero" })
-			: formatQuoteAmount(value, normalizedQuoteSymbol, { decimals: 2, signDisplay: "exceptZero" });
+			: formatQuoteAmount(value, pnlSymbol ?? "", { decimals: 2, signDisplay: "exceptZero" });
 	}
 
 	const tpPriceNum = toNumber(tpPrice);
@@ -106,7 +110,7 @@ export function TpSlSection({
 	const exactTpReady = toBig(tpPrice)?.gt(0) ?? false;
 	const exactSlReady = toBig(slPrice)?.gt(0) ?? false;
 
-	const tpPnl = normalizedQuoteSymbol
+	const tpPnl = estimatesPnl
 		? preserveFinancialPrecision
 			? exactTpReady && exactReferenceReady && exactSizeReady
 				? calculateEstimatedPnlExact({ referencePrice, side, size }, tpPrice)
@@ -115,7 +119,7 @@ export function TpSlSection({
 				? calculateEstimatedPnl({ referencePrice, side, size }, tpPriceNum)
 				: null
 		: null;
-	const slPnl = normalizedQuoteSymbol
+	const slPnl = estimatesPnl
 		? preserveFinancialPrecision
 			? exactSlReady && exactReferenceReady && exactSizeReady
 				? calculateEstimatedPnlExact({ referencePrice, side, size }, slPrice)
