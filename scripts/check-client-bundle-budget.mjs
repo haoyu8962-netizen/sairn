@@ -254,14 +254,7 @@ const budgets = {
 		// 893cc6ff read +9,817 with no client change and +10,020, 20 bytes over, for PR #35's history pacer. Pairing on
 		// measures 1,687,331 and sits +1,155 over this baseline; the other baselines are unchanged
 		// (docs/terminal-performance-baseline.md).
-		// Raised 2026-12-04 by +365 for the phone order form's tab-switch fix (deep audit N-01), by the operator's decision
-		// of 2026-12-03, measured after main 3660f232 was merged. Paired fixed-identity Node 22.15.0 builds without
-		// .env.local: pairing on 1,696,165 for 2a8551ce minus main's 1,695,969 (+196; pairing off measures +165:
-		// 1,695,215 minus 1,695,050). The growth is the new feedback copy, in the code and in the statically imported
-		// English catalog, and the layout-effect guard. The other +169 is room, not growth: main had 207 bytes left
-		// with pairing on, and PR #73's pairing-on CI build read +9,953 before #68 and #70 were merged. Pairing on now
-		// reads +9,624 and pairing off +8,674 (docs/terminal-performance-baseline.md).
-		baselineGzipBytes: 1_686_541,
+		baselineGzipBytes: 1_686_176,
 		allowedIncreaseBytes: 10_000,
 	},
 	tradeRuntimeStartup: {

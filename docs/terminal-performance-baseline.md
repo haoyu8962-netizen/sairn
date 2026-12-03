@@ -433,15 +433,12 @@ The sixth round (commit `4af147fd`) changed one classification function in the d
 3,286,638 in total (+16), 1,626,663 static trade startup, 117,769 mobile and 201,070 desktop, with the desktop runtime
 increment 918 bytes under its allowance. Later commits on the branch change tests and documents only.
 
-## Static trade startup re-baseline for the phone tab-switch fix (2026-12-04)
+## Static trade startup raise for the phone tab-switch fix, made and withdrawn (2026-12-04)
 
-The fix for deep audit item N-01 (a confirmed phone order no longer fails when the user switches the bottom tab;
-`docs/work-memory/sessions/2026-12-03-mobile-order-tab-switch-guard.md`) adds one feedback message and moves the
-order form's unmount guard to a layout effect. Measured after `main` `3660f232` (#68, #70, #73) was merged into the
-branch, in two worktrees without `apps/terminal/.env.local` (`main` `3660f232` and the branch head `2a8551ce`), with
-Node 22.15.0, pnpm 10.21.0, `pnpm install --frozen-lockfile --prefer-offline`, the chart library from
-`pnpm chart:fetch`, the fixed identity of the reproduction protocol and `.output`, `.nitro` and the Vite and Nitro
-caches removed before each build, pairing off then pairing on, one build at a time:
+The fix for deep audit item N-01 (`docs/work-memory/sessions/2026-12-03-mobile-order-tab-switch-guard.md`) adds one
+feedback message and moves the phone order form's unmount guard to a layout effect. Paired builds of `main` `3660f232`
+and the branch head `2a8551ce` (Node 22.15.0, pnpm 10.21.0, no `apps/terminal/.env.local`, the fixed identity of the
+reproduction protocol, caches removed before each build, one build at a time):
 
 | Metric | `main` off | branch off | Δ | `main` on | branch on | Δ |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
@@ -451,27 +448,28 @@ caches removed before each build, pairing off then pairing on, one build at a ti
 | Desktop runtime increment (32 assets) | 211,582 | 211,640 | +58 | 211,529 | 211,596 | +67 |
 | `trade-terminal-page` | 132,486 | 132,494 | +8 | 132,493 | 132,498 | +5 |
 
-All eight budget checks passed against the previous baselines, so this is a re-baseline for room, not for a failure:
-with pairing on, `main` read +9,793 of the 10,000-byte static trade startup allowance (207 left) and the branch +9,989
-(11 left, +9,793 plus 196). A pull-request build uses the CI identity, which the agent handbook measures at about
-+323 bytes, and PR #73's pairing-on CI build already read +9,953 before #68 and #70 were merged, so the branch was
-expected to fail its pairing-on `Production Builds` job on build identity. No per-asset comparison was made; the
-growth is attributed, not measured per chunk, to the new English message (once in the code's default text and once
-in the statically imported English catalog) and the guard change. The same four states built on the machine's
-default Node 24.15.0 read +154 (off) and +141 (on) for the branch and the same `main` pairing-on value, so readings of
-one commit differ by tens of bytes between toolchains.
+Every check passed, but with pairing on the branch had 11 bytes of static trade startup left (`main` 207), so the
+operator approved a raise on 2026-12-03 and commit `5867f32b` raised that baseline by +365 to 1,686,541. An earlier
+report that `main` itself was 17 bytes over came from builds without `VITE_MOBILE_PAIRING_ENABLED` set (+10,017, 109
+assets), a state CI does not build; it was wrong.
 
-Change to the baselines, by the operator's decision of 2026-12-03: the static trade startup baseline is raised by
-+365, from 1,686,176 to 1,686,541. +196 is the larger measured increment and +169 is room. The operator approved the
-amount as 17 + 148 + 200; the first two numbers came from builds made without `VITE_MOBILE_PAIRING_ENABLED` set,
-which read `main` at +10,017 (109 assets) and are not a state CI builds, so they are not used as measurements here.
-The allowance stays 10,000. After the change the branch reads +8,674 pairing off and +9,624 pairing on (376 left;
-`main` had 207). The other baselines are unchanged: the client total has 1,206 left with pairing on, the mobile
-runtime increment 919, the desktop runtime increment 1,087 and `trade-terminal-page` 374.
+PR #67 then merged into `main` (`b5122609`) and regrouped the startup chunks. With it merged, the branch (`77db59ad`,
+same inputs) reads:
 
-Verification after the change, same inputs: the pairing-on reading was checked with `perf:budget` on the pairing-on
-build above, and pairing off was built again from clean caches; both passed. Not measured: a build with the CI
-identity, `perf:startup`, anything on Linux, and anything in a browser.
+| Metric | pairing off | pairing on |
+| --- | ---: | ---: |
+| All client JS + CSS | 3,739,049 | 3,741,278 |
+| Static trade startup (103 assets) | 1,689,975 | 1,690,763 |
+| Mobile runtime increment (19 assets) | 125,219 | 125,194 |
+| Desktop runtime increment (35 assets) | 212,596 | 212,443 |
+| `trade-terminal-page` | 131,849 | 131,832 |
+
+Static trade startup is +3,799 and +4,587 over the unchanged 1,686,176, so the raise was no longer needed and the
+baseline is back at 1,686,176; no baseline is changed by this pull request. What is tight after #67 is the desktop
+runtime increment: +9,913 pairing off (87 left) and +9,760 pairing on against 202,683. `main` `b5122609` itself was
+not built here, so this branch's part of that is known only from the earlier pairs (+58 and +67). Not measured: a
+build with the CI identity, `perf:startup`, anything on Linux, and anything in a browser.
+
 ## PR #67 review fixes mobile-runtime re-baseline (2026-12-03)
 
 The review fixes for PR #67 (`docs/work-memory/sessions/2026-12-03-pr67-review-fixes.md`) were built on top of the PR
