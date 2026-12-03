@@ -10317,6 +10317,16 @@ msgstr "إجمالي القيمة المقفلة"
 msgid "Total volume"
 msgstr "إجمالي حجم التداول"
 
+#: src/config/trade.ts
+msgctxt "Compact order type"
+msgid "TP Limit"
+msgstr "TP محدد"
+
+#: src/config/trade.ts
+msgctxt "Compact order type"
+msgid "TP Market"
+msgstr "TP بسعر السوق"
+
 #: src/components/trade/tradebox/trade-form-tp-sl.tsx
 #: src/lib/errors/definitions/tpsl.ts
 msgid "TP must be above entry"

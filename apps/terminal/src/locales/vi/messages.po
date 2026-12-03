@@ -9005,6 +9005,16 @@ msgstr "Tổng giá trị khóa"
 msgid "Total volume"
 msgstr "Tổng khối lượng"
 
+#: src/config/trade.ts
+msgctxt "Compact order type"
+msgid "TP Limit"
+msgstr "TP giới hạn"
+
+#: src/config/trade.ts
+msgctxt "Compact order type"
+msgid "TP Market"
+msgstr "TP thị trường"
+
 #: src/components/trade/tradebox/trade-form-tp-sl.tsx
 #: src/lib/errors/definitions/tpsl.ts
 msgid "TP must be above entry"

@@ -668,3 +668,42 @@ for (const viewport of [
 		await expect(feedback).toHaveCount(0);
 	});
 }
+
+test.describe("wheel scrolling over a card", () => {
+	async function makePageScrollable(page: Page) {
+		await page.evaluate(() => {
+			const spacer = document.createElement("div");
+			spacer.style.height = "300vh";
+			document.body.append(spacer);
+		});
+	}
+
+	test("lets the page scroll when the card's text fits", async ({ page }) => {
+		await makePageScrollable(page);
+		await page.getByRole("button", { name: "Submit synthetic order" }).click();
+		const feedback = page.locator(feedbackSelector);
+		await waitForInitialFeedback(feedback);
+		const body = feedback.locator('[data-order-scroll="body"]');
+		expect(await body.evaluate((element) => element.scrollHeight > element.clientHeight)).toBe(false);
+		await body.locator("[data-order-summary]").hover();
+		await page.mouse.wheel(0, 300);
+		await expect.poll(() => page.evaluate(() => window.scrollY)).toBeGreaterThan(0);
+	});
+
+	test("keeps the wheel inside overflowing details", async ({ page }) => {
+		await makePageScrollable(page);
+		await page.getByRole("button", { name: "Twenty rejections", exact: true }).click();
+		const feedback = page.locator(feedbackSelector);
+		await waitForInitialFeedback(feedback);
+		const body = feedback.locator('[data-order-scroll="body"]');
+		await expect(body).toHaveAttribute("tabindex", "0");
+		await body.hover();
+		for (let step = 0; step < 12; step += 1) await page.mouse.wheel(0, 600);
+		await expect
+			.poll(() => body.evaluate((element) => element.scrollTop + element.clientHeight >= element.scrollHeight - 1))
+			.toBe(true);
+		await page.mouse.wheel(0, 600);
+		await page.waitForTimeout(300);
+		expect(await page.evaluate(() => window.scrollY)).toBe(0);
+	});
+});

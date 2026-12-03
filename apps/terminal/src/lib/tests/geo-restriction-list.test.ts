@@ -3,8 +3,8 @@ import { isTradeRestricted, TRADE_RESTRICTED_COUNTRIES, TRADE_RESTRICTED_REGIONS
 
 describe("trade-restricted jurisdictions", () => {
 	it("pins the restricted list so a jurisdiction change is deliberate", () => {
-		expect(TRADE_RESTRICTED_COUNTRIES).toEqual(["US", "CN", "CU", "IR", "KP", "SY"]);
-		expect(TRADE_RESTRICTED_REGIONS).toEqual({ CA: ["ON"] });
+		expect(TRADE_RESTRICTED_COUNTRIES).toEqual(["US", "CN", "CU", "IR", "KP", "SY", "MM"]);
+		expect(TRADE_RESTRICTED_REGIONS).toEqual({ CA: ["ON"], UA: ["43", "40", "14", "09"] });
 	});
 
 	it("allows trading from Japan", () => {
@@ -19,5 +19,17 @@ describe("trade-restricted jurisdictions", () => {
 		expect(isTradeRestricted("CA", "ON")).toBe(true);
 		expect(isTradeRestricted("CA", "BC")).toBe(false);
 		expect(isTradeRestricted(null)).toBe(false);
+	});
+
+	it("restricts Myanmar and the Ukrainian regions that Terms §2.2(b) names", () => {
+		expect(isTradeRestricted("MM")).toBe(true);
+		expect(isTradeRestricted("mm", "07")).toBe(true);
+		for (const region of ["43", "40", "14", "09"]) {
+			expect(isTradeRestricted("UA", region)).toBe(true);
+			expect(isTradeRestricted("ua", region)).toBe(true);
+		}
+		for (const region of ["30", "46", "32", "63"]) {
+			expect(isTradeRestricted("UA", region)).toBe(false);
+		}
 	});
 });

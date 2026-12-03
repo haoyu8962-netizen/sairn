@@ -1,6 +1,6 @@
 # ADR 0058：签名前严格核对会话，签名后只在换了身份时停下
 
-- 状态：已在工作树实施，分支 `claude/signer-session-guard`（基于 PR 1 的 `fce35f78`），未合入、未发布。2026-11-22 起草，同日按第七轮审查修订，2026-11-23 按 7b、7c 两轮复查再修订；2026-11-23 拆分之后按运营方当日的决定重写决策 5（所有钱包请求经同一层受保护的 provider、签名后只等一次、外部钱包 30 秒、赞助路径选项 A、转发台账），并处理第八轮审查第 1–6 条（[交接记录](../work-memory/sessions/2026-11-23-signer-session-guard-handover.md)）。真实钱包、WalletConnect 与真机未验收。
+- 状态：已在工作树实施，分支 `claude/signer-session-guard`（基于 PR 1 的 `fce35f78`），未合入、未发布。2026-11-22 起草，同日按第七轮审查修订，2026-11-23 按 7b、7c 两轮复查再修订；2026-11-23 拆分之后按运营方当日的决定重写决策 5（所有钱包请求经同一层受保护的 provider、签名后只等一次、外部钱包 30 秒、赞助路径选项 A、转发台账），并处理第八轮审查第 1–6 条（[交接记录](../work-memory/sessions/2026-11-23-signer-session-guard-handover.md)）。真实钱包、WalletConnect 与真机未验收。 2026-12-03 补记：本 ADR 连同决策 5 的存款修订（`60adb067`、`b03e1069`）经 PR #18（合并提交 `ebdc7413`）于 2026-11-23 进 `main`（实现提交在 `main` 上是 `e170258c`，分支上的 `df2703fe` 不在 `main` 的历史里），2026-11-30 随 p43（`cloudfront-2026-11-30-p43`，`13ec6b9d`）发布（[p43 发布记录](../work-memory/sessions/2026-11-30-cloudfront-release-p43.md)）；真实钱包、WalletConnect 与真机仍未验收。
 - 关联：[钱包会话短暂重连：实践指南与取证](../wallet-session-reconnect-practice.md)（本决定的证据与负责人决定）；[ADR 0053](0053-exchange-action-start-deadline.md)（入队到签名的 15 秒上限，与本决定并列在同一个签名入口）；[ADR 0002](0002-exact-owner-trading-signers.md) 与[签名模型](../hyperliquid-signing.md)；[ADR 0040](0040-automatic-email-wallet-deposits.md)（自动存款不受本决定约束）；[移动端数据展示规范](../mobile-data-presentation.md)「钱包会话解析中」；[任务记录](../work-memory/sessions/2026-11-21-funds-session-and-api-wallet-quiet.md)。
 
 ## 背景

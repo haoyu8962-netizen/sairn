@@ -15,7 +15,7 @@ function getMessageId(message: string, context = ""): string {
 	return createHash("sha256").update(`${message}\x1f${context}`).digest("base64").slice(0, 6);
 }
 
-describe("TradeHeader desktop order-type accessibility and RTL underline", () => {
+describe("TradeHeader desktop order-type accessibility and underline", () => {
 	let container: HTMLDivElement;
 	let root: Root;
 
@@ -53,15 +53,39 @@ describe("TradeHeader desktop order-type accessibility and RTL underline", () =>
 		});
 	}
 
-	it("positions the active order-type underline with logical start and RTL-inverted translateX", () => {
+	it("draws the underline under the active order-type tab itself, so unequal columns and RTL need no offset", () => {
 		renderDesktopHeader("twap");
 
-		const indicator = container.querySelector<HTMLDivElement>(".h-0\\.5.w-1\\/3");
-		expect(indicator).not.toBeNull();
-		expect(indicator?.className).toContain("start-0");
-		expect(indicator?.className).not.toContain("left-0");
-		expect(indicator?.className).toContain("rtl:[--order-type-direction:-1]");
-		expect(indicator?.style.transform).toBe("translateX(calc(2 * 100% * var(--order-type-direction, 1)))");
+		const strip = container.querySelector(".trade-order-type-strip");
+		expect(strip?.className).not.toContain("grid-cols-3");
+		expect(strip?.querySelector(".w-1\\/3")).toBeNull();
+		const tabs = [...(strip?.querySelectorAll<HTMLButtonElement>("button") ?? [])];
+		expect(tabs).toHaveLength(3);
+		for (const tab of tabs) {
+			expect(tab.className).toContain("after:inset-x-0");
+			expect(tab.className).not.toContain("left-0");
+		}
+		expect(tabs.map((tab) => tab.className.includes("after:opacity-100"))).toEqual([false, false, true]);
+
+		renderDesktopHeader("limit");
+		expect(tabs.map((tab) => tab.className.includes("after:opacity-100"))).toEqual([false, true, false]);
+	});
+
+	it("names the take-profit types by their compact form on the tab and keeps the full name in its title and label", () => {
+		renderDesktopHeader("takeProfitMarket");
+		const trigger = container.querySelector<HTMLButtonElement>('button[aria-label^="Advanced order types"]');
+		expect(trigger?.getAttribute("aria-label")).toBe("Advanced order types: Take Profit Market");
+		expect(trigger?.title).toBe("Take Profit Market");
+		expect(trigger?.querySelector(".trade-full-label")?.textContent).toBe("TP Market");
+		expect(trigger?.querySelector(".trade-compact-label")?.textContent).toBe("TP Market");
+
+		renderDesktopHeader("stopMarket");
+		expect(trigger?.title).toBe("Stop Market");
+		expect(trigger?.querySelector(".trade-full-label")?.textContent).toBe("Stop Market");
+
+		renderDesktopHeader("market");
+		expect(trigger?.hasAttribute("title")).toBe(false);
+		expect(trigger?.querySelector(".trade-full-label")?.textContent).toBe("Advanced");
 	});
 
 	it("announces the selected advanced order type on the closed menu trigger and updates on locale switch", () => {

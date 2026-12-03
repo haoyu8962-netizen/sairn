@@ -36,9 +36,10 @@ export function MobileTradeHeaderView({
 	return (
 		<div className="min-w-0 space-y-0.5">
 			<div
+				data-slot="mobile-order-header"
 				className={cn(
 					"grid min-w-0 bg-surface",
-					isLeveraged ? "grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto] gap-x-1 min-[390px]:gap-x-0" : "grid-cols-1",
+					isLeveraged ? "grid-cols-[minmax(0,1fr)_auto_auto] gap-x-1 min-[390px]:gap-x-0" : "grid-cols-1",
 				)}
 			>
 				{orderTypeControl}
@@ -75,9 +76,10 @@ export function MobileTradeHeaderView({
 
 export function MobileOrderTypeTriggerView({
 	label,
+	fullLabel,
 	className,
 	...props
-}: ComponentPropsWithRef<"button"> & { label: string }) {
+}: ComponentPropsWithRef<"button"> & { label: string; fullLabel?: string }) {
 	return (
 		<button
 			type="button"
@@ -90,7 +92,7 @@ export function MobileOrderTypeTriggerView({
 			)}
 		>
 			<span className="inline-flex min-w-0 items-center justify-center gap-1 min-[390px]:gap-3">
-				<span className="truncate" title={label}>
+				<span className="line-clamp-2 min-w-0 whitespace-normal text-start leading-tight" title={fullLabel ?? label}>
 					{label}
 				</span>
 				<CaretDownIcon viewBox="32 72 192 128" className={orderCaret} />

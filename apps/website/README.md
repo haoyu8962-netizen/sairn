@@ -15,7 +15,7 @@ pnpm --filter @sairn/website preview
 pnpm --filter @sairn/website markets:snapshot          # refresh src/data/market-structure.json, then the market icons
 pnpm --filter @sairn/website markets:icons            # refresh src/assets/coins/ and src/data/market-icons.json only
 pnpm --filter @sairn/website markets:snapshot --check  # compare the committed snapshot and configs with the exchange (local only: no workflow runs it, ADR 0056)
-pnpm --filter @sairn/website terminal:check            # release precondition: the live terminal carries T1 and ADR 0042
+pnpm --filter @sairn/website terminal:check            # release precondition: the live terminal carries T1, ADR 0042 and T4 (ADR 0062)
 ```
 
 Behind an HTTP proxy, Node's `fetch` needs `NODE_USE_ENV_PROXY=1` for the snapshot and terminal-check scripts.

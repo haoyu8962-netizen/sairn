@@ -253,17 +253,11 @@ async function expectMobileGeometry(page: Page) {
 interface HeaderCopy {
 	orderType: RegExp | string;
 	useMax: RegExp | string;
-	/** English labels that end in the order-type column's designed ellipsis; `null` derives it from the layout. */
-	knownWideTriggers: ((viewportWidth: number) => ReadonlySet<string>) | null;
 }
 
 const ENGLISH_OR_CHINESE_HEADER: HeaderCopy = {
 	orderType: /^(Order type|订单类型)$/,
 	useMax: /^(Use max available balance|使用全部可用余额)$/,
-	knownWideTriggers: (viewportWidth) =>
-		viewportWidth < 375
-			? new Set(["Stop Market", "Stop Limit", "Take Profit Market", "Take Profit Limit"])
-			: new Set(["Stop Market", "Take Profit Market", "Take Profit Limit"]),
 };
 
 async function expectHeaderHitTargets(page: Page, copy: HeaderCopy = ENGLISH_OR_CHINESE_HEADER) {
@@ -301,7 +295,12 @@ async function expectHeaderHitTargets(page: Page, copy: HeaderCopy = ENGLISH_OR_
 		const side = sideList.getBoundingClientRect();
 		const balance = available.getBoundingClientRect();
 		return {
-			columnDifference: Math.abs(first.width - grid.children[1].getBoundingClientRect().width),
+			fillsRow: Math.abs(
+				first.width +
+					[...grid.children].slice(1).reduce((sum, child) => sum + child.getBoundingClientRect().width, 0) +
+					Number.parseFloat(getComputedStyle(grid).columnGap || "0") * (grid.children.length - 1) -
+					grid.getBoundingClientRect().width,
+			),
 			sideGap: side.top - first.bottom,
 			sideHeight: side.height,
 			balanceGap: balance.top - side.bottom,
@@ -309,7 +308,7 @@ async function expectHeaderHitTargets(page: Page, copy: HeaderCopy = ENGLISH_OR_
 			totalHeight: balance.bottom - first.top,
 		};
 	});
-	expect(headerGeometry.columnDifference).toBeLessThan(1);
+	expect(headerGeometry.fillsRow).toBeLessThan(1);
 	expect(headerGeometry).toMatchObject({
 		sideGap: 2,
 		sideHeight: 33,
@@ -352,7 +351,7 @@ async function expectHeaderHitTargets(page: Page, copy: HeaderCopy = ENGLISH_OR_
 		return {
 			viewportWidth: window.innerWidth,
 			items: buttons.map((button) => {
-				const text = button.querySelector<HTMLElement>(".truncate");
+				const text = button.querySelector<HTMLElement>("[title]") ?? button.querySelector<HTMLElement>(".truncate");
 				const arrow = button.querySelector("svg");
 				if (!text || !arrow) throw new Error(`Missing header label or caret in ${button.textContent}`);
 				const buttonRect = button.getBoundingClientRect();
@@ -367,9 +366,8 @@ async function expectHeaderHitTargets(page: Page, copy: HeaderCopy = ENGLISH_OR_
 					title: text.getAttribute("title"),
 					scrollWidth: text.scrollWidth,
 					clientWidth: text.clientWidth,
-					overflowPx: text.scrollWidth - text.clientWidth,
-					textOverflow: getComputedStyle(text).textOverflow,
-					clipPath: getComputedStyle(text).clipPath,
+					overflowPx: Math.max(text.scrollWidth - text.clientWidth, text.scrollHeight - text.clientHeight),
+					lines: Math.round(textRect.height / Number.parseFloat(getComputedStyle(text).lineHeight)),
 					textWidth: textRect.width,
 					availableWidth: buttonRect.width - paddingX - arrowRect.width - gap,
 				};
@@ -378,23 +376,12 @@ async function expectHeaderHitTargets(page: Page, copy: HeaderCopy = ENGLISH_OR_
 	});
 	const [orderLabel, marginLabel, leverageLabel] = headerLabels.items;
 	expect(orderLabel.text.length).toBeGreaterThan(0);
-	expect(orderLabel.title).toBe(orderLabel.text);
+	expect(orderLabel.title?.length).toBeGreaterThan(0);
 	expect(marginLabel.overflowPx, `margin label "${marginLabel.text}" truncated`).toBeLessThanOrEqual(1);
 	expect(leverageLabel.overflowPx, `leverage label "${leverageLabel.text}" truncated`).toBeLessThanOrEqual(1);
-	const designedEllipsis = copy.knownWideTriggers
-		? copy.knownWideTriggers(headerLabels.viewportWidth).has(orderLabel.text)
-		: orderLabel.overflowPx > 1;
-	if (designedEllipsis) {
-		expect(orderLabel.textOverflow, `order type label "${orderLabel.text}" ends in an ellipsis`).toBe("ellipsis");
-		expect(orderLabel.clipPath, `order type label "${orderLabel.text}" is not clipped by clip-path`).toBe("none");
-		expect(
-			orderLabel.textWidth,
-			`order type label "${orderLabel.text}" narrowed below available column width`,
-		).toBeGreaterThanOrEqual(orderLabel.availableWidth - 2);
-	} else {
-		expect(orderLabel.overflowPx, `order type label "${orderLabel.text}" truncated`).toBeLessThanOrEqual(1);
-		await expectPaintedLabelCoverage(page, orderType.locator(".truncate"), orderLabel.text);
-	}
+	expect(orderLabel.overflowPx, `order type label "${orderLabel.text}" truncated`).toBeLessThanOrEqual(1);
+	expect(orderLabel.lines, `order type label "${orderLabel.text}" lines`).toBeLessThanOrEqual(2);
+	await expectPaintedLabelCoverage(page, orderType.locator("[title]"), orderLabel.text);
 }
 
 async function expectInputHitTarget(page: Page, name: string) {
@@ -997,7 +984,7 @@ for (const desktop of [false, true]) {
 }
 
 function localizedHeader(labels: OrderEntryLabels): HeaderCopy {
-	return { orderType: labels.orderType, useMax: labels.useMax, knownWideTriggers: null };
+	return { orderType: labels.orderType, useMax: labels.useMax };
 }
 
 for (const { viewport, locales } of [
@@ -1016,7 +1003,7 @@ for (const { viewport, locales } of [
 				await orderType.click();
 				await page.getByRole("menuitem", { name: order, exact: true }).click();
 				await expect(page.locator("[data-fixture-form]")).toHaveAttribute("data-order-type", ORDER_TYPE_IDS[index]);
-				await expect(orderType).toHaveText(order);
+				await expect(orderType).toHaveText(labels.triggers[index]);
 				await expect(page.getByRole("button", { name: labels.isolated, exact: true })).toBeVisible();
 				await expect(page.getByRole("textbox", { name: labels.size, exact: true })).toBeVisible();
 				await expectMobileGeometry(page);

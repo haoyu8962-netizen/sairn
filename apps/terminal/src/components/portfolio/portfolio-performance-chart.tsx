@@ -334,7 +334,7 @@ export function PortfolioPerformanceChart({
 					>
 						<svg
 							viewBox={`0 0 ${chartSize.width} ${chartSize.height}`}
-							className="size-full text-chart-accent"
+							className="size-full text-chart-accent [direction:ltr]"
 							aria-hidden="true"
 							preserveAspectRatio="none"
 						>
@@ -367,7 +367,7 @@ export function PortfolioPerformanceChart({
 										<text
 											x={chart.plotLeft - 7}
 											y={tick.y}
-											className="fill-fg-muted text-3xs tabular-nums"
+											className="fill-fg-muted text-3xs tabular-nums [unicode-bidi:plaintext]"
 											textAnchor="end"
 											dominantBaseline="middle"
 										>
@@ -390,7 +390,7 @@ export function PortfolioPerformanceChart({
 									<text
 										x={tick.x}
 										y={chart.plotBottom + 15}
-										className="fill-fg-muted text-3xs tabular-nums"
+										className="fill-fg-muted text-3xs tabular-nums [unicode-bidi:plaintext]"
 										textAnchor={index === 0 ? "start" : index === chart.timeTicks.length - 1 ? "end" : "middle"}
 									>
 										{tick.label}
