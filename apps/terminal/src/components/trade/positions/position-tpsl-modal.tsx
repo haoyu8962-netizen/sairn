@@ -291,14 +291,14 @@ interface PositionTpSlStatusScreenInput {
 	isConnected: boolean;
 	hasAddress: boolean;
 	identityMatches: boolean;
-	hasActivePosition: boolean;
+	hasLiveForm: boolean;
 }
 
 function getPositionTpSlStatusScreen(input: PositionTpSlStatusScreenInput): PositionTpSlStatusScreen | null {
 	if (input.holdsForm) return input.hasHeldForm ? null : { kind: "pending", loading: input.pendingLoading };
 	if (!input.isConnected || !input.hasAddress) return { kind: "disconnected" };
 	if (!input.identityMatches) return { kind: "identity-changed" };
-	if (!input.hasActivePosition) return { kind: "no-position" };
+	if (!input.hasLiveForm) return { kind: "no-position" };
 	return null;
 }
 
@@ -429,7 +429,7 @@ function PositionTpSlModalBody({ open, position, isMobile, onOpenChange, onSubmi
 		isConnected,
 		hasAddress: !!address,
 		identityMatches,
-		hasActivePosition: !!currentPosition && !!currentPositionSize && !currentPositionSize.eq(0),
+		hasLiveForm: liveForm !== null,
 	});
 	const shownStatusScreen = shownStatusScreenRef.current;
 	const statusScreen = !dialogShown && liveStatusScreen && shownStatusScreen ? shownStatusScreen : liveStatusScreen;
@@ -491,7 +491,7 @@ function PositionTpSlModalBody({ open, position, isMobile, onOpenChange, onSubmi
 			/>
 		);
 	}
-	if (!currentPosition) return null;
+	if (!liveForm) return null;
 	const liveDataReady =
 		identityMatches &&
 		!positionLoading &&
@@ -511,11 +511,11 @@ function PositionTpSlModalBody({ open, position, isMobile, onOpenChange, onSubmi
 			open={open}
 			isMobile={isMobile}
 			positionRef={position}
-			position={currentPosition}
+			position={liveForm.position}
 			markPx={displayMarkPx}
 			markSnapshotReady={markSnapshotReady}
-			currentTpSlInfo={currentTpSlInfo}
-			quoteSymbol={quoteSymbol}
+			currentTpSlInfo={liveForm.currentTpSlInfo}
+			quoteSymbol={liveForm.quoteSymbol}
 			collateralSymbol={collateralSymbol}
 			sizeSymbol={sizeSymbol}
 			positionValuesCurrent={positionValuesCurrent}
