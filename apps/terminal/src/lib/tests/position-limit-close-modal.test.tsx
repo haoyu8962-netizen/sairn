@@ -18,6 +18,7 @@ const testState = vi.hoisted(() => ({
 	isMobile: false,
 	isPending: false,
 	isReconciling: false,
+	isResolving: false,
 	livePosition: {
 		szi: "2.5",
 		entryPx: "100",
@@ -164,6 +165,15 @@ vi.mock("@/hooks/use-mobile", () => ({
 	useIsMobile: () => testState.isMobile,
 }));
 
+vi.mock("@/hooks/wallet/use-wallet-session", () => ({
+	useWalletSession: () => ({
+		isResolving: testState.isResolving,
+		walletAddress: testState.isResolving ? undefined : "0x1111111111111111111111111111111111111111",
+		connectedWalletAddress: "0x1111111111111111111111111111111111111111",
+		walletConnected: !testState.isResolving,
+	}),
+}));
+
 vi.mock("@/lib/hyperliquid", () => ({
 	useHyperliquid: () => ({
 		clientKey: testState.clientKey,
@@ -239,6 +249,7 @@ describe("PositionLimitCloseModal", () => {
 		testState.isMobile = false;
 		testState.isPending = false;
 		testState.isReconciling = false;
+		testState.isResolving = false;
 		testState.livePosition = { szi: "2.5", entryPx: "100", unrealizedPnl: "2.5" };
 		testState.marketInfo.markPx = "101";
 		testState.marketInfo.midPx = "100.5";
@@ -743,6 +754,65 @@ describe("PositionLimitCloseModal", () => {
 		expect(container.querySelector<HTMLButtonElement>('[data-testid="submit"]')?.disabled).toBe(true);
 		expect(testState.sliderProps).toMatchObject({ paused: false, disabled: true });
 		expectPositionValuesPlaceholder();
+		expect(container.querySelector<HTMLInputElement>('input[aria-label="Limit Price"]')?.value).toBe("110");
+	});
+
+	it("neither says the position is gone nor enables anything while the wallet session resolves, and keeps the drafts", () => {
+		render();
+		enterPrice("110");
+		act(() => {
+			(testState.numberInputs.get("Close size")?.onChange as (event: { target: { value: string } }) => void)({
+				target: { value: "1.25" },
+			});
+		});
+		expect(getSubmitButton().disabled).toBe(false);
+		const settledIdentity = testState.sliderProps?.interactionIdentity;
+
+		testState.isResolving = true;
+		testState.clientKey = "disconnected";
+		testState.livePosition = null;
+		render();
+
+		expect(container.querySelector('[role="alert"]')).toBeNull();
+		expect(container.textContent).not.toContain("This position is no longer open");
+		expect(getSubmitButton().disabled).toBe(true);
+		expect(testState.sliderProps).toMatchObject({ paused: true, disabled: false });
+		expect(container.querySelector<HTMLInputElement>('input[aria-label="Limit Price"]')?.disabled).toBe(true);
+		expect(testState.numberInputs.get("Close size")?.disabled).toBe(true);
+		expect(testState.sliderProps?.interactionIdentity).toBe(settledIdentity);
+		expect(container.querySelector<HTMLInputElement>('input[aria-label="Limit Price"]')?.value).toBe("110");
+		expect(container.querySelector<HTMLInputElement>('input[aria-label="Close size"]')?.value).toBe("1.25");
+
+		testState.isResolving = false;
+		testState.clientKey = "0x1111111111111111111111111111111111111111";
+		testState.livePosition = { szi: "2.5", entryPx: "100", unrealizedPnl: "2.5" };
+		render();
+
+		expect(container.querySelector('[role="alert"]')).toBeNull();
+		expect(testState.sliderProps?.interactionIdentity).toBe(settledIdentity);
+		expect(testState.sliderProps).toMatchObject({ paused: false, disabled: false });
+		expect(container.querySelector<HTMLInputElement>('input[aria-label="Limit Price"]')?.value).toBe("110");
+		expect(container.querySelector<HTMLInputElement>('input[aria-label="Limit Price"]')?.disabled).toBe(false);
+		expect(container.querySelector<HTMLInputElement>('input[aria-label="Close size"]')?.value).toBe("1.25");
+		expect(testState.numberInputs.get("Close size")?.disabled).toBe(false);
+		expect(getSubmitButton().disabled).toBe(false);
+	});
+
+	it("says the position is gone once the wallet session settles without it", () => {
+		render();
+		enterPrice("110");
+
+		testState.isResolving = true;
+		testState.clientKey = "disconnected";
+		testState.livePosition = null;
+		render();
+		expect(container.querySelector('[role="alert"]')).toBeNull();
+
+		testState.isResolving = false;
+		testState.clientKey = "0x1111111111111111111111111111111111111111";
+		render();
+		expect(container.querySelector('[role="alert"]')?.textContent).toContain("This position is no longer open");
+		expect(getSubmitButton().disabled).toBe(true);
 		expect(container.querySelector<HTMLInputElement>('input[aria-label="Limit Price"]')?.value).toBe("110");
 	});
 
