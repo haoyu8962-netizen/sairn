@@ -159,7 +159,7 @@ describe("TradeHeader mobile margin actions", () => {
 		renderHeader({ layout: "desktop", onMarginModeClick, onLeverageClick, onAccountModeClick });
 
 		const controlGrid = container.querySelector(".trade-control-grid");
-		expect(controlGrid?.className).toContain("grid-cols-3");
+		expect(controlGrid?.className).not.toContain("grid-cols-3");
 		expect(controlGrid?.querySelectorAll("button")).toHaveLength(3);
 		const marginModeButton = controlGrid?.querySelector<HTMLButtonElement>('button[title="Cross"]');
 		const leverageButton = controlGrid?.querySelector<HTMLButtonElement>('button[title="10x"]');

@@ -10316,12 +10316,12 @@ msgstr "إجمالي حجم التداول"
 #: src/config/trade.ts
 msgctxt "Compact order type"
 msgid "TP Limit"
-msgstr "جني الأرباح محدد"
+msgstr "TP محدد"
 
 #: src/config/trade.ts
 msgctxt "Compact order type"
 msgid "TP Market"
-msgstr "جني الأرباح بسعر السوق"
+msgstr "TP بسعر السوق"
 
 #: src/components/trade/tradebox/trade-form-tp-sl.tsx
 #: src/lib/errors/definitions/tpsl.ts

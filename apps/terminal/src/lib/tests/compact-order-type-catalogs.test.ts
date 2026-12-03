@@ -4,17 +4,18 @@ import { COMPACT_ORDER_TYPE_MESSAGES, ORDER_TYPE_MESSAGES } from "@/config/trade
 import { linguiMessageId, readPoEntries } from "./harness/po-catalog";
 
 /**
- * The phone order-type trigger shows the two take-profit types under their own message context, so the short form
- * a narrow phone needs never replaces the full name in the menu, the desktop tabs, the history tables or the
- * confirmation (docs/i18n-presentation.md, docs/order-entry-surface-parity.md). Languages whose full name fits the
- * trigger on two lines at 320px copy it; Spanish, Portuguese and Russian use the `TP` they already write in
- * `TP Price` / `Цена TP`.
+ * The phone order-type trigger and the desktop advanced order-type tab show the two take-profit types under their own
+ * message context, so the short form a narrow trigger or tab needs never replaces the full name in the menu, the
+ * tab's title and accessible name, the history tables or the confirmation (docs/i18n-presentation.md,
+ * docs/order-entry-surface-parity.md). Languages whose full name fits the desktop tab at 1440px copy it; Spanish,
+ * Portuguese, Russian, French, Vietnamese and Arabic use the `TP` they already write in `TP Price` (`Цена TP`,
+ * `Prix TP`, `Giá TP`, `سعر TP`).
  */
 const COMPACT = {
-	ar: { market: "جني الأرباح بسعر السوق", limit: "جني الأرباح محدد" },
+	ar: { market: "TP بسعر السوق", limit: "TP محدد" },
 	en: { market: "TP Market", limit: "TP Limit" },
 	es: { market: "TP a mercado", limit: "TP límite" },
-	fr: { market: "Take Profit Market", limit: "Take Profit Limit" },
+	fr: { market: "TP Market", limit: "TP Limit" },
 	hi: { market: "TP Market", limit: "TP Limit" },
 	id: { market: "TP market", limit: "TP limit" },
 	ja: { market: "利確成行", limit: "利確指値" },
@@ -22,7 +23,7 @@ const COMPACT = {
 	pt: { market: "TP a mercado", limit: "TP limite" },
 	ru: { market: "TP-маркет", limit: "TP-лимит" },
 	tr: { market: "Kâr al piyasa", limit: "Kâr al limit" },
-	vi: { market: "Chốt lời thị trường", limit: "Chốt lời giới hạn" },
+	vi: { market: "TP thị trường", limit: "TP giới hạn" },
 	zh: { market: "止盈市价", limit: "止盈限价" },
 	"zh-TW": { market: "停利市價", limit: "停利限價" },
 } as const;

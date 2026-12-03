@@ -1114,6 +1114,11 @@
     gap: 0.5rem;
   }
 
+  .trade-control-grid,
+  .trade-order-type-strip {
+    grid-template-columns: repeat(3, minmax(min-content, 1fr));
+  }
+
   .trade-control-button {
     padding-inline: 0.625rem;
   }
@@ -1159,6 +1164,11 @@
   @container trade-panel (max-width: 12.4375rem) {
     .trade-control-grid {
       gap: 0.25rem;
+    }
+
+    .trade-control-grid,
+    .trade-order-type-strip {
+      grid-template-columns: repeat(3, minmax(0, 1fr));
     }
 
     .trade-control-button {

@@ -9004,12 +9004,12 @@ msgstr "Tổng khối lượng"
 #: src/config/trade.ts
 msgctxt "Compact order type"
 msgid "TP Limit"
-msgstr "Chốt lời giới hạn"
+msgstr "TP giới hạn"
 
 #: src/config/trade.ts
 msgctxt "Compact order type"
 msgid "TP Market"
-msgstr "Chốt lời thị trường"
+msgstr "TP thị trường"
 
 #: src/components/trade/tradebox/trade-form-tp-sl.tsx
 #: src/lib/errors/definitions/tpsl.ts

@@ -9,9 +9,12 @@ interface Props extends ComponentPropsWithRef<"button"> {
 
 export function orderTypeTabClass(active: boolean) {
 	return cn(
-		"trade-order-type-button min-w-0 border-b border-trading-panel-stroke-card pt-1.5 pb-2 text-sm transition-colors",
+		"trade-order-type-button relative min-w-0 border-b border-trading-panel-stroke-card pt-1.5 pb-2 text-sm transition-colors",
+		"after:pointer-events-none after:absolute after:inset-x-0 after:-bottom-px after:h-0.5 after:bg-trading-panel-fg after:opacity-0",
 		"focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-stroke-focus",
-		active ? "font-bold text-trading-panel-fg" : "font-medium text-trading-panel-subtle hover:text-trading-panel-fg",
+		active
+			? "font-bold text-trading-panel-fg after:opacity-100"
+			: "font-medium text-trading-panel-subtle hover:text-trading-panel-fg",
 	);
 }
 
