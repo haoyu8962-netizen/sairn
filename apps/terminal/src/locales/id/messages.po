@@ -555,7 +555,7 @@ msgstr "Tambah TP/SL"
 #: src/components/trade/mobile/mobile-position-card.tsx
 #: src/components/trade/positions/position-row.tsx
 msgid "Add TP/SL for {displayName}"
-msgstr ""
+msgstr "Tambah TP/SL untuk {displayName}"
 
 #: src/components/trade/positions/position-isolated-margin-modal.tsx
 msgid "Adding margin lowers effective leverage and moves the liquidation price farther away."
@@ -787,7 +787,7 @@ msgstr "Operasi dana lain masih berlangsung untuk akun ini. Coba lagi setelah se
 
 #: src/hooks/trade/use-position-market-close-action.ts
 msgid "Another Market Close is still in progress. Try again when it finishes."
-msgstr ""
+msgstr "Tutup dengan market lainnya masih berlangsung. Coba lagi setelah selesai."
 
 #: src/lib/trade/position-submit-feedback.ts
 msgid "Another order for one of these markets is still being confirmed."
@@ -945,7 +945,7 @@ msgstr "Informasi aset tidak dapat dimuat."
 
 #: src/components/trade/positions/position-market-filter.tsx
 msgid "Asset: {selectedAsset}"
-msgstr ""
+msgstr "Aset: {selectedAsset}"
 
 #: src/components/funds-action/funds-action-recovery-host.tsx
 #: src/components/staking/staking-action-modal.tsx
@@ -2318,7 +2318,7 @@ msgstr "Masa berlaku saat ini"
 
 #: src/components/trade/positions/position-isolated-margin-modal.tsx
 msgid "Current: {currentLeverage}"
-msgstr ""
+msgstr "Saat ini: {currentLeverage}"
 
 #: src/components/trade/chart/funding-history-panel.tsx
 msgctxt "Funding history range"
@@ -2817,7 +2817,7 @@ msgstr "Edit TP/SL"
 #: src/components/trade/mobile/mobile-position-card.tsx
 #: src/components/trade/positions/position-row.tsx
 msgid "Edit TP/SL for {displayName}"
-msgstr ""
+msgstr "Edit TP/SL untuk {displayName}"
 
 #: src/components/trade/positions/position-isolated-margin-modal.tsx
 msgid "Effective Leverage"
@@ -4128,9 +4128,13 @@ msgid "Limit Close"
 msgstr "Tutup dengan limit"
 
 #: src/components/trade/mobile/mobile-position-card.tsx
-#: src/components/trade/positions/position-inline-actions.tsx
 msgid "Limit Close {displayName}"
-msgstr "Tutup {displayName} dengan limit"
+msgstr "Tutup dengan limit {displayName}"
+
+#: src/components/trade/positions/position-inline-actions.tsx
+msgctxt "Position row action"
+msgid "Limit Close {displayName}"
+msgstr "Tutup dengan limit {displayName}"
 
 #: src/components/trade/positions/position-tpsl-modal.tsx
 msgid "Limit execution"
@@ -4529,9 +4533,13 @@ msgid "Market Close"
 msgstr "Tutup dengan market"
 
 #: src/components/trade/mobile/mobile-position-card.tsx
-#: src/components/trade/positions/position-inline-actions.tsx
 msgid "Market Close {displayName}"
-msgstr "Tutup {displayName} dengan market"
+msgstr "Tutup dengan market {displayName}"
+
+#: src/components/trade/positions/position-inline-actions.tsx
+msgctxt "Position row action"
+msgid "Market Close {displayName}"
+msgstr "Tutup dengan market {displayName}"
 
 #: src/components/trade/components/global-settings-modal.tsx
 msgid "Market close confirmation"
@@ -6742,7 +6750,11 @@ msgid "Reverse"
 msgstr "Balikkan"
 
 #: src/components/trade/mobile/mobile-position-card.tsx
+msgid "Reverse {displayName} position"
+msgstr "Balikkan posisi {displayName}"
+
 #: src/components/trade/positions/position-inline-actions.tsx
+msgctxt "Position row action"
 msgid "Reverse {displayName} position"
 msgstr "Balikkan posisi {displayName}"
 
@@ -7215,15 +7227,15 @@ msgstr "Bagikan PNL untuk {displayName}"
 
 #: src/components/trade/mobile/mobile-position-card.tsx
 msgid "Share PNL is currently unavailable."
-msgstr ""
+msgstr "Bagikan PNL saat ini tidak tersedia."
 
 #: src/components/trade/mobile/mobile-position-card.tsx
 msgid "Share PNL is unavailable until the live mark price arrives."
-msgstr ""
+msgstr "Bagikan PNL tidak tersedia hingga harga mark real-time diterima."
 
 #: src/components/trade/mobile/mobile-position-card.tsx
 msgid "Share PNL is unavailable until this market has loaded."
-msgstr ""
+msgstr "Bagikan PNL tidak tersedia hingga pasar ini selesai dimuat."
 
 #: src/components/funding-history/funding-history-page.tsx
 #: src/components/trade/chart/use-tradingview-overlay-lines.ts
@@ -7406,7 +7418,7 @@ msgstr "Satuan ukuran"
 #: src/components/trade/positions/position-row.tsx
 msgctxt "Position stop-loss price label"
 msgid "SL"
-msgstr ""
+msgstr "SL"
 
 #: src/components/trade/tradebox/trade-form-tp-sl.tsx
 #: src/lib/errors/definitions/tpsl.ts
@@ -7739,7 +7751,7 @@ msgstr "Stop loss"
 
 #: src/components/trade/mobile/mobile-position-card.tsx
 msgid "Stop loss {stopLossPrice}"
-msgstr ""
+msgstr "Stop loss {stopLossPrice}"
 
 #: src/components/trade/positions/position-tpsl-modal.tsx
 msgid "Stop loss limit"
@@ -8010,11 +8022,11 @@ msgstr "Take profit"
 
 #: src/components/trade/mobile/mobile-position-card.tsx
 msgid "Take profit {takeProfitPrice}"
-msgstr ""
+msgstr "Take profit {takeProfitPrice}"
 
 #: src/components/trade/mobile/mobile-position-card.tsx
 msgid "Take profit {takeProfitPrice}, stop loss {stopLossPrice}"
-msgstr ""
+msgstr "Take profit {takeProfitPrice}, stop loss {stopLossPrice}"
 
 #: src/config/trade-panel-labels.ts
 msgid "Take Profit / Stop Loss"
@@ -9057,11 +9069,11 @@ msgstr "Total volume"
 #: src/components/trade/positions/position-row.tsx
 msgctxt "Position take-profit price label"
 msgid "TP"
-msgstr ""
+msgstr "TP"
 
 #: src/components/trade/positions/position-row.tsx
 msgid "TP {tpDisplay} SL {slDisplay}"
-msgstr ""
+msgstr "TP {tpDisplay} SL {slDisplay}"
 
 #: src/config/trade.ts
 msgctxt "Compact order type"

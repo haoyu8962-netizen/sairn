@@ -555,7 +555,7 @@ msgstr "Добавить TP/SL"
 #: src/components/trade/mobile/mobile-position-card.tsx
 #: src/components/trade/positions/position-row.tsx
 msgid "Add TP/SL for {displayName}"
-msgstr ""
+msgstr "Добавить TP/SL для {displayName}"
 
 #: src/components/trade/positions/position-isolated-margin-modal.tsx
 msgid "Adding margin lowers effective leverage and moves the liquidation price farther away."
@@ -787,7 +787,7 @@ msgstr "Для этого аккаунта уже выполняется дру�
 
 #: src/hooks/trade/use-position-market-close-action.ts
 msgid "Another Market Close is still in progress. Try again when it finishes."
-msgstr ""
+msgstr "Другое закрытие по рынку еще выполняется. Повторите попытку, когда оно завершится."
 
 #: src/lib/trade/position-submit-feedback.ts
 msgid "Another order for one of these markets is still being confirmed."
@@ -945,7 +945,7 @@ msgstr "Не удалось загрузить информацию об акт�
 
 #: src/components/trade/positions/position-market-filter.tsx
 msgid "Asset: {selectedAsset}"
-msgstr ""
+msgstr "Актив: {selectedAsset}"
 
 #: src/components/funds-action/funds-action-recovery-host.tsx
 #: src/components/staking/staking-action-modal.tsx
@@ -2318,7 +2318,7 @@ msgstr "Текущий срок действия"
 
 #: src/components/trade/positions/position-isolated-margin-modal.tsx
 msgid "Current: {currentLeverage}"
-msgstr ""
+msgstr "Текущее: {currentLeverage}"
 
 #: src/components/trade/chart/funding-history-panel.tsx
 msgctxt "Funding history range"
@@ -2817,7 +2817,7 @@ msgstr "Изменить TP/SL"
 #: src/components/trade/mobile/mobile-position-card.tsx
 #: src/components/trade/positions/position-row.tsx
 msgid "Edit TP/SL for {displayName}"
-msgstr ""
+msgstr "Изменить TP/SL для {displayName}"
 
 #: src/components/trade/positions/position-isolated-margin-modal.tsx
 msgid "Effective Leverage"
@@ -4128,9 +4128,13 @@ msgid "Limit Close"
 msgstr "Закрыть по лимиту"
 
 #: src/components/trade/mobile/mobile-position-card.tsx
-#: src/components/trade/positions/position-inline-actions.tsx
 msgid "Limit Close {displayName}"
 msgstr "Закрыть по лимиту {displayName}"
+
+#: src/components/trade/positions/position-inline-actions.tsx
+msgctxt "Position row action"
+msgid "Limit Close {displayName}"
+msgstr "Закрыть {displayName}: лимит"
 
 #: src/components/trade/positions/position-tpsl-modal.tsx
 msgid "Limit execution"
@@ -4529,9 +4533,13 @@ msgid "Market Close"
 msgstr "Закрыть по рынку"
 
 #: src/components/trade/mobile/mobile-position-card.tsx
-#: src/components/trade/positions/position-inline-actions.tsx
 msgid "Market Close {displayName}"
 msgstr "Закрыть по рынку {displayName}"
+
+#: src/components/trade/positions/position-inline-actions.tsx
+msgctxt "Position row action"
+msgid "Market Close {displayName}"
+msgstr "Закрыть {displayName}: рынок"
 
 #: src/components/trade/components/global-settings-modal.tsx
 msgid "Market close confirmation"
@@ -6742,9 +6750,13 @@ msgid "Reverse"
 msgstr "Разворот"
 
 #: src/components/trade/mobile/mobile-position-card.tsx
-#: src/components/trade/positions/position-inline-actions.tsx
 msgid "Reverse {displayName} position"
 msgstr "Развернуть позицию {displayName}"
+
+#: src/components/trade/positions/position-inline-actions.tsx
+msgctxt "Position row action"
+msgid "Reverse {displayName} position"
+msgstr "Разворот позиции {displayName}"
 
 #: src/components/trade/positions/position-reverse-confirmation-modal.tsx
 #: src/hooks/trade/use-position-reverse-submit.ts
@@ -7215,15 +7227,15 @@ msgstr "Поделиться PnL для {displayName}"
 
 #: src/components/trade/mobile/mobile-position-card.tsx
 msgid "Share PNL is currently unavailable."
-msgstr ""
+msgstr "Функция «Поделиться PnL» сейчас недоступна."
 
 #: src/components/trade/mobile/mobile-position-card.tsx
 msgid "Share PNL is unavailable until the live mark price arrives."
-msgstr ""
+msgstr "Функция «Поделиться PnL» недоступна, пока не поступит актуальная цена маркировки."
 
 #: src/components/trade/mobile/mobile-position-card.tsx
 msgid "Share PNL is unavailable until this market has loaded."
-msgstr ""
+msgstr "Функция «Поделиться PnL» недоступна, пока не загрузится этот рынок."
 
 #: src/components/funding-history/funding-history-page.tsx
 #: src/components/trade/chart/use-tradingview-overlay-lines.ts
@@ -7406,7 +7418,7 @@ msgstr "Единица размера"
 #: src/components/trade/positions/position-row.tsx
 msgctxt "Position stop-loss price label"
 msgid "SL"
-msgstr ""
+msgstr "SL"
 
 #: src/components/trade/tradebox/trade-form-tp-sl.tsx
 #: src/lib/errors/definitions/tpsl.ts
@@ -7739,7 +7751,7 @@ msgstr "Стоп-лосс"
 
 #: src/components/trade/mobile/mobile-position-card.tsx
 msgid "Stop loss {stopLossPrice}"
-msgstr ""
+msgstr "Стоп-лосс {stopLossPrice}"
 
 #: src/components/trade/positions/position-tpsl-modal.tsx
 msgid "Stop loss limit"
@@ -8010,11 +8022,11 @@ msgstr "Тейк-профит"
 
 #: src/components/trade/mobile/mobile-position-card.tsx
 msgid "Take profit {takeProfitPrice}"
-msgstr ""
+msgstr "Тейк-профит {takeProfitPrice}"
 
 #: src/components/trade/mobile/mobile-position-card.tsx
 msgid "Take profit {takeProfitPrice}, stop loss {stopLossPrice}"
-msgstr ""
+msgstr "Тейк-профит {takeProfitPrice}, стоп-лосс {stopLossPrice}"
 
 #: src/config/trade-panel-labels.ts
 msgid "Take Profit / Stop Loss"
@@ -9057,11 +9069,11 @@ msgstr "Общий объем"
 #: src/components/trade/positions/position-row.tsx
 msgctxt "Position take-profit price label"
 msgid "TP"
-msgstr ""
+msgstr "TP"
 
 #: src/components/trade/positions/position-row.tsx
 msgid "TP {tpDisplay} SL {slDisplay}"
-msgstr ""
+msgstr "TP {tpDisplay} SL {slDisplay}"
 
 #: src/config/trade.ts
 msgctxt "Compact order type"

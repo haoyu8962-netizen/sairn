@@ -44,7 +44,7 @@ export function PositionInlineActions({
 				disabled={!canClose}
 				aria-disabled={isRowClosing || undefined}
 				onClick={handleLimitClose}
-				aria-label={t`Limit Close ${displayName}`}
+				aria-label={t({ message: `Limit Close ${displayName}`, context: "Position row action" })}
 				className={positionTableInlineActionClass}
 			>
 				{t({ message: "Limit", context: "Order type" })}
@@ -54,7 +54,7 @@ export function PositionInlineActions({
 				disabled={!canClose}
 				aria-disabled={isRowClosing || undefined}
 				onClick={handleMarketClose}
-				aria-label={t`Market Close ${displayName}`}
+				aria-label={t({ message: `Market Close ${displayName}`, context: "Position row action" })}
 				aria-busy={isRowClosing}
 				className={positionTableInlineActionClass}
 			>
@@ -65,7 +65,7 @@ export function PositionInlineActions({
 				disabled={!canReverse}
 				aria-disabled={isRowClosing || undefined}
 				onClick={handleReverse}
-				aria-label={t`Reverse ${displayName} position`}
+				aria-label={t({ message: `Reverse ${displayName} position`, context: "Position row action" })}
 				className={positionTableInlineActionClass}
 			>
 				{t({ message: "Reverse", context: "Position action" })}

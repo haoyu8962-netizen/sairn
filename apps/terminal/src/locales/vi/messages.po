@@ -555,7 +555,7 @@ msgstr "Thêm TP/SL"
 #: src/components/trade/mobile/mobile-position-card.tsx
 #: src/components/trade/positions/position-row.tsx
 msgid "Add TP/SL for {displayName}"
-msgstr ""
+msgstr "Thêm TP/SL cho {displayName}"
 
 #: src/components/trade/positions/position-isolated-margin-modal.tsx
 msgid "Adding margin lowers effective leverage and moves the liquidation price farther away."
@@ -787,7 +787,7 @@ msgstr "Một thao tác tài sản khác vẫn đang được xử lý cho tài 
 
 #: src/hooks/trade/use-position-market-close-action.ts
 msgid "Another Market Close is still in progress. Try again when it finishes."
-msgstr ""
+msgstr "Một lệnh Đóng theo thị trường khác vẫn đang được xử lý. Vui lòng thử lại khi lệnh đó hoàn tất."
 
 #: src/lib/trade/position-submit-feedback.ts
 msgid "Another order for one of these markets is still being confirmed."
@@ -945,7 +945,7 @@ msgstr "Không thể tải thông tin tài sản."
 
 #: src/components/trade/positions/position-market-filter.tsx
 msgid "Asset: {selectedAsset}"
-msgstr ""
+msgstr "Tài sản: {selectedAsset}"
 
 #: src/components/funds-action/funds-action-recovery-host.tsx
 #: src/components/staking/staking-action-modal.tsx
@@ -2318,7 +2318,7 @@ msgstr "Hiệu lực hiện tại"
 
 #: src/components/trade/positions/position-isolated-margin-modal.tsx
 msgid "Current: {currentLeverage}"
-msgstr ""
+msgstr "Hiện tại: {currentLeverage}"
 
 #: src/components/trade/chart/funding-history-panel.tsx
 msgctxt "Funding history range"
@@ -2817,7 +2817,7 @@ msgstr "Chỉnh sửa TP/SL"
 #: src/components/trade/mobile/mobile-position-card.tsx
 #: src/components/trade/positions/position-row.tsx
 msgid "Edit TP/SL for {displayName}"
-msgstr ""
+msgstr "Chỉnh sửa TP/SL cho {displayName}"
 
 #: src/components/trade/positions/position-isolated-margin-modal.tsx
 msgid "Effective Leverage"
@@ -4128,7 +4128,11 @@ msgid "Limit Close"
 msgstr "Đóng theo giới hạn"
 
 #: src/components/trade/mobile/mobile-position-card.tsx
+msgid "Limit Close {displayName}"
+msgstr "Đóng theo giới hạn {displayName}"
+
 #: src/components/trade/positions/position-inline-actions.tsx
+msgctxt "Position row action"
 msgid "Limit Close {displayName}"
 msgstr "Đóng theo giới hạn {displayName}"
 
@@ -4529,7 +4533,11 @@ msgid "Market Close"
 msgstr "Đóng theo thị trường"
 
 #: src/components/trade/mobile/mobile-position-card.tsx
+msgid "Market Close {displayName}"
+msgstr "Đóng theo thị trường {displayName}"
+
 #: src/components/trade/positions/position-inline-actions.tsx
+msgctxt "Position row action"
 msgid "Market Close {displayName}"
 msgstr "Đóng theo thị trường {displayName}"
 
@@ -6742,7 +6750,11 @@ msgid "Reverse"
 msgstr "Đảo chiều"
 
 #: src/components/trade/mobile/mobile-position-card.tsx
+msgid "Reverse {displayName} position"
+msgstr "Đảo chiều vị thế {displayName}"
+
 #: src/components/trade/positions/position-inline-actions.tsx
+msgctxt "Position row action"
 msgid "Reverse {displayName} position"
 msgstr "Đảo chiều vị thế {displayName}"
 
@@ -7215,15 +7227,15 @@ msgstr "Chia sẻ PNL của {displayName}"
 
 #: src/components/trade/mobile/mobile-position-card.tsx
 msgid "Share PNL is currently unavailable."
-msgstr ""
+msgstr "Tính năng chia sẻ PNL hiện không khả dụng."
 
 #: src/components/trade/mobile/mobile-position-card.tsx
 msgid "Share PNL is unavailable until the live mark price arrives."
-msgstr ""
+msgstr "Không thể chia sẻ PNL cho đến khi nhận được giá đánh dấu theo thời gian thực."
 
 #: src/components/trade/mobile/mobile-position-card.tsx
 msgid "Share PNL is unavailable until this market has loaded."
-msgstr ""
+msgstr "Không thể chia sẻ PNL cho đến khi tải xong thị trường này."
 
 #: src/components/funding-history/funding-history-page.tsx
 #: src/components/trade/chart/use-tradingview-overlay-lines.ts
@@ -7406,7 +7418,7 @@ msgstr "Đơn vị số lượng"
 #: src/components/trade/positions/position-row.tsx
 msgctxt "Position stop-loss price label"
 msgid "SL"
-msgstr ""
+msgstr "SL"
 
 #: src/components/trade/tradebox/trade-form-tp-sl.tsx
 #: src/lib/errors/definitions/tpsl.ts
@@ -7739,7 +7751,7 @@ msgstr "Cắt lỗ"
 
 #: src/components/trade/mobile/mobile-position-card.tsx
 msgid "Stop loss {stopLossPrice}"
-msgstr ""
+msgstr "Cắt lỗ {stopLossPrice}"
 
 #: src/components/trade/positions/position-tpsl-modal.tsx
 msgid "Stop loss limit"
@@ -8010,11 +8022,11 @@ msgstr "Chốt lời"
 
 #: src/components/trade/mobile/mobile-position-card.tsx
 msgid "Take profit {takeProfitPrice}"
-msgstr ""
+msgstr "Chốt lời {takeProfitPrice}"
 
 #: src/components/trade/mobile/mobile-position-card.tsx
 msgid "Take profit {takeProfitPrice}, stop loss {stopLossPrice}"
-msgstr ""
+msgstr "Chốt lời {takeProfitPrice}, cắt lỗ {stopLossPrice}"
 
 #: src/config/trade-panel-labels.ts
 msgid "Take Profit / Stop Loss"
@@ -9057,11 +9069,11 @@ msgstr "Tổng khối lượng"
 #: src/components/trade/positions/position-row.tsx
 msgctxt "Position take-profit price label"
 msgid "TP"
-msgstr ""
+msgstr "TP"
 
 #: src/components/trade/positions/position-row.tsx
 msgid "TP {tpDisplay} SL {slDisplay}"
-msgstr ""
+msgstr "TP {tpDisplay} SL {slDisplay}"
 
 #: src/config/trade.ts
 msgctxt "Compact order type"

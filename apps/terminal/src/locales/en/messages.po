@@ -4661,7 +4661,11 @@ msgid "Limit Close"
 msgstr "Limit Close"
 
 #: src/components/trade/mobile/mobile-position-card.tsx
+msgid "Limit Close {displayName}"
+msgstr "Limit Close {displayName}"
+
 #: src/components/trade/positions/position-inline-actions.tsx
+msgctxt "Position row action"
 msgid "Limit Close {displayName}"
 msgstr "Limit Close {displayName}"
 
@@ -5141,7 +5145,11 @@ msgid "Market Close"
 msgstr "Market Close"
 
 #: src/components/trade/mobile/mobile-position-card.tsx
+msgid "Market Close {displayName}"
+msgstr "Market Close {displayName}"
+
 #: src/components/trade/positions/position-inline-actions.tsx
+msgctxt "Position row action"
 msgid "Market Close {displayName}"
 msgstr "Market Close {displayName}"
 
@@ -7639,7 +7647,11 @@ msgid "Reverse"
 msgstr "Reverse"
 
 #: src/components/trade/mobile/mobile-position-card.tsx
+msgid "Reverse {displayName} position"
+msgstr "Reverse {displayName} position"
+
 #: src/components/trade/positions/position-inline-actions.tsx
+msgctxt "Position row action"
 msgid "Reverse {displayName} position"
 msgstr "Reverse {displayName} position"
 
