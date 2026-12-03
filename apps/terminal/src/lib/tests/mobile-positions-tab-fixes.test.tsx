@@ -433,7 +433,7 @@ describe("MobilePositionsTab fixes (K1, B1-01, B1-02)", () => {
 		expect(container.querySelector("[data-position-pnl-share]")).not.toBeNull();
 	});
 
-	it("keeps one filter toolbar, its focus and its scroll strip across list, confirmed-empty and pending states", () => {
+	it("keeps one filter toolbar and its scroll strip across list, confirmed-empty and pending states", () => {
 		act(() => root.render(<PositionsTabHarness onGoToTrade={vi.fn()} />));
 		const directionSelector = 'button[aria-label^="Filter positions by direction:"]';
 		const scrollSelector = '[data-testid="mobile-position-filters-scroll"]';
@@ -441,8 +441,6 @@ describe("MobilePositionsTab fixes (K1, B1-01, B1-02)", () => {
 		const scroll = container.querySelector<HTMLElement>(scrollSelector);
 		expect(chip).not.toBeNull();
 		expect(scroll).not.toBeNull();
-		act(() => chip?.focus());
-		expect(document.activeElement).toBe(chip);
 
 		function publish(next: Partial<Pick<typeof mocks, "positions" | "positionsStale">>) {
 			Object.assign(mocks, next, { subVersion: mocks.subVersion + 1 });
@@ -461,16 +459,27 @@ describe("MobilePositionsTab fixes (K1, B1-01, B1-02)", () => {
 			publish(step);
 			const label = JSON.stringify(step);
 			expect(container.querySelector(scrollSelector), label).toBe(scroll);
-			if (!enabled) continue;
 			expect(container.querySelector(directionSelector), label).toBe(chip);
 			expect(chip?.isConnected, label).toBe(true);
+			expect(chip?.disabled, label).toBe(!enabled);
 		}
+	});
 
+	it("keeps focus on a filter chip while the list empties and fills again", () => {
+		act(() => root.render(<PositionsTabHarness onGoToTrade={vi.fn()} />));
+		const chip = container.querySelector<HTMLButtonElement>('button[aria-label^="Filter positions by direction:"]');
+		expect(chip).not.toBeNull();
 		act(() => chip?.focus());
-		publish({ positions: [] });
 		expect(document.activeElement).toBe(chip);
-		publish({ positions: [btcPosition] });
-		expect(document.activeElement).toBe(chip);
+
+		for (const positions of [[], [btcPosition], []]) {
+			Object.assign(mocks, { positions, subVersion: mocks.subVersion + 1 });
+			act(() => {
+				for (const listener of subListeners) listener();
+			});
+			expect(chip?.disabled, JSON.stringify(positions)).toBe(false);
+			expect(document.activeElement, JSON.stringify(positions)).toBe(chip);
+		}
 	});
 
 	it("keeps the filter row above a confirmed empty account (M6)", () => {
