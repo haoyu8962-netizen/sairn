@@ -259,16 +259,15 @@ changes, not evidence that a build has been deployed or accepted on real devices
     exchange yet is cancelled and reported as failed, an order already sent keeps its result, and a confirmed
     Limit Close, TP/SL or isolated-margin change still finishes on the data the dialog last showed.
   - Switching to another account or network closes an unconfirmed Close All, Limit Close, Reverse or Market Close
-    confirmation instead of hiding it, so it no longer reopens without a click when you switch back; a confirmed
-    one is not closed: if it had not reached the exchange yet, its own account check stops it and its
-    notification says so, and one already sent reports its result. While the wallet reconnects, Close All,
-    Market Close and Limit Close stay open with their controls disabled and no message; Market Close and Limit
-    Close no longer say “This position is no longer open.” and keep what you entered (the close size, and
-    Limit Close's price) when the same account returns. A Close All, Reverse, TP/SL or isolated-margin request that is still running
-    is no longer interrupted when the same dialog is opened from another account or network after a switch;
-    that open does nothing until the request has finished. A TP/SL update you confirmed no longer reopens when
-    the account changes or the position closes during submission, and the PnL share card no longer reopens
-    with another account's data.
+    confirmation instead of hiding it, so it no longer reopens without a click when you switch back; a confirmed one
+    is not closed: if it had not reached the exchange yet, its own account check stops it and its notification says
+    so, and one already sent reports its result. While the wallet reconnects, Close All, Market Close and Limit Close
+    stay open with their controls disabled and no message; Market Close and Limit Close no longer say “This position
+    is no longer open.” and keep what you entered (the close size, and Limit Close's price) when the same account
+    returns. A Close All, Reverse, TP/SL or isolated-margin request that is still running is no longer interrupted
+    when the same dialog is opened from another account or network after a switch; that open does nothing until the
+    request has finished. A TP/SL update you confirmed no longer reopens when the account changes or the position
+    closes during submission, and the PnL share card no longer reopens with another account's data.
   - The Reverse confirmation says when the position was closed, changed sides, or changed size or margin mode
     while it was open, and disables its confirm button while the position differs from what you confirmed; it is
     also disabled while positions or markets are loading or stale.
@@ -296,13 +295,13 @@ changes, not evidence that a build has been deployed or accepted on real devices
     and Risk/Reward amounts of the TP/SL fields in the TP/SL dialog and the order form, and each desktop column
     lines up with its header. Arabic order, trade and position counts use the dual and the other plural forms
     the count needs, and Hindi writes margin, long, short and the close buttons in Devanagari.
-  - The phone cards respond to a press on every control, Limit Close, Market Close and Reverse have 44px tap
-    targets, and `PNL (ROE %)` is translated as one phrase. Phone position filters stay set when switching account
-    tabs or between Markets and Trade and while the wallet reconnects to the same account, expanded position
-    cards stay open through such a reconnect, and an open PnL share card no longer restarts when the positions
-    list reloads, goes stale or fails to load. The phone filter row is no longer rebuilt when the list empties,
-    reloads or fills again, so keyboard focus, an open filter menu and the row's scroll position are kept. The desktop PnL percentage mode is kept when switching account
-    tabs.
+  - The phone cards respond to a press on every control, Limit Close, Market Close and Reverse have 44px tap targets,
+    and `PNL (ROE %)` is translated as one phrase. Phone position filters stay set when switching account tabs or
+    between Markets and Trade and while the wallet reconnects to the same account, expanded position cards stay open
+    through such a reconnect, and an open PnL share card no longer restarts when the positions list reloads, goes
+    stale or fails to load. The phone filter row is no longer rebuilt when the list empties, reloads or fills again,
+    so keyboard focus, an open filter menu and the row's scroll position are kept. The desktop PnL percentage mode is
+    kept when switching account tabs.
   - The isolated-margin target-leverage hint is one translatable sentence.
 - On the phone, an order or TWAP you have already confirmed is no longer dropped when you switch to Markets or
   Account before it is sent. The order form stays behind the other tab, so the final check before sending no longer
