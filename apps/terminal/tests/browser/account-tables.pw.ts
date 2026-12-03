@@ -1311,6 +1311,11 @@ function declareFocusRevealTest(width: (typeof STICKY_POSITION_WIDTHS)[number]) 
 		await page.clock.setFixedTime(ACCOUNT_TABLES_NOW);
 		for (const locale of STICKY_POSITION_LOCALES) {
 			const root = await openPositions(page, width, locale);
+			// The click that opened the tab leaves the pointer where the tab was, which the page scroll below puts over the table. The
+			// keyboard steps scroll rows under that point, and a pointer resting on another row's tooltip trigger left the focused
+			// control without its tooltip (seen under a mutation that moved the page). So the pointer waits outside the panel: the
+			// tooltips this test reads are opened by focus alone.
+			await page.mouse.move(1, 1);
 			// Injected style: a short viewport makes the six fixture rows overflow vertically, and the page scrolls without its smooth animation.
 			await page.addStyleTag({
 				content: `${root} [data-slot="scroll-area"] { max-height: 180px; } html { scroll-behavior: auto !important; }`,
