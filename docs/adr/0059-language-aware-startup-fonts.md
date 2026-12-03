@@ -1,6 +1,6 @@
 # ADR 0059：启动字体等待按语言带上非拉丁子集
 
-- 状态：已在工作树实施（2026-11-27），分支 `claude/terminal-i18n-orchestration-587e12`，未合入、未发布。运营方 2026-11-27 选定方案 A。
+- 状态：已在工作树实施（2026-11-27），分支 `claude/terminal-i18n-orchestration-587e12`，未合入、未发布。运营方 2026-11-27 选定方案 A。 2026-12-03 补记：同日经 PR #22（合并提交 `7474813c`）进 `main`，2026-11-30 随 p43（`cloudfront-2026-11-30-p43`，`13ec6b9d`）发布（[p43 发布记录](../work-memory/sessions/2026-11-30-cloudfront-release-p43.md)）。
 - 关联：[ADR 0010](0010-blank-until-ready-startup.md)「补充（2026-09-16）：网页字体不做回退字体绘制」（`font-display: block` 与启动门控等字体）；[ADR 0052](0052-service-worker-startup-asset-cache.md)（启动资源缓存）；[i18n 展示规范](../i18n-presentation.md)；`.claude/rules/startup-rendering.md`；[任务记录](../work-memory/sessions/2026-11-26-terminal-seven-new-languages.md)。
 
 ## 背景
