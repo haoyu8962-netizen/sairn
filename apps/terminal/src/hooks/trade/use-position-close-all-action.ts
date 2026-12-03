@@ -49,7 +49,9 @@ export function usePositionCloseAllAction() {
 		usePositionCloseAllSnapshotResolver();
 	const session = usePositionCloseAllSession();
 	const { openCloseAll } = usePositionDialogActions();
-	const hasSession = !!address && session?.snapshot.owner === address.toLowerCase() && session.snapshot.env === env;
+	const hasSession =
+		!!session?.submitted ||
+		(!!address && session?.snapshot.owner === address.toLowerCase() && session.snapshot.env === env);
 	const resolution = resolveSnapshot();
 	const issues: readonly PositionCloseAllSnapshotIssue[] = resolution.issues;
 	const canOpen = identityReady && dataReady && resolution.snapshot !== null && !hasSession;

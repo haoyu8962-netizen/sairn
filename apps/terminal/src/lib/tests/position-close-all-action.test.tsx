@@ -183,6 +183,49 @@ describe("shared close-all entry", () => {
 		expect(session?.snapshot.targets[0].signedPositionSize).toBe("2");
 	});
 
+	it.each([
+		["another account", { owner: "0x2222222222222222222222222222222222222222", env: "Mainnet" }],
+		["another network", { owner: "0x1111111111111111111111111111111111111111", env: "Testnet" }],
+	] as const)(
+		"disables the entry without a reason while a submitted session of %s holds the slot",
+		(_label, foreign) => {
+			act(() => actions.openCloseAll({ ...foreign, capturedAtMs: 1, targets: [], summaryTotals: [] }));
+			const foreignId = session?.sessionId ?? "";
+			expect(action.canOpen).toBe(true);
+			expect(action.unavailableReason).toBeNull();
+
+			act(() => actions.markSubmitted("closeAll", foreignId));
+			expect(action.canOpen).toBe(false);
+			expect(action.unavailableReason).toBeNull();
+			act(() => action.open());
+			expect(session?.sessionId).toBe(foreignId);
+
+			act(() => actions.endCloseAll(foreignId));
+			expect(action.canOpen).toBe(true);
+			act(() => action.open());
+			expect(session?.sessionId).not.toBe(foreignId);
+			expect(session?.snapshot.owner).toBe(data.address);
+		},
+	);
+
+	it("lets the current account replace an unsubmitted session of another account", () => {
+		act(() =>
+			actions.openCloseAll({
+				owner: "0x2222222222222222222222222222222222222222",
+				env: "Mainnet",
+				capturedAtMs: 1,
+				targets: [],
+				summaryTotals: [],
+			}),
+		);
+		const foreignId = session?.sessionId;
+		expect(action.canOpen).toBe(true);
+		expect(action.unavailableReason).toBeNull();
+		act(() => action.open());
+		expect(session?.sessionId).not.toBe(foreignId);
+		expect(session?.snapshot.owner).toBe(data.address);
+	});
+
 	it.each(["marketsLoading", "marketsError"] as const)(
 		"does not tell a confirmed empty account that Close all waits for markets (%s)",
 		(key) => {
