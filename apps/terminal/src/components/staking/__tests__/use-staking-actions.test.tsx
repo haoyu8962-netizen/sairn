@@ -2,11 +2,15 @@
 
 import { i18n } from "@lingui/core";
 import { I18nProvider } from "@lingui/react";
-import { ApiRequestError } from "@nktkas/hyperliquid";
+import { ApiRequestError, ExchangeClient, HttpRequestError, type IRequestTransport } from "@nktkas/hyperliquid";
+import { unwrapExchangeSignerGuardError } from "@sairn/hl-react/internal/exchange/request-scheduler";
 import { act } from "react";
 import type { Root } from "react-dom/client";
+import { UserRejectedRequestError } from "viem";
+import { privateKeyToAccount } from "viem/accounts";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { exchangeActionFailure } from "@/lib/errors/action-error";
+import { toHyperliquidWallet } from "../../../../../../packages/hl-react/src/wallet";
 import {
 	type CreateFundsActionReferenceInput,
 	clearFundsActionMarkersForTests,
@@ -30,6 +34,8 @@ const OTHER = "0x2222222222222222222222222222222222222222" as const;
 const VALIDATOR = "0x3333333333333333333333333333333333333333" as const;
 const SIGNER = "0x4444444444444444444444444444444444444444" as const;
 const HASH = `0x${"ab".repeat(32)}` as const;
+const OWNER_SIGNING_ACCOUNT = privateKeyToAccount(`0x${"0".repeat(63)}1`);
+const OTHER_SIGNING_ACCOUNT = privateKeyToAccount(`0x${"0".repeat(63)}2`);
 
 const mocks = vi.hoisted(() => ({
 	acquire: vi.fn(async (_reference: unknown) => true),
@@ -38,6 +44,7 @@ const mocks = vi.hoisted(() => ({
 	env: "Mainnet" as "Mainnet" | "Testnet",
 	geo: vi.fn(async () => ({ checkedAt: Date.now(), country: "GB", status: "allowed", ttlMs: 60_000 })),
 	history: [] as unknown[],
+	historyReads: 0,
 	legalRefetch: vi.fn(),
 	methods: {
 		cDeposit: vi.fn(),
@@ -116,7 +123,10 @@ vi.mock("@/lib/hyperliquid", () => ({
 		env: mocks.env,
 		info: {
 			delegations: vi.fn(async () => mocks.preflight.delegations),
-			delegatorHistory: vi.fn(async () => mocks.history),
+			delegatorHistory: vi.fn(async () => {
+				mocks.historyReads += 1;
+				return mocks.history;
+			}),
 			delegatorSummary: vi.fn(async () => mocks.preflight.summary),
 			spotClearinghouseState: vi.fn(async () => {
 				mocks.spotReads += 1;
@@ -197,6 +207,29 @@ function validator() {
 			["month", { uptimeFraction: "1", predictedApr: "0.04", nSamples: 30 }],
 		],
 	};
+}
+
+type SignableTypedData = Parameters<typeof OWNER_SIGNING_ACCOUNT.signTypedData>[0];
+
+function createSdkStakingClient(sign: (typedData: SignableTypedData) => Promise<`0x${string}`>, transportError: Error) {
+	const address = OWNER_SIGNING_ACCOUNT.address;
+	const walletClient = {
+		account: { address },
+		getAddresses: vi.fn(async () => [address]),
+		getChainId: vi.fn(async () => 42161),
+		signTypedData: vi.fn(sign),
+	};
+	const wallet = toHyperliquidWallet(walletClient, address);
+	if (!wallet) throw new Error("Missing SDK wallet");
+	const request = vi.fn(async () => {
+		throw transportError;
+	});
+	const client = new ExchangeClient({
+		transport: { isTestnet: false, request } as IRequestTransport,
+		wallet,
+		nonceManager: () => 1_722_000_000_000,
+	});
+	return { client, request, walletClient };
 }
 
 function history(amount = "2") {
@@ -325,6 +358,7 @@ describe("useStakingActions orchestration", () => {
 		mocks.options = {};
 		mocks.sdkBoundaryEvents = [];
 		mocks.spotReads = 0;
+		mocks.historyReads = 0;
 		mocks.preflight = {
 			delegations: [],
 			spot: { balances: [{ coin: "HYPE", token: 150, total: "10", hold: "0" }] },
@@ -767,6 +801,77 @@ describe("useStakingActions orchestration", () => {
 
 		expect(current().active?.state).toEqual({ stage: "done", result: "apiError" });
 		expect(current().active?.failure).toEqual(exchangeActionFailure(text));
+	});
+
+	async function submitThroughSdk(
+		sign: (typedData: SignableTypedData) => Promise<`0x${string}`>,
+		transportError: Error = new HttpRequestError({ detail: "Request timed out after 10000 ms" }),
+	) {
+		let historyReadsAtSigning = -1;
+		const sdk = createSdkStakingClient((typedData) => {
+			historyReadsAtSigning = mocks.historyReads;
+			return sign(typedData);
+		}, transportError);
+		mocks.methods.cDeposit.mockImplementationOnce((params: { wei: number }) =>
+			sdk.client.cDeposit(params).then(undefined, unwrapExchangeSignerGuardError),
+		);
+		vi.useFakeTimers();
+		act(() => current().review(cDeposit()));
+		let submission!: Promise<void>;
+		act(() => {
+			submission = current().submit();
+		});
+		await act(async () => {
+			await vi.runAllTimersAsync();
+			await submission;
+		});
+		return { ...sdk, historyReadsAtSigning };
+	}
+
+	it("releases the marker without reconciling when the wallet's signature recovers to another account", async () => {
+		const sdk = await submitThroughSdk((typedData) => OTHER_SIGNING_ACCOUNT.signTypedData(typedData));
+
+		expect(sdk.walletClient.signTypedData).toHaveBeenCalledOnce();
+		expect(sdk.request).not.toHaveBeenCalled();
+		expect(mocks.historyReads).toBe(sdk.historyReadsAtSigning);
+		expect(current().active?.state).toEqual({ stage: "done", result: "apiError" });
+		expect(current().active?.errorMessage).toBe("preflightFailed");
+		expect(findPendingFundsAction("Mainnet", OWNER)).toBeNull();
+		expect(current().hasPendingMarker).toBe(false);
+	});
+
+	it("reports a wallet rejection and releases the marker without reconciling", async () => {
+		const sdk = await submitThroughSdk(async () => {
+			throw new UserRejectedRequestError(new Error("User rejected the request."));
+		});
+
+		expect(sdk.walletClient.signTypedData).toHaveBeenCalledOnce();
+		expect(sdk.request).not.toHaveBeenCalled();
+		expect(mocks.historyReads).toBe(sdk.historyReadsAtSigning);
+		expect(current().active?.state).toEqual({ stage: "done", result: "rejected" });
+		expect(current().active?.errorMessage).toBe("rejected");
+		expect(findPendingFundsAction("Mainnet", OWNER)).toBeNull();
+		expect(current().hasPendingMarker).toBe(false);
+	});
+
+	it.each([
+		["times out", new HttpRequestError({ detail: "Request timed out after 10000 ms" })],
+		[
+			"answers 502 with a body that reads like a wallet rejection",
+			new HttpRequestError({
+				response: new Response("User rejected the request", { status: 502 }),
+				detail: "User rejected the request",
+			}),
+		],
+	])("reconciles and keeps the marker when the signed request's transport %s", async (_label, transportError) => {
+		const sdk = await submitThroughSdk((typedData) => OWNER_SIGNING_ACCOUNT.signTypedData(typedData), transportError);
+
+		expect(sdk.request).toHaveBeenCalledOnce();
+		expect(mocks.historyReads).toBeGreaterThan(sdk.historyReadsAtSigning);
+		expect(current().active?.state).toEqual({ stage: "done", result: "unknown" });
+		expect(current().active?.errorMessage).toBe("statusUnknown");
+		expect(findPendingFundsAction("Mainnet", OWNER)).not.toBeNull();
+		expect(current().hasPendingMarker).toBe(true);
 	});
 
 	it("never mutates when the fresh preflight balance fails", async () => {

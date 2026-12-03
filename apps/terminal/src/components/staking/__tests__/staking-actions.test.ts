@@ -1,3 +1,7 @@
+import { HttpRequestError, TransportError, WebSocketRequestError } from "@nktkas/hyperliquid";
+import { AbstractWalletError } from "@nktkas/hyperliquid/signing";
+import { WalletAccountMismatchError } from "@sairn/hl-react";
+import { UserRejectedRequestError } from "viem";
 import { describe, expect, it } from "vitest";
 import type { StakingActionSubmission } from "../domain/staking";
 import {
@@ -150,6 +154,114 @@ describe("staking action safety", () => {
 			result: "unknown",
 			clearMarker: false,
 			reconcile: true,
+		});
+	});
+
+	it("releases the marker for a signature that recovers to another account, since nothing was sent", () => {
+		const mismatch = new WalletAccountMismatchError();
+		const wrappedMismatch = new AbstractWalletError("Failed to sign the typed data using the wallet", {
+			cause: new WalletAccountMismatchError(),
+		});
+		for (const error of [mismatch, wrappedMismatch]) {
+			expect(classifyStakingActionError(error, true)).toBe("preflight");
+			expect(decideStakingActionError(error, true)).toEqual({
+				result: "apiError",
+				clearMarker: true,
+				reconcile: false,
+			});
+		}
+	});
+
+	it("releases the marker for every error raised before the SDK call, also past the SDK boundary", () => {
+		const names = [
+			"AgentRegistrationPreExecutionGuardTimeoutError",
+			"ExchangeActionDeadlineError",
+			"ExchangeRequestInvalidatedError",
+			"FundsActionFeedbackCause",
+			"FundsActionLockTimeoutError",
+			"FundsActionLockUnavailableError",
+			"LegalActionNotAllowedError",
+		];
+		for (const name of names) {
+			const direct = Object.assign(new Error(name), { name });
+			const wrapped = new AbstractWalletError("Failed to sign the typed data using the wallet", { cause: direct });
+			for (const error of [direct, wrapped]) {
+				expect(classifyStakingActionError(error, true), name).toBe("preflight");
+				expect(decideStakingActionError(error, true).clearMarker, name).toBe(true);
+			}
+		}
+	});
+
+	it("keeps the marker when a not-sent error is only the cause of an error that may have been sent", () => {
+		const causes = [
+			new WalletAccountMismatchError(),
+			...["FundsActionLockTimeoutError", "LegalActionNotAllowedError", "ExchangeActionDeadlineError"].map((name) =>
+				Object.assign(new Error(name), { name }),
+			),
+		];
+		const errors = causes.flatMap((cause) => [
+			new HttpRequestError({ cause }),
+			Object.assign(new Error("unverified"), { name: "ExchangeResponseUnverifiedError", cause }),
+		]);
+		for (const error of errors) {
+			expect(classifyStakingActionError(error, true)).toBe("unknown");
+			expect(decideStakingActionError(error, true)).toEqual({
+				result: "unknown",
+				clearMarker: false,
+				reconcile: true,
+			});
+		}
+	});
+
+	it("keeps the marker when a sent request's response body reads like a wallet rejection", () => {
+		const gateway = new HttpRequestError({
+			response: new Response("User rejected the request", { status: 502 }),
+			detail: "User rejected the request",
+		});
+		const client = new HttpRequestError({
+			response: new Response("User denied", { status: 400 }),
+			detail: "User denied",
+		});
+		const socket = new WebSocketRequestError("User rejected the request");
+		const transport = new TransportError("User denied");
+		const unverified = Object.assign(new Error("User rejected the request"), {
+			name: "ExchangeResponseUnverifiedError",
+		});
+		for (const error of [gateway, client, socket, transport, unverified]) {
+			expect(classifyStakingActionError(error, true), error.name).toBe("unknown");
+			expect(decideStakingActionError(error, true).clearMarker).toBe(false);
+		}
+	});
+
+	it("still treats a transport error raised before the SDK boundary as nothing sent", () => {
+		const errors = [
+			new HttpRequestError({ detail: "Request timed out after 10000 ms" }),
+			new HttpRequestError({
+				response: new Response("User rejected the request", { status: 502 }),
+				detail: "User rejected the request",
+			}),
+			new TransportError("socket closed"),
+			new WebSocketRequestError("socket closed"),
+		];
+		for (const error of errors) {
+			expect(classifyStakingActionError(error, false), error.message).toBe("preflight");
+			expect(decideStakingActionError(error, false)).toEqual({
+				result: "apiError",
+				clearMarker: true,
+				reconcile: false,
+			});
+		}
+	});
+
+	it("keeps a wallet rejection wrapped by the SDK a rejection after the SDK boundary", () => {
+		const rejection = new AbstractWalletError("Failed to sign the typed data using the wallet", {
+			cause: new UserRejectedRequestError(new Error("User rejected the request.")),
+		});
+		expect(classifyStakingActionError(rejection, true)).toBe("rejected");
+		expect(decideStakingActionError(rejection, true)).toEqual({
+			result: "rejected",
+			clearMarker: true,
+			reconcile: false,
 		});
 	});
 

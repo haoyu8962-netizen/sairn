@@ -220,6 +220,17 @@ changes, not evidence that a build has been deployed or accepted on real devices
 
 ### Fixed
 
+- A staking request signed by a wallet other than the account's owner no longer blocks new Vault and Staking actions.
+  The request was discarded before it was sent, yet the Staking page reported its outcome as unknown and kept the
+  `Pending funds operation` notice: unless matching history and balance changes turned up, Vault and Staking
+  submissions for that account on that network stayed blocked until the user chose `Clear record`. It now reports
+  `Request not submitted` and clears the record, as it already did when the start deadline passed or the session was
+  replaced just before sending. If clearing the record itself fails, the notice stays and `Clear record` still works.
+- A staking request whose failed response reads like a wallet rejection (a gateway error page saying "User
+  rejected", for example) is no longer reported as rejected in the wallet. The request had already been sent, so the
+  Staking page now checks history and balances read-only, as it does after any other transport failure: it reports
+  success when they match and otherwise ends unknown and keeps the `Pending funds operation` notice, instead of
+  clearing it and allowing a second submission.
 - The page scrolls again when the pointer rests on an order notification whose text fits. The notification's text
   areas kept the mouse wheel to themselves even when they had nothing to scroll; they now do so only while their
   content overflows.
