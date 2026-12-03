@@ -1201,8 +1201,15 @@ function declareFocusRevealTest(width: (typeof STICKY_POSITION_WIDTHS)[number]) 
 				viewport.scrollLeft = 0;
 				first.focus({ preventScroll: true });
 			}, root);
-			let stickyScrollLeft: number | null = null;
+			const readTableScrollLeft = () =>
+				page.evaluate(
+					(selector) =>
+						document.querySelector<HTMLElement>(`${selector} [data-slot="scroll-area-viewport"]`)?.scrollLeft ?? null,
+					root,
+				);
+			let stickyPresses = 0;
 			for (let step = 0; step < 12; step += 1) {
+				const scrollLeftBefore = await readTableScrollLeft();
 				await press("Tab", `row Tab ${step + 1}`);
 				const position = await page.evaluate((selector) => {
 					const buttons = [...(document.querySelector(`${selector} tbody tr`)?.querySelectorAll("button") ?? [])];
@@ -1221,13 +1228,14 @@ function declareFocusRevealTest(width: (typeof STICKY_POSITION_WIDTHS)[number]) 
 				const state = await read();
 				problems.push(...problemsOf(state, `row Tab ${step + 1}`));
 				if (position.sticky && state) {
-					stickyScrollLeft ??= state.scrollLeft;
-					if (state.scrollLeft !== stickyScrollLeft) {
-						problems.push(`${locale} ${state.label} moved the table from ${stickyScrollLeft} to ${state.scrollLeft}`);
+					stickyPresses += 1;
+					if (state.scrollLeft !== scrollLeftBefore) {
+						problems.push(`${locale} ${state.label} moved the table from ${scrollLeftBefore} to ${state.scrollLeft}`);
 					}
 				}
 				if (position.last) break;
 			}
+			expect.soft(stickyPresses, `${locale} Tab presses that landed in the Actions column`).toBeGreaterThan(0);
 			expect.soft(problems, locale).toEqual([]);
 			expect.soft(pageMoves, `${locale} page scroll while focus reveals a control`).toEqual([]);
 
