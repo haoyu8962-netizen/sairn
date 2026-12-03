@@ -96,7 +96,8 @@ const usePositionDialogStore = create<PositionDialogStore>((set) => ({
 	actions: {
 		openCloseAll: (snapshot) =>
 			set((state) => {
-				if (state.closeAll && isSameIdentity(state.closeAll.snapshot, snapshot)) return state;
+				if (state.closeAll && (state.closeAll.submitted || isSameIdentity(state.closeAll.snapshot, snapshot)))
+					return state;
 				return { closeAll: { sessionId: nextSessionId("close-all"), snapshot } };
 			}),
 		refreshCloseAll: (sessionId, snapshot) =>
@@ -107,7 +108,7 @@ const usePositionDialogStore = create<PositionDialogStore>((set) => ({
 		endCloseAll: (sessionId) => set((state) => (state.closeAll?.sessionId === sessionId ? { closeAll: null } : state)),
 		openReverse: (target) =>
 			set((state) => {
-				if (state.reverse && isSameIdentity(state.reverse.target, target)) return state;
+				if (state.reverse && (state.reverse.submitted || isSameIdentity(state.reverse.target, target))) return state;
 				return { reverse: { sessionId: nextSessionId("reverse"), target } };
 			}),
 		endReverse: (sessionId) => set((state) => (state.reverse?.sessionId === sessionId ? { reverse: null } : state)),
@@ -120,13 +121,17 @@ const usePositionDialogStore = create<PositionDialogStore>((set) => ({
 			set((state) => (state.limitClose?.sessionId === sessionId ? { limitClose: null } : state)),
 		openTpSl: (position) =>
 			set((state) => {
-				if (state.tpSl && isSameIdentity(state.tpSl.position, position)) return state;
+				if (state.tpSl && (state.tpSl.submitted || isSameIdentity(state.tpSl.position, position))) return state;
 				return { tpSl: { sessionId: nextSessionId("tpsl"), position } };
 			}),
 		endTpSl: (sessionId) => set((state) => (state.tpSl?.sessionId === sessionId ? { tpSl: null } : state)),
 		openIsolatedMargin: (position) =>
 			set((state) => {
-				if (state.isolatedMargin && isSameIdentity(state.isolatedMargin.position, position)) return state;
+				if (
+					state.isolatedMargin &&
+					(state.isolatedMargin.submitted || isSameIdentity(state.isolatedMargin.position, position))
+				)
+					return state;
 				return { isolatedMargin: { sessionId: nextSessionId("isolated-margin"), position } };
 			}),
 		endIsolatedMargin: (sessionId) =>

@@ -74,7 +74,12 @@ import {
 	endPositionDialogSessionsOnHostUnmount,
 	resetPositionDialogSessions,
 	useHasPositionDialogSession,
+	usePositionCloseAllSession,
 	usePositionDialogActions,
+	usePositionIsolatedMarginSession,
+	usePositionLimitCloseSession,
+	usePositionReverseSession,
+	usePositionTpSlSession,
 } from "@/stores/use-position-dialog-store";
 
 Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
@@ -120,10 +125,22 @@ describe("position dialog sessions live above the position lists", () => {
 	let root: Root;
 	let actions: ReturnType<typeof usePositionDialogActions>;
 	let hasSession = false;
+	const slots: Record<keyof typeof rendered, { sessionId: string; detached?: true } | null> = {
+		closeAll: null,
+		reverse: null,
+		limitClose: null,
+		tpSl: null,
+		isolatedMargin: null,
+	};
 
 	function Probe() {
 		actions = usePositionDialogActions();
 		hasSession = useHasPositionDialogSession();
+		slots.closeAll = usePositionCloseAllSession();
+		slots.reverse = usePositionReverseSession();
+		slots.limitClose = usePositionLimitCloseSession();
+		slots.tpSl = usePositionTpSlSession();
+		slots.isolatedMargin = usePositionIsolatedMarginSession();
 		return createElement(PositionDialogHost);
 	}
 
@@ -317,6 +334,76 @@ describe("position dialog sessions live above the position lists", () => {
 
 		act(() => actions.endReverse(id));
 		expect(hasSession).toBe(false);
+	});
+
+	const identityBoundOpens = [
+		["closeAll", "openCloseAll", "endCloseAll", (owner: string, env: "Mainnet" | "Testnet") => snapshot(owner, env)],
+		[
+			"reverse",
+			"openReverse",
+			"endReverse",
+			(owner: string, env: "Mainnet" | "Testnet") => ({ ...reverseTarget("HYPE", owner), env }),
+		],
+		[
+			"tpSl",
+			"openTpSl",
+			"endTpSl",
+			(owner: string, env: "Mainnet" | "Testnet") => ({ ...tpSlTarget("HYPE", owner), env }),
+		],
+		[
+			"isolatedMargin",
+			"openIsolatedMargin",
+			"endIsolatedMargin",
+			(owner: string, env: "Mainnet" | "Testnet") => ({ ...marginTarget("HYPE", owner), env }),
+		],
+	] as const;
+	const identityChanges = [
+		["another account", { address: OTHER, clientKey: OTHER }, OTHER, "Mainnet"],
+		["another network", { env: "Testnet" as const }, OWNER, "Testnet"],
+	] as const;
+
+	describe.each(identityChanges)("after switching to %s", (_label, next, nextOwner, nextEnv) => {
+		it.each(identityBoundOpens)(
+			"ignores an open of %s while the previous identity's submitted session runs",
+			(slot, open, end, target) => {
+				act(() => actions[open](target(OWNER, "Mainnet") as never));
+				const id = sessionId(slot) ?? "";
+				expect(id).not.toBe("");
+				act(() => (rendered[slot]?.onSessionSubmit as (sessionId: string) => void)(id));
+
+				switchIdentity(next);
+				act(() => actions[open](target(nextOwner, nextEnv) as never));
+				expect(slots[slot]?.sessionId).toBe(id);
+				expect(sessionId(slot)).toBe(id);
+
+				act(() => actions[end](id));
+				expect(slots[slot]).toBeNull();
+				act(() => actions[open](target(nextOwner, nextEnv) as never));
+				const replacement = slots[slot]?.sessionId;
+				expect(replacement).toBeDefined();
+				expect(replacement).not.toBe(id);
+				act(() => actions[end](id));
+				expect(slots[slot]?.sessionId).toBe(replacement);
+			},
+		);
+
+		it.each(identityBoundOpens)(
+			"ignores an open of %s while the previous identity's detached session runs",
+			(slot, open, end, target) => {
+				act(() => actions[open](target(OWNER, "Mainnet") as never));
+				const id = sessionId(slot) ?? "";
+				act(() => (rendered[slot]?.onSessionSubmit as (sessionId: string) => void)(id));
+				act(() => endPositionDialogSessionsOnHostUnmount());
+				expect(slots[slot]).toMatchObject({ sessionId: id, detached: true });
+
+				switchIdentity(next);
+				act(() => actions[open](target(nextOwner, nextEnv) as never));
+				expect(slots[slot]).toMatchObject({ sessionId: id, detached: true });
+
+				act(() => actions[end](id));
+				expect(slots[slot]).toBeNull();
+			},
+		);
 	});
 
 	it("hides a close-all session from another account and lets the current account start its own", () => {
