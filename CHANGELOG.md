@@ -248,11 +248,18 @@ changes, not evidence that a build has been deployed or accepted on real devices
   whose maximum spend (price times size for a buy, the size for a sell) exceeds the confirmed maximum
   or the balance of the token it spends.
 - A Vault deposit or withdrawal is reconciled against the whole ledger window, not only its first
-  500 entries: on a busy account the new transfer could sit on the second page, so the result stayed
-  unconfirmed even after the Vault changed. A ledger that cannot be read completely now stops the
+  page: on a busy account the new transfer could sit on the second page, so the result stayed
+  unconfirmed even after the Vault changed. The window is read to its end however many entries the
+  exchange puts on a page. A ledger that cannot be read completely now stops the
   request before signing and keeps the pending record after signing. A record saved by an earlier
   version is no longer confirmed automatically, because its baseline holds only the first page; it
   stays pending until it is checked and cleared by hand.
+- While a Vault deposit or withdrawal runs its checks after Confirm, Close and Back now work at once
+  until the request's pending record is saved, the last step before signing: they cancel the checks,
+  including the ledger read they started, where they used to do nothing until the checks ended. The
+  checks also stop 15 seconds after the click, the limit that already applied to the signature, and
+  the review then says that nothing was signed or sent instead of waiting for a slow, rate-limited or
+  offline read.
 - Close All and other multi-order confirmations no longer let an older order status replace a newer
   one: a late reply that said an order was still open could undo its confirmed fill and leave the
   whole batch unconfirmed. A final status never goes back to open, reports carrying an exchange

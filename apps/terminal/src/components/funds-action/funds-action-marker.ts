@@ -386,16 +386,39 @@ export function persistFundsActionMarker(reference: FundsActionReference): boole
 	return persistMarkers(next);
 }
 
+export interface AcquireFundsActionMarkerOptions {
+	/**
+	 * Aborting it ends the wait for the storage lock and stores nothing, also
+	 * when the lock was granted just before the abort and its callback runs after it.
+	 */
+	signal?: AbortSignal;
+	/**
+	 * Asked once the lock is granted and the stored markers have been read and checked, right before the new list is
+	 * serialized and written; `false` stores nothing. It lets the caller refuse for a reason no event has reported yet,
+	 * such as a deadline whose timer a busy or hidden page has not run. It must not throw.
+	 */
+	canStore?: () => boolean;
+	/**
+	 * Runs right after the marker is stored, in the same task, so the caller can
+	 * stop accepting cancellation before any other event is handled. It must not throw.
+	 */
+	onStored?: () => void;
+}
+
 /**
  * Atomically claims the one pending funds-operation slot for an environment
  * and owner across browser tabs. Financial controllers must use this helper
  * instead of the synchronous persistence helper before dispatching a write.
  */
-export async function acquireFundsActionMarker(reference: FundsActionReference): Promise<boolean> {
+export async function acquireFundsActionMarker(
+	reference: FundsActionReference,
+	options: AcquireFundsActionMarkerOptions = {},
+): Promise<boolean> {
+	const { signal, canStore, onStored } = options;
 	if (!isFundsActionReference(reference) || typeof navigator === "undefined" || !navigator.locks) return false;
 	try {
-		return await navigator.locks.request(FUNDS_ACTION_MARKER_LOCK_NAME, { mode: "exclusive" }, async (lock) => {
-			if (!lock) return false;
+		return await navigator.locks.request(FUNDS_ACTION_MARKER_LOCK_NAME, { mode: "exclusive", signal }, async (lock) => {
+			if (!lock || signal?.aborted) return false;
 			const snapshot = readMarkerStorageSnapshot();
 			if (snapshot.status !== "available") return false;
 			const markers = snapshot.markers;
@@ -404,7 +427,10 @@ export async function acquireFundsActionMarker(reference: FundsActionReference):
 					marker.env === reference.env && marker.owner.toLocaleLowerCase() === reference.owner.toLocaleLowerCase(),
 			);
 			if (conflicting) return false;
-			return persistMarkers([...markers.filter((marker) => marker.id !== reference.id), reference]);
+			if (canStore?.() === false) return false;
+			if (!persistMarkers([...markers.filter((marker) => marker.id !== reference.id), reference])) return false;
+			onStored?.();
+			return true;
 		});
 	} catch {
 		return false;

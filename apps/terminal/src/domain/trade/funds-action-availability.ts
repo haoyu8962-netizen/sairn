@@ -107,12 +107,17 @@ export function getInternalTransferAvailability({
 	return { available: true, reason: null };
 }
 
-function untilAborted<T>(promise: Promise<T>, signal: AbortSignal): Promise<T> {
+/**
+ * Settles with `promise`, or rejects with the signal's reason as soon as the signal aborts (at once when it already
+ * has). The promise itself keeps running; only the wait for it ends.
+ */
+export function untilAborted<T>(promise: Promise<T>, signal: AbortSignal): Promise<T> {
 	return new Promise<T>((resolve, reject) => {
 		function abort() {
 			reject(signal.reason);
 		}
-		signal.addEventListener("abort", abort, { once: true });
+		if (signal.aborted) abort();
+		else signal.addEventListener("abort", abort, { once: true });
 		promise.then(resolve, reject).finally(() => signal.removeEventListener("abort", abort));
 	});
 }
