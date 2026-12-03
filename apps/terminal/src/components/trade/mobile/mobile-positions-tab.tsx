@@ -200,8 +200,10 @@ export function MobilePositionsTab({ scrollMode = "contained", disclosureState, 
 	if (positionsLoading || positionsError || positionsStale) {
 		return (
 			<>
-				{renderFilterRow(true)}
-				<DataPendingState loading={positionsLoading && !positionsError && !positionsStale} />
+				<div className="contents">
+					{renderFilterRow(true)}
+					<DataPendingState loading={positionsLoading && !positionsError && !positionsStale} />
+				</div>
 				{pnlShareModal}
 			</>
 		);
@@ -210,23 +212,25 @@ export function MobilePositionsTab({ scrollMode = "contained", disclosureState, 
 	if (positions.length === 0) {
 		return (
 			<>
-				{renderFilterRow(false)}
-				<div className="flex-1 flex flex-col items-center justify-center gap-3 p-6 text-center">
-					<div className="size-12 rounded-full flex items-center justify-center bg-surface">
-						<ChartLineIcon className="size-6 text-fg-muted" />
+				<div className="contents">
+					{renderFilterRow(false)}
+					<div className="flex-1 flex flex-col items-center justify-center gap-3 p-6 text-center">
+						<div className="size-12 rounded-full flex items-center justify-center bg-surface">
+							<ChartLineIcon className="size-6 text-fg-muted" />
+						</div>
+						<p className="text-sm text-fg-muted text-pretty">{t`No active positions.`}</p>
+						{canGoToTrade ? (
+							<Button
+								variant="outline"
+								intent="neutral"
+								size="sm"
+								iconLeft={<TrendUpIcon className="size-4" />}
+								onClick={handleGoToTrade}
+							>
+								{t`Go to Trade`}
+							</Button>
+						) : null}
 					</div>
-					<p className="text-sm text-fg-muted text-pretty">{t`No active positions.`}</p>
-					{canGoToTrade ? (
-						<Button
-							variant="outline"
-							intent="neutral"
-							size="sm"
-							iconLeft={<TrendUpIcon className="size-4" />}
-							onClick={handleGoToTrade}
-						>
-							{t`Go to Trade`}
-						</Button>
-					) : null}
 				</div>
 				{pnlShareModal}
 			</>
