@@ -249,8 +249,9 @@ changes, not evidence that a build has been deployed or accepted on real devices
     entry price and estimated PnL while the position is loading, failed, stale, closed or has changed sides;
     their mark price is unchanged. The TP/SL dialog also waits for current open orders before it fills in an
     existing take-profit or stop-loss, so opening it on stale orders no longer ends in a false “Trading data
-    changed” notice. The phone card no longer shows “no TP/SL” while open orders are loading, stale or failed,
-    and the phone Positions tab no longer marks itself busy when its data has failed or is stale.
+    changed” notice, and it stays marked as busy for screen readers until those orders arrive. The phone card no
+    longer shows “no TP/SL” while open orders are loading, stale or failed, and the phone Positions tab no longer
+    marks itself busy when its data has failed or is stale.
   - Position values no longer round with guessed decimals while a market's details are missing: the desktop row
     and the phone card show the exchange's exact size and its prices with up to eight decimals. The PnL share
     card writes prices with the same digits as the row.
@@ -300,8 +301,9 @@ changes, not evidence that a build has been deployed or accepted on real devices
     between Markets and Trade and while the wallet reconnects to the same account, expanded position cards stay open
     through such a reconnect, and an open PnL share card no longer restarts when the positions list reloads, goes
     stale or fails to load. The phone filter row is no longer rebuilt when the list empties, reloads or fills again,
-    so keyboard focus, an open filter menu and the row's scroll position are kept. The desktop PnL percentage mode is
-    kept when switching account tabs.
+    so its scroll position is kept, and keyboard focus stays on a filter while the list empties or fills again (the
+    filters are disabled while the list reloads, as before). The desktop PnL percentage mode is kept when switching
+    account tabs.
   - The isolated-margin target-leverage hint is one translatable sentence.
 - On the phone, an order or TWAP you have already confirmed is no longer dropped when you switch to Markets or
   Account before it is sent. The order form stays behind the other tab, so the final check before sending no longer
