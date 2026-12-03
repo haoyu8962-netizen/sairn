@@ -112,7 +112,14 @@ function position(
 	coin: string,
 	szi: string,
 	entryPx: string,
-	options: { isolated?: boolean; leverage: number; liquidationPx: string | null; pnl: string; roe: string },
+	options: {
+		isolated?: boolean;
+		leverage: number;
+		liquidationPx: string | null;
+		pnl: string;
+		roe: string;
+		fundingSinceOpen?: string;
+	},
 ) {
 	const dex = coin.includes(":") ? coin.split(":")[0] : "";
 	const value = (Math.abs(Number(szi)) * Number(MARK_PRICES[coin] ?? entryPx)).toFixed(2);
@@ -131,7 +138,11 @@ function position(
 		leverage: options.isolated
 			? { type: "isolated" as const, value: options.leverage, rawUsd: `-${value}` }
 			: { type: "cross" as const, value: options.leverage },
-		cumFunding: { allTime: "-12345.678901", sinceOpen: "-1234.567891", sinceChange: "-123.456789" },
+		cumFunding: {
+			allTime: "-12345.678901",
+			sinceOpen: options.fundingSinceOpen ?? "-1234.567891",
+			sinceChange: "-123.456789",
+		},
 	};
 }
 
@@ -158,6 +169,7 @@ const POSITIONS = [
 		liquidationPx: "2290.12",
 		pnl: "1371742.43",
 		roe: "18.9474",
+		fundingSinceOpen: "-12.345678",
 	}),
 ];
 

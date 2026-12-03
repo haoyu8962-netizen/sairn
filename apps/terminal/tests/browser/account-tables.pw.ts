@@ -599,32 +599,7 @@ const STICKY_COVERED_PENDING: Record<(typeof STICKY_POSITION_LOCALES)[number], R
 	ar: { 1440: ["«التمويل» ×1"], 1100: ["«التمويل» ×1"] },
 };
 
-/**
- * Body cells the column alignment check cannot compare because their content is wider than the cell, as
- * `«column» row N: reason`, read 2026-12-04 on macOS Chromium; every other header and body cell is compared, and
- * every column compares at least one body cell. A cell counts as fitting within the 1px tolerance that
- * `findLayoutIntegrityIssues` uses. The three Size values (`1,234.567 SMALL2000`, `1,234,567.8 FARTCOIN`,
- * `98,765,432 kPEPE`, about 113–140px in the 98px content box) and the Funding value `+1,234.57 USDT` (about 90px
- * in 64px, the spill STICKY_COVERED_PENDING also lists) overflow their columns in both languages and at both widths.
- */
-const EN_ALIGNMENT_SKIPPED = [
-	"«Size» row 1: content wider than the cell",
-	"«Size» row 2: content wider than the cell",
-	"«Size» row 3: content wider than the cell",
-	"«Funding» row 4: content wider than the cell",
-];
-const AR_ALIGNMENT_SKIPPED = [
-	"«الحجم» row 1: content wider than the cell",
-	"«الحجم» row 2: content wider than the cell",
-	"«الحجم» row 3: content wider than the cell",
-	"«التمويل» row 4: content wider than the cell",
-];
-const ALIGNMENT_SKIPPED_PENDING: Record<(typeof STICKY_POSITION_LOCALES)[number], Record<(typeof STICKY_POSITION_WIDTHS)[number], readonly string[]>> = {
-	en: { 1440: EN_ALIGNMENT_SKIPPED, 1100: EN_ALIGNMENT_SKIPPED },
-	ar: { 1440: AR_ALIGNMENT_SKIPPED, 1100: AR_ALIGNMENT_SKIPPED },
-};
-
-/** The fixture page does not scroll and the account panel ends below 900px, so the window is tall enough to hit-test every row. */
+/** A 1200px-tall window, so that every positions row can be hit-tested: the fixture page is one such window tall at 1440px and taller than it at 1100px. */
 async function openPositions(page: Page, width: number, locale: Locale) {
 	await page.setViewportSize({ width, height: 1200 });
 	await page.goto(`/account-tables.html?locale=${locale}`);
@@ -933,15 +908,26 @@ function overflowingPnlProblems(root: string) {
 }
 
 /**
- * For each column but the market, the side its header content hugs and the body cells that hug the other side.
- * A header or body cell whose content cannot be measured or is wider than the cell is not compared; it is returned
- * in `skipped` as `«column» header|row N: reason`, and `compared` counts the body cells each column compared.
+ * For each column but the market, the side its header content hugs and the body cells that hug another side
+ * (1.5px tolerance). Content within that tolerance of both sides fills its cell or overflows it and is laid out
+ * the same whichever way it is aligned, so it shows no side and is not compared; the cell-spill readings cover
+ * the overflow. Which cells those are depends on the platform's text widths, so they are counted, not listed:
+ * `compared` holds the body cells each column compared and `filled` names the rest for the failure message. A
+ * header that fills its cell names no side; the cells of its column must then hug one side together.
+ * `unmeasured` lists every header and body cell with no content to measure.
  */
 function columnAlignmentProblems(root: string) {
 	const table = document.querySelector(`${root} [data-slot="scroll-area-viewport"] table`);
 	if (!(table instanceof HTMLTableElement) || !table.tHead) {
-		return { problems: ["no positions table"], skipped: [] as string[], compared: {} as Record<string, number>, rows: 0 };
+		return {
+			problems: ["no positions table"],
+			unmeasured: [] as string[],
+			filled: [] as string[],
+			compared: {} as Record<string, number>,
+			rows: 0,
+		};
 	}
+	const tolerance = 1.5;
 	const contentOf = (cell: HTMLTableCellElement) => {
 		const boxes: DOMRect[] = [];
 		const walker = document.createTreeWalker(cell, NodeFilter.SHOW_TEXT);
@@ -959,45 +945,54 @@ function columnAlignmentProblems(root: string) {
 		if (boxes.length === 0) return null;
 		const style = getComputedStyle(cell);
 		const box = cell.getBoundingClientRect();
-		const start = box.left + Number.parseFloat(style.paddingLeft);
-		const end = box.right - Number.parseFloat(style.paddingRight);
-		const contentLeft = Math.min(...boxes.map((entry) => entry.left));
-		const contentRight = Math.max(...boxes.map((entry) => entry.right));
-		return { left: contentLeft - start, right: end - contentRight, fits: contentRight - contentLeft <= end - start + 1 };
+		const left = Math.min(...boxes.map((entry) => entry.left)) - (box.left + Number.parseFloat(style.paddingLeft));
+		const right = box.right - Number.parseFloat(style.paddingRight) - Math.max(...boxes.map((entry) => entry.right));
+		const side: "left" | "right" | null = right <= tolerance ? "right" : left <= tolerance ? "left" : null;
+		return { left, right, side, fills: left <= tolerance && right <= tolerance, gaps: `${left.toFixed(1)} / ${right.toFixed(1)}` };
 	};
 	const problems: string[] = [];
-	const skipped: string[] = [];
+	const unmeasured: string[] = [];
+	const filled: string[] = [];
 	const compared: Record<string, number> = {};
-	const skipReason = (content: ReturnType<typeof contentOf>) => (content ? "content wider than the cell" : "no measurable content");
 	const headRow = table.tHead.rows[0];
 	const rows = [...(table.tBodies[0]?.rows ?? [])];
 	if (rows.length === 0) problems.push("no body rows");
 	for (let index = 1; index < headRow.cells.length; index += 1) {
-		const label = headRow.cells[index].textContent?.trim();
-		compared[`«${label}»`] = 0;
+		const label = `«${headRow.cells[index].textContent?.trim()}»`;
+		compared[label] = 0;
 		const header = contentOf(headRow.cells[index]);
-		if (!header?.fits) {
-			skipped.push(`«${label}» header: ${skipReason(header)}`);
-			continue;
-		}
-		const side = header.right <= 1.5 ? "right" : header.left <= 1.5 ? "left" : null;
-		if (!side) {
-			problems.push(`«${label}» header hugs neither side (${header.left.toFixed(1)} / ${header.right.toFixed(1)})`);
-			continue;
-		}
+		if (!header) unmeasured.push(`${label} header`);
+		else if (header.fills) filled.push(`${label} header (${header.gaps})`);
+		else if (!header.side) problems.push(`${label} header hugs neither side (${header.gaps})`);
+		const headerSide = header && !header.fills ? header.side : null;
+		const bodySides = new Map<string, number[]>();
 		for (const [rowIndex, row] of rows.entries()) {
 			const content = contentOf(row.cells[index]);
-			if (!content?.fits) {
-				skipped.push(`«${label}» row ${rowIndex}: ${skipReason(content)}`);
+			if (!content) {
+				unmeasured.push(`${label} row ${rowIndex}`);
 				continue;
 			}
-			compared[`«${label}»`] += 1;
-			if (content[side] > 1.5) {
-				problems.push(`«${label}» row ${rowIndex} sits ${content[side].toFixed(1)}px from the ${side} its header hugs`);
+			if (content.fills) {
+				filled.push(`${label} row ${rowIndex} (${content.gaps})`);
+				continue;
 			}
+			compared[label] += 1;
+			if (headerSide) {
+				if (content[headerSide] > tolerance) {
+					problems.push(`${label} row ${rowIndex} sits ${content[headerSide].toFixed(1)}px from the ${headerSide} its header hugs`);
+				}
+				continue;
+			}
+			if (!content.side) problems.push(`${label} row ${rowIndex} hugs neither side (${content.gaps})`);
+			else bodySides.set(content.side, [...(bodySides.get(content.side) ?? []), rowIndex]);
+		}
+		if (bodySides.size > 1) {
+			problems.push(
+				`${label} body cells hug different sides: ${[...bodySides].map(([side, found]) => `${side} in rows ${found.join(", ")}`).join("; ")}`,
+			);
 		}
 	}
-	return { problems, skipped, compared, rows: rows.length };
+	return { problems, unmeasured, filled, compared, rows: rows.length };
 }
 
 function declareStickyActionsTest(width: (typeof STICKY_POSITION_WIDTHS)[number]) {
@@ -1053,15 +1048,15 @@ function declareColumnAlignmentTest(width: (typeof STICKY_POSITION_WIDTHS)[numbe
 			const alignment = await page.evaluate(columnAlignmentProblems, root);
 			expect.soft(alignment.rows, `${locale} body rows`).toBe(VIEWS[0].items);
 			expect.soft(alignment.problems, locale).toEqual([]);
+			expect.soft(alignment.unmeasured, `${locale} headers and cells with no measurable content`).toEqual([]);
 			expect
 				.soft(
 					Object.entries(alignment.compared)
 						.filter(([, count]) => count === 0)
 						.map(([label]) => label),
-					`${locale} columns that compared no body cell`,
+					`${locale} columns that compared no body cell (cells that fill their column: ${alignment.filled.join("; ")})`,
 				)
 				.toEqual([]);
-			expect.soft(alignment.skipped, `${locale} skipped cells`).toEqual(ALIGNMENT_SKIPPED_PENDING[locale][width]);
 			expect.soft(await page.evaluate(overflowingPnlProblems, root), `${locale} overflowing PnL`).toEqual([]);
 		}
 		expect(outside).toEqual([]);
@@ -1075,8 +1070,21 @@ function declareFocusRevealTest(width: (typeof STICKY_POSITION_WIDTHS)[number]) 
 		await page.clock.setFixedTime(ACCOUNT_TABLES_NOW);
 		for (const locale of STICKY_POSITION_LOCALES) {
 			const root = await openPositions(page, width, locale);
-			// Injected style: a short viewport makes the six fixture rows overflow vertically.
-			await page.addStyleTag({ content: `${root} [data-slot="scroll-area"] { max-height: 180px; }` });
+			// Injected style: a short viewport makes the six fixture rows overflow vertically, and the page scrolls without its smooth animation.
+			await page.addStyleTag({
+				content: `${root} [data-slot="scroll-area"] { max-height: 180px; } html { scroll-behavior: auto !important; }`,
+			});
+			// A spacer below the fixture and a scrolled page: the page then has room to scroll both ways, so a reveal that moved it shows at once.
+			const pageRange = await page.evaluate(() => {
+				const spacer = document.createElement("div");
+				spacer.style.height = "400px";
+				document.body.append(spacer);
+				window.scrollTo(0, 200);
+				const scroller = document.scrollingElement;
+				return scroller ? { top: scroller.scrollTop, below: scroller.scrollHeight - scroller.clientHeight - scroller.scrollTop } : null;
+			});
+			expect(pageRange?.top, `${locale} the page is scrolled down`).toBe(200);
+			expect(pageRange?.below, `${locale} the page can scroll further down`).toBeGreaterThanOrEqual(200);
 			const read = () =>
 				page.evaluate((selector) => {
 					const viewport = document.querySelector<HTMLElement>(`${selector} [data-slot="scroll-area-viewport"]`);
@@ -1276,6 +1284,7 @@ function declareFocusRevealTest(width: (typeof STICKY_POSITION_WIDTHS)[number]) 
 				)
 				.toEqual({ scrollTop: pointerTarget.scrollTop, scrollLeft: pointerTarget.scrollLeft });
 			await expect(page.getByRole("dialog"), `${locale} no dialog opens from the pointer step`).toHaveCount(0);
+			expect.soft(await readPageScroll(), `${locale} page scroll after the keyboard and pointer steps`).toEqual({ top: 200, left: 0 });
 		}
 		expect(outside).toEqual([]);
 	});
