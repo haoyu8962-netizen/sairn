@@ -552,6 +552,10 @@ msgstr "補充至目標"
 msgid "Add TP/SL"
 msgstr "新增停利/停損"
 
+#: src/components/trade/positions/position-row.tsx
+msgid "Add TP/SL for {displayName}"
+msgstr ""
+
 #: src/components/trade/positions/position-isolated-margin-modal.tsx
 msgid "Adding margin lowers effective leverage and moves the liquidation price farther away."
 msgstr "增加保證金會降低實際槓桿，並拉遠強平價格。"
@@ -565,6 +569,7 @@ msgid "Adjust Isolated Margin"
 msgstr "調整逐倉保證金"
 
 #: src/components/trade/mobile/mobile-position-card.tsx
+#: src/components/trade/positions/position-row.tsx
 msgid "Adjust isolated margin for {displayName}"
 msgstr "調整 {displayName} 的逐倉保證金"
 
@@ -575,7 +580,6 @@ msgstr "調整 {displayName} 的逐倉保證金"
 msgid "Adjust leverage"
 msgstr "調整槓桿"
 
-#: src/components/trade/positions/position-row.tsx
 #: src/components/trade/positions/position-row.tsx
 msgid "Adjust Margin"
 msgstr "調整保證金"
@@ -698,6 +702,7 @@ msgstr "ALO（僅提供流動性）"
 #: src/components/staking/staking-view.tsx
 #: src/components/trade/components/spot-swap-modal.tsx
 #: src/components/trade/positions/position-isolated-margin-modal.tsx
+#: src/components/trade/positions/position-isolated-margin-modal.tsx
 #: src/components/trade/positions/send-modal.tsx
 #: src/components/trade/positions/send-modal.tsx
 #: src/components/trade/positions/transfer-modal.tsx
@@ -778,6 +783,10 @@ msgstr "此帳戶仍有另一筆 Circle CCTP 存入正在處理中。請等待�
 #: src/lib/errors/action-error.ts
 msgid "Another funds operation is still in progress for this account. Try again after it finishes."
 msgstr "此帳戶仍有另一項資金操作正在進行中。請等待完成後再試。"
+
+#: src/hooks/trade/use-position-market-close-action.ts
+msgid "Another Market Close is still in progress. Try again when it finishes."
+msgstr ""
 
 #: src/lib/trade/position-submit-feedback.ts
 msgid "Another order for one of these markets is still being confirmed."
@@ -922,7 +931,6 @@ msgstr "賣盤"
 #: src/components/trade/positions/history-tab.tsx
 #: src/components/trade/positions/orders-history-tab.tsx
 #: src/components/trade/positions/orders-history-tab.tsx
-#: src/components/trade/positions/position-market-filter.tsx
 #: src/components/trade/positions/send-modal.tsx
 #: src/components/trade/positions/twap-tab.tsx
 #: src/components/trade/tradebox/deposit/funds-route-details.tsx
@@ -933,6 +941,10 @@ msgstr "資產"
 #: src/components/trade/components/market-asset-info.tsx
 msgid "Asset information could not be loaded."
 msgstr "無法載入資產資訊。"
+
+#: src/components/trade/positions/position-market-filter.tsx
+msgid "Asset: {selectedAsset}"
+msgstr ""
 
 #: src/components/funds-action/funds-action-recovery-host.tsx
 #: src/components/staking/staking-action-modal.tsx
@@ -2283,7 +2295,6 @@ msgstr "累計資金費率"
 msgid "Cumulative volume: {0}"
 msgstr "累計交易量：{0}"
 
-#: src/components/trade/positions/position-isolated-margin-modal.tsx
 #: src/components/trade/positions/position-market-filter.tsx
 #: src/components/trade/tradebox/account-mode-modal.tsx
 #: src/components/trade/tradebox/margin-mode-modal.tsx
@@ -2303,6 +2314,10 @@ msgstr "目前損益"
 #: src/components/api-wallet/api-wallet-action-modal.tsx
 msgid "Current validity"
 msgstr "目前有效期限"
+
+#: src/components/trade/positions/position-isolated-margin-modal.tsx
+msgid "Current: {currentLeverage}"
+msgstr ""
 
 #: src/components/trade/chart/funding-history-panel.tsx
 msgctxt "Funding history range"
@@ -2797,6 +2812,10 @@ msgstr "編輯 {0} 觸發價格"
 #: src/components/trade/positions/position-row.tsx
 msgid "Edit TP/SL"
 msgstr "編輯停利/停損"
+
+#: src/components/trade/positions/position-row.tsx
+msgid "Edit TP/SL for {displayName}"
+msgstr ""
 
 #: src/components/trade/positions/position-isolated-margin-modal.tsx
 msgid "Effective Leverage"
@@ -4101,13 +4120,13 @@ msgid "Limit Buy"
 msgstr "限價買入"
 
 #: src/components/trade/mobile/mobile-position-card.tsx
-#: src/components/trade/positions/position-inline-actions.tsx
 #: src/components/trade/positions/position-limit-close-modal.tsx
 #: src/hooks/trade/use-position-limit-close-submit.ts
 msgid "Limit Close"
 msgstr "限價平倉"
 
 #: src/components/trade/mobile/mobile-position-card.tsx
+#: src/components/trade/positions/position-inline-actions.tsx
 msgid "Limit Close {displayName}"
 msgstr "限價平倉 {displayName}"
 
@@ -4501,7 +4520,6 @@ msgid "Market clicks currently close the full position immediately for this acco
 msgstr "目前在此帳戶與網路中，點擊「市價」會立即平掉全部部位。"
 
 #: src/components/trade/mobile/mobile-position-card.tsx
-#: src/components/trade/positions/position-inline-actions.tsx
 #: src/components/trade/positions/position-market-close-modal.tsx
 #: src/components/trade/positions/position-market-close-modal.tsx
 #: src/lib/trade/order-notification-copy.ts
@@ -4509,6 +4527,7 @@ msgid "Market Close"
 msgstr "市價平倉"
 
 #: src/components/trade/mobile/mobile-position-card.tsx
+#: src/components/trade/positions/position-inline-actions.tsx
 msgid "Market Close {displayName}"
 msgstr "市價平倉 {displayName}"
 
@@ -5927,6 +5946,7 @@ msgid "Position Value"
 msgstr "部位價值"
 
 #: src/components/trade/positions/position-close-all-modal.tsx
+#: src/components/trade/positions/positions-tab.tsx
 #: src/config/trade.ts
 msgid "Positions"
 msgstr "部位"
@@ -6720,10 +6740,10 @@ msgid "Reverse"
 msgstr "反手"
 
 #: src/components/trade/mobile/mobile-position-card.tsx
+#: src/components/trade/positions/position-inline-actions.tsx
 msgid "Reverse {displayName} position"
 msgstr "反手 {displayName} 部位"
 
-#: src/components/trade/positions/position-inline-actions.tsx
 #: src/components/trade/positions/position-reverse-confirmation-modal.tsx
 #: src/hooks/trade/use-position-reverse-submit.ts
 msgid "Reverse Position"
@@ -7368,6 +7388,11 @@ msgstr "數量偏斜相對於總數量過大"
 #: src/config/orderbook-labels.ts
 msgid "Size unit"
 msgstr "數量單位"
+
+#: src/components/trade/positions/position-row.tsx
+msgctxt "Position stop-loss price label"
+msgid "SL"
+msgstr ""
 
 #: src/components/trade/tradebox/trade-form-tp-sl.tsx
 #: src/lib/errors/definitions/tpsl.ts
@@ -8739,6 +8764,7 @@ msgstr "此手機使用桌面版授權的交易金鑰。此操作需要在桌面
 
 #: src/components/trade/positions/position-limit-close-modal.tsx
 #: src/components/trade/positions/position-market-close-modal.tsx
+#: src/components/trade/positions/position-reverse-confirmation-controller.tsx
 msgid "This position changed sides. Close and reopen this dialog before submitting."
 msgstr "此部位方向已變更。送出前請關閉並重新開啟此視窗。"
 
@@ -8753,6 +8779,7 @@ msgstr "此部位已變更。請重新點擊「最大」或輸入數量。"
 
 #: src/components/trade/positions/position-limit-close-modal.tsx
 #: src/components/trade/positions/position-market-close-modal.tsx
+#: src/components/trade/positions/position-reverse-confirmation-controller.tsx
 msgid "This position is no longer open."
 msgstr "此部位已不再持有。"
 
@@ -9001,6 +9028,15 @@ msgstr "總鎖倉價值"
 msgid "Total volume"
 msgstr "總交易量"
 
+#: src/components/trade/positions/position-row.tsx
+msgctxt "Position take-profit price label"
+msgid "TP"
+msgstr ""
+
+#: src/components/trade/positions/position-row.tsx
+msgid "TP {tpDisplay} SL {slDisplay}"
+msgstr ""
+
 #: src/config/trade.ts
 msgctxt "Compact order type"
 msgid "TP Limit"
@@ -9039,6 +9075,7 @@ msgid "TP/SL"
 msgstr "停利/停損"
 
 #: src/components/trade/mobile/mobile-position-card.tsx
+#: src/components/trade/positions/position-row.tsx
 msgid "TP/SL for {displayName}"
 msgstr "{displayName} 停利/停損"
 
@@ -9145,6 +9182,7 @@ msgid "Trading data changed before the order modification could be submitted."
 msgstr "委託修改送出前，交易資料已變更。"
 
 #: src/components/trade/positions/position-isolated-margin-modal.tsx
+#: src/components/trade/positions/position-reverse-confirmation-controller.tsx
 #: src/components/trade/positions/position-tpsl-modal.tsx
 #: src/components/trade/positions/position-tpsl-modal.tsx
 #: src/components/trade/positions/position-tpsl-modal.tsx
@@ -9731,8 +9769,8 @@ msgid "USDC"
 msgstr "USDC"
 
 #: src/components/trade/positions/position-isolated-margin-modal.tsx
-msgid "USDC Amount"
-msgstr "USDC 金額"
+#~ msgid "USDC Amount"
+#~ msgstr "USDC 金額"
 
 #: src/components/trade/tradebox/embedded-deposit-auto-bridge.tsx
 msgid "USDC deposit confirmed on Arbitrum"

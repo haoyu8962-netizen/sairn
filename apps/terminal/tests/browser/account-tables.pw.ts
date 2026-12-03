@@ -576,8 +576,352 @@ function phonePnlProblems({ cards: expectedCards, longest }: { cards: number; lo
 	return problems;
 }
 
-// Each comparison is followed by one PnL check, so sharding by test (`--fully-parallel --shard`) gives every CI job one
-// of the long comparisons and one of the short checks.
+
+/**
+ * The positions table is wider than the account panel at 1440 and 1100px, so its Actions column (each row's
+ * Limit / Market / Reverse and the header's Close All Positions) stays at the inline end of the scroll viewport
+ * (`.claude/rules/style-ui-guide.md`, Account table scrolling). Readings come from Playwright's protocol events
+ * and programmatic scrolling in Chromium only.
+ */
+const STICKY_POSITION_WIDTHS = [1440, 1100] as const;
+const STICKY_POSITION_LOCALES = ["en", "ar"] as const;
+const POSITIONS_REGION_NAME: Record<(typeof STICKY_POSITION_LOCALES)[number], string> = { en: "Positions", ar: "المراكز" };
+
+/**
+ * Body text the sticky Actions column covers once the table is scrolled to its inline end, as
+ * `«column» ×rows`. The one entry is the Funding value EN_PENDING already lists as a cell spill
+ * (`+1,234.57 USDT`, about 90px in the 78px column, read 2026-12-03 on macOS Chromium): the column now covers
+ * the spilled tail instead of showing it over the Actions cell's empty start. It waits for an operator decision
+ * on the Funding column width (docs/layout-integrity.md, Sticky Actions column).
+ */
+const STICKY_COVERED_PENDING: Record<(typeof STICKY_POSITION_LOCALES)[number], Record<(typeof STICKY_POSITION_WIDTHS)[number], readonly string[]>> = {
+	en: { 1440: ["«Funding» ×1"], 1100: ["«Funding» ×1"] },
+	ar: { 1440: ["«التمويل» ×1"], 1100: ["«التمويل» ×1"] },
+};
+
+/** The fixture page does not scroll and the account panel ends below 900px, so the window is tall enough to hit-test every row. */
+async function openPositions(page: Page, width: number, locale: Locale) {
+	await page.setViewportSize({ width, height: 1200 });
+	await page.goto(`/account-tables.html?locale=${locale}`);
+	await expect(page.locator("html")).toHaveAttribute("dir", locale === "ar" ? "rtl" : "ltr");
+	return openView(page, width, VIEWS[0]);
+}
+
+/** Scrolls the positions viewport to its inline start or end and reports where the Actions column's controls are. */
+function stickyActionProblems({ root, atEnd }: { root: string; atEnd: boolean }) {
+	const viewport = document.querySelector<HTMLElement>(`${root} [data-slot="scroll-area-viewport"]`);
+	const table = viewport?.querySelector("table");
+	if (!viewport || !table?.tHead) return { problems: ["no positions table"], covered: [] as string[] };
+	const rtl = getComputedStyle(viewport).direction === "rtl";
+	const range = viewport.scrollWidth - viewport.clientWidth;
+	viewport.scrollTop = 0;
+	viewport.scrollLeft = atEnd ? (rtl ? -range : range) : 0;
+	const problems: string[] = [];
+	const covered = new Map<string, number>();
+	const frame = viewport.getBoundingClientRect();
+	const left = frame.left + viewport.clientLeft;
+	const right = left + viewport.clientWidth;
+	const headRow = table.tHead.rows[0];
+	const corner = headRow.cells[headRow.cells.length - 1];
+	const headerBottom = corner.getBoundingClientRect().bottom;
+	const opaque = (element: Element) => {
+		const color = getComputedStyle(element).backgroundColor;
+		const alpha = /rgba\([^)]*,\s*([\d.]+)\)/u.exec(color)?.[1];
+		return color.startsWith("rgb(") || alpha === "1";
+	};
+	const topmostAt = (control: Element) => {
+		const box = control.getBoundingClientRect();
+		const hit = document.elementFromPoint(box.left + box.width / 2, box.top + box.height / 2);
+		if (hit && control.contains(hit)) return null;
+		const name = hit ? `${hit.tagName.toLowerCase()}${hit.getAttribute("data-slot") ? `[${hit.getAttribute("data-slot")}]` : ""}` : "nothing";
+		return `${name} at y ${(box.top + box.height / 2).toFixed(1)} (viewport ${frame.top.toFixed(1)}–${frame.bottom.toFixed(1)})`;
+	};
+	const inside = (label: string, control: Element) => {
+		const box = control.getBoundingClientRect();
+		if (box.left < left - 0.5 || box.right > right + 0.5) {
+			problems.push(`${label} spans ${box.left.toFixed(1)}–${box.right.toFixed(1)} outside ${left.toFixed(1)}–${right.toFixed(1)}`);
+		} else {
+			const blocker = topmostAt(control);
+			if (blocker) problems.push(`${label} is not the topmost element at its centre: ${blocker}`);
+		}
+	};
+	if (!opaque(corner)) problems.push(`the Actions header is ${getComputedStyle(corner).backgroundColor}`);
+	const closeAll = corner.querySelector("button");
+	if (!closeAll) problems.push("no Close All Positions button");
+	else inside("Close All Positions", closeAll);
+	const rows = [...(table.tBodies[0]?.rows ?? [])];
+	rows.forEach((row, index) => {
+		viewport.scrollTop = Math.max(0, row.offsetTop - (headerBottom - frame.top - viewport.clientTop));
+		const sticky = row.cells[row.cells.length - 1];
+		if (!opaque(sticky)) problems.push(`row ${index} Actions cell is ${getComputedStyle(sticky).backgroundColor}`);
+		const buttons = [...sticky.querySelectorAll("button")];
+		if (buttons.length !== 3) problems.push(`row ${index} has ${buttons.length} inline actions`);
+		for (const button of buttons) inside(`row ${index} ${button.textContent}`, button);
+		if (!atEnd) return;
+		const stickyBox = sticky.getBoundingClientRect();
+		for (const cell of [...row.cells].slice(0, -1)) {
+			const walker = document.createTreeWalker(cell, NodeFilter.SHOW_TEXT);
+			for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+				if (!node.textContent?.trim() || !node.parentElement || node.parentElement.closest("[hidden], .sr-only")) continue;
+				const text = document.createRange();
+				text.selectNodeContents(node);
+				const box = text.getBoundingClientRect();
+				if (box.width === 0) continue;
+				const under = rtl ? box.left < stickyBox.right - 0.5 : box.right > stickyBox.left + 0.5;
+				if (!under) continue;
+				const label = `«${headRow.cells[cell.cellIndex]?.textContent?.trim()}»`;
+				covered.set(label, (covered.get(label) ?? 0) + 1);
+				break;
+			}
+		}
+	});
+	viewport.scrollTop = 0;
+	if (atEnd) {
+		const lastColumn = headRow.cells[headRow.cells.length - 2].getBoundingClientRect();
+		const cornerBox = corner.getBoundingClientRect();
+		const clear = rtl ? lastColumn.left >= cornerBox.right - 0.5 : lastColumn.right <= cornerBox.left + 0.5;
+		if (!clear) problems.push("the last scrolling column stays under the Actions column at the inline end");
+	}
+	return { problems, covered: [...covered].map(([label, count]) => `${label} ×${count}`).sort() };
+}
+
+/** For each column but the market, the side its header content hugs and the body cells that hug the other side. */
+function columnAlignmentProblems(root: string) {
+	const table = document.querySelector(`${root} [data-slot="scroll-area-viewport"] table`);
+	if (!(table instanceof HTMLTableElement) || !table.tHead) return ["no positions table"];
+	const contentOf = (cell: HTMLTableCellElement) => {
+		const boxes: DOMRect[] = [];
+		const walker = document.createTreeWalker(cell, NodeFilter.SHOW_TEXT);
+		for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+			const parent = node.parentElement;
+			if (!node.textContent?.trim() || !parent || parent.closest("[hidden], .sr-only")) continue;
+			const range = document.createRange();
+			range.selectNodeContents(node);
+			boxes.push(...[...range.getClientRects()].filter((box) => box.width > 0 && box.height > 0));
+		}
+		for (const control of cell.querySelectorAll("button")) {
+			const box = control.getBoundingClientRect();
+			if (box.width > 0 && box.height > 0 && !control.closest(".sr-only")) boxes.push(box);
+		}
+		if (boxes.length === 0) return null;
+		const style = getComputedStyle(cell);
+		const box = cell.getBoundingClientRect();
+		const start = box.left + Number.parseFloat(style.paddingLeft);
+		const end = box.right - Number.parseFloat(style.paddingRight);
+		const contentLeft = Math.min(...boxes.map((entry) => entry.left));
+		const contentRight = Math.max(...boxes.map((entry) => entry.right));
+		return { left: contentLeft - start, right: end - contentRight, fits: contentRight - contentLeft <= end - start + 0.5 };
+	};
+	const problems: string[] = [];
+	const headRow = table.tHead.rows[0];
+	for (let index = 1; index < headRow.cells.length; index += 1) {
+		const header = contentOf(headRow.cells[index]);
+		if (!header?.fits) continue;
+		const side = header.right <= 1.5 ? "right" : header.left <= 1.5 ? "left" : null;
+		const label = headRow.cells[index].textContent?.trim();
+		if (!side) {
+			problems.push(`«${label}» header hugs neither side (${header.left.toFixed(1)} / ${header.right.toFixed(1)})`);
+			continue;
+		}
+		for (const [rowIndex, row] of [...(table.tBodies[0]?.rows ?? [])].entries()) {
+			const content = contentOf(row.cells[index]);
+			if (!content?.fits) continue;
+			if (content[side] > 1.5) {
+				problems.push(`«${label}» row ${rowIndex} sits ${content[side].toFixed(1)}px from the ${side} its header hugs`);
+			}
+		}
+	}
+	return problems;
+}
+
+function declareStickyActionsTest(width: (typeof STICKY_POSITION_WIDTHS)[number]) {
+	test(`keeps the position actions and Close All inside the panel at ${width}px in English and Arabic`, async ({ page }) => {
+		const outside: string[] = [];
+		await guardNetwork(page, outside);
+		await page.clock.setFixedTime(ACCOUNT_TABLES_NOW);
+		for (const locale of STICKY_POSITION_LOCALES) {
+			const root = await openPositions(page, width, locale);
+			const region = page.locator(root).getByRole("region", { name: POSITIONS_REGION_NAME[locale], exact: true });
+			await expect(region, locale).toHaveAttribute("data-slot", "scroll-area-viewport");
+			await page.mouse.move(1, 1);
+			const atRest = await page.evaluate(stickyActionProblems, { root, atEnd: false });
+			expect.soft(atRest.problems, `${locale} at rest`).toEqual([]);
+			const atEnd = await page.evaluate(stickyActionProblems, { root, atEnd: true });
+			expect.soft(atEnd.problems, `${locale} at the inline end`).toEqual([]);
+			expect.soft(atEnd.covered, `${locale} covered at the inline end`).toEqual(STICKY_COVERED_PENDING[locale][width]);
+
+			const stickyCell = page.locator(`${root} tbody tr`).first().locator(":scope > td").last();
+			const background = () =>
+				stickyCell.evaluate((cell) => ({
+					image: getComputedStyle(cell).backgroundImage,
+					row: getComputedStyle(cell.parentElement as Element).backgroundColor,
+				}));
+			await page.mouse.move(1, 1);
+			expect.soft((await background()).image, `${locale} sticky cell at rest`).toBe("none");
+			await stickyCell.hover({ position: { x: 4, y: 4 } });
+			const hovered = await background();
+			const stops = hovered.image.match(/rgba?\([^)]*\)/gu) ?? [];
+			expect.soft(stops.length, `${locale} sticky cell hover stops`).toBeGreaterThan(0);
+			expect.soft(new Set(stops), `${locale} sticky cell hover colour`).toEqual(new Set([hovered.row]));
+			await page.mouse.move(1, 1);
+		}
+		expect(outside).toEqual([]);
+	});
+}
+
+function declareColumnAlignmentTest(width: (typeof STICKY_POSITION_WIDTHS)[number]) {
+	test(`aligns each positions column with its header at ${width}px in English and Arabic`, async ({ page }) => {
+		const outside: string[] = [];
+		await guardNetwork(page, outside);
+		await page.clock.setFixedTime(ACCOUNT_TABLES_NOW);
+		for (const locale of STICKY_POSITION_LOCALES) {
+			const root = await openPositions(page, width, locale);
+			await page.evaluate((selector) => {
+				const viewport = document.querySelector<HTMLElement>(`${selector} [data-slot="scroll-area-viewport"]`);
+				if (viewport) viewport.scrollLeft = 0;
+			}, root);
+			expect.soft(await page.evaluate(columnAlignmentProblems, root), locale).toEqual([]);
+		}
+		expect(outside).toEqual([]);
+	});
+}
+
+function declareFocusRevealTest(width: (typeof STICKY_POSITION_WIDTHS)[number]) {
+	test(`keeps a focused positions control clear of the sticky header and Actions column at ${width}px`, async ({ page }) => {
+		const outside: string[] = [];
+		await guardNetwork(page, outside);
+		await page.clock.setFixedTime(ACCOUNT_TABLES_NOW);
+		for (const locale of STICKY_POSITION_LOCALES) {
+			const root = await openPositions(page, width, locale);
+			// Injected style: a short viewport makes the six fixture rows overflow vertically.
+			await page.addStyleTag({ content: `${root} [data-slot="scroll-area"] { max-height: 180px; }` });
+			const read = () =>
+				page.evaluate((selector) => {
+					const viewport = document.querySelector<HTMLElement>(`${selector} [data-slot="scroll-area-viewport"]`);
+					const table = viewport?.querySelector("table");
+					const active = document.activeElement;
+					if (!viewport || !table?.tHead || !(active instanceof HTMLElement)) return null;
+					const headRow = table.tHead.rows[0];
+					const corner = headRow.cells[headRow.cells.length - 1].getBoundingClientRect();
+					const box = active.getBoundingClientRect();
+					const hit = document.elementFromPoint(box.left + box.width / 2, box.top + box.height / 2);
+					const rtl = getComputedStyle(viewport).direction === "rtl";
+					const cell = active.closest("td, th");
+					const sticky = cell === cell?.parentElement?.lastElementChild;
+					const inBody = !!active.closest("tbody");
+					return {
+						label: active.getAttribute("aria-label") ?? active.textContent?.trim() ?? active.tagName,
+						scrollLeft: viewport.scrollLeft,
+						topmost: !!hit && active.contains(hit),
+						underHeader: inBody && box.top < corner.bottom - 0.5,
+						underActions: !sticky && (rtl ? box.left < corner.right - 0.5 : box.right > corner.left + 0.5),
+					};
+				}, root);
+			const problemsOf = (state: Awaited<ReturnType<typeof read>>, step: string) => {
+				if (!state) return [`${locale} ${step}: no focused control`];
+				const problems: string[] = [];
+				if (state.underHeader) problems.push(`${locale} ${step}: ${state.label} is under the header`);
+				if (state.underActions) problems.push(`${locale} ${step}: ${state.label} is under the Actions column`);
+				if (!state.topmost) problems.push(`${locale} ${step}: ${state.label} is not topmost at its centre`);
+				return problems;
+			};
+			const placeRow = (rowIndex: number, focusRow: number, focusFrom: "first" | "last") =>
+				page.evaluate(
+					({ selector, rowIndex, focusRow, focusFrom }) => {
+						const viewport = document.querySelector<HTMLElement>(`${selector} [data-slot="scroll-area-viewport"]`);
+						const rows = viewport?.querySelectorAll("tbody tr");
+						const row = rows?.[rowIndex] as HTMLTableRowElement | undefined;
+						const from = rows?.[focusRow]?.querySelectorAll("button");
+						if (!viewport || !row || !from?.length) throw new Error("No positions rows to place");
+						(focusFrom === "first" ? from[0] : from[from.length - 1]).focus({ preventScroll: true });
+						viewport.scrollLeft = 0;
+						viewport.scrollTop = row.offsetTop - 8;
+					},
+					{ selector: root, rowIndex, focusRow, focusFrom },
+				);
+			const problems: string[] = [];
+			await placeRow(1, 0, "last");
+			await page.keyboard.press("Tab");
+			problems.push(...problemsOf(await read(), "Tab into a row under the header"));
+			await placeRow(1, 2, "first");
+			await page.keyboard.press("Shift+Tab");
+			problems.push(...problemsOf(await read(), "Shift+Tab into a row under the header"));
+
+			await page.evaluate((selector) => {
+				const viewport = document.querySelector<HTMLElement>(`${selector} [data-slot="scroll-area-viewport"]`);
+				if (!viewport) return;
+				viewport.scrollTop = viewport.scrollHeight;
+				viewport.scrollLeft = (getComputedStyle(viewport).direction === "rtl" ? -1 : 1) * viewport.scrollWidth;
+				const closeAll = viewport.querySelector("thead th:last-child button");
+				const box = closeAll?.getBoundingClientRect();
+				const hit = box && document.elementFromPoint(box.left + box.width / 2, box.top + box.height / 2);
+				if (!closeAll || !hit || !closeAll.contains(hit)) throw new Error("Close All is covered in the scrolled corner");
+			}, root);
+
+			await page.evaluate((selector) => {
+				const viewport = document.querySelector<HTMLElement>(`${selector} [data-slot="scroll-area-viewport"]`);
+				if (!viewport) return;
+				viewport.scrollTop = 0;
+				viewport.scrollLeft = 0;
+				viewport.focus({ preventScroll: true });
+			}, root);
+			for (let step = 0; step < 5; step += 1) {
+				await page.keyboard.press("Tab");
+				problems.push(...problemsOf(await read(), `header Tab ${step + 1}`));
+			}
+			expect
+				.soft(
+					await page.evaluate(
+						(selector) => document.activeElement === document.querySelector(`${selector} thead th:last-child button`),
+						root,
+					),
+					`${locale} header Tab order ends on Close All Positions`,
+				)
+				.toBe(true);
+
+			await page.evaluate((selector) => {
+				const viewport = document.querySelector<HTMLElement>(`${selector} [data-slot="scroll-area-viewport"]`);
+				const first = viewport?.querySelector<HTMLElement>("tbody tr button");
+				if (!viewport || !first) return;
+				viewport.scrollTop = 0;
+				viewport.scrollLeft = 0;
+				first.focus({ preventScroll: true });
+			}, root);
+			let stickyScrollLeft: number | null = null;
+			for (let step = 0; step < 12; step += 1) {
+				await page.keyboard.press("Tab");
+				const position = await page.evaluate((selector) => {
+					const buttons = [...(document.querySelector(`${selector} tbody tr`)?.querySelectorAll("button") ?? [])];
+					const active = document.activeElement;
+					const cell = active?.closest("td, th");
+					return {
+						inRow: buttons.some((button) => button === active),
+						last: buttons.at(-1) === active,
+						sticky: !!cell && cell === cell.parentElement?.lastElementChild,
+					};
+				}, root);
+				if (!position.inRow) {
+					problems.push(`${locale} row Tab ${step + 1} left the first row before its last action`);
+					break;
+				}
+				const state = await read();
+				problems.push(...problemsOf(state, `row Tab ${step + 1}`));
+				if (position.sticky && state) {
+					stickyScrollLeft ??= state.scrollLeft;
+					if (state.scrollLeft !== stickyScrollLeft) {
+						problems.push(`${locale} ${state.label} moved the table from ${stickyScrollLeft} to ${state.scrollLeft}`);
+					}
+				}
+				if (position.last) break;
+			}
+			expect.soft(problems, locale).toEqual([]);
+		}
+		expect(outside).toEqual([]);
+	});
+}
+
+// Each comparison is followed by one PnL check and two short positions checks, so sharding by test
+// (`--fully-parallel --shard`) gives every CI job one of the long comparisons and three of the short checks.
 VIEWPORTS.forEach((viewport, index) => {
 	const width = PHONE_PNL_WIDTHS[index];
 	test(`compares account tables at ${viewport.width}px in every language with English`, async ({ page }, testInfo) => {
@@ -635,4 +979,10 @@ VIEWPORTS.forEach((viewport, index) => {
 		}
 		expect(outside).toEqual([]);
 	});
+	if (viewport.width === 390) {
+		for (const stickyWidth of STICKY_POSITION_WIDTHS) declareFocusRevealTest(stickyWidth);
+	} else {
+		declareStickyActionsTest(viewport.width);
+		declareColumnAlignmentTest(viewport.width);
+	}
 });

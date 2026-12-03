@@ -35,7 +35,7 @@ export function AccountTableHeaderView({ tabs, actions, scrollRef, actionsRef, h
 			<div
 				ref={actionsRef}
 				data-testid="positions-header-actions"
-				className={cn("flex shrink-0 items-center gap-2", hasActions && "pl-3")}
+				className={cn("flex shrink-0 items-center gap-2", hasActions && "ps-3")}
 			>
 				{actions}
 			</div>

@@ -1,8 +1,9 @@
 // @vitest-environment jsdom
 
-import { act } from "react";
+import { act, useState } from "react";
 import type { Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import type { PositionPnlMode } from "@/components/trade/positions/position-row";
 import { PositionsTab } from "@/components/trade/positions/positions-tab";
 import { createI18nRoot } from "./harness/react";
 
@@ -57,6 +58,21 @@ vi.mock("@/components/trade/positions/position-pnl-share-modal", () => ({
 	},
 }));
 
+const PNL_DEFINITION = "Unrealized PnL is estimated using the mark price. Click to switch the percentage display.";
+
+function ControlledPositionsTab() {
+	const [pnlMode, setPnlMode] = useState<PositionPnlMode>("roe");
+	return (
+		<PositionsTab
+			directionFilter="all"
+			marketFilter={{ type: "all" }}
+			currentMarket={null}
+			pnlMode={pnlMode}
+			onPnlModeChange={setPnlMode}
+		/>
+	);
+}
+
 describe("desktop positions snapshot presentation", () => {
 	let container: HTMLDivElement;
 	let root: Root;
@@ -76,7 +92,17 @@ describe("desktop positions snapshot presentation", () => {
 		root = createI18nRoot(container);
 	});
 	function render() {
-		act(() => root.render(<PositionsTab directionFilter="all" marketFilter={{ type: "all" }} currentMarket={null} />));
+		act(() =>
+			root.render(
+				<PositionsTab
+					directionFilter="all"
+					marketFilter={{ type: "all" }}
+					currentMarket={null}
+					pnlMode="roe"
+					onPnlModeChange={vi.fn()}
+				/>,
+			),
+		);
 	}
 	afterEach(() => {
 		act(() => root.unmount());
@@ -147,8 +173,8 @@ describe("desktop positions snapshot presentation", () => {
 				],
 			],
 		};
-		render();
-		const toggle = [...container.querySelectorAll<HTMLButtonElement>("th button")].find((button) =>
+		act(() => root.render(<ControlledPositionsTab />));
+		const toggle = [...container.querySelectorAll<HTMLButtonElement>("thead th button")].find((button) =>
 			button.textContent?.startsWith("PNL"),
 		);
 		if (!toggle) throw new Error("Expected the PNL column toggle");
@@ -159,13 +185,13 @@ describe("desktop positions snapshot presentation", () => {
 				.join(" ");
 		expect(toggle.getAttribute("aria-label")).toBeNull();
 		expect(toggle.textContent).toContain("PNL (ROE %)");
-		expect(description()).toBe("Show price change percentage");
+		expect(description()).toBe(`${PNL_DEFINITION} Show price change percentage`);
 		expect(toggle.closest("th")?.querySelector("[hidden]")?.textContent).toBe("Show price change percentage");
 
 		act(() => toggle.click());
 		expect(toggle.getAttribute("aria-label")).toBeNull();
 		expect(toggle.textContent).toContain("PNL (Price Change %)");
-		expect(description()).toBe("Show ROE percentage");
+		expect(description()).toBe(`${PNL_DEFINITION} Show ROE percentage`);
 	});
 
 	it("does not reopen a PnL share card after switching to another account and back", () => {

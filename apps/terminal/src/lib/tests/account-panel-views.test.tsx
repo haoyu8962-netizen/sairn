@@ -79,7 +79,7 @@ it("preserves scroller and toolbar ref targets and optional action padding", () 
 				/>,
 			),
 		);
-		expect(actionsRef.current?.className).toBe("flex shrink-0 items-center gap-2 pl-3");
+		expect(actionsRef.current?.className).toBe("flex shrink-0 items-center gap-2 ps-3");
 	} finally {
 		act(() => root.unmount());
 	}

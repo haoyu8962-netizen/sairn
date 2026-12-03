@@ -9,11 +9,15 @@ import {
 	positionTableCellClass,
 	positionTableHeadClass,
 	positionTableInlineActionClass,
+	positionTableRowClass,
+	positionTableStickyActionsCellClass,
+	positionTableStickyActionsHeadClass,
 } from "@/components/trade/positions/position-table-styles";
 import {
 	positionsPanelRowHoverClass,
 	positionsPanelRowStripeClass,
 } from "@/components/trade/positions/positions-panel-table-styles";
+import { cn } from "@/lib/cn";
 
 const TEST_DIR = dirname(fileURLToPath(import.meta.url));
 const UI_GLOBALS_SOURCE = readFileSync(resolve(TEST_DIR, "../../../../..", "packages/ui/src/globals.css"), "utf8");
@@ -83,7 +87,9 @@ describe("positions table visual contract", () => {
 
 	it("uses eleven independent semantic position columns", () => {
 		expect(POSITIONS_TAB_SOURCE.match(/<TableHead\b/g)).toHaveLength(11);
-		expect(POSITION_ROW_SOURCE.match(/<TableCell\b/g)).toHaveLength(11);
+		expect(POSITION_ROW_SOURCE.match(/<TableCell\b/g)).toHaveLength(10);
+		expect(POSITION_ROW_SOURCE.match(/<TableHead\b/g)).toHaveLength(1);
+		expect(POSITION_ROW_SOURCE).toMatch(/<TableHead\s+scope="row"/u);
 		expect(POSITIONS_TAB_SOURCE).toContain("{t`Size`}");
 		expect(POSITIONS_TAB_SOURCE).toContain("{t`Position Value`}");
 		expect(POSITIONS_TAB_SOURCE).toContain("{t`Entry Price`}");
@@ -147,8 +153,12 @@ describe("positions table visual contract", () => {
 	it("provides header help and switches PNL percentage modes through the Big.js domain metric", () => {
 		expect(POSITIONS_TAB_SOURCE.match(/<Tooltip\b/g)).toHaveLength(5);
 		expect(POSITIONS_TAB_SOURCE).toContain("border-dotted");
-		expect(POSITIONS_TAB_SOURCE).toContain('useState<PositionPnlMode>("roe")');
-		expect(POSITIONS_TAB_SOURCE).toContain('current === "roe" ? "priceChange" : "roe"');
+		expect(POSITIONS_PANEL_SOURCE).toContain('useState<PositionPnlMode>("roe")');
+		expect(POSITIONS_PANEL_SOURCE).toContain("pnlMode={positionPnlMode}");
+		expect(POSITIONS_PANEL_SOURCE).toContain("onPnlModeChange={setPositionPnlMode}");
+		expect(POSITIONS_PANEL_SOURCE).toContain('import type { PositionPnlMode } from "./position-row";');
+		expect(POSITIONS_TAB_SOURCE).not.toContain("useState<PositionPnlMode>");
+		expect(POSITIONS_TAB_SOURCE).toContain('onPnlModeChange(pnlMode === "roe" ? "priceChange" : "roe")');
 		expect(POSITIONS_TAB_SOURCE).toContain("pnlMode={pnlMode}");
 		expect(POSITION_ROW_SOURCE).toContain("getToolbarPositionChangeRatio");
 		expect(POSITION_ROW_SOURCE).toContain('pnlMode === "roe" ? roeDisplay : formatPercent(priceChangeRatio, 1)');
@@ -185,12 +195,14 @@ describe("positions table visual contract", () => {
 	it("shows limit, market, and reverse as direct row actions without a duplicate overflow menu", () => {
 		expect(positionTableInlineActionClass).toContain("h-[26px]");
 		expect(positionTableInlineActionClass).toContain("text-market-close-success");
-		expect(POSITION_ACTIONS_SOURCE).toContain("onClick={onMarketClose}");
-		expect(POSITION_ACTIONS_SOURCE).toContain("onClick={onLimitClose}");
-		expect(POSITION_ACTIONS_SOURCE).toContain("onClick={onReverse}");
+		expect(POSITION_ACTIONS_SOURCE).toContain("onClick={handleMarketClose}");
+		expect(POSITION_ACTIONS_SOURCE).toContain("onClick={handleLimitClose}");
+		expect(POSITION_ACTIONS_SOURCE).toContain("onClick={handleReverse}");
 		expect(POSITION_ACTIONS_SOURCE).not.toContain("<Dropdown");
-		expect(POSITION_ACTIONS_SOURCE).toContain("t`Limit Close`");
-		expect(POSITION_ACTIONS_SOURCE).toContain("t`Reverse Position`");
+		expect(POSITION_ACTIONS_SOURCE).toContain(`t\`Limit Close ${"$"}{displayName}\``);
+		expect(POSITION_ACTIONS_SOURCE).toContain(`t\`Market Close ${"$"}{displayName}\``);
+		expect(POSITION_ACTIONS_SOURCE).toContain(`t\`Reverse ${"$"}{displayName} position\``);
+		expect(POSITION_ROW_SOURCE).toContain("displayName={displayName}");
 		expect(POSITION_ACTIONS_SOURCE).toContain('context: "Order type"');
 		expect(POSITION_ACTIONS_SOURCE).toContain('context: "Position action"');
 		expect(POSITION_ROW_SOURCE).toContain("onClick={handleAdjustMargin}");
@@ -209,6 +221,100 @@ describe("positions table visual contract", () => {
 			expect(source).toMatch(/className="[^"]*!transition-none[^"]*data-disabled:!bg-market-close-danger-disabled/);
 			expect(source).not.toContain("!transition-[background-color]");
 		}
+	});
+
+	it("pins the Actions column to the inline end on an opaque surface that follows the row hover", () => {
+		const head = cn(positionTableHeadClass).split(/\s+/);
+		const corner = cn(positionTableHeadClass, positionTableStickyActionsHeadClass).split(/\s+/);
+		const cell = cn(positionTableCellClass).split(/\s+/);
+		const stickyCell = cn(positionTableCellClass, "pe-5", positionTableStickyActionsCellClass).split(/\s+/);
+		const zIndex = (tokens: readonly string[]) => {
+			const values = tokens.filter((token) => /^z-\d+$/u.test(token)).map((token) => Number(token.slice(2)));
+			expect(values).toHaveLength(1);
+			return values[0];
+		};
+		const group = positionTableRowClass.replace(/^group\//u, "");
+
+		expect(positionTableRowClass).toMatch(/^group\/[a-z-]+$/u);
+		expect(corner).toEqual(expect.arrayContaining(["sticky", "top-0", "end-0", "bg-surface", "text-end"]));
+		expect(corner).not.toContain("text-right");
+		expect(stickyCell).toEqual(
+			expect.arrayContaining([
+				"sticky",
+				"end-0",
+				"bg-surface",
+				`group-hover/${group}:bg-linear-to-r`,
+				`group-hover/${group}:from-fill-hover`,
+				`group-hover/${group}:to-fill-hover`,
+			]),
+		);
+		expect(positionsPanelRowHoverClass).toContain("hover:bg-fill-hover");
+		expect(cell).not.toContain("sticky");
+		expect(zIndex(stickyCell)).toBeLessThan(zIndex(head));
+		expect(zIndex(head)).toBeLessThan(zIndex(corner));
+		for (const tokens of [head, corner, cell, stickyCell]) {
+			expect(tokens.filter((token) => /(?:^|:)(?:left|right)-/u.test(token))).toEqual([]);
+			expect(tokens.filter((token) => /^z-\[/u.test(token))).toEqual([]);
+		}
+		expect(stickyCell.filter((token) => token.includes("transition"))).toEqual([]);
+
+		const tabHeads = POSITIONS_TAB_SOURCE.split(/<TableHead\b/u).slice(1);
+		expect(tabHeads).toHaveLength(11);
+		expect(tabHeads.filter((head) => head.includes("positionTableStickyActionsHeadClass"))).toHaveLength(1);
+		expect(tabHeads[10]).toContain("cn(positionTableHeadClass, positionTableStickyActionsHeadClass");
+		const rowCells = POSITION_ROW_SOURCE.split("<TableCell").slice(1);
+		expect(rowCells.filter((rowCell) => rowCell.includes("positionTableStickyActionsCellClass"))).toHaveLength(1);
+		expect(rowCells.at(-1)).toContain("positionTableStickyActionsCellClass");
+		expect(POSITION_ROW_SOURCE).toContain("positionTableRowClass");
+		expect(POSITION_TABLE_COLUMNS.at(-1)?.id).toBe("actions");
+	});
+
+	it("keeps a focused position control clear of the sticky header row and the sticky Actions column", () => {
+		const headerHeight = /(?:^|\s)h-\[(\d+)px\]/u.exec(positionTableHeadClass)?.[1];
+		const actionsWidth = POSITION_TABLE_COLUMNS.find((column) => column.id === "actions")?.width;
+		const head = cn(positionTableHeadClass).split(/\s+/);
+		const corner = cn(positionTableHeadClass, positionTableStickyActionsHeadClass).split(/\s+/);
+		const cell = cn(positionTableCellClass).split(/\s+/);
+		const stickyCell = cn(positionTableCellClass, "pe-5", positionTableStickyActionsCellClass).split(/\s+/);
+
+		expect(headerHeight).toBe("33");
+		expect(actionsWidth).toBe(232);
+		expect(cell).toEqual(
+			expect.arrayContaining([`[&_button]:scroll-mt-[${headerHeight}px]`, `[&_button]:scroll-me-[${actionsWidth}px]`]),
+		);
+		expect(stickyCell).toEqual(
+			expect.arrayContaining([`[&_button]:scroll-mt-[${headerHeight}px]`, "[&_button]:scroll-me-0"]),
+		);
+		expect(stickyCell).not.toContain(`[&_button]:scroll-me-[${actionsWidth}px]`);
+		expect(head).toContain(`[&_button]:scroll-me-[${actionsWidth}px]`);
+		expect(head.filter((token) => token.includes("scroll-mt"))).toEqual([]);
+		expect(corner).toContain("[&_button]:scroll-me-0");
+		expect(corner).not.toContain(`[&_button]:scroll-me-[${actionsWidth}px]`);
+		expect(POSITIONS_TAB_SOURCE).toContain("onFocus={revealKeyboardFocusedControl}");
+	});
+
+	it("keeps the edge cue of the sticky Actions column pending an operator decision", () => {
+		expect(POSITIONS_TAB_SOURCE).not.toContain("data-overflow-x");
+		expect(POSITIONS_TAB_SOURCE).not.toContain("overflow-x-end");
+		expect(POSITION_TABLE_COLUMNS.find((column) => column.id === "funding")?.width).toBe(78);
+	});
+
+	it("keeps a closing row's inline actions focusable and inert without a hover fill", () => {
+		const tokens = positionTableInlineActionClass.split(/\s+/);
+
+		expect(tokens).toEqual(
+			expect.arrayContaining([
+				"not-aria-disabled:hover:bg-market-close-hover",
+				"not-aria-disabled:hover:text-market-close-fg",
+				"aria-disabled:cursor-not-allowed",
+				"aria-disabled:text-market-close-subtle",
+				"aria-disabled:opacity-50",
+			]),
+		);
+		expect(tokens.filter((token) => token.startsWith("hover:"))).toEqual([]);
+		expect(POSITION_ACTIONS_SOURCE).toContain("aria-disabled={isRowClosing || undefined}");
+		expect(POSITION_ACTIONS_SOURCE).not.toContain("disabled={!canClose || isRowClosing}");
+		expect(POSITION_ACTIONS_SOURCE).not.toContain("disabled={!canReverse || isRowClosing}");
 	});
 
 	it("uses the official mobile disclosure card structure without internal cell dividers", () => {

@@ -560,6 +560,10 @@ msgstr "目標まで証拠金を追加"
 msgid "Add TP/SL"
 msgstr "TP/SL を追加"
 
+#: src/components/trade/positions/position-row.tsx
+msgid "Add TP/SL for {displayName}"
+msgstr ""
+
 #: src/components/trade/positions/position-isolated-margin-modal.tsx
 msgid "Adding margin lowers effective leverage and moves the liquidation price farther away."
 msgstr "証拠金を追加すると実効レバレッジが下がり、清算価格が遠ざかります。"
@@ -573,6 +577,7 @@ msgid "Adjust Isolated Margin"
 msgstr "分離証拠金を調整"
 
 #: src/components/trade/mobile/mobile-position-card.tsx
+#: src/components/trade/positions/position-row.tsx
 msgid "Adjust isolated margin for {displayName}"
 msgstr "{displayName} の分離証拠金を調整"
 
@@ -583,7 +588,6 @@ msgstr "{displayName} の分離証拠金を調整"
 msgid "Adjust leverage"
 msgstr "レバレッジを調整"
 
-#: src/components/trade/positions/position-row.tsx
 #: src/components/trade/positions/position-row.tsx
 msgid "Adjust Margin"
 msgstr "証拠金を調整"
@@ -706,6 +710,7 @@ msgstr "ALO（流動性追加のみ）"
 #: src/components/staking/staking-view.tsx
 #: src/components/trade/components/spot-swap-modal.tsx
 #: src/components/trade/positions/position-isolated-margin-modal.tsx
+#: src/components/trade/positions/position-isolated-margin-modal.tsx
 #: src/components/trade/positions/send-modal.tsx
 #: src/components/trade/positions/send-modal.tsx
 #: src/components/trade/positions/transfer-modal.tsx
@@ -786,6 +791,10 @@ msgstr "このアカウントで別の Circle CCTP 入金が処理中です。�
 #: src/lib/errors/action-error.ts
 msgid "Another funds operation is still in progress for this account. Try again after it finishes."
 msgstr "このアカウントで別の資金操作が進行中です。完了してから再試行してください。"
+
+#: src/hooks/trade/use-position-market-close-action.ts
+msgid "Another Market Close is still in progress. Try again when it finishes."
+msgstr ""
 
 #: src/lib/trade/position-submit-feedback.ts
 msgid "Another order for one of these markets is still being confirmed."
@@ -934,7 +943,6 @@ msgstr "売り"
 #: src/components/trade/positions/history-tab.tsx
 #: src/components/trade/positions/orders-history-tab.tsx
 #: src/components/trade/positions/orders-history-tab.tsx
-#: src/components/trade/positions/position-market-filter.tsx
 #: src/components/trade/positions/send-modal.tsx
 #: src/components/trade/positions/twap-tab.tsx
 #: src/components/trade/tradebox/deposit/funds-route-details.tsx
@@ -945,6 +953,10 @@ msgstr "資産"
 #: src/components/trade/components/market-asset-info.tsx
 msgid "Asset information could not be loaded."
 msgstr "資産情報を読み込めませんでした。"
+
+#: src/components/trade/positions/position-market-filter.tsx
+msgid "Asset: {selectedAsset}"
+msgstr ""
 
 #: src/components/funds-action/funds-action-recovery-host.tsx
 #: src/components/staking/staking-action-modal.tsx
@@ -2311,7 +2323,6 @@ msgstr "累積資金調達率"
 msgid "Cumulative volume: {0}"
 msgstr "累計取引高：{0}"
 
-#: src/components/trade/positions/position-isolated-margin-modal.tsx
 #: src/components/trade/positions/position-market-filter.tsx
 #: src/components/trade/tradebox/account-mode-modal.tsx
 #: src/components/trade/tradebox/margin-mode-modal.tsx
@@ -2331,6 +2342,10 @@ msgstr "現在の損益"
 #: src/components/api-wallet/api-wallet-action-modal.tsx
 msgid "Current validity"
 msgstr "現在の有効期限"
+
+#: src/components/trade/positions/position-isolated-margin-modal.tsx
+msgid "Current: {currentLeverage}"
+msgstr ""
 
 #: src/components/trade/chart/funding-history-panel.tsx
 msgctxt "Funding history range"
@@ -2833,6 +2848,10 @@ msgstr "{0} のトリガー価格を編集"
 #: src/components/trade/positions/position-row.tsx
 msgid "Edit TP/SL"
 msgstr "TP/SL を編集"
+
+#: src/components/trade/positions/position-row.tsx
+msgid "Edit TP/SL for {displayName}"
+msgstr ""
 
 #: src/components/trade/positions/position-isolated-margin-modal.tsx
 msgid "Effective Leverage"
@@ -4170,13 +4189,13 @@ msgid "Limit Buy"
 msgstr "指値買い"
 
 #: src/components/trade/mobile/mobile-position-card.tsx
-#: src/components/trade/positions/position-inline-actions.tsx
 #: src/components/trade/positions/position-limit-close-modal.tsx
 #: src/hooks/trade/use-position-limit-close-submit.ts
 msgid "Limit Close"
 msgstr "指値決済"
 
 #: src/components/trade/mobile/mobile-position-card.tsx
+#: src/components/trade/positions/position-inline-actions.tsx
 msgid "Limit Close {displayName}"
 msgstr "{displayName} を指値決済"
 
@@ -4582,7 +4601,6 @@ msgid "Market clicks currently close the full position immediately for this acco
 msgstr "現在、このアカウントとネットワークでは「成行」をクリックすると、ポジション全体を即時決済します。"
 
 #: src/components/trade/mobile/mobile-position-card.tsx
-#: src/components/trade/positions/position-inline-actions.tsx
 #: src/components/trade/positions/position-market-close-modal.tsx
 #: src/components/trade/positions/position-market-close-modal.tsx
 #: src/lib/trade/order-notification-copy.ts
@@ -4590,6 +4608,7 @@ msgid "Market Close"
 msgstr "成行決済"
 
 #: src/components/trade/mobile/mobile-position-card.tsx
+#: src/components/trade/positions/position-inline-actions.tsx
 msgid "Market Close {displayName}"
 msgstr "{displayName} を成行決済"
 
@@ -6030,6 +6049,7 @@ msgid "Position Value"
 msgstr "ポジション評価額"
 
 #: src/components/trade/positions/position-close-all-modal.tsx
+#: src/components/trade/positions/positions-tab.tsx
 #: src/config/trade.ts
 msgid "Positions"
 msgstr "ポジション"
@@ -6859,10 +6879,10 @@ msgid "Reverse"
 msgstr "ドテン"
 
 #: src/components/trade/mobile/mobile-position-card.tsx
+#: src/components/trade/positions/position-inline-actions.tsx
 msgid "Reverse {displayName} position"
 msgstr "{displayName} ポジションをドテン"
 
-#: src/components/trade/positions/position-inline-actions.tsx
 #: src/components/trade/positions/position-reverse-confirmation-modal.tsx
 #: src/hooks/trade/use-position-reverse-submit.ts
 msgid "Reverse Position"
@@ -7519,6 +7539,11 @@ msgstr "合計数量に対して数量の偏りが大きすぎます"
 #: src/config/orderbook-labels.ts
 msgid "Size unit"
 msgstr "数量の単位"
+
+#: src/components/trade/positions/position-row.tsx
+msgctxt "Position stop-loss price label"
+msgid "SL"
+msgstr ""
 
 #: src/components/trade/tradebox/trade-form-tp-sl.tsx
 #: src/lib/errors/definitions/tpsl.ts
@@ -8930,6 +8955,7 @@ msgstr "このスマートフォンはデスクトップで承認した取引キ
 
 #: src/components/trade/positions/position-limit-close-modal.tsx
 #: src/components/trade/positions/position-market-close-modal.tsx
+#: src/components/trade/positions/position-reverse-confirmation-controller.tsx
 msgid "This position changed sides. Close and reopen this dialog before submitting."
 msgstr "このポジションの売買方向が変わりました。送信する前にダイアログを閉じて開き直してください。"
 
@@ -8944,6 +8970,7 @@ msgstr "このポジションが変更されました。「最大」を再度使
 
 #: src/components/trade/positions/position-limit-close-modal.tsx
 #: src/components/trade/positions/position-market-close-modal.tsx
+#: src/components/trade/positions/position-reverse-confirmation-controller.tsx
 msgid "This position is no longer open."
 msgstr "このポジションはすでに決済されています。"
 
@@ -9192,6 +9219,15 @@ msgstr "ロック総額"
 msgid "Total volume"
 msgstr "総取引高"
 
+#: src/components/trade/positions/position-row.tsx
+msgctxt "Position take-profit price label"
+msgid "TP"
+msgstr ""
+
+#: src/components/trade/positions/position-row.tsx
+msgid "TP {tpDisplay} SL {slDisplay}"
+msgstr ""
+
 #: src/config/trade.ts
 msgctxt "Compact order type"
 msgid "TP Limit"
@@ -9230,6 +9266,7 @@ msgid "TP/SL"
 msgstr "TP/SL"
 
 #: src/components/trade/mobile/mobile-position-card.tsx
+#: src/components/trade/positions/position-row.tsx
 msgid "TP/SL for {displayName}"
 msgstr "{displayName} の TP/SL"
 
@@ -9344,6 +9381,7 @@ msgid "Trading data changed before the order modification could be submitted."
 msgstr "注文変更を送信する前に取引データが変更されました。"
 
 #: src/components/trade/positions/position-isolated-margin-modal.tsx
+#: src/components/trade/positions/position-reverse-confirmation-controller.tsx
 #: src/components/trade/positions/position-tpsl-modal.tsx
 #: src/components/trade/positions/position-tpsl-modal.tsx
 #: src/components/trade/positions/position-tpsl-modal.tsx
@@ -9934,8 +9972,8 @@ msgid "USDC"
 msgstr "USDC"
 
 #: src/components/trade/positions/position-isolated-margin-modal.tsx
-msgid "USDC Amount"
-msgstr "USDC 金額"
+#~ msgid "USDC Amount"
+#~ msgstr "USDC 金額"
 
 #: src/components/trade/tradebox/embedded-deposit-auto-bridge.tsx
 msgid "USDC deposit confirmed on Arbitrum"

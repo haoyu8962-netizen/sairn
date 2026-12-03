@@ -552,6 +552,10 @@ msgstr "Adicionar margem até o alvo"
 msgid "Add TP/SL"
 msgstr "Adicionar TP/SL"
 
+#: src/components/trade/positions/position-row.tsx
+msgid "Add TP/SL for {displayName}"
+msgstr ""
+
 #: src/components/trade/positions/position-isolated-margin-modal.tsx
 msgid "Adding margin lowers effective leverage and moves the liquidation price farther away."
 msgstr "Adicionar margem reduz a alavancagem efetiva e afasta o preço de liquidação."
@@ -565,6 +569,7 @@ msgid "Adjust Isolated Margin"
 msgstr "Ajustar margem isolada"
 
 #: src/components/trade/mobile/mobile-position-card.tsx
+#: src/components/trade/positions/position-row.tsx
 msgid "Adjust isolated margin for {displayName}"
 msgstr "Ajustar margem isolada de {displayName}"
 
@@ -575,7 +580,6 @@ msgstr "Ajustar margem isolada de {displayName}"
 msgid "Adjust leverage"
 msgstr "Ajustar alavancagem"
 
-#: src/components/trade/positions/position-row.tsx
 #: src/components/trade/positions/position-row.tsx
 msgid "Adjust Margin"
 msgstr "Ajustar margem"
@@ -698,6 +702,7 @@ msgstr "ALO (apenas adicionar liquidez)"
 #: src/components/staking/staking-view.tsx
 #: src/components/trade/components/spot-swap-modal.tsx
 #: src/components/trade/positions/position-isolated-margin-modal.tsx
+#: src/components/trade/positions/position-isolated-margin-modal.tsx
 #: src/components/trade/positions/send-modal.tsx
 #: src/components/trade/positions/send-modal.tsx
 #: src/components/trade/positions/transfer-modal.tsx
@@ -778,6 +783,10 @@ msgstr "Outro depósito Circle CCTP ainda está pendente para esta conta. Aguard
 #: src/lib/errors/action-error.ts
 msgid "Another funds operation is still in progress for this account. Try again after it finishes."
 msgstr "Outra operação de fundos ainda está em andamento para esta conta. Tente novamente após a conclusão."
+
+#: src/hooks/trade/use-position-market-close-action.ts
+msgid "Another Market Close is still in progress. Try again when it finishes."
+msgstr ""
 
 #: src/lib/trade/position-submit-feedback.ts
 msgid "Another order for one of these markets is still being confirmed."
@@ -922,7 +931,6 @@ msgstr "Venda"
 #: src/components/trade/positions/history-tab.tsx
 #: src/components/trade/positions/orders-history-tab.tsx
 #: src/components/trade/positions/orders-history-tab.tsx
-#: src/components/trade/positions/position-market-filter.tsx
 #: src/components/trade/positions/send-modal.tsx
 #: src/components/trade/positions/twap-tab.tsx
 #: src/components/trade/tradebox/deposit/funds-route-details.tsx
@@ -933,6 +941,10 @@ msgstr "Ativo"
 #: src/components/trade/components/market-asset-info.tsx
 msgid "Asset information could not be loaded."
 msgstr "Não foi possível carregar as informações do ativo."
+
+#: src/components/trade/positions/position-market-filter.tsx
+msgid "Asset: {selectedAsset}"
+msgstr ""
 
 #: src/components/funds-action/funds-action-recovery-host.tsx
 #: src/components/staking/staking-action-modal.tsx
@@ -2283,7 +2295,6 @@ msgstr "Taxa de financiamento acumulada"
 msgid "Cumulative volume: {0}"
 msgstr "Volume acumulado: {0}"
 
-#: src/components/trade/positions/position-isolated-margin-modal.tsx
 #: src/components/trade/positions/position-market-filter.tsx
 #: src/components/trade/tradebox/account-mode-modal.tsx
 #: src/components/trade/tradebox/margin-mode-modal.tsx
@@ -2303,6 +2314,10 @@ msgstr "PNL atual"
 #: src/components/api-wallet/api-wallet-action-modal.tsx
 msgid "Current validity"
 msgstr "Validade atual"
+
+#: src/components/trade/positions/position-isolated-margin-modal.tsx
+msgid "Current: {currentLeverage}"
+msgstr ""
 
 #: src/components/trade/chart/funding-history-panel.tsx
 msgctxt "Funding history range"
@@ -2797,6 +2812,10 @@ msgstr "Editar preço de gatilho de {0}"
 #: src/components/trade/positions/position-row.tsx
 msgid "Edit TP/SL"
 msgstr "Editar TP/SL"
+
+#: src/components/trade/positions/position-row.tsx
+msgid "Edit TP/SL for {displayName}"
+msgstr ""
 
 #: src/components/trade/positions/position-isolated-margin-modal.tsx
 msgid "Effective Leverage"
@@ -4101,13 +4120,13 @@ msgid "Limit Buy"
 msgstr "Compra limite"
 
 #: src/components/trade/mobile/mobile-position-card.tsx
-#: src/components/trade/positions/position-inline-actions.tsx
 #: src/components/trade/positions/position-limit-close-modal.tsx
 #: src/hooks/trade/use-position-limit-close-submit.ts
 msgid "Limit Close"
 msgstr "Fechar com limite"
 
 #: src/components/trade/mobile/mobile-position-card.tsx
+#: src/components/trade/positions/position-inline-actions.tsx
 msgid "Limit Close {displayName}"
 msgstr "Fechar {displayName} com limite"
 
@@ -4501,7 +4520,6 @@ msgid "Market clicks currently close the full position immediately for this acco
 msgstr "Atualmente, clicar em \"Mercado\" fecha imediatamente toda a posição para esta conta e rede."
 
 #: src/components/trade/mobile/mobile-position-card.tsx
-#: src/components/trade/positions/position-inline-actions.tsx
 #: src/components/trade/positions/position-market-close-modal.tsx
 #: src/components/trade/positions/position-market-close-modal.tsx
 #: src/lib/trade/order-notification-copy.ts
@@ -4509,6 +4527,7 @@ msgid "Market Close"
 msgstr "Fechar a mercado"
 
 #: src/components/trade/mobile/mobile-position-card.tsx
+#: src/components/trade/positions/position-inline-actions.tsx
 msgid "Market Close {displayName}"
 msgstr "Fechar {displayName} a mercado"
 
@@ -5927,6 +5946,7 @@ msgid "Position Value"
 msgstr "Valor da posição"
 
 #: src/components/trade/positions/position-close-all-modal.tsx
+#: src/components/trade/positions/positions-tab.tsx
 #: src/config/trade.ts
 msgid "Positions"
 msgstr "Posições"
@@ -6720,10 +6740,10 @@ msgid "Reverse"
 msgstr "Inverter"
 
 #: src/components/trade/mobile/mobile-position-card.tsx
+#: src/components/trade/positions/position-inline-actions.tsx
 msgid "Reverse {displayName} position"
 msgstr "Inverter posição de {displayName}"
 
-#: src/components/trade/positions/position-inline-actions.tsx
 #: src/components/trade/positions/position-reverse-confirmation-modal.tsx
 #: src/hooks/trade/use-position-reverse-submit.ts
 msgid "Reverse Position"
@@ -7368,6 +7388,11 @@ msgstr "A inclinação de tamanho é muito agressiva para o tamanho total"
 #: src/config/orderbook-labels.ts
 msgid "Size unit"
 msgstr "Unidade de tamanho"
+
+#: src/components/trade/positions/position-row.tsx
+msgctxt "Position stop-loss price label"
+msgid "SL"
+msgstr ""
 
 #: src/components/trade/tradebox/trade-form-tp-sl.tsx
 #: src/lib/errors/definitions/tpsl.ts
@@ -8739,6 +8764,7 @@ msgstr "Este celular usa uma chave de negociação aprovada no desktop. Esta aç
 
 #: src/components/trade/positions/position-limit-close-modal.tsx
 #: src/components/trade/positions/position-market-close-modal.tsx
+#: src/components/trade/positions/position-reverse-confirmation-controller.tsx
 msgid "This position changed sides. Close and reopen this dialog before submitting."
 msgstr "Esta posição mudou de lado. Feche e reabra esta janela antes de enviar."
 
@@ -8753,6 +8779,7 @@ msgstr "Esta posição mudou. Use Máx. novamente ou insira um valor."
 
 #: src/components/trade/positions/position-limit-close-modal.tsx
 #: src/components/trade/positions/position-market-close-modal.tsx
+#: src/components/trade/positions/position-reverse-confirmation-controller.tsx
 msgid "This position is no longer open."
 msgstr "Esta posição não está mais aberta."
 
@@ -9001,6 +9028,15 @@ msgstr "Valor total bloqueado"
 msgid "Total volume"
 msgstr "Volume total"
 
+#: src/components/trade/positions/position-row.tsx
+msgctxt "Position take-profit price label"
+msgid "TP"
+msgstr ""
+
+#: src/components/trade/positions/position-row.tsx
+msgid "TP {tpDisplay} SL {slDisplay}"
+msgstr ""
+
 #: src/config/trade.ts
 msgctxt "Compact order type"
 msgid "TP Limit"
@@ -9039,6 +9075,7 @@ msgid "TP/SL"
 msgstr "TP/SL"
 
 #: src/components/trade/mobile/mobile-position-card.tsx
+#: src/components/trade/positions/position-row.tsx
 msgid "TP/SL for {displayName}"
 msgstr "TP/SL para {displayName}"
 
@@ -9145,6 +9182,7 @@ msgid "Trading data changed before the order modification could be submitted."
 msgstr "Os dados de negociação mudaram antes que a modificação da ordem pudesse ser enviada."
 
 #: src/components/trade/positions/position-isolated-margin-modal.tsx
+#: src/components/trade/positions/position-reverse-confirmation-controller.tsx
 #: src/components/trade/positions/position-tpsl-modal.tsx
 #: src/components/trade/positions/position-tpsl-modal.tsx
 #: src/components/trade/positions/position-tpsl-modal.tsx
@@ -9731,8 +9769,8 @@ msgid "USDC"
 msgstr "USDC"
 
 #: src/components/trade/positions/position-isolated-margin-modal.tsx
-msgid "USDC Amount"
-msgstr "Valor em USDC"
+#~ msgid "USDC Amount"
+#~ msgstr "Valor em USDC"
 
 #: src/components/trade/tradebox/embedded-deposit-auto-bridge.tsx
 msgid "USDC deposit confirmed on Arbitrum"
