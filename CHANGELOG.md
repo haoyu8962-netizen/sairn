@@ -90,6 +90,12 @@ changes, not evidence that a build has been deployed or accepted on real devices
 
 ### Changed
 
+- Trading is blocked when the IP location service places a visitor in Myanmar, in Crimea (including
+  Sevastopol) or in the Donetsk or Luhansk region of Ukraine, which the Terms (§2.2) name as restricted.
+  Visitors there can still browse. IP location is less precise for these regions: the whole Donetsk and
+  Luhansk regions are blocked, and a visitor in Ukraine whose region the service cannot determine sees
+  that the region cannot be verified instead of being able to trade (ADR 0062). The website's release
+  check now fails while the live terminal does not block these places.
 - On phones, email and WalletConnect now appear before “Link Desktop Wallet”. Signed-in users see “Reconnect wallet” first.
 
 - Preview order values and fees on desktop and mobile by entering prices and sizes before connecting a wallet or funding an account. Connecting keeps the draft.

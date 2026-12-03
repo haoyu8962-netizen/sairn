@@ -381,7 +381,8 @@ response requires a two-letter uppercase country code and the core proxy, Tor,
 and anonymous boolean threat fields. When IPdata returns its separate VPN or
 iCloud Private Relay signals, either one also blocks the action. Countries with
 region-specific restrictions require a valid region code; in particular, a
-Canada response without a region is unresolved and cannot permit a deposit.
+Canada or Ukraine response without a region is unresolved and cannot permit a
+deposit (ADR 0062).
 
 Production deployment preflight validation requires `IPDATA_API_KEY` in the
 runtime environment. Its value must be non-empty and unquoted. Operators must
