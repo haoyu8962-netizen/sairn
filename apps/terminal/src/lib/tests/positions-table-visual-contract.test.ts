@@ -122,10 +122,11 @@ describe("positions table visual contract", () => {
 		expect(CLOSE_ALL_ACTION_SOURCE).toContain("Close all is unavailable until every position market has loaded.");
 	});
 
-	it("uses native horizontal overflow without hiding the vertical scroll affordance", () => {
-		expect(POSITIONS_TAB_SOURCE).not.toContain("[&_[data-slot=scroll-area-scrollbar]]:hidden");
+	it("scrolls the rows through the shared scrollbar-free ScrollArea", () => {
+		expect(POSITIONS_TAB_SOURCE).toContain('import { ScrollArea } from "@/components/ui/scroll-area";');
 		expect(POSITIONS_TAB_SOURCE).toContain("[&_[data-slot=scroll-area-viewport]]:overscroll-x-none");
-		expect(POSITIONS_TAB_SOURCE).not.toContain('<ScrollBar orientation="horizontal"');
+		expect(POSITIONS_TAB_SOURCE).not.toContain("scroll-area-scrollbar");
+		expect(POSITIONS_TAB_SOURCE).not.toContain("ScrollBar");
 	});
 
 	it("keeps position identity and financial values visible without compact-number loss", () => {

@@ -90,6 +90,10 @@ changes, not evidence that a build has been deployed or accepted on real devices
 
 ### Changed
 
+- The desktop account tables (Positions, Open Orders, TWAP, histories, Balances and the others) no longer
+  show scrollbars. They still scroll with the mouse wheel, a trackpad, touch and the arrow keys; Shift + wheel
+  scrolls a wide table sideways.
+
 - On phones, email and WalletConnect now appear before “Link Desktop Wallet”. Signed-in users see “Reconnect wallet” first.
 
 - Preview order values and fees on desktop and mobile by entering prices and sizes before connecting a wallet or funding an account. Connecting keeps the draft.

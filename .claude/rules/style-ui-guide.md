@@ -21,6 +21,11 @@
 - The TWAP sub-tabs stay underlined tabs, not chips, as on the official terminal, because they switch a view rather than filter one. They start on the text edge of the account tabs (phone: row `px-3.5`, tab `px-2.5`; desktop: row `px-5`, tab `px-3`, like the account header), use the account tabs' `font-medium`, and draw the underline under the label only. A sub-tab row never takes its own side padding or a bolder weight.
 - An unfiltered filter shows the name of what it filters (`Type`, `Direction`, `Status`), on desktop and on phones alike, never `All …` on one layout only. `account-tab-subrow-contract.test.ts` pins these as source strings; it does not measure a browser. The phone account tab strip reserves its trailing fade with logical `ps-3.5 pe-7` and `end-0` (`rtl:bg-linear-to-l`), so the first tab's text aligns with the second row in both left-to-right and right-to-left layouts.
 
+### Account table scrolling
+
+- The desktop account tables (every tab of the account panel) scroll without a visible scrollbar, by the operator's decision of 2026-12-03, which reverses the vertical scrollbar restored for the positions tab on 2026-08-04. The shared `ScrollArea` (`components/ui/scroll-area.tsx`) renders only the Base UI viewport: it scrolls on both axes with the wheel, a trackpad and touch, hides the native bars, and is focusable while its content overflows, so the arrow keys scroll it too. A mouse without a horizontal wheel reaches columns beyond the panel width with Shift + wheel or the keyboard.
+- Do not add a `Scrollbar`, `Thumb` or `Corner` back to the wrapper or beside it in a tab. `scroll-area.test.tsx` renders the wrapper with content overflowing on both axes and fails on any of them; `positions-table-visual-contract.test.ts` keeps the positions tab on the shared wrapper.
+
 ### Touch feedback
 
 - Every tappable surface that is reachable on the mobile terminal must show press feedback, not only hover: use `TOUCH_PRESS_CLASS` (`active:bg-fill-weak`) or `TOUCH_PRESS_FADE_CLASS` (`active:opacity-60`) from `@/components/ui/touch-press`. Hover-only styling (`hover:*`, `min-[1001px]:hover:*`) is invisible on touch screens.
