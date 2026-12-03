@@ -250,9 +250,10 @@ changes, not evidence that a build has been deployed or accepted on real devices
     entry price and estimated PnL while the position is loading, failed, stale, closed or has changed sides;
     their mark price is unchanged. The TP/SL dialog also waits for current open orders before it fills in an
     existing take-profit or stop-loss, so opening it on stale orders no longer ends in a false “Trading data
-    changed” notice, and it stays marked as busy for screen readers until those orders arrive. The phone card no
-    longer shows “no TP/SL” while open orders are loading, stale or failed, and the phone Positions tab no longer
-    marks itself busy when its data has failed or is stale.
+    changed” notice, and it stays marked as busy for screen readers until those orders arrive. A TP/SL dialog
+    closed while it shows “No active positions.” keeps that message instead of switching to a loading state as it
+    fades out. The phone card no longer shows “no TP/SL” while open orders are loading, stale or failed, and the
+    phone Positions tab no longer marks itself busy when its data has failed or is stale.
   - Position values no longer round with guessed decimals while a market's details are missing: the desktop row
     and the phone card show the exchange's exact size and its prices with up to eight decimals. The PnL share
     card writes prices with the same digits as the row.
@@ -272,7 +273,8 @@ changes, not evidence that a build has been deployed or accepted on real devices
     closes during submission, and the PnL share card no longer reopens with another account's data.
   - The Reverse confirmation says when the position was closed, changed sides, or changed size or margin mode
     while it was open, and disables its confirm button while the position differs from what you confirmed; it is
-    also disabled while positions or markets are loading or stale.
+    also disabled while positions are loading, stale or failed to load, or while markets are loading or failed to
+    load.
   - Clicking Market Close while another Market Close is still in progress shows a short notice instead of doing
     nothing, and the “closing” state shows only for the account and network that started the close. A Market
     Close running in the background no longer stops Deposit, Settings, Swap, Send, Transfer, Link mobile device or
