@@ -38,7 +38,7 @@
 | 探针自测 | `tests/browser/layout-integrity.pw.ts`（共用配置） | 四项通过 |
 | 金库列表与详情，320 / 375 / 1440px，en 与 zh | `tests/browser/vaults-list.pw.ts`（共用配置） | 12 项无发现 |
 | 交易页手机历史卡片（成交、委托、资金费），320 / 375 / 393px，en 与 zh，展开全部（另含 320px HIP-3 身份回归项） | `tests/browser/mobile-history-cards.pw.ts`（独立配置，`pnpm --dir apps/terminal test:browser:mobile-history-cards`，端口 4191，缓存 `node_modules/.vite-mobile-history-cards`） | 现行直接断言零发现（原 2026-11-21 / 2026-11-24 待处理清单已清空移除） |
-| 有数据的账户表格：桌面账户面板（持仓、当前委托、TWAP 当前 / 历史 / 成交、成交历史、资金费、委托历史）放在真实桌面网格里，1440 / 1100px；手机账户视图同样六个页签（八个视图，不含余额页签）、卡片全部展开，390px；另在 320 / 375 / 390px 检查手机持仓卡片的盈亏单行，在 1440 / 1100px 以英文与阿拉伯文检查桌面持仓表的固定操作栏、焦点环、region 状态、列对齐（含溢出的盈亏）与键盘焦点；14 种界面语言 | `tests/browser/account-tables.pw.ts`（独立配置，`pnpm --dir apps/terminal test:browser:account-tables`，端口 4192，缓存 `node_modules/.vite-account-tables`；2026-12-01 本机 Chrome 两次全套分别为 17.6 分钟和 5.0 分钟（同一台共享机器，负载不同），CI 由 `account-tables-browser.yml` 分三片运行，2026-12-02 在 PR #66 首跑时每片 3.5–7.2 分钟，含安装依赖与浏览器） | 英文清单 `EN_PENDING` 与各语言独有清单 `LOCALE_ONLY_PENDING`，见下；只在 Linux 上出现的读数另列在 `LINUX_EN_PENDING`、`LINUX_LOCALE_ONLY_PENDING` 与 `LINUX_COLUMN_PENDING`（见「Linux 读数」）；盈亏单行直接断言零问题；固定操作栏盖住的正文登记在 `STICKY_COVERED_PENDING`（见「持仓表的固定操作栏」） |
+| 有数据的账户表格：桌面账户面板（持仓、当前委托、TWAP 当前 / 历史 / 成交、成交历史、资金费、委托历史）放在真实桌面网格里，1440 / 1100px；手机账户视图同样六个页签（八个视图，不含余额页签）、卡片全部展开，390px；另在 320 / 375 / 390px 检查手机持仓卡片的盈亏单行，在 1440 / 1100px 以英文与阿拉伯文检查桌面持仓表的固定操作栏、焦点环、region 状态、列对齐（含溢出的盈亏）与键盘焦点，在 1440 / 1100 / 1001px 以英文与阿拉伯文检查空的当前委托页签提示是否居中可见；14 种界面语言 | `tests/browser/account-tables.pw.ts`（独立配置，`pnpm --dir apps/terminal test:browser:account-tables`，端口 4192，缓存 `node_modules/.vite-account-tables`；2026-12-01 本机 Chrome 两次全套分别为 17.6 分钟和 5.0 分钟（同一台共享机器，负载不同），CI 由 `account-tables-browser.yml` 分三片运行，2026-12-02 在 PR #66 首跑时每片 3.5–7.2 分钟，含安装依赖与浏览器） | 英文清单 `EN_PENDING` 与各语言独有清单 `LOCALE_ONLY_PENDING`，见下；只在 Linux 上出现的读数另列在 `LINUX_EN_PENDING`、`LINUX_LOCALE_ONLY_PENDING` 与 `LINUX_COLUMN_PENDING`（见「Linux 读数」）；盈亏单行直接断言零问题；固定操作栏盖住的正文登记在 `STICKY_COVERED_PENDING`（见「持仓表的固定操作栏」）；阿拉伯文滚到行内结束时空委托提示的偏移登记在 `EMPTY_ORDERS_RTL_END_PENDING`（见「空的当前委托页签」） |
 | Portfolio 概览（14 日成交量、费率、汇总、收益曲线，有数据），1440 / 1100 / 390px，14 种语言；三个下拉框逐个选过每个值，各读一次展开的选项列表，汇总金额不得换行 | `tests/browser/portfolio-overview.pw.ts`（独立配置，`pnpm --dir apps/terminal test:browser:portfolio-overview`，端口 4193，缓存 `node_modules/.vite-portfolio-overview`，约 4 分钟） | 直接断言零发现（2026-12-01） |
 | 手机下单首行（订单类型、保证金、杠杆）与订单类型菜单，320 / 375 / 390px，14 种语言，全仓与逐仓，八种订单类型逐个选中；桌面下单头部（保证金、杠杆、账户卡片与市价 / 限价 / 高级页签）与高级订单菜单，1440 / 1100px | `tests/browser/order-type-locales.pw.ts`（独立配置，`pnpm --dir apps/terminal test:browser:order-type-locales`，端口 4195，与订单录入夹具共用 `node_modules/.vite-mobile-trade-all-orders` 缓存，不要和订单录入套件同时跑；约 25 分钟） | 手机直接断言零发现且不超过两行；桌面直接断言零发现（2026-12-01 修复后），见下 |
 | 弹窗与菜单（有账户数据）：持仓行打开的市价平仓、限价平仓、反向开仓、TP/SL、逐仓保证金、盈亏分享，夹具打开的杠杆、保证金模式、划转、发送、存款、提款；账户各页签工具栏的筛选菜单；1440 与 390px，14 种语言 | `tests/browser/locale-dialogs.pw.ts`（独立配置，`pnpm --dir apps/terminal test:browser:locale-dialogs`，端口 4194，缓存 `node_modules/.vite-locale-dialogs`，约 11 分钟） | 英文与各语言清单都为空（2026-12-01） |
@@ -82,7 +82,7 @@ CJK 字体：macOS 上中文、日文由 PingFang SC / TC 绘制，韩文由 App
 
 同日修复（负责人批准方案后）：卡片和页签都改为 `repeat(3, minmax(min-content, 1fr))`，内容放得下时仍三等分，放不下的那一栏按内容取宽；卡片标签与值从 `w-full`（百分比宽度让最小内容宽度算成 0，列宽规则不起作用，试验时 es 仍是 73/65）改为 `self-stretch`。只改页签列宽时，1440 宽 vi、es、pt、fr、ru、ar 的止盈两种仍放不下（文字空间 104–135px，最长 ru `Тейк-профит рыночный` 165），所以高级页签和手机触发器一样用 `Compact order type` 短名，并给 fr、vi、ar 补上带 `TP` 的短名（`TP Market` 67、`TP thị trường` 86、`TP بسعر السوق` 93px）。修复后 1440 宽三个页签多为 75 / 75 / 92px（中文 81 / 81 / 81，es 选中止损市价时 64 / 64 / 115），1100 宽多为 95 / 95 / 95；es 杠杆卡片按内容加宽，其余卡片仍等宽；头部高度在两个宽度、14 种语言、六种高级类型下都是 140px，与改前相同。两份清单删除，测试直接断言英文与各语言都零发现，并断言高级页签的 `title` 等于菜单里的全名。容器 12.4375rem 及以下仍三等分并截断，这个宽度不在默认几何里，套件没有读。高级订单菜单本身在两个宽度、14 种语言下零发现。记录见 [任务记录](work-memory/sessions/2026-12-01-desktop-order-header-truncation.md)。
 
-CI 的浏览器分片覆盖金库列表与详情。账户表格夹具由 2026-12-01 加入的独立工作流 `.github/workflows/account-tables-browser.yml` 分三片运行，2026-12-02 在 PR #66 上首次运行：每个逐语言对照后面跟一个手机盈亏检查和两个桌面持仓表的短检查（2026-12-03 起共十二个用例，见「持仓表的固定操作栏」），按用例分片后每片各得一个对照和三个短检查；它不放进 `Terminal Browser Tests` 的两个分片：那两片在运行 46261473604 里已用 25 分钟限额中的 13–14 分钟（PR #66 上为 15.3 与 10.8 分钟，含安装依赖与浏览器），而本机实测全套最长 17.6 分钟。探针自测、手机历史夹具、Portfolio 概览夹具、弹窗夹具和订单类型多语言夹具目前使用本地命令运行：读数依赖本机字体（中日韩、印地、阿拉伯文落到系统字体），清单都是 macOS Chrome 上读的。CI 的订单录入套件只跑同一夹具的英文与中文检查（`mobile-trade-all-orders.pw.ts`，订单类型标签不截断、不超过两行）。
+CI 的浏览器分片覆盖金库列表与详情。账户表格夹具由 2026-12-01 加入的独立工作流 `.github/workflows/account-tables-browser.yml` 分三片运行，2026-12-02 在 PR #66 上首次运行：每个逐语言对照后面跟一个手机盈亏检查、两个桌面持仓表的短检查和一个空的当前委托页签检查（2026-12-03 起共十五个用例，见「持仓表的固定操作栏」与「空的当前委托页签」），按用例分片后每片各得一个对照和四个短检查；它不放进 `Terminal Browser Tests` 的两个分片：那两片在运行 46261473604 里已用 25 分钟限额中的 13–14 分钟（PR #66 上为 15.3 与 10.8 分钟，含安装依赖与浏览器），而本机实测全套最长 17.6 分钟。探针自测、手机历史夹具、Portfolio 概览夹具、弹窗夹具和订单类型多语言夹具目前使用本地命令运行：读数依赖本机字体（中日韩、印地、阿拉伯文落到系统字体），清单都是 macOS Chrome 上读的。CI 的订单录入套件只跑同一夹具的英文与中文检查（`mobile-trade-all-orders.pw.ts`，订单类型标签不截断、不超过两行）。
 
 ### 持仓表的固定操作栏（2026-12-03）
 
@@ -116,6 +116,29 @@ CI 的浏览器分片覆盖金库列表与详情。账户表格夹具由 2026-12
 - 补修后的写法：通过（14.8 秒）。
 
 随后 4192 端口空出，用原命令 `pnpm --dir apps/terminal test:browser:account-tables` 在补修后的源码上跑完整套件：12 个用例全部通过，用时 5.7 分钟（本机 macOS Chrome，2026-12-03）。
+
+### 空的当前委托页签（2026-12-03）
+
+账户没有当前委托时，当前委托页签在只有表头的表格（`min-w-[1280px]`）下面显示两行提示（「No open orders.」和一行说明；筛选后为空时是另一句，放在同一个块里，没有单独量）。这个块是 `sticky left-0 w-full`（`orders-tab.tsx`）。它是滚动视口的直接子元素时，`w-full` 等于视口的可见宽度，`sticky left-0` 让它在表头横向滚动时留在视口里，提示居中在面板里。
+
+`14b5294b3` 之后的复审发现：那次改动为了让持仓表的 region 跟随内容，让共用的 `ScrollArea` 把每个页签的内容都放进 Base UI 的 `ScrollArea.Content`。`Content` 的 `min-width: fit-content` 使它和表格一样宽，块的 `w-full` 随之变成 1280px，粘性定位没有可移动的余地：提示居中在整张表里，而不是面板里；横向滚动时跟着表走；1001px 窗口里说明那一行被视口边缘截掉。补修只在带 `scrollableRegionLabel` 的包装里渲染 `Content`，目前只有持仓页签。其余页签的内容回到视口里，与这条分支之前的 DOM 相同（`.claude/rules/style-ui-guide.md`「Account table scrolling」）。
+
+检查方法：夹具加了 `?orders=none`，让当前委托订阅返回空列表。`account-tables.pw.ts` 在 1440、1100、1001px 三个宽度（账户面板视口 1165、781、710px）下，用英文与阿拉伯文打开当前委托页签，等提示的两行出现后，分别滚到行内起点和行内结束，读视口里表格之外的每一行文字。要求每行的中心离视口中心不超过 1px，并且整行都在视口内。读数来自本机 macOS Chrome。
+
+- 带 `Content` 的写法：只把 `scroll-area.tsx` 换回 `14b5294b3` 的版本，三个用例都失败。
+  - 偏移：三个宽度依次为英文在行内起点偏 +57.5 / +249.5 / +285px，行内结束偏 −57.5 / −249.5 / −285px；阿拉伯文方向相反。测试四舍五入成整数报告。
+  - 1001px 时说明那一行还超出视口（视口 3.0–713.0）：英文在行内起点为 506.1–779.9，行内结束为 −63.9–209.9；阿拉伯文在行内起点为 −33.7–179.7，行内结束为 536.3–749.7。
+- 补修后：三个用例都通过（1.3 分钟）。下面登记的阿拉伯文行内结束读数除外，它按登记值比较。
+
+登记的读数：阿拉伯文滚到行内结束时，两行都偏离视口中心 115 / 499 / 570px，正好等于三个宽度下的横向滚动范围（1280 − 1165、1280 − 781、1280 − 710）。
+
+- 原因：块的 `left-0` 是物理方向。从右往左的布局里，滚向行内结束（左侧）时内容向右移，`left-0` 只拦住块的左边越过视口左边，不拦它向右移，所以提示跟着表格移过整个滚动范围。1100 与 1001px 时整段提示都移出视口。
+- 来源：复审在这条分支之前的 DOM 上读到同样的偏移，说明那一行在 1100 与 1001px 时完全不可见。`left-0` 来自 `0dfdef3f3`（2026-08-05），不是这次改动造成的，而且在复审的问题范围之外，所以原样登记在 `EMPTY_ORDERS_RTL_END_PENDING`。
+- 修法：改成逻辑方向的 `start-0` 应当能让块留在视口里，但没有验证。改了以后要清空这份清单。
+
+英文两端与阿拉伯文行内起点直接断言零问题。
+
+补修后用原命令 `pnpm --dir apps/terminal test:browser:account-tables`（端口 4192）跑完整套件：15 个用例全部通过，用时 12.2 分钟（本机 macOS Chrome，2026-12-03）。跑的同时，本机还在跑本组的单元测试和其他组的任务，所以比上一次的 5.7 分钟慢。
 
 ### Linux 读数（2026-12-02）
 

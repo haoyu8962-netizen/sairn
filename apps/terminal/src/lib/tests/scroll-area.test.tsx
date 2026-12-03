@@ -234,4 +234,17 @@ describe("ScrollArea", () => {
 		expect(viewport.getAttribute("role")).toBe("presentation");
 		expect(viewport.hasAttribute("aria-label")).toBe(false);
 	});
+
+	it("keeps an unlabelled wrapper's children directly in the viewport, so their widths follow the visible width", async () => {
+		const viewport = await renderMeasured({
+			clientHeight: 160,
+			scrollHeight: 600,
+			clientWidth: 256,
+			scrollWidth: 1200,
+		});
+
+		expect(container.querySelector('[data-slot="scroll-area-content"]')).toBeNull();
+		expect(viewport.children).toHaveLength(1);
+		expect(viewport.firstElementChild?.textContent).toBe("Account table content");
+	});
 });

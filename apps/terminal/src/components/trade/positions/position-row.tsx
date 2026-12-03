@@ -15,7 +15,7 @@ import { formatCollateralAmount, getCollateralSymbol } from "@/lib/trade/collate
 import { getMarketPriceFormatOptions } from "@/lib/trade/market-price-format";
 import { toBig } from "@/lib/trade/numbers";
 import type { TpSlOrderInfo } from "@/lib/trade/open-orders";
-import { getPositionMarketName } from "@/lib/trade/position-market-name";
+import { getPositionRowMarketName } from "@/lib/trade/position-market-name";
 import type { Side } from "@/lib/trade/types";
 import { getValueColorClass } from "@/lib/ui/value-color";
 import { AssetBadge } from "../components/asset-badge";
@@ -99,7 +99,7 @@ export function PositionRow({
 	const assetId = market?.assetId;
 	const szDecimals = market?.szDecimals;
 	const markPxValue = toBig(markPxRaw);
-	const displayName = getPositionMarketName(market, p.coin, p.dex);
+	const displayName = getPositionRowMarketName(market, p.coin, p.dex);
 	const shareSymbol = market?.pairName ?? p.coin;
 	const sizeSymbol = market?.shortName ?? p.coin.split(":").pop() ?? p.coin;
 	const marginConstraint = market?.kind === "spot" ? undefined : getPerpMarginConstraint(market);

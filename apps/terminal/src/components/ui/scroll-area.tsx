@@ -24,7 +24,11 @@ const ScrollArea = forwardRef<HTMLDivElement, ScrollAreaProps>(
 				className="peer size-full rounded-[inherit] outline-none"
 				render={scrollableRegionLabel ? createRegionViewport(scrollableRegionLabel) : undefined}
 			>
-				<ScrollAreaPrimitive.Content data-slot="scroll-area-content">{children}</ScrollAreaPrimitive.Content>
+				{scrollableRegionLabel ? (
+					<ScrollAreaPrimitive.Content data-slot="scroll-area-content">{children}</ScrollAreaPrimitive.Content>
+				) : (
+					children
+				)}
 			</ScrollAreaPrimitive.Viewport>
 			<span
 				aria-hidden="true"

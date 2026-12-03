@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 
 import { i18n, type Messages } from "@lingui/core";
-import { act, createElement, type ReactNode } from "react";
+import { act, createElement } from "react";
 import type { Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { MobilePositionCard } from "@/components/trade/mobile/mobile-position-card";
@@ -13,19 +13,16 @@ import { type CatalogEntry, getCatalogMessageId, loadCatalogMessages } from "./h
 import { createI18nRoot } from "./harness/react";
 
 const formatLocale = vi.hoisted(() => ({ value: "en-US" }));
+const catalog = vi.hoisted(() => ({ markets: undefined as unknown }));
 
 vi.mock("@/stores/use-global-settings-store", async (importOriginal) => ({
 	...(await importOriginal<typeof import("@/stores/use-global-settings-store")>()),
 	getResolvedFormatLocale: () => formatLocale.value,
 }));
 
-vi.mock("@/components/trade/components/asset-display", () => ({
-	AssetDisplay: ({ coin, subtitle }: { coin: string; subtitle?: ReactNode }) => (
-		<span>
-			<span>{coin}</span>
-			{subtitle}
-		</span>
-	),
+vi.mock("@/lib/hyperliquid/markets/use-markets", async (importOriginal) => ({
+	...(await importOriginal<typeof import("@/lib/hyperliquid/markets/use-markets")>()),
+	useMarkets: () => catalog.markets,
 }));
 
 const btc: Position = {
@@ -65,9 +62,10 @@ const listedMarkets = {
 		assetId: coin === "BTC" ? 0 : 1,
 		szDecimals: coin === "BTC" ? 5 : 4,
 	}),
+	getToken: () => undefined,
 } as unknown as Markets;
 
-const unlistedMarkets = { getMarket: () => undefined } as unknown as Markets;
+const unlistedMarkets = { getMarket: () => undefined, getToken: () => undefined } as unknown as Markets;
 
 const xyzCxmt: Position = {
 	...btc,
@@ -95,6 +93,7 @@ const sameBaseMarkets = {
 		marginMode: "noCross",
 		quoteToken: { displayName: "USDC" },
 	}),
+	getToken: () => undefined,
 } as unknown as Markets;
 
 const TP_SL: TpSlOrderInfo = { tpPrice: "70000", slPrice: "55000" };
@@ -128,6 +127,10 @@ function describedText(element: Element | null | undefined): string {
 	return ids.map((id) => document.getElementById(id)?.textContent ?? "").join(" ");
 }
 
+function visibleMarketLabel(button: Element): string {
+	return (button.textContent ?? "").replace(describedText(button), "").trim();
+}
+
 describe("desktop position row semantics", () => {
 	let container: HTMLDivElement;
 	let root: Root;
@@ -148,6 +151,7 @@ describe("desktop position row semantics", () => {
 	});
 
 	function renderRows(...rows: ReturnType<typeof rowProps>[]) {
+		catalog.markets = rows[0]?.markets;
 		act(() => {
 			root.render(
 				createElement(
@@ -167,6 +171,12 @@ describe("desktop position row semantics", () => {
 		const found = container.querySelector<HTMLButtonElement>(`button[aria-label=${JSON.stringify(label)}]`);
 		if (!found) throw new Error(`Missing button named ${label}`);
 		return found;
+	}
+
+	function switchButtons(): Element[] {
+		return [...container.querySelectorAll("tbody th button[aria-label]")].filter((node) =>
+			node.getAttribute("aria-label")?.startsWith("Switch to "),
+		);
 	}
 
 	function cellOf(row: Element, index: number): Element {
@@ -247,9 +257,37 @@ describe("desktop position row semantics", () => {
 		const names = rowNames.flat();
 		expect(names).toHaveLength(14);
 		expect(new Set(names).size).toBe(names.length);
+		const switches = switchButtons();
+		expect(switches.map(visibleMarketLabel)).toEqual(["CXMT", "CXMT"]);
+		for (const node of switches) expect(node.getAttribute("aria-label")).toContain(visibleMarketLabel(node));
 
 		act(() => button("Share PNL for CXMT (flx)").click());
 		expect(onShare).toHaveBeenCalledWith(expect.objectContaining({ coin: "flx:CXMT", symbol: "CXMT-USDC" }));
+	});
+
+	it("names an unlisted HIP-3 market as its market pill shows it, with the deployer", () => {
+		renderRows(
+			rowProps(xyzCxmt, { markets: unlistedMarkets, markPx: "7.9" }),
+			rowProps(flxCxmt, { markets: unlistedMarkets, markPx: "7.9" }),
+		);
+
+		const switches = switchButtons();
+		expect(switches.map(visibleMarketLabel)).toEqual(["xyz:CXMT", "flx:CXMT"]);
+		for (const node of switches) expect(node.getAttribute("aria-label")).toContain(visibleMarketLabel(node));
+		for (const label of [
+			"Switch to xyz:CXMT (xyz) market, long position",
+			"Market Close xyz:CXMT (xyz)",
+			"Adjust isolated margin for xyz:CXMT (xyz)",
+			"Switch to flx:CXMT (flx) market, long position",
+			"Reverse flx:CXMT (flx) position",
+		]) {
+			expect(button(label)).toBeInstanceOf(HTMLButtonElement);
+		}
+		const names = [...container.querySelectorAll("tbody button[aria-label]")].map((node) =>
+			node.getAttribute("aria-label"),
+		);
+		expect(names).toHaveLength(14);
+		expect(new Set(names).size).toBe(names.length);
 	});
 
 	it("names the desktop row actions from their own catalog context", () => {

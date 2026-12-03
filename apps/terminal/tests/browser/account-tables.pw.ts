@@ -1155,8 +1155,119 @@ function declareFocusRevealTest(width: (typeof STICKY_POSITION_WIDTHS)[number]) 
 	});
 }
 
-// Each comparison is followed by one PnL check and two short positions checks, so sharding by test
-// (`--fully-parallel --shard`) gives every CI job one of the long comparisons and three of the short checks.
+/**
+ * An account without open orders shows the open-orders tab's message under its header-only table, in a
+ * `sticky left-0 w-full` block that is a direct child of the scroll viewport: that block is as wide as the visible
+ * part of the table and stays over it while the header scrolls sideways. Each line of the message must stay centred
+ * in the viewport (within a pixel) and wholly inside it, at the inline start and scrolled to the inline end, in
+ * English and Arabic. 1001px is the narrowest desktop panel, where a message centred in the whole table is cut off
+ * (docs/layout-integrity.md, the empty open-orders tab).
+ */
+const EMPTY_ORDERS_WIDTHS = [1440, 1100, 1001] as const;
+
+/**
+ * The Arabic reading at the inline end, pinned as it is: `left-0` is a physical edge, so in a right-to-left layout,
+ * scrolling toward the inline end (the left) carries the block to the right with the table, by the whole scroll
+ * range, instead of holding it in view. It predates the account-table work (0dfdef3f3, 2026-08-05) and is outside
+ * this change; the logical `start-0` would hold the block (docs/layout-integrity.md, the empty open-orders tab).
+ * Offsets come from the panel and table widths, not from fonts.
+ */
+const EMPTY_ORDERS_RTL_END_PENDING: Record<(typeof EMPTY_ORDERS_WIDTHS)[number], readonly string[]> = {
+	1440: ["line 1 sits 115px from the viewport centre", "line 2 sits 115px from the viewport centre"],
+	1100: ["line 1 sits 499px from the viewport centre", "line 2 sits 499px from the viewport centre"],
+	1001: ["line 1 sits 570px from the viewport centre", "line 2 sits 570px from the viewport centre"],
+};
+
+/** Scrolls the visible tab's viewport to its inline start or end and returns how far it can scroll sideways. */
+function scrollEmptyOrders({ root, to }: { root: string; to: "start" | "end" }) {
+	const panel = [...document.querySelectorAll(`${root} [role="tabpanel"]`)].find(
+		(element) => element.getClientRects().length > 0,
+	);
+	const viewport = panel?.querySelector<HTMLElement>('[data-slot="scroll-area-viewport"]');
+	if (!viewport) return null;
+	const range = viewport.scrollWidth - viewport.clientWidth;
+	const rtl = getComputedStyle(viewport).direction === "rtl";
+	viewport.scrollLeft = to === "end" ? (rtl ? -range : range) : 0;
+	return range;
+}
+
+/** The visible tab's viewport edges and every line of text in it outside the table. */
+function readEmptyOrders(root: string) {
+	const panel = [...document.querySelectorAll(`${root} [role="tabpanel"]`)].find(
+		(element) => element.getClientRects().length > 0,
+	);
+	const viewport = panel?.querySelector<HTMLElement>('[data-slot="scroll-area-viewport"]');
+	if (!viewport) return null;
+	const left = viewport.getBoundingClientRect().left + viewport.clientLeft;
+	const lines: { text: string; left: number; right: number }[] = [];
+	const walker = document.createTreeWalker(viewport, NodeFilter.SHOW_TEXT);
+	for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+		const parent = node.parentElement;
+		const text = node.textContent?.trim();
+		if (!text || !parent || parent.closest("table, [hidden], .sr-only")) continue;
+		const range = document.createRange();
+		range.selectNodeContents(node);
+		const box = range.getBoundingClientRect();
+		lines.push({ text, left: box.left, right: box.right });
+	}
+	return { left, right: left + viewport.clientWidth, lines };
+}
+
+async function emptyOrdersProblems(page: Page, root: string, to: "start" | "end") {
+	const range = await page.evaluate(scrollEmptyOrders, { root, to });
+	if (range === null) return ["no open-orders viewport"];
+	if (range <= 0) return ["the header-only table does not overflow its viewport"];
+	await page.evaluate(() => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+	const reading = await page.evaluate(readEmptyOrders, root);
+	if (!reading) return ["no open-orders viewport"];
+	if (reading.lines.length !== 2) {
+		return [`${reading.lines.length} lines outside the table: ${reading.lines.map((line) => line.text).join(" | ")}`];
+	}
+	const centre = (reading.left + reading.right) / 2;
+	const problems: string[] = [];
+	reading.lines.forEach((line, index) => {
+		const offset = (line.left + line.right) / 2 - centre;
+		if (Math.abs(offset) > 1) {
+			problems.push(`line ${index + 1} sits ${Math.round(offset)}px from the viewport centre`);
+		} else if (line.left < reading.left - 0.5 || line.right > reading.right + 0.5) {
+			problems.push(
+				`line ${index + 1} «${line.text}» spans ${line.left.toFixed(1)}–${line.right.toFixed(1)} outside ${reading.left.toFixed(1)}–${reading.right.toFixed(1)}`,
+			);
+		}
+	});
+	return problems;
+}
+
+function declareEmptyOrdersTest(width: (typeof EMPTY_ORDERS_WIDTHS)[number]) {
+	test(`keeps the empty open-orders message centred in view at ${width}px in English and Arabic`, async ({ page }) => {
+		const outside: string[] = [];
+		await guardNetwork(page, outside);
+		await page.clock.setFixedTime(ACCOUNT_TABLES_NOW);
+		await page.setViewportSize({ width, height: 1200 });
+		const root = '[data-panel="accountTable"]';
+		for (const locale of STICKY_POSITION_LOCALES) {
+			await page.goto(`/account-tables.html?locale=${locale}&orders=none`);
+			await expect(page.locator("html")).toHaveAttribute("dir", locale === "ar" ? "rtl" : "ltr");
+			const tab = page.locator('[data-positions-tab="orders"]');
+			await tab.click();
+			await expect(tab).toHaveAttribute("aria-selected", "true");
+			await expect(page.locator(`${root} [aria-busy="true"]`)).toHaveCount(0);
+			await expect
+				.poll(async () => (await page.evaluate(readEmptyOrders, root))?.lines.length, { message: locale, timeout: 30_000 })
+				.toBe(2);
+			await settle(page, root);
+			expect.soft(await emptyOrdersProblems(page, root, "start"), `${locale} at the inline start`).toEqual([]);
+			expect
+				.soft(await emptyOrdersProblems(page, root, "end"), `${locale} at the inline end`)
+				.toEqual(locale === "ar" ? EMPTY_ORDERS_RTL_END_PENDING[width] : []);
+		}
+		expect(outside).toEqual([]);
+	});
+}
+
+// Each comparison is followed by one PnL check, two short positions checks and one empty open-orders check, so
+// sharding by test (`--fully-parallel --shard`) gives every CI job one of the long comparisons and four of the short
+// checks.
 VIEWPORTS.forEach((viewport, index) => {
 	const width = PHONE_PNL_WIDTHS[index];
 	test(`compares account tables at ${viewport.width}px in every language with English`, async ({ page }, testInfo) => {
@@ -1220,4 +1331,5 @@ VIEWPORTS.forEach((viewport, index) => {
 		declareStickyActionsTest(viewport.width);
 		declareColumnAlignmentTest(viewport.width);
 	}
+	declareEmptyOrdersTest(EMPTY_ORDERS_WIDTHS[index]);
 });
