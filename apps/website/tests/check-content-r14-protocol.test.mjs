@@ -249,3 +249,50 @@ test("adversarial review round 2: passive, relative and required forms of the pr
 	for (const section of ROUND_2_PASS) assert.deepEqual(await r14(article(LEAD, section)), [], section);
 	for (const section of ROUND_2_PASS_ZH) assert.deepEqual(await r14(zhArticle(section), { locale: "zh-Hans" }), [], section);
 });
+
+// The forms round 2 let through (passive, relative clause, a Chinese clause with a protocol role) dressed up as protocol
+// prose while they say that someone other than a protocol role stakes or withdraws, or name an interface (operator
+// request 2026-12-03, no third review round). Each must be refused.
+const RELAXED_DISGUISE = [
+	// passive
+	"HYPE can be staked by deployers and users alike.",
+	"HYPE can be staked by deployers and by traders.",
+	"HYPE is withdrawn by the deployer from the portfolio view.",
+	"Collateral staked by a deployer can be withdrawn by any user.",
+	// relative clause
+	"The deployer that lists a market lets traders withdraw HYPE.",
+	"A deployer that lists a market where traders can withdraw HYPE.",
+	"A deployer who opens the trading view can withdraw HYPE.",
+	"Any deployer that users trade with can stake HYPE for them.",
+];
+const RELAXED_DISGUISE_ZH = [
+	"用户和部署方都能质押 HYPE。",
+	"部署方上线的市场里用户可以质押 HYPE。",
+	"质押 HYPE 的既可以是部署方也可以是交易者。",
+	"部署方在交易视图里一步质押 HYPE。",
+];
+
+const RELAXED_DISGUISE_ZH_MORE = ["即使部署方已开始解除质押，用户在等待期内也可以解除质押。", "质押要求很低，用户也能参与。"];
+// Chinese as a translation of the first pipeline draft would read: the Chinese clause form reads every word, so these
+// pin the protocol words it knows.
+const TRANSLATED_PASS_ZH = [
+	"部署方必须满足协议设定的 HYPE 质押要求，才能部署永续合约交易所。",
+	"验证者可以通过按质押加权的投票，罚没部署方质押的 HYPE。",
+	"即使部署方已开始解除质押，其质押的 HYPE 在解除质押等待期内仍可被罚没。",
+	"部署方质押的 HYPE 被罚没后会被销毁。",
+	"所有资产结算完毕后，部署方即可解除质押。",
+	"满足 HYPE 质押要求的部署方可以部署永续合约交易所。",
+	"HYPE 质押要求预计会随着基础设施的成熟而降低。",
+	"未来的升级可能允许多个交易所部署共用同一个部署方和质押要求。",
+];
+
+test("disguised offers in the passive, relative and Chinese clause forms are refused", async () => {
+	for (const section of RELAXED_DISGUISE) assert.ok((await r14(article(LEAD, section))).length >= 1, section);
+	for (const section of [...RELAXED_DISGUISE_ZH, ...RELAXED_DISGUISE_ZH_MORE]) {
+		assert.ok((await r14(zhArticle(section), { locale: "zh-Hans" })).length >= 1, section);
+	}
+});
+
+test("Chinese protocol prose of the kind a translation gives passes", async () => {
+	for (const section of TRANSLATED_PASS_ZH) assert.deepEqual(await r14(zhArticle(section), { locale: "zh-Hans" }), [], section);
+});

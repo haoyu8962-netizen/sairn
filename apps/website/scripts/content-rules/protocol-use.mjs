@@ -10,7 +10,10 @@
 //      unsettled markets cannot withdraw"), or a protocol term ("HYPE staking requirement", "stake-weighted vote") names
 //      it; a phrase marked `context` also needs a protocol role or HIP-3 elsewhere in the sentence; in Chinese, Japanese
 //      and Korean a protocol role in the same clause; or it opens a table cell or line right after a line that is only a
-//      role ("| Deployer | Stakes HYPE |");
+//      role ("| Deployer | Stakes HYPE |"); the passive, relative and Chinese clause forms are `strict`: their sentence
+//      (a CJK clause) names no other actor (`others`: "staked by deployers and users"), a relative clause needs a modal
+//      before the verb and holds no `nested` clause or causative ("…lets traders withdraw"), and a Chinese clause is
+//      all `cjkVocabulary` words ("在交易视图里一步质押" is not);
 //   2. its sentence matches none of `sentenceDeny` (the reader, this site, an interface, an offer, money to earn) and,
 //      for an English word, every word of the sentence is in `vocabulary` (adversarial review round 2: "with the blue
 //      control beside the chart", "from the sidebar", "with F2"; an interface needs no word from any list to be named);
@@ -91,6 +94,34 @@ changes changed future current existing even case cases event events prior full 
 supports supported improvement proposal proposals let lets allow allows allowed responsible called free
 `.trim().split(/\s+/);
 
+// Who else could stake or withdraw: a strict form (above) that names one of them is refused, because "staked by
+// deployers and users" or "a deployer that lists a market lets traders withdraw" says someone else does it.
+const OTHER_ACTORS = [
+	String.raw`\b(?:users?|traders?|customers?|clients?|holders?|investors?|members?|anyone|anybody|everyone|everybody|people|individuals?|retail|them|behalf)\b`,
+	"用户|用戶|交易者|交易员|交易員|客户|客戶|投资者|投資者|持有人|持有者|任何人|所有人|大家|人们|人們|散户|散戶",
+	"ユーザー|トレーダー|顧客|投資家|誰でも|利用者",
+	"사용자|이용자|트레이더|고객|투자자|누구나",
+];
+
+// Every Chinese word of a clause that lets 质押 / 質押 pass: function words and the protocol's own words, read
+// longest first; a character outside them refuses (adversarial disguises: "在交易视图里一步质押"). The analogue of
+// `vocabulary`, for a script that does not separate words. Latin words in the clause are read against `vocabulary`.
+const CJK_VOCABULARY = `
+部署方 部署者 验证者 验证人 委托人 驗證者 驗證人 委託人
+质押 質押 罚没 罰沒 没收 沒收 销毁 銷毀 惩罚 懲罰 处罚 處罰 削减 削減 扣除 解除 解押 取回 提取 退回 返还 返還 锁定 鎖定 冻结 凍結
+协议 協議 规则 規則 机制 機制 规定 規定 根据 根據 按照 依照 要求 前提 条件 條件 门槛 門檻 数量 數量 金额 金額 期间 期間 期限 时间 時間
+一段 至少 最低 最少 保持 维持 維持 投票 表决 表決 加权 加權 多数 多數 比例 结算 結算 清算 上线 上線 部署 发行 發行 永续合约 永續合約 永续 永續
+合约 合約 交易所 交易 市场 市場 资产 資產 预言机 預言機 价格 價格 杠杆 槓桿 上限 限制 费用 費用 抵押品 抵押 保证金 保證金 担保 擔保 保障
+链上 鏈上 链 鏈 网络 網絡 網路 升级 升級 基础设施 基礎設施 成熟 下降 降低 减少 減少 增加 提高 变化 變化 文档 文檔 文件 说明 說明 恶意 惡意
+不当 不當 违规 違規 操作 运营 運營 營運 运行 運行 经营 經營 管理 定义 定義 设定 設定 设置 設置 满足 滿足 达到 達到 承担 承擔 风险 風險
+责任 責任 保护 保護 判定 决定 決定 认定 認定 等待期 等待 开始 開始 自己 自身 自有 全部 部分 这部分 這部分 一部分 所有 每个 每個 各个 各個
+任何 该 該 此 其 它们 它們 他们 他們 它 之前 之后 之後 以前 以后 以後 前 后 後 时 時 当 當 如果 若 即使 即便 只有 只要 才能 才 就 先 再
+仍然 仍 还 還 也 都 均 已经 已經 已 尚 未 不 没有 沒有 无论 無論 无 無 是否 是 为 為 成为 成為 作为 作為 由 被 把 将 將 对 對 向 从 從
+在 于 於 与 與 和 及 以及 或者 或 并 並 而 但是 但 因此 所以 因为 因為 需要 需 必须 必須 须 須 应当 應當 应该 應該 应 應 可以 可 能够 能夠
+能 会 會 要 得 的 地 了 着 著 过 過 之 等 个 個 种 種 次 一些 一 些 一样 一樣 同样 同樣 用于 用於 用来 用來 承诺 承諾 有 没 沒 这 這 那
+通过 通過 按 内 內 完毕 完畢 即可 即 预计 預計 随着 隨著 随 隨 未来 未來 可能 允许 允許 多个 多個 多 共用 共享 同一个 同一個 同一
+`.trim().split(/\s+/).sort((a, b) => b.length - a.length);
+
 export const PROTOCOL_USE = {
 	terms: ["account.staking", "funds.withdraw", "zh-hans.account", "zh-hant.account", "ja.account", "ko.account"],
 	words: /^(?:stak(?:e|es|ed|ing)|withdraw(?:s|al|als|ing|n)?|质押|質押|ステーキング|스테이킹)$/iu,
@@ -104,13 +135,17 @@ export const PROTOCOL_USE = {
 		{ pattern: /\bstaked\s+HYPE\b/gu, context: true },
 		{ pattern: /\bstaking\s+(?:requirements?|conditions?)\b/giu, context: true },
 		{ pattern: /\bslashed\s+stakes?\b/giu, context: true },
-		{ pattern: new RegExp(String.raw`\b${VERB}\s+by\s+(?:(?:the|a|an|each|its|their)\s+)?${ROLE}\b`, "giu"), context: false },
-		{ pattern: new RegExp(String.raw`\b${ROLE}\s+(?:that|which|who)\s+[^,;:.!?\n]{0,60}?\b(?:${MODAL}\s+){0,2}${VERB}\b`, "giu"), context: false },
-		{ pattern: new RegExp(String.raw`\b${ROLE}\s+(?:${MODAL}\s+){0,2}(?:puts?|posted|posts?|placed|places?)\s+(?:\w+\s+)?(?:at|as)\s+stakes?\b`, "giu"), context: false },
-		{ pattern: new RegExp(String.raw`\b(?:put|posted|placed|held)\s+(?:at|as)\s+stakes?\s+by\s+(?:(?:the|a|an|each)\s+)?${ROLE}\b`, "giu"), context: false },
-		{ pattern: new RegExp(String.raw`\bwithdrawals?\s+of\s+(?:(?:the|a|an|each)\s+)?${ROLE}(?:'s|s')`, "giu"), context: false },
-		{ pattern: /\b(?:requires?|required|requiring)\s+staking\b/giu, context: true },
-		{ pattern: new RegExp(`${CJK_ROLE}${CLAUSE}${CJK_WORD}|${CJK_WORD}${CLAUSE}${CJK_ROLE}`, "gu"), context: false },
+		// The forms below (round 2) are `strict`: the sentence (a CJK clause: the clause) may name no other actor.
+		{ pattern: new RegExp(String.raw`\b${VERB}\s+by\s+(?:(?:the|a|an|each|its|their)\s+)?${ROLE}\b`, "giu"), context: false, strict: true },
+		{ pattern: new RegExp(String.raw`\b${ROLE}\s+(?:that|which|who)\s+[^,;:.!?\n]{0,60}?\b(?:${MODAL}\s+){1,2}${VERB}\b`, "giu"), context: false, strict: true },
+		{ pattern: new RegExp(String.raw`\b${ROLE}\s+(?:${MODAL}\s+){0,2}(?:puts?|posted|posts?|placed|places?)\s+(?:\w+\s+)?(?:at|as)\s+stakes?\b`, "giu"), context: false, strict: true },
+		{ pattern: new RegExp(String.raw`\b(?:put|posted|placed|held)\s+(?:at|as)\s+stakes?\s+by\s+(?:(?:the|a|an|each)\s+)?${ROLE}\b`, "giu"), context: false, strict: true },
+		{ pattern: new RegExp(String.raw`\bwithdrawals?\s+of\s+(?:(?:the|a|an|each)\s+)?${ROLE}(?:'s|s')`, "giu"), context: false, strict: true },
+		{ pattern: /\b(?:requires?|required|requiring)\s+staking\b/giu, context: true, strict: true },
+		{ pattern: /HYPE\s*(?:质押|質押)要求/gu, context: false, strict: true },
+		{ pattern: /(?:其|其所|所|解除)(?:质押|質押)|(?:质押|質押)要求/gu, context: true, strict: true },
+		// A whole clause (between commas or full stops) that holds a protocol role and the word.
+		{ pattern: new RegExp(`${CLAUSE}(?:${CJK_ROLE}${CLAUSE}${CJK_WORD}|${CJK_WORD}${CLAUSE}${CJK_ROLE})${CLAUSE}`, "gu"), context: false, strict: true },
 	],
 	context: new RegExp(String.raw`\b(?:deployers?|validators?|delegators?|HIP-3)\b|${CJK_ROLE}`, "iu"),
 	roleLine: new RegExp(String.raw`^\s*(?:(?:the|a|an|each)\s+)?${ROLE}\s*:?\s*$`, "iu"),
@@ -120,6 +155,9 @@ export const PROTOCOL_USE = {
 	window: 2,
 	sectionDeny: new RegExp(SECTION_WORDS.join("|"), "iu"),
 	vocabulary: new Set(VOCABULARY),
+	others: new RegExp(OTHER_ACTORS.join("|"), "iu"),
+	nested: /\b(?:where|when|whose|while|whom|let|lets|allow|allows|allowed|enable|enables|enabled|help|helps)\b/iu,
+	cjkVocabulary: new Set(CJK_VOCABULARY),
 };
 
 /** The protocol-use lists as data, for the rules version. */
@@ -128,7 +166,7 @@ export function protocolUseData(rules = PROTOCOL_USE) {
 	return {
 		terms: rules.terms,
 		words: data(rules.words),
-		phrases: rules.phrases.map(({ pattern, context }) => ({ ...data(pattern), context })),
+		phrases: rules.phrases.map(({ pattern, context, strict }) => ({ ...data(pattern), context, strict: Boolean(strict) })),
 		context: data(rules.context),
 		roleLine: data(rules.roleLine),
 		roleCell: data(rules.roleCell),
@@ -137,6 +175,9 @@ export function protocolUseData(rules = PROTOCOL_USE) {
 		window: rules.window,
 		sectionDeny: data(rules.sectionDeny),
 		vocabulary: [...rules.vocabulary].sort(),
+		others: data(rules.others),
+		nested: data(rules.nested),
+		cjkVocabulary: [...rules.cjkVocabulary].sort(),
 	};
 }
 
@@ -150,6 +191,33 @@ function inVocabulary(sentence, vocabulary) {
 		const bare = word.replace(/'s$|s'$/, (end) => (end === "s'" ? "s" : ""));
 		return known(word) || known(bare) || bare.split(/['-]/).every(known);
 	});
+}
+
+/** The clause of `sentence` (between commas, semicolons or full stops) around `local`. */
+function clauseOf(sentence, local) {
+	const stop = /[，。！？；,.!?;\n]/u;
+	let start = local.start;
+	while (start > 0 && !stop.test(sentence[start - 1])) start -= 1;
+	let end = local.end;
+	while (end < sentence.length && !stop.test(sentence[end])) end += 1;
+	return sentence.slice(start, end);
+}
+
+/** Whether a Chinese clause is all protocol words: its Han characters read longest word first, its Latin words. */
+function inCjkVocabulary(clause, rules) {
+	const latin = clause.match(/[\p{Script=Latin}\p{N}][\p{Script=Latin}\p{N}'-]*/gu) ?? [];
+	if (!inVocabulary(latin.join(" "), rules.vocabulary)) return false;
+	const han = clause.replace(/[^\p{Script=Han}]+/gu, "\n");
+	const words = [...rules.cjkVocabulary].sort((a, b) => b.length - a.length);
+	for (const run of han.split("\n")) {
+		let at = 0;
+		while (at < run.length) {
+			const word = words.find((candidate) => run.startsWith(candidate, at));
+			if (!word) return false;
+			at += word.length;
+		}
+	}
+	return true;
 }
 
 /**
@@ -167,10 +235,16 @@ export function protocolUseTest(rules = PROTOCOL_USE) {
 		const sentence = sentencesOf(text).find(({ index, text: piece }) => index <= start && start < index + piece.length);
 		if (!sentence) return false;
 		const local = { start: start - sentence.index, end: end - sentence.index };
-		const inPhrase = rules.phrases.some(({ pattern, context }) => {
+		const inPhrase = rules.phrases.some(({ pattern, context, strict }) => {
 			if (context && !rules.context.test(sentence.text)) return false;
 			for (const found of sentence.text.matchAll(new RegExp(pattern.source, pattern.flags))) {
-				if (found.index <= local.start && local.end <= found.index + found[0].length) return true;
+				if (found.index > local.start || local.end > found.index + found[0].length) continue;
+				if (!strict) return true;
+				const latin = /\p{Script=Latin}/u.test(match[0]);
+				const clause = latin ? sentence.text : clauseOf(sentence.text, local);
+				if (rules.others.test(clause) || rules.nested.test(found[0])) continue;
+				if (!latin && /^(?:质押|質押)$/u.test(match[0]) && !inCjkVocabulary(clause, rules)) continue;
+				return true;
 			}
 			return false;
 		});
