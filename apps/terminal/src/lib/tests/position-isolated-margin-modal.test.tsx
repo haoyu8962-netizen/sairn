@@ -554,9 +554,10 @@ describe("PositionIsolatedMarginModal", () => {
 		expect(getInput(container, "Target leverage").dataset.labelValue).toBe("当前：11.37×");
 	});
 
-	it.each(["failed", "refreshing", "stale", "other-owner"] as const)(
+	it.each(["failed", "refreshing", "stale", "other-owner", "closed"] as const)(
 		"shows placeholders for position values from a %s snapshot",
 		(state) => {
+			if (state === "closed") testState.position = null;
 			if (state === "failed") testState.positionError = true;
 			if (state === "refreshing") testState.positionLoading = true;
 			if (state === "stale") testState.positionStale = true;
@@ -566,6 +567,7 @@ describe("PositionIsolatedMarginModal", () => {
 			expect(getRowValue(container, "Current Margin")).toBe("-");
 			expect(getRowValue(container, "Effective Leverage")).toBe("—");
 			expect(getRowValue(container, "Liquidation Price")).toBe("-");
+			expect(container.textContent?.includes("This isolated position is no longer open.")).toBe(state === "closed");
 			act(() => getButton(container, "Target Leverage").click());
 			expect(getInput(container, "Target leverage").dataset.labelValue).toBeUndefined();
 			act(() => setInputValue(getInput(container, "Target leverage"), "5"));
@@ -573,6 +575,14 @@ describe("PositionIsolatedMarginModal", () => {
 			expect(container.textContent).not.toContain("Target leverage must be below the current effective leverage");
 		},
 	);
+
+	it("shows the liquidation placeholder when the current snapshot reports no liquidation price", () => {
+		testState.position = { ...(testState.position as Position), liquidationPx: null };
+		renderModal({ ...basePositionRef, liquidationPx: "7.27304" });
+
+		expect(getRowValue(container, "Liquidation Price")).toBe("-");
+		expect(getRowValue(container, "Current Margin")).toBe("137.19 USDH");
+	});
 
 	it("blocks adaptive dismissal while an isolated-margin mutation is pending", () => {
 		testState.isMobile = true;
