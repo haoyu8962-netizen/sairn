@@ -283,6 +283,7 @@ function PositionTpSlModalBody({ open, position, isMobile, onOpenChange, onSubmi
 	const { address, isConnected, isResolving } = useWalletSession();
 	const { clientKey, env, info } = useHyperliquid();
 	const heldFormRef = useRef<HeldTpSlForm | null>(null);
+	const shownPositionValuesCurrentRef = useRef(false);
 	const [submitted, setSubmitted] = useState(false);
 	const sessionIdentity = useRef<PositionTpSlSessionIdentity>({
 		owner: position.owner.toLowerCase(),
@@ -381,6 +382,7 @@ function PositionTpSlModalBody({ open, position, isMobile, onOpenChange, onSubmi
 		openOrdersIsStale ||
 		openOrdersStatus === "error";
 	const holdsForm = submitted || isResolving || (isConnected && !!address && identityMatches && dataPending);
+	const positionValuesCurrent = !positionLoading && !positionError && !positionStale;
 	const liveForm =
 		!holdsForm &&
 		isConnected &&
@@ -393,6 +395,7 @@ function PositionTpSlModalBody({ open, position, isMobile, onOpenChange, onSubmi
 			: null;
 	useLayoutEffect(() => {
 		if (!holdsForm) heldFormRef.current = liveForm;
+		if (open) shownPositionValuesCurrentRef.current = !holdsForm && positionValuesCurrent;
 	});
 
 	function handleSubmitStart() {
@@ -431,7 +434,7 @@ function PositionTpSlModalBody({ open, position, isMobile, onOpenChange, onSubmi
 				quoteSymbol={held.quoteSymbol}
 				collateralSymbol={collateralSymbol}
 				sizeSymbol={sizeSymbol}
-				positionValuesCurrent={false}
+				positionValuesCurrent={!open && shownPositionValuesCurrentRef.current}
 				sessionIdentity={sessionIdentity}
 				executionStateRef={executionStateRef}
 				infoClient={info}
@@ -501,7 +504,7 @@ function PositionTpSlModalBody({ open, position, isMobile, onOpenChange, onSubmi
 			quoteSymbol={quoteSymbol}
 			collateralSymbol={collateralSymbol}
 			sizeSymbol={sizeSymbol}
-			positionValuesCurrent={!positionLoading && !positionError && !positionStale}
+			positionValuesCurrent={positionValuesCurrent}
 			sessionIdentity={sessionIdentity}
 			executionStateRef={executionStateRef}
 			infoClient={info}

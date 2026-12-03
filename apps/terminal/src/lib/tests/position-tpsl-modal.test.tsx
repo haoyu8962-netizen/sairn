@@ -1651,6 +1651,8 @@ describe("PositionTpSlModal live data", () => {
 		renderModal();
 		act(() => setInputValue(getInput(container, "Take Profit"), "27500"));
 		const input = getInput(container, "Take Profit");
+		expect(getInfoRowValue(container, "Entry Price")).toBe("$28,601");
+		expect(getInfoRowValue(container, "Unrealized P&L")).toBe("-$1.11(-0.4%)");
 
 		testState.hasOpenOrdersSnapshot = false;
 		testState.openOrdersStatus = "idle";
@@ -1660,11 +1662,37 @@ describe("PositionTpSlModal live data", () => {
 		});
 
 		expect(container.querySelector('[data-testid="position-risk-dialog"][data-open="false"]')).not.toBeNull();
+		expect(getInfoRowValue(container, "Entry Price")).toBe("$28,601");
+		expect(getInfoRowValue(container, "Unrealized P&L")).toBe("-$1.11(-0.4%)");
 		expect(getInput(container, "Take Profit")).toBe(input);
 		expect(input.value).toBe("27500");
 		expect(container.querySelector('[data-slot="data-pending"]')).toBeNull();
 		expect(container.textContent).not.toContain("Trading data changed while this dialog was open.");
 		expect(getButton(container, "Confirm").disabled).toBe(true);
+	});
+
+	it("keeps the placeholders of a form that closes while the wallet session resolves", () => {
+		testState.keepClosedDialogMounted = true;
+		renderModal();
+		expect(getInfoRowValue(container, "Entry Price")).toBe("$28,601");
+
+		testState.isResolving = true;
+		act(() => {
+			root.render(modalElement(positionRef));
+		});
+		expect(getInfoRowValue(container, "Entry Price")).toBe("-");
+		expect(getInfoRowValue(container, "Unrealized P&L")).toBe("-");
+
+		testState.hasOpenOrdersSnapshot = false;
+		testState.openOrdersStatus = "idle";
+		act(() => {
+			root.render(createElement(PositionTpSlModal, { session: null, onSessionEnd: vi.fn() }));
+		});
+
+		expect(container.querySelector('[data-testid="position-risk-dialog"][data-open="false"]')).not.toBeNull();
+		expect(getInfoRowValue(container, "Entry Price")).toBe("-");
+		expect(getInfoRowValue(container, "Liquidation Price")).toBe("-");
+		expect(getInfoRowValue(container, "Unrealized P&L")).toBe("-");
 	});
 
 	it("fails closed when the exact mark receipt expires before the watchdog marks it stale", () => {
