@@ -293,6 +293,10 @@ pnpm --dir apps/terminal exec vitest run \
   src/lib/tests/funds-action-availability.test.ts \
   src/lib/tests/user-positions-readiness.test.tsx \
   src/lib/tests/mobile-positions-readiness.test.tsx \
+  src/lib/tests/mobile-positions-tab-fixes.test.tsx \
+  src/lib/tests/mobile-positions-tabs.test.tsx \
+  src/lib/tests/mobile-position-filters-session-resolving.test.tsx \
+  src/lib/tests/position-close-all-action.test.tsx \
   src/lib/tests/mobile-position-card-presentation.test.tsx \
   src/lib/tests/deposit-empty-balances-entry.test.tsx \
   src/lib/tests/mobile-account-view.test.tsx \
