@@ -1679,24 +1679,43 @@ describe("PositionTpSlModal live data", () => {
 		testState.hasOpenOrdersSnapshot = false;
 		testState.openOrdersStatus = "idle";
 		testState.openOrdersStale = false;
-		act(() => {
-			root.render(createElement(PositionTpSlModal, { session: null, onSessionEnd: vi.fn() }));
-		});
+		for (let render = 0; render < 2; render += 1) {
+			act(() => {
+				root.render(createElement(PositionTpSlModal, { session: null, onSessionEnd: vi.fn() }));
+			});
 
-		expect(container.querySelector('[data-testid="position-risk-dialog"][data-open="false"]')).not.toBeNull();
-		expect(getInfoRowValue(container, "Entry Price")).toBe("$28,601");
-		expect(getInfoRowValue(container, "Unrealized P&L")).toBe("-$1.11(-0.4%)");
-		expect(getInput(container, "Take Profit")).toBe(input);
-		expect(input.value).toBe("27500");
-		expect(container.querySelector('[data-slot="data-pending"]')).toBeNull();
-		expect(container.textContent).not.toContain("Trading data changed while this dialog was open.");
-		expect(getButton(container, "Confirm").disabled).toBe(true);
+			expect(container.querySelector('[data-testid="position-risk-dialog"][data-open="false"]')).not.toBeNull();
+			expect(getInfoRowValue(container, "Entry Price")).toBe("$28,601");
+			expect(getInfoRowValue(container, "Unrealized P&L")).toBe("-$1.11(-0.4%)");
+			expect(getInput(container, "Take Profit")).toBe(input);
+			expect(input.value).toBe("27500");
+			expect(container.querySelector('[data-slot="data-pending"]')).toBeNull();
+			expect(container.textContent).not.toContain("Trading data changed while this dialog was open.");
+			expect(getButton(container, "Confirm").disabled).toBe(true);
+		}
 	});
 
 	it("keeps the position values of a form that closes on Confirm while its request runs", async () => {
 		vi.useFakeTimers();
 		try {
 			testState.keepClosedDialogMounted = true;
+			let settleOrder: () => void = () => {};
+			let orderSettled = false;
+			testState.placeOrder.mockImplementationOnce(
+				(params: { orders?: unknown[] }) =>
+					new Promise((resolve) => {
+						settleOrder = () => {
+							orderSettled = true;
+							resolve({
+								status: "ok",
+								response: {
+									type: "order",
+									data: { statuses: (params.orders ?? []).map((_, index) => ({ resting: { oid: 100 + index } })) },
+								},
+							});
+						};
+					}),
+			);
 			renderModal();
 			act(() => setInputValue(getInput(container, "Take Profit"), "27500"));
 			const labels = ["Entry Price", "Liquidation Price", "Unrealized P&L"];
@@ -1707,6 +1726,24 @@ describe("PositionTpSlModal live data", () => {
 			await act(async () => getButton(container, "Confirm").click());
 
 			expect(testState.placeOrder).toHaveBeenCalledTimes(1);
+			expect(orderSettled).toBe(false);
+			expect(container.querySelector('[data-testid="position-risk-dialog"][data-open="false"]')).not.toBeNull();
+			expect(labels.map((label) => getInfoRowValue(container, label))).toEqual(shown);
+
+			act(() => {
+				root.render(modalElement(positionRef));
+			});
+			expect(orderSettled).toBe(false);
+			expect(container.querySelector('[data-testid="position-risk-dialog"][data-open="false"]')).not.toBeNull();
+			expect(labels.map((label) => getInfoRowValue(container, label))).toEqual(shown);
+
+			await act(async () => settleOrder());
+			testState.hasOpenOrdersSnapshot = false;
+			testState.openOrdersStatus = "idle";
+			act(() => {
+				root.render(createElement(PositionTpSlModal, { session: null, onSessionEnd: vi.fn() }));
+			});
+			expect(orderSettled).toBe(true);
 			expect(container.querySelector('[data-testid="position-risk-dialog"][data-open="false"]')).not.toBeNull();
 			expect(labels.map((label) => getInfoRowValue(container, label))).toEqual(shown);
 		} finally {
@@ -1737,6 +1774,122 @@ describe("PositionTpSlModal live data", () => {
 		expect(getInfoRowValue(container, "Liquidation Price")).toBe("-");
 		expect(getInfoRowValue(container, "Unrealized P&L")).toBe("-");
 	});
+
+	it("keeps the closing status message when the orders stream reports its disabled state", () => {
+		testState.keepClosedDialogMounted = true;
+		renderModal();
+		testState.position = null;
+		act(() => {
+			root.render(modalElement(positionRef));
+		});
+		expect(container.textContent).toContain("No active positions.");
+
+		testState.hasOpenOrdersSnapshot = false;
+		testState.openOrdersStatus = "idle";
+		testState.openOrdersStale = false;
+		for (let render = 0; render < 2; render += 1) {
+			act(() => {
+				root.render(createElement(PositionTpSlModal, { session: null, onSessionEnd: vi.fn() }));
+			});
+
+			expect(container.querySelector('[data-testid="position-risk-dialog"][data-open="false"]')).not.toBeNull();
+			expect(container.textContent).toContain("No active positions.");
+			expect(container.querySelector('[data-slot="data-pending"]')).toBeNull();
+		}
+	});
+
+	it("keeps a closing pending status that was not busy when the orders stream reports its disabled state", () => {
+		testState.keepClosedDialogMounted = true;
+		testState.openOrdersStatus = "error";
+		renderModal();
+		const pendingBusy = () => container.querySelector('[data-slot="data-pending"]')?.getAttribute("aria-busy");
+		expect(pendingBusy()).toBe("false");
+
+		testState.hasOpenOrdersSnapshot = false;
+		testState.openOrdersStatus = "idle";
+		for (let render = 0; render < 2; render += 1) {
+			act(() => {
+				root.render(createElement(PositionTpSlModal, { session: null, onSessionEnd: vi.fn() }));
+			});
+
+			expect(container.querySelector('[data-testid="position-risk-dialog"][data-open="false"]')).not.toBeNull();
+			expect(pendingBusy()).toBe("false");
+		}
+	});
+
+	it("lets a shown status follow live data when the open-orders snapshot goes stale", () => {
+		renderModal();
+		testState.position = null;
+		act(() => {
+			root.render(modalElement(positionRef));
+		});
+		expect(container.textContent).toContain("No active positions.");
+
+		testState.openOrdersStale = true;
+		act(() => {
+			root.render(modalElement(positionRef));
+		});
+
+		expect(container.textContent).not.toContain("No active positions.");
+		expect(container.querySelector('[data-slot="data-pending"]')?.getAttribute("aria-busy")).toBe("true");
+		expect(container.querySelector('input[aria-label="Take Profit"]')).toBeNull();
+	});
+
+	it("does not bring back the form of a closed position while the wallet session resolves", () => {
+		renderModal();
+		testState.position = null;
+		act(() => {
+			root.render(modalElement(positionRef));
+		});
+		expect(container.textContent).toContain("No active positions.");
+
+		testState.isResolving = true;
+		act(() => {
+			root.render(modalElement(positionRef));
+		});
+
+		expect(container.querySelector('input[aria-label="Take Profit"]')).toBeNull();
+		expect(container.textContent).not.toContain("No active positions.");
+		expect(container.querySelector('[data-slot="data-pending"]')?.getAttribute("aria-busy")).toBe("true");
+	});
+
+	it("shows the status for another account when the switch also drops the open-orders snapshot", () => {
+		renderModal();
+		expect(getInput(container, "Take Profit").value).toBe("");
+
+		testState.clientKey = "0x2222222222222222222222222222222222222222";
+		testState.walletAddress = "0x2222222222222222222222222222222222222222";
+		testState.hasOpenOrdersSnapshot = false;
+		testState.openOrdersStatus = "idle";
+		testState.openOrdersStale = false;
+		act(() => {
+			root.render(modalElement(positionRef));
+		});
+
+		expect(container.textContent).toContain("Trading data changed while this dialog was open.");
+		expect(container.querySelector('input[aria-label="Take Profit"]')).toBeNull();
+	});
+
+	it.each(["failed", "stale"] as const)(
+		"holds the shown form when a %s positions snapshot has no current position",
+		(state) => {
+			renderModal();
+			act(() => setInputValue(getInput(container, "Take Profit"), "27500"));
+			const input = getInput(container, "Take Profit");
+
+			testState.position = null;
+			if (state === "failed") testState.positionError = true;
+			else testState.positionStale = true;
+			act(() => {
+				root.render(modalElement(positionRef));
+			});
+
+			expect(getInput(container, "Take Profit")).toBe(input);
+			expect(input.value).toBe("27500");
+			expect(container.textContent).not.toContain("No active positions.");
+			expect(getButton(container, "Confirm").disabled).toBe(true);
+		},
+	);
 
 	it("fails closed when the exact mark receipt expires before the watchdog marks it stale", () => {
 		testState.markReceivedAt = Date.now() - 10_001;
