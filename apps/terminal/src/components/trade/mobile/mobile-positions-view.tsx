@@ -225,7 +225,7 @@ export function MobilePositionsView({
 	function isTabLoading(tabValue: TabValue): boolean {
 		if (!isConnected) return false;
 		if (tabValue === "balances") return balancesLoading;
-		if (tabValue === "positions") return isLoadingState;
+		if (tabValue === "positions") return isLoadingState && !positionsError && !positionsStale;
 		if (tabValue === "orders") return isLoadingOrders;
 		if (tabValue === "twap") return isLoadingTwap;
 		return false;
@@ -285,6 +285,7 @@ export function MobilePositionsView({
 				<MobilePositionsTab
 					scrollMode={scrollMode}
 					disclosureState={activeDisclosureStates.positions}
+					filterState={activeDisclosureStates.positionFilters}
 					onGoToTrade={onGoToTrade}
 				/>
 			</TabsContent>

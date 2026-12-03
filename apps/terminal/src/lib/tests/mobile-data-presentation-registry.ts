@@ -266,7 +266,14 @@ export const REVIEWED_PRESENTATION: Record<string, ReviewedPresentation> = {
 	},
 	"trade/mobile/mobile-position-card.tsx": {
 		tones: { "bg-market-close-danger": 1, "text-market-close-danger": 4, "text-error": 1 },
+		copy: {
+			"Share PNL is unavailable until this market has loaded.": "disabled-reason",
+			"Share PNL is unavailable until the live mark price arrives.": "disabled-reason",
+			"Share PNL is currently unavailable.": "disabled-reason",
+		},
 		why: {
+			"disabled-reason":
+				"Hidden description of the disabled Share button only (market or collateral not loaded, live mark not yet arrived, or another unmet share condition); nothing is shown on the card and the button is disabled from canShare, not from the text.",
 			"data-value":
 				"Short side bar and label, stop-loss price, and the liquidation price in the error colour when a live mark is within 10% of it (the official terminal does not highlight it), with a screen-reader-only Near liquidation under the same fresh-data condition (WCAG 1.4.1, 1.3.1).",
 			"destructive-action": "Static danger colour of Market Close and Reverse.",
@@ -277,8 +284,11 @@ export const REVIEWED_PRESENTATION: Record<string, ReviewedPresentation> = {
 		copy: {
 			"No active positions.": "confirmed-empty",
 			"No positions match the selected filters.": "confirmed-empty",
+			"Trading is not available in your region": "confirmed-restriction",
 		},
 		why: {
+			"confirmed-restriction":
+				"Hidden description of a card's disabled Reverse, passed only while useGeoRestriction().tradeRestricted holds; an unresolved or failed region check keeps Reverse disabled with no description.",
 			"disabled-reason":
 				"Passes the Close all reason to mobile-position-actions.tsx, which renders it screen-reader-only.",
 			"confirmed-empty": "Rendered only when positions are not loading, not failed and not stale.",

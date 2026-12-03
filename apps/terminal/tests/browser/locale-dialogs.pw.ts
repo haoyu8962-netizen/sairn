@@ -23,7 +23,7 @@ const PHONE_CARD = ":is(article, [data-account-card])";
  * the same element position, since the same data renders the same element tree.
  */
 const ROW_DIALOGS = [
-	{ name: "tpsl", label: /^(?:Edit TP\/SL|TP\/SL for BTC)$/ },
+	{ name: "tpsl", label: /^(?:Edit TP\/SL|(?:(?:Add|Edit) )?TP\/SL for BTC)$/ },
 	{ name: "limit-close", label: /^Limit Close(?: BTC)?$/ },
 	{ name: "market-close", label: /^Market Close(?: BTC)?$/ },
 	{ name: "reverse", label: /^Reverse(?: Position| BTC position)$/ },

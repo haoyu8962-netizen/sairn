@@ -12,11 +12,11 @@ import { PositionMarketFilterControl, type PositionMarketOption } from "./positi
 interface Props {
 	direction: PositionDirectionFilter;
 	margin?: PositionMarginFilter;
-	market: PositionMarketFilter;
-	marketOptions: readonly PositionMarketOption[];
+	market?: PositionMarketFilter;
+	marketOptions?: readonly PositionMarketOption[];
 	onDirectionChange: (value: PositionDirectionFilter) => void;
 	onMarginChange?: (value: PositionMarginFilter) => void;
-	onMarketChange: (value: PositionMarketFilter) => void;
+	onMarketChange?: (value: PositionMarketFilter) => void;
 	mobile?: boolean;
 	disabled?: boolean;
 }
@@ -59,7 +59,9 @@ export function PositionFilterToolbar({
 	if (!mobile) {
 		return (
 			<div data-testid="position-filter-toolbar" className="flex h-full shrink-0 items-center gap-2 py-2">
-				<PositionMarketFilterControl value={market} options={marketOptions} onChange={onMarketChange} />
+				{market !== undefined && marketOptions !== undefined && onMarketChange !== undefined ? (
+					<PositionMarketFilterControl value={market} options={marketOptions} onChange={onMarketChange} />
+				) : null}
 			</div>
 		);
 	}
