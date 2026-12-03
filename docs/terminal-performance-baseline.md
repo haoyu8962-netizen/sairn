@@ -433,6 +433,46 @@ The sixth round (commit `4af147fd`) changed one classification function in the d
 3,286,638 in total (+16), 1,626,663 static trade startup, 117,769 mobile and 201,070 desktop, with the desktop runtime
 increment 918 bytes under its allowance. Later commits on the branch change tests and documents only.
 
+## Static trade startup re-baseline for the phone tab-switch fix (2026-12-04)
+
+The fix for deep audit item N-01 (a confirmed phone order no longer fails when the user switches the bottom tab;
+`docs/work-memory/sessions/2026-12-03-mobile-order-tab-switch-guard.md`) adds one feedback message and moves the
+order form's unmount guard to a layout effect. Measured after `main` `3660f232` (#68, #70, #73) was merged into the
+branch, in two worktrees without `apps/terminal/.env.local` (`main` `3660f232` and the branch head `2a8551ce`), with
+Node 22.15.0, pnpm 10.21.0, `pnpm install --frozen-lockfile --prefer-offline`, the chart library from
+`pnpm chart:fetch`, the fixed identity of the reproduction protocol and `.output`, `.nitro` and the Vite and Nitro
+caches removed before each build, pairing off then pairing on, one build at a time:
+
+| Metric | `main` off | branch off | Δ | `main` on | branch on | Δ |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| All client JS + CSS | 3,734,089 | 3,734,928 | +839 | 3,736,942 | 3,737,955 | +1,013 |
+| Static trade startup (108 assets) | 1,695,050 | 1,695,215 | +165 | 1,695,969 | 1,696,165 | +196 |
+| Mobile runtime increment (16 assets) | 123,309 | 123,313 | +4 | 123,302 | 123,313 | +11 |
+| Desktop runtime increment (32 assets) | 211,582 | 211,640 | +58 | 211,529 | 211,596 | +67 |
+| `trade-terminal-page` | 132,486 | 132,494 | +8 | 132,493 | 132,498 | +5 |
+
+All eight budget checks passed against the previous baselines, so this is a re-baseline for room, not for a failure:
+with pairing on, `main` read +9,793 of the 10,000-byte static trade startup allowance (207 left) and the branch +9,989
+(11 left, +9,793 plus 196). A pull-request build uses the CI identity, which the agent handbook measures at about
++323 bytes, and PR #73's pairing-on CI build already read +9,953 before #68 and #70 were merged, so the branch was
+expected to fail its pairing-on `Production Builds` job on build identity. No per-asset comparison was made; the
+growth is attributed, not measured per chunk, to the new English message (once in the code's default text and once
+in the statically imported English catalog) and the guard change. The same four states built on the machine's
+default Node 24.15.0 read +154 (off) and +141 (on) for the branch and the same `main` pairing-on value, so readings of
+one commit differ by tens of bytes between toolchains.
+
+Change to the baselines, by the operator's decision of 2026-12-03: the static trade startup baseline is raised by
++365, from 1,686,176 to 1,686,541. +196 is the larger measured increment and +169 is room. The operator approved the
+amount as 17 + 148 + 200; the first two numbers came from builds made without `VITE_MOBILE_PAIRING_ENABLED` set,
+which read `main` at +10,017 (109 assets) and are not a state CI builds, so they are not used as measurements here.
+The allowance stays 10,000. After the change the branch reads +8,674 pairing off and +9,624 pairing on (376 left;
+`main` had 207). The other baselines are unchanged: the client total has 1,206 left with pairing on, the mobile
+runtime increment 919, the desktop runtime increment 1,087 and `trade-terminal-page` 374.
+
+Verification after the change, same inputs: the pairing-on reading was checked with `perf:budget` on the pairing-on
+build above, and pairing off was built again from clean caches; both passed. Not measured: a build with the CI
+identity, `perf:startup`, anything on Linux, and anything in a browser.
+
 ## Protocol audit fixes re-baseline after merging main (2026-12-02)
 
 The L3 gate before pushing the Hyperliquid protocol audit fixes stopped at the budget check

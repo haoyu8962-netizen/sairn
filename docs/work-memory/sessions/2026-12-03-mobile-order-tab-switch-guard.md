@@ -7,7 +7,7 @@
   "kind": "task",
   "status": "recorded",
   "topics": ["order-entry", "pr-review"],
-  "summary": "2026-12-03 深度体检 N-01 的修复，只做这一项，没有合并 KB-77。MobileTradeView 的执行守卫存活标志与页签可见性解耦，卸载时由 layout effect 清理同步置假；inactive 的反馈码改为独立的 order-form-closed，14 个语言目录补齐；TWAP 守卫对未挂载表单先报 inactive。先写测试确认 8 项全红，7 个变异全部被拦住。Codex 只读复审一轮 8.0 分，1 项 major、1 项 minor、1 项 nit 均成立并已修。合并 origin/main 3660f232 后全量单测通过。包体：同一组固定元数据下 origin/main 自身的 trade startup 已超上限 17 字节，本改动再加 148，本地构建的预算检查因此失败，是否上调预算留给运营方决定。已提交，未推送。",
+  "summary": "2026-12-03 深度体检 N-01 的修复，只做这一项，没有合并 KB-77。MobileTradeView 的执行守卫存活标志与页签可见性解耦，卸载时由 layout effect 清理同步置假；inactive 的反馈码改为独立的 order-form-closed，14 个语言目录补齐；TWAP 守卫对未挂载表单先报 inactive。先写测试确认 8 项全红，7 个变异全部被拦住。Codex 只读复审一轮 8.0 分，1 项 major、1 项 minor、1 项 nit 均成立并已修。合并 origin/main 3660f232 后全量单测通过。包体：配对开时 trade startup 实测增量 +196，对旧基线只剩 11 字节；运营方批准后把基线上调 365 字节，配对关与开都通过。早先「main 自身已超 17 字节」的说法来自未设置配对开关的构建，不成立，正文已更正。",
   "thread": null,
   "baseCommit": "bb270585d1a9901d9aa26c5779e413a44fc3d69b",
   "commits": ["16bf7ae2b", "2a8551ce9"],
@@ -20,7 +20,8 @@
     {"path": "apps/terminal/src/lib/tests/mobile-terminal-order-tab-switch.test.tsx"},
     {"path": "packages/hl-react/src/hooks/useExchange.ts"},
     {"path": "docs/confirmation-surfaces.md"},
-    {"path": "scripts/check-client-bundle-budget.mjs"}
+    {"path": "scripts/check-client-bundle-budget.mjs"},
+    {"path": "docs/terminal-performance-baseline.md"}
   ],
   "supersedes": []
 }
@@ -61,20 +62,18 @@
   修复后没有再送审；缩短英文文案也发生在复审之后。
 - 合并 `origin/main` `3660f232` 之后（`2a8551ce9`）：改动文件 Biome 通过；`pnpm --filter @sairn/terminal typecheck` 通过；`pnpm --filter @sairn/terminal test --maxWorkers=4` 840 个文件通过、1 个跳过，13,509 项通过、1 项跳过。合并之前的同一命令是 838 个文件、13,425 项通过。
 - 浏览器套件只在合并之前、复审修复之前跑过（`CI=1`）：`mobile-trade-all-orders` 81 项、`order-type-locales` 5 项、默认配置下的 `trade-panel-all-orders`、`mobile-trade-height`、`desktop-order-entry-layout` 共 14 项，全部通过。之后的改动是 `useEffect` → `useLayoutEffect`、文案与测试，没有重跑。
-- 包体（不含 `apps/terminal/.env.local`，固定 `SAIRN_BUILD_SHA`、`SAIRN_RELEASE_ID`、`SAIRN_BUILD_TIME`，本机 Node，没有设置 `VITE_MOBILE_PAIRING_ENABLED`）：
-  | 项目 | `origin/main` `3660f232` | 本分支 `2a8551ce9` | 差 | 上限 |
-  | --- | --- | --- | --- | --- |
-  | trade startup | 1,696,193（+10,017） | 1,696,341（+10,165） | +148 | +10,000 |
-  | 手机运行时增量 | 123,344（+9,112） | 123,352（+9,120） | +8 | +10,000 |
-  | 桌面运行时增量 | 211,736（+9,053） | 211,774（+9,091） | +38 | +10,000 |
-  | `trade-terminal-page` | 132,497 | 132,511 | +14 | 132,872 |
-  | 总量 | 3,738,169（+9,008） | 3,738,898（+9,737） | +729 | +10,000 |
-  两份构建的预算检查都以 trade startup 超限失败：基线自身超 17 字节，本分支超 165 字节。合并之前（基线 `bb270585`）本分支用固定元数据读 +9,943、用 CI 式元数据读 +9,957，都通过。PR #73 的 CI（pairing true，合入 #68、#70 之前触发）读 +9,953。所以 `main` 在三个 PR 合入后大概率已经在 CI 的 pairing true 构建上超限，这一点没有在 CI 上确认。本任务没有改预算脚本。
+- 包体，第一次读数（2026-12-03，本机 Node 24.15.0，**没有设置** `VITE_MOBILE_PAIRING_ENABLED`）：`origin/main` `3660f232` 的 trade startup 读 +10,017（109 个资产），本分支 +10,165，两份都因超限失败。当时据此向运营方报告「`main` 自身已超 17 字节」。这个结论不成立：CI 总是显式设置该开关，未设置不是 CI 构建的状态。
+- 包体，正式测量（2026-12-04，Node 22.15.0，固定元数据，无 `.env.local`，每次构建前清缓存，配对关与开各一份）：
+  | trade startup | `origin/main` `3660f232` | 本分支 `2a8551ce` | 差 |
+  | --- | --- | --- | --- |
+  | 配对关 | 1,695,050（+8,874） | 1,695,215 | +165 |
+  | 配对开 | 1,695,969（+9,793） | 1,696,165 | +196 |
+  对旧基线四份都通过，但配对开时本分支只剩 11 字节，CI 元数据读数更高（#73 的 CI 在 #68、#70 合入前已读 +9,953）。运营方 2026-12-03 批准上调：基线 1,686,176 → 1,686,541（+365，其中 +196 是实测增量，+169 是余量）。批准时的算式是 17 + 148 + 200，前两个数来自上面那组未设置开关的构建，本记录不把它们当作测量。上调后本分支读 +8,674（关）与 +9,624（开）；配对开用 `perf:budget` 在同一份产物上核对，配对关清缓存后重新构建，都通过。完整表格见[性能基线](../../terminal-performance-baseline.md)。没有用 CI 元数据构建，没有在 Linux 上量。
 - 没有做真机验证，没有发布。
 
 ## 后续与替代关系
 
-- 包体预算需要运营方决定：上调 trade startup 的允许增量（并按惯例写明成对测量），或先处理 `main` 上已有的超限。在此之前本分支的 `Production Builds` 预计失败。
+- 包体预算已按运营方 2026-12-03 的批准上调（见上），单独一个提交。
 - 桌面 `trade-panel.tsx` 的存活标志仍由被动 effect 清理，与本次移动端修掉的调度窗口相同，未改。
 - KB-77（跨 1000px 断点时两个表单互相卸载）未处理：那时订单仍失败关闭，通知现在是 `order-form-closed` 的准确说明。
 - 提交后等待运营方批准推送与开 PR；不开启 auto-merge。
