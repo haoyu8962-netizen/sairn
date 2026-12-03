@@ -303,6 +303,22 @@ describe("MobilePositionsView tabs", () => {
 		expect(twap?.querySelector('[role="status"]')).toBeNull();
 	});
 
+	it("spins both order counts while their streams resubscribe over retained stale snapshots", () => {
+		storeState.ordersEvent = { orders: [{}] };
+		storeState.twapEvent = { states: [{}] };
+		render();
+		const orders = container.querySelector<HTMLElement>('[data-mobile-position-tab-count="orders"]');
+		const twap = container.querySelector<HTMLElement>('[data-mobile-position-tab-count="twap"]');
+		expect(orders?.textContent).toBe("(1)");
+		expect(twap?.textContent).toBe("(1)");
+
+		storeState.snapshotsReady = false;
+		storeState.isStale = true;
+		render();
+		expect(orders?.querySelector('[role="status"]')).toBeTruthy();
+		expect(twap?.querySelector('[role="status"]')).toBeTruthy();
+	});
+
 	it("keeps the horizontal scroller hidden and renders a non-interactive 28px edge fade", () => {
 		render();
 

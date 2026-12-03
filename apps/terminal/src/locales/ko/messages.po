@@ -151,6 +151,10 @@ msgstr "{positionCount, plural, =1 {보유 포지션에 대한 시장가 종료 
 msgid "{requestedPercent}% requested; {effectivePercent}% after size precision"
 msgstr "{requestedPercent}% 요청; 수량 정밀도 적용 후 {effectivePercent}%"
 
+#: src/components/trade/tradebox/order-toast.tsx
+msgid "{summary} <0>{filledSize}</0>"
+msgstr "{summary} <0>{filledSize}</0>"
+
 #: src/components/trade/tradebox/bridge/success-screen.tsx
 msgid "{totalSeconds} seconds"
 msgstr "{totalSeconds}초"

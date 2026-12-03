@@ -151,6 +151,10 @@ msgstr "{positionCount, plural, =1 {保有ポジションの成行決済注文�
 msgid "{requestedPercent}% requested; {effectivePercent}% after size precision"
 msgstr "指定 {requestedPercent}%、数量精度の適用後 {effectivePercent}%"
 
+#: src/components/trade/tradebox/order-toast.tsx
+msgid "{summary} <0>{filledSize}</0>"
+msgstr "{summary} <0>{filledSize}</0>"
+
 #: src/components/trade/tradebox/bridge/success-screen.tsx
 msgid "{totalSeconds} seconds"
 msgstr "{totalSeconds} 秒"

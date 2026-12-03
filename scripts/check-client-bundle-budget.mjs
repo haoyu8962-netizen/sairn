@@ -273,7 +273,13 @@ const budgets = {
 				// main bb03ffc2's 121,754 (pairing off +1,499). funds-action-recovery-host now imports the new
 				// funds-action-ledger chunk (+1,027), which with the Privy funding store (+222), the toaster (+156) and the
 				// funds-action reconciliation (+106) makes up the increment; pairing on keeps main's 968 bytes.
-				baselineGzipBytes: 114_232,
+				// Raised 2026-12-03 by +1,895 for PR #67 and its review fixes: pairing off 125,152 minus main 119d6d79's
+				// 123,257 (pairing on +1,887). The PR head adds +899: the funds-action chunks regrouped (+342), the mobile
+				// top-stack styles (+456) and use-held-while-resolving (+437), less the toaster script (-308) and others
+				// (-28). The review fixes add +996: the notification lane observer and the Sonner patch (+769 script, +41
+				// styles), the funds receipt session hold (+340, -179 moved from use-held-while-resolving) and others (+25).
+				// Pairing off keeps main's 975 bytes (docs/terminal-performance-baseline.md).
+				baselineGzipBytes: 116_127,
 				allowedIncreaseBytes: 10_000,
 			},
 			{

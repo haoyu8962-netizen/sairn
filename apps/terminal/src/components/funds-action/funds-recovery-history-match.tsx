@@ -8,7 +8,11 @@ import {
 	reconcileVaultFundsAction,
 } from "./funds-action-reconciliation";
 
-export function FundsRecoveryHistoryMatch({ marker }: { marker: FundsActionReference }) {
+interface Props {
+	marker: FundsActionReference;
+}
+
+export function FundsRecoveryHistoryMatch({ marker }: Props) {
 	const vault = marker.method === "vaultTransfer";
 	const vaultHistory = useFundsActionLedger(
 		{ user: marker.owner, startTime: getFundsActionHistoryStartTime(marker.startedAt) },

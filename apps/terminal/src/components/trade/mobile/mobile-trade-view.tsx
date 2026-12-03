@@ -186,8 +186,7 @@ export function MobileTradeView({ active = true, className, embedded, sizeMode, 
 	const orderType = useOrderType();
 	const twapOrder = isTwapOrderType(orderType);
 	const requiresBuilderFee = !twapOrder;
-	const { isReady, isSignerReady, isSignerLoading, isAgentApprovalRequired, isBuilderFeeApprovalRequired, signerMode } =
-		useTradingStatus();
+	const { isReady, isSignerReady, isSignerLoading, isBuilderFeeLoading, signerMode } = useTradingStatus();
 	const isTradingAuthorized = requiresBuilderFee ? isReady : isSignerReady;
 	const isWalletLoading = isConnected && signerMode === "owner" && isSignerLoading;
 	const { authorize, status: registerStatus } = useTradingAuthorization({ requiresBuilderFee });
@@ -195,7 +194,7 @@ export function MobileTradeView({ active = true, className, embedded, sizeMode, 
 	const ownerApprovalReason = sessionMode === "agent-only" ? t(AGENT_ONLY_OWNER_APPROVAL_MESSAGE) : null;
 	const isRegistering =
 		registerStatus === "approving_fee" || registerStatus === "approving_agent" || registerStatus === "verifying";
-	const approvalRequired = isSignerReady ? requiresBuilderFee && isBuilderFeeApprovalRequired : isAgentApprovalRequired;
+	const isApprovalLoading = isSignerReady ? requiresBuilderFee && isBuilderFeeLoading : isSignerLoading;
 	const scaleOrder = isScaleOrderType(orderType);
 	const side = useOrderSide();
 	const {
@@ -883,7 +882,7 @@ export function MobileTradeView({ active = true, className, embedded, sizeMode, 
 		tradingBlocked: tradeActionsBlocked,
 		needsApproval: validation.needsApproval,
 		isSignerReady,
-		approvalRequired,
+		isApprovalLoading,
 		canSubmit: validation.canSubmit && !isAvailabilityBlocked,
 		isRegistering,
 		canApprove,
@@ -917,7 +916,7 @@ export function MobileTradeView({ active = true, className, embedded, sizeMode, 
 	const notApplicable = t`N/A`;
 	const leverageSettingsReady =
 		capabilities.isLeveraged && !isResolving && (!isConnected || hasAccountLeverageSettings);
-	const headerLeverage = isResolving ? null : leverageSettingsReady ? leverage : committedLeverage;
+	const headerLeverage = getHeaderLeverage(isResolving, leverageSettingsReady, leverage, committedLeverage);
 
 	function openSlippageDialog() {
 		setShowSlippageDialog(true);
@@ -1346,7 +1345,7 @@ interface MobileButtonContentInput {
 	tradingBlocked?: boolean;
 	needsApproval: boolean;
 	isSignerReady: boolean;
-	approvalRequired: boolean;
+	isApprovalLoading: boolean;
 	canSubmit: boolean;
 	isRegistering: boolean;
 	canApprove: boolean;
@@ -1366,6 +1365,22 @@ interface MobileOrderButtonLabels {
 	deposit: string;
 	signing: string;
 	enableTrading: string;
+}
+
+function getHeaderLeverage(
+	isResolving: boolean,
+	settingsReady: boolean,
+	leverage: number,
+	committedLeverage: number | null,
+): number | null {
+	if (isResolving) return null;
+	return settingsReady ? leverage : committedLeverage;
+}
+
+function getApprovalButtonText(input: MobileButtonContentInput, canEnable: boolean): string {
+	if (input.isRegistering) return input.labels.signing;
+	if (canEnable) return input.labels.enableTrading;
+	return input.sideLabel;
 }
 
 export function getMobileOrderButtonContent(input: MobileButtonContentInput): ButtonContent {
@@ -1391,13 +1406,12 @@ export function getMobileOrderButtonContent(input: MobileButtonContentInput): Bu
 		};
 	}
 	if (stage === "agent" || stage === "builder") {
-		const canEnable = input.approvalRequired && input.canApprove && !input.tradingBlocked;
+		const canEnable = !input.isApprovalLoading && input.canApprove && !input.tradingBlocked;
 		return {
-			text: input.isRegistering ? input.labels.signing : canEnable ? input.labels.enableTrading : input.sideLabel,
+			text: getApprovalButtonText(input, canEnable),
 			action: canEnable ? input.onApprove : () => {},
 			disabled: input.isRegistering || !canEnable,
-			disabledReason:
-				input.approvalRequired && !input.canApprove ? (input.approvalUnavailableReason ?? undefined) : undefined,
+			disabledReason: input.canApprove ? undefined : (input.approvalUnavailableReason ?? undefined),
 			variant: "cyan",
 		};
 	}

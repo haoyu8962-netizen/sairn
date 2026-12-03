@@ -183,6 +183,10 @@ msgstr "{positionCount, plural, one {इससे खुली पोज़ि�
 msgid "{requestedPercent}% requested; {effectivePercent}% after size precision"
 msgstr "{requestedPercent}% अनुरोध किया गया; साइज़ की सटीकता लागू करने के बाद {effectivePercent}%"
 
+#: src/components/trade/tradebox/order-toast.tsx
+msgid "{summary} <0>{filledSize}</0>"
+msgstr "{summary} <0>{filledSize}</0>"
+
 #: src/components/trade/tradebox/bridge/success-screen.tsx
 msgid "{totalSeconds} seconds"
 msgstr "{totalSeconds} सेकंड"

@@ -183,6 +183,10 @@ msgstr "{positionCount, plural, one {يرسل هذا أمر إغلاق بسعر 
 msgid "{requestedPercent}% requested; {effectivePercent}% after size precision"
 msgstr "طُلب {requestedPercent}٪؛ {effectivePercent}٪ بعد تطبيق دقة الحجم"
 
+#: src/components/trade/tradebox/order-toast.tsx
+msgid "{summary} <0>{filledSize}</0>"
+msgstr "{summary} <0>{filledSize}</0>"
+
 #: src/components/trade/tradebox/bridge/success-screen.tsx
 msgid "{totalSeconds} seconds"
 msgstr "{totalSeconds} ثانية"

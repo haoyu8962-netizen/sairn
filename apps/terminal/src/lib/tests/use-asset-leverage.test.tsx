@@ -366,6 +366,31 @@ describe("useAssetLeverage", () => {
 		expect(renderHook("mobile").pendingLeverage).toBeNull();
 	});
 
+	it("keeps the desktop rule of dropping a draft that matches the loading fallback", () => {
+		setActiveAsset("ETH", "isolated", 4);
+		renderHook("desktop");
+		act(() => currentHook().setPendingLeverage(10));
+		expect(renderHook("desktop").pendingLeverage).toBe(10);
+		mocks.activeAssetData = undefined;
+		expect(renderHook("desktop")).toMatchObject({
+			hasAccountLeverageSettings: false,
+			pendingLeverage: null,
+			isDirty: false,
+		});
+	});
+
+	it("keeps a mobile draft that returns to the stale on-chain value until fresh data differs", () => {
+		setActiveAsset("ETH", "isolated", 4);
+		renderHook("mobile");
+		mocks.activeAssetStale = true;
+		renderHook("mobile");
+		act(() => currentHook().setPendingLeverage(4));
+		expect(renderHook("mobile")).toMatchObject({ hasAccountLeverageSettings: false, pendingLeverage: 4 });
+		mocks.activeAssetStale = false;
+		setActiveAsset("ETH", "isolated", 6);
+		expect(renderHook("mobile")).toMatchObject({ hasAccountLeverageSettings: true, pendingLeverage: 4, isDirty: true });
+	});
+
 	it("fails closed when active asset data is stale", () => {
 		mocks.market = builderPerp();
 		setActiveAsset("xyz:SMSN", "isolated");

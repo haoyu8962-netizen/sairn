@@ -156,8 +156,6 @@ export function FundsActionRecoveryHost() {
 	);
 }
 
-// A failed history-module download leaves the record, instructions and manual review available.
-// Reopening Review starts a fresh load. A closed or replaced review cannot render a late module.
 function RecoveryHistoryNotice({ marker }: { marker: FundsActionReference }) {
 	type Notice = typeof import("./funds-recovery-history-match").FundsRecoveryHistoryMatch;
 	const [Notice, setNotice] = useState<Notice | null>(null);

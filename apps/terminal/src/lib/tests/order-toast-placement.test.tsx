@@ -101,6 +101,7 @@ describe("global order notifications", () => {
 		viewport.mobile = true;
 		let mobileOrder = "";
 		let accountAction = "";
+		let positionAction = "";
 		act(() => {
 			mobileOrder = add();
 			accountAction = addOrderQueueItem({
@@ -109,12 +110,20 @@ describe("global order notifications", () => {
 				status: "pending",
 				title: { id: "account-settings" },
 			});
-			ids.push(accountAction);
+			positionAction = addOrderQueueItem({
+				owner: identity.clientKey,
+				env: "Mainnet",
+				status: "pending",
+				title: { id: "position-tpsl" },
+				market: "HYPE",
+			});
+			ids.push(accountAction, positionAction);
 		});
 		await flush();
 		const stack = (id: string) =>
 			container.querySelector(`[data-order-feedback="${id}"]`)?.closest("[data-sonner-toaster]");
 		expect(stack(mobileOrder)?.getAttribute("data-y-position")).toBe("top");
+		expect(stack(positionAction)?.getAttribute("data-y-position")).toBe("top");
 		expect(stack(accountAction)?.getAttribute("data-y-position")).toBe("bottom");
 		const originalCard = stack(mobileOrder);
 		viewport.mobile = false;
@@ -126,6 +135,71 @@ describe("global order notifications", () => {
 		await flush();
 		expect(stack(mobileOrder)).toBe(originalCard);
 		expect(stack(desktopOrder)).toBe(stack(accountAction));
+	});
+	it("keeps a desktop order in its bottom stack and countdown after the layout switches to mobile", async () => {
+		let id = "";
+		act(() => {
+			id = add("failed");
+		});
+		await flush();
+		const card = () => container.querySelector(`[data-order-feedback="${id}"]`)?.closest("[data-sonner-toast]");
+		const original = card();
+		expect(original?.closest("[data-sonner-toaster]")?.getAttribute("data-y-position")).toBe("bottom");
+		await act(() => vi.advanceTimersByTimeAsync(2000));
+		viewport.mobile = true;
+		act(() => updateOrderQueueItem(id, { size: "2" }));
+		await flush();
+		expect(card()).toBe(original);
+		expect(card()?.closest("[data-sonner-toaster]")?.getAttribute("data-y-position")).toBe("bottom");
+		await act(() => vi.advanceTimersByTimeAsync(999));
+		expect(getOrderQueueItem(id)).toMatchObject({ status: "failed" });
+		await act(() => vi.advanceTimersByTimeAsync(1));
+		expect(getOrderQueueItem(id)).toBeUndefined();
+	});
+	it.each([
+		["new child details", "partial", { children: [{ assetId: 0, market: "HYPE", size: "1", status: "partial" }] }],
+		["a new error", "failed", { error: "Second rejection" }],
+		["a failed result after an unconfirmed one", "unconfirmed", { status: "failed" }],
+	] as const)("gives %s its full reading time", async (_label, status, update) => {
+		let id = "";
+		act(() => {
+			id = add(status);
+		});
+		await flush();
+		await act(() => vi.advanceTimersByTimeAsync(2000));
+		act(() => updateOrderQueueItem(id, update as Partial<OrderQueueItem>));
+		await flush();
+		await act(() => vi.advanceTimersByTimeAsync(2999));
+		expect(container.querySelector(`[data-order-feedback="${id}"]`)).not.toBeNull();
+		expect(getOrderQueueItem(id)?.dismissed).not.toBe(true);
+		await act(() => vi.advanceTimersByTimeAsync(1));
+		expect(getOrderQueueItem(id)?.dismissed ?? true).toBe(true);
+	});
+	it("lets a translation place the compact market-close quantity", async () => {
+		viewport.mobile = true;
+		const placeholderId = createHash("sha256").update("{summary} <0>{filledSize}</0>\x1f").digest("base64").slice(0, 6);
+		let id = "";
+		act(() => {
+			id = addOrderQueueItem({
+				owner: identity.clientKey,
+				env: "Mainnet",
+				operation: "market-close",
+				market: "HYPE",
+				status: "success",
+				outcome: "filled",
+				children: [{ assetId: 0, market: "HYPE", size: "8.75", filledSize: "8.75", status: "filled" }],
+			});
+			ids.push(id);
+		});
+		await flush();
+		const summary = () => container.querySelector(`[data-order-feedback="${id}"] [data-order-summary]`);
+		expect(summary()?.querySelector("bdi")?.textContent).toBe("8.75");
+		expect(summary()?.textContent?.endsWith(" 8.75")).toBe(true);
+
+		act(() => i18n.loadAndActivate({ locale: "en", messages: { [placeholderId]: "<0>{filledSize}</0> — {summary}" } }));
+		await flush();
+		expect(summary()?.querySelector("bdi")?.textContent).toBe("8.75");
+		expect(summary()?.textContent?.startsWith("8.75 — ")).toBe(true);
 	});
 	it("gives a different result its full reading time even if both are successes", async () => {
 		let id = "";

@@ -630,6 +630,47 @@ describe("MarginModeModal", () => {
 		expect(onApply).toHaveBeenCalledWith("cross", 5);
 	});
 
+	it("keeps the last confirmed mode and leverage instead of the fallback while the snapshot is unavailable", () => {
+		const props = { presentation: "drawer" as const, marketIdentity: "owner-a:ETH" };
+		renderModal({ ...props, currentMode: "isolated", currentLeverage: 4 });
+		renderModal({ ...props, settingsReady: false, currentMode: "cross", currentLeverage: 10 });
+		expect(getButton(container, "Isolated").getAttribute("aria-pressed")).toBe("true");
+		expect(getButton(container, "Cross").getAttribute("aria-pressed")).toBe("false");
+		expect(container.textContent).not.toContain("Current");
+		expect(getButton(container, "Confirm").disabled).toBe(true);
+
+		const leverage = { ...props, mobileView: "leverage" as const };
+		renderModal({ ...leverage, currentLeverage: 4 });
+		renderModal({ ...leverage, settingsReady: false, currentLeverage: 10 });
+		expect(getLeverageInput(container).value).toBe("4");
+		expect(getButton(container, "Confirm").disabled).toBe(true);
+	});
+
+	it("locks mode selection and hides the open-position warning while the snapshot is unavailable", () => {
+		const props = { presentation: "drawer" as const, marketIdentity: "owner-a:ETH", hasPosition: true };
+		renderModal(props);
+		act(() => getButton(container, "Isolated").click());
+		expect(container.textContent).toContain("Cannot switch to Isolated mode with an open position.");
+
+		renderModal({ ...props, settingsReady: false });
+		expect(container.textContent).not.toContain("Cannot switch to Isolated mode with an open position.");
+		expect(getButton(container, "Confirm").disabled).toBe(true);
+		const cross = getButton(container, "Cross");
+		expect(cross.disabled).toBe(true);
+		act(() => cross.click());
+		expect(getButton(container, "Isolated").getAttribute("aria-pressed")).toBe("true");
+	});
+
+	it("follows the account's mode after the user picks the current mode again", () => {
+		const props = { presentation: "drawer" as const, marketIdentity: "owner-a:ETH" };
+		renderModal(props);
+		act(() => getButton(container, "Isolated").click());
+		act(() => getButton(container, "Cross").click());
+		renderModal({ ...props, currentMode: "isolated" });
+		expect(getButton(container, "Isolated").getAttribute("aria-pressed")).toBe("true");
+		expect(getButton(container, "Confirm").disabled).toBe(true);
+	});
+
 	it("keeps a leverage text draft across unavailable snapshots and resets it for a different account", async () => {
 		const props = { presentation: "drawer" as const, mobileView: "leverage" as const, marketIdentity: "owner-a:ETH" };
 		const onOpenChange = vi.fn();

@@ -433,6 +433,95 @@ The sixth round (commit `4af147fd`) changed one classification function in the d
 3,286,638 in total (+16), 1,626,663 static trade startup, 117,769 mobile and 201,070 desktop, with the desktop runtime
 increment 918 bytes under its allowance. Later commits on the branch change tests and documents only.
 
+## PR #67 review fixes mobile-runtime re-baseline (2026-12-03)
+
+The review fixes for PR #67 (`docs/work-memory/sessions/2026-12-03-pr67-review-fixes.md`) were built on top of the PR
+head `604a2f39c` (commits `e52f12298` and `604a2f39c` over `main` `119d6d792`; `origin/main` not merged). Against the
+previous baselines one reading was over its allowance, in both pairing states: the mobile runtime increment, +10,920
+(920 over) pairing off and +10,924 (924 over) pairing on. The PR head alone read +9,924 and +9,928.
+
+Paired protocol builds, run one after the other on the same machine: `main` `119d6d792` and the PR head `604a2f39c` in
+two clean detached worktrees outside the repository, and the review-fix worktree (the PR head plus the uncommitted
+fixes). All three with Node 22.15.0, pnpm 10.21.0, `pnpm install --frozen-lockfile --prefer-offline`, the chart
+library copied from the main checkout's installed copy and checked with `node scripts/fetch-chart-library.mjs --check`,
+no `apps/terminal/.env.local` and the same fixed identity, pairing off then pairing on; the two detached worktrees were
+new, and `.output`, `.nitro` and the Vite caches were removed from the review-fix worktree before each of its builds:
+
+```bash
+env SAIRN_BUILD_SHA=604a2f39cec8e3e425a785ca4929ef11d123c75a \
+  SAIRN_RELEASE_ID=pr67-review-fixes-rebaseline SAIRN_BUILD_TIME=2026-12-03T00:00:00.000Z \
+  NODE_ENV=production NITRO_PRESET=node-server VITE_MOBILE_PAIRING_ENABLED=false \
+  pnpm --filter @sairn/terminal build
+pnpm --filter @sairn/terminal perf:startup
+```
+
+and the same with `VITE_MOBILE_PAIRING_ENABLED=true`. The `119d6d792` and `604a2f39c` builds exited 0. The review-fix
+worktree was built again whenever the fixes changed the bundle: the first build against the previous baselines stopped at
+the budget check (+10,787 and +10,788 at that state). The final code was rebuilt with the new baseline below in place
+and exited 0; the table reads that build, and the over-allowance readings above are its increments against the previous
+baseline. The chunk counts come from the cycle check, the `client-root` closure from `perf:startup`, and every other
+reading from `analyzeClientBundle`, the function the budget check uses, run on each build's output. The route preloads
+and surfaces were read from the pairing-on outputs only. The scripts, logs and per-file readings are in the session
+scratch directory of the task, not in the repository.
+
+| Metric | `119d6d792` off | `604a2f39c` off | fixes off | Change | `119d6d792` on | fixes on | Change |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| Client chunks (cycle check) | 468 | 472 | 473 | +5 | 469 | 474 | +5 |
+| All client JS + CSS | 3,731,348 | 3,733,381 | 3,735,554 | +4,206 | 3,734,674 | 3,738,713 | +4,039 |
+| Route preloads only (6 files, diagnostic) | — | — | — | — | 537,271 | 537,282 | +11 |
+| Static trade startup (107 → 102 assets) | 1,694,325 | 1,688,830 | 1,689,255 | −5,070 | 1,695,369 | 1,690,257 | −5,112 |
+| Mobile runtime increment (16 → 19 assets) | 123,257 | 124,156 | 125,152 | +1,895 | 123,269 | 125,156 | +1,887 |
+| Desktop runtime increment (32 → 35 assets) | 211,365 | 211,282 | 212,318 | +953 | 211,427 | 212,301 | +874 |
+| Mobile static + runtime | 1,817,582 | 1,812,986 | 1,814,407 | −3,175 | 1,818,638 | 1,815,413 | −3,225 |
+| Desktop static + runtime | 1,905,690 | 1,900,112 | 1,901,573 | −4,117 | 1,906,796 | 1,902,558 | −4,238 |
+| `client-root` JS static closure (`perf:startup`) | 1,315,960 (37) | 1,316,327 (38) | 1,316,444 (38) | +484 | 1,316,877 (37) | 1,317,331 (38) | +454 |
+
+Where the mobile increment is, from the per-file readings with the content hashes removed (pairing off; pairing on
+differs by at most 5 bytes per chunk). About half of it is the PR head's own commits, half the review fixes:
+
+- The PR head over `main`, +899:
+  - The funds-action chunks were regrouped: `funds-action-reconciliation` (3,082) and `funds-action-ledger` (1,025)
+    became `funds-action-marker` (2,154), `status-glyph.gen` (1,647) and `pending-action-modal` (648), net +342.
+  - The toaster stylesheet +456 for the mobile top stack, and `use-held-while-resolving` +437 for the loading states.
+  - The toaster script −308, and the other chunks −28 together.
+- The review fixes over the PR head, +996:
+  - The toaster script +769 for the notification lane observer and the Sonner patch, and its stylesheet +41 for the
+    lane and the pending-press rule.
+  - The funds receipt session hold: `use-funds-session-hold` +340 (new), while `use-held-while-resolving` loses 179 that
+    moved into it.
+  - The other chunks +25 together.
+
+The desktop increment carries the same chunks (+1,901) and loses 948 bytes net elsewhere: `positions-tab`,
+`history-tab`, `orders-history-tab`, `funding-tab`, `account-panel`, `orderbook-panel`, `tradingview-chart` and
+`trade-panel` are 103 to 143 bytes smaller than on `main` (−990, mostly from the PR head's loading changes),
+`positions-panel` is 36 bytes larger and the rest moved by +6 together.
+
+Change to the baselines: the mobile runtime increment is raised by the larger of its two increments, +1,895, to
+116,127; pairing off keeps main's 975 bytes and pairing on has 971 (main 963). The allowance is unchanged. This is an
+intentional re-baseline for behaviour this pull request adds under review: commits A and B (the mobile top stack, the
+funds-action regrouping and the loading states) and the review fixes (the operator's 2026-12-03 decision that top
+receipts push the page instead of covering it, and the funds receipt session hold). It waits for the operator's review
+with the rest of the fixes; removing the regression instead would mean cutting about 920 bytes from these chunks.
+
+Not re-baselined, because they stay under their allowances:
+
+- The total reads +6,393 (off) and +9,552 (on) over 3,729,161, so 448 bytes are left pairing on (main 4,487). That is
+  under the 1,000 bytes the release precheck in `docs/agent-handbook.md` asks for, so a release from a tree with this
+  change needs a total re-baseline or a cut first.
+- The desktop runtime increment reads +9,635 and +9,618 over 202,683, so 365 bytes are left pairing off (main 1,318).
+  That is above the 200 bytes the release precheck asks of budgets other than the total, but under the 1 kB at which
+  `docs/agent-handbook.md` asks for a second reading with CI-style metadata.
+- Static trade startup reads +3,079 and +4,081 over 1,686,176. Of the surfaces (pairing on), `trade-terminal-page`
+  reads 131,814, 646 bytes below `main`; the others moved by −113 (`funding-history-panel`) to +77 (`staking`) bytes,
+  and the budget check reported none of them over.
+
+Limits:
+
+- This is a byte measurement, not a browser timing; a later change still needs its own paired measurement.
+- All three sides use one fixed identity that names the PR head; that is a label, not each tree's commit.
+- The review-fix side is an uncommitted worktree measured before its commit; the commit that carries this change was
+  not rebuilt with CI metadata, and no CI run of it exists yet. Local readings are macOS builds; CI builds on Linux.
+
 ## Protocol audit fixes re-baseline after merging main (2026-12-02)
 
 The L3 gate before pushing the Hyperliquid protocol audit fixes stopped at the budget check

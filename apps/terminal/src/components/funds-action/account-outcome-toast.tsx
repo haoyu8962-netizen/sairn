@@ -1,6 +1,8 @@
 import { useHyperliquid } from "@sairn/hl-react/provider";
 import { type ReactNode, useEffect, useState } from "react";
 import { type ExternalToast, toast } from "sonner";
+import { useFundsSessionHold } from "@/hooks/trade/use-funds-session-hold";
+import { useWalletSession } from "@/hooks/wallet/use-wallet-session";
 
 interface AccountScope {
 	env: string;
@@ -15,21 +17,25 @@ interface ContentProps {
 
 function AccountOutcomeContent({ scope, dismissId, children }: ContentProps) {
 	const { env, clientKey } = useHyperliquid();
+	const sessionHeld = useFundsSessionHold();
+	const { walletConnected, connectedWalletAddress } = useWalletSession();
 	const [retired, setRetired] = useState(false);
-	const matches = scope.env === env && scope.owner?.toLowerCase() === clientKey.toLowerCase();
-	// Dismissal animates. Returning to the original owner during the exit must not reveal old content.
-	if (!matches && !retired) setRetired(true);
+	const owner = scope.owner?.toLowerCase();
+	const sameOwner = owner === clientKey.toLowerCase();
+	const otherWalletConnected =
+		walletConnected && connectedWalletAddress !== undefined && connectedWalletAddress.toLowerCase() !== owner;
+	const visible = scope.env === env && (sameOwner || (sessionHeld && !otherWalletConnected));
+	if (!visible && !retired) setRetired(true);
 	useEffect(() => {
 		if (retired && dismissId) toast.dismiss(dismissId);
 	}, [retired, dismissId]);
-	return !retired && matches ? children : null;
+	return !retired && visible ? children : null;
 }
 
 type Options = Pick<ExternalToast, "duration" | "closeButton" | "icon"> & { description?: ReactNode };
 
 let sequence = 0;
 
-/** Protect both fields of an ordinary Sonner receipt after its originating dialog closes. */
 export function accountOutcomeToast(scope: AccountScope) {
 	function publish(kind: "success" | "warning" | "error", title: ReactNode, options?: Options) {
 		if (!scope.owner || scope.owner === "disconnected") return;

@@ -5,13 +5,13 @@
   "date": "2026-12-03",
   "title": "手机成交回执与通知可读时间",
   "kind": "task",
-  "status": "verified",
+  "status": "recorded",
   "topics": ["order-entry", "account-funding"],
-  "summary": "手机成交回执避开持仓区，限时通知按前排可读时间累计。最终终端全量测试 13,379 项通过，Chromium 21 项通过，生产构建通过。",
+  "summary": "手机成交回执避开持仓区，限时通知按前排可读时间累计。本地终端全量测试 13,379 项、通知 Chromium 21 项与生产构建通过；提交 e52f12298 的 CI 浏览器回归 position-close-all 有 9 项失败，通知用例当时以键盘绕开遮挡，2026-12-03 更正见 2026-12-03-pr67-review-fixes。",
   "thread": null,
   "baseCommit": "119d6d792",
   "commits": [],
-  "sources": [{"path": "docs/trading-notifications.md"}, {"path": "patches/sonner@2.0.7.patch"}],
+  "sources": [{"path": "docs/trading-notifications.md"}, {"path": "patches/sonner@2.0.7.patch"}, {"path": "docs/work-memory/sessions/2026-10-02-privy-card-funding.md"}, {"path": "docs/work-memory/sessions/2026-12-03-pr67-review-fixes.md"}],
   "supersedes": []
 }
 -->
@@ -48,8 +48,17 @@ Claude 指出已有的三秒决定、多位置前排高度、同一展示重新�
 - 最终在同一份代码上重新执行 `pnpm --dir apps/terminal exec vitest run --maxWorkers=4 --testTimeout=15000`，837 个文件、13,379 项通过，0 项失败。1 项需主动开启的 WebSocket 长时间测试跳过。随后交叉核对最终 Chromium 日志，21 项均通过。39 个改动代码文件的 Biome 检查及工作区类型检查通过。
 - 浏览器与资金事件来自测试夹具。iPhone 真机、真实钱包和线上交易未验收。
 
+### 2026-12-03 更正（PR #67 评审）
+
+上面的验证在各自范围内属实，但没有覆盖 CI 的全部浏览器分片，状态因此由 `verified` 改为 `recorded`，修复后的验证见 [PR #67 评审修复记录](2026-12-03-pr67-review-fixes.md)。
+
+- 本提交 `e52f12298` 的 CI（run 47008834628）与随后 PR 头 `604a2f39c` 的 CI（run 47022011235）在浏览器回归分片 2 第 13 步「Run mobile close-all positions regressions」失败，两次都是 `position-close-all.pw.ts` 9 项失败、31 项通过，失败的用例相同；基线侧同一工作流通过。原因是手机顶部回执落在页头下方，盖住了夹具页头下的控件，真实点击被拦截。分片 2 因此跳过了第 14–16 步（通知生命周期、品牌表面、已连接页头宽度），这三步在两次运行中都没有结论。
+- 上文「21/21 通过」的 `notifications.pw.ts` 当时有用例以 `.press("Enter")` 代替 `.click()`，绕开了同一遮挡，所以它不能证明顶部回执不挡住页头下方的控件。运营方要求恢复真实点击并彻底解决遮挡，修复方案（为顶部回执预留通知带、把内容下推）见上面的修复记录。
+
 ## 后续与替代关系
 
 本记录取代旧的前排时钟重置语义。下一次升级 Sonner 时，同时验证两套发布构建、前排预算、两个位置的几何、手势和迟到结果。
 
 Claude 另指出，原有全局划转入口 `lazy-global-modals.ts` 仍使用路由加载器。该入口独立于此次修改的手机余额页，旧分包下载失败时仍可能触发整页刷新，留作独立跟进。
+
+2026-12-03 补记：上文「取代旧的前排时钟重置语义」的范围是 [2026-10-02 Privy 银行卡入金记录](2026-10-02-privy-card-funding.md) 第 152 行（结果只在排在堆叠最前时计时）和第 170 行（Sonner 只在时长参数变化时重置剩余时间）两处；那份记录的其他结论不受影响，`supersedes` 因此保持为空。本记录选定的手机顶部位置后来由 [PR #67 评审修复记录](2026-12-03-pr67-review-fixes.md) 改为在页头下方预留通知带，当前规则以 `docs/trading-notifications.md` 为准。

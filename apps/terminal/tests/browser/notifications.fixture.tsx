@@ -4,8 +4,10 @@ import { AdaptiveModal } from "@sairn/ui";
 import { StrictMode, useState } from "react";
 import { createRoot } from "react-dom/client";
 import { toast } from "sonner";
+import { DashboardFrameView } from "@/components/dashboard/dashboard-frame-view";
 import { MobileHeaderView } from "@/components/trade/mobile/mobile-header-view";
 import { observeMobileHeader } from "@/components/trade/mobile/observe-mobile-header";
+import { NotificationLaneView } from "@/components/ui/notification-lane-view";
 import { OrderNotificationGate } from "@/components/trade/order-notification-gate";
 import { Toaster } from "@/components/ui/sonner";
 import { messages as englishMessages } from "@/locales/en/messages.po";
@@ -135,104 +137,116 @@ function Fixture() {
 		<NotificationIdentity.Provider value={{ clientKey: owner, env: "Mainnet" }}>
 			<Toaster />
 			<OrderNotificationGate />
-			<div data-mobile-header-region="" className="sticky top-0 min-[1001px]:hidden">
-				<MobileHeaderView
-					ref={observeMobileHeader}
-					drawer={null}
-					logo="Fixture header"
-					account={null}
-					language={null}
-					settings={null}
-				/>
-			</div>
 			<AdaptiveModal open={sheetOpen} onOpenChange={setSheetOpen} presentation="drawer" closeLabel="Close sheet">
 				<div className="h-[85dvh] p-4">Synthetic sheet</div>
 			</AdaptiveModal>
-			<main className="p-6 text-fg space-y-4 bg-background min-h-dvh">
-				<h1>Notification fixture</h1>
-				<p>
-					{route} · {owner === OWNER_A ? "Account A" : "Account B"}
-				</p>
-				<output aria-label="Queued tasks">{orders.length}</output>
-				<div className="flex flex-wrap gap-3">
-					<button type="button" onClick={() => i18n.loadAndActivate({ locale: "en", messages: englishMessages })}>
-						English
-					</button>
-					<button type="button" onClick={() => i18n.loadAndActivate({ locale: "zh", messages: chineseMessages })}>
-						Chinese
-					</button>
-					<button type="button" onClick={() => setNumberFormatLocale("en-US")}>
-						English numbers
-					</button>
-					<button type="button" onClick={() => setNumberFormatLocale("de-DE")}>
-						German numbers
-					</button>
-					<button
-						type="button"
-						onClick={() => {
-							const next = theme === "dark" ? "light" : "dark";
-							setTheme(next);
-							document.documentElement.classList.toggle("dark", next === "dark");
-						}}
-					>
-						Switch theme
-					</button>
-					<button type="button" onClick={() => setSheetOpen(true)}>
-						Open sheet
-					</button>
-					<button type="button" onClick={marketClose}>
-						Close HYPE
-					</button>
-					<button type="button" onClick={pending}>
-						Start task
-					</button>
-					<button type="button" onClick={partial}>
-						Partial result
-					</button>
-					<button type="button" onClick={startOrder}>
-						Submit synthetic order
-					</button>
-					<button type="button" onClick={fillOrder}>
-						Fill synthetic order
-					</button>
-					<button type="button" onClick={() => executionResult()}>
-						Verified synthetic fill
-					</button>
-					<button type="button" onClick={() => executionResult(true)}>
-						Long market fill
-					</button>
-					<button type="button" onClick={() => rejection()}>
-						Long rejection
-					</button>
-					<button type="button" onClick={() => rejection(true)}>
-						Twenty rejections
-					</button>
-					<button type="button" onClick={() => rejection(true, true)}>
-						Twenty rejections with children
-					</button>
-					<button
-						type="button"
-						onClick={() => toast.info("Ordinary notification", { duration: Infinity, closeButton: true })}
-					>
-						Ordinary notice
-					</button>
-					<button type="button" onClick={() => setOwner(owner === OWNER_A ? OWNER_B : OWNER_A)}>
-						Switch account
-					</button>
-					<button type="button" onClick={() => setRoute(route === "trade" ? "portfolio" : "trade")}>
-						Switch route
-					</button>
-					<button
-						type="button"
-						onClick={() => {
-							for (const order of getOrderQueueItems()) removeOrderQueueItem(order.id);
-							toast.dismiss();
-						}}
-					>
-						Clear
-					</button>
-				</div>
-			</main>
+			<DashboardFrameView
+				canvasClassName="min-h-dvh bg-background"
+				mainClassName="p-6 text-fg space-y-4 bg-background min-h-dvh"
+				headerOffset={false}
+				header={
+					<div className="sticky top-0 z-40 bg-background min-[1001px]:hidden">
+						<div data-mobile-header-region="">
+							<MobileHeaderView
+								ref={observeMobileHeader}
+								drawer={null}
+								logo="Fixture header"
+								account={null}
+								language={null}
+								settings={null}
+							/>
+						</div>
+						<NotificationLaneView />
+					</div>
+				}
+				main={
+					<>
+						<h1>Notification fixture</h1>
+						<p>
+							{route} · {owner === OWNER_A ? "Account A" : "Account B"}
+						</p>
+						<output aria-label="Queued tasks">{orders.length}</output>
+						<div className="flex flex-wrap gap-3">
+							<button type="button" onClick={() => i18n.loadAndActivate({ locale: "en", messages: englishMessages })}>
+								English
+							</button>
+							<button type="button" onClick={() => i18n.loadAndActivate({ locale: "zh", messages: chineseMessages })}>
+								Chinese
+							</button>
+							<button type="button" onClick={() => setNumberFormatLocale("en-US")}>
+								English numbers
+							</button>
+							<button type="button" onClick={() => setNumberFormatLocale("de-DE")}>
+								German numbers
+							</button>
+							<button
+								type="button"
+								onClick={() => {
+									const next = theme === "dark" ? "light" : "dark";
+									setTheme(next);
+									document.documentElement.classList.toggle("dark", next === "dark");
+								}}
+							>
+								Switch theme
+							</button>
+							<button type="button" onClick={() => setSheetOpen(true)}>
+								Open sheet
+							</button>
+							<button type="button" onClick={marketClose}>
+								Close HYPE
+							</button>
+							<button type="button" onClick={pending}>
+								Start task
+							</button>
+							<button type="button" onClick={partial}>
+								Partial result
+							</button>
+							<button type="button" onClick={startOrder}>
+								Submit synthetic order
+							</button>
+							<button type="button" onClick={fillOrder}>
+								Fill synthetic order
+							</button>
+							<button type="button" onClick={() => executionResult()}>
+								Verified synthetic fill
+							</button>
+							<button type="button" onClick={() => executionResult(true)}>
+								Long market fill
+							</button>
+							<button type="button" onClick={() => rejection()}>
+								Long rejection
+							</button>
+							<button type="button" onClick={() => rejection(true)}>
+								Twenty rejections
+							</button>
+							<button type="button" onClick={() => rejection(true, true)}>
+								Twenty rejections with children
+							</button>
+							<button
+								type="button"
+								onClick={() => toast.info("Ordinary notification", { duration: Infinity, closeButton: true })}
+							>
+								Ordinary notice
+							</button>
+							<button type="button" onClick={() => setOwner(owner === OWNER_A ? OWNER_B : OWNER_A)}>
+								Switch account
+							</button>
+							<button type="button" onClick={() => setRoute(route === "trade" ? "portfolio" : "trade")}>
+								Switch route
+							</button>
+							<button
+								type="button"
+								onClick={() => {
+									for (const order of getOrderQueueItems()) removeOrderQueueItem(order.id);
+									toast.dismiss();
+								}}
+							>
+								Clear
+							</button>
+						</div>
+					</>
+				}
+			/>
 			<nav
 				aria-label="Bottom navigation"
 				className="fixed bottom-0 inset-x-0 h-14 bg-surface border-t border-stroke-weak min-[1001px]:hidden"

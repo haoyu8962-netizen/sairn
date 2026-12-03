@@ -54,8 +54,8 @@ export function OrderNotificationHost() {
 				const previous = displayed.current.get(order.id);
 				if (previous?.order === order) continue;
 				const presentation = previous?.presentation ?? createOrderNotificationPresentation(order.id);
-				// Moving a live toast to another Sonner list would remount it and restart its timer.
-				const atTop = previous?.atTop ?? (isMobile && Boolean(order.operation || order.orderType || order.side));
+				const atTop =
+					previous?.atTop ?? (isMobile && Boolean(order.operation || order.orderType || order.side || order.market));
 				displayed.current.set(order.id, { order, presentation, atTop });
 				function dismissDisplayed(renderedOrder: OrderQueueItem) {
 					const current = displayed.current.get(order.id);

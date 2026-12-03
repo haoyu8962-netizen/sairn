@@ -212,11 +212,18 @@ changes, not evidence that a build has been deployed or accepted on real devices
 
 ### Fixed
 
-- The mobile trade header shows `0` until a valid quote arrives. Order book placeholders align with live prices and sizes, and the grouping selector waits for available options. Open order and TWAP counts wait for their own first snapshots.
-- Mobile margin and leverage controls show confirmed account settings and preserve an open draft during reconnects. The order button offers to enable trading only after the terminal confirms which approval the connected wallet can provide.
-
-- Mobile order receipts appear below the header. A verified single-position market close shows its filled quantity inline. Timed notifications keep their remaining reading time while covered, in the background, or focused with the keyboard.
-
+- The mobile trade header shows `0` until a valid quote arrives. Order book placeholders align with live
+  prices and sizes, and the grouping selector waits for available options. Open order and TWAP counts
+  wait for their own first snapshots.
+- Mobile margin and leverage controls show confirmed account settings and keep an open draft while account
+  data refreshes or resubscribes; a wallet reconnect still discards it. While the first trading
+  authorization check loads, the mobile order button keeps the selected direction; afterwards Enable
+  Trading stays available as on desktop, including while a check refreshes or has failed.
+- Mobile order receipts appear in a lane below the header that moves the page down instead of covering it,
+  including on a scrolled dashboard page. The lane does not resize while a pointer is pressed outside the
+  price chart, or between a tap and its click, so a press lands on the control where it started. A verified
+  single-position market close shows its filled quantity inline. Timed notifications keep their remaining
+  reading time while covered, in the background, or focused with the keyboard.
 - Send no longer accepts a HyperCore system address as its destination (`0x2222…2222` for HYPE, or
   `0x2000…` followed by a token index, in any letter case). Those addresses move tokens to HyperEVM, and
   Hyperliquid's guide says assets other than HYPE sent to `0x2222…` are lost; Send only moves funds

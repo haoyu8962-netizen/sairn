@@ -151,6 +151,10 @@ msgstr "{positionCount, plural, =1 {Tindakan ini mengirimkan penutupan dengan or
 msgid "{requestedPercent}% requested; {effectivePercent}% after size precision"
 msgstr "{requestedPercent}% diminta; {effectivePercent}% setelah presisi ukuran"
 
+#: src/components/trade/tradebox/order-toast.tsx
+msgid "{summary} <0>{filledSize}</0>"
+msgstr "{summary} <0>{filledSize}</0>"
+
 #: src/components/trade/tradebox/bridge/success-screen.tsx
 msgid "{totalSeconds} seconds"
 msgstr "{totalSeconds} detik"

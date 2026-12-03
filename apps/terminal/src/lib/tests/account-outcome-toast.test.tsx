@@ -8,9 +8,20 @@ import { accountOutcomeToast } from "@/components/funds-action/account-outcome-t
 import { Toaster } from "@/components/ui/sonner";
 import { createI18nRoot } from "./harness/react";
 
-const initial = { env: "Mainnet", clientKey: "0xabc" };
+const initial: { env: string; clientKey: string; held: boolean; connected?: string } = {
+	env: "Mainnet",
+	clientKey: "0xabc",
+	held: false,
+};
 const Identity = createContext(initial);
 vi.mock("@sairn/hl-react/provider", () => ({ useHyperliquid: () => useContext(Identity) }));
+vi.mock("@/hooks/trade/use-funds-session-hold", () => ({ useFundsSessionHold: () => useContext(Identity).held }));
+vi.mock("@/hooks/wallet/use-wallet-session", () => ({
+	useWalletSession: () => {
+		const { connected } = useContext(Identity);
+		return { walletConnected: connected !== undefined, connectedWalletAddress: connected };
+	},
+}));
 
 describe("account-scoped funds receipts", () => {
 	let container: HTMLDivElement;
@@ -73,5 +84,83 @@ describe("account-scoped funds receipts", () => {
 		await flush(500);
 		expect(container.querySelectorAll("[data-sonner-toast]")).toHaveLength(0);
 		expect(toast.getToasts().some((entry) => entry.id === id)).toBe(false);
+	});
+
+	it("keeps an unknown outcome through a reconnect of the same wallet", async () => {
+		const notices = accountOutcomeToast({ env: initial.env, owner: initial.clientKey });
+		const id = notices.warning("Send status unknown", {
+			duration: Infinity,
+			description: <a href="#receipt">Transaction hash</a>,
+		});
+		await flush();
+		setIdentity({ ...initial, clientKey: "disconnected", held: true });
+		await flush(1000);
+		expect(container.textContent).toContain("Send status unknown");
+		expect(container.querySelector('a[href="#receipt"]')).not.toBeNull();
+		setIdentity(initial);
+		await flush(1000);
+		expect(container.textContent).toContain("Send status unknown");
+		expect(container.querySelector('a[href="#receipt"]')).not.toBeNull();
+		expect(toast.getToasts().some((entry) => entry.id === id)).toBe(true);
+	});
+
+	it.each([
+		{ ...initial, clientKey: "0xdef" },
+		{ ...initial, clientKey: "disconnected" },
+	])("withdraws a receipt held through a reconnect that settles on %j", async (settled) => {
+		const notices = accountOutcomeToast({ env: initial.env, owner: initial.clientKey });
+		notices.success("Sent 123.45 USDC", { description: <a href="#receipt">Transaction hash</a> });
+		await flush();
+		setIdentity({ ...initial, clientKey: "disconnected", held: true });
+		expect(container.textContent).toContain("123.45");
+		setIdentity(settled);
+		expect(container.textContent).not.toContain("123.45");
+		expect(container.querySelector('a[href="#receipt"]')).toBeNull();
+		setIdentity(initial);
+		expect(container.textContent).not.toContain("123.45");
+	});
+
+	it.each([
+		["another wallet", "0xdef", false],
+		["the same wallet", "0xABC", true],
+		["no wallet yet", undefined, true],
+	])("first shows a receipt during a switch only while the wallet reports %s", async (_, connected, shown) => {
+		setIdentity({ ...initial, clientKey: "disconnected", held: true, connected });
+		const notices = accountOutcomeToast({ env: initial.env, owner: initial.clientKey });
+		notices.warning("Send status unknown", {
+			duration: Infinity,
+			description: <a href="#receipt">Transaction hash</a>,
+		});
+		await flush(1000);
+		expect(container.textContent?.includes("Send status unknown")).toBe(shown);
+		expect(container.querySelector('a[href="#receipt"]') !== null).toBe(shown);
+	});
+
+	it("withdraws a receipt when the network changes during a reconnect", async () => {
+		const notices = accountOutcomeToast({ env: initial.env, owner: initial.clientKey });
+		notices.success("Sent 123.45 USDC");
+		await flush();
+		setIdentity({ env: "Testnet", clientKey: "disconnected", held: true });
+		expect(container.textContent).not.toContain("123.45");
+	});
+
+	it.each([
+		[
+			"a checksummed session",
+			"0xabcdef0000000000000000000000000000000001",
+			"0xAbCdEf0000000000000000000000000000000001",
+		],
+		[
+			"a checksummed receipt",
+			"0xAbCdEf0000000000000000000000000000000001",
+			"0xabcdef0000000000000000000000000000000001",
+		],
+	])("matches the initiating account case-insensitively for %s", async (_, owner, clientKey) => {
+		setIdentity({ ...initial, clientKey });
+		const notices = accountOutcomeToast({ env: initial.env, owner });
+		notices.success("Sent 123.45 USDC", { description: <a href="#receipt">Transaction hash</a> });
+		await flush(1000);
+		expect(container.textContent).toContain("123.45");
+		expect(container.querySelector('a[href="#receipt"]')).not.toBeNull();
 	});
 });

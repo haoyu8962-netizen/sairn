@@ -151,6 +151,10 @@ msgstr "{positionCount, plural, =1 {這將為目前部位送出市價平倉委�
 msgid "{requestedPercent}% requested; {effectivePercent}% after size precision"
 msgstr "已指定 {requestedPercent}%；受數量精度限制，實際為 {effectivePercent}%"
 
+#: src/components/trade/tradebox/order-toast.tsx
+msgid "{summary} <0>{filledSize}</0>"
+msgstr "{summary} <0>{filledSize}</0>"
+
 #: src/components/trade/tradebox/bridge/success-screen.tsx
 msgid "{totalSeconds} seconds"
 msgstr "{totalSeconds} 秒"

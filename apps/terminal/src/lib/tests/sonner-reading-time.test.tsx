@@ -176,4 +176,271 @@ describe("notification reading time", () => {
 		expect(top?.style.getPropertyValue("--front-toast-height")).toBe("80px");
 		expect(bottom?.querySelector<HTMLElement>('[data-testid="40"]')?.style.getPropertyValue("--offset")).toBe("134px");
 	});
+
+	it("keeps the next card's height while the front card exits", async () => {
+		vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockImplementation(function (this: HTMLElement) {
+			return new DOMRect(0, 0, 300, Number(this.getAttribute("data-testid")));
+		});
+		await publish("Back", { id: "back", duration: Infinity, testId: "40" });
+		await publish("Front", { id: "front", duration: Infinity, testId: "120" });
+		const list = container.querySelector<HTMLElement>('ol[data-y-position="bottom"]');
+		expect(list?.style.getPropertyValue("--front-toast-height")).toBe("120px");
+		act(() => toast.dismiss("front"));
+		for (let elapsed = 0; elapsed < 250; elapsed += 50) {
+			expect(list?.style.getPropertyValue("--front-toast-height")).not.toBe("0px");
+			await advance(50);
+		}
+		expect(list?.style.getPropertyValue("--front-toast-height")).toBe("40px");
+	});
+
+	it("pauses the front card while the hotkey focuses its list and resumes after Escape and blur", async () => {
+		const closed = vi.fn();
+		await publish("Listed", { id: "listed", duration: 3000, onAutoClose: closed });
+		await advance(1000);
+		const list = container.querySelector<HTMLElement>("ol[data-sonner-toaster]");
+		act(() => document.dispatchEvent(new KeyboardEvent("keydown", { code: "KeyT", altKey: true })));
+		expect(document.activeElement).toBe(list);
+		await advance(60_000);
+		expect(closed).not.toHaveBeenCalled();
+		act(() => document.dispatchEvent(new KeyboardEvent("keydown", { code: "Escape" })));
+		await advance(60_000);
+		expect(closed).not.toHaveBeenCalled();
+		act(() => list?.blur());
+		await advance(1900);
+		expect(closed).not.toHaveBeenCalled();
+		await advance(150);
+		expect(closed).toHaveBeenCalledOnce();
+	});
+
+	it("does not treat focus from a pointer press as reading", async () => {
+		const closed = vi.fn();
+		await publish("Clicked", { id: "clicked", duration: 3000, onAutoClose: closed });
+		const card = container.querySelector<HTMLElement>("[data-sonner-toast]");
+		const matches = Element.prototype.matches;
+		vi.spyOn(Element.prototype, "matches").mockImplementation(function (this: Element, selector: string) {
+			return selector === ":focus-visible" ? false : matches.call(this, selector);
+		});
+		act(() => card?.focus());
+		expect(document.activeElement).toBe(card);
+		await advance(2900);
+		expect(closed).not.toHaveBeenCalled();
+		await advance(150);
+		expect(closed).toHaveBeenCalledOnce();
+	});
+
+	it("treats the hotkey as reading when its list already has focus", async () => {
+		const closed = vi.fn();
+		await publish("Refocused", { id: "refocused", duration: 3000, onAutoClose: closed });
+		const list = container.querySelector<HTMLElement>("ol[data-sonner-toaster]");
+		act(() => list?.focus());
+		act(() => document.dispatchEvent(new KeyboardEvent("keydown", { code: "KeyT", altKey: true })));
+		act(() => document.dispatchEvent(new KeyboardEvent("keydown", { code: "Escape" })));
+		expect(document.activeElement).toBe(list);
+		await advance(60_000);
+		expect(closed).not.toHaveBeenCalled();
+		act(() => list?.blur());
+		await advance(2900);
+		expect(closed).not.toHaveBeenCalled();
+		await advance(150);
+		expect(closed).toHaveBeenCalledOnce();
+	});
+
+	it("does not treat focus on the list from anything but the hotkey as reading", async () => {
+		const closed = vi.fn();
+		await publish("Padded", { id: "padded", duration: 3000, onAutoClose: closed });
+		const list = container.querySelector<HTMLElement>("ol[data-sonner-toaster]");
+		act(() => list?.focus());
+		expect(document.activeElement).toBe(list);
+		await advance(2900);
+		expect(closed).not.toHaveBeenCalled();
+		await advance(150);
+		expect(closed).toHaveBeenCalledOnce();
+	});
+
+	describe("closing the last card of one stack", () => {
+		async function publishTwoStacks(closed: () => void) {
+			await publish("Bottom first", { id: "bottom-first", duration: 3000, onAutoClose: closed });
+			await publish("Bottom second", { id: "bottom-second", duration: 3000, onAutoClose: closed });
+			await publish("Top", { id: "top", duration: Infinity, position: "top-center", closeButton: true });
+			const top = container.querySelector<HTMLElement>('ol[data-y-position="top"]');
+			expect(top).not.toBeNull();
+			return top as HTMLElement;
+		}
+
+		async function expectTopRemovedAndBottomTimed(closed: ReturnType<typeof vi.fn>) {
+			const topList = () => container.querySelector('ol[data-y-position="top"]');
+			for (let elapsed = 0; elapsed < 1000 && topList(); elapsed += 50) await advance(50);
+			expect(topList()).toBeNull();
+			expect(container.querySelector('[data-expanded="true"]')).toBeNull();
+			// Small steps let React commit each front change before the next timer is due.
+			for (let elapsed = 0; elapsed < 7000 && closed.mock.calls.length < 2; elapsed += 50) await advance(50);
+			expect(closed).toHaveBeenCalledTimes(2);
+		}
+
+		it("resumes the other stack after a mouse closes it", async () => {
+			const closed = vi.fn();
+			const top = await publishTwoStacks(closed);
+			act(() => {
+				top.dispatchEvent(new MouseEvent("mouseover", { bubbles: true }));
+				top.dispatchEvent(new MouseEvent("mousemove", { bubbles: true }));
+			});
+			expect(container.querySelectorAll('[data-expanded="true"]').length).toBeGreaterThan(0);
+			act(() => top.querySelector<HTMLButtonElement>("[data-close-button]")?.click());
+			await expectTopRemovedAndBottomTimed(closed);
+		});
+
+		it("resumes the other stack after a tap closes it", async () => {
+			const closed = vi.fn();
+			const top = await publishTwoStacks(closed);
+			const close = top.querySelector<HTMLButtonElement>("[data-close-button]");
+			if (close) Object.defineProperty(close, "setPointerCapture", { value: vi.fn() });
+			act(() => {
+				close?.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true, pointerId: 2, pointerType: "touch" }));
+				close?.dispatchEvent(new MouseEvent("mouseover", { bubbles: true }));
+				close?.dispatchEvent(new PointerEvent("pointerup", { bubbles: true, pointerId: 2, pointerType: "touch" }));
+				close?.click();
+			});
+			await expectTopRemovedAndBottomTimed(closed);
+		});
+
+		it("resumes the other stack when a press outlives the closed stack", async () => {
+			const closed = vi.fn();
+			const top = await publishTwoStacks(closed);
+			act(() => {
+				top.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true, pointerId: 3, pointerType: "touch" }));
+			});
+			act(() => toast.dismiss("top"));
+			await expectTopRemovedAndBottomTimed(closed);
+		});
+
+		it("releases the closed stack's expansion after a press on the other stack", async () => {
+			const closed = vi.fn();
+			const top = await publishTwoStacks(closed);
+			const bottomCard = container.querySelector<HTMLElement>('ol[data-y-position="bottom"] [data-sonner-toast]');
+			if (bottomCard) Object.defineProperty(bottomCard, "setPointerCapture", { value: vi.fn() });
+			act(() => {
+				top.dispatchEvent(new MouseEvent("mouseover", { bubbles: true }));
+				top.dispatchEvent(new MouseEvent("mousemove", { bubbles: true }));
+			});
+			act(() => {
+				bottomCard?.dispatchEvent(
+					new PointerEvent("pointerdown", { bubbles: true, pointerId: 5, pointerType: "touch" }),
+				);
+				bottomCard?.dispatchEvent(
+					new PointerEvent("pointercancel", { bubbles: true, pointerId: 5, pointerType: "touch" }),
+				);
+			});
+			act(() => toast.dismiss("top"));
+			await expectTopRemovedAndBottomTimed(closed);
+		});
+
+		it("releases the closed stack's press after the hotkey expands the other stack", async () => {
+			const closed = vi.fn();
+			const top = await publishTwoStacks(closed);
+			act(() => {
+				top.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true, pointerId: 6, pointerType: "mouse" }));
+			});
+			act(() => document.dispatchEvent(new KeyboardEvent("keydown", { code: "KeyT", altKey: true })));
+			act(() => document.dispatchEvent(new KeyboardEvent("keydown", { code: "Escape" })));
+			act(() => (document.activeElement as HTMLElement | null)?.blur());
+			act(() => toast.dismiss("top"));
+			await expectTopRemovedAndBottomTimed(closed);
+		});
+
+		it("resumes the other stack after the hotkey's stack closes", async () => {
+			const closed = vi.fn();
+			await publish("Notice", { id: "notice", duration: Infinity });
+			await publish("Top first", { id: "top-first", duration: 3000, position: "top-center", onAutoClose: closed });
+			await publish("Top second", { id: "top-second", duration: 3000, position: "top-center", onAutoClose: closed });
+			act(() => document.dispatchEvent(new KeyboardEvent("keydown", { code: "KeyT", altKey: true })));
+			expect(document.activeElement).toBe(container.querySelector('ol[data-y-position="bottom"]'));
+			act(() => (document.activeElement as HTMLElement | null)?.blur());
+			await advance(10_000);
+			expect(closed).not.toHaveBeenCalled();
+			act(() => toast.dismiss("notice"));
+			const bottomList = () => container.querySelector('ol[data-y-position="bottom"]');
+			for (let elapsed = 0; elapsed < 1000 && bottomList(); elapsed += 50) await advance(50);
+			expect(bottomList()).toBeNull();
+			for (let elapsed = 0; elapsed < 7000 && closed.mock.calls.length < 2; elapsed += 50) await advance(50);
+			expect(closed).toHaveBeenCalledTimes(2);
+		});
+
+		it("keeps a press on the remaining stack paused", async () => {
+			const closed = vi.fn();
+			await publish("Kept", { id: "kept", duration: Infinity });
+			await publish("Held", { id: "held", duration: 3000, position: "top-center", onAutoClose: closed });
+			const top = container.querySelector<HTMLElement>('ol[data-y-position="top"]');
+			act(() => {
+				top?.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true, pointerId: 4, pointerType: "touch" }));
+			});
+			act(() => toast.dismiss("kept"));
+			for (let elapsed = 0; elapsed < 10_000; elapsed += 50) await advance(50);
+			expect(container.querySelector('ol[data-y-position="bottom"]')).toBeNull();
+			expect(closed).not.toHaveBeenCalled();
+			act(() => {
+				top?.dispatchEvent(new PointerEvent("pointerup", { bubbles: true, pointerId: 4, pointerType: "touch" }));
+			});
+			for (let elapsed = 0; elapsed < 4000 && closed.mock.calls.length === 0; elapsed += 50) await advance(50);
+			expect(closed).toHaveBeenCalledOnce();
+		});
+
+		it("keeps a press on the remaining stack paused when the hovered stack closes", async () => {
+			const closed = vi.fn();
+			await publish("Kept", { id: "kept", duration: Infinity });
+			await publish("Held", { id: "held", duration: 3000, position: "top-center", onAutoClose: closed });
+			const bottom = container.querySelector<HTMLElement>('ol[data-y-position="bottom"]');
+			const top = container.querySelector<HTMLElement>('ol[data-y-position="top"]');
+			act(() => {
+				bottom?.dispatchEvent(new MouseEvent("mouseover", { bubbles: true }));
+				bottom?.dispatchEvent(new MouseEvent("mousemove", { bubbles: true }));
+				top?.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true, pointerId: 7, pointerType: "touch" }));
+			});
+			act(() => toast.dismiss("kept"));
+			for (let elapsed = 0; elapsed < 10_000; elapsed += 50) await advance(50);
+			expect(container.querySelector('ol[data-y-position="bottom"]')).toBeNull();
+			expect(closed).not.toHaveBeenCalled();
+			act(() => {
+				top?.dispatchEvent(new PointerEvent("pointerup", { bubbles: true, pointerId: 7, pointerType: "touch" }));
+			});
+			for (let elapsed = 0; elapsed < 4000 && closed.mock.calls.length === 0; elapsed += 50) await advance(50);
+			expect(closed).toHaveBeenCalledOnce();
+		});
+
+		it("keeps the hovered remaining stack expanded when the pressed stack closes", async () => {
+			const closed = vi.fn();
+			await publish("Bottom first", { id: "bottom-first", duration: 3000, onAutoClose: closed });
+			await publish("Bottom second", { id: "bottom-second", duration: 3000, onAutoClose: closed });
+			await publish("Top", { id: "top", duration: Infinity, position: "top-center" });
+			const top = container.querySelector<HTMLElement>('ol[data-y-position="top"]');
+			const bottom = container.querySelector<HTMLElement>('ol[data-y-position="bottom"]');
+			act(() => {
+				top?.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true, pointerId: 8, pointerType: "touch" }));
+				top?.dispatchEvent(new PointerEvent("pointerup", { bubbles: true, pointerId: 8, pointerType: "touch" }));
+				bottom?.dispatchEvent(new MouseEvent("mouseover", { bubbles: true }));
+				bottom?.dispatchEvent(new MouseEvent("mousemove", { bubbles: true }));
+			});
+			act(() => toast.dismiss("top"));
+			for (let elapsed = 0; elapsed < 10_000; elapsed += 50) await advance(50);
+			expect(container.querySelector('ol[data-y-position="top"]')).toBeNull();
+			expect(bottom?.querySelector('[data-expanded="true"]')).not.toBeNull();
+			expect(closed).not.toHaveBeenCalled();
+		});
+
+		it("keeps the hovered remaining stack expanded", async () => {
+			const closed = vi.fn();
+			await publish("Bottom first", { id: "bottom-first", duration: 3000, onAutoClose: closed });
+			await publish("Bottom second", { id: "bottom-second", duration: 3000, onAutoClose: closed });
+			await publish("Top", { id: "top", duration: Infinity, position: "top-center" });
+			const bottom = container.querySelector<HTMLElement>('ol[data-y-position="bottom"]');
+			act(() => {
+				bottom?.dispatchEvent(new MouseEvent("mouseover", { bubbles: true }));
+				bottom?.dispatchEvent(new MouseEvent("mousemove", { bubbles: true }));
+			});
+			act(() => toast.dismiss("top"));
+			for (let elapsed = 0; elapsed < 10_000; elapsed += 50) await advance(50);
+			expect(container.querySelector('ol[data-y-position="top"]')).toBeNull();
+			expect(bottom?.querySelector('[data-expanded="true"]')).not.toBeNull();
+			expect(closed).not.toHaveBeenCalled();
+		});
+	});
 });

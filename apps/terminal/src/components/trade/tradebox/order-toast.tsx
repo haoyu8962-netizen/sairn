@@ -1,4 +1,4 @@
-import { useLingui } from "@lingui/react/macro";
+import { Trans, useLingui } from "@lingui/react/macro";
 import { XIcon } from "@phosphor-icons/react";
 import { Button } from "@sairn/ui";
 import { useEffect, useRef, useState } from "react";
@@ -111,6 +111,8 @@ export function OrderToast({ order, onDismiss }: Props) {
 	const isMobile = useIsMobile();
 	const compactFilledSize = isMobile ? getCompactMarketCloseFilledSize(order) : undefined;
 	const hasChildren = !compactFilledSize && Boolean(order.children?.length);
+	const summary = copy.summary;
+	const filledSize = compactFilledSize ? numberFormat.formatDecimalString(compactFilledSize) : undefined;
 	const stackVisibility = useHiddenInCollapsedStack();
 	const bodyRegion = useScrollableRegion();
 	const childrenRegion = useScrollableRegion(hasChildren);
@@ -149,12 +151,12 @@ export function OrderToast({ order, onDismiss }: Props) {
 					>
 						<div role={failed ? "alert" : "status"} aria-atomic="true" className="space-y-1">
 							<p data-order-summary dir="auto" className="font-medium">
-								{copy.summary}
-								{compactFilledSize && (
-									<>
-										{" "}
-										<bdi>{numberFormat.formatDecimalString(compactFilledSize)}</bdi>
-									</>
+								{filledSize ? (
+									<Trans>
+										{summary} <bdi>{filledSize}</bdi>
+									</Trans>
+								) : (
+									summary
 								)}
 							</p>
 							{copy.detail && (

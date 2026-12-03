@@ -99,8 +99,8 @@ export function MobilePositionsView({
 		{ user: address ?? "0x0", dex: HL_ALL_DEXS },
 		{ enabled: isConnected && !!address },
 	);
-	const isLoadingOrders =
-		ordersStatus === "subscribing" || ordersStatus === "idle" || (ordersStatus === "active" && !ordersEvent);
+	const isLoadingOrders = isAwaitingSnapshot(ordersStatus, ordersEvent !== undefined);
+	const isLoadingTwap = isAwaitingSnapshot(twapStatesStatus, twapStatesEvent !== undefined);
 	const twapViewState = getTwapViewState({
 		isConnected,
 		status: twapStatesStatus,
@@ -234,7 +234,7 @@ export function MobilePositionsView({
 		if (tabValue === "balances") return balancesLoading;
 		if (tabValue === "positions") return isLoadingState;
 		if (tabValue === "orders") return isLoadingOrders;
-		if (tabValue === "twap") return twapViewState === "loading";
+		if (tabValue === "twap") return isLoadingTwap;
 		return false;
 	}
 
@@ -352,4 +352,8 @@ function getHorizontalTabScrollDelta(
 function resolveMobilePositionsTab(value: string, hasTransfersTab: boolean): TabValue {
 	if (hasTransfersTab && value === PORTFOLIO_TRANSFERS_TAB.value) return PORTFOLIO_TRANSFERS_TAB.value;
 	return MOBILE_POSITIONS_TAB_VALUES.has(value) ? (value as TabValue) : "positions";
+}
+
+function isAwaitingSnapshot(status: string, hasData: boolean): boolean {
+	return status === "subscribing" || status === "idle" || (status === "active" && !hasData);
 }

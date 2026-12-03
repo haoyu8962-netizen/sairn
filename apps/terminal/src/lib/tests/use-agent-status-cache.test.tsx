@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 
 import type { UserRoleResponse } from "@nktkas/hyperliquid";
-import { onlineManager, QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { onlineManager, QueryClient, QueryClientProvider, type QueryKey } from "@tanstack/react-query";
 import { act, createElement } from "react";
 import { createRoot } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -70,10 +70,26 @@ function deferred<T>() {
 }
 
 let observedStatus: ReturnType<typeof useAgentStatus> | undefined;
+let probeClient: QueryClient | undefined;
+let probeFeeKey: QueryKey | undefined;
+
+interface ProbeRender {
+	agent?: string;
+	fee?: string;
+	status: ReturnType<typeof useAgentStatus>;
+}
+
+const renders: ProbeRender[] = [];
+
+function describeQuery(key: QueryKey | undefined): string | undefined {
+	const state = key ? probeClient?.getQueryState(key) : undefined;
+	return state ? `${state.status}/${state.fetchStatus}` : undefined;
+}
 
 function Probe() {
 	const status = useAgentStatus();
 	observedStatus = status;
+	renders.push({ agent: describeQuery(KEY), fee: describeQuery(probeFeeKey), status });
 	return createElement("output", { "data-status": status.agentVerificationStatus });
 }
 
@@ -96,6 +112,9 @@ describe("useAgentStatus with the real query cache", () => {
 			source: "local-registration",
 		};
 		observedStatus = undefined;
+		probeClient = queryClient;
+		probeFeeKey = undefined;
+		renders.length = 0;
 	});
 
 	afterEach(() => {
@@ -113,68 +132,119 @@ describe("useAgentStatus with the real query cache", () => {
 		await vi.waitFor(() => expect(container.querySelector("output")?.getAttribute("data-status")).toBe(status));
 	}
 
-	async function waitForApprovalState(expected: Partial<ReturnType<typeof useAgentStatus>>) {
+	async function waitForRender(from: number, match: (entry: ProbeRender) => boolean): Promise<ProbeRender> {
+		let found: ProbeRender | undefined;
 		await vi.waitFor(async () => {
 			await act(async () => {
 				await new Promise((resolve) => setTimeout(resolve, 0));
 			});
-			expect(observedStatus).toMatchObject(expected);
+			renderProbe();
+			found = renders.slice(from).find(match);
+			expect(found).toBeDefined();
 		});
+		if (!found) throw new Error("No matching render");
+		return found;
 	}
 
-	it("only offers fee approval after a settled successful check and keeps an approved account ready during a refresh", async () => {
+	it("keeps the builder fee loading only for its first check, through refreshes, failures and pauses", async () => {
 		testState.builderConfig = { b: BUILDER, f: 10 };
 		testState.userRole.mockResolvedValue(agentRole(OWNER));
 		testState.maxBuilderFee.mockResolvedValue(0);
-		const feeKey = infoKey("maxBuilderFee", { user: OWNER, builder: BUILDER }, "Mainnet");
+		probeFeeKey = infoKey("maxBuilderFee", { user: OWNER, builder: BUILDER }, "Mainnet");
+		const feeKey = probeFeeKey;
 		renderProbe();
-		await waitForApprovalState({ isBuilderFeeApprovalRequired: true });
+		const first = await waitForRender(0, (entry) => entry.fee?.startsWith("pending/") === true);
+		expect(first.status.isBuilderFeeLoading).toBe(true);
+		const settled = await waitForRender(0, (entry) => entry.fee === "success/idle" && entry.agent === "success/idle");
+		expect(settled.status).toMatchObject({ isBuilderFeeLoading: false, needsBuilderFee: true, isReady: false });
 
 		const refresh = deferred<number>();
 		testState.maxBuilderFee.mockReturnValueOnce(refresh.promise);
+		let mark = renders.length;
 		const refreshDone = queryClient.invalidateQueries({ queryKey: feeKey });
-		await waitForApprovalState({ isBuilderFeeApprovalRequired: false, needsBuilderFee: true });
+		const refreshing = await waitForRender(mark, (entry) => entry.fee === "success/fetching");
+		expect(refreshing.status).toMatchObject({ isBuilderFeeLoading: false, isLoading: false, needsBuilderFee: true });
+
+		mark = renders.length;
 		await act(async () => {
 			refresh.reject(new Error("Fee unavailable"));
 			await refreshDone;
 		});
-		expect(queryClient.getQueryState(feeKey)?.status).toBe("error");
+		const failed = await waitForRender(mark, (entry) => entry.fee === "error/idle");
 		expect(queryClient.getQueryData(feeKey)).toBe(0);
-		expect(observedStatus?.isBuilderFeeApprovalRequired).toBe(false);
-
-		await queryClient.invalidateQueries({ queryKey: feeKey });
-		await waitForApprovalState({ isBuilderFeeApprovalRequired: true });
-
-		testState.maxBuilderFee.mockResolvedValue(10);
-		await queryClient.invalidateQueries({ queryKey: feeKey });
-		await waitForApprovalState({ isReady: true });
-		const approvedRefresh = deferred<number>();
-		testState.maxBuilderFee.mockReturnValueOnce(approvedRefresh.promise);
-		const pending = queryClient.invalidateQueries({ queryKey: feeKey });
-		expect(queryClient.getQueryState(feeKey)?.fetchStatus).toBe("fetching");
-		await waitForApprovalState({ isReady: true, isBuilderFeeApprovalRequired: false });
-		await act(async () => {
-			approvedRefresh.resolve(10);
-			await pending;
-		});
-	});
-
-	it("withdraws both missing approvals while their cached negative checks are paused", async () => {
-		testState.builderConfig = { b: BUILDER, f: 10 };
-		testState.maxBuilderFee.mockResolvedValue(0);
-		testState.userRole.mockResolvedValue({ role: "missing" });
-		renderProbe();
-		await waitForApprovalState({ isAgentApprovalRequired: true, isBuilderFeeApprovalRequired: true });
+		expect(failed.status).toMatchObject({ isBuilderFeeLoading: false, isLoading: false, needsBuilderFee: true });
 
 		try {
 			onlineManager.setOnline(false);
+			mark = renders.length;
 			await queryClient.invalidateQueries();
-			await waitForApprovalState({ isAgentApprovalRequired: false, isBuilderFeeApprovalRequired: false });
-			expect(queryClient.getQueryState(KEY)?.fetchStatus).toBe("paused");
+			const paused = await waitForRender(
+				mark,
+				(entry) => entry.fee?.endsWith("/paused") === true && entry.agent?.endsWith("/paused") === true,
+			);
+			expect(paused.status).toMatchObject({
+				isAgentLoading: false,
+				isBuilderFeeLoading: false,
+				isLoading: false,
+				needsBuilderFee: true,
+				isAgentReady: true,
+			});
 		} finally {
 			onlineManager.setOnline(true);
 		}
-		await waitForApprovalState({ isAgentApprovalRequired: true, isBuilderFeeApprovalRequired: true });
+		mark = renders.length;
+		const resumed = await waitForRender(
+			mark,
+			(entry) => entry.fee === "success/idle" && entry.agent === "success/idle",
+		);
+		expect(resumed.status).toMatchObject({ isBuilderFeeLoading: false, needsBuilderFee: true });
+	});
+
+	it("settles a failed first builder fee check without a cached answer instead of keeping it loading", async () => {
+		testState.builderConfig = { b: BUILDER, f: 10 };
+		testState.userRole.mockResolvedValue(agentRole(OWNER));
+		testState.maxBuilderFee.mockRejectedValue(new Error("Fee unavailable"));
+		probeFeeKey = infoKey("maxBuilderFee", { user: OWNER, builder: BUILDER }, "Mainnet");
+		renderProbe();
+		const failed = await waitForRender(0, (entry) => entry.fee === "error/idle" && entry.agent === "success/idle");
+		expect(failed.status).toMatchObject({
+			isBuilderFeeLoading: false,
+			isLoading: false,
+			needsBuilderFee: false,
+			isBuilderFeeReady: false,
+			isReady: false,
+		});
+	});
+
+	it("settles a failed first Agent check instead of keeping it loading", async () => {
+		testState.userRole.mockRejectedValue(new Error("Role unavailable"));
+		renderProbe();
+		const failed = await waitForRender(0, (entry) => entry.agent === "error/idle");
+		expect(failed.status).toMatchObject({
+			isAgentLoading: false,
+			isLoading: false,
+			isAgentReady: false,
+			isReady: false,
+		});
+	});
+
+	it("keeps a cached Agent miss settled while its refresh is paused", async () => {
+		testState.userRole.mockResolvedValue({ role: "missing" });
+		renderProbe();
+		const first = await waitForRender(0, (entry) => entry.agent?.startsWith("pending/") === true);
+		expect(first.status.isAgentLoading).toBe(true);
+		const missing = await waitForRender(0, (entry) => entry.agent === "success/idle");
+		expect(missing.status).toMatchObject({ isAgentLoading: false, needsAgent: true });
+
+		try {
+			onlineManager.setOnline(false);
+			const mark = renders.length;
+			await queryClient.invalidateQueries({ queryKey: KEY });
+			const paused = await waitForRender(mark, (entry) => entry.agent === "success/paused");
+			expect(paused.status).toMatchObject({ isAgentLoading: false, isLoading: false, needsAgent: true });
+		} finally {
+			onlineManager.setOnline(true);
+		}
 	});
 
 	it("sends a new userRole request for the post-approval check even while the hook's miss is still fresh", async () => {

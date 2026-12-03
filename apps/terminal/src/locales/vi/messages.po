@@ -151,6 +151,10 @@ msgstr "{positionCount, plural, =1 {Thao tác này sẽ gửi lệnh đóng theo
 msgid "{requestedPercent}% requested; {effectivePercent}% after size precision"
 msgstr "Yêu cầu {requestedPercent}%; thực tế {effectivePercent}% theo độ chính xác số lượng"
 
+#: src/components/trade/tradebox/order-toast.tsx
+msgid "{summary} <0>{filledSize}</0>"
+msgstr "{summary} <0>{filledSize}</0>"
+
 #: src/components/trade/tradebox/bridge/success-screen.tsx
 msgid "{totalSeconds} seconds"
 msgstr "{totalSeconds} giây"

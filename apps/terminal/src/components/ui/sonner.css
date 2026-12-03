@@ -44,13 +44,15 @@
 
 @media (max-width: 1000px) {
 	/* Opposite stacks share the space between the header and navigation. Each side scrolls
-	   independently when expanded cards fill its half, including after rotating the device. */
+	   independently when expanded cards fill its half, including after rotating the device.
+	   The top stack is always laid out in flow, so its box is the height the mobile frame
+	   reserves below the header (observe-notification-lane.ts). */
 	section:has(> .toaster[data-y-position="top"] > li):has(> .toaster[data-y-position="bottom"] > li) {
 		--notification-stack-count: 2;
 	}
 
 	section:has(> .toaster[data-y-position="top"] > li):has(> .toaster[data-y-position="bottom"] > li) > .toaster,
-	.toaster[data-y-position="top"]:has(> li:nth-child(2)) {
+	.toaster[data-y-position="top"]:has(> li) {
 		display: flex;
 		flex-direction: column;
 		gap: var(--gap);
@@ -75,7 +77,8 @@
 		}
 
 		& > li[data-visible="true"]:is([data-front="true"], [data-expanded="true"]),
-		&:focus-within > li[data-visible="true"] {
+		&:focus-within > li[data-visible="true"],
+		&[data-y-position="top"] > li[data-visible="true"] {
 			position: relative;
 			inset: auto;
 			flex-shrink: 0;
@@ -85,6 +88,16 @@
 			--width: 100%;
 			--y: translateY(0);
 		}
+
+		&[data-y-position="top"] > li[data-sonner-toast][data-visible="true"][data-front][data-expanded] > * {
+			opacity: 1;
+		}
+	}
+
+	/* A press that started before the top stack grew ends on the control it started on; the
+	   stack takes pointers again once the lane has caught up (observe-notification-lane.ts). */
+	[data-notification-lane-pending] > .toaster[data-y-position="top"] {
+		pointer-events: none;
 	}
 
 	/* A bottom sheet may start underneath the order card. Reserve both edges for its close
