@@ -1586,6 +1586,28 @@ describe("PositionTpSlModal live data", () => {
 		).toThrow("Trading data changed while this dialog was open.");
 	});
 
+	it("stays busy from the subscription's acknowledgement until its first open-orders snapshot", () => {
+		testState.hasOpenOrdersSnapshot = false;
+		testState.openOrdersStatus = "subscribing";
+		renderModal();
+		const pendingBusy = () => container.querySelector('[data-slot="data-pending"]')?.getAttribute("aria-busy");
+		expect(pendingBusy()).toBe("true");
+
+		testState.openOrdersStatus = "active";
+		act(() => {
+			root.render(modalElement(positionRef));
+		});
+		expect(container.querySelector('input[aria-label="Take Profit"]')).toBeNull();
+		expect(pendingBusy()).toBe("true");
+
+		testState.hasOpenOrdersSnapshot = true;
+		act(() => {
+			root.render(modalElement(positionRef));
+		});
+		expect(container.querySelector('[data-slot="data-pending"]')).toBeNull();
+		expect(getInput(container, "Take Profit").value).toBe("");
+	});
+
 	it.each(["stale", "errored"] as const)(
 		"waits for a current open-orders snapshot before seeding the draft from a %s one",
 		(state) => {

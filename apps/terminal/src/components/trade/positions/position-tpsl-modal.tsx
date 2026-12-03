@@ -384,6 +384,8 @@ function PositionTpSlModalBody({ open, position, isMobile, onOpenChange, onSubmi
 	const holdsForm = submitted || isResolving || (isConnected && !!address && identityMatches && dataPending);
 	const positionValuesCurrent = !positionLoading && !positionError && !positionStale;
 	const dialogShown = open && !submitted;
+	const openOrdersAwaited =
+		openOrdersStatus !== "error" && (openOrdersStatus !== "active" || !hasOpenOrdersSnapshot || openOrdersIsStale);
 	const liveForm =
 		!holdsForm &&
 		isConnected &&
@@ -412,13 +414,7 @@ function PositionTpSlModalBody({ open, position, isMobile, onOpenChange, onSubmi
 					open={open}
 					isMobile={isMobile}
 					position={position}
-					loading={
-						isResolving ||
-						positionLoading ||
-						openOrdersStatus === "subscribing" ||
-						openOrdersStatus === "idle" ||
-						(openOrdersIsStale && openOrdersStatus !== "error")
-					}
+					loading={isResolving || positionLoading || openOrdersAwaited}
 					onClose={onOpenChange}
 				/>
 			);
