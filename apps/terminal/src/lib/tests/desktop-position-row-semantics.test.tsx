@@ -1,0 +1,294 @@
+// @vitest-environment jsdom
+
+import { i18n, type Messages } from "@lingui/core";
+import { act, createElement, type ReactNode } from "react";
+import type { Root } from "react-dom/client";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { MobilePositionCard } from "@/components/trade/mobile/mobile-position-card";
+import { PositionRow } from "@/components/trade/positions/position-row";
+import type { Position } from "@/lib/hyperliquid";
+import type { Markets } from "@/lib/hyperliquid/markets";
+import type { TpSlOrderInfo } from "@/lib/trade/open-orders";
+import { type CatalogEntry, getCatalogMessageId, loadCatalogMessages } from "./harness/catalog-messages";
+import { createI18nRoot } from "./harness/react";
+
+const formatLocale = vi.hoisted(() => ({ value: "en-US" }));
+
+vi.mock("@/stores/use-global-settings-store", async (importOriginal) => ({
+	...(await importOriginal<typeof import("@/stores/use-global-settings-store")>()),
+	getResolvedFormatLocale: () => formatLocale.value,
+}));
+
+vi.mock("@/components/trade/components/asset-display", () => ({
+	AssetDisplay: ({ coin, subtitle }: { coin: string; subtitle?: ReactNode }) => (
+		<span>
+			<span>{coin}</span>
+			{subtitle}
+		</span>
+	),
+}));
+
+const btc: Position = {
+	dex: "",
+	coin: "BTC",
+	szi: "1234.5",
+	entryPx: "60000",
+	positionValue: "74070000",
+	unrealizedPnl: "1234567.5",
+	returnOnEquity: "0.1",
+	liquidationPx: "50000",
+	marginUsed: "7407000",
+	maxLeverage: 20,
+	leverage: { type: "isolated", value: 10, rawUsd: "-100" },
+	cumFunding: { allTime: "0", sinceChange: "0", sinceOpen: "-1234.5" },
+};
+
+const eth: Position = {
+	...btc,
+	coin: "ETH",
+	szi: "-2",
+	entryPx: "3000",
+	positionValue: "6000",
+	unrealizedPnl: "-12",
+	returnOnEquity: "-0.01",
+	liquidationPx: "3500",
+	marginUsed: "1200",
+	leverage: { type: "cross", value: 5 },
+};
+
+const listedMarkets = {
+	getMarket: (coin: string) => ({
+		kind: "perp",
+		name: coin,
+		shortName: coin,
+		pairName: `${coin}-USDC`,
+		assetId: coin === "BTC" ? 0 : 1,
+		szDecimals: coin === "BTC" ? 5 : 4,
+	}),
+} as unknown as Markets;
+
+const unlistedMarkets = { getMarket: () => undefined } as unknown as Markets;
+
+const TP_SL: TpSlOrderInfo = { tpPrice: "70000", slPrice: "55000" };
+
+function rowProps(position: Position, overrides: Partial<Parameters<typeof PositionRow>[0]> = {}) {
+	return {
+		position,
+		env: "Mainnet" as const,
+		isDataStale: false,
+		markets: listedMarkets,
+		markPx: position.coin === "BTC" ? "62000" : "3100",
+		markPriceStatus: "success" as const,
+		tpSlInfo: undefined,
+		isRowClosing: false,
+		isEven: false,
+		pnlMode: "roe" as const,
+		onMarketClose: vi.fn(),
+		onShare: vi.fn(),
+		onLimitClose: vi.fn(),
+		onReverse: vi.fn(),
+		reverseBlocked: false,
+		onOpenTpSl: vi.fn(),
+		onAdjustMargin: vi.fn(),
+		onSelectMarket: vi.fn(),
+		...overrides,
+	};
+}
+
+function describedText(element: Element | null | undefined): string {
+	const ids = element?.getAttribute("aria-describedby")?.split(/\s+/).filter(Boolean) ?? [];
+	return ids.map((id) => document.getElementById(id)?.textContent ?? "").join(" ");
+}
+
+describe("desktop position row semantics", () => {
+	let container: HTMLDivElement;
+	let root: Root;
+
+	beforeEach(() => {
+		formatLocale.value = "en-US";
+		i18n.loadAndActivate({ locale: "en", messages: {} });
+		container = document.createElement("div");
+		document.body.appendChild(container);
+		root = createI18nRoot(container);
+	});
+
+	afterEach(() => {
+		act(() => root.unmount());
+		container.remove();
+		formatLocale.value = "en-US";
+		i18n.loadAndActivate({ locale: "en", messages: {} });
+	});
+
+	function renderRows(...rows: ReturnType<typeof rowProps>[]) {
+		act(() => {
+			root.render(
+				createElement(
+					"table",
+					null,
+					createElement(
+						"tbody",
+						null,
+						rows.map((props) => createElement(PositionRow, { key: props.position.coin, ...props })),
+					),
+				),
+			);
+		});
+	}
+
+	function button(label: string): HTMLButtonElement {
+		const found = container.querySelector<HTMLButtonElement>(`button[aria-label=${JSON.stringify(label)}]`);
+		if (!found) throw new Error(`Missing button named ${label}`);
+		return found;
+	}
+
+	function cellOf(row: Element, index: number): Element {
+		const cell = row.children[index];
+		if (!cell) throw new Error(`Missing cell ${index}`);
+		return cell;
+	}
+
+	it("makes the market cell the row header and names every row action after its market", () => {
+		renderRows(rowProps(btc, { tpSlInfo: TP_SL }), rowProps(eth));
+
+		const rows = [...container.querySelectorAll("tbody tr")];
+		expect(rows).toHaveLength(2);
+		for (const [row, coin] of [
+			[rows[0], "BTC"],
+			[rows[1], "ETH"],
+		] as const) {
+			const header = row.firstElementChild;
+			expect(header?.tagName).toBe("TH");
+			expect(header?.getAttribute("scope")).toBe("row");
+			expect(header?.textContent).toContain(coin);
+			expect(row.children).toHaveLength(11);
+		}
+
+		for (const label of [
+			"Limit Close BTC-USDC",
+			"Market Close BTC-USDC",
+			"Reverse BTC-USDC position",
+			"Edit TP/SL for BTC-USDC",
+			"Adjust isolated margin for BTC-USDC",
+			"Limit Close ETH-USDC",
+			"Market Close ETH-USDC",
+			"Reverse ETH-USDC position",
+			"Add TP/SL for ETH-USDC",
+		]) {
+			expect(button(label)).toBeInstanceOf(HTMLButtonElement);
+		}
+		expect(button("Limit Close BTC-USDC").textContent).toBe("Limit");
+		expect(button("Market Close BTC-USDC").textContent).toBe("Market");
+		expect(button("Reverse BTC-USDC position").textContent).toBe("Reverse");
+
+		const names = [...container.querySelectorAll("tbody button[aria-label]")].map((node) =>
+			node.getAttribute("aria-label"),
+		);
+		expect(new Set(names).size).toBe(names.length);
+
+		renderRows(rowProps(btc, { isTpSlReady: false }));
+		expect(button("TP/SL for BTC-USDC")).toBeInstanceOf(HTMLButtonElement);
+	});
+
+	it("reuses the phone card's translated action names", () => {
+		const entries: CatalogEntry[] = [
+			["Limit Close {displayName}", ""],
+			["Market Close {displayName}", ""],
+			["Reverse {displayName} position", ""],
+			["Adjust isolated margin for {displayName}", ""],
+		];
+		act(() => i18n.loadAndActivate({ locale: "zh", messages: loadCatalogMessages("zh", entries) }));
+		renderRows(rowProps(btc));
+
+		expect(button("限价平仓 BTC-USDC")).toBeInstanceOf(HTMLButtonElement);
+		expect(button("市价平仓 BTC-USDC")).toBeInstanceOf(HTMLButtonElement);
+		expect(button("反手 BTC-USDC 仓位")).toBeInstanceOf(HTMLButtonElement);
+		expect(button("调整 BTC-USDC 的逐仓保证金")).toBeInstanceOf(HTMLButtonElement);
+	});
+
+	it("describes the desktop and phone market buttons with the position's direction and leverage", () => {
+		renderRows(rowProps(btc));
+		const desktopMarket = button("Switch to BTC-USDC market, long position");
+		expect(describedText(desktopMarket)).toContain("Long");
+		expect(describedText(desktopMarket)).toContain("10x");
+
+		act(() => root.render(createElement(MobilePositionCard, rowProps(eth))));
+		const phoneMarket = container.querySelector('button[aria-label$=" market, short position"]');
+		expect(describedText(phoneMarket)).toContain("Short");
+		expect(describedText(phoneMarket)).toContain("5x");
+	});
+
+	it("translates the TP and SL labels and the TP/SL description", () => {
+		const messages: Messages = {
+			[getCatalogMessageId(["TP", "Position take-profit price label"])]: "止盈",
+			[getCatalogMessageId(["SL", "Position stop-loss price label"])]: "止损",
+			[getCatalogMessageId(["TP {tpDisplay} SL {slDisplay}", ""])]: "止盈 {tpDisplay} 止损 {slDisplay}",
+		};
+		act(() => i18n.loadAndActivate({ locale: "zh", messages }));
+		renderRows(rowProps(btc, { tpSlInfo: { tpPrice: "6.5", slPrice: "8.1" } }));
+
+		const tpSl = button("Edit TP/SL for BTC-USDC");
+		const labels = [...tpSl.querySelectorAll(".text-market-close-subtle")].map((node) => node.textContent);
+		expect(labels).toEqual(["止盈", "止损"]);
+		expect(tpSl.textContent).not.toMatch(/\b(?:TP|SL)\b/u);
+		expect(describedText(tpSl)).toMatch(/^止盈 6\.5\d* 止损 8\.1\d*$/u);
+	});
+
+	it("isolates every formatted value of the row from the right-to-left paragraph", () => {
+		formatLocale.value = "fr-FR";
+		act(() => i18n.loadAndActivate({ locale: "ar", messages: {} }));
+		renderRows(rowProps(btc, { tpSlInfo: TP_SL }));
+
+		const row = container.querySelector("tbody tr");
+		if (!row) throw new Error("Missing position row");
+		const isolated = (index: number) =>
+			[...cellOf(row, index).querySelectorAll('bdi[dir="ltr"]')].map((node) => node.textContent ?? "");
+		const titled = (index: number) => cellOf(row, index).querySelector("[title]")?.getAttribute("title") ?? "";
+
+		expect(titled(1)).toMatch(/\s/u);
+		for (const index of [1, 2, 3, 4, 6]) {
+			const values = isolated(index);
+			expect(values, `cell ${index}`).toHaveLength(1);
+			expect(titled(index).startsWith(values[0] ?? "")).toBe(true);
+			expect(values[0]).toMatch(/\d/u);
+		}
+		const pnl = isolated(5);
+		expect(pnl).toHaveLength(2);
+		expect(titled(5)).toBe(`${pnl[0]} (${pnl[1]})`);
+		expect(isolated(7)).toHaveLength(2);
+		expect(isolated(7).every((value) => /\d/u.test(value))).toBe(true);
+		expect(isolated(8)).toHaveLength(1);
+		expect(isolated(8)[0]).toMatch(/\d/u);
+		expect(isolated(9)).toHaveLength(1);
+		expect(isolated(9)[0]).toMatch(/\d/u);
+		for (const index of [1, 2, 3, 4, 6, 9]) {
+			const value = isolated(index)[0] ?? "";
+			expect(cellOf(row, index).textContent).toContain(value);
+		}
+	});
+
+	it("shows exact protocol digits instead of guessed decimals while the market metadata is missing", () => {
+		const unlisted: Position = {
+			...eth,
+			coin: "LOWCOIN",
+			szi: "-0.00012",
+			entryPx: "0.012345",
+			liquidationPx: "0.009876",
+		};
+		renderRows(
+			rowProps(unlisted, {
+				markets: unlistedMarkets,
+				markPx: "0.0123",
+				tpSlInfo: { tpPrice: "0.0151" },
+			}),
+		);
+		const row = container.querySelector("tbody tr");
+		if (!row) throw new Error("Missing position row");
+
+		expect(cellOf(row, 1).textContent).toBe("0.00012 LOWCOIN");
+		expect(cellOf(row, 3).textContent).toBe("0.012345");
+		expect(cellOf(row, 4).textContent).toBe("0.0123");
+		expect(cellOf(row, 6).textContent).toBe("0.009876");
+		expect(cellOf(row, 7).textContent).toContain("0.0151");
+		expect(button("Share PNL for LOWCOIN").disabled).toBe(true);
+	});
+});

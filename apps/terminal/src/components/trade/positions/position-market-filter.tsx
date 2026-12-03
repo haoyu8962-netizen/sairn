@@ -29,7 +29,6 @@ interface Props {
 const allMessage = msg`All`;
 const currentMessage = msg`Current`;
 const marketMessage = msg`Market`;
-const assetMessage = msg`Asset`;
 
 function isSelectedMarket(value: PositionMarketFilter, option: PositionMarketOption): boolean {
 	return value.type === "market" && value.market.coin === option.coin && value.market.dex === option.dex;
@@ -50,7 +49,8 @@ export function PositionMarketFilterControl({ value, options, onChange, mobile =
 	if (value.type === "current") triggerLabel = _(currentMessage);
 	if (value.type === "market")
 		triggerLabel = selectedOption?.label ?? getMarketFilterFallbackLabel(value) ?? _(marketMessage);
-	const desktopTriggerLabel = `${_(assetMessage)}: ${value.type === "all" ? _(allMessage) : triggerLabel}`;
+	const selectedAsset = value.type === "all" ? _(allMessage) : triggerLabel;
+	const desktopTriggerLabel = _(msg`Asset: ${selectedAsset}`);
 	const ariaValue = mobile ? triggerLabel : desktopTriggerLabel;
 
 	function handleChange(nextValue: PositionMarketFilter) {

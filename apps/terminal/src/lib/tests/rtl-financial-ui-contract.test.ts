@@ -65,6 +65,28 @@ describe("RTL financial UI contract", () => {
 		expect(priceSource).toContain('display.execution.kind === "market" ? execution : <bdi dir="ltr">{execution}</bdi>');
 	});
 
+	it("isolates every formatted value of a desktop position row", () => {
+		const source = readSource("components/trade/positions/position-row.tsx");
+
+		for (const value of [
+			"sizeDisplay",
+			"positionValueDisplay",
+			"entryPriceDisplay",
+			"markPriceDisplay",
+			"pnlDisplay",
+			"pnlPercentDisplay",
+			"liquidationPriceDisplay",
+			"tpDisplay",
+			"slDisplay",
+			"marginDisplay",
+			"fundingDisplay",
+		]) {
+			expect(source.match(new RegExp(`<bdi dir="ltr">\\{${value}\\}</bdi>`, "gu")), value).toHaveLength(1);
+		}
+		expect(source).toContain("ml-auto flex w-fit min-w-0 items-center gap-1");
+		expect(source.match(/items-end gap-px[^"]*rtl:items-start/gu)).toHaveLength(3);
+	});
+
 	it("isolates Trade History price, size, fee, and PNL values independently", () => {
 		const source = readSource("components/trade-history/trade-history-page.tsx");
 

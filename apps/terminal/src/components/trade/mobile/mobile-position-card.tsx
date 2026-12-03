@@ -101,6 +101,7 @@ export function MobilePositionCard({
 	const detailsId = useId();
 	const marginValueId = useId();
 	const tpSlValueId = useId();
+	const leverageId = useId();
 	const isExpanded = expanded ?? internalExpanded;
 
 	const sizeValue = toBig(p.szi);
@@ -297,6 +298,7 @@ export function MobilePositionCard({
 									? t`Switch to ${displayName} market, long position`
 									: t`Switch to ${displayName} market, short position`
 							}
+							aria-describedby={leverageId}
 							className="pointer-events-auto relative z-10 flex max-w-full min-w-0 flex-wrap items-baseline gap-x-1 gap-y-0.5 rounded-xs text-start after:absolute after:top-1/2 after:left-1/2 after:h-11 after:min-w-11 after:w-full after:-translate-x-1/2 after:-translate-y-1/2 after:content-[''] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-market-close-focus"
 						>
 							<span className="max-w-full shrink-0 break-words text-2sm font-bold leading-[18px] text-market-close-fg">
@@ -308,6 +310,7 @@ export function MobilePositionCard({
 								</span>
 							) : null}
 							<span
+								id={leverageId}
 								className={cn(
 									"shrink-0 text-2xs font-semibold leading-4",
 									isLong ? "text-market-close-success" : "text-market-close-danger",

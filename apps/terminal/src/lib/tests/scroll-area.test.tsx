@@ -51,10 +51,10 @@ describe("ScrollArea", () => {
 		container.remove();
 	});
 
-	async function renderMeasured(metrics: ViewportMetrics) {
+	async function renderMeasured(metrics: ViewportMetrics, scrollableRegionLabel?: string) {
 		await act(async () => {
 			root.render(
-				<ScrollArea className="h-40 w-64">
+				<ScrollArea className="h-40 w-64" scrollableRegionLabel={scrollableRegionLabel}>
 					<div style={{ height: metrics.scrollHeight, width: metrics.scrollWidth }}>Account table content</div>
 				</ScrollArea>,
 			);
@@ -122,5 +122,36 @@ describe("ScrollArea", () => {
 		});
 
 		expect(overflowing.tabIndex).toBe(-1);
+	});
+
+	it("names the focusable viewport as a region only while its content overflows", async () => {
+		const viewport = await renderMeasured(
+			{ clientHeight: 160, scrollHeight: 160, clientWidth: 256, scrollWidth: 1200 },
+			"Positions",
+		);
+		expect(viewport.getAttribute("role")).toBe("region");
+		expect(viewport.getAttribute("aria-label")).toBe("Positions");
+		expect(viewport.tabIndex).toBe(0);
+
+		Object.defineProperty(viewport, "scrollWidth", { configurable: true, value: 256 });
+		await act(async () => {
+			observerState.callback?.([], {} as ResizeObserver);
+			await Promise.resolve();
+		});
+		expect(viewport.isConnected).toBe(true);
+		expect(viewport.getAttribute("role")).toBe("presentation");
+		expect(viewport.hasAttribute("aria-label")).toBe(false);
+		expect(viewport.tabIndex).toBe(-1);
+	});
+
+	it("keeps an unlabelled viewport presentational", async () => {
+		const viewport = await renderMeasured({
+			clientHeight: 160,
+			scrollHeight: 600,
+			clientWidth: 256,
+			scrollWidth: 1200,
+		});
+		expect(viewport.getAttribute("role")).toBe("presentation");
+		expect(viewport.hasAttribute("aria-label")).toBe(false);
 	});
 });

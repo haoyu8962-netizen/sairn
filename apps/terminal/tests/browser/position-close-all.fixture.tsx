@@ -149,7 +149,13 @@ function Fixture() {
 					(mobile ? (
 						<MobilePositionsTab disclosureState={disclosure} scrollMode="page" />
 					) : (
-						<PositionsTab directionFilter="all" marketFilter={ALL_POSITION_MARKETS} currentMarket={null} />
+						<PositionsTab
+							directionFilter="all"
+							marketFilter={ALL_POSITION_MARKETS}
+							currentMarket={null}
+							pnlMode="roe"
+							onPnlModeChange={() => undefined}
+						/>
 					))}
 			</section>
 			<PositionDialogHost />
