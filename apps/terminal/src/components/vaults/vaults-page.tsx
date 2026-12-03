@@ -4,9 +4,9 @@ import { WarningCircleIcon } from "@phosphor-icons/react";
 import { Button } from "@sairn/ui";
 import { Link } from "@tanstack/react-router";
 import { type ReactNode, Suspense, useEffect, useRef } from "react";
-import { toast } from "sonner";
 import { DashboardHeader, FooterBar, GlobalModals } from "@/components/dashboard/dashboard-chrome";
 import { DashboardFrameView } from "@/components/dashboard/dashboard-frame-view";
+import { accountOutcomeToast } from "@/components/funds-action/account-outcome-toast";
 import { TOUCH_PRESS_FADE_CLASS } from "@/components/ui/touch-press";
 import { DASHBOARD_FRAMES } from "@/config/dashboard-frames";
 import { FUNDS_OUTCOME_TOAST_DURATION_MS } from "@/config/time";
@@ -92,6 +92,7 @@ function VaultDetailLive({ vaultAddress, onRequestAction }: VaultDetailPageProps
 		const outcomeKey = `${activeAction.id}:${settledResult}`;
 		if (reportedOutcomeRef.current === outcomeKey) return;
 		reportedOutcomeRef.current = outcomeKey;
+		const toast = accountOutcomeToast({ env: isTestnet ? "Testnet" : "Mainnet", owner: activeAction.ownerAddress });
 		if (settledResult === "success") {
 			const receipt = activeAction.receipt;
 			const isDeposit = activeAction.action === "deposit";

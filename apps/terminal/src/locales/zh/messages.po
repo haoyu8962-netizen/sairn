@@ -183,6 +183,10 @@ msgstr "{positionCount, plural, one {这将为当前仓位提交市价平仓委�
 msgid "{requestedPercent}% requested; {effectivePercent}% after size precision"
 msgstr "设定 {requestedPercent}%；受数量精度限制，实际为 {effectivePercent}%"
 
+#: src/components/trade/tradebox/order-toast.tsx
+msgid "{summary} <0>{filledSize}</0>"
+msgstr "{summary} <0>{filledSize}</0>"
+
 #: src/components/trade/tradebox/bridge/success-screen.tsx
 msgid "{totalSeconds} seconds"
 msgstr "{totalSeconds} 秒"
@@ -327,7 +331,7 @@ msgstr "受该仓位规模影响，市价 TP/SL 可能以较大滑点成交。�
 msgid "A new delegation is locked to this validator for one day. Rewards are distributed daily and automatically redelegated."
 msgstr "新委托将锁定在此验证者下 1 天。奖励每日分发并自动复投。"
 
-#: src/components/funds-action/funds-action-recovery-host.tsx
+#: src/components/funds-action/funds-recovery-history-match.tsx
 msgid "A new exact history event matches this request. Open the related page to verify fresh account state; the record remains locked until both checks pass."
 msgstr "新的精确历史事件与此请求匹配。请打开相关页面核对最新账户状态；两项核对均通过前，记录将继续锁定。"
 
@@ -9629,6 +9633,7 @@ msgstr "签名前的地区可用性检查已过期。本次推荐请求未提交
 #~ msgid "The replacement expired before Hyperliquid confirmed it. Review and sign a new revocation."
 #~ msgstr "替代密钥在 Hyperliquid 确认前已过期。请重新检查并签署新的撤销操作。"
 
+#: src/components/api-wallet/use-api-wallet-controller.ts
 #: src/lib/errors/action-error.ts
 msgid "The request could not be completed. Try again."
 msgstr "请求未能完成，请重试。"
@@ -11007,6 +11012,7 @@ msgstr "无法验证 Hyperliquid 当前的提款路由。"
 msgid "Unable to verify withdrawal eligibility. Request was not submitted."
 msgstr "无法验证提款资格。请求未提交。"
 
+#: src/components/trade/mobile/mobile-market-bar.tsx
 #: src/components/trade/positions/position-reverse-confirmation-modal.tsx
 #: src/components/trade/tradebox/account-mode-modal.tsx
 #: src/components/vaults/vault-detail-view.tsx

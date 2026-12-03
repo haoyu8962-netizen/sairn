@@ -158,3 +158,93 @@ test("keeps fees at the bottom through manual grid expansion, contraction and re
 	await expect.poll(() => panelHeight(page)).toBe(userHeight);
 	await expectFooterAtBottom(page);
 });
+
+const WHEEL_LATCH_MS = 1000;
+const SCROLL_SETTLE_MS = 150;
+
+async function wheelOver(page: Page, slot: string, deltaY: number) {
+	const box = await page.locator(`[data-slot="${slot}"]`).boundingBox();
+	if (!box) throw new Error(`Missing ${slot}`);
+	await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+	await page.mouse.wheel(0, deltaY);
+}
+
+async function scrollOffsets(page: Page) {
+	return page.evaluate(() => ({
+		page: scrollY,
+		body: document.querySelector('[data-slot="trade-panel-body"]')?.scrollTop ?? 0,
+	}));
+}
+
+async function settledScrollOffsets(page: Page) {
+	let previous = await scrollOffsets(page);
+	await expect
+		.poll(
+			async () => {
+				await page.waitForTimeout(SCROLL_SETTLE_MS);
+				const current = await scrollOffsets(page);
+				const settled = current.page === previous.page && current.body === previous.body;
+				previous = current;
+				return settled;
+			},
+			{ intervals: [0] },
+		)
+		.toBe(true);
+	return previous;
+}
+
+async function resetScroll(page: Page) {
+	await settledScrollOffsets(page);
+	await page.evaluate(() => {
+		scrollTo({ top: 0, behavior: "instant" });
+		const body = document.querySelector('[data-slot="trade-panel-body"]');
+		if (body) body.scrollTop = 0;
+	});
+	expect(await settledScrollOffsets(page)).toEqual({ page: 0, body: 0 });
+	await page.waitForTimeout(WHEEL_LATCH_MS);
+}
+
+async function bodyScrollRange(page: Page) {
+	return page
+		.locator('[data-slot="trade-panel-body"]')
+		.evaluate((element) => element.scrollHeight - element.clientHeight);
+}
+
+for (const width of [1238, 1740]) {
+	test(`lets the wheel scroll the page over an order-entry body that fits at ${width}px`, async ({ page }) => {
+		await page.setViewportSize({ width, height: 720 });
+		await page.goto("/trade-panel-layout.html");
+		await expect(page.getByText("Fees", { exact: true })).toBeVisible();
+		await expectFooterAtBottom(page);
+		expect(await bodyScrollRange(page)).toBe(0);
+		expect(await page.evaluate(() => document.documentElement.scrollHeight - innerHeight)).toBeGreaterThan(200);
+		for (const slot of ["trade-panel-fields", "trade-panel-footer", "fixture-trade-header"]) {
+			await resetScroll(page);
+			await wheelOver(page, slot, 120);
+			await expect.poll(() => page.evaluate(() => scrollY), { message: `wheel over ${slot}` }).toBeGreaterThan(0);
+		}
+	});
+}
+
+test("scrolls an overflowing order-entry body first and the page once the body is at its end", async ({ page }) => {
+	await page.setViewportSize({ width: 1238, height: 720 });
+	await page.goto("/trade-panel-layout.html");
+	await expect(page.getByText("Fees", { exact: true })).toBeVisible();
+	await page.getByRole("button", { name: "tall", exact: true }).click();
+	await settleLayout(page);
+	expect(await bodyScrollRange(page)).toBeGreaterThan(200);
+	const body = page.locator('[data-slot="trade-panel-body"]');
+	await resetScroll(page);
+	await wheelOver(page, "trade-panel-fields", 120);
+	await expect.poll(() => body.evaluate((element) => element.scrollTop)).toBeGreaterThan(0);
+	expect((await settledScrollOffsets(page)).page).toBe(0);
+	await body.evaluate((element) => {
+		element.scrollTop = element.scrollHeight;
+	});
+	await page.waitForTimeout(WHEEL_LATCH_MS);
+	await wheelOver(page, "trade-panel-body", 120);
+	await expect.poll(() => page.evaluate(() => scrollY)).toBeGreaterThan(0);
+	expect(
+		await body.evaluate((element) => element.scrollHeight - element.clientHeight - element.scrollTop),
+	).toBeLessThanOrEqual(1);
+});

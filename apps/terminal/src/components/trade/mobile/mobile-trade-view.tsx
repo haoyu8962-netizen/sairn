@@ -345,6 +345,7 @@ export function MobileTradeView({ active = true, className, embedded, sizeMode, 
 		currentLeverage,
 		pendingLeverage,
 		committedLeverage,
+		hasAccountLeverageSettings,
 		maxLeverage,
 		setPendingLeverage,
 		resetPendingLeverage,
@@ -913,6 +914,9 @@ export function MobileTradeView({ active = true, className, embedded, sizeMode, 
 	const sizeModeLabel = sizeMode === "base" ? baseToken || "—" : quoteToken || "—";
 	const priceUnitLabel = quoteToken || "USDC";
 	const notApplicable = t`N/A`;
+	const leverageSettingsReady =
+		capabilities.isLeveraged && !isResolving && (!isConnected || hasAccountLeverageSettings);
+	const headerLeverage = getHeaderLeverage(isResolving, leverageSettingsReady, leverage, committedLeverage);
 
 	function openSlippageDialog() {
 		setShowSlippageDialog(true);
@@ -935,6 +939,7 @@ export function MobileTradeView({ active = true, className, embedded, sizeMode, 
 					onOpenChange={handleMarginDialogOpenChange}
 					currentMode={marginMode}
 					currentLeverage={currentLeverage}
+					settingsReady={leverageSettingsReady}
 					pendingLeverage={pendingLeverage}
 					committedLeverage={committedLeverage}
 					maxLeverage={maxLeverage}
@@ -988,8 +993,8 @@ export function MobileTradeView({ active = true, className, embedded, sizeMode, 
 					marketKind={market?.kind}
 					onOrderTypeChange={setOrderType}
 					onSideChange={setSide}
-					marginMode={marginMode}
-					leverage={leverage}
+					marginMode={headerLeverage != null || capabilities.isOnlyIsolated ? marginMode : undefined}
+					leverage={headerLeverage ?? undefined}
 					onMarginLeverageClick={handleMarginSettingsOpen}
 					onMarginModeClick={handleMarginSettingsOpen}
 					onLeverageClick={handleLeverageSettingsOpen}
@@ -1362,6 +1367,22 @@ interface MobileOrderButtonLabels {
 	enableTrading: string;
 }
 
+function getHeaderLeverage(
+	isResolving: boolean,
+	settingsReady: boolean,
+	leverage: number,
+	committedLeverage: number | null,
+): number | null {
+	if (isResolving) return null;
+	return settingsReady ? leverage : committedLeverage;
+}
+
+function getApprovalButtonText(input: MobileButtonContentInput, canEnable: boolean): string {
+	if (input.isRegistering) return input.labels.signing;
+	if (canEnable) return input.labels.enableTrading;
+	return input.sideLabel;
+}
+
 export function getMobileOrderButtonContent(input: MobileButtonContentInput): ButtonContent {
 	const stage = getOrderActionStage({
 		isConnected: input.isConnected,
@@ -1385,10 +1406,11 @@ export function getMobileOrderButtonContent(input: MobileButtonContentInput): Bu
 		};
 	}
 	if (stage === "agent" || stage === "builder") {
+		const canEnable = !input.isApprovalLoading && input.canApprove && !input.tradingBlocked;
 		return {
-			text: input.isRegistering ? input.labels.signing : input.labels.enableTrading,
-			action: input.onApprove,
-			disabled: input.isRegistering || input.isApprovalLoading || !input.canApprove || input.tradingBlocked === true,
+			text: getApprovalButtonText(input, canEnable),
+			action: canEnable ? input.onApprove : () => {},
+			disabled: input.isRegistering || !canEnable,
 			disabledReason: input.canApprove ? undefined : (input.approvalUnavailableReason ?? undefined),
 			variant: "cyan",
 		};

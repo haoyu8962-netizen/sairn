@@ -11,13 +11,13 @@ export type BrowserOrderbookEvent = {
 const listeners = new Set<() => void>();
 const marketListeners = new Set<() => void>();
 const hyperliquidContext = { env: "Mainnet" };
-function createSelectedMarket(pairName: string) {
+function createSelectedMarket(pairName: string, referencePrice: string | null = "100.05") {
 	return {
 		data: {
 			kind: "perp",
-			markPx: "100.05",
-			midPx: "100.05",
-			markPriceStatus: "success",
+			markPx: referencePrice,
+			midPx: referencePrice,
+			markPriceStatus: referencePrice === null ? "idle" : "success",
 			get midPriceReceivedAt() {
 				return Date.now();
 			},
@@ -104,8 +104,8 @@ export function useHyperliquid() {
 	return hyperliquidContext;
 }
 
-export function setBrowserMarketPairName(pairName: string) {
-	selectedMarket = createSelectedMarket(pairName);
+export function setBrowserMarketPairName(pairName: string, referencePrice?: string | null) {
+	selectedMarket = createSelectedMarket(pairName, referencePrice);
 	for (const listener of marketListeners) listener();
 }
 

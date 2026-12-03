@@ -1,4 +1,4 @@
-import type { ReactNode } from "react";
+import type { ReactNode, Ref } from "react";
 import { cn } from "@/lib/cn";
 
 export const headerSafeArea = "pt-[env(safe-area-inset-top)]";
@@ -23,6 +23,7 @@ export const headerWalletFrame =
 	"h-11 min-h-11 min-w-0 max-w-full rounded-8 border-trading-panel-stroke-card px-2.5 text-xs";
 
 interface Props {
+	ref?: Ref<HTMLElement>;
 	className?: string;
 	drawer: ReactNode;
 	logo: ReactNode;
@@ -30,9 +31,9 @@ interface Props {
 	language: ReactNode;
 	settings: ReactNode;
 }
-export function MobileHeaderView({ className, drawer, logo, account, language, settings }: Props) {
+export function MobileHeaderView({ ref, className, drawer, logo, account, language, settings }: Props) {
 	return (
-		<header className={cn(headerSafeArea, headerSurface, headerBorder, className)}>
+		<header ref={ref} className={cn(headerSafeArea, headerSurface, headerBorder, className)}>
 			<div data-slot="mobile-header-inner" className={headerInner}>
 				<div data-slot="mobile-header-brand" className={headerBrand}>
 					{drawer}

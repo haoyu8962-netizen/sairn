@@ -99,7 +99,12 @@ changes, not evidence that a build has been deployed or accepted on real devices
   no longer appears on the Trade page itself.
 - The TP and SL labels in the desktop positions table and the desktop “Asset:” filter are translated as whole
   phrases, so Chinese shows its own take-profit and stop-loss words and its own colon.
-
+- Trading is blocked when the IP location service places a visitor in Myanmar, in Crimea (including
+  Sevastopol) or in the Donetsk or Luhansk region of Ukraine, which the Terms (§2.2) name as restricted.
+  Visitors there can still browse. IP location is less precise for these regions: the whole Donetsk and
+  Luhansk regions are blocked, and a visitor in Ukraine whose region the service cannot determine sees
+  that the region cannot be verified instead of being able to trade (ADR 0062). The website's release
+  check now fails while the live terminal does not block these places.
 - On phones, email and WalletConnect now appear before “Link Desktop Wallet”. Signed-in users see “Reconnect wallet” first.
 
 - Preview order values and fees on desktop and mobile by entering prices and sizes before connecting a wallet or funding an account. Connecting keeps the draft.
@@ -134,8 +139,10 @@ changes, not evidence that a build has been deployed or accepted on real devices
   shortens the first sort after a snapshot refresh; the order is unchanged.
 - The Vaults list sorts once when the Vault data or your account changes instead of on every keystroke
   of the search box, as long as every open Vault has a usable TVL (otherwise each search result is sorted
-  as before); the order is unchanged. The public Vault list request now gives up after 20 seconds
-  and shows the usual Retry instead of loading indefinitely.
+  as before); the order is unchanged. The public Vault list request now gives up when its response
+  has not started within 20 seconds, when the list then stops arriving for 20 seconds, or after five
+  minutes in all, and shows the usual Retry instead of loading indefinitely; a slow connection that
+  keeps receiving the list still loads it, as long as the whole list arrives within those five minutes.
 - The terminal's interface text uses one web font, IBM Plex Sans. The order book, most of the order
   form and the other surfaces that used Inter now match the header, the account tables and the website;
   the chart keeps its system font. Chinese keeps its regional system fonts; Japanese, Korean, Hindi and
@@ -282,6 +289,24 @@ changes, not evidence that a build has been deployed or accepted on real devices
     list reloads, goes stale or fails to load. The desktop PnL percentage mode is kept when switching account
     tabs.
   - The isolated-margin target-leverage hint is one translatable sentence.
+- The mobile trade header shows `0` until a valid quote arrives. Order book placeholders align with live
+  prices and sizes, and the grouping selector waits for available options. Open order and TWAP counts
+  wait for their own first snapshots.
+- Mobile margin and leverage controls show confirmed account settings and keep an open draft while account
+  data refreshes or resubscribes; a wallet reconnect still discards it. While the first trading
+  authorization check loads, the mobile order button keeps the selected direction; afterwards Enable
+  Trading stays available as on desktop, including while a check refreshes or has failed.
+- Mobile order receipts appear in a lane below the header that moves the page down instead of covering it,
+  including on a scrolled dashboard page. The lane does not resize while a pointer is pressed outside the
+  price chart, or between a tap and its click, so a press lands on the control where it started. A verified
+  single-position market close shows its filled quantity inline. Timed notifications keep their remaining
+  reading time while covered, in the background, or focused with the keyboard.
+- The page scrolls again when the pointer rests on an order notification whose text fits. The notification's text
+  areas kept the mouse wheel to themselves even when they had nothing to scroll; they now do so only while their
+  content overflows.
+- On desktop the page scrolls again while the pointer is over the order form. In Chrome 144 and later a scroll
+  that started there did nothing unless the form itself had something to scroll. A form that is taller than its
+  panel still scrolls inside the panel first.
 - The desktop order form shows the selected advanced order type and the margin, leverage and account cards in
   full in every interface language at 1440 and 1100px. The three order-type tabs and the three cards stay equal
   unless one label needs more room, the take-profit types use the same short names as the phone (`TP Market`,
@@ -295,7 +320,9 @@ changes, not evidence that a build has been deployed or accepted on real devices
 - The Portfolio page's fee-market, period and account-scope selects no longer cut off their value in French,
   Russian, Japanese, Spanish, Portuguese, Turkish, Vietnamese or Indonesian (and the account scope in English at
   medium desktop widths); summary amounts no longer break in the middle of the number; in Arabic the
-  performance chart's date labels stay inside the chart.
+  performance chart's date labels stay inside the chart. On phones the fee card's market select moves
+  under the card's title when the two do not fit side by side, so it stays inside the card and the page
+  does not scroll sideways on a 320px phone; desktop widths keep both on one row.
 - Send no longer accepts a HyperCore system address as its destination (`0x2222…2222` for HYPE, or
   `0x2000…` followed by a token index, in any letter case). Those addresses move tokens to HyperEVM, and
   Hyperliquid's guide says assets other than HYPE sent to `0x2222…` are lost; Send only moves funds
@@ -316,11 +343,18 @@ changes, not evidence that a build has been deployed or accepted on real devices
   whose maximum spend (price times size for a buy, the size for a sell) exceeds the confirmed maximum
   or the balance of the token it spends.
 - A Vault deposit or withdrawal is reconciled against the whole ledger window, not only its first
-  500 entries: on a busy account the new transfer could sit on the second page, so the result stayed
-  unconfirmed even after the Vault changed. A ledger that cannot be read completely now stops the
+  page: on a busy account the new transfer could sit on the second page, so the result stayed
+  unconfirmed even after the Vault changed. The window is read to its end however many entries the
+  exchange puts on a page. A ledger that cannot be read completely now stops the
   request before signing and keeps the pending record after signing. A record saved by an earlier
   version is no longer confirmed automatically, because its baseline holds only the first page; it
   stays pending until it is checked and cleared by hand.
+- While a Vault deposit or withdrawal runs its checks after Confirm, Close and Back now work at once
+  until the request's pending record is saved, the last step before signing: they cancel the checks,
+  including the ledger read they started, where they used to do nothing until the checks ended. The
+  checks also stop 15 seconds after the click, the limit that already applied to the signature, and
+  the review then says that nothing was signed or sent instead of waiting for a slow, rate-limited or
+  offline read.
 - Close All and other multi-order confirmations no longer let an older order status replace a newer
   one: a late reply that said an order was still open could undo its confirmed fill and leave the
   whole batch unconfirmed. A final status never goes back to open, reports carrying an exchange
@@ -378,6 +412,24 @@ changes, not evidence that a build has been deployed or accepted on real devices
   Locks API cannot approve the builder fee, as they already cannot run funds actions. While one tab's
   approval is still open in the wallet, another tab says so instead of asking again; once that tab is
   closed, the next approval re-reads the approved amount and continues.
+- API wallet authorization and removal report a request that never reached Hyperliquid as not sent. Terms not
+  accepted, an account that may not trade, a legal check that timed out, was rate limited or ran offline, a
+  signature from another account, a wallet that changed while it signed or a signing failure used to start eight
+  verification reads and end with "may have succeeded"; parameters the SDK rejected before signing and the
+  signing deadline used to show "Hyperliquid rejected the request". All of them now return the dialog to the
+  review with the reason, and the same key can be signed again. Only Hyperliquid's own rejection keeps the
+  "Hyperliquid rejected the request" result, and a request that reached the network is verified even when its
+  error reads like a rejection in the wallet.
+- A reconnect of the same wallet while the session resolves no longer clears the API wallet dialog: the review,
+  the one-time key and an approval waiting in the wallet stay. An approval the wallet answers after the session
+  settles reaches its result; one it answers before is not sent and returns to the review. Confirm is disabled
+  during the reconnect, and a preflight that finishes during it signs nothing. When a signed-in session loses its
+  wallet without another account appearing, only a successful authorization whose key is not yet saved stays,
+  until it is downloaded and confirmed; every other stage, including an approval already sent, is still cleared.
+  Another account, another network, an Agent-only session or signing out clears the key at once.
+- API wallet verification reads no longer pause while offline. Each read before and after signing asks
+  Hyperliquid directly and stops after ten seconds, so an authorization or removal always reaches its result or
+  "status unknown".
 - A trading connection, Enable, API wallet authorization or removal, or Link mobile device confirmed while offline
   now fails at once with the existing message. If the connection came back within a few seconds, the old
   click could still open the wallet approval; you now confirm again once you are online.

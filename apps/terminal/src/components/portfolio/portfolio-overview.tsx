@@ -184,7 +184,7 @@ export function PortfolioOverview() {
 function MetricCard({ label, value, control }: { label: React.ReactNode; value: string; control?: React.ReactNode }) {
 	return (
 		<section className="flex min-h-30 flex-col rounded-24 bg-surface p-3 shadow-raised">
-			<div className="flex items-start justify-between gap-2 text-xs text-fg-muted">
+			<div className="flex flex-wrap items-start justify-between gap-x-2 gap-y-1 text-xs text-fg-muted min-[1001px]:flex-nowrap">
 				<span>{label}</span>
 				{control}
 			</div>

@@ -1,16 +1,19 @@
 // @vitest-environment jsdom
 
 import type { UserRoleResponse } from "@nktkas/hyperliquid";
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { onlineManager, QueryClient, QueryClientProvider, type QueryKey } from "@tanstack/react-query";
 import { act, createElement } from "react";
 import { createRoot } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const OWNER = "0x1111111111111111111111111111111111111111";
 const AGENT = "0x2222222222222222222222222222222222222222";
+const BUILDER = "0x3333333333333333333333333333333333333333";
 
 const testState = vi.hoisted(() => ({
 	userRole: vi.fn(),
+	maxBuilderFee: vi.fn(),
+	builderConfig: undefined as { b: `0x${string}`; f: number } | undefined,
 	localAgent: {
 		privateKey: `0x${"ab".repeat(32)}`,
 		publicKey: "0x2222222222222222222222222222222222222222",
@@ -21,14 +24,17 @@ const testState = vi.hoisted(() => ({
 const transport = vi.hoisted(() => ({
 	env: "Mainnet" as const,
 	isTestnet: false,
-	info: { userRole: (...args: unknown[]) => testState.userRole(...args) },
+	info: {
+		userRole: (...args: unknown[]) => testState.userRole(...args),
+		maxBuilderFee: (...args: unknown[]) => testState.maxBuilderFee(...args),
+	},
 	subscription: {},
 }));
 
 vi.mock("@sairn/hl-react/provider", () => ({
 	useHyperliquid: () => ({
 		env: transport.env,
-		builderConfig: undefined,
+		builderConfig: testState.builderConfig,
 		clientKey: OWNER,
 		info: transport.info,
 	}),
@@ -64,10 +70,26 @@ function deferred<T>() {
 }
 
 let observedStatus: ReturnType<typeof useAgentStatus> | undefined;
+let probeClient: QueryClient | undefined;
+let probeFeeKey: QueryKey | undefined;
+
+interface ProbeRender {
+	agent?: string;
+	fee?: string;
+	status: ReturnType<typeof useAgentStatus>;
+}
+
+const renders: ProbeRender[] = [];
+
+function describeQuery(key: QueryKey | undefined): string | undefined {
+	const state = key ? probeClient?.getQueryState(key) : undefined;
+	return state ? `${state.status}/${state.fetchStatus}` : undefined;
+}
 
 function Probe() {
 	const status = useAgentStatus();
 	observedStatus = status;
+	renders.push({ agent: describeQuery(KEY), fee: describeQuery(probeFeeKey), status });
 	return createElement("output", { "data-status": status.agentVerificationStatus });
 }
 
@@ -82,12 +104,17 @@ describe("useAgentStatus with the real query cache", () => {
 		root = createRoot(container);
 		queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
 		testState.userRole.mockReset();
+		testState.maxBuilderFee.mockReset();
+		testState.builderConfig = undefined;
 		testState.localAgent = {
 			privateKey: `0x${"ab".repeat(32)}`,
 			publicKey: AGENT,
 			source: "local-registration",
 		};
 		observedStatus = undefined;
+		probeClient = queryClient;
+		probeFeeKey = undefined;
+		renders.length = 0;
 	});
 
 	afterEach(() => {
@@ -104,6 +131,121 @@ describe("useAgentStatus with the real query cache", () => {
 	async function waitForStatus(status: string) {
 		await vi.waitFor(() => expect(container.querySelector("output")?.getAttribute("data-status")).toBe(status));
 	}
+
+	async function waitForRender(from: number, match: (entry: ProbeRender) => boolean): Promise<ProbeRender> {
+		let found: ProbeRender | undefined;
+		await vi.waitFor(async () => {
+			await act(async () => {
+				await new Promise((resolve) => setTimeout(resolve, 0));
+			});
+			renderProbe();
+			found = renders.slice(from).find(match);
+			expect(found).toBeDefined();
+		});
+		if (!found) throw new Error("No matching render");
+		return found;
+	}
+
+	it("keeps the builder fee loading only for its first check, through refreshes, failures and pauses", async () => {
+		testState.builderConfig = { b: BUILDER, f: 10 };
+		testState.userRole.mockResolvedValue(agentRole(OWNER));
+		testState.maxBuilderFee.mockResolvedValue(0);
+		probeFeeKey = infoKey("maxBuilderFee", { user: OWNER, builder: BUILDER }, "Mainnet");
+		const feeKey = probeFeeKey;
+		renderProbe();
+		const first = await waitForRender(0, (entry) => entry.fee?.startsWith("pending/") === true);
+		expect(first.status.isBuilderFeeLoading).toBe(true);
+		const settled = await waitForRender(0, (entry) => entry.fee === "success/idle" && entry.agent === "success/idle");
+		expect(settled.status).toMatchObject({ isBuilderFeeLoading: false, needsBuilderFee: true, isReady: false });
+
+		const refresh = deferred<number>();
+		testState.maxBuilderFee.mockReturnValueOnce(refresh.promise);
+		let mark = renders.length;
+		const refreshDone = queryClient.invalidateQueries({ queryKey: feeKey });
+		const refreshing = await waitForRender(mark, (entry) => entry.fee === "success/fetching");
+		expect(refreshing.status).toMatchObject({ isBuilderFeeLoading: false, isLoading: false, needsBuilderFee: true });
+
+		mark = renders.length;
+		await act(async () => {
+			refresh.reject(new Error("Fee unavailable"));
+			await refreshDone;
+		});
+		const failed = await waitForRender(mark, (entry) => entry.fee === "error/idle");
+		expect(queryClient.getQueryData(feeKey)).toBe(0);
+		expect(failed.status).toMatchObject({ isBuilderFeeLoading: false, isLoading: false, needsBuilderFee: true });
+
+		try {
+			onlineManager.setOnline(false);
+			mark = renders.length;
+			await queryClient.invalidateQueries();
+			const paused = await waitForRender(
+				mark,
+				(entry) => entry.fee?.endsWith("/paused") === true && entry.agent?.endsWith("/paused") === true,
+			);
+			expect(paused.status).toMatchObject({
+				isAgentLoading: false,
+				isBuilderFeeLoading: false,
+				isLoading: false,
+				needsBuilderFee: true,
+				isAgentReady: true,
+			});
+		} finally {
+			onlineManager.setOnline(true);
+		}
+		mark = renders.length;
+		const resumed = await waitForRender(
+			mark,
+			(entry) => entry.fee === "success/idle" && entry.agent === "success/idle",
+		);
+		expect(resumed.status).toMatchObject({ isBuilderFeeLoading: false, needsBuilderFee: true });
+	});
+
+	it("settles a failed first builder fee check without a cached answer instead of keeping it loading", async () => {
+		testState.builderConfig = { b: BUILDER, f: 10 };
+		testState.userRole.mockResolvedValue(agentRole(OWNER));
+		testState.maxBuilderFee.mockRejectedValue(new Error("Fee unavailable"));
+		probeFeeKey = infoKey("maxBuilderFee", { user: OWNER, builder: BUILDER }, "Mainnet");
+		renderProbe();
+		const failed = await waitForRender(0, (entry) => entry.fee === "error/idle" && entry.agent === "success/idle");
+		expect(failed.status).toMatchObject({
+			isBuilderFeeLoading: false,
+			isLoading: false,
+			needsBuilderFee: false,
+			isBuilderFeeReady: false,
+			isReady: false,
+		});
+	});
+
+	it("settles a failed first Agent check instead of keeping it loading", async () => {
+		testState.userRole.mockRejectedValue(new Error("Role unavailable"));
+		renderProbe();
+		const failed = await waitForRender(0, (entry) => entry.agent === "error/idle");
+		expect(failed.status).toMatchObject({
+			isAgentLoading: false,
+			isLoading: false,
+			isAgentReady: false,
+			isReady: false,
+		});
+	});
+
+	it("keeps a cached Agent miss settled while its refresh is paused", async () => {
+		testState.userRole.mockResolvedValue({ role: "missing" });
+		renderProbe();
+		const first = await waitForRender(0, (entry) => entry.agent?.startsWith("pending/") === true);
+		expect(first.status.isAgentLoading).toBe(true);
+		const missing = await waitForRender(0, (entry) => entry.agent === "success/idle");
+		expect(missing.status).toMatchObject({ isAgentLoading: false, needsAgent: true });
+
+		try {
+			onlineManager.setOnline(false);
+			const mark = renders.length;
+			await queryClient.invalidateQueries({ queryKey: KEY });
+			const paused = await waitForRender(mark, (entry) => entry.agent === "success/paused");
+			expect(paused.status).toMatchObject({ isAgentLoading: false, isLoading: false, needsAgent: true });
+		} finally {
+			onlineManager.setOnline(true);
+		}
+	});
 
 	it("sends a new userRole request for the post-approval check even while the hook's miss is still fresh", async () => {
 		testState.userRole.mockResolvedValueOnce({ role: "missing" });

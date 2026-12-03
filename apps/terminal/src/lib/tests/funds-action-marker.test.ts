@@ -1,11 +1,12 @@
 // @vitest-environment jsdom
 
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import {
 	acquireFundsActionMarker,
 	clearCorruptFundsActionMarkerStorageSafely,
 	clearFundsActionMarkersForTests,
 	createFundsActionReference,
+	FUNDS_ACTION_MARKER_LOCK_NAME,
 	FUNDS_ACTION_MARKER_STORAGE_KEY,
 	findPendingFundsAction,
 	fundsActionReferencesEqual,
@@ -28,12 +29,28 @@ const STAKING_BASELINE = {
 	targetDelegation: "0",
 } as const;
 
+/** Like the browser's Web Locks: a request whose signal aborts before the grant gives up and rejects with its reason. */
+function untilGrantedOrAborted(granted: Promise<void>, signal: AbortSignal | undefined): Promise<void> {
+	if (!signal) return granted;
+	if (signal.aborted) return Promise.reject(signal.reason);
+	return new Promise((resolve, reject) => {
+		function giveUp() {
+			reject(signal?.reason);
+		}
+		signal.addEventListener("abort", giveUp, { once: true });
+		granted.then(() => {
+			signal.removeEventListener("abort", giveUp);
+			resolve();
+		});
+	});
+}
+
 function installExclusiveLockManager() {
 	const tails = new Map<string, Promise<void>>();
 	const manager = {
 		async request<T>(
 			name: string,
-			_options: LockOptions,
+			options: LockOptions,
 			callback: (lock: Lock | null) => T | PromiseLike<T>,
 		): Promise<T> {
 			const previous = tails.get(name) ?? Promise.resolve();
@@ -45,7 +62,12 @@ function installExclusiveLockManager() {
 				name,
 				previous.then(() => current),
 			);
-			await previous;
+			try {
+				await untilGrantedOrAborted(previous, options.signal);
+			} catch (reason) {
+				previous.then(release);
+				throw reason;
+			}
 			try {
 				return await callback({ name, mode: "exclusive" } as Lock);
 			} finally {
@@ -232,6 +254,130 @@ describe("funds action marker", () => {
 			Promise.all([removeFundsActionMarkerSafely(first.id), acquireFundsActionMarker(second)]),
 		).resolves.toEqual([true, true]);
 		expect(getFundsActionMarkers()).toEqual([second]);
+	});
+
+	it("gives up waiting for the lock when its signal aborts, stores nothing and leaves the lock usable", async () => {
+		let releaseOtherTab!: () => void;
+		const otherTab = navigator.locks.request(
+			FUNDS_ACTION_MARKER_LOCK_NAME,
+			{ mode: "exclusive" },
+			() =>
+				new Promise<void>((resolve) => {
+					releaseOtherTab = resolve;
+				}),
+		);
+		const abort = new AbortController();
+		const onStored = vi.fn();
+		const settled = vi.fn();
+		void acquireFundsActionMarker(reference(), { signal: abort.signal, onStored }).then(settled);
+
+		abort.abort(new Error("dialog closed"));
+
+		await vi.waitFor(() => expect(settled).toHaveBeenCalledWith(false));
+		releaseOtherTab();
+		await otherTab;
+		expect(onStored).not.toHaveBeenCalled();
+		expect(window.localStorage.getItem(FUNDS_ACTION_MARKER_STORAGE_KEY)).toBeNull();
+		await expect(acquireFundsActionMarker(reference())).resolves.toBe(true);
+	});
+
+	it("stores nothing when the lock is granted just before its signal aborts and the callback runs after it", async () => {
+		const abort = new AbortController();
+		Object.defineProperty(window.navigator, "locks", {
+			configurable: true,
+			value: {
+				async request(name: string, _options: LockOptions, callback: (lock: Lock) => unknown) {
+					abort.abort(new Error("dialog closed"));
+					return callback({ name, mode: "exclusive" } as Lock);
+				},
+			},
+		});
+		const onStored = vi.fn();
+
+		await expect(acquireFundsActionMarker(reference(), { signal: abort.signal, onStored })).resolves.toBe(false);
+		expect(onStored).not.toHaveBeenCalled();
+		expect(window.localStorage.getItem(FUNDS_ACTION_MARKER_STORAGE_KEY)).toBeNull();
+	});
+
+	it("reports a stored marker before the claim resolves, and only a stored one", async () => {
+		const order: string[] = [];
+		await acquireFundsActionMarker(reference(), {
+			onStored: () => order.push(`stored ${getFundsActionMarkers().length}`),
+		}).then((acquired) => order.push(`resolved ${acquired}`));
+
+		expect(order).toEqual(["stored 1", "resolved true"]);
+
+		const onConflictStored = vi.fn();
+		await expect(
+			acquireFundsActionMarker(reference({ method: "cDeposit", target: "staking", startedAt: 1720000000001 }), {
+				onStored: onConflictStored,
+			}),
+		).resolves.toBe(false);
+		expect(onConflictStored).not.toHaveBeenCalled();
+	});
+
+	it("reports a stored marker in the same synchronous step that stores it", async () => {
+		const onStored = vi.fn();
+		let reportedBeforeTheCallbackYielded: boolean | undefined;
+		Object.defineProperty(window.navigator, "locks", {
+			configurable: true,
+			value: {
+				async request(name: string, _options: LockOptions, callback: (lock: Lock) => unknown) {
+					const result = callback({ name, mode: "exclusive" } as Lock);
+					reportedBeforeTheCallbackYielded = onStored.mock.calls.length === 1;
+					return result;
+				},
+			},
+		});
+
+		await expect(acquireFundsActionMarker(reference(), { onStored })).resolves.toBe(true);
+		expect(reportedBeforeTheCallbackYielded).toBe(true);
+	});
+
+	it("asks whether it may store only once the lock is granted, and stores nothing when refused", async () => {
+		let releaseOtherTab!: () => void;
+		const otherTab = navigator.locks.request(
+			FUNDS_ACTION_MARKER_LOCK_NAME,
+			{ mode: "exclusive" },
+			() =>
+				new Promise<void>((resolve) => {
+					releaseOtherTab = resolve;
+				}),
+		);
+		const canStore = vi.fn(() => false);
+		const onStored = vi.fn();
+		const claim = acquireFundsActionMarker(reference(), { canStore, onStored });
+
+		await Promise.resolve();
+		expect(canStore).not.toHaveBeenCalled();
+		releaseOtherTab();
+		await otherTab;
+
+		await expect(claim).resolves.toBe(false);
+		expect(canStore).toHaveBeenCalledOnce();
+		expect(onStored).not.toHaveBeenCalled();
+		expect(window.localStorage.getItem(FUNDS_ACTION_MARKER_STORAGE_KEY)).toBeNull();
+		await expect(acquireFundsActionMarker(reference(), { canStore: () => true, onStored })).resolves.toBe(true);
+		expect(onStored).toHaveBeenCalledOnce();
+	});
+
+	it("asks whether it may store after reading the stored markers and before writing the new list", async () => {
+		const getItem = vi.spyOn(Storage.prototype, "getItem");
+		const setItem = vi.spyOn(Storage.prototype, "setItem");
+		onTestFinished(() => {
+			getItem.mockRestore();
+			setItem.mockRestore();
+		});
+		const canStore = vi.fn(() => true);
+
+		await expect(acquireFundsActionMarker(reference(), { canStore })).resolves.toBe(true);
+
+		const read = getItem.mock.calls.findIndex(([key]) => key === FUNDS_ACTION_MARKER_STORAGE_KEY);
+		const write = setItem.mock.calls.findIndex(([key]) => key === FUNDS_ACTION_MARKER_STORAGE_KEY);
+		expect(read).not.toBe(-1);
+		expect(write).not.toBe(-1);
+		expect(canStore.mock.invocationCallOrder[0]).toBeGreaterThan(getItem.mock.invocationCallOrder[read]);
+		expect(canStore.mock.invocationCallOrder[0]).toBeLessThan(setItem.mock.invocationCallOrder[write]);
 	});
 
 	it("uses collision-resistant ids even for otherwise identical same-millisecond references", () => {

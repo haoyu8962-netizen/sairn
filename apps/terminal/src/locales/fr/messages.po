@@ -183,6 +183,10 @@ msgstr "{positionCount, plural, one {Cette action envoie une clôture au marché
 msgid "{requestedPercent}% requested; {effectivePercent}% after size precision"
 msgstr "{requestedPercent} % demandé ; {effectivePercent} % après application de la précision de taille"
 
+#: src/components/trade/tradebox/order-toast.tsx
+msgid "{summary} <0>{filledSize}</0>"
+msgstr "{summary} <0>{filledSize}</0>"
+
 #: src/components/trade/tradebox/bridge/success-screen.tsx
 msgid "{totalSeconds} seconds"
 msgstr "{totalSeconds} secondes"
@@ -327,7 +331,7 @@ msgstr "Un TP/SL au marché peut être exécuté avec un glissement important en
 msgid "A new delegation is locked to this validator for one day. Rewards are distributed daily and automatically redelegated."
 msgstr "Une nouvelle délégation est verrouillée auprès de ce validateur pendant un jour. Les récompenses sont distribuées chaque jour et automatiquement redéléguées."
 
-#: src/components/funds-action/funds-action-recovery-host.tsx
+#: src/components/funds-action/funds-recovery-history-match.tsx
 msgid "A new exact history event matches this request. Open the related page to verify fresh account state; the record remains locked until both checks pass."
 msgstr "Un nouvel événement précis de l’historique correspond à cette demande. Ouvrez la page associée pour vérifier l’état actualisé du compte ; l’enregistrement reste verrouillé jusqu’à la réussite des deux vérifications."
 
@@ -9629,6 +9633,7 @@ msgstr "La vérification de disponibilité régionale a expiré avant la signatu
 #~ msgid "The replacement expired before Hyperliquid confirmed it. Review and sign a new revocation."
 #~ msgstr "Le remplacement a expiré avant que Hyperliquid ne le confirme. Vérifiez et signez une nouvelle révocation."
 
+#: src/components/api-wallet/use-api-wallet-controller.ts
 #: src/lib/errors/action-error.ts
 msgid "The request could not be completed. Try again."
 msgstr "La demande n'a pas pu aboutir. Réessayez."
@@ -11007,6 +11012,7 @@ msgstr "Impossible de vérifier la route de retrait actuelle d’Hyperliquid."
 msgid "Unable to verify withdrawal eligibility. Request was not submitted."
 msgstr "Impossible de vérifier l’admissibilité au retrait. La demande n’a pas été soumise."
 
+#: src/components/trade/mobile/mobile-market-bar.tsx
 #: src/components/trade/positions/position-reverse-confirmation-modal.tsx
 #: src/components/trade/tradebox/account-mode-modal.tsx
 #: src/components/vaults/vault-detail-view.tsx

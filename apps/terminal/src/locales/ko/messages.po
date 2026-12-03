@@ -151,6 +151,10 @@ msgstr "{positionCount, plural, =1 {보유 포지션에 대한 시장가 종료 
 msgid "{requestedPercent}% requested; {effectivePercent}% after size precision"
 msgstr "{requestedPercent}% 요청; 수량 정밀도 적용 후 {effectivePercent}%"
 
+#: src/components/trade/tradebox/order-toast.tsx
+msgid "{summary} <0>{filledSize}</0>"
+msgstr "{summary} <0>{filledSize}</0>"
+
 #: src/components/trade/tradebox/bridge/success-screen.tsx
 msgid "{totalSeconds} seconds"
 msgstr "{totalSeconds}초"
@@ -283,7 +287,7 @@ msgstr "이 포지션의 수량이 커서 시장가 TP/SL은 큰 슬리피지로
 msgid "A new delegation is locked to this validator for one day. Rewards are distributed daily and automatically redelegated."
 msgstr "새 위임은 이 검증인에게 1일간 잠금 처리됩니다. 리워드는 매일 분배되며 자동으로 재위임됩니다."
 
-#: src/components/funds-action/funds-action-recovery-host.tsx
+#: src/components/funds-action/funds-recovery-history-match.tsx
 msgid "A new exact history event matches this request. Open the related page to verify fresh account state; the record remains locked until both checks pass."
 msgstr "이 요청과 정확히 일치하는 새 내역 이벤트가 있습니다. 관련 페이지를 열어 최신 계정 상태를 확인하세요. 두 가지 확인이 모두 통과할 때까지 기록은 잠금 상태로 유지됩니다."
 
@@ -8465,6 +8469,7 @@ msgstr "새로고침된 볼트 정보가 확인한 작업과 일치하지 않습
 msgid "The regional availability check expired before signing. This referral request was not submitted."
 msgstr "서명 전에 지역 이용 가능 여부 확인이 만료되었습니다. 이 추천 요청은 제출되지 않았습니다."
 
+#: src/components/api-wallet/use-api-wallet-controller.ts
 #: src/lib/errors/action-error.ts
 msgid "The request could not be completed. Try again."
 msgstr "요청을 완료할 수 없습니다. 다시 시도하세요."
@@ -9626,6 +9631,7 @@ msgstr "현재 Hyperliquid 출금 경로를 확인할 수 없습니다."
 msgid "Unable to verify withdrawal eligibility. Request was not submitted."
 msgstr "출금 가능 여부를 확인할 수 없습니다. 요청이 제출되지 않았습니다."
 
+#: src/components/trade/mobile/mobile-market-bar.tsx
 #: src/components/trade/positions/position-reverse-confirmation-modal.tsx
 #: src/components/trade/tradebox/account-mode-modal.tsx
 #: src/components/vaults/vault-detail-view.tsx

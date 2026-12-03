@@ -1,17 +1,18 @@
-import { useLingui } from "@lingui/react/macro";
+import { Trans, useLingui } from "@lingui/react/macro";
 import { XIcon } from "@phosphor-icons/react";
 import { Button } from "@sairn/ui";
 import { useEffect, useRef, useState } from "react";
 import { StatusGlyph } from "@/components/brand/status-glyph";
+import { useIsMobile } from "@/hooks/use-mobile";
 import { cn } from "@/lib/cn";
 import { useNumberFormat } from "@/lib/format";
-import { getOrderNotificationCopy } from "@/lib/trade/order-notification-copy";
+import { getCompactMarketCloseFilledSize, getOrderNotificationCopy } from "@/lib/trade/order-notification-copy";
 import { getOrderNotificationGlyph } from "@/lib/trade/order-notification-glyph";
 import { formatOrderChildError } from "@/lib/trade/order-status-reasons";
 import type { OrderQueueItem } from "@/stores/use-order-queue-store";
 
 const scrollRegionClassName =
-	"max-h-[min(18rem,35dvh,calc((100dvh_-_var(--offset-bottom,0px)_-_env(safe-area-inset-top)_-_4rem)/2))] overflow-y-auto overscroll-contain focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-stroke-focus";
+	"max-h-[min(18rem,35dvh,calc((100dvh_-_var(--offset-bottom,0px)_-_env(safe-area-inset-top)_-_4rem)/2))] overflow-y-auto focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-stroke-focus";
 
 function useScrollableRegion(enabled = true) {
 	const ref = useRef<HTMLElement>(null);
@@ -107,7 +108,11 @@ export function OrderToast({ order, onDismiss }: Props) {
 	const glyph = getOrderNotificationGlyph(order);
 	const successful = order.status === "success";
 	const failed = order.status === "failed";
-	const hasChildren = Boolean(order.children?.length);
+	const isMobile = useIsMobile();
+	const compactFilledSize = isMobile ? getCompactMarketCloseFilledSize(order) : undefined;
+	const hasChildren = !compactFilledSize && Boolean(order.children?.length);
+	const summary = copy.summary;
+	const filledSize = compactFilledSize ? numberFormat.formatDecimalString(compactFilledSize) : undefined;
 	const stackVisibility = useHiddenInCollapsedStack();
 	const bodyRegion = useScrollableRegion();
 	const childrenRegion = useScrollableRegion(hasChildren);
@@ -138,6 +143,7 @@ export function OrderToast({ order, onDismiss }: Props) {
 						data-order-scroll="body"
 						className={cn(
 							scrollRegionClassName,
+							bodyRegion.scrollable && "overscroll-contain",
 							"[overflow-wrap:anywhere]",
 							successful && "text-success",
 							failed && "text-error",
@@ -146,7 +152,13 @@ export function OrderToast({ order, onDismiss }: Props) {
 					>
 						<div role={failed ? "alert" : "status"} aria-atomic="true" className="space-y-1">
 							<p data-order-summary dir="auto" className="font-medium">
-								{copy.summary}
+								{filledSize ? (
+									<Trans>
+										{summary} <bdi>{filledSize}</bdi>
+									</Trans>
+								) : (
+									summary
+								)}
 							</p>
 							{copy.detail && (
 								<p data-order-detail dir="auto">
@@ -181,7 +193,7 @@ export function OrderToast({ order, onDismiss }: Props) {
 					aria-label={childrenRegion.scrollable ? t`Order results` : undefined}
 					tabIndex={!stackVisibility.hidden && childrenRegion.scrollable ? 0 : undefined}
 					data-order-scroll="children"
-					className={cn(scrollRegionClassName, "mt-2")}
+					className={cn(scrollRegionClassName, childrenRegion.scrollable && "overscroll-contain", "mt-2")}
 				>
 					<ul className="divide-y divide-stroke-weak">
 						{order.children?.map((child, index) => (

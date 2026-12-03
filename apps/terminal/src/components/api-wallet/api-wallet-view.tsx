@@ -53,6 +53,7 @@ export interface ApiWalletActionView {
 	credentialDownloaded?: boolean;
 	credentialSaved?: boolean;
 	locked: boolean;
+	confirmDisabled?: boolean;
 }
 
 export interface ApiWalletViewProps {

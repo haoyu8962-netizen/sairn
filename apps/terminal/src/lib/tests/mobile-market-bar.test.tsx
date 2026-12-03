@@ -15,6 +15,7 @@ const BASE_TOKEN_ID = "0x11111111111111111111111111111111";
 const mocks = vi.hoisted(() => ({
 	isTestnet: false,
 	formatLocale: "en-US",
+	quoteState: "ready" as "awaiting" | "ready" | "stale",
 	copy: vi.fn(),
 	copiedValue: null as string | null,
 	midPx: undefined as string | undefined,
@@ -103,7 +104,7 @@ vi.mock("@/lib/hyperliquid", () => ({
 	useHyperliquid: () => ({ env: "Mainnet", isTestnet: false }),
 	useSelectedMarketInfo: () => ({ data: mocks.selectedMarket }),
 	useSubscription: (method: string, _params: unknown, options: { enabled?: boolean } = {}) => {
-		if (options.enabled === false) {
+		if (options.enabled === false || mocks.quoteState === "awaiting") {
 			return { data: undefined, isStale: false, lastMessageAt: undefined, status: "idle" };
 		}
 		if (method === "activeAssetCtx" || method === "activeSpotAssetCtx") {
@@ -122,7 +123,7 @@ vi.mock("@/lib/hyperliquid", () => ({
 						circulatingSupply: market.circulatingSupply,
 					},
 				},
-				isStale: false,
+				isStale: mocks.quoteState === "stale",
 				lastMessageAt: Date.now(),
 				status: "active",
 			};
@@ -160,6 +161,7 @@ describe("MobileMarketBar", () => {
 	beforeEach(() => {
 		i18n.loadAndActivate({ locale: "en", messages: {} });
 		mocks.formatLocale = "en-US";
+		mocks.quoteState = "ready";
 		mocks.copy.mockReset();
 		mocks.copiedValue = null;
 		mocks.isTestnet = false;
@@ -756,6 +758,42 @@ describe("MobileMarketBar", () => {
 
 		expect(container.textContent).toContain(`Funding/Resets in${FALLBACK_VALUE_PLACEHOLDER}`);
 		expect(container.textContent).not.toMatch(/Funding\/Resets in—\d{2}:/);
+	});
+
+	it("shows one visual zero until a fresh headline quote and restores native precision without a price flash", () => {
+		mocks.formatLocale = "de-DE";
+		mocks.quoteState = "awaiting";
+		Object.assign(mocks.selectedMarket, { markPx: "59.045", midPx: "59.046", szDecimals: 2 });
+		const quote = () => container.querySelector<HTMLElement>('[data-boneyard="market-price"]');
+		const price = () => quote()?.querySelector("span");
+		const expectPlaceholder = () => {
+			expect(price()?.textContent).toBe("0");
+			expect(price()?.getAttribute("aria-hidden")).toBe("true");
+			expect(price()?.hasAttribute("title")).toBe(false);
+			expect(price()?.hasAttribute("data-direction")).toBe(false);
+			expect(quote()?.querySelector(".sr-only")?.textContent).toBe("Price · Unavailable");
+			expect(quote()?.querySelector(".invisible")).not.toBeNull();
+		};
+
+		renderBar();
+		expectPlaceholder();
+
+		mocks.quoteState = "ready";
+		renderBar();
+		expect(price()?.textContent).toBe("59,046");
+		expect(price()?.hasAttribute("aria-hidden")).toBe(false);
+		expect(price()?.hasAttribute("data-direction")).toBe(false);
+		expect(quote()?.querySelector(".sr-only")).toBeNull();
+
+		mocks.quoteState = "stale";
+		renderBar();
+		expectPlaceholder();
+
+		mocks.quoteState = "ready";
+		mocks.selectedMarket.midPx = "100";
+		renderBar();
+		expect(price()?.textContent).toBe("100,00");
+		expect(price()?.hasAttribute("data-direction")).toBe(false);
 	});
 
 	it("keeps the mid price stable without replaying a flash when the tab bar remounts", () => {

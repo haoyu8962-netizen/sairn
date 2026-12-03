@@ -359,6 +359,8 @@ copy-contract 的改动：删除旧规划第 18 节拟议过、但从未实施�
 - T2：终端的 Pre-launch 页签改名为 Pre-IPO，与官方终端一致（官方的 Pre-launch 指主 dex 的预上线币种）。与阶段 1 在同一周发布。
 - T3：仿照官方终端，在每个 HIP-3 市场页加一条可关闭的部署方横幅。
 - T4：`geo.ts` 补齐条款 §2.2 点名的地区：缅甸 `MM` 加进 `TRADE_RESTRICTED_COUNTRIES`；克里米亚 UA-43、塞瓦斯托波尔 UA-40、顿涅茨克 UA-14、卢甘斯克 UA-09 按现有 `CA: ["ON"]` 的写法加进 `TRADE_RESTRICTED_REGIONS`，并注明这些地区的 IP 区域定位误差较大。
+  - 2026-12-03 状态：已在分支 `fix/geo-restricted-jurisdictions` 实施，未合入、未发布（[ADR 0062](adr/0062-terms-named-myanmar-and-ukraine-regions.md)，[任务记录](work-memory/sessions/2026-12-03-geo-terms-named-jurisdictions.md)）。四个乌克兰代码与 IPdata 编码一致的依据、未核实的事项和定位误差写在 ADR 0062。
+  - `terminal:check` 原来对缺 `MM` 只打印警告、不检查乌克兰地区；现在缺 `MM` 或缺任一乌克兰地区都是硬失败，所以在带 T4 的终端发布之前，官网不能发布：2026-12-03 对 p43 实测报 5 项。
 - T5：ADR 0041 的头部仍写「未发布」，实际上 p32 已上线，需要修正。
 - ADR 0042（日本）的合并与发布排在阶段 1 上线之前或同时：生产分支 `main` 的 `geo.ts` 仍拦截日本，而条款 §2.2 没有列日本，官网又只链到条款。
 

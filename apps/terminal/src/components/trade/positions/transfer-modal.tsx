@@ -3,8 +3,8 @@ import { ArrowsLeftRightIcon, WarningCircleIcon } from "@phosphor-icons/react";
 import { ExchangeRequestInvalidatedError } from "@sairn/hl-react/internal/exchange/request-scheduler";
 import { Button, ButtonIcon, ModalContent, ModalDescription, ModalHeader, ModalTitle } from "@sairn/ui";
 import { useId, useLayoutEffect, useRef, useState } from "react";
-import { toast } from "sonner";
 import { StatusGlyph } from "@/components/brand/status-glyph";
+import { accountOutcomeToast } from "@/components/funds-action/account-outcome-toast";
 import { NumberInput } from "@/components/ui/number-input";
 import { DEFAULT_QUOTE_TOKEN, USDC_TRANSFER_DECIMALS } from "@/config/app";
 import { exceedsBalance, isAmountWithinBalance } from "@/domain/market";
@@ -106,6 +106,7 @@ function TransferModalBody({ onOpenChange, initialDirection, open }: BodyProps) 
 		spotStateStatus === "success" && perpStateStatus === "success" && !isDataStale && !hasBalanceError;
 	const accountModeReady = isSupportedAccountAbstraction(accountAbstraction);
 	const { clientKey, env, exchangeLifecycle, sessionMode: exchangeSessionMode } = useHyperliquid();
+	const toast = accountOutcomeToast({ env, owner: clientKey });
 	const liveSubmissionIdentityKey = [
 		env,
 		clientKey.toLowerCase(),

@@ -151,6 +151,10 @@ msgstr "{positionCount, plural, one {Bu işlem, açık pozisyon için piyasa fiy
 msgid "{requestedPercent}% requested; {effectivePercent}% after size precision"
 msgstr "{requestedPercent}% istendi; miktar hassasiyetinden sonra {effectivePercent}%"
 
+#: src/components/trade/tradebox/order-toast.tsx
+msgid "{summary} <0>{filledSize}</0>"
+msgstr "{summary} <0>{filledSize}</0>"
+
 #: src/components/trade/tradebox/bridge/success-screen.tsx
 msgid "{totalSeconds} seconds"
 msgstr "{totalSeconds} saniye"
@@ -283,7 +287,7 @@ msgstr "Bu pozisyonun miktarı nedeniyle piyasa TP/SL emri yüksek kaymayla ger�
 msgid "A new delegation is locked to this validator for one day. Rewards are distributed daily and automatically redelegated."
 msgstr "Yeni bir delegasyon bu doğrulayıcıda bir gün boyunca kilitli kalır. Ödüller günlük olarak dağıtılır ve otomatik olarak yeniden delege edilir."
 
-#: src/components/funds-action/funds-action-recovery-host.tsx
+#: src/components/funds-action/funds-recovery-history-match.tsx
 msgid "A new exact history event matches this request. Open the related page to verify fresh account state; the record remains locked until both checks pass."
 msgstr "Yeni ve tam eşleşen bir geçmiş olayı bu istekle örtüşüyor. Güncel hesap durumunu doğrulamak için ilgili sayfayı açın; her iki kontrol de geçilene kadar kayıt kilitli kalır."
 
@@ -8465,6 +8469,7 @@ msgstr "Yenilenen kasa kimliği incelenen bu işlemle eşleşmedi."
 msgid "The regional availability check expired before signing. This referral request was not submitted."
 msgstr "Bölgesel kullanılabilirlik kontrolü imzalamadan önce zaman aşımına uğradı. Bu referans isteği gönderilmedi."
 
+#: src/components/api-wallet/use-api-wallet-controller.ts
 #: src/lib/errors/action-error.ts
 msgid "The request could not be completed. Try again."
 msgstr "İstek tamamlanamadı. Tekrar deneyin."
@@ -9626,6 +9631,7 @@ msgstr "Güncel Hyperliquid çekim rotası doğrulanamadı."
 msgid "Unable to verify withdrawal eligibility. Request was not submitted."
 msgstr "Çekim uygunluğu doğrulanamadı. Talep gönderilmedi."
 
+#: src/components/trade/mobile/mobile-market-bar.tsx
 #: src/components/trade/positions/position-reverse-confirmation-modal.tsx
 #: src/components/trade/tradebox/account-mode-modal.tsx
 #: src/components/vaults/vault-detail-view.tsx

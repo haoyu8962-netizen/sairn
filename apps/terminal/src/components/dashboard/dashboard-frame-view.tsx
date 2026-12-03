@@ -28,6 +28,7 @@ export function DashboardFrameView({
 		<div
 			className={cn(
 				canvasClassName,
+				"[@media(max-width:1000px)]:[overflow-anchor:none]",
 				isMobile === undefined && "min-[1001px]:pb-8",
 				isMobile === false && "pb-8",
 				headerOffset &&

@@ -613,11 +613,11 @@ describe("card funding outcomes", () => {
 		);
 	});
 
-	it("relies on the Sonner patch that starts a new period when a toast's duration changes", () => {
+	it("installs the same readable-time budget in both Sonner builds", () => {
 		for (const file of ["index.mjs", "index.js"]) {
-			expect(readFileSync(resolve(SONNER_DIST, file), "utf8")).toMatch(
-				/remainingTime\.current = duration;\s+(?:\/\/[^\n]*\s+)*lastCloseTimerStartTimeRef\.current = closeTimerStartTimeRef\.current;/,
-			);
+			const bundle = readFileSync(resolve(SONNER_DIST, file), "utf8");
+			expect(bundle).toContain("remainingTime.current - (performance.now() - started)");
+			expect(bundle).toContain("toast.budgetKey");
 		}
 	});
 

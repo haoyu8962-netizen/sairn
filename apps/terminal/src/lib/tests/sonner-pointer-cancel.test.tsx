@@ -30,6 +30,40 @@ describe("Sonner pointer cancellation", () => {
 		vi.useRealTimers();
 	});
 
+	it("resets an interrupted top swipe and still dismisses on the next completed swipe", async () => {
+		const dismissed = vi.fn();
+		await act(async () => {
+			toast.error("Order details", { position: "top-center", duration: Infinity, onDismiss: dismissed });
+			await vi.advanceTimersByTimeAsync(0);
+		});
+		const card = container.querySelector<HTMLElement>("[data-sonner-toast]");
+		if (!card) throw new Error("Expected an order notification");
+		Object.defineProperty(card, "setPointerCapture", { value: vi.fn() });
+
+		function pointer(type: string, y: number) {
+			act(() => card?.dispatchEvent(new PointerEvent(type, { bubbles: true, clientY: y, pointerId: 1 })));
+		}
+		function dragUp() {
+			pointer("pointerdown", 150);
+			pointer("pointermove", 135);
+			pointer("pointermove", 70);
+		}
+
+		dragUp();
+		expect(card.style.getPropertyValue("--swipe-amount-y")).toBe("-80px");
+		pointer("pointercancel", 70);
+		expect(card.getAttribute("data-swiping")).toBe("false");
+		expect(card.getAttribute("data-swiped")).toBe("false");
+		pointer("pointermove", 60);
+		expect(card.style.getPropertyValue("--swipe-amount-y")).toBe("0px");
+		expect(card.style.getPropertyValue("--swipe-amount-x")).toBe("0px");
+		expect(dismissed).not.toHaveBeenCalled();
+
+		dragUp();
+		pointer("pointerup", 70);
+		expect(dismissed).toHaveBeenCalledOnce();
+		expect(card.getAttribute("data-swipe-out")).toBe("true");
+	});
 	it("resumes auto-dismiss when a touch gesture is cancelled", async () => {
 		await act(async () => {
 			toast.success("Close order submitted");

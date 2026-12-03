@@ -144,6 +144,76 @@ test("compact pending and sparse books preserve the midpoint and footer", async 
 	expect(await footer.boundingBox()).toEqual(footerBounds);
 });
 
+async function mobileRowAnchors(page: Page, pending: boolean) {
+	return page.locator("[data-orderbook-side-container]:visible").evaluateAll((sides, pending) => {
+		function textBounds(cell: Element) {
+			const text = document.createTreeWalker(cell, NodeFilter.SHOW_TEXT).nextNode();
+			if (!text) throw new Error("Missing displayed book value");
+			const range = document.createRange();
+			range.selectNodeContents(text);
+			return range.getBoundingClientRect();
+		}
+		return sides.flatMap((side) => {
+			const rtl = getComputedStyle(side).direction === "rtl";
+			const selector = pending ? '[data-slot="orderbook-skeleton-row"]' : "button[data-orderbook-price]";
+			return Array.from(side.querySelectorAll(selector), (row) => {
+				const cells = pending ? row.children : row.lastElementChild?.children;
+				if (!cells || cells.length !== 2) throw new Error("Expected two book columns");
+				const first = pending ? cells[0].getBoundingClientRect() : textBounds(cells[0]);
+				const second = pending ? cells[1].getBoundingClientRect() : textBounds(cells[1]);
+				return {
+					start: rtl ? first.right : first.left,
+					end: rtl ? second.left : second.right,
+					top: row.getBoundingClientRect().top,
+				};
+			});
+		});
+	}, pending);
+}
+
+for (const [view, mode, locale, groupingLabel] of [
+	["compact", "both", "en", "Price precision"],
+	["compact", "asks", "en", "Price precision"],
+	["compact", "bids", "en", "Price precision"],
+	["split", "both", "en", "Price grouping"],
+	["compact", "both", "ar", "دقة السعر"],
+	["split", "both", "ar", "تجميع الأسعار"],
+] as const) {
+	test(`mobile ${view} / ${mode} / ${locale} keeps loading bars aligned and grouping disabled until priced`, async ({ page }) => {
+		const width = locale === "ar" ? 320 : 390;
+		await page.setViewportSize({ width, height: 844 });
+		await page.goto("/orderbook-layout.html");
+		await page.waitForFunction(() => typeof window.setOrderbookLayoutFixture === "function");
+		const compactWidth = width === 390 ? 154 : 126;
+		const options = { view, locale, height: 474, width: view === "compact" ? compactWidth : width };
+		await page.evaluate((layout) => window.setOrderbookLayoutFixture(layout), {
+			...options,
+			pending: true,
+			referencePrice: null,
+		});
+		if (view === "compact") await page.locator(`button[data-mode="${mode}"]`).click();
+		const grouping = page.getByRole("button", { name: groupingLabel });
+		await expect(grouping).toBeDisabled();
+		await grouping.evaluate((el: HTMLButtonElement) => el.click());
+		await expect(page.getByRole("menu")).toHaveCount(0);
+		await expect(page.locator('[data-slot="orderbook-skeleton-row"]:visible').first()).toBeVisible();
+		const skeletons = await mobileRowAnchors(page, true);
+
+		await page.evaluate((layout) => window.setOrderbookLayoutFixture(layout), options);
+		await expect(page.locator("button[data-orderbook-price]:visible").first()).toBeVisible();
+		const quotes = await mobileRowAnchors(page, false);
+		expect(quotes).toHaveLength(skeletons.length);
+		for (const [index, quote] of quotes.entries()) {
+			expect(Math.abs(quote.start - skeletons[index].start)).toBeLessThan(1);
+			expect(Math.abs(quote.end - skeletons[index].end)).toBeLessThan(1);
+			expect(quote.top).toBeCloseTo(skeletons[index].top, 1);
+		}
+		await expect(grouping).toBeEnabled();
+		await grouping.click();
+		await expect(page.getByRole("menuitem").first()).toBeVisible();
+	});
+}
+
 const HEADING_LOCALES = [
 	"en",
 	"zh",

@@ -395,6 +395,9 @@ it.each([
 	}
 	expect(exchange.signTypedData).not.toHaveBeenCalled();
 	expect(exchange.request).not.toHaveBeenCalled();
-	expect(error).toHaveBeenCalledWith("Balance changed before submission. Review the updated balance and try again.");
+	expect(error).toHaveBeenCalledOnce();
 	expect(close).toHaveBeenCalledExactlyOnceWith(false);
+	const receipt = error.mock.calls[0]?.[0];
+	render(typeof receipt === "function" ? receipt() : receipt);
+	expect(container.textContent).toBe("Balance changed before submission. Review the updated balance and try again.");
 });
