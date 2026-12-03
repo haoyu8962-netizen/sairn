@@ -189,11 +189,11 @@ describe("desktop position row semantics", () => {
 		expect(button("TP/SL for BTC-USDC")).toBeInstanceOf(HTMLButtonElement);
 	});
 
-	it("reuses the phone card's translated action names", () => {
+	it("names the desktop row actions from their own catalog context", () => {
 		const entries: CatalogEntry[] = [
-			["Limit Close {displayName}", ""],
-			["Market Close {displayName}", ""],
-			["Reverse {displayName} position", ""],
+			["Limit Close {displayName}", "Position row action"],
+			["Market Close {displayName}", "Position row action"],
+			["Reverse {displayName} position", "Position row action"],
 			["Adjust isolated margin for {displayName}", ""],
 		];
 		act(() => i18n.loadAndActivate({ locale: "zh", messages: loadCatalogMessages("zh", entries) }));

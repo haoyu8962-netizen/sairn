@@ -36,6 +36,7 @@ const markets = {
 		assetId: 120_031,
 		szDecimals: 1,
 		marginMode: "noCross",
+		quoteToken: { displayName: "USDC" },
 	}),
 } as unknown as Markets;
 

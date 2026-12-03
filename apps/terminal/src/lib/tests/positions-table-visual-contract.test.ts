@@ -199,9 +199,15 @@ describe("positions table visual contract", () => {
 		expect(POSITION_ACTIONS_SOURCE).toContain("onClick={handleLimitClose}");
 		expect(POSITION_ACTIONS_SOURCE).toContain("onClick={handleReverse}");
 		expect(POSITION_ACTIONS_SOURCE).not.toContain("<Dropdown");
-		expect(POSITION_ACTIONS_SOURCE).toContain(`t\`Limit Close ${"$"}{displayName}\``);
-		expect(POSITION_ACTIONS_SOURCE).toContain(`t\`Market Close ${"$"}{displayName}\``);
-		expect(POSITION_ACTIONS_SOURCE).toContain(`t\`Reverse ${"$"}{displayName} position\``);
+		expect(POSITION_ACTIONS_SOURCE).toContain(
+			`t({ message: \`Limit Close ${"$"}{displayName}\`, context: "Position row action" })`,
+		);
+		expect(POSITION_ACTIONS_SOURCE).toContain(
+			`t({ message: \`Market Close ${"$"}{displayName}\`, context: "Position row action" })`,
+		);
+		expect(POSITION_ACTIONS_SOURCE).toContain(
+			`t({ message: \`Reverse ${"$"}{displayName} position\`, context: "Position row action" })`,
+		);
 		expect(POSITION_ROW_SOURCE).toContain("displayName={displayName}");
 		expect(POSITION_ACTIONS_SOURCE).toContain('context: "Order type"');
 		expect(POSITION_ACTIONS_SOURCE).toContain('context: "Position action"');
