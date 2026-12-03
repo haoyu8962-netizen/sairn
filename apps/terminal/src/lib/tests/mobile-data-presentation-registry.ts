@@ -168,10 +168,12 @@ export const REVIEWED_PRESENTATION: Record<string, ReviewedPresentation> = {
 	"trade/mobile/mobile-market-bar.tsx": {
 		tones: { "text-trading-panel-error": 1 },
 		copy: {
+			Unavailable: "busy-description",
 			"Hourly rate paid by longs to shorts (if negative, shorts pay longs). Funding has no associated fee; it is a peer-to-peer transfer between users to push the price toward the spot price. See the documentation for details.":
 				"static-copy",
 		},
 		why: {
+			"busy-description": "Screen-reader-only label for the visual zero while the market has no valid quote.",
 			"static-copy": "The funding-rate explanation in the info sheet.",
 			"data-value": "24h change and funding rate in the down colour when negative.",
 		},

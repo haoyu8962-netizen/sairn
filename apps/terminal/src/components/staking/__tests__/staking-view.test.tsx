@@ -21,7 +21,8 @@ const SYSTEM_FINALIZATION_HASH = `0x${"0".repeat(64)}` as const;
 
 const toastMocks = vi.hoisted(() => ({ error: vi.fn(), success: vi.fn() }));
 const numberFormatSetting = vi.hoisted(() => ({ locale: "en-US" }));
-vi.mock("sonner", () => ({ toast: toastMocks }));
+const scopedOutcomes = vi.hoisted(() => vi.fn(() => toastMocks));
+vi.mock("@/components/funds-action/account-outcome-toast", () => ({ accountOutcomeToast: scopedOutcomes }));
 vi.mock("@/stores/use-global-settings-store", async (importOriginal) => ({
 	...(await importOriginal<typeof import("@/stores/use-global-settings-store")>()),
 	getResolvedFormatLocale: () => numberFormatSetting.locale,
@@ -183,6 +184,7 @@ describe("StakingView", () => {
 		act(() => root.render(<StakingView {...viewProps} />));
 		act(() => root.render(<StakingView {...viewProps} />));
 
+		expect(scopedOutcomes).toHaveBeenCalledWith({ env: "Mainnet", owner: OWNER });
 		expect(toastMocks.success).toHaveBeenCalledExactlyOnceWith("Moved 1 HYPE to staking", expect.anything());
 		expect(onActionClose).toHaveBeenCalledOnce();
 		expect(onActionRetry).not.toHaveBeenCalled();

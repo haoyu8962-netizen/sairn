@@ -151,6 +151,10 @@ msgstr "{positionCount, plural, =1 {Thao tác này sẽ gửi lệnh đóng theo
 msgid "{requestedPercent}% requested; {effectivePercent}% after size precision"
 msgstr "Yêu cầu {requestedPercent}%; thực tế {effectivePercent}% theo độ chính xác số lượng"
 
+#: src/components/trade/tradebox/order-toast.tsx
+msgid "{summary} <0>{filledSize}</0>"
+msgstr "{summary} <0>{filledSize}</0>"
+
 #: src/components/trade/tradebox/bridge/success-screen.tsx
 msgid "{totalSeconds} seconds"
 msgstr "{totalSeconds} giây"
@@ -283,7 +287,7 @@ msgstr "TP/SL thị trường có thể khớp với trượt giá lớn do số
 msgid "A new delegation is locked to this validator for one day. Rewards are distributed daily and automatically redelegated."
 msgstr "Khoản ủy quyền mới sẽ bị khóa tại Validator này trong 1 ngày. Phần thưởng được phân phối hằng ngày và tự động tái ủy quyền."
 
-#: src/components/funds-action/funds-action-recovery-host.tsx
+#: src/components/funds-action/funds-recovery-history-match.tsx
 msgid "A new exact history event matches this request. Open the related page to verify fresh account state; the record remains locked until both checks pass."
 msgstr "Có sự kiện lịch sử mới khớp chính xác với yêu cầu này. Hãy mở trang liên quan để xác minh trạng thái tài khoản mới nhất; bản ghi sẽ vẫn bị khóa cho đến khi cả hai bước kiểm tra đều đạt."
 
@@ -9549,6 +9553,7 @@ msgstr "Không thể xác minh lộ trình rút Hyperliquid hiện tại."
 msgid "Unable to verify withdrawal eligibility. Request was not submitted."
 msgstr "Không thể xác minh điều kiện rút. Yêu cầu chưa được gửi."
 
+#: src/components/trade/mobile/mobile-market-bar.tsx
 #: src/components/trade/positions/position-reverse-confirmation-modal.tsx
 #: src/components/trade/tradebox/account-mode-modal.tsx
 #: src/components/vaults/vault-detail-view.tsx

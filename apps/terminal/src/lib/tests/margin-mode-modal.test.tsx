@@ -596,6 +596,134 @@ describe("MarginModeModal", () => {
 		expect(onSettingsTabChange).not.toHaveBeenCalled();
 	});
 
+	it("waits for the account's real margin mode while the account tab and dismissal remain available", async () => {
+		const props = {
+			presentation: "drawer" as const,
+			marketIdentity: "owner-a:ETH",
+			onSettingsTabChange: vi.fn(),
+			onOpenChange: vi.fn(),
+			accountModeForm: { currentMode: "disabled" as const, canChange: true, onApply: vi.fn() },
+		};
+		renderModal({ ...props, settingsReady: false });
+		expect(container.querySelector('[aria-busy="true"]')).toBeTruthy();
+		expect(container.querySelector("button[aria-pressed]")).toBeNull();
+		expect(getButton(container, "Confirm").disabled).toBe(true);
+		act(() => getButton(container, "Account type").click());
+		expect(props.onSettingsTabChange).toHaveBeenCalledWith("account");
+		act(() => modalHarness.adaptiveOpenChange?.(false));
+		expect(props.onOpenChange).toHaveBeenCalledWith(false);
+
+		renderModal({ ...props, currentMode: "isolated", currentLeverage: 4 });
+		expect(getButton(container, "Isolated").getAttribute("aria-pressed")).toBe("true");
+		expect(getButton(container, "Isolated").textContent).toContain("Current");
+		expect(getButton(container, "Confirm").disabled).toBe(true);
+		act(() => getButton(container, "Cross").click());
+		renderModal({ ...props, settingsReady: false });
+		expect(getButton(container, "Cross").getAttribute("aria-pressed")).toBe("true");
+		expect(container.textContent).not.toContain("Current");
+		expect(getButton(container, "Confirm").disabled).toBe(true);
+		await act(async () => getButton(container, "Confirm").click());
+		expect(onApply).not.toHaveBeenCalled();
+
+		renderModal({ ...props, currentMode: "isolated", currentLeverage: 5 });
+		await act(async () => getButton(container, "Confirm").click());
+		expect(onApply).toHaveBeenCalledWith("cross", 5);
+	});
+
+	it("keeps the last confirmed mode and leverage instead of the fallback while the snapshot is unavailable", () => {
+		const props = { presentation: "drawer" as const, marketIdentity: "owner-a:ETH" };
+		renderModal({ ...props, currentMode: "isolated", currentLeverage: 4 });
+		renderModal({ ...props, settingsReady: false, currentMode: "cross", currentLeverage: 10 });
+		expect(getButton(container, "Isolated").getAttribute("aria-pressed")).toBe("true");
+		expect(getButton(container, "Cross").getAttribute("aria-pressed")).toBe("false");
+		expect(container.textContent).not.toContain("Current");
+		expect(getButton(container, "Confirm").disabled).toBe(true);
+
+		const leverage = { ...props, mobileView: "leverage" as const };
+		renderModal({ ...leverage, currentLeverage: 4 });
+		renderModal({ ...leverage, settingsReady: false, currentLeverage: 10 });
+		expect(getLeverageInput(container).value).toBe("4");
+		expect(getButton(container, "Confirm").disabled).toBe(true);
+	});
+
+	it("locks mode selection and hides the open-position warning while the snapshot is unavailable", () => {
+		const props = { presentation: "drawer" as const, marketIdentity: "owner-a:ETH", hasPosition: true };
+		renderModal(props);
+		act(() => getButton(container, "Isolated").click());
+		expect(container.textContent).toContain("Cannot switch to Isolated mode with an open position.");
+
+		renderModal({ ...props, settingsReady: false });
+		expect(container.textContent).not.toContain("Cannot switch to Isolated mode with an open position.");
+		expect(getButton(container, "Confirm").disabled).toBe(true);
+		const cross = getButton(container, "Cross");
+		expect(cross.disabled).toBe(true);
+		act(() => cross.click());
+		expect(getButton(container, "Isolated").getAttribute("aria-pressed")).toBe("true");
+	});
+
+	it("follows the account's mode after the user picks the current mode again", () => {
+		const props = { presentation: "drawer" as const, marketIdentity: "owner-a:ETH" };
+		renderModal(props);
+		act(() => getButton(container, "Isolated").click());
+		act(() => getButton(container, "Cross").click());
+		renderModal({ ...props, currentMode: "isolated" });
+		expect(getButton(container, "Isolated").getAttribute("aria-pressed")).toBe("true");
+		expect(getButton(container, "Confirm").disabled).toBe(true);
+	});
+
+	it("keeps a leverage text draft across unavailable snapshots and resets it for a different account", async () => {
+		const props = { presentation: "drawer" as const, mobileView: "leverage" as const, marketIdentity: "owner-a:ETH" };
+		const onOpenChange = vi.fn();
+		renderModal({ ...props, settingsReady: false, onOpenChange });
+		expect(container.querySelector('input[aria-label="Leverage"]')).toBeNull();
+		expect(getButton(container, "Confirm").disabled).toBe(true);
+		act(() => getButton(container, "Cancel").click());
+		expect(onOpenChange).toHaveBeenCalledWith(false);
+
+		renderModal({ ...props, currentLeverage: 4 });
+		const input = getLeverageInput(container);
+		expect(input.value).toBe("4");
+		expect(getButton(container, "Confirm").disabled).toBe(true);
+		act(() => {
+			Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")?.set?.call(input, "21");
+			input.dispatchEvent(new Event("input", { bubbles: true }));
+		});
+		renderModal({ ...props, settingsReady: false, pendingLeverage: 7 });
+		expect(getLeverageInput(container)).toBe(input);
+		expect(input.value).toBe("21");
+		expect(getButton(container, "Confirm").disabled).toBe(true);
+		await act(async () => getButton(container, "Confirm").click());
+		expect(onApply).not.toHaveBeenCalled();
+		renderModal({ ...props, currentLeverage: 5, pendingLeverage: 7 });
+		expect(input.value).toBe("21");
+		expect(getButton(container, "Confirm").disabled).toBe(true);
+		act(() => input.dispatchEvent(new FocusEvent("focusout", { bubbles: true })));
+		expect(input.value).toBe("7");
+		expect(getButton(container, "Confirm").disabled).toBe(false);
+
+		renderModal({ ...props, marketIdentity: "owner-b:ETH", settingsReady: false });
+		expect(container.querySelector('input[aria-label="Leverage"]')).toBeNull();
+		expect(getButton(container, "Confirm").disabled).toBe(true);
+		renderModal({ ...props, marketIdentity: "owner-b:ETH", currentLeverage: 3 });
+		expect(getLeverageInput(container).value).toBe("3");
+		expect(getButton(container, "Confirm").disabled).toBe(true);
+	});
+
+	it("shows a known isolated-only mode and a confirmed leverage without authorizing a stale update", () => {
+		const props = { presentation: "drawer" as const, settingsReady: false, currentMode: "isolated" as const };
+		renderModal({ ...props, allowsCrossMargin: false });
+		expect(getButton(container, "Isolated").textContent).toContain("Current");
+		expect(getButton(container, "Cross").disabled).toBe(true);
+		expect(getButton(container, "Confirm").disabled).toBe(true);
+		renderModal({ ...props, allowsCrossMargin: false, showLeverage: false });
+		expect(container.querySelector("button[aria-pressed]")).toBeNull();
+		expect(container.textContent).not.toContain("only supports isolated margin mode");
+		renderModal({ ...props, mobileView: "leverage", committedLeverage: 6 });
+		expect(getLeverageInput(container).value).toBe("6");
+		renderModal({ ...props, mobileView: "leverage", committedLeverage: 6, pendingLeverage: 7 });
+		expect(getButton(container, "Confirm").disabled).toBe(true);
+	});
+
 	it("keeps leverage out of the mobile margin view", async () => {
 		renderModal({
 			presentation: "drawer",
