@@ -560,6 +560,7 @@ msgstr "目標まで証拠金を追加"
 msgid "Add TP/SL"
 msgstr "TP/SL を追加"
 
+#: src/components/trade/mobile/mobile-position-card.tsx
 #: src/components/trade/positions/position-row.tsx
 msgid "Add TP/SL for {displayName}"
 msgstr ""
@@ -2849,6 +2850,7 @@ msgstr "{0} のトリガー価格を編集"
 msgid "Edit TP/SL"
 msgstr "TP/SL を編集"
 
+#: src/components/trade/mobile/mobile-position-card.tsx
 #: src/components/trade/positions/position-row.tsx
 msgid "Edit TP/SL for {displayName}"
 msgstr ""
@@ -5899,7 +5901,6 @@ msgstr "表示確認用の仮のボールトデータです。"
 #: src/components/trade-history/trade-history-page.tsx
 #: src/components/trade/chart/use-tradingview-overlay-lines.ts
 #: src/components/trade/mobile/mobile-history-tab.tsx
-#: src/components/trade/mobile/mobile-position-card.tsx
 #: src/components/trade/positions/history-tab.tsx
 #: src/components/trade/positions/history-tab.tsx
 #: src/components/vaults/vault-detail-view.tsx
@@ -5912,6 +5913,7 @@ msgstr "損益"
 msgid "PNL (Price Change %)"
 msgstr "損益（価格変動 %）"
 
+#: src/components/trade/mobile/mobile-position-card.tsx
 #: src/components/trade/positions/positions-tab.tsx
 msgid "PNL (ROE %)"
 msgstr "損益（ROE %）"
@@ -7362,6 +7364,18 @@ msgstr "損益を共有"
 msgid "Share PNL for {displayName}"
 msgstr "{displayName} の損益を共有"
 
+#: src/components/trade/mobile/mobile-position-card.tsx
+msgid "Share PNL is currently unavailable."
+msgstr ""
+
+#: src/components/trade/mobile/mobile-position-card.tsx
+msgid "Share PNL is unavailable until the live mark price arrives."
+msgstr ""
+
+#: src/components/trade/mobile/mobile-position-card.tsx
+msgid "Share PNL is unavailable until this market has loaded."
+msgstr ""
+
 #: src/components/funding-history/funding-history-page.tsx
 #: src/components/trade/chart/use-tradingview-overlay-lines.ts
 #: src/components/trade/mobile/mobile-funding-tab.tsx
@@ -7878,6 +7892,10 @@ msgstr "逆指値指値"
 msgid "Stop Loss"
 msgstr "損切り"
 
+#: src/components/trade/mobile/mobile-position-card.tsx
+msgid "Stop loss {stopLossPrice}"
+msgstr ""
+
 #: src/components/trade/positions/position-tpsl-modal.tsx
 msgid "Stop loss limit"
 msgstr "損切り指値"
@@ -8152,6 +8170,14 @@ msgstr "システムによる確定 · ハッシュなし"
 #: src/hooks/trade/use-order-display-labels.ts
 msgid "Take Profit"
 msgstr "利確"
+
+#: src/components/trade/mobile/mobile-position-card.tsx
+msgid "Take profit {takeProfitPrice}"
+msgstr ""
+
+#: src/components/trade/mobile/mobile-position-card.tsx
+msgid "Take profit {takeProfitPrice}, stop loss {stopLossPrice}"
+msgstr ""
 
 #: src/config/trade-panel-labels.ts
 msgid "Take Profit / Stop Loss"
@@ -9398,6 +9424,7 @@ msgstr "これらの市場での取引には、流動性の低さ、高い価格
 msgid "Trading is not activated on this account yet. Deposit and place a first order on this desktop to finish trading authorization, then link your phone."
 msgstr "このアカウントでは取引がまだ有効化されていません。このデスクトップで入金と初回注文を行って取引承認を完了してから、スマートフォンをリンクしてください。"
 
+#: src/components/trade/mobile/mobile-positions-tab.tsx
 #: src/components/trade/mobile/mobile-trade-view.tsx
 #: src/config/trade-panel-labels.ts
 #: src/lib/geo/trading-region.ts

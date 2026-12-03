@@ -552,6 +552,7 @@ msgstr "Adicionar margem até o alvo"
 msgid "Add TP/SL"
 msgstr "Adicionar TP/SL"
 
+#: src/components/trade/mobile/mobile-position-card.tsx
 #: src/components/trade/positions/position-row.tsx
 msgid "Add TP/SL for {displayName}"
 msgstr ""
@@ -2813,6 +2814,7 @@ msgstr "Editar preço de gatilho de {0}"
 msgid "Edit TP/SL"
 msgstr "Editar TP/SL"
 
+#: src/components/trade/mobile/mobile-position-card.tsx
 #: src/components/trade/positions/position-row.tsx
 msgid "Edit TP/SL for {displayName}"
 msgstr ""
@@ -5796,7 +5798,6 @@ msgstr "Dados fictícios de cofre para revisão visual."
 #: src/components/trade-history/trade-history-page.tsx
 #: src/components/trade/chart/use-tradingview-overlay-lines.ts
 #: src/components/trade/mobile/mobile-history-tab.tsx
-#: src/components/trade/mobile/mobile-position-card.tsx
 #: src/components/trade/positions/history-tab.tsx
 #: src/components/trade/positions/history-tab.tsx
 #: src/components/vaults/vault-detail-view.tsx
@@ -5809,6 +5810,7 @@ msgstr "PNL"
 msgid "PNL (Price Change %)"
 msgstr "PNL (variação %)"
 
+#: src/components/trade/mobile/mobile-position-card.tsx
 #: src/components/trade/positions/positions-tab.tsx
 msgid "PNL (ROE %)"
 msgstr "PNL (ROE %)"
@@ -7211,6 +7213,18 @@ msgstr "Compartilhar PNL"
 msgid "Share PNL for {displayName}"
 msgstr "Compartilhar PNL de {displayName}"
 
+#: src/components/trade/mobile/mobile-position-card.tsx
+msgid "Share PNL is currently unavailable."
+msgstr ""
+
+#: src/components/trade/mobile/mobile-position-card.tsx
+msgid "Share PNL is unavailable until the live mark price arrives."
+msgstr ""
+
+#: src/components/trade/mobile/mobile-position-card.tsx
+msgid "Share PNL is unavailable until this market has loaded."
+msgstr ""
+
 #: src/components/funding-history/funding-history-page.tsx
 #: src/components/trade/chart/use-tradingview-overlay-lines.ts
 #: src/components/trade/mobile/mobile-funding-tab.tsx
@@ -7723,6 +7737,10 @@ msgstr "Stop limite"
 msgid "Stop Loss"
 msgstr "Stop loss"
 
+#: src/components/trade/mobile/mobile-position-card.tsx
+msgid "Stop loss {stopLossPrice}"
+msgstr ""
+
 #: src/components/trade/positions/position-tpsl-modal.tsx
 msgid "Stop loss limit"
 msgstr "Stop loss limite"
@@ -7989,6 +8007,14 @@ msgstr "Finalização do sistema · hash indisponível"
 #: src/hooks/trade/use-order-display-labels.ts
 msgid "Take Profit"
 msgstr "Take profit"
+
+#: src/components/trade/mobile/mobile-position-card.tsx
+msgid "Take profit {takeProfitPrice}"
+msgstr ""
+
+#: src/components/trade/mobile/mobile-position-card.tsx
+msgid "Take profit {takeProfitPrice}, stop loss {stopLossPrice}"
+msgstr ""
 
 #: src/config/trade-panel-labels.ts
 msgid "Take Profit / Stop Loss"
@@ -9199,6 +9225,7 @@ msgstr "Negociar nestes mercados pode envolver risco elevado, incluindo baixa li
 msgid "Trading is not activated on this account yet. Deposit and place a first order on this desktop to finish trading authorization, then link your phone."
 msgstr "A negociação ainda não foi ativada nesta conta. Faça um depósito e envie uma primeira ordem neste desktop para concluir a autorização de negociação e, em seguida, vincule seu celular."
 
+#: src/components/trade/mobile/mobile-positions-tab.tsx
 #: src/components/trade/mobile/mobile-trade-view.tsx
 #: src/config/trade-panel-labels.ts
 #: src/lib/geo/trading-region.ts

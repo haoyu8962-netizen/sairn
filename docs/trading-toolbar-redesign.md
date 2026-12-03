@@ -99,10 +99,12 @@ Cancel All is deliberately independent of visible table filters. Opening the con
 
 ### Mobile filter mappings
 
-Mobile filters are backed by real SDK fields and reset with owner-keyed component state. Filtered rows drive the visible count, expand/collapse scope, exports, and applicable summaries; destructive Cancel All continues to use the unfiltered live order snapshot.
+Mobile filters are backed by real SDK fields. The positions filters live in the page-level `useMobilePositionsDisclosureStates`, keyed by network and owner like the expanded cards: they survive switching account tabs and moving between the Markets and Trade pages, and reset to All before the list renders when the owner, the network or the connection changes (2026-12-03). The other tabs reset with owner-keyed component state. Filtered rows drive the visible count, expand/collapse scope, exports, and applicable summaries; destructive Cancel All continues to use the unfiltered live order snapshot.
 
 | Surface | Filter | SDK/production field mapping |
 | --- | --- | --- |
+| Positions | Direction | Sign of `szi`, parsed with `Big.js`: positive = long, negative = short |
+| Positions | Margin | `leverage.type`: `cross` or `isolated`. The phone toolbar has no market filter |
 | Open orders | Type | `FrontendOpenOrder.isTrigger`: trigger vs ordinary limit |
 | Open orders | Direction | `FrontendOpenOrder.side`: `B` = buy, `A` = sell; display labels still combine `side` with `reduceOnly` |
 | Trade history | Type | The account's own or a protocol liquidation first (see History values: a fill against another account's liquidation is an ordinary trade), otherwise ordinary trade. TWAP slice fills are not part of this list: `userFills` does not return them (measured 2026-11-01, see `hyperliquid-sdk-reference.md`); they appear under the TWAP tab's Fill History, as on the official terminal. The earlier wording that labeled a numeric `twapId` was left over from a removed 2026-08-05 filter option |

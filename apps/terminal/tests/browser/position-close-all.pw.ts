@@ -197,11 +197,12 @@ test("keeps the all-account entry when margin filters produce an empty list", as
 	await expect(page.getByTestId("sent-orders")).toHaveText("[]");
 });
 
-test("keeps confirmed empty accounts quiet with no close action", async ({ page }) => {
+test("keeps confirmed empty accounts quiet with a disabled close action", async ({ page }) => {
 	await page.goto("/position-close-all.html");
 	await page.getByRole("button", { name: "Empty account", exact: true }).click();
 	await expect(page.getByText("No active positions.", { exact: true })).toBeVisible();
-	await expect(page.getByTestId("mobile-close-all-positions")).toHaveCount(0);
+	await expect(page.getByTestId("mobile-close-all-positions")).toBeVisible();
+	await expect(page.getByTestId("mobile-close-all-positions")).toBeDisabled();
 	await expect(page.getByTestId("sent-orders")).toHaveText("[]");
 });
 

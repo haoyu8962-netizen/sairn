@@ -616,6 +616,7 @@ msgstr "الإضافة حتى الهدف"
 msgid "Add TP/SL"
 msgstr "إضافة TP/SL"
 
+#: src/components/trade/mobile/mobile-position-card.tsx
 #: src/components/trade/positions/position-row.tsx
 msgid "Add TP/SL for {displayName}"
 msgstr ""
@@ -3150,6 +3151,7 @@ msgstr "تعديل سعر تفعيل {0}"
 msgid "Edit TP/SL"
 msgstr "تعديل TP/SL"
 
+#: src/components/trade/mobile/mobile-position-card.tsx
 #: src/components/trade/positions/position-row.tsx
 msgid "Edit TP/SL for {displayName}"
 msgstr ""
@@ -6584,7 +6586,6 @@ msgstr "بيانات خزنة مؤقتة لأغراض المراجعة المر�
 #: src/components/trade-history/trade-history-page.tsx
 #: src/components/trade/chart/use-tradingview-overlay-lines.ts
 #: src/components/trade/mobile/mobile-history-tab.tsx
-#: src/components/trade/mobile/mobile-position-card.tsx
 #: src/components/trade/positions/history-tab.tsx
 #: src/components/trade/positions/history-tab.tsx
 #: src/components/vaults/vault-detail-view.tsx
@@ -6597,6 +6598,7 @@ msgstr "الربح والخسارة"
 msgid "PNL (Price Change %)"
 msgstr "الأرباح والخسائر (نسبة تغيّر السعر %)"
 
+#: src/components/trade/mobile/mobile-position-card.tsx
 #: src/components/trade/positions/positions-tab.tsx
 msgid "PNL (ROE %)"
 msgstr "الأرباح والخسائر (ROE %)"
@@ -8214,6 +8216,18 @@ msgstr "مشاركة الأرباح والخسائر"
 msgid "Share PNL for {displayName}"
 msgstr "مشاركة الأرباح والخسائر لـ {displayName}"
 
+#: src/components/trade/mobile/mobile-position-card.tsx
+msgid "Share PNL is currently unavailable."
+msgstr ""
+
+#: src/components/trade/mobile/mobile-position-card.tsx
+msgid "Share PNL is unavailable until the live mark price arrives."
+msgstr ""
+
+#: src/components/trade/mobile/mobile-position-card.tsx
+msgid "Share PNL is unavailable until this market has loaded."
+msgstr ""
+
 #: src/components/funding-history/funding-history-page.tsx
 #: src/components/trade/chart/use-tradingview-overlay-lines.ts
 #: src/components/trade/mobile/mobile-funding-tab.tsx
@@ -8742,6 +8756,10 @@ msgstr "وقف محدد"
 msgid "Stop Loss"
 msgstr "وقف الخسارة"
 
+#: src/components/trade/mobile/mobile-position-card.tsx
+msgid "Stop loss {stopLossPrice}"
+msgstr ""
+
 #: src/components/trade/positions/position-tpsl-modal.tsx
 msgid "Stop loss limit"
 msgstr "حد وقف الخسارة"
@@ -9056,6 +9074,14 @@ msgstr "إتمام النظام · التجزئة غير متاحة"
 #: src/hooks/trade/use-order-display-labels.ts
 msgid "Take Profit"
 msgstr "جني الأرباح"
+
+#: src/components/trade/mobile/mobile-position-card.tsx
+msgid "Take profit {takeProfitPrice}"
+msgstr ""
+
+#: src/components/trade/mobile/mobile-position-card.tsx
+msgid "Take profit {takeProfitPrice}, stop loss {stopLossPrice}"
+msgstr ""
 
 #: src/config/trade-panel-labels.ts
 msgid "Take Profit / Stop Loss"
@@ -10531,6 +10557,7 @@ msgstr "قد ينطوي التداول في هذه الأسواق على مخا�
 msgid "Trading is not activated on this account yet. Deposit and place a first order on this desktop to finish trading authorization, then link your phone."
 msgstr "لم يُفعَّل التداول على هذا الحساب بعد. أودِع وقدّم أول أمر على سطح المكتب هذا لإكمال تفويض التداول، ثم اربط هاتفك."
 
+#: src/components/trade/mobile/mobile-positions-tab.tsx
 #: src/components/trade/mobile/mobile-trade-view.tsx
 #: src/config/trade-panel-labels.ts
 #: src/lib/geo/trading-region.ts

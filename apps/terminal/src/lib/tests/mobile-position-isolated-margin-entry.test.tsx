@@ -37,6 +37,7 @@ const markets = {
 		assetId: 120_031,
 		szDecimals: 1,
 		marginMode: "noCross",
+		quoteToken: { name: "USDC", displayName: "USDC" },
 	}),
 } as unknown as Markets;
 
@@ -439,6 +440,7 @@ describe("MobilePositionCard isolated margin entry", () => {
 				assetId: 120_032,
 				szDecimals: 2,
 				marginMode: "noCross",
+				quoteToken: { name: "USDC", displayName: "USDC" },
 			}),
 		} as unknown as Markets;
 
@@ -582,7 +584,11 @@ describe("MobilePositionCard isolated margin entry", () => {
 			const button = buttons.find(
 				(candidate) => candidate.getAttribute("aria-label") === label || candidate.textContent?.trim() === label,
 			);
-			expect(button?.disabled, label).toBe(true);
+			if (label === "Market Close") {
+				expect(button?.getAttribute("aria-disabled"), label).toBe("true");
+			} else {
+				expect(button?.disabled, label).toBe(true);
+			}
 			act(() => button?.click());
 		}
 		const tpSlButton = buttons.find((candidate) => candidate.textContent?.trim().startsWith("TP/SL"));
@@ -677,18 +683,20 @@ describe("MobilePositionCard isolated margin entry", () => {
 		});
 
 		for (const dex of ["xyz", "flx"]) {
-			const tpSl = container.querySelector<HTMLButtonElement>(`button[aria-label="TP/SL for CXMT (${dex})"]`);
+			const tpSl = container.querySelector<HTMLButtonElement>(`button[aria-label="Edit TP/SL for CXMT (${dex})"]`);
 			expect(tpSl, `TP/SL ${dex}`).not.toBeNull();
 			const describedBy = tpSl?.getAttribute("aria-describedby");
 			expect(describedBy, `TP/SL aria-describedby ${dex}`).toBeTruthy();
-			expect(describedBy ? document.getElementById(describedBy)?.textContent : null).toContain("/");
+			expect(describedBy ? document.getElementById(describedBy)?.textContent : null).toMatch(
+				/^Take profit .+, stop loss .+$/,
+			);
 			expect(container.querySelector(`button[aria-label="Limit Close CXMT (${dex})"]`)).not.toBeNull();
 			expect(container.querySelector(`button[aria-label="Market Close CXMT (${dex})"]`)).not.toBeNull();
 			expect(container.querySelector(`button[aria-label="Reverse CXMT (${dex}) position"]`)).not.toBeNull();
 		}
 
 		act(() => {
-			container.querySelector<HTMLButtonElement>('button[aria-label="TP/SL for CXMT (flx)"]')?.click();
+			container.querySelector<HTMLButtonElement>('button[aria-label="Edit TP/SL for CXMT (flx)"]')?.click();
 			container.querySelector<HTMLButtonElement>('button[aria-label="Limit Close CXMT (flx)"]')?.click();
 			container.querySelector<HTMLButtonElement>('button[aria-label="Market Close CXMT (flx)"]')?.click();
 			container.querySelector<HTMLButtonElement>('button[aria-label="Reverse CXMT (flx) position"]')?.click();

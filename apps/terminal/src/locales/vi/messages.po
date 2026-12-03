@@ -552,6 +552,7 @@ msgstr "Thêm ký quỹ đến mức mục tiêu"
 msgid "Add TP/SL"
 msgstr "Thêm TP/SL"
 
+#: src/components/trade/mobile/mobile-position-card.tsx
 #: src/components/trade/positions/position-row.tsx
 msgid "Add TP/SL for {displayName}"
 msgstr ""
@@ -2813,6 +2814,7 @@ msgstr "Chỉnh sửa giá kích hoạt {0}"
 msgid "Edit TP/SL"
 msgstr "Chỉnh sửa TP/SL"
 
+#: src/components/trade/mobile/mobile-position-card.tsx
 #: src/components/trade/positions/position-row.tsx
 msgid "Edit TP/SL for {displayName}"
 msgstr ""
@@ -5796,7 +5798,6 @@ msgstr "Dữ liệu Vault mẫu để kiểm tra hiển thị."
 #: src/components/trade-history/trade-history-page.tsx
 #: src/components/trade/chart/use-tradingview-overlay-lines.ts
 #: src/components/trade/mobile/mobile-history-tab.tsx
-#: src/components/trade/mobile/mobile-position-card.tsx
 #: src/components/trade/positions/history-tab.tsx
 #: src/components/trade/positions/history-tab.tsx
 #: src/components/vaults/vault-detail-view.tsx
@@ -5809,6 +5810,7 @@ msgstr "PNL"
 msgid "PNL (Price Change %)"
 msgstr "PNL (Biến động giá %)"
 
+#: src/components/trade/mobile/mobile-position-card.tsx
 #: src/components/trade/positions/positions-tab.tsx
 msgid "PNL (ROE %)"
 msgstr "PNL (ROE %)"
@@ -7211,6 +7213,18 @@ msgstr "Chia sẻ PNL"
 msgid "Share PNL for {displayName}"
 msgstr "Chia sẻ PNL của {displayName}"
 
+#: src/components/trade/mobile/mobile-position-card.tsx
+msgid "Share PNL is currently unavailable."
+msgstr ""
+
+#: src/components/trade/mobile/mobile-position-card.tsx
+msgid "Share PNL is unavailable until the live mark price arrives."
+msgstr ""
+
+#: src/components/trade/mobile/mobile-position-card.tsx
+msgid "Share PNL is unavailable until this market has loaded."
+msgstr ""
+
 #: src/components/funding-history/funding-history-page.tsx
 #: src/components/trade/chart/use-tradingview-overlay-lines.ts
 #: src/components/trade/mobile/mobile-funding-tab.tsx
@@ -7723,6 +7737,10 @@ msgstr "Stop Limit"
 msgid "Stop Loss"
 msgstr "Cắt lỗ"
 
+#: src/components/trade/mobile/mobile-position-card.tsx
+msgid "Stop loss {stopLossPrice}"
+msgstr ""
+
 #: src/components/trade/positions/position-tpsl-modal.tsx
 msgid "Stop loss limit"
 msgstr "Cắt lỗ giới hạn"
@@ -7989,6 +8007,14 @@ msgstr "Hệ thống hoàn tất · không có hash"
 #: src/hooks/trade/use-order-display-labels.ts
 msgid "Take Profit"
 msgstr "Chốt lời"
+
+#: src/components/trade/mobile/mobile-position-card.tsx
+msgid "Take profit {takeProfitPrice}"
+msgstr ""
+
+#: src/components/trade/mobile/mobile-position-card.tsx
+msgid "Take profit {takeProfitPrice}, stop loss {stopLossPrice}"
+msgstr ""
 
 #: src/config/trade-panel-labels.ts
 msgid "Take Profit / Stop Loss"
@@ -9199,6 +9225,7 @@ msgstr "Giao dịch trên các thị trường này có thể tiềm ẩn rủi 
 msgid "Trading is not activated on this account yet. Deposit and place a first order on this desktop to finish trading authorization, then link your phone."
 msgstr "Giao dịch chưa được kích hoạt trên tài khoản này. Hãy nạp tài sản và đặt lệnh đầu tiên trên máy tính này để hoàn tất ủy quyền giao dịch, sau đó liên kết điện thoại của bạn."
 
+#: src/components/trade/mobile/mobile-positions-tab.tsx
 #: src/components/trade/mobile/mobile-trade-view.tsx
 #: src/config/trade-panel-labels.ts
 #: src/lib/geo/trading-region.ts

@@ -552,6 +552,7 @@ msgstr "補充至目標"
 msgid "Add TP/SL"
 msgstr "新增停利/停損"
 
+#: src/components/trade/mobile/mobile-position-card.tsx
 #: src/components/trade/positions/position-row.tsx
 msgid "Add TP/SL for {displayName}"
 msgstr ""
@@ -2813,6 +2814,7 @@ msgstr "編輯 {0} 觸發價格"
 msgid "Edit TP/SL"
 msgstr "編輯停利/停損"
 
+#: src/components/trade/mobile/mobile-position-card.tsx
 #: src/components/trade/positions/position-row.tsx
 msgid "Edit TP/SL for {displayName}"
 msgstr ""
@@ -5796,7 +5798,6 @@ msgstr "供視覺檢視使用的預留金庫資料。"
 #: src/components/trade-history/trade-history-page.tsx
 #: src/components/trade/chart/use-tradingview-overlay-lines.ts
 #: src/components/trade/mobile/mobile-history-tab.tsx
-#: src/components/trade/mobile/mobile-position-card.tsx
 #: src/components/trade/positions/history-tab.tsx
 #: src/components/trade/positions/history-tab.tsx
 #: src/components/vaults/vault-detail-view.tsx
@@ -5809,6 +5810,7 @@ msgstr "損益"
 msgid "PNL (Price Change %)"
 msgstr "損益（價格變動 %）"
 
+#: src/components/trade/mobile/mobile-position-card.tsx
 #: src/components/trade/positions/positions-tab.tsx
 msgid "PNL (ROE %)"
 msgstr "損益（ROE %）"
@@ -7211,6 +7213,18 @@ msgstr "分享損益"
 msgid "Share PNL for {displayName}"
 msgstr "分享 {displayName} 的損益"
 
+#: src/components/trade/mobile/mobile-position-card.tsx
+msgid "Share PNL is currently unavailable."
+msgstr ""
+
+#: src/components/trade/mobile/mobile-position-card.tsx
+msgid "Share PNL is unavailable until the live mark price arrives."
+msgstr ""
+
+#: src/components/trade/mobile/mobile-position-card.tsx
+msgid "Share PNL is unavailable until this market has loaded."
+msgstr ""
+
 #: src/components/funding-history/funding-history-page.tsx
 #: src/components/trade/chart/use-tradingview-overlay-lines.ts
 #: src/components/trade/mobile/mobile-funding-tab.tsx
@@ -7723,6 +7737,10 @@ msgstr "停損限價"
 msgid "Stop Loss"
 msgstr "停損"
 
+#: src/components/trade/mobile/mobile-position-card.tsx
+msgid "Stop loss {stopLossPrice}"
+msgstr ""
+
 #: src/components/trade/positions/position-tpsl-modal.tsx
 msgid "Stop loss limit"
 msgstr "停損限價"
@@ -7989,6 +8007,14 @@ msgstr "系統結算 · 無可用雜湊"
 #: src/hooks/trade/use-order-display-labels.ts
 msgid "Take Profit"
 msgstr "停利"
+
+#: src/components/trade/mobile/mobile-position-card.tsx
+msgid "Take profit {takeProfitPrice}"
+msgstr ""
+
+#: src/components/trade/mobile/mobile-position-card.tsx
+msgid "Take profit {takeProfitPrice}, stop loss {stopLossPrice}"
+msgstr ""
 
 #: src/config/trade-panel-labels.ts
 msgid "Take Profit / Stop Loss"
@@ -9199,6 +9225,7 @@ msgstr "在這些市場交易可能涉及較高風險，包括流動性不足、
 msgid "Trading is not activated on this account yet. Deposit and place a first order on this desktop to finish trading authorization, then link your phone."
 msgstr "此帳戶尚未啟用交易。請先在此桌面版存入並送出第一筆委託，完成交易授權後再連結您的手機。"
 
+#: src/components/trade/mobile/mobile-positions-tab.tsx
 #: src/components/trade/mobile/mobile-trade-view.tsx
 #: src/config/trade-panel-labels.ts
 #: src/lib/geo/trading-region.ts

@@ -616,6 +616,7 @@ msgstr "लक्ष्य तक जोड़ें"
 msgid "Add TP/SL"
 msgstr "TP/SL जोड़ें"
 
+#: src/components/trade/mobile/mobile-position-card.tsx
 #: src/components/trade/positions/position-row.tsx
 msgid "Add TP/SL for {displayName}"
 msgstr ""
@@ -3150,6 +3151,7 @@ msgstr "{0} ट्रिगर मूल्य संपादित करे�
 msgid "Edit TP/SL"
 msgstr "TP/SL संपादित करें"
 
+#: src/components/trade/mobile/mobile-position-card.tsx
 #: src/components/trade/positions/position-row.tsx
 msgid "Edit TP/SL for {displayName}"
 msgstr ""
@@ -6584,7 +6586,6 @@ msgstr "विज़ुअल समीक्षा के लिए प्ल�
 #: src/components/trade-history/trade-history-page.tsx
 #: src/components/trade/chart/use-tradingview-overlay-lines.ts
 #: src/components/trade/mobile/mobile-history-tab.tsx
-#: src/components/trade/mobile/mobile-position-card.tsx
 #: src/components/trade/positions/history-tab.tsx
 #: src/components/trade/positions/history-tab.tsx
 #: src/components/vaults/vault-detail-view.tsx
@@ -6597,6 +6598,7 @@ msgstr "PNL"
 msgid "PNL (Price Change %)"
 msgstr "PNL (कीमत परिवर्तन %)"
 
+#: src/components/trade/mobile/mobile-position-card.tsx
 #: src/components/trade/positions/positions-tab.tsx
 msgid "PNL (ROE %)"
 msgstr "PNL (ROE %)"
@@ -8214,6 +8216,18 @@ msgstr "PNL साझा करें"
 msgid "Share PNL for {displayName}"
 msgstr "{displayName} का PNL साझा करें"
 
+#: src/components/trade/mobile/mobile-position-card.tsx
+msgid "Share PNL is currently unavailable."
+msgstr ""
+
+#: src/components/trade/mobile/mobile-position-card.tsx
+msgid "Share PNL is unavailable until the live mark price arrives."
+msgstr ""
+
+#: src/components/trade/mobile/mobile-position-card.tsx
+msgid "Share PNL is unavailable until this market has loaded."
+msgstr ""
+
 #: src/components/funding-history/funding-history-page.tsx
 #: src/components/trade/chart/use-tradingview-overlay-lines.ts
 #: src/components/trade/mobile/mobile-funding-tab.tsx
@@ -8742,6 +8756,10 @@ msgstr "Stop Limit"
 msgid "Stop Loss"
 msgstr "Stop Loss"
 
+#: src/components/trade/mobile/mobile-position-card.tsx
+msgid "Stop loss {stopLossPrice}"
+msgstr ""
+
 #: src/components/trade/positions/position-tpsl-modal.tsx
 msgid "Stop loss limit"
 msgstr "स्टॉप लॉस लिमिट"
@@ -9056,6 +9074,14 @@ msgstr "सिस्टम अंतिमकरण · हैश उपलब्
 #: src/hooks/trade/use-order-display-labels.ts
 msgid "Take Profit"
 msgstr "Take Profit"
+
+#: src/components/trade/mobile/mobile-position-card.tsx
+msgid "Take profit {takeProfitPrice}"
+msgstr ""
+
+#: src/components/trade/mobile/mobile-position-card.tsx
+msgid "Take profit {takeProfitPrice}, stop loss {stopLossPrice}"
+msgstr ""
 
 #: src/config/trade-panel-labels.ts
 msgid "Take Profit / Stop Loss"
@@ -10531,6 +10557,7 @@ msgstr "इन बाज़ारों में ट्रेडिंग म�
 msgid "Trading is not activated on this account yet. Deposit and place a first order on this desktop to finish trading authorization, then link your phone."
 msgstr "इस खाते पर ट्रेडिंग अभी सक्रिय नहीं है। ट्रेडिंग प्राधिकरण पूरा करने के लिए इसी डेस्कटॉप पर जमा करें और पहला ऑर्डर दें, फिर अपना फ़ोन लिंक करें।"
 
+#: src/components/trade/mobile/mobile-positions-tab.tsx
 #: src/components/trade/mobile/mobile-trade-view.tsx
 #: src/config/trade-panel-labels.ts
 #: src/lib/geo/trading-region.ts

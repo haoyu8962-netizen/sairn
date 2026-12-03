@@ -552,6 +552,7 @@ msgstr "목표까지 추가"
 msgid "Add TP/SL"
 msgstr "TP/SL 추가"
 
+#: src/components/trade/mobile/mobile-position-card.tsx
 #: src/components/trade/positions/position-row.tsx
 msgid "Add TP/SL for {displayName}"
 msgstr ""
@@ -2813,6 +2814,7 @@ msgstr "{0} 트리거 가격 수정"
 msgid "Edit TP/SL"
 msgstr "TP/SL 수정"
 
+#: src/components/trade/mobile/mobile-position-card.tsx
 #: src/components/trade/positions/position-row.tsx
 msgid "Edit TP/SL for {displayName}"
 msgstr ""
@@ -5796,7 +5798,6 @@ msgstr "시각적 검토를 위한 임시 볼트 데이터입니다."
 #: src/components/trade-history/trade-history-page.tsx
 #: src/components/trade/chart/use-tradingview-overlay-lines.ts
 #: src/components/trade/mobile/mobile-history-tab.tsx
-#: src/components/trade/mobile/mobile-position-card.tsx
 #: src/components/trade/positions/history-tab.tsx
 #: src/components/trade/positions/history-tab.tsx
 #: src/components/vaults/vault-detail-view.tsx
@@ -5809,6 +5810,7 @@ msgstr "손익"
 msgid "PNL (Price Change %)"
 msgstr "손익 (가격 변동 %)"
 
+#: src/components/trade/mobile/mobile-position-card.tsx
 #: src/components/trade/positions/positions-tab.tsx
 msgid "PNL (ROE %)"
 msgstr "손익 (ROE %)"
@@ -7211,6 +7213,18 @@ msgstr "손익 공유"
 msgid "Share PNL for {displayName}"
 msgstr "{displayName} 손익 공유"
 
+#: src/components/trade/mobile/mobile-position-card.tsx
+msgid "Share PNL is currently unavailable."
+msgstr ""
+
+#: src/components/trade/mobile/mobile-position-card.tsx
+msgid "Share PNL is unavailable until the live mark price arrives."
+msgstr ""
+
+#: src/components/trade/mobile/mobile-position-card.tsx
+msgid "Share PNL is unavailable until this market has loaded."
+msgstr ""
+
 #: src/components/funding-history/funding-history-page.tsx
 #: src/components/trade/chart/use-tradingview-overlay-lines.ts
 #: src/components/trade/mobile/mobile-funding-tab.tsx
@@ -7723,6 +7737,10 @@ msgstr "스탑 지정가"
 msgid "Stop Loss"
 msgstr "손절"
 
+#: src/components/trade/mobile/mobile-position-card.tsx
+msgid "Stop loss {stopLossPrice}"
+msgstr ""
+
 #: src/components/trade/positions/position-tpsl-modal.tsx
 msgid "Stop loss limit"
 msgstr "손절 지정가"
@@ -7989,6 +8007,14 @@ msgstr "시스템 확정 · 해시 없음"
 #: src/hooks/trade/use-order-display-labels.ts
 msgid "Take Profit"
 msgstr "익절"
+
+#: src/components/trade/mobile/mobile-position-card.tsx
+msgid "Take profit {takeProfitPrice}"
+msgstr ""
+
+#: src/components/trade/mobile/mobile-position-card.tsx
+msgid "Take profit {takeProfitPrice}, stop loss {stopLossPrice}"
+msgstr ""
 
 #: src/config/trade-panel-labels.ts
 msgid "Take Profit / Stop Loss"
@@ -9199,6 +9225,7 @@ msgstr "이러한 마켓에서의 거래는 낮은 유동성, 높은 변동성, 
 msgid "Trading is not activated on this account yet. Deposit and place a first order on this desktop to finish trading authorization, then link your phone."
 msgstr "이 계정은 아직 거래가 활성화되지 않았습니다. 이 데스크톱에서 입금하고 첫 주문을 실행하여 거래 승인을 완료한 후 휴대폰을 연결하세요."
 
+#: src/components/trade/mobile/mobile-positions-tab.tsx
 #: src/components/trade/mobile/mobile-trade-view.tsx
 #: src/config/trade-panel-labels.ts
 #: src/lib/geo/trading-region.ts

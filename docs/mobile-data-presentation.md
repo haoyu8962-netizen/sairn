@@ -104,13 +104,19 @@
   - `dexAbstraction` 不受影响：始终是手动选择，不预选。
 - 缺少模式、未识别值以及 HTTP / WebSocket 模式冲突使用 `account-mode-unresolved`，保持静默并禁用动作。当前归一化的 `unknown` 也包括来源冲突，不能把它全部当成已确认的不支持模式。
 - 两类禁用原因不改变 `available`、资金分类或提交前账户模式与身份复核。恢复和切换模式不得卸载已打开的弹窗或丢失输入草稿。
-- 桌面与移动持仓均安静展示读取状态。读取错误/过期优先于加载占位，且不标记为正在加载；订阅已 active 但首份快照未到达的保护必须保留，错误、过期和未知快照不得显示确认空持仓。
+- 桌面与移动持仓均安静展示读取状态。读取错误/过期优先于加载占位，且不标记为正在加载（手机持仓页签的计数位不转圈、待定区域的 `aria-busy` 为假，与桌面一致）；订阅已 active 但首份快照未到达的保护必须保留，错误、过期和未知快照不得显示确认空持仓。
 
 依据：2026-09-09 核对 [Hyperliquid 账户模式文档](https://hyperliquid.gitbook.io/hyperliquid-docs/trading/account-abstraction-modes)，Standard / Manual、统一账户与组合保证金为当前模式，DEX abstraction 已停用；[官方 Python SDK 示例](https://github.com/hyperliquid-dex/hyperliquid-python-sdk/blob/master/examples/user_abstraction.py) 将 `default` 明确作为 Agent 设置模式前的状态。项目锁定的 [SDK 0.33.3 userAbstraction](https://github.com/nktkas/hyperliquid/blob/v0.33.3/src/api/info/_methods/userAbstraction.ts) 返回类型包含 `default`；该方法只校验请求并直接返回传输结果，因此终端仍须防御未识别响应。以上区分仅修正展示与原因分类，不新增模式支持。2026-10-12 的 [ADR 0041](adr/0041-automatic-unified-account-for-new-accounts.md) 同样不新增对 `default` 的支持：它让新账号离开 `default`，并规定离开之前各处显示什么。
 
 ## 数据与操作边界
 
-- 移动持仓工具栏保留独立的「全部平仓」入口与单一展开/收起切换。未连接、首快照未到达、错误、过期、市场映射不全或同账户存在平仓会话时禁用入口，按钮仍显示静态动作名称；原因仅作辅助技术描述，不显示被动错误。确认空仓位保持原有空态。筛选为空不等于账户空仓位：入口按全账户可用性判断，确认面说明包含筛选隐藏的仓位并列出实际目标，见[全部平仓说明](mobile-close-all-plan.md)。
+- 移动持仓工具栏保留独立的「全部平仓」入口与单一展开/收起切换。未连接、首快照未到达、错误、过期、市场映射不全或同账户存在平仓会话时禁用入口，按钮仍显示静态动作名称；原因仅作辅助技术描述，不显示被动错误。确认空仓位时工具栏照常显示在「No active positions.」上方，与等待首快照时是同一个节点：方向与保证金筛选可用，展开/收起切换与「全部平仓」禁用，「全部平仓」仍带它的辅助技术原因（2026-12-03 起；此前确认空仓位不显示工具栏，从等待切到空态时整行消失）。筛选为空不等于账户空仓位：入口按全账户可用性判断，确认面说明包含筛选隐藏的仓位并列出实际目标，见[全部平仓说明](mobile-close-all-plan.md)。
+- 手机仓位工具栏只有方向筛选、保证金筛选与展开/收起，没有市场筛选。筛选状态与展开状态由同一个 `useMobilePositionsDisclosureStates` 按「网络:地址」持有：切换账户页签、在行情页与交易页之间切换都保留；换地址、换网络或断开连接（身份变为空）时在子组件渲染前重置为「全部」，重连同一地址也从「全部」开始。
+- 确认空仓位的「Go to Trade」只在能离开当前页时显示：交易页内不显示，行情页切到交易页，资产组合沿用自己的跳转。
+- 手机仓位卡片的 TP/SL 入口不把未就绪的委托快照说成「没有 TP/SL」。当前委托快照未就绪（订阅中、过期、错误或缺失）时显示一个中性的「--」和变暗的编辑图标，名称为「TP/SL for …」，不带价格说明，按钮仍可打开弹窗；快照就绪且没有 TP/SL 时显示「--/--」，名称为「Add TP/SL for …」；有 TP/SL 时名称为「Edit TP/SL for …」，辅助说明「Take profit …, stop loss …」（只有一边时只说那一边）。
+- 卡片的「分享」不可用时禁用，并只给辅助技术一句原因（市场尚未加载、实时标记价尚未到达、其他情况），三句都在登记表里登记为 `disabled-reason`。「反手」只在地区限制已确认（`tradeRestricted`）时带「Trading is not available in your region」说明；地区检查未完成或失败时同样禁用，但不带说明，也不显示「正在检查」或「无法验证」之类的文字。
+- 已知限制：「全部平仓」「分享」「反手」禁用时用原生 `disabled`，键盘 Tab 到不了，它们的说明只有读屏的浏览模式能读到。市价平仓在本行平仓进行中改用 `aria-disabled`，确认后焦点回到按钮而不是落到页面上。
+- 市场元数据尚未加载的仓位不按猜测的数量精度显示：价格按永续价格的最大小数位（6 位）显示并去掉尾随零，数量显示协议原值加币种，分享禁用。卡片里的无符号数字放在 `<bdi dir="ltr">` 中，右到左界面下不会和标签混排。
 - 数据模型继续保留 loading、error、stale、unavailable 等状态，供重试、恢复与安全检查使用。删除的是不合理的展示代码，不是数据校验。
 - 订阅状态 `active` 与首份快照存在必须分别检查。重新连接期间还必须检查新鲜度；账户、网络或市场身份不匹配的数据不能作为当前数据。
 - 操作是否可执行由 `available`、`canSubmit` 等显式布尔值决定，不得使用 `!!unavailableReason` 作为权限判断。
@@ -220,7 +226,7 @@
 
 `session-resolving-clock.test.ts` 钉住共用时钟：10 秒到期、重复上报不重新计时、短于 2 秒的已定瞬间不重开等待。`wallet-session-resolving.test.tsx` 用真实的 `useWalletSession`（只替换 Privy 与 wagmi）钉住 `isResolving` 在各阶段的取值、每一种未定状态都在 10 秒后结束、晚挂载的调用方共用同一期限，以及 Agent-only、已退出登录、在钱包里切了账户时为假。`funds-dialogs-session-resolving.test.tsx`、`position-isolated-margin-session-resolving.test.tsx`、`position-tpsl-session-resolving.test.tsx`、`account-transfers-session-resolving.test.tsx`、`tests/mobile-trade-session-resolving.test.tsx` 与 `tests/trade-panel-session-resolving.test.tsx` 在同一套会话阶段（`harness/wallet-session-stage.ts`）下渲染真实组件，验证解析中不下连接或变化结论、动作禁用且不发请求、草稿保留，以及确认未连接、换了账户、从未登录、Agent-only 时的展示不变。`desktop-account-tabs-session-resolving.test.tsx` 验证共用的 `ConnectPlaceholder`，并扫描 `components/trade/positions`：十句「Connect your wallet to view …」都必须经它渲染，新页签自己写一句就失败。`deposit-order-cta.test.tsx` 用同一组输入比对桌面 `useButtonContent` 与手机 `getMobileOrderButtonContent` 在解析中的结果。`mobile-account-view.test.tsx` 验证地区未解析时资金入口保留并禁用、确认受限时隐藏；这一项与钱包会话无关，沿用该文件对会话 hook 的桩。
 
-`account-mode-query.test.ts` 验证模式来源解析与三态分类；`mobile-account-view.test.tsx`、`funds-action-balances.test.tsx` 和 `deposit-modal-withdrawal-routing-guard.test.tsx` 使用真实资金能力计算验证未解析静默、确认限制、按钮禁用和未发起请求。`desktop-positions-readiness.test.tsx` 连接真实持仓 hook 与桌面页，验证首快照等待、错误优先和恢复，不依赖源码匹配。
+`account-mode-query.test.ts` 验证模式来源解析与三态分类；`mobile-account-view.test.tsx`、`funds-action-balances.test.tsx` 和 `deposit-modal-withdrawal-routing-guard.test.tsx` 使用真实资金能力计算验证未解析静默、确认限制、按钮禁用和未发起请求。`desktop-positions-readiness.test.tsx` 连接真实持仓 hook 与桌面页，验证首快照等待、错误优先和恢复，不依赖源码匹配；`mobile-positions-readiness.test.tsx` 对手机持仓视图做同样的事，并验证确认空仓位时工具栏节点不变、筛选可用、「全部平仓」与展开切换禁用。`mobile-positions-tab-fixes.test.tsx` 与 `mobile-positions-tabs.test.tsx` 验证筛选随身份重置、跨页签与跨页保留、「Go to Trade」在交易页隐藏、TP/SL 入口的三种状态和反手说明只在确认限制时出现；`mobile-position-card-presentation.test.tsx` 验证卡片的名称与说明、未加载市场的精确数值和 `bdi` 隔离。
 
 ```bash
 pnpm --dir apps/terminal exec vitest run \
@@ -230,6 +236,10 @@ pnpm --dir apps/terminal exec vitest run \
   src/lib/tests/funds-action-balances.test.tsx \
   src/lib/tests/deposit-modal-withdrawal-routing-guard.test.tsx \
   src/lib/tests/desktop-positions-readiness.test.tsx \
+  src/lib/tests/mobile-positions-readiness.test.tsx \
+  src/lib/tests/mobile-positions-tab-fixes.test.tsx \
+  src/lib/tests/mobile-positions-tabs.test.tsx \
+  src/lib/tests/mobile-position-card-presentation.test.tsx \
   src/lib/tests/user-positions-readiness.test.tsx \
   src/lib/tests/mobile-account-view.test.tsx \
   src/lib/tests/wallet-session-resolving.test.tsx \
