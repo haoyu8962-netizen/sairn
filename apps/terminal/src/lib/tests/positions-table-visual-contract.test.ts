@@ -277,6 +277,13 @@ describe("positions table visual contract", () => {
 		expect(POSITION_TABLE_COLUMNS.at(-1)?.id).toBe("actions");
 	});
 
+	it("opens the tooltips of the controls beside the sticky Actions column toward the inline start", () => {
+		expect(POSITION_ROW_SOURCE).toContain('const inlineStartSide = useDirection() === "rtl" ? "right" : "left";');
+		expect(POSITION_ROW_SOURCE.match(/<Tooltip\b[^>]*\bside=\{inlineStartSide\}/gu)).toHaveLength(2);
+		expect(POSITION_ROW_SOURCE.match(/<Tooltip\b[^>]*\bside="top"/gu)).toHaveLength(1);
+		expect(POSITION_ROW_SOURCE.match(/<Tooltip\b/gu)).toHaveLength(3);
+	});
+
 	it("keeps a focused position control and its focus outline clear of the sticky header row and the sticky Actions column", () => {
 		const headerHeight = Number(/(?:^|\s)h-\[(\d+)px\]/u.exec(positionTableHeadClass)?.[1]);
 		const actionsWidth = POSITION_TABLE_COLUMNS.find((column) => column.id === "actions")?.width ?? Number.NaN;
