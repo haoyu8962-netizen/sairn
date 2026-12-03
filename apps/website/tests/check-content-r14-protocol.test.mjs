@@ -296,3 +296,34 @@ test("disguised offers in the passive, relative and Chinese clause forms are ref
 test("Chinese protocol prose of the kind a translation gives passes", async () => {
 	for (const section of TRANSLATED_PASS_ZH) assert.deepEqual(await r14(zhArticle(section), { locale: "zh-Hans" }), [], section);
 });
+
+// The rewritten first pipeline draft (fourth smoke test, 2026-12-03): protocol prose that names a role in every
+// sentence and no interface; refused only because the vocabulary lacked common words and "deployer's required stake"
+// was not read as the deployer's stake.
+const FIRST_DRAFT_PASS = [
+	"The deployer must stake HYPE at the level the protocol sets before deploying a perp dex.",
+	"The deployer staking requirement stays in force for a minimum period after the deployer's dex is deployed.",
+	"Once every asset in the dex is settled, a deployer's required stake is free to be unstaked.",
+	"A deployer's staked HYPE stays slashable during the deployer unstaking waiting period, even after the deployer has started unstaking.",
+	"A deployer's slashed stake is burned rather than paid out to affected users.",
+	"The documentation says the deployer staking requirement is expected to decrease over time as the infrastructure matures.",
+	"It also says a future upgrade may support multiple dex deployments that share the same deployer and the same deployer staking requirement.",
+];
+// One word between "deployer's" and "stake" reads only when it qualifies the stake; anything else is refused.
+const MODIFIER_DISGUISE = [
+	"A deployer's users stake HYPE.",
+	"A deployer's traders stake HYPE once a market is listed.",
+	"The deployer's required stake can be withdrawn by any user.",
+	"A deployer's required stake is paid out to users as rewards.",
+	"A deployer's required stake stays in our terminal.",
+	"A deployer's required stake is shown on the dashboard.",
+];
+
+test("protocol prose of the rewritten first draft passes", async () => {
+	for (const section of FIRST_DRAFT_PASS) assert.deepEqual(await r14(article(LEAD, section)), [], section);
+	assert.deepEqual(await r14(article(LEAD, FIRST_DRAFT_PASS.join(" "))), [], "the sentences together");
+});
+
+test("a word between the role and its stake that is not a stake modifier is refused", async () => {
+	for (const section of MODIFIER_DISGUISE) assert.ok((await r14(article(LEAD, section))).length >= 1, section);
+});

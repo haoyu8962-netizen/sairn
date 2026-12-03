@@ -31,6 +31,9 @@ const ROLE = String.raw`(?:HIP-3\s+)?(?:deployer|validator|delegator)s?`;
 const MODAL = String.raw`(?:to|has|have|had|must|can|cannot|can't|may|will|should|could|would|has to|have to|needs? to|is required to|are required to|is able to|are able to|also|still|then|first|only|later)`;
 const VERB = String.raw`(?:stakes?|staked|staking|withdraws?|withdrew|withdrawn|withdrawing|unstakes?)`;
 const OWNED = String.raw`(?:staked\s+HYPE|stakes?|staking(?:\s+(?:requirements?|conditions?|obligations?|amounts?|periods?))?)`;
+// One word that qualifies a stake ("a deployer's required stake"); any other word between the role and the stake is
+// not read ("a deployer's users stake HYPE").
+const STAKE_MODIFIER = String.raw`(?:required|minimum|posted|locked|bonded|entire|full|current|existing|own)`;
 const CJK_ROLE = "(?:部署方|部署者|验证者|驗證者|验证人|驗證人|デプロイヤー|デプロイ者|バリデーター|배포자|디플로이어|검증자|밸리데이터)";
 const CJK_WORD = "(?:质押|質押|ステーキング|스테이킹)";
 const CLAUSE = "[^，。！？；,.!?;\\n]*";
@@ -92,6 +95,7 @@ duty duties role roles party parties third builder builders user users trader tr
 weighted majority validator-set multiple sharing shared fall falls decrease decreases increase increases change
 changes changed future current existing even case cases event events prior full fully partly entire portion support
 supports supported improvement proposal proposals let lets allow allows allowed responsible called free
+level levels stay stays stayed force rather pay pays paid paying out affect affects affected say says said share shares
 `.trim().split(/\s+/);
 
 // Who else could stake or withdraw: a strict form (above) that names one of them is refused, because "staked by
@@ -127,7 +131,7 @@ export const PROTOCOL_USE = {
 	words: /^(?:stak(?:e|es|ed|ing)|withdraw(?:s|al|als|ing|n)?|质押|質押|ステーキング|스테이킹)$/iu,
 	phrases: [
 		{ pattern: new RegExp(String.raw`\b${ROLE}(?:\s*[:—–]\s*|\s+)(?:${MODAL}\s+){0,2}${VERB}\b`, "giu"), context: false },
-		{ pattern: new RegExp(String.raw`\b${ROLE}(?:'s|s')?\s+${OWNED}\b`, "giu"), context: false },
+		{ pattern: new RegExp(String.raw`\b${ROLE}(?:'s|s')?\s+(?:${STAKE_MODIFIER}\s+)?${OWNED}\b`, "giu"), context: false },
 		{ pattern: new RegExp(String.raw`\bslash(?:es|ed|ing)?\s+(?:(?:a|an|the|its|their)\s+)?(?:${ROLE}(?:'s|s')?\s+)?(?:staked\s+HYPE|stakes?)\b`, "giu"), context: false },
 		{ pattern: /\bHYPE\s+staking\s+(?:requirements?|conditions?)\b/gu, context: false },
 		{ pattern: /\bstake-weighted\s+(?:votes?|voting)\b/giu, context: false },
