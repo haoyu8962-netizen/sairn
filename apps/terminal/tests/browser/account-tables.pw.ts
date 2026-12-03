@@ -1231,6 +1231,15 @@ const SCROLLED_STEP_CLEARANCE = 6;
  */
 const HEADER_START_REVEAL_WIDTHS: readonly number[] = [1100];
 
+/**
+ * How far inside the viewport's bottom or inline-start edge a control's focus outline may end once a press has revealed
+ * it from beyond that edge, in pixels. The reveal brings the control only as far as its outline needs, so the outline
+ * ends on the edge; the 2px are for a scroll position rounded to a whole pixel, as in `SCROLLED_STEP_CLEARANCE`. A scroll
+ * margin larger than the outline's reach leaves the control further in, and would also move a control that sits that
+ * close to the edge without being cut.
+ */
+const REVEAL_LANDING_SLACK = 2;
+
 function declareColumnAlignmentTest(width: (typeof STICKY_POSITION_WIDTHS)[number]) {
 	test(`aligns each positions column with its header at ${width}px in English and Arabic`, async ({ page }) => {
 		const outside: string[] = [];
@@ -1481,6 +1490,12 @@ function declareFocusRevealTest(width: (typeof STICKY_POSITION_WIDTHS)[number]) 
 				problems.push(...problemsOf(state, step), ...revealProblems(tableBefore, state, step));
 				return { state, tableBefore };
 			};
+			// Where the focused control's outline ends, measured inward from the viewport's bottom or inline-start edge.
+			const insideEdge = (state: Awaited<ReturnType<typeof read>>, edge: "bottom" | "inline-start") => {
+				if (!state) return Number.NaN;
+				if (edge === "bottom") return state.scrollport.bottom - state.outline.bottom;
+				return state.rtl ? state.scrollport.right - state.outline.right : state.outline.left - state.scrollport.left;
+			};
 			const tooltipsMeasured: string[] = [];
 			// A scrolling control that a reveal has placed can sit right beside the Actions column, whichever column it is in: at
 			// 1100px that is every scrolling control of a row. Its tooltip must not overlap that column: the TP/SL and margin
@@ -1722,6 +1737,12 @@ function declareFocusRevealTest(width: (typeof STICKY_POSITION_WIDTHS)[number]) 
 			expect
 				.soft(belowPress.state?.scrollLeft, `${locale} the bottom-edge reveal leaves the table's sideways position`)
 				.toBe(belowPress.tableBefore?.left);
+			expect
+				.soft(
+					insideEdge(belowPress.state, "bottom"),
+					`${locale} the bottom-edge reveal brings ${placedBelow.target} no further in than its focus outline needs`,
+				)
+				.toBeLessThanOrEqual(REVEAL_LANDING_SLACK + 0.5);
 			const placedBefore = await page.evaluate((selector) => {
 				const viewport = document.querySelector<HTMLElement>(`${selector} [data-slot="scroll-area-viewport"]`);
 				const table = viewport?.querySelector("table");
@@ -1766,6 +1787,12 @@ function declareFocusRevealTest(width: (typeof STICKY_POSITION_WIDTHS)[number]) 
 			expect
 				.soft(beforePress.state?.scrollTop, `${locale} the inline-start reveal leaves the table's vertical position`)
 				.toBe(beforePress.tableBefore?.top);
+			expect
+				.soft(
+					insideEdge(beforePress.state, "inline-start"),
+					`${locale} the inline-start reveal brings ${placedBefore.target} no further in than its focus outline needs`,
+				)
+				.toBeLessThanOrEqual(REVEAL_LANDING_SLACK + 0.5);
 			// The same reveal for a header control: Shift+Tab onto the first header button that the table's scroll range lets sit
 			// half cut by the inline-start edge. At 1440px the range is shorter than the distance to the first header button, so no
 			// header control can be cut there and the step has nothing to press; `HEADER_START_REVEAL_WIDTHS` names the widths at
@@ -1821,6 +1848,12 @@ function declareFocusRevealTest(width: (typeof STICKY_POSITION_WIDTHS)[number]) 
 						`${locale} the press scrolls the table back toward the inline start to reveal ${placedHeader.target}`,
 					)
 					.toBeGreaterThan(0);
+				expect
+					.soft(
+						insideEdge(headerPress.state, "inline-start"),
+						`${locale} the header reveal brings ${placedHeader.target} no further in than its focus outline needs`,
+					)
+					.toBeLessThanOrEqual(REVEAL_LANDING_SLACK + 0.5);
 			}
 			expect
 				.soft(tooltipsMeasured, `${locale} controls whose tooltip was measured against the Actions column`)
