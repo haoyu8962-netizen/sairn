@@ -907,16 +907,31 @@ function overflowingPnlProblems(root: string) {
 	return problems;
 }
 
+type ColumnSide = "left" | "right";
+
 /**
- * For each column but the market, the side its header content hugs and the body cells that hug another side
- * (1.5px tolerance). Content within that tolerance of both sides fills its cell or overflows it and is laid out
- * the same whichever way it is aligned, so it shows no side and is not compared; the cell-spill readings cover
- * the overflow. Which cells those are depends on the platform's text widths, so they are counted, not listed:
- * `compared` holds the body cells each column compared and `filled` names the rest for the failure message. A
- * header that fills its cell names no side; the cells of its column must then hug one side together.
- * `unmeasured` lists every header and body cell with no content to measure.
+ * For each column but the market, the physical side its header content hugs and the body cells that leave it
+ * (1.5px tolerance). Content within that tolerance of both sides of its own cell fills the cell or overflows it and
+ * is laid out the same whichever way it is aligned, so it shows no side and is not compared; the cell-spill
+ * readings cover the overflow. Which cells those are depends on the platform's text widths, so they are counted,
+ * not listed: `compared` holds the body cells each column compared and `filled` names the rest for the failure
+ * message.
+ *
+ * A compared body cell is checked twice on the header's side: its content edge (the union of its text and button
+ * boxes) must be within the tolerance of its own content-box edge and of the header cell's content-box edge, so a
+ * body cell whose padding differs from the header's fails although it hugs its own edge. Inside each compared cell
+ * the content is also read line by line: text fragments that overlap vertically form a line, an element that paints
+ * its own box (a badge) or an icon-only button joins the one line it overlaps, and a box that overlaps several lines
+ * joins none. In a cell with two or more lines, the lines that do not fill the content width must end within the
+ * tolerance of each other on that side; `lineCells` counts the cells checked this way.
+ *
+ * A header that fills its cell shows no side. The column then takes the side `sidesFrom` gives for it, the side the
+ * same column's header showed in the language measured before in the same run (`borrowed` names those columns);
+ * without one, its body cells must hug one side together and the column is named in `sideless`. `headerSides`
+ * returns each column's own header side for the next language. `unmeasured` lists every header and body cell with
+ * no content to measure.
  */
-function columnAlignmentProblems(root: string) {
+function columnAlignmentProblems({ root, sidesFrom }: { root: string; sidesFrom: Record<number, ColumnSide | null> }) {
 	const table = document.querySelector(`${root} [data-slot="scroll-area-viewport"] table`);
 	if (!(table instanceof HTMLTableElement) || !table.tHead) {
 		return {
@@ -924,47 +939,136 @@ function columnAlignmentProblems(root: string) {
 			unmeasured: [] as string[],
 			filled: [] as string[],
 			compared: {} as Record<string, number>,
+			lineCells: {} as Record<string, number>,
+			headerSides: {} as Record<number, ColumnSide | null>,
+			borrowed: [] as string[],
+			sideless: [] as string[],
 			rows: 0,
 		};
 	}
 	const tolerance = 1.5;
+	interface Fragment {
+		left: number;
+		right: number;
+		top: number;
+		bottom: number;
+	}
 	const contentOf = (cell: HTMLTableCellElement) => {
-		const boxes: DOMRect[] = [];
+		const texts: Fragment[] = [];
+		const boxes: Fragment[] = [];
 		const walker = document.createTreeWalker(cell, NodeFilter.SHOW_TEXT);
 		for (let node = walker.nextNode(); node; node = walker.nextNode()) {
 			const parent = node.parentElement;
 			if (!node.textContent?.trim() || !parent || parent.closest("[hidden], .sr-only")) continue;
 			const range = document.createRange();
 			range.selectNodeContents(node);
-			boxes.push(...[...range.getClientRects()].filter((box) => box.width > 0 && box.height > 0));
+			texts.push(...[...range.getClientRects()].filter((box) => box.width > 0 && box.height > 0));
 		}
+		const controls: Fragment[] = [];
 		for (const control of cell.querySelectorAll("button")) {
 			const box = control.getBoundingClientRect();
-			if (box.width > 0 && box.height > 0 && !control.closest(".sr-only")) boxes.push(box);
+			if (box.width > 0 && box.height > 0 && !control.closest(".sr-only")) controls.push(box);
 		}
-		if (boxes.length === 0) return null;
+		for (const element of cell.querySelectorAll("*")) {
+			if (element.closest("[hidden], .sr-only")) continue;
+			const box = element.getBoundingClientRect();
+			if (box.width <= 0 || box.height <= 0) continue;
+			const style = getComputedStyle(element);
+			const bordered = ["top", "right", "bottom", "left"].some(
+				(edge) =>
+					style.getPropertyValue(`border-${edge}-style`) !== "none" &&
+					Number.parseFloat(style.getPropertyValue(`border-${edge}-width`)) > 0,
+			);
+			const painted =
+				bordered || style.backgroundImage !== "none" || !/^rgba\(.*,\s*0\)$|^transparent$/u.test(style.backgroundColor);
+			const iconOnly = element instanceof HTMLButtonElement && !element.textContent?.trim();
+			if (painted || iconOnly) boxes.push(box);
+		}
+		const all = [...texts, ...controls];
+		if (all.length === 0) return null;
 		const style = getComputedStyle(cell);
 		const box = cell.getBoundingClientRect();
-		const left = Math.min(...boxes.map((entry) => entry.left)) - (box.left + Number.parseFloat(style.paddingLeft));
-		const right = box.right - Number.parseFloat(style.paddingRight) - Math.max(...boxes.map((entry) => entry.right));
-		const side: "left" | "right" | null = right <= tolerance ? "right" : left <= tolerance ? "left" : null;
-		return { left, right, side, fills: left <= tolerance && right <= tolerance, gaps: `${left.toFixed(1)} / ${right.toFixed(1)}` };
+		const start = box.left + Number.parseFloat(style.paddingLeft);
+		const end = box.right - Number.parseFloat(style.paddingRight);
+		const edges = {
+			left: Math.min(...all.map((entry) => entry.left)),
+			right: Math.max(...all.map((entry) => entry.right)),
+		};
+		const left = edges.left - start;
+		const right = end - edges.right;
+		const side: ColumnSide | null = right <= tolerance ? "right" : left <= tolerance ? "left" : null;
+		const lines: Fragment[][] = [];
+		for (const text of [...texts].sort((a, b) => a.top - b.top)) {
+			const middle = (text.top + text.bottom) / 2;
+			const line = lines.find((entries) =>
+				entries.some((entry) => {
+					const entryMiddle = (entry.top + entry.bottom) / 2;
+					return (
+						(middle >= entry.top && middle <= entry.bottom) || (entryMiddle >= text.top && entryMiddle <= text.bottom)
+					);
+				}),
+			);
+			if (line) line.push(text);
+			else lines.push([text]);
+		}
+		const spans = lines.map((entries) => ({
+			top: Math.min(...entries.map((entry) => entry.top)),
+			bottom: Math.max(...entries.map((entry) => entry.bottom)),
+		}));
+		for (const extra of boxes) {
+			const overlapped = spans.flatMap((span, index) =>
+				Math.min(span.bottom, extra.bottom) - Math.max(span.top, extra.top) > (span.bottom - span.top) / 2
+					? [index]
+					: [],
+			);
+			if (overlapped.length === 1) lines[overlapped[0]].push(extra);
+			else if (overlapped.length === 0 && !spans.some((span) => span.top < extra.bottom && extra.top < span.bottom)) {
+				lines.push([extra]);
+			}
+		}
+		const lineEdges = lines.map((entries) => ({
+			left: Math.min(...entries.map((entry) => entry.left)),
+			right: Math.max(...entries.map((entry) => entry.right)),
+		}));
+		return {
+			left,
+			right,
+			edges,
+			contentBox: { left: start, right: end },
+			side,
+			fills: left <= tolerance && right <= tolerance,
+			gaps: `${left.toFixed(1)} / ${right.toFixed(1)}`,
+			lines: lineEdges.filter((line) => line.left - start > tolerance || end - line.right > tolerance),
+		};
 	};
 	const problems: string[] = [];
 	const unmeasured: string[] = [];
 	const filled: string[] = [];
 	const compared: Record<string, number> = {};
+	const lineCells: Record<string, number> = {};
+	const headerSides: Record<number, ColumnSide | null> = {};
+	const borrowed: string[] = [];
+	const sideless: string[] = [];
 	const headRow = table.tHead.rows[0];
 	const rows = [...(table.tBodies[0]?.rows ?? [])];
 	if (rows.length === 0) problems.push("no body rows");
 	for (let index = 1; index < headRow.cells.length; index += 1) {
 		const label = `«${headRow.cells[index].textContent?.trim()}»`;
 		compared[label] = 0;
+		lineCells[label] = 0;
 		const header = contentOf(headRow.cells[index]);
 		if (!header) unmeasured.push(`${label} header`);
 		else if (header.fills) filled.push(`${label} header (${header.gaps})`);
 		else if (!header.side) problems.push(`${label} header hugs neither side (${header.gaps})`);
-		const headerSide = header && !header.fills ? header.side : null;
+		headerSides[index] = header && !header.fills ? header.side : null;
+		let headerSide = headerSides[index];
+		let hugged = "its header hugs";
+		if (header?.fills) {
+			headerSide = sidesFrom[index] ?? null;
+			hugged = "its header hugs in the language measured before";
+			if (headerSide) borrowed.push(`${label} ${headerSide}`);
+			else sideless.push(label);
+		}
 		const bodySides = new Map<string, number[]>();
 		for (const [rowIndex, row] of rows.entries()) {
 			const content = contentOf(row.cells[index]);
@@ -977,9 +1081,33 @@ function columnAlignmentProblems(root: string) {
 				continue;
 			}
 			compared[label] += 1;
-			if (headerSide) {
+			const side = headerSide ?? content.side;
+			if (side && content.lines.length >= 2) {
+				lineCells[label] += 1;
+				const outer =
+					side === "right"
+						? Math.max(...content.lines.map((line) => line.right))
+						: Math.min(...content.lines.map((line) => line.left));
+				for (const [lineIndex, line] of content.lines.entries()) {
+					const offset = Math.abs(line[side] - outer);
+					if (offset > tolerance) {
+						problems.push(
+							`${label} row ${rowIndex} line ${lineIndex + 1} ends ${offset.toFixed(1)}px from the ${side} edge of the other lines`,
+						);
+					}
+				}
+			}
+			if (headerSide && header) {
 				if (content[headerSide] > tolerance) {
-					problems.push(`${label} row ${rowIndex} sits ${content[headerSide].toFixed(1)}px from the ${headerSide} its header hugs`);
+					problems.push(
+						`${label} row ${rowIndex} sits ${content[headerSide].toFixed(1)}px from the ${headerSide} ${hugged}`,
+					);
+				}
+				const offset = Math.abs(content.edges[headerSide] - header.contentBox[headerSide]);
+				if (offset > tolerance) {
+					problems.push(
+						`${label} row ${rowIndex} ends ${offset.toFixed(1)}px from the header cell's ${headerSide} content edge`,
+					);
 				}
 				continue;
 			}
@@ -992,7 +1120,7 @@ function columnAlignmentProblems(root: string) {
 			);
 		}
 	}
-	return { problems, unmeasured, filled, compared, rows: rows.length };
+	return { problems, unmeasured, filled, compared, lineCells, headerSides, borrowed, sideless, rows: rows.length };
 }
 
 function declareStickyActionsTest(width: (typeof STICKY_POSITION_WIDTHS)[number]) {
@@ -1039,15 +1167,29 @@ function declareColumnAlignmentTest(width: (typeof STICKY_POSITION_WIDTHS)[numbe
 		const outside: string[] = [];
 		await guardNetwork(page, outside);
 		await page.clock.setFixedTime(ACCOUNT_TABLES_NOW);
+		let headerSides: Record<number, ColumnSide | null> = {};
 		for (const locale of STICKY_POSITION_LOCALES) {
 			const root = await openPositions(page, width, locale);
 			await page.evaluate((selector) => {
 				const viewport = document.querySelector<HTMLElement>(`${selector} [data-slot="scroll-area-viewport"]`);
 				if (viewport) viewport.scrollLeft = 0;
 			}, root);
-			const alignment = await page.evaluate(columnAlignmentProblems, root);
+			const alignment = await page.evaluate(columnAlignmentProblems, { root, sidesFrom: headerSides });
+			headerSides = alignment.headerSides;
 			expect.soft(alignment.rows, `${locale} body rows`).toBe(VIEWS[0].items);
 			expect.soft(alignment.problems, locale).toEqual([]);
+			expect
+				.soft(
+					Object.values(alignment.lineCells).reduce((sum, count) => sum + count, 0),
+					`${locale} cells whose lines were compared`,
+				)
+				.toBeGreaterThan(0);
+			if (alignment.borrowed.length > 0 || alignment.sideless.length > 0) {
+				test.info().annotations.push({
+					type: "header without a side",
+					description: `${width} ${locale}: side from the language before ${alignment.borrowed.join(", ") || "none"}; no side in either language ${alignment.sideless.join(", ") || "none"}`,
+				});
+			}
 			expect.soft(alignment.unmeasured, `${locale} headers and cells with no measurable content`).toEqual([]);
 			expect
 				.soft(
@@ -1074,17 +1216,35 @@ function declareFocusRevealTest(width: (typeof STICKY_POSITION_WIDTHS)[number]) 
 			await page.addStyleTag({
 				content: `${root} [data-slot="scroll-area"] { max-height: 180px; } html { scroll-behavior: auto !important; }`,
 			});
-			// A spacer below the fixture and a scrolled page: the page then has room to scroll both ways, so a reveal that moved it shows at once.
-			const pageRange = await page.evaluate(() => {
+			// A spacer below the fixture, wider than the window, and a page scrolled 200px down and 2px toward the inline end: the page
+			// then has room to scroll both ways on both axes, so a reveal that moved it shows at once, while the 2px stay inside the
+			// gutter beside the account panel and no control leaves the window.
+			const pageRange = await page.evaluate((selector) => {
 				const spacer = document.createElement("div");
 				spacer.style.height = "400px";
+				spacer.style.width = `${window.innerWidth + 400}px`;
 				document.body.append(spacer);
-				window.scrollTo(0, 200);
+				const inlineEnd = getComputedStyle(document.documentElement).direction === "rtl" ? -1 : 1;
+				window.scrollTo(2 * inlineEnd, 200);
 				const scroller = document.scrollingElement;
-				return scroller ? { top: scroller.scrollTop, below: scroller.scrollHeight - scroller.clientHeight - scroller.scrollTop } : null;
-			});
+				const viewport = document
+					.querySelector(`${selector} [data-slot="scroll-area-viewport"]`)
+					?.getBoundingClientRect();
+				if (!scroller || !viewport) return null;
+				return {
+					top: scroller.scrollTop,
+					left: scroller.scrollLeft,
+					expectedLeft: 2 * inlineEnd,
+					below: scroller.scrollHeight - scroller.clientHeight - scroller.scrollTop,
+					sideways: scroller.scrollWidth - scroller.clientWidth,
+					tableInWindow: viewport.left >= 0 && viewport.right <= window.innerWidth,
+				};
+			}, root);
 			expect(pageRange?.top, `${locale} the page is scrolled down`).toBe(200);
 			expect(pageRange?.below, `${locale} the page can scroll further down`).toBeGreaterThanOrEqual(200);
+			expect(pageRange?.sideways, `${locale} the page can scroll sideways`).toBeGreaterThanOrEqual(200);
+			expect(pageRange?.left, `${locale} the page is scrolled 2px toward the inline end`).toBe(pageRange?.expectedLeft);
+			expect(pageRange?.tableInWindow, `${locale} the positions table stays inside the window`).toBe(true);
 			const read = () =>
 				page.evaluate((selector) => {
 					const viewport = document.querySelector<HTMLElement>(`${selector} [data-slot="scroll-area-viewport"]`);
@@ -1099,7 +1259,19 @@ function declareFocusRevealTest(width: (typeof STICKY_POSITION_WIDTHS)[number]) 
 						style.outlineStyle === "none"
 							? 0
 							: Number.parseFloat(style.outlineWidth) + Number.parseFloat(style.outlineOffset);
-					const outline = { top: box.top - reach, left: box.left - reach, right: box.right + reach };
+					const outline = {
+						top: box.top - reach,
+						bottom: box.bottom + reach,
+						left: box.left - reach,
+						right: box.right + reach,
+					};
+					const frame = viewport.getBoundingClientRect();
+					const scrollport = {
+						top: frame.top + viewport.clientTop,
+						bottom: frame.top + viewport.clientTop + viewport.clientHeight,
+						left: frame.left + viewport.clientLeft,
+						right: frame.left + viewport.clientLeft + viewport.clientWidth,
+					};
 					const hit = document.elementFromPoint(box.left + box.width / 2, box.top + box.height / 2);
 					const rtl = getComputedStyle(viewport).direction === "rtl";
 					const cell = active.closest("td, th");
@@ -1108,6 +1280,13 @@ function declareFocusRevealTest(width: (typeof STICKY_POSITION_WIDTHS)[number]) 
 					return {
 						label: active.getAttribute("aria-label") ?? active.textContent?.trim() ?? active.tagName,
 						scrollLeft: viewport.scrollLeft,
+						scrollTop: viewport.scrollTop,
+						outline,
+						scrollport,
+						corner: { left: corner.left, right: corner.right, bottom: corner.bottom },
+						rtl,
+						sticky,
+						inBody,
 						reach,
 						topmost: !!hit && active.contains(hit),
 						underHeader: inBody && outline.top < corner.bottom - 0.5,
@@ -1146,20 +1325,61 @@ function declareFocusRevealTest(width: (typeof STICKY_POSITION_WIDTHS)[number]) 
 					const scroller = document.scrollingElement;
 					return scroller ? { top: scroller.scrollTop, left: scroller.scrollLeft } : { top: 0, left: 0 };
 				});
+			const readTableScroll = () =>
+				page.evaluate((selector) => {
+					const viewport = document.querySelector<HTMLElement>(`${selector} [data-slot="scroll-area-viewport"]`);
+					return viewport ? { left: viewport.scrollLeft, top: viewport.scrollTop } : null;
+				}, root);
+			let visiblePresses = 0;
+			// Where the focused control was before the press: its box after the press moved back by the table's scroll change, on the
+			// axes it scrolls with (the sticky Actions column does not scroll sideways, the sticky header not vertically). A control
+			// that was then clear of the header, the Actions column and the viewport's edges by at least 1px, focus outline
+			// included, needs no reveal, so the press must leave the table's scroll position as it was.
+			const revealProblems = (
+				tableBefore: Awaited<ReturnType<typeof readTableScroll>>,
+				state: Awaited<ReturnType<typeof read>>,
+				step: string,
+			) => {
+				if (!tableBefore || !state) return [];
+				const dx = state.sticky ? 0 : state.scrollLeft - tableBefore.left;
+				const dy = state.inBody ? state.scrollTop - tableBefore.top : 0;
+				const was = {
+					top: state.outline.top + dy,
+					bottom: state.outline.bottom + dy,
+					left: state.outline.left + dx,
+					right: state.outline.right + dx,
+				};
+				const clearOfActions =
+					state.sticky || (state.rtl ? was.left >= state.corner.right + 1 : was.right <= state.corner.left - 1);
+				const clear =
+					clearOfActions &&
+					was.top >= (state.inBody ? state.corner.bottom : state.scrollport.top) + 1 &&
+					was.bottom <= state.scrollport.bottom - 1 &&
+					was.left >= state.scrollport.left + 1 &&
+					was.right <= state.scrollport.right - 1;
+				if (!clear) return [];
+				visiblePresses += 1;
+				if (state.scrollLeft === tableBefore.left && state.scrollTop === tableBefore.top) return [];
+				return [
+					`${locale} ${step}: ${state.label} was already clear of the header and the Actions column, yet the table moved from ${tableBefore.left}/${tableBefore.top} to ${state.scrollLeft}/${state.scrollTop}`,
+				];
+			};
 			const press = async (key: string, step: string) => {
+				const tableBefore = await readTableScroll();
 				const before = await readPageScroll();
 				await page.keyboard.press(key);
 				const after = await readPageScroll();
 				if (before.top !== after.top || before.left !== after.left) {
 					pageMoves.push(`${step}: page moved from ${before.top}/${before.left} to ${after.top}/${after.left}`);
 				}
+				const state = await read();
+				problems.push(...problemsOf(state, step), ...revealProblems(tableBefore, state, step));
+				return { state, tableBefore };
 			};
 			await placeRow(1, 0, "last");
 			await press("Tab", "Tab into a row under the header");
-			problems.push(...problemsOf(await read(), "Tab into a row under the header"));
 			await placeRow(1, 2, "first");
 			await press("Shift+Tab", "Shift+Tab into a row under the header");
-			problems.push(...problemsOf(await read(), "Shift+Tab into a row under the header"));
 
 			await page.evaluate((selector) => {
 				const viewport = document.querySelector<HTMLElement>(`${selector} [data-slot="scroll-area-viewport"]`);
@@ -1179,10 +1399,7 @@ function declareFocusRevealTest(width: (typeof STICKY_POSITION_WIDTHS)[number]) 
 				viewport.scrollLeft = 0;
 				viewport.focus({ preventScroll: true });
 			}, root);
-			for (let step = 0; step < 5; step += 1) {
-				await press("Tab", `header Tab ${step + 1}`);
-				problems.push(...problemsOf(await read(), `header Tab ${step + 1}`));
-			}
+			for (let step = 0; step < 5; step += 1) await press("Tab", `header Tab ${step + 1}`);
 			expect
 				.soft(
 					await page.evaluate(
@@ -1201,16 +1418,9 @@ function declareFocusRevealTest(width: (typeof STICKY_POSITION_WIDTHS)[number]) 
 				viewport.scrollLeft = 0;
 				first.focus({ preventScroll: true });
 			}, root);
-			const readTableScrollLeft = () =>
-				page.evaluate(
-					(selector) =>
-						document.querySelector<HTMLElement>(`${selector} [data-slot="scroll-area-viewport"]`)?.scrollLeft ?? null,
-					root,
-				);
 			let stickyPresses = 0;
 			for (let step = 0; step < 12; step += 1) {
-				const scrollLeftBefore = await readTableScrollLeft();
-				await press("Tab", `row Tab ${step + 1}`);
+				const { state, tableBefore } = await press("Tab", `row Tab ${step + 1}`);
 				const position = await page.evaluate((selector) => {
 					const buttons = [...(document.querySelector(`${selector} tbody tr`)?.querySelectorAll("button") ?? [])];
 					const active = document.activeElement;
@@ -1225,19 +1435,25 @@ function declareFocusRevealTest(width: (typeof STICKY_POSITION_WIDTHS)[number]) 
 					problems.push(`${locale} row Tab ${step + 1} left the first row before its last action`);
 					break;
 				}
-				const state = await read();
-				problems.push(...problemsOf(state, `row Tab ${step + 1}`));
 				if (position.sticky && state) {
 					stickyPresses += 1;
-					if (state.scrollLeft !== scrollLeftBefore) {
-						problems.push(`${locale} ${state.label} moved the table from ${scrollLeftBefore} to ${state.scrollLeft}`);
+					if (state.scrollLeft !== tableBefore?.left) {
+						problems.push(`${locale} ${state.label} moved the table from ${tableBefore?.left} to ${state.scrollLeft}`);
 					}
 				}
 				if (position.last) break;
 			}
 			expect.soft(stickyPresses, `${locale} Tab presses that landed in the Actions column`).toBeGreaterThan(0);
+			expect
+				.soft(visiblePresses, `${locale} presses whose control was already clear before the press`)
+				.toBeGreaterThan(0);
 			expect.soft(problems, locale).toEqual([]);
 			expect.soft(pageMoves, `${locale} page scroll while focus reveals a control`).toEqual([]);
+			expect
+				.soft(await readPageScroll(), `${locale} page scroll after the keyboard steps`)
+				.toEqual({ top: 200, left: pageRange?.expectedLeft });
+			// A page that moved has been reported; the pointer step starts from the same page position either way.
+			await page.evaluate((left) => window.scrollTo(left ?? 0, 200), pageRange?.expectedLeft);
 
 			await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
 			const pointerTarget = await page.evaluate((selector) => {
@@ -1292,7 +1508,9 @@ function declareFocusRevealTest(width: (typeof STICKY_POSITION_WIDTHS)[number]) 
 				)
 				.toEqual({ scrollTop: pointerTarget.scrollTop, scrollLeft: pointerTarget.scrollLeft });
 			await expect(page.getByRole("dialog"), `${locale} no dialog opens from the pointer step`).toHaveCount(0);
-			expect.soft(await readPageScroll(), `${locale} page scroll after the keyboard and pointer steps`).toEqual({ top: 200, left: 0 });
+			expect
+				.soft(await readPageScroll(), `${locale} page scroll after the pointer step`)
+				.toEqual({ top: 200, left: pageRange?.expectedLeft });
 		}
 		expect(outside).toEqual([]);
 	});
