@@ -1132,11 +1132,25 @@ function declareFocusRevealTest(width: (typeof STICKY_POSITION_WIDTHS)[number]) 
 					{ selector: root, rowIndex, focusRow, focusFrom },
 				);
 			const problems: string[] = [];
+			const pageMoves: string[] = [];
+			const readPageScroll = () =>
+				page.evaluate(() => {
+					const scroller = document.scrollingElement;
+					return scroller ? { top: scroller.scrollTop, left: scroller.scrollLeft } : { top: 0, left: 0 };
+				});
+			const press = async (key: string, step: string) => {
+				const before = await readPageScroll();
+				await page.keyboard.press(key);
+				const after = await readPageScroll();
+				if (before.top !== after.top || before.left !== after.left) {
+					pageMoves.push(`${step}: page moved from ${before.top}/${before.left} to ${after.top}/${after.left}`);
+				}
+			};
 			await placeRow(1, 0, "last");
-			await page.keyboard.press("Tab");
+			await press("Tab", "Tab into a row under the header");
 			problems.push(...problemsOf(await read(), "Tab into a row under the header"));
 			await placeRow(1, 2, "first");
-			await page.keyboard.press("Shift+Tab");
+			await press("Shift+Tab", "Shift+Tab into a row under the header");
 			problems.push(...problemsOf(await read(), "Shift+Tab into a row under the header"));
 
 			await page.evaluate((selector) => {
@@ -1158,7 +1172,7 @@ function declareFocusRevealTest(width: (typeof STICKY_POSITION_WIDTHS)[number]) 
 				viewport.focus({ preventScroll: true });
 			}, root);
 			for (let step = 0; step < 5; step += 1) {
-				await page.keyboard.press("Tab");
+				await press("Tab", `header Tab ${step + 1}`);
 				problems.push(...problemsOf(await read(), `header Tab ${step + 1}`));
 			}
 			expect
@@ -1181,7 +1195,7 @@ function declareFocusRevealTest(width: (typeof STICKY_POSITION_WIDTHS)[number]) 
 			}, root);
 			let stickyScrollLeft: number | null = null;
 			for (let step = 0; step < 12; step += 1) {
-				await page.keyboard.press("Tab");
+				await press("Tab", `row Tab ${step + 1}`);
 				const position = await page.evaluate((selector) => {
 					const buttons = [...(document.querySelector(`${selector} tbody tr`)?.querySelectorAll("button") ?? [])];
 					const active = document.activeElement;
@@ -1207,6 +1221,61 @@ function declareFocusRevealTest(width: (typeof STICKY_POSITION_WIDTHS)[number]) 
 				if (position.last) break;
 			}
 			expect.soft(problems, locale).toEqual([]);
+			expect.soft(pageMoves, `${locale} page scroll while focus reveals a control`).toEqual([]);
+
+			await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
+			const pointerTarget = await page.evaluate((selector) => {
+				const viewport = document.querySelector<HTMLElement>(`${selector} [data-slot="scroll-area-viewport"]`);
+				const table = viewport?.querySelector("table");
+				const row = table?.tBodies[0]?.rows[2];
+				const button = row
+					? [...row.cells].slice(0, -1).flatMap((cell) => [...cell.querySelectorAll("button")])[0]
+					: undefined;
+				if (!viewport || !table?.tHead || !button) throw new Error("No positions control for the pointer step");
+				const headerBottom = table.tHead.rows[0].cells[0].getBoundingClientRect().bottom;
+				viewport.scrollLeft = 0;
+				const box = button.getBoundingClientRect();
+				viewport.scrollTop += box.top - (headerBottom - box.height * 0.4);
+				const placed = button.getBoundingClientRect();
+				const x = placed.left + placed.width / 2;
+				const y = (Math.max(placed.top, headerBottom) + placed.bottom) / 2;
+				const hit = document.elementFromPoint(x, y);
+				button.setAttribute("data-pointer-focus-target", "");
+				return {
+					label: button.getAttribute("aria-label") ?? button.textContent?.trim() ?? "",
+					x,
+					y,
+					partlyCovered: placed.top < headerBottom - 0.5 && placed.bottom > headerBottom + 0.5,
+					hittable: !!hit && button.contains(hit),
+					scrollTop: viewport.scrollTop,
+					scrollLeft: viewport.scrollLeft,
+				};
+			}, root);
+			expect(pointerTarget.partlyCovered, `${locale} ${pointerTarget.label} is partly under the header`).toBe(true);
+			expect(pointerTarget.hittable, `${locale} ${pointerTarget.label} is hit-testable`).toBe(true);
+			await page.mouse.move(pointerTarget.x, pointerTarget.y);
+			await page.mouse.down();
+			const pointerFocus = await page.evaluate((selector) => {
+				const viewport = document.querySelector<HTMLElement>(`${selector} [data-slot="scroll-area-viewport"]`);
+				const active = document.activeElement;
+				return {
+					focused: !!active?.hasAttribute("data-pointer-focus-target"),
+					focusVisible: !!active?.matches(":focus-visible"),
+					scrollTop: viewport?.scrollTop,
+					scrollLeft: viewport?.scrollLeft,
+				};
+			}, root);
+			await page.mouse.move(1, 1);
+			await page.mouse.up();
+			expect.soft(pointerFocus.focused, `${locale} a pointer press focuses ${pointerTarget.label}`).toBe(true);
+			expect.soft(pointerFocus.focusVisible, `${locale} pointer focus is not :focus-visible`).toBe(false);
+			expect
+				.soft(
+					{ scrollTop: pointerFocus.scrollTop, scrollLeft: pointerFocus.scrollLeft },
+					`${locale} pointer focus leaves the table where it is`,
+				)
+				.toEqual({ scrollTop: pointerTarget.scrollTop, scrollLeft: pointerTarget.scrollLeft });
+			await expect(page.getByRole("dialog"), `${locale} no dialog opens from the pointer step`).toHaveCount(0);
 		}
 		expect(outside).toEqual([]);
 	});
