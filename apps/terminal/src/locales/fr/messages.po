@@ -8990,12 +8990,12 @@ msgstr "Passer au marché {0}, ordre {sideLabel}"
 #: src/components/trade/mobile/mobile-position-card.tsx
 #: src/components/trade/positions/position-row.tsx
 msgid "Switch to {displayName} market, long position"
-msgstr "Passer au marché {displayName}, position Long"
+msgstr "Passer au marché {displayName}, position à l'achat"
 
 #: src/components/trade/mobile/mobile-position-card.tsx
 #: src/components/trade/positions/position-row.tsx
 msgid "Switch to {displayName} market, short position"
-msgstr "Passer au marché {displayName}, position Short"
+msgstr "Passer au marché {displayName}, position à la vente"
 
 #: src/components/trade/mobile/mobile-orders-tab.tsx
 #: src/components/trade/positions/twap-fill-history-table.tsx

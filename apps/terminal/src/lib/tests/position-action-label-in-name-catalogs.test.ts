@@ -68,6 +68,36 @@ const LABEL_IN_NAME: LabelInName[] = [
 		visible: [{ message: "Reverse" }],
 		name: { message: "Reverse {displayName} position" },
 	},
+	{
+		surface: "phone TP/SL",
+		visible: [{ message: "TP/SL" }],
+		name: { message: "TP/SL for {displayName}" },
+	},
+	{
+		surface: "phone TP/SL edit",
+		visible: [{ message: "TP/SL" }],
+		name: { message: "Edit TP/SL for {displayName}" },
+	},
+	{
+		surface: "phone TP/SL add",
+		visible: [{ message: "TP/SL" }],
+		name: { message: "Add TP/SL for {displayName}" },
+	},
+	{
+		surface: "desktop and phone market button, long",
+		visible: [{ message: "Long" }],
+		name: { message: "Switch to {displayName} market, long position" },
+	},
+	{
+		surface: "desktop and phone market button, short",
+		visible: [{ message: "Short" }],
+		name: { message: "Switch to {displayName} market, short position" },
+	},
+	{
+		surface: "phone isolated margin",
+		visible: [{ message: "Margin" }],
+		name: { message: "Adjust isolated margin for {displayName}" },
+	},
 ];
 
 function translate(entries: PoEntry[], ref: MessageRef, locale: string): string {
