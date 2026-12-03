@@ -399,7 +399,8 @@ export function assertEntryTwapExecutionAllowed(
 	state: EntryOrderExecutionState,
 	now = Date.now(),
 ): void {
-	if (!state.active || typeof state.assetId !== "number" || Number(params.twap.a) !== state.assetId) {
+	if (!state.active) failEntryExecution("inactive");
+	if (typeof state.assetId !== "number" || Number(params.twap.a) !== state.assetId) {
 		failEntryExecution("market-context-mismatch");
 	}
 	const availabilityAge =

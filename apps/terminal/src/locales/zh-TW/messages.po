@@ -8327,6 +8327,10 @@ msgstr "即時資料尚未確認委託更新。重試前請先重新整理；仍
 msgid "The order was never placed, was already canceled, or has filled."
 msgstr "該筆委託未曾送出、已取消或已成交。"
 
+#: src/lib/trade/order-submission-feedback.ts
+msgid "The order was not sent because the order form closed first. Review the order and submit it again."
+msgstr "下單表單已先行關閉，委託未送出。請重新檢視委託內容後再送出。"
+
 #: src/lib/errors/exchange-error-text.ts
 msgid "The order would exceed the maximum position size at the current leverage."
 msgstr "該筆委託因會超過目前槓桿下的最大部位數量而遭拒絕。"
