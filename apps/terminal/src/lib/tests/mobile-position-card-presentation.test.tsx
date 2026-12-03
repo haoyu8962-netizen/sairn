@@ -276,6 +276,19 @@ describe("MobilePositionCard presentation", () => {
 		expect(tpSlButton().textContent).toContain("0.02345");
 		expect(tpSlButton().textContent).toContain("0.0105");
 		expect(container.querySelector<HTMLButtonElement>("button[data-position-pnl-share]")?.disabled).toBe(true);
+
+		renderCard({
+			markets: marketsWith(undefined),
+			position: { ...btcPosition, coin: "NEWCOIN", entryPx: "3866.12345678", liquidationPx: "2866.26936529" },
+			markPx: "3866.1234567",
+			tpSlInfo: { tpPrice: "3000.00000001", slPrice: "2500.5" },
+		});
+
+		expect(metricValue("Entry Price").textContent).toBe("3,866.12345678");
+		expect(metricValue("Liquidation Price").textContent).toBe("2,866.26936529");
+		expect(metricValue("Mark Price").textContent).toBe("3,866.1234567");
+		expect(tpSlButton().textContent).toContain("3,000.00000001");
+		expect(tpSlButton().textContent).toContain("2,500.5");
 	});
 
 	it("keeps every unsigned card number in its own left-to-right run", () => {

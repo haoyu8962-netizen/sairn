@@ -11,7 +11,7 @@ import { getReadyItemCount } from "@/domain/trade/position-toolbar";
 import { useBalanceRows } from "@/hooks/trade/use-balance-rows";
 import { useWalletSession } from "@/hooks/wallet/use-wallet-session";
 import { cn } from "@/lib/cn";
-import { useHyperliquid, useSubscription, useUserPositions } from "@/lib/hyperliquid";
+import { useSubscription, useUserPositions } from "@/lib/hyperliquid";
 import { toBig } from "@/lib/trade/numbers";
 import { useGlobalSettingsActions, usePositionsActiveTab } from "@/stores/use-global-settings-store";
 import { MobileBottomNavSpacer } from "./mobile-bottom-nav";
@@ -22,6 +22,7 @@ import { MobileOrdersTab } from "./mobile-orders-tab";
 import { MobilePositionsTab } from "./mobile-positions-tab";
 import { MobilePositionsPanelView, MobilePositionsTabsView } from "./mobile-positions-tabs-view";
 import { MobileTwapTab } from "./mobile-twap-tab";
+import { useMobileAccountViewIdentity } from "./use-mobile-account-view-identity";
 import { type MobilePositionsDisclosureStates, useMobilePositionsDisclosureStates } from "./use-mobile-disclosure-set";
 
 type TabValue = MobilePositionsTabValue | "transfers";
@@ -65,8 +66,7 @@ export function MobilePositionsView({
 	const tabPreferenceTimerRef = useRef<number | null>(null);
 	const pendingTabPreferenceRef = useRef<TabValue | null>(null);
 	const { address, isConnected } = useWalletSession();
-	const { env } = useHyperliquid();
-	const disclosureIdentity = isConnected && address ? `${env}:${address.toLowerCase()}` : null;
+	const disclosureIdentity = useMobileAccountViewIdentity();
 	const localDisclosureStates = useMobilePositionsDisclosureStates(disclosureIdentity);
 	const activeDisclosureStates =
 		disclosureStates?.identity === disclosureIdentity ? disclosureStates : localDisclosureStates;

@@ -12,6 +12,7 @@ import { MobileMarketBarProvider } from "./mobile-market-bar-provider";
 import { MobileTerminalFrameView, MobileWorkspaceView } from "./mobile-terminal-frame-view";
 import { MobileTradeLayout } from "./mobile-trade-layout";
 import { OfflineBanner } from "./offline-banner";
+import { useMobileAccountViewIdentity } from "./use-mobile-account-view-identity";
 import { useMobilePositionsDisclosureStates } from "./use-mobile-disclosure-set";
 import { useMobileTerminalTab } from "./use-mobile-terminal-tab";
 
@@ -26,8 +27,8 @@ export function MobileTerminal({ className, marketReady = true, orderEntryDraftR
 	const marketsRetained = useHasBeenActive(activeTab === "markets");
 	const { address, isConnected } = useWalletSession();
 	const { env } = useHyperliquid();
-	const disclosureIdentity = isConnected && address ? `${env}:${address.toLowerCase()}` : null;
-	const disclosureStates = useMobilePositionsDisclosureStates(disclosureIdentity);
+	const accountIdentity = isConnected && address ? `${env}:${address.toLowerCase()}` : null;
+	const disclosureStates = useMobilePositionsDisclosureStates(useMobileAccountViewIdentity());
 
 	return (
 		<MobileTerminalFrameView
@@ -85,7 +86,7 @@ export function MobileTerminal({ className, marketReady = true, orderEntryDraftR
 										/>
 									</div>
 									<Activity
-										key={disclosureIdentity ?? "disconnected"}
+										key={accountIdentity ?? "disconnected"}
 										mode={activeTab === "account" ? "visible" : "hidden"}
 									>
 										<div

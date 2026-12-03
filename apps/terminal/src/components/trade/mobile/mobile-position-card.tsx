@@ -2,7 +2,7 @@ import { useLingui } from "@lingui/react/macro";
 import { PencilIcon, ShareIcon } from "@phosphor-icons/react";
 import { type ReactNode, useId, useState } from "react";
 import { TOUCH_PRESS_CLASS, TOUCH_PRESS_FADE_CLASS } from "@/components/ui/touch-press";
-import { HL_PERP_PRICE_MAX_DECIMALS, LIQ_WARNING_PROXIMITY } from "@/config/trade";
+import { LIQ_WARNING_PROXIMITY } from "@/config/trade";
 import { getPerpMarginConstraint } from "@/domain/trade/isolated-margin";
 import type { MarkPriceStatus } from "@/domain/trade/market-price";
 import { getPositionFundingPayment, isLiquidationPriceNear } from "@/domain/trade/position-toolbar";
@@ -12,6 +12,7 @@ import type { Position } from "@/lib/hyperliquid";
 import type { Markets } from "@/lib/hyperliquid/markets";
 import { getMarketDexLabel, getMarketListLabel } from "@/lib/hyperliquid/markets/helper";
 import { formatCollateralAmount, getCollateralSymbol } from "@/lib/trade/collateral-amount";
+import { getMarketPriceFormatOptions } from "@/lib/trade/market-price-format";
 import { toBig, toPlainDecimal } from "@/lib/trade/numbers";
 import type { TpSlOrderInfo } from "@/lib/trade/open-orders";
 import type { Side } from "@/lib/trade/types";
@@ -184,13 +185,15 @@ export function MobilePositionCard({
 	const reverseReason = reverseBlocked ? reverseBlockedReason : null;
 
 	function formatPositionPrice(value: string | null | undefined): string {
-		if (szDecimals === undefined) return formatPrice(value, { decimals: HL_PERP_PRICE_MAX_DECIMALS, style: "decimal" });
+		if (szDecimals === undefined) {
+			return formatPrice(value, { ...getMarketPriceFormatOptions(undefined), style: "decimal" });
+		}
 		return formatPrice(value, { szDecimals, style: "decimal" });
 	}
 
 	function getLiquidationDisplay(): string {
 		if (szDecimals === undefined) {
-			return formatPrice(p.liquidationPx, { decimals: HL_PERP_PRICE_MAX_DECIMALS, style: "decimal" });
+			return formatPrice(p.liquidationPx, { ...getMarketPriceFormatOptions(undefined), style: "decimal" });
 		}
 		return formatLiquidationPrice(p.liquidationPx, szDecimals, { style: "decimal" });
 	}

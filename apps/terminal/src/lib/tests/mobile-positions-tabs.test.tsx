@@ -5,6 +5,7 @@ import { I18nProvider } from "@lingui/react";
 import { act, type ReactNode } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { useMobileAccountViewIdentity } from "@/components/trade/mobile/use-mobile-account-view-identity";
 import {
 	type MobileDisclosureSetState,
 	useMobilePositionsDisclosureStates,
@@ -17,6 +18,7 @@ const storeState = vi.hoisted(() => ({
 	address: "0x1234",
 	env: "Mainnet" as "Mainnet" | "Testnet",
 	isConnected: true,
+	isResolving: false,
 	positions: [] as Array<{ coin: string; dex: string; szi: string }>,
 	snapshotsReady: true,
 }));
@@ -58,6 +60,7 @@ vi.mock("@/hooks/wallet/use-wallet-session", () => ({
 	useWalletSession: () => ({
 		address: storeState.isConnected ? storeState.address : null,
 		isConnected: storeState.isConnected,
+		isResolving: storeState.isResolving,
 	}),
 }));
 
@@ -162,8 +165,8 @@ vi.mock("@/components/trade/mobile/mobile-twap-tab", () => ({
 
 import { MobilePositionsView } from "@/components/trade/mobile/mobile-positions-view";
 
-function SharedDisclosurePositionsView({ visible, identity }: { visible: boolean; identity: string | null }) {
-	const disclosureStates = useMobilePositionsDisclosureStates(identity);
+function SharedDisclosurePositionsView({ visible }: { visible: boolean }) {
+	const disclosureStates = useMobilePositionsDisclosureStates(useMobileAccountViewIdentity());
 	return visible ? (
 		<MobilePositionsView
 			includeBottomNavSpacer={false}
@@ -185,6 +188,7 @@ describe("MobilePositionsView tabs", () => {
 		storeState.address = "0x1234";
 		storeState.env = "Mainnet";
 		storeState.isConnected = true;
+		storeState.isResolving = false;
 		storeState.positions = [];
 		storeState.snapshotsReady = true;
 		setPositionsActiveTab.mockReset();
@@ -522,11 +526,10 @@ describe("MobilePositionsView tabs", () => {
 		storeState.positions = [{ coin: "AAVE", dex: "", szi: "1" }];
 
 		function renderSharedView(visible: boolean) {
-			const identity = storeState.isConnected ? `${storeState.env}:${storeState.address.toLowerCase()}` : null;
 			act(() => {
 				root.render(
 					<I18nProvider i18n={i18n}>
-						<SharedDisclosurePositionsView visible={visible} identity={identity} />
+						<SharedDisclosurePositionsView visible={visible} />
 					</I18nProvider>,
 				);
 			});
@@ -556,16 +559,15 @@ describe("MobilePositionsView tabs", () => {
 		}
 	});
 
-	it("keeps the phone position filters across account tabs and view remounts, and resets them for a new identity", () => {
+	it("keeps the phone position filters across account tabs, view remounts and a resolving session, and resets them for a new identity", () => {
 		vi.useFakeTimers();
 		storeState.positions = [{ coin: "AAVE", dex: "", szi: "1" }];
 
 		function renderSharedView(visible: boolean) {
-			const identity = storeState.isConnected ? `${storeState.env}:${storeState.address.toLowerCase()}` : null;
 			act(() => {
 				root.render(
 					<I18nProvider i18n={i18n}>
-						<SharedDisclosurePositionsView visible={visible} identity={identity} />
+						<SharedDisclosurePositionsView visible={visible} />
 					</I18nProvider>,
 				);
 			});
@@ -601,6 +603,15 @@ describe("MobilePositionsView tabs", () => {
 
 		act(() => container.querySelector<HTMLButtonElement>('[data-testid="filter-short-isolated"]')?.click());
 		expect(filters()).toBe("short/isolated");
+		storeState.isConnected = false;
+		storeState.isResolving = true;
+		renderSharedView(true);
+		expect(filters()).toBe("short/isolated");
+		storeState.isConnected = true;
+		storeState.isResolving = false;
+		renderSharedView(true);
+		expect(filters()).toBe("short/isolated");
+
 		storeState.isConnected = false;
 		renderSharedView(true);
 		storeState.isConnected = true;
