@@ -563,8 +563,8 @@ only network, timeout, 408, 429, and 5xx failures receive bounded retries.
 - After acquiring the per-owner funds-action lock and before requesting a
   deposit signature, refetch geo and fail closed on provider failure, timeout,
   invalid or incomplete IPdata data, proxy signals, or a restricted verdict.
-  IPdata parsing is strict; region-scoped countries such as Canada do not pass
-  without a valid region.
+  IPdata parsing is strict; region-scoped countries (Canada and Ukraine) do
+  not pass without a valid region.
 - A new CCTP source transaction revalidates the selected Hyperliquid owner's
   legal status after its authorization signature and immediately before the
   exact source wallet submits the transaction. LI.FI creation and uncommitted
@@ -713,7 +713,7 @@ At minimum, changes to this flow must cover:
   outer transaction shape, and refresh recovery;
 - a fresh geo refetch occurring inside the funds lock before signature, with
   IPdata timeout, provider error, malformed response, proxy signals, and Canada
-  without a region all failing closed;
+  or Ukraine without a region all failing closed;
 - same-owner funds actions serializing across tabs until the first SDK promise
   settles, with unavailable Web Locks and bounded acquisition waits failing
   closed;

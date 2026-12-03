@@ -65,5 +65,6 @@ ADR 记录采用某个方案的理由、备选方案和后果，完整实现契�
 | [0059](0059-language-aware-startup-fonts.md) | 已在工作树实施（2026-11-27），未合入、未发布 | IBM Plex 声明它自带的全部子集，范围与 Inter 一致；每种语言为它用到的非拉丁子集列一个样例字符（`LOCALE_FONT_SAMPLES`），启动门控与市场概览带上它等字体，上限仍是 3 秒；语言菜单在指针进入、按下或焦点时预热语言名称；热切换语言、按语言预载与 Service Worker 保留子集都不做；契约从每个目录推出所需子集 |
 | [0060](0060-terminal-visual-batch-2.md) | 已在工作树实施（2026-11-29），未合入、未发布 | TradingView 界面强调色改为中性色（文字、图标与实心填充用各主题的 `--action` 及其悬停、按下态，填充上的前景用 `--on-action`），`--chart-accent` 不变；深色仪表盘画布 `#04251f` 改为网格底色 `#1b2429`；终端只保留 IBM Plex Sans 一种网页字体，`font-market-close` 改为 `font-sans` 的别名，删掉 Inter |
 | [0061](0061-terminal-hosting-new-aws-account.md) | 已实施（2026-11-30），线上自当天起由新账号服务（仍是 p42）；仓库侧随本 PR 合入 | 终端迁到另一个 AWS 账号：原样搬 p42，桶改名 `sairn-terminal-2026`，其余沿用 `gatu-*`；域名用 `update-domain-association` 不停机移动；发布身份 `sairn-edge`；官网留在旧账号 |
+| [0062](0062-terms-named-myanmar-and-ukraine-regions.md) | 已在工作树实施（2026-12-03），未合入、未发布 | 按条款 §2.2(b) 把缅甸 `MM` 加进交易受限国家，把克里米亚 `UA-43`、塞瓦斯托波尔 `UA-40`、顿涅茨克 `UA-14`、卢甘斯克 `UA-09` 加进受限地区（整州拦截）；乌克兰响应缺地区时失败关闭；`terminal:check` 对缺项硬失败，清单只接受一种写法；IPdata 编码的核验边界与 IP 区域定位误差写在正文 |
 
 新 ADR 至少包含：状态与日期、上下文、目标/约束、决策、备选方案及利弊、后果与边界、代码/测试/Reference 证据。验证命令与本次执行结果分别标明。文档维护要求见[文档体系](../documentation-system.md)。
