@@ -72,3 +72,5 @@
 - 测试：`privy-fiat-funding.test.ts`、`privy-fiat-funding-host.test.tsx`、`privy-fiat-funding-host-gate.test.tsx`、`toaster-config.test.tsx`（Sonner 计时基准的通用用例）、`use-privy-fiat-funding-offer.test.tsx`、`deposit-method-chooser.test.tsx`、`deposit-modal-withdrawal-routing-guard.test.tsx`（选择页、返回、每次打开回到选择页、先选择再提示切网络）、浏览器套件 `tests/browser/account-actions.pw.ts`（资金表单夹具的选择页）、`build-meta.test.ts`、`security-policy-docs.test.ts`、`deploy/cloudfront/deploy.test.mjs`、`deploy/cloudfront/functions/functions.test.mjs`。
 - 上线材料：[上线验收清单](../privy-card-funding-launch-checklist.md)（含 2026-10-02 已核对的事实）、[法律文本草案](../privy-card-funding-legal-draft.md)（待合格法律审阅）。
 - 外部参考：[Privy useDepositFunds](https://docs.privy.io/wallets/funding/use-deposit-funds)（含 [Test in sandbox mode](https://docs.privy.io/wallets/funding/use-deposit-funds#test-in-sandbox-mode)：沙盒里 no real funds move、目的链须为主网）、[Stripe CSP](https://docs.stripe.com/security/guide#content-security-policy)；SDK 行为来自 `@privy-io/react-auth` 3.46.0 发布产物（`use-headless-crypto-deposit-*.mjs`、`FiatOnrampScreen-*.mjs`）。
+
+2026-12-03 补记：决策 8 中银行卡通知的前排计时由共享 Sonner 处理，翻译后的高度重测保留剩余可读时间。见 [ADR 0019](0019-global-trading-notifications.md)。

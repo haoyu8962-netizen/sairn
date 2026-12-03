@@ -59,6 +59,7 @@ interface OrderEntryData extends OrderEntryDerived {
 	currentLeverage: number;
 	pendingLeverage: number | null;
 	committedLeverage: number | null;
+	hasAccountLeverageSettings: boolean;
 	maxLeverage: number;
 	setPendingLeverage: (value: number) => void;
 	resetPendingLeverage: () => void;
@@ -141,6 +142,7 @@ export function useOrderEntryData({
 		currentLeverage,
 		pendingLeverage,
 		committedLeverage,
+		hasAccountLeverageSettings,
 		maxLeverage,
 		setPendingLeverage,
 		resetPending: resetPendingLeverage,
@@ -161,7 +163,7 @@ export function useOrderEntryData({
 		allowsIsolatedMarginRemoval,
 		subscriptionStatus,
 		subscriptionReceivedAt,
-	} = useAssetLeverage();
+	} = useAssetLeverage(layout);
 
 	const conversionPrice = getConversionPrice(markPx, limitPx);
 	const isSpotMarket = market?.kind === "spot";
@@ -362,6 +364,7 @@ export function useOrderEntryData({
 		currentLeverage,
 		pendingLeverage,
 		committedLeverage,
+		hasAccountLeverageSettings,
 		maxLeverage,
 		setPendingLeverage,
 		resetPendingLeverage,

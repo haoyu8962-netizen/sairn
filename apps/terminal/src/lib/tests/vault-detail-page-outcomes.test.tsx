@@ -30,7 +30,8 @@ const testState = vi.hoisted(() => ({
 }));
 const toastMocks = vi.hoisted(() => ({ error: vi.fn(), success: vi.fn(), warning: vi.fn() }));
 
-vi.mock("sonner", () => ({ toast: toastMocks }));
+const scopedOutcomes = vi.hoisted(() => vi.fn(() => toastMocks));
+vi.mock("@/components/funds-action/account-outcome-toast", () => ({ accountOutcomeToast: scopedOutcomes }));
 vi.mock("@/components/vaults/use-vault-action-controller", async () => {
 	const { useReducer } = await import("react");
 	return {
@@ -166,6 +167,7 @@ describe("VaultDetailPage settled outcomes", () => {
 		render();
 		render();
 
+		expect(scopedOutcomes).toHaveBeenCalledWith({ env: "Mainnet", owner: testState.action.ownerAddress });
 		expect(toastMocks.success).toHaveBeenCalledExactlyOnceWith("Vault withdrawal confirmed", expect.anything());
 		const description = getDescriptionText(toastMocks.success.mock.calls[0]);
 		expect(description).toContain("You received 24.50 USDC.");

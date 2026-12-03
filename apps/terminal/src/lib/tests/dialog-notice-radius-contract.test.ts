@@ -73,6 +73,7 @@ const DIALOG_FILE_NAME = /modal|dialog|drawer|sheet/;
 const DIALOG_ELEMENT = /<(?:AdaptiveModal|Modal|ModalPopup|Drawer|DrawerContent)\b/;
 // Content components that only render inside a dialog but that neither their name nor a dialog primitive reveals.
 const DIALOG_CONTENT_SOURCES = [
+	"components/funds-action/funds-recovery-history-match.tsx",
 	"components/trade/tradebox/deposit/deposit-method-chooser.tsx",
 	"components/trade/tradebox/deposit/deposit-form.tsx",
 	"components/trade/tradebox/bridge/confirmation-screen.tsx",

@@ -21,7 +21,8 @@ interface Props {
 	selector: ReactNode;
 	priceSequence?: number;
 	priceDirection?: "up" | "down" | "flat" | null;
-	priceText: string;
+	priceText: string | null;
+	pricePlaceholderLabel: string;
 	changeClassName: string;
 	changeTitle: string;
 	changeText: string;
@@ -38,6 +39,7 @@ export function MobileMarketBarView({
 	priceSequence,
 	priceDirection,
 	priceText,
+	pricePlaceholderLabel,
 	changeClassName,
 	changeTitle,
 	changeText,
@@ -63,10 +65,12 @@ export function MobileMarketBarView({
 									key={priceSequence}
 									data-direction={priceDirection ?? undefined}
 									className={cn(marketPrice, priceDirection && "use-color-change")}
-									title={priceText}
+									title={priceText ?? undefined}
+									aria-hidden={priceText === null || undefined}
 								>
-									{priceText}
+									{priceText ?? "0"}
 								</span>
+								{priceText === null && <span className="sr-only">{pricePlaceholderLabel}</span>}
 								<div className={cn(marketChange, changeClassName)} title={changeTitle}>
 									{changeText}
 								</div>

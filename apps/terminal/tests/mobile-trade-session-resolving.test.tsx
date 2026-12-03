@@ -12,6 +12,8 @@ const testState = vi.hoisted(() => ({
 	twapTriggerPrice: "",
 	twapStopPrice: "",
 	hasWalletAccess: true,
+	hasAccountLeverageSettings: false,
+	isolatedOnly: false,
 	isSignerLoading: false,
 	signerMode: "owner" as "owner" | "agent",
 	availableBalance: 100,
@@ -110,7 +112,6 @@ vi.mock("@/components/trade/tradebox/trade-form-scale", () => ({ TradeFormScale:
 vi.mock("@/components/trade/tradebox/trade-form-tif", () => ({ TradeFormTif: () => null }));
 vi.mock("@/components/trade/tradebox/trade-form-tp-sl", () => ({ TradeFormTpSl: () => null }));
 vi.mock("@/components/trade/tradebox/trade-form-twap", () => ({ TradeFormTwap: () => null }));
-vi.mock("@/components/trade/tradebox/trade-header", () => ({ TradeHeader: () => null }));
 vi.mock("@/components/trade/tradebox/trade-option-checkboxes", () => ({
 	TradeOptionCheckboxes: ({ children }: { children: ReactNode }) => children,
 }));
@@ -169,6 +170,7 @@ vi.mock("@/hooks/trade/use-order-entry-data", () => ({
 				isLeveraged: testState.kind === "perp",
 			},
 			committedLeverage: null,
+			hasAccountLeverageSettings: testState.hasAccountLeverageSettings,
 			toggleSizeDenomination: testState.toggleSizeDenomination,
 			currentLeverage: 10,
 			executionAvailability: { kind: "perp", maxBaseBySide: { buy: "10", sell: "10" } },
@@ -187,7 +189,7 @@ vi.mock("@/hooks/trade/use-order-entry-data", () => ({
 			isOpenInterestCapped: testState.openInterestCapped,
 			isSwitchingMode: false,
 			leverage: 10,
-			marginMode: "cross",
+			marginMode: testState.isolatedOnly ? "isolated" : "cross",
 			maxLeverage: 50,
 			maxSize: testState.maxSize,
 			orderValue: input.orderValueForSize?.(String(testState.sizeValue)) ?? testState.orderValue,
@@ -250,7 +252,7 @@ vi.mock("@privy-io/wagmi", async () => (await import("@/lib/tests/harness/wallet
 vi.mock("@/lib/hyperliquid", async () => ({
 	...(await import("@/lib/tests/harness/wallet-session-stage")).hyperliquidSessionMock,
 	getMarketCapabilities: () => ({
-		allowsCrossMargin: true,
+		isOnlyIsolated: testState.isolatedOnly,		allowsCrossMargin: true,
 		hasReduceOnly: false,
 		hasTpSl: false,
 		isLeveraged: testState.kind === "perp",
@@ -377,6 +379,8 @@ describe("MobileTradeView order button while the wallet session resolves", () =>
 		window.sessionStorage.clear();
 		resetWalletSessionStage("connected");
 		testState.sizeValue = 1;
+		testState.hasAccountLeverageSettings = false;
+		testState.isolatedOnly = false;
 		testState.orderType = "market";
 		testState.limitPrice = "";
 		testState.availableBalance = 100;
@@ -399,6 +403,29 @@ describe("MobileTradeView order button while the wallet session resolves", () =>
 		await act(async () => root.unmount());
 		container.remove();
 		vi.clearAllMocks();
+	});
+
+	it("shows account settings only when known and preserves the disconnected draft defaults", async () => {
+		const headerSettings = () =>
+			[...container.querySelectorAll('button[aria-haspopup="dialog"]')].map((button) => button.textContent?.trim());
+		expect(headerSettings()).toEqual(["-", "-"]);
+		expect(container.querySelector('button[aria-label="Margin mode"]')).toBeTruthy();
+		expect(container.querySelector('button[aria-label="Leverage"]')).toBeTruthy();
+
+		await show("signed-out");
+		expect(headerSettings()).toEqual(["Cross", "10x"]);
+		await show("reconnecting");
+		expect(headerSettings()).toEqual(["-", "-"]);
+
+		testState.isolatedOnly = true;
+		await show("connected");
+		expect(headerSettings()).toEqual(["Isolated", "-"]);
+		const draft = sizeInput();
+		await show("reconnecting");
+		testState.hasAccountLeverageSettings = true;
+		await show("connected");
+		expect(headerSettings()).toEqual(["Isolated", "10x"]);
+		expect(sizeInput()).toBe(draft);
 	});
 
 	it("checks the disconnected draft's tick and validates its size against the account on connection", async () => {

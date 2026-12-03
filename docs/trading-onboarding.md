@@ -122,14 +122,18 @@ The terminal must preserve this ordering:
    inert), for an external session additionally by that connection client
    being available (it stays inert, as approval-pending, while wagmi is still
    fetching the client after a chain change), plus the unchanged
-   approval-pending, geo and execution guards, and
+   approval-pending, geo and execution guards; while one of these holds the
+   desktop shows Enable Trading disabled and the phone keeps the selected
+   direction disabled instead, both with the desktop-required reason for an
+   Agent-only session ([order-entry parity](order-entry-surface-parity.md)), and
    "Loading wallet..." means the exact embedded owner signer is still being
    established. Only the Arbitrum USDC deposit and the LI.FI bridge need a
    specific network; the deposit switches on demand at submit
    ([CCTP deposits](cctp-deposits.md), Wallet Network).
    `trade-panel-open-interest-cap`, `mobile-trade-size-validation-a11y`
    (a wagmi chain-mismatch error leaves Enable Trading available; Agent-only,
-   owner-loading and client-pending sessions keep it inert),
+   owner-loading and client-pending sessions keep the order button inert under
+   its direction label),
    `use-explicit-agent-approval` (approval on chain 999999),
    `use-terms-acceptance` and `owner-trading-signer` (the default client on
    chain 999999) and `use-connection-wallet-client` pin this.
@@ -493,7 +497,14 @@ only network, timeout, 408, 429, and 5xx failures receive bounded retries.
 - Keep that verification state separate from action-level loading UI. An
   initial Agent query may block the action, but background revalidation must
   not repeatedly disable the explicit Enable Trading entry; registration
-  still refetches the definitive status before requesting a signature.
+  still refetches the definitive status before requesting a signature. Both
+  order surfaces apply this through one formula: only the first Agent or
+  builder-fee check (`isSignerLoading` / `isBuilderFeeLoading`, which follow
+  the query's initial `isLoading`) blocks Enable Trading, while a background
+  refresh, a paused query or a failed check leaves it as the recovery entry.
+  `use-agent-status-cache` samples each of those query states per render,
+  and `deposit-order-cta` and `mobile-trade-size-validation-a11y` pin the
+  two buttons.
 - Establish Connection, Enable Trading, API wallet authorization and Link mobile device read the
   network state at confirmation. If TanStack Query or the browser reports offline, the
   action shows its existing preflight failure immediately. After reconnecting, the user must

@@ -130,6 +130,7 @@ interface UseAssetLeverageReturn {
 	currentLeverage: number;
 	pendingLeverage: number | null;
 	committedLeverage: number | null;
+	hasAccountLeverageSettings: boolean;
 	maxLeverage: number;
 	displayLeverage: number;
 	isDirty: boolean;
@@ -181,7 +182,7 @@ function getLeverageExecutionIntentKind(
 	return "mode";
 }
 
-export function useAssetLeverage(): UseAssetLeverageReturn {
+export function useAssetLeverage(layout: "desktop" | "mobile" = "desktop"): UseAssetLeverageReturn {
 	const {
 		accountAddress,
 		data: currentActiveAssetData,
@@ -271,11 +272,15 @@ export function useAssetLeverage(): UseAssetLeverageReturn {
 	const committedLeverage = committedLeverageSettings?.leverage ?? null;
 	const marginMode = committedLeverageSettings?.mode ?? authoritativeMarginMode;
 	const effectiveLeverage = committedLeverage ?? currentLeverage;
+	const hasAccountLeverageSettings = subscriptionStatus === "success" && onChainLeverage !== null;
+	// An unavailable account snapshot can yield the same 10x fallback as the user's draft.
+	const draftBaseline =
+		layout === "mobile" && isConnected && !hasAccountLeverageSettings ? committedLeverage : effectiveLeverage;
 	const normalizedPendingLeverage =
 		pendingLeverageState?.transactionIdentity === transactionIdentity
 			? normalizeLeverage(pendingLeverageState.value, maxLeverage)
 			: null;
-	const pendingLeverage = normalizedPendingLeverage === effectiveLeverage ? null : normalizedPendingLeverage;
+	const pendingLeverage = normalizedPendingLeverage === draftBaseline ? null : normalizedPendingLeverage;
 	const leverageExecutionStateRef = useRef<LeverageExecutionState>({
 		transactionIdentity,
 		activeAssetSnapshot: currentActiveAssetData,
@@ -344,10 +349,10 @@ export function useAssetLeverage(): UseAssetLeverageReturn {
 		setPendingLeverageState((previous) => {
 			if (previous?.transactionIdentity !== transactionIdentity) return previous;
 			const normalizedValue = normalizeLeverage(previous.value, maxLeverage);
-			if (normalizedValue === effectiveLeverage) return null;
+			if (normalizedValue === draftBaseline) return null;
 			return normalizedValue === previous.value ? previous : { ...previous, value: normalizedValue };
 		});
-	}, [effectiveLeverage, maxLeverage, transactionIdentity]);
+	}, [draftBaseline, maxLeverage, transactionIdentity]);
 
 	useEffect(() => {
 		const committedSettings = committedLeverageSettingsState;
@@ -399,13 +404,13 @@ export function useAssetLeverage(): UseAssetLeverageReturn {
 				setPendingLeverageState(null);
 				return;
 			}
-			if (clamped === effectiveLeverage) {
+			if (clamped === draftBaseline) {
 				setPendingLeverageState(null);
 			} else {
 				setPendingLeverageState({ transactionIdentity, value: clamped });
 			}
 		},
-		[effectiveLeverage, isConnected, maxLeverage, transactionIdentity],
+		[draftBaseline, isConnected, maxLeverage, transactionIdentity],
 	);
 
 	const resetPending = useCallback(() => {
@@ -594,6 +599,7 @@ export function useAssetLeverage(): UseAssetLeverageReturn {
 		currentLeverage,
 		pendingLeverage,
 		committedLeverage,
+		hasAccountLeverageSettings,
 		maxLeverage,
 		displayLeverage,
 		isDirty,

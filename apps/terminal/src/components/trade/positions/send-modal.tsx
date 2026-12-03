@@ -19,6 +19,7 @@ import {
 import { type ChangeEvent, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
 import { StatusGlyph } from "@/components/brand/status-glyph";
+import { accountOutcomeToast } from "@/components/funds-action/account-outcome-toast";
 import { NumberInput } from "@/components/ui/number-input";
 import { DEFAULT_QUOTE_TOKEN } from "@/config/app";
 import { exceedsBalance, getTokenTransferDecimals, isAmountWithinBalance } from "@/domain/market";
@@ -602,6 +603,7 @@ function SendModalBody({ onOpenChange, initialAsset, initialAccountType, open }:
 		const submissionSequence = ++submissionSequenceRef.current;
 		const method = usesTradingAccount || activeAccountType === "perp" ? "sendAsset" : "spotSend";
 		const dex = usesTradingAccount ? "spot" : "";
+		const toast = accountOutcomeToast({ env, owner: clientKey });
 		const submission: SendSubmission = {
 			identity: submissionIdentity,
 			sequence: submissionSequence,

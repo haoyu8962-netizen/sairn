@@ -183,6 +183,10 @@ msgstr "{positionCount, plural, one {يرسل هذا أمر إغلاق بسعر 
 msgid "{requestedPercent}% requested; {effectivePercent}% after size precision"
 msgstr "طُلب {requestedPercent}٪؛ {effectivePercent}٪ بعد تطبيق دقة الحجم"
 
+#: src/components/trade/tradebox/order-toast.tsx
+msgid "{summary} <0>{filledSize}</0>"
+msgstr "{summary} <0>{filledSize}</0>"
+
 #: src/components/trade/tradebox/bridge/success-screen.tsx
 msgid "{totalSeconds} seconds"
 msgstr "{totalSeconds} ثانية"
@@ -327,7 +331,7 @@ msgstr "قد يُنفَّذ أمر TP/SL بسعر السوق بانزلاق كب
 msgid "A new delegation is locked to this validator for one day. Rewards are distributed daily and automatically redelegated."
 msgstr "يُقفل التفويض الجديد لدى جهة التحقق هذه لمدة يوم واحد. تُوزّع المكافآت يوميًا ويُعاد تفويضها تلقائيًا."
 
-#: src/components/funds-action/funds-action-recovery-host.tsx
+#: src/components/funds-action/funds-recovery-history-match.tsx
 msgid "A new exact history event matches this request. Open the related page to verify fresh account state; the record remains locked until both checks pass."
 msgstr "يطابق حدث جديد ودقيق في السجل هذا الطلب. افتح الصفحة ذات الصلة للتحقق من حالة الحساب الحديثة؛ ويظل السجل مقفلًا حتى ينجح التحققان."
 
@@ -10930,6 +10934,7 @@ msgstr "تعذّر التحقق من مسار السحب الحالي في Hyper
 msgid "Unable to verify withdrawal eligibility. Request was not submitted."
 msgstr "تعذر التحقق من أهلية السحب. لم يتم إرسال الطلب."
 
+#: src/components/trade/mobile/mobile-market-bar.tsx
 #: src/components/trade/positions/position-reverse-confirmation-modal.tsx
 #: src/components/trade/tradebox/account-mode-modal.tsx
 #: src/components/vaults/vault-detail-view.tsx

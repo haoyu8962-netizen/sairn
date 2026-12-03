@@ -183,6 +183,10 @@ msgstr "{positionCount, plural, one {Esto envía un cierre a mercado para la pos
 msgid "{requestedPercent}% requested; {effectivePercent}% after size precision"
 msgstr "Se solicitó el {requestedPercent} %; queda en el {effectivePercent} % tras aplicar la precisión del tamaño"
 
+#: src/components/trade/tradebox/order-toast.tsx
+msgid "{summary} <0>{filledSize}</0>"
+msgstr "{summary} <0>{filledSize}</0>"
+
 #: src/components/trade/tradebox/bridge/success-screen.tsx
 msgid "{totalSeconds} seconds"
 msgstr "{totalSeconds} segundos"
@@ -327,7 +331,7 @@ msgstr "Un TP/SL a mercado puede ejecutarse con un deslizamiento elevado debido 
 msgid "A new delegation is locked to this validator for one day. Rewards are distributed daily and automatically redelegated."
 msgstr "Una nueva delegación está bloqueada en este validador por un día. Las recompensas se distribuyen diariamente y se redelegan automáticamente."
 
-#: src/components/funds-action/funds-action-recovery-host.tsx
+#: src/components/funds-action/funds-recovery-history-match.tsx
 msgid "A new exact history event matches this request. Open the related page to verify fresh account state; the record remains locked until both checks pass."
 msgstr "Un nuevo evento exacto del historial coincide con esta solicitud. Abre la página relacionada para verificar el estado actualizado de la cuenta; el registro permanecerá bloqueado hasta que se completen ambas comprobaciones."
 
@@ -10930,6 +10934,7 @@ msgstr "No se puede verificar la ruta de retiro actual de Hyperliquid."
 msgid "Unable to verify withdrawal eligibility. Request was not submitted."
 msgstr "No se pudo verificar la elegibilidad para el retiro. La solicitud no se ha enviado."
 
+#: src/components/trade/mobile/mobile-market-bar.tsx
 #: src/components/trade/positions/position-reverse-confirmation-modal.tsx
 #: src/components/trade/tradebox/account-mode-modal.tsx
 #: src/components/vaults/vault-detail-view.tsx

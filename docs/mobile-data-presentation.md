@@ -69,6 +69,7 @@
 | 桌面账户页签（持仓、当前委托、余额、成交历史、资金费、委托历史、TWAP 及其历史与成交、充值提现） | 忙碌占位（`aria-busy`）代替连接那一句；页签不卸载，筛选与工具栏保留；不发请求 | 各页签的「Connect your wallet to view …」。十个页签的这句话都经共用的 `ConnectPlaceholder` 渲染，不各自判断。余额页签对邮箱会话显示的「Open Deposit to prepare your email wallet.」不受影响 |
 | API 钱包授权与删除弹窗（`/api-wallet`，桌面与手机） | 弹窗不关、不清空：沿用会话最后一次定下的账户、签名器与会话模式（`useFundsSessionHold` 与 `useHeldWhileResolving`，与资金弹窗同一个保留），复核中的输入、一次性密钥、预检与核对读取和等待钱包签名的批准都保留，读取按动作自己的 owner 发出，签名进度文案按开始签名时的签名方式显示。钱包在会话定下之后才签完的批准照常给出结果；在解析中签完的，批准钩子不发送，弹窗回到复核页并显示「The active wallet or network changed. Review the account and try again.」。确认按钮在解析中禁用（与资金弹窗的提交禁用相同）；在重新渲染之前落下的点击，以及在解析中才读完的预检，都不签名，复核页显示「Fresh API wallet data could not be verified before signing.」；「Verify again」在解析中照常按 owner 读取 | 换了账户或签名器、切到 Agent-only、切换网络或退出登录时，密钥、动作与执行租约立即清除。已登录的会话失去钱包且没有出现别的账户（[实践指南](wallet-session-reconnect-practice.md) E2）时只保留一种：授权成功但密钥还没保存的弹窗，仍可下载、确认并点完成；其余阶段照旧清除，包括已经发出的批准（2026-12-03） |
 | 下单按钮（桌面与手机） | 保留动作名称（桌面「Place Buy Order」、手机「Buy」）并禁用，点击不提交、不打开连接窗口。两端共用 `getOrderActionStage` 的同一个分支（[下单表单对齐](order-entry-surface-parity.md)） | 「Connect Wallet」，可点击 |
+| 手机下单表单的保证金模式与杠杆（行情栏下方的两个值与设置抽屉） | 两个值显示短横线（只支持逐仓的市场照常显示逐仓），抽屉标为忙碌（`aria-busy`）并禁用确认，只显示这次开窗中最后一次已确认的值，没有时不显示数值，不显示未连接时的默认杠杆（2026-12-03）。已知缺口：解析中交易身份变为 `disconnected`，`useAssetLeverage` 清空待定杠杆，抽屉按新的表单 key 重挂载，杠杆与模式草稿丢失，会话恢复为同一账户后显示已确认值；改动前同样丢失（改动前显示未连接的默认值并允许编辑）。这与 AGENTS.md「钱包会话解析中的入口保留用户草稿」不一致，修法要在解析期间保持 `useAssetLeverage` 的交易身份或另设草稿身份，涉及执行守卫，待运营方决定（[PR #67 评审修复记录](work-memory/sessions/2026-12-03-pr67-review-fixes.md)） | 默认杠杆与本地模式，可编辑，与以前相同 |
 | 手机账户页（地区检查未解析） | 已连接账户的 Deposit、Withdraw、Perps / Spot 与 Bridge 保留并禁用，不显示地区文字 | 地区确认受限时整块隐藏并显示限制说明，与以前相同 |
 
 不算解析中的一种情形：邮箱会话的钱包还在静默创建时目录里没有钱包，这些入口仍按未连接展示（协议门控另有自己的等待，见下一节）。10 秒上限与头部菜单 30 秒后出现的「重新加载页面」互不影响：10 秒到 30 秒之间，这些入口按未连接展示，头部仍是连接中的指示（[交易引导规范](trading-onboarding.md)）。
@@ -106,6 +107,9 @@
 - 缺少模式、未识别值以及 HTTP / WebSocket 模式冲突使用 `account-mode-unresolved`，保持静默并禁用动作。当前归一化的 `unknown` 也包括来源冲突，不能把它全部当成已确认的不支持模式。
 - 两类禁用原因不改变 `available`、资金分类或提交前账户模式与身份复核。恢复和切换模式不得卸载已打开的弹窗或丢失输入草稿。
 - 桌面与移动持仓均安静展示读取状态。读取错误/过期优先于加载占位，且不标记为正在加载；订阅已 active 但首份快照未到达的保护必须保留，错误、过期和未知快照不得显示确认空持仓。
+- 手机上「当前委托」与 TWAP 的页签分别等待自己的第一份快照。订阅已建立但首份快照未到时，计数位继续转圈。收到当前快照后才显示条数，包括真实的零条。两个页签用同一条规则：回到前台、网络恢复或出错重试时流在重新订阅，即使还留着已过期的旧快照，计数位也都转圈。
+- 手机合约下单表单在会话解析中、或已连接账户的当前市场设置尚未确认时，用短横线占住保证金模式和杠杆值的位置。只支持逐仓的市场可直接显示逐仓。行情栏的杠杆上限取自市场元数据。交易授权的首次检查进行中时，下单按钮保留所选方向并禁用；首次检查结束后，后台复查、离线暂停和检查失败都不收回可点击的「Enable Trading」，与桌面一致，它是恢复入口，签名前由授权流程重新取权威状态（[交易引导](trading-onboarding.md) Agent 验证一节）。Agent-only 会话在任何阶段都显示需到桌面完成授权的原因。
+- 从这两个占位进入手机设置抽屉时，可关闭抽屉、切换到可用的账户类型设置。仓位设置以当前身份和市场的已确认值初始化。同一钱包会话下账户数据刷新或订阅重连期间保留本次编辑，数据恢复后按当前值判断是否有改动；钱包会话本身重连时不保留，见「钱包会话解析中」表的手机仓位设置一行。
 
 依据：2026-09-09 核对 [Hyperliquid 账户模式文档](https://hyperliquid.gitbook.io/hyperliquid-docs/trading/account-abstraction-modes)，Standard / Manual、统一账户与组合保证金为当前模式，DEX abstraction 已停用；[官方 Python SDK 示例](https://github.com/hyperliquid-dex/hyperliquid-python-sdk/blob/master/examples/user_abstraction.py) 将 `default` 明确作为 Agent 设置模式前的状态。项目锁定的 [SDK 0.33.3 userAbstraction](https://github.com/nktkas/hyperliquid/blob/v0.33.3/src/api/info/_methods/userAbstraction.ts) 返回类型包含 `default`；该方法只校验请求并直接返回传输结果，因此终端仍须防御未识别响应。以上区分仅修正展示与原因分类，不新增模式支持。2026-10-12 的 [ADR 0041](adr/0041-automatic-unified-account-for-new-accounts.md) 同样不新增对 `default` 的支持：它让新账号离开 `default`，并规定离开之前各处显示什么。
 
@@ -326,6 +330,8 @@ pnpm --dir apps/terminal exec vitest run \
 ## 行情标题的数据来源
 
 移动端顶部价格与桌面现货价格统一取当前有效资产上下文的 `midPx`，仅在其缺失或为 null 时回退到同一上下文的 `markPx`。价格和 24 小时变化使用同一上下文的 `prevDayPx`，不混入 BBO、allMids 或其他市场的值。失效、错市场及缺少接收时间的上下文保持安静占位；非法或非正 mid 不作为正常空值回退。数据源、市场、网络切换或重连时建立新的颜色反馈基准。桌面合约“标记”仍使用标记价，盘口中间价仍只使用服务端 mid。
+
+2026-12-03 用户指定手机行情栏主价格在没有有效报价时显示单个 `0`。读屏提示价格不可用。首份有效报价按当前市场的价格精度和用户的数字格式展示，并建立新的涨跌颜色基准。占位数字仅用于这一处显示。
 
 市场选择器（桌面弹层与手机全屏列表是同一组件 `TokenSelectorRow`，共用 `useTokenSelector` 与列定义）按同一规则取价（`domain/market/selector-quote.ts`）：
 

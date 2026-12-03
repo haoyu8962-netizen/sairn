@@ -8,6 +8,7 @@ import { HL_ALL_DEXS } from "@/config/app";
 import { isRtlLocale } from "@/config/i18n";
 import { MOBILE_POSITIONS_TABS, type MobilePositionsTabValue } from "@/config/trade";
 import { getReadyItemCount } from "@/domain/trade/position-toolbar";
+import { getTwapViewState } from "@/domain/trade/twap";
 import { useBalanceRows } from "@/hooks/trade/use-balance-rows";
 import { useWalletSession } from "@/hooks/wallet/use-wallet-session";
 import { cn } from "@/lib/cn";
@@ -98,8 +99,14 @@ export function MobilePositionsView({
 		{ user: address ?? "0x0", dex: HL_ALL_DEXS },
 		{ enabled: isConnected && !!address },
 	);
-	const isLoadingOrders = ordersStatus === "subscribing" || ordersStatus === "idle";
-	const isLoadingTwap = twapStatesStatus === "subscribing" || twapStatesStatus === "idle";
+	const isLoadingOrders = isAwaitingSnapshot(ordersStatus, ordersEvent !== undefined);
+	const isLoadingTwap = isAwaitingSnapshot(twapStatesStatus, twapStatesEvent !== undefined);
+	const twapViewState = getTwapViewState({
+		isConnected,
+		status: twapStatesStatus,
+		hasData: twapStatesEvent !== undefined,
+		isStale: twapStatesStale,
+	});
 
 	useEffect(() => {
 		if (storedActiveTab === activeTab) {
@@ -163,7 +170,7 @@ export function MobilePositionsView({
 	});
 	const twapCount = getReadyItemCount({
 		isConnected,
-		isReady: twapStatesStatus === "active" && !twapStatesStale && twapStatesEvent !== undefined,
+		isReady: twapViewState === "ready",
 		count: twapStatesEvent?.states?.length ?? 0,
 	});
 	const balancesCount = getReadyItemCount({
@@ -345,4 +352,8 @@ function getHorizontalTabScrollDelta(
 function resolveMobilePositionsTab(value: string, hasTransfersTab: boolean): TabValue {
 	if (hasTransfersTab && value === PORTFOLIO_TRANSFERS_TAB.value) return PORTFOLIO_TRANSFERS_TAB.value;
 	return MOBILE_POSITIONS_TAB_VALUES.has(value) ? (value as TabValue) : "positions";
+}
+
+function isAwaitingSnapshot(status: string, hasData: boolean): boolean {
+	return status === "subscribing" || status === "idle" || (status === "active" && !hasData);
 }
