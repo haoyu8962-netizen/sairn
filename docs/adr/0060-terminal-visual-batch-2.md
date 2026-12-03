@@ -1,6 +1,6 @@
 # ADR 0060：终端视觉第二批：图表强调色中性化、仪表盘画布并入网格底色、字体统一为 IBM Plex Sans
 
-- 状态：已在工作树实施（2026-11-29），分支 `claude/trading-terminal-design-audit-914b62`，未推送、未合入、未发布。三项决定由运营方在 2026-11-29 选定：第二批选型对比页给每道题三个方案，运营方回复「第二批：1-A、2-A、3-A」。
+- 状态：已在工作树实施（2026-11-29），分支 `claude/trading-terminal-design-audit-914b62`，未推送、未合入、未发布。三项决定由运营方在 2026-11-29 选定：第二批选型对比页给每道题三个方案，运营方回复「第二批：1-A、2-A、3-A」。 2026-12-03 补记：本 ADR 与同日的对抗审查修复（`0cfdbf4a`、`df73fe7c`、`fd6f838b` 等）经 PR #46（合并提交 `278261c9`）于 2026-11-29 进 `main`，2026-11-30 随 p43（`cloudfront-2026-11-30-p43`，`13ec6b9d`）发布（[p43 发布记录](../work-memory/sessions/2026-11-30-cloudfront-release-p43.md)）。
 - 关联：[ADR 0028](0028-brand-accent-colors.md)（品牌色。它的第 41 行把 TradingView 样式表和 `--chart-accent` 列为不改；本 ADR 只改样式表里的界面强调色，`--chart-accent` 仍然不变）；[ADR 0059](0059-language-aware-startup-fonts.md)（按语言等待字体子集。本 ADR 删掉 Inter 之后，等待的字体从两种变成一种）；[ADR 0010](0010-blank-until-ready-startup.md)（启动先空白，等字体就绪再显示）；`.claude/rules/design-tokens.md`；`.claude/rules/startup-rendering.md`；`docs/runtime-guardrails.md` §4；[任务记录](../work-memory/sessions/2026-11-29-terminal-visual-audit-batch-2.md)。
 
 ## 背景

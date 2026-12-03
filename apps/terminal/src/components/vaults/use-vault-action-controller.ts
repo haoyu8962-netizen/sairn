@@ -2,6 +2,10 @@ import { msg } from "@lingui/core/macro";
 import { useLingui } from "@lingui/react/macro";
 import {
 	assertExchangeSigningDeadline,
+	EXCHANGE_ACTION_START_DEADLINE_MS,
+	ExchangeActionDeadlineError,
+	type ExchangeSigningDeadlineSlot,
+	hasExchangeActionDeadlinePassed,
 	startExchangeActionDeadline,
 } from "@sairn/hl-react/internal/exchange/request-scheduler";
 import { useEffect, useMemo, useRef, useState } from "react";
@@ -34,6 +38,7 @@ import {
 	transitionFundsAction,
 } from "@/components/funds-action/funds-action-state";
 import { compareFundsAmounts, scaleFundsAmount, USDC_ATOMIC_DECIMALS } from "@/components/funds-action/funds-amount";
+import { untilAborted } from "@/domain/trade/funds-action-availability";
 import { useGeoRestriction } from "@/hooks/use-geo-restriction";
 import { useReconnectWallet, useWalletSession } from "@/hooks/wallet/use-wallet-session";
 import { type ActionFailure, classifyActionErrorOr, describeActionFailure } from "@/lib/errors/action-error";
@@ -187,6 +192,8 @@ export function useVaultActionController({
 	const mountedRef = useRef(true);
 	const requestLeaseRef = useRef<VaultRequestLease | null>(null);
 	const preflightAbortRef = useRef<AbortController | null>(null);
+	/** The checks after Confirm that Close and Back may still cancel: nothing has been stored or signed yet. */
+	const dismissablePreflightRef = useRef<AbortController | null>(null);
 	const executionLeaseRef = useRef<VaultExecutionLease | null>(null);
 	const hydratedRecoveryMarkerIdRef = useRef<string | null>(null);
 
@@ -542,18 +549,42 @@ export function useVaultActionController({
 
 	function back() {
 		const current = actionRef.current;
-		if (!current || current.isPreflighting) return;
+		if (!current) return;
 		const nextState = transitionFundsAction(current.state, { type: "back" });
 		if (nextState === current.state) return;
-		updateAction({ ...current, state: nextState, error: undefined });
+		if (!current.isPreflighting) {
+			updateAction({ ...current, state: nextState, error: undefined });
+			return;
+		}
+		if (!cancelDismissablePreflight()) return;
+		updateAction({
+			...current,
+			id: createActionEpoch(current.identityKey),
+			state: nextState,
+			error: undefined,
+			isPreflighting: false,
+		});
 	}
 
 	function close() {
 		const current = actionRef.current;
-		if (!current || current.isPreflighting || isFundsActionLocked(current.state)) return;
+		if (!current || isFundsActionLocked(current.state)) return;
+		if (current.isPreflighting && !cancelDismissablePreflight()) return;
 		executionLeaseRef.current = null;
 		if (current.marker?.id) hydratedRecoveryMarkerIdRef.current = current.marker.id;
 		updateAction(null);
+	}
+
+	/**
+	 * Ends the checks after Confirm until their marker is stored: the ledger read and the wait for the marker lock are
+	 * aborted, and the other reads are no longer awaited but finish on their own.
+	 */
+	function cancelDismissablePreflight(): boolean {
+		const preflight = dismissablePreflightRef.current;
+		if (!preflight) return false;
+		dismissablePreflightRef.current = null;
+		preflight.abort(new VaultActionContextChangedError());
+		return true;
 	}
 
 	async function confirm(): Promise<void> {
@@ -574,6 +605,8 @@ export function useVaultActionController({
 		const preflightAbort = new AbortController();
 		preflightAbortRef.current?.abort();
 		preflightAbortRef.current = preflightAbort;
+		dismissablePreflightRef.current = preflightAbort;
+		const stopDeadline = abortAtSigningDeadline(preflightAbort);
 		updateAction({ ...current, isPreflighting: true, error: undefined });
 
 		let marker: FundsActionReference | undefined;
@@ -598,21 +631,24 @@ export function useVaultActionController({
 				spot: freshSnapshot(spotClearinghouseQuery.refetch({ cancelRefetch: true })),
 			};
 			const [legal, geoResult, requirements, freshDetail, freshEquities, freshAccountAbstraction, freshHistory] =
-				await Promise.all([
-					legalStatus.refetch(),
-					geo.retry(),
-					tradingStatus.refetchSigner(),
-					detailQuery.refetch({ cancelRefetch: true }),
-					equitiesQuery.refetch({ cancelRefetch: true }),
-					accountAbstractionQuery.refetch({ cancelRefetch: true }),
-					fetchFundsActionLedger({
-						info: hyperliquid.info,
-						pacer: getFundsActionLedgerPacer(startRoute.env),
-						signal: preflightAbort.signal,
-						startTime: getFundsActionHistoryStartTime(startedAt),
-						user: ownerAddress,
-					}),
-				]);
+				await untilAborted(
+					Promise.all([
+						legalStatus.refetch(),
+						geo.retry(),
+						tradingStatus.refetchSigner(),
+						detailQuery.refetch({ cancelRefetch: true }),
+						equitiesQuery.refetch({ cancelRefetch: true }),
+						accountAbstractionQuery.refetch({ cancelRefetch: true }),
+						fetchFundsActionLedger({
+							info: hyperliquid.info,
+							pacer: getFundsActionLedgerPacer(startRoute.env),
+							signal: preflightAbort.signal,
+							startTime: getFundsActionHistoryStartTime(startedAt),
+							user: ownerAddress,
+						}),
+					]),
+					preflightAbort.signal,
+				);
 			assertVaultActionCurrent(
 				current,
 				actionRef.current,
@@ -640,7 +676,10 @@ export function useVaultActionController({
 			if (freshDetail.error || freshEquities.error || (current.action === "deposit" && freshAccountAbstraction.error)) {
 				throw new LocalizedActionError(VAULT_DATA_UNVERIFIED);
 			}
-			const balance = await awaitVaultBalance(current.action, accountAbstraction, balanceReads);
+			const balance = await untilAborted(
+				awaitVaultBalance(current.action, accountAbstraction, balanceReads),
+				preflightAbort.signal,
+			);
 			assertVaultActionCurrent(
 				current,
 				actionRef.current,
@@ -705,8 +744,18 @@ export function useVaultActionController({
 				mountedRef.current,
 				preflightAbort.signal,
 			);
-			const acquired = await acquireFundsActionMarker(marker);
+			const acquired = await acquireFundsActionMarker(marker, {
+				signal: preflightAbort.signal,
+				canStore: () => {
+					abortIfSigningDeadlinePassed(deadline, preflightAbort);
+					return !preflightAbort.signal.aborted;
+				},
+				onStored: () => {
+					if (dismissablePreflightRef.current === preflightAbort) dismissablePreflightRef.current = null;
+				},
+			});
 			markerAcquired = acquired;
+			abortIfSigningDeadlinePassed(deadline, preflightAbort);
 			assertVaultActionCurrent(
 				current,
 				actionRef.current,
@@ -718,6 +767,7 @@ export function useVaultActionController({
 			if (!acquired) {
 				throw new LocalizedActionError(MARKER_NOT_STORED);
 			}
+			stopDeadline();
 
 			const awaitingState = transitionFundsAction(current.state, { type: "requestAuthorization" });
 			const awaitingAction = { ...current, state: awaitingState, marker, isPreflighting: false };
@@ -759,7 +809,11 @@ export function useVaultActionController({
 			if (!isVaultActionEpochCurrent(current, actionRef.current, routeIdentityRef.current, mountedRef.current)) return;
 			await reconcileSubmittedAction(current.id, marker);
 		} catch (error) {
+			stopDeadline();
+			const failure = getPreflightError(error, preflightAbort.signal);
+			preflightAbort.abort();
 			if (preflightAbortRef.current === preflightAbort) preflightAbortRef.current = null;
+			if (dismissablePreflightRef.current === preflightAbort) dismissablePreflightRef.current = null;
 			executionLeaseRef.current = null;
 			if (marker && markerAcquired) await removeFundsActionMarkerSafely(marker.id);
 			const latest = actionRef.current;
@@ -773,7 +827,7 @@ export function useVaultActionController({
 			updateAction({
 				...latest,
 				isPreflighting: false,
-				error: getVaultActionFailure(error),
+				error: getVaultActionFailure(failure),
 			});
 		}
 	}
@@ -1155,6 +1209,34 @@ function parseVaultReconciliationState(
 		withdrawable: getVaultBalance(balanceSource, balanceSnapshots),
 		balanceSource: freshBalanceSource,
 	};
+}
+
+/**
+ * Aborts the checks between Confirm and the signature once the click's deadline passes (ADR 0053), so a slow or
+ * rate-limited read ends there with nothing signed instead of keeping the dialog busy. It is armed on the click's
+ * synchronous path, right after the deadline starts; the returned function disarms it.
+ */
+function abortAtSigningDeadline(controller: AbortController): () => void {
+	const timer = setTimeout(
+		() => controller.abort(new ExchangeActionDeadlineError()),
+		EXCHANGE_ACTION_START_DEADLINE_MS,
+	);
+	return () => clearTimeout(timer);
+}
+
+/**
+ * Ends the checks as `abortAtSigningDeadline` does once the click's deadline has passed by the clock, for the moments
+ * that must not wait for its timer: a busy or hidden page can run a lock callback or a continuation before it.
+ */
+function abortIfSigningDeadlinePassed(deadline: ExchangeSigningDeadlineSlot, controller: AbortController): void {
+	if (!controller.signal.aborted && hasExchangeActionDeadlinePassed(deadline)) {
+		controller.abort(new ExchangeActionDeadlineError());
+	}
+}
+
+/** The deadline, when it is what stopped the checks, rather than the cancellation or context check it caused. */
+function getPreflightError(error: unknown, signal: AbortSignal): unknown {
+	return signal.reason instanceof ExchangeActionDeadlineError ? signal.reason : error;
 }
 
 function waitForReconciliationAttempt(): Promise<void> {

@@ -2,14 +2,14 @@
 
 import { createHash } from "node:crypto";
 import { i18n } from "@lingui/core";
-import { ApiRequestError } from "@nktkas/hyperliquid";
+import { ApiRequestError, HttpRequestError } from "@nktkas/hyperliquid";
 import {
 	type ExchangeSigningDeadlineSlot,
 	hasExchangeActionDeadlinePassed,
 } from "@sairn/hl-react/internal/exchange/request-scheduler";
 import { act } from "react";
 import type { Root } from "react-dom/client";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import {
 	clearFundsActionMarkersForTests,
 	createFundsActionReference,
@@ -18,7 +18,10 @@ import {
 	getFundsActionMarkers,
 	persistFundsActionMarker,
 } from "@/components/funds-action/funds-action-marker";
-import { getFundsActionHistoryStartTime } from "@/components/funds-action/funds-action-reconciliation";
+import {
+	FUNDS_ACTION_HISTORY_LOOKBACK_MS,
+	getFundsActionHistoryStartTime,
+} from "@/components/funds-action/funds-action-reconciliation";
 import type { VaultDetail, VaultOwnerView, VaultOwnerViewState } from "@/components/vaults/domain/vaults";
 import { createVaultIdentityKey, useVaultActionController } from "@/components/vaults/use-vault-action-controller";
 import { describeActionFailure } from "@/lib/errors/action-error";
@@ -195,6 +198,65 @@ function deferred<T>() {
 		resolve = resolvePromise;
 	});
 	return { promise, resolve };
+}
+
+interface HeldMarkerLock {
+	signal: AbortSignal | undefined;
+	grant(): void;
+}
+
+/**
+ * Holds the next marker-lock request until the test grants it. Like the browser's Web Locks, a request whose signal
+ * aborts before the grant gives up the wait and rejects with the signal's reason.
+ */
+function holdMarkerLock(): HeldMarkerLock[] {
+	const requests: HeldMarkerLock[] = [];
+	mocks.locksRequest.mockImplementationOnce(
+		(_name: string, options: LockOptions, callback: (lock: object) => unknown) =>
+			new Promise((resolve, reject) => {
+				const { signal } = options;
+				function giveUp() {
+					reject(signal?.reason);
+				}
+				if (signal?.aborted) {
+					giveUp();
+					return;
+				}
+				signal?.addEventListener("abort", giveUp, { once: true });
+				requests.push({
+					signal,
+					grant() {
+						signal?.removeEventListener("abort", giveUp);
+						resolve(callback({}));
+					},
+				});
+			}),
+	);
+	return requests;
+}
+
+/**
+ * Grants the next marker-lock request at the moment its signal aborts, so its callback runs after the abort: the
+ * browser runs the callback of a lock it granted just before the abort. A request without a signal is refused.
+ */
+function grantMarkerLockAtAbort() {
+	mocks.locksRequest.mockImplementationOnce(
+		async (_name: string, options: LockOptions, callback: (lock: object) => unknown) => {
+			const { signal } = options;
+			if (!signal) throw new Error("The marker lock was requested without a signal");
+			await new Promise<void>((resolve) => {
+				signal.addEventListener("abort", () => resolve(), { once: true });
+			});
+			return callback({});
+		},
+	);
+}
+
+/** The values written under the marker key from now on, so a marker stored and removed again still shows. */
+function watchMarkerWrites(): () => unknown[] {
+	const setItem = vi.spyOn(Storage.prototype, "setItem");
+	onTestFinished(() => setItem.mockRestore());
+	return () => setItem.mock.calls.filter(([key]) => key === FUNDS_ACTION_MARKER_STORAGE_KEY).map(([, value]) => value);
 }
 
 describe("useVaultActionController", () => {
@@ -398,11 +460,30 @@ describe("useVaultActionController", () => {
 		});
 		expect(current().action?.receipt?.operationReference).toContain("vaultTransfer");
 		const historyStartTimes = mocks.history.mock.calls.map(([params]) => params.startTime);
-		expect(historyStartTimes).toHaveLength(2);
-		expect(new Set(historyStartTimes).size).toBe(1);
-		expect(historyStartTimes[0]).toEqual(expect.any(Number));
+		expect(historyStartTimes).toEqual([
+			expect.any(Number),
+			historyStartTimes[0],
+			historyStartTimes[0] + FUNDS_ACTION_HISTORY_LOOKBACK_MS,
+		]);
+		for (const [, signal] of mocks.history.mock.calls) expect(signal).toBeInstanceOf(AbortSignal);
 		expect(getFundsActionMarkers()).toHaveLength(0);
 	});
+
+	it.each([601, 2_000])(
+		"builds the baseline and reconciles a deposit when the ledger page of the window holds %i earlier entries",
+		async (earlier) => {
+			mocks.history.mockImplementation(serveLedgerAfter(earlier));
+			await openAndReview();
+			await act(async () => current().confirm());
+
+			expect(mocks.exchangeMutate).toHaveBeenCalledOnce();
+			expect(current().action).toMatchObject({
+				state: { stage: "done", result: "success" },
+				receipt: { hash: HASH, finalAmount: "5" },
+			});
+			expect(getFundsActionMarkers()).toHaveLength(0);
+		},
+	);
 
 	it("returns the real withdrawal hash, net amount, commission, and closing cost from the exact ledger event", async () => {
 		mocks.reconciliationData = {
@@ -1092,7 +1173,7 @@ describe("useVaultActionController", () => {
 
 				expect(mocks.exchangeSubmit).not.toHaveBeenCalled();
 				expect(mocks.exchangeMutate).not.toHaveBeenCalled();
-				expect(current().action).toMatchObject({ state: { stage: "done", result: "apiError" } });
+				expect(current().action).toMatchObject({ isPreflighting: false, state: { stage: "review", result: null } });
 				expect(vaultErrorText()).toBe(NOT_SENT);
 				expect(getFundsActionMarkers()).toHaveLength(0);
 			});
@@ -1281,10 +1362,10 @@ describe("useVaultActionController", () => {
 		expect(current().action).toMatchObject({ state: { stage: "done", result: "success" } });
 		expect(mocks.exchangeMutate).not.toHaveBeenCalled();
 		expect(getFundsActionMarkers()).toHaveLength(0);
-		expect(mocks.history).toHaveBeenCalledWith({
-			user: OWNER,
-			startTime: getFundsActionHistoryStartTime(marker.startedAt),
-		});
+		expect(mocks.history).toHaveBeenCalledWith(
+			{ user: OWNER, startTime: getFundsActionHistoryStartTime(marker.startedAt) },
+			expect.any(AbortSignal),
+		);
 	});
 
 	it("keeps new Vault deposits and withdrawals unavailable for an Agent-only session", async () => {
@@ -1939,24 +2020,278 @@ describe("useVaultActionController", () => {
 			expect(performance.now() - monotonicClock).toBeGreaterThanOrEqual(ms);
 		}
 
-		it("signs nothing and ends as a definite failure when the fresh checks return 16 seconds after Confirm", async () => {
+		it("stops the fresh checks at the deadline and signs nothing when they would return 16 seconds after Confirm", async () => {
 			await openAndReview();
 			delayLegalCheck(16_000);
 			await runFor(16_000, () => current().confirm());
 
 			expect(mocks.exchangeSubmit).not.toHaveBeenCalled();
 			expect(mocks.exchangeMutate).not.toHaveBeenCalled();
-			expect(current().action).toMatchObject({ state: { stage: "done", result: "apiError" } });
+			expect(current().action).toMatchObject({ isPreflighting: false, state: { stage: "review", result: null } });
 			expect(vaultErrorText()).toBe(NOT_SENT);
 			expect(getFundsActionMarkers()).toHaveLength(0);
 			expect(mocks.history).toHaveBeenCalledOnce();
 
-			act(() => current().retry());
 			await runFor(0, () => current().confirm());
 
 			expect(mocks.exchangeSubmit).toHaveBeenCalledOnce();
 			expect(current().action).toMatchObject({ state: { stage: "done", result: "success" } });
 			expect(getFundsActionMarkers()).toHaveLength(0);
+		});
+
+		it.each([
+			{ retryAfter: "6", requests: 3 },
+			{ retryAfter: null, requests: 1 },
+		])(
+			"stops a ledger read answered with 429 (Retry-After $retryAfter) at the deadline after $requests request(s)",
+			async ({ retryAfter, requests }) => {
+				mocks.history.mockImplementation(async () => {
+					throw new HttpRequestError({
+						response: new Response("slow down", {
+							status: 429,
+							headers: retryAfter ? { "Retry-After": retryAfter } : {},
+						}),
+					});
+				});
+				await openAndReview();
+				let confirmation!: Promise<void>;
+				act(() => {
+					confirmation = current().confirm();
+				});
+				await act(async () => {
+					await vi.advanceTimersByTimeAsync(14_999);
+				});
+
+				expect(mocks.history).toHaveBeenCalledTimes(requests);
+				expect(current().action).toMatchObject({ isPreflighting: true, state: { stage: "review" } });
+
+				await act(async () => {
+					await vi.advanceTimersByTimeAsync(1_001);
+				});
+
+				expect(current().action).toMatchObject({ isPreflighting: false, state: { stage: "review", result: null } });
+				expect(vaultErrorText()).toBe(NOT_SENT);
+				expect(mocks.exchangeSubmit).not.toHaveBeenCalled();
+				expect(mocks.exchangeMutate).not.toHaveBeenCalled();
+				expect(getFundsActionMarkers()).toHaveLength(0);
+				for (const [, signal] of mocks.history.mock.calls) expect((signal as AbortSignal).aborted).toBe(true);
+
+				await act(async () => {
+					await vi.advanceTimersByTimeAsync(180_000);
+					await confirmation;
+				});
+
+				expect(mocks.history).toHaveBeenCalledTimes(requests);
+				expect(vaultErrorText()).toBe(NOT_SENT);
+				expect(mocks.exchangeSubmit).not.toHaveBeenCalled();
+			},
+		);
+
+		it.each([
+			{
+				check: "legal status",
+				hold: () => {
+					mocks.legalRefetch.mockImplementationOnce(() => new Promise(() => {}));
+				},
+			},
+			{
+				check: "balance",
+				hold: () => {
+					mocks.queries.set("clearinghouseState", {
+						...query({ withdrawable: "50" }),
+						refetch: vi.fn(() => new Promise(() => {})),
+					});
+					act(() => root.render(<Probe />));
+				},
+			},
+		])(
+			"stops at the deadline when the $check re-read never returns, as a refetch paused offline does",
+			async ({ hold }) => {
+				await openAndReview();
+				hold();
+				let confirmation!: Promise<void>;
+				act(() => {
+					confirmation = current().confirm();
+				});
+				await act(async () => {
+					await vi.advanceTimersByTimeAsync(14_999);
+				});
+				expect(current().action).toMatchObject({ isPreflighting: true, state: { stage: "review" } });
+
+				await act(async () => {
+					await vi.advanceTimersByTimeAsync(1);
+				});
+
+				expect(current().action).toMatchObject({ isPreflighting: false, state: { stage: "review", result: null } });
+				expect(vaultErrorText()).toBe(NOT_SENT);
+				expect(mocks.exchangeSubmit).not.toHaveBeenCalled();
+				expect(getFundsActionMarkers()).toHaveLength(0);
+				await act(async () => {
+					await confirmation;
+				});
+			},
+		);
+
+		it("stops waiting for the marker lock at the deadline, stores nothing and leaves Back working", async () => {
+			await openAndReview();
+			const locks = holdMarkerLock();
+			let confirmation!: Promise<void>;
+			act(() => {
+				confirmation = current().confirm();
+			});
+			await act(async () => {
+				await vi.advanceTimersByTimeAsync(14_999);
+			});
+
+			expect(locks).toHaveLength(1);
+			expect(locks[0].signal?.aborted).toBe(false);
+			expect(current().action).toMatchObject({ isPreflighting: true, state: { stage: "review" } });
+
+			await act(async () => {
+				await vi.advanceTimersByTimeAsync(1);
+			});
+
+			expect(locks[0].signal?.aborted).toBe(true);
+			expect(current().action).toMatchObject({ isPreflighting: false, state: { stage: "review", result: null } });
+			expect(vaultErrorText()).toBe(NOT_SENT);
+			await act(async () => {
+				await confirmation;
+			});
+			expect(getFundsActionMarkers()).toHaveLength(0);
+			expect(mocks.exchangeSubmit).not.toHaveBeenCalled();
+
+			act(() => current().back());
+
+			expect(current().action).toMatchObject({ amount: "5", state: { stage: "input" } });
+		});
+
+		it("removes a stored marker and reports that nothing was sent when the deadline passes before the checks go on", async () => {
+			await openAndReview();
+			mocks.locksRequest.mockImplementationOnce(
+				async (_name: string, _options: LockOptions, callback: (lock: object) => unknown) => {
+					const result = await callback({});
+					await new Promise((resolve) => setTimeout(resolve, 16_000));
+					return result;
+				},
+			);
+			let confirmation!: Promise<void>;
+			act(() => {
+				confirmation = current().confirm();
+			});
+			await act(async () => {
+				await vi.advanceTimersByTimeAsync(14_999);
+			});
+
+			expect(getFundsActionMarkers()).toHaveLength(1);
+			expect(current().action).toMatchObject({ isPreflighting: true, state: { stage: "review" } });
+
+			await act(async () => {
+				await vi.advanceTimersByTimeAsync(1_001);
+				await confirmation;
+			});
+
+			expect(getFundsActionMarkers()).toHaveLength(0);
+			expect(mocks.exchangeSubmit).not.toHaveBeenCalled();
+			expect(current().action).toMatchObject({ isPreflighting: false, state: { stage: "review", result: null } });
+			expect(vaultErrorText()).toBe(NOT_SENT);
+		});
+
+		it("stores no marker when its lock is granted just as the deadline passes", async () => {
+			await openAndReview();
+			const markerWrites = watchMarkerWrites();
+			grantMarkerLockAtAbort();
+			await runFor(15_000, () => current().confirm());
+
+			expect(mocks.locksRequest).toHaveBeenCalledOnce();
+			expect(markerWrites()).toEqual([]);
+			expect(getFundsActionMarkers()).toHaveLength(0);
+			expect(mocks.exchangeSubmit).not.toHaveBeenCalled();
+			expect(current().action).toMatchObject({ isPreflighting: false, state: { stage: "review", result: null } });
+			expect(vaultErrorText()).toBe(NOT_SENT);
+		});
+
+		it("stores no marker when its lock is granted after the deadline has passed but before its timer has run", async () => {
+			await openAndReview();
+			const markerWrites = watchMarkerWrites();
+			const locks = holdMarkerLock();
+			let confirmation!: Promise<void>;
+			act(() => {
+				confirmation = current().confirm();
+			});
+			await act(async () => {
+				await vi.advanceTimersByTimeAsync(1_000);
+			});
+			expect(locks).toHaveLength(1);
+			expect(current().action).toMatchObject({ isPreflighting: true, state: { stage: "review" } });
+
+			vi.setSystemTime(Date.now() + 14_000);
+			await act(async () => {
+				locks[0].grant();
+				await confirmation;
+			});
+
+			expect(locks[0].signal?.aborted).toBe(true);
+			expect(markerWrites()).toEqual([]);
+			expect(getFundsActionMarkers()).toHaveLength(0);
+			expect(mocks.exchangeSubmit).not.toHaveBeenCalled();
+			expect(current().action).toMatchObject({ isPreflighting: false, state: { stage: "review", result: null } });
+			expect(vaultErrorText()).toBe(NOT_SENT);
+		});
+
+		it("stores no marker when the deadline passes while its lock callback reads the stored markers", async () => {
+			await openAndReview();
+			const markerWrites = watchMarkerWrites();
+			const locks = holdMarkerLock();
+			let confirmation!: Promise<void>;
+			act(() => {
+				confirmation = current().confirm();
+			});
+			await act(async () => {
+				await vi.advanceTimersByTimeAsync(14_999);
+			});
+			expect(locks).toHaveLength(1);
+			expect(current().action).toMatchObject({ isPreflighting: true, state: { stage: "review" } });
+
+			const readStorage = Storage.prototype.getItem;
+			let clockMovedDuringRead = false;
+			const getItem = vi.spyOn(Storage.prototype, "getItem").mockImplementation(function (this: Storage, key: string) {
+				if (key === FUNDS_ACTION_MARKER_STORAGE_KEY && !clockMovedDuringRead) {
+					clockMovedDuringRead = true;
+					vi.setSystemTime(Date.now() + 1);
+				}
+				return readStorage.call(this, key);
+			});
+			onTestFinished(() => getItem.mockRestore());
+			await act(async () => {
+				locks[0].grant();
+				await confirmation;
+			});
+
+			expect(clockMovedDuringRead).toBe(true);
+			expect(markerWrites()).toEqual([]);
+			expect(getFundsActionMarkers()).toHaveLength(0);
+			expect(mocks.exchangeSubmit).not.toHaveBeenCalled();
+			expect(current().action).toMatchObject({ isPreflighting: false, state: { stage: "review", result: null } });
+			expect(vaultErrorText()).toBe(NOT_SENT);
+		});
+
+		it("removes a stored marker and reports that nothing was sent when the deadline passes before its timer runs and before the checks go on", async () => {
+			await openAndReview();
+			const markerWrites = watchMarkerWrites();
+			mocks.locksRequest.mockImplementationOnce(
+				async (_name: string, _options: LockOptions, callback: (lock: object) => unknown) => {
+					const result = await callback({});
+					vi.setSystemTime(Date.now() + 15_000);
+					return result;
+				},
+			);
+			await runFor(0, () => current().confirm());
+
+			expect(markerWrites()).toHaveLength(1);
+			expect(getFundsActionMarkers()).toHaveLength(0);
+			expect(mocks.exchangeSubmit).not.toHaveBeenCalled();
+			expect(current().action).toMatchObject({ isPreflighting: false, state: { stage: "review", result: null } });
+			expect(vaultErrorText()).toBe(NOT_SENT);
 		});
 
 		it("signs the transfer once when the fresh checks return 14 seconds after Confirm", async () => {
@@ -2035,6 +2370,291 @@ describe("useVaultActionController", () => {
 		});
 	});
 
+	describe("while the checks before a signature are still running", () => {
+		function holdLedger(): AbortSignal[] {
+			const requests: AbortSignal[] = [];
+			mocks.history.mockImplementation(
+				(_params: unknown, signal: AbortSignal) =>
+					new Promise((_resolve, reject) => {
+						requests.push(signal);
+						signal.addEventListener("abort", () => reject(signal.reason), { once: true });
+					}),
+			);
+			return requests;
+		}
+
+		async function confirmWhileLedgerIsPending() {
+			const requests = holdLedger();
+			await openAndReview();
+			let confirmation!: Promise<void>;
+			act(() => {
+				confirmation = current().confirm();
+			});
+			await act(async () => {
+				await vi.waitFor(() => expect(requests).toHaveLength(1));
+			});
+			expect(current().action).toMatchObject({ isPreflighting: true, state: { stage: "review" } });
+			return { confirmation, requests };
+		}
+
+		it("closes at once and stops the ledger read when the dialog is closed", async () => {
+			const { confirmation, requests } = await confirmWhileLedgerIsPending();
+
+			act(() => current().close());
+
+			expect(current().action).toBeNull();
+			expect(requests[0].aborted).toBe(true);
+			await act(async () => {
+				await confirmation;
+			});
+			expect(current().action).toBeNull();
+			expect(mocks.history).toHaveBeenCalledOnce();
+			expect(mocks.exchangeSubmit).not.toHaveBeenCalled();
+			expect(mocks.toastError).not.toHaveBeenCalled();
+			expect(getFundsActionMarkers()).toHaveLength(0);
+		});
+
+		it("goes back to the amount at once, keeps it, and confirms the next review normally", async () => {
+			const { confirmation, requests } = await confirmWhileLedgerIsPending();
+
+			act(() => current().back());
+
+			expect(current().action).toMatchObject({ isPreflighting: false, amount: "5", state: { stage: "input" } });
+			expect(current().action?.error).toBeUndefined();
+			expect(requests[0].aborted).toBe(true);
+			await act(async () => {
+				await confirmation;
+			});
+			expect(current().action).toMatchObject({ isPreflighting: false, amount: "5", state: { stage: "input" } });
+			expect(current().action?.error).toBeUndefined();
+			expect(mocks.exchangeSubmit).not.toHaveBeenCalled();
+
+			mocks.history.mockImplementation(async () => ledgerWithSubmittedDeposit());
+			act(() => current().review());
+			await act(async () => current().confirm());
+
+			expect(mocks.exchangeMutate).toHaveBeenCalledOnce();
+			expect(current().action).toMatchObject({ state: { stage: "done", result: "success" } });
+			expect(getFundsActionMarkers()).toHaveLength(0);
+		});
+
+		async function confirmWhileMarkerLockIsHeld() {
+			await openAndReview();
+			const locks = holdMarkerLock();
+			let confirmation!: Promise<void>;
+			act(() => {
+				confirmation = current().confirm();
+			});
+			await act(async () => {
+				await vi.waitFor(() => expect(locks).toHaveLength(1));
+			});
+			expect(current().action).toMatchObject({ isPreflighting: true, state: { stage: "review" } });
+			return { confirmation, locks };
+		}
+
+		it("closes at once while the marker waits for its lock, and stores nothing", async () => {
+			const { confirmation, locks } = await confirmWhileMarkerLockIsHeld();
+
+			act(() => current().close());
+
+			expect(current().action).toBeNull();
+			expect(locks[0].signal?.aborted).toBe(true);
+			await act(async () => {
+				await confirmation;
+			});
+			expect(current().action).toBeNull();
+			expect(getFundsActionMarkers()).toHaveLength(0);
+			expect(mocks.exchangeSubmit).not.toHaveBeenCalled();
+			expect(mocks.toastError).not.toHaveBeenCalled();
+		});
+
+		it("goes back to the amount at once while the marker waits for its lock, and confirms the next review normally", async () => {
+			const { confirmation, locks } = await confirmWhileMarkerLockIsHeld();
+
+			act(() => current().back());
+
+			expect(current().action).toMatchObject({ isPreflighting: false, amount: "5", state: { stage: "input" } });
+			expect(locks[0].signal?.aborted).toBe(true);
+			await act(async () => {
+				await confirmation;
+			});
+			expect(current().action).toMatchObject({ isPreflighting: false, amount: "5", state: { stage: "input" } });
+			expect(current().action?.error).toBeUndefined();
+			expect(getFundsActionMarkers()).toHaveLength(0);
+			expect(mocks.exchangeSubmit).not.toHaveBeenCalled();
+
+			mocks.history.mockImplementation(async () => ledgerWithSubmittedDeposit());
+			act(() => current().review());
+			await act(async () => current().confirm());
+
+			expect(mocks.exchangeMutate).toHaveBeenCalledOnce();
+			expect(current().action).toMatchObject({ state: { stage: "done", result: "success" } });
+			expect(getFundsActionMarkers()).toHaveLength(0);
+		});
+
+		it("stores no marker when its lock is granted just as the dialog closes", async () => {
+			await openAndReview();
+			const markerWrites = watchMarkerWrites();
+			grantMarkerLockAtAbort();
+			let confirmation!: Promise<void>;
+			act(() => {
+				confirmation = current().confirm();
+			});
+			await act(async () => {
+				await vi.waitFor(() => expect(mocks.locksRequest).toHaveBeenCalledOnce());
+			});
+
+			act(() => current().close());
+
+			expect(current().action).toBeNull();
+			await act(async () => {
+				await confirmation;
+			});
+			expect(mocks.locksRequest).toHaveBeenCalledOnce();
+			expect(markerWrites()).toEqual([]);
+			expect(getFundsActionMarkers()).toHaveLength(0);
+			expect(mocks.exchangeSubmit).not.toHaveBeenCalled();
+			expect(mocks.toastError).not.toHaveBeenCalled();
+		});
+
+		it("ignores Close and Back from the moment the marker is stored, before the checks go on, and signs the transfer", async () => {
+			await openAndReview();
+			let markerStored!: () => void;
+			const stored = new Promise<void>((resolve) => {
+				markerStored = resolve;
+			});
+			let releaseLock!: () => void;
+			mocks.locksRequest.mockImplementationOnce(
+				async (_name: string, _options: LockOptions, callback: (lock: object) => unknown) => {
+					const result = await callback({});
+					markerStored();
+					await new Promise<void>((resolve) => {
+						releaseLock = resolve;
+					});
+					return result;
+				},
+			);
+			let confirmation!: Promise<void>;
+			act(() => {
+				confirmation = current().confirm();
+			});
+			await act(async () => {
+				await stored;
+			});
+			expect(getFundsActionMarkers()).toHaveLength(1);
+
+			act(() => current().close());
+			act(() => current().back());
+
+			expect(current().action).toMatchObject({ isPreflighting: true, state: { stage: "review" } });
+			await act(async () => {
+				releaseLock();
+				await confirmation;
+			});
+			expect(mocks.exchangeMutate).toHaveBeenCalledOnce();
+			expect(current().action).toMatchObject({ state: { stage: "done", result: "success" } });
+			expect(getFundsActionMarkers()).toHaveLength(0);
+		});
+
+		it("ignores Close and Back once the marker is stored and the transfer is being signed", async () => {
+			await openAndReview();
+			let finishSigning!: () => void;
+			mocks.exchangeMutate.mockImplementationOnce(async () => {
+				await new Promise<void>((resolve) => {
+					finishSigning = resolve;
+				});
+				return { status: "ok", response: { type: "default" } };
+			});
+			let confirmation!: Promise<void>;
+			act(() => {
+				confirmation = current().confirm();
+			});
+			await act(async () => {
+				await vi.waitFor(() => expect(mocks.exchangeMutate).toHaveBeenCalledOnce());
+			});
+
+			act(() => current().close());
+			act(() => current().back());
+
+			expect(current().action).toMatchObject({ isPreflighting: false, state: { stage: "awaiting" } });
+			expect(getFundsActionMarkers()).toHaveLength(1);
+			await act(async () => {
+				finishSigning();
+				await confirmation;
+			});
+			expect(current().action).toMatchObject({ state: { stage: "done", result: "success" } });
+			expect(getFundsActionMarkers()).toHaveLength(0);
+		});
+
+		it("keeps a second Confirm cancellable when the first one's checks end after it started", async () => {
+			const requests = holdLedger();
+			await openAndReview();
+			let first!: Promise<void>;
+			act(() => {
+				first = current().confirm();
+			});
+			await act(async () => {
+				await vi.waitFor(() => expect(requests).toHaveLength(1));
+			});
+
+			let second!: Promise<void>;
+			act(() => current().back());
+			act(() => current().review());
+			act(() => {
+				second = current().confirm();
+			});
+			expect(requests[0].aborted).toBe(true);
+			await act(async () => {
+				await first;
+				await vi.waitFor(() => expect(requests).toHaveLength(2));
+			});
+			expect(current().action).toMatchObject({ isPreflighting: true, state: { stage: "review" } });
+
+			act(() => current().close());
+
+			expect(current().action).toBeNull();
+			expect(requests[1].aborted).toBe(true);
+			await act(async () => {
+				await second;
+			});
+			expect(current().action).toBeNull();
+			expect(getFundsActionMarkers()).toHaveLength(0);
+			expect(mocks.exchangeSubmit).not.toHaveBeenCalled();
+			expect(mocks.toastError).not.toHaveBeenCalled();
+		});
+
+		it("stops the ledger read when another check before the signature fails", async () => {
+			const requests = holdLedger();
+			await openAndReview();
+			let failLocation!: (error: Error) => void;
+			mocks.geoRetry.mockImplementationOnce(
+				() =>
+					new Promise((_resolve, reject) => {
+						failLocation = reject;
+					}),
+			);
+			let confirmation!: Promise<void>;
+			act(() => {
+				confirmation = current().confirm();
+			});
+			await act(async () => {
+				await vi.waitFor(() => expect(requests).toHaveLength(1));
+			});
+
+			await act(async () => {
+				failLocation(new Error("location service down"));
+				await confirmation;
+			});
+
+			expect(requests[0].aborted).toBe(true);
+			expect(mocks.history).toHaveBeenCalledOnce();
+			expect(current().action).toMatchObject({ isPreflighting: false, state: { stage: "review" } });
+			expect(vaultErrorText()).not.toBeNull();
+			expect(mocks.exchangeSubmit).not.toHaveBeenCalled();
+			expect(getFundsActionMarkers()).toHaveLength(0);
+		});
+	});
+
 	async function openAndReview(action: "deposit" | "withdraw" = "deposit") {
 		await act(async () => current().requestAction(action));
 		act(() => current().setAmount(action === "deposit" ? "5" : "1"));
@@ -2046,6 +2666,44 @@ describe("useVaultActionController", () => {
 
 function query(data: unknown): QueryState {
 	return { data, isSuccess: true, refetch: vi.fn().mockResolvedValue({ data, error: null }) };
+}
+
+interface LedgerEntry {
+	time: number;
+	hash: string;
+	delta: Record<string, unknown>;
+}
+
+/** The exchange's event for the deposit the stored marker describes, once that marker exists. */
+function ledgerWithSubmittedDeposit(): LedgerEntry[] {
+	const marker = getFundsActionMarkers()[0];
+	return marker
+		? [
+				{
+					time: marker.startedAt,
+					hash: HASH,
+					delta: { type: "vaultDeposit", vault: VAULT, usdc: marker.displayAmount },
+				},
+			]
+		: [];
+}
+
+/**
+ * A ledger with `earlier` events at the start of the first window read, answered as Mainnet does: the inclusive
+ * `startTime` cursor in time order, at most 2,000 events per page.
+ */
+function serveLedgerAfter(earlier: number) {
+	let earlierEntries: LedgerEntry[] | undefined;
+	return async ({ startTime }: { startTime: number }) => {
+		earlierEntries ??= Array.from({ length: earlier }, (_, index) => ({
+			time: startTime + index,
+			hash: `0x${(index + 1).toString(16).padStart(64, "0")}`,
+			delta: { type: "vaultDeposit", vault: VAULT, usdc: "1" },
+		}));
+		return [...earlierEntries, ...ledgerWithSubmittedDeposit()]
+			.filter((entry) => entry.time >= startTime)
+			.slice(0, 2_000);
+	};
 }
 
 function messageId(message: string): string {
