@@ -406,6 +406,28 @@ describe("position dialog sessions live above the position lists", () => {
 		);
 	});
 
+	it.each([
+		["tpSl", "openTpSl", "endTpSl", () => tpSlTarget("HYPE")],
+		["isolatedMargin", "openIsolatedMargin", "endIsolatedMargin", () => marginTarget("HYPE")],
+		["limitClose", "openLimitClose", "endLimitClose", () => limitPosition],
+	] as const)("detaches a %s session confirmed through the host when the host unmounts", (slot, open, end, target) => {
+		act(() => actions[open](target() as never));
+		const id = sessionId(slot) ?? "";
+		expect(id).not.toBe("");
+		act(() => (rendered[slot]?.onSessionSubmit as (sessionId: string) => void)(id));
+
+		act(() => endPositionDialogSessionsOnHostUnmount());
+		expect(slots[slot]).toMatchObject({ sessionId: id, detached: true });
+		expect(rendered[slot]?.session).toBeNull();
+
+		act(() => actions[open](target() as never));
+		expect(slots[slot]?.sessionId).toBe(id);
+
+		act(() => actions[end](id));
+		expect(slots[slot]).toBeNull();
+		expect(hasSession).toBe(false);
+	});
+
 	it("hides a close-all session from another account and lets the current account start its own", () => {
 		act(() => actions.openCloseAll(snapshot("0x2222222222222222222222222222222222222222")));
 		expect(rendered.closeAll?.session).toBeNull();
