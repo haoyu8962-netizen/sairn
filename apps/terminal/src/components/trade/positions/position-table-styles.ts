@@ -22,12 +22,12 @@ export const positionTableBodyClass = "[&_tr]:border-0";
 export const positionTableRowClass = "group/position-row";
 
 export const positionTableHeadClass =
-	"sticky top-0 z-2 h-[33px] whitespace-nowrap bg-surface px-[7px] py-0 text-right text-2xs leading-4 font-semibold normal-case tracking-normal text-market-close-subtle [&_button]:scroll-me-[236px]";
+	"sticky top-0 z-2 h-[33px] whitespace-nowrap bg-surface px-[7px] py-0 text-right text-2xs leading-4 font-semibold normal-case tracking-normal text-market-close-subtle [&_button]:scroll-ms-[4px] [&_button]:scroll-me-[236px]";
 
 export const positionTableStickyActionsHeadClass = "end-0 z-3 text-end [&_button]:scroll-me-0";
 
 export const positionTableCellClass =
-	"h-14 whitespace-nowrap px-[7px] py-2 text-right text-xs leading-4 [&_button]:scroll-mt-[37px] [&_button]:scroll-me-[236px]";
+	"h-14 whitespace-nowrap px-[7px] py-2 text-right text-xs leading-4 [&_button]:scroll-mt-[37px] [&_button]:scroll-mb-[4px] [&_button]:scroll-ms-[4px] [&_button]:scroll-me-[236px]";
 
 export const positionTableStickyActionsCellClass =
 	"sticky end-0 z-1 bg-surface group-hover/position-row:bg-linear-to-r group-hover/position-row:from-fill-hover group-hover/position-row:to-fill-hover [&_button]:scroll-me-0";

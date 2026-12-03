@@ -277,14 +277,18 @@ describe("positions table visual contract", () => {
 		expect(POSITION_TABLE_COLUMNS.at(-1)?.id).toBe("actions");
 	});
 
-	it("opens the tooltips of the controls beside the sticky Actions column toward the inline start", () => {
+	it("opens each row tooltip away from the sticky Actions column", () => {
+		expect(POSITION_ROW_SOURCE).toContain('import { useDirection } from "@base-ui/react/direction-provider";');
+		expect(POSITION_ROW_SOURCE.match(/\buseDirection\b/gu)).toHaveLength(2);
 		expect(POSITION_ROW_SOURCE).toContain('const inlineStartSide = useDirection() === "rtl" ? "right" : "left";');
-		expect(POSITION_ROW_SOURCE.match(/<Tooltip\b[^>]*\bside=\{inlineStartSide\}/gu)).toHaveLength(2);
-		expect(POSITION_ROW_SOURCE.match(/<Tooltip\b[^>]*\bside="top"/gu)).toHaveLength(1);
-		expect(POSITION_ROW_SOURCE.match(/<Tooltip\b/gu)).toHaveLength(3);
+		expect(POSITION_ROW_SOURCE.match(/<Tooltip\b[^>]*>/gu)).toEqual([
+			'<Tooltip content={t`Share PNL`} side="top" align="end">',
+			"<Tooltip content={tpSlLabels.tooltip} side={inlineStartSide}>",
+			"<Tooltip content={t`Adjust Margin`} side={inlineStartSide}>",
+		]);
 	});
 
-	it("keeps a focused position control and its focus outline clear of the sticky header row and the sticky Actions column", () => {
+	it("keeps a focused position control and its focus outline clear of the sticky cells and of the viewport's edges", () => {
 		const headerHeight = Number(/(?:^|\s)h-\[(\d+)px\]/u.exec(positionTableHeadClass)?.[1]);
 		const actionsWidth = POSITION_TABLE_COLUMNS.find((column) => column.id === "actions")?.width ?? Number.NaN;
 		const focusClassLists = [
@@ -305,20 +309,25 @@ describe("positions table visual contract", () => {
 		const stickyCell = cn(positionTableCellClass, "pe-5", positionTableStickyActionsCellClass).split(/\s+/);
 		const topMargin = `[&_button]:scroll-mt-[${headerHeight + outlineReach}px]`;
 		const endMargin = `[&_button]:scroll-me-[${actionsWidth + outlineReach}px]`;
+		const bottomMargin = `[&_button]:scroll-mb-[${outlineReach}px]`;
+		const startMargin = `[&_button]:scroll-ms-[${outlineReach}px]`;
+		const margins = [topMargin, endMargin, bottomMargin, startMargin];
 
 		expect(headerHeight).toBe(33);
 		expect(actionsWidth).toBe(232);
 		expect(focusClassLists.length).toBeGreaterThan(5);
 		expect(outlineReach).toBe(4);
-		expect(cell).toEqual(expect.arrayContaining([topMargin, endMargin]));
-		expect(stickyCell).toEqual(expect.arrayContaining([topMargin, "[&_button]:scroll-me-0"]));
+		expect(cell).toEqual(expect.arrayContaining(margins));
+		expect(stickyCell).toEqual(
+			expect.arrayContaining([topMargin, bottomMargin, startMargin, "[&_button]:scroll-me-0"]),
+		);
 		expect(stickyCell).not.toContain(endMargin);
-		expect(head).toContain(endMargin);
-		expect(head.filter((token) => token.includes("scroll-mt"))).toEqual([]);
-		expect(corner).toContain("[&_button]:scroll-me-0");
+		expect(head).toEqual(expect.arrayContaining([endMargin, startMargin]));
+		expect(head.filter((token) => /scroll-m[tb]/u.test(token))).toEqual([]);
+		expect(corner).toEqual(expect.arrayContaining([startMargin, "[&_button]:scroll-me-0"]));
 		expect(corner).not.toContain(endMargin);
 		for (const tokens of [head, corner, cell, stickyCell]) {
-			expect(tokens.filter((token) => /scroll-m/u.test(token) && ![topMargin, endMargin].includes(token))).toEqual(
+			expect(tokens.filter((token) => /scroll-m/u.test(token) && !margins.includes(token))).toEqual(
 				tokens.includes("[&_button]:scroll-me-0") ? ["[&_button]:scroll-me-0"] : [],
 			);
 		}
@@ -341,6 +350,21 @@ describe("positions table visual contract", () => {
 		expect(POSITIONS_TAB_SOURCE).not.toContain("data-overflow-x");
 		expect(POSITIONS_TAB_SOURCE).not.toContain("overflow-x-end");
 		expect(POSITION_TABLE_COLUMNS.find((column) => column.id === "funding")?.width).toBe(78);
+	});
+
+	// Close All Positions is 26px tall and draws the Button primitive's outline, which reaches 4px on each side, so it
+	// needs 34px in a 33px header: the viewport's top edge trims under a pixel of the ring's top line (0.8px measured in
+	// Chromium). The header does not scroll vertically, so no reveal can change this. It is the same on origin/main, and
+	// making room (a shorter button, a taller header or a tighter ring) is a design decision (docs/layout-integrity.md).
+	it("keeps the Close All Positions focus outline, 1px taller than the header, pending an operator decision", () => {
+		const headerHeight = Number(/(?:^|\s)h-\[(\d+)px\]/u.exec(positionTableHeadClass)?.[1]);
+		const closeAllClasses = /className="(h-\[\d+px\] min-h-0 max-w-full[^"]*)"/u.exec(POSITIONS_TAB_SOURCE)?.[1] ?? "";
+		const closeAllHeight = Number(/^h-\[(\d+)px\]/u.exec(closeAllClasses)?.[1]);
+
+		expect(UI_BUTTON_SOURCE).toContain("focus-visible:outline-2 focus-visible:outline-offset-2");
+		expect(closeAllClasses).toContain("focus-visible:!outline-market-close-focus");
+		expect(closeAllClasses).not.toMatch(/outline-offset|focus-visible:outline-\d/u);
+		expect(closeAllHeight + 2 * (2 + 2) - headerHeight).toBe(1);
 	});
 
 	it("keeps a closing row's inline actions focusable and inert without a hover fill", () => {
