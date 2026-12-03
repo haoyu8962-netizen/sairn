@@ -663,6 +663,14 @@ describe("PositionTpSlModal live data", () => {
 		expect(container.textContent).not.toContain("No active positions.");
 	});
 
+	it("shows no position instead of a form for a position whose size is zero", () => {
+		if (testState.position) testState.position = { ...testState.position, szi: "0" };
+		renderModal();
+
+		expect(container.textContent).toContain("No active positions.");
+		expect(container.querySelector('input[aria-label="Take Profit"]')).toBeNull();
+	});
+
 	it("passes exchange strings to the precision-preserving TP/SL path", () => {
 		if (testState.position) {
 			testState.position = {
@@ -689,6 +697,17 @@ describe("PositionTpSlModal live data", () => {
 		);
 		act(() => unitToggle?.click());
 		expect(getInput(container, "Take profit return").value).toBe("107.66");
+	});
+
+	it("names the quote-PnL return unit after the market's quote token", () => {
+		testState.marketQuoteToken = { name: "USDH", displayName: "USDH" };
+		renderModal();
+
+		const unitToggle = [...container.querySelectorAll<HTMLButtonElement>("button")].find(
+			(button) => button.textContent === "%",
+		);
+		act(() => unitToggle?.click());
+		expect(unitToggle?.textContent).toBe("USDH");
 	});
 
 	it("keeps a quote-PnL draft as the source of truth when the configured size changes", () => {
