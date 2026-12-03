@@ -55,17 +55,23 @@ const testState = vi.hoisted(() => ({
 	market: {
 		kind: "builderPerp",
 		name: "xyz:CXMT",
+		shortName: "CXMT",
+		pairName: "CXMT-USDH",
 		assetId: 120_031,
 		dex: "xyz",
 		marginMode: "noCross",
 		onlyIsolated: true,
+		quoteToken: { name: "USDH", displayName: "USDH" },
 	} as {
 		kind: "builderPerp" | "perp" | "spot";
 		name: string;
+		shortName?: string;
+		pairName?: string;
 		assetId: number;
 		dex?: string;
 		marginMode?: "strictIsolated" | "noCross";
 		onlyIsolated?: true;
+		quoteToken?: { name: string; displayName: string };
 	} | null,
 	marketLoading: false,
 	marketError: null as Error | null,
@@ -87,6 +93,7 @@ const testState = vi.hoisted(() => ({
 	positionError: false,
 	positionStale: false,
 	positionReceivedAt: Date.now(),
+	isResolving: false,
 	isMobile: false,
 	pendingMethods: new Set<string>(),
 	updateMargin: vi.fn(),
@@ -99,7 +106,11 @@ const testState = vi.hoisted(() => ({
 }));
 
 vi.mock("@/hooks/wallet/use-wallet-session", () => ({
-	useWalletSession: () => ({ address: testState.walletAddress, isConnected: true }),
+	useWalletSession: () => ({
+		address: testState.walletAddress,
+		isConnected: true,
+		isResolving: testState.isResolving,
+	}),
 }));
 
 vi.mock("@sairn/ui", async () => {
@@ -193,14 +204,26 @@ vi.mock("@/components/ui/number-input", () => ({
 	NumberInput: ({
 		"aria-label": ariaLabel,
 		className,
+		labelValue,
 		onChange,
+		suffix,
 		value,
 	}: {
 		"aria-label": string;
 		className?: string;
+		labelValue?: ReactNode;
 		onChange: (event: { target: { value: string } }) => void;
+		suffix?: ReactNode;
 		value: string;
-	}) => createElement("input", { "aria-label": ariaLabel, className, onChange, value }),
+	}) =>
+		createElement("input", {
+			"aria-label": ariaLabel,
+			className,
+			"data-label-value": labelValue === undefined ? undefined : String(labelValue),
+			"data-suffix": suffix === undefined ? undefined : String(suffix),
+			onChange,
+			value,
+		}),
 }));
 
 vi.mock("@/components/trade/components/trading-action-button", () => ({
@@ -302,6 +325,11 @@ function setInputValue(input: HTMLInputElement, value: string) {
 	input.dispatchEvent(new Event("input", { bubbles: true }));
 }
 
+function getRowValue(container: HTMLElement, label: string): string | null {
+	const labelElement = [...container.querySelectorAll("span")].find((element) => element.textContent === label);
+	return labelElement?.nextElementSibling?.textContent ?? null;
+}
+
 function getLiveTestPosition(): Position {
 	if (!testState.position) throw new Error("Live test position is not configured");
 	return testState.position;
@@ -375,6 +403,7 @@ describe("PositionIsolatedMarginModal", () => {
 		testState.positionError = false;
 		testState.positionStale = false;
 		testState.positionReceivedAt = Date.now();
+		testState.isResolving = false;
 		testState.clientKey = "0x1111111111111111111111111111111111111111";
 		testState.walletAddress = "0x1111111111111111111111111111111111111111";
 		testState.env = "Mainnet";
@@ -385,10 +414,13 @@ describe("PositionIsolatedMarginModal", () => {
 		testState.market = {
 			kind: "builderPerp",
 			name: "xyz:CXMT",
+			shortName: "CXMT",
+			pairName: "CXMT-USDH",
 			assetId: 120_031,
 			dex: "xyz",
 			marginMode: "noCross",
 			onlyIsolated: true,
+			quoteToken: { name: "USDH", displayName: "USDH" },
 		};
 		testState.position = {
 			dex: "xyz",
@@ -458,7 +490,7 @@ describe("PositionIsolatedMarginModal", () => {
 		expect(dialog?.dataset.dismissible).toBe("true");
 		expect(dialog?.dataset.showHandle).toBe("true");
 		expect(getInput(container, "Margin amount").className).toContain("max-[1000px]:h-11");
-		for (const label of ["USDC Amount", "Target Leverage", "Add", "Remove", "Cancel", "Add Margin"]) {
+		for (const label of ["Amount", "Target Leverage", "Add", "Remove", "Cancel", "Add Margin"]) {
 			expect(getButton(container, label).className).toContain("max-[1000px]:min-h-11");
 		}
 
@@ -470,6 +502,77 @@ describe("PositionIsolatedMarginModal", () => {
 		expect(dialog?.dataset.presentation).toBe("modal");
 		expect(dialog?.dataset.showHandle).toBe("false");
 	});
+
+	it("names a HIP-3 position by its market and writes its margin in the DEX collateral", () => {
+		renderModal();
+
+		expect(container.querySelector("header p")?.textContent).toBe("CXMT (xyz)");
+		expect(getRowValue(container, "Current Margin")).toBe("137.19 USDH");
+		expect(getRowValue(container, "Effective Leverage")).toBe("11.37×");
+		expect(getRowValue(container, "Liquidation Price")).toBe("7.2730");
+		expect(getInput(container, "Margin amount").dataset.suffix).toBe("USDH");
+		expect(getButton(container, "Amount")).toBeTruthy();
+		expect(container.textContent).not.toContain("USDC");
+	});
+
+	it("keeps dollars and a USDC unit for a USDC-settled position, writing large margin in full", () => {
+		testState.market = { ...getLiveTestMarket(), kind: "perp", dex: undefined, quoteToken: undefined };
+		testState.position = { ...getLiveTestPosition(), marginUsed: "12345.678" };
+		renderModal({ ...basePositionRef, marginUsed: "12345.678" });
+
+		expect(getRowValue(container, "Current Margin")).toBe("$12,345.68");
+		expect(getRowValue(container, "Liquidation Price")).toBe("$7.2730");
+		expect(getInput(container, "Margin amount").dataset.suffix).toBe("USDC");
+	});
+
+	it("writes a bare number and no unit while a HIP-3 position's collateral is unknown", () => {
+		testState.market = { ...getLiveTestMarket(), quoteToken: undefined };
+		renderModal();
+
+		expect(getRowValue(container, "Current Margin")).toBe("137.19");
+		expect(getRowValue(container, "Liquidation Price")).toBe("7.2730");
+		expect(getInput(container, "Margin amount").dataset.suffix).toBeUndefined();
+	});
+
+	it("names a HIP-3 position by its base and deployer when the market is not in the catalog", () => {
+		testState.market = null;
+		renderModal();
+
+		expect(container.querySelector("header p")?.textContent).toBe("CXMT (xyz)");
+		expect(getRowValue(container, "Current Margin")).toBe("137.19");
+	});
+
+	it("labels the current effective leverage with one translated message", () => {
+		i18n.loadAndActivate({
+			locale: "zh",
+			messages: { [getMessageId("Current: {currentLeverage}")]: "当前：{currentLeverage}" },
+		});
+		renderModal();
+
+		act(() => getButton(container, "Target Leverage").click());
+
+		expect(getInput(container, "Target leverage").dataset.labelValue).toBe("当前：11.37×");
+	});
+
+	it.each(["failed", "refreshing", "stale", "other-owner"] as const)(
+		"shows placeholders for position values from a %s snapshot",
+		(state) => {
+			if (state === "failed") testState.positionError = true;
+			if (state === "refreshing") testState.positionLoading = true;
+			if (state === "stale") testState.positionStale = true;
+			if (state === "other-owner") testState.walletAddress = "0x2222222222222222222222222222222222222222";
+			renderModal();
+
+			expect(getRowValue(container, "Current Margin")).toBe("-");
+			expect(getRowValue(container, "Effective Leverage")).toBe("—");
+			expect(getRowValue(container, "Liquidation Price")).toBe("-");
+			act(() => getButton(container, "Target Leverage").click());
+			expect(getInput(container, "Target leverage").dataset.labelValue).toBeUndefined();
+			act(() => setInputValue(getInput(container, "Target leverage"), "5"));
+			expect(getButton(container, "Add to Target").disabled).toBe(true);
+			expect(container.textContent).not.toContain("Target leverage must be below the current effective leverage");
+		},
+	);
 
 	it("blocks adaptive dismissal while an isolated-margin mutation is pending", () => {
 		testState.isMobile = true;

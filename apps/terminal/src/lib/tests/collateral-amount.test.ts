@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { createPositionPnlShareData } from "@/components/trade/positions/position-pnl-share-data";
 import { getNumberFormatters } from "@/lib/format";
 import type { UnifiedMarket } from "@/lib/hyperliquid";
-import { formatCollateralAmount, getCollateralSymbol } from "@/lib/trade/collateral-amount";
+import { formatCollateralAmount, getCollateralPriceStyle, getCollateralSymbol } from "@/lib/trade/collateral-amount";
 import { getFundingPositionPresentation } from "@/lib/trade/funding-position";
 import { getMarketPriceFormatOptions } from "@/lib/trade/market-price-format";
 
@@ -80,5 +80,13 @@ describe("collateral amounts", () => {
 		expect(numberFormat.formatPrice("29780.5", getMarketPriceFormatOptions(USDC_PERP))).toBe("$29,780.5");
 		expect(numberFormat.formatPrice("29780", getMarketPriceFormatOptions(USDC_PERP))).toBe("$29,780");
 		expect(numberFormat.formatPrice("0.18342", getMarketPriceFormatOptions(undefined))).toBe("$0.18342");
+	});
+
+	it("writes prices with a dollar sign only for USDC collateral", () => {
+		expect(getCollateralPriceStyle("USDC")).toBe("currency");
+		expect(getCollateralPriceStyle("USDH")).toBe("decimal");
+		expect(getCollateralPriceStyle(null)).toBe("decimal");
+		expect(numberFormat.formatPrice("7.5", { szDecimals: 1, style: getCollateralPriceStyle("USDH") })).toBe("7.5000");
+		expect(numberFormat.formatPrice("7.5", { szDecimals: 1, style: getCollateralPriceStyle("USDC") })).toBe("$7.5000");
 	});
 });

@@ -38,12 +38,14 @@ import { useIsMobile } from "@/hooks/use-mobile";
 import { useWalletSession } from "@/hooks/wallet/use-wallet-session";
 import { useNumberFormat } from "@/lib/format";
 import { useExchange, useHyperliquid, useMarkets, useUserPositions } from "@/lib/hyperliquid";
+import { formatCollateralAmount, getCollateralPriceStyle, getCollateralSymbol } from "@/lib/trade/collateral-amount";
 import { toBig } from "@/lib/trade/numbers";
 import {
 	getOrderAssetReservationState,
 	reserveOrderAssets,
 	runWithAvailableOrderAssetLocks,
 } from "@/lib/trade/order-asset-lock";
+import { getPositionMarketName } from "@/lib/trade/position-market-name";
 import {
 	localizedPositionSubmitFeedback,
 	positionSubmitFeedbackCause,
@@ -100,7 +102,7 @@ function isConfirmedDefaultExchangeResponse(response: unknown): boolean {
 
 function PositionIsolatedMarginModalBody({ open, isMobile, position, onOpenChange }: BodyProps) {
 	const { t } = useLingui();
-	const { formatLiquidationPrice, formatNumber, formatUSD } = useNumberFormat();
+	const { formatLiquidationPrice, formatNumber, formatQuoteAmount, formatUSD, isolateNumber } = useNumberFormat();
 	const [mode, setMode] = useState<AdjustmentMode>("amount");
 	const [direction, setDirection] = useState<IsolatedMarginDirection>("add");
 	const [amountInput, setAmountInput] = useState("");
@@ -230,11 +232,19 @@ function PositionIsolatedMarginModalBody({ open, isMobile, position, onOpenChang
 		liveMarket.assetId === position.assetId &&
 		liveMarketDex === position.dex;
 	const liveMarginConstraint = hasLiveMarket ? getPerpMarginConstraint(liveMarket) : undefined;
+	const marketName = getPositionMarketName(liveMarket, position.coin, position.dex);
+	const collateralSymbol = getCollateralSymbol(position.coin, liveMarket);
 
+	const positionValuesCurrent = identityMatches && !positionLoading && !positionError && !positionStale;
 	const marginUsed = livePosition?.marginUsed ?? position.marginUsed;
 	const positionValue = livePosition?.positionValue ?? position.positionValue;
 	const liquidationPx = livePosition?.liquidationPx ?? position.liquidationPx;
-	const currentEffectiveLeverage = calculateEffectiveLeverage(positionValue, marginUsed);
+	const currentEffectiveLeverage = positionValuesCurrent ? calculateEffectiveLeverage(positionValue, marginUsed) : null;
+	const formattedCurrentLeverage =
+		currentEffectiveLeverage === null
+			? null
+			: `${formatNumber(currentEffectiveLeverage, { maximumFractionDigits: 2 })}×`;
+	const currentLeverage = formattedCurrentLeverage === null ? null : isolateNumber(formattedCurrentLeverage);
 	const supportsTargetLeverage = hasLiveMarket && liveMarginConstraint !== undefined;
 	const marketAllowsRemoval =
 		hasLiveMarket &&
@@ -424,7 +434,7 @@ function PositionIsolatedMarginModalBody({ open, isMobile, position, onOpenChang
 		>
 			<ModalHeader className="pe-4 max-[1000px]:gap-1 max-[1000px]:border-b-0 max-[1000px]:pt-7 max-[1000px]:pb-0">
 				<ModalTitle>{t`Adjust Isolated Margin`}</ModalTitle>
-				<ModalDescription>{position.coin}</ModalDescription>
+				<ModalDescription>{marketName}</ModalDescription>
 			</ModalHeader>
 
 			<ModalContent className="space-y-4 max-[1000px]:px-4 max-[1000px]:pt-4 max-[1000px]:pb-0">
@@ -432,23 +442,24 @@ function PositionIsolatedMarginModalBody({ open, isMobile, position, onOpenChang
 					<InfoRow
 						className="p-0"
 						label={t`Current Margin`}
-						value={formatUSD(marginUsed)}
+						value={formatCollateralAmount(positionValuesCurrent ? marginUsed : undefined, collateralSymbol, {
+							formatQuoteAmount,
+							formatUSD,
+						})}
 						valueClassName="font-medium tabular-nums"
 					/>
 					<InfoRow
 						className="p-0"
 						label={t`Effective Leverage`}
-						value={
-							currentEffectiveLeverage === null
-								? "—"
-								: `${formatNumber(currentEffectiveLeverage, { maximumFractionDigits: 2 })}×`
-						}
+						value={formattedCurrentLeverage ?? "—"}
 						valueClassName="font-medium tabular-nums"
 					/>
 					<InfoRow
 						className="p-0"
 						label={t`Liquidation Price`}
-						value={formatLiquidationPrice(liquidationPx, position.szDecimals)}
+						value={formatLiquidationPrice(positionValuesCurrent ? liquidationPx : undefined, position.szDecimals, {
+							style: getCollateralPriceStyle(collateralSymbol),
+						})}
 						valueClassName="font-medium tabular-nums"
 					/>
 				</div>
@@ -456,7 +467,7 @@ function PositionIsolatedMarginModalBody({ open, isMobile, position, onOpenChang
 				{supportsTargetLeverage ? (
 					<SegmentedControls value={mode} onValueChange={handleModeChange} fullWidth>
 						<SegmentedControlItem value="amount" className="max-[1000px]:min-h-11">
-							{t`USDC Amount`}
+							{t`Amount`}
 						</SegmentedControlItem>
 						<SegmentedControlItem value="target" className="max-[1000px]:min-h-11">
 							{t`Target Leverage`}
@@ -482,7 +493,7 @@ function PositionIsolatedMarginModalBody({ open, isMobile, position, onOpenChang
 							placeholder="0.00"
 							maxAllowedDecimals={6}
 							min={0}
-							suffix="USDC"
+							suffix={collateralSymbol ?? undefined}
 							inputSize="sm"
 							mobileSafe
 							className="max-[1000px]:h-11 max-[1000px]:rounded-[10px] max-[1000px]:border-market-close-stroke-input max-[1000px]:bg-modal"
@@ -512,11 +523,7 @@ function PositionIsolatedMarginModalBody({ open, isMobile, position, onOpenChang
 					<div className="space-y-3">
 						<NumberInput
 							label={t`Target Leverage`}
-							labelValue={
-								currentEffectiveLeverage === null
-									? undefined
-									: `${t`Current`}: ${formatNumber(currentEffectiveLeverage, { maximumFractionDigits: 2 })}×`
-							}
+							labelValue={currentLeverage === null ? undefined : t`Current: ${currentLeverage}`}
 							aria-label={t`Target leverage`}
 							value={targetLeverageInput}
 							onChange={(event) => setTargetLeverageInput(event.target.value)}

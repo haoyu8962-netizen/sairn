@@ -9,7 +9,7 @@ import { useCopyToClipboard } from "@/hooks/ui/use-copy-to-clipboard";
 import { useLingeringValue } from "@/hooks/use-lingering-value";
 import { useIsMobile } from "@/hooks/use-mobile";
 import { cn } from "@/lib/cn";
-import { formatDateTime, szDecimalsToPriceDecimals, useNumberFormat } from "@/lib/format";
+import { formatDateTime, useNumberFormat } from "@/lib/format";
 import { toBig } from "@/lib/trade/numbers";
 import {
 	buildPositionPnlShareUrl,
@@ -46,7 +46,7 @@ export function PositionPnlShareModal({ position, onOpenChange }: PositionPnlSha
 }
 
 function PositionPnlShareDialog({ position, open, onOpenChange }: PositionPnlShareDialogProps) {
-	const { formatPercent, formatQuoteAmount } = useNumberFormat();
+	const { formatPercent, formatPrice, formatQuoteAmount } = useNumberFormat();
 	const { i18n, t } = useLingui();
 	const locale = i18n.locale;
 	const isMobile = useIsMobile();
@@ -84,16 +84,9 @@ function PositionPnlShareDialog({ position, open, onOpenChange }: PositionPnlSha
 		signDisplay: "exceptZero",
 	});
 	const entryLabel = t`Entry Price`;
-	const priceDecimals = szDecimalsToPriceDecimals(position.szDecimals);
-	const entryValue = formatQuoteAmount(position.entryPx, position.quoteSymbol, {
-		decimals: priceDecimals,
-		compact: false,
-	});
+	const entryValue = `${formatPrice(position.entryPx, { szDecimals: position.szDecimals, style: "decimal" })} ${position.quoteSymbol}`;
 	const markLabel = t`Mark Price`;
-	const markValue = formatQuoteAmount(position.markPx, position.quoteSymbol, {
-		decimals: priceDecimals,
-		compact: false,
-	});
+	const markValue = `${formatPrice(position.markPx, { szDecimals: position.szDecimals, style: "decimal" })} ${position.quoteSymbol}`;
 	const pnlToneClass = isProfit ? "text-position-share-profit" : "text-position-share-loss";
 
 	useEffect(() => {
@@ -251,7 +244,7 @@ function PositionPnlShareDialog({ position, open, onOpenChange }: PositionPnlSha
 									pnlToneClass,
 								)}
 							>
-								{roeValue}
+								<bdi dir="ltr">{roeValue}</bdi>
 							</strong>
 							<span
 								className={cn(
@@ -259,7 +252,7 @@ function PositionPnlShareDialog({ position, open, onOpenChange }: PositionPnlSha
 									pnlToneClass,
 								)}
 							>
-								{pnlValue}
+								<bdi dir="ltr">{pnlValue}</bdi>
 							</span>
 						</div>
 
@@ -336,7 +329,7 @@ function SharePrice({ label, value }: { label: string; value: string }) {
 				{label}
 			</div>
 			<div className="overflow-hidden text-xs leading-[17px] font-semibold text-ellipsis whitespace-nowrap text-position-share-fg tabular-nums min-[1001px]:text-2sm min-[1001px]:leading-[18px]">
-				{value}
+				<bdi dir="ltr">{value}</bdi>
 			</div>
 		</div>
 	);

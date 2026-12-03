@@ -13,6 +13,7 @@ const testState = vi.hoisted(() => ({
 	freshSnapshot: null as PositionCloseAllSnapshot | null,
 	hip3Required: false,
 	hip3Target: null as unknown,
+	markets: [] as Array<{ kind: string; name: string; shortName: string; pairName: string; dex?: string }>,
 	isPartial: false,
 	isPending: false,
 	isReconciling: false,
@@ -131,6 +132,12 @@ vi.mock("@/hooks/trade/use-position-close-all-submit", () => ({
 
 vi.mock("sonner", () => ({ toast: toastMock }));
 
+vi.mock("@/lib/hyperliquid", () => ({
+	useMarkets: () => ({
+		getMarket: (coin: string) => testState.markets.find((market) => market.name === coin),
+	}),
+}));
+
 import { PositionCloseAllController } from "@/components/trade/positions/position-close-all-modal";
 
 Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
@@ -184,6 +191,7 @@ describe("PositionCloseAllController", () => {
 		testState.freshSnapshot = null;
 		testState.hip3Required = false;
 		testState.hip3Target = null;
+		testState.markets = [];
 		testState.isPartial = false;
 		testState.isPending = false;
 		testState.isReconciling = false;
@@ -306,6 +314,36 @@ describe("PositionCloseAllController", () => {
 		} finally {
 			vi.useRealTimers();
 		}
+	});
+
+	it("names each target by its catalog market and deployer and gives its size a unit", () => {
+		testState.markets = [
+			{ kind: "builderPerp", name: "xyz:GOLD", shortName: "GOLD", pairName: "GOLD-USDH", dex: "xyz" },
+			{ kind: "perp", name: "BTC", shortName: "BTC", pairName: "BTC-USDC" },
+		];
+		const snapshot = snapshotWith(3);
+		snapshot.targets = [
+			{ ...snapshot.targets[0], coin: "xyz:GOLD", dex: "xyz", signedPositionSize: "-2.5" },
+			{ ...snapshot.targets[1], coin: "BTC", dex: "" },
+			{ ...snapshot.targets[2], coin: "abc:SILVER", dex: "abc" },
+		];
+		act(() =>
+			root.render(
+				createElement(
+					I18nProvider,
+					{ i18n },
+					createElement(PositionCloseAllController, {
+						session: { sessionId: SESSION_ID, snapshot },
+						onSessionEnd: testState.onSessionEnd,
+					}),
+				),
+			),
+		);
+
+		const items = [...container.querySelectorAll('[aria-label="Positions to close"] li')].map(
+			(item) => item.textContent,
+		);
+		expect(items).toEqual(["GOLD (xyz)Short · 2.50 GOLD", "BTCLong · 1.50 BTC", "SILVER (abc)Long · 1.50 SILVER"]);
 	});
 
 	it("names the action with a static verb and keeps the position count in the dialog body", () => {

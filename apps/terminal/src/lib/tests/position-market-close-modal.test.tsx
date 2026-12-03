@@ -21,7 +21,9 @@ const testState = vi.hoisted(() => ({
 		entryPx: "100000",
 		unrealizedPnl: "-50",
 	} as { szi: string; entryPx?: string; unrealizedPnl?: string } | null,
-	marketsInfo: { markPx: "101000", shortName: "BTC" } as { markPx: string; shortName?: string } | undefined,
+	marketsInfo: { markPx: "101000", shortName: "BTC" } as
+		| { markPx: string; shortName?: string; kind?: string; quoteToken?: { displayName: string } }
+		| undefined,
 	numberInputs: new Map<string, Record<string, unknown>>(),
 	positionHasError: false,
 	positionIsLoading: false,
@@ -270,6 +272,8 @@ describe("PositionMarketCloseModal", () => {
 		testState.session.position.signedPositionSize = "2.5";
 		testState.session.position.szDecimals = 4;
 		testState.session.position.markPx = "100000";
+		testState.session.position.coin = "BTC";
+		testState.session.position.dex = "";
 		testState.session.sizingIntent = { kind: "max" };
 		testState.session.phase = "idle";
 		testState.session.presentation = "confirmation";
@@ -357,6 +361,35 @@ describe("PositionMarketCloseModal", () => {
 		});
 		expect(testState.actionButtonProps?.className).toContain("!rounded-[12px]");
 		expect(testState.actionButtonProps?.className).toContain("!text-market-close-danger-text");
+	});
+
+	it("writes a HIP-3 position's estimated PnL in its collateral and its prices without dollars", () => {
+		testState.session.position.coin = "xyz:GOLD";
+		testState.session.position.dex = "xyz";
+		testState.session.sizingIntent = { kind: "percent", value: "50" };
+		testState.marketsInfo = {
+			markPx: "101000",
+			shortName: "GOLD",
+			kind: "builderPerp",
+			quoteToken: { displayName: "USDH" },
+		};
+		render();
+
+		expect(getSummaryValue("Estimated PnL")?.textContent).toBe("-25.00 USDH");
+		expect(getSummaryValue("Entry price")?.textContent).toBe("100,000");
+		expect(getSummaryValue("Mark price")?.textContent).toBe("101,000");
+	});
+
+	it("writes the estimated PnL as a bare number while a HIP-3 position's collateral is unknown", () => {
+		testState.session.position.coin = "xyz:GOLD";
+		testState.session.position.dex = "xyz";
+		testState.session.sizingIntent = { kind: "percent", value: "50" };
+		testState.marketsInfo = undefined;
+		render();
+
+		expect(getSummaryValue("Estimated PnL")?.textContent).toBe("-25.00");
+		expect(getSummaryValue("Entry price")?.textContent).toBe("100,000");
+		expect(getSummaryValue("Mark price")?.textContent).toBe("100,000");
 	});
 
 	it("renders an optional mark preview without blocking the fresh submit flow", async () => {

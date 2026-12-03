@@ -258,6 +258,11 @@ function getInput(container: HTMLElement, label: string): HTMLInputElement {
 	return input;
 }
 
+function getRowValue(container: HTMLElement, label: string): string | null {
+	const labelElement = [...container.querySelectorAll("span")].find((element) => element.textContent === label);
+	return labelElement?.nextElementSibling?.textContent ?? null;
+}
+
 function setInputValue(input: HTMLInputElement, value: string) {
 	const valueSetter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")?.set;
 	if (!valueSetter) throw new Error("Native input value setter not found");
@@ -312,6 +317,9 @@ describe("PositionIsolatedMarginModal while the wallet session resolves", () => 
 			expect(container.textContent).not.toContain(CHANGED);
 			expect(getButton(container, "Add Margin").disabled).toBe(true);
 			expect(getInput(container, "Margin amount").value).toBe("10");
+			expect(getRowValue(container, "Current Margin")).toBe("-");
+			expect(getRowValue(container, "Effective Leverage")).toBe("—");
+			expect(getRowValue(container, "Liquidation Price")).toBe("-");
 
 			act(() => getButton(container, "Add Margin").click());
 			expect(testState.updateMargin).not.toHaveBeenCalled();
@@ -320,6 +328,7 @@ describe("PositionIsolatedMarginModal while the wallet session resolves", () => 
 			expect(container.textContent).not.toContain(CHANGED);
 			expect(getButton(container, "Add Margin").disabled).toBe(false);
 			expect(getInput(container, "Margin amount").value).toBe("10");
+			expect(getRowValue(container, "Current Margin")).toBe("137.19");
 		},
 	);
 

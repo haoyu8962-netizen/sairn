@@ -10,7 +10,7 @@ import { useId, useLayoutEffect, useRef, useState } from "react";
 import { DataPendingState } from "@/components/ui/data-pending-state";
 import { InfoRow } from "@/components/ui/info-row";
 import { NumberInput } from "@/components/ui/number-input";
-import { DEFAULT_QUOTE_TOKEN, HL_ALL_DEXS } from "@/config/app";
+import { HL_ALL_DEXS } from "@/config/app";
 import { getMarketQuoteToken } from "@/domain/trade/balances";
 import { isLiveMarkPriceReady } from "@/domain/trade/market-price";
 import {
@@ -53,6 +53,7 @@ import {
 	useSubscription,
 	useUserPositions,
 } from "@/lib/hyperliquid";
+import { formatCollateralAmount, getCollateralPriceStyle, getCollateralSymbol } from "@/lib/trade/collateral-amount";
 import { toBig } from "@/lib/trade/numbers";
 import {
 	areTpSlOrderInfosEqual,
@@ -293,6 +294,8 @@ function PositionTpSlModalBody({ open, position, isMobile, onOpenChange }: BodyP
 	const { getMarketInfo } = useMarketsInfo();
 	const currentMarket = markets.getMarket(position.coin);
 	const quoteSymbol = getMarketQuoteToken(currentMarket);
+	const collateralSymbol = getCollateralSymbol(position.coin, currentMarket);
+	const sizeSymbol = currentMarket?.shortName ?? position.coin.split(":").pop() ?? position.coin;
 	const currentMarketDex = currentMarket?.kind === "builderPerp" ? currentMarket.dex : "";
 	const marketBindingReady =
 		!markets.isLoading &&
@@ -407,6 +410,9 @@ function PositionTpSlModalBody({ open, position, isMobile, onOpenChange }: BodyP
 				markSnapshotReady={markSnapshotReady}
 				currentTpSlInfo={held.currentTpSlInfo}
 				quoteSymbol={held.quoteSymbol}
+				collateralSymbol={collateralSymbol}
+				sizeSymbol={sizeSymbol}
+				positionValuesCurrent={false}
 				sessionIdentity={sessionIdentity}
 				executionStateRef={executionStateRef}
 				infoClient={info}
@@ -473,6 +479,9 @@ function PositionTpSlModalBody({ open, position, isMobile, onOpenChange }: BodyP
 			markSnapshotReady={markSnapshotReady}
 			currentTpSlInfo={currentTpSlInfo}
 			quoteSymbol={quoteSymbol}
+			collateralSymbol={collateralSymbol}
+			sizeSymbol={sizeSymbol}
+			positionValuesCurrent={!positionLoading && !positionError && !positionStale}
 			sessionIdentity={sessionIdentity}
 			executionStateRef={executionStateRef}
 			infoClient={info}
@@ -498,6 +507,9 @@ interface FormProps {
 	markSnapshotReady: boolean;
 	currentTpSlInfo: TpSlOrderInfo | undefined;
 	quoteSymbol: string;
+	collateralSymbol: string | null;
+	sizeSymbol: string;
+	positionValuesCurrent: boolean;
 	sessionIdentity: PositionTpSlSessionIdentity;
 	executionStateRef: { current: PositionTpSlLiveExecutionContext };
 	infoClient: ReturnType<typeof useHyperliquid>["info"];
@@ -515,6 +527,9 @@ function PositionTpSlForm({
 	markSnapshotReady,
 	currentTpSlInfo,
 	quoteSymbol,
+	collateralSymbol,
+	sizeSymbol,
+	positionValuesCurrent,
 	sessionIdentity,
 	executionStateRef,
 	infoClient,
@@ -1298,10 +1313,13 @@ function PositionTpSlForm({
 		guardMessage = liveDataMessage;
 	}
 	const returnUnitLabel = returnUnit === "roe" ? "%" : quoteSymbol;
-	const unrealizedPnlDisplay =
-		quoteSymbol === DEFAULT_QUOTE_TOKEN
-			? formatUSD(unrealizedPnl, { signDisplay: "exceptZero" })
-			: formatQuoteAmount(unrealizedPnl, quoteSymbol, { decimals: 2, signDisplay: "exceptZero" });
+	const priceStyle = getCollateralPriceStyle(collateralSymbol);
+	const unrealizedPnlDisplay = formatCollateralAmount(
+		positionValuesCurrent ? unrealizedPnl : undefined,
+		collateralSymbol,
+		{ formatQuoteAmount, formatUSD },
+		{ signDisplay: "exceptZero" },
+	);
 
 	return (
 		<PositionRiskDialogShell
@@ -1317,25 +1335,31 @@ function PositionTpSlForm({
 					<InfoRow
 						className="p-0"
 						label={t`Size`}
-						value={`${formatToken(size, positionRef.szDecimals)} ${positionRef.coin}`}
+						value={formatToken(size, { decimals: positionRef.szDecimals, symbol: sizeSymbol })}
 						valueClassName="font-medium"
 					/>
 					<InfoRow
 						className="p-0"
 						label={t`Entry Price`}
-						value={formatPrice(entryPx, { szDecimals: positionRef.szDecimals })}
+						value={formatPrice(positionValuesCurrent ? entryPx : undefined, {
+							szDecimals: positionRef.szDecimals,
+							style: priceStyle,
+						})}
 						valueClassName="font-medium"
 					/>
 					<InfoRow
 						className="p-0"
 						label={t`Mark Price`}
-						value={formatPrice(markPx, { szDecimals: positionRef.szDecimals })}
+						value={formatPrice(markPx, { szDecimals: positionRef.szDecimals, style: priceStyle })}
 						valueClassName={cn("font-medium", markReady ? "text-warning" : "text-fg-muted")}
 					/>
 					<InfoRow
 						className="p-0"
 						label={t`Liquidation Price`}
-						value={formatPrice(position.liquidationPx, { szDecimals: positionRef.szDecimals })}
+						value={formatPrice(positionValuesCurrent ? position.liquidationPx : undefined, {
+							szDecimals: positionRef.szDecimals,
+							style: priceStyle,
+						})}
 						valueClassName="font-medium"
 					/>
 					<InfoRow
@@ -1344,10 +1368,12 @@ function PositionTpSlForm({
 						value={
 							<>
 								{unrealizedPnlDisplay}
-								<span className="ms-1 font-normal text-fg-muted">({formatPercent(roe, 1)})</span>
+								{positionValuesCurrent && (
+									<span className="ms-1 font-normal text-fg-muted">({formatPercent(roe, 1)})</span>
+								)}
 							</>
 						}
-						valueClassName={cn("font-semibold", getValueColorClass(unrealizedPnl))}
+						valueClassName={cn("font-semibold", positionValuesCurrent && getValueColorClass(unrealizedPnl))}
 					/>
 				</div>
 			</ModalContent>
@@ -1450,7 +1476,7 @@ function PositionTpSlForm({
 								min={0}
 								maxLabel={t`Max`}
 								onMaxClick={() => setSizeInput(toBig(size)?.toFixed(positionRef.szDecimals, 0) ?? "")}
-								suffix={positionRef.coin}
+								suffix={sizeSymbol}
 								mobileSafe
 								className="h-11 rounded-[10px] border-market-close-stroke-input bg-modal text-right font-semibold tabular-nums"
 								disabled={isSubmitting}
