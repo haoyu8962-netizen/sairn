@@ -607,6 +607,9 @@ describe("MobilePositionsView tabs", () => {
 		storeState.isResolving = true;
 		renderSharedView(true);
 		expect(filters()).toBe("short/isolated");
+		renderSharedView(false);
+		renderSharedView(true);
+		expect(filters()).toBe("short/isolated");
 		storeState.isConnected = true;
 		storeState.isResolving = false;
 		renderSharedView(true);

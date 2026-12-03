@@ -66,10 +66,8 @@ export function MobilePositionsView({
 	const tabPreferenceTimerRef = useRef<number | null>(null);
 	const pendingTabPreferenceRef = useRef<TabValue | null>(null);
 	const { address, isConnected } = useWalletSession();
-	const disclosureIdentity = useMobileAccountViewIdentity();
-	const localDisclosureStates = useMobilePositionsDisclosureStates(disclosureIdentity);
-	const activeDisclosureStates =
-		disclosureStates?.identity === disclosureIdentity ? disclosureStates : localDisclosureStates;
+	const localDisclosureStates = useMobilePositionsDisclosureStates(useMobileAccountViewIdentity());
+	const activeDisclosureStates = disclosureStates ?? localDisclosureStates;
 	const { balances, hasAllDexsSnapshot, isDataReady: isBalancesReady, isPending: balancesLoading } = useBalanceRows();
 	const {
 		positions,

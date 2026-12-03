@@ -48,9 +48,8 @@ export function MobilePositionsTab({ scrollMode = "contained", disclosureState, 
 	const { address, isConnected } = useWalletSession();
 	const { clientKey, env } = useHyperliquid();
 	const ownerKey = address?.toLowerCase() ?? null;
-	const filterIdentity = useMobileAccountViewIdentity();
-	const localFilterState = useMobilePositionFilterState(filterIdentity);
-	const positionFilters = filterState?.identity === filterIdentity ? filterState : localFilterState;
+	const localFilterState = useMobilePositionFilterState(useMobileAccountViewIdentity());
+	const positionFilters = filterState ?? localFilterState;
 	const navigateToMarket = useMarketNavigation();
 	const { activeTab, setActiveTab } = useMobileTerminalTab();
 	const { setSide } = useOrderEntryActions();

@@ -54,9 +54,33 @@ vi.mock("@/lib/hyperliquid", async () => {
 	};
 });
 
-vi.mock("@/components/trade/mobile/use-mobile-terminal-tab", () => ({
-	useMobileTerminalTab: () => ({ activeTab: "trade", setActiveTab: vi.fn() }),
-}));
+const terminalPage = vi.hoisted(() => {
+	let activeTab: "markets" | "trade" | "account" = "trade";
+	const listeners = new Set<() => void>();
+	return {
+		get: () => activeTab,
+		set(next: "markets" | "trade" | "account") {
+			activeTab = next;
+			for (const listener of listeners) listener();
+		},
+		subscribe(listener: () => void) {
+			listeners.add(listener);
+			return () => {
+				listeners.delete(listener);
+			};
+		},
+	};
+});
+
+vi.mock("@/components/trade/mobile/use-mobile-terminal-tab", async () => {
+	const { useSyncExternalStore } = await import("react");
+	return {
+		useMobileTerminalTab: () => ({
+			activeTab: useSyncExternalStore(terminalPage.subscribe, terminalPage.get),
+			setActiveTab: terminalPage.set,
+		}),
+	};
+});
 vi.mock("@/components/trade/mobile/mobile-trade-layout", async () => {
 	const { MobilePositionsView } = await import("@/components/trade/mobile/mobile-positions-view");
 	return {
@@ -156,6 +180,7 @@ describe("phone position filters while the wallet session resolves", () => {
 
 	beforeEach(() => {
 		window.sessionStorage.clear();
+		terminalPage.set("trade");
 		resetWalletSessionStage("connected");
 		container = document.createElement("div");
 		document.body.appendChild(container);
@@ -190,10 +215,15 @@ describe("phone position filters while the wallet session resolves", () => {
 	function chooseShortIsolated() {
 		act(() => container.querySelector<HTMLButtonElement>('[data-testid="filter-short-isolated"]')?.click());
 		expect(listedCoins()).toEqual(["ETH"]);
-		expect(chips()).toEqual(["Filter positions by direction: Short", "Filter positions by margin mode: Isolated"]);
+		expect(chips()).toEqual(SHORT_ISOLATED_CHIPS);
+	}
+
+	function openAccountTab(tabValue: string) {
+		act(() => container.querySelector<HTMLButtonElement>(`[data-mobile-account-tab="${tabValue}"]`)?.click());
 	}
 
 	const ALL_CHIPS = ["Filter positions by direction: All", "Filter positions by margin mode: All"];
+	const SHORT_ISOLATED_CHIPS = ["Filter positions by direction: Short", "Filter positions by margin mode: Isolated"];
 
 	it("keeps the filters and expanded cards through a reconnect that settles on the same account", () => {
 		expect(listedCoins()).toEqual(["BTC", "ETH"]);
@@ -209,6 +239,27 @@ describe("phone position filters while the wallet session resolves", () => {
 		expect(listedCoins()).toEqual(["ETH"]);
 		expect(expandedCoins()).toEqual(["ETH"]);
 		expect(chips()).toEqual(["Filter positions by direction: Short", "Filter positions by margin mode: Isolated"]);
+	});
+
+	it("shows the held filters in a positions tab or view that mounts while the session resolves", () => {
+		chooseShortIsolated();
+		act(() => container.querySelector<HTMLButtonElement>('[data-position-coin="ETH"]')?.click());
+		expect(expandedCoins()).toEqual(["ETH"]);
+
+		act(() => setWalletSessionStage("reconnecting"));
+		openAccountTab("orders");
+		expect(container.querySelector('[data-testid="mobile-position-filter-row"]')).toBeNull();
+		openAccountTab("positions");
+		expect(chips()).toEqual(SHORT_ISOLATED_CHIPS);
+
+		act(() => terminalPage.set("markets"));
+		expect(container.querySelectorAll('[data-testid="mobile-position-filter-row"]')).toHaveLength(1);
+		expect(chips()).toEqual(SHORT_ISOLATED_CHIPS);
+
+		act(() => setWalletSessionStage("connected"));
+		expect(listedCoins()).toEqual(["ETH"]);
+		expect(expandedCoins()).toEqual(["ETH"]);
+		expect(chips()).toEqual(SHORT_ISOLATED_CHIPS);
 	});
 
 	it.each(["directory-initialising", "activating", "connecting"] as const)(
@@ -237,6 +288,8 @@ describe("phone position filters while the wallet session resolves", () => {
 		chooseShortIsolated();
 
 		act(() => setWalletSessionStage("reconnecting-other-account"));
+		expect(chips()).toEqual(ALL_CHIPS);
+		act(() => terminalPage.set("markets"));
 		expect(chips()).toEqual(ALL_CHIPS);
 		act(() => setWalletSessionStage("connected"));
 		expect(listedCoins()).toEqual(["BTC", "ETH"]);
