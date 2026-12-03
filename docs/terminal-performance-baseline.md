@@ -522,12 +522,13 @@ Limits:
 - The review-fix side is an uncommitted worktree measured before its commit; the commit that carries this change was
   not rebuilt with CI metadata, and no CI run of it exists yet. Local readings are macOS builds; CI builds on Linux.
 
-### After merging `origin/main` `b0bee6123` (2026-12-03): the total is over, nothing re-baselined
+### After merging `origin/main` `b0bee6123` (2026-12-03): total re-baseline
 
 The branch was then merged with `origin/main` `b0bee6123` (27 commits after `119d6d792`), merge commit `d469a79e4`,
 and built again in both pairing states with the pull-request job's environment (`SAIRN_BUILD_SHA` set to the merge
 commit, `SAIRN_RELEASE_ID=ci-47022011235-1`, `NODE_ENV=production`, `NITRO_PRESET=node-server`, Node 22.15.0, no
-fixed build time). Pairing off exited 0. Pairing on failed the budget check on the total alone:
+fixed build time). Against the total baseline of that moment, 3,729,161, pairing off exited 0 and pairing on failed
+the budget check on the total alone:
 
 | Reading (gzip bytes) | Budget limit | Branch before the merge, off | Merged, off | Room, off | Branch before the merge, on | Merged, on | Room, on |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
@@ -545,8 +546,53 @@ fixed build time). Pairing off exited 0. Pairing on failed the budget check on t
 - The branch-before-merge columns use the fixed identity of the section above and the merged columns the
   pull-request identity, so the differences carry a few bytes of identity noise.
 
-No baseline was changed for this. The merge commit was not pushed: whether to raise the total or cut bytes is the
-operator's decision (`docs/work-memory/sessions/2026-12-03-pr67-review-fixes.md`).
+Change to the baselines: on 2026-12-03 the operator approved raising the total by +4,039 to 3,733,200
+(`docs/work-memory/sessions/2026-12-03-pr67-review-fixes.md`). +4,039 is the branch's own pairing-on increment over
+`119d6d792` in the table of the section above (pairing off measures +4,206). The allowance is unchanged, so the limit
+is 3,743,200: the merged readings above keep 5,941 bytes pairing off and 3,413 pairing on, and pairing on is the 4,487
+that `119d6d792` had less the 1,074 the merge added.
+
+Confirmation builds with the new baseline in place, in the same environment, from `b1c87e4ce` (the merge plus one
+commit that changes documents only) with the baseline change in the working tree. Both pairing states exited 0:
+
+| Reading (gzip bytes) | Budget limit | Off | Room, off | On | Room, on |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Total | 3,743,200 | 3,737,445 | 5,755 | 3,740,078 | 3,122 |
+| Static trade startup | 1,696,176 | 1,689,789 | 6,387 | 1,690,674 | 5,502 |
+| Mobile runtime increment | 126,127 | 125,228 | 899 | 125,228 | 899 |
+| Desktop runtime increment | 212,683 | 212,630 | 53 | 212,545 | 138 |
+
+These builds and the merged builds above compile the same source; only the build identity differs: the commit hash
+and, because the pull-request job fixes no build time, the time of the build, both compiled into the client
+(`apps/terminal/vite.config.ts`). The readings still moved: the total by +186 (off) and +291 (on), static startup by
++86 and +82, the mobile runtime by +21 and +28 and the desktop runtime by +92 and +43. Of the 35 desktop runtime files
+only 6 kept their file name between the two builds, and 21 (off) and 27 (on) changed size, by at most 21 bytes each:
+a changed identity renames the chunk that holds it and, through the import paths, most chunks that reach it. This is
+one pair of builds per pairing state, not a distribution, but it shows that a room of about 100 bytes on a runtime
+budget, or about 300 on the total, is inside the difference between two builds of the same source.
+
+Not re-baselined, by the operator's decision of the same day, and left to the release precheck:
+
+- The desktop runtime increment: 53 and 138 bytes left in the confirmation builds, 145 and 181 in the merged builds.
+  That is under the 200 bytes the precheck asks for and inside the variation above, so a pull-request build of this
+  tree can fail on it without any source change.
+- `vaults-page`: 31,596 pairing on in the confirmation build, 137 bytes under its limit of 31,733.
+
+`origin/main` moved to `3660f232a` (PR #73, the API wallet approval fixes) while this was being checked, and was not
+merged into the branch. Because a pull-request build checks out the merge result, the branch was merged with it in a
+throwaway worktree (`git merge --no-commit`, never committed or pushed) and built the same way with the new baseline.
+Both pairing states exited 0:
+
+| Reading (gzip bytes) | Budget limit | Off | Room, off | On | Room, on |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Total | 3,743,200 | 3,738,523 | 4,677 | 3,741,141 | 2,059 |
+| Static trade startup | 1,696,176 | 1,689,923 | 6,253 | 1,690,759 | 5,417 |
+| Mobile runtime increment | 126,127 | 125,222 | 905 | 125,212 | 915 |
+| Desktop runtime increment | 212,683 | 212,590 | 93 | 212,452 | 231 |
+
+Pairing on, `api-wallet` reads 19,651 there, 316 bytes under its limit of 19,967 (18,600 before the trial merge), and
+`vaults-page` 31,600. These are local macOS builds with the identity of `b1c87e4ce`, not CI readings: the
+pull-request job compiles in the pushed head's hash, its own run number and its own build time.
 
 ## Protocol audit fixes re-baseline after merging main (2026-12-02)
 

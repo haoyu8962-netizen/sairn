@@ -174,7 +174,14 @@ const budgets = {
 	// .env.local: 3,731,020 for 77d81e68 minus 3,722,542 for main bb03ffc2 (pairing on measures +7,968: 3,733,426
 	// minus 3,725,458). The larger increment is used, so pairing off keeps main's 8,141 and pairing on has 5,735 (main
 	// 5,225). The 13 lazily loaded message catalogs take +1,968 of it (docs/terminal-performance-baseline.md).
-	totalGzipBaselineBytes: 3_729_161,
+	// Raised 2026-12-03 by +4,039 for PR #67 (the mobile top notification stack, the funds-action regrouping, the
+	// loading states and the review fixes), approved by the operator after merging main b0bee612 left pairing on 626
+	// bytes over. Paired fixed-identity Node 22.15.0 pairing-on builds without .env.local: 3,738,713 for the review-fix
+	// tree minus 3,734,674 for main 119d6d79 (pairing off measures +4,206: 3,735,554 minus 3,731,348). The smaller
+	// increment is the approved one. With pull-request build metadata the merge d469a79e reads 3,737,259 pairing off and
+	// 3,739,787 pairing on, so 5,941 and 3,413 are left; pairing on is the 4,487 of 119d6d79 less the 1,074 the merge
+	// added (docs/terminal-performance-baseline.md).
+	totalGzipBaselineBytes: 3_733_200,
 	totalGzipAllowedIncreaseBytes: 10_000,
 	tradeStartup: {
 		requiredRouteIds: ["__root__", "/trade/$symbol"],
