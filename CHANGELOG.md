@@ -250,10 +250,11 @@ changes, not evidence that a build has been deployed or accepted on real devices
     entry price and estimated PnL while the position is loading, failed, stale, closed or has changed sides;
     their mark price is unchanged. The TP/SL dialog also waits for current open orders before it fills in an
     existing take-profit or stop-loss, so opening it on stale orders no longer ends in a false “Trading data
-    changed” notice, and it stays marked as busy for screen readers until those orders arrive. A TP/SL dialog
-    closed while it shows “No active positions.” keeps that message instead of switching to a loading state as it
-    fades out. The phone card no longer shows “no TP/SL” while open orders are loading, stale or failed, and the
-    phone Positions tab no longer marks itself busy when its data has failed or is stale.
+    changed” notice, and it stays marked as busy for screen readers while it waits for them (a failed orders
+    stream on its own is not marked as busy). A TP/SL dialog closed while it shows “No active positions.” keeps
+    that message instead of switching to a loading state as it fades out. The phone card no longer shows “no
+    TP/SL” while open orders are loading, stale or failed, and the phone Positions tab no longer marks itself
+    busy when its data has failed or is stale.
   - Position values no longer round with guessed decimals while a market's details are missing: the desktop row
     and the phone card show the exchange's exact size and its prices with up to eight decimals. The PnL share
     card writes prices with the same digits as the row.

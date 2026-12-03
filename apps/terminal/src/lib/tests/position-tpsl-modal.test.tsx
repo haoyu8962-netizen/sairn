@@ -1608,6 +1608,31 @@ describe("PositionTpSlModal live data", () => {
 		expect(getInput(container, "Take Profit").value).toBe("");
 	});
 
+	it.each(["position snapshot", "wallet session"] as const)(
+		"marks the pending status busy while the %s is awaited although the orders stream failed",
+		(awaited) => {
+			const position = testState.position;
+			testState.openOrdersStatus = "error";
+			if (awaited === "position snapshot") {
+				testState.positionLoading = true;
+				testState.position = null;
+			} else testState.isResolving = true;
+			renderModal();
+			const pendingBusy = () => container.querySelector('[data-slot="data-pending"]')?.getAttribute("aria-busy");
+			expect(pendingBusy()).toBe("true");
+
+			testState.positionLoading = false;
+			testState.position = position;
+			testState.isResolving = false;
+			act(() => {
+				root.render(modalElement(positionRef));
+			});
+
+			expect(container.querySelector('input[aria-label="Take Profit"]')).toBeNull();
+			expect(pendingBusy()).toBe("false");
+		},
+	);
+
 	it.each(["stale", "errored"] as const)(
 		"waits for a current open-orders snapshot before seeding the draft from a %s one",
 		(state) => {
