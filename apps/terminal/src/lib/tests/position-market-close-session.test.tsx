@@ -15,14 +15,17 @@ vi.mock("@/lib/hyperliquid", () => ({
 
 import {
 	discardPositionMarketCloseModal,
+	getGlobalModalOpening,
 	getPositionMarketCloseActions,
 	getPositionMarketCloseModal,
 	type PositionMarketCloseActions,
 	type PositionMarketCloseRef,
 	useCommandMenuActions,
+	useDepositModalActions,
 	useGlobalModalType,
 	usePositionMarketCloseActions,
 	useSendModalActions,
+	useSettingsDialogActions,
 } from "@/stores/use-global-modal-store";
 
 const POSITION: PositionMarketCloseRef = {
@@ -41,12 +44,16 @@ describe("position market close session", () => {
 	let closeActions: PositionMarketCloseActions;
 	let commandMenuActions: ReturnType<typeof useCommandMenuActions>;
 	let sendActions: ReturnType<typeof useSendModalActions>;
+	let depositActions: ReturnType<typeof useDepositModalActions>;
+	let settingsActions: ReturnType<typeof useSettingsDialogActions>;
 	let activeModal: ReturnType<typeof useGlobalModalType>;
 
 	function Harness() {
 		closeActions = usePositionMarketCloseActions();
 		commandMenuActions = useCommandMenuActions();
 		sendActions = useSendModalActions();
+		depositActions = useDepositModalActions();
+		settingsActions = useSettingsDialogActions();
 		activeModal = useGlobalModalType();
 		return null;
 	}
@@ -74,6 +81,8 @@ describe("position market close session", () => {
 			clearSession();
 			commandMenuActions.close();
 			sendActions.close();
+			depositActions.close();
+			settingsActions.close();
 			root.unmount();
 		});
 		container.remove();
@@ -249,5 +258,71 @@ describe("position market close session", () => {
 
 		expect(sessionId).toBeNull();
 		expect(getPositionMarketCloseModal()).toBeNull();
+	});
+
+	it.each(["validating", "submitting", "reconciling"] as const)(
+		"lets other global modals open while a dismissed Market Close is %s in the background",
+		(phase) => {
+			let sessionId = "";
+			act(() => {
+				sessionId = closeActions.open(POSITION) ?? "";
+			});
+			expect(activeModal).toBe("positionMarketClose");
+			act(() => {
+				getPositionMarketCloseActions().dismiss(sessionId);
+				getPositionMarketCloseActions().updatePhase(sessionId, phase);
+			});
+			expect(activeModal).toBeNull();
+
+			act(() => depositActions.open());
+			expect(activeModal).toBe("deposit");
+			act(() => {
+				depositActions.close();
+				settingsActions.open();
+			});
+			expect(activeModal).toBe("settings");
+			expect(getPositionMarketCloseModal()).toMatchObject({ sessionId, phase, presentation: "dismissed" });
+		},
+	);
+
+	it("lets other global modals open beside a direct Market Close and leaves an open one in place", () => {
+		act(() => depositActions.open());
+		const depositOpening = getGlobalModalOpening();
+		let sessionId = "";
+		act(() => {
+			sessionId = closeActions.open(POSITION, "direct") ?? "";
+		});
+		expect(sessionId).not.toBe("");
+		expect(activeModal).toBe("deposit");
+		expect(getGlobalModalOpening()).toBe(depositOpening);
+
+		act(() => {
+			depositActions.close();
+			commandMenuActions.open();
+		});
+		expect(activeModal).toBe("commandMenu");
+		expect(getPositionMarketCloseModal()?.sessionId).toBe(sessionId);
+	});
+
+	it("gives a modal opened beside a background Market Close its own opening identity", () => {
+		let sessionId = "";
+		act(() => {
+			sessionId = closeActions.open(POSITION) ?? "";
+		});
+		const closeOpening = getGlobalModalOpening();
+		expect(closeOpening).toMatch(/^positionMarketClose:/);
+		act(() => {
+			getPositionMarketCloseActions().dismiss(sessionId);
+			getPositionMarketCloseActions().updatePhase(sessionId, "reconciling");
+		});
+		expect(getGlobalModalOpening()).toBeNull();
+
+		act(() => depositActions.open());
+		const depositOpening = getGlobalModalOpening();
+		expect(depositOpening).toMatch(/^deposit:/);
+		expect(depositOpening).not.toBe(closeOpening);
+
+		act(() => getPositionMarketCloseActions().close(sessionId));
+		expect(getGlobalModalOpening()).toBe(depositOpening);
 	});
 });

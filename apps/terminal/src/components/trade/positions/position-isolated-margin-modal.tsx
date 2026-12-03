@@ -60,11 +60,12 @@ type AdjustmentMode = "amount" | "target";
 interface Props {
 	session: PositionIsolatedMarginSession | null;
 	onSessionEnd: (sessionId: string) => void;
+	onSessionSubmit?: (sessionId: string) => void;
 }
 
 const DIALOG_EXIT_MS = 250;
 
-export function PositionIsolatedMarginModal({ session, onSessionEnd }: Props) {
+export function PositionIsolatedMarginModal({ session, onSessionEnd, onSessionSubmit }: Props) {
 	const isMobile = useIsMobile();
 	const displayedSession = useLingeringValue(session, DIALOG_EXIT_MS);
 	if (!displayedSession) return null;
@@ -78,6 +79,7 @@ export function PositionIsolatedMarginModal({ session, onSessionEnd }: Props) {
 			onOpenChange={(open) => {
 				if (!open) onSessionEnd(displayedSession.sessionId);
 			}}
+			onSubmitStart={() => onSessionSubmit?.(displayedSession.sessionId)}
 		/>
 	);
 }
@@ -87,6 +89,7 @@ interface BodyProps {
 	isMobile: boolean;
 	position: IsolatedMarginPositionTarget;
 	onOpenChange: (open: boolean) => void;
+	onSubmitStart: () => void;
 }
 
 const POSITION_SNAPSHOT_MAX_AGE_MS = 60_000;
@@ -98,7 +101,7 @@ function isConfirmedDefaultExchangeResponse(response: unknown): boolean {
 	return (result.response as { type?: unknown }).type === "default";
 }
 
-function PositionIsolatedMarginModalBody({ open, isMobile, position, onOpenChange }: BodyProps) {
+function PositionIsolatedMarginModalBody({ open, isMobile, position, onOpenChange, onSubmitStart }: BodyProps) {
 	const { t } = useLingui();
 	const { formatLiquidationPrice, formatNumber, formatUSD } = useNumberFormat();
 	const [mode, setMode] = useState<AdjustmentMode>("amount");
@@ -293,6 +296,7 @@ function PositionIsolatedMarginModalBody({ open, isMobile, position, onOpenChang
 		coordinatingRef.current = true;
 		setIsCoordinating(true);
 		setIsSubmitted(true);
+		onSubmitStart();
 		const queueId = addOrderQueueItem({
 			owner: sessionIdentity.owner,
 			env: sessionIdentity.env,

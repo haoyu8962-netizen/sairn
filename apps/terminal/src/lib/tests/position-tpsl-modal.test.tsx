@@ -1282,6 +1282,78 @@ describe("PositionTpSlModal live data", () => {
 		expect(lastQueueMessage()).toEqual("Another order for this market is still being confirmed.");
 	});
 
+	it.each([
+		[
+			"the account changes",
+			() => {
+				testState.clientKey = "0x2222222222222222222222222222222222222222";
+				testState.walletAddress = "0x2222222222222222222222222222222222222222";
+			},
+			"Trading data changed while this dialog was open.",
+		],
+		[
+			"the position closes",
+			() => {
+				testState.position = null;
+			},
+			"No active positions.",
+		],
+	])("keeps a confirmed TP/SL hidden and mounted until it settles when %s", async (_label, change, statusText) => {
+		testState.orders = [openOrder()];
+		let resolveCancel: (value: unknown) => void = () => {};
+		testState.cancelOrders.mockImplementationOnce(
+			() =>
+				new Promise((resolve) => {
+					resolveCancel = resolve;
+				}),
+		);
+		const onOpenChange = renderModal();
+
+		act(() => setInputValue(getInput(container, "Take Profit"), "27500"));
+		await act(async () => getButton(container, "Confirm").click());
+		expect(container.querySelector('[data-testid="position-risk-dialog"]')).toBeNull();
+
+		change();
+		act(() => {
+			root.render(modalElement({ ...positionRef }, onOpenChange));
+		});
+		expect(container.querySelector('[data-testid="position-risk-dialog"]')).toBeNull();
+		expect(container.textContent).not.toContain(statusText);
+		expect(onOpenChange).not.toHaveBeenCalled();
+
+		await act(async () => {
+			resolveCancel({ status: "ok", response: { type: "cancel", data: { statuses: ["success"] } } });
+		});
+
+		expect(testState.placeOrder).not.toHaveBeenCalled();
+		expect(lastQueueItem()?.status).not.toBe("pending");
+		expect(onOpenChange).toHaveBeenCalledTimes(1);
+		expect(container.querySelector('[data-testid="position-risk-dialog"]')).toBeNull();
+	});
+
+	it("reports a confirmed TP/SL start once and ends the session once when nothing changes", async () => {
+		const onSessionSubmit = vi.fn();
+		const onSessionEnd = vi.fn();
+		act(() => {
+			root.render(
+				createElement(PositionTpSlModal, {
+					session: { sessionId: "tpsl-1", position: { ...positionRef } },
+					onSessionEnd,
+					onSessionSubmit,
+				}),
+			);
+		});
+		const input = getInput(container, "Take Profit");
+		act(() => setInputValue(input, "27500"));
+		await act(async () => getButton(container, "Confirm").click());
+
+		expect(onSessionSubmit).toHaveBeenCalledTimes(1);
+		expect(onSessionSubmit).toHaveBeenCalledWith("tpsl-1");
+		expect(testState.placeOrder).toHaveBeenCalledTimes(1);
+		expect(onSessionEnd).toHaveBeenCalledTimes(1);
+		expect(onSessionEnd).toHaveBeenCalledWith("tpsl-1");
+	});
+
 	it("does not place replacements after a partial cancel response", async () => {
 		testState.orders = [
 			openOrder(),

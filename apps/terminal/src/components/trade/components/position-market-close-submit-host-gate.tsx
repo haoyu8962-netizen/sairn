@@ -1,6 +1,8 @@
 import { useEffect, useSyncExternalStore } from "react";
+import { isForeignPositionSession } from "@/domain/trade/position-session-identity";
+import { usePositionSessionIdentity } from "@/hooks/trade/use-position-session-identity";
 import { abandonWaitingPositionMarketCloseAttempts } from "@/lib/trade/position-market-close-submitter";
-import { usePositionMarketCloseSession } from "@/stores/use-global-modal-store";
+import { discardIdlePositionMarketCloseModal, usePositionMarketCloseSession } from "@/stores/use-global-modal-store";
 import {
 	getLoadedPositionMarketCloseSubmitHost,
 	getUnloadedPositionMarketCloseSubmitHost,
@@ -14,11 +16,18 @@ export function PositionMarketCloseSubmitHostGate() {
 		getLoadedPositionMarketCloseSubmitHost,
 		getUnloadedPositionMarketCloseSubmitHost,
 	);
-	const hasSession = usePositionMarketCloseSession() !== null;
+	const session = usePositionMarketCloseSession();
+	const hasSession = session !== null;
+	const identity = usePositionSessionIdentity();
+	const discardsIdleSession = session?.phase === "idle" && isForeignPositionSession(session, identity);
 
 	useEffect(() => {
 		if (hasSession) warmPositionMarketCloseSubmitHost();
 	}, [hasSession]);
+
+	useEffect(() => {
+		if (discardsIdleSession) discardIdlePositionMarketCloseModal();
+	}, [discardsIdleSession]);
 
 	useEffect(() => () => abandonWaitingPositionMarketCloseAttempts(), []);
 

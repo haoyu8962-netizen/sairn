@@ -35,16 +35,17 @@ import { PositionCloseDialogHeader } from "./position-close-dialog-header";
 import { PositionCloseDialogShell } from "./position-close-dialog-shell";
 import { PositionCloseSizingControls } from "./position-close-sizing-controls";
 import { PositionCloseSummary, type PositionCloseSummaryItem } from "./position-close-summary";
-import type { LimitClosePositionData } from "./position-dialog-types";
+import type { LimitClosePositionData, LimitClosePositionTarget } from "./position-dialog-types";
 
 interface Props {
 	session: PositionLimitCloseSession | null;
 	onSessionEnd: (sessionId: string) => void;
+	onSessionSubmit?: (sessionId: string) => void;
 }
 
 const DIALOG_EXIT_MS = 250;
 
-export function PositionLimitCloseModal({ session, onSessionEnd }: Props) {
+export function PositionLimitCloseModal({ session, onSessionEnd, onSessionSubmit }: Props) {
 	const displayedSession = useLingeringValue(session, DIALOG_EXIT_MS);
 	if (!displayedSession) return null;
 	return (
@@ -55,15 +56,15 @@ export function PositionLimitCloseModal({ session, onSessionEnd }: Props) {
 			onOpenChange={(open) => {
 				if (!open) onSessionEnd(displayedSession.sessionId);
 			}}
+			onSubmitStart={() => onSessionSubmit?.(displayedSession.sessionId)}
 		/>
 	);
 }
 
-function PositionLimitCloseModalSession({ position, open, onOpenChange }: BodyProps) {
-	const { clientKey, env } = useHyperliquid();
+function PositionLimitCloseModalSession({ position, open, onOpenChange, onSubmitStart }: SessionProps) {
 	const openingTarget = useRef<PositionLimitCloseTarget>({
-		owner: clientKey === "disconnected" ? clientKey : clientKey.toLowerCase(),
-		env,
+		owner: position.owner.toLowerCase(),
+		env: position.env,
 		coin: position.coin,
 		dex: position.dex,
 		assetId: position.assetId,
@@ -92,6 +93,7 @@ function PositionLimitCloseModalSession({ position, open, onOpenChange }: BodyPr
 			openingTarget={openingTarget}
 			open={open}
 			onOpenChange={onOpenChange}
+			onSubmitStart={onSubmitStart}
 		/>
 	);
 }
@@ -102,11 +104,19 @@ interface BodyProps {
 	onOpenChange: (open: boolean) => void;
 }
 
-interface ModalBodyProps extends BodyProps {
-	openingTarget: PositionLimitCloseTarget;
+interface SessionProps {
+	position: LimitClosePositionTarget;
+	open: boolean;
+	onOpenChange: (open: boolean) => void;
+	onSubmitStart: () => void;
 }
 
-function PositionLimitCloseModalBody({ position, openingTarget, open, onOpenChange }: ModalBodyProps) {
+interface ModalBodyProps extends BodyProps {
+	openingTarget: PositionLimitCloseTarget;
+	onSubmitStart: () => void;
+}
+
+function PositionLimitCloseModalBody({ position, openingTarget, open, onOpenChange, onSubmitStart }: ModalBodyProps) {
 	const { clientKey, env } = useHyperliquid();
 	const { formatPrice, formatToken, formatUSD } = useNumberFormat();
 	const { t } = useLingui();
@@ -290,6 +300,7 @@ function PositionLimitCloseModalBody({ position, openingTarget, open, onOpenChan
 		if (!open || !canSubmit || sizingInteractionActiveRef.current || submittedRef.current) return;
 		submittedRef.current = true;
 		setIsSubmitted(true);
+		onSubmitStart();
 		const submittedSize = sizing.normalizedSize;
 		try {
 			await submit({ price: priceInput, size: submittedSize });

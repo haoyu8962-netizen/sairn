@@ -62,6 +62,11 @@ export interface LimitClosePositionData {
 	marginMode: MarginMode;
 }
 
+export interface LimitClosePositionTarget extends LimitClosePositionData {
+	owner: string;
+	env: "Mainnet" | "Testnet";
+}
+
 export interface PositionPnlShareData {
 	coin: string;
 	dex: string;
