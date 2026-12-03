@@ -138,13 +138,17 @@ export function PositionMarketCloseModal({ showPnl = true }: Props) {
 	const displayMarkPx = marketInfo?.markPx ?? position.markPx;
 	const collateralSymbol = getCollateralSymbol(position.coin, marketInfo);
 	const priceStyle = getCollateralPriceStyle(collateralSymbol);
-	const estimatedPnl = estimatePositionMarketClosePnl({
-		signedPositionSize,
-		normalizedCloseSize: sizing.normalizedSize,
-		unrealizedPnl: livePosition?.unrealizedPnl,
-		entryPx: livePosition?.entryPx,
-		markPx: displayMarkPx,
-	});
+	const positionValuesCurrent = positionStatus === null;
+	const displayEntryPx = positionValuesCurrent ? livePosition?.entryPx : undefined;
+	const estimatedPnl = positionValuesCurrent
+		? estimatePositionMarketClosePnl({
+				signedPositionSize,
+				normalizedCloseSize: sizing.normalizedSize,
+				unrealizedPnl: livePosition?.unrealizedPnl,
+				entryPx: livePosition?.entryPx,
+				markPx: displayMarkPx,
+			})
+		: null;
 	const formattedCloseSize = formatToken(sizing.normalizedSize, { decimals: position.szDecimals });
 	const pnlColorClass = estimatedPnl
 		? getValueColorClass(estimatedPnl) === "text-success"
@@ -164,7 +168,7 @@ export function PositionMarketCloseModal({ showPnl = true }: Props) {
 		{
 			key: "entry",
 			label: t`Entry price`,
-			value: formatPrice(livePosition?.entryPx, { szDecimals: position.szDecimals, style: priceStyle }),
+			value: formatPrice(displayEntryPx, { szDecimals: position.szDecimals, style: priceStyle }),
 			valueClassName: "font-semibold text-market-close-fg min-[1001px]:font-normal",
 		},
 		{

@@ -215,15 +215,18 @@ function PositionLimitCloseModalBody({ position, openingTarget, open, onOpenChan
 	const helperId = `position-limit-close-helper-${position.assetId}`;
 	const priceInputId = `position-limit-close-price-${position.assetId}`;
 	const sizeSymbol = marketInfo?.shortName ?? position.coin.split(":").pop() ?? position.coin;
-	const entryPx = livePosition?.entryPx ?? position.entryPx;
+	const positionValuesCurrent = positionStatus === null;
+	const entryPx = positionValuesCurrent ? livePosition?.entryPx : undefined;
 	const collateralSymbol = getCollateralSymbol(position.coin, marketInfo);
 	const priceStyle = getCollateralPriceStyle(collateralSymbol);
-	const estimatedPnl = estimatePositionLimitClosePnl({
-		signedPositionSize,
-		normalizedCloseSize: sizing.normalizedSize,
-		entryPx,
-		limitPx: priceInput,
-	});
+	const estimatedPnl = entryPx
+		? estimatePositionLimitClosePnl({
+				signedPositionSize,
+				normalizedCloseSize: sizing.normalizedSize,
+				entryPx,
+				limitPx: priceInput,
+			})
+		: null;
 	const pnlColorClass = estimatedPnl
 		? getValueColorClass(estimatedPnl) === "text-success"
 			? "text-market-close-success"

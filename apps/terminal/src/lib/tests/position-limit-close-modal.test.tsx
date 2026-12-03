@@ -270,6 +270,23 @@ describe("PositionLimitCloseModal", () => {
 		});
 	}
 
+	function getSummaryValue(label: string): HTMLElement | null {
+		const summary = container.querySelector<HTMLElement>('[data-testid="position-limit-close-summary"]');
+		const labelElement = [...(summary?.querySelectorAll<HTMLElement>("span") ?? [])].find(
+			(element) => element.textContent === label,
+		);
+		return labelElement?.parentElement?.querySelectorAll<HTMLElement>("span").item(1) ?? null;
+	}
+
+	function expectPositionValuesPlaceholder() {
+		expect(getSummaryValue("Entry price")?.textContent).toBe("-");
+		const pnl = getSummaryValue("Estimated PnL");
+		expect(pnl?.textContent).toBe("-");
+		expect(pnl?.className).not.toContain("text-market-close-success");
+		expect(pnl?.className).not.toContain("text-market-close-danger");
+		expect(getSummaryValue("Mark price")?.textContent).toBe("$101.00");
+	}
+
 	function getSubmitButton(): HTMLButtonElement {
 		const button = container.querySelector<HTMLButtonElement>('[data-testid="submit"]');
 		if (!button) throw new Error("Expected the submit button");
@@ -678,11 +695,22 @@ describe("PositionLimitCloseModal", () => {
 	});
 
 	it("fails closed when the live position is loading, stale or changes direction", () => {
+		render();
+		enterPrice("110");
+		expect(getSummaryValue("Entry price")?.textContent).toBe("$100.00");
+		expect(getSummaryValue("Estimated PnL")?.textContent).toBe("+$25.00");
+
 		testState.positionIsLoading = true;
 		render();
 		expect(container.querySelector('[role="status"], [role="alert"], .animate-spin')).toBeNull();
 		expect(container.querySelector<HTMLButtonElement>('[data-testid="submit"]')?.disabled).toBe(true);
 		expect(testState.sliderProps).toMatchObject({ paused: true, disabled: false });
+		expectPositionValuesPlaceholder();
+
+		testState.livePosition = null;
+		render();
+		expectPositionValuesPlaceholder();
+		testState.livePosition = { szi: "2.5", entryPx: "100", unrealizedPnl: "2.5" };
 
 		testState.positionIsLoading = false;
 		testState.positionIsStale = true;
@@ -691,15 +719,31 @@ describe("PositionLimitCloseModal", () => {
 		expect(container.querySelector('[role="status"], [role="alert"], .animate-spin')).toBeNull();
 		expect(container.querySelector<HTMLButtonElement>('[data-testid="submit"]')?.disabled).toBe(true);
 		expect(testState.sliderProps).toMatchObject({ paused: true, disabled: false });
+		expectPositionValuesPlaceholder();
 
 		testState.positionIsStale = false;
-		testState.livePosition = { szi: "-2.5", entryPx: "100", unrealizedPnl: "2.5" };
+		testState.positionHasError = true;
+		render();
+		expect(container.querySelector('[role="status"], [role="alert"], .animate-spin')).toBeNull();
+		expect(container.querySelector<HTMLButtonElement>('[data-testid="submit"]')?.disabled).toBe(true);
+		expectPositionValuesPlaceholder();
+
+		testState.positionHasError = false;
+		testState.livePosition = null;
+		render();
+		expect(container.querySelector('[role="alert"]')?.textContent).toContain("This position is no longer open");
+		expect(container.querySelector<HTMLButtonElement>('[data-testid="submit"]')?.disabled).toBe(true);
+		expectPositionValuesPlaceholder();
+
+		testState.livePosition = { szi: "-2.5", entryPx: "90", unrealizedPnl: "2.5" };
 		render();
 		expect(container.querySelector('[role="alert"]')?.textContent).toContain("This position changed sides");
 		expect(container.querySelector('[role="alert"]')?.getAttribute("aria-live")).toBe("assertive");
 		expect(container.querySelector('[role="status"], .animate-spin')).toBeNull();
 		expect(container.querySelector<HTMLButtonElement>('[data-testid="submit"]')?.disabled).toBe(true);
 		expect(testState.sliderProps).toMatchObject({ paused: false, disabled: true });
+		expectPositionValuesPlaceholder();
+		expect(container.querySelector<HTMLInputElement>('input[aria-label="Limit Price"]')?.value).toBe("110");
 	});
 
 	it("shows the target HIP-3 disclaimer before mounting the order controller", () => {

@@ -252,6 +252,15 @@ describe("PositionMarketCloseModal", () => {
 		return labelElement?.parentElement?.querySelectorAll<HTMLElement>("span").item(1) ?? null;
 	}
 
+	function expectPositionValuesPlaceholder() {
+		expect(getSummaryValue("Entry price")?.textContent).toBe("-");
+		const pnl = getSummaryValue("Estimated PnL");
+		expect(pnl?.textContent).toBe("-");
+		expect(pnl?.className).not.toContain("text-market-close-success");
+		expect(pnl?.className).not.toContain("text-market-close-danger");
+		expect(getSummaryValue("Mark price")?.textContent).toBe("$101,000");
+	}
+
 	function expectEditingLocked(slider: "paused" | "disabled") {
 		expect(testState.numberInputs.get("Close size")?.disabled).toBe(true);
 		expect(testState.numberInputs.get("Close percentage")?.disabled).toBe(true);
@@ -730,18 +739,26 @@ describe("PositionMarketCloseModal", () => {
 		expect(container.textContent).not.toContain("Loading the latest position");
 		expect(container.querySelector('[role="status"], [role="alert"], .animate-spin')).toBeNull();
 		expectEditingLocked("paused");
+		expectPositionValuesPlaceholder();
+
+		testState.livePosition = null;
+		render();
+		expectPositionValuesPlaceholder();
+		testState.livePosition = { szi: "2.5", entryPx: "100000", unrealizedPnl: "-50" };
 
 		testState.positionIsLoading = false;
 		testState.positionHasError = true;
 		render();
 		expect(container.textContent).not.toContain("Live position data is unavailable");
 		expectEditingLocked("paused");
+		expectPositionValuesPlaceholder();
 
 		testState.positionHasError = false;
 		testState.positionIsStale = true;
 		render();
 		expect(container.textContent).not.toContain("Live position data is stale");
 		expectEditingLocked("paused");
+		expectPositionValuesPlaceholder();
 
 		testState.session.phase = "validating";
 		render();
@@ -755,11 +772,13 @@ describe("PositionMarketCloseModal", () => {
 		expect(container.querySelector('[role="alert"]')?.getAttribute("aria-live")).toBe("assertive");
 		expect(container.querySelector('[role="status"], .animate-spin')).toBeNull();
 		expectEditingLocked("disabled");
+		expectPositionValuesPlaceholder();
 
-		testState.livePosition = { szi: "-2.5", entryPx: "100000", unrealizedPnl: "-50" };
+		testState.livePosition = { szi: "-2.5", entryPx: "90000", unrealizedPnl: "40" };
 		render();
 		expect(container.querySelector('[role="alert"]')?.textContent).toContain("This position changed sides");
 		expectEditingLocked("disabled");
+		expectPositionValuesPlaceholder();
 	});
 
 	it("neither says the position is gone nor enables anything while the wallet session resolves, and keeps the draft", () => {
