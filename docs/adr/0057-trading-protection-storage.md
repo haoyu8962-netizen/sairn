@@ -1,6 +1,6 @@
 # ADR 0057：三项交易保护各用独立存储键
 
-- 状态：已在工作树实施（2026-11-19），未合入 `main`、未发布。
+- 状态：已在工作树实施（2026-11-19），未合入 `main`、未发布。 2026-12-03 补记：本 ADR 与 2026-11-20 的两次修订（`5a8d6fda`、`0bdae1dc`）一起经 PR #12（合并提交 `ba78481a`）于 2026-11-20 进 `main`，2026-11-30 随 p43（`cloudfront-2026-11-30-p43`，`13ec6b9d`）发布（[p43 发布记录](../work-memory/sessions/2026-11-30-cloudfront-release-p43.md)）。
 - 关联：[运行时规则 §12](../runtime-guardrails.md#12-trading-protection-preferences)；[ADR 0045](0045-l1-action-expiry.md) 决策 6（延迟保护）；[确认面](../confirmation-surfaces.md)；[第二波修复记录](../work-memory/sessions/2026-11-12-second-wave-fixes.md)的「已知边界」；[任务记录](../work-memory/sessions/2026-11-19-trading-protection-storage.md)。
 
 ## 背景
