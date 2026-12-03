@@ -2,7 +2,7 @@ import { DEFAULT_QUOTE_TOKEN } from "@/config/app";
 import { getToolbarFundingTotal } from "@/domain/trade/trading-toolbar-metrics";
 import type { FormatOptions, NumberFormatters } from "@/lib/format";
 import type { UnifiedMarket } from "@/lib/hyperliquid";
-import { getFundingCollateralSymbol, getFundingCollateralToken } from "@/lib/trade/collateral-amount";
+import { getCollateralSymbol, getFundingCollateralToken } from "@/lib/trade/collateral-amount";
 import { toBig } from "@/lib/trade/numbers";
 import type { UserFunding } from "@/lib/trade/user-funding";
 
@@ -77,7 +77,7 @@ export function getFundingTotals(
 		const token = getFundingCollateralToken(funding.coin, market);
 		let group = groups.get(token);
 		if (!group) {
-			group = { symbol: getFundingCollateralSymbol(funding.coin, market) ?? token, payments: [] };
+			group = { symbol: getCollateralSymbol(funding.coin, market) ?? token, payments: [] };
 			groups.set(token, group);
 		}
 		group.payments.push(funding);

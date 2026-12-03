@@ -11,7 +11,7 @@ import { cn } from "@/lib/cn";
 import { useNumberFormat } from "@/lib/format";
 import type { Position } from "@/lib/hyperliquid";
 import type { Markets } from "@/lib/hyperliquid/markets";
-import { formatCollateralAmount, getMarketCollateralSymbol } from "@/lib/trade/collateral-amount";
+import { formatCollateralAmount, getCollateralSymbol } from "@/lib/trade/collateral-amount";
 import { toBig } from "@/lib/trade/numbers";
 import type { TpSlOrderInfo } from "@/lib/trade/open-orders";
 import type { Side } from "@/lib/trade/types";
@@ -89,7 +89,7 @@ export function PositionRow({
 	const displayName = market?.pairName ?? p.coin;
 	const sizeSymbol = market?.shortName ?? p.coin.split(":").pop() ?? p.coin;
 	const marginConstraint = market?.kind === "spot" ? undefined : getPerpMarginConstraint(market);
-	const quoteSymbol = getMarketCollateralSymbol(market);
+	const quoteSymbol = getCollateralSymbol(p.coin, market);
 
 	const hasFreshMark = markPriceStatus === "success";
 	const liqIsNear =
@@ -111,6 +111,7 @@ export function PositionRow({
 		market !== undefined &&
 		market.kind !== "spot";
 	const canShare =
+		quoteSymbol !== null &&
 		!isDataStale &&
 		hasFreshMark &&
 		(sizeValue?.abs().gt(0) ?? false) &&
@@ -125,7 +126,7 @@ export function PositionRow({
 	const sideClass = isLong ? "text-market-close-success" : "text-market-close-danger";
 	const directionLabel = isLong ? t`Long` : t`Short`;
 	const sizeDisplay = formatToken(absSize, { decimals: szDecimals, symbol: sizeSymbol });
-	const positionValueDisplay = formatQuoteAmount(p.positionValue, quoteSymbol, { decimals: 2, compact: false });
+	const positionValueDisplay = formatQuoteAmount(p.positionValue, quoteSymbol ?? "", { decimals: 2, compact: false });
 	const entryPriceDisplay = formatPrice(p.entryPx, { szDecimals, style: "decimal" });
 	const markPriceDisplay = formatPrice(hasFreshMark ? markPxRaw : undefined, { szDecimals, style: "decimal" });
 	const pnlDisplay = formatCollateralAmount(p.unrealizedPnl, quoteSymbol, collateralFormat, {

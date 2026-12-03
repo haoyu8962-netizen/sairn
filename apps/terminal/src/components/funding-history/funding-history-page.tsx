@@ -17,7 +17,7 @@ import { cn } from "@/lib/cn";
 import { buildCsvRows } from "@/lib/csv";
 import { formatDateTime, formatDateTimeShort, shortenAddress, useNumberFormat } from "@/lib/format";
 import { useMarkets } from "@/lib/hyperliquid";
-import { getFundingCollateralSymbol, getFundingCollateralToken } from "@/lib/trade/collateral-amount";
+import { getCollateralSymbol, getFundingCollateralToken } from "@/lib/trade/collateral-amount";
 import {
 	DEFAULT_FUNDING_HISTORY_PAGE_SIZE,
 	FUNDING_HISTORY_PAGE_SIZES,
@@ -307,7 +307,7 @@ export function FundingHistoryPage({ address }: Props) {
 												>
 													<bdi dir="ltr">
 														{formatToken(funding.usdc, {
-															symbol: getFundingCollateralSymbol(funding.coin, market) ?? undefined,
+															symbol: getCollateralSymbol(funding.coin, market) ?? undefined,
 														})}
 													</bdi>
 												</dd>
@@ -402,7 +402,7 @@ export function FundingHistoryPage({ address }: Props) {
 												>
 													<bdi dir="ltr">
 														{formatToken(funding.usdc, {
-															symbol: getFundingCollateralSymbol(funding.coin, market) ?? undefined,
+															symbol: getCollateralSymbol(funding.coin, market) ?? undefined,
 														})}
 													</bdi>
 												</TableCell>

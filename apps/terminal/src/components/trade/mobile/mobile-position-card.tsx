@@ -10,7 +10,7 @@ import { useNumberFormat } from "@/lib/format";
 import type { Position } from "@/lib/hyperliquid";
 import type { Markets } from "@/lib/hyperliquid/markets";
 import { getMarketDexLabel, getMarketListLabel } from "@/lib/hyperliquid/markets/helper";
-import { formatCollateralAmount, getMarketCollateralSymbol } from "@/lib/trade/collateral-amount";
+import { formatCollateralAmount, getCollateralSymbol } from "@/lib/trade/collateral-amount";
 import { toBig } from "@/lib/trade/numbers";
 import type { TpSlOrderInfo } from "@/lib/trade/open-orders";
 import type { Side } from "@/lib/trade/types";
@@ -112,7 +112,7 @@ export function MobilePositionCard({
 	const marketDex = getMarketDexLabel(market) ?? (p.dex || null);
 	const displayName = marketDex ? `${marketLabel} (${marketDex})` : marketLabel;
 	const sizeSymbol = market?.shortName ?? p.coin.split(":").pop() ?? p.coin;
-	const quoteSymbol = getMarketCollateralSymbol(market);
+	const quoteSymbol = getCollateralSymbol(p.coin, market);
 	const assetId = market?.assetId;
 	const szDecimals = market?.szDecimals ?? 4;
 	const marginConstraint = market?.kind === "spot" ? undefined : getPerpMarginConstraint(market);
@@ -142,6 +142,7 @@ export function MobilePositionCard({
 		market !== undefined &&
 		market.kind !== "spot";
 	const canShare =
+		quoteSymbol !== null &&
 		!isDataStale &&
 		hasFreshMark &&
 		(sizeValue?.abs().gt(0) ?? false) &&
@@ -152,7 +153,7 @@ export function MobilePositionCard({
 	const pnlClass = isDataStale ? "text-market-close-subtle" : getMarketCloseValueColorClass(p.unrealizedPnl);
 	const hasTpSl = !!(tpSlInfo?.tpPrice || tpSlInfo?.slPrice);
 	const sizeDisplay = formatToken(absSize, { decimals: szDecimals, symbol: sizeSymbol });
-	const positionValueDisplay = formatQuoteAmount(p.positionValue, quoteSymbol, { decimals: 2, compact: false });
+	const positionValueDisplay = formatQuoteAmount(p.positionValue, quoteSymbol ?? "", { decimals: 2, compact: false });
 	const pnlDisplay = formatCollateralAmount(p.unrealizedPnl, quoteSymbol, collateralFormat, {
 		signDisplay: "exceptZero",
 	});
