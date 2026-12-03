@@ -1854,6 +1854,7 @@ msgstr "सभी बंद करें"
 
 #: src/hooks/trade/use-position-close-all-action.ts
 #: src/hooks/trade/use-position-close-all-action.ts
+#: src/hooks/trade/use-position-close-all-action.ts
 msgid "Close all is currently unavailable."
 msgstr "सभी बंद करना अभी उपलब्ध नहीं है।"
 

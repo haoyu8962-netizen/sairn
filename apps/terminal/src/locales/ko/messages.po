@@ -1645,6 +1645,7 @@ msgstr "전체 종료"
 
 #: src/hooks/trade/use-position-close-all-action.ts
 #: src/hooks/trade/use-position-close-all-action.ts
+#: src/hooks/trade/use-position-close-all-action.ts
 msgid "Close all is currently unavailable."
 msgstr "현재 전체 종료를 이용할 수 없습니다."
 

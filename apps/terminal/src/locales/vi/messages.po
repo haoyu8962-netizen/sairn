@@ -1645,6 +1645,7 @@ msgstr "Đóng tất cả"
 
 #: src/hooks/trade/use-position-close-all-action.ts
 #: src/hooks/trade/use-position-close-all-action.ts
+#: src/hooks/trade/use-position-close-all-action.ts
 msgid "Close all is currently unavailable."
 msgstr "Tính năng đóng tất cả hiện không khả dụng."
 

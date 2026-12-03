@@ -1645,6 +1645,7 @@ msgstr "Tutup semua"
 
 #: src/hooks/trade/use-position-close-all-action.ts
 #: src/hooks/trade/use-position-close-all-action.ts
+#: src/hooks/trade/use-position-close-all-action.ts
 msgid "Close all is currently unavailable."
 msgstr "Tutup semua saat ini tidak tersedia."
 

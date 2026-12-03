@@ -1854,6 +1854,7 @@ msgstr "Cerrar todo"
 
 #: src/hooks/trade/use-position-close-all-action.ts
 #: src/hooks/trade/use-position-close-all-action.ts
+#: src/hooks/trade/use-position-close-all-action.ts
 msgid "Close all is currently unavailable."
 msgstr "Cerrar todo no está disponible en este momento."
 

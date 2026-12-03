@@ -1669,6 +1669,7 @@ msgstr "すべて決済"
 
 #: src/hooks/trade/use-position-close-all-action.ts
 #: src/hooks/trade/use-position-close-all-action.ts
+#: src/hooks/trade/use-position-close-all-action.ts
 msgid "Close all is currently unavailable."
 msgstr "現在、全決済は利用できません。"
 

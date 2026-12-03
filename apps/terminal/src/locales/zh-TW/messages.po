@@ -1645,6 +1645,7 @@ msgstr "全部平倉"
 
 #: src/hooks/trade/use-position-close-all-action.ts
 #: src/hooks/trade/use-position-close-all-action.ts
+#: src/hooks/trade/use-position-close-all-action.ts
 msgid "Close all is currently unavailable."
 msgstr "目前無法使用全部平倉。"
 
