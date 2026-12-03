@@ -9538,6 +9538,7 @@ msgstr "현재 Hyperliquid 출금 경로를 확인할 수 없습니다."
 msgid "Unable to verify withdrawal eligibility. Request was not submitted."
 msgstr "출금 가능 여부를 확인할 수 없습니다. 요청이 제출되지 않았습니다."
 
+#: src/components/trade/mobile/mobile-market-bar.tsx
 #: src/components/trade/positions/position-reverse-confirmation-modal.tsx
 #: src/components/trade/tradebox/account-mode-modal.tsx
 #: src/components/vaults/vault-detail-view.tsx

@@ -111,8 +111,8 @@ Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
 
 let hookValue: ReturnType<typeof useAssetLeverage> | null = null;
 
-function Probe() {
-	hookValue = useAssetLeverage();
+function Probe({ layout }: { layout?: "desktop" | "mobile" }) {
+	hookValue = useAssetLeverage(layout);
 	return null;
 }
 
@@ -198,8 +198,8 @@ describe("useAssetLeverage", () => {
 		vi.useRealTimers();
 	});
 
-	function renderHook() {
-		act(() => root.render(createElement(Probe)));
+	function renderHook(layout: "desktop" | "mobile" = "desktop") {
+		act(() => root.render(createElement(Probe, { layout })));
 		if (!hookValue) throw new Error("Expected leverage hook value");
 		return hookValue;
 	}
@@ -332,6 +332,38 @@ describe("useAssetLeverage", () => {
 		expect(() => executionGuard({ asset: 120_031, isCross: false, leverage: 5 })).toThrow(
 			"Active asset data is unavailable",
 		);
+	});
+
+	it("requires fresh leverage data for the current account and market before displaying account settings", () => {
+		mocks.activeAssetData = undefined;
+		expect(renderHook().hasAccountLeverageSettings).toBe(false);
+		setActiveAsset("ETH", "isolated", 4);
+		expect(renderHook()).toMatchObject({
+			hasAccountLeverageSettings: true,
+			marginMode: "isolated",
+			displayLeverage: 4,
+		});
+		mocks.activeAssetStale = true;
+		expect(renderHook().hasAccountLeverageSettings).toBe(false);
+		mocks.activeAssetStale = false;
+		mocks.accountAddress = "0x2222222222222222222222222222222222222222";
+		expect(renderHook().hasAccountLeverageSettings).toBe(false);
+		setActiveAsset("BTC", "cross");
+		expect(renderHook().hasAccountLeverageSettings).toBe(false);
+		setActiveAsset("ETH", "cross", 2);
+		expect(renderHook()).toMatchObject({ hasAccountLeverageSettings: true, marginMode: "cross", displayLeverage: 2 });
+	});
+
+	it("does not discard a mobile draft when it happens to match the loading fallback", () => {
+		setActiveAsset("ETH", "isolated", 4);
+		renderHook("mobile");
+		act(() => currentHook().setPendingLeverage(10));
+		mocks.activeAssetData = undefined;
+		expect(renderHook("mobile")).toMatchObject({ hasAccountLeverageSettings: false, pendingLeverage: 10 });
+		setActiveAsset("ETH", "isolated", 6);
+		expect(renderHook("mobile")).toMatchObject({ hasAccountLeverageSettings: true, pendingLeverage: 10 });
+		setActiveAsset("ETH", "isolated", 10);
+		expect(renderHook("mobile").pendingLeverage).toBeNull();
 	});
 
 	it("fails closed when active asset data is stale", () => {
@@ -677,6 +709,7 @@ describe("useAssetLeverage", () => {
 		expect(currentHook().committedLeverage).toBe(20);
 
 		mocks.market = { ...corePerp(), name: "BTC", assetId: 0 };
+		expect(renderHook().hasAccountLeverageSettings).toBe(false);
 		setActiveAsset("BTC", "cross", 5);
 		renderHook();
 		expect(currentHook().committedLeverage).toBeNull();

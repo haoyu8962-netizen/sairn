@@ -9538,6 +9538,7 @@ msgstr "Tidak dapat memverifikasi rute penarikan Hyperliquid saat ini."
 msgid "Unable to verify withdrawal eligibility. Request was not submitted."
 msgstr "Tidak dapat memverifikasi kelayakan penarikan. Permintaan tidak dikirim."
 
+#: src/components/trade/mobile/mobile-market-bar.tsx
 #: src/components/trade/positions/position-reverse-confirmation-modal.tsx
 #: src/components/trade/tradebox/account-mode-modal.tsx
 #: src/components/vaults/vault-detail-view.tsx

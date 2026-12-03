@@ -18,6 +18,9 @@ const storeState = vi.hoisted(() => ({
 	isConnected: true,
 	positions: [] as Array<{ coin: string; dex: string; szi: string }>,
 	snapshotsReady: true,
+	ordersEvent: { orders: [] } as { orders: unknown[] } | undefined,
+	twapEvent: { states: [] } as { states: unknown[] } | undefined,
+	isStale: false,
 }));
 const setPositionsActiveTab = vi.hoisted(() => vi.fn<(tab: string) => void>());
 
@@ -63,8 +66,8 @@ vi.mock("@/hooks/wallet/use-wallet-session", () => ({
 vi.mock("@/lib/hyperliquid", () => ({
 	useHyperliquid: () => ({ env: storeState.env }),
 	useSubscription: (type: string) => ({
-		data: type === "twapStates" ? { states: [] } : { orders: [] },
-		isStale: false,
+		data: type === "twapStates" ? storeState.twapEvent : storeState.ordersEvent,
+		isStale: storeState.isStale,
 		status: storeState.snapshotsReady ? "active" : "subscribing",
 	}),
 	useUserPositions: () => ({
@@ -166,6 +169,9 @@ describe("MobilePositionsView tabs", () => {
 		storeState.isConnected = true;
 		storeState.positions = [];
 		storeState.snapshotsReady = true;
+		storeState.ordersEvent = { orders: [] };
+		storeState.twapEvent = { states: [] };
+		storeState.isStale = false;
 		setPositionsActiveTab.mockReset();
 		setPositionsActiveTab.mockImplementation((tab) => {
 			storeState.activeTab = tab;
@@ -266,6 +272,35 @@ describe("MobilePositionsView tabs", () => {
 			(tab) => tab.textContent,
 		);
 		expect(readyLabels.slice(0, 4)).toEqual(["Balances(0)", "Positions(0)", "Orders(0)", "TWAP(0)"]);
+	});
+
+	it("waits for each active stream's first snapshot before replacing its spinner with a count", () => {
+		storeState.ordersEvent = undefined;
+		storeState.twapEvent = undefined;
+		render();
+
+		const orders = container.querySelector<HTMLElement>('[data-mobile-position-tab-count="orders"]');
+		const twap = container.querySelector<HTMLElement>('[data-mobile-position-tab-count="twap"]');
+		expect(orders?.querySelector('[role="status"]')).toBeTruthy();
+		expect(twap?.querySelector('[role="status"]')).toBeTruthy();
+
+		storeState.twapEvent = { states: [] };
+		render();
+		expect(twap?.querySelector('[role="status"]')).toBeNull();
+		expect(twap?.textContent).toBe("(0)");
+		expect(orders?.querySelector('[role="status"]')).toBeTruthy();
+
+		storeState.ordersEvent = { orders: [{}] };
+		render();
+		expect(orders?.querySelector('[role="status"]')).toBeNull();
+		expect(orders?.textContent).toBe("(1)");
+
+		storeState.isStale = true;
+		render();
+		expect(orders?.textContent).toBe("");
+		expect(twap?.textContent).toBe("");
+		expect(orders?.querySelector('[role="status"]')).toBeNull();
+		expect(twap?.querySelector('[role="status"]')).toBeNull();
 	});
 
 	it("keeps the horizontal scroller hidden and renders a non-interactive 28px edge fade", () => {

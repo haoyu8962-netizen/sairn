@@ -93,6 +93,9 @@ const orderEntryFixture = {
 	setMarginMode(marginMode: FixtureMarginMode) {
 		setFixtureState({ marginMode });
 	},
+	setAccountStatus(accountStatus: "loading" | "success" | "stale") {
+		setFixtureState({ accountStatus });
+	},
 	labels() {
 		return {
 			orderType: i18n._(TRADE_PANEL_LABELS.orderType),

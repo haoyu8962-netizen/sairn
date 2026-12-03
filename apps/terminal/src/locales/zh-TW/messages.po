@@ -9538,6 +9538,7 @@ msgstr "無法驗證目前的 Hyperliquid 提領路徑。"
 msgid "Unable to verify withdrawal eligibility. Request was not submitted."
 msgstr "無法驗證提領資格。請求尚未送出。"
 
+#: src/components/trade/mobile/mobile-market-bar.tsx
 #: src/components/trade/positions/position-reverse-confirmation-modal.tsx
 #: src/components/trade/tradebox/account-mode-modal.tsx
 #: src/components/vaults/vault-detail-view.tsx

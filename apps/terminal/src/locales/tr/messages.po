@@ -9538,6 +9538,7 @@ msgstr "Güncel Hyperliquid çekim rotası doğrulanamadı."
 msgid "Unable to verify withdrawal eligibility. Request was not submitted."
 msgstr "Çekim uygunluğu doğrulanamadı. Talep gönderilmedi."
 
+#: src/components/trade/mobile/mobile-market-bar.tsx
 #: src/components/trade/positions/position-reverse-confirmation-modal.tsx
 #: src/components/trade/tradebox/account-mode-modal.tsx
 #: src/components/vaults/vault-detail-view.tsx

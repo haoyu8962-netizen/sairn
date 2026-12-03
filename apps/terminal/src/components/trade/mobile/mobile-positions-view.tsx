@@ -8,6 +8,7 @@ import { HL_ALL_DEXS } from "@/config/app";
 import { isRtlLocale } from "@/config/i18n";
 import { MOBILE_POSITIONS_TABS, type MobilePositionsTabValue } from "@/config/trade";
 import { getReadyItemCount } from "@/domain/trade/position-toolbar";
+import { getTwapViewState } from "@/domain/trade/twap";
 import { useBalanceRows } from "@/hooks/trade/use-balance-rows";
 import { useWalletSession } from "@/hooks/wallet/use-wallet-session";
 import { cn } from "@/lib/cn";
@@ -98,8 +99,14 @@ export function MobilePositionsView({
 		{ user: address ?? "0x0", dex: HL_ALL_DEXS },
 		{ enabled: isConnected && !!address },
 	);
-	const isLoadingOrders = ordersStatus === "subscribing" || ordersStatus === "idle";
-	const isLoadingTwap = twapStatesStatus === "subscribing" || twapStatesStatus === "idle";
+	const isLoadingOrders =
+		ordersStatus === "subscribing" || ordersStatus === "idle" || (ordersStatus === "active" && !ordersEvent);
+	const twapViewState = getTwapViewState({
+		isConnected,
+		status: twapStatesStatus,
+		hasData: twapStatesEvent !== undefined,
+		isStale: twapStatesStale,
+	});
 
 	useEffect(() => {
 		if (storedActiveTab === activeTab) {
@@ -163,7 +170,7 @@ export function MobilePositionsView({
 	});
 	const twapCount = getReadyItemCount({
 		isConnected,
-		isReady: twapStatesStatus === "active" && !twapStatesStale && twapStatesEvent !== undefined,
+		isReady: twapViewState === "ready",
 		count: twapStatesEvent?.states?.length ?? 0,
 	});
 	const balancesCount = getReadyItemCount({
@@ -227,7 +234,7 @@ export function MobilePositionsView({
 		if (tabValue === "balances") return balancesLoading;
 		if (tabValue === "positions") return isLoadingState;
 		if (tabValue === "orders") return isLoadingOrders;
-		if (tabValue === "twap") return isLoadingTwap;
+		if (tabValue === "twap") return twapViewState === "loading";
 		return false;
 	}
 

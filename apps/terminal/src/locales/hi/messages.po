@@ -10919,6 +10919,7 @@ msgstr "Hyperliquid के मौजूदा निकासी रूट क�
 msgid "Unable to verify withdrawal eligibility. Request was not submitted."
 msgstr "निकासी पात्रता सत्यापित नहीं की जा सकी। अनुरोध सबमिट नहीं किया गया।"
 
+#: src/components/trade/mobile/mobile-market-bar.tsx
 #: src/components/trade/positions/position-reverse-confirmation-modal.tsx
 #: src/components/trade/tradebox/account-mode-modal.tsx
 #: src/components/vaults/vault-detail-view.tsx

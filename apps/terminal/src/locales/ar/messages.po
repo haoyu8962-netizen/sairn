@@ -10919,6 +10919,7 @@ msgstr "تعذّر التحقق من مسار السحب الحالي في Hyper
 msgid "Unable to verify withdrawal eligibility. Request was not submitted."
 msgstr "تعذر التحقق من أهلية السحب. لم يتم إرسال الطلب."
 
+#: src/components/trade/mobile/mobile-market-bar.tsx
 #: src/components/trade/positions/position-reverse-confirmation-modal.tsx
 #: src/components/trade/tradebox/account-mode-modal.tsx
 #: src/components/vaults/vault-detail-view.tsx

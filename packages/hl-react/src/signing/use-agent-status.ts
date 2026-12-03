@@ -79,6 +79,10 @@ export interface UseAgentStatusResult extends AgentRequirements {
 	isLoading: boolean;
 	isAgentLoading: boolean;
 	isBuilderFeeLoading: boolean;
+	/** A local key is missing, or a settled exchange check confirms a missing approval. */
+	isAgentApprovalRequired: boolean;
+	/** A settled exchange check confirms a missing fee approval. */
+	isBuilderFeeApprovalRequired: boolean;
 	agentVerificationStatus: AgentVerificationStatus;
 	agentMissingReason: AgentMissingReason | null;
 	agentError: Error | null;
@@ -587,6 +591,12 @@ export function useAgentStatus(options: { enableAgent?: boolean } = {}): UseAgen
 		isLoading,
 		isAgentLoading,
 		isBuilderFeeLoading,
+		isAgentApprovalRequired:
+			enableAgent &&
+			requirements.needsAgent &&
+			(!localAgent || (agentQuery.isSuccess && agentQuery.fetchStatus === "idle")),
+		isBuilderFeeApprovalRequired:
+			requirements.needsBuilderFee && builderFeeQuery.isSuccess && builderFeeQuery.fetchStatus === "idle",
 		agentVerificationStatus,
 		agentMissingReason,
 		agentError: agentQuery.error,

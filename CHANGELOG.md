@@ -212,6 +212,9 @@ changes, not evidence that a build has been deployed or accepted on real devices
 
 ### Fixed
 
+- The mobile trade header shows `0` until a valid quote arrives. Order book placeholders align with live prices and sizes, and the grouping selector waits for available options. Open order and TWAP counts wait for their own first snapshots.
+- Mobile margin and leverage controls show confirmed account settings and preserve an open draft during reconnects. The order button offers to enable trading only after the terminal confirms which approval the connected wallet can provide.
+
 - Mobile order receipts appear below the header. A verified single-position market close shows its filled quantity inline. Timed notifications keep their remaining reading time while covered, in the background, or focused with the keyboard.
 
 - Send no longer accepts a HyperCore system address as its destination (`0x2222…2222` for HYPE, or

@@ -18,6 +18,8 @@ export interface UseTradingStatusResult extends TradingRequirements {
 	isLoading: boolean;
 	isSignerLoading: boolean;
 	isBuilderFeeLoading: boolean;
+	isAgentApprovalRequired: boolean;
+	isBuilderFeeApprovalRequired: boolean;
 	refetch: (agentAddressOverride?: Address) => Promise<TradingRequirements>;
 	refetchSigner: (agentAddressOverride?: Address) => Promise<TradingRequirements>;
 	refetchBuilderFee: () => Promise<TradingRequirements>;
@@ -67,6 +69,8 @@ export function useTradingStatus(): UseTradingStatusResult {
 		isLoading,
 		isSignerLoading,
 		isBuilderFeeLoading: agent.isBuilderFeeLoading,
+		isAgentApprovalRequired: !owner && agent.isAgentApprovalRequired,
+		isBuilderFeeApprovalRequired: agent.isBuilderFeeApprovalRequired,
 		refetch,
 		refetchSigner,
 		refetchBuilderFee,

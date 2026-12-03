@@ -16,7 +16,9 @@ interface Props {
 	sideToggle: ReactNode;
 	isLeveraged?: boolean;
 	marginLabel: string;
-	leverage?: number;
+	marginAriaLabel?: string;
+	leverageLabel: string;
+	leverageAriaLabel?: string;
 	onMarginClick?: () => void;
 	onLeverageClick?: () => void;
 }
@@ -25,7 +27,9 @@ export function MobileTradeHeaderView({
 	sideToggle,
 	isLeveraged,
 	marginLabel,
-	leverage,
+	marginAriaLabel,
+	leverageLabel,
+	leverageAriaLabel,
 	onMarginClick,
 	onLeverageClick,
 }: Props) {
@@ -43,6 +47,7 @@ export function MobileTradeHeaderView({
 						<button
 							type="button"
 							onClick={onMarginClick}
+							aria-label={marginAriaLabel}
 							className={cn(MOBILE_ORDER_CONTROL_CLASS, "justify-start")}
 							aria-haspopup="dialog"
 						>
@@ -52,10 +57,11 @@ export function MobileTradeHeaderView({
 						<button
 							type="button"
 							onClick={onLeverageClick}
+							aria-label={leverageAriaLabel}
 							className={cn(MOBILE_ORDER_CONTROL_CLASS, "justify-start pe-2 min-[390px]:pe-4")}
 							aria-haspopup="dialog"
 						>
-							<span className="truncate tabular-nums">{leverage ?? 1}x</span>
+							<span className="truncate tabular-nums">{leverageLabel}</span>
 							<CaretDownIcon viewBox="32 72 192 128" className={orderCaret} />
 						</button>
 					</>

@@ -14,12 +14,15 @@ const testState = vi.hoisted(() => ({
 	twapStopPrice: "",
 	hasWalletAccess: true,
 	isSignerLoading: false,
+	agentStatus: "ready" as "ready" | "unknown" | "missing",
+	builderFeeStatus: "resolved" as "resolved" | "loading" | "unknown" | "refreshing" | "paused" | "failedRefresh",
 	signerMode: "owner" as "owner" | "agent",
 	availableBalance: 100,
 	baseAvailable: 100,
 	availabilityStatus: "success" as "success" | "loading" | "stale" | "error",
 	isAwaitingFirstDeposit: false,
 	openDeposit: vi.fn(),
+	openEstablishConnection: vi.fn(),
 	kind: "perp" as "perp" | "spot",
 	limitPrice: "",
 	triggerPrice: "",
@@ -243,7 +246,12 @@ vi.mock("@/hooks/use-geo-restriction", () => ({
 }));
 
 vi.mock("@/hooks/wallet/use-wallet-session", () => ({
-	useWalletSession: () => ({ address: "0xabc", isConnected: true, hasWalletAccess: testState.hasWalletAccess }),
+	useWalletSession: () => ({
+		address: "0xabc",
+		isConnected: true,
+		hasWalletAccess: testState.hasWalletAccess,
+		sessionMode: testState.hasWalletAccess ? "wallet" : "agent-only",
+	}),
 }));
 
 vi.mock("@/lib/hyperliquid", () => ({
@@ -255,8 +263,9 @@ vi.mock("@/lib/hyperliquid", () => ({
 	}),
 	useTradingStatus: () => ({
 		isSignerLoading: testState.isSignerLoading,
-		isSignerReady: !testState.isSignerLoading,
-		isBuilderFeeLoading: false,
+		isSignerReady: !testState.isSignerLoading && testState.agentStatus === "ready",
+		isAgentApprovalRequired: testState.agentStatus === "missing",
+		isBuilderFeeApprovalRequired: !testState.tradingReady && testState.builderFeeStatus === "resolved",
 		isReady: testState.tradingReady,
 		signerMode: testState.signerMode,
 	}),
@@ -293,7 +302,7 @@ vi.mock("@/lib/lazy", () => ({
 
 vi.mock("@/stores/use-global-modal-store", () => ({
 	useDepositModalActions: () => ({ open: testState.openDeposit }),
-	useEstablishConnectionModalActions: () => ({ open: vi.fn() }),
+	useEstablishConnectionModalActions: () => ({ open: testState.openEstablishConnection }),
 	useSettingsDialogActions: () => ({ open: vi.fn() }),
 }));
 
@@ -593,33 +602,78 @@ describe("MobileTradeView order-size validation accessibility", () => {
 		expect(testState.requestSubmit).toHaveBeenCalledTimes(1);
 	});
 
-	it("keeps Enable Trading inert for an Agent-only session without wallet access", async () => {
+	it("keeps the order direction and desktop approval reason for an Agent-only session without wallet access", async () => {
 		activateLocale("en");
 		testState.tradingReady = false;
 		testState.hasWalletAccess = false;
 		try {
 			await renderView(root);
-			const enable = getCtaButton(container, "Enable Trading");
-			expect(enable.disabled).toBe(true);
-			await act(async () => enable.click());
+			const order = getOrderButton(container);
+			expect(container.textContent).not.toContain("Enable Trading");
+			expect(container.querySelector("output")?.textContent).toContain("Finish trading authorization on desktop");
+			expect(order.disabled).toBe(true);
+			await act(async () => order.click());
 			expect(testState.authorize).not.toHaveBeenCalled();
 		} finally {
 			testState.hasWalletAccess = true;
 		}
 	});
 
-	it("keeps Enable Trading inert while the exact owner signer is still being established", async () => {
+	it("keeps the order direction while the exact owner signer is still being established", async () => {
 		activateLocale("en");
 		testState.tradingReady = false;
 		testState.isSignerLoading = true;
 		try {
 			await renderView(root);
-			const enable = getCtaButton(container, "Enable Trading");
-			expect(enable.disabled).toBe(true);
-			await act(async () => enable.click());
+			const order = getOrderButton(container);
+			expect(container.textContent).not.toContain("Enable Trading");
+			expect(order.disabled).toBe(true);
+			await act(async () => order.click());
 			expect(testState.authorize).not.toHaveBeenCalled();
 		} finally {
 			testState.isSignerLoading = false;
+		}
+	});
+
+	it.each(["loading", "unknown", "refreshing", "paused", "failedRefresh"] as const)(
+		"keeps a sell order inert while the builder fee status is %s",
+		async (status) => {
+			testState.side = "sell";
+			testState.tradingReady = false;
+			testState.builderFeeStatus = status;
+			await renderView(root);
+			const order = getCtaButton(container, "Sell");
+			expect(order.disabled).toBe(true);
+			await act(async () => order.click());
+			expect(testState.authorize).not.toHaveBeenCalled();
+			expect(testState.submitOrder).not.toHaveBeenCalled();
+
+			testState.builderFeeStatus = "resolved";
+			await renderView(root);
+			expect(getCtaButton(container, "Enable Trading").disabled).toBe(false);
+		},
+	);
+
+	it("opens external wallet connection setup only after the missing Agent is confirmed", async () => {
+		testState.tradingReady = false;
+		testState.agentStatus = "unknown";
+		testState.signerMode = "agent";
+		try {
+			await renderView(root);
+			const order = getOrderButton(container);
+			expect(order.disabled).toBe(true);
+			await act(async () => order.click());
+			expect(testState.openEstablishConnection).not.toHaveBeenCalled();
+
+			testState.agentStatus = "missing";
+			await renderView(root);
+			const enable = getCtaButton(container, "Enable Trading");
+			expect(enable.disabled).toBe(false);
+			await act(async () => enable.click());
+			expect(testState.openEstablishConnection).toHaveBeenCalledOnce();
+			expect(testState.authorize).not.toHaveBeenCalled();
+		} finally {
+			testState.signerMode = "owner";
 		}
 	});
 
@@ -695,7 +749,7 @@ describe("MobileTradeView order-size validation accessibility", () => {
 		wagmiState.walletClientLoading = true;
 		try {
 			await renderView(root);
-			const pending = getCtaButton(container, "Enable Trading");
+			const pending = getOrderButton(container);
 			expect(pending.disabled).toBe(true);
 			await act(async () => pending.click());
 			expect(testState.authorize).not.toHaveBeenCalled();
@@ -703,7 +757,7 @@ describe("MobileTradeView order-size validation accessibility", () => {
 			wagmiState.walletClientLoading = false;
 			wagmiState.walletClientMissing = true;
 			await renderView(root);
-			const missing = getCtaButton(container, "Enable Trading");
+			const missing = getOrderButton(container);
 			expect(missing.disabled).toBe(true);
 			await act(async () => missing.click());
 			expect(testState.authorize).not.toHaveBeenCalled();
@@ -1213,6 +1267,8 @@ function describedText(element: Element | null | undefined): string {
 }
 
 function setValidPerpScenario() {
+	testState.builderFeeStatus = "resolved";
+	testState.agentStatus = "ready";
 	testState.tradingReady = true;
 	testState.isSubmitting = false;
 	testState.registerStatus = "idle";

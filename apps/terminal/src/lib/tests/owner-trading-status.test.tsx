@@ -62,6 +62,8 @@ vi.mock("@sairn/hl-react/hooks/useInfo", () => ({
 			error: null,
 			isLoading: false,
 			isFetching: false,
+			isSuccess: true,
+			fetchStatus: "idle",
 			dataUpdatedAt: 1,
 			refetch: state.refetchFee,
 		};
@@ -152,7 +154,11 @@ describe("owner and Agent trading readiness", () => {
 
 	it("requires the builder fee on the relevant action without ever registering an Agent", async () => {
 		render({ ownerAddress: OWNER, wallet, assertCurrent: vi.fn() });
-		expect(observed.isReady).toBe(false);
+		expect(observed).toMatchObject({
+			isReady: false,
+			isAgentApprovalRequired: false,
+			isBuilderFeeApprovalRequired: true,
+		});
 		await act(async () => {
 			await expect(authorization.authorize()).resolves.toBe(OWNER);
 		});
@@ -203,6 +209,7 @@ describe("owner and Agent trading readiness", () => {
 			signerMode: "agent",
 			isSignerReady: false,
 			needsAgent: true,
+			isAgentApprovalRequired: true,
 			needsBuilderFee: true,
 			signaturesRequired: 2,
 			signerAddress: null,

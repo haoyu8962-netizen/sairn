@@ -186,7 +186,8 @@ export function MobileTradeView({ active = true, className, embedded, sizeMode, 
 	const orderType = useOrderType();
 	const twapOrder = isTwapOrderType(orderType);
 	const requiresBuilderFee = !twapOrder;
-	const { isReady, isSignerReady, isSignerLoading, isBuilderFeeLoading, signerMode } = useTradingStatus();
+	const { isReady, isSignerReady, isSignerLoading, isAgentApprovalRequired, isBuilderFeeApprovalRequired, signerMode } =
+		useTradingStatus();
 	const isTradingAuthorized = requiresBuilderFee ? isReady : isSignerReady;
 	const isWalletLoading = isConnected && signerMode === "owner" && isSignerLoading;
 	const { authorize, status: registerStatus } = useTradingAuthorization({ requiresBuilderFee });
@@ -194,7 +195,7 @@ export function MobileTradeView({ active = true, className, embedded, sizeMode, 
 	const ownerApprovalReason = sessionMode === "agent-only" ? t(AGENT_ONLY_OWNER_APPROVAL_MESSAGE) : null;
 	const isRegistering =
 		registerStatus === "approving_fee" || registerStatus === "approving_agent" || registerStatus === "verifying";
-	const isApprovalLoading = isSignerReady ? requiresBuilderFee && isBuilderFeeLoading : isSignerLoading;
+	const approvalRequired = isSignerReady ? requiresBuilderFee && isBuilderFeeApprovalRequired : isAgentApprovalRequired;
 	const scaleOrder = isScaleOrderType(orderType);
 	const side = useOrderSide();
 	const {
@@ -345,6 +346,7 @@ export function MobileTradeView({ active = true, className, embedded, sizeMode, 
 		currentLeverage,
 		pendingLeverage,
 		committedLeverage,
+		hasAccountLeverageSettings,
 		maxLeverage,
 		setPendingLeverage,
 		resetPendingLeverage,
@@ -881,7 +883,7 @@ export function MobileTradeView({ active = true, className, embedded, sizeMode, 
 		tradingBlocked: tradeActionsBlocked,
 		needsApproval: validation.needsApproval,
 		isSignerReady,
-		isApprovalLoading,
+		approvalRequired,
 		canSubmit: validation.canSubmit && !isAvailabilityBlocked,
 		isRegistering,
 		canApprove,
@@ -913,6 +915,9 @@ export function MobileTradeView({ active = true, className, embedded, sizeMode, 
 	const sizeModeLabel = sizeMode === "base" ? baseToken || "—" : quoteToken || "—";
 	const priceUnitLabel = quoteToken || "USDC";
 	const notApplicable = t`N/A`;
+	const leverageSettingsReady =
+		capabilities.isLeveraged && !isResolving && (!isConnected || hasAccountLeverageSettings);
+	const headerLeverage = isResolving ? null : leverageSettingsReady ? leverage : committedLeverage;
 
 	function openSlippageDialog() {
 		setShowSlippageDialog(true);
@@ -935,6 +940,7 @@ export function MobileTradeView({ active = true, className, embedded, sizeMode, 
 					onOpenChange={handleMarginDialogOpenChange}
 					currentMode={marginMode}
 					currentLeverage={currentLeverage}
+					settingsReady={leverageSettingsReady}
 					pendingLeverage={pendingLeverage}
 					committedLeverage={committedLeverage}
 					maxLeverage={maxLeverage}
@@ -988,8 +994,8 @@ export function MobileTradeView({ active = true, className, embedded, sizeMode, 
 					marketKind={market?.kind}
 					onOrderTypeChange={setOrderType}
 					onSideChange={setSide}
-					marginMode={marginMode}
-					leverage={leverage}
+					marginMode={headerLeverage != null || capabilities.isOnlyIsolated ? marginMode : undefined}
+					leverage={headerLeverage ?? undefined}
 					onMarginLeverageClick={handleMarginSettingsOpen}
 					onMarginModeClick={handleMarginSettingsOpen}
 					onLeverageClick={handleLeverageSettingsOpen}
@@ -1340,7 +1346,7 @@ interface MobileButtonContentInput {
 	tradingBlocked?: boolean;
 	needsApproval: boolean;
 	isSignerReady: boolean;
-	isApprovalLoading: boolean;
+	approvalRequired: boolean;
 	canSubmit: boolean;
 	isRegistering: boolean;
 	canApprove: boolean;
@@ -1385,11 +1391,13 @@ export function getMobileOrderButtonContent(input: MobileButtonContentInput): Bu
 		};
 	}
 	if (stage === "agent" || stage === "builder") {
+		const canEnable = input.approvalRequired && input.canApprove && !input.tradingBlocked;
 		return {
-			text: input.isRegistering ? input.labels.signing : input.labels.enableTrading,
-			action: input.onApprove,
-			disabled: input.isRegistering || input.isApprovalLoading || !input.canApprove || input.tradingBlocked === true,
-			disabledReason: input.canApprove ? undefined : (input.approvalUnavailableReason ?? undefined),
+			text: input.isRegistering ? input.labels.signing : canEnable ? input.labels.enableTrading : input.sideLabel,
+			action: canEnable ? input.onApprove : () => {},
+			disabled: input.isRegistering || !canEnable,
+			disabledReason:
+				input.approvalRequired && !input.canApprove ? (input.approvalUnavailableReason ?? undefined) : undefined,
 			variant: "cyan",
 		};
 	}

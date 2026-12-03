@@ -105,6 +105,9 @@
 - 缺少模式、未识别值以及 HTTP / WebSocket 模式冲突使用 `account-mode-unresolved`，保持静默并禁用动作。当前归一化的 `unknown` 也包括来源冲突，不能把它全部当成已确认的不支持模式。
 - 两类禁用原因不改变 `available`、资金分类或提交前账户模式与身份复核。恢复和切换模式不得卸载已打开的弹窗或丢失输入草稿。
 - 桌面与移动持仓均安静展示读取状态。读取错误/过期优先于加载占位，且不标记为正在加载；订阅已 active 但首份快照未到达的保护必须保留，错误、过期和未知快照不得显示确认空持仓。
+- 手机上「当前委托」与 TWAP 的页签分别等待自己的第一份快照。订阅已建立但首份快照未到时，计数位继续转圈。收到当前快照后才显示条数，包括真实的零条。
+- 手机合约下单表单在会话解析中、或已连接账户的当前市场设置尚未确认时，用短横线占住保证金模式和杠杆值的位置。只支持逐仓的市场可直接显示逐仓。行情栏的杠杆上限取自市场元数据。被动检查交易授权时，下单按钮保留所选方向并禁用。确认缺少当前会话能够补齐的授权后，才显示启用交易入口。
+- 从这两个占位进入手机设置抽屉时，可关闭抽屉、切换到可用的账户类型设置。仓位设置以当前身份和市场的已确认值初始化。刷新或重连期间保留本次编辑，数据恢复后按当前值判断是否有改动。授权复查进行中或失败时，旧的未授权结果不能开启启用交易入口。
 
 依据：2026-09-09 核对 [Hyperliquid 账户模式文档](https://hyperliquid.gitbook.io/hyperliquid-docs/trading/account-abstraction-modes)，Standard / Manual、统一账户与组合保证金为当前模式，DEX abstraction 已停用；[官方 Python SDK 示例](https://github.com/hyperliquid-dex/hyperliquid-python-sdk/blob/master/examples/user_abstraction.py) 将 `default` 明确作为 Agent 设置模式前的状态。项目锁定的 [SDK 0.33.3 userAbstraction](https://github.com/nktkas/hyperliquid/blob/v0.33.3/src/api/info/_methods/userAbstraction.ts) 返回类型包含 `default`；该方法只校验请求并直接返回传输结果，因此终端仍须防御未识别响应。以上区分仅修正展示与原因分类，不新增模式支持。2026-10-12 的 [ADR 0041](adr/0041-automatic-unified-account-for-new-accounts.md) 同样不新增对 `default` 的支持：它让新账号离开 `default`，并规定离开之前各处显示什么。
 
@@ -325,6 +328,8 @@ pnpm --dir apps/terminal exec vitest run \
 ## 行情标题的数据来源
 
 移动端顶部价格与桌面现货价格统一取当前有效资产上下文的 `midPx`，仅在其缺失或为 null 时回退到同一上下文的 `markPx`。价格和 24 小时变化使用同一上下文的 `prevDayPx`，不混入 BBO、allMids 或其他市场的值。失效、错市场及缺少接收时间的上下文保持安静占位；非法或非正 mid 不作为正常空值回退。数据源、市场、网络切换或重连时建立新的颜色反馈基准。桌面合约“标记”仍使用标记价，盘口中间价仍只使用服务端 mid。
+
+2026-12-03 用户指定手机行情栏主价格在没有有效报价时显示单个 `0`。读屏提示价格不可用。首份有效报价按当前市场的价格精度和用户的数字格式展示，并建立新的涨跌颜色基准。占位数字仅用于这一处显示。
 
 市场选择器（桌面弹层与手机全屏列表是同一组件 `TokenSelectorRow`，共用 `useTokenSelector` 与列定义）按同一规则取价（`domain/market/selector-quote.ts`）：
 

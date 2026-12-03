@@ -10919,6 +10919,7 @@ msgstr "Impossible de vérifier la route de retrait actuelle d’Hyperliquid."
 msgid "Unable to verify withdrawal eligibility. Request was not submitted."
 msgstr "Impossible de vérifier l’admissibilité au retrait. La demande n’a pas été soumise."
 
+#: src/components/trade/mobile/mobile-market-bar.tsx
 #: src/components/trade/positions/position-reverse-confirmation-modal.tsx
 #: src/components/trade/tradebox/account-mode-modal.tsx
 #: src/components/vaults/vault-detail-view.tsx
