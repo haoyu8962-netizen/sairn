@@ -5,7 +5,7 @@ import { i18n } from "@lingui/core";
 import { act, createElement, type ReactNode } from "react";
 import type { Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import type { LimitClosePositionData } from "@/components/trade/positions/position-dialog-types";
+import type { LimitClosePositionTarget } from "@/components/trade/positions/position-dialog-types";
 import { createI18nRoot } from "./harness/react";
 
 const testState = vi.hoisted(() => ({
@@ -193,7 +193,9 @@ import { PositionLimitCloseModal } from "@/components/trade/positions/position-l
 
 Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
 
-const position: LimitClosePositionData = {
+const position: LimitClosePositionTarget = {
+	owner: "0x1111111111111111111111111111111111111111",
+	env: "Mainnet",
 	coin: "BTC",
 	dex: "",
 	assetId: 0,
@@ -309,6 +311,36 @@ describe("PositionLimitCloseModal", () => {
 
 		expect(container.querySelector('[role="alert"]')).toBe(alert);
 		expect(alert?.textContent).toBe("平仓数量超过当前仓位");
+	});
+
+	it("binds the submit target to the account and network the session was opened for", () => {
+		testState.clientKey = "disconnected";
+		testState.env = "Testnet";
+		render();
+		expect(testState.submitTarget).toMatchObject({
+			owner: "0x1111111111111111111111111111111111111111",
+			env: "Mainnet",
+		});
+	});
+
+	it("reports the confirmed session to the host before the request settles", async () => {
+		const settle = holdSubmission();
+		const onSessionSubmit = vi.fn();
+		act(() => {
+			root.render(
+				createElement(PositionLimitCloseModal, {
+					session: { sessionId: SESSION_ID, position: { ...position } },
+					onSessionEnd,
+					onSessionSubmit,
+				}),
+			);
+		});
+		enterPrice("102");
+		await act(async () => getSubmitButton().click());
+		expect(onSessionSubmit).toHaveBeenCalledWith(SESSION_ID);
+		expect(onSessionEnd).not.toHaveBeenCalled();
+		await act(async () => settle({ state: "confirmed", result: {} }));
+		expect(onSessionEnd).toHaveBeenCalledWith(SESSION_ID);
 	});
 
 	it("reuses the desktop close shell and renders limit-specific price and GTC semantics", () => {

@@ -1,36 +1,45 @@
 import { create } from "zustand";
 import type {
 	IsolatedMarginPositionTarget,
-	LimitClosePositionData,
+	LimitClosePositionTarget,
 	TpSlPositionTarget,
 } from "@/components/trade/positions/position-dialog-types";
 import type { PositionCloseAllSnapshot } from "@/domain/trade/position-close-all";
+import { isForeignPositionSession, type PositionSessionIdentity } from "@/domain/trade/position-session-identity";
 import type { PositionReverseTarget } from "@/hooks/trade/use-position-reverse-submit";
 
-export interface PositionCloseAllSession {
+/**
+ * `submitted`: the user confirmed and the owner component runs the request; it ends the session itself when
+ * the request settles. `detached`: the page-level host unmounted while the request ran, so the session is no
+ * longer shown and only keeps the slot (a second open stays ignored) until the running request ends it.
+ */
+interface PositionDialogSessionLifecycle {
 	sessionId: string;
+	submitted?: true;
+	detached?: true;
+}
+
+export interface PositionCloseAllSession extends PositionDialogSessionLifecycle {
 	snapshot: PositionCloseAllSnapshot;
 }
 
-export interface PositionReverseSession {
-	sessionId: string;
+export interface PositionReverseSession extends PositionDialogSessionLifecycle {
 	target: PositionReverseTarget;
 }
 
-export interface PositionLimitCloseSession {
-	sessionId: string;
-	position: LimitClosePositionData;
+export interface PositionLimitCloseSession extends PositionDialogSessionLifecycle {
+	position: LimitClosePositionTarget;
 }
 
-export interface PositionTpSlSession {
-	sessionId: string;
+export interface PositionTpSlSession extends PositionDialogSessionLifecycle {
 	position: TpSlPositionTarget;
 }
 
-export interface PositionIsolatedMarginSession {
-	sessionId: string;
+export interface PositionIsolatedMarginSession extends PositionDialogSessionLifecycle {
 	position: IsolatedMarginPositionTarget;
 }
+
+export type PositionDialogKind = "closeAll" | "reverse" | "limitClose" | "tpSl" | "isolatedMargin";
 
 interface PositionDialogActions {
 	openCloseAll: (snapshot: PositionCloseAllSnapshot) => void;
@@ -38,12 +47,13 @@ interface PositionDialogActions {
 	endCloseAll: (sessionId: string) => void;
 	openReverse: (target: PositionReverseTarget) => void;
 	endReverse: (sessionId: string) => void;
-	openLimitClose: (position: LimitClosePositionData) => void;
+	openLimitClose: (position: LimitClosePositionTarget) => void;
 	endLimitClose: (sessionId: string) => void;
 	openTpSl: (position: TpSlPositionTarget) => void;
 	endTpSl: (sessionId: string) => void;
 	openIsolatedMargin: (position: IsolatedMarginPositionTarget) => void;
 	endIsolatedMargin: (sessionId: string) => void;
+	markSubmitted: (kind: PositionDialogKind, sessionId: string) => void;
 }
 
 interface PositionDialogStore {
@@ -66,6 +76,17 @@ function isSameIdentity(a: { owner: string; env: string }, b: { owner: string; e
 	return a.owner === b.owner && a.env === b.env;
 }
 
+type PositionDialogSlots = Pick<PositionDialogStore, PositionDialogKind>;
+
+function getSessionIdentity(
+	kind: PositionDialogKind,
+	slots: PositionDialogSlots,
+): { owner: string; env: string } | null {
+	if (kind === "closeAll") return slots.closeAll?.snapshot ?? null;
+	if (kind === "reverse") return slots.reverse?.target ?? null;
+	return slots[kind]?.position ?? null;
+}
+
 const usePositionDialogStore = create<PositionDialogStore>((set) => ({
 	closeAll: null,
 	reverse: null,
@@ -81,7 +102,7 @@ const usePositionDialogStore = create<PositionDialogStore>((set) => ({
 		refreshCloseAll: (sessionId, snapshot) =>
 			set((state) => {
 				if (state.closeAll?.sessionId !== sessionId || !isSameIdentity(state.closeAll.snapshot, snapshot)) return state;
-				return { closeAll: { sessionId, snapshot } };
+				return { closeAll: { ...state.closeAll, snapshot } };
 			}),
 		endCloseAll: (sessionId) => set((state) => (state.closeAll?.sessionId === sessionId ? { closeAll: null } : state)),
 		openReverse: (target) =>
@@ -110,6 +131,12 @@ const usePositionDialogStore = create<PositionDialogStore>((set) => ({
 			}),
 		endIsolatedMargin: (sessionId) =>
 			set((state) => (state.isolatedMargin?.sessionId === sessionId ? { isolatedMargin: null } : state)),
+		markSubmitted: (kind, sessionId) =>
+			set((state) => {
+				const session = state[kind];
+				if (session?.sessionId !== sessionId || session.submitted) return state;
+				return { [kind]: { ...session, submitted: true } };
+			}),
 	},
 }));
 
@@ -146,6 +173,48 @@ export function useHasPositionDialogSession(): boolean {
 
 export function usePositionDialogActions(): PositionDialogActions {
 	return usePositionDialogStore((state) => state.actions);
+}
+
+const POSITION_DIALOG_KINDS: PositionDialogKind[] = ["closeAll", "reverse", "limitClose", "tpSl", "isolatedMargin"];
+const IDENTITY_BOUND_KINDS: PositionDialogKind[] = ["closeAll", "reverse", "limitClose"];
+
+/**
+ * Called when the page-level host unmounts (the user left the page). Sessions nobody confirmed end; a session
+ * whose request is still running is detached instead, so it is never shown again and keeps its slot until
+ * the request settles and ends it. The host defers this call by a microtask and cancels it when the same
+ * host instance runs its effect again, so StrictMode's simulated unmount ends nothing.
+ */
+export function endPositionDialogSessionsOnHostUnmount(): void {
+	usePositionDialogStore.setState((state) => {
+		const next: Partial<PositionDialogSlots> = {};
+		for (const kind of POSITION_DIALOG_KINDS) {
+			const session = state[kind];
+			if (!session) continue;
+			if (!session.submitted) next[kind] = null;
+			else if (!session.detached) Object.assign(next, { [kind]: { ...session, detached: true } });
+		}
+		return Object.keys(next).length > 0 ? next : state;
+	});
+}
+
+/**
+ * Ends Close All, Reverse and Limit Close sessions that nobody confirmed and that belong to another account or
+ * network than the resolved signing identity. TP/SL and isolated margin keep their own in-dialog changed-data
+ * state, and a confirmed session stays with its running request.
+ */
+export function endIdlePositionDialogSessionsOutside(identity: PositionSessionIdentity): void {
+	if (!identity.resolved) return;
+	usePositionDialogStore.setState((state) => {
+		const next: Partial<PositionDialogSlots> = {};
+		for (const kind of IDENTITY_BOUND_KINDS) {
+			const session = state[kind];
+			const sessionIdentity = getSessionIdentity(kind, state);
+			if (session && !session.submitted && sessionIdentity && isForeignPositionSession(sessionIdentity, identity)) {
+				next[kind] = null;
+			}
+		}
+		return Object.keys(next).length > 0 ? next : state;
+	});
 }
 
 export function resetPositionDialogSessions(): void {

@@ -14,6 +14,7 @@ import {
 	type PositionMarketIdentity,
 } from "@/domain/trade/position-toolbar";
 import { useMarketNavigation } from "@/hooks/trade/use-market-navigation";
+import { useOwnerScopedSelection } from "@/hooks/trade/use-owner-scoped-selection";
 import { usePositionCloseAllAction } from "@/hooks/trade/use-position-close-all-action";
 import { usePositionMarketCloseAction } from "@/hooks/trade/use-position-market-close-action";
 import { useGeoRestriction } from "@/hooks/use-geo-restriction";
@@ -61,11 +62,6 @@ interface PositionFiltersState {
 	market: PositionMarketFilter;
 }
 
-interface OwnedPositionPnlShare {
-	ownerKey: string;
-	position: PositionPnlShareData;
-}
-
 export function MobilePositionsTab({ scrollMode = "contained", disclosureState, onGoToTrade }: Props) {
 	const { t } = useLingui();
 	const { address, isConnected } = useWalletSession();
@@ -84,7 +80,7 @@ export function MobilePositionsTab({ scrollMode = "contained", disclosureState, 
 	}
 	const { openIsolatedMargin, openLimitClose, openReverse, openTpSl } = usePositionDialogActions();
 	const tradingActionsBlocked = useGeoRestriction().actionsBlocked;
-	const [selectedPnlShare, setSelectedPnlShare] = useState<OwnedPositionPnlShare | null>(null);
+	const pnlShare = useOwnerScopedSelection<PositionPnlShareData>();
 	const [positionFilters, setPositionFilters] = useState<PositionFiltersState>({
 		ownerKey,
 		direction: "all",
@@ -185,11 +181,9 @@ export function MobilePositionsTab({ scrollMode = "contained", disclosureState, 
 
 	const pnlShareModal = (
 		<PositionPnlShareModal
-			position={
-				address && selectedPnlShare?.ownerKey === `${env}:${address.toLowerCase()}` ? selectedPnlShare.position : null
-			}
+			position={pnlShare.value}
 			onOpenChange={(open) => {
-				if (!open) setSelectedPnlShare(null);
+				if (!open) pnlShare.clear();
 			}}
 		/>
 	);
@@ -201,7 +195,8 @@ export function MobilePositionsTab({ scrollMode = "contained", disclosureState, 
 	}
 
 	function handleOpenLimitCloseModal(data: LimitClosePositionData) {
-		openLimitClose(data);
+		if (!address || clientKey === "disconnected" || address.toLowerCase() !== clientKey.toLowerCase()) return;
+		openLimitClose({ ...data, owner: clientKey.toLowerCase(), env });
 	}
 
 	function handleOpenTpSlModal(data: TpSlPositionRef) {
@@ -215,8 +210,7 @@ export function MobilePositionsTab({ scrollMode = "contained", disclosureState, 
 	}
 
 	function handleOpenPnlShare(data: PositionPnlShareData) {
-		if (!address) return;
-		setSelectedPnlShare({ ownerKey: `${env}:${address.toLowerCase()}`, position: data });
+		pnlShare.select(data);
 	}
 
 	function renderFilterRow(disabled: boolean) {

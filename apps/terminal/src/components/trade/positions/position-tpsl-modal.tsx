@@ -91,11 +91,12 @@ import { PositionRiskDialogShell } from "./position-risk-dialog-ui";
 interface Props {
 	session: PositionTpSlSession | null;
 	onSessionEnd: (sessionId: string) => void;
+	onSessionSubmit?: (sessionId: string) => void;
 }
 
 const DIALOG_EXIT_MS = 250;
 
-export function PositionTpSlModal({ session, onSessionEnd }: Props) {
+export function PositionTpSlModal({ session, onSessionEnd, onSessionSubmit }: Props) {
 	const isMobile = useIsMobile();
 	const displayedSession = useLingeringValue(session, DIALOG_EXIT_MS);
 	if (!displayedSession) return null;
@@ -108,6 +109,7 @@ export function PositionTpSlModal({ session, onSessionEnd }: Props) {
 			onOpenChange={(open) => {
 				if (!open) onSessionEnd(displayedSession.sessionId);
 			}}
+			onSubmitStart={() => onSessionSubmit?.(displayedSession.sessionId)}
 		/>
 	);
 }
@@ -117,6 +119,7 @@ interface BodyProps {
 	position: TpSlPositionTarget;
 	isMobile: boolean;
 	onOpenChange: (open: boolean) => void;
+	onSubmitStart: () => void;
 }
 
 interface PositionTpSlSessionIdentity {
@@ -274,11 +277,12 @@ function resolvePositionTpSlCancelResponse(
 	return { status: "partial", errors };
 }
 
-function PositionTpSlModalBody({ open, position, isMobile, onOpenChange }: BodyProps) {
+function PositionTpSlModalBody({ open, position, isMobile, onOpenChange, onSubmitStart }: BodyProps) {
 	const { t } = useLingui();
 	const { address, isConnected, isResolving } = useWalletSession();
 	const { clientKey, env, info } = useHyperliquid();
 	const heldFormRef = useRef<HeldTpSlForm | null>(null);
+	const [submitted, setSubmitted] = useState(false);
 	const sessionIdentity = useRef<PositionTpSlSessionIdentity>({
 		owner: position.owner.toLowerCase(),
 		env: position.env,
@@ -370,7 +374,7 @@ function PositionTpSlModalBody({ open, position, isMobile, onOpenChange }: BodyP
 
 	const dataPending =
 		((positionLoading || positionError || positionStale) && !currentPosition) || !hasOpenOrdersSnapshot;
-	const holdsForm = isResolving || (isConnected && !!address && identityMatches && dataPending);
+	const holdsForm = submitted || isResolving || (isConnected && !!address && identityMatches && dataPending);
 	const liveForm =
 		!holdsForm &&
 		isConnected &&
@@ -384,6 +388,12 @@ function PositionTpSlModalBody({ open, position, isMobile, onOpenChange }: BodyP
 	useLayoutEffect(() => {
 		if (!holdsForm) heldFormRef.current = liveForm;
 	});
+
+	function handleSubmitStart() {
+		setSubmitted(true);
+		onSubmitStart();
+	}
+
 	if (holdsForm) {
 		const held = heldFormRef.current;
 		if (!held) {
@@ -413,6 +423,7 @@ function PositionTpSlModalBody({ open, position, isMobile, onOpenChange }: BodyP
 				liveDataReady={false}
 				liveDataMessage={null}
 				onOpenChange={onOpenChange}
+				onSubmitStart={handleSubmitStart}
 			/>
 		);
 	}
@@ -479,6 +490,7 @@ function PositionTpSlModalBody({ open, position, isMobile, onOpenChange }: BodyP
 			liveDataReady={liveDataReady}
 			liveDataMessage={liveDataMessage}
 			onOpenChange={onOpenChange}
+			onSubmitStart={handleSubmitStart}
 		/>
 	);
 }
@@ -504,6 +516,7 @@ interface FormProps {
 	liveDataReady: boolean;
 	liveDataMessage: string | null;
 	onOpenChange: (open: boolean) => void;
+	onSubmitStart: () => void;
 }
 
 function PositionTpSlForm({
@@ -521,6 +534,7 @@ function PositionTpSlForm({
 	liveDataReady,
 	liveDataMessage,
 	onOpenChange,
+	onSubmitStart,
 }: FormProps) {
 	const { t } = useLingui();
 	const { formatDecimalString, formatPercent, formatPrice, formatQuoteAmount, formatToken, formatUSD } =
@@ -1119,6 +1133,7 @@ function PositionTpSlForm({
 		workflowSubmittingRef.current = true;
 		setIsWorkflowSubmitting(true);
 		setIsSubmitted(true);
+		onSubmitStart();
 		const queueId = addOrderQueueItem({
 			owner: sessionIdentity.owner,
 			env: sessionIdentity.env,

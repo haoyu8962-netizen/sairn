@@ -60,7 +60,7 @@
 | 全部平仓 `position-close-all-modal.tsx` | 2026-09-21 起确认按钮为静态 `Close All Positions`，点击即关闭，宿主保持到提交结束，结果只走通知。双端共享全账户快照，确认面列出目标市场、方向、数量，并说明包含筛选隐藏的仓位；按抵押币分别汇总。`position-close-all.pw.ts` 用真实 store、宿主、控制器与提交器核对展示数量等于发单数量，覆盖多 DEX、异步预检中的数量增减/反向/仓位删除、身份/网络变化与过期，以及跨页签卸载和 1000/1001px 断点仍只提交一次；替换的是钱包就绪与网络边缘，不证明真实签名或成交。对象变化目前仍在提交守卫失败关闭，尚未像市价平仓那样在可见确认阶段提示第 4 条，因此不宣称完整满足本契约。范围与取舍见[实施说明](mobile-close-all-plan.md) |
 | 限价平仓 `position-limit-close-modal.tsx` | 2026-09-21 起满足第 1、6 条：按钮固定为 `Place Limit Close`，点击即关闭，结果走通知。2026-09-27 起会话结束后弹窗保留 250 ms 播放退出动画，关闭中确认按钮禁用、处理函数提前返回（`position-limit-close-modal.test.tsx`）。展示 → 承诺的核对未做 |
 | HIP-3 免责声明（四个平仓流程的前置步骤） | 2026-09-25 起，市价平仓、限价平仓、反手与全部平仓的目标含未接受的 builder 永续时，先显示可取消的部署者免责声明，接受后才显示确认面。限价平仓、反手与全部平仓的提交钩子随确认面一起挂载；市价平仓的提交宿主照旧由页面层的 `PositionMarketCloseSubmitHostGate` 承载，不受免责声明影响。全部平仓在接受时按当时账户重新生成快照，30 秒有效期从接受时重新起算；`position-close-all.pw.ts` 用真实弹窗与提交路径核对刷新后展示的数量等于发出的订单数量。免责声明本身不是确认面，不改变任何上限或守卫。归属见 [HIP-3 部署者免责声明](hip3-deployer-disclaimer.md) |
-| 反手、下单确认 | 2026-09-21 起满足第 1、6 条：反手按钮固定为方向动词，不再变成 `Reversing...`；下单确认先关闭弹窗再发单，按钮不再变成 `Submitting...`。展示 → 承诺的核对未做；下单确认的 `useOrderConfirmation` 同时快照输入与草稿并在确认时复核，属于另一种满足第 3 条的做法。2026-09-21 起下单确认的正文对齐官方终端的字段：操作、数量、价格、预估强平价格（现货无强平行），操作与数量按方向着色；市场、滑点、杠杆、订单价值、保证金、费用不再重复（仍在下单面板的摘要里）。会改变提交内容的参数只在适用时出现：类型（高级订单，以及非 GTC 的限价单）、触发价、Scale 与 TWAP 参数、止盈止损、只减仓。桌面弹层与移动抽屉共用 `buildOrderConfirmationRows`，`order-confirmation-rows.test.ts` 钉住。底部只有一个动作按钮（永续 `Buy / Long`、`Sell / Short`，现货 `Buy`、`Sell`），没有取消按钮：右上角的关闭按钮在桌面与移动抽屉上都常驻，是明确的退出控件（`order-confirmation-modal.test.tsx` 钉住两者）；行距放宽为 `gap-3.5` |
+| 反手、下单确认 | 2026-09-21 起满足第 1、6 条：反手按钮固定为方向动词，不再变成 `Reversing...`；下单确认先关闭弹窗再发单，按钮不再变成 `Submitting...`。展示 → 承诺的核对未做；下单确认的 `useOrderConfirmation` 同时快照输入与草稿并在确认时复核，属于另一种满足第 3 条的做法。2026-09-21 起下单确认的正文对齐官方终端的字段：操作、数量、价格、预估强平价格（现货无强平行），操作与数量按方向着色；市场、滑点、杠杆、订单价值、保证金、费用不再重复（仍在下单面板的摘要里）。会改变提交内容的参数只在适用时出现：类型（高级订单，以及非 GTC 的限价单）、触发价、Scale 与 TWAP 参数、止盈止损、只减仓。桌面弹层与移动抽屉共用 `buildOrderConfirmationRows`，`order-confirmation-rows.test.ts` 钉住。底部只有一个动作按钮（永续 `Buy / Long`、`Sell / Short`，现货 `Buy`、`Sell`），没有取消按钮：右上角的关闭按钮在桌面与移动抽屉上都常驻，是明确的退出控件（`order-confirmation-modal.test.tsx` 钉住两者）；行距放宽为 `gap-3.5`。2026-12-03 起反手在可见确认阶段满足第 4 条（仓位已平、方向、数量或保证金模式变化时提示并禁用确认），见「持仓弹窗会话的生命周期补充」 |
 | TP/SL、逐仓保证金、现货兑换 | 2026-09-21 第二批起满足第 1、6 条：按钮为静态动词（逐仓保证金经由已登记的 `submitLabel`），点击即关闭，结果走通知。展示 → 承诺的核对未做。2026-12-01 起现货兑换的保护价在报价阶段就按 tick 向用户一侧取整（买入向下、卖出向上），深度模拟、最大扣款与签名载荷用同一个价格，签名前的执行守卫再核对买单 `p × s`（卖单 `s`）不超过报价的最大扣款和当前余额（`spot-swap-signed-slippage-bound.test.ts`）；这是执行上界，不是展示值的核对。取舍：取消成功但补单失败这类不确定结果原先常驻在弹层里，现在只有一条会自动消失的通知；资产占位仍然拦住重复提交，但解释不再常驻。2026-10-13 起区分两种补单失败：交易所、执行守卫或请求调度器（入队后超过 15 秒未签名，ADR 0053，2026-11-12）明确拒绝新单（撤单已完成）是已知结果，报失败、附交易所原文并说明旧 TP/SL 已撤销、新 TP/SL 未下达，不写资产占位；只有结果不明（网络歧义、部分响应）才报未确认并占位。2026-09-27 起 TP/SL 正文在仓位价值超过按当前杠杆选出的 `maxMarketOrderNtls` 分档上限时显示一条大额滑点提示：它只是正文内容，不进入确认按钮名称、`canSubmit`、守卫或提交负载，有无提示时发出的订单相同（`position-tpsl-modal.test.tsx` 钉住）；它不是第 4 条的「对象变化」提示。归属见 [TP/SL 大额滑点提示](position-tpsl-slippage-warning.md) |
 | 充值弹层第一屏的银行卡购买入口 `tradebox/deposit/deposit-method-chooser.tsx`、`hooks/trade/use-privy-fiat-funding-offer.ts` | 2026-10-02 起（默认关闭，ADR 0034）。与「转入 USDC」并列为两个独立入口，对齐官方终端的存款弹窗。它不是确认面，也不提交我们自己的资金请求：点击后先关闭充值弹层，再由页面级 `PrivyFiatFundingHost`（由充值弹层所在的块加载，`PrivyFiatFundingHostGate` 挂载）打开 Privy 的购买窗口，购买的确认与金额都在服务商界面里。因此它不受资金弹层「保持打开到请求结束」的约束（那条约束针对弹层自己提交的请求），与「打开 Privy 前先关闭应用抽屉」一致。入口名称静态（`Buy USDC with a card`），结果只走通知：`confirmed` 为成功但不声称到账；`submitted` 显示「已提交」（服务商仍在处理）；可能已扣款的拒绝、以及 Privy 以未识别的形状结束时显示「状态未知」；后两种在主网都用未知状态符号并常驻；只有确定没成交的拒绝显示为失败，购买窗口无法加载时显示固定的「无法打开」，会话已不能付给发起时的钱包时不打开 Privy 并显示「钱包会话已变化」，退出静默，入口的占用在 `fund` 结束或 Privy 的窗口关闭时释放，测试网沙盒的结果只说明没有扣款、不会到账，任何情况都不显示原始错误；通知归属于发起时的 owner 与网络：内容在渲染时核对身份，别的身份为当前时不呈现并撤下、回到该身份再显示，切语言原位重译（`privy-fiat-funding-host.test.tsx`、`privy-fiat-funding-host-gate.test.tsx`、`use-privy-fiat-funding-offer.test.tsx`、`deposit-modal-withdrawal-routing-guard.test.tsx` 的选择页用例） |
 | 撤单、改单、TWAP 终止、账户模式 | 2026-09-21 第二批起满足第 6 条，见上文。它们使用普通 `button` / `Button`，**不在**标签契约测试的发现范围内，由各自的渲染测试钉住（`cancel-all-orders-modal`、`desktop-orders-cancel-all`、`mobile-orders-card`、`mobile-order-modification`、`desktop-twap-tab`、`account-mode-modal`） |
@@ -125,8 +125,27 @@ pnpm --dir apps/terminal exec vitest run \
   src/lib/tests/global-modals-market-close-legal.test.tsx \
   src/lib/tests/global-modals-hip3-disclaimer.test.tsx \
   src/lib/tests/position-market-close.test.ts \
+  src/lib/tests/position-market-close-session.test.tsx \
+  src/lib/tests/position-market-close-submit-host-gate.test.tsx \
+  src/lib/tests/position-dialog-session-ownership.test.tsx \
+  src/lib/tests/position-dialog-host-gate.test.tsx \
+  src/lib/tests/position-reverse-confirmation-controller.test.tsx \
+  src/lib/tests/position-reverse.test.ts \
+  src/lib/tests/owner-scoped-selection.test.tsx \
   src/lib/tests/trading-action-button-label-contract.test.ts
 ```
+
+## 持仓弹窗会话的生命周期补充（2026-12-03）
+
+状态：已实施、未发布。本节补充第 6 条在离开页面、账户或网络切换与后台平仓时的行为，不改变「会话存在期间入口不能再次打开」与「承载提交钩子的组件保持挂载到提交结束」。
+
+- **离开页面。** `PositionDialogHostGate` 真正卸载时（离开交易页或资产页、交易页的 `MarketReadyOverlays` 卸载）结束所有未确认的持仓弹窗会话，回到页面时不再无点击地重新弹出，也不再吞掉新的打开。已点击确认、请求仍在执行的会话不结束，而是标为 `detached`：宿主不再显示它，它继续占住自己的槽位，同类第二次打开照旧被忽略，直到原请求结束、调用 `endX(sessionId)` 释放。结束动作延迟一个微任务，并在同一宿主实例再次执行 effect 时取消，StrictMode 的模拟卸载因此不会误结束（`position-dialog-host-gate.test.tsx`）。离开页面时执行中的请求由已卸载组件的闭包继续完成，结果照旧走通知，这是 ADR 0014 已记录的限制，未改变。
+- **账户或网络切换。** 签名身份已解析（钱包会话不在解析中）且与会话的 owner 或网络不同，或钱包账户与签名账户不是同一个时，宿主结束未确认的全部平仓、反手与限价平仓会话；渲染时先把它们屏蔽，旧账户的确认面不会闪现。账户 A → B → A 后确认面不再无点击地重新出现。已确认的会话保持传给原组件，组件隐藏并保持挂载到请求结束。TP/SL 与逐仓保证金不结束，继续显示各自已有的「交易数据已变化」状态。钱包会话解析中什么都不结束也不屏蔽；全部平仓在此期间保持可见、`Close All Positions` 禁用、不加说明文字（此前会被隐藏）。限价平仓会话从此带打开时的 owner 与网络，提交目标取自会话而不是组件挂载时的实时 `clientKey`。市价平仓由常驻的 `PositionMarketCloseSubmitHostGate` 在身份确定变化时丢弃 `idle` 会话（确认中与直提尚未封存的都算），`validating`、`submitting`、`reconciling` 留给原尝试（`position-dialog-session-ownership.test.tsx`、`position-market-close-submit-host-gate.test.tsx`、`position-limit-close-modal.test.tsx`）。
+- **TP/SL 确认后的身份或仓位变化。** 点击确认后即使账户切换或仓位归零，正文也保持同一个已隐藏的表单实例到工作流结束，不再换成新的状态弹窗、卸载正在提交的表单（`position-tpsl-modal.test.tsx`）。确认前的行为不变。
+- **反手满足第 4 条。** 反手确认面打开期间按提交路径的同一组条件比较已确认的目标与实时数据（`getPositionReverseTargetStatus`）：仓位已平、方向已变、数量或保证金模式变化、市场绑定变化时，在展示值下方给出错误语气的提示（沿用限价平仓与市价平仓的同一组文案）并禁用 `Buy / Long` / `Sell / Short`；身份解析中、仓位快照加载中、失败或过期、市场加载中时只禁用不加文字。禁用取自状态本身，不取自提示是否显示；展示的数值仍是确认时的目标，提交时仍要求完全相等。
+- **第二次市价平仓。** 「会话存在期间忽略第二次打开」不变；被忽略的点击发一条信息通知 `Another Market Close is still in progress. Try again when it finishes.`（固定 ID，连续点击只保留一条）。签名账户无效时被拒绝的点击不发。反手、限价平仓与全部平仓的同类忽略仍然静默，是已知缺口。
+- **「平仓中」只属于发起的身份。** 行和卡片的平仓中状态（`usePendingPositionMarketCloseAssetId`）只在当前 owner 与网络等于发起会话的 owner 与网络时返回资产，另一个账户同 `assetId` 的行不再显示为平仓中（点击仍会被忽略并得到上一条通知）。
+- **后台市价平仓不再占住全局弹窗。** 市价平仓会话与普通全局弹窗分开存放，只有确认弹窗可见（`presentation === "confirmation"`）时它才是当前弹窗；确认后（`dismissed`）或直提（`direct`）的会话在后台执行期间，充值、设置、Swap、发送、划转、手机同步与 Cmd+K 照常打开。直提打开不会关闭已经打开的资金弹窗，只有确认弹窗打开时才替换普通弹窗。每次开窗有自己的序号，资金弹窗「仍在关闭自己那一次开窗」的判断不会与市价平仓的开窗相等。交易引导自动打开的充值也可能在后台平仓期间出现。取代 ADR 0014「对账期间市价平仓会话仍占用全局弹窗槽位」这一后果（`position-market-close-session.test.tsx`、`global-modals-market-close-legal.test.tsx`）。
 
 ## 普通入口只减仓补充（2026-09-21）
 
