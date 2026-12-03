@@ -57,6 +57,15 @@ vi.mock("@/stores/use-hip3-disclaimer-store", () => ({
 	hasAcceptedHip3Disclaimer: () => true,
 }));
 
+vi.mock("@/hooks/wallet/use-wallet-session", () => ({
+	useWalletSession: () => ({
+		isResolving: false,
+		walletAddress: "0x1111111111111111111111111111111111111111",
+		connectedWalletAddress: "0x1111111111111111111111111111111111111111",
+		walletConnected: true,
+	}),
+}));
+
 vi.mock("@/hooks/use-mobile", () => ({
 	useIsMobile: () => false,
 }));

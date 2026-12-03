@@ -8,7 +8,10 @@ import {
 	resolvePositionMarketClosePercent,
 	resolvePositionMarketCloseSize,
 } from "@/domain/trade/position-market-close";
+import { useFundsSessionHold } from "@/hooks/trade/use-funds-session-hold";
 import { useIsMobile } from "@/hooks/use-mobile";
+import { useHeldWhileResolving } from "@/hooks/wallet/use-held-while-resolving";
+import { useWalletSession } from "@/hooks/wallet/use-wallet-session";
 import { cn } from "@/lib/cn";
 import { useNumberFormat } from "@/lib/format";
 import { useHyperliquid, useMarketsInfo, useUserPositions } from "@/lib/hyperliquid";
@@ -46,7 +49,9 @@ export function PositionMarketCloseModal({ showPnl = true }: Props) {
 	const session = usePositionMarketCloseSession();
 	const actions = usePositionMarketCloseActions();
 	const userPositions = useUserPositions();
-	const { clientKey, env } = useHyperliquid();
+	const { clientKey: liveClientKey, env } = useHyperliquid();
+	const { isResolving } = useWalletSession();
+	const clientKey = useHeldWhileResolving(liveClientKey, useFundsSessionHold());
 	const { getMarketInfo } = useMarketsInfo();
 	const positionCoin = session?.position.coin ?? "";
 	const positionDex = session?.position.dex;
@@ -72,6 +77,7 @@ export function PositionMarketCloseModal({ showPnl = true }: Props) {
 		? (livePosition?.szi ?? position.signedPositionSize)
 		: position.signedPositionSize;
 	const positionStatus = getPositionStatus({
+		isSessionResolving: isResolving,
 		isLoading: userPositions.isLoading,
 		hasError: userPositions.hasError,
 		isStale: userPositions.isStale,
@@ -341,6 +347,7 @@ function isEmptyOrZeroSizingIntent(intent: PositionMarketCloseSizingIntent): boo
 type PositionStatus = "loading" | "unavailable" | "stale" | "closed" | "direction-changed" | null;
 
 interface PositionStatusInput {
+	isSessionResolving: boolean;
 	isLoading: boolean;
 	hasError: boolean;
 	isStale: boolean;
@@ -353,13 +360,14 @@ function isPositionDataPending(status: PositionStatus): boolean {
 }
 
 function getPositionStatus({
+	isSessionResolving,
 	isLoading,
 	hasError,
 	isStale,
 	hasValidLivePosition,
 	liveDirectionMatches,
 }: PositionStatusInput): PositionStatus {
-	if (isLoading) return "loading";
+	if (isSessionResolving || isLoading) return "loading";
 	if (hasError) return "unavailable";
 	if (isStale) return "stale";
 	if (!hasValidLivePosition) return "closed";
