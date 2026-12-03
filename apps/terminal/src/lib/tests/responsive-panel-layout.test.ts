@@ -19,6 +19,10 @@ const TRADE_PANEL_SOURCE = readFileSync(
 	resolve(TEST_DIR, "../..", "components/trade/tradebox/trade-panel.tsx"),
 	"utf8",
 );
+const TRADE_PANEL_BODY_VIEW_SOURCE = readFileSync(
+	resolve(TEST_DIR, "../..", "components/trade/tradebox/trade-panel-body-view.tsx"),
+	"utf8",
+);
 const TRADES_PANEL_SOURCE = readFileSync(
 	resolve(TEST_DIR, "../..", "components/trade/orderbook/trades-panel.tsx"),
 	"utf8",
@@ -63,9 +67,9 @@ describe("responsive panel layout contract", () => {
 		expect(TERMINAL_STYLES).toContain(".orderbook-tab-label");
 
 		expect(TRADE_PANEL_SOURCE).toContain("<TradePanelBodyView");
-		expect(
-			readFileSync(resolve(TEST_DIR, "../../components/trade/tradebox/trade-panel-body-view.tsx"), "utf8"),
-		).toContain("trade-panel-container flex h-full flex-col bg-surface font-market-close");
+		expect(TRADE_PANEL_BODY_VIEW_SOURCE).toContain(
+			"trade-panel-container flex h-full flex-col bg-surface font-market-close",
+		);
 		expect(TERMINAL_STYLES).toContain("container-name: trade-panel");
 		expect(TERMINAL_STYLES).toContain("@container trade-panel (max-width: 12.4375rem)");
 		expect(TERMINAL_STYLES).toContain(".trade-compact-label");
@@ -74,6 +78,12 @@ describe("responsive panel layout contract", () => {
 			/@container trade-panel \(max-width: 22\.25rem\)[\s\S]*?\.trade-control-button\s*{\s*padding-inline:\s*0\.3125rem;/,
 		);
 		expect(TERMINAL_STYLES).toContain(".trade-account-value-compact");
+	});
+
+	it("lets a wheel over the order-entry body reach the page", () => {
+		const bodyClasses = TRADE_PANEL_BODY_VIEW_SOURCE.match(/data-slot="trade-panel-body" className="([^"]*)"/)?.[1];
+		expect(bodyClasses?.split(" ")).toContain("overflow-y-auto");
+		expect(TRADE_PANEL_BODY_VIEW_SOURCE).not.toContain("overscroll");
 	});
 
 	it("keeps order book and recent trades in one mutually exclusive tab panel", () => {
