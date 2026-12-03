@@ -433,6 +433,43 @@ The sixth round (commit `4af147fd`) changed one classification function in the d
 3,286,638 in total (+16), 1,626,663 static trade startup, 117,769 mobile and 201,070 desktop, with the desktop runtime
 increment 918 bytes under its allowance. Later commits on the branch change tests and documents only.
 
+## Static trade startup raise for the phone tab-switch fix, made and withdrawn (2026-12-04)
+
+The fix for deep audit item N-01 (`docs/work-memory/sessions/2026-12-03-mobile-order-tab-switch-guard.md`) adds one
+feedback message and moves the phone order form's unmount guard to a layout effect. Paired builds of `main` `3660f232`
+and the branch head `2a8551ce` (Node 22.15.0, pnpm 10.21.0, no `apps/terminal/.env.local`, the fixed identity of the
+reproduction protocol, caches removed before each build, one build at a time):
+
+| Metric | `main` off | branch off | Δ | `main` on | branch on | Δ |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| All client JS + CSS | 3,734,089 | 3,734,928 | +839 | 3,736,942 | 3,737,955 | +1,013 |
+| Static trade startup (108 assets) | 1,695,050 | 1,695,215 | +165 | 1,695,969 | 1,696,165 | +196 |
+| Mobile runtime increment (16 assets) | 123,309 | 123,313 | +4 | 123,302 | 123,313 | +11 |
+| Desktop runtime increment (32 assets) | 211,582 | 211,640 | +58 | 211,529 | 211,596 | +67 |
+| `trade-terminal-page` | 132,486 | 132,494 | +8 | 132,493 | 132,498 | +5 |
+
+Every check passed, but with pairing on the branch had 11 bytes of static trade startup left (`main` 207), so the
+operator approved a raise on 2026-12-03 and commit `5867f32b` raised that baseline by +365 to 1,686,541. An earlier
+report that `main` itself was 17 bytes over came from builds without `VITE_MOBILE_PAIRING_ENABLED` set (+10,017, 109
+assets), a state CI does not build; it was wrong.
+
+PR #67 then merged into `main` (`b5122609`) and regrouped the startup chunks. With it merged, the branch (`77db59ad`,
+same inputs) reads:
+
+| Metric | pairing off | pairing on |
+| --- | ---: | ---: |
+| All client JS + CSS | 3,739,049 | 3,741,278 |
+| Static trade startup (103 assets) | 1,689,975 | 1,690,763 |
+| Mobile runtime increment (19 assets) | 125,219 | 125,194 |
+| Desktop runtime increment (35 assets) | 212,596 | 212,443 |
+| `trade-terminal-page` | 131,849 | 131,832 |
+
+Static trade startup is +3,799 and +4,587 over the unchanged 1,686,176, so the raise was no longer needed and the
+baseline is back at 1,686,176; no baseline is changed by this pull request. What is tight after #67 is the desktop
+runtime increment: +9,913 pairing off (87 left) and +9,760 pairing on against 202,683. `main` `b5122609` itself was
+not built here, so this branch's part of that is known only from the earlier pairs (+58 and +67). Not measured: a
+build with the CI identity, `perf:startup`, anything on Linux, and anything in a browser.
+
 ## PR #67 review fixes mobile-runtime re-baseline (2026-12-03)
 
 The review fixes for PR #67 (`docs/work-memory/sessions/2026-12-03-pr67-review-fixes.md`) were built on top of the PR
