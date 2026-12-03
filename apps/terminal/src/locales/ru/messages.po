@@ -572,7 +572,7 @@ msgstr "Изменить изолированную маржу"
 #: src/components/trade/mobile/mobile-position-card.tsx
 #: src/components/trade/positions/position-row.tsx
 msgid "Adjust isolated margin for {displayName}"
-msgstr "Изменить изолированную маржу для {displayName}"
+msgstr "Изменить {displayName}: изолированная маржа"
 
 #: src/components/trade/tradebox/leverage-modal.tsx
 #: src/components/trade/tradebox/leverage-modal.tsx
