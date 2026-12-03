@@ -1586,6 +1586,87 @@ describe("PositionTpSlModal live data", () => {
 		).toThrow("Trading data changed while this dialog was open.");
 	});
 
+	it.each(["stale", "errored"] as const)(
+		"waits for a current open-orders snapshot before seeding the draft from a %s one",
+		(state) => {
+			testState.orders = [openOrder()];
+			if (state === "stale") testState.openOrdersStale = true;
+			else testState.openOrdersStatus = "error";
+			renderModal();
+
+			expect(container.querySelector('input[aria-label="Take Profit"]')).toBeNull();
+			const pending = container.querySelector('[data-slot="data-pending"]');
+			expect(pending).not.toBeNull();
+			expect(pending?.getAttribute("aria-busy")).toBe(state === "stale" ? "true" : "false");
+			expect(container.textContent).not.toContain("Trading data changed while this dialog was open.");
+
+			testState.openOrdersStale = false;
+			testState.openOrdersStatus = "active";
+			testState.orders = [];
+			act(() => {
+				root.render(modalElement(positionRef));
+			});
+
+			expect(getInput(container, "Take Profit").value).toBe("");
+			expect(container.textContent).not.toContain("Trading data changed while this dialog was open.");
+			act(() => setInputValue(getInput(container, "Take Profit"), "27500"));
+			expect(getButton(container, "Confirm").disabled).toBe(false);
+		},
+	);
+
+	it.each(["stale", "errored"] as const)(
+		"holds the shown form while the open-orders snapshot is %s and reports a real change once current",
+		(state) => {
+			renderModal();
+			act(() => setInputValue(getInput(container, "Take Profit"), "27500"));
+			const input = getInput(container, "Take Profit");
+
+			if (state === "stale") testState.openOrdersStale = true;
+			else testState.openOrdersStatus = "error";
+			act(() => {
+				root.render(modalElement(positionRef));
+			});
+
+			expect(getInput(container, "Take Profit")).toBe(input);
+			expect(input.value).toBe("27500");
+			expect(getButton(container, "Confirm").disabled).toBe(true);
+			expect(container.textContent).not.toContain("Trading data changed while this dialog was open.");
+
+			testState.openOrdersStale = false;
+			testState.openOrdersStatus = "active";
+			testState.orders = [openOrder()];
+			act(() => {
+				root.render(modalElement(positionRef));
+			});
+
+			expect(getInput(container, "Take Profit")).toBe(input);
+			expect(input.value).toBe("27500");
+			expect(container.textContent).toContain("Trading data changed while this dialog was open.");
+			expect(getButton(container, "Confirm").disabled).toBe(true);
+		},
+	);
+
+	it("keeps the closing form as it was when the orders stream reports its disabled state", () => {
+		testState.keepClosedDialogMounted = true;
+		renderModal();
+		act(() => setInputValue(getInput(container, "Take Profit"), "27500"));
+		const input = getInput(container, "Take Profit");
+
+		testState.hasOpenOrdersSnapshot = false;
+		testState.openOrdersStatus = "idle";
+		testState.openOrdersStale = false;
+		act(() => {
+			root.render(createElement(PositionTpSlModal, { session: null, onSessionEnd: vi.fn() }));
+		});
+
+		expect(container.querySelector('[data-testid="position-risk-dialog"][data-open="false"]')).not.toBeNull();
+		expect(getInput(container, "Take Profit")).toBe(input);
+		expect(input.value).toBe("27500");
+		expect(container.querySelector('[data-slot="data-pending"]')).toBeNull();
+		expect(container.textContent).not.toContain("Trading data changed while this dialog was open.");
+		expect(getButton(container, "Confirm").disabled).toBe(true);
+	});
+
 	it("fails closed when the exact mark receipt expires before the watchdog marks it stale", () => {
 		testState.markReceivedAt = Date.now() - 10_001;
 		renderModal();
