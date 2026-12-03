@@ -8391,6 +8391,10 @@ msgstr "Pembaruan order tidak dikonfirmasi oleh data langsung. Muat ulang sebelu
 msgid "The order was never placed, was already canceled, or has filled."
 msgstr "Order tidak pernah ditempatkan, sudah dibatalkan, atau telah terisi."
 
+#: src/lib/trade/order-submission-feedback.ts
+msgid "The order was not sent because the order form closed first. Review the order and submit it again."
+msgstr "Order tidak dikirim karena formulir order ditutup lebih dulu. Tinjau order lalu kirimkan kembali."
+
 #: src/lib/errors/exchange-error-text.ts
 msgid "The order would exceed the maximum position size at the current leverage."
 msgstr "Order ditolak: order akan melebihi ukuran posisi maksimum pada leverage saat ini."

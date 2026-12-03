@@ -376,6 +376,21 @@ describe("entry TWAP SDK execution guard", () => {
 		expect(() => assertEntryTwapExecutionAllowed(params, executionState(), 21_001)).toThrow("availability data");
 	});
 
+	it("reports an unmounted order form as inactive for orders and TWAPs, not as a market mismatch", () => {
+		expectExecutionReason(
+			() => assertEntryOrderExecutionAllowed(marketOrder(true, "102.5"), executionState({ active: false }), 1_001),
+			"inactive",
+		);
+		expectExecutionReason(
+			() => assertEntryTwapExecutionAllowed(params, executionState({ active: false }), 1_001),
+			"inactive",
+		);
+		expectExecutionReason(
+			() => assertEntryTwapExecutionAllowed(params, executionState({ active: false, assetId: 1 }), 1_001),
+			"inactive",
+		);
+	});
+
 	it("rejects a TWAP after the selected asset changes", () => {
 		expect(() => assertEntryTwapExecutionAllowed(params, executionState({ assetId: 1 }), 1_001)).toThrow(
 			"selected market",

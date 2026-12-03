@@ -9519,6 +9519,10 @@ msgstr "لم تؤكد البيانات المباشرة تحديث الأمر. �
 msgid "The order was never placed, was already canceled, or has filled."
 msgstr "لم يُقدَّم الأمر مطلقًا، أو أُلغي بالفعل، أو نُفِّذ."
 
+#: src/lib/trade/order-submission-feedback.ts
+msgid "The order was not sent because the order form closed first. Review the order and submit it again."
+msgstr "لم يُرسل الأمر لأن نموذج الأمر أُغلق قبل إرساله. راجع الأمر وأرسله مجددًا."
+
 #: src/lib/errors/exchange-error-text.ts
 msgid "The order would exceed the maximum position size at the current leverage."
 msgstr "سيتجاوز الأمر الحد الأقصى لحجم المركز عند الرافعة المالية الحالية."

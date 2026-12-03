@@ -304,6 +304,11 @@ changes, not evidence that a build has been deployed or accepted on real devices
     reloads or fills again, so keyboard focus, an open filter menu and the row's scroll position are kept. The desktop PnL percentage mode is kept when switching account
     tabs.
   - The isolated-margin target-leverage hint is one translatable sentence.
+- On the phone, an order or TWAP you have already confirmed is no longer dropped when you switch to Markets or
+  Account before it is sent. The order form stays behind the other tab, so the final check before sending no longer
+  treats the switch as a closed form, and the notification no longer says the order's market does not match. If the
+  form really closes first (for example because the market changed), the order is not sent and the notification says
+  so in every interface language.
 - The mobile trade header shows `0` until a valid quote arrives. Order book placeholders align with live
   prices and sizes, and the grouping selector waits for available options. Open order and TWAP counts
   wait for their own first snapshots.

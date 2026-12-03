@@ -8391,6 +8391,10 @@ msgstr "Cập nhật lệnh chưa được xác nhận qua dữ liệu trực ti
 msgid "The order was never placed, was already canceled, or has filled."
 msgstr "Lệnh chưa từng được đặt, đã bị hủy hoặc đã khớp."
 
+#: src/lib/trade/order-submission-feedback.ts
+msgid "The order was not sent because the order form closed first. Review the order and submit it again."
+msgstr "Lệnh chưa được gửi vì biểu mẫu đặt lệnh đã đóng trước đó. Vui lòng kiểm tra lại lệnh và gửi lại."
+
 #: src/lib/errors/exchange-error-text.ts
 msgid "The order would exceed the maximum position size at the current leverage."
 msgstr "Lệnh bị từ chối vì sẽ vượt quá số lượng vị thế tối đa ở mức đòn bẩy hiện tại."
