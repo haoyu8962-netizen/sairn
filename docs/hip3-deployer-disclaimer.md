@@ -31,7 +31,7 @@ Portfolio 页不因选中市场弹出（`enableSelectedMarketHip3Disclaimer={fal
 
 ## 4. 平仓流程
 
-- 市价平仓的免责声明由 `GlobalModals` 在确认弹窗之前渲染，目标是会话仓位，而不是交易页选中的市场。它只推迟确认弹窗的出现；市价平仓的提交宿主由页面层的 `PositionMarketCloseSubmitHostGate` 承载，按意图加载，与免责声明无关。
+- 市价平仓的免责声明由 `GlobalModals` 在确认弹窗之前渲染，目标是会话仓位，而不是交易页选中的市场。它只推迟确认弹窗的出现；市价平仓的提交宿主由页面层的 `PositionMarketCloseSubmitHostGate` 承载，按意图加载，与免责声明无关。只有确认弹窗可见（会话 `presentation === "confirmation"` 且 `phase === "idle"`）时目标才是会话仓位，出口为「取消」；确认之后（`dismissed`）、直提（`direct`）或会话在后台校验、提交、对账期间，`Hip3AwareGlobalModals` 照常评估交易页选中的市场（Portfolio 页仍为 `null`），出口为「离开此市场」，所以后台平仓期间切到未接受的 builder 永续同样先弹出交易页副本；会话结束时目标不变，弹窗不重挂载（2026-12-03，此前任何阶段的会话都把目标锁在会话仓位上，选中市场的免责声明要等会话结束才出现；`global-modals-hip3-disclaimer.test.tsx`）。
 - 限价平仓、反手、全部平仓在页面层 `PositionDialogHost` 的各自会话组件里先显示免责声明，接受后才挂载确认面与提交钩子。会话 ID 不变，所以「会话存在期间入口不能再次打开」的规则照常成立。
 - **全部平仓的快照**：快照在点击入口时生成，提交时超过 `POSITION_CLOSE_ALL_SNAPSHOT_MAX_AGE_MS`（30 秒）即失败关闭。为了不让阅读免责声明的时间占用这 30 秒，接受时按当时的账户重新解析快照并替换会话中的快照（`refreshCloseAll`），确认面展示的就是新快照。身份或网络不同、会话已换、或持仓与市场数据未就绪时不替换，保留原快照，提交时照常按过期或数据变化失败关闭。
 - 提交钩子里的 `accept-hip3-market(s)` 守卫保留为纵深防御。正常路径不会再触发它；它只在绕过界面的情况下拒绝提交。

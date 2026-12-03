@@ -364,9 +364,11 @@ function MobileFundingTabContent({
 																getMarketCloseValueColorClass(update.usdc),
 															)}
 														>
-															{formatToken(update.usdc, {
-																symbol: getCollateralSymbol(update.coin, markets.getMarket(update.coin)) ?? undefined,
-															})}
+															<bdi dir="ltr">
+																{formatToken(update.usdc, {
+																	symbol: getCollateralSymbol(update.coin, markets.getMarket(update.coin)) ?? undefined,
+																})}
+															</bdi>
 														</div>
 													</div>
 												</div>

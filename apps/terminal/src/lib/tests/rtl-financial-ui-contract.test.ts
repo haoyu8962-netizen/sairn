@@ -115,6 +115,36 @@ describe("RTL financial UI contract", () => {
 		expect(source.match(/className="[^"]*text-right[^"]*"/gu)?.length).toBeGreaterThan(0);
 	});
 
+	it.each(["components/trade/positions/funding-tab.tsx", "components/trade/mobile/mobile-funding-tab.tsx"])(
+		"isolates the Funding tab payment amount in %s",
+		(relativePath) => {
+			const source = readSource(relativePath);
+
+			expect(source.match(/<bdi dir="ltr">\s*\{formatToken\(update\.usdc, \{/gu)).toHaveLength(1);
+			expect(source.match(/\{formatToken\(update\.usdc, \{/gu)).toHaveLength(1);
+		},
+	);
+
+	it("isolates the isolated-margin dialog's margin and liquidation price", () => {
+		const source = readSource("components/trade/positions/position-isolated-margin-modal.tsx");
+
+		expect(source.match(/value=\{\s*<bdi dir="ltr">\s*\{formatCollateralAmount\(positionValuesCurrent/gu)).toHaveLength(
+			1,
+		);
+		expect(source.match(/value=\{\s*<bdi dir="ltr">\s*\{formatLiquidationPrice\(positionValuesCurrent/gu)).toHaveLength(
+			1,
+		);
+	});
+
+	it("isolates the TP/SL dialog's size, prices and unrealized PnL", () => {
+		const source = readSource("components/trade/positions/position-tpsl-modal.tsx");
+
+		expect(source.match(/value=\{\s*<bdi dir="ltr">\s*\{formatToken\(size, /gu)).toHaveLength(1);
+		expect(source.match(/value=\{\s*<bdi dir="ltr">\s*\{formatPrice\(/gu)).toHaveLength(3);
+		expect(source).toContain('<bdi dir="ltr">{unrealizedPnlDisplay}</bdi>');
+		expect(source).toContain('(<bdi dir="ltr">{formatPercent(roe, 1)}</bdi>)');
+	});
+
 	it("isolates Staking owner, validator, HYPE, ratio, reward, action, and transaction values", () => {
 		const viewSource = readSource("components/staking/staking-view.tsx");
 		const modalSource = readSource("components/staking/staking-action-modal.tsx");

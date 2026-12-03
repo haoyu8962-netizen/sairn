@@ -446,10 +446,14 @@ function PositionIsolatedMarginModalBody({ open, isMobile, position, onOpenChang
 					<InfoRow
 						className="p-0"
 						label={t`Current Margin`}
-						value={formatCollateralAmount(positionValuesCurrent ? marginUsed : undefined, collateralSymbol, {
-							formatQuoteAmount,
-							formatUSD,
-						})}
+						value={
+							<bdi dir="ltr">
+								{formatCollateralAmount(positionValuesCurrent ? marginUsed : undefined, collateralSymbol, {
+									formatQuoteAmount,
+									formatUSD,
+								})}
+							</bdi>
+						}
 						valueClassName="font-medium tabular-nums"
 					/>
 					<InfoRow
@@ -461,9 +465,13 @@ function PositionIsolatedMarginModalBody({ open, isMobile, position, onOpenChang
 					<InfoRow
 						className="p-0"
 						label={t`Liquidation Price`}
-						value={formatLiquidationPrice(positionValuesCurrent ? liquidationPx : undefined, position.szDecimals, {
-							style: getCollateralPriceStyle(collateralSymbol),
-						})}
+						value={
+							<bdi dir="ltr">
+								{formatLiquidationPrice(positionValuesCurrent ? liquidationPx : undefined, position.szDecimals, {
+									style: getCollateralPriceStyle(collateralSymbol),
+								})}
+							</bdi>
+						}
 						valueClassName="font-medium tabular-nums"
 					/>
 				</div>

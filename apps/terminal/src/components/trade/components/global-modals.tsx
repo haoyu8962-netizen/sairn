@@ -196,15 +196,16 @@ function Hip3AwareGlobalModals({
 	retainedModalOpening?: string | null;
 }) {
 	const marketCloseSession = usePositionMarketCloseSession();
-	const targetMarketName = marketCloseSession
-		? marketCloseSession.position.coin
-		: enableSelectedMarketHip3Disclaimer
-			? undefined
+	const confirmationSession =
+		marketCloseSession?.presentation === "confirmation" && marketCloseSession.phase === "idle"
+			? marketCloseSession
 			: null;
+	const selectedMarketTarget = enableSelectedMarketHip3Disclaimer ? undefined : null;
+	const targetMarketName = confirmationSession ? confirmationSession.position.coin : selectedMarketTarget;
 	const requirement = useHip3DisclaimerRequirement(targetMarketName);
 	return (
 		<SharedGlobalModals
-			hip3Disclaimer={{ requirement, exit: marketCloseSession ? "cancel" : "leave-market" }}
+			hip3Disclaimer={{ requirement, exit: confirmationSession ? "cancel" : "leave-market" }}
 			enablePositionMarketClose={enablePositionMarketClose}
 			retainedModalOpening={retainedModalOpening}
 		/>

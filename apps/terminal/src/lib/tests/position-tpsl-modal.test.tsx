@@ -234,6 +234,7 @@ vi.mock("@/components/trade/tradebox/tp-sl-section", () => ({
 		disabled,
 		onSlPriceChange,
 		onTpPriceChange,
+		pnlCollateralSymbol,
 		preserveFinancialPrecision,
 		referencePrice,
 		size,
@@ -252,6 +253,7 @@ vi.mock("@/components/trade/tradebox/tp-sl-section", () => ({
 		};
 		onSlPriceChange: (value: string) => void;
 		onTpPriceChange: (value: string) => void;
+		pnlCollateralSymbol?: string | null;
 		preserveFinancialPrecision?: boolean;
 		referencePrice: string | number;
 		size: string | number;
@@ -279,6 +281,7 @@ vi.mock("@/components/trade/tradebox/tp-sl-section", () => ({
 			createElement("span", { "data-testid": "reference-price" }, String(referencePrice)),
 			createElement("span", { "data-testid": "position-size" }, String(size)),
 			createElement("span", { "data-testid": "precision-mode" }, String(preserveFinancialPrecision)),
+			createElement("span", { "data-testid": "pnl-collateral" }, String(pnlCollateralSymbol)),
 			tpError ? createElement("span", { "data-testid": "tp-error" }, tpError) : null,
 			slError ? createElement("span", { "data-testid": "sl-error" }, slError) : null,
 			linkedReturnInputs
@@ -2212,6 +2215,19 @@ describe("PositionTpSlModal live data", () => {
 
 		expect(getInfoRowValue(container, "Entry Price")).toBe("28,601");
 		expect(getInfoRowValue(container, "Unrealized P&L")).toBe("-1.11(-0.4%)");
+	});
+
+	it("estimates TP/SL PnL in the collateral its Unrealized P&L row uses", () => {
+		testState.marketQuoteToken = undefined;
+		renderModal();
+		expect(container.querySelector('[data-testid="pnl-collateral"]')?.textContent).toBe("null");
+
+		act(() => root.unmount());
+		root = createI18nRoot(container);
+		testState.marketQuoteToken = { name: "USDT0", displayName: "USDT" };
+		renderModal();
+		expect(getInfoRowValue(container, "Unrealized P&L")).toBe("-1.11 USDT(-0.4%)");
+		expect(container.querySelector('[data-testid="pnl-collateral"]')?.textContent).toBe("USDT");
 	});
 
 	it("keeps dollar prices and PnL for a USDC-settled market", () => {
