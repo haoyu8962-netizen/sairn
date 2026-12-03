@@ -37,3 +37,12 @@ export function getFundingCollateralToken(coin: string, market: UnifiedMarket | 
 	if (market) return DEFAULT_QUOTE_TOKEN;
 	return coin.includes(":") ? null : DEFAULT_QUOTE_TOKEN;
 }
+
+/**
+ * The number style of a market price in a position's collateral: dollars for USDC, a bare number
+ * otherwise, as the positions row writes it (a HIP-3 price is not in dollars, and an unknown
+ * collateral is not guessed).
+ */
+export function getCollateralPriceStyle(collateralSymbol: string | null): "currency" | "decimal" {
+	return collateralSymbol === DEFAULT_QUOTE_TOKEN ? "currency" : "decimal";
+}

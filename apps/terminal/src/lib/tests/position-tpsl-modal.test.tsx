@@ -61,6 +61,8 @@ const testState = vi.hoisted(() => ({
 	marketAssetId: 120000,
 	marketSzDecimals: 3,
 	marketDex: "xyz",
+	marketQuoteToken: { name: "USDC", displayName: "USDC" } as { name: string; displayName: string } | undefined,
+	isResolving: false,
 	positionLoading: false,
 	positionError: false,
 	positionStale: false,
@@ -181,6 +183,7 @@ vi.mock("@/hooks/wallet/use-wallet-session", () => ({
 	useWalletSession: () => ({
 		address: testState.connected ? testState.walletAddress : undefined,
 		isConnected: testState.connected,
+		isResolving: testState.isResolving,
 	}),
 }));
 
@@ -356,7 +359,7 @@ vi.mock("@/lib/hyperliquid", async () => {
 				assetId: testState.marketAssetId,
 				szDecimals: testState.marketSzDecimals,
 				dex: testState.marketDex,
-				quoteToken: { name: "USDC" },
+				quoteToken: testState.marketQuoteToken,
 			}),
 		}),
 		useSubscription: (method: string, params: unknown) => {
@@ -450,6 +453,13 @@ function getInput(container: HTMLElement, label: string): HTMLInputElement {
 	return input;
 }
 
+function getInfoRowValue(container: HTMLElement, label: string): string | null {
+	const row = [...container.querySelectorAll<HTMLElement>('[data-slot="info-row"]')].find(
+		(candidate) => candidate.querySelector('[data-slot="info-row-label"]')?.textContent === label,
+	);
+	return row?.querySelector('[data-slot="info-row-value"]')?.textContent ?? null;
+}
+
 function setInputValue(input: HTMLInputElement, value: string) {
 	const valueSetter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")?.set;
 	if (!valueSetter) throw new Error("Native input value setter not found");
@@ -524,6 +534,8 @@ describe("PositionTpSlModal live data", () => {
 		testState.marketAssetId = positionRef.assetId;
 		testState.marketSzDecimals = positionRef.szDecimals;
 		testState.marketDex = positionRef.dex;
+		testState.marketQuoteToken = { name: "USDC", displayName: "USDC" };
+		testState.isResolving = false;
 		testState.positionLoading = false;
 		testState.positionError = false;
 		testState.positionStale = false;
@@ -2182,6 +2194,75 @@ describe("PositionTpSlModal live data", () => {
 		expect(getButton(container, "Confirm").disabled).toBe(true);
 	});
 
+	it("writes a HIP-3 position's prices and PnL in its collateral and its size in the market's name", () => {
+		testState.marketQuoteToken = { name: "USDH", displayName: "USDH" };
+		if (testState.position) testState.position = { ...testState.position, liquidationPx: "30000.5" };
+		renderModal();
+
+		expect(getInfoRowValue(container, "Size")).toBe("0.301 XYZ100");
+		expect(getInfoRowValue(container, "Entry Price")).toBe("28,601");
+		expect(getInfoRowValue(container, "Mark Price")).toBe("28,596");
+		expect(getInfoRowValue(container, "Liquidation Price")).toBe("30,001");
+		expect(getInfoRowValue(container, "Unrealized P&L")).toBe("-1.11 USDH(-0.4%)");
+	});
+
+	it("writes a HIP-3 position's PnL as a bare number while its collateral is unknown", () => {
+		testState.marketQuoteToken = undefined;
+		renderModal();
+
+		expect(getInfoRowValue(container, "Entry Price")).toBe("28,601");
+		expect(getInfoRowValue(container, "Unrealized P&L")).toBe("-1.11(-0.4%)");
+	});
+
+	it("keeps dollar prices and PnL for a USDC-settled market", () => {
+		if (testState.position) testState.position = { ...testState.position, liquidationPx: "30000.5" };
+		renderModal();
+
+		expect(getInfoRowValue(container, "Entry Price")).toBe("$28,601");
+		expect(getInfoRowValue(container, "Liquidation Price")).toBe("$30,001");
+		expect(getInfoRowValue(container, "Unrealized P&L")).toBe("-$1.11(-0.4%)");
+	});
+
+	it.each(["failed", "stale", "loading"] as const)(
+		"shows placeholders for position values from a %s snapshot while keeping the draft",
+		(state) => {
+			if (testState.position) testState.position = { ...testState.position, liquidationPx: "30000.5" };
+			renderModal();
+			act(() => setInputValue(getInput(container, "Take Profit"), "27500"));
+			expect(getInfoRowValue(container, "Entry Price")).toBe("$28,601");
+
+			if (state === "failed") testState.positionError = true;
+			if (state === "stale") testState.positionStale = true;
+			if (state === "loading") testState.positionLoading = true;
+			act(() => {
+				root.render(modalElement(positionRef));
+			});
+
+			expect(getInfoRowValue(container, "Entry Price")).toBe("-");
+			expect(getInfoRowValue(container, "Liquidation Price")).toBe("-");
+			expect(getInfoRowValue(container, "Unrealized P&L")).toBe("-");
+			expect(getInfoRowValue(container, "Size")).toBe("0.301 XYZ100");
+			expect(getInput(container, "Take Profit").value).toBe("27500");
+			expect(getButton(container, "Confirm").disabled).toBe(true);
+		},
+	);
+
+	it("shows placeholders for the held form's position values while the wallet session resolves", () => {
+		renderModal();
+		act(() => setInputValue(getInput(container, "Take Profit"), "27500"));
+
+		testState.isResolving = true;
+		act(() => {
+			root.render(modalElement(positionRef));
+		});
+
+		expect(getInfoRowValue(container, "Entry Price")).toBe("-");
+		expect(getInfoRowValue(container, "Liquidation Price")).toBe("-");
+		expect(getInfoRowValue(container, "Unrealized P&L")).toBe("-");
+		expect(getInput(container, "Take Profit").value).toBe("27500");
+		expect(getButton(container, "Confirm").disabled).toBe(true);
+	});
+
 	it("preserves cached form data across transient subscription errors", () => {
 		renderModal();
 		act(() => setInputValue(getInput(container, "Take Profit"), "27500"));
@@ -2194,6 +2275,8 @@ describe("PositionTpSlModal live data", () => {
 
 		expect(getInput(container, "Take Profit").value).toBe("27500");
 		expect(container.textContent).not.toContain("Failed to load positions.");
+		expect(getInfoRowValue(container, "Entry Price")).toBe("-");
+		expect(getInfoRowValue(container, "Unrealized P&L")).toBe("-");
 		expect(getButton(container, "Confirm").disabled).toBe(true);
 	});
 

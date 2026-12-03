@@ -12,6 +12,7 @@ import { useIsMobile } from "@/hooks/use-mobile";
 import { cn } from "@/lib/cn";
 import { useNumberFormat } from "@/lib/format";
 import { useHyperliquid, useMarketsInfo, useUserPositions } from "@/lib/hyperliquid";
+import { formatCollateralAmount, getCollateralPriceStyle, getCollateralSymbol } from "@/lib/trade/collateral-amount";
 import { toBig } from "@/lib/trade/numbers";
 import { createPositionCloseSizingViewModel } from "@/lib/trade/position-close-sizing-presentation";
 import { readPositionMarketCloseConfirmationPreference } from "@/lib/trade/position-market-close-confirmation-preference";
@@ -36,7 +37,7 @@ interface Props {
 }
 
 export function PositionMarketCloseModal({ showPnl = true }: Props) {
-	const { formatPrice, formatToken, formatUSD } = useNumberFormat();
+	const { formatPrice, formatQuoteAmount, formatToken, formatUSD } = useNumberFormat();
 	const { t } = useLingui();
 	const isMobile = useIsMobile();
 	const [dismissFutureConfirmation, setDismissFutureConfirmation] = useState(false);
@@ -129,6 +130,8 @@ export function PositionMarketCloseModal({ showPnl = true }: Props) {
 	const marketInfo = getMarketInfo(position.coin);
 	const sizeSymbol = marketInfo?.shortName ?? position.coin.split(":").pop() ?? position.coin;
 	const displayMarkPx = marketInfo?.markPx ?? position.markPx;
+	const collateralSymbol = getCollateralSymbol(position.coin, marketInfo);
+	const priceStyle = getCollateralPriceStyle(collateralSymbol);
 	const estimatedPnl = estimatePositionMarketClosePnl({
 		signedPositionSize,
 		normalizedCloseSize: sizing.normalizedSize,
@@ -155,13 +158,13 @@ export function PositionMarketCloseModal({ showPnl = true }: Props) {
 		{
 			key: "entry",
 			label: t`Entry price`,
-			value: formatPrice(livePosition?.entryPx, { szDecimals: position.szDecimals }),
+			value: formatPrice(livePosition?.entryPx, { szDecimals: position.szDecimals, style: priceStyle }),
 			valueClassName: "font-semibold text-market-close-fg min-[1001px]:font-normal",
 		},
 		{
 			key: "mark",
 			label: t`Mark price`,
-			value: formatPrice(displayMarkPx, { szDecimals: position.szDecimals }),
+			value: formatPrice(displayMarkPx, { szDecimals: position.szDecimals, style: priceStyle }),
 			valueClassName: "font-semibold text-market-close-fg min-[1001px]:font-normal",
 		},
 		...(showPnl
@@ -169,7 +172,12 @@ export function PositionMarketCloseModal({ showPnl = true }: Props) {
 					{
 						key: "pnl",
 						label: t`Estimated PnL`,
-						value: formatUSD(estimatedPnl, { compact: false, signDisplay: "exceptZero" }),
+						value: formatCollateralAmount(
+							estimatedPnl,
+							collateralSymbol,
+							{ formatQuoteAmount, formatUSD },
+							{ signDisplay: "exceptZero" },
+						),
 						valueClassName: cn("font-semibold", pnlColorClass),
 						emphasized: true,
 					},

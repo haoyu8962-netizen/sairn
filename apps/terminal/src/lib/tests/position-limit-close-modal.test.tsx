@@ -27,6 +27,8 @@ const testState = vi.hoisted(() => ({
 		markPx: "101" as string | undefined,
 		midPx: "100.5" as string | null | undefined,
 		shortName: "BTC",
+		kind: undefined as string | undefined,
+		quoteToken: undefined as { displayName: string } | undefined,
 		markPriceStatus: "success" as "idle" | "loading" | "success" | "stale" | "error",
 		markPriceReceivedAt: Date.now() as number | undefined,
 		midPriceReceivedAt: Date.now() as number | undefined,
@@ -241,6 +243,8 @@ describe("PositionLimitCloseModal", () => {
 		testState.marketInfo.markPx = "101";
 		testState.marketInfo.midPx = "100.5";
 		testState.marketInfo.shortName = "BTC";
+		testState.marketInfo.kind = undefined;
+		testState.marketInfo.quoteToken = undefined;
 		testState.marketInfo.markPriceStatus = "success";
 		testState.marketInfo.markPriceReceivedAt = Date.now();
 		testState.marketInfo.midPriceReceivedAt = Date.now();
@@ -371,6 +375,20 @@ describe("PositionLimitCloseModal", () => {
 		expect(container.querySelector('input[type="checkbox"]')).toBeNull();
 		expect(testState.actionButtonProps?.holdDurationMs).toBeUndefined();
 		expect(testState.actionButtonProps?.requireReadyConfirmation).toBe(true);
+	});
+
+	it("writes a HIP-3 position's estimated PnL in its collateral and its prices without dollars", () => {
+		testState.marketInfo.shortName = "GOLD";
+		testState.marketInfo.kind = "builderPerp";
+		testState.marketInfo.quoteToken = { displayName: "USDH" };
+		renderSession({ sessionId: SESSION_ID, position: { ...position, coin: "xyz:GOLD", dex: "xyz" } });
+		enterPrice("110");
+
+		const summary = container.querySelector('[data-testid="position-limit-close-summary"]')?.textContent;
+		expect(summary).toContain("Estimated PnL+25.00 USDH");
+		expect(summary).toContain("Entry price100.00");
+		expect(summary).toContain("Mark price101.00");
+		expect(summary).not.toContain("$");
 	});
 
 	it("starts blank and never auto-overwrites the user's price", () => {
