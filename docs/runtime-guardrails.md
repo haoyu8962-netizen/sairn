@@ -83,7 +83,27 @@ Do not collapse these states into one boolean.
   clears the matching active agent-only owner (`hyperliquid_active_agent_owner`)
   before logging out of Privy (`use-wallet-session.ts`,
   `closeAgentRegistrationSessionAndRemove`). If the key cannot be removed, the
-  disconnect fails and does not log out. The next connection generates and
+  disconnect fails and does not log out. Another tab's `sessionStorage` cannot
+  be reached from here, so session-scoped keys carry a generation
+  (2026-12-03, deep-audit L3a-01): the owner's current one is in `localStorage`
+  (`hyperliquid_agent_session_generation_{env}_{owner}`, created by the first
+  session-scoped write and never absent afterwards) and each tab stores the
+  generation of its key under the same name in `sessionStorage`, written
+  before the key so a failure leaves the previous record as it was. The
+  verified shutdown advances the generation under the owner's lock before it
+  removes anything; if that write fails, nothing is removed and the
+  disconnect fails like a failed removal. A valid session-scoped record of an
+  earlier generation is treated as absent (the tab falls back to a shared
+  `Stay Connected` key, if any), so a key left in another tab never becomes
+  usable again after the owner logs in again, even when `localStorage` alone
+  is cleared; a removal tombstone or other invalid data keeps its precedence
+  and still fails closed. Removal evicts the signer of every stored key of
+  the slot, retired ones included. This covers every caller of
+  `closeAgentRegistrationSessionAndRemove` (disconnect, owner change, reset),
+  not the automatic stale-record cleanup or a cancelled registration. A key
+  that a version without generations wrote stays readable until the first
+  disconnect after the upgrade, and comes back if `localStorage` alone is
+  cleared after that disconnect, because its tab never stored a generation. The next connection generates and
   approves a new Agent, which follows Hyperliquid's advice never to reuse API
   wallet addresses; a same-name approval deregisters the previous one. Ordinary
   email trading keeps no local Agent, so this affects external-wallet and

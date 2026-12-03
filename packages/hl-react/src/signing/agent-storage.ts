@@ -201,16 +201,105 @@ interface StoredAgentRecords {
 	sessionRaw: string | null;
 }
 
+const SESSION_AGENT_GENERATION_PREFIX = "hyperliquid_agent_session_generation";
+
+function getSessionAgentGenerationKey(env: HyperliquidEnv, userAddress: string): string {
+	return `${SESSION_AGENT_GENERATION_PREFIX}_${env}_${userAddress.toLowerCase()}`;
+}
+
+// A session-scoped key lives in one tab's sessionStorage, which another tab's verified removal cannot reach. The
+// owner's current generation (localStorage) changes with every verified shutdown, and the tab records the
+// generation its key was written under (sessionStorage); a key written under an earlier generation is never read
+// again, even after the owner's registration session is reopened.
+function isSessionAgentRecordCurrent(
+	local: Storage,
+	session: Storage | null,
+	env: HyperliquidEnv,
+	userAddress: string,
+): boolean {
+	if (!session || session === local) return true;
+	const key = getSessionAgentGenerationKey(env, userAddress);
+	return session.getItem(key) === local.getItem(key);
+}
+
+// Only a key that an earlier generation retired is skipped. A removal tombstone or other invalid data keeps its
+// precedence, so a failed cleanup still fails closed instead of exposing an older persistent record.
+function isAgentRecordRaw(raw: string): boolean {
+	try {
+		return parseAgentWallet(JSON.parse(raw)) !== null;
+	} catch {
+		return false;
+	}
+}
+
+function createSessionAgentGeneration(): string | null {
+	if (typeof window === "undefined" || typeof window.crypto?.randomUUID !== "function") return null;
+	return window.crypto.randomUUID();
+}
+
+// Runs before a session-scoped record is written, so a failure leaves the previous record untouched. The first write
+// creates the owner's generation, which then never returns to "absent" for a key this version wrote.
+function prepareSessionAgentGeneration(env: HyperliquidEnv, userAddress: string): boolean {
+	const local = getLocalAgentStorage();
+	const session = getSessionAgentStorage();
+	if (!local || !session || session === local) return false;
+	const key = getSessionAgentGenerationKey(env, userAddress);
+	const recordKey = getStorageKey(env, userAddress);
+	try {
+		const staleRecord =
+			session.getItem(recordKey) !== null && !isSessionAgentRecordCurrent(local, session, env, userAddress);
+		let generation = local.getItem(key);
+		if (generation === null) {
+			generation = createSessionAgentGeneration();
+			if (generation === null) return false;
+			local.setItem(key, generation);
+			if (local.getItem(key) !== generation) return false;
+		}
+		if (staleRecord) session.removeItem(recordKey);
+		if (session.getItem(key) !== generation) session.setItem(key, generation);
+		return session.getItem(key) === generation;
+	} catch {
+		return false;
+	}
+}
+
+/**
+ * @internal Must be called while the registration lock for this owner is held, before the verified removal: it
+ * retires the session-scoped keys that other tabs of this origin still hold for the owner.
+ */
+export function advanceSessionAgentGeneration(env: HyperliquidEnv, userAddress: string): boolean {
+	const local = getLocalAgentStorage();
+	const generation = createSessionAgentGeneration();
+	if (!local || generation === null) return false;
+	const key = getSessionAgentGenerationKey(env, userAddress);
+	try {
+		local.setItem(key, generation);
+		if (local.getItem(key) !== generation) return false;
+	} catch {
+		return false;
+	}
+	invalidateSnapshotKey(getStorageKey(env, userAddress));
+	try {
+		window.dispatchEvent(new StorageEvent("storage", { key }));
+	} catch {
+		// The verified generation above already retires the old keys on their next read.
+	}
+	return true;
+}
+
 function readStoredAgentRecords(env: HyperliquidEnv, userAddress: string): StoredAgentRecords | null {
 	if (typeof window === "undefined") return null;
 	const key = getStorageKey(env, userAddress);
 	try {
 		const local = getLocalAgentStorage();
 		if (!local) return null;
-		return {
-			localRaw: local.getItem(key),
-			sessionRaw: getSessionAgentStorage()?.getItem(key) ?? null,
-		};
+		const session = getSessionAgentStorage();
+		const sessionRaw = session?.getItem(key) ?? null;
+		const retired =
+			sessionRaw !== null &&
+			!isSessionAgentRecordCurrent(local, session, env, userAddress) &&
+			isAgentRecordRaw(sessionRaw);
+		return { localRaw: local.getItem(key), sessionRaw: retired ? null : sessionRaw };
 	} catch {
 		return null;
 	}
@@ -329,6 +418,19 @@ function readStoredAgentRecordWithFields(env: HyperliquidEnv, userAddress: strin
 
 function readStoredAgentRecord(env: HyperliquidEnv, userAddress: string): AgentWallet | null {
 	return readStoredAgentRecordWithFields(env, userAddress)?.agent ?? null;
+}
+
+// Removal evicts every stored key of the slot, including a session-scoped key that an earlier generation retired.
+function evictAllStoredAgentWallets(env: HyperliquidEnv, userAddress: string): void {
+	const key = getStorageKey(env, userAddress);
+	for (const storage of getAvailableAgentStorages()) {
+		try {
+			const raw = storage.getItem(key);
+			evictAgentWallet(env, raw ? parseAgentWallet(JSON.parse(raw)) : null);
+		} catch {
+			// Malformed or unreadable data cannot identify a signer to evict.
+		}
+	}
 }
 
 /** @internal — used by the registration lock to revalidate cleanup targets. */
@@ -462,6 +564,7 @@ export function writeAgentToStorage(
 			publicKey: publicKeySchema.parse(publicKey),
 			...metadata,
 		});
+		if (scope === "session" && !prepareSessionAgentGeneration(env, userAddress)) return;
 		storage.setItem(key, serializeAgentRecord(data, unknownFieldsToKeep(previousRecord, data)));
 		getAgentStorage(scope === "local" ? "session" : "local")?.removeItem(key);
 		if (previous?.privateKey !== data.privateKey) {
@@ -513,6 +616,9 @@ export function writeAgentToStorageAndVerify(
 	if (!storage) return { status: "failed", reason: "storage_unavailable" };
 	const alternateStorage = getAgentStorage(scope === "local" ? "session" : "local");
 	const unknownFields = unknownFieldsToKeep(previousRecord, expected);
+	if (scope === "session" && !prepareSessionAgentGeneration(env, userAddress)) {
+		return { status: "failed", reason: "write_failed" };
+	}
 	try {
 		storage.setItem(key, serializeAgentRecord(expected, unknownFields));
 	} catch {
@@ -573,7 +679,7 @@ export function removeAgentFromStorage(env: HyperliquidEnv, userAddress: string)
 	invalidateExchangeRequestIdentity(env, userAddress, undefined, "agent");
 	if (typeof window === "undefined") return;
 
-	const previous = readStoredAgentRecord(env, userAddress);
+	evictAllStoredAgentWallets(env, userAddress);
 	const key = getStorageKey(env, userAddress);
 	blockedAgentStorageKeys.add(key);
 	for (const storage of getAvailableAgentStorages()) {
@@ -588,7 +694,6 @@ export function removeAgentFromStorage(env: HyperliquidEnv, userAddress: string)
 		}
 	}
 	invalidateSnapshotKey(key);
-	evictAgentWallet(env, previous);
 	try {
 		window.dispatchEvent(new StorageEvent("storage", { key }));
 	} catch {
@@ -601,8 +706,7 @@ export function removeAgentFromStorageAndVerify(env: HyperliquidEnv, userAddress
 	// Registration teardown writes a closing session tombstone before removing
 	// the key. Read the stored record directly so that tombstone cannot hide the
 	// signer and trading-client identities that must be evicted.
-	const previous = readStoredAgentRecord(env, userAddress);
-	evictAgentWallet(env, previous);
+	if (typeof window !== "undefined") evictAllStoredAgentWallets(env, userAddress);
 	const key = getStorageKey(env, userAddress);
 	blockedAgentStorageKeys.add(key);
 	invalidateSnapshotKey(key);

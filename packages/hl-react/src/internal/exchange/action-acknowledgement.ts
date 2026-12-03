@@ -2,10 +2,11 @@ import type { ExchangeMethod } from "../../types/clients";
 
 /**
  * Actions whose documented success answer is `{"status":"ok","response":{"type":"default"}}`
- * (Hyperliquid exchange endpoint: Approve Builder Fee, Send Asset, Core spot and USDC transfer, withdrawal, Spot/Perp
- * transfer and Send to EVM with data).
+ * (Hyperliquid exchange endpoint: Approve an API wallet, Approve Builder Fee, Send Asset, Core spot and USDC transfer,
+ * withdrawal, Spot/Perp transfer and Send to EVM with data).
  */
 const DEFAULT_ACKNOWLEDGED_METHODS: ReadonlySet<ExchangeMethod> = new Set([
+	"approveAgent",
 	"approveBuilderFee",
 	"sendAsset",
 	"sendToEvmWithData",

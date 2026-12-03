@@ -10,6 +10,7 @@ import { isAmbiguousExchangeActionError } from "@/lib/errors/format";
 const DESTINATION = "0x2222222222222222222222222222222222222222";
 const ACKNOWLEDGED = { status: "ok", response: { type: "default" } };
 const DEFAULT_ACKNOWLEDGED_METHODS = [
+	"approveAgent",
 	"approveBuilderFee",
 	"sendAsset",
 	"sendToEvmWithData",
@@ -30,6 +31,7 @@ function createClient(answer: unknown) {
 describe("exchange action acknowledgement", () => {
 	it("is needed because the pinned SDK resolves an undocumented answer as success", async () => {
 		const client = createClient({});
+		await expect(client.approveAgent({ agentAddress: DESTINATION, agentName: "Mobile QR" })).resolves.toEqual({});
 		await expect(client.approveBuilderFee({ builder: DESTINATION, maxFeeRate: "0.01%" })).resolves.toEqual({});
 		await expect(client.withdraw3({ destination: DESTINATION, amount: "2" })).resolves.toEqual({});
 		await expect(client.usdClassTransfer({ amount: "2", toPerp: true })).resolves.toEqual({});
