@@ -3,7 +3,7 @@ import { msg } from "@lingui/core/macro";
 import { MobileTradeOrderSplit } from "@/components/trade/mobile/mobile-trade-order-split";
 import { MobileTradeView } from "@/components/trade/mobile/mobile-trade-view";
 import { TradeFormFields } from "@/components/trade/tradebox/trade-form-fields";
-import { ADVANCED_ORDER_TYPES, ORDER_TYPE_MESSAGES } from "@/config/trade";
+import { ADVANCED_ORDER_TYPES, getCompactOrderTypeMessage, ORDER_TYPE_MESSAGES } from "@/config/trade";
 import { TRADE_PANEL_LABELS } from "@/config/trade-panel-labels";
 import { useOrderEntryData } from "@/hooks/trade/use-order-entry-data";
 import { useIsMobile } from "@/hooks/use-mobile";
@@ -11,8 +11,20 @@ import { areFontsReady, fontTextForLocale, waitForFonts } from "@/lib/fonts/font
 import { dynamicActivate, i18nReady } from "@/lib/i18n";
 import { createI18nRoot } from "@/lib/tests/harness/react";
 import { toNumberOrZero } from "@/lib/trade/numbers";
+import { messages as ar } from "@/locales/ar/messages.po";
 import { messages } from "@/locales/en/messages.po";
+import { messages as es } from "@/locales/es/messages.po";
+import { messages as fr } from "@/locales/fr/messages.po";
+import { messages as hi } from "@/locales/hi/messages.po";
+import { messages as id } from "@/locales/id/messages.po";
+import { messages as ja } from "@/locales/ja/messages.po";
+import { messages as ko } from "@/locales/ko/messages.po";
+import { messages as pt } from "@/locales/pt/messages.po";
+import { messages as ru } from "@/locales/ru/messages.po";
+import { messages as tr } from "@/locales/tr/messages.po";
+import { messages as vi } from "@/locales/vi/messages.po";
 import { messages as chineseMessages } from "@/locales/zh/messages.po";
+import { messages as zhTW } from "@/locales/zh-TW/messages.po";
 import { useSetTheme, useTheme } from "@/stores/use-global-settings-store";
 import {
 	useLimitPrice,
@@ -73,7 +85,11 @@ function DesktopFields() {
 	);
 }
 
-const quietAudit = new URLSearchParams(window.location.search).has("quiet-audit");
+const searchParams = new URLSearchParams(window.location.search);
+const quietAudit = searchParams.has("quiet-audit");
+const catalogs = { en: messages, zh: chineseMessages, "zh-TW": zhTW, ja, ko, vi, id, hi, es, pt, fr, tr, ru, ar };
+const initialLocale = searchParams.get("locale") ?? "en";
+if (!Object.hasOwn(catalogs, initialLocale)) throw new Error(`Fixture has no catalog for ${initialLocale}`);
 
 const ORDER_ENTRY_FONT_SPECS = ["400", "500", "600", "700"].map((weight) => `${weight} 13px "IBM Plex Sans Variable"`);
 
@@ -101,6 +117,11 @@ const orderEntryFixture = {
 				i18n._(ORDER_TYPE_MESSAGES.market),
 				i18n._(TRADE_PANEL_LABELS.limit),
 				...ADVANCED_ORDER_TYPES.map((type) => i18n._(ORDER_TYPE_MESSAGES[type])),
+			],
+			triggers: [
+				i18n._(ORDER_TYPE_MESSAGES.market),
+				i18n._(TRADE_PANEL_LABELS.limit),
+				...ADVANCED_ORDER_TYPES.map((type) => i18n._(getCompactOrderTypeMessage(type) ?? ORDER_TYPE_MESSAGES[type])),
 			],
 			cross: i18n._(TRADE_PANEL_LABELS.cross),
 			isolated: i18n._(msg`Isolated`),
@@ -229,4 +250,11 @@ function Fixture() {
 }
 const root = document.getElementById("root");
 if (!root) throw new Error("Missing fixture root");
-void i18nReady.then(() => createI18nRoot(root).render(<Fixture />));
+void i18nReady.then(() => {
+	if (searchParams.has("locale")) {
+		i18n.loadAndActivate({ locale: initialLocale, messages: catalogs[initialLocale as keyof typeof catalogs] });
+		document.documentElement.lang = initialLocale;
+		document.documentElement.dir = initialLocale === "ar" ? "rtl" : "ltr";
+	}
+	createI18nRoot(root).render(<Fixture />);
+});

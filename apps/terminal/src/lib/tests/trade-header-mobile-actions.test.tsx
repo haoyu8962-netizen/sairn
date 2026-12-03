@@ -269,7 +269,7 @@ describe("TradeHeader mobile margin actions", () => {
 	it("gives the mobile order-type trigger compact spacing on narrow widths and logical end padding on leverage", () => {
 		renderHeader({ layout: "mobile" });
 		const controlGrid = container.querySelector(".grid");
-		expect(controlGrid?.className).toContain("grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto]");
+		expect(controlGrid?.className).toContain("grid-cols-[minmax(0,1fr)_auto_auto]");
 		expect(controlGrid?.className).not.toContain("1.25fr");
 		expect(controlGrid?.className).toContain("gap-x-1");
 		expect(controlGrid?.className).toContain("min-[390px]:gap-x-0");

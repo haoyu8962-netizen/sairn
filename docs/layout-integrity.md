@@ -39,6 +39,9 @@
 | 金库列表与详情，320 / 375 / 1440px，en 与 zh | `tests/browser/vaults-list.pw.ts`（共用配置） | 12 项无发现 |
 | 交易页手机历史卡片（成交、委托、资金费），320 / 375 / 393px，en 与 zh，展开全部（另含 320px HIP-3 身份回归项） | `tests/browser/mobile-history-cards.pw.ts`（独立配置，`pnpm --dir apps/terminal test:browser:mobile-history-cards`，端口 4191，缓存 `node_modules/.vite-mobile-history-cards`） | 现行直接断言零发现（原 2026-11-21 / 2026-11-24 待处理清单已清空移除） |
 | 有数据的账户表格：桌面账户面板（持仓、当前委托、TWAP 当前 / 历史 / 成交、成交历史、资金费、委托历史）放在真实桌面网格里，1440 / 1100px；手机账户视图同样六个页签（八个视图，不含余额页签）、卡片全部展开，390px；另在 320 / 375 / 390px 检查手机持仓卡片的盈亏单行；14 种界面语言 | `tests/browser/account-tables.pw.ts`（独立配置，`pnpm --dir apps/terminal test:browser:account-tables`，端口 4192，缓存 `node_modules/.vite-account-tables`；2026-12-01 本机 Chrome 两次全套分别为 17.6 分钟和 5.0 分钟（同一台共享机器，负载不同），CI 由 `account-tables-browser.yml` 分三片运行，2026-12-02 在 PR #66 首跑时每片 3.5–7.2 分钟，含安装依赖与浏览器） | 英文清单 `EN_PENDING` 与各语言独有清单 `LOCALE_ONLY_PENDING`，见下；只在 Linux 上出现的读数另列在 `LINUX_EN_PENDING`、`LINUX_LOCALE_ONLY_PENDING` 与 `LINUX_COLUMN_PENDING`（见「Linux 读数」）；盈亏单行直接断言零问题 |
+| Portfolio 概览（14 日成交量、费率、汇总、收益曲线，有数据），1440 / 1100 / 390px，14 种语言；三个下拉框逐个选过每个值，各读一次展开的选项列表，汇总金额不得换行 | `tests/browser/portfolio-overview.pw.ts`（独立配置，`pnpm --dir apps/terminal test:browser:portfolio-overview`，端口 4193，缓存 `node_modules/.vite-portfolio-overview`，约 4 分钟） | 直接断言零发现（2026-12-01） |
+| 手机下单首行（订单类型、保证金、杠杆）与订单类型菜单，320 / 375 / 390px，14 种语言，全仓与逐仓，八种订单类型逐个选中；桌面下单头部（保证金、杠杆、账户卡片与市价 / 限价 / 高级页签）与高级订单菜单，1440 / 1100px | `tests/browser/order-type-locales.pw.ts`（独立配置，`pnpm --dir apps/terminal test:browser:order-type-locales`，端口 4195，与订单录入夹具共用 `node_modules/.vite-mobile-trade-all-orders` 缓存，不要和订单录入套件同时跑；约 25 分钟） | 手机直接断言零发现且不超过两行；桌面按英文清单与语言独有清单登记，见下 |
+| 弹窗与菜单（有账户数据）：持仓行打开的市价平仓、限价平仓、反向开仓、TP/SL、逐仓保证金、盈亏分享，夹具打开的杠杆、保证金模式、划转、发送、存款、提款；账户各页签工具栏的筛选菜单；1440 与 390px，14 种语言 | `tests/browser/locale-dialogs.pw.ts`（独立配置，`pnpm --dir apps/terminal test:browser:locale-dialogs`，端口 4194，缓存 `node_modules/.vite-locale-dialogs`，约 11 分钟） | 英文与各语言清单都为空（2026-12-01） |
 
 原 2026-11-21 / 2026-11-24 在手机历史卡片上登记的截断与裁切问题（强平方向、订单状态、触发价裁切、大额金额与表头市场/时间/数量/仓位/类型）已在 2026-11-26 通过两列展开布局与表头双行排布修复，并从待处理清单移除。
 
@@ -65,7 +68,19 @@ CJK 字体：macOS 上中文、日文由 PingFang SC / TC 绘制，韩文由 App
 
 手机持仓卡片的盈亏原来挤在表头第三栏（390 宽时数值区 64.7px，320 宽时 37.1px），单个金额就要 69.9–91.6px，所以每个非零盈亏都从数字中间换行。现在表头分两行：第一行市场、数量和展开箭头（箭头跨两行），第二行是盈亏，分享按钮（44px）在行尾。交易页改后实测数值区在 320 / 375 / 390 宽为 178 / 233 / 248px，最长的一对 164.9px 放得下一行。资产组合页复用同一组卡片，外面多一层 `px-4`，按此推算 320 宽时数值区约 146px（未实测），最长的一对会在两段之间换行，段内仍不断开。金额与回报率各是一段不换行的 `<bdi dir="ltr">`。`account-tables.pw.ts` 在交易页 320、375、390 宽、14 种语言下断言：页面不横向滚动；每张卡片恰好一个金额、一个回报率和一个分享按钮；每段的直接子级恰好一个 `bdi[dir="ltr"]`；按文本节点矩形分行（顶部相差超过 2px 算另一行），每段只占一行，两段在同一行；文字不超出卡片及卡片内任何隐藏溢出的祖先（含标记元素与 `bdi` 本身，按内边距盒）；不压分享按钮，分享按钮至少 44×44px；ETH 卡片显示完整的最长一对。
 
-CI 的浏览器分片覆盖金库列表与详情。账户表格夹具由 2026-12-01 加入的独立工作流 `.github/workflows/account-tables-browser.yml` 分三片运行，2026-12-02 在 PR #66 上首次运行：六个用例按一次逐语言对照、一次手机盈亏检查交替排列，按用例分片后每片各得一个；它不放进 `Terminal Browser Tests` 的两个分片：那两片在运行 46261473604 里已用 25 分钟限额中的 13–14 分钟（PR #66 上为 15.3 与 10.8 分钟，含安装依赖与浏览器），而本机实测全套最长 17.6 分钟。探针自测和手机历史夹具目前使用本地命令运行。
+### 下拉框、手机订单类型、弹窗与菜单（2026-12-01）
+
+读数都是 macOS 上 Chrome 的脚本读取（Playwright，`channel: "chrome"`），字体为 IBM Plex Sans（ADR 0060）。
+
+**Portfolio 概览的下拉框。** 修复前用新夹具读出三处，都和 2026-11-27 记下的「葡语 `Perpétuos` 58/56」同源：费率卡片的市场下拉框固定 `w-20`，文字只有 56px，fr `Perpétuels` 58、ja `無期限先物` 60、ru `Фьючерсы` 60 被截（葡语换成 IBM Plex 后这一处不再截断，记录里的 58/56 是旧字体读数）；周期下拉框固定 `w-22`，`All Time` 在 es `Todo el período` 83、fr `Depuis toujours` 85、id `Sepanjang waktu` 92、pt `Todo o período` 80、tr `Tüm zamanlar` 76、vi `Toàn thời gian` 75 下三个宽度都截在 60px；账户范围下拉框在 1100 宽只有 109px，连英文 `Perps + Spot + Vaults` 115 也截断，ru `Фьючерсы + Спот + Хранилища` 178。改布局，不改译文：前两个按内容取宽、保留原宽作为最小值（`w-fit min-w-20`、`w-fit min-w-22`），范围下拉框让值换行（`@sairn/ui` 的 `Select` 新增 `valueClassName`，替换默认的 `truncate`）。同一夹具还看到 1100 宽俄语汇总金额从数字中间断开（`$1,123,456` / `.78`）：金额改为不换行、标签换行。阿拉伯语收益曲线的横轴末尾日期超出 svg 28–40px：svg 内 `text-anchor` 跟随了 RTL 方向，改为 svg 用 `direction: ltr` 按物理方向锚定，文字本身用 `unicode-bidi: plaintext` 保留阿拉伯语的排序。修复后 14 种语言、三个宽度、每个下拉值都零发现；把四处改动还原后测试报出全部类别（含 104 条金额换行）。
+
+**手机订单类型。** 首行原来是 `minmax(0,1fr) minmax(0,1fr) auto`，订单类型只分到 49 / 65 / 58px（320 / 375 / 390 宽），英文 `Take Profit Market` 101px、ru `Тейк-профит рыночный` 140px。现在保证金与杠杆按内容取宽，订单类型取剩余宽度并可在 35px 行内折成两行（`leading-tight`）；仍放不下的止盈两种在触发器上用带上下文的短名（`docs/i18n-presentation.md`）。逐仓时保证金文字最宽（hi `आइसोलेटेड` 53px），订单类型最窄 45px。14 种语言 × 三个宽度 × 全仓 / 逐仓 × 八种类型（672 组）都完整显示，两行的有 76 组；把标签改回 `truncate` 后测试报出截断。
+
+**弹窗与菜单。** 新夹具复用账户表格的数据模拟，挂真实的持仓对话框宿主与市价平仓对话框，杠杆、保证金模式、划转、发送对话框和资金表单夹具；1440 与 390 宽、14 种语言下 12 个对话框和各页签的筛选菜单都零发现。为确认扫描不空跑，测试断言每个表面都有文字、各语言读到的表面集合与英文相同，且市价平仓、TP/SL、杠杆、划转的文字与英文不同；把 `ModalTitle` 临时限宽并截断后，测试按语言报出被截的标题。
+
+**桌面下单头部（登记，未修）。** 高级订单页签是三等分页签中的一个，1440 宽 69px：英文 `Stop Market` 80、`Take Profit Market` 120、`Take Profit Limit` 108 被截，1100 宽后两项被截；其他语言在不同的类型上被截（es、pt、ru 的止损限价，1100 宽 ar、es、ru 的止损市价）。另外 1440 宽 es 杠杆卡片标签 `Apalancamiento` 73/65、vi 手动账户模式值 `Thủ công` 55/53 被截。完整名称保留在菜单、页签的可访问名称（`Advanced order types: …`）和标题里。改法要先定页签条的设计（等宽三栏、改短名或另起一行），所以按「待处理清单」登记在 `order-type-locales.pw.ts` 的 `DESKTOP_EN_PENDING` 与 `DESKTOP_LOCALE_ONLY_PENDING`，记录见 [任务记录](work-memory/sessions/2026-12-01-locale-truncation-followups.md)。高级订单菜单本身在两个宽度、14 种语言下零发现。
+
+CI 的浏览器分片覆盖金库列表与详情。账户表格夹具由 2026-12-01 加入的独立工作流 `.github/workflows/account-tables-browser.yml` 分三片运行，2026-12-02 在 PR #66 上首次运行：六个用例按一次逐语言对照、一次手机盈亏检查交替排列，按用例分片后每片各得一个；它不放进 `Terminal Browser Tests` 的两个分片：那两片在运行 46261473604 里已用 25 分钟限额中的 13–14 分钟（PR #66 上为 15.3 与 10.8 分钟，含安装依赖与浏览器），而本机实测全套最长 17.6 分钟。探针自测、手机历史夹具、Portfolio 概览夹具、弹窗夹具和订单类型多语言夹具目前使用本地命令运行：读数依赖本机字体（中日韩、印地、阿拉伯文落到系统字体），清单都是 macOS Chrome 上读的。CI 的订单录入套件只跑同一夹具的英文与中文检查（`mobile-trade-all-orders.pw.ts`，订单类型标签不截断、不超过两行）。
 
 ### Linux 读数（2026-12-02）
 
