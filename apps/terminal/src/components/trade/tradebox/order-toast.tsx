@@ -11,7 +11,7 @@ import { formatOrderChildError } from "@/lib/trade/order-status-reasons";
 import type { OrderQueueItem } from "@/stores/use-order-queue-store";
 
 const scrollRegionClassName =
-	"max-h-[min(18rem,35dvh,calc((100dvh_-_var(--offset-bottom,0px)_-_env(safe-area-inset-top)_-_4rem)/2))] overflow-y-auto overscroll-contain focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-stroke-focus";
+	"max-h-[min(18rem,35dvh,calc((100dvh_-_var(--offset-bottom,0px)_-_env(safe-area-inset-top)_-_4rem)/2))] overflow-y-auto focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-stroke-focus";
 
 function useScrollableRegion(enabled = true) {
 	const ref = useRef<HTMLElement>(null);
@@ -138,6 +138,7 @@ export function OrderToast({ order, onDismiss }: Props) {
 						data-order-scroll="body"
 						className={cn(
 							scrollRegionClassName,
+							bodyRegion.scrollable && "overscroll-contain",
 							"[overflow-wrap:anywhere]",
 							successful && "text-success",
 							failed && "text-error",
@@ -181,7 +182,7 @@ export function OrderToast({ order, onDismiss }: Props) {
 					aria-label={childrenRegion.scrollable ? t`Order results` : undefined}
 					tabIndex={!stackVisibility.hidden && childrenRegion.scrollable ? 0 : undefined}
 					data-order-scroll="children"
-					className={cn(scrollRegionClassName, "mt-2")}
+					className={cn(scrollRegionClassName, childrenRegion.scrollable && "overscroll-contain", "mt-2")}
 				>
 					<ul className="divide-y divide-stroke-weak">
 						{order.children?.map((child, index) => (

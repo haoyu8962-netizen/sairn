@@ -220,6 +220,9 @@ changes, not evidence that a build has been deployed or accepted on real devices
 
 ### Fixed
 
+- The page scrolls again when the pointer rests on an order notification whose text fits. The notification's text
+  areas kept the mouse wheel to themselves even when they had nothing to scroll; they now do so only while their
+  content overflows.
 - On desktop the page scrolls again while the pointer is over the order form. In Chrome 144 and later a scroll
   that started there did nothing unless the form itself had something to scroll. A form that is taller than its
   panel still scrolls inside the panel first.
