@@ -1,11 +1,10 @@
 import { useLingui } from "@lingui/react/macro";
 import { XIcon } from "@phosphor-icons/react";
 import { Button } from "@sairn/ui";
-import { useEffect, useState, useSyncExternalStore } from "react";
+import { useEffect, useSyncExternalStore } from "react";
 import { toast } from "sonner";
 import { StatusGlyph } from "@/components/brand/status-glyph";
 import { getPrivyFiatFundingOwnerKey } from "@/domain/trade/privy-fiat-funding-owner-key";
-import { useIsFrontToast } from "@/hooks/ui/use-is-front-toast";
 import { cn } from "@/lib/cn";
 import { useHyperliquid } from "@/lib/hyperliquid";
 import {
@@ -26,7 +25,7 @@ const TITLE_TONE_CLASS: Record<PrivyFiatFundingFeedbackTone, string> = {
 interface Props {
 	presentation: PrivyFiatFundingNoticePresentation;
 	onDismiss: () => void;
-	onLayout: (front: boolean, locale: string) => void;
+	onLayout: (locale: string) => void;
 }
 
 export function PrivyFiatFundingNoticeCard({ presentation, onDismiss, onLayout }: Props) {
@@ -35,8 +34,6 @@ export function PrivyFiatFundingNoticeCard({ presentation, onDismiss, onLayout }
 	const isTestnet = useIsTestnet();
 	const active = useSyncExternalStore(presentation.subscribe, presentation.getSnapshot, presentation.getSnapshot);
 	const { notice, toastId } = presentation;
-	const [content, setContent] = useState<HTMLElement | null>(null);
-	const front = useIsFrontToast(content);
 	const visible =
 		active && notice.ownerKey === getPrivyFiatFundingOwnerKey(isTestnet ? "testnet" : "mainnet", clientKey);
 
@@ -47,14 +44,13 @@ export function PrivyFiatFundingNoticeCard({ presentation, onDismiss, onLayout }
 	}, [presentation, toastId, visible]);
 
 	useEffect(() => {
-		if (content) onLayout(front, i18n.locale);
-	}, [content, front, i18n.locale, onLayout]);
+		if (visible) onLayout(i18n.locale);
+	}, [visible, i18n.locale, onLayout]);
 
 	if (!visible) return null;
 	const feedback = getPrivyFiatFundingFeedback(notice, (descriptor) => t(descriptor));
 	return (
 		<section
-			ref={setContent}
 			aria-label={feedback.title}
 			data-privy-fiat-funding-notice={notice.kind}
 			className="flex w-full items-start gap-3 rounded-8 border border-stroke-weak bg-overlay p-3 font-sans text-xs shadow-overlay"

@@ -63,6 +63,7 @@ interface Props {
 	currentLeverage: number;
 	pendingLeverage: number | null;
 	committedLeverage?: number | null;
+	settingsReady?: boolean;
 	maxLeverage: number;
 	onPendingLeverageChange: (value: number) => void;
 	hasPosition: boolean;
@@ -222,7 +223,7 @@ function MarginModeModalComponent({
 			>
 				{mobileView === "leverage" ? (
 					<MobileLeverageDrawerContent
-						key={`${marketFormKey}:leverage:${capabilityKey}`}
+						key={formKey}
 						{...formProps}
 						isUpdating={actionPending || !open}
 						onClose={() => onOpenChange(false)}
@@ -257,13 +258,12 @@ function MarginModeModalComponent({
 
 								<TabsContent value="margin" className="pt-0">
 									{settingsTab === "margin" ? (
-										<MarginModeForm
+										<MobileMarginSettingsForm
 											key={formKey}
 											{...formProps}
 											isUpdating={actionPending}
 											onClose={() => onOpenChange(false)}
 											sessionOpen={open}
-											mobileLayout
 											mobileView="margin"
 										/>
 									) : null}
@@ -282,13 +282,12 @@ function MarginModeModalComponent({
 								</TabsContent>
 							</Tabs>
 						) : (
-							<MarginModeForm
+							<MobileMarginSettingsForm
 								key={formKey}
 								{...formProps}
 								isUpdating={actionPending}
 								onClose={() => onOpenChange(false)}
 								sessionOpen={open}
-								mobileLayout
 								mobileView="margin"
 							/>
 						)}
@@ -330,14 +329,33 @@ function MobileLeverageDrawerContent(props: FormProps) {
 					<Trans>Adjust leverage</Trans>
 				</ModalTitle>
 			</ModalHeader>
-			<MarginModeForm
+			<MobileMarginSettingsForm
 				{...props}
-				mobileLayout
 				mobileView="leverage"
 				leverageDraft={leverageDraft}
 				onLeverageDraftChange={setLeverageDraft}
 			/>
 		</>
+	);
+}
+
+function MobileMarginSettingsForm(props: FormProps) {
+	const { settingsReady = true, committedLeverage, currentMode, currentLeverage } = props;
+	const known = settingsReady || committedLeverage != null;
+	const leverage = committedLeverage ?? currentLeverage;
+	const [lastKnown, setLastKnown] = useState<{ mode: MarginMode; leverage: number } | null>(null);
+	if (known && (lastKnown?.mode !== currentMode || lastKnown.leverage !== leverage)) {
+		setLastKnown({ mode: currentMode, leverage });
+	}
+
+	return (
+		<MarginModeForm
+			{...props}
+			mobileLayout
+			hasSettings={known || lastKnown !== null}
+			currentMode={known ? currentMode : (lastKnown?.mode ?? currentMode)}
+			currentLeverage={known ? leverage : (lastKnown?.leverage ?? currentLeverage)}
+		/>
 	);
 }
 
@@ -348,6 +366,8 @@ function MarginModeForm({
 	currentLeverage,
 	pendingLeverage,
 	committedLeverage: appliedLeverage = null,
+	settingsReady = true,
+	hasSettings = true,
 	maxLeverage,
 	onPendingLeverageChange,
 	hasPosition,
@@ -364,11 +384,12 @@ function MarginModeForm({
 	onLeverageDraftChange,
 	marginTiers,
 	quoteSymbol,
-}: FormProps) {
+}: FormProps & { hasSettings?: boolean }) {
 	const { t } = useLingui();
 	const { clientKey, env } = useHyperliquid();
 	const positionUnavailableReasonId = useId();
-	const [selectedMode, setSelectedMode] = useState<MarginMode>(currentMode);
+	const [modeDraft, setModeDraft] = useState<MarginMode | null>(mobileLayout ? null : currentMode);
+	const selectedMode = modeDraft ?? currentMode;
 	const [leverageInputValid, setLeverageInputValid] = useState(true);
 	const applyInFlightRef = useRef(false);
 	const leverageGestureActiveRef = useRef(false);
@@ -405,24 +426,23 @@ function MarginModeForm({
 	const cannotSwitch = positionStateReady && hasPosition && selectedMode === "isolated" && currentMode === "cross";
 	const positionStateUnavailable = !positionStateReady && selectedMode === "isolated" && currentMode === "cross";
 	const isPositionStateLoading = positionStateUnavailable && positionStateLoading;
+	const isolatedOnly = !allowsCrossMargin && (!mobileLayout || showLeverage);
+	const modeKnown = settingsReady || appliedLeverage !== null || isolatedOnly;
+	const confirmDisabled =
+		!sessionOpen ||
+		!settingsReady ||
+		!isDirty ||
+		leverageInputInvalid ||
+		isUpdating ||
+		cannotSwitch ||
+		positionStateUnavailable;
 
 	function isLeverageDraftActive() {
 		return leverageGestureActiveRef.current || hasLeverageDraft;
 	}
 
 	async function handleConfirm(): Promise<void> {
-		if (
-			!sessionOpen ||
-			!isDirty ||
-			leverageGestureActiveRef.current ||
-			hasLeverageDraft ||
-			leverageInputInvalid ||
-			isUpdating ||
-			cannotSwitch ||
-			positionStateUnavailable ||
-			applyInFlightRef.current
-		)
-			return;
+		if (confirmDisabled || isLeverageDraftActive() || applyInFlightRef.current) return;
 		applyInFlightRef.current = true;
 		const mode = showMarginControls ? selectedMode : currentMode;
 		const notificationId = addOrderQueueItem({
@@ -470,10 +490,10 @@ function MarginModeForm({
 	return (
 		<>
 			<ModalContent
-				aria-busy={isPositionStateLoading || undefined}
+				aria-busy={!settingsReady || isPositionStateLoading || undefined}
 				className={cn("space-y-5", mobileLayout && "overflow-y-auto px-4 pt-3 pb-3")}
 			>
-				{showMarginControls ? (
+				{showMarginControls && (hasSettings || isolatedOnly) ? (
 					<div className="space-y-2.5">
 						<div className="space-y-2">
 							{MODE_OPTIONS.map((option) => (
@@ -482,17 +502,17 @@ function MarginModeForm({
 									option={option}
 									description={getModeDescription(option.id)}
 									isSelected={selectedMode === option.id}
-									isCurrent={currentMode === option.id}
+									isCurrent={modeKnown && currentMode === option.id}
 									isDisabled={!allowsCrossMargin && option.id === "cross"}
-									isUpdating={isUpdating}
-									onSelect={() => setSelectedMode(option.id)}
+									isUpdating={isUpdating || !settingsReady}
+									onSelect={() => setModeDraft(mobileLayout && option.id === currentMode ? null : option.id)}
 								/>
 							))}
 						</div>
 					</div>
 				) : null}
 
-				{showLeverageControls && (
+				{showLeverageControls && hasSettings && (
 					<LeverageEditor
 						key={maxLeverage}
 						value={displayLeverage}
@@ -507,13 +527,13 @@ function MarginModeForm({
 					/>
 				)}
 
-				{mobileLayout && mobileView === "leverage" && !showLeverageControls ? (
+				{mobileLayout && mobileView === "leverage" && hasSettings && !showLeverageControls ? (
 					<p className="py-4 text-xs leading-relaxed text-trading-panel-muted">
 						<Trans>Leverage is fixed at {currentLeverage}× for this market.</Trans>
 					</p>
 				) : null}
 
-				{cannotSwitch && (
+				{settingsReady && cannotSwitch && (
 					<div className="flex items-start gap-2 rounded-16 border border-stroke-warning-weak bg-warning-soft/10 p-2.5">
 						<WarningIcon className="mt-0.5 size-3.5 shrink-0 text-warning" />
 						<p className="text-xs leading-relaxed text-warning">
@@ -522,7 +542,7 @@ function MarginModeForm({
 					</div>
 				)}
 
-				{positionStateUnavailable && (
+				{settingsReady && positionStateUnavailable && (
 					<span id={positionUnavailableReasonId} className="sr-only">
 						{positionStateLoading ? (
 							<Trans>Loading position data. Switching to Isolated mode is temporarily unavailable.</Trans>
@@ -532,7 +552,7 @@ function MarginModeForm({
 					</span>
 				)}
 
-				{showMarginControls && !allowsCrossMargin && (
+				{showMarginControls && isolatedOnly && (
 					<p className="text-xs leading-relaxed text-fg-muted">
 						<Trans>This market only supports isolated margin mode.</Trans>
 					</p>
@@ -555,10 +575,8 @@ function MarginModeForm({
 					requiresBuilderFee={false}
 					onClick={handleConfirm}
 					isActivationLocked={isLeverageDraftActive}
-					aria-describedby={positionStateUnavailable ? positionUnavailableReasonId : undefined}
-					disabled={
-						!sessionOpen || !isDirty || leverageInputInvalid || isUpdating || cannotSwitch || positionStateUnavailable
-					}
+					aria-describedby={settingsReady && positionStateUnavailable ? positionUnavailableReasonId : undefined}
+					disabled={confirmDisabled}
 					containerClassName={cn(mobileLayout && "w-full flex-1")}
 					className="gap-1.5 min-h-11 w-full flex-1 rounded-[10px] bg-trading-panel-control font-bold text-trading-panel-on-control hover:opacity-90"
 				>

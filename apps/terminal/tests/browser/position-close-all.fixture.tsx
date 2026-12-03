@@ -6,6 +6,7 @@ import { useMobileDisclosureSetState } from "@/components/trade/mobile/use-mobil
 import { OrderNotificationHost } from "@/components/trade/order-notification-host";
 import { PositionDialogHost } from "@/components/trade/positions/position-dialog-host";
 import { PositionsTab } from "@/components/trade/positions/positions-tab";
+import { NotificationLaneView } from "@/components/ui/notification-lane-view";
 import { Toaster } from "@/components/ui/sonner";
 import { ALL_POSITION_MARKETS } from "@/domain/trade/position-toolbar";
 import { useIsMobile } from "@/hooks/use-mobile";
@@ -38,6 +39,7 @@ function Fixture() {
 	const disclosure = useMobileDisclosureSetState(`${state.env}:${state.owner}`);
 	return (
 		<main className="min-h-svh bg-background text-fg">
+			<NotificationLaneView className="sticky top-0 z-40" />
 			<nav className="flex flex-wrap gap-3 p-2 text-xs">
 				{Object.entries(catalogs).map(([locale, messages]) => (
 					<button

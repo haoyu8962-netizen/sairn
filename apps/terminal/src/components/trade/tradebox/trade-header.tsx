@@ -1,6 +1,7 @@
 import { useLingui } from "@lingui/react/macro";
 import { Dropdown } from "@sairn/ui";
 import { orderControl } from "@/components/trade/mobile/mobile-trade-header-view";
+import { FALLBACK_VALUE_PLACEHOLDER } from "@/config/app";
 import {
 	ADVANCED_ORDER_TYPES,
 	getCompactOrderTypeMessage,
@@ -144,8 +145,10 @@ export function TradeHeader({
 		return (
 			<MobileTradeHeaderView
 				isLeveraged={isLeveraged}
-				marginLabel={marginLabel}
-				leverage={leverage}
+				marginLabel={marginMode ? marginLabel : FALLBACK_VALUE_PLACEHOLDER}
+				marginAriaLabel={marginMode ? undefined : t(TRADE_PANEL_LABELS.marginMode)}
+				leverageLabel={leverage === undefined ? FALLBACK_VALUE_PLACEHOLDER : `${leverage}x`}
+				leverageAriaLabel={leverage === undefined ? t(TRADE_PANEL_LABELS.leverage) : undefined}
 				onMarginClick={handleMarginModeClick}
 				onLeverageClick={handleLeverageClick}
 				orderTypeControl={

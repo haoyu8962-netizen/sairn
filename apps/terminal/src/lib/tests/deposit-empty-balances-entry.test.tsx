@@ -7,6 +7,7 @@ import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { MobileBalancesTab } from "@/components/trade/mobile/mobile-balances-tab";
 import { BalancesTab } from "@/components/trade/positions/balances-tab";
+import { stubReducedMotion } from "./harness/media-query";
 
 vi.mock("@/components/trade/components/asset-display", () => ({
 	AssetDisplay: ({ coin, isToken }: { coin: string; isToken?: boolean }) => (
@@ -142,9 +143,10 @@ vi.mock("@/stores/use-global-settings-store", () => ({
 }));
 
 vi.mock("@/components/trade/positions/send-modal", () => ({ SendModal: () => null }));
-vi.mock("@/components/trade/positions/transfer-modal", () => ({
-	TransferModal: ({ open }: { open: boolean }) => (open ? <input aria-label="Transfer draft" defaultValue="" /> : null),
-}));
+function mockTransferModule() {
+	return { TransferModal: ({ open }: { open: boolean }) => (open ? <input aria-label="Transfer draft" /> : null) };
+}
+vi.mock("@/components/trade/positions/transfer-modal", () => mockTransferModule());
 
 Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
 
@@ -178,6 +180,7 @@ describe("empty balance Deposit entries", () => {
 	afterEach(() => {
 		act(() => root.unmount());
 		container.remove();
+		vi.unstubAllGlobals();
 	});
 
 	function renderEntries() {
@@ -372,22 +375,54 @@ describe("empty balance Deposit entries", () => {
 		},
 	);
 
-	it("preserves an open transfer draft while balances reconnect", () => {
+	it("retries a failed mobile transfer download with the order draft intact, then preserves the transfer draft across reconnects", async () => {
 		testState.hasBalance = true;
+		stubReducedMotion();
+		const modulePath = "@/components/trade/positions/transfer-modal";
+		const failedImport = vi.fn(() => {
+			throw new Error("Failed to fetch dynamically imported module: /assets/transfer-modal.js");
+		});
+		vi.doMock(modulePath, failedImport);
 		const renderMobile = () =>
 			act(() =>
 				root.render(
 					<I18nProvider i18n={i18n}>
+						<input aria-label="Order draft" />
 						<MobileBalancesTab />
 					</I18nProvider>,
 				),
 			);
 		renderMobile();
+		const orderDraft = container.querySelector<HTMLInputElement>('input[aria-label="Order draft"]');
+		if (!orderDraft) throw new Error("Missing order input");
+		orderDraft.value = "12.50";
+		await vi.dynamicImportSettled();
+		expect(failedImport).not.toHaveBeenCalled();
 		const transfer = Array.from(container.querySelectorAll<HTMLButtonElement>("button")).find(
 			(button) => button.textContent === "Transfer",
 		);
 		expect(transfer).toBeDefined();
-		act(() => transfer?.click());
+		const caughtError = vi.spyOn(console, "error").mockImplementation(() => {});
+		try {
+			await act(async () => {
+				transfer?.click();
+				await vi.dynamicImportSettled();
+			});
+		} finally {
+			caughtError.mockRestore();
+			vi.doMock(modulePath, mockTransferModule);
+		}
+		expect(failedImport).toHaveBeenCalledOnce();
+		expect(orderDraft.isConnected).toBe(true);
+		expect(orderDraft.value).toBe("12.50");
+		expect(Object.keys(sessionStorage).some((key) => key.startsWith("tanstack_router_reload:"))).toBe(false);
+		const retry = Array.from(document.querySelectorAll("button")).find((button) => button.textContent === "Try again");
+		if (!retry) throw new Error("Missing retry action");
+		await act(async () => {
+			retry.click();
+			await vi.dynamicImportSettled();
+		});
+		expect(orderDraft.value).toBe("12.50");
 		const draft = container.querySelector<HTMLInputElement>('input[aria-label="Transfer draft"]');
 		if (!draft) throw new Error("Transfer form not opened");
 		draft.value = "1.25";

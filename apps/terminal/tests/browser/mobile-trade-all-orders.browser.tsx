@@ -127,6 +127,7 @@ export function useAssetLeverage() {
 		transactionIdentity: builderUsdh ? "fixture:xyz:BTC" : "fixture:BTC",
 		displayLeverage: 10,
 		currentLeverage: 10,
+		hasAccountLeverageSettings: (current.accountStatus ?? current.status) === "success",
 		pendingLeverage: null,
 		committedLeverage: null,
 		maxLeverage: 20,

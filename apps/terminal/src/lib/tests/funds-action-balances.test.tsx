@@ -52,7 +52,9 @@ const arabicMessages: Messages = {
 };
 
 const toastMocks = vi.hoisted(() => ({ error: vi.fn(), success: vi.fn(), warning: vi.fn() }));
-vi.mock("sonner", () => ({ toast: toastMocks }));
+vi.mock("sonner", () => ({ toast: { error: toastMocks.error } }));
+const scopedOutcomes = vi.hoisted(() => vi.fn(() => toastMocks));
+vi.mock("@/components/funds-action/account-outcome-toast", () => ({ accountOutcomeToast: scopedOutcomes }));
 
 const numberFormatSetting = vi.hoisted(() => ({ locale: "en-US" }));
 vi.mock("@/stores/use-global-settings-store", async (importOriginal) => ({
@@ -856,6 +858,7 @@ describe("funds action balance wiring", () => {
 
 		await act(async () => settleMutation());
 		await vi.waitFor(() => expect(onOpenChange).toHaveBeenCalledExactlyOnceWith(false));
+		expect(scopedOutcomes).toHaveBeenCalledWith({ env: "Mainnet", owner: testState.exchangeIdentity.clientKey });
 		expect(toastMocks.success).toHaveBeenCalledExactlyOnceWith("Transfer confirmed", expect.anything());
 		const options = toastMocks.success.mock.calls[0]?.[1] as { description: ReactNode };
 		const host = document.createElement("div");

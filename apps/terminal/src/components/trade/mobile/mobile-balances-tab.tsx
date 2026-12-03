@@ -4,6 +4,7 @@ import { Button } from "@sairn/ui";
 import { useId, useState } from "react";
 import { depositModalIntentProps } from "@/components/trade/components/deposit-modal-intent";
 import { DataPendingState } from "@/components/ui/data-pending-state";
+import { LazyDialogHost } from "@/components/ui/lazy-dialog-host";
 import { DEFAULT_QUOTE_TOKEN } from "@/config/app";
 import { isTradingToolbarBalancePositive } from "@/domain/trade/balance-toolbar";
 import { getBalanceRowDisplayAvailable } from "@/domain/trade/balances";
@@ -14,9 +15,11 @@ import { useFundsActionAvailability } from "@/hooks/trade/use-funds-action-avail
 import { useWalletSession } from "@/hooks/wallet/use-wallet-session";
 import { useNumberFormat } from "@/lib/format";
 import { useSpotTokens } from "@/lib/hyperliquid/markets/use-spot-tokens";
+import { createRetryableLazyComponent } from "@/lib/lazy";
 import { useDepositModalActions } from "@/stores/use-global-modal-store";
 import { AssetDisplay } from "../components/asset-display";
-import { TransferModal } from "../positions/transfer-modal";
+
+const TransferModal = createRetryableLazyComponent(() => import("../positions/transfer-modal"), "TransferModal");
 
 type TransferDirection = "toSpot" | "toPerp";
 
@@ -78,6 +81,10 @@ export function MobileBalancesTab() {
 			open: true,
 			direction: rowType === "perp" ? "toSpot" : "toPerp",
 		});
+	}
+
+	function handleTransferOpenChange(open: boolean) {
+		setTransferState((current) => ({ ...current, open }));
 	}
 
 	if (!isConnected) {
@@ -164,6 +171,8 @@ export function MobileBalancesTab() {
 											disabled={!canTransfer}
 											focusableWhenDisabled
 											aria-describedby={showsDisabledTransfer && transferAgentOnlyReason ? transferReasonId : undefined}
+											onPointerDown={canTransfer ? TransferModal.preload : undefined}
+											onFocus={canTransfer ? TransferModal.preload : undefined}
 											onClick={canTransfer ? () => handleTransfer(row.type) : undefined}
 											className="min-h-11 shrink-0 rounded-[6px] border-market-close-stroke-input px-2.5 text-xs font-semibold text-market-close-fg shadow-none active:scale-100"
 										>
@@ -176,11 +185,13 @@ export function MobileBalancesTab() {
 					})}
 				</div>
 			)}
-			<TransferModal
-				open={transferState.open}
-				onOpenChange={(open) => setTransferState((current) => ({ ...current, open }))}
-				initialDirection={transferState.direction}
-			/>
+			<LazyDialogHost open={transferState.open} onOpenChange={handleTransferOpenChange} presentation="modal">
+				<TransferModal
+					open={transferState.open}
+					onOpenChange={handleTransferOpenChange}
+					initialDirection={transferState.direction}
+				/>
+			</LazyDialogHost>
 		</div>
 	);
 }

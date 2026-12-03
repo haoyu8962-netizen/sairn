@@ -34,6 +34,7 @@ import {
 	processLevels,
 } from "@/lib/trade/orderbook";
 import {
+	COMPACT_ORDERBOOK_ROW_GRID_CLASS,
 	getOrderbookLadderLayout,
 	getOrderbookLadderStyle,
 	getOrderbookPlaceholderKeys,
@@ -60,6 +61,7 @@ import {
 } from "./mobile-orderbook-layout";
 
 const DEFAULT_LEVEL_COUNT = 12;
+const SPLIT_ORDERBOOK_ROW_GRID_CLASS = "grid-cols-[minmax(0,1fr)_minmax(0,1fr)] px-2 text-2xs";
 const ORDERBOOK_SUBSCRIPTION_KEEP_ALIVE_MS = 10_000;
 const ORDERBOOK_SNAPSHOT_CACHE_TTL_MS = 10_000;
 const ORDERBOOK_SNAPSHOT_CACHE_MAX_KEYS = 12;
@@ -360,6 +362,7 @@ export function MobileBookView({
 						<Dropdown
 							triggerVariant="minimal"
 							size="xxs"
+							disabled={priceGroupingOptions.length === 0}
 							trigger={selectedOptionLabel}
 							triggerAriaLabel={t`Price grouping`}
 							triggerAriaDescription={selectedOption ? selectedOptionLabel : undefined}
@@ -696,6 +699,7 @@ export function CompactOrderbook({
 			grouping={
 				<Dropdown
 					size="sm"
+					disabled={priceGroupingOptions.length === 0}
 					hideCaret
 					triggerVariant="minimal"
 					triggerAriaLabel={t(ORDERBOOK_LABELS.pricePrecision)}
@@ -1006,7 +1010,7 @@ function CompactOrderbookSkeletonRows({
 						rank={rank}
 						side={side}
 					>
-						<OrderbookSkeletonRow index={rank} align={side === "ask" ? "end" : undefined} compact />
+						<OrderbookSkeletonRow index={rank} compact />
 					</CompactOrderbookRowPosition>
 				);
 			})}
@@ -1014,44 +1018,32 @@ function CompactOrderbookSkeletonRows({
 	);
 }
 
-function OrderbookSkeletonRows({ rows, align, compact }: { rows: number; align?: "end"; compact?: boolean }) {
+function OrderbookSkeletonRows({ rows }: { rows: number }) {
 	return (
 		<>
 			{getOrderbookPlaceholderKeys(rows).map((key, index) => (
-				<OrderbookSkeletonRow key={key} index={index} align={align} compact={compact} />
+				<OrderbookSkeletonRow key={key} index={index} />
 			))}
 		</>
 	);
 }
 
-function OrderbookSkeletonRow({ index, align, compact }: { index: number; align?: "end"; compact?: boolean }) {
+function OrderbookSkeletonRow({ index, compact }: { index: number; compact?: boolean }) {
 	const firstWidth = 42 + ((index * 17) % 22);
 	const secondWidth = 32 + ((index * 13) % 26);
 
 	return (
 		<div
 			data-slot="orderbook-skeleton-row"
+			aria-hidden="true"
 			className={cn(
-				"shrink-0 px-2 py-1",
+				"grid shrink-0 items-center gap-1 py-0.5",
+				compact ? COMPACT_ORDERBOOK_ROW_GRID_CLASS : SPLIT_ORDERBOOK_ROW_GRID_CLASS,
 				compact ? "h-[var(--orderbook-row-height,24px)]" : "h-[var(--orderbook-row-height,23px)]",
 			)}
 		>
-			<div className="grid h-full grid-cols-[minmax(0,1fr)_minmax(0,1fr)] gap-1">
-				<div
-					className={cn(
-						"h-2 self-center rounded-xs bg-fill-weak/60",
-						align === "end" ? "justify-self-end" : "justify-self-start",
-					)}
-					style={{ width: `${firstWidth}%` }}
-				/>
-				<div
-					className={cn(
-						"h-2 self-center rounded-xs bg-fill-weak/50",
-						align === "end" ? "justify-self-end" : "justify-self-start",
-					)}
-					style={{ width: `${secondWidth}%` }}
-				/>
-			</div>
+			<div className="h-2 justify-self-start rounded-xs bg-fill-weak/60" style={{ width: `${firstWidth}%` }} />
+			<div className="h-2 justify-self-end rounded-xs bg-fill-weak/50" style={{ width: `${secondWidth}%` }} />
 		</div>
 	);
 }
@@ -1156,7 +1148,7 @@ export function SplitOrderbookRow({
 			{!disabled && pulse && onPulseEnd && (
 				<OrderbookLevelPulse key={pulse.id} event={pulse} onAnimationEnd={onPulseEnd} />
 			)}
-			<span className="relative z-10 grid h-full items-center grid-cols-[minmax(0,1fr)_minmax(0,1fr)] gap-1 px-2 py-0.5 text-2xs">
+			<span className={cn("relative z-10 grid h-full items-center gap-1 py-0.5", SPLIT_ORDERBOOK_ROW_GRID_CLASS)}>
 				{isAsk ? (
 					<>
 						{price}
