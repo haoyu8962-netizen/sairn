@@ -15,6 +15,8 @@ import { checkFiles, loadRuleSet, rulesVersion } from "../scripts/content-rules/
 
 const WEBSITE_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const RULES = loadRuleSet({ localesDir: resolve(WEBSITE_ROOT, "tests/fixtures/content-rules/locales") });
+// The fixture lists have no Traditional Chinese; a zh-Hant draft is read with the real lists (R14 is the same).
+const REAL_RULES = loadRuleSet();
 
 function draft(body, { locale = "en", claims = [] } = {}) {
 	const english = locale === "en";
@@ -46,7 +48,8 @@ async function r14(body, options = {}) {
 	const name = `${options.locale ?? "en"}.md`;
 	mkdirSync(directory, { recursive: true });
 	writeFileSync(join(directory, name), draft(body, options));
-	const result = await checkFiles({ ruleSet: RULES, cwd: WEBSITE_ROOT, type: "learn", files: [join(directory, name)] });
+	const ruleSet = options.locale === "zh-Hant" ? REAL_RULES : RULES;
+	const result = await checkFiles({ ruleSet, cwd: WEBSITE_ROOT, type: "learn", files: [join(directory, name)] });
 	return result.files.flatMap((file) => file.problems).filter((problem) => problem.rule === "R14");
 }
 
@@ -326,4 +329,26 @@ test("protocol prose of the rewritten first draft passes", async () => {
 
 test("a word between the role and its stake that is not a stake modifier is refused", async () => {
 	for (const section of MODIFIER_DISGUISE) assert.ok((await r14(article(LEAD, section))).length >= 1, section);
+});
+
+// The Chinese translation of that draft (fifth smoke test, 2026-12-03): protocol prose refused because the Chinese
+// vocabulary lacked common words (最短, 权重, 计票, 发起, 逐步, 项). Traditional Chinese reads the same words. ("选择" in a
+// nearby line, where the deployer chooses the oracle, still refuses the lines around it: a narrower reading of it did not
+// survive two rounds of adversarial review and waits for the operator.)
+const SMOKE_5_PASS_ZH = [
+	"永续 DEX 完成部署后，部署者仍须在协议规定的最短期限内满足质押要求。",
+	"部署者恶意运营市场时，验证者可以通过按质押权重计票的投票罚没该部署者质押的 HYPE。",
+	"部署者发起解除质押后，在解除质押的等待期内，部署者质押的 HYPE 仍可能被罚没。",
+	"文档预计，随着基础设施逐渐成熟，协议对部署者的质押要求将逐步降低。未来的升级也可能允许同一部署者部署多个永续 DEX，并共用一项部署者质押要求。",
+];
+const SMOKE_5_PASS_ZH_HANT = [
+	"永續 DEX 完成部署後，部署者仍須在協議規定的最短期限內滿足質押要求。",
+	"部署者惡意運營市場時，驗證者可以通過按質押權重計票的投票罰沒該部署者質押的 HYPE。",
+	"部署者發起解除質押後，在解除質押的等待期內，部署者質押的 HYPE 仍可能被罰沒。",
+	"文檔預計，隨著基礎設施逐漸成熟，協議對部署者的質押要求將逐步降低。未來的升級也可能允許同一部署者部署多個永續 DEX，並共用一項部署者質押要求。",
+];
+
+test("Chinese protocol prose of the fifth smoke test passes, in both scripts", async () => {
+	for (const section of SMOKE_5_PASS_ZH) assert.deepEqual(await r14(zhArticle(section), { locale: "zh-Hans" }), [], section);
+	for (const section of SMOKE_5_PASS_ZH_HANT) assert.deepEqual(await r14(zhArticle(section), { locale: "zh-Hant" }), [], section);
 });
