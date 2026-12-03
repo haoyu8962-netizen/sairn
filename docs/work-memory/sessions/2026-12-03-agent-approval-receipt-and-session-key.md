@@ -70,6 +70,25 @@
 
 修复这几项时又发现一处回归，是我自己引入的：先推进代后，删除失败写下的 sessionStorage 墓碑 `"null"` 没有代标记，会被过滤掉，于是露出 localStorage 里的已提交候选。既有用例 `keeps submitted coordination when logout storage cleanup cannot be verified` 因此失败。改为只过滤能解析成有效记录的失效项之后，该用例恢复通过。既有用例 `requires an explicit reset when a session-scoped submitted key is lost` 模拟 sessionStorage 丢失后只放回私钥记录；现在把记录和它的代一起保存、一起放回，因为两者在 sessionStorage 里是一个单元。修复后的差异没有再送 Codex 复审。
 
+### 第二轮窄范围 Codex 复审与 2026-12-04 的后续修复
+
+第二轮只读复审（针对第一轮修复的差异）：P0 0 / P1 0 / P2 3 / P3 1，评分 6/10。运营方 2026-12-04 裁定修 P2-2 与 P2-3，其余两条不动。
+
+| 级别 | 发现 | 处理 |
+|---|---|---|
+| P2-1 | 旧版本写下、没有代标记的会话级私钥，在断开之后只清空 localStorage 时会回来 | 不修，作为升级限制登记在 `docs/runtime-guardrails.md` §1 |
+| P2-2 | 首次建代时先写 localStorage 再写 sessionStorage；后者失败时共享代已改变，本标签页的无标记候选读不到，其他标签页的无标记记录也被作废 | `createFirstSessionAgentGeneration` 先写本标签页、再写共享存储，共享写失败时把本标签页的值恢复原状 |
+| P2-3 | 写入前把代不一致的任何非空项都删掉，包括墓碑 `"null"` 与无效数据；之后写入失败会露出旧的 `Stay Connected` 私钥 | 预删除只针对能解析成有效记录的失效私钥（`isAgentRecordRaw`），墓碑与无效数据留到新记录覆盖 |
+| P3 | 代已推进但删除失败，恢复 `active` 后其他标签页的会话候选落后一代 | 不修 |
+
+先红后绿：新增 3 例（P2-2 一例、P2-3 墓碑与无效 JSON 各一例）在修复前失败，修复后通过。另加 2 例守住恢复分支（本标签页原来没有代、原来有较早的代）；这两例在修复前的代码上也通过，只在保留新顺序而删掉恢复时变红。
+
+变异：预删除去掉 `isAgentRecordRaw` → P2-3 两例失败；去掉恢复 → 恢复用例失败；改回先写共享存储 → P2-2 用例失败。
+
+内部只读对抗复审（3 个视角各自审查、逐条反驳核实；不是 Codex）：无 P0–P2。确认 1 条 P3（恢复分支在原值非空时没有测试），已补上面第二个恢复用例。被反驳的 3 条里有一条指出文档不准确：旧版本的无标记私钥不只在第一次断开后失效，本版本任一标签页第一次写会话级私钥（建立首代）时也会失效；已改正 `docs/runtime-guardrails.md` §1 的表述。另一条防御性建议未处理：会话级写入的回读失败分支删除会话项而不是写回墓碑（本任务之前就是这样，签名器不会因此可用）。
+
+同一天把 `origin/main`（`b5122609e`）普通合并进本分支（`72403e972`），`CHANGELOG.md` 两边的条目都保留。合并后先 `pnpm install --frozen-lockfile`（`main` 更新了 Sonner 补丁，不安装时 typecheck 与 3 个卡片入金测试文件失败）。之后：改动文件 Biome 通过；`pnpm typecheck` 通过；AGENTS.md「Wallet signing」回归组 77 个文件、1380 例通过（在补最后一个恢复用例之前运行，该文件之后单独重跑通过）。没有重跑本地全量，也没有动包体预算文件。
+
 ## 验证与限制
 
 本记录的结论只对应本工作树最终差异（提交前）。

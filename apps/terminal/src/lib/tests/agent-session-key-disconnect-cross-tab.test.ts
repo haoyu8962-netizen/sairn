@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const OWNER = "0x1111111111111111111111111111111111111111";
 const AGENT_STORAGE_KEY = `hyperliquid_agent_Mainnet_${OWNER}`;
+const SESSION_GENERATION_KEY = `hyperliquid_agent_session_generation_Mainnet_${OWNER}`;
 
 class TabSessionStorage implements Storage {
 	private readonly items = new Map<string, string>();
@@ -68,9 +69,8 @@ function installExclusiveLockManager() {
 // module instances (a tab never sees another tab's in-memory caches or blocked keys).
 let activeStorage: TabSessionStorage;
 
-async function openTab() {
+async function openTab(storage = new TabSessionStorage()) {
 	vi.resetModules();
-	const storage = new TabSessionStorage();
 	activeStorage = storage;
 	const session = await import("@sairn/hl-react/signing/agent-registration-session");
 	const agentStorage = await import("@sairn/hl-react/signing/agent-storage");
@@ -325,6 +325,138 @@ describe("session-scoped Agent keys after an explicit disconnect in another tab"
 		expect(written).toEqual({ status: "failed", reason: "write_failed" });
 		expect(readKey(tabA)).toBe(publicKey);
 	});
+
+	it("keeps unmarked session-scoped keys readable when only this tab's first generation cannot be recorded", async () => {
+		const privateKey = generatePrivateKey();
+		const publicKey = privateKeyToAccount(privateKey).address.toLowerCase();
+		tabA.storage.setItem(AGENT_STORAGE_KEY, JSON.stringify({ privateKey, publicKey, source: "local-registration" }));
+		const otherPrivateKey = generatePrivateKey();
+		const otherPublicKey = privateKeyToAccount(otherPrivateKey).address.toLowerCase();
+		tabB.storage.setItem(
+			AGENT_STORAGE_KEY,
+			JSON.stringify({ privateKey: otherPrivateKey, publicKey: otherPublicKey, source: "local-registration" }),
+		);
+		const setItem = tabA.storage.setItem.bind(tabA.storage);
+		vi.spyOn(tabA.storage, "setItem").mockImplementation((key: string, value: string) => {
+			if (key === SESSION_GENERATION_KEY) throw new Error("QuotaExceededError");
+			setItem(key, value);
+		});
+
+		const nextPrivateKey = generatePrivateKey();
+		const written = tabA.run(() =>
+			tabA.agentStorage.writeAgentToStorageAndVerify(
+				"Mainnet",
+				OWNER,
+				nextPrivateKey,
+				privateKeyToAccount(nextPrivateKey).address,
+				{ source: "local-registration" },
+				{ scope: "session" },
+			),
+		);
+
+		expect(written).toEqual({ status: "failed", reason: "write_failed" });
+		expect(window.localStorage.getItem(SESSION_GENERATION_KEY)).toBeNull();
+		expect(readKey(tabA)).toBe(publicKey);
+		expect(inspect(tabA).status).not.toBe("absent");
+		expect(readKey(tabB)).toBe(otherPublicKey);
+	});
+
+	it("puts this tab's generation back when the shared first generation cannot be recorded", async () => {
+		const privateKey = generatePrivateKey();
+		const publicKey = privateKeyToAccount(privateKey).address.toLowerCase();
+		tabA.storage.setItem(AGENT_STORAGE_KEY, JSON.stringify({ privateKey, publicKey, source: "local-registration" }));
+		const setLocal = Storage.prototype.setItem;
+		vi.spyOn(Storage.prototype, "setItem").mockImplementation(function (this: Storage, key: string, value: string) {
+			if (key === SESSION_GENERATION_KEY) throw new Error("QuotaExceededError");
+			setLocal.call(this, key, value);
+		});
+
+		const nextPrivateKey = generatePrivateKey();
+		const written = tabA.run(() =>
+			tabA.agentStorage.writeAgentToStorageAndVerify(
+				"Mainnet",
+				OWNER,
+				nextPrivateKey,
+				privateKeyToAccount(nextPrivateKey).address,
+				{ source: "local-registration" },
+				{ scope: "session" },
+			),
+		);
+
+		expect(written).toEqual({ status: "failed", reason: "write_failed" });
+		expect(tabA.storage.getItem(SESSION_GENERATION_KEY)).toBeNull();
+		expect(readKey(tabA)).toBe(publicKey);
+	});
+
+	it("puts this tab's earlier generation back when the shared first generation cannot be recorded", async () => {
+		tabA.storage.setItem(SESSION_GENERATION_KEY, "earlier-generation");
+		const setLocal = Storage.prototype.setItem;
+		vi.spyOn(Storage.prototype, "setItem").mockImplementation(function (this: Storage, key: string, value: string) {
+			if (key === SESSION_GENERATION_KEY) throw new Error("QuotaExceededError");
+			setLocal.call(this, key, value);
+		});
+
+		const nextPrivateKey = generatePrivateKey();
+		const written = tabA.run(() =>
+			tabA.agentStorage.writeAgentToStorageAndVerify(
+				"Mainnet",
+				OWNER,
+				nextPrivateKey,
+				privateKeyToAccount(nextPrivateKey).address,
+				{ source: "local-registration" },
+				{ scope: "session" },
+			),
+		);
+
+		expect(written).toEqual({ status: "failed", reason: "write_failed" });
+		expect(tabA.storage.getItem(SESSION_GENERATION_KEY)).toBe("earlier-generation");
+		expect(tabA.storage.getItem(AGENT_STORAGE_KEY)).toBeNull();
+	});
+
+	it.each([
+		["a removal tombstone", "null"],
+		["an unreadable record", "{"],
+	])(
+		"keeps %s over an older Stay Connected key when the new session-scoped record cannot be written",
+		async (_case, blocker) => {
+			const persistentPrivateKey = generatePrivateKey();
+			window.localStorage.setItem(
+				AGENT_STORAGE_KEY,
+				JSON.stringify({
+					privateKey: persistentPrivateKey,
+					publicKey: privateKeyToAccount(persistentPrivateKey).address.toLowerCase(),
+					source: "local-registration",
+				}),
+			);
+			window.localStorage.setItem(SESSION_GENERATION_KEY, "current-generation");
+			tabA.storage.setItem(SESSION_GENERATION_KEY, "earlier-generation");
+			tabA.storage.setItem(AGENT_STORAGE_KEY, blocker);
+			expect(readKey(tabA)).toBeNull();
+			const setItem = tabA.storage.setItem.bind(tabA.storage);
+			vi.spyOn(tabA.storage, "setItem").mockImplementation((key: string, value: string) => {
+				if (key === AGENT_STORAGE_KEY) throw new Error("QuotaExceededError");
+				setItem(key, value);
+			});
+
+			const nextPrivateKey = generatePrivateKey();
+			const written = tabA.run(() =>
+				tabA.agentStorage.writeAgentToStorageAndVerify(
+					"Mainnet",
+					OWNER,
+					nextPrivateKey,
+					privateKeyToAccount(nextPrivateKey).address,
+					{ source: "local-registration" },
+					{ scope: "session" },
+				),
+			);
+
+			expect(written).toEqual({ status: "failed", reason: "write_failed" });
+			expect(tabA.storage.getItem(AGENT_STORAGE_KEY)).toBe(blocker);
+			const reloaded = await openTab(tabA.storage);
+			expect(readKey(reloaded)).toBeNull();
+			expect(readSnapshotKey(reloaded)).toBeNull();
+		},
+	);
 
 	it.each([
 		["a session-scoped key", "session"],

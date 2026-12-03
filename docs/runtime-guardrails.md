@@ -89,7 +89,11 @@ Do not collapse these states into one boolean.
   (`hyperliquid_agent_session_generation_{env}_{owner}`, created by the first
   session-scoped write and never absent afterwards) and each tab stores the
   generation of its key under the same name in `sessionStorage`, written
-  before the key so a failure leaves the previous record as it was. The
+  before the key so a failure leaves the previous record as it was: the
+  first generation is written to the tab before `localStorage` and the tab's
+  value is put back when the shared write fails, and only a valid key of an
+  earlier generation is removed ahead of the write, never a removal tombstone
+  or invalid data. The
   verified shutdown advances the generation under the owner's lock before it
   removes anything; if that write fails, nothing is removed and the
   disconnect fails like a failed removal. A valid session-scoped record of an
@@ -102,7 +106,8 @@ Do not collapse these states into one boolean.
   `closeAgentRegistrationSessionAndRemove` (disconnect, owner change, reset),
   not the automatic stale-record cleanup or a cancelled registration. A key
   that a version without generations wrote stays readable until the first
-  disconnect after the upgrade, and comes back if `localStorage` alone is
+  disconnect after the upgrade or the first session-scoped key this version
+  writes for the owner in any tab, whichever comes first, and comes back if `localStorage` alone is
   cleared after that disconnect, because its tab never stored a generation. The next connection generates and
   approves a new Agent, which follows Hyperliquid's advice never to reuse API
   wallet addresses; a same-name approval deregisters the previous one. Ordinary

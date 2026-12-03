@@ -237,8 +237,34 @@ function createSessionAgentGeneration(): string | null {
 	return window.crypto.randomUUID();
 }
 
-// Runs before a session-scoped record is written, so a failure leaves the previous record untouched. The first write
-// creates the owner's generation, which then never returns to "absent" for a key this version wrote.
+// The first generation is written to this tab before the shared storage, and this tab's value is put back when the
+// shared write fails: a failure then changes nothing that this tab or another tab reads.
+function createFirstSessionAgentGeneration(local: Storage, session: Storage, key: string): boolean {
+	const generation = createSessionAgentGeneration();
+	if (generation === null) return false;
+	const previous = session.getItem(key);
+	try {
+		session.setItem(key, generation);
+		if (session.getItem(key) === generation) {
+			local.setItem(key, generation);
+			if (local.getItem(key) === generation) return true;
+		}
+	} catch {
+		// Restored below.
+	}
+	try {
+		if (previous === null) session.removeItem(key);
+		else session.setItem(key, previous);
+	} catch {
+		// A value that cannot be restored differs from the shared one, which hides this tab's record: fail closed.
+	}
+	return false;
+}
+
+// Runs before a session-scoped record is written, so a failure leaves the previous record as it was read. Only a key
+// that an earlier generation retired is removed here; a tombstone or invalid data stays until the new record replaces
+// it. The first write creates the owner's generation, which then never returns to "absent" for a key this version
+// wrote.
 function prepareSessionAgentGeneration(env: HyperliquidEnv, userAddress: string): boolean {
 	const local = getLocalAgentStorage();
 	const session = getSessionAgentStorage();
@@ -246,16 +272,12 @@ function prepareSessionAgentGeneration(env: HyperliquidEnv, userAddress: string)
 	const key = getSessionAgentGenerationKey(env, userAddress);
 	const recordKey = getStorageKey(env, userAddress);
 	try {
-		const staleRecord =
-			session.getItem(recordKey) !== null && !isSessionAgentRecordCurrent(local, session, env, userAddress);
-		let generation = local.getItem(key);
-		if (generation === null) {
-			generation = createSessionAgentGeneration();
-			if (generation === null) return false;
-			local.setItem(key, generation);
-			if (local.getItem(key) !== generation) return false;
+		const raw = session.getItem(recordKey);
+		if (raw !== null && !isSessionAgentRecordCurrent(local, session, env, userAddress) && isAgentRecordRaw(raw)) {
+			session.removeItem(recordKey);
 		}
-		if (staleRecord) session.removeItem(recordKey);
+		const generation = local.getItem(key);
+		if (generation === null) return createFirstSessionAgentGeneration(local, session, key);
 		if (session.getItem(key) !== generation) session.setItem(key, generation);
 		return session.getItem(key) === generation;
 	} catch {
