@@ -342,6 +342,27 @@ describe("PositionReverseConfirmationController", () => {
 		expect(mocks.modalProps).toMatchObject({ open: true, isConfirmDisabled: true, notice });
 	});
 
+	it("enables Confirm again without a notice when the live position returns to the confirmed size", () => {
+		function render() {
+			act(() => root.render(<PositionReverseConfirmationController session={session} onSessionEnd={vi.fn()} />));
+		}
+		render();
+		expect(mocks.modalProps).toMatchObject({ open: true, isConfirmDisabled: false });
+
+		mocks.positions.position = { szi: "3", leverage: { type: "isolated" } };
+		render();
+		expect(mocks.modalProps).toMatchObject({
+			open: true,
+			isConfirmDisabled: true,
+			notice: "Trading data changed while this dialog was open. Close and reopen it before submitting.",
+		});
+
+		mocks.positions.position = { szi: "2.5", leverage: { type: "isolated" } };
+		render();
+		expect(mocks.modalProps).toMatchObject({ open: true, isConfirmDisabled: false });
+		expect(mocks.modalProps?.notice).toBeUndefined();
+	});
+
 	it.each([
 		[
 			"the positions snapshot is stale",
