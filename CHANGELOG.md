@@ -271,7 +271,8 @@ changes, not evidence that a build has been deployed or accepted on real devices
     closes during submission, and the PnL share card no longer reopens with another account's data.
   - The Reverse confirmation says when the position was closed, changed sides, or changed size or margin mode
     while it was open, and disables its confirm button while the position differs from what you confirmed; it is
-    also disabled while positions or markets are loading or stale.
+    also disabled while positions are loading, stale or failed to load, or while markets are loading or failed to
+    load.
   - Clicking Market Close while another Market Close is still in progress shows a short notice instead of doing
     nothing, and the “closing” state shows only for the account and network that started the close. A Market
     Close running in the background no longer stops Deposit, Settings, Swap, Send, Transfer, Link mobile device or
