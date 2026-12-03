@@ -7,10 +7,10 @@
   "kind": "task",
   "status": "recorded",
   "topics": ["pr-review", "order-entry", "account-funding", "wallet-onboarding"],
-  "summary": "按运营方两项决定修复 PR #67：手机页头下方为顶部回执预留通知带、恢复真实点击；手机 Enable Trading 只在首次授权查询时惰性；Sonner 补丁修复两组并存时展开锁死、点击获焦暂停与前排高度；资金回执在会话解析中保留；Codex 只读复审 4 项发现中 3 项已修；第二轮对抗复审后修正 Sonner 交互位置、触摸点按等待点击与仪表盘滚动锚定；第三轮复审后按状态分别记录 Sonner 展开与按下的位置，滚动锚定断点包含 1000px；第四轮复审后点击等待期间的新按压接着保持通道、不再移动内容；第五轮只读复核通知带，状态机没有发现，补了一例清理用例；手机运行时体积基线提高 1,895 字节，待运营方审核。G22 草稿丢失与 G21、G23 未修。",
+  "summary": "按运营方两项决定修复 PR #67：手机页头下方为顶部回执预留通知带、恢复真实点击；手机 Enable Trading 只在首次授权查询时惰性；Sonner 补丁修复两组并存时展开锁死、点击获焦暂停与前排高度；资金回执在会话解析中保留；Codex 只读复审 4 项发现中 3 项已修；第二轮对抗复审后修正 Sonner 交互位置、触摸点按等待点击与仪表盘滚动锚定；第三轮复审后按状态分别记录 Sonner 展开与按下的位置，滚动锚定断点包含 1000px；第四轮复审后点击等待期间的新按压接着保持通道、不再移动内容；第五轮只读复核通知带，状态机没有发现，补了一例清理用例；运营方 2026-12-03 验收并批准手机运行时基线，合入 origin/main b0bee6123 后开启配对的总包体超出预算 626 字节，未推送，待运营方决定；手机运行时体积基线提高 1,895 字节，待运营方审核。G22 草稿丢失与 G21、G23 未修。",
   "thread": null,
   "baseCommit": "604a2f39c",
-  "commits": [],
+  "commits": ["b1585b5e5", "d469a79e4"],
   "sources": [
     {"path": "docs/trading-notifications.md"},
     {"path": "docs/adr/0019-global-trading-notifications.md"},
@@ -81,15 +81,15 @@ Sonner 补丁分别记下最后一次展开通知（悬停或 Alt+T）的位置�
 - G13：删除组件注释，理由移到 `docs/trading-notifications.md`；`funds-recovery-history-match.tsx` 改用 `interface Props`。`mobile-trade-view.tsx` 的嵌套三元拆为 `getHeaderLeverage` 和 `getApprovalButtonText`。
 - G20、G30：更新了 `docs/trading-notifications.md`、ADR 0019、`docs/confirmation-surfaces.md` 和 `docs/order-entry-surface-parity.md`，`CHANGELOG.md` 的条目按相邻格式重写。
   - ADR 0019 记录了决策 1、4、8 被局部替代。
-  - 对 AGENTS.md「instead of creating independent positioned stacks」的解读：顶部栈与底部栈是同一个 `AppToaster` 内的两个位置，不是另建的浮层，所以按这一解读不冲突。这一解读待运营方确认，AGENTS.md 未改。
-- G22，未修代码，待运营方决定：
+  - 对 AGENTS.md「instead of creating independent positioned stacks」的解读：顶部栈与底部栈是同一个 `AppToaster` 内的两个位置，不是另建的浮层，所以按这一解读不冲突。运营方 2026-12-03 确认接受这一解读，AGENTS.md 不改。
+- G22，未修代码（运营方 2026-12-03 决定本次不修，保持现状与文档登记，留待后续单开 PR）：
   - 钱包会话解析中，`useAssetLeverage` 的交易身份变为 `disconnected`，手机设置抽屉因此重挂载，草稿丢失。这在改动前就存在。
   - 修复需要在解析期间保持交易身份，或另设草稿身份。交易身份同时用于执行守卫，属于护栏改动。
   - `docs/mobile-data-presentation.md` 已撤回「重连期间保留编辑」的说法，并在「钱包会话解析中」表里登记了这一行，注明它与 AGENTS.md 要求的保留草稿不一致。
 - G11：通知带把内容推下去，不依赖页面是否滚动。浏览器用例覆盖了带高和推移。
 - G21、G23 是改动前就有的问题，本次未改，见「后续与替代关系」。
 
-### 体积预算：手机运行时增量重定基线（待运营方审核）
+### 体积预算：手机运行时增量重定基线（运营方 2026-12-03 批准）
 
 固定身份的配对构建（`main` `119d6d792`、PR 头 `604a2f39c` 与本工作树，各在关闭与开启配对时构建）显示，修复后只有手机运行时增量超出容差。最终代码（第四轮复审修复之后重新构建）对旧基线为关闭配对 +10,920（超 920）、开启 +10,924（超 924）；第二轮之后的一次构建为 +10,787 与 +10,788；PR 头本身为 +9,924 与 +9,928。相对 `main` 的增长 +1,895（开启 +1,887），约一半来自 PR 头自己的提交：资金块重新分组 +342、手机顶部栈样式 +456、`use-held-while-resolving` +437，toaster 脚本 −308，其它 −28，合计 +899；评审修复 +996：通知带观察器与 Sonner 补丁使 toaster 脚本 +769、样式 +41，资金回执的会话保持 +340（其中 179 从 `use-held-while-resolving` 移入），其它 +25。逐块数据见 `docs/terminal-performance-baseline.md` 的「PR #67 review fixes mobile-runtime re-baseline (2026-12-03)」。
 
@@ -236,16 +236,60 @@ Codex 复审修完后，用工作流对未提交改动又跑了一轮对抗复�
 - 从回执上开始的按压期间到达新回执，被按住的卡片下移（第三轮 F4，改动前已存在）。
 - 仪表盘画布在手机宽度整体关闭滚动锚定，视口上方其它内容变高时也不再补偿，与交易页相同。
 
+## 运营方验收与合入 main（2026-12-03）
+
+以下在提交 `b1585b5e5` 之后发生，输入是运营方在会话里的指示。
+
+### 运营方决定
+
+- 手机运行时基线上调到 116,127：批准。
+- G22：本次不修，保持现状与文档登记，留待后续单开 PR。
+- AGENTS.md「independent positioned stacks」的解读：确认接受，不改 AGENTS.md。
+- 不再开新一轮对抗复审，不重跑全部 9 套浏览器测试。
+- 合入最新 `origin/main` 并解决冲突，合并后的两态生产构建都通过预算才可以推送到 PR #67 的源分支；任何预算超线则先不推送，报读数。
+
+### 合并
+
+- `git fetch origin main` 得到 `b0bee6123`，比提交前核对的 `c91d5d43f` 又多 9 个提交（PR #68、#70、#72），合计领先本分支基线 27 个提交。`git merge --no-ff origin/main`，合并提交 `d469a79e4`。`pnpm-lock.yaml` 没有因合并变化，`pnpm install --frozen-lockfile --prefer-offline` 仍是 Already up to date。
+- 冲突有 4 处，比提交前试合的 2 处多 2 处，多出的两处来自 PR #70（订单通知文字区域拦住滚轮，`fae413641`）。全部按保留两边处理，没有改其它代码：
+  - `CHANGELOG.md`：两边的条目都保留，本分支的在前。
+  - `trade-header.tsx`：导入行取并集（`FALLBACK_VALUE_PLACEHOLDER` 与 `getCompactOrderTypeMessage`）。
+  - `notifications.pw.ts`：两边都在文件末尾加了用例，本分支的在前，`main` 的「wheel scrolling over a card」两例在后。
+  - `docs/trading-notifications.md`：`main` 在同一段里加了一句滚轮规则，本分支重写过这一段；把这一句插回原来的位置（「批次市场明细限制高度、允许滚动。」之后）。核对过 `main` 对该行的改动只有这一句。
+- 两边都改过、由 Git 自动合并的文件：`mobile-trade-header-view.tsx`、`order-toast.tsx`、`mobile-trade-all-orders` 的夹具与用例、14 个翻译目录，以及 `confirmation-surfaces.md`、`mobile-data-presentation.md`、`order-entry-surface-parity.md`、`trading-onboarding.md`。
+
+### 合并后的检查（版本 `d469a79e4`）
+
+- Biome：两边都改过的 3 个代码文件，无问题。
+- `pnpm typecheck`：hl-react、ui、终端全部通过。
+- 单测：下单页头与订单回执相关用例，加上 `src/lib/tests` 下全部契约与棘轮用例（合并容易撞到按数量登记的断言），共 85 个文件、1,935 项通过。终端全量 Vitest 没有在合并结果上重跑。
+- `pnpm memory:index`、`pnpm memory:check` 通过，`pnpm memory:test` 12 项通过。
+- 浏览器：只跑了 `notifications`（它的用例文件是手工解决冲突的），冷缓存，31 项通过，其中 29 项是本分支的，2 项是 `main` 新增的滚轮用例。其余套件没有在合并结果上跑；`mobile-trade-all-orders` 的夹具和用例两边都改过，由 CI 的浏览器回归覆盖；`main` 新增的本地套件 `test:browser:order-type-locales` 读手机下单页头，本分支改过这一处的保证金与杠杆占位，没有跑。
+- 两态生产构建（Node 22.15.0，环境变量照 PR 的构建作业：`SAIRN_BUILD_SHA` 为合并提交、`SAIRN_RELEASE_ID=ci-47022011235-1`、`NODE_ENV=production`、`NITRO_PRESET=node-server`）：
+  - 关闭配对：以 0 退出。总量 3,737,259（余量 1,902），静态启动 1,689,703，手机运行时 125,207（余量 920），桌面运行时 212,538（余量 145）。
+  - 开启配对：**预算检查失败**。总量 3,739,787，比基线 3,729,161 多 10,626，允许 10,000，超 626。其余读数不超：静态启动 1,690,592，手机运行时 125,200（余量 927），桌面运行时 212,502（余量 181），`vaults-page` 31,602（余量 131）。
+  - 来源：本分支合并前开启配对的总量是 3,738,713（比 `119d6d792` 多 4,039，余量 448），合并又加了 1,074（关闭配对 1,705）。`origin/main` `b0bee6123` 没有单独构建，它的份额是这个差值。合并前的读数用的是固定身份，合并后用的是 PR 作业的身份，差值里有几个字节的身份噪声。逐项对照见 `docs/terminal-performance-baseline.md`。
+- 结果：按运营方的条件没有推送，PR #67 没有更新，远端源分支仍是 `604a2f39c`。没有改任何基线。
+
+### 合并带出的一项发现：手机顶部栈拦住滚轮
+
+PR #70 的规则是通知的文字区域只在内容确实超出时才用 `overscroll-contain`，否则指针停在通知上时页面滚不动。本 PR 的提交 A 在 `sonner.css` 给 ≤1000px 的通知栈加了 `overflow-y: auto; overscroll-behavior: contain`，不看内容是否超出，属于同一类问题，评审的 G01–G51 没有列出。
+
+- 一次性探针（Playwright 注入的滚轮事件，CI 用的 Chromium，夹具页面加 300vh 占位，探针文件没有入库）：1000px 和 390px 宽度下，回执在顶部栈、栈没有超出，指针停在回执摘要上滚轮 300，`window.scrollY` 仍是 0，移到别处滚轮则到 300；1280px 下回执在底部栈，滚轮正常。
+- 影响范围：≤1000px 宽度下用鼠标或触控板的滚轮（窄的桌面窗口、带鼠标的平板）。手机触摸没有验证：卡片上的拖动本来由 Sonner 的滑动关闭接管。
+- 没有修：不在运营方这次允许的改动范围内。可选修法是栈只在内容超出时才加 `overscroll-behavior: contain`，做法同 PR #70 的 `scrollable` 量测。
+
 ## 后续与替代关系
 
 - 本记录局部替代：
   - [手机成交回执与通知可读时间](2026-12-03-mobile-notification-read-time.md)中的手机顶部位置（改为通知带）和点击获焦暂停。
   - [手机交易页首份报价与账户快照](2026-12-03-mobile-trade-page-loading.md)中的授权按钮语义。
   - 两份记录的其余结论保留，各自已追加更正段。
-- 待运营方决定：
-  - G22 的草稿保留修法。
+- 提交 `b1585b5e5` 时待运营方决定、2026-12-03 已有结论的三项（见「运营方验收与合入 main」）：
+  - G22 的草稿保留修法：本次不修，后续单开 PR。
   - 合入 `main`：2026-12-03 提交前核对，`origin/main` 为 `c91d5d43f`，领先本分支基线 18 个提交，远端 PR 分支头仍是 `604a2f39c`。用 `git merge-tree` 试合（不改工作树）：PR 头与本次最终树对 `origin/main` 都在同样两个文件冲突，`CHANGELOG.md`（一处，双方都在顶部加条目）和 `trade-header.tsx`（一处，双方都改了导入行）；任务开始时的 `main`（`a063a5cda`）上已是如此，不是本次修复引入的。本次按要求没有合入。合入之后体积预算要在合并结果上重新量：CI 检出的是合并结果，而开启配对时总量只剩 448 字节，`main` 这 18 个提交改了金库操作、下单面板页头、Portfolio 概览和翻译目录，没有量过它们占多少。
-  - AGENTS.md「independent positioned stacks」的解读（见 ADR 0019 的补记）。
+  - AGENTS.md「independent positioned stacks」的解读（见 ADR 0019 的补记）：已确认接受，AGENTS.md 不改。
+- 待运营方决定：合入 `main` 之后开启配对的总包体超出预算 626 字节，重定总量基线还是削减；以及手机顶部栈拦住滚轮的问题是否在本 PR 修（均见「运营方验收与合入 main」）。
 - 改动前既有、本次未改：
   - G21：手机页头显示短横线时，Margin Req. 与 Liq. Price 仍按回退的 10x 计算。
   - G23：桌面保证金弹窗有同类问题。

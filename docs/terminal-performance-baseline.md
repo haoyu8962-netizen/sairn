@@ -500,8 +500,8 @@ Change to the baselines: the mobile runtime increment is raised by the larger of
 116,127; pairing off keeps main's 975 bytes and pairing on has 971 (main 963). The allowance is unchanged. This is an
 intentional re-baseline for behaviour this pull request adds under review: commits A and B (the mobile top stack, the
 funds-action regrouping and the loading states) and the review fixes (the operator's 2026-12-03 decision that top
-receipts push the page instead of covering it, and the funds receipt session hold). It waits for the operator's review
-with the rest of the fixes; removing the regression instead would mean cutting about 920 bytes from these chunks.
+receipts push the page instead of covering it, and the funds receipt session hold). The operator approved this
+re-baseline on 2026-12-03; removing the regression instead would have meant cutting about 920 bytes from these chunks.
 
 Not re-baselined, because they stay under their allowances:
 
@@ -521,6 +521,32 @@ Limits:
 - All three sides use one fixed identity that names the PR head; that is a label, not each tree's commit.
 - The review-fix side is an uncommitted worktree measured before its commit; the commit that carries this change was
   not rebuilt with CI metadata, and no CI run of it exists yet. Local readings are macOS builds; CI builds on Linux.
+
+### After merging `origin/main` `b0bee6123` (2026-12-03): the total is over, nothing re-baselined
+
+The branch was then merged with `origin/main` `b0bee6123` (27 commits after `119d6d792`), merge commit `d469a79e4`,
+and built again in both pairing states with the pull-request job's environment (`SAIRN_BUILD_SHA` set to the merge
+commit, `SAIRN_RELEASE_ID=ci-47022011235-1`, `NODE_ENV=production`, `NITRO_PRESET=node-server`, Node 22.15.0, no
+fixed build time). Pairing off exited 0. Pairing on failed the budget check on the total alone:
+
+| Reading (gzip bytes) | Budget limit | Branch before the merge, off | Merged, off | Room, off | Branch before the merge, on | Merged, on | Room, on |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Total | 3,739,161 | 3,735,554 | 3,737,259 | 1,902 | 3,738,713 | 3,739,787 | **−626** |
+| Static trade startup | 1,696,176 | 1,689,255 | 1,689,703 | 6,473 | 1,690,257 | 1,690,592 | 5,584 |
+| Mobile runtime increment | 126,127 | 125,152 | 125,207 | 920 | 125,156 | 125,200 | 927 |
+| Desktop runtime increment | 212,683 | 212,318 | 212,538 | 145 | 212,301 | 212,502 | 181 |
+
+- Pairing on, the total reads +10,626 over 3,729,161 against an allowance of 10,000. The branch alone added +4,039
+  over `119d6d792` (3,734,674); the merge added another +1,074 pairing on and +1,705 pairing off. `origin/main`
+  `b0bee6123` was not built on its own, so its share is that difference, not a direct reading.
+- The desktop runtime increment keeps 145 (off) and 181 (on) bytes, under the 200 the release precheck asks for.
+- Of the surfaces (pairing on), `vaults-page` reads 31,602 and keeps 131 bytes of its allowance, 245 more than
+  before the merge; `trade-terminal-page` reads 131,835 and the others moved by at most 22 bytes.
+- The branch-before-merge columns use the fixed identity of the section above and the merged columns the
+  pull-request identity, so the differences carry a few bytes of identity noise.
+
+No baseline was changed for this. The merge commit was not pushed: whether to raise the total or cut bytes is the
+operator's decision (`docs/work-memory/sessions/2026-12-03-pr67-review-fixes.md`).
 
 ## Protocol audit fixes re-baseline after merging main (2026-12-02)
 

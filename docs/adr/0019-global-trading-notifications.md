@@ -74,6 +74,6 @@
 
 本节局部替代的决策（按 [文档体系](../documentation-system.md) 的修订惯例写明，原文保留）：
 
-- 决策 1 中「普通提示、任务卡、资金恢复使用同一默认三条堆叠」：仍是一个 Sonner 容器（`AppToaster` 下的一个 `<section>`），但手机上的订单与持仓回执使用 `top-center` 位置，Sonner 为每个有通知的位置各渲染一个列表，各自 `visibleToasts = 3`。AGENTS.md「Operation feedback contract」的 "instead of creating independent positioned stacks" 说的是桥接组件不另建定位容器；第二个位置属于同一个容器，按这一理解两者不冲突。是否改写那句由运营方确认，本次没有修改 AGENTS.md。
+- 决策 1 中「普通提示、任务卡、资金恢复使用同一默认三条堆叠」：仍是一个 Sonner 容器（`AppToaster` 下的一个 `<section>`），但手机上的订单与持仓回执使用 `top-center` 位置，Sonner 为每个有通知的位置各渲染一个列表，各自 `visibleToasts = 3`。AGENTS.md「Operation feedback contract」的 "instead of creating independent positioned stacks" 说的是桥接组件不另建定位容器；第二个位置属于同一个容器，按这一理解两者不冲突。运营方 2026-12-03 确认接受这一理解，AGENTS.md 不改。
 - 决策 4 中「只有在 Sonner 最前台才计时」：改为每个位置只给本位置的前排累计可读时间，普通 3 秒短提示同样适用；被盖住、页面隐藏、鼠标展开、指针按住、键盘焦点（卡片按 `:focus-visible` 判断，列表本身只认 Alt+T 热键给的焦点）阅读时暂停，鼠标或触摸带来的焦点不算阅读。
 - 决策 8 的位置部分：手机顶部列表的偏移等于页头区域底部，并在页头下方占一条预留通道（`--top-notification-lane`），回执把页面内容向下推开而不是盖住页头下方的可交互区；通道在指针按住期间、以及触摸点按等待它的点击期间不改变高度（图表 iframe 内的按压不经过页面的指针事件，不在此列），按文档滚动的页面关闭滚动锚定，让位不被浏览器抵消。底部列表与桌面右下角沿用决策 8；从手机布局带到桌面的顶部回执位于桌面页头之下。这是 2026-12-03 运营方的决定：顶部回执不得在默认位置盖住页头下方的控件。代价是回执出现和消失时页面内容各移动一次。
