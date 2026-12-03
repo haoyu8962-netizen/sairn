@@ -9565,6 +9565,7 @@ msgstr "The regional availability check expired before signing. This referral re
 #~ msgid "The replacement expired before Hyperliquid confirmed it. Review and sign a new revocation."
 #~ msgstr "The replacement expired before Hyperliquid confirmed it. Review and sign a new revocation."
 
+#: src/components/api-wallet/use-api-wallet-controller.ts
 #: src/lib/errors/action-error.ts
 msgid "The request could not be completed. Try again."
 msgstr "The request could not be completed. Try again."

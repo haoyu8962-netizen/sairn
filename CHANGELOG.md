@@ -331,6 +331,24 @@ changes, not evidence that a build has been deployed or accepted on real devices
   Locks API cannot approve the builder fee, as they already cannot run funds actions. While one tab's
   approval is still open in the wallet, another tab says so instead of asking again; once that tab is
   closed, the next approval re-reads the approved amount and continues.
+- API wallet authorization and removal report a request that never reached Hyperliquid as not sent. Terms not
+  accepted, an account that may not trade, a legal check that timed out, was rate limited or ran offline, a
+  signature from another account, a wallet that changed while it signed or a signing failure used to start eight
+  verification reads and end with "may have succeeded"; parameters the SDK rejected before signing and the
+  signing deadline used to show "Hyperliquid rejected the request". All of them now return the dialog to the
+  review with the reason, and the same key can be signed again. Only Hyperliquid's own rejection keeps the
+  "Hyperliquid rejected the request" result, and a request that reached the network is verified even when its
+  error reads like a rejection in the wallet.
+- A reconnect of the same wallet while the session resolves no longer clears the API wallet dialog: the review,
+  the one-time key and an approval waiting in the wallet stay. An approval the wallet answers after the session
+  settles reaches its result; one it answers before is not sent and returns to the review. Confirm is disabled
+  during the reconnect, and a preflight that finishes during it signs nothing. When a signed-in session loses its
+  wallet without another account appearing, only a successful authorization whose key is not yet saved stays,
+  until it is downloaded and confirmed; every other stage, including an approval already sent, is still cleared.
+  Another account, another network, an Agent-only session or signing out clears the key at once.
+- API wallet verification reads no longer pause while offline. Each read before and after signing asks
+  Hyperliquid directly and stops after ten seconds, so an authorization or removal always reaches its result or
+  "status unknown".
 - A trading connection, Enable, API wallet authorization or removal, or Link mobile device confirmed while offline
   now fails at once with the existing message. If the connection came back within a few seconds, the old
   click could still open the wallet approval; you now confirm again once you are online.

@@ -8,6 +8,7 @@ import {
 	type ExchangeSigningDeadlineSlot,
 	hasExchangeActionDeadlinePassed,
 } from "@sairn/hl-react/internal/exchange/request-scheduler";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { act } from "react";
 import type { Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -60,6 +61,7 @@ const testState = vi.hoisted(() => ({
 	isLoading: false,
 	infoEnabled: false,
 	infoUser: "",
+	readAgents: vi.fn(),
 	reconnectWallet: vi.fn(),
 	refetch: vi.fn(),
 	wallet: {
@@ -87,23 +89,34 @@ vi.mock("@/components/api-wallet/api-wallet-credentials", async (importOriginal)
 	return { ...actual, downloadApiWalletCredential: testState.downloadCredential };
 });
 
-vi.mock("@/lib/hyperliquid", () => ({
-	useHyperliquid: () => ({ env: testState.env }),
-	useInfo: (_method: string, params: { user: string }, options: { enabled: boolean }) => {
-		testState.infoUser = params.user;
-		testState.infoEnabled = options.enabled;
-		return {
-			data: testState.agents,
-			isError: testState.isError,
-			isFetching: testState.isFetching,
-			isLoading: testState.isLoading,
-			refetch: testState.refetch,
-		};
-	},
-}));
+vi.mock("@/lib/hyperliquid", async () => {
+	const { infoQueryOptions } = await import("@sairn/hl-react/query/info");
+	return {
+		infoQueryOptions,
+		useHyperliquid: () => ({ env: testState.env, info: { extraAgents: readAgentsFromTestState } }),
+		useInfo: (_method: string, params: { user: string }, options: { enabled: boolean }) => {
+			testState.infoUser = params.user;
+			testState.infoEnabled = options.enabled;
+			return {
+				data: testState.agents,
+				isError: testState.isError,
+				isFetching: testState.isFetching,
+				isLoading: testState.isLoading,
+				refetch: testState.refetch,
+			};
+		},
+	};
+});
+
+async function readAgentsFromTestState(params: { user: string }) {
+	const result = (await testState.readAgents(params)) as { data?: unknown; error?: unknown } | undefined;
+	if (result?.error != null) throw result.error;
+	return result?.data;
+}
 
 let controller: ReturnType<typeof useApiWalletController> | null = null;
 let controllerOptions: ApiWalletControllerOptions;
+let queryClient: QueryClient;
 
 function Probe() {
 	controller = useApiWalletController(controllerOptions);
@@ -119,10 +132,11 @@ interface ObservedApproval {
 	deadlinePassed: boolean;
 }
 
-function approveByHostDeadlineRule(): ObservedApproval[] {
+function approveByHostDeadlineRule(queueWaitMs = 0): ObservedApproval[] {
 	const observed: ObservedApproval[] = [];
 	testState.approveAgent.mockImplementation(
 		async (_params: unknown, options?: { deadline?: ExchangeSigningDeadlineSlot }) => {
+			if (queueWaitMs > 0) await new Promise((resolve) => setTimeout(resolve, queueWaitMs));
 			const deadline = options?.deadline;
 			observed.push({ deadline, deadlinePassed: !!deadline && hasExchangeActionDeadlinePassed(deadline) });
 			if (deadline) assertExchangeSigningDeadline(deadline);
@@ -133,14 +147,14 @@ function approveByHostDeadlineRule(): ObservedApproval[] {
 }
 
 function delayPreflight(delayMs: number) {
-	testState.refetch.mockImplementationOnce(async () => {
+	testState.readAgents.mockImplementationOnce(async () => {
 		await new Promise((resolve) => setTimeout(resolve, delayMs));
 		return createQueryResult([]);
 	});
 }
 
 function reconcileApprovedAuthorization() {
-	testState.refetch.mockImplementation(async () => {
+	testState.readAgents.mockImplementation(async () => {
 		const params = testState.approveAgent.mock.calls[0]?.[0] as { agentName: string };
 		const validUntil = Number(params.agentName.split(" ").at(-1));
 		return createQueryResult([{ name: "grid-bot", address: AGENT_ADDRESS, validUntil }]);
@@ -170,20 +184,31 @@ describe("useApiWalletController", () => {
 		};
 		testState.approveAgent.mockResolvedValue({ status: "ok", response: { type: "default" } });
 		testState.refetch.mockImplementation(async () => createQueryResult());
+		testState.readAgents.mockImplementation(async () => createQueryResult());
 		controllerOptions = { createCredential: () => ({ address: AGENT_ADDRESS, privateKey: PRIVATE_KEY }) };
 		controller = null;
 		container = document.createElement("div");
 		document.body.appendChild(container);
 		root = createI18nRoot(container);
-		act(() => root.render(<Probe />));
+		queryClient = new QueryClient();
+		act(() => renderProbe());
 	});
 
 	afterEach(() => {
 		act(() => root.unmount());
+		queryClient.clear();
 		container.remove();
 		vi.useRealTimers();
 		i18n.loadAndActivate({ locale: "en", messages: {} });
 	});
+
+	function renderProbe() {
+		root.render(
+			<QueryClientProvider client={queryClient}>
+				<Probe />
+			</QueryClientProvider>,
+		);
+	}
 
 	function current() {
 		if (!controller) throw new Error("Controller was not captured");
@@ -209,7 +234,7 @@ describe("useApiWalletController", () => {
 			{ name: "grid-bot", address: AGENT_ADDRESS, validUntil: now + 2.5 * DAY_MS },
 			{ name: "hedge-bot", address: OTHER_OWNER, validUntil: now + DAY_MS / 4 },
 		];
-		act(() => root.render(<Probe />));
+		act(() => renderProbe());
 		act(() => current().onNameChange("GRID-BOT"));
 
 		expect(current().agents.map((agent) => agent.statusDetail)).toEqual(["3 days left", "Expires today"]);
@@ -233,7 +258,7 @@ describe("useApiWalletController", () => {
 
 	it("shows the reviewed validity and a stored preflight failure in the active language", async () => {
 		prepareAuthorization("Grid-Bot");
-		testState.refetch.mockResolvedValueOnce(
+		testState.readAgents.mockResolvedValueOnce(
 			createQueryResult([{ name: "gRID-bOT", address: OTHER_OWNER, validUntil: null }]),
 		);
 		await act(async () => current().onConfirmAction());
@@ -250,7 +275,7 @@ describe("useApiWalletController", () => {
 
 	it("shows an unreported removal validity in the active language", () => {
 		testState.agents = [{ name: "grid-bot", address: AGENT_ADDRESS, validUntil: null }];
-		act(() => root.render(<Probe />));
+		act(() => renderProbe());
 		act(() => current().onRemove(firstAgent()));
 		expect(current().action?.validityLabel).toBe("Not reported");
 
@@ -266,7 +291,7 @@ describe("useApiWalletController", () => {
 		"returns a region refusal (restricted: %s) to review as not sent, without reconciling",
 		async (restricted, message) => {
 			prepareAuthorization();
-			testState.refetch
+			testState.readAgents
 				.mockResolvedValueOnce(createQueryResult([]))
 				.mockRejectedValue(new Error("unexpected reconcile"));
 			testState.approveAgent.mockRejectedValueOnce(new TradingRegionBlockedError(restricted));
@@ -274,19 +299,38 @@ describe("useApiWalletController", () => {
 			await act(async () => current().onConfirmAction());
 
 			expect(testState.approveAgent).toHaveBeenCalledOnce();
-			expect(testState.refetch).toHaveBeenCalledOnce();
+			expect(testState.readAgents).toHaveBeenCalledOnce();
 			expect(current().action).toMatchObject({ stage: "review", locked: false, errorMessage: message });
 		},
 	);
 
+	it("returns a ValidationError to review as not sent, without reconciling", async () => {
+		prepareAuthorization();
+		testState.readAgents
+			.mockResolvedValueOnce(createQueryResult([]))
+			.mockRejectedValue(new Error("unexpected reconcile"));
+		const approvalError = new Error("invalid agent payload");
+		approvalError.name = "ValidationError";
+		testState.approveAgent.mockRejectedValueOnce(approvalError);
+
+		await act(async () => current().onConfirmAction());
+
+		expect(testState.readAgents).toHaveBeenCalledOnce();
+		expect(current().action).toMatchObject({
+			stage: "review",
+			locked: false,
+			errorMessage: "The request could not be prepared. Refresh the page and try again.",
+		});
+		expect(current().action?.result).toBeUndefined();
+	});
+
 	it.each([
-		["ValidationError", "invalid agent payload", "The request could not be prepared. Refresh the page and try again."],
 		["ApiRequestError", "Agent name is already in use", "Agent name is already in use"],
 		["ApiRequestError", "User denied the request: agent limit reached", "User denied the request: agent limit reached"],
 		["ApiRequestError", "", "The API wallet request was rejected."],
 	] as const)("describes a deterministic %s rejection %j", async (errorName, message, expected) => {
 		prepareAuthorization();
-		testState.refetch.mockResolvedValueOnce(createQueryResult([]));
+		testState.readAgents.mockResolvedValueOnce(createQueryResult([]));
 		const approvalError = new Error(message);
 		approvalError.name = errorName;
 		testState.approveAgent.mockRejectedValueOnce(approvalError);
@@ -298,7 +342,7 @@ describe("useApiWalletController", () => {
 
 	it("authorizes using only the public tuple and reveals the key after exact reconciliation", async () => {
 		prepareAuthorization();
-		testState.refetch.mockResolvedValueOnce(createQueryResult([])).mockImplementation(async () => {
+		testState.readAgents.mockResolvedValueOnce(createQueryResult([])).mockImplementation(async () => {
 			const params = testState.approveAgent.mock.calls[0]?.[0] as { agentName: string };
 			const validUntil = Number(params.agentName.split(" ").at(-1));
 			return createQueryResult([{ name: "grid-bot", address: AGENT_ADDRESS, validUntil }]);
@@ -319,7 +363,7 @@ describe("useApiWalletController", () => {
 
 	it("refuses a case-insensitive duplicate discovered by fresh authorization preflight", async () => {
 		prepareAuthorization("Grid-Bot");
-		testState.refetch.mockResolvedValueOnce(
+		testState.readAgents.mockResolvedValueOnce(
 			createQueryResult([{ name: "gRID-bOT", address: OTHER_OWNER, validUntil: null }]),
 		);
 
@@ -333,9 +377,9 @@ describe("useApiWalletController", () => {
 	it("refuses a stale removal review when the exact name now points to another address", async () => {
 		const target = { name: "grid-bot", address: AGENT_ADDRESS, validUntil: Date.now() + 86_400_000 };
 		testState.agents = [target];
-		act(() => root.render(<Probe />));
+		act(() => renderProbe());
 		act(() => current().onRemove(firstAgent()));
-		testState.refetch.mockResolvedValueOnce(
+		testState.readAgents.mockResolvedValueOnce(
 			createQueryResult([{ ...target, address: "0x3333333333333333333333333333333333333333" }]),
 		);
 
@@ -351,13 +395,13 @@ describe("useApiWalletController", () => {
 		async (scenario) => {
 			const target = { name: "grid-bot", address: AGENT_ADDRESS, validUntil: Date.now() + 86_400_000 };
 			testState.agents = [target];
-			act(() => root.render(<Probe />));
+			act(() => renderProbe());
 			act(() => current().onRemove(firstAgent()));
 			const freshAgents =
 				scenario === "validUntil changes"
 					? [{ ...target, validUntil: target.validUntil + 1 }]
 					: [target, { name: target.name, address: OTHER_OWNER, validUntil: target.validUntil }];
-			testState.refetch.mockResolvedValueOnce(createQueryResult(freshAgents));
+			testState.readAgents.mockResolvedValueOnce(createQueryResult(freshAgents));
 
 			await act(async () => current().onConfirmAction());
 
@@ -370,9 +414,9 @@ describe("useApiWalletController", () => {
 	it("removes with zeroAddress and the unmodified extraAgents name", async () => {
 		const target = { name: "Legacy Name", address: AGENT_ADDRESS, validUntil: null };
 		testState.agents = [target];
-		act(() => root.render(<Probe />));
+		act(() => renderProbe());
 		act(() => current().onRemove(firstAgent()));
-		testState.refetch.mockResolvedValueOnce(createQueryResult([target])).mockResolvedValue(createQueryResult([]));
+		testState.readAgents.mockResolvedValueOnce(createQueryResult([target])).mockResolvedValue(createQueryResult([]));
 
 		await act(async () => current().onConfirmAction());
 
@@ -392,7 +436,7 @@ describe("useApiWalletController", () => {
 		vi.useFakeTimers();
 		prepareAuthorization();
 		testState.approveAgent.mockRejectedValueOnce(new Error("network response lost"));
-		testState.refetch.mockResolvedValue(createQueryResult([]));
+		testState.readAgents.mockResolvedValue(createQueryResult([]));
 
 		await act(async () => {
 			const submission = current().onConfirmAction();
@@ -410,17 +454,19 @@ describe("useApiWalletController", () => {
 		expect(testState.approveAgent).toHaveBeenCalledOnce();
 	});
 
-	it("hands the approval a deadline that started at the click and expired during a 16 second preflight", async () => {
+	it("hands the approval a deadline that started at the click and expired 16 seconds later, before signing", async () => {
 		vi.useFakeTimers();
 		prepareAuthorization();
-		const approvals = approveByHostDeadlineRule();
-		delayPreflight(16_000);
+		const approvals = approveByHostDeadlineRule(7_000);
+		delayPreflight(9_000);
 		const clickedAt = Date.now();
 
 		await act(async () => {
 			const submission = current().onConfirmAction();
-			await vi.advanceTimersByTimeAsync(15_999);
-			expect(testState.approveAgent).not.toHaveBeenCalled();
+			await vi.advanceTimersByTimeAsync(9_000);
+			expect(testState.approveAgent).toHaveBeenCalledOnce();
+			await vi.advanceTimersByTimeAsync(6_999);
+			expect(approvals).toHaveLength(0);
 			await vi.advanceTimersByTimeAsync(1);
 			await vi.runAllTimersAsync();
 			await submission;
@@ -436,11 +482,11 @@ describe("useApiWalletController", () => {
 		expect(current().action?.privateKey).toBeUndefined();
 	});
 
-	it("reports an expired approval deadline as not sent instead of an unknown outcome", async () => {
+	it("reports an expired approval deadline as not sent, back in review, instead of an unknown outcome", async () => {
 		vi.useFakeTimers();
 		prepareAuthorization();
-		const approvals = approveByHostDeadlineRule();
-		delayPreflight(16_000);
+		const approvals = approveByHostDeadlineRule(7_000);
+		delayPreflight(9_000);
 
 		await act(async () => {
 			const submission = current().onConfirmAction();
@@ -450,23 +496,23 @@ describe("useApiWalletController", () => {
 		});
 
 		expect(approvals.map((approval) => approval.deadlinePassed)).toEqual([true]);
-		expect(current().action?.result).not.toBe("unknown");
-		expect(current().action?.errorMessage).toBe(NOT_SENT_IN_TIME);
-		expect(testState.refetch).toHaveBeenCalledOnce();
+		expect(current().action).toMatchObject({ stage: "review", locked: false, errorMessage: NOT_SENT_IN_TIME });
+		expect(current().action?.result).toBeUndefined();
+		expect(testState.readAgents).toHaveBeenCalledOnce();
 	});
 
-	it("authorizes as usual when preflight finishes 14 seconds after the click", async () => {
+	it("authorizes as usual when the approval starts 14 seconds after the click", async () => {
 		vi.useFakeTimers();
 		prepareAuthorization();
-		const approvals = approveByHostDeadlineRule();
-		delayPreflight(14_000);
+		const approvals = approveByHostDeadlineRule(5_000);
+		delayPreflight(9_000);
 		reconcileApprovedAuthorization();
 		const clickedAt = Date.now();
 
 		await act(async () => {
 			const submission = current().onConfirmAction();
 			await vi.advanceTimersByTimeAsync(13_999);
-			expect(testState.approveAgent).not.toHaveBeenCalled();
+			expect(approvals).toHaveLength(0);
 			await vi.advanceTimersByTimeAsync(1);
 			await submission;
 		});
@@ -479,7 +525,7 @@ describe("useApiWalletController", () => {
 
 	it("classifies wallet code 4001 as a rejected authorization", async () => {
 		prepareAuthorization();
-		testState.refetch.mockResolvedValueOnce(createQueryResult([]));
+		testState.readAgents.mockResolvedValueOnce(createQueryResult([]));
 		testState.approveAgent.mockRejectedValueOnce({ code: 4001, message: "cancelled" });
 
 		await act(async () => current().onConfirmAction());
@@ -489,29 +535,26 @@ describe("useApiWalletController", () => {
 		expect(current().action?.privateKey).toBeUndefined();
 	});
 
-	it.each(["ApiRequestError", "ValidationError"] as const)(
-		"classifies a named %s as a deterministic API error",
-		async (errorName) => {
-			prepareAuthorization();
-			testState.refetch.mockResolvedValueOnce(createQueryResult([]));
-			const approvalError = new Error("deterministic failure");
-			approvalError.name = errorName;
-			testState.approveAgent.mockRejectedValueOnce(approvalError);
+	it("classifies a named ApiRequestError as a deterministic API error", async () => {
+		prepareAuthorization();
+		testState.readAgents.mockResolvedValueOnce(createQueryResult([]));
+		const approvalError = new Error("deterministic failure");
+		approvalError.name = "ApiRequestError";
+		testState.approveAgent.mockRejectedValueOnce(approvalError);
 
-			await act(async () => current().onConfirmAction());
+		await act(async () => current().onConfirmAction());
 
-			expect(testState.approveAgent).toHaveBeenCalledOnce();
-			expect(current().action).toMatchObject({ stage: "done", result: "apiError", locked: false });
-			expect(current().action?.privateKey).toBeUndefined();
-		},
-	);
+		expect(testState.approveAgent).toHaveBeenCalledOnce();
+		expect(current().action).toMatchObject({ stage: "done", result: "apiError", locked: false });
+		expect(current().action?.privateKey).toBeUndefined();
+	});
 
 	it.each(["name", "address", "validUntil"] as const)(
 		"keeps the generated key hidden when authorization reconciliation mismatches %s",
 		async (mismatch) => {
 			vi.useFakeTimers();
 			prepareAuthorization();
-			testState.refetch.mockResolvedValueOnce(createQueryResult([])).mockImplementation(async () => {
+			testState.readAgents.mockResolvedValueOnce(createQueryResult([])).mockImplementation(async () => {
 				const params = testState.approveAgent.mock.calls[0]?.[0] as { agentName: string };
 				const validUntil = Number(params.agentName.split(" ").at(-1));
 				return createQueryResult([
@@ -550,9 +593,9 @@ describe("useApiWalletController", () => {
 		vi.useFakeTimers();
 		const target = { name: "grid-bot", address: AGENT_ADDRESS, validUntil: null };
 		testState.agents = [target];
-		act(() => root.render(<Probe />));
+		act(() => renderProbe());
 		act(() => current().onRemove(firstAgent()));
-		testState.refetch
+		testState.readAgents
 			.mockResolvedValueOnce(createQueryResult([target]))
 			.mockResolvedValue(createQueryResult(scenario.reconciliationAgents));
 
@@ -571,7 +614,7 @@ describe("useApiWalletController", () => {
 
 	it("fails closed in review when fresh preflight data rejects", async () => {
 		prepareAuthorization();
-		testState.refetch.mockRejectedValueOnce(new Error("offline"));
+		testState.readAgents.mockRejectedValueOnce(new Error("offline"));
 
 		await act(async () => current().onConfirmAction());
 
@@ -582,16 +625,16 @@ describe("useApiWalletController", () => {
 
 	it("fails closed without rendering or signing a malformed extraAgents snapshot", async () => {
 		testState.agents = [{ name: "grid-bot", address: AGENT_ADDRESS, validUntil: Number.NaN }];
-		act(() => root.render(<Probe />));
+		act(() => renderProbe());
 
 		expect(current().pageState).toBe("error");
 		expect(current().agents).toEqual([]);
 		expect(current().canGenerate).toBe(false);
 
 		testState.agents = [];
-		act(() => root.render(<Probe />));
+		act(() => renderProbe());
 		prepareAuthorization();
-		testState.refetch.mockResolvedValueOnce(
+		testState.readAgents.mockResolvedValueOnce(
 			createQueryResult([{ name: "grid-bot", address: "not-an-address", validUntil: null }]),
 		);
 
@@ -604,7 +647,7 @@ describe("useApiWalletController", () => {
 	it("reconciles a current transport AbortError instead of leaving the action locked", async () => {
 		prepareAuthorization();
 		testState.approveAgent.mockRejectedValueOnce(new DOMException("transport aborted", "AbortError"));
-		testState.refetch.mockResolvedValueOnce(createQueryResult([])).mockImplementation(async () => {
+		testState.readAgents.mockResolvedValueOnce(createQueryResult([])).mockImplementation(async () => {
 			const params = testState.approveAgent.mock.calls[0]?.[0] as { agentName: string };
 			const validUntil = Number(params.agentName.split(" ").at(-1));
 			return createQueryResult([{ name: "grid-bot", address: AGENT_ADDRESS, validUntil }]);
@@ -618,7 +661,7 @@ describe("useApiWalletController", () => {
 
 	it("requires download and acknowledgement before finishing a successful authorization", async () => {
 		prepareAuthorization();
-		testState.refetch.mockResolvedValueOnce(createQueryResult([])).mockImplementation(async () => {
+		testState.readAgents.mockResolvedValueOnce(createQueryResult([])).mockImplementation(async () => {
 			const params = testState.approveAgent.mock.calls[0]?.[0] as { agentName: string };
 			const validUntil = Number(params.agentName.split(" ").at(-1));
 			return createQueryResult([{ name: "grid-bot", address: AGENT_ADDRESS, validUntil }]);
@@ -651,7 +694,7 @@ describe("useApiWalletController", () => {
 
 	it("immediately hides the old credential and ignores a late result after identity changes", async () => {
 		prepareAuthorization();
-		testState.refetch.mockResolvedValueOnce(createQueryResult([]));
+		testState.readAgents.mockResolvedValueOnce(createQueryResult([]));
 		let resolveApproval!: () => void;
 		testState.approveAgent.mockReturnValueOnce(
 			new Promise<void>((resolve) => {
@@ -665,7 +708,7 @@ describe("useApiWalletController", () => {
 		});
 
 		testState.wallet = { ...testState.wallet, address: OTHER_OWNER, walletAddress: OTHER_OWNER };
-		act(() => root.render(<Probe />));
+		act(() => renderProbe());
 		expect(current().generatedAddress).toBeUndefined();
 		expect(current().action).toBeNull();
 
@@ -688,7 +731,7 @@ describe("useApiWalletController", () => {
 			walletAddress: undefined,
 		};
 		testState.activeOwner = activeOwner;
-		act(() => root.render(<Probe />));
+		act(() => renderProbe());
 
 		expect(testState.infoUser).toBe("");
 		expect(testState.infoEnabled).toBe(false);

@@ -8576,6 +8576,7 @@ msgstr "更新されたボールトの識別情報が、確認した操作と一
 msgid "The regional availability check expired before signing. This referral request was not submitted."
 msgstr "署名前に地域別の利用可否の確認が期限切れになりました。この紹介リクエストは送信されていません。"
 
+#: src/components/api-wallet/use-api-wallet-controller.ts
 #: src/lib/errors/action-error.ts
 msgid "The request could not be completed. Try again."
 msgstr "リクエストを完了できませんでした。再試行してください。"
