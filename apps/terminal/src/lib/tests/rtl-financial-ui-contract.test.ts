@@ -155,6 +155,19 @@ describe("RTL financial UI contract", () => {
 		expect(source).toContain('(<bdi dir="ltr">{formatPercent(roe, 1)}</bdi>)');
 	});
 
+	it("isolates the TP/SL estimated PnL and risk/reward amounts", () => {
+		const sectionSource = readSource("components/trade/tradebox/tp-sl-section.tsx");
+		const priceInputSource = readSource("components/trade/tradebox/price-input-with-percent.tsx");
+
+		expect(sectionSource).toContain('<bdi dir="ltr">{formatPnlValue(riskRewardDisplay.slPnl)}</bdi>');
+		expect(sectionSource).toContain('<bdi dir="ltr">{formatPnlValue(riskRewardDisplay.tpPnl)}</bdi>');
+		expect(sectionSource).toContain('</span>≈ <bdi dir="ltr">{formatPnlValue(pnl)}</bdi>');
+		expect(sectionSource.match(/\{formatPnlValue\(/gu)).toHaveLength(3);
+		expect(priceInputSource).toMatch(
+			/<bdi dir="ltr">\s*\{formatPnlValue \? formatPnlValue\(pnlValue\) : formatUSD\(pnlValue, \{ signDisplay: "exceptZero" \}\)\}\s*<\/bdi>/u,
+		);
+	});
+
 	it("isolates Staking owner, validator, HYPE, ratio, reward, action, and transaction values", () => {
 		const viewSource = readSource("components/staking/staking-view.tsx");
 		const modalSource = readSource("components/staking/staking-action-modal.tsx");

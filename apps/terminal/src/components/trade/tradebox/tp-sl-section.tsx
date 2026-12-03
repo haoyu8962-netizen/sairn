@@ -301,9 +301,11 @@ export function TpSlSection({
 						/>
 					</div>
 					<div className="flex flex-wrap items-center justify-between gap-2 text-xs">
-						<span className="whitespace-nowrap tabular-nums text-error">{formatPnlValue(riskRewardDisplay.slPnl)}</span>
+						<span className="whitespace-nowrap tabular-nums text-error">
+							<bdi dir="ltr">{formatPnlValue(riskRewardDisplay.slPnl)}</bdi>
+						</span>
 						<span className="whitespace-nowrap tabular-nums text-success">
-							{formatPnlValue(riskRewardDisplay.tpPnl)}
+							<bdi dir="ltr">{formatPnlValue(riskRewardDisplay.tpPnl)}</bdi>
 						</span>
 					</div>
 				</div>
@@ -378,7 +380,7 @@ function FramedTpSlRow({
 				className={cn("min-w-0 max-w-full text-2xs font-semibold tabular-nums [overflow-wrap:anywhere]", pnlToneClass)}
 				title={t`Estimated PnL after trigger`}
 			>
-				<span className="sr-only">{t`Estimated PnL after trigger`}: </span>≈ {formatPnlValue(pnl)}
+				<span className="sr-only">{t`Estimated PnL after trigger`}: </span>≈ <bdi dir="ltr">{formatPnlValue(pnl)}</bdi>
 			</span>
 		) : null;
 

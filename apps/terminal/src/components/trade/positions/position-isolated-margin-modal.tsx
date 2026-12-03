@@ -238,11 +238,13 @@ function PositionIsolatedMarginModalBody({ open, isMobile, position, onOpenChang
 	const marketName = getPositionMarketName(liveMarket, position.coin, position.dex);
 	const collateralSymbol = getCollateralSymbol(position.coin, liveMarket);
 
-	const positionValuesCurrent = identityMatches && !positionLoading && !positionError && !positionStale;
-	const marginUsed = livePosition?.marginUsed ?? position.marginUsed;
-	const positionValue = livePosition?.positionValue ?? position.positionValue;
-	const liquidationPx = livePosition?.liquidationPx ?? position.liquidationPx;
-	const currentEffectiveLeverage = positionValuesCurrent ? calculateEffectiveLeverage(positionValue, marginUsed) : null;
+	const positionValuesCurrent =
+		identityMatches && !positionLoading && !positionError && !positionStale && livePosition !== null;
+	const marginUsed = livePosition?.marginUsed;
+	const liquidationPx = livePosition?.liquidationPx;
+	const currentEffectiveLeverage = positionValuesCurrent
+		? calculateEffectiveLeverage(livePosition.positionValue, livePosition.marginUsed)
+		: null;
 	const formattedCurrentLeverage =
 		currentEffectiveLeverage === null
 			? null
