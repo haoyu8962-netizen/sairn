@@ -4982,7 +4982,7 @@ msgstr "मैन्युअल खाते का सारांश"
 #: src/components/trade/positions/positions-tab.tsx
 #: src/config/trade-panel-labels.ts
 msgid "Margin"
-msgstr "Margin"
+msgstr "मार्जिन"
 
 #: src/components/trade/positions/position-isolated-margin-modal.tsx
 msgid "Margin amount"
