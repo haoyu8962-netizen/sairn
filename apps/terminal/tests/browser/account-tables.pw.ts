@@ -923,13 +923,14 @@ type ColumnSide = "left" | "right";
  * the content is also read line by line: text fragments that overlap vertically form a line, an element that paints
  * its own box (a badge) or an icon-only button joins the one line it overlaps, and a box that overlaps several lines
  * joins none. In a cell with two or more lines, the lines that do not fill the content width must end within the
- * tolerance of each other on that side; `lineCells` counts the cells checked this way.
+ * tolerance of each other on that side; `lineCells` counts the cells checked this way and `labels` gives each
+ * column's label by index.
  *
  * A header that fills its cell shows no side. The column then takes the side `sidesFrom` gives for it, the side the
- * same column's header showed in the language measured before in the same run (`borrowed` names those columns);
- * without one, its body cells must hug one side together and the column is named in `sideless`. `headerSides`
- * returns each column's own header side for the next language. `unmeasured` lists every header and body cell with
- * no content to measure.
+ * same column's header shows in the other language of the same run (`borrowed` names those columns); without one,
+ * its body cells must hug one side together and the column is named in `sideless`. `headerSides` returns each
+ * column's own header side for the other language. `unmeasured` lists every header and body cell with no content to
+ * measure.
  */
 function columnAlignmentProblems({ root, sidesFrom }: { root: string; sidesFrom: Record<number, ColumnSide | null> }) {
 	const table = document.querySelector(`${root} [data-slot="scroll-area-viewport"] table`);
@@ -940,6 +941,7 @@ function columnAlignmentProblems({ root, sidesFrom }: { root: string; sidesFrom:
 			filled: [] as string[],
 			compared: {} as Record<string, number>,
 			lineCells: {} as Record<string, number>,
+			labels: {} as Record<number, string>,
 			headerSides: {} as Record<number, ColumnSide | null>,
 			borrowed: [] as string[],
 			sideless: [] as string[],
@@ -1046,6 +1048,7 @@ function columnAlignmentProblems({ root, sidesFrom }: { root: string; sidesFrom:
 	const filled: string[] = [];
 	const compared: Record<string, number> = {};
 	const lineCells: Record<string, number> = {};
+	const labels: Record<number, string> = {};
 	const headerSides: Record<number, ColumnSide | null> = {};
 	const borrowed: string[] = [];
 	const sideless: string[] = [];
@@ -1054,6 +1057,7 @@ function columnAlignmentProblems({ root, sidesFrom }: { root: string; sidesFrom:
 	if (rows.length === 0) problems.push("no body rows");
 	for (let index = 1; index < headRow.cells.length; index += 1) {
 		const label = `«${headRow.cells[index].textContent?.trim()}»`;
+		labels[index] = label;
 		compared[label] = 0;
 		lineCells[label] = 0;
 		const header = contentOf(headRow.cells[index]);
@@ -1065,7 +1069,7 @@ function columnAlignmentProblems({ root, sidesFrom }: { root: string; sidesFrom:
 		let hugged = "its header hugs";
 		if (header?.fills) {
 			headerSide = sidesFrom[index] ?? null;
-			hugged = "its header hugs in the language measured before";
+			hugged = "its header hugs in the other language";
 			if (headerSide) borrowed.push(`${label} ${headerSide}`);
 			else sideless.push(label);
 		}
@@ -1120,7 +1124,18 @@ function columnAlignmentProblems({ root, sidesFrom }: { root: string; sidesFrom:
 			);
 		}
 	}
-	return { problems, unmeasured, filled, compared, lineCells, headerSides, borrowed, sideless, rows: rows.length };
+	return {
+		problems,
+		unmeasured,
+		filled,
+		compared,
+		lineCells,
+		labels,
+		headerSides,
+		borrowed,
+		sideless,
+		rows: rows.length,
+	};
 }
 
 function declareStickyActionsTest(width: (typeof STICKY_POSITION_WIDTHS)[number]) {
@@ -1162,34 +1177,62 @@ function declareStickyActionsTest(width: (typeof STICKY_POSITION_WIDTHS)[number]
 	});
 }
 
+/**
+ * The columns whose cells stack two lines by markup, by column index: PnL (amount over percentage), TP/SL (the TP row
+ * over the SL row, in the one fixture position that has both triggers) and Margin (amount over its mode badge). Each
+ * must have at least one cell whose lines were compared, so the line check cannot pass for a column it no longer reads.
+ */
+const TWO_LINE_POSITION_COLUMNS = [5, 7, 8] as const;
+
 function declareColumnAlignmentTest(width: (typeof STICKY_POSITION_WIDTHS)[number]) {
 	test(`aligns each positions column with its header at ${width}px in English and Arabic`, async ({ page }) => {
 		const outside: string[] = [];
 		await guardNetwork(page, outside);
 		await page.clock.setFixedTime(ACCOUNT_TABLES_NOW);
-		let headerSides: Record<number, ColumnSide | null> = {};
-		for (const locale of STICKY_POSITION_LOCALES) {
+		const measure = async (
+			locale: (typeof STICKY_POSITION_LOCALES)[number],
+			sidesFrom: Record<number, ColumnSide | null>,
+		) => {
 			const root = await openPositions(page, width, locale);
 			await page.evaluate((selector) => {
 				const viewport = document.querySelector<HTMLElement>(`${selector} [data-slot="scroll-area-viewport"]`);
 				if (viewport) viewport.scrollLeft = 0;
 			}, root);
-			const alignment = await page.evaluate(columnAlignmentProblems, { root, sidesFrom: headerSides });
-			headerSides = alignment.headerSides;
+			return { root, alignment: await page.evaluate(columnAlignmentProblems, { root, sidesFrom }) };
+		};
+		// Each language's header sides are read first, so a header that fills its cell in either language takes the side the same
+		// column's header shows in the other one, whichever of the two is opened first.
+		const headerSides = new Map<string, Record<number, ColumnSide | null>>();
+		for (const locale of STICKY_POSITION_LOCALES) {
+			headerSides.set(locale, (await measure(locale, {})).alignment.headerSides);
+		}
+		for (const locale of STICKY_POSITION_LOCALES) {
+			const other = STICKY_POSITION_LOCALES.find((entry) => entry !== locale);
+			const { root, alignment } = await measure(locale, (other && headerSides.get(other)) || {});
 			expect.soft(alignment.rows, `${locale} body rows`).toBe(VIEWS[0].items);
 			expect.soft(alignment.problems, locale).toEqual([]);
+			const unread = TWO_LINE_POSITION_COLUMNS.filter((index) => !alignment.lineCells[alignment.labels[index]]).map(
+				(index) => alignment.labels[index] ?? `column ${index}`,
+			);
+			const unreadFilled = alignment.filled.filter((entry) => unread.some((label) => entry.startsWith(`${label} `)));
 			expect
 				.soft(
-					Object.values(alignment.lineCells).reduce((sum, count) => sum + count, 0),
-					`${locale} cells whose lines were compared`,
+					unread,
+					`${locale} two-line columns in which no cell's lines were compared (their cells that fill the column: ${unreadFilled.join("; ") || "none"})`,
 				)
-				.toBeGreaterThan(0);
-			if (alignment.borrowed.length > 0 || alignment.sideless.length > 0) {
+				.toEqual([]);
+			if (alignment.borrowed.length > 0) {
 				test.info().annotations.push({
 					type: "header without a side",
-					description: `${width} ${locale}: side from the language before ${alignment.borrowed.join(", ") || "none"}; no side in either language ${alignment.sideless.join(", ") || "none"}`,
+					description: `${width} ${locale}: side from the other language ${alignment.borrowed.join(", ")}`,
 				});
 			}
+			expect
+				.soft(
+					alignment.sideless,
+					`${locale} columns whose header fills its cell in both languages, so no header side to follow`,
+				)
+				.toEqual([]);
 			expect.soft(alignment.unmeasured, `${locale} headers and cells with no measurable content`).toEqual([]);
 			expect
 				.soft(
@@ -1376,6 +1419,47 @@ function declareFocusRevealTest(width: (typeof STICKY_POSITION_WIDTHS)[number]) 
 				problems.push(...problemsOf(state, step), ...revealProblems(tableBefore, state, step));
 				return { state, tableBefore };
 			};
+			let tooltipChecks = 0;
+			// The last scrolling control of a row sits beside the Actions column once a reveal has placed it. When its tooltip has
+			// opened, the popup must not overlap that column: it opens toward the inline start, away from the row's actions.
+			const tooltipOverActions = async (step: string) => {
+				await expect
+					.poll(
+						() =>
+							page.evaluate(() => {
+								const popup = document.querySelector("[data-base-ui-portal] > [data-open] > [data-open]");
+								return (
+									!!document.activeElement?.hasAttribute("data-popup-open") &&
+									!!popup &&
+									getComputedStyle(popup).opacity === "1"
+								);
+							}),
+						{ message: `${locale} ${step}: the focused control shows its tooltip` },
+					)
+					.toBe(true);
+				tooltipChecks += 1;
+				return page.evaluate(
+					({ selector, locale, step }) => {
+						const viewport = document.querySelector<HTMLElement>(`${selector} [data-slot="scroll-area-viewport"]`);
+						const headRow = viewport?.querySelector("table")?.tHead?.rows[0];
+						const popups = [...document.querySelectorAll("[data-base-ui-portal] > [data-open] > [data-open]")];
+						if (!viewport || !headRow || popups.length === 0) return [`${locale} ${step}: no tooltip to measure`];
+						const corner = headRow.cells[headRow.cells.length - 1].getBoundingClientRect();
+						const frame = viewport.getBoundingClientRect();
+						return popups.flatMap((popup) => {
+							const box = popup.getBoundingClientRect();
+							const across = Math.min(box.right, corner.right) - Math.max(box.left, corner.left);
+							const down = Math.min(box.bottom, frame.bottom) - Math.max(box.top, frame.top);
+							return across > 0.5 && down > 0.5
+								? [
+										`${locale} ${step}: the tooltip «${popup.textContent?.trim()}» covers ${across.toFixed(1)}px of the Actions column`,
+									]
+								: [];
+						});
+					},
+					{ selector: root, locale, step },
+				);
+			};
 			await placeRow(1, 0, "last");
 			await press("Tab", "Tab into a row under the header");
 			await placeRow(1, 2, "first");
@@ -1425,16 +1509,19 @@ function declareFocusRevealTest(width: (typeof STICKY_POSITION_WIDTHS)[number]) 
 					const buttons = [...(document.querySelector(`${selector} tbody tr`)?.querySelectorAll("button") ?? [])];
 					const active = document.activeElement;
 					const cell = active?.closest("td, th");
+					const sticky = (button: Element) => button.closest("td, th") === button.closest("tr")?.lastElementChild;
 					return {
 						inRow: buttons.some((button) => button === active),
 						last: buttons.at(-1) === active,
 						sticky: !!cell && cell === cell.parentElement?.lastElementChild,
+						besideActions: buttons.filter((button) => !sticky(button)).at(-1) === active,
 					};
 				}, root);
 				if (!position.inRow) {
 					problems.push(`${locale} row Tab ${step + 1} left the first row before its last action`);
 					break;
 				}
+				if (position.besideActions) problems.push(...(await tooltipOverActions(`row Tab ${step + 1}`)));
 				if (position.sticky && state) {
 					stickyPresses += 1;
 					if (state.scrollLeft !== tableBefore?.left) {
@@ -1443,9 +1530,68 @@ function declareFocusRevealTest(width: (typeof STICKY_POSITION_WIDTHS)[number]) 
 				}
 				if (position.last) break;
 			}
+
+			// Every press above whose control was already clear starts with the table at its top, where a reveal that aligned the
+			// control with the bottom edge would have nowhere to scroll. So the table is scrolled part of the way on both axes, with
+			// the third row 20px below the header and its last control before the Actions column 24px clear of that column: Tab from
+			// the control before it, then Tab again into the Actions column. Neither press needs a reveal, and the table can scroll
+			// either way on both axes, so a reveal that centres a control or aligns it with any edge moves the table.
+			const midway = await page.evaluate((selector) => {
+				const viewport = document.querySelector<HTMLElement>(`${selector} [data-slot="scroll-area-viewport"]`);
+				const table = viewport?.querySelector("table");
+				const row = table?.tBodies[0]?.rows[2];
+				const scrolling = row
+					? [...row.cells].slice(0, -1).flatMap((cell) => [...cell.querySelectorAll("button")])
+					: [];
+				const target = scrolling.at(-1);
+				const from = scrolling.at(-2);
+				if (!viewport || !table?.tHead || !row || !target || !from)
+					throw new Error("No positions controls for the scrolled step");
+				from.focus({ preventScroll: true });
+				viewport.scrollLeft = 0;
+				viewport.scrollTop = row.offsetTop - table.tHead.offsetHeight - 20;
+				const headRow = table.tHead.rows[0];
+				const corner = headRow.cells[headRow.cells.length - 1].getBoundingClientRect();
+				const box = target.getBoundingClientRect();
+				viewport.scrollLeft +=
+					getComputedStyle(viewport).direction === "rtl"
+						? box.left - (corner.right + 24)
+						: box.right - (corner.left - 24);
+				return {
+					target: target.getAttribute("aria-label") ?? target.textContent?.trim() ?? target.tagName,
+					top: viewport.scrollTop,
+					left: Math.abs(viewport.scrollLeft),
+					maxTop: viewport.scrollHeight - viewport.clientHeight,
+					maxLeft: viewport.scrollWidth - viewport.clientWidth,
+				};
+			}, root);
+			expect(midway.top, `${locale} the table is scrolled down before the scrolled step`).toBeGreaterThan(0);
+			expect(midway.top, `${locale} the table can scroll further down before the scrolled step`).toBeLessThan(
+				midway.maxTop,
+			);
+			expect(midway.left, `${locale} the table is scrolled sideways before the scrolled step`).toBeGreaterThan(0);
+			expect(midway.left, `${locale} the table can scroll further sideways before the scrolled step`).toBeLessThan(
+				midway.maxLeft,
+			);
+			const visibleBeforeScrolledStep = visiblePresses;
+			const scrolledTarget = await press("Tab", "Tab onto a visible control in a scrolled table");
+			problems.push(...(await tooltipOverActions("Tab onto a visible control in a scrolled table")));
+			const scrolledAction = await press("Tab", "Tab onto a visible action in a scrolled table");
+			expect
+				.soft(scrolledTarget.state?.label, `${locale} the scrolled step lands on the placed control`)
+				.toBe(midway.target);
+			expect.soft(scrolledTarget.state?.sticky, `${locale} the placed control scrolls with the table`).toBe(false);
+			expect.soft(scrolledAction.state?.sticky, `${locale} the next Tab lands in the Actions column`).toBe(true);
+			expect
+				.soft(
+					visiblePresses - visibleBeforeScrolledStep,
+					`${locale} presses in the scrolled table whose control was already clear`,
+				)
+				.toBe(2);
+			expect.soft(tooltipChecks, `${locale} tooltips measured beside the Actions column`).toBe(2);
 			expect.soft(stickyPresses, `${locale} Tab presses that landed in the Actions column`).toBeGreaterThan(0);
 			expect
-				.soft(visiblePresses, `${locale} presses whose control was already clear before the press`)
+				.soft(visibleBeforeScrolledStep, `${locale} presses before the scrolled step whose control was already clear`)
 				.toBeGreaterThan(0);
 			expect.soft(problems, locale).toEqual([]);
 			expect.soft(pageMoves, `${locale} page scroll while focus reveals a control`).toEqual([]);

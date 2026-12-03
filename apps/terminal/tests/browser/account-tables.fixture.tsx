@@ -21,6 +21,7 @@ import { messages as tr } from "@/locales/tr/messages.po";
 import { messages as vi } from "@/locales/vi/messages.po";
 import { messages as zh } from "@/locales/zh/messages.po";
 import { messages as zhTW } from "@/locales/zh-TW/messages.po";
+import { BaseUiDirectionProvider } from "@/providers/base-ui-direction";
 import "react-grid-layout/css/styles.css";
 import "./account-tables.css";
 
@@ -73,7 +74,9 @@ const router = createRouter({
 });
 const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false, enabled: false } } });
 createI18nRoot(root).render(
-	<QueryClientProvider client={queryClient}>
-		<RouterProvider router={router} />
-	</QueryClientProvider>,
+	<BaseUiDirectionProvider>
+		<QueryClientProvider client={queryClient}>
+			<RouterProvider router={router} />
+		</QueryClientProvider>
+	</BaseUiDirectionProvider>,
 );
