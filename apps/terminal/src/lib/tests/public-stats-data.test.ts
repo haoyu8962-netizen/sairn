@@ -87,6 +87,91 @@ function paddedStreamingResponse(value: unknown, byteLength: number, headers?: H
 	return new Response(body, { headers });
 }
 
+type BodyStep = { readonly delayMs: number; readonly bytes: Uint8Array } | "close" | "stall";
+
+function vaultJsonBytes(): Uint8Array {
+	return new TextEncoder().encode(JSON.stringify(vaultFixture()));
+}
+
+function splitBytes(bytes: Uint8Array, count: number): Uint8Array[] {
+	return Array.from({ length: count }, (_, index) =>
+		bytes.subarray(
+			Math.floor((index * bytes.byteLength) / count),
+			Math.floor(((index + 1) * bytes.byteLength) / count),
+		),
+	);
+}
+
+function chunkSteps(chunks: readonly Uint8Array[], delayMs: number, end: BodyStep): (index: number) => BodyStep {
+	return (index) => {
+		const bytes = chunks[index];
+		return bytes ? { delayMs, bytes } : end;
+	};
+}
+
+function headersAfter(delayMs: number, signal: AbortSignal | null | undefined): Promise<void> {
+	return new Promise((resolve, reject) => {
+		const pendingHeaders = setTimeout(resolve, delayMs);
+		signal?.addEventListener(
+			"abort",
+			() => {
+				clearTimeout(pendingHeaders);
+				reject(signal.reason);
+			},
+			{ once: true },
+		);
+	});
+}
+
+/** Resolves `fetch()` after `headersDelayMs`, then serves the body one scheduled step per read. */
+function scheduledBodyFetch(step: (index: number) => BodyStep, headersDelayMs = 0) {
+	return vi.fn(async (_url: string, { signal }: RequestInit) => {
+		if (headersDelayMs > 0) await headersAfter(headersDelayMs, signal);
+		let index = 0;
+		let pendingChunk: ReturnType<typeof setTimeout> | undefined;
+		const body = new ReadableStream<Uint8Array>(
+			{
+				start(controller) {
+					signal?.addEventListener(
+						"abort",
+						() => {
+							clearTimeout(pendingChunk);
+							controller.error(signal.reason);
+						},
+						{ once: true },
+					);
+				},
+				pull(controller) {
+					const next = step(index);
+					index += 1;
+					if (next === "close") {
+						controller.close();
+						return;
+					}
+					if (next === "stall") return new Promise<void>(() => {});
+					return new Promise<void>((resolve) => {
+						pendingChunk = setTimeout(() => {
+							controller.enqueue(next.bytes);
+							resolve();
+						}, next.delayMs);
+					});
+				},
+			},
+			{ highWaterMark: 0 },
+		);
+		return new Response(body);
+	});
+}
+
+function pendingHeadersFetch() {
+	return vi.fn(
+		(_url: string, { signal }: RequestInit) =>
+			new Promise<Response>((_resolve, reject) =>
+				signal?.addEventListener("abort", () => reject(signal.reason), { once: true }),
+			),
+	);
+}
+
 afterEach(() => {
 	clearPublicStatsDataCacheForTests();
 	vi.unstubAllGlobals();
@@ -232,6 +317,128 @@ describe("public Hyperliquid stats data", () => {
 			}
 		},
 	);
+
+	it("loads a Vault response body that keeps arriving for longer than 20 seconds", async () => {
+		vi.useFakeTimers();
+		vi.stubGlobal("fetch", scheduledBodyFetch(chunkSteps(splitBytes(vaultJsonBytes(), 30), 1_000, "close")));
+		try {
+			const outcome = fetchPublicVaults("Testnet").then(
+				(rows) => ({ rows }),
+				(error: unknown) => ({ error }),
+			);
+			await vi.advanceTimersByTimeAsync(30_000);
+			expect(await outcome).toEqual({ rows: normalizePublicVaults(vaultFixture(), "Testnet") });
+			expect(vi.getTimerCount()).toBe(0);
+		} finally {
+			vi.useRealTimers();
+		}
+	});
+
+	it("loads a Vault response whose headers take 15 s and whose body follows 15 s later", async () => {
+		vi.useFakeTimers();
+		vi.stubGlobal("fetch", scheduledBodyFetch(chunkSteps([vaultJsonBytes()], 15_000, "close"), 15_000));
+		try {
+			const outcome = fetchPublicVaults("Testnet").then(
+				(rows) => ({ rows }),
+				(error: unknown) => ({ error }),
+			);
+			await vi.advanceTimersByTimeAsync(30_000);
+			expect(await outcome).toEqual({ rows: normalizePublicVaults(vaultFixture(), "Testnet") });
+			expect(vi.getTimerCount()).toBe(0);
+		} finally {
+			vi.useRealTimers();
+		}
+	});
+
+	it.each([
+		{ when: "response headers never arrive", deadlineMs: 20_000, createFetch: pendingHeadersFetch },
+		{
+			when: "headers at 15 s, then the body stalls",
+			deadlineMs: 15_000 + 20_000,
+			createFetch: () => scheduledBodyFetch(() => "stall", 15_000),
+		},
+		{
+			when: "headers at 15 s, then 1 byte every 10 s",
+			deadlineMs: 300_000,
+			createFetch: () => scheduledBodyFetch(() => ({ delayMs: 10_000, bytes: new TextEncoder().encode(" ") }), 15_000),
+		},
+		{
+			when: "the body stalls after 5 s of chunks",
+			deadlineMs: 5_000 + 20_000,
+			createFetch: () =>
+				scheduledBodyFetch(chunkSteps(splitBytes(vaultJsonBytes().subarray(0, -1), 5), 1_000, "stall")),
+		},
+		{
+			when: "only empty chunks follow 5 s of body",
+			deadlineMs: 5_000 + 20_000,
+			createFetch: () =>
+				scheduledBodyFetch(
+					chunkSteps(splitBytes(vaultJsonBytes().subarray(0, -1), 5), 1_000, {
+						delayMs: 1_000,
+						bytes: new Uint8Array(0),
+					}),
+				),
+		},
+		{
+			when: "the body trickles a chunk every 10 s",
+			deadlineMs: 300_000,
+			createFetch: () => scheduledBodyFetch(() => ({ delayMs: 10_000, bytes: new TextEncoder().encode(" ") })),
+		},
+	])("ends the Vault request with a TimeoutError at $deadlineMs ms when $when", async ({ createFetch, deadlineMs }) => {
+		vi.useFakeTimers();
+		const fetchMock = createFetch();
+		vi.stubGlobal("fetch", fetchMock);
+		try {
+			const outcome = fetchPublicVaults("Testnet").catch((error: unknown) => error);
+			await vi.advanceTimersByTimeAsync(deadlineMs - 1);
+			const signal = fetchMock.mock.calls[0][1].signal;
+			expect(signal?.aborted).toBe(false);
+			await vi.advanceTimersByTimeAsync(1);
+			expect(signal?.aborted).toBe(true);
+			expect(await outcome).toMatchObject({ name: "TimeoutError" });
+			expect(vi.getTimerCount()).toBe(0);
+		} finally {
+			vi.useRealTimers();
+		}
+	});
+
+	it("keeps the caller's abort reason after Vault body progress and clears every timer", async () => {
+		vi.useFakeTimers();
+		const caller = new AbortController();
+		const callerReason = new DOMException("Query cancelled", "AbortError");
+		const fetchMock = scheduledBodyFetch(chunkSteps(splitBytes(vaultJsonBytes().subarray(0, -1), 5), 1_000, "stall"));
+		vi.stubGlobal("fetch", fetchMock);
+		try {
+			const outcome = fetchPublicVaults("Testnet", caller.signal).catch((error: unknown) => error);
+			await vi.advanceTimersByTimeAsync(10_000);
+			const signal = fetchMock.mock.calls[0][1].signal;
+			expect(signal?.aborted).toBe(false);
+			caller.abort(callerReason);
+			expect(signal?.aborted).toBe(true);
+			expect(await outcome).toBe(callerReason);
+			expect(vi.getTimerCount()).toBe(0);
+		} finally {
+			vi.useRealTimers();
+		}
+	});
+
+	it("rejects with the caller's own reason when the caller aborted before the Vault request, and leaves no timer", async () => {
+		vi.useFakeTimers();
+		const caller = new AbortController();
+		const callerReason = { cancelled: "before the request" };
+		caller.abort(callerReason);
+		const fetchMock = vi.fn((_url: string, { signal }: RequestInit) =>
+			Promise.reject(signal?.aborted ? signal.reason : new Error("The request started without the caller's abort")),
+		);
+		vi.stubGlobal("fetch", fetchMock);
+		try {
+			await expect(fetchPublicVaults("Testnet", caller.signal)).rejects.toBe(callerReason);
+			expect(fetchMock).toHaveBeenCalledOnce();
+			expect(vi.getTimerCount()).toBe(0);
+		} finally {
+			vi.useRealTimers();
+		}
+	});
 
 	it("accepts a streamed JSON body exactly at the byte limit", async () => {
 		const limit = PUBLIC_STATS_DATA_LIMITS.vaults.maximumContentLength;
