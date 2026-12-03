@@ -29,6 +29,8 @@ const mocks = vi.hoisted(() => ({
 	capturedOnGoToTrade: undefined as (() => void) | undefined,
 	activeTab: "account" as "markets" | "trade" | "account",
 	geo: { actionsBlocked: false, tradeRestricted: false, isError: false },
+	shareModalMounts: 0,
+	shareModalUnmounts: 0,
 }));
 
 vi.mock("@/hooks/wallet/use-wallet-session", () => ({
@@ -117,9 +119,20 @@ vi.mock("@/lib/hyperliquid", () => ({
 	}),
 }));
 
-vi.mock("@/components/trade/positions/position-pnl-share-modal", () => ({
-	PositionPnlShareModal: () => null,
-}));
+vi.mock("@/components/trade/positions/position-pnl-share-modal", async () => {
+	const { useEffect } = await import("react");
+	return {
+		PositionPnlShareModal: ({ position }: { position: unknown }) => {
+			useEffect(() => {
+				mocks.shareModalMounts += 1;
+				return () => {
+					mocks.shareModalUnmounts += 1;
+				};
+			}, []);
+			return position ? <div data-testid="pnl-share-open" /> : null;
+		},
+	};
+});
 
 vi.mock("@/components/dashboard/dashboard-chrome", () => ({
 	DashboardHeader: () => null,
@@ -308,6 +321,8 @@ describe("MobilePositionsTab fixes (K1, B1-01, B1-02)", () => {
 		mocks.capturedOnGoToTrade = undefined;
 		mocks.activeTab = "account";
 		mocks.geo = { actionsBlocked: false, tradeRestricted: false, isError: false };
+		mocks.shareModalMounts = 0;
+		mocks.shareModalUnmounts = 0;
 	});
 
 	afterEach(() => {
@@ -387,6 +402,35 @@ describe("MobilePositionsTab fixes (K1, B1-01, B1-02)", () => {
 			'button[aria-label^="Filter positions by direction:"]',
 		);
 		expect(direction?.textContent).toContain("Short");
+	});
+
+	it("keeps one open share dialog while the list turns pending or confirmed-empty and back", () => {
+		act(() => root.render(<PositionsTabHarness />));
+		act(() => container.querySelector<HTMLButtonElement>("[data-position-pnl-share]")?.click());
+		expect(container.querySelector('[data-testid="pnl-share-open"]')).not.toBeNull();
+		expect([mocks.shareModalMounts, mocks.shareModalUnmounts]).toEqual([1, 0]);
+
+		const steps: Array<Partial<Pick<typeof mocks, "positions" | "positionsLoading" | "positionsStale">>> = [
+			{ positionsStale: true },
+			{ positionsStale: false },
+			{ positionsLoading: true },
+			{ positionsLoading: false },
+			{ positions: [] },
+			{ positions: [btcPosition] },
+		];
+		for (const step of steps) {
+			Object.assign(mocks, step, { subVersion: mocks.subVersion + 1 });
+			act(() => {
+				for (const listener of subListeners) listener();
+			});
+			expect(
+				container.querySelector('[data-testid="mobile-position-filter-row"]'),
+				JSON.stringify(step),
+			).not.toBeNull();
+			expect(container.querySelector('[data-testid="pnl-share-open"]'), JSON.stringify(step)).not.toBeNull();
+			expect([mocks.shareModalMounts, mocks.shareModalUnmounts], JSON.stringify(step)).toEqual([1, 0]);
+		}
+		expect(container.querySelector("[data-position-pnl-share]")).not.toBeNull();
 	});
 
 	it("keeps the filter row above a confirmed empty account (M6)", () => {

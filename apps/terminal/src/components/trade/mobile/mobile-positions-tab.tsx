@@ -31,6 +31,7 @@ import { PositionPnlShareModal } from "../positions/position-pnl-share-modal";
 import { MobilePositionActions } from "./mobile-position-actions";
 import { MobilePositionCard } from "./mobile-position-card";
 import type { MobileDataScrollMode } from "./mobile-positions-view";
+import { useMobileAccountViewIdentity } from "./use-mobile-account-view-identity";
 import type { MobileDisclosureSetState } from "./use-mobile-disclosure-set";
 import { type MobilePositionFilterState, useMobilePositionFilterState } from "./use-mobile-position-filters";
 import { useMobileTerminalTab } from "./use-mobile-terminal-tab";
@@ -47,9 +48,8 @@ export function MobilePositionsTab({ scrollMode = "contained", disclosureState, 
 	const { address, isConnected } = useWalletSession();
 	const { clientKey, env } = useHyperliquid();
 	const ownerKey = address?.toLowerCase() ?? null;
-	const filterIdentity = isConnected && ownerKey ? `${env}:${ownerKey}` : null;
-	const localFilterState = useMobilePositionFilterState(filterIdentity);
-	const positionFilters = filterState?.identity === filterIdentity ? filterState : localFilterState;
+	const localFilterState = useMobilePositionFilterState(useMobileAccountViewIdentity());
+	const positionFilters = filterState ?? localFilterState;
 	const navigateToMarket = useMarketNavigation();
 	const { activeTab, setActiveTab } = useMobileTerminalTab();
 	const { setSide } = useOrderEntryActions();
@@ -114,6 +114,7 @@ export function MobilePositionsTab({ scrollMode = "contained", disclosureState, 
 
 	const pnlShareModal = (
 		<PositionPnlShareModal
+			key="pnl-share"
 			position={pnlShare.value}
 			onOpenChange={(open) => {
 				if (!open) pnlShare.clear();
