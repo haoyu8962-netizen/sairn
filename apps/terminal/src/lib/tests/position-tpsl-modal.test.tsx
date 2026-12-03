@@ -1671,6 +1671,27 @@ describe("PositionTpSlModal live data", () => {
 		expect(getButton(container, "Confirm").disabled).toBe(true);
 	});
 
+	it("keeps the position values of a form that closes on Confirm while its request runs", async () => {
+		vi.useFakeTimers();
+		try {
+			testState.keepClosedDialogMounted = true;
+			renderModal();
+			act(() => setInputValue(getInput(container, "Take Profit"), "27500"));
+			const labels = ["Entry Price", "Liquidation Price", "Unrealized P&L"];
+			const shown = labels.map((label) => getInfoRowValue(container, label));
+			expect(shown[0]).toBe("$28,601");
+			expect(shown[2]).toBe("-$1.11(-0.4%)");
+
+			await act(async () => getButton(container, "Confirm").click());
+
+			expect(testState.placeOrder).toHaveBeenCalledTimes(1);
+			expect(container.querySelector('[data-testid="position-risk-dialog"][data-open="false"]')).not.toBeNull();
+			expect(labels.map((label) => getInfoRowValue(container, label))).toEqual(shown);
+		} finally {
+			vi.useRealTimers();
+		}
+	});
+
 	it("keeps the placeholders of a form that closes while the wallet session resolves", () => {
 		testState.keepClosedDialogMounted = true;
 		renderModal();

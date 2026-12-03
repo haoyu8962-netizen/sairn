@@ -383,6 +383,7 @@ function PositionTpSlModalBody({ open, position, isMobile, onOpenChange, onSubmi
 		openOrdersStatus === "error";
 	const holdsForm = submitted || isResolving || (isConnected && !!address && identityMatches && dataPending);
 	const positionValuesCurrent = !positionLoading && !positionError && !positionStale;
+	const dialogShown = open && !submitted;
 	const liveForm =
 		!holdsForm &&
 		isConnected &&
@@ -395,7 +396,7 @@ function PositionTpSlModalBody({ open, position, isMobile, onOpenChange, onSubmi
 			: null;
 	useLayoutEffect(() => {
 		if (!holdsForm) heldFormRef.current = liveForm;
-		if (open) shownPositionValuesCurrentRef.current = !holdsForm && positionValuesCurrent;
+		if (dialogShown) shownPositionValuesCurrentRef.current = !holdsForm && positionValuesCurrent;
 	});
 
 	function handleSubmitStart() {
@@ -434,7 +435,7 @@ function PositionTpSlModalBody({ open, position, isMobile, onOpenChange, onSubmi
 				quoteSymbol={held.quoteSymbol}
 				collateralSymbol={collateralSymbol}
 				sizeSymbol={sizeSymbol}
-				positionValuesCurrent={!open && shownPositionValuesCurrentRef.current}
+				positionValuesCurrent={!dialogShown && shownPositionValuesCurrentRef.current}
 				sessionIdentity={sessionIdentity}
 				executionStateRef={executionStateRef}
 				infoClient={info}
