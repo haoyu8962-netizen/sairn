@@ -663,13 +663,16 @@ describe("PositionTpSlModal live data", () => {
 		expect(container.textContent).not.toContain("No active positions.");
 	});
 
-	it("shows no position instead of a form for a position whose size is zero", () => {
-		if (testState.position) testState.position = { ...testState.position, szi: "0" };
-		renderModal();
+	it.each(["0", "0.0", "-0", "", "abc"])(
+		"shows no position instead of a form for a position whose size is zero or unreadable: %j",
+		(szi) => {
+			if (testState.position) testState.position = { ...testState.position, szi };
+			renderModal();
 
-		expect(container.textContent).toContain("No active positions.");
-		expect(container.querySelector('input[aria-label="Take Profit"]')).toBeNull();
-	});
+			expect(container.textContent).toContain("No active positions.");
+			expect(container.querySelector('input[aria-label="Take Profit"]')).toBeNull();
+		},
+	);
 
 	it("passes exchange strings to the precision-preserving TP/SL path", () => {
 		if (testState.position) {
@@ -1642,6 +1645,27 @@ describe("PositionTpSlModal live data", () => {
 		expect(container.querySelector('[data-slot="data-pending"]')).toBeNull();
 		expect(getInput(container, "Take Profit").value).toBe("");
 	});
+
+	it.each(["failed", "stale"] as const)(
+		"marks the pending status busy while the orders stream resubscribes over a %s positions snapshot",
+		(state) => {
+			testState.position = null;
+			if (state === "failed") testState.positionError = true;
+			else testState.positionStale = true;
+			testState.openOrdersStatus = "subscribing";
+			renderModal();
+			const pendingBusy = () => container.querySelector('[data-slot="data-pending"]')?.getAttribute("aria-busy");
+			expect(pendingBusy()).toBe("true");
+
+			testState.openOrdersStatus = "active";
+			act(() => {
+				root.render(modalElement(positionRef));
+			});
+
+			expect(container.querySelector('input[aria-label="Take Profit"]')).toBeNull();
+			expect(pendingBusy()).toBe("false");
+		},
+	);
 
 	it.each(["position snapshot", "wallet session"] as const)(
 		"marks the pending status busy while the %s is awaited although the orders stream failed",
