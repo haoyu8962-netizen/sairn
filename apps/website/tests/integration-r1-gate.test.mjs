@@ -23,6 +23,7 @@ import { readReleaseFiles } from "../integrations/release-files.mjs";
 import { checkFiles, loadRuleSet } from "../scripts/content-rules/checker.mjs";
 import { marketQaSchema } from "../src/lib/learn/schema.ts";
 import { fixtureLeaks } from "./built/page-rules.mjs";
+import { allSwitches, childEnvironment } from "./child-environment.mjs";
 import { copyOfWebsite, readJson, release, writeJson } from "./market-config-copy.mjs";
 
 const WEBSITE_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
@@ -101,8 +102,7 @@ test("F's fixture check no longer reads the word fixture in a name, a path or a 
 });
 
 function run(args, cwd) {
-	const env = { ...process.env, ASTRO_TELEMETRY_DISABLED: "1" };
-	for (const name of Object.keys(env)) if (name.startsWith("WEBSITE_") || name === "NODE_TEST_CONTEXT") delete env[name];
+	const env = childEnvironment(allSwitches, { ASTRO_TELEMETRY_DISABLED: "1" });
 	return new Promise((done) => {
 		const child = spawn(process.execPath, args, { cwd, env });
 		let output = "";

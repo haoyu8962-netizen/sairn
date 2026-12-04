@@ -13,6 +13,7 @@ import { mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "nod
 import { join } from "node:path";
 import test from "node:test";
 import { readReleaseFiles } from "../integrations/release-files.mjs";
+import { allSwitches, childEnvironment } from "./child-environment.mjs";
 import { copyOfWebsite, readJson, release, writeJson } from "./market-config-copy.mjs";
 
 const DIST_TESTS = [
@@ -26,8 +27,7 @@ const DIST_TESTS = [
 ];
 
 function run(args, cwd) {
-	const env = { ...process.env, ASTRO_TELEMETRY_DISABLED: "1" };
-	for (const name of Object.keys(env)) if (name.startsWith("WEBSITE_") || name === "NODE_TEST_CONTEXT") delete env[name];
+	const env = childEnvironment(allSwitches, { ASTRO_TELEMETRY_DISABLED: "1" });
 	return new Promise((done) => {
 		const child = spawn(process.execPath, args, { cwd, env });
 		let output = "";

@@ -13,13 +13,13 @@ import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node
 import { join } from "node:path";
 import test from "node:test";
 import { findAll, normalizedText, parseHtml } from "./built/html.mjs";
+import { allSwitches, childEnvironment } from "./child-environment.mjs";
 import { copyOfWebsite, release } from "./market-config-copy.mjs";
 
 const DIST_TESTS = ["tests/built/buttons.test.mjs", "tests/built/markets.test.mjs", "tests/built/i18n-site.test.mjs", "tests/built/learn-no-fixtures.test.mjs"];
 
 function run(args, cwd) {
-	const env = { ...process.env, ASTRO_TELEMETRY_DISABLED: "1" };
-	for (const name of Object.keys(env)) if (name.startsWith("WEBSITE_") || name === "NODE_TEST_CONTEXT") delete env[name];
+	const env = childEnvironment(allSwitches, { ASTRO_TELEMETRY_DISABLED: "1" });
 	return new Promise((done) => {
 		const child = spawn(process.execPath, args, { cwd, env });
 		let output = "";

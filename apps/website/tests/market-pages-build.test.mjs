@@ -18,10 +18,11 @@ import { MARKET_REGISTRY } from "../src/config/market-registry.ts";
 import { buildMarketCatalog } from "../src/lib/markets/catalog.ts";
 import { FIXTURE_COINS, FIXTURE_DEX, FIXTURE_PRE_IPO_TERMS, FIXTURE_SNAPSHOT_DEX } from "../src/lib/markets/fixtures.ts";
 import { testCatalogInput } from "./market-qa-files.mjs";
-import { parseLedger } from "../src/lib/publication/ledger.ts";
+import { parseLedger, preflightEnabled } from "../src/lib/publication/ledger.ts";
 import { B_FIXTURE_PROVIDERS } from "../src/lib/publication/navigation.ts";
 import { distFile } from "../src/lib/publication/paths.ts";
 import { byName, findAll, hasAttr, normalizedText, parseHtml } from "./built/html.mjs";
+import { childEnvironment } from "./child-environment.mjs";
 import { expectedMarketFiles, fixtureBuildPublication, ownMarketPages } from "./market-build-expectations.mjs";
 import {
 	allRuleProblems,
@@ -57,8 +58,7 @@ after(() => {
 
 function build(outDir, env) {
 	const script = `const { build } = await import("astro"); await build({ root: ${JSON.stringify(WEBSITE_ROOT)}, outDir: ${JSON.stringify(outDir)}, cacheDir: ${JSON.stringify(CACHE_DIR)}, logLevel: "error" }); process.exit(0);`;
-	const clean = { ...process.env };
-	for (const name of ["WEBSITE_FIXTURES", "WEBSITE_PREFLIGHT", "WEBSITE_PUBLICATION_MODE", "WEBSITE_RELEASE_DIR", "NODE_TEST_CONTEXT"]) delete clean[name];
+	const clean = childEnvironment(["WEBSITE_FIXTURES", "WEBSITE_PUBLICATION_MODE", "WEBSITE_RELEASE_DIR", "NODE_TEST_CONTEXT"]);
 	const result = spawnSync(process.execPath, ["--input-type=module", "-e", script], {
 		cwd: WEBSITE_ROOT,
 		env: { ...clean, ASTRO_TELEMETRY_DISABLED: "1", WEBSITE_RELEASE_DIR: RELEASE_DIR, ...env },
@@ -78,7 +78,7 @@ try {
 }
 
 // The same providers and the same committed ledger as the build (site.ts).
-const PUBLICATION = await fixtureBuildPublication(parseLedger(ledgerJson));
+const PUBLICATION = await fixtureBuildPublication(parseLedger(ledgerJson, { preflight: preflightEnabled() }));
 const OWN = ownMarketPages(PUBLICATION);
 const SNAPSHOT_DEXES = testCatalogInput(true).snapshot.dexes;
 const MIGRATIONS = testCatalogInput(true).migrations;
@@ -645,8 +645,7 @@ function brokenBuild(name, change, inspect = undefined) {
 		cpSync(join(WEBSITE_ROOT, "tests/fixtures/content"), content, { recursive: true });
 		change(join(content, "market-qa"));
 		const script = `const { build } = await import("astro"); await build({ root: ${JSON.stringify(WEBSITE_ROOT)}, outDir: ${JSON.stringify(out)}, cacheDir: ${JSON.stringify(cache)}, logLevel: "error" }); process.exit(0);`;
-		const clean = { ...process.env };
-		for (const variable of ["WEBSITE_FIXTURES", "WEBSITE_PREFLIGHT", "WEBSITE_PUBLICATION_MODE", "WEBSITE_RELEASE_DIR", "NODE_TEST_CONTEXT"]) delete clean[variable];
+		const clean = childEnvironment(["WEBSITE_FIXTURES", "WEBSITE_PUBLICATION_MODE", "WEBSITE_RELEASE_DIR", "NODE_TEST_CONTEXT"]);
 		const result = spawnSync(process.execPath, ["--input-type=module", "-e", script], {
 			cwd: WEBSITE_ROOT,
 			env: { ...clean, ASTRO_TELEMETRY_DISABLED: "1", WEBSITE_RELEASE_DIR: join(cache, "release"), WEBSITE_FIXTURES: "1", WEBSITE_FIXTURE_CONTENT: content },

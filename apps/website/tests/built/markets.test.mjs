@@ -11,7 +11,7 @@ import ledgerJson from "../../src/data/publish-ledger.json" with { type: "json" 
 import { buildMarketCatalog } from "../../src/lib/markets/catalog.ts";
 import { FIXTURE_COINS, FIXTURE_DEX, FIXTURE_SNAPSHOT_DEX } from "../../src/lib/markets/fixtures.ts";
 import { testCatalogInput } from "../market-qa-files.mjs";
-import { parseLedger } from "../../src/lib/publication/ledger.ts";
+import { parseLedger, preflightEnabled } from "../../src/lib/publication/ledger.ts";
 import { distFile } from "../../src/lib/publication/paths.ts";
 import { resolvePublication } from "../../src/lib/publication/registry.ts";
 import { allRuleProblems, marketFacts } from "../markets-html-rules.mjs";
@@ -26,7 +26,7 @@ const FILES = listFiles(DIST).map((file) => relative(DIST, file));
 // important 1): a real article or contract may carry any of them (learn/testing-fixture, FIXTUREX). D's fixture
 // provider says which pages are fixtures, by its flag: no file of dist/, of any kind, lies at or below one of them.
 test("no file of the ordinary build lies at or below a page of D's fixture provider", async () => {
-	const publication = await resolvePublication({ providers: loadMarketProviders(), ledger: parseLedger(ledgerJson), mode: "build", fixtures: true });
+	const publication = await resolvePublication({ providers: loadMarketProviders(), ledger: parseLedger(ledgerJson, { preflight: preflightEnabled() }), mode: "build", fixtures: true });
 	const fixturePaths = [...new Set(publication.pages.filter((page) => page.fixture).map((page) => page.path))];
 	assert.ok(fixturePaths.length > 5, "D's fixture provider reports its pages");
 	assert.ok(fixturePaths.every((path) => path !== "/" && path.endsWith("/") && !/^\/(?:[a-z-]+\/)?markets\/$/.test(path)), "no directory page of the real markets is a fixture's");
@@ -38,7 +38,7 @@ test("the files under /markets/ are the market pages the registry generates from
 	const publication = await resolvePublication({
 		// Work package D's providers (market-providers.mjs): the pages under /markets/ are theirs alone.
 		providers: loadMarketProviders(),
-		ledger: parseLedger(ledgerJson),
+		ledger: parseLedger(ledgerJson, { preflight: preflightEnabled() }),
 		mode: "build",
 	});
 	const catalog = buildMarketCatalog(testCatalogInput(false));

@@ -13,16 +13,15 @@ import { provider as existingProvider } from "../src/lib/publication/providers/e
 import { provider as fixtureProvider } from "../src/lib/publication/providers/fixtures.ts";
 import { provider as homeProvider } from "../src/lib/publication/providers/home.ts";
 import { resolvePublication } from "../src/lib/publication/registry.ts";
+import { childEnvironment } from "./child-environment.mjs";
 import { bFixtureIds, fixturePlanEntries } from "./fixture-inventory.mjs";
 
 const WEBSITE_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const SCRIPT = join(WEBSITE_ROOT, "scripts/publication-plan.mjs");
 
-/** The caller's environment without the publication switches, plus `extra`. */
+/** The caller's environment without the fixture and mode switches (WEBSITE_PREFLIGHT=1 stays), plus `extra`. */
 function environment(extra = {}) {
-	const env = { ...process.env };
-	for (const name of ["WEBSITE_FIXTURES", "WEBSITE_PREFLIGHT", "WEBSITE_PUBLICATION_MODE"]) delete env[name];
-	return { ...env, ...extra };
+	return childEnvironment(["WEBSITE_FIXTURES", "WEBSITE_PUBLICATION_MODE"], extra);
 }
 
 function runPlan(args, env) {

@@ -21,6 +21,7 @@ import test, { after } from "node:test";
 import { fileURLToPath } from "node:url";
 import { readReleaseFiles } from "../../integrations/release-files.mjs";
 import { checkFiles, loadRuleSet } from "../../scripts/content-rules/checker.mjs";
+import { childEnvironment } from "../child-environment.mjs";
 
 const WEBSITE_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "../..");
 const FIXTURES = join(WEBSITE_ROOT, "tests/fixtures/content");
@@ -57,9 +58,8 @@ function run(args, env) {
 }
 
 function environment(name) {
-	const env = { ...process.env };
-	for (const variable of ["WEBSITE_FIXTURES", "WEBSITE_PREFLIGHT", "WEBSITE_PUBLICATION_MODE", "WEBSITE_FIXTURE_CONTENT", "WEBSITE_RELEASE_DIR"]) delete env[variable];
-	return { ...env, ASTRO_TELEMETRY_DISABLED: "1", WEBSITE_FIXTURES: "1", WEBSITE_FIXTURE_CONTENT: CONTENT, WEBSITE_RELEASE_DIR: join(WORK, name, "release") };
+	const drop = ["WEBSITE_FIXTURES", "WEBSITE_PUBLICATION_MODE", "WEBSITE_FIXTURE_CONTENT", "WEBSITE_RELEASE_DIR"];
+	return childEnvironment(drop, { ASTRO_TELEMETRY_DISABLED: "1", WEBSITE_FIXTURES: "1", WEBSITE_FIXTURE_CONTENT: CONTENT, WEBSITE_RELEASE_DIR: join(WORK, name, "release") });
 }
 
 const PLAN_FILE = join(WORK, "plan.json");

@@ -28,6 +28,7 @@ import { FIXTURE_COINS } from "../../src/lib/markets/fixtures.ts";
 import { EXISTING_PAGES } from "../../src/lib/publication/providers/existing.ts";
 import { readReleaseFiles } from "../../integrations/release-files.mjs";
 import { SITE_URL } from "../../src/config/brand.ts";
+import { allSwitches, childEnvironment } from "../child-environment.mjs";
 import { fixtureEntriesIn } from "../fixture-inventory.mjs";
 import { checkNoFixtures, loadSite as loadI18nSite } from "../i18n-site-checks.mjs";
 import { testSiteCatalog } from "../market-qa-files.mjs";
@@ -47,9 +48,7 @@ after(() => rmSync(WORK, { recursive: true, force: true }));
 
 /** The caller's environment without any publication switch, plus `extra`. */
 function environment(extra) {
-	const env = { ...process.env, ASTRO_TELEMETRY_DISABLED: "1" };
-	for (const name of Object.keys(env)) if (name.startsWith("WEBSITE_") || name === "NODE_TEST_CONTEXT") delete env[name];
-	return { ...env, ...extra };
+	return childEnvironment(allSwitches, { ASTRO_TELEMETRY_DISABLED: "1", ...extra });
 }
 
 function run(script, args, env) {

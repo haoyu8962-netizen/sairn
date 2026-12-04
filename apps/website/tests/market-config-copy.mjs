@@ -18,6 +18,7 @@ import { cpSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, symlinkSync,
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
+import { childEnvironment } from "./child-environment.mjs";
 
 export const WEBSITE_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 /** The market test files that assert states. */
@@ -327,8 +328,7 @@ export async function refreshFeatured(website) {
 }
 
 export function run(args, cwd, root) {
-	const env = { ...process.env };
-	for (const name of ["NODE_TEST_CONTEXT", "WEBSITE_FIXTURES", "WEBSITE_PREFLIGHT", "WEBSITE_PUBLICATION_MODE", "WEBSITE_RELEASE_DIR"]) delete env[name];
+	const env = childEnvironment(["NODE_TEST_CONTEXT", "WEBSITE_FIXTURES", "WEBSITE_PUBLICATION_MODE", "WEBSITE_RELEASE_DIR"]);
 	env.ASTRO_TELEMETRY_DISABLED = "1";
 	// Release manifests of a build in the copy (work package B's release-files integration) stay in the copy.
 	env.WEBSITE_RELEASE_DIR = join(root, "release");

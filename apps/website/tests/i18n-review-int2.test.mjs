@@ -21,6 +21,7 @@ import * as releaseFiles from "../integrations/release-files.mjs";
 const { FIXTURE_INVENTORY_FILE, finishBuild, MANIFEST_ROUTE } = publication;
 import { directoryLinkProblem } from "./built/button-rules.mjs";
 import { findAll, parseHtml } from "./built/html.mjs";
+import { allSwitches, childEnvironment } from "./child-environment.mjs";
 import { copyOfWebsite } from "./market-config-copy.mjs";
 
 const WEBSITE_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
@@ -183,8 +184,7 @@ test("B minor 1: the directory link is exempt only in its row's last cell, with 
 const PLAN = join(WEBSITE_ROOT, "scripts/publication-plan.mjs");
 
 function start(args, cwd = WEBSITE_ROOT) {
-	const env = { ...process.env, ASTRO_TELEMETRY_DISABLED: "1" };
-	for (const name of Object.keys(env)) if (name.startsWith("WEBSITE_") || name === "NODE_TEST_CONTEXT") delete env[name];
+	const env = childEnvironment(allSwitches, { ASTRO_TELEMETRY_DISABLED: "1" });
 	const child = spawn(process.execPath, args, { cwd, env });
 	let output = "";
 	const lines = [];

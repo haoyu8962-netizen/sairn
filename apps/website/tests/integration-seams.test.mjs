@@ -27,6 +27,7 @@ import { marketQaLookup } from "../src/lib/markets/qa.ts";
 import { MARKET_PROVIDERS, marketRoutePages } from "../src/lib/markets/route-pages.ts";
 import { siteCatalogInput } from "../src/lib/markets/site-catalog.ts";
 import { parseHtml } from "./built/html.mjs";
+import { childEnvironment } from "./child-environment.mjs";
 import { marketQaFilesOnDisk } from "./market-qa-files.mjs";
 import { closedPricingProblems, leverageProblems } from "./markets-html-rules.mjs";
 
@@ -48,8 +49,8 @@ test("a: two routes that generate the same URL fail the build instead of keeping
 			`try { await build({ root: ${JSON.stringify(WEBSITE_ROOT)}, outDir: ${JSON.stringify(join(work, "dist"))}, cacheDir: ${JSON.stringify(join(work, "cache"))}, logLevel: "error", integrations: [conflict] }); } catch (error) { console.error(String(error?.message ?? error)); process.exit(1); }`,
 			"process.exit(0);",
 		].join("\n");
-		const env = { ...process.env, ASTRO_TELEMETRY_DISABLED: "1", WEBSITE_RELEASE_DIR: join(work, "release") };
-		for (const name of ["WEBSITE_FIXTURES", "WEBSITE_PREFLIGHT", "WEBSITE_PUBLICATION_MODE", "NODE_TEST_CONTEXT"]) delete env[name];
+		const drop = ["WEBSITE_FIXTURES", "WEBSITE_PUBLICATION_MODE", "NODE_TEST_CONTEXT"];
+		const env = childEnvironment(drop, { ASTRO_TELEMETRY_DISABLED: "1", WEBSITE_RELEASE_DIR: join(work, "release") });
 		const result = spawnSync(process.execPath, ["--input-type=module", "-e", script], { cwd: WEBSITE_ROOT, env, encoding: "utf8" });
 		assert.notEqual(result.status, 0, `the build with two routes for /terms/ succeeded:\n${result.stdout}\n${result.stderr}`);
 		assert.match(`${result.stdout}\n${result.stderr}`, /Could not render `\/terms\/?` from route `\/\[page\]`/);

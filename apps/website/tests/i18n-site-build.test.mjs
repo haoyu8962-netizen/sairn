@@ -26,6 +26,7 @@ import { commonText } from "../src/i18n/common.ts";
 import { LOCALES, localeOfPath } from "../src/i18n/locales.ts";
 import { B_FIXTURE_PROVIDERS, B_PROVIDERS } from "../src/lib/publication/navigation.ts";
 import { byName, closest, findAll, hasAttr, normalizedText } from "./built/html.mjs";
+import { childEnvironment } from "./child-environment.mjs";
 import {
 	checkCanonical,
 	checkHreflang,
@@ -47,11 +48,9 @@ mkdirSync(join(WEBSITE_ROOT, ".release"), { recursive: true });
 const WORK = mkdtempSync(join(WEBSITE_ROOT, ".release/i18n-site-test-"));
 test.after(() => rmSync(WORK, { recursive: true, force: true }));
 
-/** The caller's environment without any publication switch, plus `extra`. */
+/** The caller's environment without any publication switch but WEBSITE_PREFLIGHT=1, plus `extra`. */
 function environment(extra = {}) {
-	const env = { ...process.env };
-	for (const name of Object.keys(env)) if (name.startsWith("WEBSITE_")) delete env[name];
-	return { ...env, ...extra };
+	return childEnvironment((name) => name.startsWith("WEBSITE_"), extra);
 }
 
 function build(name, extra = {}, prepare = () => {}) {

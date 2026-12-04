@@ -26,6 +26,7 @@ import { getLocale, localeOfPath } from "../../src/i18n/locales.ts";
 import { formatValue } from "../../src/lib/values/format.ts";
 import { readValue } from "../../src/lib/values/registry.ts";
 import { readReleaseFiles } from "../../integrations/release-files.mjs";
+import { childEnvironment } from "../child-environment.mjs";
 import { byName, closest, findAll, hasAttr, normalizedText, parseHtml, walk } from "./html.mjs";
 
 const WEBSITE_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "../..");
@@ -43,9 +44,8 @@ after(() => {
 });
 
 function environment(extra) {
-	const env = { ...process.env };
-	for (const name of ["WEBSITE_FIXTURES", "WEBSITE_PREFLIGHT", "WEBSITE_PUBLICATION_MODE", "WEBSITE_FIXTURE_CONTENT", "WEBSITE_RELEASE_DIR"]) delete env[name];
-	return { ...env, ASTRO_TELEMETRY_DISABLED: "1", ...extra };
+	const drop = ["WEBSITE_FIXTURES", "WEBSITE_PUBLICATION_MODE", "WEBSITE_FIXTURE_CONTENT", "WEBSITE_RELEASE_DIR"];
+	return childEnvironment(drop, { ASTRO_TELEMETRY_DISABLED: "1", ...extra });
 }
 
 function run(args, env) {
