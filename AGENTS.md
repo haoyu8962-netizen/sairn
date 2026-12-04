@@ -225,6 +225,7 @@ pnpm --dir apps/terminal exec vitest run \
   src/lib/tests/trade-header-mobile-actions.test.tsx \
   src/lib/tests/agent-registration-session.test.ts \
   src/lib/tests/agent-storage-scope.test.ts \
+  src/lib/tests/agent-session-key-disconnect-cross-tab.test.ts \
   src/lib/tests/agent-storage-forward-compat.test.ts \
   src/lib/tests/cross-tab-nonce-manager.test.ts \
   src/lib/tests/hl-react-wallet.test.ts \

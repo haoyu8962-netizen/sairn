@@ -11,6 +11,7 @@ import {
 	type AgentStorageRemovalResult,
 	type AgentStorageWriteOptions,
 	type AgentWalletMetadata,
+	advanceSessionAgentGeneration,
 	inspectAgentStorageRecord,
 	markAgentApprovalSubmissionStartedAndVerify,
 	removeAgentFromStorageAndVerify,
@@ -981,6 +982,13 @@ export async function activateAgentOwnerForRegistration(
 	return result ?? { status: "failed", reason: "lock_unavailable" };
 }
 
+function retireSessionScopedAgents(
+	env: HyperliquidEnv,
+	owner: Address,
+): { status: "failed"; reason: "write_failed" } | null {
+	return advanceSessionAgentGeneration(env, owner) ? null : { status: "failed", reason: "write_failed" };
+}
+
 export async function closeAgentRegistrationSessionAndRemove(
 	env: HyperliquidEnv,
 	owner: Address,
@@ -1026,14 +1034,14 @@ export async function closeAgentRegistrationSessionAndRemove(
 		const write = writeSessionRecord(env, owner, next);
 		if (write.status === "failed") return write;
 
-		const removal = removeAgentFromStorageAndVerify(env, owner);
-		if (removal.status === "failed") {
+		const retired = retireSessionScopedAgents(env, owner) ?? removeAgentFromStorageAndVerify(env, owner);
+		if (retired.status === "failed") {
 			if (options.restoreOnFailure !== false) {
 				const createdActive = createSessionRecord("active");
 				const active = createdActive ? copyRegistrationCoordination(createdActive, current.record) : null;
 				if (active) writeSessionRecord(env, owner, active);
 			}
-			return removal;
+			return retired;
 		}
 
 		const ownerCleaned = await clearMatchingActiveOwner(env, owner);

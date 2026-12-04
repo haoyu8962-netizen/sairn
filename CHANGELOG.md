@@ -220,6 +220,14 @@ changes, not evidence that a build has been deployed or accepted on real devices
 
 ### Fixed
 
+- Link mobile device offers the QR only after Hyperliquid answers the Mobile Agent approval with its documented
+  acknowledgement (`{"status":"ok","response":{"type":"default"}}`). The pinned SDK also resolves other answers,
+  including `{}`, as success; such an answer now shows that the request status could not be confirmed, offers no QR
+  and lets the user approve again.
+- Disconnecting in one tab no longer lets another tab's session-only trading key (`Stay Connected` off) come back
+  after the same wallet logs in again. Each verified disconnect retires the session-only keys that other tabs of this
+  browser still hold for that owner, so the next connection there approves a new Agent; `Stay Connected` keys,
+  which every tab shares, behave as before.
 - A staking request signed by a wallet other than the account's owner no longer blocks new Vault and Staking actions.
   The request was discarded before it was sent, yet the Staking page reported its outcome as unknown and kept the
   `Pending funds operation` notice: unless matching history and balance changes turned up, Vault and Staking

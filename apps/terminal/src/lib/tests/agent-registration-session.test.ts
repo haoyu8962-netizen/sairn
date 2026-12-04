@@ -36,6 +36,7 @@ const OWNER = "0x1111111111111111111111111111111111111111";
 const OTHER_OWNER = "0x2222222222222222222222222222222222222222";
 const AGENT_STORAGE_KEY = `hyperliquid_agent_Mainnet_${OWNER}`;
 const SESSION_STORAGE_KEY = `hyperliquid_agent_registration_session_Mainnet_${OWNER}`;
+const SESSION_AGENT_GENERATION_KEY = `hyperliquid_agent_session_generation_Mainnet_${OWNER}`;
 const SESSION_LOCK_NAME = `hyperliquid_agent_registration_session:Mainnet:${OWNER}`;
 const ACTIVE_OWNER_STORAGE_KEY = "hyperliquid_active_agent_owner";
 const ACTIVE_OWNER_LOCK_NAME = `${ACTIVE_OWNER_STORAGE_KEY}:lock`;
@@ -853,6 +854,8 @@ describe("Agent registration session coordination", () => {
 
 		const exactSessionCandidate = window.sessionStorage.getItem(AGENT_STORAGE_KEY);
 		if (!exactSessionCandidate) throw new Error("Expected session-scoped candidate");
+		const sessionGeneration = window.sessionStorage.getItem(SESSION_AGENT_GENERATION_KEY);
+		if (!sessionGeneration) throw new Error("Expected the candidate's session-key generation");
 		window.sessionStorage.clear();
 		expect(await captureAgentRegistrationEpoch("Mainnet", OWNER, { resumePublicKey: publicKey })).toEqual({
 			status: "failed",
@@ -869,6 +872,7 @@ describe("Agent registration session coordination", () => {
 			reason: "registration_reset_required",
 		});
 		window.sessionStorage.setItem(AGENT_STORAGE_KEY, exactSessionCandidate);
+		window.sessionStorage.setItem(SESSION_AGENT_GENERATION_KEY, sessionGeneration);
 		expect(await captureAgentRegistrationEpoch("Mainnet", OWNER, { resumePublicKey: publicKey })).toEqual(captured);
 		window.sessionStorage.clear();
 		expect(

@@ -296,6 +296,12 @@ permissions.
 | Unchecked (default) | `sessionStorage` | Current browser tab/session, or until an explicit disconnect |
 | Checked | `localStorage` | Across restarts of this browser and origin until an explicit disconnect, reset or revocation |
 
+An explicit disconnect in any tab also ends the session-scoped keys of the
+other tabs of this browser for that owner: they stay unusable after the same
+wallet logs in again, and that tab's next connection approves a new Agent
+(`docs/runtime-guardrails.md` §1). `Stay Connected` keys are shared by every
+tab and are removed by the disconnect itself.
+
 The preference is stored under
 `hyperliquid.persist_trading_connection`. Agent records remain keyed by
 environment and lowercase owner address:
