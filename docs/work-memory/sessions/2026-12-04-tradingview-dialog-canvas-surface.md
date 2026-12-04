@@ -52,6 +52,12 @@
 - **第二轮（同日，提交 `6e0b8f8a4` 之后）**：运营方选中图表类型下拉菜单的「Bars」一项说「这个弹窗的背景色还是没变 请你i检查下」。原因是上一轮只改了带 `data-dialog-name` 的弹窗，下拉菜单按「无遮罩的浮层用抬升色」有意留成了 `#1d1e26`。按运营方的要求，`--tv-color-popup-background`、`--themed-color-popup-background`、`--themed-color-primary-popup` 也改用 `--tv-dialog-bg`，描边的选择器加上 `[class*="menuWrap-"]`。上文「菜单……没有动」「Time Interval 下拉菜单仍是 `rgb(29, 30, 38)`」描述的是第一轮的状态。这与应用自己的菜单（`bg-overlay`）不同，是有意的。
   - 浏览器（同样是脚本读取与截图）：图表类型菜单的外框与 11 个菜单项都是 `rgb(15, 26, 31)`，边框 `1px solid`，选中项是 `rgba(237, 238, 242, 0.15)`，分隔线不变。没有逐个打开其它菜单（周期、右键菜单、图例菜单等）；提示气泡与输入框仍是抬升色。
   - 测试：同一组 7 个文件 164 项通过；把深色样式表的 `--themed-color-popup-background` 改回 `var(--tv-raised-bg)` 后新用例失败，随后还原。
+- **第三轮（同日，提交 `415ff4e03` 之后）**：运营方问提示气泡、输入框和工具栏为什么不一起改。我答：没改是因为把范围卡在了「弹窗」上；按应用自己的做法，工具栏（终端深色要求页面、面板、图表一整片连续背景）和输入框（弹窗内输入框用弹窗同色加边框）改成背景色是一致的，提示气泡按应用做法应保持抬升色，要改的话更一致的方向是换成 `#212d33`。运营方选「三样都改」。
+  - 改动：工具栏规则（`.layout__area--top`、`.layout__area--left`、`.chart-controls-bar`）的背景从 `--tv-raised-bg` 改为 `--tv-bg`；`--themed-color-input-bg`、`--themed-color-input-disabled-bg`、`--themed-color-rename-input-background`、`--themed-color-common-tooltip-bg`、`--themed-color-tooltip-background` 改用 `--tv-dialog-bg`；搜索输入框规则的回退值改为 `--tv-bg`；描边选择器加上 `[class*="common-tooltip__body-"]`。提示气泡的描边是我加的：同色之后它没有任何边缘。
+  - 仍是 `--tv-raised-bg` 的：`tree-bg`、`content-item-bg`、`indicators-hint-background`、`button-bg`、`scroll-bg` 与五个 `container-fill-*-neutral*`。这些不在运营方点名的三样里，没有动，也没有逐个确认它们各自画在哪里。
+  - 浏览器（脚本读取与截图；第一次读数时运营方正好把应用切到了浅色，我临时把 iframe 的 `theme-light` 类换成 `theme-dark` 读了一次，随后运营方切回深色，下面是深色下重新加载后的读数）：顶部与左侧工具栏 `rgb(15, 26, 31)`，各自的 1px 分隔线还在；悬停「图表设置」按钮出现的提示气泡 `rgb(15, 26, 31)`、`1px solid` 描边；图表设置弹窗里的下拉框在截图上是背景色加边框。上文第一、二轮里「提示气泡与输入框仍是抬升色」描述的是当时的状态。
+  - 测试：同一组 7 个文件 164 项通过；把深色样式表的工具栏背景改回 `var(--tv-raised-bg)` 后 `chart-theme-colors` 失败，随后还原。
+  - 没有覆盖：新底色上输入框边框与占位文字的对比度没有测量；`.chart-controls-bar` 在当前布局里不存在，没有读到；浅色主题这一轮只看了一眼截图，没有读数（规则对浅色的取值与之前相同，都是 `#ffffff`）。
 
 ## 后续与替代关系
 

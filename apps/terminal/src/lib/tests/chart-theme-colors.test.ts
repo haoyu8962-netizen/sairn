@@ -58,7 +58,7 @@ describe("chart theme colors", () => {
 		});
 	});
 
-	it("keeps the dark chart canvas separate from elevated interactive chrome", () => {
+	it("keeps the raised colour defined and draws the chart chrome and inputs on the canvas colour", () => {
 		for (const stylesheet of TRADINGVIEW_THEME_STYLESHEETS) {
 			expect(stylesheet).toContain("--tv-app-bg: #0f1a1f;");
 			expect(stylesheet).toContain("--tv-raised-bg: #1d1e26;");
@@ -67,27 +67,32 @@ describe("chart theme colors", () => {
 				"html,\nbody,\n.chart-page,\n.chart-container,\n.layout__area--center {\n\tbackground: var(--tv-bg) !important;",
 			);
 			expect(stylesheet).toContain(
-				".layout__area--top,\n.layout__area--left,\n.chart-controls-bar {\n\tbackground: var(--tv-raised-bg) !important;",
+				".layout__area--top,\n.layout__area--left,\n.chart-controls-bar {\n\tbackground: var(--tv-bg) !important;\n\tbackground-color: var(--tv-bg) !important;",
 			);
 			expect(stylesheet).toContain(
 				'[class*="search"] input,\n[class*="Search"] input,\ninput[class*="search"],\ninput[class*="Search"] {',
 			);
-			expect(stylesheet).toContain("background-color: var(--themed-color-input-bg, var(--tv-raised-bg)) !important;");
+			expect(stylesheet).toContain("background-color: var(--themed-color-input-bg, var(--tv-bg)) !important;");
 		}
 	});
 
-	it("draws dark TradingView dialogs and menus on the canvas colour with a border", () => {
+	it("draws dark TradingView dialogs, menus, tooltips and inputs on the canvas colour, floating ones with a border", () => {
 		for (const stylesheet of TRADINGVIEW_THEME_STYLESHEETS) {
 			expect(stylesheet).toContain("--tv-dialog-bg: var(--tv-app-bg);");
 			expect(stylesheet).toContain("--themed-color-dialog-background: var(--tv-dialog-bg);");
 			expect(stylesheet).toContain("--themed-color-properties-dialog-tab-bg: var(--tv-dialog-bg);");
 			expect(stylesheet).toContain(
-				'html.theme-dark div:has(> [data-dialog-name]),\nhtml.theme-dark [class*="menuWrap-"] {\n\tborder: 1px solid var(--tv-border) !important;\n}',
+				'html.theme-dark div:has(> [data-dialog-name]),\nhtml.theme-dark [class*="menuWrap-"],\nhtml.theme-dark [class*="common-tooltip__body-"] {\n\tborder: 1px solid var(--tv-border) !important;\n}',
 			);
 			expect(stylesheet).toContain("--tv-color-popup-background: var(--tv-dialog-bg);");
 			expect(stylesheet).toContain("--themed-color-popup-background: var(--tv-dialog-bg);");
 			expect(stylesheet).toContain("--themed-color-primary-popup: var(--tv-dialog-bg);");
-			expect(stylesheet).toContain("--themed-color-common-tooltip-bg: var(--tv-raised-bg);");
+			expect(stylesheet).toContain("--themed-color-common-tooltip-bg: var(--tv-dialog-bg);");
+			expect(stylesheet).toContain("--themed-color-tooltip-background: var(--tv-dialog-bg);");
+			expect(stylesheet).toContain("--themed-color-input-bg: var(--tv-dialog-bg);");
+			expect(stylesheet).toContain("--themed-color-input-disabled-bg: var(--tv-dialog-bg);");
+			expect(stylesheet).toContain("--themed-color-rename-input-background: var(--tv-dialog-bg);");
+			expect(stylesheet).toContain("--themed-color-input-border: color-mix(in srgb, #ffffff1f 60%, transparent);");
 		}
 	});
 

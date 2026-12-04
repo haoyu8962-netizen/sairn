@@ -90,9 +90,10 @@ changes, not evidence that a build has been deployed or accepted on real devices
 
 ### Changed
 
-- Dark theme: the dialogs and drop-down menus the TradingView chart opens (Indicators, Chart settings, the chart
-  type and interval menus and the others) now use the terminal background colour instead of the raised navy-grey,
-  with a thin outline as their edge. Chart tooltips and inputs keep the raised colour; the light theme is unchanged.
+- Dark theme: the TradingView chart's toolbars, dialogs (Indicators, Chart settings and the others), drop-down
+  menus, tooltips and inputs now use the terminal background colour instead of the raised navy-grey, so the chart
+  reads as one surface with the rest of the terminal; dialogs, menus and tooltips get a thin outline as their edge.
+  The light theme is unchanged.
 - The desktop account tables (Positions, Open Orders, TWAP, histories, Balances and the others) no longer
   show scrollbars. They still scroll with the mouse wheel, a trackpad, touch and the arrow keys; Shift + wheel
   scrolls a wide table sideways. The Positions table keeps each row's Limit, Market and Reverse buttons and

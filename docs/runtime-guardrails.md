@@ -749,19 +749,21 @@ mobile regressions.
 - TradingView theme CSS runs inside the iframe, so application CSS variables
   do not inherit into it. Define its semantic background variables inside
   `apps/terminal/public/tradingview-theme-{dark,light}.css`: the canvas uses
-  the terminal dark background `#0F1A1F`; raised or interactive layers
-  (toolbars, tooltips, inputs) use `#1D1E26` (the shared `bg-surface` dark
-  value) and are never flattened into the canvas color. Dialogs and
-  drop-down menus the library opens (Indicators, Chart settings and every
-  other element that wraps a `data-dialog-name` node; the chart type,
-  interval and other `menuWrap-` menus) are the exception since 2026-12-04,
-  by the operator's decision: in the dark theme they take the canvas color
-  through `--tv-dialog-bg`, as the application's own modals take the page
-  color (`bg-modal`), and because the library draws no backdrop behind them,
-  a 1px `--tv-border` outline is their edge; do not remove it. This differs
-  on purpose from the application's own menus, which stay on the raised
-  `bg-overlay`. Light dialogs and menus were already the canvas white and
-  are unchanged. `chart-theme-colors` pins the variables and the outline in
+  the terminal dark background `#0F1A1F`. Since 2026-12-04, by the operator's
+  decision, the chart's own chrome and floating layers take that canvas color
+  in the dark theme instead of the raised `#1D1E26`: the top and left
+  toolbars (`--tv-bg`, separated from the canvas by their `--tv-border`
+  lines), and, through `--tv-dialog-bg`, the dialogs the library opens
+  (every element that wraps a `data-dialog-name` node), its drop-down menus
+  (`menuWrap-`), its tooltips (`common-tooltip__body-`) and its inputs. The
+  library draws no backdrop behind a dialog, a menu or a tooltip, so a 1px
+  `--tv-border` outline is their edge, and an input keeps its own border; do
+  not remove either. This differs on purpose from the application's own
+  menus and tooltips, which stay on the raised `bg-overlay`. `--tv-raised-bg`
+  (`#1D1E26`) stays defined for what was not part of that decision: buttons,
+  tree and list item fills, neutral container fills and the scroll track.
+  The light theme already drew all of these on the canvas white and is
+  unchanged. `chart-theme-colors` pins the variables and the outlines in
   both stylesheets. The interface accent in both stylesheets is neutral
   (ADR 0060): text, icons, borders and selection tints use the `--action`
   value of each theme (`#edeef2` dark, `#15171e` light); the solid fills the
