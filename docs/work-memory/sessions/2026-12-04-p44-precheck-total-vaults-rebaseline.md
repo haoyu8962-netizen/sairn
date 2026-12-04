@@ -7,10 +7,10 @@
   "kind": "task",
   "status": "recorded",
   "topics": ["static-hosting"],
-  "summary": "运营方要求做 p44 发布预检，只预检、不发布。在发布工作树按发布配置构建 main 2e8a5fd8a（三闸门全开），构建与全部预算通过，但总量余 805（门槛 1,000，差 195）、vaults-page 余 133（门槛 200，差 67），按手册第 8 节算不通过。运营方选「按建议重定」：总量基线 +500、vaults-page 基线 +150。同一提交的协议构建（无 .env.local，固定身份，配对关、开各一次）读数已记入性能基线文档。没有做任何 AWS 操作，没有打标签；p44 要在带这次改动的提交上重新预检和构建。",
+  "summary": "运营方要求做 p44 发布预检，只预检、不发布。在发布工作树按发布配置构建 main 2e8a5fd8a（三闸门全开），构建与全部预算通过，但总量余 805（门槛 1,000，差 195）、vaults-page 余 133（门槛 200，差 67），按手册第 8 节算不通过。运营方选「按建议重定」（总量基线 +500、vaults-page 基线 +150）；推送前的 Codex 只读审查指出 +500 抵不住构建身份带来的约 550 字节浮动，再问之后运营方把总量改为 +1,000。同一提交的协议构建（无 .env.local，固定身份，配对关、开各一次）读数已记入性能基线文档。没有做任何 AWS 操作，没有打标签；p44 要在带这次改动的提交上重新预检和构建。",
   "thread": null,
   "baseCommit": "2e8a5fd8a",
-  "commits": [],
+  "commits": ["6fe6a5abf"],
   "sources": [
     { "path": "docs/terminal-performance-baseline.md" },
     { "path": "scripts/check-client-bundle-budget.mjs" },
@@ -59,16 +59,16 @@
 
 其它检查：`_shell.html` 里 `gatu.ai` 无匹配，`assets/` 下含 `gatu.ai` 的文件 0 个；`dist-lambda` 只有 `index.mjs`（236,072 字节）与 `csp-report.mjs`（4,016 字节），`check-lambda` 输出 `Lambda entries are self-contained: index.mjs, csp-report.mjs`；`build-meta.json` 的提交、发布号与三个闸门（`mobileSync.enabled`、`cctpDeposits.mainnetSponsoredWallet`、`privyFiatFunding.mainnet`）都是预期值。
 
-**重定基线。** 我向运营方报了两项差值，建议总量基线 +500、`vaults-page` 基线 +150，另一条路是先削减体积；运营方回复「按建议重定」。两个数是我提的整数，不是某个改动的测量增量：
+**重定基线。** 我向运营方报了两项差值，建议总量基线 +500、`vaults-page` 基线 +150，另一条路是先削减体积；运营方回复「按建议重定」，提交 `6fe6a5abf` 按这两个数改。推送前的 Codex 只读审查（见下）指出：+500 之后发布配置余 1,305，而手册第 8 节记录同一份代码换构建身份后总量可差约 470–550 字节，合入后在新提交上重新预检可能再次低于 1,000。我把这一点连同「改为 +1,000」和「保持 +500」两个选项问了运营方，运营方选「改为 +1,000（推荐）」。两个数都是我提的整数，不是某个改动的测量增量：
 
-- 总量 `totalGzipBaselineBytes` 3,741,608 → 3,742,108。
-- `vaults-page` `baselineGzipBytes` 28,733 → 28,883。
+- 总量 `totalGzipBaselineBytes` 3,741,608 → 3,742,608（+1,000）。
+- `vaults-page` `baselineGzipBytes` 28,733 → 28,883（+150）。
 
 同一提交的协议构建（本会话的工作树，无 `.env.local`，构建前 `git status` 为空，复现规则的固定身份，配对关、开各构建一次，都退出 0）与改后的余量：
 
 | 预算 | 配对关 | 配对开 | 发布配置 | 改后余量（关 / 开 / 发布） |
 | --- | ---: | ---: | ---: | --- |
-| 总量 | 3,747,759 | 3,750,518 | 3,750,803 | 4,349 / 1,590 / 1,305 |
+| 总量 | 3,747,759 | 3,750,518 | 3,750,803 | 4,849 / 2,090 / 1,805 |
 | `vaults-page` | 31,610 | 31,601 | 31,600 | 273 / 282 / 283 |
 
 完整读数表与来由在[性能基线](../../terminal-performance-baseline.md)的「Total and `vaults-page` re-baseline before release p44」一节。
@@ -76,10 +76,13 @@
 ## 验证与限制
 
 - 改后用新基线对配对开的协议产物重跑 `check-client-bundle-budget.mjs`，退出 0。配对关的产物已被第二次构建覆盖，没有用新基线重跑；它的余量是按读数算的。
-- `node --test scripts/check-client-bundle-budget.test.mjs`、`pnpm memory:check`、`pnpm memory:test`、`git diff --check` 的结果见提交说明所在的 PR 描述。没有跑终端单测与浏览器套件：改动只有预算脚本里的两个数、注释和文档。
-- 每种状态只构建了一次。上一节（持仓修复重定）记录过同一棵树配对关的总量两次读数最多差 636 字节。
+- 在本工作树（Node 22.15.0）运行：`node --test scripts/check-client-bundle-budget.test.mjs` 19 项通过；`pnpm memory:check` 输出 `Work-memory records verified.`；`pnpm memory:test` 12 项通过；`git diff --check` 无输出。这些是对 `6fe6a5abf` 的工作区跑的；审查之后的修改提交前又跑了一遍，结果相同（见该提交之后的 PR 描述）。`biome check` 对 `scripts/check-client-bundle-budget.mjs` 报「No files were processed」：这个文件不在 Biome 的检查范围内。没有跑终端单测与浏览器套件：改动只有预算脚本里的两个数、注释和文档。
+- **Codex 只读审查**（手册第 7 节，`gpt-6.2-sol`、`low`，一轮，审 `6fe6a5abf`）：8.0/10，1 项 major、4 项 minor、1 项 nit，预算数字与跨文档算术逐项验算一致。处理：major（重定基线缺少规则要求的记录）成立，基线文档补了完整构建命令、图清单、路由预加载字节（配对关的产物已被覆盖，写「not read」）与静态加运行时合计；minor「没有 CI 身份复测」成立，没有补测，写进了未做项，以 PR 的 `Production Builds` 读数为准；minor「`vaults-page` 暂缓的出处指错、与持仓修复一节的桌面运行时结论冲突」成立，已改出处并写明发布预检按发布配置判定；minor「四项检查没有出处」成立，即上一条；minor「最小整数缺少依据」成立，引出上面总量改为 +1,000 的决定，措辞同时改掉；nit「上一节」指代错误成立，已改。修改之后没有再审。
+- 每种状态只构建了一次。性能基线文档里紧接在本次一节下面的持仓修复重定一节，记录过同一棵树配对关的总量两次读数最多差 636 字节。
+- `thread: null`：没有取得本会话的任务标识。
 - `vaults-page` 自 2026-12-02 上调以来约 320 字节的增长来自哪些 PR，没有测量。
 - 桌面运行时增量没有动：协议构建配对关余 165、配对开余 278，发布配置余 328。配对关的读数在已记录的波动范围内，PR 构建仍可能在没有源码改动时在这一项失败。
+- `vaults-page` 发布配置余 283，只比门槛多 83；单个 chunk 随构建身份浮动多少没有测量。
 - 没有做任何 AWS 操作，没有打标签，没有发布。
 
 ## 后续与替代关系

@@ -188,12 +188,13 @@ const budgets = {
 	// the same bytes, so pairing on keeps main's 1,090. Pairing-off totals of one tree differed between runs by up to
 	// 636 bytes, so that state measured +8,874 and, with caches removed, +8,238; it has 3,849 left. The 13 lazily
 	// loaded message catalogs take +2,912 of the raise (docs/terminal-performance-baseline.md).
-	// Raised 2026-12-04 by +500 before release p44, by the operator's decision: the p44 release precheck of main
+	// Raised 2026-12-04 by +1,000 before release p44, by the operator's decision: the p44 release precheck of main
 	// 2e8a5fd8 read 3,750,803 in the release configuration, 805 bytes under the limit, where the precheck asks for
 	// 1,000. No source change is behind it; the raise above kept only main's 1,090 with pairing on. Fixed-identity Node
 	// 22.15.0 builds of 2e8a5fd8 without .env.local read 3,747,759 pairing off and 3,750,518 pairing on, so the room
-	// becomes 4,349 and 1,590, and 1,305 in the release configuration (docs/terminal-performance-baseline.md).
-	totalGzipBaselineBytes: 3_742_108,
+	// becomes 4,849 and 2,090, and 1,805 in the release configuration: a release build that reads 550 higher under
+	// another build identity still keeps 1,255 (docs/terminal-performance-baseline.md).
+	totalGzipBaselineBytes: 3_742_608,
 	totalGzipAllowedIncreaseBytes: 10_000,
 	tradeStartup: {
 		requiredRouteIds: ["__root__", "/trade/$symbol"],
