@@ -1728,14 +1728,20 @@ function declareFocusRevealTest(width: (typeof STICKY_POSITION_WIDTHS)[number]) 
 				const bottom = viewport.getBoundingClientRect().top + viewport.clientTop + viewport.clientHeight;
 				const box = target.getBoundingClientRect();
 				viewport.scrollTop = box.top + box.height / 2 - bottom;
+				const placed = target.getBoundingClientRect();
 				return {
 					target: target.getAttribute("aria-label") ?? target.textContent?.trim() ?? target.tagName,
-					cut: target.getBoundingClientRect().bottom - bottom,
+					cut: placed.bottom - bottom,
+					shown: bottom - placed.top,
 				};
 			}, root);
 			expect(
 				placedBelow.cut,
 				`${locale} ${placedBelow.target} is cut by the bottom edge before the press`,
+			).toBeGreaterThan(1);
+			expect(
+				placedBelow.shown,
+				`${locale} part of ${placedBelow.target} is inside the bottom edge before the press`,
 			).toBeGreaterThan(1);
 			const belowPress = await press("Tab", "Tab onto a control cut off at the bottom edge");
 			expect
@@ -1832,10 +1838,11 @@ function declareFocusRevealTest(width: (typeof STICKY_POSITION_WIDTHS)[number]) 
 					return {
 						target: target.getAttribute("aria-label") ?? target.textContent?.trim() ?? target.tagName,
 						cut: rtl ? placed.right - start : start - placed.left,
+						shown: rtl ? start - placed.left : placed.right - start,
 						range,
 					};
 				}
-				return { target: null, cut: 0, range };
+				return { target: null, cut: 0, shown: 0, range };
 			}, root);
 			expect
 				.soft(
@@ -1847,6 +1854,10 @@ function declareFocusRevealTest(width: (typeof STICKY_POSITION_WIDTHS)[number]) 
 				expect(
 					placedHeader.cut,
 					`${locale} ${placedHeader.target} is cut by the inline-start edge before the press`,
+				).toBeGreaterThan(1);
+				expect(
+					placedHeader.shown,
+					`${locale} part of ${placedHeader.target} is inside the inline-start edge before the press`,
 				).toBeGreaterThan(1);
 				const headerPress = await press(
 					"Shift+Tab",
