@@ -238,6 +238,9 @@ changes, not evidence that a build has been deployed or accepted on real devices
 ### Fixed
 
 - The PNL share dialog no longer shows a thin rectangular frame around the share card and its buttons.
+- The PNL share card no longer cuts a long entry or mark price short with an ellipsis: the saved image places the
+  mark price after the entry price it measured, and the desktop preview leaves the two prices more room. Two prices
+  that together need more than the row still end in an ellipsis.
 - Positions and their dialogs (2026-12-03 review of both surfaces):
   - A HIP-3 position whose market or collateral token has not loaded shows its PnL, margin, funding and value as
     a bare number instead of a guessed USDC amount, and Share PnL waits for the collateral. The Market Close,

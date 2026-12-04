@@ -4,6 +4,7 @@ import {
 	buildPositionPnlShareUrl,
 	createPositionPnlShareQrDataUrl,
 	downloadPositionPnlSharePng,
+	layoutPositionPnlSharePrices,
 	type PositionPnlShareImageModel,
 	type PositionPnlSharePalette,
 	readPositionPnlSharePalette,
@@ -81,6 +82,34 @@ describe("position PNL share URL", () => {
 });
 
 describe("position PNL share filename", () => {
+	it("keeps the mark price in its usual column while both prices fit there", () => {
+		expect(layoutPositionPnlSharePrices(80, 80)).toEqual({ entryWidth: 102, markX: 144, markWidth: 138 });
+		expect(layoutPositionPnlSharePrices(102, 138)).toEqual({ entryWidth: 102, markX: 144, markWidth: 138 });
+	});
+
+	it("moves the mark price instead of cutting a price that still fits on the row", () => {
+		expect(layoutPositionPnlSharePrices(112, 112)).toEqual({ entryWidth: 112, markX: 154, markWidth: 128 });
+		expect(layoutPositionPnlSharePrices(60, 170)).toEqual({ entryWidth: 70, markX: 112, markWidth: 170 });
+		expect(layoutPositionPnlSharePrices(120, 120)).toEqual({ entryWidth: 120, markX: 162, markWidth: 120 });
+	});
+
+	it("never lets a price reach the QR code or the other price", () => {
+		for (const [entry, mark] of [
+			[130, 130],
+			[40, 300],
+			[300, 40],
+			[300, 300],
+			[0, 0],
+			[101, 140],
+		]) {
+			const layout = layoutPositionPnlSharePrices(entry, mark);
+			expect(26 + layout.entryWidth + 16).toBeLessThanOrEqual(layout.markX);
+			expect(layout.markX + layout.markWidth).toBe(282);
+			expect(layout.entryWidth).toBeGreaterThanOrEqual(Math.min(entry, 120));
+			expect(layout.markWidth).toBeGreaterThanOrEqual(Math.min(mark, 120));
+		}
+	});
+
 	it("returns a portable PNG filename", () => {
 		expect(sanitizePositionPnlShareFilename(" SAIRN / BTC:* PNL.png ")).toBe("SAIRN-BTC-PNL.png");
 		expect(sanitizePositionPnlShareFilename("CON")).toBe("position-CON.png");
