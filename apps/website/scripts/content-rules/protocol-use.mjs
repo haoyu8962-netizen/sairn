@@ -17,7 +17,9 @@
 //      all `cjkVocabulary` words ("在交易视图里一步质押" is not);
 //   2. its sentence matches none of `sentenceDeny` (the reader, this site, an interface, an offer, money to earn) and,
 //      for an English word, every word of the sentence is in `vocabulary` (adversarial review round 2: "with the blue
-//      control beside the chart", "from the sidebar", "with F2"; an interface needs no word from any list to be named);
+//      control beside the chart", "from the sidebar", "with F2"; an interface needs no word from any list to be named;
+//      a count of days right after a number, "183 days", "7-day", 183 天, 7 日, reads as the number, `dayCount`, here and
+//      in the Chinese clause, while day, 天 and 日 alone, up, per, 最高 and 最多 stay out: vocabulary study, round 7);
 //   3. the lines within `window` lines of it in its own section (a paragraph, heading, list item or table cell is one
 //      line; an <h2> line is the first line of the section it opens, so the lines above it see neither it nor anything
 //      after it, an <h3> or lower heading is a line of its section, so is an <h2> whose text has no letter or digit
@@ -125,7 +127,16 @@ weighted majority validator-set multiple sharing shared fall falls decrease decr
 changes changed future current existing even case cases event events prior full fully partly entire portion support
 supports supported improvement proposal proposals let lets allow allows allowed responsible called free
 level levels stay stays stayed force rather pay pays paid paying out affect affects affected say says said share shares
+mainnet queue initiated according
 `.trim().split(/\s+/);
+
+// A count of days right after a number ("183 days", "7-day", "183 天", "7 日") is a protocol parameter (vocabulary study
+// 2026-12-03 on the first article: the 183-day minimum and the 7-day unstaking queue). The unit is no word on its own, so
+// "the same day", "each day", 当天, 天天 and 日均 stay outside the vocabularies.
+const DAY_COUNT = {
+	latin: /(\p{N})[\s\u00a0\u2010\u2011-]*days?\b/giu,
+	cjk: /(\p{N})\s*[天日]/gu,
+};
 
 // Who else could stake or withdraw: a strict form (above) that names one of them is refused, because "staked by
 // deployers and users" or "a deployer that lists a market lets traders withdraw" says someone else does it.
@@ -154,6 +165,7 @@ const CJK_VOCABULARY = `
 在 于 於 与 與 和 及 以及 或者 或 并 並 而 但是 但 因此 所以 因为 因為 需要 需 必须 必須 须 須 应当 應當 应该 應該 应 應 可以 可 能够 能夠
 能 会 會 要 得 的 地 了 着 著 过 過 之 等 个 個 种 種 次 一些 一 些 一样 一樣 同样 同樣 用于 用於 用来 用來 承诺 承諾 有 没 沒 这 這 那
 通过 通過 按 内 內 发起 發起 逐步 完毕 完畢 即可 即 预计 預計 随着 隨著 随 隨 未来 未來 可能 允许 允許 多个 多個 多 共用 共享 同一个 同一個 同一
+主网 主網 队列 隊列 指出 表示 透过 透過
 `.trim().split(/\s+/).sort((a, b) => b.length - a.length);
 
 // The choice a deployer makes (see the head of this file). Only the deployer: the owner's decision names 部署方 and 部署者.
@@ -218,6 +230,7 @@ export const PROTOCOL_USE = {
 	others: new RegExp(OTHER_ACTORS.join("|"), "iu"),
 	nested: /\b(?:where|when|whose|while|whom|let|lets|allow|allows|allowed|enable|enables|enabled|help|helps)\b/iu,
 	cjkVocabulary: new Set(CJK_VOCABULARY),
+	dayCount: DAY_COUNT,
 	choice: CHOICE,
 };
 
@@ -239,6 +252,7 @@ export function protocolUseData(rules = PROTOCOL_USE) {
 		others: data(rules.others),
 		nested: data(rules.nested),
 		cjkVocabulary: [...rules.cjkVocabulary].sort(),
+		dayCount: rules.dayCount ? { latin: data(rules.dayCount.latin), cjk: data(rules.dayCount.cjk) } : null,
 		choice: rules.choice
 			? {
 					...Object.fromEntries(["word", "object", "subject", "between", "carryOn", "nested", "deny"].map((key) => [key, data(rules.choice[key])])),
@@ -251,9 +265,13 @@ export function protocolUseData(rules = PROTOCOL_USE) {
 
 const LATIN_WORD = /[\p{L}\p{N}]+(?:['-][\p{L}\p{N}]+)*/gu;
 
-/** Whether every word of `sentence` is in `vocabulary` (value tokens set aside; a number is a word). */
-function inVocabulary(sentence, vocabulary) {
-	const words = sentence.replace(/\{\{[^}]*\}\}/g, " ").toLowerCase().match(LATIN_WORD) ?? [];
+/**
+ * Whether every word of `sentence` is in `vocabulary` (value tokens set aside; a number is a word, and so is a number
+ * with its count of days, `dayCount`).
+ */
+function inVocabulary(sentence, vocabulary, dayCount = null) {
+	const counted = dayCount ? sentence.replace(dayCount.latin, "$1") : sentence;
+	const words = counted.replace(/\{\{[^}]*\}\}/g, " ").toLowerCase().match(LATIN_WORD) ?? [];
 	const known = (word) => vocabulary.has(word) || /^\p{N}+$/u.test(word);
 	return words.every((word) => {
 		const bare = word.replace(/'s$|s'$/, (end) => (end === "s'" ? "s" : ""));
@@ -275,9 +293,10 @@ function clauseOf(sentence, local) {
  * Whether a Chinese clause is all protocol words: its Han characters read longest word first (`cjkVocabulary` and
  * `extra`), its Latin words.
  */
-function inCjkVocabulary(clause, rules, extra = []) {
+function inCjkVocabulary(text, rules, extra = []) {
+	const clause = rules.dayCount ? text.replace(rules.dayCount.cjk, "$1") : text;
 	const latin = clause.match(/[\p{Script=Latin}\p{N}][\p{Script=Latin}\p{N}'-]*/gu) ?? [];
-	if (!inVocabulary(latin.join(" "), rules.vocabulary)) return false;
+	if (!inVocabulary(latin.join(" "), rules.vocabulary, rules.dayCount)) return false;
 	const han = clause.replace(/[^\p{Script=Han}]+/gu, "\n");
 	const words = [...rules.cjkVocabulary, ...extra].sort((a, b) => b.length - a.length);
 	for (const run of han.split("\n")) {
@@ -390,7 +409,7 @@ export function protocolUseTest(rules = PROTOCOL_USE) {
 		if (!inPhrase && !inRoleCell) return false;
 		if (seen.text !== text) Object.assign(seen, { text, shown: withoutDeployerChoices(text, rules) });
 		if (rules.sentenceDeny.test(seen.shown.slice(sentence.index, sentence.index + sentence.text.length))) return false;
-		if (/\p{Script=Latin}/u.test(match[0]) && !inVocabulary(sentence.text, rules.vocabulary)) return false;
+		if (/\p{Script=Latin}/u.test(match[0]) && !inVocabulary(sentence.text, rules.vocabulary, rules.dayCount)) return false;
 		const from = Math.max(section.lines[0], lineIndex - rules.window);
 		const to = Math.min(section.lines[1], lineIndex + rules.window) + 1;
 		const around = seen.shown.split("\n").slice(from, to).join("\n");

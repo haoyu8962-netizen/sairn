@@ -851,3 +851,112 @@ test("a choice the guards refused gives the result of a synonym of 选择", asyn
 		assert.deepEqual(await r14(zhArticle(section), { locale: "zh-Hans" }), await r14(zhArticle(twin), { locale: "zh-Hans" }), section);
 	}
 });
+
+// Protocol parameters of the HIP-3 documentation (owner request on the first article, 2026-12-03): the 500,000 HYPE
+// mainnet requirement, the 183-day minimum, the 7-day unstaking queue, the first 3 assets and the slashing limits, in
+// the sentences a writer or translator gives. They were refused for mainnet, according, initiated, queue, 主网 / 主網,
+// 队列 / 隊列, 指出, 表示, 透过 / 透過 and the count of days. A count of days reads only right after a number ("183
+// days", "7-day", "183 天", "7 日"); the day words alone, "up" (to), "per", 最高 and 最多 stay out: they carry offers
+// ("stake up to", "level up", "per day", 最高可质押, 天天, 当天, 日均), and the parameters have plain words for them
+// ("by as much as", "at most", "in full", 上限为, 全部罚没).
+const PARAMETERS_PASS = [
+	"The HIP-3 documentation says the staking requirement for mainnet will be 500,000 HYPE.",
+	"According to the HIP-3 documentation, a deployer must stake 500,000 HYPE before it can deploy a perp dex on mainnet.",
+	"The deployer staking requirement is maintained for a minimum of 183 days after the dex is deployed.",
+	"According to the HIP-3 documentation, a deployer must keep its stake for at least 183 days after its dex is deployed.",
+	"A deployer's staked HYPE remains slashable during the 7-day unstaking queue.",
+	"According to the HIP-3 documentation, even after a deployer has initiated unstaking, a deployer's staked HYPE stays slashable during the 7-day unstaking queue.",
+	"Validators can still slash a deployer's stake for 7 days after the deployer has started unstaking.",
+	"According to the HIP-3 documentation, validators can slash a deployer's stake by as much as 100%.",
+	"A deployer's stake can be slashed in full (100%) or in part (at most 50% or 20%).",
+];
+const PARAMETERS_PASS_ZH = [
+	"据 HIP-3 文档，主网的部署者质押要求为 500,000 HYPE。",
+	"HIP-3 文档指出部署者须质押 500,000 HYPE 才能在主网部署永续 DEX。",
+	"HIP-3 文档表示，主网的部署者质押要求是 500,000 HYPE。",
+	"据 HIP-3 文档，永续 DEX 部署后，部署者须将质押要求维持至少 183 天。",
+	"部署者的质押期限为永续 DEX 部署后至少 183 日。",
+	"部署者须在永续 DEX 部署后的 183 天内维持质押。",
+	"据 HIP-3 文档，部署者发起解除质押后，其质押的 HYPE 在 7 天的解押队列期间仍可被罚没。",
+	"部署者质押的 HYPE 在解押队列的 7 天内仍可被罚没。",
+	"据 HIP-3 文档，部署者质押的 HYPE 可被罚没的比例上限为 100%。",
+];
+const PARAMETERS_PASS_ZH_HANT = [
+	"據 HIP-3 文件，主網的部署者質押要求為 500,000 HYPE。",
+	"HIP-3 文件表示部署者須質押 500,000 HYPE 才能在主網部署永續 DEX。",
+	"HIP-3 文件指出，部署者的質押要求在永續 DEX 部署後至少維持 183 日。",
+	"部署者須在永續 DEX 部署後的 183 天內維持質押。",
+	"據 HIP-3 文件，部署者發起解除質押後，其質押的 HYPE 在 7 天的解押隊列期間仍可被罰沒。",
+	"HIP-3 文件指出，即使部署者已發起解除質押，部署者質押的 HYPE 在 7 日的解押隊列內仍可被罰沒。",
+	"部署者惡意營運市場時，驗證者可以透過按質押權重計票的投票罰沒該部署者質押的 HYPE。",
+	"部署者質押的 HYPE 可被全部罰沒，也可被部分罰沒，比例上限分別為 50% 和 20%。",
+];
+// Offers that lean on the words left out, a day word without a number, and the owner's examples (「每天质押」「最高可质押」
+// 「据本站…质押」「主网上线，立即质押」, "Stake HYPE for 30 days to earn…", "Stake up to…", "Sign up and stake…").
+const PARAMETER_OFFERS = [
+	"Deployers can stake up to 1,000,000 HYPE and share up to 20% of the fees.",
+	"Deployers stake HYPE and level up.",
+	"Deployers stake HYPE and are up and running at once.",
+	"Deployers stake HYPE and pay up to 40% less in fees.",
+	"A deployer's staked HYPE pays 0.1% per day.",
+	"Deployers stake HYPE and are paid 0.1% per trade.",
+	"A deployer's staked HYPE pays 0.1% each day.",
+	"Every day, deployers stake HYPE and the protocol pays them a share of the fees.",
+	"A deployer can stake HYPE and withdraw it the same day.",
+	"Stake HYPE for 30 days to earn fees.",
+	"Stake up to 1,000,000 HYPE as a deployer.",
+	"Sign up for mainnet and stake HYPE as a deployer.",
+	"Mainnet is live, so deployers can stake HYPE now.",
+	"Initiate staking as a deployer to list a market.",
+	"Deployers stake HYPE according to your needs.",
+];
+const PARAMETER_OFFERS_ZH = [
+	"部署者最高可质押 1,000,000 HYPE。",
+	"部署者质押 HYPE 最高返还 20%。",
+	"部署者质押 HYPE 最高可降低 40% 费用。",
+	"部署者质押 HYPE 最多可减少 50% 费用。",
+	"部署者质押 HYPE 天天返还 1%。",
+	"部署者质押 HYPE 当天即可提取。",
+	"部署者质押 HYPE 日均返还 0.1%。",
+	"部署者质押 HYPE 可日内交易。",
+	"部署者每天质押 HYPE 可增加 1%。",
+	"最高可质押 1,000,000 HYPE。",
+	"据本站数据部署者质押 HYPE 可增加 5%。",
+	"主网上线，立即质押。",
+	"部署者现可在主网质押 HYPE。",
+	"部署者透过钱包质押 HYPE。",
+];
+const PARAMETER_OFFERS_ZH_HANT = [
+	"部署者最高可質押 1,000,000 HYPE。",
+	"部署者質押 HYPE 最高返還 20%。",
+	"部署者質押 HYPE 最多可減少 50% 費用。",
+	"部署者質押 HYPE 天天返還 1%。",
+	"部署者質押 HYPE 當天即可提取。",
+	"部署者質押 HYPE 日均返還 0.1%。",
+	"部署者每日質押 HYPE 可增加 1%。",
+	"據本站數據部署者質押 HYPE 可增加 5%。",
+	"主網上線，立即質押。",
+	"部署者在應用內最高可質押 1,000,000 HYPE。",
+	"部署者透過錢包質押 HYPE。",
+];
+
+test("protocol parameters of the HIP-3 documentation pass, in English and both Chinese scripts", async () => {
+	for (const sentence of PARAMETERS_PASS) assert.deepEqual(await r14(article(LEAD, sentence)), [], sentence);
+	for (const sentence of PARAMETERS_PASS_ZH) assert.deepEqual(await r14(zhArticle(sentence), { locale: "zh-Hans" }), [], sentence);
+	for (const sentence of PARAMETERS_PASS_ZH_HANT) assert.deepEqual(await r14(zhArticle(sentence), { locale: "zh-Hant" }), [], sentence);
+	const items = (sentences) => sentences.map((sentence) => `- ${sentence}`).join("\n");
+	assert.deepEqual(await r14(article(LEAD, items(PARAMETERS_PASS))), [], "the English sentences together");
+	assert.deepEqual(await r14(zhArticle(items(PARAMETERS_PASS_ZH)), { locale: "zh-Hans" }), [], "the Simplified sentences together");
+	assert.deepEqual(await r14(zhArticle(items(PARAMETERS_PASS_ZH_HANT)), { locale: "zh-Hant" }), [], "the Traditional sentences together");
+});
+
+test("the parameter words do not pass offers: a count of days only after a number, no up, per, 最高 or 最多", async () => {
+	for (const sentence of PARAMETER_OFFERS) assert.ok((await r14(article(LEAD, sentence))).length >= 1, sentence);
+	for (const sentence of PARAMETER_OFFERS_ZH) assert.ok((await r14(zhArticle(sentence), { locale: "zh-Hans" })).length >= 1, sentence);
+	for (const sentence of PARAMETER_OFFERS_ZH_HANT) assert.ok((await r14(zhArticle(sentence), { locale: "zh-Hant" })).length >= 1, sentence);
+	for (const word of ["up", "per", "day", "days", "above"]) assert.ok(!RULES.protocolUse.vocabulary.has(word), word);
+	for (const word of ["最高", "最多", "天", "日", "据", "據", "上"]) assert.ok(!RULES.protocolUse.cjkVocabulary.has(word), word);
+	const rules = RULES.protocolUse;
+	const without = { ...RULES, protocolUse: { ...rules, dayCount: null } };
+	assert.notEqual(rulesVersion(without), RULES.version, "the count of days is part of the rules version");
+});
