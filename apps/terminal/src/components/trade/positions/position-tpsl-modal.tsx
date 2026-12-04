@@ -419,7 +419,7 @@ function PositionTpSlModalBody({ open, position, isMobile, onOpenChange, onSubmi
 		currentPosition &&
 		currentPositionSize &&
 		!currentPositionSize.eq(0)
-			? { position: currentPosition, currentTpSlInfo, quoteSymbol }
+			? { position: currentPosition, currentTpSlInfo, quoteSymbol, collateralSymbol }
 			: null;
 	const held = heldFormRef.current;
 	const liveStatusScreen = getPositionTpSlStatusScreen({
@@ -478,7 +478,7 @@ function PositionTpSlModalBody({ open, position, isMobile, onOpenChange, onSubmi
 				markSnapshotReady={markSnapshotReady}
 				currentTpSlInfo={held.currentTpSlInfo}
 				quoteSymbol={held.quoteSymbol}
-				collateralSymbol={collateralSymbol}
+				collateralSymbol={held.collateralSymbol}
 				sizeSymbol={sizeSymbol}
 				positionValuesCurrent={!dialogShown && shownPositionValuesCurrentRef.current}
 				sessionIdentity={sessionIdentity}
@@ -516,7 +516,7 @@ function PositionTpSlModalBody({ open, position, isMobile, onOpenChange, onSubmi
 			markSnapshotReady={markSnapshotReady}
 			currentTpSlInfo={liveForm.currentTpSlInfo}
 			quoteSymbol={liveForm.quoteSymbol}
-			collateralSymbol={collateralSymbol}
+			collateralSymbol={liveForm.collateralSymbol}
 			sizeSymbol={sizeSymbol}
 			positionValuesCurrent={positionValuesCurrent}
 			sessionIdentity={sessionIdentity}
@@ -534,6 +534,7 @@ interface HeldTpSlForm {
 	position: Position;
 	currentTpSlInfo: TpSlOrderInfo | undefined;
 	quoteSymbol: string;
+	collateralSymbol: string | null;
 }
 
 interface FormProps {
@@ -1353,7 +1354,7 @@ function PositionTpSlForm({
 	} else if (liveDataMessage) {
 		guardMessage = liveDataMessage;
 	}
-	const returnUnitLabel = returnUnit === "roe" ? "%" : quoteSymbol;
+	const returnUnitLabel = returnUnit === "roe" ? "%" : (collateralSymbol ?? quoteSymbol);
 	const priceStyle = getCollateralPriceStyle(collateralSymbol);
 	const unrealizedPnlDisplay = formatCollateralAmount(
 		positionValuesCurrent ? unrealizedPnl : undefined,

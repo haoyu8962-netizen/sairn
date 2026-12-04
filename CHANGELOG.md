@@ -238,7 +238,9 @@ changes, not evidence that a build has been deployed or accepted on real devices
     a bare number instead of a guessed USDC amount, and Share PnL waits for the collateral. The Market Close,
     Limit Close and TP/SL dialogs write a HIP-3 position's PnL in its collateral token and its prices without a
     dollar sign, and the TP/SL dialog's estimated take-profit and stop-loss PnL and Risk/Reward amounts use the
-    same collateral (a bare number while it is unknown); the isolated-margin dialog writes its current margin,
+    same collateral (a bare number while it is unknown). The button that switches the dialog's return fields
+    between percent and an amount names that collateral too (`USDT`, not the protocol name `USDT0`); while the
+    collateral is unknown it still reads `USDC`. The isolated-margin dialog writes its current margin,
     liquidation price and amount unit in that DEX's collateral, which is what the transfer moves. The
     isolated-margin dialog and the Close All list name a HIP-3 market by its display name and deployer (for
     example `GOLD (xyz)`), and the TP/SL size row writes the size in the market's base symbol (`GOLD`) instead of
@@ -253,8 +255,10 @@ changes, not evidence that a build has been deployed or accepted on real devices
     entry price and estimated PnL while the position is loading, failed, stale, closed or has changed sides;
     their mark price is unchanged. The TP/SL dialog also waits for current open orders before it fills in an
     existing take-profit or stop-loss, so opening it on stale orders no longer ends in a false “Trading data
-    changed” notice, and it stays marked as busy for screen readers while it waits for them (a failed orders
-    stream on its own is not marked as busy). A TP/SL dialog closed while it shows “No active positions.” keeps
+    changed” notice. While it has no form to show yet, its waiting placeholder stays marked as busy for screen
+    readers for as long as open orders, the position or the wallet session are still awaited (a failed orders
+    stream on its own is not marked as busy); a form that is already on screen stays as it is, with Confirm
+    disabled, until current orders are back. A TP/SL dialog closed while it shows “No active positions.” keeps
     that message instead of switching to a loading state as it fades out. The phone card no longer shows “no
     TP/SL” while open orders are loading, stale or failed, and the phone Positions tab no longer marks itself
     busy when its data has failed or is stale.

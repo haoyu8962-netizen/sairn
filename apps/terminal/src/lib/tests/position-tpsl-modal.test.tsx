@@ -82,6 +82,7 @@ const testState = vi.hoisted(() => ({
 	} as Position | null,
 	orders: [] as FrontendOpenOrdersResponse,
 	getPosition: vi.fn(),
+	getMarket: vi.fn(),
 	subscriptions: [] as Array<{ method: string; params: unknown }>,
 	placeOrder: vi.fn(),
 	cancelOrders: vi.fn(),
@@ -357,13 +358,16 @@ vi.mock("@/lib/hyperliquid", async () => {
 		useMarkets: () => ({
 			error: testState.marketError,
 			isLoading: testState.marketLoading,
-			getMarket: () => ({
-				kind: "builderPerp",
-				assetId: testState.marketAssetId,
-				szDecimals: testState.marketSzDecimals,
-				dex: testState.marketDex,
-				quoteToken: testState.marketQuoteToken,
-			}),
+			getMarket: (coin: string) => {
+				testState.getMarket(coin);
+				return {
+					kind: "builderPerp",
+					assetId: testState.marketAssetId,
+					szDecimals: testState.marketSzDecimals,
+					dex: testState.marketDex,
+					quoteToken: testState.marketQuoteToken,
+				};
+			},
 		}),
 		useSubscription: (method: string, params: unknown) => {
 			testState.subscriptions.push({ method, params });
@@ -561,6 +565,7 @@ describe("PositionTpSlModal live data", () => {
 		testState.pendingMethods.clear();
 		testState.subscriptions = [];
 		testState.getPosition.mockReset();
+		testState.getMarket.mockReset();
 		testState.placeOrder.mockReset().mockImplementation(async (params: { orders?: unknown[] }) => ({
 			status: "ok",
 			response: {
@@ -657,19 +662,24 @@ describe("PositionTpSlModal live data", () => {
 		renderModal();
 
 		expect(testState.getPosition).toHaveBeenCalledWith(positionRef.coin, positionRef.dex);
+		expect(testState.getMarket).toHaveBeenCalled();
+		expect(testState.getMarket.mock.calls.every(([coin]) => coin === positionRef.coin)).toBe(true);
 		expect(testState.subscriptions).toContainEqual({ method: "activeAssetCtx", params: { coin: positionRef.coin } });
 		expect(container.textContent).toContain("Short position");
 		expect(container.textContent).toContain("Mark Price$28,596");
 		expect(container.textContent).not.toContain("No active positions.");
 	});
 
-	it("shows no position instead of a form for a position whose size is zero", () => {
-		if (testState.position) testState.position = { ...testState.position, szi: "0" };
-		renderModal();
+	it.each(["0", "0.0", "-0", "", "abc"])(
+		"shows no position instead of a form for a position whose size is zero or unreadable: %j",
+		(szi) => {
+			if (testState.position) testState.position = { ...testState.position, szi };
+			renderModal();
 
-		expect(container.textContent).toContain("No active positions.");
-		expect(container.querySelector('input[aria-label="Take Profit"]')).toBeNull();
-	});
+			expect(container.textContent).toContain("No active positions.");
+			expect(container.querySelector('input[aria-label="Take Profit"]')).toBeNull();
+		},
+	);
 
 	it("passes exchange strings to the precision-preserving TP/SL path", () => {
 		if (testState.position) {
@@ -699,16 +709,58 @@ describe("PositionTpSlModal live data", () => {
 		expect(getInput(container, "Take profit return").value).toBe("107.66");
 	});
 
-	it("names the quote-PnL return unit after the market's quote token", () => {
-		testState.marketQuoteToken = { name: "USDH", displayName: "USDH" };
+	it.each([
+		{ name: "USDH", displayName: "USDH" },
+		{ name: "USDT0", displayName: "USDT" },
+	])("names the quote-PnL return unit after the collateral its PnL rows use for $name", (quoteToken) => {
+		testState.marketQuoteToken = quoteToken;
 		renderModal();
 
 		const unitToggle = [...container.querySelectorAll<HTMLButtonElement>("button")].find(
 			(button) => button.textContent === "%",
 		);
 		act(() => unitToggle?.click());
-		expect(unitToggle?.textContent).toBe("USDH");
+		expect(unitToggle?.textContent).toBe(quoteToken.displayName);
+		expect(getInfoRowValue(container, "Unrealized P&L")).toBe(`-1.11 ${quoteToken.displayName}(-0.4%)`);
 	});
+
+	it("keeps USDC on the quote-PnL return unit while the collateral is unknown", () => {
+		testState.marketQuoteToken = undefined;
+		renderModal();
+
+		const unitToggle = [...container.querySelectorAll<HTMLButtonElement>("button")].find(
+			(button) => button.textContent === "%",
+		);
+		act(() => unitToggle?.click());
+		expect(unitToggle?.textContent).toBe("USDC");
+		expect(getInfoRowValue(container, "Unrealized P&L")).toBe("-1.11(-0.4%)");
+	});
+
+	it.each([
+		{ shown: { name: "USDT0", displayName: "USDT" }, later: undefined, unit: "USDT" },
+		{ shown: undefined, later: { name: "USDH", displayName: "USDH" }, unit: "USDC" },
+	])(
+		"keeps the return unit a held form showed ($unit) when its market's quote token changes while the wallet resolves",
+		({ shown, later, unit }) => {
+			testState.marketQuoteToken = shown;
+			renderModal();
+			const unitToggle = [...container.querySelectorAll<HTMLButtonElement>("button")].find(
+				(button) => button.textContent === "%",
+			);
+			act(() => unitToggle?.click());
+			expect(unitToggle?.textContent).toBe(unit);
+
+			testState.isResolving = true;
+			testState.marketQuoteToken = later;
+			act(() => {
+				root.render(modalElement(positionRef));
+			});
+
+			expect(getButton(container, "Confirm").disabled).toBe(true);
+			expect(unitToggle?.isConnected).toBe(true);
+			expect(unitToggle?.textContent).toBe(unit);
+		},
+	);
 
 	it("keeps a quote-PnL draft as the source of truth when the configured size changes", () => {
 		renderModal();
@@ -1626,6 +1678,27 @@ describe("PositionTpSlModal live data", () => {
 		expect(container.querySelector('[data-slot="data-pending"]')).toBeNull();
 		expect(getInput(container, "Take Profit").value).toBe("");
 	});
+
+	it.each(["failed", "stale"] as const)(
+		"marks the pending status busy while the orders stream resubscribes over a %s positions snapshot",
+		(state) => {
+			testState.position = null;
+			if (state === "failed") testState.positionError = true;
+			else testState.positionStale = true;
+			testState.openOrdersStatus = "subscribing";
+			renderModal();
+			const pendingBusy = () => container.querySelector('[data-slot="data-pending"]')?.getAttribute("aria-busy");
+			expect(pendingBusy()).toBe("true");
+
+			testState.openOrdersStatus = "active";
+			act(() => {
+				root.render(modalElement(positionRef));
+			});
+
+			expect(container.querySelector('input[aria-label="Take Profit"]')).toBeNull();
+			expect(pendingBusy()).toBe("false");
+		},
+	);
 
 	it.each(["position snapshot", "wallet session"] as const)(
 		"marks the pending status busy while the %s is awaited although the orders stream failed",

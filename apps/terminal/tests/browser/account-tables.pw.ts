@@ -933,9 +933,12 @@ interface HeaderSide {
  * body cell whose padding differs from the header's fails although it hugs its own edge. Inside each compared cell
  * the content is also read line by line: text fragments that overlap vertically form a line, an element that paints
  * its own box (a badge) or an icon-only button joins the one line it overlaps, and a box that overlaps several lines
- * joins none. In a cell with two or more lines, the lines that do not fill the content width must end within the
- * tolerance of each other on that side; `lineCells` counts the cells checked this way and `labels` gives each
- * column's label by index.
+ * joins none. In a cell with two or more lines of which at least one leaves room, the lines that fit the content
+ * width must end within the tolerance of each other on that side: the lines that leave room, and the lines that span
+ * the content width to within the tolerance, which end on the content edge and so show where a shorter line should
+ * end. A line that overflows the content width by more is left out, because the browser lays an overflowing line out
+ * from the start edge whichever way the cell is aligned. `lineCells` counts the cells checked this way and `labels`
+ * gives each column's label by index.
  *
  * A header that fills its cell shows no side. The column then takes the side `sidesFrom` gives for it, the side the
  * same column's header shows in the other language of the same run (`borrowed` names those columns); without one,
@@ -1048,6 +1051,10 @@ function columnAlignmentProblems({ root, sidesFrom }: { root: string; sidesFrom:
 			left: Math.min(...entries.map((entry) => entry.left)),
 			right: Math.max(...entries.map((entry) => entry.right)),
 		}));
+		const leavesRoom = (line: { left: number; right: number }) =>
+			line.left - start > tolerance || end - line.right > tolerance;
+		const spansContent = (line: { left: number; right: number }) =>
+			Math.abs(line.left - start) <= tolerance && Math.abs(end - line.right) <= tolerance;
 		return {
 			left,
 			right,
@@ -1056,7 +1063,8 @@ function columnAlignmentProblems({ root, sidesFrom }: { root: string; sidesFrom:
 			side,
 			fills: left <= tolerance && right <= tolerance,
 			gaps: `${left.toFixed(1)} / ${right.toFixed(1)}`,
-			lines: lineEdges.filter((line) => line.left - start > tolerance || end - line.right > tolerance),
+			lines: lineEdges.filter((line) => leavesRoom(line) || spansContent(line)),
+			roomyLines: lineEdges.filter(leavesRoom).length,
 		};
 	};
 	const problems: string[] = [];
@@ -1108,7 +1116,7 @@ function columnAlignmentProblems({ root, sidesFrom }: { root: string; sidesFrom:
 				continue;
 			}
 			const side = headerSide ?? (content.fills ? null : content.side);
-			if (side && content.lines.length >= 2) {
+			if (side && content.lines.length >= 2 && content.roomyLines >= 1) {
 				lineCells[label] += 1;
 				const outer =
 					side === "right"
@@ -1232,13 +1240,22 @@ const SCROLLED_STEP_CLEARANCE = 6;
 const HEADER_START_REVEAL_WIDTHS: readonly number[] = [1100];
 
 /**
- * How far inside the viewport's bottom or inline-start edge a control's focus outline may end once a press has revealed
- * it from beyond that edge, in pixels. The reveal brings the control only as far as its outline needs, so the outline
- * ends on the edge; the 2px are for a scroll position rounded to a whole pixel, as in `SCROLLED_STEP_CLEARANCE`. A scroll
- * margin larger than the outline's reach leaves the control further in, and would also move a control that sits that
- * close to the edge without being cut.
+ * How far inside the viewport's bottom or inline-start edge, or below the header, a control's focus outline may end once
+ * a press has revealed it from beyond that edge, in pixels. The reveal brings the control only as far as its outline
+ * needs, so the outline ends on the edge; the 2px are for a scroll position rounded to a whole pixel, as in
+ * `SCROLLED_STEP_CLEARANCE`. A scroll margin larger than the outline's reach leaves the control further in, and would
+ * also move a control that sits that close to the edge without being cut.
  */
 const REVEAL_LANDING_SLACK = 2;
+
+/**
+ * The body row the focus test walks with each control cut by an edge, and the controls of that walk by the body row and
+ * the column of their cells, in the order Tab reaches them after the market button: the third row is an isolated
+ * position, so its data cells hold every kind of control a position row has (Share PNL, TP/SL and margin), and the
+ * walk ends on its first pinned action.
+ */
+const CUT_EDGE_ROW = 2;
+const CUT_EDGE_REVEALS = ["row 2 column 5", "row 2 column 7", "row 2 column 8", "row 2 column 10"];
 
 function declareColumnAlignmentTest(width: (typeof STICKY_POSITION_WIDTHS)[number]) {
 	test(`aligns each positions column with its header at ${width}px in English and Arabic`, async ({ page }) => {
@@ -1319,6 +1336,12 @@ function declareFocusRevealTest(width: (typeof STICKY_POSITION_WIDTHS)[number]) 
 			// Injected style: a short viewport makes the six fixture rows overflow vertically, and the page scrolls without its smooth animation.
 			await page.addStyleTag({
 				content: `${root} [data-slot="scroll-area"] { max-height: 180px; } html { scroll-behavior: auto !important; }`,
+			});
+			// The Share PNL and TP/SL buttons transition every property, their focus outline included: it starts 3px wide on the
+			// button's edge and settles 2px wide at a 2px offset after 120ms, so a reading taken right after a press saw it reach
+			// 3px instead of 4px. Without transitions on the table's buttons every press reads the outline at its final size.
+			await page.addStyleTag({
+				content: `${root} [data-slot="scroll-area-viewport"] button { transition: none !important; }`,
 			});
 			// A spacer below the fixture, wider than the window, and a page scrolled 200px down and 2px toward the inline end: the page
 			// then has room to scroll both ways on both axes, so a reveal that moved it shows at once, while the 2px stay inside the
@@ -1495,10 +1518,12 @@ function declareFocusRevealTest(width: (typeof STICKY_POSITION_WIDTHS)[number]) 
 				problems.push(...problemsOf(state, step), ...revealProblems(tableBefore, state, step));
 				return { state, tableBefore };
 			};
-			// Where the focused control's outline ends, measured inward from the viewport's bottom or inline-start edge.
-			const insideEdge = (state: Awaited<ReturnType<typeof read>>, edge: "bottom" | "inline-start") => {
+			// Where the focused control's outline ends, measured inward from the viewport's bottom or inline-start edge, or
+			// downward from the header's bottom edge.
+			const insideEdge = (state: Awaited<ReturnType<typeof read>>, edge: "bottom" | "inline-start" | "header") => {
 				if (!state) return Number.NaN;
 				if (edge === "bottom") return state.scrollport.bottom - state.outline.bottom;
+				if (edge === "header") return state.outline.top - state.corner.bottom;
 				return state.rtl ? state.scrollport.right - state.outline.right : state.outline.left - state.scrollport.left;
 			};
 			const tooltipsMeasured: string[] = [];
@@ -1594,6 +1619,67 @@ function declareFocusRevealTest(width: (typeof STICKY_POSITION_WIDTHS)[number]) 
 					`${locale} header Tab order ends on Close All Positions`,
 				)
 				.toBe(true);
+			// The fourth press above reveals the header's last scrolling control from under the Actions column, which shows only
+			// that its inline-end scroll margin is large enough. Here the same control is already clear of that column by
+			// `SCROLLED_STEP_CLEARANCE`, and the table can scroll further toward the inline end: Tab from the header control
+			// before it needs no reveal, so a margin larger than the column and the outline's reach moves the table.
+			const headerEnd = await page.evaluate(
+				({ selector, clearance }) => {
+					const viewport = document.querySelector<HTMLElement>(`${selector} [data-slot="scroll-area-viewport"]`);
+					const headRow = viewport?.querySelector("table")?.tHead?.rows[0];
+					const scrolling = headRow
+						? [...headRow.cells].slice(0, -1).flatMap((cell) => [...cell.querySelectorAll("button")])
+						: [];
+					const target = scrolling.at(-1);
+					const from = scrolling.at(-2);
+					if (!viewport || !headRow || !target || !from)
+						throw new Error("No positions header controls for the inline-end step");
+					from.focus({ preventScroll: true });
+					viewport.scrollTop = 0;
+					viewport.scrollLeft = 0;
+					const corner = headRow.cells[headRow.cells.length - 1].getBoundingClientRect();
+					const rtl = getComputedStyle(viewport).direction === "rtl";
+					const box = target.getBoundingClientRect();
+					viewport.scrollLeft += rtl ? box.left - (corner.right + clearance) : box.right - (corner.left - clearance);
+					const placed = target.getBoundingClientRect();
+					return {
+						target: target.getAttribute("aria-label") ?? target.textContent?.trim() ?? target.tagName,
+						left: Math.abs(viewport.scrollLeft),
+						maxLeft: viewport.scrollWidth - viewport.clientWidth,
+						besideActions: rtl ? placed.left - corner.right : corner.left - placed.right,
+					};
+				},
+				{ selector: root, clearance: SCROLLED_STEP_CLEARANCE },
+			);
+			expect(
+				headerEnd.left,
+				`${locale} the table is scrolled sideways before the header's inline-end step`,
+			).toBeGreaterThan(0);
+			expect(
+				headerEnd.left,
+				`${locale} the table can scroll further sideways before the header's inline-end step`,
+			).toBeLessThan(headerEnd.maxLeft);
+			expect(
+				Math.abs(headerEnd.besideActions - SCROLLED_STEP_CLEARANCE),
+				`${locale} ${headerEnd.target} sits ${headerEnd.besideActions}px from the Actions column before the header's inline-end step, not ${SCROLLED_STEP_CLEARANCE}px`,
+			).toBeLessThan(1);
+			const visibleBeforeHeaderEnd = visiblePresses;
+			const headerEndPress = await press("Tab", "Tab onto a visible header control beside the Actions column");
+			expect
+				.soft(headerEndPress.state?.label, `${locale} the header's inline-end step lands on the placed control`)
+				.toBe(headerEnd.target);
+			expect
+				.soft(
+					headerEndPress.state?.scrollLeft,
+					`${locale} ${headerEnd.target} needs no reveal, so the press leaves the table's sideways position`,
+				)
+				.toBe(headerEndPress.tableBefore?.left);
+			expect
+				.soft(
+					visiblePresses - visibleBeforeHeaderEnd,
+					`${locale} presses in the header's inline-end step whose control was already clear`,
+				)
+				.toBe(1);
 
 			await page.evaluate((selector) => {
 				const viewport = document.querySelector<HTMLElement>(`${selector} [data-slot="scroll-area-viewport"]`);
@@ -1720,14 +1806,20 @@ function declareFocusRevealTest(width: (typeof STICKY_POSITION_WIDTHS)[number]) 
 				const bottom = viewport.getBoundingClientRect().top + viewport.clientTop + viewport.clientHeight;
 				const box = target.getBoundingClientRect();
 				viewport.scrollTop = box.top + box.height / 2 - bottom;
+				const placed = target.getBoundingClientRect();
 				return {
 					target: target.getAttribute("aria-label") ?? target.textContent?.trim() ?? target.tagName,
-					cut: target.getBoundingClientRect().bottom - bottom,
+					cut: placed.bottom - bottom,
+					shown: bottom - placed.top,
 				};
 			}, root);
 			expect(
 				placedBelow.cut,
 				`${locale} ${placedBelow.target} is cut by the bottom edge before the press`,
+			).toBeGreaterThan(1);
+			expect(
+				placedBelow.shown,
+				`${locale} part of ${placedBelow.target} is inside the bottom edge before the press`,
 			).toBeGreaterThan(1);
 			const belowPress = await press("Tab", "Tab onto a control cut off at the bottom edge");
 			expect
@@ -1824,10 +1916,11 @@ function declareFocusRevealTest(width: (typeof STICKY_POSITION_WIDTHS)[number]) 
 					return {
 						target: target.getAttribute("aria-label") ?? target.textContent?.trim() ?? target.tagName,
 						cut: rtl ? placed.right - start : start - placed.left,
+						shown: rtl ? start - placed.left : placed.right - start,
 						range,
 					};
 				}
-				return { target: null, cut: 0, range };
+				return { target: null, cut: 0, shown: 0, range };
 			}, root);
 			expect
 				.soft(
@@ -1839,6 +1932,10 @@ function declareFocusRevealTest(width: (typeof STICKY_POSITION_WIDTHS)[number]) 
 				expect(
 					placedHeader.cut,
 					`${locale} ${placedHeader.target} is cut by the inline-start edge before the press`,
+				).toBeGreaterThan(1);
+				expect(
+					placedHeader.shown,
+					`${locale} part of ${placedHeader.target} is inside the inline-start edge before the press`,
 				).toBeGreaterThan(1);
 				const headerPress = await press(
 					"Shift+Tab",
@@ -1859,6 +1956,114 @@ function declareFocusRevealTest(width: (typeof STICKY_POSITION_WIDTHS)[number]) 
 						`${locale} the header reveal brings ${placedHeader.target} no further in than its focus outline needs`,
 					)
 					.toBeLessThanOrEqual(REVEAL_LANDING_SLACK + 0.5);
+			}
+			// The steps above bring only market buttons and pinned actions to an edge that cuts them: the two presses into a row
+			// under the header land on a market button and on a row's last action, and the bottom-edge step lands on a market
+			// button. The controls of the data cells take their scroll margins from their own cells, so Tab walks the third row
+			// twice, from its market button to its first pinned action. Before each press the next control is placed clear of the
+			// Actions column and cut by an edge: first by the viewport's bottom edge, with the table at its top, where the 180px
+			// viewport ends inside that row; then by the header, with the control's centre on the header's bottom edge. Each
+			// press must bring the control back together with its focus outline (`problemsOf`), scroll on that axis only and
+			// stop where the outline is clear.
+			for (const edge of ["bottom", "header"] as const) {
+				const cutBy = edge === "bottom" ? "the bottom edge" : "the header";
+				await page.evaluate(
+					({ selector, rowIndex }) => {
+						const first = document
+							.querySelector<HTMLTableElement>(`${selector} [data-slot="scroll-area-viewport"] table`)
+							?.tBodies[0]?.rows[rowIndex]?.querySelector("button");
+						if (!first) throw new Error("No positions row for the cut-edge walk");
+						first.focus({ preventScroll: true });
+					},
+					{ selector: root, rowIndex: CUT_EDGE_ROW },
+				);
+				const revealed: string[] = [];
+				for (let step = 0; step < CUT_EDGE_REVEALS.length; step += 1) {
+					const next = await page.evaluate(
+						({ selector, edge, clearance }) => {
+							const viewport = document.querySelector<HTMLElement>(`${selector} [data-slot="scroll-area-viewport"]`);
+							const table = viewport?.querySelector("table");
+							const active = document.activeElement;
+							const row = active?.closest("tr");
+							if (
+								!viewport ||
+								!table?.tHead ||
+								!(active instanceof HTMLButtonElement) ||
+								!(row instanceof HTMLTableRowElement) ||
+								row.parentElement !== table.tBodies[0]
+							)
+								throw new Error("No focused positions control to walk on from");
+							const controls = [...row.querySelectorAll<HTMLButtonElement>("button:not(:disabled)")];
+							const target = controls.includes(active) ? controls[controls.indexOf(active) + 1] : undefined;
+							const cell = target?.closest("td");
+							if (!target || !cell) throw new Error("No next positions control in the focused row");
+							const sticky = cell === row.lastElementChild;
+							const headRow = table.tHead.rows[0];
+							const corner = headRow.cells[headRow.cells.length - 1].getBoundingClientRect();
+							const rtl = getComputedStyle(viewport).direction === "rtl";
+							viewport.scrollTop = 0;
+							// A pinned action does not scroll sideways, and the control before it keeps its place beside the Actions column.
+							if (!sticky) {
+								viewport.scrollLeft = 0;
+								const aside = target.getBoundingClientRect();
+								viewport.scrollLeft += rtl
+									? aside.left - (corner.right + clearance)
+									: aside.right - (corner.left - clearance);
+							}
+							const line =
+								edge === "bottom"
+									? viewport.getBoundingClientRect().top + viewport.clientTop + viewport.clientHeight
+									: corner.bottom;
+							const box = target.getBoundingClientRect();
+							viewport.scrollTop = box.top + box.height / 2 - line;
+							const placed = target.getBoundingClientRect();
+							return {
+								target: target.getAttribute("aria-label") ?? target.textContent?.trim() ?? target.tagName,
+								control: `row ${row.sectionRowIndex} column ${cell.cellIndex}`,
+								sticky,
+								cut: edge === "bottom" ? placed.bottom - line : line - placed.top,
+								shown: edge === "bottom" ? line - placed.top : placed.bottom - line,
+								besideActions: rtl ? placed.left - corner.right : corner.left - placed.right,
+							};
+						},
+						{ selector: root, edge, clearance: SCROLLED_STEP_CLEARANCE },
+					);
+					revealed.push(next.control);
+					expect(next.cut, `${locale} ${next.target} is cut by ${cutBy} before the press`).toBeGreaterThan(1);
+					expect(next.shown, `${locale} part of ${next.target} is clear of ${cutBy} before the press`).toBeGreaterThan(
+						1,
+					);
+					if (!next.sticky) {
+						expect(
+							next.besideActions,
+							`${locale} ${next.target} is clear of the Actions column before the press`,
+						).toBeGreaterThan(SCROLLED_STEP_CLEARANCE - 1);
+					}
+					const cutPress = await press("Tab", `Tab onto ${next.control}, cut by ${cutBy}`);
+					expect
+						.soft(cutPress.state?.label, `${locale} the walk along ${cutBy} lands on the placed control`)
+						.toBe(next.target);
+					expect
+						.soft(
+							((cutPress.state?.scrollTop ?? 0) - (cutPress.tableBefore?.top ?? 0)) * (edge === "bottom" ? 1 : -1),
+							`${locale} the press scrolls the table ${edge === "bottom" ? "down" : "up"} to reveal ${next.target}`,
+						)
+						.toBeGreaterThan(0);
+					expect
+						.soft(
+							cutPress.state?.scrollLeft,
+							`${locale} the reveal of ${next.target} from ${cutBy} leaves the table's sideways position`,
+						)
+						.toBe(cutPress.tableBefore?.left);
+					expect
+						.soft(
+							insideEdge(cutPress.state, edge),
+							`${locale} the reveal from ${cutBy} brings ${next.target} no further in than its focus outline needs`,
+						)
+						.toBeLessThanOrEqual(REVEAL_LANDING_SLACK + 0.5);
+					if (next.sticky) break;
+				}
+				expect.soft(revealed, `${locale} controls revealed from behind ${cutBy}`).toEqual(CUT_EDGE_REVEALS);
 			}
 			expect
 				.soft(tooltipsMeasured, `${locale} controls whose tooltip was measured against the Actions column`)
