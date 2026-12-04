@@ -26,6 +26,25 @@
 // A noun-first definition ("Stake is the collateral…"), a label ("**Staking requirement.**"), a pronoun ("It can
 // withdraw…"), a sentence that also speaks to the reader, or a section that also names an interface stays refused: the
 // checker cannot tell those apart.
+//
+// "选择" / "選擇" in 2 and 3 is the reader's choice, an instruction, unless a deployer chooses a protocol object (`choice`;
+// owner decision 2026-12-03 on the fifth smoke test, where "部署者制定合约规格、选择预言机" refused the protocol sentences
+// two lines around it). All of these hold:
+//   - the word is followed by what a HIP-3 deployer chooses (the oracle, its data source, the quote or collateral asset);
+//   - its clause opens with the deployer (部署方 or 部署者, after 由 or a determiner; a validator, a delegator or anyone
+//     else choosing does not count), and between the deployer and the word are only modal words or its other actions
+//     listed with 、, with no place, causative or second person ("部署者专区里选择", "部署者让读者选择"); or the clause is a
+//     conjunction carrying on such a clause ("…，并可选择任意计价资产");
+//   - its sentence (up to 。 or the end of the line) names no other actor and no interface or place, and every word of it,
+//     in every clause, is a `cjkVocabulary` word or a protocol object (Latin words: `vocabulary`), so an interface step
+//     ("部署者打开后台、选择预言机", "选择抵押品后点确定"), the reader ("（也就是各位要做的第一步）", "各位作为部署者，…",
+//     "…，读者亦然"), a call to act ("…，快来试试！") or this exchange ("…，本所即为其上线市场") anywhere in it keeps the word
+//     an instruction (adversarial review of the rule, round 2; no new product words);
+//   - its section has no link (round 2: "[部署者可选择抵押品](/app/stake)").
+// Only that word is left out of `sentenceDeny` and `windowDeny`, and only for a staking word whose own sentence is all
+// protocol words too (round 2: "部署者质押 HYPE 后，本公司负责上线。" two lines from a choice); every other word of its line
+// still counts, and it is no protocol word for the Chinese clause form. Japanese 選択 and Korean 선택 are not covered.
+// "选择 HYPE 后…", "部署者可选择本网站", "部署者专区里选择 HYPE 数量" still refuse (round 1).
 
 const ROLE = String.raw`(?:HIP-3\s+)?(?:deployer|validator|delegator)s?`;
 const MODAL = String.raw`(?:to|has|have|had|must|can|cannot|can't|may|will|should|could|would|has to|have to|needs? to|is required to|are required to|is able to|are able to|also|still|then|first|only|later)`;
@@ -110,14 +129,16 @@ const OTHER_ACTORS = [
 // Every Chinese word of a clause that lets 质押 / 質押 pass: function words and the protocol's own words, read
 // longest first; a character outside them refuses (adversarial disguises: "在交易视图里一步质押"). The analogue of
 // `vocabulary`, for a script that does not separate words. Latin words in the clause are read against `vocabulary`.
+// 制定, 规格 / 規格 and 形式 (round 7): the deployer's choices the owner approved ("部署者制定合约规格、选择预言机",
+// "由部署者选择数据来源并制定规则", "协议对预言机的形式没有限制") are read word by word too.
 const CJK_VOCABULARY = `
 部署方 部署者 验证者 验证人 委托人 驗證者 驗證人 委託人
 质押 質押 罚没 罰沒 没收 沒收 销毁 銷毀 惩罚 懲罰 处罚 處罰 削减 削減 扣除 解除 解押 取回 提取 退回 返还 返還 锁定 鎖定 冻结 凍結
-协议 協議 规则 規則 机制 機制 规定 規定 根据 根據 按照 依照 要求 前提 条件 條件 门槛 門檻 数量 數量 金额 金額 期间 期間 期限 时间 時間
+协议 協議 规则 規則 机制 機制 规定 規定 形式 根据 根據 按照 依照 要求 前提 条件 條件 门槛 門檻 数量 數量 金额 金額 期间 期間 期限 时间 時間
 一段 至少 最低 最少 最短 保持 维持 維持 投票 表决 表決 加权 加權 权重 權重 计票 計票 多数 多數 比例 结算 結算 清算 上线 上線 部署 发行 發行 永续合约 永續合約 永续 永續
-合约 合約 交易所 交易 市场 市場 资产 資產 预言机 預言機 价格 價格 杠杆 槓桿 上限 限制 费用 費用 抵押品 抵押 保证金 保證金 担保 擔保 保障
+合约 合約 规格 規格 交易所 交易 市场 市場 资产 資產 预言机 預言機 价格 價格 杠杆 槓桿 上限 限制 费用 費用 抵押品 抵押 保证金 保證金 担保 擔保 保障
 链上 鏈上 链 鏈 网络 網絡 網路 升级 升級 基础设施 基礎設施 成熟 下降 降低 减少 減少 增加 提高 变化 變化 文档 文檔 文件 说明 說明 恶意 惡意
-不当 不當 违规 違規 操作 运营 運營 營運 运行 運行 经营 經營 管理 定义 定義 设定 設定 设置 設置 满足 滿足 达到 達到 承担 承擔 风险 風險
+不当 不當 违规 違規 操作 运营 運營 營運 运行 運行 经营 經營 管理 定义 定義 制定 设定 設定 设置 設置 满足 滿足 达到 達到 承担 承擔 风险 風險
 责任 責任 保护 保護 判定 决定 決定 认定 認定 等待期 等待 开始 開始 自己 自身 自有 全部 部分 这部分 這部分 一部分 所有 每个 每個 各个 各個
 任何 该 該 此 其 项 項 它们 它們 他们 他們 它 之前 之后 之後 以前 以后 以後 前 后 後 时 時 当 當 如果 若 即使 即便 只有 只要 才能 才 就 先 再
 仍然 仍 还 還 也 都 均 已经 已經 已 尚 未 不 没有 沒有 无论 無論 无 無 是否 是 为 為 成为 成為 作为 作為 由 被 把 将 將 对 對 向 从 從
@@ -125,6 +146,26 @@ const CJK_VOCABULARY = `
 能 会 會 要 得 的 地 了 着 著 过 過 之 等 个 個 种 種 次 一些 一 些 一样 一樣 同样 同樣 用于 用於 用来 用來 承诺 承諾 有 没 沒 这 這 那
 通过 通過 按 内 內 发起 發起 逐步 完毕 完畢 即可 即 预计 預計 随着 隨著 随 隨 未来 未來 可能 允许 允許 多个 多個 多 共用 共享 同一个 同一個 同一
 `.trim().split(/\s+/).sort((a, b) => b.length - a.length);
+
+// The choice a deployer makes (see the head of this file). Only the deployer: the owner's decision names 部署方 and 部署者.
+const CJK_DEPLOYER = "(?:部署方|部署者)";
+const CJK_MODAL = "(?:可以|可|须|須|必须|必須|也|还|還|自行|负责|負責|能够|能夠|能|会|會|将|將|应|應|另行|并|並)";
+// What a HIP-3 deployer chooses; in the choice's sentence these count as protocol words.
+const CHOICE_OBJECTS = "预言机 預言機 数据来源 數據來源 数据源 數據源 资料来源 資料來源 资料源 資料源 计价资产 計價資產 报价资产 報價資產 抵押品 擔保品".split(" ");
+const CHOICE = {
+	word: /选择|選擇/u,
+	// What the deployer chooses, right after the word.
+	object: new RegExp(`^(?:任意|任何|任一|自己的|自身的|其|一种|一種|一个|一個)?(?:${CHOICE_OBJECTS.join("|")})`, "u"),
+	objects: new Set(CHOICE_OBJECTS),
+	subject: new RegExp(`^(?:由|每个|每個|各个|各個|各|该|該|HIP-3\\s*)?${CJK_DEPLOYER}`, "u"),
+	// Between the deployer and the word: modal words, or its other actions listed before it ("制定合约规格、").
+	between: new RegExp(`^${CJK_MODAL}*$|、$`, "u"),
+	carryOn: new RegExp(`^(?:并且|並且|而且|同时|同時|并|並|且|也|还|還)${CJK_MODAL}?$`, "u"),
+	// A place, someone else who chooses, the reader.
+	nested: /在|里|裡|内|內|中|处|處|上(?![架线線限调調升])|让|讓|使|令|请|請|叫|帮|幫|替|代|为|為|给|給|供|允许|允許|邀请|邀請|引导|引導|指导|指導|教|提示|建议|建議|推荐|推薦|读者|讀者|各位|阁下|閣下|咱们|咱們|你|妳|您|新手|（|\(/u,
+	// Interface words, and places and steps of a website the shared lists do not name.
+	deny: new RegExp([...INTERFACE_WORDS, "网站|網站|网页|網頁|专区|專區|弹窗|彈窗|控制台|列表|这里|這裡|这儿|這兒|此处|此處|在此|钱包|錢包|登录|登錄|登入|注册|註冊|扫码|掃碼|右上|左上|右下|左下|Portal|Web"].join("|"), "iu"),
+};
 
 export const PROTOCOL_USE = {
 	terms: ["account.staking", "funds.withdraw", "zh-hans.account", "zh-hant.account", "ja.account", "ko.account"],
@@ -162,6 +203,7 @@ export const PROTOCOL_USE = {
 	others: new RegExp(OTHER_ACTORS.join("|"), "iu"),
 	nested: /\b(?:where|when|whose|while|whom|let|lets|allow|allows|allowed|enable|enables|enabled|help|helps)\b/iu,
 	cjkVocabulary: new Set(CJK_VOCABULARY),
+	choice: CHOICE,
 };
 
 /** The protocol-use lists as data, for the rules version. */
@@ -182,6 +224,12 @@ export function protocolUseData(rules = PROTOCOL_USE) {
 		others: data(rules.others),
 		nested: data(rules.nested),
 		cjkVocabulary: [...rules.cjkVocabulary].sort(),
+		choice: rules.choice
+			? {
+					...Object.fromEntries(["word", "object", "subject", "between", "carryOn", "nested", "deny"].map((key) => [key, data(rules.choice[key])])),
+					objects: [...rules.choice.objects].sort(),
+				}
+			: null,
 	};
 }
 
@@ -207,12 +255,15 @@ function clauseOf(sentence, local) {
 	return sentence.slice(start, end);
 }
 
-/** Whether a Chinese clause is all protocol words: its Han characters read longest word first, its Latin words. */
-function inCjkVocabulary(clause, rules) {
+/**
+ * Whether a Chinese clause is all protocol words: its Han characters read longest word first (`cjkVocabulary` and
+ * `extra`), its Latin words.
+ */
+function inCjkVocabulary(clause, rules, extra = []) {
 	const latin = clause.match(/[\p{Script=Latin}\p{N}][\p{Script=Latin}\p{N}'-]*/gu) ?? [];
 	if (!inVocabulary(latin.join(" "), rules.vocabulary)) return false;
 	const han = clause.replace(/[^\p{Script=Han}]+/gu, "\n");
-	const words = [...rules.cjkVocabulary].sort((a, b) => b.length - a.length);
+	const words = [...rules.cjkVocabulary, ...extra].sort((a, b) => b.length - a.length);
 	for (const run of han.split("\n")) {
 		let at = 0;
 		while (at < run.length) {
@@ -224,15 +275,71 @@ function inCjkVocabulary(clause, rules) {
 	return true;
 }
 
+// A sentence for the choice rule runs to 。 or the end of the line (longer than `sentencesOf`'s, so a question mark does
+// not cut an offer off its choice); a clause also ends at a comma, a colon, a question or exclamation mark.
+const SENTENCE_STOP = /[。\n]/u;
+const CLAUSE_STOP = /[，,；;：:？！?!]/u;
+// What opens a line before its words: list and quote markers, emphasis, a number.
+const LINE_LEAD = /^[\s*_~>#|\-–—]*(?:\d+[.)、]\s*)?[\s*_~>#|\-–—]*/u;
+
+/** `text` with each choice of a protocol object (the word and the object after it) blanked out, its length kept. */
+function withoutChoicePhrases(text, choice) {
+	let shown = text;
+	for (const found of text.matchAll(new RegExp(choice.word.source, "gu"))) {
+		const end = found.index + found[0].length;
+		const object = choice.object.exec(text.slice(end));
+		if (object) shown = shown.slice(0, found.index) + " ".repeat(found[0].length + object[0].length) + shown.slice(end + object[0].length);
+	}
+	return shown;
+}
+
+/** Whether `sentence` is all protocol words, a choice of a protocol object and the objects counted as such. */
+function inChoiceVocabulary(sentence, rules) {
+	return inCjkVocabulary(withoutChoicePhrases(sentence, rules.choice), rules, rules.choice.objects);
+}
+
+/** `text` with each choice a deployer makes (`choice`) blanked out, its length kept; `sectionOf` as for the test. */
+function withoutDeployerChoices(text, rules, sectionOf) {
+	const choice = rules.choice;
+	if (!choice) return text;
+	let shown = text;
+	for (const found of text.matchAll(new RegExp(choice.word.source, "gu"))) {
+		let start = found.index;
+		while (start > 0 && !SENTENCE_STOP.test(text[start - 1])) start -= 1;
+		let end = found.index + found[0].length;
+		while (end < text.length && !SENTENCE_STOP.test(text[end])) end += 1;
+		const sentence = text.slice(start, end);
+		if (!choice.object.test(text.slice(found.index + found[0].length))) continue;
+		if (rules.others.test(sentence) || choice.deny.test(sentence)) continue;
+		// Every clause of the sentence, not only the choice's own (round 2: "各位作为部署者，…", "…，快来试试！").
+		if (!inChoiceVocabulary(sentence, rules)) continue;
+		if (sectionOf(found.index).links.length > 0) continue;
+		const clauses = text.slice(start, found.index).split(CLAUSE_STOP).map((clause) => clause.replace(LINE_LEAD, ""));
+		// The rest of the clause after the deployer that opens it, or null.
+		const afterDeployer = (clause) => {
+			const deployer = choice.subject.exec(clause);
+			return deployer ? clause.slice(deployer.index + deployer[0].length) : null;
+		};
+		const own = clauses[clauses.length - 1];
+		const between = afterDeployer(own);
+		const previous = clauses.length > 1 ? afterDeployer(clauses[clauses.length - 2]) : null;
+		const chosen = (between !== null && choice.between.test(between) && !choice.nested.test(between)) ||
+			(choice.carryOn.test(own) && previous !== null && !choice.nested.test(previous));
+		if (chosen) shown = shown.slice(0, found.index) + "\u3000".repeat(found[0].length) + shown.slice(found.index + found[0].length);
+	}
+	return shown;
+}
+
 /**
  * `(termId, match, text, sentencesOf, sectionOf) => true` when the match of a feature term in `text` (the shown text of
- * a view) describes the protocol as above. `sectionOf(index)` gives the text of the section around `index` with its
- * link targets; without it the whole text is the section.
+ * a view) describes the protocol as above. `sectionOf(index)` gives `{ text, links }` for the section around `index`:
+ * its text followed by its link targets, and those targets; without it the whole text is the section, without links.
  */
 export function protocolUseTest(rules = PROTOCOL_USE) {
 	if (!rules) return () => false;
 	const terms = new Set(rules.terms);
-	return (termId, match, text, sentencesOf, sectionOf = () => text) => {
+	const seen = { text: null, sectionOf: null, shown: null };
+	return (termId, match, text, sentencesOf, sectionOf = () => ({ text, links: [] })) => {
 		if (!terms.has(termId) || !rules.words.test(match[0])) return false;
 		const start = match.index;
 		const end = start + match[0].length;
@@ -259,10 +366,18 @@ export function protocolUseTest(rules = PROTOCOL_USE) {
 		const inRoleCell = lineIndex > 0 && rules.roleLine.test(lines[lineIndex - 1]) && rules.roleCell.test(line) &&
 			rules.roleCell.exec(line).index + rules.roleCell.exec(line)[0].length >= end - lineStart;
 		if (!inPhrase && !inRoleCell) return false;
-		if (rules.sentenceDeny.test(sentence.text)) return false;
+		if (seen.text !== text || seen.sectionOf !== sectionOf) {
+			Object.assign(seen, { text, sectionOf, shown: withoutDeployerChoices(text, rules, sectionOf) });
+		}
+		if (rules.sentenceDeny.test(seen.shown.slice(sentence.index, sentence.index + sentence.text.length))) return false;
 		if (/\p{Script=Latin}/u.test(match[0]) && !inVocabulary(sentence.text, rules.vocabulary)) return false;
-		const around = lines.slice(Math.max(0, lineIndex - rules.window), lineIndex + rules.window + 1).join("\n");
+		const from = Math.max(0, lineIndex - rules.window);
+		const to = lineIndex + rules.window + 1;
+		const around = seen.shown.split("\n").slice(from, to).join("\n");
 		if (rules.windowDeny.test(around)) return false;
-		return !rules.sectionDeny.test(sectionOf(start));
+		// A choice left out counts only beside a staking sentence of protocol words (round 2: "部署者质押 HYPE 后，本公司
+		// 负责上线。" two lines from "部署者可选择任意抵押品。").
+		if (around !== lines.slice(from, to).join("\n") && !inChoiceVocabulary(sentence.text, rules)) return false;
+		return !rules.sectionDeny.test(sectionOf(start).text);
 	};
 }

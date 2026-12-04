@@ -818,18 +818,18 @@ function wordingView(text) {
 }
 
 /**
- * For the protocol-use test (R14): `(index) => text` of the body section (the lead, or an <h2> with everything under
- * it) around `index` of the wording view, read the same way, followed by the targets of the links in it. A string
- * outside the body is one section.
+ * For the protocol-use test (R14): `(index) => ({ text, links })` for the body section (the lead, or an <h2> with
+ * everything under it) around `index` of the wording view: its text, read the same way, followed by the targets of the
+ * links in it, and those targets. A string outside the body is one section, without links.
  */
 function protocolSection(view, wording) {
-	if (!view.sections) return () => wording.text;
+	if (!view.sections) return () => ({ text: wording.text, links: [] });
 	return (index) => {
 		const at = wording.at(index);
-		const number = view.sections.findLastIndex((section) => section.proseStart <= at);
-		const section = view.sections[Math.max(0, number)];
-		const hrefs = view.links.filter((link) => link.section === Math.max(0, number)).map((link) => link.href);
-		return [wordingView(view.text.slice(section.proseStart, section.proseEnd)).text, ...hrefs].join("\n");
+		const number = Math.max(0, view.sections.findLastIndex((section) => section.proseStart <= at));
+		const section = view.sections[number];
+		const links = view.links.filter((link) => link.section === number).map((link) => link.href);
+		return { text: [wordingView(view.text.slice(section.proseStart, section.proseEnd)).text, ...links].join("\n"), links };
 	};
 }
 

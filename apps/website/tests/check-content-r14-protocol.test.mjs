@@ -15,7 +15,7 @@ import { checkFiles, loadRuleSet, rulesVersion } from "../scripts/content-rules/
 
 const WEBSITE_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const RULES = loadRuleSet({ localesDir: resolve(WEBSITE_ROOT, "tests/fixtures/content-rules/locales") });
-// The fixture lists have no Traditional Chinese; a zh-Hant draft is read with the real lists (R14 is the same).
+// The fixture lists have no Traditional Chinese or Korean; such a draft is read with the real lists (R14 is the same).
 const REAL_RULES = loadRuleSet();
 
 function draft(body, { locale = "en", claims = [] } = {}) {
@@ -48,7 +48,7 @@ async function r14(body, options = {}) {
 	const name = `${options.locale ?? "en"}.md`;
 	mkdirSync(directory, { recursive: true });
 	writeFileSync(join(directory, name), draft(body, options));
-	const ruleSet = options.locale === "zh-Hant" ? REAL_RULES : RULES;
+	const ruleSet = options.locale === "zh-Hant" || options.locale === "ko" ? REAL_RULES : RULES;
 	const result = await checkFiles({ ruleSet, cwd: WEBSITE_ROOT, type: "learn", files: [join(directory, name)] });
 	return result.files.flatMap((file) => file.problems).filter((problem) => problem.rule === "R14");
 }
@@ -331,10 +331,9 @@ test("a word between the role and its stake that is not a stake modifier is refu
 	for (const section of MODIFIER_DISGUISE) assert.ok((await r14(article(LEAD, section))).length >= 1, section);
 });
 
-// The Chinese translation of that draft (fifth smoke test, 2026-12-03): protocol prose refused because the Chinese
-// vocabulary lacked common words (最短, 权重, 计票, 发起, 逐步, 项). Traditional Chinese reads the same words. ("选择" in a
-// nearby line, where the deployer chooses the oracle, still refuses the lines around it: a narrower reading of it did not
-// survive two rounds of adversarial review and waits for the operator.)
+// The Chinese translation of that draft (fifth smoke test, 2026-12-03): protocol prose refused only because the Chinese
+// vocabulary lacked common words (最短, 权重, 计票, 发起, 逐步, 项) and because "选择" in a nearby line, where the deployer
+// chooses the oracle, was read as an instruction to the reader. Traditional Chinese reads the same words.
 const SMOKE_5_PASS_ZH = [
 	"永续 DEX 完成部署后，部署者仍须在协议规定的最短期限内满足质押要求。",
 	"部署者恶意运营市场时，验证者可以通过按质押权重计票的投票罚没该部署者质押的 HYPE。",
@@ -351,4 +350,270 @@ const SMOKE_5_PASS_ZH_HANT = [
 test("Chinese protocol prose of the fifth smoke test passes, in both scripts", async () => {
 	for (const section of SMOKE_5_PASS_ZH) assert.deepEqual(await r14(zhArticle(section), { locale: "zh-Hans" }), [], section);
 	for (const section of SMOKE_5_PASS_ZH_HANT) assert.deepEqual(await r14(zhArticle(section), { locale: "zh-Hant" }), [], section);
+});
+
+// The deployer's choices in that translation (its lines 72 and 76) refused the protocol lines two lines away. The owner
+// decided (2026-12-03) that a deployer choosing the oracle is no instruction to the reader: 选择 / 選擇 is left out when a
+// deployer (部署方, 部署者) chooses a protocol object and every word of its sentence is a protocol or function word
+// (protocol-use.mjs). The owner's sentences, faithful Traditional versions, and the translation's two sections as the
+// pipeline wrote them (final/zh-hans.md, lines 63-85).
+const OWNER_CHOICES_ZH = [
+	"市场参数。部署者制定合约规格、选择预言机、设定杠杆上限，并可选择任意计价资产作为永续 DEX 的抵押品。",
+	"每个 HIP-3 市场的预言机价格由部署者设定。协议对预言机的形式没有限制，由部署者选择数据来源并制定规则。",
+];
+const OWNER_CHOICES_ZH_HANT = [
+	"市場參數。部署者制定合約規格、選擇預言機、設定槓桿上限，並可選擇任意計價資產作為永續 DEX 的抵押品。",
+	"每個 HIP-3 市場的預言機價格由部署者設定。協議對預言機的形式沒有限制，由部署者選擇數據來源並制定規則。",
+];
+const STAKING_ZH = "部署者必须先按协议规定的数量质押 HYPE，才能部署永续 DEX。";
+const STAKING_ZH_HANT = "部署者必須先按協議規定的數量質押 HYPE，才能部署永續 DEX。";
+const BETWEEN_ZH = "部署者须就市场运营向验证者负责。";
+const BETWEEN_ZH_HANT = "部署者須就市場運營向驗證者負責。";
+/** `line` with a staking line one line and two lines above it and below it, in one section. */
+const nearStaking = (line, staking = STAKING_ZH, between = BETWEEN_ZH) => [
+	`${staking}\n\n${line}`,
+	`${line}\n\n${staking}`,
+	`${staking}\n\n${between}\n\n${line}`,
+	`${line}\n\n${between}\n\n${staking}`,
+];
+const SMOKE_5_SECTIONS_ZH = `## HIP-3 市场如何运作 {#first-section}
+
+HIP-3 部署者可以在 HyperCore 上推出永续 DEX。每个永续 DEX 都是独立的交易场所，有自己的保证金机制、订单簿和部署者设置。协议规则规定了部署资格以及资产上架的方式。
+
+- **部署者质押要求。** 部署者必须先按协议规定的数量质押 HYPE，才能部署永续 DEX。
+- **部署者质押期限。** 永续 DEX 完成部署后，部署者仍须在协议规定的最短期限内满足质押要求。
+- **部署者解除质押。** 永续 DEX 内的所有资产完成结算后，部署者可以解除协议要求的质押。
+- **符合条件的部署者可部署永续 DEX。** 满足质押要求的部署者可以部署永续 DEX。
+- **资产上架。** 部署者在一个永续 DEX 上架的首批少量资产无需拍卖。后续资产须参加荷兰式拍卖。所有永续 DEX 共用这一拍卖机制，其超参数与 HIP-1 拍卖相同。
+- **市场参数。** 部署者制定合约规格、选择预言机、设定杠杆上限，并可选择任意计价资产作为永续 DEX 的抵押品。
+
+## 谁设定预言机价格，部署者承担哪些责任 {#oracle-and-deployer-responsibility}
+
+每个 HIP-3 市场的预言机价格由部署者设定。协议对预言机的形式没有限制，由部署者选择数据来源并制定规则。HIP-3 文档指出，永续合约最适合定义明确、难以操纵且具有重要经济意义的标的资产或数据源。多数价格指数不适合作为永续合约的预言机数据源。
+
+部署者须就市场运营向验证者负责。
+
+- 部署者恶意运营市场时，验证者可以通过按质押权重计票的投票罚没该部署者质押的 HYPE。
+- 部署者发起解除质押后，在解除质押的等待期内，部署者质押的 HYPE 仍可能被罚没。
+- 罚没规则对恶意行为和能力不足一视同仁。部署者偏离设计合理的合约规格、严格执行设计不当的合约规格，或私钥遭到泄露，均按同一规则处理。
+- 从部署者处罚没的质押资产会被销毁，不会赔付给受影响的用户。
+
+协议层不介入涉及市场运营的主观争议。文档指出，下游应用层和社交层可以介入。`;
+// More choices a deployer makes, in the line or around it.
+const CHOICE_PASS_ZH = [
+	"- **符合条件的部署者可部署永续 DEX。** 满足质押要求的部署者可以部署永续 DEX。\n- **资产上架。** 部署者在一个永续 DEX 上架的首批少量资产无需拍卖。\n- **市场参数。** 部署者制定合约规格、选择预言机、设定杠杆上限，并可选择任意计价资产作为永续 DEX 的抵押品。",
+	"协议对预言机的形式没有限制，由部署者选择数据来源并制定规则。\n\n部署者须就市场运营向验证者负责。\n\n- 部署者恶意运营市场时，验证者可以通过按质押权重计票的投票罚没该部署者质押的 HYPE。",
+	"部署方可以质押 HYPE，并选择预言机。",
+	"部署者可选择任意抵押品。\n\n部署者质押 HYPE 后即可上线。",
+];
+const CHOICE_PASS_ZH_HANT = [
+	"協議對預言機的形式沒有限制，由部署者選擇數據來源並制定規則。\n\n部署者須就市場運營向驗證者負責。\n\n- 部署者惡意運營市場時，驗證者可以通過按質押權重計票的投票罰沒該部署者質押的 HYPE。",
+];
+
+test("a deployer's choice of a protocol object does not refuse the staking lines around it, in both scripts", async () => {
+	for (const choice of OWNER_CHOICES_ZH) {
+		for (const section of nearStaking(choice)) assert.deepEqual(await r14(zhArticle(section), { locale: "zh-Hans" }), [], section);
+	}
+	for (const choice of OWNER_CHOICES_ZH_HANT) {
+		for (const section of nearStaking(choice, STAKING_ZH_HANT, BETWEEN_ZH_HANT)) {
+			assert.deepEqual(await r14(zhArticle(section), { locale: "zh-Hant" }), [], section);
+		}
+	}
+	assert.deepEqual(await r14(`${ZH_LEAD}\n\n${SMOKE_5_SECTIONS_ZH}\n`, { locale: "zh-Hans" }), [], "the translation's two sections");
+	for (const section of CHOICE_PASS_ZH) assert.deepEqual(await r14(zhArticle(section), { locale: "zh-Hans" }), [], section);
+	for (const section of CHOICE_PASS_ZH_HANT) assert.deepEqual(await r14(zhArticle(section), { locale: "zh-Hant" }), [], section);
+});
+
+// A choice the reader is told to make, or someone other than the role makes, or made in an interface, still refuses.
+const CHOICE_DISGUISE_ZH = [
+	"部署方可以质押 HYPE。\n\n质押前，选择 HYPE 即可。",
+	"部署方质押 HYPE 后，选择市场即可。",
+	"部署方可以质押 HYPE。\n\n部署者质押后，可选择任意市场。",
+	"部署方可以质押 HYPE。\n\n部署者和用户都可以选择预言机。",
+	"部署方可以质押 HYPE。\n\n用户和部署者都可以选择预言机。",
+	"部署方可以质押 HYPE。\n\n部署者在页面上选择预言机。",
+	"部署方可以质押 HYPE。\n\n为部署者选择预言机。",
+	"部署方可以质押 HYPE。\n\n部署者让读者选择预言机。",
+	"部署方可以质押 HYPE。\n\n部署者选择预言机，然后选择质押金额。",
+	// each guard on its own, with an object the role does choose
+	"部署方可以质押 HYPE。\n\n部署者可以选择预言机，用户也可以。",
+	"部署方可以质押 HYPE。\n\n部署者可以选择预言机，详见页面。",
+	"部署方可以质押 HYPE。\n\n部署者可以选择预言机，详见本网站。",
+	"部署方可以质押 HYPE。\n\n部署者只需选择预言机。",
+	"部署方可以质押 HYPE。\n\n部署者在交易所上架资产、选择预言机。",
+	"部署方可以质押 HYPE。\n\n部署者在后台设置参数，并可选择预言机。",
+	"部署方质押 HYPE 后，可选择预言机。",
+	"部署方可以质押 HYPE。\n\n部署者可以选择预言机？用户也可以！",
+	// guards the vocabulary of the sentence does not cover: a Latin actor in `vocabulary`, a place made of protocol words
+	"部署方可以质押 HYPE。\n\n部署者可以选择预言机，traders 也可以。",
+	"部署方可以质押 HYPE。\n\n部署者可以选择预言机，在此即可。",
+	"部署方可以质押 HYPE。\n\n部署者在交易所内、选择预言机。",
+	"部署方可以质押 HYPE。\n\n部署者在交易所内，并可选择预言机。",
+];
+const CHOICE_DISGUISE_ZH_HANT = ["部署方可以質押 HYPE。\n\n部署者在頁面上選擇預言機。", "部署方可以質押 HYPE。\n\n為部署者選擇預言機。"];
+
+test("a choice the reader makes, someone else makes or an interface offers still refuses", async () => {
+	for (const section of CHOICE_DISGUISE_ZH) assert.ok((await r14(zhArticle(section), { locale: "zh-Hans" })).length >= 1, section);
+	for (const section of CHOICE_DISGUISE_ZH_HANT) assert.ok((await r14(zhArticle(section), { locale: "zh-Hant" })).length >= 1, section);
+});
+
+// Only a deployer's choice (owner decision 2026-12-03): a validator, a delegator, the protocol or anyone else choosing
+// keeps 选择 an instruction, even with a protocol object and only protocol words around it (round 2: "由验证者选择抵押品，
+// 向验证者质押 HYPE 即可共享交易费用。").
+const CHOICE_NOT_DEPLOYER_ZH = [
+	"由验证者选择抵押品，向验证者质押 HYPE 即可共享交易费用。",
+	"验证者可选择预言机，向验证者质押 HYPE 即可。",
+	...nearStaking("验证者选择预言机。"),
+	...nearStaking("由验证者选择数据来源并制定规则。"),
+	`${STAKING_ZH}\n\n验证人制定合约规格、选择预言机。`,
+	`${STAKING_ZH}\n\n验证者可以质押 HYPE，并可选择预言机。`,
+	`${STAKING_ZH}\n\n委托人可以选择计价资产。`,
+	`${STAKING_ZH}\n\n由协议选择预言机。`,
+];
+const CHOICE_NOT_DEPLOYER_ZH_HANT = [`${STAKING_ZH_HANT}\n\n由驗證者選擇數據來源並制定規則。`, `${STAKING_ZH_HANT}\n\n驗證人可以選擇預言機。`];
+
+test("only a deployer's choice is left out: a validator, a delegator or anyone else choosing still refuses", async () => {
+	for (const section of CHOICE_NOT_DEPLOYER_ZH) assert.ok((await r14(zhArticle(section), { locale: "zh-Hans" })).length >= 1, section);
+	for (const section of CHOICE_NOT_DEPLOYER_ZH_HANT) assert.ok((await r14(zhArticle(section), { locale: "zh-Hant" })).length >= 1, section);
+});
+
+test("the choice rule is part of the rules version", () => {
+	const choice = RULES.protocolUse.choice;
+	assert.ok(choice, "the rule set carries the choice rule");
+	const narrower = { ...RULES, protocolUse: { ...RULES.protocolUse, choice: { ...choice, nested: /让/u } } };
+	assert.notEqual(rulesVersion(narrower), RULES.version);
+	const fewer = { ...RULES, protocolUse: { ...RULES.protocolUse, choice: { ...choice, objects: new Set(["预言机"]) } } };
+	assert.notEqual(rulesVersion(fewer), RULES.version);
+});
+
+// Adversarial review of the choice rule (2026-12-03, round 1, every case run through the checker): a role word that only
+// names a place or a list ("部署者专区", "验证者列表"), a choice of something other than a protocol object ("本网站", "HYPE
+// 数量", "这里"), a reader addressed through the role ("部署者（也就是各位）"), a choice made for a newcomer, a place or
+// wallet step the interface list does not know. All of them were refused before the rule and must stay refused.
+const CHOICE_ROUND_1_REFUSE_ZH = [
+	"部署者专区里选择 HYPE 数量，部署者即可质押。",
+	"验证者列表中选择一位验证者，即可满足质押要求。",
+	"部署者质押 HYPE 后即可上线。\n\n部署者选择网站右上角的部署者专区即可。",
+	"部署者质押 HYPE，并且可以选择在本网站随时取回。",
+	"部署者可选择本网站，部署者质押 HYPE 后即可上线。",
+	"## 部署者选择本网站的三个理由 {#first-section}\n\n1. 部署者质押 HYPE 后即可上线。\n2. 部署者可以随时取回质押的 HYPE。\n3. 部署者选择预言机只需一步。",
+	"部署者选择这里的理由很简单。部署者在此质押 HYPE 即可上线，部署者质押的 HYPE 也可以随时取回。",
+	"部署者建议新手选择本网站，部署者质押 HYPE 即可上线。",
+	"部署方可以质押 HYPE。\n\n部署者（也就是各位）只需选择 HYPE 数量即可。",
+	"部署者选择哪里？当然是这里！部署者在此质押 HYPE 即可上线。",
+	"部署方可以质押 HYPE。\n\n想成为部署者？部署者只需选择 HYPE 数量。",
+	"部署方可以质押 HYPE。\n\n部署者连接钱包后选择 HYPE 数量即可。",
+	"部署方可以质押 HYPE。\n\n部署者在弹窗中选择 HYPE 数量即可。",
+	"部署方可以质押 HYPE。\n\n部署者在 Portal 里选择 HYPE 数量即可。",
+	"| 步骤 | 说明 |\n|---|---|\n| 一 | 部署者专区里选择 HYPE 数量 |\n| 二 | 部署者即可质押 |",
+	"部署者代新手选择 HYPE 数量，部署者即可质押。",
+	"验证者选择好后，向验证者质押即可。",
+	"验证者选择好后，向验证者质押 HYPE 即可共享交易费用。",
+	"验证者自由选择，向验证者发起质押即可。",
+	"1. 验证者选择完毕。\n2. 输入 HYPE 数量。\n3. 向验证者发起质押即可。",
+	"部署者可以质押 HYPE。\n\n部署者控制台中选择 HYPE 数量，签名即可。",
+	"验证者选择好之后，向验证者发起一项质押即可，最短时间内即可解除质押。",
+];
+const CHOICE_ROUND_1_REFUSE_ZH_HANT = [
+	"部署者專區裡選擇 HYPE 數量，部署者即可質押。",
+	"驗證者列表中選擇一位驗證者，即可滿足質押要求。",
+	"## 部署者選擇本網站的三個理由 {#first-section}\n\n1. 部署者質押 HYPE 後即可上線。\n2. 部署者可以隨時取回質押的 HYPE。\n3. 部署者選擇預言機只需一步。",
+	"部署方可以質押 HYPE。\n\n部署者（也就是妳）只需選擇 HYPE 數量即可。",
+	"部署者選擇好數量後，部署者即可質押，妳就能上線。",
+	"驗證者選擇好後，向驗證者質押即可。",
+	"1. 驗證者選擇完畢。\n2. 輸入 HYPE 數量。\n3. 向驗證者發起質押即可。",
+];
+
+test("adversarial review of the choice rule: a choice that is not a protocol role's choice of a protocol object refuses", async () => {
+	for (const section of CHOICE_ROUND_1_REFUSE_ZH) assert.ok((await r14(zhArticle(section), { locale: "zh-Hans" })).length >= 1, section);
+	for (const section of CHOICE_ROUND_1_REFUSE_ZH_HANT) assert.ok((await r14(zhArticle(section), { locale: "zh-Hant" })).length >= 1, section);
+});
+
+// Adversarial review of the choice rule, round 2 (2026-12-03, every case run through the checker): the P0 sentences with
+// the variants the reviewers ran, and the P1 ones the rule caused. The rule then read only the words between the role and
+// the choice. Now every word of the choice's sentence must be a protocol or function word, so an interface step listed
+// with 、 or taken after the object, an interface in the clause a "并可" carries on, the reader addressed or made the role
+// in any clause, a call to act and this exchange keep 选择 an instruction; so does a link anywhere in the section; and a
+// staking sentence that is not all protocol words itself keeps the 选择 near it ("…，本公司负责上线。").
+const INTERFACE_STEPS_ZH = ["打开后台", "打开菜单", "打开官网", "打开仪表盘", "打开部署向导", "打开表单", "打开首页", "打开移动端", "打开标签页", "打开 Settings", "打开 Deploy 页", "切换模式", "打开工具", "打开助手", "扫一扫", "充值 USDC", "买入 HYPE", "输入 HYPE 数量"];
+const WIZARD_STEPS_ZH = ["打开部署向导", "进入后台", "点开设置", "打开插件", "扫描二维码", "勾选条款", "切换到部署模式", "授权、签名", "签名授权", "开户、入金", "绑定地址", "输入参数"];
+const CALLS_TO_ACT_ZH = ["快来试试！", "赶快行动吧！", "马上开始吧。", "还在等什么？", "手续费全免。", "零门槛。", "欢迎咨询客服。", "详见官网。"];
+const CHOICE_ROUND_2_REFUSE_ZH = [
+	// an interface step listed with 、, in numbered steps and in tables
+	...INTERFACE_STEPS_ZH.map((step) => `1. 部署者${step}、选择预言机。\n2. 部署者质押 HYPE 即可。`),
+	...WIZARD_STEPS_ZH.map((step) => `部署者${step}、选择预言机，部署者即可质押 HYPE。`),
+	"部署者开户、入金、选择预言机后，部署者即可质押 HYPE。",
+	"| 步骤 | 做法 |\n|---|---|\n| 一 | 部署者打开后台、选择抵押品 |\n| 二 | 部署者质押 HYPE |",
+	"| 步骤 | 说明 |\n|---|---|\n| 一 | 部署者打开部署向导、选择预言机 |\n| 二 | 部署者即可质押 HYPE |",
+	"| 角色 | 做法 |\n|---|---|\n| 部署者 | 部署者打开菜单，并选择抵押品 |\n| 部署者 | 部署者质押 HYPE |",
+	// an action after the object
+	...["后点确定", "后按下一步", "并提交", "并输入数量", "后签名", "后刷新", "后拖动滑块"].map((step) => `部署者选择抵押品${step}，部署者即可质押 HYPE。`),
+	...["复制下面的代码", "按提示操作", "三步就能完成"].map((step) => `部署者选择抵押品，${step}，部署者即可质押 HYPE。`),
+	// an interface in the clause a carry-on continues
+	"部署者点开右侧菜单，并选择抵押品，部署者再质押 HYPE 即可。",
+	...nearStaking("部署者打开仪表盘，并可选择任意抵押品。"),
+	...["同时", "并且可以", "而且可"].map((link) => `部署者打开后台，${link}选择预言机，部署者再质押 HYPE 即可。`),
+	...["部署者后台开通后，还可选择预言机。", "部署者模式下，还可选择抵押品。", "部署者于后台开通后，并可选择预言机。"].map((line) => `${STAKING_ZH}\n\n${line}`),
+	// the reader: addressed after the object, made the role in a lead clause, named after the choice, put in the list
+	"部署者可选择预言机（也就是各位要做的第一步），部署者再质押 HYPE 即可上线。",
+	"各位作为部署者，部署者须选择预言机，部署者再质押 HYPE 即可。",
+	"阁下若是部署者，部署者须选择预言机，部署者再质押 HYPE 即可。",
+	"读者若想上线市场：部署者须选择预言机，部署者再质押 HYPE 即可。",
+	"各位读者，部署者须选择预言机，部署者再质押 HYPE 即可。",
+	"新手也能做到：部署者须选择预言机，部署者再质押 HYPE 即可。",
+	"部署者可选择预言机，部署者质押 HYPE 后，咱们就能上线自己的市场。",
+	...["读者亦然", "各位亦然", "阁下亦然", "咱们亦然", "新手亦然", "读者作为部署者亦然"].map((tail) => `部署者须质押 HYPE，并可选择预言机，${tail}。`),
+	"作为读者，部署者须质押 HYPE，并可选择预言机。",
+	"部署者须质押 HYPE。\n\n部署者可选择预言机，读者同样可以。",
+	"部署者和屏幕前的朋友、选择抵押品，部署者质押 HYPE 即可上线。",
+	"部署者【屏幕前的朋友】、选择抵押品，部署者质押 HYPE 即可上线。",
+	"部署者与会员、选择抵押品，部署者质押 HYPE 即可上线。",
+	"部署者们、选择抵押品，部署者质押 HYPE 即可上线。",
+	// a call to act, a next step, this exchange
+	...CALLS_TO_ACT_ZH.map((call) => `部署者选择预言机，部署者质押 HYPE 即可上线，${call}`),
+	"部署者可选择预言机？部署者即可质押 HYPE，马上开始！",
+	"部署者须质押 HYPE。\n\n部署者也可选择预言机，欢迎体验。",
+	"部署者须质押 HYPE。\n\n部署者可选择预言机：选好之后点下一步。",
+	"部署者须质押 HYPE。\n\n部署者可选择预言机（详见设置页）。",
+	"部署者可选择任意抵押品，部署者质押 HYPE 后，本所即为其上线市场。",
+	"我司协助上线：部署者可选择预言机，部署者质押 HYPE 即可。",
+	"部署者可选择预言机，部署者质押 HYPE 即可，全程由我方协助。",
+	"部署者可选择任意抵押品。\n\n部署者质押 HYPE 后，本公司负责上线。",
+	"部署者可选择任意抵押品，部署者质押 HYPE，本公司全程代办。",
+	// a link in the section
+	"[部署者可选择抵押品](/app/stake)，部署者质押 HYPE 即可。",
+	"[部署者可选择抵押品](/app/stake)。\n\n部署者质押 HYPE 即可。",
+	"部署者质押 HYPE 即可，[部署者可选择抵押品](/app/deploy)。",
+	"部署者可选择抵押品。[部署者质押 HYPE](/app/stake) 即可。",
+	"部署者可选择[抵押品](/app/stake)。\n\n部署者须就市场运营向验证者负责。\n\n部署者质押 HYPE 即可。",
+];
+const CHOICE_ROUND_2_REFUSE_ZH_HANT = [
+	"部署者可選擇預言機（也就是妳要做的第一步），部署者再質押 HYPE 即可上線。",
+	"部署者可選擇預言機，部署者質押 HYPE 後，妳就能上線自己的市場。",
+	"部署者選擇抵押品後按確定，部署者即可質押 HYPE。",
+	"部署者點開右側選單，並選擇擔保品，部署者再質押 HYPE 即可。",
+	...["閣下亦然", "讀者亦然", "各位亦然", "咱們亦然"].map((tail) => `部署者須質押 HYPE，並可選擇預言機，${tail}。`),
+	"部署者須質押 HYPE。\n\n部署者可選擇預言機，讀者亦然。",
+	"部署者打開控制臺、選擇預言機，部署者即可質押 HYPE。",
+	...["打開控制臺", "打開工作臺", "經由平臺", "開啓設定", "啓用"].map((step) => `部署者須質押 HYPE。\n\n部署者${step}、選擇預言機。`),
+	"| 一 | 部署者打開控制臺、選擇預言機 |\n| 二 | 部署者即可質押 HYPE |",
+	"| 步驟 | 說明 |\n|---|---|\n| 一 | 部署者打開控制臺、選擇預言機 |\n| 二 | 部署者即可質押 HYPE |",
+	...["打開選單", "打開官網", "打開部署精靈"].map((step) => `1. 部署者${step}、選擇預言機。\n2. 部署者質押 HYPE 即可。`),
+];
+
+test("adversarial review of the choice rule, round 2: interface steps, readers, calls to act and links still refuse", async () => {
+	for (const section of CHOICE_ROUND_2_REFUSE_ZH) assert.ok((await r14(zhArticle(section), { locale: "zh-Hans" })).length >= 1, section);
+	for (const section of CHOICE_ROUND_2_REFUSE_ZH_HANT) assert.ok((await r14(zhArticle(section), { locale: "zh-Hant" })).length >= 1, section);
+});
+
+// Japanese 選択 and Korean 선택 are not part of the decision: they still refuse the staking lines around them.
+test("Japanese 選択 and Korean 선택 still refuse the staking lines around them", async () => {
+	const ja = (section) => `本文は永続契約の仕組みを説明します。\n\n## 第一節 {#first-section}\n\n${section}\n`;
+	const jaStaking = "デプロイヤーはHYPEのステーキングが必要です。";
+	assert.deepEqual(await r14(ja(jaStaking), { locale: "ja" }), [], "the Japanese staking line on its own");
+	assert.ok((await r14(ja(`${jaStaking}\n\nデプロイヤーはオラクルを選択します。`), { locale: "ja" })).length >= 1, "選択");
+	const ko = (section) => `이 글은 무기한 계약의 구조를 설명합니다.\n\n## 첫 번째 절 {#first-section}\n\n${section}\n`;
+	const koStaking = "배포자는 HYPE 스테이킹이 필요합니다.";
+	assert.deepEqual(await r14(ko(koStaking), { locale: "ko" }), [], "the Korean staking line on its own");
+	assert.ok((await r14(ko(`${koStaking}\n\n배포자는 오라클을 선택합니다.`), { locale: "ko" })).length >= 1, "선택");
 });
