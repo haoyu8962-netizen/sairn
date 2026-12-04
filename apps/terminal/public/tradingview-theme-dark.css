@@ -57,6 +57,7 @@ html.theme-dark {
 	--themed-color-chart-page-bg: var(--tv-app-bg);
 	--themed-color-pane-bg: var(--tv-app-bg);
 	--themed-color-dialog-background: var(--tv-dialog-bg);
+	--themed-color-bg-primary: var(--tv-dialog-bg);
 	--themed-color-popup-background: var(--tv-dialog-bg);
 	--themed-color-primary-popup: var(--tv-dialog-bg);
 	--themed-color-tree-bg: var(--tv-raised-bg);
@@ -107,7 +108,8 @@ html.theme-dark {
 	--themed-color-white-border: color-mix(in srgb, #ffffff1f 60%, transparent);
 
 	--themed-color-input-bg: var(--tv-dialog-bg);
-	--themed-color-input-border: color-mix(in srgb, #ffffff1f 60%, transparent);
+	--themed-color-input-border: color-mix(in srgb, #ffffff99 40%, #ffffff1f);
+	--themed-color-input-readonly-bg: var(--tv-dialog-bg);
 	--themed-color-input-text: #ffffff;
 	--themed-color-input-placeholder-text: var(--tv-muted-fg);
 	--themed-color-input-border-hover: var(--tv-muted-fg);
@@ -329,6 +331,7 @@ html.theme-light {
 	--themed-color-chart-page-bg: #ffffff;
 	--themed-color-pane-bg: #ffffff;
 	--themed-color-dialog-background: #ffffff;
+	--themed-color-bg-primary: #ffffff;
 	--themed-color-popup-background: #ffffff;
 	--themed-color-primary-popup: #ffffff;
 	--themed-color-tree-bg: #ffffff;
@@ -380,6 +383,7 @@ html.theme-light {
 
 	--themed-color-input-bg: #ffffff;
 	--themed-color-input-border: color-mix(in srgb, #0011661a 60%, transparent);
+	--themed-color-input-readonly-bg: #f0f3fa;
 	--themed-color-input-text: #000626;
 	--themed-color-input-placeholder-text: #000933;
 	--themed-color-input-border-hover: #000933;
@@ -659,10 +663,17 @@ body,
 	color: var(--tv-fg) !important;
 }
 
-html.theme-dark div:has(> [data-dialog-name]),
-html.theme-dark [class*="menuWrap-"],
+html.theme-dark div:has(> [data-dialog-name]) {
+	border: 1px solid var(--tv-border) !important;
+}
+
+html.theme-dark [class*="menuWrap-"]:not([class*="menuWrap-xBKhVqal"]),
 html.theme-dark [class*="common-tooltip__body-"] {
 	border: 1px solid var(--tv-border) !important;
+}
+
+html.theme-dark .theme-white [class*="common-tooltip__body-"] {
+	border: 0 !important;
 }
 
 /* ========== SEARCH INPUT ========== */
