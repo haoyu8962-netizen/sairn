@@ -702,7 +702,7 @@ describe("PositionTpSlModal live data", () => {
 	it.each([
 		{ name: "USDH", displayName: "USDH" },
 		{ name: "USDT0", displayName: "USDT" },
-	])("names the quote-PnL return unit after the market's quote token $name", (quoteToken) => {
+	])("names the quote-PnL return unit after the collateral its PnL rows use for $name", (quoteToken) => {
 		testState.marketQuoteToken = quoteToken;
 		renderModal();
 
@@ -710,7 +710,20 @@ describe("PositionTpSlModal live data", () => {
 			(button) => button.textContent === "%",
 		);
 		act(() => unitToggle?.click());
-		expect(unitToggle?.textContent).toBe(quoteToken.name);
+		expect(unitToggle?.textContent).toBe(quoteToken.displayName);
+		expect(getInfoRowValue(container, "Unrealized P&L")).toBe(`-1.11 ${quoteToken.displayName}(-0.4%)`);
+	});
+
+	it("keeps USDC on the quote-PnL return unit while the collateral is unknown", () => {
+		testState.marketQuoteToken = undefined;
+		renderModal();
+
+		const unitToggle = [...container.querySelectorAll<HTMLButtonElement>("button")].find(
+			(button) => button.textContent === "%",
+		);
+		act(() => unitToggle?.click());
+		expect(unitToggle?.textContent).toBe("USDC");
+		expect(getInfoRowValue(container, "Unrealized P&L")).toBe("-1.11(-0.4%)");
 	});
 
 	it("keeps a quote-PnL draft as the source of truth when the configured size changes", () => {

@@ -1353,7 +1353,7 @@ function PositionTpSlForm({
 	} else if (liveDataMessage) {
 		guardMessage = liveDataMessage;
 	}
-	const returnUnitLabel = returnUnit === "roe" ? "%" : quoteSymbol;
+	const returnUnitLabel = returnUnit === "roe" ? "%" : (collateralSymbol ?? quoteSymbol);
 	const priceStyle = getCollateralPriceStyle(collateralSymbol);
 	const unrealizedPnlDisplay = formatCollateralAmount(
 		positionValuesCurrent ? unrealizedPnl : undefined,
