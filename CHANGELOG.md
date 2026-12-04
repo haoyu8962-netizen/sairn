@@ -253,8 +253,10 @@ changes, not evidence that a build has been deployed or accepted on real devices
     entry price and estimated PnL while the position is loading, failed, stale, closed or has changed sides;
     their mark price is unchanged. The TP/SL dialog also waits for current open orders before it fills in an
     existing take-profit or stop-loss, so opening it on stale orders no longer ends in a false “Trading data
-    changed” notice, and it stays marked as busy for screen readers while it waits for them (a failed orders
-    stream on its own is not marked as busy). A TP/SL dialog closed while it shows “No active positions.” keeps
+    changed” notice. While it has no form to show yet, its waiting placeholder stays marked as busy for screen
+    readers for as long as open orders, the position or the wallet session are still awaited (a failed orders
+    stream on its own is not marked as busy); a form that is already on screen stays as it is, with Confirm
+    disabled, until current orders are back. A TP/SL dialog closed while it shows “No active positions.” keeps
     that message instead of switching to a loading state as it fades out. The phone card no longer shows “no
     TP/SL” while open orders are loading, stale or failed, and the phone Positions tab no longer marks itself
     busy when its data has failed or is stale.
