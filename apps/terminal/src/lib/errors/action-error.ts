@@ -350,6 +350,15 @@ export function isExchangeRequestStoppedBeforeSending(error: unknown): boolean {
 	return STOPPED_BEFORE_SENDING_ERROR_NAMES.some((name) => hasErrorName(error, name));
 }
 
+/**
+ * The signing wallet is not the owner: the selected wallet already differed before signing (`useExchange`), or the
+ * signature recovers to another account or cannot be recovered (`assertTypedDataSignedBy` in hl-react). Each is
+ * raised before the transport is asked to send; matched directly or as the `cause` of an `AbstractWalletError`.
+ */
+export function isWalletAccountMismatchError(error: unknown): boolean {
+	return hasErrorName(error, "WalletAccountMismatchError");
+}
+
 /** True when a signed exchange request may or may not have been executed. */
 export function isAmbiguousExchangeActionError(error: unknown): boolean {
 	if (isRecord(error) && error.name === "ExchangeResponseUnverifiedError") return true;
