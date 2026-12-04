@@ -76,6 +76,19 @@ describe("chart theme colors", () => {
 		}
 	});
 
+	it("draws dark TradingView dialogs on the canvas colour with a border, and keeps menus raised", () => {
+		for (const stylesheet of TRADINGVIEW_THEME_STYLESHEETS) {
+			expect(stylesheet).toContain("--tv-dialog-bg: var(--tv-app-bg);");
+			expect(stylesheet).toContain("--themed-color-dialog-background: var(--tv-dialog-bg);");
+			expect(stylesheet).toContain("--themed-color-properties-dialog-tab-bg: var(--tv-dialog-bg);");
+			expect(stylesheet).toContain(
+				"html.theme-dark div:has(> [data-dialog-name]) {\n\tborder: 1px solid var(--tv-border) !important;\n}",
+			);
+			expect(stylesheet).toContain("--tv-color-popup-background: var(--tv-raised-bg);");
+			expect(stylesheet).toContain("--themed-color-popup-background: var(--tv-raised-bg);");
+		}
+	});
+
 	it("overrides the TradingView pane separator with the shared border treatment", () => {
 		const overrides = buildChartOverrides();
 

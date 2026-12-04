@@ -274,6 +274,7 @@ html.theme-light {
 html.theme-dark {
 	--tv-app-bg: #0f1a1f;
 	--tv-raised-bg: #1d1e26;
+	--tv-dialog-bg: var(--tv-app-bg);
 	--tv-bg: var(--tv-app-bg);
 	--tv-fg: #ffffff;
 	--tv-muted-fg: #ffffffc7;
@@ -327,12 +328,12 @@ html.theme-dark {
 	--themed-color-main-background: var(--tv-app-bg);
 	--themed-color-chart-page-bg: var(--tv-app-bg);
 	--themed-color-pane-bg: var(--tv-app-bg);
-	--themed-color-dialog-background: var(--tv-raised-bg);
+	--themed-color-dialog-background: var(--tv-dialog-bg);
 	--themed-color-popup-background: var(--tv-raised-bg);
 	--themed-color-primary-popup: var(--tv-raised-bg);
 	--themed-color-tree-bg: var(--tv-raised-bg);
 	--themed-color-content-item-bg: var(--tv-raised-bg);
-	--themed-color-properties-dialog-tab-bg: var(--tv-raised-bg);
+	--themed-color-properties-dialog-tab-bg: var(--tv-dialog-bg);
 	--themed-color-rename-input-background: var(--tv-raised-bg);
 	--themed-color-indicators-hint-background: var(--tv-raised-bg);
 
@@ -657,6 +658,10 @@ body,
 [class*="modal-"] {
 	background-color: var(--themed-color-dialog-background, var(--tv-bg)) !important;
 	color: var(--tv-fg) !important;
+}
+
+html.theme-dark div:has(> [data-dialog-name]) {
+	border: 1px solid var(--tv-border) !important;
 }
 
 /* ========== SEARCH INPUT ========== */

@@ -749,9 +749,17 @@ mobile regressions.
 - TradingView theme CSS runs inside the iframe, so application CSS variables
   do not inherit into it. Define its semantic background variables inside
   `apps/terminal/public/tradingview-theme-{dark,light}.css`: the canvas uses
-  the terminal dark background `#0F1A1F`; raised or interactive layers use
-  `#1D1E26` (the shared `bg-surface` dark value) and are never flattened into
-  the canvas color. The interface accent in both stylesheets is neutral
+  the terminal dark background `#0F1A1F`; raised or interactive layers
+  (toolbars, menus, tooltips, inputs) use `#1D1E26` (the shared `bg-surface`
+  dark value) and are never flattened into the canvas color. Dialogs the
+  library opens (Indicators, Chart settings and every other element that
+  wraps a `data-dialog-name` node) are the exception since 2026-12-04, by the
+  operator's decision: in the dark theme they take the canvas color through
+  `--tv-dialog-bg`, as the application's own modals take the page color
+  (`bg-modal`), and because the library draws no backdrop behind them, a 1px
+  `--tv-border` outline is their edge; do not remove it. Light dialogs were
+  already the canvas white and are unchanged. `chart-theme-colors` pins the
+  variables and the outline in both stylesheets. The interface accent in both stylesheets is neutral
   (ADR 0060): text, icons, borders and selection tints use the `--action`
   value of each theme (`#edeef2` dark, `#15171e` light); the solid fills the
   library draws on (`--themed-color-brand*`, checked and pressed
