@@ -699,15 +699,18 @@ describe("PositionTpSlModal live data", () => {
 		expect(getInput(container, "Take profit return").value).toBe("107.66");
 	});
 
-	it("names the quote-PnL return unit after the market's quote token", () => {
-		testState.marketQuoteToken = { name: "USDH", displayName: "USDH" };
+	it.each([
+		{ name: "USDH", displayName: "USDH" },
+		{ name: "USDT0", displayName: "USDT" },
+	])("names the quote-PnL return unit after the market's quote token $name", (quoteToken) => {
+		testState.marketQuoteToken = quoteToken;
 		renderModal();
 
 		const unitToggle = [...container.querySelectorAll<HTMLButtonElement>("button")].find(
 			(button) => button.textContent === "%",
 		);
 		act(() => unitToggle?.click());
-		expect(unitToggle?.textContent).toBe("USDH");
+		expect(unitToggle?.textContent).toBe(quoteToken.name);
 	});
 
 	it("keeps a quote-PnL draft as the source of truth when the configured size changes", () => {
