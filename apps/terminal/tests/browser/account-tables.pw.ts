@@ -1337,6 +1337,12 @@ function declareFocusRevealTest(width: (typeof STICKY_POSITION_WIDTHS)[number]) 
 			await page.addStyleTag({
 				content: `${root} [data-slot="scroll-area"] { max-height: 180px; } html { scroll-behavior: auto !important; }`,
 			});
+			// The Share PNL and TP/SL buttons transition every property, their focus outline included: it starts 3px wide on the
+			// button's edge and settles 2px wide at a 2px offset after 120ms, so a reading taken right after a press saw it reach
+			// 3px instead of 4px. Without transitions on the table's buttons every press reads the outline at its final size.
+			await page.addStyleTag({
+				content: `${root} [data-slot="scroll-area-viewport"] button { transition: none !important; }`,
+			});
 			// A spacer below the fixture, wider than the window, and a page scrolled 200px down and 2px toward the inline end: the page
 			// then has room to scroll both ways on both axes, so a reveal that moved it shows at once, while the 2px stay inside the
 			// gutter beside the account panel and no control leaves the window.
