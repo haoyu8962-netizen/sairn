@@ -433,6 +433,91 @@ The sixth round (commit `4af147fd`) changed one classification function in the d
 3,286,638 in total (+16), 1,626,663 static trade startup, 117,769 mobile and 201,070 desktop, with the desktop runtime
 increment 918 bytes under its allowance. Later commits on the branch change tests and documents only.
 
+## Positions review fixes total and desktop-runtime re-baseline (2026-12-04)
+
+The fixes from the 2026-12-03 review of the positions table and its dialogs
+(`docs/work-memory/sessions/2026-12-03-positions-review-fixes.md`) were built after merging `origin/main` `2a2ba2433`
+(PR #74 and PR #75) into the branch, merge commit `66c656a54`. Against the previous baselines two readings were over
+their allowances, in both pairing states: the total, +14,559 (4,559 over) pairing off and +17,318 (7,318 over) pairing
+on, and the desktop runtime increment, +11,315 (1,315 over) and +11,202 (1,202 over).
+
+Paired builds, run one after the other on the same machine in two detached worktrees inside the repository's
+`.claude/worktrees`: `main` `2a2ba2433` and the branch `66c656a54`. Both with Node 22.15.0, pnpm 10.21.0,
+`pnpm install --frozen-lockfile --prefer-offline`, the installed chart library, no `apps/terminal/.env.local`, a clean
+`git status` and the fixed identity of the reproduction protocol, pairing off then pairing on:
+
+```bash
+env SAIRN_BUILD_SHA=e4e09966b175679ac7e13ea192246ce27fae15b5 \
+  SAIRN_RELEASE_ID=startup-guardrail-baseline SAIRN_BUILD_TIME=2026-08-27T00:00:00.000Z \
+  NODE_ENV=production VITE_MOBILE_PAIRING_ENABLED=false \
+  pnpm --filter @sairn/terminal build
+```
+
+and the same with `VITE_MOBILE_PAIRING_ENABLED=true`. The two `main` builds exited 0; the two branch builds stopped at
+the budget check, after the Vite build, the prerender and the cycle check. Every reading is the budget check's own
+output; the chunk counts come from the cycle check and equal the number of JavaScript files in each output.
+
+| Metric | `main` off | branch off | Change | `main` on | branch on | Change |
+|---|---:|---:|---:|---:|---:|---:|
+| Client chunks (cycle check) | 474 | 476 | +2 | 475 | 477 | +2 |
+| All client JS + CSS | 3,738,885 | 3,747,759 | +8,874 | 3,742,110 | 3,750,518 | +8,408 |
+| Static trade startup (103 → 106 assets) | 1,690,189 | 1,691,980 | +1,791 | 1,691,264 | 1,692,939 | +1,675 |
+| Mobile runtime increment (19 → 17 assets) | 125,206 | 124,969 | −237 | 125,211 | 124,965 | −246 |
+| Desktop runtime increment (35 → 34 assets) | 212,518 | 213,998 | +1,480 | 212,535 | 213,885 | +1,350 |
+| Mobile static + runtime | 1,815,395 | 1,816,949 | +1,554 | 1,816,475 | 1,817,904 | +1,429 |
+| Desktop static + runtime | 1,902,707 | 1,905,978 | +3,271 | 1,903,799 | 1,906,824 | +3,025 |
+| `trade-terminal-page` | 131,842 | 131,900 | +58 | 131,842 | 131,881 | +39 |
+
+Where the total is, from the per-file readings with the content hashes removed (Node `gzipSync`, pairing on; 292 file
+names changed size, and pairing off differs by at most 14 bytes on each chunk listed). Which fix a chunk's bytes
+belong to was not measured; the descriptions name what the branch changed in that chunk's sources:
+
+- The 13 lazily loaded message catalogs, +2,912 together, for the new and reworded messages of the dialogs. A viewer
+  loads only the active one.
+- `position-dialog-host` +1,718: the position dialogs (TP/SL, isolated margin, Limit Close, Reverse, Close All and
+  the PnL share card) and their session handling.
+- `positions-tab` +1,029: the desktop positions table.
+- `use-hip3-disclaimer-store` +419, `use-account-abstraction-control` +344, `styles.css` +303, two new shared chunks
+  (`collateral-amount` 296 and `position-market-name` 190), `vendor-tanstack-router` +276, `global-modals` +209,
+  `position-market-close-modal` +186, `hip3-deployer-disclaimer` +138.
+- `vendor-base-ui` −808 (no dependency changed: the lockfile and the package manifests are identical on both sides),
+  `funding-position` −130 and `positions-panel-table-styles` −114.
+- The other 277 file names +1,440 together, none above 110 bytes.
+
+Change to the baselines, approved by the operator on 2026-12-04:
+
+- The total is raised by the smaller of its two increments, +8,408, to 3,741,608. Pairing on keeps `main`'s 1,090
+  bytes and pairing off has 3,849 (`main` 4,315).
+- The desktop runtime increment is raised by the larger of its two increments, +1,480, to 204,163. `main` itself had
+  165 bytes left with pairing off and 148 with pairing on; the smaller increment would have left 35 with pairing off,
+  inside the 100 bytes in which `docs/agent-handbook.md` says a local reading cannot predict CI. Pairing off keeps
+  `main`'s 165 and pairing on has 278.
+
+Both allowances are unchanged. This is an intentional re-baseline for behaviour the pull request adds under review;
+removing the regression instead would have meant withdrawing fixes. The branch was rebuilt with the new baselines in
+place and both pairing states exited 0 (same inputs; the readings are those of the table).
+
+Not re-baselined, because they stay under their allowances: static trade startup reads +5,804 (off) and +6,763 (on)
+over 1,686,176, and the mobile runtime increment +8,842 and +8,838 over 116,127, less than on `main`. The budget check
+reported no surface over its allowance.
+
+What stays tight after this change, as it was on `main`: the desktop runtime increment has 165 bytes with pairing off,
+under the 200 the release precheck in `docs/agent-handbook.md` asks of budgets other than the total, and the total has
+1,090 with pairing on, just above the 1,000 it asks of the total. A release from a tree with this change needs a
+desktop-runtime re-baseline or a cut first.
+
+Limits:
+
+- This is a byte measurement, not a browser timing; a later change still needs its own paired measurement.
+- `.output`, `.nitro` and the Vite caches were not removed before these builds, and `NITRO_PRESET` was not set; the
+  worktrees had been built before. Each output's JavaScript file count equals its cycle-check count, so no stale chunk
+  was counted.
+- Not run: `perf:startup`, the route-only diagnostic, a build with the CI identity and anything on Linux. Local
+  readings are macOS builds; CI builds on Linux, and no CI run of this tree exists yet.
+- The fixed identity is a label, not each tree's commit. The commits that follow `66c656a54` on the branch change
+  only the two baselines, this document and the task record.
+- The scripts, logs and per-file readings are in the session scratch directory of the task, not in the repository.
+
 ## Static trade startup raise for the phone tab-switch fix, made and withdrawn (2026-12-04)
 
 The fix for deep audit item N-01 (`docs/work-memory/sessions/2026-12-03-mobile-order-tab-switch-guard.md`) adds one

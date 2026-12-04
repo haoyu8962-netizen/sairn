@@ -181,7 +181,14 @@ const budgets = {
 	// increment is the approved one. With pull-request build metadata the merge d469a79e reads 3,737,259 pairing off and
 	// 3,739,787 pairing on, so 5,941 and 3,413 are left; pairing on is the 4,487 of 119d6d79 less the 1,074 the merge
 	// added (docs/terminal-performance-baseline.md).
-	totalGzipBaselineBytes: 3_733_200,
+	// Raised 2026-12-04 by +8,408 for the fixes from the 2026-12-03 review of the positions table and its dialogs
+	// (docs/work-memory/sessions/2026-12-03-positions-review-fixes.md), approved by the operator after the merge of main
+	// 2a2ba243 left the total 4,559 (pairing off) and 7,318 (pairing on) bytes over. Paired fixed-identity Node 22.15.0
+	// pairing-on builds without .env.local: 3,750,518 for 66c656a5 minus 3,742,110 for main 2a2ba243 (pairing off
+	// measures +8,874: 3,747,759 minus 3,738,885). The smaller increment is used, so pairing on keeps main's 1,090 and
+	// pairing off has 3,849 (main 4,315). The 13 lazily loaded message catalogs take +2,912 of it
+	// (docs/terminal-performance-baseline.md).
+	totalGzipBaselineBytes: 3_741_608,
 	totalGzipAllowedIncreaseBytes: 10_000,
 	tradeStartup: {
 		requiredRouteIds: ["__root__", "/trade/$symbol"],
@@ -305,7 +312,13 @@ const budgets = {
 				// Re-baselined 2026-10-13 before release p32 to the same fixed-identity pairing-off build of dev f50e21a8
 				// (202,683): +9,554 accumulated since 2026-10-03 across the card-funding host, ADR 0038-0041 and the
 				// production audit fixes, each under the allowance; CI had read 202,646 (pairing off) and 202,589 (on).
-				baselineGzipBytes: 202_683,
+				// Raised 2026-12-04 by +1,480 for the positions review fixes (see the total above): pairing off 213,998 for
+				// 66c656a5 minus main 2a2ba243's 212,518 (pairing on +1,350: 213,885 minus 212,535). Before the raise the
+				// build was 1,315 and 1,202 bytes over. The larger increment is used because main itself had 165 bytes left
+				// with pairing off and the smaller one would leave 35; pairing off keeps main's 165 and pairing on has 278
+				// (main 148). The growth is the positions tab (+1,039) and the shared chunks the desktop Positions surface
+				// loads.
+				baselineGzipBytes: 204_163,
 				allowedIncreaseBytes: 10_000,
 			},
 		],
