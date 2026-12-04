@@ -736,6 +736,32 @@ describe("PositionTpSlModal live data", () => {
 		expect(getInfoRowValue(container, "Unrealized P&L")).toBe("-1.11(-0.4%)");
 	});
 
+	it.each([
+		{ shown: { name: "USDT0", displayName: "USDT" }, later: undefined, unit: "USDT" },
+		{ shown: undefined, later: { name: "USDH", displayName: "USDH" }, unit: "USDC" },
+	])(
+		"keeps the return unit a held form showed ($unit) when its market's quote token changes while the wallet resolves",
+		({ shown, later, unit }) => {
+			testState.marketQuoteToken = shown;
+			renderModal();
+			const unitToggle = [...container.querySelectorAll<HTMLButtonElement>("button")].find(
+				(button) => button.textContent === "%",
+			);
+			act(() => unitToggle?.click());
+			expect(unitToggle?.textContent).toBe(unit);
+
+			testState.isResolving = true;
+			testState.marketQuoteToken = later;
+			act(() => {
+				root.render(modalElement(positionRef));
+			});
+
+			expect(getButton(container, "Confirm").disabled).toBe(true);
+			expect(unitToggle?.isConnected).toBe(true);
+			expect(unitToggle?.textContent).toBe(unit);
+		},
+	);
+
 	it("keeps a quote-PnL draft as the source of truth when the configured size changes", () => {
 		renderModal();
 
