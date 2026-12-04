@@ -47,12 +47,13 @@
 //     `choice.words` are the modal and conjunction words above and 制定, 规格 / 規格, 形式 of the owner's sentences, read
 //     for this sentence only and never for a staking clause, round 7: "部署者按此交易所制定的规格质押 HYPE 即可上线。"),
 //     so an interface step ("部署者打开后台、选择预言机", "选择抵押品后点确定"), the reader ("（也就是各位要做的第一步）",
-//     "各位作为部署者，…", "…，读者亦然"), a call to act ("…，快来试试！") or this exchange ("…，本所即为其上线市场") anywhere in it keeps the word
-//     an instruction (adversarial review of the rule, round 2; no new product words);
-//   - its section has no link (round 2: "[部署者可选择抵押品](/app/stake)").
-// Only that word is left out of `sentenceDeny` and `windowDeny`, and only for a staking word whose own sentence is all
-// protocol words too (round 2: "部署者质押 HYPE 后，本公司负责上线。" two lines from a choice); every other word of its line
-// still counts, and it is no protocol word for the Chinese clause form. Japanese 選択 and Korean 선택 are not covered.
+//     "各位作为部署者，…", "…，读者亦然"), a call to act ("…，快来试试！") or this exchange ("…，本所即为其上线市场")
+//     anywhere in it keeps the word an instruction (adversarial review of the rule, round 2; no new product words).
+// Only that word is left out of `sentenceDeny` and `windowDeny`; every other word of its line still counts, and it is
+// no protocol word for the Chinese clause form. Japanese 選択 and Korean 선택 are not covered. A link in the section and
+// a staking sentence with a word outside the vocabulary do not cancel it (round 7 removed both guards of round 2: links
+// on terms, docs/content-format.md §6.5, and on sources are the site's convention, and what the guards refused passes
+// with a synonym of 选择 that no rule reads, such as 选定, so they added nothing to the rule).
 // "选择 HYPE 后…", "部署者可选择本网站", "部署者专区里选择 HYPE 数量" still refuse (round 1).
 
 const ROLE = String.raw`(?:HIP-3\s+)?(?:deployer|validator|delegator)s?`;
@@ -316,8 +317,8 @@ function inChoiceVocabulary(sentence, rules) {
 	return inCjkVocabulary(withoutChoicePhrases(sentence, rules.choice), rules, [...rules.choice.objects, ...rules.choice.words]);
 }
 
-/** `text` with each choice a deployer makes (`choice`) blanked out, its length kept; `sectionOf` as for the test. */
-function withoutDeployerChoices(text, rules, sectionOf) {
+/** `text` with each choice a deployer makes (`choice`) blanked out, its length kept. */
+function withoutDeployerChoices(text, rules) {
 	const choice = rules.choice;
 	if (!choice) return text;
 	let shown = text;
@@ -331,7 +332,6 @@ function withoutDeployerChoices(text, rules, sectionOf) {
 		if (rules.others.test(sentence) || choice.deny.test(sentence)) continue;
 		// Every clause of the sentence, not only the choice's own (round 2: "各位作为部署者，…", "…，快来试试！").
 		if (!inChoiceVocabulary(sentence, rules)) continue;
-		if (sectionOf(found.index).links.length > 0) continue;
 		const clauses = text.slice(start, found.index).split(CLAUSE_STOP).map((clause) => clause.replace(LINE_LEAD, ""));
 		// The rest of the clause after the deployer that opens it, or null.
 		const afterDeployer = (clause) => {
@@ -350,15 +350,15 @@ function withoutDeployerChoices(text, rules, sectionOf) {
 
 /**
  * `(termId, match, text, sentencesOf, sectionOf) => true` when the match of a feature term in `text` (the shown text of
- * a view) describes the protocol as above. `sectionOf(index)` gives `{ text, links, lines }` for the section around
- * `index`: its text followed by its link targets, those targets, and its first and last line in `text` (the window of
- * rule 3 stays between them); without it the whole text is the section, without links.
+ * a view) describes the protocol as above. `sectionOf(index)` gives `{ text, lines }` for the section around `index`:
+ * its text followed by its link targets, and its first and last line in `text` (the window of rule 3 and the role-only
+ * line of rule 1 stay between them); without it the whole text is the section.
  */
 export function protocolUseTest(rules = PROTOCOL_USE) {
 	if (!rules) return () => false;
 	const terms = new Set(rules.terms);
-	const seen = { text: null, sectionOf: null, shown: null };
-	return (termId, match, text, sentencesOf, sectionOf = () => ({ text, links: [], lines: [0, Infinity] })) => {
+	const seen = { text: null, shown: null };
+	return (termId, match, text, sentencesOf, sectionOf = () => ({ text, lines: [0, Infinity] })) => {
 		if (!terms.has(termId) || !rules.words.test(match[0])) return false;
 		const start = match.index;
 		const end = start + match[0].length;
@@ -388,18 +388,13 @@ export function protocolUseTest(rules = PROTOCOL_USE) {
 		const inRoleCell = lineIndex > section.lines[0] && rules.roleLine.test(lines[lineIndex - 1]) && rules.roleCell.test(line) &&
 			rules.roleCell.exec(line).index + rules.roleCell.exec(line)[0].length >= end - lineStart;
 		if (!inPhrase && !inRoleCell) return false;
-		if (seen.text !== text || seen.sectionOf !== sectionOf) {
-			Object.assign(seen, { text, sectionOf, shown: withoutDeployerChoices(text, rules, sectionOf) });
-		}
+		if (seen.text !== text) Object.assign(seen, { text, shown: withoutDeployerChoices(text, rules) });
 		if (rules.sentenceDeny.test(seen.shown.slice(sentence.index, sentence.index + sentence.text.length))) return false;
 		if (/\p{Script=Latin}/u.test(match[0]) && !inVocabulary(sentence.text, rules.vocabulary)) return false;
 		const from = Math.max(section.lines[0], lineIndex - rules.window);
 		const to = Math.min(section.lines[1], lineIndex + rules.window) + 1;
 		const around = seen.shown.split("\n").slice(from, to).join("\n");
 		if (rules.windowDeny.test(around)) return false;
-		// A choice left out counts only beside a staking sentence of protocol words (round 2: "部署者质押 HYPE 后，本公司
-		// 负责上线。" two lines from "部署者可选择任意抵押品。").
-		if (around !== lines.slice(from, to).join("\n") && !inChoiceVocabulary(sentence.text, rules)) return false;
 		return !rules.sectionDeny.test(section.text);
 	};
 }

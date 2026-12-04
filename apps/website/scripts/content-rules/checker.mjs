@@ -818,17 +818,16 @@ function wordingView(text) {
 }
 
 /**
- * For the protocol-use test (R14): `(index) => ({ text, links, lines })` for the body section (the lead, or an <h2> with
+ * For the protocol-use test (R14): `(index) => ({ text, lines })` for the body section (the lead, or an <h2> with
  * everything under it) around `index` of the wording view: its text, read the same way, followed by the targets of the
- * links in it; those targets; and the first and last line that hold its text, an <h2> line being the first line of the
- * section it opens (the wording view keeps every line break of the view, so the line numbers are the same in both). A
+ * links in it, and the first and last line that hold its text, an <h2> line being the first line of the section it opens (the wording view keeps every line break of the view, so the line numbers are the same in both). A
  * string outside the body is one section, without links, over all its lines. An <h2> opens a section here only when
  * its text, without the characters a reader does not see, has a letter or a digit (adversarial review of the window,
  * round 7: "## \u0301" is valid structure, src/lib/learn/structure.ts, but should not cut the window); the lines of one
  * without belong to the section above.
  */
 function protocolSection(view, wording) {
-	if (!view.sections) return () => ({ text: wording.text, links: [], lines: [0, Infinity] });
+	if (!view.sections) return () => ({ text: wording.text, lines: [0, Infinity] });
 	const lineOf = (index) => view.text.slice(0, index).split("\n").length - 1;
 	const opens = view.sections.map((section, number) => number === 0 || /[\p{L}\p{N}]/u.test((section.heading?.text ?? "").replace(UNSEEN, "")));
 	return (index) => {
@@ -841,7 +840,7 @@ function protocolSection(view, wording) {
 		const proseEnd = view.sections[last].proseEnd;
 		const links = view.links.filter((link) => link.section >= first && link.section <= last).map((link) => link.href);
 		const lines = [lineOf(proseStart), lineOf(Math.max(proseStart, proseEnd - 1))];
-		return { text: [wordingView(view.text.slice(proseStart, proseEnd)).text, ...links].join("\n"), links, lines };
+		return { text: [wordingView(view.text.slice(proseStart, proseEnd)).text, ...links].join("\n"), lines };
 	};
 }
 

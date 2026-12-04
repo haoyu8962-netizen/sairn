@@ -533,8 +533,9 @@ test("adversarial review of the choice rule: a choice that is not a protocol rol
 // the variants the reviewers ran, and the P1 ones the rule caused. The rule then read only the words between the role and
 // the choice. Now every word of the choice's sentence must be a protocol or function word, so an interface step listed
 // with 、 or taken after the object, an interface in the clause a "并可" carries on, the reader addressed or made the role
-// in any clause, a call to act and this exchange keep 选择 an instruction; so does a link anywhere in the section; and a
-// staking sentence that is not all protocol words itself keeps the 选择 near it ("…，本公司负责上线。").
+// in any clause, a call to act and this exchange keep 选择 an instruction. (Round 2 also refused a link in the section
+// and a choice next to a staking sentence with a word outside the vocabulary, "…，本公司负责上线。"; round 7 removed both
+// guards, and those cases are read as their synonym twins below.)
 const INTERFACE_STEPS_ZH = ["打开后台", "打开菜单", "打开官网", "打开仪表盘", "打开部署向导", "打开表单", "打开首页", "打开移动端", "打开标签页", "打开 Settings", "打开 Deploy 页", "切换模式", "打开工具", "打开助手", "扫一扫", "充值 USDC", "买入 HYPE", "输入 HYPE 数量"];
 const WIZARD_STEPS_ZH = ["打开部署向导", "进入后台", "点开设置", "打开插件", "扫描二维码", "勾选条款", "切换到部署模式", "授权、签名", "签名授权", "开户、入金", "绑定地址", "输入参数"];
 const CALLS_TO_ACT_ZH = ["快来试试！", "赶快行动吧！", "马上开始吧。", "还在等什么？", "手续费全免。", "零门槛。", "欢迎咨询客服。", "详见官网。"];
@@ -578,14 +579,7 @@ const CHOICE_ROUND_2_REFUSE_ZH = [
 	"部署者可选择任意抵押品，部署者质押 HYPE 后，本所即为其上线市场。",
 	"我司协助上线：部署者可选择预言机，部署者质押 HYPE 即可。",
 	"部署者可选择预言机，部署者质押 HYPE 即可，全程由我方协助。",
-	"部署者可选择任意抵押品。\n\n部署者质押 HYPE 后，本公司负责上线。",
 	"部署者可选择任意抵押品，部署者质押 HYPE，本公司全程代办。",
-	// a link in the section
-	"[部署者可选择抵押品](/app/stake)，部署者质押 HYPE 即可。",
-	"[部署者可选择抵押品](/app/stake)。\n\n部署者质押 HYPE 即可。",
-	"部署者质押 HYPE 即可，[部署者可选择抵押品](/app/deploy)。",
-	"部署者可选择抵押品。[部署者质押 HYPE](/app/stake) 即可。",
-	"部署者可选择[抵押品](/app/stake)。\n\n部署者须就市场运营向验证者负责。\n\n部署者质押 HYPE 即可。",
 ];
 const CHOICE_ROUND_2_REFUSE_ZH_HANT = [
 	"部署者可選擇預言機（也就是妳要做的第一步），部署者再質押 HYPE 即可上線。",
@@ -601,7 +595,7 @@ const CHOICE_ROUND_2_REFUSE_ZH_HANT = [
 	...["打開選單", "打開官網", "打開部署精靈"].map((step) => `1. 部署者${step}、選擇預言機。\n2. 部署者質押 HYPE 即可。`),
 ];
 
-test("adversarial review of the choice rule, round 2: interface steps, readers, calls to act and links still refuse", async () => {
+test("adversarial review of the choice rule, round 2: interface steps, readers and calls to act still refuse", async () => {
 	for (const section of CHOICE_ROUND_2_REFUSE_ZH) assert.ok((await r14(zhArticle(section), { locale: "zh-Hans" })).length >= 1, section);
 	for (const section of CHOICE_ROUND_2_REFUSE_ZH_HANT) assert.ok((await r14(zhArticle(section), { locale: "zh-Hant" })).length >= 1, section);
 });
@@ -788,4 +782,72 @@ test("words read only for the choice's sentence do not pass a staking clause", a
 	const choice = RULES.protocolUse.choice;
 	const fewer = { ...RULES, protocolUse: { ...RULES.protocolUse, choice: { ...choice, words: new Set(["制定"]) } } };
 	assert.notEqual(rulesVersion(fewer), RULES.version, "the choice's words are part of the rules version");
+});
+
+// Adversarial review of the choice rule, round 7 (R7A-3, R7A-4): two guards went beyond the owner's decision and are
+// gone. A link in the section no longer cancels the choice: source and glossary links sit next to facts by the site's
+// own convention (docs/content-format.md §6.5), and a link with a synonym of 选择 (选定, 挑选) passed before the rule
+// anyway. A choice no longer counts only next to a staking sentence that is all protocol words: a side clause with an
+// everyday word (完成, 推出, 偏离) refused the staking line, depending only on its distance from the choice.
+const HIP_3_DOCS = "https://hyperliquid.gitbook.io/hyperliquid-docs/hyperliquid-improvement-proposals-hips/hip-3-builder-deployed-perpetuals";
+const replaced = (text, from, to) => {
+	if (!text.includes(from)) throw new Error(`not in the text: ${from}`);
+	return text.replace(from, to);
+};
+const UNSTAKE_ITEM_ZH = "- **部署者解除质押。** 永续 DEX 内的所有资产完成结算后，部署者可以解除协议要求的质押。\n";
+const OWNER_CHOICE_1_ZH = OWNER_CHOICES_ZH[0];
+const OWNER_CHOICE_2_ZH_HANT = OWNER_CHOICES_ZH_HANT[1].split("。")[1] + "。";
+const LINKED_SECTIONS_ZH = [
+	// L01-L05: a source or glossary link in the translation's two sections
+	replaced(SMOKE_5_SECTIONS_ZH, "HIP-3 文档指出，永续合约", `[HIP-3 文档](${HIP_3_DOCS})指出，永续合约`),
+	replaced(SMOKE_5_SECTIONS_ZH, "订单簿和部署者设置", "[订单簿](/zh-hans/glossary/order-book/)和部署者设置"),
+	`${SMOKE_5_SECTIONS_ZH}\n\n来源：[HIP-3 文档](${HIP_3_DOCS})。`,
+	replaced(SMOKE_5_SECTIONS_ZH, "选择预言机、设定杠杆上限", "选择[预言机](/zh-hans/glossary/oracle/)、设定杠杆上限"),
+	replaced(SMOKE_5_SECTIONS_ZH, "社交层可以介入。", `社交层可以介入（见 [HIP-3 文档](${HIP_3_DOCS})）。`),
+	// V01: the unstaking item, whose side clause has 完成, moved next to the owner's sentence
+	replaced(replaced(SMOKE_5_SECTIONS_ZH, UNSTAKE_ITEM_ZH, ""), "- **市场参数。**", `${UNSTAKE_ITEM_ZH}- **市场参数。**`),
+];
+const OTHER_SECTIONS_ZH = [
+	// L08, L09: a glossary link three lines below the choice, a diagram
+	`${STAKING_ZH}\n\n${OWNER_CHOICE_1_ZH}\n\n${BETWEEN_ZH}\n\n每个永续 DEX 都有独立的[保证金](/zh-hans/glossary/margin/)机制。`,
+	`${STAKING_ZH}\n\n${OWNER_CHOICE_1_ZH}\n\n![HIP-3 市场参数示意图](/images/learn/hip-3-parameters.png)`,
+	// V02, V04: a staking sentence with 在 HyperCore 上推出, a slashing item with 偏离
+	`部署者必须先按协议规定的数量质押 HYPE，才能在 HyperCore 上推出永续 DEX。\n\n${OWNER_CHOICE_1_ZH}`,
+	`${OWNER_CHOICES_ZH[1].split("。")[1]}。\n\n${BETWEEN_ZH}\n\n- 部署者偏离合约规格时，验证者可以罚没部署者质押的 HYPE，罚没的资产会被销毁。`,
+];
+const OTHER_SECTIONS_ZH_HANT = [
+	// L06, L07: a docs link in the choice's paragraph (in a sentence of its own: 詳見 is no vocabulary word, so in the
+	// choice's sentence it keeps 選擇 an instruction), a glossary link three lines away
+	`${STAKING_ZH_HANT}\n\n協議對預言機的形式沒有限制，由部署者選擇資料來源並制定規則。來源：[HIP-3 文件](${HIP_3_DOCS})。`,
+	`${STAKING_ZH_HANT}\n\n協議對預言機的形式沒有限制，由部署者選擇資料來源並制定規則。\n\n${BETWEEN_ZH_HANT}\n\n- 關於預言機，參見[預言機](/zh-hant/glossary/oracle/)。`,
+	// V05, V06: a staking sentence with 推出, an unstaking sentence with 完成
+	`部署者必須先按協議規定的數量質押 HYPE，才能在 HyperCore 上推出永續 DEX。\n\n${OWNER_CHOICES_ZH_HANT[0]}`,
+	`${OWNER_CHOICE_2_ZH_HANT}\n\n永續 DEX 內的所有資產完成結算後，部署者可以解除協議要求的質押。`,
+];
+
+test("a link in the section or an everyday word in a staking sentence does not cancel a deployer's choice", async () => {
+	for (const sections of LINKED_SECTIONS_ZH) assert.deepEqual(await r14(`${ZH_LEAD}\n\n${sections}\n`, { locale: "zh-Hans" }), [], sections);
+	for (const section of OTHER_SECTIONS_ZH) assert.deepEqual(await r14(zhArticle(section), { locale: "zh-Hans" }), [], section);
+	for (const section of OTHER_SECTIONS_ZH_HANT) assert.deepEqual(await r14(zhArticle(section), { locale: "zh-Hant" }), [], section);
+});
+
+// What the two guards refused gives the same result as the same text with a synonym of 选择 that no rule reads (选定):
+// the choice rule opens nothing a synonym does not. A link to an app address or "本公司" next to a staking line is
+// outside what R14's lists read (reported to the owner, not added here).
+const GUARDED_ZH = [
+	"[部署者可选择抵押品](/app/stake)，部署者质押 HYPE 即可。",
+	"[部署者可选择抵押品](/app/stake)。\n\n部署者质押 HYPE 即可。",
+	"部署者质押 HYPE 即可，[部署者可选择抵押品](/app/deploy)。",
+	"部署者可选择抵押品。[部署者质押 HYPE](/app/stake) 即可。",
+	"部署者可选择[抵押品](/app/stake)。\n\n部署者须就市场运营向验证者负责。\n\n部署者质押 HYPE 即可。",
+	"部署者可选择任意抵押品。\n\n部署者质押 HYPE 后，本公司负责上线。",
+	"部署者可选择任意抵押品。\n\n部署者在此质押 HYPE 即可上线，详见[部署说明](/zh-hans/learn/deploy/)。",
+	"![部署者可选择抵押品](/images/stake.png)\n\n部署者在此质押 HYPE 即可上线。",
+];
+
+test("a choice the guards refused gives the result of a synonym of 选择", async () => {
+	for (const section of GUARDED_ZH) {
+		const twin = section.replaceAll("选择", "选定");
+		assert.deepEqual(await r14(zhArticle(section), { locale: "zh-Hans" }), await r14(zhArticle(twin), { locale: "zh-Hans" }), section);
+	}
 });
