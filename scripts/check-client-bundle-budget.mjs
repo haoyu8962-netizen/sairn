@@ -188,7 +188,12 @@ const budgets = {
 	// the same bytes, so pairing on keeps main's 1,090. Pairing-off totals of one tree differed between runs by up to
 	// 636 bytes, so that state measured +8,874 and, with caches removed, +8,238; it has 3,849 left. The 13 lazily
 	// loaded message catalogs take +2,912 of the raise (docs/terminal-performance-baseline.md).
-	totalGzipBaselineBytes: 3_741_608,
+	// Raised 2026-12-04 by +500 before release p44, by the operator's decision: the p44 release precheck of main
+	// 2e8a5fd8 read 3,750,803 in the release configuration, 805 bytes under the limit, where the precheck asks for
+	// 1,000. No source change is behind it; the raise above kept only main's 1,090 with pairing on. Fixed-identity Node
+	// 22.15.0 builds of 2e8a5fd8 without .env.local read 3,747,759 pairing off and 3,750,518 pairing on, so the room
+	// becomes 4,349 and 1,590, and 1,305 in the release configuration (docs/terminal-performance-baseline.md).
+	totalGzipBaselineBytes: 3_742_108,
 	totalGzipAllowedIncreaseBytes: 10_000,
 	tradeStartup: {
 		requiredRouteIds: ["__root__", "/trade/$symbol"],
@@ -383,7 +388,12 @@ const budgets = {
 		// Raised 2026-12-02 by +457 for the protocol audit fixes (see the total above; the vault transfer reconciliation
 		// by ledger window and account mode): pairing on 31,283 minus main bb03ffc2's 30,826 (pairing off +454). Without
 		// it the chunk was 9 bytes over with pairing off and 7 with pairing on; pairing on keeps main's 450.
-		{ name: "vaults-page", baselineGzipBytes: 28_733, allowedIncreaseBytes: 3_000 },
+		// Raised 2026-12-04 by +150 before release p44, by the operator's decision: the p44 release precheck of main
+		// 2e8a5fd8 read 31,600, 133 bytes under the limit, where the precheck asks for 200. The growth since the raise
+		// above (about +320) was merged under the allowance and counted by no raise. Fixed-identity builds of 2e8a5fd8
+		// without .env.local read 31,610 pairing off and 31,601 pairing on, so the room becomes 273 and 282, and 283 in
+		// the release configuration.
+		{ name: "vaults-page", baselineGzipBytes: 28_883, allowedIncreaseBytes: 3_000 },
 		// Added 2026-09-27 with the Funding Comparison route (Node 22.15.0 build of the SDK feature batch).
 		{ name: "fundingComparison", baselineGzipBytes: 11_133, allowedIncreaseBytes: 1_500 },
 		{ name: "funding-history-panel", baselineGzipBytes: 8_661, allowedIncreaseBytes: 1_500 },
