@@ -1,5 +1,6 @@
 import { Trans, useLingui } from "@lingui/react/macro";
 import { DeviceMobileIcon, QrCodeIcon, WarningCircleIcon, WarningIcon } from "@phosphor-icons/react";
+import { assertExchangeActionAcknowledged } from "@sairn/hl-react/internal/exchange/action-acknowledgement";
 import { startExchangeActionDeadline } from "@sairn/hl-react/internal/exchange/request-scheduler";
 import {
 	createMobileAgentApproval,
@@ -198,11 +199,12 @@ function MobileAgentSyncDialog({
 			}
 
 			const approval = createMobileAgentApproval();
-			await approveAgent.mutateAsync(
+			const response = await approveAgent.mutateAsync(
 				{ agentAddress: approval.publicKey, agentName: approval.agentName },
 				{ signal: operation.signal, applicationReview: "confirmed", deadline },
 			);
 			if (operation.signal.aborted) return;
+			assertExchangeActionAcknowledged("approveAgent", response);
 			setState({ status: "ready", approval, renderFailed: false });
 		} catch (error) {
 			if (operation.signal.aborted) return;

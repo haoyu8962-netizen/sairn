@@ -31,9 +31,12 @@ interface ApprovalCallOptions {
 	signal?: AbortSignal;
 }
 
+const APPROVAL_ACKNOWLEDGED = { status: "ok", response: { type: "default" } };
+
 // The real hook refuses an expired deadline before it creates a signer (use-explicit-agent-approval.test.tsx).
 async function approveWithinDeadline(_params: unknown, options?: ApprovalCallOptions) {
 	if (options?.deadline) assertExchangeSigningDeadline(options.deadline);
+	return APPROVAL_ACKNOWLEDGED;
 }
 
 const testState = vi.hoisted(() => ({
@@ -327,6 +330,32 @@ describe("MobileAgentSyncModal", () => {
 
 		expect(container.querySelector('[role="alert"]')?.textContent).toBe("当前钱包或网络已变化。请检查账户后重试。");
 	});
+
+	it.each([
+		["an empty object", {}],
+		["no answer", undefined],
+		["an ok status without a response", { status: "ok" }],
+		["another response type", { status: "ok", response: { type: "order", data: { statuses: [] } } }],
+	])(
+		"offers no QR when Hyperliquid answers the approval with %s instead of its documented acknowledgement",
+		async (_case, answer) => {
+			testState.approveAgent.mockImplementationOnce(async (params: unknown, options?: ApprovalCallOptions) => {
+				await approveWithinDeadline(params, options);
+				return answer;
+			});
+			await renderModal();
+			act(() => getButton(container, "Approve mobile trading key").click());
+			await flushAsyncWork();
+
+			expect(testState.approveAgent).toHaveBeenCalledTimes(1);
+			expect(container.textContent).not.toContain("Hold to reveal");
+			expect(container.querySelector("canvas")).toBeNull();
+			expect(container.querySelector('[role="alert"]')?.textContent).toBe(
+				"The request status could not be confirmed. Review your account before retrying.",
+			);
+			expect(getButton(container, "Approve mobile trading key").hasAttribute("disabled")).toBe(false);
+		},
+	);
 
 	it("shows the signing failure and lets the user approve again", async () => {
 		testState.approveAgent.mockRejectedValueOnce(new Error("User rejected the request"));

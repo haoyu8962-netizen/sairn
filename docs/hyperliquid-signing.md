@@ -370,6 +370,13 @@ Solution: Two-wallet pattern
 Agent private keys are stored in browser storage. `Stay Connected` is off by
 default: unchecked uses `sessionStorage`, while checked uses `localStorage`.
 Both scopes use the same environment-and-owner key and validated record shape.
+A session-scoped key is readable only while the generation its tab recorded
+next to it equals the owner's current generation in `localStorage`
+(`hyperliquid_agent_session_generation_{env}_{owner}`); every verified
+shutdown advances that generation before it removes the key, so another tab's
+session key does not return when the owner logs in again
+(`docs/runtime-guardrails.md` §1 owns the details and the limit for keys
+written before generations existed).
 
 This storage is acceptable within the product's Agent-wallet threat model because:
 
@@ -473,8 +480,15 @@ the product decisions and the official comparison are in
   not activated yet) the action is disabled with an explanation to deposit and
   place a first order on desktop, and a fresh `maxBuilderFee` check runs before
   the Agent is signed; an unknown answer signs nothing (ADR 0039). The dialog passes `applicationReview: "confirmed"`, so an embedded wallet
-  signs without a second Privy prompt, and the exchange's `status: "ok"` is
-  the success signal. The desktop does not poll `extraAgents`.
+  signs without a second Privy prompt, and the exchange's documented
+  acknowledgement `{"status":"ok","response":{"type":"default"}}` is the
+  success signal: the dialog checks the answer with
+  `assertExchangeActionAcknowledged("approveAgent", …)` before it enters the
+  ready state, because the pinned SDK also resolves other answers, `{}`
+  included, without an error. Any other answer is shown as a request whose
+  status could not be confirmed, with no QR and the approve action available
+  again (2026-12-03, deep-audit L2a-01). The desktop does not poll
+  `extraAgents`; the phone's import verifies the Agent there.
 - The key travels as plain JSON in the URL fragment of `/mobile-agent-sync`
   (`apps/terminal/src/lib/mobile-sync/sync-core.ts`, payload version 5, TTL
   `MOBILE_SYNC_PAYLOAD_TTL_MS` = 2 minutes, bound to the network and owner).
