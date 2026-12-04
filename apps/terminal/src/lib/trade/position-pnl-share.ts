@@ -79,19 +79,25 @@ export function buildPositionPnlShareUrl(currentHref: string, marketName: string
 }
 
 export function layoutPositionPnlSharePrices(entryNatural: number, markNatural: number): PositionPnlSharePriceLayout {
+	const entry = measuredWidth(entryNatural);
+	const mark = measuredWidth(markNatural);
 	const available = PRICE_ROW.right - PRICE_ROW.left - PRICE_ROW.gap;
-	if (entryNatural + markNatural <= available) {
-		const markX = Math.min(
-			Math.max(PRICE_ROW.markX, PRICE_ROW.left + entryNatural + PRICE_ROW.gap),
-			PRICE_ROW.right - markNatural,
-		);
-		return { entryWidth: markX - PRICE_ROW.gap - PRICE_ROW.left, markX, markWidth: PRICE_ROW.right - markX };
+	if (entry + mark <= available) {
+		const markX = Math.min(Math.max(PRICE_ROW.markX, PRICE_ROW.left + entry + PRICE_ROW.gap), PRICE_ROW.right - mark);
+		return {
+			entryWidth: Math.max(entry, markX - PRICE_ROW.gap - PRICE_ROW.left),
+			markX,
+			markWidth: Math.max(mark, PRICE_ROW.right - markX),
+		};
 	}
 
-	const half = available / 2;
-	const entryWidth = Math.min(entryNatural, Math.max(half, available - markNatural));
+	const entryWidth = Math.min(entry, Math.max(available / 2, available - mark));
 	const markX = PRICE_ROW.left + entryWidth + PRICE_ROW.gap;
 	return { entryWidth, markX, markWidth: PRICE_ROW.right - markX };
+}
+
+function measuredWidth(width: number): number {
+	return Number.isFinite(width) && width > 0 ? width : 0;
 }
 
 export function sanitizePositionPnlShareFilename(filename: string): string {
@@ -323,7 +329,7 @@ function measurePriceField(
 	setFont(context, 500, 10, fontFamily);
 	const labelWidth = context.measureText(label).width;
 	setFont(context, 600, 13, fontFamily);
-	return Math.ceil(Math.max(labelWidth, context.measureText(value).width));
+	return Math.max(labelWidth, context.measureText(value).width);
 }
 
 function drawPriceField(

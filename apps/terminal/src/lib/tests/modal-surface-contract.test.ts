@@ -29,12 +29,8 @@ const UI_DRAWER_SOURCE = readFileSync(resolve(TEST_DIR, "../../../../..", "packa
 const OVERLAY_OVERRIDE_EXCEPTIONS = new Set(["trade/chart/token-selector-popup.tsx"]);
 // The PNL share dialog's popup is a transparent positioning box around the share card and its buttons;
 // it has no surface of its own, so the primitive's border would frame nothing.
-const BORDERLESS_POPUP_EXCEPTIONS = new Map([
-	[
-		"trade/positions/position-pnl-share-modal.tsx",
-		"!overflow-visible !rounded-none !border-0 !bg-transparent !shadow-none",
-	],
-]);
+const BORDERLESS_POPUP_FILE = "trade/positions/position-pnl-share-modal.tsx";
+const BORDER_ZERO_IMPORTANT = /!border-0(?![\w-])|(?<![\w-])border-0!/g;
 
 describe("modal surface contract", () => {
 	it("uses the dedicated modal surface for blocking overlays", () => {
@@ -168,19 +164,28 @@ describe("modal surface contract", () => {
 		const offenders: string[] = [];
 		for (const file of listTerminalComponents()) {
 			const source = readTerminalComponent(file);
-			if (OVERLAY_OVERRIDE_EXCEPTIONS.has(file)) continue;
-			for (const match of source.matchAll(/overlayClassName=(?:"([^"]*)"|\{[^}]*\})/g)) {
-				const value = match[1] ?? match[0];
-				if (/scrim|backdrop-blur/.test(value)) offenders.push(`${file}: ${match[0]}`);
-			}
-			const borderlessPopup = BORDERLESS_POPUP_EXCEPTIONS.get(file);
-			if (borderlessPopup) {
-				if (source.split("!border-0").length !== 2 || !source.includes(borderlessPopup)) {
-					offenders.push(`${file}: the transparent popup must drop its border, once`);
+			if (!OVERLAY_OVERRIDE_EXCEPTIONS.has(file)) {
+				for (const match of source.matchAll(/overlayClassName=(?:"([^"]*)"|\{[^}]*\})/g)) {
+					const value = match[1] ?? match[0];
+					if (/scrim|backdrop-blur/.test(value)) offenders.push(`${file}: ${match[0]}`);
 				}
+			}
+			const borderOverrides = source.match(BORDER_ZERO_IMPORTANT) ?? [];
+			if (file !== BORDERLESS_POPUP_FILE) {
+				for (const override of borderOverrides) offenders.push(`${file}: ${override}`);
 				continue;
 			}
-			if (/!border-0/.test(source)) offenders.push(`${file}: !border-0`);
+			const popupTags = [...source.matchAll(/<ModalPopup\b[^>]*>/g)].map((match) => match[0]);
+			const popupClass = /\bclassName="([^"]*)"/.exec(popupTags[0] ?? "")?.[1].split(/\s+/) ?? [];
+			if (
+				popupTags.length !== 1 ||
+				borderOverrides.length !== 1 ||
+				!popupClass.includes("!border-0") ||
+				!popupClass.includes("!bg-transparent") ||
+				!popupClass.includes("!shadow-none")
+			) {
+				offenders.push(`${file}: its one ModalPopup must be transparent and drop its border, and nothing else may`);
+			}
 		}
 		expect(offenders).toEqual([]);
 	});

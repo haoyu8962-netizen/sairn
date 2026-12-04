@@ -82,34 +82,6 @@ describe("position PNL share URL", () => {
 });
 
 describe("position PNL share filename", () => {
-	it("keeps the mark price in its usual column while both prices fit there", () => {
-		expect(layoutPositionPnlSharePrices(80, 80)).toEqual({ entryWidth: 102, markX: 144, markWidth: 138 });
-		expect(layoutPositionPnlSharePrices(102, 138)).toEqual({ entryWidth: 102, markX: 144, markWidth: 138 });
-	});
-
-	it("moves the mark price instead of cutting a price that still fits on the row", () => {
-		expect(layoutPositionPnlSharePrices(112, 112)).toEqual({ entryWidth: 112, markX: 154, markWidth: 128 });
-		expect(layoutPositionPnlSharePrices(60, 170)).toEqual({ entryWidth: 70, markX: 112, markWidth: 170 });
-		expect(layoutPositionPnlSharePrices(120, 120)).toEqual({ entryWidth: 120, markX: 162, markWidth: 120 });
-	});
-
-	it("never lets a price reach the QR code or the other price", () => {
-		for (const [entry, mark] of [
-			[130, 130],
-			[40, 300],
-			[300, 40],
-			[300, 300],
-			[0, 0],
-			[101, 140],
-		]) {
-			const layout = layoutPositionPnlSharePrices(entry, mark);
-			expect(26 + layout.entryWidth + 16).toBeLessThanOrEqual(layout.markX);
-			expect(layout.markX + layout.markWidth).toBe(282);
-			expect(layout.entryWidth).toBeGreaterThanOrEqual(Math.min(entry, 120));
-			expect(layout.markWidth).toBeGreaterThanOrEqual(Math.min(mark, 120));
-		}
-	});
-
 	it("returns a portable PNG filename", () => {
 		expect(sanitizePositionPnlShareFilename(" SAIRN / BTC:* PNL.png ")).toBe("SAIRN-BTC-PNL.png");
 		expect(sanitizePositionPnlShareFilename("CON")).toBe("position-CON.png");
@@ -145,6 +117,108 @@ describe("position PNL share palette", () => {
 		expect(() => readPositionPnlSharePalette()).toThrow(
 			"Missing position PNL share palette variable: --position-share-profit",
 		);
+	});
+});
+
+describe("position PNL share price layout", () => {
+	it("keeps the mark price in its usual column while both prices fit there", () => {
+		expect(layoutPositionPnlSharePrices(80, 80)).toEqual({ entryWidth: 102, markX: 144, markWidth: 138 });
+		expect(layoutPositionPnlSharePrices(102, 138)).toEqual({ entryWidth: 102, markX: 144, markWidth: 138 });
+	});
+
+	it("moves the mark price instead of narrowing a price that still fits on the row", () => {
+		expect(layoutPositionPnlSharePrices(112, 112)).toEqual({ entryWidth: 112, markX: 154, markWidth: 128 });
+		expect(layoutPositionPnlSharePrices(60, 170)).toEqual({ entryWidth: 70, markX: 112, markWidth: 170 });
+		expect(layoutPositionPnlSharePrices(120, 120)).toEqual({ entryWidth: 120, markX: 162, markWidth: 120 });
+	});
+
+	it("gives both prices their measured width whenever the two fit, fractions included", () => {
+		for (const [entry, mark] of [
+			[120.4, 119.5],
+			[0.1, 239.9],
+			[239.9, 0.1],
+			[101.7, 138.3],
+			[111.4, 118.2],
+		]) {
+			const layout = layoutPositionPnlSharePrices(entry, mark);
+			expect(layout.entryWidth).toBeGreaterThanOrEqual(entry);
+			expect(layout.markWidth).toBeGreaterThanOrEqual(mark);
+			expect(26 + entry + 16).toBeLessThanOrEqual(layout.markX + 1e-9);
+			expect(layout.markX + mark).toBeLessThanOrEqual(282 + 1e-9);
+		}
+	});
+
+	it("narrows only what does not fit and never past half the row", () => {
+		expect(layoutPositionPnlSharePrices(130, 130)).toEqual({ entryWidth: 120, markX: 162, markWidth: 120 });
+		expect(layoutPositionPnlSharePrices(40, 300)).toEqual({ entryWidth: 40, markX: 82, markWidth: 200 });
+		expect(layoutPositionPnlSharePrices(300, 40)).toEqual({ entryWidth: 200, markX: 242, markWidth: 40 });
+		expect(layoutPositionPnlSharePrices(300, 300)).toEqual({ entryWidth: 120, markX: 162, markWidth: 120 });
+	});
+
+	it("treats a width it cannot use as an empty field", () => {
+		const empty = { entryWidth: 102, markX: 144, markWidth: 138 };
+		expect(layoutPositionPnlSharePrices(Number.NaN, Number.NaN)).toEqual(empty);
+		expect(layoutPositionPnlSharePrices(-1, Number.POSITIVE_INFINITY)).toEqual(empty);
+		expect(layoutPositionPnlSharePrices(Number.NaN, 250)).toEqual({ entryWidth: 0, markX: 42, markWidth: 240 });
+	});
+});
+
+describe("position PNL share drawing", () => {
+	afterEach(() => {
+		vi.restoreAllMocks();
+		vi.unstubAllGlobals();
+	});
+
+	it("draws both long prices whole and starts the mark price after the entry price it measured", async () => {
+		const drawn = await drawShareCard({ entryValue: "0.00001234 USDC", markValue: "0.00001198 USDT0" });
+		const entryWidth = "0.00001234 USDC".length * 13 * GLYPH_WIDTH;
+
+		expect(entryWidth).toBeGreaterThan(102);
+		expect(drawn).toContainEqual({ text: "0.00001234 USDC", x: 26, y: 224, font: "600 13px Inter, sans-serif" });
+		expect(drawn).toContainEqual({
+			text: "0.00001198 USDT0",
+			x: 26 + entryWidth + 16,
+			y: 224,
+			font: "600 13px Inter, sans-serif",
+		});
+		expect(drawn).toContainEqual({
+			text: "Mark Price",
+			x: 26 + entryWidth + 16,
+			y: 203,
+			font: "500 10px Inter, sans-serif",
+		});
+	});
+
+	it("makes room for a label that is wider than its price", async () => {
+		const drawn = await drawShareCard({ entryLabel: "Average entry price", entryValue: "1 USDC", markValue: "2 USDC" });
+		const labelWidth = "Average entry price".length * 10 * GLYPH_WIDTH;
+
+		expect(labelWidth).toBeGreaterThan(102);
+		expect(drawn).toContainEqual({ text: "Average entry price", x: 26, y: 203, font: "500 10px Inter, sans-serif" });
+		expect(drawn).toContainEqual({
+			text: "2 USDC",
+			x: 26 + labelWidth + 16,
+			y: 224,
+			font: "600 13px Inter, sans-serif",
+		});
+	});
+
+	it("keeps short prices in the two usual columns", async () => {
+		const drawn = await drawShareCard({ entryValue: "151.13 USDC", markValue: "140.17 USDC" });
+
+		expect(drawn).toContainEqual({ text: "151.13 USDC", x: 26, y: 224, font: "600 13px Inter, sans-serif" });
+		expect(drawn).toContainEqual({ text: "140.17 USDC", x: 144, y: 224, font: "600 13px Inter, sans-serif" });
+	});
+
+	it("ends a price in an ellipsis only when the two do not fit on the row", async () => {
+		const drawn = await drawShareCard({ entryValue: "0.0000123456789 USDT0", markValue: "0.0000119876543 USDT0" });
+		const prices = drawn.filter((call) => call.y === 224);
+
+		expect(prices.map((call) => call.x)).toEqual([26, 162]);
+		for (const call of prices) {
+			expect(call.text.endsWith("…")).toBe(true);
+			expect(call.text.length * 13 * GLYPH_WIDTH).toBeLessThanOrEqual(120);
+		}
 	});
 });
 
@@ -206,4 +280,40 @@ function restoreProperty(
 ) {
 	if (descriptor) Object.defineProperty(target, key, descriptor);
 	else Reflect.deleteProperty(target, key);
+}
+
+const GLYPH_WIDTH = 0.55;
+
+interface DrawnText {
+	text: string;
+	x: number;
+	y: number;
+	font: string;
+}
+
+async function drawShareCard(overrides: Partial<PositionPnlShareImageModel>): Promise<DrawnText[]> {
+	const drawn: DrawnText[] = [];
+	const context = {
+		font: "",
+		fillStyle: "",
+		textAlign: "left",
+		textBaseline: "alphabetic",
+		measureText(text: string) {
+			return { width: text.length * Number.parseFloat(this.font.split(" ")[1]) * GLYPH_WIDTH };
+		},
+		fillText(text: string, x: number, y: number) {
+			drawn.push({ text, x, y, font: this.font });
+		},
+	};
+	const canvasContext = new Proxy(context, {
+		get: (target, property) => (property in target ? target[property as keyof typeof target] : () => undefined),
+	});
+	vi.stubGlobal("Path2D", class {});
+	vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockReturnValue(
+		canvasContext as unknown as CanvasRenderingContext2D,
+	);
+	vi.spyOn(HTMLCanvasElement.prototype, "toBlob").mockImplementation((callback) => callback(new Blob(["png"])));
+
+	await renderPositionPnlSharePng({ ...imageModel, ...overrides }, palette, null);
+	return drawn;
 }
