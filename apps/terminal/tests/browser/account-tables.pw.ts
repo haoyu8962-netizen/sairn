@@ -1602,6 +1602,67 @@ function declareFocusRevealTest(width: (typeof STICKY_POSITION_WIDTHS)[number]) 
 					`${locale} header Tab order ends on Close All Positions`,
 				)
 				.toBe(true);
+			// The fourth press above reveals the header's last scrolling control from under the Actions column, which shows only
+			// that its inline-end scroll margin is large enough. Here the same control is already clear of that column by
+			// `SCROLLED_STEP_CLEARANCE`, and the table can scroll further toward the inline end: Tab from the header control
+			// before it needs no reveal, so a margin larger than the column and the outline's reach moves the table.
+			const headerEnd = await page.evaluate(
+				({ selector, clearance }) => {
+					const viewport = document.querySelector<HTMLElement>(`${selector} [data-slot="scroll-area-viewport"]`);
+					const headRow = viewport?.querySelector("table")?.tHead?.rows[0];
+					const scrolling = headRow
+						? [...headRow.cells].slice(0, -1).flatMap((cell) => [...cell.querySelectorAll("button")])
+						: [];
+					const target = scrolling.at(-1);
+					const from = scrolling.at(-2);
+					if (!viewport || !headRow || !target || !from)
+						throw new Error("No positions header controls for the inline-end step");
+					from.focus({ preventScroll: true });
+					viewport.scrollTop = 0;
+					viewport.scrollLeft = 0;
+					const corner = headRow.cells[headRow.cells.length - 1].getBoundingClientRect();
+					const rtl = getComputedStyle(viewport).direction === "rtl";
+					const box = target.getBoundingClientRect();
+					viewport.scrollLeft += rtl ? box.left - (corner.right + clearance) : box.right - (corner.left - clearance);
+					const placed = target.getBoundingClientRect();
+					return {
+						target: target.getAttribute("aria-label") ?? target.textContent?.trim() ?? target.tagName,
+						left: Math.abs(viewport.scrollLeft),
+						maxLeft: viewport.scrollWidth - viewport.clientWidth,
+						besideActions: rtl ? placed.left - corner.right : corner.left - placed.right,
+					};
+				},
+				{ selector: root, clearance: SCROLLED_STEP_CLEARANCE },
+			);
+			expect(
+				headerEnd.left,
+				`${locale} the table is scrolled sideways before the header's inline-end step`,
+			).toBeGreaterThan(0);
+			expect(
+				headerEnd.left,
+				`${locale} the table can scroll further sideways before the header's inline-end step`,
+			).toBeLessThan(headerEnd.maxLeft);
+			expect(
+				Math.abs(headerEnd.besideActions - SCROLLED_STEP_CLEARANCE),
+				`${locale} ${headerEnd.target} sits ${headerEnd.besideActions}px from the Actions column before the header's inline-end step, not ${SCROLLED_STEP_CLEARANCE}px`,
+			).toBeLessThan(1);
+			const visibleBeforeHeaderEnd = visiblePresses;
+			const headerEndPress = await press("Tab", "Tab onto a visible header control beside the Actions column");
+			expect
+				.soft(headerEndPress.state?.label, `${locale} the header's inline-end step lands on the placed control`)
+				.toBe(headerEnd.target);
+			expect
+				.soft(
+					headerEndPress.state?.scrollLeft,
+					`${locale} ${headerEnd.target} needs no reveal, so the press leaves the table's sideways position`,
+				)
+				.toBe(headerEndPress.tableBefore?.left);
+			expect
+				.soft(
+					visiblePresses - visibleBeforeHeaderEnd,
+					`${locale} presses in the header's inline-end step whose control was already clear`,
+				)
+				.toBe(1);
 
 			await page.evaluate((selector) => {
 				const viewport = document.querySelector<HTMLElement>(`${selector} [data-slot="scroll-area-viewport"]`);
