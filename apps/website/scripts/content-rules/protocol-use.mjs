@@ -38,13 +38,16 @@
 // two lines around it). All of these hold:
 //   - the word is followed by what a HIP-3 deployer chooses (the oracle, its data source, the quote or collateral asset);
 //   - its clause opens with the deployer (部署方 or 部署者, after 由 or a determiner; a validator, a delegator or anyone
-//     else choosing does not count), and between the deployer and the word are only modal words or its other actions
-//     listed with 、, with no place, causative or second person ("部署者专区里选择", "部署者让读者选择"); or the clause is a
-//     conjunction carrying on such a clause ("…，并可选择任意计价资产");
+//     else choosing does not count), and between the deployer and the word are only modal words (可, 须, 需要, 应当,
+//     自行, 负责, 另行, …) or its other actions listed with 、, with no place, causative or second person ("部署者专区里
+//     选择", "部署者让读者选择"); or the clause is a conjunction (并, 并且, 而且, 同时, 且, 也, 还) with at most one modal
+//     word carrying on such a clause ("…，并可选择任意计价资产");
 //   - its sentence (up to 。 or the end of the line) names no other actor and no interface or place, and every word of it,
-//     in every clause, is a `cjkVocabulary` word or a protocol object (Latin words: `vocabulary`), so an interface step
-//     ("部署者打开后台、选择预言机", "选择抵押品后点确定"), the reader ("（也就是各位要做的第一步）", "各位作为部署者，…",
-//     "…，读者亦然"), a call to act ("…，快来试试！") or this exchange ("…，本所即为其上线市场") anywhere in it keeps the word
+//     in every clause, is a `cjkVocabulary` word, a protocol object or one of `choice.words` (Latin words: `vocabulary`;
+//     `choice.words` are the modal and conjunction words above and 制定, 规格 / 規格, 形式 of the owner's sentences, read
+//     for this sentence only and never for a staking clause, round 7: "部署者按此交易所制定的规格质押 HYPE 即可上线。"),
+//     so an interface step ("部署者打开后台、选择预言机", "选择抵押品后点确定"), the reader ("（也就是各位要做的第一步）",
+//     "各位作为部署者，…", "…，读者亦然"), a call to act ("…，快来试试！") or this exchange ("…，本所即为其上线市场") anywhere in it keeps the word
 //     an instruction (adversarial review of the rule, round 2; no new product words);
 //   - its section has no link (round 2: "[部署者可选择抵押品](/app/stake)").
 // Only that word is left out of `sentenceDeny` and `windowDeny`, and only for a staking word whose own sentence is all
@@ -135,16 +138,15 @@ const OTHER_ACTORS = [
 // Every Chinese word of a clause that lets 质押 / 質押 pass: function words and the protocol's own words, read
 // longest first; a character outside them refuses (adversarial disguises: "在交易视图里一步质押"). The analogue of
 // `vocabulary`, for a script that does not separate words. Latin words in the clause are read against `vocabulary`.
-// 制定, 规格 / 規格 and 形式 (round 7): the deployer's choices the owner approved ("部署者制定合约规格、选择预言机",
-// "由部署者选择数据来源并制定规则", "协议对预言机的形式没有限制") are read word by word too.
+// The words only the sentence of a deployer's choice needs are in `choice.words`, not here.
 const CJK_VOCABULARY = `
 部署方 部署者 验证者 验证人 委托人 驗證者 驗證人 委託人
 质押 質押 罚没 罰沒 没收 沒收 销毁 銷毀 惩罚 懲罰 处罚 處罰 削减 削減 扣除 解除 解押 取回 提取 退回 返还 返還 锁定 鎖定 冻结 凍結
-协议 協議 规则 規則 机制 機制 规定 規定 形式 根据 根據 按照 依照 要求 前提 条件 條件 门槛 門檻 数量 數量 金额 金額 期间 期間 期限 时间 時間
+协议 協議 规则 規則 机制 機制 规定 規定 根据 根據 按照 依照 要求 前提 条件 條件 门槛 門檻 数量 數量 金额 金額 期间 期間 期限 时间 時間
 一段 至少 最低 最少 最短 保持 维持 維持 投票 表决 表決 加权 加權 权重 權重 计票 計票 多数 多數 比例 结算 結算 清算 上线 上線 部署 发行 發行 永续合约 永續合約 永续 永續
-合约 合約 规格 規格 交易所 交易 市场 市場 资产 資產 预言机 預言機 价格 價格 杠杆 槓桿 上限 限制 费用 費用 抵押品 抵押 保证金 保證金 担保 擔保 保障
+合约 合約 交易所 交易 市场 市場 资产 資產 预言机 預言機 价格 價格 杠杆 槓桿 上限 限制 费用 費用 抵押品 抵押 保证金 保證金 担保 擔保 保障
 链上 鏈上 链 鏈 网络 網絡 網路 升级 升級 基础设施 基礎設施 成熟 下降 降低 减少 減少 增加 提高 变化 變化 文档 文檔 文件 说明 說明 恶意 惡意
-不当 不當 违规 違規 操作 运营 運營 營運 运行 運行 经营 經營 管理 定义 定義 制定 设定 設定 设置 設置 满足 滿足 达到 達到 承担 承擔 风险 風險
+不当 不當 违规 違規 操作 运营 運營 營運 运行 運行 经营 經營 管理 定义 定義 设定 設定 设置 設置 满足 滿足 达到 達到 承担 承擔 风险 風險
 责任 責任 保护 保護 判定 决定 決定 认定 認定 等待期 等待 开始 開始 自己 自身 自有 全部 部分 这部分 這部分 一部分 所有 每个 每個 各个 各個
 任何 该 該 此 其 项 項 它们 它們 他们 他們 它 之前 之后 之後 以前 以后 以後 前 后 後 时 時 当 當 如果 若 即使 即便 只有 只要 才能 才 就 先 再
 仍然 仍 还 還 也 都 均 已经 已經 已 尚 未 不 没有 沒有 无论 無論 无 無 是否 是 为 為 成为 成為 作为 作為 由 被 把 将 將 对 對 向 从 從
@@ -155,14 +157,20 @@ const CJK_VOCABULARY = `
 
 // The choice a deployer makes (see the head of this file). Only the deployer: the owner's decision names 部署方 and 部署者.
 const CJK_DEPLOYER = "(?:部署方|部署者)";
-const CJK_MODAL = "(?:可以|可|须|須|必须|必須|也|还|還|自行|负责|負責|能够|能夠|能|会|會|将|將|应|應|另行|并|並)";
+const CJK_MODAL = "(?:可以|可|须|須|必须|必須|需要|需|要|也|还|還|自行|负责|負責|能够|能夠|能|会|會|将|將|应当|應當|应该|應該|应|應|另行|并|並)";
 // What a HIP-3 deployer chooses; in the choice's sentence these count as protocol words.
 const CHOICE_OBJECTS = "预言机 預言機 数据来源 數據來源 数据源 數據源 资料来源 資料來源 资料源 資料源 计价资产 計價資產 报价资产 報價資產 抵押品 擔保品".split(" ");
+// The other words only the choice's sentence needs (adversarial review of the rule, round 7): the modal and conjunction
+// words the rule allows before the word (`between`, `carryOn`), and the deployer's other actions in the owner's
+// sentences ("部署者制定合约规格、选择预言机", "协议对预言机的形式没有限制，由部署者选择数据来源并制定规则"). They are
+// read for that sentence only, never for a staking clause (R7A-8: "部署者按此交易所制定的规格质押 HYPE 即可上线。").
+const CHOICE_WORDS = "自行 负责 負責 另行 同时 同時 而且 并且 並且 且 需要 需 要 应当 應當 应该 應該 制定 规格 規格 形式".split(" ");
 const CHOICE = {
 	word: /选择|選擇/u,
 	// What the deployer chooses, right after the word.
 	object: new RegExp(`^(?:任意|任何|任一|自己的|自身的|其|一种|一種|一个|一個)?(?:${CHOICE_OBJECTS.join("|")})`, "u"),
 	objects: new Set(CHOICE_OBJECTS),
+	words: new Set(CHOICE_WORDS),
 	subject: new RegExp(`^(?:由|每个|每個|各个|各個|各|该|該|HIP-3\\s*)?${CJK_DEPLOYER}`, "u"),
 	// Between the deployer and the word: modal words, or its other actions listed before it ("制定合约规格、").
 	between: new RegExp(`^${CJK_MODAL}*$|、$`, "u"),
@@ -234,6 +242,7 @@ export function protocolUseData(rules = PROTOCOL_USE) {
 			? {
 					...Object.fromEntries(["word", "object", "subject", "between", "carryOn", "nested", "deny"].map((key) => [key, data(rules.choice[key])])),
 					objects: [...rules.choice.objects].sort(),
+					words: [...rules.choice.words].sort(),
 				}
 			: null,
 	};
@@ -299,9 +308,12 @@ function withoutChoicePhrases(text, choice) {
 	return shown;
 }
 
-/** Whether `sentence` is all protocol words, a choice of a protocol object and the objects counted as such. */
+/**
+ * Whether `sentence` is all protocol words, a choice of a protocol object, the objects counted as such and the words
+ * of the choice's sentence (`choice.words`).
+ */
 function inChoiceVocabulary(sentence, rules) {
-	return inCjkVocabulary(withoutChoicePhrases(sentence, rules.choice), rules, rules.choice.objects);
+	return inCjkVocabulary(withoutChoicePhrases(sentence, rules.choice), rules, [...rules.choice.objects, ...rules.choice.words]);
 }
 
 /** `text` with each choice a deployer makes (`choice`) blanked out, its length kept; `sectionOf` as for the test. */

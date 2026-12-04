@@ -735,3 +735,57 @@ test("a heading without a letter or digit does not end the window's section", as
 		assert.deepEqual(await r14(body), [], body);
 	}
 });
+
+// Adversarial review of the choice rule, round 7 (R7A-2): the modal and conjunction words the rule allows before 选择
+// (自行, 负责, 另行; 同时, 而且, 并且, 且; and 需要, 需, 要, 应当, 应该) pass next to a staking line, in both scripts.
+const CHOICE_MODALS_ZH = [
+	"部署者可自行选择预言机。",
+	"部署者负责选择数据来源。",
+	"部署者另行选择数据来源。",
+	"部署者需要选择预言机。",
+	"部署者需选择预言机。",
+	"部署者要选择预言机。",
+	"部署者应当选择数据来源。",
+	"部署者应该选择预言机。",
+	"部署者质押 HYPE，同时可选择预言机。",
+	"部署者质押 HYPE，而且可以选择任意抵押品。",
+	"部署者质押 HYPE，并且可以选择任意抵押品。",
+	"部署者质押 HYPE，且可选择预言机。",
+];
+const CHOICE_MODALS_ZH_HANT = [
+	"部署者可自行選擇預言機。",
+	"部署者負責選擇資料來源。",
+	"部署者需要選擇預言機。",
+	"部署者應當選擇資料來源。",
+	"部署者應該選擇預言機。",
+	"部署者質押 HYPE，同時可選擇預言機。",
+	"部署者質押 HYPE，並且可以選擇任意擔保品。",
+];
+
+test("the modal and conjunction words of the choice rule pass next to a staking line, in both scripts", async () => {
+	for (const choice of CHOICE_MODALS_ZH) {
+		for (const section of nearStaking(choice)) assert.deepEqual(await r14(zhArticle(section), { locale: "zh-Hans" }), [], section);
+	}
+	for (const choice of CHOICE_MODALS_ZH_HANT) {
+		for (const section of nearStaking(choice, STAKING_ZH_HANT, BETWEEN_ZH_HANT)) {
+			assert.deepEqual(await r14(zhArticle(section), { locale: "zh-Hant" }), [], section);
+		}
+	}
+});
+
+// R7A-8: the words only the choice's sentence needs (the modal and conjunction words above, and 制定, 规格 / 規格, 形式 of
+// the owner's sentences) are read only for that sentence. A staking clause is read against `cjkVocabulary` alone.
+const CHOICE_WORDS_IN_STAKING_ZH = ["部署者按此交易所制定的规格质押 HYPE 即可上线。", "部署者质押 HYPE 没有形式要求，即可上线。", "部署者自行质押 HYPE 即可上线。"];
+const CHOICE_WORDS_IN_STAKING_ZH_HANT = ["部署者按此交易所制定的規格質押 HYPE 即可上線。"];
+
+test("words read only for the choice's sentence do not pass a staking clause", async () => {
+	for (const section of CHOICE_WORDS_IN_STAKING_ZH) assert.ok((await r14(zhArticle(section), { locale: "zh-Hans" })).length >= 1, section);
+	for (const section of CHOICE_WORDS_IN_STAKING_ZH_HANT) assert.ok((await r14(zhArticle(section), { locale: "zh-Hant" })).length >= 1, section);
+	for (const word of ["制定", "规格", "規格", "形式", "自行", "负责", "負責", "另行", "同时", "同時", "而且", "并且", "並且", "且"]) {
+		assert.ok(!RULES.protocolUse.cjkVocabulary.has(word), word);
+		assert.ok(RULES.protocolUse.choice.words.has(word), word);
+	}
+	const choice = RULES.protocolUse.choice;
+	const fewer = { ...RULES, protocolUse: { ...RULES.protocolUse, choice: { ...choice, words: new Set(["制定"]) } } };
+	assert.notEqual(rulesVersion(fewer), RULES.version, "the choice's words are part of the rules version");
+});
