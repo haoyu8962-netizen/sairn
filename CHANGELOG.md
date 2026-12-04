@@ -94,8 +94,11 @@ changes, not evidence that a build has been deployed or accepted on real devices
   show scrollbars. They still scroll with the mouse wheel, a trackpad, touch and the arrow keys; Shift + wheel
   scrolls a wide table sideways. The Positions table keeps each row's Limit, Market and Reverse buttons and
   Close All Positions pinned at the end of the row while the other columns scroll under them, in left-to-right and
-  right-to-left layouts, and keyboard focus no longer stops under the table header or that pinned column. In
-  right-to-left layouts the TP/SL and Adjust Margin tooltips open away from the pinned buttons, not over them.
+  right-to-left layouts, and keyboard focus no longer stops under the table header or that pinned column. A
+  button that keyboard focus brings in from the table's bottom or starting edge shows its whole focus ring, not
+  one cut off by that edge. In right-to-left layouts the TP/SL and Adjust Margin tooltips open away from the
+  pinned buttons, not over them, and the Share PNL tooltip now lines up with the end of its button, so it stays
+  off the pinned column in a narrow window.
 - An empty phone Positions list keeps its filter row, with Close all and expand/collapse disabled, and Go to Trade
   no longer appears on the Trade page itself.
 - The TP and SL labels in the desktop positions table and the desktop “Asset:” filter are translated as whole
@@ -250,10 +253,11 @@ changes, not evidence that a build has been deployed or accepted on real devices
     entry price and estimated PnL while the position is loading, failed, stale, closed or has changed sides;
     their mark price is unchanged. The TP/SL dialog also waits for current open orders before it fills in an
     existing take-profit or stop-loss, so opening it on stale orders no longer ends in a false “Trading data
-    changed” notice, and it stays marked as busy for screen readers until those orders arrive. A TP/SL dialog
-    closed while it shows “No active positions.” keeps that message instead of switching to a loading state as it
-    fades out. The phone card no longer shows “no TP/SL” while open orders are loading, stale or failed, and the
-    phone Positions tab no longer marks itself busy when its data has failed or is stale.
+    changed” notice, and it stays marked as busy for screen readers while it waits for them (a failed orders
+    stream on its own is not marked as busy). A TP/SL dialog closed while it shows “No active positions.” keeps
+    that message instead of switching to a loading state as it fades out. The phone card no longer shows “no
+    TP/SL” while open orders are loading, stale or failed, and the phone Positions tab no longer marks itself
+    busy when its data has failed or is stale.
   - Position values no longer round with guessed decimals while a market's details are missing: the desktop row
     and the phone card show the exchange's exact size and its prices with up to eight decimals. The PnL share
     card writes prices with the same digits as the row.

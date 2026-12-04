@@ -399,7 +399,7 @@ export function PositionRow({
 							<bdi dir="ltr">{pnlPercentDisplay}</bdi>
 						</span>
 					</span>
-					<Tooltip content={t`Share PNL`} side="top">
+					<Tooltip content={t`Share PNL`} side="top" align="end">
 						<button
 							type="button"
 							onClick={handleShare}

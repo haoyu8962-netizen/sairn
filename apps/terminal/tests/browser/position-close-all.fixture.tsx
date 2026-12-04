@@ -25,6 +25,7 @@ import { messages as tr } from "@/locales/tr/messages.po";
 import { messages as vi } from "@/locales/vi/messages.po";
 import { messages as zh } from "@/locales/zh/messages.po";
 import { messages as zhTW } from "@/locales/zh-TW/messages.po";
+import { BaseUiDirectionProvider } from "@/providers/base-ui-direction";
 import { usePositionCloseAllSession } from "@/stores/use-position-dialog-store";
 import { releaseCloseAllFixture, setCloseAllFixture, useCloseAllFixture } from "./position-close-all.browser";
 import "./mobile-orderbook-cls.css";
@@ -177,4 +178,8 @@ const router = createRouter({
 	routeTree: createRootRoute({ component: Fixture }),
 	history: createMemoryHistory({ initialEntries: ["/"] }),
 });
-createI18nRoot(root).render(<RouterProvider router={router} />);
+createI18nRoot(root).render(
+	<BaseUiDirectionProvider>
+		<RouterProvider router={router} />
+	</BaseUiDirectionProvider>,
+);
