@@ -556,6 +556,11 @@ msgstr "Thêm ký quỹ đến mức mục tiêu"
 msgid "Add TP/SL"
 msgstr "Thêm TP/SL"
 
+#: src/components/trade/mobile/mobile-position-card.tsx
+#: src/components/trade/positions/position-row.tsx
+msgid "Add TP/SL for {displayName}"
+msgstr "Thêm TP/SL cho {displayName}"
+
 #: src/components/trade/positions/position-isolated-margin-modal.tsx
 msgid "Adding margin lowers effective leverage and moves the liquidation price farther away."
 msgstr "Thêm ký quỹ giúp giảm đòn bẩy thực tế và đẩy giá thanh lý ra xa hơn."
@@ -569,6 +574,7 @@ msgid "Adjust Isolated Margin"
 msgstr "Điều chỉnh ký quỹ cô lập"
 
 #: src/components/trade/mobile/mobile-position-card.tsx
+#: src/components/trade/positions/position-row.tsx
 msgid "Adjust isolated margin for {displayName}"
 msgstr "Điều chỉnh ký quỹ cô lập cho {displayName}"
 
@@ -579,7 +585,6 @@ msgstr "Điều chỉnh ký quỹ cô lập cho {displayName}"
 msgid "Adjust leverage"
 msgstr "Điều chỉnh đòn bẩy"
 
-#: src/components/trade/positions/position-row.tsx
 #: src/components/trade/positions/position-row.tsx
 msgid "Adjust Margin"
 msgstr "Điều chỉnh ký quỹ"
@@ -702,6 +707,7 @@ msgstr "ALO (Chỉ thêm thanh khoản)"
 #: src/components/staking/staking-view.tsx
 #: src/components/trade/components/spot-swap-modal.tsx
 #: src/components/trade/positions/position-isolated-margin-modal.tsx
+#: src/components/trade/positions/position-isolated-margin-modal.tsx
 #: src/components/trade/positions/send-modal.tsx
 #: src/components/trade/positions/send-modal.tsx
 #: src/components/trade/positions/transfer-modal.tsx
@@ -782,6 +788,10 @@ msgstr "Một giao dịch nạp Circle CCTP khác vẫn đang chờ xử lý cho
 #: src/lib/errors/action-error.ts
 msgid "Another funds operation is still in progress for this account. Try again after it finishes."
 msgstr "Một thao tác tài sản khác vẫn đang được xử lý cho tài khoản này. Vui lòng thử lại sau khi hoàn tất."
+
+#: src/hooks/trade/use-position-market-close-action.ts
+msgid "Another Market Close is still in progress. Try again when it finishes."
+msgstr "Một lệnh Đóng theo thị trường khác vẫn đang được xử lý. Vui lòng thử lại khi lệnh đó hoàn tất."
 
 #: src/lib/trade/position-submit-feedback.ts
 msgid "Another order for one of these markets is still being confirmed."
@@ -926,7 +936,6 @@ msgstr "Giá bán"
 #: src/components/trade/positions/history-tab.tsx
 #: src/components/trade/positions/orders-history-tab.tsx
 #: src/components/trade/positions/orders-history-tab.tsx
-#: src/components/trade/positions/position-market-filter.tsx
 #: src/components/trade/positions/send-modal.tsx
 #: src/components/trade/positions/twap-tab.tsx
 #: src/components/trade/tradebox/deposit/funds-route-details.tsx
@@ -937,6 +946,10 @@ msgstr "Tài sản"
 #: src/components/trade/components/market-asset-info.tsx
 msgid "Asset information could not be loaded."
 msgstr "Không thể tải thông tin tài sản."
+
+#: src/components/trade/positions/position-market-filter.tsx
+msgid "Asset: {selectedAsset}"
+msgstr "Tài sản: {selectedAsset}"
 
 #: src/components/funds-action/funds-action-recovery-host.tsx
 #: src/components/staking/staking-action-modal.tsx
@@ -1636,6 +1649,7 @@ msgstr "Đóng tất cả"
 
 #: src/hooks/trade/use-position-close-all-action.ts
 #: src/hooks/trade/use-position-close-all-action.ts
+#: src/hooks/trade/use-position-close-all-action.ts
 msgid "Close all is currently unavailable."
 msgstr "Tính năng đóng tất cả hiện không khả dụng."
 
@@ -2287,7 +2301,6 @@ msgstr "Tỷ lệ funding tích lũy"
 msgid "Cumulative volume: {0}"
 msgstr "Khối lượng tích lũy: {0}"
 
-#: src/components/trade/positions/position-isolated-margin-modal.tsx
 #: src/components/trade/positions/position-market-filter.tsx
 #: src/components/trade/tradebox/account-mode-modal.tsx
 #: src/components/trade/tradebox/margin-mode-modal.tsx
@@ -2307,6 +2320,10 @@ msgstr "PNL hiện tại"
 #: src/components/api-wallet/api-wallet-action-modal.tsx
 msgid "Current validity"
 msgstr "Hiệu lực hiện tại"
+
+#: src/components/trade/positions/position-isolated-margin-modal.tsx
+msgid "Current: {currentLeverage}"
+msgstr "Hiện tại: {currentLeverage}"
 
 #: src/components/trade/chart/funding-history-panel.tsx
 msgctxt "Funding history range"
@@ -2801,6 +2818,11 @@ msgstr "Chỉnh sửa giá kích hoạt {0}"
 #: src/components/trade/positions/position-row.tsx
 msgid "Edit TP/SL"
 msgstr "Chỉnh sửa TP/SL"
+
+#: src/components/trade/mobile/mobile-position-card.tsx
+#: src/components/trade/positions/position-row.tsx
+msgid "Edit TP/SL for {displayName}"
+msgstr "Chỉnh sửa TP/SL cho {displayName}"
 
 #: src/components/trade/positions/position-isolated-margin-modal.tsx
 msgid "Effective Leverage"
@@ -4105,13 +4127,17 @@ msgid "Limit Buy"
 msgstr "Mua giới hạn"
 
 #: src/components/trade/mobile/mobile-position-card.tsx
-#: src/components/trade/positions/position-inline-actions.tsx
 #: src/components/trade/positions/position-limit-close-modal.tsx
 #: src/hooks/trade/use-position-limit-close-submit.ts
 msgid "Limit Close"
 msgstr "Đóng theo giới hạn"
 
 #: src/components/trade/mobile/mobile-position-card.tsx
+msgid "Limit Close {displayName}"
+msgstr "Đóng theo giới hạn {displayName}"
+
+#: src/components/trade/positions/position-inline-actions.tsx
+msgctxt "Position row action"
 msgid "Limit Close {displayName}"
 msgstr "Đóng theo giới hạn {displayName}"
 
@@ -4505,7 +4531,6 @@ msgid "Market clicks currently close the full position immediately for this acco
 msgstr "Nhấp vào \"Thị trường\" hiện sẽ đóng toàn bộ vị thế ngay lập tức đối với tài khoản và mạng lưới này."
 
 #: src/components/trade/mobile/mobile-position-card.tsx
-#: src/components/trade/positions/position-inline-actions.tsx
 #: src/components/trade/positions/position-market-close-modal.tsx
 #: src/components/trade/positions/position-market-close-modal.tsx
 #: src/lib/trade/order-notification-copy.ts
@@ -4513,6 +4538,11 @@ msgid "Market Close"
 msgstr "Đóng theo thị trường"
 
 #: src/components/trade/mobile/mobile-position-card.tsx
+msgid "Market Close {displayName}"
+msgstr "Đóng theo thị trường {displayName}"
+
+#: src/components/trade/positions/position-inline-actions.tsx
+msgctxt "Position row action"
 msgid "Market Close {displayName}"
 msgstr "Đóng theo thị trường {displayName}"
 
@@ -5781,7 +5811,6 @@ msgstr "Dữ liệu Vault mẫu để kiểm tra hiển thị."
 #: src/components/trade-history/trade-history-page.tsx
 #: src/components/trade/chart/use-tradingview-overlay-lines.ts
 #: src/components/trade/mobile/mobile-history-tab.tsx
-#: src/components/trade/mobile/mobile-position-card.tsx
 #: src/components/trade/positions/history-tab.tsx
 #: src/components/trade/positions/history-tab.tsx
 #: src/components/vaults/vault-detail-view.tsx
@@ -5794,6 +5823,7 @@ msgstr "PNL"
 msgid "PNL (Price Change %)"
 msgstr "PNL (Biến động giá %)"
 
+#: src/components/trade/mobile/mobile-position-card.tsx
 #: src/components/trade/positions/positions-tab.tsx
 msgid "PNL (ROE %)"
 msgstr "PNL (ROE %)"
@@ -5931,6 +5961,7 @@ msgid "Position Value"
 msgstr "Giá trị vị thế"
 
 #: src/components/trade/positions/position-close-all-modal.tsx
+#: src/components/trade/positions/positions-tab.tsx
 #: src/config/trade.ts
 msgid "Positions"
 msgstr "Vị thế"
@@ -6728,6 +6759,10 @@ msgid "Reverse {displayName} position"
 msgstr "Đảo chiều vị thế {displayName}"
 
 #: src/components/trade/positions/position-inline-actions.tsx
+msgctxt "Position row action"
+msgid "Reverse {displayName} position"
+msgstr "Đảo chiều vị thế {displayName}"
+
 #: src/components/trade/positions/position-reverse-confirmation-modal.tsx
 #: src/hooks/trade/use-position-reverse-submit.ts
 msgid "Reverse Position"
@@ -7195,6 +7230,18 @@ msgstr "Chia sẻ PNL"
 msgid "Share PNL for {displayName}"
 msgstr "Chia sẻ PNL của {displayName}"
 
+#: src/components/trade/mobile/mobile-position-card.tsx
+msgid "Share PNL is currently unavailable."
+msgstr "Tính năng chia sẻ PNL hiện không khả dụng."
+
+#: src/components/trade/mobile/mobile-position-card.tsx
+msgid "Share PNL is unavailable until the live mark price arrives."
+msgstr "Không thể chia sẻ PNL cho đến khi nhận được giá đánh dấu theo thời gian thực."
+
+#: src/components/trade/mobile/mobile-position-card.tsx
+msgid "Share PNL is unavailable until this market has loaded."
+msgstr "Không thể chia sẻ PNL cho đến khi tải xong thị trường này."
+
 #: src/components/funding-history/funding-history-page.tsx
 #: src/components/trade/chart/use-tradingview-overlay-lines.ts
 #: src/components/trade/mobile/mobile-funding-tab.tsx
@@ -7372,6 +7419,11 @@ msgstr "Độ lệch số lượng quá lớn so với tổng số lượng"
 #: src/config/orderbook-labels.ts
 msgid "Size unit"
 msgstr "Đơn vị số lượng"
+
+#: src/components/trade/positions/position-row.tsx
+msgctxt "Position stop-loss price label"
+msgid "SL"
+msgstr "SL"
 
 #: src/components/trade/tradebox/trade-form-tp-sl.tsx
 #: src/lib/errors/definitions/tpsl.ts
@@ -7702,6 +7754,10 @@ msgstr "Stop Limit"
 msgid "Stop Loss"
 msgstr "Cắt lỗ"
 
+#: src/components/trade/mobile/mobile-position-card.tsx
+msgid "Stop loss {stopLossPrice}"
+msgstr "Cắt lỗ {stopLossPrice}"
+
 #: src/components/trade/positions/position-tpsl-modal.tsx
 msgid "Stop loss limit"
 msgstr "Cắt lỗ giới hạn"
@@ -7968,6 +8024,14 @@ msgstr "Hệ thống hoàn tất · không có hash"
 #: src/hooks/trade/use-order-display-labels.ts
 msgid "Take Profit"
 msgstr "Chốt lời"
+
+#: src/components/trade/mobile/mobile-position-card.tsx
+msgid "Take profit {takeProfitPrice}"
+msgstr "Chốt lời {takeProfitPrice}"
+
+#: src/components/trade/mobile/mobile-position-card.tsx
+msgid "Take profit {takeProfitPrice}, stop loss {stopLossPrice}"
+msgstr "Chốt lời {takeProfitPrice}, cắt lỗ {stopLossPrice}"
 
 #: src/config/trade-panel-labels.ts
 msgid "Take Profit / Stop Loss"
@@ -8748,6 +8812,7 @@ msgstr "Điện thoại này đang dùng khóa giao dịch được phê duyệt
 
 #: src/components/trade/positions/position-limit-close-modal.tsx
 #: src/components/trade/positions/position-market-close-modal.tsx
+#: src/components/trade/positions/position-reverse-confirmation-controller.tsx
 msgid "This position changed sides. Close and reopen this dialog before submitting."
 msgstr "Vị thế này đã đổi chiều. Hãy đóng và mở lại hộp thoại này trước khi gửi."
 
@@ -8762,6 +8827,7 @@ msgstr "Vị thế này đã thay đổi. Hãy nhấn Tối đa lần nữa ho�
 
 #: src/components/trade/positions/position-limit-close-modal.tsx
 #: src/components/trade/positions/position-market-close-modal.tsx
+#: src/components/trade/positions/position-reverse-confirmation-controller.tsx
 msgid "This position is no longer open."
 msgstr "Vị thế này không còn đang mở."
 
@@ -9010,6 +9076,15 @@ msgstr "Tổng giá trị khóa"
 msgid "Total volume"
 msgstr "Tổng khối lượng"
 
+#: src/components/trade/positions/position-row.tsx
+msgctxt "Position take-profit price label"
+msgid "TP"
+msgstr "TP"
+
+#: src/components/trade/positions/position-row.tsx
+msgid "TP {tpDisplay} SL {slDisplay}"
+msgstr "TP {tpDisplay} SL {slDisplay}"
+
 #: src/config/trade.ts
 msgctxt "Compact order type"
 msgid "TP Limit"
@@ -9048,6 +9123,7 @@ msgid "TP/SL"
 msgstr "TP/SL"
 
 #: src/components/trade/mobile/mobile-position-card.tsx
+#: src/components/trade/positions/position-row.tsx
 msgid "TP/SL for {displayName}"
 msgstr "TP/SL cho {displayName}"
 
@@ -9154,6 +9230,7 @@ msgid "Trading data changed before the order modification could be submitted."
 msgstr "Dữ liệu giao dịch đã thay đổi trước khi có thể gửi yêu cầu sửa đổi lệnh."
 
 #: src/components/trade/positions/position-isolated-margin-modal.tsx
+#: src/components/trade/positions/position-reverse-confirmation-controller.tsx
 #: src/components/trade/positions/position-tpsl-modal.tsx
 #: src/components/trade/positions/position-tpsl-modal.tsx
 #: src/components/trade/positions/position-tpsl-modal.tsx
@@ -9170,6 +9247,7 @@ msgstr "Giao dịch trên các thị trường này có thể tiềm ẩn rủi 
 msgid "Trading is not activated on this account yet. Deposit and place a first order on this desktop to finish trading authorization, then link your phone."
 msgstr "Giao dịch chưa được kích hoạt trên tài khoản này. Hãy nạp tài sản và đặt lệnh đầu tiên trên máy tính này để hoàn tất ủy quyền giao dịch, sau đó liên kết điện thoại của bạn."
 
+#: src/components/trade/mobile/mobile-positions-tab.tsx
 #: src/components/trade/mobile/mobile-trade-view.tsx
 #: src/config/trade-panel-labels.ts
 #: src/lib/geo/trading-region.ts
@@ -9741,8 +9819,8 @@ msgid "USDC"
 msgstr "USDC"
 
 #: src/components/trade/positions/position-isolated-margin-modal.tsx
-msgid "USDC Amount"
-msgstr "Số lượng USDC"
+#~ msgid "USDC Amount"
+#~ msgstr "Số lượng USDC"
 
 #: src/components/trade/tradebox/embedded-deposit-auto-bridge.tsx
 msgid "USDC deposit confirmed on Arbitrum"

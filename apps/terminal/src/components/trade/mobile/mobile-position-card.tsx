@@ -1,6 +1,7 @@
 import { useLingui } from "@lingui/react/macro";
 import { PencilIcon, ShareIcon } from "@phosphor-icons/react";
 import { type ReactNode, useId, useState } from "react";
+import { TOUCH_PRESS_CLASS, TOUCH_PRESS_FADE_CLASS } from "@/components/ui/touch-press";
 import { LIQ_WARNING_PROXIMITY } from "@/config/trade";
 import { getPerpMarginConstraint } from "@/domain/trade/isolated-margin";
 import type { MarkPriceStatus } from "@/domain/trade/market-price";
@@ -10,8 +11,9 @@ import { useNumberFormat } from "@/lib/format";
 import type { Position } from "@/lib/hyperliquid";
 import type { Markets } from "@/lib/hyperliquid/markets";
 import { getMarketDexLabel, getMarketListLabel } from "@/lib/hyperliquid/markets/helper";
-import { formatCollateralAmount, getMarketCollateralSymbol } from "@/lib/trade/collateral-amount";
-import { toBig } from "@/lib/trade/numbers";
+import { formatCollateralAmount, getCollateralSymbol } from "@/lib/trade/collateral-amount";
+import { getMarketPriceFormatOptions } from "@/lib/trade/market-price-format";
+import { toBig, toPlainDecimal } from "@/lib/trade/numbers";
 import type { TpSlOrderInfo } from "@/lib/trade/open-orders";
 import type { Side } from "@/lib/trade/types";
 import { getMarketCloseValueColorClass } from "@/lib/ui/value-color";
@@ -34,6 +36,7 @@ interface Props {
 	markPx: string | undefined;
 	markPriceStatus: MarkPriceStatus;
 	tpSlInfo: TpSlOrderInfo | undefined;
+	isTpSlReady?: boolean;
 	isRowClosing: boolean;
 	expanded?: boolean;
 	onExpandedChange?: (expanded: boolean) => void;
@@ -41,6 +44,7 @@ interface Props {
 	onShare: (data: PositionPnlShareData) => void;
 	onReverse: (data: PositionReverseRef) => void;
 	reverseBlocked: boolean;
+	reverseBlockedReason?: string | null;
 	onLimitClose: (data: LimitClosePositionData) => void;
 	onOpenTpSl: (data: TpSlPositionRef) => void;
 	onAdjustMargin: (data: IsolatedMarginPositionRef) => void;
@@ -53,7 +57,6 @@ interface PositionMetricProps {
 	value: ReactNode;
 	valueClassName?: string;
 	valueTitle?: string;
-	wrapValue?: boolean;
 }
 
 function PositionMetric({ className, label, value, valueClassName, valueTitle }: PositionMetricProps) {
@@ -81,6 +84,7 @@ export function MobilePositionCard({
 	markPx: markPxRaw,
 	markPriceStatus,
 	tpSlInfo,
+	isTpSlReady = true,
 	isRowClosing,
 	expanded,
 	onExpandedChange,
@@ -88,19 +92,31 @@ export function MobilePositionCard({
 	onShare,
 	onReverse,
 	reverseBlocked,
+	reverseBlockedReason = null,
 	onLimitClose,
 	onOpenTpSl,
 	onAdjustMargin,
 	onSelectMarket,
 }: Props) {
-	const { formatLiquidationPrice, formatPercent, formatPrice, formatQuoteAmount, formatToken, formatUSD } =
-		useNumberFormat();
+	const {
+		formatDecimalString,
+		formatLiquidationPrice,
+		formatPercent,
+		formatPrice,
+		formatQuoteAmount,
+		formatToken,
+		formatUSD,
+		isolateNumber,
+	} = useNumberFormat();
 	const collateralFormat = { formatQuoteAmount, formatUSD };
 	const { t } = useLingui();
 	const [internalExpanded, setInternalExpanded] = useState(false);
 	const detailsId = useId();
 	const marginValueId = useId();
 	const tpSlValueId = useId();
+	const leverageId = useId();
+	const shareReasonId = useId();
+	const reverseReasonId = useId();
 	const isExpanded = expanded ?? internalExpanded;
 
 	const sizeValue = toBig(p.szi);
@@ -112,9 +128,9 @@ export function MobilePositionCard({
 	const marketDex = getMarketDexLabel(market) ?? (p.dex || null);
 	const displayName = marketDex ? `${marketLabel} (${marketDex})` : marketLabel;
 	const sizeSymbol = market?.shortName ?? p.coin.split(":").pop() ?? p.coin;
-	const quoteSymbol = getMarketCollateralSymbol(market);
+	const quoteSymbol = getCollateralSymbol(p.coin, market);
 	const assetId = market?.assetId;
-	const szDecimals = market?.szDecimals ?? 4;
+	const szDecimals = market?.szDecimals;
 	const marginConstraint = market?.kind === "spot" ? undefined : getPerpMarginConstraint(market);
 	const markPxValue = toBig(markPxRaw);
 	const hasFreshMark = markPriceStatus === "success";
@@ -142,6 +158,8 @@ export function MobilePositionCard({
 		market !== undefined &&
 		market.kind !== "spot";
 	const canShare =
+		market !== undefined &&
+		quoteSymbol !== null &&
 		!isDataStale &&
 		hasFreshMark &&
 		(sizeValue?.abs().gt(0) ?? false) &&
@@ -150,20 +168,69 @@ export function MobilePositionCard({
 		toBig(p.unrealizedPnl) !== null &&
 		toBig(p.returnOnEquity) !== null;
 	const pnlClass = isDataStale ? "text-market-close-subtle" : getMarketCloseValueColorClass(p.unrealizedPnl);
-	const hasTpSl = !!(tpSlInfo?.tpPrice || tpSlInfo?.slPrice);
-	const sizeDisplay = formatToken(absSize, { decimals: szDecimals, symbol: sizeSymbol });
-	const positionValueDisplay = formatQuoteAmount(p.positionValue, quoteSymbol, { decimals: 2, compact: false });
+	const hasTpSl = isTpSlReady && !!(tpSlInfo?.tpPrice || tpSlInfo?.slPrice);
+	const sizeDisplay = getSizeDisplay();
+	const positionValueDisplay = formatQuoteAmount(p.positionValue, quoteSymbol ?? "", { decimals: 2, compact: false });
 	const pnlDisplay = formatCollateralAmount(p.unrealizedPnl, quoteSymbol, collateralFormat, {
 		signDisplay: "exceptZero",
 	});
 	const roeDisplay = formatPercent(p.returnOnEquity, 1);
 	const marginDisplay = formatCollateralAmount(p.marginUsed, quoteSymbol, collateralFormat);
-	const markPriceDisplay = formatPrice(hasFreshMark ? markPxRaw : undefined, { szDecimals, style: "decimal" });
-	const tpPriceDisplay = tpSlInfo?.tpPrice ? formatPrice(tpSlInfo.tpPrice, { szDecimals, style: "decimal" }) : "--";
-	const slPriceDisplay = tpSlInfo?.slPrice ? formatPrice(tpSlInfo.slPrice, { szDecimals, style: "decimal" }) : "--";
+	const markPriceDisplay = formatPositionPrice(hasFreshMark ? markPxRaw : undefined);
+	const tpPriceDisplay = tpSlInfo?.tpPrice ? formatPositionPrice(tpSlInfo.tpPrice) : "--";
+	const slPriceDisplay = tpSlInfo?.slPrice ? formatPositionPrice(tpSlInfo.slPrice) : "--";
+	const tpSlLabel = getTpSlLabel();
+	const tpSlDescription = getTpSlDescription();
+	const shareUnavailableReason = getShareUnavailableReason();
+	const reverseReason = reverseBlocked ? reverseBlockedReason : null;
+
+	function formatPositionPrice(value: string | null | undefined): string {
+		if (szDecimals === undefined) {
+			return formatPrice(value, { ...getMarketPriceFormatOptions(undefined), style: "decimal" });
+		}
+		return formatPrice(value, { szDecimals, style: "decimal" });
+	}
+
+	function getLiquidationDisplay(): string {
+		if (szDecimals === undefined) {
+			return formatPrice(p.liquidationPx, { ...getMarketPriceFormatOptions(undefined), style: "decimal" });
+		}
+		return formatLiquidationPrice(p.liquidationPx, szDecimals, { style: "decimal" });
+	}
+
+	function getSizeDisplay(): string {
+		if (szDecimals !== undefined) return formatToken(absSize, { decimals: szDecimals, symbol: sizeSymbol });
+		const exactSize = toPlainDecimal(absSize);
+		if (exactSize === null) return formatDecimalString(exactSize);
+		return `${formatDecimalString(exactSize)} ${sizeSymbol}`;
+	}
+
+	function getTpSlLabel(): string {
+		if (!isTpSlReady) return t`TP/SL for ${displayName}`;
+		if (hasTpSl) return t`Edit TP/SL for ${displayName}`;
+		return t`Add TP/SL for ${displayName}`;
+	}
+
+	function getTpSlDescription(): string | null {
+		if (!hasTpSl) return null;
+		const takeProfitPrice = isolateNumber(tpPriceDisplay);
+		const stopLossPrice = isolateNumber(slPriceDisplay);
+		if (tpSlInfo?.tpPrice && tpSlInfo.slPrice) return t`Take profit ${takeProfitPrice}, stop loss ${stopLossPrice}`;
+		if (tpSlInfo?.tpPrice) return t`Take profit ${takeProfitPrice}`;
+		return t`Stop loss ${stopLossPrice}`;
+	}
+
+	function getShareUnavailableReason(): string | null {
+		if (canShare) return null;
+		if (market === undefined || quoteSymbol === null) return t`Share PNL is unavailable until this market has loaded.`;
+		if (!hasFreshMark || !(markPxValue?.gt(0) ?? false)) {
+			return t`Share PNL is unavailable until the live mark price arrives.`;
+		}
+		return t`Share PNL is currently unavailable.`;
+	}
 
 	function buildReverseRef(): PositionReverseRef | null {
-		if (!canReverse || typeof assetId !== "number") return null;
+		if (!canReverse || typeof assetId !== "number" || szDecimals === undefined) return null;
 		return {
 			assetId,
 			coin: p.coin,
@@ -181,6 +248,7 @@ export function MobilePositionCard({
 	}
 
 	function handleShare() {
+		if (!canShare || szDecimals === undefined) return;
 		const data = createPositionPnlShareData({
 			position: p,
 			markPx: markPxRaw,
@@ -193,7 +261,7 @@ export function MobilePositionCard({
 	}
 
 	function handleMarketClose() {
-		if (!canClose || typeof assetId !== "number") return;
+		if (!canClose || isRowClosing || typeof assetId !== "number" || szDecimals === undefined) return;
 		onMarketClose({
 			coin: p.coin,
 			dex: p.dex,
@@ -206,7 +274,7 @@ export function MobilePositionCard({
 	}
 
 	function handleLimitClose() {
-		if (!canClose || typeof assetId !== "number") return;
+		if (!canClose || typeof assetId !== "number" || szDecimals === undefined) return;
 		onLimitClose({
 			coin: p.coin,
 			dex: p.dex,
@@ -220,7 +288,7 @@ export function MobilePositionCard({
 	}
 
 	function handleOpenTpSl() {
-		if (typeof assetId !== "number") return;
+		if (typeof assetId !== "number" || szDecimals === undefined) return;
 		onOpenTpSl({
 			coin: p.coin,
 			dex: p.dex,
@@ -232,7 +300,7 @@ export function MobilePositionCard({
 	}
 
 	function handleAdjustMargin() {
-		if (p.leverage.type !== "isolated" || typeof assetId !== "number") return;
+		if (p.leverage.type !== "isolated" || typeof assetId !== "number" || szDecimals === undefined) return;
 		onAdjustMargin({
 			coin: p.coin,
 			dex: p.dex,
@@ -258,13 +326,12 @@ export function MobilePositionCard({
 			label={t`Margin`}
 			value={
 				<span className="inline-flex flex-wrap items-center gap-x-1">
-					<span>{marginDisplay}</span>
+					<bdi dir="ltr">{marginDisplay}</bdi>
 					<span className="font-normal text-fg-muted">({marginTypeLabel})</span>
 					{p.leverage.type === "isolated" ? <PencilIcon className="size-3 text-fg-muted" /> : null}
 				</span>
 			}
 			valueTitle={`${marginDisplay} (${marginTypeLabel})`}
-			wrapValue
 		/>
 	);
 	return (
@@ -296,7 +363,11 @@ export function MobilePositionCard({
 									? t`Switch to ${displayName} market, long position`
 									: t`Switch to ${displayName} market, short position`
 							}
-							className="pointer-events-auto relative z-10 flex max-w-full min-w-0 flex-wrap items-baseline gap-x-1 gap-y-0.5 rounded-xs text-start after:absolute after:top-1/2 after:left-1/2 after:h-11 after:min-w-11 after:w-full after:-translate-x-1/2 after:-translate-y-1/2 after:content-[''] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-market-close-focus"
+							aria-describedby={leverageId}
+							className={cn(
+								"pointer-events-auto relative z-10 flex max-w-full min-w-0 cursor-pointer flex-wrap items-baseline gap-x-1 gap-y-0.5 rounded-xs text-start after:absolute after:top-1/2 after:left-1/2 after:h-11 after:min-w-11 after:w-full after:-translate-x-1/2 after:-translate-y-1/2 after:content-[''] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-market-close-focus",
+								TOUCH_PRESS_FADE_CLASS,
+							)}
 						>
 							<span className="max-w-full shrink-0 break-words text-2sm font-bold leading-[18px] text-market-close-fg">
 								{marketLabel}
@@ -307,6 +378,7 @@ export function MobilePositionCard({
 								</span>
 							) : null}
 							<span
+								id={leverageId}
 								className={cn(
 									"shrink-0 text-2xs font-semibold leading-4",
 									isLong ? "text-market-close-success" : "text-market-close-danger",
@@ -323,13 +395,13 @@ export function MobilePositionCard({
 						className="break-words text-xs font-semibold leading-[17px] whitespace-normal tabular-nums text-market-close-fg"
 						title={sizeDisplay}
 					>
-						{sizeDisplay}
+						<bdi dir="ltr">{sizeDisplay}</bdi>
 					</div>
 				</div>
 				<div className="col-span-2 flex min-w-0 items-center gap-1 ps-2.5">
 					<div className="min-w-0 flex-1">
 						<div className="break-words text-3xs leading-[14px] whitespace-normal text-market-close-subtle">
-							{t`PNL`} (ROE %)
+							{t`PNL (ROE %)`}
 						</div>
 						<div
 							className={cn("flex min-w-0 flex-wrap gap-x-1 text-xs font-bold leading-[17px] tabular-nums", pnlClass)}
@@ -351,24 +423,33 @@ export function MobilePositionCard({
 						}}
 						disabled={!canShare}
 						aria-label={t`Share PNL for ${displayName}`}
+						aria-describedby={shareUnavailableReason ? shareReasonId : undefined}
 						data-position-pnl-share
-						className="pointer-events-auto relative z-10 inline-flex size-11 shrink-0 items-center justify-center rounded-8 text-market-close-subtle transition-all duration-[120ms] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-market-close-focus disabled:cursor-not-allowed disabled:opacity-40"
+						className={cn(
+							"pointer-events-auto relative z-10 inline-flex size-11 shrink-0 cursor-pointer items-center justify-center rounded-8 text-market-close-subtle transition-all duration-[120ms] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-market-close-focus disabled:cursor-not-allowed disabled:opacity-40",
+							TOUCH_PRESS_CLASS,
+						)}
 					>
 						<ShareIcon aria-hidden="true" className="size-3.5" />
 					</button>
+					{shareUnavailableReason ? (
+						<span id={shareReasonId} hidden>
+							{shareUnavailableReason}
+						</span>
+					) : null}
 				</div>
 			</MobileDisclosureHeader>
 
 			{isExpanded ? (
 				<div id={detailsId} className="flex flex-col gap-3 px-3.5 py-3">
 					<div className="grid min-w-0 grid-cols-2 min-[400px]:grid-cols-3 gap-x-2.5 gap-y-3">
-						<PositionMetric label={t`Entry Price`} value={formatPrice(p.entryPx, { szDecimals, style: "decimal" })} />
-						<PositionMetric label={t`Mark Price`} value={markPriceDisplay} />
+						<PositionMetric label={t`Entry Price`} value={<bdi dir="ltr">{formatPositionPrice(p.entryPx)}</bdi>} />
+						<PositionMetric label={t`Mark Price`} value={<bdi dir="ltr">{markPriceDisplay}</bdi>} />
 						<PositionMetric
 							label={t`Liquidation Price`}
 							value={
 								<>
-									{formatLiquidationPrice(p.liquidationPx, szDecimals, { style: "decimal" })}
+									<bdi dir="ltr">{getLiquidationDisplay()}</bdi>
 									{liqIsNear ? <span className="sr-only"> {t`Near liquidation`}</span> : null}
 								</>
 							}
@@ -376,9 +457,8 @@ export function MobilePositionCard({
 						/>
 						<PositionMetric
 							label={t`Position Value`}
-							value={positionValueDisplay}
+							value={<bdi dir="ltr">{positionValueDisplay}</bdi>}
 							valueTitle={positionValueDisplay}
-							wrapValue
 						/>
 						{p.leverage.type === "isolated" && typeof assetId === "number" ? (
 							<button
@@ -387,7 +467,10 @@ export function MobilePositionCard({
 								disabled={isRowClosing}
 								aria-label={t`Adjust isolated margin for ${displayName}`}
 								aria-describedby={marginValueId}
-								className="group relative min-w-0 cursor-pointer rounded-xs text-start transition-colors duration-[120ms] after:absolute after:top-1/2 after:left-1/2 after:h-11 after:min-w-11 after:w-full after:-translate-x-1/2 after:-translate-y-1/2 after:content-[''] min-[1001px]:hover:text-market-close-fg focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-market-close-focus disabled:cursor-not-allowed disabled:text-fg-disabled"
+								className={cn(
+									"group relative min-w-0 cursor-pointer rounded-xs text-start transition-colors duration-[120ms] after:absolute after:top-1/2 after:left-1/2 after:h-11 after:min-w-11 after:w-full after:-translate-x-1/2 after:-translate-y-1/2 after:content-[''] min-[1001px]:hover:text-market-close-fg focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-market-close-focus disabled:cursor-not-allowed disabled:text-fg-disabled",
+									TOUCH_PRESS_FADE_CLASS,
+								)}
 							>
 								{marginMetric}
 								<span id={marginValueId} hidden>
@@ -401,33 +484,43 @@ export function MobilePositionCard({
 							type="button"
 							onClick={handleOpenTpSl}
 							disabled={typeof assetId !== "number" || isRowClosing}
-							aria-label={t`TP/SL for ${displayName}`}
-							aria-describedby={tpSlValueId}
-							className="group relative min-w-0 rounded-xs text-start transition-colors duration-[120ms] after:absolute after:top-1/2 after:left-1/2 after:h-11 after:min-w-11 after:w-full after:-translate-x-1/2 after:-translate-y-1/2 after:content-[''] min-[1001px]:hover:text-market-close-fg focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-market-close-focus disabled:cursor-not-allowed disabled:text-fg-disabled"
+							aria-label={tpSlLabel}
+							aria-describedby={tpSlDescription ? tpSlValueId : undefined}
+							className={cn(
+								"group relative min-w-0 cursor-pointer rounded-xs text-start transition-colors duration-[120ms] after:absolute after:top-1/2 after:left-1/2 after:h-11 after:min-w-11 after:w-full after:-translate-x-1/2 after:-translate-y-1/2 after:content-[''] min-[1001px]:hover:text-market-close-fg focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-market-close-focus disabled:cursor-not-allowed disabled:text-fg-disabled",
+								TOUCH_PRESS_FADE_CLASS,
+							)}
 						>
 							<PositionMetric
 								label={t`TP/SL`}
 								value={
 									<span className="inline-flex max-w-full flex-wrap items-center gap-x-1 gap-y-0.5">
-										<span className={tpSlInfo?.tpPrice ? "text-market-close-success" : "text-fg-muted"}>
-											{tpPriceDisplay}
-										</span>
-										<span className="text-fg-muted">/</span>
-										<span className={tpSlInfo?.slPrice ? "text-market-close-danger" : "text-fg-muted"}>
-											{slPriceDisplay}
-										</span>
+										{isTpSlReady ? (
+											<>
+												<bdi dir="ltr" className={tpSlInfo?.tpPrice ? "text-market-close-success" : "text-fg-muted"}>
+													{tpPriceDisplay}
+												</bdi>
+												<span className="text-fg-muted">/</span>
+												<bdi dir="ltr" className={tpSlInfo?.slPrice ? "text-market-close-danger" : "text-fg-muted"}>
+													{slPriceDisplay}
+												</bdi>
+											</>
+										) : (
+											<span className="text-fg-muted">--</span>
+										)}
 										<PencilIcon className={cn("size-3 shrink-0", hasTpSl ? "text-fg-muted" : "text-fg-disabled")} />
 									</span>
 								}
-								wrapValue
 							/>
-							<span id={tpSlValueId} hidden>
-								{`${tpPriceDisplay} / ${slPriceDisplay}`}
-							</span>
 						</button>
+						{tpSlDescription ? (
+							<span id={tpSlValueId} hidden>
+								{tpSlDescription}
+							</span>
+						) : null}
 						<PositionMetric
 							label={t({ message: "Funding", context: "Cumulative position funding" })}
-							value={fundingValue}
+							value={<bdi dir="ltr">{fundingValue}</bdi>}
 							valueClassName={fundingClass}
 							valueTitle={fundingValue}
 						/>
@@ -438,7 +531,10 @@ export function MobilePositionCard({
 							<button
 								type="button"
 								aria-label={t`Limit Close ${displayName}`}
-								className="min-h-11 shrink-0 text-2sm font-semibold leading-[18px] text-market-close-fg transition-colors duration-[120ms] min-[1001px]:hover:text-fg-muted focus-visible:rounded-xs focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-market-close-focus disabled:cursor-not-allowed disabled:text-fg-disabled"
+								className={cn(
+									"relative min-h-11 shrink-0 cursor-pointer text-2sm font-semibold leading-[18px] text-market-close-fg transition-colors duration-[120ms] after:absolute after:top-1/2 after:left-1/2 after:h-11 after:min-w-11 after:w-full after:-translate-x-1/2 after:-translate-y-1/2 after:content-[''] min-[1001px]:hover:text-fg-muted focus-visible:rounded-xs focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-market-close-focus disabled:cursor-not-allowed disabled:text-fg-disabled",
+									TOUCH_PRESS_FADE_CLASS,
+								)}
 								onClick={handleLimitClose}
 								disabled={!canClose || isRowClosing}
 							>
@@ -447,21 +543,35 @@ export function MobilePositionCard({
 							<button
 								type="button"
 								aria-label={t`Market Close ${displayName}`}
-								className="min-h-11 shrink-0 text-2sm font-semibold leading-[18px] text-market-close-danger transition-colors duration-[120ms] min-[1001px]:hover:opacity-80 focus-visible:rounded-xs focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-market-close-focus disabled:cursor-not-allowed disabled:text-fg-disabled"
+								className={cn(
+									"relative min-h-11 shrink-0 cursor-pointer text-2sm font-semibold leading-[18px] text-market-close-danger transition-colors duration-[120ms] after:absolute after:top-1/2 after:left-1/2 after:h-11 after:min-w-11 after:w-full after:-translate-x-1/2 after:-translate-y-1/2 after:content-[''] min-[1001px]:hover:opacity-80 focus-visible:rounded-xs focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-market-close-focus disabled:cursor-not-allowed disabled:text-fg-disabled",
+									TOUCH_PRESS_FADE_CLASS,
+									"aria-disabled:cursor-not-allowed aria-disabled:text-fg-disabled aria-disabled:active:opacity-100",
+								)}
 								onClick={handleMarketClose}
-								disabled={!canClose || isRowClosing}
+								disabled={!canClose}
+								aria-disabled={isRowClosing || undefined}
 							>
 								{t`Market Close`}
 							</button>
 							<button
 								type="button"
 								aria-label={t`Reverse ${displayName} position`}
-								className="min-h-11 shrink-0 text-2sm font-semibold leading-[18px] text-market-close-danger transition-colors duration-[120ms] min-[1001px]:hover:opacity-80 focus-visible:rounded-xs focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-market-close-focus disabled:cursor-not-allowed disabled:text-fg-disabled"
+								aria-describedby={reverseReason ? reverseReasonId : undefined}
+								className={cn(
+									"relative min-h-11 shrink-0 cursor-pointer text-2sm font-semibold leading-[18px] text-market-close-danger transition-colors duration-[120ms] after:absolute after:top-1/2 after:left-1/2 after:h-11 after:min-w-11 after:w-full after:-translate-x-1/2 after:-translate-y-1/2 after:content-[''] min-[1001px]:hover:opacity-80 focus-visible:rounded-xs focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-market-close-focus disabled:cursor-not-allowed disabled:text-fg-disabled",
+									TOUCH_PRESS_FADE_CLASS,
+								)}
 								onClick={handleReverse}
 								disabled={!canReverse || isRowClosing}
 							>
 								{t`Reverse`}
 							</button>
+							{reverseReason ? (
+								<span id={reverseReasonId} hidden>
+									{reverseReason}
+								</span>
+							) : null}
 						</div>
 					</div>
 				</div>

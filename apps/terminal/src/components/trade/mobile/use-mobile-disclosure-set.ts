@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { type MobilePositionFilterState, useMobilePositionFilterState } from "./use-mobile-position-filters";
 
 interface DisclosureSetState {
 	identity: string | null;
@@ -20,6 +21,7 @@ export interface MobileDisclosureSetState {
 export interface MobilePositionsDisclosureStates {
 	readonly identity: string | null;
 	readonly positions: MobileDisclosureSetState;
+	readonly positionFilters: MobilePositionFilterState;
 	readonly orders: MobileDisclosureSetState;
 	readonly tradeHistory: MobileDisclosureSetState;
 	readonly orderHistory: MobileDisclosureSetState;
@@ -75,12 +77,13 @@ export function useMobileDisclosureSetState(identity: string | null): MobileDisc
 
 export function useMobilePositionsDisclosureStates(identity: string | null): MobilePositionsDisclosureStates {
 	const positions = useMobileDisclosureSetState(identity);
+	const positionFilters = useMobilePositionFilterState(identity);
 	const orders = useMobileDisclosureSetState(identity);
 	const tradeHistory = useMobileDisclosureSetState(identity);
 	const orderHistory = useMobileDisclosureSetState(identity);
 	const fundingHistory = useMobileDisclosureSetState(identity);
 
-	return { identity, positions, orders, tradeHistory, orderHistory, fundingHistory };
+	return { identity, positions, positionFilters, orders, tradeHistory, orderHistory, fundingHistory };
 }
 
 export function useMobileDisclosureSet(

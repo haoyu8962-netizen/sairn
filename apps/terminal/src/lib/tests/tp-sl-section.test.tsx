@@ -237,6 +237,42 @@ describe("TpSlSection position ROE shortcuts", () => {
 		expect(container.textContent).not.toContain("$");
 	});
 
+	it("writes the estimated PnL and Risk/Reward amounts in the position's collateral, bare when it is unknown", () => {
+		function renderSection(pnlCollateralSymbol: string | null) {
+			root.render(
+				createElement(TpSlSection, {
+					onSlPriceChange: vi.fn(),
+					onTpPriceChange: vi.fn(),
+					pnlCollateralSymbol,
+					preserveFinancialPrecision: true,
+					quoteSymbol: pnlCollateralSymbol === null ? "USDC" : "USDT0",
+					referencePrice: "100",
+					side: "buy",
+					size: "2",
+					slPrice: "90",
+					tpPrice: "110",
+				}),
+			);
+		}
+		function getRiskRewardAmounts(): string[] {
+			const label = Array.from(container.querySelectorAll("span")).find((span) => span.textContent === "Risk/Reward");
+			const amounts = label?.parentElement?.parentElement?.lastElementChild;
+			return Array.from(amounts?.children ?? []).map((element) => element.textContent ?? "");
+		}
+
+		act(() => renderSection(null));
+		expect(container.textContent).toContain("+20.00");
+		expect(container.textContent).toContain("-20.00");
+		expect(container.textContent).not.toContain("$");
+		expect(container.textContent).not.toContain("USDC");
+		expect(getRiskRewardAmounts()).toEqual(["-20.00", "+20.00"]);
+
+		act(() => renderSection("USDT"));
+		expect(container.textContent).toContain("+20.00 USDT");
+		expect(container.textContent).not.toContain("USDT0");
+		expect(getRiskRewardAmounts()).toEqual(["-20.00 USDT", "+20.00 USDT"]);
+	});
+
 	it("rewrites the estimated TP/SL PnL in place when the number format changes", () => {
 		act(() => {
 			root.render(

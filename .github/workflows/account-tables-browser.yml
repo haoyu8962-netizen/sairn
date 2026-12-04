@@ -29,8 +29,9 @@ jobs:
     # (docs/layout-integrity.md). Two local Chrome runs took 17.6 and 5.0 minutes (2026-12-01, a shared machine
     # under different load); the two shards of Terminal Browser Tests already take 13-14 of their 25 minutes,
     # so it runs beside them as its own job.
-    # Its six tests alternate a slow desktop or phone comparison with a short phone PnL check, and
-    # `--fully-parallel` shards by test, so each of the three jobs gets one of each.
+    # Its fifteen tests follow each slow desktop or phone comparison with a short phone PnL check, two short
+    # desktop positions checks and a short empty open-orders check, and `--fully-parallel` shards by test, so
+    # each of the three jobs gets one comparison and four short checks.
     strategy:
       fail-fast: false
       matrix:

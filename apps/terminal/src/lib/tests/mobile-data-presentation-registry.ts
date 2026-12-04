@@ -66,6 +66,8 @@ export const NAMED_PRESENTATION_FILES = [
 	"trade/positions/position-market-close-modal.tsx",
 	"trade/positions/position-limit-close-modal.tsx",
 	"trade/positions/position-tpsl-modal.tsx",
+	"trade/positions/position-reverse-confirmation-modal.tsx",
+	"trade/positions/position-reverse-confirmation-controller.tsx",
 	"trade/components/spot-swap-modal.tsx",
 	"trade/positions/account-transfers-tab.tsx",
 	"trade/positions/transfer-modal.tsx",
@@ -268,7 +270,14 @@ export const REVIEWED_PRESENTATION: Record<string, ReviewedPresentation> = {
 	},
 	"trade/mobile/mobile-position-card.tsx": {
 		tones: { "bg-market-close-danger": 1, "text-market-close-danger": 4, "text-error": 1 },
+		copy: {
+			"Share PNL is unavailable until this market has loaded.": "disabled-reason",
+			"Share PNL is unavailable until the live mark price arrives.": "disabled-reason",
+			"Share PNL is currently unavailable.": "disabled-reason",
+		},
 		why: {
+			"disabled-reason":
+				"Hidden description of the disabled Share button only (market or collateral not loaded, live mark not yet arrived, or another unmet share condition); nothing is shown on the card and the button is disabled from canShare, not from the text.",
 			"data-value":
 				"Short side bar and label, stop-loss price, and the liquidation price in the error colour when a live mark is within 10% of it (the official terminal does not highlight it), with a screen-reader-only Near liquidation under the same fresh-data condition (WCAG 1.4.1, 1.3.1).",
 			"destructive-action": "Static danger colour of Market Close and Reverse.",
@@ -279,8 +288,11 @@ export const REVIEWED_PRESENTATION: Record<string, ReviewedPresentation> = {
 		copy: {
 			"No active positions.": "confirmed-empty",
 			"No positions match the selected filters.": "confirmed-empty",
+			"Trading is not available in your region": "confirmed-restriction",
 		},
 		why: {
+			"confirmed-restriction":
+				"Hidden description of a card's disabled Reverse, passed only while useGeoRestriction().tradeRestricted holds; an unresolved or failed region check keeps Reverse disabled with no description.",
 			"disabled-reason":
 				"Passes the Close all reason to mobile-position-actions.tsx, which renders it screen-reader-only.",
 			"confirmed-empty": "Rendered only when positions are not loading, not failed and not stale.",
@@ -484,6 +496,41 @@ export const REVIEWED_PRESENTATION: Record<string, ReviewedPresentation> = {
 			"input-validation": 'Limit price and sizing errors in the same role="alert" box.',
 			"destructive-action": "Static danger styling of the confirm control.",
 			"data-value": "Estimated PnL in the danger colour when negative.",
+		},
+	},
+	"trade/positions/position-reverse-confirmation-modal.tsx": {
+		announcers: { 'role="alert"': 1, "aria-live": 1 },
+		icons: { WarningIcon: 1 },
+		tones: {
+			"bg-error-soft": 1,
+			"border-stroke-error-weak": 1,
+			"text-error": 1,
+			"text-icon-error": 1,
+			"bg-market-close-danger": 1,
+			"bg-market-close-danger-disabled": 1,
+			"text-market-close-danger": 1,
+			"text-market-close-danger-text": 1,
+			'intent="error"': 1,
+		},
+		copy: {
+			Unavailable: "static-copy",
+			"A reliable pre-trade liquidation price is not available for a reverse order. Review the resulting position after execution.":
+				"risk-disclosure",
+			"This action cannot be undone after execution.": "risk-disclosure",
+		},
+		why: {
+			"confirmed-change":
+				"The alert box that reports, while the dialog is open, a reverse target that closed, changed sides or changed size or margin mode; the controller passes it only from a complete, current snapshot of the same identity.",
+			"static-copy": "The estimated liquidation price of a reverse order is always shown as unavailable.",
+			"risk-disclosure": "Static irreversibility wording and the static note on the missing liquidation estimate.",
+			"destructive-action": "Static danger styling of the confirm control and the direction change.",
+		},
+	},
+	"trade/positions/position-reverse-confirmation-controller.tsx": {
+		copy: { "This position is no longer open.": "confirmed-change" },
+		why: {
+			"confirmed-change":
+				"The notice text for a reverse target that a complete, current snapshot of the same identity no longer shows.",
 		},
 	},
 	"trade/positions/position-tpsl-modal.tsx": {

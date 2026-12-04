@@ -77,7 +77,13 @@ vi.mock("@/hooks/trade/use-hip3-disclaimer", () => ({
 vi.mock("@/hooks/trade/use-deposit-availability", () => ({ useDepositAvailability: () => ({ path: "external" }) }));
 
 vi.mock("@/hooks/wallet/use-wallet-session", () => ({
-	useWalletSession: () => ({ walletAddress: USER, walletIntent: "external" }),
+	useWalletSession: () => ({
+		walletAddress: USER,
+		walletIntent: "external",
+		address: USER,
+		isConnected: true,
+		isResolving: false,
+	}),
 }));
 
 vi.mock("@/components/trade/components/legal-acceptance-modal", async () => {
@@ -109,7 +115,7 @@ vi.mock("@/components/trade/components/lazy-global-modals", async () => {
 	}
 	const Stub = () => null;
 	return {
-		CommandMenu: Stub,
+		CommandMenu: () => h("div", { "data-testid": "command-menu" }),
 		DepositModal: Stub,
 		GlobalSettingsModal: Stub,
 		PositionMarketCloseModal,
@@ -366,5 +372,31 @@ describe("Market Close across legal-gate rechecks", () => {
 
 		expect(container.querySelector('[data-testid="LegalAcceptanceModal"]')).not.toBeNull();
 		expect(getPositionMarketCloseModal()).toBeNull();
+	});
+
+	it("opens the command menu while a dismissed Market Close runs in the background", async () => {
+		const exchange = createGate();
+		mocks.executeOrder.mockImplementation(async () => {
+			await exchange.wait();
+			return {
+				status: "ok",
+				response: { type: "order", data: { statuses: [{ filled: { totalSz: "2.5", avgPx: "99.5", oid: 1 } }] } },
+			};
+		});
+		const sessionId = await openAndConfirm();
+		await act(async () => {
+			await exchange.entered;
+		});
+		expect(getPositionMarketCloseModal()).toMatchObject({ sessionId, phase: "submitting", presentation: "dismissed" });
+
+		act(() => {
+			window.dispatchEvent(new KeyboardEvent("keydown", { key: "k", metaKey: true }));
+		});
+		expect(container.querySelector('[data-testid="command-menu"]')).not.toBeNull();
+
+		await act(async () => {
+			exchange.release();
+		});
+		expect(getOrderQueueItem(queueId)).toMatchObject({ status: "success", outcome: "filled" });
 	});
 });

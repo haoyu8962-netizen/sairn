@@ -90,6 +90,19 @@ changes, not evidence that a build has been deployed or accepted on real devices
 
 ### Changed
 
+- The desktop account tables (Positions, Open Orders, TWAP, histories, Balances and the others) no longer
+  show scrollbars. They still scroll with the mouse wheel, a trackpad, touch and the arrow keys; Shift + wheel
+  scrolls a wide table sideways. The Positions table keeps each row's Limit, Market and Reverse buttons and
+  Close All Positions pinned at the end of the row while the other columns scroll under them, in left-to-right and
+  right-to-left layouts, and keyboard focus no longer stops under the table header or that pinned column. A
+  button that keyboard focus brings in from the table's bottom or starting edge shows its whole focus ring, not
+  one cut off by that edge. In right-to-left layouts the TP/SL and Adjust Margin tooltips open away from the
+  pinned buttons, not over them, and the Share PNL tooltip now lines up with the end of its button, so it stays
+  off the pinned column in a narrow window.
+- An empty phone Positions list keeps its filter row, with Close all and expand/collapse disabled, and Go to Trade
+  no longer appears on the Trade page itself.
+- The TP and SL labels in the desktop positions table and the desktop “Asset:” filter are translated as whole
+  phrases, so Chinese shows its own take-profit and stop-loss words and its own colon.
 - Trading is blocked when the IP location service places a visitor in Myanmar, in Crimea (including
   Sevastopol) or in the Donetsk or Luhansk region of Ukraine, which the Terms (§2.2) name as restricted.
   Visitors there can still browse. IP location is less precise for these regions: the whole Donetsk and
@@ -220,6 +233,89 @@ changes, not evidence that a build has been deployed or accepted on real devices
 
 ### Fixed
 
+- Positions and their dialogs (2026-12-03 review of both surfaces):
+  - A HIP-3 position whose market or collateral token has not loaded shows its PnL, margin, funding and value as
+    a bare number instead of a guessed USDC amount, and Share PnL waits for the collateral. The Market Close,
+    Limit Close and TP/SL dialogs write a HIP-3 position's PnL in its collateral token and its prices without a
+    dollar sign, and the TP/SL dialog's estimated take-profit and stop-loss PnL and Risk/Reward amounts use the
+    same collateral (a bare number while it is unknown). The button that switches the dialog's return fields
+    between percent and an amount names that collateral too (`USDT`, not the protocol name `USDT0`); while the
+    collateral is unknown it still reads `USDC`. The isolated-margin dialog writes its current margin,
+    liquidation price and amount unit in that DEX's collateral, which is what the transfer moves. The
+    isolated-margin dialog and the Close All list name a HIP-3 market by its display name and deployer (for
+    example `GOLD (xyz)`), and the TP/SL size row writes the size in the market's base symbol (`GOLD`) instead of
+    the protocol coin (`xyz:GOLD`).
+  - Position dialogs no longer present values from a positions snapshot that is not current. The isolated-margin
+    dialog shows a neutral placeholder for its current margin, effective leverage and liquidation price while
+    the snapshot is loading, failed, stale or another account's, when it no longer contains the position, and
+    when the position has no liquidation price, and it keeps the draft. The TP/SL dialog does the same for its
+    entry price, liquidation price and unrealized PnL while the snapshot is failed, stale or refreshing, while
+    the wallet reconnects and while its open orders are not current; another account or a closed position
+    replaces the form with a message, as before. Market Close and Limit Close show the placeholder for their
+    entry price and estimated PnL while the position is loading, failed, stale, closed or has changed sides;
+    their mark price is unchanged. The TP/SL dialog also waits for current open orders before it fills in an
+    existing take-profit or stop-loss, so opening it on stale orders no longer ends in a false “Trading data
+    changed” notice. While it has no form to show yet, its waiting placeholder stays marked as busy for screen
+    readers for as long as open orders, the position or the wallet session are still awaited (a failed orders
+    stream on its own is not marked as busy); a form that is already on screen stays as it is, with Confirm
+    disabled, until current orders are back. A TP/SL dialog closed while it shows “No active positions.” keeps
+    that message instead of switching to a loading state as it fades out. The phone card no longer shows “no
+    TP/SL” while open orders are loading, stale or failed, and the phone Positions tab no longer marks itself
+    busy when its data has failed or is stale.
+  - Position values no longer round with guessed decimals while a market's details are missing: the desktop row
+    and the phone card show the exchange's exact size and its prices with up to eight decimals. The PnL share
+    card writes prices with the same digits as the row.
+  - Position dialogs left open when you leave the Trade or Portfolio page no longer reappear on their own when
+    you come back or block new dialogs. A confirmed Market Close, Close All or Reverse that had not reached the
+    exchange yet is cancelled and reported as failed, an order already sent keeps its result, and a confirmed
+    Limit Close, TP/SL or isolated-margin change still finishes on the data the dialog last showed.
+  - Switching to another account or network closes an unconfirmed Close All, Limit Close, Reverse or Market Close
+    confirmation instead of hiding it, so it no longer reopens without a click when you switch back; a confirmed one
+    is not closed: if it had not reached the exchange yet, its own account check stops it and its notification says
+    so, and one already sent reports its result. While the wallet reconnects, Close All, Market Close and Limit Close
+    stay open with their controls disabled and no message; Market Close and Limit Close no longer say “This position
+    is no longer open.” and keep what you entered (the close size, and Limit Close's price) when the same account
+    returns. A Close All, Reverse, TP/SL or isolated-margin request that is still running is no longer interrupted
+    when the same dialog is opened from another account or network after a switch; that open does nothing until the
+    request has finished. A TP/SL update you confirmed no longer reopens when the account changes or the position
+    closes during submission, and the PnL share card no longer reopens with another account's data.
+  - The Reverse confirmation says when the position was closed, changed sides, or changed size or margin mode
+    while it was open, and disables its confirm button while the position differs from what you confirmed; it is
+    also disabled while positions are loading, stale or failed to load, or while markets are loading or failed to
+    load.
+  - Clicking Market Close while another Market Close is still in progress shows a short notice instead of doing
+    nothing, and the “closing” state shows only for the account and network that started the close. A Market
+    Close running in the background no longer stops Deposit, Settings, Swap, Send, Transfer, Link mobile device or
+    the command menu from opening, and switching to a third-party (HIP-3) market you have not accepted during
+    that time shows the market's disclaimer at once instead of after the close finishes.
+  - Screen readers hear the market in every desktop position action and the phone TP/SL entry (for example
+    “Limit Close BTC”, “Edit TP/SL for BTC”, and “Market Close CXMT (xyz)” for a HIP-3 market, so two deployers'
+    positions on the same base have different names), the desktop market cell is the row header, the market
+    button carries the direction and leverage, the Mark Price, PnL, Liquidation Price and Funding headers read
+    their help text, the phone card explains a disabled Share PnL and a region-blocked Reverse, and the scrolling
+    table is a region named “Positions” while it overflows, also when positions open or close without the panel
+    changing size. A desktop account table that has keyboard focus shows its focus ring inside the panel; the
+    ring used to be cut off by the panel edge. Each position button's visible label is part of its name in every
+    interface language (Chinese now writes 反手 throughout the Reverse flow and 止盈止损 in the phone TP/SL names;
+    the French, Spanish and Arabic market buttons say their own long and short words; Russian, Hindi, Indonesian
+    and Portuguese names were adjusted).
+  - After you confirm Market Close, keyboard focus returns to the row's Market Close button on both surfaces
+    instead of being lost; while the row closes, its Limit, Market and Reverse buttons on desktop and its Market
+    Close button on the phone stay focusable but inactive.
+  - In Arabic, position values stay in one piece on both surfaces and in the share card, as do the Funding tab's
+    payments, the amounts and prices in the isolated-margin and TP/SL dialogs, and the estimated profit, loss
+    and Risk/Reward amounts of the TP/SL fields in the TP/SL dialog and the order form, and each desktop column
+    lines up with its header. Arabic order, trade and position counts use the dual and the other plural forms
+    the count needs, and Hindi writes margin, long, short and the close buttons in Devanagari.
+  - The phone cards respond to a press on every control, Limit Close, Market Close and Reverse have 44px tap targets,
+    and `PNL (ROE %)` is translated as one phrase. Phone position filters stay set when switching account tabs or
+    between Markets and Trade and while the wallet reconnects to the same account, expanded position cards stay open
+    through such a reconnect, and an open PnL share card no longer restarts when the positions list reloads, goes
+    stale or fails to load. The phone filter row is no longer rebuilt when the list empties, reloads or fills again,
+    so its scroll position is kept, and keyboard focus stays on a filter while the list empties or fills again (the
+    filters are disabled while the list reloads, as before). The desktop PnL percentage mode is kept when switching
+    account tabs.
+  - The isolated-margin target-leverage hint is one translatable sentence.
 - Link mobile device offers the QR only after Hyperliquid answers the Mobile Agent approval with its documented
   acknowledgement (`{"status":"ok","response":{"type":"default"}}`). The pinned SDK also resolves other answers,
   including `{}`, as success; such an answer now shows that the request status could not be confirmed, offers no QR

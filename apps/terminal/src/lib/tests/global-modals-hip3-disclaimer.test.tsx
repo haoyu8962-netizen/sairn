@@ -38,6 +38,9 @@ const testState = vi.hoisted(() => ({
 	closeSendModal: vi.fn(),
 	marketClosePresentation: "confirmation" as "confirmation" | "dismissed" | "direct",
 	marketClosePhase: "idle" as "idle" | "validating" | "submitting" | "reconciling",
+	marketCloseCoin: "xyz:CXMT",
+	marketCloseSessionInBackground: false,
+	modalStoreVersion: 0,
 	lazySuspension: new Promise<never>(() => {}),
 	suspendedLazyComponent: null as string | null,
 }));
@@ -52,7 +55,9 @@ vi.mock("@/hooks/trade/use-hip3-disclaimer", () => ({
 			() => testState.hip3Disclaimer,
 		);
 		testState.hip3RequirementHook(targetMarketName);
-		if (targetMarketName === null) return { isRequired: false, dex: undefined, documentationUrl: undefined };
+		if (targetMarketName === null || (typeof targetMarketName === "string" && !targetMarketName.includes(":"))) {
+			return { isRequired: false, dex: undefined, documentationUrl: undefined };
+		}
 		return requirement;
 	},
 }));
@@ -155,15 +160,23 @@ vi.mock("@/stores/use-global-modal-store", () => ({
 	useSendModalAsset: () => "USDC",
 	useTransferModalActions: () => ({ close: vi.fn() }),
 	useTransferModalDirection: () => "toPerp",
-	usePositionMarketCloseSession: () =>
-		testState.activeModal === "positionMarketClose"
+	usePositionMarketCloseSession: () => {
+		useSyncExternalStore(
+			(listener) => {
+				testState.activeModalListeners.add(listener);
+				return () => testState.activeModalListeners.delete(listener);
+			},
+			() => testState.modalStoreVersion,
+		);
+		return testState.activeModal === "positionMarketClose" || testState.marketCloseSessionInBackground
 			? {
 					sessionId: "close-session",
 					presentation: testState.marketClosePresentation,
 					phase: testState.marketClosePhase,
-					position: { coin: "xyz:CXMT" },
+					position: { coin: testState.marketCloseCoin },
 				}
-			: null,
+			: null;
+	},
 }));
 
 describe("GlobalModals HIP-3 disclaimer priority", () => {
@@ -211,6 +224,9 @@ describe("GlobalModals HIP-3 disclaimer priority", () => {
 		testState.openCommandMenu.mockReset();
 		testState.marketClosePresentation = "confirmation";
 		testState.marketClosePhase = "idle";
+		testState.marketCloseCoin = "xyz:CXMT";
+		testState.marketCloseSessionInBackground = false;
+		testState.modalStoreVersion = 0;
 		testState.lazySuspension = new Promise<never>(() => {});
 		testState.suspendedLazyComponent = null;
 	});
@@ -689,6 +705,107 @@ describe("GlobalModals HIP-3 disclaimer priority", () => {
 		act(() => container.querySelector<HTMLButtonElement>('[data-testid="hip3-exit"]')?.click());
 		expect(testState.discardIdlePositionMarketCloseModal).toHaveBeenCalledOnce();
 		expect(testState.navigateToMarket).not.toHaveBeenCalled();
+	});
+
+	it.each([
+		["dismissed", "validating"],
+		["dismissed", "reconciling"],
+		["direct", "submitting"],
+	] as const)(
+		"evaluates the selected market's disclaimer while a %s Market Close is %s in the background",
+		async (presentation, phase) => {
+			testState.activeModal = null;
+			testState.marketCloseSessionInBackground = true;
+			testState.marketCloseCoin = "BTC";
+			testState.marketClosePresentation = presentation;
+			testState.marketClosePhase = phase;
+			const { GlobalModals } = await import("@/components/trade/components/global-modals");
+
+			act(() =>
+				root.render(
+					createElement(
+						I18nProvider,
+						{ i18n },
+						createElement(GlobalModals, { enableHip3Disclaimer: true, enablePositionMarketClose: true }),
+					),
+				),
+			);
+
+			expect(testState.hip3RequirementHook).toHaveBeenLastCalledWith(undefined);
+			const disclaimer = container.querySelector('[data-testid="Hip3DeployerDisclaimer"]');
+			expect(disclaimer?.getAttribute("data-props")).toContain('"open":true');
+			expect(disclaimer?.getAttribute("data-props")).toContain('"exit":"leave-market"');
+
+			act(() => window.dispatchEvent(new KeyboardEvent("keydown", { key: "k", metaKey: true })));
+			expect(testState.openCommandMenu).not.toHaveBeenCalled();
+
+			act(() => container.querySelector<HTMLButtonElement>('[data-testid="hip3-exit"]')?.click());
+			expect(testState.navigateToMarket).toHaveBeenCalledExactlyOnceWith("BTC");
+			expect(testState.discardIdlePositionMarketCloseModal).not.toHaveBeenCalled();
+		},
+	);
+
+	it("hands the HIP-3 gate from the visible confirmation to the selected market and keeps it when the session ends", async () => {
+		testState.activeModal = "positionMarketClose";
+		testState.marketCloseCoin = "BTC";
+		const { GlobalModals } = await import("@/components/trade/components/global-modals");
+		function notifyModalStore() {
+			act(() => {
+				testState.modalStoreVersion += 1;
+				for (const listener of testState.activeModalListeners) listener();
+			});
+		}
+
+		act(() =>
+			root.render(
+				createElement(
+					I18nProvider,
+					{ i18n },
+					createElement(GlobalModals, { enableHip3Disclaimer: true, enablePositionMarketClose: true }),
+				),
+			),
+		);
+		expect(testState.hip3RequirementHook).toHaveBeenLastCalledWith("BTC");
+		expect(container.querySelector('[data-testid="Hip3DeployerDisclaimer"]')).toBeNull();
+		expect(container.querySelector('[data-testid="PositionMarketCloseModal"]')).not.toBeNull();
+
+		testState.activeModal = null;
+		testState.marketCloseSessionInBackground = true;
+		testState.marketClosePresentation = "dismissed";
+		testState.marketClosePhase = "validating";
+		notifyModalStore();
+		expect(testState.hip3RequirementHook).toHaveBeenLastCalledWith(undefined);
+		const backgroundDisclaimer = container.querySelector('[data-testid="Hip3DeployerDisclaimer"]');
+		expect(backgroundDisclaimer?.getAttribute("data-props")).toContain('"open":true');
+		expect(backgroundDisclaimer?.getAttribute("data-props")).toContain('"exit":"leave-market"');
+
+		testState.marketCloseSessionInBackground = false;
+		notifyModalStore();
+		expect(testState.hip3RequirementHook).toHaveBeenLastCalledWith(undefined);
+		const endedDisclaimer = container.querySelector('[data-testid="Hip3DeployerDisclaimer"]');
+		expect(endedDisclaimer).toBe(backgroundDisclaimer);
+		expect(endedDisclaimer?.getAttribute("data-props")).toContain('"open":true');
+		expect(endedDisclaimer?.getAttribute("data-props")).toContain('"exit":"leave-market"');
+	});
+
+	it("still gates a visible confirmation by its own position's disclaimer, not the selected market", async () => {
+		testState.activeModal = "positionMarketClose";
+		testState.marketCloseCoin = "BTC";
+		const { GlobalModals } = await import("@/components/trade/components/global-modals");
+
+		act(() =>
+			root.render(
+				createElement(
+					I18nProvider,
+					{ i18n },
+					createElement(GlobalModals, { enableHip3Disclaimer: true, enablePositionMarketClose: true }),
+				),
+			),
+		);
+
+		expect(testState.hip3RequirementHook).not.toHaveBeenCalledWith(undefined);
+		expect(container.querySelector('[data-testid="Hip3DeployerDisclaimer"]')).toBeNull();
+		expect(container.querySelector('[data-testid="PositionMarketCloseModal"]')).not.toBeNull();
 	});
 
 	it("does not show a selected-market disclaimer on position-close-only pages", async () => {

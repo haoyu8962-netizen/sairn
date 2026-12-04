@@ -112,7 +112,14 @@ function position(
 	coin: string,
 	szi: string,
 	entryPx: string,
-	options: { isolated?: boolean; leverage: number; liquidationPx: string | null; pnl: string; roe: string },
+	options: {
+		isolated?: boolean;
+		leverage: number;
+		liquidationPx: string | null;
+		pnl: string;
+		roe: string;
+		fundingSinceOpen?: string;
+	},
 ) {
 	const dex = coin.includes(":") ? coin.split(":")[0] : "";
 	const value = (Math.abs(Number(szi)) * Number(MARK_PRICES[coin] ?? entryPx)).toFixed(2);
@@ -131,7 +138,11 @@ function position(
 		leverage: options.isolated
 			? { type: "isolated" as const, value: options.leverage, rawUsd: `-${value}` }
 			: { type: "cross" as const, value: options.leverage },
-		cumFunding: { allTime: "-12345.678901", sinceOpen: "-1234.567891", sinceChange: "-123.456789" },
+		cumFunding: {
+			allTime: "-12345.678901",
+			sinceOpen: options.fundingSinceOpen ?? "-1234.567891",
+			sinceChange: "-123.456789",
+		},
 	};
 }
 
@@ -158,6 +169,7 @@ const POSITIONS = [
 		liquidationPx: "2290.12",
 		pnl: "1371742.43",
 		roe: "18.9474",
+		fundingSinceOpen: "-12.345678",
 	}),
 ];
 
@@ -570,9 +582,13 @@ export function useUserPositions() {
 	};
 }
 
+const NO_OPEN_ORDERS: typeof OPEN_ORDERS = [];
+
+/** `?orders=none` subscribes to an account without open orders, so the open-orders tab shows its empty state. */
 export function useSubscription(method: string) {
 	if (method === "openOrders") {
-		return { data: { user: OWNER, dex: "ALL_DEXS", orders: OPEN_ORDERS }, status: "active", isStale: false, error: null };
+		const orders = new URLSearchParams(location.search).get("orders") === "none" ? NO_OPEN_ORDERS : OPEN_ORDERS;
+		return { data: { user: OWNER, dex: "ALL_DEXS", orders }, status: "active", isStale: false, error: null };
 	}
 	if (method === "twapStates") {
 		return { data: { user: OWNER, dex: "ALL_DEXS", states: TWAP_STATES }, status: "active", isStale: false, error: null };

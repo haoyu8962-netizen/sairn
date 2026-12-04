@@ -620,6 +620,11 @@ msgstr "लक्ष्य तक जोड़ें"
 msgid "Add TP/SL"
 msgstr "TP/SL जोड़ें"
 
+#: src/components/trade/mobile/mobile-position-card.tsx
+#: src/components/trade/positions/position-row.tsx
+msgid "Add TP/SL for {displayName}"
+msgstr "{displayName} के लिए TP/SL जोड़ें"
+
 #: src/components/trade/positions/position-isolated-margin-modal.tsx
 msgid "Adding margin lowers effective leverage and moves the liquidation price farther away."
 msgstr "मार्जिन जोड़ने से प्रभावी लीवरेज कम होता है और लिक्विडेशन मूल्य दूर जाता है।"
@@ -633,6 +638,7 @@ msgid "Adjust Isolated Margin"
 msgstr "आइसोलेटेड मार्जिन समायोजित करें"
 
 #: src/components/trade/mobile/mobile-position-card.tsx
+#: src/components/trade/positions/position-row.tsx
 msgid "Adjust isolated margin for {displayName}"
 msgstr "{displayName} का आइसोलेटेड मार्जिन समायोजित करें"
 
@@ -643,7 +649,6 @@ msgstr "{displayName} का आइसोलेटेड मार्जिन �
 msgid "Adjust leverage"
 msgstr "लीवरेज समायोजित करें"
 
-#: src/components/trade/positions/position-row.tsx
 #: src/components/trade/positions/position-row.tsx
 msgid "Adjust Margin"
 msgstr "मार्जिन समायोजित करें"
@@ -784,6 +789,7 @@ msgstr "ALO (केवल लिक्विडिटी जोड़ें)"
 #: src/components/staking/staking-view.tsx
 #: src/components/trade/components/spot-swap-modal.tsx
 #: src/components/trade/positions/position-isolated-margin-modal.tsx
+#: src/components/trade/positions/position-isolated-margin-modal.tsx
 #: src/components/trade/positions/send-modal.tsx
 #: src/components/trade/positions/send-modal.tsx
 #: src/components/trade/positions/transfer-modal.tsx
@@ -864,6 +870,10 @@ msgstr "इस खाते के लिए एक अन्य Circle CCTP ज
 #: src/lib/errors/action-error.ts
 msgid "Another funds operation is still in progress for this account. Try again after it finishes."
 msgstr "इस खाते के लिए धनराशि से जुड़ा एक और ऑपरेशन अभी जारी है। उसके पूरा होने के बाद फिर से कोशिश करें।"
+
+#: src/hooks/trade/use-position-market-close-action.ts
+msgid "Another Market Close is still in progress. Try again when it finishes."
+msgstr "एक अन्य मार्केट क्लोज़ अभी जारी है। इसके पूरा होने के बाद फिर से प्रयास करें।"
 
 #: src/components/trade/components/mobile-agent-sync-modal.tsx
 #~ msgid "Another mobile approval is already in progress for this wallet."
@@ -1052,7 +1062,6 @@ msgstr "बिक्री"
 #: src/components/trade/positions/history-tab.tsx
 #: src/components/trade/positions/orders-history-tab.tsx
 #: src/components/trade/positions/orders-history-tab.tsx
-#: src/components/trade/positions/position-market-filter.tsx
 #: src/components/trade/positions/send-modal.tsx
 #: src/components/trade/positions/twap-tab.tsx
 #: src/components/trade/tradebox/deposit/funds-route-details.tsx
@@ -1063,6 +1072,10 @@ msgstr "संपत्ति"
 #: src/components/trade/components/market-asset-info.tsx
 msgid "Asset information could not be loaded."
 msgstr "परिसंपत्ति की जानकारी लोड नहीं की जा सकी।"
+
+#: src/components/trade/positions/position-market-filter.tsx
+msgid "Asset: {selectedAsset}"
+msgstr "संपत्ति: {selectedAsset}"
 
 #: src/components/funds-action/funds-action-recovery-host.tsx
 #: src/components/staking/staking-action-modal.tsx
@@ -1845,6 +1858,7 @@ msgstr "सभी बंद करें"
 
 #: src/hooks/trade/use-position-close-all-action.ts
 #: src/hooks/trade/use-position-close-all-action.ts
+#: src/hooks/trade/use-position-close-all-action.ts
 msgid "Close all is currently unavailable."
 msgstr "सभी बंद करना अभी उपलब्ध नहीं है।"
 
@@ -2588,7 +2602,6 @@ msgstr "संचयी फंडिंग दर"
 msgid "Cumulative volume: {0}"
 msgstr "संचयी वॉल्यूम: {0}"
 
-#: src/components/trade/positions/position-isolated-margin-modal.tsx
 #: src/components/trade/positions/position-market-filter.tsx
 #: src/components/trade/tradebox/account-mode-modal.tsx
 #: src/components/trade/tradebox/margin-mode-modal.tsx
@@ -2608,6 +2621,10 @@ msgstr "वर्तमान PNL"
 #: src/components/api-wallet/api-wallet-action-modal.tsx
 msgid "Current validity"
 msgstr "वर्तमान वैधता"
+
+#: src/components/trade/positions/position-isolated-margin-modal.tsx
+msgid "Current: {currentLeverage}"
+msgstr "वर्तमान: {currentLeverage}"
 
 #: src/components/trade/chart/funding-history-panel.tsx
 msgctxt "Funding history range"
@@ -3138,6 +3155,11 @@ msgstr "{0} ट्रिगर मूल्य संपादित करे�
 #: src/components/trade/positions/position-row.tsx
 msgid "Edit TP/SL"
 msgstr "TP/SL संपादित करें"
+
+#: src/components/trade/mobile/mobile-position-card.tsx
+#: src/components/trade/positions/position-row.tsx
+msgid "Edit TP/SL for {displayName}"
+msgstr "{displayName} के लिए TP/SL संपादित करें"
 
 #: src/components/trade/positions/position-isolated-margin-modal.tsx
 msgid "Effective Leverage"
@@ -4638,15 +4660,19 @@ msgid "Limit Buy"
 msgstr "लिमिट खरीद"
 
 #: src/components/trade/mobile/mobile-position-card.tsx
-#: src/components/trade/positions/position-inline-actions.tsx
 #: src/components/trade/positions/position-limit-close-modal.tsx
 #: src/hooks/trade/use-position-limit-close-submit.ts
 msgid "Limit Close"
-msgstr "Limit क्लोज़"
+msgstr "लिमिट क्लोज़"
 
 #: src/components/trade/mobile/mobile-position-card.tsx
 msgid "Limit Close {displayName}"
-msgstr "{displayName} Limit क्लोज़"
+msgstr "{displayName} लिमिट क्लोज़"
+
+#: src/components/trade/positions/position-inline-actions.tsx
+msgctxt "Position row action"
+msgid "Limit Close {displayName}"
+msgstr "{displayName} लिमिट क्लोज़"
 
 #: src/components/trade/positions/position-limit-close-modal.tsx
 #~ msgid "Limit close order placed"
@@ -4937,7 +4963,7 @@ msgstr "लॉन्ग > शॉर्ट"
 
 #: src/components/trade/positions/position-tpsl-modal.tsx
 msgid "Long position"
-msgstr "Long पोज़िशन"
+msgstr "लॉन्ग पोज़िशन"
 
 #: src/components/trade/components/mobile-agent-qr-scanner.tsx
 msgid "Looking for the desktop wallet QR..."
@@ -4986,7 +5012,7 @@ msgstr "मैन्युअल खाते का सारांश"
 #: src/components/trade/positions/positions-tab.tsx
 #: src/config/trade-panel-labels.ts
 msgid "Margin"
-msgstr "Margin"
+msgstr "मार्जिन"
 
 #: src/components/trade/positions/position-isolated-margin-modal.tsx
 msgid "Margin amount"
@@ -5117,16 +5143,20 @@ msgid "Market clicks currently close the full position immediately for this acco
 msgstr "इस खाते और नेटवर्क के लिए मार्केट क्लिक वर्तमान में पूरी पोज़िशन तुरंत बंद कर देते हैं।"
 
 #: src/components/trade/mobile/mobile-position-card.tsx
-#: src/components/trade/positions/position-inline-actions.tsx
 #: src/components/trade/positions/position-market-close-modal.tsx
 #: src/components/trade/positions/position-market-close-modal.tsx
 #: src/lib/trade/order-notification-copy.ts
 msgid "Market Close"
-msgstr "Market क्लोज़"
+msgstr "मार्केट क्लोज़"
 
 #: src/components/trade/mobile/mobile-position-card.tsx
 msgid "Market Close {displayName}"
-msgstr "{displayName} Market क्लोज़"
+msgstr "{displayName} मार्केट क्लोज़"
+
+#: src/components/trade/positions/position-inline-actions.tsx
+msgctxt "Position row action"
+msgid "Market Close {displayName}"
+msgstr "{displayName} मार्केट क्लोज़"
 
 #: src/components/trade/positions/position-market-close-modal.tsx
 #~ msgid "Market Close {formattedCloseSize} {sizeSymbol}"
@@ -6547,7 +6577,7 @@ msgstr "{0} ऑर्डर लगाएँ"
 
 #: src/components/trade/positions/position-limit-close-modal.tsx
 msgid "Place Limit Close"
-msgstr "Limit क्लोज़ लगाएँ"
+msgstr "लिमिट क्लोज़ लगाएँ"
 
 #: src/hooks/trade/use-order-display-labels.ts
 #~ msgid "Placed"
@@ -6569,7 +6599,6 @@ msgstr "विज़ुअल समीक्षा के लिए प्ल�
 #: src/components/trade-history/trade-history-page.tsx
 #: src/components/trade/chart/use-tradingview-overlay-lines.ts
 #: src/components/trade/mobile/mobile-history-tab.tsx
-#: src/components/trade/mobile/mobile-position-card.tsx
 #: src/components/trade/positions/history-tab.tsx
 #: src/components/trade/positions/history-tab.tsx
 #: src/components/vaults/vault-detail-view.tsx
@@ -6582,6 +6611,7 @@ msgstr "PNL"
 msgid "PNL (Price Change %)"
 msgstr "PNL (कीमत परिवर्तन %)"
 
+#: src/components/trade/mobile/mobile-position-card.tsx
 #: src/components/trade/positions/positions-tab.tsx
 msgid "PNL (ROE %)"
 msgstr "PNL (ROE %)"
@@ -6723,6 +6753,7 @@ msgid "Position Value"
 msgstr "पोज़िशन मूल्य"
 
 #: src/components/trade/positions/position-close-all-modal.tsx
+#: src/components/trade/positions/positions-tab.tsx
 #: src/config/trade.ts
 msgid "Positions"
 msgstr "पोज़िशन"
@@ -7624,6 +7655,11 @@ msgstr "रिवर्स"
 msgid "Reverse {displayName} position"
 msgstr "{displayName} पोज़िशन रिवर्स करें"
 
+#: src/components/trade/positions/position-inline-actions.tsx
+msgctxt "Position row action"
+msgid "Reverse {displayName} position"
+msgstr "{displayName} पोज़िशन रिवर्स करें"
+
 #: src/components/trade/positions/position-reverse-confirmation-controller.tsx
 #~ msgid "Reverse order filled for {filledSizeLabel}."
 #~ msgstr "{filledSizeLabel} के लिए रिवर्स ऑर्डर भरा गया।"
@@ -7632,7 +7668,6 @@ msgstr "{displayName} पोज़िशन रिवर्स करें"
 #~ msgid "Reverse order filled."
 #~ msgstr "रिवर्स ऑर्डर भरा गया।"
 
-#: src/components/trade/positions/position-inline-actions.tsx
 #: src/components/trade/positions/position-reverse-confirmation-modal.tsx
 #: src/hooks/trade/use-position-reverse-submit.ts
 msgid "Reverse Position"
@@ -8198,6 +8233,18 @@ msgstr "PNL साझा करें"
 msgid "Share PNL for {displayName}"
 msgstr "{displayName} का PNL साझा करें"
 
+#: src/components/trade/mobile/mobile-position-card.tsx
+msgid "Share PNL is currently unavailable."
+msgstr "PNL साझा करना अभी उपलब्ध नहीं है।"
+
+#: src/components/trade/mobile/mobile-position-card.tsx
+msgid "Share PNL is unavailable until the live mark price arrives."
+msgstr "जब तक लाइव मार्क प्राइस नहीं आ जाता, तब तक PNL साझा करना उपलब्ध नहीं है।"
+
+#: src/components/trade/mobile/mobile-position-card.tsx
+msgid "Share PNL is unavailable until this market has loaded."
+msgstr "जब तक यह बाज़ार लोड नहीं हो जाता, तब तक PNL साझा करना उपलब्ध नहीं है।"
+
 #: src/components/funding-history/funding-history-page.tsx
 #: src/components/trade/chart/use-tradingview-overlay-lines.ts
 #: src/components/trade/mobile/mobile-funding-tab.tsx
@@ -8221,7 +8268,7 @@ msgstr "शॉर्ट > लॉन्ग"
 
 #: src/components/trade/positions/position-tpsl-modal.tsx
 msgid "Short position"
-msgstr "Short पोज़िशन"
+msgstr "शॉर्ट पोज़िशन"
 
 #: src/config/orderbook-labels.ts
 msgid "Show asks only"
@@ -8375,6 +8422,11 @@ msgstr "कुल साइज़ के लिए साइज़ स्क्�
 #: src/config/orderbook-labels.ts
 msgid "Size unit"
 msgstr "आकार इकाई"
+
+#: src/components/trade/positions/position-row.tsx
+msgctxt "Position stop-loss price label"
+msgid "SL"
+msgstr "SL"
 
 #: src/components/trade/tradebox/trade-form-tp-sl.tsx
 #: src/lib/errors/definitions/tpsl.ts
@@ -8721,6 +8773,10 @@ msgstr "Stop Limit"
 msgid "Stop Loss"
 msgstr "Stop Loss"
 
+#: src/components/trade/mobile/mobile-position-card.tsx
+msgid "Stop loss {stopLossPrice}"
+msgstr "स्टॉप लॉस {stopLossPrice}"
+
 #: src/components/trade/positions/position-tpsl-modal.tsx
 msgid "Stop loss limit"
 msgstr "स्टॉप लॉस लिमिट"
@@ -8939,12 +8995,12 @@ msgstr "{0} बाज़ार पर स्विच करें, {sideLabel} 
 #: src/components/trade/mobile/mobile-position-card.tsx
 #: src/components/trade/positions/position-row.tsx
 msgid "Switch to {displayName} market, long position"
-msgstr "{displayName} मार्केट पर स्विच करें, Long पोज़िशन"
+msgstr "{displayName} मार्केट पर स्विच करें, लॉन्ग पोज़िशन"
 
 #: src/components/trade/mobile/mobile-position-card.tsx
 #: src/components/trade/positions/position-row.tsx
 msgid "Switch to {displayName} market, short position"
-msgstr "{displayName} मार्केट पर स्विच करें, Short पोज़िशन"
+msgstr "{displayName} मार्केट पर स्विच करें, शॉर्ट पोज़िशन"
 
 #: src/components/trade/mobile/mobile-orders-tab.tsx
 #: src/components/trade/positions/twap-fill-history-table.tsx
@@ -9035,6 +9091,14 @@ msgstr "सिस्टम अंतिमकरण · हैश उपलब्
 #: src/hooks/trade/use-order-display-labels.ts
 msgid "Take Profit"
 msgstr "Take Profit"
+
+#: src/components/trade/mobile/mobile-position-card.tsx
+msgid "Take profit {takeProfitPrice}"
+msgstr "टेक प्रॉफिट {takeProfitPrice}"
+
+#: src/components/trade/mobile/mobile-position-card.tsx
+msgid "Take profit {takeProfitPrice}, stop loss {stopLossPrice}"
+msgstr "टेक प्रॉफिट {takeProfitPrice}, स्टॉप लॉस {stopLossPrice}"
 
 #: src/config/trade-panel-labels.ts
 msgid "Take Profit / Stop Loss"
@@ -9489,7 +9553,7 @@ msgstr "भुगतान प्रदाता अभी इसे प्र�
 
 #: src/lib/trade/position-submit-feedback.ts
 msgid "The position grew after you confirmed, so nothing was closed. Reopen Market Close to review the new size."
-msgstr "आपकी पुष्टि के बाद पोज़िशन बढ़ गई, इसलिए कुछ भी क्लोज़ नहीं किया गया। नया आकार देखने के लिए Market क्लोज़ फिर से खोलें।"
+msgstr "आपकी पुष्टि के बाद पोज़िशन बढ़ गई, इसलिए कुछ भी क्लोज़ नहीं किया गया। नया आकार देखने के लिए मार्केट क्लोज़ फिर से खोलें।"
 
 #: src/components/trade/positions/position-market-close-modal.tsx
 msgid "The position size has changed since you opened this dialog. Review the close size before submitting."
@@ -10012,6 +10076,7 @@ msgstr "यह फ़ोन डेस्कटॉप से स्वीकृ�
 
 #: src/components/trade/positions/position-limit-close-modal.tsx
 #: src/components/trade/positions/position-market-close-modal.tsx
+#: src/components/trade/positions/position-reverse-confirmation-controller.tsx
 msgid "This position changed sides. Close and reopen this dialog before submitting."
 msgstr "इस पोज़िशन की दिशा बदल गई। सबमिट करने से पहले यह संवाद बंद करके दोबारा खोलें।"
 
@@ -10026,6 +10091,7 @@ msgstr "यह पोज़िशन बदल गई है। फिर से
 
 #: src/components/trade/positions/position-limit-close-modal.tsx
 #: src/components/trade/positions/position-market-close-modal.tsx
+#: src/components/trade/positions/position-reverse-confirmation-controller.tsx
 msgid "This position is no longer open."
 msgstr "यह पोज़िशन अब खुली नहीं है।"
 
@@ -10322,6 +10388,15 @@ msgstr "कुल लॉक मूल्य"
 msgid "Total volume"
 msgstr "कुल वॉल्यूम"
 
+#: src/components/trade/positions/position-row.tsx
+msgctxt "Position take-profit price label"
+msgid "TP"
+msgstr "TP"
+
+#: src/components/trade/positions/position-row.tsx
+msgid "TP {tpDisplay} SL {slDisplay}"
+msgstr "TP {tpDisplay} SL {slDisplay}"
+
 #: src/config/trade.ts
 msgctxt "Compact order type"
 msgid "TP Limit"
@@ -10360,6 +10435,7 @@ msgid "TP/SL"
 msgstr "TP/SL"
 
 #: src/components/trade/mobile/mobile-position-card.tsx
+#: src/components/trade/positions/position-row.tsx
 msgid "TP/SL for {displayName}"
 msgstr "{displayName} के लिए TP/SL"
 
@@ -10486,6 +10562,7 @@ msgid "Trading data changed before the order modification could be submitted."
 msgstr "ऑर्डर संशोधन सबमिट होने से पहले ट्रेडिंग डेटा बदल गया।"
 
 #: src/components/trade/positions/position-isolated-margin-modal.tsx
+#: src/components/trade/positions/position-reverse-confirmation-controller.tsx
 #: src/components/trade/positions/position-tpsl-modal.tsx
 #: src/components/trade/positions/position-tpsl-modal.tsx
 #: src/components/trade/positions/position-tpsl-modal.tsx
@@ -10502,6 +10579,7 @@ msgstr "इन बाज़ारों में ट्रेडिंग म�
 msgid "Trading is not activated on this account yet. Deposit and place a first order on this desktop to finish trading authorization, then link your phone."
 msgstr "इस खाते पर ट्रेडिंग अभी सक्रिय नहीं है। ट्रेडिंग प्राधिकरण पूरा करने के लिए इसी डेस्कटॉप पर जमा करें और पहला ऑर्डर दें, फिर अपना फ़ोन लिंक करें।"
 
+#: src/components/trade/mobile/mobile-positions-tab.tsx
 #: src/components/trade/mobile/mobile-trade-view.tsx
 #: src/config/trade-panel-labels.ts
 #: src/lib/geo/trading-region.ts
@@ -11135,8 +11213,8 @@ msgid "USDC"
 msgstr "USDC"
 
 #: src/components/trade/positions/position-isolated-margin-modal.tsx
-msgid "USDC Amount"
-msgstr "USDC राशि"
+#~ msgid "USDC Amount"
+#~ msgstr "USDC राशि"
 
 #: src/components/referrals/referral-summary-cards.tsx
 #~ msgid "USDC claimable"

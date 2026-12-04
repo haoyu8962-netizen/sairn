@@ -478,7 +478,13 @@ describe("language hot switching", () => {
 				<I18nProvider i18n={i18n}>
 					<ThemeToggle />
 					<TifSurface />
-					<PositionsTab directionFilter="all" marketFilter={{ type: "all" }} currentMarket={null} />
+					<PositionsTab
+						directionFilter="all"
+						marketFilter={{ type: "all" }}
+						currentMarket={null}
+						pnlMode="roe"
+						onPnlModeChange={vi.fn()}
+					/>
 				</I18nProvider>,
 			),
 		);

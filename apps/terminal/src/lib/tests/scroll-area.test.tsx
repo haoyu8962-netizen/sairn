@@ -1,21 +1,26 @@
 /** @vitest-environment jsdom */
 
-import { readFileSync } from "node:fs";
-import { dirname, resolve } from "node:path";
-import { fileURLToPath } from "node:url";
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const observerState = vi.hoisted(() => {
-	const state = { callback: null as ResizeObserverCallback | null };
+	const state = { observers: [] as { callback: ResizeObserverCallback; targets: Element[] }[] };
 	class ResizeObserverMock implements ResizeObserver {
+		private readonly entry: { callback: ResizeObserverCallback; targets: Element[] };
 		constructor(callback: ResizeObserverCallback) {
-			state.callback = callback;
+			this.entry = { callback, targets: [] };
+			state.observers.push(this.entry);
 		}
-		disconnect() {}
-		observe() {}
-		unobserve() {}
+		disconnect() {
+			this.entry.targets = [];
+		}
+		observe(target: Element) {
+			this.entry.targets.push(target);
+		}
+		unobserve(target: Element) {
+			this.entry.targets = this.entry.targets.filter((entry) => entry !== target);
+		}
 	}
 	vi.stubGlobal("ResizeObserver", ResizeObserverMock);
 	return state;
@@ -25,12 +30,19 @@ import { ScrollArea } from "@/components/ui/scroll-area";
 
 Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
 
+interface ViewportMetrics {
+	clientHeight: number;
+	scrollHeight: number;
+	clientWidth: number;
+	scrollWidth: number;
+}
+
 describe("ScrollArea", () => {
 	let container: HTMLDivElement;
 	let root: Root;
 
 	beforeEach(() => {
-		observerState.callback = null;
+		observerState.observers = [];
 		if (typeof Element.prototype.getAnimations !== "function") {
 			Object.defineProperty(Element.prototype, "getAnimations", {
 				configurable: true,
@@ -47,197 +59,192 @@ describe("ScrollArea", () => {
 		container.remove();
 	});
 
-	it("renders a horizontal scrollbar when the viewport overflows horizontally and hides it when content fits", async () => {
+	async function deliver(observes: (target: Element) => boolean) {
 		await act(async () => {
-			root.render(
-				<ScrollArea className="h-40 w-64">
-					<div style={{ width: 1200 }}>Wide table content</div>
-				</ScrollArea>,
-			);
-		});
-
-		const viewport = container.querySelector<HTMLDivElement>('[data-slot="scroll-area-viewport"]');
-		expect(viewport).not.toBeNull();
-		if (!viewport || !observerState.callback) throw new Error("ScrollArea viewport or ResizeObserver not initialized");
-
-		Object.defineProperties(viewport, {
-			clientHeight: { configurable: true, value: 160 },
-			scrollHeight: { configurable: true, value: 160 },
-			clientWidth: { configurable: true, value: 256 },
-			scrollWidth: { configurable: true, value: 1200 },
-		});
-
-		await act(async () => {
-			observerState.callback?.([], {} as ResizeObserver);
-			await Promise.resolve();
-		});
-
-		const horizontalScrollbar = container.querySelector<HTMLDivElement>(
-			'[data-slot="scroll-area-scrollbar"][data-orientation="horizontal"]',
-		);
-		expect(horizontalScrollbar).not.toBeNull();
-		expect(horizontalScrollbar?.querySelector('[data-slot="scroll-area-thumb"]')).not.toBeNull();
-
-		Object.defineProperty(viewport, "scrollWidth", { configurable: true, value: 256 });
-		await act(async () => {
-			observerState.callback?.([], {} as ResizeObserver);
-			await Promise.resolve();
-		});
-
-		expect(container.querySelector('[data-slot="scroll-area-scrollbar"][data-orientation="horizontal"]')).toBeNull();
-	});
-
-	it("does not override the vertical track bottom offset with h-full when both axes overflow", async () => {
-		await act(async () => {
-			root.render(
-				<ScrollArea className="h-40 w-64">
-					<div style={{ height: 600, width: 1200 }}>Wide and tall table content</div>
-				</ScrollArea>,
-			);
-		});
-
-		const viewport = container.querySelector<HTMLDivElement>('[data-slot="scroll-area-viewport"]');
-		expect(viewport).not.toBeNull();
-		if (!viewport || !observerState.callback) throw new Error("ScrollArea viewport or ResizeObserver not initialized");
-
-		Object.defineProperties(viewport, {
-			clientHeight: { configurable: true, value: 160 },
-			scrollHeight: { configurable: true, value: 600 },
-			clientWidth: { configurable: true, value: 256 },
-			scrollWidth: { configurable: true, value: 1200 },
-		});
-
-		await act(async () => {
-			observerState.callback?.([], {} as ResizeObserver);
-			await Promise.resolve();
-		});
-
-		const verticalScrollbar = container.querySelector<HTMLDivElement>(
-			'[data-slot="scroll-area-scrollbar"][data-orientation="vertical"]',
-		);
-		const horizontalScrollbar = container.querySelector<HTMLDivElement>(
-			'[data-slot="scroll-area-scrollbar"][data-orientation="horizontal"]',
-		);
-		expect(verticalScrollbar).not.toBeNull();
-		expect(horizontalScrollbar).not.toBeNull();
-		expect(verticalScrollbar?.className.split(/\s+/)).not.toContain("h-full");
-		expect(verticalScrollbar?.style.top).toBe("0px");
-		expect(verticalScrollbar?.style.bottom).toContain("--scroll-area-corner-height");
-	});
-
-	it("uses thumb tokens with at least 3:1 non-text contrast in light and dark themes", async () => {
-		await act(async () => {
-			root.render(
-				<ScrollArea className="h-40 w-64">
-					<div style={{ height: 600, width: 1200 }}>Wide and tall table content</div>
-				</ScrollArea>,
-			);
-		});
-
-		const viewport = container.querySelector<HTMLDivElement>('[data-slot="scroll-area-viewport"]');
-		expect(viewport).not.toBeNull();
-		if (!viewport || !observerState.callback) throw new Error("ScrollArea viewport or ResizeObserver not initialized");
-
-		Object.defineProperties(viewport, {
-			clientHeight: { configurable: true, value: 160 },
-			scrollHeight: { configurable: true, value: 600 },
-			clientWidth: { configurable: true, value: 256 },
-			scrollWidth: { configurable: true, value: 1200 },
-		});
-
-		await act(async () => {
-			observerState.callback?.([], {} as ResizeObserver);
-			await Promise.resolve();
-		});
-
-		const thumb = container.querySelector<HTMLDivElement>(
-			'[data-slot="scroll-area-scrollbar"][data-orientation="horizontal"] [data-slot="scroll-area-thumb"]',
-		);
-		expect(thumb).not.toBeNull();
-
-		const css = readFileSync(resolve(dirname(fileURLToPath(import.meta.url)), "../..", "styles.css"), "utf8");
-		const classes = thumb?.className.split(/\s+/) ?? [];
-		const baseBgToken = classes.find((token) => token.startsWith("bg-"))?.slice("bg-".length);
-		const hoverBgToken = classes.find((token) => token.startsWith("hover:bg-"))?.slice("hover:bg-".length);
-		expect(baseBgToken).toBeTruthy();
-		expect(hoverBgToken).toBeTruthy();
-
-		const lightSurfaces = [
-			"--bg-raised",
-			"--bg-alternate",
-			"--trading-panel-surface-card",
-			"--trading-panel-surface-hover",
-		];
-		const darkSurfaces = ["--bg-raised", "--bg-overlay"];
-
-		for (const token of [baseBgToken, hoverBgToken]) {
-			const themeVariable = readCssVariable(css, "@theme inline", `--color-${token}`);
-			expect(themeVariable).toBeTruthy();
-
-			const lightThumb = resolveRgba(css, ":root", themeVariable ?? "");
-			for (const surfaceVar of lightSurfaces) {
-				const surface = resolveRgba(css, ":root", `var(${surfaceVar})`);
-				expect(getContrastRatio(compositeOver(lightThumb, surface), surface)).toBeGreaterThanOrEqual(3);
+			for (const observer of observerState.observers) {
+				if (observer.targets.some(observes)) observer.callback([], {} as ResizeObserver);
 			}
+			await Promise.resolve();
+		});
+	}
 
-			const darkThumb = resolveRgba(css, ".dark", themeVariable ?? "");
-			for (const surfaceVar of darkSurfaces) {
-				const surface = resolveRgba(css, ".dark", `var(${surfaceVar})`);
-				expect(getContrastRatio(compositeOver(darkThumb, surface), surface)).toBeGreaterThanOrEqual(3);
-			}
+	async function resizeViewport(viewport: HTMLDivElement, metrics: Partial<ViewportMetrics>) {
+		setMetrics(viewport, metrics);
+		await deliver((target) => target === viewport);
+	}
+
+	async function resizeContent(viewport: HTMLDivElement, metrics: Partial<ViewportMetrics>) {
+		setMetrics(viewport, metrics);
+		await deliver((target) => target !== viewport);
+	}
+
+	function setMetrics(viewport: HTMLDivElement, metrics: Partial<ViewportMetrics>) {
+		for (const [name, value] of Object.entries(metrics)) {
+			Object.defineProperty(viewport, name, { configurable: true, value });
 		}
+	}
+
+	async function renderMeasured(metrics: ViewportMetrics, scrollableRegionLabel?: string) {
+		await act(async () => {
+			root.render(
+				<ScrollArea className="h-40 w-64" scrollableRegionLabel={scrollableRegionLabel}>
+					<div style={{ height: metrics.scrollHeight, width: metrics.scrollWidth }}>Account table content</div>
+				</ScrollArea>,
+			);
+		});
+
+		const viewport = container.querySelector<HTMLDivElement>('[data-slot="scroll-area-viewport"]');
+		if (!viewport || !observerState.observers.some((observer) => observer.targets.includes(viewport))) {
+			throw new Error("ScrollArea viewport or ResizeObserver not initialized");
+		}
+
+		setMetrics(viewport, metrics);
+		await deliver(() => true);
+
+		return viewport;
+	}
+
+	it("renders no scrollbar, thumb or corner while the content overflows on both axes", async () => {
+		await renderMeasured({ clientHeight: 160, scrollHeight: 600, clientWidth: 256, scrollWidth: 1200 });
+
+		expect(container.querySelector('[data-slot="scroll-area-scrollbar"]')).toBeNull();
+		expect(container.querySelector('[data-slot="scroll-area-thumb"]')).toBeNull();
+		expect(container.querySelector("[data-orientation]")).toBeNull();
+		const scrollRoot = container.querySelector('[data-slot="scroll-area"]');
+		expect([...(scrollRoot?.children ?? [])].map((child) => child.getAttribute("data-slot"))).toEqual([
+			"scroll-area-viewport",
+			"scroll-area-focus-ring",
+		]);
+	});
+
+	it("keeps the viewport scrollable on both axes with the native scrollbars hidden", async () => {
+		const viewport = await renderMeasured({
+			clientHeight: 160,
+			scrollHeight: 600,
+			clientWidth: 256,
+			scrollWidth: 1200,
+		});
+
+		expect(viewport.style.overflow).toBe("scroll");
+		expect(viewport.classList).toContain("base-ui-disable-scrollbar");
+		viewport.scrollTop = 120;
+		viewport.scrollLeft = 300;
+		expect(viewport.scrollTop).toBe(120);
+		expect(viewport.scrollLeft).toBe(300);
+	});
+
+	it("lets the keyboard reach an overflowing viewport and leaves a fitting one out of the tab order", async () => {
+		const overflowing = await renderMeasured({
+			clientHeight: 160,
+			scrollHeight: 160,
+			clientWidth: 256,
+			scrollWidth: 1200,
+		});
+		expect(overflowing.tabIndex).toBe(0);
+
+		await resizeViewport(overflowing, { scrollWidth: 256 });
+
+		expect(overflowing.tabIndex).toBe(-1);
+	});
+
+	it("draws the keyboard focus ring inside the area, above the content it scrolls", async () => {
+		const viewport = await renderMeasured({
+			clientHeight: 160,
+			scrollHeight: 600,
+			clientWidth: 256,
+			scrollWidth: 1200,
+		});
+		const ring = viewport.nextElementSibling;
+		const ringTokens = ring?.getAttribute("class")?.split(/\s+/) ?? [];
+		const viewportTokens = viewport.className.split(/\s+/);
+
+		expect(ring?.getAttribute("data-slot")).toBe("scroll-area-focus-ring");
+		expect(ring?.getAttribute("aria-hidden")).toBe("true");
+		expect(ring?.childNodes).toHaveLength(0);
+		expect(viewportTokens).toEqual(expect.arrayContaining(["peer", "outline-none"]));
+		expect(
+			viewportTokens.filter((token) => /(?:^|:)(?:ring|outline)-/u.test(token) && token !== "outline-none"),
+		).toEqual([]);
+		expect(ringTokens).toEqual(
+			expect.arrayContaining([
+				"pointer-events-none",
+				"absolute",
+				"inset-0",
+				"rounded-[inherit]",
+				"peer-focus-visible:outline-2",
+				"peer-focus-visible:-outline-offset-2",
+				"peer-focus-visible:outline-stroke-focus",
+			]),
+		);
+		expect(ringTokens.filter((token) => /^z-\d+$/u.test(token))).toHaveLength(1);
+		expect(
+			ringTokens.filter((token) => !token.startsWith("peer-focus-visible:") && /outline|ring/u.test(token)),
+		).toEqual([]);
+	});
+
+	it("names the focusable viewport as a region only while its content overflows", async () => {
+		const viewport = await renderMeasured(
+			{ clientHeight: 160, scrollHeight: 160, clientWidth: 256, scrollWidth: 1200 },
+			"Positions",
+		);
+		expect(viewport.getAttribute("role")).toBe("region");
+		expect(viewport.getAttribute("aria-label")).toBe("Positions");
+		expect(viewport.tabIndex).toBe(0);
+
+		await resizeViewport(viewport, { scrollWidth: 256 });
+		expect(viewport.isConnected).toBe(true);
+		expect(viewport.getAttribute("role")).toBe("presentation");
+		expect(viewport.hasAttribute("aria-label")).toBe(false);
+		expect(viewport.tabIndex).toBe(-1);
+	});
+
+	it("follows rows added or removed while the viewport keeps its size", async () => {
+		const viewport = await renderMeasured(
+			{ clientHeight: 300, scrollHeight: 300, clientWidth: 1800, scrollWidth: 1800 },
+			"Positions",
+		);
+		expect(viewport.getAttribute("role")).toBe("presentation");
+		expect(viewport.tabIndex).toBe(-1);
+
+		await resizeContent(viewport, { scrollHeight: 400 });
+		expect(viewport.getAttribute("role")).toBe("region");
+		expect(viewport.getAttribute("aria-label")).toBe("Positions");
+		expect(viewport.tabIndex).toBe(0);
+
+		await resizeContent(viewport, { scrollHeight: 300 });
+		expect(viewport.getAttribute("role")).toBe("presentation");
+		expect(viewport.hasAttribute("aria-label")).toBe(false);
+		expect(viewport.tabIndex).toBe(-1);
+
+		await resizeContent(viewport, { scrollWidth: 2400 });
+		expect(viewport.getAttribute("role")).toBe("region");
+		expect(viewport.tabIndex).toBe(0);
+		expect(viewport.children).toHaveLength(1);
+		expect(viewport.firstElementChild?.getAttribute("data-slot")).toBe("scroll-area-content");
+		expect(viewport.firstElementChild?.textContent).toBe("Account table content");
+	});
+
+	it("keeps an unlabelled viewport presentational", async () => {
+		const viewport = await renderMeasured({
+			clientHeight: 160,
+			scrollHeight: 600,
+			clientWidth: 256,
+			scrollWidth: 1200,
+		});
+		expect(viewport.getAttribute("role")).toBe("presentation");
+		expect(viewport.hasAttribute("aria-label")).toBe(false);
+	});
+
+	it("keeps an unlabelled wrapper's children directly in the viewport, so their widths follow the visible width", async () => {
+		const viewport = await renderMeasured({
+			clientHeight: 160,
+			scrollHeight: 600,
+			clientWidth: 256,
+			scrollWidth: 1200,
+		});
+
+		expect(container.querySelector('[data-slot="scroll-area-content"]')).toBeNull();
+		expect(viewport.children).toHaveLength(1);
+		expect(viewport.firstElementChild?.textContent).toBe("Account table content");
 	});
 });
-
-function readCssVariable(source: string, selector: string, variable: string): string | undefined {
-	const selectorStart = source.indexOf(`${selector} {`);
-	if (selectorStart === -1) return undefined;
-	const blockStart = source.indexOf("{", selectorStart);
-	const blockEnd = source.indexOf("}", blockStart);
-	if (blockStart === -1 || blockEnd === -1) return undefined;
-	const declaration = new RegExp(`${variable}:\\s*([^;]+);`).exec(source.slice(blockStart + 1, blockEnd));
-	return declaration?.[1]?.trim();
-}
-
-function resolveRgba(source: string, selector: string, initialValue: string): [number, number, number, number] {
-	let value: string | undefined = initialValue;
-	for (let depth = 0; depth < 5 && value; depth += 1) {
-		const reference = /^var\((--[\w-]+)\)$/.exec(value);
-		if (!reference) break;
-		value = readCssVariable(source, selector, reference[1]);
-	}
-	if (!value || !/^#[0-9a-f]{6}([0-9a-f]{2})?$/i.test(value)) {
-		throw new Error(`Could not resolve ${initialValue} in ${selector}, got: ${value}`);
-	}
-	const hex = value.slice(1);
-	const red = Number.parseInt(hex.slice(0, 2), 16);
-	const green = Number.parseInt(hex.slice(2, 4), 16);
-	const blue = Number.parseInt(hex.slice(4, 6), 16);
-	const alpha = hex.length === 8 ? Number.parseInt(hex.slice(6, 8), 16) / 255 : 1;
-	return [red, green, blue, alpha];
-}
-
-function compositeOver(
-	foreground: [number, number, number, number],
-	background: [number, number, number, number],
-): [number, number, number, number] {
-	const [r, g, b, a] = foreground;
-	const [br, bg, bb] = background;
-	return [r * a + br * (1 - a), g * a + bg * (1 - a), b * a + bb * (1 - a), 1];
-}
-
-function getRelativeLuminance([red, green, blue]: [number, number, number, number]): number {
-	const [r, g, b] = [red, green, blue].map((channel) => {
-		const normalized = channel / 255;
-		return normalized <= 0.03928 ? normalized / 12.92 : ((normalized + 0.055) / 1.055) ** 2.4;
-	});
-	return 0.2126 * r + 0.7152 * g + 0.0722 * b;
-}
-
-function getContrastRatio(
-	foreground: [number, number, number, number],
-	background: [number, number, number, number],
-): number {
-	const [lighter, darker] = [getRelativeLuminance(foreground), getRelativeLuminance(background)].sort((a, b) => b - a);
-	return (lighter + 0.05) / (darker + 0.05);
-}

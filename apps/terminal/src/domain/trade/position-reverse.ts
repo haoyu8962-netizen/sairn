@@ -1,5 +1,7 @@
 import Big from "big.js";
 import { type ExchangeOrder, HL_PERP_PRICE_MAX_DECIMALS, MARKET_ORDER_SLIPPAGE_MAX_PERCENT } from "@/config/trade";
+import { getPositionDex } from "@/domain/market";
+import type { MarketKind } from "@/domain/market/types";
 import { buildFrontendMarketOrder } from "@/domain/trade/orders";
 import { toBig } from "@/lib/trade/numbers";
 import type { Side } from "@/lib/trade/types";
@@ -97,4 +99,48 @@ export function buildPositionReverseOrder(input: PositionReverseOrderInput): Pos
 	}
 
 	return { orders: [order], grouping: "na", reverseSize: String(order.s), side, errors: [] };
+}
+
+export type PositionReverseTargetStatus = "pending" | "closed" | "side-changed" | "changed" | "ready";
+
+export interface PositionReverseConfirmedTarget {
+	assetId: number;
+	dex: string;
+	szDecimals: number;
+	signedPositionSize: string;
+	marginMode: "cross" | "isolated";
+}
+
+export interface PositionReverseLiveState {
+	/** The signing identity is resolving or differs, or the positions snapshot is loading, failed or stale. */
+	pending: boolean;
+	marketsLoaded: boolean;
+	market: { kind: MarketKind; dex?: string; assetId: number; szDecimals: number } | undefined;
+	position: { szi: string; marginMode: string } | undefined;
+}
+
+/**
+ * Compares the confirmed reverse target with live data the way the submit path does: a status other than
+ * `ready` means the submission would be rejected. `pending` draws no conclusion from unsettled data.
+ */
+export function getPositionReverseTargetStatus(
+	target: PositionReverseConfirmedTarget,
+	live: PositionReverseLiveState,
+): PositionReverseTargetStatus {
+	if (live.pending || !live.marketsLoaded) return "pending";
+	const confirmedSize = toBig(target.signedPositionSize);
+	const liveSize = toBig(live.position?.szi);
+	if (!live.position || !liveSize || liveSize.eq(0)) return "closed";
+	if (!confirmedSize || confirmedSize.eq(0) || liveSize.gt(0) !== confirmedSize.gt(0)) return "side-changed";
+	const market = live.market;
+	const marketMatches =
+		!!market &&
+		market.kind !== "spot" &&
+		market.assetId === target.assetId &&
+		market.szDecimals === target.szDecimals &&
+		getPositionDex(market) === target.dex;
+	if (!marketMatches || !liveSize.eq(confirmedSize) || live.position.marginMode !== target.marginMode) {
+		return "changed";
+	}
+	return "ready";
 }

@@ -19,12 +19,12 @@ msgstr ""
 #: src/components/trade/positions/orders-history-tab.tsx
 #: src/components/trade/positions/orders-tab.tsx
 msgid "{0, plural, one {# order} other {# orders}}"
-msgstr "{0, plural, one {# أمر} other {# أوامر}}"
+msgstr "{0, plural, zero {# أمر} one {# أمر} two {أمران} few {# أوامر} many {# أمرًا} other {# أمر}}"
 
 #. placeholder {0}: filteredFills.length
 #: src/components/trade/mobile/mobile-history-tab.tsx
 msgid "{0, plural, one {# trade} other {# trades}}"
-msgstr "{0, plural, one {# صفقة} other {# صفقات}}"
+msgstr "{0, plural, zero {# صفقة} one {# صفقة} two {صفقتان} few {# صفقات} many {# صفقةً} other {# صفقة}}"
 
 #. placeholder {0}: agents.length
 #: src/components/api-wallet/api-wallet-list.tsx
@@ -165,7 +165,7 @@ msgstr "حجم التداول خلال {periodLabel}"
 
 #: src/components/trade/positions/position-close-all-modal.tsx
 msgid "{positionCount, plural, one {# position} other {# positions}}"
-msgstr "{positionCount, plural, one {# مركز} other {# مراكز}}"
+msgstr "{positionCount, plural, zero {# مركز} one {# مركز} two {مركزان} few {# مراكز} many {# مركزًا} other {# مركز}}"
 
 #: src/components/trade/positions/position-close-all-modal.tsx
 #~ msgid "{positionCount, plural, one {Close # position} other {Close # positions}}"
@@ -620,6 +620,11 @@ msgstr "الإضافة حتى الهدف"
 msgid "Add TP/SL"
 msgstr "إضافة TP/SL"
 
+#: src/components/trade/mobile/mobile-position-card.tsx
+#: src/components/trade/positions/position-row.tsx
+msgid "Add TP/SL for {displayName}"
+msgstr "إضافة TP/SL لـ {displayName}"
+
 #: src/components/trade/positions/position-isolated-margin-modal.tsx
 msgid "Adding margin lowers effective leverage and moves the liquidation price farther away."
 msgstr "تؤدي إضافة الهامش إلى خفض الرافعة المالية الفعلية وإبعاد سعر التصفية."
@@ -633,6 +638,7 @@ msgid "Adjust Isolated Margin"
 msgstr "تعديل الهامش المعزول"
 
 #: src/components/trade/mobile/mobile-position-card.tsx
+#: src/components/trade/positions/position-row.tsx
 msgid "Adjust isolated margin for {displayName}"
 msgstr "تعديل الهامش المعزول لـ {displayName}"
 
@@ -643,7 +649,6 @@ msgstr "تعديل الهامش المعزول لـ {displayName}"
 msgid "Adjust leverage"
 msgstr "تعديل الرافعة المالية"
 
-#: src/components/trade/positions/position-row.tsx
 #: src/components/trade/positions/position-row.tsx
 msgid "Adjust Margin"
 msgstr "تعديل الهامش"
@@ -784,6 +789,7 @@ msgstr "ALO (إضافة سيولة فقط)"
 #: src/components/staking/staking-view.tsx
 #: src/components/trade/components/spot-swap-modal.tsx
 #: src/components/trade/positions/position-isolated-margin-modal.tsx
+#: src/components/trade/positions/position-isolated-margin-modal.tsx
 #: src/components/trade/positions/send-modal.tsx
 #: src/components/trade/positions/send-modal.tsx
 #: src/components/trade/positions/transfer-modal.tsx
@@ -864,6 +870,10 @@ msgstr "لا تزال هناك عملية إيداع أخرى عبر Circle CCTP
 #: src/lib/errors/action-error.ts
 msgid "Another funds operation is still in progress for this account. Try again after it finishes."
 msgstr "لا تزال عملية أموال أخرى قيد التنفيذ لهذا الحساب. حاول مجددًا بعد اكتمالها."
+
+#: src/hooks/trade/use-position-market-close-action.ts
+msgid "Another Market Close is still in progress. Try again when it finishes."
+msgstr "لا يزال إغلاق آخر بسعر السوق قيد التنفيذ. حاول مرة أخرى عند اكتماله."
 
 #: src/components/trade/components/mobile-agent-sync-modal.tsx
 #~ msgid "Another mobile approval is already in progress for this wallet."
@@ -1052,7 +1062,6 @@ msgstr "بيع"
 #: src/components/trade/positions/history-tab.tsx
 #: src/components/trade/positions/orders-history-tab.tsx
 #: src/components/trade/positions/orders-history-tab.tsx
-#: src/components/trade/positions/position-market-filter.tsx
 #: src/components/trade/positions/send-modal.tsx
 #: src/components/trade/positions/twap-tab.tsx
 #: src/components/trade/tradebox/deposit/funds-route-details.tsx
@@ -1063,6 +1072,10 @@ msgstr "الأصل"
 #: src/components/trade/components/market-asset-info.tsx
 msgid "Asset information could not be loaded."
 msgstr "تعذر تحميل معلومات الأصل."
+
+#: src/components/trade/positions/position-market-filter.tsx
+msgid "Asset: {selectedAsset}"
+msgstr "الأصل: {selectedAsset}"
 
 #: src/components/funds-action/funds-action-recovery-host.tsx
 #: src/components/staking/staking-action-modal.tsx
@@ -1845,6 +1858,7 @@ msgstr "إغلاق الكل"
 
 #: src/hooks/trade/use-position-close-all-action.ts
 #: src/hooks/trade/use-position-close-all-action.ts
+#: src/hooks/trade/use-position-close-all-action.ts
 msgid "Close all is currently unavailable."
 msgstr "إغلاق الكل غير متاح حالياً."
 
@@ -2588,7 +2602,6 @@ msgstr "معدل التمويل التراكمي"
 msgid "Cumulative volume: {0}"
 msgstr "الحجم التراكمي: {0}"
 
-#: src/components/trade/positions/position-isolated-margin-modal.tsx
 #: src/components/trade/positions/position-market-filter.tsx
 #: src/components/trade/tradebox/account-mode-modal.tsx
 #: src/components/trade/tradebox/margin-mode-modal.tsx
@@ -2608,6 +2621,10 @@ msgstr "الأرباح والخسائر الحالية"
 #: src/components/api-wallet/api-wallet-action-modal.tsx
 msgid "Current validity"
 msgstr "الصلاحية الحالية"
+
+#: src/components/trade/positions/position-isolated-margin-modal.tsx
+msgid "Current: {currentLeverage}"
+msgstr "الحالية: {currentLeverage}"
 
 #: src/components/trade/chart/funding-history-panel.tsx
 msgctxt "Funding history range"
@@ -3138,6 +3155,11 @@ msgstr "تعديل سعر تفعيل {0}"
 #: src/components/trade/positions/position-row.tsx
 msgid "Edit TP/SL"
 msgstr "تعديل TP/SL"
+
+#: src/components/trade/mobile/mobile-position-card.tsx
+#: src/components/trade/positions/position-row.tsx
+msgid "Edit TP/SL for {displayName}"
+msgstr "تعديل TP/SL لـ {displayName}"
 
 #: src/components/trade/positions/position-isolated-margin-modal.tsx
 msgid "Effective Leverage"
@@ -4638,13 +4660,17 @@ msgid "Limit Buy"
 msgstr "شراء محدد"
 
 #: src/components/trade/mobile/mobile-position-card.tsx
-#: src/components/trade/positions/position-inline-actions.tsx
 #: src/components/trade/positions/position-limit-close-modal.tsx
 #: src/hooks/trade/use-position-limit-close-submit.ts
 msgid "Limit Close"
 msgstr "إغلاق بأمر محدد"
 
 #: src/components/trade/mobile/mobile-position-card.tsx
+msgid "Limit Close {displayName}"
+msgstr "إغلاق بأمر محدد لـ {displayName}"
+
+#: src/components/trade/positions/position-inline-actions.tsx
+msgctxt "Position row action"
 msgid "Limit Close {displayName}"
 msgstr "إغلاق بأمر محدد لـ {displayName}"
 
@@ -5117,7 +5143,6 @@ msgid "Market clicks currently close the full position immediately for this acco
 msgstr "يؤدي النقر على الإغلاق بسعر السوق حاليًا إلى إغلاق المركز بالكامل فورًا لهذا الحساب وهذه الشبكة."
 
 #: src/components/trade/mobile/mobile-position-card.tsx
-#: src/components/trade/positions/position-inline-actions.tsx
 #: src/components/trade/positions/position-market-close-modal.tsx
 #: src/components/trade/positions/position-market-close-modal.tsx
 #: src/lib/trade/order-notification-copy.ts
@@ -5125,6 +5150,11 @@ msgid "Market Close"
 msgstr "إغلاق بسعر السوق"
 
 #: src/components/trade/mobile/mobile-position-card.tsx
+msgid "Market Close {displayName}"
+msgstr "إغلاق بسعر السوق لـ {displayName}"
+
+#: src/components/trade/positions/position-inline-actions.tsx
+msgctxt "Position row action"
 msgid "Market Close {displayName}"
 msgstr "إغلاق بسعر السوق لـ {displayName}"
 
@@ -6569,7 +6599,6 @@ msgstr "بيانات خزنة مؤقتة لأغراض المراجعة المر�
 #: src/components/trade-history/trade-history-page.tsx
 #: src/components/trade/chart/use-tradingview-overlay-lines.ts
 #: src/components/trade/mobile/mobile-history-tab.tsx
-#: src/components/trade/mobile/mobile-position-card.tsx
 #: src/components/trade/positions/history-tab.tsx
 #: src/components/trade/positions/history-tab.tsx
 #: src/components/vaults/vault-detail-view.tsx
@@ -6582,6 +6611,7 @@ msgstr "الربح والخسارة"
 msgid "PNL (Price Change %)"
 msgstr "الأرباح والخسائر (نسبة تغيّر السعر %)"
 
+#: src/components/trade/mobile/mobile-position-card.tsx
 #: src/components/trade/positions/positions-tab.tsx
 msgid "PNL (ROE %)"
 msgstr "الأرباح والخسائر (ROE %)"
@@ -6723,6 +6753,7 @@ msgid "Position Value"
 msgstr "قيمة المركز"
 
 #: src/components/trade/positions/position-close-all-modal.tsx
+#: src/components/trade/positions/positions-tab.tsx
 #: src/config/trade.ts
 msgid "Positions"
 msgstr "المراكز"
@@ -7624,6 +7655,11 @@ msgstr "عكس"
 msgid "Reverse {displayName} position"
 msgstr "عكس مركز {displayName}"
 
+#: src/components/trade/positions/position-inline-actions.tsx
+msgctxt "Position row action"
+msgid "Reverse {displayName} position"
+msgstr "عكس مركز {displayName}"
+
 #: src/components/trade/positions/position-reverse-confirmation-controller.tsx
 #~ msgid "Reverse order filled for {filledSizeLabel}."
 #~ msgstr "تم تنفيذ أمر العكس بمقدار {filledSizeLabel}."
@@ -7632,7 +7668,6 @@ msgstr "عكس مركز {displayName}"
 #~ msgid "Reverse order filled."
 #~ msgstr "تم تنفيذ أمر العكس."
 
-#: src/components/trade/positions/position-inline-actions.tsx
 #: src/components/trade/positions/position-reverse-confirmation-modal.tsx
 #: src/hooks/trade/use-position-reverse-submit.ts
 msgid "Reverse Position"
@@ -8198,6 +8233,18 @@ msgstr "مشاركة الأرباح والخسائر"
 msgid "Share PNL for {displayName}"
 msgstr "مشاركة الأرباح والخسائر لـ {displayName}"
 
+#: src/components/trade/mobile/mobile-position-card.tsx
+msgid "Share PNL is currently unavailable."
+msgstr "مشاركة الأرباح والخسائر غير متاحة حالياً."
+
+#: src/components/trade/mobile/mobile-position-card.tsx
+msgid "Share PNL is unavailable until the live mark price arrives."
+msgstr "مشاركة الأرباح والخسائر غير متاحة حتى يصل سعر العلامة المباشر."
+
+#: src/components/trade/mobile/mobile-position-card.tsx
+msgid "Share PNL is unavailable until this market has loaded."
+msgstr "مشاركة الأرباح والخسائر غير متاحة حتى يكتمل تحميل هذا السوق."
+
 #: src/components/funding-history/funding-history-page.tsx
 #: src/components/trade/chart/use-tradingview-overlay-lines.ts
 #: src/components/trade/mobile/mobile-funding-tab.tsx
@@ -8375,6 +8422,11 @@ msgstr "انحراف الحجم كبير جدًا بالنسبة للحجم ال
 #: src/config/orderbook-labels.ts
 msgid "Size unit"
 msgstr "وحدة الحجم"
+
+#: src/components/trade/positions/position-row.tsx
+msgctxt "Position stop-loss price label"
+msgid "SL"
+msgstr "SL"
 
 #: src/components/trade/tradebox/trade-form-tp-sl.tsx
 #: src/lib/errors/definitions/tpsl.ts
@@ -8721,6 +8773,10 @@ msgstr "وقف محدد"
 msgid "Stop Loss"
 msgstr "وقف الخسارة"
 
+#: src/components/trade/mobile/mobile-position-card.tsx
+msgid "Stop loss {stopLossPrice}"
+msgstr "وقف الخسارة {stopLossPrice}"
+
 #: src/components/trade/positions/position-tpsl-modal.tsx
 msgid "Stop loss limit"
 msgstr "حد وقف الخسارة"
@@ -8939,12 +8995,12 @@ msgstr "التبديل إلى سوق {0}، أمر {sideLabel}"
 #: src/components/trade/mobile/mobile-position-card.tsx
 #: src/components/trade/positions/position-row.tsx
 msgid "Switch to {displayName} market, long position"
-msgstr "التبديل إلى سوق {displayName}، مركز Long"
+msgstr "التبديل إلى سوق {displayName}، مركز شراء"
 
 #: src/components/trade/mobile/mobile-position-card.tsx
 #: src/components/trade/positions/position-row.tsx
 msgid "Switch to {displayName} market, short position"
-msgstr "التبديل إلى سوق {displayName}، مركز Short"
+msgstr "التبديل إلى سوق {displayName}، مركز بيع"
 
 #: src/components/trade/mobile/mobile-orders-tab.tsx
 #: src/components/trade/positions/twap-fill-history-table.tsx
@@ -9035,6 +9091,14 @@ msgstr "إتمام النظام · التجزئة غير متاحة"
 #: src/hooks/trade/use-order-display-labels.ts
 msgid "Take Profit"
 msgstr "جني الأرباح"
+
+#: src/components/trade/mobile/mobile-position-card.tsx
+msgid "Take profit {takeProfitPrice}"
+msgstr "جني الأرباح {takeProfitPrice}"
+
+#: src/components/trade/mobile/mobile-position-card.tsx
+msgid "Take profit {takeProfitPrice}, stop loss {stopLossPrice}"
+msgstr "جني الأرباح {takeProfitPrice}، وقف الخسارة {stopLossPrice}"
 
 #: src/config/trade-panel-labels.ts
 msgid "Take Profit / Stop Loss"
@@ -10012,6 +10076,7 @@ msgstr "يستخدم هذا الهاتف مفتاح تداول معتمدًا م
 
 #: src/components/trade/positions/position-limit-close-modal.tsx
 #: src/components/trade/positions/position-market-close-modal.tsx
+#: src/components/trade/positions/position-reverse-confirmation-controller.tsx
 msgid "This position changed sides. Close and reopen this dialog before submitting."
 msgstr "تغيّر اتجاه هذا المركز. أغلق مربع الحوار هذا وأعد فتحه قبل الإرسال."
 
@@ -10026,6 +10091,7 @@ msgstr "تغيّر هذا المركز. استخدم الحد الأقصى مر�
 
 #: src/components/trade/positions/position-limit-close-modal.tsx
 #: src/components/trade/positions/position-market-close-modal.tsx
+#: src/components/trade/positions/position-reverse-confirmation-controller.tsx
 msgid "This position is no longer open."
 msgstr "هذا المركز لم يعد مفتوحًا."
 
@@ -10322,6 +10388,15 @@ msgstr "إجمالي القيمة المقفلة"
 msgid "Total volume"
 msgstr "إجمالي حجم التداول"
 
+#: src/components/trade/positions/position-row.tsx
+msgctxt "Position take-profit price label"
+msgid "TP"
+msgstr "TP"
+
+#: src/components/trade/positions/position-row.tsx
+msgid "TP {tpDisplay} SL {slDisplay}"
+msgstr "TP {tpDisplay} SL {slDisplay}"
+
 #: src/config/trade.ts
 msgctxt "Compact order type"
 msgid "TP Limit"
@@ -10360,6 +10435,7 @@ msgid "TP/SL"
 msgstr "TP/SL"
 
 #: src/components/trade/mobile/mobile-position-card.tsx
+#: src/components/trade/positions/position-row.tsx
 msgid "TP/SL for {displayName}"
 msgstr "TP/SL لـ {displayName}"
 
@@ -10486,6 +10562,7 @@ msgid "Trading data changed before the order modification could be submitted."
 msgstr "تغيّرت بيانات التداول قبل التمكن من إرسال تعديل الأمر."
 
 #: src/components/trade/positions/position-isolated-margin-modal.tsx
+#: src/components/trade/positions/position-reverse-confirmation-controller.tsx
 #: src/components/trade/positions/position-tpsl-modal.tsx
 #: src/components/trade/positions/position-tpsl-modal.tsx
 #: src/components/trade/positions/position-tpsl-modal.tsx
@@ -10502,6 +10579,7 @@ msgstr "قد ينطوي التداول في هذه الأسواق على مخا�
 msgid "Trading is not activated on this account yet. Deposit and place a first order on this desktop to finish trading authorization, then link your phone."
 msgstr "لم يُفعَّل التداول على هذا الحساب بعد. أودِع وقدّم أول أمر على سطح المكتب هذا لإكمال تفويض التداول، ثم اربط هاتفك."
 
+#: src/components/trade/mobile/mobile-positions-tab.tsx
 #: src/components/trade/mobile/mobile-trade-view.tsx
 #: src/config/trade-panel-labels.ts
 #: src/lib/geo/trading-region.ts
@@ -11135,8 +11213,8 @@ msgid "USDC"
 msgstr "USDC"
 
 #: src/components/trade/positions/position-isolated-margin-modal.tsx
-msgid "USDC Amount"
-msgstr "مبلغ USDC"
+#~ msgid "USDC Amount"
+#~ msgstr "مبلغ USDC"
 
 #: src/components/referrals/referral-summary-cards.tsx
 #~ msgid "USDC claimable"

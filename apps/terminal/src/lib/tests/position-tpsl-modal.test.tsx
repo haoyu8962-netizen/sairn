@@ -61,6 +61,8 @@ const testState = vi.hoisted(() => ({
 	marketAssetId: 120000,
 	marketSzDecimals: 3,
 	marketDex: "xyz",
+	marketQuoteToken: { name: "USDC", displayName: "USDC" } as { name: string; displayName: string } | undefined,
+	isResolving: false,
 	positionLoading: false,
 	positionError: false,
 	positionStale: false,
@@ -80,6 +82,7 @@ const testState = vi.hoisted(() => ({
 	} as Position | null,
 	orders: [] as FrontendOpenOrdersResponse,
 	getPosition: vi.fn(),
+	getMarket: vi.fn(),
 	subscriptions: [] as Array<{ method: string; params: unknown }>,
 	placeOrder: vi.fn(),
 	cancelOrders: vi.fn(),
@@ -181,6 +184,7 @@ vi.mock("@/hooks/wallet/use-wallet-session", () => ({
 	useWalletSession: () => ({
 		address: testState.connected ? testState.walletAddress : undefined,
 		isConnected: testState.connected,
+		isResolving: testState.isResolving,
 	}),
 }));
 
@@ -231,6 +235,7 @@ vi.mock("@/components/trade/tradebox/tp-sl-section", () => ({
 		disabled,
 		onSlPriceChange,
 		onTpPriceChange,
+		pnlCollateralSymbol,
 		preserveFinancialPrecision,
 		referencePrice,
 		size,
@@ -249,6 +254,7 @@ vi.mock("@/components/trade/tradebox/tp-sl-section", () => ({
 		};
 		onSlPriceChange: (value: string) => void;
 		onTpPriceChange: (value: string) => void;
+		pnlCollateralSymbol?: string | null;
 		preserveFinancialPrecision?: boolean;
 		referencePrice: string | number;
 		size: string | number;
@@ -276,6 +282,7 @@ vi.mock("@/components/trade/tradebox/tp-sl-section", () => ({
 			createElement("span", { "data-testid": "reference-price" }, String(referencePrice)),
 			createElement("span", { "data-testid": "position-size" }, String(size)),
 			createElement("span", { "data-testid": "precision-mode" }, String(preserveFinancialPrecision)),
+			createElement("span", { "data-testid": "pnl-collateral" }, String(pnlCollateralSymbol)),
 			tpError ? createElement("span", { "data-testid": "tp-error" }, tpError) : null,
 			slError ? createElement("span", { "data-testid": "sl-error" }, slError) : null,
 			linkedReturnInputs
@@ -351,13 +358,16 @@ vi.mock("@/lib/hyperliquid", async () => {
 		useMarkets: () => ({
 			error: testState.marketError,
 			isLoading: testState.marketLoading,
-			getMarket: () => ({
-				kind: "builderPerp",
-				assetId: testState.marketAssetId,
-				szDecimals: testState.marketSzDecimals,
-				dex: testState.marketDex,
-				quoteToken: { name: "USDC" },
-			}),
+			getMarket: (coin: string) => {
+				testState.getMarket(coin);
+				return {
+					kind: "builderPerp",
+					assetId: testState.marketAssetId,
+					szDecimals: testState.marketSzDecimals,
+					dex: testState.marketDex,
+					quoteToken: testState.marketQuoteToken,
+				};
+			},
 		}),
 		useSubscription: (method: string, params: unknown) => {
 			testState.subscriptions.push({ method, params });
@@ -450,6 +460,13 @@ function getInput(container: HTMLElement, label: string): HTMLInputElement {
 	return input;
 }
 
+function getInfoRowValue(container: HTMLElement, label: string): string | null {
+	const row = [...container.querySelectorAll<HTMLElement>('[data-slot="info-row"]')].find(
+		(candidate) => candidate.querySelector('[data-slot="info-row-label"]')?.textContent === label,
+	);
+	return row?.querySelector('[data-slot="info-row-value"]')?.textContent ?? null;
+}
+
 function setInputValue(input: HTMLInputElement, value: string) {
 	const valueSetter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")?.set;
 	if (!valueSetter) throw new Error("Native input value setter not found");
@@ -524,6 +541,8 @@ describe("PositionTpSlModal live data", () => {
 		testState.marketAssetId = positionRef.assetId;
 		testState.marketSzDecimals = positionRef.szDecimals;
 		testState.marketDex = positionRef.dex;
+		testState.marketQuoteToken = { name: "USDC", displayName: "USDC" };
+		testState.isResolving = false;
 		testState.positionLoading = false;
 		testState.positionError = false;
 		testState.positionStale = false;
@@ -546,6 +565,7 @@ describe("PositionTpSlModal live data", () => {
 		testState.pendingMethods.clear();
 		testState.subscriptions = [];
 		testState.getPosition.mockReset();
+		testState.getMarket.mockReset();
 		testState.placeOrder.mockReset().mockImplementation(async (params: { orders?: unknown[] }) => ({
 			status: "ok",
 			response: {
@@ -642,11 +662,24 @@ describe("PositionTpSlModal live data", () => {
 		renderModal();
 
 		expect(testState.getPosition).toHaveBeenCalledWith(positionRef.coin, positionRef.dex);
+		expect(testState.getMarket).toHaveBeenCalled();
+		expect(testState.getMarket.mock.calls.every(([coin]) => coin === positionRef.coin)).toBe(true);
 		expect(testState.subscriptions).toContainEqual({ method: "activeAssetCtx", params: { coin: positionRef.coin } });
 		expect(container.textContent).toContain("Short position");
 		expect(container.textContent).toContain("Mark Price$28,596");
 		expect(container.textContent).not.toContain("No active positions.");
 	});
+
+	it.each(["0", "0.0", "-0", "", "abc"])(
+		"shows no position instead of a form for a position whose size is zero or unreadable: %j",
+		(szi) => {
+			if (testState.position) testState.position = { ...testState.position, szi };
+			renderModal();
+
+			expect(container.textContent).toContain("No active positions.");
+			expect(container.querySelector('input[aria-label="Take Profit"]')).toBeNull();
+		},
+	);
 
 	it("passes exchange strings to the precision-preserving TP/SL path", () => {
 		if (testState.position) {
@@ -675,6 +708,59 @@ describe("PositionTpSlModal live data", () => {
 		act(() => unitToggle?.click());
 		expect(getInput(container, "Take profit return").value).toBe("107.66");
 	});
+
+	it.each([
+		{ name: "USDH", displayName: "USDH" },
+		{ name: "USDT0", displayName: "USDT" },
+	])("names the quote-PnL return unit after the collateral its PnL rows use for $name", (quoteToken) => {
+		testState.marketQuoteToken = quoteToken;
+		renderModal();
+
+		const unitToggle = [...container.querySelectorAll<HTMLButtonElement>("button")].find(
+			(button) => button.textContent === "%",
+		);
+		act(() => unitToggle?.click());
+		expect(unitToggle?.textContent).toBe(quoteToken.displayName);
+		expect(getInfoRowValue(container, "Unrealized P&L")).toBe(`-1.11 ${quoteToken.displayName}(-0.4%)`);
+	});
+
+	it("keeps USDC on the quote-PnL return unit while the collateral is unknown", () => {
+		testState.marketQuoteToken = undefined;
+		renderModal();
+
+		const unitToggle = [...container.querySelectorAll<HTMLButtonElement>("button")].find(
+			(button) => button.textContent === "%",
+		);
+		act(() => unitToggle?.click());
+		expect(unitToggle?.textContent).toBe("USDC");
+		expect(getInfoRowValue(container, "Unrealized P&L")).toBe("-1.11(-0.4%)");
+	});
+
+	it.each([
+		{ shown: { name: "USDT0", displayName: "USDT" }, later: undefined, unit: "USDT" },
+		{ shown: undefined, later: { name: "USDH", displayName: "USDH" }, unit: "USDC" },
+	])(
+		"keeps the return unit a held form showed ($unit) when its market's quote token changes while the wallet resolves",
+		({ shown, later, unit }) => {
+			testState.marketQuoteToken = shown;
+			renderModal();
+			const unitToggle = [...container.querySelectorAll<HTMLButtonElement>("button")].find(
+				(button) => button.textContent === "%",
+			);
+			act(() => unitToggle?.click());
+			expect(unitToggle?.textContent).toBe(unit);
+
+			testState.isResolving = true;
+			testState.marketQuoteToken = later;
+			act(() => {
+				root.render(modalElement(positionRef));
+			});
+
+			expect(getButton(container, "Confirm").disabled).toBe(true);
+			expect(unitToggle?.isConnected).toBe(true);
+			expect(unitToggle?.textContent).toBe(unit);
+		},
+	);
 
 	it("keeps a quote-PnL draft as the source of truth when the configured size changes", () => {
 		renderModal();
@@ -1282,6 +1368,78 @@ describe("PositionTpSlModal live data", () => {
 		expect(lastQueueMessage()).toEqual("Another order for this market is still being confirmed.");
 	});
 
+	it.each([
+		[
+			"the account changes",
+			() => {
+				testState.clientKey = "0x2222222222222222222222222222222222222222";
+				testState.walletAddress = "0x2222222222222222222222222222222222222222";
+			},
+			"Trading data changed while this dialog was open.",
+		],
+		[
+			"the position closes",
+			() => {
+				testState.position = null;
+			},
+			"No active positions.",
+		],
+	])("keeps a confirmed TP/SL hidden and mounted until it settles when %s", async (_label, change, statusText) => {
+		testState.orders = [openOrder()];
+		let resolveCancel: (value: unknown) => void = () => {};
+		testState.cancelOrders.mockImplementationOnce(
+			() =>
+				new Promise((resolve) => {
+					resolveCancel = resolve;
+				}),
+		);
+		const onOpenChange = renderModal();
+
+		act(() => setInputValue(getInput(container, "Take Profit"), "27500"));
+		await act(async () => getButton(container, "Confirm").click());
+		expect(container.querySelector('[data-testid="position-risk-dialog"]')).toBeNull();
+
+		change();
+		act(() => {
+			root.render(modalElement({ ...positionRef }, onOpenChange));
+		});
+		expect(container.querySelector('[data-testid="position-risk-dialog"]')).toBeNull();
+		expect(container.textContent).not.toContain(statusText);
+		expect(onOpenChange).not.toHaveBeenCalled();
+
+		await act(async () => {
+			resolveCancel({ status: "ok", response: { type: "cancel", data: { statuses: ["success"] } } });
+		});
+
+		expect(testState.placeOrder).not.toHaveBeenCalled();
+		expect(lastQueueItem()?.status).not.toBe("pending");
+		expect(onOpenChange).toHaveBeenCalledTimes(1);
+		expect(container.querySelector('[data-testid="position-risk-dialog"]')).toBeNull();
+	});
+
+	it("reports a confirmed TP/SL start once and ends the session once when nothing changes", async () => {
+		const onSessionSubmit = vi.fn();
+		const onSessionEnd = vi.fn();
+		act(() => {
+			root.render(
+				createElement(PositionTpSlModal, {
+					session: { sessionId: "tpsl-1", position: { ...positionRef } },
+					onSessionEnd,
+					onSessionSubmit,
+				}),
+			);
+		});
+		const input = getInput(container, "Take Profit");
+		act(() => setInputValue(input, "27500"));
+		await act(async () => getButton(container, "Confirm").click());
+
+		expect(onSessionSubmit).toHaveBeenCalledTimes(1);
+		expect(onSessionSubmit).toHaveBeenCalledWith("tpsl-1");
+		expect(testState.placeOrder).toHaveBeenCalledTimes(1);
+		expect(onSessionEnd).toHaveBeenCalledTimes(1);
+		expect(onSessionEnd).toHaveBeenCalledWith("tpsl-1");
+	});
+
 	it("does not place replacements after a partial cancel response", async () => {
 		testState.orders = [
 			openOrder(),
@@ -1498,6 +1656,357 @@ describe("PositionTpSlModal live data", () => {
 			}),
 		).toThrow("Trading data changed while this dialog was open.");
 	});
+
+	it("stays busy from the subscription's acknowledgement until its first open-orders snapshot", () => {
+		testState.hasOpenOrdersSnapshot = false;
+		testState.openOrdersStatus = "subscribing";
+		renderModal();
+		const pendingBusy = () => container.querySelector('[data-slot="data-pending"]')?.getAttribute("aria-busy");
+		expect(pendingBusy()).toBe("true");
+
+		testState.openOrdersStatus = "active";
+		act(() => {
+			root.render(modalElement(positionRef));
+		});
+		expect(container.querySelector('input[aria-label="Take Profit"]')).toBeNull();
+		expect(pendingBusy()).toBe("true");
+
+		testState.hasOpenOrdersSnapshot = true;
+		act(() => {
+			root.render(modalElement(positionRef));
+		});
+		expect(container.querySelector('[data-slot="data-pending"]')).toBeNull();
+		expect(getInput(container, "Take Profit").value).toBe("");
+	});
+
+	it.each(["failed", "stale"] as const)(
+		"marks the pending status busy while the orders stream resubscribes over a %s positions snapshot",
+		(state) => {
+			testState.position = null;
+			if (state === "failed") testState.positionError = true;
+			else testState.positionStale = true;
+			testState.openOrdersStatus = "subscribing";
+			renderModal();
+			const pendingBusy = () => container.querySelector('[data-slot="data-pending"]')?.getAttribute("aria-busy");
+			expect(pendingBusy()).toBe("true");
+
+			testState.openOrdersStatus = "active";
+			act(() => {
+				root.render(modalElement(positionRef));
+			});
+
+			expect(container.querySelector('input[aria-label="Take Profit"]')).toBeNull();
+			expect(pendingBusy()).toBe("false");
+		},
+	);
+
+	it.each(["position snapshot", "wallet session"] as const)(
+		"marks the pending status busy while the %s is awaited although the orders stream failed",
+		(awaited) => {
+			const position = testState.position;
+			testState.openOrdersStatus = "error";
+			if (awaited === "position snapshot") {
+				testState.positionLoading = true;
+				testState.position = null;
+			} else testState.isResolving = true;
+			renderModal();
+			const pendingBusy = () => container.querySelector('[data-slot="data-pending"]')?.getAttribute("aria-busy");
+			expect(pendingBusy()).toBe("true");
+
+			testState.positionLoading = false;
+			testState.position = position;
+			testState.isResolving = false;
+			act(() => {
+				root.render(modalElement(positionRef));
+			});
+
+			expect(container.querySelector('input[aria-label="Take Profit"]')).toBeNull();
+			expect(pendingBusy()).toBe("false");
+		},
+	);
+
+	it.each(["stale", "errored"] as const)(
+		"waits for a current open-orders snapshot before seeding the draft from a %s one",
+		(state) => {
+			testState.orders = [openOrder()];
+			if (state === "stale") testState.openOrdersStale = true;
+			else testState.openOrdersStatus = "error";
+			renderModal();
+
+			expect(container.querySelector('input[aria-label="Take Profit"]')).toBeNull();
+			const pending = container.querySelector('[data-slot="data-pending"]');
+			expect(pending).not.toBeNull();
+			expect(pending?.getAttribute("aria-busy")).toBe(state === "stale" ? "true" : "false");
+			expect(container.textContent).not.toContain("Trading data changed while this dialog was open.");
+
+			testState.openOrdersStale = false;
+			testState.openOrdersStatus = "active";
+			testState.orders = [];
+			act(() => {
+				root.render(modalElement(positionRef));
+			});
+
+			expect(getInput(container, "Take Profit").value).toBe("");
+			expect(container.textContent).not.toContain("Trading data changed while this dialog was open.");
+			act(() => setInputValue(getInput(container, "Take Profit"), "27500"));
+			expect(getButton(container, "Confirm").disabled).toBe(false);
+		},
+	);
+
+	it.each(["stale", "errored"] as const)(
+		"holds the shown form while the open-orders snapshot is %s and reports a real change once current",
+		(state) => {
+			renderModal();
+			act(() => setInputValue(getInput(container, "Take Profit"), "27500"));
+			const input = getInput(container, "Take Profit");
+
+			if (state === "stale") testState.openOrdersStale = true;
+			else testState.openOrdersStatus = "error";
+			act(() => {
+				root.render(modalElement(positionRef));
+			});
+
+			expect(getInput(container, "Take Profit")).toBe(input);
+			expect(input.value).toBe("27500");
+			expect(getButton(container, "Confirm").disabled).toBe(true);
+			expect(container.textContent).not.toContain("Trading data changed while this dialog was open.");
+
+			testState.openOrdersStale = false;
+			testState.openOrdersStatus = "active";
+			testState.orders = [openOrder()];
+			act(() => {
+				root.render(modalElement(positionRef));
+			});
+
+			expect(getInput(container, "Take Profit")).toBe(input);
+			expect(input.value).toBe("27500");
+			expect(container.textContent).toContain("Trading data changed while this dialog was open.");
+			expect(getButton(container, "Confirm").disabled).toBe(true);
+		},
+	);
+
+	it("keeps the closing form as it was when the orders stream reports its disabled state", () => {
+		testState.keepClosedDialogMounted = true;
+		renderModal();
+		act(() => setInputValue(getInput(container, "Take Profit"), "27500"));
+		const input = getInput(container, "Take Profit");
+		expect(getInfoRowValue(container, "Entry Price")).toBe("$28,601");
+		expect(getInfoRowValue(container, "Unrealized P&L")).toBe("-$1.11(-0.4%)");
+
+		testState.hasOpenOrdersSnapshot = false;
+		testState.openOrdersStatus = "idle";
+		testState.openOrdersStale = false;
+		for (let render = 0; render < 2; render += 1) {
+			act(() => {
+				root.render(createElement(PositionTpSlModal, { session: null, onSessionEnd: vi.fn() }));
+			});
+
+			expect(container.querySelector('[data-testid="position-risk-dialog"][data-open="false"]')).not.toBeNull();
+			expect(getInfoRowValue(container, "Entry Price")).toBe("$28,601");
+			expect(getInfoRowValue(container, "Unrealized P&L")).toBe("-$1.11(-0.4%)");
+			expect(getInput(container, "Take Profit")).toBe(input);
+			expect(input.value).toBe("27500");
+			expect(container.querySelector('[data-slot="data-pending"]')).toBeNull();
+			expect(container.textContent).not.toContain("Trading data changed while this dialog was open.");
+			expect(getButton(container, "Confirm").disabled).toBe(true);
+		}
+	});
+
+	it("keeps the position values of a form that closes on Confirm while its request runs", async () => {
+		vi.useFakeTimers();
+		try {
+			testState.keepClosedDialogMounted = true;
+			let settleOrder: () => void = () => {};
+			let orderSettled = false;
+			testState.placeOrder.mockImplementationOnce(
+				(params: { orders?: unknown[] }) =>
+					new Promise((resolve) => {
+						settleOrder = () => {
+							orderSettled = true;
+							resolve({
+								status: "ok",
+								response: {
+									type: "order",
+									data: { statuses: (params.orders ?? []).map((_, index) => ({ resting: { oid: 100 + index } })) },
+								},
+							});
+						};
+					}),
+			);
+			renderModal();
+			act(() => setInputValue(getInput(container, "Take Profit"), "27500"));
+			const labels = ["Entry Price", "Liquidation Price", "Unrealized P&L"];
+			const shown = labels.map((label) => getInfoRowValue(container, label));
+			expect(shown[0]).toBe("$28,601");
+			expect(shown[2]).toBe("-$1.11(-0.4%)");
+
+			await act(async () => getButton(container, "Confirm").click());
+
+			expect(testState.placeOrder).toHaveBeenCalledTimes(1);
+			expect(orderSettled).toBe(false);
+			expect(container.querySelector('[data-testid="position-risk-dialog"][data-open="false"]')).not.toBeNull();
+			expect(labels.map((label) => getInfoRowValue(container, label))).toEqual(shown);
+
+			act(() => {
+				root.render(modalElement(positionRef));
+			});
+			expect(orderSettled).toBe(false);
+			expect(container.querySelector('[data-testid="position-risk-dialog"][data-open="false"]')).not.toBeNull();
+			expect(labels.map((label) => getInfoRowValue(container, label))).toEqual(shown);
+
+			await act(async () => settleOrder());
+			testState.hasOpenOrdersSnapshot = false;
+			testState.openOrdersStatus = "idle";
+			act(() => {
+				root.render(createElement(PositionTpSlModal, { session: null, onSessionEnd: vi.fn() }));
+			});
+			expect(orderSettled).toBe(true);
+			expect(container.querySelector('[data-testid="position-risk-dialog"][data-open="false"]')).not.toBeNull();
+			expect(labels.map((label) => getInfoRowValue(container, label))).toEqual(shown);
+		} finally {
+			vi.useRealTimers();
+		}
+	});
+
+	it("keeps the placeholders of a form that closes while the wallet session resolves", () => {
+		testState.keepClosedDialogMounted = true;
+		renderModal();
+		expect(getInfoRowValue(container, "Entry Price")).toBe("$28,601");
+
+		testState.isResolving = true;
+		act(() => {
+			root.render(modalElement(positionRef));
+		});
+		expect(getInfoRowValue(container, "Entry Price")).toBe("-");
+		expect(getInfoRowValue(container, "Unrealized P&L")).toBe("-");
+
+		testState.hasOpenOrdersSnapshot = false;
+		testState.openOrdersStatus = "idle";
+		act(() => {
+			root.render(createElement(PositionTpSlModal, { session: null, onSessionEnd: vi.fn() }));
+		});
+
+		expect(container.querySelector('[data-testid="position-risk-dialog"][data-open="false"]')).not.toBeNull();
+		expect(getInfoRowValue(container, "Entry Price")).toBe("-");
+		expect(getInfoRowValue(container, "Liquidation Price")).toBe("-");
+		expect(getInfoRowValue(container, "Unrealized P&L")).toBe("-");
+	});
+
+	it("keeps the closing status message when the orders stream reports its disabled state", () => {
+		testState.keepClosedDialogMounted = true;
+		renderModal();
+		testState.position = null;
+		act(() => {
+			root.render(modalElement(positionRef));
+		});
+		expect(container.textContent).toContain("No active positions.");
+
+		testState.hasOpenOrdersSnapshot = false;
+		testState.openOrdersStatus = "idle";
+		testState.openOrdersStale = false;
+		for (let render = 0; render < 2; render += 1) {
+			act(() => {
+				root.render(createElement(PositionTpSlModal, { session: null, onSessionEnd: vi.fn() }));
+			});
+
+			expect(container.querySelector('[data-testid="position-risk-dialog"][data-open="false"]')).not.toBeNull();
+			expect(container.textContent).toContain("No active positions.");
+			expect(container.querySelector('[data-slot="data-pending"]')).toBeNull();
+		}
+	});
+
+	it("keeps a closing pending status that was not busy when the orders stream reports its disabled state", () => {
+		testState.keepClosedDialogMounted = true;
+		testState.openOrdersStatus = "error";
+		renderModal();
+		const pendingBusy = () => container.querySelector('[data-slot="data-pending"]')?.getAttribute("aria-busy");
+		expect(pendingBusy()).toBe("false");
+
+		testState.hasOpenOrdersSnapshot = false;
+		testState.openOrdersStatus = "idle";
+		for (let render = 0; render < 2; render += 1) {
+			act(() => {
+				root.render(createElement(PositionTpSlModal, { session: null, onSessionEnd: vi.fn() }));
+			});
+
+			expect(container.querySelector('[data-testid="position-risk-dialog"][data-open="false"]')).not.toBeNull();
+			expect(pendingBusy()).toBe("false");
+		}
+	});
+
+	it("lets a shown status follow live data when the open-orders snapshot goes stale", () => {
+		renderModal();
+		testState.position = null;
+		act(() => {
+			root.render(modalElement(positionRef));
+		});
+		expect(container.textContent).toContain("No active positions.");
+
+		testState.openOrdersStale = true;
+		act(() => {
+			root.render(modalElement(positionRef));
+		});
+
+		expect(container.textContent).not.toContain("No active positions.");
+		expect(container.querySelector('[data-slot="data-pending"]')?.getAttribute("aria-busy")).toBe("true");
+		expect(container.querySelector('input[aria-label="Take Profit"]')).toBeNull();
+	});
+
+	it("does not bring back the form of a closed position while the wallet session resolves", () => {
+		renderModal();
+		testState.position = null;
+		act(() => {
+			root.render(modalElement(positionRef));
+		});
+		expect(container.textContent).toContain("No active positions.");
+
+		testState.isResolving = true;
+		act(() => {
+			root.render(modalElement(positionRef));
+		});
+
+		expect(container.querySelector('input[aria-label="Take Profit"]')).toBeNull();
+		expect(container.textContent).not.toContain("No active positions.");
+		expect(container.querySelector('[data-slot="data-pending"]')?.getAttribute("aria-busy")).toBe("true");
+	});
+
+	it("shows the status for another account when the switch also drops the open-orders snapshot", () => {
+		renderModal();
+		expect(getInput(container, "Take Profit").value).toBe("");
+
+		testState.clientKey = "0x2222222222222222222222222222222222222222";
+		testState.walletAddress = "0x2222222222222222222222222222222222222222";
+		testState.hasOpenOrdersSnapshot = false;
+		testState.openOrdersStatus = "idle";
+		testState.openOrdersStale = false;
+		act(() => {
+			root.render(modalElement(positionRef));
+		});
+
+		expect(container.textContent).toContain("Trading data changed while this dialog was open.");
+		expect(container.querySelector('input[aria-label="Take Profit"]')).toBeNull();
+	});
+
+	it.each(["failed", "stale"] as const)(
+		"holds the shown form when a %s positions snapshot has no current position",
+		(state) => {
+			renderModal();
+			act(() => setInputValue(getInput(container, "Take Profit"), "27500"));
+			const input = getInput(container, "Take Profit");
+
+			testState.position = null;
+			if (state === "failed") testState.positionError = true;
+			else testState.positionStale = true;
+			act(() => {
+				root.render(modalElement(positionRef));
+			});
+
+			expect(getInput(container, "Take Profit")).toBe(input);
+			expect(input.value).toBe("27500");
+			expect(container.textContent).not.toContain("No active positions.");
+			expect(getButton(container, "Confirm").disabled).toBe(true);
+		},
+	);
 
 	it("fails closed when the exact mark receipt expires before the watchdog marks it stale", () => {
 		testState.markReceivedAt = Date.now() - 10_001;
@@ -2110,6 +2619,88 @@ describe("PositionTpSlModal live data", () => {
 		expect(getButton(container, "Confirm").disabled).toBe(true);
 	});
 
+	it("writes a HIP-3 position's prices and PnL in its collateral and its size in the market's name", () => {
+		testState.marketQuoteToken = { name: "USDH", displayName: "USDH" };
+		if (testState.position) testState.position = { ...testState.position, liquidationPx: "30000.5" };
+		renderModal();
+
+		expect(getInfoRowValue(container, "Size")).toBe("0.301 XYZ100");
+		expect(getInfoRowValue(container, "Entry Price")).toBe("28,601");
+		expect(getInfoRowValue(container, "Mark Price")).toBe("28,596");
+		expect(getInfoRowValue(container, "Liquidation Price")).toBe("30,001");
+		expect(getInfoRowValue(container, "Unrealized P&L")).toBe("-1.11 USDH(-0.4%)");
+	});
+
+	it("writes a HIP-3 position's PnL as a bare number while its collateral is unknown", () => {
+		testState.marketQuoteToken = undefined;
+		renderModal();
+
+		expect(getInfoRowValue(container, "Entry Price")).toBe("28,601");
+		expect(getInfoRowValue(container, "Unrealized P&L")).toBe("-1.11(-0.4%)");
+	});
+
+	it("estimates TP/SL PnL in the collateral its Unrealized P&L row uses", () => {
+		testState.marketQuoteToken = undefined;
+		renderModal();
+		expect(container.querySelector('[data-testid="pnl-collateral"]')?.textContent).toBe("null");
+
+		act(() => root.unmount());
+		root = createI18nRoot(container);
+		testState.marketQuoteToken = { name: "USDT0", displayName: "USDT" };
+		renderModal();
+		expect(getInfoRowValue(container, "Unrealized P&L")).toBe("-1.11 USDT(-0.4%)");
+		expect(container.querySelector('[data-testid="pnl-collateral"]')?.textContent).toBe("USDT");
+	});
+
+	it("keeps dollar prices and PnL for a USDC-settled market", () => {
+		if (testState.position) testState.position = { ...testState.position, liquidationPx: "30000.5" };
+		renderModal();
+
+		expect(getInfoRowValue(container, "Entry Price")).toBe("$28,601");
+		expect(getInfoRowValue(container, "Liquidation Price")).toBe("$30,001");
+		expect(getInfoRowValue(container, "Unrealized P&L")).toBe("-$1.11(-0.4%)");
+	});
+
+	it.each(["failed", "stale", "loading"] as const)(
+		"shows placeholders for position values from a %s snapshot while keeping the draft",
+		(state) => {
+			if (testState.position) testState.position = { ...testState.position, liquidationPx: "30000.5" };
+			renderModal();
+			act(() => setInputValue(getInput(container, "Take Profit"), "27500"));
+			expect(getInfoRowValue(container, "Entry Price")).toBe("$28,601");
+
+			if (state === "failed") testState.positionError = true;
+			if (state === "stale") testState.positionStale = true;
+			if (state === "loading") testState.positionLoading = true;
+			act(() => {
+				root.render(modalElement(positionRef));
+			});
+
+			expect(getInfoRowValue(container, "Entry Price")).toBe("-");
+			expect(getInfoRowValue(container, "Liquidation Price")).toBe("-");
+			expect(getInfoRowValue(container, "Unrealized P&L")).toBe("-");
+			expect(getInfoRowValue(container, "Size")).toBe("0.301 XYZ100");
+			expect(getInput(container, "Take Profit").value).toBe("27500");
+			expect(getButton(container, "Confirm").disabled).toBe(true);
+		},
+	);
+
+	it("shows placeholders for the held form's position values while the wallet session resolves", () => {
+		renderModal();
+		act(() => setInputValue(getInput(container, "Take Profit"), "27500"));
+
+		testState.isResolving = true;
+		act(() => {
+			root.render(modalElement(positionRef));
+		});
+
+		expect(getInfoRowValue(container, "Entry Price")).toBe("-");
+		expect(getInfoRowValue(container, "Liquidation Price")).toBe("-");
+		expect(getInfoRowValue(container, "Unrealized P&L")).toBe("-");
+		expect(getInput(container, "Take Profit").value).toBe("27500");
+		expect(getButton(container, "Confirm").disabled).toBe(true);
+	});
+
 	it("preserves cached form data across transient subscription errors", () => {
 		renderModal();
 		act(() => setInputValue(getInput(container, "Take Profit"), "27500"));
@@ -2122,6 +2713,8 @@ describe("PositionTpSlModal live data", () => {
 
 		expect(getInput(container, "Take Profit").value).toBe("27500");
 		expect(container.textContent).not.toContain("Failed to load positions.");
+		expect(getInfoRowValue(container, "Entry Price")).toBe("-");
+		expect(getInfoRowValue(container, "Unrealized P&L")).toBe("-");
 		expect(getButton(container, "Confirm").disabled).toBe(true);
 	});
 

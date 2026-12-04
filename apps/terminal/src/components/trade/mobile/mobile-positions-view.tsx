@@ -12,7 +12,7 @@ import { getTwapViewState } from "@/domain/trade/twap";
 import { useBalanceRows } from "@/hooks/trade/use-balance-rows";
 import { useWalletSession } from "@/hooks/wallet/use-wallet-session";
 import { cn } from "@/lib/cn";
-import { useHyperliquid, useSubscription, useUserPositions } from "@/lib/hyperliquid";
+import { useSubscription, useUserPositions } from "@/lib/hyperliquid";
 import { toBig } from "@/lib/trade/numbers";
 import { useGlobalSettingsActions, usePositionsActiveTab } from "@/stores/use-global-settings-store";
 import { MobileBottomNavSpacer } from "./mobile-bottom-nav";
@@ -23,6 +23,7 @@ import { MobileOrdersTab } from "./mobile-orders-tab";
 import { MobilePositionsTab } from "./mobile-positions-tab";
 import { MobilePositionsPanelView, MobilePositionsTabsView } from "./mobile-positions-tabs-view";
 import { MobileTwapTab } from "./mobile-twap-tab";
+import { useMobileAccountViewIdentity } from "./use-mobile-account-view-identity";
 import { type MobilePositionsDisclosureStates, useMobilePositionsDisclosureStates } from "./use-mobile-disclosure-set";
 
 type TabValue = MobilePositionsTabValue | "transfers";
@@ -66,11 +67,8 @@ export function MobilePositionsView({
 	const tabPreferenceTimerRef = useRef<number | null>(null);
 	const pendingTabPreferenceRef = useRef<TabValue | null>(null);
 	const { address, isConnected } = useWalletSession();
-	const { env } = useHyperliquid();
-	const disclosureIdentity = isConnected && address ? `${env}:${address.toLowerCase()}` : null;
-	const localDisclosureStates = useMobilePositionsDisclosureStates(disclosureIdentity);
-	const activeDisclosureStates =
-		disclosureStates?.identity === disclosureIdentity ? disclosureStates : localDisclosureStates;
+	const localDisclosureStates = useMobilePositionsDisclosureStates(useMobileAccountViewIdentity());
+	const activeDisclosureStates = disclosureStates ?? localDisclosureStates;
 	const { balances, hasAllDexsSnapshot, isDataReady: isBalancesReady, isPending: balancesLoading } = useBalanceRows();
 	const {
 		positions,
@@ -232,7 +230,7 @@ export function MobilePositionsView({
 	function isTabLoading(tabValue: TabValue): boolean {
 		if (!isConnected) return false;
 		if (tabValue === "balances") return balancesLoading;
-		if (tabValue === "positions") return isLoadingState;
+		if (tabValue === "positions") return isLoadingState && !positionsError && !positionsStale;
 		if (tabValue === "orders") return isLoadingOrders;
 		if (tabValue === "twap") return isLoadingTwap;
 		return false;
@@ -292,6 +290,7 @@ export function MobilePositionsView({
 				<MobilePositionsTab
 					scrollMode={scrollMode}
 					disclosureState={activeDisclosureStates.positions}
+					filterState={activeDisclosureStates.positionFilters}
 					onGoToTrade={onGoToTrade}
 				/>
 			</TabsContent>

@@ -595,6 +595,35 @@ describe("usePositionCloseAllSubmit", () => {
 		expect(mocks.clearinghouseState).toHaveBeenCalledTimes(2);
 	});
 
+	it("fails closed without sending when the owner unmounts during validation", async () => {
+		let release!: () => void;
+		const gate = new Promise<void>((resolve) => {
+			release = resolve;
+		});
+		const original = mocks.clearinghouseState.getMockImplementation();
+		mocks.clearinghouseState.mockImplementationOnce(async (params) => {
+			await gate;
+			return original?.(params);
+		});
+		let submission!: Promise<unknown>;
+		await act(async () => {
+			submission = currentHook()
+				.submit()
+				.catch((error: unknown) => error);
+		});
+		expect(mocks.clearinghouseState).toHaveBeenCalled();
+		const queueId = queueItems[0]?.id;
+		act(() => root.render(null));
+		await act(async () => {
+			release();
+			await submission;
+		});
+		await expect(submission).resolves.toMatchObject({ feedback: { kind: "localized", code: "positions-changed" } });
+		expect(mocks.mutateOrder).not.toHaveBeenCalled();
+		expect(getOrderQueueItem(queueId)).toMatchObject({ status: "failed", owner: USER, env: "Mainnet" });
+		expect(hasPendingOrderForAssets("Mainnet", USER, [MAIN_ASSET_ID, BUILDER_ASSET_ID])).toBe(false);
+	});
+
 	it("reports an incomplete filled quantity instead of claiming all positions closed", async () => {
 		mocks.executeOrder.mockResolvedValueOnce({
 			status: "ok",

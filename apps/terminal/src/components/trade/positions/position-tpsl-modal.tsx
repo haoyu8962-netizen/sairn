@@ -10,7 +10,7 @@ import { useId, useLayoutEffect, useRef, useState } from "react";
 import { DataPendingState } from "@/components/ui/data-pending-state";
 import { InfoRow } from "@/components/ui/info-row";
 import { NumberInput } from "@/components/ui/number-input";
-import { DEFAULT_QUOTE_TOKEN, HL_ALL_DEXS } from "@/config/app";
+import { HL_ALL_DEXS } from "@/config/app";
 import { getMarketQuoteToken } from "@/domain/trade/balances";
 import { isLiveMarkPriceReady } from "@/domain/trade/market-price";
 import {
@@ -53,6 +53,7 @@ import {
 	useSubscription,
 	useUserPositions,
 } from "@/lib/hyperliquid";
+import { formatCollateralAmount, getCollateralPriceStyle, getCollateralSymbol } from "@/lib/trade/collateral-amount";
 import { toBig } from "@/lib/trade/numbers";
 import {
 	areTpSlOrderInfosEqual,
@@ -91,11 +92,12 @@ import { PositionRiskDialogShell } from "./position-risk-dialog-ui";
 interface Props {
 	session: PositionTpSlSession | null;
 	onSessionEnd: (sessionId: string) => void;
+	onSessionSubmit?: (sessionId: string) => void;
 }
 
 const DIALOG_EXIT_MS = 250;
 
-export function PositionTpSlModal({ session, onSessionEnd }: Props) {
+export function PositionTpSlModal({ session, onSessionEnd, onSessionSubmit }: Props) {
 	const isMobile = useIsMobile();
 	const displayedSession = useLingeringValue(session, DIALOG_EXIT_MS);
 	if (!displayedSession) return null;
@@ -108,6 +110,7 @@ export function PositionTpSlModal({ session, onSessionEnd }: Props) {
 			onOpenChange={(open) => {
 				if (!open) onSessionEnd(displayedSession.sessionId);
 			}}
+			onSubmitStart={() => onSessionSubmit?.(displayedSession.sessionId)}
 		/>
 	);
 }
@@ -117,6 +120,7 @@ interface BodyProps {
 	position: TpSlPositionTarget;
 	isMobile: boolean;
 	onOpenChange: (open: boolean) => void;
+	onSubmitStart: () => void;
 }
 
 interface PositionTpSlSessionIdentity {
@@ -274,11 +278,38 @@ function resolvePositionTpSlCancelResponse(
 	return { status: "partial", errors };
 }
 
-function PositionTpSlModalBody({ open, position, isMobile, onOpenChange }: BodyProps) {
+type PositionTpSlStatusScreen =
+	| { kind: "pending"; loading: boolean }
+	| { kind: "disconnected" }
+	| { kind: "identity-changed" }
+	| { kind: "no-position" };
+
+interface PositionTpSlStatusScreenInput {
+	holdsForm: boolean;
+	hasHeldForm: boolean;
+	pendingLoading: boolean;
+	isConnected: boolean;
+	hasAddress: boolean;
+	identityMatches: boolean;
+	hasLiveForm: boolean;
+}
+
+function getPositionTpSlStatusScreen(input: PositionTpSlStatusScreenInput): PositionTpSlStatusScreen | null {
+	if (input.holdsForm) return input.hasHeldForm ? null : { kind: "pending", loading: input.pendingLoading };
+	if (!input.isConnected || !input.hasAddress) return { kind: "disconnected" };
+	if (!input.identityMatches) return { kind: "identity-changed" };
+	if (!input.hasLiveForm) return { kind: "no-position" };
+	return null;
+}
+
+function PositionTpSlModalBody({ open, position, isMobile, onOpenChange, onSubmitStart }: BodyProps) {
 	const { t } = useLingui();
 	const { address, isConnected, isResolving } = useWalletSession();
 	const { clientKey, env, info } = useHyperliquid();
 	const heldFormRef = useRef<HeldTpSlForm | null>(null);
+	const shownPositionValuesCurrentRef = useRef(false);
+	const shownStatusScreenRef = useRef<PositionTpSlStatusScreen | null>(null);
+	const [submitted, setSubmitted] = useState(false);
 	const sessionIdentity = useRef<PositionTpSlSessionIdentity>({
 		owner: position.owner.toLowerCase(),
 		env: position.env,
@@ -293,6 +324,8 @@ function PositionTpSlModalBody({ open, position, isMobile, onOpenChange }: BodyP
 	const { getMarketInfo } = useMarketsInfo();
 	const currentMarket = markets.getMarket(position.coin);
 	const quoteSymbol = getMarketQuoteToken(currentMarket);
+	const collateralSymbol = getCollateralSymbol(position.coin, currentMarket);
+	const sizeSymbol = currentMarket?.shortName ?? position.coin.split(":").pop() ?? position.coin;
 	const currentMarketDex = currentMarket?.kind === "builderPerp" ? currentMarket.dex : "";
 	const marketBindingReady =
 		!markets.isLoading &&
@@ -369,8 +402,15 @@ function PositionTpSlModalBody({ open, position, isMobile, onOpenChange }: BodyP
 	};
 
 	const dataPending =
-		((positionLoading || positionError || positionStale) && !currentPosition) || !hasOpenOrdersSnapshot;
-	const holdsForm = isResolving || (isConnected && !!address && identityMatches && dataPending);
+		((positionLoading || positionError || positionStale) && !currentPosition) ||
+		!hasOpenOrdersSnapshot ||
+		openOrdersIsStale ||
+		openOrdersStatus === "error";
+	const holdsForm = submitted || isResolving || (isConnected && !!address && identityMatches && dataPending);
+	const positionValuesCurrent = !positionLoading && !positionError && !positionStale;
+	const dialogShown = open && !submitted;
+	const openOrdersAwaited =
+		openOrdersStatus !== "error" && (openOrdersStatus !== "active" || !hasOpenOrdersSnapshot || openOrdersIsStale);
 	const liveForm =
 		!holdsForm &&
 		isConnected &&
@@ -379,24 +419,55 @@ function PositionTpSlModalBody({ open, position, isMobile, onOpenChange }: BodyP
 		currentPosition &&
 		currentPositionSize &&
 		!currentPositionSize.eq(0)
-			? { position: currentPosition, currentTpSlInfo, quoteSymbol }
+			? { position: currentPosition, currentTpSlInfo, quoteSymbol, collateralSymbol }
 			: null;
+	const held = heldFormRef.current;
+	const liveStatusScreen = getPositionTpSlStatusScreen({
+		holdsForm,
+		hasHeldForm: held !== null,
+		pendingLoading: isResolving || positionLoading || openOrdersAwaited,
+		isConnected,
+		hasAddress: !!address,
+		identityMatches,
+		hasLiveForm: liveForm !== null,
+	});
+	const shownStatusScreen = shownStatusScreenRef.current;
+	const statusScreen = !dialogShown && liveStatusScreen && shownStatusScreen ? shownStatusScreen : liveStatusScreen;
 	useLayoutEffect(() => {
 		if (!holdsForm) heldFormRef.current = liveForm;
-	});
-	if (holdsForm) {
-		const held = heldFormRef.current;
-		if (!held) {
-			return (
-				<PositionTpSlStatus
-					open={open}
-					isMobile={isMobile}
-					position={position}
-					loading={isResolving || positionLoading || openOrdersStatus === "subscribing" || openOrdersStatus === "idle"}
-					onClose={onOpenChange}
-				/>
-			);
+		if (dialogShown) {
+			shownPositionValuesCurrentRef.current = !holdsForm && positionValuesCurrent;
+			shownStatusScreenRef.current = liveStatusScreen;
 		}
+	});
+
+	function handleSubmitStart() {
+		setSubmitted(true);
+		onSubmitStart();
+	}
+
+	function getStatusMessage(screen: PositionTpSlStatusScreen): string | undefined {
+		if (screen.kind === "disconnected") return t`Connect wallet to view positions`;
+		if (screen.kind === "identity-changed") {
+			return t`Trading data changed while this dialog was open. Close and reopen it before submitting.`;
+		}
+		if (screen.kind === "no-position") return t`No active positions.`;
+		return undefined;
+	}
+
+	if (statusScreen) {
+		return (
+			<PositionTpSlStatus
+				open={open}
+				isMobile={isMobile}
+				position={position}
+				message={getStatusMessage(statusScreen)}
+				loading={statusScreen.kind === "pending" && statusScreen.loading}
+				onClose={onOpenChange}
+			/>
+		);
+	}
+	if (holdsForm && held) {
 		return (
 			<PositionTpSlForm
 				open={open}
@@ -407,48 +478,20 @@ function PositionTpSlModalBody({ open, position, isMobile, onOpenChange }: BodyP
 				markSnapshotReady={markSnapshotReady}
 				currentTpSlInfo={held.currentTpSlInfo}
 				quoteSymbol={held.quoteSymbol}
+				collateralSymbol={held.collateralSymbol}
+				sizeSymbol={sizeSymbol}
+				positionValuesCurrent={!dialogShown && shownPositionValuesCurrentRef.current}
 				sessionIdentity={sessionIdentity}
 				executionStateRef={executionStateRef}
 				infoClient={info}
 				liveDataReady={false}
 				liveDataMessage={null}
 				onOpenChange={onOpenChange}
+				onSubmitStart={handleSubmitStart}
 			/>
 		);
 	}
-	if (!isConnected || !address) {
-		return (
-			<PositionTpSlStatus
-				open={open}
-				isMobile={isMobile}
-				position={position}
-				message={t`Connect wallet to view positions`}
-				onClose={onOpenChange}
-			/>
-		);
-	}
-	if (!identityMatches) {
-		return (
-			<PositionTpSlStatus
-				open={open}
-				isMobile={isMobile}
-				position={position}
-				message={t`Trading data changed while this dialog was open. Close and reopen it before submitting.`}
-				onClose={onOpenChange}
-			/>
-		);
-	}
-	if (!currentPosition || !currentPositionSize || currentPositionSize.eq(0)) {
-		return (
-			<PositionTpSlStatus
-				open={open}
-				isMobile={isMobile}
-				position={position}
-				message={t`No active positions.`}
-				onClose={onOpenChange}
-			/>
-		);
-	}
+	if (!liveForm) return null;
 	const liveDataReady =
 		identityMatches &&
 		!positionLoading &&
@@ -468,17 +511,21 @@ function PositionTpSlModalBody({ open, position, isMobile, onOpenChange }: BodyP
 			open={open}
 			isMobile={isMobile}
 			positionRef={position}
-			position={currentPosition}
+			position={liveForm.position}
 			markPx={displayMarkPx}
 			markSnapshotReady={markSnapshotReady}
-			currentTpSlInfo={currentTpSlInfo}
-			quoteSymbol={quoteSymbol}
+			currentTpSlInfo={liveForm.currentTpSlInfo}
+			quoteSymbol={liveForm.quoteSymbol}
+			collateralSymbol={liveForm.collateralSymbol}
+			sizeSymbol={sizeSymbol}
+			positionValuesCurrent={positionValuesCurrent}
 			sessionIdentity={sessionIdentity}
 			executionStateRef={executionStateRef}
 			infoClient={info}
 			liveDataReady={liveDataReady}
 			liveDataMessage={liveDataMessage}
 			onOpenChange={onOpenChange}
+			onSubmitStart={handleSubmitStart}
 		/>
 	);
 }
@@ -487,6 +534,7 @@ interface HeldTpSlForm {
 	position: Position;
 	currentTpSlInfo: TpSlOrderInfo | undefined;
 	quoteSymbol: string;
+	collateralSymbol: string | null;
 }
 
 interface FormProps {
@@ -498,12 +546,16 @@ interface FormProps {
 	markSnapshotReady: boolean;
 	currentTpSlInfo: TpSlOrderInfo | undefined;
 	quoteSymbol: string;
+	collateralSymbol: string | null;
+	sizeSymbol: string;
+	positionValuesCurrent: boolean;
 	sessionIdentity: PositionTpSlSessionIdentity;
 	executionStateRef: { current: PositionTpSlLiveExecutionContext };
 	infoClient: ReturnType<typeof useHyperliquid>["info"];
 	liveDataReady: boolean;
 	liveDataMessage: string | null;
 	onOpenChange: (open: boolean) => void;
+	onSubmitStart: () => void;
 }
 
 function PositionTpSlForm({
@@ -515,12 +567,16 @@ function PositionTpSlForm({
 	markSnapshotReady,
 	currentTpSlInfo,
 	quoteSymbol,
+	collateralSymbol,
+	sizeSymbol,
+	positionValuesCurrent,
 	sessionIdentity,
 	executionStateRef,
 	infoClient,
 	liveDataReady,
 	liveDataMessage,
 	onOpenChange,
+	onSubmitStart,
 }: FormProps) {
 	const { t } = useLingui();
 	const { formatDecimalString, formatPercent, formatPrice, formatQuoteAmount, formatToken, formatUSD } =
@@ -1119,6 +1175,7 @@ function PositionTpSlForm({
 		workflowSubmittingRef.current = true;
 		setIsWorkflowSubmitting(true);
 		setIsSubmitted(true);
+		onSubmitStart();
 		const queueId = addOrderQueueItem({
 			owner: sessionIdentity.owner,
 			env: sessionIdentity.env,
@@ -1297,11 +1354,14 @@ function PositionTpSlForm({
 	} else if (liveDataMessage) {
 		guardMessage = liveDataMessage;
 	}
-	const returnUnitLabel = returnUnit === "roe" ? "%" : quoteSymbol;
-	const unrealizedPnlDisplay =
-		quoteSymbol === DEFAULT_QUOTE_TOKEN
-			? formatUSD(unrealizedPnl, { signDisplay: "exceptZero" })
-			: formatQuoteAmount(unrealizedPnl, quoteSymbol, { decimals: 2, signDisplay: "exceptZero" });
+	const returnUnitLabel = returnUnit === "roe" ? "%" : (collateralSymbol ?? quoteSymbol);
+	const priceStyle = getCollateralPriceStyle(collateralSymbol);
+	const unrealizedPnlDisplay = formatCollateralAmount(
+		positionValuesCurrent ? unrealizedPnl : undefined,
+		collateralSymbol,
+		{ formatQuoteAmount, formatUSD },
+		{ signDisplay: "exceptZero" },
+	);
 
 	return (
 		<PositionRiskDialogShell
@@ -1317,25 +1377,41 @@ function PositionTpSlForm({
 					<InfoRow
 						className="p-0"
 						label={t`Size`}
-						value={`${formatToken(size, positionRef.szDecimals)} ${positionRef.coin}`}
+						value={<bdi dir="ltr">{formatToken(size, { decimals: positionRef.szDecimals, symbol: sizeSymbol })}</bdi>}
 						valueClassName="font-medium"
 					/>
 					<InfoRow
 						className="p-0"
 						label={t`Entry Price`}
-						value={formatPrice(entryPx, { szDecimals: positionRef.szDecimals })}
+						value={
+							<bdi dir="ltr">
+								{formatPrice(positionValuesCurrent ? entryPx : undefined, {
+									szDecimals: positionRef.szDecimals,
+									style: priceStyle,
+								})}
+							</bdi>
+						}
 						valueClassName="font-medium"
 					/>
 					<InfoRow
 						className="p-0"
 						label={t`Mark Price`}
-						value={formatPrice(markPx, { szDecimals: positionRef.szDecimals })}
+						value={
+							<bdi dir="ltr">{formatPrice(markPx, { szDecimals: positionRef.szDecimals, style: priceStyle })}</bdi>
+						}
 						valueClassName={cn("font-medium", markReady ? "text-warning" : "text-fg-muted")}
 					/>
 					<InfoRow
 						className="p-0"
 						label={t`Liquidation Price`}
-						value={formatPrice(position.liquidationPx, { szDecimals: positionRef.szDecimals })}
+						value={
+							<bdi dir="ltr">
+								{formatPrice(positionValuesCurrent ? position.liquidationPx : undefined, {
+									szDecimals: positionRef.szDecimals,
+									style: priceStyle,
+								})}
+							</bdi>
+						}
 						valueClassName="font-medium"
 					/>
 					<InfoRow
@@ -1343,11 +1419,15 @@ function PositionTpSlForm({
 						label={t`Unrealized P&L`}
 						value={
 							<>
-								{unrealizedPnlDisplay}
-								<span className="ms-1 font-normal text-fg-muted">({formatPercent(roe, 1)})</span>
+								<bdi dir="ltr">{unrealizedPnlDisplay}</bdi>
+								{positionValuesCurrent && (
+									<span className="ms-1 font-normal text-fg-muted">
+										(<bdi dir="ltr">{formatPercent(roe, 1)}</bdi>)
+									</span>
+								)}
 							</>
 						}
-						valueClassName={cn("font-semibold", getValueColorClass(unrealizedPnl))}
+						valueClassName={cn("font-semibold", positionValuesCurrent && getValueColorClass(unrealizedPnl))}
 					/>
 				</div>
 			</ModalContent>
@@ -1371,6 +1451,7 @@ function PositionTpSlForm({
 					mobileTouchSafe
 					preserveFinancialPrecision
 					quoteSymbol={quoteSymbol}
+					pnlCollateralSymbol={collateralSymbol}
 					linkedReturnInputs={{
 						unitLabel: returnUnitLabel,
 						onUnitToggle: handleReturnUnitToggle,
@@ -1450,7 +1531,7 @@ function PositionTpSlForm({
 								min={0}
 								maxLabel={t`Max`}
 								onMaxClick={() => setSizeInput(toBig(size)?.toFixed(positionRef.szDecimals, 0) ?? "")}
-								suffix={positionRef.coin}
+								suffix={sizeSymbol}
 								mobileSafe
 								className="h-11 rounded-[10px] border-market-close-stroke-input bg-modal text-right font-semibold tabular-nums"
 								disabled={isSubmitting}

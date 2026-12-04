@@ -5,7 +5,7 @@ import { i18n } from "@lingui/core";
 import { act, createElement, type ReactNode } from "react";
 import type { Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import type { LimitClosePositionData } from "@/components/trade/positions/position-dialog-types";
+import type { LimitClosePositionTarget } from "@/components/trade/positions/position-dialog-types";
 import { createI18nRoot } from "./harness/react";
 
 const testState = vi.hoisted(() => ({
@@ -18,6 +18,7 @@ const testState = vi.hoisted(() => ({
 	isMobile: false,
 	isPending: false,
 	isReconciling: false,
+	isResolving: false,
 	livePosition: {
 		szi: "2.5",
 		entryPx: "100",
@@ -27,6 +28,8 @@ const testState = vi.hoisted(() => ({
 		markPx: "101" as string | undefined,
 		midPx: "100.5" as string | null | undefined,
 		shortName: "BTC",
+		kind: undefined as string | undefined,
+		quoteToken: undefined as { displayName: string } | undefined,
 		markPriceStatus: "success" as "idle" | "loading" | "success" | "stale" | "error",
 		markPriceReceivedAt: Date.now() as number | undefined,
 		midPriceReceivedAt: Date.now() as number | undefined,
@@ -162,6 +165,15 @@ vi.mock("@/hooks/use-mobile", () => ({
 	useIsMobile: () => testState.isMobile,
 }));
 
+vi.mock("@/hooks/wallet/use-wallet-session", () => ({
+	useWalletSession: () => ({
+		isResolving: testState.isResolving,
+		walletAddress: testState.isResolving ? undefined : "0x1111111111111111111111111111111111111111",
+		connectedWalletAddress: "0x1111111111111111111111111111111111111111",
+		walletConnected: !testState.isResolving,
+	}),
+}));
+
 vi.mock("@/lib/hyperliquid", () => ({
 	useHyperliquid: () => ({
 		clientKey: testState.clientKey,
@@ -193,7 +205,9 @@ import { PositionLimitCloseModal } from "@/components/trade/positions/position-l
 
 Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
 
-const position: LimitClosePositionData = {
+const position: LimitClosePositionTarget = {
+	owner: "0x1111111111111111111111111111111111111111",
+	env: "Mainnet",
 	coin: "BTC",
 	dex: "",
 	assetId: 0,
@@ -235,10 +249,13 @@ describe("PositionLimitCloseModal", () => {
 		testState.isMobile = false;
 		testState.isPending = false;
 		testState.isReconciling = false;
+		testState.isResolving = false;
 		testState.livePosition = { szi: "2.5", entryPx: "100", unrealizedPnl: "2.5" };
 		testState.marketInfo.markPx = "101";
 		testState.marketInfo.midPx = "100.5";
 		testState.marketInfo.shortName = "BTC";
+		testState.marketInfo.kind = undefined;
+		testState.marketInfo.quoteToken = undefined;
 		testState.marketInfo.markPriceStatus = "success";
 		testState.marketInfo.markPriceReceivedAt = Date.now();
 		testState.marketInfo.midPriceReceivedAt = Date.now();
@@ -262,6 +279,23 @@ describe("PositionLimitCloseModal", () => {
 		act(() => {
 			(testState.priceInputProps?.onChange as (event: { target: { value: string } }) => void)({ target: { value } });
 		});
+	}
+
+	function getSummaryValue(label: string): HTMLElement | null {
+		const summary = container.querySelector<HTMLElement>('[data-testid="position-limit-close-summary"]');
+		const labelElement = [...(summary?.querySelectorAll<HTMLElement>("span") ?? [])].find(
+			(element) => element.textContent === label,
+		);
+		return labelElement?.parentElement?.querySelectorAll<HTMLElement>("span").item(1) ?? null;
+	}
+
+	function expectPositionValuesPlaceholder() {
+		expect(getSummaryValue("Entry price")?.textContent).toBe("-");
+		const pnl = getSummaryValue("Estimated PnL");
+		expect(pnl?.textContent).toBe("-");
+		expect(pnl?.className).not.toContain("text-market-close-success");
+		expect(pnl?.className).not.toContain("text-market-close-danger");
+		expect(getSummaryValue("Mark price")?.textContent).toBe("$101.00");
 	}
 
 	function getSubmitButton(): HTMLButtonElement {
@@ -311,6 +345,36 @@ describe("PositionLimitCloseModal", () => {
 		expect(alert?.textContent).toBe("平仓数量超过当前仓位");
 	});
 
+	it("binds the submit target to the account and network the session was opened for", () => {
+		testState.clientKey = "disconnected";
+		testState.env = "Testnet";
+		render();
+		expect(testState.submitTarget).toMatchObject({
+			owner: "0x1111111111111111111111111111111111111111",
+			env: "Mainnet",
+		});
+	});
+
+	it("reports the confirmed session to the host before the request settles", async () => {
+		const settle = holdSubmission();
+		const onSessionSubmit = vi.fn();
+		act(() => {
+			root.render(
+				createElement(PositionLimitCloseModal, {
+					session: { sessionId: SESSION_ID, position: { ...position } },
+					onSessionEnd,
+					onSessionSubmit,
+				}),
+			);
+		});
+		enterPrice("102");
+		await act(async () => getSubmitButton().click());
+		expect(onSessionSubmit).toHaveBeenCalledWith(SESSION_ID);
+		expect(onSessionEnd).not.toHaveBeenCalled();
+		await act(async () => settle({ state: "confirmed", result: {} }));
+		expect(onSessionEnd).toHaveBeenCalledWith(SESSION_ID);
+	});
+
 	it("reuses the desktop close shell and renders limit-specific price and GTC semantics", () => {
 		render();
 
@@ -339,6 +403,20 @@ describe("PositionLimitCloseModal", () => {
 		expect(container.querySelector('input[type="checkbox"]')).toBeNull();
 		expect(testState.actionButtonProps?.holdDurationMs).toBeUndefined();
 		expect(testState.actionButtonProps?.requireReadyConfirmation).toBe(true);
+	});
+
+	it("writes a HIP-3 position's estimated PnL in its collateral and its prices without dollars", () => {
+		testState.marketInfo.shortName = "GOLD";
+		testState.marketInfo.kind = "builderPerp";
+		testState.marketInfo.quoteToken = { displayName: "USDH" };
+		renderSession({ sessionId: SESSION_ID, position: { ...position, coin: "xyz:GOLD", dex: "xyz" } });
+		enterPrice("110");
+
+		const summary = container.querySelector('[data-testid="position-limit-close-summary"]')?.textContent;
+		expect(summary).toContain("Estimated PnL+25.00 USDH");
+		expect(summary).toContain("Entry price100.00");
+		expect(summary).toContain("Mark price101.00");
+		expect(summary).not.toContain("$");
 	});
 
 	it("starts blank and never auto-overwrites the user's price", () => {
@@ -628,11 +706,22 @@ describe("PositionLimitCloseModal", () => {
 	});
 
 	it("fails closed when the live position is loading, stale or changes direction", () => {
+		render();
+		enterPrice("110");
+		expect(getSummaryValue("Entry price")?.textContent).toBe("$100.00");
+		expect(getSummaryValue("Estimated PnL")?.textContent).toBe("+$25.00");
+
 		testState.positionIsLoading = true;
 		render();
 		expect(container.querySelector('[role="status"], [role="alert"], .animate-spin')).toBeNull();
 		expect(container.querySelector<HTMLButtonElement>('[data-testid="submit"]')?.disabled).toBe(true);
 		expect(testState.sliderProps).toMatchObject({ paused: true, disabled: false });
+		expectPositionValuesPlaceholder();
+
+		testState.livePosition = null;
+		render();
+		expectPositionValuesPlaceholder();
+		testState.livePosition = { szi: "2.5", entryPx: "100", unrealizedPnl: "2.5" };
 
 		testState.positionIsLoading = false;
 		testState.positionIsStale = true;
@@ -641,15 +730,90 @@ describe("PositionLimitCloseModal", () => {
 		expect(container.querySelector('[role="status"], [role="alert"], .animate-spin')).toBeNull();
 		expect(container.querySelector<HTMLButtonElement>('[data-testid="submit"]')?.disabled).toBe(true);
 		expect(testState.sliderProps).toMatchObject({ paused: true, disabled: false });
+		expectPositionValuesPlaceholder();
 
 		testState.positionIsStale = false;
-		testState.livePosition = { szi: "-2.5", entryPx: "100", unrealizedPnl: "2.5" };
+		testState.positionHasError = true;
+		render();
+		expect(container.querySelector('[role="status"], [role="alert"], .animate-spin')).toBeNull();
+		expect(container.querySelector<HTMLButtonElement>('[data-testid="submit"]')?.disabled).toBe(true);
+		expectPositionValuesPlaceholder();
+
+		testState.positionHasError = false;
+		testState.livePosition = null;
+		render();
+		expect(container.querySelector('[role="alert"]')?.textContent).toContain("This position is no longer open");
+		expect(container.querySelector<HTMLButtonElement>('[data-testid="submit"]')?.disabled).toBe(true);
+		expectPositionValuesPlaceholder();
+
+		testState.livePosition = { szi: "-2.5", entryPx: "90", unrealizedPnl: "2.5" };
 		render();
 		expect(container.querySelector('[role="alert"]')?.textContent).toContain("This position changed sides");
 		expect(container.querySelector('[role="alert"]')?.getAttribute("aria-live")).toBe("assertive");
 		expect(container.querySelector('[role="status"], .animate-spin')).toBeNull();
 		expect(container.querySelector<HTMLButtonElement>('[data-testid="submit"]')?.disabled).toBe(true);
 		expect(testState.sliderProps).toMatchObject({ paused: false, disabled: true });
+		expectPositionValuesPlaceholder();
+		expect(container.querySelector<HTMLInputElement>('input[aria-label="Limit Price"]')?.value).toBe("110");
+	});
+
+	it("neither says the position is gone nor enables anything while the wallet session resolves, and keeps the drafts", () => {
+		render();
+		enterPrice("110");
+		act(() => {
+			(testState.numberInputs.get("Close size")?.onChange as (event: { target: { value: string } }) => void)({
+				target: { value: "1.25" },
+			});
+		});
+		expect(getSubmitButton().disabled).toBe(false);
+		const settledIdentity = testState.sliderProps?.interactionIdentity;
+
+		testState.isResolving = true;
+		testState.clientKey = "disconnected";
+		testState.livePosition = null;
+		render();
+
+		expect(container.querySelector('[role="alert"]')).toBeNull();
+		expect(container.textContent).not.toContain("This position is no longer open");
+		expect(getSubmitButton().disabled).toBe(true);
+		expect(testState.sliderProps).toMatchObject({ paused: true, disabled: false });
+		expect(container.querySelector<HTMLInputElement>('input[aria-label="Limit Price"]')?.disabled).toBe(true);
+		expect(testState.numberInputs.get("Close size")?.disabled).toBe(true);
+		expect(testState.sliderProps?.interactionIdentity).toBe(settledIdentity);
+		expect(container.querySelector<HTMLInputElement>('input[aria-label="Limit Price"]')?.value).toBe("110");
+		expect(container.querySelector<HTMLInputElement>('input[aria-label="Close size"]')?.value).toBe("1.25");
+
+		testState.isResolving = false;
+		testState.clientKey = "0x1111111111111111111111111111111111111111";
+		testState.livePosition = { szi: "2.5", entryPx: "100", unrealizedPnl: "2.5" };
+		render();
+
+		expect(container.querySelector('[role="alert"]')).toBeNull();
+		expect(testState.sliderProps?.interactionIdentity).toBe(settledIdentity);
+		expect(testState.sliderProps).toMatchObject({ paused: false, disabled: false });
+		expect(container.querySelector<HTMLInputElement>('input[aria-label="Limit Price"]')?.value).toBe("110");
+		expect(container.querySelector<HTMLInputElement>('input[aria-label="Limit Price"]')?.disabled).toBe(false);
+		expect(container.querySelector<HTMLInputElement>('input[aria-label="Close size"]')?.value).toBe("1.25");
+		expect(testState.numberInputs.get("Close size")?.disabled).toBe(false);
+		expect(getSubmitButton().disabled).toBe(false);
+	});
+
+	it("says the position is gone once the wallet session settles without it", () => {
+		render();
+		enterPrice("110");
+
+		testState.isResolving = true;
+		testState.clientKey = "disconnected";
+		testState.livePosition = null;
+		render();
+		expect(container.querySelector('[role="alert"]')).toBeNull();
+
+		testState.isResolving = false;
+		testState.clientKey = "0x1111111111111111111111111111111111111111";
+		render();
+		expect(container.querySelector('[role="alert"]')?.textContent).toContain("This position is no longer open");
+		expect(getSubmitButton().disabled).toBe(true);
+		expect(container.querySelector<HTMLInputElement>('input[aria-label="Limit Price"]')?.value).toBe("110");
 	});
 
 	it("shows the target HIP-3 disclaimer before mounting the order controller", () => {

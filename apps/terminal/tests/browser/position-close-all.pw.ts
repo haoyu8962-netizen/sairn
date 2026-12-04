@@ -39,7 +39,7 @@ for (const width of [320, 375, 390, 565, 1000]) {
 			await page.screenshot({ path: testInfo.outputPath("toolbar.png") });
 			await openConfirmation(page);
 			await expect(page.getByRole("dialog")).toContainText("HYPE");
-			await expect(page.getByRole("dialog")).toContainText("xyz:TEST");
+			await expect(page.getByRole("dialog")).toContainText("TEST (xyz)");
 			await expect
 				.poll(async () => {
 					const bounds = await page.getByRole("dialog").boundingBox();
@@ -122,7 +122,7 @@ test("keeps the real controller and submit hook alive through tab and desktop tr
 		.getByRole("list", { name: "Positions to close" })
 		.getByRole("listitem")
 		.allTextContents();
-	const sizes = displayed.map((text) => Big(text.split("·")[1].trim()).toString());
+	const sizes = displayed.map((text) => Big(text.split("·")[1].trim().split(" ")[0]).toString());
 	const session = await page.getByTestId("session-id").textContent();
 	await confirm(page);
 	const feedback = page.locator("[data-order-feedback]");
@@ -197,11 +197,12 @@ test("keeps the all-account entry when margin filters produce an empty list", as
 	await expect(page.getByTestId("sent-orders")).toHaveText("[]");
 });
 
-test("keeps confirmed empty accounts quiet with no close action", async ({ page }) => {
+test("keeps confirmed empty accounts quiet with a disabled close action", async ({ page }) => {
 	await page.goto("/position-close-all.html");
 	await page.getByRole("button", { name: "Empty account", exact: true }).click();
 	await expect(page.getByText("No active positions.", { exact: true })).toBeVisible();
-	await expect(page.getByTestId("mobile-close-all-positions")).toHaveCount(0);
+	await expect(page.getByTestId("mobile-close-all-positions")).toBeVisible();
+	await expect(page.getByTestId("mobile-close-all-positions")).toBeDisabled();
 	await expect(page.getByTestId("sent-orders")).toHaveText("[]");
 });
 
@@ -262,7 +263,7 @@ test("recaptures the snapshot when the HIP-3 disclaimer is accepted and sends wh
 
 	const targets = page.getByRole("list", { name: "Positions to close" }).getByRole("listitem");
 	await expect(targets).toHaveCount(2);
-	const sizes = (await targets.allTextContents()).map((text) => Big(text.split("·")[1].trim()).toString());
+	const sizes = (await targets.allTextContents()).map((text) => Big(text.split("·")[1].trim().split(" ")[0]).toString());
 	expect(sizes).toEqual(["3", "3"]);
 	await expect(page.getByTestId("session-id")).toHaveText(session!);
 	await expect(page.getByTestId("sent-orders")).toHaveText("[]");

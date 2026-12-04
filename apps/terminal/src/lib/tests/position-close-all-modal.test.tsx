@@ -13,9 +13,11 @@ const testState = vi.hoisted(() => ({
 	freshSnapshot: null as PositionCloseAllSnapshot | null,
 	hip3Required: false,
 	hip3Target: null as unknown,
+	markets: [] as Array<{ kind: string; name: string; shortName: string; pairName: string; dex?: string }>,
 	isPartial: false,
 	isPending: false,
 	isReconciling: false,
+	isResolving: false,
 	phase: "idle" as "idle" | "validating" | "submitting" | "reconciling" | "partial",
 	onSessionEnd: vi.fn(),
 	refreshCloseAll: vi.fn(),
@@ -130,6 +132,15 @@ vi.mock("@/hooks/trade/use-position-close-all-submit", () => ({
 }));
 
 vi.mock("sonner", () => ({ toast: toastMock }));
+vi.mock("@/hooks/wallet/use-wallet-session", () => ({
+	useWalletSession: () => ({ isResolving: testState.isResolving }),
+}));
+
+vi.mock("@/lib/hyperliquid", () => ({
+	useMarkets: () => ({
+		getMarket: (coin: string) => testState.markets.find((market) => market.name === coin),
+	}),
+}));
 
 import { PositionCloseAllController } from "@/components/trade/positions/position-close-all-modal";
 
@@ -184,9 +195,11 @@ describe("PositionCloseAllController", () => {
 		testState.freshSnapshot = null;
 		testState.hip3Required = false;
 		testState.hip3Target = null;
+		testState.markets = [];
 		testState.isPartial = false;
 		testState.isPending = false;
 		testState.isReconciling = false;
+		testState.isResolving = false;
 		testState.phase = "idle";
 		testState.onSessionEnd.mockReset();
 		testState.refreshCloseAll.mockReset();
@@ -308,6 +321,36 @@ describe("PositionCloseAllController", () => {
 		}
 	});
 
+	it("names each target by its catalog market and deployer and gives its size a unit", () => {
+		testState.markets = [
+			{ kind: "builderPerp", name: "xyz:GOLD", shortName: "GOLD", pairName: "GOLD-USDH", dex: "xyz" },
+			{ kind: "perp", name: "BTC", shortName: "BTC", pairName: "BTC-USDC" },
+		];
+		const snapshot = snapshotWith(3);
+		snapshot.targets = [
+			{ ...snapshot.targets[0], coin: "xyz:GOLD", dex: "xyz", signedPositionSize: "-2.5" },
+			{ ...snapshot.targets[1], coin: "BTC", dex: "" },
+			{ ...snapshot.targets[2], coin: "abc:SILVER", dex: "abc" },
+		];
+		act(() =>
+			root.render(
+				createElement(
+					I18nProvider,
+					{ i18n },
+					createElement(PositionCloseAllController, {
+						session: { sessionId: SESSION_ID, snapshot },
+						onSessionEnd: testState.onSessionEnd,
+					}),
+				),
+			),
+		);
+
+		const items = [...container.querySelectorAll('[aria-label="Positions to close"] li')].map(
+			(item) => item.textContent,
+		);
+		expect(items).toEqual(["GOLD (xyz)Short · 2.50 GOLD", "BTCLong · 1.50 BTC", "SILVER (abc)Long · 1.50 SILVER"]);
+	});
+
 	it("names the action with a static verb and keeps the position count in the dialog body", () => {
 		render(3);
 		expect(testState.actionButtonProps?.holdDurationMs).toBeUndefined();
@@ -354,6 +397,42 @@ describe("PositionCloseAllController", () => {
 
 		await act(async () => settle({ state: "filled" }));
 		expect(toastMock.success).not.toHaveBeenCalled();
+		expect(testState.onSessionEnd).toHaveBeenCalledExactlyOnceWith(SESSION_ID);
+	});
+
+	it("keeps the confirmation visible but disables Confirm while the wallet session resolves", async () => {
+		testState.isResolving = true;
+		render(2);
+		expect(testState.shellProps?.open).toBe(true);
+		expect(getSubmit().disabled).toBe(true);
+		await act(async () => (testState.actionButtonProps?.onClick as () => void)());
+		expect(testState.submit).not.toHaveBeenCalled();
+
+		testState.isResolving = false;
+		render(2);
+		expect(getSubmit().disabled).toBe(false);
+	});
+
+	it("reports the confirmed session to the host before the request settles", async () => {
+		const settle = holdSubmission();
+		const onSessionSubmit = vi.fn();
+		act(() =>
+			root.render(
+				createElement(
+					I18nProvider,
+					{ i18n },
+					createElement(PositionCloseAllController, {
+						session: { sessionId: SESSION_ID, snapshot: snapshotWith(1) },
+						onSessionEnd: testState.onSessionEnd,
+						onSessionSubmit,
+					}),
+				),
+			),
+		);
+		await act(async () => getSubmit().click());
+		expect(onSessionSubmit).toHaveBeenCalledExactlyOnceWith(SESSION_ID);
+		expect(testState.onSessionEnd).not.toHaveBeenCalled();
+		await act(async () => settle({ state: "filled" }));
 		expect(testState.onSessionEnd).toHaveBeenCalledExactlyOnceWith(SESSION_ID);
 	});
 

@@ -54,6 +54,12 @@
 
 挂在同一订单上的改单只在撤单确认为已取消时才被告知「修改后的委托已被取消」，其余情况按原逻辑报「修改后的委托已不在当前委托中」。官方终端在结果不明时不报「已取消」、只单独识别 `Order was already canceled or filled`，本终端多做一次查询以给出确定结果。TWAP 终止同理：SDK 0.33.3 只识别三种错误形状、不验证成功形状，所以 `useTwapCancel` 保留回包，只有 `{ status: "ok", response: { type: "twapCancel", data: { status: "success" } } }`（`isConfirmedTwapCancelResponse`）才写 `accepted`（`markTwapCancellationAccepted`），其余回包与结果不明的请求一样标为未确认。被受理的终止在 TWAP 离开活动列表时报「已终止」；其余的先释放资产预留，再按 `userTwapHistory` 里同一 `twapId` 经 `selectTwapLifecycle` 归并出的终态判断（同一秒两条不同终态不下结论，等到下文的期限后给中性结论，2026-12-02）：`terminated` 报「已终止」，`finished` 报 `failed`「TWAP 在终止前已完成」，`stopped`、`error` 为中性的 `unconfirmed`「TWAP 已不在运行中。重试前请查看 TWAP 历史」。历史推送晚于活动列表是正常时序：还没有终态时每秒重读一次，最多等 `TRADING_ACTION_CONFIRMATION_TIMEOUT_MS`（15 秒），之后才给中性结论。只采用同一 owner（历史推送里的 `user`）与网络的历史；等待任务归当前挂载的 `TwapReconciliation` 实例所有并记下它的 owner 与网络，宿主卸载或身份切换时定时器与去重状态一并清掉，回到同一身份的宿主实例从自己收到的历史重新开始，不会被旧实例拦住，也不会把旧网络的操作按新网络的历史下结论。等待结束仍是中性结论、而任务本来就是未确认时，只更新文案、不带 `status`，用户已经关掉的未确认通知不会被重新弹出；得到 `finished` 或 `terminated` 时照常显示新结论。订单撤单的中性结论，以及「结果不明、订单或 TWAP 仍在活动列表里」的释放分支同样处理（`settleUnconfirmedTradingActionFeedback`；部分受理的计数与拒绝原文随文案一起保留），任务当时不是未确认（例如确认中）时照常显示为未确认。未确认的改单在新快照显示订单未变时的释放也同样处理：任务已是未确认时只更新文案，用户已关掉的通知不重新弹出；「修改后的委托已不在当前委托中」带来新事实，照常重新显示。已知边界：TWAP 结果不明的终止在等历史时，宿主切走身份（或卸载），挂起动作留在本页内存里，回到同一身份的交易页时重新开始等待，刷新页面后挂起动作随内存一起消失、只留下当时的未确认通知。
 
+## 持仓动作的忙碌提示与身份范围（2026-12-03）
+
+- 市价平仓会话存在期间再次点击市价平仓（另一个市场、另一个账户同一市场或直提）时，打开照旧被忽略，`usePositionMarketCloseAction` 发一条标准 Sonner 信息通知 `Another Market Close is still in progress. Try again when it finishes.`，ID 固定为 `position-market-close-busy`，连续点击只保留一条。它不是交易任务，不进 OrderQueue，没有 owner/env；签名账户无效时被拒绝的点击不发。文案在点击时翻译，与其他一次性短提示相同。
+- 行与卡片的「平仓中」展示只对发起该次平仓的 owner 与网络生效，切到其他账户或网络时不再标记同 `assetId` 的行。这只是展示，不参与任何执行守卫；平仓任务的通知仍归原 owner/env。
+- 后台执行中的市价平仓不再阻止其他全局弹窗打开，见[确认面契约](confirmation-surfaces.md)「持仓弹窗会话的生命周期补充」。
+
 ## TWAP 创建结果归属
 
 SDK 返回有效的 `twapId` 时，`useTrackedTwapOrder` 先将它绑定到本地提交，再把资产预留升级为运行中 TWAP 的预留。预留升级失败后，宿主仍可按该 ID 核实。同一网络和账户在对账保留期内只能将一个 ID 结算给一笔本地提交。快照候选的 ID 已归属其他提交时，保留本提交的原有基线，使它仍能接受正确的 ID。若 SDK 直接回报的 ID 已归属其他提交，本提交保持待核实，并禁用它的参数基线，让旧页也不能再按参数认领它。若因其他证据损坏而暂时无法查重，原请求可在自己的主记录保存 SDK 直接返回的 ID。收到收据时保留待确认，查重通过并持久化该提交的归属后才能结算。

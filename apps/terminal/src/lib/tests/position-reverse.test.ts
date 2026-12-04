@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { buildPositionReverseOrder } from "@/domain/trade/position-reverse";
+import { buildPositionReverseOrder, getPositionReverseTargetStatus } from "@/domain/trade/position-reverse";
 
 describe("buildPositionReverseOrder", () => {
 	it("doubles a large long position without converting through JavaScript number", () => {
@@ -68,5 +68,57 @@ describe("buildPositionReverseOrder", () => {
 
 		expect(plan.orders).toEqual([]);
 		expect(plan.errors).toContain(expectedError);
+	});
+});
+
+describe("getPositionReverseTargetStatus", () => {
+	const target = { assetId: 31, dex: "", szDecimals: 3, signedPositionSize: "1.500", marginMode: "cross" as const };
+	const ready = {
+		pending: false,
+		marketsLoaded: true,
+		market: { kind: "perp" as const, assetId: 31, szDecimals: 3 },
+		position: { szi: "1.5", marginMode: "cross" },
+	};
+
+	it("is ready while the live position still equals the confirmed one", () => {
+		expect(getPositionReverseTargetStatus(target, ready)).toBe("ready");
+	});
+
+	it("waits without a conclusion while identity, positions or markets are not settled", () => {
+		expect(getPositionReverseTargetStatus(target, { ...ready, pending: true })).toBe("pending");
+		expect(getPositionReverseTargetStatus(target, { ...ready, marketsLoaded: false })).toBe("pending");
+		expect(getPositionReverseTargetStatus(target, { ...ready, pending: true, position: undefined })).toBe("pending");
+	});
+
+	it("reports a closed position", () => {
+		expect(getPositionReverseTargetStatus(target, { ...ready, position: undefined })).toBe("closed");
+		expect(getPositionReverseTargetStatus(target, { ...ready, position: { szi: "0", marginMode: "cross" } })).toBe(
+			"closed",
+		);
+	});
+
+	it("reports a position that changed sides", () => {
+		expect(getPositionReverseTargetStatus(target, { ...ready, position: { szi: "-1.5", marginMode: "cross" } })).toBe(
+			"side-changed",
+		);
+	});
+
+	it("reports a resized position, another margin mode or another market binding as changed", () => {
+		expect(getPositionReverseTargetStatus(target, { ...ready, position: { szi: "2", marginMode: "cross" } })).toBe(
+			"changed",
+		);
+		expect(getPositionReverseTargetStatus(target, { ...ready, position: { szi: "1.5", marginMode: "isolated" } })).toBe(
+			"changed",
+		);
+		expect(getPositionReverseTargetStatus(target, { ...ready, market: { ...ready.market, szDecimals: 2 } })).toBe(
+			"changed",
+		);
+		expect(getPositionReverseTargetStatus(target, { ...ready, market: undefined })).toBe("changed");
+		expect(
+			getPositionReverseTargetStatus(target, {
+				...ready,
+				market: { kind: "builderPerp", dex: "xyz", assetId: 31, szDecimals: 3 },
+			}),
+		).toBe("changed");
 	});
 });

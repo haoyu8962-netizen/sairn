@@ -81,7 +81,7 @@ Run these from the repository root. The package manager is pinned to pnpm `10.21
 ```bash
 pnpm install --frozen-lockfile
 pnpm chart:fetch                       # Licensed chart library, not in this repository (ADR 0054)
-pnpm dev --port 3000                   # Explicit local terminal port
+pnpm dev --port 3005                   # Local terminal; Privy wallet login allows only this local origin
 pnpm dev:browser --port 3006           # System browser; requested port must be free
 pnpm build                            # Terminal build + chunk-cycle and bundle-budget checks
 pnpm serve                            # Local preview of the built Nitro output; production is CloudFront + S3 + Lambda
@@ -94,7 +94,7 @@ pnpm i18n:extract
 pnpm i18n:compile
 ```
 
-`pnpm lint`, `pnpm format` and `pnpm check` inspect code; `pnpm fix` writes Biome fixes. `pnpm check` is not a substitute for typechecking or tests. Vite config does not set port `3000`, so supply an explicit port when a workflow needs a fixed URL. Wallet testing requires a normal supported browser; see [wallet initialization debugging](docs/wallet-initialization-debugging.md).
+`pnpm lint`, `pnpm format` and `pnpm check` inspect code; `pnpm fix` writes Biome fixes. `pnpm check` is not a substitute for typechecking or tests. Vite config does not set a port, so supply an explicit one when a workflow needs a fixed URL. Wallet login works only on `http://localhost:3005`, the one local origin Privy allows (a server on 3000 shows Privy's "Something went wrong"); the [agent handbook](docs/agent-handbook.md) §5 lists the launch configurations and their ports. Wallet testing requires a normal supported browser; see [wallet initialization debugging](docs/wallet-initialization-debugging.md).
 
 Choose checks for the touched surface using [AGENTS.md](AGENTS.md#verification) and the relevant design document. Browser-fixture dependency caches must be separate from the app's Vite cache. Documentation-only changes need source/path/link checks and `git diff --check`; do not claim runtime tests were run if only prose changed.
 

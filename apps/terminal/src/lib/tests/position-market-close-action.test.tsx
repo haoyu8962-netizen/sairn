@@ -1,13 +1,14 @@
 /** @vitest-environment jsdom */
 
 import { act } from "react";
-import { createRoot, type Root } from "react-dom/client";
+import type { Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { PositionMarketCloseRef } from "@/components/trade/positions/position-dialog-types";
 import { usePositionMarketCloseAction } from "@/hooks/trade/use-position-market-close-action";
 import { dismissPositionMarketCloseConfirmation } from "@/lib/trade/position-market-close-confirmation-preference";
 import { registerPositionMarketCloseSubmitter } from "@/lib/trade/position-market-close-submitter";
 import { getPositionMarketCloseActions, getPositionMarketCloseModal } from "@/stores/use-global-modal-store";
+import { createI18nRoot } from "./harness/react";
 
 const USER = "0x1111111111111111111111111111111111111111" as const;
 const POSITION: PositionMarketCloseRef = {
@@ -38,6 +39,11 @@ const mocks = vi.hoisted(() => ({
 		szDecimals: 3,
 	} as Record<string, unknown> | undefined,
 	submit: vi.fn(async () => {}),
+	toastInfo: vi.fn(),
+}));
+
+vi.mock("sonner", () => ({
+	toast: { info: mocks.toastInfo },
 }));
 
 vi.mock("@/hooks/trade/use-legal-gate", () => ({
@@ -110,11 +116,12 @@ describe("usePositionMarketCloseAction", () => {
 			szDecimals: POSITION.szDecimals,
 		};
 		mocks.submit.mockClear();
+		mocks.toastInfo.mockReset();
 		unregisterSubmitter = registerPositionMarketCloseSubmitter(mocks.submit);
 		hookRenderCount = 0;
 		container = document.createElement("div");
 		document.body.appendChild(container);
-		root = createRoot(container);
+		root = createI18nRoot(container);
 		act(() => root.render(<Probe />));
 	});
 
@@ -258,5 +265,56 @@ describe("usePositionMarketCloseAction", () => {
 
 		expect(getPositionMarketCloseModal()?.presentation).toBe("confirmation");
 		expect(mocks.submit).not.toHaveBeenCalled();
+	});
+
+	it("says why a second Market Close was ignored while another one is in progress", () => {
+		act(() => {
+			const sessionId = currentHook().open(POSITION) ?? "";
+			getPositionMarketCloseActions().dismiss(sessionId);
+			getPositionMarketCloseActions().updatePhase(sessionId, "validating");
+		});
+		expect(mocks.toastInfo).not.toHaveBeenCalled();
+
+		let second: string | null = "unset";
+		act(() => {
+			second = currentHook().open({ ...POSITION, coin: "ETH", dex: "", assetId: 1 });
+		});
+		expect(second).toBeNull();
+		expect(mocks.toastInfo).toHaveBeenCalledExactlyOnceWith(
+			"Another Market Close is still in progress. Try again when it finishes.",
+			{ id: "position-market-close-busy" },
+		);
+
+		mocks.clientKey = "0x2222222222222222222222222222222222222222";
+		act(() => root.render(<Probe />));
+		act(() => currentHook().open(POSITION));
+		expect(mocks.toastInfo).toHaveBeenCalledTimes(2);
+
+		mocks.clientKey = "disconnected";
+		act(() => root.render(<Probe />));
+		act(() => currentHook().open(POSITION));
+		expect(mocks.toastInfo).toHaveBeenCalledTimes(2);
+	});
+
+	it("marks a row closing only for the account and network that started the close", () => {
+		let sessionId = "";
+		act(() => {
+			sessionId = currentHook().open(POSITION) ?? "";
+			getPositionMarketCloseActions().updatePhase(sessionId, "submitting");
+		});
+		expect(currentHook().pendingAssetId).toBe(POSITION.assetId);
+
+		mocks.clientKey = "0x2222222222222222222222222222222222222222";
+		act(() => root.render(<Probe />));
+		expect(currentHook().pendingAssetId).toBeNull();
+
+		mocks.clientKey = USER;
+		mocks.env = "Testnet";
+		act(() => root.render(<Probe />));
+		expect(currentHook().pendingAssetId).toBeNull();
+
+		mocks.env = "Mainnet";
+		act(() => root.render(<Probe />));
+		expect(currentHook().pendingAssetId).toBe(POSITION.assetId);
 	});
 });

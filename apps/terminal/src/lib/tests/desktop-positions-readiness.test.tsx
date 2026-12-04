@@ -1,8 +1,9 @@
 // @vitest-environment jsdom
 
-import { act } from "react";
+import { act, useState } from "react";
 import type { Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import type { PositionPnlMode } from "@/components/trade/positions/position-row";
 import { PositionsTab } from "@/components/trade/positions/positions-tab";
 import { createI18nRoot } from "./harness/react";
 
@@ -11,6 +12,10 @@ const state = vi.hoisted(() => ({
 	status: "active",
 	isStale: false,
 	data: undefined as { user: string; clearinghouseStates: unknown[] } | undefined,
+	address: "0x1111111111111111111111111111111111111111",
+	isResolving: false,
+	rowProps: null as Record<string, unknown> | null,
+	sharedPosition: "unset" as unknown,
 }));
 
 vi.mock("../../../../../packages/hl-react/src/provider", () => ({
@@ -32,7 +37,7 @@ vi.mock("@/lib/hyperliquid", async () => {
 	};
 });
 vi.mock("@/hooks/wallet/use-wallet-session", () => ({
-	useWalletSession: () => ({ isConnected: state.connected, address: "0x1111111111111111111111111111111111111111" }),
+	useWalletSession: () => ({ isConnected: state.connected, address: state.address, isResolving: state.isResolving }),
 }));
 vi.mock("@/hooks/trade/use-market-navigation", () => ({ useMarketNavigation: () => vi.fn() }));
 vi.mock("@/hooks/use-geo-restriction", () => ({ useGeoRestriction: () => ({ actionsBlocked: false }) }));
@@ -40,20 +45,64 @@ vi.mock("@/hooks/trade/use-position-market-close-action", () => ({
 	usePositionMarketCloseAction: () => ({ open: vi.fn() }),
 }));
 vi.mock("@/stores/use-order-entry-store", () => ({ useOrderEntryActions: () => ({ setSide: vi.fn() }) }));
-vi.mock("@/components/trade/positions/position-row", () => ({ PositionRow: () => null }));
-vi.mock("@/components/trade/positions/position-pnl-share-modal", () => ({ PositionPnlShareModal: () => null }));
+vi.mock("@/components/trade/positions/position-row", () => ({
+	PositionRow: (props: Record<string, unknown>) => {
+		state.rowProps = props;
+		return null;
+	},
+}));
+vi.mock("@/components/trade/positions/position-pnl-share-modal", () => ({
+	PositionPnlShareModal: ({ position }: { position: unknown }) => {
+		state.sharedPosition = position;
+		return null;
+	},
+}));
+
+const PNL_DEFINITION = "Unrealized PnL is estimated using the mark price. Click to switch the percentage display.";
+
+function ControlledPositionsTab() {
+	const [pnlMode, setPnlMode] = useState<PositionPnlMode>("roe");
+	return (
+		<PositionsTab
+			directionFilter="all"
+			marketFilter={{ type: "all" }}
+			currentMarket={null}
+			pnlMode={pnlMode}
+			onPnlModeChange={setPnlMode}
+		/>
+	);
+}
 
 describe("desktop positions snapshot presentation", () => {
 	let container: HTMLDivElement;
 	let root: Root;
 	beforeEach(() => {
-		Object.assign(state, { connected: true, status: "active", isStale: false, data: undefined });
+		Object.assign(state, {
+			connected: true,
+			status: "active",
+			isStale: false,
+			data: undefined,
+			address: "0x1111111111111111111111111111111111111111",
+			isResolving: false,
+			rowProps: null,
+			sharedPosition: "unset",
+		});
 		container = document.createElement("div");
 		document.body.appendChild(container);
 		root = createI18nRoot(container);
 	});
 	function render() {
-		act(() => root.render(<PositionsTab directionFilter="all" marketFilter={{ type: "all" }} currentMarket={null} />));
+		act(() =>
+			root.render(
+				<PositionsTab
+					directionFilter="all"
+					marketFilter={{ type: "all" }}
+					currentMarket={null}
+					pnlMode="roe"
+					onPnlModeChange={vi.fn()}
+				/>,
+			),
+		);
 	}
 	afterEach(() => {
 		act(() => root.unmount());
@@ -124,8 +173,8 @@ describe("desktop positions snapshot presentation", () => {
 				],
 			],
 		};
-		render();
-		const toggle = [...container.querySelectorAll<HTMLButtonElement>("th button")].find((button) =>
+		act(() => root.render(<ControlledPositionsTab />));
+		const toggle = [...container.querySelectorAll<HTMLButtonElement>("thead th button")].find((button) =>
 			button.textContent?.startsWith("PNL"),
 		);
 		if (!toggle) throw new Error("Expected the PNL column toggle");
@@ -136,12 +185,60 @@ describe("desktop positions snapshot presentation", () => {
 				.join(" ");
 		expect(toggle.getAttribute("aria-label")).toBeNull();
 		expect(toggle.textContent).toContain("PNL (ROE %)");
-		expect(description()).toBe("Show price change percentage");
+		expect(description()).toBe(`${PNL_DEFINITION} Show price change percentage`);
 		expect(toggle.closest("th")?.querySelector("[hidden]")?.textContent).toBe("Show price change percentage");
 
 		act(() => toggle.click());
 		expect(toggle.getAttribute("aria-label")).toBeNull();
 		expect(toggle.textContent).toContain("PNL (Price Change %)");
-		expect(description()).toBe("Show ROE percentage");
+		expect(description()).toBe(`${PNL_DEFINITION} Show ROE percentage`);
+	});
+
+	it("does not reopen a PnL share card after switching to another account and back", () => {
+		state.data = {
+			user: "0x1111111111111111111111111111111111111111",
+			clearinghouseStates: [
+				[
+					"",
+					{
+						assetPositions: [
+							{
+								type: "oneWay",
+								position: {
+									coin: "BTC",
+									szi: "1",
+									entryPx: "100",
+									positionValue: "100",
+									unrealizedPnl: "0",
+									returnOnEquity: "0",
+									liquidationPx: "50",
+									marginUsed: "10",
+									maxLeverage: 10,
+									leverage: { type: "cross", value: 10 },
+									cumFunding: { allTime: "0", sinceChange: "0", sinceOpen: "0" },
+								},
+							},
+						],
+					},
+				],
+			],
+		};
+		render();
+		const share = { coin: "BTC" };
+		act(() => (state.rowProps?.onShare as (data: unknown) => void)(share));
+		expect(state.sharedPosition).toBe(share);
+
+		state.isResolving = true;
+		render();
+		expect(state.sharedPosition).toBe(share);
+
+		state.isResolving = false;
+		state.address = "0x2222222222222222222222222222222222222222";
+		render();
+		expect(state.sharedPosition).toBeNull();
+
+		state.address = "0x1111111111111111111111111111111111111111";
+		render();
+		expect(state.sharedPosition).toBeNull();
 	});
 });
