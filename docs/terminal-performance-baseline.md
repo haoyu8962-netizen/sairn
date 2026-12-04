@@ -433,6 +433,85 @@ The sixth round (commit `4af147fd`) changed one classification function in the d
 3,286,638 in total (+16), 1,626,663 static trade startup, 117,769 mobile and 201,070 desktop, with the desktop runtime
 increment 918 bytes under its allowance. Later commits on the branch change tests and documents only.
 
+## Total and `vaults-page` re-baseline before release p44 (2026-12-04)
+
+The p44 release precheck built `main` `2e8a5fd8a` (the merge of PR #77) in the release worktree
+`sairn-release-p44-1204` with the release configuration: Node 22.15.0, pnpm 10.21.0, `apps/terminal/.env.local`
+linked, `SAIRN_BUILD_SHA` the full commit, `SAIRN_RELEASE_ID=cloudfront-2026-12-04-p44`, no fixed build time, pairing
+on and the three release gates open. `pnpm build` and `build:lambda` exited 0 and every budget passed, but two
+readings kept less than the release precheck asks for (`docs/agent-handbook.md` §8: 1,000 bytes for the total, 200
+for every other budget):
+
+- the total: 3,750,803 against a limit of 3,751,608, 805 bytes left;
+- `vaults-page`: 31,600 against a limit of 31,733, 133 bytes left.
+
+Neither comes from a change that is still under review. The total was raised earlier the same day by the
+pairing-on increment of the positions fixes, which kept `main`'s 1,090 bytes with pairing on (the section below);
+`vaults-page` was left to the release precheck by the operator's decision of 2026-12-03 recorded in the PR #67
+section further down. Its room was 448 (pairing off) and
+450 (pairing on) after the raise of 2026-12-02, so about 320 bytes of growth were merged since under the allowance
+and counted by no raise; which pull requests added them was not measured.
+
+Protocol builds of the same commit, one after the other in the worktree `.claude/worktrees/p44-release-precheck-af9d01`:
+Node 22.15.0, pnpm 10.21.0, `pnpm install --frozen-lockfile --prefer-offline`, the installed chart library, no
+`apps/terminal/.env.local` (only `.env.example`), a clean `git status` recorded before the first build, and the fixed
+identity of the reproduction protocol:
+
+```bash
+env SAIRN_BUILD_SHA=e4e09966b175679ac7e13ea192246ce27fae15b5 \
+  SAIRN_RELEASE_ID=startup-guardrail-baseline SAIRN_BUILD_TIME=2026-08-27T00:00:00.000Z \
+  NODE_ENV=production VITE_MOBILE_PAIRING_ENABLED=false \
+  pnpm --filter @sairn/terminal build
+```
+
+and the same with `VITE_MOBILE_PAIRING_ENABLED=true`. Both exited 0. Every reading is the budget check's own output,
+except the route preloads, read afterwards with `analyzeClientBundle()` (`tradeRoutePreloadFiles` with `sizesByFile`)
+from the outputs that still existed; the pairing-off output had been overwritten by the pairing-on build. The chunk
+counts come from the cycle check; the pairing-on output holds 477 JavaScript and 2 CSS files. The release column is
+the precheck build above. Each state was built once.
+
+| Metric | Pairing off | Pairing on | Release configuration | Limit before |
+|---|---:|---:|---:|---:|
+| Client chunks (cycle check) | 476 | 477 | 477 | |
+| All client JS + CSS | 3,747,759 | 3,750,518 | 3,750,803 | 3,751,608 |
+| Route preloads only (6 files, diagnostic) | not read | 537,250 | 537,224 | not gated |
+| Static trade startup (106 assets) | 1,691,980 | 1,692,939 | 1,693,420 | 1,696,176 |
+| Mobile runtime increment (17 assets) | 124,969 | 124,965 | 124,951 | 126,127 |
+| Desktop runtime increment (34 assets) | 213,998 | 213,885 | 213,835 | 214,163 |
+| Mobile static + runtime | 1,816,949 | 1,817,904 | 1,818,371 | |
+| Desktop static + runtime | 1,905,978 | 1,906,824 | 1,907,255 | |
+| `trade-terminal-page` | 131,900 | 131,881 | 132,018 | 132,872 |
+| `vaults-page` | 31,610 | 31,601 | 31,600 | 31,733 |
+
+Change to the baselines, by the operator's decision of 2026-12-04. The agent reported the two shortfalls (195 and
+67 bytes) and proposed +500 and +150 against reducing the growth first; the operator chose the proposal. A
+read-only review then pointed out that +500 leaves 1,305 in the release configuration, which a build identity that
+reads 550 bytes higher would bring back under 1,000; asked again, the operator chose +1,000 for the total.
+
+- The total is raised by +1,000 to 3,742,608. The room becomes 4,849 pairing off, 2,090 pairing on and 1,805 in the
+  release configuration.
+- `vaults-page` is raised by +150 to 28,883. The room becomes 273 pairing off, 282 pairing on and 283 in the release
+  configuration.
+
+Both allowances are unchanged. Unlike the raises above, these two are not measured increments of a change. They are
+round numbers proposed by the agent: the total's leaves the release reading 805 bytes above the precheck threshold,
+more than the 470–550 bytes by which `docs/agent-handbook.md` §8 says the total of a release build can differ with
+another build identity; `vaults-page` gets 83 bytes above its threshold, and how much a single chunk moves with the
+build identity was not measured.
+
+Not changed: the desktop runtime increment keeps 165 bytes with pairing off and 278 with pairing on in the protocol
+builds and 328 in the release configuration. The section below says that a release from that tree needs a
+desktop-runtime re-baseline or a cut first; it concluded that from the pairing-off protocol reading. The release
+precheck judges the release configuration, where this build meets the 200 bytes, so the desktop runtime is not what
+stopped p44. The pairing-off reading stays inside the run-to-run variation recorded in that section, so a
+pull-request build can still fail on it without a source change.
+
+After the change the budget check was run again on the pairing-on protocol output and exited 0 with the readings
+above. Not run: a build with the CI identity (the handbook asks for one when the local room is under about 1 kB,
+which `vaults-page` and the desktop runtime are; the pull request's own `Production Builds` runs are that reading),
+`perf:startup`, the pairing-off route preloads and anything on Linux. The release build of p44 is a new build of the
+commit that carries this change, not the precheck's artifact.
+
 ## Positions review fixes total and desktop-runtime re-baseline (2026-12-04)
 
 The fixes from the 2026-12-03 review of the positions table and its dialogs
