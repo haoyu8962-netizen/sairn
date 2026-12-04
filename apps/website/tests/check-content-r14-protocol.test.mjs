@@ -713,3 +713,25 @@ test("a line takes its role only from a role-only line of its own section", asyn
 	assert.deepEqual(await r14(`${LEAD}\n\n## Roles {#first-section}\n\n${table}`), [], "a table cell under its role, in one section");
 	assert.deepEqual(await r14(`${LEAD}\n\n## Roles {#first-section}\n\nDeployer\n\nStakes HYPE.\n`), [], "a line under its role, in one section");
 });
+
+// Adversarial review of the window, round 7 (F3): an <h2> whose text is only a combining mark ("## ́") is valid
+// structure but nearly invisible. For R14 a heading opens a section only when its text, without invisible characters,
+// has a letter or a digit; otherwise its lines belong to the section above, and the window and that section's words
+// read across it.
+const MARK_HEADINGS = ["́", "́̂", "⃝"];
+
+test("a heading without a letter or digit does not end the window's section", async () => {
+	for (const mark of MARK_HEADINGS) {
+		const en = `${LEAD}\n\n## Second section {#first-section}\n\nValidators can vote on how a deployer operates its markets.\n\n${STAKING_EN}\n\n## ${mark} {#second}\n\n${TRADE_XYZ_EN}\n`;
+		assert.ok((await r14(en)).length >= 1, en);
+		const zh = `${ZH_LEAD}\n\n## 第一节 {#first-section}\n\n${STAKING_ZH}\n\n## ${mark} {#second}\n\n${TRADE_XYZ_ZH}\n`;
+		assert.ok((await r14(zh, { locale: "zh-Hans" })).length >= 1, zh);
+		const section = `${LEAD}\n\n## Terminal notes {#first-section}\n\n${LEAD}\n\n## ${mark} {#second}\n\n${STAKING_EN}\n`;
+		assert.ok((await r14(section)).length >= 1, `the section above's heading: ${section}`);
+	}
+	// A heading of a digit or a letter still opens a section.
+	for (const heading of ["2", "B", "二"]) {
+		const body = `${LEAD}\n\n## Second section {#first-section}\n\n${STAKING_EN}\n\n## ${heading} {#second}\n\n${TRADE_XYZ_EN}\n`;
+		assert.deepEqual(await r14(body), [], body);
+	}
+});

@@ -20,11 +20,12 @@
 //      control beside the chart", "from the sidebar", "with F2"; an interface needs no word from any list to be named);
 //   3. the lines within `window` lines of it in its own section (a paragraph, heading, list item or table cell is one
 //      line; an <h2> line is the first line of the section it opens, so the lines above it see neither it nor anything
-//      after it, an <h3> or lower heading is a line of its section, the lead is a section of its own and a string
+//      after it, an <h3> or lower heading is a line of its section, so is an <h2> whose text has no letter or digit
+//      once invisible characters are removed (round 7: "## \u0301"), the lead is a section of its own and a string
 //      outside the body one section; owner decision 2026-12-03 on the fifth smoke test, where 提供 under the next <h2>
 //      refused the staking line that ended the section above) match none of `windowDeny` (the reader, an instruction
 //      to act in an interface, an offer, money to earn); and
-//   4. its whole section (the <h2> with its heading, sub-headings, lead-ins, table headers and link targets; the lead, or
+//   4. its whole section (as in 3: the <h2> with its heading, sub-headings, lead-ins, table headers and link targets; the lead, or
 //      the whole string outside the body) matches none of `sectionDeny` (round 2: "### Terminal capabilities" over a
 //      list item, a "Trading terminal capability" table header, "Our trading terminal includes…" above a list, a link
 //      to /terminal/stake).
