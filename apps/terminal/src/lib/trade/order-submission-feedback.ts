@@ -25,6 +25,7 @@ export type OrderSubmissionFeedbackCode =
 	| "no-active-account"
 	| "open-interest-capped"
 	| "order-conditions-changed"
+	| "order-form-closed"
 	| "reduce-only-position-changed"
 	| "order-failed"
 	| "scale-level-below-min-notional"
@@ -64,6 +65,7 @@ const messages: Record<OrderSubmissionFeedbackCode, MessageDescriptor> = {
 	"open-interest-capped": msg`The limit order would be canceled after resting because open interest is capped. Use market orders to close positions.`,
 	"order-conditions-changed": msg`Order conditions changed before it was confirmed. Review the order and submit it again.`,
 	"order-failed": msg`Order failed`,
+	"order-form-closed": msg`The order was not sent because the order form closed first. Review the order and submit it again.`,
 	"scale-level-below-min-notional": msg`Scale level below min notional`,
 	"scale-levels-range": msg`Scale levels must be ${SCALE_LEVELS_MIN}-${SCALE_LEVELS_MAX}`,
 	"scale-price-range": msg`Enter price range`,
@@ -136,8 +138,9 @@ export function getOrderPlanSubmissionFeedback(message: string | undefined): Ord
 function getEntryExecutionFeedback(cause: EntryExecutionError): OrderSubmissionFeedback {
 	switch (cause.reason) {
 		case "market-context-mismatch":
-		case "inactive":
 			return orderSubmissionFeedback("market-context-mismatch");
+		case "inactive":
+			return orderSubmissionFeedback("order-form-closed");
 		case "position-data-unavailable":
 			return orderSubmissionFeedback("live-position-unavailable");
 		case "execution-price-unavailable":
@@ -212,6 +215,8 @@ export function getDefaultOrderSubmissionFeedbackMessage(feedback: OrderSubmissi
 			return "Position changed before submission. Review the Reduce Only quantity and direction.";
 		case "order-conditions-changed":
 			return "Order conditions changed before it was confirmed. Review the order and submit it again.";
+		case "order-form-closed":
+			return "The order was not sent because the order form closed first. Review the order and submit it again.";
 		case "order-failed":
 			return "Order failed";
 		case "scale-level-below-min-notional":

@@ -228,6 +228,22 @@ changes, not evidence that a build has been deployed or accepted on real devices
   after the same wallet logs in again. Each verified disconnect retires the session-only keys that other tabs of this
   browser still hold for that owner, so the next connection there approves a new Agent; `Stay Connected` keys,
   which every tab shares, behave as before.
+- A staking request signed by a wallet other than the account's owner no longer blocks new Vault and Staking actions.
+  The request was discarded before it was sent, yet the Staking page reported its outcome as unknown and kept the
+  `Pending funds operation` notice: unless matching history and balance changes turned up, Vault and Staking
+  submissions for that account on that network stayed blocked until the user chose `Clear record`. It now reports
+  `Request not submitted` and clears the record, as it already did when the start deadline passed or the session was
+  replaced just before sending. If clearing the record itself fails, the notice stays and `Clear record` still works.
+- A staking request whose failed response reads like a wallet rejection (a gateway error page saying "User
+  rejected", for example) is no longer reported as rejected in the wallet. The request had already been sent, so the
+  Staking page now checks history and balances read-only, as it does after any other transport failure: it reports
+  success when they match and otherwise ends unknown and keeps the `Pending funds operation` notice, instead of
+  clearing it and allowing a second submission.
+- On the phone, an order or TWAP you have already confirmed is no longer dropped when you switch to Markets or
+  Account before it is sent. The order form stays behind the other tab, so the final check before sending no longer
+  treats the switch as a closed form, and the notification no longer says the order's market does not match. If the
+  form really closes first (for example because the market changed), the order is not sent and the notification says
+  so in every interface language.
 - The mobile trade header shows `0` until a valid quote arrives. Order book placeholders align with live
   prices and sizes, and the grouping selector waits for available options. Open order and TWAP counts
   wait for their own first snapshots.

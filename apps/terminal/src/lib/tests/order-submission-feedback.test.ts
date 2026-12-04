@@ -17,6 +17,8 @@ const OPEN_INTEREST_CAP_COPY =
 
 describe("order submission feedback", () => {
 	it.each([
+		[new EntryExecutionError("inactive"), "order-form-closed"],
+		[new EntryExecutionError("market-context-mismatch"), "market-context-mismatch"],
 		[new EntryExecutionError("mark-price-unavailable"), "live-trading-data-unavailable"],
 		[new EntryExecutionError("position-data-unavailable"), "live-position-unavailable"],
 		[new EntryExecutionError("slippage-limit-exceeded"), "order-conditions-changed"],
