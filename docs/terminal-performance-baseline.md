@@ -484,18 +484,38 @@ belong to was not measured; the descriptions name what the branch changed in tha
   `funding-position` −130 and `positions-panel-table-styles` −114.
 - The other 277 file names +1,440 together, none above 110 bytes.
 
-Change to the baselines, approved by the operator on 2026-12-04:
+Change to the baselines, approved by the operator on 2026-12-04 (the operator approved raising the baselines for
+this growth; the two numbers below are the agent's, taken from the first run):
 
-- The total is raised by the smaller of its two increments, +8,408, to 3,741,608. Pairing on keeps `main`'s 1,090
-  bytes and pairing off has 3,849 (`main` 4,315).
-- The desktop runtime increment is raised by the larger of its two increments, +1,480, to 204,163. `main` itself had
-  165 bytes left with pairing off and 148 with pairing on; the smaller increment would have left 35 with pairing off,
-  inside the 100 bytes in which `docs/agent-handbook.md` says a local reading cannot predict CI. Pairing off keeps
-  `main`'s 165 and pairing on has 278.
+- The total is raised by its pairing-on increment, +8,408, to 3,741,608. Pairing on keeps `main`'s 1,090 bytes and
+  pairing off has 3,849 by the table (`main` 4,315).
+- The desktop runtime increment is raised by the table's pairing-off increment, +1,480, to 204,163. `main` itself had
+  165 bytes left with pairing off and 148 with pairing on; the pairing-on increment (+1,350) would have left 35 with
+  pairing off, inside the 100 bytes in which `docs/agent-handbook.md` says a local reading cannot predict CI. By the
+  table pairing off keeps `main`'s 165 and pairing on has 278.
 
 Both allowances are unchanged. This is an intentional re-baseline for behaviour the pull request adds under review;
-removing the regression instead would have meant withdrawing fixes. The branch was rebuilt with the new baselines in
-place and both pairing states exited 0 (same inputs; the readings are those of the table).
+removing the regression instead would have meant withdrawing fixes.
+
+Pairing-off readings are not reproducible to the byte. The branch was built again with the new baselines in place
+(commit `97f67ed29`, same inputs), first as part of the validation run and then, together with `main`, after removing
+`.output`, `.nitro`, the Vite caches and the chunk-graph cache before each build. All of these builds exited 0.
+Pairing on read the same bytes every time, on both sides. Pairing off did not:
+
+| Pairing off | First run (table) | Validation build | Caches removed |
+|---|---:|---:|---:|
+| `main` total | 3,738,885 | — | 3,739,521 |
+| Branch total | 3,747,759 | 3,747,629 | 3,747,759 |
+| `main` static trade startup | 1,690,189 | — | 1,690,293 |
+| Branch static trade startup | 1,691,980 | 1,692,026 | 1,691,980 |
+| `main` desktop runtime increment | 212,518 | — | 212,541 |
+| Branch desktop runtime increment | 213,998 | 213,946 | 213,998 |
+
+With the caches removed the pairing-off increments are +8,238 (total), +1,687 (static trade startup) and +1,457
+(desktop runtime increment) instead of the table's +8,874, +1,791 and +1,480, and `main` has 142 bytes of desktop
+runtime room instead of 165; the branch has 165 or 217 after the raise, depending on the run. Why two pairing-off
+builds of one tree differ was not investigated; the index chunk's content hash differs between them. The baselines
+were not changed again after these readings.
 
 Not re-baselined, because they stay under their allowances: static trade startup reads +5,804 (off) and +6,763 (on)
 over 1,686,176, and the mobile runtime increment +8,842 and +8,838 over 116,127, less than on `main`. The budget check
@@ -509,9 +529,10 @@ desktop-runtime re-baseline or a cut first.
 Limits:
 
 - This is a byte measurement, not a browser timing; a later change still needs its own paired measurement.
-- `.output`, `.nitro` and the Vite caches were not removed before these builds, and `NITRO_PRESET` was not set; the
-  worktrees had been built before. Each output's JavaScript file count equals its cycle-check count, so no stale chunk
-  was counted.
+- `.output`, `.nitro` and the Vite caches were not removed before the builds of the first table, and `NITRO_PRESET`
+  was not set in any build; the worktrees had been built before. Each output's JavaScript file count equals its
+  cycle-check count, so no stale chunk was counted. The per-file attribution above reads the first run's pairing-on
+  outputs, which the later builds reproduced.
 - Not run: `perf:startup`, the route-only diagnostic, a build with the CI identity and anything on Linux. Local
   readings are macOS builds; CI builds on Linux, and no CI run of this tree exists yet.
 - The fixed identity is a label, not each tree's commit. The commits that follow `66c656a54` on the branch change

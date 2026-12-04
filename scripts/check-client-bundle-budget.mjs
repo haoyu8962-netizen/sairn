@@ -184,10 +184,10 @@ const budgets = {
 	// Raised 2026-12-04 by +8,408 for the fixes from the 2026-12-03 review of the positions table and its dialogs
 	// (docs/work-memory/sessions/2026-12-03-positions-review-fixes.md), approved by the operator after the merge of main
 	// 2a2ba243 left the total 4,559 (pairing off) and 7,318 (pairing on) bytes over. Paired fixed-identity Node 22.15.0
-	// pairing-on builds without .env.local: 3,750,518 for 66c656a5 minus 3,742,110 for main 2a2ba243 (pairing off
-	// measures +8,874: 3,747,759 minus 3,738,885). The smaller increment is used, so pairing on keeps main's 1,090 and
-	// pairing off has 3,849 (main 4,315). The 13 lazily loaded message catalogs take +2,912 of it
-	// (docs/terminal-performance-baseline.md).
+	// pairing-on builds without .env.local: 3,750,518 for 66c656a5 minus 3,742,110 for main 2a2ba243, read twice with
+	// the same bytes, so pairing on keeps main's 1,090. Pairing-off totals of one tree differed between runs by up to
+	// 636 bytes, so that state measured +8,874 and, with caches removed, +8,238; it has 3,849 left. The 13 lazily
+	// loaded message catalogs take +2,912 of the raise (docs/terminal-performance-baseline.md).
 	totalGzipBaselineBytes: 3_741_608,
 	totalGzipAllowedIncreaseBytes: 10_000,
 	tradeStartup: {
@@ -316,8 +316,8 @@ const budgets = {
 				// 66c656a5 minus main 2a2ba243's 212,518 (pairing on +1,350: 213,885 minus 212,535). Before the raise the
 				// build was 1,315 and 1,202 bytes over. The larger increment is used because main itself had 165 bytes left
 				// with pairing off and the smaller one would leave 35; pairing off keeps main's 165 and pairing on has 278
-				// (main 148). The growth is the positions tab (+1,039) and the shared chunks the desktop Positions surface
-				// loads.
+				// (main 148). A second pair with caches removed read +1,457 pairing off (main 212,541, 142 left). The growth
+				// is the positions tab (+1,039) and the shared chunks the desktop Positions surface loads.
 				baselineGzipBytes: 204_163,
 				allowedIncreaseBytes: 10_000,
 			},
