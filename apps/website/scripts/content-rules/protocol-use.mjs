@@ -9,8 +9,9 @@
 //      the stake, actively, passively ("staked by the deployer") or in a relative clause ("a deployer that still has
 //      unsettled markets cannot withdraw"), or a protocol term ("HYPE staking requirement", "stake-weighted vote") names
 //      it; a phrase marked `context` also needs a protocol role or HIP-3 elsewhere in the sentence; in Chinese, Japanese
-//      and Korean a protocol role in the same clause; or it opens a table cell or line right after a line that is only a
-//      role ("| Deployer | Stakes HYPE |"); the passive, relative and Chinese clause forms are `strict`: their sentence
+//      and Korean a protocol role in the same clause; or it opens a table cell or line right after a line of its own
+//      section (as in 3) that is only a role ("| Deployer | Stakes HYPE |"; round 7: an <h2> "## Staked HYPE" does not
+//      take its role from the last line of the section above); the passive, relative and Chinese clause forms are `strict`: their sentence
 //      (a CJK clause) names no other actor (`others`: "staked by deployers and users"), a relative clause needs a modal
 //      before the verb and holds no `nested` clause or causative ("…lets traders withdraw"), and a Chinese clause is
 //      all `cjkVocabulary` words ("在交易视图里一步质押" is not);
@@ -368,7 +369,10 @@ export function protocolUseTest(rules = PROTOCOL_USE) {
 		const lineIndex = text.slice(0, start).split("\n").length - 1;
 		const line = lines[lineIndex];
 		const lineStart = text.lastIndexOf("\n", start - 1) + 1;
-		const inRoleCell = lineIndex > 0 && rules.roleLine.test(lines[lineIndex - 1]) && rules.roleCell.test(line) &&
+		const section = sectionOf(start);
+		// The role-only line is in the same section (adversarial review of the window, round 7: an <h2> took its role
+		// from the last line of the section above).
+		const inRoleCell = lineIndex > section.lines[0] && rules.roleLine.test(lines[lineIndex - 1]) && rules.roleCell.test(line) &&
 			rules.roleCell.exec(line).index + rules.roleCell.exec(line)[0].length >= end - lineStart;
 		if (!inPhrase && !inRoleCell) return false;
 		if (seen.text !== text || seen.sectionOf !== sectionOf) {
@@ -376,7 +380,6 @@ export function protocolUseTest(rules = PROTOCOL_USE) {
 		}
 		if (rules.sentenceDeny.test(seen.shown.slice(sentence.index, sentence.index + sentence.text.length))) return false;
 		if (/\p{Script=Latin}/u.test(match[0]) && !inVocabulary(sentence.text, rules.vocabulary)) return false;
-		const section = sectionOf(start);
 		const from = Math.max(section.lines[0], lineIndex - rules.window);
 		const to = Math.min(section.lines[1], lineIndex + rules.window) + 1;
 		const around = seen.shown.split("\n").slice(from, to).join("\n");

@@ -697,3 +697,19 @@ test("in its own section the window still refuses: lines, the section's heading 
 	for (const body of WINDOW_REFUSE_ZH) assert.ok((await r14(body, { locale: "zh-Hans" })).length >= 1, body);
 	for (const body of WINDOW_REFUSE_EN) assert.ok((await r14(body)).length >= 1, body);
 });
+
+// Adversarial review of the window, round 7 (F1): a line that opens with "Stakes" or "Staked" right after a role-only
+// line takes its role from that line. The role line must be in its own section: an <h2> may not borrow the last line of
+// the section above, whose lines its window no longer sees ("Validators earn rewards." two lines up).
+const ROLE_ACROSS_SECTIONS_EN = [
+	`${LEAD}\n\n## Roles {#first-section}\n\n- Validators earn rewards.\n- Deployer\n\n## Staked HYPE and slashing {#staked-hype}\n\nValidators can vote to slash it.\n`,
+	`${LEAD}\n\n## Second section {#first-section}\n\nYou can do it here.\n\nDeployer\n\n## Stakes HYPE {#second}\n\nValidators can vote on how a deployer operates its markets.\n`,
+	`${LEAD}\n\n## Second section {#first-section}\n\nValidators can vote on how a deployer operates its markets.\n\nDeployer\n\n## Stakes HYPE {#second}\n\nValidators can vote on how a deployer operates its markets.\n`,
+];
+
+test("a line takes its role only from a role-only line of its own section", async () => {
+	for (const body of ROLE_ACROSS_SECTIONS_EN) assert.ok((await r14(body)).length >= 1, body);
+	const table = "| Role | Duty |\n| --- | --- |\n| Deployer | Stakes HYPE |\n";
+	assert.deepEqual(await r14(`${LEAD}\n\n## Roles {#first-section}\n\n${table}`), [], "a table cell under its role, in one section");
+	assert.deepEqual(await r14(`${LEAD}\n\n## Roles {#first-section}\n\nDeployer\n\nStakes HYPE.\n`), [], "a line under its role, in one section");
+});
