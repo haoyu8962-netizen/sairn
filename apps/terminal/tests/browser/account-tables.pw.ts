@@ -933,9 +933,12 @@ interface HeaderSide {
  * body cell whose padding differs from the header's fails although it hugs its own edge. Inside each compared cell
  * the content is also read line by line: text fragments that overlap vertically form a line, an element that paints
  * its own box (a badge) or an icon-only button joins the one line it overlaps, and a box that overlaps several lines
- * joins none. In a cell with two or more lines, the lines that do not fill the content width must end within the
- * tolerance of each other on that side; `lineCells` counts the cells checked this way and `labels` gives each
- * column's label by index.
+ * joins none. In a cell with two or more lines of which at least one leaves room, the lines that fit the content
+ * width must end within the tolerance of each other on that side: the lines that leave room, and the lines that span
+ * the content width to within the tolerance, which end on the content edge and so show where a shorter line should
+ * end. A line that overflows the content width by more is left out, because the browser lays an overflowing line out
+ * from the start edge whichever way the cell is aligned. `lineCells` counts the cells checked this way and `labels`
+ * gives each column's label by index.
  *
  * A header that fills its cell shows no side. The column then takes the side `sidesFrom` gives for it, the side the
  * same column's header shows in the other language of the same run (`borrowed` names those columns); without one,
@@ -1048,6 +1051,10 @@ function columnAlignmentProblems({ root, sidesFrom }: { root: string; sidesFrom:
 			left: Math.min(...entries.map((entry) => entry.left)),
 			right: Math.max(...entries.map((entry) => entry.right)),
 		}));
+		const leavesRoom = (line: { left: number; right: number }) =>
+			line.left - start > tolerance || end - line.right > tolerance;
+		const spansContent = (line: { left: number; right: number }) =>
+			Math.abs(line.left - start) <= tolerance && Math.abs(end - line.right) <= tolerance;
 		return {
 			left,
 			right,
@@ -1056,7 +1063,8 @@ function columnAlignmentProblems({ root, sidesFrom }: { root: string; sidesFrom:
 			side,
 			fills: left <= tolerance && right <= tolerance,
 			gaps: `${left.toFixed(1)} / ${right.toFixed(1)}`,
-			lines: lineEdges.filter((line) => line.left - start > tolerance || end - line.right > tolerance),
+			lines: lineEdges.filter((line) => leavesRoom(line) || spansContent(line)),
+			roomyLines: lineEdges.filter(leavesRoom).length,
 		};
 	};
 	const problems: string[] = [];
@@ -1108,7 +1116,7 @@ function columnAlignmentProblems({ root, sidesFrom }: { root: string; sidesFrom:
 				continue;
 			}
 			const side = headerSide ?? (content.fills ? null : content.side);
-			if (side && content.lines.length >= 2) {
+			if (side && content.lines.length >= 2 && content.roomyLines >= 1) {
 				lineCells[label] += 1;
 				const outer =
 					side === "right"
