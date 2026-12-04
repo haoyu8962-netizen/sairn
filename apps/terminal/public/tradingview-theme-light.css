@@ -304,7 +304,7 @@ html.theme-dark {
 	--tv-color-toolbar-save-layout-loader: #edeef2;
 	--tv-color-bar-mark-background-color: var(--tv-app-bg);
 
-	--tv-color-popup-background: var(--tv-raised-bg);
+	--tv-color-popup-background: var(--tv-dialog-bg);
 	--tv-color-popup-element-text: #ffffff;
 	--tv-color-popup-element-text-hover: #ffffff;
 	--tv-color-popup-element-background-hover: rgba(255, 255, 255, 0.06);
@@ -329,8 +329,8 @@ html.theme-dark {
 	--themed-color-chart-page-bg: var(--tv-app-bg);
 	--themed-color-pane-bg: var(--tv-app-bg);
 	--themed-color-dialog-background: var(--tv-dialog-bg);
-	--themed-color-popup-background: var(--tv-raised-bg);
-	--themed-color-primary-popup: var(--tv-raised-bg);
+	--themed-color-popup-background: var(--tv-dialog-bg);
+	--themed-color-primary-popup: var(--tv-dialog-bg);
 	--themed-color-tree-bg: var(--tv-raised-bg);
 	--themed-color-content-item-bg: var(--tv-raised-bg);
 	--themed-color-properties-dialog-tab-bg: var(--tv-dialog-bg);
@@ -660,7 +660,8 @@ body,
 	color: var(--tv-fg) !important;
 }
 
-html.theme-dark div:has(> [data-dialog-name]) {
+html.theme-dark div:has(> [data-dialog-name]),
+html.theme-dark [class*="menuWrap-"] {
 	border: 1px solid var(--tv-border) !important;
 }
 

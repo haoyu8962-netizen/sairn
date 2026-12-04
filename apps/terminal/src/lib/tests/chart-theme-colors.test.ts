@@ -76,16 +76,18 @@ describe("chart theme colors", () => {
 		}
 	});
 
-	it("draws dark TradingView dialogs on the canvas colour with a border, and keeps menus raised", () => {
+	it("draws dark TradingView dialogs and menus on the canvas colour with a border", () => {
 		for (const stylesheet of TRADINGVIEW_THEME_STYLESHEETS) {
 			expect(stylesheet).toContain("--tv-dialog-bg: var(--tv-app-bg);");
 			expect(stylesheet).toContain("--themed-color-dialog-background: var(--tv-dialog-bg);");
 			expect(stylesheet).toContain("--themed-color-properties-dialog-tab-bg: var(--tv-dialog-bg);");
 			expect(stylesheet).toContain(
-				"html.theme-dark div:has(> [data-dialog-name]) {\n\tborder: 1px solid var(--tv-border) !important;\n}",
+				'html.theme-dark div:has(> [data-dialog-name]),\nhtml.theme-dark [class*="menuWrap-"] {\n\tborder: 1px solid var(--tv-border) !important;\n}',
 			);
-			expect(stylesheet).toContain("--tv-color-popup-background: var(--tv-raised-bg);");
-			expect(stylesheet).toContain("--themed-color-popup-background: var(--tv-raised-bg);");
+			expect(stylesheet).toContain("--tv-color-popup-background: var(--tv-dialog-bg);");
+			expect(stylesheet).toContain("--themed-color-popup-background: var(--tv-dialog-bg);");
+			expect(stylesheet).toContain("--themed-color-primary-popup: var(--tv-dialog-bg);");
+			expect(stylesheet).toContain("--themed-color-common-tooltip-bg: var(--tv-raised-bg);");
 		}
 	});
 
