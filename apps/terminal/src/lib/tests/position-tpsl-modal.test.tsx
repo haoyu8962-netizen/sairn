@@ -82,6 +82,7 @@ const testState = vi.hoisted(() => ({
 	} as Position | null,
 	orders: [] as FrontendOpenOrdersResponse,
 	getPosition: vi.fn(),
+	getMarket: vi.fn(),
 	subscriptions: [] as Array<{ method: string; params: unknown }>,
 	placeOrder: vi.fn(),
 	cancelOrders: vi.fn(),
@@ -357,13 +358,16 @@ vi.mock("@/lib/hyperliquid", async () => {
 		useMarkets: () => ({
 			error: testState.marketError,
 			isLoading: testState.marketLoading,
-			getMarket: () => ({
-				kind: "builderPerp",
-				assetId: testState.marketAssetId,
-				szDecimals: testState.marketSzDecimals,
-				dex: testState.marketDex,
-				quoteToken: testState.marketQuoteToken,
-			}),
+			getMarket: (coin: string) => {
+				testState.getMarket(coin);
+				return {
+					kind: "builderPerp",
+					assetId: testState.marketAssetId,
+					szDecimals: testState.marketSzDecimals,
+					dex: testState.marketDex,
+					quoteToken: testState.marketQuoteToken,
+				};
+			},
 		}),
 		useSubscription: (method: string, params: unknown) => {
 			testState.subscriptions.push({ method, params });
@@ -561,6 +565,7 @@ describe("PositionTpSlModal live data", () => {
 		testState.pendingMethods.clear();
 		testState.subscriptions = [];
 		testState.getPosition.mockReset();
+		testState.getMarket.mockReset();
 		testState.placeOrder.mockReset().mockImplementation(async (params: { orders?: unknown[] }) => ({
 			status: "ok",
 			response: {
@@ -657,6 +662,8 @@ describe("PositionTpSlModal live data", () => {
 		renderModal();
 
 		expect(testState.getPosition).toHaveBeenCalledWith(positionRef.coin, positionRef.dex);
+		expect(testState.getMarket).toHaveBeenCalled();
+		expect(testState.getMarket.mock.calls.every(([coin]) => coin === positionRef.coin)).toBe(true);
 		expect(testState.subscriptions).toContainEqual({ method: "activeAssetCtx", params: { coin: positionRef.coin } });
 		expect(container.textContent).toContain("Short position");
 		expect(container.textContent).toContain("Mark Price$28,596");
