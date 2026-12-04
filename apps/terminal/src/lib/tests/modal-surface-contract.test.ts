@@ -27,6 +27,14 @@ const UI_MODAL_SOURCE = readFileSync(resolve(TEST_DIR, "../../../../..", "packag
 const UI_DRAWER_SOURCE = readFileSync(resolve(TEST_DIR, "../../../../..", "packages/ui/src/drawer.tsx"), "utf8");
 // The market selector popover opens without a scrim on purpose (design-tokens.md, bg-overlay).
 const OVERLAY_OVERRIDE_EXCEPTIONS = new Set(["trade/chart/token-selector-popup.tsx"]);
+// The PNL share dialog's popup is a transparent positioning box around the share card and its buttons;
+// it has no surface of its own, so the primitive's border would frame nothing.
+const BORDERLESS_POPUP_EXCEPTIONS = new Map([
+	[
+		"trade/positions/position-pnl-share-modal.tsx",
+		"!overflow-visible !rounded-none !border-0 !bg-transparent !shadow-none",
+	],
+]);
 
 describe("modal surface contract", () => {
 	it("uses the dedicated modal surface for blocking overlays", () => {
@@ -164,6 +172,13 @@ describe("modal surface contract", () => {
 			for (const match of source.matchAll(/overlayClassName=(?:"([^"]*)"|\{[^}]*\})/g)) {
 				const value = match[1] ?? match[0];
 				if (/scrim|backdrop-blur/.test(value)) offenders.push(`${file}: ${match[0]}`);
+			}
+			const borderlessPopup = BORDERLESS_POPUP_EXCEPTIONS.get(file);
+			if (borderlessPopup) {
+				if (source.split("!border-0").length !== 2 || !source.includes(borderlessPopup)) {
+					offenders.push(`${file}: the transparent popup must drop its border, once`);
+				}
+				continue;
 			}
 			if (/!border-0/.test(source)) offenders.push(`${file}: !border-0`);
 		}

@@ -188,7 +188,7 @@ function PositionPnlShareDialog({ position, open, onOpenChange }: PositionPnlSha
 			<ModalPopup
 				size="sm"
 				showClose={false}
-				className="font-market-close !w-[calc(100vw-2rem)] !max-w-[360px] shrink-0 !overflow-visible !rounded-none !bg-transparent !shadow-none min-[1001px]:!w-[360px]"
+				className="font-market-close !w-[calc(100vw-2rem)] !max-w-[360px] shrink-0 !overflow-visible !rounded-none !border-0 !bg-transparent !shadow-none min-[1001px]:!w-[360px]"
 				data-testid="position-pnl-share-modal"
 			>
 				<ModalTitle className="sr-only">{t`Share PNL`}</ModalTitle>
