@@ -749,9 +749,48 @@ mobile regressions.
 - TradingView theme CSS runs inside the iframe, so application CSS variables
   do not inherit into it. Define its semantic background variables inside
   `apps/terminal/public/tradingview-theme-{dark,light}.css`: the canvas uses
-  the terminal dark background `#0F1A1F`; raised or interactive layers use
-  `#1D1E26` (the shared `bg-surface` dark value) and are never flattened into
-  the canvas color. The interface accent in both stylesheets is neutral
+  the terminal dark background `#0F1A1F`. Since 2026-12-04, by the operator's
+  decision, the chart's own chrome and floating layers take that canvas color
+  in the dark theme instead of the raised `#1D1E26`: the top and left
+  toolbars (`--tv-bg`, separated from the canvas by their `--tv-border`
+  lines), and, through `--tv-dialog-bg`, the dialogs the library opens
+  (every element that wraps a `data-dialog-name` node), its drop-down menus
+  (`menuWrap-`), its tooltips and its inputs. The library reads several
+  variables for these surfaces, so the dark block sets each of them to
+  `--tv-dialog-bg`: the popup and dialog backgrounds, `--themed-color-bg-primary`
+  (the `theme-white`, `theme-round-shadow` and `theme-chart` tooltip variants
+  and the calendar), the two tooltip backgrounds and the input, disabled-input,
+  read-only-input and rename-input backgrounds. The library draws no backdrop
+  behind a dialog, a menu or a tooltip, so a 1px `--tv-border` outline is
+  their edge; do not remove it. Each floating surface gets one outline: the
+  dialog rule stands alone because it needs `:has()` (a browser without it
+  loses only that outline, never a background), the menu rule skips the
+  transparent wrapper the library reuses for event-marker cards
+  (`menuWrap-xBKhVqal`, a hashed class to re-check when the library is
+  upgraded), and a `theme-white` tooltip keeps the border the library puts
+  on its outer holder instead of a second one on its body. Inputs keep their
+  own border; `--themed-color-input-border` uses the application's input
+  stroke mix because the 60% divider tint is too faint on a field that has
+  the dialog's own colour. This differs on purpose from the application's
+  own menus and tooltips, which stay on the raised `bg-overlay`
+  ([ADR 0063](adr/0063-tradingview-dark-surfaces-on-canvas.md)).
+  `--tv-raised-bg` (`#1D1E26`) stays on the variables that decision did not
+  name: the button, tree, content-item and indicators-hint backgrounds, the
+  library's scrollbar colour (`--themed-color-scroll-bg`) and the five
+  neutral container fills, one of which
+  (`--themed-color-container-fill-primary-neutral-extra-light`) is the
+  borderless pill of the library's touch search field. Every variable the
+  dark block sets must also be set in the light block: in the dark-first
+  file the dark block is also `:root`, so a variable the light block lacks
+  keeps its dark value in the light theme. The light theme already drew all
+  of these on the canvas white and is unchanged. `chart-theme-colors` parses
+  both stylesheets: the two theme blocks must be identical across the files,
+  the listed variables must resolve to the canvas colour in the dark block
+  and not in the light one, the raised colour may remain only on the listed
+  variables, the page and toolbar rules may set no other background, and the
+  outline rules are compared whole. It reads the stylesheets, not a rendered
+  chart.
+  The interface accent in both stylesheets is neutral
   (ADR 0060): text, icons, borders and selection tints use the `--action`
   value of each theme (`#edeef2` dark, `#15171e` light); the solid fills the
   library draws on (`--themed-color-brand*`, checked and pressed

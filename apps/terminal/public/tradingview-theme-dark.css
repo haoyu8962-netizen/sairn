@@ -2,6 +2,7 @@
 html.theme-dark {
 	--tv-app-bg: #0f1a1f;
 	--tv-raised-bg: #1d1e26;
+	--tv-dialog-bg: var(--tv-app-bg);
 	--tv-bg: var(--tv-app-bg);
 	--tv-fg: #ffffff;
 	--tv-muted-fg: #ffffffc7;
@@ -31,7 +32,7 @@ html.theme-dark {
 	--tv-color-toolbar-save-layout-loader: #edeef2;
 	--tv-color-bar-mark-background-color: var(--tv-app-bg);
 
-	--tv-color-popup-background: var(--tv-raised-bg);
+	--tv-color-popup-background: var(--tv-dialog-bg);
 	--tv-color-popup-element-text: #ffffff;
 	--tv-color-popup-element-text-hover: #ffffff;
 	--tv-color-popup-element-background-hover: rgba(255, 255, 255, 0.06);
@@ -55,13 +56,14 @@ html.theme-dark {
 	--themed-color-main-background: var(--tv-app-bg);
 	--themed-color-chart-page-bg: var(--tv-app-bg);
 	--themed-color-pane-bg: var(--tv-app-bg);
-	--themed-color-dialog-background: var(--tv-raised-bg);
-	--themed-color-popup-background: var(--tv-raised-bg);
-	--themed-color-primary-popup: var(--tv-raised-bg);
+	--themed-color-dialog-background: var(--tv-dialog-bg);
+	--themed-color-bg-primary: var(--tv-dialog-bg);
+	--themed-color-popup-background: var(--tv-dialog-bg);
+	--themed-color-primary-popup: var(--tv-dialog-bg);
 	--themed-color-tree-bg: var(--tv-raised-bg);
 	--themed-color-content-item-bg: var(--tv-raised-bg);
-	--themed-color-properties-dialog-tab-bg: var(--tv-raised-bg);
-	--themed-color-rename-input-background: var(--tv-raised-bg);
+	--themed-color-properties-dialog-tab-bg: var(--tv-dialog-bg);
+	--themed-color-rename-input-background: var(--tv-dialog-bg);
 	--themed-color-indicators-hint-background: var(--tv-raised-bg);
 
 	--themed-color-text: #ffffff;
@@ -105,12 +107,13 @@ html.theme-dark {
 	--themed-color-item-row-border: color-mix(in srgb, #ffffff1f 60%, transparent);
 	--themed-color-white-border: color-mix(in srgb, #ffffff1f 60%, transparent);
 
-	--themed-color-input-bg: var(--tv-raised-bg);
-	--themed-color-input-border: color-mix(in srgb, #ffffff1f 60%, transparent);
+	--themed-color-input-bg: var(--tv-dialog-bg);
+	--themed-color-input-border: color-mix(in srgb, #ffffff99 40%, #ffffff1f);
+	--themed-color-input-readonly-bg: var(--tv-dialog-bg);
 	--themed-color-input-text: #ffffff;
 	--themed-color-input-placeholder-text: var(--tv-muted-fg);
 	--themed-color-input-border-hover: var(--tv-muted-fg);
-	--themed-color-input-disabled-bg: var(--tv-raised-bg);
+	--themed-color-input-disabled-bg: var(--tv-dialog-bg);
 	--themed-color-input-disabled-border: rgba(255, 255, 255, 0.060784313725490195);
 	--themed-color-input-disabled-text: var(--tv-muted-fg);
 
@@ -148,9 +151,9 @@ html.theme-dark {
 	--themed-color-scroll-bg: var(--tv-raised-bg);
 	--themed-color-overlay-scroll-bar: color-mix(in srgb, #ffffff1f 60%, transparent);
 
-	--themed-color-common-tooltip-bg: var(--tv-raised-bg);
+	--themed-color-common-tooltip-bg: var(--tv-dialog-bg);
 	--themed-color-common-tooltip-text: #ffffff;
-	--themed-color-tooltip-background: var(--tv-raised-bg);
+	--themed-color-tooltip-background: var(--tv-dialog-bg);
 	--themed-color-tooltip-text: #ffffff;
 
 	--themed-color-checkbox: color-mix(in srgb, #ffffff1f 60%, transparent);
@@ -328,6 +331,7 @@ html.theme-light {
 	--themed-color-chart-page-bg: #ffffff;
 	--themed-color-pane-bg: #ffffff;
 	--themed-color-dialog-background: #ffffff;
+	--themed-color-bg-primary: #ffffff;
 	--themed-color-popup-background: #ffffff;
 	--themed-color-primary-popup: #ffffff;
 	--themed-color-tree-bg: #ffffff;
@@ -379,6 +383,7 @@ html.theme-light {
 
 	--themed-color-input-bg: #ffffff;
 	--themed-color-input-border: color-mix(in srgb, #0011661a 60%, transparent);
+	--themed-color-input-readonly-bg: #f0f3fa;
 	--themed-color-input-text: #000626;
 	--themed-color-input-placeholder-text: #000933;
 	--themed-color-input-border-hover: #000933;
@@ -614,8 +619,8 @@ body,
 .layout__area--top,
 .layout__area--left,
 .chart-controls-bar {
-	background: var(--tv-raised-bg) !important;
-	background-color: var(--tv-raised-bg) !important;
+	background: var(--tv-bg) !important;
+	background-color: var(--tv-bg) !important;
 }
 
 .layout__area--top {
@@ -658,12 +663,25 @@ body,
 	color: var(--tv-fg) !important;
 }
 
+html.theme-dark div:has(> [data-dialog-name]) {
+	border: 1px solid var(--tv-border) !important;
+}
+
+html.theme-dark [class*="menuWrap-"]:not([class*="menuWrap-xBKhVqal"]),
+html.theme-dark [class*="common-tooltip__body-"] {
+	border: 1px solid var(--tv-border) !important;
+}
+
+html.theme-dark .theme-white [class*="common-tooltip__body-"] {
+	border: 0 !important;
+}
+
 /* ========== SEARCH INPUT ========== */
 [class*="search"] input,
 [class*="Search"] input,
 input[class*="search"],
 input[class*="Search"] {
-	background-color: var(--themed-color-input-bg, var(--tv-raised-bg)) !important;
+	background-color: var(--themed-color-input-bg, var(--tv-bg)) !important;
 	color: var(--tv-fg) !important;
 	border-color: var(--tv-border) !important;
 	caret-color: var(--tv-fg) !important;
