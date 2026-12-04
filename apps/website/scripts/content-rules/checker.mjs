@@ -818,18 +818,22 @@ function wordingView(text) {
 }
 
 /**
- * For the protocol-use test (R14): `(index) => ({ text, links })` for the body section (the lead, or an <h2> with
+ * For the protocol-use test (R14): `(index) => ({ text, links, lines })` for the body section (the lead, or an <h2> with
  * everything under it) around `index` of the wording view: its text, read the same way, followed by the targets of the
- * links in it, and those targets. A string outside the body is one section, without links.
+ * links in it; those targets; and the first and last line that hold its text, an <h2> line being the first line of the
+ * section it opens (the wording view keeps every line break of the view, so the line numbers are the same in both). A
+ * string outside the body is one section, without links, over all its lines.
  */
 function protocolSection(view, wording) {
-	if (!view.sections) return () => ({ text: wording.text, links: [] });
+	if (!view.sections) return () => ({ text: wording.text, links: [], lines: [0, Infinity] });
+	const lineOf = (index) => view.text.slice(0, index).split("\n").length - 1;
 	return (index) => {
 		const at = wording.at(index);
 		const number = Math.max(0, view.sections.findLastIndex((section) => section.proseStart <= at));
 		const section = view.sections[number];
 		const links = view.links.filter((link) => link.section === number).map((link) => link.href);
-		return { text: [wordingView(view.text.slice(section.proseStart, section.proseEnd)).text, ...links].join("\n"), links };
+		const lines = [lineOf(section.proseStart), lineOf(Math.max(section.proseStart, section.proseEnd - 1))];
+		return { text: [wordingView(view.text.slice(section.proseStart, section.proseEnd)).text, ...links].join("\n"), links, lines };
 	};
 }
 

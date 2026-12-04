@@ -617,3 +617,83 @@ test("Japanese 選択 and Korean 선택 still refuse the staking lines around th
 	assert.deepEqual(await r14(ko(koStaking), { locale: "ko" }), [], "the Korean staking line on its own");
 	assert.ok((await r14(ko(`${koStaking}\n\n배포자는 오라클을 선택합니다.`), { locale: "ko" })).length >= 1, "선택");
 });
+
+// Rule 3's window stops at its section (owner decision 2026-12-03 on the fifth smoke test, where 提供 in the first line
+// under "## Hyperliquid 上的 trade[XYZ]" refused the staking line that ends the section above it; final/zh-hans.md,
+// lines 110-120). An <h2> line belongs to the section it opens, the lines above it see neither it nor anything after it,
+// and the lead is a section of its own; an <h3> or lower heading opens no section. Within its section the window is
+// unchanged.
+const LAUNCH_ZH =
+	"协议文档将 HIP-3 描述为永续合约上架流程迈向完全去中心化的重要里程碑。文档预计，随着基础设施逐渐成熟，协议对部署者的质押要求将逐步降低。未来的升级也可能允许同一部署者部署多个永续 DEX，并共用一项部署者质押要求。";
+const TRADE_XYZ_ZH =
+	"据 trade[XYZ] 的文档，trade[XYZ] 在 Hyperliquid 上部署基础金融组件并提供交易体验。其永续合约市场通过 HIP-3 部署，涵盖股票、股票指数、商品、货币和上市前市场。按照 HIP-3 规则，永续合约市场由部署者负责定义和运营。";
+const SMOKE_5_WINDOW_ZH = `## 推出及后续更新 {#first-section}
+
+${LAUNCH_ZH}
+
+## Hyperliquid 上的 trade[XYZ] {#trade-xyz}
+
+${TRADE_XYZ_ZH}
+
+trade[XYZ] 还提供非托管界面。根据其文档，该界面不持有用户资产，也不运营 HyperCore。用户还可以通过其他方式访问 trade[XYZ] 市场。
+
+以下说明适用于 trade[XYZ] 的每个股票永续合约市场。此合约不是股份，也不赋予对该公司的任何所有权。`;
+const LAUNCH_ZH_HANT =
+	"協議文檔將 HIP-3 描述為永續合約上架流程邁向完全去中心化的重要里程碑。文檔預計，隨著基礎設施逐漸成熟，協議對部署者的質押要求將逐步降低。未來的升級也可能允許同一部署者部署多個永續 DEX，並共用一項部署者質押要求。";
+const TRADE_XYZ_ZH_HANT =
+	"據 trade[XYZ] 的文檔，trade[XYZ] 在 Hyperliquid 上部署基礎金融組件並提供交易體驗。其永續合約市場通過 HIP-3 部署，涵蓋股票、股票指數、商品、貨幣和上市前市場。按照 HIP-3 規則，永續合約市場由部署者負責定義和運營。";
+// The English analogue (final/en.md, lines 109-115, with "offers" in the first line under the heading).
+const LAUNCH_EN =
+	"The protocol documentation describes HIP-3 as a key milestone toward fully decentralizing the perp listing process. The documentation says the deployer staking requirement is expected to decrease over time as the infrastructure matures. It also says a future upgrade may support multiple dex deployments that share the same deployer and the same deployer staking requirement.";
+const TRADE_XYZ_EN = "According to its documentation, trade[XYZ] offers financial primitives and trading experiences on Hyperliquid.";
+const STAKING_EN = "A deployer must stake HYPE before it can deploy a perp dex.";
+const PRODUCT_HEADING_ZH = "trade[XYZ] 提供的市场";
+const PRODUCT_HEADING_EN = "What trade[XYZ] offers";
+
+const WINDOW_PASS_ZH = [
+	`${ZH_LEAD}\n\n${SMOKE_5_WINDOW_ZH}\n`,
+	// the next section's own heading, and an <h3> under it
+	`${ZH_LEAD}\n\n## 第一节 {#first-section}\n\n${STAKING_ZH}\n\n## ${PRODUCT_HEADING_ZH} {#trade-xyz}\n\n${BETWEEN_ZH}\n`,
+	`${ZH_LEAD}\n\n## 第一节 {#first-section}\n\n${STAKING_ZH}\n\n## 第二节 {#second-section}\n\n### ${PRODUCT_HEADING_ZH}\n\n${BETWEEN_ZH}\n`,
+	// the lead is a section of its own
+	`${ZH_LEAD}\n\n${STAKING_ZH}\n\n## Hyperliquid 上的 trade[XYZ] {#first-section}\n\n${TRADE_XYZ_ZH}\n`,
+	// a staking line that opens a section does not see the end of the section above
+	`${ZH_LEAD}\n\n## Hyperliquid 上的 trade[XYZ] {#first-section}\n\n${TRADE_XYZ_ZH}\n\n## 推出及后续更新 {#launch-and-updates}\n\n${LAUNCH_ZH}\n`,
+];
+const WINDOW_PASS_EN = [
+	`${LEAD}\n\n## Launch and later updates {#first-section}\n\n${LAUNCH_EN}\n\n## trade[XYZ] on Hyperliquid {#trade-xyz}\n\n${TRADE_XYZ_EN}\n`,
+	`${LEAD}\n\n## First section {#first-section}\n\n${STAKING_EN}\n\n## ${PRODUCT_HEADING_EN} {#trade-xyz}\n\n${LEAD}\n`,
+	`${LEAD}\n\n## First section {#first-section}\n\n${STAKING_EN}\n\n## Second section {#second-section}\n\n### ${PRODUCT_HEADING_EN}\n\n${LEAD}\n`,
+	`${LEAD}\n\n${STAKING_EN}\n\n## trade[XYZ] on Hyperliquid {#first-section}\n\n${TRADE_XYZ_EN}\n`,
+	`${LEAD}\n\n## trade[XYZ] on Hyperliquid {#first-section}\n\n${TRADE_XYZ_EN}\n\n## Launch and later updates {#launch-and-updates}\n\n${LAUNCH_EN}\n`,
+];
+
+test("the window stops at its section: a staking line does not see the next section's heading or lines", async () => {
+	for (const body of WINDOW_PASS_ZH) assert.deepEqual(await r14(body, { locale: "zh-Hans" }), [], body);
+	const hant = `${ZH_LEAD}\n\n## 推出及後續更新 {#first-section}\n\n${LAUNCH_ZH_HANT}\n\n## Hyperliquid 上的 trade[XYZ] {#trade-xyz}\n\n${TRADE_XYZ_ZH_HANT}\n`;
+	assert.deepEqual(await r14(hant, { locale: "zh-Hant" }), [], hant);
+	for (const body of WINDOW_PASS_EN) assert.deepEqual(await r14(body), [], body);
+});
+
+// In its own section the window reads as before: the product word one or two lines away, in the section's own <h2>
+// heading, or in an <h3> heading of the same section, refuses the staking line.
+const WINDOW_REFUSE_ZH = [
+	...nearStaking(TRADE_XYZ_ZH).map(zhArticle),
+	...nearStaking(`### ${PRODUCT_HEADING_ZH}`).map(zhArticle),
+	`${ZH_LEAD}\n\n## ${PRODUCT_HEADING_ZH} {#first-section}\n\n${STAKING_ZH}\n`,
+	`${ZH_LEAD}\n\n## ${PRODUCT_HEADING_ZH} {#first-section}\n\n${BETWEEN_ZH}\n\n${STAKING_ZH}\n`,
+	// the lines of the smoke test with the heading one level down
+	`${ZH_LEAD}\n\n${SMOKE_5_WINDOW_ZH.replace("## Hyperliquid", "### Hyperliquid")}\n`,
+];
+const WINDOW_REFUSE_EN = [
+	...nearStaking(TRADE_XYZ_EN, STAKING_EN, LEAD).map((section) => article(LEAD, section)),
+	...nearStaking(`### ${PRODUCT_HEADING_EN}`, STAKING_EN, LEAD).map((section) => article(LEAD, section)),
+	`${LEAD}\n\n## ${PRODUCT_HEADING_EN} {#first-section}\n\n${STAKING_EN}\n`,
+	`${LEAD}\n\n## ${PRODUCT_HEADING_EN} {#first-section}\n\n${LEAD}\n\n${STAKING_EN}\n`,
+	`${LEAD}\n\n## Launch and later updates {#first-section}\n\n${LAUNCH_EN}\n\n### trade[XYZ] on Hyperliquid\n\n${TRADE_XYZ_EN}\n`,
+];
+
+test("in its own section the window still refuses: lines, the section's heading and its sub-headings", async () => {
+	for (const body of WINDOW_REFUSE_ZH) assert.ok((await r14(body, { locale: "zh-Hans" })).length >= 1, body);
+	for (const body of WINDOW_REFUSE_EN) assert.ok((await r14(body)).length >= 1, body);
+});

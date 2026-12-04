@@ -17,8 +17,12 @@
 //   2. its sentence matches none of `sentenceDeny` (the reader, this site, an interface, an offer, money to earn) and,
 //      for an English word, every word of the sentence is in `vocabulary` (adversarial review round 2: "with the blue
 //      control beside the chart", "from the sidebar", "with F2"; an interface needs no word from any list to be named);
-//   3. the lines within `window` lines of it (a paragraph, heading, list item or table cell is one line) match none of
-//      `windowDeny` (the reader, an instruction to act in an interface, an offer, money to earn); and
+//   3. the lines within `window` lines of it in its own section (a paragraph, heading, list item or table cell is one
+//      line; an <h2> line is the first line of the section it opens, so the lines above it see neither it nor anything
+//      after it, an <h3> or lower heading is a line of its section, the lead is a section of its own and a string
+//      outside the body one section; owner decision 2026-12-03 on the fifth smoke test, where 提供 under the next <h2>
+//      refused the staking line that ended the section above) match none of `windowDeny` (the reader, an instruction
+//      to act in an interface, an offer, money to earn); and
 //   4. its whole section (the <h2> with its heading, sub-headings, lead-ins, table headers and link targets; the lead, or
 //      the whole string outside the body) matches none of `sectionDeny` (round 2: "### Terminal capabilities" over a
 //      list item, a "Trading terminal capability" table header, "Our trading terminal includes…" above a list, a link
@@ -332,14 +336,15 @@ function withoutDeployerChoices(text, rules, sectionOf) {
 
 /**
  * `(termId, match, text, sentencesOf, sectionOf) => true` when the match of a feature term in `text` (the shown text of
- * a view) describes the protocol as above. `sectionOf(index)` gives `{ text, links }` for the section around `index`:
- * its text followed by its link targets, and those targets; without it the whole text is the section, without links.
+ * a view) describes the protocol as above. `sectionOf(index)` gives `{ text, links, lines }` for the section around
+ * `index`: its text followed by its link targets, those targets, and its first and last line in `text` (the window of
+ * rule 3 stays between them); without it the whole text is the section, without links.
  */
 export function protocolUseTest(rules = PROTOCOL_USE) {
 	if (!rules) return () => false;
 	const terms = new Set(rules.terms);
 	const seen = { text: null, sectionOf: null, shown: null };
-	return (termId, match, text, sentencesOf, sectionOf = () => ({ text, links: [] })) => {
+	return (termId, match, text, sentencesOf, sectionOf = () => ({ text, links: [], lines: [0, Infinity] })) => {
 		if (!terms.has(termId) || !rules.words.test(match[0])) return false;
 		const start = match.index;
 		const end = start + match[0].length;
@@ -371,13 +376,14 @@ export function protocolUseTest(rules = PROTOCOL_USE) {
 		}
 		if (rules.sentenceDeny.test(seen.shown.slice(sentence.index, sentence.index + sentence.text.length))) return false;
 		if (/\p{Script=Latin}/u.test(match[0]) && !inVocabulary(sentence.text, rules.vocabulary)) return false;
-		const from = Math.max(0, lineIndex - rules.window);
-		const to = lineIndex + rules.window + 1;
+		const section = sectionOf(start);
+		const from = Math.max(section.lines[0], lineIndex - rules.window);
+		const to = Math.min(section.lines[1], lineIndex + rules.window) + 1;
 		const around = seen.shown.split("\n").slice(from, to).join("\n");
 		if (rules.windowDeny.test(around)) return false;
 		// A choice left out counts only beside a staking sentence of protocol words (round 2: "部署者质押 HYPE 后，本公司
 		// 负责上线。" two lines from "部署者可选择任意抵押品。").
 		if (around !== lines.slice(from, to).join("\n") && !inChoiceVocabulary(sentence.text, rules)) return false;
-		return !rules.sectionDeny.test(sectionOf(start).text);
+		return !rules.sectionDeny.test(section.text);
 	};
 }
