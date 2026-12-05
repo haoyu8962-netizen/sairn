@@ -327,6 +327,10 @@ msgstr "Não há um preço de liquidação pré-negociação confiável disponí
 msgid "A staking link cannot be removed. The staking account gains full control of the trading account's funds, so this page does not offer a link action."
 msgstr "Um vínculo de staking não pode ser removido. A conta de staking recebe controle total dos fundos da conta de negociação, por isso esta página não oferece uma ação de vinculação."
 
+#: src/components/trade/mobile/mobile-position-sort.tsx
+msgid "A to Z"
+msgstr "De A a Z"
+
 #: src/components/trade/components/establish-connection-modal.tsx
 #: src/lib/errors/action-error.ts
 msgid "A trading connection is already being established in another tab. Finish or cancel it there before trying again."
@@ -2346,6 +2350,10 @@ msgstr "Dias no cofre"
 msgid "Decline"
 msgstr "Recusar"
 
+#: src/components/trade/mobile/mobile-position-sort.tsx
+msgid "Default"
+msgstr "Padrão"
+
 #: src/components/trade/chart/token-selector-content.tsx
 msgid "Defi"
 msgstr "Defi"
@@ -3633,6 +3641,10 @@ msgstr "Ocultar pequenos"
 msgid "High leverage significantly increases liquidation risk. Use with caution."
 msgstr "Alavancagem alta aumenta significativamente o risco de liquidação. Use com cautela."
 
+#: src/components/trade/mobile/mobile-position-sort.tsx
+msgid "High to low"
+msgstr "Do maior para o menor"
+
 #: src/components/trade/mobile/mobile-twap-history-list.tsx
 #: src/components/trade/positions/twap-history-table.tsx
 msgid "Highest / Lowest Price"
@@ -4382,6 +4394,10 @@ msgstr "Perda"
 msgid "Low balance"
 msgstr "Saldo baixo"
 
+#: src/components/trade/mobile/mobile-position-sort.tsx
+msgid "Low to high"
+msgstr "Do menor para o maior"
+
 #: src/components/earn/earn-view.tsx
 msgid "LTV"
 msgstr "LTV"
@@ -4493,6 +4509,7 @@ msgstr "Preço de marcação: usado para cálculos de margem, PnL não realizado
 #: src/components/trade/mobile/mobile-orders-history-tab.tsx
 #: src/components/trade/mobile/mobile-orders-tab.tsx
 #: src/components/trade/mobile/mobile-position-card.tsx
+#: src/components/trade/mobile/mobile-position-sort.tsx
 #: src/components/trade/positions/orders-tab.tsx
 #: src/components/trade/positions/position-market-filter.tsx
 #: src/components/trade/positions/position-reverse-confirmation-modal.tsx
@@ -5811,6 +5828,7 @@ msgstr "Dados fictícios de cofre para revisão visual."
 #: src/components/trade-history/trade-history-page.tsx
 #: src/components/trade/chart/use-tradingview-overlay-lines.ts
 #: src/components/trade/mobile/mobile-history-tab.tsx
+#: src/components/trade/mobile/mobile-position-sort.tsx
 #: src/components/trade/positions/history-tab.tsx
 #: src/components/trade/positions/history-tab.tsx
 #: src/components/vaults/vault-detail-view.tsx
@@ -5954,6 +5972,10 @@ msgstr "TP/SL da posição"
 #: src/components/trade/positions/orders-tab.tsx
 msgid "Position TP/SL orders must be edited from the position controls."
 msgstr "As ordens de TP/SL da posição devem ser editadas pelos controles da posição."
+
+#: src/components/trade/mobile/mobile-position-sort.tsx
+msgid "Position value"
+msgstr "Valor da posição"
 
 #: src/components/trade/mobile/mobile-position-card.tsx
 #: src/components/trade/positions/positions-tab.tsx
@@ -6888,6 +6910,10 @@ msgstr "Risco/Retorno"
 msgid "RO"
 msgstr "RO"
 
+#: src/components/trade/mobile/mobile-position-sort.tsx
+msgid "ROE"
+msgstr "ROE"
+
 #: src/components/leaderboard/leaderboard-view.tsx
 msgid "ROI"
 msgstr "ROI"
@@ -7518,6 +7544,42 @@ msgstr "Ordenar ranking"
 #: src/components/funding-comparison/funding-comparison-view.tsx
 msgid "Sort markets"
 msgstr "Ordenar mercados"
+
+#: src/components/trade/mobile/mobile-position-sort.tsx
+msgid "Sort positions: Default"
+msgstr "Ordenar posições: Padrão"
+
+#: src/components/trade/mobile/mobile-position-sort.tsx
+msgid "Sort positions: Market, A to Z"
+msgstr "Ordenar posições: Mercado, de A a Z"
+
+#: src/components/trade/mobile/mobile-position-sort.tsx
+msgid "Sort positions: Market, Z to A"
+msgstr "Ordenar posições: Mercado, de Z a A"
+
+#: src/components/trade/mobile/mobile-position-sort.tsx
+msgid "Sort positions: PNL, high to low"
+msgstr "Ordenar posições: PNL, do maior para o menor"
+
+#: src/components/trade/mobile/mobile-position-sort.tsx
+msgid "Sort positions: PNL, low to high"
+msgstr "Ordenar posições: PNL, do menor para o maior"
+
+#: src/components/trade/mobile/mobile-position-sort.tsx
+msgid "Sort positions: Position value, high to low"
+msgstr "Ordenar posições: Valor da posição, do maior para o menor"
+
+#: src/components/trade/mobile/mobile-position-sort.tsx
+msgid "Sort positions: Position value, low to high"
+msgstr "Ordenar posições: Valor da posição, do menor para o maior"
+
+#: src/components/trade/mobile/mobile-position-sort.tsx
+msgid "Sort positions: ROE, high to low"
+msgstr "Ordenar posições: ROE, do maior para o menor"
+
+#: src/components/trade/mobile/mobile-position-sort.tsx
+msgid "Sort positions: ROE, low to high"
+msgstr "Ordenar posições: ROE, do menor para o maior"
 
 #. placeholder {0}: getColumnSortLabel(sorting[0].id)
 #: src/components/trade/chart/token-selector-content.tsx
@@ -10548,3 +10610,7 @@ msgstr "Sua transação está sendo processada"
 #: src/lib/trade/privy-fiat-funding-feedback.ts
 msgid "Your wallet session changed, so the card purchase did not open. Reconnect your wallet and try again."
 msgstr "Sua sessão da carteira mudou, portanto a compra com cartão não foi aberta. Reconecte sua carteira e tente novamente."
+
+#: src/components/trade/mobile/mobile-position-sort.tsx
+msgid "Z to A"
+msgstr "De Z a A"

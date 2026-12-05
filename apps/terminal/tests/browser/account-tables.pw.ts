@@ -246,7 +246,10 @@ async function openView(page: Page, width: number, view: View) {
 		const disclosures = panel.locator(`${PHONE_CARD} button[aria-expanded]`);
 		await expect(disclosures).toHaveCount(view.disclosures ? view.items : 0);
 		const collapsed = panel.locator(`${PHONE_CARD} button[aria-expanded="false"]`);
-		while ((await collapsed.count()) > 0) await collapsed.first().click();
+		// A position card's share button sits right after its PnL and its 44px hit area may cover the middle of the
+		// card's disclosure button (docs/mobile-positions-one-row-spec.md §3.1), so the press goes to the padding at the
+		// button's top-left corner, which no control of any card covers in either direction.
+		while ((await collapsed.count()) > 0) await collapsed.first().click({ position: { x: 8, y: 8 } });
 		const expanded = panel.locator(`${PHONE_CARD} button[aria-expanded="true"][aria-controls]`);
 		await expect(expanded).toHaveCount(view.disclosures ? view.items : 0);
 		for (const disclosure of await expanded.all()) {
@@ -465,23 +468,45 @@ async function attachReport(testInfo: TestInfo, width: number, report: Record<st
 }
 
 /**
- * A phone position card's PnL row (the amount and the return in brackets) must read as one line at the narrow
- * phone widths: each value unbroken and in one left-to-right isolate, both on the same line, inside the card
- * and every clipping ancestor, and clear of the 44px share button. Lines are told apart by the text boxes' tops
- * (2px tolerance), because the layout-integrity probe does not see a value that wraps inside its own box. Every
- * card must carry exactly one of each marker, and the ETH card must show the fixture's longest pair.
+ * A phone position card's header lays Market, Size and PNL out on one row when the card is at least
+ * `--container-position-card-one-row` wide (a container query on the card), and on two rows (PNL under Market
+ * and Size) below it (docs/mobile-positions-one-row-spec.md). Each width expects one layout on both the Trade page
+ * and the Portfolio page, whose cards are one `px-4` narrower: two rows at 320px, one row at 375 and 390px, and
+ * one row at the threshold itself (`PHONE_PNL_THRESHOLD_WIDTH`).
+ *
+ * In either layout every segment stays unbroken (the amount, the return in brackets, the Size number and unit, the
+ * market name, the DEX tag, the side and leverage), inside the card and every clipping ancestor, and the amount and
+ * the return each sit in exactly one left-to-right isolate. On two rows the amount and the return share one line;
+ * on one row the return either shares that line or starts the next one at the amount's inline start. The three
+ * columns and the disclosure arrow do not overlap, the share button's visible icon covers no text, its hit area
+ * (the button's `::after`) is at least 44×44px and does not reach the market name button. Lines are told apart by
+ * the text boxes' tops (2px tolerance), because the layout-integrity probe does not see a value that wraps inside
+ * its own box. Every card must carry exactly one of each marker, and the ETH card must show the fixture's longest
+ * pair. Readings come from Chromium only.
  */
 const PHONE_PNL_WIDTHS = [320, 375, 390] as const;
+const PHONE_PNL_SURFACES = ["trade", "portfolio"] as const;
+type PhonePnlLayout = "one" | "two";
+const PHONE_PNL_LAYOUT: Record<(typeof PHONE_PNL_WIDTHS)[number], PhonePnlLayout> = { 320: "two", 375: "one", 390: "one" };
+/** Trade-page viewport whose cards are exactly `--container-position-card-one-row` (310px) wide inside their border. */
+const PHONE_PNL_THRESHOLD_WIDTH = 340;
 const LONGEST_PNL = { market: "ETH", amount: "+$1,371,742.43", ratio: "(+1,894.7%)" };
 
-function phonePnlProblems({ cards: expectedCards, longest }: { cards: number; longest: typeof LONGEST_PNL }) {
+interface PhonePnlInput {
+	cards: number;
+	longest: typeof LONGEST_PNL;
+	layout: PhonePnlLayout;
+}
+
+function phonePnlProblems({ cards: expectedCards, longest, layout }: PhonePnlInput) {
 	const problems: string[] = [];
 	const root = document.querySelector('[data-panel="mobileAccount"]');
 	if (!root) return ["missing phone account root"];
 	if (document.documentElement.scrollWidth > document.documentElement.clientWidth) {
 		problems.push(`page scrolls sideways (${document.documentElement.scrollWidth} > ${document.documentElement.clientWidth})`);
 	}
-	const bare = (text: string | null | undefined) => (text ?? "").replace(/[\u200e\u200f]/g, "").trim();
+	const rtl = getComputedStyle(root).direction === "rtl";
+	const bare = (text: string | null | undefined) => (text ?? "").replace(/[‎‏]/g, "").trim();
 	const textBoxes = (element: Element) => {
 		const boxes: DOMRect[] = [];
 		const walker = document.createTreeWalker(element, NodeFilter.SHOW_TEXT);
@@ -516,8 +541,24 @@ function phonePnlProblems({ cards: expectedCards, longest }: { cards: number; lo
 		}
 		return null;
 	};
+	const overlaps = (a: DOMRect, b: DOMRect) =>
+		a.left < b.right - 0.5 && a.right > b.left + 0.5 && a.top < b.bottom - 0.5 && a.bottom > b.top + 0.5;
 	const lineCount = (tops: number[]) =>
 		[...tops].sort((a, b) => a - b).filter((top, index, sorted) => index === 0 || top - sorted[index - 1] > 2).length;
+	const contentBox = (element: Element) => {
+		const boxes = textBoxes(element);
+		const others = [...element.querySelectorAll("button[data-position-pnl-share], span[aria-hidden]")].map((child) =>
+			child.getBoundingClientRect(),
+		);
+		const all = [...boxes, ...others].filter((box) => box.width > 0 && box.height > 0);
+		if (all.length === 0) return null;
+		return new DOMRect(
+			Math.min(...all.map((box) => box.left)),
+			Math.min(...all.map((box) => box.top)),
+			Math.max(...all.map((box) => box.right)) - Math.min(...all.map((box) => box.left)),
+			Math.max(...all.map((box) => box.bottom)) - Math.min(...all.map((box) => box.top)),
+		);
+	};
 	const cards = [...root.querySelectorAll("[data-account-card]")];
 	if (cards.length !== expectedCards) problems.push(`${cards.length} position cards, expected ${expectedCards}`);
 	let longestCards = 0;
@@ -530,16 +571,66 @@ function phonePnlProblems({ cards: expectedCards, longest }: { cards: number; lo
 			return;
 		}
 		const [amount, ratio, shareButton] = markers.map((found) => found[0] as Element);
+		const columns = (["market", "size", "pnl"] as const).map((name) => card.querySelector(`[data-position-column="${name}"]`));
+		if (columns.some((column) => column === null)) {
+			problems.push(`card ${index}: missing a header column`);
+			return;
+		}
+		const [marketColumn, sizeColumn, pnlColumn] = columns as Element[];
+		const marketTop = marketColumn.getBoundingClientRect().top;
+		const pnlTop = pnlColumn.getBoundingClientRect().top;
+		const actualLayout: PhonePnlLayout = pnlTop > marketTop + 2 ? "two" : "one";
+		if (actualLayout !== layout) problems.push(`card ${index}: header on ${actualLayout === "one" ? "one row" : "two rows"}, expected ${layout === "one" ? "one row" : "two rows"}`);
+		const arrow = card.querySelector(":scope > div > svg[aria-hidden]");
+		const columnBoxes = [marketColumn, sizeColumn, pnlColumn].map(contentBox);
+		const columnNames = ["market", "size", "pnl"];
+		const placed = columnBoxes.map((box, column) => ({ name: columnNames[column], box }));
+		if (arrow) placed.push({ name: "arrow", box: arrow.getBoundingClientRect() });
+		for (let first = 0; first < placed.length; first += 1) {
+			for (let second = first + 1; second < placed.length; second += 1) {
+				const a = placed[first].box;
+				const b = placed[second].box;
+				if (a && b && overlaps(a, b)) problems.push(`card ${index}: ${placed[first].name} overlaps ${placed[second].name}`);
+			}
+		}
 		const share = shareButton.getBoundingClientRect();
-		if (share.width < 44 || share.height < 44) problems.push(`card ${index}: share button ${share.width}×${share.height}px`);
-		const marketButton = card.querySelector("button[aria-label] span");
-		if (bare(marketButton?.textContent) === longest.market) {
+		const hit = getComputedStyle(shareButton, "::after");
+		const hitWidth = Number.parseFloat(hit.width);
+		const hitHeight = Number.parseFloat(hit.height);
+		if (!(hitWidth >= 44 && hitHeight >= 44)) problems.push(`card ${index}: share hit area ${hit.width}×${hit.height}`);
+		const centerX = share.left + share.width / 2;
+		const centerY = share.top + share.height / 2;
+		const hitBox = new DOMRect(centerX - hitWidth / 2, centerY - hitHeight / 2, hitWidth, hitHeight);
+		const marketButton = marketColumn.querySelector("button");
+		if (marketButton && overlaps(hitBox, marketButton.getBoundingClientRect())) {
+			problems.push(`card ${index}: share hit area covers the market name button`);
+		}
+		const headerText = [marketColumn, sizeColumn, pnlColumn].flatMap((column) => textBoxes(column));
+		if (headerText.some((box) => overlaps(box, share))) problems.push(`card ${index}: share icon covers text`);
+		const marketName = card.querySelector("[data-position-market-segment]");
+		if (bare(marketName?.textContent) === longest.market) {
 			longestCards += 1;
 			if (bare(amount.textContent) !== longest.amount || bare(ratio.textContent) !== longest.ratio) {
 				problems.push(`card ${index}: ${longest.market} shows «${bare(amount.textContent)} ${bare(ratio.textContent)}»`);
 			}
 		}
-		const lineTops: number[] = [];
+		const segments = [
+			...card.querySelectorAll("[data-position-market-segment], [data-position-size-number], [data-position-size-unit]"),
+		];
+		if (card.querySelectorAll("[data-position-market-segment]").length < 2) problems.push(`card ${index}: market segments missing`);
+		if (card.querySelectorAll("[data-position-size-number]").length !== 1) problems.push(`card ${index}: size number missing`);
+		for (const element of segments) {
+			const label = `card ${index} «${element.textContent?.trim()}»`;
+			const boxes = textBoxes(element);
+			if (boxes.length === 0) {
+				problems.push(`${label}: no line box`);
+				continue;
+			}
+			if (lineCount(boxes.map((box) => box.top)) > 1) problems.push(`${label}: wraps onto ${lineCount(boxes.map((box) => box.top))} lines`);
+			const clipper = clippedBy(element, card, boxes);
+			if (clipper) problems.push(`${label}: cut off by ${clipper}`);
+		}
+		const lines: { top: number; start: number }[] = [];
 		for (const element of [amount, ratio]) {
 			const label = `card ${index} «${element.textContent?.trim()}»`;
 			const isolates = element.querySelectorAll(":scope > bdi");
@@ -553,23 +644,20 @@ function phonePnlProblems({ cards: expectedCards, longest }: { cards: number; lo
 			}
 			const tops = boxes.map((box) => box.top);
 			if (lineCount(tops) > 1) problems.push(`${label}: wraps onto ${lineCount(tops)} lines`);
-			lineTops.push(Math.min(...tops));
+			const box = element.getBoundingClientRect();
+			lines.push({ top: Math.min(...tops), start: rtl ? box.right : box.left });
 			const clipper = clippedBy(element, card, boxes);
 			if (clipper) problems.push(`${label}: cut off by ${clipper}`);
-			if (
-				boxes.some(
-					(box) =>
-						box.left < share.right - 0.5 &&
-						box.right > share.left + 0.5 &&
-						box.top < share.bottom - 0.5 &&
-						box.bottom > share.top + 0.5,
-				)
-			) {
-				problems.push(`${label}: overlaps the share button`);
-			}
 		}
-		if (lineTops.length === 2 && Math.abs(lineTops[0] - lineTops[1]) > 2) {
-			problems.push(`card ${index}: amount and return on different lines`);
+		if (lines.length === 2) {
+			const sameLine = Math.abs(lines[0].top - lines[1].top) <= 2;
+			if (layout === "two" && !sameLine) problems.push(`card ${index}: amount and return on different lines`);
+			if (layout === "one" && !sameLine) {
+				const lineHeight = Number.parseFloat(getComputedStyle(amount).lineHeight) || 17;
+				const below = lines[1].top - lines[0].top;
+				if (below < lineHeight - 2 || below > lineHeight + 2) problems.push(`card ${index}: return is not on the line after the amount`);
+				if (Math.abs(lines[0].start - lines[1].start) > 1) problems.push(`card ${index}: return does not start at the amount's inline start`);
+			}
 		}
 	});
 	if (longestCards !== 1) problems.push(`${longestCards} ${longest.market} cards, expected one with ${longest.amount} ${longest.ratio}`);
@@ -2251,9 +2339,9 @@ function declareEmptyOrdersTest(width: (typeof EMPTY_ORDERS_WIDTHS)[number]) {
 	});
 }
 
-// Each comparison is followed by one PnL check, two short positions checks and one empty open-orders check, so
-// sharding by test (`--fully-parallel --shard`) gives every CI job one of the long comparisons and four of the short
-// checks.
+// Each comparison is followed by one phone card header check (the first also by the threshold check), two short
+// positions checks and one empty open-orders check, so sharding by test (`--fully-parallel --shard`) gives every CI
+// job one of the long comparisons and four or five of the short checks.
 VIEWPORTS.forEach((viewport, index) => {
 	const width = PHONE_PNL_WIDTHS[index];
 	test(`compares account tables at ${viewport.width}px in every language with English`, async ({ page }, testInfo) => {
@@ -2295,22 +2383,58 @@ VIEWPORTS.forEach((viewport, index) => {
 		expect(outside).toEqual([]);
 	});
 
-	test(`keeps each phone position PnL row on one line at ${width}px in every language`, async ({ page }) => {
+	test(`lays out each phone position card header at ${width}px on the Trade and Portfolio pages in every language`, async ({
+		page,
+	}) => {
 		const outside: string[] = [];
 		await guardNetwork(page, outside);
 		await page.clock.setFixedTime(ACCOUNT_TABLES_NOW);
 		await page.setViewportSize({ width, height: 844 });
-		for (const locale of ["en", ...LOCALES] as const) {
-			await page.goto(`/account-tables.html?locale=${locale}`);
-			await expect(page.locator("html")).toHaveAttribute("lang", locale);
-			await expect(page.locator("html")).toHaveAttribute("dir", locale === "ar" ? "rtl" : "ltr");
-			await openView(page, width, VIEWS[0]);
-			expect
-				.soft(await page.evaluate(phonePnlProblems, { cards: VIEWS[0].items, longest: LONGEST_PNL }), locale)
-				.toEqual([]);
+		for (const surface of PHONE_PNL_SURFACES) {
+			for (const locale of ["en", ...LOCALES] as const) {
+				await page.goto(`/account-tables.html?locale=${locale}&surface=${surface}`);
+				await expect(page.locator("html")).toHaveAttribute("lang", locale);
+				await expect(page.locator("html")).toHaveAttribute("dir", locale === "ar" ? "rtl" : "ltr");
+				await openView(page, width, VIEWS[0]);
+				expect
+					.soft(
+						await page.evaluate(phonePnlProblems, {
+							cards: VIEWS[0].items,
+							longest: LONGEST_PNL,
+							layout: PHONE_PNL_LAYOUT[width],
+						}),
+						`${surface} ${locale}`,
+					)
+					.toEqual([]);
+			}
 		}
 		expect(outside).toEqual([]);
 	});
+	if (index === 0) {
+		test(`keeps each phone position card header on one row at the ${PHONE_PNL_THRESHOLD_WIDTH}px threshold in every language`, async ({
+			page,
+		}) => {
+			const outside: string[] = [];
+			await guardNetwork(page, outside);
+			await page.clock.setFixedTime(ACCOUNT_TABLES_NOW);
+			await page.setViewportSize({ width: PHONE_PNL_THRESHOLD_WIDTH, height: 844 });
+			for (const locale of ["en", ...LOCALES] as const) {
+				await page.goto(`/account-tables.html?locale=${locale}`);
+				await expect(page.locator("html")).toHaveAttribute("lang", locale);
+				await openView(page, PHONE_PNL_THRESHOLD_WIDTH, VIEWS[0]);
+				expect
+					.soft(await page.locator("[data-account-card]").first().evaluate((card) => card.clientWidth), `${locale} card width`)
+					.toBe(310);
+				expect
+					.soft(
+						await page.evaluate(phonePnlProblems, { cards: VIEWS[0].items, longest: LONGEST_PNL, layout: "one" as const }),
+						locale,
+					)
+					.toEqual([]);
+			}
+			expect(outside).toEqual([]);
+		});
+	}
 	if (viewport.width === 390) {
 		for (const stickyWidth of STICKY_POSITION_WIDTHS) declareFocusRevealTest(stickyWidth);
 	} else {

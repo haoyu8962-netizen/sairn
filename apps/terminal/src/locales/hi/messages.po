@@ -371,6 +371,10 @@ msgstr "रिवर्स ऑर्डर के लिए ट्रेड स�
 msgid "A staking link cannot be removed. The staking account gains full control of the trading account's funds, so this page does not offer a link action."
 msgstr "स्टेकिंग लिंक हटाया नहीं जा सकता। स्टेकिंग खाते को ट्रेडिंग खाते के फंड पर पूरा नियंत्रण मिल जाता है, इसलिए यह पेज लिंक करने की कार्रवाई उपलब्ध नहीं कराता।"
 
+#: src/components/trade/mobile/mobile-position-sort.tsx
+msgid "A to Z"
+msgstr "A से Z"
+
 #: src/components/trade/components/establish-connection-modal.tsx
 #: src/lib/errors/action-error.ts
 msgid "A trading connection is already being established in another tab. Finish or cancel it there before trying again."
@@ -2647,6 +2651,10 @@ msgstr "अनुसरण के दिन"
 msgid "Decline"
 msgstr "अस्वीकार करें"
 
+#: src/components/trade/mobile/mobile-position-sort.tsx
+msgid "Default"
+msgstr "डिफ़ॉल्ट"
+
 #: src/components/trade/chart/token-selector-content.tsx
 msgid "Defi"
 msgstr "Defi"
@@ -4105,6 +4113,10 @@ msgstr "छोटे छिपाएं"
 msgid "High leverage significantly increases liquidation risk. Use with caution."
 msgstr "उच्च लीवरेज लिक्विडेशन जोखिम को काफी बढ़ा देता है। सावधानी से उपयोग करें।"
 
+#: src/components/trade/mobile/mobile-position-sort.tsx
+msgid "High to low"
+msgstr "अधिक से कम"
+
 #: src/components/trade/mobile/mobile-twap-history-list.tsx
 #: src/components/trade/positions/twap-history-table.tsx
 msgid "Highest / Lowest Price"
@@ -4978,6 +4990,10 @@ msgstr "हानि"
 msgid "Low balance"
 msgstr "कम बैलेंस"
 
+#: src/components/trade/mobile/mobile-position-sort.tsx
+msgid "Low to high"
+msgstr "कम से अधिक"
+
 #: src/components/earn/earn-view.tsx
 msgid "LTV"
 msgstr "LTV"
@@ -5105,6 +5121,7 @@ msgstr "मार्क प्राइस: मार्जिन गणना, 
 #: src/components/trade/mobile/mobile-orders-history-tab.tsx
 #: src/components/trade/mobile/mobile-orders-tab.tsx
 #: src/components/trade/mobile/mobile-position-card.tsx
+#: src/components/trade/mobile/mobile-position-sort.tsx
 #: src/components/trade/positions/orders-tab.tsx
 #: src/components/trade/positions/position-market-filter.tsx
 #: src/components/trade/positions/position-reverse-confirmation-modal.tsx
@@ -6599,6 +6616,7 @@ msgstr "विज़ुअल समीक्षा के लिए प्ल�
 #: src/components/trade-history/trade-history-page.tsx
 #: src/components/trade/chart/use-tradingview-overlay-lines.ts
 #: src/components/trade/mobile/mobile-history-tab.tsx
+#: src/components/trade/mobile/mobile-position-sort.tsx
 #: src/components/trade/positions/history-tab.tsx
 #: src/components/trade/positions/history-tab.tsx
 #: src/components/vaults/vault-detail-view.tsx
@@ -6746,6 +6764,10 @@ msgstr "पोज़िशन TP/SL"
 #: src/components/trade/positions/orders-tab.tsx
 msgid "Position TP/SL orders must be edited from the position controls."
 msgstr "पोज़िशन TP/SL ऑर्डर केवल पोज़िशन नियंत्रण से ही संपादित किए जा सकते हैं।"
+
+#: src/components/trade/mobile/mobile-position-sort.tsx
+msgid "Position value"
+msgstr "पोज़िशन मूल्य"
 
 #: src/components/trade/mobile/mobile-position-card.tsx
 #: src/components/trade/positions/positions-tab.tsx
@@ -7834,6 +7856,10 @@ msgstr "जोखिम/इनाम"
 msgid "RO"
 msgstr "RO"
 
+#: src/components/trade/mobile/mobile-position-sort.tsx
+msgid "ROE"
+msgstr "ROE"
+
 #: src/components/leaderboard/leaderboard-view.tsx
 msgid "ROI"
 msgstr "ROI"
@@ -8525,6 +8551,42 @@ msgstr "लीडरबोर्ड क्रमबद्ध करें"
 #: src/components/funding-comparison/funding-comparison-view.tsx
 msgid "Sort markets"
 msgstr "बाज़ार क्रमबद्ध करें"
+
+#: src/components/trade/mobile/mobile-position-sort.tsx
+msgid "Sort positions: Default"
+msgstr "पोज़िशन क्रमबद्ध करें: डिफ़ॉल्ट"
+
+#: src/components/trade/mobile/mobile-position-sort.tsx
+msgid "Sort positions: Market, A to Z"
+msgstr "पोज़िशन क्रमबद्ध करें: बाज़ार, A से Z"
+
+#: src/components/trade/mobile/mobile-position-sort.tsx
+msgid "Sort positions: Market, Z to A"
+msgstr "पोज़िशन क्रमबद्ध करें: बाज़ार, Z से A"
+
+#: src/components/trade/mobile/mobile-position-sort.tsx
+msgid "Sort positions: PNL, high to low"
+msgstr "पोज़िशन क्रमबद्ध करें: PNL, अधिक से कम"
+
+#: src/components/trade/mobile/mobile-position-sort.tsx
+msgid "Sort positions: PNL, low to high"
+msgstr "पोज़िशन क्रमबद्ध करें: PNL, कम से अधिक"
+
+#: src/components/trade/mobile/mobile-position-sort.tsx
+msgid "Sort positions: Position value, high to low"
+msgstr "पोज़िशन क्रमबद्ध करें: पोज़िशन मूल्य, अधिक से कम"
+
+#: src/components/trade/mobile/mobile-position-sort.tsx
+msgid "Sort positions: Position value, low to high"
+msgstr "पोज़िशन क्रमबद्ध करें: पोज़िशन मूल्य, कम से अधिक"
+
+#: src/components/trade/mobile/mobile-position-sort.tsx
+msgid "Sort positions: ROE, high to low"
+msgstr "पोज़िशन क्रमबद्ध करें: ROE, अधिक से कम"
+
+#: src/components/trade/mobile/mobile-position-sort.tsx
+msgid "Sort positions: ROE, low to high"
+msgstr "पोज़िशन क्रमबद्ध करें: ROE, कम से अधिक"
 
 #. placeholder {0}: getColumnSortLabel(sorting[0].id)
 #: src/components/trade/chart/token-selector-content.tsx
@@ -12071,3 +12133,7 @@ msgstr "आपका लेन-देन प्रोसेस हो रहा 
 #: src/lib/trade/privy-fiat-funding-feedback.ts
 msgid "Your wallet session changed, so the card purchase did not open. Reconnect your wallet and try again."
 msgstr "आपका वॉलेट सत्र बदल गया, इसलिए कार्ड खरीदारी नहीं खुली। अपना वॉलेट दोबारा कनेक्ट करें और फिर से कोशिश करें।"
+
+#: src/components/trade/mobile/mobile-position-sort.tsx
+msgid "Z to A"
+msgstr "Z से A"

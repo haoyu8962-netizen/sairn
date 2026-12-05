@@ -340,7 +340,7 @@ describe("MobilePositionsTab fixes (K1, B1-01, B1-02)", () => {
 
 	it("never presents an unready openOrders snapshot as a position without TP/SL (B1-01, S2)", () => {
 		act(() => root.render(<PositionsTabHarness />));
-		const expand = container.querySelector<HTMLButtonElement>('button[aria-label^="Expand "]');
+		const expand = container.querySelector<HTMLButtonElement>('[data-account-card] button[aria-label^="Expand "]');
 		act(() => expand?.click());
 
 		const getTpSlButton = () =>
@@ -394,9 +394,9 @@ describe("MobilePositionsTab fixes (K1, B1-01, B1-02)", () => {
 		expect(container.querySelector('[data-testid="mobile-position-filter-row"]')).toBeNull();
 		act(() => root.render(<SharedFiltersHarness visible />));
 
-		const cards = [...container.querySelectorAll<HTMLButtonElement>('button[aria-label^="Expand "]')].map((button) =>
-			button.getAttribute("aria-label"),
-		);
+		const cards = [
+			...container.querySelectorAll<HTMLButtonElement>('[data-account-card] button[aria-label^="Expand "]'),
+		].map((button) => button.getAttribute("aria-label"));
 		expect(cards).toEqual(["Expand ETH position details"]);
 		const direction = container.querySelector<HTMLButtonElement>(
 			'button[aria-label^="Filter positions by direction:"]',
@@ -534,7 +534,7 @@ describe("MobilePositionsTab fixes (K1, B1-01, B1-02)", () => {
 	])("describes a blocked Reverse only for %s (R1-10)", (_name, geo, described) => {
 		mocks.geo = geo;
 		act(() => root.render(<PositionsTabHarness />));
-		act(() => container.querySelector<HTMLButtonElement>('button[aria-label^="Expand "]')?.click());
+		act(() => container.querySelector<HTMLButtonElement>('[data-account-card] button[aria-label^="Expand "]')?.click());
 		const button = (label: string) =>
 			[...container.querySelectorAll<HTMLButtonElement>("button")].find(
 				(candidate) => candidate.textContent?.trim() === label,

@@ -371,6 +371,10 @@ msgstr "لا يتوفر سعر تصفية موثوق قبل التداول لأ�
 msgid "A staking link cannot be removed. The staking account gains full control of the trading account's funds, so this page does not offer a link action."
 msgstr "لا يمكن إزالة ارتباط التخزين. يحصل حساب التخزين على تحكم كامل في أموال حساب التداول، لذلك لا تتيح هذه الصفحة إجراءً لإنشاء الارتباط."
 
+#: src/components/trade/mobile/mobile-position-sort.tsx
+msgid "A to Z"
+msgstr "من A إلى Z"
+
 #: src/components/trade/components/establish-connection-modal.tsx
 #: src/lib/errors/action-error.ts
 msgid "A trading connection is already being established in another tab. Finish or cancel it there before trying again."
@@ -2647,6 +2651,10 @@ msgstr "أيام المتابعة"
 msgid "Decline"
 msgstr "رفض"
 
+#: src/components/trade/mobile/mobile-position-sort.tsx
+msgid "Default"
+msgstr "الافتراضي"
+
 #: src/components/trade/chart/token-selector-content.tsx
 msgid "Defi"
 msgstr "Defi"
@@ -4105,6 +4113,10 @@ msgstr "إخفاء الصغيرة"
 msgid "High leverage significantly increases liquidation risk. Use with caution."
 msgstr "الرافعة المالية العالية تزيد بشكل كبير من مخاطر التصفية. استخدمها بحذر."
 
+#: src/components/trade/mobile/mobile-position-sort.tsx
+msgid "High to low"
+msgstr "من الأعلى إلى الأدنى"
+
 #: src/components/trade/mobile/mobile-twap-history-list.tsx
 #: src/components/trade/positions/twap-history-table.tsx
 msgid "Highest / Lowest Price"
@@ -4978,6 +4990,10 @@ msgstr "الخسارة"
 msgid "Low balance"
 msgstr "رصيد منخفض"
 
+#: src/components/trade/mobile/mobile-position-sort.tsx
+msgid "Low to high"
+msgstr "من الأدنى إلى الأعلى"
+
 #: src/components/earn/earn-view.tsx
 msgid "LTV"
 msgstr "LTV"
@@ -5105,6 +5121,7 @@ msgstr "سعر العلامة: يُستخدم لحسابات الهامش، وا
 #: src/components/trade/mobile/mobile-orders-history-tab.tsx
 #: src/components/trade/mobile/mobile-orders-tab.tsx
 #: src/components/trade/mobile/mobile-position-card.tsx
+#: src/components/trade/mobile/mobile-position-sort.tsx
 #: src/components/trade/positions/orders-tab.tsx
 #: src/components/trade/positions/position-market-filter.tsx
 #: src/components/trade/positions/position-reverse-confirmation-modal.tsx
@@ -6599,6 +6616,7 @@ msgstr "بيانات خزنة مؤقتة لأغراض المراجعة المر�
 #: src/components/trade-history/trade-history-page.tsx
 #: src/components/trade/chart/use-tradingview-overlay-lines.ts
 #: src/components/trade/mobile/mobile-history-tab.tsx
+#: src/components/trade/mobile/mobile-position-sort.tsx
 #: src/components/trade/positions/history-tab.tsx
 #: src/components/trade/positions/history-tab.tsx
 #: src/components/vaults/vault-detail-view.tsx
@@ -6746,6 +6764,10 @@ msgstr "جني الربح / وقف الخسارة للمركز"
 #: src/components/trade/positions/orders-tab.tsx
 msgid "Position TP/SL orders must be edited from the position controls."
 msgstr "يجب تعديل أوامر TP/SL الخاصة بالمركز من عناصر التحكم في المركز."
+
+#: src/components/trade/mobile/mobile-position-sort.tsx
+msgid "Position value"
+msgstr "قيمة المركز"
 
 #: src/components/trade/mobile/mobile-position-card.tsx
 #: src/components/trade/positions/positions-tab.tsx
@@ -7834,6 +7856,10 @@ msgstr "المخاطرة/العائد"
 msgid "RO"
 msgstr "RO"
 
+#: src/components/trade/mobile/mobile-position-sort.tsx
+msgid "ROE"
+msgstr "ROE"
+
 #: src/components/leaderboard/leaderboard-view.tsx
 msgid "ROI"
 msgstr "العائد على الاستثمار"
@@ -8525,6 +8551,42 @@ msgstr "ترتيب لوحة المتصدرين"
 #: src/components/funding-comparison/funding-comparison-view.tsx
 msgid "Sort markets"
 msgstr "ترتيب الأسواق"
+
+#: src/components/trade/mobile/mobile-position-sort.tsx
+msgid "Sort positions: Default"
+msgstr "ترتيب المراكز: الافتراضي"
+
+#: src/components/trade/mobile/mobile-position-sort.tsx
+msgid "Sort positions: Market, A to Z"
+msgstr "ترتيب المراكز: السوق، من A إلى Z"
+
+#: src/components/trade/mobile/mobile-position-sort.tsx
+msgid "Sort positions: Market, Z to A"
+msgstr "ترتيب المراكز: السوق، من Z إلى A"
+
+#: src/components/trade/mobile/mobile-position-sort.tsx
+msgid "Sort positions: PNL, high to low"
+msgstr "ترتيب المراكز: الربح والخسارة، من الأعلى إلى الأدنى"
+
+#: src/components/trade/mobile/mobile-position-sort.tsx
+msgid "Sort positions: PNL, low to high"
+msgstr "ترتيب المراكز: الربح والخسارة، من الأدنى إلى الأعلى"
+
+#: src/components/trade/mobile/mobile-position-sort.tsx
+msgid "Sort positions: Position value, high to low"
+msgstr "ترتيب المراكز: قيمة المركز، من الأعلى إلى الأدنى"
+
+#: src/components/trade/mobile/mobile-position-sort.tsx
+msgid "Sort positions: Position value, low to high"
+msgstr "ترتيب المراكز: قيمة المركز، من الأدنى إلى الأعلى"
+
+#: src/components/trade/mobile/mobile-position-sort.tsx
+msgid "Sort positions: ROE, high to low"
+msgstr "ترتيب المراكز: ROE، من الأعلى إلى الأدنى"
+
+#: src/components/trade/mobile/mobile-position-sort.tsx
+msgid "Sort positions: ROE, low to high"
+msgstr "ترتيب المراكز: ROE، من الأدنى إلى الأعلى"
 
 #. placeholder {0}: getColumnSortLabel(sorting[0].id)
 #: src/components/trade/chart/token-selector-content.tsx
@@ -12071,3 +12133,7 @@ msgstr "جارٍ معالجة معاملتك"
 #: src/lib/trade/privy-fiat-funding-feedback.ts
 msgid "Your wallet session changed, so the card purchase did not open. Reconnect your wallet and try again."
 msgstr "تغيّرت جلسة محفظتك، لذلك لم يُفتح الشراء بالبطاقة. أعد ربط محفظتك وحاول مرة أخرى."
+
+#: src/components/trade/mobile/mobile-position-sort.tsx
+msgid "Z to A"
+msgstr "من Z إلى A"

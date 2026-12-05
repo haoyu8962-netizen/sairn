@@ -86,6 +86,84 @@ export function getTotalPositionUnrealizedPnl(positions: readonly PositionPnlInp
 	return total.toString();
 }
 
+export type PositionSortKey = "default" | "pnl" | "roe" | "positionValue" | "market";
+export type PositionSortDirection = "desc" | "asc";
+
+export interface PositionSort {
+	key: PositionSortKey;
+	direction: PositionSortDirection;
+}
+
+interface SortablePosition {
+	unrealizedPnl: string;
+	returnOnEquity: string;
+	positionValue: string;
+}
+
+export const DEFAULT_POSITION_SORT: PositionSort = { key: "default", direction: "desc" };
+
+export function getInitialPositionSortDirection(key: PositionSortKey): PositionSortDirection {
+	return key === "market" ? "asc" : "desc";
+}
+
+export function selectPositionSortKey(key: PositionSortKey): PositionSort {
+	return { key, direction: getInitialPositionSortDirection(key) };
+}
+
+function compareCodePoints(left: string, right: string): number {
+	const leftPoints = Array.from(left);
+	const rightPoints = Array.from(right);
+	const length = Math.min(leftPoints.length, rightPoints.length);
+	for (let index = 0; index < length; index += 1) {
+		const difference = (leftPoints[index].codePointAt(0) ?? 0) - (rightPoints[index].codePointAt(0) ?? 0);
+		if (difference !== 0) return difference;
+	}
+	return leftPoints.length - rightPoints.length;
+}
+
+function readNumericSortValue(position: SortablePosition, key: "pnl" | "roe" | "positionValue"): Big | null {
+	if (key === "pnl") return toBig(position.unrealizedPnl);
+	if (key === "roe") return toBig(position.returnOnEquity);
+	return toBig(position.positionValue);
+}
+
+/**
+ * Orders positions for display only. `default` returns the input untouched. Numeric keys compare the protocol
+ * decimal strings with Big.js; collateral differs between HIP-3 DEXs and is compared without conversion. Market
+ * names compare case-insensitively by code point. Missing or unparsable values sort last in both directions, and
+ * equal values keep their source order.
+ */
+export function sortPositions<T extends SortablePosition>(
+	positions: readonly T[],
+	sort: PositionSort,
+	getMarketName: (position: T) => string | null | undefined,
+): readonly T[] {
+	const { key } = sort;
+	if (key === "default") return positions;
+	const sign = sort.direction === "asc" ? 1 : -1;
+	const entries = positions.map((position, index) => {
+		if (key === "market") {
+			const name = getMarketName(position);
+			return { position, index, name: name ? name.toLowerCase() : null, value: null };
+		}
+		return { position, index, name: null, value: readNumericSortValue(position, key) };
+	});
+	entries.sort((left, right) => {
+		const leftMissing = key === "market" ? left.name === null : left.value === null;
+		const rightMissing = key === "market" ? right.name === null : right.value === null;
+		if (leftMissing || rightMissing) {
+			if (leftMissing && rightMissing) return left.index - right.index;
+			return leftMissing ? 1 : -1;
+		}
+		const difference =
+			key === "market"
+				? compareCodePoints(left.name ?? "", right.name ?? "")
+				: (left.value as Big).cmp(right.value as Big);
+		return difference === 0 ? left.index - right.index : sign * difference;
+	});
+	return entries.map((entry) => entry.position);
+}
+
 export function getPositionFundingPayment(sinceOpen: string): string | null {
 	const funding = toBig(sinceOpen);
 	return funding ? funding.times(-1).toFixed() : null;

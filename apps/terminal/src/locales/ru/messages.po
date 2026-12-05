@@ -327,6 +327,10 @@ msgstr "Для ордера на разворот позиции недосту�
 msgid "A staking link cannot be removed. The staking account gains full control of the trading account's funds, so this page does not offer a link action."
 msgstr "Привязку стейкинга нельзя удалить. Аккаунт стейкинга получает полный контроль над средствами торгового аккаунта, поэтому на этой странице нет действия привязки."
 
+#: src/components/trade/mobile/mobile-position-sort.tsx
+msgid "A to Z"
+msgstr "От А до Я"
+
 #: src/components/trade/components/establish-connection-modal.tsx
 #: src/lib/errors/action-error.ts
 msgid "A trading connection is already being established in another tab. Finish or cancel it there before trying again."
@@ -2346,6 +2350,10 @@ msgstr "Дней участия"
 msgid "Decline"
 msgstr "Отклонить"
 
+#: src/components/trade/mobile/mobile-position-sort.tsx
+msgid "Default"
+msgstr "По умолчанию"
+
 #: src/components/trade/chart/token-selector-content.tsx
 msgid "Defi"
 msgstr "Defi"
@@ -3633,6 +3641,10 @@ msgstr "Скрыть мелкие"
 msgid "High leverage significantly increases liquidation risk. Use with caution."
 msgstr "Высокое плечо значительно повышает риск ликвидации. Используйте с осторожностью."
 
+#: src/components/trade/mobile/mobile-position-sort.tsx
+msgid "High to low"
+msgstr "По убыванию"
+
 #: src/components/trade/mobile/mobile-twap-history-list.tsx
 #: src/components/trade/positions/twap-history-table.tsx
 msgid "Highest / Lowest Price"
@@ -4382,6 +4394,10 @@ msgstr "Убыток"
 msgid "Low balance"
 msgstr "Низкий баланс"
 
+#: src/components/trade/mobile/mobile-position-sort.tsx
+msgid "Low to high"
+msgstr "По возрастанию"
+
 #: src/components/earn/earn-view.tsx
 msgid "LTV"
 msgstr "LTV"
@@ -4493,6 +4509,7 @@ msgstr "Цена маркировки: используется для расч�
 #: src/components/trade/mobile/mobile-orders-history-tab.tsx
 #: src/components/trade/mobile/mobile-orders-tab.tsx
 #: src/components/trade/mobile/mobile-position-card.tsx
+#: src/components/trade/mobile/mobile-position-sort.tsx
 #: src/components/trade/positions/orders-tab.tsx
 #: src/components/trade/positions/position-market-filter.tsx
 #: src/components/trade/positions/position-reverse-confirmation-modal.tsx
@@ -5811,6 +5828,7 @@ msgstr "Тестовые данные хранилищ для визуально
 #: src/components/trade-history/trade-history-page.tsx
 #: src/components/trade/chart/use-tradingview-overlay-lines.ts
 #: src/components/trade/mobile/mobile-history-tab.tsx
+#: src/components/trade/mobile/mobile-position-sort.tsx
 #: src/components/trade/positions/history-tab.tsx
 #: src/components/trade/positions/history-tab.tsx
 #: src/components/vaults/vault-detail-view.tsx
@@ -5954,6 +5972,10 @@ msgstr "TP/SL позиции"
 #: src/components/trade/positions/orders-tab.tsx
 msgid "Position TP/SL orders must be edited from the position controls."
 msgstr "Ордера TP/SL для позиции необходимо редактировать через элементы управления позицией."
+
+#: src/components/trade/mobile/mobile-position-sort.tsx
+msgid "Position value"
+msgstr "Стоимость позиции"
 
 #: src/components/trade/mobile/mobile-position-card.tsx
 #: src/components/trade/positions/positions-tab.tsx
@@ -6888,6 +6910,10 @@ msgstr "Риск/прибыль"
 msgid "RO"
 msgstr "RO"
 
+#: src/components/trade/mobile/mobile-position-sort.tsx
+msgid "ROE"
+msgstr "ROE"
+
 #: src/components/leaderboard/leaderboard-view.tsx
 msgid "ROI"
 msgstr "ROI"
@@ -7518,6 +7544,42 @@ msgstr "Сортировать рейтинг"
 #: src/components/funding-comparison/funding-comparison-view.tsx
 msgid "Sort markets"
 msgstr "Сортировать рынки"
+
+#: src/components/trade/mobile/mobile-position-sort.tsx
+msgid "Sort positions: Default"
+msgstr "Сортировка позиций: по умолчанию"
+
+#: src/components/trade/mobile/mobile-position-sort.tsx
+msgid "Sort positions: Market, A to Z"
+msgstr "Сортировка позиций: рынок, от А до Я"
+
+#: src/components/trade/mobile/mobile-position-sort.tsx
+msgid "Sort positions: Market, Z to A"
+msgstr "Сортировка позиций: рынок, от Я до А"
+
+#: src/components/trade/mobile/mobile-position-sort.tsx
+msgid "Sort positions: PNL, high to low"
+msgstr "Сортировка позиций: PnL, по убыванию"
+
+#: src/components/trade/mobile/mobile-position-sort.tsx
+msgid "Sort positions: PNL, low to high"
+msgstr "Сортировка позиций: PnL, по возрастанию"
+
+#: src/components/trade/mobile/mobile-position-sort.tsx
+msgid "Sort positions: Position value, high to low"
+msgstr "Сортировка позиций: стоимость позиции, по убыванию"
+
+#: src/components/trade/mobile/mobile-position-sort.tsx
+msgid "Sort positions: Position value, low to high"
+msgstr "Сортировка позиций: стоимость позиции, по возрастанию"
+
+#: src/components/trade/mobile/mobile-position-sort.tsx
+msgid "Sort positions: ROE, high to low"
+msgstr "Сортировка позиций: ROE, по убыванию"
+
+#: src/components/trade/mobile/mobile-position-sort.tsx
+msgid "Sort positions: ROE, low to high"
+msgstr "Сортировка позиций: ROE, по возрастанию"
 
 #. placeholder {0}: getColumnSortLabel(sorting[0].id)
 #: src/components/trade/chart/token-selector-content.tsx
@@ -10548,3 +10610,7 @@ msgstr "Ваша транзакция обрабатывается"
 #: src/lib/trade/privy-fiat-funding-feedback.ts
 msgid "Your wallet session changed, so the card purchase did not open. Reconnect your wallet and try again."
 msgstr "Сессия вашего кошелька изменилась, поэтому покупка картой не открылась. Переподключите кошелек и повторите попытку."
+
+#: src/components/trade/mobile/mobile-position-sort.tsx
+msgid "Z to A"
+msgstr "От Я до А"

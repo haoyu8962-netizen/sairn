@@ -5,7 +5,7 @@ import { useMemo } from "react";
 import { warmPositionMarketCloseSubmitHost } from "@/components/trade/components/position-market-close-submit-host-loader";
 import { DataPendingState } from "@/components/ui/data-pending-state";
 import { HL_ALL_DEXS } from "@/config/app";
-import { ALL_POSITION_MARKETS, filterPositions } from "@/domain/trade/position-toolbar";
+import { ALL_POSITION_MARKETS, filterPositions, sortPositions } from "@/domain/trade/position-toolbar";
 import { useMarketNavigation } from "@/hooks/trade/use-market-navigation";
 import { useOwnerScopedSelection } from "@/hooks/trade/use-owner-scoped-selection";
 import { usePositionCloseAllAction } from "@/hooks/trade/use-position-close-all-action";
@@ -14,6 +14,7 @@ import { useGeoRestriction } from "@/hooks/use-geo-restriction";
 import { useWalletSession } from "@/hooks/wallet/use-wallet-session";
 import { cn } from "@/lib/cn";
 import { useHyperliquid, useMarkets, useMarketsInfo, useSubscription, useUserPositions } from "@/lib/hyperliquid";
+import { getMarketListLabel } from "@/lib/hyperliquid/markets/helper";
 import { buildTpSlOrdersByCoin } from "@/lib/trade/open-orders";
 import type { Side } from "@/lib/trade/types";
 import { useOrderEntryActions } from "@/stores/use-order-entry-store";
@@ -30,6 +31,7 @@ import { PositionFilterToolbar } from "../positions/position-filter-toolbar";
 import { PositionPnlShareModal } from "../positions/position-pnl-share-modal";
 import { MobilePositionActions } from "./mobile-position-actions";
 import { MobilePositionCard } from "./mobile-position-card";
+import { MobilePositionSort } from "./mobile-position-sort";
 import type { MobileDataScrollMode } from "./mobile-positions-view";
 import { useMobileAccountViewIdentity } from "./use-mobile-account-view-identity";
 import type { MobileDisclosureSetState } from "./use-mobile-disclosure-set";
@@ -100,6 +102,9 @@ export function MobilePositionsTab({ scrollMode = "contained", disclosureState, 
 	const filteredPositionKeys = filteredPositions.map(
 		(position) => `${ownerKey ?? "disconnected"}:${position.dex}:${position.coin}`,
 	);
+	const sortedPositions = sortPositions(filteredPositions, positionFilters.sort, (position) =>
+		getMarketListLabel(markets.getMarket(position.coin), position.coin),
+	);
 	const positionsDisclosure = disclosureState.createController(filteredPositionKeys);
 	const { expandedKeys: expandedPositionKeys, setExpanded: setPositionExpanded } = positionsDisclosure;
 
@@ -164,7 +169,12 @@ export function MobilePositionsTab({ scrollMode = "contained", disclosureState, 
 					className="min-w-0 flex-1 overflow-x-auto overflow-y-hidden py-2 scrollbar-none"
 					data-testid="mobile-position-filters-scroll"
 				>
-					<div className="w-max">
+					<div className="flex w-max items-center gap-1.5">
+						<MobilePositionSort
+							sort={positionFilters.sort}
+							onSortChange={positionFilters.setSort}
+							disabled={disabled}
+						/>
 						<PositionFilterToolbar
 							direction={positionFilters.direction}
 							margin={positionFilters.margin}
@@ -252,7 +262,7 @@ export function MobilePositionsTab({ scrollMode = "contained", disclosureState, 
 							{t`No positions match the selected filters.`}
 						</div>
 					) : null}
-					{filteredPositions.map((p) => {
+					{sortedPositions.map((p) => {
 						const assetId = markets.getAssetId(p.coin);
 						const isMarketClosePending = positionMarketClose.pendingAssetId === assetId;
 						const isRowClosing = isMarketClosePending;

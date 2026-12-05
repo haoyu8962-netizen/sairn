@@ -327,6 +327,10 @@ msgstr "반전 주문에는 신뢰할 수 있는 거래 전 청산가를 제공�
 msgid "A staking link cannot be removed. The staking account gains full control of the trading account's funds, so this page does not offer a link action."
 msgstr "스테이킹 연결은 제거할 수 없습니다. 스테이킹 계정이 거래 계정의 자금에 대한 모든 제어 권한을 갖게 되므로 이 페이지에서는 연결 작업을 제공하지 않습니다."
 
+#: src/components/trade/mobile/mobile-position-sort.tsx
+msgid "A to Z"
+msgstr "A부터 Z"
+
 #: src/components/trade/components/establish-connection-modal.tsx
 #: src/lib/errors/action-error.ts
 msgid "A trading connection is already being established in another tab. Finish or cancel it there before trying again."
@@ -2346,6 +2350,10 @@ msgstr "팔로우 일수"
 msgid "Decline"
 msgstr "거부"
 
+#: src/components/trade/mobile/mobile-position-sort.tsx
+msgid "Default"
+msgstr "기본"
+
 #: src/components/trade/chart/token-selector-content.tsx
 msgid "Defi"
 msgstr "Defi"
@@ -3633,6 +3641,10 @@ msgstr "소액 숨기기"
 msgid "High leverage significantly increases liquidation risk. Use with caution."
 msgstr "높은 레버리지는 강제청산 위험을 크게 높입니다. 주의해서 사용하세요."
 
+#: src/components/trade/mobile/mobile-position-sort.tsx
+msgid "High to low"
+msgstr "높은 순"
+
 #: src/components/trade/mobile/mobile-twap-history-list.tsx
 #: src/components/trade/positions/twap-history-table.tsx
 msgid "Highest / Lowest Price"
@@ -4382,6 +4394,10 @@ msgstr "손실"
 msgid "Low balance"
 msgstr "잔고 부족"
 
+#: src/components/trade/mobile/mobile-position-sort.tsx
+msgid "Low to high"
+msgstr "낮은 순"
+
 #: src/components/earn/earn-view.tsx
 msgid "LTV"
 msgstr "LTV"
@@ -4493,6 +4509,7 @@ msgstr "마크 가격: 증거금 계산, 미실현 손익, 강제청산 및 TP/S
 #: src/components/trade/mobile/mobile-orders-history-tab.tsx
 #: src/components/trade/mobile/mobile-orders-tab.tsx
 #: src/components/trade/mobile/mobile-position-card.tsx
+#: src/components/trade/mobile/mobile-position-sort.tsx
 #: src/components/trade/positions/orders-tab.tsx
 #: src/components/trade/positions/position-market-filter.tsx
 #: src/components/trade/positions/position-reverse-confirmation-modal.tsx
@@ -5811,6 +5828,7 @@ msgstr "시각적 검토를 위한 임시 볼트 데이터입니다."
 #: src/components/trade-history/trade-history-page.tsx
 #: src/components/trade/chart/use-tradingview-overlay-lines.ts
 #: src/components/trade/mobile/mobile-history-tab.tsx
+#: src/components/trade/mobile/mobile-position-sort.tsx
 #: src/components/trade/positions/history-tab.tsx
 #: src/components/trade/positions/history-tab.tsx
 #: src/components/vaults/vault-detail-view.tsx
@@ -5954,6 +5972,10 @@ msgstr "포지션 TP/SL"
 #: src/components/trade/positions/orders-tab.tsx
 msgid "Position TP/SL orders must be edited from the position controls."
 msgstr "포지션 TP/SL 주문은 포지션 메뉴에서 수정해야 합니다."
+
+#: src/components/trade/mobile/mobile-position-sort.tsx
+msgid "Position value"
+msgstr "포지션 가치"
 
 #: src/components/trade/mobile/mobile-position-card.tsx
 #: src/components/trade/positions/positions-tab.tsx
@@ -6888,6 +6910,10 @@ msgstr "위험/수익"
 msgid "RO"
 msgstr "RO"
 
+#: src/components/trade/mobile/mobile-position-sort.tsx
+msgid "ROE"
+msgstr "ROE"
+
 #: src/components/leaderboard/leaderboard-view.tsx
 msgid "ROI"
 msgstr "ROI"
@@ -7518,6 +7544,42 @@ msgstr "리더보드 정렬"
 #: src/components/funding-comparison/funding-comparison-view.tsx
 msgid "Sort markets"
 msgstr "마켓 정렬"
+
+#: src/components/trade/mobile/mobile-position-sort.tsx
+msgid "Sort positions: Default"
+msgstr "포지션 정렬: 기본"
+
+#: src/components/trade/mobile/mobile-position-sort.tsx
+msgid "Sort positions: Market, A to Z"
+msgstr "포지션 정렬: 마켓, A부터 Z"
+
+#: src/components/trade/mobile/mobile-position-sort.tsx
+msgid "Sort positions: Market, Z to A"
+msgstr "포지션 정렬: 마켓, Z부터 A"
+
+#: src/components/trade/mobile/mobile-position-sort.tsx
+msgid "Sort positions: PNL, high to low"
+msgstr "포지션 정렬: 손익, 높은 순"
+
+#: src/components/trade/mobile/mobile-position-sort.tsx
+msgid "Sort positions: PNL, low to high"
+msgstr "포지션 정렬: 손익, 낮은 순"
+
+#: src/components/trade/mobile/mobile-position-sort.tsx
+msgid "Sort positions: Position value, high to low"
+msgstr "포지션 정렬: 포지션 가치, 높은 순"
+
+#: src/components/trade/mobile/mobile-position-sort.tsx
+msgid "Sort positions: Position value, low to high"
+msgstr "포지션 정렬: 포지션 가치, 낮은 순"
+
+#: src/components/trade/mobile/mobile-position-sort.tsx
+msgid "Sort positions: ROE, high to low"
+msgstr "포지션 정렬: ROE, 높은 순"
+
+#: src/components/trade/mobile/mobile-position-sort.tsx
+msgid "Sort positions: ROE, low to high"
+msgstr "포지션 정렬: ROE, 낮은 순"
 
 #. placeholder {0}: getColumnSortLabel(sorting[0].id)
 #: src/components/trade/chart/token-selector-content.tsx
@@ -10548,3 +10610,7 @@ msgstr "트랜잭션을 처리 중입니다"
 #: src/lib/trade/privy-fiat-funding-feedback.ts
 msgid "Your wallet session changed, so the card purchase did not open. Reconnect your wallet and try again."
 msgstr "지갑 세션이 변경되어 카드 구매 화면이 열리지 않았습니다. 지갑을 다시 연결한 후 다시 시도하세요."
+
+#: src/components/trade/mobile/mobile-position-sort.tsx
+msgid "Z to A"
+msgstr "Z부터 A"

@@ -131,7 +131,10 @@ async function openTab(page: Page, width: number, tab: string) {
 async function expandCards(page: Page, width: number) {
 	if (isDesktop(width)) return;
 	const collapsed = page.locator(`${accountRoot(width)} ${PHONE_CARD} button[aria-expanded="false"]`);
-	while ((await collapsed.count()) > 0) await collapsed.first().click();
+	// A phone position card's share button sits right after its PnL, and its 44px hit area may cover the middle of the
+	// card's disclosure button (docs/mobile-positions-one-row-spec.md §3.1), so the press goes to the padding at the
+	// button's top-left corner, which no control of any card covers in either direction.
+	while ((await collapsed.count()) > 0) await collapsed.first().click({ position: { x: 8, y: 8 } });
 }
 
 /** Index of each row control among the account root's buttons, read in English. */

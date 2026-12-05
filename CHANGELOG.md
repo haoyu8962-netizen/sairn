@@ -8,6 +8,11 @@ changes, not evidence that a build has been deployed or accepted on real devices
 
 ### Added
 
+- Sorting for phone positions: an icon at the start of the Positions filter row sorts the cards by PNL, ROE,
+  position value or market name, high to low or low to high (A to Z or Z to A for markets). Default keeps the
+  existing order. Sorting changes only the order of the cards: filters, expanded cards and Close all are
+  unaffected. It resets when the account or network changes and is not saved. HIP-3 positions are compared by
+  their raw amounts, whatever their collateral.
 - Traditional Chinese descriptions in the spot asset information dialog. In Traditional Chinese the dialog used
   to show only the local copy of a few assets or the generic market sentence; it now shows a reviewed Taiwanese
   translation of Hyperliquid's descriptions, keeps the reviewed local copy for HYPE, SPCXD, UBTC and USOL, and never
@@ -90,6 +95,14 @@ changes, not evidence that a build has been deployed or accepted on real devices
 
 ### Changed
 
+- Phone position cards show Market, Size and PNL on one row when the card is wide enough (375 and 390px phones
+  on the Trade and Portfolio pages); narrower cards, such as on 320px phones, keep PNL on a second row. Numbers
+  never break or truncate: a value that does not fit moves to the next line as a whole. The Size unit is smaller
+  and lighter, and the share icon follows the PNL directly.
+- The phone account cards' expand arrow points down and turns up when a card opens (positions, open orders,
+  trade history, order history and funding), in both reading directions.
+- The phone Positions toolbar shows Expand all / Collapse all as an icon button and Close all as a small red
+  outlined button at the end of the row; their names, conditions and behaviour are unchanged.
 - Dark theme: the TradingView chart's toolbars, dialogs (Indicators, Chart settings and the others), drop-down
   menus, tooltips and inputs now use the terminal background colour instead of the raised navy-grey, so the chart
   reads as one surface with the rest of the terminal; dialogs, menus and tooltips get a thin outline as their edge.

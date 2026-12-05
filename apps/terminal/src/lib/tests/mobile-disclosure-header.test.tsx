@@ -42,11 +42,15 @@ describe("MobileDisclosureHeader", () => {
 		expect(trigger?.getAttribute("aria-expanded")).toBe("false");
 		expect(trigger?.parentElement?.className).toContain("min-h-11");
 		expect(container.querySelector("path")?.getAttribute("stroke-width")).toBe("2");
+		expect(container.querySelector("svg")?.className.baseVal).not.toMatch(/rotate-|rtl:/);
+		expect(container.querySelector("svg")?.className.baseVal).toContain("duration-200");
+		expect(container.querySelector("svg")?.className.baseVal).toContain("motion-reduce:transition-none");
 
 		act(() => trigger?.click());
 
 		expect(trigger?.getAttribute("aria-label")).toBe("Collapse market details");
 		expect(trigger?.getAttribute("aria-expanded")).toBe("true");
-		expect(container.querySelector("svg")?.className.baseVal).toContain("rotate-90");
+		expect(container.querySelector("svg")?.className.baseVal).toContain("rotate-180");
+		expect(container.querySelector("svg")?.className.baseVal).not.toMatch(/rotate-90|rtl:/);
 	});
 });

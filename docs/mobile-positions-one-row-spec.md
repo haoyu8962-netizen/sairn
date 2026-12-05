@@ -1,6 +1,6 @@
 # 手机持仓列表：一行式卡片头部、工具栏与排序（规格）
 
-状态：规格，实施中（2026-12-04 起草，2026-12-05 按第 1 节末尾的实测修订；分支 `feat/mobile-positions-one-row`，基于 `main` `0a235de8b`）。实施后把本节改成实际状态，并把验证结果写进任务记录，不写在这里。
+状态：已实施，未提交（2026-12-04 起草，2026-12-05 按第 1 节末尾的实测修订并实施；分支 `feat/mobile-positions-one-row`，基于 `main` `0a235de8b`）。一行排法的阈值是 `--container-position-card-one-row: 310px`（卡片边框内的宽度，`apps/terminal/src/styles.css`）。验证结果、实施中的决定与没有测到的部分见任务记录 [`docs/work-memory/sessions/2026-12-05-mobile-positions-one-row.md`](work-memory/sessions/2026-12-05-mobile-positions-one-row.md)。
 
 范围：手机布局（`MOBILE_MEDIA_QUERY`，1000px 及以下）的持仓列表，即交易页账户区的 Positions 页签，以及复用同一组卡片的资产组合页。不含桌面持仓表，不含持仓卡片展开后的详情与底部操作，不含其它账户页签的列表内容。
 
@@ -91,7 +91,7 @@
 
 **C7 不改行为。** 不改任何签名、下单、平仓、筛选、会话、数据新鲜度的判断；不改 `usePositionDialogActions`、Close all 的提交路径、分享弹窗。钱包会话解析中（`useWalletSession().isResolving`）时工具栏的现有表现不变。
 
-**C8 翻译。** 所有新文案用 Lingui 写在渲染路径上（`docs/i18n-presentation.md`），英文源文案里不写带千分位的数字。12 种语言的目录都要补齐译文，`catalog-completeness-contract` 必须通过。无障碍名称里的当前排序用占位符拼，不拼接已翻译的片段。
+**C8 翻译。** 所有新文案用 Lingui 写在渲染路径上（`docs/i18n-presentation.md`），英文源文案里不写带千分位的数字。12 种语言的目录都要补齐译文，`catalog-completeness-contract` 必须通过。无障碍名称里的当前排序不拼接已翻译的片段：每种排序项与顺序的组合是一条完整的消息（实现时由占位符改为整句，译者能按语序翻译）。
 
 **C9 RTL。** 用逻辑属性（`ps-*`、`pe-*`、`ms-*`、`text-start`）；数值段保持各自的从左到右隔离。回报率换行后与金额在行内起点对齐，两种书写方向都是。
 

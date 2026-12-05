@@ -5,6 +5,7 @@ import { Responsive, useContainerWidth } from "react-grid-layout";
 import { useDesktopGridLayout } from "@/components/trade/layout/use-desktop-grid-layout";
 import { MobilePositionsView } from "@/components/trade/mobile/mobile-positions-view";
 import { PositionsPanel } from "@/components/trade/positions/positions-panel";
+import { DASHBOARD_MAIN_CLASS } from "@/config/dashboard-frames";
 import { useIsMobile } from "@/hooks/use-mobile";
 import { createI18nRoot } from "@/lib/tests/harness/react";
 import { messages as ar } from "@/locales/ar/messages.po";
@@ -49,9 +50,26 @@ function DesktopWorkspace() {
 	);
 }
 
+function PortfolioSurface() {
+	return (
+		<div className="min-h-svh bg-portfolio-canvas font-sans text-fg">
+			<main data-panel="mobileAccount" className={DASHBOARD_MAIN_CLASS}>
+				<section className="mt-2 overflow-hidden rounded-24 bg-surface shadow-raised">
+					<MobilePositionsView
+						className="min-h-80 py-1 [&_[data-account-card]]:rounded-16"
+						scrollMode="page"
+						includeBottomNavSpacer={false}
+					/>
+				</section>
+			</main>
+		</div>
+	);
+}
+
 function Fixture() {
 	const mobile = useIsMobile();
 	if (!mobile) return <DesktopWorkspace />;
+	if (surface === "portfolio") return <PortfolioSurface />;
 	return (
 		<main data-panel="mobileAccount" className="min-h-svh bg-background text-fg">
 			<MobilePositionsView scrollMode="page" includeBottomNavSpacer={false} />
@@ -63,6 +81,7 @@ const root = document.getElementById("root");
 if (!root) throw new Error("Missing fixture root");
 const params = new URLSearchParams(location.search);
 const locale = params.get("locale") ?? "en";
+const surface = params.get("surface") ?? "trade";
 if (!Object.hasOwn(catalogs, locale)) throw new Error(`Fixture has no catalog for ${locale}`);
 i18n.loadAndActivate({ locale, messages: catalogs[locale as keyof typeof catalogs] });
 document.documentElement.lang = locale;

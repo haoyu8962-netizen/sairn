@@ -124,6 +124,12 @@
   --color-restricted: #aa112f;
   --color-on-restricted: #ffffff;
 
+  /* ---- Container query sizes ----
+     Narrowest phone position card (its content box) that lays the header out on one row
+     (Market, Size, PNL); narrower cards keep two rows. Measured in every interface language
+     (docs/layout-integrity.md, 手机持仓卡片的盈亏). Variant: @position-card-one-row/position-card. */
+  --container-position-card-one-row: 310px;
+
   /* ---- Spacing Base (4px grid) ---- */
   --spacing: 4px;
 
