@@ -10,7 +10,7 @@
   "summary": "按 docs/mobile-positions-one-row-spec.md 实现：持仓卡片头部按卡片自身宽度（容器查询，阈值 --container-position-card-one-row: 310px）在一行三列与两行之间切换，375/390 宽交易页与资产组合页一行、320 宽两行；Size 拆成数字与小一号的单位；分享按钮改为 14px 图标加 44px 伪元素命中区；五处手机卡片的箭头改为向下；持仓工具栏的展开/收起改为图标按钮、Close all 改为危险色描边小按钮；新增排序（Default、PNL、ROE、Position value、Market，两个方向）。阈值来自 macOS Chrome 脚本读数，Linux 字体、WebKit、Firefox、真机都没有测。实现提交 1458a1695；Codex 只读审查后的修复在其后一个提交。",
   "thread": null,
   "baseCommit": "9329590e4",
-  "commits": ["1458a1695"],
+  "commits": ["1458a1695", "d0893ac7b"],
   "sources": [
     { "path": "docs/mobile-positions-one-row-spec.md" },
     { "path": "apps/terminal/src/components/trade/mobile/mobile-position-card.tsx" },
@@ -86,6 +86,10 @@ Codex（`gpt-6.2-sol`，只读，low）审查 `0a235de8b..1458a1695`，评分 7.
 - 规格状态行与「12 种语言」的说法已更正。
 
 修复后在工作区上运行：上述相关的 10 个 vitest 文件 228 通过；`typecheck` 通过；`position-close-all` 81 通过；`test:browser:account-tables` 16 通过。修复后没有重跑全量 vitest 与 `locale-dialogs`。排序后焦点留在入口、分享命中区的真实点按仍没有测试。
+
+### 体积预算（2026-12-05）
+
+PR #82 在 `d0893ac7b` 上的 CI：9 项通过，两项 `Build terminal` 因体积预算失败（总体积配对关超 341、配对开超 3,772 字节；交易页静态启动配对开超 387）。运营方 2026-12-05 批准「上调预算基线」。按 `docs/terminal-performance-baseline.md` 的配对构建做法，在两个临时工作树里构建 `main` `6b9983b52` 与「本分支合并 main」（本地合并提交，未推送），固定身份、无 `.env.local`、配对关与开各一次：总体积 +5,582 / +5,835，静态启动 +3,418 / +3,628。两条基线各按配对开的增量上调（总体积到 3,748,443，静态启动到 1,689,804），读数表与限制写在该文档 2026-12-05 一节。上调后用预算脚本复核配对开的分支产物：通过（总体积 +8,080、启动 +6,965）；`scripts/check-client-bundle-budget.test.mjs` 通过。只跑了一轮，没有清缓存重跑，没有 Linux 读数；桌面运行时增量配对开只剩 205 字节（`main` 236）。本分支与 `main` 无冲突，没有把 `main` 合进分支。
 
 ## 后续与替代关系
 
