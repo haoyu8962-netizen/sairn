@@ -7,6 +7,13 @@ const EXPORT_SCALE = 2;
 const QR_SIZE = 44;
 // The logo kit allows the lockup from 24 px high.
 const BRAND_LOCKUP = { x: 26, y: 18, height: 24 } as const;
+const PRICE_ROW = { left: 26, right: 282, gap: 16, markX: 144 } as const;
+
+export interface PositionPnlSharePriceLayout {
+	entryWidth: number;
+	markX: number;
+	markWidth: number;
+}
 
 const paletteVariables = {
 	card: "--position-share-card",
@@ -69,6 +76,28 @@ export function buildPositionPnlShareUrl(currentHref: string, marketName: string
 		shareUrl.searchParams.set("scope", "all");
 	}
 	return shareUrl.href;
+}
+
+export function layoutPositionPnlSharePrices(entryNatural: number, markNatural: number): PositionPnlSharePriceLayout {
+	const entry = measuredWidth(entryNatural);
+	const mark = measuredWidth(markNatural);
+	const available = PRICE_ROW.right - PRICE_ROW.left - PRICE_ROW.gap;
+	if (entry + mark <= available) {
+		const markX = Math.min(Math.max(PRICE_ROW.markX, PRICE_ROW.left + entry + PRICE_ROW.gap), PRICE_ROW.right - mark);
+		return {
+			entryWidth: Math.max(entry, markX - PRICE_ROW.gap - PRICE_ROW.left),
+			markX,
+			markWidth: Math.max(mark, PRICE_ROW.right - markX),
+		};
+	}
+
+	const entryWidth = Math.min(entry, Math.max(available / 2, available - mark));
+	const markX = PRICE_ROW.left + entryWidth + PRICE_ROW.gap;
+	return { entryWidth, markX, markWidth: PRICE_ROW.right - markX };
+}
+
+function measuredWidth(width: number): number {
+	return Number.isFinite(width) && width > 0 ? width : 0;
 }
 
 export function sanitizePositionPnlShareFilename(filename: string): string {
@@ -236,8 +265,28 @@ function drawShareCardContent(
 	context.fillStyle = palette.divider;
 	context.fillRect(26, 181, 308, 1);
 
-	drawPriceField(context, model.entryLabel, model.entryValue, 26, model.fontFamily, palette);
-	drawPriceField(context, model.markLabel, model.markValue, 144, model.fontFamily, palette);
+	const priceLayout = layoutPositionPnlSharePrices(
+		measurePriceField(context, model.entryLabel, model.entryValue, model.fontFamily),
+		measurePriceField(context, model.markLabel, model.markValue, model.fontFamily),
+	);
+	drawPriceField(
+		context,
+		model.entryLabel,
+		model.entryValue,
+		PRICE_ROW.left,
+		priceLayout.entryWidth,
+		model.fontFamily,
+		palette,
+	);
+	drawPriceField(
+		context,
+		model.markLabel,
+		model.markValue,
+		priceLayout.markX,
+		priceLayout.markWidth,
+		model.fontFamily,
+		palette,
+	);
 }
 
 function drawBrandLockup(context: CanvasRenderingContext2D, palette: PositionPnlSharePalette): void {
@@ -271,21 +320,34 @@ function drawDirectionBadge(
 	context.fillText(label, x + 8, y + 13);
 }
 
+function measurePriceField(
+	context: CanvasRenderingContext2D,
+	label: string,
+	value: string,
+	fontFamily: string,
+): number {
+	setFont(context, 500, 10, fontFamily);
+	const labelWidth = context.measureText(label).width;
+	setFont(context, 600, 13, fontFamily);
+	return Math.max(labelWidth, context.measureText(value).width);
+}
+
 function drawPriceField(
 	context: CanvasRenderingContext2D,
 	label: string,
 	value: string,
 	x: number,
+	maxWidth: number,
 	fontFamily: string,
 	palette: PositionPnlSharePalette,
 ): void {
 	context.textAlign = "left";
 	context.fillStyle = palette.muted;
 	setFont(context, 500, 10, fontFamily);
-	context.fillText(fitText(context, label, 102), x, 203);
+	context.fillText(fitText(context, label, maxWidth), x, 203);
 	context.fillStyle = palette.foreground;
 	setFont(context, 600, 13, fontFamily);
-	context.fillText(fitText(context, value, 102), x, 224);
+	context.fillText(fitText(context, value, maxWidth), x, 224);
 }
 
 function drawNetworkBadge(context: CanvasRenderingContext2D, label: string, palette: PositionPnlSharePalette): void {

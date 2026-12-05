@@ -105,6 +105,20 @@ interface Reading {
 	findings: SurfaceFinding[];
 	/** Text of every scanned surface, so a language can be checked against English and an empty scan fails. */
 	texts: Record<string, string>;
+	/** Border of the PNL share popup and the gap of its price row, read from the open dialog. */
+	shareChrome?: { borderWidths: string; priceGap: string };
+}
+
+/** The share popup is a transparent box around the card: it draws no border, and its price row keeps its gap. */
+function readShareChrome() {
+	const popup = document.querySelector('[data-testid="position-pnl-share-modal"]');
+	const prices = popup?.querySelector('[data-slot="position-share-prices"]');
+	if (!popup || !prices) throw new Error("The PNL share dialog is not open");
+	const style = getComputedStyle(popup);
+	return {
+		borderWidths: [style.borderTopWidth, style.borderRightWidth, style.borderBottomWidth, style.borderLeftWidth].join(" "),
+		priceGap: getComputedStyle(prices).columnGap,
+	};
 }
 
 async function scan(page: Page, surface: string, reading: Reading) {
@@ -170,6 +184,7 @@ async function readLocale(page: Page, width: Width, locale: Locale, rowIndices: 
 		await buttons.nth(index).click();
 		await markPopup(page, "dialog");
 		await scan(page, name, reading);
+		if (name === "pnl-share") reading.shareChrome = await page.evaluate(readShareChrome);
 		await closePopups(page);
 	}
 	for (const { name, button } of FIXTURE_DIALOGS) {
@@ -244,12 +259,15 @@ for (const width of WIDTHS) {
 		const surfaces = Object.keys(englishReading.texts);
 		for (const { name } of [...ROW_DIALOGS, ...FIXTURE_DIALOGS]) expect(surfaces).toContain(name);
 		for (const tab of MENU_REQUIRED[width]) expect(surfaces.some((surface) => surface.startsWith(`${tab}-menu-`)), tab).toBe(true);
+		const shareChrome = { borderWidths: "0px 0px 0px 0px", priceGap: isDesktop(width) ? "16px" : "18px" };
+		expect(englishReading.shareChrome).toEqual(shareChrome);
 		const englishKeys = new Set(english.map(key));
 		const report: Record<string, unknown> = { surfaces, en: english };
 		const localeOnly: Record<string, string[]> = {};
 		for (const locale of LOCALES.slice(1)) {
 			const localeReading = await readLocale(page, width, locale, rowIndices);
 			expect(Object.keys(localeReading.texts), `${locale} scans the same surfaces`).toEqual(surfaces);
+			expect(localeReading.shareChrome, `${locale} share popup`).toEqual(shareChrome);
 			for (const surface of ["market-close", "tpsl", "leverage", "transfer"]) {
 				expect(localeReading.texts[surface], `${locale} ${surface} is translated`).not.toBe(englishReading.texts[surface]);
 			}
