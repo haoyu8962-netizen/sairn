@@ -11,7 +11,6 @@ import { LanguageSwitcher } from "../header/language-switcher";
 import { UserMenu } from "../header/user-menu";
 import { MobileHeaderView } from "./mobile-header-view";
 import { MobileNavDrawer } from "./mobile-nav-drawer";
-import { observeMobileHeader } from "./observe-mobile-header";
 
 interface Props {
 	className?: string;
@@ -24,7 +23,6 @@ export function MobileHeader({ className }: Props) {
 
 	return (
 		<MobileHeaderView
-			ref={observeMobileHeader}
 			className={className}
 			drawer={<MobileNavDrawer />}
 			logo={

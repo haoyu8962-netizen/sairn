@@ -115,6 +115,20 @@ describe("Toaster configuration", () => {
 		expect(toaster?.style.getPropertyValue("--offset-bottom")).toContain("56px + 12px");
 		expect(toaster?.style.zIndex).toBe("var(--z-toast)");
 	});
+
+	it("starts the phone top stack at the top of the header, below the safe area only", async () => {
+		viewport.mobile = true;
+		act(() => root.render(<Toaster />));
+		await act(async () => {
+			toast.info("Phone notice");
+			await vi.advanceTimersByTimeAsync(0);
+		});
+		const toaster = container.querySelector<HTMLOListElement>("[data-sonner-toaster]");
+		expect(toaster?.style.getPropertyValue("--offset-top")).toBe("env(safe-area-inset-top)");
+		expect(toaster?.style.getPropertyValue("--mobile-offset-top")).toBe("env(safe-area-inset-top)");
+		expect(toaster?.closest("section")?.hasAttribute("data-notification-lane-pending")).toBe(false);
+		expect(document.documentElement.style.getPropertyValue("--top-notification-lane")).toBe("");
+	});
 	it("gives a toast a full period when its duration comes back from Infinity while the stack is held open", async () => {
 		const showTimed = (duration: number) =>
 			toast.custom(() => <span>Timed notification</span>, { id: "timed", duration });

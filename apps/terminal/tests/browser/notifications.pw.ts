@@ -22,7 +22,7 @@ async function expectContainedFeedback(feedback: Locator, viewport: { width: num
 		expect(card).not.toBeNull();
 		if (!card) return;
 		expect(card.x).toBeGreaterThanOrEqual(15);
-		expect(card.y).toBeGreaterThanOrEqual(15);
+		expect(card.y).toBeGreaterThanOrEqual(viewport.width <= 1000 ? 4 : 15);
 		expect(card.x + card.width).toBeLessThanOrEqual(viewport.width - 15);
 		expect(card.y + card.height).toBeLessThanOrEqual(viewport.height - (viewport.width <= 1000 ? 67 : 23));
 		const close = await feedback.getByRole("button").boundingBox();
@@ -143,6 +143,9 @@ test("hides the initiating account's card and restores its current result", asyn
 for (const viewport of viewports) {
 	test(`positions ordinary notices and orders within the ${viewport.width}px viewport in both themes`, async ({ page }, testInfo) => {
 		await page.setViewportSize(viewport);
+		const content = page.getByRole("heading", { name: "Notification fixture" });
+		const initial = await content.boundingBox();
+		if (!initial) throw new Error("Expected the fixture heading");
 		await page.getByRole("button", { name: "Start task", exact: true }).click();
 		const feedback = page.locator(feedbackSelector);
 		await waitForInitialFeedback(feedback);
@@ -161,20 +164,15 @@ for (const viewport of viewports) {
 				await expect(page.locator('[data-sonner-toast][data-expanded="true"]')).toHaveCount(2);
 			} else {
 				const header = page.locator("header");
-				const lane = page.locator("[data-notification-lane]");
-				const content = page.getByRole("heading", { name: "Notification fixture" });
 				await expect(async () => {
 					const order = await feedback.boundingBox();
 					const other = await ordinary.boundingBox();
 					const bar = await header.boundingBox();
-					const reserved = await lane.boundingBox();
 					const first = await content.boundingBox();
-					if (!order || !other || !bar || !reserved || !first)
-						throw new Error("Expected both notices, the mobile header and its lane");
-					expect(Math.abs(reserved.y - (bar.y + bar.height))).toBeLessThan(1);
-					expect(order.y).toBeGreaterThanOrEqual(reserved.y);
-					expect(order.y + order.height).toBeLessThanOrEqual(reserved.y + reserved.height + 0.5);
-					expect(first.y).toBeGreaterThanOrEqual(reserved.y + reserved.height);
+					if (!order || !other || !bar || !first) throw new Error("Expected both notices and the mobile header");
+					expect(order.y).toBeGreaterThanOrEqual(bar.y);
+					expect(order.y).toBeLessThan(bar.y + bar.height);
+					expect(first.y).toBe(initial.y);
 					expect(order.y + order.height).toBeLessThan(other.y);
 					expect(Math.abs(order.x + order.width / 2 - viewport.width / 2)).toBeLessThan(2);
 				}).toPass();
@@ -433,50 +431,6 @@ test.describe("touch stacks", () => {
 		await expect(receipts).toHaveCount(0, { timeout: 20_000 });
 	});
 
-	test("lets a tap that a receipt covered mid-press reach the control below the header", async ({ page, context }) => {
-		const feedback = page.locator(feedbackSelector);
-		const rejections = page.getByRole("button", { name: "Twenty rejections", exact: true });
-		await rejections.tap();
-		await waitForInitialFeedback(feedback);
-		await feedback.getByRole("button", { name: "Dismiss", exact: true }).tap();
-		await expect(feedback).toHaveCount(0);
-		const control = page.getByRole("button", { name: "English", exact: true });
-		await expect(async () => {
-			const lane = await page.evaluate(() =>
-				document.documentElement.style.getPropertyValue("--top-notification-lane"),
-			);
-			expect(lane).toBe("");
-		}).toPass();
-		const before = await control.boundingBox();
-		if (!before) throw new Error("Expected the first fixture control");
-		const point = { x: before.x + before.width / 2, y: before.y + before.height / 2 };
-		await page.evaluate(() => {
-			document.addEventListener(
-				"click",
-				(event) => {
-					const target = event.target instanceof Element ? event.target : null;
-					document.documentElement.dataset.lastClick = target?.closest("button")?.textContent ?? target?.tagName ?? "";
-				},
-				{ capture: true },
-			);
-		});
-		const cdp = await context.newCDPSession(page);
-		await cdp.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [{ ...point, id: 1 }] });
-		await rejections.evaluate((element: HTMLElement) => element.click());
-		await waitForInitialFeedback(feedback);
-		const card = await feedback.boundingBox();
-		if (!card) throw new Error("Expected the receipt");
-		expect(card.y).toBeLessThan(point.y);
-		expect(card.y + card.height).toBeGreaterThan(point.y);
-		await cdp.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
-		await expect.poll(() => page.evaluate(() => document.documentElement.dataset.lastClick)).toBe("English");
-		await expect(async () => {
-			const after = await control.boundingBox();
-			expect(after?.y ?? 0).toBeGreaterThan(card.y + card.height);
-		}).toPass();
-		await feedback.getByRole("button", { name: "Dismiss", exact: true }).tap();
-		await expect(feedback).toHaveCount(0);
-	});
 });
 
 test("pauses a short receipt while the hotkey focuses its list and resumes after Escape and blur", async ({ page }) => {
@@ -557,115 +511,102 @@ test("keeps both stacks and the sheet close control reachable when a phone rotat
 	await expect(feedback).toHaveCount(0);
 });
 
-test("reserves a lane for a single market-close fill below the live header", async ({ page }) => {
-	await page.setViewportSize({ width: 390, height: 844 });
-	await page.getByRole("button", { name: "Close HYPE" }).click();
-	const feedback = page.locator(feedbackSelector);
-	await waitForInitialFeedback(feedback);
-	await feedback.hover();
-	await expect(feedback.locator("[data-order-summary]")).toContainText("8.75");
-	await expect(feedback.getByRole("list")).toHaveCount(0);
-	const region = page.locator("[data-mobile-header-region]");
-	const lane = page.locator("[data-notification-lane]");
-	const content = page.getByRole("heading", { name: "Notification fixture" });
-	for (const [size, additionalHeight] of [
-		[{ width: 390, height: 844 }, 0],
-		[{ width: 390, height: 844 }, 64],
-		[{ width: 568, height: 320 }, 90],
-		[{ width: 390, height: 844 }, 0],
-	] as const) {
-		await page.setViewportSize(size);
-		await region.evaluate((element, height) => {
-			element.style.paddingBottom = `${height}px`;
-		}, additionalHeight);
-		await expect(async () => {
-			const header = await region.boundingBox();
-			const card = await feedback.boundingBox();
-			const reserved = await lane.boundingBox();
-			const first = await content.boundingBox();
-			if (!header || !card || !reserved || !first) throw new Error("Expected the mobile header, lane and receipt");
-			expect(Math.abs(reserved.y - (header.y + header.height))).toBeLessThan(1);
-			expect(Math.abs(card.y - (reserved.y + 8))).toBeLessThan(2);
-			expect(card.y + card.height).toBeLessThanOrEqual(reserved.y + reserved.height + 0.5);
-			expect(first.y).toBeGreaterThanOrEqual(reserved.y + reserved.height);
-		}).toPass();
-	}
-	await page.getByRole("button", { name: "Switch theme" }).click();
-	await feedback.getByRole("button", { name: "Dismiss", exact: true }).click();
-	await expect(feedback).toHaveCount(0);
-	await expect(async () => {
-		const reserved = await lane.boundingBox();
-		expect(reserved?.height ?? 0).toBe(0);
-	}).toPass();
-});
+const mobileFrames = ["dashboard", "trade"] as const;
 
-test("lets a press that started before a receipt covered it click the control below the header", async ({ page }) => {
+async function openFrame(page: Page, frame: (typeof mobileFrames)[number]) {
 	await page.setViewportSize({ width: 390, height: 844 });
-	const control = page.getByRole("button", { name: "English", exact: true });
-	const before = await control.boundingBox();
-	if (!before) throw new Error("Expected the first fixture control");
-	const point = { x: before.x + before.width / 2, y: before.y + before.height / 2 };
-	await control.evaluate((element) => {
-		element.addEventListener("click", () => element.setAttribute("data-clicked", ""), { once: true });
-	});
-	await page.mouse.move(point.x, point.y);
-	await page.mouse.down();
-	await page
-		.getByRole("button", { name: "Twenty rejections", exact: true })
-		.evaluate((element: HTMLElement) => element.click());
-	const feedback = page.locator(feedbackSelector);
-	await waitForInitialFeedback(feedback);
+	if (frame === "trade") await page.goto("/notifications.html?frame=trade");
+	await expect(page.getByRole("heading", { name: "Notification fixture" })).toBeVisible();
+}
+
+async function expectTopmostOverHeader(page: Page, feedback: Locator) {
 	const card = await feedback.boundingBox();
-	if (!card) throw new Error("Expected the receipt");
-	expect(card.y).toBeLessThan(point.y);
-	expect(card.y + card.height).toBeGreaterThan(point.y);
-	await page.mouse.up();
-	await expect(control).toHaveAttribute("data-clicked", "");
-	await expect(async () => {
-		const after = await control.boundingBox();
-		expect(after?.y ?? 0).toBeGreaterThan(card.y + card.height);
-	}).toPass();
-	await feedback.getByRole("button", { name: "Dismiss", exact: true }).click();
-	await expect(feedback).toHaveCount(0);
-});
+	const header = await page.locator("header").boundingBox();
+	if (!card || !header) throw new Error("Expected the receipt and the mobile header");
+	const points = [
+		{ x: card.x + 4, y: card.y + 4 },
+		{ x: card.x + card.width / 2, y: card.y + card.height / 2 },
+		{ x: card.x + card.width - 4, y: card.y + card.height - 4 },
+	].filter((point) => point.y >= header.y && point.y <= header.y + header.height);
+	expect(points.length).toBeGreaterThan(0);
+	for (const point of points) {
+		expect(
+			await page.evaluate(
+				({ x, y }) => Boolean(document.elementFromPoint(x, y)?.closest("[data-sonner-toast]")),
+				point,
+			),
+		).toBe(true);
+	}
+}
 
-for (const viewport of [
-	{ width: 390, height: 844 },
-	{ width: 1000, height: 900 },
-]) {
-	test(`pushes scrolled page content below a new receipt instead of covering it at ${viewport.width}px`, async ({
-		page,
-	}) => {
-		await page.setViewportSize(viewport);
-		await page.evaluate(() => {
+for (const frame of mobileFrames) {
+	test(`floats a single market-close fill over the ${frame} header without moving the page`, async ({ page }) => {
+		await openFrame(page, frame);
+		const header = page.locator("header");
+		const content = page.getByRole("heading", { name: "Notification fixture" });
+		const control = page.getByRole("button", { name: "English", exact: true });
+		const before = { heading: await content.boundingBox(), control: await control.boundingBox() };
+		if (!before.heading || !before.control) throw new Error("Expected the fixture content");
+		await page.getByRole("button", { name: "Close HYPE" }).click();
+		const feedback = page.locator(feedbackSelector);
+		await waitForInitialFeedback(feedback);
+		await expect(feedback.locator("[data-order-summary]")).toContainText("8.75");
+		await expect(feedback.getByRole("list")).toHaveCount(0);
+		await expect(async () => {
+			const bar = await header.boundingBox();
+			const card = await feedback.boundingBox();
+			if (!bar || !card) throw new Error("Expected the mobile header and the receipt");
+			expect(card.y).toBeGreaterThanOrEqual(bar.y);
+			expect(card.y + card.height).toBeLessThanOrEqual(bar.y + bar.height);
+			expect(await content.boundingBox()).toEqual(before.heading);
+			expect(await control.boundingBox()).toEqual(before.control);
+		}).toPass();
+		await expectTopmostOverHeader(page, feedback);
+		await control.click();
+		await feedback.getByRole("button", { name: "Dismiss", exact: true }).click();
+		await expect(feedback).toHaveCount(0);
+		expect(await content.boundingBox()).toEqual(before.heading);
+		expect(await control.boundingBox()).toEqual(before.control);
+	});
+
+	test(`keeps scrolled ${frame} content in place under a tall receipt`, async ({ page }) => {
+		await openFrame(page, frame);
+		await page.evaluate((trade) => {
 			const spacer = document.createElement("div");
 			spacer.style.height = "2000px";
-			document.querySelector("main")?.append(spacer);
-		});
-		const control = page.getByRole("button", { name: "English", exact: true });
-		const header = await page.locator("[data-mobile-header-region]").boundingBox();
-		const start = await control.boundingBox();
-		if (!header || !start) throw new Error("Expected the header and the first fixture control");
-		await page.evaluate((distance) => window.scrollBy(0, distance), start.y - (header.y + header.height) - 8);
-		await expect.poll(() => page.evaluate(() => window.scrollY)).toBeGreaterThan(0);
-		await page
-			.getByRole("button", { name: "Twenty rejections", exact: true })
-			.evaluate((element: HTMLElement) => element.click());
+			const content = document.querySelector(trade ? "[data-fixture-content]" : "main");
+			content?.append(spacer);
+			const scroller = trade ? content?.parentElement : document.scrollingElement;
+			scroller?.scrollBy({ top: 120, behavior: "instant" });
+		}, frame === "trade");
+		await expect
+			.poll(() =>
+				page.evaluate(
+					(trade) =>
+						(trade ? document.querySelector("[data-fixture-content]")?.parentElement : document.scrollingElement)
+							?.scrollTop,
+					frame === "trade",
+				),
+			)
+			.toBe(120);
+		const control = page.getByRole("button", { name: "Twenty rejections", exact: true });
+		const before = await control.boundingBox();
+		if (!before) throw new Error("Expected the fixture control");
+		await control.click();
 		const feedback = page.locator(feedbackSelector);
 		await waitForInitialFeedback(feedback);
 		await expect(async () => {
 			const card = await feedback.boundingBox();
-			const after = await control.boundingBox();
-			if (!card || !after) throw new Error("Expected the receipt and the control");
-			expect(after.y).toBeGreaterThanOrEqual(card.y + card.height);
-			const reachable = await control.evaluate((element) => {
-				const box = element.getBoundingClientRect();
-				return element.contains(document.elementFromPoint(box.x + box.width / 2, box.y + box.height / 2));
-			});
-			expect(reachable).toBe(true);
+			const header = await page.locator("header").boundingBox();
+			if (!card || !header) throw new Error("Expected the receipt and the mobile header");
+			expect(card.y).toBeLessThan(header.y + header.height);
+			expect(card.y + card.height).toBeGreaterThan(header.y + header.height);
+			expect(await control.boundingBox()).toEqual(before);
 		}).toPass();
+		await expectTopmostOverHeader(page, feedback);
 		await feedback.getByRole("button", { name: "Dismiss", exact: true }).click();
 		await expect(feedback).toHaveCount(0);
+		expect(await control.boundingBox()).toEqual(before);
 	});
 }
 

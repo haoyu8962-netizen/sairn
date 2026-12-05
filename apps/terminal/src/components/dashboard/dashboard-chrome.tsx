@@ -1,7 +1,6 @@
 import { preloadTopNav, TopNav } from "@/components/trade/header/top-nav";
 import { MobileHeader } from "@/components/trade/mobile/mobile-header";
 import { TestnetBanner } from "@/components/trade/testnet-banner";
-import { NotificationLaneView } from "@/components/ui/notification-lane-view";
 import { MOBILE_MEDIA_QUERY } from "@/hooks/use-mobile";
 import { createLazyComponent, preloadLazyComponents } from "@/lib/lazy";
 
@@ -28,15 +27,7 @@ interface Props {
 }
 
 export function DashboardHeader({ isMobile }: Props) {
-	if (isMobile)
-		return (
-			<div className="sticky top-0 z-40 bg-inherit">
-				<div data-mobile-header-region="">
-					<MobileHeader />
-				</div>
-				<NotificationLaneView className="bg-inherit" />
-			</div>
-		);
+	if (isMobile) return <MobileHeader />;
 	return (
 		<>
 			<TestnetBanner />

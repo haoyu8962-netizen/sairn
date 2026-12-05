@@ -43,10 +43,9 @@
 }
 
 @media (max-width: 1000px) {
-	/* Opposite stacks share the space between the header and navigation. Each side scrolls
-	   independently when expanded cards fill its half, including after rotating the device.
-	   The top stack is always laid out in flow, so its box is the height the mobile frame
-	   reserves below the header (observe-notification-lane.ts). */
+	/* Opposite stacks share the space between the top of the header and the navigation. Each side
+	   scrolls independently when expanded cards fill its half, including after rotating the device.
+	   The top stack floats over the header and lays its receipts out in flow, one below another. */
 	section:has(> .toaster[data-y-position="top"] > li):has(> .toaster[data-y-position="bottom"] > li) {
 		--notification-stack-count: 2;
 	}
@@ -73,6 +72,7 @@
 		&[data-y-position="top"] {
 			left: 50%;
 			right: auto;
+			padding-top: 4px;
 			transform: translateX(-50%);
 		}
 
@@ -92,12 +92,6 @@
 		&[data-y-position="top"] > li[data-sonner-toast][data-visible="true"][data-front][data-expanded] > * {
 			opacity: 1;
 		}
-	}
-
-	/* A press that started before the top stack grew ends on the control it started on; the
-	   stack takes pointers again once the lane has caught up (observe-notification-lane.ts). */
-	[data-notification-lane-pending] > .toaster[data-y-position="top"] {
-		pointer-events: none;
 	}
 
 	/* A bottom sheet may start underneath the order card. Reserve both edges for its close

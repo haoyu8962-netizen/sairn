@@ -95,6 +95,11 @@ changes, not evidence that a build has been deployed or accepted on real devices
 
 ### Changed
 
+- Phone order receipts (orders, closes, cancels and other tasks with a market) now float over the header row
+  instead of opening a lane below it, so the page no longer moves down and back when a receipt appears and
+  leaves. While a receipt is shown, the header buttons it covers (menu, address, language, settings) cannot be
+  pressed; a multi-line or batch receipt taller than the header also covers the top of what lies below it (the
+  market bar on the Trade page). This replaces the lane described under Fixed below.
 - Phone position cards show Market, Size and PNL on one row when the card is wide enough (375 and 390px phones
   on the Trade and Portfolio pages); narrower cards, such as on 320px phones, keep PNL on a second row. Numbers
   never break or truncate: a value that does not fit moves to the next line as a whole. The Size unit is smaller
@@ -370,7 +375,8 @@ changes, not evidence that a build has been deployed or accepted on real devices
   Trading stays available as on desktop, including while a check refreshes or has failed.
 - Mobile order receipts appear in a lane below the header that moves the page down instead of covering it,
   including on a scrolled dashboard page. The lane does not resize while a pointer is pressed outside the
-  price chart, or between a tap and its click, so a press lands on the control where it started. A verified
+  price chart, or between a tap and its click, so a press lands on the control where it started. (Superseded on
+  2026-12-05: receipts now float over the header and the lane is gone; see Changed above.) A verified
   single-position market close shows its filled quantity inline. Timed notifications keep their remaining
   reading time while covered, in the background, or focused with the keyboard.
 - The page scrolls again when the pointer rests on an order notification whose text fits. The notification's text
