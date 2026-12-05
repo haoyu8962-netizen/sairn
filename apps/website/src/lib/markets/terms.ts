@@ -56,7 +56,7 @@ export interface PreIpoMarketTerms {
 	valuationPerPriceUsd: string | null;
 	/** PRE_IPO_DOCS: the deployer's page quotes the market per share of the company. */
 	quotedPerShare: boolean;
-	/** `YYYY-MM-DD`, or null when no settlement date is configured (xyz:OURA). */
+	/** `YYYY-MM-DD`, or null when no settlement date is configured (a market quoted per share). */
 	scheduledSettlement: string | null;
 	earlySettlementOnNotice: boolean;
 	/** The pages the terms were read from, in order, without repeats. */

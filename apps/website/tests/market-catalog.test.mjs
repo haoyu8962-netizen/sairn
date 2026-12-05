@@ -161,11 +161,32 @@ test("Pre-IPO units and settlement have one source: a change in deployers.ts rea
 	assert.match(partsText(view(moved).howItWorks.settlement), /2 Sep 2099/);
 	assert.equal(partsText(row(moved).settlementParts), "Scheduled settlement: 2 Sep 2099");
 	assert.notEqual(moved.factsHash("io:OAI", "en"), current.factsHash("io:OAI", "en"));
-	// xyz:OURA: the per-share quote on its row, and no settlement date, which no source states.
-	const oura = directoryView(viewContext(current))
+	// A market its deployer quotes per share (xyz:OURA as the snapshot of 2026-11-28 listed it and deployers.ts
+	// documented it; the exchange no longer listed it on 2026-12-05): the per-share quote on its row, and no
+	// settlement date, which no source states.
+	const input = pinnedInput(false);
+	const perShare = pinnedCatalog(false, {
+		snapshot: {
+			...input.snapshot,
+			dexes: input.snapshot.dexes.map((dex) =>
+				dex.dex === "xyz"
+					? { ...dex, markets: [...dex.markets, { coin: "xyz:OURA", category: "preipo", displayName: "OURA", szDecimals: 1, onlyIsolated: true, growthMode: true, deployerFeeScale: "1.0", dayNtlVlm: "1153" }] }
+					: dex,
+			),
+		},
+		knownPreIpoCoins: [...input.knownPreIpoCoins, "xyz:OURA"],
+		preIpoDocs: [
+			...PRE_IPO_DOCS,
+			{
+				coin: "xyz:OURA",
+				quotedPerShare: true,
+				source: { url: "https://docs.trade.xyz/perpetuals/specifications-and-schedules/pre-ipo-specification-index", readOn: "2026-11-20" },
+			},
+		],
+	});
+	const oura = directoryView(viewContext(perShare))
 		.sections.flatMap((section) => section.groups.flatMap((group) => group.rows))
 		.find((entry) => entry.coin === "xyz:OURA");
-	assert.ok(PRE_IPO_DOCS.some((docs) => docs.coin === "xyz:OURA" && docs.quotedPerShare));
 	assert.equal(partsText(oura.unitParts), "Quoted per share of the company");
 	assert.equal(oura.settlementParts, null);
 	// A Pre-IPO registry entry with a unit or a settlement of its own fails the build.
