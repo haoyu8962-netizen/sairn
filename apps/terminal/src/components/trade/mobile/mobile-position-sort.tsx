@@ -1,6 +1,7 @@
 import { useLingui } from "@lingui/react/macro";
 import { ArrowsDownUpIcon } from "@phosphor-icons/react";
 import { Dropdown } from "@sairn/ui";
+import { TOUCH_PRESS_FADE_CLASS } from "@/components/ui/touch-press";
 import {
 	type PositionSort,
 	type PositionSortDirection,
@@ -85,6 +86,7 @@ export function MobilePositionSort({ sort, onSortChange, disabled = false }: Pro
 			triggerClassName={cn(
 				MOBILE_FILTER_CHIP_CLASS,
 				MOBILE_POSITION_SORT_TRIGGER_CLASS,
+				TOUCH_PRESS_FADE_CLASS,
 				!isDefault && MOBILE_POSITION_SORT_ACTIVE_CLASS,
 			)}
 			popupClassName="min-w-40"

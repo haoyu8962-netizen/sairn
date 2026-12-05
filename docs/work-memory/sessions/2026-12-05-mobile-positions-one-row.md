@@ -7,10 +7,10 @@
   "kind": "task",
   "status": "recorded",
   "topics": ["order-entry", "i18n-runtime"],
-  "summary": "按 docs/mobile-positions-one-row-spec.md 实现：持仓卡片头部按卡片自身宽度（容器查询，阈值 --container-position-card-one-row: 310px）在一行三列与两行之间切换，375/390 宽交易页与资产组合页一行、320 宽两行；Size 拆成数字与小一号的单位；分享按钮改为 14px 图标加 44px 伪元素命中区；五处手机卡片的箭头改为向下；持仓工具栏的展开/收起改为图标按钮、Close all 改为危险色描边小按钮；新增排序（Default、PNL、ROE、Position value、Market，两个方向）。阈值来自 macOS Chrome 脚本读数，Linux 字体、WebKit、Firefox、真机都没有测；未提交。",
+  "summary": "按 docs/mobile-positions-one-row-spec.md 实现：持仓卡片头部按卡片自身宽度（容器查询，阈值 --container-position-card-one-row: 310px）在一行三列与两行之间切换，375/390 宽交易页与资产组合页一行、320 宽两行；Size 拆成数字与小一号的单位；分享按钮改为 14px 图标加 44px 伪元素命中区；五处手机卡片的箭头改为向下；持仓工具栏的展开/收起改为图标按钮、Close all 改为危险色描边小按钮；新增排序（Default、PNL、ROE、Position value、Market，两个方向）。阈值来自 macOS Chrome 脚本读数，Linux 字体、WebKit、Firefox、真机都没有测。实现提交 1458a1695；Codex 只读审查后的修复在其后一个提交。",
   "thread": null,
   "baseCommit": "9329590e4",
-  "commits": [],
+  "commits": ["1458a1695"],
   "sources": [
     { "path": "docs/mobile-positions-one-row-spec.md" },
     { "path": "apps/terminal/src/components/trade/mobile/mobile-position-card.tsx" },
@@ -73,7 +73,23 @@
 
 没有做到、没有测到：真机、WebKit、Firefox、Linux 字体；阿拉伯文只有脚本读数，没有人工看过；排序菜单只在 jsdom 里点过；触控命中区只读了 `::after` 的计算尺寸，没有用触摸输入验证；筛选条在 `overflow-y-hidden` 里，排序入口（与原有 chip 一样）的 44px 命中区纵向会被裁到条高，这是原有限制，没有改。
 
+### 编排会话的复验与 Codex 审查（2026-12-05）
+
+在工作区（随后提交为 `1458a1695`）上由编排会话运行，macOS：全量 `pnpm --filter @sairn/terminal test --maxWorkers=4` 860 个文件、13916 通过、1 跳过；`test:browser:locale-dialogs` 2 通过（10.5 分钟）；`position-close-all` 套件 81 通过；`test:browser:account-tables` 16 通过；`typecheck`、改动文件的 `biome check`、`pnpm memory:check` 通过。上表的变异由实现子代理执行，编排会话没有复跑。
+
+Codex（`gpt-6.2-sol`，只读，low）审查 `0a235de8b..1458a1695`，评分 7.5：确认排序没有改变 Close all 的对象与禁用条件、筛选结果、数量和展开状态的键；它没有运行任何测试。发现与处理：
+
+- 排序入口没有按压反馈，44px 命中区在滚动条的行内起点一侧被裁掉约 5px：入口加 `TOUCH_PRESS_FADE_CLASS`，滚动容器加 `-ms-2 ps-2`（位置不变，裁剪边向外移 8px）。纵向仍被 `overflow-y-hidden` 裁到条高，与原有 chip 相同，未改。
+- 排序菜单的行约 24px 高、没有按压反馈：**未改**。规格 §3.4 要求用筛选 chip 的同一种下拉，Direction 与 Margin 的菜单行同样如此；要改应三个菜单一起改，留作后续。
+- 测试缺口：补了分享按钮与市场名按钮各自的按压反馈断言、Size 的 `title` 值、ROE 与仓位价值缺值排最后的用例；两条名称超出断言范围的用例改了名称（没有断言 Positions 页签数量，也没有读确认窗里的持仓集合）。
+- `sortPositions` 的比较器改为泛型的 `sortByValue`，去掉两处 `as Big`。
+- 规格状态行与「12 种语言」的说法已更正。
+
+修复后在工作区上运行：上述相关的 10 个 vitest 文件 228 通过；`typecheck` 通过；`position-close-all` 81 通过；`test:browser:account-tables` 16 通过。修复后没有重跑全量 vitest 与 `locale-dialogs`。排序后焦点留在入口、分享命中区的真实点按仍没有测试。
+
 ## 后续与替代关系
+
+- 手机筛选与排序菜单的行高不足 44px、没有按压反馈（Direction、Margin、排序三个菜单相同），等决定后一起改。
 
 - Linux 字体下的最小内容宽没有量；CI 上首跑 `account-tables` 时要看 340 宽阈值检查与资产组合页 375 宽一行检查是否通过（`docs/layout-integrity.md`）。
 - Close all 的 6px 圆角与筛选 chip 的 7px 不一致，等设计决定。

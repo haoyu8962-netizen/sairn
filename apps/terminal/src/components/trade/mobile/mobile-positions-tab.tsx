@@ -166,7 +166,7 @@ export function MobilePositionsTab({ scrollMode = "contained", disclosureState, 
 				className="flex h-9 shrink-0 items-center justify-between gap-3 border-b border-market-close-stroke-card px-3.5"
 			>
 				<div
-					className="min-w-0 flex-1 overflow-x-auto overflow-y-hidden py-2 scrollbar-none"
+					className="-ms-2 min-w-0 flex-1 overflow-x-auto overflow-y-hidden py-2 ps-2 scrollbar-none"
 					data-testid="mobile-position-filters-scroll"
 				>
 					<div className="flex w-max items-center gap-1.5">

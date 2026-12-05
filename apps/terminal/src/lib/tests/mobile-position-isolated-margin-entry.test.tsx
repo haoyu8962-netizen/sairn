@@ -4,6 +4,7 @@ import { act, createElement } from "react";
 import type { Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { MobilePositionCard } from "@/components/trade/mobile/mobile-position-card";
+import { TOUCH_PRESS_FADE_CLASS } from "@/components/ui/touch-press";
 import type { Position } from "@/lib/hyperliquid";
 import type { Markets } from "@/lib/hyperliquid/markets";
 import { createI18nRoot } from "./harness/react";
@@ -499,6 +500,7 @@ describe("MobilePositionCard isolated margin entry", () => {
 		const sizeValue = titledValues.find((element) => element.textContent?.trim() === "2.00 BRENTOIL");
 		if (!(sizeValue instanceof HTMLElement)) throw new Error("Long position size was not rendered");
 		expect(sizeValue.className).not.toContain("truncate");
+		expect(sizeValue.getAttribute("title")).toBe("2.00 BRENTOIL");
 		const sizeIsolate = sizeValue.querySelector("bdi");
 		expect(sizeIsolate?.getAttribute("dir")).toBe("ltr");
 		expect(sizeIsolate?.textContent).toBe("2.00 BRENTOIL");
@@ -535,6 +537,8 @@ describe("MobilePositionCard isolated margin entry", () => {
 		expect(shareButton?.className).toContain("size-3.5");
 		expect(shareButton?.className).toContain("after:size-11");
 		expect(shareButton?.className.split(" ")).not.toContain("size-11");
+		expect(shareButton?.className).toContain(TOUCH_PRESS_FADE_CLASS);
+		expect(marketButton.className).toContain(TOUCH_PRESS_FADE_CLASS);
 	});
 
 	it("does not expose the entry for cross-margin positions", () => {

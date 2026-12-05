@@ -6,6 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { MobilePositionsTab } from "@/components/trade/mobile/mobile-positions-tab";
 import { useMobilePositionsDisclosureStates } from "@/components/trade/mobile/use-mobile-disclosure-set";
 import { useMobilePositionFilterState } from "@/components/trade/mobile/use-mobile-position-filters";
+import { TOUCH_PRESS_FADE_CLASS } from "@/components/ui/touch-press";
 import type { PositionSort } from "@/domain/trade/position-toolbar";
 import type { Position } from "@/lib/hyperliquid";
 import { createI18nRoot } from "./harness/react";
@@ -183,6 +184,8 @@ describe("phone positions sort", () => {
 		expect(tokens).not.toContain("border-market-close-control");
 		expect(tokens).not.toContain("text-market-close-fg");
 		expect(tokens).toContain("border-market-close-stroke-card");
+		expect(trigger?.className).toContain(TOUCH_PRESS_FADE_CLASS);
+		expect(scroll?.className.split(" ")).toEqual(expect.arrayContaining(["-ms-2", "ps-2"]));
 	});
 
 	it("names each order in full, marks a non-default order visibly and keeps the source order for Default", () => {
@@ -276,7 +279,7 @@ describe("phone positions sort", () => {
 		expect(sortTrigger()?.getAttribute("aria-label")).toBe("Sort positions: PNL, high to low");
 	});
 
-	it("keeps expansion with the position, the filter result and the count when the order changes", () => {
+	it("keeps expansion with the position and the filter result when the order changes", () => {
 		act(() => root.render(<Harness />));
 		act(() => container.querySelector<HTMLButtonElement>('button[aria-label="Expand BTC position details"]')?.click());
 		act(() => setSort?.({ key: "pnl", direction: "asc" }));
@@ -293,7 +296,7 @@ describe("phone positions sort", () => {
 		expect(container.querySelector('button[aria-label="Collapse BTC position details"]')).not.toBeNull();
 	});
 
-	it("leaves Close all on every unfiltered position whatever the order or filter", () => {
+	it("opens Close all with the same arguments and availability whatever the order or filter", () => {
 		act(() => root.render(<Harness />));
 		act(() => setSort?.({ key: "market", direction: "desc" }));
 		act(() => setMargin?.("isolated"));

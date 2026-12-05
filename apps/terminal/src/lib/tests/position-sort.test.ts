@@ -76,6 +76,15 @@ describe("sortPositions", () => {
 		];
 		expect(ids(gaps, { key: "pnl", direction: "desc" })).toEqual(["two", "one", "bad", "empty"]);
 		expect(ids(gaps, { key: "pnl", direction: "asc" })).toEqual(["one", "two", "bad", "empty"]);
+		const roeGaps = [
+			row("bad", { returnOnEquity: "n/a", positionValue: "" }),
+			row("one", { returnOnEquity: "0.1", positionValue: "10" }),
+			row("two", { returnOnEquity: "0.2", positionValue: "20" }),
+		];
+		for (const key of ["roe", "positionValue"] as const) {
+			expect(ids(roeGaps, { key, direction: "desc" })).toEqual(["two", "one", "bad"]);
+			expect(ids(roeGaps, { key, direction: "asc" })).toEqual(["one", "two", "bad"]);
+		}
 		expect(ids(gaps, { key: "market", direction: "asc" })).toEqual(["two", "one", "bad", "empty"]);
 		expect(ids(gaps, { key: "market", direction: "desc" })).toEqual(["one", "two", "bad", "empty"]);
 	});

@@ -127,6 +127,23 @@ function readNumericSortValue(position: SortablePosition, key: "pnl" | "roe" | "
 	return toBig(position.positionValue);
 }
 
+function sortByValue<T, V>(
+	positions: readonly T[],
+	sign: 1 | -1,
+	compare: (left: V, right: V) => number,
+	read: (position: T) => V | null,
+): readonly T[] {
+	const entries = positions.map((position, index) => ({ position, index, value: read(position) }));
+	entries.sort((left, right) => {
+		if (left.value === null && right.value === null) return left.index - right.index;
+		if (left.value === null) return 1;
+		if (right.value === null) return -1;
+		const difference = compare(left.value, right.value);
+		return difference === 0 ? left.index - right.index : sign * difference;
+	});
+	return entries.map((entry) => entry.position);
+}
+
 /**
  * Orders positions for display only. `default` returns the input untouched. Numeric keys compare the protocol
  * decimal strings with Big.js; collateral differs between HIP-3 DEXs and is compared without conversion. Market
@@ -141,27 +158,18 @@ export function sortPositions<T extends SortablePosition>(
 	const { key } = sort;
 	if (key === "default") return positions;
 	const sign = sort.direction === "asc" ? 1 : -1;
-	const entries = positions.map((position, index) => {
-		if (key === "market") {
+	if (key === "market") {
+		return sortByValue(positions, sign, compareCodePoints, (position) => {
 			const name = getMarketName(position);
-			return { position, index, name: name ? name.toLowerCase() : null, value: null };
-		}
-		return { position, index, name: null, value: readNumericSortValue(position, key) };
-	});
-	entries.sort((left, right) => {
-		const leftMissing = key === "market" ? left.name === null : left.value === null;
-		const rightMissing = key === "market" ? right.name === null : right.value === null;
-		if (leftMissing || rightMissing) {
-			if (leftMissing && rightMissing) return left.index - right.index;
-			return leftMissing ? 1 : -1;
-		}
-		const difference =
-			key === "market"
-				? compareCodePoints(left.name ?? "", right.name ?? "")
-				: (left.value as Big).cmp(right.value as Big);
-		return difference === 0 ? left.index - right.index : sign * difference;
-	});
-	return entries.map((entry) => entry.position);
+			return name ? name.toLowerCase() : null;
+		});
+	}
+	return sortByValue(
+		positions,
+		sign,
+		(left: Big, right: Big) => left.cmp(right),
+		(position) => readNumericSortValue(position, key),
+	);
 }
 
 export function getPositionFundingPayment(sinceOpen: string): string | null {
