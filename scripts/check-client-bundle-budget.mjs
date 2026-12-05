@@ -194,7 +194,13 @@ const budgets = {
 	// 22.15.0 builds of 2e8a5fd8 without .env.local read 3,747,759 pairing off and 3,750,518 pairing on, so the room
 	// becomes 4,849 and 2,090, and 1,805 in the release configuration: a release build that reads 550 higher under
 	// another build identity still keeps 1,255 (docs/terminal-performance-baseline.md).
-	totalGzipBaselineBytes: 3_742_608,
+	// Raised 2026-12-05 by +5,835 for the one-row phone position cards, their sort entry and toolbar
+	// (docs/mobile-positions-one-row-spec.md), approved by the operator after the pull-request builds read 341 (pairing
+	// off) and 3,772 (pairing on) bytes over. Paired fixed-identity Node 22.15.0 pairing-on builds without .env.local:
+	// 3,756,523 for the branch merged with main minus 3,750,688 for main 6b9983b5 (pairing off measures +5,582:
+	// 3,753,132 minus 3,747,550), so pairing on keeps main's 1,920 and pairing off has 5,311
+	// (docs/terminal-performance-baseline.md).
+	totalGzipBaselineBytes: 3_748_443,
 	totalGzipAllowedIncreaseBytes: 10_000,
 	tradeStartup: {
 		requiredRouteIds: ["__root__", "/trade/$symbol"],
@@ -267,7 +273,11 @@ const budgets = {
 		// 893cc6ff read +9,817 with no client change and +10,020, 20 bytes over, for PR #35's history pacer. Pairing on
 		// measures 1,687,331 and sits +1,155 over this baseline; the other baselines are unchanged
 		// (docs/terminal-performance-baseline.md).
-		baselineGzipBytes: 1_686_176,
+		// Raised 2026-12-05 by +3,628 for the one-row phone position cards (see the total above): pairing on
+		// 1,696,769 minus main 6b9983b5's 1,693,141 (pairing off measures +3,418: 1,695,648 minus 1,692,230). Before the
+		// raise pairing on exceeded the allowance by 593; it keeps main's 3,035 and pairing off has 4,156
+		// (docs/terminal-performance-baseline.md).
+		baselineGzipBytes: 1_689_804,
 		allowedIncreaseBytes: 10_000,
 	},
 	tradeRuntimeStartup: {

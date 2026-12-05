@@ -263,9 +263,12 @@ export const REVIEWED_PRESENTATION: Record<string, ReviewedPresentation> = {
 	},
 	"trade/mobile/mobile-position-actions.tsx": {
 		reasonFields: { unavailableReason: 1 },
+		tones: { "border-market-close-danger": 1, "text-market-close-danger": 1 },
 		why: {
 			"disabled-reason":
 				"Screen-reader-only reason attached to the disabled Close all button; it is never rendered visibly.",
+			"destructive-action":
+				"Static danger outline and text of the Close all button (docs/mobile-positions-one-row-spec.md §3.3); a disabled Close all drops both for the neutral disabled colours, whatever the data state.",
 		},
 	},
 	"trade/mobile/mobile-position-card.tsx": {

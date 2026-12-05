@@ -433,6 +433,54 @@ The sixth round (commit `4af147fd`) changed one classification function in the d
 3,286,638 in total (+16), 1,626,663 static trade startup, 117,769 mobile and 201,070 desktop, with the desktop runtime
 increment 918 bytes under its allowance. Later commits on the branch change tests and documents only.
 
+## Phone position cards total and static trade startup re-baseline (2026-12-05)
+
+The one-row phone position cards, their sort entry and the toolbar changes (`docs/mobile-positions-one-row-spec.md`,
+PR #82) were over two allowances in the pull-request builds of `d0893ac7b` (run 47478038286, Linux, pull-request build
+metadata, built before PR #81 was merged): the total read +10,341 pairing off (341 over) and +13,772 pairing on (3,772
+over), and static trade startup +10,387 pairing on (387 over). The other budgets passed.
+
+Paired builds, run one after the other on the same machine in two detached worktrees inside the repository's
+`.claude/worktrees`: `main` `6b9983b52` (the merge of PR #81) and the branch `d0893ac7b` merged with it (a local merge
+commit, `c14ff5df1`, automatic and never pushed). Both with Node 22.15.0, pnpm 10.21.0,
+`pnpm install --frozen-lockfile --prefer-offline`, no `apps/terminal/.env.local` and the fixed identity of the
+reproduction protocol (the command of the 2026-12-04 section below), pairing off then pairing on. The chart library
+was copied from the task worktree's installed `apps/terminal/public/charting_library` instead of fetched. The two
+`main` builds exited 0; the two branch builds stopped at the budget check. Every reading is the budget check's own
+output.
+
+| Metric | `main` off | branch off | Change | `main` on | branch on | Change |
+|---|---:|---:|---:|---:|---:|---:|
+| Client chunks (cycle check) | 476 | 476 | 0 | 477 | 477 | 0 |
+| All client JS + CSS | 3,747,550 | 3,753,132 | +5,582 | 3,750,688 | 3,756,523 | +5,835 |
+| Static trade startup (106 assets) | 1,692,230 | 1,695,648 | +3,418 | 1,693,141 | 1,696,769 | +3,628 |
+| Mobile runtime increment (17 assets) | 124,965 | 124,958 | −7 | 124,955 | 124,975 | +20 |
+| Desktop runtime increment (34 assets) | 213,925 | 213,942 | +17 | 213,927 | 213,958 | +31 |
+| `trade-terminal-page` | 131,898 | 131,886 | −12 | 131,889 | 131,887 | −2 |
+
+Change to the baselines, approved by the operator on 2026-12-05 (the operator approved raising the baseline for this
+growth; the two numbers are the agent's, taken from this single run):
+
+- The total is raised by its pairing-on increment, +5,835, to 3,748,443. Pairing on keeps `main`'s 1,920 bytes and
+  pairing off has 5,311 by the table (`main` 5,058).
+- Static trade startup is raised by its pairing-on increment, +3,628, to 1,689,804. Pairing on keeps `main`'s 3,035
+  and pairing off has 4,156 (`main` 3,946).
+
+Both allowances are unchanged. This is an intentional re-baseline for behaviour the pull request adds; which chunks
+the bytes are in was not measured. The change adds a sort component, three icons, the card and toolbar markup, and 16
+messages in each of the 14 catalogs.
+
+What stays tight, as on `main`: the desktop runtime increment reads +9,795 with pairing on, 205 bytes left (`main`
+236), just above the 200 the release precheck asks of budgets other than the total.
+
+Limits:
+
+- One run; `.output`, `.nitro` and the Vite caches were not removed, though both worktrees were new. Earlier sections
+  record that pairing-off totals of one tree can differ by several hundred bytes between runs.
+- Local readings are macOS builds with the fixed identity; CI builds on Linux with pull-request metadata. Not run:
+  `perf:startup` and a build with the release configuration.
+- The logs are in the session scratch directory, not in the repository.
+
 ## Total and `vaults-page` re-baseline before release p44 (2026-12-04)
 
 The p44 release precheck built `main` `2e8a5fd8a` (the merge of PR #77) in the release worktree

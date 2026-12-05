@@ -24,16 +24,18 @@ for (const width of [320, 375, 390, 565, 1000]) {
 			expect(box).not.toBeNull();
 			expect(box!.x).toBeGreaterThanOrEqual(0);
 			expect(box!.x + box!.width).toBeLessThanOrEqual(width);
-			const overlap = await actions.evaluate((element) => {
+			const toggleGap = await actions.evaluate((element) => {
 				const buttons = Array.from(element.querySelectorAll("button"));
 				const a = buttons[0].getBoundingClientRect();
 				const b = buttons[1].getBoundingClientRect();
-				return a.right > b.left;
+				return b.left - a.right;
 			});
-			expect(overlap).toBe(false);
-			const filterOverlap = await page.getByTestId("position-filter-toolbar").evaluate((element) => {
+			expect(toggleGap).toBeGreaterThanOrEqual(12);
+			const filterOverlap = await page.getByTestId("mobile-position-filters-scroll").evaluate((element) => {
 				const buttons = Array.from(element.querySelectorAll("button"));
-				return buttons[0].getBoundingClientRect().right > buttons[1].getBoundingClientRect().left;
+				return buttons
+					.slice(1)
+					.some((button, index) => buttons[index].getBoundingClientRect().right > button.getBoundingClientRect().left);
 			});
 			expect(filterOverlap).toBe(false);
 			await page.screenshot({ path: testInfo.outputPath("toolbar.png") });
@@ -91,9 +93,9 @@ test("retains full-account targets when the visible list is filtered and details
 	await page.goto("/position-close-all.html");
 	const toggle = page.getByTestId("toggle-position-details");
 	await toggle.click();
-	await expect(toggle).toHaveText("Collapse all");
+	await expect(toggle).toHaveAccessibleName("Collapse all");
 	await toggle.click();
-	await expect(toggle).toHaveText("Expand all");
+	await expect(toggle).toHaveAccessibleName("Expand all");
 	await page.getByRole("button", { name: "Filter positions by direction: All", exact: true }).click();
 	await page.getByRole("menuitem", { name: "Short", exact: true }).click();
 	await expect(page.getByTestId("positions-surface")).not.toContainText("HYPE");
@@ -225,7 +227,7 @@ test("hot-switches confirmation labels without replacing the session or disclosu
 	await page.keyboard.press("Escape");
 	await expect(page.getByRole("dialog")).toBeHidden();
 	await page.getByRole("button", { name: "en", exact: true }).click();
-	await expect(page.getByTestId("toggle-position-details")).toHaveText("Collapse all");
+	await expect(page.getByTestId("toggle-position-details")).toHaveAccessibleName("Collapse all");
 	await expect(page.getByRole("button", { name: "Filter positions by direction: Short", exact: true })).toBeVisible();
 	await expect(page.getByTestId("positions-surface")).not.toContainText("HYPE");
 	await expect(page.getByTestId("sent-orders")).toHaveText("[]");

@@ -77,23 +77,23 @@ describe("G1b mobile disclosure, position card, and order modification fixes", (
 		container.remove();
 	});
 
-	it("omits aria-controls when collapsed (B-06/F-07) and mirrors chevron in RTL collapsed state (B1-06)", () => {
+	it("omits aria-controls when collapsed (B-06/F-07) and points the chevron down, unmirrored, until it turns up (B1-06)", () => {
 		act(() => root.render(<DisclosureHarness />));
 		const trigger = container.querySelector<HTMLButtonElement>("button");
 		const svg = container.querySelector<SVGSVGElement>("svg");
 
 		expect(trigger?.getAttribute("aria-expanded")).toBe("false");
 		expect(trigger?.getAttribute("aria-controls")).toBeNull();
-		expect(svg?.className.baseVal).toMatch(/rtl:(?:rotate-180|-scale-x-100)/);
-		expect(svg?.className.baseVal).not.toContain("rotate-90");
+		expect(svg?.querySelector("path")?.getAttribute("d")).toBe("M3.5 5.5 8 10l4.5-4.5");
+		expect(svg?.className.baseVal).not.toMatch(/rotate-|scale-x/);
 
 		act(() => trigger?.click());
 		const controlsId = trigger?.getAttribute("aria-controls");
 		expect(trigger?.getAttribute("aria-expanded")).toBe("true");
 		expect(controlsId).toBeTruthy();
 		expect(controlsId ? document.getElementById(controlsId) : null).not.toBeNull();
-		expect(svg?.className.baseVal).toContain("rotate-90");
-		expect(svg?.className.baseVal).not.toMatch(/rtl:(?:rotate-180|-scale-x-100)/);
+		expect(svg?.className.baseVal).toContain("rotate-180");
+		expect(svg?.className.baseVal).not.toMatch(/rtl:|rotate-90|scale-x/);
 	});
 
 	it("shows DEX identity on MobilePositionCard, never truncates details, and wraps bottom actions (B-01, B-02, 320px FR)", () => {

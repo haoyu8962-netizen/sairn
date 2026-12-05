@@ -20,7 +20,6 @@ describe("touch press feedback contract", () => {
 		["tradebox/trade-size-unit-view.tsx", "active:bg-fill-weak"],
 		["tradebox/order-summary.tsx", "active:opacity-60"],
 		["mobile/mobile-position-card.tsx", "TOUCH_PRESS_FADE_CLASS"],
-		["mobile/mobile-position-card.tsx", "TOUCH_PRESS_CLASS"],
 		["mobile/mobile-position-actions.tsx", "TOUCH_PRESS_FADE_CLASS"],
 	])("%s gives its tappable surface press feedback", (path, marker) => {
 		const source = readFileSync(resolve(tradeDir, path), "utf8");
