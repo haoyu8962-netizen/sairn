@@ -1,5 +1,4 @@
 import { Activity, Suspense } from "react";
-import { NotificationLaneView } from "@/components/ui/notification-lane-view";
 import { BRAND_NAME } from "@/config/brand";
 import { useHasBeenActive } from "@/hooks/ui/use-has-been-active";
 import { useWalletSession } from "@/hooks/wallet/use-wallet-session";
@@ -35,14 +34,11 @@ export function MobileTerminal({ className, marketReady = true, orderEntryDraftR
 		<MobileTerminalFrameView
 			className={cn("overflow-hidden overscroll-none", className)}
 			header={
-				<>
-					<div data-mobile-header-region="" className="shrink-0">
-						<MobileHeader />
-						<GeoRestrictionBanner />
-						<OfflineBanner />
-					</div>
-					<NotificationLaneView />
-				</>
+				<div data-mobile-header-region="" className="shrink-0">
+					<MobileHeader />
+					<GeoRestrictionBanner />
+					<OfflineBanner />
+				</div>
 			}
 			content={
 				<Suspense

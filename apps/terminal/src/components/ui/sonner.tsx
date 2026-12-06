@@ -12,12 +12,11 @@ import {
 	STATUS_GLYPH_SUCCESS,
 	STATUS_GLYPH_WARNING,
 } from "@/lib/brand/status-glyph.gen";
-import { observeNotificationLane } from "./observe-notification-lane";
 import "./sonner.css";
 import { useTheme } from "@/stores/use-global-settings-store";
 
 const TOAST_WIDTH = "20rem";
-const MOBILE_ORDER_TOP_OFFSET = "max(env(safe-area-inset-top), var(--mobile-header-bottom, env(safe-area-inset-top)))";
+const MOBILE_ORDER_TOP_OFFSET = "env(safe-area-inset-top)";
 const DESKTOP_ORDER_TOP_OFFSET = "calc(5.5rem + 12px)";
 const MOBILE_TOAST_BOTTOM_OFFSET = `calc(env(safe-area-inset-bottom) + ${MOBILE_BOTTOM_NAV_HEIGHT_PX}px + 12px)`;
 const MOBILE_TOAST_INLINE_OFFSET = "max(16px, var(--sal), var(--sar))";
@@ -36,7 +35,6 @@ function Toaster(props: ToasterProps) {
 
 	return (
 		<Sonner
-			ref={observeNotificationLane}
 			theme={theme as ToasterProps["theme"]}
 			className="toaster group"
 			position="bottom-right"

@@ -117,27 +117,21 @@ describe("dashboard chrome", () => {
 		expect(container.querySelector('[data-testid="footer-bar"]')).toBeNull();
 	});
 
-	it("keeps the notification lane under the sticky mobile header and leaves it out of the desktop header", async () => {
+	it("renders the sticky mobile header alone, without a notification lane, and leaves it out of the desktop header", async () => {
 		stubMatchMedia(true);
 		testState.isMobile = true;
 		const { DashboardHeader } = await import("@/components/dashboard/dashboard-chrome");
 		root = createRoot(container);
 		act(() => root?.render(<DashboardHeader isMobile />));
 
-		const region = container.querySelector<HTMLElement>("[data-mobile-header-region]");
-		const sticky = region?.parentElement;
-		const lane = region?.nextElementSibling;
-		expect(region?.querySelector('[data-testid="mobile-header"]')).not.toBeNull();
-		expect(sticky?.className).toContain("sticky");
-		expect(sticky?.className).toContain("top-0");
-		expect(lane?.hasAttribute("data-notification-lane")).toBe(true);
-		expect(lane?.getAttribute("aria-hidden")).toBe("true");
-		expect(lane?.className).toContain("h-[var(--top-notification-lane,0px)]");
-		expect(lane?.nextElementSibling).toBeNull();
+		expect(container.children).toHaveLength(1);
+		expect(container.firstElementChild?.getAttribute("data-testid")).toBe("mobile-header");
+		expect(container.querySelector("[data-notification-lane]")).toBeNull();
+		expect(container.innerHTML).not.toContain("--top-notification-lane");
 
 		act(() => root?.render(<DashboardHeader isMobile={false} />));
+		expect(container.querySelector('[data-testid="mobile-header"]')).toBeNull();
 		expect(container.querySelector("[data-notification-lane]")).toBeNull();
-		expect(container.querySelector("[data-mobile-header-region]")).toBeNull();
 	});
 
 	it.each([

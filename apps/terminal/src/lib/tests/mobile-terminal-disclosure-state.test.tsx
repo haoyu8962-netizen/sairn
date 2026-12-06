@@ -136,18 +136,14 @@ describe("MobileTerminal disclosure state", () => {
 		expect(main?.style.paddingBottom).toBe("");
 	});
 
-	it("reserves the notification lane between the header region and the workspace", () => {
+	it("puts the workspace directly after the header region without a notification lane", () => {
 		render();
 
 		const terminal = container.querySelector<HTMLElement>(".mobile-terminal");
 		const region = terminal?.querySelector<HTMLElement>(":scope > [data-mobile-header-region]");
-		const lane = region?.nextElementSibling;
-		expect(lane?.hasAttribute("data-notification-lane")).toBe(true);
-		expect(lane?.getAttribute("aria-hidden")).toBe("true");
-		expect(lane?.className).toContain("h-[var(--top-notification-lane,0px)]");
-		expect(lane?.className).toContain("shrink-0");
-		expect(lane?.nextElementSibling?.tagName).toBe("MAIN");
-		expect(terminal?.querySelectorAll("[data-notification-lane]")).toHaveLength(1);
+		expect(region?.nextElementSibling?.tagName).toBe("MAIN");
+		expect(terminal?.querySelector("[data-notification-lane]")).toBeNull();
+		expect(terminal?.innerHTML).not.toContain("--top-notification-lane");
 	});
 
 	it("shares disclosure state across bottom navigation and resets it for a new identity", () => {

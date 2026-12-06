@@ -6,6 +6,14 @@ async function openConfirmation(page: Page) {
 	await expect(page.getByRole("dialog")).toBeVisible();
 }
 
+// On phones the waiting receipt floats over the header and, taller than it, over the fixture controls below.
+// Hiding it keeps the request and its task: the result shows again under the same task ID.
+async function dismissCoveringReceipt(page: Page) {
+	const feedback = page.locator("[data-order-feedback]");
+	await feedback.getByRole("button", { name: "Dismiss", exact: true }).click();
+	await expect(feedback).toHaveCount(0);
+}
+
 async function confirm(page: Page) {
 	await page.getByRole("dialog").getByRole("button", { name: "Close All Positions", exact: true }).click();
 	await expect(page.getByRole("dialog")).toBeHidden();
@@ -133,6 +141,7 @@ test("keeps the real controller and submit hook alive through tab and desktop tr
 	const feedbackId = await feedback.getAttribute("data-order-feedback");
 	await expect(page.getByTestId("sent-orders")).toContainText('"r":true');
 	await expect(page.getByTestId("mobile-close-all-positions")).toBeDisabled();
+	await dismissCoveringReceipt(page);
 	await page.getByRole("button", { name: "Switch tab", exact: true }).click();
 	await page.setViewportSize({ width: 1001, height: 871 });
 	await page.getByRole("button", { name: "Switch tab", exact: true }).click();
@@ -174,6 +183,7 @@ for (const change of [
 		await confirm(page);
 		const feedback = page.locator("[data-order-feedback]");
 		await expect(feedback).toContainText("Submitting");
+		await dismissCoveringReceipt(page);
 		await page.getByRole("button", { name: change, exact: true }).click();
 		await page.getByRole("button", { name: "Release", exact: true }).click();
 		await expect(page.getByTestId("session-id")).toHaveText("none");
@@ -317,8 +327,10 @@ test("hot-switches the mounted waiting feedback without changing its task or sen
 	await expect(feedback).toHaveAttribute("data-order-feedback", id!);
 	expect(await element!.evaluate((node) => node.isConnected)).toBe(true);
 	await page.getByRole("button", { name: "en", exact: true }).click();
+	await dismissCoveringReceipt(page);
 	await page.getByRole("button", { name: "Release", exact: true }).click();
 	await expect(feedback).toContainText("All positions closed");
+	await expect(feedback).toHaveAttribute("data-order-feedback", id!);
 	expect(JSON.parse((await page.getByTestId("sent-orders").textContent())!)).toHaveLength(1);
 });
 

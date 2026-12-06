@@ -172,7 +172,10 @@ export function MobileNavDrawer() {
 					</HeaderIconButtonView>
 				}
 			/>
-			<DrawerContent className="w-[80vw] max-w-72 flex flex-col p-0 pl-[env(safe-area-inset-left)]">
+			<DrawerContent
+				data-mobile-nav-drawer=""
+				className="w-[80vw] max-w-72 flex flex-col p-0 pl-[env(safe-area-inset-left)]"
+			>
 				<DrawerTitle className="sr-only">
 					<Trans>Navigation</Trans>
 				</DrawerTitle>
