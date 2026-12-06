@@ -569,6 +569,29 @@ for (const frame of mobileFrames) {
 		expect(await control.boundingBox()).toEqual(before.control);
 	});
 
+	test(`starts the receipt below the open navigation drawer's close control on the ${frame} frame`, async ({
+		page,
+	}) => {
+		await openFrame(page, frame);
+		await page.getByRole("button", { name: "Close HYPE" }).click();
+		const feedback = page.locator(feedbackSelector);
+		await waitForInitialFeedback(feedback);
+		const resting = await feedback.boundingBox();
+		await page.getByRole("button", { name: "Open navigation", exact: true }).click();
+		const close = page.getByRole("button", { name: "Close navigation", exact: true });
+		await expect(async () => {
+			const control = await close.boundingBox();
+			const card = await feedback.boundingBox();
+			if (!control || !card) throw new Error("Expected the drawer close control and the receipt");
+			expect(card.y).toBeGreaterThanOrEqual(control.y + control.height);
+			expect(card.x).toBeLessThan(control.x + control.width);
+			expect(card.x + card.width).toBeGreaterThan(control.x);
+		}).toPass();
+		await close.click();
+		await expect(close).toHaveCount(0);
+		await expect.poll(() => feedback.boundingBox()).toEqual(resting);
+	});
+
 	test(`keeps scrolled ${frame} content in place under a tall receipt`, async ({ page }) => {
 		await openFrame(page, frame);
 		await page.evaluate((trade) => {

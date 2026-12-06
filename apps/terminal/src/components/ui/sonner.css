@@ -108,4 +108,10 @@
 		> [data-sonner-toast] {
 		width: 100%;
 	}
+
+	/* The navigation drawer's header row holds its close control where the top stack floats.
+	   While it is open the stack starts below that row instead. */
+	:root:has([data-mobile-nav-drawer][data-open]) .toaster[data-y-position="top"] {
+		top: calc(env(safe-area-inset-top) + 3rem);
+	}
 }

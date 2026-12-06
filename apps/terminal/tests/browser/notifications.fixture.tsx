@@ -1,6 +1,6 @@
 import { i18n } from "@lingui/core";
 import { I18nProvider } from "@lingui/react";
-import { AdaptiveModal } from "@sairn/ui";
+import { AdaptiveModal, Drawer, DrawerClose, DrawerContent, DrawerTitle } from "@sairn/ui";
 import { StrictMode, useState } from "react";
 import { createRoot } from "react-dom/client";
 import { toast } from "sonner";
@@ -46,6 +46,7 @@ function Fixture() {
 	const setTheme = useSetTheme();
 	const { setNumberFormatLocale } = useGlobalSettingsActions();
 	const [sheetOpen, setSheetOpen] = useState(false);
+	const [navigationOpen, setNavigationOpen] = useState(false);
 	const [owner, setOwner] = useState(OWNER_A);
 	const [route, setRoute] = useState("trade");
 	const orders = useOrderQueue();
@@ -184,6 +185,9 @@ function Fixture() {
 				<button type="button" onClick={() => setSheetOpen(true)}>
 					Open sheet
 				</button>
+				<button type="button" onClick={() => setNavigationOpen(true)}>
+					Open navigation
+				</button>
 				<button type="button" onClick={marketClose}>
 					Close HYPE
 				</button>
@@ -245,6 +249,14 @@ function Fixture() {
 			<AdaptiveModal open={sheetOpen} onOpenChange={setSheetOpen} presentation="drawer" closeLabel="Close sheet">
 				<div className="h-[85dvh] p-4">Synthetic sheet</div>
 			</AdaptiveModal>
+			<Drawer side="left" open={navigationOpen} onOpenChange={setNavigationOpen}>
+				<DrawerContent data-mobile-nav-drawer="" className="w-[80vw] max-w-72 flex flex-col p-0">
+					<DrawerTitle className="sr-only">Navigation</DrawerTitle>
+					<div className="h-[calc(3rem+env(safe-area-inset-top))] px-3 pt-[env(safe-area-inset-top)] flex items-center justify-end shrink-0">
+						<DrawerClose className="size-8">Close navigation</DrawerClose>
+					</div>
+				</DrawerContent>
+			</Drawer>
 			{tradeFrame ? (
 				<MobileTerminalFrameView
 					header={

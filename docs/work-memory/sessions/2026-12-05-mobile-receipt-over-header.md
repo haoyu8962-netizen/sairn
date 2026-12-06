@@ -28,7 +28,7 @@
 
 ## 背景与范围
 
-2026-12-03 为落实「顶部回执不得盖住页头下方的可交互区」，手机页头下方加了一条随顶部栈高度伸缩的通知通道（[PR #67 评审修复记录](2026-12-03-pr67-review-fixes.md)）。运营方 2026-12-05 在真机上看到回执出现和消失时页面被上下挤动，改为「盖在页头上」：回执浮在页头那一行上面，页面不动；并已被告知、接受代价（见下）。本记录是该任务的同步记录，工作树分支 `fix/mobile-receipt-over-header`，基线 `origin/main` `5a33a62ff`。没有可核对的任务 ID，`thread` 为 null。按任务要求未暂存、未提交、未推送。
+2026-12-03 为落实「顶部回执不得盖住页头下方的可交互区」，手机页头下方加了一条随顶部栈高度伸缩的通知通道（[PR #67 评审修复记录](2026-12-03-pr67-review-fixes.md)）。运营方 2026-12-05 在真机上看到回执出现和消失时页面被上下挤动，改为「盖在页头上」：回执浮在页头那一行上面，页面不动；并已被告知、接受代价（见下）。本记录是该任务的同步记录，工作树分支 `fix/mobile-receipt-over-header`，基线 `origin/main` `5a33a62ff`。没有可核对的任务 ID，`thread` 为 null。实现子代理按任务要求未暂存、未提交；编排会话其后提交为 `d465cfb6c`。
 
 ## 结论与依据
 
@@ -47,13 +47,24 @@
 
 实际运行的命令与结果见交付报告；本记录写入时：相关 vitest 文件通过，`pnpm --filter @sairn/terminal typecheck` 通过，改动文件 `biome check` 通过，`notifications` 与 `position-close-all` 两个 Playwright 套件在本工作树上运行（结果以报告为准）。全量 `pnpm --filter @sairn/terminal test` 与 `locale-dialogs` 由运营方运行，本任务没跑。
 
-浏览器用例的改动：`notifications.pw.ts` 删除通道几何、按住期间（鼠标与触摸）回执到达仍点到原控件、滚动后被推开三类用例，新增两种框架下的「单行回执落在页头内、是该点最上层、页头下方内容出现前后与关闭后位置不变」与「滚动后的内容在高回执下位置不变」；视口用例的手机分支改为断言回执从页头范围内开始、标题位置不变；`expectContainedFeedback` 的上边距在手机宽度下由 15 改为 4（回执现在从页头顶边、即测试里的视口顶边下 4px 开始）。`position-close-all.fixture.tsx` 在手机宽度渲染一行 `MobileHeaderView`，与真实页面一样让回执盖在页头上；两处在等待回执显示时点夹具按钮的用例（「keeps the real controller…」点 `Switch tab`，「fails closed if … while preflight is pending」点七个状态按钮）先关闭等待回执再真实点击，没有改成按键。
+浏览器用例的改动：`notifications.pw.ts` 删除通道几何、按住期间（鼠标与触摸）回执到达仍点到原控件、滚动后被推开三类用例，新增两种框架下的「单行回执落在页头内、是该点最上层、页头下方内容出现前后与关闭后位置不变」与「滚动后的内容在高回执下位置不变」；视口用例的手机分支改为断言回执从页头范围内开始、标题位置不变；`expectContainedFeedback` 的上边距在手机宽度下由 15 改为 4（回执现在从页头顶边、即测试里的视口顶边下 4px 开始）。`position-close-all.fixture.tsx` 在手机宽度渲染一行 `MobileHeaderView`，与真实页面一样让回执盖在页头上；三处在等待回执显示时点夹具按钮的用例（「keeps the real controller…」点 `Switch tab`，「fails closed if … while preflight is pending」点七个状态按钮，语言热切换用例点 `Release`）先关闭等待回执再真实点击，没有改成按键。这些用例因此不再覆盖「等待回执可见时跨断点」这条路径，也不证明回执显示时真实控件可点（Codex 审查指出，未补）。
 
 只测了 Chromium 与脚本注入的输入。真机（含刘海安全区）、WebKit、Firefox 未测；按住期间回执到达时松开落到哪里，本次没有浏览器用例，只在文档中写为代价。
 
 ### 编排会话的复验（2026-12-06）
 
 在未提交的工作区上（基线 `5a33a62ff`），macOS：全量 `pnpm --filter @sairn/terminal test --maxWorkers=4` 858 个文件、13910 通过、1 跳过；`notifications` 套件 30 通过；`position-close-all` 套件 81 通过；`typecheck` 通过。浏览器结果为 Chromium、Playwright 协议输入。交易页夹具 390px 的截图里单行回执盖在页头行上、页头下方内容不动。没有跑 `locale-dialogs`；三个变异由实现子代理执行，编排会话没有复跑；没有经过 Codex 审查。
+
+### Codex 只读审查与修复（2026-12-06）
+
+对提交 `d465cfb6c` 做了一次 Codex 只读轻量审查（静态，未运行测试），8/10。
+
+- Major，已修：390px 下手机侧边导航抽屉打开时，回执（约 `x=64–326`）盖住抽屉标题行右端的 `Close navigation`。`mobile-nav-drawer.tsx` 的 `DrawerContent` 加 `data-mobile-nav-drawer`，`sonner.css` 在该抽屉打开期间把顶部栈的 `top` 设为 `calc(env(safe-area-inset-top) + 3rem)`，即抽屉标题行下方（改动前回执在页头下方，同样盖住抽屉的第一个导航项而不盖关闭按钮）。`notifications.pw.ts` 新增两种框架下的用例（夹具用带同一标记的左侧 `Drawer`，不是真实 `MobileNavDrawer`）；`toaster-config.test.tsx` 读源码固定真实抽屉的标记、标题行高度与 CSS 规则。变异：把该规则改为不匹配，新增的两条浏览器用例失败；已用 `cp` 还原。
+- Minor，记为已知变化：两个栈并存时底部栈的最大高度也随顶部偏移变大（上文「底部栈不变」指锚点不变）；已写入 `docs/trading-notifications.md`，没有加矮屏双栈撑满的用例。
+- Minor，未补：`position-close-all` 三处先关回执再点击，见上。
+- Codex 列出的可能存活变异（静态判断）：顶部内边距 4px→5px、桌面遗留顶部回执偏移 12px→13px、CSS 里再加一次安全区；均未执行、未补用例。
+
+修复后在工作区上：`notifications` 套件 32 通过（Chromium，协议输入）；`toaster-config`、`mobile-nav-drawer`、`mobile-nav-drawer-navigation` 三个 vitest 文件通过；`typecheck` 通过；全量 `pnpm --filter @sairn/terminal test --maxWorkers=4` 858 个文件、13911 通过、1 跳过。`position-close-all` 与 `locale-dialogs` 修复后没有重跑。
 
 ## 后续与替代关系
 
