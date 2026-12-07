@@ -4,9 +4,13 @@ import { AdaptiveModal, ModalContent, ModalDescription, ModalFooter, ModalHeader
 import { type ReactNode, useId } from "react";
 import { useIsMobile } from "@/hooks/use-mobile";
 import { cn } from "@/lib/cn";
+import {
+	getPositionReverseCtaVariant,
+	getPositionReverseTargetDirection,
+	type PositionReverseDirection,
+} from "@/lib/ui/position-reverse-cta";
+import { getTradingCtaClass, getTradingCtaIntent } from "@/lib/ui/trading-cta";
 import { TradingActionButton } from "../components/trading-action-button";
-
-export type PositionReverseDirection = "long" | "short";
 
 export interface PositionReverseConfirmationModalProps {
 	open: boolean;
@@ -32,7 +36,8 @@ export function PositionReverseConfirmationModal({
 	const { t } = useLingui();
 	const isMobile = useIsMobile();
 	const unavailableDescriptionId = useId();
-	const targetDirection: PositionReverseDirection = currentDirection === "long" ? "short" : "long";
+	const targetDirection = getPositionReverseTargetDirection(currentDirection);
+	const ctaVariant = getPositionReverseCtaVariant(currentDirection);
 	const currentDirectionLabel = currentDirection === "long" ? t`Long` : t`Short`;
 	const targetDirectionLabel = targetDirection === "long" ? t`Long` : t`Short`;
 
@@ -101,34 +106,43 @@ export function PositionReverseConfirmationModal({
 					/>
 				</dl>
 
-				{notice && (
-					<div
-						role="alert"
-						aria-live="assertive"
-						className="flex items-start gap-2 rounded-16 border border-stroke-error-weak bg-error-soft px-3 py-2.5 text-xs text-error"
+				<div data-reverse-notice-slot className="grid">
+					<p
+						id={unavailableDescriptionId}
+						role="note"
+						aria-hidden={notice ? true : undefined}
+						className={cn(
+							"col-start-1 row-start-1 rounded-[8px] border border-transparent bg-market-close-card px-3 py-2.5 text-xs leading-[17px] text-market-close-muted",
+							notice && "invisible",
+						)}
 					>
-						<WarningIcon className="mt-0.5 size-3.5 shrink-0 text-icon-error" weight="fill" aria-hidden="true" />
-						<span className="leading-relaxed">{notice}</span>
-					</div>
-				)}
-
-				<p
-					id={unavailableDescriptionId}
-					role="note"
-					className="rounded-[8px] bg-market-close-card px-3 py-2.5 text-xs leading-[17px] text-market-close-muted"
-				>
-					{t`A reliable pre-trade liquidation price is not available for a reverse order. Review the resulting position after execution.`}
-				</p>
+						{t`A reliable pre-trade liquidation price is not available for a reverse order. Review the resulting position after execution.`}
+					</p>
+					{notice && (
+						<div
+							role="alert"
+							aria-live="assertive"
+							className="col-start-1 row-start-1 flex items-start gap-2 self-start rounded-16 border border-stroke-error-weak bg-error-soft px-3 py-2.5 text-xs text-error"
+						>
+							<WarningIcon className="mt-0.5 size-3.5 shrink-0 text-icon-error" weight="fill" aria-hidden="true" />
+							<span className="leading-[17px]">{notice}</span>
+						</div>
+					)}
+				</div>
 			</ModalContent>
 
 			<ModalFooter className="flex-col items-stretch gap-2 px-4 pt-4 pb-4 min-[1001px]:px-6 min-[1001px]:pb-6">
 				<TradingActionButton
 					onClick={handleConfirm}
 					requireReadyConfirmation
-					intent="error"
+					intent={getTradingCtaIntent(ctaVariant)}
 					size="lg"
 					containerClassName="w-full items-stretch"
-					className="min-h-11 w-full !rounded-[10px] !bg-market-close-danger px-3 text-[13px] font-bold !text-market-close-danger-text !shadow-none !transition-none min-[1001px]:min-h-10 min-[1001px]:hover:opacity-90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-market-close-focus active:not-data-disabled:scale-100 data-disabled:cursor-not-allowed data-disabled:!bg-market-close-danger-disabled data-disabled:!text-market-close-muted"
+					data-reverse-cta={ctaVariant}
+					className={cn(
+						"min-h-11 w-full !rounded-[10px] px-3 text-[13px] font-bold !shadow-none !transition-none min-[1001px]:min-h-10 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-market-close-focus active:not-data-disabled:scale-100 data-disabled:cursor-not-allowed",
+						getTradingCtaClass(ctaVariant),
+					)}
 					disabled={isConfirmDisabled}
 				>
 					{targetDirection === "long" ? t`Buy / Long` : t`Sell / Short`}

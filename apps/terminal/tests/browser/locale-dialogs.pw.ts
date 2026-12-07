@@ -292,3 +292,222 @@ for (const width of WIDTHS) {
 		expect(localeOnly).toEqual(expected);
 	});
 }
+
+/**
+ * Confirmation geometry (docs/confirmation-surfaces.md, notices and warnings never move the confirm control):
+ * a notice or warning that appears while the dialog is open is visible (on top at nine points) and leaves the
+ * confirm control where it was, on the centred desktop modal and on the phone sheet. Live data changes come from
+ * the fixture (`window.__accountTablesFixture`, `window.__localeDialogsFixture`); the confirm buttons are never
+ * pressed. Readings are Chromium only, with script-changed data and Playwright protocol input.
+ */
+const GEOMETRY_LOCALES = ["en", "ar", "ru"] as const;
+const GEOMETRY_THEMES = ["dark", "light"] as const;
+const REVERSE_WIDTHS = [
+	{ width: 1440, height: 900 },
+	{ width: 1100, height: 900 },
+	{ width: 1001, height: 900 },
+	{ width: 390, height: 844 },
+] as const;
+const SWAP_WIDTHS = [
+	{ width: 1440, height: 900 },
+	{ width: 1100, height: 900 },
+	{ width: 1001, height: 900 },
+	{ width: 390, height: 844 },
+	{ width: 375, height: 812 },
+	{ width: 320, height: 640 },
+	{ width: 667, height: 375 },
+] as const;
+const REVERSE_LONG = /^Reverse(?: Position| BTC(?:-USDC)? position)$/;
+const REVERSE_SHORT = /^Reverse(?: kPEPE(?:-USDC)? position)$/;
+/** The three notices of a reverse whose target changed: size, side, position closed (removed last). */
+const REVERSE_TARGET_CHANGES = [
+	["changed", { szi: "1.5" }],
+	["side-changed", { szi: "-12.34567" }],
+	["closed", null],
+] as const;
+
+interface ControlReading {
+	x: number;
+	y: number;
+	width: number;
+	height: number;
+	background: string;
+}
+
+/** The last visible dialog's confirm control (by the `data-geometry-confirm` mark) and its notice's nine-point hits. */
+function readConfirmGeometry(noticeSelector: string) {
+	const dialog = [...document.querySelectorAll('[role="dialog"]')].filter((element) => element.checkVisibility()).pop();
+	const confirm = dialog?.querySelector<HTMLElement>("[data-geometry-confirm]");
+	if (!dialog || !confirm) throw new Error("No marked confirm control in an open dialog");
+	const box = confirm.getBoundingClientRect();
+	const notice = [...dialog.querySelectorAll(noticeSelector)].find((element) =>
+		element.checkVisibility({ visibilityProperty: true }),
+	);
+	let noticeHits: number | null = null;
+	if (notice) {
+		const scrollers: [Element, number][] = [];
+		for (let element = notice.parentElement; element; element = element.parentElement) {
+			if (element.scrollHeight > element.clientHeight) scrollers.push([element, element.scrollTop]);
+		}
+		notice.scrollIntoView({ block: "nearest", inline: "nearest", behavior: "instant" });
+		const area = notice.getBoundingClientRect();
+		noticeHits = [0.15, 0.5, 0.85]
+			.flatMap((x) => [0.15, 0.5, 0.85].map((y) => [area.left + area.width * x, area.top + area.height * y]))
+			.filter(([x, y]) => {
+				const hit = document.elementFromPoint(x, y);
+				return hit !== null && (hit === notice || notice.contains(hit));
+			}).length;
+		for (const [element, top] of scrollers) element.scrollTo({ top, behavior: "instant" });
+	}
+	const control: ControlReading = {
+		x: box.x,
+		y: box.y,
+		width: box.width,
+		height: box.height,
+		background: getComputedStyle(confirm).backgroundColor,
+	};
+	return { control, noticeHits };
+}
+
+/** The resolved colour of a utility class, read from a probe element in the current theme. */
+function resolvedBackground(className: string) {
+	const probe = document.createElement("div");
+	probe.className = className;
+	document.body.append(probe);
+	const colour = getComputedStyle(probe).backgroundColor;
+	probe.remove();
+	return colour;
+}
+
+function samePlace(before: ControlReading, after: ControlReading) {
+	return ["x", "y", "width", "height"].every(
+		(key) => Math.abs(before[key as keyof ControlReading] as number - (after[key as keyof ControlReading] as number)) <= 0.5,
+	);
+}
+
+async function openRowControl(page: Page, width: number, pattern: RegExp, index: number) {
+	const root = accountRoot(width);
+	const buttons = page.locator(`${root} button:visible`);
+	if (index < 0) throw new Error(`No ${pattern.source} control at ${width}px`);
+	await buttons.nth(index).scrollIntoViewIfNeeded();
+	await buttons.nth(index).click();
+	await markPopup(page, "dialog");
+	await page.evaluate(() => {
+		for (const element of document.querySelectorAll("[data-locale-scan]")) element.removeAttribute("data-locale-scan");
+	});
+}
+
+for (const viewport of REVERSE_WIDTHS) {
+	test(`reverse confirmation keeps its button in place and colours it by the side it opens at ${viewport.width}px`, async ({
+		page,
+	}) => {
+		await page.setViewportSize(viewport);
+		await page.goto("/locale-dialogs.html?locale=en");
+		await openTab(page, viewport.width, "positions");
+		await expandCards(page, viewport.width);
+		const indices = await page.evaluate(rowControlIndices, {
+			root: accountRoot(viewport.width),
+			labels: [
+				{ name: "long", source: REVERSE_LONG.source },
+				{ name: "short", source: REVERSE_SHORT.source },
+			],
+		});
+		for (const locale of GEOMETRY_LOCALES) {
+			for (const theme of GEOMETRY_THEMES) {
+				const label = `${locale} ${theme}`;
+				for (const [side, pattern, fill] of [
+					["long", REVERSE_LONG, "bg-trading-panel-error-fill"],
+					["short", REVERSE_SHORT, "bg-trading-panel-success-fill"],
+				] as const) {
+					await page.goto(`/locale-dialogs.html?locale=${locale}&theme=${theme}`);
+					await openTab(page, viewport.width, "positions");
+					await expandCards(page, viewport.width);
+					await openRowControl(page, viewport.width, pattern, indices[side]);
+					await page.evaluate(() => {
+						const dialog = [...document.querySelectorAll('[role="dialog"]')].filter((element) => element.checkVisibility()).pop();
+						dialog?.querySelector("footer button, [data-reverse-cta]")?.setAttribute("data-geometry-confirm", "");
+					});
+					const before = await page.evaluate(readConfirmGeometry, '[role="alert"]');
+					expect.soft(before.control.background, `${label} ${side} colour`).toBe(await page.evaluate(resolvedBackground, fill));
+					if (side === "short") {
+						await closePopups(page);
+						continue;
+					}
+					for (const [change, patch] of REVERSE_TARGET_CHANGES) {
+						await page.evaluate(
+							({ next }) =>
+								(window as unknown as { __accountTablesFixture: { updatePosition: (coin: string, patch: object | null) => void } })
+									.__accountTablesFixture.updatePosition("BTC", next),
+							{ next: patch },
+						);
+						await expect(page.locator('[role="dialog"]:visible [role="alert"]')).toBeVisible();
+						const after = await page.evaluate(readConfirmGeometry, '[role="alert"]');
+						expect.soft(after.noticeHits, `${label} ${change} notice on top`).toBe(9);
+						const place = `${label} ${change} button ${JSON.stringify([before.control, after.control])}`;
+						if (isDesktop(viewport.width)) expect.soft(samePlace(before.control, after.control), place).toBe(true);
+						else expect.soft(Math.abs(before.control.y - after.control.y), place).toBeLessThanOrEqual(0.5);
+						if (patch === null) continue;
+						await page.evaluate(() =>
+							(window as unknown as { __accountTablesFixture: { updatePosition: (coin: string, patch: object) => void } })
+								.__accountTablesFixture.updatePosition("BTC", { szi: "12.34567" }),
+						);
+						await expect(page.locator('[role="dialog"]:visible [role="alert"]')).toHaveCount(0);
+						const restored = await page.evaluate(readConfirmGeometry, '[role="alert"]');
+						expect.soft(samePlace(before.control, restored.control), `${label} ${change} restored`).toBe(true);
+					}
+					await closePopups(page);
+				}
+			}
+		}
+	});
+}
+
+for (const viewport of SWAP_WIDTHS) {
+	test(`Spot Swap keeps its button in place while a warning appears and disappears at ${viewport.width}×${viewport.height}`, async ({
+		browser,
+	}) => {
+		const context = await browser.newContext({ viewport, hasTouch: !isDesktop(viewport.width), baseURL: "http://127.0.0.1:4194" });
+		const page = await context.newPage();
+		await page.route(
+			(url) => !["127.0.0.1", "localhost"].includes(url.hostname),
+			(route) => route.abort(),
+		);
+		for (const locale of GEOMETRY_LOCALES) {
+			for (const theme of GEOMETRY_THEMES) {
+				const label = `${locale} ${theme}`;
+				await page.goto(`/locale-dialogs.html?locale=${locale}&theme=${theme}`);
+				await page.getByRole("button", { name: "Open swap", exact: true }).click();
+				await markPopup(page, "dialog");
+				const dialog = page.locator('[role="dialog"]:visible').last();
+				await dialog.locator("input").first().fill("100");
+				await page.evaluate(() => {
+					const open = [...document.querySelectorAll('[role="dialog"]')].filter((element) => element.checkVisibility()).pop();
+					open?.querySelector("[data-swap-warning-slot] ~ * button, [data-swap-warning-slot] + button")?.setAttribute("data-geometry-confirm", "");
+				});
+				await expect(dialog.locator("[data-geometry-confirm]")).toHaveCount(1);
+				const before = await page.evaluate(readConfirmGeometry, "[data-swap-warning][data-active]");
+				expect.soft(before.noticeHits, `${label} no warning at first`).toBeNull();
+				await page.evaluate(() =>
+					(window as unknown as { __localeDialogsFixture: { setSwapAskDepth: (size: string) => void } }).__localeDialogsFixture.setSwapAskDepth("1"),
+				);
+				await expect(dialog.locator('[data-swap-warning="partial"][data-active]')).toBeVisible();
+				const partial = await page.evaluate(readConfirmGeometry, "[data-swap-warning][data-active]");
+				expect.soft(partial.noticeHits, `${label} warning on top`).toBe(9);
+				expect.soft(samePlace(before.control, partial.control), `${label} partial ${JSON.stringify([before.control, partial.control])}`).toBe(true);
+				await dialog.locator("input").first().fill("1");
+				await expect(dialog.locator('[data-swap-warning="minimum"][data-active]')).toBeVisible();
+				const minimum = await page.evaluate(readConfirmGeometry, "[data-swap-warning][data-active]");
+				expect.soft(samePlace(before.control, minimum.control), `${label} minimum`).toBe(true);
+				await dialog.locator("input").first().fill("100");
+				await page.evaluate(() =>
+					(window as unknown as { __localeDialogsFixture: { setSwapAskDepth: (size: string) => void } }).__localeDialogsFixture.setSwapAskDepth("500"),
+				);
+				await expect(dialog.locator("[data-swap-warning][data-active]")).toHaveCount(0);
+				const cleared = await page.evaluate(readConfirmGeometry, "[data-swap-warning][data-active]");
+				expect.soft(samePlace(before.control, cleared.control), `${label} cleared`).toBe(true);
+				await closePopups(page);
+			}
+		}
+		await context.close();
+	});
+}

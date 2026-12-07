@@ -528,10 +528,11 @@ describe("MobilePositionCard isolated margin entry", () => {
 			true,
 		);
 
-		const summary = marketButton.closest("div.grid");
+		const summary = marketButton.closest("div.flex-wrap");
 		if (!(summary instanceof HTMLDivElement)) throw new Error("Position summary was not rendered");
 		expect(summary.className).toContain("items-start");
-		expect(summary.className).toContain("[&>svg]:self-center");
+		expect(summary.className).toContain("[&>svg]:top-1/2");
+		expect(summary.className).toContain("[&>svg]:-translate-y-1/2");
 		const shareButton = container.querySelector<HTMLButtonElement>('button[aria-label="Share PNL for BRENTOIL (xyz)"]');
 		expect(shareButton).not.toBeNull();
 		expect(shareButton?.className).toContain("size-3.5");

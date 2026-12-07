@@ -52,24 +52,46 @@ describe("phone position card header layouts", () => {
 
 		expect(base(header)).toEqual(
 			expect.arrayContaining([
-				"grid-cols-[minmax(min-content,1fr)_minmax(min-content,1fr)_16px]",
-				"[&>svg]:col-start-3",
-				"[&>svg]:row-span-2",
-				"[&>svg]:row-start-1",
-				"[&>svg]:self-center",
+				"flex",
+				"flex-wrap",
 				"items-start",
+				"pe-10",
+				"[&>svg]:absolute",
+				"[&>svg]:end-3.5",
+				"[&>svg]:top-1/2",
+				"[&>svg]:-translate-y-1/2",
 			]),
 		);
-		expect(base(pnl)).toEqual(expect.arrayContaining(["col-span-2", "ps-2.5"]));
-		expect(oneRow(header)).toEqual(
-			expect.arrayContaining([
-				"grid-cols-[minmax(min-content,1fr)_minmax(min-content,1fr)_minmax(min-content,1.25fr)_16px]",
-				"[&>svg]:col-start-4",
-				"[&>svg]:row-span-1",
-			]),
-		);
-		expect(oneRow(pnl)).toEqual(["col-span-1", "ps-0"]);
-		expect([...header, ...pnl].join(" ")).not.toMatch(/minmax\(0,/);
+		expect(base(pnl)).toEqual(expect.arrayContaining(["basis-full", "ps-2.5"]));
+		expect(oneRow(header)).toEqual(expect.arrayContaining(["gap-x-2", "pe-9.5"]));
+		expect(oneRow(pnl)).toEqual(["basis-0", "grow-[1.25]", "ps-0"]);
 		expect(CARD).toContain('data-position-column="pnl" className={MOBILE_POSITION_PNL_COLUMN_CLASS}');
+	});
+
+	/**
+	 * docs/mobile-positions-one-row-spec.md C12: a row whose unbreakable segments do not fit wraps instead of
+	 * overflowing the card. Each column is a flex item that never shrinks below its own min-content width
+	 * (`min-w-min`) and starts from a zero basis, so the line breaks exactly when the columns' min-content widths
+	 * plus the gaps exceed the card; the arrow sits outside the flow in the reserved inline-end padding, so it can
+	 * neither be pushed out nor pushed into the last column.
+	 */
+	it("wraps a header row whose content does not fit, instead of letting a column leave the card", () => {
+		const column = classConstant("MOBILE_POSITION_COLUMN_CLASS").split(" ");
+		const pnl = classConstant("MOBILE_POSITION_PNL_COLUMN_CLASS").split(" ");
+		const header = classConstant("MOBILE_POSITION_HEADER_GRID_CLASS").split(" ");
+
+		expect(column).toEqual(["min-w-min", "basis-0", "grow"]);
+		expect(pnl).toContain("min-w-min");
+		expect(header).toContain("flex-wrap");
+		expect(header.filter((token) => /grid-cols|col-span|col-start|row-span|minmax\(/.test(token))).toEqual([]);
+		expect(
+			[...header, ...column, ...pnl].filter((token) =>
+				/^(?:@[^:]+:)?(?:min-w-0|shrink|overflow-|truncate|text-ellipsis)/.test(token),
+			),
+		).toEqual([]);
+		expect(CARD).toContain(
+			'data-position-column="market" className={cn("flex items-center gap-[7px]", MOBILE_POSITION_COLUMN_CLASS)}',
+		);
+		expect(CARD).toContain('data-position-column="size" className={MOBILE_POSITION_COLUMN_CLASS}');
 	});
 });

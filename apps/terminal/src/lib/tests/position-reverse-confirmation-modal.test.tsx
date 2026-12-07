@@ -319,8 +319,75 @@ describe("PositionReverseConfirmationModal", () => {
 		expect(alert?.getAttribute("aria-live")).toBe("assertive");
 		expect(alert?.className).toContain("rounded-16");
 		expect(alert?.className).toContain("border-stroke-error-weak");
-		expect(alert?.previousElementSibling?.tagName).toBe("DL");
+		expect(alert?.closest("[data-reverse-notice-slot]")?.previousElementSibling?.tagName).toBe("DL");
 		expect(getButton(container, "Sell / Short").textContent).toBe("Sell / Short");
+	});
+
+	it.each([
+		["long", "Sell / Short", "sell", "bg-trading-panel-error-fill"],
+		["short", "Buy / Long", "buy", "bg-trading-panel-success-fill"],
+	] as const)("colours the %s reversal's confirm button by the side it opens", (current, label, variant, fill) => {
+		act(() =>
+			root.render(
+				<PositionReverseConfirmationModal
+					open
+					marketLabel="BTC"
+					currentDirection={current}
+					reverseSizeLabel="0.020 BTC"
+					onOpenChange={vi.fn()}
+					onConfirm={vi.fn()}
+				/>,
+			),
+		);
+
+		const confirm = getButton(container, label);
+		const classes = confirm.className.split(/\s+/);
+		expect(confirm.getAttribute("data-reverse-cta")).toBe(variant);
+		expect(classes).toContain(fill);
+		expect(classes.filter((token) => token.includes("market-close-danger"))).toEqual([]);
+		expect(classes).toContain("!transition-none");
+		expect(confirm.textContent).toBe(label);
+	});
+
+	it("puts a changed-position notice in the liquidation note's slot, so the dialog keeps its height", () => {
+		const render = (notice?: string) =>
+			act(() =>
+				root.render(
+					<PositionReverseConfirmationModal
+						open
+						marketLabel="BTC"
+						currentDirection="long"
+						reverseSizeLabel="0.020 BTC"
+						notice={notice}
+						isConfirmDisabled={notice !== undefined}
+						onOpenChange={vi.fn()}
+						onConfirm={vi.fn()}
+					/>,
+				),
+			);
+		const cell = ["col-start-1", "row-start-1"];
+
+		render();
+		let slot = container.querySelector<HTMLElement>("[data-reverse-notice-slot]");
+		let note = slot?.querySelector<HTMLElement>('[role="note"]');
+		expect(slot?.classList).toContain("grid");
+		expect(slot?.children).toHaveLength(1);
+		expect([...(note?.classList ?? [])]).toEqual(expect.arrayContaining(cell));
+		expect(note?.classList.contains("invisible")).toBe(false);
+		expect(note?.getAttribute("aria-hidden")).toBeNull();
+
+		render("Trading data changed while this dialog was open. Close and reopen it before submitting.");
+		slot = container.querySelector<HTMLElement>("[data-reverse-notice-slot]");
+		note = slot?.querySelector<HTMLElement>('[role="note"]');
+		const alert = slot?.querySelector<HTMLElement>('[role="alert"]');
+		expect(slot?.children).toHaveLength(2);
+		expect([...(alert?.classList ?? [])]).toEqual(expect.arrayContaining([...cell, "self-start"]));
+		expect(note?.classList.contains("invisible")).toBe(true);
+		expect(note?.getAttribute("aria-hidden")).toBe("true");
+		const unavailable = [...container.querySelectorAll<HTMLElement>("dl > div")]
+			.find((row) => row.textContent?.includes("Estimated Liquidation Price"))
+			?.querySelector("dd");
+		expect(unavailable?.getAttribute("aria-describedby")).toBe(note?.id);
 	});
 
 	it("wraps long market names and reverse quantities instead of truncating them", () => {

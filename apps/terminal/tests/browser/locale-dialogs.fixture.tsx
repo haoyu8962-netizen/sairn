@@ -3,6 +3,7 @@ import { Button } from "@sairn/ui";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { createMemoryHistory, createRootRoute, createRouter, RouterProvider } from "@tanstack/react-router";
 import { useState } from "react";
+import { SpotSwapModal } from "@/components/trade/components/spot-swap-modal";
 import { MobilePositionsView } from "@/components/trade/mobile/mobile-positions-view";
 import { PositionDialogHost } from "@/components/trade/positions/position-dialog-host";
 import { PositionMarketCloseModal } from "@/components/trade/positions/position-market-close-modal";
@@ -12,6 +13,7 @@ import { TransferModal } from "@/components/trade/positions/transfer-modal";
 import { LeverageModal } from "@/components/trade/tradebox/leverage-modal";
 import { MarginModeModal } from "@/components/trade/tradebox/margin-mode-modal";
 import { useIsMobile } from "@/hooks/use-mobile";
+import { useSwapModalActions } from "@/stores/use-global-modal-store";
 import { createI18nRoot } from "@/lib/tests/harness/react";
 import { messages as ar } from "@/locales/ar/messages.po";
 import { messages as en } from "@/locales/en/messages.po";
@@ -37,6 +39,7 @@ function Fixture() {
 	const mobile = useIsMobile();
 	const [dialog, setDialog] = useState<FixtureDialog>(null);
 	const [pendingLeverage, setPendingLeverage] = useState<number | null>(null);
+	const swap = useSwapModalActions();
 	const close = (open: boolean) => {
 		if (!open) setDialog(null);
 	};
@@ -47,6 +50,7 @@ function Fixture() {
 				<Button onClick={() => setDialog("margin")}>Open margin mode</Button>
 				<Button onClick={() => setDialog("transfer")}>Open transfer</Button>
 				<Button onClick={() => setDialog("send")}>Open send</Button>
+				<Button onClick={() => swap.open("USDC", "HYPE")}>Open swap</Button>
 			</nav>
 			<FundsFormsFixture />
 			<main data-panel={mobile ? "mobileAccount" : "accountTable"} className="h-[640px]">
@@ -88,6 +92,7 @@ function Fixture() {
 			/>
 			<TransferModal open={dialog === "transfer"} onOpenChange={close} />
 			<SendModal open={dialog === "send"} onOpenChange={close} />
+			<SpotSwapModal />
 		</div>
 	);
 }

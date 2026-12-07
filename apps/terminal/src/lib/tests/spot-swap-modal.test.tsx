@@ -275,7 +275,61 @@ describe("SpotSwapModal submission", () => {
 		expect(confirm().disabled).toBe(true);
 		act(() => confirm().click());
 		expect(mocks.submitOrder).not.toHaveBeenCalled();
-		expect(container.textContent?.includes("Trading is not available in your region")).toBe(geo.tradeRestricted);
+		const shown = container.querySelector("[data-swap-warning][data-active]");
+		expect(shown?.textContent?.includes("Trading is not available in your region") ?? false).toBe(geo.tradeRestricted);
+	});
+
+	it("keeps every warning in one slot before the Swap button and shows only the first one that applies", () => {
+		function slotState() {
+			const slot = container.querySelector("[data-swap-warning-slot]");
+			if (!slot) throw new Error("Expected the swap warning slot");
+			const items = [...slot.children];
+			return {
+				ids: items.map((item) => item.getAttribute("data-swap-warning")),
+				active: items
+					.filter((item) => item.hasAttribute("data-active"))
+					.map((item) => item.getAttribute("data-swap-warning")),
+				hiddenAreInvisible: items
+					.filter((item) => !item.hasAttribute("data-active"))
+					.every((item) => item.classList.contains("invisible") && item.getAttribute("aria-hidden") === "true"),
+				stacked: items.every(
+					(item) => item.classList.contains("col-start-1") && item.classList.contains("row-start-1"),
+				),
+				beforeButton: Boolean(slot.compareDocumentPosition(confirm()) & Node.DOCUMENT_POSITION_FOLLOWING),
+			};
+		}
+		const ids = ["restricted", "insufficient", "minimum", "partial", "no-pair", "no-liquidity"];
+		const amount = container.querySelector<HTMLInputElement>('input[aria-label="Swap amount"]');
+		if (!amount) throw new Error("Expected the swap amount input");
+
+		expect(slotState()).toEqual({ ids, active: [], hiddenAreInvisible: true, stacked: true, beforeButton: true });
+
+		mocks.bookLevels = [[{ px: "24.9", sz: "500" }], [{ px: "25", sz: "1" }]];
+		act(() => setInputValue(amount, "99"));
+		expect(slotState()).toEqual({
+			ids,
+			active: ["partial"],
+			hiddenAreInvisible: true,
+			stacked: true,
+			beforeButton: true,
+		});
+		expect(container.querySelector("[data-active] p")?.textContent).toBe(
+			"Available order book liquidity can only fill part of this swap.",
+		);
+
+		act(() => {
+			mocks.geo = { actionsBlocked: true, tradeRestricted: true };
+			for (const listener of mocks.geoListeners) listener();
+		});
+		expect(slotState().active).toEqual(["restricted"]);
+
+		act(() => {
+			mocks.geo = { actionsBlocked: false, tradeRestricted: false };
+			for (const listener of mocks.geoListeners) listener();
+		});
+		mocks.bookLevels = [[{ px: "24.9", sz: "500" }], [{ px: "25", sz: "500" }]];
+		act(() => setInputValue(amount, "100"));
+		expect(slotState()).toEqual({ ids, active: [], hiddenAreInvisible: true, stacked: true, beforeButton: true });
 	});
 
 	it("names the swapped tokens as tokens, never by a market with the same coin", () => {

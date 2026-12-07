@@ -6,6 +6,16 @@ changes, not evidence that a build has been deployed or accepted on real devices
 
 ## Unreleased
 
+### Fixed
+
+- Position cards, Reverse and Swap confirmations (UI audit 2026-12-07, batch 4): a phone position card with very
+  long values (nine-digit sizes and PNL, long market names) moves PNL to its own row instead of pushing PNL, the
+  share button and the arrow out of the card. The Reverse confirmation's button now takes the colour of the side it
+  opens (Buy / Long in the buy colour, Sell / Short in the sell colour) instead of always red, and its
+  changed-position notice takes the place of the liquidation note, so the button no longer moves on desktop. The
+  Spot Swap warnings share one slot in front of the Swap button and show one at a time, so a warning appearing or
+  disappearing no longer moves the button. Nothing about what these dialogs submit changed.
+
 ### Added
 
 - Sorting for phone positions: an icon at the start of the Positions filter row sorts the cards by PNL, ROE,
