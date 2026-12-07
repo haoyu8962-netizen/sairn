@@ -35,7 +35,7 @@ const FILES = {
 
 /** Tokens that cut, hide, shrink to a fixed box or move content out of flow; `after:` / `before:` tokens are pseudo-element hit areas and are not read. */
 const CLIPPING_TOKEN =
-	/^(?:truncate|text-ellipsis|text-clip|overflow(?:-[xy])?-(?:hidden|clip|auto|scroll)|line-clamp-.+|opacity-0|invisible|hidden|sr-only|collapse|h-.+|max-h-.+|max-w-(?!full$).+|w-(?!full$).+|size-.+|leading-0|order-.+|absolute|fixed|sticky|-?translate-.+|-?top-.+|-?bottom-.+|-?inset-.+|-?m[trblxyse]?-(?!auto$).+|text-transparent|\[clip-path:.+\]|clip-.+|mask-.+|\[mask.*\]|\[opacity:.+\]|\[color:transparent\])$/u;
+	/^(?:truncate|text-ellipsis|text-clip|overflow(?:-[xy])?-(?:hidden|clip|auto|scroll)|line-clamp-.+|opacity-0|invisible|hidden|sr-only|collapse|h-.+|max-h-.+|max-w-(?!full$).+|w-(?!full$).+|size-.+|leading-0|order-.+|absolute|fixed|sticky|-?translate-.+|-?top-.+|-?bottom-.+|-?inset-.+|-?m[trblxyse]?-(?!auto$).+|text-transparent|clip-.+|mask-.+|text-\[.+\]|font-\[.+\]|\[[a-z-]+:.+\])$/u;
 
 /** Registered exceptions: token, where, why, expected count. */
 const CLIPPING_EXCEPTIONS = [
@@ -151,14 +151,31 @@ function valueColorTokens(): string[] {
 			collect(expression.whenFalse);
 		} else throw new Error(`Unreadable return ${expression.getText()} in getValueColorClass`);
 	}
-	for (const statement of fn.body.statements)
-		if (ts.isReturnStatement(statement) && statement.expression) collect(statement.expression);
-	const tokens = values.flatMap((value) => value.split(/\s+/u).filter(Boolean));
-	expect(tokens.length).toBeGreaterThan(0);
-	for (const token of tokens)
-		if (!/^text-[a-z-]+$/u.test(token) || token === "text-transparent")
-			throw new Error(`getValueColorClass can return ${token}, which is not a colour token`);
-	return tokens;
+	function walk(statement: ts.Statement) {
+		if (ts.isReturnStatement(statement)) {
+			if (!statement.expression) throw new Error("getValueColorClass returns nothing on a branch");
+			collect(statement.expression);
+		} else if (ts.isIfStatement(statement)) {
+			walk(statement.thenStatement);
+			if (statement.elseStatement) walk(statement.elseStatement);
+		} else if (ts.isBlock(statement)) for (const inner of statement.statements) walk(inner);
+		else if (ts.isVariableStatement(statement)) {
+			let returns = false;
+			statement.forEachChild(function find(node) {
+				if (ts.isReturnStatement(node)) returns = true;
+				node.forEachChild(find);
+			});
+			if (returns) throw new Error("getValueColorClass returns from a statement this contract cannot read");
+		} else throw new Error(`getValueColorClass has a statement this contract cannot read: ${statement.getText()}`);
+	}
+	for (const statement of fn.body.statements) walk(statement);
+	expect(values.length).toBeGreaterThan(0);
+	for (const value of values) {
+		const tokens = value.split(/\s+/u).filter(Boolean);
+		if (tokens.length !== 1 || !/^text-[a-z-]+$/u.test(tokens[0] ?? "") || tokens[0] === "text-transparent")
+			throw new Error(`getValueColorClass can return "${value}", which is not exactly one colour token`);
+	}
+	return values;
 }
 
 function baseToken(token: string): string | null {
@@ -200,7 +217,7 @@ function clippingTokensUnder(
 		if (ts.isJsxOpeningElement(node) || ts.isJsxSelfClosingElement(node)) {
 			const tag = node.tagName.getText();
 			if (/^[A-Z]/u.test(tag)) {
-				const local = localFunction(file, tag);
+				const local = localComponent(file, tag);
 				if (local && !visited.has(local)) {
 					visited.add(local);
 					findings.push(...clippingTokensUnder(local, allowStyle, visited));
@@ -220,6 +237,21 @@ function clippingTokensUnder(
 	}
 	visit(root);
 	return findings;
+}
+
+/** A component declared in the same file, as a function declaration or as a `const` arrow or function expression. */
+function localComponent(file: ts.SourceFile, name: string): ts.Node | undefined {
+	for (const statement of file.statements) {
+		if (ts.isFunctionDeclaration(statement) && statement.name?.text === name) return statement;
+		if (!ts.isVariableStatement(statement)) continue;
+		for (const declaration of statement.declarationList.declarations) {
+			if (!ts.isIdentifier(declaration.name) || declaration.name.text !== name) continue;
+			const init = declaration.initializer;
+			if (init && (ts.isArrowFunction(init) || ts.isFunctionExpression(init))) return init;
+			throw new Error(`${name} in ${file.fileName} is a component this contract cannot read`);
+		}
+	}
+	return undefined;
 }
 
 function localFunction(file: ts.SourceFile, name: string): ts.FunctionDeclaration | undefined {
@@ -300,8 +332,21 @@ describe("order-entry stability contract", () => {
 		expect(style && isHoldStyle(style), "the phone row takes only the gesture hold as style").toBe(true);
 		expect(attribute(use, "ref")?.initializer?.getText()).toBe("{availableRowRef}");
 		expect(attribute(use, "className"), "the caller passes no className through the spread").toBeUndefined();
-		const button = jsxElementsNamed(component, "button")[0];
+		const buttons = jsxElementsNamed(component, "button");
+		expect(buttons, "exactly one button carries the registered spread").toHaveLength(1);
+		const button = buttons[0];
 		if (!button) throw new Error("Missing the available button");
+		const spreads: string[] = [];
+		component.forEachChild(function find(node) {
+			if (ts.isJsxSpreadAttribute(node)) spreads.push(node.getText());
+			node.forEachChild(find);
+		});
+		expect(spreads, "the registered spread appears once, on the button").toEqual(["{...props}"]);
+		expect(
+			attributesOf(button)
+				.properties.filter((property) => ts.isJsxSpreadAttribute(property))
+				.map((p) => p.getText()),
+		).toEqual(["{...props}"]);
 		const properties = attributesOf(button).properties.map((property) =>
 			ts.isJsxSpreadAttribute(property) ? "spread" : property.name.getText(),
 		);
@@ -351,7 +396,9 @@ describe("order-entry stability contract", () => {
 		const ariaHidden = attribute(placeholder, "aria-hidden");
 		expect(ariaHidden, "aria-hidden is present").toBeDefined();
 		expect(ariaHidden?.initializer, "aria-hidden is the bare boolean true").toBeUndefined();
-		expect(attribute(placeholder, "disabled")?.initializer).toBeUndefined();
+		const disabled = attribute(placeholder, "disabled");
+		expect(disabled, "disabled is present").toBeDefined();
+		expect(disabled?.initializer, "disabled is the bare boolean true").toBeUndefined();
 		expect(attribute(placeholder, "tabIndex")?.initializer?.getText()).toBe("{-1}");
 		const conditions = swap.body?.statements
 			.filter((statement): statement is ts.IfStatement => ts.isIfStatement(statement))

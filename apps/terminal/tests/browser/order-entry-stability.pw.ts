@@ -62,12 +62,23 @@ async function clippedCharacters(row: Locator): Promise<string[]> {
 				if (style.clip !== "auto" && style.clip !== "") masked.push(`clip ${style.clip}`);
 				const mask = style.maskImage || style.getPropertyValue("-webkit-mask-image");
 				if (mask && mask !== "none") masked.push(`mask ${mask}`);
+				if (style.filter !== "none") masked.push(`filter ${style.filter}`);
+				if (style.getPropertyValue("content-visibility") === "hidden") masked.push("content-visibility hidden");
 			}
 			const alpha = (color: string) => {
-				const match = /rgba?\(([^)]+)\)/u.exec(color);
-				if (!match) return color === "transparent" ? 0 : 1;
-				const parts = (match[1] ?? "").split(/[\s,/]+/u).filter(Boolean);
-				return parts.length > 3 ? Number.parseFloat(parts[3] ?? "1") : 1;
+				if (color === "transparent") return 0;
+				const rgb = /^rgba?\(([^()]+)\)$/u.exec(color.trim());
+				if (rgb) {
+					const parts = (rgb[1] ?? "").split(/[\s,/]+/u).filter(Boolean);
+					return parts.length > 3 ? Number.parseFloat(parts[3] ?? "1") : 1;
+				}
+				const modern = /^(?:oklch|oklab|lab|lch|hsl|hsla|hwb|color)\(([^()]+)\)$/u.exec(color.trim());
+				if (!modern) return Number.NaN;
+				const slash = (modern[1] ?? "").split("/");
+				if (slash.length === 1) return 1;
+				const value = (slash[1] ?? "").trim();
+				const parsed = Number.parseFloat(value);
+				return value.endsWith("%") ? parsed / 100 : parsed;
 			};
 			const ownerStyle = getComputedStyle(owner);
 			const fill = ownerStyle.getPropertyValue("-webkit-text-fill-color") || ownerStyle.color;
@@ -85,7 +96,9 @@ async function clippedCharacters(row: Locator): Promise<string[]> {
 				}
 				if (hidden) failures.push(`${label} is hidden`);
 				if (opacity < 0.5) failures.push(`${label} is painted at opacity ${opacity}`);
-				if (paint < 0.5) failures.push(`${label} is painted in a colour with alpha ${paint}`);
+				if (Number.isNaN(paint))
+					failures.push(`${label} has a colour this check cannot read (${ownerStyle.color} / ${fill})`);
+				else if (paint < 0.5) failures.push(`${label} is painted in a colour with alpha ${paint}`);
 				for (const reason of masked) failures.push(`${label} is masked by ${reason}`);
 				if (
 					box.left < -0.5 ||
@@ -495,6 +508,9 @@ for (const dragCase of DRAG_CASES) {
 		const before = await geometry();
 		await page.mouse.move(control.x, control.y);
 		await page.mouse.down();
+		const onPress = await holdState();
+		expect(onPress.overflow, "the row is held as soon as the pointer goes down, before any move").toBe("hidden");
+		expect(Number.parseFloat(onPress.height), "held at the height read before the press").toBeCloseTo(idle.box, 2);
 		await page.mouse.move(control.x + 12, control.y, { steps: 3 });
 		await expect(scope.locator("[data-dragging]")).toHaveCount(1);
 		const held = await holdState();
@@ -523,70 +539,123 @@ for (const dragCase of DRAG_CASES) {
 		await expect
 			.poll(async () => (await geometry()).row, "the row takes its natural height after release")
 			.toBeGreaterThan(before.row);
+		const released = await holdState();
+		expect({ height: released.height, overflow: released.overflow }, "release clears the hold").toEqual({
+			height: "",
+			overflow: "",
+		});
+		expect(released.box, "the hold box grows with the wrapped row").toBeGreaterThan(idle.box + 5);
 	});
 }
 
-/** Every way a gesture ends without a release must also end the hold (docs/slider-interactions.md lists them). */
+/**
+ * Every way a gesture ends without a release must also end the hold, on both surfaces. Each case injects a balance
+ * that wraps the row while it is held, so a hold that is not released leaves a visibly shorter, clipped row. Reason
+ * names are those of docs/slider-interactions.md, read from the old control's `data-gesture-end`; crossing the
+ * breakpoint is reported as a window resize before the old tree unmounts (protocol viewport change).
+ */
 const CANCEL_PATHS = [
-	"pointercancel",
-	"window-blur",
-	"escape",
-	"window-resize",
-	"document-hidden",
-	"disabled",
-	"breakpoint",
+	{ path: "pointercancel", reason: "cancel:pointer-cancel" },
+	{ path: "window-blur", reason: "cancel:window-blur" },
+	{ path: "escape", reason: "cancel:escape" },
+	{ path: "window-resize", reason: "cancel:window-resize" },
+	{ path: "document-hidden", reason: "cancel:document-hidden" },
+	{ path: "disabled", reason: "cancel:disabled" },
+	{ path: "breakpoint", reason: "cancel:window-resize" },
 ] as const;
 
-for (const path of CANCEL_PATHS) {
-	test(`releases the held balance row when the gesture ends by ${path}`, async ({ page }) => {
-		await page.setViewportSize({ width: 375, height: 800 });
-		await openFixture(page, "?locale=en");
-		const form = page.locator("[data-fixture-form]");
-		const slider = form.locator('input[type="range"]').first();
-		const hold = form.locator('[data-slot="mobile-trade-available"]');
-		await expect(slider).toBeAttached();
-		const control = await slider.evaluate((node) => {
-			const rect = (node.parentElement ?? node).getBoundingClientRect();
-			return { x: rect.left + rect.width * 0.2, y: rect.top + rect.height / 2 };
-		});
-		await page.mouse.move(control.x, control.y);
-		await page.mouse.down();
-		await page.mouse.move(control.x + 12, control.y, { steps: 3 });
-		await expect(form.locator("[data-dragging]")).toHaveCount(1);
-		await expect(hold).toHaveCSS("overflow", "hidden");
-		if (path === "pointercancel")
-			await page.evaluate(() =>
-				document.dispatchEvent(new PointerEvent("pointercancel", { pointerId: 1, bubbles: true, isPrimary: true })),
-			);
-		else if (path === "window-blur") await page.evaluate(() => window.dispatchEvent(new Event("blur")));
-		else if (path === "escape") {
-			await slider.focus();
-			await page.keyboard.press("Escape");
-		} else if (path === "window-resize") await page.setViewportSize({ width: 390, height: 800 });
-		else if (path === "disabled") await setFunding(page, false, false);
-		else if (path === "document-hidden")
-			await page.evaluate(() => {
-				Object.defineProperty(document, "visibilityState", { configurable: true, get: () => "hidden" });
-				document.dispatchEvent(new Event("visibilitychange"));
+const CANCEL_SURFACES = [
+	{
+		surface: "phone 375px en",
+		width: 375,
+		resizeTo: 390,
+		crossTo: 1001,
+		query: "?locale=en",
+		scope: "[data-fixture-form]",
+		hold: '[data-slot="mobile-trade-available"]',
+		row: '[data-slot="mobile-trade-available"]',
+	},
+	{
+		surface: "desktop 211px column ru",
+		width: 1440,
+		resizeTo: 1400,
+		crossTo: 1000,
+		query: "?locale=ru&position=1.234&desktop-width=235",
+		scope: "[data-fixture-desktop]",
+		hold: '[data-slot="trade-available-row-hold"]',
+		row: '[data-slot="trade-available-row"]',
+	},
+] as const;
+
+const WRAPPING_BALANCE = 123456789012345.12;
+
+for (const surface of CANCEL_SURFACES) {
+	for (const { path, reason } of CANCEL_PATHS) {
+		test(`releases the held balance row when the gesture ends by ${path} (${surface.surface})`, async ({ page }) => {
+			await page.setViewportSize({ width: surface.width, height: 800 });
+			await openFixture(page, surface.query);
+			const scope = page.locator(surface.scope);
+			const slider = scope.locator('input[type="range"]').first();
+			const hold = scope.locator(surface.hold).first();
+			const row = scope.locator(surface.row).first();
+			await expect(slider).toBeAttached();
+			const shortRow = await row.evaluate((node) => node.getBoundingClientRect().height);
+			const control = await slider.evaluate((node) => {
+				const rect = (node.parentElement ?? node).getBoundingClientRect();
+				return { x: rect.left + rect.width * 0.2, y: rect.top + rect.height / 2 };
 			});
-		else await page.setViewportSize({ width: 1001, height: 800 });
-		if (path === "breakpoint") {
-			const desktopHold = page.locator('[data-fixture-desktop] [data-slot="trade-available-row-hold"]');
-			await expect(desktopHold).toBeVisible();
-			expect(await desktopHold.evaluate((node) => (node as HTMLElement).style.cssText)).toBe("");
-			await page.setViewportSize({ width: 375, height: 800 });
-		}
-		await expect(form.locator("[data-dragging]")).toHaveCount(0);
-		await expect(hold).toBeVisible();
-		expect(
-			await hold.evaluate((node) => ({
-				height: (node as HTMLElement).style.height,
-				overflow: (node as HTMLElement).style.overflow,
-			})),
-			`${path} clears the hold`,
-		).toEqual({ height: "", overflow: "" });
-		await page.mouse.up();
-	});
+			await page.mouse.move(control.x, control.y);
+			await page.mouse.down();
+			await page.mouse.move(control.x + 12, control.y, { steps: 3 });
+			const dragging = scope.locator("[data-dragging]");
+			await expect(dragging).toHaveCount(1);
+			const oldControl = await dragging.elementHandle();
+			await expect(hold).toHaveCSS("overflow", "hidden");
+			await setAvailableBalance(page, WRAPPING_BALANCE);
+			await expect(row).toContainText(/\d{3}\D\d{3}\D\d{3}\D\d{3}/u);
+			expect(await hold.evaluate((node) => (node as HTMLElement).style.height), "still held").not.toBe("");
+			if (path === "pointercancel")
+				await page.evaluate(() =>
+					document.dispatchEvent(new PointerEvent("pointercancel", { pointerId: 1, bubbles: true, isPrimary: true })),
+				);
+			else if (path === "window-blur") await page.evaluate(() => window.dispatchEvent(new Event("blur")));
+			else if (path === "escape") {
+				await slider.focus();
+				await page.keyboard.press("Escape");
+			} else if (path === "window-resize") await page.setViewportSize({ width: surface.resizeTo, height: 800 });
+			else if (path === "disabled") await setFunding(page, false, false);
+			else if (path === "document-hidden")
+				await page.evaluate(() => {
+					Object.defineProperty(document, "visibilityState", { configurable: true, get: () => "hidden" });
+					document.dispatchEvent(new Event("visibilitychange"));
+				});
+			else await page.setViewportSize({ width: surface.crossTo, height: 800 });
+			await expect
+				.poll(() => oldControl?.getAttribute("data-gesture-end"), `${path} ends the gesture as ${reason}`)
+				.toBe(reason);
+			if (path === "breakpoint") {
+				expect(await oldControl?.evaluate((node) => node.isConnected), "the old tree is gone").toBe(false);
+				await page.setViewportSize({ width: surface.width, height: 800 });
+			}
+			await page.mouse.up();
+			if (path === "disabled") await setFunding(page, true, false);
+			await expect(scope.locator("[data-dragging]")).toHaveCount(0);
+			await expect(hold).toBeVisible();
+			expect(
+				await hold.evaluate((node) => ({
+					height: (node as HTMLElement).style.height,
+					overflow: (node as HTMLElement).style.overflow,
+				})),
+				`${path} clears the hold`,
+			).toEqual({ height: "", overflow: "" });
+			await expect
+				.poll(
+					() => row.evaluate((node) => node.getBoundingClientRect().height),
+					"the row takes its natural, wrapped height",
+				)
+				.toBeGreaterThan(shortRow + 5);
+		});
+	}
 }
 
 test("submits and confirms the TP/SL prices the fields show after a breakpoint remount", async ({ page }) => {

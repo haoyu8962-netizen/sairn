@@ -10,7 +10,7 @@
   "summary": "修复 C-R1（手机余额从起始侧被裁）、C-R2（桌面余额被持仓挤成省略号）、A-R3（桌面禁用原因让按钮上移 28px）、#12（TP/SL 收益单位与草稿跨 1000/1001px 丢失）、A-R6 的 Swap 撑高余额行与 C-R11 的 TWAP 分钟输入被挤到 15.3px；A-R4（手机校验行把按钮下推 56px）因修法要改边界外文档写明的位置而停下待决，A-R5 手机 TP/SL 提示（+17.8px）与 Scale 西语标签截断已复现未改。几何只有 Chromium 协议输入读数。",
   "thread": null,
   "baseCommit": "35cb02cbd8aaca44ff22d46b3b3552255a29dc3d",
-  "commits": ["44651dfea", "5018fbf99"],
+  "commits": ["44651dfea", "5018fbf99", "24075fc1e"],
   "sources": [
     { "path": "docs/order-entry-surface-parity.md" },
     { "path": "docs/layout-integrity.md" },
@@ -65,8 +65,37 @@
 
 - **TP/SL 草稿跨同市场的页面重挂载恢复**：已修。草稿改由交易页面持有：`TradeTerminalContent` 卸载时调用新的 `releaseTpSlReturnDrafts`，所以离开交易路由、目录错误分支替换页面后回来，即使市场相同也回到默认单位；同一次页面挂载内桌面树与手机树之间仍延续。这是 `trade-terminal-page.tsx` 里一行 `useEffect`（超出原文件边界，已单列报告）。`trade-terminal-page-boot.test.tsx` 用真实页面钉住三种情况。
 - **源码契约放过未知样式**：未登记的展开属性直接失败；同文件里被调用的组件一并检查；颜色函数只能返回单个 `text-` 颜色；去绘制类（`text-transparent`、`clip-path`、`mask`）进入拒绝表；三条反馈行的内容绑定、Swap 两个分支的条件、占位的布尔 `aria-hidden`、桌面冻结 `style` 都按原文核对。浏览器逐字符检查补上颜色 alpha、`clip-path`、`clip`、`mask`。
-- **冻结断言漏掉按下那一帧**：改为比较按下前与按下后第一帧（内联高度等于按下前量到的高度、`overflow: hidden`），并新增 7 条结束路径矩阵（`pointercancel`、窗口失焦、Esc、窗口尺寸变化、文档隐藏、禁用、跨断点卸载），每条结束后断言内联高度与 `overflow` 已清空。
+- **冻结断言漏掉按下那一帧**：改为比较按下前与按下后首次取样（第三轮更正：断言读的是按下之后 Playwright 的第一次读取，不保证是浏览器的第一帧；内联高度等于按下前量到的高度、`overflow: hidden`），并新增 7 条结束路径矩阵（`pointercancel`、窗口失焦、Esc、窗口尺寸变化、文档隐藏、禁用、跨断点卸载），每条结束后断言内联高度与 `overflow` 已清空。
 - 新增手机提交用例：断点往返后比较手机输入框、确认弹窗与提交桩捕获的 TP/SL 价格。
+
+## 第三轮复审后返工（2026-12-07）
+
+第三轮复审（`.worklog/ui-ux-audit-2026-12-07/phase4-review-b2-round3-gpt-6.2-sol.md`，未入库）仍不通过。默认网格 Scale 仍待运营方决定，本轮未动；本轮没有改产品文件。
+
+- **同市场工作区卸载再回来保留 TP/SL 草稿**：保留这一行为并写成规则。专题文档的去留表列出六种操作改动前后的去留；「同一次页面挂载内、同一市场，工作区因目录或行情暂时未就绪而卸载再回来时保留」偏离改动前（组件内状态会丢），理由写在表下。页面测试用可区分的四个槽位（止损单位为抵押资产、止盈收益 `100.0`、止损收益 `0.` 且已显示中间态错误）在卸载前后比较。
+- **断点测试驱动真实媒体查询**：`trade-terminal-page-boot.test.tsx` 的断点用例改用真实 `useIsMobile` 与可触发的 `matchMedia` 替身，断言旧的桌面树已脱离文档、手机树已挂载，两侧四个槽位都在。
+- **取消路径矩阵**：七条路径在手机 375px 与桌面 211px 俄语列各跑一遍（14 条），手势中注入会换行的余额，断言旧控件的 `data-gesture-end` 原因（跨断点实际报 `cancel:window-resize`）、内联高度与 `overflow` 清除、余额行回到换行后的自然高度。拖动用例在按下之后、移动之前加一次取样。
+- **逐字符检查**：加上非 `none` 的 `filter` 与 `content-visibility: hidden`；颜色 alpha 能读 `rgb()`、`transparent` 与带 `/ alpha` 的现代颜色函数，读不出的直接失败。两个 0.5 阈值分别判断、不相乘，依据写在 `docs/layout-integrity.md`。没有截图比较。
+- **源码契约**：同文件的箭头组件一并检查；颜色函数逐分支读取，每个返回值恰好一个颜色类，读不懂的分支失败；Swap 占位先断言 `disabled` 存在；余额文字槽位拒绝任意值的字号、字体与任意属性（`[-webkit-text-fill-color:…]`）；登记的展开属性核对节点与次数。「读不懂即失败」只限登记的位置；其他文件的包装组件与样式表规则登记为契约不覆盖，由浏览器逐字符检查兜底（见下）。
+- **包体余量**：`trade-terminal-page` 的预算余量在第二轮从 814 字节降到 759 字节（一行 `useEffect`）。按 `docs/agent-handbook.md` 的发布预检规则，报警线是总量余量不足 1,000 字节或其他单项不足 200 字节；759 是单项余量，不在报警线内。本记录此前没有写过「低于 1000 的报警线」，无需更正。
+- **Chrome 158 下的 `trade-panel-layout.pw.ts:239`**：复审在 Chrome 158 渠道复现了失败，基线上同样失败，与本批无关；本轮没有在 Chrome 渠道重跑，只跑了 Playwright 自带的 Chromium。
+
+变异复核（每次变异后恢复，并核对产品文件与提交前一致）：
+
+| 变异 | 结果 | 拦截位置 |
+| --- | --- | --- |
+| `disabled-removed`（Swap 占位去掉 `disabled`） | 拦截 | 契约「Swap entry」：`disabled is present` |
+| `arrow-wrapper`（同文件箭头组件包 `truncate`） | 拦截 | 契约余额槽位：`truncate` |
+| `font0px` / `font0length`（`text-[0px]` / `text-[length:0]`） | 拦截 | 契约余额槽位 |
+| `text-fill`（`[-webkit-text-fill-color:transparent]`） | 拦截 | 契约余额槽位 |
+| `nested-color-return`（嵌套分支返回 `text-transparent`） | 拦截 | 契约颜色函数：不是恰好一个颜色类 |
+| `multi-color-token`（返回 `text-error text-transparent`） | 拦截 | 契约颜色函数：不是恰好一个颜色类；带 `as` 的另一种写法按读不懂失败 |
+| `partial-release`（页面卸载只清三个槽位） | 拦截 | 页面测试「page unmounts」「catalog error branch」 |
+| `import-wrapper`（其他文件的裁切包装） | 契约不覆盖（已登记） | 浏览器逐字符检查（1440px en 桌面面板，`clipped by span…`，拦截） |
+| `css-ellipsis`（样式表给余额按钮加省略号） | 契约不覆盖（已登记） | 浏览器逐字符检查（同上，`clipped by button…`，拦截） |
+| `css-filter`（样式表给余额行加 `filter: opacity(0)`） | 契约不覆盖（已登记） | 浏览器逐字符检查（同上，`masked by filter opacity(0)`，拦截） |
+| `desktop-cancel`（桌面取消时不释放高度） | 页面与契约不覆盖 | 浏览器取消矩阵桌面六条失败（跨断点那条因旧树卸载、本就不受影响）；本轮发现桌面拖动用例量的是内层行，未释放时照样通过，已补「松手后清除内联高度与 `overflow`、外层盒子变高」，补后拦截 |
+| `breakpoint-release`（TP/SL 组件卸载就释放草稿） | 页面测试不覆盖（页面测试不挂真实 TP/SL 组件） | 浏览器「TP/SL return unit … across the 1000/1001px breakpoint」：单位 `$` 变回 `%`，拦截 |
 
 ## 后续与替代关系
 

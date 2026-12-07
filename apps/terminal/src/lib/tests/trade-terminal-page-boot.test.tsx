@@ -32,6 +32,7 @@ const testState = vi.hoisted(() => ({
 	footerMounts: 0,
 	footerUnmounts: 0,
 	isMobile: false,
+	realMediaQuery: false,
 	mobileTab: "trade",
 	isTestnet: false,
 	markets: [] as TestMarket[],
@@ -103,9 +104,14 @@ vi.mock("@/providers/exchange-scope", () => ({
 	}),
 }));
 
-vi.mock("@/hooks/use-mobile", () => ({
-	useIsMobile: () => testState.isMobile,
-}));
+vi.mock("@/hooks/use-mobile", async (importOriginal) => {
+	const actual = await importOriginal<typeof import("@/hooks/use-mobile")>();
+	return {
+		...actual,
+		// biome-ignore lint/correctness/useHookAtTopLevel: realMediaQuery is set before each render and never changes within a test
+		useIsMobile: () => (testState.realMediaQuery ? actual.useIsMobile() : testState.isMobile),
+	};
+});
 
 vi.mock("@/hooks/use-document-title", () => ({
 	TabTitleSync: () => {
@@ -651,12 +657,25 @@ describe("trade terminal page boot", () => {
 	});
 
 	describe("TP/SL return drafts belong to one mount of the trading page", () => {
-		let probe: { unit: unknown; draft: unknown } = { unit: null, draft: null };
+		type Slots = { tpUnit: unknown; slUnit: unknown; tpDraft: unknown; slDraft: unknown };
+		let probe: Slots = { tpUnit: null, slUnit: null, tpDraft: null, slDraft: null };
 		let probeContainer: HTMLDivElement;
 		let probeRoot: Root;
+		const EMPTY: Slots = { tpUnit: null, slUnit: null, tpDraft: null, slDraft: null };
+		const SEEDED: Slots = {
+			tpUnit: { contextKey: "BTC|USDC", unit: "collateral" },
+			slUnit: { contextKey: "BTC|USDC", unit: "collateral" },
+			tpDraft: { contextKey: "BTC|buy|USDC", value: "100.0", intermediateErrorRevealed: false },
+			slDraft: { contextKey: "BTC|buy|USDC", value: "0.", intermediateErrorRevealed: true },
+		};
 
 		function Probe() {
-			probe = { unit: useTpSlReturnUnit("tp"), draft: useTpSlReturnDraft("sl") };
+			probe = {
+				tpUnit: useTpSlReturnUnit("tp"),
+				slUnit: useTpSlReturnUnit("sl"),
+				tpDraft: useTpSlReturnDraft("tp"),
+				slDraft: useTpSlReturnDraft("sl"),
+			};
 			return null;
 		}
 
@@ -664,14 +683,19 @@ describe("trade terminal page boot", () => {
 			act(() => {
 				draftActions.claimTpSlReturnContext("BTC|USDC");
 				draftActions.setTpSlReturnUnit("tp", { contextKey: "BTC|USDC", unit: "collateral" });
+				draftActions.setTpSlReturnUnit("sl", { contextKey: "BTC|USDC", unit: "collateral" });
+				draftActions.setTpSlReturnDraft("tp", {
+					contextKey: "BTC|buy|USDC",
+					value: "100.0",
+					intermediateErrorRevealed: false,
+				});
 				draftActions.setTpSlReturnDraft("sl", {
 					contextKey: "BTC|buy|USDC",
 					value: "0.",
-					intermediateErrorRevealed: false,
+					intermediateErrorRevealed: true,
 				});
 			});
-			expect(probe.unit).not.toBeNull();
-			expect(probe.draft).not.toBeNull();
+			expect(probe, "all four slots seeded with values a recomputation cannot produce").toEqual(SEEDED);
 		}
 
 		beforeEach(() => {
@@ -684,29 +708,80 @@ describe("trade terminal page boot", () => {
 
 		afterEach(() => {
 			act(() => probeRoot.unmount());
+			testState.realMediaQuery = false;
 		});
 
-		it("keeps them when the page switches between its desktop and phone trees", () => {
+		it("keeps all four when the real media query swaps the desktop and phone trees", () => {
+			const originalMatchMedia = window.matchMedia;
+			const listeners = new Set<() => void>();
+			let phone = false;
+			window.matchMedia = ((query: string) => ({
+				matches: query.includes("max-width") ? phone : false,
+				media: query,
+				onchange: null,
+				addEventListener: (_type: string, listener: () => void) => listeners.add(listener),
+				removeEventListener: (_type: string, listener: () => void) => listeners.delete(listener),
+				addListener: () => {},
+				removeListener: () => {},
+				dispatchEvent: () => false,
+			})) as unknown as typeof window.matchMedia;
+			function crossBreakpoint(next: boolean) {
+				phone = next;
+				act(() => {
+					for (const listener of [...listeners]) listener();
+				});
+			}
+			try {
+				testState.realMediaQuery = true;
+				renderPage();
+				const desktop = container.querySelector('[data-testid="desktop-terminal-surface"]');
+				expect(desktop).not.toBeNull();
+				expect(listeners.size).toBeGreaterThan(0);
+				seedDrafts();
+				crossBreakpoint(true);
+				expect(desktop?.isConnected, "the desktop tree is detached").toBe(false);
+				expect(container.querySelector('[data-testid="mobile-content"]'), "the phone tree is mounted").not.toBeNull();
+				expect(probe, "the phone tree sees the drafts").toEqual(SEEDED);
+				crossBreakpoint(false);
+				expect(container.querySelector('[data-testid="mobile-content"]')).toBeNull();
+				expect(container.querySelector('[data-testid="desktop-terminal-surface"]')).not.toBeNull();
+				expect(probe, "the desktop tree sees the drafts again").toEqual(SEEDED);
+			} finally {
+				window.matchMedia = originalMatchMedia;
+			}
+		});
+
+		it("keeps all four when the same market leaves and regains readiness without unmounting the page", () => {
 			renderPage();
+			const surface = container.querySelector('[data-testid="desktop-terminal-surface"]');
+			expect(container.querySelector('[data-testid="main-workspace"]')).not.toBeNull();
 			seedDrafts();
-			testState.isMobile = true;
+			testState.catalogState = catalogState({ status: "loading" });
+			testState.markets = [];
 			renderPage();
-			testState.isMobile = false;
+			expect(
+				container.querySelector('[data-testid="main-workspace"]'),
+				"the workspace left the ready branch",
+			).toBeNull();
+			expect(container.querySelector('[data-testid="desktop-terminal-surface"]'), "the page stayed mounted").toBe(
+				surface,
+			);
+			testState.catalogState = catalogState();
+			testState.markets = [BTC_MARKET];
 			renderPage();
-			expect(probe.unit).not.toBeNull();
-			expect(probe.draft).not.toBeNull();
+			expect(container.querySelector('[data-testid="main-workspace"]')).not.toBeNull();
+			expect(probe, "a deliberate deviation from the baseline (docs/order-entry-surface-parity.md)").toEqual(SEEDED);
 		});
 
-		it("drops them when the page unmounts and comes back on the same market", () => {
+		it("drops all four when the page unmounts and comes back on the same market", () => {
 			renderPage();
 			seedDrafts();
 			act(() => root.render(<div />));
 			act(() => root.render(<TradeTerminalPage />));
-			expect(probe.unit).toBeNull();
-			expect(probe.draft).toBeNull();
+			expect(probe).toEqual(EMPTY);
 		});
 
-		it("drops them when the catalog error branch replaces the page content", () => {
+		it("drops all four when the catalog error branch replaces the page content", () => {
 			renderPage();
 			seedDrafts();
 			testState.catalogState = catalogState({ status: "error", error: new Error("failed"), isStale: true });
@@ -716,8 +791,7 @@ describe("trade terminal page boot", () => {
 			testState.catalogState = catalogState();
 			testState.markets = [BTC_MARKET];
 			renderPage();
-			expect(probe.unit).toBeNull();
-			expect(probe.draft).toBeNull();
+			expect(probe).toEqual(EMPTY);
 		});
 	});
 });
