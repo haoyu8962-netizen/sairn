@@ -344,6 +344,7 @@ describe("PositionReverseConfirmationModal", () => {
 		const classes = confirm.className.split(/\s+/);
 		expect(confirm.getAttribute("data-reverse-cta")).toBe(variant);
 		expect(confirm.getAttribute("data-intent")).toBe(variant === "buy" ? "neutral" : "error");
+		expect(confirm.className.split(/\s+/)).toContain("min-[1001px]:active:not-data-disabled:!opacity-90");
 		expect(classes).toContain(fill);
 		expect(
 			classes.filter((token) => token.includes("market-close-danger") && !token.startsWith("data-disabled:")),
@@ -376,6 +377,8 @@ describe("PositionReverseConfirmationModal", () => {
 		expect(content?.querySelectorAll('[role="alert"]')).toHaveLength(1);
 		expect(note?.className).not.toMatch(/\b(?:invisible|hidden|sr-only)\b/);
 		expect(note?.getAttribute("aria-hidden")).toBeNull();
+		expect(note?.hasAttribute("hidden")).toBe(false);
+		expect(note?.getAttribute("style") ?? "").not.toMatch(/visibility|display|opacity/);
 		const confirm = getButton(container, "Sell / Short");
 		expect(confirm.disabled).toBe(false);
 		act(() => confirm.click());

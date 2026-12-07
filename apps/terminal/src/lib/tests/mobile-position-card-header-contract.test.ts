@@ -86,6 +86,7 @@ describe("phone position card header layouts", () => {
 		expect(column).toEqual(["min-w-min", "basis-0", "grow"]);
 		expect(pnl).toContain("min-w-min");
 		expect(header).toContain("flex-wrap");
+		expect(CARD).not.toMatch(/flex-nowrap|flex-wrap-reverse/);
 		expect(header.filter((token) => /grid-cols|col-span|col-start|row-span|minmax\(/.test(token))).toEqual([]);
 		expect(
 			[...header, ...column, ...pnl].filter((token) =>

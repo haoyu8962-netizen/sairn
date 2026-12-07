@@ -300,6 +300,26 @@ describe("SpotSwapModal submission", () => {
 		expect(container.textContent).toContain("Insufficient");
 		expect(container.textContent).toContain("No liquidity was available within the");
 		expect(confirm().disabled).toBe(true);
+
+		act(() => root.unmount());
+		mocks.spotTotal = "1000";
+		mocks.geo = { actionsBlocked: true, tradeRestricted: true };
+		mocks.bookLevels = [[{ px: "24.9", sz: "500" }], [{ px: "25", sz: "1" }]];
+		root = createI18nRoot(container);
+		act(() => root.render(createElement(SpotSwapModal)));
+		const restrictedAmount = container.querySelector<HTMLInputElement>('input[aria-label="Swap amount"]');
+		if (!restrictedAmount) throw new Error("Expected the swap amount input");
+		act(() => setInputValue(restrictedAmount, "100"));
+
+		expect(container.textContent).toContain("Trading is not available in your region");
+		expect(container.textContent).toContain("Available order book liquidity can only fill part of this swap.");
+		expect(confirm().disabled).toBe(true);
+		for (const warning of container.querySelectorAll("p.text-warning")) {
+			for (let element: Element | null = warning; element && element !== container; element = element.parentElement) {
+				expect(element.getAttribute("style") ?? "").not.toMatch(/visibility|display|opacity/);
+				expect(element.hasAttribute("hidden")).toBe(false);
+			}
+		}
 	});
 
 	it("names the swapped tokens as tokens, never by a market with the same coin", () => {

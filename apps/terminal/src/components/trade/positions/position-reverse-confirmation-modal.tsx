@@ -12,6 +12,8 @@ import {
 import { getTradingCtaClass, getTradingCtaIntent } from "@/lib/ui/trading-cta";
 import { TradingActionButton } from "../components/trading-action-button";
 
+const REVERSE_CONFIRM_DESKTOP_PRESS_CLASS = "min-[1001px]:active:not-data-disabled:!opacity-90";
+
 const REVERSE_CONFIRM_DISABLED_CLASS =
 	"data-disabled:!bg-market-close-danger-disabled data-disabled:!text-market-close-muted data-disabled:hover:!opacity-100 data-disabled:active:!opacity-100";
 
@@ -140,6 +142,7 @@ export function PositionReverseConfirmationModal({
 					className={cn(
 						"min-h-11 w-full !rounded-[10px] px-3 text-[13px] font-bold !shadow-none !transition-none min-[1001px]:min-h-10 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-market-close-focus active:not-data-disabled:scale-100 data-disabled:cursor-not-allowed",
 						getTradingCtaClass(ctaVariant),
+						REVERSE_CONFIRM_DESKTOP_PRESS_CLASS,
 						REVERSE_CONFIRM_DISABLED_CLASS,
 					)}
 					disabled={isConfirmDisabled}

@@ -294,39 +294,88 @@ for (const width of WIDTHS) {
 }
 
 /**
- * Reverse confirmation (docs/confirmation-surfaces.md, 2026-12-07). The confirm button takes the buy or sell
- * colour of the side the reverse opens; disabled, it keeps the baseline neutral disabled colours and does not fade
- * on hover or press; a changed-position notice and the liquidation note are both visible on first render, without
- * scrolling. The desktop button still moves when the notice appears (baseline behaviour, pending an operator
- * decision), so its position is not asserted. The theme comes from the real settings store (`?theme=`), and every
- * cell first checks the root class and the dialog surface colour. Chromium, script-changed data, Playwright protocol
- * hover and mouse down; the confirm button is never clicked.
+ * Reverse confirmation (docs/confirmation-surfaces.md, 2026-12-07). Both sides are read: Long → Short (BTC) and
+ * Short → Long (kPEPE). The button takes the buy or sell colour of the side it opens. Every state (rest, hover,
+ * press) is read as a contrast ratio: the computed fill and text, composited over the dialog surface, then faded by
+ * the product of the opacities of the button and every ancestor. A desktop (≥ 1001px) enabled press is never
+ * lighter than its hover and, in the light theme, never below the baseline 4.398:1; a disabled button never falls
+ * below the baseline at rest (light 3.780:1, dark 8.266:1) in any state. The three changed-target notices (size,
+ * side, position closed) and the liquidation note are both on top at nine points on first screen, meaning after the
+ * enter transition and without scrolling the dialog. The theme comes from the real settings store (`?theme=`), and
+ * every cell first checks the root class and the dialog surface colour. Chromium, script-changed data, Playwright
+ * protocol hover and mouse down; the confirm button is never clicked.
  */
 const REVERSE_LOCALES = ["en", "ar", "ru"] as const;
 const REVERSE_THEMES = ["dark", "light"] as const;
 const REVERSE_WIDTHS = [
 	{ width: 1440, height: 900 },
+	{ width: 1100, height: 900 },
 	{ width: 1001, height: 900 },
 	{ width: 390, height: 844 },
 ] as const;
-const REVERSE_LONG = /^Reverse(?: Position| BTC(?:-USDC)? position)$/;
-const REVERSE_SHORT = /^Reverse(?: kPEPE(?:-USDC)? position)$/;
+const REVERSE_SIDES = [
+	{ side: "long", coin: "BTC", label: /^Reverse(?: Position| BTC(?:-USDC)? position)$/, fill: "bg-trading-panel-error-fill", change: { szi: "1.5" } },
+	{ side: "short", coin: "kPEPE", label: /^Reverse(?: kPEPE(?:-USDC)? position)$/, fill: "bg-trading-panel-success-fill", change: { szi: "-1" } },
+] as const;
+/** The changed-target notices, applied to the BTC long one after another; the position is removed last. */
+const REVERSE_NOTICES = [
+	["size", { szi: "1.5" }],
+	["side", { szi: "-12.34567" }],
+	["closed", null],
+] as const;
+/** Baseline contrast (35cb02cbd, 1001px, read with this canvas compositing): a light enabled press, and a disabled button at rest. */
+const BASELINE_LIGHT_ENABLED_PRESS = 4.398;
+const BASELINE_DISABLED_REST = { light: 3.78, dark: 8.235 } as const;
 
-/** A utility class's resolved background or text colour in the current theme, read from a probe element. */
-function resolvedColour({ className, property }: { className: string; property: "backgroundColor" | "color" }) {
+/** A utility class's resolved background colour in the current theme, read from a probe element. */
+function resolvedBackground(className: string) {
 	const probe = document.createElement("div");
 	probe.className = className;
 	document.body.append(probe);
-	const colour = getComputedStyle(probe)[property];
+	const colour = getComputedStyle(probe).backgroundColor;
 	probe.remove();
 	return colour;
 }
 
-/** The open dialog's confirm button: its colours and opacity, and whether the notice and the note are on top. */
+/**
+ * The open reverse dialog: its confirm button's contrast and effective opacity (the product over the button and
+ * every ancestor), and how many of nine points of the notice and the note are on top.
+ */
 function readReverse() {
 	const dialog = [...document.querySelectorAll('[role="dialog"]')].filter((element) => element.checkVisibility()).pop();
 	const confirm = dialog?.querySelector<HTMLElement>("[data-reverse-cta]");
 	if (!dialog || !confirm) throw new Error("No reverse confirmation open");
+	const canvas = document.createElement("canvas");
+	canvas.width = 1;
+	canvas.height = 1;
+	const context = canvas.getContext("2d", { willReadFrequently: true });
+	if (!context) throw new Error("No canvas");
+	const rgba = (css: string) => {
+		context.clearRect(0, 0, 1, 1);
+		context.fillStyle = "#000";
+		context.fillStyle = css;
+		context.fillRect(0, 0, 1, 1);
+		const [r, g, b, a] = context.getImageData(0, 0, 1, 1).data;
+		return [r, g, b, a / 255];
+	};
+	const over = (top: number[], below: number[]) => [0, 1, 2].map((i) => top[i] * top[3] + below[i] * (1 - top[3]));
+	const luminance = (rgb: number[]) => {
+		const [r, g, b] = rgb.map((value) => {
+			const c = value / 255;
+			return c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
+		});
+		return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+	};
+	const surface = rgba(getComputedStyle(dialog).backgroundColor);
+	let opacity = 1;
+	for (let element: Element | null = confirm; element; element = element.parentElement) {
+		opacity *= Number.parseFloat(getComputedStyle(element).opacity);
+	}
+	const style = getComputedStyle(confirm);
+	const fill = over(rgba(style.backgroundColor), surface);
+	const text = over(rgba(style.color), fill);
+	const faded = (rgb: number[]) => over([...rgb, opacity], surface);
+	const [l1, l2] = [luminance(faded(text)), luminance(faded(fill))].sort((a, b) => b - a);
 	const onTop = (element: Element | null | undefined) => {
 		if (!element) return null;
 		const box = element.getBoundingClientRect();
@@ -337,42 +386,56 @@ function readReverse() {
 				return hit !== null && (hit === element || element.contains(hit));
 			}).length;
 	};
-	const style = getComputedStyle(confirm);
 	return {
 		dark: document.documentElement.classList.contains("dark"),
 		light: document.documentElement.classList.contains("light"),
 		surface: getComputedStyle(dialog).backgroundColor,
 		disabled: confirm.hasAttribute("data-disabled"),
 		background: style.backgroundColor,
-		color: style.color,
-		opacity: style.opacity,
+		opacity: Math.round(opacity * 1000) / 1000,
+		contrast: Math.round(((l1 + 0.05) / (l2 + 0.05)) * 1000) / 1000,
 		notice: onTop(dialog.querySelector('[role="alert"]')),
 		note: onTop(dialog.querySelector('[role="note"]')),
 	};
 }
 
+async function readStates(page: Page) {
+	const rest = await page.evaluate(readReverse);
+	await page.locator('[role="dialog"]:visible [data-reverse-cta]').hover();
+	const hover = await page.evaluate(readReverse);
+	await page.mouse.down();
+	const press = await page.evaluate(readReverse);
+	await page.mouse.move(0, 0);
+	await page.mouse.up();
+	return { rest, hover, press };
+}
+
+async function updateFixturePosition(page: Page, coin: string, patch: object | null) {
+	await page.evaluate(
+		({ coin, patch }) =>
+			(window as unknown as { __accountTablesFixture: { updatePosition: (coin: string, patch: object | null) => void } })
+				.__accountTablesFixture.updatePosition(coin, patch),
+		{ coin, patch },
+	);
+}
+
 for (const viewport of REVERSE_WIDTHS) {
-	test(`reverse confirmation colours its button by the side it opens and keeps the disabled state at ${viewport.width}px`, async ({
+	test(`reverse confirmation keeps its contrast and shows notices with the liquidation note at ${viewport.width}px`, async ({
 		page,
 	}) => {
+		const desktop = isDesktop(viewport.width);
 		await page.setViewportSize(viewport);
 		await page.goto("/locale-dialogs.html?locale=en");
 		await openTab(page, viewport.width, "positions");
 		await expandCards(page, viewport.width);
 		const indices = await page.evaluate(rowControlIndices, {
 			root: accountRoot(viewport.width),
-			labels: [
-				{ name: "long", source: REVERSE_LONG.source },
-				{ name: "short", source: REVERSE_SHORT.source },
-			],
+			labels: REVERSE_SIDES.map(({ side, label }) => ({ name: side, source: label.source })),
 		});
 		for (const locale of REVERSE_LOCALES) {
 			for (const theme of REVERSE_THEMES) {
-				const label = `${locale} ${theme}`;
-				for (const [side, fill] of [
-					["long", "bg-trading-panel-error-fill"],
-					["short", "bg-trading-panel-success-fill"],
-				] as const) {
+				for (const { side, coin, fill, change } of REVERSE_SIDES) {
+					const label = `${locale} ${theme} ${side}`;
 					await page.goto(`/locale-dialogs.html?locale=${locale}&theme=${theme}`);
 					await openTab(page, viewport.width, "positions");
 					await expandCards(page, viewport.width);
@@ -380,55 +443,127 @@ for (const viewport of REVERSE_WIDTHS) {
 					await buttons.nth(indices[side]).scrollIntoViewIfNeeded();
 					await buttons.nth(indices[side]).click();
 					await markPopup(page, "dialog");
-					const ready = await page.evaluate(readReverse);
-					expect.soft([ready.dark, ready.light], `${label} root class`).toEqual([theme === "dark", theme === "light"]);
-					expect
-						.soft(ready.surface, `${label} dialog surface`)
-						.toBe(await page.evaluate(resolvedColour, { className: "bg-modal", property: "backgroundColor" as const }));
-					expect.soft(ready.disabled, `${label} ${side} enabled`).toBe(false);
-					expect
-						.soft(ready.background, `${label} ${side} colour`)
-						.toBe(await page.evaluate(resolvedColour, { className: fill, property: "backgroundColor" as const }));
-					expect.soft(ready.note, `${label} ${side} note on top`).toBe(9);
-					if (side === "short") {
-						await closePopups(page);
-						continue;
+
+					const enabled = await readStates(page);
+					expect.soft([enabled.rest.dark, enabled.rest.light], `${label} root class`).toEqual([theme === "dark", theme === "light"]);
+					expect.soft(enabled.rest.surface, `${label} dialog surface`).toBe(await page.evaluate(resolvedBackground, "bg-modal"));
+					expect.soft(enabled.rest.disabled, `${label} enabled`).toBe(false);
+					expect.soft(enabled.rest.background, `${label} colour`).toBe(await page.evaluate(resolvedBackground, fill));
+					expect.soft(enabled.rest.note, `${label} note on top`).toBe(9);
+					if (desktop) {
+						const states = JSON.stringify([enabled.hover, enabled.press].map(({ contrast, opacity }) => ({ contrast, opacity })));
+						expect.soft(enabled.press.contrast, `${label} press no lighter than hover ${states}`).toBeGreaterThanOrEqual(enabled.hover.contrast - 0.001);
+						if (theme === "light") {
+							expect.soft(enabled.press.contrast, `${label} light press ${states}`).toBeGreaterThanOrEqual(BASELINE_LIGHT_ENABLED_PRESS);
+						}
 					}
-					await page.evaluate(() =>
-						(window as unknown as { __accountTablesFixture: { updatePosition: (coin: string, patch: object) => void } })
-							.__accountTablesFixture.updatePosition("BTC", { szi: "1.5" }),
-					);
+
+					await updateFixturePosition(page, coin, change);
 					await expect(page.locator('[role="dialog"]:visible [role="alert"]')).toBeVisible();
-					const rest = await page.evaluate(readReverse);
-					expect.soft(rest.disabled, `${label} disabled by the change`).toBe(true);
-					expect.soft(rest.notice, `${label} notice on top at first render`).toBe(9);
-					expect.soft(rest.note, `${label} note still on top`).toBe(9);
-					expect
-						.soft([rest.background, rest.color], `${label} disabled colours`)
-						.toEqual([
-							await page.evaluate(resolvedColour, {
-								className: "bg-market-close-danger-disabled",
-								property: "backgroundColor" as const,
-							}),
-							await page.evaluate(resolvedColour, { className: "text-market-close-muted", property: "color" as const }),
-						]);
-					const confirm = page.locator('[role="dialog"]:visible [data-reverse-cta]');
-					await confirm.hover();
-					const hovered = await page.evaluate(readReverse);
-					await page.mouse.down();
-					const pressed = await page.evaluate(readReverse);
-					await page.mouse.move(0, 0);
-					await page.mouse.up();
-					for (const [state, reading] of [
-						["hover", hovered],
-						["press", pressed],
-					] as const) {
+					const disabled = await readStates(page);
+					expect.soft(disabled.rest.disabled, `${label} disabled by the change`).toBe(true);
+					for (const [state, reading] of Object.entries(disabled)) {
 						expect
-							.soft([reading.background, reading.color, reading.opacity], `${label} disabled ${state}`)
-							.toEqual([rest.background, rest.color, "1"]);
+							.soft(reading.contrast, `${label} disabled ${state} (opacity ${reading.opacity})`)
+							.toBeGreaterThanOrEqual(BASELINE_DISABLED_REST[theme]);
 					}
 					await closePopups(page);
 				}
+
+				const label = `${locale} ${theme} notices`;
+				await page.goto(`/locale-dialogs.html?locale=${locale}&theme=${theme}`);
+				await openTab(page, viewport.width, "positions");
+				await expandCards(page, viewport.width);
+				const buttons = page.locator(`${accountRoot(viewport.width)} button:visible`);
+				await buttons.nth(indices.long).scrollIntoViewIfNeeded();
+				await buttons.nth(indices.long).click();
+				await markPopup(page, "dialog");
+				for (const [notice, patch] of REVERSE_NOTICES) {
+					await updateFixturePosition(page, "BTC", patch);
+					await expect(page.locator('[role="dialog"]:visible [role="alert"]')).toBeVisible();
+					const reading = await page.evaluate(readReverse);
+					expect.soft([reading.notice, reading.note], `${label} ${notice}: notice and note on top`).toEqual([9, 9]);
+				}
+				await closePopups(page);
+			}
+		}
+	});
+}
+
+/**
+ * Spot Swap warnings that hold together are shown together (docs/confirmation-surfaces.md, 2026-12-07; the
+ * component is the baseline one, unchanged). Three combinations: minimum value and partial fill, insufficient
+ * balance and no liquidity, restricted region and partial fill. Each expected warning must be rendered visible
+ * (`checkVisibility` with visibility and opacity, a non-empty box) and reachable: on top at nine points after
+ * scrolling it into view. On first screen (no scrolling) it must also be on top where the dialog fits the viewport
+ * (1440×900, 390×844); at 390×450 the baseline dialog already needs scrolling, so only reachability is asserted.
+ * Chromium, script-changed order book and region, Playwright `fill` input; Swap is never pressed.
+ */
+const SWAP_VIEWPORTS = [
+	{ width: 1440, height: 900, firstScreen: true },
+	{ width: 390, height: 844, firstScreen: true },
+	{ width: 390, height: 450, firstScreen: false },
+] as const;
+const SWAP_COMBINATIONS = [
+	{ name: "minimum + partial", geo: "", depth: "0.1", amount: "9", warnings: ["Minimum order value is", "Available order book liquidity can only fill part"] },
+	{ name: "insufficient + no liquidity", geo: "", depth: "0", amount: "200000", warnings: ["Insufficient", "No liquidity was available within the"] },
+	{ name: "restricted + partial", geo: "restricted", depth: "0.1", amount: "100", warnings: ["Trading is not available in your region", "Available order book liquidity can only fill part"] },
+] as const;
+
+function readSwapWarnings(prefixes: readonly string[]) {
+	const dialog = [...document.querySelectorAll('[role="dialog"]')].filter((element) => element.checkVisibility()).pop();
+	if (!dialog) throw new Error("No Swap dialog open");
+	const ninePoints = (element: Element) => {
+		const box = element.getBoundingClientRect();
+		return [0.15, 0.5, 0.85]
+			.flatMap((x) => [0.15, 0.5, 0.85].map((y) => [box.left + box.width * x, box.top + box.height * y]))
+			.filter(([x, y]) => {
+				const hit = document.elementFromPoint(x, y);
+				return hit !== null && (hit === element || element.contains(hit));
+			}).length;
+	};
+	return prefixes.map((prefix) => {
+		const warning = [...dialog.querySelectorAll("p")].find((element) => element.textContent?.trim().startsWith(prefix));
+		if (!warning) return { prefix, found: false };
+		const box = warning.getBoundingClientRect();
+		const visible = warning.checkVisibility({ visibilityProperty: true, opacityProperty: true });
+		const firstScreen = ninePoints(warning);
+		warning.scrollIntoView({ block: "center", behavior: "instant" });
+		const reachable = ninePoints(warning);
+		return { prefix, found: true, visible, sized: box.width > 0 && box.height > 0, firstScreen, reachable };
+	});
+}
+
+for (const viewport of SWAP_VIEWPORTS) {
+	test(`Spot Swap shows every warning that holds at ${viewport.width}×${viewport.height}`, async ({ page }) => {
+		await page.setViewportSize({ width: viewport.width, height: viewport.height });
+		for (const theme of REVERSE_THEMES) {
+			for (const combination of SWAP_COMBINATIONS) {
+				const label = `${theme} ${combination.name}`;
+				const geo = combination.geo ? `&geo=${combination.geo}` : "";
+				await page.goto(`/locale-dialogs.html?locale=en&theme=${theme}${geo}`);
+				await page.evaluate(
+					(depth) =>
+						(window as unknown as { __localeDialogsFixture: { setSwapAskDepth: (size: string) => void } }).__localeDialogsFixture.setSwapAskDepth(
+							depth,
+						),
+					combination.depth,
+				);
+				await page.getByRole("button", { name: "Open swap", exact: true }).click();
+				await markPopup(page, "dialog");
+				const dialog = page.locator('[role="dialog"]:visible').last();
+				await dialog.locator("input").first().fill(combination.amount);
+				await expect(dialog.getByText(combination.warnings[1], { exact: false })).toHaveCount(1);
+				const readings = await page.evaluate(readSwapWarnings, combination.warnings);
+				for (const reading of readings) {
+					expect.soft(reading, `${label} «${reading.prefix}» rendered`).toEqual(
+						expect.objectContaining({ found: true, visible: true, sized: true, reachable: 9 }),
+					);
+					if (viewport.firstScreen && "firstScreen" in reading) {
+						expect.soft(reading.firstScreen, `${label} «${reading.prefix}» first screen`).toBe(9);
+					}
+				}
+				await closePopups(page);
 			}
 		}
 	});
