@@ -20,6 +20,7 @@ const DESKTOP_UTILITIES_MENU_SOURCE = readTerminalComponent("trade/header/deskto
 const TOP_NAV_SOURCE = readTerminalComponent("trade/header/top-nav.tsx");
 const USER_MENU_SOURCE = readTerminalComponent("trade/header/user-menu.tsx");
 const TOKEN_SELECTOR_POPUP_SOURCE = readTerminalComponent("trade/chart/token-selector-popup.tsx");
+const TOKEN_SELECTOR_CONTENT_SOURCE = readTerminalComponent("trade/chart/token-selector-content.tsx");
 const MOBILE_AGENT_QR_SCANNER_SOURCE = readTerminalComponent("trade/components/mobile-agent-qr-scanner.tsx");
 const LANGUAGE_SWITCHER_SOURCE = readTerminalComponent("trade/header/language-switcher.tsx");
 const TRADING_DROPDOWN_SOURCE = readFileSync(resolve(TEST_DIR, "../..", "lib/ui/trading-dropdown.ts"), "utf8");
@@ -79,7 +80,12 @@ describe("modal surface contract", () => {
 		expect(DESKTOP_UTILITIES_MENU_SOURCE).toContain("cn(menuPopupSurfaceClass,");
 		expect(TOP_NAV_SOURCE).toContain("popupClassName={cn(menuPopupSkinClass,");
 		expect(USER_MENU_SOURCE).toContain("popupClassName={cn(menuPopupSkinClass,");
-		expect(TOKEN_SELECTOR_POPUP_SOURCE).toContain("bg-modal p-0");
+		expect(TOKEN_SELECTOR_CONTENT_SOURCE).toContain("bg-modal p-0");
+		expect(TOKEN_SELECTOR_POPUP_SOURCE).toContain("className={TOKEN_SELECTOR_MOBILE_SHEET_CLASS}");
+		expect(TOKEN_SELECTOR_POPUP_SOURCE).toContain("overlayClassName={TOKEN_SELECTOR_MOBILE_SCRIM_CLASS}");
+		expect(TOKEN_SELECTOR_CONTENT_SOURCE).toContain(
+			'TOKEN_SELECTOR_MOBILE_SCRIM_CLASS = "z-10 bg-transparent overscroll-none transition-none"',
+		);
 		expect(TOKEN_SELECTOR_POPUP_SOURCE).toContain("bg-overlay p-0");
 		expect(MOBILE_AGENT_QR_SCANNER_SOURCE).toContain("bg-modal px-6 text-center");
 		expect(MOBILE_AGENT_QR_SCANNER_SOURCE).not.toContain("bg-[#0F1A1F]");

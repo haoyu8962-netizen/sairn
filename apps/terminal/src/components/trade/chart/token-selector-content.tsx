@@ -9,6 +9,10 @@ import { getMarketTableGridClass, type MarketScope, type MarketTableLayout } fro
 import { TokenSelectorRow } from "./token-selector-row";
 import type { useTokenSelector } from "./use-token-selector";
 
+export const TOKEN_SELECTOR_MOBILE_SHEET_CLASS =
+	"inset-y-0 left-0 right-0 z-[90] h-dvh max-h-none overflow-hidden overscroll-none rounded-none border-0 bg-modal p-0 pl-[var(--sal)] pr-[var(--sar)] shadow-none transition-[opacity,transform] duration-200 ease-out data-starting-style:-translate-y-[5px] data-starting-style:opacity-0 data-ending-style:-translate-y-[5px] data-ending-style:opacity-0 motion-reduce:transition-none";
+export const TOKEN_SELECTOR_MOBILE_SCRIM_CLASS = "z-10 bg-transparent overscroll-none transition-none";
+
 function SortIcon({ columnId, sorting }: { columnId: string; sorting: { id: string; desc: boolean }[] }) {
 	const sort = sorting.find((s) => s.id === columnId);
 	if (sort?.desc === false) return <ArrowUpIcon className="size-3" aria-hidden="true" />;
