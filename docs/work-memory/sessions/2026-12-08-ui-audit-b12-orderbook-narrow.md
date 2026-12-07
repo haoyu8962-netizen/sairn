@@ -165,3 +165,20 @@
 属性测试（Vitest）：测试期望表改一格 → 2 失败；文档表改一格 → 1 失败（一致性校验）；`HL_PRICE_MAX_DECIMALS` 8 → 9 → 6 失败；`getSnapshotPriceDecimals` 不再取快照里的最大小数位 → 13 失败；还原后 15 通过。
 
 **本轮门禁读数（本机）。** 全量终端 Vitest 859 个文件通过、1 个跳过（13,926 个用例）；`pnpm typecheck`、`pnpm check` 通过；`CI=1` 下 `orderbook-layout`、`orderbook-hover`、`orderbook-level-pulse`、`desktop-grid-layout` 与滑杆共 122 个用例通过；`test:browser:orderbook-cls` 改前（第一轮提交）与改后同为 `control=0.001975 initialization=0 size=0 rank=0`。包体余量（同一工作树，配对关 / 开）：总量 5,939 / 2,989，`trade-terminal-page` 942 / 950，桌面运行时 935 / 945，手机运行时 1,929 / 1,933，`api-wallet` 208 / 311，`vaults-page` 274 / 274；`api-wallet` 与本批无关，落在基线各分支 208–319 的读数范围内。Lambda 检验、CSP 报告入口语法检查、图表产物校验、`pnpm test:cloudfront`（125/125）通过。
+
+### 第三轮修改（2026-12-08，复审 gpt-6.2-sol 第二轮后，追加；只改测试与文档）
+
+复审结论：首轮条目全部关闭，产品层面 1,246 格逐格对照基线没有段间距缩小、出行或裁切增加；新测试有 4 条 B1、文档有 2 条 C。「≤279 px 时文字到行边余量 8 → 4 px」被记为 A（minor），按总控要求作为与「默认窗口档位数字 12 → 11 px」同一个取舍交运营方，产品代码本轮一行未改。
+
+- **窄档回退漏检（N3、36r、N14）。** 列边缘用例改为在 310、282、280、279.5、262–279 px 每个整数宽度、261.5、261、232、211、180、179.5、179、170 px 读列头、档位行（卖一、买一、卖 5、买 10，按档位身份取）和价差栏各自的计算内边距、字号、轨道数和第三格的显示状态，并比较文字逻辑边。≤179 px 时列头第三格 `display: none`、档位行累计格 `display: flex`（落到隐式第二行），按现状钉在 `NARROW_TOTAL_CELL_PENDING`，没有修。包络扫描改为 262–279 px 的每个整数宽度。
+- **市场夹具路由（N8、N9、N15）。** 两处改写各须在模块里恰好出现一次，否则抛错；测量前先用缺标记价的现货 `szDecimals` 0 样本确认渲染出 `12.34500000` 与 `123`（`expectFixtureMarketApplied`）。
+- **字体时序。** 每次导航后、读任何 Range 前加载 IBM Plex（11、12、16 px，400 与 500）并等待 `document.fonts.ready`（`waitForBookFonts`，桌面与手机包络、列边缘用例都用）。照复审 `font-timing.py` 的做法把 320 px 的拉丁字体响应延迟 750 ms：去掉等待时手机分栏报 `bid 0 price/total 0.47px`（失败），保留等待时通过。干净代码上两条手机包络用例 `--repeat-each=6` 并发 12/12 通过（1.1 分钟）。
+- **最优档（N20）。** 见第一条：列边缘按 `data-orderbook-rank` 取卖一、买一，再抽查卖 5、买 10。
+- **文档 C。** `docs/orderbook-layout.md` 的快照精度公式写明从分组档位的小数位（无分组选项时为市场上限）起取最大值，示例 `99 / 101` 显示为 `99.00 / 101.00`；包络表不受影响（属性测试已按这个回退值枚举）。「不保证」分成「测到的相交」（清单里，每项挂到 `ENVELOPE_PENDING_CAUSES` 的分组原因）与「没有检查」（不是测试输入，只在文档列出），`AGENTS.md` 同步。行边余量 8 → 4 px 写进文档与 `CHANGELOG.md`。
+- **顺手做（N10）。** 文字元素的 `color` 与 `-webkit-text-fill-color` 计算值 alpha 小于 1 即失败；`docs/layout-integrity.md` 按实际条件改写。
+
+变异重放（复审的 `mutate.py` 复制到本工作树 `.worklog/b12-r3/`，改为本机端口 4450 的配置，每条注入后记录 `git diff` 行数，结束按原字节还原）：N3、36r、N14、N8、N9、N15、N20、N10、00、02、03、11、16、17、18、19、22、24、25、26、28、29、N1、N2、N4、N5、N6、N7、N11、N12、N13、N21、20、21 全部变红；16、17、N21、N10 在加上分组原因字段后重放仍变红。
+
+门禁：`pnpm check`、`pnpm --filter @sairn/terminal typecheck`、`git diff --check` 通过；盘口 Vitest 20 个文件 402 个用例通过；`CI=1` 下 `orderbook-layout.pw.ts` 整份连跑两轮 44/44（2.7 分钟）与 44/44（2.4 分钟）；`orderbook-hover`、`orderbook-level-pulse`、`desktop-grid-layout` 56/56；CI 的确切命令加 `--list`：两个分片各 63 项，`orderbook-layout.pw.ts` 的 44 项分为 36 与 8，新增的四条桌面与手机包络、列边缘用例都在第一分片。未运行：全量 Vitest、生产构建、Lambda 检验、`pnpm audit`，原因是本轮没有产品或依赖改动。
+
+后续（只登记）：分栏价格列头去掉 `shrink-0` 的等效写法不被拦下；占位行固定 23 px 不被拦下；表头内联同款类不被拦下；包络属性测试不单独钉分组键（既有 `orderbook.test.ts` 会拦下只保留第一种分组）。

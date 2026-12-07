@@ -502,11 +502,21 @@ const ALL_RANKS = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10] as const;
 type ValuePair = "price/size" | "size/total" | "price/total";
 
 /**
- * Overlaps the guarantee does not cover, each pinned to its width, scenario, side, ranks and pair of values with a
- * hand-written maximum (the reading plus 0.5px). The list is exact: an unlisted overlap fails, a listed one that no
+ * Measured overlaps the guarantee does not cover, each pinned to its width, scenario, side, ranks and pair of values,
+ * a cause from ENVELOPE_PENDING_CAUSES and a hand-written maximum (the reading plus 0.5px). The list is exact: an unlisted overlap fails, a listed one that no
  * longer occurs fails, and a listed one that grows past its maximum fails. Listed rows still go through the clipping
  * scan. 279.5–282px keeps the regular 1fr / 2fr / 2fr columns, unchanged from the baseline.
  */
+/** Why a measured overlap is outside the guarantee; every ENVELOPE_PENDING entry names one of these. */
+const ENVELOPE_PENDING_CAUSES = {
+	dragged:
+		"232 and 211px exist only when the 1100px or 1001px window drags the column boundary to its minimum; at 11px the three values need more than the equal columns give",
+	twoColumnEdge:
+		"179.5 and 180px sit just above the two-column tier; three equal columns of about 55px cannot hold a nine-digit value",
+	regularColumns:
+		"above 279px the regular 1fr / 2fr / 2fr columns give the price about 52–57px; unchanged from the baseline",
+} as const;
+
 const ENVELOPE_PENDING: readonly {
 	width: number;
 	scenario: ScenarioName;
@@ -514,59 +524,109 @@ const ENVELOPE_PENDING: readonly {
 	ranks: readonly number[];
 	pair: ValuePair;
 	max: number;
+	cause: keyof typeof ENVELOPE_PENDING_CAUSES;
 }[] = [
-	{ width: 179.5, scenario: "long size, base", side: "ask", ranks: [0], pair: "price/size", max: 21.27 },
-	{ width: 179.5, scenario: "long size, base", side: "ask", ranks: ALL_RANKS, pair: "size/total", max: 23.58 },
-	{ width: 179.5, scenario: "long size, quote", side: "ask", ranks: [0], pair: "price/size", max: 5.08 },
-	{ width: 179.5, scenario: "long size, quote", side: "ask", ranks: ALL_RANKS, pair: "size/total", max: 7.39 },
-	{ width: 179.5, scenario: "eight-decimal price, quote", side: "ask", ranks: [0], pair: "price/size", max: 15.3 },
-	{ width: 179.5, scenario: "eight-decimal price, quote", side: "ask", ranks: ALL_RANKS, pair: "size/total", max: 7.39 },
-	{ width: 179.5, scenario: "long size, base", side: "bid", ranks: [0], pair: "price/size", max: 21.27 },
-	{ width: 179.5, scenario: "long size, base", side: "bid", ranks: ALL_RANKS, pair: "size/total", max: 23.58 },
-	{ width: 179.5, scenario: "long size, quote", side: "bid", ranks: [0], pair: "price/size", max: 5.08 },
-	{ width: 179.5, scenario: "long size, quote", side: "bid", ranks: ALL_RANKS, pair: "size/total", max: 7.39 },
-	{ width: 179.5, scenario: "eight-decimal price, quote", side: "bid", ranks: [0], pair: "price/size", max: 15.3 },
-	{ width: 179.5, scenario: "eight-decimal price, quote", side: "bid", ranks: ALL_RANKS, pair: "size/total", max: 7.39 },
-	{ width: 179.5, scenario: "long common price, quote", side: "ask", ranks: [0], pair: "price/size", max: 38.08 },
-	{ width: 179.5, scenario: "long common price, quote", side: "ask", ranks: [0], pair: "size/total", max: 7.39 },
-	{ width: 179.5, scenario: "long common price, quote", side: "bid", ranks: [0], pair: "price/size", max: 2.09 },
-	{ width: 180, scenario: "long size, base", side: "ask", ranks: [0], pair: "price/size", max: 20.94 },
-	{ width: 180, scenario: "long size, base", side: "ask", ranks: ALL_RANKS, pair: "size/total", max: 23.41 },
-	{ width: 180, scenario: "long size, quote", side: "ask", ranks: [0], pair: "price/size", max: 4.75 },
-	{ width: 180, scenario: "long size, quote", side: "ask", ranks: ALL_RANKS, pair: "size/total", max: 7.22 },
-	{ width: 180, scenario: "eight-decimal price, quote", side: "ask", ranks: [0], pair: "price/size", max: 14.97 },
-	{ width: 180, scenario: "eight-decimal price, quote", side: "ask", ranks: ALL_RANKS, pair: "size/total", max: 7.22 },
-	{ width: 180, scenario: "long size, base", side: "bid", ranks: [0], pair: "price/size", max: 20.94 },
-	{ width: 180, scenario: "long size, base", side: "bid", ranks: ALL_RANKS, pair: "size/total", max: 23.41 },
-	{ width: 180, scenario: "long size, quote", side: "bid", ranks: [0], pair: "price/size", max: 4.75 },
-	{ width: 180, scenario: "long size, quote", side: "bid", ranks: ALL_RANKS, pair: "size/total", max: 7.22 },
-	{ width: 180, scenario: "eight-decimal price, quote", side: "bid", ranks: [0], pair: "price/size", max: 14.97 },
-	{ width: 180, scenario: "eight-decimal price, quote", side: "bid", ranks: ALL_RANKS, pair: "size/total", max: 7.22 },
-	{ width: 180, scenario: "long common price, quote", side: "ask", ranks: [0], pair: "price/size", max: 37.75 },
-	{ width: 180, scenario: "long common price, quote", side: "ask", ranks: [0], pair: "size/total", max: 7.22 },
-	{ width: 180, scenario: "long common price, quote", side: "bid", ranks: [0], pair: "price/size", max: 1.77 },
-	{ width: 211, scenario: "long size, base", side: "ask", ranks: ALL_RANKS, pair: "size/total", max: 13.08 },
-	{ width: 211, scenario: "long size, base", side: "bid", ranks: ALL_RANKS, pair: "size/total", max: 13.08 },
-	{ width: 211, scenario: "long common price, quote", side: "ask", ranks: [0], pair: "price/size", max: 17.08 },
-	{ width: 232, scenario: "long size, base", side: "ask", ranks: ALL_RANKS, pair: "size/total", max: 6.08 },
-	{ width: 232, scenario: "long size, base", side: "bid", ranks: ALL_RANKS, pair: "size/total", max: 6.08 },
-	{ width: 232, scenario: "long common price, quote", side: "ask", ranks: [0], pair: "price/size", max: 3.08 },
-	{ width: 279.5, scenario: "long common price, quote", side: "ask", ranks: [0], pair: "price/size", max: 7.47 },
-	{ width: 280, scenario: "long common price, quote", side: "ask", ranks: [0], pair: "price/size", max: 7.17 },
-	{ width: 282, scenario: "long common price, quote", side: "ask", ranks: [0], pair: "price/size", max: 5.97 },
+	{ width: 179.5, scenario: "long size, base", side: "ask", ranks: [0], pair: "price/size", max: 21.27, cause: "twoColumnEdge" },
+	{ width: 179.5, scenario: "long size, base", side: "ask", ranks: ALL_RANKS, pair: "size/total", max: 23.58, cause: "twoColumnEdge" },
+	{ width: 179.5, scenario: "long size, quote", side: "ask", ranks: [0], pair: "price/size", max: 5.08, cause: "twoColumnEdge" },
+	{ width: 179.5, scenario: "long size, quote", side: "ask", ranks: ALL_RANKS, pair: "size/total", max: 7.39, cause: "twoColumnEdge" },
+	{ width: 179.5, scenario: "eight-decimal price, quote", side: "ask", ranks: [0], pair: "price/size", max: 15.3, cause: "twoColumnEdge" },
+	{ width: 179.5, scenario: "eight-decimal price, quote", side: "ask", ranks: ALL_RANKS, pair: "size/total", max: 7.39, cause: "twoColumnEdge" },
+	{ width: 179.5, scenario: "long size, base", side: "bid", ranks: [0], pair: "price/size", max: 21.27, cause: "twoColumnEdge" },
+	{ width: 179.5, scenario: "long size, base", side: "bid", ranks: ALL_RANKS, pair: "size/total", max: 23.58, cause: "twoColumnEdge" },
+	{ width: 179.5, scenario: "long size, quote", side: "bid", ranks: [0], pair: "price/size", max: 5.08, cause: "twoColumnEdge" },
+	{ width: 179.5, scenario: "long size, quote", side: "bid", ranks: ALL_RANKS, pair: "size/total", max: 7.39, cause: "twoColumnEdge" },
+	{ width: 179.5, scenario: "eight-decimal price, quote", side: "bid", ranks: [0], pair: "price/size", max: 15.3, cause: "twoColumnEdge" },
+	{ width: 179.5, scenario: "eight-decimal price, quote", side: "bid", ranks: ALL_RANKS, pair: "size/total", max: 7.39, cause: "twoColumnEdge" },
+	{ width: 179.5, scenario: "long common price, quote", side: "ask", ranks: [0], pair: "price/size", max: 38.08, cause: "twoColumnEdge" },
+	{ width: 179.5, scenario: "long common price, quote", side: "ask", ranks: [0], pair: "size/total", max: 7.39, cause: "twoColumnEdge" },
+	{ width: 179.5, scenario: "long common price, quote", side: "bid", ranks: [0], pair: "price/size", max: 2.09, cause: "twoColumnEdge" },
+	{ width: 180, scenario: "long size, base", side: "ask", ranks: [0], pair: "price/size", max: 20.94, cause: "twoColumnEdge" },
+	{ width: 180, scenario: "long size, base", side: "ask", ranks: ALL_RANKS, pair: "size/total", max: 23.41, cause: "twoColumnEdge" },
+	{ width: 180, scenario: "long size, quote", side: "ask", ranks: [0], pair: "price/size", max: 4.75, cause: "twoColumnEdge" },
+	{ width: 180, scenario: "long size, quote", side: "ask", ranks: ALL_RANKS, pair: "size/total", max: 7.22, cause: "twoColumnEdge" },
+	{ width: 180, scenario: "eight-decimal price, quote", side: "ask", ranks: [0], pair: "price/size", max: 14.97, cause: "twoColumnEdge" },
+	{ width: 180, scenario: "eight-decimal price, quote", side: "ask", ranks: ALL_RANKS, pair: "size/total", max: 7.22, cause: "twoColumnEdge" },
+	{ width: 180, scenario: "long size, base", side: "bid", ranks: [0], pair: "price/size", max: 20.94, cause: "twoColumnEdge" },
+	{ width: 180, scenario: "long size, base", side: "bid", ranks: ALL_RANKS, pair: "size/total", max: 23.41, cause: "twoColumnEdge" },
+	{ width: 180, scenario: "long size, quote", side: "bid", ranks: [0], pair: "price/size", max: 4.75, cause: "twoColumnEdge" },
+	{ width: 180, scenario: "long size, quote", side: "bid", ranks: ALL_RANKS, pair: "size/total", max: 7.22, cause: "twoColumnEdge" },
+	{ width: 180, scenario: "eight-decimal price, quote", side: "bid", ranks: [0], pair: "price/size", max: 14.97, cause: "twoColumnEdge" },
+	{ width: 180, scenario: "eight-decimal price, quote", side: "bid", ranks: ALL_RANKS, pair: "size/total", max: 7.22, cause: "twoColumnEdge" },
+	{ width: 180, scenario: "long common price, quote", side: "ask", ranks: [0], pair: "price/size", max: 37.75, cause: "twoColumnEdge" },
+	{ width: 180, scenario: "long common price, quote", side: "ask", ranks: [0], pair: "size/total", max: 7.22, cause: "twoColumnEdge" },
+	{ width: 180, scenario: "long common price, quote", side: "bid", ranks: [0], pair: "price/size", max: 1.77, cause: "twoColumnEdge" },
+	{ width: 211, scenario: "long size, base", side: "ask", ranks: ALL_RANKS, pair: "size/total", max: 13.08, cause: "dragged" },
+	{ width: 211, scenario: "long size, base", side: "bid", ranks: ALL_RANKS, pair: "size/total", max: 13.08, cause: "dragged" },
+	{ width: 211, scenario: "long common price, quote", side: "ask", ranks: [0], pair: "price/size", max: 17.08, cause: "dragged" },
+	{ width: 232, scenario: "long size, base", side: "ask", ranks: ALL_RANKS, pair: "size/total", max: 6.08, cause: "dragged" },
+	{ width: 232, scenario: "long size, base", side: "bid", ranks: ALL_RANKS, pair: "size/total", max: 6.08, cause: "dragged" },
+	{ width: 232, scenario: "long common price, quote", side: "ask", ranks: [0], pair: "price/size", max: 3.08, cause: "dragged" },
+	{ width: 279.5, scenario: "long common price, quote", side: "ask", ranks: [0], pair: "price/size", max: 7.47, cause: "regularColumns" },
+	{ width: 280, scenario: "long common price, quote", side: "ask", ranks: [0], pair: "price/size", max: 7.17, cause: "regularColumns" },
+	{ width: 282, scenario: "long common price, quote", side: "ask", ranks: [0], pair: "price/size", max: 5.97, cause: "regularColumns" },
 ];
 
-/** Rewrites the shared market stub so `setOrderbookLayoutFixture({ market })` sets the market kind and szDecimals. */
+const FIXTURE_MARKET_REWRITES = [
+	['kind: "perp"', 'kind: globalThis.__orderbookFixtureMarket?.kind ?? "perp"'],
+	["szDecimals: 2", "szDecimals: globalThis.__orderbookFixtureMarket?.szDecimals ?? 2"],
+] as const;
+
+/**
+ * Rewrites the shared market stub so `setOrderbookLayoutFixture({ market })` sets the market kind and szDecimals.
+ * Each field must occur exactly once in the served module, and `expectFixtureMarketApplied` checks that both reach
+ * the rendered book before anything is measured.
+ */
 async function installFixtureMarketRoute(page: Page) {
 	await page.route("**/mobile-orderbook-cls.browser.ts*", async (route) => {
 		const response = await route.fetch();
-		const source = await response.text();
-		const body = source
-			.replace('kind: "perp"', 'kind: globalThis.__orderbookFixtureMarket?.kind ?? "perp"')
-			.replace("szDecimals: 2", "szDecimals: globalThis.__orderbookFixtureMarket?.szDecimals ?? 2");
-		if (body === source) throw new Error("The shared market stub no longer has the fields the route rewrites");
+		let body = await response.text();
+		for (const [field, rewrite] of FIXTURE_MARKET_REWRITES) {
+			const hits = body.split(field).length - 1;
+			if (hits !== 1) throw new Error(`The shared market stub has ${hits} occurrences of ${field}, expected exactly one`);
+			body = body.replace(field, rewrite);
+		}
 		await route.fulfill({ response, body });
 	});
+}
+
+/**
+ * Without a mark price the book falls back to the market's full price decimals: eight for a spot market with
+ * szDecimals 0, six for a perpetual, and the base size keeps szDecimals 0. `12.34500000` proves the kind and `123`
+ * proves szDecimals reached the rendered rows.
+ */
+async function expectFixtureMarketApplied(page: Page) {
+	await page.evaluate(() =>
+		window.setOrderbookLayoutFixture({
+			view: "desktop",
+			width: 310,
+			height: 677,
+			referencePrice: null,
+			sizeMode: "base",
+			market: { kind: "spot", szDecimals: 0 },
+		}),
+	);
+	await page.evaluate(() =>
+		window.publishOrderbookLevels([[{ n: 1, px: "12.345", sz: "123" }], [{ n: 1, px: "12.346", sz: "123" }]]),
+	);
+	const bestBid = page.locator('[data-orderbook-side="bid"][data-orderbook-rank="0"]');
+	await expect(bestBid.locator('[data-slot="orderbook-price-text"]')).toHaveText("12.34500000");
+	await expect(bestBid.locator('[data-slot="orderbook-size-value"]')).toHaveText("123");
+}
+
+/** Loads the IBM Plex faces the book draws (11, 12 and 16px; regular and medium) before any text is measured. */
+async function waitForBookFonts(page: Page) {
+	const loaded = await page.evaluate(async () => {
+		const sample = "0123456789,.$-";
+		const faces = ["11px", "12px", "16px"].flatMap((size) => [
+			`400 ${size} "IBM Plex Sans Variable"`,
+			`500 ${size} "IBM Plex Sans Variable"`,
+		]);
+		await Promise.all(faces.map((face) => document.fonts.load(face, sample)));
+		await document.fonts.ready;
+		return faces.every((face) => document.fonts.check(face, sample));
+	});
+	expect(loaded, "IBM Plex faces of the book loaded").toBe(true);
 }
 
 async function readDesktopOrderbookWidths(page: Page) {
@@ -657,9 +717,23 @@ async function readEnvelopeRows(
 						failures.push(`${name} hidden by ${current.tagName}`);
 				}
 				const style = getComputedStyle(element);
-				const alpha = style.color.match(/[\d.]+(?=\)$)/u)?.[0];
-				if (opacity < 1 || (style.color.startsWith("rgba") && Number(alpha) < 1) || style.textOverflow === "ellipsis")
-					failures.push(`${name} not painted in full (${style.color}, opacity ${opacity}, ${style.textOverflow})`);
+				const alphaOf = (color: string) => {
+					const slash = color.match(/\/\s*([\d.]+)(%?)\s*\)$/u);
+					if (slash) return Number(slash[1]) / (slash[2] ? 100 : 1);
+					const rgba = color.match(/^rgba\([^)]*,\s*([\d.]+)\)$/u);
+					if (rgba) return Number(rgba[1]);
+					return color === "transparent" ? 0 : 1;
+				};
+				const fill = style.getPropertyValue("-webkit-text-fill-color") || style.color;
+				if (
+					opacity < 1 ||
+					alphaOf(style.color) < 1 ||
+					alphaOf(fill) < 1 ||
+					style.textOverflow === "ellipsis"
+				)
+					failures.push(
+						`${name} not painted in full (${style.color}, fill ${fill}, opacity ${opacity}, ${style.textOverflow})`,
+					);
 				spans.push({ left, right, name });
 			}
 			for (const [index, first] of spans.entries())
@@ -696,6 +770,7 @@ async function showEnvelopeScenario(
 	await expect(page.locator("html"), where).toHaveClass(new RegExp(`(^|\\s)${theme}(\\s|$)`, "u"));
 	await page.evaluate((levels) => window.publishOrderbookLevels(levels), scenario.levels as FixtureLevels);
 	await expect(page.locator('[data-orderbook-side="bid"][data-orderbook-price]:visible').first(), where).toBeVisible();
+	await waitForBookFonts(page);
 	return where;
 }
 
@@ -719,21 +794,21 @@ function checkPendingMeets(
 	expect([...seen].sort(), `${where}: listed overlaps`).toEqual(expected.sort());
 }
 
-/** Default widths reached without dragging (1421–1511px windows give 263–279px), each container tier edge and both sides of it. */
-const ENVELOPE_SWEEP_WIDTHS = [
-	179.5, 180, 261, 261.5, 263, 264, 265, 267, 268, 269, 271, 273, 275, 277, 279, 279.5, 280, 282, 310,
-] as const;
+/** Every integer of the default range (1421–1511px windows give 263–279px), each container tier edge and both sides of it. */
+const DEFAULT_RANGE_WIDTHS = Array.from({ length: 279 - 262 + 1 }, (_, index) => 262 + index);
+const ENVELOPE_SWEEP_WIDTHS = [179.5, 180, 261, 261.5, ...DEFAULT_RANGE_WIDTHS, 279.5, 280, 282, 310] as const;
 
 test("desktop order book keeps the long-value envelope whole and apart at default and dragged widths", async ({
 	page,
 }) => {
-	test.setTimeout(420_000);
+	test.setTimeout(900_000);
 	const dragged = await readDesktopOrderbookWidths(page);
 	expect(dragged.map(({ width }) => Math.round(width))).toEqual([267, 310, 232, 282, 211]);
 	await installFixtureMarketRoute(page);
 	await page.setViewportSize({ width: 1440, height: 1000 });
 	await page.goto("/orderbook-layout.html");
 	await page.waitForFunction(() => typeof window.setOrderbookLayoutFixture === "function");
+	await expectFixtureMarketApplied(page);
 	const runs = [
 		...dragged.flatMap(({ width }) =>
 			(["dark", "light"] as const).flatMap((theme) => (["en", "ar"] as const).map((locale) => ({ width, theme, locale }))),
@@ -767,7 +842,7 @@ test("desktop order book keeps the long-value envelope whole and apart at defaul
 });
 
 /**
- * Phone cases the envelope does not fit; same form as ENVELOPE_PENDING. The compact book shortens a size that does not
+ * Measured phone overlaps outside the guarantee; same form as ENVELOPE_PENDING. Cause `subUnitQuote`: the compact book shortens a size that does not
  * fit (getCompactOrderbookSizeText), but a quote amount below 1 cannot be shortened without rounding it to zero, and the
  * compact row's insets live in lib/ui/orderbook-layout.ts.
  */
@@ -779,52 +854,74 @@ const PHONE_ENVELOPE_PENDING: readonly {
 	ranks: readonly number[];
 	pair: string;
 	max: number;
+	cause: "subUnitQuote";
 }[] = [
-	{ view: "compact", viewport: 320, scenario: "eight-decimal price, quote", side: "ask", ranks: [1, 2, 3, 4, 5], pair: "price/size", max: 8.97 },
-	{ view: "compact", viewport: 320, scenario: "eight-decimal price, quote", side: "bid", ranks: [1, 2, 3, 4, 5], pair: "price/size", max: 8.97 },
+	{ view: "compact", viewport: 320, scenario: "eight-decimal price, quote", side: "ask", ranks: [1, 2, 3, 4, 5], pair: "price/size", max: 8.97, cause: "subUnitQuote" },
+	{ view: "compact", viewport: 320, scenario: "eight-decimal price, quote", side: "bid", ranks: [1, 2, 3, 4, 5], pair: "price/size", max: 8.97, cause: "subUnitQuote" },
 ];
 
 /**
- * The phone books are not part of the long-common-price guarantee: the split book's price column cannot hold
- * `1,000.00000000` at 320px and the compact book clips it (docs/orderbook-layout.md, 长数值包络).
+ * Not checked on phones: the long-common-price scenario is filtered out of the phone inputs. A probe read the split
+ * book's `1,000.00000000` leaving its row at 320px and the compact book clipping it; docs/orderbook-layout.md
+ * (长数值包络) lists it as not checked, not as a pinned overlap.
  */
 const PHONE_ENVELOPE_SCENARIOS = ENVELOPE_SCENARIOS.filter((scenario) => scenario.name !== "long common price, quote");
 
-const DESKTOP_EDGE_WIDTHS = [310, 282, 280, 279.5, 279, 277, 275, 273, 271, 269, 268, 267, 265, 264, 263, 261.5, 261, 232, 211, 180, 179.5] as const;
+const DESKTOP_EDGE_WIDTHS = [
+	310, 282, 280, 279.5, ...DEFAULT_RANGE_WIDTHS, 261.5, 261, 232, 211, 180, 179.5, 179, 170,
+] as const;
 
 /**
- * Container tiers of the desktop book above 179px: columns, side insets and row numerals, hand-written from
- * docs/orderbook-layout.md. At 179px and below the header drops its third column but the rows keep their total
- * cell (its `flex` utility outranks the `display: none` rule in styles.css), which predates this check.
+ * At 179px and below the header hides its third cell but every row keeps its total cell, which wraps onto an
+ * implicit second grid row: the cell's `flex` utility outranks `.orderbook-grid > :nth-child(3) { display: none }`
+ * in styles.css. Pinned as it is (baseline behaviour, not fixed in this change); docs/orderbook-layout.md lists it.
  */
+const NARROW_TOTAL_CELL_PENDING = { header: "none", row: "flex" } as const;
+
+/** Container tiers of the desktop book, hand-written from docs/orderbook-layout.md. */
 function desktopTier(width: number) {
-	if (width > 279) return { tracks: [1, 2, 2], inset: 8, font: 12 };
-	return { tracks: [1, 1, 1], inset: 4, font: 11 };
+	if (width > 279) return { tracks: [1, 2, 2], inset: 8, font: 12, columns: 3 };
+	if (width > 179) return { tracks: [1, 1, 1], inset: 4, font: 11, columns: 3 };
+	return { tracks: [1, 1], inset: 4, font: 11, columns: 2 };
 }
+
+/** Best levels by rank, plus one further level on each side. */
+const EDGE_ROWS = [
+	{ side: "ask", rank: 0 },
+	{ side: "bid", rank: 0 },
+	{ side: "ask", rank: 5 },
+	{ side: "bid", rank: 10 },
+] as const;
 
 test("desktop order book header, rows and spread share their column and text edges at every container tier", async ({
 	page,
 }) => {
-	test.setTimeout(180_000);
+	test.setTimeout(300_000);
 	await page.goto("/orderbook-layout.html");
 	await page.waitForFunction(() => typeof window.setOrderbookLayoutFixture === "function");
 	for (const locale of ["en", "ar"] as const) {
 		await page.evaluate(
-			(value) => window.setOrderbookLayoutFixture({ view: "desktop", width: 310, height: 677, locale: value, pairName: "BTC-USDC" }),
+			(value) =>
+				window.setOrderbookLayoutFixture({ view: "desktop", width: 310, height: 677, locale: value, pairName: "BTC-USDC" }),
 			locale,
 		);
-		await expect(page.locator('[data-orderbook-side="ask"][data-orderbook-rank="0"]')).toBeVisible();
+		await expect(page.locator('[data-orderbook-side="ask"][data-orderbook-rank="10"]')).toBeVisible();
+		await waitForBookFonts(page);
 		for (const width of DESKTOP_EDGE_WIDTHS) {
-			const { tracks, inset, font } = desktopTier(width);
+			const { tracks, inset, font, columns } = desktopTier(width);
 			await page.evaluate((value) => window.resizeOrderbookHoverFixture(value, 677), width);
-			const reading = await page.evaluate(() => {
+			const reading = await page.evaluate((edgeRows) => {
 				const header = document.querySelector<HTMLElement>(
 					".orderbook-panel-container .orderbook-grid:has(.orderbook-asset-heading)",
 				);
-				const row = document.querySelector<HTMLElement>('[data-orderbook-side="ask"] .orderbook-grid');
 				const spread = document.querySelector<HTMLElement>('[data-slot="orderbook-spread"]');
-				if (!header || !row || !spread) throw new Error("Missing order book grid");
-				const style = (element: HTMLElement) => getComputedStyle(element);
+				const rows = edgeRows.map(({ side, rank }) =>
+					document.querySelector<HTMLElement>(
+						`[data-orderbook-side="${side}"][data-orderbook-rank="${rank}"] .orderbook-grid`,
+					),
+				);
+				if (!header || !spread || rows.some((row) => !row)) throw new Error("Missing order book grid");
+				const style = (element: Element) => getComputedStyle(element);
 				const textEdges = (element: Element) => {
 					const range = document.createRange();
 					range.selectNodeContents(element);
@@ -834,45 +931,56 @@ test("desktop order book header, rows and spread share their column and text edg
 						right: Math.max(...rects.map((rect) => rect.right)),
 					};
 				};
-				const visibleCells = [...header.children].filter((cell) => getComputedStyle(cell).display !== "none");
-				const rowCells = [...row.children].filter((cell) => getComputedStyle(cell).display !== "none");
 				return {
-					rtl: style(row).direction === "rtl",
+					rtl: style(header).direction === "rtl",
 					header: style(header).gridTemplateColumns,
-					row: style(row).gridTemplateColumns,
-					insets: [header, row, spread].map((element) => [style(element).paddingLeft, style(element).paddingRight]),
-					rowFont: style(row).fontSize,
-					headerText: visibleCells.map(textEdges),
-					rowText: rowCells.map(textEdges),
+					headerInset: [style(header).paddingLeft, style(header).paddingRight],
+					headerFont: style(header).fontSize,
+					headerDisplay: [...header.children].map((cell) => style(cell).display),
+					headerText: [...header.children].map(textEdges),
+					spreadInset: [style(spread).paddingLeft, style(spread).paddingRight],
+					spreadFont: style(spread).fontSize,
 					spreadText: [...spread.children].map(textEdges),
+					rows: (rows as HTMLElement[]).map((row) => ({
+						tracks: style(row).gridTemplateColumns,
+						inset: [style(row).paddingLeft, style(row).paddingRight],
+						font: style(row).fontSize,
+						display: [...row.children].map((cell) => style(cell).display),
+						text: [...row.children].map(textEdges),
+					})),
 				};
-			});
+			}, EDGE_ROWS);
 			const where = `${locale} ${width}px`;
-			expect(reading.row, where).toBe(reading.header);
-			const widths = reading.row.split(" ").map(Number.parseFloat);
-			expect(widths.length, where).toBe(tracks.length);
+			const widths = reading.header.split(" ").map(Number.parseFloat);
+			expect(widths.length, `${where} header tracks`).toBe(tracks.length);
 			const unit = widths[0] / tracks[0];
 			for (const [index, track] of tracks.entries())
 				expect(Math.abs(widths[index] - track * unit), `${where} track ${index}`).toBeLessThan(0.05);
-			expect(reading.insets, where).toEqual(Array.from({ length: 3 }, () => [`${inset}px`, `${inset}px`]));
-			expect(reading.rowFont, where).toBe(`${font}px`);
+			expect(reading.headerInset, `${where} header inset`).toEqual([`${inset}px`, `${inset}px`]);
+			expect(reading.spreadInset, `${where} spread inset`).toEqual([`${inset}px`, `${inset}px`]);
+			expect(reading.headerFont, `${where} header font`).toBe("12px");
+			expect(reading.spreadFont, `${where} spread font`).toBe("12px");
+			expect(reading.headerDisplay[2], `${where} header third cell`).toBe(
+				columns === 3 ? "block" : NARROW_TOTAL_CELL_PENDING.header,
+			);
 			const start = (edges: { left: number; right: number }) => (reading.rtl ? edges.right : edges.left);
 			const end = (edges: { left: number; right: number }) => (reading.rtl ? edges.left : edges.right);
-			expect(reading.headerText.length, where).toBe(reading.rowText.length);
-			expect(Math.abs(start(reading.headerText[0]) - start(reading.rowText[0])), `${where} price start`).toBeLessThan(0.5);
-			for (const column of reading.rowText.keys())
-				if (column > 0)
-					expect(
-						Math.abs(end(reading.headerText[column]) - end(reading.rowText[column])),
-						`${where} column ${column} end`,
-					).toBeLessThan(0.5);
-			expect(Math.abs(start(reading.spreadText[0]) - start(reading.rowText[0])), `${where} spread label start`).toBeLessThan(
-				0.5,
-			);
-			expect(
-				Math.abs(end(reading.spreadText[1]) - end(reading.rowText[reading.rowText.length - 1])),
-				`${where} spread value end`,
-			).toBeLessThan(0.5);
+			for (const [index, row] of reading.rows.entries()) {
+				const at = `${where} ${EDGE_ROWS[index].side} ${EDGE_ROWS[index].rank}`;
+				expect(row.tracks, `${at} tracks`).toBe(reading.header);
+				expect(row.inset, `${at} inset`).toEqual([`${inset}px`, `${inset}px`]);
+				expect(row.font, `${at} font`).toBe(`${font}px`);
+				expect(row.display[2], `${at} total cell`).toBe(columns === 3 ? "flex" : NARROW_TOTAL_CELL_PENDING.row);
+				expect(Math.abs(start(reading.headerText[0]) - start(row.text[0])), `${at} price start`).toBeLessThan(0.5);
+				for (let column = 1; column < columns; column += 1)
+					expect(Math.abs(end(reading.headerText[column]) - end(row.text[column])), `${at} column ${column} end`).toBeLessThan(
+						0.5,
+					);
+				expect(Math.abs(start(reading.spreadText[0]) - start(row.text[0])), `${at} spread label start`).toBeLessThan(0.5);
+				expect(Math.abs(end(reading.spreadText[1]) - end(row.text[columns - 1])), `${at} spread value end`).toBeLessThan(
+					0.5,
+				);
+			}
 		}
 	}
 });
@@ -902,6 +1010,7 @@ test.describe("phone books with touch input", () => {
 				await page.goto("/orderbook-layout.html");
 				await page.waitForFunction(() => typeof window.setOrderbookLayoutFixture === "function");
 				expect(await page.evaluate(() => matchMedia("(any-pointer: coarse)").matches)).toBe(true);
+				await expectFixtureMarketApplied(page);
 				const compactWidths: Record<number, number> = { 390: 153.75, 375: 147.83, 320: 126.08 };
 				const width = view === "compact" ? compactWidths[viewport] : viewport;
 				for (const theme of ["dark", "light"] as const)

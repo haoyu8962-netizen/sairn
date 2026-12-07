@@ -257,7 +257,8 @@ changes, not evidence that a build has been deployed or accepted on real devices
 
 - Desktop order book with long values at narrow widths: when the panel is at most 279px wide (the 1440px
   window's default 267px included), rows, column headings and the spread bar use 4px side insets
-  instead of 8px and the rows' numerals use 11px instead of 12px; the columns stay equal. Within the long-value
+  instead of 8px and the rows' numerals use 11px instead of 12px; the columns stay equal. Text in those rows
+  therefore sits 4px from the row's edges instead of 8px. Within the long-value
   envelope of `docs/orderbook-layout.md` (nine-digit sizes, eight-decimal spot prices, a snapshot padded to eight
   decimals by one distant level) price, size and total no longer run into each other from 261px to 279px. The
   dragged widths 232px and 211px still overlap for some of that data, less than before, and are listed there.
