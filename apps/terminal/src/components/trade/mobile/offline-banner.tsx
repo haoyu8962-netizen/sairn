@@ -51,7 +51,7 @@ export function OfflineBanner({ className }: Props) {
 				className,
 			)}
 		>
-			<div className="flex items-center gap-2">
+			<div className="flex min-h-11 items-center gap-2">
 				{isOnline ? (
 					<>
 						<WifiHighIcon className="size-4" />

@@ -255,6 +255,14 @@ changes, not evidence that a build has been deployed or accepted on real devices
 
 ### Fixed
 
+- Small layout fixes from the 2026-12-07 interface audit (batch 6): on phones the restricted-jurisdiction banner
+  uses smaller type and keeps its full text, so it pushes the page down about half as far (English at 320px: 144px
+  instead of 284px); the offline banner and its "Back online" notice take the same height, so the page moves only
+  when the banner appears and when it leaves; the PNL share dialog scrolls as a whole on short landscape screens
+  and its button labels wrap instead of overflowing, and the saved image draws a very large ROE or PNL in a smaller
+  size instead of cutting it off; the Portfolio chart tooltip stays inside the chart and closes when keyboard focus
+  leaves it; the phone header's Settings button no longer takes taps meant for the language button at 320px; the
+  shared pagination buttons no longer submit a surrounding form and no longer share tap area with their neighbours.
 - The PNL share dialog no longer shows a thin rectangular frame around the share card and its buttons.
 - The PNL share card shows long entry and mark prices in full where they fit: the saved image divides the row by
   the width each price needs instead of two fixed columns, and the desktop preview leaves the two prices more room.

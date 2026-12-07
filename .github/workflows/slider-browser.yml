@@ -129,3 +129,11 @@ jobs:
           pnpm --dir apps/terminal exec playwright test
           --config tests/browser/top-nav-connected.playwright.config.ts
           --fully-parallel --shard=${{ matrix.shard }}/2
+
+      # Hit areas of the phone header and the shared Pagination, the restricted and offline banners, the PNL share
+      # dialog on short screens and the Portfolio chart tooltip (docs/layout-integrity.md, 低风险布局合批).
+      - name: Run low-risk layout regressions
+        run: >-
+          pnpm --dir apps/terminal exec playwright test
+          --config tests/browser/low-risk-layout.playwright.config.ts
+          --fully-parallel --shard=${{ matrix.shard }}/2

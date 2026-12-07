@@ -44,7 +44,7 @@ const CONTROL_EXCEPTIONS = [
 	},
 	{
 		file: "components/portfolio/portfolio-performance-chart.tsx",
-		contains: "z-[var(--z-tooltip)]",
+		contains: "pointer-events-none absolute z-1",
 		count: 1,
 		reason: "chart tooltip overlay",
 	},
