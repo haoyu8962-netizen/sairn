@@ -5,7 +5,7 @@ import viteReact from "@vitejs/plugin-react";
 import { defineConfig, type Plugin } from "vite";
 import viteTsConfigPaths from "vite-tsconfig-paths";
 
-const browserMock = fileURLToPath(new URL("./top-nav-connected.browser.tsx", import.meta.url));
+const browserMock = fileURLToPath(new URL("./low-risk-layout.browser.tsx", import.meta.url));
 const FIXTURE_PATH = "/low-risk-layout.html";
 
 // The page is served from memory instead of a tracked `.html` file: the shared browser optimizer scans
@@ -50,7 +50,7 @@ function fixtureDocument(): Plugin {
 export default defineConfig({
 	root: fileURLToPath(new URL(".", import.meta.url)),
 	cacheDir: fileURLToPath(new URL("../../node_modules/.vite-low-risk-layout", import.meta.url)),
-	optimizeDeps: { entries: ["low-risk-layout.fixture.tsx"] },
+	optimizeDeps: { entries: ["low-risk-layout.fixture.tsx"], exclude: ["@privy-io/wagmi"] },
 	// Production builds enable sponsored email-wallet deposits; the pairing flag is chosen per page
 	// through `?pairing=on|off` by the mock of `@/config/mobile-pairing`.
 	define: { "import.meta.env.VITE_CCTP_SPONSORED_DEPOSIT_MAINNET_ENABLED": JSON.stringify("true") },
