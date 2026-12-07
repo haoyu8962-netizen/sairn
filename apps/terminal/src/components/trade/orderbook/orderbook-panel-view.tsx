@@ -1,5 +1,6 @@
 import type { CSSProperties, ReactNode, Ref } from "react";
 import { cn } from "@/lib/cn";
+import { ORDERBOOK_GRID_COLUMNS_CLASS, ORDERBOOK_GRID_INSET_CLASS } from "./orderbook-row";
 
 interface Props {
 	labels: { price: string; size: string; total: string; spread: string };
@@ -37,7 +38,13 @@ export function OrderbookPanelView({
 				{grouping}
 				{unit}
 			</div>
-			<div className="orderbook-grid grid gap-1 px-2 pb-1 items-center text-xs orderbook-header-text border-b border-stroke-weak shrink-0">
+			<div
+				className={cn(
+					ORDERBOOK_GRID_COLUMNS_CLASS,
+					ORDERBOOK_GRID_INSET_CLASS,
+					"grid gap-1 pb-1 items-center text-xs orderbook-header-text border-b border-stroke-weak shrink-0",
+				)}
+			>
 				<div className="min-w-0 truncate">{labels.price}</div>
 				<div className="min-w-0 truncate">
 					<span className="flex min-w-0 items-center justify-end gap-0.5">
@@ -69,7 +76,10 @@ export function OrderbookPanelView({
 
 				<div
 					data-slot="orderbook-spread"
-					className="orderbook-spread-bg shrink-0 px-2 py-1.5 border-y border-stroke-weak flex items-center justify-between text-xs text-fg"
+					className={cn(
+						ORDERBOOK_GRID_INSET_CLASS,
+						"orderbook-spread-bg shrink-0 py-1.5 border-y border-stroke-weak flex items-center justify-between text-xs text-fg",
+					)}
 				>
 					<span>{labels.spread}</span>
 					<span className="tabular-nums font-medium text-fg-muted">{spreadText}</span>

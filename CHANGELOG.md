@@ -255,6 +255,13 @@ changes, not evidence that a build has been deployed or accepted on real devices
 
 ### Fixed
 
+- Desktop order book with long values at narrow widths: below 280px the columns now give the price column's
+  spare room to the total column, and at 261px and below the rows use 4px side insets and 11px numerals, so a
+  nine-digit total no longer runs into the size at the 1440px default width (267px) and the long-value envelope
+  of `docs/orderbook-layout.md` stays apart at 232px. The narrowest dragged width (211px) still overlaps for the
+  longest values and is listed there as not guaranteed.
+- Phone split order book: the `Total (unit)` heading may use the room the short `Price` heading leaves, so it is
+  no longer cut at 320px in Japanese, Traditional Chinese, Turkish and Arabic with the USDC unit.
 - The PNL share dialog no longer shows a thin rectangular frame around the share card and its buttons.
 - The PNL share card shows long entry and mark prices in full where they fit: the saved image divides the row by
   the width each price needs instead of two fixed columns, and the desktop preview leaves the two prices more room.

@@ -57,6 +57,7 @@ declare global {
 		setOrderbookLayoutFixture: (options: FixtureOptions) => void;
 		getOrderbookLayoutSelectedPrice: () => string | null;
 		publishOrderbookHoverSnapshot: (options?: HoverSnapshotOptions) => Promise<void>;
+		publishOrderbookLevels: (levels: BrowserOrderbookEvent["levels"]) => Promise<void>;
 		setOrderbookHoverUnavailable: typeof setBrowserOrderbookUnavailable;
 		setOrderbookHoverReference: typeof setBrowserOrderbookReference;
 		resizeOrderbookHoverFixture: (width: number, height: number) => void;
@@ -119,6 +120,14 @@ window.publishOrderbookHoverSnapshot = ({ ask, bid, size = "1", sizes = [] } = {
 	];
 	if (bid) levels[0].unshift({ n: 1, px: bid, sz: size });
 	if (ask) levels[1].unshift({ n: 1, px: ask, sz: size });
+	snapshotTime += 1;
+	setBrowserOrderbookEvent(
+		{ coin: "CLS_HYPE", levels, time: snapshotTime },
+		currentView === "compact" ? "l2" : "l2Book-full",
+	);
+	return new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve())));
+};
+window.publishOrderbookLevels = (levels) => {
 	snapshotTime += 1;
 	setBrowserOrderbookEvent(
 		{ coin: "CLS_HYPE", levels, time: snapshotTime },

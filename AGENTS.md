@@ -102,6 +102,7 @@ This file contains durable project instructions for coding agents. Read `agent.m
 - Level pulses and quantity feedback are one-shot and purely presentational. Initial snapshots, empty-side recovery, cache, stale/error recovery, visibility and view changes stay quiet; the shared persisted `animateOrderbook` setting and system reduced motion may only suppress feedback, never geometry, row keys or subscriptions.
 - Reset pulse baselines and size-change comparison state whenever network, market, grouping or actual feed identity changes, so stale values cannot flash after switching context.
 - Preserve WebSocket `px` and `sz` values as decimal strings. Use Big.js outside React components for cumulative base size and cumulative quote notional; quote `Total` is the running sum of each level's `size * price`, not cumulative base size multiplied by the current row price. In the mobile split layout `Total` is static data — never animate or color it from the individual level `size`.
+- Price, size and total text never overlap, leave its row or get cut within the long-value envelope at the widths `docs/orderbook-layout.md` (长数值包络) lists; widths and data it does not guarantee are listed there and pinned in `ENVELOPE_PENDING` / `PHONE_ENVELOPE_PENDING` of `tests/browser/orderbook-layout.pw.ts`. Fit long values by column allocation, insets and the named type scale, never by abbreviating, truncating or hiding a value.
 
 ## WebSocket recovery contract
 
@@ -372,7 +373,8 @@ pnpm --dir apps/terminal exec vitest run \
   src/lib/tests/mobile-book-header-contract.test.ts \
   src/lib/tests/orderbook-catalogs.test.ts \
   src/lib/tests/orderbook-feed-l2-retry.test.tsx \
-  src/lib/tests/orderbook-feed-probe-cancellation.test.tsx
+  src/lib/tests/orderbook-feed-probe-cancellation.test.tsx \
+  src/lib/tests/orderbook-value-envelope.test.ts
 
 # WebSocket recovery (page or network returns, half-open sockets; see ADR 0050)
 pnpm --dir apps/terminal exec vitest run \

@@ -454,6 +454,12 @@ Codex 只读审查指出列对齐检查对量不出内容或比单元格宽的�
 
 补修后用原命令 `pnpm --dir apps/terminal test:browser:account-tables`（端口 4192）跑完整套件：15 个用例全部通过，用时 12.2 分钟（本机 macOS Chrome，2026-12-03）。跑的同时，本机还在跑本组的单元测试和其他组的任务，所以比上一次的 5.7 分钟慢。
 
+### 订单簿窄宽长数值（2026-12-08）
+
+订单簿的价格、数量、累计在列宽之外是允许溢出的（数值单元格靠右、向左溢出到相邻空白，`docs/orderbook-layout.md`），所以 `findLayoutIntegrityIssues` 报不出两段文字互相压住：它只看裁切与截断。`orderbook-layout.pw.ts` 的三个「long-value envelope」用例另读每一行三段文字的逐字符 Range，要求两两不相交、不出档位行、字形填色与祖先 `opacity` 都不透明、没有 `filter` 与 `clip-path`，再对两侧梯子各跑一次 `findLayoutIntegrityIssues`。数据取 `docs/orderbook-layout.md`「长数值包络」里最宽的三组，期望字符串手写；桌面宽度先在 `desktop-grid-layout.html` 里读默认面板宽度、用 Playwright 协议输入把订单簿的西侧手柄拖到最小，再把读到的宽度交给 `orderbook-layout.html` 的真实 `OrderbookPanel`；手机用例开启 `hasTouch`。读不到的：真机、WebKit、Firefox、Linux 字形；`ENVELOPE_PENDING` 与 `PHONE_ENVELOPE_PENDING` 登记的组合。
+
+本机 macOS Chrome 读数（改前 → 改后，深色英文，相交为正）：267 px 下九位累计与数量相交 4.00 → 0；232 px 下 15.66 → 0；211 px 下七位整数价配基础币九位数量 22.67 → 2.83（数量与累计），现货八位小数价配计价币九位金额 → 0.56（价格与数量），后两项仍登记为不保证。手机分栏的列头在 320 px 下 ja、zh-TW、tr、ar 配 `(USDC)` 改前被截，改后 14 种语言 × 320、375、390 px × BTC、USDC、HYPE 都完整；审查读到的俄语 `YPE)` 越界在本工作树基线上没有复现（审查当时的字体与文案可能不同）。
+
 ### Linux 读数（2026-12-02）
 
 PR #66 第一次在 CI 上跑这套夹具：runner 镜像 `ubuntu-24.04`（版本 20261122.23.1），Playwright 的无头 Chromium（chromium-headless-shell v1217，147.0.7727.15）；字体是镜像自带的（如 fonts-liberation）加上 `playwright install --with-deps chromium` 新装的包（日志列出 fonts-wqy-zenhei、fonts-ipafont-gothic、fonts-freefont-ttf、fonts-unifont 等），镜像更新可能改变系统字体绘制的读数。手机 390 宽的逐语言对照与 320 / 375 / 390 宽的盈亏单行全部通过；两个桌面宽度多出下面这些 macOS 上没有的读数：
