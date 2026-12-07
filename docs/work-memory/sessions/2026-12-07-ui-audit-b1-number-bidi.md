@@ -97,6 +97,54 @@ gpt-6.2-sol 复审（`.worklog/ui-ux-audit-2026-12-07/phase4-review-b1-gpt-6.2-s
 
 门：`pnpm check`、`pnpm typecheck`、数字与日期格式回归组、`number-bidi.pw.ts` 24/24、`node --test scripts/*.test.mjs`、`memory:check`/`memory:test`、`git diff --check` 的结果见交付报告。双开关生产构建、`perf:startup` 与 Lambda/CSP 未运行：本提交不含进入产物的文件。全量 Vitest 留到机器空闲时补跑。
 
+### 第三轮复审后的收口（同日，第四个提交）
+
+第三轮 gpt-6.2-sol 复审（`.worklog/ui-ux-audit-2026-12-07/phase4-review-b1-round3-gpt-6.2-sol.md`，Git 忽略）：没有产品回归，第二轮 18 条变异全部被拦下；B 类 5 条、C 类 1 条都在测试覆盖与文档表述上。本提交只改测试、夹具、测试基础设施与文档，外加 `scripts/ci-workflows.test.mjs`（总控同意的边界扩展，没有改工作流本身）。
+
+- **紧凑报价金额**：`number-format-bidi.test.tsx` 新增 `formatQuoteAmount` 带选项对象的手写固定预期（紧凑阈值两侧、正负、非紧凑三位小数；三种格式逐一手写，法式分组写成 U+00A0；英语与阿拉伯语），浏览器夹具新增紧凑报价样本 `1 234,56 USDH`，断言文本与数字段可视顺序。
+- **CI**：原来对工作流全文的正则断言删除，改在 `scripts/ci-workflows.test.mjs` 用该文件现有的读法（`workflowJobs`、`workflowListItems`、`stepCommands`、`testRunnerCalls`）解析 `terminal-browser` job，断言 job 与步骤都没有 `if`、`continue-on-error`，恰好一个步骤以完整路径运行该用例，命令里没有 `--grep`、`-g`、`--grep-invert`、`--list`、`--pass-with-no-tests`、`--only-changed`、`--last-failed`。它不证明分片实际收集到的用例数。
+- **转义 at 规则与同名字体**：源码契约遇到 at 规则名里的反斜杠转义即失败；浏览器用例要求 CDP 对每个节点恰好返回一项字体，并在同一元素里比较 U+00A0 与 U+0020 的进宽（容差 0.05px，Range 按 1/64px 取整；本机读数 3.3125 与 3.328125）。
+- **320px 例外绑定元素**：要求唯一一条发现的 `anchor` 为 `0.0.0`（成交行根节点 > 全宽行 > 链接 > 第一格）。
+- **320px 深色**：新增 320 深色的法式阿拉伯语用例（字体、进宽、整句文本、裁切）。规则 14 写明浏览器矩阵是采样。
+- **整句文本**：英文与阿拉伯文句子各断言完整文本。
+- **WOFF2 读取器**：新增样本：Brotli 解出长度比目录少 1 字节、`loca` 保留变换版本 2、非字形表（`head`）保留版本 2、格式 4 非零 `idRangeOffset` 越过子表、格式 12 声明长度装不下分组、格式 12 分组越过 10FFFF。有守卫但没有直接样本的分支：目录在自定义标签处截断、UIntBase128 的前导零与超过五字节、cmap 版本不为 0、编码记录越过表、子表偏移越过表、格式 4 子表越过表、不支持的子表格式；格式 12 的重叠分组仍被接受（已知局限）。
+
+**出口 × 选项对照**（jsdom 固定预期或独立 Intl 对照覆盖的分支；未列的组合未覆盖）：
+
+| 出口 | 已覆盖的选项分支 | 未覆盖及理由 |
+|---|---|---|
+| `formatUSD` | 默认（阈值两侧、正负、紧凑）、`compact: false`、数字精度、`decimals`、`signDisplay: "always"` | 其他 `Intl` 透传选项：调用方未使用 |
+| `formatPrice` | 默认市场精度、负数、极小值、现货上限、`compact`、`trimZeros`、显式 `decimals`、`style: "decimal"`（既有用例） | `trimZeros: false` 配显式 `decimals`：既有 `format.test.ts` 覆盖 |
+| `formatLiquidationPrice` | 紧凑与非紧凑、正负、`style: "decimal"` | — |
+| `formatToken` | 数字精度、`decimals` + `symbol`、`compact` + `symbol` | 字符串形式的 `symbol` 参数：既有 `format.test.ts` 覆盖 |
+| `formatQuoteAmount` | 数字精度、选项对象（`compact` 两侧、正负、`compact: false`） | — |
+| `formatPercent` | 默认、数字精度、`signDisplay`（`always`、`never`）、`compact` | — |
+| `formatNumber` | 默认、数字精度、字符串精度、`compact`（阈值两侧） | — |
+| `formatDecimalString` | 默认、`trimTrailingZeros` | — |
+| `formatSlippageBps` | 普通、亚基点、低于显示下限、`lowerBound`、大值 | — |
+| `markLeadingSign`、`isolateNumber` | 有符号、无符号、占位符；U+00A0、ASCII 空格、逗点、点 | — |
+
+**第三轮「未被拦下」变异重跑**（V = `number-format-bidi` + `woff2-cmap`，S = `scripts/ci-workflows.test.mjs`，P = `number-bidi.pw.ts` 25 例，经端口 4311 的临时配置运行；每条结束恢复原文件，`git diff` 核对产品文件、styles.css、工作流与夹具无残留）：
+
+| 变异 | 拦下它的断言 | 结果 |
+|---|---|---|
+| `quote-compact-group` | 报价手写预期；浏览器期望文本 | V 1 失败，P 9 失败 |
+| `ci-disable-step`、`ci-filter-single` | CI 步骤断言 | S 各 1 失败 |
+| `same-family-greek-escaped`（追加在样式表末尾） | 读不懂即失败（转义 at 规则）；浏览器进宽与「恰好一项」 | V 1 失败，P 25 失败 |
+| `actual-other-webfont` | 读不懂即失败（转义 at 规则） | V 1 失败 |
+| `geometry-moved-anchor-fixed` | 320px 发现的 `anchor` | P 7 失败 |
+| `browser-dark-direct-320` | 320 深色用例的字体断言 | P 1 失败 |
+| `cmap-no-stream-length`、`cmap-no-glyph-array-bound` | 对应损坏样本 | V 各 1 失败 |
+| `browser-affix-wrong-language` | 整句文本 | P 12 失败 |
+
+同名字体变异第一次插在样式表开头时浏览器侧仍绿：同描述符的后声明优先，开头的声明被原 Latin 面盖过，U+00A0 仍由原文件绘制；按复审的写法追加在末尾后 P 变红。
+
+**门**：`pnpm check` 通过（1950 个文件）；`pnpm typecheck` 通过；数字与日期格式回归组加 `number-format-bidi`、`woff2-cmap` 与上次超时的三个文件 41 个文件 888 例通过；`number-bidi.pw.ts`（`CI=1`）在共享配置的 4179 端口被另一批次占用时未能启动，改经端口 4311 的临时配置（同一共享配置，只换端口，未提交）运行 25/25；`node --test scripts/*.test.mjs` 96/96；`memory:check` 通过、`memory:test` 12/12；`git diff --check` 通过；全量 `pnpm --filter @sairn/terminal test --maxWorkers=4` 860 个文件通过、1 个跳过（13961 例通过、1 例跳过），没有失败。双开关生产构建、`perf:startup` 与 Lambda/CSP 未运行：本提交不含进入产物的文件。
+
+**更正（不改写原句）**：
+- 第二轮记录在同一次全量运行里把 `chart-build-assets` 既写成「通过」又写成「摘要超时」：那次全量里它的源树摘要用例超时失败，单独重跑（`--testTimeout=30000`）通过。
+- 第二轮记录里「false 态桌面运行时余量 979 字节，低于 1,000 报警线」是错的：手册（`docs/agent-handbook.md` 的发布预检一条）的报警条件是总量余量不足 1,000 字节，或任何其它预算余量不足 200 字节；桌面运行时属于其它预算，979 字节不构成报警。
+
 ## 后续与替代关系
 
 - 句子里的 `$` 与单位位置（W2/AN 根因）：需要在组件层用 `<bdi dir="ltr">` 或 `isolateNumber` 隔离，越出本批文件边界，未改；候选位置是没有自带隔离、在阿拉伯文句子中嵌入金额的展示面。

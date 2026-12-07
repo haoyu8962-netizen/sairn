@@ -12,7 +12,13 @@ import {
 	numberFormatLocales,
 	numberSeparatorsByFormatLocale,
 } from "@/config/i18n";
-import { getNumberFormatters, type NumberFormatters, normalizeDecimalInput, useNumberFormat } from "@/lib/format";
+import {
+	type FormatOptions,
+	getNumberFormatters,
+	type NumberFormatters,
+	normalizeDecimalInput,
+	useNumberFormat,
+} from "@/lib/format";
 import { notifyNumberFormatChange } from "@/lib/number-format-reactivity";
 import { readWoff2GlyphCoverage } from "@/lib/tests/harness/woff2-cmap";
 
@@ -288,7 +294,9 @@ function readTopLevelCss(css: string): { prelude: string; body: string | null }[
  */
 function parseFontFaces(css: string): FontFace[] {
 	const faces: FontFace[] = [];
-	for (const { prelude, body } of readTopLevelCss(stripCssComments(css))) {
+	const stripped = stripCssComments(css);
+	if (/@[\w-]*\\/u.test(stripped)) throw new Error("an at-rule name with a CSS escape cannot be read");
+	for (const { prelude, body } of readTopLevelCss(stripped)) {
 		const mentionsFontFace = /@font-face/iu.test(prelude) || /@font-face/iu.test(body ?? "");
 		if (prelude !== "@font-face" || body === null) {
 			if (mentionsFontFace)
@@ -434,6 +442,8 @@ describe("number separators and right-to-left text", () => {
 			[face, `@supports (display: nonsense) {\n${face}\n}`],
 			[face, `@layer fonts {\n${face}\n}`],
 			["}\n/* a comment */", "\n/* unterminated"],
+			[face, `${face}\n@f\\6f nt-face {\n  font-family: "IBM Plex Sans Variable";\n  unicode-range: U+A0;\n}`],
+			["@theme inline {", "@th\\65me inline {"],
 		] as const) {
 			const mutated = valid.replace(from, to);
 			expect(mutated, to).not.toBe(valid);
@@ -443,14 +453,6 @@ describe("number separators and right-to-left text", () => {
 			};
 			expect(read, to).toThrow();
 		}
-	});
-
-	it("is listed in the CI browser workflow next to the other shared-config regressions", () => {
-		const workflow = readFileSync(resolve(__dirname, "../../../../../.github/workflows/slider-browser.yml"), "utf8");
-		const step =
-			/pnpm --dir apps\/terminal exec playwright test\n((?:\s+tests\/browser\/[a-z0-9-]+\.pw\.ts\n)+)\s+--config tests\/browser\/playwright\.config\.ts/gu;
-		const listed = [...workflow.matchAll(step)].flatMap((match) => (match[1] ?? "").trim().split(/\s+/u));
-		expect(listed).toContain("tests/browser/number-bidi.pw.ts");
 	});
 
 	for (const direction of ["ltr", "rtl"] as const) {
@@ -731,6 +733,55 @@ describe("number separators and right-to-left text", () => {
 		{ label: "slippage below the display floor", format: (f) => f.formatSlippageBps(0.005), english: "<0.0001%" },
 		{ label: "slippage lower bound", format: (f) => f.formatSlippageBps(120, { lowerBound: true }), english: ">1.20%" },
 		{ label: "large slippage", format: (f) => f.formatSlippageBps(1234567), english: "12,345.67%" },
+		{
+			label: "compact token with a symbol",
+			format: (f) => f.formatToken(123456.78, { compact: true, decimals: 2, symbol: "ETH" }),
+			english: "123.46K ETH",
+		},
+		{ label: "compact number", format: (f) => f.formatNumber(123456, { compact: true }), english: "123.456K" },
+		{
+			label: "number just below the compact threshold",
+			format: (f) => f.formatNumber(9999, { compact: true }),
+			english: "9,999",
+		},
+		{
+			label: "percent without a sign",
+			format: (f) => f.formatPercent(0.125, { signDisplay: "never" }),
+			english: "12.50%",
+		},
+		{ label: "negative percent with one decimal", format: (f) => f.formatPercent(-0.125, 1), english: "-12.5%" },
+		{
+			label: "large percent asked to be compact",
+			format: (f) => f.formatPercent(150, { compact: true }),
+			english: "+15,000.00%",
+		},
+		{
+			label: "compact market price",
+			format: (f) => f.formatPrice(1234567.5, { szDecimals: 2, compact: true }),
+			english: "$1.2346M",
+		},
+		{
+			label: "market price with trimmed zeros",
+			format: (f) => f.formatPrice("85.81", { szDecimals: 2, trimZeros: true }),
+			english: "$85.81",
+		},
+		{ label: "price with explicit decimals", format: (f) => f.formatPrice(1234.5, { decimals: 0 }), english: "$1,235" },
+		{ label: "USD with a numeric precision", format: (f) => f.formatUSD(1234.5, 0), english: "$1,235" },
+		{
+			label: "USD with an explicit sign",
+			format: (f) => f.formatUSD(1234.5, { signDisplay: "always", compact: false }),
+			english: "+$1,234.50",
+		},
+		{
+			label: "exact decimal with trimmed zeros",
+			format: (f) => f.formatDecimalString("1234.5000", { trimTrailingZeros: true }),
+			english: "1,234.5",
+		},
+		{
+			label: "compact liquidation price without currency",
+			format: (f) => f.formatLiquidationPrice(1234567.891, 3, { style: "decimal" }),
+			english: "1.235M",
+		},
 	];
 
 	for (const format of FORMATS) {
@@ -740,8 +791,63 @@ describe("number separators and right-to-left text", () => {
 				act(() => i18n.loadAndActivate({ locale, messages: {} }));
 				const formatters = currentRendered();
 				for (const { label, format: write, english } of BRANCH_EXPECTATIONS) {
-					const mark = locale === "ar" && english.startsWith("-") ? LRM : "";
+					const mark = locale === "ar" && /^[+-]\d|^[+-]\$/u.test(english) ? LRM : "";
 					expect(write(formatters), `${label} (${locale})`).toBe(`${mark}${inFormat(english, format)}`);
+				}
+			}
+		});
+	}
+
+	/**
+	 * `formatQuoteAmount` with an options object, as the desktop order table calls it for a market quoted in another
+	 * stablecoin, on both sides of the compact threshold. Each format's expectation is written out by hand, the
+	 * fr-FR group as U+00A0 (`NB`), so a branch that writes another separator cannot match.
+	 */
+	const NB = String.fromCodePoint(0xa0);
+	const QUOTE_CASES: { value: number; options: FormatOptions; expected: Record<NumberFormatLocale, string> }[] = [
+		{
+			value: 1234.56,
+			options: { compact: true, decimals: 2 },
+			expected: { "en-US": "1,234.56 USDH", "de-DE": "1.234,56 USDH", "fr-FR": `1${NB}234,56 USDH` },
+		},
+		{
+			value: -1234.56,
+			options: { compact: true, decimals: 2 },
+			expected: { "en-US": "-1,234.56 USDH", "de-DE": "-1.234,56 USDH", "fr-FR": `-1${NB}234,56 USDH` },
+		},
+		{
+			value: 9999.99,
+			options: { compact: true },
+			expected: { "en-US": "9,999.99000 USDH", "de-DE": "9.999,99000 USDH", "fr-FR": `9${NB}999,99000 USDH` },
+		},
+		{
+			value: 12345.678,
+			options: { compact: true, decimals: 2 },
+			expected: { "en-US": "12.35K USDH", "de-DE": "12,35K USDH", "fr-FR": "12,35K USDH" },
+		},
+		{
+			value: -1234567,
+			options: { compact: true, decimals: 2 },
+			expected: { "en-US": "-1.23M USDH", "de-DE": "-1,23M USDH", "fr-FR": "-1,23M USDH" },
+		},
+		{
+			value: 123456.789,
+			options: { compact: false, decimals: 3 },
+			expected: { "en-US": "123,456.789 USDH", "de-DE": "123.456,789 USDH", "fr-FR": `123${NB}456,789 USDH` },
+		},
+	];
+
+	for (const format of FORMATS) {
+		it(`writes quote amounts with options in ${format} on both sides of the compact threshold`, () => {
+			act(() => setFormat(format));
+			for (const locale of ["en", "ar"] as const) {
+				act(() => i18n.loadAndActivate({ locale, messages: {} }));
+				const { formatQuoteAmount } = currentRendered();
+				for (const { value, options, expected } of QUOTE_CASES) {
+					const mark = locale === "ar" && value < 0 ? LRM : "";
+					expect(formatQuoteAmount(value, "USDH", options), `${value} ${JSON.stringify(options)} (${locale})`).toBe(
+						`${mark}${expected[format]}`,
+					);
 				}
 			}
 		});

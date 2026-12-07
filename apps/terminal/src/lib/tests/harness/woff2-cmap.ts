@@ -97,7 +97,11 @@ export function readBase128(bytes: Uint8Array, start: number): { value: number; 
 }
 
 /** Reads the WOFF2 header and table directory and returns the decompressed table stream. */
-export function readWoff2Tables(file: Uint8Array): { tables: Woff2TableEntry[]; stream: Uint8Array } {
+export function readWoff2Tables(file: Uint8Array): {
+	tables: Woff2TableEntry[];
+	stream: Uint8Array;
+	directoryEnd: number;
+} {
 	if (file.byteLength < 48) throw new Error("WOFF2 file is shorter than its header");
 	const header = new DataView(file.buffer, file.byteOffset, file.byteLength);
 	if (header.getUint32(0) !== 0x774f4632) throw new Error("not a WOFF2 file");
@@ -147,7 +151,7 @@ export function readWoff2Tables(file: Uint8Array): { tables: Woff2TableEntry[]; 
 	if (cursor + compressedLength > file.byteLength) throw new Error("WOFF2 compressed data runs past the file");
 	const stream = new Uint8Array(brotliDecompressSync(file.subarray(cursor, cursor + compressedLength)));
 	if (stream.byteLength !== streamOffset) throw new Error("WOFF2 table data does not match its directory");
-	return { tables, stream };
+	return { tables, stream, directoryEnd: cursor };
 }
 
 function tableView(stream: Uint8Array, tables: Woff2TableEntry[], tag: string): DataView {

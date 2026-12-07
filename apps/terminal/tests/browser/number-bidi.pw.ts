@@ -5,6 +5,7 @@ interface Measured {
 	name: string;
 	context: string;
 	control: boolean;
+	unit: boolean;
 	logical: string;
 	visual: string;
 	logicalCore: string;
@@ -42,6 +43,7 @@ async function measure(page: Page, selector: string): Promise<Measured[]> {
 					name: element.dataset.sample ?? element.closest<HTMLElement>("[data-trade]")?.dataset.trade ?? `${index}`,
 					context: element.dataset.context ?? "bare",
 					control: element.dataset.control === "true",
+					unit: element.dataset.unit === "true",
 					logical: characters.map((entry) => entry.character).join(""),
 					visual: visualOrder.map((entry) => entry.character).join(""),
 					logicalCore: characters
@@ -73,6 +75,7 @@ const EXPECTED_SAMPLES: Record<string, string> = {
 	price: "$88,140",
 	percent: "+12,345.60%",
 	token: "12,345.6789",
+	"quote-compact": "1,234.56 USDH",
 	"control-ascii-space": "10 000",
 };
 const EXPECTED_TRADE_CELLS = ["95,123.45", "123,456.7891", "3,456.78", "1,234.5678"];
@@ -137,7 +140,7 @@ async function expectDrawnWithApplicationFont(page: Page, selector: string, coun
 	const fonts = await readDrawingFonts(page, selector);
 	expect(fonts, selector).toHaveLength(count);
 	for (const [index, used] of fonts.entries()) {
-		expect(used.length, `${selector} #${index} has drawn text`).toBeGreaterThan(0);
+		expect(used, `${selector} #${index} is drawn with exactly one font`).toHaveLength(1);
 		for (const font of used) {
 			expect(font, `${selector} #${index}`).toMatchObject({ familyName: "IBM Plex Sans", isCustomFont: true });
 		}
@@ -151,7 +154,7 @@ function expectSamples(samples: Measured[], numberFormat: string) {
 		const expected = sample.control ? english : inFormat(english, numberFormat);
 		expect(sample.logical, `${sample.name} (${sample.context}) text`).toBe(expected);
 		if (sample.control) continue;
-		if (sample.context === "bare") {
+		if (sample.context === "bare" && !sample.unit) {
 			expect(sample.visual, `${sample.name} drawn in logical order`).toBe(sample.logical);
 		} else {
 			expect(sample.visualCore, `${sample.name}: digits and separators of the sentence's number in logical order`).toBe(
@@ -181,6 +184,7 @@ async function expectTradeRowGeometry(page: Page, viewportWidth: number, numberF
 	}
 	expect(findings).toHaveLength(1);
 	const [finding] = findings;
+	expect(finding?.anchor, "the full row's price cell: section > row > link > first cell").toBe("0.0.0");
 	expect(finding?.kind).toBe("truncated");
 	expect(finding?.text).toBe(inFormat("95,123.45", numberFormat));
 	const measured = /^content (\d+)px wide in a (\d+)px box$/u.exec(finding?.detail ?? "");
@@ -188,6 +192,44 @@ async function expectTradeRowGeometry(page: Page, viewportWidth: number, numberF
 	expect(Number(measured?.[2])).toBe(53);
 	expect(Number(measured?.[1])).toBeGreaterThan(53);
 	expect(Number(measured?.[1])).toBeLessThanOrEqual(59);
+}
+
+/** The words around a sentence sample, by interface language. */
+const SENTENCE_AFFIXES = { en: ["Limit ", " per day"], ar: ["الحد ", " دولار"] } as const;
+
+async function expectSentenceWording(page: Page, locale: "ar" | "en") {
+	const lines = await page.evaluate(() =>
+		[...document.querySelectorAll<HTMLElement>('p[data-line="sentence"]')].map((line) => ({
+			text: line.textContent ?? "",
+			value: line.querySelector("[data-sample]")?.textContent ?? "",
+		})),
+	);
+	expect(lines).toHaveLength(12);
+	const [before, after] = SENTENCE_AFFIXES[locale];
+	for (const line of lines) expect(line.text).toBe(`${before}${line.value}${after}`);
+}
+
+/**
+ * Rule 14 relies on U+00A0 having the advance of U+0020 in the application font. The CDP family name cannot tell
+ * two files of the same family apart, so this reads both advances from one element: a face that draws only U+00A0
+ * from another file (another size, another subset) changes the no-break space and fails here. Range boxes snap to
+ * 1/64px, so the two may differ by that much; a different face differs by about a pixel at this size.
+ */
+async function expectNoBreakSpaceAdvance(page: Page) {
+	const widths = await page.evaluate(() => {
+		const node = document.querySelector("[data-advance]")?.firstChild;
+		if (!(node instanceof Text)) throw new Error("missing advance probe");
+		const width = (offset: number) => {
+			const range = document.createRange();
+			range.setStart(node, offset);
+			range.setEnd(node, offset + 1);
+			return range.getBoundingClientRect().width;
+		};
+		return { space: width(1), noBreakSpace: width(3), text: node.data };
+	});
+	expect(widths.text).toBe(`1 2${String.fromCodePoint(0xa0)}3`);
+	expect(widths.space).toBeGreaterThan(0);
+	expect(Math.abs(widths.noBreakSpace - widths.space), JSON.stringify(widths)).toBeLessThan(0.05);
 }
 
 const SURFACES = [
@@ -207,7 +249,7 @@ for (const surface of SURFACES) {
 			}) => {
 				await open(page, numberFormat, "ar", surface.theme);
 				const samples = await measure(page, SAMPLE_SELECTOR);
-				expect(samples.filter((sample) => !sample.control)).toHaveLength(20);
+				expect(samples.filter((sample) => !sample.control)).toHaveLength(22);
 				expectSamples(samples, numberFormat);
 
 				const control = samples.find((sample) => sample.control && sample.context === "bare");
@@ -215,8 +257,10 @@ for (const surface of SURFACES) {
 
 				const cells = await measure(page, TRADE_CELL_SELECTOR);
 				expectTradeCells(cells, numberFormat);
-				await expectDrawnWithApplicationFont(page, SAMPLE_SELECTOR, 22);
+				await expectDrawnWithApplicationFont(page, SAMPLE_SELECTOR, 24);
 				await expectDrawnWithApplicationFont(page, TRADE_CELL_SELECTOR, 4);
+				await expectNoBreakSpaceAdvance(page);
+				await expectSentenceWording(page, "ar");
 				await expectTradeRowGeometry(page, surface.viewport.width, numberFormat);
 			});
 
@@ -226,10 +270,29 @@ for (const surface of SURFACES) {
 				await open(page, numberFormat, "en", surface.theme);
 				expectSamples(await measure(page, SAMPLE_SELECTOR), numberFormat);
 				expectTradeCells(await measure(page, TRADE_CELL_SELECTOR), numberFormat);
-				await expectDrawnWithApplicationFont(page, SAMPLE_SELECTOR, 22);
+				await expectDrawnWithApplicationFont(page, SAMPLE_SELECTOR, 24);
 				await expectDrawnWithApplicationFont(page, TRADE_CELL_SELECTOR, 4);
+				await expectNoBreakSpaceAdvance(page);
+				await expectSentenceWording(page, "en");
 				await expectTradeRowGeometry(page, surface.viewport.width, numberFormat);
 			});
 		}
 	});
 }
+
+test.describe("phone 320 dark coarse", () => {
+	test.use({ viewport: { width: 320, height: 640 }, colorScheme: "dark", hasTouch: true });
+
+	test("draws fr-FR numbers in the application font without new clipping in Arabic at 320px in the dark theme", async ({
+		page,
+	}) => {
+		await open(page, "fr-FR", "ar", "dark");
+		expectSamples(await measure(page, SAMPLE_SELECTOR), "fr-FR");
+		expectTradeCells(await measure(page, TRADE_CELL_SELECTOR), "fr-FR");
+		await expectDrawnWithApplicationFont(page, SAMPLE_SELECTOR, 24);
+		await expectDrawnWithApplicationFont(page, TRADE_CELL_SELECTOR, 4);
+		await expectNoBreakSpaceAdvance(page);
+		await expectSentenceWording(page, "ar");
+		await expectTradeRowGeometry(page, 320, "fr-FR");
+	});
+});

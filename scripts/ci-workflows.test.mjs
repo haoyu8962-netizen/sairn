@@ -324,6 +324,42 @@ test("collects every test file with Vitest's defaults, so nothing outside a list
 	}
 });
 
+test("runs the number bidi browser regression in an unconditional, unfiltered step", () => {
+	const spec = "tests/browser/number-bidi.pw.ts";
+	const workflow = readWorkflow("slider-browser.yml");
+	const job = workflowJobs(workflow)["terminal-browser"];
+	assert.ok(job, "slider-browser.yml has its terminal-browser job");
+	assert.equal(jobValue(job, "if"), undefined, "the browser job runs on every trigger");
+	assert.equal(jobValue(job, "continue-on-error"), undefined, "a failing browser job fails the run");
+	const steps = workflowListItems(job).filter((item) => item.lines.some((line) => /^\s*run:/.test(line)));
+	const listing = steps.filter((step) =>
+		stepCommands(step).commands.some((command) =>
+			testRunnerCalls(stepCommands(step).directory, command).some((call) => call.paths.includes(spec)),
+		),
+	);
+	assert.equal(listing.length, 1, `exactly one step runs ${spec}`);
+	const [step] = listing;
+	const keys = step.lines
+		.filter((line) => line.search(/\S/) === step.indent + 2)
+		.map((line) => /^\s*([\w-]+):/.exec(line)?.[1]);
+	for (const key of ["if", "continue-on-error"]) {
+		assert.equal(keys.includes(key), false, `the step that runs ${spec} has no ${key}`);
+	}
+	const { directory, commands } = stepCommands(step);
+	const calls = commands.flatMap((command) => testRunnerCalls(directory, command));
+	assert.equal(calls.length, 1);
+	assert.equal(calls[0].runner, "playwright test");
+	assert.equal(calls[0].directory, "apps/terminal");
+	const tokens = commands.join(" ").split(/\s+/);
+	for (const filter of ["--grep", "-g", "--grep-invert", "--list", "--pass-with-no-tests", "--only-changed", "--last-failed"]) {
+		assert.equal(
+			tokens.some((token) => token === filter || token.startsWith(`${filter}=`)),
+			false,
+			`the step that runs ${spec} must not narrow or skip its tests with ${filter}`,
+		);
+	}
+});
+
 test("does not start the browser regressions for a change to unit tests only", () => {
 	const browser = readWorkflow("slider-browser.yml");
 	const paths = [.../^      - "([^"]+)"$/gm[Symbol.matchAll](browser)].map((match) => match[1]);

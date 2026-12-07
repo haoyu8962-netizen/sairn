@@ -43,7 +43,10 @@ function patched(edit: (bytes: Uint8Array, view: DataView) => void): Uint8Array 
 	return copy;
 }
 
-function format4(segments: { start: number; end: number; delta: number }[], declaredLength?: number): DataView {
+function format4(
+	segments: { start: number; end: number; delta: number; rangeOffset?: number }[],
+	declaredLength?: number,
+): DataView {
 	const all = [...segments, { start: 0xffff, end: 0xffff, delta: 1 }];
 	const subtableLength = 16 + all.length * 8;
 	const view = new DataView(new ArrayBuffer(12 + subtableLength));
@@ -59,6 +62,7 @@ function format4(segments: { start: number; end: number; delta: number }[], decl
 		view.setUint16(base + 14 + index * 2, segment.end);
 		view.setUint16(base + 16 + all.length * 2 + index * 2, segment.start);
 		view.setInt16(base + 16 + all.length * 4 + index * 2, segment.delta);
+		view.setUint16(base + 16 + all.length * 6 + index * 2, "rangeOffset" in segment ? (segment.rangeOffset ?? 0) : 0);
 	}
 	return view;
 }
@@ -133,5 +137,47 @@ describe("WOFF2 cmap reader", () => {
 		expect(lookup12(0x1f603)).toBe(0);
 		expect(() => readCmapTable(format12([{ start: 0x41, end: 0x5a, glyph: 5 }]), 20)).toThrow(/past glyph/u);
 		expect(() => readCmapTable(format12([{ start: 0x5a, end: 0x41, glyph: 1 }]), 200)).toThrow(/invalid group/u);
+	});
+
+	it("refuses a table stream that does not match its directory and subtables that run past their bounds", async () => {
+		const { brotliCompressSync, brotliDecompressSync } = await import("node:zlib");
+		const header = new DataView(LATIN.buffer, LATIN.byteOffset, LATIN.byteLength);
+		const { directoryEnd } = readWoff2Tables(LATIN);
+		const compressed = LATIN.subarray(directoryEnd, directoryEnd + header.getUint32(20));
+		const stream = new Uint8Array(brotliDecompressSync(compressed));
+		const shortStream = new Uint8Array(brotliCompressSync(stream.subarray(0, stream.byteLength - 1)));
+		const rebuilt = new Uint8Array(directoryEnd + shortStream.byteLength);
+		rebuilt.set(LATIN.subarray(0, directoryEnd));
+		rebuilt.set(shortStream, directoryEnd);
+		const rebuiltHeader = new DataView(rebuilt.buffer);
+		rebuiltHeader.setUint32(8, rebuilt.byteLength);
+		rebuiltHeader.setUint32(20, shortStream.byteLength);
+		expect(() => readWoff2Tables(rebuilt)).toThrow(/does not match its directory/u);
+
+		const { tables } = readWoff2Tables(LATIN);
+		const loca = tables.find((table) => table.tag === "loca");
+		const head = tables.find((table) => table.tag === "head");
+		if (!loca || !head) throw new Error("the Latin subset has no loca or head table");
+		expect(() =>
+			readWoff2Tables(
+				patched((bytes) => {
+					bytes[loca.flagsOffset] = (2 << 6) | 11;
+				}),
+			),
+		).toThrow(/reserved transform/u);
+		expect(() =>
+			readWoff2Tables(
+				patched((bytes) => {
+					bytes[head.flagsOffset] = (2 << 6) | 1;
+				}),
+			),
+		).toThrow(/reserved transform/u);
+
+		const beyondSubtable = format4([{ start: 0x30, end: 0x39, delta: 0, rangeOffset: 400 }]);
+		expect(() => readCmapTable(beyondSubtable, 100)(0x31)).toThrow(/past the subtable/u);
+		const shortFormat12 = format12([{ start: 0x41, end: 0x42, glyph: 1 }]);
+		shortFormat12.setUint32(16, 20);
+		expect(() => readCmapTable(shortFormat12, 10)).toThrow(/length does not hold/u);
+		expect(() => readCmapTable(format12([{ start: 0x10fffe, end: 0x110000, glyph: 1 }]), 10)).toThrow(/invalid group/u);
 	});
 });

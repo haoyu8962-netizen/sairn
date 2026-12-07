@@ -23,6 +23,7 @@ const theme = params.get("theme") === "light" ? "light" : "dark";
 interface Sample {
 	name: string;
 	text: string;
+	unit?: boolean;
 }
 
 function buildSamples(formatters: NumberFormatters): Sample[] {
@@ -37,6 +38,11 @@ function buildSamples(formatters: NumberFormatters): Sample[] {
 		{ name: "price", text: formatters.formatPrice("88140.12", { szDecimals: 4 }) },
 		{ name: "percent", text: formatters.formatPercent(123.456, { signDisplay: "always" }) },
 		{ name: "token", text: formatters.formatToken("12345.6789", 4) },
+		{
+			name: "quote-compact",
+			text: formatters.formatQuoteAmount(1234.56, "USDH", { compact: true, decimals: 2 }),
+			unit: true,
+		},
 	];
 }
 
@@ -62,12 +68,17 @@ function SentenceAround({ value }: { value: ReactNode }) {
 
 function SampleLine({ sample, context, control }: { sample: Sample; context: "bare" | "sentence"; control: boolean }) {
 	const value = (
-		<span data-sample={sample.name} data-context={context} data-control={control ? "true" : undefined}>
+		<span
+			data-sample={sample.name}
+			data-context={context}
+			data-control={control ? "true" : undefined}
+			data-unit={sample.unit ? "true" : undefined}
+		>
 			{sample.text}
 		</span>
 	);
 	return (
-		<p dir={locale === "ar" ? "rtl" : "ltr"} lang={locale} className="font-sans text-sm">
+		<p dir={locale === "ar" ? "rtl" : "ltr"} lang={locale} data-line={context} className="font-sans text-sm">
 			{context === "sentence" ? <SentenceAround value={value} /> : value}
 		</p>
 	);
@@ -95,6 +106,9 @@ function Fixture() {
 					))}
 				</section>
 			))}
+			<p data-advance="true" className="font-sans text-sm">
+				{`1 2${String.fromCodePoint(0xa0)}3`}
+			</p>
 			<section data-surface="trade-rows" dir={locale === "ar" ? "rtl" : "ltr"} lang={locale} className="flex flex-col gap-2">
 				{TRADES.map((entry) => (
 					<div
