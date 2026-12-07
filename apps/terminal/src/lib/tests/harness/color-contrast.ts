@@ -72,6 +72,17 @@ export function textContrastOnFill(text: RgbaColor, fill: RgbaColor, surface: Rg
  * later one, and a contract that silently read the first could pass on a value the page never shows.
  */
 export function readThemeVariable(sources: readonly string[], selector: string, variable: string): string | undefined {
+	for (const source of sources) {
+		for (const rule of parseCss(source).rules) {
+			if (!rule.declarations.some(({ property }) => property === variable)) continue;
+			for (const item of rule.selectors) {
+				const known = targetsThemeRoot(item, ":root") || targetsThemeRoot(item, ".dark");
+				if (!known && /:root|\bhtml\b|\.light\b|\.dark\b/.test(item)) {
+					throw new Error(`${variable} is declared under a selector this reader cannot place: ${item}`);
+				}
+			}
+		}
+	}
 	const values = sources.flatMap((source) =>
 		parseCss(source)
 			.rules.filter((rule) => rule.selectors.some((item) => targetsThemeRoot(item, selector)))

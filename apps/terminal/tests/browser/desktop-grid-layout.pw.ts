@@ -1,5 +1,14 @@
 import { expect, type Page, test } from "@playwright/test";
 import { compositeOver, contrastRatio, parseCssColor, type RgbaColor } from "../../src/lib/tests/harness/color-contrast";
+import {
+	borderAllowances,
+	pendingPaintAnimations,
+	SCROLL_ALLOWED,
+	SCROLL_PROTECTED,
+	SCROLLBAR_PSEUDO_PROTECTED,
+	type StyleRuleAllowance,
+	styleRuleOffenders,
+} from "./style-guards";
 
 type PanelBounds = { top: number; bottom: number; left: number; right: number; height: number; width: number };
 
@@ -279,6 +288,52 @@ async function readSettledCta(page: Page, name: string): Promise<CtaReading> {
 	throw new Error(`${name} did not settle`);
 }
 
+const CTA_PROTECTED = ["opacity", "color", "background-color", "animation*"];
+const PAINT_PROPERTIES = ["opacity", "color", "background-color"];
+// Rules other than the button's own utilities that may set a protected property on a disabled trading CTA.
+const CTA_ALLOWED: StyleRuleAllowance[] = [
+	...["color", "background-color", "opacity"].map((property) => ({
+		selector: "button",
+		property,
+		reason: "the Tailwind reset in @layer base gives buttons an inherited colour, a transparent fill and full opacity",
+	})),
+	...["animation-duration", "animation-iteration-count"].map((property) => ({
+		selector: "*",
+		property,
+		conditions: ["CSSMediaRule (prefers-reduced-motion: reduce)"],
+		reason: "styles.css shortens every animation to one 0.01ms run when the user asks for reduced motion",
+	})),
+];
+const PLACEHOLDER_PROTECTED = ["background*", "opacity", "border*"];
+// Rules other than the placeholder's own classes that may set its fill, opacity or border.
+const PLACEHOLDER_ALLOWED: StyleRuleAllowance[] = [
+	...borderAllowances("*", "the Tailwind reset (`border: 0 solid`) and the shared default border colour in @layer base"),
+	...borderAllowances(
+		".desktop-terminal-grid > .react-grid-placeholder",
+		"the application's own placeholder rule in styles.css @layer components (1px var(--action) border)",
+	),
+	...["background-color", "opacity"].map((property) => ({
+		selector: ".desktop-terminal-grid > .react-grid-placeholder",
+		property,
+		reason: "the application's own placeholder rule in styles.css @layer components (var(--fill-weak) at 0.45)",
+	})),
+];
+/** Opens the styles fixture with the theme stored the way the application stores it, and checks the root. */
+async function openStylesFixture(page: Page, theme: "light" | "dark", query = "") {
+	await page.addInitScript((storedTheme) => {
+		localStorage.setItem("global-settings-v2", JSON.stringify({ version: 4, state: { theme: storedTheme } }));
+	}, theme);
+	await page.goto(`/desktop-grid-styles.html${query}`);
+	await expect
+		.poll(() =>
+			page.evaluate(() => [...document.documentElement.classList].filter((name) => name === "light" || name === "dark")),
+		)
+		.toEqual([theme]);
+	expect(await page.evaluate(() => getComputedStyle(document.body).backgroundColor)).toBe(
+		await probeColor(page, "var(--bg-base)"),
+	);
+}
+
 function probeColor(page: Page, value: string) {
 	return page.evaluate((cssValue) => {
 		const probe = document.createElement("div");
@@ -294,7 +349,7 @@ for (const theme of ["light", "dark"] as const) {
 	for (const width of [1440, 1100, 1001]) {
 		test(`styles the resize placeholder and handles with application tokens (${theme}, ${width}px)`, async ({ page }) => {
 			await page.setViewportSize({ width, height: 1000 });
-			await page.goto(`/desktop-grid-styles.html?theme=${theme}`);
+			await openStylesFixture(page, theme);
 			const chart = page.locator('[data-panel="chart"]');
 			await expect(chart).toBeVisible();
 			const layerOrder = await page.evaluate(() => {
@@ -366,6 +421,17 @@ for (const theme of ["light", "dark"] as const) {
 				const style = getComputedStyle(element);
 				return { background: style.backgroundColor, border: style.borderTopColor, opacity: style.opacity };
 			});
+			const border = await placeholder.evaluate((element) => {
+				const style = getComputedStyle(element);
+				return ["Top", "Right", "Bottom", "Left"].map((side) => [
+					style.getPropertyValue(`border-${side.toLowerCase()}-style`),
+					style.getPropertyValue(`border-${side.toLowerCase()}-width`),
+				]);
+			});
+			const placeholderRules = await styleRuleOffenders(placeholder, {
+				properties: PLACEHOLDER_PROTECTED,
+				allowed: PLACEHOLDER_ALLOWED,
+			});
 			const resizing = await chart.evaluate((element) => element.classList.contains("resizing"));
 			await page.mouse.up();
 			expect(resizing).toBe(true);
@@ -375,6 +441,13 @@ for (const theme of ["light", "dark"] as const) {
 				opacity: "0.45",
 			});
 			expect(reading.background).not.toBe("rgb(255, 0, 0)");
+			expect(border).toEqual([
+				["solid", "1px"],
+				["solid", "1px"],
+				["solid", "1px"],
+				["solid", "1px"],
+			]);
+			expect(placeholderRules).toEqual([]);
 		});
 	}
 
@@ -382,8 +455,9 @@ for (const theme of ["light", "dark"] as const) {
 	test(`keeps every disabled trading CTA readable at rest, under hover and while pressed (${theme}, ${width}px)`, async ({
 		page,
 	}) => {
+		test.setTimeout(180_000);
 		await page.setViewportSize({ width, height: 1000 });
-		await page.goto(`/desktop-grid-styles.html?theme=${theme}&cta`);
+		await openStylesFixture(page, theme, "?cta");
 		await expect(page.locator("html")).toHaveClass(theme === "dark" ? /\bdark\b/ : /^(?!.*\bdark\b)/);
 		await expect(page.locator("[data-cta-samples]")).toHaveCount(4);
 		const findings: string[] = [];
@@ -400,9 +474,21 @@ for (const theme of ["light", "dark"] as const) {
 						const enabled = paintedCta(await readCta(page, `${name}-enabled`));
 						const disabledButton = page.locator(`[data-cta="${name}-disabled"]`);
 						const states: Record<string, PaintedCta> = { rest: paintedCta(await readCta(page, `${name}-disabled`)) };
+						for (const finding of await styleRuleOffenders(disabledButton, {
+							properties: CTA_PROTECTED,
+							allowed: CTA_ALLOWED,
+						})) {
+							findings.push(`${name} rule ${finding.selector} sets ${finding.property} ${finding.conditions.join(" ")}`.trim());
+						}
 						await disabledButton.hover();
+						for (const animation of await pendingPaintAnimations(disabledButton, PAINT_PROPERTIES)) {
+							findings.push(`${name} hover animates ${animation.properties.join(",")} on ${animation.element} (${animation.kind})`);
+						}
 						states.hover = paintedCta(await readSettledCta(page, `${name}-disabled`));
 						await page.mouse.down();
+						for (const animation of await pendingPaintAnimations(disabledButton, PAINT_PROPERTIES)) {
+							findings.push(`${name} press animates ${animation.properties.join(",")} on ${animation.element} (${animation.kind})`);
+						}
 						states.active = paintedCta(await readSettledCta(page, `${name}-disabled`));
 						await page.mouse.up();
 						await page.mouse.move(0, 0);
@@ -428,4 +514,35 @@ for (const theme of ["light", "dark"] as const) {
 		expect(findings).toEqual([]);
 	});
 	}
+}
+
+for (const theme of ["light", "dark"] as const) {
+	test(`keeps the registered horizontal strips free of any rule that shows their scrollbar (${theme})`, async ({
+		page,
+	}) => {
+		await page.setViewportSize({ width: 1440, height: 1000 });
+		await openStylesFixture(page, theme, "?scroll");
+		const findings: string[] = [];
+		for (const sample of ["favorites", "market-overview", "account-header"]) {
+			const strip = page.locator(`[data-scroll-sample="${sample}"] .overflow-x-auto`).first();
+			await expect(strip).toBeVisible();
+			const reading = await strip.evaluate((element: HTMLElement) => ({
+				scrollbarWidth: getComputedStyle(element).scrollbarWidth,
+				webkitScrollbarDisplay: getComputedStyle(element, "::-webkit-scrollbar").display,
+				overflows: element.scrollWidth > element.clientWidth,
+			}));
+			expect(reading, sample).toEqual({ scrollbarWidth: "none", webkitScrollbarDisplay: "none", overflows: true });
+			for (const finding of [
+				...(await styleRuleOffenders(strip, { properties: SCROLL_PROTECTED, allowed: SCROLL_ALLOWED })),
+				...(await styleRuleOffenders(strip, {
+					properties: SCROLLBAR_PSEUDO_PROTECTED,
+					pseudo: "::-webkit-scrollbar",
+					allowed: SCROLL_ALLOWED,
+				})),
+			]) {
+				findings.push(`${sample}: ${finding.selector} sets ${finding.property} ${finding.conditions.join(" ")}`.trim());
+			}
+		}
+		expect(findings).toEqual([]);
+	});
 }

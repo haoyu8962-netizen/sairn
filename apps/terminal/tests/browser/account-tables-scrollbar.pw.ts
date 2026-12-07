@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import { SCROLL_ALLOWED, SCROLL_PROTECTED, SCROLLBAR_PSEUDO_PROTECTED, styleRuleOffenders } from "./style-guards";
 
 for (const theme of ["light", "dark"] as const) {
 	for (const width of [390, 375, 320]) {
@@ -39,6 +40,15 @@ for (const theme of ["light", "dark"] as const) {
 				overflowX: "auto",
 				nativeBarHeight: 0,
 			});
+			const ruleFindings = [
+				...(await styleRuleOffenders(strip, { properties: SCROLL_PROTECTED, allowed: SCROLL_ALLOWED })),
+				...(await styleRuleOffenders(strip, {
+					properties: SCROLLBAR_PSEUDO_PROTECTED,
+					pseudo: "::-webkit-scrollbar",
+					allowed: SCROLL_ALLOWED,
+				})),
+			].map((finding) => `${finding.selector} sets ${finding.property} ${finding.conditions.join(" ")}`.trim());
+			expect(ruleFindings).toEqual([]);
 			if (width === 320) {
 				const natural = await strip.evaluate((element: HTMLElement) => ({
 					scrollWidth: element.scrollWidth,

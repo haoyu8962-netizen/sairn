@@ -123,6 +123,18 @@ describe("color contrast helpers", () => {
 	});
 
 	it("uses the current sRGB linearisation threshold of 0.04045", () => {
+		const threshold = 0.04045 * 255;
+		for (const [channel, linear] of [
+			[threshold, true],
+			[threshold - 0.0001, true],
+			[threshold + 0.0001, false],
+		] as const) {
+			const expected = linear ? (0.7152 * (channel / 255)) / 12.92 : 0.7152 * ((channel / 255 + 0.055) / 1.055) ** 2.4;
+			expect(relativeLuminance({ red: 0, green: channel, blue: 0, alpha: 1 }), String(channel)).toBeCloseTo(
+				expected,
+				15,
+			);
+		}
 		const justBelow = { red: 0, green: 10.3, blue: 0, alpha: 1 };
 		expect(relativeLuminance(justBelow)).toBeCloseTo((0.7152 * (10.3 / 255)) / 12.92, 15);
 		const justAbove = { red: 0, green: 10.32, blue: 0, alpha: 1 };
@@ -156,6 +168,8 @@ describe("color contrast helpers", () => {
 		expect(() => resolveCssVariable([themed], ":root", "--a")).toThrow(/declared 2 times/);
 		const quoted = ':root {\n  --a: #111111;\n  content: "--a: #ffffff";\n}';
 		expect(resolveCssVariable([quoted], ":root", "--a")).toBe("#111111");
+		const unplaced = ":root {\n  --a: #111111;\n}\n:is(:root:not(.dark)) {\n  --a: #ffffff;\n}";
+		expect(() => resolveCssVariable([unplaced], ":root", "--a")).toThrow(/cannot place/);
 		const darkListed = ".dark {\n  --a: #111111;\n}\nhtml.dark, .x {\n  --a: #ffffff;\n}";
 		expect(() => resolveCssVariable([darkListed], ".dark", "--a")).toThrow(/declared 2 times/);
 		const commented = ":root {\n  /* --a: #ffffff; */\n  --a: #111111;\n}";

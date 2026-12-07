@@ -127,8 +127,11 @@ function readAtRule(prelude: string, index: number) {
 /**
  * A small, strict CSS reader. Comments are removed and strings respected; every at-rule and every block's
  * declarations are listed in source order. Anything it does not read in canonical form fails with
- * `UnreadableCssError`: an at-rule name that is not lowercase ASCII (`@IMPORT`, `@\69mport`), a statement
- * left without its terminating `;` at the end of the file, unbalanced braces, unterminated strings or comments.
+ * `UnreadableCssError`: an at-rule name that is not lowercase ASCII (`@IMPORT`, `@\69mport`) or that starts
+ * with a vendor prefix (`@-webkit-keyframes`), an escape inside an at-rule, a statement left without its
+ * terminating `;` at the end of the file, unbalanced braces, a `(` or `[` left open or closed by the wrong
+ * bracket, a custom property whose value is a `{}` block, unterminated strings or comments. Nested style rules
+ * are listed as their own rules; a parent rule keeps only its own declarations.
  */
 export function parseCss(source: string): ParsedCss {
 	const text = stripCssComments(source);
@@ -136,6 +139,10 @@ export function parseCss(source: string): ParsedCss {
 	const rules: CssRule[] = [];
 	const stack: { prelude: string; start: number; atRule?: string }[] = [];
 	const ancestors = () => stack.filter((entry) => entry.atRule).map((entry) => entry.atRule as string);
+	const brackets: string[] = [];
+	const requireClosedBrackets = (index: number) => {
+		if (brackets.length > 0) throw new UnreadableCssError(`Unclosed "${brackets.at(-1)}" before ${index}`);
+	};
 	let start = 0;
 	for (let index = 0; index < text.length; index += 1) {
 		const character = text[index];
@@ -143,8 +150,19 @@ export function parseCss(source: string): ParsedCss {
 			index = skipString(text, index);
 		} else if (character === "\\" && text.slice(start, index).trim().startsWith("@")) {
 			throw new UnreadableCssError(`Escape inside an at-rule at ${index}`);
+		} else if (character === "(" || character === "[") {
+			brackets.push(character);
+		} else if (character === ")" || character === "]") {
+			const open = brackets.pop();
+			if (open !== (character === ")" ? "(" : "[")) {
+				throw new UnreadableCssError(`Mismatched "${character}" at ${index}`);
+			}
 		} else if (character === "{") {
+			requireClosedBrackets(index);
 			const prelude = text.slice(start, index).trim();
+			if (/^--[\w-]*\s*:/.test(prelude)) {
+				throw new UnreadableCssError(`A custom property with a {} block value is not supported at ${start}`);
+			}
 			let atRule: string | undefined;
 			if (prelude.startsWith("@")) {
 				const { name, params } = readAtRule(prelude, start);
@@ -154,6 +172,7 @@ export function parseCss(source: string): ParsedCss {
 			stack.push({ prelude, start: index + 1, atRule });
 			start = index + 1;
 		} else if (character === "}") {
+			requireClosedBrackets(index);
 			const open = stack.pop();
 			if (!open) throw new UnreadableCssError(`Unbalanced CSS braces at ${index}`);
 			const trailing = text.slice(start, index).trim();
@@ -170,6 +189,7 @@ export function parseCss(source: string): ParsedCss {
 			}
 			start = index + 1;
 		} else if (character === ";") {
+			requireClosedBrackets(index);
 			const statement = text.slice(start, index).trim();
 			if (statement.startsWith("@")) {
 				const { name, params } = readAtRule(statement, start);
@@ -178,6 +198,7 @@ export function parseCss(source: string): ParsedCss {
 			start = index + 1;
 		}
 	}
+	requireClosedBrackets(text.length);
 	if (stack.length > 0) throw new UnreadableCssError("Unbalanced CSS braces at end of file");
 	const rest = text.slice(start).trim();
 	if (rest.length > 0) throw new UnreadableCssError(`Unterminated statement at end of file: ${rest.slice(0, 40)}`);

@@ -39,6 +39,33 @@ describe("strict CSS reader", () => {
 		]);
 	});
 
+	it("keeps the declarations of a nested style rule with that rule, not with its parent", () => {
+		const parsed = parseCss(
+			".a {\n  color: red;\n  .b {\n    color: blue;\n    &:hover { opacity: 0.5; }\n  }\n  width: 1px;\n}\n",
+		);
+		expect(parsed.rules.map(({ selector, declarations, depth }) => ({ selector, declarations, depth }))).toEqual([
+			{ selector: "&:hover", declarations: [{ property: "opacity", value: "0.5" }], depth: 2 },
+			{ selector: ".b", declarations: [{ property: "color", value: "blue" }], depth: 1 },
+			{
+				selector: ".a",
+				declarations: [
+					{ property: "color", value: "red" },
+					{ property: "width", value: "1px" },
+				],
+				depth: 0,
+			},
+		]);
+	});
+
+	it("keeps balanced brackets, semicolons and braces inside strings and functions", () => {
+		const parsed = parseCss('a { --x: var(--y, [z]); content: "a;b{c}(d"; background: url("x(1).png"); }');
+		expect(parsed.rules[0].declarations).toEqual([
+			{ property: "--x", value: "var(--y, [z])" },
+			{ property: "content", value: '"a;b{c}(d"' },
+			{ property: "background", value: 'url("x(1).png")' },
+		]);
+	});
+
 	it("splits selector lists on top-level commas only", () => {
 		const parsed = parseCss(":root, html.light, :is(.a, .b) { --a: 1; }");
 		expect(parsed.rules[0].selectors).toEqual([":root", "html.light", ":is(.a, .b)"]);
@@ -70,6 +97,11 @@ describe("strict CSS reader", () => {
 		["an unterminated string", '.a { content: "x; }'],
 		["an unterminated comment", ".a { color: red; } /* open"],
 		["a vendor-prefixed at-rule", "@-webkit-keyframes x { from { opacity: 0; } }"],
+		["a parenthesis left open in a value", "a { --review: var(--x; }"],
+		["a parenthesis left open in a condition", "@media (min-width: 1px { a { color: red; } }"],
+		["crossed brackets", "a { --x: ([)]; }"],
+		["a closing bracket with nothing open", "a { --x: 1); }"],
+		["a custom property whose value is a {} block", ":root { --review: { color: red; } !important; }"],
 	])("fails on %s", (_name, source) => {
 		expect(() => parseCss(source)).toThrow(UnreadableCssError);
 	});

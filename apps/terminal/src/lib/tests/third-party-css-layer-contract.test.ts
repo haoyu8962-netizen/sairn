@@ -76,25 +76,46 @@ function packageOf(file: string) {
 	return parts.length > 1 ? (parts.at(-1) ?? "") : undefined;
 }
 
-/** Resolves a bare package specifier the way the build does: the package's `style` export for a bare name, the file otherwise. */
-function resolveBarePackage(specifier: string): string | undefined {
+/**
+ * Resolves a bare package specifier with a deliberately small subset of package resolution, and refuses what
+ * it does not read instead of guessing: a package with a `browser` remapping, a subpath whose `exports` entry
+ * is a condition object or a pattern, a subpath missing from a package that has `exports`. A bare package name
+ * resolves only through its `style` export (the condition a CSS `@import` uses) or its `style` field.
+ */
+interface PackageManifest {
+	browser?: unknown;
+	style?: unknown;
+	exports?: Record<string, unknown>;
+}
+
+function styleEntry(manifest: PackageManifest, subpath: string): { target?: string; reason?: string } {
+	if (manifest.browser && typeof manifest.browser === "object") return { reason: "browser remapping not read" };
+	if (!subpath) {
+		const root = manifest.exports?.["."];
+		const style = root && typeof root === "object" ? (root as Record<string, unknown>).style : manifest.style;
+		return typeof style === "string" ? { target: style } : { reason: "no style entry" };
+	}
+	if (!manifest.exports) return { target: `./${subpath}` };
+	const target = manifest.exports[`./${subpath}`];
+	if (target === undefined) return { reason: "subpath not exported" };
+	if (typeof target !== "string") return { reason: "conditional export not read" };
+	return { target };
+}
+
+function resolveBarePackage(specifier: string): { file?: string; reason?: string } {
 	const segments = specifier.split("/");
 	const packageName = specifier.startsWith("@") ? segments.slice(0, 2).join("/") : segments[0];
 	const subpath = specifier.slice(packageName.length + 1);
 	for (const root of NODE_MODULE_ROOTS) {
 		const packageRoot = join(root, packageName);
 		if (!existsSync(join(packageRoot, "package.json"))) continue;
-		if (subpath) {
-			const file = join(packageRoot, subpath);
-			return existsSync(file) ? file : undefined;
-		}
 		const manifest = JSON.parse(readFileSync(join(packageRoot, "package.json"), "utf8"));
-		const style = manifest.exports?.["."]?.style ?? manifest.style;
-		if (typeof style !== "string") return undefined;
-		const file = resolve(packageRoot, style);
-		return existsSync(file) ? file : undefined;
+		const entry = styleEntry(manifest, subpath);
+		if (!entry.target) return { reason: entry.reason };
+		const file = resolve(packageRoot, entry.target);
+		return existsSync(file) ? { file } : { reason: "no installed file" };
 	}
-	return undefined;
+	return { reason: "package not installed" };
 }
 
 /**
@@ -113,8 +134,8 @@ function classifySpecifier(fromFile: string, specifier: string): Origin {
 		return { kind: "unreadable", reason: "not a form this contract resolves" };
 	} else {
 		const resolved = resolveBarePackage(bare);
-		if (!resolved) return { kind: "unreadable", reason: "no installed file" };
-		return { kind: "third-party", name: bare, file: resolved };
+		if (!resolved.file) return { kind: "unreadable", reason: resolved.reason ?? "unresolved" };
+		return { kind: "third-party", name: bare, file: resolved.file };
 	}
 	if (!existsSync(file)) return { kind: "unreadable", reason: "no such file" };
 	const packagePath = packageOf(file);
@@ -304,6 +325,29 @@ describe("third-party stylesheet layer contract", () => {
 		expect(topLevel.length).toBeGreaterThan(0);
 		for (const rule of topLevel)
 			expect(TAILWIND_ONLY_AT_RULES.has(rule.name), `${specifier}: @${rule.name}`).toBe(true);
+	});
+
+	it("resolves a package stylesheet only through the entries it reads, refusing the others", () => {
+		expect(styleEntry({ exports: { "./css/styles.css": "./css/styles.css" } }, "css/styles.css")).toEqual({
+			target: "./css/styles.css",
+		});
+		expect(styleEntry({ exports: { ".": { style: "./index.css", import: "./x.mjs" } } }, "")).toEqual({
+			target: "./index.css",
+		});
+		expect(styleEntry({}, "css/a.css")).toEqual({ target: "./css/a.css" });
+		expect(
+			styleEntry(
+				{ exports: { "./published.css": { browser: "./browser.css", default: "./published.css" } } },
+				"published.css",
+			),
+		).toEqual({
+			reason: "conditional export not read",
+		});
+		expect(styleEntry({ exports: { "./a.css": "./a.css" } }, "b.css")).toEqual({ reason: "subpath not exported" });
+		expect(styleEntry({ browser: { "./a.css": "./b.css" } }, "a.css")).toEqual({
+			reason: "browser remapping not read",
+		});
+		expect(styleEntry({ exports: { ".": { import: "./x.mjs" } } }, "")).toEqual({ reason: "no style entry" });
 	});
 
 	it("never names a managed layer inside a conditional group rule", () => {

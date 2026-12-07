@@ -10,7 +10,7 @@
   "summary": "修三条样式层缺陷：react-grid-layout 样式表改为导入 vendor 层（位于 base 与 components 之间），应用自己的缩放占位与手柄样式生效；亮色禁用交易按钮文字由白色改为 var(--text-weak)，对禁用填充 5.18–5.35:1；无效的 scrollbar-none 换成 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden。加三条契约测试与浏览器验收；未推送、未开 PR。",
   "thread": null,
   "baseCommit": "35cb02cbd",
-  "commits": ["17a440e07", "021b016da"],
+  "commits": ["17a440e07", "021b016da", "9055d1339"],
   "sources": [
     { "path": "apps/terminal/src/styles.css" },
     { "path": "apps/terminal/src/lib/tests/third-party-css-layer-contract.test.ts" },
@@ -70,7 +70,7 @@
 
 第二轮复审（未入库的 `.worklog/ui-ux-audit-2026-12-07/phase4-review-b3-round2-gpt-6.2-sol.md`）确认产品行为全部通过，剩余问题都在源码契约的解析边界与浏览器规格的覆盖上。按手册 §7「审不收敛时」收口：让保证落在渲染兜底上，源码契约对读不懂的写法一律失败，不再逐个补写法。本轮只改测试、夹具、测试基础设施与文档。
 
-- **CSS 读取器**（`harness/css-source.ts`，新增 `css-source.test.ts`）：非小写的 at 规则名（`@IMPORT`、`@LAYER`）、at 规则里的转义（`@\69mport`）、文件末尾缺分号的语句、括号或字符串不闭合，一律抛 `UnreadableCssError`。声明按字符串与括号边界切分，选择器列表按顶层逗号切分，`@theme` 等 at 规则块里的声明也记录下来。
+- **CSS 读取器**（`harness/css-source.ts`，新增 `css-source.test.ts`）：非小写的 at 规则名（`@IMPORT`、`@LAYER`）、at 规则里的转义（`@\69mport`）、文件末尾缺分号的语句、花括号或字符串不闭合，一律抛 `UnreadableCssError`。**更正（第四轮）**：这一版并不校验圆括号与方括号，「括号不闭合一律抛」的说法不成立，第四轮才补上。声明按字符串与括号边界切分，选择器列表按顶层逗号切分，`@theme` 等 at 规则块里的声明也记录下来。
 - **层契约**：受管层（`theme/base/vendor/components/utilities`）不得在 `@media`、`@supports`、`@container`、`@scope`、`@starting-style` 里出现；样式路径按构建的解析方式落到实际文件（`@/`、`@sairn/ui/globals.css`、去掉查询串、裸包到安装文件或 `style` 导出），位于 `node_modules` 下即算第三方，解析不到文件即失败；模块扫描加入 `.js/.jsx/.mjs/.cjs/.cts`、`globEager`，并在非测试模块里把「以 `.css` 结尾且解析到第三方文件的字符串」也算作引用。浏览器的 CSSOM 子检查现在会进入当前命中的 `@media`/`@supports` 与 `@container`。
 - **令牌契约**：同一主题下，选择器列表中任一项落在根元素上（`:root`/`html` 加 `.light` 或 `:not(.dark)`；`.dark` 可带 `:root`/`html`）或 `@theme` 块，都算一次声明，重复即失败；CSS 字符串里的同名文本不再误报。
 - **CTA**：禁用态保证限定为「调用方显式传 `disabled`」。新增 `trade-cta-disabled-marker.test.tsx`，检查四种变体的 `data-disabled` 标记，并要求三个生产调用点都传 `disabled`、其后没有展开属性。契约里的交互态透明度检查改为按类名 token 判断（含任意值与额外变体）。浏览器规格加跑真实 390px 视口，并在读取按钮计算出的 `transition-delay + transition-duration` 之后再量。
@@ -78,3 +78,20 @@
 - **文档**：`design-tokens.md` 写明每条源码契约接受的唯一写法、读不懂即失败的范围，以及对应的渲染兜底。
 
 全量 Vitest 本轮未跑：机器上同时有其他批次，按总控安排留到空闲时补。上一次全量（提交 `021b016da` 时）的 45 条失败均为负载型超时，失败的 9 个文件单独重跑后全部通过。
+
+**第三轮提交 `9055d1339` 的执行范围**：跑了受影响的 Vitest 文件（18 个文件 237/237）、`vite-development-cache`、网格与手机滚动条两份浏览器规格、`pnpm check`、`pnpm typecheck`、`memory:check`/`memory:test`、`git diff --check`。**未运行**：双开关生产构建、`perf:startup`、Lambda/CSP（该提交只含测试、测试基础设施与文档，不改产物），以及全量 Vitest（机器上同时有其他批次）。本记录前文的包体与构建读数来自第一、二轮（`17a440e07`、`021b016da`），不是第三轮的执行结果。
+
+## 第三轮复审收口（2026-12-07）
+
+第三轮复审（未入库的 `.worklog/ui-ux-audit-2026-12-07/phase4-review-b3-round3-gpt-6.2-sol.md`）没有发现产品回归，剩下的都是测试覆盖与文档表述。本轮只改测试、测试基础设施、夹具与文档。
+
+- **夹具主题**：`desktop-grid-styles.html` 改为经持久化设置 store（`global-settings-v2`）初始化主题，根元素带生产的 `light` / `dark` 类；每个主题格先断言根类与 `body` 的计算背景，再量。
+- **动画**：CTA 悬停、按下后，对按钮及其祖先逐个调用 `getAnimations({ subtree: false })`，任何触及 `opacity`、`color`、`background-color` 的动画或过渡都算失败；等它们全部 `finished`（上限 3 秒）后再读数。
+- **占位边框**：四边都断言 `solid` 与 `1px`。
+- **CSSOM 检查**（`tests/browser/style-guards.ts`）：不依赖采样宽度。遍历全部样式表规则，无论 `@media`、`@supports`、`@container` 条件当前是否命中都进入（`@container` 不判断容器条件）；剥掉伪元素与状态伪类后用 `element.matches` 判断能否作用于真实节点。凡给受保护属性赋值、又既不是节点自身类名、也不在登记表里的规则，一律报出。适用对象：禁用 CTA、网格占位、手机仓位筛选条，以及经真实视图挂载的收藏币条、市场信息条、桌面账户表头。登记表逐条带理由与条件。节点自身类名的无条件规则不在这条检查里，只能靠采样宽度下的计算值拦截；内联样式同理。
+- **读取器**：校验圆括号与方括号栈（未闭合、交叉都抛）；值为 `{}` 块的自定义属性明确拒绝；补普通嵌套的正向断言（父、子规则各保留自己的声明）。支持的语法清单写进 `design-tokens.md`。
+- **包解析**：子路径的 `exports` 是条件对象或模式、子路径未导出、或包有 `browser` 重映射时，判为「读不懂」直接失败，不再猜测。文档把「按构建方式」改为实际支持的解析子集，并写明 `?raw` 与普通路径字符串会被有意拒绝。
+- **调用点**：扫描终端全部生产模块，按每个模块对组件的导入（含别名）找出 `TradeCtaView` 的全部 JSX 用法；未登记的文件失败；`disabled` 为字面 `undefined`、`null`、`false` 时失败；再导出、命名空间导入或把组件当作值传递，都按「读不懂」失败。渲染测试改用非空的外传 `data-disabled`。
+- **令牌**：令牌声明在提及 `:root`、`html`、`.light`、`.dark` 但读取器无法归位的选择器下（如 `:is(:root:not(.dark))`）时失败；sRGB 分段点补 `0.04045 × 255` 及其两侧 `±0.0001` 的固定断言。
+
+本轮执行范围与结果见本批第四轮报告。**未运行**：双开关生产构建、`perf:startup`、Lambda/CSP（本轮同样不改产物）。
