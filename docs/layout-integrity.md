@@ -456,9 +456,9 @@ Codex 只读审查指出列对齐检查对量不出内容或比单元格宽的�
 
 ### 订单簿窄宽长数值（2026-12-08）
 
-订单簿的价格、数量、累计在列宽之外是允许溢出的（数值单元格靠右、向左溢出到相邻空白，`docs/orderbook-layout.md`），所以 `findLayoutIntegrityIssues` 报不出两段文字互相压住：它只看裁切与截断。`orderbook-layout.pw.ts` 的三个「long-value envelope」用例另读每一行三段文字的逐字符 Range，要求两两不相交、不出档位行、字形填色与祖先 `opacity` 都不透明、没有 `filter` 与 `clip-path`，再对两侧梯子各跑一次 `findLayoutIntegrityIssues`。数据取 `docs/orderbook-layout.md`「长数值包络」里最宽的三组，期望字符串手写；桌面宽度先在 `desktop-grid-layout.html` 里读默认面板宽度、用 Playwright 协议输入把订单簿的西侧手柄拖到最小，再把读到的宽度交给 `orderbook-layout.html` 的真实 `OrderbookPanel`；手机用例开启 `hasTouch`。读不到的：真机、WebKit、Firefox、Linux 字形；`ENVELOPE_PENDING` 与 `PHONE_ENVELOPE_PENDING` 登记的组合。
+订单簿的价格、数量、累计在列宽之外是允许溢出的（数值单元格靠右、向左溢出到相邻空白，`docs/orderbook-layout.md`），所以 `findLayoutIntegrityIssues` 报不出两段文字互相压住：它只看裁切与截断。`orderbook-layout.pw.ts` 的三个「long-value envelope」用例另读每一行各段文字的逐字符 Range（桌面每行三段，手机每行两段），要求两两不相交、不出档位行、字形填色与祖先 `opacity` 都不透明、祖先链没有 `filter`、`clip-path`、`mask-image` 或 `-webkit-mask-image`，再对两侧梯子各跑一次 `findLayoutIntegrityIssues`；登记在 `ENVELOPE_PENDING` / `PHONE_ENVELOPE_PENDING` 的相交按宽度、数据、侧、档位、字段对和最大值逐项比对，登记项不跳过裁切扫描。数据取 `docs/orderbook-layout.md`「长数值包络」的四组，市场种类与 `szDecimals` 通过改写共用市场桩（`installFixtureMarketRoute`）成为真实输入，期望字符串手写；桌面宽度先在 `desktop-grid-layout.html` 里读默认面板宽度、用 Playwright 协议输入把订单簿的西侧手柄拖到最小，再把读到的宽度交给 `orderbook-layout.html` 的真实 `OrderbookPanel`，另按固定宽度扫过 179.5–310 px；手机用例开启 `hasTouch`。读不到的：真机、WebKit、Firefox、Linux 字形。
 
-本机 macOS Chrome 读数（改前 → 改后，深色英文，相交为正）：267 px 下九位累计与数量相交 4.00 → 0；232 px 下 15.66 → 0；211 px 下七位整数价配基础币九位数量 22.67 → 2.83（数量与累计），现货八位小数价配计价币九位金额 → 0.56（价格与数量），后两项仍登记为不保证。手机分栏的列头在 320 px 下 ja、zh-TW、tr、ar 配 `(USDC)` 改前被截，改后 14 种语言 × 320、375、390 px × BTC、USDC、HYPE 都完整；审查读到的俄语 `YPE)` 越界在本工作树基线上没有复现（审查当时的字体与文案可能不同）。
+本机 macOS Chrome 读数（深色英文，最小段间距，负数为相交；基线 → 本批第二轮）：基础币九位数量一组 267 px −4.00 → +6.08、279 px 0 → +10.08、232 px −15.66 → −5.58、211 px −22.67 → −12.58；远价档把价格补到 `1,000.10000000` 的一组 267 px +1.73 → +20.75、264 px −0.27 → +18.75、232 px −21.61 → −2.58、282 px −5.47 → −5.47（未改）。第一轮的 0.85 / 1 / 1.15 列比例让后一组在 261.5–279 px 变成相交（267 px −10.42 px），第二轮撤回。手机分栏的列头在 320 px 下 ja、zh-TW、tr、ar 配 `(USDC)` 改前被截，改后 14 种语言 × 320、375、390 px × BTC、USDC、HYPE 都完整；审查读到的俄语 `YPE)` 越界在本工作树基线上没有复现（审查当时的字体与文案可能不同）。
 
 ### Linux 读数（2026-12-02）
 

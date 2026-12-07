@@ -43,6 +43,8 @@ interface FixtureOptions {
 	referencePrice?: string | null;
 	sizeMode?: "base" | "quote";
 	bookView?: "book" | "trades";
+	/** Read by the shared market stub only when a test rewrites it with `installFixtureMarketRoute`. */
+	market?: { kind: "perp" | "spot"; szDecimals: number };
 }
 
 interface HoverSnapshotOptions {
@@ -98,6 +100,7 @@ window.setOrderbookLayoutFixture = (options) => {
 	i18n.loadAndActivate({ locale, messages: catalogs[locale] });
 	document.documentElement.lang = locale;
 	document.documentElement.dir = locale === "ar" ? "rtl" : "ltr";
+	(globalThis as { __orderbookFixtureMarket?: FixtureOptions["market"] }).__orderbookFixtureMarket = options.market;
 	setBrowserMarketPairName(pairName, options.referencePrice);
 	getOrderbookActionsStore().actions.clearSelectedPrice();
 	if (pending) setBrowserOrderbookPending();

@@ -255,13 +255,15 @@ changes, not evidence that a build has been deployed or accepted on real devices
 
 ### Fixed
 
-- Desktop order book with long values at narrow widths: below 280px the columns now give the price column's
-  spare room to the total column, and at 261px and below the rows use 4px side insets and 11px numerals, so a
-  nine-digit total no longer runs into the size at the 1440px default width (267px) and the long-value envelope
-  of `docs/orderbook-layout.md` stays apart at 232px. The narrowest dragged width (211px) still overlaps for the
-  longest values and is listed there as not guaranteed.
-- Phone split order book: the `Total (unit)` heading may use the room the short `Price` heading leaves, so it is
-  no longer cut at 320px in Japanese, Traditional Chinese, Turkish and Arabic with the USDC unit.
+- Desktop order book with long values at narrow widths: when the panel is at most 279px wide (the 1440px
+  window's default 267px included), rows, column headings and the spread bar use 4px side insets
+  instead of 8px and the rows' numerals use 11px instead of 12px; the columns stay equal. Within the long-value
+  envelope of `docs/orderbook-layout.md` (nine-digit sizes, eight-decimal spot prices, a snapshot padded to eight
+  decimals by one distant level) price, size and total no longer run into each other from 261px to 279px. The
+  dragged widths 232px and 211px still overlap for some of that data, less than before, and are listed there.
+- Phone split order book: the `Total (unit)` heading may use the room the short `Price` heading leaves (the half
+  width less its 8px side insets, the 4px gap and the price heading), so it is no longer cut at 320px in Japanese,
+  Traditional Chinese, Turkish and Arabic with the USDC unit.
 - The PNL share dialog no longer shows a thin rectangular frame around the share card and its buttons.
 - The PNL share card shows long entry and mark prices in full where they fit: the saved image divides the row by
   the width each price needs instead of two fixed columns, and the desktop preview leaves the two prices more room.

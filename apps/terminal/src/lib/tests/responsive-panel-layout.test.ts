@@ -4,7 +4,6 @@ import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 
 import { ORDERBOOK_PANEL_CLASS } from "@/components/trade/orderbook/orderbook-panel-view";
-import { ORDERBOOK_GRID_COLUMNS_CLASS } from "@/components/trade/orderbook/orderbook-row";
 
 const ORDERBOOK_VIEW_SOURCE = readFileSync(
 	resolve(__dirname, "../../components/trade/orderbook/orderbook-panel-view.tsx"),
@@ -43,8 +42,7 @@ describe("responsive panel layout contract", () => {
 		expect(ORDERBOOK_PANEL_SOURCE).toContain("className={ORDERBOOK_PANEL_CLASS}");
 		expect(ORDERBOOK_PANEL_CLASS).toContain("orderbook-panel-container");
 		expect(ORDERBOOK_PANEL_SOURCE).toContain("fullWidth");
-		expect(ORDERBOOK_VIEW_SOURCE).toContain("ORDERBOOK_GRID_COLUMNS_CLASS,");
-		expect(ORDERBOOK_GRID_COLUMNS_CLASS.split(" ")[0]).toBe("orderbook-grid");
+		expect(ORDERBOOK_VIEW_SOURCE).toContain("orderbook-grid");
 		expect(TERMINAL_STYLES).toContain("container-name: orderbook-panel");
 		expect(TERMINAL_STYLES).toContain("@container orderbook-panel (max-width: 11.1875rem)");
 		expect(TERMINAL_STYLES).toContain("grid-template-columns: repeat(2, minmax(0, 1fr))");

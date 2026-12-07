@@ -1,6 +1,6 @@
 import type { CSSProperties, ReactNode, Ref } from "react";
 import { cn } from "@/lib/cn";
-import { ORDERBOOK_GRID_COLUMNS_CLASS, ORDERBOOK_GRID_INSET_CLASS } from "./orderbook-row";
+import { ORDERBOOK_GRID_INSET_CLASS } from "./orderbook-row";
 
 interface Props {
 	labels: { price: string; size: string; total: string; spread: string };
@@ -40,9 +40,8 @@ export function OrderbookPanelView({
 			</div>
 			<div
 				className={cn(
-					ORDERBOOK_GRID_COLUMNS_CLASS,
+					"orderbook-grid grid gap-1 pb-1 items-center text-xs orderbook-header-text border-b border-stroke-weak shrink-0",
 					ORDERBOOK_GRID_INSET_CLASS,
-					"grid gap-1 pb-1 items-center text-xs orderbook-header-text border-b border-stroke-weak shrink-0",
 				)}
 			>
 				<div className="min-w-0 truncate">{labels.price}</div>
