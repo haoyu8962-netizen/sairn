@@ -3,7 +3,12 @@ import { defineConfig } from "@playwright/test";
 import { LOCAL_HOSTS_ONLY_ARGS } from "./local-hosts-only";
 export default defineConfig({
 	testDir: fileURLToPath(new URL(".", import.meta.url)),
-	testMatch: ["mobile-trade-all-orders.pw.ts", "desktop-order-entry-layout.pw.ts", "reduce-only.pw.ts"],
+	testMatch: [
+		"mobile-trade-all-orders.pw.ts",
+		"desktop-order-entry-layout.pw.ts",
+		"reduce-only.pw.ts",
+		"order-entry-stability.pw.ts",
+	],
 	outputDir: fileURLToPath(new URL("../../test-results/order-entry", import.meta.url)),
 	workers: 1,
 	fullyParallel: false,

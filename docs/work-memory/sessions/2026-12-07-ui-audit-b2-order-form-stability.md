@@ -1,0 +1,55 @@
+<!-- work-memory
+{
+  "schemaVersion": 1,
+  "id": "2026-12-07-ui-audit-b2-order-form-stability",
+  "date": "2026-12-07",
+  "title": "UI 审查批 2：下单表单稳定与截断",
+  "kind": "task",
+  "status": "recorded",
+  "topics": ["order-entry"],
+  "summary": "修复 C-R1（手机余额从起始侧被裁）、C-R2（桌面余额被持仓挤成省略号）、A-R3（桌面禁用原因让按钮上移 28px）、#12（TP/SL 收益单位与草稿跨 1000/1001px 丢失）、A-R6 的 Swap 撑高余额行与 C-R11 的 TWAP 分钟输入被挤到 15.3px；A-R4（手机校验行把按钮下推 56px）因修法要改边界外文档写明的位置而停下待决，A-R5 手机 TP/SL 提示（+17.8px）与 Scale 西语标签截断已复现未改。几何只有 Chromium 协议输入读数。",
+  "thread": null,
+  "baseCommit": "35cb02cbd8aaca44ff22d46b3b3552255a29dc3d",
+  "commits": [],
+  "sources": [
+    { "path": "docs/order-entry-surface-parity.md" },
+    { "path": "docs/layout-integrity.md" },
+    { "path": "apps/terminal/tests/browser/order-entry-stability.pw.ts" },
+    { "path": "apps/terminal/src/lib/tests/order-entry-stability-contract.test.ts" },
+    { "path": "apps/terminal/src/lib/tests/trade-form-tp-sl-remount-property.test.tsx" },
+    { "path": "apps/terminal/src/stores/use-order-entry-store.ts" }
+  ],
+  "supersedes": []
+}
+-->
+# UI 审查批 2：下单表单稳定与截断
+
+## 背景与范围
+
+2026-12-07 终端 UI/UX 审查（未入库的审查报告与 `.worklog/ui-ux-audit-2026-12-07/` 下的复核、规划）把下单表单的问题分成「直接修」五项（C-R1、C-R2、A-R3、A-R4、#12）与「先探针」三项（A-R5、A-R6、C-R11）。本批在独立工作树里做，基线 `35cb02cbd`，分支 `fix/ui-audit-b2-order-form-stability`。文件边界由总控划定：只改下单字段、可用余额、CTA 反馈行、TP/SL 与 TWAP 组件和下单草稿 store，不碰摘要组件、全局样式、`format.ts`、执行守卫、签名和最大数量计算。同步记录。
+
+## 结论与依据
+
+| 条目 | 状态 | 根因 | 改法 |
+| --- | --- | --- | --- |
+| C-R1 手机余额 | 已修复 | 数值盒 `justify-end` + `truncate`，溢出从起始侧被裁，`scrollWidth === clientWidth` | 行改 `flex-wrap`，数值盒 `ms-auto`、可换行，数值与币种各自 `whitespace-nowrap`，去掉 `truncate` |
+| C-R2 桌面余额 | 已修复 | 余额按钮 `min-w-0 truncate`，持仓 `shrink-0` 挤占 | 行与余额组都可换行，持仓 `ms-auto` 换到下一行靠行尾，按钮去掉截断 |
+| A-R3 桌面 CTA | 已修复 | 底部动作区贴底，按钮下方的禁用原因出现时把按钮顶上去 28px（实测 545 → 517） | 禁用原因移到按钮上方，与校验、授权错误同在上方，由字段区空余吸收 |
+| A-R4 手机 CTA | 停在此项 | 手机嵌入表单高度等于内容高度，按钮紧跟摘要；按钮上方的 `role="alert"` 校验行出现时按钮下移（三行价格步长提示 494 → 550，+56px，320 / 375 / 390px） | 只能把校验行移到按钮下方或预留高度。前者与 `docs/open-interest-cap.md`（边界外）及本文档写明的「手机在动作按钮上方」冲突，后者让默认表单常驻变高，待运营方决定。按钮下方的禁用原因不移动按钮（已有测试钉住） |
+| #12 TP/SL 单位 | 已修复 | 单位与收益草稿是组件内 `useState`，断点切换时两棵终端树互换、组件重挂 | 移入 `use-order-entry-store`（`tpReturnUnit` 等），按市场与计价资产的键区分，关 TP/SL、提交后重置、换市场回到默认单位，与改动前一致 |
+| A-R5 行情扫过触发价 | 停在此项（已复现） | 手机市价单 TP 101、行情 100 → 102，出现「TP must be above entry」，止损框与下方内容下移 17.8px（375px）；桌面字段夹具与 TWAP 触发提示无位移 | 需要给 TP/SL 错误预留高度或改放到收益标签行，属排版取舍，未改 |
+| A-R6 数量错误与 Swap | Swap 已修复；数量错误未改 | Swap 按钮 `min-h-6` 让余额行从 17.5px 变 24px（+6.5px）；数量错误行移动滑杆 24px 是本文档已写明的既有行为 | Swap 的 24px 点击高度改由 `::after` 提供 |
+| C-R11 窄栏单位 | TWAP 已修复；Scale 停在此项 | 西语「Minutos」让 320px 分钟输入只剩 15.3px；Scale 四个框内标签在西语 320px 被截断（63/50px 等）；法语 1440px 无发现 | TWAP 时长框可换行、输入至少 32px；Scale 标签需改排法，未改 |
+
+依据与读数来自本批的浏览器探针（`order-entry-stability.pw.ts` 与临时探针，Chromium headless，Playwright 协议输入，脚本切换夹具状态）。官方终端的可用余额行是普通换行（`phase2-official-terminal.md` 第 3 节），与本批的换行方向一致。
+
+## 验证与限制
+
+见本批最终报告与提交说明中的七重质量门读数。几何只在 Chromium 上读取；WebKit、Firefox、真机与物理输入都没有验证。夹具的余额、行情价和存款可用性是脚本注入，绕过了真实的余额与最大数量计算（这些计算本批未改）。阿拉伯语桌面网格在夹具里整体落在视口外（react-grid-layout 在 RTL 下的夹具表现），所以阿拉伯语桌面余额改在 242px 字段列里验证，未在真实网格里读。
+
+## 后续与替代关系
+
+- A-R4：决定手机校验行的位置（移到按钮下方并同步 `docs/open-interest-cap.md`，或预留一行高度）。
+- A-R5：手机 TP/SL 方向错误行的排法。
+- C-R11：Scale 框内标签在西语 320px 的截断。
+- 先查：`docs/order-entry-surface-parity.md`「下单区稳定」、`apps/terminal/tests/browser/order-entry-stability.pw.ts`。

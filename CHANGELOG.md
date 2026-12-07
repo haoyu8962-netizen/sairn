@@ -255,6 +255,12 @@ changes, not evidence that a build has been deployed or accepted on real devices
 
 ### Fixed
 
+- Order entry stays put and shows balances in full (2026-12-07 UI audit, batch 2): a long available balance is no
+  longer cut at its first digits on phones or squeezed by the position on desktop, the row wraps instead; the
+  desktop order button no longer jumps up when a reason for a disabled button appears (the reason now sits above
+  the button, with the other feedback); the TP/SL return unit and the typed return survive crossing the
+  1000/1001px layout switch; the Swap entry beside the desktop balance no longer makes that row taller; and the
+  TWAP duration inputs wrap onto two rows instead of shrinking to a few pixels in long translations.
 - The PNL share dialog no longer shows a thin rectangular frame around the share card and its buttons.
 - The PNL share card shows long entry and mark prices in full where they fit: the saved image divides the row by
   the width each price needs instead of two fixed columns, and the desktop preview leaves the two prices more room.

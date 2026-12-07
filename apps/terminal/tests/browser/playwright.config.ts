@@ -10,6 +10,7 @@ export default defineConfig({
 	testIgnore: [
 		"user-menu-recovery.pw.ts",
 		"mobile-trade-all-orders.pw.ts",
+		"order-entry-stability.pw.ts",
 		"reduce-only.pw.ts",
 		"desktop-order-entry-layout.pw.ts",
 		"account-actions.pw.ts",

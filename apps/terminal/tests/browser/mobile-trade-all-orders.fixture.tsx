@@ -45,7 +45,11 @@ import {
 } from "./mobile-trade-all-orders.browser";
 import "./mobile-orderbook-cls.css";
 
+const desktopFieldsWidth = Number(new URLSearchParams(window.location.search).get("desktop-width") ?? "300");
+const fixturePosition = new URLSearchParams(window.location.search).get("position") ?? "0";
+
 function DesktopFields() {
+	const fixtureState = useFixtureState();
 	const { data: market } = useSelectedMarketInfo();
 	const side = useOrderSide();
 	const sizeMode = useSizeMode();
@@ -56,7 +60,7 @@ function DesktopFields() {
 	const data = useOrderEntryData({
 		market,
 		side,
-		markPx: 100,
+		markPx: toNumberOrZero(fixtureState.markPx),
 		sizeMode,
 		sizeInput,
 		limitPx: toNumberOrZero(limitPrice),
@@ -70,13 +74,13 @@ function DesktopFields() {
 		},
 	});
 	return (
-		<div data-fixture-desktop className="trade-panel-container w-[300px] p-3">
+		<div data-fixture-desktop className="trade-panel-container p-3" style={{ width: desktopFieldsWidth }}>
 			<TradeFormFields
 				orderEntryData={data}
 				visibleValidationErrors={[]}
 				price={toNumberOrZero(limitPrice)}
-				positionSize={0}
-				swapTargetToken={null}
+				positionSize={toNumberOrZero(fixturePosition)}
+				swapTargetToken={new URLSearchParams(window.location.search).get("swap")}
 				onSizeModeToggle={data.toggleSizeDenomination}
 				onSizePercentApply={data.applySizePercent}
 				onSwapClick={() => {}}
@@ -111,6 +115,12 @@ const orderEntryFixture = {
 	},
 	setAccountStatus(accountStatus: "loading" | "success" | "stale") {
 		setFixtureState({ accountStatus });
+	},
+	setFunding(funded: boolean, depositUnavailable: boolean) {
+		setFixtureState({ funded, depositUnavailable });
+	},
+	setMarkPx(markPx: string) {
+		setFixtureState({ markPx });
 	},
 	labels() {
 		return {

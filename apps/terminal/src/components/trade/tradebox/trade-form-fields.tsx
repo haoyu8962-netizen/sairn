@@ -248,7 +248,7 @@ export function TradeFormFields({
 								onClick={() => handleSizePercentApply(100)}
 								disabled={isFormDisabled || maxSize <= 0}
 								title={maxSizeLabel}
-								className="min-w-0 cursor-pointer truncate border-b border-dashed border-trading-panel-stroke-control font-semibold whitespace-nowrap tabular-nums text-trading-panel-fg transition-opacity hover:opacity-80 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-stroke-focus disabled:cursor-default disabled:border-transparent disabled:hover:opacity-100"
+								className="cursor-pointer border-b border-dashed border-trading-panel-stroke-control font-semibold whitespace-nowrap tabular-nums text-trading-panel-fg transition-opacity hover:opacity-80 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-stroke-focus disabled:cursor-default disabled:border-transparent disabled:hover:opacity-100"
 							>
 								{formatAvailableBalance()}
 							</button>
@@ -262,7 +262,7 @@ export function TradeFormFields({
 								size="xxs"
 								onClick={onSwapClick}
 								aria-label={`${t`Swap`} ${swapTargetToken}`}
-								className="min-h-6 shrink-0 px-0 shadow-none"
+								className="relative shrink-0 px-0 py-0 shadow-none after:absolute after:inset-x-0 after:top-1/2 after:h-6 after:-translate-y-1/2 after:content-['']"
 							>
 								{t`Swap`}
 							</Button>

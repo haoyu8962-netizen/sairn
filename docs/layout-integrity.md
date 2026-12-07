@@ -470,6 +470,12 @@ CI 只打印这些汇总行。按元素的报告（anchor、文字、溢出量�
 
 运营方 2026-12-02 决定（PR #66）：这些读数按平台登记，只在 Linux 上期望它们（`LINUX_EN_PENDING`、`LINUX_LOCALE_ONLY_PENDING`、`LINUX_COLUMN_PENDING`，以 `process.platform === "linux"` 判断），macOS 的清单不变。登记的是测试输出的汇总原文，和现有清单一样不含 anchor：多出或少了结果、次数或文字变了都会失败，但同一标签下换成另一个元素而次数不变时不会失败。这偏离了两条约定：[p43 回归记录](work-memory/sessions/2026-12-01-p43-i18n-regressions.md)「只对确有设计依据的 CJK 字体差异登记精确例外」（这些读数不是 CJK，也没有设计依据），以及上面「待处理清单」要求的先核对定位与渲染。是否为 Linux 加宽这几列待决；在决定之前产品代码不改，CI 的 Linux 环境里读到的这几处保持原样，真实 Linux 桌面上是否同样出现没有核对。
 
+### 起始侧裁切要逐字符查（2026-12-07）
+
+靠行尾对齐（`justify-end`、`text-end`）的数值放在会隐藏溢出的盒子里时，溢出的是起始侧：在左到右布局里最高的几位数字被裁掉，而这个盒子的 `scrollWidth` 与 `clientWidth` 仍然相等，所以只比较这两个值、或只看有没有省略号的检查都查不出来。2026-12-07 的 UI 审查在手机下单余额上读到的正是这种情况（320px 土耳其语，`123,456,789.12` 的 `123,` 整段被裁，`clientWidth = scrollWidth = 98`）。
+
+金额类文字按字符检查：对每个字符建一个 `Range`，取它的矩形，与每个隐藏溢出的祖先及视口比较；零宽的格式字符（如 `U+200E`）跳过。`tests/browser/order-entry-stability.pw.ts` 的 `clippedCharacters` 就这样读下单余额行，`findLayoutIntegrityIssues` 的 `clipped` 判定按整段文字的范围与祖先比较，理论上也覆盖这种情况，但本次没有拿它在这一行上验证过，而且它只报整段文字，不指出是哪几位数字。规则写在 [下单面板对照](order-entry-surface-parity.md)「下单区稳定」：余额数值与币种不放进会裁切的盒子，放不下时换行。
+
 ## 局限
 
 - 探针以普通布局中的 DOM 祖先和内边距盒估算裁切。脱离祖先裁切的固定定位、`overflow-clip-margin` 扩大的可见区、以及滚动视口本身被裁切，都需要在页面上复核。探针也不判断换行后的排版是否美观。
