@@ -57,6 +57,6 @@
 
 ## 后续与替代关系
 
-- 回滚产物：上一版是 `~/我的项目/sairn-release-p44-1204`（p44）。`~/我的项目/sairn-release-p45-1207` 保留到下一次发布。更早的 `sairn-release-p43-1130`、`sairn-release-p43`、`sairn-release-p42`、`gatu-release-p41` 是否清理由运营方决定。
-- 本记录与预检记录在本地分支 `docs/p45-precheck-record` 上，还没有推送或开 PR。
+- 回滚产物：上一版是 `~/我的项目/sairn-release-p44-1204`（p44）。`~/我的项目/sairn-release-p45-1207` 保留到下一次发布。更早的 `sairn-release-p43-1130`、`sairn-release-p43`、`sairn-release-p42`、`gatu-release-p41` 在发布当天按运营方的要求（「清理更早的发布工作树」）删除：删除前核对过四个目录的已跟踪文件相对各自的提交没有改动、提交都在 `origin/main`、没有 `.worklog/`、`.env.local` 只是软链、没有进程以它们为工作目录；`gatu-release-p41` 与 `sairn-release-p43` 的 Git 元数据已失效，用主仓库加临时索引比对后直接删除目录，另两个用 `git worktree remove`。预检记录「后续」里的同一句写于删除之前。
+- 本记录与预检记录经 PR #84 以合并提交 `1a2a5407c` 合入 `main`（该 PR 没有触发 CI 检查）；本条与上一条的清理说明是合入之后补记的。
 - 本记录不取代任何记录；它接在[预检记录](2026-12-07-p45-release-precheck.md)之后。
