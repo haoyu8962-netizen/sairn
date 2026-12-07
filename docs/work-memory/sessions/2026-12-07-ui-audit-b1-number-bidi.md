@@ -151,6 +151,8 @@ gpt-6.2-sol 复审（`.worklog/ui-ux-audit-2026-12-07/phase4-review-b1-gpt-6.2-s
 
 - **格式化选项**：第三个提交的对照表把「其他 Intl 透传选项」写成调用方不用，这是错的（更正如下，不改原表）。逐个出口用脚本扫描生产源码（`apps/terminal/src`，不含测试）的全部调用及传入的选项键，结果与覆盖如下。新增固定预期（三种格式 × 英语与阿拉伯语）：Earn 手机统计的 `formatUSD(12345.67, { compact: true, minimumFractionDigits: 0, maximumFractionDigits: 1 })` 与阈值以下一例、抵押品的 `currencyDisplay: "narrowSymbol"`、现货成交量的 `formatQuoteAmount` 固定两位、带符号的报价、`formatToken` 的 `maximumFractionDigits`（低于默认最少五位时最少位数胜出，照现状钉住）与账本的 `0–8` 位、带符号的 token、资金费率四位、`formatNumber` 固定位数与带符号；报价紧凑阈值在恰好 `10000` 与 `-10000` 处各一条手写预期。
 
+> 补注（第六个提交，第五轮复审；下表不改）：这张表按生产调用点采样，不是出口 × 选项的穷举。「全部有固定预期」只指表中列出的键各有至少一条固定预期，不指每种取值或组合；第五个提交时账本八位、推荐 `maximumFractionDigits: 8`、`formatPercent` 的 `signDisplay: "auto"` 与四位补零、`formatUSD`/`formatQuoteAmount` 的 `0` 位小数都还没有能拦下变异的预期，已在第六个提交补上。已知缺口：订单通知的 `maximumSignificantDigits: 8`（`order-notification-copy.ts`）不经过本表的出口，由既有 `order-notification-copy.test.ts` 覆盖，本批没有为它补三种格式的预期；`currencyDisplay: "narrowSymbol"` 在 `en-US` 基底下与默认写法相同，删掉它在输出上看不出，预期只证明输出不变；单独给 `maximumFractionDigits`（不给最少位数）的 `formatPercent`、`formatNumber` 等组合，以及本表没有列出的任何 Intl 选项，都不在保证内。
+
 | 出口 | 生产调用传入的选项键 | 覆盖 |
 |---|---|---|
 | `formatUSD` | 数字精度、`compact`、`decimals`、`minimumFractionDigits`/`maximumFractionDigits`（Earn、组合图表）、`signDisplay`、`currencyDisplay`（抵押品） | 全部有固定预期 |
@@ -171,7 +173,20 @@ gpt-6.2-sol 复审（`.worklog/ui-ux-audit-2026-12-07/phase4-review-b1-gpt-6.2-s
 - **更正（不改写原句）**：上文「验证与限制」里把 desktop runtime 余量 993 字节（以及基线 1,002 字节）称作报警，按手册发布预检一条（总量余量不足 1,000 字节，或任何其它预算余量不足 200 字节）不构成报警；与第四个提交对 979 字节的更正相同。
 - **门**：结果见交付报告。全量 Vitest、双开关生产构建与 Lambda/CSP 未运行：本提交只改两个测试文件与文档，上一个提交已跑过干净的全量 Vitest（860 个文件通过、1 个跳过）。
 
+### 第五轮复审后的收口（同日，第六个提交）
+
+第五轮复审（总控转述）：本提交只改测试与文档，不改产品文件、工作流与 `scripts/ci-workflows.test.mjs`。
+
+- **新增固定预期**（`number-format-bidi.test.tsx` 逐分支表，三种格式 × 英语与阿拉伯语）：账本 `formatToken(1234.56789123, { compact: false, minimumFractionDigits: 0, maximumFractionDigits: 8 })` → `1,234.56789123`，超过八位的 `1234.567891235` → `1,234.56789124`；推荐 `formatToken(…, { symbol: "HYPE", maximumFractionDigits: 8 })` 同两例带 ` HYPE`；`formatPercent(0.000123, { signDisplay: "auto", 四位 })` → `0.0123%`，`0.00012` 四位 → `+0.0120%`，`0.0000123456` 四位 → `+0.0012%`；`formatUSD(1234.567, { 0 位 })` → `$1,235`，`formatQuoteAmount(1234.567, "USDH", { 0 位 })` → `1,235 USDH`。`formatToken` 的 `maximumFractionDigits: 2` 仍显示五位，照现状钉住，未改。
+- **阈值相等**：`vaults-domain.test.ts` 加 `formatVaultCompactUsd("1000")` → `$1K` 与 `"999.99"` → `$999.99`；`orderbook-rows.test.ts` 新用例在 85px 盘口取恰好 `10000` → `10K`、`9999` → `9,999`。
+- **测试自带分隔符**：逐分支表的期望改由测试内的 `EXPECTED_SEPARATORS`（法式分组写成 `String.fromCodePoint(0xa0)`）换写，不再读生产的 `numberSeparatorsByFormatLocale`，生产表退回 U+0020 时该表自己会失败。
+- **WOFF2 断言粒度**：`woff2-cmap.test.ts` 的全部错误断言改成首尾锚定的正则（`/^…$/u`），签名与短头拆成两个用例。上一节「每条断言匹配完整错误文本」在第五个提交时实际是子串匹配，错误文本后面多出内容也会通过；本提交起才是整句匹配。
+- **变异**（`number-format-bidi`、`woff2-cmap`、`vaults-domain`、`orderbook-rows` 四个文件；每条结束恢复原文件，`git status` 核对只剩本提交的四个测试文件改动）：`token-drop-max-only-above-five`（`maximumFractionDigits > 5` 时丢弃）、`referral-drop-max`（未给最少位数时丢弃最多位数）、`percent-drop-auto`、`percent-drop-four-without-sign`、`usd-drop-max-zero`、`quote-drop-max-zero` 各被三种格式的逐分支固定预期拦下（每条 3 例失败）；`vault-threshold-exclusive`（`gte` → `gt`）被 `vaults-domain` 的「sums and formats financial strings with Big.js beyond JavaScript precision」拦下；`book-threshold-exclusive` 被新的 85px 用例拦下；`fr-group-ascii`（只跑逐分支表，`-t "writes every compact, signed"`）被法式一格拦下；`head-error-suffix`（错误文本后加 ` version 1`）被「refuses transform version 1 on a table that has no defined transform」拦下。
+- **门**：结果见交付报告。浏览器规格、全量 Vitest、双开关生产构建未运行：本提交只改测试与文档，不改产品与样式。
+
 ## 后续与替代关系
+
+- 格式化出口 × 选项分支的系统性回归覆盖：目前的固定预期按生产调用点采样（见第四轮一节的补注），需要另行设计按出口与选项组合生成的回归表，并处理 `formatToken` 的 `maximumFractionDigits` 低于五位时被最少位数压过的现状是否要改。
 
 - 句子里的 `$` 与单位位置（W2/AN 根因）：需要在组件层用 `<bdi dir="ltr">` 或 `isolateNumber` 隔离，越出本批文件边界，未改；候选位置是没有自带隔离、在阿拉伯文句子中嵌入金额的展示面。
 - `10,000 USDC` 一类「数字 + 单位」在从右到左的行里单位排左侧，三种格式都一样，是否要求单位在右侧需要设计决定。

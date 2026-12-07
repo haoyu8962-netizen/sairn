@@ -679,8 +679,15 @@ describe("number separators and right-to-left text", () => {
 	}
 
 	/** The en-US text with the format's separators swapped in, character by character. */
+	/** The expected separators, written in the test rather than read from the production table. */
+	const EXPECTED_SEPARATORS: Record<NumberFormatLocale, { group: string; decimal: string }> = {
+		"en-US": { group: ",", decimal: "." },
+		"de-DE": { group: ".", decimal: "," },
+		"fr-FR": { group: String.fromCodePoint(0xa0), decimal: "," },
+	};
+
 	function inFormat(english: string, format: NumberFormatLocale): string {
-		const { group, decimal } = numberSeparatorsByFormatLocale[format];
+		const { group, decimal } = EXPECTED_SEPARATORS[format];
 		return [...english]
 			.map((character) => (character === "," ? group : character === "." ? decimal : character))
 			.join("");
@@ -837,6 +844,54 @@ describe("number separators and right-to-left text", () => {
 			format: (f) =>
 				f.formatNumber(-123.4, { minimumFractionDigits: 1, maximumFractionDigits: 1, signDisplay: "always" }),
 			english: "-123.4",
+		},
+		{
+			label: "ledger token amount keeps all eight decimals",
+			format: (f) =>
+				f.formatToken(1234.56789123, { compact: false, maximumFractionDigits: 8, minimumFractionDigits: 0 }),
+			english: "1,234.56789123",
+		},
+		{
+			label: "ledger token amount rounds past eight decimals",
+			format: (f) =>
+				f.formatToken(1234.567891235, { compact: false, maximumFractionDigits: 8, minimumFractionDigits: 0 }),
+			english: "1,234.56789124",
+		},
+		{
+			label: "referral reward keeps all eight decimals (weiDecimals 8)",
+			format: (f) => f.formatToken(1234.56789123, { symbol: "HYPE", maximumFractionDigits: 8 }),
+			english: "1,234.56789123 HYPE",
+		},
+		{
+			label: "referral reward rounds past eight decimals",
+			format: (f) => f.formatToken(1234.567891235, { symbol: "HYPE", maximumFractionDigits: 8 }),
+			english: "1,234.56789124 HYPE",
+		},
+		{
+			label: "positive rate without a plus sign (signDisplay auto)",
+			format: (f) =>
+				f.formatPercent(0.000123, { signDisplay: "auto", minimumFractionDigits: 4, maximumFractionDigits: 4 }),
+			english: "0.0123%",
+		},
+		{
+			label: "four-decimal rate padded with a zero",
+			format: (f) => f.formatPercent(0.00012, { minimumFractionDigits: 4, maximumFractionDigits: 4 }),
+			english: "+0.0120%",
+		},
+		{
+			label: "four-decimal rate rounded",
+			format: (f) => f.formatPercent(0.0000123456, { minimumFractionDigits: 4, maximumFractionDigits: 4 }),
+			english: "+0.0012%",
+		},
+		{
+			label: "USD with no decimals",
+			format: (f) => f.formatUSD(1234.567, { minimumFractionDigits: 0, maximumFractionDigits: 0 }),
+			english: "$1,235",
+		},
+		{
+			label: "quote amount with no decimals",
+			format: (f) => f.formatQuoteAmount(1234.567, "USDH", { minimumFractionDigits: 0, maximumFractionDigits: 0 }),
+			english: "1,235 USDH",
 		},
 	];
 

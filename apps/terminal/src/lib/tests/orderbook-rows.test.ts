@@ -56,6 +56,11 @@ describe("compact order book size text", () => {
 		});
 	}
 
+	it("offers compact notation from exactly 10,000 on a narrow 85 px ladder", () => {
+		expect(sizeText("88140", "10000", 0, 85)).toBe("10K");
+		expect(sizeText("88140", "9999", 0, 85)).toBe("9,999");
+	});
+
 	it("keeps a full kPEPE size beside its price on a 390 px phone and abbreviates it on a 320 px phone", () => {
 		expect(sizeText("0.004812", "4472287", 0, 153.75)).toBe("4,472,287");
 		expect(sizeText("0.004812", "4472287", 0, 124)).toBe("4.47M");
