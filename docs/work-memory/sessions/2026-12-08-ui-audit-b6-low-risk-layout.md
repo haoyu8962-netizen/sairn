@@ -51,14 +51,15 @@
 
 - 新浏览器规格 `low-risk-layout.pw.ts`：改前 27 失败 / 17 通过（667×375 的 PNL 用例与 375 / 390px 页头本来就通过）；改后 `CI=1` 无头 Chromium 47/47（后来加了 1440px 的 PNL 用例），Chrome 通道 47/47。清空依赖缓存后第一次跑出 `Failed to run dependency scan` 与 30 条 `No matching export`：手机页头的懒加载部分（导航抽屉的充值、兑换入口）从被替身的模块里取了替身没有的名字。改为夹具自己的替身 `low-risk-layout.browser.tsx`（转出 connected-header 的替身，补上这些名字；纯函数从真实模块按相对路径转出），并让依赖预构建跳过 `@privy-io/wagmi`，之后清缓存再跑为零条、47/47。CI 用的命令加 `--shard=1/2`、`2/2` 与 `--list` 各收集到用例。
 - `trade-panel-layout.pw.ts`：Chromium 8/8、Chrome 通道 8/8；把落点换回未裁切中心后 Chrome 通道两次都失败（`Expected: > 0 / Received: 0`），Chromium 不失败。
-- 全量终端 Vitest（`--maxWorkers=4`）：858 个文件通过、2 个失败，其中 `vite-development-cache` 在沙盒里不能监听端口，沙盒外单跑通过；`mobile-offline-banner` 的新用例断言了「同一个元素」，与组件现有行为不符，改为只断言两种状态同为 44px 行后通过（见上）。没有在空闲时再跑一次全量。
+- 全量终端 Vitest（`--maxWorkers=4`）：858 个文件通过、2 个失败，其中 `vite-development-cache` 在沙盒里不能监听端口，沙盒外单跑通过；`mobile-offline-banner` 的新用例断言了「同一个元素」，与组件现有行为不符，改为只断言两种状态同为 44px 行后通过（见上）。在最终代码上（`a8054b2d3` 加共用配置一行）后台重跑全量：861 个文件：859 通过、1 跳过、1 失败，失败的是 `vite-development-cache`（沙盒 `listen EPERM`），用例 13,917 通过、1 失败、1 跳过；该文件沙盒外单跑 1/1 通过。这次没有出现负载型超时。
 - 每处产品改动都做了回退变异，对应浏览器或单元用例都变红（表在最终报告）。
-- 其它套件：`top-nav-connected` 21/21；`locale-dialogs` 首跑 1440px 在夹具就绪等待（5 秒）超时、390px 通过，把 `expect` 超时放宽到 20 秒后 1440px 重跑通过（没有改规格文件）；`portfolio-overview` 3/4，320px 中文的「手续费（吃单 / 挂单）」标题超出卡片内容框 2.3px，把本批两处相关产品改动退回基线后同样失败，与本批无关，未处理。
+- 其它套件：`top-nav-connected` 21/21；`locale-dialogs` 首跑 1440px 在夹具就绪等待（5 秒）超时、390px 通过，把 `expect` 超时放宽到 20 秒后 1440px 重跑通过（只改了临时配置，没有改规格文件）。
+- `portfolio-overview` 3/4：失败的是 `portfolio-overview.pw.ts` 的 320px 用例。中文下第二张指标卡的标题「手续费（吃单 / 挂单）」占 176.0–294.3px，超出卡片内容框 176.0–292.0px（2.3px），8 种选择组合都报。这段文字来自 `apps/terminal/src/components/portfolio/portfolio-overview.tsx:69` 的 `Fees (Taker / Maker)` 和 `apps/terminal/src/locales/zh/messages.po` 的译文，两个文件本批都没改。`git diff --stat 35cb02cbd..HEAD -- apps/terminal/src/components/portfolio/` 只列出 `portfolio-performance-chart.tsx`（14 行增、2 行删）。核对方法：先把本批与这个夹具有关的两处改动（`portfolio-performance-chart.tsx` 和 `packages/ui/src/pagination.tsx`）复制到暂存目录，用 `git checkout HEAD -- <两个文件>` 退回基线（当时 HEAD 即基线 `35cb02cbd`，本批尚未提交），`CI=1` 只跑 320px 用例，同样的 8 条读数照样失败；随后把两个文件复制回来，用 `git diff --stat` 核对已还原。这是基线已有的问题，本批不修。
 - 输入路径：Playwright 协议输入、上下文断网开关、jsdom 假 Canvas。证明不了真机触摸、iOS Safari 的滚动与安全区、VoiceOver、真实 PNG 像素。
 
 ## 后续与替代关系
 
 - 排行榜与资金费率对比的翻页热区重叠（10 × 48px）：留给拥有这两个视图的批次，或由运营方决定是否改 `ButtonIcon` 原语。
 - 地区横幅在 320px 仍有 144–192px：是否接受、或改用 11px / 更小内边距，待运营方定。
-- 共用 `tests/browser/playwright.config.ts` 的 `testIgnore` 没有登记新规格（该文件被批 2、批 3 改过，本批没碰）：只用共用配置且不指定文件跑时，它会在 4179 端口的服务器上找不到夹具而失败。合并后应补一行。
-- `test:browser:portfolio-overview` 的 320px 用例在本机失败（中文手续费卡片标题超出内容框 2.3px），基线同样失败，归拥有 Portfolio 概览的批次。
+- 共用 `tests/browser/playwright.config.ts` 的 `testIgnore` 已按编排授权补上 `low-risk-layout.pw.ts` 一行（该文件批 2、批 3 也各改一行，合并时需手工合）：共用配置 `--list` 由 253 个用例 / 17 个文件变为 206 / 16，减少的正是本规格的 47 个，其它规格的数目不变。
+- `test:browser:portfolio-overview` 的 320px 用例在本机失败（中文手续费卡片标题超出内容框 2.3px），基线同样失败，由编排单列给运营方。

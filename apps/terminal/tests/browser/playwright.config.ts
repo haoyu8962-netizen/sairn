@@ -19,6 +19,7 @@ export default defineConfig({
 		"brand-surfaces.pw.ts",
 		"mobile-history-cards.pw.ts",
 		"account-tables.pw.ts",
+		"low-risk-layout.pw.ts",
 	],
 	outputDir: fileURLToPath(new URL("../../test-results/shared-browser", import.meta.url)),
 	fullyParallel: false,
