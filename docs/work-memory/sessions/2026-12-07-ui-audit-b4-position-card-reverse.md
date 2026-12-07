@@ -81,6 +81,23 @@
 - 门禁（本提交，产品文件与 `59fd09f4a` 无差异，`spot-swap-modal.tsx` 与 `origin/main` 无差异）：`pnpm check`（1,949 个文件）、`pnpm typecheck`、`pnpm memory:check`、`git diff --check` 通过；Vitest 反手确认、Swap、卡片头部契约加「Confirmation surfaces」整组共 86 个文件 2,735 项通过；`CI=1 test:browser:locale-dialogs`（反手与 Swap）7/7；`test:browser:account-tables` 手机持仓卡与长数据 9/9。未重跑：全量 Vitest、两种开关的生产构建、Lambda/CSP、`test:cloudfront`、`test:brand`，原因同上（产品文件无差异，`1566910a1` 已跑过且通过）。
 - 观察（登记，不修）：机器负载高时，`locale-dialogs` 与 `account-tables` 两套浏览器规格的夹具就绪等待（等 `SMALL2000` 出现，默认 5 秒）会超时，复审在 `--repeat-each=3` 下 6 条红都卡在这里，放宽等待后通过；就绪等待对机器负载敏感。
 
+更正（第五轮复审后追加，上面两句原文保留）：
+
+- 上一条「放宽等待后通过」不准确。第四轮复审有两次运行：原始用例 `--repeat-each=3` 为 1 通过、6 失败、2 中断、12 未启动，六条失败都在等 `SMALL2000` 的 5 秒；改为 120 秒导航等待的副本复跑为 5/7，1440 与 1100 两个宽度的反手用例仍在夹具就绪前超时，1100px 没有取得整项结果。我这边另有一次单独的门禁运行 7/7，与复审的两次是不同的运行。
+- 第 71 行与第 81 行的「86 个文件 2,735 项」用的文件清单不是「Confirmation surfaces」整组本身：我从 `AGENTS.md` 截取清单时用了 `grep -A90`，截取越过了整组末尾，多带进「Slider gestures」组的 9 个文件（`leverage-dialog-risk-warning`、`leverage-editor`、`leverage-slider`、`trade-size-slider-a11y`、`trade-size-slider`、`position-close-slider-effective-aria`、`trade-size-error-a11y`、`trade-size-slider-deferred-commit-race`、`trade-size-slider-pointer-lifecycle`），去重后 85 个，加卡片头部契约为 86 个。按整组去重是 76 个文件，加卡片契约 77 个，与复审的数字一致。本轮起改用下方「第五轮」里写明的确切命令。
+
+第五轮复审（「需小修后通过」）后再补测试与文档（产品文件仍与 `1566910a1` 相同）：
+
+- 三类必读文字（Swap 每条警告、反手提示、强平价说明）改走 `locale-dialogs.pw.ts` 里同一个文字级读取 `installTextReader`（经 `page.addInitScript` 装入页面）：从每个文本节点自己的父元素向上逐层检查 `visibility`、`filter`、`clip-path`（后两者非 `none` 即失败，是有意的保守代价）、行数截断与省略号、按轴的溢出裁切，以及字形填色。原来反手提示与说明的外盒链检查（`noticeChain` / `noteChain`）由它取代；确认按钮自己的链检查不变。
+- 裁切边界：`hidden` / `clip` 与 `auto` / `scroll` 统一按 padding box（`clientLeft/Top` 加 `clientWidth/Height`）判界；`overflow-clip-margin` 不支持，出现非 `0px` 值即失败。
+- 填色口径：只读计算出的 `-webkit-text-fill-color`（未设置时等于 `color`），乘以从父元素起的透明度乘积，这一个数不低于 0.5。
+- jsdom 说明断言的内联样式按属性名逐条判断（`visibility`、`display`、`opacity`、`color`、`-webkit-text-fill-color`、`filter`、`clip-path`），不再用 `/color/` 匹配整串。
+- 卡片契约改用 TypeScript 语法树（沿用 `dialog-dismiss-control-contract` 的 `ts.createSourceFile` 写法），见 `docs/confirmation-surfaces.md`。
+- `docs/confirmation-surfaces.md` 的反手配色一节加了「提示文字可见检查」列举表（覆盖项、作用文字、采样、不覆盖）。
+- 变异（每条单独跑，跑完立即还原，shasum 与 `git diff` 核对无残留）。浏览器 Swap 用 390×844，反手用 390px：Swap 警告子元素 `visibility: hidden` → 「rendered」红（`visibility hidden on span`）；Swap 警告子元素 `filter: opacity(0)` → 「rendered」红；反手提示子元素 `visibility: hidden` → 「notice and note text」红；说明子元素 `filter: opacity(0)` 与 `clip-path: inset(100%)` → 「note text」「notice and note text」红；说明 `max-h-[8px] overflow-hidden` → 红（`content 54 in 20`、`text 40px outside the padding box`）；部分成交警告容器加 12px 底边框、限高与 `overflow-y: clip`，以及 `max-height: 44px; border-bottom-width: 4px; overflow: hidden` → 两者都是「rendered」红（`text 2px outside the padding box of div on y`）；填色 0.502 × 透明度 0.5 → 「glyph fill × opacity」红；子元素 `color: transparent` 加不透明 `-webkit-text-fill-color: white` → 绿（1 passed）。卡片契约：头部箭头回调之后加展开属性 → 红；常量拼接 `" [flex-wrap:nowrap]!"` → 红（不是单个字符串字面量）；把 `MobileDisclosureHeader` 的导入换到别的文件 → 红（解析到的文件不对）；把 `onToggle={handleToggleDetails}` 换成同义内联箭头函数 → 绿（4/4）。jsdom：说明内联 `backgroundColor` → 绿（17/17）；说明内联 `color: transparent` → 红（对照）。
+- 一次作废的运行：第一次绿跑与上面的卡片和 jsdom 变异同时进行，夹具开发服务器热更新到了被改的源文件（`card-module` 的导入错误、说明的内联 `color: transparent`），所以那次 5 通过 2 失败的结果不算新断言的误报；之后不再并行改源文件，下面的三轮是干净的运行。
+- 门禁（本提交，产品文件与 `1566910a1` 无差异，`spot-swap-modal.tsx` 与 `origin/main` 无差异）：`pnpm check`（1,949 个文件）、`pnpm typecheck`、`pnpm memory:check`、`pnpm memory:test`（12/12）、`git diff --check` 通过。Vitest 命令（在 `apps/terminal` 下）：`awk '/^# Confirmation surfaces/{f=1;next} f&&/^# /{exit} f' ../../AGENTS.md | grep -oE "(src|tests)/[^ ]+\.test\.tsx?" | sort -u` 得到 76 个文件，再加 `src/lib/tests/mobile-position-card-header-contract.test.ts` 交给 `pnpm exec vitest run`，77 个文件 2,606 项通过（反手确认与 Swap 两个文件在整组里）。`CI=1 pnpm exec playwright test --config tests/browser/locale-dialogs.playwright.config.ts --grep "reverse confirmation|Spot Swap" --repeat-each=3 --workers 1`：21/21（反手 12/12、Swap 9/9），这一轮没有夹具超时。`CI=1 pnpm exec playwright test --config tests/browser/account-tables.playwright.config.ts --grep "phone position card|long-data" --workers 1`：9/9。未运行：全量 Vitest、两种开关的生产构建、Lambda/CSP、`test:cloudfront`、`test:brand`，原因是产品文件无差异，`1566910a1` 已跑过且通过。
+
 - 亚像素差异（复审 nit）：375px 常规数据抽样，持仓卡元素较基线最多差约 0.02px（Size 行内起点 108.22→108.23、盈亏 201.45→201.47、箭头 315.98→316），命中分布不变。浏览器检查对常规数据的位置比较容差明确为：同行判定 2px，回报率起点对齐 1px，矩形越界与重叠 0.5px（`account-tables.pw.ts` 的 `phonePnlProblems`），均远大于该差异。
 - 浏览器读数只有 macOS 本机 Chrome，输入是 Playwright 协议事件与脚本改数据；没有真机、WebKit、Firefox，也没有点击确认按钮。
 - 持仓卡长数据退回两行时盈亏列起点比常规两行排法靠前 10px；一行排法里分享按钮 44px 命中区可以碰到箭头的行内起点一侧（规格允许它盖住展开按钮）。

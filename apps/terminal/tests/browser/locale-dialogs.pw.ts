@@ -230,6 +230,7 @@ test.beforeEach(async ({ page }) => {
 	page.on("pageerror", (error) => {
 		throw error;
 	});
+	await page.addInitScript(installTextReader);
 	await page.route(
 		(url) => !["127.0.0.1", "localhost"].includes(url.hostname),
 		async (route) => {
@@ -339,14 +340,120 @@ function resolvedBackground(className: string) {
 }
 
 /**
- * Text that must be read is painted when the alpha of its glyph fill and the opacity product over its ancestors are
- * each at least 0.5: two separate thresholds, as batch 2 judges painted text (the faintest text colour the terminal
- * uses has an alpha of 0.6–0.78, so 0.5 sits below every real token and far above a transparent or faded fill).
+ * The lowest effective glyph alpha a text that must be read may have: the computed `-webkit-text-fill-color` alpha
+ * (it equals `color` unless set) times the opacity product from the text's parent up. The faintest text colour the
+ * terminal uses has an alpha of 0.6–0.78, so 0.5 sits below every real token and far above a transparent or faded
+ * fill (the same 0.5 as batch 2, applied here to the one composed number).
  */
 const LEGIBLE_TEXT_MINIMUM = 0.5;
 
-function legibleText(paint: { fill: number; opacity: number } | null | undefined) {
-	return paint != null && paint.fill >= LEGIBLE_TEXT_MINIMUM && paint.opacity >= LEGIBLE_TEXT_MINIMUM;
+interface TextReading {
+	problems: string[];
+	outsideScroller: string[];
+	paint: number;
+}
+
+/**
+ * The one text-level reading used for every text that must be read in these dialogs (each Swap warning, the reverse
+ * notice and the liquidation note), installed into the page as `window.__readText(subject)`. A conservative,
+ * style-level check, not a pixel proof (docs/confirmation-surfaces.md lists what it covers and what it does not):
+ * for each text node, from its own parent up, it fails on a computed `visibility` other than `visible`, any `filter`
+ * or `clip-path` other than `none` (also ones that would leave the text visible, a deliberate cost), a line clamp or
+ * ellipsis, content overflowing a clipping axis of an element inside the subject, a non-default
+ * `overflow-clip-margin` (not supported), and a character Range outside the padding box of an ancestor that clips it
+ * on that axis (`hidden` / `clip`); a Range outside the padding box of a scrolling ancestor (`auto` / `scroll`) is
+ * reported apart in `outsideScroller`. `paint` is the lowest glyph fill alpha times opacity product over the text.
+ * Overflow is read up to, not including, `body` (the scroll lock clips it); the rest up to the root element.
+ */
+function installTextReader() {
+	const canvas = document.createElement("canvas");
+	canvas.width = 1;
+	canvas.height = 1;
+	const alpha = (css: string) => {
+		const context = canvas.getContext("2d", { willReadFrequently: true });
+		if (!context) throw new Error("No canvas");
+		context.clearRect(0, 0, 1, 1);
+		context.fillStyle = "#000";
+		context.fillStyle = css;
+		context.fillRect(0, 0, 1, 1);
+		return context.getImageData(0, 0, 1, 1).data[3] / 255;
+	};
+	const round = (value: number) => Math.round(value * 1000) / 1000;
+	(window as unknown as { __readText: (subject: Element) => TextReading }).__readText = (subject) => {
+		const problems: string[] = [];
+		const outsideScroller: string[] = [];
+		let paint = 1;
+		const rectsByElement = new Map<Element, DOMRect[]>();
+		const walker = document.createTreeWalker(subject, NodeFilter.SHOW_TEXT);
+		for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+			const text = node.textContent ?? "";
+			const parent = node.parentElement;
+			if (!text.trim() || !parent) continue;
+			const rects: DOMRect[] = [];
+			for (let index = 0; index < text.length; index += 1) {
+				if (!text[index].trim()) continue;
+				const range = document.createRange();
+				range.setStart(node, index);
+				range.setEnd(node, index + 1);
+				const rect = range.getBoundingClientRect();
+				if (rect.width === 0 || rect.height === 0) problems.push(`«${text[index]}» has no box`);
+				else rects.push(rect);
+			}
+			let opacity = 1;
+			for (let element: Element | null = parent; element; element = element.parentElement) {
+				const style = getComputedStyle(element);
+				const name = element === subject ? "the text" : element.tagName.toLowerCase();
+				opacity *= Number.parseFloat(style.opacity);
+				if (style.visibility !== "visible") problems.push(`visibility ${style.visibility} on ${name}`);
+				if (style.filter !== "none") problems.push(`filter ${style.filter} on ${name}`);
+				if (style.clipPath !== "none") problems.push(`clip-path ${style.clipPath} on ${name}`);
+				if (element !== document.body && element !== document.documentElement && !element.contains(document.body)) {
+					rectsByElement.set(element, [...(rectsByElement.get(element) ?? []), ...rects]);
+				}
+			}
+			paint = Math.min(paint, alpha(getComputedStyle(parent).webkitTextFillColor) * opacity);
+		}
+		for (const [element, rects] of rectsByElement) {
+			const style = getComputedStyle(element);
+			const name = element === subject ? "the text" : element.tagName.toLowerCase();
+			if (style.webkitLineClamp !== "none" && style.webkitLineClamp !== "") problems.push(`line clamp ${style.webkitLineClamp} on ${name}`);
+			if (style.textOverflow === "ellipsis") problems.push(`ellipsis on ${name}`);
+			const box = element.getBoundingClientRect();
+			const padding = {
+				left: box.left + element.clientLeft,
+				right: box.left + element.clientLeft + element.clientWidth,
+				top: box.top + element.clientTop,
+				bottom: box.top + element.clientTop + element.clientHeight,
+			};
+			for (const [axis, overflow, content, client] of [
+				["x", style.overflowX, element.scrollWidth, element.clientWidth],
+				["y", style.overflowY, element.scrollHeight, element.clientHeight],
+			] as const) {
+				if (overflow === "visible") continue;
+				if (subject.contains(element) && content > client + 1) problems.push(`content ${content} in ${client} on ${axis} of ${name}`);
+				const beyond = Math.max(
+					0,
+					...rects.map((rect) =>
+						axis === "x"
+							? Math.max(padding.left - rect.left, rect.right - padding.right)
+							: Math.max(padding.top - rect.top, rect.bottom - padding.bottom),
+					),
+				);
+				if (/hidden|clip/.test(overflow)) {
+					const margin = style.getPropertyValue("overflow-clip-margin");
+					if (margin && margin !== "0px") problems.push(`overflow-clip-margin ${margin} on ${name} (not supported)`);
+					if (beyond > 0.5) problems.push(`text ${round(beyond)}px outside the padding box of ${name} on ${axis}`);
+				} else if (beyond > 0.5) {
+					outsideScroller.push(`text ${round(beyond)}px outside scrolling ${name} on ${axis}`);
+				}
+			}
+		}
+		return { problems: [...new Set(problems)], outsideScroller: [...new Set(outsideScroller)], paint: round(paint) };
+	};
+}
+
+function readText(reading: TextReading | null | undefined) {
+	return reading == null ? null : { problems: reading.problems, legible: reading.paint >= LEGIBLE_TEXT_MINIMUM, paint: reading.paint };
 }
 
 /**
@@ -400,28 +507,8 @@ function readReverse() {
 		}
 		return { opacity: Math.round(product * 1000) / 1000, problems };
 	};
-	/**
-	 * The faintest text of the element, read per text node from its own parent: the alpha of the computed `color`
-	 * and `-webkit-text-fill-color` (the lower of the two paints the glyphs), and the opacity product from that parent
-	 * up. A box can be on top at nine points while its glyphs are transparent.
-	 */
-	const textPaint = (element: Element | null | undefined) => {
-		if (!element) return null;
-		let fill = 1;
-		let product = 1;
-		const walker = document.createTreeWalker(element, NodeFilter.SHOW_TEXT);
-		for (let node = walker.nextNode(); node; node = walker.nextNode()) {
-			if (!node.textContent?.trim() || !node.parentElement) continue;
-			const style = getComputedStyle(node.parentElement);
-			fill = Math.min(fill, rgba(style.color)[3], rgba(style.webkitTextFillColor)[3]);
-			let opacity = 1;
-			for (let ancestor: Element | null = node.parentElement; ancestor; ancestor = ancestor.parentElement) {
-				opacity *= Number.parseFloat(getComputedStyle(ancestor).opacity);
-			}
-			product = Math.min(product, opacity);
-		}
-		return { fill: Math.round(fill * 1000) / 1000, opacity: Math.round(product * 1000) / 1000 };
-	};
+	const readTextOf = (element: Element | null) =>
+		element ? (window as unknown as { __readText: (subject: Element) => TextReading }).__readText(element) : null;
 	const style = getComputedStyle(confirm);
 	const fill = over(rgba(style.backgroundColor), surface);
 	const text = over(rgba(style.color), fill);
@@ -446,10 +533,8 @@ function readReverse() {
 		opacity: Math.round(opacity * 1000) / 1000,
 		contrast: Math.round(((l1 + 0.05) / (l2 + 0.05)) * 1000) / 1000,
 		ctaChain: chain(confirm)?.problems ?? [],
-		noticeChain: chain(dialog.querySelector('[role="alert"]')),
-		noteChain: chain(dialog.querySelector('[role="note"]')),
-		noticeText: textPaint(dialog.querySelector('[role="alert"]')),
-		noteText: textPaint(dialog.querySelector('[role="note"]')),
+		noticeText: readTextOf(dialog.querySelector('[role="alert"]')),
+		noteText: readTextOf(dialog.querySelector('[role="note"]')),
 		notice: onTop(dialog.querySelector('[role="alert"]')),
 		note: onTop(dialog.querySelector('[role="note"]')),
 	};
@@ -505,8 +590,7 @@ for (const viewport of REVERSE_WIDTHS) {
 					expect.soft(enabled.rest.surface, `${label} dialog surface`).toBe(await page.evaluate(resolvedBackground, "bg-modal"));
 					expect.soft(enabled.rest.disabled, `${label} enabled`).toBe(false);
 					expect.soft(enabled.rest.background, `${label} colour`).toBe(await page.evaluate(resolvedBackground, fill));
-					expect.soft(enabled.rest.noteChain, `${label} note painted`).toEqual({ opacity: 1, problems: [] });
-					expect.soft(legibleText(enabled.rest.noteText), `${label} note text painted ${JSON.stringify(enabled.rest.noteText)}`).toBe(true);
+					expect.soft(readText(enabled.rest.noteText), `${label} note text`).toEqual(expect.objectContaining({ problems: [], legible: true }));
 					expect.soft(enabled.rest.note, `${label} note on top`).toBe(9);
 					if (desktop) {
 						const states = JSON.stringify([enabled.hover, enabled.press].map(({ contrast, opacity }) => ({ contrast, opacity })));
@@ -543,14 +627,8 @@ for (const viewport of REVERSE_WIDTHS) {
 					await updateFixturePosition(page, "BTC", patch);
 					await expect(page.locator('[role="dialog"]:visible [role="alert"]')).toBeVisible();
 					const reading = await page.evaluate(readReverse);
-					const painted = { opacity: 1, problems: [] };
-					expect.soft([reading.noticeChain, reading.noteChain], `${label} ${notice}: notice and note painted`).toEqual([painted, painted]);
-					expect
-						.soft(
-							[legibleText(reading.noticeText), legibleText(reading.noteText)],
-							`${label} ${notice}: notice and note text painted ${JSON.stringify([reading.noticeText, reading.noteText])}`,
-						)
-						.toEqual([true, true]);
+					const shown = expect.objectContaining({ problems: [], legible: true });
+					expect.soft([readText(reading.noticeText), readText(reading.noteText)], `${label} ${notice}: notice and note text`).toEqual([shown, shown]);
 					expect.soft([reading.notice, reading.note], `${label} ${notice}: notice and note on top`).toEqual([9, 9]);
 				}
 				await closePopups(page);
@@ -591,95 +669,6 @@ function readSwapWarnings(prefixes: readonly string[]) {
 				return hit !== null && (hit === element || element.contains(hit));
 			}).length;
 	};
-	const canvas = document.createElement("canvas");
-	canvas.width = 1;
-	canvas.height = 1;
-	const context = canvas.getContext("2d", { willReadFrequently: true });
-	if (!context) throw new Error("No canvas");
-	const alpha = (css: string) => {
-		context.clearRect(0, 0, 1, 1);
-		context.fillStyle = "#000";
-		context.fillStyle = css;
-		context.fillRect(0, 0, 1, 1);
-		return context.getImageData(0, 0, 1, 1).data[3] / 255;
-	};
-	const outside = (rect: DOMRect, box: { left: number; right: number; top: number; bottom: number }, axis: "x" | "y") =>
-		axis === "x" ? rect.left < box.left - 0.5 || rect.right > box.right + 0.5 : rect.top < box.top - 0.5 || rect.bottom > box.bottom + 0.5;
-	/**
-	 * Whether every character of the warning is painted, traced from each text node's own parent (an inner wrapper
-	 * can clip as well as the paragraph): no line clamp or ellipsis on that chain, no content overflowing a clipping
-	 * axis of an element inside the warning, and every character Range inside every ancestor that clips it on that
-	 * axis (`hidden` / `clip`). A scrolling ancestor (`auto` / `scroll`) does not hide text for good, so a Range
-	 * outside its visible area is reported apart, in `outsideScroller`, and asserted only where the warning must be
-	 * on the first screen.
-	 */
-	const clipped = (warning: Element) => {
-		const problems: string[] = [];
-		const outsideScroller: string[] = [];
-		const rectsByElement = new Map<Element, DOMRect[]>();
-		const walker = document.createTreeWalker(warning, NodeFilter.SHOW_TEXT);
-		for (let node = walker.nextNode(); node; node = walker.nextNode()) {
-			const text = node.textContent ?? "";
-			for (let index = 0; index < text.length; index += 1) {
-				if (!text[index].trim()) continue;
-				const range = document.createRange();
-				range.setStart(node, index);
-				range.setEnd(node, index + 1);
-				const rect = range.getBoundingClientRect();
-				if (rect.width === 0 || rect.height === 0) {
-					problems.push(`«${text[index]}» has no box`);
-					continue;
-				}
-				for (let element = node.parentElement; element && element !== document.body; element = element.parentElement) {
-					rectsByElement.set(element, [...(rectsByElement.get(element) ?? []), rect]);
-				}
-			}
-		}
-		for (const [element, rects] of rectsByElement) {
-			const style = getComputedStyle(element);
-			const name = element === warning ? "the warning" : element.tagName.toLowerCase();
-			if (style.webkitLineClamp !== "none" && style.webkitLineClamp !== "") problems.push(`line clamp ${style.webkitLineClamp} on ${name}`);
-			if (style.textOverflow === "ellipsis") problems.push(`ellipsis on ${name}`);
-			const box = element.getBoundingClientRect();
-			const visibleArea = {
-				left: box.left + element.clientLeft,
-				right: box.left + element.clientLeft + element.clientWidth,
-				top: box.top + element.clientTop,
-				bottom: box.top + element.clientTop + element.clientHeight,
-			};
-			for (const [axis, overflow, content, client] of [
-				["x", style.overflowX, element.scrollWidth, element.clientWidth],
-				["y", style.overflowY, element.scrollHeight, element.clientHeight],
-			] as const) {
-				if (overflow === "visible") continue;
-				if (warning.contains(element) && content > client + 1) problems.push(`content ${content} in ${client} on ${axis} of ${name}`);
-				if (/hidden|clip/.test(overflow)) {
-					if (rects.some((rect) => outside(rect, box, axis))) problems.push(`text outside ${name} on ${axis}`);
-				} else if (rects.some((rect) => outside(rect, visibleArea, axis))) {
-					const worst = Math.max(...rects.map((rect) => (axis === "x" ? Math.max(visibleArea.left - rect.left, rect.right - visibleArea.right) : Math.max(visibleArea.top - rect.top, rect.bottom - visibleArea.bottom))));
-					outsideScroller.push(`text ${Math.round(worst * 10) / 10}px outside scrolling ${name} on ${axis}`);
-				}
-			}
-		}
-		return { problems: [...new Set(problems)], outsideScroller: [...new Set(outsideScroller)] };
-	};
-	/** The faintest glyph fill and opacity product of the warning, per text node (see `textPaint` in `readReverse`). */
-	const textPaint = (warning: Element) => {
-		let fill = 1;
-		let product = 1;
-		const walker = document.createTreeWalker(warning, NodeFilter.SHOW_TEXT);
-		for (let node = walker.nextNode(); node; node = walker.nextNode()) {
-			if (!node.textContent?.trim() || !node.parentElement) continue;
-			const style = getComputedStyle(node.parentElement);
-			fill = Math.min(fill, alpha(style.color), alpha(style.webkitTextFillColor));
-			let opacity = 1;
-			for (let ancestor: Element | null = node.parentElement; ancestor; ancestor = ancestor.parentElement) {
-				opacity *= Number.parseFloat(getComputedStyle(ancestor).opacity);
-			}
-			product = Math.min(product, opacity);
-		}
-		return { fill: Math.round(fill * 1000) / 1000, opacity: Math.round(product * 1000) / 1000 };
-	};
 	const warnings = prefixes.map((prefix) => ({
 		prefix,
 		warning: [...dialog.querySelectorAll("p")].find((element) => element.textContent?.trim().startsWith(prefix)),
@@ -694,14 +683,16 @@ function readSwapWarnings(prefixes: readonly string[]) {
 	const before = warnings.map(({ prefix, warning }) => {
 		if (!warning) return { prefix, found: false };
 		const box = warning.getBoundingClientRect();
-		const { problems, outsideScroller } = clipped(warning);
+		const { problems, outsideScroller, paint } = (window as unknown as { __readText: (subject: Element) => TextReading }).__readText(
+			warning,
+		);
 		return {
 			prefix,
 			found: true,
 			visible: warning.checkVisibility({ visibilityProperty: true, opacityProperty: true }),
 			sized: box.width > 0 && box.height > 0,
 			clipped: problems,
-			paint: textPaint(warning),
+			paint,
 			outsideScroller,
 			firstScreen: ninePoints(warning),
 		};
@@ -740,7 +731,7 @@ for (const viewport of SWAP_VIEWPORTS) {
 						expect.objectContaining({ found: true, visible: true, sized: true, clipped: [], reachable: 9 }),
 					);
 					if ("paint" in reading) {
-						expect.soft(legibleText(reading.paint), `${label} «${reading.prefix}» text painted ${JSON.stringify(reading.paint)}`).toBe(true);
+						expect.soft(reading.paint, `${label} «${reading.prefix}» glyph fill × opacity`).toBeGreaterThanOrEqual(LEGIBLE_TEXT_MINIMUM);
 					}
 					if (viewport.firstScreen && "firstScreen" in reading) {
 						expect

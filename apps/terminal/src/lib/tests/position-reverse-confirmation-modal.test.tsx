@@ -381,7 +381,17 @@ describe("PositionReverseConfirmationModal", () => {
 			);
 			expect(element?.getAttribute("aria-hidden")).toBeNull();
 			expect(element?.hasAttribute("hidden")).toBe(false);
-			expect(element?.getAttribute("style") ?? "").not.toMatch(/visibility|display|opacity|color/);
+			const inline = (element?.getAttribute("style") ?? "")
+				.split(";")
+				.map((declaration) => declaration.split(":")[0].trim().toLowerCase())
+				.filter(Boolean);
+			expect(
+				inline.filter((property) =>
+					["visibility", "display", "opacity", "color", "-webkit-text-fill-color", "filter", "clip-path"].includes(
+						property,
+					),
+				),
+			).toEqual([]);
 		}
 		const confirm = getButton(container, "Sell / Short");
 		expect(confirm.disabled).toBe(false);

@@ -1,12 +1,14 @@
-import { readdirSync, readFileSync, statSync } from "node:fs";
-import { dirname, join, resolve } from "node:path";
+import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
+import { dirname, join, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
+import ts from "typescript";
 import { describe, expect, it } from "vitest";
 
 const TEST_DIR = dirname(fileURLToPath(import.meta.url));
 const SRC_DIR = resolve(TEST_DIR, "../..");
 const STYLES = readFileSync(resolve(SRC_DIR, "styles.css"), "utf8");
-const CARD = readFileSync(resolve(SRC_DIR, "components/trade/mobile/mobile-position-card.tsx"), "utf8");
+const CARD_PATH = resolve(SRC_DIR, "components/trade/mobile/mobile-position-card.tsx");
+const CARD = readFileSync(CARD_PATH, "utf8");
 const ONE_ROW = "@position-card-one-row/position-card:";
 
 function sourceFiles(directory: string): string[] {
@@ -116,17 +118,6 @@ describe("phone position card header layouts", () => {
 		]);
 		expect(header).toContain("flex-wrap");
 		expect(CARD).not.toMatch(/flex-nowrap|flex-wrap-reverse/);
-		// The allowlist above only holds if the header and the PNL column take the constants as they are: the one
-		// header element binds `className={MOBILE_POSITION_HEADER_GRID_CLASS}` and nothing else (no `cn()` around it,
-		// no spread), and neither constant is used anywhere else in the file.
-		const headers = [...CARD.matchAll(/<MobileDisclosureHeader\b([^>]*)>/g)].map((match) => match[1]);
-		expect(headers).toHaveLength(1);
-		expect([...headers[0].matchAll(/\bclassName=(\{[^}]*\}|"[^"]*")/g)].map((match) => match[1])).toEqual([
-			"{MOBILE_POSITION_HEADER_GRID_CLASS}",
-		]);
-		expect(headers[0]).not.toMatch(/\{\s*\.\.\./);
-		expect(CARD.match(/\bMOBILE_POSITION_HEADER_GRID_CLASS\b/g)).toHaveLength(2);
-		expect(CARD.match(/\bMOBILE_POSITION_PNL_COLUMN_CLASS\b/g)).toHaveLength(2);
 		expect(header.filter((token) => /grid-cols|col-span|col-start|row-span|minmax\(/.test(token))).toEqual([]);
 		expect(
 			[...header, ...column, ...pnl].filter((token) =>
@@ -137,5 +128,101 @@ describe("phone position card header layouts", () => {
 			'data-position-column="market" className={cn("flex items-center gap-[7px]", MOBILE_POSITION_COLUMN_CLASS)}',
 		);
 		expect(CARD).toContain('data-position-column="size" className={MOBILE_POSITION_COLUMN_CLASS}');
+	});
+
+	/**
+	 * The allowlist above only holds if the rendered header and PNL column take the constants as they are. Read from
+	 * the TypeScript syntax tree: the one `MobileDisclosureHeader` opening tag has no spread and binds `className` to
+	 * the header constant itself (no `cn()`), the PNL column binds its constant the same way, each constant is a
+	 * single string literal used exactly once, and `MobileDisclosureHeader` is imported under its own name from the
+	 * expected module. Any form this test does not read fails it.
+	 */
+	it("binds the header and the PNL column to the class constants as they are", () => {
+		const source = ts.createSourceFile(
+			"mobile-position-card.tsx",
+			CARD,
+			ts.ScriptTarget.Latest,
+			true,
+			ts.ScriptKind.TSX,
+		);
+		const nodes: ts.Node[] = [];
+		const collect = (node: ts.Node) => {
+			nodes.push(node);
+			node.forEachChild(collect);
+		};
+		collect(source);
+		const openingTags = nodes.filter(
+			(node): node is ts.JsxOpeningElement | ts.JsxSelfClosingElement =>
+				ts.isJsxOpeningElement(node) || ts.isJsxSelfClosingElement(node),
+		);
+		const attribute = (tag: ts.JsxOpeningElement | ts.JsxSelfClosingElement, name: string) =>
+			tag.attributes.properties.filter(
+				(property): property is ts.JsxAttribute =>
+					ts.isJsxAttribute(property) && property.name.getText(source) === name,
+			);
+		const boundIdentifier = (tag: ts.JsxOpeningElement | ts.JsxSelfClosingElement) => {
+			const classNames = attribute(tag, "className");
+			if (classNames.length !== 1) return `${classNames.length} className attributes`;
+			const initializer = classNames[0].initializer;
+			if (!initializer || !ts.isJsxExpression(initializer) || !initializer.expression)
+				return initializer?.getText(source);
+			return ts.isIdentifier(initializer.expression)
+				? initializer.expression.text
+				: initializer.expression.getText(source);
+		};
+
+		const headers = openingTags.filter((tag) => tag.tagName.getText(source) === "MobileDisclosureHeader");
+		expect(headers).toHaveLength(1);
+		expect(headers[0].attributes.properties.filter(ts.isJsxSpreadAttribute)).toHaveLength(0);
+		expect(headers[0].attributes.properties.every(ts.isJsxAttribute)).toBe(true);
+		expect(boundIdentifier(headers[0])).toBe("MOBILE_POSITION_HEADER_GRID_CLASS");
+
+		const pnlColumns = openingTags.filter((tag) =>
+			attribute(tag, "data-position-column").some((property) => property.initializer?.getText(source) === '"pnl"'),
+		);
+		expect(pnlColumns).toHaveLength(1);
+		expect(pnlColumns[0].attributes.properties.filter(ts.isJsxSpreadAttribute)).toHaveLength(0);
+		expect(boundIdentifier(pnlColumns[0])).toBe("MOBILE_POSITION_PNL_COLUMN_CLASS");
+
+		for (const name of ["MOBILE_POSITION_HEADER_GRID_CLASS", "MOBILE_POSITION_PNL_COLUMN_CLASS"]) {
+			const declarations = nodes.filter(
+				(node): node is ts.VariableDeclaration => ts.isVariableDeclaration(node) && node.name.getText(source) === name,
+			);
+			expect(declarations, name).toHaveLength(1);
+			expect(
+				declarations[0].initializer && ts.isStringLiteral(declarations[0].initializer),
+				`${name} is one string literal`,
+			).toBe(true);
+			expect(
+				nodes.filter((node) => ts.isIdentifier(node) && node.text === name),
+				`${name}: declaration and one binding`,
+			).toHaveLength(2);
+		}
+
+		const imports = nodes.filter(ts.isImportDeclaration).flatMap((declaration) => {
+			const bindings = declaration.importClause?.namedBindings;
+			const named = bindings && ts.isNamedImports(bindings) ? bindings.elements : [];
+			const local = [
+				...named.filter((element) => element.name.text === "MobileDisclosureHeader"),
+				...(declaration.importClause?.name?.text === "MobileDisclosureHeader" ? [declaration.importClause] : []),
+				...(bindings && ts.isNamespaceImport(bindings) && bindings.name.text === "MobileDisclosureHeader"
+					? [bindings]
+					: []),
+			];
+			return local.map((binding) => ({ binding, specifier: (declaration.moduleSpecifier as ts.StringLiteral).text }));
+		});
+		expect(imports).toHaveLength(1);
+		const [{ binding, specifier }] = imports;
+		expect(ts.isImportSpecifier(binding) && binding.propertyName === undefined, "named import under its own name").toBe(
+			true,
+		);
+		const base = specifier.startsWith("@/")
+			? resolve(SRC_DIR, specifier.slice(2))
+			: resolve(dirname(CARD_PATH), specifier);
+		expect(specifier.startsWith(".") || specifier.startsWith("@/"), `${specifier} is a project path`).toBe(true);
+		const resolved = [`${base}.tsx`, `${base}.ts`, join(base, "index.tsx"), join(base, "index.ts")].find((path) =>
+			existsSync(path),
+		);
+		expect(resolved && relative(SRC_DIR, resolved)).toBe("components/trade/mobile/mobile-disclosure-header.tsx");
 	});
 });
