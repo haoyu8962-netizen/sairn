@@ -6,7 +6,12 @@ import type { Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { MOBILE_NAV_ITEMS } from "@/config/nav";
 import type { MarketCatalogState } from "@/lib/hyperliquid/markets/market-catalog-state";
-import { useOrderEntryActions, useOrderSize } from "@/stores/use-order-entry-store";
+import {
+	useOrderEntryActions,
+	useOrderSize,
+	useTpSlReturnDraft,
+	useTpSlReturnUnit,
+} from "@/stores/use-order-entry-store";
 import { createI18nRoot } from "./harness/react";
 
 interface TestToken {
@@ -643,5 +648,76 @@ describe("trade terminal page boot", () => {
 		testState.catalogState = catalogState();
 		renderPage();
 		expect(container.querySelector('nav [aria-current="page"]')).toBe(active);
+	});
+
+	describe("TP/SL return drafts belong to one mount of the trading page", () => {
+		let probe: { unit: unknown; draft: unknown } = { unit: null, draft: null };
+		let probeContainer: HTMLDivElement;
+		let probeRoot: Root;
+
+		function Probe() {
+			probe = { unit: useTpSlReturnUnit("tp"), draft: useTpSlReturnDraft("sl") };
+			return null;
+		}
+
+		function seedDrafts() {
+			act(() => {
+				draftActions.claimTpSlReturnContext("BTC|USDC");
+				draftActions.setTpSlReturnUnit("tp", { contextKey: "BTC|USDC", unit: "collateral" });
+				draftActions.setTpSlReturnDraft("sl", {
+					contextKey: "BTC|buy|USDC",
+					value: "0.",
+					intermediateErrorRevealed: false,
+				});
+			});
+			expect(probe.unit).not.toBeNull();
+			expect(probe.draft).not.toBeNull();
+		}
+
+		beforeEach(() => {
+			probeContainer = document.createElement("div");
+			probeRoot = createI18nRoot(probeContainer);
+			act(() => probeRoot.render(<Probe />));
+			testState.catalogState = catalogState();
+			testState.markets = [BTC_MARKET];
+		});
+
+		afterEach(() => {
+			act(() => probeRoot.unmount());
+		});
+
+		it("keeps them when the page switches between its desktop and phone trees", () => {
+			renderPage();
+			seedDrafts();
+			testState.isMobile = true;
+			renderPage();
+			testState.isMobile = false;
+			renderPage();
+			expect(probe.unit).not.toBeNull();
+			expect(probe.draft).not.toBeNull();
+		});
+
+		it("drops them when the page unmounts and comes back on the same market", () => {
+			renderPage();
+			seedDrafts();
+			act(() => root.render(<div />));
+			act(() => root.render(<TradeTerminalPage />));
+			expect(probe.unit).toBeNull();
+			expect(probe.draft).toBeNull();
+		});
+
+		it("drops them when the catalog error branch replaces the page content", () => {
+			renderPage();
+			seedDrafts();
+			testState.catalogState = catalogState({ status: "error", error: new Error("failed"), isStale: true });
+			testState.markets = [];
+			renderPage();
+			expect(container.querySelector('[data-testid="terminal-boot-error"]')).not.toBeNull();
+			testState.catalogState = catalogState();
+			testState.markets = [BTC_MARKET];
+			renderPage();
+			expect(probe.unit).toBeNull();
+			expect(probe.draft).toBeNull();
+		});
 	});
 });

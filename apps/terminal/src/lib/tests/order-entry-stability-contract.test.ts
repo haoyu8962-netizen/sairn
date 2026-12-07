@@ -35,7 +35,7 @@ const FILES = {
 
 /** Tokens that cut, hide, shrink to a fixed box or move content out of flow; `after:` / `before:` tokens are pseudo-element hit areas and are not read. */
 const CLIPPING_TOKEN =
-	/^(?:truncate|text-ellipsis|text-clip|overflow(?:-[xy])?-(?:hidden|clip|auto|scroll)|line-clamp-.+|opacity-0|invisible|hidden|sr-only|collapse|h-.+|max-h-.+|max-w-(?!full$).+|w-(?!full$).+|size-.+|leading-0|order-.+|absolute|fixed|sticky|-?translate-.+|-?top-.+|-?bottom-.+|-?inset-.+|-?m[trblxyse]?-(?!auto$).+)$/u;
+	/^(?:truncate|text-ellipsis|text-clip|overflow(?:-[xy])?-(?:hidden|clip|auto|scroll)|line-clamp-.+|opacity-0|invisible|hidden|sr-only|collapse|h-.+|max-h-.+|max-w-(?!full$).+|w-(?!full$).+|size-.+|leading-0|order-.+|absolute|fixed|sticky|-?translate-.+|-?top-.+|-?bottom-.+|-?inset-.+|-?m[trblxyse]?-(?!auto$).+|text-transparent|\[clip-path:.+\]|clip-.+|mask-.+|\[mask.*\]|\[opacity:.+\]|\[color:transparent\])$/u;
 
 /** Registered exceptions: token, where, why, expected count. */
 const CLIPPING_EXCEPTIONS = [
@@ -131,11 +131,34 @@ function classTokens(file: ts.SourceFile, initializer: ts.JsxAttributeValue | un
 				argument.expression.text === "getValueColorClass" &&
 				imports.get("getValueColorClass") === FILES.valueColor
 			)
-				continue;
+				strings.push(...valueColorTokens());
 			else strings.push(stringOf(file, argument));
 		}
 	} else strings.push(stringOf(file, expression));
 	return strings.flatMap((value) => value.split(/\s+/u).filter(Boolean));
+}
+
+/** Every string the registered colour helper can return; each must be a single `text-` colour token. */
+function valueColorTokens(): string[] {
+	const helper = parse(FILES.valueColor);
+	const fn = localFunction(helper, "getValueColorClass");
+	if (!fn?.body) throw new Error("Missing getValueColorClass");
+	const values: string[] = [];
+	function collect(expression: ts.Expression) {
+		if (ts.isStringLiteral(expression) || ts.isNoSubstitutionTemplateLiteral(expression)) values.push(expression.text);
+		else if (ts.isConditionalExpression(expression)) {
+			collect(expression.whenTrue);
+			collect(expression.whenFalse);
+		} else throw new Error(`Unreadable return ${expression.getText()} in getValueColorClass`);
+	}
+	for (const statement of fn.body.statements)
+		if (ts.isReturnStatement(statement) && statement.expression) collect(statement.expression);
+	const tokens = values.flatMap((value) => value.split(/\s+/u).filter(Boolean));
+	expect(tokens.length).toBeGreaterThan(0);
+	for (const token of tokens)
+		if (!/^text-[a-z-]+$/u.test(token) || token === "text-transparent")
+			throw new Error(`getValueColorClass can return ${token}, which is not a colour token`);
+	return tokens;
 }
 
 function baseToken(token: string): string | null {
@@ -151,13 +174,39 @@ interface Finding {
 }
 
 /** Class tokens of every JSX element under `root` that cut or hide content; any `style` or spread fails unless allowed. */
+/** Spread attributes that are registered: where, the exact spread, why. */
+const SPREAD_EXCEPTIONS = [
+	{
+		file: "components/trade/mobile/mobile-trade-available-view.tsx",
+		spread: "{...props}",
+		why: "button props (onClick, title, ref, style); className is written after it, and the one caller passes no className (checked below)",
+	},
+] as const;
+
 function clippingTokensUnder(
 	root: ts.Node,
 	allowStyle: (attribute: ts.JsxAttribute) => boolean = () => false,
+	visited: Set<ts.Node> = new Set(),
 ): Finding[] {
 	const file = root.getSourceFile();
 	const findings: Finding[] = [];
 	function visit(node: ts.Node) {
+		if (ts.isJsxSpreadAttribute(node)) {
+			const registered = SPREAD_EXCEPTIONS.some(
+				(exception) => file.fileName === resolve(SRC, exception.file) && node.getText() === exception.spread,
+			);
+			if (!registered) throw new Error(`Unregistered spread ${node.getText()} at ${where(node)}`);
+		}
+		if (ts.isJsxOpeningElement(node) || ts.isJsxSelfClosingElement(node)) {
+			const tag = node.tagName.getText();
+			if (/^[A-Z]/u.test(tag)) {
+				const local = localFunction(file, tag);
+				if (local && !visited.has(local)) {
+					visited.add(local);
+					findings.push(...clippingTokensUnder(local, allowStyle, visited));
+				}
+			}
+		}
 		if (ts.isJsxAttribute(node)) {
 			const name = node.name.getText();
 			if (name === "className")
@@ -171,6 +220,13 @@ function clippingTokensUnder(
 	}
 	visit(root);
 	return findings;
+}
+
+function localFunction(file: ts.SourceFile, name: string): ts.FunctionDeclaration | undefined {
+	return file.statements.find(
+		(statement): statement is ts.FunctionDeclaration =>
+			ts.isFunctionDeclaration(statement) && statement.name?.text === name,
+	);
 }
 
 function findFunction(file: ts.SourceFile, name: string): ts.FunctionDeclaration {
@@ -243,6 +299,15 @@ describe("order-entry stability contract", () => {
 		const style = attribute(use, "style");
 		expect(style && isHoldStyle(style), "the phone row takes only the gesture hold as style").toBe(true);
 		expect(attribute(use, "ref")?.initializer?.getText()).toBe("{availableRowRef}");
+		expect(attribute(use, "className"), "the caller passes no className through the spread").toBeUndefined();
+		const button = jsxElementsNamed(component, "button")[0];
+		if (!button) throw new Error("Missing the available button");
+		const properties = attributesOf(button).properties.map((property) =>
+			ts.isJsxSpreadAttribute(property) ? "spread" : property.name.getText(),
+		);
+		expect(properties.indexOf("className"), "className is written after the spread").toBeGreaterThan(
+			properties.indexOf("spread"),
+		);
 	});
 
 	it("keeps the desktop available row, its value and its Swap entry free of clipping classes", () => {
@@ -258,6 +323,9 @@ describe("order-entry stability contract", () => {
 		if (!ts.isJsxElement(hold)) throw new Error("The available row is not wrapped by its gesture hold");
 		expect(attribute(hold, "data-slot")?.initializer?.getText()).toBe('"trade-available-row-hold"');
 		expect(attribute(hold, "ref")?.initializer?.getText()).toBe("{availableRowRef}");
+		const holdStyle = attribute(hold, "style");
+		expect(holdStyle && isHoldStyle(holdStyle), "the desktop hold carries the gesture hold style").toBe(true);
+		expect(fields.getFullText().match(/setAvailableRowHeldHeight\(/gu)).toHaveLength(1);
 		const swapAction = attribute(row, "action")?.initializer?.getText();
 		expect(swapAction).toBe("{getSwapAction()}");
 		const findings = [
@@ -280,8 +348,18 @@ describe("order-entry stability contract", () => {
 		expect(liveTokens).toContain("after:h-6");
 		expect(liveTokens).toContain("relative");
 		expect(liveTokens.filter((token) => /^(?:min-)?h-/u.test(token))).toEqual([]);
-		expect(attribute(placeholder, "aria-hidden")).toBeDefined();
-		expect(attribute(placeholder, "disabled")).toBeDefined();
+		const ariaHidden = attribute(placeholder, "aria-hidden");
+		expect(ariaHidden, "aria-hidden is present").toBeDefined();
+		expect(ariaHidden?.initializer, "aria-hidden is the bare boolean true").toBeUndefined();
+		expect(attribute(placeholder, "disabled")?.initializer).toBeUndefined();
+		expect(attribute(placeholder, "tabIndex")?.initializer?.getText()).toBe("{-1}");
+		const conditions = swap.body?.statements
+			.filter((statement): statement is ts.IfStatement => ts.isIfStatement(statement))
+			.map((statement) => statement.expression.getText());
+		expect(conditions, "the live Swap and the placeholder keep their exact conditions").toEqual([
+			"isConnected && !isBalanceAvailabilityBlocked && swapTargetToken",
+			"!isConnected || !swapSlotReserved",
+		]);
 		expect(classTokens(fields, attribute(placeholder, "className")?.initializer)).toContain("invisible");
 	});
 
@@ -309,6 +387,19 @@ describe("order-entry stability contract", () => {
 		});
 		expect(shapes).toEqual(["displayValidationError &&", "approvalError &&", "disabledReason ?", "cta"]);
 		for (const child of children.slice(0, 3)) expect(clippingTokensUnder(child)).toEqual([]);
+		const contents = children.slice(0, 3).map((child) => {
+			const element = jsxElementsNamed(child, "div")[0] ?? jsxElementsNamed(child, "output")[0];
+			if (!element || !ts.isJsxElement(element)) return "unreadable";
+			return element.children
+				.filter((node) => !(ts.isJsxText(node) && node.text.trim() === ""))
+				.map((node) => node.getText())
+				.join(" ");
+		});
+		expect(contents, "each feedback row renders its own message").toEqual([
+			"{displayValidationError}",
+			"{getApprovalErrorMessage(approvalError.cause)}",
+			"{buttonContent.disabledReason}",
+		]);
 	});
 
 	it("keeps the TP/SL return units and drafts in the shared order-entry draft", () => {

@@ -10,7 +10,7 @@
   "summary": "修复 C-R1（手机余额从起始侧被裁）、C-R2（桌面余额被持仓挤成省略号）、A-R3（桌面禁用原因让按钮上移 28px）、#12（TP/SL 收益单位与草稿跨 1000/1001px 丢失）、A-R6 的 Swap 撑高余额行与 C-R11 的 TWAP 分钟输入被挤到 15.3px；A-R4（手机校验行把按钮下推 56px）因修法要改边界外文档写明的位置而停下待决，A-R5 手机 TP/SL 提示（+17.8px）与 Scale 西语标签截断已复现未改。几何只有 Chromium 协议输入读数。",
   "thread": null,
   "baseCommit": "35cb02cbd8aaca44ff22d46b3b3552255a29dc3d",
-  "commits": ["44651dfea"],
+  "commits": ["44651dfea", "5018fbf99"],
   "sources": [
     { "path": "docs/order-entry-surface-parity.md" },
     { "path": "docs/layout-integrity.md" },
@@ -58,6 +58,15 @@
 - **源码契约读不懂就放过（minor）**：重写为 TypeScript 语法树契约，只接受登记的写法，模块解析到文件后比较；浏览器逐字符检查增加纵轴、内边距盒、不透明度与遮挡，并断言反馈行到按钮的渲染间距。
 - 夹具的桌面网格挂上产品的 `desktop-terminal-grid`，阿拉伯语整网格回归恢复；`parity` 文档第 58 行的旧句改到「历史说明」。
 - 新增浏览器用例：在断点往返后提交，比较输入框、确认弹窗与提交桩捕获的 TP/SL 价格。
+
+## 第二轮复审后返工（2026-12-07）
+
+第二轮复审（`.worklog/ui-ux-audit-2026-12-07/phase4-review-b2-round2-gpt-6.2-sol.md`，未入库）仍不通过，原因是默认网格 Scale 的内部滚动（已停下，由总控提请运营方决定，本轮未动）。其余三条：
+
+- **TP/SL 草稿跨同市场的页面重挂载恢复**：已修。草稿改由交易页面持有：`TradeTerminalContent` 卸载时调用新的 `releaseTpSlReturnDrafts`，所以离开交易路由、目录错误分支替换页面后回来，即使市场相同也回到默认单位；同一次页面挂载内桌面树与手机树之间仍延续。这是 `trade-terminal-page.tsx` 里一行 `useEffect`（超出原文件边界，已单列报告）。`trade-terminal-page-boot.test.tsx` 用真实页面钉住三种情况。
+- **源码契约放过未知样式**：未登记的展开属性直接失败；同文件里被调用的组件一并检查；颜色函数只能返回单个 `text-` 颜色；去绘制类（`text-transparent`、`clip-path`、`mask`）进入拒绝表；三条反馈行的内容绑定、Swap 两个分支的条件、占位的布尔 `aria-hidden`、桌面冻结 `style` 都按原文核对。浏览器逐字符检查补上颜色 alpha、`clip-path`、`clip`、`mask`。
+- **冻结断言漏掉按下那一帧**：改为比较按下前与按下后第一帧（内联高度等于按下前量到的高度、`overflow: hidden`），并新增 7 条结束路径矩阵（`pointercancel`、窗口失焦、Esc、窗口尺寸变化、文档隐藏、禁用、跨断点卸载），每条结束后断言内联高度与 `overflow` 已清空。
+- 新增手机提交用例：断点往返后比较手机输入框、确认弹窗与提交桩捕获的 TP/SL 价格。
 
 ## 后续与替代关系
 

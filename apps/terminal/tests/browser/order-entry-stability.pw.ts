@@ -53,11 +53,25 @@ async function clippedCharacters(row: Locator): Promise<string[]> {
 			if (!owner || owner.closest('[aria-hidden="true"]')) continue;
 			let opacity = 1;
 			let hidden = false;
+			const masked: string[] = [];
 			for (let element: Element | null = owner; element; element = element.parentElement) {
 				const style = getComputedStyle(element);
 				opacity *= Number.parseFloat(style.opacity);
 				if (style.visibility !== "visible" || style.display === "none") hidden = true;
+				if (style.clipPath !== "none") masked.push(`clip-path ${style.clipPath}`);
+				if (style.clip !== "auto" && style.clip !== "") masked.push(`clip ${style.clip}`);
+				const mask = style.maskImage || style.getPropertyValue("-webkit-mask-image");
+				if (mask && mask !== "none") masked.push(`mask ${mask}`);
 			}
+			const alpha = (color: string) => {
+				const match = /rgba?\(([^)]+)\)/u.exec(color);
+				if (!match) return color === "transparent" ? 0 : 1;
+				const parts = (match[1] ?? "").split(/[\s,/]+/u).filter(Boolean);
+				return parts.length > 3 ? Number.parseFloat(parts[3] ?? "1") : 1;
+			};
+			const ownerStyle = getComputedStyle(owner);
+			const fill = ownerStyle.getPropertyValue("-webkit-text-fill-color") || ownerStyle.color;
+			const paint = Math.min(alpha(ownerStyle.color), alpha(fill));
 			for (let index = 0; index < text.length; index += 1) {
 				if (/[\s\p{Cf}]/u.test(text[index] ?? "")) continue;
 				const range = document.createRange();
@@ -71,6 +85,8 @@ async function clippedCharacters(row: Locator): Promise<string[]> {
 				}
 				if (hidden) failures.push(`${label} is hidden`);
 				if (opacity < 0.5) failures.push(`${label} is painted at opacity ${opacity}`);
+				if (paint < 0.5) failures.push(`${label} is painted in a colour with alpha ${paint}`);
+				for (const reason of masked) failures.push(`${label} is masked by ${reason}`);
 				if (
 					box.left < -0.5 ||
 					box.right > window.innerWidth + 0.5 ||
@@ -428,14 +444,23 @@ const DRAG_CASES = [
 		width: 320,
 		query: "?locale=tr&market=builder-usdh",
 		scope: "[data-fixture-form]",
+		hold: '[data-slot="mobile-trade-available"]',
 		to: 12345678.12,
 	},
-	{ label: "phone 375px en", width: 375, query: "?locale=en", scope: "[data-fixture-form]", to: 123456789012345.12 },
+	{
+		label: "phone 375px en",
+		width: 375,
+		query: "?locale=en",
+		scope: "[data-fixture-form]",
+		hold: '[data-slot="mobile-trade-available"]',
+		to: 123456789012345.12,
+	},
 	{
 		label: "desktop 211px column ru",
 		width: 1440,
 		query: "?locale=ru&position=1.234&desktop-width=235",
 		scope: "[data-fixture-desktop]",
+		hold: '[data-slot="trade-available-row-hold"]',
 		to: 123456789012345.12,
 	},
 ] as const;
@@ -449,22 +474,43 @@ for (const dragCase of DRAG_CASES) {
 		const size = scope.locator('input[inputmode="decimal"]').first();
 		const row = scope.locator('[data-slot="mobile-trade-available"], [data-slot="trade-available-row"]').first();
 		await expect(slider).toBeAttached();
+		const hold = scope.locator(dragCase.hold).first();
 		const geometry = async () => ({
 			slider: await topOf(slider),
 			size: await topOf(size),
 			row: await row.evaluate((node) => node.getBoundingClientRect().height),
 		});
+		const holdState = () =>
+			hold.evaluate((node) => ({
+				height: (node as HTMLElement).style.height,
+				overflow: (node as HTMLElement).style.overflow,
+				box: node.getBoundingClientRect().height,
+			}));
 		const control = await slider.evaluate((node) => {
 			const rect = (node.parentElement ?? node).getBoundingClientRect();
 			return { x: rect.left + rect.width * 0.2, y: rect.top + rect.height / 2 };
 		});
+		const idle = await holdState();
+		expect(idle, "no hold before the gesture").toMatchObject({ height: "", overflow: "" });
+		const before = await geometry();
 		await page.mouse.move(control.x, control.y);
 		await page.mouse.down();
 		await page.mouse.move(control.x + 12, control.y, { steps: 3 });
 		await expect(scope.locator("[data-dragging]")).toHaveCount(1);
-		const before = await geometry();
+		const held = await holdState();
+		expect(held.overflow, "the row is held from the first frame of the gesture").toBe("hidden");
+		expect(Number.parseFloat(held.height), "held at the height measured when the gesture started").toBeCloseTo(
+			idle.box,
+			2,
+		);
+		expect(held.box, "holding does not change the row's height").toBeCloseTo(idle.box, 2);
+		const pressed = await geometry();
+		expect({ slider: pressed.slider, size: pressed.size }, "pressing does not move the slider").toEqual({
+			slider: before.slider,
+			size: before.size,
+		});
 		await setAvailableBalance(page, dragCase.to);
-		await expect(row).toContainText(/\d{3}[,.\s  ]\d{3}/u);
+		await expect(row).toContainText(/\d{3}[,.\s\u00a0\u202f]\d{3}/u);
 		await page.mouse.move(control.x + 16, control.y, { steps: 2 });
 		const during = await geometry();
 		await expect(scope.locator("[data-dragging]")).toHaveCount(1);
@@ -477,6 +523,69 @@ for (const dragCase of DRAG_CASES) {
 		await expect
 			.poll(async () => (await geometry()).row, "the row takes its natural height after release")
 			.toBeGreaterThan(before.row);
+	});
+}
+
+/** Every way a gesture ends without a release must also end the hold (docs/slider-interactions.md lists them). */
+const CANCEL_PATHS = [
+	"pointercancel",
+	"window-blur",
+	"escape",
+	"window-resize",
+	"document-hidden",
+	"disabled",
+	"breakpoint",
+] as const;
+
+for (const path of CANCEL_PATHS) {
+	test(`releases the held balance row when the gesture ends by ${path}`, async ({ page }) => {
+		await page.setViewportSize({ width: 375, height: 800 });
+		await openFixture(page, "?locale=en");
+		const form = page.locator("[data-fixture-form]");
+		const slider = form.locator('input[type="range"]').first();
+		const hold = form.locator('[data-slot="mobile-trade-available"]');
+		await expect(slider).toBeAttached();
+		const control = await slider.evaluate((node) => {
+			const rect = (node.parentElement ?? node).getBoundingClientRect();
+			return { x: rect.left + rect.width * 0.2, y: rect.top + rect.height / 2 };
+		});
+		await page.mouse.move(control.x, control.y);
+		await page.mouse.down();
+		await page.mouse.move(control.x + 12, control.y, { steps: 3 });
+		await expect(form.locator("[data-dragging]")).toHaveCount(1);
+		await expect(hold).toHaveCSS("overflow", "hidden");
+		if (path === "pointercancel")
+			await page.evaluate(() =>
+				document.dispatchEvent(new PointerEvent("pointercancel", { pointerId: 1, bubbles: true, isPrimary: true })),
+			);
+		else if (path === "window-blur") await page.evaluate(() => window.dispatchEvent(new Event("blur")));
+		else if (path === "escape") {
+			await slider.focus();
+			await page.keyboard.press("Escape");
+		} else if (path === "window-resize") await page.setViewportSize({ width: 390, height: 800 });
+		else if (path === "disabled") await setFunding(page, false, false);
+		else if (path === "document-hidden")
+			await page.evaluate(() => {
+				Object.defineProperty(document, "visibilityState", { configurable: true, get: () => "hidden" });
+				document.dispatchEvent(new Event("visibilitychange"));
+			});
+		else await page.setViewportSize({ width: 1001, height: 800 });
+		if (path === "breakpoint") {
+			const desktopHold = page.locator('[data-fixture-desktop] [data-slot="trade-available-row-hold"]');
+			await expect(desktopHold).toBeVisible();
+			expect(await desktopHold.evaluate((node) => (node as HTMLElement).style.cssText)).toBe("");
+			await page.setViewportSize({ width: 375, height: 800 });
+		}
+		await expect(form.locator("[data-dragging]")).toHaveCount(0);
+		await expect(hold).toBeVisible();
+		expect(
+			await hold.evaluate((node) => ({
+				height: (node as HTMLElement).style.height,
+				overflow: (node as HTMLElement).style.overflow,
+			})),
+			`${path} clears the hold`,
+		).toEqual({ height: "", overflow: "" });
+		await page.mouse.up();
 	});
 }
 
@@ -523,4 +632,51 @@ test("submits and confirms the TP/SL prices the fields show after a breakpoint r
 	await expect.poll(async () => JSON.parse((await captured.textContent()) ?? "[]").length).toBe(1);
 	const [order] = JSON.parse((await captured.textContent()) ?? "[]") as { tpPriceNum: number; slPriceNum: number }[];
 	expect([order?.tpPriceNum, order?.slPriceNum]).toEqual([Number(tp), Number(sl)]);
+});
+
+test("submits and confirms the TP/SL prices the phone fields show after a breakpoint remount", async ({ page }) => {
+	await page.setViewportSize({ width: 375, height: 900 });
+	await openFixture(page, "");
+	const form = page.locator("[data-fixture-form]");
+	await form.getByRole("button", { name: "Order type", exact: true }).click();
+	await page.getByRole("menuitem", { name: "Limit", exact: true }).click();
+	await form.getByRole("textbox", { name: "Price (USDC)", exact: true }).fill("100");
+	await form.getByRole("textbox", { name: "Size", exact: true }).fill("1");
+	await form.getByRole("checkbox", { name: "Take Profit / Stop Loss", exact: true }).check();
+	const unit = form.getByRole("combobox", { name: "Take profit return unit", exact: true });
+	await unit.click();
+	await expect(unit).toHaveAttribute("aria-expanded", "true");
+	await page
+		.locator(`[id="${await unit.getAttribute("aria-controls")}"]`)
+		.getByRole("option", { name: "$", exact: true })
+		.click();
+	await form.getByRole("textbox", { name: "Take profit return", exact: true }).fill("10");
+	await form.getByRole("textbox", { name: "Stop loss return", exact: true }).fill("20");
+	for (const width of [1001, 375]) await page.setViewportSize({ width, height: 900 });
+	const phone = page.locator("[data-fixture-form]");
+	const tp = await phone.getByRole("textbox", { name: "Take Profit", exact: true }).inputValue();
+	const sl = await phone.getByRole("textbox", { name: "Stop Loss", exact: true }).inputValue();
+	expect([Number(tp), Number(sl)]).toEqual([110, 98]);
+	await phone.locator('[data-slot="mobile-order-cta"] button').first().click();
+	const dialog = page.getByRole("dialog", { name: "Confirm Order" });
+	await expect(dialog).toBeVisible();
+	const confirmed = await dialog.evaluate((node) => {
+		const rowValue = (label: string) => {
+			const labelNode = [...node.querySelectorAll("*")].find((element) => element.textContent?.trim() === label);
+			return labelNode?.parentElement?.textContent?.replace(label, "").trim() ?? null;
+		};
+		return [rowValue("Take Profit"), rowValue("Stop Loss")];
+	});
+	expect(confirmed, "the phone confirmation shows the TP/SL prices the fields show").toEqual([
+		expect.stringContaining(tp),
+		expect.stringContaining(sl),
+	]);
+	await dialog.getByRole("button", { name: "Buy / Long", exact: true }).click();
+	const captured = page.getByRole("status", { name: "Captured orders", exact: true });
+	await expect.poll(async () => JSON.parse((await captured.textContent()) ?? "[]").length).toBe(1);
+	const [order] = JSON.parse((await captured.textContent()) ?? "[]") as { tpPriceNum: number; slPriceNum: number }[];
+	expect([order?.tpPriceNum, order?.slPriceNum], "the phone submission sends the prices it showed").toEqual([
+		Number(tp),
+		Number(sl),
+	]);
 });

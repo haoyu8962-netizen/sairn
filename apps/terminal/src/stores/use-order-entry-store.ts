@@ -98,6 +98,7 @@ interface OrderEntryActions {
 	setTpSlReturnUnit: (kind: TpSlKind, unit: TpSlReturnUnitDraft | null) => void;
 	setTpSlReturnDraft: (kind: TpSlKind, draft: TpSlReturnDraft | null) => void;
 	claimTpSlReturnContext: (contextKey: string) => void;
+	releaseTpSlReturnDrafts: () => void;
 	setTif: (tif: LimitTif) => void;
 
 	resetForm: () => void;
@@ -306,6 +307,8 @@ const useOrderEntryFormStore = create<OrderEntryFormStore>()((rawSet) => {
 				rawSet((state) =>
 					state.tpSlReturnContext === tpSlReturnContext ? state : { tpSlReturnContext, ...CLEARED_TP_SL_RETURN_DRAFTS },
 				),
+			// The trading page owns the drafts: they outlive its desktop/phone swap, not the page itself.
+			releaseTpSlReturnDrafts: () => rawSet({ tpSlReturnContext: null, ...CLEARED_TP_SL_RETURN_DRAFTS }),
 			setTif: (tif) => set({ tif }),
 
 			resetForm: () => rawSet((state) => ({ ...DEFAULT_FORM, draftRevision: state.draftRevision + 1 })),
