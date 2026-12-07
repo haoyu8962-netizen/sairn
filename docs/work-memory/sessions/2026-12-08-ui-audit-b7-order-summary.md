@@ -93,3 +93,65 @@
 - 订单录入 Playwright 整套（`CI=1`，端口 4431 的临时配置副本，清过 `.vite-mobile-trade-all-orders`）：首跑 179/180。失败的是批 2 用例「keeps the desktop available row height when the Swap entry appears (224px column, long balance, en, light)」，读到行高 17.5（期望 33.5），当时全量 Vitest 正同时在跑；单独重跑该用例所在组 6/6 通过。滑杆套件 22/22。
 - 变异：B1 七条（16、18、20、22、27、28、29）各被新增的 jsdom 断言拦下；B2 两条（23、26）被阿语精确文本用例拦下；A1 用例对四条变异变红（套用 S1 使登记的截断消失、Scale 金额改回 `$`、只在阿语加宽金额、只在 320px 加宽金额）。每条还原后都核对了文件哈希。
 - 未运行：两种配对的生产构建、`perf:startup`、Lambda / CSP 门。原因是本轮没有产品代码改动，产物与首轮读数对应的 `3dab7db64` 相同。`pnpm audit` 未运行，原因同上一段。
+
+## 第三轮：第二轮复审之后（2026-12-08，追加）
+
+第二轮复审（gpt-6.2-sol，未入库的 `.worklog/ui-ux-audit-2026-12-07/phase4-review-b7-round2-gpt-6.2-sol.md`）指出 `183719d80` 的新测试本身留了四条缺口、文档有三处写宽或写错。本轮只改测试与文档，产品文件和 `summary-row-view.tsx` 都没动；A1 仍等运营方决定。上文不改写，以下是更正和补充。
+
+### 对上文的更正
+
+- 第二轮一节第 69 行一带说「复审报告的阿语截断在同样输入下没有复现……原因未查明」，这个说法不对：两边用的是两套输入。本批的样本（数量 9、起止价 130,000 / 160,000）在 320px 读到阿语价值、保证金标签 `44/44`、`63/63`；首轮复审的样本（数量 9、起止价 12,345,678 / 24,680,123，价值 `166 616 104,50 USDH`）读到 `42/44`、`49/63`。两组读数都成立，差别来自金额大小。窄屏矩阵只用前一组输入，所以阿语的大额截断没有被用例覆盖，记为后续。
+- 第二轮一节第 81 行写阿语「断言每行 DOM 精确文本」，第二轮的实现其实只比较前四个值（`values.slice(0, 4)`），不含费用行。本轮改成断言行数与五行的标签和金额，见下文。
+- 第二轮门禁一节第 95 行写「产物与首轮读数对应的 `3dab7db64` 相同」，这个说法不对：构建 SHA 取自 `git rev-parse HEAD`，提交不同，构建身份就不同，而且那一轮没有重建。应读作：无产品文件改动，沿用首轮验证结论，本轮未重建。本轮同样如此。
+
+### 本轮改动（`order-entry-stability.pw.ts` 与 parity 文档）
+
+1. 恢复首轮的阿语 375px 用例（起止价 95 / 105，查除费用行外不出现 `$`、整个摘要字符未被裁切），逐字与 `3dab7db64` 相同。保留第二轮的 95.5 / 105.25 用例，改成断言行数（5）和每行的标签与金额（费用行在内）。
+2. 窄屏矩阵重写：
+   - 每个组合开一个新页面，只注入一次数字格式设置；用渲染出来的 Scale 价值（如 `1 305 000,00 USDH`）或 TWAP 费率的小数符号确认格式生效。
+   - 行按结构读取（摘要的唯一子元素下每行一个元素，各含标签和金额）并计数（Scale 5 行、TWAP 3 行），不按类名筛选。
+   - 每一行的金额都逐字符检查，登记行也一样。
+   - 登记表 `PENDING_LABEL_CUTS` 按「宽度 × 语言 × 订单类型 × 标签」列出，每个键在三种数字格式里逐格消耗：每格必须仍被截断，且可见宽度不低于登记的下限（本机 `clientWidth` 减 4px）。
+   - 两处离边界不足 1.5px 的边界行（`BORDERLINE_LABELS`：320px 阿语 Scale 费用标签、俄语 TWAP 费用标签，本机 56/56，各余 0.97 / 0.80px）不断言截或不截，只断言可见宽度下限 52px。离边界也近的两个登记项照写读数：320px 俄语 TWAP `Размер субордера` 差 2.78px，390px 俄语费用标签差 2.92px。字体变宽只会让它们截得更多。
+   - 读数都来自本机 macOS 无头 Chromium（阿语字形来自系统的 Geeza Pro），Linux 没有实测。
+3. USDC 单行用例改为断言 5 行、每行行高 20px（手写），且标签与金额在同一文字行上。
+4. 批 2 用例「Swap entry appears」的两次读数之前，各加一处等待：先加载四种字重的 IBM Plex Sans Variable，再等 `document.fonts.ready`，最后用 `document.fonts.check` 确认。这是批 2 那段代码里唯一的改动，断言、期望值和采样都没动。
+5. 规格的四类注释、parity 文档的采样说明和 A1 一段都按上面的实际断言重写了，并写明两套阿语输入。
+
+### 变异重放（每条注入后先看过 `git diff --stat`，还原后核对文件哈希）
+
+- 复审点名的各条：
+  - `arabic-legacy-dollar`：红，恢复的旧用例等不到 `USDH`。
+  - `arabic-legacy-clip`：红，旧用例的 `clippedCharacters` 报 `masked by clip-path`。
+  - `arabic-extra-dollar-row`：红，旧用例读到 `Extra1 $`；95.5 / 105.25 用例的行数断言也红，4 条失败。
+  - `pending-hidden-value`：红，`value of "Order Value" … painted at opacity 0`。
+  - `pending-only-ellipsis`：红，`"Order Value" keeps 12px, less than 51px`。
+  - `pending-one-format-fixed`：红，`375px ru de-DE scale light: registered cut "Стоимость ордера" is whole`。
+  - `hidden-unregistered-row`：红，`"سعر البداية" is cut` 加逐字符 `clipped by … overflow-hidden`。
+  - `usdc-all-rows-two-lines`：红，`Expected 20, Received 44`。
+  - `narrow-format-inert`：红，期望 `1.305.000,00 USDH`，读到 `1,305,000.00 USDH`。
+- `font-metrics-01`：绿，两处边界行不再误报。另加的 `borderline-heavy-cut`（把 320px 俄语 TWAP 费用标签压到 12px）：红，`keeps 12px, less than 52px`，所以把边界行截掉一大截不会漏掉。边界行漏掉的只有 4px 以内的轻微截断，这是有意的容差。
+- 首轮与第二轮的抽查：
+  - jsdom 拦下：16、18、20、22、27、28、29；
+  - 浏览器拦下：19（期望 `… USDH`，读到 `$100.00`）、23、26；
+  - 套用 S1：红，`registered cut "Order Value" is whole`。
+- Swap 用例的字体时序：在仓库外的临时规格里，第一次导航后等 2 秒，第二次导航把 `.woff2` 延迟 1.4 秒并关闭缓存。没有字体等待的两例（明暗）失败：17.5 / 149.5 对 33.5 / 165.5，与复审读数相同；加了等待的两例通过。连跑五轮的读数见门禁。
+
+### 未运行
+
+- 全量 Vitest、两种配对的生产构建、`perf:startup`、Lambda / CSP、`pnpm audit`：本轮没有产品文件改动，沿用首轮验证结论，本轮未重建。
+
+### 后续
+
+- 阿语大额截断（复审样本 12,345,678 / 24,680,123 × 9，读到 `42/44`、`49/63`）没有用例覆盖，随 A1 的决定一起处理。
+- 登记表与边界行要在 Linux（CI 的 Ubuntu 24.04）上量一次；在那之前，CI 上登记项如果「不再被截」就会误红，要按 Linux 读数更新。
+
+### 第三轮的门禁读数
+
+- `pnpm check`、`pnpm typecheck`、`git diff --check` 通过。改到的四个 Vitest 文件（`order-summary`、`twap-order-summary`、`order-summary-units`、`twap-i18n`）35/35，本轮没有改它们。
+- 订单录入 Playwright 整套（`CI=1`，端口 4431 的临时配置副本，清过 `.vite-mobile-trade-all-orders`，`--workers=3`）首跑 181/181。
+- 窄屏矩阵、三条阿语用例和 USDC 单行用例在 `--workers=2` 下连跑三轮，每轮 8/8。
+- 批 2 的 Swap 用例（224px、长余额、英文，明暗两例）`--repeat-each=5`，10/10。
+- 临时规格：带字体等待的一组在字体延迟 1.4 秒时 `--repeat-each=5`，10/10；不带等待的一组首跑两例都失败（见上文）。
+- 滑杆套件 22/22。`memory:check`、`memory:test` 见提交前的运行。
+- 边界说明：浏览器读数都来自本机 macOS 无头 Chromium，输入是 Playwright 协议输入。

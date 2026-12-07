@@ -352,6 +352,12 @@ for (const swapCase of SWAP_CASES) {
 				await openFixture(page, query, theme);
 				const row = page.locator('[data-fixture-desktop] [data-slot="trade-available-row"]');
 				await expect(row).toBeVisible();
+				await page.evaluate(async () => {
+					const faces = ["400", "500", "600", "700"].map((weight) => `${weight} 13px "IBM Plex Sans Variable"`);
+					await Promise.all(faces.map((face) => document.fonts.load(face, "0123456789 USDH")));
+					await document.fonts.ready;
+					if (!faces.every((face) => document.fonts.check(face, "0123456789 USDH"))) throw new Error("fonts not ready");
+				});
 				readings.push(
 					await row.evaluate((node) => ({
 						height: node.getBoundingClientRect().height,
@@ -861,11 +867,14 @@ test("submits and confirms the TP/SL prices the phone fields show after a breakp
  * Summary units (docs/order-entry-surface-parity.md, 摘要的价格单位与费用行对照, 2026-12-08): a market quoted in another
  * token (the fixture's `builder-usdh` market) writes the summary's prices as bare numbers and its amounts in USDH on
  * both surfaces, and a USDC market keeps the dollar format it had. What each case asserts:
- * - exact text: the Scale start and end prices (both surfaces), and every row of the Arabic cases below;
+ * - exact text: the Scale start and end prices (both surfaces); in the Arabic cases with 95.5-105.25, the row count and
+ *   every label and value of the phone Scale summary, fee row included; in the narrow matrix, the Scale order value;
  * - shape only (`USDH_AMOUNT` / `DOLLAR_AMOUNT`): the order value and margin of the English cases;
- * - token only: no `$` in any row except the fee row, which still writes its amount in dollars;
- * - painted: `clippedCharacters` on the listed rows (every character inside its clipping ancestors, the viewport,
- *   unmasked and topmost at its centre). The desktop Scale case checks the start, end and order value rows only.
+ * - token only: no `$` in any row except the fee row, which still writes its amount in dollars (English cases and the
+ *   Arabic case with 95-105);
+ * - painted: `clippedCharacters` (every character inside its clipping ancestors and the viewport, unmasked, not
+ *   transparent and topmost at its centre) on the listed rows. The desktop Scale case checks the start, end and order
+ *   value rows only; the narrow matrix checks every value and every unregistered row (see its own comment).
  * Input path: Playwright protocol input and rendered readings in Chromium only.
  */
 const SUMMARY_PHONE_WIDTHS = [320, 375, 390] as const;
@@ -961,17 +970,69 @@ for (const theme of ["light", "dark"] as const) {
 	}
 }
 
+test("writes the phone scale summary in USDH in Arabic at 375px", async ({ page }) => {
+	await page.setViewportSize({ width: 375, height: 844 });
+	await openFixture(page, "?market=builder-usdh&locale=ar");
+	await expect(page.locator("html")).toHaveAttribute("dir", "rtl");
+	const form = page.locator("[data-fixture-form]");
+	await form.locator('[data-slot="mobile-order-type-trigger"], button[aria-haspopup="menu"]').first().click();
+	await page.getByRole("menuitem").last().click();
+	const scale = form.locator('[data-slot="trade-scale-fields"]');
+	await expect(scale).toBeVisible();
+	await form.getByRole("textbox").first().fill("1");
+	await scale.getByRole("textbox").nth(0).fill("95");
+	await scale.getByRole("textbox").nth(1).fill("105");
+	const summary = form.locator('[data-slot="mobile-order-summary"]');
+	await expect.poll(() => summary.innerText()).toContain("USDH");
+	for (const row of await priceAndAmountRows(summary)) expect(row).not.toContain("$");
+	expect(await clippedCharacters(summary)).toEqual([]);
+});
+
 /**
- * Arabic (right to left) crossed with the three number-format settings, exact DOM text. The painted order of
- * space-grouped numbers in a right-to-left line is a baseline bidi issue (docs/work-memory/sessions/
- * 2026-12-08-ui-audit-b7-order-summary.md) and is deliberately not asserted: only the DOM text and that no character
- * is clipped.
+ * The rows of a phone Scale or TWAP summary, found by structure (the summary's single child holds one element per
+ * row, each with a label and a value element), not by a class, so a row whose label loses its class is still read.
  */
-// Size 1 over 95.5-105.25 averages 100.375 (rounded 100.38); the margin is a tenth of it at the fixture's 10x.
-const ARABIC_SCALE_ROWS = {
-	"en-US": ["95.500", "105.25", "100.38 USDH", "10.04 USDH"],
-	"de-DE": ["95,500", "105,25", "100,38 USDH", "10,04 USDH"],
-	"fr-FR": ["95,500", "105,25", "100,38 USDH", "10,04 USDH"],
+async function readStructuredRows(summary: Locator) {
+	return summary.evaluate((root) => {
+		const container = root.children.length === 1 ? root.firstElementChild : null;
+		const rows = container ? [...container.children] : [];
+		return {
+			shape: rows.map((row) => row.children.length),
+			rows: rows.map((row) => {
+				const label = row.firstElementChild as HTMLElement | null;
+				const value = row.lastElementChild as HTMLElement | null;
+				const labelBox = label?.getBoundingClientRect();
+				const valueBox = value?.getBoundingClientRect();
+				return {
+					label: label?.textContent ?? "",
+					value: value?.textContent ?? "",
+					labelClient: label?.clientWidth ?? 0,
+					labelScroll: label?.scrollWidth ?? 0,
+					height: Math.round(row.getBoundingClientRect().height * 10) / 10,
+					sameLine: !!labelBox && !!valueBox && Math.abs(labelBox.top - valueBox.top) < 1,
+				};
+			}),
+		};
+	});
+}
+
+function structuredRow(summary: Locator, index: number): Locator {
+	return summary.locator(":scope > div > div").nth(index);
+}
+
+/**
+ * Arabic (right to left) crossed with the three number-format settings. Exact DOM text of the whole row set: the
+ * number of rows, every label and every value, the estimated-fee row included. The painted order of space-grouped
+ * numbers in a right-to-left line is a baseline bidi issue (docs/work-memory/sessions/
+ * 2026-12-08-ui-audit-b7-order-summary.md) and is deliberately not asserted; `clippedCharacters` checks that no
+ * character is clipped. Size 1 over 95.5-105.25 averages 100.375 (rounded 100.38); the margin is a tenth of it at the
+ * fixture's 10x, and the fee 0.045% of the value.
+ */
+const ARABIC_SCALE_LABELS = ["سعر البداية", "سعر النهاية", "قيمة الطلب", "الهامش المطلوب", "الرسوم المقدرة"] as const;
+const ARABIC_SCALE_VALUES = {
+	"en-US": ["95.500", "105.25", "100.38 USDH", "10.04 USDH", "0.0450% ($0.05)"],
+	"de-DE": ["95,500", "105,25", "100,38 USDH", "10,04 USDH", "0,0450% ($0,05)"],
+	"fr-FR": ["95,500", "105,25", "100,38 USDH", "10,04 USDH", "0,0450% ($0,05)"],
 } as const;
 
 async function setNumberFormat(page: Page, format: string) {
@@ -980,7 +1041,7 @@ async function setNumberFormat(page: Page, format: string) {
 	}, format);
 }
 
-for (const [format, expected] of Object.entries(ARABIC_SCALE_ROWS)) {
+for (const [format, values] of Object.entries(ARABIC_SCALE_VALUES)) {
 	test(`writes the exact phone scale summary in USDH in Arabic with ${format} at 375px`, async ({ page }) => {
 		await page.setViewportSize({ width: 375, height: 844 });
 		await setNumberFormat(page, format);
@@ -996,43 +1057,65 @@ for (const [format, expected] of Object.entries(ARABIC_SCALE_ROWS)) {
 		await scale.getByRole("textbox").nth(1).fill("105.25");
 		const summary = form.locator('[data-slot="mobile-order-summary"]');
 		await expect.poll(() => summary.innerText()).toContain("USDH");
-		const values = await summary.evaluate((root) =>
-			[...root.querySelectorAll("span.truncate")].map((label) => label.parentElement?.lastElementChild?.textContent),
+		const read = await readStructuredRows(summary);
+		expect(read.shape).toEqual([2, 2, 2, 2, 2]);
+		expect(read.rows.map((row) => [row.label, row.value])).toEqual(
+			ARABIC_SCALE_LABELS.map((label, index) => [label, values[index]]),
 		);
-		expect(values.slice(0, 4)).toEqual([...expected]);
 		expect(await clippedCharacters(summary)).toEqual([]);
 	});
 }
 
 /**
- * A1 of the 2026-12-08 review: a long USDH amount squeezes its label into an ellipsis on narrow phones. Every row's
- * label and value must stay whole (label `scrollWidth <= clientWidth`, and `clippedCharacters` on the row) except the
- * registered cuts below, for the Scale and TWAP phone summaries of the USDH market (size 9, 130,000 to 160,000, mark
- * 145,000), English, Arabic and Russian, the three number-format settings, light (dark at 320px with fr-FR). The
- * order button's top and the summary height are attached for the record; they are read after the inputs are filled.
+ * A1 of the 2026-12-08 review: a long USDH amount squeezes its label into an ellipsis on narrow phones. For the
+ * Scale and TWAP phone summaries of the USDH market (size 9, 130,000 to 160,000, mark 145,000), English, Arabic and
+ * Russian, the three number-format settings, light (dark at 320px with fr-FR), each combination on a fresh page with
+ * a single settings script:
+ * - the rows are read by structure and counted (Scale 5, TWAP 3);
+ * - the number format is checked on the rendered text (the Scale order value, the TWAP fee rate's decimal sign);
+ * - every value is checked with `clippedCharacters`, registered rows included;
+ * - an unregistered label must be whole (`scrollWidth <= clientWidth`, and `clippedCharacters` on the row);
+ * - a registered cut (`PENDING_LABEL_CUTS`) must still be cut in that exact cell (width, language, order, label,
+ *   format) and keep at least its listed visible width, so a fix in one format or a deeper cut fails;
+ * - a borderline row (`BORDERLINE_LABELS`, less than 1.5px either side in this machine's readings) is asserted
+ *   neither cut nor whole, only its visible width floor.
+ * The readings behind both lists are from headless Chromium on macOS (system Arabic glyphs from Geeza Pro); Linux has
+ * not been measured. The order button's top and the summary height are attached for the record.
  */
 const NARROW_LOCALES = ["en", "ar", "ru"] as const;
 const NUMBER_FORMATS = ["en-US", "de-DE", "fr-FR"] as const;
+const SCALE_ORDER_VALUE = {
+	"en-US": "1,305,000.00 USDH",
+	"de-DE": "1.305.000,00 USDH",
+	"fr-FR": "1 305 000,00 USDH",
+} as const;
+const DECIMAL_SIGN = { "en-US": ".", "de-DE": ",", "fr-FR": "," } as const;
 /**
- * Label cuts that are known and wait for a decision, per width, keyed `locale order label`. A fix or a new cut fails
- * the test, so this list has to be updated with the change that resolves an entry.
- * - Batch 2 already had these (the same cuts show on the USDC market): the Russian estimated-fee label of the Scale
- *   summary at every phone width, and at 320px the Russian TWAP size-per-suborder and Scale order-value labels.
- * - A1 of the 2026-12-08 review, introduced by batch 7's quote-token suffix: the Scale order value (English at 320px,
- *   Russian at 375 and 390px) and margin (Russian at 320px). The only fix measured that keeps both label and
- *   amount whole adds a line and moves the order button below the first screen at 375x667 in Russian, so it waits for
- *   the operator (docs/work-memory/sessions/2026-12-08-ui-audit-b7-order-summary.md, 第二轮).
+ * Known label cuts that wait for a decision, keyed `width locale order label`, each with the smallest visible label
+ * width it may keep (this machine's `clientWidth` minus 4px). Every key is expected cut in all three number formats.
+ * Readings (`clientWidth/scrollWidth`, en-US / de-DE / fr-FR):
+ * - batch 2 already had (the USDC market shows the same cuts): ru Scale estimated fee 57/102 at 320, 90/102 at 375,
+ *   99/102 at 390 (2.92px short); ru TWAP size per suborder 101/104 at 320 (2.78px short); ru Scale order value at 320;
+ * - A1, introduced by batch 7's quote-token suffix: en Scale order value 55/64, 55/64, 56/64 at 320; ru Scale order
+ *   value 55–56/103 at 320, 88–89/103 at 375, 97–98/103 at 390; ru Scale margin 65–66/70 at 320. The only fix measured
+ *   that keeps label and amount whole moves the order button below the first screen at 375x667 in Russian, so it
+ *   waits for the operator (docs/work-memory/sessions/2026-12-08-ui-audit-b7-order-summary.md, 第二轮).
  */
-const PENDING_LABEL_CUTS: Record<number, readonly string[]> = {
-	320: [
-		"en scale Order Value",
-		"ru scale Стоимость ордера",
-		"ru scale Треб. маржа",
-		"ru scale Ориент. комиссия",
-		"ru twap Размер субордера",
-	],
-	375: ["ru scale Стоимость ордера", "ru scale Ориент. комиссия"],
-	390: ["ru scale Стоимость ордера", "ru scale Ориент. комиссия"],
+const PENDING_LABEL_CUTS: Record<string, number> = {
+	"320 en scale Order Value": 51,
+	"320 ru scale Стоимость ордера": 51,
+	"320 ru scale Треб. маржа": 61,
+	"320 ru scale Ориент. комиссия": 53,
+	"320 ru twap Размер субордера": 97,
+	"375 ru scale Стоимость ордера": 84,
+	"375 ru scale Ориент. комиссия": 86,
+	"390 ru scale Стоимость ордера": 93,
+	"390 ru scale Ориент. комиссия": 95,
+};
+/** Labels within 1.5px of fitting on this machine (56/56 with 0.97px and 0.80px to spare), any format. */
+const BORDERLINE_LABELS: Record<string, number> = {
+	"320 ar scale الرسوم المقدرة": 52,
+	"320 ru twap Комиссии": 52,
 };
 
 async function openLongScaleOrTwap(page: Page, order: "scale" | "twap", locale: string, theme: Theme, market: string) {
@@ -1057,54 +1140,65 @@ async function openLongScaleOrTwap(page: Page, order: "scale" | "twap", locale: 
 	return form;
 }
 
-async function readSummaryRows(form: Locator) {
-	return form.locator('[data-slot="mobile-order-summary"]').evaluate((root) => {
+async function readCta(page: Page) {
+	return page.evaluate(() => {
 		const cta = document.querySelector('[data-slot="mobile-order-cta"] button')?.getBoundingClientRect();
+		const summary = document.querySelector('[data-fixture-form] [data-slot="mobile-order-summary"]');
 		return {
 			ctaTop: cta ? Math.round(cta.top * 10) / 10 : null,
-			summaryHeight: Math.round(root.getBoundingClientRect().height * 10) / 10,
-			rows: [...root.querySelectorAll("span.truncate")].map((label) => ({
-				label: label.textContent ?? "",
-				value: label.parentElement?.lastElementChild?.textContent ?? "",
-				labelWhole: label.scrollWidth <= label.clientWidth,
-				height: Math.round((label.parentElement?.getBoundingClientRect().height ?? 0) * 10) / 10,
-			})),
+			summaryHeight: summary ? Math.round(summary.getBoundingClientRect().height * 10) / 10 : null,
 		};
 	});
 }
 
 for (const width of SUMMARY_PHONE_WIDTHS) {
 	test(`keeps every phone scale and TWAP summary label and amount whole at ${width}px`, async ({ page }) => {
-		test.setTimeout(240_000);
-		await page.setViewportSize({ width, height: 844 });
+		test.setTimeout(300_000);
 		const readings: unknown[] = [];
 		const failures: string[] = [];
-		const seenPending = new Set<string>();
+		const expectedCuts = Object.keys(PENDING_LABEL_CUTS)
+			.filter((key) => key.startsWith(`${width} `))
+			.flatMap((key) => NUMBER_FORMATS.map((format) => `${key} ${format}`));
+		const seenCuts: string[] = [];
 		for (const locale of NARROW_LOCALES)
 			for (const format of NUMBER_FORMATS)
 				for (const order of ["scale", "twap"] as const) {
 					const theme: Theme = width === 320 && format === "fr-FR" ? "dark" : "light";
-					await page.addInitScript((value) => {
-						localStorage.setItem(
-							"global-settings-v2",
-							JSON.stringify({ version: 4, state: { numberFormatLocale: value } }),
-						);
-					}, format);
-					const form = await openLongScaleOrTwap(page, order, locale, theme, "&market=builder-usdh");
-					const summary = form.locator('[data-slot="mobile-order-summary"]');
-					await expect.poll(() => summary.innerText()).toMatch(order === "scale" ? /USDH/u : /\d/u);
-					const reading = await readSummaryRows(form);
-					readings.push({ locale, format, order, theme, ...reading });
-					const where = `${width}px ${locale} ${format} ${order} ${theme}`;
-					for (const row of reading.rows) {
-						const key = `${locale} ${order} ${row.label}`;
-						if ((PENDING_LABEL_CUTS[width] ?? []).includes(key)) {
-							if (!row.labelWhole) seenPending.add(key);
-							continue;
+					const combo = await page.context().newPage();
+					try {
+						await combo.setViewportSize({ width, height: 844 });
+						await setNumberFormat(combo, format);
+						const form = await openLongScaleOrTwap(combo, order, locale, theme, "&market=builder-usdh");
+						const summary = form.locator('[data-slot="mobile-order-summary"]');
+						await expect.poll(() => summary.innerText()).toMatch(order === "scale" ? /USDH/u : /%/u);
+						const read = await readStructuredRows(summary);
+						readings.push({ locale, format, order, theme, ...read, ...(await readCta(combo)) });
+						const where = `${width}px ${locale} ${format} ${order} ${theme}`;
+						expect(read.shape, where).toEqual(order === "scale" ? [2, 2, 2, 2, 2] : [2, 2, 2]);
+						if (order === "scale") expect(read.rows[2]?.value, where).toBe(SCALE_ORDER_VALUE[format]);
+						else expect(read.rows[2]?.value.startsWith(`0${DECIMAL_SIGN[format]}0`), where).toBe(true);
+						for (const [index, row] of read.rows.entries()) {
+							const key = `${width} ${locale} ${order} ${row.label}`;
+							const rowLocator = structuredRow(summary, index);
+							const valueLocator = rowLocator.locator(":scope > *").last();
+							for (const issue of await clippedCharacters(valueLocator))
+								failures.push(`${where}: value of "${row.label}": ${issue}`);
+							const floor = PENDING_LABEL_CUTS[key] ?? BORDERLINE_LABELS[key];
+							if (floor !== undefined) {
+								if (row.labelClient < floor)
+									failures.push(`${where}: "${row.label}" keeps ${row.labelClient}px, less than ${floor}px`);
+								if (key in PENDING_LABEL_CUTS) {
+									if (row.labelScroll > row.labelClient) seenCuts.push(`${key} ${format}`);
+									else failures.push(`${where}: registered cut "${row.label}" is whole`);
+								}
+								continue;
+							}
+							if (row.labelScroll > row.labelClient) failures.push(`${where}: "${row.label}" is cut`);
+							for (const issue of await clippedCharacters(rowLocator, { amount: false }))
+								failures.push(`${where}: ${issue}`);
 						}
-						if (!row.labelWhole) failures.push(`${where}: "${row.label}" is cut`);
-						const clipped = await clippedCharacters(summary.getByText(row.label, { exact: true }).locator("xpath=.."));
-						for (const issue of clipped) failures.push(`${where}: ${issue}`);
+					} finally {
+						await combo.close();
 					}
 				}
 		await test.info().attach(`summary rows ${width}px`, {
@@ -1112,21 +1206,21 @@ for (const width of SUMMARY_PHONE_WIDTHS) {
 			contentType: "application/json",
 		});
 		expect(failures).toEqual([]);
-		expect([...seenPending].sort(), "the listed pending cuts still occur").toEqual(
-			[...(PENDING_LABEL_CUTS[width] ?? [])].sort(),
-		);
+		expect(seenCuts.sort(), "every registered cut occurs once in each format").toEqual(expectedCuts.sort());
 	});
 }
 
-test("keeps a USDC scale summary on single-line rows where batch 2 fitted it", async ({ page }) => {
+test("keeps a USDC scale summary on five single-line rows where batch 2 fitted it", async ({ page }) => {
 	for (const width of SUMMARY_PHONE_WIDTHS) {
 		await page.setViewportSize({ width, height: 844 });
 		const form = await openLongScaleOrTwap(page, "scale", "en", "light", "");
 		const summary = form.locator('[data-slot="mobile-order-summary"]');
 		await expect.poll(() => summary.innerText()).toContain("$");
-		const reading = await readSummaryRows(form);
-		const single = reading.rows[0]?.height ?? 0;
-		expect(single).toBeGreaterThan(0);
-		for (const row of reading.rows) expect(row.height, `${width}px ${row.label}`).toBe(single);
+		const read = await readStructuredRows(summary);
+		expect(read.shape, `${width}px`).toEqual([2, 2, 2, 2, 2]);
+		for (const row of read.rows) {
+			expect(row.height, `${width}px ${row.label}`).toBe(20);
+			expect(row.sameLine, `${width}px ${row.label} label and value on one line`).toBe(true);
+		}
 	}
 });
