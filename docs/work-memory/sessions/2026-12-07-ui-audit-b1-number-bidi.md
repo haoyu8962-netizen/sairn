@@ -69,6 +69,34 @@ gpt-6.2-sol 复审（`.worklog/ui-ux-audit-2026-12-07/phase4-review-b1-gpt-6.2-s
 - **补跑的门**：`pnpm typecheck` 通过（0 个错误）；`pnpm check` 通过（1949 个文件）；`verify-chart-build` 在两份产物上都通过；`pnpm memory:check` 通过，`memory:test` 12/12；`test:cloudfront` 125/125；`build:lambda`、`check-lambda`、两个入口的 `node --check` 通过。两份完整生产构建都走完，包括预加载注入与内联脚本哈希：`false` 态总量 +3,821（余 6,179）、trade startup +5,542（余 4,458）、mobile runtime +8,068（余 1,932）、desktop runtime +9,021（余 **979**，低于 1,000 报警线，基线已如此，复审读到 986）、`trade-terminal-page` 131,857（余 1,015）、`api-wallet` 余 206、`vaults-page` 余 269；`true` 态总量 +6,492（余 3,508）、trade startup +6,526（余 3,474）、mobile +8,068、desktop +8,970（余 1,030）。`perf:startup`（`true` 态产物）：39 个 chunk / 1,318,661 gzip。全量 Vitest 结果见下一条。
 - **全量 Vitest**（有图表库，机器上另有四个批次在跑）：860 个文件中 856 通过、1 跳过、3 失败（4 个用例：`positions-panel-preload`、`chart-build-assets` 的源树摘要、`root-route-transition` 三例），全是 5 秒或 30 秒超时；三个文件用 `--maxWorkers=2 --testTimeout=30000` 单独重跑 53/53 通过。之前因缺图表库失败的四个文件（`chart-library-loader-handshake*`、`chart-build-assets`、`build-meta`）在这次全量里通过（`chart-build-assets` 的摘要用例在重跑中通过）。`number-bidi.pw.ts` 24/24（Chromium，`CI=1`）。
 
+### 第二轮复审后的收口（同日，第三个提交）
+
+第二轮 gpt-6.2-sol 复审（`.worklog/ui-ux-audit-2026-12-07/phase4-review-b1-round2-gpt-6.2-sol.md`，Git 忽略）确认产品修复与上一轮四条发现已关闭，提出五条发现，都在本批新增的测试基础设施上。按手册 §7「审不收敛时」收口：字体覆盖由真实浏览器读数保证，源码契约对读不懂的写法一律失败，文档只写测试实际覆盖的范围。本提交只改测试、夹具、测试基础设施与文档（`git diff --name-only 329fc5f5e..HEAD`），没有进入产物的文件。
+
+- **字体（major）**：浏览器用例经 DevTools 协议 `CSS.getPlatformFontsForNode` 读出 22 个数字样本与 4 个成交单元格实际绘制所用的字体，要求全部为网页字体 `IBM Plex Sans`（`isCustomFont: true`）；去掉 `document.fonts.check`（它只说明没有字体在加载）。源码契约改为先去注释、只认顶层全小写 `@font-face`，条件块与其他块里的 `@font-face`、大小写变体、描述符取值不符、区间越界或反向都失败，并要求恰好六个子集、每个分隔符与数字恰好由一个声明覆盖。
+- **320px 例外**：改为读取不设例外的全部发现，320px 下恰好一条：`95,123.45`（按格式换分隔符）截断，框 53px，内容大于 53px 且不超过 59px（实测 57px）；其他宽度必须为空。
+- **WOFF2 读取器**：校验头部总长、压缩数据不越过文件、UIntBase128 不超过 32 位、glyf/loca 的保留变换版本与未定义的变换、解压长度等于目录合计、格式 4 声明长度与字形索引边界、格式 12 的分组与 `maxp.numGlyphs`；新增 `woff2-cmap.test.ts`：Latin 子集的 16 个已知字形 ID（fontkitten 独立读出）、6 个无字形码位，以及头长、压缩长度、签名、截断、溢出、保留变换、格式 4/12 损坏样本。读取器在六个子集的 0–0xFFFF 上仍与 fontkitten 逐码位一致。
+- **格式化分支**：新增逐分支固定预期（紧凑阈值两侧、正负金额、高额与普通强平价、默认市场精度、滑点五种），三种格式 × 英语与阿拉伯语（负数前导 U+200E）。
+- **句子**：英文界面改用英文句子 `Limit … per day`；每个样本与成交单元格先比对期望文本再比可视顺序；用例标题写明句内只比较数字段，不含 `$` 与单位的位置。
+- **CI 清单**：`number-format-bidi.test.tsx` 断言 `slider-browser.yml` 的共享配置步骤列出了 `number-bidi.pw.ts`。
+
+第二轮变异表中「未被拦下」的 18 条，逐条重跑（V = `number-format-bidi` + `woff2-cmap` 两个 Vitest 文件，P = `number-bidi.pw.ts` 24 例；每条结束恢复原文件，`git diff` 核对产品文件、styles.css 与工作流无残留）：
+
+| 变异 | 归类 | 重跑结果 |
+|---|---|---|
+| `cmap-offset` | 新断言（已知字形 ID） | V 变红 |
+| `css-duplicate-face` | 新断言（恰好一个声明覆盖） | V 变红 |
+| `css-comment-latin` | 新断言（恰好六个子集）；浏览器字体断言另行兜底 | V 变红 |
+| `compact-drop-fraction`、`negative-liquidation-lose-sign` | 新断言（逐分支固定预期） | V 各 3 例变红 |
+| `ci-remove-spec` | 新断言（工作流清单） | V 变红 |
+| `css-bad-range`、`css-invalid-style`、`css-capital-cyrillic`、`css-family-variant` | 读不懂即失败 | V 各变红 |
+| `css-false-media`、`css-false-supports` | 读不懂即失败（块内 `@font-face`） | V 各变红 |
+| `browser-no-webfont`、`browser-css-comment` | 不在源码契约保证内，由浏览器字体断言（`CSS.getPlatformFontsForNode`）兜底 | P 各 24/24 变红 |
+| `browser-exception-gone`（行宽 400px）、`browser-exception-worse`（内边距加大） | 新断言（320px 恰好一条） | P 各 6 例变红（320px 的六例） |
+| `browser-sentence-affix`、`browser-wrong-trade` | 新断言（期望文本） | P 各 24/24 变红 |
+
+门：`pnpm check`、`pnpm typecheck`、数字与日期格式回归组、`number-bidi.pw.ts` 24/24、`node --test scripts/*.test.mjs`、`memory:check`/`memory:test`、`git diff --check` 的结果见交付报告。双开关生产构建、`perf:startup` 与 Lambda/CSP 未运行：本提交不含进入产物的文件。全量 Vitest 留到机器空闲时补跑。
+
 ## 后续与替代关系
 
 - 句子里的 `$` 与单位位置（W2/AN 根因）：需要在组件层用 `<bdi dir="ltr">` 或 `isolateNumber` 隔离，越出本批文件边界，未改；候选位置是没有自带隔离、在阿拉伯文句子中嵌入金额的展示面。

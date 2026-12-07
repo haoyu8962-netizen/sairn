@@ -194,38 +194,114 @@ function groupInteger(integer: string, group: string): string {
 
 interface FontFace {
 	source: string;
+	ranges: readonly (readonly [number, number])[];
 	covers: (codePoint: number) => boolean;
 	hasGlyph: (codePoint: number) => boolean;
 }
 
-const APPLICATION_FONT_FAMILY = '"IBM Plex Sans Variable"';
-const FONT_FACE_PROPERTIES = new Set([
-	"font-family",
-	"font-style",
-	"font-display",
-	"font-weight",
-	"src",
-	"unicode-range",
-]);
+const FONT_FACE_DESCRIPTORS: Readonly<Record<string, string | null>> = {
+	"font-family": '"IBM Plex Sans Variable"',
+	"font-style": "normal",
+	"font-display": "block",
+	"font-weight": "100 700",
+	src: null,
+	"unicode-range": null,
+};
 const FONT_SOURCE_PATTERN =
-	/^url\("(@fontsource-variable\/ibm-plex-sans\/files\/[a-z0-9-]+\.woff2)"\)\s+format\("woff2-variations"\)$/u;
+	/^url\("(@fontsource-variable\/ibm-plex-sans\/files\/ibm-plex-sans-[a-z-]+-wght-normal\.woff2)"\) format\("woff2-variations"\)$/u;
 const UNICODE_RANGE_TOKEN = /^U\+([0-9A-F]{1,6})(?:-([0-9A-F]{1,6}))?$/u;
+const APPLICATION_FONT_SUBSETS = ["cyrillic-ext", "cyrillic", "greek", "vietnamese", "latin-ext", "latin"];
 const requireFromTerminal = createRequire(resolve(__dirname, "../../../package.json"));
 
+/** Removes CSS comments, keeping strings intact; an unterminated comment or string throws. */
+function stripCssComments(css: string): string {
+	let result = "";
+	let index = 0;
+	while (index < css.length) {
+		const character = css[index] ?? "";
+		if (character === "/" && css[index + 1] === "*") {
+			const end = css.indexOf("*/", index + 2);
+			if (end < 0) throw new Error("unterminated CSS comment");
+			result += " ";
+			index = end + 2;
+			continue;
+		}
+		if (character === '"' || character === "'") {
+			const end = css.indexOf(character, index + 1);
+			if (end < 0) throw new Error("unterminated CSS string");
+			result += css.slice(index, end + 1);
+			index = end + 1;
+			continue;
+		}
+		result += character;
+		index += 1;
+	}
+	return result;
+}
+
+/** Splits comment-free CSS into its top-level statements and blocks, matching braces outside strings. */
+function readTopLevelCss(css: string): { prelude: string; body: string | null }[] {
+	const items: { prelude: string; body: string | null }[] = [];
+	let index = 0;
+	let start = 0;
+	while (index < css.length) {
+		const character = css[index] ?? "";
+		if (character === '"' || character === "'") {
+			index = css.indexOf(character, index + 1) + 1;
+			continue;
+		}
+		if (character === ";") {
+			items.push({ prelude: css.slice(start, index).trim(), body: null });
+			start = index + 1;
+		} else if (character === "{") {
+			let depth = 1;
+			let cursor = index + 1;
+			while (depth > 0) {
+				const inner = css[cursor];
+				if (inner === undefined) throw new Error("unbalanced CSS braces");
+				if (inner === '"' || inner === "'") cursor = css.indexOf(inner, cursor + 1);
+				else if (inner === "{") depth += 1;
+				else if (inner === "}") depth -= 1;
+				cursor += 1;
+			}
+			items.push({ prelude: css.slice(start, index).trim(), body: css.slice(index + 1, cursor - 1) });
+			index = cursor;
+			start = cursor;
+			continue;
+		} else if (character === "}") {
+			throw new Error("unbalanced CSS braces");
+		}
+		index += 1;
+	}
+	if (css.slice(start).trim() !== "") throw new Error("CSS ends inside a statement");
+	return items.filter((item) => item.prelude !== "" || item.body !== null);
+}
+
 /**
- * Reads the application's @font-face rules in the one form styles.css writes them: every property
- * known, one woff2 source resolved to a file of the font package, explicit hexadecimal ranges. A rule
- * in any other form throws, so a declaration the browser would drop cannot satisfy the contract.
+ * Reads the application's @font-face rules in the one form styles.css writes them: lowercase
+ * `@font-face` blocks at the top level of the stylesheet (never inside @media, @supports, @layer or
+ * any other block), each with exactly the six known descriptors and their expected values, one woff2
+ * source resolved to a file of the font package, and explicit uppercase hexadecimal ranges within
+ * 0 to 10FFFF. Comments are ignored. Anything else that mentions @font-face throws, so a declaration
+ * the browser would not apply cannot satisfy the contract; the browser check confirms the font that
+ * actually draws the digits.
  */
 function parseFontFaces(css: string): FontFace[] {
 	const faces: FontFace[] = [];
-	for (const [, body = ""] of css.matchAll(/@font-face\s*\{([^{}]*)\}/gu)) {
+	for (const { prelude, body } of readTopLevelCss(stripCssComments(css))) {
+		const mentionsFontFace = /@font-face/iu.test(prelude) || /@font-face/iu.test(body ?? "");
+		if (prelude !== "@font-face" || body === null) {
+			if (mentionsFontFace)
+				throw new Error(`@font-face outside a top-level @font-face block: ${JSON.stringify(prelude)}`);
+			continue;
+		}
+		if (/[{}]/u.test(body)) throw new Error("nested block inside @font-face");
 		const declarations = new Map<string, string>();
 		for (const declaration of body.split(";")) {
 			if (declaration.trim() === "") continue;
 			const colon = declaration.indexOf(":");
 			const property = declaration.slice(0, colon).trim();
-			if (colon < 0 || !FONT_FACE_PROPERTIES.has(property) || declarations.has(property)) {
+			if (colon < 0 || !Object.hasOwn(FONT_FACE_DESCRIPTORS, property) || declarations.has(property)) {
 				throw new Error(`unreadable @font-face declaration ${JSON.stringify(declaration.trim())}`);
 			}
 			declarations.set(
@@ -236,7 +312,12 @@ function parseFontFaces(css: string): FontFace[] {
 					.trim(),
 			);
 		}
-		if (declarations.get("font-family") !== APPLICATION_FONT_FAMILY) continue;
+		for (const [property, expected] of Object.entries(FONT_FACE_DESCRIPTORS)) {
+			const value = declarations.get(property);
+			if (value === undefined) throw new Error(`@font-face without ${property}`);
+			if (expected !== null && value !== expected)
+				throw new Error(`@font-face ${property} is ${JSON.stringify(value)}`);
+		}
 		const source = FONT_SOURCE_PATTERN.exec(declarations.get("src") ?? "")?.[1];
 		if (!source) throw new Error(`unreadable @font-face src ${JSON.stringify(declarations.get("src"))}`);
 		const file = requireFromTerminal.resolve(source);
@@ -245,10 +326,13 @@ function parseFontFaces(css: string): FontFace[] {
 			const match = UNICODE_RANGE_TOKEN.exec(token.trim());
 			if (!match) throw new Error(`unreadable unicode-range token ${JSON.stringify(token.trim())}`);
 			const first = Number.parseInt(match[1] ?? "", 16);
-			return [first, match[2] === undefined ? first : Number.parseInt(match[2], 16)] as const;
+			const last = match[2] === undefined ? first : Number.parseInt(match[2], 16);
+			if (first > last || last > 0x10ffff) throw new Error(`invalid unicode-range ${JSON.stringify(token.trim())}`);
+			return [first, last] as const;
 		});
 		faces.push({
 			source,
+			ranges,
 			covers: (codePoint) => ranges.some(([first, last]) => codePoint >= first && codePoint <= last),
 			hasGlyph: readWoff2GlyphCoverage(new Uint8Array(readFileSync(file))),
 		});
@@ -305,35 +389,68 @@ describe("number separators and right-to-left text", () => {
 		}
 	});
 
-	it("draws every separator with a glyph of a declared application font face that covers it", () => {
+	it("draws every separator and digit with the one declared application font face that covers it", () => {
 		const faces = readApplicationFontFaces();
-		expect(faces.length).toBeGreaterThan(0);
-		const drawnBy = (codePoint: number) =>
-			faces.filter((face) => face.covers(codePoint) && face.hasGlyph(codePoint)).map((face) => face.source);
-		for (const format of FORMATS) {
-			for (const separator of Object.values(numberSeparatorsByFormatLocale[format])) {
-				const codePoint = separator.codePointAt(0) ?? 0;
-				expect(drawnBy(codePoint), `${format} U+${codePoint.toString(16)}`).not.toEqual([]);
-			}
+		expect(faces.map((face) => face.source).sort()).toEqual(
+			APPLICATION_FONT_SUBSETS.map(
+				(subset) => `@fontsource-variable/ibm-plex-sans/files/ibm-plex-sans-${subset}-wght-normal.woff2`,
+			).sort(),
+		);
+		const separators = FORMATS.flatMap((format) => Object.values(numberSeparatorsByFormatLocale[format]));
+		for (const character of [...separators, ..."0123456789$%+-"]) {
+			const codePoint = character.codePointAt(0) ?? 0;
+			const covering = faces.filter((face) => face.covers(codePoint));
+			expect(
+				covering.map((face) => face.source),
+				`U+${codePoint.toString(16)}`,
+			).toHaveLength(1);
+			expect(covering[0]?.hasGlyph(codePoint), `U+${codePoint.toString(16)}`).toBe(true);
 		}
 		const narrowNoBreakSpace = 0x202f;
 		expect(faces.some((face) => face.covers(narrowNoBreakSpace))).toBe(true);
-		expect(drawnBy(narrowNoBreakSpace)).toEqual([]);
+		expect(faces.some((face) => face.covers(narrowNoBreakSpace) && face.hasGlyph(narrowNoBreakSpace))).toBe(false);
 	});
 
-	it("refuses a font-face declaration it cannot read", () => {
-		const valid = `@font-face {\n  font-family: "IBM Plex Sans Variable";\n  font-style: normal;\n  font-display: block;\n  font-weight: 100 700;\n  src: url("@fontsource-variable/ibm-plex-sans/files/ibm-plex-sans-latin-wght-normal.woff2")\n    format("woff2-variations");\n  unicode-range: U+0000-00FF, U+2000-206F;\n}`;
+	it("refuses a font-face declaration it cannot read or that a browser would not apply", () => {
+		const valid = `@import "tailwindcss";\n@font-face {\n  font-family: "IBM Plex Sans Variable";\n  font-style: normal;\n  font-display: block;\n  font-weight: 100 700;\n  src: url("@fontsource-variable/ibm-plex-sans/files/ibm-plex-sans-latin-wght-normal.woff2")\n    format("woff2-variations");\n  unicode-range: U+0000-00FF, U+2000-206F;\n}\n/* a comment */\n@theme inline {\n  --font-sans: "IBM Plex Sans Variable";\n}`;
 		expect(parseFontFaces(valid)).toHaveLength(1);
+		expect(parseFontFaces(valid.replace("U+0000-00FF", "U+0000-007F, U+0080-00FF"))).toHaveLength(1);
+		const face = valid.slice(valid.indexOf("@font-face"), valid.indexOf("}") + 1);
 		for (const [from, to] of [
 			["U+0000-00FF", "INVALID(U+0000-00FF)"],
 			["U+0000-00FF", "U+00??"],
+			["U+0000-00FF", "u+0000-00ff"],
+			["U+0000-00FF", "U+00FF-0000"],
+			["U+0000-00FF", "U+0000-110000"],
 			["ibm-plex-sans-latin-wght-normal.woff2", "missing/ibm-plex-sans-latin-wght-normal.woff2"],
 			["ibm-plex-sans-latin-wght-normal.woff2", "ibm-plex-sans-latin-missing-normal.woff2"],
 			['format("woff2-variations")', 'format("woff2-variations"), local("Plex")'],
 			["font-display: block;", "font-display: block; size-adjust: 90%;"],
+			["font-style: normal;", "font-style: oblique;"],
+			['font-family: "IBM Plex Sans Variable";', "font-family: 'IBM Plex Sans Variable';"],
+			["@font-face {", "@FONT-FACE {"],
+			[face, `/* ${face} */`],
+			[face, `@media (max-width: 0px) {\n${face}\n}`],
+			[face, `@supports (display: nonsense) {\n${face}\n}`],
+			[face, `@layer fonts {\n${face}\n}`],
+			["}\n/* a comment */", "\n/* unterminated"],
 		] as const) {
-			expect(() => parseFontFaces(valid.replace(from, to)), to).toThrow();
+			const mutated = valid.replace(from, to);
+			expect(mutated, to).not.toBe(valid);
+			const read = () => {
+				const faces = parseFontFaces(mutated);
+				if (faces.length !== 1) throw new Error(`read ${faces.length} faces`);
+			};
+			expect(read, to).toThrow();
 		}
+	});
+
+	it("is listed in the CI browser workflow next to the other shared-config regressions", () => {
+		const workflow = readFileSync(resolve(__dirname, "../../../../../.github/workflows/slider-browser.yml"), "utf8");
+		const step =
+			/pnpm --dir apps\/terminal exec playwright test\n((?:\s+tests\/browser\/[a-z0-9-]+\.pw\.ts\n)+)\s+--config tests\/browser\/playwright\.config\.ts/gu;
+		const listed = [...workflow.matchAll(step)].flatMap((match) => (match[1] ?? "").trim().split(/\s+/u));
+		expect(listed).toContain("tests/browser/number-bidi.pw.ts");
 	});
 
 	for (const direction of ["ltr", "rtl"] as const) {
@@ -555,6 +672,77 @@ describe("number separators and right-to-left text", () => {
 				expect(toEnglishGrouping(token, format), String(value)).toBe(`${fixed(4).format(value)} ETH`);
 				expect(toEnglishGrouping(quote, format), String(value)).toBe(`${fixed(2).format(value)} USDC`);
 				expect(toEnglishGrouping(price, format), String(value)).toBe(usd.format(value));
+			}
+		});
+	}
+
+	/** The en-US text with the format's separators swapped in, character by character. */
+	function inFormat(english: string, format: NumberFormatLocale): string {
+		const { group, decimal } = numberSeparatorsByFormatLocale[format];
+		return [...english]
+			.map((character) => (character === "," ? group : character === "." ? decimal : character))
+			.join("");
+	}
+
+	const BRANCH_EXPECTATIONS: {
+		label: string;
+		format: (formatters: NumberFormatters) => string | null;
+		english: string;
+	}[] = [
+		{ label: "USD below the compact threshold", format: (f) => f.formatUSD(9999.99), english: "$9,999.99" },
+		{ label: "negative USD below the threshold", format: (f) => f.formatUSD(-9999.5), english: "-$9,999.50" },
+		{ label: "USD at the compact threshold", format: (f) => f.formatUSD(10000), english: "$10K" },
+		{ label: "compact USD with a fraction", format: (f) => f.formatUSD(12345.678), english: "$12.35K" },
+		{ label: "negative compact USD", format: (f) => f.formatUSD(-1234567), english: "-$1.23M" },
+		{ label: "compact liquidation price", format: (f) => f.formatLiquidationPrice(1234567.891, 3), english: "$1.235M" },
+		{
+			label: "negative compact liquidation",
+			format: (f) => f.formatLiquidationPrice(-1234567.891, 3),
+			english: "-$1.235M",
+		},
+		{
+			label: "liquidation below 1,000,000",
+			format: (f) => f.formatLiquidationPrice(-123456.78, 3),
+			english: "-$123,457",
+		},
+		{
+			label: "liquidation just below the compact cut",
+			format: (f) => f.formatLiquidationPrice(999999.4, 3),
+			english: "$999,999",
+		},
+		{
+			label: "market price, protocol zeros kept",
+			format: (f) => f.formatPrice("85.81", { szDecimals: 2 }),
+			english: "$85.810",
+		},
+		{
+			label: "market price, five significant figures",
+			format: (f) => f.formatPrice(88140.123, { szDecimals: 4 }),
+			english: "$88,140",
+		},
+		{
+			label: "negative market price",
+			format: (f) => f.formatPrice("-3456.789", { szDecimals: 3 }),
+			english: "-$3,456.8",
+		},
+		{ label: "tiny market price", format: (f) => f.formatPrice("0.00001234", { szDecimals: 0 }), english: "$0.000012" },
+		{ label: "slippage in basis points", format: (f) => f.formatSlippageBps(37), english: "0.37%" },
+		{ label: "sub-basis-point slippage", format: (f) => f.formatSlippageBps(0.0793), english: "0.0008%" },
+		{ label: "slippage below the display floor", format: (f) => f.formatSlippageBps(0.005), english: "<0.0001%" },
+		{ label: "slippage lower bound", format: (f) => f.formatSlippageBps(120, { lowerBound: true }), english: ">1.20%" },
+		{ label: "large slippage", format: (f) => f.formatSlippageBps(1234567), english: "12,345.67%" },
+	];
+
+	for (const format of FORMATS) {
+		it(`writes every compact, signed, liquidation, market-price and slippage branch in ${format} as expected`, () => {
+			act(() => setFormat(format));
+			for (const locale of ["en", "ar"] as const) {
+				act(() => i18n.loadAndActivate({ locale, messages: {} }));
+				const formatters = currentRendered();
+				for (const { label, format: write, english } of BRANCH_EXPECTATIONS) {
+					const mark = locale === "ar" && english.startsWith("-") ? LRM : "";
+					expect(write(formatters), `${label} (${locale})`).toBe(`${mark}${inFormat(english, format)}`);
+				}
 			}
 		});
 	}

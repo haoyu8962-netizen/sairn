@@ -57,7 +57,13 @@
    - **规则**：`numberSeparatorsByFormatLocale` 的每个分组符和小数点都必须是 CS 类、且应用字体有字形的字符：目前只允许 `,`、`.` 与 U+00A0。`fr-FR` 用 U+00A0；`numberFormatLocales` 里的选项名 `1 234,56` 用同一个字符，让菜单示例与实际格式的码位一致（语言菜单的数字格式选项本来就有 `direction: ltr` 与 `unicode-bidi: isolate`，见 `language-switcher.tsx`，所以两种写法在菜单里都按逻辑顺序显示，这不是改动的理由）。不选 U+202F（CLDR 法语的分组符）：IBM Plex Sans 各个子集都没有它的字形，会落到后备字体，宽度只有其他分隔符的一半（Chromium 16px 实测 1.9px 对 3.8px）。U+00A0 与 U+0020 的字形进宽相同（236/1000 em），不换行时列宽与对齐不变；但 U+00A0 不允许在数字内部换行（UAX #14），一个数字的最小内容宽度变成整个数字，容器窄到放不下时原来在分组处折成两行的金额现在保持一行（审查读数：真实 `WithdrawForm` 的 Spot 提示在注入的 150px 压力宽度下，15 位金额由两行 `124/124` 变成一行 `137/124`；常规 280px 下由两行变一行，没有新增裁切）。本规则没有新增方向控制符：输出仍是可见字符；既有的方向标记不变，规则 11 的前导 U+200E 与规则 13 `isolateNumber` 的 U+2066/U+2069 仍在。
    - **不受影响**：输入框的值、提交给交易所的串和 CSV 数值列都是 `.` 协议串，不经过分组（规则 6、规则 10、历史表格导出规则）；`normalizeDecimalInput` 只改写小数点 `,`，与分组符无关，规则 6 的输入方式不变。图表的 `grouping_separator` 从同一个表读取，随之变成 U+00A0（画布绘制，没有双向排版）。
    - **仍未处理（另一个根因，未改）**：数字前面紧挨阿拉伯文时，规则 W2 把数字当作阿拉伯数字（AN），W5 不再把前面的 `$` 并入数字，`$95,000` 在句子里显示为 `95,000$`，三种格式都一样；带单位的数量（`10,000 USDC`）在从右到左的行里单位排在左侧，也与分隔符无关。没有前导方向标记的带符号数值（`-10,000`）由规则 11 处理。这些位置见任务记录的后续事项。
-   - **契约**：`number-format-bidi.test.tsx` 在分隔符不在允许集合内、选项名与分隔符不一致时失败；它按 styles.css 的唯一写法解析应用字体的每条 `@font-face`（只认已知属性、一个解析到字体包内真实文件的 woff2 源、显式十六进制 `unicode-range`，其余写法与通配符 `U+00??` 一律失败），再用 `harness/woff2-cmap.ts` 读字体文件的 cmap，要求每个分隔符被某个声明覆盖且该文件有字形，并确认 U+202F 虽在声明范围内却没有字形。属性测试对三种格式 × 两种界面方向 × 确定性随机与边界样本检查：首末数字之间只有数字与单个允许的分隔符；与 `en-US` 结果、与独立的 `Intl` en-US 格式化器逐字对应（`formatNumber`、`formatUSD`、`formatPercent`、`formatToken`、`formatQuoteAmount`、`formatPrice` 都含数字与传入的单位）；`formatDecimalString` 的分组位置可以独立推出且保留全部数字；小数输入规范化往返不变；有符号、无符号与占位符在阿拉伯语下的精确前缀；`isolateNumber` 对 U+00A0、ASCII 空格、逗点与点的结果；旧设置值逐个映射到固定选项；在 320–1440px 的视口宽度下结果相同。浏览器验收 `tests/browser/number-bidi.pw.ts`（已列入 `slider-browser.yml`）在 Chromium 里经真实设置 store 切到深色或浅色并断言根元素主题与背景色，在 1440、320、375、390px 下把各格式的 `useNumberFormat()` 结果放进 `dir="rtl"` 段落，按字符 Range 的横坐标断言可视顺序等于逻辑顺序（句子里只比数字段），保留一个普通空格对照样本证明测量看得到拆开；另渲染真实 `TradeRow` 的长价格与长数量，断言顺序并用 `findLayoutIntegrityIssues` 要求没有裁切，唯一登记的例外是 320px 全宽行的 53px 价格列：9 个字符的价格在三种格式下都被截断（基线已如此，分隔符等宽，不随格式变化）。
+   - **契约**（2026-12-07 第三个提交收口，按「审不收敛时」的做法把保证落在真实浏览器读数上）：
+     - **字体覆盖由浏览器保证**：`tests/browser/number-bidi.pw.ts` 在 Chromium 里经 DevTools 协议 `CSS.getPlatformFontsForNode` 读出每个数字样本与真实 `TradeRow` 单元格实际用来绘制的字体，要求全部是网页字体 `IBM Plex Sans`（`isCustomFont: true`）；声明被注释、放进不生效的条件块或改成浏览器不认的指令时，数字会落到系统回退字体，这条断言失败。
+     - **源码契约只接受一种 `@font-face` 写法**：`number-format-bidi.test.tsx` 先去掉注释，只认样式表顶层、全小写的 `@font-face` 块；`@media`、`@supports`、`@layer` 等任何块里出现 `@font-face`，或大小写不同的写法，一律失败。每块必须恰好是六个描述符且取值固定（`font-family: "IBM Plex Sans Variable"`、`font-style: normal`、`font-display: block`、`font-weight: 100 700`、一个解析到字体包内真实文件的 woff2 源、大写十六进制的 `unicode-range`，区间满足 0 ≤ 起 ≤ 止 ≤ 10FFFF），六个子集文件一个不多一个不少；每个分隔符、数字与 `$%+-` 恰好由一个声明覆盖，且该文件的 cmap（`harness/woff2-cmap.ts`，有自己的测试 `woff2-cmap.test.ts`：已知字形 ID 与损坏样本）有字形；U+202F 被声明覆盖但没有字形。这条契约只说明样式表写法与字体文件一致，浏览器是否真的用上由上一条保证。
+     - **格式化结果**：属性测试对三种格式 × 两种界面方向 × 确定性随机与边界样本检查数字段只含数字与单个允许的分隔符、与 `en-US` 及独立 `Intl` 结果逐字对应、`formatDecimalString` 分组位置与全部数字、输入规范化往返、阿拉伯语下的精确前缀、`isolateNumber`、旧设置映射与视口无关；另有逐分支的固定预期：紧凑阈值两侧、正负金额、高额与普通强平价、默认市场精度与滑点。
+     - **浏览器的顺序与文本**：每个样本与成交单元格先比对期望文本（`en-US` 原文逐字换成该格式的分隔符），再按字符 Range 的横坐标断言可视顺序；句子样本（英文界面用英文句子，阿拉伯语界面用阿拉伯文句子）只比较数字段的首末数字之间，不覆盖 `$` 与单位在句中的位置（另一个已登记的根因）。普通空格对照样本证明测量看得到拆开。用例在 1440 深色、320 与 375 浅色、390 深色下运行，并先断言根元素主题类与背景色。
+     - **320px 的唯一裁切**：读出成交行全部被截断或裁切的元素（不设例外）；320px 下必须恰好一条：全宽行 53px 价格列里的 `95,123.45`（按格式换分隔符）被截断，内容宽度大于 53px 且不超过 59px（2026-12-07 为 57px）；消失、变宽、换了框或多出任何一条都失败；其他宽度下必须没有。
+     - **CI**：同一测试文件断言 `slider-browser.yml` 的共享配置步骤列出了 `tests/browser/number-bidi.pw.ts`。
 
 ## 选项与存储
 
@@ -107,6 +113,7 @@ pnpm --dir apps/terminal exec vitest run \
   src/lib/tests/date-locale-reactivity-contract.test.ts \
   src/lib/tests/number-format-direction.test.tsx \
   src/lib/tests/number-format-bidi.test.tsx \
+  src/lib/tests/woff2-cmap.test.ts \
   src/lib/tests/amount-limit-failure.test.tsx \
   src/lib/tests/catalog-literal-number-contract.test.ts \
   src/lib/tests/locale-format-contract.test.ts \

@@ -1,5 +1,5 @@
 import { i18n } from "@lingui/core";
-import { useEffect } from "react";
+import { type ReactNode, useEffect } from "react";
 import { TradeRow } from "@/components/trade/orderbook/trade-row";
 import { type NumberFormatLocale, numberFormatLocales } from "@/config/i18n";
 import { type NumberFormatters, useNumberFormat } from "@/lib/format";
@@ -55,6 +55,11 @@ const TRADES: { name: string; compact: boolean; trade: ProcessedTrade }[] = [
 	},
 ];
 
+function SentenceAround({ value }: { value: ReactNode }) {
+	if (locale === "ar") return <>الحد {value} دولار</>;
+	return <>Limit {value} per day</>;
+}
+
 function SampleLine({ sample, context, control }: { sample: Sample; context: "bare" | "sentence"; control: boolean }) {
 	const value = (
 		<span data-sample={sample.name} data-context={context} data-control={control ? "true" : undefined}>
@@ -63,7 +68,7 @@ function SampleLine({ sample, context, control }: { sample: Sample; context: "ba
 	);
 	return (
 		<p dir={locale === "ar" ? "rtl" : "ltr"} lang={locale} className="font-sans text-sm">
-			{context === "sentence" ? <>الحد {value} دولار</> : value}
+			{context === "sentence" ? <SentenceAround value={value} /> : value}
 		</p>
 	);
 }

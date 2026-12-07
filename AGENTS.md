@@ -419,6 +419,7 @@ pnpm --dir apps/terminal exec vitest run \
   src/lib/tests/date-locale-reactivity-contract.test.ts \
   src/lib/tests/number-format-direction.test.tsx \
   src/lib/tests/number-format-bidi.test.tsx \
+  src/lib/tests/woff2-cmap.test.ts \
   src/lib/tests/locale-format-contract.test.ts \
   src/lib/tests/amount-limit-failure.test.tsx \
   src/lib/tests/catalog-literal-number-contract.test.ts \

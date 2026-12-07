@@ -61,6 +61,39 @@ async function measure(page: Page, selector: string): Promise<Measured[]> {
 
 const THEME_BACKGROUNDS = { dark: "rgb(15, 26, 31)", light: "rgb(255, 255, 255)" } as const;
 
+/** Each sample's expected en-US text; other formats swap `,` and `.` character by character. */
+const EXPECTED_SAMPLES: Record<string, string> = {
+	whole: "10,000",
+	"nine-digits": "123,456,789.12",
+	"beyond-double": "9,007,199,254,740,993.01",
+	tiny: "0.000000012345",
+	negative: "-10,000.5",
+	usd: "$95,000",
+	"negative-usd": "-$1,234.50",
+	price: "$88,140",
+	percent: "+12,345.60%",
+	token: "12,345.6789",
+	"control-ascii-space": "10 000",
+};
+const EXPECTED_TRADE_CELLS = ["95,123.45", "123,456.7891", "3,456.78", "1,234.5678"];
+const SEPARATORS: Record<string, { group: string; decimal: string }> = {
+	"en-US": { group: ",", decimal: "." },
+	"de-DE": { group: ".", decimal: "," },
+	"fr-FR": { group: String.fromCodePoint(0xa0), decimal: "," },
+};
+
+function inFormat(english: string, numberFormat: string): string {
+	const separators = SEPARATORS[numberFormat];
+	if (!separators) throw new Error(`no separators for ${numberFormat}`);
+	return [...english]
+		.map((character) => {
+			if (character === ",") return separators.group;
+			if (character === ".") return separators.decimal;
+			return character;
+		})
+		.join("");
+}
+
 async function open(page: Page, numberFormat: string, locale: "ar" | "en", theme: "dark" | "light") {
 	const errors: string[] = [];
 	page.on("pageerror", (error) => errors.push(error.message));
@@ -71,44 +104,90 @@ async function open(page: Page, numberFormat: string, locale: "ar" | "en", theme
 		await document.fonts.ready;
 	});
 	const state = await page.evaluate(() => ({
-		usesPlex: document.fonts.check("14px 'IBM Plex Sans Variable'", `1${String.fromCodePoint(0xa0)}234`),
 		rootClasses: [...document.documentElement.classList],
 		background: getComputedStyle(document.querySelector("main") ?? document.body).backgroundColor,
 	}));
-	expect(state.usesPlex).toBe(true);
 	expect(state.rootClasses).toContain(theme);
 	expect(state.rootClasses).not.toContain(theme === "dark" ? "light" : "dark");
 	expect(state.background).toBe(THEME_BACKGROUNDS[theme]);
 	expect(errors).toEqual([]);
 }
 
-function expectLogicalOrder(samples: Measured[]) {
-	for (const sample of samples) {
-		if (sample.control) continue;
-		if (sample.context === "bare") {
-			expect(sample.visual, `${sample.name} ${JSON.stringify(sample.logical)}`).toBe(sample.logical);
-		} else {
-			expect(sample.visualCore, `${sample.name} in a sentence`).toBe(sample.logicalCore);
+/**
+ * Asks Chromium which fonts drew the text of each matched element (DevTools protocol
+ * `CSS.getPlatformFontsForNode`). Only a web font the page loaded counts as custom, so a system
+ * fallback for any digit or separator fails here even when styles.css still declares the face.
+ */
+async function readDrawingFonts(page: Page, selector: string) {
+	const session = await page.context().newCDPSession(page);
+	await session.send("DOM.enable");
+	await session.send("CSS.enable");
+	const { root } = await session.send("DOM.getDocument", { depth: -1 });
+	const { nodeIds } = await session.send("DOM.querySelectorAll", { nodeId: root.nodeId, selector });
+	const result: { familyName: string; isCustomFont: boolean; glyphCount: number }[][] = [];
+	for (const nodeId of nodeIds) {
+		const { fonts } = await session.send("CSS.getPlatformFontsForNode", { nodeId });
+		result.push(fonts.map(({ familyName, isCustomFont, glyphCount }) => ({ familyName, isCustomFont, glyphCount })));
+	}
+	await session.detach();
+	return result;
+}
+
+async function expectDrawnWithApplicationFont(page: Page, selector: string, count: number) {
+	const fonts = await readDrawingFonts(page, selector);
+	expect(fonts, selector).toHaveLength(count);
+	for (const [index, used] of fonts.entries()) {
+		expect(used.length, `${selector} #${index} has drawn text`).toBeGreaterThan(0);
+		for (const font of used) {
+			expect(font, `${selector} #${index}`).toMatchObject({ familyName: "IBM Plex Sans", isCustomFont: true });
 		}
 	}
 }
 
-/**
- * At 320px the full row's price column is 53px wide and truncates a 9-character price (`95,123.45`) in every
- * number format alike, before and after this change (measured 2026-12-07); the separators have the same advance,
- * so the format cannot add or remove that truncation. Every other cell, and every cell at other widths, must
- * show in full.
- */
-const NARROW_PRICE_COLUMN = {
-	selector: '[data-trade="full-row"] a > div:first-child',
-	reason: "53px price column at 320px truncates a 9-character price in every number format",
-};
+function expectSamples(samples: Measured[], numberFormat: string) {
+	for (const sample of samples) {
+		const english = EXPECTED_SAMPLES[sample.name];
+		if (english === undefined) throw new Error(`unexpected sample ${sample.name}`);
+		const expected = sample.control ? english : inFormat(english, numberFormat);
+		expect(sample.logical, `${sample.name} (${sample.context}) text`).toBe(expected);
+		if (sample.control) continue;
+		if (sample.context === "bare") {
+			expect(sample.visual, `${sample.name} drawn in logical order`).toBe(sample.logical);
+		} else {
+			expect(sample.visualCore, `${sample.name}: digits and separators of the sentence's number in logical order`).toBe(
+				sample.logicalCore,
+			);
+		}
+	}
+}
 
-async function findTradeRowIssues(page: Page, viewportWidth: number) {
-	return findLayoutIntegrityIssues(page, {
-		root: '[data-surface="trade-rows"]',
-		exceptions: viewportWidth === 320 ? [NARROW_PRICE_COLUMN] : [],
-	});
+function expectTradeCells(cells: Measured[], numberFormat: string) {
+	expect(cells.map((cell) => cell.logical)).toEqual(EXPECTED_TRADE_CELLS.map((text) => inFormat(text, numberFormat)));
+	for (const cell of cells) expect(cell.visual, `${cell.name} drawn in logical order`).toBe(cell.logical);
+}
+
+/**
+ * Reads every truncated or clipped element of the real trade rows without exceptions. At 320px exactly one is
+ * expected: the full row's 53px price column truncates the 9-character price `95,123.45` in every number format
+ * (content 57px wide on 2026-12-07; the separators have the same advance, so the format neither adds nor removes
+ * it). The check fails when it disappears, when it grows past 59px, when its box changes, or when anything else
+ * is cut off; at every other width nothing may be cut off.
+ */
+async function expectTradeRowGeometry(page: Page, viewportWidth: number, numberFormat: string) {
+	const findings = await findLayoutIntegrityIssues(page, { root: '[data-surface="trade-rows"]' });
+	if (viewportWidth !== 320) {
+		expect(findings).toEqual([]);
+		return;
+	}
+	expect(findings).toHaveLength(1);
+	const [finding] = findings;
+	expect(finding?.kind).toBe("truncated");
+	expect(finding?.text).toBe(inFormat("95,123.45", numberFormat));
+	const measured = /^content (\d+)px wide in a (\d+)px box$/u.exec(finding?.detail ?? "");
+	expect(measured, finding?.detail).not.toBeNull();
+	expect(Number(measured?.[2])).toBe(53);
+	expect(Number(measured?.[1])).toBeGreaterThan(53);
+	expect(Number(measured?.[1])).toBeLessThanOrEqual(59);
 }
 
 const SURFACES = [
@@ -123,28 +202,33 @@ for (const surface of SURFACES) {
 		test.use({ viewport: surface.viewport, colorScheme: surface.theme, hasTouch: surface.hasTouch });
 
 		for (const numberFormat of ["en-US", "de-DE", "fr-FR"]) {
-			test(`lays out every ${numberFormat} number in logical order in an Arabic line`, async ({ page }) => {
+			test(`draws every ${numberFormat} number in logical order in the application font in Arabic (sentences: the number's digit run only, not the place of $ or the unit)`, async ({
+				page,
+			}) => {
 				await open(page, numberFormat, "ar", surface.theme);
 				const samples = await measure(page, SAMPLE_SELECTOR);
 				expect(samples.filter((sample) => !sample.control)).toHaveLength(20);
-				expectLogicalOrder(samples);
+				expectSamples(samples, numberFormat);
 
 				const control = samples.find((sample) => sample.control && sample.context === "bare");
 				expect(control?.visual, "an ASCII space still splits the digits, so the measurement can see a split").toBe("000 10");
 
 				const cells = await measure(page, TRADE_CELL_SELECTOR);
-				expect(cells).toHaveLength(4);
-				expectLogicalOrder(cells);
-				expect(await findTradeRowIssues(page, surface.viewport.width)).toEqual([]);
+				expectTradeCells(cells, numberFormat);
+				await expectDrawnWithApplicationFont(page, SAMPLE_SELECTOR, 22);
+				await expectDrawnWithApplicationFont(page, TRADE_CELL_SELECTOR, 4);
+				await expectTradeRowGeometry(page, surface.viewport.width, numberFormat);
 			});
 
-			test(`keeps every ${numberFormat} number unchanged in an English line`, async ({ page }) => {
+			test(`draws every ${numberFormat} number unchanged in the application font in English (sentences: the number's digit run only)`, async ({
+				page,
+			}) => {
 				await open(page, numberFormat, "en", surface.theme);
-				expectLogicalOrder(await measure(page, SAMPLE_SELECTOR));
-				const cells = await measure(page, TRADE_CELL_SELECTOR);
-				expect(cells).toHaveLength(4);
-				expectLogicalOrder(cells);
-				expect(await findTradeRowIssues(page, surface.viewport.width)).toEqual([]);
+				expectSamples(await measure(page, SAMPLE_SELECTOR), numberFormat);
+				expectTradeCells(await measure(page, TRADE_CELL_SELECTOR), numberFormat);
+				await expectDrawnWithApplicationFont(page, SAMPLE_SELECTOR, 22);
+				await expectDrawnWithApplicationFont(page, TRADE_CELL_SELECTOR, 4);
+				await expectTradeRowGeometry(page, surface.viewport.width, numberFormat);
 			});
 		}
 	});
