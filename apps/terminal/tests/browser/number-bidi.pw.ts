@@ -10,6 +10,10 @@ interface Measured {
 	visual: string;
 	logicalCore: string;
 	visualCore: string;
+	/** The element's whole `textContent`, direction controls included. */
+	raw: string;
+	/** How many child nodes the element has; a sample is one text node. */
+	childNodes: number;
 }
 
 const DIRECTION_CONTROLS = [0x061c, 0x200e, 0x200f, 0x202a, 0x202b, 0x202c, 0x202d, 0x202e, 0x2066, 0x2067, 0x2068, 0x2069];
@@ -54,6 +58,8 @@ async function measure(page: Page, selector: string): Promise<Measured[]> {
 						.filter((entry) => core.has(entry))
 						.map((entry) => entry.character)
 						.join(""),
+					raw: element.textContent ?? "",
+					childNodes: element.childNodes.length,
 				};
 			});
 		},
@@ -150,6 +156,7 @@ async function expectDrawnWithApplicationFont(page: Page, selector: string, coun
 
 function expectSamples(samples: Measured[], numberFormat: string) {
 	for (const sample of samples) {
+		expect(sample.childNodes, `${sample.name} (${sample.context}) is a single text node`).toBe(1);
 		const english = EXPECTED_SAMPLES[sample.name];
 		if (english === undefined) throw new Error(`unexpected sample ${sample.name}`);
 		const expected = sample.control ? english : inFormat(english, numberFormat);
@@ -167,7 +174,8 @@ function expectSamples(samples: Measured[], numberFormat: string) {
 
 /**
  * Compact notation past its largest unit still writes a group part (`1e16` → `10,000T`); the other compact
- * samples write none. Pins the code points of that text and, bare and in a sentence, the drawn order of its digits.
+ * samples write none. Pins the code points of the element's whole raw `textContent` (direction controls
+ * included, a single text node) and, bare and in a sentence, the drawn order of its digits.
  */
 function expectCompactGroupedSample(samples: Measured[], numberFormat: string) {
 	const group = SEPARATORS[numberFormat]?.group;
@@ -175,7 +183,8 @@ function expectCompactGroupedSample(samples: Measured[], numberFormat: string) {
 	const compact = samples.filter((sample) => sample.name === "number-compact-grouped");
 	expect(compact.map((sample) => sample.context)).toEqual(["bare", "sentence"]);
 	for (const sample of compact) {
-		expect([...sample.logical].map((character) => character.codePointAt(0)), `${sample.context} code points`).toEqual([
+		expect(sample.childNodes, `${sample.context}: a single text node`).toBe(1);
+		expect([...sample.raw].map((character) => character.codePointAt(0)), `${sample.context}: code points of the whole raw text`).toEqual([
 			0x31,
 			0x30,
 			group.codePointAt(0),

@@ -195,7 +195,19 @@ gpt-6.2-sol 复审（`.worklog/ui-ux-audit-2026-12-07/phase4-review-b1-gpt-6.2-s
 - **变异**（每条结束恢复原文件，`git status` 核对产品文件无残留）：`fr-compact-ascii`（`formatNumberParts` 在 `notation: "compact"` 且分组为 U+00A0 时写 U+0020）在 jsdom 被 fr-FR 的紧凑分组用例拦下（1 例失败），在浏览器（`CI=1`，临时配置只把端口换成 4311，跑完删除）被全部 9 个 fr-FR 用例拦下，首个失败断言是 `number-compact-grouped (bare) text`（期望 U+00A0、读到 U+0020）；`percent-round-only-truncate-typed`（四位、未给 `signDisplay` 时加 `roundingMode: "trunc"`）被三种格式的逐分支表拦下（3 例失败，`+0.0013%` 一行）；`ledger-callsite-max`（`account-ledger-format.ts` 的上限 8 → 5）被三种格式的账本 helper 用例拦下（3 例失败），账本既有两文件仍全绿。
 - **门**：结果见交付报告。全量 Vitest、双开关生产构建未运行：本提交只改测试、夹具、规格与文档，不改进入产物的文件。
 
+### 第七轮复审后的收口（同日，第八个提交）
+
+第七轮 gpt-6.2-sol 复审（`.worklog/ui-ux-audit-2026-12-07/phase4-review-b1-round7-gpt-6.2-sol.md`，Git 忽略）结论「需小修后通过」，一条 B1、一条 C；十种分隔符与顺序回退全部被拦下。本提交只改浏览器规格与文档。
+
+- **紧凑样本读完整原始文本**：`measure` 原来只读 `element.firstChild`，并在写入 `logical` 前跳过方向控制符，紧凑样本的码位断言取自这份结果；复审在句中样本前插入 U+200E、或追加第二个文本节点 `" 19"`，断言都通过。现在 `measure` 另外读出元素完整的 `textContent`（`raw`）与子节点数；`expectCompactGroupedSample` 对单独与句中两处比对 `raw` 的码位（手写，不过滤控制符）并要求恰好一个子节点；共用的 `expectSamples` 对每个数字样本要求恰好一个子节点。其它样本的文本与码位仍按那个文本节点过滤方向控制符后比对，规则 14 已写明。
+- **注入**（只在 320 深色法式阿拉伯语用例里、`open` 之后临时插入一段 `page.evaluate`，跑完恢复规格文件；`CI=1`，临时配置只把端口换成 4312，跑完删除）：`raw`（在句中紧凑样本的文本节点开头 `insertData(0, U+200E)`）被「sentence: code points of the whole raw text」拦下（读到多出的 8206）；`split`（向同一元素 `appendChild(document.createTextNode(" 19"))`）被共用检查「number-compact-grouped (sentence) is a single text node」拦下（期望 1、读到 2）。注入前后整份规格 25/25 通过。
+- **更正（不改写原句）**：上一节说旧样本 `1 234,56 USDH` 不产生 `group` 部件，不对：它的输入 `1234.56` 低于紧凑阈值，走普通记法，有分组部件。准确的说法是：旧样本没有覆盖「紧凑记法实际产生分组部件」的情况。
+- **门**：结果见交付报告。Vitest 本轮未改，未重跑。
+
 ## 后续与替代关系
+
+- 浏览器夹具样本区的独立裁切检查（目前 `findLayoutIntegrityIssues` 只读成交行；第七轮复审的范围外建议）。
+- 整数账本金额的零位小数显示（`LEDGER_FORMAT_OPTIONS` 最少 0 位，整数金额不带小数，是否要固定位数需另行决定；第七轮复审的范围外建议）。
 
 - 格式化出口 × 选项分支的系统性回归覆盖：目前的固定预期按生产调用点采样（见第四轮一节的补注），需要另行设计按出口与选项组合生成的回归表，并处理 `formatToken` 的 `maximumFractionDigits` 低于五位时被最少位数压过的现状是否要改。
 
