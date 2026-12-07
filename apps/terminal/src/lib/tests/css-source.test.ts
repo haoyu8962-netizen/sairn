@@ -133,6 +133,9 @@ describe("strict CSS reader", () => {
 		expect(parseCss("a { --x: caféurl(a /* c */ b); }").rules[0].declarations).toEqual([
 			{ property: "--x", value: "caféurl(a         b)" },
 		]);
+		expect(parseCss('a { --x: caféurl(a("b") /* c */ c); }').rules[0].declarations).toEqual([
+			{ property: "--x", value: 'caféurl(a("b")         c)' },
+		]);
 	});
 
 	it("names the check that refuses a declaration", () => {

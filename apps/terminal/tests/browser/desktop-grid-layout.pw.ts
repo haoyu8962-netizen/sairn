@@ -627,6 +627,8 @@ test("reads a CTA label with the style model and refuses what it cannot read", a
 			"translucent-surface": ["background: rgb(255, 255, 255); opacity: 0.9", '<button style="background: rgb(255, 255, 255); color: black">Place order</button>'],
 			"surface-clip": ["background: rgb(255, 255, 255); -webkit-background-clip: text; background-clip: text", '<button style="background: transparent; color: black">Place order</button>'],
 			"contents-opacity": ["background: rgb(255, 255, 255)", '<button style="background: rgb(255, 255, 255); color: black"><span style="display: contents; opacity: 0">Place order</span></button>'],
+			"contents-clip": ["background: rgb(255, 255, 255)", '<button style="background: rgb(255, 255, 255); color: black"><span style="display: contents; background-color: red; -webkit-background-clip: text; background-clip: text">Place order</span></button>'],
+			"contents-image": ["background: rgb(255, 255, 255)", '<button style="background: rgb(255, 255, 255); color: black"><span style="display: contents; background-image: linear-gradient(red, blue)">Place order</span></button>'],
 			"color-syntax": ["background: rgb(255, 255, 255)", '<button style="background: rgb(255, 255, 255); color: black">Place order<span style="color: color(srgb 1 0 0 / 0)">d</span></button>'],
 			"text-outside": ["background: rgb(255, 255, 255); padding: 8px 260px", '<button style="position: relative; width: 120px; height: 32px; background: rgb(255, 255, 255); border: 2px solid black; color: black"><span style="position: absolute; left: -200px; top: 0">Place</span><span style="position: absolute; left: 160px; top: 0">order</span></button>'],
 		};
@@ -661,6 +663,8 @@ test("reads a CTA label with the style model and refuses what it cannot read", a
 	await expect(probe("surface-clip")).rejects.toThrow("The surface behind the CTA is drawn through background-clip: text");
 	expect((await probe("contents-opacity")).labels.map((label) => label.text)).toEqual(["Place order"]);
 	expect(paintedCta(await probe("contents-opacity")).ratio).toBeCloseTo(21, 0);
+	expect(paintedCta(await probe("contents-clip")).ratio).toBeCloseTo(21, 0);
+	expect(paintedCta(await probe("contents-image")).ratio).toBeCloseTo(21, 0);
 	const colorSyntax = await probe("color-syntax");
 	expect(() => paintedCta(colorSyntax)).toThrow("Unsupported CSS color: color(srgb 1 0 0 / 0)");
 	const outside = page.locator('[data-paint-probe="text-outside"] button');

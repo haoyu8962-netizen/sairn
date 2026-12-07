@@ -10,7 +10,7 @@
   "summary": "修三条样式层缺陷：react-grid-layout 样式表改为导入 vendor 层（位于 base 与 components 之间），应用自己的缩放占位与手柄样式生效；亮色禁用交易按钮文字由白色改为 var(--text-weak)，对禁用填充 5.18–5.35:1；无效的 scrollbar-none 换成 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden。加三条契约测试与浏览器验收；未推送、未开 PR。",
   "thread": null,
   "baseCommit": "35cb02cbd",
-  "commits": ["17a440e07", "021b016da", "9055d1339", "76d7e818d", "109ac00a6", "c18883ffd", "0b47c3b30"],
+  "commits": ["17a440e07", "021b016da", "9055d1339", "76d7e818d", "109ac00a6", "c18883ffd", "0b47c3b30", "f8b6a5773"],
   "sources": [
     { "path": "apps/terminal/src/styles.css" },
     { "path": "apps/terminal/src/lib/tests/third-party-css-layer-contract.test.ts" },
@@ -141,3 +141,5 @@
 ## 第七轮复审收口（2026-12-08）
 
 第七轮复审（未入库的 `.worklog/ui-ux-audit-2026-12-07/phase4-review-b3-round7-gpt-6.2-sol.md`）列出五处小改，本轮只改测试辅助、测试与文档：承载面自己的 `background-clip: text` 也拒绝（专用报错）；`display: contents` 的元素不参与分组透明度与底色；非 `rgb()`/`rgba()` 形式的计算色保持失败并写进列举表；`url` 前缀的标识符边界把非 ASCII 码位算作标识符字符；墨迹框按每个文本框与按钮的非空交集合并；真实面板配置的时限说明只写实际数值。**未运行**：全量 Vitest、生产构建、`perf:startup`、Lambda/CSP（不改产物）。
+
+**更正（第八轮复审）**：上一段说「`display: contents` 的元素不参与分组透明度与底色」，实际只在按钮到文字的层链里跳过；选承载面和检查承载面及其上层时不跳过（无盒包装可能被选作承载面，承载面以上的无盒元素透明仍被拒绝），已写进列举表「Not covered」。同一层链里，无盒元素上的 `background-clip: text` 与背景图不触发拒绝，已写进「Refused」并加两条正例。原句保留。
