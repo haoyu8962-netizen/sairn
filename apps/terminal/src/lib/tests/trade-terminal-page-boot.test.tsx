@@ -33,6 +33,7 @@ const testState = vi.hoisted(() => ({
 	footerUnmounts: 0,
 	isMobile: false,
 	realMediaQuery: false,
+	realWorkspace: false,
 	mobileTab: "trade",
 	isTestnet: false,
 	markets: [] as TestMarket[],
@@ -143,6 +144,7 @@ vi.mock("@/lib/hyperliquid/market-scope", () => ({
 }));
 
 vi.mock("@/lib/lazy", () => ({
+	preloadLazyComponents: async () => undefined,
 	createLazyComponent: (_loader: unknown, exportName: string) => {
 		if (exportName === "FooterBar") {
 			return function FooterProbe({ mode = "default" }: { mode?: string }) {
@@ -205,12 +207,37 @@ vi.mock("@/components/trade/header/top-nav", () => {
 	};
 });
 
-vi.mock("@/components/trade/layout/main-workspace", () => ({
-	MainWorkspace: () => {
-		draftActions = useOrderEntryActions();
-		return <main data-testid="main-workspace" data-size={useOrderSize()} />;
-	},
+vi.mock("@/components/trade/layout/main-workspace", async (importOriginal) => {
+	const actual = await importOriginal<typeof import("@/components/trade/layout/main-workspace")>();
+	return {
+		...actual,
+		MainWorkspace: (props: { orderEntryDraftReady?: boolean }) => {
+			draftActions = useOrderEntryActions();
+			const size = useOrderSize();
+			if (!testState.realWorkspace) return <main data-testid="main-workspace" data-size={size} />;
+			return (
+				<div data-testid="main-workspace" data-size={size}>
+					<actual.MainWorkspace {...props} />
+				</div>
+			);
+		},
+	};
+});
+
+vi.mock("react-grid-layout", () => ({
+	Responsive: ({ children }: { children: ReactNode }) => <div data-testid="workspace-grid">{children}</div>,
+	useContainerWidth: () => ({ width: 1440, containerRef: { current: null }, mounted: true }),
 }));
+vi.mock("@/components/trade/layout/use-desktop-grid-layout", () => ({
+	useDesktopGridLayout: () => ({ gridProps: {}, accountContentRef: { current: null } }),
+}));
+vi.mock("@/hooks/trade/use-market-navigation", () => ({ useMarketNavigation: () => vi.fn() }));
+vi.mock("@/components/trade/header/favorites-strip", () => ({ useFavoritesStripProps: () => ({}) }));
+vi.mock("@/components/trade/header/favorites-strip-view", () => ({ FavoritesStripView: () => null }));
+vi.mock("@/components/trade/chart/token-selector", () => ({ TokenSelector: () => null }));
+vi.mock("@/components/trade/components/market-asset-info", () => ({ MarketAssetInfo: () => null }));
+vi.mock("@/components/trade/components/spot-market-social-links", () => ({ SpotMarketSocialLinks: () => null }));
+vi.mock("@/components/trade/market-overview", () => ({ MarketOverview: () => null }));
 
 vi.mock("@/components/trade/geo/geo-restriction-banner", () => ({
 	GeoRestrictionBanner: () => <aside data-testid="geo-restriction-banner" />,
@@ -704,12 +731,18 @@ describe("trade terminal page boot", () => {
 			act(() => probeRoot.render(<Probe />));
 			testState.catalogState = catalogState();
 			testState.markets = [BTC_MARKET];
+			testState.realWorkspace = true;
 		});
 
 		afterEach(() => {
 			act(() => probeRoot.unmount());
 			testState.realMediaQuery = false;
+			testState.realWorkspace = false;
 		});
+
+		function realWorkspace() {
+			return container.querySelector("[data-main-workspace]");
+		}
 
 		it("keeps all four when the real media query swaps the desktop and phone trees", () => {
 			const originalMatchMedia = window.matchMedia;
@@ -737,14 +770,18 @@ describe("trade terminal page boot", () => {
 				const desktop = container.querySelector('[data-testid="desktop-terminal-surface"]');
 				expect(desktop).not.toBeNull();
 				expect(listeners.size).toBeGreaterThan(0);
+				const workspace = realWorkspace();
+				expect(workspace, "the real MainWorkspace is mounted, with its own effects").not.toBeNull();
 				seedDrafts();
 				crossBreakpoint(true);
 				expect(desktop?.isConnected, "the desktop tree is detached").toBe(false);
+				expect(workspace?.isConnected, "the real MainWorkspace unmounted").toBe(false);
 				expect(container.querySelector('[data-testid="mobile-content"]'), "the phone tree is mounted").not.toBeNull();
 				expect(probe, "the phone tree sees the drafts").toEqual(SEEDED);
 				crossBreakpoint(false);
 				expect(container.querySelector('[data-testid="mobile-content"]')).toBeNull();
 				expect(container.querySelector('[data-testid="desktop-terminal-surface"]')).not.toBeNull();
+				expect(realWorkspace(), "the real MainWorkspace mounted again").not.toBeNull();
 				expect(probe, "the desktop tree sees the drafts again").toEqual(SEEDED);
 			} finally {
 				window.matchMedia = originalMatchMedia;
@@ -754,7 +791,8 @@ describe("trade terminal page boot", () => {
 		it("keeps all four when the same market leaves and regains readiness without unmounting the page", () => {
 			renderPage();
 			const surface = container.querySelector('[data-testid="desktop-terminal-surface"]');
-			expect(container.querySelector('[data-testid="main-workspace"]')).not.toBeNull();
+			const workspace = realWorkspace();
+			expect(workspace, "the real MainWorkspace is mounted, with its own effects").not.toBeNull();
 			seedDrafts();
 			testState.catalogState = catalogState({ status: "loading" });
 			testState.markets = [];
@@ -763,13 +801,14 @@ describe("trade terminal page boot", () => {
 				container.querySelector('[data-testid="main-workspace"]'),
 				"the workspace left the ready branch",
 			).toBeNull();
+			expect(workspace?.isConnected, "the real MainWorkspace unmounted").toBe(false);
 			expect(container.querySelector('[data-testid="desktop-terminal-surface"]'), "the page stayed mounted").toBe(
 				surface,
 			);
 			testState.catalogState = catalogState();
 			testState.markets = [BTC_MARKET];
 			renderPage();
-			expect(container.querySelector('[data-testid="main-workspace"]')).not.toBeNull();
+			expect(realWorkspace(), "the real MainWorkspace mounted again").not.toBeNull();
 			expect(probe, "a deliberate deviation from the baseline (docs/order-entry-surface-parity.md)").toEqual(SEEDED);
 		});
 

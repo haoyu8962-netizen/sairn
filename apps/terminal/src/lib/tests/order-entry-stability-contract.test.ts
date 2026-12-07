@@ -138,11 +138,55 @@ function classTokens(file: ts.SourceFile, initializer: ts.JsxAttributeValue | un
 	return strings.flatMap((value) => value.split(/\s+/u).filter(Boolean));
 }
 
-/** Every string the registered colour helper can return; each must be a single `text-` colour token. */
+/** The colour classes the value helper may return; anything else (a size class, an empty or transparent class) fails. */
+const VALUE_COLOR_TOKENS = new Set(["text-success", "text-error"]);
+
+/** True when every path through `statement` ends in a `return`. */
+function alwaysReturns(statement: ts.Statement): boolean {
+	if (ts.isReturnStatement(statement)) return true;
+	if (ts.isBlock(statement)) return statement.statements.some(alwaysReturns);
+	if (ts.isIfStatement(statement))
+		return (
+			!!statement.elseStatement && alwaysReturns(statement.thenStatement) && alwaysReturns(statement.elseStatement)
+		);
+	return false;
+}
+
+/** The exported binding `getValueColorClass` must be the function declaration read below, not an alias of another one. */
+function exportedValueColorFunction(helper: ts.SourceFile): ts.FunctionDeclaration {
+	const exported: ts.Node[] = [];
+	for (const statement of helper.statements) {
+		const isExported = ts.canHaveModifiers(statement)
+			? (ts.getModifiers(statement) ?? []).some((modifier) => modifier.kind === ts.SyntaxKind.ExportKeyword)
+			: false;
+		if (ts.isFunctionDeclaration(statement) && statement.name?.text === "getValueColorClass" && isExported)
+			exported.push(statement);
+		if (ts.isVariableStatement(statement) && isExported)
+			for (const declaration of statement.declarationList.declarations)
+				if (ts.isIdentifier(declaration.name) && declaration.name.text === "getValueColorClass")
+					exported.push(declaration);
+		if (ts.isExportDeclaration(statement)) {
+			if (!statement.exportClause) throw new Error(`value-color.ts re-exports a module: ${statement.getText()}`);
+			if (ts.isNamedExports(statement.exportClause))
+				for (const element of statement.exportClause.elements)
+					if (element.name.text === "getValueColorClass") exported.push(element);
+		}
+		if (ts.isExportAssignment(statement))
+			throw new Error("value-color.ts has a default export this contract cannot read");
+	}
+	const [only] = exported;
+	if (exported.length !== 1 || !only || !ts.isFunctionDeclaration(only))
+		throw new Error("getValueColorClass is not exported as the function declaration of that name");
+	return only;
+}
+
+/** Every string the registered colour helper can return; each must be exactly one registered colour token. */
 function valueColorTokens(): string[] {
 	const helper = parse(FILES.valueColor);
-	const fn = localFunction(helper, "getValueColorClass");
-	if (!fn?.body) throw new Error("Missing getValueColorClass");
+	const fn = exportedValueColorFunction(helper);
+	if (!fn.body) throw new Error("Missing getValueColorClass");
+	if (!fn.body.statements.some(alwaysReturns))
+		throw new Error("getValueColorClass has a path that ends without a return (it would render undefined)");
 	const values: string[] = [];
 	function collect(expression: ts.Expression) {
 		if (ts.isStringLiteral(expression) || ts.isNoSubstitutionTemplateLiteral(expression)) values.push(expression.text);
@@ -172,8 +216,8 @@ function valueColorTokens(): string[] {
 	expect(values.length).toBeGreaterThan(0);
 	for (const value of values) {
 		const tokens = value.split(/\s+/u).filter(Boolean);
-		if (tokens.length !== 1 || !/^text-[a-z-]+$/u.test(tokens[0] ?? "") || tokens[0] === "text-transparent")
-			throw new Error(`getValueColorClass can return "${value}", which is not exactly one colour token`);
+		if (tokens.length !== 1 || !VALUE_COLOR_TOKENS.has(tokens[0] ?? ""))
+			throw new Error(`getValueColorClass can return "${value}", which is not exactly one registered colour token`);
 	}
 	return values;
 }
@@ -200,6 +244,9 @@ const SPREAD_EXCEPTIONS = [
 	},
 ] as const;
 
+/** JSX member elements (`<a.B>`) inside the balance slots; none is registered, so any one fails instead of being skipped. */
+const MEMBER_TAG_EXCEPTIONS = new Set<string>();
+
 function clippingTokensUnder(
 	root: ts.Node,
 	allowStyle: (attribute: ts.JsxAttribute) => boolean = () => false,
@@ -216,6 +263,8 @@ function clippingTokensUnder(
 		}
 		if (ts.isJsxOpeningElement(node) || ts.isJsxSelfClosingElement(node)) {
 			const tag = node.tagName.getText();
+			if (!ts.isIdentifier(node.tagName) && !MEMBER_TAG_EXCEPTIONS.has(tag))
+				throw new Error(`Unregistered JSX member element <${tag}> at ${where(node)}`);
 			if (/^[A-Z]/u.test(tag)) {
 				const local = localComponent(file, tag);
 				if (local && !visited.has(local)) {
@@ -252,13 +301,6 @@ function localComponent(file: ts.SourceFile, name: string): ts.Node | undefined 
 		}
 	}
 	return undefined;
-}
-
-function localFunction(file: ts.SourceFile, name: string): ts.FunctionDeclaration | undefined {
-	return file.statements.find(
-		(statement): statement is ts.FunctionDeclaration =>
-			ts.isFunctionDeclaration(statement) && statement.name?.text === name,
-	);
 }
 
 function findFunction(file: ts.SourceFile, name: string): ts.FunctionDeclaration {

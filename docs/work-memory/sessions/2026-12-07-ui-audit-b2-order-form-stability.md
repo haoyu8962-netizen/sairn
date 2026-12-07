@@ -10,7 +10,7 @@
   "summary": "修复 C-R1（手机余额从起始侧被裁）、C-R2（桌面余额被持仓挤成省略号）、A-R3（桌面禁用原因让按钮上移 28px）、#12（TP/SL 收益单位与草稿跨 1000/1001px 丢失）、A-R6 的 Swap 撑高余额行与 C-R11 的 TWAP 分钟输入被挤到 15.3px；A-R4（手机校验行把按钮下推 56px）因修法要改边界外文档写明的位置而停下待决，A-R5 手机 TP/SL 提示（+17.8px）与 Scale 西语标签截断已复现未改。几何只有 Chromium 协议输入读数。",
   "thread": null,
   "baseCommit": "35cb02cbd8aaca44ff22d46b3b3552255a29dc3d",
-  "commits": ["44651dfea", "5018fbf99", "24075fc1e"],
+  "commits": ["44651dfea", "5018fbf99", "24075fc1e", "56da251a6"],
   "sources": [
     { "path": "docs/order-entry-surface-parity.md" },
     { "path": "docs/layout-integrity.md" },
@@ -96,6 +96,32 @@
 | `css-filter`（样式表给余额行加 `filter: opacity(0)`） | 契约不覆盖（已登记） | 浏览器逐字符检查（同上，`masked by filter opacity(0)`，拦截） |
 | `desktop-cancel`（桌面取消时不释放高度） | 页面与契约不覆盖 | 浏览器取消矩阵桌面六条失败（跨断点那条因旧树卸载、本就不受影响）；本轮发现桌面拖动用例量的是内层行，未释放时照样通过，已补「松手后清除内联高度与 `overflow`、外层盒子变高」，补后拦截 |
 | `breakpoint-release`（TP/SL 组件卸载就释放草稿） | 页面测试不覆盖（页面测试不挂真实 TP/SL 组件） | 浏览器「TP/SL return unit … across the 1000/1001px breakpoint」：单位 `$` 变回 `%`，拦截 |
+
+第三轮返工提交（`56da251a6`）的门禁读数：`pnpm check`、`pnpm typecheck` 通过；三组相关 Vitest 46 个文件 864 条通过；全量 `pnpm --filter @sairn/terminal test --maxWorkers=4` 为 13,937 过、1 跳过、1 失败，失败的是 `vite-development-cache.test.ts`，沙箱里绑不了 5173 端口（`listen EPERM`），在沙箱外单独重跑 1/1 通过（第四轮复审在它的工作树里单跑也是 1/1）；订单录入 Playwright 整套 157/157、共享配置 `trade-panel-layout.pw.ts` 8/8、`test:browser:slider` 22/22。生产构建、Lambda、CSP 与包体测量本轮未运行：没有改产品文件，产物与上一轮相同。
+
+## 第四轮复审后返工（2026-12-07）
+
+第四轮复审（`.worklog/ui-ux-audit-2026-12-07/phase4-review-b2-round4-gpt-6.2-sol.md`，未入库）判定需小修后通过。本轮只改测试、文档与 `AGENTS.md`，没有改产品文件；Scale 仍待决定。
+
+- **取消用例漏掉「还没松手」**：同树的六条取消路径（禁用那条只断言内联样式已清空：禁用期间夹具显示零余额，换行高度在重新启用后再断言）在发送 `mouse.up()`、恢复资金状态之前，先断言原来那个盒子仍在文档里、内联 `height` 与 `overflow` 已清空、并已撑到换行后的高度。
+- **真实工作区的卸载清理**：页面测试在 TP/SL 生命周期用例里挂真实的 `MainWorkspace`（只替换其中的面板、网格与数据依赖），在断点往返和同市场暂离就绪两条路径上断言真实工作区确实卸载过、四个槽位都还在。
+- **文档**：`AGENTS.md` 那句改为指向专题文档的去留表；去留表补成完整的一张，加上原本就保留的不卸载路径（同路由同参数导航、语言或主题热切换、legal 状态、钱包会话解析中）与首次加载，「清空」只限表中列出的操作。
+- **源码契约**：颜色函数按解析后的导出名核对，返回值必须在登记的颜色类白名单里，每条路径都必须有 `return`；余额槽位里未登记的 JSX 成员元素直接失败。
+- **逐字符检查**：只跳过登记的 Swap 占位，`aria-hidden` 的金额照样检查；含金额的行至少要有一个数字真正被检查过。中性滤镜（`filter: opacity(1)`）也会被报，写明是有意的保守拒绝。
+
+变异复核（每次变异后恢复，并核对产品文件与提交前一致）：
+
+| 变异 | 结果 | 拦截位置 |
+| --- | --- | --- |
+| `workspace-release`（真实 `MainWorkspace` 卸载时释放草稿） | 拦截 | 页面测试两条：断点往返、同市场暂离就绪（`the phone tree sees the drafts` 读到四项 `null`） |
+| `named-size-color`（负值返回 `text-sm`） | 拦截 | 契约：不是登记的颜色类 |
+| `color-fallthrough`（一条路径没有 `return`） | 拦截 | 契约：有路径没有 `return` |
+| `wrong-export-alias`（导出名绑定到另一个函数） | 拦截 | 契约：导出的不是同名函数声明 |
+| `member-wrapper`（同文件 `<lane.Wrapper>` 包裁切） | 拦截 | 契约：未登记的 JSX 成员元素 |
+| `cancel-until-pointerup`（取消后等下一次 `pointerup` 才解冻，保留单个调用） | 拦截（源码契约 33/33 仍绿，属契约不覆盖） | 浏览器取消矩阵 12 条失败：两端的 pointercancel、失焦、Escape、窗口尺寸、页面隐藏、禁用都在「松手前同一个盒子已解冻」那一步读到 `15px / hidden`（手机）或 `34px / hidden`（桌面）；跨断点两条不受影响（旧树整体卸载） |
+| `hidden-mirror`（金额加 `aria-hidden` 并隐藏绘制，样式表规则） | 拦截 | 浏览器阿语 320px 双主题：`is hidden`、`is painted at opacity 0`（`aria-hidden` 不再整棵跳过）。「至少一个数字被检查」是兜底，本轮没有只靠它才能拦下的变异 |
+
+本轮门禁（第四轮返工，提交前在最终代码上运行）：`pnpm check`、`pnpm typecheck` 通过；`order-entry-stability-contract.test.ts` 与 `trade-terminal-page-boot.test.tsx` 33/33；三组相关 Vitest 46 个文件 864 条；`memory:check`、`memory:test` 12/12；订单录入 Playwright 整套 157/157；`test:browser:slider` 22/22。全量 Vitest、生产构建、Lambda、CSP 与包体测量未运行：只改了测试、文档与 `AGENTS.md`，没有改产品文件。
 
 ## 后续与替代关系
 

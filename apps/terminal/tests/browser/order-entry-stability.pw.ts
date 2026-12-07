@@ -40,17 +40,20 @@ async function setFunding(page: Page, funded: boolean, depositUnavailable: boole
 /**
  * Every visible character of `row` that is not fully painted: no box, outside the padding box of an ancestor that
  * hides overflow on either axis, outside the viewport, hidden or painted below half opacity, or covered at its centre
- * by an element that is neither its own element, a descendant of it nor an ancestor of it.
+ * by an element that is neither its own element, a descendant of it nor an ancestor of it. Only the registered Swap
+ * placeholder is skipped (an `aria-hidden` amount is still checked), and a row that holds an amount must have at least
+ * one digit actually checked.
  */
-async function clippedCharacters(row: Locator): Promise<string[]> {
+async function clippedCharacters(row: Locator, { amount = true }: { amount?: boolean } = {}): Promise<string[]> {
 	await row.scrollIntoViewIfNeeded();
-	return row.evaluate((root) => {
+	return row.evaluate((root, requireDigit) => {
 		const failures: string[] = [];
+		let checkedDigits = 0;
 		const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
 		for (let node = walker.nextNode(); node; node = walker.nextNode()) {
 			const text = node.textContent ?? "";
 			const owner = node.parentElement;
-			if (!owner || owner.closest('[aria-hidden="true"]')) continue;
+			if (!owner || owner.closest('[data-slot="trade-swap-placeholder"]')) continue;
 			let opacity = 1;
 			let hidden = false;
 			const masked: string[] = [];
@@ -90,6 +93,7 @@ async function clippedCharacters(row: Locator): Promise<string[]> {
 				range.setEnd(node, index + 1);
 				const box = range.getBoundingClientRect();
 				const label = `${text[index]} (#${index} of "${text.trim()}")`;
+				if (/\p{Nd}/u.test(text[index] ?? "")) checkedDigits += 1;
 				if (box.width < 0.5 || box.height < 0.5) {
 					failures.push(`${label} has no box`);
 					continue;
@@ -127,8 +131,9 @@ async function clippedCharacters(row: Locator): Promise<string[]> {
 					failures.push(`${label} covered by ${atCentre?.tagName.toLowerCase() ?? "nothing"}`);
 			}
 		}
+		if (requireDigit && checkedDigits === 0) failures.push("no digit of the amount was checked");
 		return failures;
-	});
+	}, amount);
 }
 
 async function rowFitsIn(row: Locator, containerSelector: string): Promise<boolean> {
@@ -400,7 +405,7 @@ for (const width of [320, 375, 390]) {
 			for (const input of geometry) expect(input.width).toBeGreaterThanOrEqual(32);
 			if (locale === "en") expect(geometry[0]?.top).toBe(geometry[1]?.top);
 			const durationRow = fields.locator(":scope > div").first();
-			expect(await clippedCharacters(durationRow)).toEqual([]);
+			expect(await clippedCharacters(durationRow, { amount: false })).toEqual([]);
 		});
 	}
 }
@@ -611,6 +616,7 @@ for (const surface of CANCEL_SURFACES) {
 			await expect(dragging).toHaveCount(1);
 			const oldControl = await dragging.elementHandle();
 			await expect(hold).toHaveCSS("overflow", "hidden");
+			const heldBox = await hold.elementHandle();
 			await setAvailableBalance(page, WRAPPING_BALANCE);
 			await expect(row).toContainText(/\d{3}\D\d{3}\D\d{3}\D\d{3}/u);
 			expect(await hold.evaluate((node) => (node as HTMLElement).style.height), "still held").not.toBe("");
@@ -636,9 +642,32 @@ for (const surface of CANCEL_SURFACES) {
 			if (path === "breakpoint") {
 				expect(await oldControl?.evaluate((node) => node.isConnected), "the old tree is gone").toBe(false);
 				await page.setViewportSize({ width: surface.width, height: 800 });
+			} else {
+				const beforeRelease = () =>
+					heldBox?.evaluate((node) => ({
+						connected: node.isConnected,
+						height: (node as HTMLElement).style.height,
+						overflow: (node as HTMLElement).style.overflow,
+					}));
+				await expect
+					.poll(beforeRelease, `${path} releases the same box before the pointer goes up`)
+					.toEqual({ connected: true, height: "", overflow: "" });
+				if (path !== "disabled")
+					await expect
+						.poll(
+							() => heldBox?.evaluate((node) => node.getBoundingClientRect().height),
+							`${path} lets the same box take its wrapped height before the pointer goes up`,
+						)
+						.toBeGreaterThan(shortRow + 5);
 			}
 			await page.mouse.up();
-			if (path === "disabled") await setFunding(page, true, false);
+			if (path === "disabled") {
+				expect(
+					await heldBox?.evaluate((node) => node.isConnected),
+					"disabling kept the same box (its release was asserted before the pointer went up)",
+				).toBe(true);
+				await setFunding(page, true, false);
+			}
 			await expect(scope.locator("[data-dragging]")).toHaveCount(0);
 			await expect(hold).toBeVisible();
 			expect(
