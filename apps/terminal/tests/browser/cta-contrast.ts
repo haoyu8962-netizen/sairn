@@ -35,10 +35,11 @@ export interface PaintedCta {
  * non-zero size, `visibility: visible` and a non-zero effective alpha (glyph alpha times every opacity down to
  * it), outside an SVG `<title>` or `<desc>`; with none the read fails. The glyph colour is
  * `-webkit-text-fill-color`. It refuses `background-clip: text` and a background image on any element from the
- * surface (included) down to the text, and a translucent surface or ancestor of the surface. In the layers from
- * the button down to the text only, an element with `display: contents` paints no box, so its background,
- * opacity, background image and `background-clip` are skipped; the choice of the surface and the check of the
- * surface and its ancestors do not skip it.
+ * surface (included) down to the text, and a translucent surface or ancestor of the surface. Only in the chain
+ * that `layersDownTo` walks, from the layer below the chosen surface to the element holding the text (ancestors
+ * of the button below the surface included), an element with `display: contents` paints no box, so its
+ * background, opacity, background image and `background-clip` are skipped; the choice of the surface and the
+ * check of the surface and its ancestors do not skip it.
  */
 export function readCtaLocator(button: Locator): Promise<CtaReading> {
 	return button.evaluate((element) => {
