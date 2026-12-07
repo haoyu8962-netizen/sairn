@@ -4,7 +4,7 @@ import { STORAGE_KEYS } from "@/config/app";
 import { type LimitTif, ORDER_TYPES, type OrderType, SCALE_SKEW_DEFAULT } from "@/config/trade";
 import type { TwapDurationDraft } from "@/domain/trade/twap-details";
 import { createValidatedStorage } from "@/lib/storage/validated-storage";
-import { isScaleOrderType, isTriggerOrderType } from "@/lib/trade/order-types";
+import { canUseTpSl, isScaleOrderType, isTriggerOrderType } from "@/lib/trade/order-types";
 import type { Side, SizeMode } from "@/lib/trade/types";
 import { z } from "@/lib/zod";
 
@@ -58,6 +58,7 @@ interface FormState {
 	slReturnUnit: TpSlReturnUnitDraft | null;
 	tpReturnDraft: TpSlReturnDraft | null;
 	slReturnDraft: TpSlReturnDraft | null;
+	tpSlReturnContext: string | null;
 	tif: LimitTif;
 }
 
@@ -96,6 +97,7 @@ interface OrderEntryActions {
 	setSlReturnInvalid: (invalid: boolean) => void;
 	setTpSlReturnUnit: (kind: TpSlKind, unit: TpSlReturnUnitDraft | null) => void;
 	setTpSlReturnDraft: (kind: TpSlKind, draft: TpSlReturnDraft | null) => void;
+	claimTpSlReturnContext: (contextKey: string) => void;
 	setTif: (tif: LimitTif) => void;
 
 	resetForm: () => void;
@@ -143,6 +145,7 @@ const DEFAULT_FORM: FormState = {
 	slReturnUnit: null,
 	tpReturnDraft: null,
 	slReturnDraft: null,
+	tpSlReturnContext: null,
 	tif: "Gtc",
 };
 
@@ -227,7 +230,7 @@ const useOrderEntryFormStore = create<OrderEntryFormStore>()((rawSet) => {
 						tpSlEnabled: isTrigger ? false : state.tpSlEnabled,
 						tpReturnInvalid: isTrigger ? false : state.tpReturnInvalid,
 						slReturnInvalid: isTrigger ? false : state.slReturnInvalid,
-						...(isTrigger && state.tpSlEnabled ? CLEARED_TP_SL_RETURN_DRAFTS : null),
+						...(canUseTpSl(orderType) ? null : CLEARED_TP_SL_RETURN_DRAFTS),
 						tif: needsTifReset ? "Gtc" : state.tif,
 					};
 				});
@@ -298,6 +301,11 @@ const useOrderEntryFormStore = create<OrderEntryFormStore>()((rawSet) => {
 			setSlReturnInvalid: (slReturnInvalid) => set({ slReturnInvalid }),
 			setTpSlReturnUnit: (kind, unit) => set(kind === "tp" ? { tpReturnUnit: unit } : { slReturnUnit: unit }),
 			setTpSlReturnDraft: (kind, draft) => set(kind === "tp" ? { tpReturnDraft: draft } : { slReturnDraft: draft }),
+			// Not an edit: a responsive remount claims the same context and keeps the drafts, any other context drops them.
+			claimTpSlReturnContext: (tpSlReturnContext) =>
+				rawSet((state) =>
+					state.tpSlReturnContext === tpSlReturnContext ? state : { tpSlReturnContext, ...CLEARED_TP_SL_RETURN_DRAFTS },
+				),
 			setTif: (tif) => set({ tif }),
 
 			resetForm: () => rawSet((state) => ({ ...DEFAULT_FORM, draftRevision: state.draftRevision + 1 })),

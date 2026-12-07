@@ -32,7 +32,7 @@ type Step =
 	| { op: "remount" }
 	| { op: "cycleTpSl" };
 
-const RETURN_VALUES = ["5", "10", "12.5", "40"];
+const RETURN_VALUES = ["5", "10", "12.5", "40", "0.", "0.0", "0.001"];
 
 function makeSteps(seed: number, length: number): Step[] {
 	const random = mulberry32(seed);

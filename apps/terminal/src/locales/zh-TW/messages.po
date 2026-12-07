@@ -7954,6 +7954,7 @@ msgstr "支援"
 #: src/components/trade/positions/balances-tab.tsx
 #: src/components/trade/tradebox/trade-form-fields.tsx
 #: src/components/trade/tradebox/trade-form-fields.tsx
+#: src/components/trade/tradebox/trade-form-fields.tsx
 #: src/lib/trade/order-notification-copy.ts
 msgid "Swap"
 msgstr "兌換"

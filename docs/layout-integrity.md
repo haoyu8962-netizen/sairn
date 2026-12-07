@@ -474,7 +474,7 @@ CI 只打印这些汇总行。按元素的报告（anchor、文字、溢出量�
 
 靠行尾对齐（`justify-end`、`text-end`）的数值放在会隐藏溢出的盒子里时，溢出的是起始侧：在左到右布局里最高的几位数字被裁掉，而这个盒子的 `scrollWidth` 与 `clientWidth` 仍然相等，所以只比较这两个值、或只看有没有省略号的检查都查不出来。2026-12-07 的 UI 审查在手机下单余额上读到的正是这种情况（320px 土耳其语，`123,456,789.12` 的 `123,` 整段被裁，`clientWidth = scrollWidth = 98`）。
 
-金额类文字按字符检查：对每个字符建一个 `Range`，取它的矩形，与每个隐藏溢出的祖先及视口比较；零宽的格式字符（如 `U+200E`）跳过。`tests/browser/order-entry-stability.pw.ts` 的 `clippedCharacters` 就这样读下单余额行，`findLayoutIntegrityIssues` 的 `clipped` 判定按整段文字的范围与祖先比较，理论上也覆盖这种情况，但本次没有拿它在这一行上验证过，而且它只报整段文字，不指出是哪几位数字。规则写在 [下单面板对照](order-entry-surface-parity.md)「下单区稳定」：余额数值与币种不放进会裁切的盒子，放不下时换行。
+金额类文字按字符检查：对每个字符建一个 `Range`，取它的矩形，要求它有面积、在视口内、在每个隐藏溢出的祖先的内边距盒以内（横纵两轴分别看各自的 `overflow`），所在元素链的不透明度乘积不低于 0.5 且没有 `visibility: hidden`，字符中心点的命中元素是它自己的元素、其后代或祖先（被别的元素盖住算失败）；零宽的格式字符（如 `U+200E`）与 `aria-hidden` 子树（如 Swap 的隐藏占位）跳过。这些仍是读数，不证明颜色对比、截图像素或其他浏览器。`tests/browser/order-entry-stability.pw.ts` 的 `clippedCharacters` 就这样读下单余额行，`findLayoutIntegrityIssues` 的 `clipped` 判定按整段文字的范围与祖先比较，理论上也覆盖这种情况，但本次没有拿它在这一行上验证过，而且它只报整段文字，不指出是哪几位数字。规则写在 [下单面板对照](order-entry-surface-parity.md)「下单区稳定」：余额数值与币种不放进会裁切的盒子，放不下时换行；覆盖范围以那里列出的宽度、语言与数据为限。
 
 ## 局限
 

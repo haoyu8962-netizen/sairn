@@ -74,6 +74,10 @@ export function TradeFormTpSl(props: Props) {
 	const side = useOrderSide();
 	const returnContextKey = [props.marketId ?? "", side, props.quoteSymbol ?? ""].join("|");
 	const unitContextKey = [props.marketId ?? "", props.quoteSymbol ?? ""].join("|");
+	const { claimTpSlReturnContext } = useOrderEntryActions();
+	useEffect(() => {
+		claimTpSlReturnContext(unitContextKey);
+	}, [claimTpSlReturnContext, unitContextKey]);
 	return (
 		<TradeFormTpSlFields
 			key={unitContextKey}

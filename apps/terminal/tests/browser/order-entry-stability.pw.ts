@@ -37,13 +37,27 @@ async function setFunding(page: Page, funded: boolean, depositUnavailable: boole
 	);
 }
 
-/** Every visible character of `row` that lies outside a clipping ancestor or the viewport. */
+/**
+ * Every visible character of `row` that is not fully painted: no box, outside the padding box of an ancestor that
+ * hides overflow on either axis, outside the viewport, hidden or painted below half opacity, or covered at its centre
+ * by an element that is neither its own element, a descendant of it nor an ancestor of it.
+ */
 async function clippedCharacters(row: Locator): Promise<string[]> {
+	await row.scrollIntoViewIfNeeded();
 	return row.evaluate((root) => {
 		const failures: string[] = [];
 		const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
 		for (let node = walker.nextNode(); node; node = walker.nextNode()) {
 			const text = node.textContent ?? "";
+			const owner = node.parentElement;
+			if (!owner || owner.closest('[aria-hidden="true"]')) continue;
+			let opacity = 1;
+			let hidden = false;
+			for (let element: Element | null = owner; element; element = element.parentElement) {
+				const style = getComputedStyle(element);
+				opacity *= Number.parseFloat(style.opacity);
+				if (style.visibility !== "visible" || style.display === "none") hidden = true;
+			}
 			for (let index = 0; index < text.length; index += 1) {
 				if (/[\s\p{Cf}]/u.test(text[index] ?? "")) continue;
 				const range = document.createRange();
@@ -51,20 +65,37 @@ async function clippedCharacters(row: Locator): Promise<string[]> {
 				range.setEnd(node, index + 1);
 				const box = range.getBoundingClientRect();
 				const label = `${text[index]} (#${index} of "${text.trim()}")`;
-				if (box.width === 0) {
+				if (box.width < 0.5 || box.height < 0.5) {
 					failures.push(`${label} has no box`);
 					continue;
 				}
-				if (box.left < -0.5 || box.right > window.innerWidth + 0.5) failures.push(`${label} outside the viewport`);
-				for (let ancestor = node.parentElement; ancestor && ancestor !== document.body; ancestor = ancestor.parentElement) {
+				if (hidden) failures.push(`${label} is hidden`);
+				if (opacity < 0.5) failures.push(`${label} is painted at opacity ${opacity}`);
+				if (
+					box.left < -0.5 ||
+					box.right > window.innerWidth + 0.5 ||
+					box.top < -0.5 ||
+					box.bottom > window.innerHeight + 0.5
+				)
+					failures.push(`${label} outside the viewport`);
+				for (let ancestor: HTMLElement | null = owner; ancestor && ancestor !== document.body; ancestor = ancestor.parentElement) {
 					const style = getComputedStyle(ancestor);
-					if (style.overflowX === "visible" && style.overflowY === "visible") continue;
-					const bounds = ancestor.getBoundingClientRect();
-					if (box.left < bounds.left - 0.5 || box.right > bounds.right + 0.5) {
+					const outer = ancestor.getBoundingClientRect();
+					const left = outer.left + ancestor.clientLeft;
+					const top = outer.top + ancestor.clientTop;
+					const clipsX = style.overflowX !== "visible";
+					const clipsY = style.overflowY !== "visible";
+					if (
+						(clipsX && (box.left < left - 0.5 || box.right > left + ancestor.clientWidth + 0.5)) ||
+						(clipsY && (box.top < top - 0.5 || box.bottom > top + ancestor.clientHeight + 0.5))
+					) {
 						failures.push(`${label} clipped by ${ancestor.tagName.toLowerCase()}.${ancestor.className}`);
 						break;
 					}
 				}
+				const atCentre = document.elementFromPoint(box.left + box.width / 2, box.top + box.height / 2);
+				if (!atCentre || !(atCentre === owner || owner.contains(atCentre) || atCentre.contains(owner)))
+					failures.push(`${label} covered by ${atCentre?.tagName.toLowerCase() ?? "nothing"}`);
 			}
 		}
 		return failures;
@@ -116,7 +147,7 @@ for (const width of [320, 375, 390]) {
 }
 
 for (const width of [1001, 1100, 1440]) {
-	for (const locale of ["en", "tr"] as const) {
+	for (const locale of ["en", "tr", "ar"] as const) {
 		test(`keeps every character of a long balance and the position in the desktop panel at ${width}px in ${locale}`, async ({
 			page,
 		}) => {
@@ -234,6 +265,8 @@ for (const width of [1001, 1100, 1440]) {
 				const reason = page.getByText("Deposits are unavailable in this fixture.", { exact: true });
 				await expect(reason).toBeVisible();
 				expect(await topOf(cta), `${order} order button after the disabled reason`).toBe(before);
+				const gap = await reason.evaluate((node, ctaTop) => ctaTop - node.getBoundingClientRect().bottom, before);
+				expect(gap, `${order} reason renders directly above the order button, one footer gap away`).toBeCloseTo(12, 0);
 				await setFunding(page, true, false);
 				await expect(reason).toHaveCount(0);
 				expect(await topOf(cta), `${order} order button after the reason clears`).toBe(before);
@@ -247,8 +280,8 @@ for (const width of [1001, 1100, 1440]) {
 			const error = page.locator('[data-slot="trade-panel-footer"] .text-error').first();
 			await expect(error).toContainText("tick size");
 			expect(await topOf(cta), "order button after a validation error").toBe(before);
-			const reasonTop = await error.evaluate((node) => node.getBoundingClientRect().bottom);
-			expect(reasonTop).toBeLessThanOrEqual(before);
+			const errorBottom = await error.evaluate((node) => node.getBoundingClientRect().bottom);
+			expect(before - errorBottom, "the error renders directly above the order button").toBeCloseTo(12, 0);
 		});
 	}
 }
@@ -267,32 +300,51 @@ for (const width of [320, 375, 390]) {
 	});
 }
 
-test("keeps the desktop available row height when the Swap entry appears", async ({ page }) => {
-	await page.setViewportSize({ width: 1440, height: 900 });
-	const readings: { height: number; nextTop: number | null }[] = [];
-	for (const query of ["", "&swap=USDH"]) {
-		await openFixture(page, `?desktop-width=300${query}`);
-		const row = page.locator('[data-fixture-desktop] [data-slot="trade-available-row"]');
-		await expect(row).toBeVisible();
-		readings.push(
-			await row.evaluate((node) => ({
-				height: node.getBoundingClientRect().height,
-				nextTop: (node.parentElement?.nextElementSibling ?? node.nextElementSibling)?.getBoundingClientRect().top ?? null,
-			})),
-		);
+const SWAP_CASES = [
+	{ label: "300px column, short balance, en", width: 300, locale: "en", balance: "1000" },
+	{ label: "224px column, long balance, tr", width: 224, locale: "tr", balance: LONG_BALANCE },
+	{ label: "224px column, long balance, en", width: 224, locale: "en", balance: LONG_BALANCE },
+] as const;
+
+for (const swapCase of SWAP_CASES) {
+	for (const theme of ["light", "dark"] as const) {
+		test(`keeps the desktop available row height when the Swap entry appears (${swapCase.label}, ${theme})`, async ({
+			page,
+		}) => {
+			await page.setViewportSize({ width: 1440, height: 900 });
+			const readings: { height: number; nextTop: number | null }[] = [];
+			const base = `?market=builder-usdh&locale=${swapCase.locale}&balance=${swapCase.balance}&desktop-width=${swapCase.width + 24}`;
+			for (const query of [base, `${base}&swap=USDH`]) {
+				await openFixture(page, query, theme);
+				const row = page.locator('[data-fixture-desktop] [data-slot="trade-available-row"]');
+				await expect(row).toBeVisible();
+				readings.push(
+					await row.evaluate((node) => ({
+						height: node.getBoundingClientRect().height,
+						nextTop:
+							(node.parentElement?.nextElementSibling ?? node.nextElementSibling)?.getBoundingClientRect().top ?? null,
+					})),
+				);
+			}
+			expect(readings[1]).toEqual(readings[0]);
+			const swap = page.locator('[data-fixture-desktop] [data-slot="trade-available-row"] button[aria-label$=" USDH"]');
+			await expect(swap).toBeVisible();
+			const hits = await swap.evaluate((node) => {
+				const rect = node.getBoundingClientRect();
+				const centerY = rect.top + rect.height / 2;
+				const inside = [rect.left + 1, rect.left + rect.width / 2, rect.right - 1].flatMap((x) =>
+					[centerY - 11, centerY, centerY + 11].map((y) => document.elementFromPoint(x, y)?.closest("button") === node),
+				);
+				const outside = [rect.left - 3, rect.right + 3].map(
+					(x) => document.elementFromPoint(x, centerY)?.closest("button") === node,
+				);
+				return { inside, outside };
+			});
+			expect(hits.inside, "Swap answers across its width and a 24px tall band").toEqual(Array(9).fill(true));
+			expect(hits.outside, "Swap does not reach beyond its own width").toEqual([false, false]);
+		});
 	}
-	expect(readings[1]).toEqual(readings[0]);
-	const swap = page.getByRole("button", { name: "Swap USDH", exact: true });
-	expect(
-		await swap.evaluate((node) => {
-			const rect = node.getBoundingClientRect();
-			const centerX = rect.left + rect.width / 2;
-			const centerY = rect.top + rect.height / 2;
-			return [-11, 0, 11].every((offset) => document.elementFromPoint(centerX, centerY + offset)?.closest("button") === node);
-		}),
-		"Swap keeps a 24px tall hit area",
-	).toBe(true);
-});
+}
 
 for (const width of [320, 375, 390]) {
 	for (const locale of ["en", "es", "tr", "ar"] as const) {
@@ -354,4 +406,121 @@ test("keeps the TP/SL return unit and typed return across the 1000/1001px breakp
 		body: JSON.stringify(readings),
 		contentType: "application/json",
 	});
+});
+
+async function setAvailableBalance(page: Page, balance: number) {
+	await page.evaluate((next) => {
+		const api = (window as Window & { __orderEntryFixture?: { setAvailableBalance(balance: number): void } })
+			.__orderEntryFixture;
+		if (!api) throw new Error("Missing order-entry fixture API");
+		api.setAvailableBalance(next);
+	}, balance);
+}
+
+/**
+ * Slider gesture contract (AGENTS.md, docs/slider-interactions.md): a balance update that would wrap the available
+ * row must not move the slider under the pointer. The row is held at its height from the start of the gesture to
+ * its end; afterwards it takes its natural height again. Protocol mouse input, Chromium only.
+ */
+const DRAG_CASES = [
+	{
+		label: "phone 320px tr USDH",
+		width: 320,
+		query: "?locale=tr&market=builder-usdh",
+		scope: "[data-fixture-form]",
+		to: 12345678.12,
+	},
+	{ label: "phone 375px en", width: 375, query: "?locale=en", scope: "[data-fixture-form]", to: 123456789012345.12 },
+	{
+		label: "desktop 211px column ru",
+		width: 1440,
+		query: "?locale=ru&position=1.234&desktop-width=235",
+		scope: "[data-fixture-desktop]",
+		to: 123456789012345.12,
+	},
+] as const;
+
+for (const dragCase of DRAG_CASES) {
+	test(`holds the slider in place while the balance changes during a drag (${dragCase.label})`, async ({ page }) => {
+		await page.setViewportSize({ width: dragCase.width, height: 800 });
+		await openFixture(page, dragCase.query);
+		const scope = page.locator(dragCase.scope);
+		const slider = scope.locator('input[type="range"]').first();
+		const size = scope.locator('input[inputmode="decimal"]').first();
+		const row = scope.locator('[data-slot="mobile-trade-available"], [data-slot="trade-available-row"]').first();
+		await expect(slider).toBeAttached();
+		const geometry = async () => ({
+			slider: await topOf(slider),
+			size: await topOf(size),
+			row: await row.evaluate((node) => node.getBoundingClientRect().height),
+		});
+		const control = await slider.evaluate((node) => {
+			const rect = (node.parentElement ?? node).getBoundingClientRect();
+			return { x: rect.left + rect.width * 0.2, y: rect.top + rect.height / 2 };
+		});
+		await page.mouse.move(control.x, control.y);
+		await page.mouse.down();
+		await page.mouse.move(control.x + 12, control.y, { steps: 3 });
+		await expect(scope.locator("[data-dragging]")).toHaveCount(1);
+		const before = await geometry();
+		await setAvailableBalance(page, dragCase.to);
+		await expect(row).toContainText(/\d{3}[,.\s  ]\d{3}/u);
+		await page.mouse.move(control.x + 16, control.y, { steps: 2 });
+		const during = await geometry();
+		await expect(scope.locator("[data-dragging]")).toHaveCount(1);
+		expect({ slider: during.slider, size: during.size }, "slider and size field stay put while held").toEqual({
+			slider: before.slider,
+			size: before.size,
+		});
+		await page.mouse.up();
+		await expect(scope.locator("[data-dragging]")).toHaveCount(0);
+		await expect
+			.poll(async () => (await geometry()).row, "the row takes its natural height after release")
+			.toBeGreaterThan(before.row);
+	});
+}
+
+test("submits and confirms the TP/SL prices the fields show after a breakpoint remount", async ({ page }) => {
+	await page.setViewportSize({ width: 1440, height: 1000 });
+	await openFixture(page, "?quiet-audit");
+	const panel = page.locator('[data-panel="tradingInterface"]');
+	await panel.locator('[data-slot="trade-panel-header"]').getByRole("button", { name: "Limit", exact: true }).click();
+	await panel.getByRole("textbox", { name: "Price", exact: true }).fill("100");
+	await panel.getByRole("textbox", { name: "Size", exact: true }).fill("1");
+	await panel.getByRole("checkbox", { name: "Take Profit / Stop Loss", exact: true }).check();
+	const unit = panel.getByRole("combobox", { name: "Take profit return unit", exact: true });
+	await unit.click();
+	await expect(unit).toHaveAttribute("aria-expanded", "true");
+	await page
+		.locator(`[id="${await unit.getAttribute("aria-controls")}"]`)
+		.getByRole("option", { name: "$", exact: true })
+		.click();
+	await panel.getByRole("textbox", { name: "Take profit return", exact: true }).fill("10");
+	await panel.getByRole("textbox", { name: "Stop loss return", exact: true }).fill("20");
+	for (const width of [1000, 1440]) await page.setViewportSize({ width, height: 1000 });
+	const tp = await panel.getByRole("textbox", { name: "Take Profit", exact: true }).inputValue();
+	const sl = await panel.getByRole("textbox", { name: "Stop Loss", exact: true }).inputValue();
+	expect([Number(tp), Number(sl)]).toEqual([110, 98]);
+	await panel
+		.locator('[data-slot="trade-panel-footer"]')
+		.getByRole("button", { name: "Place Long Order", exact: true })
+		.click();
+	const dialog = page.getByRole("dialog", { name: "Confirm Order" });
+	await expect(dialog).toBeVisible();
+	const confirmed = await dialog.evaluate((node) => {
+		const rowValue = (label: string) => {
+			const labelNode = [...node.querySelectorAll("*")].find((element) => element.textContent?.trim() === label);
+			return labelNode?.parentElement?.textContent?.replace(label, "").trim() ?? null;
+		};
+		return [rowValue("Take Profit"), rowValue("Stop Loss")];
+	});
+	expect(confirmed, "the confirmation shows the TP/SL prices the fields show").toEqual([
+		expect.stringContaining(tp),
+		expect.stringContaining(sl),
+	]);
+	await dialog.getByRole("button", { name: "Buy / Long", exact: true }).click();
+	const captured = page.getByRole("status", { name: "Captured orders", exact: true });
+	await expect.poll(async () => JSON.parse((await captured.textContent()) ?? "[]").length).toBe(1);
+	const [order] = JSON.parse((await captured.textContent()) ?? "[]") as { tpPriceNum: number; slPriceNum: number }[];
+	expect([order?.tpPriceNum, order?.slPriceNum]).toEqual([Number(tp), Number(sl)]);
 });

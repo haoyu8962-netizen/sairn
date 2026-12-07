@@ -122,6 +122,9 @@ const orderEntryFixture = {
 	setMarkPx(markPx: string) {
 		setFixtureState({ markPx });
 	},
+	setAvailableBalance(availableBalance: number) {
+		setFixtureState({ availableBalance });
+	},
 	labels() {
 		return {
 			orderType: i18n._(TRADE_PANEL_LABELS.orderType),

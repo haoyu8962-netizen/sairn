@@ -3,6 +3,7 @@ import { Button, Tooltip } from "@sairn/ui";
 import { useEffect, useId, useRef, useState } from "react";
 import { NumberInput } from "@/components/ui/number-input";
 import { getFormattedMidPrice } from "@/components/ui/price-input";
+import { DEFAULT_QUOTE_TOKEN } from "@/config/app";
 import { TRADE_PANEL_LABELS } from "@/config/trade-panel-labels";
 import { getOrderEntryReferencePrice } from "@/domain/trade/market-price";
 import { getSizeInputMaxDecimals, getSliderValue } from "@/domain/trade/order/size";
@@ -182,6 +183,10 @@ export function TradeFormFields({
 	const sliderValue = getSliderValue(sizeValue, maxSize);
 	const sliderInteractionIdentity = `${leverageInteractionIdentity}:${side}:${orderType}:${reduceOnly}:${sizeMode}:${szDecimals}`;
 
+	const availableRowRef = useRef<HTMLDivElement>(null);
+	const [availableRowHeldHeight, setAvailableRowHeldHeight] = useState<number | null>(null);
+	const swapSlotReserved =
+		market?.kind === "builderPerp" && (market.quoteToken?.name.trim() ?? DEFAULT_QUOTE_TOKEN) !== DEFAULT_QUOTE_TOKEN;
 	const sizeErrorRowRef = useRef<HTMLParagraphElement>(null);
 	const [sizeErrorRowHeld, setSizeErrorRowHeld] = useState<boolean | null>(null);
 	const [sizeErrorRowHeight, setSizeErrorRowHeight] = useState<number | null>(null);
@@ -208,6 +213,7 @@ export function TradeFormFields({
 	function handleSizeInteractionChange(active: boolean) {
 		setSizeErrorRowHeld(active ? sizeErrorMessage !== "" : null);
 		setSizeErrorRowHeight(active ? (sizeErrorRowRef.current?.offsetHeight ?? null) : null);
+		setAvailableRowHeldHeight(active ? (availableRowRef.current?.getBoundingClientRect().height ?? null) : null);
 		onSizeInteractionChange?.(active);
 	}
 
@@ -230,62 +236,87 @@ export function TradeFormFields({
 		});
 	}
 
+	function getSwapAction() {
+		if (isConnected && !isBalanceAvailabilityBlocked && swapTargetToken) {
+			return (
+				<Button
+					variant="link"
+					intent="brand"
+					size="xxs"
+					onClick={onSwapClick}
+					aria-label={`${t`Swap`} ${swapTargetToken}`}
+					className="relative shrink-0 px-0 py-0 shadow-none after:absolute after:inset-x-0 after:top-1/2 after:h-6 after:-translate-y-1/2 after:content-['']"
+				>
+					{t`Swap`}
+				</Button>
+			);
+		}
+		if (!isConnected || !swapSlotReserved) return null;
+		return (
+			<Button
+				variant="link"
+				intent="brand"
+				size="xxs"
+				disabled
+				tabIndex={-1}
+				aria-hidden
+				data-slot="trade-swap-placeholder"
+				className="invisible shrink-0 px-0 py-0 shadow-none"
+			>
+				{t`Swap`}
+			</Button>
+		);
+	}
+
 	return (
 		<TradeFormFieldsView
 			available={
-				<TradeAvailableRowView
-					label={
-						<Tooltip content={t`Balance available to trade`} side="top">
-							<span className="cursor-default whitespace-nowrap text-trading-panel-muted">
-								{t(TRADE_PANEL_LABELS.available)}
-							</span>
-						</Tooltip>
-					}
-					value={
-						isConnected ? (
-							<button
-								type="button"
-								onClick={() => handleSizePercentApply(100)}
-								disabled={isFormDisabled || maxSize <= 0}
-								title={maxSizeLabel}
-								className="cursor-pointer border-b border-dashed border-trading-panel-stroke-control font-semibold whitespace-nowrap tabular-nums text-trading-panel-fg transition-opacity hover:opacity-80 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-stroke-focus disabled:cursor-default disabled:border-transparent disabled:hover:opacity-100"
-							>
-								{formatAvailableBalance()}
-							</button>
-						) : null
-					}
-					action={
-						isConnected && !isBalanceAvailabilityBlocked && swapTargetToken ? (
-							<Button
-								variant="link"
-								intent="brand"
-								size="xxs"
-								onClick={onSwapClick}
-								aria-label={`${t`Swap`} ${swapTargetToken}`}
-								className="relative shrink-0 px-0 py-0 shadow-none after:absolute after:inset-x-0 after:top-1/2 after:h-6 after:-translate-y-1/2 after:content-['']"
-							>
-								{t`Swap`}
-							</Button>
-						) : null
-					}
-					positionLabel={
-						isConnected && !isSpotMarket && positionSize !== 0 ? (
-							<Tooltip content={t`Your current open position on this market`} side="top">
+				<div
+					ref={availableRowRef}
+					data-slot="trade-available-row-hold"
+					style={availableRowHeldHeight === null ? undefined : { height: availableRowHeldHeight, overflow: "hidden" }}
+				>
+					<TradeAvailableRowView
+						label={
+							<Tooltip content={t`Balance available to trade`} side="top">
 								<span className="cursor-default whitespace-nowrap text-trading-panel-muted">
-									{t(TRADE_PANEL_LABELS.position)}
+									{t(TRADE_PANEL_LABELS.available)}
 								</span>
 							</Tooltip>
-						) : null
-					}
-					positionValue={
-						<span className={cn("whitespace-nowrap font-semibold tabular-nums", getValueColorClass(positionSize))}>
-							{markLeadingSign(
-								`${positionSize > 0 ? "+" : ""}${formatDecimalString(formatDecimalFloor(positionSize, szDecimals))}`,
-							)}{" "}
-							{baseToken}
-						</span>
-					}
-				/>
+						}
+						value={
+							isConnected ? (
+								<button
+									type="button"
+									onClick={() => handleSizePercentApply(100)}
+									disabled={isFormDisabled || maxSize <= 0}
+									title={maxSizeLabel}
+									className="cursor-pointer border-b border-dashed border-trading-panel-stroke-control font-semibold whitespace-nowrap tabular-nums text-trading-panel-fg transition-opacity hover:opacity-80 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-stroke-focus disabled:cursor-default disabled:border-transparent disabled:hover:opacity-100"
+								>
+									{formatAvailableBalance()}
+								</button>
+							) : null
+						}
+						action={getSwapAction()}
+						positionLabel={
+							isConnected && !isSpotMarket && positionSize !== 0 ? (
+								<Tooltip content={t`Your current open position on this market`} side="top">
+									<span className="cursor-default whitespace-nowrap text-trading-panel-muted">
+										{t(TRADE_PANEL_LABELS.position)}
+									</span>
+								</Tooltip>
+							) : null
+						}
+						positionValue={
+							<span className={cn("whitespace-nowrap font-semibold tabular-nums", getValueColorClass(positionSize))}>
+								{markLeadingSign(
+									`${positionSize > 0 ? "+" : ""}${formatDecimalString(formatDecimalFloor(positionSize, szDecimals))}`,
+								)}{" "}
+								{baseToken}
+							</span>
+						}
+					/>
+				</div>
 			}
 			prices={
 				<>
