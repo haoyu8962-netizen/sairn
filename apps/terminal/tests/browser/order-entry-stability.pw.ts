@@ -570,8 +570,11 @@ for (const dragCase of DRAG_CASES) {
  * names are those of docs/slider-interactions.md, read from the old control's `data-gesture-end`; crossing the
  * breakpoint is reported as a window resize before the old tree unmounts (protocol viewport change).
  *
- * The same-tree paths are read once, two animation frames after the reason appears, and never retried: a test that
- * waits for the release would hold the row for the user for as long as the product delays it. `disabled` cuts the
+ * The same-tree paths are read once and never retried: after the call that triggered the cancel returns, the page
+ * waits for the reason (already written in every measured run) and then two more animation frames, and reads. Measured
+ * against the frame the reason was written in, that read lands on frame 3 to 5 (round-6 review); a delay of 50 ms or
+ * more fails every case, a three-frame delay fails most, a one-frame delay is not detected. A test that waited for the
+ * release would hold the row for the user for as long as the product delays it. `disabled` cuts the
  * funds (the fixture then shows a zero balance); `disabled-max-zero` keeps the long balance and sets only the
  * maximum size to 0, so the released row's wrapped height can be read before the pointer goes up.
  */
@@ -620,8 +623,8 @@ async function setMaxTradeSize(page: Page, size: number) {
 	}, size);
 }
 
-/** One reading of the held box, taken two animation frames after the old control reports how its gesture ended. */
-async function readTwoFramesAfterEnd(
+/** One reading of the held box: the page waits until the old control reports how its gesture ended, then two frames. */
+async function readTwoFramesAfterSeeingEnd(
 	box: ElementHandle<HTMLElement | SVGElement>,
 	control: ElementHandle<HTMLElement | SVGElement> | null,
 ) {
@@ -672,6 +675,7 @@ for (const surface of CANCEL_SURFACES) {
 	for (const { path, reason } of CANCEL_PATHS) {
 		test(`releases the held balance row when the gesture ends by ${path} (${surface.surface})`, async ({ page }) => {
 			const { scope, slider, hold, row, shortRow, oldControl, heldBox } = await startHeldDrag(page, surface);
+			let sampleBox: number | undefined;
 			if (path === "pointercancel")
 				await page.evaluate(() =>
 					document.dispatchEvent(new PointerEvent("pointercancel", { pointerId: 1, bubbles: true, isPrimary: true })),
@@ -696,20 +700,31 @@ for (const surface of CANCEL_SURFACES) {
 				expect(await oldControl?.evaluate((node) => node.isConnected), "the old tree is gone").toBe(false);
 				await page.setViewportSize({ width: surface.width, height: 800 });
 			} else {
-				const sample = await readTwoFramesAfterEnd(heldBox, oldControl);
+				const sample = await readTwoFramesAfterSeeingEnd(heldBox, oldControl);
+				sampleBox = sample.box;
 				expect(sample.reason, `${path} ends the gesture as ${reason}`).toBe(reason);
 				expect(
 					{ connected: sample.connected, height: sample.height, overflow: sample.overflow },
-					`${path} releases the same box within two frames, before the pointer goes up`,
+					`${path} has released the same box at the single read before the pointer goes up`,
 				).toEqual({ connected: true, height: "", overflow: "" });
 				if (path !== "disabled")
-					expect(sample.box, `${path} lets the same box take its wrapped height within two frames`).toBeGreaterThan(
+					expect(sample.box, `${path} lets the same box take its wrapped height by that read`).toBeGreaterThan(
 						shortRow + 5,
 					);
+				if (path === "disabled-max-zero")
+					expect(await clippedCharacters(row), "every character of the disabled row is painted").toEqual([]);
 			}
 			await page.mouse.up();
 			if (path === "disabled") await setFunding(page, true, false);
-			if (path === "disabled-max-zero") await setMaxTradeSize(page, 10);
+			if (path === "disabled-max-zero") {
+				await setMaxTradeSize(page, 10);
+				await expect(scope.locator('input[type="range"]').first()).toBeEnabled();
+				const enabledBox = await heldBox.evaluate((node) => node.getBoundingClientRect().height);
+				expect(
+					Math.abs((sampleBox ?? 0) - enabledBox),
+					`the disabled box (${sampleBox}px) has the enabled row's natural wrapped height (${enabledBox}px)`,
+				).toBeLessThanOrEqual(0.5);
+			}
 			await expect(scope.locator("[data-dragging]")).toHaveCount(0);
 			await expect(hold).toBeVisible();
 			expect(
@@ -728,7 +743,7 @@ for (const surface of CANCEL_SURFACES) {
 		});
 	}
 
-	test(`releases the hold when the pointer goes up within two frames of a cancel (${surface.surface})`, async ({
+	test(`releases the hold when the pointer goes up one frame after the cancel is seen (${surface.surface})`, async ({
 		page,
 	}) => {
 		const { shortRow, oldControl, heldBox } = await startHeldDrag(page, surface);
@@ -739,11 +754,11 @@ for (const surface of CANCEL_SURFACES) {
 			await frame();
 		}, oldControl);
 		await page.mouse.up();
-		const sample = await readTwoFramesAfterEnd(heldBox, oldControl);
+		const sample = await readTwoFramesAfterSeeingEnd(heldBox, oldControl);
 		expect(sample.reason).toBe("cancel:window-blur");
 		expect(
 			{ connected: sample.connected, height: sample.height, overflow: sample.overflow },
-			"two frames after a release that followed the cancel by one frame, the same box is no longer held",
+			"at the single read after that release (the page then waits two frames), the same box is no longer held",
 		).toEqual({ connected: true, height: "", overflow: "" });
 		expect(sample.box, "and it has its wrapped height").toBeGreaterThan(shortRow + 5);
 	});

@@ -819,11 +819,20 @@ describe("trade terminal page boot", () => {
 			seedDrafts();
 			testState.routeMarketName = CXMT_MARKET.name;
 			testState.pathname = "/trade/xyz:CXMT";
+			renderPage();
+			expect(probe, "the route alone moved to the new market (selection still BTC): all four are cleared").toEqual(
+				EMPTY,
+			);
 			testState.selectedMarket = CXMT_MARKET;
 			renderPage();
-			expect(probe, "the page's market reset clears all four on the new market").toEqual(EMPTY);
+			expect(probe, "the selection caught up with the route: still cleared").toEqual(EMPTY);
+			seedDrafts();
 			testState.routeMarketName = BTC_MARKET.name;
 			testState.pathname = "/trade/BTC";
+			renderPage();
+			expect(probe, "the route alone moved back to BTC (selection still the new market): all four are cleared").toEqual(
+				EMPTY,
+			);
 			testState.selectedMarket = BTC_MARKET;
 			renderPage();
 			act(() => draftActions.claimTpSlReturnContext("BTC|USDC"));

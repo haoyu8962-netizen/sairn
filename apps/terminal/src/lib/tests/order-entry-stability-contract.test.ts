@@ -79,8 +79,25 @@ function importsOf(file: ts.SourceFile): Map<string, string> {
 	return imports;
 }
 
+/** Throws when the file declares its own binding named `local` anywhere, which would shadow the import at a call. */
+function assertNotShadowed(source: ts.SourceFile, local: string) {
+	source.forEachChild(function visit(node) {
+		const named =
+			(ts.isFunctionDeclaration(node) ||
+				ts.isVariableDeclaration(node) ||
+				ts.isParameter(node) ||
+				ts.isClassDeclaration(node)) &&
+			node.name &&
+			ts.isIdentifier(node.name) &&
+			node.name.text === local;
+		if (named) throw new Error(`${local} is declared again at ${where(node)}, shadowing its import`);
+		node.forEachChild(visit);
+	});
+}
+
 /** True when `local` is a named import of the export `exported` from `file` (an alias of another export fails). */
 function importsExport(source: ts.SourceFile, local: string, file: string, exported: string): boolean {
+	assertNotShadowed(source, local);
 	for (const statement of source.statements) {
 		if (!ts.isImportDeclaration(statement) || !ts.isStringLiteral(statement.moduleSpecifier)) continue;
 		const bindings = statement.importClause?.namedBindings;
