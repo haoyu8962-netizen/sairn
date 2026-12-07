@@ -7,7 +7,7 @@
   "kind": "task",
   "status": "recorded",
   "topics": ["account-funding", "order-entry"],
-  "summary": "2026-12-07 UI/UX 审查的批 5，只改资金界面的展示。NumberInput 的后缀与 Max 改为按实测宽度预留右内边距，后缀超过字段一半时移到数值下方（C-R6）；Withdraw 的 Retry 槽常驻、Deposit 地址出错沿用加载态占位、Bridge 确认屏的报价提示按全部六条文案占位（A-R12 的三处）；资金恢复通知正文换行不截断（C-R8）；Bridge 金额输入按 ch 定宽、按长度降字号并固定 LTR（C-R12）；LI.FI 文字改 text-fg-muted、去掉 opacity（D-R8）。充值方式选择的通知、Transfer 首次就绪、逐仓保证金弹窗（A-R9）与 RTL 下 Max 的物理方向（#11）停在待决。",
+  "summary": "2026-12-07 UI/UX 审查的批 5，只改资金界面的展示。NumberInput 的后缀与 Max 改为按实测宽度预留右内边距；返工后，判定只取决于后缀固有宽度、物理边距与字段宽度，在绘制前写入，默认超宽截断，保持字段高度不变；只有 Withdraw 登记为堆叠（C-R6）；Withdraw 的 Retry 槽常驻、Deposit 地址出错沿用加载态占位、Bridge 确认屏的报价提示按全部六条文案占位（A-R12 的三处）；资金恢复通知正文换行，金额与资产整体不断开（C-R8）；Bridge 金额输入按 ch 定宽、按长度降字号并固定 LTR（C-R12）；LI.FI 文字改 text-fg-muted、去掉 opacity（D-R8）。充值方式选择的通知、Transfer 首次就绪、逐仓保证金弹窗（A-R9）与 RTL 下 Max 的物理方向（#11）停在待决。",
   "thread": null,
   "baseCommit": "35cb02cbd",
   "commits": [],
@@ -42,6 +42,19 @@
 - **#11 RTL 下 Max 的物理方向**：`AGENTS.md`、`docs/i18n-presentation.md`、`docs/number-format-setting.md`、`rtl-financial-ui-contract` 都没有规定数字输入的方向或后缀放哪一侧；`NumberInput` 默认 `dir="ltr"`、后缀在物理右侧是现状。按任务书停在此项：是保持 LTR 字段内的右侧后缀，还是在 RTL 界面把后缀放到行首，由运营方定。
 - C-R8 只有源码契约，没有浏览器读数：现有夹具不挂载恢复宿主。Bridge 确认屏也没有浏览器读数（夹具不含它），只有 jsdom 与源码契约。
 - 账户动作夹具只有 English / 中文两种语言，后缀不相交的浏览器矩阵没有覆盖 ar / ru / fr。
+
+### 返工：复审 phase4 不通过之后（2026-12-07）
+
+`gpt-6.2-sol` 对抗复审（`.worklog/ui-ux-audit-2026-12-07/phase4-review-b5-gpt-6.2-sol.md`）判不通过，原因是三条 major、三条 minor，外加 31 条单测变异中有 17 条存活。返工作为新提交追加在同一分支上，没有改写前一个提交。
+
+- **阿语 Withdraw 的重叠帧与卡在堆叠态（major 1）。** 用复审的逐帧探针在 320px、阿语、6 倍 CPU 节流下复现了 `inline 96px → stacked 12px → stacked 12px`，其中一帧侵入 49.64px。根因有两处：一是右缘距离取自当前几何，堆叠后 RTL 的 `items-end` 把后缀放到左侧，距离变大，判定因此有滞回；二是新内边距先进 React state 再渲染，比绘制晚一帧。改法：判定只用三个量，即后缀内容的固有宽（`offsetWidth`，不受动画变换影响）、计算出的 `right` 和字段宽；结果在每次提交的 layout effect 里、以及 `ResizeObserver` 回调里直接写进 DOM；组件订阅 Lingui 的 `change`，语言热切换时跟着标签在同一次提交里重新测量；堆叠后的后缀用 `ml-auto`，两种书写方向下都停在物理右侧。修复过程中另外找到三处问题一并处理：内容 span 原是 inline 元素，`ResizeObserver` 看不到它的尺寸变化，已改为 inline-block；桌面弹窗入场缩放时 `getBoundingClientRect` 量到偏小的宽度，所以改用 `offsetWidth`；`useLingui` 在没有 Provider 的测试里会抛错，改用 `useSyncExternalStore` 订阅全局 `i18n`。改后同一探针读数为 `inline 96px → stacked 12px → inline 96px`，没有一帧重叠，堆叠后 Max 的右缘仍是 291。
+- **共享输入的堆叠会移动滑杆（major 2）。** 复审组合探针复现了滑杆 y 从 24.5 变到 40.5。改法：`NumberInput` 默认 `suffixOverflow="clip"`，后缀最多占字段一半，超出部分以省略号截断，字段高度不变；只有显式传 `stack` 的调用点才会堆叠，目前只有 Withdraw（没有滑杆）。契约只允许已登记的文件使用 `stack`。改后 320、375、390px 与桌面 220px 窄栏，英文与阿语，滑杆 y 都保持 24.5，超宽 Max 的左边落在字段内（320px 读数为 168 ≥ 16）。真实调用点回归：平仓数量（真实 `PositionCloseSizingControls`）在拖动中把短代码换成长代码，滑杆盒与字段高度不变，后缀在字段内。下单表单与 TP/SL 弹窗没有浏览器夹具：它们的后缀是固定的 `Mid` / `Max`，按 clip 规则高度恒定，但没有实测读数。
+- **契约放过它读不懂的写法（major 3）。** 改为 TypeScript AST 扫描。标签经 import 解析到文件和导出名，别名、相对路径与 `PriceInput` 都算在内；命名空间导入、再导出、运行时加载、内联 `style`、未登记的 spread、读不成字面量的类名（会跟随同文件的 `const`）、`pr-*` / `pe-*` 与 important 内边距、未登记的 `stack`、旁边有绝对定位兄弟的裸 input，一律失败。登记的例外有两处 spread，都是字段包装组件：`price-input.tsx` 和 `mobile-trade-price-field.tsx`（后者传 `onMidClick={undefined}`，不渲染后缀）。
+- **Bridge 换档移动按钮（minor 4）。** 金额行和输入框固定为 `h-11`，`items-center` 对齐。`text-4xl` 保留，在规范里登记为沿用基线的 Tailwind 默认 36px，不算项目刻度的一档。
+- **恢复通知从数字中间断开（minor 5）。** 操作名照常换行，金额与资产包进 `<bdi dir="ltr" class="whitespace-nowrap">` 作为整体。测试样本改为 schema 允许、且原子数为 `MAX_SAFE_INTEGER` 的最大值：USDC `9,007,199,254.740991`，HYPE `90,071,992.54740991`。不再使用复审指出的无效资产 `LONG-ASSET-USDC`。
+- **文档写得比实现宽（minor 6）。** 规范、`layout-integrity.md`、`CHANGELOG.md` 与 `AGENTS.md` 的指针都已按实际矩阵改写：Withdraw 只保证 9 位整数以内不滚动；Bridge 有报价时出现提示，Confirm 不动，但报价消失时费用栏随之消失，Confirm 会上移，这是基线已有的条件渲染（复审读数为俄语 397→357）。
+
+**常态几何的变化（复审 2 项读数，如实登记）。** 内边距现在按实际后缀宽度预留，因此常态值与基线不同：TP/SL 的 `Max` 从 80px 变为约 38px，Withdraw 常规 Max 从 124px 变为约 82px，平仓数量从 48px 变为 43/44px，百分比从 22px 变为 30px，逐仓金额从 28px 变为 47px。各弹窗的按钮位置不变。Withdraw 常驻的 Retry 槽在常态下也占一行，所以 1440px 下 CTA 从 628.5 下移到 643.5（390px 下 CTA 不动，关闭按钮从 427 上移到 397），这是用常态位置换取状态切换时不位移的代价。
 
 ## 验证与限制
 

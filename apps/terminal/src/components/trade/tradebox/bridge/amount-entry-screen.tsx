@@ -100,7 +100,7 @@ export function AmountEntryScreen({ token, initialUsd, initialIsMax = false, onB
 			</Button>
 
 			<div className="flex flex-col items-center gap-4 py-4">
-				<div className="flex max-w-full min-w-0 items-baseline justify-center" data-bridge-slot="usd-amount">
+				<div className="flex h-11 max-w-full min-w-0 items-center justify-center" data-bridge-slot="usd-amount">
 					<span className={cn(amountTextClass, "font-semibold text-fg tabular-nums")} aria-hidden="true">
 						$
 					</span>
@@ -122,7 +122,7 @@ export function AmountEntryScreen({ token, initialUsd, initialIsMax = false, onB
 						style={{ width: getBridgeUsdInputWidth(usdInput) }}
 						className={cn(
 							amountTextClass,
-							"max-w-full min-w-0 rounded-8 border border-transparent bg-transparent text-center font-semibold text-fg tabular-nums outline-none transition-[color,box-shadow,border-color] placeholder:text-fg-disabled focus-visible:border-stroke-focus focus-visible:ring-2 focus-visible:ring-stroke-focus/20",
+							"h-11 max-w-full min-w-0 rounded-8 border border-transparent bg-transparent text-center font-semibold text-fg tabular-nums outline-none transition-[color,box-shadow,border-color] placeholder:text-fg-disabled focus-visible:border-stroke-focus focus-visible:ring-2 focus-visible:ring-stroke-focus/20",
 						)}
 					/>
 				</div>

@@ -10,7 +10,7 @@ import {
 const SRC = join(__dirname, "../..");
 const read = (path: string) => readFileSync(join(SRC, path), "utf8");
 
-/** Font size in px at a phone width (terminal `@theme` and Tailwind default for `text-4xl`). */
+/** Font size in px at a phone width (terminal `@theme`; `text-4xl` is Tailwind's default size the baseline already used). */
 const PHONE_FONT_PX: Record<string, number> = { "text-4xl": 36, "text-xl": 24, "text-lg": 20 };
 /** IBM Plex Sans tabular digits are 0.6em wide; `ch` is the width of "0", so the field matches the digits. */
 const DIGIT_EM = 0.6;
@@ -26,9 +26,19 @@ describe("Bridge USD amount field (C-R12)", () => {
 		expect(BRIDGE_USD_INPUT_SIZE_STEPS.map((step) => step.className)).toEqual(["text-4xl", "text-xl", "text-lg"]);
 	});
 
+	it.each([
+		[9, "text-4xl"],
+		[10, "text-xl"],
+		[12, "text-xl"],
+		[13, "text-xl"],
+		[14, "text-lg"],
+	])("switches size exactly at the %i-character boundary", (length, className) => {
+		expect(getBridgeUsdInputTextClass("9".repeat(length))).toBe(className);
+	});
+
 	it("sizes the field to the amount in its own ch units, never below the placeholder", () => {
-		expect(getBridgeUsdInputWidth("")).toBe("calc(4ch + 2px)");
-		expect(getBridgeUsdInputWidth("987654321.98")).toBe("calc(12ch + 2px)");
+		expect(getBridgeUsdInputWidth("")).toBe("calc(4ch + 0.25em + 2px)");
+		expect(getBridgeUsdInputWidth("987654321.98")).toBe("calc(12ch + 0.25em + 2px)");
 	});
 
 	it("keeps every amount the input accepts up to 19 characters, with its $ sign, inside a 320px row", () => {
@@ -36,7 +46,7 @@ describe("Bridge USD amount field (C-R12)", () => {
 			for (const fraction of ["", ".", ".9", ".99"]) {
 				const value = `${"9".repeat(integerDigits)}${fraction}`;
 				const size = PHONE_FONT_PX[getBridgeUsdInputTextClass(value)];
-				const fieldPx = Math.max(value.length, 4) * size * DIGIT_EM + 2;
+				const fieldPx = Math.max(value.length, 4) * size * DIGIT_EM + size * 0.25 + 2;
 				const dollarPx = size * DIGIT_EM;
 				expect(fieldPx + dollarPx, value).toBeLessThanOrEqual(NARROWEST_ROW_PX);
 			}
@@ -49,6 +59,8 @@ describe("Bridge USD amount field (C-R12)", () => {
 		expect(source).not.toMatch(/text-\[\d+px\]/u);
 		expect(source).toContain("style={{ width: getBridgeUsdInputWidth(usdInput) }}");
 		expect(source).toContain('dir="ltr"');
+		expect(source).toContain('className="flex h-11 max-w-full min-w-0 items-center justify-center"');
+		expect(source).toContain('"h-11 max-w-full min-w-0 rounded-8 border');
 	});
 });
 
@@ -93,7 +105,7 @@ describe("Powered by LI.FI contrast (D-R8)", () => {
 			source.indexOf("export function BridgeWalletNotConnected"),
 		);
 		expect(link).toContain("text-fg-muted");
-		expect(link).not.toMatch(/opacity-|text-fg-disabled/u);
+		expect(link).not.toMatch(/opacity|style=|text-fg-disabled/u);
 		const [lightText, darkText] = readThemeToken("text-weak");
 		const [lightModal, darkModal] = readThemeToken("bg-modal");
 		expect(compositeContrast(lightText, lightModal)).toBeGreaterThanOrEqual(4.5);
@@ -102,14 +114,15 @@ describe("Powered by LI.FI contrast (D-R8)", () => {
 });
 
 describe("Funds recovery notification body (C-R8)", () => {
-	it("wraps the operation, amount and asset instead of truncating them", () => {
+	it("wraps the operation label but keeps the amount and asset together, left to right, never truncated", () => {
 		const source = read("components/funds-action/funds-action-recovery-host.tsx");
 		const bodies = source.match(/<p className="[^"]*" data-funds-recovery-slot="summary">/gu) ?? [];
 		expect(bodies).toHaveLength(2);
-		for (const body of bodies) {
-			expect(body).not.toMatch(/\b(truncate|line-clamp-\d|whitespace-nowrap|text-ellipsis)\b/u);
-			expect(body).toContain("[overflow-wrap:anywhere]");
-		}
+		for (const body of bodies)
+			expect(body).not.toMatch(/truncate|line-clamp|whitespace-nowrap|text-ellipsis|overflow/u);
+		expect(source).toMatch(
+			/<bdi dir="ltr" className="whitespace-nowrap" data-funds-recovery-slot="amount">\s*\{formatDecimalString\(activeMarker\.displayAmount\)\} \{activeMarker\.asset\}\s*<\/bdi>/u,
+		);
 		expect(source).toContain("max-w-[var(--funds-action-value-max)]");
 	});
 });

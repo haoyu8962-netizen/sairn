@@ -183,6 +183,7 @@ describe("WithdrawForm UI", () => {
 		const props = await renderForm({ canSubmit: true, canRetryPrerequisites: false });
 		const slot = container.querySelector<HTMLButtonElement>('[data-withdraw-slot="retry"]');
 		expect(slot?.className).toContain("invisible");
+		expect(slot?.className.split(/\s+/u)).not.toContain("hidden");
 		expect(slot?.getAttribute("aria-hidden")).toBe("true");
 		expect(slot?.disabled).toBe(true);
 		await renderForm({ ...props, canSubmit: false, canRetryPrerequisites: true });

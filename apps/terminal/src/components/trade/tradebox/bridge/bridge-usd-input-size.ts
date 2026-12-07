@@ -27,5 +27,5 @@ export function getBridgeUsdInputTextClass(value: string): BridgeUsdInputTextCla
 }
 
 export function getBridgeUsdInputWidth(value: string): string {
-	return `calc(${getDisplayedLength(value)}ch + 2px)`;
+	return `calc(${getDisplayedLength(value)}ch + 0.25em + 2px)`;
 }

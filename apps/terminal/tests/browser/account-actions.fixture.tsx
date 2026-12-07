@@ -6,14 +6,23 @@ import { AccountModeForm } from "@/components/trade/tradebox/account-mode-modal"
 import { AccountPanel } from "@/components/trade/tradebox/account-panel";
 import { createI18nRoot } from "@/lib/tests/harness/react";
 import { messages } from "@/locales/en/messages.po";
+import { messages as arabicMessages } from "@/locales/ar/messages.po";
 import { messages as chineseMessages } from "@/locales/zh/messages.po";
 import { useSetTheme } from "@/stores/use-global-settings-store";
 import { setAccountActionsFixture, useAccountActionsFixture } from "./account-actions.browser";
 import { FundsFormsFixture } from "./funds-forms.fixture";
+import { NumberSuffixFixture } from "./number-suffix.fixture";
 import "./mobile-orderbook-cls.css";
 import "react-grid-layout/css/styles.css";
 
 const surface = new URLSearchParams(location.search).get("surface");
+const FIXTURE_CATALOGS = { en: messages, zh: chineseMessages, ar: arabicMessages };
+
+function activateFixtureLocale(locale: keyof typeof FIXTURE_CATALOGS) {
+	document.documentElement.lang = locale;
+	document.documentElement.dir = locale === "ar" ? "rtl" : "ltr";
+	i18n.loadAndActivate({ locale, messages: FIXTURE_CATALOGS[locale] });
+}
 
 function Fixture() {
 	const state = useAccountActionsFixture();
@@ -23,11 +32,14 @@ function Fixture() {
 	return (
 		<div className="min-h-svh bg-canvas text-fg">
 			<nav className="flex min-h-10 flex-wrap gap-3 text-xs">
-				<button type="button" onClick={() => i18n.loadAndActivate({ locale: "en", messages })}>
+				<button type="button" onClick={() => activateFixtureLocale("en")}>
 					English
 				</button>
-				<button type="button" onClick={() => i18n.loadAndActivate({ locale: "zh", messages: chineseMessages })}>
+				<button type="button" onClick={() => activateFixtureLocale("zh")}>
 					中文
+				</button>
+				<button type="button" onClick={() => activateFixtureLocale("ar")}>
+					العربية
 				</button>
 				<button type="button" onClick={() => setTheme("light")}>
 					Theme light
@@ -101,6 +113,8 @@ function Fixture() {
 				</div>
 			) : surface === "funds" ? (
 				<FundsFormsFixture />
+			) : surface === "suffix" ? (
+				<NumberSuffixFixture />
 			) : surface === "mobile" ? (
 				<MobileAccountView />
 			) : (

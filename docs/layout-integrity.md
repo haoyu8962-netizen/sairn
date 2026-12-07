@@ -472,9 +472,9 @@ CI 只打印这些汇总行。按元素的报告（anchor、文字、溢出量�
 
 ### 资金输入、资金弹窗与恢复通知（2026-12-07）
 
-- 通知正文里的金额与资产代码不得被裁：资金恢复通知（`funds-action-recovery-host.tsx`）两条正文去掉 `truncate`，改为 `[overflow-wrap:anywhere]` 换行。审查读数：1440 / 390 下正文 `client/scrollWidth = 204/299`，`LONG-ASSET-USDC` 被裁；320 下 `176/299`，金额末尾 `3456` 也被裁。`funds-presentation-geometry.test.ts` 钉住两条正文没有 `truncate`、`line-clamp-*`、`whitespace-nowrap` 或 `text-ellipsis`。这一条只有源码契约，没有浏览器读数：现有夹具不挂载恢复宿主（见任务记录 `work-memory/sessions/2026-12-07-ui-audit-b5-funds-inputs.md`）。
-- 数字输入的后缀参与布局（`.claude/rules/style-ui-guide.md`「Input suffixes and funds-dialog states」）：`account-actions.pw.ts` 在真实 `WithdrawForm` 里填 1–15 位整数，六个视口、两种主题、普通与 `123,456,789.12` 两种 Max，逐次要求输入框的文字盒不进入 Max 文本的字符范围，12 位以内的整数完整放得下。
-- Bridge 金额输入（阿语 320px 下 `987654321.98` 的开头 `98765` 看不到）：输入宽度随金额以 `ch` 计，字号按长度在 `text-4xl` / `text-xl` / `text-lg` 间降档，数字保持 `dir="ltr"`。`funds-presentation-geometry.test.ts` 以 0.6em 的数字宽度模型验证 1–16 位整数在 320px 的行内放得下；这是模型，不是浏览器读数。
+- 通知正文里的金额与资产代码不得被裁，也不得从数字中间断开：资金恢复通知（`funds-action-recovery-host.tsx`）的正文不再 `truncate`，操作名照常换行，金额与资产包在一个 `<bdi dir="ltr" class="whitespace-nowrap">` 里作为整体。可恢复标记的金额上限来自 `scaleFundsAmount`（原子数不超过 `Number.MAX_SAFE_INTEGER`），即 USDC `9,007,199,254.740991`、HYPE `90,071,992.54740991`；`account-actions.pw.ts` 用这两个值的真实标记、真实恢复宿主与 Sonner，在 320、390、1440px × 英文、阿语下要求金额只占一行、在正文和 toast 内、裁剪链上没有被裁。更长的合成金额（复审用过 40 位）超过协议上限，没有覆盖。
+- 数字输入的后缀参与布局，规则与浏览器检查见 `.claude/rules/style-ui-guide.md`「Input suffixes and funds-dialog states」。Withdraw 在 1–15 位整数下文字盒都不进入 Max 文本；只有 9 位以内的整数保证在输入框里不滚动，更长的在输入框内滚动。
+- Bridge 金额输入（阿语 320px 下 `987654321.98` 的开头 `98765` 看不到）：1–16 位整数、带或不带 `.98`，320、375、390px × 英文、阿语，整段数值都在输入框内、方向为 LTR、Continue 不动。
 
 ## 局限
 

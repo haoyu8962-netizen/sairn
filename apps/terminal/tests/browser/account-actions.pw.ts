@@ -763,3 +763,299 @@ for (const viewport of FUNDS_STATE_VIEWPORTS) {
 		});
 	}
 }
+
+async function collectSuffixFrames(page: Page) {
+	await page.addInitScript(() => {
+		const frames: Array<{ label: string; layout: string; overlap: boolean; maxRight: number }> = [];
+		Object.assign(window, { suffixFrames: frames });
+		function sample() {
+			const input = document.querySelector<HTMLInputElement>('[role="dialog"] [data-suffix-layout] input');
+			const field = input?.parentElement;
+			const max = field?.querySelector("button");
+			if (input && field && max) {
+				const inputBox = input.getBoundingClientRect();
+				const style = getComputedStyle(input);
+				const range = document.createRange();
+				range.selectNodeContents(max);
+				const maxBox = range.getBoundingClientRect();
+				const contentRight =
+					inputBox.right - Number.parseFloat(style.borderRightWidth) - Number.parseFloat(style.paddingRight);
+				const sameRow = inputBox.bottom > maxBox.top && inputBox.top < maxBox.bottom;
+				frames.push({
+					label: max.textContent ?? "",
+					layout: field.dataset.suffixLayout ?? "",
+					overlap: sameRow && contentRight > maxBox.left + 0.5,
+					maxRight: Math.round(max.getBoundingClientRect().right * 100) / 100,
+				});
+			}
+			requestAnimationFrame(sample);
+		}
+		requestAnimationFrame(sample);
+	});
+}
+
+for (const viewport of [
+	{ width: 320, height: 850 },
+	{ width: 390, height: 844 },
+	{ width: 1363, height: 852 },
+]) {
+	test(`keeps the Withdraw Max label clear of the amount in every frame of a short-long-short round trip and a language switch at ${viewport.width}px`, async ({
+		page,
+	}) => {
+		test.setTimeout(120_000);
+		await collectSuffixFrames(page);
+		await page.setViewportSize(viewport);
+		await page.goto("/account-actions.html?surface=funds");
+		const cdp = await page.context().newCDPSession(page);
+		await cdp.send("Emulation.setCPUThrottlingRate", { rate: 6 });
+		for (const locale of ["English", "العربية"]) {
+			await page.getByRole("button", { name: locale, exact: true }).click();
+			await page.getByRole("button", { name: "Open withdraw", exact: true }).click();
+			const dialog = page.getByRole("dialog");
+			const input = dialog.locator('[data-suffix-layout] input');
+			await input.fill("987654321012345.12");
+			await page.evaluate(() =>
+				Promise.all(document.getAnimations().map((animation) => animation.finished.catch(() => undefined))),
+			);
+			const read = () =>
+				input.evaluate((node) => {
+					const field = node.parentElement as HTMLElement;
+					const max = field.querySelector("button") as HTMLElement;
+					return {
+						label: max.textContent ?? "",
+						layout: field.dataset.suffixLayout,
+						padding: getComputedStyle(node).paddingRight,
+						maxRight: Math.round(max.getBoundingClientRect().right * 100) / 100,
+					};
+				});
+			let short = await read();
+			await expect
+				.poll(async () => {
+					const next = await read();
+					const settled = JSON.stringify(next) === JSON.stringify(short);
+					short = next;
+					return settled;
+				})
+				.toBe(true);
+			await scriptClick(page, "Toggle large max");
+			await expect.poll(async () => (await read()).label).toContain("123");
+			let long = await read();
+			await expect
+				.poll(async () => {
+					const next = await read();
+					const settled = JSON.stringify(next) === JSON.stringify(long);
+					long = next;
+					return settled;
+				})
+				.toBe(true);
+			expect(long.maxRight).toBe(short.maxRight);
+			await scriptClick(page, "Toggle large max");
+			await expect.poll(read).toEqual(short);
+			await scriptClick(page, "Toggle large max");
+			await expect.poll(read).toEqual(long);
+			await scriptClick(page, locale === "English" ? "العربية" : "English");
+			await scriptClick(page, locale === "English" ? "English" : "العربية");
+			await expect.poll(read).toEqual(long);
+			await scriptClick(page, "Toggle large max");
+			await expect.poll(read).toEqual(short);
+			await dialog.getByRole("button", { name: locale === "English" ? "Close" : "إغلاق", exact: true }).click();
+			if (viewport.width === 320 && locale === "العربية") expect(long.layout).toBe("stacked");
+			expect(short.layout).toBe("inline");
+		}
+		const frames = await page.evaluate(
+			() => (window as unknown as { suffixFrames: Array<{ overlap: boolean }> }).suffixFrames,
+		);
+		expect(frames.length).toBeGreaterThan(20);
+		expect(frames.filter((frame) => frame.overlap)).toEqual([]);
+	});
+}
+
+for (const viewport of [
+	{ width: 320, height: 700 },
+	{ width: 375, height: 700 },
+	{ width: 390, height: 844 },
+	{ width: 1363, height: 852 },
+]) {
+	for (const locale of ["English", "العربية"]) {
+		test(`keeps the close-size slider and field in place while a long symbol replaces a short one during a drag in ${locale} at ${viewport.width}px`, async ({
+			page,
+		}) => {
+			await page.setViewportSize(viewport);
+			await page.goto("/account-actions.html?surface=suffix");
+			await page.getByRole("button", { name: locale, exact: true }).click();
+			const section = page.getByTestId("fixture-close-sizing");
+			const slider = section.getByRole("slider");
+			const sizeInput = section.locator("input").first();
+			const read = () =>
+				sizeInput.evaluate((node) => {
+					const field = node.parentElement as HTMLElement;
+					const suffix = field.querySelector("span") as HTMLElement;
+					const fieldBox = field.getBoundingClientRect();
+					const suffixBox = suffix.getBoundingClientRect();
+					return {
+						fieldHeight: fieldBox.height,
+						layout: field.dataset.suffixLayout,
+						suffixInside: suffixBox.left >= fieldBox.left - 0.5 && suffixBox.right <= fieldBox.right + 0.5,
+					};
+				});
+			const before = await read();
+			const sliderBefore = await slider.boundingBox();
+			if (!sliderBefore) throw new Error("missing slider");
+			await page.mouse.move(sliderBefore.x + sliderBefore.width / 2, sliderBefore.y + sliderBefore.height / 2);
+			await page.mouse.down();
+			await scriptClick(page, "Toggle long symbol");
+			await expect.poll(async () => (await read()).layout).toBe("inline");
+			const during = await read();
+			expect(await slider.boundingBox()).toEqual(sliderBefore);
+			await scriptClick(page, "Toggle long symbol");
+			expect(await slider.boundingBox()).toEqual(sliderBefore);
+			await page.mouse.up();
+			expect(during.fieldHeight).toBe(before.fieldHeight);
+			expect(during.suffixInside).toBe(true);
+			expect(before.suffixInside).toBe(true);
+		});
+	}
+}
+
+for (const width of [320, 375, 390]) {
+	for (const locale of ["English", "العربية"]) {
+		test(`keeps every Bridge amount whole, left to right and the Continue button in place in ${locale} at ${width}px`, async ({
+			page,
+		}) => {
+			test.setTimeout(120_000);
+			await page.setViewportSize({ width, height: 700 });
+			await page.goto("/account-actions.html?surface=suffix&part=bridge");
+			await page.getByRole("button", { name: locale, exact: true }).click();
+			const surface = page.locator('[data-fixture-surface="bridge-amount"]');
+			const input = surface.locator('[data-bridge-slot="usd-amount"] input');
+			const next = surface.getByRole("button", { name: locale === "English" ? "Continue" : /.+/u }).last();
+			const continueY = async () => (await next.boundingBox())?.y;
+			const startY = await continueY();
+			for (let digits = 1; digits <= 16; digits += 1) {
+				for (const fraction of ["", ".98"]) {
+					const value = `${"9876543210987654".slice(0, digits)}${fraction}`;
+					await input.fill(value);
+					const reading = await input.evaluate((node) => {
+						const field = node as HTMLInputElement;
+						const style = getComputedStyle(field);
+						const row = field.parentElement as HTMLElement;
+						const canvas = document.createElement("canvas").getContext("2d") as CanvasRenderingContext2D;
+						canvas.font = `${style.fontWeight} ${style.fontSize} ${style.fontFamily}`;
+						const content =
+							field.getBoundingClientRect().width -
+							Number.parseFloat(style.borderLeftWidth) -
+							Number.parseFloat(style.borderRightWidth) -
+							Number.parseFloat(style.paddingLeft) -
+							Number.parseFloat(style.paddingRight);
+						return {
+							direction: style.direction,
+							hidden: canvas.measureText(field.value).width > content || field.scrollWidth > field.clientWidth + 1,
+							inRow: field.getBoundingClientRect().right <= row.getBoundingClientRect().right + 0.5,
+							rowInside:
+								row.getBoundingClientRect().left >= 0 && row.getBoundingClientRect().right <= document.documentElement.clientWidth,
+						};
+					});
+					expect(reading, value).toEqual({ direction: "ltr", hidden: false, inRow: true, rowInside: true });
+					expect(await continueY(), value).toBe(startY);
+				}
+			}
+			await input.fill("987654321.98");
+			await input.press("Home");
+			await input.press("Shift+End");
+			expect(
+				await input.evaluate((node) => [
+					(node as HTMLInputElement).selectionStart,
+					(node as HTMLInputElement).selectionEnd,
+				]),
+			).toEqual([0, 12]);
+		});
+	}
+}
+
+for (const width of [320, 390, 1440]) {
+	for (const part of ["usdc", "hype"] as const) {
+		for (const locale of ["English", "العربية"]) {
+			test(`shows the largest recoverable ${part} amount whole in the pending funds notification in ${locale} at ${width}px`, async ({
+				page,
+			}) => {
+				await page.setViewportSize({ width, height: 800 });
+				await page.goto(`/account-actions.html?surface=suffix&part=${part}`);
+				await page.getByRole("button", { name: locale, exact: true }).click();
+				const amount = page.locator('[data-funds-recovery-slot="amount"]');
+				await expect(amount).toBeVisible();
+				await page.evaluate(() => document.fonts.ready);
+				const reading = await amount.evaluate((node) => {
+					const range = document.createRange();
+					range.selectNodeContents(node);
+					const rects = [...range.getClientRects()].filter((rect) => rect.width > 0);
+					const body = node.closest('[data-funds-recovery-slot="summary"]') as HTMLElement;
+					const toast = node.closest("[data-sonner-toast]") as HTMLElement;
+					const bodyBox = body.getBoundingClientRect();
+					const toastBox = toast.getBoundingClientRect();
+					const lineTops = new Set(rects.map((rect) => Math.round(rect.top)));
+					let clipped = false;
+					for (let element: HTMLElement | null = body; element && element !== toast.parentElement; element = element.parentElement) {
+						const style = getComputedStyle(element);
+						const box = element.getBoundingClientRect();
+						if (style.overflowX !== "visible" || style.overflowY !== "visible") {
+							for (const rect of rects) {
+								if (rect.left < box.left - 0.5 || rect.right > box.right + 0.5 || rect.top < box.top - 0.5 || rect.bottom > box.bottom + 0.5)
+									clipped = true;
+							}
+						}
+					}
+					return {
+						text: node.textContent,
+						lines: lineTops.size,
+						inBody: rects.every((rect) => rect.left >= bodyBox.left - 0.5 && rect.right <= bodyBox.right + 0.5),
+						inToast: rects.every((rect) => rect.left >= toastBox.left && rect.right <= toastBox.right),
+						clipped,
+						bodyScroll: body.scrollWidth <= body.clientWidth + 1,
+					};
+				});
+				expect(reading.text).toMatch(part === "usdc" ? /9,007,199,254\.740991 USDC/u : /90,071,992\.54740991 HYPE/u);
+				expect(reading).toMatchObject({ lines: 1, inBody: true, inToast: true, clipped: false, bodyScroll: true });
+			});
+		}
+	}
+}
+
+for (const theme of ["light", "dark"] as const) {
+	test(`renders the LI.FI credit at full opacity with at least 4.5:1 contrast in the ${theme} theme`, async ({ page }) => {
+		await page.setViewportSize({ width: 390, height: 700 });
+		await page.goto("/account-actions.html?surface=suffix&part=bridge");
+		await page.getByRole("button", { name: `Theme ${theme}`, exact: true }).click();
+		await page.mouse.move(0, 0);
+		const link = page.locator('a[href="https://li.fi"]');
+		await expect(link).toBeVisible();
+		const reading = await link.evaluate((node) => {
+			const parse = (value: string) => {
+				const [r, g, b, a = 1] = (value.match(/[\d.]+/gu) ?? []).map(Number);
+				return { r, g, b, a };
+			};
+			let opacity = 1;
+			let background: { r: number; g: number; b: number; a: number } | null = null;
+			for (let element: Element | null = node; element; element = element.parentElement) {
+				const style = getComputedStyle(element);
+				opacity *= Number(style.opacity);
+				const fill = parse(style.backgroundColor);
+				if (!background && fill.a > 0.99) background = fill;
+			}
+			const base = background ?? { r: 255, g: 255, b: 255, a: 1 };
+			const text = parse(getComputedStyle(node).color);
+			const alpha = text.a * opacity;
+			const mix = (channel: "r" | "g" | "b") => text[channel] * alpha + base[channel] * (1 - alpha);
+			const luminance = (rgb: number[]) =>
+				rgb
+					.map((value) => value / 255)
+					.map((value) => (value <= 0.03928 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4))
+					.reduce((sum, value, index) => sum + value * [0.2126, 0.7152, 0.0722][index], 0);
+			const foreground = luminance([mix("r"), mix("g"), mix("b")]);
+			const backdrop = luminance([base.r, base.g, base.b]);
+			const [high, low] = [foreground, backdrop].sort((left, right) => right - left);
+			return { opacity, contrast: (high + 0.05) / (low + 0.05) };
+		});
+		expect(reading.opacity).toBe(1);
+		expect(reading.contrast).toBeGreaterThanOrEqual(4.5);
+	});
+}

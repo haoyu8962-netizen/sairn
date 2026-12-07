@@ -284,6 +284,17 @@ describe("bridge quote confirmation", () => {
 		const slot = container.querySelector<HTMLElement>('[data-bridge-slot="quote-notice"]');
 		const reserved = [...(slot?.querySelectorAll<HTMLElement>('[data-bridge-notice="reserved"]') ?? [])];
 		expect(reserved).toHaveLength(6);
+		expect(slot?.className.split(/\s+/u)).toContain("grid");
+		expect(new Set(reserved.map((box) => box.textContent))).toEqual(
+			new Set([
+				"Quote expired. Refresh it before confirming.",
+				"Quote refresh failed. Try again before confirming.",
+				"Quote updated. Review the new amount before confirming.",
+				"Amount is too low for the available bridge routes.",
+				"Fees are higher than the bridge amount.",
+				"No route available. Try a different amount or asset.",
+			]),
+		);
 		for (const box of reserved) {
 			expect(box.className).toContain("invisible");
 			expect(box.className).toContain("col-start-1 row-start-1");

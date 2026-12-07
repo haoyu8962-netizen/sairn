@@ -195,6 +195,7 @@ export function WithdrawForm({
 								</span>
 							}
 							onMaxClick={() => onAmountChange(maximumAmount)}
+							suffixOverflow="stack"
 							className="h-11 rounded-none border-0 bg-transparent px-3 text-right text-base leading-5 font-semibold text-market-close-fg tabular-nums shadow-none focus-visible:border-transparent focus-visible:ring-0 min-[1001px]:text-2sm min-[1001px]:leading-[18px]"
 						/>
 					</div>
