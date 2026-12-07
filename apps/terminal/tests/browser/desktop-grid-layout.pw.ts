@@ -1,4 +1,5 @@
 import { expect, type Page, test } from "@playwright/test";
+import { compositeOver, contrastRatio, parseCssColor } from "../../src/lib/tests/harness/color-contrast";
 
 type PanelBounds = { top: number; bottom: number; left: number; right: number; height: number; width: number };
 
@@ -203,3 +204,119 @@ test("stacks the right column at the medium breakpoint and resizes its boundarie
 	await expectAligned(page);
 	expect((await bounds(page)).marketData.top).toBeLessThan((await bounds(page)).accountTable.top);
 });
+
+function readCta(page: Page, name: string) {
+	return page.locator(`[data-cta="${name}"]`).evaluate((button) => {
+		const style = getComputedStyle(button);
+		let surface = button.parentElement;
+		while (surface && getComputedStyle(surface).backgroundColor === "rgba(0, 0, 0, 0)") surface = surface.parentElement;
+		return {
+			color: style.color,
+			background: style.backgroundColor,
+			surface: surface ? getComputedStyle(surface).backgroundColor : "rgb(255, 255, 255)",
+		};
+	});
+}
+
+function probeColor(page: Page, value: string) {
+	return page.evaluate((cssValue) => {
+		const probe = document.createElement("div");
+		probe.style.backgroundColor = cssValue;
+		document.body.append(probe);
+		const color = getComputedStyle(probe).backgroundColor;
+		probe.remove();
+		return color;
+	}, value);
+}
+
+for (const theme of ["light", "dark"] as const) {
+	for (const width of [1440, 1100, 1001]) {
+		test(`styles the resize placeholder and handles with application tokens (${theme}, ${width}px)`, async ({ page }) => {
+			await page.setViewportSize({ width, height: 1000 });
+			await page.goto(`/desktop-grid-styles.html?theme=${theme}`);
+			const chart = page.locator('[data-panel="chart"]');
+			await expect(chart).toBeVisible();
+			const grid = page.locator(".desktop-terminal-grid");
+			expect(await grid.evaluate((element) => getComputedStyle(element).position)).toBe("relative");
+			expect(await grid.evaluate((element) => getComputedStyle(element).backgroundColor)).toBe("rgba(0, 0, 0, 0)");
+			const handle = chart.locator(".react-resizable-handle").first();
+			const geometry = await handle.evaluate((element) => {
+				const style = getComputedStyle(element);
+				const after = getComputedStyle(element, "::after");
+				return {
+					position: style.position,
+					width: style.width,
+					height: style.height,
+					opacity: style.opacity,
+					cursor: style.cursor,
+					afterContent: after.content,
+					afterBorderColor: after.borderRightColor,
+					afterBorderWidth: after.borderRightWidth,
+					afterOpacity: after.opacity,
+				};
+			});
+			const strokeStrong = await probeColor(page, "var(--stroke-strong)");
+			expect(geometry).toMatchObject({
+				position: "absolute",
+				width: "20px",
+				height: "20px",
+				opacity: "1",
+				afterContent: '""',
+				afterBorderColor: strokeStrong,
+				afterBorderWidth: "2px",
+				afterOpacity: "0",
+			});
+			expect(geometry.cursor).toMatch(/-resize$/);
+			expect(geometry.afterBorderColor).not.toBe("rgba(0, 0, 0, 0.4)");
+			await chart.hover();
+			await expect.poll(() => handle.evaluate((element) => getComputedStyle(element, "::after").opacity)).toBe("0.8");
+
+			const box = await handle.boundingBox();
+			if (!box) throw new Error("Missing resize handle");
+			await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+			await page.mouse.down();
+			await page.mouse.move(box.x + box.width / 2 - 40, box.y + box.height / 2 - 40, { steps: 6 });
+			const placeholder = page.locator(".react-grid-placeholder");
+			await expect(placeholder).toHaveCount(1);
+			const reading = await placeholder.evaluate((element) => {
+				const style = getComputedStyle(element);
+				return { background: style.backgroundColor, border: style.borderTopColor, opacity: style.opacity };
+			});
+			const resizing = await chart.evaluate((element) => element.classList.contains("resizing"));
+			await page.mouse.up();
+			expect(resizing).toBe(true);
+			expect(reading).toEqual({
+				background: await probeColor(page, "var(--fill-weak)"),
+				border: await probeColor(page, "var(--action)"),
+				opacity: "0.45",
+			});
+			expect(reading.background).not.toBe("rgb(255, 0, 0)");
+		});
+	}
+
+	test(`keeps every disabled trading CTA readable on its fill (${theme})`, async ({ page }) => {
+		await page.setViewportSize({ width: 1440, height: 1000 });
+		await page.goto(`/desktop-grid-styles.html?theme=${theme}`);
+		await expect(page.locator("[data-cta-samples]")).toBeVisible();
+		const findings: string[] = [];
+		for (const variant of ["buy", "sell", "cyan", "restricted"]) {
+			for (const surface of ["desktop", "mobile"]) {
+				const disabled = await readCta(page, `${variant}-${surface}-disabled`);
+				const enabled = await readCta(page, `${variant}-${surface}-enabled`);
+				const base = parseCssColor(disabled.surface);
+				const fill = compositeOver(parseCssColor(disabled.background), base);
+				const text = compositeOver(parseCssColor(disabled.color), fill);
+				const ratio = contrastRatio(text, fill);
+				const fillDifference = contrastRatio(fill, compositeOver(parseCssColor(enabled.background), base));
+				console.info(
+					`${theme} ${variant} ${surface}: text ${ratio.toFixed(3)}:1, enabled/disabled fill ${fillDifference.toFixed(3)}:1`,
+				);
+				if (ratio < 4.5) findings.push(`${variant} ${surface} disabled text ${ratio.toFixed(3)}:1`);
+				if (variant !== "restricted" && disabled.background === enabled.background) {
+					findings.push(`${variant} ${surface} disabled fill equals the enabled fill`);
+				}
+			}
+		}
+		expect(findings).toEqual([]);
+	});
+}

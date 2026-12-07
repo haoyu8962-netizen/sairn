@@ -4,7 +4,7 @@ import { LOCAL_HOSTS_ONLY_ARGS } from "./local-hosts-only";
 
 export default defineConfig({
 	testDir: fileURLToPath(new URL(".", import.meta.url)),
-	testMatch: ["account-tables.pw.ts"],
+	testMatch: ["account-tables.pw.ts", "account-tables-scrollbar.pw.ts"],
 	outputDir: fileURLToPath(new URL("../../test-results/account-tables", import.meta.url)),
 	workers: 1,
 	fullyParallel: false,

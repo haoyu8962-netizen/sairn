@@ -11,7 +11,6 @@ import { useSetTheme } from "@/stores/use-global-settings-store";
 import { setAccountActionsFixture, useAccountActionsFixture } from "./account-actions.browser";
 import { FundsFormsFixture } from "./funds-forms.fixture";
 import "./mobile-orderbook-cls.css";
-import "react-grid-layout/css/styles.css";
 
 const surface = new URLSearchParams(location.search).get("surface");
 

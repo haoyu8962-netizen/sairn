@@ -1,7 +1,8 @@
+@layer theme, base, vendor, components, utilities;
 @import "tailwindcss";
 @import "tw-animate-css";
 @import "@sairn/ui/globals.css";
-@import "react-grid-layout/css/styles.css";
+@import "react-grid-layout/css/styles.css" layer(vendor);
 @import "./lib/brand/status-motion.gen.css" layer(components);
 @source "../../../packages/ui/src";
 
@@ -414,7 +415,7 @@
     --trading-panel-error-disabled-fill: #efc3bf;
     --trading-panel-on-success: #ffffff;
     --trading-panel-on-error: #ffffff;
-    --trading-panel-on-disabled: #ffffff;
+    --trading-panel-on-disabled: var(--text-weak);
     --trading-panel-success-soft: #eaf5ef;
     --trading-panel-error-soft: #fcefee;
     --trading-panel-scrim: rgb(20 30 45 / 42%);

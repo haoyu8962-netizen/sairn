@@ -1,0 +1,56 @@
+import { expect, test } from "@playwright/test";
+
+for (const theme of ["light", "dark"] as const) {
+	for (const width of [390, 375, 320]) {
+		test(`hides the native scrollbar of the phone position filter strip and keeps it scrollable (${theme}, ${width}px)`, async ({
+			page,
+		}) => {
+			await page.route(
+				(url) => !["127.0.0.1", "localhost"].includes(url.hostname),
+				(route) => route.abort(),
+			);
+			await page.setViewportSize({ width, height: 844 });
+			await page.goto(`/account-tables.html?locale=en&theme=${theme}`);
+			const strip = page.locator('[data-testid="mobile-position-filters-scroll"]');
+			await expect(strip).toBeVisible();
+			const reading = await strip.evaluate((element: HTMLElement) => {
+				const style = getComputedStyle(element);
+				return {
+					scrollbarWidth: style.scrollbarWidth,
+					overflowX: style.overflowX,
+					nativeBarHeight:
+						element.offsetHeight -
+						element.clientHeight -
+						Number.parseFloat(style.borderTopWidth) -
+						Number.parseFloat(style.borderBottomWidth),
+				};
+			});
+			expect(reading).toEqual({
+				scrollbarWidth: "none",
+				overflowX: "auto",
+				nativeBarHeight: 0,
+			});
+			await strip.evaluate((element: HTMLElement) => {
+				const filler = document.createElement("div");
+				filler.style.width = `${element.clientWidth * 2}px`;
+				filler.style.height = "1px";
+				filler.dataset.scrollProbe = "";
+				element.append(filler);
+			});
+			const scrolled = await strip.evaluate((element: HTMLElement) => {
+				element.scrollLeft = 40;
+				const result = {
+					scrollWidth: element.scrollWidth,
+					clientWidth: element.clientWidth,
+					moved: Math.abs(element.scrollLeft) > 0,
+					nativeBarHeight: element.offsetHeight - element.clientHeight,
+				};
+				element.querySelector("[data-scroll-probe]")?.remove();
+				return result;
+			});
+			expect(scrolled.scrollWidth).toBeGreaterThan(scrolled.clientWidth);
+			expect(scrolled.moved).toBe(true);
+			expect(scrolled.nativeBarHeight).toBe(0);
+		});
+	}
+}
