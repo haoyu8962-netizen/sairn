@@ -1,9 +1,16 @@
 import { i18n } from "@lingui/core";
 import { useEffect } from "react";
+import { TradeRow } from "@/components/trade/orderbook/trade-row";
 import { type NumberFormatLocale, numberFormatLocales } from "@/config/i18n";
 import { type NumberFormatters, useNumberFormat } from "@/lib/format";
 import { createI18nRoot } from "@/lib/tests/harness/react";
-import { useGlobalSettingsActions, useNumberFormatLocale } from "@/stores/use-global-settings-store";
+import type { ProcessedTrade } from "@/lib/trade/trades";
+import {
+	useGlobalSettingsActions,
+	useNumberFormatLocale,
+	useSetTheme,
+	useTheme,
+} from "@/stores/use-global-settings-store";
 import "./number-bidi.css";
 
 const params = new URLSearchParams(location.search);
@@ -11,6 +18,7 @@ const requestedFormat = params.get("numberFormat") ?? "en-US";
 if (!Object.hasOwn(numberFormatLocales, requestedFormat)) throw new Error(`Fixture has no number format ${requestedFormat}`);
 const numberFormat = requestedFormat as NumberFormatLocale;
 const locale = params.get("locale") === "ar" ? "ar" : "en";
+const theme = params.get("theme") === "light" ? "light" : "dark";
 
 interface Sample {
 	name: string;
@@ -34,6 +42,19 @@ function buildSamples(formatters: NumberFormatters): Sample[] {
 
 const CONTROL_SAMPLES: Sample[] = [{ name: "control-ascii-space", text: "10 000" }];
 
+const TRADES: { name: string; compact: boolean; trade: ProcessedTrade }[] = [
+	{
+		name: "full-row",
+		compact: false,
+		trade: { id: "1", hash: "0x1", time: "14:35:09", price: "95123.45", size: "123456.7891", side: "buy" },
+	},
+	{
+		name: "compact-row",
+		compact: true,
+		trade: { id: "2", hash: "0x2", time: "14:35:10", price: "3456.78", size: "1234.5678", side: "sell" },
+	},
+];
+
 function SampleLine({ sample, context, control }: { sample: Sample; context: "bare" | "sentence"; control: boolean }) {
 	const value = (
 		<span data-sample={sample.name} data-context={context} data-control={control ? "true" : undefined}>
@@ -49,13 +70,16 @@ function SampleLine({ sample, context, control }: { sample: Sample; context: "ba
 
 function Fixture() {
 	const { setNumberFormatLocale } = useGlobalSettingsActions();
+	const setTheme = useSetTheme();
 	const activeFormat = useNumberFormatLocale();
+	const activeTheme = useTheme();
 	const formatters = useNumberFormat();
 	useEffect(() => setNumberFormatLocale(numberFormat), [setNumberFormatLocale]);
-	if (activeFormat !== numberFormat) return null;
+	useEffect(() => setTheme(theme), [setTheme]);
+	if (activeFormat !== numberFormat || activeTheme !== theme) return null;
 	const samples = buildSamples(formatters);
 	return (
-		<main data-ready="true" data-format={activeFormat} className="bg-background p-4 text-fg">
+		<main data-ready="true" data-format={activeFormat} data-theme={activeTheme} className="bg-background p-4 text-fg">
 			{(["bare", "sentence"] as const).map((context) => (
 				<section key={context}>
 					{samples.map((sample) => (
@@ -66,6 +90,17 @@ function Fixture() {
 					))}
 				</section>
 			))}
+			<section data-surface="trade-rows" dir={locale === "ar" ? "rtl" : "ltr"} lang={locale} className="flex flex-col gap-2">
+				{TRADES.map((entry) => (
+					<div
+						key={entry.name}
+						data-trade={entry.name}
+						className={entry.compact ? "w-1/2 min-w-0 px-1.5" : "w-full min-w-0 px-2"}
+					>
+						<TradeRow trade={entry.trade} priceDecimals={2} szDecimals={4} isTestnet={false} compact={entry.compact} />
+					</div>
+				))}
+			</section>
 		</main>
 	);
 }

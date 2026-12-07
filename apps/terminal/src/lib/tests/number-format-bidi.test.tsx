@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
+import { createRequire } from "node:module";
 import { resolve } from "node:path";
 import { i18n } from "@lingui/core";
 import { act } from "react";
@@ -13,6 +14,7 @@ import {
 } from "@/config/i18n";
 import { getNumberFormatters, type NumberFormatters, normalizeDecimalInput, useNumberFormat } from "@/lib/format";
 import { notifyNumberFormatChange } from "@/lib/number-format-reactivity";
+import { readWoff2GlyphCoverage } from "@/lib/tests/harness/woff2-cmap";
 
 const formatSettings = vi.hoisted(() => ({ numberFormatLocale: "en-US" as string }));
 
@@ -190,6 +192,74 @@ function groupInteger(integer: string, group: string): string {
 	return result;
 }
 
+interface FontFace {
+	source: string;
+	covers: (codePoint: number) => boolean;
+	hasGlyph: (codePoint: number) => boolean;
+}
+
+const APPLICATION_FONT_FAMILY = '"IBM Plex Sans Variable"';
+const FONT_FACE_PROPERTIES = new Set([
+	"font-family",
+	"font-style",
+	"font-display",
+	"font-weight",
+	"src",
+	"unicode-range",
+]);
+const FONT_SOURCE_PATTERN =
+	/^url\("(@fontsource-variable\/ibm-plex-sans\/files\/[a-z0-9-]+\.woff2)"\)\s+format\("woff2-variations"\)$/u;
+const UNICODE_RANGE_TOKEN = /^U\+([0-9A-F]{1,6})(?:-([0-9A-F]{1,6}))?$/u;
+const requireFromTerminal = createRequire(resolve(__dirname, "../../../package.json"));
+
+/**
+ * Reads the application's @font-face rules in the one form styles.css writes them: every property
+ * known, one woff2 source resolved to a file of the font package, explicit hexadecimal ranges. A rule
+ * in any other form throws, so a declaration the browser would drop cannot satisfy the contract.
+ */
+function parseFontFaces(css: string): FontFace[] {
+	const faces: FontFace[] = [];
+	for (const [, body = ""] of css.matchAll(/@font-face\s*\{([^{}]*)\}/gu)) {
+		const declarations = new Map<string, string>();
+		for (const declaration of body.split(";")) {
+			if (declaration.trim() === "") continue;
+			const colon = declaration.indexOf(":");
+			const property = declaration.slice(0, colon).trim();
+			if (colon < 0 || !FONT_FACE_PROPERTIES.has(property) || declarations.has(property)) {
+				throw new Error(`unreadable @font-face declaration ${JSON.stringify(declaration.trim())}`);
+			}
+			declarations.set(
+				property,
+				declaration
+					.slice(colon + 1)
+					.replace(/\s+/gu, " ")
+					.trim(),
+			);
+		}
+		if (declarations.get("font-family") !== APPLICATION_FONT_FAMILY) continue;
+		const source = FONT_SOURCE_PATTERN.exec(declarations.get("src") ?? "")?.[1];
+		if (!source) throw new Error(`unreadable @font-face src ${JSON.stringify(declarations.get("src"))}`);
+		const file = requireFromTerminal.resolve(source);
+		if (!existsSync(file)) throw new Error(`font file ${source} does not exist`);
+		const ranges = (declarations.get("unicode-range") ?? "").split(",").map((token) => {
+			const match = UNICODE_RANGE_TOKEN.exec(token.trim());
+			if (!match) throw new Error(`unreadable unicode-range token ${JSON.stringify(token.trim())}`);
+			const first = Number.parseInt(match[1] ?? "", 16);
+			return [first, match[2] === undefined ? first : Number.parseInt(match[2], 16)] as const;
+		});
+		faces.push({
+			source,
+			covers: (codePoint) => ranges.some(([first, last]) => codePoint >= first && codePoint <= last),
+			hasGlyph: readWoff2GlyphCoverage(new Uint8Array(readFileSync(file))),
+		});
+	}
+	return faces;
+}
+
+function readApplicationFontFaces(): FontFace[] {
+	return parseFontFaces(readFileSync(resolve(__dirname, "../../styles.css"), "utf8"));
+}
+
 describe("number separators and right-to-left text", () => {
 	let container: HTMLDivElement;
 	let root: Root;
@@ -235,21 +305,34 @@ describe("number separators and right-to-left text", () => {
 		}
 	});
 
-	it("keeps every separator inside the unicode-range of the application font's Latin face", () => {
-		const styles = readFileSync(resolve(__dirname, "../../styles.css"), "utf8");
-		const latinFace = /@font-face\s*\{[^}]*ibm-plex-sans-latin-wght-normal[^}]*\}/u.exec(styles)?.[0];
-		if (!latinFace) throw new Error("the Latin IBM Plex Sans face is missing from styles.css");
-		const ranges = [
-			...(/unicode-range:([^;]+);/u.exec(latinFace)?.[1] ?? "").matchAll(/U\+([0-9A-F]+)(?:-([0-9A-F]+))?/giu),
-		];
-		const covered = (codePoint: number) =>
-			ranges.some(
-				([, start, end]) => codePoint >= Number.parseInt(start, 16) && codePoint <= Number.parseInt(end ?? start, 16),
-			);
+	it("draws every separator with a glyph of a declared application font face that covers it", () => {
+		const faces = readApplicationFontFaces();
+		expect(faces.length).toBeGreaterThan(0);
+		const drawnBy = (codePoint: number) =>
+			faces.filter((face) => face.covers(codePoint) && face.hasGlyph(codePoint)).map((face) => face.source);
 		for (const format of FORMATS) {
 			for (const separator of Object.values(numberSeparatorsByFormatLocale[format])) {
-				expect(covered(separator.codePointAt(0) ?? 0), `${format} ${JSON.stringify(separator)}`).toBe(true);
+				const codePoint = separator.codePointAt(0) ?? 0;
+				expect(drawnBy(codePoint), `${format} U+${codePoint.toString(16)}`).not.toEqual([]);
 			}
+		}
+		const narrowNoBreakSpace = 0x202f;
+		expect(faces.some((face) => face.covers(narrowNoBreakSpace))).toBe(true);
+		expect(drawnBy(narrowNoBreakSpace)).toEqual([]);
+	});
+
+	it("refuses a font-face declaration it cannot read", () => {
+		const valid = `@font-face {\n  font-family: "IBM Plex Sans Variable";\n  font-style: normal;\n  font-display: block;\n  font-weight: 100 700;\n  src: url("@fontsource-variable/ibm-plex-sans/files/ibm-plex-sans-latin-wght-normal.woff2")\n    format("woff2-variations");\n  unicode-range: U+0000-00FF, U+2000-206F;\n}`;
+		expect(parseFontFaces(valid)).toHaveLength(1);
+		for (const [from, to] of [
+			["U+0000-00FF", "INVALID(U+0000-00FF)"],
+			["U+0000-00FF", "U+00??"],
+			["ibm-plex-sans-latin-wght-normal.woff2", "missing/ibm-plex-sans-latin-wght-normal.woff2"],
+			["ibm-plex-sans-latin-wght-normal.woff2", "ibm-plex-sans-latin-missing-normal.woff2"],
+			['format("woff2-variations")', 'format("woff2-variations"), local("Plex")'],
+			["font-display: block;", "font-display: block; size-adjust: 90%;"],
+		] as const) {
+			expect(() => parseFontFaces(valid.replace(from, to)), to).toThrow();
 		}
 	});
 
@@ -368,10 +451,111 @@ describe("number separators and right-to-left text", () => {
 		}
 	});
 
-	it("maps every legacy stored value to an option whose separators keep digit runs", () => {
+	it("maps every legacy stored value to its option, whose separators keep digit runs", () => {
+		const expected: Record<string, NumberFormatLocale> = {
+			auto: "en-US",
+			"en-GB": "en-US",
+			"zh-CN": "en-US",
+			"ja-JP": "en-US",
+			"hi-IN": "en-US",
+			"ar-SA": "en-US",
+			"es-ES": "de-DE",
+			"pt-BR": "de-DE",
+			"ru-RU": "fr-FR",
+			bogus: "en-US",
+		};
 		for (const value of LEGACY_FORMAT_VALUES) {
-			const { group } = numberSeparatorsByFormatLocale[normalizeNumberFormatLocale(value)];
-			expect(RUN_JOINING_SEPARATORS.has(group), value).toBe(true);
+			const format = normalizeNumberFormatLocale(value);
+			expect(format, value).toBe(expected[value]);
+			expect(RUN_JOINING_SEPARATORS.has(numberSeparatorsByFormatLocale[format].group), value).toBe(true);
 		}
+		expect(normalizeNumberFormatLocale(42)).toBe("en-US");
 	});
+
+	for (const format of FORMATS) {
+		it(`marks exactly the signed ${format} results with one leading left-to-right mark in Arabic`, () => {
+			act(() => setFormat(format));
+			const { group, decimal } = numberSeparatorsByFormatLocale[format];
+			const expectedSigned = `-1${group}234${decimal}50`;
+			const expectedUnsigned = `1${group}234${decimal}50`;
+			for (const locale of ["en", "ar"] as const) {
+				act(() => i18n.loadAndActivate({ locale, messages: {} }));
+				const mark = locale === "ar" ? LRM : "";
+				const formatters = currentRendered();
+				expect(formatters.formatNumber(-1234.5, 2), locale).toBe(`${mark}${expectedSigned}`);
+				expect(formatters.formatDecimalString("-1234.50"), locale).toBe(`${mark}${expectedSigned}`);
+				expect(formatters.formatPercent(0.125, { signDisplay: "always" }), locale).toBe(`${mark}+12${decimal}50%`);
+				expect(formatters.formatUSD(-1234.5, { compact: false }), locale).toBe(`${mark}-$1${group}234${decimal}50`);
+				expect(formatters.formatNumber(1234.5, 2), locale).toBe(expectedUnsigned);
+				expect(formatters.formatUSD(1234.5, { compact: false }), locale).toBe(`$1${group}234${decimal}50`);
+				expect(formatters.formatDecimalString("not a number"), locale).toBe("-");
+				expect(formatters.formatNumber(Number.NaN), locale).toBe("-");
+				expect(formatters.markLeadingSign("+1.5%"), locale).toBe(`${mark}+1.5%`);
+				expect(formatters.markLeadingSign("-"), locale).toBe("-");
+			}
+		});
+	}
+
+	it("isolates a number containing an ASCII or a no-break space in Arabic and nothing else", () => {
+		const lri = String.fromCodePoint(0x2066);
+		const pdi = String.fromCodePoint(0x2069);
+		const nbsp = String.fromCodePoint(0xa0);
+		const samples = [`10${nbsp}000`, "10 000", "10,000", "10.000", "10000"];
+		act(() => i18n.loadAndActivate({ locale: "en", messages: {} }));
+		for (const sample of samples) expect(currentRendered().isolateNumber(sample), sample).toBe(sample);
+		for (const sample of samples) expect(getNumberFormatters().isolateNumber(sample), sample).toBe(sample);
+		act(() => i18n.loadAndActivate({ locale: "ar", messages: {} }));
+		const { isolateNumber } = currentRendered();
+		expect(isolateNumber(`10${nbsp}000`)).toBe(`${lri}10${nbsp}000${pdi}`);
+		expect(isolateNumber("10 000")).toBe(`${lri}10 000${pdi}`);
+		expect(isolateNumber("10,000")).toBe("10,000");
+		expect(isolateNumber("10.000")).toBe("10.000");
+		expect(isolateNumber("10000")).toBe("10000");
+	});
+
+	for (const viewportWidth of [320, 375, 390, 667, 1001, 1440]) {
+		it(`gives an Arabic interface the same digit runs at a ${viewportWidth}px viewport`, () => {
+			const original = window.innerWidth;
+			try {
+				Object.defineProperty(window, "innerWidth", { configurable: true, value: viewportWidth });
+				window.dispatchEvent(new Event("resize"));
+				act(() => i18n.loadAndActivate({ locale: "ar", messages: {} }));
+				for (const format of FORMATS) {
+					act(() => setFormat(format));
+					const { group, decimal } = numberSeparatorsByFormatLocale[format];
+					const formatters = currentRendered();
+					expect(formatters.formatDecimalString("123456789.12")).toBe(`123${group}456${group}789${decimal}12`);
+					expect(formatters.formatNumber(10000, 0)).toBe(`10${group}000`);
+					expect(formatters.formatUSD(95000, { compact: false, decimals: 0 })).toBe(`$95${group}000`);
+					expect(formatters.formatToken("12345.6789", 4)).toBe(`12${group}345${decimal}6789`);
+				}
+			} finally {
+				Object.defineProperty(window, "innerWidth", { configurable: true, value: original });
+			}
+		});
+	}
+
+	for (const format of FORMATS) {
+		it(`writes every ${format} amount with its unit where an independent en-US Intl formatter writes it`, () => {
+			act(() => setFormat(format));
+			const { formatPrice, formatQuoteAmount, formatToken } = getNumberFormatters();
+			const fixed = (digits: number) =>
+				new Intl.NumberFormat("en-US", { minimumFractionDigits: digits, maximumFractionDigits: digits });
+			const usd = new Intl.NumberFormat("en-US", {
+				style: "currency",
+				currency: "USD",
+				minimumFractionDigits: 2,
+				maximumFractionDigits: 2,
+			});
+			for (const value of createNumbers(97, 300)) {
+				const token = formatToken(value, { decimals: 4, symbol: "ETH" });
+				const quote = formatQuoteAmount(value, "USDC", 2);
+				const price = formatPrice(value, { decimals: 2, trimZeros: false });
+				for (const text of [token, quote, price]) expect(text, String(value)).toMatch(/\d/u);
+				expect(toEnglishGrouping(token, format), String(value)).toBe(`${fixed(4).format(value)} ETH`);
+				expect(toEnglishGrouping(quote, format), String(value)).toBe(`${fixed(2).format(value)} USDC`);
+				expect(toEnglishGrouping(price, format), String(value)).toBe(usd.format(value));
+			}
+		});
+	}
 });

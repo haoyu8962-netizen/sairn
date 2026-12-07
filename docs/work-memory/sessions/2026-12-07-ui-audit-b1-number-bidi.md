@@ -55,12 +55,28 @@ UI/UX 审查（2026-12-07，未入库）第二部分第 3 条：阿拉伯语界�
 - `pnpm memory:test` 12/12；`pnpm memory:check` 因一条旧记录引用的 `public/charting_library/charting_library.js` 不存在而失败（图表库缺失）。`git diff --check` 通过。
 - 输入路径：浏览器读数来自 Playwright 协议驱动与脚本测量，jsdom 用例只证明字符串；都不能证明真机、其他系统字体或读屏的效果。
 
+### 复审后的修补与补跑（同日，第二个提交）
+
+gpt-6.2-sol 复审（`.worklog/ui-ux-audit-2026-12-07/phase4-review-b1-gpt-6.2-sol.md`，Git 忽略）结论「需小修后通过」，提出四条发现与七条未被新测试拦下的变异。总控随后把许可图表库装进工作树（1163 个文件，Git 忽略），上文因缺图表库「未运行」或失败的门在此补跑；上文的原始读数保留为当时的事实。
+
+- **更正**：上文写「14 个文件」、交付报告写「15 个」，以 `git diff --name-only --diff-filter=M 35cb02cbd..HEAD` 为准是 **19 个**既有测试文件（2 个 staking、16 个 `src/lib/tests`、1 个 Playwright 的 `referral-code-card.pw.ts`），只改了期望字面量。
+- **发现 1（浅色没生效、没有真实窄列、没进 CI）**：属实。夹具改为经真实设置 store 的 `setTheme` 切主题，用例先断言根元素主题类与 `main` 背景色（深色 `rgb(15, 26, 31)`、浅色 `rgb(255, 255, 255)`）；视口改为 1440 深色、320 与 375 浅色、390 深色（后三者 `hasTouch`）；加入真实 `TradeRow`（全宽行 `95,123.45` / `123,456.7891`，半宽紧凑行 `3,456.78` / `1,234.5678`），断言价格与数量的可视顺序并以 `findLayoutIntegrityIssues` 要求没有裁切。唯一登记的例外：320px 全宽行的价格列 53px，`95,123.45` 在三种格式下都被截断（en-US 同样，基线已如此）。`number-bidi.pw.ts` 已加入 `.github/workflows/slider-browser.yml` 的显式清单（总控授权的唯一改动；`scripts/ci-workflows.test.mjs` 不钉这份清单，`node --test scripts/*.test.mjs` 95/95）。
+- **发现 2（字体契约可被无效声明骗过）**：属实。改为按 styles.css 的唯一写法解析每条 `@font-face`（只认已知属性，一个 `url("@fontsource-variable/ibm-plex-sans/files/*.woff2") format("woff2-variations")` 源并用 `createRequire` 解析到真实文件，`unicode-range` 只认显式十六进制，通配符与读不懂的 token 一律失败），并新增 `harness/woff2-cmap.ts` 读 WOFF2 的 cmap（格式 4/12）。该读取器在六个子集文件的 0–0xFFFF 上与 `fontkitten` 逐码位一致（0 处差异）。测试要求每个分隔符被某个声明覆盖且文件有字形，并确认 U+202F 落在声明范围内却没有字形。
+- **发现 3（「等宽所以列宽不变」超出证据）**：属实，规则 14 改为「字形进宽相同」，并写明 U+00A0 禁止在数字内部换行，最小内容宽度变成整个数字，引用复审的 `WithdrawForm` 读数。
+- **发现 4（菜单倒序的说法无依据）**：属实。语言菜单的数字格式选项本来就有 `direction: ltr` 与 `unicode-bidi: isolate`；规则 14 改为说明选项名与配置码位一致的目的，并区分「没有新增控制符」与「规则 11 的 U+200E、规则 13 的 U+2066/U+2069 仍在」。
+- **单元变异重跑**（只跑 `number-format-bidi.test.tsx`，现 39 例；每条结束后恢复源文件，`git diff` 核对源码、配置与 styles.css 无残留）：只在 375px 回退（hook）1 例失败；停止加 U+200E 3；空白判断只认 ASCII 空格 1；`ru-RU` 错迁移到 `en-US` 1；`formatToken` 输出空串 9；`formatQuoteAmount` 删分组符 3；字体源指向不存在的路径 1、同形但不存在的文件 1；区间包进 `INVALID(...)` 1；通配 `U+00??` 1；分组回退 U+0020 6、U+202F 5、U+2009 4；选项名回退 1；`normalizeDecimalInput` 返回原值 2。全部变红。
+- **浏览器变异重跑**（24 例）：夹具只在阿拉伯语 375px 回退 1 失败；hook 只在 375px 回退 3 失败；夹具忽略所请求的主题 12 失败；分组回退 U+0020 8 失败。全部变红。
+- **补跑的门**：`pnpm typecheck` 通过（0 个错误）；`pnpm check` 通过（1949 个文件）；`verify-chart-build` 在两份产物上都通过；`pnpm memory:check` 通过，`memory:test` 12/12；`test:cloudfront` 125/125；`build:lambda`、`check-lambda`、两个入口的 `node --check` 通过。两份完整生产构建都走完，包括预加载注入与内联脚本哈希：`false` 态总量 +3,821（余 6,179）、trade startup +5,542（余 4,458）、mobile runtime +8,068（余 1,932）、desktop runtime +9,021（余 **979**，低于 1,000 报警线，基线已如此，复审读到 986）、`trade-terminal-page` 131,857（余 1,015）、`api-wallet` 余 206、`vaults-page` 余 269；`true` 态总量 +6,492（余 3,508）、trade startup +6,526（余 3,474）、mobile +8,068、desktop +8,970（余 1,030）。`perf:startup`（`true` 态产物）：39 个 chunk / 1,318,661 gzip。全量 Vitest 结果见下一条。
+- **全量 Vitest**（有图表库，机器上另有四个批次在跑）：860 个文件中 856 通过、1 跳过、3 失败（4 个用例：`positions-panel-preload`、`chart-build-assets` 的源树摘要、`root-route-transition` 三例），全是 5 秒或 30 秒超时；三个文件用 `--maxWorkers=2 --testTimeout=30000` 单独重跑 53/53 通过。之前因缺图表库失败的四个文件（`chart-library-loader-handshake*`、`chart-build-assets`、`build-meta`）在这次全量里通过（`chart-build-assets` 的摘要用例在重跑中通过）。`number-bidi.pw.ts` 24/24（Chromium，`CI=1`）。
+
 ## 后续与替代关系
 
 - 句子里的 `$` 与单位位置（W2/AN 根因）：需要在组件层用 `<bdi dir="ltr">` 或 `isolateNumber` 隔离，越出本批文件边界，未改；候选位置是没有自带隔离、在阿拉伯文句子中嵌入金额的展示面。
 - `10,000 USDC` 一类「数字 + 单位」在从右到左的行里单位排左侧，三种格式都一样，是否要求单位在右侧需要设计决定。
-- 图表库取到后补跑：`tradingview-chart` 全部用例、`chart-*` 契约、`typecheck`、两份生产构建、`perf:startup`、`build:lambda` 与 `verify-chart-build`，并在真实 widget 里看 U+00A0 分组的价格轴。
-- `number-bidi.pw.ts` 还不在 CI 的浏览器清单里（`.github/workflows/slider-browser.yml` 按文件列出用例，且 `scripts/ci-workflows.test.mjs` 钉住结构）；加入清单越出本批文件边界，留给总控决定。
-- `portfolio-overview` 320px 中文卡片标题超出 2.3px 是基线已有的失败，需另行处理。
+- （已在第二个提交补跑，见上文「复审后的修补与补跑」）图表库取到后补跑：`tradingview-chart` 全部用例、`chart-*` 契约、`typecheck`、两份生产构建、`perf:startup`、`build:lambda` 与 `verify-chart-build`，并在真实 widget 里看 U+00A0 分组的价格轴。
+- （已在第二个提交处理：加入 `slider-browser.yml`）`number-bidi.pw.ts` 还不在 CI 的浏览器清单里（`.github/workflows/slider-browser.yml` 按文件列出用例，且 `scripts/ci-workflows.test.mjs` 钉住结构）；加入清单越出本批文件边界，留给总控决定。
+- `portfolio-overview` 320px 中文卡片标题超出 2.266px 是基线已有的失败（复审在基线与待审两侧都读到 3/4），需另行处理。
+- 带分组的金额复制后无法原样粘贴回数量与提现输入框（复审读数，基线已如此），需要另行约定分组粘贴的语法和校验层。
+- 280px 的成交行里超长数量已有裁切（基线已如此）。
 - desktop runtime 包体余量已不足 1,000 字节（基线已如此）。
 - WebKit 的句子测量需要换一种不依赖单字符 Range 的读法（例如逐字符 `getClientRects()` 取首个矩形）后再纳入验收；Firefox 需安装对应 Playwright 版本后补跑。
