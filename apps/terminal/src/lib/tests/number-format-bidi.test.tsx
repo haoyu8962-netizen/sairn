@@ -782,6 +782,62 @@ describe("number separators and right-to-left text", () => {
 			format: (f) => f.formatLiquidationPrice(1234567.891, 3, { style: "decimal" }),
 			english: "1.235M",
 		},
+		{
+			label: "Earn phone stat: compact USD with at most one decimal",
+			format: (f) => f.formatUSD(12345.67, { compact: true, minimumFractionDigits: 0, maximumFractionDigits: 1 }),
+			english: "$12.3K",
+		},
+		{
+			label: "Earn phone stat below the compact threshold",
+			format: (f) => f.formatUSD(9876.5, { compact: true, minimumFractionDigits: 0, maximumFractionDigits: 1 }),
+			english: "$9,876.5",
+		},
+		{
+			label: "collateral USD with a narrow symbol",
+			format: (f) => f.formatUSD(1234.5, { compact: false, currencyDisplay: "narrowSymbol" }),
+			english: "$1,234.50",
+		},
+		{
+			label: "spot volume quote with fixed fraction digits",
+			format: (f) => f.formatQuoteAmount(1234567.891, "USDC", { minimumFractionDigits: 2, maximumFractionDigits: 2 }),
+			english: "1,234,567.89 USDC",
+		},
+		{
+			label: "signed quote amount",
+			format: (f) => f.formatQuoteAmount(12.5, "USDH", { decimals: 2, signDisplay: "always" }),
+			english: "+12.50 USDH",
+		},
+		{
+			label: "token with a maximum below the default five decimals (the default minimum wins)",
+			format: (f) => f.formatToken(1234.56789, { symbol: "HYPE", maximumFractionDigits: 2 }),
+			english: "1,234.56789 HYPE",
+		},
+		{
+			label: "ledger token amount: up to eight decimals, none required",
+			format: (f) => f.formatToken(1234.5, { compact: false, maximumFractionDigits: 8, minimumFractionDigits: 0 }),
+			english: "1,234.5",
+		},
+		{
+			label: "signed token amount",
+			format: (f) => f.formatToken(-12.3, { compact: false, decimals: 2, signDisplay: "exceptZero" }),
+			english: "-12.30",
+		},
+		{
+			label: "funding rate with four fraction digits",
+			format: (f) => f.formatPercent(0.000123, { maximumFractionDigits: 4, minimumFractionDigits: 4 }),
+			english: "+0.0123%",
+		},
+		{
+			label: "price with fixed fraction digits",
+			format: (f) => f.formatNumber(95123.456, { minimumFractionDigits: 2, maximumFractionDigits: 2 }),
+			english: "95,123.46",
+		},
+		{
+			label: "signed change with fixed fraction digits",
+			format: (f) =>
+				f.formatNumber(-123.4, { minimumFractionDigits: 1, maximumFractionDigits: 1, signDisplay: "always" }),
+			english: "-123.4",
+		},
 	];
 
 	for (const format of FORMATS) {
@@ -819,6 +875,16 @@ describe("number separators and right-to-left text", () => {
 			value: 9999.99,
 			options: { compact: true },
 			expected: { "en-US": "9,999.99000 USDH", "de-DE": "9.999,99000 USDH", "fr-FR": `9${NB}999,99000 USDH` },
+		},
+		{
+			value: 10000,
+			options: { compact: true, decimals: 2 },
+			expected: { "en-US": "10.00K USDH", "de-DE": "10,00K USDH", "fr-FR": "10,00K USDH" },
+		},
+		{
+			value: -10000,
+			options: { compact: true, decimals: 2 },
+			expected: { "en-US": "-10.00K USDH", "de-DE": "-10,00K USDH", "fr-FR": "-10,00K USDH" },
 		},
 		{
 			value: 12345.678,

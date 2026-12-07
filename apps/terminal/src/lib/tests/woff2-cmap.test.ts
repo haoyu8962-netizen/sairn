@@ -1,6 +1,7 @@
 import { readFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { resolve } from "node:path";
+import { brotliCompressSync, brotliDecompressSync } from "node:zlib";
 import { describe, expect, it } from "vitest";
 import {
 	readCmapTable,
@@ -94,53 +95,79 @@ describe("WOFF2 cmap reader", () => {
 		for (const codePoint of MISSING) expect(covered(codePoint), `U+${codePoint.toString(16)}`).toBe(false);
 	});
 
-	it("refuses a file whose header length, compressed length or directory does not add up", () => {
+	/**
+	 * A WOFF2 file of exactly one table: header, one directory entry and a Brotli stream of the declared length.
+	 * Its parsing reaches no other table, so an error can only come from this entry.
+	 */
+	function singleTableWoff2(flags: number, tableLength: number): Uint8Array {
+		const directory = [flags, tableLength];
+		const stream = new Uint8Array(brotliCompressSync(new Uint8Array(tableLength)));
+		const file = new Uint8Array(48 + directory.length + stream.byteLength);
+		const view = new DataView(file.buffer);
+		view.setUint32(0, 0x774f4632);
+		view.setUint32(4, 0x00010000);
+		view.setUint32(8, file.byteLength);
+		view.setUint16(12, 1);
+		view.setUint32(20, stream.byteLength);
+		file.set(directory, 48);
+		file.set(stream, 48 + directory.length);
+		return file;
+	}
+
+	it("reads a well-formed single-table file, so the single-table samples below fail only on their entry", () => {
+		const { tables, stream } = readWoff2Tables(singleTableWoff2(1, 4));
+		expect(tables.map((table) => [table.tag, table.transformVersion, table.length])).toEqual([["head", 0, 4]]);
+		expect(stream.byteLength).toBe(4);
+	});
+
+	it("refuses a header length that is not the file length", () => {
 		expect(() => readWoff2Tables(patched((_, view) => view.setUint32(8, LATIN.byteLength + 1)))).toThrow(
-			/header length/u,
+			"WOFF2 header length does not match the file",
 		);
-		expect(() => readWoff2Tables(patched((_, view) => view.setUint32(20, LATIN.byteLength)))).toThrow(/past the file/u);
-		expect(() => readWoff2Tables(patched((_, view) => view.setUint32(0, 0x774f4646)))).toThrow(/not a WOFF2/u);
-		expect(() => readWoff2Tables(LATIN.subarray(0, 40))).toThrow(/shorter than its header/u);
 	});
 
-	it("refuses an overflowing UIntBase128 and reserved transform versions", () => {
+	it("refuses compressed data that runs past the file", () => {
+		expect(() => readWoff2Tables(patched((_, view) => view.setUint32(20, LATIN.byteLength)))).toThrow(
+			"WOFF2 compressed data runs past the file",
+		);
+	});
+
+	it("refuses another signature and a file shorter than its header", () => {
+		expect(() => readWoff2Tables(patched((_, view) => view.setUint32(0, 0x774f4646)))).toThrow("not a WOFF2 file");
+		expect(() => readWoff2Tables(LATIN.subarray(0, 40))).toThrow("WOFF2 file is shorter than its header");
+	});
+
+	it("refuses a UIntBase128 that overflows 32 bits", () => {
 		expect(() => readWoff2Tables(patched((bytes) => bytes.set([0x90, 0x80, 0x80, 0x80, 0x00], 49)))).toThrow(
-			/overflows/u,
+			"WOFF2 UIntBase128 overflows 32 bits",
 		);
-		const { tables } = readWoff2Tables(LATIN);
-		const glyf = tables.find((table) => table.tag === "glyf");
-		const head = tables.find((table) => table.tag === "head");
-		if (!glyf || !head) throw new Error("the Latin subset has no glyf or head table");
+	});
+
+	it("refuses the reserved glyf transform versions 1 and 2", () => {
 		for (const version of [1, 2]) {
-			const file = patched((bytes) => {
-				bytes[glyf.flagsOffset] = (version << 6) | 10;
-			});
-			expect(() => readWoff2Tables(file), `glyf version ${version}`).toThrow(/reserved transform/u);
+			expect(() => readWoff2Tables(singleTableWoff2((version << 6) | 10, 4)), `glyf ${version}`).toThrow(
+				`WOFF2 glyf uses reserved transform version ${version}`,
+			);
 		}
-		expect(() =>
-			readWoff2Tables(
-				patched((bytes) => {
-					bytes[head.flagsOffset] = (1 << 6) | 1;
-				}),
-			),
-		).toThrow(/no defined transform/u);
 	});
 
-	it("reads format 4 and 12 subtables and refuses short lengths and glyph IDs past maxp", () => {
-		const lookup4 = readCmapTable(format4([{ start: 0x30, end: 0x39, delta: 25 }]), 100);
-		expect(lookup4(0x30)).toBe(0x30 + 25);
-		expect(lookup4(0x2f)).toBe(0);
-		expect(() => readCmapTable(format4([{ start: 0x30, end: 0x39, delta: 25 }], 20), 100)).toThrow(/shorter/u);
-		expect(() => readCmapTable(format4([{ start: 0x30, end: 0x39, delta: 25 }]), 60)(0x39)).toThrow(/glyph/u);
-		const lookup12 = readCmapTable(format12([{ start: 0x1f600, end: 0x1f602, glyph: 7 }]), 10);
-		expect(lookup12(0x1f601)).toBe(8);
-		expect(lookup12(0x1f603)).toBe(0);
-		expect(() => readCmapTable(format12([{ start: 0x41, end: 0x5a, glyph: 5 }]), 20)).toThrow(/past glyph/u);
-		expect(() => readCmapTable(format12([{ start: 0x5a, end: 0x41, glyph: 1 }]), 200)).toThrow(/invalid group/u);
+	it("refuses the reserved loca transform version 2 in a file whose only table is loca", () => {
+		expect(() => readWoff2Tables(singleTableWoff2((2 << 6) | 11, 4))).toThrow(
+			"WOFF2 loca uses reserved transform version 2",
+		);
 	});
 
-	it("refuses a table stream that does not match its directory and subtables that run past their bounds", async () => {
-		const { brotliCompressSync, brotliDecompressSync } = await import("node:zlib");
+	it("refuses a reserved version on a table that is not glyf or loca", () => {
+		expect(() => readWoff2Tables(singleTableWoff2((2 << 6) | 1, 4))).toThrow(
+			"WOFF2 head uses reserved transform version 2",
+		);
+	});
+
+	it("refuses transform version 1 on a table that has no defined transform", () => {
+		expect(() => readWoff2Tables(singleTableWoff2((1 << 6) | 1, 4))).toThrow("WOFF2 head has no defined transform");
+	});
+
+	it("refuses a decompressed stream one byte shorter than its directory", () => {
 		const header = new DataView(LATIN.buffer, LATIN.byteOffset, LATIN.byteLength);
 		const { directoryEnd } = readWoff2Tables(LATIN);
 		const compressed = LATIN.subarray(directoryEnd, directoryEnd + header.getUint32(20));
@@ -152,32 +179,56 @@ describe("WOFF2 cmap reader", () => {
 		const rebuiltHeader = new DataView(rebuilt.buffer);
 		rebuiltHeader.setUint32(8, rebuilt.byteLength);
 		rebuiltHeader.setUint32(20, shortStream.byteLength);
-		expect(() => readWoff2Tables(rebuilt)).toThrow(/does not match its directory/u);
+		expect(() => readWoff2Tables(rebuilt)).toThrow("WOFF2 table data does not match its directory");
+		const declaredLonger = singleTableWoff2(1, 4);
+		declaredLonger[49] = 5;
+		expect(() => readWoff2Tables(declaredLonger)).toThrow("WOFF2 table data does not match its directory");
+	});
 
-		const { tables } = readWoff2Tables(LATIN);
-		const loca = tables.find((table) => table.tag === "loca");
-		const head = tables.find((table) => table.tag === "head");
-		if (!loca || !head) throw new Error("the Latin subset has no loca or head table");
-		expect(() =>
-			readWoff2Tables(
-				patched((bytes) => {
-					bytes[loca.flagsOffset] = (2 << 6) | 11;
-				}),
-			),
-		).toThrow(/reserved transform/u);
-		expect(() =>
-			readWoff2Tables(
-				patched((bytes) => {
-					bytes[head.flagsOffset] = (2 << 6) | 1;
-				}),
-			),
-		).toThrow(/reserved transform/u);
+	it("reads format 4 and 12 subtables", () => {
+		const lookup4 = readCmapTable(format4([{ start: 0x30, end: 0x39, delta: 25 }]), 100);
+		expect(lookup4(0x30)).toBe(0x30 + 25);
+		expect(lookup4(0x2f)).toBe(0);
+		const lookup12 = readCmapTable(format12([{ start: 0x1f600, end: 0x1f602, glyph: 7 }]), 10);
+		expect(lookup12(0x1f601)).toBe(8);
+		expect(lookup12(0x1f603)).toBe(0);
+	});
 
+	it("refuses a format 4 subtable shorter than its segment arrays", () => {
+		expect(() => readCmapTable(format4([{ start: 0x30, end: 0x39, delta: 25 }], 20), 100)).toThrow(
+			"cmap format 4 is shorter than its segment arrays",
+		);
+	});
+
+	it("refuses a format 4 glyph past maxp", () => {
+		expect(() => readCmapTable(format4([{ start: 0x30, end: 0x39, delta: 25 }]), 60)(0x39)).toThrow(
+			"cmap format 4 maps to glyph 82 of 60",
+		);
+	});
+
+	it("refuses a format 4 glyph index that runs past the subtable", () => {
 		const beyondSubtable = format4([{ start: 0x30, end: 0x39, delta: 0, rangeOffset: 400 }]);
-		expect(() => readCmapTable(beyondSubtable, 100)(0x31)).toThrow(/past the subtable/u);
+		expect(() => readCmapTable(beyondSubtable, 100)(0x31)).toThrow("cmap format 4 glyph index runs past the subtable");
+	});
+
+	it("refuses a format 12 group past maxp", () => {
+		expect(() => readCmapTable(format12([{ start: 0x41, end: 0x5a, glyph: 5 }]), 20)).toThrow(
+			"cmap format 12 maps past glyph 19",
+		);
+	});
+
+	it("refuses a reversed format 12 group and one beyond 10FFFF", () => {
+		expect(() => readCmapTable(format12([{ start: 0x5a, end: 0x41, glyph: 1 }]), 200)).toThrow(
+			"cmap format 12 has an invalid group",
+		);
+		expect(() => readCmapTable(format12([{ start: 0x10fffe, end: 0x110000, glyph: 1 }]), 10)).toThrow(
+			"cmap format 12 has an invalid group",
+		);
+	});
+
+	it("refuses a format 12 length that does not hold its groups", () => {
 		const shortFormat12 = format12([{ start: 0x41, end: 0x42, glyph: 1 }]);
 		shortFormat12.setUint32(16, 20);
-		expect(() => readCmapTable(shortFormat12, 10)).toThrow(/length does not hold/u);
-		expect(() => readCmapTable(format12([{ start: 0x10fffe, end: 0x110000, glyph: 1 }]), 10)).toThrow(/invalid group/u);
+		expect(() => readCmapTable(shortFormat12, 10)).toThrow("cmap format 12 length does not hold its groups");
 	});
 });

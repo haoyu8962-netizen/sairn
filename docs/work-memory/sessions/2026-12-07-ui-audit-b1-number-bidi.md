@@ -145,6 +145,32 @@ gpt-6.2-sol 复审（`.worklog/ui-ux-audit-2026-12-07/phase4-review-b1-gpt-6.2-s
 - 第二轮记录在同一次全量运行里把 `chart-build-assets` 既写成「通过」又写成「摘要超时」：那次全量里它的源树摘要用例超时失败，单独重跑（`--testTimeout=30000`）通过。
 - 第二轮记录里「false 态桌面运行时余量 979 字节，低于 1,000 报警线」是错的：手册（`docs/agent-handbook.md` 的发布预检一条）的报警条件是总量余量不足 1,000 字节，或任何其它预算余量不足 200 字节；桌面运行时属于其它预算，979 字节不构成报警。
 
+### 第四轮复审后的收口（同日，第五个提交）
+
+第四轮 gpt-6.2-sol 复审（`.worklog/ui-ux-audit-2026-12-07/phase4-review-b1-round4-gpt-6.2-sol.md`，Git 忽略）：第三轮的六条发现都已关闭；本提交只改两个测试文件与文档。
+
+- **格式化选项**：第三个提交的对照表把「其他 Intl 透传选项」写成调用方不用，这是错的（更正如下，不改原表）。逐个出口用脚本扫描生产源码（`apps/terminal/src`，不含测试）的全部调用及传入的选项键，结果与覆盖如下。新增固定预期（三种格式 × 英语与阿拉伯语）：Earn 手机统计的 `formatUSD(12345.67, { compact: true, minimumFractionDigits: 0, maximumFractionDigits: 1 })` 与阈值以下一例、抵押品的 `currencyDisplay: "narrowSymbol"`、现货成交量的 `formatQuoteAmount` 固定两位、带符号的报价、`formatToken` 的 `maximumFractionDigits`（低于默认最少五位时最少位数胜出，照现状钉住）与账本的 `0–8` 位、带符号的 token、资金费率四位、`formatNumber` 固定位数与带符号；报价紧凑阈值在恰好 `10000` 与 `-10000` 处各一条手写预期。
+
+| 出口 | 生产调用传入的选项键 | 覆盖 |
+|---|---|---|
+| `formatUSD` | 数字精度、`compact`、`decimals`、`minimumFractionDigits`/`maximumFractionDigits`（Earn、组合图表）、`signDisplay`、`currencyDisplay`（抵押品） | 全部有固定预期 |
+| `formatPrice` | `szDecimals`、`marketType`、`style`、`decimals`（`getMarketPriceFormatOptions`）、`compact`（强平价内部） | 全部有固定预期 |
+| `formatLiquidationPrice` | `style` | 有 |
+| `formatToken` | 数字精度、`symbol`、`decimals`、`maximumFractionDigits`（推荐）、`minimumFractionDigits` + `maximumFractionDigits`（账本）、`compact`、`signDisplay`（TWAP 成交、资金合计） | 全部有固定预期 |
+| `formatQuoteAmount` | 数字精度、`decimals`、`compact`、`minimumFractionDigits`/`maximumFractionDigits`（行情概览）、`signDisplay`（平仓、分享） | 全部有固定预期 |
+| `formatPercent` | 数字精度、`decimals`、`signDisplay`、`minimumFractionDigits`/`maximumFractionDigits`（资金历史、资金对比） | 全部有固定预期 |
+| `formatNumber` | 数字精度、`decimals`、`minimumFractionDigits`/`maximumFractionDigits`、`signDisplay`（行情概览、代币选择）、`compact` | 全部有固定预期 |
+| `formatDecimalString` | `trimTrailingZeros` | 有 |
+| `formatSlippageBps` | `lowerBound` | 有 |
+
+扫描只按对象字面量的键名统计；以变量传入的选项（`...options`、`LEDGER_FORMAT_OPTIONS`、`fundingTotalFormat`、`FUNDING_COMPARISON_RATE_FORMAT`、`getMarketPriceFormatOptions`）已逐个打开源码核对其键。
+
+- **WOFF2 损坏样本**：原来六个输入合在两个用例里、断言只匹配 `/reserved transform/u`，`loca` 的样本可以被 `head` 的同类错误「代答」。现拆成各自命名的用例，每条断言匹配完整错误文本（含表名与版本）；`glyf`、`loca`、`head` 的变换版本样本改用只有一张表的最小目录（`singleTableWoff2`，另有一条用例证明它本身可读）。各输入钉住的分支：头部长度、压缩数据越界、签名、短头、UIntBase128 溢出、`glyf` 保留版本 1 与 2、`loca` 保留版本 2、`head` 保留版本 2、`head` 未定义变换、解压长度与目录不符（真实文件少 1 字节、单表目录多声明 1 字节）、格式 4 段数组过短、格式 4 字形越过 `maxp`、格式 4 非零 `idRangeOffset` 越过子表、格式 12 字形越过 `maxp`、格式 12 反向分组与越过 10FFFF、格式 12 长度装不下分组。
+- **变异重跑**（`number-format-bidi` + `woff2-cmap`；每条结束恢复原文件，`git diff` 核对无残留）：`usd-drop-mobile-precision` 被三种格式的逐分支固定预期拦下（3 例失败，Earn 手机统计一行）；`quote-threshold-exclusive` 被三种格式的报价手写预期拦下（3 例失败，恰好 `10000` 一行）；`cmap-loca-reserved` 被「只有 loca 一张表」的用例拦下（1 例失败）。
+- **登记为已知边界（只改文档，不补测试）**：CI 断言不保证矩阵 `exclude`、`--project` 选择、共享配置的 `testIgnore` 没有排除该用例，不保证命令没有被 shell 短路，带引号的 `"if"` 键会被逐行读取漏掉；字体读数不保证同名且进宽相同的替换字体，转义检查只覆盖 `apps/terminal/src/styles.css`、不覆盖它导入的样式表，进宽断言依赖两个空格在同一行；320 深色只采样了阿拉伯语 + 法式一格。规则 14 已按此改写。
+- **更正（不改写原句）**：上文「验证与限制」里把 desktop runtime 余量 993 字节（以及基线 1,002 字节）称作报警，按手册发布预检一条（总量余量不足 1,000 字节，或任何其它预算余量不足 200 字节）不构成报警；与第四个提交对 979 字节的更正相同。
+- **门**：结果见交付报告。全量 Vitest、双开关生产构建与 Lambda/CSP 未运行：本提交只改两个测试文件与文档，上一个提交已跑过干净的全量 Vitest（860 个文件通过、1 个跳过）。
+
 ## 后续与替代关系
 
 - 句子里的 `$` 与单位位置（W2/AN 根因）：需要在组件层用 `<bdi dir="ltr">` 或 `isolateNumber` 隔离，越出本批文件边界，未改；候选位置是没有自带隔离、在阿拉伯文句子中嵌入金额的展示面。
@@ -155,4 +181,5 @@ gpt-6.2-sol 复审（`.worklog/ui-ux-audit-2026-12-07/phase4-review-b1-gpt-6.2-s
 - 带分组的金额复制后无法原样粘贴回数量与提现输入框（复审读数，基线已如此），需要另行约定分组粘贴的语法和校验层。
 - 280px 的成交行里超长数量已有裁切（基线已如此）。
 - desktop runtime 包体余量已不足 1,000 字节（基线已如此）。
+- CI 的通用防线：校验浏览器回归两个分片实际收集到的用例并集包含每个应跑的规格（矩阵 `exclude`、`--project`、`testIgnore`、shell 短路都会让整片或整个项目静默跳过，不是本批独有的问题）。
 - WebKit 的句子测量需要换一种不依赖单字符 Range 的读法（例如逐字符 `getClientRects()` 取首个矩形）后再纳入验收；Firefox 需安装对应 Playwright 版本后补跑。
