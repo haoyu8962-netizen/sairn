@@ -100,7 +100,7 @@ export function AmountEntryScreen({ token, initialUsd, initialIsMax = false, onB
 			</Button>
 
 			<div className="flex flex-col items-center gap-4 py-4">
-				<div className="flex h-11 max-w-full min-w-0 items-center justify-center" data-bridge-slot="usd-amount">
+				<div className="flex max-w-full min-w-0 items-center justify-center" data-bridge-slot="usd-amount">
 					<span className={cn(amountTextClass, "font-semibold text-fg tabular-nums")} aria-hidden="true">
 						$
 					</span>

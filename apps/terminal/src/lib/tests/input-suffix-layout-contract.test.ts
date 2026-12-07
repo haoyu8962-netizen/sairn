@@ -46,11 +46,31 @@ const SUFFIX_OVERFLOW_STACK: ReadonlyArray<{ file: string; count: number; reason
 	},
 ];
 
-const FIXED_END_PADDING = /(^|[\s:])(!?(pr|pe)-\S+|!(px|p)-\S+|\S+-(pr|pe|px|p)!?)(?=\s|$)/u;
+const BARE_EXCEPTIONS: ReadonlyArray<{ file: string; count: number; reason: string }> = [
+	{
+		file: "components/trade/tradebox/bridge/amount-entry-screen.tsx",
+		count: 1,
+		reason:
+			"the amount input and its $ sign take their size class from bridge-usd-input-size (text-4xl/xl/lg); neither is absolutely positioned, and account-actions.pw.ts measures the whole amount inside the input",
+	},
+];
+
+const FIXED_END_PADDING =
+	/(^|[\s:])(!?(pr|pe)-\S+|!(px|p)-\S+|(px|p)-\S+!|!?\[padding(-right|-inline-end|-inline|-x)?:[^\]]*\]!?)(?=\s|$)/u;
 
 interface Finding {
 	file: string;
-	kind: "spread" | "style" | "unclassifiable" | "padding" | "namespace" | "reexport" | "dynamic" | "stack" | "bare";
+	kind:
+		| "spread"
+		| "style"
+		| "unclassifiable"
+		| "padding"
+		| "namespace"
+		| "reexport"
+		| "dynamic"
+		| "stack"
+		| "bare"
+		| "indirect";
 	detail: string;
 }
 
@@ -173,6 +193,14 @@ function scanSource(file: string, source: string): Finding[] {
 	}
 
 	function visit(node: ts.Node) {
+		if (ts.isIdentifier(node) && fieldNames.has(node.text)) {
+			const parent = node.parent;
+			const isImport = ts.isImportSpecifier(parent) || ts.isTypeQueryNode(parent);
+			const isTag =
+				(ts.isJsxOpeningElement(parent) || ts.isJsxSelfClosingElement(parent) || ts.isJsxClosingElement(parent)) &&
+				parent.tagName === node;
+			if (!isImport && !isTag) findings.push({ file, kind: "indirect", detail: parent.getText() });
+		}
 		if (
 			ts.isCallExpression(node) &&
 			(node.expression.kind === ts.SyntaxKind.ImportKeyword ||
@@ -213,11 +241,13 @@ function scanSource(file: string, source: string): Finding[] {
 					if (name === "suffixOverflow") {
 						const expression = attributeExpression(attribute);
 						const literal = expression && ts.isStringLiteral(expression) ? expression.text : null;
-						findings.push({
-							file,
-							kind: literal === "stack" ? "stack" : "unclassifiable",
-							detail: attribute.getText(),
-						});
+						if (literal !== "clip") {
+							findings.push({
+								file,
+								kind: literal === "stack" ? "stack" : "unclassifiable",
+								detail: attribute.getText(),
+							});
+						}
 					}
 				}
 			}
@@ -229,7 +259,11 @@ function scanSource(file: string, source: string): Finding[] {
 				const literals = classAttribute ? readClass(classAttribute) : [];
 				const self = ts.isJsxSelfClosingElement(node) ? node : node.parent;
 				const parent = self.parent;
-				if (literals?.some((literal) => FIXED_END_PADDING.test(literal)) && parent && ts.isJsxElement(parent)) {
+				if (
+					(literals === null || literals.some((literal) => FIXED_END_PADDING.test(literal))) &&
+					parent &&
+					ts.isJsxElement(parent)
+				) {
 					const siblings = parent.children.filter(
 						(child): child is ts.JsxElement | ts.JsxSelfClosingElement =>
 							(ts.isJsxElement(child) || ts.isJsxSelfClosingElement(child)) && child !== self,
@@ -281,7 +315,8 @@ describe("input suffix layout contract", () => {
 		expect(count(findings, "spread")).toEqual(expected(SPREAD_EXCEPTIONS));
 	});
 
-	it("loads the field modules only through named static imports", () => {
+	it("loads the field modules only through named static imports and renders them only as direct JSX tags", () => {
+		expect(count(findings, "indirect")).toEqual({});
 		expect(count(findings, "namespace")).toEqual({});
 		expect(count(findings, "reexport")).toEqual({});
 		expect(count(findings, "dynamic")).toEqual({});
@@ -292,7 +327,7 @@ describe("input suffix layout contract", () => {
 	});
 
 	it("keeps bare inputs with a fixed inline-end padding away from absolutely positioned siblings", () => {
-		expect(count(findings, "bare")).toEqual({});
+		expect(count(findings, "bare")).toEqual(expected(BARE_EXCEPTIONS));
 	});
 
 	it.each([
@@ -305,6 +340,14 @@ describe("input suffix layout contract", () => {
 		["a spread", "<NumberInput {...fieldProps} />", "spread"],
 		["a computed suffixOverflow", "<NumberInput suffix={s} suffixOverflow={mode} />", "unclassifiable"],
 		["an unregistered stack", '<NumberInput suffix={s} suffixOverflow="stack" />', "stack"],
+		["an arbitrary padding property", '<NumberInput suffix={s} className="h-11 [padding-right:0px]!" />', "padding"],
+		[
+			"an important arbitrary inline-end padding",
+			'<NumberInput suffix={s} className="![padding-inline-end:4px]" />',
+			"padding",
+		],
+		["an important suffix padding", '<NumberInput suffix={s} className="px-0!" />', "padding"],
+		["a local alias of the component", "<div>{[NumberInput].map((Field) => <Field suffix={s} />)}</div>", "indirect"],
 	])("rejects %s", (_name, element, kind) => {
 		const source = `import { NumberInput } from "@/components/ui/number-input";\nexport const x = ${element};`;
 		expect(scanSource("components/sample.tsx", source).map((finding) => finding.kind)).toContain(kind);
@@ -356,6 +399,18 @@ describe("input suffix layout contract", () => {
 			"export const x = <NumberInput suffix={s} className={cn(PADDED)} />;",
 		].join("\n");
 		expect(scanSource("components/sample.tsx", source).map((finding) => finding.kind)).toEqual(["padding"]);
+	});
+
+	it("rejects a bare input whose class it cannot read beside an absolutely positioned sibling", () => {
+		const source =
+			'export const x = <div><input className={padded} /><span className="absolute right-2">USD</span></div>;';
+		expect(scanSource("components/trade/sample.tsx", source).map((finding) => finding.kind)).toEqual(["bare"]);
+	});
+
+	it("accepts an explicit default overflow", () => {
+		const source =
+			'import { NumberInput } from "@/components/ui/number-input";\nexport const x = <NumberInput suffix="%" suffixOverflow="clip" className="h-11" />;';
+		expect(scanSource("components/sample.tsx", source)).toEqual([]);
 	});
 
 	it("accepts the one supported form", () => {

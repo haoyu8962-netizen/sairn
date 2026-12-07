@@ -34,6 +34,27 @@ describe("resolveNumberInputSuffixLayout", () => {
 		expect(layout).toEqual({ reserve: 140, stacked: false, suffixMaxWidth: null });
 	});
 
+	it("clips a suffix only when the value would keep less than 72px, not at half the field", () => {
+		const smallCap = resolveNumberInputSuffixLayout({
+			fieldWidth: 176,
+			suffixWidth: 70.67,
+			suffixEndInset: 12,
+			overflow: "clip",
+		});
+		expect(smallCap).toEqual({ reserve: 91, stacked: false, suffixMaxWidth: null });
+		const boundary = (suffixWidth: number) =>
+			resolveNumberInputSuffixLayout({ fieldWidth: 176, suffixWidth, suffixEndInset: 12, overflow: "clip" });
+		expect(boundary(84)?.suffixMaxWidth).toBeNull();
+		expect(boundary(85)).toEqual({ reserve: 104, stacked: false, suffixMaxWidth: 84 });
+		const percent = resolveNumberInputSuffixLayout({
+			fieldWidth: 94,
+			suffixWidth: 10,
+			suffixEndInset: 10,
+			overflow: "clip",
+		});
+		expect(percent).toEqual({ reserve: 28, stacked: false, suffixMaxWidth: null });
+	});
+
 	it.each([
 		[141, 286, false],
 		[142, 286, false],
@@ -60,15 +81,16 @@ describe("resolveNumberInputSuffixLayout", () => {
 			if (!layout) throw new Error("expected a layout");
 			const needed = Math.ceil(suffixWidth + suffixEndInset + 8);
 			const half = Math.floor(fieldWidth / 2);
-			if (needed <= half) {
+			const limit = overflow === "stack" ? half : Math.max(half, Math.floor(fieldWidth - 72));
+			if (needed <= limit) {
 				expect(layout).toEqual({ reserve: needed, stacked: false, suffixMaxWidth: null });
 			} else if (overflow === "stack") {
 				expect(layout).toEqual({ reserve: needed, stacked: true, suffixMaxWidth: null });
 			} else {
 				expect(layout.stacked).toBe(false);
-				expect(layout.reserve).toBe(half);
-				expect(layout.suffixMaxWidth).toBe(Math.max(0, half - suffixEndInset - 8));
-				expect(layout.reserve).toBeLessThanOrEqual(fieldWidth);
+				expect(layout.reserve).toBe(limit);
+				expect(fieldWidth - layout.reserve).toBeGreaterThanOrEqual(Math.min(72, fieldWidth / 2));
+				expect(layout.suffixMaxWidth).toBe(Math.max(0, layout.reserve - suffixEndInset - 8));
 			}
 			const again = resolveNumberInputSuffixLayout({ fieldWidth, suffixWidth, suffixEndInset, overflow });
 			expect(again).toEqual(layout);
@@ -86,7 +108,7 @@ describe("NumberInput suffix layout", () => {
 		document.body.appendChild(container);
 		root = createRoot(container);
 		vi.spyOn(HTMLElement.prototype, "clientWidth", "get").mockImplementation(function (this: HTMLElement) {
-			return this.classList.contains("group/number-suffix") ? geometry.field : 0;
+			return this.querySelector(":scope > input") ? geometry.field : 0;
 		});
 		vi.spyOn(HTMLElement.prototype, "offsetWidth", "get").mockImplementation(function (this: HTMLElement) {
 			return this.classList.contains("inline-block") ? geometry.content : 0;
@@ -121,7 +143,7 @@ describe("NumberInput suffix layout", () => {
 			);
 		});
 		const input = container.querySelector("input");
-		const field = container.querySelector<HTMLElement>(".group\\/number-suffix");
+		const field = container.querySelector("input")?.parentElement ?? null;
 		const suffix = field?.querySelector("button");
 		if (!input || !field || !suffix) throw new Error("expected the field");
 		return { input, field, suffix };
@@ -134,23 +156,41 @@ describe("NumberInput suffix layout", () => {
 		expect(input.style.paddingRight).toBe("110px");
 	});
 
-	it("keeps a clipped suffix inside half the field and the field on one row by default", () => {
-		geometry.content = 200;
-		const { input, field, suffix } = render("Max: 123,456,789,012,345.12");
+	it("keeps a clipped suffix out of the last 72px and the field on one row by default, with its full text reachable", () => {
+		geometry.content = 250;
+		const { input, field, suffix } = render("Max: 123,456,789,012,345,678,901.12");
 		expect(field.dataset.suffixLayout).toBe("inline");
-		expect(input.style.paddingRight).toBe("143px");
-		expect(suffix.style.maxWidth).toBe("123px");
+		expect(input.style.paddingRight).toBe("214px");
+		expect(suffix.style.maxWidth).toBe("194px");
+		expect(suffix.style.pointerEvents).toBe("auto");
+		expect(suffix.title).toBe("Max: 123,456,789,012,345,678,901.12");
 		expect(suffix.className).toContain("overflow-hidden");
 		expect(suffix.className).toContain("text-ellipsis");
+		geometry.content = 90;
+		const back = render("Max: 12.34");
+		expect(back.suffix.title).toBe("");
+		expect(back.suffix.style.maxWidth).toBe("");
+	});
+
+	it("describes the input by its unit suffix", () => {
+		act(() => {
+			root.render(<NumberInput value="1" onChange={vi.fn()} suffix="SMALL2000" aria-describedby="error" />);
+		});
+		const input = container.querySelector("input");
+		const suffix = input?.parentElement?.querySelector("span");
+		expect(suffix?.id).toBeTruthy();
+		expect(input?.getAttribute("aria-describedby")).toBe(`error ${suffix?.id}`);
 	});
 
 	it("moves a wide suffix below the value only when the caller opts in, and back without hysteresis", () => {
 		geometry.content = 200;
+		expect(render("Max: 123,456,789,012,345.12").field.dataset.suffixLayout).toBe("inline");
 		const view = render("Max: 123,456,789,012,345.12", "stack");
 		expect(view.field.dataset.suffixLayout).toBe("stacked");
 		expect(view.input.style.paddingRight).toBe("12px");
-		expect(view.suffix.style.maxWidth).toBe("");
-		expect(view.suffix.className).toContain("group-data-[suffix-layout=stacked]/number-suffix:ml-auto");
+		expect(view.suffix.style.maxWidth).toBe("100%");
+		expect(view.suffix.style.marginLeft).toBe("auto");
+		expect(view.suffix.style.position).toBe("relative");
 		geometry.content = 90;
 		const back = render("Max: 12.34", "stack");
 		expect(back.field.dataset.suffixLayout).toBe("inline");

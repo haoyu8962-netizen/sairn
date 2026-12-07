@@ -59,7 +59,7 @@ describe("Bridge USD amount field (C-R12)", () => {
 		expect(source).not.toMatch(/text-\[\d+px\]/u);
 		expect(source).toContain("style={{ width: getBridgeUsdInputWidth(usdInput) }}");
 		expect(source).toContain('dir="ltr"');
-		expect(source).toContain('className="flex h-11 max-w-full min-w-0 items-center justify-center"');
+		expect(source).toContain('className="flex max-w-full min-w-0 items-center justify-center"');
 		expect(source).toContain('"h-11 max-w-full min-w-0 rounded-8 border');
 	});
 });

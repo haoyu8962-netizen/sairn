@@ -953,9 +953,16 @@ for (const width of [320, 375, 390]) {
 							inRow: field.getBoundingClientRect().right <= row.getBoundingClientRect().right + 0.5,
 							rowInside:
 								row.getBoundingClientRect().left >= 0 && row.getBoundingClientRect().right <= document.documentElement.clientWidth,
+							heights: [field.getBoundingClientRect().height, row.getBoundingClientRect().height],
 						};
 					});
-					expect(reading, value).toEqual({ direction: "ltr", hidden: false, inRow: true, rowInside: true });
+					expect(reading, value).toEqual({
+						direction: "ltr",
+						hidden: false,
+						inRow: true,
+						rowInside: true,
+						heights: [44, 44],
+					});
 					expect(await continueY(), value).toBe(startY);
 				}
 			}
@@ -1057,5 +1064,82 @@ for (const theme of ["light", "dark"] as const) {
 		});
 		expect(reading.opacity).toBe(1);
 		expect(reading.contrast).toBeGreaterThanOrEqual(4.5);
+	});
+}
+
+const ALL_LOCALES = ["en", "zh", "zh-TW", "ja", "ko", "vi", "id", "hi", "es", "pt", "fr", "tr", "ru", "ar"] as const;
+
+test("keeps the Bridge Continue button in place across every font-size step in all 14 languages at 320px", async ({
+	page,
+}) => {
+	test.setTimeout(240_000);
+	await page.setViewportSize({ width: 320, height: 700 });
+	await page.goto("/account-actions.html?surface=suffix&part=bridge");
+	const surface = page.locator('[data-fixture-surface="bridge-amount"]');
+	const input = surface.locator('[data-bridge-slot="usd-amount"] input');
+	const moved: string[] = [];
+	for (const locale of ALL_LOCALES) {
+		await page.evaluate((code) => (window as unknown as { loadFixtureLocale: (code: string) => Promise<void> }).loadFixtureLocale(code), locale);
+		await expect(page.locator("html")).toHaveAttribute("lang", locale);
+		const next = surface.getByRole("button").last();
+		await input.fill("");
+		const start = (await next.boundingBox())?.y;
+		for (const value of ["9", "98765432", "987654321", "9876543210", "987654321098", "9876543210987", "98765432109876", "9876543210987654.98"]) {
+			await input.fill(value);
+			const y = (await next.boundingBox())?.y;
+			if (y !== start) moved.push(`${locale} ${value}: ${start} -> ${y}`);
+		}
+	}
+	expect(moved).toEqual([]);
+});
+
+for (const viewport of [
+	{ width: 320, height: 850 },
+	{ width: 1363, height: 852 },
+]) {
+	test(`keeps the Withdraw Max label in place and clear of the amount while it is hovered at ${viewport.width}px`, async ({
+		page,
+	}) => {
+		await page.setViewportSize(viewport);
+		await page.goto("/account-actions.html?surface=funds");
+		await page.getByRole("button", { name: "Open withdraw", exact: true }).click();
+		const dialog = page.getByRole("dialog");
+		const input = dialog.locator("[data-suffix-layout] input");
+		await input.fill("987654321.12");
+		await page.evaluate(() =>
+			Promise.all(document.getAnimations().map((animation) => animation.finished.catch(() => undefined))),
+		);
+		await input.focus();
+		const read = () =>
+			input.evaluate((node) => {
+				const field = node as HTMLInputElement;
+				const max = field.parentElement?.querySelector("button") as HTMLElement;
+				const style = getComputedStyle(field);
+				const box = field.getBoundingClientRect();
+				const contentRight = box.right - Number.parseFloat(style.borderRightWidth) - Number.parseFloat(style.paddingRight);
+				const range = document.createRange();
+				range.selectNodeContents(max);
+				const text = range.getBoundingClientRect();
+				const maxBox = max.getBoundingClientRect();
+				return {
+					max: [maxBox.left, maxBox.top, maxBox.width, maxBox.height].map((value) => Math.round(value * 100) / 100),
+					overlap: box.bottom > text.top && box.top < text.bottom && contentRight > text.left + 0.5,
+				};
+			});
+		const rest = await read();
+		const cdp = await page.context().newCDPSession(page);
+		await cdp.send("DOM.enable");
+		await cdp.send("CSS.enable");
+		const { root } = await cdp.send("DOM.getDocument", { depth: -1 });
+		const { nodeId } = await cdp.send("DOM.querySelector", {
+			nodeId: root.nodeId,
+			selector: '[role="dialog"] [data-suffix-layout] > button',
+		});
+		await cdp.send("CSS.forcePseudoState", { nodeId, forcedPseudoClasses: ["hover"] });
+		await dialog.locator("[data-suffix-layout] > button").hover({ force: true });
+		const hovered = await read();
+		await cdp.send("CSS.forcePseudoState", { nodeId, forcedPseudoClasses: [] });
+		expect(rest.overlap).toBe(false);
+		expect(hovered).toEqual(rest);
 	});
 }

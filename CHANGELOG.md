@@ -256,13 +256,15 @@ changes, not evidence that a build has been deployed or accepted on real devices
 ### Fixed
 
 - Funds inputs and dialogs: a long amount no longer runs under the `Max: …` label or unit of the Withdraw,
-  close-size and margin fields; in the Withdraw form a Max label wider than half the field moves below the amount,
-  everywhere else a too-long unit is shortened with an ellipsis so the field, and any slider under it, keeps its
-  place. The Bridge amount field grows with the amount and steps its font down, so the leading digits stay
-  readable, also in Arabic, without moving the Continue button. The Withdraw and Deposit buttons no longer jump when
-  data fails or the funding address fails, and Bridge Confirm no longer jumps when a quote notice appears over an
-  existing quote. The pending funds-operation notification wraps its text but keeps the amount and asset whole. The
-  "Powered by LI.FI" credit is readable in the light theme.
+  close-size and margin fields. In the Withdraw form a Max label wider than half the field moves below the amount.
+  Elsewhere the field keeps its height, so any slider under it keeps its place; a unit is shortened with an ellipsis
+  only when the amount would otherwise keep less than about four digits, and then its full text is available as a
+  tooltip and is read with the field (the market names of the repository samples, such as `SMALL2000` in a 320px
+  close dialog, stay whole). The Bridge amount field grows with the amount and steps its font down, so the leading
+  digits stay readable, also in Arabic, without moving the Continue button. The Withdraw and Deposit buttons no
+  longer jump when data fails or the funding address fails, and Bridge Confirm no longer jumps when a quote notice
+  appears over an existing quote. The pending funds-operation notification wraps its text but keeps the amount and
+  asset whole. The "Powered by LI.FI" credit is readable in the light theme.
 - The PNL share dialog no longer shows a thin rectangular frame around the share card and its buttons.
 - The PNL share card shows long entry and mark prices in full where they fit: the saved image divides the row by
   the width each price needs instead of two fixed columns, and the desktop preview leaves the two prices more room.

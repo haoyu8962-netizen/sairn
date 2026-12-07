@@ -292,3 +292,116 @@ for (const width of WIDTHS) {
 		expect(localeOnly).toEqual(expected);
 	});
 }
+
+/**
+ * The close-size field of the real Market Close and Limit Close dialogs keeps the market's short name whole, character by
+ * character, at the phone widths and on desktop (2026-12-07 review round 2: at 320px the 176px field cut the last `0` of
+ * `SMALL2000`). The position row is found in English and reused by index in Arabic.
+ */
+/** Every number field in the open dialog whose suffix or Max/Mid label sits inside it: characters outside the field. */
+async function readDialogSuffixes(page: Page) {
+	return page.getByRole("dialog").evaluate((dialog) =>
+		[...dialog.querySelectorAll<HTMLElement>("[data-suffix-layout]")].map((field) => {
+			const suffix = field.querySelector(":scope > button, :scope > span") as HTMLElement;
+			const fieldBox = field.getBoundingClientRect();
+			const suffixBox = suffix.getBoundingClientRect();
+			const walker = document.createTreeWalker(suffix, NodeFilter.SHOW_TEXT);
+			const range = document.createRange();
+			const cut: string[] = [];
+			while (walker.nextNode()) {
+				const node = walker.currentNode as Text;
+				for (let index = 0; index < node.length; index += 1) {
+					range.setStart(node, index);
+					range.setEnd(node, index + 1);
+					const box = range.getBoundingClientRect();
+					if (box.width === 0) continue;
+					const inside = (outer: DOMRect) => box.left >= outer.left - 0.5 && box.right <= outer.right + 0.5;
+					if (!inside(suffixBox) || !inside(fieldBox)) cut.push(node.data[index]);
+				}
+			}
+			return { text: suffix.textContent ?? "", cut };
+		}),
+	);
+}
+
+async function readCloseSizeSuffix(page: Page, testId: string) {
+	const section = page.locator(`[data-testid="${testId}"]`);
+	await expect(section).toBeVisible();
+	await page.evaluate(() => Promise.all(document.getAnimations().map((animation) => animation.finished.catch(() => undefined))));
+	return section.locator("input").first().evaluate((input) => {
+		const field = input.parentElement as HTMLElement;
+		const suffix = field.querySelector("span") as HTMLElement;
+		const fieldBox = field.getBoundingClientRect();
+		const suffixBox = suffix.getBoundingClientRect();
+		const text = suffix.textContent ?? "";
+		const range = document.createRange();
+		const node = suffix.querySelector("span")?.firstChild ?? suffix.firstChild;
+		const cut: string[] = [];
+		if (node?.nodeType === Node.TEXT_NODE) {
+			for (let index = 0; index < (node.textContent ?? "").length; index += 1) {
+				range.setStart(node, index);
+				range.setEnd(node, index + 1);
+				const box = range.getBoundingClientRect();
+				const inside = (outer: DOMRect) => box.left >= outer.left - 0.5 && box.right <= outer.right + 0.5;
+				if (!inside(suffixBox) || !inside(fieldBox)) cut.push(node.textContent?.[index] ?? "");
+			}
+		} else {
+			cut.push("<no text node>");
+		}
+		return { text, fieldWidth: Math.round(fieldBox.width * 100) / 100, cut, title: suffix.title };
+	});
+}
+
+for (const width of [320, 375, 390, 1440]) {
+	test(`keeps the market short name whole in the real Market Close and Limit Close size fields at ${width}px`, async ({
+		page,
+	}) => {
+		test.setTimeout(180_000);
+		await page.setViewportSize({ width, height: isDesktop(width) ? 900 : 844 });
+		await page.goto("/locale-dialogs.html?locale=en");
+		await openTab(page, width, "positions");
+		await expandCards(page, width);
+		const root = accountRoot(width);
+		const indices = await page.evaluate(rowControlIndices, {
+			root,
+			labels: [
+				{ name: "market-close", source: "^Market Close SMALL2000" },
+				{ name: "limit-close", source: "^Limit Close SMALL2000" },
+				{ name: "isolated-margin", source: "^(?:Adjust Margin|Adjust isolated margin for SMALL2000)" },
+			],
+		});
+		expect(indices["market-close"], "Market Close SMALL2000 control").toBeGreaterThanOrEqual(0);
+		expect(indices["limit-close"], "Limit Close SMALL2000 control").toBeGreaterThanOrEqual(0);
+		for (const locale of ["en", "ar", "vi", "zh"] as const) {
+			await page.goto(`/locale-dialogs.html?locale=${locale}`);
+			await openTab(page, width, "positions");
+			await expandCards(page, width);
+			const buttons = page.locator(`${root} button:visible`);
+			for (const [name, testId] of [
+				["market-close", "position-market-close-sizing"],
+				["limit-close", "position-limit-close-sizing"],
+			] as const) {
+				await buttons.nth(indices[name]).scrollIntoViewIfNeeded();
+				await buttons.nth(indices[name]).click();
+				const sizing = page.locator(`[data-testid="${testId}"]`);
+				const disclaimer = page.getByRole("dialog").getByRole("checkbox");
+				await expect(sizing.or(disclaimer).first()).toBeVisible();
+				if (!(await sizing.isVisible())) {
+					await disclaimer.check();
+					await page.getByRole("dialog").getByRole("button").last().click();
+				}
+				const reading = await readCloseSizeSuffix(page, testId);
+				expect(reading.text, `${locale} ${name}`).toBe("SMALL2000");
+				expect(reading.cut, `${locale} ${name} at a ${reading.fieldWidth}px field`).toEqual([]);
+				if (width === 320 && name === "market-close") expect(reading.fieldWidth).toBe(176);
+				for (const field of await readDialogSuffixes(page)) expect(field.cut, `${locale} ${name} ${field.text}`).toEqual([]);
+				await closePopups(page);
+			}
+			await buttons.nth(indices["isolated-margin"]).scrollIntoViewIfNeeded();
+			await buttons.nth(indices["isolated-margin"]).click();
+			await expect(page.getByRole("dialog").locator("[data-suffix-layout]").first()).toBeVisible();
+			for (const field of await readDialogSuffixes(page)) expect(field.cut, `${locale} isolated margin ${field.text}`).toEqual([]);
+			await closePopups(page);
+		}
+	});
+}

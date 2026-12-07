@@ -69,6 +69,10 @@ function roundLikeMath(value: Big): Big {
 
 const SUFFIX_GAP_PX = 8;
 const SUFFIX_STACK_RATIO = 0.5;
+/** What a clipped suffix always leaves to the value: the input's inline-start padding and about four digits. */
+const MIN_VALUE_AREA_PX = 72;
+const STACKED_SUFFIX_STYLE =
+	"position:relative;top:auto;translate:none;margin-left:auto;display:block;width:fit-content;max-width:100%;white-space:normal;text-align:right;overflow-wrap:anywhere";
 
 export type NumberInputSuffixOverflow = "clip" | "stack";
 
@@ -88,8 +92,8 @@ export interface NumberInputSuffixLayout {
 /**
  * Decides where a field's suffix goes from the suffix's intrinsic width, its fixed physical inset and the
  * field width only, never from where the suffix currently sits, so the decision has no hysteresis.
- * `clip` (the default) keeps the field height constant: the suffix is limited to half the field and
- * ellipsised beyond it. `stack` lets a suffix wider than half the field move below the value.
+ * `clip` (the default) keeps the field height constant and ellipsises the suffix only when it needs more
+ * than half the field and the value would keep less than `MIN_VALUE_AREA_PX`. `stack` moves a suffix wider than half the field below the value.
  */
 export function resolveNumberInputSuffixLayout({
 	fieldWidth,
@@ -101,36 +105,16 @@ export function resolveNumberInputSuffixLayout({
 	const inset = Math.max(0, suffixEndInset);
 	const needed = Math.ceil(suffixWidth + inset + SUFFIX_GAP_PX);
 	const half = Math.floor(fieldWidth * SUFFIX_STACK_RATIO);
-	if (needed <= half) return { reserve: needed, stacked: false, suffixMaxWidth: null };
+	const limit = overflow === "stack" ? half : Math.max(half, Math.floor(fieldWidth - MIN_VALUE_AREA_PX));
+	if (needed <= limit) return { reserve: needed, stacked: false, suffixMaxWidth: null };
 	if (overflow === "stack") return { reserve: needed, stacked: true, suffixMaxWidth: null };
-	return { reserve: half, stacked: false, suffixMaxWidth: Math.max(0, half - inset - SUFFIX_GAP_PX) };
+	return { reserve: limit, stacked: false, suffixMaxWidth: Math.max(0, limit - inset - SUFFIX_GAP_PX) };
 }
 
-function applySuffixLayout(
-	field: HTMLElement,
-	input: HTMLInputElement,
-	suffix: HTMLElement,
-	content: HTMLElement,
-	overflow: NumberInputSuffixOverflow,
-) {
-	const layout = resolveNumberInputSuffixLayout({
-		fieldWidth: field.clientWidth,
-		suffixWidth: content.offsetWidth,
-		suffixEndInset: Number.parseFloat(getComputedStyle(suffix).right) || 0,
-		overflow,
-	});
-	if (!layout) return;
-	field.dataset.suffixLayout = layout.stacked ? "stacked" : "inline";
-	input.style.paddingRight = layout.stacked ? getComputedStyle(input).paddingLeft : `${layout.reserve}px`;
-	suffix.style.maxWidth = layout.suffixMaxWidth === null ? "" : `${layout.suffixMaxWidth}px`;
-}
-
-function subscribeInterfaceLocale(listener: () => void): () => void {
-	return i18n.on("change", listener);
-}
-
-function readInterfaceLocale(): string {
-	return i18n.locale ?? "";
+function getSuffixStyle({ stacked, suffixMaxWidth }: NumberInputSuffixLayout): string {
+	if (stacked) return STACKED_SUFFIX_STYLE;
+	if (suffixMaxWidth === null) return "";
+	return `max-width:${suffixMaxWidth}px;pointer-events:auto`;
 }
 
 function measureSuffixLayout(
@@ -142,7 +126,26 @@ function measureSuffixLayout(
 	content: HTMLElement | null,
 ) {
 	if (kind === null || !field || !input || !suffix || !content) return;
-	applySuffixLayout(field, input, suffix, content, overflow);
+	const layout = resolveNumberInputSuffixLayout({
+		fieldWidth: field.clientWidth,
+		suffixWidth: content.offsetWidth,
+		suffixEndInset: Number.parseFloat(getComputedStyle(suffix).right) || 0,
+		overflow,
+	});
+	if (!layout) return;
+	const clipped = layout.suffixMaxWidth !== null;
+	field.dataset.suffixLayout = layout.stacked ? "stacked" : "inline";
+	input.style.paddingRight = layout.stacked ? getComputedStyle(input).paddingLeft : `${layout.reserve}px`;
+	suffix.style.cssText = getSuffixStyle(layout);
+	suffix.title = clipped ? (content.textContent ?? "") : "";
+}
+
+function subscribeInterfaceLocale(listener: () => void): () => void {
+	return i18n.on("change", listener);
+}
+
+function readInterfaceLocale(): string {
+	return i18n.locale ?? "";
 }
 
 function useSuffixLayout(kind: "max" | "suffix" | null, overflow: NumberInputSuffixOverflow) {
@@ -151,10 +154,9 @@ function useSuffixLayout(kind: "max" | "suffix" | null, overflow: NumberInputSuf
 	const suffixRef = useRef<HTMLButtonElement & HTMLSpanElement>(null);
 	const contentRef = useRef<HTMLSpanElement>(null);
 
-	const locale = useSyncExternalStore(subscribeInterfaceLocale, readInterfaceLocale, readInterfaceLocale);
+	useSyncExternalStore(subscribeInterfaceLocale, readInterfaceLocale, readInterfaceLocale);
 
 	useLayoutEffect(() => {
-		if (locale === null) return;
 		measureSuffixLayout(kind, overflow, fieldRef.current, inputRef.current, suffixRef.current, contentRef.current);
 	});
 
@@ -254,6 +256,7 @@ export function NumberInput({
 	dir,
 	id,
 	style,
+	"aria-describedby": ariaDescribedBy,
 	label,
 	labelValue,
 	onLabelValueClick,
@@ -384,19 +387,15 @@ export function NumberInput({
 			)}
 			ref={inputRef}
 			style={style}
+			aria-describedby={hasSuffix ? `${ariaDescribedBy ?? ""} ${inputId}-suffix`.trim() : ariaDescribedBy}
 			onKeyDown={handleKeyDown}
 			onChange={handleChange}
 			{...props}
 		/>
 	);
 
-	const fieldClassName = "group/number-suffix relative min-w-0";
-	const suffixPositionClassName = cn(
-		"absolute top-1/2 -translate-y-1/2 overflow-hidden text-ellipsis",
-		"group-data-[suffix-layout=stacked]/number-suffix:relative group-data-[suffix-layout=stacked]/number-suffix:top-auto group-data-[suffix-layout=stacked]/number-suffix:translate-y-0",
-		"group-data-[suffix-layout=stacked]/number-suffix:ml-auto group-data-[suffix-layout=stacked]/number-suffix:block group-data-[suffix-layout=stacked]/number-suffix:w-fit group-data-[suffix-layout=stacked]/number-suffix:max-w-full",
-		"group-data-[suffix-layout=stacked]/number-suffix:whitespace-normal group-data-[suffix-layout=stacked]/number-suffix:text-right group-data-[suffix-layout=stacked]/number-suffix:[overflow-wrap:anywhere]",
-	);
+	const fieldClassName = "relative min-w-0";
+	const suffixPositionClassName = "absolute top-1/2 -translate-y-1/2 overflow-hidden text-ellipsis";
 
 	function renderInputWithAction() {
 		if (hasMax) {
@@ -426,6 +425,7 @@ export function NumberInput({
 					{inputEl}
 					<span
 						ref={suffixRef}
+						id={`${inputId}-suffix`}
 						className={cn(
 							"pointer-events-none right-2 whitespace-nowrap text-xs text-fg-muted tabular-nums",
 							suffixPositionClassName,

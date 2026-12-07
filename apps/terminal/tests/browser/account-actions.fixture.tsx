@@ -18,6 +18,19 @@ import "react-grid-layout/css/styles.css";
 const surface = new URLSearchParams(location.search).get("surface");
 const FIXTURE_CATALOGS = { en: messages, zh: chineseMessages, ar: arabicMessages };
 
+const LAZY_CATALOGS = import.meta.glob<{ messages: Record<string, string> }>("../../src/locales/*/messages.po");
+
+/** Any interface language by its catalog folder, for the per-language geometry checks. */
+async function loadFixtureLocale(locale: string) {
+	const load = LAZY_CATALOGS[`../../src/locales/${locale}/messages.po`];
+	if (!load) throw new Error(`No catalog for ${locale}`);
+	const { messages: catalog } = await load();
+	document.documentElement.lang = locale;
+	document.documentElement.dir = locale === "ar" ? "rtl" : "ltr";
+	i18n.loadAndActivate({ locale, messages: catalog });
+}
+Object.assign(window, { loadFixtureLocale });
+
 function activateFixtureLocale(locale: keyof typeof FIXTURE_CATALOGS) {
 	document.documentElement.lang = locale;
 	document.documentElement.dir = locale === "ar" ? "rtl" : "ltr";
