@@ -79,6 +79,22 @@ function importsOf(file: ts.SourceFile): Map<string, string> {
 	return imports;
 }
 
+/** True when `local` is a named import of the export `exported` from `file` (an alias of another export fails). */
+function importsExport(source: ts.SourceFile, local: string, file: string, exported: string): boolean {
+	for (const statement of source.statements) {
+		if (!ts.isImportDeclaration(statement) || !ts.isStringLiteral(statement.moduleSpecifier)) continue;
+		const bindings = statement.importClause?.namedBindings;
+		if (!bindings || !ts.isNamedImports(bindings)) continue;
+		for (const element of bindings.elements)
+			if (element.name.text === local)
+				return (
+					resolveModule(source.fileName, statement.moduleSpecifier.text) === file &&
+					(element.propertyName ?? element.name).text === exported
+				);
+	}
+	return false;
+}
+
 function moduleStringConst(file: ts.SourceFile, name: string): string | null {
 	for (const statement of file.statements) {
 		if (!ts.isVariableStatement(statement)) continue;
@@ -115,10 +131,9 @@ function classTokens(file: ts.SourceFile, initializer: ts.JsxAttributeValue | un
 	if (!ts.isJsxExpression(initializer) || !initializer.expression)
 		throw new Error(`Unreadable className at ${where(initializer)}`);
 	const expression = initializer.expression;
-	const imports = importsOf(file);
 	const strings: string[] = [];
 	if (ts.isCallExpression(expression)) {
-		if (!ts.isIdentifier(expression.expression) || imports.get(expression.expression.text) !== FILES.cn)
+		if (!ts.isIdentifier(expression.expression) || !importsExport(file, expression.expression.text, FILES.cn, "cn"))
 			throw new Error(`className call that is not cn() from lib/cn at ${where(expression)}`);
 		for (const argument of expression.arguments) {
 			if (ts.isBinaryExpression(argument) && argument.operatorToken.kind === ts.SyntaxKind.AmpersandAmpersandToken)
@@ -129,7 +144,7 @@ function classTokens(file: ts.SourceFile, initializer: ts.JsxAttributeValue | un
 				ts.isCallExpression(argument) &&
 				ts.isIdentifier(argument.expression) &&
 				argument.expression.text === "getValueColorClass" &&
-				imports.get("getValueColorClass") === FILES.valueColor
+				importsExport(file, "getValueColorClass", FILES.valueColor, "getValueColorClass")
 			)
 				strings.push(...valueColorTokens());
 			else strings.push(stringOf(file, argument));

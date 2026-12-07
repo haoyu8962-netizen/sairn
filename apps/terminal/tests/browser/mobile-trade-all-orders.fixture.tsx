@@ -125,6 +125,9 @@ const orderEntryFixture = {
 	setAvailableBalance(availableBalance: number) {
 		setFixtureState({ availableBalance });
 	},
+	setMaxTradeSize(maxTradeSize: number) {
+		setFixtureState({ maxTradeSize });
+	},
 	labels() {
 		return {
 			orderType: i18n._(TRADE_PANEL_LABELS.orderType),

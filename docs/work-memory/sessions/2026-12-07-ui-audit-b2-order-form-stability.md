@@ -10,7 +10,7 @@
   "summary": "修复 C-R1（手机余额从起始侧被裁）、C-R2（桌面余额被持仓挤成省略号）、A-R3（桌面禁用原因让按钮上移 28px）、#12（TP/SL 收益单位与草稿跨 1000/1001px 丢失）、A-R6 的 Swap 撑高余额行与 C-R11 的 TWAP 分钟输入被挤到 15.3px；A-R4（手机校验行把按钮下推 56px）因修法要改边界外文档写明的位置而停下待决，A-R5 手机 TP/SL 提示（+17.8px）与 Scale 西语标签截断已复现未改。几何只有 Chromium 协议输入读数。",
   "thread": null,
   "baseCommit": "35cb02cbd8aaca44ff22d46b3b3552255a29dc3d",
-  "commits": ["44651dfea", "5018fbf99", "24075fc1e", "56da251a6"],
+  "commits": ["44651dfea", "5018fbf99", "24075fc1e", "56da251a6", "28cf6c8a6"],
   "sources": [
     { "path": "docs/order-entry-surface-parity.md" },
     { "path": "docs/layout-integrity.md" },
@@ -122,6 +122,35 @@
 | `hidden-mirror`（金额加 `aria-hidden` 并隐藏绘制，样式表规则） | 拦截 | 浏览器阿语 320px 双主题：`is hidden`、`is painted at opacity 0`（`aria-hidden` 不再整棵跳过）。「至少一个数字被检查」是兜底，本轮没有只靠它才能拦下的变异 |
 
 本轮门禁（第四轮返工，提交前在最终代码上运行）：`pnpm check`、`pnpm typecheck` 通过；`order-entry-stability-contract.test.ts` 与 `trade-terminal-page-boot.test.tsx` 33/33；三组相关 Vitest 46 个文件 864 条；`memory:check`、`memory:test` 12/12；订单录入 Playwright 整套 157/157；`test:browser:slider` 22/22。全量 Vitest、生产构建、Lambda、CSP 与包体测量未运行：只改了测试、文档与 `AGENTS.md`，没有改产品文件。
+
+## 第五轮复审后返工（2026-12-07）
+
+第五轮复审（`.worklog/ui-ux-audit-2026-12-07/phase4-review-b2-round5-gpt-6.2-sol.md`，未入库）判定需小修后通过。本轮只改测试、夹具与文档，没有改产品文件。
+
+更正（追加，不改原句）：
+- 第四轮变异表里 `cancel-until-pointerup` 的「源码契约 33/33」是契约 6 条加页面测试 27 条的合计。
+- 第三、四轮门禁里「产物与上一轮相同」没有产物比较支撑（默认构建会把提交 SHA 与时间写进产物）。准确的说法是：产品源码未改，产物门禁（生产构建、Lambda、CSP、包体）未重跑。
+
+本轮改动：
+- **取消后的取样时刻**：同树的取消路径不再用 `expect.poll` 等「已解冻」，改为在旧控件报出结束原因后的第二个动画帧单次读取并断言；另加一条取消后一帧就松开指针的用例，松手后第二帧单次读取。
+- **禁用路径的几何**：夹具加 `setMaxTradeSize`，新增「保留长余额、只把最大数量置 0」的禁用用例，在松手前断言换行高度。
+- **真实路由换市场**：页面测试在真实路由从 BTC 换到 `xyz:CXMT` 前播种四个槽位，断言换过去后全空；回到 BTC 再认领原上下文，仍是默认值。
+- **TP/SL 断点往返的浏览器规格**：每次跨断点先等旧树的单位控件脱离文档、目标树的控件出现且不是旧节点，再断言单位与收益。
+- **源码契约**：`cn` 与颜色函数按「解析后的文件 + 原始导出名」核对，以别名导入另一个导出会失败。
+- **登记**：`digit-decoy` 写进 `docs/layout-integrity.md` 的不覆盖边界。
+
+变异复核（每次变异后恢复，并核对产品文件与提交前一致）：
+
+| 变异 | 结果 | 拦截位置 |
+| --- | --- | --- |
+| `market-reset-preserve`（`resetFormForMarket` 保留四个槽位与上下文） | 拦截 | 页面测试「route-driven market change」：换到新市场后四槽不空 |
+| `market-roundtrip`（换市场时清空，回到原市场时恢复暂存的四槽） | 拦截 | 同一页面测试的第二个断言：回到 BTC 认领原上下文后四槽不空 |
+| `wrong-import-alias`（以本地名 `getValueColorClass` 导入 `getMarketCloseValueColorClass`） | 拦截 | 契约：读不懂的 class 表达式 `getValueColorClass(positionSize)` |
+| `cancel-timer`（取消后延迟 500ms 解冻，正常松手照常） | 拦截（契约不覆盖） | 浏览器 16 条失败：两端七条同树取消路径都在「结束原因出现后两帧内、松手前」那次单次读取失败，两端的短间隔松手用例在松手后第二帧读到仍被固定；两条跨断点与三条正常拖动不受影响（变异只延迟取消） |
+| `disabled-height-cap`（手机余额按钮禁用时限高 15px，样式表规则） | 拦截（契约不覆盖） | 浏览器「disabled-max-zero（手机）」：松手前两帧内的盒高期望大于 20px，读到 15px；切断资金的「disabled」那条拦不住（零余额不换行），这正是新增用例的原因 |
+| `breakpoint-release`（真实 TP/SL 组件卸载时释放草稿） | 拦截 | 浏览器 TP/SL 断点往返：先等旧控件脱离、目标树控件出现后再断言，期望 `$`，读到 `%` |
+
+本轮门禁（第五轮返工，提交前在最终代码上运行）：`pnpm check`、`pnpm typecheck` 通过；`order-entry-stability-contract.test.ts` 与 `trade-terminal-page-boot.test.tsx` 合计 34/34（契约 6、页面 28）；三组相关 Vitest 46 个文件 864 条；`memory:check`、`memory:test` 12/12；`git diff --check` 通过；订单录入 Playwright 整套首跑 161/161（本轮新增 4 条：两端各一条「最大数量置 0」的禁用用例与一条短间隔松手用例）；`test:browser:slider` 22/22。全量 Vitest、生产构建、Lambda、CSP 与包体测量未运行：产品源码未改，本轮不要求。
 
 ## 后续与替代关系
 

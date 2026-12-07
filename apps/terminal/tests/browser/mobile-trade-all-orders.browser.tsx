@@ -29,6 +29,7 @@ let state = {
 	availableBalance: Number(fixtureParams.get("balance") ?? "1000"),
 	depositUnavailable: false,
 	markPx: "100",
+	maxTradeSize: 10,
 };
 export function setFixtureState(next: Partial<typeof state>) {
 	state = { ...state, ...next };
@@ -138,8 +139,10 @@ export function useAssetLeverage() {
 		maxLeverage: 20,
 		setPendingLeverage: empty,
 		resetPending: empty,
-		maxTradeSzs: current.funded ? [10, 10] : [0, 0],
-		maxTradeSzsRaw: current.funded ? ["10", "10"] : ["0", "0"],
+		maxTradeSzs: current.funded ? [current.maxTradeSize, current.maxTradeSize] : [0, 0],
+		maxTradeSzsRaw: current.funded
+			? [String(current.maxTradeSize), String(current.maxTradeSize)]
+			: ["0", "0"],
 		availableToTrade: [balance, balance],
 		marginMode: current.marginMode,
 		hasPosition: false,

@@ -1,4 +1,4 @@
-import { expect, type Locator, type Page, test } from "@playwright/test";
+import { type ElementHandle, expect, type Locator, type Page, test } from "@playwright/test";
 
 /**
  * Order-entry stability (docs/order-entry-surface-parity.md, 下单区稳定; docs/layout-integrity.md, 起始侧裁切):
@@ -429,8 +429,19 @@ test("keeps the TP/SL return unit and typed return across the 1000/1001px breakp
 	const price = await tpPrice.inputValue();
 	expect(price).not.toBe("");
 	const readings: string[][] = [];
+	let previous = 1000;
 	for (const width of [1001, 1000, 1001, 1440, 375]) {
+		const crosses = previous <= 1000 !== width <= 1000;
+		const oldUnit = await unit.elementHandle();
 		await page.setViewportSize({ width, height: 1000 });
+		previous = width;
+		if (crosses) {
+			await expect
+				.poll(() => oldUnit?.evaluate((node) => node.isConnected), `the old tree's unit control left at ${width}px`)
+				.toBe(false);
+			await expect(unit, `the target tree's unit control is mounted at ${width}px`).toBeVisible();
+			expect(await unit.evaluate((node, old) => node === old, oldUnit), "a new control, not the old one").toBe(false);
+		}
 		await expect(unit).toHaveText("$");
 		await expect(tpReturn).toHaveValue("10");
 		await expect(tpPrice).toHaveValue(price);
@@ -558,6 +569,11 @@ for (const dragCase of DRAG_CASES) {
  * that wraps the row while it is held, so a hold that is not released leaves a visibly shorter, clipped row. Reason
  * names are those of docs/slider-interactions.md, read from the old control's `data-gesture-end`; crossing the
  * breakpoint is reported as a window resize before the old tree unmounts (protocol viewport change).
+ *
+ * The same-tree paths are read once, two animation frames after the reason appears, and never retried: a test that
+ * waits for the release would hold the row for the user for as long as the product delays it. `disabled` cuts the
+ * funds (the fixture then shows a zero balance); `disabled-max-zero` keeps the long balance and sets only the
+ * maximum size to 0, so the released row's wrapped height can be read before the pointer goes up.
  */
 const CANCEL_PATHS = [
 	{ path: "pointercancel", reason: "cancel:pointer-cancel" },
@@ -566,6 +582,7 @@ const CANCEL_PATHS = [
 	{ path: "window-resize", reason: "cancel:window-resize" },
 	{ path: "document-hidden", reason: "cancel:document-hidden" },
 	{ path: "disabled", reason: "cancel:disabled" },
+	{ path: "disabled-max-zero", reason: "cancel:disabled" },
 	{ path: "breakpoint", reason: "cancel:window-resize" },
 ] as const;
 
@@ -594,32 +611,67 @@ const CANCEL_SURFACES = [
 
 const WRAPPING_BALANCE = 123456789012345.12;
 
+async function setMaxTradeSize(page: Page, size: number) {
+	await page.evaluate((next) => {
+		const api = (window as Window & { __orderEntryFixture?: { setMaxTradeSize(size: number): void } })
+			.__orderEntryFixture;
+		if (!api) throw new Error("Missing order-entry fixture API");
+		api.setMaxTradeSize(next);
+	}, size);
+}
+
+/** One reading of the held box, taken two animation frames after the old control reports how its gesture ended. */
+async function readTwoFramesAfterEnd(
+	box: ElementHandle<HTMLElement | SVGElement>,
+	control: ElementHandle<HTMLElement | SVGElement> | null,
+) {
+	return box.evaluate(async (node, old) => {
+		const frame = () => new Promise<void>((done) => requestAnimationFrame(() => done()));
+		for (let waited = 0; !old?.getAttribute("data-gesture-end") && waited < 120; waited += 1) await frame();
+		await frame();
+		await frame();
+		return {
+			reason: old?.getAttribute("data-gesture-end") ?? null,
+			connected: node.isConnected,
+			height: (node as HTMLElement).style.height,
+			overflow: (node as HTMLElement).style.overflow,
+			box: node.getBoundingClientRect().height,
+		};
+	}, control);
+}
+
+async function startHeldDrag(page: Page, surface: (typeof CANCEL_SURFACES)[number]) {
+	await page.setViewportSize({ width: surface.width, height: 800 });
+	await openFixture(page, surface.query);
+	const scope = page.locator(surface.scope);
+	const slider = scope.locator('input[type="range"]').first();
+	const hold = scope.locator(surface.hold).first();
+	const row = scope.locator(surface.row).first();
+	await expect(slider).toBeAttached();
+	const shortRow = await row.evaluate((node) => node.getBoundingClientRect().height);
+	const control = await slider.evaluate((node) => {
+		const rect = (node.parentElement ?? node).getBoundingClientRect();
+		return { x: rect.left + rect.width * 0.2, y: rect.top + rect.height / 2 };
+	});
+	await page.mouse.move(control.x, control.y);
+	await page.mouse.down();
+	await page.mouse.move(control.x + 12, control.y, { steps: 3 });
+	const dragging = scope.locator("[data-dragging]");
+	await expect(dragging).toHaveCount(1);
+	const oldControl = await dragging.elementHandle();
+	await expect(hold).toHaveCSS("overflow", "hidden");
+	const heldBox = await hold.elementHandle();
+	if (!heldBox) throw new Error("Missing the held box");
+	await setAvailableBalance(page, WRAPPING_BALANCE);
+	await expect(row).toContainText(/\d{3}\D\d{3}\D\d{3}\D\d{3}/u);
+	expect(await hold.evaluate((node) => (node as HTMLElement).style.height), "still held").not.toBe("");
+	return { scope, slider, hold, row, shortRow, oldControl, heldBox };
+}
+
 for (const surface of CANCEL_SURFACES) {
 	for (const { path, reason } of CANCEL_PATHS) {
 		test(`releases the held balance row when the gesture ends by ${path} (${surface.surface})`, async ({ page }) => {
-			await page.setViewportSize({ width: surface.width, height: 800 });
-			await openFixture(page, surface.query);
-			const scope = page.locator(surface.scope);
-			const slider = scope.locator('input[type="range"]').first();
-			const hold = scope.locator(surface.hold).first();
-			const row = scope.locator(surface.row).first();
-			await expect(slider).toBeAttached();
-			const shortRow = await row.evaluate((node) => node.getBoundingClientRect().height);
-			const control = await slider.evaluate((node) => {
-				const rect = (node.parentElement ?? node).getBoundingClientRect();
-				return { x: rect.left + rect.width * 0.2, y: rect.top + rect.height / 2 };
-			});
-			await page.mouse.move(control.x, control.y);
-			await page.mouse.down();
-			await page.mouse.move(control.x + 12, control.y, { steps: 3 });
-			const dragging = scope.locator("[data-dragging]");
-			await expect(dragging).toHaveCount(1);
-			const oldControl = await dragging.elementHandle();
-			await expect(hold).toHaveCSS("overflow", "hidden");
-			const heldBox = await hold.elementHandle();
-			await setAvailableBalance(page, WRAPPING_BALANCE);
-			await expect(row).toContainText(/\d{3}\D\d{3}\D\d{3}\D\d{3}/u);
-			expect(await hold.evaluate((node) => (node as HTMLElement).style.height), "still held").not.toBe("");
+			const { scope, slider, hold, row, shortRow, oldControl, heldBox } = await startHeldDrag(page, surface);
 			if (path === "pointercancel")
 				await page.evaluate(() =>
 					document.dispatchEvent(new PointerEvent("pointercancel", { pointerId: 1, bubbles: true, isPrimary: true })),
@@ -630,44 +682,34 @@ for (const surface of CANCEL_SURFACES) {
 				await page.keyboard.press("Escape");
 			} else if (path === "window-resize") await page.setViewportSize({ width: surface.resizeTo, height: 800 });
 			else if (path === "disabled") await setFunding(page, false, false);
+			else if (path === "disabled-max-zero") await setMaxTradeSize(page, 0);
 			else if (path === "document-hidden")
 				await page.evaluate(() => {
 					Object.defineProperty(document, "visibilityState", { configurable: true, get: () => "hidden" });
 					document.dispatchEvent(new Event("visibilitychange"));
 				});
 			else await page.setViewportSize({ width: surface.crossTo, height: 800 });
-			await expect
-				.poll(() => oldControl?.getAttribute("data-gesture-end"), `${path} ends the gesture as ${reason}`)
-				.toBe(reason);
 			if (path === "breakpoint") {
+				await expect
+					.poll(() => oldControl?.getAttribute("data-gesture-end"), `${path} ends the gesture as ${reason}`)
+					.toBe(reason);
 				expect(await oldControl?.evaluate((node) => node.isConnected), "the old tree is gone").toBe(false);
 				await page.setViewportSize({ width: surface.width, height: 800 });
 			} else {
-				const beforeRelease = () =>
-					heldBox?.evaluate((node) => ({
-						connected: node.isConnected,
-						height: (node as HTMLElement).style.height,
-						overflow: (node as HTMLElement).style.overflow,
-					}));
-				await expect
-					.poll(beforeRelease, `${path} releases the same box before the pointer goes up`)
-					.toEqual({ connected: true, height: "", overflow: "" });
+				const sample = await readTwoFramesAfterEnd(heldBox, oldControl);
+				expect(sample.reason, `${path} ends the gesture as ${reason}`).toBe(reason);
+				expect(
+					{ connected: sample.connected, height: sample.height, overflow: sample.overflow },
+					`${path} releases the same box within two frames, before the pointer goes up`,
+				).toEqual({ connected: true, height: "", overflow: "" });
 				if (path !== "disabled")
-					await expect
-						.poll(
-							() => heldBox?.evaluate((node) => node.getBoundingClientRect().height),
-							`${path} lets the same box take its wrapped height before the pointer goes up`,
-						)
-						.toBeGreaterThan(shortRow + 5);
+					expect(sample.box, `${path} lets the same box take its wrapped height within two frames`).toBeGreaterThan(
+						shortRow + 5,
+					);
 			}
 			await page.mouse.up();
-			if (path === "disabled") {
-				expect(
-					await heldBox?.evaluate((node) => node.isConnected),
-					"disabling kept the same box (its release was asserted before the pointer went up)",
-				).toBe(true);
-				await setFunding(page, true, false);
-			}
+			if (path === "disabled") await setFunding(page, true, false);
+			if (path === "disabled-max-zero") await setMaxTradeSize(page, 10);
 			await expect(scope.locator("[data-dragging]")).toHaveCount(0);
 			await expect(hold).toBeVisible();
 			expect(
@@ -685,6 +727,26 @@ for (const surface of CANCEL_SURFACES) {
 				.toBeGreaterThan(shortRow + 5);
 		});
 	}
+
+	test(`releases the hold when the pointer goes up within two frames of a cancel (${surface.surface})`, async ({
+		page,
+	}) => {
+		const { shortRow, oldControl, heldBox } = await startHeldDrag(page, surface);
+		await page.evaluate(() => window.dispatchEvent(new Event("blur")));
+		await heldBox.evaluate(async (_node, old) => {
+			const frame = () => new Promise<void>((done) => requestAnimationFrame(() => done()));
+			for (let waited = 0; !old?.getAttribute("data-gesture-end") && waited < 120; waited += 1) await frame();
+			await frame();
+		}, oldControl);
+		await page.mouse.up();
+		const sample = await readTwoFramesAfterEnd(heldBox, oldControl);
+		expect(sample.reason).toBe("cancel:window-blur");
+		expect(
+			{ connected: sample.connected, height: sample.height, overflow: sample.overflow },
+			"two frames after a release that followed the cancel by one frame, the same box is no longer held",
+		).toEqual({ connected: true, height: "", overflow: "" });
+		expect(sample.box, "and it has its wrapped height").toBeGreaterThan(shortRow + 5);
+	});
 }
 
 test("submits and confirms the TP/SL prices the fields show after a breakpoint remount", async ({ page }) => {
