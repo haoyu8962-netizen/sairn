@@ -148,8 +148,40 @@ test.describe("pagination", () => {
 				const types = await page
 					.locator("[data-fixture-pagination] button")
 					.evaluateAll((buttons) => buttons.map((button) => button.getAttribute("type")));
-				expect(types.length).toBe(9);
+				expect(types.length).toBe(12);
 				expect(new Set(types)).toEqual(new Set(["button"]));
+				if (width > 1000) {
+					const extensions = await page
+						.locator('[data-fixture-pagination]:not([data-fixture-pagination="mobile"]) button[aria-label^="Page "]')
+						.evaluateAll((buttons) =>
+							buttons.map((button) => {
+								const rect = button.getBoundingClientRect();
+								const style = getComputedStyle(button, "::before");
+								return {
+									page: button.textContent,
+									left: rect.left - (rect.left + Number.parseFloat(style.left)),
+									right: rect.right - Number.parseFloat(style.right) - rect.right,
+									top: rect.top - (rect.top + Number.parseFloat(style.top)),
+									bottom: rect.bottom - Number.parseFloat(style.bottom) - rect.bottom,
+									position: style.position,
+								};
+							}),
+						);
+					expect(
+						extensions.map((extension) => extension.page),
+						"first, middle, last and single-page page buttons",
+					).toEqual(["1", "4", "5", "6", "10", "1"]);
+					for (const extension of extensions) {
+						expect(extension, `page ${extension.page} widens 4px sideways and 8px up and down`).toEqual({
+							page: extension.page,
+							left: 4,
+							right: 4,
+							top: 8,
+							bottom: 8,
+							position: "absolute",
+						});
+					}
+				}
 				for (const variant of width > 1000 ? ["desktop", "mobile"] : ["mobile"]) {
 					const selector = `[data-fixture-pagination="${variant}"] button`;
 					expectNoSharedHitArea(await hitAreas(page, selector), `${variant} ${width}px ${locale}`);
@@ -157,7 +189,7 @@ test.describe("pagination", () => {
 				}
 				await page.locator('[data-fixture-pagination="desktop"] button', { hasText: /^6$/ }).click();
 				await expect(page.locator('[data-fixture-pagination="desktop"] [aria-current="page"]')).toHaveText("6");
-				await page.getByRole("button", { name: "Next page" }).last().focus();
+				await page.locator('[data-fixture-pagination="mobile"]').getByRole("button", { name: "Next page" }).focus();
 				await page.keyboard.press("Enter");
 				await expect(page.locator('[data-fixture-pagination="desktop"] [aria-current="page"]')).toHaveText("7");
 				expect(await page.evaluate(() => window.__sairnFormSubmits ?? 0)).toBe(0);
@@ -176,6 +208,11 @@ interface BannerReading {
 	textLength: number;
 	color: string;
 	fontSize: string;
+	lineHeight: string;
+	paddingTop: string;
+	paddingBottom: string;
+	iconSize: string;
+	backgroundColor: string;
 }
 
 /** Every character of the banner's text, read with a Range per character, must be painted inside the banner and the viewport. */
@@ -213,9 +250,11 @@ async function readGeoBanner(page: Page): Promise<BannerReading> {
 					const style = getComputedStyle(element);
 					opacity *= Number(style.opacity);
 					if (style.visibility === "hidden" || style.display === "none") visible = false;
+					if (style.clipPath !== "none" || style.filter !== "none") visible = false;
 					if (style.overflow !== "visible" && element !== document.documentElement && element !== document.body) {
 						const clip = element.getBoundingClientRect();
 						if (rect.top < clip.top - 0.5 || rect.bottom > clip.bottom + 0.5) visible = false;
+						if (rect.left < clip.left - 0.5 || rect.right > clip.right + 0.5) visible = false;
 					}
 				}
 				const parentStyle = node.parentElement ? getComputedStyle(node.parentElement) : null;
@@ -226,7 +265,14 @@ async function readGeoBanner(page: Page): Promise<BannerReading> {
 			}
 		}
 		const paragraph = banner.querySelector("p");
+		const icon = banner.querySelector("svg");
+		const bannerStyle = getComputedStyle(banner);
 		return {
+			lineHeight: paragraph ? getComputedStyle(paragraph).lineHeight : "",
+			paddingTop: bannerStyle.paddingTop,
+			paddingBottom: bannerStyle.paddingBottom,
+			iconSize: icon ? `${icon.getBoundingClientRect().width}x${icon.getBoundingClientRect().height}` : "",
+			backgroundColor: bannerStyle.backgroundColor,
 			bannerHeight: bannerRect.height,
 			bannerTop: bannerRect.top,
 			headerBottom: header.getBoundingClientRect().bottom,
@@ -271,22 +317,40 @@ test.describe("restricted-jurisdiction banner", () => {
 	}
 
 	for (const theme of THEMES) {
-		for (const viewport of [
-			{ width: 1440, height: 900 },
-			{ width: 320, height: 568 },
-		]) {
-			test(`keeps the banner colours and full text in the ${theme} theme at ${viewport.width}px`, async ({ page }) => {
+		for (const width of [1440, 390, 375, 320]) {
+			test(`keeps the banner type, spacing, colours and full text in the ${theme} theme at ${width}px`, async ({
+				page,
+			}) => {
+				const phone = width <= 1000;
 				for (const locale of ["en", "ar", "ru"]) {
-					await open(page, { scenario: "terminal", locale, deposit: "unavailable" }, viewport, theme);
+					await open(page, { scenario: "terminal", locale, deposit: "unavailable" }, { width, height: 900 }, theme);
 					const reading = await readGeoBanner(page);
 					expect.soft(reading.hiddenCharacters, `${locale}`).toEqual([]);
-					expect.soft(reading.color).toBe("rgb(255, 255, 255)");
+					expect.soft(reading.color, `${locale} text colour`).toBe("rgb(255, 255, 255)");
+					expect.soft(reading.backgroundColor, `${locale} banner fill`).toBe("rgb(170, 17, 47)");
+					expect.soft(contrastRatio(reading.color, reading.backgroundColor), `${locale} contrast`).toBeGreaterThanOrEqual(7);
+					expect.soft(reading.fontSize, `${locale} font size`).toBe(phone ? "12px" : "16px");
+					expect.soft(reading.lineHeight, `${locale} line height`).toBe(phone ? "16px" : "22px");
+					expect.soft(reading.paddingTop, `${locale} top padding`).toBe(phone ? "8px" : "10px");
+					expect.soft(reading.paddingBottom, `${locale} bottom padding`).toBe(phone ? "8px" : "10px");
+					expect.soft(reading.iconSize, `${locale} icon`).toBe(phone ? "16x16" : "20x20");
+					if (!phone && locale === "en") expect.soft(reading.bannerHeight, "desktop English banner").toBeCloseTo(64, 0);
 					expect.soft(reading.workspaceTop).toBeCloseTo(reading.headerBottom + reading.bannerHeight, 0);
 				}
 			});
 		}
 	}
 });
+
+function contrastRatio(foreground: string, background: string) {
+	const luminance = (colour: string) => {
+		const channels = (colour.match(/\d+(\.\d+)?/g) ?? []).slice(0, 3).map((value) => Number(value) / 255);
+		const [r, g, b] = channels.map((value) => (value <= 0.03928 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4));
+		return 0.2126 * (r ?? 0) + 0.7152 * (g ?? 0) + 0.0722 * (b ?? 0);
+	};
+	const [lighter, darker] = [luminance(foreground), luminance(background)].sort((a, b) => b - a);
+	return ((lighter ?? 0) + 0.05) / ((darker ?? 0) + 0.05);
+}
 
 test.describe("offline banner", () => {
 	for (const theme of THEMES) {
@@ -337,64 +401,76 @@ test.describe("PNL share dialog on short screens", () => {
 		{ width: 320, height: 568 },
 		{ width: 1440, height: 900 },
 	]) {
-		for (const locale of ["en", "ru", "ar"]) {
-			test(`keeps both buttons reachable and their text inside them at ${viewport.width}x${viewport.height} (${locale})`, async ({
-				page,
-			}) => {
-				await open(page, { scenario: "pnl", locale }, viewport);
-				const popup = page.getByTestId("position-pnl-share-modal");
-				await expect(popup).toBeVisible();
-				const buttons = popup.locator("button:visible");
-				await expect(buttons).toHaveCount(viewport.width > 1000 ? 3 : 2);
-				const textOverflow = await buttons.evaluateAll((elements) =>
-					elements.flatMap((button) => {
-						const rect = button.getBoundingClientRect();
-						const range = document.createRange();
-						range.selectNodeContents(button);
-						const text = range.getBoundingClientRect();
-						return button.scrollWidth > button.clientWidth + 0.5 ||
-							text.left < rect.left - 0.5 ||
-							text.right > rect.right + 0.5 ||
-							text.top < rect.top - 0.5 ||
-							text.bottom > rect.bottom + 0.5
-							? [`${button.textContent} text ${text.left.toFixed(1)}–${text.right.toFixed(1)} in ${rect.left.toFixed(1)}–${rect.right.toFixed(1)}`]
-							: [];
-					}),
-				);
-				expect(textOverflow).toEqual([]);
-				const card = popup.locator("article");
-				const cardBox = await card.boundingBox();
-				await page.mouse.move((cardBox?.x ?? 0) + (cardBox?.width ?? 0) / 2, (cardBox?.y ?? 0) + 20);
-				await page.mouse.wheel(0, 600);
-				await page.waitForTimeout(300);
-				const reachable = await buttons.evaluateAll((elements) =>
-					elements.map((button) => {
-						const rect = button.getBoundingClientRect();
-						return { text: button.textContent, top: rect.top, bottom: rect.bottom };
-					}),
-				);
-				for (const button of reachable) {
-					expect.soft(button.top, `${button.text} top`).toBeGreaterThanOrEqual(0);
-					expect.soft(button.bottom, `${button.text} bottom`).toBeLessThanOrEqual(viewport.height);
-				}
-				await expectNinePointsOwnTarget(page, '[data-testid="position-pnl-share-modal"] button', locale);
-				const clippedCard = await card.evaluate((element) => {
-					const rect = element.getBoundingClientRect();
-					for (let ancestor = element.parentElement; ancestor; ancestor = ancestor.parentElement) {
-						const style = getComputedStyle(ancestor);
-						if (style.overflowY === "visible" && style.overflowX === "visible") continue;
-						const clip = ancestor.getBoundingClientRect();
-						if (ancestor.scrollHeight > ancestor.clientHeight + 0.5 && ancestor !== document.documentElement) {
-							const fullHeight = ancestor.scrollHeight;
-							if (rect.height > fullHeight) return `card taller than its scroll range in ${ancestor.className}`;
-							continue;
-						}
-						if (rect.left < clip.left - 0.5 || rect.right > clip.right + 0.5) return `card clipped by ${ancestor.className}`;
+		for (const theme of THEMES) {
+			for (const locale of ["en", "ru", "ar"]) {
+				test(`keeps both buttons reachable and their text inside them at ${viewport.width}x${viewport.height} (${locale}, ${theme})`, async ({
+					page,
+				}) => {
+					await open(page, { scenario: "pnl", locale }, viewport, theme);
+					const popup = page.getByTestId("position-pnl-share-modal");
+					await expect(popup).toBeVisible();
+					const buttons = popup.locator("button:visible");
+					await expect(buttons).toHaveCount(viewport.width > 1000 ? 3 : 2);
+					if (locale === "en") {
+						const names = await buttons.evaluateAll((elements) =>
+							elements.map((button) => button.getAttribute("aria-label") ?? button.textContent?.trim()),
+						);
+						expect(names).toEqual(
+							viewport.width > 1000
+								? ["Save image", "Copy a link that opens the BTC-USDC market", "Close"]
+								: ["Save image", "Close"],
+						);
 					}
-					return null;
+					const textOverflow = await buttons.evaluateAll((elements) =>
+						elements.flatMap((button) => {
+							const rect = button.getBoundingClientRect();
+							const range = document.createRange();
+							range.selectNodeContents(button);
+							const text = range.getBoundingClientRect();
+							return button.scrollWidth > button.clientWidth + 0.5 ||
+								text.left < rect.left - 0.5 ||
+								text.right > rect.right + 0.5 ||
+								text.top < rect.top - 0.5 ||
+								text.bottom > rect.bottom + 0.5
+								? [`${button.textContent} text ${text.left.toFixed(1)}–${text.right.toFixed(1)} in ${rect.left.toFixed(1)}–${rect.right.toFixed(1)}`]
+								: [];
+						}),
+					);
+					expect(textOverflow).toEqual([]);
+					const card = popup.locator("article");
+					const cardBox = await card.boundingBox();
+					await page.mouse.move((cardBox?.x ?? 0) + (cardBox?.width ?? 0) / 2, (cardBox?.y ?? 0) + 20);
+					await page.mouse.wheel(0, 600);
+					await page.waitForTimeout(300);
+					const reachable = await buttons.evaluateAll((elements) =>
+						elements.map((button) => {
+							const rect = button.getBoundingClientRect();
+							return { text: button.textContent, top: rect.top, bottom: rect.bottom };
+						}),
+					);
+					for (const button of reachable) {
+						expect.soft(button.top, `${button.text} top`).toBeGreaterThanOrEqual(0);
+						expect.soft(button.bottom, `${button.text} bottom`).toBeLessThanOrEqual(viewport.height);
+					}
+					await expectNinePointsOwnTarget(page, '[data-testid="position-pnl-share-modal"] button', locale);
+					const clippedCard = await card.evaluate((element) => {
+						const rect = element.getBoundingClientRect();
+						for (let ancestor = element.parentElement; ancestor; ancestor = ancestor.parentElement) {
+							const style = getComputedStyle(ancestor);
+							if (style.overflowY === "visible" && style.overflowX === "visible") continue;
+							const clip = ancestor.getBoundingClientRect();
+							if (ancestor.scrollHeight > ancestor.clientHeight + 0.5 && ancestor !== document.documentElement) {
+								const fullHeight = ancestor.scrollHeight;
+								if (rect.height > fullHeight) return `card taller than its scroll range in ${ancestor.className}`;
+								continue;
+							}
+							if (rect.left < clip.left - 0.5 || rect.right > clip.right + 0.5) return `card clipped by ${ancestor.className}`;
+						}
+						return null;
+					});
+					expect(clippedCard).toBeNull();
 				});
-				expect(clippedCard).toBeNull();
-			});
+			}
 		}
 	}
 });
@@ -414,6 +490,7 @@ test.describe("Portfolio chart tooltip", () => {
 				await page.keyboard.press("ArrowRight");
 				const tooltip = page.locator("[data-tooltip]");
 				await expect(tooltip).toHaveCount(1);
+				expect(await tooltip.evaluate((element) => getComputedStyle(element).opacity), "the tooltip is painted").toBe("1");
 				const stacking = await tooltip.evaluate((element) => {
 					let context: string | null = null;
 					for (let ancestor = element.parentElement; ancestor && ancestor !== document.documentElement; ancestor = ancestor.parentElement) {
@@ -434,6 +511,24 @@ test.describe("Portfolio chart tooltip", () => {
 				await expect(page.locator("[data-portfolio-chart-plot]")).toBeFocused();
 				await page.keyboard.press("ArrowRight");
 				await expect(tooltip).toHaveCount(1);
+			});
+
+			test(`keeps a pointer tooltip when focus leaves and closes it when the pointer leaves at ${viewport.width}px (${theme})`, async ({
+				page,
+			}) => {
+				await open(page, { scenario: "chart" }, viewport, theme);
+				const plot = page.locator("[data-portfolio-chart-plot]");
+				const tooltip = page.locator("[data-tooltip]");
+				await plot.focus();
+				const box = await plot.boundingBox();
+				if (!box) throw new Error("The chart plot has no box");
+				await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+				await expect(tooltip).toHaveCount(1);
+				await page.keyboard.press("Tab");
+				await expect(page.locator("[data-fixture-after]")).toBeFocused();
+				await expect(tooltip, "a pointer tooltip stays while the pointer is over the chart").toHaveCount(1);
+				await page.mouse.move(box.x + box.width / 2, box.y + box.height + 40);
+				await expect(tooltip).toHaveCount(0);
 			});
 		}
 	}

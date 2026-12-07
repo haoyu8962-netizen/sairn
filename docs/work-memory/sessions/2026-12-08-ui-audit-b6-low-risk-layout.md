@@ -63,3 +63,15 @@
 - 地区横幅在 320px 仍有 144–192px：是否接受、或改用 11px / 更小内边距，待运营方定。
 - 共用 `tests/browser/playwright.config.ts` 的 `testIgnore` 已按编排授权补上 `low-risk-layout.pw.ts` 一行（该文件批 2、批 3 也各改一行，合并时需手工合）：共用配置 `--list` 由 253 个用例 / 17 个文件变为 206 / 16，减少的正是本规格的 47 个，其它规格的数目不变。
 - `test:browser:portfolio-overview` 的 320px 用例在本机失败（中文手续费卡片标题超出内容框 2.3px），基线同样失败，由编排单列给运营方。
+- 首轮复审登记、本批不修：变异 36（删掉新增的 CI 步骤，`scripts/ci-workflows.test.mjs` 仍 23/23）留到合并集成时由编排统一给工作流加结构断言；变异 37（给图表提示写内联圆角 `2px`）不在本批的圆角契约范围内。
+
+## 补记：首轮复审后的门禁与代价（2026-12-08）
+
+追加记录，以上段落不改写。
+
+- 首轮提交前已实跑、之前没有写进本记录的门禁（`620096517` 时的工作区）：`pnpm check` 通过（1949 个文件）；`pnpm typecheck` 通过（先跑 `pnpm chart:fetch`，tsc 5.7.2）；`pnpm i18n:extract` 没有改动任何 `.po`；`git diff --check` 无输出；`pnpm test:brand` 106/106 与 7/7；`node --test scripts/*.test.mjs` 95/95（沙盒外）；`pnpm memory:check`、`pnpm memory:test` 通过。
+- 生产构建（各构建一次，本工作树、无 `.env.local`，读数来自 `check-client-bundle-budget.mjs` 的输出）：`VITE_MOBILE_PAIRING_ENABLED=false` 总量 3,752,352 gzip（上限 3,758,443，余 6,091），启动闭包余 4,262，手机运行时余 1,937，桌面运行时余 993，`trade-terminal-page` 余 964，`api-wallet` 余 208，`vaults-page` 余 271；`=true` 总量 3,755,183（余 3,260），启动闭包余 3,260，手机余 1,935，桌面余 1,037，`trade-terminal-page` 余 973，`api-wallet` 余 313，`vaults-page` 余 274。两种开关都通过循环依赖检查、包体预算、预加载注入与内联脚本哈希。没有和基线构建对比。`perf:startup`：client-root 静态闭包 39 个 chunk / 1,318,636 gzip。
+- Lambda 与 CSP：`pnpm --filter @sairn/terminal build:lambda`、`node deploy/cloudfront/deploy.mjs check-lambda`、`node --check` 两个入口、`pnpm test:cloudfront` 125/125、`node deploy/verify-chart-build.mjs …` 退出 0。
+- 未运行：`pnpm audit`（本批没有改依赖或补丁）；WebKit、Firefox 与真机。首轮复审这一轮只改测试与文档，没有重跑全量 Vitest、生产构建与 Lambda。
+- 已知代价（首轮复审量到的常态变化）：恢复联网提示比以前高 28px（37 → 65px）；1440×900 俄语分享弹窗的按钮文字换成两行，弹窗高 341 → 348px、按钮高 40 → 47px，仍完全在视口内。
+- 首轮复审后补的测试（只改测试与文档，产品文件相对 `f64076fb8` 无差异）：导出图在等宽字宽模型下断言预期最长的 ROE 与 PnL 整串画出、带分组符与 ` USDC` 的 44 字符金额在两行都以 12px 整串画出、超长输入停在 12px 并以省略号结尾，12px 能画下的真实长度记在 `docs/layout-integrity.md`；BL-2 的落点改用裁切祖先的内边框盒（去掉边框与滚动条）并接受亚像素交集，在同一规格里用合成内容测带 20px 边框与 0.5px 两种情况；新规格增加页码热区的精确外扩（首页、中间、末页、单页）、地区横幅在双主题 1440 / 390 / 375 / 320px 下的字号、行高、上下内边距、图标尺寸、填色与对比度、桌面英文 64px、祖先 `clip-path` / `filter` 与横向裁切、浅色主题的分享弹窗矮屏用例与桌面三个按钮的身份、图表提示的不透明度与「悬停 → Tab → 仍在 → 指针移出 → 消失」序列；圆角契约里图表提示那一条改为与类名顺序无关的匹配。规格由 47 个用例变为 67 个。

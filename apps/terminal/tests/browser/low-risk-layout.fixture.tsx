@@ -82,6 +82,7 @@ function PaginationScenario() {
 				totalPages={10}
 				onPageChange={setPage}
 			/>
+			<Pagination data-fixture-pagination="single" currentPage={1} totalPages={1} />
 		</form>
 	);
 }

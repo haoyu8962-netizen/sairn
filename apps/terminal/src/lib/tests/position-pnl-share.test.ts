@@ -239,6 +239,40 @@ describe("position PNL share drawing", () => {
 		}
 	});
 
+	// The longest amounts the card is expected to carry: a ROE of +99,999,999.9% (a 2,000,000x price move
+	// at 50x leverage) and a PNL of -1,000,000,000,000.00 USDC (more than the USDC in circulation).
+	// docs/layout-integrity.md records what 12px holds in the real font.
+	it("draws the longest expected ROE and PNL whole", async () => {
+		const drawn = await drawShareCard({ roeValue: "+99,999,999.9%", pnlValue: "-1,000,000,000,000.00 USDC" });
+
+		expect(drawn.find((call) => call.y === 140)?.text).toBe("+99,999,999.9%");
+		expect(drawn.find((call) => call.y === 163)?.text).toBe("-1,000,000,000,000.00 USDC");
+	});
+
+	it("shrinks a grouped amount with its unit on both rows and draws it whole", async () => {
+		const value = "-123,456,789,012,345,678,901,234,567.89 USDC";
+		const drawn = await drawShareCard({ roeValue: value, pnlValue: value });
+		const roe = drawn.find((call) => call.y === 140);
+		const pnl = drawn.find((call) => call.y === 163);
+
+		expect(roe?.text).toBe(value);
+		expect(pnl?.text).toBe(value);
+		expect(roe?.font).toBe("700 12px Inter, sans-serif");
+		expect(pnl?.font).toBe("600 12px Inter, sans-serif");
+	});
+
+	it("stops at 12px and ends an amount in an ellipsis when it does not fit even there", async () => {
+		const value = `-${"9".repeat(43)} USDC`;
+		const drawn = await drawShareCard({ roeValue: value, pnlValue: value });
+		const amounts = drawn.filter((call) => call.y === 140 || call.y === 163);
+
+		expect(amounts.map((call) => call.font)).toEqual(["700 12px Inter, sans-serif", "600 12px Inter, sans-serif"]);
+		for (const call of amounts) {
+			expect(call.text.endsWith("…")).toBe(true);
+			expect(call.text.length).toBeLessThan(value.length);
+		}
+	});
+
 	it("ends a price in an ellipsis only when the two do not fit on the row", async () => {
 		const drawn = await drawShareCard({ entryValue: "0.0000123456789 USDT0", markValue: "0.0000119876543 USDT0" });
 		const prices = drawn.filter((call) => call.y === 224);

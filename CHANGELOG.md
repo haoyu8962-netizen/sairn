@@ -259,8 +259,9 @@ changes, not evidence that a build has been deployed or accepted on real devices
   uses smaller type and keeps its full text, so it pushes the page down about half as far (English at 320px: 144px
   instead of 284px); the offline banner and its "Back online" notice take the same height, so the page moves only
   when the banner appears and when it leaves; the PNL share dialog scrolls as a whole on short landscape screens
-  and its button labels wrap instead of overflowing, and the saved image draws a very large ROE or PNL in a smaller
-  size instead of cutting it off; the Portfolio chart tooltip stays inside the chart and closes when keyboard focus
+  and its button labels wrap instead of overflowing, and the saved image draws a large ROE or PNL in a smaller
+  size, down to 12px, instead of cutting it off (at 12px a ROE row holds a sign, 33 grouped digits and `.9%`, a
+  PNL row a sign, 30 grouped digits, `.99` and ` USDC`; anything longer still ends in an ellipsis, as before); the Portfolio chart tooltip stays inside the chart and closes when keyboard focus
   leaves it; the phone header's Settings button no longer takes taps meant for the language button at 320px; the
   shared pagination buttons no longer submit a surrounding form and no longer share tap area with their neighbours.
 - The PNL share dialog no longer shows a thin rectangular frame around the share card and its buttons.
