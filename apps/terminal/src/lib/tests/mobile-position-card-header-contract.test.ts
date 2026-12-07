@@ -85,6 +85,35 @@ describe("phone position card header layouts", () => {
 
 		expect(column).toEqual(["min-w-min", "basis-0", "grow"]);
 		expect(pnl).toContain("min-w-min");
+		// A positive allowlist: any other layout class on the header or the PNL column (an arbitrary property such as
+		// `dark:[flex-wrap:nowrap]!` included) fails here before the long-data browser check runs.
+		expect(header).toEqual([
+			"flex",
+			"flex-wrap",
+			"items-start",
+			"gap-x-2.5",
+			"gap-y-2.5",
+			"ps-3.5",
+			"pe-10",
+			"py-[11px]",
+			"[&>svg]:absolute",
+			"[&>svg]:end-3.5",
+			"[&>svg]:top-1/2",
+			"[&>svg]:-translate-y-1/2",
+			"@position-card-one-row/position-card:gap-x-2",
+			"@position-card-one-row/position-card:pe-9.5",
+		]);
+		expect(pnl).toEqual([
+			"flex",
+			"min-w-min",
+			"basis-full",
+			"items-center",
+			"gap-1",
+			"ps-2.5",
+			"@position-card-one-row/position-card:basis-0",
+			"@position-card-one-row/position-card:grow-[1.25]",
+			"@position-card-one-row/position-card:ps-0",
+		]);
 		expect(header).toContain("flex-wrap");
 		expect(CARD).not.toMatch(/flex-nowrap|flex-wrap-reverse/);
 		expect(header.filter((token) => /grid-cols|col-span|col-start|row-span|minmax\(/.test(token))).toEqual([]);

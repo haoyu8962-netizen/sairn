@@ -299,7 +299,8 @@ for (const width of WIDTHS) {
  * press) is read as a contrast ratio: the computed fill and text, composited over the dialog surface, then faded by
  * the product of the opacities of the button and every ancestor. A desktop (≥ 1001px) enabled press is never
  * lighter than its hover and, in the light theme, never below the baseline 4.398:1; a disabled button never falls
- * below the baseline at rest (light 3.780:1, dark 8.266:1) in any state. The three changed-target notices (size,
+ * below the baseline at rest (light 3.780:1; dark 8.266:1 by floating-point compositing, read back as 8.235:1
+ * through the same canvas method, which the assertion uses) in any state. The three changed-target notices (size,
  * side, position closed) and the liquidation note are both on top at nine points on first screen, meaning after the
  * enter transition and without scrolling the dialog. The theme comes from the real settings store (`?theme=`), and
  * every cell first checks the root class and the dialog surface colour. Chromium, script-changed data, Playwright
@@ -371,6 +372,23 @@ function readReverse() {
 	for (let element: Element | null = confirm; element; element = element.parentElement) {
 		opacity *= Number.parseFloat(getComputedStyle(element).opacity);
 	}
+	/**
+	 * The element and every ancestor: computed visibility, the opacity product, and any filter or blend mode, which
+	 * fade a box without changing its computed opacity (`backdrop-filter` is not counted).
+	 */
+	const chain = (element: Element | null | undefined) => {
+		if (!element) return null;
+		let product = 1;
+		const problems: string[] = [];
+		if (getComputedStyle(element).visibility !== "visible") problems.push("visibility");
+		for (let node: Element | null = element; node; node = node.parentElement) {
+			const style = getComputedStyle(node);
+			product *= Number.parseFloat(style.opacity);
+			if (style.filter !== "none") problems.push(`filter ${style.filter}`);
+			if (style.mixBlendMode !== "normal") problems.push(`blend ${style.mixBlendMode}`);
+		}
+		return { opacity: Math.round(product * 1000) / 1000, problems };
+	};
 	const style = getComputedStyle(confirm);
 	const fill = over(rgba(style.backgroundColor), surface);
 	const text = over(rgba(style.color), fill);
@@ -394,6 +412,9 @@ function readReverse() {
 		background: style.backgroundColor,
 		opacity: Math.round(opacity * 1000) / 1000,
 		contrast: Math.round(((l1 + 0.05) / (l2 + 0.05)) * 1000) / 1000,
+		ctaChain: chain(confirm)?.problems ?? [],
+		noticeChain: chain(dialog.querySelector('[role="alert"]')),
+		noteChain: chain(dialog.querySelector('[role="note"]')),
 		notice: onTop(dialog.querySelector('[role="alert"]')),
 		note: onTop(dialog.querySelector('[role="note"]')),
 	};
@@ -449,6 +470,7 @@ for (const viewport of REVERSE_WIDTHS) {
 					expect.soft(enabled.rest.surface, `${label} dialog surface`).toBe(await page.evaluate(resolvedBackground, "bg-modal"));
 					expect.soft(enabled.rest.disabled, `${label} enabled`).toBe(false);
 					expect.soft(enabled.rest.background, `${label} colour`).toBe(await page.evaluate(resolvedBackground, fill));
+					expect.soft(enabled.rest.noteChain, `${label} note painted`).toEqual({ opacity: 1, problems: [] });
 					expect.soft(enabled.rest.note, `${label} note on top`).toBe(9);
 					if (desktop) {
 						const states = JSON.stringify([enabled.hover, enabled.press].map(({ contrast, opacity }) => ({ contrast, opacity })));
@@ -462,6 +484,9 @@ for (const viewport of REVERSE_WIDTHS) {
 					await expect(page.locator('[role="dialog"]:visible [role="alert"]')).toBeVisible();
 					const disabled = await readStates(page);
 					expect.soft(disabled.rest.disabled, `${label} disabled by the change`).toBe(true);
+					for (const [state, reading] of [...Object.entries(enabled).map(([s, r]) => [`enabled ${s}`, r] as const), ...Object.entries(disabled).map(([s, r]) => [`disabled ${s}`, r] as const)]) {
+						expect.soft(reading.ctaChain, `${label} ${state}: no filter or blend on the button or an ancestor`).toEqual([]);
+					}
 					for (const [state, reading] of Object.entries(disabled)) {
 						expect
 							.soft(reading.contrast, `${label} disabled ${state} (opacity ${reading.opacity})`)
@@ -482,6 +507,8 @@ for (const viewport of REVERSE_WIDTHS) {
 					await updateFixturePosition(page, "BTC", patch);
 					await expect(page.locator('[role="dialog"]:visible [role="alert"]')).toBeVisible();
 					const reading = await page.evaluate(readReverse);
+					const painted = { opacity: 1, problems: [] };
+					expect.soft([reading.noticeChain, reading.noteChain], `${label} ${notice}: notice and note painted`).toEqual([painted, painted]);
 					expect.soft([reading.notice, reading.note], `${label} ${notice}: notice and note on top`).toEqual([9, 9]);
 				}
 				await closePopups(page);
@@ -522,15 +549,64 @@ function readSwapWarnings(prefixes: readonly string[]) {
 				return hit !== null && (hit === element || element.contains(hit));
 			}).length;
 	};
-	return prefixes.map((prefix) => {
-		const warning = [...dialog.querySelectorAll("p")].find((element) => element.textContent?.trim().startsWith(prefix));
+	/**
+	 * Whether every character of the warning is painted: no line clamp or ellipsis on it or an ancestor, no
+	 * overflowing content in a clipping box, and every text rect inside every clipping ancestor (character Ranges).
+	 */
+	const clipped = (warning: Element) => {
+		const problems: string[] = [];
+		const walker = document.createTreeWalker(warning, NodeFilter.SHOW_TEXT);
+		const rects: DOMRect[] = [];
+		for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+			const text = node.textContent ?? "";
+			for (let index = 0; index < text.length; index += 1) {
+				if (!text[index].trim()) continue;
+				const range = document.createRange();
+				range.setStart(node, index);
+				range.setEnd(node, index + 1);
+				const rect = range.getBoundingClientRect();
+				if (rect.width === 0 || rect.height === 0) problems.push(`«${text[index]}» has no box`);
+				else rects.push(rect);
+			}
+		}
+		for (let element: Element | null = warning; element && element !== document.body; element = element.parentElement) {
+			const style = getComputedStyle(element);
+			if (style.webkitLineClamp !== "none" && style.webkitLineClamp !== "") problems.push(`line clamp ${style.webkitLineClamp}`);
+			if (style.textOverflow === "ellipsis") problems.push("ellipsis");
+			if (!/hidden|clip|auto|scroll/.test(`${style.overflowX} ${style.overflowY}`)) continue;
+			if (element === warning && (element.scrollHeight > element.clientHeight + 1 || element.scrollWidth > element.clientWidth + 1)) {
+				problems.push(`content ${element.scrollWidth}×${element.scrollHeight} in ${element.clientWidth}×${element.clientHeight}`);
+			}
+			if (/auto|scroll/.test(`${style.overflowX} ${style.overflowY}`)) continue;
+			const box = element.getBoundingClientRect();
+			if (rects.some((rect) => rect.left < box.left - 0.5 || rect.right > box.right + 0.5 || rect.top < box.top - 0.5 || rect.bottom > box.bottom + 0.5)) {
+				problems.push(`text outside ${element.tagName.toLowerCase()}`);
+			}
+		}
+		return [...new Set(problems)];
+	};
+	const warnings = prefixes.map((prefix) => ({
+		prefix,
+		warning: [...dialog.querySelectorAll("p")].find((element) => element.textContent?.trim().startsWith(prefix)),
+	}));
+	const scrollers = [...document.querySelectorAll("*")].filter((element) => element.scrollTop > 0);
+	const before = warnings.map(({ prefix, warning }) => {
 		if (!warning) return { prefix, found: false };
 		const box = warning.getBoundingClientRect();
-		const visible = warning.checkVisibility({ visibilityProperty: true, opacityProperty: true });
-		const firstScreen = ninePoints(warning);
+		return {
+			prefix,
+			found: true,
+			visible: warning.checkVisibility({ visibilityProperty: true, opacityProperty: true }),
+			sized: box.width > 0 && box.height > 0,
+			clipped: clipped(warning),
+			firstScreen: ninePoints(warning),
+		};
+	});
+	return before.map((reading, index) => {
+		const warning = warnings[index].warning;
+		if (!warning) return { ...reading, scrolledBeforeFirstScreen: scrollers.length };
 		warning.scrollIntoView({ block: "center", behavior: "instant" });
-		const reachable = ninePoints(warning);
-		return { prefix, found: true, visible, sized: box.width > 0 && box.height > 0, firstScreen, reachable };
+		return { ...reading, scrolledBeforeFirstScreen: scrollers.length, reachable: ninePoints(warning) };
 	});
 }
 
@@ -557,10 +633,12 @@ for (const viewport of SWAP_VIEWPORTS) {
 				const readings = await page.evaluate(readSwapWarnings, combination.warnings);
 				for (const reading of readings) {
 					expect.soft(reading, `${label} «${reading.prefix}» rendered`).toEqual(
-						expect.objectContaining({ found: true, visible: true, sized: true, reachable: 9 }),
+						expect.objectContaining({ found: true, visible: true, sized: true, clipped: [], reachable: 9 }),
 					);
 					if (viewport.firstScreen && "firstScreen" in reading) {
-						expect.soft(reading.firstScreen, `${label} «${reading.prefix}» first screen`).toBe(9);
+						expect
+							.soft([reading.scrolledBeforeFirstScreen, reading.firstScreen], `${label} «${reading.prefix}» first screen, unscrolled`)
+							.toEqual([0, 9]);
 					}
 				}
 				await closePopups(page);

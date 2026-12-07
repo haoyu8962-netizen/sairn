@@ -375,7 +375,7 @@ describe("PositionReverseConfirmationModal", () => {
 		expect(alert?.previousElementSibling?.tagName).toBe("DL");
 		expect(alert?.nextElementSibling).toBe(note);
 		expect(content?.querySelectorAll('[role="alert"]')).toHaveLength(1);
-		expect(note?.className).not.toMatch(/\b(?:invisible|hidden|sr-only)\b/);
+		expect(note?.className).not.toMatch(/(?:^|\s|:)(?:invisible|hidden|sr-only|opacity-0)(?:\s|$)/);
 		expect(note?.getAttribute("aria-hidden")).toBeNull();
 		expect(note?.hasAttribute("hidden")).toBe(false);
 		expect(note?.getAttribute("style") ?? "").not.toMatch(/visibility|display|opacity/);

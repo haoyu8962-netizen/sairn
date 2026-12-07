@@ -104,7 +104,8 @@ function getSwapAskDepth() {
 
 /**
  * Tests change the HYPE/USDC ask depth through `window.__localeDialogsFixture.setSwapAskDepth`, so the Spot Swap
- * quote can turn partial (docs/confirmation-surfaces.md: a warning never moves the Swap button).
+ * quote can turn partial (docs/confirmation-surfaces.md: warnings that hold together are shown together; the Swap
+ * button still moves 33px when one appears, pending an operator decision).
  */
 Object.assign(window, {
 	__localeDialogsFixture: {

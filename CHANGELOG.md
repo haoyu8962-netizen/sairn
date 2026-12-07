@@ -8,12 +8,12 @@ changes, not evidence that a build has been deployed or accepted on real devices
 
 ### Fixed
 
-- Position cards, Reverse and Swap confirmations (UI audit 2026-12-07, batch 4): a phone position card with very
+- Position cards and the Reverse confirmation (UI audit 2026-12-07, batch 4): a phone position card with very
   long values (nine-digit sizes and PNL, long market names) moves PNL to its own row instead of pushing PNL, the
   share button and the arrow out of the card. The Reverse confirmation's button now takes the colour of the side it
   opens (Buy / Long in the buy colour, Sell / Short in the sell colour) instead of always red; disabled, it keeps
-  the neutral disabled colours and no longer fades on hover or press. Nothing about what these dialogs submit
-  changed.
+  the neutral disabled colours and no longer fades on hover or press, and on desktop a press fades no more than a
+  hover. Nothing about what these dialogs submit changed.
 
 ### Added
 
