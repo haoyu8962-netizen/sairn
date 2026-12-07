@@ -321,3 +321,26 @@ pnpm --dir apps/terminal exec playwright test \
 - **历史说明。** 2026-12-07 之前本文「数量校验提示与滑杆手势」一条写「手机端的提示……出现与消失不移动滑杆和按钮（实测两者位置不变）」。同日真实夹具读数否定了其中「按钮」部分，原句已改写；滑杆不动仍成立。批 2 首版本节曾写「默认几何下八种订单的空余至少 42.75px，一到两行反馈不移动按钮」，那是短余额的读数，长余额加持仓时不成立，已由上面的空余表替代。
 
 回归：`order-entry-stability-contract.test.ts`（语法树源码契约）、`trade-form-tp-sl.test.tsx` 与 `trade-form-tp-sl-remount-property.test.tsx`、浏览器 `order-entry-stability.pw.ts`（订单录入配置）。几何只在 Chromium 上由 Playwright 协议输入读取，未在 WebKit、Firefox 或真机上验证。
+
+## 摘要的价格单位与费用行对照（2026-12-08，UI 审查批 7）
+
+**价格单位（已改）。** 审查条目 #5b：桌面摘要与两端共用的 Scale、TWAP 摘要把非 USDC 计价市场的价格和金额写成 `$`（jsdom 复现：现货 Scale 起始价 `$0.123`）。仓库已有的做法是：USDC 市场用美元格式，其他计价币的价格不带 `$`、金额写成两位小数加该币（[History values](trading-toolbar-redesign.md#history-values) 的 Positions 与 Closed PNL 两条、仓位弹窗，以及本文 2026-11-04 一节的手机普通订单摘要）。本次按这条做法改，只改非 USDC 计价市场：
+
+- 计价币取所选市场 `pairName` 的报价部分（与手机摘要的 `priceUnitLabel` 同源），市场未加载时按 USDC（`getOrderSummaryQuoteSymbol`，`lib/trade/order-summary-units.ts`）。
+- 非 USDC：价格（桌面强平价、Scale 起止价、TWAP 触发价与最高/最低价）不带 `$`，按市场价格的小数位；金额（桌面订单价值与所需保证金、Scale 订单价值与保证金）写成两位小数加计价币，如 `150,000.00 USDH`。
+- USDC：与改动前逐字相同（桌面与 Scale、TWAP 仍是 `$`）。手机普通订单的 `USDC` 后缀与桌面 `$` 之间的差异保留，仍是 2026-11-04 一节末尾待运营方决定的事项。
+- 不改：费用行里的金额仍由 `OrderFeeSummaryValue` 写成 `$`（本批文件边界之外，记为后续）；计算、提交、确认弹窗与执行守卫都没有动。
+- 汇总组件自己读所选市场（`useSelectedMarketInfo()`，与 `trade-form-fields.tsx` 同样的做法），因为桌面面板 `trade-panel.tsx` 不在本批的改动范围内；两端渲染同一市场。
+
+测试与采样：`order-summary.test.tsx`、`twap-order-summary.test.tsx`（jsdom，手写期望值，USDH 与 USDC 各一）；`order-summary-units.test.ts`（en-US / de-DE / fr-FR / ar 四种数字格式 × 8 个计价币 × 208 个数值，非 USDC 不出现 `$`、USDC 与 `formatPrice` / `formatUSD` 逐字相同）；浏览器 `order-entry-stability.pw.ts` 的「quote token」用例：手机 320 / 375 / 390px 的 Scale、桌面 1001 / 1100 / 1440px 的限价与 Scale，各在明暗两主题、USDH 与 USDC 两种市场下读值并逐字符检查可见，另有阿语 375px 的手机 Scale 一例。只测了夹具的 `BTC-USDH` 建设者永续与 `BTC-USDC` 永续；现货的非 USDC 报价只在 jsdom 里测过。
+
+**费用行（未改，待运营方决定）。** 审查条目 #5a：手机市价、限价与四种条件单的摘要没有费用行，TWAP 与 Scale 有。现行文档在这一点上互相矛盾：本文「八类订单的最终布局」表格市价一行写摘要包含「费用」，限价与条件单写「同上」或「普通杠杆订单摘要」；而本文 2026-11-04 一节写明官方手机摘要「费用行只在桌面显示」，并且运营方当时要求「移除预估费用行」，[当时的任务记录](work-memory/sessions/2026-11-04-mobile-order-summary-official.md)同样写明已按官方移除。按规则这一项停下，没有改代码。现状对照（2026-12-08 源码）：
+
+| 订单 | 桌面摘要 | 手机摘要 |
+| --- | --- | --- |
+| 市价 | 清算价*、价值、保证金*、预估滑点、最大滑点、费用（吃单 / 挂单费率） | 清算价*、价值、保证金*、滑点（预估 / 最大合一行） |
+| 限价、止损市价、止损限价、止盈市价、止盈限价 | 清算价*、价值、保证金*、费用 | 清算价*、价值、保证金* |
+| TWAP | 时长、约每笔数量、有效的触发价与最高/最低价、费用 | 同桌面（同一组件） |
+| 分段订单 | 起止价、价值、保证金*、预估费用 | 同桌面（同一组件） |
+
+\* 只在杠杆市场显示（现货没有）。

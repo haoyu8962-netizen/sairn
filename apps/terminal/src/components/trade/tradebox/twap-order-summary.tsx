@@ -4,8 +4,9 @@ import type { OrderFeeQuote } from "@/domain/trade/order-fee-quote";
 import { getTwapRuntimeMinutes, getTwapSuborderSize } from "@/domain/trade/twap-details";
 import { cn } from "@/lib/cn";
 import { formatDuration, useNumberFormat } from "@/lib/format";
-import type { MarketKind } from "@/lib/hyperliquid";
+import { type MarketKind, useSelectedMarketInfo } from "@/lib/hyperliquid";
 import { isPositive } from "@/lib/trade/numbers";
+import { formatOrderSummaryPrice, getOrderSummaryQuoteSymbol } from "@/lib/trade/order-summary-units";
 import { getTwapStopPriceLabel } from "@/lib/trade/twap-labels";
 import type { Side } from "@/lib/trade/types";
 import { OrderFeeSummaryValue } from "../components/order-fee-summary-value";
@@ -38,8 +39,12 @@ export function TwapOrderSummary({
 	referencePx,
 	baseToken,
 }: Props) {
-	const { formatPrice, formatToken } = useNumberFormat();
+	const numberFormat = useNumberFormat();
+	const { formatToken } = numberFormat;
 	const { i18n, t } = useLingui();
+	const { data: market } = useSelectedMarketInfo();
+	const quoteSymbol = getOrderSummaryQuoteSymbol(market);
+	const priceOptions = { szDecimals, marketType: marketKind === "spot" ? "spot" : "perp" } as const;
 	const locale = i18n.locale;
 	const minutes = getTwapRuntimeMinutes(twapMinutesNum);
 	const stopPriceLabel = getTwapStopPriceLabel(side, { buy: t`Max Price`, sell: t`Min Price` });
@@ -62,14 +67,14 @@ export function TwapOrderSummary({
 			{isPositive(twapTriggerPriceNum) && (
 				<SummaryRow compact={compact} label={t`Trigger Price`}>
 					<span className="whitespace-nowrap">
-						{formatPrice(twapTriggerPriceNum, { szDecimals, marketType: marketKind === "spot" ? "spot" : "perp" })}
+						{formatOrderSummaryPrice(twapTriggerPriceNum, quoteSymbol, priceOptions, numberFormat)}
 					</span>
 				</SummaryRow>
 			)}
 			{isPositive(twapStopPriceNum) && (
 				<SummaryRow compact={compact} label={stopPriceLabel}>
 					<span className="whitespace-nowrap">
-						{formatPrice(twapStopPriceNum, { szDecimals, marketType: marketKind === "spot" ? "spot" : "perp" })}
+						{formatOrderSummaryPrice(twapStopPriceNum, quoteSymbol, priceOptions, numberFormat)}
 					</span>
 				</SummaryRow>
 			)}

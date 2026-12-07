@@ -856,3 +856,120 @@ test("submits and confirms the TP/SL prices the phone fields show after a breakp
 		Number(sl),
 	]);
 });
+
+/**
+ * Summary units (docs/order-entry-surface-parity.md, 摘要的价格单位, 2026-12-08): a market quoted in another token
+ * (the fixture's `builder-usdh` market) writes the summary's prices as bare numbers and its amounts in USDH on both
+ * surfaces, and a USDC market keeps the dollar format it had. Every character of the read rows is checked as painted.
+ * Input path: Playwright protocol input and rendered readings in Chromium only.
+ */
+const SUMMARY_PHONE_WIDTHS = [320, 375, 390] as const;
+const SUMMARY_DESKTOP_WIDTHS = [1001, 1100, 1440] as const;
+const USDH_AMOUNT = /^[\d,.]+ USDH$/u;
+const DOLLAR_AMOUNT = /^\$[\d,.]+$/u;
+
+function summaryRow(scope: Locator, label: string): Locator {
+	return scope.getByText(label, { exact: true }).locator("xpath=..");
+}
+
+async function summaryValue(scope: Locator, label: string): Promise<string> {
+	return (await summaryRow(scope, label).locator("xpath=./*[last()]").innerText()).trim();
+}
+
+/** The price and amount rows of a summary: every row except the fee row, the only one that writes a rate. */
+async function priceAndAmountRows(scope: Locator): Promise<string[]> {
+	const rows = await scope.evaluate((node) =>
+		[...node.querySelectorAll("span.truncate")].map((label) => label.parentElement?.textContent ?? ""),
+	);
+	const kept = rows.filter((text) => !text.includes("%"));
+	expect(kept.length, "the summary has price and amount rows to read").toBeGreaterThan(1);
+	return kept;
+}
+
+async function fillScale(scope: Locator) {
+	await scope.getByRole("textbox", { name: "Size", exact: true }).fill("1");
+	await scope.getByRole("textbox", { name: "Start Price", exact: true }).fill("95");
+	await scope.getByRole("textbox", { name: "End Price", exact: true }).fill("105");
+}
+
+for (const theme of ["light", "dark"] as const) {
+	for (const width of SUMMARY_PHONE_WIDTHS) {
+		test(`writes the phone scale summary in the market's quote token at ${width}px (${theme})`, async ({ page }) => {
+			await page.setViewportSize({ width, height: 844 });
+			for (const [query, start, end, amount] of [
+				["?market=builder-usdh", "95.000", "105.00", USDH_AMOUNT],
+				["", "$95.000", "$105.00", DOLLAR_AMOUNT],
+			] as const) {
+				await openFixture(page, query, theme);
+				const form = page.locator("[data-fixture-form]");
+				await form.getByRole("button", { name: "Order type", exact: true }).click();
+				await page.getByRole("menuitem", { name: "Scale", exact: true }).click();
+				await fillScale(form);
+				const summary = form.locator('[data-slot="mobile-order-summary"]');
+				await expect(summary.getByText("Start Price", { exact: true })).toBeVisible();
+				await expect.poll(() => summaryValue(summary, "Order Value")).toMatch(amount);
+				expect(await summaryValue(summary, "Start Price")).toBe(start);
+				expect(await summaryValue(summary, "End Price")).toBe(end);
+				expect(await summaryValue(summary, "Margin Req.")).toMatch(amount);
+				if (query) for (const row of await priceAndAmountRows(summary)) expect(row).not.toContain("$");
+				for (const label of ["Start Price", "End Price", "Order Value", "Margin Req."])
+					expect(await clippedCharacters(summaryRow(summary, label)), `${label} ${query || "USDC"}`).toEqual([]);
+			}
+		});
+	}
+
+	for (const width of SUMMARY_DESKTOP_WIDTHS) {
+		test(`writes the desktop limit and scale summaries in the market's quote token at ${width}px (${theme})`, async ({
+			page,
+		}) => {
+			await page.setViewportSize({ width, height: 1000 });
+			for (const [query, usdh] of [
+				["?quiet-audit&market=builder-usdh", true],
+				["?quiet-audit", false],
+			] as const) {
+				await openFixture(page, query, theme);
+				const panel = page.locator('[data-panel="tradingInterface"]');
+				const header = panel.locator('[data-slot="trade-panel-header"]');
+				await expect(header).toBeVisible();
+				await header.getByRole("button", { name: "Limit", exact: true }).click();
+				await panel.getByRole("textbox", { name: "Size", exact: true }).fill("1");
+				const limitSummary = panel.getByText("Order Value", { exact: true }).locator("xpath=../..");
+				const amount = usdh ? USDH_AMOUNT : DOLLAR_AMOUNT;
+				await expect.poll(() => summaryValue(limitSummary, "Order Value")).toMatch(amount);
+				expect(await summaryValue(limitSummary, "Margin Req.")).toMatch(amount);
+				if (usdh) for (const row of await priceAndAmountRows(limitSummary)) expect(row).not.toContain("$");
+				for (const label of ["Order Value", "Margin Req."])
+					expect(await clippedCharacters(summaryRow(limitSummary, label)), `${label} ${query}`).toEqual([]);
+
+				await header.getByRole("button", { name: /^Advanced order types(?:: .+)?$/u }).click();
+				await page.getByRole("menuitem", { name: "Scale", exact: true }).click();
+				await fillScale(panel);
+				const scaleSummary = panel.getByText("Order Value", { exact: true }).locator("xpath=../..");
+				await expect.poll(() => summaryValue(scaleSummary, "Start Price")).toBe(usdh ? "95.000" : "$95.000");
+				expect(await summaryValue(scaleSummary, "End Price")).toBe(usdh ? "105.00" : "$105.00");
+				expect(await summaryValue(scaleSummary, "Order Value")).toMatch(amount);
+				if (usdh) for (const row of await priceAndAmountRows(scaleSummary)) expect(row).not.toContain("$");
+				for (const label of ["Start Price", "End Price", "Order Value"])
+					expect(await clippedCharacters(summaryRow(scaleSummary, label)), `${label} ${query}`).toEqual([]);
+			}
+		});
+	}
+}
+
+test("writes the phone scale summary in USDH in Arabic at 375px", async ({ page }) => {
+	await page.setViewportSize({ width: 375, height: 844 });
+	await openFixture(page, "?market=builder-usdh&locale=ar");
+	await expect(page.locator("html")).toHaveAttribute("dir", "rtl");
+	const form = page.locator("[data-fixture-form]");
+	await form.locator('[data-slot="mobile-order-type-trigger"], button[aria-haspopup="menu"]').first().click();
+	await page.getByRole("menuitem").last().click();
+	const scale = form.locator('[data-slot="trade-scale-fields"]');
+	await expect(scale).toBeVisible();
+	await form.getByRole("textbox").first().fill("1");
+	await scale.getByRole("textbox").nth(0).fill("95");
+	await scale.getByRole("textbox").nth(1).fill("105");
+	const summary = form.locator('[data-slot="mobile-order-summary"]');
+	await expect.poll(() => summary.innerText()).toContain("USDH");
+	for (const row of await priceAndAmountRows(summary)) expect(row).not.toContain("$");
+	expect(await clippedCharacters(summary)).toEqual([]);
+});

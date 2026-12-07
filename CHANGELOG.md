@@ -263,6 +263,13 @@ changes, not evidence that a build has been deployed or accepted on real devices
   update during a size-slider drag no longer moves the slider; the Swap entry beside the desktop balance no longer
   makes that row taller; and the TWAP duration inputs wrap onto two rows instead of shrinking to a few pixels in
   long translations.
+- Order summaries of a market quoted in another token (a HIP-3 market settled in USDH, a spot pair quoted in
+  USDH, 2026-12-07 UI audit, batch 7): the desktop summary's liquidation price and the Scale and TWAP prices on
+  both surfaces are no longer written as dollars, and the desktop order value and margin and the Scale order value
+  and margin are written in that token (`150,000.00 USDH`), as the phone summary already wrote them. USDC markets
+  keep their dollar format, and the estimated fee amount is still written in dollars. The phone summary of market,
+  limit and the four trigger orders still shows no fee row: the current documents disagree on whether it should,
+  so that waits for an operator decision.
 - The PNL share dialog no longer shows a thin rectangular frame around the share card and its buttons.
 - The PNL share card shows long entry and mark prices in full where they fit: the saved image divides the row by
   the width each price needs instead of two fixed columns, and the desktop preview leaves the two prices more room.

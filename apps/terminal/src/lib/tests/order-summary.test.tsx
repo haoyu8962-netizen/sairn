@@ -12,6 +12,14 @@ import { createI18nRoot } from "./harness/react";
 Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
 
 const numberFormatSetting = vi.hoisted(() => ({ locale: "en-US" }));
+const selectedMarket = vi.hoisted(() => ({
+	current: undefined as { pairName: string; kind: "perp" | "spot" | "builderPerp" } | undefined,
+}));
+
+vi.mock("@/lib/hyperliquid", async (importOriginal) => ({
+	...(await importOriginal<typeof import("@/lib/hyperliquid")>()),
+	useSelectedMarketInfo: () => ({ data: selectedMarket.current }),
+}));
 
 vi.mock("@/stores/use-global-settings-store", async (importOriginal) => ({
 	...(await importOriginal<typeof import("@/stores/use-global-settings-store")>()),
@@ -60,6 +68,7 @@ describe("OrderSummary information rows", () => {
 
 	beforeEach(() => {
 		numberFormatSetting.locale = "en-US";
+		selectedMarket.current = undefined;
 		container = document.createElement("div");
 		document.body.appendChild(container);
 		root = createI18nRoot(container);
@@ -249,5 +258,72 @@ describe("OrderSummary information rows", () => {
 		numberFormatSetting.locale = "fr-FR";
 		act(() => notifyNumberFormatChange());
 		expect(getRowValue(container, "Est. Fee")).toBe("0,0190% ($1 900,00)");
+	});
+	it("writes a non-USDC market's prices without a dollar sign and its amounts in the quote token", () => {
+		selectedMarket.current = { pairName: "TSLA-USDH", kind: "builderPerp" };
+		act(() => root.render(<OrderSummary {...baseProps} orderType="limit" marketKind="builderPerp" />));
+
+		expect(getRowValue(container, "Liq. Price")).toBe("65.000");
+		expect(getRowValue(container, "Order Value")).toBe("150,000.00 USDH");
+		expect(getRowValue(container, "Margin Req.")).toBe("12,000.00 USDH");
+		expect(container.textContent).not.toContain("$");
+	});
+
+	it("keeps the dollar format of a USDC market", () => {
+		selectedMarket.current = { pairName: "HYPE-USDC", kind: "perp" };
+		act(() => root.render(<OrderSummary {...baseProps} orderType="limit" />));
+
+		expect(getRowValue(container, "Liq. Price")).toBe("$65.000");
+		expect(getRowValue(container, "Order Value")).toBe("$150,000.00");
+		expect(getRowValue(container, "Margin Req.")).toBe("$12,000.00");
+	});
+
+	it("writes a non-USDC spot scale in the quote token", () => {
+		selectedMarket.current = { pairName: "HYPE/USDH", kind: "spot" };
+		act(() =>
+			root.render(
+				<ScaleOrderSummary
+					compact
+					marketKind="spot"
+					scaleStart={0.123}
+					scaleEnd={0.456}
+					scaleLevels={4}
+					scaleSkew={1}
+					orderValue={400}
+					marginRequired={0}
+					feeQuote={baseProps.takerFeeQuote}
+					szDecimals={5}
+				/>,
+			),
+		);
+
+		expect(getRowValue(container, "Start Price")).toBe("0.123");
+		expect(getRowValue(container, "End Price")).toBe("0.456");
+		expect(getRowValue(container, "Order Value")).toBe("400.00 USDH");
+	});
+
+	it("writes a non-USDC perpetual scale margin in the quote token and keeps a USDC scale in dollars", () => {
+		selectedMarket.current = { pairName: "TSLA-USDH", kind: "builderPerp" };
+		const scaleProps = {
+			scaleStart: 95,
+			scaleEnd: 105,
+			scaleLevels: 4,
+			scaleSkew: 1,
+			orderValue: 400,
+			marginRequired: 40,
+			feeQuote: baseProps.takerFeeQuote,
+			szDecimals: 2,
+		} as const;
+		act(() => root.render(<ScaleOrderSummary {...scaleProps} marketKind="builderPerp" />));
+		expect(getRowValue(container, "Start Price")).toBe("95.000");
+		expect(getRowValue(container, "End Price")).toBe("105.00");
+		expect(getRowValue(container, "Margin Req.")).toBe("40.00 USDH");
+
+		selectedMarket.current = { pairName: "HYPE-USDC", kind: "perp" };
+		act(() => root.render(<ScaleOrderSummary {...scaleProps} />));
+		expect(getRowValue(container, "Start Price")).toBe("$95.000");
+		expect(getRowValue(container, "End Price")).toBe("$105.00");
+		expect(getRowValue(container, "Order Value")).toBe("$400.00");
+		expect(getRowValue(container, "Margin Req.")).toBe("$40.00");
 	});
 });
