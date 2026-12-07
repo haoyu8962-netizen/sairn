@@ -2546,6 +2546,27 @@ for (const viewport of LONG_POSITION_VIEWPORTS) {
 					const label = `${surface} ${locale} ${theme}`;
 					expect
 						.soft(
+							await page.evaluate(() => {
+								const card = document.querySelector('[data-panel="mobileAccount"] [data-account-card]');
+								const probe = document.createElement("div");
+								probe.className = "bg-surface";
+								document.body.append(probe);
+								const surfaceColour = getComputedStyle(probe).backgroundColor;
+								probe.remove();
+								return {
+									dark: document.documentElement.classList.contains("dark"),
+									light: document.documentElement.classList.contains("light"),
+									cardIsSurface: card ? getComputedStyle(card).backgroundColor === surfaceColour : false,
+									surfaceColour,
+								};
+							}),
+							`${label} theme`,
+						)
+						.toEqual(
+							expect.objectContaining({ dark: theme === "dark", light: theme === "light", cardIsSurface: true }),
+						);
+					expect
+						.soft(
 							await page.evaluate(phonePnlProblems, { cards: LONG_POSITION_CARDS, longest: null, layout: "any" as const }),
 							label,
 						)

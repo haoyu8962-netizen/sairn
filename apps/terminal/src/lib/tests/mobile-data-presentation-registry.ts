@@ -510,6 +510,7 @@ export const REVIEWED_PRESENTATION: Record<string, ReviewedPresentation> = {
 			"text-error": 1,
 			"text-icon-error": 1,
 			"text-market-close-danger": 1,
+			"bg-market-close-danger-disabled": 1,
 		},
 		copy: {
 			Unavailable: "static-copy",
@@ -523,7 +524,7 @@ export const REVIEWED_PRESENTATION: Record<string, ReviewedPresentation> = {
 			"static-copy": "The estimated liquidation price of a reverse order is always shown as unavailable.",
 			"risk-disclosure": "Static irreversibility wording and the static note on the missing liquidation estimate.",
 			"destructive-action":
-				"The short side of the direction change. The confirm control takes the buy or sell colour of the side the reverse opens from the order buttons' variant classes (lib/ui/trading-cta.ts, docs/confirmation-surfaces.md 2026-12-07), not a status tone.",
+				"The short side of the direction change. The confirm control takes the buy or sell colour of the side the reverse opens from the order buttons' variant classes (lib/ui/trading-cta.ts, docs/confirmation-surfaces.md 2026-12-07), not a status tone; while disabled it keeps the baseline neutral disabled fill.",
 		},
 	},
 	"trade/positions/position-reverse-confirmation-controller.tsx": {

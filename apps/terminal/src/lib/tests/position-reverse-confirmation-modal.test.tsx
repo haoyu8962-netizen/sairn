@@ -32,12 +32,12 @@ vi.mock("@sairn/ui", () => ({
 	Button: ({
 		children,
 		focusableWhenDisabled: _focusableWhenDisabled,
-		intent: _intent,
+		intent,
 		size: _size,
 		variant: _variant,
 		...props
 	}: { children: ReactNode } & Record<string, unknown>) =>
-		createElement("button", { type: "button", ...props }, children),
+		createElement("button", { type: "button", "data-intent": intent, ...props }, children),
 	ModalContent: ({ children, ...props }: { children: ReactNode } & Record<string, unknown>) =>
 		createElement("div", props, children),
 	ModalDescription: ({ children, ...props }: { children: ReactNode } & Record<string, unknown>) =>
@@ -319,7 +319,7 @@ describe("PositionReverseConfirmationModal", () => {
 		expect(alert?.getAttribute("aria-live")).toBe("assertive");
 		expect(alert?.className).toContain("rounded-16");
 		expect(alert?.className).toContain("border-stroke-error-weak");
-		expect(alert?.closest("[data-reverse-notice-slot]")?.previousElementSibling?.tagName).toBe("DL");
+		expect(alert?.previousElementSibling?.tagName).toBe("DL");
 		expect(getButton(container, "Sell / Short").textContent).toBe("Sell / Short");
 	});
 
@@ -343,52 +343,74 @@ describe("PositionReverseConfirmationModal", () => {
 		const confirm = getButton(container, label);
 		const classes = confirm.className.split(/\s+/);
 		expect(confirm.getAttribute("data-reverse-cta")).toBe(variant);
+		expect(confirm.getAttribute("data-intent")).toBe(variant === "buy" ? "neutral" : "error");
 		expect(classes).toContain(fill);
-		expect(classes.filter((token) => token.includes("market-close-danger"))).toEqual([]);
+		expect(
+			classes.filter((token) => token.includes("market-close-danger") && !token.startsWith("data-disabled:")),
+		).toEqual([]);
 		expect(classes).toContain("!transition-none");
 		expect(confirm.textContent).toBe(label);
 	});
 
-	it("puts a changed-position notice in the liquidation note's slot, so the dialog keeps its height", () => {
-		const render = (notice?: string) =>
+	it("keeps the liquidation note visible next to a changed-position notice, and lets the notice not gate the click", () => {
+		const onConfirm = vi.fn();
+		act(() =>
+			root.render(
+				<PositionReverseConfirmationModal
+					open
+					marketLabel="BTC"
+					currentDirection="long"
+					reverseSizeLabel="0.020 BTC"
+					notice="Trading data changed while this dialog was open. Close and reopen it before submitting."
+					onOpenChange={vi.fn()}
+					onConfirm={onConfirm}
+				/>,
+			),
+		);
+
+		const alert = container.querySelector<HTMLElement>('[role="alert"]');
+		const note = container.querySelector<HTMLElement>('[role="note"]');
+		const content = alert?.parentElement;
+		expect(alert?.previousElementSibling?.tagName).toBe("DL");
+		expect(alert?.nextElementSibling).toBe(note);
+		expect(content?.querySelectorAll('[role="alert"]')).toHaveLength(1);
+		expect(note?.className).not.toMatch(/\b(?:invisible|hidden|sr-only)\b/);
+		expect(note?.getAttribute("aria-hidden")).toBeNull();
+		const confirm = getButton(container, "Sell / Short");
+		expect(confirm.disabled).toBe(false);
+		act(() => confirm.click());
+		expect(onConfirm).toHaveBeenCalledOnce();
+	});
+
+	it.each(["long", "short"] as const)(
+		"keeps the %s reversal's disabled button on the neutral disabled colours, without hover or press fading",
+		(current) => {
 			act(() =>
 				root.render(
 					<PositionReverseConfirmationModal
 						open
 						marketLabel="BTC"
-						currentDirection="long"
+						currentDirection={current}
 						reverseSizeLabel="0.020 BTC"
-						notice={notice}
-						isConfirmDisabled={notice !== undefined}
+						isConfirmDisabled
 						onOpenChange={vi.fn()}
 						onConfirm={vi.fn()}
 					/>,
 				),
 			);
-		const cell = ["col-start-1", "row-start-1"];
-
-		render();
-		let slot = container.querySelector<HTMLElement>("[data-reverse-notice-slot]");
-		let note = slot?.querySelector<HTMLElement>('[role="note"]');
-		expect(slot?.classList).toContain("grid");
-		expect(slot?.children).toHaveLength(1);
-		expect([...(note?.classList ?? [])]).toEqual(expect.arrayContaining(cell));
-		expect(note?.classList.contains("invisible")).toBe(false);
-		expect(note?.getAttribute("aria-hidden")).toBeNull();
-
-		render("Trading data changed while this dialog was open. Close and reopen it before submitting.");
-		slot = container.querySelector<HTMLElement>("[data-reverse-notice-slot]");
-		note = slot?.querySelector<HTMLElement>('[role="note"]');
-		const alert = slot?.querySelector<HTMLElement>('[role="alert"]');
-		expect(slot?.children).toHaveLength(2);
-		expect([...(alert?.classList ?? [])]).toEqual(expect.arrayContaining([...cell, "self-start"]));
-		expect(note?.classList.contains("invisible")).toBe(true);
-		expect(note?.getAttribute("aria-hidden")).toBe("true");
-		const unavailable = [...container.querySelectorAll<HTMLElement>("dl > div")]
-			.find((row) => row.textContent?.includes("Estimated Liquidation Price"))
-			?.querySelector("dd");
-		expect(unavailable?.getAttribute("aria-describedby")).toBe(note?.id);
-	});
+			const confirm = getButton(container, current === "long" ? "Sell / Short" : "Buy / Long");
+			const classes = confirm.className.split(/\s+/);
+			expect(classes).toEqual(
+				expect.arrayContaining([
+					"data-disabled:!bg-market-close-danger-disabled",
+					"data-disabled:!text-market-close-muted",
+					"data-disabled:hover:!opacity-100",
+					"data-disabled:active:!opacity-100",
+				]),
+			);
+			expect(classes.filter((token) => /^(?:hover|active):(?!not-data-disabled)/.test(token))).toEqual([]);
+		},
+	);
 
 	it("wraps long market names and reverse quantities instead of truncating them", () => {
 		act(() =>

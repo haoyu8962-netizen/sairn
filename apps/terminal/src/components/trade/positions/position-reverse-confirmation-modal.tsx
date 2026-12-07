@@ -12,6 +12,9 @@ import {
 import { getTradingCtaClass, getTradingCtaIntent } from "@/lib/ui/trading-cta";
 import { TradingActionButton } from "../components/trading-action-button";
 
+const REVERSE_CONFIRM_DISABLED_CLASS =
+	"data-disabled:!bg-market-close-danger-disabled data-disabled:!text-market-close-muted data-disabled:hover:!opacity-100 data-disabled:active:!opacity-100";
+
 export interface PositionReverseConfirmationModalProps {
 	open: boolean;
 	marketLabel: string;
@@ -106,29 +109,24 @@ export function PositionReverseConfirmationModal({
 					/>
 				</dl>
 
-				<div data-reverse-notice-slot className="grid">
-					<p
-						id={unavailableDescriptionId}
-						role="note"
-						aria-hidden={notice ? true : undefined}
-						className={cn(
-							"col-start-1 row-start-1 rounded-[8px] border border-transparent bg-market-close-card px-3 py-2.5 text-xs leading-[17px] text-market-close-muted",
-							notice && "invisible",
-						)}
+				{notice && (
+					<div
+						role="alert"
+						aria-live="assertive"
+						className="flex items-start gap-2 rounded-16 border border-stroke-error-weak bg-error-soft px-3 py-2.5 text-xs text-error"
 					>
-						{t`A reliable pre-trade liquidation price is not available for a reverse order. Review the resulting position after execution.`}
-					</p>
-					{notice && (
-						<div
-							role="alert"
-							aria-live="assertive"
-							className="col-start-1 row-start-1 flex items-start gap-2 self-start rounded-16 border border-stroke-error-weak bg-error-soft px-3 py-2.5 text-xs text-error"
-						>
-							<WarningIcon className="mt-0.5 size-3.5 shrink-0 text-icon-error" weight="fill" aria-hidden="true" />
-							<span className="leading-[17px]">{notice}</span>
-						</div>
-					)}
-				</div>
+						<WarningIcon className="mt-0.5 size-3.5 shrink-0 text-icon-error" weight="fill" aria-hidden="true" />
+						<span className="leading-relaxed">{notice}</span>
+					</div>
+				)}
+
+				<p
+					id={unavailableDescriptionId}
+					role="note"
+					className="rounded-[8px] bg-market-close-card px-3 py-2.5 text-xs leading-[17px] text-market-close-muted"
+				>
+					{t`A reliable pre-trade liquidation price is not available for a reverse order. Review the resulting position after execution.`}
+				</p>
 			</ModalContent>
 
 			<ModalFooter className="flex-col items-stretch gap-2 px-4 pt-4 pb-4 min-[1001px]:px-6 min-[1001px]:pb-6">
@@ -142,6 +140,7 @@ export function PositionReverseConfirmationModal({
 					className={cn(
 						"min-h-11 w-full !rounded-[10px] px-3 text-[13px] font-bold !shadow-none !transition-none min-[1001px]:min-h-10 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-market-close-focus active:not-data-disabled:scale-100 data-disabled:cursor-not-allowed",
 						getTradingCtaClass(ctaVariant),
+						REVERSE_CONFIRM_DISABLED_CLASS,
 					)}
 					disabled={isConfirmDisabled}
 				>

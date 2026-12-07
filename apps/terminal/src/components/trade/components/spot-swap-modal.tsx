@@ -58,52 +58,6 @@ import { TradingActionButton } from "./trading-action-button";
 
 const DEFAULT_SWAP_SLIPPAGE_PERCENT = DEFAULT_SWAP_SLIPPAGE_BPS / 100;
 
-type SwapWarningId = "restricted" | "insufficient" | "minimum" | "partial" | "no-pair" | "no-liquidity";
-
-interface SwapWarningState {
-	tradeRestricted: boolean;
-	insufficientBalance: boolean;
-	belowMinimumNotional: boolean;
-	partialFill: boolean;
-	noPairAvailable: boolean;
-	quoteUnavailable: boolean;
-}
-
-/**
- * The swap shows one warning at a time, in one slot that every warning occupies (docs/confirmation-surfaces.md,
- * warnings never move the Swap button): the slot keeps the height of the tallest warning, so a warning appearing,
- * changing or disappearing never resizes the centred dialog.
- */
-function getActiveSwapWarning(state: SwapWarningState): SwapWarningId | null {
-	if (state.tradeRestricted) return "restricted";
-	if (state.insufficientBalance) return "insufficient";
-	if (state.belowMinimumNotional) return "minimum";
-	if (state.partialFill) return "partial";
-	if (state.noPairAvailable) return "no-pair";
-	if (state.quoteUnavailable) return "no-liquidity";
-	return null;
-}
-
-interface SwapWarningProps {
-	warning: SwapWarningId;
-	activeId: SwapWarningId | null;
-	children: React.ReactNode;
-}
-
-function SwapWarning({ warning, activeId, children }: SwapWarningProps) {
-	const active = warning === activeId;
-	return (
-		<div
-			data-swap-warning={warning}
-			data-active={active || undefined}
-			aria-hidden={active ? undefined : true}
-			className={cn("col-start-1 row-start-1 min-w-0", !active && "invisible")}
-		>
-			{children}
-		</div>
-	);
-}
-
 function isSubmissionSessionCurrent(
 	submission: { readonly current: object | null },
 	live: { readonly current: object | null },
@@ -451,14 +405,6 @@ function SpotSwapModalContent({ initialFromToken, initialToToken, mode, opening,
 	const quoteUnavailable = hasPositiveAmount && Boolean(spotMarket) && Boolean(liveOrderbook) && !quote;
 	const belowMinimumNotional = Boolean(quote?.isBelowMinimumNotional);
 	const partialFill = Boolean(quote?.isPartial);
-	const activeWarning = getActiveSwapWarning({
-		tradeRestricted,
-		insufficientBalance,
-		belowMinimumNotional,
-		partialFill,
-		noPairAvailable: Boolean(noPairAvailable),
-		quoteUnavailable,
-	});
 	const canSubmit =
 		!tradingActionsBlocked &&
 		accountDataReady &&
@@ -611,64 +557,62 @@ function SpotSwapModalContent({ initialFromToken, initialToToken, mode, opening,
 						</div>
 					)}
 
-					<div data-swap-warning-slot className="grid">
-						<SwapWarning warning="restricted" activeId={activeWarning}>
-							<div className="flex items-start gap-2 rounded-16 border border-stroke-warning-weak bg-warning-soft p-2.5">
-								<WarningIcon className="mt-0.5 size-3.5 shrink-0 text-icon-warning" />
-								<p className="text-xs text-warning">{t(TRADE_PANEL_LABELS.regionRestricted)}</p>
-							</div>
-						</SwapWarning>
+					{tradeRestricted && (
+						<div className="flex items-start gap-2 rounded-16 border border-stroke-warning-weak bg-warning-soft p-2.5">
+							<WarningIcon className="mt-0.5 size-3.5 shrink-0 text-icon-warning" />
+							<p className="text-xs text-warning">{t(TRADE_PANEL_LABELS.regionRestricted)}</p>
+						</div>
+					)}
 
-						<SwapWarning warning="insufficient" activeId={activeWarning}>
-							<div className="flex items-start gap-2 p-2.5 bg-warning-soft border border-stroke-warning-weak rounded-8">
-								<WarningIcon className="size-3.5 text-warning shrink-0 mt-0.5" />
-								<p className="text-xs text-warning">
-									<Trans>
-										Insufficient <AssetDisplay coin={fromToken} isToken hideIcon /> balance
-									</Trans>
-								</p>
-							</div>
-						</SwapWarning>
+					{insufficientBalance && (
+						<div className="flex items-start gap-2 p-2.5 bg-warning-soft border border-stroke-warning-weak rounded-8">
+							<WarningIcon className="size-3.5 text-warning shrink-0 mt-0.5" />
+							<p className="text-xs text-warning">
+								<Trans>
+									Insufficient <AssetDisplay coin={fromToken} isToken hideIcon /> balance
+								</Trans>
+							</p>
+						</div>
+					)}
 
-						<SwapWarning warning="minimum" activeId={activeWarning}>
-							<div className="flex items-start gap-2 rounded-8 border border-stroke-warning-weak bg-warning-soft p-2.5">
-								<WarningIcon className="mt-0.5 size-3.5 shrink-0 text-warning" />
-								<p className="text-xs text-warning">
-									<Trans>Minimum order value is {ORDER_MIN_NOTIONAL_USD} USDC after size rounding.</Trans>
-								</p>
-							</div>
-						</SwapWarning>
+					{belowMinimumNotional && !insufficientBalance && (
+						<div className="flex items-start gap-2 rounded-8 border border-stroke-warning-weak bg-warning-soft p-2.5">
+							<WarningIcon className="mt-0.5 size-3.5 shrink-0 text-warning" />
+							<p className="text-xs text-warning">
+								<Trans>Minimum order value is {ORDER_MIN_NOTIONAL_USD} USDC after size rounding.</Trans>
+							</p>
+						</div>
+					)}
 
-						<SwapWarning warning="partial" activeId={activeWarning}>
-							<div className="flex items-start gap-2 rounded-8 border border-stroke-warning-weak bg-warning-soft p-2.5">
-								<WarningIcon className="mt-0.5 size-3.5 shrink-0 text-warning" />
-								<p className="text-xs text-warning">
-									<Trans>Available order book liquidity can only fill part of this swap.</Trans>
-								</p>
-							</div>
-						</SwapWarning>
+					{partialFill && !insufficientBalance && (
+						<div className="flex items-start gap-2 rounded-8 border border-stroke-warning-weak bg-warning-soft p-2.5">
+							<WarningIcon className="mt-0.5 size-3.5 shrink-0 text-warning" />
+							<p className="text-xs text-warning">
+								<Trans>Available order book liquidity can only fill part of this swap.</Trans>
+							</p>
+						</div>
+					)}
 
-						<SwapWarning warning="no-pair" activeId={activeWarning}>
-							<div className="flex items-start gap-2 p-2.5 bg-warning-soft border border-stroke-warning-weak rounded-8">
-								<WarningIcon className="size-3.5 text-warning shrink-0 mt-0.5" />
-								<p className="text-xs text-warning">
-									<Trans>
-										No trading pair available for <AssetDisplay coin={fromToken} isToken hideIcon />/
-										<AssetDisplay coin={toToken} isToken hideIcon />
-									</Trans>
-								</p>
-							</div>
-						</SwapWarning>
+					{noPairAvailable && (
+						<div className="flex items-start gap-2 p-2.5 bg-warning-soft border border-stroke-warning-weak rounded-8">
+							<WarningIcon className="size-3.5 text-warning shrink-0 mt-0.5" />
+							<p className="text-xs text-warning">
+								<Trans>
+									No trading pair available for <AssetDisplay coin={fromToken} isToken hideIcon />/
+									<AssetDisplay coin={toToken} isToken hideIcon />
+								</Trans>
+							</p>
+						</div>
+					)}
 
-						<SwapWarning warning="no-liquidity" activeId={activeWarning}>
-							<div className="flex items-start gap-2 rounded-8 border border-stroke-warning-weak bg-warning-soft p-2.5">
-								<WarningIcon className="mt-0.5 size-3.5 shrink-0 text-warning" />
-								<p className="text-xs text-warning">
-									<Trans>No liquidity was available within the {DEFAULT_SWAP_SLIPPAGE_PERCENT}% slippage limit.</Trans>
-								</p>
-							</div>
-						</SwapWarning>
-					</div>
+					{quoteUnavailable && (
+						<div className="flex items-start gap-2 rounded-8 border border-stroke-warning-weak bg-warning-soft p-2.5">
+							<WarningIcon className="mt-0.5 size-3.5 shrink-0 text-warning" />
+							<p className="text-xs text-warning">
+								<Trans>No liquidity was available within the {DEFAULT_SWAP_SLIPPAGE_PERCENT}% slippage limit.</Trans>
+							</p>
+						</div>
+					)}
 
 					<TradingActionButton
 						onClick={handleSubmit}

@@ -275,61 +275,31 @@ describe("SpotSwapModal submission", () => {
 		expect(confirm().disabled).toBe(true);
 		act(() => confirm().click());
 		expect(mocks.submitOrder).not.toHaveBeenCalled();
-		const shown = container.querySelector("[data-swap-warning][data-active]");
-		expect(shown?.textContent?.includes("Trading is not available in your region") ?? false).toBe(geo.tradeRestricted);
+		expect(container.textContent?.includes("Trading is not available in your region")).toBe(geo.tradeRestricted);
 	});
 
-	it("keeps every warning in one slot before the Swap button and shows only the first one that applies", () => {
-		function slotState() {
-			const slot = container.querySelector("[data-swap-warning-slot]");
-			if (!slot) throw new Error("Expected the swap warning slot");
-			const items = [...slot.children];
-			return {
-				ids: items.map((item) => item.getAttribute("data-swap-warning")),
-				active: items
-					.filter((item) => item.hasAttribute("data-active"))
-					.map((item) => item.getAttribute("data-swap-warning")),
-				hiddenAreInvisible: items
-					.filter((item) => !item.hasAttribute("data-active"))
-					.every((item) => item.classList.contains("invisible") && item.getAttribute("aria-hidden") === "true"),
-				stacked: items.every(
-					(item) => item.classList.contains("col-start-1") && item.classList.contains("row-start-1"),
-				),
-				beforeButton: Boolean(slot.compareDocumentPosition(confirm()) & Node.DOCUMENT_POSITION_FOLLOWING),
-			};
-		}
-		const ids = ["restricted", "insufficient", "minimum", "partial", "no-pair", "no-liquidity"];
+	it("shows every warning that applies at once, never only the first", () => {
+		mocks.bookLevels = [[{ px: "24.9", sz: "500" }], [{ px: "25", sz: "0.1" }]];
 		const amount = container.querySelector<HTMLInputElement>('input[aria-label="Swap amount"]');
 		if (!amount) throw new Error("Expected the swap amount input");
+		act(() => setInputValue(amount, "9"));
 
-		expect(slotState()).toEqual({ ids, active: [], hiddenAreInvisible: true, stacked: true, beforeButton: true });
+		expect(container.textContent).toContain("Minimum order value is");
+		expect(container.textContent).toContain("Available order book liquidity can only fill part of this swap.");
+		expect(confirm().disabled).toBe(true);
 
-		mocks.bookLevels = [[{ px: "24.9", sz: "500" }], [{ px: "25", sz: "1" }]];
-		act(() => setInputValue(amount, "99"));
-		expect(slotState()).toEqual({
-			ids,
-			active: ["partial"],
-			hiddenAreInvisible: true,
-			stacked: true,
-			beforeButton: true,
-		});
-		expect(container.querySelector("[data-active] p")?.textContent).toBe(
-			"Available order book liquidity can only fill part of this swap.",
-		);
+		act(() => root.unmount());
+		mocks.spotTotal = "1";
+		mocks.bookLevels = [[{ px: "24.9", sz: "500" }], []];
+		root = createI18nRoot(container);
+		act(() => root.render(createElement(SpotSwapModal)));
+		const nextAmount = container.querySelector<HTMLInputElement>('input[aria-label="Swap amount"]');
+		if (!nextAmount) throw new Error("Expected the swap amount input");
+		act(() => setInputValue(nextAmount, "100"));
 
-		act(() => {
-			mocks.geo = { actionsBlocked: true, tradeRestricted: true };
-			for (const listener of mocks.geoListeners) listener();
-		});
-		expect(slotState().active).toEqual(["restricted"]);
-
-		act(() => {
-			mocks.geo = { actionsBlocked: false, tradeRestricted: false };
-			for (const listener of mocks.geoListeners) listener();
-		});
-		mocks.bookLevels = [[{ px: "24.9", sz: "500" }], [{ px: "25", sz: "500" }]];
-		act(() => setInputValue(amount, "100"));
-		expect(slotState()).toEqual({ ids, active: [], hiddenAreInvisible: true, stacked: true, beforeButton: true });
+		expect(container.textContent).toContain("Insufficient");
+		expect(container.textContent).toContain("No liquidity was available within the");
+		expect(confirm().disabled).toBe(true);
 	});
 
 	it("names the swapped tokens as tokens, never by a market with the same coin", () => {

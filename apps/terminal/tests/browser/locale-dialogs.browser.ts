@@ -1,17 +1,6 @@
 import type { PositionMarketCloseRef } from "@/components/trade/positions/position-dialog-types";
 import { usePositionMarketCloseActions } from "@/stores/use-global-modal-store";
-import { useSyncExternalStore } from "react";
-import {
-	ORDER_FEE_RATE_MAKER,
-	ORDER_FEE_RATE_SPOT_MAKER,
-	ORDER_FEE_RATE_SPOT_TAKER,
-	ORDER_FEE_RATE_TAKER,
-} from "@/config/trade";
-import {
-	useMarkets as useFixtureMarkets,
-	useMarketsInfo as useFixtureMarketsInfo,
-	useSubscription as useFixtureSubscription,
-} from "./account-tables.browser";
+import { useMarkets as useFixtureMarkets } from "./account-tables.browser";
 
 export * from "../../src/lib/hyperliquid/index";
 export * from "../../src/hooks/trade/use-account-overview";
@@ -31,7 +20,7 @@ export * from "../../src/hooks/trade/use-order-history";
 export * from "../../src/hooks/trade/use-funding-history";
 export * from "../../src/hooks/trade/use-user-funding";
 export * from "../../src/hooks/trade/use-history-csv-export";
-export { OWNER, getFixtureDefaultBalances, useWalletSession, useGeoRestriction, useHyperliquid, useHyperliquidOptional, useMarkets, useSelectedMarketInfo, useUserPositions, useInfo, useExchange, useTradingStatus, useLegalStatus, useTermsAcceptance, classifyLegalStatusError, getAccountLedgerRefreshKey, getExplorerTxUrl, getInfoClient, getSubscriptionClient, parseAssetId, useAccountOverview, useDepositAvailability, useFundsActionAvailability, useMarketNavigation, usePositionCloseAllAction, useTwapCancel, useTwapHistory, useTwapSliceFills, useTwapFillHistoryCsv, useUserFills, useTradeHistory, useHistoricalOrders, useOrderHistory, useFundingHistory, useUserFunding, useFundingHistoryCsvExport, useHistoricalOrdersCsvExport, useUserFillsCsvExport } from "./account-tables.browser";
+export { OWNER, getFixtureDefaultBalances, useWalletSession, useGeoRestriction, useHyperliquid, useHyperliquidOptional, useMarkets, useMarketsInfo, useSelectedMarketInfo, useUserPositions, useSubscription, useInfo, useExchange, useTradingStatus, useLegalStatus, useTermsAcceptance, classifyLegalStatusError, getAccountLedgerRefreshKey, getExplorerTxUrl, getInfoClient, getSubscriptionClient, parseAssetId, useAccountOverview, useDepositAvailability, useFundsActionAvailability, useMarketNavigation, usePositionCloseAllAction, useTwapCancel, useTwapHistory, useTwapSliceFills, useTwapFillHistoryCsv, useUserFills, useTradeHistory, useHistoricalOrders, useOrderHistory, useFundingHistory, useUserFunding, useFundingHistoryCsvExport, useHistoricalOrdersCsvExport, useUserFillsCsvExport } from "./account-tables.browser";
 
 /** Opens the real Market Close confirmation session (the account-tables fixture only needs a no-op). */
 export function usePositionMarketCloseAction() {
@@ -63,72 +52,4 @@ export function useTradingGuard() {
 		error: null,
 		clearError: () => {},
 	};
-}
-
-/** The default fee rates, without the account's `userFees` request (which needs the Hyperliquid transport). */
-export function useFeeRates(marketKind?: string) {
-	if (marketKind === "spot") return { takerRate: ORDER_FEE_RATE_SPOT_TAKER, makerRate: ORDER_FEE_RATE_SPOT_MAKER };
-	return { takerRate: ORDER_FEE_RATE_TAKER, makerRate: ORDER_FEE_RATE_MAKER };
-}
-
-export function useMarketFeeRates(market: { kind?: string } | undefined) {
-	return useFeeRates(market?.kind);
-}
-
-/** Spot markets with their fixture mark prices, so the Spot Swap dialog finds the HYPE/USDC pair (`@107`). */
-export function useMarketsInfo() {
-	const info = useFixtureMarketsInfo();
-	const { spot } = useFixtureMarkets();
-	return {
-		...info,
-		spotMarkets: spot.flatMap((market) => {
-			const live = info.getMarketInfo(market.name);
-			return live ? [live] : [];
-		}),
-	};
-}
-
-const SWAP_BOOK_COIN = "@107";
-let swapAskDepth = "500";
-const swapBookListeners = new Set<() => void>();
-
-function subscribeSwapBook(listener: () => void) {
-	swapBookListeners.add(listener);
-	return () => swapBookListeners.delete(listener);
-}
-
-function getSwapAskDepth() {
-	return swapAskDepth;
-}
-
-/**
- * Tests change the HYPE/USDC ask depth through `window.__localeDialogsFixture.setSwapAskDepth`, so the Spot Swap
- * quote can turn partial (docs/confirmation-surfaces.md: a warning never moves the Swap button).
- */
-Object.assign(window, {
-	__localeDialogsFixture: {
-		setSwapAskDepth(size: string) {
-			swapAskDepth = size;
-			for (const listener of swapBookListeners) listener();
-		},
-	},
-});
-
-export function useSubscription(method: string, params?: { coin?: string }) {
-	const askDepth = useSyncExternalStore(subscribeSwapBook, getSwapAskDepth);
-	if (method === "l2Book" && params?.coin === SWAP_BOOK_COIN) {
-		const now = Date.now();
-		return {
-			data: {
-				coin: SWAP_BOOK_COIN,
-				time: now,
-				levels: [[{ px: "34.55", sz: "500", n: 3 }], [{ px: "34.57", sz: askDepth, n: 3 }]],
-			},
-			status: "active",
-			isStale: false,
-			error: null,
-			lastMessageAt: now,
-		};
-	}
-	return useFixtureSubscription(method);
 }

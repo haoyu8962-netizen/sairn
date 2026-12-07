@@ -31,7 +31,7 @@ describe("phone position card header layouts", () => {
 	it("declares the one-row threshold once, as a named container size", () => {
 		const declarations = [...STYLES.matchAll(/--container-position-card-one-row:\s*([^;]+);/g)];
 		expect(declarations).toHaveLength(1);
-		expect(declarations[0][1]).toMatch(/^\d+px$/);
+		expect(declarations[0][1]).toBe("310px");
 		const users = sourceFiles(SRC_DIR).filter((path) => readFileSync(path, "utf8").includes("position-card-one-row"));
 		expect(users.map((path) => path.slice(SRC_DIR.length + 1)).sort()).toEqual([
 			"components/trade/mobile/mobile-position-card.tsx",
@@ -55,6 +55,9 @@ describe("phone position card header layouts", () => {
 				"flex",
 				"flex-wrap",
 				"items-start",
+				"gap-x-2.5",
+				"gap-y-2.5",
+				"ps-3.5",
 				"pe-10",
 				"[&>svg]:absolute",
 				"[&>svg]:end-3.5",
