@@ -162,7 +162,7 @@ describe("NumberInput suffix layout", () => {
 		expect(field.dataset.suffixLayout).toBe("inline");
 		expect(input.style.paddingRight).toBe("214px");
 		expect(suffix.style.maxWidth).toBe("194px");
-		expect(suffix.style.pointerEvents).toBe("auto");
+		expect(suffix.style.pointerEvents).toBe("inherit");
 		expect(suffix.title).toBe("Max: 123,456,789,012,345,678,901.12");
 		expect(suffix.className).toContain("overflow-hidden");
 		expect(suffix.className).toContain("text-ellipsis");
@@ -195,7 +195,7 @@ describe("NumberInput suffix layout", () => {
 			suffix.dispatchEvent(press);
 			expect(document.activeElement, `content ${content}`).toBe(input);
 			expect(press.defaultPrevented).toBe(true);
-			expect(suffix.style.pointerEvents).toBe(content === 250 ? "auto" : "");
+			expect(suffix.style.pointerEvents).toBe(content === 250 ? "inherit" : "");
 		}
 		geometry.content = 40;
 		const { input, suffix } = render("Max");
@@ -206,10 +206,14 @@ describe("NumberInput suffix layout", () => {
 		expect(document.activeElement).not.toBe(input);
 	});
 
-	function pressUnit(props: { label?: string; readOnly?: boolean; disabled?: boolean }) {
+	function pressUnit(props: { label?: string; readOnly?: boolean; disabled?: boolean }, fieldsetDisabled = false) {
 		(document.activeElement as HTMLElement | null)?.blur();
 		act(() => {
-			root.render(<NumberInput value="1" onChange={vi.fn()} suffix="SMALL2000" {...props} />);
+			root.render(
+				<fieldset disabled={fieldsetDisabled}>
+					<NumberInput value="1" onChange={vi.fn()} suffix="SMALL2000" {...props} />
+				</fieldset>,
+			);
 		});
 		const input = container.querySelector("input") as HTMLInputElement;
 		const suffix = container.querySelector(`[id="${input.id}-suffix"]`) as HTMLElement;
@@ -233,6 +237,12 @@ describe("NumberInput suffix layout", () => {
 		geometry.content = 250;
 		expect(pressUnit({ readOnly: true })).toMatchObject({ focused: true, prevented: true });
 		expect(pressUnit({ disabled: true })).toMatchObject({ focused: false, prevented: false });
+	});
+
+	it("leaves a press on a clipped unit alone when the input is disabled through a fieldset, before and after a remount", () => {
+		geometry.content = 250;
+		expect(pressUnit({}, true)).toMatchObject({ focused: false, prevented: false });
+		expect(pressUnit({ label: "Amount" }, true)).toMatchObject({ focused: false, prevented: false });
 	});
 
 	it("moves a wide suffix below the value only when the caller opts in, and back without hysteresis", () => {

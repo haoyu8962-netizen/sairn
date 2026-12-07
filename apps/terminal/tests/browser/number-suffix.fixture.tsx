@@ -51,17 +51,18 @@ function seedRecoveryMarker(kind: keyof typeof RECOVERY_AMOUNTS) {
 	localStorage.setItem("sairn.funds_action.pending.v1", JSON.stringify([marker]));
 }
 
-const UNIT_STATES = ["editable", "read-only", "disabled"] as const;
+const UNIT_STATES = ["editable", "read-only", "disabled", "inherited-disabled"] as const;
 
 /**
- * One `NumberInput` per input state with the same unit, a label toggle that remounts the editable field's unit node,
- * and a centred `AdaptiveModal` holding a field, so a press on a clipped unit can be compared with a press on an
- * unclipped one (which falls through to the input) in every state, including the dialog's exit transition.
+ * One `NumberInput` per input state with the same unit (`inherited-disabled` sits in a disabled fieldset), a label
+ * toggle that remounts the editable and inherited-disabled fields' unit nodes, and a centred modal and a bottom drawer
+ * (`AdaptiveModal`) each holding a field, so a press on a clipped unit can be compared with a press on an unclipped one
+ * (which falls through to the input) in every state, including each dialog's exit transition.
  */
 function UnitFocusFixture() {
 	const [longSymbol, setLongSymbol] = useState(false);
 	const [labelled, setLabelled] = useState(false);
-	const [open, setOpen] = useState(false);
+	const [open, setOpen] = useState<"modal" | "drawer" | null>(null);
 	const symbol = longSymbol ? LONG_SYMBOL : SHORT_SYMBOL;
 	return (
 		<div className="mx-auto w-[288px] space-y-4 bg-modal p-4" data-fixture-surface="unit-focus">
@@ -71,11 +72,14 @@ function UnitFocusFixture() {
 			<button type="button" onClick={() => setLabelled(!labelled)}>
 				Toggle label
 			</button>
-			<button type="button" onClick={() => setOpen(true)}>
+			<button type="button" onClick={() => setOpen("modal")}>
 				Open unit dialog
 			</button>
+			<button type="button" onClick={() => setOpen("drawer")}>
+				Open unit drawer
+			</button>
 			{UNIT_STATES.map((state) => (
-				<div key={state} className="w-[176px]" data-unit-state={state}>
+				<fieldset key={state} disabled={state === "inherited-disabled"} className="w-[176px]" data-unit-state={state}>
 					<NumberInput
 						aria-label={state}
 						value="0.1234"
@@ -83,21 +87,28 @@ function UnitFocusFixture() {
 						suffix={symbol}
 						readOnly={state === "read-only"}
 						disabled={state === "disabled"}
-						label={state === "editable" && labelled ? "Amount" : undefined}
+						label={labelled && (state === "editable" || state === "inherited-disabled") ? "Amount" : undefined}
 						className="h-11 px-3"
 					/>
-				</div>
+				</fieldset>
 			))}
-			<AdaptiveModal open={open} onOpenChange={setOpen} presentation="modal">
-				<ModalHeader>
-					<ModalTitle>Unit dialog</ModalTitle>
-				</ModalHeader>
-				<ModalContent>
-					<div className="w-[176px]" data-unit-state="dialog">
-						<NumberInput aria-label="dialog" value="0.1234" onChange={noop} suffix={symbol} className="h-11 px-3" />
-					</div>
-				</ModalContent>
-			</AdaptiveModal>
+			{(["modal", "drawer"] as const).map((presentation) => (
+				<AdaptiveModal
+					key={presentation}
+					open={open === presentation}
+					onOpenChange={(next) => setOpen(next ? presentation : null)}
+					presentation={presentation}
+				>
+					<ModalHeader>
+						<ModalTitle>Unit {presentation}</ModalTitle>
+					</ModalHeader>
+					<ModalContent>
+						<div className="w-[176px]" data-unit-state={presentation}>
+							<NumberInput aria-label={presentation} value="0.1234" onChange={noop} suffix={symbol} className="h-11 px-3" />
+						</div>
+					</ModalContent>
+				</AdaptiveModal>
+			))}
 		</div>
 	);
 }

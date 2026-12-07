@@ -944,7 +944,8 @@ for (const locale of ["English", "العربية"]) {
 	});
 }
 
-const UNIT_FOCUS_STATES = ["editable", "read-only", "disabled"] as const;
+const UNIT_FOCUS_TARGETS = ["input", "unclipped unit", "clipped unit"] as const;
+type UnitFocusTarget = (typeof UNIT_FOCUS_TARGETS)[number];
 
 function unitField(page: Page, state: string) {
 	const input = page.locator(`[data-unit-state="${state}"] input`);
@@ -957,31 +958,143 @@ async function setLongUnit(page: Page, long: boolean) {
 	await expect.poll(async () => (await unit.getAttribute("title")) ?? "").toMatch(long ? /VERY-LONG/ : /^$/);
 }
 
-/** Presses the centre of a field's unit (the pointer, or a tap) and reports whether the field's input took focus. */
-async function pressUnit(page: Page, state: string, input: "mouse" | "touch" = "mouse") {
+/** Where a press on a target lands: the input's left part, or the unit's centre. */
+async function targetPoint(page: Page, state: string, target: UnitFocusTarget) {
 	const field = unitField(page, state);
-	await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
-	const box = await field.unit.boundingBox();
-	if (!box) throw new Error(`missing ${state} unit`);
-	const point = { x: box.x + box.width / 2, y: box.y + box.height / 2 };
-	if (input === "touch") await page.touchscreen.tap(point.x, point.y);
-	else await page.mouse.click(point.x, point.y);
-	return field.input.evaluate((node) => document.activeElement === node);
+	const box = await (target === "input" ? field.input : field.unit).boundingBox();
+	if (!box) throw new Error(`missing ${state} ${target}`);
+	return target === "input"
+		? { x: box.x + 20, y: box.y + box.height / 2 }
+		: { x: box.x + box.width / 2, y: box.y + box.height / 2 };
 }
 
-test("gives a press on a clipped unit the result a press on an unclipped unit has, for editable, read-only and disabled inputs", async ({
+/**
+ * Focuses the anchor button, presses the point (the pointer, or a tap) and reports what the press hit at that moment,
+ * whether the field's input took focus and where focus ended.
+ */
+async function pressAt(page: Page, state: string, point: { x: number; y: number }, input: "mouse" | "touch" = "mouse") {
+	await page.getByRole("button", { name: "Toggle label", exact: true }).focus();
+	const hit = await page.evaluate(
+		({ state, x, y }) => {
+			const node = document.elementFromPoint(x, y);
+			const field = document.querySelector(`[data-unit-state="${state}"]`);
+			return { inField: node != null && field != null && field.contains(node), tag: node?.tagName ?? "" };
+		},
+		{ state, ...point },
+	);
+	if (input === "touch") await page.touchscreen.tap(point.x, point.y);
+	else await page.mouse.click(point.x, point.y);
+	const after = await page.evaluate((state) => {
+		const field = document.querySelector<HTMLInputElement>(`[data-unit-state="${state}"] input`);
+		const active = document.activeElement;
+		return {
+			focused: field != null && active === field,
+			active: active ? `${active.tagName}:${active.getAttribute("aria-label") ?? ""}` : "",
+			value: field?.value ?? "",
+		};
+	}, state);
+	return { ...hit, ...after };
+}
+
+type PressReading = Awaited<ReturnType<typeof pressAt>>;
+
+/** A field outside a dialog: input, unclipped unit, clipped unit. */
+async function readFieldRow(page: Page, state: string) {
+	const row: Record<string, PressReading> = {};
+	for (const target of UNIT_FOCUS_TARGETS) {
+		await setLongUnit(page, target === "clipped unit");
+		row[target] = await pressAt(page, state, await targetPoint(page, state, target));
+	}
+	return row;
+}
+
+/** A field in a dialog, each target pressed during the dialog's exit transition (slowed through CDP). */
+async function readExitRow(page: Page, presentation: "modal" | "drawer") {
+	const cdp = await page.context().newCDPSession(page);
+	await cdp.send("Animation.enable");
+	const popup = page.locator('[role="dialog"]');
+	const row: Record<string, PressReading & { ending: boolean }> = {};
+	for (const target of UNIT_FOCUS_TARGETS) {
+		await setLongUnit(page, target === "clipped unit");
+		await cdp.send("Animation.setPlaybackRate", { playbackRate: 1 });
+		await page.getByRole("button", { name: `Open unit ${presentation === "modal" ? "dialog" : "drawer"}`, exact: true }).click();
+		await expect(popup).toBeVisible();
+		await expect(popup).not.toHaveAttribute("data-starting-style", "");
+		await page.evaluate(() =>
+			Promise.all(document.getAnimations().map((animation) => animation.finished.catch(() => undefined))),
+		);
+		await expect.poll(async () => (await unitField(page, presentation).unit.getAttribute("title")) ?? "").toMatch(
+			target === "clipped unit" ? /VERY-LONG/ : /^$/,
+		);
+		const point = await targetPoint(page, presentation, target);
+		await cdp.send("Animation.setPlaybackRate", { playbackRate: 0.005 });
+		await popup.getByRole("button", { name: "Close", exact: true }).click();
+		await expect(popup).toHaveAttribute("data-ending-style", "");
+		const ending = (await popup.getAttribute("data-ending-style")) !== null;
+		row[target] = { ...(await pressAt(page, presentation, point)), ending };
+		await cdp.send("Animation.setPlaybackRate", { playbackRate: 1 });
+		await expect(popup).toHaveCount(0);
+	}
+	return row;
+}
+
+function focusColumns(row: Record<string, { focused: boolean }>) {
+	return UNIT_FOCUS_TARGETS.map((target) => row[target].focused);
+}
+
+test("gives a press on a clipped unit the focus result of a press on the input and on an unclipped unit in every state", async ({
+	page,
+}) => {
+	test.setTimeout(180_000);
+	await page.setViewportSize({ width: 320, height: 700 });
+	await page.goto("/account-actions.html?surface=suffix&part=unit-focus");
+	const table: Record<string, boolean[]> = {};
+	for (const state of ["editable", "read-only", "disabled", "inherited-disabled"]) {
+		const row = await readFieldRow(page, state);
+		for (const reading of Object.values(row)) expect(reading, `${state} press lands on the field`).toMatchObject({ inField: true, value: "0.1234" });
+		if (state.endsWith("disabled")) {
+			expect(row["clipped unit"].active, `${state} focus after a clipped unit`).toBe(row["unclipped unit"].active);
+		}
+		table[state] = focusColumns(row);
+	}
+	await page.setViewportSize({ width: 1363, height: 852 });
+	const modal = await readExitRow(page, "modal");
+	for (const reading of Object.values(modal)) expect(reading, "modal exit press").toMatchObject({ ending: true, inField: true });
+	table["modal exit"] = focusColumns(modal);
+	await page.setViewportSize({ width: 320, height: 700 });
+	const drawer = await readExitRow(page, "drawer");
+	for (const [target, reading] of Object.entries(drawer)) {
+		expect(reading, `drawer exit press on the ${target}`).toMatchObject({ ending: true, inField: false });
+	}
+	table["drawer exit"] = focusColumns(drawer);
+	test.info().annotations.push({ type: "unit-focus-table", description: JSON.stringify(table) });
+	expect(table).toEqual({
+		editable: [true, true, true],
+		"read-only": [true, true, true],
+		disabled: [false, false, false],
+		"inherited-disabled": [false, false, false],
+		"modal exit": [true, true, true],
+		"drawer exit": [false, false, false],
+	});
+});
+
+test("leaves focus where an unclipped unit's press leaves it when a fieldset disables the input, after a remount too", async ({
 	page,
 }) => {
 	await page.setViewportSize({ width: 320, height: 700 });
 	await page.goto("/account-actions.html?surface=suffix&part=unit-focus");
-	const columns: Record<"unclipped" | "clipped", boolean[]> = { unclipped: [], clipped: [] };
-	for (const long of [false, true]) {
-		await setLongUnit(page, long);
-		for (const state of UNIT_FOCUS_STATES) columns[long ? "clipped" : "unclipped"].push(await pressUnit(page, state));
+	const readings: Record<string, string[]> = {};
+	for (const remount of [false, true]) {
+		if (remount) await scriptClick(page, "Toggle label");
+		const row: string[] = [];
+		for (const target of ["unclipped unit", "clipped unit"] as const) {
+			await setLongUnit(page, target === "clipped unit");
+			row.push((await pressAt(page, "inherited-disabled", await targetPoint(page, "inherited-disabled", target))).active);
+		}
+		readings[remount ? "remounted" : "first"] = row;
 	}
-	expect(columns.unclipped).toEqual([true, true, false]);
-	expect(columns.clipped).toEqual(columns.unclipped);
-	for (const state of UNIT_FOCUS_STATES) await expect(unitField(page, state).input).toHaveValue("0.1234");
+	expect(readings.first[1]).toBe(readings.first[0]);
+	expect(readings.remounted[1]).toBe(readings.remounted[0]);
 });
 
 test("keeps forwarding a press on a clipped unit after the same field remounts its unit", async ({ page }) => {
@@ -992,7 +1105,7 @@ test("keeps forwarding a press on a clipped unit after the same field remounts i
 	for (let press = 0; press < 3; press += 1) {
 		if (press > 0) await scriptClick(page, "Toggle label");
 		await expect.poll(async () => (await unitField(page, "editable").unit.getAttribute("title")) ?? "").toMatch(/VERY-LONG/);
-		focused.push(await pressUnit(page, "editable"));
+		focused.push((await pressAt(page, "editable", await targetPoint(page, "editable", "clipped unit"))).focused);
 	}
 	expect(focused).toEqual([true, true, true]);
 });
@@ -1010,60 +1123,13 @@ test("focuses the input from a tap on its unit, short, clipped and short again",
 		const focused: boolean[] = [];
 		for (const long of [false, true, false]) {
 			await setLongUnit(page, long);
-			focused.push(await pressUnit(page, "editable", "touch"));
+			const target = long ? "clipped unit" : "unclipped unit";
+			focused.push((await pressAt(page, "editable", await targetPoint(page, "editable", target), "touch")).focused);
 		}
 		expect(focused).toEqual([true, true, true]);
 	} finally {
 		await context.close();
 	}
-});
-
-test("gives a press during a closing dialog's exit the same result on the input, an unclipped unit and a clipped unit", async ({
-	page,
-}) => {
-	test.setTimeout(120_000);
-	await page.setViewportSize({ width: 1363, height: 852 });
-	await page.goto("/account-actions.html?surface=suffix&part=unit-focus");
-	const cdp = await page.context().newCDPSession(page);
-	await cdp.send("Animation.enable");
-	const popup = page.locator('[role="dialog"]');
-	const results: Record<string, { ending: boolean; focused: boolean; value: string }> = {};
-	for (const [name, long, target] of [
-		["input", false, "input"],
-		["unclipped unit", false, "unit"],
-		["clipped unit", true, "unit"],
-	] as const) {
-		await setLongUnit(page, long);
-		await cdp.send("Animation.setPlaybackRate", { playbackRate: 1 });
-		await page.getByRole("button", { name: "Open unit dialog", exact: true }).click();
-		await expect(popup).toBeVisible();
-		await expect(popup).not.toHaveAttribute("data-starting-style", "");
-		const field = unitField(page, "dialog");
-		await expect.poll(async () => (await field.unit.getAttribute("title")) ?? "").toMatch(long ? /VERY-LONG/ : /^$/);
-		const box = await (target === "input" ? field.input : field.unit).boundingBox();
-		if (!box) throw new Error(`missing ${name}`);
-		const point =
-			target === "input" ? { x: box.x + 20, y: box.y + box.height / 2 } : { x: box.x + box.width / 2, y: box.y + box.height / 2 };
-		await cdp.send("Animation.setPlaybackRate", { playbackRate: 0.005 });
-		await popup.getByRole("button", { name: "Close", exact: true }).click();
-		await expect(popup).toHaveAttribute("data-ending-style", "");
-		await page.mouse.click(point.x, point.y);
-		results[name] = await page.evaluate(() => {
-			const dialog = document.querySelector('[role="dialog"]');
-			const input = dialog?.querySelector<HTMLInputElement>('[data-unit-state="dialog"] input');
-			return {
-				ending: dialog?.hasAttribute("data-ending-style") ?? false,
-				focused: input != null && document.activeElement === input,
-				value: input?.value ?? "",
-			};
-		});
-		await cdp.send("Animation.setPlaybackRate", { playbackRate: 1 });
-		await expect(popup).toHaveCount(0);
-	}
-	for (const reading of Object.values(results)) expect(reading).toMatchObject({ ending: true, value: "0.1234" });
-	expect(results["clipped unit"].focused).toBe(results["unclipped unit"].focused);
-	expect(results["unclipped unit"].focused).toBe(results.input.focused);
-	test.info().annotations.push({ type: "exit-focus", description: JSON.stringify(results) });
 });
 
 for (const width of [320, 375, 390]) {

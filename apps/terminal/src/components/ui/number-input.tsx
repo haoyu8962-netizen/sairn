@@ -94,8 +94,9 @@ export interface NumberInputSuffixLayout {
  * field width only, never from where the suffix currently sits, so the decision has no hysteresis.
  * `clip` (the default) keeps the field height constant and ellipsises the suffix only when it needs more
  * than half the field and the value would keep less than `MIN_VALUE_AREA_PX`. `stack` moves a suffix wider than half the field below the value.
- * A clipped unit takes pointer events so its `title` can show the full text; pressing it then does what pressing an
- * unclipped unit does, since that press falls through to the input: it focuses the input unless the input is disabled.
+ * A clipped unit takes its field's pointer events (`inherit`, so a dialog that stops pointer events during its exit
+ * stops them here too) so its `title` can show the full text; a press on it then focuses the input as a press
+ * falling through an unclipped unit would, unless the input matches `:disabled` (its own flag or a disabled fieldset).
  */
 export function resolveNumberInputSuffixLayout({
 	fieldWidth,
@@ -116,7 +117,7 @@ export function resolveNumberInputSuffixLayout({
 function getSuffixStyle({ stacked, suffixMaxWidth }: NumberInputSuffixLayout): string {
 	if (stacked) return STACKED_SUFFIX_STYLE;
 	if (suffixMaxWidth === null) return "";
-	return `max-width:${suffixMaxWidth}px;pointer-events:auto`;
+	return `max-width:${suffixMaxWidth}px;pointer-events:inherit`;
 }
 
 function measureSuffixLayout(
@@ -276,7 +277,7 @@ export function NumberInput({
 
 	function handleSuffixMouseDown(event: React.MouseEvent<HTMLSpanElement>) {
 		const input = inputRef.current;
-		if (!input || input.disabled) return;
+		if (!input || input.matches(":disabled")) return;
 		event.preventDefault();
 		input.focus();
 	}
