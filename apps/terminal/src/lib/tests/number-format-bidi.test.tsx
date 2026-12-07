@@ -21,6 +21,8 @@ import {
 } from "@/lib/format";
 import { notifyNumberFormatChange } from "@/lib/number-format-reactivity";
 import { readWoff2GlyphCoverage } from "@/lib/tests/harness/woff2-cmap";
+import type { AccountLedgerRow } from "@/lib/trade/account-ledger";
+import { formatAccountLedgerAmount, formatAccountLedgerFee } from "@/lib/trade/account-ledger-format";
 
 const formatSettings = vi.hoisted(() => ({ numberFormatLocale: "en-US" as string }));
 
@@ -884,6 +886,11 @@ describe("number separators and right-to-left text", () => {
 			english: "+0.0012%",
 		},
 		{
+			label: "four-decimal rate rounded up in the last digit (not truncated)",
+			format: (f) => f.formatPercent(0.00001256, { minimumFractionDigits: 4, maximumFractionDigits: 4 }),
+			english: "+0.0013%",
+		},
+		{
 			label: "USD with no decimals",
 			format: (f) => f.formatUSD(1234.567, { minimumFractionDigits: 0, maximumFractionDigits: 0 }),
 			english: "$1,235",
@@ -970,6 +977,92 @@ describe("number separators and right-to-left text", () => {
 						`${mark}${expected[format]}`,
 					);
 				}
+			}
+		});
+	}
+
+	/**
+	 * Compact notation that still writes a group part: past the largest compact unit (T) Intl groups the
+	 * mantissa, so `1e16` becomes `10,000T`. The samples above stay below that and write no group part in
+	 * compact notation. Each format's text is written out by hand, the fr-FR group as U+00A0 (`NB`).
+	 */
+	const COMPACT_GROUP_CASES: {
+		label: string;
+		write: (f: NumberFormatters) => string;
+		expected: Record<NumberFormatLocale, string>;
+	}[] = [
+		{
+			label: "formatNumber",
+			write: (f) => f.formatNumber(1e16, { compact: true }),
+			expected: { "en-US": "10,000T", "de-DE": "10.000T", "fr-FR": `10${NB}000T` },
+		},
+		{
+			label: "formatUSD",
+			write: (f) => f.formatUSD(1e16),
+			expected: { "en-US": "$10,000T", "de-DE": "$10.000T", "fr-FR": `$10${NB}000T` },
+		},
+		{
+			label: "formatToken",
+			write: (f) => f.formatToken(1e16, { compact: true, decimals: 2, symbol: "ETH" }),
+			expected: { "en-US": "10,000.00T ETH", "de-DE": "10.000,00T ETH", "fr-FR": `10${NB}000,00T ETH` },
+		},
+		{
+			label: "formatQuoteAmount",
+			write: (f) => f.formatQuoteAmount(1e16, "USDH", { compact: true, decimals: 2 }),
+			expected: { "en-US": "10,000.00T USDH", "de-DE": "10.000,00T USDH", "fr-FR": `10${NB}000,00T USDH` },
+		},
+	];
+
+	for (const format of FORMATS) {
+		it(`writes the group part of compact notation past the largest unit in ${format}`, () => {
+			act(() => setFormat(format));
+			for (const locale of ["en", "ar"] as const) {
+				act(() => i18n.loadAndActivate({ locale, messages: {} }));
+				const formatters = currentRendered();
+				for (const { label, write, expected } of COMPACT_GROUP_CASES) {
+					expect(write(formatters), `${label} (${locale})`).toBe(expected[format]);
+				}
+			}
+		});
+	}
+
+	/**
+	 * The account ledger's own helpers, so the real `LEDGER_FORMAT_OPTIONS` (up to eight decimals) is what is
+	 * checked, not a copy of it: an amount with all eight decimals and a fee that rounds up in the eighth.
+	 */
+	const LEDGER_ROW: AccountLedgerRow = {
+		action: "withdrawal",
+		amount: "1234.56789123",
+		destination: { kind: "arbitrum" },
+		explorer: "hyperliquid",
+		fee: { amount: "1234.567891235", token: "USDC" },
+		hash: "0xabc",
+		id: "withdrawal-1",
+		rawType: "withdraw",
+		source: { kind: "perps" },
+		time: Date.UTC(2026, 9, 2, 8, 30),
+		token: "USDC",
+	};
+	const LEDGER_EXPECTED: Record<NumberFormatLocale, { amount: string; fee: string }> = {
+		"en-US": { amount: "+1,234.56789123 USDC", fee: "1,234.56789124 USDC" },
+		"de-DE": { amount: "+1.234,56789123 USDC", fee: "1.234,56789124 USDC" },
+		"fr-FR": { amount: `+1${NB}234,56789123 USDC`, fee: `1${NB}234,56789124 USDC` },
+	};
+
+	for (const format of FORMATS) {
+		it(`writes ledger amounts and fees through the ledger helpers with eight decimals in ${format}`, () => {
+			act(() => setFormat(format));
+			for (const locale of ["en", "ar"] as const) {
+				act(() => i18n.loadAndActivate({ locale, messages: {} }));
+				const formatters = currentRendered();
+				const displayName = (token: string) => token;
+				const mark = locale === "ar" ? LRM : "";
+				expect(formatAccountLedgerAmount(LEDGER_ROW, formatters, displayName), `amount (${locale})`).toBe(
+					`${mark}${LEDGER_EXPECTED[format].amount}`,
+				);
+				expect(formatAccountLedgerFee(LEDGER_ROW, formatters, displayName), `fee (${locale})`).toBe(
+					LEDGER_EXPECTED[format].fee,
+				);
 			}
 		});
 	}

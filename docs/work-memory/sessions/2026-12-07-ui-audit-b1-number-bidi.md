@@ -184,6 +184,17 @@ gpt-6.2-sol 复审（`.worklog/ui-ux-audit-2026-12-07/phase4-review-b1-gpt-6.2-s
 - **变异**（`number-format-bidi`、`woff2-cmap`、`vaults-domain`、`orderbook-rows` 四个文件；每条结束恢复原文件，`git status` 核对只剩本提交的四个测试文件改动）：`token-drop-max-only-above-five`（`maximumFractionDigits > 5` 时丢弃）、`referral-drop-max`（未给最少位数时丢弃最多位数）、`percent-drop-auto`、`percent-drop-four-without-sign`、`usd-drop-max-zero`、`quote-drop-max-zero` 各被三种格式的逐分支固定预期拦下（每条 3 例失败）；`vault-threshold-exclusive`（`gte` → `gt`）被 `vaults-domain` 的「sums and formats financial strings with Big.js beyond JavaScript precision」拦下；`book-threshold-exclusive` 被新的 85px 用例拦下；`fr-group-ascii`（只跑逐分支表，`-t "writes every compact, signed"`）被法式一格拦下；`head-error-suffix`（错误文本后加 ` version 1`）被「refuses transform version 1 on a table that has no defined transform」拦下。
 - **门**：结果见交付报告。浏览器规格、全量 Vitest、双开关生产构建未运行：本提交只改测试与文档，不改产品与样式。
 
+### 第六轮复审后的收口（同日，第七个提交）
+
+第六轮 gpt-6.2-sol 复审（`.worklog/ui-ux-audit-2026-12-07/phase4-review-b1-round6-gpt-6.2-sol.md`，Git 忽略）结论「需小修后通过」，三条 B1、一条 C。本提交只改测试、浏览器夹具与规格、文档。
+
+- **带分组部件的紧凑记法**：此前的紧凑样本（`12.35K`、`1 234,56 USDH`）都不产生 `group` 部件，只在紧凑记法里把 U+00A0 换回 U+0020 的变异全绿。jsdom 新增「writes the group part of compact notation past the largest unit」：`1e16` 经 `formatNumber`（`10,000T`）、`formatUSD`（`$10,000T`）、`formatToken`（`10,000.00T ETH`）、`formatQuoteAmount`（`10,000.00T USDH`），三种格式 × 英语与阿拉伯语逐一手写，法式分组 U+00A0。浏览器夹具加样本 `number-compact-grouped`（`formatNumber(1e16, { compact: true })`），规格比对其文本，并另断言单独和句中两处的码位序列、数字段可视顺序，单独时整段可视顺序；样本数随之 22 → 24（非对照）、26（含对照），句子行 12 → 13。
+- **四位百分比的进位**：原样本 `0.0000123456` 在舍入与截断下都是 `+0.0012%`；新增 `0.00001256` → `+0.0013%`（末位必须进位）。
+- **账本走真实 helper**：新增「writes ledger amounts and fees through the ledger helpers with eight decimals」，经 `formatAccountLedgerAmount` / `formatAccountLedgerFee` 与真实的 `LEDGER_FORMAT_OPTIONS`：金额 `1234.56789123` → `+1,234.56789123 USDC`（阿拉伯语带前导 U+200E），费用 `1234.567891235` → `1,234.56789124 USDC`，三种格式手写。规则 14 点名 `LEDGER_FORMAT_OPTIONS` 的一句已同步。
+- **更正（不改写原句）**：第四轮一节的补注说订单通知的 `maximumSignificantDigits: 8`「不经过本表的出口」，这是错的：它经由表中的 `formatPrice` 与 `formatToken`（`order-notification-copy.ts`）。应为：该选项组合未列在本表，由既有的 `order-notification-copy.test.ts` 覆盖。
+- **变异**（每条结束恢复原文件，`git status` 核对产品文件无残留）：`fr-compact-ascii`（`formatNumberParts` 在 `notation: "compact"` 且分组为 U+00A0 时写 U+0020）在 jsdom 被 fr-FR 的紧凑分组用例拦下（1 例失败），在浏览器（`CI=1`，临时配置只把端口换成 4311，跑完删除）被全部 9 个 fr-FR 用例拦下，首个失败断言是 `number-compact-grouped (bare) text`（期望 U+00A0、读到 U+0020）；`percent-round-only-truncate-typed`（四位、未给 `signDisplay` 时加 `roundingMode: "trunc"`）被三种格式的逐分支表拦下（3 例失败，`+0.0013%` 一行）；`ledger-callsite-max`（`account-ledger-format.ts` 的上限 8 → 5）被三种格式的账本 helper 用例拦下（3 例失败），账本既有两文件仍全绿。
+- **门**：结果见交付报告。全量 Vitest、双开关生产构建未运行：本提交只改测试、夹具、规格与文档，不改进入产物的文件。
+
 ## 后续与替代关系
 
 - 格式化出口 × 选项分支的系统性回归覆盖：目前的固定预期按生产调用点采样（见第四轮一节的补注），需要另行设计按出口与选项组合生成的回归表，并处理 `formatToken` 的 `maximumFractionDigits` 低于五位时被最少位数压过的现状是否要改。

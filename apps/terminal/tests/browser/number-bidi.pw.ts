@@ -75,6 +75,7 @@ const EXPECTED_SAMPLES: Record<string, string> = {
 	price: "$88,140",
 	percent: "+12,345.60%",
 	token: "12,345.6789",
+	"number-compact-grouped": "10,000T",
 	"quote-compact": "1,234.56 USDH",
 	"control-ascii-space": "10 000",
 };
@@ -164,6 +165,30 @@ function expectSamples(samples: Measured[], numberFormat: string) {
 	}
 }
 
+/**
+ * Compact notation past its largest unit still writes a group part (`1e16` → `10,000T`); the other compact
+ * samples write none. Pins the code points of that text and, bare and in a sentence, the drawn order of its digits.
+ */
+function expectCompactGroupedSample(samples: Measured[], numberFormat: string) {
+	const group = SEPARATORS[numberFormat]?.group;
+	if (group === undefined) throw new Error(`no separators for ${numberFormat}`);
+	const compact = samples.filter((sample) => sample.name === "number-compact-grouped");
+	expect(compact.map((sample) => sample.context)).toEqual(["bare", "sentence"]);
+	for (const sample of compact) {
+		expect([...sample.logical].map((character) => character.codePointAt(0)), `${sample.context} code points`).toEqual([
+			0x31,
+			0x30,
+			group.codePointAt(0),
+			0x30,
+			0x30,
+			0x30,
+			0x54,
+		]);
+		expect(sample.visualCore, `${sample.context}: digits drawn in logical order`).toBe(`10${group}000`);
+	}
+	expect(compact[0]?.visual, "bare: drawn in logical order").toBe(`10${group}000T`);
+}
+
 function expectTradeCells(cells: Measured[], numberFormat: string) {
 	expect(cells.map((cell) => cell.logical)).toEqual(EXPECTED_TRADE_CELLS.map((text) => inFormat(text, numberFormat)));
 	for (const cell of cells) expect(cell.visual, `${cell.name} drawn in logical order`).toBe(cell.logical);
@@ -204,7 +229,7 @@ async function expectSentenceWording(page: Page, locale: "ar" | "en") {
 			value: line.querySelector("[data-sample]")?.textContent ?? "",
 		})),
 	);
-	expect(lines).toHaveLength(12);
+	expect(lines).toHaveLength(13);
 	const [before, after] = SENTENCE_AFFIXES[locale];
 	for (const line of lines) expect(line.text).toBe(`${before}${line.value}${after}`);
 }
@@ -249,15 +274,16 @@ for (const surface of SURFACES) {
 			}) => {
 				await open(page, numberFormat, "ar", surface.theme);
 				const samples = await measure(page, SAMPLE_SELECTOR);
-				expect(samples.filter((sample) => !sample.control)).toHaveLength(22);
+				expect(samples.filter((sample) => !sample.control)).toHaveLength(24);
 				expectSamples(samples, numberFormat);
+				expectCompactGroupedSample(samples, numberFormat);
 
 				const control = samples.find((sample) => sample.control && sample.context === "bare");
 				expect(control?.visual, "an ASCII space still splits the digits, so the measurement can see a split").toBe("000 10");
 
 				const cells = await measure(page, TRADE_CELL_SELECTOR);
 				expectTradeCells(cells, numberFormat);
-				await expectDrawnWithApplicationFont(page, SAMPLE_SELECTOR, 24);
+				await expectDrawnWithApplicationFont(page, SAMPLE_SELECTOR, 26);
 				await expectDrawnWithApplicationFont(page, TRADE_CELL_SELECTOR, 4);
 				await expectNoBreakSpaceAdvance(page);
 				await expectSentenceWording(page, "ar");
@@ -268,9 +294,11 @@ for (const surface of SURFACES) {
 				page,
 			}) => {
 				await open(page, numberFormat, "en", surface.theme);
-				expectSamples(await measure(page, SAMPLE_SELECTOR), numberFormat);
+				const samples = await measure(page, SAMPLE_SELECTOR);
+				expectSamples(samples, numberFormat);
+				expectCompactGroupedSample(samples, numberFormat);
 				expectTradeCells(await measure(page, TRADE_CELL_SELECTOR), numberFormat);
-				await expectDrawnWithApplicationFont(page, SAMPLE_SELECTOR, 24);
+				await expectDrawnWithApplicationFont(page, SAMPLE_SELECTOR, 26);
 				await expectDrawnWithApplicationFont(page, TRADE_CELL_SELECTOR, 4);
 				await expectNoBreakSpaceAdvance(page);
 				await expectSentenceWording(page, "en");
@@ -287,9 +315,11 @@ test.describe("phone 320 dark coarse", () => {
 		page,
 	}) => {
 		await open(page, "fr-FR", "ar", "dark");
-		expectSamples(await measure(page, SAMPLE_SELECTOR), "fr-FR");
+		const samples = await measure(page, SAMPLE_SELECTOR);
+		expectSamples(samples, "fr-FR");
+		expectCompactGroupedSample(samples, "fr-FR");
 		expectTradeCells(await measure(page, TRADE_CELL_SELECTOR), "fr-FR");
-		await expectDrawnWithApplicationFont(page, SAMPLE_SELECTOR, 24);
+		await expectDrawnWithApplicationFont(page, SAMPLE_SELECTOR, 26);
 		await expectDrawnWithApplicationFont(page, TRADE_CELL_SELECTOR, 4);
 		await expectNoBreakSpaceAdvance(page);
 		await expectSentenceWording(page, "ar");

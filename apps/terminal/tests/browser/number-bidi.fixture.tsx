@@ -38,6 +38,7 @@ function buildSamples(formatters: NumberFormatters): Sample[] {
 		{ name: "price", text: formatters.formatPrice("88140.12", { szDecimals: 4 }) },
 		{ name: "percent", text: formatters.formatPercent(123.456, { signDisplay: "always" }) },
 		{ name: "token", text: formatters.formatToken("12345.6789", 4) },
+		{ name: "number-compact-grouped", text: formatters.formatNumber(1e16, { compact: true }) },
 		{
 			name: "quote-compact",
 			text: formatters.formatQuoteAmount(1234.56, "USDH", { compact: true, decimals: 2 }),
