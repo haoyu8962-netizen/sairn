@@ -248,6 +248,6 @@ describe("OrderSummary information rows", () => {
 
 		numberFormatSetting.locale = "fr-FR";
 		act(() => notifyNumberFormatChange());
-		expect(getRowValue(container, "Est. Fee")).toBe("0,0190% ($1 900,00)");
+		expect(getRowValue(container, "Est. Fee")).toBe("0,0190% ($1\u00a0900,00)");
 	});
 });

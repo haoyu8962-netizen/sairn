@@ -131,6 +131,7 @@ This file contains durable project instructions for coding agents. Read `agent.m
 - The chart receives `numeric_formatting` at creation and follows a setting change through the same state-preserving rebuild as a locale change; a number-format change never reloads the page.
 - Outside the history tables (next rule), a market price shows the official terminal's decimals with its trailing zeros kept, and a value the terminal writes into a price, size or Max field keeps its decimals the same way; submissions still send the canonical trimmed strings, and edits compare values numerically (`docs/number-format-setting.md` rule 12, which owns the rule and its deliberate deviations).
 - History tables and their CSV exports follow `docs/trading-toolbar-redesign.md` (History values): prices at the market's protocol decimals, a liquidation label only for the account's own or a protocol liquidation, HIP-3 amounts in their collateral, ledger rows classified by HyperCore system address, and exported numbers exactly as the exchange sent them.
+- No grouping or decimal separator may split a number into two digit runs in right-to-left text: each one is a character of bidirectional class CS that the application font draws (`,`, `.`, or the no-break space U+00A0 for `1 234,56`), never an ordinary space, so digits stay together without an invisible direction control (`docs/number-format-setting.md` rule 14, enforced by `number-format-bidi` and `tests/browser/number-bidi.pw.ts`).
 
 ## Desktop trading layout contract
 
@@ -417,6 +418,7 @@ pnpm --dir apps/terminal exec vitest run \
   src/lib/tests/number-format-reactivity-contract.test.ts \
   src/lib/tests/date-locale-reactivity-contract.test.ts \
   src/lib/tests/number-format-direction.test.tsx \
+  src/lib/tests/number-format-bidi.test.tsx \
   src/lib/tests/locale-format-contract.test.ts \
   src/lib/tests/amount-limit-failure.test.tsx \
   src/lib/tests/catalog-literal-number-contract.test.ts \

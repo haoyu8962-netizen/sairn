@@ -49,8 +49,15 @@
    - **范围**：Circle CCTP 单笔存款上限（`config/cctp-deposit.ts`，主网 10,000,000、测试网 1,000 USDC）、推荐码的累计成交量门槛（`config/referral.ts`，10,000 美元）和排行榜的排除规则（`LEADERBOARD_ACCOUNT_VALUE_THRESHOLD`、`LEADERBOARD_ALL_TIME_VOLUME_THRESHOLD`）。
    - **怎么填**：这些数字都写成占位符，显示时由 `useNumberFormat()` 的 `formatDecimalString` 填入，不带小数；`$` 和单位词留在各语言的译文里。
    - **出错时**：两种 Circle 存款上限和推荐码门槛保存为带金额的分类失败 `AmountLimitActionFailure`；排行榜的规则只在页面上显示，不会出错（[ADR 0024](adr/0024-translate-action-errors-at-render.md)）。`formatActionFailure`、`describeActionFailure`、`describeActionError`、`formatTransferError`、`formatExchangeActionError` 都必须传入数字格式化函数，所以已保存的失败在设置改变后重新渲染时，会换成新的分隔符。一次性弹出的提示仍在弹出时格式化，已显示的不变（[ADR 0036](adr/0036-render-time-number-formatters.md)）。
-   - **从右到左的界面**：以空格分组的数字（`fr-FR` 的 `10 000 000`）会被双向算法拆成几段，并从右往左排列（推荐码门槛 `10 000` 在浏览器里实测排成 `000 10`）。`useNumberFormat()` 的 `isolateNumber` 只在这种情况下给数字包上 U+2066…U+2069；从左到右的语言、逗号或点分组的数字，以及 `getNumberFormatters()` 的结果都原样输出。
+   - **从右到左的界面**：`fr-FR` 原先用普通空格分组，`10 000 000` 会被双向算法拆成几段并从右往左排列（推荐码门槛 `10 000` 在浏览器里实测排成 `000 10`）；2026-12-07 起分组符改为不换行空格 U+00A0，数字本身不再被拆开（规则 14）。句子里的数字仍可能从周围的阿拉伯文取走货币符号或单位，所以 `useNumberFormat()` 的 `isolateNumber` 继续给含空白（包括 U+00A0）的数字包上 U+2066…U+2069；从左到右的语言、逗号或点分组的数字，以及 `getNumberFormatters()` 的结果都原样输出。
    - **契约**：`catalog-literal-number-contract` 在任何英文源消息写入以逗号分组的数字时失败，带小数的（`10,000.00`）也算。
+14. **分组符与小数点都不能把一个数字拆成几段**（2026-12-07，[任务记录](work-memory/sessions/2026-12-07-ui-audit-b1-number-bidi.md)）。
+   - **现象**：阿拉伯语界面配 `1 234,56` 格式时，盘口、成交、余额、委托、提现表单等没有自带隔离的数值显示成 `000 10`、`789,12 456 123`（UI/UX 审查 2026-12-07 第 3 条；Chromium 按字符 Range 横坐标排序实测）。
+   - **根因**：`numberSeparatorsByFormatLocale["fr-FR"].group` 是普通空格 U+0020，双向类别为 WS。按 UAX #9，WS 结束一段数字，从右到左的段落把前后两段数字按从右到左的顺序摆放。逗号、句点、U+00A0、U+202F 的类别是 CS，规则 W4 把两个数字之间的单个 CS 并入数字，所以 `en-US`、`de-DE` 没有这个问题。
+   - **规则**：`numberSeparatorsByFormatLocale` 的每个分组符和小数点都必须是 CS 类、且应用字体有字形的字符：目前只允许 `,`、`.` 与 U+00A0。`fr-FR` 用 U+00A0（`numberFormatLocales` 里的选项名 `1 234,56` 也用同一个字符，免得菜单里的示例在阿拉伯语下倒序）。不选 U+202F（CLDR 法语的分组符）：IBM Plex Sans 的 Latin 子集没有它的字形，会落到后备字体，宽度只有其他分隔符的一半（Chromium 16px 实测 1.9px 对 3.8px）；U+00A0 与 U+0020 同宽（236/1000 em），列宽与对齐不变。格式化结果里不加方向控制符：输出仍是可见字符，复制、读屏与 CSV 不会因此带进不可见字符。
+   - **不受影响**：输入框的值、提交给交易所的串和 CSV 数值列都是 `.` 协议串，不经过分组（规则 6、规则 10、历史表格导出规则）；`normalizeDecimalInput` 只改写小数点 `,`，与分组符无关，规则 6 的输入方式不变。图表的 `grouping_separator` 从同一个表读取，随之变成 U+00A0（画布绘制，没有双向排版）。
+   - **仍未处理（另一个根因，未改）**：数字前面紧挨阿拉伯文时，规则 W2 把数字当作阿拉伯数字（AN），W5 不再把前面的 `$` 并入数字，`$95,000` 在句子里显示为 `95,000$`，三种格式都一样；带单位的数量（`10,000 USDC`）在从右到左的行里单位排在左侧，也与分隔符无关。没有前导方向标记的带符号数值（`-10,000`）由规则 11 处理。这些位置见任务记录的后续事项。
+   - **契约**：`number-format-bidi.test.tsx` 在分隔符不在允许集合内、选项名与分隔符不一致、分隔符不在应用字体 Latin 子集的 `unicode-range` 里时失败，并对三种格式 × 两种界面方向 × 确定性随机与边界样本（整数、小数、九位以上、超出双精度、极小小数、负数、货币、百分比、带单位）检查四个不变量：首末数字之间只有数字与单个允许的分隔符；把分隔符换回 `en-US` 后与 `en-US` 结果逐字相同；`formatDecimalString` 保留全部数字；小数输入规范化往返不变；另查从左到右的结果不带方向控制符、从右到左的结果只多一个前导 U+200E。浏览器验收 `tests/browser/number-bidi.pw.ts` 在 Chromium 里用真实字体把各格式的 `useNumberFormat()` 结果放进 `dir="rtl"` 段落，按字符 Range 的横坐标断言可视顺序等于逻辑顺序（句子里只比数字段），并保留一个普通空格对照样本，证明测量看得到拆开。
 
 ## 选项与存储
 
@@ -58,7 +65,7 @@
 |---|---|---|---|
 | `en-US`（默认） | `1,234.56` | `,` | `.` |
 | `de-DE` | `1.234,56` | `.` | `,` |
-| `fr-FR` | `1 234,56` | 普通空格 | `,` |
+| `fr-FR` | `1 234,56` | 不换行空格 U+00A0（规则 14） | `,` |
 
 - 存在全局设置 `global-settings-v2` 的 `numberFormatLocale` 字段（`use-global-settings-store.ts`），经与 `createValidatedStorage` 相同的 schema 校验（版本高于 4 的记录不校验、不清理，见 ADR 0057）；旧的"跟随语言"取值（`auto`、`zh-CN`、`es-ES` 等）由 `normalizeNumberFormatLocale` 迁移。
 - 变化时 store 订阅调用 `notifyNumberFormatChange()`（`lib/number-format-reactivity.ts`），`useNumberFormat()` 的快照随之换成新对象（规则 9）。
@@ -99,6 +106,7 @@ pnpm --dir apps/terminal exec vitest run \
   src/lib/tests/number-format-reactivity-contract.test.ts \
   src/lib/tests/date-locale-reactivity-contract.test.ts \
   src/lib/tests/number-format-direction.test.tsx \
+  src/lib/tests/number-format-bidi.test.tsx \
   src/lib/tests/amount-limit-failure.test.tsx \
   src/lib/tests/catalog-literal-number-contract.test.ts \
   src/lib/tests/locale-format-contract.test.ts \
@@ -142,5 +150,7 @@ pnpm --dir apps/terminal exec vitest run \
   tests/position-close-slider-effective-aria.test.tsx \
   tests/mobile-trade-size-validation-a11y.test.tsx
 ```
+
+浏览器验收（规则 14）：`pnpm --dir apps/terminal exec playwright test tests/browser/number-bidi.pw.ts --config tests/browser/playwright.config.ts`。
 
 手动核对（真实浏览器）：把数字格式切到 `1.234,56` 与 `1 234,56`，图表价格轴、图例紧凑值、十字线标签与订单簿、标题分隔符一致；连续切语言与 Reset 后图表最终值正确且重建期间无闪白；阿拉伯语界面下最近成交时间与价格都是拉丁数字。

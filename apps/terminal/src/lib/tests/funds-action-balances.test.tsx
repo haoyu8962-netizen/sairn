@@ -514,7 +514,7 @@ describe("funds action balance wiring", () => {
 		expect(available()).toBe("4.964,51 USDC");
 		numberFormatSetting.locale = "fr-FR";
 		act(() => notifyNumberFormatChange());
-		expect(available()).toBe("4 964,51 USDC");
+		expect(available()).toBe("4\u00a0964,51 USDC");
 	});
 
 	it("uses clearinghouseState.withdrawable for sends from the Perps account", () => {

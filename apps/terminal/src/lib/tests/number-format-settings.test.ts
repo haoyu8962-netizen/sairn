@@ -29,7 +29,7 @@ describe("number format settings", () => {
 		expect(numberFormatLocaleList).toEqual([
 			{ code: "en-US", name: "1,234.56" },
 			{ code: "de-DE", name: "1.234,56" },
-			{ code: "fr-FR", name: "1 234,56" },
+			{ code: "fr-FR", name: "1\u00a0234,56" },
 		]);
 		expect(defaultNumberFormatLocale).toBe("en-US");
 	});

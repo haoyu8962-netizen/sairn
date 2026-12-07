@@ -40,7 +40,7 @@ const REFERRAL_ERROR_TEXT = "Referral codes cannot be applied after cumulative v
 const SEPARATORS = [
 	["en-US", "10,000,000", "1,000", "10,000"],
 	["de-DE", "10.000.000", "1.000", "10.000"],
-	["fr-FR", "10 000 000", "1 000", "10 000"],
+	["fr-FR", "10\u00a0000\u00a0000", "1\u00a0000", "10\u00a0000"],
 ] as const;
 
 function setNumberFormat(locale: (typeof SEPARATORS)[number][0]) {
@@ -207,12 +207,14 @@ describe("amount limit failures while the setting or language changes", () => {
 
 	it("isolates a space-grouped limit only in a right-to-left interface", () => {
 		act(() => setNumberFormat("fr-FR"));
-		expect(text("deposit")).toBe("Circle CCTP deposits are limited to 10 000 000 USDC per transfer.");
+		expect(text("deposit")).toBe("Circle CCTP deposits are limited to 10\u00a0000\u00a0000 USDC per transfer.");
 
 		act(() => i18n.loadAndActivate({ locale: "ar", messages: {} }));
-		expect(text("deposit")).toBe(`Circle CCTP deposits are limited to ${LRI}10 000 000${PDI} USDC per transfer.`);
+		expect(text("deposit")).toBe(
+			`Circle CCTP deposits are limited to ${LRI}10\u00a0000\u00a0000${PDI} USDC per transfer.`,
+		);
 		expect(text("notification")).toBe(
-			`Referral codes cannot be applied after cumulative volume exceeds $${LRI}10 000${PDI}.`,
+			`Referral codes cannot be applied after cumulative volume exceeds $${LRI}10\u00a0000${PDI}.`,
 		);
 
 		act(() => setNumberFormat("en-US"));

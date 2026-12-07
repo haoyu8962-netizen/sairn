@@ -874,7 +874,7 @@ describe("MobileMarketBar", () => {
 
 		mocks.formatLocale = "fr-FR";
 		act(() => notifyNumberFormatChange());
-		expect(change()?.textContent).toBe("-1 234,6 / -12,35%");
+		expect(change()?.textContent).toBe("-1\u00a0234,6 / -12,35%");
 	});
 
 	it("keeps each change sign before its digits in a right-to-left interface", () => {

@@ -1,0 +1,66 @@
+<!-- work-memory
+{
+  "schemaVersion": 1,
+  "id": "2026-12-07-ui-audit-b1-number-bidi",
+  "date": "2026-12-07",
+  "title": "UI/UX 审查批 1：1 234,56 格式在阿拉伯语下数字倒序",
+  "kind": "task",
+  "status": "recorded",
+  "topics": ["i18n-runtime"],
+  "summary": "fr-FR 分组符从普通空格 U+0020（双向类别 WS）改为不换行空格 U+00A0（CS），数字在从右到左的行里不再被拆成几段倒序；加属性/契约测试与 Chromium 浏览器验收。图表库未取到，依赖它的门未运行；句子里 $ 与单位的位置是另一个根因，未改",
+  "thread": null,
+  "baseCommit": "35cb02cbd8aaca44ff22d46b3b3552255a29dc3d",
+  "commits": [],
+  "sources": [
+    { "path": "apps/terminal/src/config/i18n.ts" },
+    { "path": "apps/terminal/src/lib/format.ts" },
+    { "path": "apps/terminal/src/lib/tests/number-format-bidi.test.tsx" },
+    { "path": "apps/terminal/tests/browser/number-bidi.pw.ts" },
+    { "path": "apps/terminal/tests/browser/number-bidi.fixture.tsx" },
+    { "path": "docs/number-format-setting.md" }
+  ],
+  "supersedes": []
+}
+-->
+# UI/UX 审查批 1：1 234,56 格式在阿拉伯语下数字倒序
+
+## 背景与范围
+
+UI/UX 审查（2026-12-07，未入库）第二部分第 3 条：阿拉伯语界面配 `1 234,56` 数字格式时，`10 000` 显示成 `000 10`。总控按已确认的规划把它作为「批 1 · 数字双向隔离」交给修复子代理，文件边界是 `lib/format.ts`、`config/i18n.ts`、它们的测试、新增浏览器夹具、`docs/number-format-setting.md`、`AGENTS.md` 指针、`CHANGELOG.md` 与本记录；不改组件与全局 CSS。同步记录，基线 `35cb02cbd`，任务 ID 未取得（`thread: null`）。
+
+## 结论与依据
+
+- **根因**：`numberSeparatorsByFormatLocale["fr-FR"].group` 是代码里写死的普通空格 U+0020（不是 `Intl` 的原始输出：`format.ts` 用 `en-US` 的 `formatToParts` 再替换 `group` part）。U+0020 的双向类别是 WS，结束一段数字；从右到左的段落把前后两段按从右到左摆放。
+- **探针读数**（Chromium headless shell 1217，Playwright 协议驱动，`dir="rtl"`、`unicode-bidi: normal`，按字符 Range 横坐标排序，IBM Plex Sans Latin 子集 16px）：
+  - U+0020：`10 000`→`000 10`，`123 456 789,12`→`789,12 456 123`，`$95 000`→`000 $95`；U+2009（细空格，WS）同样拆开。
+  - U+00A0、U+202F、`,`、`.`：上述样本都保持逻辑顺序（CS 类，UAX #9 W4）。
+  - 与分隔符无关、四种分隔符都一样的现象：无 U+200E 的 `-10 000,5` 负号跑到右侧（规则 11 已用 U+200E 处理）；数字前紧挨阿拉伯文时 `$95,000`→`95,000$`（W2 把数字变成 AN，`$` 不再并入）；`10,000 USDC` 的单位排到左侧。
+  - Playwright 自带的 WebKit：U+0020 同样拆开，U+00A0 的裸样本保持顺序；但跨双向段的单字符 Range 宽度达 22px，句子里的测量不可靠（`en-US` 的逗号样本也被测成乱序），所以浏览器验收只以 Chromium 为准。Firefox 未安装（需要 firefox-1511），未运行。
+- **字体**：用仓库里的 `fontkitten` 读 `ibm-plex-sans-latin-wght-normal.woff2`：U+0020 与 U+00A0 都有字形、同宽 236/1000 em；U+202F 与 U+2007 没有字形（会落到后备字体，Chromium 测得 1.9px 对 3.8px）；U+200E/U+2066/U+2069 没有字形（格式字符，不绘制）。
+- **方案**：`fr-FR` 分组符改为 U+00A0，选项名 `1 234,56` 用同一字符。未采用：U+202F（无字形）；在格式化结果或渲染层加 LRI/PDI（会把不可见字符带进复制与读屏，并且要改组件，越出本批边界）。`isolateNumber` 行为不变（仍隔离含空白的数字，包括 U+00A0），只改注释，因为句子里的 `$`/单位问题仍需要它。
+- 协议值、输入框、提交、CSV 与剪贴板：输入框与提交是 `.` 协议串，不经分组；CSV 数值列按交易所原样导出；仓库里程序化复制只复制地址、链接、推荐码与 API 钱包值，不复制格式化数字。`normalizeDecimalInput` 只改写 `,` 小数点，未变。图表 `grouping_separator` 读同一个表，随之变成 U+00A0（图表库未取到，未实测）。
+
+## 验证与限制
+
+工作区基线 `35cb02cbd`，macOS，2026-12-07，未提交的工作区上运行（随后提交）。图表许可库 `pnpm chart:fetch` 两次失败（沙盒内与沙盒外各一次，git 传输中断 `early EOF`），按任务约束没有从别处复制，所以依赖它的项目一律记为未运行或因此失败。
+
+- **红灯**：修复前 `number-format-bidi.test.tsx` 19 个用例 5 个失败（分隔符允许集合、fr-FR 两个方向的数字段、无损还原、旧设置迁移），全是 U+0020 引起；修复后 25/25 通过（之后加了两个独立 Intl 对照用例）。
+- **单元**：AGENTS.md「Number and date formatting」整组与 `number-format-setting.md` 回归入口通过（71 个文件 1746 用例）。全量 `pnpm --filter @sairn/terminal test --maxWorkers=4`：860 个文件中 854 通过、1 跳过、5 失败（8 个用例）：4 个文件因图表库缺失（`chart-library-loader-handshake*`、`chart-build-assets`、`build-meta`），`vite-development-cache` 在沙盒内不能监听端口，沙盒外单独重跑通过。第一次全量跑出 22 个失败，其中 14 个文件是测试里写死的 U+0020 期望值，已改成 `\u00a0`（只改期望字面量，不改断言逻辑）。
+- **属性**：确定性 mulberry32 种子，三种格式（项目只有 `en-US`、`de-DE`、`fr-FR` 三个选项，另查 10 个旧设置值的迁移）× 两种界面方向，每轮约 1,800 个样本，覆盖整数、小数、九位以上、超出双精度（30 位整数）、`1e-18` 级小数、负数、货币、百分比、带单位与紧凑写法。
+- **变异**（只跑 `number-format-bidi.test.tsx`）：对照变异（结果整体倒序）、回退修复（U+0020）、U+202F、U+2009、选项名留 U+0020、丢掉分组符、`formatDecimalString` 丢最后一位、`normalizeDecimalInput` 不改写、从右到左改用 U+2066、`de-DE` 小数点与分组符相同，10 条全部变红；浏览器验收对「回退修复」与「去掉 U+200E」两条变异变红（4/12、6/12 失败）。
+- **浏览器**（`CI=1`，清空 `node_modules/.vite-*` 后，Playwright 协议输入、真实渲染读数）：`number-bidi.pw.ts` 12/12（Chromium，1440×900 深色与 320×640 浅色 `hasTouch`）；CI 清单里的共享配置用例加本用例 142/142；`account-tables` 16/16；`locale-dialogs` 2/2；`order-type-locales` 首跑 2 个超时（机器负载，`page.goto` 中断），重跑 5/5；`portfolio-overview` 320px 中文「手续费（吃单 / 挂单）」超出卡片 2.3px，把两份源文件换回基线后同样失败，与本批无关。日志中零 `Failed to run dependency scan` 与 `No matching export`。WebKit 见上文，Firefox 未运行。
+- **静态**：改动文件 Biome 通过；`tsc` 113 个错误全部来自缺失的 `@/types/charting_library`（图表库），改动文件无类型错误，`tsc` 5.7.2；`pnpm i18n:extract` 无目录变化。React Compiler：`trade-row`、`orderbook-row`、`balances-tab` 编译后缓存条件仍以 `formatDecimalString` / `formatNumber` / `formatToken` / `formatUSD` 为依赖；本批没有改组件或 `useNumberFormat`。
+- **包体**（`VITE_MOBILE_PAIRING_ENABLED=false`，同机先构建基线源文件再构建修复）：总量 +3,679（基线源 +3,704）、trade startup +5,515（+5,463）、mobile runtime +8,064（+8,064）、desktop runtime +9,007（+8,998）、`trade-terminal-page` 131,842（131,839）；本批差异在 ±60 字节内，属哈希与压缩噪声。`true` 态：总量 +6,306、trade startup +6,408、desktop +8,932。预算门（循环检查与预算）通过，但 `inject-shell-preloads` 因找不到 TradingView 运行时包失败，所以两份构建都没有走完；desktop runtime 余量 993 字节（基线源 1,002），低于 1,000 的报警线，这是基线已有的状况。`perf:startup`：client-root 静态闭包 39 个 chunk / 1,318,591 gzip（`true` 态构建）。
+- **安全**：`build:lambda`、`check-lambda`、两个 Lambda 入口的 `node --check` 通过；`pnpm test:cloudfront` 125/125；`pnpm test:brand` 通过；`verify-chart-build` 因图表库缺失未能运行。本批不涉及签名、资金、CSP 或依赖，未跑 `pnpm audit`。
+- `pnpm memory:test` 12/12；`pnpm memory:check` 因一条旧记录引用的 `public/charting_library/charting_library.js` 不存在而失败（图表库缺失）。`git diff --check` 通过。
+- 输入路径：浏览器读数来自 Playwright 协议驱动与脚本测量，jsdom 用例只证明字符串；都不能证明真机、其他系统字体或读屏的效果。
+
+## 后续与替代关系
+
+- 句子里的 `$` 与单位位置（W2/AN 根因）：需要在组件层用 `<bdi dir="ltr">` 或 `isolateNumber` 隔离，越出本批文件边界，未改；候选位置是没有自带隔离、在阿拉伯文句子中嵌入金额的展示面。
+- `10,000 USDC` 一类「数字 + 单位」在从右到左的行里单位排左侧，三种格式都一样，是否要求单位在右侧需要设计决定。
+- 图表库取到后补跑：`tradingview-chart` 全部用例、`chart-*` 契约、`typecheck`、两份生产构建、`perf:startup`、`build:lambda` 与 `verify-chart-build`，并在真实 widget 里看 U+00A0 分组的价格轴。
+- `number-bidi.pw.ts` 还不在 CI 的浏览器清单里（`.github/workflows/slider-browser.yml` 按文件列出用例，且 `scripts/ci-workflows.test.mjs` 钉住结构）；加入清单越出本批文件边界，留给总控决定。
+- `portfolio-overview` 320px 中文卡片标题超出 2.3px 是基线已有的失败，需另行处理。
+- desktop runtime 包体余量已不足 1,000 字节（基线已如此）。
+- WebKit 的句子测量需要换一种不依赖单字符 Range 的读法（例如逐字符 `getClientRects()` 取首个矩形）后再纳入验收；Firefox 需安装对应 Playwright 版本后补跑。
