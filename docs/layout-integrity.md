@@ -470,6 +470,12 @@ CI 只打印这些汇总行。按元素的报告（anchor、文字、溢出量�
 
 运营方 2026-12-02 决定（PR #66）：这些读数按平台登记，只在 Linux 上期望它们（`LINUX_EN_PENDING`、`LINUX_LOCALE_ONLY_PENDING`、`LINUX_COLUMN_PENDING`，以 `process.platform === "linux"` 判断），macOS 的清单不变。登记的是测试输出的汇总原文，和现有清单一样不含 anchor：多出或少了结果、次数或文字变了都会失败，但同一标签下换成另一个元素而次数不变时不会失败。这偏离了两条约定：[p43 回归记录](work-memory/sessions/2026-12-01-p43-i18n-regressions.md)「只对确有设计依据的 CJK 字体差异登记精确例外」（这些读数不是 CJK，也没有设计依据），以及上面「待处理清单」要求的先核对定位与渲染。是否为 Linux 加宽这几列待决；在决定之前产品代码不改，CI 的 Linux 环境里读到的这几处保持原样，真实 Linux 桌面上是否同样出现没有核对。
 
+### 资金输入、资金弹窗与恢复通知（2026-12-07）
+
+- 通知正文里的金额与资产代码不得被裁：资金恢复通知（`funds-action-recovery-host.tsx`）两条正文去掉 `truncate`，改为 `[overflow-wrap:anywhere]` 换行。审查读数：1440 / 390 下正文 `client/scrollWidth = 204/299`，`LONG-ASSET-USDC` 被裁；320 下 `176/299`，金额末尾 `3456` 也被裁。`funds-presentation-geometry.test.ts` 钉住两条正文没有 `truncate`、`line-clamp-*`、`whitespace-nowrap` 或 `text-ellipsis`。这一条只有源码契约，没有浏览器读数：现有夹具不挂载恢复宿主（见任务记录 `work-memory/sessions/2026-12-07-ui-audit-b5-funds-inputs.md`）。
+- 数字输入的后缀参与布局（`.claude/rules/style-ui-guide.md`「Input suffixes and funds-dialog states」）：`account-actions.pw.ts` 在真实 `WithdrawForm` 里填 1–15 位整数，六个视口、两种主题、普通与 `123,456,789.12` 两种 Max，逐次要求输入框的文字盒不进入 Max 文本的字符范围，12 位以内的整数完整放得下。
+- Bridge 金额输入（阿语 320px 下 `987654321.98` 的开头 `98765` 看不到）：输入宽度随金额以 `ch` 计，字号按长度在 `text-4xl` / `text-xl` / `text-lg` 间降档，数字保持 `dir="ltr"`。`funds-presentation-geometry.test.ts` 以 0.6em 的数字宽度模型验证 1–16 位整数在 320px 的行内放得下；这是模型，不是浏览器读数。
+
 ## 局限
 
 - 探针以普通布局中的 DOM 祖先和内边距盒估算裁切。脱离祖先裁切的固定定位、`overflow-clip-margin` 扩大的可见区、以及滚动视口本身被裁切，都需要在页面上复核。探针也不判断换行后的排版是否美观。

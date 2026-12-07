@@ -16,7 +16,7 @@
 import { Input as BaseInput } from "@base-ui/react/input";
 import Big from "big.js";
 import type * as React from "react";
-import { useCallback, useId } from "react";
+import { useCallback, useId, useLayoutEffect, useRef, useState } from "react";
 import { normalizeDecimalInputEvent } from "@/components/ui/decimal-input-event";
 import { cn } from "@/lib/cn";
 import { normalizeDecimalInput } from "@/lib/format";
@@ -64,6 +64,74 @@ function roundLikeMath(value: Big): Big {
 
 	if (value.gte(0)) return fraction.gte("0.5") ? integer.plus(1) : integer;
 	return fraction.gt("0.5") ? integer.minus(1) : integer;
+}
+
+const SUFFIX_GAP_PX = 8;
+const SUFFIX_STACK_RATIO = 0.5;
+
+interface SuffixMeasurement {
+	fieldWidth: number;
+	suffixWidth: number;
+	suffixEndInset: number;
+}
+
+export interface NumberInputSuffixLayout {
+	reserve: number;
+	stacked: boolean;
+}
+
+export function resolveNumberInputSuffixLayout({
+	fieldWidth,
+	suffixWidth,
+	suffixEndInset,
+}: SuffixMeasurement): NumberInputSuffixLayout | null {
+	if (fieldWidth <= 0) return null;
+	const reserve = Math.ceil(suffixWidth + Math.max(0, suffixEndInset) + SUFFIX_GAP_PX);
+	return { reserve, stacked: reserve > fieldWidth * SUFFIX_STACK_RATIO };
+}
+
+function measureSuffixLayout(field: HTMLElement, suffix: HTMLElement): NumberInputSuffixLayout | null {
+	return resolveNumberInputSuffixLayout({
+		fieldWidth: field.clientWidth,
+		suffixWidth: suffix.offsetWidth,
+		suffixEndInset: field.clientWidth - (suffix.offsetLeft + suffix.offsetWidth),
+	});
+}
+
+function useSuffixLayout(kind: "max" | "suffix" | null) {
+	const fieldRef = useRef<HTMLDivElement>(null);
+	const suffixRef = useRef<HTMLButtonElement & HTMLSpanElement>(null);
+	const [layout, setLayout] = useState<NumberInputSuffixLayout | null>(null);
+
+	useLayoutEffect(() => {
+		const field = fieldRef.current;
+		const suffix = suffixRef.current;
+		if (kind === null || !field || !suffix) {
+			setLayout(null);
+			return;
+		}
+		function update() {
+			if (!field || !suffix) return;
+			const next = measureSuffixLayout(field, suffix);
+			setLayout((previous) =>
+				previous?.reserve === next?.reserve && previous?.stacked === next?.stacked ? previous : next,
+			);
+		}
+		update();
+		if (typeof ResizeObserver === "undefined") return;
+		const observer = new ResizeObserver(update);
+		observer.observe(field);
+		observer.observe(suffix);
+		return () => observer.disconnect();
+	}, [kind]);
+
+	return { fieldRef, suffixRef, layout };
+}
+
+function getSuffixKind(hasMax: boolean, hasSuffix: boolean): "max" | "suffix" | null {
+	if (hasMax) return "max";
+	if (hasSuffix) return "suffix";
+	return null;
 }
 
 interface StepValueInput {
@@ -138,6 +206,7 @@ export function NumberInput({
 	disabled,
 	dir,
 	id,
+	style,
 	label,
 	labelValue,
 	onLabelValueClick,
@@ -148,6 +217,9 @@ export function NumberInput({
 	const effectiveAllowDecimals = allowDecimals && (maxAllowedDecimals === undefined || maxAllowedDecimals > 0);
 	const hasMax = maxLabel != null && onMaxClick != null;
 	const hasSuffix = !hasMax && suffix != null;
+	const { fieldRef, suffixRef, layout } = useSuffixLayout(getSuffixKind(hasMax, hasSuffix));
+	const stacked = layout?.stacked === true;
+	const measuredPaddingRight = layout && !stacked ? layout.reserve : undefined;
 
 	const createSyntheticEvent = useCallback(
 		(input: HTMLInputElement, newValue: string): React.ChangeEvent<HTMLInputElement> => {
@@ -259,25 +331,34 @@ export function NumberInput({
 			disabled={disabled}
 			className={getInputClassName(
 				inputSize,
-				cn("w-full", hasMax && "pr-20", hasSuffix && "pr-7", className),
+				cn("w-full", layout === null && hasMax && "pr-20", layout === null && hasSuffix && "pr-7", className),
 				mobileSafe,
 			)}
+			style={measuredPaddingRight === undefined ? style : { ...style, paddingRight: measuredPaddingRight }}
 			onKeyDown={handleKeyDown}
 			onChange={handleChange}
 			{...props}
 		/>
 	);
 
+	const fieldClassName = cn("relative min-w-0", stacked && "flex flex-col items-end");
+	const suffixLayoutName = stacked ? "stacked" : "inline";
+	const suffixPositionClassName = stacked ? "relative" : "absolute top-1/2 -translate-y-1/2";
+
 	function renderInputWithAction() {
 		if (hasMax) {
 			return (
-				<div className="relative min-w-0">
+				<div ref={fieldRef} className={fieldClassName} data-suffix-layout={suffixLayoutName}>
 					{inputEl}
 					<button
+						ref={suffixRef}
 						type="button"
 						onClick={onMaxClick}
 						disabled={disabled}
-						className="absolute right-2 top-1/2 -translate-y-1/2 text-xs text-signal hover:text-signal-hover active:scale-90 active:opacity-70 transition-[color,opacity,transform] whitespace-nowrap tabular-nums disabled:opacity-50 disabled:pointer-events-none"
+						className={cn(
+							"right-2 text-xs text-signal hover:text-signal-hover active:scale-90 active:opacity-70 transition-[color,opacity,transform] whitespace-nowrap tabular-nums disabled:opacity-50 disabled:pointer-events-none",
+							suffixPositionClassName,
+						)}
 					>
 						{maxLabel}
 					</button>
@@ -286,11 +367,13 @@ export function NumberInput({
 		}
 		if (hasSuffix) {
 			return (
-				<div className="relative min-w-0">
+				<div ref={fieldRef} className={fieldClassName} data-suffix-layout={suffixLayoutName}>
 					{inputEl}
 					<span
+						ref={suffixRef}
 						className={cn(
-							"pointer-events-none absolute right-2 top-1/2 -translate-y-1/2 whitespace-nowrap text-xs text-fg-muted tabular-nums",
+							"pointer-events-none right-2 whitespace-nowrap text-xs text-fg-muted tabular-nums",
+							suffixPositionClassName,
 							suffixClassName,
 						)}
 					>

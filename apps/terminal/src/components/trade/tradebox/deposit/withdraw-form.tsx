@@ -86,6 +86,7 @@ export function WithdrawForm({
 			? translate`Arbitrum (CCTP)`
 			: translate`Arbitrum (Legacy)`;
 	const canRetryRouting = routingStatus === "error" || routingStatus === "unknown";
+	const showsRetry = !routingPreflightFailed && !prerequisiteError && (canRetryRouting || canRetryPrerequisites);
 	const routingNotice = (() => {
 		if (routingPreflightFailed) {
 			return (
@@ -139,18 +140,21 @@ export function WithdrawForm({
 			<FundsRouteDetails network={networkLabel} />
 
 			{routingNotice}
-			{!routingPreflightFailed && !prerequisiteError && (canRetryRouting || canRetryPrerequisites) ? (
-				<Button
-					variant="link"
-					intent="neutral"
-					size="xxs"
-					className="h-auto self-start p-0 text-market-close-fg active:not-data-disabled:scale-100"
-					onClick={onRetryPrerequisites}
-					disabled={isPending || prerequisitesPending}
-				>
-					<Trans>Retry</Trans>
-				</Button>
-			) : null}
+			<Button
+				variant="link"
+				intent="neutral"
+				size="xxs"
+				className={cn(
+					"h-auto self-start p-0 text-market-close-fg active:not-data-disabled:scale-100",
+					!showsRetry && "invisible",
+				)}
+				aria-hidden={showsRetry ? undefined : true}
+				data-withdraw-slot="retry"
+				onClick={onRetryPrerequisites}
+				disabled={!showsRetry || isPending || prerequisitesPending}
+			>
+				<Trans>Retry</Trans>
+			</Button>
 
 			<div>
 				<div className="mb-1.5 flex items-center justify-between gap-2 text-xs text-market-close-muted">
@@ -191,7 +195,7 @@ export function WithdrawForm({
 								</span>
 							}
 							onMaxClick={() => onAmountChange(maximumAmount)}
-							className="h-11 rounded-none border-0 bg-transparent px-3 pr-[7.75rem] text-right text-base leading-5 font-semibold text-market-close-fg tabular-nums shadow-none focus-visible:border-transparent focus-visible:ring-0 min-[1001px]:text-2sm min-[1001px]:leading-[18px]"
+							className="h-11 rounded-none border-0 bg-transparent px-3 text-right text-base leading-5 font-semibold text-market-close-fg tabular-nums shadow-none focus-visible:border-transparent focus-visible:ring-0 min-[1001px]:text-2sm min-[1001px]:leading-[18px]"
 						/>
 					</div>
 				</div>

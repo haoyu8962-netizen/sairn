@@ -629,3 +629,137 @@ for (const width of [375, 393, 1001, 1363]) {
 		expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
 	});
 }
+
+const FUNDS_STATE_VIEWPORTS = [
+	{ width: 1363, height: 852, touch: false },
+	{ width: 393, height: 852, touch: true },
+	{ width: 390, height: 844, touch: true },
+	{ width: 320, height: 568, touch: true },
+	{ width: 568, height: 320, touch: true },
+	{ width: 667, height: 375, touch: true },
+];
+
+async function readControlBoxesOnce(page: Page, names: string[]) {
+	const dialog = page.getByRole("dialog");
+	const boxes: Record<string, { x: number; y: number; width: number; height: number } | null> = {};
+	for (const name of names) boxes[name] = await dialog.getByRole("button", { name, exact: true }).boundingBox();
+	return boxes;
+}
+
+async function readControlBoxes(page: Page, names: string[]) {
+	await page.getByRole("dialog").evaluate((dialog) => {
+		for (const node of [dialog, ...dialog.querySelectorAll("*")]) if (node.scrollTop > 0) node.scrollTop = 0;
+	});
+	let previous = JSON.stringify(await readControlBoxesOnce(page, names));
+	for (let attempt = 0; attempt < 40; attempt += 1) {
+		await page.waitForTimeout(100);
+		const current = JSON.stringify(await readControlBoxesOnce(page, names));
+		if (current === previous) return JSON.parse(current) as Awaited<ReturnType<typeof readControlBoxesOnce>>;
+		previous = current;
+	}
+	throw new Error("dialog controls did not settle");
+}
+
+async function scriptClick(page: Page, name: string) {
+	await page.evaluate((label) => {
+		const button = [...document.querySelectorAll("button")].find((node) => node.textContent?.trim() === label);
+		if (!button) throw new Error(`missing fixture control ${label}`);
+		button.click();
+	}, name);
+}
+
+for (const viewport of FUNDS_STATE_VIEWPORTS) {
+	test(`keeps Withdraw and Deposit controls in place across data and address states at ${viewport.width}x${viewport.height}`, async ({
+		browser,
+	}) => {
+		test.setTimeout(90_000);
+		const context = await browser.newContext({
+			baseURL: test.info().project.use.baseURL,
+			viewport: { width: viewport.width, height: viewport.height },
+			hasTouch: viewport.touch,
+		});
+		const page = await context.newPage();
+		try {
+			await page.goto("/account-actions.html?surface=funds");
+			await page.getByRole("button", { name: "Open withdraw", exact: true }).click();
+			const dialog = page.getByRole("dialog");
+			await expect(dialog.getByRole("heading", { name: "Withdraw USDC to Arbitrum" })).toBeVisible();
+			await dialog.getByLabel("Amount", { exact: true }).fill("2.50");
+			const withdrawControls = ["Withdraw to Arbitrum", "Close"];
+			const readyWithdraw = await readControlBoxes(page, withdrawControls);
+			await scriptClick(page, "Toggle data");
+			await expect(dialog.getByRole("button", { name: "Retry", exact: true })).toBeVisible();
+			expect(await readControlBoxes(page, withdrawControls)).toEqual(readyWithdraw);
+			await scriptClick(page, "Toggle data");
+			await expect(dialog.getByRole("button", { name: "Retry", exact: true })).toHaveCount(0);
+			expect(await readControlBoxes(page, withdrawControls)).toEqual(readyWithdraw);
+			await dialog.getByRole("button", { name: "Close", exact: true }).click();
+
+			await page.getByRole("button", { name: "Open deposit", exact: true }).click();
+			await expect(dialog.locator('[data-address-state="ready"]')).toBeVisible();
+			const depositControls = ["Done", "Close"];
+			const readyDeposit = await readControlBoxes(page, depositControls);
+			await scriptClick(page, "Toggle address error");
+			await expect(dialog.locator('[data-address-state="pending"]')).toBeVisible();
+			expect(await readControlBoxes(page, depositControls)).toEqual(readyDeposit);
+			await dialog.getByRole("button", { name: "Retry", exact: true }).click();
+			await expect(dialog.locator('[data-address-state="ready"]')).toBeVisible();
+			expect(await readControlBoxes(page, depositControls)).toEqual(readyDeposit);
+		} finally {
+			await context.close();
+		}
+	});
+}
+
+for (const viewport of FUNDS_STATE_VIEWPORTS) {
+	for (const theme of ["light", "dark"] as const) {
+		test(`keeps every Withdraw amount clear of its Max label in ${theme} at ${viewport.width}x${viewport.height}`, async ({
+			page,
+		}) => {
+			test.setTimeout(120_000);
+			await page.setViewportSize({ width: viewport.width, height: viewport.height });
+			await page.goto("/account-actions.html?surface=funds");
+			await page.getByRole("button", { name: `Theme ${theme}`, exact: true }).click();
+			for (const largeMax of [false, true]) {
+				if (largeMax) await page.getByRole("button", { name: "Toggle large max", exact: true }).click();
+				await page.getByRole("button", { name: "Open withdraw", exact: true }).click();
+				const dialog = page.getByRole("dialog");
+				const input = dialog.getByLabel("Amount", { exact: true });
+				for (let digits = 1; digits <= 15; digits += 1) {
+					const value = `${"9876543210123456".slice(0, digits)}.12`;
+					await input.fill(value);
+					const reading = await input.evaluate((node) => {
+						const field = node as HTMLInputElement;
+						const wrapper = field.parentElement as HTMLElement;
+						const max = wrapper.querySelector("button") as HTMLElement;
+						const style = getComputedStyle(field);
+						const context = document.createElement("canvas").getContext("2d") as CanvasRenderingContext2D;
+						context.font = `${style.fontWeight} ${style.fontSize} ${style.fontFamily}`;
+						const rect = field.getBoundingClientRect();
+						const contentLeft =
+							rect.left + Number.parseFloat(style.borderLeftWidth) + Number.parseFloat(style.paddingLeft);
+						const contentRight =
+							rect.right - Number.parseFloat(style.borderRightWidth) - Number.parseFloat(style.paddingRight);
+						const range = document.createRange();
+						range.selectNodeContents(max);
+						const maxRect = range.getBoundingClientRect();
+						const dialogRect = (field.closest('[role="dialog"]') as HTMLElement).getBoundingClientRect();
+						return {
+							layout: wrapper.dataset.suffixLayout,
+							textWidth: context.measureText(field.value).width,
+							contentWidth: contentRight - contentLeft,
+							textBoxOverlapsMax:
+								rect.bottom > maxRect.top && rect.top < maxRect.bottom && contentRight > maxRect.left - 0.5,
+							maxInsideDialog: maxRect.right <= dialogRect.right && maxRect.left >= dialogRect.left,
+						};
+					});
+					expect(reading.textBoxOverlapsMax, `${value} ${reading.layout}`).toBe(false);
+					expect(reading.maxInsideDialog, value).toBe(true);
+					if (digits <= 9)
+						expect(reading.textWidth, `${value} ${reading.layout}`).toBeLessThanOrEqual(reading.contentWidth + 0.5);
+				}
+				await dialog.getByRole("button", { name: "Close", exact: true }).click();
+			}
+		});
+	}
+}

@@ -255,6 +255,12 @@ changes, not evidence that a build has been deployed or accepted on real devices
 
 ### Fixed
 
+- Funds inputs and dialogs: a long amount no longer runs under the `Max: …` label or unit of the Withdraw,
+  close-size and margin fields (a label too wide for the field moves below the amount); the Bridge amount
+  field grows with the amount and steps its font down, so the leading digits stay readable, also in Arabic;
+  the Withdraw and Deposit buttons and the Bridge Confirm button no longer jump when data
+  arrives, a quote expires or the funding address fails; the pending funds-operation notification wraps the
+  amount and asset instead of cutting them off; the "Powered by LI.FI" credit is readable in the light theme.
 - The PNL share dialog no longer shows a thin rectangular frame around the share card and its buttons.
 - The PNL share card shows long entry and mark prices in full where they fit: the saved image divides the row by
   the width each price needs instead of two fixed columns, and the desktop preview leaves the two prices more room.

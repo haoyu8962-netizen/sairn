@@ -576,6 +576,8 @@ describe("DepositForm routing gate", () => {
 
 		expect(container.querySelector('[data-address-state="pending"]')).not.toBeNull();
 		expect(container.textContent).not.toContain("Embedded wallet creation failed.");
+		expect(container.querySelector('[data-deposit-placeholder="funding-details"]')).not.toBeNull();
+		expect(container.querySelector('[data-deposit-placeholder="funding-network-notice"]')).not.toBeNull();
 		const retryButton = [...container.querySelectorAll("button")].find((button) => button.textContent === "Retry");
 		act(() => retryButton?.click());
 		expect(onRetryFundingAddress).toHaveBeenCalledOnce();
