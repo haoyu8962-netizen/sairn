@@ -1,5 +1,11 @@
 import { expect, test } from "@playwright/test";
-import { SCROLL_ALLOWED, SCROLL_PROTECTED, SCROLLBAR_PSEUDO_PROTECTED, styleRuleOffenders } from "./style-guards";
+import {
+	describeFinding,
+	SCROLL_ALLOWED,
+	SCROLL_PROTECTED,
+	SCROLLBAR_PSEUDO_PROTECTED,
+	styleRuleOffenders,
+} from "./style-guards";
 
 for (const theme of ["light", "dark"] as const) {
 	for (const width of [390, 375, 320]) {
@@ -47,7 +53,7 @@ for (const theme of ["light", "dark"] as const) {
 					pseudo: "::-webkit-scrollbar",
 					allowed: SCROLL_ALLOWED,
 				})),
-			].map((finding) => `${finding.selector} sets ${finding.property} ${finding.conditions.join(" ")}`.trim());
+			].map(describeFinding);
 			expect(ruleFindings).toEqual([]);
 			if (width === 320) {
 				const natural = await strip.evaluate((element: HTMLElement) => ({

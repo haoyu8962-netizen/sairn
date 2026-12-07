@@ -66,6 +66,17 @@ describe("strict CSS reader", () => {
 		]);
 	});
 
+	it("reads an unquoted url() as one opaque piece", () => {
+		const parsed = parseCss(
+			"a { background: url(data:image/gif;base64,AA); mask: url(a[1].svg); cursor: url(x\\).png), auto; }",
+		);
+		expect(parsed.rules[0].declarations).toEqual([
+			{ property: "background", value: "url(data:image/gif;base64,AA)" },
+			{ property: "mask", value: "url(a[1].svg)" },
+			{ property: "cursor", value: "url(x\\).png), auto" },
+		]);
+	});
+
 	it("splits selector lists on top-level commas only", () => {
 		const parsed = parseCss(":root, html.light, :is(.a, .b) { --a: 1; }");
 		expect(parsed.rules[0].selectors).toEqual([":root", "html.light", ":is(.a, .b)"]);
@@ -101,6 +112,9 @@ describe("strict CSS reader", () => {
 		["a parenthesis left open in a condition", "@media (min-width: 1px { a { color: red; } }"],
 		["crossed brackets", "a { --x: ([)]; }"],
 		["a closing bracket with nothing open", "a { --x: 1); }"],
+		["an unquoted url() left open", "a { background: url(data:image/gif;base64,AA; }"],
+		["a declaration without a colon", "a { color red; }"],
+		["a declaration whose name is not a property", "a { 1color: red; }"],
 		["a custom property whose value is a {} block", ":root { --review: { color: red; } !important; }"],
 	])("fails on %s", (_name, source) => {
 		expect(() => parseCss(source)).toThrow(UnreadableCssError);

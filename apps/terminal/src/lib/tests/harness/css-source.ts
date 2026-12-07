@@ -63,6 +63,25 @@ export function stripCssComments(source: string): string {
 	return output;
 }
 
+/**
+ * When `index` starts an unquoted `url(` token, returns the index of its closing `)`: the contents are read as
+ * one opaque piece up to the first unescaped `)`, as the CSS url token is, so `;`, `[` and an escaped `)` inside
+ * do not count. Returns -1 when no unquoted url starts there; an unquoted url left open fails.
+ */
+function skipUnquotedUrl(text: string, index: number): number {
+	if (!/^url\(/i.test(text.slice(index, index + 4)) || /[\w-]/.test(text[index - 1] ?? "")) return -1;
+	let cursor = index + 4;
+	while (/\s/.test(text[cursor] ?? "")) cursor += 1;
+	if (text[cursor] === '"' || text[cursor] === "'") return -1;
+	for (; cursor < text.length; cursor += 1) {
+		if (text[cursor] === "\\") cursor += 1;
+		else if (text[cursor] === ")") return cursor;
+		else if (/["'(]/.test(text[cursor]))
+			throw new UnreadableCssError(`Invalid character in an unquoted url at ${cursor}`);
+	}
+	throw new UnreadableCssError(`Unclosed url( at ${index}`);
+}
+
 /** Splits on `separator` outside strings, parentheses and brackets. */
 export function splitTopLevel(text: string, separator: string): string[] {
 	const parts: string[] = [];
@@ -70,7 +89,9 @@ export function splitTopLevel(text: string, separator: string): string[] {
 	let start = 0;
 	for (let index = 0; index < text.length; index += 1) {
 		const character = text[index];
-		if (character === '"' || character === "'") index = skipString(text, index);
+		const url = skipUnquotedUrl(text, index);
+		if (url !== -1) index = url;
+		else if (character === '"' || character === "'") index = skipString(text, index);
 		else if (character === "(" || character === "[") depth += 1;
 		else if (character === ")" || character === "]") depth -= 1;
 		else if (character === separator && depth === 0) {
@@ -112,10 +133,15 @@ function parseDeclarations(body: string): CssDeclaration[] {
 		.map((part) => part.trim())
 		.filter((part) => part.length > 0 && !part.startsWith("@"))
 		.map((part) => {
-			const colon = splitTopLevel(part, ":")[0].length;
-			return { property: part.slice(0, colon).trim(), value: part.slice(colon + 1).trim() };
-		})
-		.filter(({ property }) => property.length > 0);
+			const head = splitTopLevel(part, ":");
+			if (head.length < 2) throw new UnreadableCssError(`A declaration without a colon: ${part.slice(0, 40)}`);
+			const colon = head[0].length;
+			const property = part.slice(0, colon).trim();
+			if (!/^(--[\w-]*|-?[a-zA-Z][\w-]*)$/.test(property)) {
+				throw new UnreadableCssError(`Not a property name: ${property.slice(0, 40)}`);
+			}
+			return { property, value: part.slice(colon + 1).trim() };
+		});
 }
 
 function readAtRule(prelude: string, index: number) {
@@ -146,7 +172,10 @@ export function parseCss(source: string): ParsedCss {
 	let start = 0;
 	for (let index = 0; index < text.length; index += 1) {
 		const character = text[index];
-		if (character === '"' || character === "'") {
+		const url = skipUnquotedUrl(text, index);
+		if (url !== -1) {
+			index = url;
+		} else if (character === '"' || character === "'") {
 			index = skipString(text, index);
 		} else if (character === "\\" && text.slice(start, index).trim().startsWith("@")) {
 			throw new UnreadableCssError(`Escape inside an at-rule at ${index}`);

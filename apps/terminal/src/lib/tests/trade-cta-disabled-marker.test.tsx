@@ -81,7 +81,8 @@ function callSitesIn(file: string): CallSite[] {
 			let disabled: CallSite["disabled"] = "missing";
 			if (disabledIndex !== -1) {
 				const initializer = (properties[disabledIndex] as ts.JsxAttribute).initializer;
-				const expression = initializer && ts.isJsxExpression(initializer) ? initializer.expression : undefined;
+				let expression = initializer && ts.isJsxExpression(initializer) ? initializer.expression : undefined;
+				while (expression && ts.isParenthesizedExpression(expression)) expression = expression.expression;
 				if (!initializer) disabled = "bare";
 				else if (
 					expression &&

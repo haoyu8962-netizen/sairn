@@ -10,7 +10,7 @@
   "summary": "修三条样式层缺陷：react-grid-layout 样式表改为导入 vendor 层（位于 base 与 components 之间），应用自己的缩放占位与手柄样式生效；亮色禁用交易按钮文字由白色改为 var(--text-weak)，对禁用填充 5.18–5.35:1；无效的 scrollbar-none 换成 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden。加三条契约测试与浏览器验收；未推送、未开 PR。",
   "thread": null,
   "baseCommit": "35cb02cbd",
-  "commits": ["17a440e07", "021b016da", "9055d1339"],
+  "commits": ["17a440e07", "021b016da", "9055d1339", "76d7e818d"],
   "sources": [
     { "path": "apps/terminal/src/styles.css" },
     { "path": "apps/terminal/src/lib/tests/third-party-css-layer-contract.test.ts" },
@@ -95,3 +95,18 @@
 - **令牌**：令牌声明在提及 `:root`、`html`、`.light`、`.dark` 但读取器无法归位的选择器下（如 `:is(:root:not(.dark))`）时失败；sRGB 分段点补 `0.04045 × 255` 及其两侧 `±0.0001` 的固定断言。
 
 本轮执行范围与结果见本批第四轮报告。**未运行**：双开关生产构建、`perf:startup`、Lambda/CSP（本轮同样不改产物）。
+
+**第四轮提交 `76d7e818d` 的全量 Vitest**：命令 `pnpm --filter @sairn/terminal test --maxWorkers=4`（沙箱外运行；同时有其他批次在本机跑测试），863 个文件通过、1 个跳过，13968 条用例通过、1 条跳过，无重试、无失败。
+
+## 第四轮复审收口（2026-12-08）
+
+第四轮复审（未入库的 `.worklog/ui-ux-audit-2026-12-07/phase4-review-b3-round4-gpt-6.2-sol.md`）指出的仍是测试覆盖与文档边界。本轮只改测试、测试基础设施、夹具与文档。
+
+- **读取器**：不带引号的 `url(...)` 按 CSS 的 url 记号整体读到第一个未转义的 `)`（数据 URL、`[`、`\)` 不再误判）；未闭合或含引号、`(` 的抛错。没有冒号或名字不是属性名的声明抛错。
+- **CTA 对比度**：改为从实际承载文字节点的元素读颜色，并乘上它到按钮之间各层的 opacity 与填充（`tests/browser/cta-contrast.ts`）；没有文字的按钮直接失败。
+- **真实面板**：新增 `trade-cta-real-panel.pw.ts`（独立配置，端口 4352，独立 Vite 缓存），用下单夹具把账户快照设为加载中，在 1440 / 390px、双主题下量真实 `TradePanel` 与 `MobileTradeView` 的静止态，另有一格在 `prefers-reduced-motion: reduce` 下量；不碰批 2 的下单规格。
+- **占位**：断言计算出的 `background-image` 为 `none`。
+- **CSSOM 检查**：补读 `CSSNestedDeclarations`（归到父选择器）与 `document.adoptedStyleSheets`；登记项加来源（样式表与层路径）和声明值；「节点自身类名」豁免只限 `utilities` 层，React Grid Layout 自己的占位规则改为按值登记。滚动取样改为样本内唯一的横向滚动元素，并断言恰好一个。新增自检用例注入嵌套声明、分层的 `*` 规则、值相同但未分层的规则与 adopted 样式表，要求逐条报出。
+- **文档**：写明检查只读能作用于节点本身的规则（祖先上的遮罩、透明度只靠渲染读数）、`:is()/:where()/:not()` 里的状态伪类与 `@scope` 的根和界限不保证、动画检查看不到伪元素动画、视图过渡和自定义属性动画；调用点扫描看不到 `React.lazy(import())` 与 `packages/`；`browser` 字段只拒绝对象映射；不以 `.css` 结尾的说明符在解析前即跳过。
+
+本轮执行范围与变异结果见本批第五轮报告。**未运行**：全量 Vitest（本轮只改测试与文档，按总控安排不再跑）、双开关生产构建、`perf:startup`、Lambda/CSP（不改产物）。

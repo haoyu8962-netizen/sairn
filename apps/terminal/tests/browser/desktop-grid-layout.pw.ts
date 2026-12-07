@@ -1,7 +1,12 @@
 import { expect, type Page, test } from "@playwright/test";
-import { compositeOver, contrastRatio, parseCssColor, type RgbaColor } from "../../src/lib/tests/harness/color-contrast";
+import { contrastRatio } from "../../src/lib/tests/harness/color-contrast";
+import { type CtaReading, type PaintedCta, paintedCta, readCtaLocator } from "./cta-contrast";
 import {
 	borderAllowances,
+	CTA_ALLOWED,
+	CTA_PROTECTED,
+	describeFinding,
+	PAINT_PROPERTIES,
 	pendingPaintAnimations,
 	SCROLL_ALLOWED,
 	SCROLL_PROTECTED,
@@ -215,44 +220,7 @@ test("stacks the right column at the medium breakpoint and resizes its boundarie
 });
 
 function readCta(page: Page, name: string): Promise<CtaReading> {
-	return page.locator(`[data-cta="${name}"]`).evaluate((button) => {
-		const style = getComputedStyle(button);
-		let opacity = 1;
-		for (let element: Element | null = button; element; element = element.parentElement) {
-			opacity *= Number(getComputedStyle(element).opacity);
-		}
-		let surface = button.parentElement;
-		while (surface && getComputedStyle(surface).backgroundColor === "rgba(0, 0, 0, 0)") surface = surface.parentElement;
-		if (!surface) throw new Error("No opaque surface behind the CTA");
-		return {
-			color: style.color,
-			background: style.backgroundColor,
-			surface: getComputedStyle(surface).backgroundColor,
-			opacity,
-		};
-	});
-}
-
-interface CtaReading {
-	color: string;
-	background: string;
-	surface: string;
-	opacity: number;
-}
-
-interface PaintedCta {
-	ratio: number;
-	fill: RgbaColor;
-	opacity: number;
-}
-
-function paintedCta(reading: CtaReading): PaintedCta {
-	const base = parseCssColor(reading.surface);
-	const fill = compositeOver(parseCssColor(reading.background), base);
-	const text = compositeOver(parseCssColor(reading.color), fill);
-	const group = (color: RgbaColor) => compositeOver({ ...color, alpha: reading.opacity }, base);
-	const finalFill = group(fill);
-	return { ratio: contrastRatio(group(text), finalFill), fill: finalFill, opacity: reading.opacity };
+	return readCtaLocator(page.locator(`[data-cta="${name}"]`));
 }
 
 /** The longest delay plus duration among the button's computed transitions, in milliseconds. */
@@ -288,34 +256,52 @@ async function readSettledCta(page: Page, name: string): Promise<CtaReading> {
 	throw new Error(`${name} did not settle`);
 }
 
-const CTA_PROTECTED = ["opacity", "color", "background-color", "animation*"];
-const PAINT_PROPERTIES = ["opacity", "color", "background-color"];
-// Rules other than the button's own utilities that may set a protected property on a disabled trading CTA.
-const CTA_ALLOWED: StyleRuleAllowance[] = [
-	...["color", "background-color", "opacity"].map((property) => ({
-		selector: "button",
-		property,
-		reason: "the Tailwind reset in @layer base gives buttons an inherited colour, a transparent fill and full opacity",
-	})),
-	...["animation-duration", "animation-iteration-count"].map((property) => ({
-		selector: "*",
-		property,
-		conditions: ["CSSMediaRule (prefers-reduced-motion: reduce)"],
-		reason: "styles.css shortens every animation to one 0.01ms run when the user asks for reduced motion",
-	})),
-];
 const PLACEHOLDER_PROTECTED = ["background*", "opacity", "border*"];
 // Rules other than the placeholder's own classes that may set its fill, opacity or border.
+const PLACEHOLDER_RULE = ".desktop-terminal-grid > .react-grid-placeholder";
+const RESET_BORDER: Record<string, string> = { color: "currentcolor", style: "solid", width: "0px" };
 const PLACEHOLDER_ALLOWED: StyleRuleAllowance[] = [
-	...borderAllowances("*", "the Tailwind reset (`border: 0 solid`) and the shared default border colour in @layer base"),
 	...borderAllowances(
-		".desktop-terminal-grid > .react-grid-placeholder",
-		"the application's own placeholder rule in styles.css @layer components (1px var(--action) border)",
+		"*",
+		"document/base",
+		(property) => (property.startsWith("border-image-") ? "initial" : RESET_BORDER[property.split("-").at(-1) as string]),
+		"the Tailwind reset in @layer base (`border: 0 solid`)",
 	),
-	...["background-color", "opacity"].map((property) => ({
-		selector: ".desktop-terminal-grid > .react-grid-placeholder",
+	...borderAllowances(
+		"*",
+		"document/base",
+		() => "border-color: var(--stroke-weak)",
+		"the shared default border colour in @layer base",
+	).filter((entry) => entry.property.endsWith("-color")),
+	...borderAllowances(
+		PLACEHOLDER_RULE,
+		"document/components",
+		() => "border: 1px solid var(--action)",
+		"the application's own placeholder rule in styles.css @layer components",
+	),
+	...[
+		["background-color", "var(--fill-weak)"],
+		["opacity", "0.45"],
+	].map(([property, value]) => ({
+		selector: PLACEHOLDER_RULE,
 		property,
-		reason: "the application's own placeholder rule in styles.css @layer components (var(--fill-weak) at 0.45)",
+		source: "document/components",
+		value,
+		reason: "the application's own placeholder rule in styles.css @layer components",
+	})),
+	...[
+		["background-color", "red"],
+		...["attachment", "clip", "image", "origin", "position-x", "position-y", "repeat", "size"].map((part) => [
+			`background-${part}`,
+			"initial",
+		]),
+		["opacity", "0.2"],
+	].map(([property, value]) => ({
+		selector: ".react-grid-item.react-grid-placeholder",
+		property,
+		source: "document/vendor",
+		value,
+		reason: "react-grid-layout's own placeholder (`background: red; opacity: 0.2`), imported into @layer vendor below components",
 	})),
 ];
 /** Opens the styles fixture with the theme stored the way the application stores it, and checks the root. */
@@ -419,7 +405,12 @@ for (const theme of ["light", "dark"] as const) {
 			await expect(placeholder).toHaveCount(1);
 			const reading = await placeholder.evaluate((element) => {
 				const style = getComputedStyle(element);
-				return { background: style.backgroundColor, border: style.borderTopColor, opacity: style.opacity };
+				return {
+					background: style.backgroundColor,
+					backgroundImage: style.backgroundImage,
+					border: style.borderTopColor,
+					opacity: style.opacity,
+				};
 			});
 			const border = await placeholder.evaluate((element) => {
 				const style = getComputedStyle(element);
@@ -437,6 +428,7 @@ for (const theme of ["light", "dark"] as const) {
 			expect(resizing).toBe(true);
 			expect(reading).toEqual({
 				background: await probeColor(page, "var(--fill-weak)"),
+				backgroundImage: "none",
 				border: await probeColor(page, "var(--action)"),
 				opacity: "0.45",
 			});
@@ -447,7 +439,7 @@ for (const theme of ["light", "dark"] as const) {
 				["solid", "1px"],
 				["solid", "1px"],
 			]);
-			expect(placeholderRules).toEqual([]);
+			expect(placeholderRules.map(describeFinding)).toEqual([]);
 		});
 	}
 
@@ -478,7 +470,7 @@ for (const theme of ["light", "dark"] as const) {
 							properties: CTA_PROTECTED,
 							allowed: CTA_ALLOWED,
 						})) {
-							findings.push(`${name} rule ${finding.selector} sets ${finding.property} ${finding.conditions.join(" ")}`.trim());
+							findings.push(`${name} ${describeFinding(finding)}`);
 						}
 						await disabledButton.hover();
 						for (const animation of await pendingPaintAnimations(disabledButton, PAINT_PROPERTIES)) {
@@ -524,7 +516,17 @@ for (const theme of ["light", "dark"] as const) {
 		await openStylesFixture(page, theme, "?scroll");
 		const findings: string[] = [];
 		for (const sample of ["favorites", "market-overview", "account-header"]) {
-			const strip = page.locator(`[data-scroll-sample="${sample}"] .overflow-x-auto`).first();
+			const scrollers = await page.locator(`[data-scroll-sample="${sample}"]`).evaluate((section) => {
+				const found = [section, ...section.querySelectorAll("*")].filter((element) => {
+					const overflow = getComputedStyle(element).overflowX;
+					return overflow === "auto" || overflow === "scroll";
+				});
+				for (const [index, element] of found.entries()) element.setAttribute("data-scroll-strip", String(index));
+				return found.length;
+			});
+			expect(scrollers, `${sample} horizontal scrollers`).toBe(1);
+			const strip = page.locator(`[data-scroll-sample="${sample}"] [data-scroll-strip]`);
+			await expect(strip).toHaveCount(1);
 			await expect(strip).toBeVisible();
 			const reading = await strip.evaluate((element: HTMLElement) => ({
 				scrollbarWidth: getComputedStyle(element).scrollbarWidth,
@@ -540,9 +542,50 @@ for (const theme of ["light", "dark"] as const) {
 					allowed: SCROLL_ALLOWED,
 				})),
 			]) {
-				findings.push(`${sample}: ${finding.selector} sets ${finding.property} ${finding.conditions.join(" ")}`.trim());
+				findings.push(`${sample}: ${describeFinding(finding)}`);
 			}
 		}
 		expect(findings).toEqual([]);
 	});
 }
+
+test("the style-rule guard reads nested declarations, layers, adopted sheets and exact values", async ({ page }) => {
+	await page.setViewportSize({ width: 1440, height: 1000 });
+	await openStylesFixture(page, "light", "?cta");
+	const button = page.locator('[data-cta="surface-ltr-buy-desktop-disabled"]');
+	await expect(button).toHaveCount(1);
+	const guard = () => styleRuleOffenders(button, { properties: CTA_PROTECTED, allowed: CTA_ALLOWED });
+	expect(await guard()).toEqual([]);
+	const nestedType = await page.evaluate(() => {
+		const style = document.createElement("style");
+		style.dataset.guardProbe = "";
+		style.textContent = [
+			'[data-cta="surface-ltr-buy-desktop-disabled"] { &:hover { color: rgb(1, 2, 3); } opacity: 0.31; }',
+			".guard-probe-unrelated { &:hover { color: rgb(1, 2, 3); } opacity: 0.32; }",
+			"@layer base { * { opacity: 0.33; } button { color: red; } }",
+			"button { opacity: 1; }",
+		].join("\n");
+		document.head.append(style);
+		const sheet = new CSSStyleSheet();
+		sheet.replaceSync('[data-cta="surface-ltr-buy-desktop-disabled"] { background-color: rgb(4, 5, 6); }');
+		document.adoptedStyleSheets = [...document.adoptedStyleSheets, sheet];
+		const first = (style.sheet as CSSStyleSheet).cssRules[0] as CSSStyleRule;
+		return first.cssRules[1]?.constructor.name;
+	});
+	expect(nestedType).toBe("CSSNestedDeclarations");
+	expect((await guard()).map(describeFinding).sort()).toEqual(
+		[
+			'[data-cta="surface-ltr-buy-desktop-disabled"] sets opacity: 0.31 (document)',
+			':is([data-cta="surface-ltr-buy-desktop-disabled"]):hover sets color: rgb(1, 2, 3) (document)',
+			'[data-cta="surface-ltr-buy-desktop-disabled"] sets background-color: rgb(4, 5, 6) (adopted)',
+			"* sets opacity: 0.33 (document/base)",
+			"button sets color: red (document/base)",
+			"button sets opacity: 1 (document)",
+		].sort(),
+	);
+	await page.evaluate(() => {
+		document.querySelector("style[data-guard-probe]")?.remove();
+		document.adoptedStyleSheets = [];
+	});
+	expect(await guard()).toEqual([]);
+});
