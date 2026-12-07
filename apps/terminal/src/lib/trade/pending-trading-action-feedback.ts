@@ -40,7 +40,14 @@ export function ensurePendingTradingActionFeedback(
 ): string {
 	const id = getPendingTradingActionToastId(action.id);
 	if (!getOrderQueueItem(id)) {
-		addOrderQueueItem({ id, owner: action.owner, env: action.env, title: titles[kind], status: "pending" });
+		addOrderQueueItem({
+			id,
+			owner: action.owner,
+			env: action.env,
+			operation: "order",
+			title: titles[kind],
+			status: "pending",
+		});
 	}
 	return id;
 }

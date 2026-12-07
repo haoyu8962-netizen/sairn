@@ -12,6 +12,10 @@ const data = vi.hoisted(() => ({
 	isConnected: true,
 	isStale: false,
 	missingMarket: false,
+	marketsLoading: false,
+	marketsError: false,
+	positionsLoading: false,
+	noPositions: false,
 	size: "1.25",
 }));
 
@@ -19,8 +23,8 @@ vi.mock("@/hooks/wallet/use-wallet-session", () => ({ useWalletSession: () => da
 vi.mock("@/lib/hyperliquid", () => ({
 	useHyperliquid: () => ({ clientKey: data.clientKey, env: "Mainnet" }),
 	useMarkets: () => ({
-		isLoading: false,
-		error: null,
+		isLoading: data.marketsLoading,
+		error: data.marketsError ? new Error("catalog unavailable") : null,
 		getMarket: (coin: string) =>
 			data.missingMarket
 				? undefined
@@ -32,20 +36,29 @@ vi.mock("@/lib/hyperliquid", () => ({
 					},
 	}),
 	useUserPositions: () => ({
-		isLoading: false,
+		isLoading: data.positionsLoading,
 		hasError: false,
 		isStale: data.isStale,
-		positions: [
-			{ coin: "HYPE", dex: "", szi: data.size, positionValue: "125", unrealizedPnl: "5", leverage: { type: "cross" } },
-			{
-				coin: "xyz:TEST",
-				dex: "xyz",
-				szi: "-2.5",
-				positionValue: "250",
-				unrealizedPnl: "-1",
-				leverage: { type: "isolated" },
-			},
-		],
+		positions: data.noPositions
+			? []
+			: [
+					{
+						coin: "HYPE",
+						dex: "",
+						szi: data.size,
+						positionValue: "125",
+						unrealizedPnl: "5",
+						leverage: { type: "cross" },
+					},
+					{
+						coin: "xyz:TEST",
+						dex: "xyz",
+						szi: "-2.5",
+						positionValue: "250",
+						unrealizedPnl: "-1",
+						leverage: { type: "isolated" },
+					},
+				],
 	}),
 }));
 
@@ -87,6 +100,10 @@ describe("shared close-all entry", () => {
 			isConnected: true,
 			isStale: false,
 			missingMarket: false,
+			marketsLoading: false,
+			marketsError: false,
+			positionsLoading: false,
+			noPositions: false,
 			size: "1.25",
 			clientKey: data.address,
 		});
@@ -164,6 +181,72 @@ describe("shared close-all entry", () => {
 		expect(session?.sessionId).toBe(opened.sessionId);
 		expect(session?.snapshot.capturedAtMs).toBe(45000);
 		expect(session?.snapshot.targets[0].signedPositionSize).toBe("2");
+	});
+
+	it.each([
+		["another account", { owner: "0x2222222222222222222222222222222222222222", env: "Mainnet" }],
+		["another network", { owner: "0x1111111111111111111111111111111111111111", env: "Testnet" }],
+	] as const)(
+		"disables the entry without a reason while a submitted session of %s holds the slot",
+		(_label, foreign) => {
+			act(() => actions.openCloseAll({ ...foreign, capturedAtMs: 1, targets: [], summaryTotals: [] }));
+			const foreignId = session?.sessionId ?? "";
+			expect(action.canOpen).toBe(true);
+			expect(action.unavailableReason).toBeNull();
+
+			act(() => actions.markSubmitted("closeAll", foreignId));
+			expect(action.canOpen).toBe(false);
+			expect(action.unavailableReason).toBeNull();
+			act(() => action.open());
+			expect(session?.sessionId).toBe(foreignId);
+
+			act(() => actions.endCloseAll(foreignId));
+			expect(action.canOpen).toBe(true);
+			act(() => action.open());
+			expect(session?.sessionId).not.toBe(foreignId);
+			expect(session?.snapshot.owner).toBe(data.address);
+		},
+	);
+
+	it("lets the current account replace an unsubmitted session of another account", () => {
+		act(() =>
+			actions.openCloseAll({
+				owner: "0x2222222222222222222222222222222222222222",
+				env: "Mainnet",
+				capturedAtMs: 1,
+				targets: [],
+				summaryTotals: [],
+			}),
+		);
+		const foreignId = session?.sessionId;
+		expect(action.canOpen).toBe(true);
+		expect(action.unavailableReason).toBeNull();
+		act(() => action.open());
+		expect(session?.sessionId).not.toBe(foreignId);
+		expect(session?.snapshot.owner).toBe(data.address);
+	});
+
+	it.each(["marketsLoading", "marketsError"] as const)(
+		"does not tell a confirmed empty account that Close all waits for markets (%s)",
+		(key) => {
+			data.noPositions = true;
+			data[key] = true;
+			render();
+			expect(action.canOpen).toBe(false);
+			expect(action.unavailableReason).toBe("Close all is currently unavailable.");
+
+			data.noPositions = false;
+			render();
+			expect(action.unavailableReason).toBe("Close all is unavailable until every position market has loaded.");
+		},
+	);
+
+	it("keeps the waiting reason while the positions snapshot has not arrived", () => {
+		data.noPositions = true;
+		data.positionsLoading = true;
+		data.marketsLoading = true;
+		render();
+		expect(action.unavailableReason).toBe("Close all is unavailable until every position market has loaded.");
 	});
 
 	it.each(["isStale", "missingMarket"] as const)("does not create a partial snapshot when %s is true", (key) => {

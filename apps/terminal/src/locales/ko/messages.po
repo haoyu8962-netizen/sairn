@@ -151,6 +151,10 @@ msgstr "{positionCount, plural, =1 {보유 포지션에 대한 시장가 종료 
 msgid "{requestedPercent}% requested; {effectivePercent}% after size precision"
 msgstr "{requestedPercent}% 요청; 수량 정밀도 적용 후 {effectivePercent}%"
 
+#: src/components/trade/tradebox/order-toast.tsx
+msgid "{summary} <0>{filledSize}</0>"
+msgstr "{summary} <0>{filledSize}</0>"
+
 #: src/components/trade/tradebox/bridge/success-screen.tsx
 msgid "{totalSeconds} seconds"
 msgstr "{totalSeconds}초"
@@ -263,6 +267,10 @@ msgstr "8시간 펀딩 비율"
 msgid "90 days"
 msgstr "90일"
 
+#: src/lib/errors/action-error.ts
+msgid "A builder fee approval is still pending. Check the wallet or browser tab where you started it."
+msgstr "빌더 수수료 승인이 아직 대기 중입니다. 승인을 시작한 지갑이나 브라우저 탭을 확인하세요."
+
 #: src/components/trade/components/global-settings-modal.tsx
 msgid "A confirmation is shown before each market close."
 msgstr "시장가 종료 시마다 확인 창이 표시됩니다."
@@ -279,7 +287,7 @@ msgstr "이 포지션의 수량이 커서 시장가 TP/SL은 큰 슬리피지로
 msgid "A new delegation is locked to this validator for one day. Rewards are distributed daily and automatically redelegated."
 msgstr "새 위임은 이 검증인에게 1일간 잠금 처리됩니다. 리워드는 매일 분배되며 자동으로 재위임됩니다."
 
-#: src/components/funds-action/funds-action-recovery-host.tsx
+#: src/components/funds-action/funds-recovery-history-match.tsx
 msgid "A new exact history event matches this request. Open the related page to verify fresh account state; the record remains locked until both checks pass."
 msgstr "이 요청과 정확히 일치하는 새 내역 이벤트가 있습니다. 관련 페이지를 열어 최신 계정 상태를 확인하세요. 두 가지 확인이 모두 통과할 때까지 기록은 잠금 상태로 유지됩니다."
 
@@ -318,6 +326,10 @@ msgstr "반전 주문에는 신뢰할 수 있는 거래 전 청산가를 제공�
 #: src/components/staking/staking-view.tsx
 msgid "A staking link cannot be removed. The staking account gains full control of the trading account's funds, so this page does not offer a link action."
 msgstr "스테이킹 연결은 제거할 수 없습니다. 스테이킹 계정이 거래 계정의 자금에 대한 모든 제어 권한을 갖게 되므로 이 페이지에서는 연결 작업을 제공하지 않습니다."
+
+#: src/components/trade/mobile/mobile-position-sort.tsx
+msgid "A to Z"
+msgstr "A부터 Z"
 
 #: src/components/trade/components/establish-connection-modal.tsx
 #: src/lib/errors/action-error.ts
@@ -548,6 +560,11 @@ msgstr "목표까지 추가"
 msgid "Add TP/SL"
 msgstr "TP/SL 추가"
 
+#: src/components/trade/mobile/mobile-position-card.tsx
+#: src/components/trade/positions/position-row.tsx
+msgid "Add TP/SL for {displayName}"
+msgstr "{displayName} TP/SL 추가"
+
 #: src/components/trade/positions/position-isolated-margin-modal.tsx
 msgid "Adding margin lowers effective leverage and moves the liquidation price farther away."
 msgstr "증거금을 추가하면 실효 레버리지가 낮아지고 청산가가 더 멀어집니다."
@@ -561,6 +578,7 @@ msgid "Adjust Isolated Margin"
 msgstr "격리 증거금 조정"
 
 #: src/components/trade/mobile/mobile-position-card.tsx
+#: src/components/trade/positions/position-row.tsx
 msgid "Adjust isolated margin for {displayName}"
 msgstr "{displayName} 격리 증거금 조정"
 
@@ -571,7 +589,6 @@ msgstr "{displayName} 격리 증거금 조정"
 msgid "Adjust leverage"
 msgstr "레버리지 조정"
 
-#: src/components/trade/positions/position-row.tsx
 #: src/components/trade/positions/position-row.tsx
 msgid "Adjust Margin"
 msgstr "증거금 조정"
@@ -694,6 +711,7 @@ msgstr "ALO (유동성 공급 전용)"
 #: src/components/staking/staking-view.tsx
 #: src/components/trade/components/spot-swap-modal.tsx
 #: src/components/trade/positions/position-isolated-margin-modal.tsx
+#: src/components/trade/positions/position-isolated-margin-modal.tsx
 #: src/components/trade/positions/send-modal.tsx
 #: src/components/trade/positions/send-modal.tsx
 #: src/components/trade/positions/transfer-modal.tsx
@@ -774,6 +792,10 @@ msgstr "이 계정에서 다른 Circle CCTP 입금이 아직 대기 중입니다
 #: src/lib/errors/action-error.ts
 msgid "Another funds operation is still in progress for this account. Try again after it finishes."
 msgstr "이 계정에서 다른 자금 작업이 아직 진행 중입니다. 완료된 후 다시 시도하세요."
+
+#: src/hooks/trade/use-position-market-close-action.ts
+msgid "Another Market Close is still in progress. Try again when it finishes."
+msgstr "다른 시장가 종료가 아직 진행 중입니다. 완료된 후 다시 시도하세요."
 
 #: src/lib/trade/position-submit-feedback.ts
 msgid "Another order for one of these markets is still being confirmed."
@@ -918,7 +940,6 @@ msgstr "매도 호가"
 #: src/components/trade/positions/history-tab.tsx
 #: src/components/trade/positions/orders-history-tab.tsx
 #: src/components/trade/positions/orders-history-tab.tsx
-#: src/components/trade/positions/position-market-filter.tsx
 #: src/components/trade/positions/send-modal.tsx
 #: src/components/trade/positions/twap-tab.tsx
 #: src/components/trade/tradebox/deposit/funds-route-details.tsx
@@ -929,6 +950,10 @@ msgstr "자산"
 #: src/components/trade/components/market-asset-info.tsx
 msgid "Asset information could not be loaded."
 msgstr "자산 정보를 불러올 수 없습니다."
+
+#: src/components/trade/positions/position-market-filter.tsx
+msgid "Asset: {selectedAsset}"
+msgstr "자산: {selectedAsset}"
 
 #: src/components/funds-action/funds-action-recovery-host.tsx
 #: src/components/staking/staking-action-modal.tsx
@@ -1207,6 +1232,11 @@ msgstr "매수"
 #: src/components/trade/positions/position-reverse-confirmation-modal.tsx
 #: src/components/trade/positions/twap-tab.tsx
 #: src/domain/trade/order-confirmation.ts
+msgid "Buy / Long"
+msgstr "매수 / 롱"
+
+#: src/config/trade-panel-labels.ts
+msgctxt "phone order side"
 msgid "Buy / Long"
 msgstr "매수 / 롱"
 
@@ -1621,6 +1651,7 @@ msgstr "닫기"
 msgid "Close all"
 msgstr "전체 종료"
 
+#: src/hooks/trade/use-position-close-all-action.ts
 #: src/hooks/trade/use-position-close-all-action.ts
 #: src/hooks/trade/use-position-close-all-action.ts
 msgid "Close all is currently unavailable."
@@ -2274,7 +2305,6 @@ msgstr "누적 펀딩 비율"
 msgid "Cumulative volume: {0}"
 msgstr "누적 거래량: {0}"
 
-#: src/components/trade/positions/position-isolated-margin-modal.tsx
 #: src/components/trade/positions/position-market-filter.tsx
 #: src/components/trade/tradebox/account-mode-modal.tsx
 #: src/components/trade/tradebox/margin-mode-modal.tsx
@@ -2294,6 +2324,10 @@ msgstr "현재 손익"
 #: src/components/api-wallet/api-wallet-action-modal.tsx
 msgid "Current validity"
 msgstr "현재 만료일"
+
+#: src/components/trade/positions/position-isolated-margin-modal.tsx
+msgid "Current: {currentLeverage}"
+msgstr "현재: {currentLeverage}"
 
 #: src/components/trade/chart/funding-history-panel.tsx
 msgctxt "Funding history range"
@@ -2315,6 +2349,10 @@ msgstr "팔로우 일수"
 #: src/components/trade/components/legal-acceptance-modal.tsx
 msgid "Decline"
 msgstr "거부"
+
+#: src/components/trade/mobile/mobile-position-sort.tsx
+msgid "Default"
+msgstr "기본"
 
 #: src/components/trade/chart/token-selector-content.tsx
 msgid "Defi"
@@ -2431,6 +2469,7 @@ msgstr "입금 실패"
 msgid "Deposit native USDC on Arbitrum from your connected wallet."
 msgstr "연결된 지갑에서 Arbitrum 상의 네이티브 USDC를 입금합니다."
 
+#: src/components/trade/tradebox/cctp-deposit-tracking-notifier.tsx
 #: src/components/trade/tradebox/cctp-deposit-tracking-notifier.tsx
 #: src/components/trade/tradebox/deposit-modal.tsx
 #: src/components/trade/tradebox/deposit-modal.tsx
@@ -2788,6 +2827,11 @@ msgstr "{0} 트리거 가격 수정"
 msgid "Edit TP/SL"
 msgstr "TP/SL 수정"
 
+#: src/components/trade/mobile/mobile-position-card.tsx
+#: src/components/trade/positions/position-row.tsx
+msgid "Edit TP/SL for {displayName}"
+msgstr "{displayName} TP/SL 수정"
+
 #: src/components/trade/positions/position-isolated-margin-modal.tsx
 msgid "Effective Leverage"
 msgstr "실효 레버리지"
@@ -2969,10 +3013,18 @@ msgstr "예상 APR {0}"
 msgid "Estimated fee"
 msgstr "예상 수수료"
 
+#: src/components/earn/earn-action-modal.tsx
+msgid "Estimated from your collateral and the pool's available liquidity. Hyperliquid also applies account and global borrow caps, which this terminal cannot read, so a borrow within this amount can still be rejected."
+msgstr "담보와 풀의 가용 유동성으로 추정한 값입니다. Hyperliquid는 계정 및 전체 대출 한도도 적용하지만 이 터미널은 이를 읽을 수 없으므로, 이 금액 이내의 대출도 거부될 수 있습니다."
+
 #: src/components/trade/positions/position-reverse-confirmation-modal.tsx
 #: src/domain/trade/order-confirmation.ts
 msgid "Estimated Liquidation Price"
 msgstr "예상 청산가"
+
+#: src/components/earn/earn-action-modal.tsx
+msgid "Estimated max"
+msgstr "추정 최대"
 
 #: src/components/trade/positions/position-close-all-modal.tsx
 #: src/components/trade/positions/position-limit-close-modal.tsx
@@ -3289,6 +3341,7 @@ msgstr "체결 상태"
 #: src/components/trade/tradebox/order-toast.tsx
 #: src/hooks/trade/use-order-display-labels.ts
 #: src/hooks/trade/use-order-display-labels.ts
+#: src/lib/trade/modify-receipt.ts
 #: src/lib/trade/order-notification-copy.ts
 msgid "Filled"
 msgstr "체결됨"
@@ -3388,7 +3441,6 @@ msgstr "예: grid-bot"
 msgid "Forwarding deposit"
 msgstr "입금 전달 중"
 
-#: src/components/api-wallet/use-api-wallet-controller.ts
 #: src/components/api-wallet/use-api-wallet-controller.ts
 msgid "Fresh API wallet data could not be verified before signing."
 msgstr "서명 전에 최신 API 지갑 데이터를 확인할 수 없습니다."
@@ -3589,6 +3641,10 @@ msgstr "소액 숨기기"
 msgid "High leverage significantly increases liquidation risk. Use with caution."
 msgstr "높은 레버리지는 강제청산 위험을 크게 높입니다. 주의해서 사용하세요."
 
+#: src/components/trade/mobile/mobile-position-sort.tsx
+msgid "High to low"
+msgstr "높은 순"
+
 #: src/components/trade/mobile/mobile-twap-history-list.tsx
 #: src/components/trade/positions/twap-history-table.tsx
 msgid "Highest / Lowest Price"
@@ -3673,8 +3729,8 @@ msgstr "현재 Hyperliquid에서 이 계정은 추천 코드 생성 대상이 �
 
 #: src/components/trade/mobile/mobile-twap-tab.tsx
 #: src/components/trade/positions/twap-tab.tsx
-msgid "Hyperliquid does not support pausing active TWAP orders."
-msgstr "Hyperliquid는 진행 중인 TWAP 주문의 일시정지를 지원하지 않습니다."
+#~ msgid "Hyperliquid does not support pausing active TWAP orders."
+#~ msgstr "Hyperliquid는 진행 중인 TWAP 주문의 일시정지를 지원하지 않습니다."
 
 #: src/components/staking/domain/staking-action-feedback.ts
 msgid "Hyperliquid history has not confirmed this operation. Do not submit it again."
@@ -4083,13 +4139,17 @@ msgid "Limit Buy"
 msgstr "지정가 매수"
 
 #: src/components/trade/mobile/mobile-position-card.tsx
-#: src/components/trade/positions/position-inline-actions.tsx
 #: src/components/trade/positions/position-limit-close-modal.tsx
 #: src/hooks/trade/use-position-limit-close-submit.ts
 msgid "Limit Close"
 msgstr "지정가 종료"
 
 #: src/components/trade/mobile/mobile-position-card.tsx
+msgid "Limit Close {displayName}"
+msgstr "{displayName} 지정가 종료"
+
+#: src/components/trade/positions/position-inline-actions.tsx
+msgctxt "Position row action"
 msgid "Limit Close {displayName}"
 msgstr "{displayName} 지정가 종료"
 
@@ -4334,6 +4394,10 @@ msgstr "손실"
 msgid "Low balance"
 msgstr "잔고 부족"
 
+#: src/components/trade/mobile/mobile-position-sort.tsx
+msgid "Low to high"
+msgstr "낮은 순"
+
 #: src/components/earn/earn-view.tsx
 msgid "LTV"
 msgstr "LTV"
@@ -4445,6 +4509,7 @@ msgstr "마크 가격: 증거금 계산, 미실현 손익, 강제청산 및 TP/S
 #: src/components/trade/mobile/mobile-orders-history-tab.tsx
 #: src/components/trade/mobile/mobile-orders-tab.tsx
 #: src/components/trade/mobile/mobile-position-card.tsx
+#: src/components/trade/mobile/mobile-position-sort.tsx
 #: src/components/trade/positions/orders-tab.tsx
 #: src/components/trade/positions/position-market-filter.tsx
 #: src/components/trade/positions/position-reverse-confirmation-modal.tsx
@@ -4483,7 +4548,6 @@ msgid "Market clicks currently close the full position immediately for this acco
 msgstr "현재 이 계정 및 네트워크에서는 '시장가'를 클릭하면 전체 포지션이 즉시 종료됩니다."
 
 #: src/components/trade/mobile/mobile-position-card.tsx
-#: src/components/trade/positions/position-inline-actions.tsx
 #: src/components/trade/positions/position-market-close-modal.tsx
 #: src/components/trade/positions/position-market-close-modal.tsx
 #: src/lib/trade/order-notification-copy.ts
@@ -4491,6 +4555,11 @@ msgid "Market Close"
 msgstr "시장가 종료"
 
 #: src/components/trade/mobile/mobile-position-card.tsx
+msgid "Market Close {displayName}"
+msgstr "{displayName} 시장가 종료"
+
+#: src/components/trade/positions/position-inline-actions.tsx
+msgctxt "Position row action"
 msgid "Market Close {displayName}"
 msgstr "{displayName} 시장가 종료"
 
@@ -5509,6 +5578,10 @@ msgstr "주문 유형"
 msgid "Order Value"
 msgstr "주문 금액"
 
+#: src/lib/errors/definitions/scale.ts
+msgid "Order value exceeds the amount entered"
+msgstr "주문 금액이 입력한 금액을 초과합니다"
+
 #: src/lib/errors/exchange-error-text.ts
 msgid "Order value must be at least {amount} {token}."
 msgstr "주문 금액은 최소 {amount} {token} 이상이어야 합니다."
@@ -5612,13 +5685,13 @@ msgstr "부분 체결 {progress}"
 
 #: src/components/trade/mobile/mobile-twap-tab.tsx
 #: src/components/trade/positions/twap-tab.tsx
-msgid "Pause"
-msgstr "일시정지"
+#~ msgid "Pause"
+#~ msgstr "일시정지"
 
 #: src/components/trade/mobile/mobile-twap-tab.tsx
 #: src/components/trade/positions/twap-tab.tsx
-msgid "Pause unavailable: Hyperliquid does not support pausing active TWAP orders."
-msgstr "일시정지 불가: Hyperliquid에서는 진행 중인 TWAP 주문의 일시정지를 지원하지 않습니다."
+#~ msgid "Pause unavailable: Hyperliquid does not support pausing active TWAP orders."
+#~ msgstr "일시정지 불가: Hyperliquid에서는 진행 중인 TWAP 주문의 일시정지를 지원하지 않습니다."
 
 #: src/components/funding-history/funding-history-page.tsx
 #: src/components/funding-history/funding-history-page.tsx
@@ -5755,7 +5828,7 @@ msgstr "시각적 검토를 위한 임시 볼트 데이터입니다."
 #: src/components/trade-history/trade-history-page.tsx
 #: src/components/trade/chart/use-tradingview-overlay-lines.ts
 #: src/components/trade/mobile/mobile-history-tab.tsx
-#: src/components/trade/mobile/mobile-position-card.tsx
+#: src/components/trade/mobile/mobile-position-sort.tsx
 #: src/components/trade/positions/history-tab.tsx
 #: src/components/trade/positions/history-tab.tsx
 #: src/components/vaults/vault-detail-view.tsx
@@ -5768,6 +5841,7 @@ msgstr "손익"
 msgid "PNL (Price Change %)"
 msgstr "손익 (가격 변동 %)"
 
+#: src/components/trade/mobile/mobile-position-card.tsx
 #: src/components/trade/positions/positions-tab.tsx
 msgid "PNL (ROE %)"
 msgstr "손익 (ROE %)"
@@ -5899,12 +5973,17 @@ msgstr "포지션 TP/SL"
 msgid "Position TP/SL orders must be edited from the position controls."
 msgstr "포지션 TP/SL 주문은 포지션 메뉴에서 수정해야 합니다."
 
+#: src/components/trade/mobile/mobile-position-sort.tsx
+msgid "Position value"
+msgstr "포지션 가치"
+
 #: src/components/trade/mobile/mobile-position-card.tsx
 #: src/components/trade/positions/positions-tab.tsx
 msgid "Position Value"
 msgstr "포지션 가치"
 
 #: src/components/trade/positions/position-close-all-modal.tsx
+#: src/components/trade/positions/positions-tab.tsx
 #: src/config/trade.ts
 msgid "Positions"
 msgstr "포지션"
@@ -6049,6 +6128,8 @@ msgstr "가격 {price} 미만"
 msgid "Price grouping"
 msgstr "호가 단위"
 
+#: src/components/trade/positions/position-tpsl-modal.tsx
+#: src/components/trade/positions/position-tpsl-modal.tsx
 #: src/lib/errors/definitions/price-tick.ts
 msgid "Price must be a multiple of the tick size, with at most 5 significant figures. E.g., {validPrice}"
 msgstr "가격은 최소 호가 단위의 배수여야 하며 유효숫자는 최대 5자리입니다. 예: {validPrice}"
@@ -6700,6 +6781,10 @@ msgid "Reverse {displayName} position"
 msgstr "{displayName} 포지션 반전"
 
 #: src/components/trade/positions/position-inline-actions.tsx
+msgctxt "Position row action"
+msgid "Reverse {displayName} position"
+msgstr "{displayName} 포지션 반전"
+
 #: src/components/trade/positions/position-reverse-confirmation-modal.tsx
 #: src/hooks/trade/use-position-reverse-submit.ts
 msgid "Reverse Position"
@@ -6824,6 +6909,10 @@ msgstr "위험/수익"
 #: src/components/trade/mobile/mobile-twap-tab.tsx
 msgid "RO"
 msgstr "RO"
+
+#: src/components/trade/mobile/mobile-position-sort.tsx
+msgid "ROE"
+msgstr "ROE"
 
 #: src/components/leaderboard/leaderboard-view.tsx
 msgid "ROI"
@@ -7087,6 +7176,11 @@ msgid "Sell / Short"
 msgstr "매도 / 숏"
 
 #: src/config/trade-panel-labels.ts
+msgctxt "phone order side"
+msgid "Sell / Short"
+msgstr "매도 / 숏"
+
+#: src/config/trade-panel-labels.ts
 msgid "Sell Short"
 msgstr "숏 매도"
 
@@ -7161,6 +7255,18 @@ msgstr "손익 공유"
 #: src/components/trade/positions/position-row.tsx
 msgid "Share PNL for {displayName}"
 msgstr "{displayName} 손익 공유"
+
+#: src/components/trade/mobile/mobile-position-card.tsx
+msgid "Share PNL is currently unavailable."
+msgstr "현재 손익 공유를 이용할 수 없습니다."
+
+#: src/components/trade/mobile/mobile-position-card.tsx
+msgid "Share PNL is unavailable until the live mark price arrives."
+msgstr "실시간 마크 가격을 받을 때까지 손익 공유를 이용할 수 없습니다."
+
+#: src/components/trade/mobile/mobile-position-card.tsx
+msgid "Share PNL is unavailable until this market has loaded."
+msgstr "이 마켓이 로드될 때까지 손익 공유를 이용할 수 없습니다."
 
 #: src/components/funding-history/funding-history-page.tsx
 #: src/components/trade/chart/use-tradingview-overlay-lines.ts
@@ -7284,7 +7390,6 @@ msgstr "데이터 포인트가 1개(<0>{latestValue}</0>)만 있습니다."
 #: src/components/trade/orderbook/orderbook-row.tsx
 #: src/components/trade/orderbook/trade-row.tsx
 #: src/components/trade/orderbook/trade-row.tsx
-#: src/components/trade/orderbook/trades-panel.tsx
 #: src/components/trade/positions/funding-tab.tsx
 #: src/components/trade/positions/history-tab.tsx
 #: src/components/trade/positions/history-tab.tsx
@@ -7340,6 +7445,11 @@ msgstr "총 수량에 비해 수량 편향이 너무 큽니다"
 #: src/config/orderbook-labels.ts
 msgid "Size unit"
 msgstr "수량 단위"
+
+#: src/components/trade/positions/position-row.tsx
+msgctxt "Position stop-loss price label"
+msgid "SL"
+msgstr "SL"
 
 #: src/components/trade/tradebox/trade-form-tp-sl.tsx
 #: src/lib/errors/definitions/tpsl.ts
@@ -7434,6 +7544,42 @@ msgstr "리더보드 정렬"
 #: src/components/funding-comparison/funding-comparison-view.tsx
 msgid "Sort markets"
 msgstr "마켓 정렬"
+
+#: src/components/trade/mobile/mobile-position-sort.tsx
+msgid "Sort positions: Default"
+msgstr "포지션 정렬: 기본"
+
+#: src/components/trade/mobile/mobile-position-sort.tsx
+msgid "Sort positions: Market, A to Z"
+msgstr "포지션 정렬: 마켓, A부터 Z"
+
+#: src/components/trade/mobile/mobile-position-sort.tsx
+msgid "Sort positions: Market, Z to A"
+msgstr "포지션 정렬: 마켓, Z부터 A"
+
+#: src/components/trade/mobile/mobile-position-sort.tsx
+msgid "Sort positions: PNL, high to low"
+msgstr "포지션 정렬: 손익, 높은 순"
+
+#: src/components/trade/mobile/mobile-position-sort.tsx
+msgid "Sort positions: PNL, low to high"
+msgstr "포지션 정렬: 손익, 낮은 순"
+
+#: src/components/trade/mobile/mobile-position-sort.tsx
+msgid "Sort positions: Position value, high to low"
+msgstr "포지션 정렬: 포지션 가치, 높은 순"
+
+#: src/components/trade/mobile/mobile-position-sort.tsx
+msgid "Sort positions: Position value, low to high"
+msgstr "포지션 정렬: 포지션 가치, 낮은 순"
+
+#: src/components/trade/mobile/mobile-position-sort.tsx
+msgid "Sort positions: ROE, high to low"
+msgstr "포지션 정렬: ROE, 높은 순"
+
+#: src/components/trade/mobile/mobile-position-sort.tsx
+msgid "Sort positions: ROE, low to high"
+msgstr "포지션 정렬: ROE, 낮은 순"
 
 #. placeholder {0}: getColumnSortLabel(sorting[0].id)
 #: src/components/trade/chart/token-selector-content.tsx
@@ -7669,6 +7815,10 @@ msgstr "스탑 지정가"
 #: src/domain/trade/order-confirmation.ts
 msgid "Stop Loss"
 msgstr "손절"
+
+#: src/components/trade/mobile/mobile-position-card.tsx
+msgid "Stop loss {stopLossPrice}"
+msgstr "손절 {stopLossPrice}"
 
 #: src/components/trade/positions/position-tpsl-modal.tsx
 msgid "Stop loss limit"
@@ -7937,6 +8087,14 @@ msgstr "시스템 확정 · 해시 없음"
 msgid "Take Profit"
 msgstr "익절"
 
+#: src/components/trade/mobile/mobile-position-card.tsx
+msgid "Take profit {takeProfitPrice}"
+msgstr "익절 {takeProfitPrice}"
+
+#: src/components/trade/mobile/mobile-position-card.tsx
+msgid "Take profit {takeProfitPrice}, stop loss {stopLossPrice}"
+msgstr "익절 {takeProfitPrice}, 손절 {stopLossPrice}"
+
 #: src/config/trade-panel-labels.ts
 msgid "Take Profit / Stop Loss"
 msgstr "익절 / 손절"
@@ -8128,6 +8286,7 @@ msgid "The Arbitrum transaction was submitted, but Circle status is temporarily 
 msgstr "Arbitrum 트랜잭션이 제출되었으나 Circle 상태를 일시적으로 확인할 수 없습니다. 페이지로 돌아오면 추적이 재개됩니다."
 
 #: src/components/trade/tradebox/cctp-deposit-tracking-notifier.tsx
+#: src/components/trade/tradebox/cctp-deposit-tracking-notifier.tsx
 #: src/components/trade/tradebox/deposit-modal.tsx
 #: src/components/trade/tradebox/deposit-modal.tsx
 #: src/components/trade/tradebox/embedded-deposit-auto-bridge.tsx
@@ -8243,6 +8402,7 @@ msgid "The minimum supply is $1."
 msgstr "최소 예치 금액은 $1입니다."
 
 #: src/components/trade/order-reconciliation.tsx
+#: src/components/trade/order-reconciliation.tsx
 msgid "The modification was not confirmed. Review the order before retrying."
 msgstr "수정이 확인되지 않았습니다. 다시 시도하기 전에 주문을 확인하세요."
 
@@ -8292,6 +8452,10 @@ msgstr "실시간 데이터에서 주문 변경이 확인되지 않았습니다.
 #: src/lib/errors/exchange-error-text.ts
 msgid "The order was never placed, was already canceled, or has filled."
 msgstr "주문이 등록되지 않았거나 이미 취소 또는 체결되었습니다."
+
+#: src/lib/trade/order-submission-feedback.ts
+msgid "The order was not sent because the order form closed first. Review the order and submit it again."
+msgstr "주문 양식이 먼저 닫혀 주문이 전송되지 않았습니다. 주문을 검토한 후 다시 제출하세요."
 
 #: src/lib/errors/exchange-error-text.ts
 msgid "The order would exceed the maximum position size at the current leverage."
@@ -8371,6 +8535,7 @@ msgstr "새로고침된 볼트 정보가 확인한 작업과 일치하지 않습
 msgid "The regional availability check expired before signing. This referral request was not submitted."
 msgstr "서명 전에 지역 이용 가능 여부 확인이 만료되었습니다. 이 추천 요청은 제출되지 않았습니다."
 
+#: src/components/api-wallet/use-api-wallet-controller.ts
 #: src/lib/errors/action-error.ts
 msgid "The request could not be completed. Try again."
 msgstr "요청을 완료할 수 없습니다. 다시 시도하세요."
@@ -8572,6 +8737,10 @@ msgid "This bridge was interrupted by a page reload. Retry to resume status trac
 msgstr "페이지 새로고침으로 인해 이 브릿지가 중단되었습니다. 다시 시도하여 상태 추적을 재개하세요."
 
 #: src/lib/errors/action-error.ts
+msgid "This browser cannot safely coordinate builder fee approvals across tabs. Check site storage or use a supported browser."
+msgstr "이 브라우저에서는 여러 탭에서 진행되는 빌더 수수료 승인을 안전하게 조율할 수 없습니다. 사이트 저장소 설정을 확인하거나 지원되는 브라우저를 사용하세요."
+
+#: src/lib/errors/action-error.ts
 msgid "This browser cannot safely coordinate funds operations across tabs. Use a supported browser."
 msgstr "이 브라우저에서는 여러 탭 간 자금 작업을 안전하게 조율할 수 없습니다. 지원되는 브라우저를 사용하세요."
 
@@ -8625,6 +8794,10 @@ msgstr "이 가스비 무료 서명으로 빠른 거래를 위한 전용 API 지
 #: src/components/vaults/vaults-list.tsx
 msgid "This is a definitive empty result for the selected filter."
 msgstr "선택한 필터에 대해 확정적으로 비어 있는 결과입니다."
+
+#: src/components/trade/positions/send-modal.tsx
+msgid "This is a HyperCore system address used for transfers to HyperEVM. Send cannot transfer to it."
+msgstr "HyperEVM으로 이전할 때 쓰는 HyperCore 시스템 주소입니다. 전송으로는 이 주소에 보낼 수 없습니다."
 
 #: src/components/trade/components/mobile-agent-qr-scanner.tsx
 msgid "This is a WalletConnect QR. Scan the Link Desktop Wallet QR instead."
@@ -8701,6 +8874,7 @@ msgstr "이 휴대폰은 데스크톱에서 승인한 거래 키를 사용합니
 
 #: src/components/trade/positions/position-limit-close-modal.tsx
 #: src/components/trade/positions/position-market-close-modal.tsx
+#: src/components/trade/positions/position-reverse-confirmation-controller.tsx
 msgid "This position changed sides. Close and reopen this dialog before submitting."
 msgstr "이 포지션의 방향이 변경되었습니다. 제출하기 전에 이 대화상자를 닫고 다시 여세요."
 
@@ -8715,6 +8889,7 @@ msgstr "이 포지션이 변경되었습니다. '최대'를 다시 선택하거�
 
 #: src/components/trade/positions/position-limit-close-modal.tsx
 #: src/components/trade/positions/position-market-close-modal.tsx
+#: src/components/trade/positions/position-reverse-confirmation-controller.tsx
 msgid "This position is no longer open."
 msgstr "이 포지션은 더 이상 보유 중이 아닙니다."
 
@@ -8902,7 +9077,11 @@ msgstr "요청이 너무 많습니다. 잠시 후 다시 시도하세요."
 #: src/components/trade/orderbook/orderbook-hover-tooltip.tsx
 #: src/components/trade/orderbook/orderbook-row.tsx
 #: src/components/trade/positions/balances-tab.tsx
+msgid "Total"
+msgstr "합계"
+
 #: src/config/orderbook-labels.ts
+msgctxt "Order book column"
 msgid "Total"
 msgstr "합계"
 
@@ -8959,6 +9138,25 @@ msgstr "총 락업 가치"
 msgid "Total volume"
 msgstr "총 거래량"
 
+#: src/components/trade/positions/position-row.tsx
+msgctxt "Position take-profit price label"
+msgid "TP"
+msgstr "TP"
+
+#: src/components/trade/positions/position-row.tsx
+msgid "TP {tpDisplay} SL {slDisplay}"
+msgstr "TP {tpDisplay} SL {slDisplay}"
+
+#: src/config/trade.ts
+msgctxt "Compact order type"
+msgid "TP Limit"
+msgstr "익절 지정가"
+
+#: src/config/trade.ts
+msgctxt "Compact order type"
+msgid "TP Market"
+msgstr "익절 시장가"
+
 #: src/components/trade/tradebox/trade-form-tp-sl.tsx
 #: src/lib/errors/definitions/tpsl.ts
 msgid "TP must be above entry"
@@ -8987,6 +9185,7 @@ msgid "TP/SL"
 msgstr "TP/SL"
 
 #: src/components/trade/mobile/mobile-position-card.tsx
+#: src/components/trade/positions/position-row.tsx
 msgid "TP/SL for {displayName}"
 msgstr "{displayName} TP/SL"
 
@@ -9093,6 +9292,7 @@ msgid "Trading data changed before the order modification could be submitted."
 msgstr "주문 수정을 제출하기 전에 거래 데이터가 변경되었습니다."
 
 #: src/components/trade/positions/position-isolated-margin-modal.tsx
+#: src/components/trade/positions/position-reverse-confirmation-controller.tsx
 #: src/components/trade/positions/position-tpsl-modal.tsx
 #: src/components/trade/positions/position-tpsl-modal.tsx
 #: src/components/trade/positions/position-tpsl-modal.tsx
@@ -9109,6 +9309,7 @@ msgstr "이러한 마켓에서의 거래는 낮은 유동성, 높은 변동성, 
 msgid "Trading is not activated on this account yet. Deposit and place a first order on this desktop to finish trading authorization, then link your phone."
 msgstr "이 계정은 아직 거래가 활성화되지 않았습니다. 이 데스크톱에서 입금하고 첫 주문을 실행하여 거래 승인을 완료한 후 휴대폰을 연결하세요."
 
+#: src/components/trade/mobile/mobile-positions-tab.tsx
 #: src/components/trade/mobile/mobile-trade-view.tsx
 #: src/config/trade-panel-labels.ts
 #: src/lib/geo/trading-region.ts
@@ -9496,6 +9697,7 @@ msgstr "현재 Hyperliquid 출금 경로를 확인할 수 없습니다."
 msgid "Unable to verify withdrawal eligibility. Request was not submitted."
 msgstr "출금 가능 여부를 확인할 수 없습니다. 요청이 제출되지 않았습니다."
 
+#: src/components/trade/mobile/mobile-market-bar.tsx
 #: src/components/trade/positions/position-reverse-confirmation-modal.tsx
 #: src/components/trade/tradebox/account-mode-modal.tsx
 #: src/components/vaults/vault-detail-view.tsx
@@ -9679,8 +9881,8 @@ msgid "USDC"
 msgstr "USDC"
 
 #: src/components/trade/positions/position-isolated-margin-modal.tsx
-msgid "USDC Amount"
-msgstr "USDC 금액"
+#~ msgid "USDC Amount"
+#~ msgstr "USDC 금액"
 
 #: src/components/trade/tradebox/embedded-deposit-auto-bridge.tsx
 msgid "USDC deposit confirmed on Arbitrum"
@@ -10408,3 +10610,7 @@ msgstr "트랜잭션을 처리 중입니다"
 #: src/lib/trade/privy-fiat-funding-feedback.ts
 msgid "Your wallet session changed, so the card purchase did not open. Reconnect your wallet and try again."
 msgstr "지갑 세션이 변경되어 카드 구매 화면이 열리지 않았습니다. 지갑을 다시 연결한 후 다시 시도하세요."
+
+#: src/components/trade/mobile/mobile-position-sort.tsx
+msgid "Z to A"
+msgstr "Z부터 A"

@@ -1,4 +1,5 @@
 import { type ISubscriptionTransport, TransportError } from "@nktkas/hyperliquid";
+import { type ConnectionOpenBudget, createConnectionOpenBudget } from "../internal/websocket/connection-open-budget";
 import { type FrameReceipt, markFrameReceivedAt, receiveFrameNow } from "../internal/websocket/frame-receipt";
 import { getNetworkState, subscribeNetworkStatus } from "../internal/websocket/network-status";
 import { WS_RELIABILITY_LIMITS } from "../internal/websocket/reliability";
@@ -38,7 +39,6 @@ interface PoolEntry {
 }
 
 const MAX_CONNECTIONS = 4;
-const MAX_NEW_CONNECTIONS = 24;
 const WINDOW_MS = 60_000;
 export const L2_BOOK_REPLAY_MAX_AGE_MS = 5_000;
 
@@ -74,9 +74,11 @@ function getSilenceLimitMs(entry: PoolEntry): number {
 	return entry.fast ? l2BookFastThresholdMs : perMethodThresholdMs.l2Book;
 }
 
-export function createL2BookTransportPool(createTransport: (isTestnet: boolean) => BookTransport) {
+export function createL2BookTransportPool(
+	createTransport: (isTestnet: boolean) => BookTransport,
+	openBudget: ConnectionOpenBudget = createConnectionOpenBudget(),
+) {
 	const entries = new Map<string, PoolEntry>();
-	let openedAt: number[] = [];
 	let stopWatchingResume: (() => void) | undefined;
 
 	function remove(key: string, entry: PoolEntry) {
@@ -156,15 +158,13 @@ export function createL2BookTransportPool(createTransport: (isTestnet: boolean) 
 		const payloadKey = getPayloadKey(book);
 		let entry = entries.get(key);
 		if (!entry) {
-			const now = performance.now();
-			openedAt = openedAt.filter((time) => now - time < WINDOW_MS);
-			if (openedAt.length >= MAX_NEW_CONNECTIONS) throw new TransportError("Order book connection rate limited");
+			if (!openBudget.canOpen()) throw new TransportError("Order book connection rate limited");
 			if (entries.size >= MAX_CONNECTIONS) {
 				const idle = [...entries].find(([, candidate]) => candidate.leases === 0);
 				if (!idle) throw new TransportError("Order book connection capacity reached");
 				remove(...idle);
 			}
-			openedAt.push(now);
+			openBudget.take();
 			entry = {
 				transport: createTransport(isTestnet),
 				fast: book.fast,

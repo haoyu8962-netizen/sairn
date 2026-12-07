@@ -1,6 +1,7 @@
 import { i18n } from "@lingui/core";
 import { createMemoryHistory, createRootRoute, createRouter, RouterProvider } from "@tanstack/react-router";
 import { useState } from "react";
+import { MobileHeaderView } from "@/components/trade/mobile/mobile-header-view";
 import { MobilePositionsTab } from "@/components/trade/mobile/mobile-positions-tab";
 import { useMobileDisclosureSetState } from "@/components/trade/mobile/use-mobile-disclosure-set";
 import { OrderNotificationHost } from "@/components/trade/order-notification-host";
@@ -24,6 +25,7 @@ import { messages as tr } from "@/locales/tr/messages.po";
 import { messages as vi } from "@/locales/vi/messages.po";
 import { messages as zh } from "@/locales/zh/messages.po";
 import { messages as zhTW } from "@/locales/zh-TW/messages.po";
+import { BaseUiDirectionProvider } from "@/providers/base-ui-direction";
 import { usePositionCloseAllSession } from "@/stores/use-position-dialog-store";
 import { releaseCloseAllFixture, setCloseAllFixture, useCloseAllFixture } from "./position-close-all.browser";
 import "./mobile-orderbook-cls.css";
@@ -38,6 +40,9 @@ function Fixture() {
 	const disclosure = useMobileDisclosureSetState(`${state.env}:${state.owner}`);
 	return (
 		<main className="min-h-svh bg-background text-fg">
+			{mobile && (
+				<MobileHeaderView drawer={null} logo="Fixture header" account={null} language={null} settings={null} />
+			)}
 			<nav className="flex flex-wrap gap-3 p-2 text-xs">
 				{Object.entries(catalogs).map(([locale, messages]) => (
 					<button
@@ -149,7 +154,13 @@ function Fixture() {
 					(mobile ? (
 						<MobilePositionsTab disclosureState={disclosure} scrollMode="page" />
 					) : (
-						<PositionsTab directionFilter="all" marketFilter={ALL_POSITION_MARKETS} currentMarket={null} />
+						<PositionsTab
+							directionFilter="all"
+							marketFilter={ALL_POSITION_MARKETS}
+							currentMarket={null}
+							pnlMode="roe"
+							onPnlModeChange={() => undefined}
+						/>
 					))}
 			</section>
 			<PositionDialogHost />
@@ -169,4 +180,8 @@ const router = createRouter({
 	routeTree: createRootRoute({ component: Fixture }),
 	history: createMemoryHistory({ initialEntries: ["/"] }),
 });
-createI18nRoot(root).render(<RouterProvider router={router} />);
+createI18nRoot(root).render(
+	<BaseUiDirectionProvider>
+		<RouterProvider router={router} />
+	</BaseUiDirectionProvider>,
+);

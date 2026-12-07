@@ -18,7 +18,7 @@ import { buildCsvRows } from "@/lib/csv";
 import { formatDateTime, formatDateTimeShort, useNumberFormat } from "@/lib/format";
 import { useHyperliquid, useMarkets } from "@/lib/hyperliquid";
 import { getMarketDexLabel, getMarketListLabel } from "@/lib/hyperliquid/markets/helper";
-import { getFundingCollateralSymbol, getFundingCollateralToken } from "@/lib/trade/collateral-amount";
+import { getCollateralSymbol, getFundingCollateralToken } from "@/lib/trade/collateral-amount";
 import {
 	type FundingHistorySideFilter,
 	filterFundingHistory,
@@ -364,10 +364,11 @@ function MobileFundingTabContent({
 																getMarketCloseValueColorClass(update.usdc),
 															)}
 														>
-															{formatToken(update.usdc, {
-																symbol:
-																	getFundingCollateralSymbol(update.coin, markets.getMarket(update.coin)) ?? undefined,
-															})}
+															<bdi dir="ltr">
+																{formatToken(update.usdc, {
+																	symbol: getCollateralSymbol(update.coin, markets.getMarket(update.coin)) ?? undefined,
+																})}
+															</bdi>
 														</div>
 													</div>
 												</div>

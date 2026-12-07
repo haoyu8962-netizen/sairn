@@ -27,6 +27,10 @@ const mocks = vi.hoisted(() => ({
 	setActiveTab: vi.fn(),
 	selectedMarket: "ETH",
 	capturedOnGoToTrade: undefined as (() => void) | undefined,
+	activeTab: "account" as "markets" | "trade" | "account",
+	geo: { actionsBlocked: false, tradeRestricted: false, isError: false },
+	shareModalMounts: 0,
+	shareModalUnmounts: 0,
 }));
 
 vi.mock("@/hooks/wallet/use-wallet-session", () => ({
@@ -44,7 +48,7 @@ vi.mock("@/hooks/trade/use-market-navigation", () => ({
 }));
 
 vi.mock("@/components/trade/mobile/use-mobile-terminal-tab", () => ({
-	useMobileTerminalTab: () => ({ activeTab: "account", setActiveTab: mocks.setActiveTab }),
+	useMobileTerminalTab: () => ({ activeTab: mocks.activeTab, setActiveTab: mocks.setActiveTab }),
 }));
 
 vi.mock("@/stores/use-market-store", () => ({
@@ -73,19 +77,19 @@ vi.mock("@/hooks/trade/use-position-market-close-action", () => ({
 }));
 
 vi.mock("@/hooks/use-geo-restriction", () => ({
-	useGeoRestriction: () => ({ actionsBlocked: false }),
+	useGeoRestriction: () => mocks.geo,
 }));
 
 vi.mock("@/lib/hyperliquid", () => ({
 	useHyperliquid: () => ({ clientKey: mocks.address, env: "Mainnet" as const }),
 	useMarkets: () => ({
 		getAssetId: () => 0,
-		getMarket: () => ({
+		getMarket: (coin: string) => ({
 			kind: "perp" as const,
-			name: "BTC",
-			shortName: "BTC",
-			pairName: "BTC-USDC",
-			assetId: 0,
+			name: coin,
+			shortName: coin,
+			pairName: `${coin}-USDC`,
+			assetId: coin === "ETH" ? 1 : 0,
 			szDecimals: 4,
 		}),
 	}),
@@ -115,9 +119,20 @@ vi.mock("@/lib/hyperliquid", () => ({
 	}),
 }));
 
-vi.mock("@/components/trade/positions/position-pnl-share-modal", () => ({
-	PositionPnlShareModal: () => null,
-}));
+vi.mock("@/components/trade/positions/position-pnl-share-modal", async () => {
+	const { useEffect } = await import("react");
+	return {
+		PositionPnlShareModal: ({ position }: { position: unknown }) => {
+			useEffect(() => {
+				mocks.shareModalMounts += 1;
+				return () => {
+					mocks.shareModalUnmounts += 1;
+				};
+			}, []);
+			return position ? <div data-testid="pnl-share-open" /> : null;
+		},
+	};
+});
 
 vi.mock("@/components/dashboard/dashboard-chrome", () => ({
 	DashboardHeader: () => null,
@@ -246,9 +261,41 @@ const tpSlOrders = [
 	},
 ] as unknown as OpenOrder[];
 
+const ethShortPosition: Position = {
+	...btcPosition,
+	coin: "ETH",
+	szi: "-2",
+	entryPx: "3000",
+	positionValue: "6000",
+	leverage: { type: "isolated", value: 5, rawUsd: "7000" },
+};
+
+const OWNER_IDENTITY = "Mainnet:0x1111111111111111111111111111111111111111";
+
 function PositionsTabHarness({ onGoToTrade }: { onGoToTrade?: () => void }) {
 	const disclosureStates = useMobilePositionsDisclosureStates("Mainnet:0x1111");
 	return <MobilePositionsTab disclosureState={disclosureStates.positions} onGoToTrade={onGoToTrade} />;
+}
+
+function SharedFiltersHarness({ visible }: { visible: boolean }) {
+	const disclosureStates = useMobilePositionsDisclosureStates(OWNER_IDENTITY);
+	return (
+		<>
+			<button
+				type="button"
+				data-testid="set-short"
+				onClick={() => disclosureStates.positionFilters.setDirection("short")}
+			>
+				Short only
+			</button>
+			{visible ? (
+				<MobilePositionsTab
+					disclosureState={disclosureStates.positions}
+					filterState={disclosureStates.positionFilters}
+				/>
+			) : null}
+		</>
+	);
 }
 
 describe("MobilePositionsTab fixes (K1, B1-01, B1-02)", () => {
@@ -272,6 +319,10 @@ describe("MobilePositionsTab fixes (K1, B1-01, B1-02)", () => {
 		mocks.setActiveTab.mockReset();
 		mocks.selectedMarket = "ETH";
 		mocks.capturedOnGoToTrade = undefined;
+		mocks.activeTab = "account";
+		mocks.geo = { actionsBlocked: false, tradeRestricted: false, isError: false };
+		mocks.shareModalMounts = 0;
+		mocks.shareModalUnmounts = 0;
 	});
 
 	afterEach(() => {
@@ -287,40 +338,224 @@ describe("MobilePositionsTab fixes (K1, B1-01, B1-02)", () => {
 		expect(scroller?.className).toContain("overflow-y-hidden");
 	});
 
-	it("hides stale or reconnecting openOrders TP/SL prices behind stable placeholders (B1-01)", () => {
+	it("never presents an unready openOrders snapshot as a position without TP/SL (B1-01, S2)", () => {
 		act(() => root.render(<PositionsTabHarness />));
-		const expand = container.querySelector<HTMLButtonElement>('button[aria-label^="Expand "]');
+		const expand = container.querySelector<HTMLButtonElement>('[data-account-card] button[aria-label^="Expand "]');
 		act(() => expand?.click());
 
 		const getTpSlButton = () =>
 			[...container.querySelectorAll<HTMLButtonElement>("button")].find((button) =>
 				button.textContent?.startsWith("TP/SL"),
 			);
+		function publish(next: Partial<typeof mocks>) {
+			Object.assign(mocks, next, { subVersion: mocks.subVersion + 1 });
+			act(() => {
+				for (const listener of subListeners) listener();
+			});
+		}
+		function expectNeutralPlaceholder(state: string) {
+			const button = getTpSlButton();
+			expect(button?.textContent, state).not.toContain("70,000");
+			expect(button?.textContent, state).not.toContain("55,000");
+			expect(button?.textContent, state).not.toContain("--/--");
+			expect(button?.textContent, state).toContain("--");
+			expect(button?.getAttribute("aria-label"), state).toBe("TP/SL for BTC");
+			expect(button?.getAttribute("aria-describedby"), state).toBeNull();
+			expect(button?.disabled, state).toBe(false);
+		}
 
 		expect(getTpSlButton()?.textContent).toContain("70,000");
 		expect(getTpSlButton()?.textContent).toContain("55,000");
+		expect(getTpSlButton()?.getAttribute("aria-label")).toBe("Edit TP/SL for BTC");
 
-		mocks.openOrdersStale = true;
-		mocks.subVersion += 1;
-		act(() => {
-			for (const listener of subListeners) listener();
-		});
-		expect(getTpSlButton()?.textContent).not.toContain("70,000");
-		expect(getTpSlButton()?.textContent).not.toContain("55,000");
-		expect(getTpSlButton()?.textContent).toContain("--/--");
+		publish({ openOrdersStale: true });
+		expectNeutralPlaceholder("stale");
 
-		mocks.openOrdersStale = false;
-		mocks.openOrdersStatus = "subscribing";
-		mocks.subVersion += 1;
-		act(() => {
-			for (const listener of subListeners) listener();
-		});
-		expect(getTpSlButton()?.textContent).not.toContain("70,000");
-		expect(getTpSlButton()?.textContent).not.toContain("55,000");
+		publish({ openOrdersStale: false, openOrdersStatus: "subscribing" });
+		expectNeutralPlaceholder("subscribing");
+
+		publish({ openOrdersStatus: "error" });
+		expectNeutralPlaceholder("error");
+
+		publish({ openOrdersStatus: "active", hasOpenOrdersSnapshot: false });
+		expectNeutralPlaceholder("missing snapshot");
+
+		publish({ hasOpenOrdersSnapshot: true, openOrders: [] });
 		expect(getTpSlButton()?.textContent).toContain("--/--");
+		expect(getTpSlButton()?.getAttribute("aria-label")).toBe("Add TP/SL for BTC");
+	});
+
+	it("keeps direction and margin filters across tab unmounts for the same owner (M2)", () => {
+		mocks.positions = [btcPosition, ethShortPosition];
+		act(() => root.render(<SharedFiltersHarness visible />));
+		act(() => container.querySelector<HTMLButtonElement>('[data-testid="set-short"]')?.click());
+
+		act(() => root.render(<SharedFiltersHarness visible={false} />));
+		expect(container.querySelector('[data-testid="mobile-position-filter-row"]')).toBeNull();
+		act(() => root.render(<SharedFiltersHarness visible />));
+
+		const cards = [
+			...container.querySelectorAll<HTMLButtonElement>('[data-account-card] button[aria-label^="Expand "]'),
+		].map((button) => button.getAttribute("aria-label"));
+		expect(cards).toEqual(["Expand ETH position details"]);
+		const direction = container.querySelector<HTMLButtonElement>(
+			'button[aria-label^="Filter positions by direction:"]',
+		);
+		expect(direction?.textContent).toContain("Short");
+	});
+
+	it("keeps one open share dialog while the list turns pending or confirmed-empty and back", () => {
+		act(() => root.render(<PositionsTabHarness />));
+		act(() => container.querySelector<HTMLButtonElement>("[data-position-pnl-share]")?.click());
+		expect(container.querySelector('[data-testid="pnl-share-open"]')).not.toBeNull();
+		expect([mocks.shareModalMounts, mocks.shareModalUnmounts]).toEqual([1, 0]);
+
+		const steps: Array<Partial<Pick<typeof mocks, "positions" | "positionsLoading" | "positionsStale">>> = [
+			{ positionsStale: true },
+			{ positionsStale: false },
+			{ positionsLoading: true },
+			{ positionsLoading: false },
+			{ positions: [] },
+			{ positions: [btcPosition] },
+		];
+		for (const step of steps) {
+			Object.assign(mocks, step, { subVersion: mocks.subVersion + 1 });
+			act(() => {
+				for (const listener of subListeners) listener();
+			});
+			expect(
+				container.querySelector('[data-testid="mobile-position-filter-row"]'),
+				JSON.stringify(step),
+			).not.toBeNull();
+			expect(container.querySelector('[data-testid="pnl-share-open"]'), JSON.stringify(step)).not.toBeNull();
+			expect([mocks.shareModalMounts, mocks.shareModalUnmounts], JSON.stringify(step)).toEqual([1, 0]);
+		}
+		expect(container.querySelector("[data-position-pnl-share]")).not.toBeNull();
+	});
+
+	it("keeps one filter toolbar and its scroll strip across list, confirmed-empty and pending states", () => {
+		act(() => root.render(<PositionsTabHarness onGoToTrade={vi.fn()} />));
+		const directionSelector = 'button[aria-label^="Filter positions by direction:"]';
+		const scrollSelector = '[data-testid="mobile-position-filters-scroll"]';
+		const chip = container.querySelector<HTMLButtonElement>(directionSelector);
+		const scroll = container.querySelector<HTMLElement>(scrollSelector);
+		expect(chip).not.toBeNull();
+		expect(scroll).not.toBeNull();
+
+		function publish(next: Partial<Pick<typeof mocks, "positions" | "positionsStale">>) {
+			Object.assign(mocks, next, { subVersion: mocks.subVersion + 1 });
+			act(() => {
+				for (const listener of subListeners) listener();
+			});
+		}
+
+		const steps: Array<{ step: Partial<Pick<typeof mocks, "positions" | "positionsStale">>; enabled: boolean }> = [
+			{ step: { positions: [] }, enabled: true },
+			{ step: { positions: [btcPosition] }, enabled: true },
+			{ step: { positionsStale: true }, enabled: false },
+			{ step: { positionsStale: false }, enabled: true },
+		];
+		for (const { step, enabled } of steps) {
+			publish(step);
+			const label = JSON.stringify(step);
+			expect(container.querySelector(scrollSelector), label).toBe(scroll);
+			expect(container.querySelector(directionSelector), label).toBe(chip);
+			expect(chip?.isConnected, label).toBe(true);
+			expect(chip?.disabled, label).toBe(!enabled);
+		}
+	});
+
+	it("keeps focus on a filter chip while the list empties and fills again", () => {
+		act(() => root.render(<PositionsTabHarness onGoToTrade={vi.fn()} />));
+		const chip = container.querySelector<HTMLButtonElement>('button[aria-label^="Filter positions by direction:"]');
+		expect(chip).not.toBeNull();
+		act(() => chip?.focus());
+		expect(document.activeElement).toBe(chip);
+
+		for (const positions of [[], [btcPosition], []]) {
+			Object.assign(mocks, { positions, subVersion: mocks.subVersion + 1 });
+			act(() => {
+				for (const listener of subListeners) listener();
+			});
+			expect(chip?.disabled, JSON.stringify(positions)).toBe(false);
+			expect(document.activeElement, JSON.stringify(positions)).toBe(chip);
+		}
+	});
+
+	it("keeps the filter row above a confirmed empty account (M6)", () => {
+		mocks.positions = [];
+		mocks.positionsLoading = true;
+		act(() => root.render(<PositionsTabHarness onGoToTrade={vi.fn()} />));
+		expect(container.querySelector('[data-testid="mobile-position-filter-row"]')).not.toBeNull();
+
+		mocks.positionsLoading = false;
+		act(() => root.render(<PositionsTabHarness onGoToTrade={vi.fn()} />));
+		const row = container.querySelector('[data-testid="mobile-position-filter-row"]');
+		const empty = [...container.querySelectorAll("p")].find(
+			(element) => element.textContent === "No active positions.",
+		);
+		expect(row).not.toBeNull();
+		expect(empty).not.toBeUndefined();
+		expect(row && empty ? row.compareDocumentPosition(empty) & Node.DOCUMENT_POSITION_FOLLOWING : 0).toBeTruthy();
+		expect(container.querySelector<HTMLButtonElement>('[data-testid="mobile-close-all-positions"]')?.disabled).toBe(
+			true,
+		);
+	});
+
+	it("offers Go to Trade only where it changes the surface (M3)", () => {
+		mocks.positions = [];
+		const goToTrade = () =>
+			[...container.querySelectorAll<HTMLButtonElement>("button")].find(
+				(button) => button.textContent?.trim() === "Go to Trade",
+			);
+
+		mocks.activeTab = "trade";
+		act(() => root.render(<PositionsTabHarness key="trade" />));
+		expect(container.textContent).toContain("No active positions.");
+		expect(goToTrade()).toBeUndefined();
+
+		mocks.activeTab = "markets";
+		act(() => root.render(<PositionsTabHarness key="markets" />));
+		expect(goToTrade()).not.toBeUndefined();
+		act(() => goToTrade()?.click());
+		expect(mocks.setActiveTab).toHaveBeenCalledWith("trade");
+
+		mocks.activeTab = "trade";
+		const onGoToTrade = vi.fn();
+		act(() => root.render(<PositionsTabHarness key="portfolio" onGoToTrade={onGoToTrade} />));
+		act(() => goToTrade()?.click());
+		expect(onGoToTrade).toHaveBeenCalledOnce();
+	});
+
+	it.each([
+		["a confirmed restriction", { actionsBlocked: true, tradeRestricted: true, isError: false }, true],
+		["an unresolved region", { actionsBlocked: true, tradeRestricted: false, isError: false }, false],
+		["a failed region lookup", { actionsBlocked: true, tradeRestricted: false, isError: true }, false],
+	])("describes a blocked Reverse only for %s (R1-10)", (_name, geo, described) => {
+		mocks.geo = geo;
+		act(() => root.render(<PositionsTabHarness />));
+		act(() => container.querySelector<HTMLButtonElement>('[data-account-card] button[aria-label^="Expand "]')?.click());
+		const button = (label: string) =>
+			[...container.querySelectorAll<HTMLButtonElement>("button")].find(
+				(candidate) => candidate.textContent?.trim() === label,
+			);
+
+		const reverse = button("Reverse");
+		expect(reverse?.disabled).toBe(true);
+		const describedBy = reverse?.getAttribute("aria-describedby");
+		if (described) {
+			expect(describedBy ? document.getElementById(describedBy)?.textContent : null).toBe(
+				"Trading is not available in your region",
+			);
+		} else {
+			expect(describedBy).toBeNull();
+		}
+		expect(button("Limit Close")?.disabled).toBe(false);
+		expect(button("Market Close")?.disabled).toBe(false);
 	});
 
 	it("delegates empty-positions Go to Trade to host navigation on Portfolio (B1-02)", () => {
+		mocks.activeTab = "trade";
 		mocks.positions = [];
 		const onGoToTrade = vi.fn();
 		act(() => root.render(<PositionsTabHarness onGoToTrade={onGoToTrade} />));

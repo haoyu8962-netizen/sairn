@@ -84,6 +84,8 @@ function spotContext(overrides: Partial<SpotOrderContext> = {}): SpotOrderContex
 		baseToken: "HYPE",
 		quoteToken: "USDC",
 		scaleOrder: false,
+		scaleStartPriceInput: "",
+		scaleEndPriceInput: "",
 		scaleStartPriceNum: null,
 		scaleEndPriceNum: null,
 		scaleLevelsNum: null,
@@ -131,6 +133,8 @@ function perpContext(overrides: Partial<PerpOrderContext> = {}): PerpOrderContex
 		reduceOnly: false,
 		openInterestCapped: false,
 		scaleOrder: false,
+		scaleStartPriceInput: "",
+		scaleEndPriceInput: "",
 		scaleStartPriceNum: null,
 		scaleEndPriceNum: null,
 		scaleLevelsNum: null,
@@ -1356,5 +1360,74 @@ describe("order checks aligned with the official terminal (P2 order validation)"
 			spotContext({ quoteAvailable: 205, sizeValue: 10, orderValue: 200, quoteCost: 205 }),
 		);
 		expect(enough.errors.map((error) => error.id)).not.toContain("spot-insufficient-quote");
+	});
+});
+
+describe("scale_bounds_match_confirmed_and_signed_prices: scale range tick validation (A-02)", () => {
+	function tickMessage(errors: { id: string; message: string }[], id: string) {
+		return errors.find((error) => error.id === id)?.message;
+	}
+	const scale = {
+		orderType: "scale",
+		scaleOrder: true,
+		usesLimitPrice: false,
+		scaleLevelsNum: 2,
+		scaleSkewNum: 1,
+		sizeValue: 2,
+		orderValue: 200,
+	};
+
+	it("blocks an off-tick scale end and suggests a price inside the range", () => {
+		const ascending = validatePerpOrder(
+			perpContext({
+				...scale,
+				scaleStartPriceInput: "99",
+				scaleStartPriceNum: 99,
+				scaleEndPriceInput: "100.006",
+				scaleEndPriceNum: 100.006,
+			}),
+		);
+		const descending = validatePerpOrder(
+			perpContext({
+				...scale,
+				side: "sell",
+				scaleStartPriceInput: "100.004999999999999",
+				scaleStartPriceNum: Number("100.004999999999999"),
+				scaleEndPriceInput: "101",
+				scaleEndPriceNum: 101,
+			}),
+		);
+
+		expect(ascending.canSubmit).toBe(false);
+		expect(tickMessage(ascending.errors, "scale-end-price-tick")).toBe(
+			"Price must be a multiple of the tick size, with at most 5 significant figures. E.g., 100",
+		);
+		expect(descending.canSubmit).toBe(false);
+		expect(tickMessage(descending.errors, "scale-start-price-tick")).toContain("E.g., 100.01");
+	});
+
+	it("checks the start against the end on spot markets too, and accepts on-tick bounds", () => {
+		const spot = validateSpotOrder(
+			spotContext({
+				...scale,
+				scaleStartPriceInput: "20.1234",
+				scaleStartPriceNum: 20.1234,
+				scaleEndPriceInput: "19",
+				scaleEndPriceNum: 19,
+			}),
+		);
+		const onTick = validatePerpOrder(
+			perpContext({
+				...scale,
+				scaleStartPriceInput: "99.995",
+				scaleStartPriceNum: 99.995,
+				scaleEndPriceInput: "100.01",
+				scaleEndPriceNum: 100.01,
+			}),
+		);
+
+		expect(tickMessage(spot.errors, "scale-start-price-tick")).toContain("E.g., 20.123");
+		expect(onTick.errors.map((error) => error.id)).not.toContain("scale-start-price-tick");
+		expect(onTick.errors.map((error) => error.id)).not.toContain("scale-end-price-tick");
 	});
 });

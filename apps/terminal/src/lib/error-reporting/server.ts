@@ -1,10 +1,12 @@
 import { APP_BUILD_COMMIT, APP_RELEASE_ID } from "@/config/app";
+import { toClientIpKey } from "@/lib/geo/client-ip-key";
 import { createFixedWindowIpLimiter, type FixedWindowIpLimiter } from "@/lib/server/fixed-window-ip-limiter";
 import { CLIENT_ERROR_REPORT_MAX_BYTES, type ClientErrorReport, parseClientErrorReport } from "./report";
 
 const SERVER_REPORT_LIMIT = 60;
 const SERVER_REPORT_WINDOW_MS = 60_000;
-// One client cannot spend the shared budget above on its own; the address is held in memory only for its window.
+// One client (an IPv4 address, or an IPv6 /64 as the geo limiter keys it) cannot spend the shared budget above on
+// its own; the key is held in memory only for its window.
 const CLIENT_REPORT_LIMIT = 10;
 const CLIENT_REPORT_LIMITER_MAX_ENTRIES = 5_000;
 
@@ -57,7 +59,7 @@ export async function handleClientErrorReport(
 	const nowMs = now();
 	const clientIp = options.resolveClientIp?.(request);
 	if (clientIp) {
-		const clientLimit = (options.clientRateLimiter ?? clientRateLimiter).consume(clientIp, nowMs);
+		const clientLimit = (options.clientRateLimiter ?? clientRateLimiter).consume(toClientIpKey(clientIp).key, nowMs);
 		if (!clientLimit.allowed) {
 			return responseWithStatus(429, { "retry-after": String(clientLimit.retryAfterSeconds) });
 		}

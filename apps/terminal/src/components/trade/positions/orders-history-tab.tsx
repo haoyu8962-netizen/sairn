@@ -301,16 +301,16 @@ function OrdersHistoryTabContent({ address, toolbarTarget }: OrdersHistoryTabCon
 					<ScrollArea className="h-full w-full">
 						<Table
 							containerClassName="overflow-visible"
-							className="table-fixed min-w-[62rem] w-full font-market-close tabular-nums"
+							className="table-fixed min-w-[1160px] w-full font-market-close tabular-nums"
 						>
 							<colgroup>
-								<col className="w-[144px]" />
+								<col className="w-[162px]" />
 								<col className="w-[116px]" />
 								<col />
-								<col className="w-[136px]" />
+								<col className="w-[182px]" />
 								<col className="w-[120px]" />
-								<col className="w-[112px]" />
-								<col className="w-[160px]" />
+								<col className="w-[166px]" />
+								<col className="w-[162px]" />
 							</colgroup>
 							<TableHeader className="bg-surface [&_tr]:border-market-close-stroke-card [&_tr]:border-t-0">
 								<TableRow className={positionsPanelTableHeaderRowClass}>

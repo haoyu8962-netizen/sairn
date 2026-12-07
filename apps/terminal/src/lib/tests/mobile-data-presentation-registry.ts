@@ -66,6 +66,8 @@ export const NAMED_PRESENTATION_FILES = [
 	"trade/positions/position-market-close-modal.tsx",
 	"trade/positions/position-limit-close-modal.tsx",
 	"trade/positions/position-tpsl-modal.tsx",
+	"trade/positions/position-reverse-confirmation-modal.tsx",
+	"trade/positions/position-reverse-confirmation-controller.tsx",
 	"trade/components/spot-swap-modal.tsx",
 	"trade/positions/account-transfers-tab.tsx",
 	"trade/positions/transfer-modal.tsx",
@@ -168,10 +170,12 @@ export const REVIEWED_PRESENTATION: Record<string, ReviewedPresentation> = {
 	"trade/mobile/mobile-market-bar.tsx": {
 		tones: { "text-trading-panel-error": 1 },
 		copy: {
+			Unavailable: "busy-description",
 			"Hourly rate paid by longs to shorts (if negative, shorts pay longs). Funding has no associated fee; it is a peer-to-peer transfer between users to push the price toward the spot price. See the documentation for details.":
 				"static-copy",
 		},
 		why: {
+			"busy-description": "Screen-reader-only label for the visual zero while the market has no valid quote.",
 			"static-copy": "The funding-rate explanation in the info sheet.",
 			"data-value": "24h change and funding rate in the down colour when negative.",
 		},
@@ -259,14 +263,24 @@ export const REVIEWED_PRESENTATION: Record<string, ReviewedPresentation> = {
 	},
 	"trade/mobile/mobile-position-actions.tsx": {
 		reasonFields: { unavailableReason: 1 },
+		tones: { "border-market-close-danger": 1, "text-market-close-danger": 1 },
 		why: {
 			"disabled-reason":
 				"Screen-reader-only reason attached to the disabled Close all button; it is never rendered visibly.",
+			"destructive-action":
+				"Static danger outline and text of the Close all button (docs/mobile-positions-one-row-spec.md §3.3); a disabled Close all drops both for the neutral disabled colours, whatever the data state.",
 		},
 	},
 	"trade/mobile/mobile-position-card.tsx": {
 		tones: { "bg-market-close-danger": 1, "text-market-close-danger": 4, "text-error": 1 },
+		copy: {
+			"Share PNL is unavailable until this market has loaded.": "disabled-reason",
+			"Share PNL is unavailable until the live mark price arrives.": "disabled-reason",
+			"Share PNL is currently unavailable.": "disabled-reason",
+		},
 		why: {
+			"disabled-reason":
+				"Hidden description of the disabled Share button only (market or collateral not loaded, live mark not yet arrived, or another unmet share condition); nothing is shown on the card and the button is disabled from canShare, not from the text.",
 			"data-value":
 				"Short side bar and label, stop-loss price, and the liquidation price in the error colour when a live mark is within 10% of it (the official terminal does not highlight it), with a screen-reader-only Near liquidation under the same fresh-data condition (WCAG 1.4.1, 1.3.1).",
 			"destructive-action": "Static danger colour of Market Close and Reverse.",
@@ -277,8 +291,11 @@ export const REVIEWED_PRESENTATION: Record<string, ReviewedPresentation> = {
 		copy: {
 			"No active positions.": "confirmed-empty",
 			"No positions match the selected filters.": "confirmed-empty",
+			"Trading is not available in your region": "confirmed-restriction",
 		},
 		why: {
+			"confirmed-restriction":
+				"Hidden description of a card's disabled Reverse, passed only while useGeoRestriction().tradeRestricted holds; an unresolved or failed region check keeps Reverse disabled with no description.",
 			"disabled-reason":
 				"Passes the Close all reason to mobile-position-actions.tsx, which renders it screen-reader-only.",
 			"confirmed-empty": "Rendered only when positions are not loading, not failed and not stale.",
@@ -356,17 +373,11 @@ export const REVIEWED_PRESENTATION: Record<string, ReviewedPresentation> = {
 		rawErrors: 1,
 		copy: {
 			"No active TWAP orders.": "confirmed-empty",
-			"Pause unavailable: Hyperliquid does not support pausing active TWAP orders.": "confirmed-restriction",
-			"Hyperliquid does not support pausing active TWAP orders.": "confirmed-restriction",
-			Pause: "static-copy",
 		},
 		why: {
 			"action-feedback":
 				'role="alert" and role="status" lines with the message of a Terminate the user requested (the one .message read).',
 			"confirmed-empty": "Rendered only when the TWAP states view is ready and active.",
-			"confirmed-restriction":
-				"The exchange has no pause action for a TWAP (twapOrder and twapCancel only), so Pause stays disabled with that reason.",
-			"static-copy": "The name of the disabled Pause control.",
 			"data-value": "Sell side pill and progress fill in the danger colour.",
 			"destructive-action": "Static danger styling of Terminate.",
 		},
@@ -406,6 +417,8 @@ export const REVIEWED_PRESENTATION: Record<string, ReviewedPresentation> = {
 			"Check your balances and the Deposits & Withdrawals history before retrying.": "action-feedback",
 			"Send failed": "action-feedback",
 			"Connect your wallet to send funds.": "confirmed-restriction",
+			"This is a HyperCore system address used for transfers to HyperEVM. Send cannot transfer to it.":
+				"input-validation",
 		},
 		why: {
 			"action-feedback": "Toasts for the outcome of a Send the user confirmed, including the unknown outcome.",
@@ -413,7 +426,8 @@ export const REVIEWED_PRESENTATION: Record<string, ReviewedPresentation> = {
 				"Review-step notices from the destination check the user triggered: the one-time activation fee and the warning that the destination never sent a transaction (the official Send confirmation warns the same way).",
 			"confirmed-restriction":
 				"The region or Agent-only notice from getFundsAvailabilityNotice(), and the Connect warning, which shows only once the session is definitively not connected: not while it resolves and not to an Agent-only session.",
-			"input-validation": "Red border of an amount above the confirmed balance.",
+			"input-validation":
+				"Red border of an amount above the confirmed balance, and the destination field error for a typed HyperCore system address, a check on the text alone that needs no data; the SDK execution guard throws the same message if such a destination ever reaches it, and the Send then reports it as not sent.",
 		},
 	},
 	"trade/positions/position-isolated-margin-modal.tsx": {
@@ -485,6 +499,41 @@ export const REVIEWED_PRESENTATION: Record<string, ReviewedPresentation> = {
 			"input-validation": 'Limit price and sizing errors in the same role="alert" box.',
 			"destructive-action": "Static danger styling of the confirm control.",
 			"data-value": "Estimated PnL in the danger colour when negative.",
+		},
+	},
+	"trade/positions/position-reverse-confirmation-modal.tsx": {
+		announcers: { 'role="alert"': 1, "aria-live": 1 },
+		icons: { WarningIcon: 1 },
+		tones: {
+			"bg-error-soft": 1,
+			"border-stroke-error-weak": 1,
+			"text-error": 1,
+			"text-icon-error": 1,
+			"bg-market-close-danger": 1,
+			"bg-market-close-danger-disabled": 1,
+			"text-market-close-danger": 1,
+			"text-market-close-danger-text": 1,
+			'intent="error"': 1,
+		},
+		copy: {
+			Unavailable: "static-copy",
+			"A reliable pre-trade liquidation price is not available for a reverse order. Review the resulting position after execution.":
+				"risk-disclosure",
+			"This action cannot be undone after execution.": "risk-disclosure",
+		},
+		why: {
+			"confirmed-change":
+				"The alert box that reports, while the dialog is open, a reverse target that closed, changed sides or changed size or margin mode; the controller passes it only from a complete, current snapshot of the same identity.",
+			"static-copy": "The estimated liquidation price of a reverse order is always shown as unavailable.",
+			"risk-disclosure": "Static irreversibility wording and the static note on the missing liquidation estimate.",
+			"destructive-action": "Static danger styling of the confirm control and the direction change.",
+		},
+	},
+	"trade/positions/position-reverse-confirmation-controller.tsx": {
+		copy: { "This position is no longer open.": "confirmed-change" },
+		why: {
+			"confirmed-change":
+				"The notice text for a reverse target that a complete, current snapshot of the same identity no longer shows.",
 		},
 	},
 	"trade/positions/position-tpsl-modal.tsx": {

@@ -16,12 +16,15 @@ const testState = vi.hoisted(() => ({
 	env: "Mainnet" as "Mainnet" | "Testnet",
 	error: null as string | null,
 	isMobile: false,
+	isResolving: false,
 	livePosition: {
 		szi: "2.5",
 		entryPx: "100000",
 		unrealizedPnl: "-50",
 	} as { szi: string; entryPx?: string; unrealizedPnl?: string } | null,
-	marketsInfo: { markPx: "101000", shortName: "BTC" } as { markPx: string; shortName?: string } | undefined,
+	marketsInfo: { markPx: "101000", shortName: "BTC" } as
+		| { markPx: string; shortName?: string; kind?: string; quoteToken?: { displayName: string } }
+		| undefined,
 	numberInputs: new Map<string, Record<string, unknown>>(),
 	positionHasError: false,
 	positionIsLoading: false,
@@ -179,6 +182,15 @@ vi.mock("@/hooks/use-mobile", () => ({
 	useIsMobile: () => testState.isMobile,
 }));
 
+vi.mock("@/hooks/wallet/use-wallet-session", () => ({
+	useWalletSession: () => ({
+		isResolving: testState.isResolving,
+		walletAddress: testState.isResolving ? undefined : "0xabc",
+		connectedWalletAddress: "0xabc",
+		walletConnected: !testState.isResolving,
+	}),
+}));
+
 vi.mock("@/lib/trade/position-market-close-submitter", () => ({
 	submitPositionMarketClose: testState.submit,
 }));
@@ -240,6 +252,15 @@ describe("PositionMarketCloseModal", () => {
 		return labelElement?.parentElement?.querySelectorAll<HTMLElement>("span").item(1) ?? null;
 	}
 
+	function expectPositionValuesPlaceholder() {
+		expect(getSummaryValue("Entry price")?.textContent).toBe("-");
+		const pnl = getSummaryValue("Estimated PnL");
+		expect(pnl?.textContent).toBe("-");
+		expect(pnl?.className).not.toContain("text-market-close-success");
+		expect(pnl?.className).not.toContain("text-market-close-danger");
+		expect(getSummaryValue("Mark price")?.textContent).toBe("$101,000");
+	}
+
 	function expectEditingLocked(slider: "paused" | "disabled") {
 		expect(testState.numberInputs.get("Close size")?.disabled).toBe(true);
 		expect(testState.numberInputs.get("Close percentage")?.disabled).toBe(true);
@@ -260,6 +281,7 @@ describe("PositionMarketCloseModal", () => {
 		testState.clientKey = "0xabc";
 		testState.env = "Mainnet";
 		testState.isMobile = false;
+		testState.isResolving = false;
 		testState.livePosition = { szi: "2.5", entryPx: "100000", unrealizedPnl: "-50" };
 		testState.marketsInfo = { markPx: "101000", shortName: "BTC" };
 		testState.numberInputs.clear();
@@ -270,6 +292,8 @@ describe("PositionMarketCloseModal", () => {
 		testState.session.position.signedPositionSize = "2.5";
 		testState.session.position.szDecimals = 4;
 		testState.session.position.markPx = "100000";
+		testState.session.position.coin = "BTC";
+		testState.session.position.dex = "";
 		testState.session.sizingIntent = { kind: "max" };
 		testState.session.phase = "idle";
 		testState.session.presentation = "confirmation";
@@ -357,6 +381,35 @@ describe("PositionMarketCloseModal", () => {
 		});
 		expect(testState.actionButtonProps?.className).toContain("!rounded-[12px]");
 		expect(testState.actionButtonProps?.className).toContain("!text-market-close-danger-text");
+	});
+
+	it("writes a HIP-3 position's estimated PnL in its collateral and its prices without dollars", () => {
+		testState.session.position.coin = "xyz:GOLD";
+		testState.session.position.dex = "xyz";
+		testState.session.sizingIntent = { kind: "percent", value: "50" };
+		testState.marketsInfo = {
+			markPx: "101000",
+			shortName: "GOLD",
+			kind: "builderPerp",
+			quoteToken: { displayName: "USDH" },
+		};
+		render();
+
+		expect(getSummaryValue("Estimated PnL")?.textContent).toBe("-25.00 USDH");
+		expect(getSummaryValue("Entry price")?.textContent).toBe("100,000");
+		expect(getSummaryValue("Mark price")?.textContent).toBe("101,000");
+	});
+
+	it("writes the estimated PnL as a bare number while a HIP-3 position's collateral is unknown", () => {
+		testState.session.position.coin = "xyz:GOLD";
+		testState.session.position.dex = "xyz";
+		testState.session.sizingIntent = { kind: "percent", value: "50" };
+		testState.marketsInfo = undefined;
+		render();
+
+		expect(getSummaryValue("Estimated PnL")?.textContent).toBe("-25.00");
+		expect(getSummaryValue("Entry price")?.textContent).toBe("100,000");
+		expect(getSummaryValue("Mark price")?.textContent).toBe("100,000");
 	});
 
 	it("renders an optional mark preview without blocking the fresh submit flow", async () => {
@@ -686,18 +739,26 @@ describe("PositionMarketCloseModal", () => {
 		expect(container.textContent).not.toContain("Loading the latest position");
 		expect(container.querySelector('[role="status"], [role="alert"], .animate-spin')).toBeNull();
 		expectEditingLocked("paused");
+		expectPositionValuesPlaceholder();
+
+		testState.livePosition = null;
+		render();
+		expectPositionValuesPlaceholder();
+		testState.livePosition = { szi: "2.5", entryPx: "100000", unrealizedPnl: "-50" };
 
 		testState.positionIsLoading = false;
 		testState.positionHasError = true;
 		render();
 		expect(container.textContent).not.toContain("Live position data is unavailable");
 		expectEditingLocked("paused");
+		expectPositionValuesPlaceholder();
 
 		testState.positionHasError = false;
 		testState.positionIsStale = true;
 		render();
 		expect(container.textContent).not.toContain("Live position data is stale");
 		expectEditingLocked("paused");
+		expectPositionValuesPlaceholder();
 
 		testState.session.phase = "validating";
 		render();
@@ -711,11 +772,44 @@ describe("PositionMarketCloseModal", () => {
 		expect(container.querySelector('[role="alert"]')?.getAttribute("aria-live")).toBe("assertive");
 		expect(container.querySelector('[role="status"], .animate-spin')).toBeNull();
 		expectEditingLocked("disabled");
+		expectPositionValuesPlaceholder();
 
-		testState.livePosition = { szi: "-2.5", entryPx: "100000", unrealizedPnl: "-50" };
+		testState.livePosition = { szi: "-2.5", entryPx: "90000", unrealizedPnl: "40" };
 		render();
 		expect(container.querySelector('[role="alert"]')?.textContent).toContain("This position changed sides");
 		expectEditingLocked("disabled");
+		expectPositionValuesPlaceholder();
+	});
+
+	it("neither says the position is gone nor enables anything while the wallet session resolves, and keeps the draft", () => {
+		render();
+		const percentInput = testState.numberInputs.get("Close percentage");
+		act(() => (percentInput?.onChange as (event: { target: { value: string } }) => void)({ target: { value: "40" } }));
+		expect(testState.numberInputs.get("Close percentage")?.value).toBe("40");
+		const settledIdentity = testState.sliderProps?.interactionIdentity;
+
+		testState.isResolving = true;
+		testState.clientKey = "disconnected";
+		testState.livePosition = null;
+		render();
+
+		expect(container.querySelector('[role="alert"]')).toBeNull();
+		expect(container.textContent).not.toContain("This position is no longer open");
+		expectEditingLocked("paused");
+		expect(getSummaryValue("Entry price")?.textContent).toBe("-");
+		expect(testState.sliderProps?.interactionIdentity).toBe(settledIdentity);
+		expect(testState.numberInputs.get("Close percentage")?.value).toBe("40");
+
+		testState.isResolving = false;
+		testState.clientKey = "0xabc";
+		testState.livePosition = { szi: "2.5", entryPx: "100000", unrealizedPnl: "-50" };
+		render();
+
+		expect(container.querySelector('[role="alert"]')).toBeNull();
+		expect(testState.sliderProps?.interactionIdentity).toBe(settledIdentity);
+		expect(testState.numberInputs.get("Close percentage")?.value).toBe("40");
+		expect(testState.numberInputs.get("Close percentage")?.disabled).toBe(false);
+		expect(container.querySelector<HTMLButtonElement>('[data-testid="submit"]')?.disabled).toBe(false);
 	});
 
 	it("animates out on cancel and releases the session only once the exit completes", () => {

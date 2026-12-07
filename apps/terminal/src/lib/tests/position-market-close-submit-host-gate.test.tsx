@@ -11,7 +11,17 @@ import {
 	type PositionMarketCloseRef,
 } from "@/stores/use-global-modal-store";
 
-const mocks = vi.hoisted(() => ({ hostImports: 0, abandon: vi.fn() }));
+const mocks = vi.hoisted(() => ({
+	hostImports: 0,
+	abandon: vi.fn(),
+	identity: { resolved: true, owner: "0x1111111111111111111111111111111111111111", env: "Mainnet" } as
+		| { resolved: false }
+		| { resolved: true; owner: string | null; env: "Mainnet" | "Testnet" },
+}));
+
+vi.mock("@/hooks/trade/use-position-session-identity", () => ({
+	usePositionSessionIdentity: () => mocks.identity,
+}));
 
 vi.mock("@/components/trade/components/position-market-close-submit-host", () => {
 	mocks.hostImports += 1;
@@ -50,6 +60,7 @@ describe("PositionMarketCloseSubmitHostGate", () => {
 
 	beforeEach(() => {
 		mocks.abandon.mockReset();
+		mocks.identity = { resolved: true, owner: USER, env: "Mainnet" };
 		container = document.createElement("div");
 		document.body.appendChild(container);
 		root = createRoot(container);
@@ -100,4 +111,55 @@ describe("PositionMarketCloseSubmitHostGate", () => {
 			);
 		});
 	});
+
+	function render() {
+		act(() => root.render(createElement(PositionMarketCloseSubmitHostGate)));
+	}
+
+	it.each(["confirmation", "direct"] as const)(
+		"discards an idle %s session once the resolved account or network changes",
+		(presentation) => {
+			render();
+			act(() => {
+				getPositionMarketCloseActions().open(positionRef, { owner: USER, env: "Mainnet" }, presentation);
+			});
+
+			mocks.identity = { resolved: false };
+			render();
+			expect(getPositionMarketCloseModal()).not.toBeNull();
+
+			mocks.identity = { resolved: true, owner: "0x2222222222222222222222222222222222222222", env: "Mainnet" };
+			render();
+			expect(getPositionMarketCloseModal()).toBeNull();
+		},
+	);
+
+	it("discards an idle session on another network and keeps one for the same identity", () => {
+		render();
+		act(() => {
+			getPositionMarketCloseActions().open(positionRef, { owner: USER, env: "Mainnet" });
+		});
+		render();
+		expect(getPositionMarketCloseModal()).not.toBeNull();
+
+		mocks.identity = { resolved: true, owner: USER, env: "Testnet" };
+		render();
+		expect(getPositionMarketCloseModal()).toBeNull();
+	});
+
+	it.each(["validating", "submitting", "reconciling"] as const)(
+		"leaves a %s session with its attempt when the account changes",
+		(phase) => {
+			render();
+			act(() => {
+				const sessionId = getPositionMarketCloseActions().open(positionRef, { owner: USER, env: "Mainnet" }) ?? "";
+				getPositionMarketCloseActions().dismiss(sessionId);
+				getPositionMarketCloseActions().updatePhase(sessionId, phase);
+			});
+
+			mocks.identity = { resolved: true, owner: null, env: "Mainnet" };
+			render();
+			expect(getPositionMarketCloseModal()?.phase).toBe(phase);
+		},
+	);
 });

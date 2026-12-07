@@ -8,6 +8,7 @@ import { usePositionCloseAllSnapshotResolver } from "@/hooks/trade/use-position-
 import { usePositionCloseAllSubmit } from "@/hooks/trade/use-position-close-all-submit";
 import { useLingeringValue } from "@/hooks/use-lingering-value";
 import { useIsMobile } from "@/hooks/use-mobile";
+import { useWalletSession } from "@/hooks/wallet/use-wallet-session";
 import { useNumberFormat } from "@/lib/format";
 import { getMarketCloseValueColorClass } from "@/lib/ui/value-color";
 import { type PositionCloseAllSession, usePositionDialogActions } from "@/stores/use-position-dialog-store";
@@ -23,11 +24,12 @@ import { PositionCloseSummary, type PositionCloseSummaryItem } from "./position-
 interface Props {
 	session: PositionCloseAllSession | null;
 	onSessionEnd: (sessionId: string) => void;
+	onSessionSubmit?: (sessionId: string) => void;
 }
 
 const DIALOG_EXIT_MS = 250;
 
-export function PositionCloseAllController({ session, onSessionEnd }: Props) {
+export function PositionCloseAllController({ session, onSessionEnd, onSessionSubmit }: Props) {
 	const displayedSession = useLingeringValue(session, DIALOG_EXIT_MS);
 	if (!displayedSession) return null;
 	return (
@@ -39,6 +41,7 @@ export function PositionCloseAllController({ session, onSessionEnd }: Props) {
 			onOpenChange={(open) => {
 				if (!open) onSessionEnd(displayedSession.sessionId);
 			}}
+			onSubmitStart={() => onSessionSubmit?.(displayedSession.sessionId)}
 		/>
 	);
 }
@@ -47,13 +50,14 @@ interface ContentProps {
 	snapshot: PositionCloseAllSnapshot;
 	open: boolean;
 	onOpenChange: (open: boolean) => void;
+	onSubmitStart: () => void;
 }
 
 interface GateProps extends ContentProps {
 	sessionId: string;
 }
 
-function PositionCloseAllDisclaimerGate({ sessionId, snapshot, open, onOpenChange }: GateProps) {
+function PositionCloseAllDisclaimerGate({ sessionId, snapshot, open, onOpenChange, onSubmitStart }: GateProps) {
 	const snapshotResolver = usePositionCloseAllSnapshotResolver();
 	const { refreshCloseAll } = usePositionDialogActions();
 	const hip3Requirement = useHip3DisclaimerRequirement(snapshot.targets.map((target) => target.coin));
@@ -78,11 +82,19 @@ function PositionCloseAllDisclaimerGate({ sessionId, snapshot, open, onOpenChang
 		);
 	}
 
-	return <PositionCloseAllContent snapshot={snapshot} open={open} onOpenChange={onOpenChange} />;
+	return (
+		<PositionCloseAllContent
+			snapshot={snapshot}
+			open={open}
+			onOpenChange={onOpenChange}
+			onSubmitStart={onSubmitStart}
+		/>
+	);
 }
 
-function PositionCloseAllContent({ snapshot, open, onOpenChange }: ContentProps) {
+function PositionCloseAllContent({ snapshot, open, onOpenChange, onSubmitStart }: ContentProps) {
 	const { formatQuoteAmount } = useNumberFormat();
+	const { isResolving } = useWalletSession();
 	const { t } = useLingui();
 	const isMobile = useIsMobile();
 	const submission = usePositionCloseAllSubmit(snapshot);
@@ -132,9 +144,10 @@ function PositionCloseAllContent({ snapshot, open, onOpenChange }: ContentProps)
 	];
 
 	async function handleConfirm() {
-		if (!open || submittedRef.current) return;
+		if (!open || isResolving || submittedRef.current) return;
 		submittedRef.current = true;
 		setIsSubmitted(true);
+		onSubmitStart();
 		try {
 			await submission.submit();
 		} catch {
@@ -184,7 +197,7 @@ function PositionCloseAllContent({ snapshot, open, onOpenChange }: ContentProps)
 				<TradingActionButton
 					onClick={handleConfirm}
 					requireReadyConfirmation
-					disabled={!open || isSubmitted}
+					disabled={!open || isSubmitted || isResolving}
 					intent="error"
 					size="lg"
 					containerClassName="w-full items-stretch"

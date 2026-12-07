@@ -2,6 +2,16 @@ import { isAddress } from "viem";
 import type { HyperliquidEnv } from "./signing/types";
 
 const STATS_DATA_BASE_URL = "https://stats-data.hyperliquid.xyz";
+/** Time allowed for the public Vault response headers, until `fetch()` resolves. */
+const PUBLIC_VAULT_RESPONSE_TIMEOUT_MS = 20_000;
+/** Time allowed between non-empty public Vault body chunks; each chunk starts it again. */
+const PUBLIC_VAULT_BODY_IDLE_TIMEOUT_MS = 20_000;
+/**
+ * Absolute limit for one public Vault request, from its start. It only ends a body that keeps
+ * trickling, because the idle timeout ends a silent one first; a body at the 32 MiB byte limit
+ * needs about 0.9 Mbit/s on average to finish within it.
+ */
+const PUBLIC_VAULT_REQUEST_MAX_MS = 300_000;
 const DECIMAL_PATTERN = /^-?(?:0|[1-9]\d*)(?:\.\d+)?$/;
 const PUBLIC_STATS_WINDOWS = ["day", "week", "month", "allTime"] as const;
 
@@ -293,12 +303,14 @@ async function fetchPublicStatsData<T extends readonly unknown[]>(
 	dataset: PublicStatsDataset,
 	normalize: (value: unknown, env: HyperliquidEnv) => T,
 	signal?: AbortSignal,
+	onProgress?: () => void,
 ): Promise<T> {
 	// Do not add If-None-Match or If-Modified-Since from application code.
 	// The public stats CloudFront distribution rejects the resulting browser
 	// CORS preflight. A plain GET still benefits from the browser's native HTTP
 	// cache without turning a same-origin refetch into an OPTIONS request.
 	const response = await fetch(getPublicStatsDataUrl(env, dataset), { signal });
+	onProgress?.();
 	if (!response.ok) {
 		throw new PublicStatsDataError(
 			"http_error",
@@ -321,7 +333,7 @@ async function fetchPublicStatsData<T extends readonly unknown[]>(
 	}
 
 	try {
-		const normalized = normalize(await readBoundedJsonResponse(response, dataset, env), env);
+		const normalized = normalize(await readBoundedJsonResponse(response, dataset, env, onProgress), env);
 		return normalized;
 	} catch (cause) {
 		if (cause instanceof PublicStatsDataError) throw cause;
@@ -340,6 +352,7 @@ async function readBoundedJsonResponse(
 	response: Response,
 	dataset: PublicStatsDataset,
 	env: HyperliquidEnv,
+	onProgress?: () => void,
 ): Promise<unknown> {
 	const maximumContentLength = PUBLIC_STATS_DATA_LIMITS[dataset].maximumContentLength;
 	const body = response.body;
@@ -362,6 +375,7 @@ async function readBoundedJsonResponse(
 				}
 				chunks.push(chunk);
 				byteLength += chunk.byteLength;
+				if (chunk.byteLength > 0) onProgress?.();
 			}
 		} finally {
 			reader.releaseLock();
@@ -370,7 +384,7 @@ async function readBoundedJsonResponse(
 	}
 
 	// Real Fetch responses expose a stream, but these fallbacks keep non-streaming
-	// runtimes and test doubles bounded as well.
+	// runtimes and test doubles bounded as well. They cannot report body progress.
 	if (typeof response.arrayBuffer === "function") {
 		const bytes = new Uint8Array(await response.arrayBuffer());
 		assertBodyWithinLimit(bytes.byteLength, maximumContentLength, dataset, env);
@@ -431,7 +445,25 @@ export async function fetchPublicLeaderboard(
 }
 
 export async function fetchPublicVaults(env: HyperliquidEnv, signal?: AbortSignal): Promise<readonly PublicVaultRow[]> {
-	return fetchPublicStatsData(env, "vaults", normalizePublicVaults, signal);
+	const controller = new AbortController();
+	const abortRequest = () => controller.abort(signal?.reason);
+	if (signal?.aborted) abortRequest();
+	else signal?.addEventListener("abort", abortRequest, { once: true });
+
+	const timeOutRequest = () => controller.abort(new DOMException("Public Vault request timed out", "TimeoutError"));
+	const requestTimeout = setTimeout(timeOutRequest, PUBLIC_VAULT_REQUEST_MAX_MS);
+	let stallTimeout = setTimeout(timeOutRequest, PUBLIC_VAULT_RESPONSE_TIMEOUT_MS);
+	const restartStallTimeout = () => {
+		clearTimeout(stallTimeout);
+		stallTimeout = setTimeout(timeOutRequest, PUBLIC_VAULT_BODY_IDLE_TIMEOUT_MS);
+	};
+	try {
+		return await fetchPublicStatsData(env, "vaults", normalizePublicVaults, controller.signal, restartStallTimeout);
+	} finally {
+		clearTimeout(stallTimeout);
+		clearTimeout(requestTimeout);
+		signal?.removeEventListener("abort", abortRequest);
+	}
 }
 
 function resourceLimit(dataset: PublicStatsDataset, env: HyperliquidEnv, path: string): never {

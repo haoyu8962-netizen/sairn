@@ -804,3 +804,140 @@ describe("limit close order planning", () => {
 		expect(plan.errors).toContain(error);
 	});
 });
+
+describe("position_tpsl_rejects_off_tick_limit_before_cancel (A-03)", () => {
+	const longSl = { isLong: true, tpPriceNum: null, slPriceNum: "101", executionMode: "limit" as const };
+	const shortSl = { isLong: false, tpPriceNum: null, slPriceNum: "100", executionMode: "limit" as const };
+
+	it.each([
+		[
+			"long SL sell limit",
+			{ ...longSl, slLimitPriceNum: "100.004" },
+			"Stop loss limit price must be on the tick, e.g., 100.01",
+		],
+		[
+			"short SL buy limit",
+			{ ...shortSl, slLimitPriceNum: "100.006" },
+			"Stop loss limit price must be on the tick, e.g., 100",
+		],
+		[
+			"long TP sell limit",
+			{
+				isLong: true,
+				tpPriceNum: "110",
+				slPriceNum: null,
+				executionMode: "limit" as const,
+				tpLimitPriceNum: "109.995",
+			},
+			"Take profit limit price must be on the tick, e.g., 110",
+		],
+		[
+			"short TP buy limit",
+			{
+				isLong: false,
+				tpPriceNum: "90",
+				slPriceNum: null,
+				executionMode: "limit" as const,
+				tpLimitPriceNum: "90.0005",
+			},
+			"Take profit limit price must be on the tick, e.g., 90",
+		],
+	] as const)("rejects an off-tick %s instead of rounding it past the user's bound", (_label, overrides, error) => {
+		const plan = buildOrderPlan(positionTpSl(overrides));
+
+		expect(plan.orders).toEqual([]);
+		expect(plan.errors).toEqual([error]);
+	});
+
+	it.each([
+		["new leg", {}],
+		[
+			"replacement of an existing leg",
+			{ existingSlPrice: "101", existingSlOrderId: 9, existingSlSize: "0", existingSlIsMarket: true },
+		],
+	] as const)("plans no cancel, modify or order for an off-tick %s", (_label, existing) => {
+		const plan = buildPositionTpSlUpdatePlan({
+			...positionTpSl({ ...longSl, slLimitPriceNum: "100.004" }),
+			...existing,
+		});
+
+		expect(plan.errors).toEqual(["Stop loss limit price must be on the tick, e.g., 100.01"]);
+		expect(plan.cancels).toEqual([]);
+		expect(plan.modifies).toEqual([]);
+		expect(plan.orders).toEqual([]);
+		expect(plan.hasChanges).toBe(false);
+	});
+
+	it("sends an on-tick execution limit exactly as the user typed it", () => {
+		const long = buildOrderPlan(positionTpSl({ ...longSl, slLimitPriceNum: "100.01" }));
+		const short = buildOrderPlan(positionTpSl({ ...shortSl, slLimitPriceNum: "100.00" }));
+
+		expect(long.errors).toEqual([]);
+		expect(long.orders[0]).toMatchObject({ b: false, p: "100.01", t: { trigger: { triggerPx: "101", tpsl: "sl" } } });
+		expect(short.errors).toEqual([]);
+		expect(short.orders[0]).toMatchObject({ b: true, p: "100", t: { trigger: { triggerPx: "100", tpsl: "sl" } } });
+	});
+});
+
+describe("adding_position_tp_keeps_existing_market_sl (A-04)", () => {
+	const officialShortSl = {
+		existingSlPrice: "123.46",
+		existingSlOrderId: 11,
+		existingSlSize: "0",
+		existingSlIsMarket: true,
+		existingSlLimitPrice: "135.80",
+	};
+
+	it("sends only the new TP and leaves a market SL with a different protection price alone", () => {
+		const plan = buildPositionTpSlUpdatePlan({
+			...positionTpSl({ isLong: false, tpPriceNum: "90", slPriceNum: "123.46" }),
+			...officialShortSl,
+		});
+
+		expect(plan.errors).toEqual([]);
+		expect(plan.cancels).toEqual([]);
+		expect(plan.modifies).toEqual([]);
+		expect(plan.orders).toHaveLength(1);
+		expect(plan.orders[0]).toMatchObject({ b: true, t: { trigger: { triggerPx: "90", tpsl: "tp" } } });
+	});
+
+	it("does not touch the market SL when nothing is edited", () => {
+		const plan = buildPositionTpSlUpdatePlan({
+			...positionTpSl({ isLong: false, tpPriceNum: null, slPriceNum: "123.46" }),
+			...officialShortSl,
+		});
+
+		expect(plan.hasChanges).toBe(false);
+	});
+
+	it.each([
+		["size", { sizeNum: "1" }, { existingSlSize: "0" }],
+		["trigger price", { slPriceNum: "124" }, {}],
+		["execution mode", { executionMode: "limit" as const, slLimitPriceNum: "130" }, {}],
+	] as const)("replaces the market SL when its %s is edited", (_label, edit, existing) => {
+		const plan = buildPositionTpSlUpdatePlan({
+			...positionTpSl({ isLong: false, tpPriceNum: null, slPriceNum: "123.46", ...edit }),
+			...officialShortSl,
+			...existing,
+		});
+
+		expect(plan.modifies.map((modify) => modify.oid)).toEqual([11]);
+	});
+
+	it("still compares the execution price of a limit leg", () => {
+		const plan = buildPositionTpSlUpdatePlan({
+			...positionTpSl({
+				isLong: false,
+				tpPriceNum: null,
+				slPriceNum: "123.46",
+				executionMode: "limit",
+				slLimitPriceNum: "130",
+			}),
+			...officialShortSl,
+			existingSlIsMarket: false,
+			existingSlLimitPrice: "131",
+		});
+
+		expect(plan.modifies.map((modify) => modify.order.p)).toEqual(["130"]);
+	});
+});

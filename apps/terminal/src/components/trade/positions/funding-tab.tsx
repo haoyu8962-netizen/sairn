@@ -11,7 +11,7 @@ import { cn } from "@/lib/cn";
 import { buildCsvRows } from "@/lib/csv";
 import { formatDateTime, useNumberFormat } from "@/lib/format";
 import { useMarkets } from "@/lib/hyperliquid";
-import { getFundingCollateralSymbol, getFundingCollateralToken } from "@/lib/trade/collateral-amount";
+import { getCollateralSymbol, getFundingCollateralToken } from "@/lib/trade/collateral-amount";
 import { formatFundingTotal, getFundingTotals } from "@/lib/trade/funding-history";
 import { getFundingPositionPresentation, getFundingSideLabel } from "@/lib/trade/funding-position";
 import { toBig } from "@/lib/trade/numbers";
@@ -218,9 +218,11 @@ export function FundingTab({ toolbarTarget }: Props = {}) {
 												className={cn(positionsPanelTableCellClass, fundingTableCellClass, "text-right font-semibold")}
 											>
 												<span className={paymentClass}>
-													{formatToken(update.usdc, {
-														symbol: getFundingCollateralSymbol(update.coin, market) ?? undefined,
-													})}
+													<bdi dir="ltr">
+														{formatToken(update.usdc, {
+															symbol: getCollateralSymbol(update.coin, market) ?? undefined,
+														})}
+													</bdi>
 												</span>
 											</TableCell>
 

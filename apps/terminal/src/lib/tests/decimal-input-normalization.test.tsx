@@ -1,10 +1,13 @@
 /** @vitest-environment jsdom */
 
 import { act, type ChangeEvent, useState } from "react";
-import { createRoot, type Root } from "react-dom/client";
+import type { Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { MobileOrderModificationModal } from "@/components/trade/mobile/mobile-order-modification-modal";
+import { MobileTradePriceField } from "@/components/trade/mobile/mobile-trade-price-field";
 import { normalizeDecimalInputEvent } from "@/components/ui/decimal-input-event";
 import { NumberInput } from "@/components/ui/number-input";
+import { createI18nRoot } from "./harness/react";
 
 const formatSettings = vi.hoisted(() => ({
 	numberFormatLocale: "en-US" as "en-US" | "de-DE" | "fr-FR",
@@ -22,16 +25,16 @@ describe("decimal input normalization", () => {
 		formatSettings.numberFormatLocale = "en-US";
 		container = document.createElement("div");
 		document.body.appendChild(container);
-		root = createRoot(container);
+		root = createI18nRoot(container);
 	});
 
 	afterEach(() => {
 		act(() => root.unmount());
 		container.remove();
+		vi.unstubAllGlobals();
 	});
 
-	function typeValue(value: string): void {
-		const input = container.querySelector<HTMLInputElement>("input");
+	function typeValue(value: string, input = container.querySelector<HTMLInputElement>("input")): void {
 		if (!input) throw new Error("input not rendered");
 		const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")?.set;
 		act(() => {
@@ -49,6 +52,56 @@ describe("decimal input normalization", () => {
 
 		expect(onChange).toHaveBeenCalledOnce();
 		expect(onChange.mock.results[0]?.value).toBe("1.5");
+	});
+
+	it("passes a normalized decimal through MobileTradePriceField, PriceInput and NumberInput", () => {
+		formatSettings.numberFormatLocale = "de-DE";
+		const onValue = vi.fn();
+		act(() =>
+			root.render(
+				<MobileTradePriceField label="Price" inputMode="decimal" value="" onChange={(e) => onValue(e.target.value)} />,
+			),
+		);
+		typeValue("1,5");
+		expect(onValue).toHaveBeenCalledExactlyOnceWith("1.5");
+	});
+
+	it("normalizes each of the three mobile modification fields before notifying its own handler", () => {
+		formatSettings.numberFormatLocale = "de-DE";
+		vi.stubGlobal("matchMedia", () => ({ matches: true, addEventListener: vi.fn(), removeEventListener: vi.fn() }));
+		const trigger = vi.fn();
+		const limit = vi.fn();
+		const size = vi.fn();
+		act(() =>
+			root.render(
+				<MobileOrderModificationModal
+					open
+					marketLabel="ETH"
+					directionLabel="Buy"
+					directionTone="positive"
+					typeLabel="Stop Limit"
+					sizeValue=""
+					triggerPriceValue=""
+					limitPriceValue=""
+					sizeInvalid={false}
+					triggerPriceInvalid={false}
+					limitPriceInvalid={false}
+					isInteractionLocked={false}
+					isConfirmDisabled={false}
+					onSizeChange={size}
+					onTriggerPriceChange={trigger}
+					onLimitPriceChange={limit}
+					onOpenChange={vi.fn()}
+					onConfirm={vi.fn()}
+				/>,
+			),
+		);
+		typeValue("1,5", document.querySelector<HTMLInputElement>('input[aria-label="Trigger Price"]'));
+		typeValue("2,5", document.querySelector<HTMLInputElement>('input[aria-label="Price"]'));
+		typeValue("3,5", document.querySelector<HTMLInputElement>('input[aria-label="Size"]'));
+		expect(trigger).toHaveBeenCalledExactlyOnceWith("1.5");
+		expect(limit).toHaveBeenCalledExactlyOnceWith("2.5");
+		expect(size).toHaveBeenCalledExactlyOnceWith("3.5");
 	});
 
 	it("lets the comma key through NumberInput's keydown filter only when the format displays a comma", () => {

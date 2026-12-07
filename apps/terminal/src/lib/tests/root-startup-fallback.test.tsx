@@ -160,7 +160,7 @@ it("keeps /trade/BTC empty until the persisted locale and the startup fonts are 
 	try {
 		act(() => root.render(<RootComponent />));
 		expect(host.innerHTML).toBe(renderToString(<StartupFallback />));
-		expect(load.mock.calls).toStrictEqual([['400 14px "Inter Variable"'], ['400 13px "IBM Plex Sans Variable"']]);
+		expect(load.mock.calls).toStrictEqual([['400 14px "IBM Plex Sans Variable"']]);
 		act(() => {
 			i18n.loadAndActivate({ locale: "zh", messages: {} });
 			state.finishLocale();
@@ -198,10 +198,7 @@ it("also waits for the font subsets the persisted language draws beyond Latin", 
 	const root = createRoot(host);
 	try {
 		act(() => root.render(<RootComponent />));
-		expect(load.mock.calls).toEqual([
-			['400 14px "Inter Variable"', " ạă"],
-			['400 13px "IBM Plex Sans Variable"', " ạă"],
-		]);
+		expect(load.mock.calls).toEqual([['400 14px "IBM Plex Sans Variable"', " ạă"]]);
 		act(() => {
 			i18n.loadAndActivate({ locale: "vi", messages: {} });
 			state.finishLocale();
@@ -209,10 +206,6 @@ it("also waits for the font subsets the persisted language draws beyond Latin", 
 		expect(host.innerHTML).toBe(renderToString(<StartupFallback />));
 		await act(async () => {
 			resolvers[0]?.();
-		});
-		expect(host.innerHTML).toBe(renderToString(<StartupFallback />));
-		await act(async () => {
-			resolvers[1]?.();
 		});
 		expect(host.textContent).toBe("交易");
 	} finally {
@@ -243,7 +236,7 @@ it("does not skip the subset wait when the persisted catalog and the Latin faces
 	try {
 		act(() => root.render(<RootComponent />));
 		expect(host.innerHTML).toBe(renderToString(<StartupFallback />));
-		expect(load).toHaveBeenCalledTimes(2);
+		expect(load).toHaveBeenCalledTimes(1);
 		await act(async () => {
 			for (const resolve of resolvers) resolve();
 		});

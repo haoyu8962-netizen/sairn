@@ -17,7 +17,7 @@ import {
 	TabsTrigger,
 } from "@sairn/ui";
 import { type ReactNode, useEffect, useId, useMemo, useRef, useState } from "react";
-import { toast } from "sonner";
+import { accountOutcomeToast } from "@/components/funds-action/account-outcome-toast";
 import { TOUCH_PRESS_FADE_CLASS } from "@/components/ui/touch-press";
 import { FUNDS_OUTCOME_TOAST_DURATION_MS } from "@/config/time";
 import { useMasterWalletRequiredMessage } from "@/hooks/trade/use-master-wallet-action-reason";
@@ -85,6 +85,7 @@ export function StakingView(props: StakingViewProps) {
 		const outcomeKey = `${session.identityKey}:${session.reference?.id ?? "no-reference"}:${settledResult}`;
 		if (reportedOutcomeRef.current === outcomeKey) return;
 		reportedOutcomeRef.current = outcomeKey;
+		const toast = accountOutcomeToast({ env: props.env, owner: props.ownerAddress });
 		if (settledResult === "success") {
 			const hash = session.match?.hash;
 			const amount = formatStakingAmount(session.submission.amount, numberFormat, 8);

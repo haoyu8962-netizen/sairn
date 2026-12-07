@@ -33,7 +33,9 @@ type SendModalActions = ReturnType<typeof useSendModalActions>;
 type TransferModalActions = ReturnType<typeof useTransferModalActions>;
 
 const toastMocks = vi.hoisted(() => ({ error: vi.fn(), success: vi.fn(), warning: vi.fn() }));
-vi.mock("sonner", () => ({ toast: toastMocks }));
+vi.mock("sonner", () => ({ toast: { error: toastMocks.error } }));
+const scopedOutcomes = vi.hoisted(() => vi.fn(() => toastMocks));
+vi.mock("@/components/funds-action/account-outcome-toast", () => ({ accountOutcomeToast: scopedOutcomes }));
 
 const numberFormatSetting = vi.hoisted(() => ({ locale: "en-US" }));
 vi.mock("@/stores/use-global-settings-store", async (importOriginal) => ({
@@ -323,7 +325,7 @@ const CONNECT_TO_SEND = "Connect your wallet to send funds.";
 const AGENT_ONLY_REASON =
 	"This phone uses a desktop-approved trading key. Deposits, withdrawals and transfers need the master wallet on desktop.";
 const GEO_RESTRICTED = "Funds actions are not available in your region.";
-const DESTINATION = "0x2222222222222222222222222222222222222222";
+const DESTINATION = "0x4444444444444444444444444444444444444444";
 
 describe("funds dialogs while the wallet session resolves", () => {
 	let container: HTMLDivElement;
@@ -418,6 +420,7 @@ describe("funds dialogs while the wallet session resolves", () => {
 
 				resolveRequest({ status: "ok", response: { type: "default" } });
 				await flush();
+				expect(scopedOutcomes).toHaveBeenCalledWith({ env: "Mainnet", owner: SESSION_OWNER });
 				expect(toastMocks.success.mock.calls.map((call) => call[0])).toEqual([success]);
 				expect(onOpenChange).toHaveBeenCalledWith(false);
 			},

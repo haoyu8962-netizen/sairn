@@ -14,7 +14,7 @@ const NUMERIC_RADIUS = /(?<![\w-])!?rounded(?:-(?:t|r|b|l|s|e|tl|tr|br|bl|ss|se|
 const UI_SOURCE_ROOT = resolve(SOURCE_ROOT, "../../../packages/ui/src");
 
 const ARBITRARY_FONT_SIZE_BASELINE = 111;
-const ARBITRARY_RADIUS_BASELINE = 199;
+const ARBITRARY_RADIUS_BASELINE = 198;
 const IMPORTANT_SURFACE_BASELINE = 12;
 const RELATIVE_FONT_SIZE_BASELINE = 1;
 

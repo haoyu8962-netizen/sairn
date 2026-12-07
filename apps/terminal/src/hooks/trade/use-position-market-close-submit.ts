@@ -384,7 +384,7 @@ function assertNoActiveTwap(session: PositionMarketCloseSession, live: LiveConte
 		throw positionSubmitFeedbackCause("trading-data-changed");
 	}
 	if (live.activeTwaps.data.states.some(([, state]) => state.coin === session.position.coin)) {
-		throw positionSubmitFeedbackCause("blocked-market");
+		throw positionSubmitFeedbackCause("active-twap");
 	}
 }
 

@@ -205,19 +205,6 @@ function MobileWalletChooser({
 			<ModalContent className={view === "choice" ? "space-y-3 px-3 pt-2 pb-4" : "space-y-3"}>
 				{view === "choice" ? (
 					<>
-						{MOBILE_PAIRING_FEATURES.enabled && (
-							<Button
-								type="button"
-								variant="ghost"
-								intent="neutral"
-								size="md"
-								className={MOBILE_CONNECT_BUTTON_CLASS}
-								onClick={() => showView("scanner")}
-								iconLeft={<DesktopIcon className="size-5" aria-hidden />}
-							>
-								<Trans>Link Desktop Wallet</Trans>
-							</Button>
-						)}
 						{authenticated ? (
 							<Button
 								type="button"
@@ -267,6 +254,19 @@ function MobileWalletChooser({
 									WalletConnect
 								</Button>
 							</>
+						)}
+						{MOBILE_PAIRING_FEATURES.enabled && (
+							<Button
+								type="button"
+								variant="ghost"
+								intent="neutral"
+								size="md"
+								className={MOBILE_CONNECT_BUTTON_CLASS}
+								onClick={() => showView("scanner")}
+								iconLeft={<DesktopIcon className="size-5" aria-hidden />}
+							>
+								<Trans>Link Desktop Wallet</Trans>
+							</Button>
 						)}
 						{canOfferPwa && (
 							<Button

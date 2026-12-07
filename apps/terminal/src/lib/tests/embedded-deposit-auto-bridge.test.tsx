@@ -57,6 +57,10 @@ const testState = vi.hoisted(() => ({
 		| { userAllowed: boolean; canPerformActions: boolean; acceptedTerms: boolean }
 		| undefined,
 	authorizationIntent: null as null | { authNonce: string; validBefore: number },
+	chainAnswer: Promise.resolve() as Promise<void>,
+	chainInspections: 0,
+	chainInspectionSignals: [] as (AbortSignal | undefined)[],
+	chainShowsAuthorizationSpent: false,
 	authorizationIntentsByScope: {} as Record<string, null | { authNonce: string; validBefore: number }>,
 	authorizationIntentError: null as Error | null,
 	submissionOutcomeUnknown: false,
@@ -181,19 +185,36 @@ vi.mock("@/hooks/trade/use-cctp-deposit-fee", () => {
 		}),
 	};
 });
-vi.mock("@/lib/trade/cctp-deposit", () => ({
+vi.mock("@/lib/trade/cctp-deposit", async (importOriginal) => ({
+	...(await importOriginal<typeof import("@/lib/trade/cctp-deposit")>()),
 	meetsCctpDepositMinimum: (amountRaw: bigint) => amountRaw >= 400_000n,
 }));
 vi.mock("@sairn/hl-react", () => ({
 	useLegalStatus: () => ({ data: testState.legalStatus }),
 }));
-vi.mock("@/lib/trade/cctp-deposit-tracking", () => ({
-	readCctpSponsoredAuthorizationIntent: (env: string, owner: string) => {
+vi.mock("@/lib/trade/cctp-deposit-tracking", async (importOriginal) => {
+	const actual = await importOriginal<typeof import("@/lib/trade/cctp-deposit-tracking")>();
+	function readCctpSponsoredAuthorizationIntent(env: string, owner: string) {
 		if (testState.authorizationIntentError) throw testState.authorizationIntentError;
 		const scoped = testState.authorizationIntentsByScope[`${env}:${owner.toLowerCase()}`];
 		return scoped === undefined ? testState.authorizationIntent : scoped;
-	},
-}));
+	}
+	return {
+		CCTP_AUTHORIZATION_CHAIN_RECHECK_SECONDS: actual.CCTP_AUTHORIZATION_CHAIN_RECHECK_SECONDS,
+		isCctpAuthorizationIntentLocallyActive: actual.isCctpAuthorizationIntentLocallyActive,
+		readCctpSponsoredAuthorizationIntent,
+		inspectCctpSponsoredAuthorizationIntent: async (env: string, owner: string, options?: { signal?: AbortSignal }) => {
+			testState.chainInspections += 1;
+			testState.chainInspectionSignals.push(options?.signal);
+			const intent = readCctpSponsoredAuthorizationIntent(env, owner);
+			if (!intent) return { status: "none" };
+			if (actual.isCctpAuthorizationIntentLocallyActive(intent)) return { status: "unresolved", intent };
+			await testState.chainAnswer;
+			if (testState.chainShowsAuthorizationSpent) return { status: "can-no-longer-execute", intent };
+			return { status: "unresolved", intent };
+		},
+	};
+});
 vi.mock("@/lib/hyperliquid/use-deposit", () => ({
 	useDeposit: (options: Record<string, unknown>) => {
 		testState.useDepositOptions = options;
@@ -243,6 +264,10 @@ describe.each([
 		testState.toastWarning.mockReset();
 		testState.legalStatus = { userAllowed: true, canPerformActions: true, acceptedTerms: true };
 		testState.authorizationIntent = null;
+		testState.chainAnswer = Promise.resolve();
+		testState.chainInspections = 0;
+		testState.chainInspectionSignals = [];
+		testState.chainShowsAuthorizationSpent = false;
 		testState.authorizationIntentsByScope = {};
 		testState.authorizationIntentError = null;
 		testState.submissionOutcomeUnknown = false;
@@ -407,6 +432,175 @@ describe.each([
 			await vi.advanceTimersByTimeAsync(3_000);
 		});
 		expect(testState.deposit).toHaveBeenCalledTimes(1);
+	});
+
+	it("keeps waiting on Arbitrum when the device clock has passed validBefore but the chain has not", async () => {
+		testState.authorizationIntent = { authNonce: "0x01", validBefore: Math.floor(Date.now() / 1000) - 1 };
+		await act(async () => {
+			root.render(createElement(EmbeddedDepositAutoBridge));
+		});
+
+		expect(testState.chainInspections).toBe(1);
+		expect(testState.refreshBalance).not.toHaveBeenCalled();
+		expect(testState.deposit).not.toHaveBeenCalled();
+
+		await act(() => vi.advanceTimersByTimeAsync(29_000));
+		expect(testState.chainInspections).toBe(1);
+		await act(() => vi.advanceTimersByTimeAsync(2_000));
+		expect(testState.chainInspections).toBe(2);
+		expect(testState.deposit).not.toHaveBeenCalled();
+
+		testState.chainShowsAuthorizationSpent = true;
+		await act(() => vi.advanceTimersByTimeAsync(31_000));
+		expect(testState.chainInspections).toBe(4);
+		expect(testState.deposit).toHaveBeenCalledTimes(1);
+	});
+
+	it("keeps a failed no-hash attempt latched past the device's expiry until Arbitrum shows the authorization finished", async () => {
+		await act(async () => {
+			root.render(createElement(EmbeddedDepositAutoBridge));
+		});
+		expect(testState.deposit).toHaveBeenCalledTimes(1);
+
+		testState.authorizationIntent = { authNonce: "0x01", validBefore: Math.floor(Date.now() / 1000) + 600 };
+		testState.depositStatus = "error";
+		testState.depositError = new Error("provider unavailable");
+		testState.submissionOutcomeUnknown = true;
+		await act(async () => {
+			root.render(createElement(EmbeddedDepositAutoBridge));
+		});
+
+		await act(() => vi.advanceTimersByTimeAsync(601_000));
+		expect(testState.chainInspections).toBe(1);
+		await act(() => vi.advanceTimersByTimeAsync(31_000));
+		expect(testState.chainInspections).toBe(2);
+		expect(testState.resetDeposit).not.toHaveBeenCalled();
+		expect(testState.deposit).toHaveBeenCalledTimes(1);
+
+		testState.chainShowsAuthorizationSpent = true;
+		await act(() => vi.advanceTimersByTimeAsync(31_000));
+		expect(testState.chainInspections).toBe(3);
+		expect(testState.resetDeposit).toHaveBeenCalledTimes(1);
+	});
+
+	it("does not let re-renders postpone or cancel the chain check of a latched attempt", async () => {
+		await act(async () => {
+			root.render(createElement(EmbeddedDepositAutoBridge));
+		});
+		testState.authorizationIntent = { authNonce: "0x01", validBefore: Math.floor(Date.now() / 1000) - 1 };
+		testState.depositStatus = "error";
+		testState.depositError = new Error("provider unavailable");
+		testState.submissionOutcomeUnknown = true;
+		await act(async () => {
+			root.render(createElement(EmbeddedDepositAutoBridge));
+		});
+
+		let answerChain = () => {};
+		testState.chainAnswer = new Promise<void>((resolve) => {
+			answerChain = resolve;
+		});
+		testState.chainShowsAuthorizationSpent = true;
+		for (let elapsed = 0; elapsed < 90_000; elapsed += 10_000) {
+			testState.feeQuoteVersion += 1;
+			await act(async () => {
+				root.render(createElement(EmbeddedDepositAutoBridge));
+			});
+			await act(() => vi.advanceTimersByTimeAsync(10_000));
+		}
+		expect(testState.chainInspections).toBe(1);
+		expect(testState.chainInspectionSignals[0]?.aborted).toBe(false);
+
+		await act(async () => {
+			answerChain();
+		});
+		expect(testState.resetDeposit).toHaveBeenCalledTimes(1);
+	});
+
+	async function latchFailedNoHashAttempt(validBeforeOffsetSeconds: number) {
+		await act(async () => {
+			root.render(createElement(EmbeddedDepositAutoBridge));
+		});
+		testState.authorizationIntent = {
+			authNonce: "0x01",
+			validBefore: Math.floor(Date.now() / 1000) + validBeforeOffsetSeconds,
+		};
+		testState.depositStatus = "error";
+		testState.depositError = new Error("provider unavailable");
+		testState.submissionOutcomeUnknown = true;
+		await act(async () => {
+			root.render(createElement(EmbeddedDepositAutoBridge));
+		});
+	}
+
+	it("stays latched when another tab saved a newer authorization while Arbitrum answered about the old one", async () => {
+		await latchFailedNoHashAttempt(-1);
+		let answerChain = () => {};
+		testState.chainAnswer = new Promise<void>((resolve) => {
+			answerChain = resolve;
+		});
+		testState.chainShowsAuthorizationSpent = true;
+		await act(() => vi.advanceTimersByTimeAsync(31_000));
+		expect(testState.chainInspections).toBe(1);
+
+		testState.authorizationIntent = { authNonce: "0x02", validBefore: Math.floor(Date.now() / 1000) + 600 };
+		await act(async () => {
+			answerChain();
+		});
+
+		expect(testState.resetDeposit).not.toHaveBeenCalled();
+		expect(testState.deposit).toHaveBeenCalledTimes(1);
+	});
+
+	it("checks again after storage could not be read once at the recheck", async () => {
+		await latchFailedNoHashAttempt(600);
+		testState.authorizationIntentError = new Error("storage unavailable");
+		await act(() => vi.advanceTimersByTimeAsync(601_000));
+		expect(testState.chainInspections).toBe(0);
+
+		testState.authorizationIntentError = null;
+		testState.chainShowsAuthorizationSpent = true;
+		await act(() => vi.advanceTimersByTimeAsync(31_000));
+		expect(testState.chainInspections).toBe(1);
+		expect(testState.resetDeposit).toHaveBeenCalledTimes(1);
+	});
+
+	it("schedules a check when storage cannot be read as a no-hash failure is first handled", async () => {
+		await act(async () => {
+			root.render(createElement(EmbeddedDepositAutoBridge));
+		});
+		expect(testState.deposit).toHaveBeenCalledTimes(1);
+
+		testState.depositStatus = "error";
+		testState.depositError = new Error("provider unavailable");
+		testState.authorizationIntentError = new Error("storage unavailable");
+		await act(async () => {
+			root.render(createElement(EmbeddedDepositAutoBridge));
+		});
+
+		await act(() => vi.advanceTimersByTimeAsync(31_000));
+		expect(testState.chainInspections).toBe(0);
+		expect(testState.resetDeposit).not.toHaveBeenCalled();
+
+		testState.authorizationIntentError = null;
+		testState.authorizationIntent = { authNonce: "0x01", validBefore: Math.floor(Date.now() / 1000) - 1 };
+		testState.chainShowsAuthorizationSpent = true;
+		await act(() => vi.advanceTimersByTimeAsync(31_000));
+		expect(testState.chainInspections).toBe(1);
+		expect(testState.resetDeposit).toHaveBeenCalledTimes(1);
+		expect(testState.deposit).toHaveBeenCalledTimes(1);
+	});
+
+	it("cancels an Arbitrum check that is still running when the host unmounts", async () => {
+		await latchFailedNoHashAttempt(-1);
+		testState.chainAnswer = new Promise<void>(() => {});
+		await act(() => vi.advanceTimersByTimeAsync(31_000));
+		expect(testState.chainInspectionSignals[0]?.aborted).toBe(false);
+
+		await act(async () => {
+			root.render(null);
+		});
+
+		expect(testState.chainInspectionSignals[0]?.aborted).toBe(true);
 	});
 
 	it("checks again one second after the authorization of its own failed no-hash attempt expires", async () => {

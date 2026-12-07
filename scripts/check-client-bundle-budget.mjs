@@ -159,7 +159,48 @@ const budgets = {
 	// vendor-router. Fixed-identity Node 22.15.0 pairing-on builds without .env.local: 3,709,749 for c363643b minus
 	// 3,433,046 for main 4548175e (pairing off measures +275,955: 3,706,213 minus 3,430,258). The branch had first
 	// been measured against main ce3259b6 at +273,270 (docs/terminal-performance-baseline.md).
-	totalGzipBaselineBytes: 3_702_262,
+	// Raised 2026-11-28 by +12,740 for the Traditional Chinese spot asset descriptions: almost all of it is their lazily
+	// loaded chunk (12,327 gzip, fetched only when a Traditional Chinese viewer opens the asset dialog). Fixed-identity
+	// Node 22.15.0 pairing-on builds without .env.local: 3,722,044 for the branch minus 3,709,304 for main 708b43aa
+	// (pairing off measures +12,292: 3,718,863 minus 3,706,571), so the room stays at main's 2,958
+	// (docs/terminal-performance-baseline.md).
+	// Raised 2026-12-02 by +5,681 for the ten quota-batch PRs (#54-#63: offline approval rejection, builder fee
+	// coordination, TWAP attribution, order edit gating, service worker quota recovery, search index reuse, vault and
+	// leaderboard sorting). Paired fixed-identity Node 22.15.0 pairing-on builds without .env.local: 3,725,252 for main
+	// 08e473b2 minus 3,719,571 for main 9a1b4e8e (pairing off measures +5,701: 3,722,832 minus 3,717,131), so the room
+	// stays at 9a1b4e8e's 5,431 (docs/terminal-performance-baseline.md).
+	// Raised 2026-12-02 by +8,478 for the Hyperliquid protocol audit fixes, measured after merging main bb03ffc2
+	// (#54-#65, the TWAP conflict resolution included). Paired fixed-identity Node 22.15.0 pairing-off builds without
+	// .env.local: 3,731,020 for 77d81e68 minus 3,722,542 for main bb03ffc2 (pairing on measures +7,968: 3,733,426
+	// minus 3,725,458). The larger increment is used, so pairing off keeps main's 8,141 and pairing on has 5,735 (main
+	// 5,225). The 13 lazily loaded message catalogs take +1,968 of it (docs/terminal-performance-baseline.md).
+	// Raised 2026-12-03 by +4,039 for PR #67 (the mobile top notification stack, the funds-action regrouping, the
+	// loading states and the review fixes), approved by the operator after merging main b0bee612 left pairing on 626
+	// bytes over. Paired fixed-identity Node 22.15.0 pairing-on builds without .env.local: 3,738,713 for the review-fix
+	// tree minus 3,734,674 for main 119d6d79 (pairing off measures +4,206: 3,735,554 minus 3,731,348). The smaller
+	// increment is the approved one. With pull-request build metadata the merge d469a79e reads 3,737,259 pairing off and
+	// 3,739,787 pairing on, so 5,941 and 3,413 are left; pairing on is the 4,487 of 119d6d79 less the 1,074 the merge
+	// added (docs/terminal-performance-baseline.md).
+	// Raised 2026-12-04 by +8,408 for the fixes from the 2026-12-03 review of the positions table and its dialogs
+	// (docs/work-memory/sessions/2026-12-03-positions-review-fixes.md), approved by the operator after the merge of main
+	// 2a2ba243 left the total 4,559 (pairing off) and 7,318 (pairing on) bytes over. Paired fixed-identity Node 22.15.0
+	// pairing-on builds without .env.local: 3,750,518 for 66c656a5 minus 3,742,110 for main 2a2ba243, read twice with
+	// the same bytes, so pairing on keeps main's 1,090. Pairing-off totals of one tree differed between runs by up to
+	// 636 bytes, so that state measured +8,874 and, with caches removed, +8,238; it has 3,849 left. The 13 lazily
+	// loaded message catalogs take +2,912 of the raise (docs/terminal-performance-baseline.md).
+	// Raised 2026-12-04 by +1,000 before release p44, by the operator's decision: the p44 release precheck of main
+	// 2e8a5fd8 read 3,750,803 in the release configuration, 805 bytes under the limit, where the precheck asks for
+	// 1,000. No source change is behind it; the raise above kept only main's 1,090 with pairing on. Fixed-identity Node
+	// 22.15.0 builds of 2e8a5fd8 without .env.local read 3,747,759 pairing off and 3,750,518 pairing on, so the room
+	// becomes 4,849 and 2,090, and 1,805 in the release configuration: a release build that reads 550 higher under
+	// another build identity still keeps 1,255 (docs/terminal-performance-baseline.md).
+	// Raised 2026-12-05 by +5,835 for the one-row phone position cards, their sort entry and toolbar
+	// (docs/mobile-positions-one-row-spec.md), approved by the operator after the pull-request builds read 341 (pairing
+	// off) and 3,772 (pairing on) bytes over. Paired fixed-identity Node 22.15.0 pairing-on builds without .env.local:
+	// 3,756,523 for the branch merged with main minus 3,750,688 for main 6b9983b5 (pairing off measures +5,582:
+	// 3,753,132 minus 3,747,550), so pairing on keeps main's 1,920 and pairing off has 5,311
+	// (docs/terminal-performance-baseline.md).
+	totalGzipBaselineBytes: 3_748_443,
 	totalGzipAllowedIncreaseBytes: 10_000,
 	tradeStartup: {
 		requiredRouteIds: ["__root__", "/trade/$symbol"],
@@ -226,7 +267,17 @@ const budgets = {
 		// 1,686,070 (pairing off measures +859). The Vault filter now imports lib/search/utils.ts, so that module,
 		// fuzzy-match helpers included, moved from the lazy search chunk (-413) into vendor-tanstack-router (+767).
 		// The larger increment is used, so pairing on keeps main's room (docs/terminal-performance-baseline.md).
-		baselineGzipBytes: 1_677_641,
+		// Re-baselined 2026-11-29 to the fixed-identity Node 22.15.0 build of main ab46a905 with
+		// VITE_MOBILE_PAIRING_ENABLED=false (1,686,176, no .env.local): +8,535 that main had used under the allowance.
+		// The room left had become smaller than the spread between builds of unchanged code: CI builds against main
+		// 893cc6ff read +9,817 with no client change and +10,020, 20 bytes over, for PR #35's history pacer. Pairing on
+		// measures 1,687,331 and sits +1,155 over this baseline; the other baselines are unchanged
+		// (docs/terminal-performance-baseline.md).
+		// Raised 2026-12-05 by +3,628 for the one-row phone position cards (see the total above): pairing on
+		// 1,696,769 minus main 6b9983b5's 1,693,141 (pairing off measures +3,418: 1,695,648 minus 1,692,230). Before the
+		// raise pairing on exceeded the allowance by 593; it keeps main's 3,035 and pairing off has 4,156
+		// (docs/terminal-performance-baseline.md).
+		baselineGzipBytes: 1_689_804,
 		allowedIncreaseBytes: 10_000,
 	},
 	tradeRuntimeStartup: {
@@ -248,7 +299,17 @@ const budgets = {
 				// Raised 2026-11-27 by +1,623 for the multi-model UI review fixes (PR #21): pairing on 121,976 minus main
 				// ce3259b6's 120,353 (pairing off +1,600). The growth is token-selector-popup (+866), the command search
 				// (+496) and the toaster stylesheet (+217); pairing on keeps main's 746 bytes.
-				baselineGzipBytes: 112_722,
+				// Raised 2026-12-02 by +1,510 for the protocol audit fixes (see the total above): pairing on 123,264 minus
+				// main bb03ffc2's 121,754 (pairing off +1,499). funds-action-recovery-host now imports the new
+				// funds-action-ledger chunk (+1,027), which with the Privy funding store (+222), the toaster (+156) and the
+				// funds-action reconciliation (+106) makes up the increment; pairing on keeps main's 968 bytes.
+				// Raised 2026-12-03 by +1,895 for PR #67 and its review fixes: pairing off 125,152 minus main 119d6d79's
+				// 123,257 (pairing on +1,887). The PR head adds +899: the funds-action chunks regrouped (+342), the mobile
+				// top-stack styles (+456) and use-held-while-resolving (+437), less the toaster script (-308) and others
+				// (-28). The review fixes add +996: the notification lane observer and the Sonner patch (+769 script, +41
+				// styles), the funds receipt session hold (+340, -179 moved from use-held-while-resolving) and others (+25).
+				// Pairing off keeps main's 975 bytes (docs/terminal-performance-baseline.md).
+				baselineGzipBytes: 116_127,
 				allowedIncreaseBytes: 10_000,
 			},
 			{
@@ -267,7 +328,13 @@ const budgets = {
 				// Re-baselined 2026-10-13 before release p32 to the same fixed-identity pairing-off build of dev f50e21a8
 				// (202,683): +9,554 accumulated since 2026-10-03 across the card-funding host, ADR 0038-0041 and the
 				// production audit fixes, each under the allowance; CI had read 202,646 (pairing off) and 202,589 (on).
-				baselineGzipBytes: 202_683,
+				// Raised 2026-12-04 by +1,480 for the positions review fixes (see the total above): pairing off 213,998 for
+				// 66c656a5 minus main 2a2ba243's 212,518 (pairing on +1,350: 213,885 minus 212,535). Before the raise the
+				// build was 1,315 and 1,202 bytes over. The larger increment is used because main itself had 165 bytes left
+				// with pairing off and the smaller one would leave 35; pairing off keeps main's 165 and pairing on has 278
+				// (main 148). A second pair with caches removed read +1,457 pairing off (main 212,541, 142 left). The growth
+				// is the positions tab (+1,039) and the shared chunks the desktop Positions surface loads.
+				baselineGzipBytes: 204_163,
 				allowedIncreaseBytes: 10_000,
 			},
 		],
@@ -295,7 +362,22 @@ const budgets = {
 		// Raised 2026-11-27 by +216 for the order book size heading's own message (PR #23): pairing off 131,439 minus
 		// main 7474813c's 131,223 (pairing on +211). The order book labels object moved here from the shared fees
 		// chunk, which shrank by 195; both chunks are in the static trade closure.
-		{ name: "trade-terminal-page", baselineGzipBytes: 127_624, allowedIncreaseBytes: 4_000 },
+		// Raised 2026-11-28 by +54 for the Traditional Chinese spot asset descriptions (the locale branch that imports
+		// their chunk, and one locale read shared by the description query): pairing on 131,499 minus main 708b43aa's
+		// 131,445 (pairing off +37: 131,506 minus 131,469). Main already kept less than the 200 bytes the release
+		// precheck asks for (155 off, 179 on), so the raise keeps main's room rather than restoring 200.
+		// Raised 2026-11-30 by +260 before release p43, by the operator's decision: the p43 release precheck read 131,687
+		// (+4,009, 9 over). Paired protocol builds show PR #46 added nothing here (main 21729a45 to 9710733e: pairing
+		// off 131,552 to 131,538, on 131,530 to 131,530); the release configuration reads 157 above the protocol build,
+		// and main had kept less than that since 2026-11-28. Protocol room becomes 400 (off), release room 251.
+		// Raised 2026-12-02 by +413 for the protocol audit fixes (see the total above): +385 measured, pairing off
+		// 131,951 minus main bb03ffc2's 131,566 (pairing on +377), plus 28 bytes of room the operator asked for, so the
+		// protocol builds keep the 400 (off) and 413 (on) bytes the p43 decision set instead of main's 372 and 377.
+		// Raised 2026-12-02 by +521 for the first-order changes (PR #51: draft-only validation while disconnected, the phone
+		// side labels and the draft fieldsets): pairing off 132,077 minus main 86daf20b's 131,556 (pairing on +513:
+		// 132,070 minus 131,557), so the protocol room above stays where the previous raise left it. First measured on
+		// 2026-12-01 against main 9a1b4e8e at +530 (docs/terminal-performance-baseline.md).
+		{ name: "trade-terminal-page", baselineGzipBytes: 128_872, allowedIncreaseBytes: 4_000 },
 		// Raised 2026-11-27 by +866 for the same fixes (selector busy and retry states, favourites highlight, row
 		// accessibility): pairing on 16,275 minus main ce3259b6's 15,409 (pairing off +847).
 		{ name: "token-selector-popup", baselineGzipBytes: 15_221, allowedIncreaseBytes: 1_500 },
@@ -314,7 +396,15 @@ const budgets = {
 		// Raised 2026-11-27 by +396 for the multi-model UI review fixes (PR #21): pairing off 30,883 minus main
 		// ce3259b6's 30,487 (pairing on +394). Without it the chunk was 3 bytes over its allowance with pairing off and
 		// 4 with pairing on.
-		{ name: "vaults-page", baselineGzipBytes: 28_276, allowedIncreaseBytes: 3_000 },
+		// Raised 2026-12-02 by +457 for the protocol audit fixes (see the total above; the vault transfer reconciliation
+		// by ledger window and account mode): pairing on 31,283 minus main bb03ffc2's 30,826 (pairing off +454). Without
+		// it the chunk was 9 bytes over with pairing off and 7 with pairing on; pairing on keeps main's 450.
+		// Raised 2026-12-04 by +150 before release p44, by the operator's decision: the p44 release precheck of main
+		// 2e8a5fd8 read 31,600, 133 bytes under the limit, where the precheck asks for 200. The growth since the raise
+		// above (about +320) was merged under the allowance and counted by no raise. Fixed-identity builds of 2e8a5fd8
+		// without .env.local read 31,610 pairing off and 31,601 pairing on, so the room becomes 273 and 282, and 283 in
+		// the release configuration.
+		{ name: "vaults-page", baselineGzipBytes: 28_883, allowedIncreaseBytes: 3_000 },
 		// Added 2026-09-27 with the Funding Comparison route (Node 22.15.0 build of the SDK feature batch).
 		{ name: "fundingComparison", baselineGzipBytes: 11_133, allowedIncreaseBytes: 1_500 },
 		{ name: "funding-history-panel", baselineGzipBytes: 8_661, allowedIncreaseBytes: 1_500 },

@@ -95,7 +95,7 @@
 
 - 三个导航栏里 32×28 的 `HT` 字母徽标方块（`o15AR`、`WMxsj`、`XJZWk`）和三张探索稿里的 `A` 方块，应换成 Sairn 横版组合：高 24 px、宽约 90.5 px，三条路径（信号、选择、字标）取自 `brand/svg/lockup/sairn-lockup-on-*.svg`，共用同一个 viewBox；颜色用按主题区分的三个变量（浅色 `#176B64` / `#99621F` / `#08262E`，深色 `#86E5D3` / `#E6B766` / `#FFFFFF`）。组件实例 `8GFpt` 按 id 覆盖了徽标位置，交给 pen.dev 处理。
 - 当前 pen.dev 打开 2.10 格式会整份转换为新格式。先单独提交一次「打开即保存」的转换，再提交徽标改动，差异才可审阅。
-- 色板仍是上游的蓝紫色（`#4c64d9` / `#b2bcf1`）。若要与产品对齐，按产品的拆分把 `text-brand`、`icon-brand`、焦点映射到 `--signal`，`fill-brand-strong`、`fill-selected` 等映射到中性的 `--action`，作为单独的设计任务处理。
+- 这份设计稿的色板仍是上游的蓝紫色（`#4c64d9` / `#b2bcf1`）。运行中的图表界面已在 [ADR 0060](adr/0060-terminal-visual-batch-2.md) 改为中性色，这一条只说设计稿。若要与产品对齐，按产品的拆分把 `text-brand`、`icon-brand`、焦点映射到 `--signal`，`fill-brand-strong`、`fill-selected` 等映射到中性的 `--action`，作为单独的设计任务处理。
 
 ## 界面品牌色
 

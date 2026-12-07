@@ -1,3 +1,4 @@
+import { runWithFundsActionLock } from "@sairn/hl-react/internal/exchange/funds-action-lock";
 import type { Hash, TransactionReceipt } from "viem";
 import {
 	decodeFunctionResult,
@@ -172,6 +173,9 @@ export const CCTP_AUTHORIZATION_LOG_SCAN_BLOCKS = 2_000;
 // A used authorization was consumed in a block before `validBefore`. Once the chain is this far
 // past it, a log the RPC still does not return is not indexing lag of a recent block.
 export const CCTP_AUTHORIZATION_CONSUMER_SEARCH_MARGIN_SECONDS = 600;
+// How long an unresolved authorization waits before Arbitrum is asked again once the device clock has passed its
+// `validBefore` but the chain has not yet shown that it can no longer execute.
+export const CCTP_AUTHORIZATION_CHAIN_RECHECK_SECONDS = 30;
 
 const ARBITRUM_CCTP_SOURCE_DOMAIN = 3;
 const CCTP_V2_MESSAGE_VERSION = 1;
@@ -190,6 +194,7 @@ const CCTP_DEPOSIT_TRACKING_PROBE_PREFIX = "sairn:cctp-deposit-tracking-probe:v1
 const CCTP_SOURCE_RECEIPT_TIMEOUT_MS = 10_000;
 const MAX_FUTURE_CLOCK_SKEW_MS = 5 * 60 * 1000;
 const BYTES_32_PATTERN = /^0x[0-9a-fA-F]{64}$/;
+const ABI_BOOL_WORD_PATTERN = /^0x0{63}[01]$/;
 const POSITIVE_DECIMAL_PATTERN = /^(?:0|[1-9][0-9]*)(?:\.[0-9]+)?$/;
 const CIRCLE_CCTP_API_ORIGINS = {
 	Mainnet: "https://iris-api.circle.com",
@@ -497,6 +502,13 @@ function readRpcBlock(response: unknown, id: number, expectedNumber?: bigint): {
 		throw new ArbitrumCctpSourceReceiptError("Arbitrum block response does not match the requested block.");
 	}
 	return { number, timestamp: readRpcQuantity(block.timestamp, "block timestamp") };
+}
+
+function rejectJsonRpcError(value: unknown): unknown {
+	if (isRecord(value) && "error" in value) {
+		throw new ArbitrumCctpSourceReceiptError("Arbitrum JSON-RPC request returned an error.");
+	}
+	return value;
 }
 
 function readJsonRpcResult(value: unknown, id: number): unknown {
@@ -875,10 +887,152 @@ export function readCctpSponsoredAuthorizationIntent(
 			{ cause },
 		);
 	}
-	if (intent.validBefore > Math.floor(nowMs / 1000)) return intent;
+	return intent;
+}
 
-	removeTrackingRecordStorageKey(storage, key);
-	return null;
+export function isCctpAuthorizationIntentLocallyActive(
+	intent: Pick<CctpSponsoredAuthorizationIntent, "validBefore">,
+	nowMs: number = Date.now(),
+): boolean {
+	return intent.validBefore > Math.floor(nowMs / 1000);
+}
+
+export type CctpAuthorizationIntentSettlement =
+	| { status: "none" }
+	| { status: "unresolved"; intent: CctpSponsoredAuthorizationIntent };
+
+export type CctpAuthorizationIntentInspection =
+	| CctpAuthorizationIntentSettlement
+	| { status: "can-no-longer-execute"; intent: CctpSponsoredAuthorizationIntent };
+
+export interface SettleCctpSponsoredAuthorizationIntentOptions extends CctpDepositTrackingStorageOptions {
+	signal?: AbortSignal;
+	fetchImpl?: typeof fetch;
+	timeoutMs?: number;
+}
+
+/**
+ * An unresolved authorization may still execute on Arbitrum until a block's timestamp reaches its `validBefore`.
+ * The device clock cannot prove that: it can run ahead of the chain. The intent therefore counts as finished only on
+ * Arbitrum's evidence, read from the latest block: the authorization is used (it can never execute again), or it is
+ * unused and that block's timestamp is at or past `validBefore` (USDC rejects it from then on, and block timestamps
+ * never decrease). Before the local clock reaches `validBefore` no request is made, and a failed or ambiguous answer
+ * keeps the intent unresolved. Inspecting writes nothing.
+ */
+export async function inspectCctpSponsoredAuthorizationIntent(
+	env: CctpDepositEnvironment,
+	owner: string,
+	options: SettleCctpSponsoredAuthorizationIntentOptions = {},
+): Promise<CctpAuthorizationIntentInspection> {
+	const { signal, fetchImpl, timeoutMs, ...storageOptions } = options;
+	const intent = readCctpSponsoredAuthorizationIntent(env, owner, storageOptions);
+	if (intent === null) return { status: "none" };
+	if (isCctpAuthorizationIntentLocallyActive(intent, getNowMs(storageOptions.nowMs))) {
+		return { status: "unresolved", intent };
+	}
+	let chainState: { used: boolean; latestBlockTimestamp: bigint };
+	try {
+		chainState = await fetchCctpAuthorizationChainState({
+			env,
+			owner: intent.owner,
+			authNonce: intent.authNonce,
+			signal,
+			fetchImpl,
+			timeoutMs,
+		});
+	} catch (error) {
+		if (signal?.aborted) throw signal.reason ?? error;
+		return { status: "unresolved", intent };
+	}
+	if (!chainState.used && chainState.latestBlockTimestamp < BigInt(intent.validBefore)) {
+		return { status: "unresolved", intent };
+	}
+	return { status: "can-no-longer-execute", intent };
+}
+
+/**
+ * Inspects the stored authorization and removes it once Arbitrum shows it can no longer execute. Only the deposit
+ * gate calls this, inside the owner's funds-action lock, which is also where a new intent is written, so the removal
+ * cannot delete an intent saved after the inspection read it.
+ */
+export async function settleCctpSponsoredAuthorizationIntent(
+	env: CctpDepositEnvironment,
+	owner: string,
+	options: SettleCctpSponsoredAuthorizationIntentOptions = {},
+): Promise<CctpAuthorizationIntentSettlement> {
+	const inspection = await inspectCctpSponsoredAuthorizationIntent(env, owner, options);
+	if (inspection.status !== "can-no-longer-execute") return inspection;
+	const { intent } = inspection;
+	try {
+		removeCctpSponsoredAuthorizationIntent(env, intent.owner, intent.authNonce, {
+			storage: options.storage,
+			nowMs: options.nowMs,
+		});
+	} catch {
+		return { status: "unresolved", intent };
+	}
+	return { status: "none" };
+}
+
+async function fetchCctpAuthorizationChainState({
+	env,
+	owner,
+	authNonce,
+	signal,
+	fetchImpl = fetch,
+	timeoutMs = CCTP_SOURCE_RECEIPT_TIMEOUT_MS,
+}: {
+	env: CctpDepositEnvironment;
+	owner: `0x${string}`;
+	authNonce: Hash;
+	signal?: AbortSignal;
+	fetchImpl?: typeof fetch;
+	timeoutMs?: number;
+}): Promise<{ used: boolean; latestBlockTimestamp: bigint }> {
+	const controller = new AbortController();
+	const handleAbort = () => controller.abort(signal?.reason);
+	if (signal?.aborted) handleAbort();
+	else signal?.addEventListener("abort", handleAbort, { once: true });
+	const timeout = setTimeout(() => {
+		controller.abort(new DOMException("Arbitrum authorization state request timed out.", "TimeoutError"));
+	}, timeoutMs);
+	try {
+		const config = getCctpDepositConfig(env === "Testnet");
+		const request = (id: number, method: string, params: unknown[]) =>
+			fetchArbitrumJsonRpc({
+				fetchImpl,
+				rpcUrl: config.rpcUrl,
+				request: { jsonrpc: "2.0", id, method, params },
+				signal: controller.signal,
+			});
+		const latestBlock = readRpcBlock(
+			rejectJsonRpcError(await request(1, "eth_getBlockByNumber", ["latest", false])),
+			1,
+		);
+		const authorizationStateResult = readJsonRpcResult(
+			rejectJsonRpcError(
+				await request(2, "eth_call", [
+					{
+						to: config.usdc,
+						data: encodeFunctionData({
+							abi: USDC_EIP3009_AUTHORIZATION_ABI,
+							functionName: "authorizationState",
+							args: [owner, authNonce],
+						}),
+					},
+					numberToHex(latestBlock.number),
+				]),
+			),
+			2,
+		);
+		if (typeof authorizationStateResult !== "string" || !ABI_BOOL_WORD_PATTERN.test(authorizationStateResult)) {
+			throw new ArbitrumCctpSourceReceiptError("Arbitrum USDC authorization state response is malformed.");
+		}
+		return { used: authorizationStateResult.endsWith("1"), latestBlockTimestamp: latestBlock.timestamp };
+	} finally {
+		clearTimeout(timeout);
+		signal?.removeEventListener("abort", handleAbort);
+	}
 }
 
 export function saveCctpSponsoredAuthorizationIntent(
@@ -934,6 +1088,28 @@ export function removeCctpSponsoredAuthorizationIntent(
 		);
 	}
 	removeTrackingRecordStorageKey(storage, getCctpSponsoredAuthorizationIntentStorageKey(env, normalizedOwner));
+}
+
+/**
+ * Removes the stored authorization intent inside the owner's funds-action lock, the lock under which a deposit writes a
+ * new intent, so a removal decided from a receipt or a recovery poll cannot delete an intent another tab saved after the
+ * nonce comparison. A lock that cannot be taken, or storage that cannot be updated, keeps the intent: the deposit gate
+ * then settles it from Arbitrum's evidence before it signs anything new.
+ */
+export async function removeCctpSponsoredAuthorizationIntentUnderFundsLock(
+	env: CctpDepositEnvironment,
+	owner: string,
+	authNonce: string,
+	options: CctpDepositTrackingStorageOptions = {},
+): Promise<boolean> {
+	try {
+		await runWithFundsActionLock(env, owner, async () => {
+			removeCctpSponsoredAuthorizationIntent(env, owner, authNonce, options);
+		});
+		return true;
+	} catch {
+		return false;
+	}
 }
 
 export function getCctpDepositTrackingStorageSnapshot(env: CctpDepositEnvironment, owner: string): string {

@@ -15,6 +15,7 @@ AWS 资源名保留 `gatu-*`，这是有意的：它们只是现有资源的标�
 | CloudFront Function | `gatu-rewrite-index`（viewer-request） | 给目录形态的路径补 `index.html`（`/risk` 与 `/risk/` 都落到 `/risk/index.html`）。**源码不在仓库里** |
 | 错误响应 | 403、404 → `/404.html`，状态码 404 | OAC 读不到对象时返回 403，所以 403 也必须映射 |
 | 发布身份 | AWS CLI profile `gatu-edge` | 权限见 [`gatu-edge-release-policy.json`](../cloudfront/iam/gatu-edge-release-policy.json)：可读写该桶、更新并失效该分发、只读 ACM；**不能**读取或更新 `gatu-rewrite-index` |
+| 账号 | 旧 AWS 账号 | 终端 2026-11-30 迁到新账号（[ADR 0061](../../docs/adr/0061-terminal-hosting-new-aws-account.md)），官网没有迁；`gatu-edge` 只用于官网与旧账号资源。下一行的证书仍挂在官网分发上，终端在新账号用自己的证书 `e4af8a6d…` |
 | ACM 证书 | `us-east-1` | 4 名 sairn 证书 `b04a51c6…`，覆盖 `sairn.ai`、`www.sairn.ai`、`app.sairn.ai`、`testnet.sairn.ai`，与两个终端分发共用（有效期到 2027-04-16）。两张旧的 gatu 证书按[切换方案](../../docs/sairn-domain-cutover-plan.md) 5.4 在切换 30 天后删除 |
 
 ## 发布前提
@@ -27,7 +28,7 @@ AWS 资源名保留 `gatu-*`，这是有意的：它们只是现有资源的标�
 4. **法律页签字。** `/terms`、`/privacy`、`/risk`、`/support` 直接渲染仓库根目录的 `legal/*.md`。签约主体是 Sairn Corp.；这四页有改动时，发布前由运营方对当前版本书面确认（记录确认人、日期和对应的提交）；2026-10-25 运营方决定取消律师确认这一步（[官网规划](../../docs/website-plan.md)第 1 节）。
 5. **构建检查通过**（见下一节）。
 6. **记录线上终端的版本，并按它核对功能主张**（[官网规划](../../docs/website-plan.md)第 9 节 R14）。取 `curl -s https://app.sairn.ai/build-meta.json`，在任务记录里写明其中的 `release` 与 `commit`；再按这个版本逐项核对官网写到的功能（订单类型、语言、登录方式、存款方式、移动端安装、Earn 等入口）在该版本里确实存在、默认开启。官网写了而该版本没有的，先改官网文案，不要先发布。按规划 R13，卡入金、邮箱钱包自动存款与 Link mobile device 在真实验收之前不写进官网。
-7. **线上终端已经带上官网依赖的改动，否则不发布。** 官网首页深链到快照里每个部署方的市场，并说受限地区以条款 §2.2 为准，所以线上终端必须已经：(a) 在 `apps/terminal/src/config/hip3-deployers.ts` 里给快照中的每个 dex 配了文档链接（规划第 10 节 T1：`io` → EntropyIO），否则访客从官网点进 `io:OAI`、`io:ANTH`，终端的 HIP-3 免责弹窗里没有部署方文档链接；(b) 包含 ADR 0042 的 `geo.ts`（不再拦截条款 §2.2 没有列出的日本）。先 `git fetch origin`，再跑 `NODE_USE_ENV_PROXY=1 pnpm --filter @sairn/website terminal:check`：它读线上 `build-meta.json` 的 commit，在本地 Git 对象里读该提交的这两个文件，有一项不满足就以退出码 1 结束，这时不发布官网，先发布终端。它对缅甸 `MM`（规划 T4）只打印警告：T4 不是阶段 1 的前置，但发布记录里要写明线上终端与条款 §2.2 的这一差异。
+7. **线上终端已经带上官网依赖的改动，否则不发布。** 官网首页深链到快照里每个部署方的市场，并说受限地区以条款 §2.2 为准，所以线上终端必须已经：(a) 在 `apps/terminal/src/config/hip3-deployers.ts` 里给快照中的每个 dex 配了文档链接（规划第 10 节 T1：`io` → EntropyIO），否则访客从官网点进 `io:OAI`、`io:ANTH`，终端的 HIP-3 免责弹窗里没有部署方文档链接；(b) 包含 ADR 0042 的 `geo.ts`（不再拦截条款 §2.2 没有列出的日本）；(c) 包含规划 T4 的 `geo.ts`（拦截条款 §2.2 点名的缅甸 `MM` 与乌克兰 `UA-43`、`UA-40`、`UA-14`、`UA-09`，[ADR 0062](../../docs/adr/0062-terms-named-myanmar-and-ukraine-regions.md)）。先 `git fetch origin`，再跑 `NODE_USE_ENV_PROXY=1 pnpm --filter @sairn/website terminal:check`：它读线上 `build-meta.json` 的 commit，在本地 Git 对象里读该提交的这两个文件，有一项不满足、或 `geo.ts` 的两份受限清单不是脚本认得的那一种写法，就以退出码 1 结束，这时不发布官网，先发布终端。2026-12-03 之前它对缺 `MM` 只打印警告、不查乌克兰地区；现在这两项都是硬失败。
 
 ## 构建与本地检查
 
@@ -42,7 +43,7 @@ pnpm --filter @sairn/website build       # → apps/website/dist/
 pnpm --filter @sairn/website test:dist   # 读构建产物：风险句、部署方、FAQPage、/blog noindex、无 gatu 等
 grep -rli gatu apps/website/dist         # 期望没有任何输出（test:dist 也会检查）
 git rev-parse HEAD                       # 记下本次发布对应的提交
-git fetch origin && NODE_USE_ENV_PROXY=1 pnpm --filter @sairn/website terminal:check   # 发布前提 7：线上终端已含 T1 与 ADR 0042
+git fetch origin && NODE_USE_ENV_PROXY=1 pnpm --filter @sairn/website terminal:check   # 发布前提 7：线上终端已含 T1、ADR 0042 与 T4
 ```
 
 **行情快照。** 首页的市场名、部署方、市场数与 Pre-IPO 行来自提交进仓库的 `apps/website/src/data/market-structure.json`。精选市场下架或换了品类、出现没有文档链接的部署方、`deployers.ts` 的条目与快照不符时，`astro build` 直接失败；快照超过 7 天、`deployers.ts` 的来源超过 90 天没有复核、或预定结算日已过时，首页（`src/pages/index.astro` 调用 `assertMarketStructureCurrent()`）的构建失败，所以整个 `astro build` 也失败，包括只改法律页或品牌文件的 PR 在 CI 里的构建。源码测试（`test`、`test:brand`）不读时钟，不受快照年龄影响。所以每次发布前都要重跑 `markets:snapshot`，把快照的改动作为一次单独的提交审阅，并在任务记录里写明 `fetchedAt` 与 diff 的要点（新增或下架的市场、部署方、品类数的变化）。脚本报出问题时退出码为 1：先按提示改 `src/config/featured-markets.ts` 或 `src/config/deployers.ts`，不要手改快照。Pre-IPO 市场上市后被交易所改成别的品类时，删去它在 `deployers.ts` 里的条目；新出现、没有核实单位的 Pre-IPO 市场，要在 `PRE_IPO_DOCS` 里写明列出它的部署方页面、读取日期和是否按每股报价，否则源码测试失败（2026-11-04 的 `xyz:JIO` 与 `para:ANTH`）。每日的 `Website Market Snapshot` 工作流已于 2026-11-13 删除，任何工作流都不再运行行情快照脚本（[ADR 0056](../../docs/adr/0056-no-external-requests-from-automation.md)）；快照快到 7 天上限时不会有任何提醒，发布前在本机运行 `markets:snapshot --check` 自查。

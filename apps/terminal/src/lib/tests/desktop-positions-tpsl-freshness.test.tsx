@@ -184,11 +184,21 @@ describe("Desktop PositionsTab TP/SL snapshot freshness", () => {
 
 	function getTpSlCell(): HTMLTableCellElement | null {
 		const row = container.querySelector("tbody tr");
-		return row?.querySelectorAll<HTMLTableCellElement>("td")[7] ?? null;
+		return row?.querySelectorAll<HTMLTableCellElement>(":scope > :is(th, td)")[7] ?? null;
 	}
 
 	it("shows a neutral placeholder instead of stale or unconfirmed TP/SL values and never falls back to Add while openOrders is not current", () => {
-		act(() => root.render(<PositionsTab directionFilter="all" marketFilter={{ type: "all" }} currentMarket={null} />));
+		act(() =>
+			root.render(
+				<PositionsTab
+					directionFilter="all"
+					marketFilter={{ type: "all" }}
+					currentMarket={null}
+					pnlMode="roe"
+					onPnlModeChange={vi.fn()}
+				/>,
+			),
+		);
 
 		expect(getTpSlCell()?.textContent).toContain("70,000");
 		expect(getTpSlCell()?.textContent).toContain("55,000");

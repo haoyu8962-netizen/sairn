@@ -7,7 +7,7 @@ interface CreatePositionPnlShareDataOptions {
 	markPx: string | undefined;
 	env: "Mainnet" | "Testnet";
 	symbol: string;
-	quoteSymbol: string;
+	quoteSymbol: string | null;
 	szDecimals: number;
 	capturedAtMs?: number;
 }
@@ -27,7 +27,7 @@ export function createPositionPnlShareData({
 	const pnl = toBig(position.unrealizedPnl);
 	const roe = toBig(position.returnOnEquity);
 
-	if (!size || size.eq(0) || !entry?.gt(0) || !mark?.gt(0) || !pnl || !roe) return null;
+	if (quoteSymbol === null || !size || size.eq(0) || !entry?.gt(0) || !mark?.gt(0) || !pnl || !roe) return null;
 
 	return {
 		coin: position.coin,

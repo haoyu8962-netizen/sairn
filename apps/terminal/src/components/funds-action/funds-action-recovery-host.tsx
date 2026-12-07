@@ -2,13 +2,12 @@ import { Trans, useLingui } from "@lingui/react/macro";
 import { WarningCircleIcon } from "@phosphor-icons/react";
 import { AdaptiveModal, Button, ModalContent, ModalFooter, ModalHeader, ModalTitle } from "@sairn/ui";
 import { Link } from "@tanstack/react-router";
-import { type ReactNode, useMemo, useState } from "react";
-import { zeroAddress } from "viem";
+import { type ReactNode, useEffect, useState } from "react";
 import { StatusGlyph } from "@/components/brand/status-glyph";
 import { useIsMobile } from "@/hooks/use-mobile";
 import { STATUS_GLYPH_UNKNOWN } from "@/lib/brand/status-glyph.gen";
 import { formatDateTime, useNumberFormat } from "@/lib/format";
-import { useActiveAgentOwner, useHyperliquid, useInfo } from "@/lib/hyperliquid";
+import { useActiveAgentOwner, useHyperliquid } from "@/lib/hyperliquid";
 import {
 	clearCorruptFundsActionMarkerStorageSafely,
 	type FundsActionReference,
@@ -17,11 +16,6 @@ import {
 	useFundsActionMarkerStorageStatus,
 	useFundsActionMarkers,
 } from "./funds-action-marker";
-import {
-	getFundsActionHistoryStartTime,
-	reconcileStakingFundsAction,
-	reconcileVaultFundsAction,
-} from "./funds-action-reconciliation";
 import { FundsRecoveryNotification } from "./funds-recovery-notification";
 
 export function FundsActionRecoveryHost() {
@@ -40,29 +34,12 @@ export function FundsActionRecoveryHost() {
 	const marker = owner
 		? markers.find((candidate) => candidate.env === env && candidate.owner.toLowerCase() === owner.toLowerCase())
 		: undefined;
-	const queryOwner = marker?.owner ?? zeroAddress;
-	const vaultHistory = useInfo(
-		"userNonFundingLedgerUpdates",
-		{ user: queryOwner, startTime: getFundsActionHistoryStartTime(marker?.startedAt ?? 0) },
-		{ enabled: marker?.method === "vaultTransfer", retry: false, refetchInterval: 5_000 },
-	);
-	const stakingHistory = useInfo(
-		"delegatorHistory",
-		{ user: queryOwner },
-		{ enabled: Boolean(marker && marker.method !== "vaultTransfer"), retry: false, refetchInterval: 5_000 },
-	);
-	const matchedHistory = useMemo(() => {
-		if (!marker) return null;
-		return marker.method === "vaultTransfer"
-			? reconcileVaultFundsAction(marker, vaultHistory.data)
-			: reconcileStakingFundsAction(marker, stakingHistory.data);
-	}, [marker, stakingHistory.data, vaultHistory.data]);
+	const markerIdentity = marker ? `${marker.env}:${marker.owner.toLowerCase()}` : null;
 
 	if (storageStatus === "corrupt") return <CorruptMarkerRecovery />;
 	if (!marker) return null;
 	const activeMarker = marker;
 	const confirmClear = confirmClearMarkerId === activeMarker.id;
-	const markerIdentity = `${activeMarker.env}:${activeMarker.owner.toLowerCase()}`;
 	const detailsOpen = detailsIdentity === markerIdentity;
 	const setDetailsOpen = (open: boolean) => setDetailsIdentity(open ? markerIdentity : null);
 
@@ -130,13 +107,8 @@ export function FundsActionRecoveryHost() {
 								and state independently before clearing it.
 							</Trans>
 						</p>
-					) : matchedHistory ? (
-						<output className="block rounded-16 bg-success-soft px-3 py-2 text-xs leading-5 text-success">
-							<Trans>
-								A new exact history event matches this request. Open the related page to verify fresh account state; the
-								record remains locked until both checks pass.
-							</Trans>
-						</output>
+					) : detailsOpen ? (
+						<RecoveryHistoryNotice key={activeMarker.id} marker={activeMarker} />
 					) : null}
 					<dl className="divide-y divide-stroke-weak rounded-12 border border-stroke-weak px-3 text-xs">
 						<RecoveryRow label={t`Network`} value={<NetworkLabel env={activeMarker.env} />} />
@@ -182,6 +154,24 @@ export function FundsActionRecoveryHost() {
 			</AdaptiveModal>
 		</>
 	);
+}
+
+function RecoveryHistoryNotice({ marker }: { marker: FundsActionReference }) {
+	type Notice = typeof import("./funds-recovery-history-match").FundsRecoveryHistoryMatch;
+	const [Notice, setNotice] = useState<Notice | null>(null);
+	useEffect(() => {
+		let current = true;
+		void import("./funds-recovery-history-match").then(
+			(module) => {
+				if (current) setNotice(() => module.FundsRecoveryHistoryMatch);
+			},
+			() => undefined,
+		);
+		return () => {
+			current = false;
+		};
+	}, []);
+	return Notice ? <Notice marker={marker} /> : null;
 }
 
 function CorruptMarkerRecovery() {

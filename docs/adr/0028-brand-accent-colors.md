@@ -93,3 +93,21 @@
 ## 更新（2026-10-26）
 
 [ADR 0043](0043-website-marketing-accent.md) 为官网新增一个专用角色 `--marketing-accent`，取 Logo 的选择琥珀（`brand.json` 的 `websiteColors.*.marketingAccent`，必须等于 `logo.*.choice`），只用于官网的营销强调；官网的薄荷 `--signal` 只留给焦点、选中、正文链接、实时指示与 Logo。本 ADR 的决定不变：共享 `--signal` 取值、焦点等于 signal、`--action` 中性、终端不用琥珀，第 6 条「Logo 颜色不是界面强调色」对终端与共享 UI 继续成立。
+
+## 更正（2026-11-29）：提交哈希
+
+仓库在 2026-11-13 迁移时改写了历史（[ADR 0054](0054-chart-library-outside-the-repository.md)），所以上文的哈希都是原仓库的，在当前仓库里查不到。按[工作记忆约定](../work-memory/README.md)，正文保留原哈希不改。要在当前仓库里查看这些提交，请按迁移表 [`legacy-commits.txt`](../work-memory/legacy-commits.txt) 换算，结果如下：
+
+| 原哈希 | 当前仓库 | 当前提交的主题 |
+| --- | --- | --- |
+| `cf9479d0` | `dba6c40f` | `feat(brand): use the sairn teal and mint accent with neutral spinners` |
+| `a19e7cd3` | `a971076b` | `feat(brand): switch logo, icons and chart loader to the sairn kit` |
+| `8274cc3d` | `93fb6702` | `docs(brand): add sairn brand migration plan`（这一版的 `packages/ui/src/globals.css` 里仍是荧光绿 `#d7ff3f`） |
+| `3ced842e` | `2af1e8a0` | PR #67 把 `dev` 合入 `main` 的合并提交，包含 `dba6c40f` |
+| `7a511af3` | `ae6c888e` | `feat(terminal): use the sairn button indicator for wallet handshakes`；复查时工作区还有其他会话未提交的改动，这些改动无法从提交恢复 |
+
+2026-11-29 的第一版更正曾按提交主题推断，把 `8274cc3d` 和 `7a511af3` 对应到 `7f1ee958`、`c04b055d`，还在正文里改写了哈希。两项对应都是错的，正文改写也违反了上面的约定；对抗审查发现后，这次改正为现在的写法。
+
+## 更新（2026-11-29）
+
+[ADR 0060](0060-terminal-visual-batch-2.md) 把 TradingView 样式表里的界面强调色从蓝紫色改为中性色（文字、图标与实心填充用 `--action` 及其状态色，填充上的前景用 `--on-action`）。上文第 41 行「`--chart-accent`、TradingView 样式表……都不变」中关于 TradingView 样式表的部分由此被取代；`--chart-accent`、订单簿和涨跌色仍然不变。决策 1 的取值不受影响，图表强调色没有改用 `--signal`。

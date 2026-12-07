@@ -183,6 +183,10 @@ msgstr "{positionCount, plural, one {इससे खुली पोज़ि�
 msgid "{requestedPercent}% requested; {effectivePercent}% after size precision"
 msgstr "{requestedPercent}% अनुरोध किया गया; साइज़ की सटीकता लागू करने के बाद {effectivePercent}%"
 
+#: src/components/trade/tradebox/order-toast.tsx
+msgid "{summary} <0>{filledSize}</0>"
+msgstr "{summary} <0>{filledSize}</0>"
+
 #: src/components/trade/tradebox/bridge/success-screen.tsx
 msgid "{totalSeconds} seconds"
 msgstr "{totalSeconds} सेकंड"
@@ -307,6 +311,10 @@ msgstr "8 घंटे की फंडिंग"
 msgid "90 days"
 msgstr "90 दिन"
 
+#: src/lib/errors/action-error.ts
+msgid "A builder fee approval is still pending. Check the wallet or browser tab where you started it."
+msgstr "बिल्डर शुल्क की स्वीकृति अभी लंबित है। वह वॉलेट या ब्राउज़र टैब देखें जहाँ आपने स्वीकृति शुरू की थी।"
+
 #: src/components/trade/components/global-settings-modal.tsx
 msgid "A confirmation is shown before each market close."
 msgstr "हर मार्केट क्लोज़ से पहले एक पुष्टि दिखाई जाती है।"
@@ -323,7 +331,7 @@ msgstr "इस पोज़िशन के आकार के कारण म
 msgid "A new delegation is locked to this validator for one day. Rewards are distributed daily and automatically redelegated."
 msgstr "नया डेलीगेशन इस वैलिडेटर के साथ एक दिन के लिए लॉक रहता है। पुरस्कार प्रतिदिन वितरित होते हैं और अपने-आप फिर से डेलीगेट हो जाते हैं।"
 
-#: src/components/funds-action/funds-action-recovery-host.tsx
+#: src/components/funds-action/funds-recovery-history-match.tsx
 msgid "A new exact history event matches this request. Open the related page to verify fresh account state; the record remains locked until both checks pass."
 msgstr "इतिहास की एक नई सटीक घटना इस अनुरोध से मेल खाती है। खाते की नवीनतम स्थिति सत्यापित करने के लिए संबंधित पेज खोलें; दोनों जाँच पूरी होने तक रिकॉर्ड लॉक रहेगा।"
 
@@ -362,6 +370,10 @@ msgstr "रिवर्स ऑर्डर के लिए ट्रेड स�
 #: src/components/staking/staking-view.tsx
 msgid "A staking link cannot be removed. The staking account gains full control of the trading account's funds, so this page does not offer a link action."
 msgstr "स्टेकिंग लिंक हटाया नहीं जा सकता। स्टेकिंग खाते को ट्रेडिंग खाते के फंड पर पूरा नियंत्रण मिल जाता है, इसलिए यह पेज लिंक करने की कार्रवाई उपलब्ध नहीं कराता।"
+
+#: src/components/trade/mobile/mobile-position-sort.tsx
+msgid "A to Z"
+msgstr "A से Z"
 
 #: src/components/trade/components/establish-connection-modal.tsx
 #: src/lib/errors/action-error.ts
@@ -612,6 +624,11 @@ msgstr "लक्ष्य तक जोड़ें"
 msgid "Add TP/SL"
 msgstr "TP/SL जोड़ें"
 
+#: src/components/trade/mobile/mobile-position-card.tsx
+#: src/components/trade/positions/position-row.tsx
+msgid "Add TP/SL for {displayName}"
+msgstr "{displayName} के लिए TP/SL जोड़ें"
+
 #: src/components/trade/positions/position-isolated-margin-modal.tsx
 msgid "Adding margin lowers effective leverage and moves the liquidation price farther away."
 msgstr "मार्जिन जोड़ने से प्रभावी लीवरेज कम होता है और लिक्विडेशन मूल्य दूर जाता है।"
@@ -625,6 +642,7 @@ msgid "Adjust Isolated Margin"
 msgstr "आइसोलेटेड मार्जिन समायोजित करें"
 
 #: src/components/trade/mobile/mobile-position-card.tsx
+#: src/components/trade/positions/position-row.tsx
 msgid "Adjust isolated margin for {displayName}"
 msgstr "{displayName} का आइसोलेटेड मार्जिन समायोजित करें"
 
@@ -635,7 +653,6 @@ msgstr "{displayName} का आइसोलेटेड मार्जिन �
 msgid "Adjust leverage"
 msgstr "लीवरेज समायोजित करें"
 
-#: src/components/trade/positions/position-row.tsx
 #: src/components/trade/positions/position-row.tsx
 msgid "Adjust Margin"
 msgstr "मार्जिन समायोजित करें"
@@ -776,6 +793,7 @@ msgstr "ALO (केवल लिक्विडिटी जोड़ें)"
 #: src/components/staking/staking-view.tsx
 #: src/components/trade/components/spot-swap-modal.tsx
 #: src/components/trade/positions/position-isolated-margin-modal.tsx
+#: src/components/trade/positions/position-isolated-margin-modal.tsx
 #: src/components/trade/positions/send-modal.tsx
 #: src/components/trade/positions/send-modal.tsx
 #: src/components/trade/positions/transfer-modal.tsx
@@ -856,6 +874,10 @@ msgstr "इस खाते के लिए एक अन्य Circle CCTP ज
 #: src/lib/errors/action-error.ts
 msgid "Another funds operation is still in progress for this account. Try again after it finishes."
 msgstr "इस खाते के लिए धनराशि से जुड़ा एक और ऑपरेशन अभी जारी है। उसके पूरा होने के बाद फिर से कोशिश करें।"
+
+#: src/hooks/trade/use-position-market-close-action.ts
+msgid "Another Market Close is still in progress. Try again when it finishes."
+msgstr "एक अन्य मार्केट क्लोज़ अभी जारी है। इसके पूरा होने के बाद फिर से प्रयास करें।"
 
 #: src/components/trade/components/mobile-agent-sync-modal.tsx
 #~ msgid "Another mobile approval is already in progress for this wallet."
@@ -1044,7 +1066,6 @@ msgstr "बिक्री"
 #: src/components/trade/positions/history-tab.tsx
 #: src/components/trade/positions/orders-history-tab.tsx
 #: src/components/trade/positions/orders-history-tab.tsx
-#: src/components/trade/positions/position-market-filter.tsx
 #: src/components/trade/positions/send-modal.tsx
 #: src/components/trade/positions/twap-tab.tsx
 #: src/components/trade/tradebox/deposit/funds-route-details.tsx
@@ -1055,6 +1076,10 @@ msgstr "संपत्ति"
 #: src/components/trade/components/market-asset-info.tsx
 msgid "Asset information could not be loaded."
 msgstr "परिसंपत्ति की जानकारी लोड नहीं की जा सकी।"
+
+#: src/components/trade/positions/position-market-filter.tsx
+msgid "Asset: {selectedAsset}"
+msgstr "संपत्ति: {selectedAsset}"
 
 #: src/components/funds-action/funds-action-recovery-host.tsx
 #: src/components/staking/staking-action-modal.tsx
@@ -1364,6 +1389,11 @@ msgstr "खरीदें"
 #: src/domain/trade/order-confirmation.ts
 msgid "Buy / Long"
 msgstr "खरीदें / लॉन्ग"
+
+#: src/config/trade-panel-labels.ts
+msgctxt "phone order side"
+msgid "Buy / Long"
+msgstr "लॉन्ग"
 
 #: src/config/trade-panel-labels.ts
 msgid "Buy Long"
@@ -1830,6 +1860,7 @@ msgstr "बंद करें"
 msgid "Close all"
 msgstr "सभी बंद करें"
 
+#: src/hooks/trade/use-position-close-all-action.ts
 #: src/hooks/trade/use-position-close-all-action.ts
 #: src/hooks/trade/use-position-close-all-action.ts
 msgid "Close all is currently unavailable."
@@ -2575,7 +2606,6 @@ msgstr "संचयी फंडिंग दर"
 msgid "Cumulative volume: {0}"
 msgstr "संचयी वॉल्यूम: {0}"
 
-#: src/components/trade/positions/position-isolated-margin-modal.tsx
 #: src/components/trade/positions/position-market-filter.tsx
 #: src/components/trade/tradebox/account-mode-modal.tsx
 #: src/components/trade/tradebox/margin-mode-modal.tsx
@@ -2595,6 +2625,10 @@ msgstr "वर्तमान PNL"
 #: src/components/api-wallet/api-wallet-action-modal.tsx
 msgid "Current validity"
 msgstr "वर्तमान वैधता"
+
+#: src/components/trade/positions/position-isolated-margin-modal.tsx
+msgid "Current: {currentLeverage}"
+msgstr "वर्तमान: {currentLeverage}"
 
 #: src/components/trade/chart/funding-history-panel.tsx
 msgctxt "Funding history range"
@@ -2616,6 +2650,10 @@ msgstr "अनुसरण के दिन"
 #: src/components/trade/components/legal-acceptance-modal.tsx
 msgid "Decline"
 msgstr "अस्वीकार करें"
+
+#: src/components/trade/mobile/mobile-position-sort.tsx
+msgid "Default"
+msgstr "डिफ़ॉल्ट"
 
 #: src/components/trade/chart/token-selector-content.tsx
 msgid "Defi"
@@ -2732,6 +2770,7 @@ msgstr "डिपॉज़िट विफल"
 msgid "Deposit native USDC on Arbitrum from your connected wallet."
 msgstr "अपने कनेक्ट किए गए वॉलेट से Arbitrum पर नेटिव USDC जमा करें।"
 
+#: src/components/trade/tradebox/cctp-deposit-tracking-notifier.tsx
 #: src/components/trade/tradebox/cctp-deposit-tracking-notifier.tsx
 #: src/components/trade/tradebox/deposit-modal.tsx
 #: src/components/trade/tradebox/deposit-modal.tsx
@@ -3125,6 +3164,11 @@ msgstr "{0} ट्रिगर मूल्य संपादित करे�
 msgid "Edit TP/SL"
 msgstr "TP/SL संपादित करें"
 
+#: src/components/trade/mobile/mobile-position-card.tsx
+#: src/components/trade/positions/position-row.tsx
+msgid "Edit TP/SL for {displayName}"
+msgstr "{displayName} के लिए TP/SL संपादित करें"
+
 #: src/components/trade/positions/position-isolated-margin-modal.tsx
 msgid "Effective Leverage"
 msgstr "प्रभावी लीवरेज"
@@ -3327,10 +3371,18 @@ msgstr "अनुमानित APR {0}"
 msgid "Estimated fee"
 msgstr "अनुमानित शुल्क"
 
+#: src/components/earn/earn-action-modal.tsx
+msgid "Estimated from your collateral and the pool's available liquidity. Hyperliquid also applies account and global borrow caps, which this terminal cannot read, so a borrow within this amount can still be rejected."
+msgstr "आपके कोलैटरल और पूल की उपलब्ध लिक्विडिटी से अनुमानित। Hyperliquid खाते और कुल उधार सीमाएँ भी लागू करता है, जिन्हें यह टर्मिनल नहीं पढ़ सकता, इसलिए इस राशि के भीतर का उधार भी अस्वीकार हो सकता है।"
+
 #: src/components/trade/positions/position-reverse-confirmation-modal.tsx
 #: src/domain/trade/order-confirmation.ts
 msgid "Estimated Liquidation Price"
 msgstr "अनुमानित लिक्विडेशन मूल्य"
+
+#: src/components/earn/earn-action-modal.tsx
+msgid "Estimated max"
+msgstr "अनुमानित अधिकतम"
 
 #: src/components/trade/positions/position-close-all-modal.tsx
 #: src/components/trade/positions/position-limit-close-modal.tsx
@@ -3716,6 +3768,7 @@ msgstr "फिल स्थिति"
 #: src/components/trade/tradebox/order-toast.tsx
 #: src/hooks/trade/use-order-display-labels.ts
 #: src/hooks/trade/use-order-display-labels.ts
+#: src/lib/trade/modify-receipt.ts
 #: src/lib/trade/order-notification-copy.ts
 msgid "Filled"
 msgstr "पूर्ण"
@@ -3830,7 +3883,6 @@ msgstr "जमा फ़ॉरवर्ड किया जा रहा है"
 #~ msgid "Frequency"
 #~ msgstr "आवृत्ति"
 
-#: src/components/api-wallet/use-api-wallet-controller.ts
 #: src/components/api-wallet/use-api-wallet-controller.ts
 msgid "Fresh API wallet data could not be verified before signing."
 msgstr "हस्ताक्षर से पहले नया API वॉलेट डेटा सत्यापित नहीं किया जा सका।"
@@ -4061,6 +4113,10 @@ msgstr "छोटे छिपाएं"
 msgid "High leverage significantly increases liquidation risk. Use with caution."
 msgstr "उच्च लीवरेज लिक्विडेशन जोखिम को काफी बढ़ा देता है। सावधानी से उपयोग करें।"
 
+#: src/components/trade/mobile/mobile-position-sort.tsx
+msgid "High to low"
+msgstr "अधिक से कम"
+
 #: src/components/trade/mobile/mobile-twap-history-list.tsx
 #: src/components/trade/positions/twap-history-table.tsx
 msgid "Highest / Lowest Price"
@@ -4170,8 +4226,8 @@ msgstr "Hyperliquid अभी इस खाते को रेफ़रल क�
 
 #: src/components/trade/mobile/mobile-twap-tab.tsx
 #: src/components/trade/positions/twap-tab.tsx
-msgid "Hyperliquid does not support pausing active TWAP orders."
-msgstr "Hyperliquid सक्रिय TWAP ऑर्डर को पॉज़ करने का समर्थन नहीं करता।"
+#~ msgid "Hyperliquid does not support pausing active TWAP orders."
+#~ msgstr "Hyperliquid सक्रिय TWAP ऑर्डर को पॉज़ करने का समर्थन नहीं करता।"
 
 #: src/components/staking/domain/staking-action-feedback.ts
 msgid "Hyperliquid history has not confirmed this operation. Do not submit it again."
@@ -4616,15 +4672,19 @@ msgid "Limit Buy"
 msgstr "लिमिट खरीद"
 
 #: src/components/trade/mobile/mobile-position-card.tsx
-#: src/components/trade/positions/position-inline-actions.tsx
 #: src/components/trade/positions/position-limit-close-modal.tsx
 #: src/hooks/trade/use-position-limit-close-submit.ts
 msgid "Limit Close"
-msgstr "Limit क्लोज़"
+msgstr "लिमिट क्लोज़"
 
 #: src/components/trade/mobile/mobile-position-card.tsx
 msgid "Limit Close {displayName}"
-msgstr "{displayName} Limit क्लोज़"
+msgstr "{displayName} लिमिट क्लोज़"
+
+#: src/components/trade/positions/position-inline-actions.tsx
+msgctxt "Position row action"
+msgid "Limit Close {displayName}"
+msgstr "{displayName} लिमिट क्लोज़"
 
 #: src/components/trade/positions/position-limit-close-modal.tsx
 #~ msgid "Limit close order placed"
@@ -4915,7 +4975,7 @@ msgstr "लॉन्ग > शॉर्ट"
 
 #: src/components/trade/positions/position-tpsl-modal.tsx
 msgid "Long position"
-msgstr "Long पोज़िशन"
+msgstr "लॉन्ग पोज़िशन"
 
 #: src/components/trade/components/mobile-agent-qr-scanner.tsx
 msgid "Looking for the desktop wallet QR..."
@@ -4929,6 +4989,10 @@ msgstr "हानि"
 #: src/components/trade/tradebox/bridge/asset-selection-screen.tsx
 msgid "Low balance"
 msgstr "कम बैलेंस"
+
+#: src/components/trade/mobile/mobile-position-sort.tsx
+msgid "Low to high"
+msgstr "कम से अधिक"
 
 #: src/components/earn/earn-view.tsx
 msgid "LTV"
@@ -4964,7 +5028,7 @@ msgstr "मैन्युअल खाते का सारांश"
 #: src/components/trade/positions/positions-tab.tsx
 #: src/config/trade-panel-labels.ts
 msgid "Margin"
-msgstr "Margin"
+msgstr "मार्जिन"
 
 #: src/components/trade/positions/position-isolated-margin-modal.tsx
 msgid "Margin amount"
@@ -5057,6 +5121,7 @@ msgstr "मार्क प्राइस: मार्जिन गणना, 
 #: src/components/trade/mobile/mobile-orders-history-tab.tsx
 #: src/components/trade/mobile/mobile-orders-tab.tsx
 #: src/components/trade/mobile/mobile-position-card.tsx
+#: src/components/trade/mobile/mobile-position-sort.tsx
 #: src/components/trade/positions/orders-tab.tsx
 #: src/components/trade/positions/position-market-filter.tsx
 #: src/components/trade/positions/position-reverse-confirmation-modal.tsx
@@ -5095,16 +5160,20 @@ msgid "Market clicks currently close the full position immediately for this acco
 msgstr "इस खाते और नेटवर्क के लिए मार्केट क्लिक वर्तमान में पूरी पोज़िशन तुरंत बंद कर देते हैं।"
 
 #: src/components/trade/mobile/mobile-position-card.tsx
-#: src/components/trade/positions/position-inline-actions.tsx
 #: src/components/trade/positions/position-market-close-modal.tsx
 #: src/components/trade/positions/position-market-close-modal.tsx
 #: src/lib/trade/order-notification-copy.ts
 msgid "Market Close"
-msgstr "Market क्लोज़"
+msgstr "मार्केट क्लोज़"
 
 #: src/components/trade/mobile/mobile-position-card.tsx
 msgid "Market Close {displayName}"
-msgstr "{displayName} Market क्लोज़"
+msgstr "{displayName} मार्केट क्लोज़"
+
+#: src/components/trade/positions/position-inline-actions.tsx
+msgctxt "Position row action"
+msgid "Market Close {displayName}"
+msgstr "{displayName} मार्केट क्लोज़"
 
 #: src/components/trade/positions/position-market-close-modal.tsx
 #~ msgid "Market Close {formattedCloseSize} {sizeSymbol}"
@@ -6240,6 +6309,10 @@ msgstr "ऑर्डर प्रकार"
 msgid "Order Value"
 msgstr "ऑर्डर वैल्यू"
 
+#: src/lib/errors/definitions/scale.ts
+msgid "Order value exceeds the amount entered"
+msgstr "ऑर्डर मूल्य दर्ज की गई राशि से अधिक है"
+
 #: src/lib/errors/exchange-error-text.ts
 msgid "Order value must be at least {amount} {token}."
 msgstr "ऑर्डर वैल्यू कम से कम {amount} {token} होनी चाहिए।"
@@ -6368,13 +6441,13 @@ msgstr "आंशिक निष्पादन {progress}"
 
 #: src/components/trade/mobile/mobile-twap-tab.tsx
 #: src/components/trade/positions/twap-tab.tsx
-msgid "Pause"
-msgstr "पॉज़ करें"
+#~ msgid "Pause"
+#~ msgstr "पॉज़ करें"
 
 #: src/components/trade/mobile/mobile-twap-tab.tsx
 #: src/components/trade/positions/twap-tab.tsx
-msgid "Pause unavailable: Hyperliquid does not support pausing active TWAP orders."
-msgstr "पॉज़ अनुपलब्ध: Hyperliquid सक्रिय TWAP ऑर्डर को पॉज़ करने का समर्थन नहीं करता।"
+#~ msgid "Pause unavailable: Hyperliquid does not support pausing active TWAP orders."
+#~ msgstr "पॉज़ अनुपलब्ध: Hyperliquid सक्रिय TWAP ऑर्डर को पॉज़ करने का समर्थन नहीं करता।"
 
 #: src/components/funding-history/funding-history-page.tsx
 #: src/components/funding-history/funding-history-page.tsx
@@ -6521,7 +6594,7 @@ msgstr "{0} ऑर्डर लगाएँ"
 
 #: src/components/trade/positions/position-limit-close-modal.tsx
 msgid "Place Limit Close"
-msgstr "Limit क्लोज़ लगाएँ"
+msgstr "लिमिट क्लोज़ लगाएँ"
 
 #: src/hooks/trade/use-order-display-labels.ts
 #~ msgid "Placed"
@@ -6543,7 +6616,7 @@ msgstr "विज़ुअल समीक्षा के लिए प्ल�
 #: src/components/trade-history/trade-history-page.tsx
 #: src/components/trade/chart/use-tradingview-overlay-lines.ts
 #: src/components/trade/mobile/mobile-history-tab.tsx
-#: src/components/trade/mobile/mobile-position-card.tsx
+#: src/components/trade/mobile/mobile-position-sort.tsx
 #: src/components/trade/positions/history-tab.tsx
 #: src/components/trade/positions/history-tab.tsx
 #: src/components/vaults/vault-detail-view.tsx
@@ -6556,6 +6629,7 @@ msgstr "PNL"
 msgid "PNL (Price Change %)"
 msgstr "PNL (कीमत परिवर्तन %)"
 
+#: src/components/trade/mobile/mobile-position-card.tsx
 #: src/components/trade/positions/positions-tab.tsx
 msgid "PNL (ROE %)"
 msgstr "PNL (ROE %)"
@@ -6691,12 +6765,17 @@ msgstr "पोज़िशन TP/SL"
 msgid "Position TP/SL orders must be edited from the position controls."
 msgstr "पोज़िशन TP/SL ऑर्डर केवल पोज़िशन नियंत्रण से ही संपादित किए जा सकते हैं।"
 
+#: src/components/trade/mobile/mobile-position-sort.tsx
+msgid "Position value"
+msgstr "पोज़िशन मूल्य"
+
 #: src/components/trade/mobile/mobile-position-card.tsx
 #: src/components/trade/positions/positions-tab.tsx
 msgid "Position Value"
 msgstr "पोज़िशन मूल्य"
 
 #: src/components/trade/positions/position-close-all-modal.tsx
+#: src/components/trade/positions/positions-tab.tsx
 #: src/config/trade.ts
 msgid "Positions"
 msgstr "पोज़िशन"
@@ -6845,6 +6924,8 @@ msgstr "कीमत {price} से नीचे"
 msgid "Price grouping"
 msgstr "प्राइस ग्रुपिंग"
 
+#: src/components/trade/positions/position-tpsl-modal.tsx
+#: src/components/trade/positions/position-tpsl-modal.tsx
 #: src/lib/errors/definitions/price-tick.ts
 msgid "Price must be a multiple of the tick size, with at most 5 significant figures. E.g., {validPrice}"
 msgstr "मूल्य टिक साइज़ का गुणज होना चाहिए और उसमें अधिकतम 5 सार्थक अंक हों। उदाहरण: {validPrice}"
@@ -7596,6 +7677,11 @@ msgstr "रिवर्स"
 msgid "Reverse {displayName} position"
 msgstr "{displayName} पोज़िशन रिवर्स करें"
 
+#: src/components/trade/positions/position-inline-actions.tsx
+msgctxt "Position row action"
+msgid "Reverse {displayName} position"
+msgstr "{displayName} पोज़िशन रिवर्स करें"
+
 #: src/components/trade/positions/position-reverse-confirmation-controller.tsx
 #~ msgid "Reverse order filled for {filledSizeLabel}."
 #~ msgstr "{filledSizeLabel} के लिए रिवर्स ऑर्डर भरा गया।"
@@ -7604,7 +7690,6 @@ msgstr "{displayName} पोज़िशन रिवर्स करें"
 #~ msgid "Reverse order filled."
 #~ msgstr "रिवर्स ऑर्डर भरा गया।"
 
-#: src/components/trade/positions/position-inline-actions.tsx
 #: src/components/trade/positions/position-reverse-confirmation-modal.tsx
 #: src/hooks/trade/use-position-reverse-submit.ts
 msgid "Reverse Position"
@@ -7770,6 +7855,10 @@ msgstr "जोखिम/इनाम"
 #: src/components/trade/mobile/mobile-twap-tab.tsx
 msgid "RO"
 msgstr "RO"
+
+#: src/components/trade/mobile/mobile-position-sort.tsx
+msgid "ROE"
+msgstr "ROE"
 
 #: src/components/leaderboard/leaderboard-view.tsx
 msgid "ROI"
@@ -8061,6 +8150,11 @@ msgstr "बेचें"
 msgid "Sell / Short"
 msgstr "बेचें / शॉर्ट"
 
+#: src/config/trade-panel-labels.ts
+msgctxt "phone order side"
+msgid "Sell / Short"
+msgstr "शॉर्ट"
+
 #: src/components/trade/components/spot-swap-modal.tsx
 #~ msgid "Sell amount"
 #~ msgstr "बेचने की मात्रा"
@@ -8165,6 +8259,18 @@ msgstr "PNL साझा करें"
 msgid "Share PNL for {displayName}"
 msgstr "{displayName} का PNL साझा करें"
 
+#: src/components/trade/mobile/mobile-position-card.tsx
+msgid "Share PNL is currently unavailable."
+msgstr "PNL साझा करना अभी उपलब्ध नहीं है।"
+
+#: src/components/trade/mobile/mobile-position-card.tsx
+msgid "Share PNL is unavailable until the live mark price arrives."
+msgstr "जब तक लाइव मार्क प्राइस नहीं आ जाता, तब तक PNL साझा करना उपलब्ध नहीं है।"
+
+#: src/components/trade/mobile/mobile-position-card.tsx
+msgid "Share PNL is unavailable until this market has loaded."
+msgstr "जब तक यह बाज़ार लोड नहीं हो जाता, तब तक PNL साझा करना उपलब्ध नहीं है।"
+
 #: src/components/funding-history/funding-history-page.tsx
 #: src/components/trade/chart/use-tradingview-overlay-lines.ts
 #: src/components/trade/mobile/mobile-funding-tab.tsx
@@ -8188,7 +8294,7 @@ msgstr "शॉर्ट > लॉन्ग"
 
 #: src/components/trade/positions/position-tpsl-modal.tsx
 msgid "Short position"
-msgstr "Short पोज़िशन"
+msgstr "शॉर्ट पोज़िशन"
 
 #: src/config/orderbook-labels.ts
 msgid "Show asks only"
@@ -8287,7 +8393,6 @@ msgstr "<0>{latestValue}</0> पर एकल डेटा बिंदु।"
 #: src/components/trade/orderbook/orderbook-row.tsx
 #: src/components/trade/orderbook/trade-row.tsx
 #: src/components/trade/orderbook/trade-row.tsx
-#: src/components/trade/orderbook/trades-panel.tsx
 #: src/components/trade/positions/funding-tab.tsx
 #: src/components/trade/positions/history-tab.tsx
 #: src/components/trade/positions/history-tab.tsx
@@ -8343,6 +8448,11 @@ msgstr "कुल साइज़ के लिए साइज़ स्क्�
 #: src/config/orderbook-labels.ts
 msgid "Size unit"
 msgstr "आकार इकाई"
+
+#: src/components/trade/positions/position-row.tsx
+msgctxt "Position stop-loss price label"
+msgid "SL"
+msgstr "SL"
 
 #: src/components/trade/tradebox/trade-form-tp-sl.tsx
 #: src/lib/errors/definitions/tpsl.ts
@@ -8441,6 +8551,42 @@ msgstr "लीडरबोर्ड क्रमबद्ध करें"
 #: src/components/funding-comparison/funding-comparison-view.tsx
 msgid "Sort markets"
 msgstr "बाज़ार क्रमबद्ध करें"
+
+#: src/components/trade/mobile/mobile-position-sort.tsx
+msgid "Sort positions: Default"
+msgstr "पोज़िशन क्रमबद्ध करें: डिफ़ॉल्ट"
+
+#: src/components/trade/mobile/mobile-position-sort.tsx
+msgid "Sort positions: Market, A to Z"
+msgstr "पोज़िशन क्रमबद्ध करें: बाज़ार, A से Z"
+
+#: src/components/trade/mobile/mobile-position-sort.tsx
+msgid "Sort positions: Market, Z to A"
+msgstr "पोज़िशन क्रमबद्ध करें: बाज़ार, Z से A"
+
+#: src/components/trade/mobile/mobile-position-sort.tsx
+msgid "Sort positions: PNL, high to low"
+msgstr "पोज़िशन क्रमबद्ध करें: PNL, अधिक से कम"
+
+#: src/components/trade/mobile/mobile-position-sort.tsx
+msgid "Sort positions: PNL, low to high"
+msgstr "पोज़िशन क्रमबद्ध करें: PNL, कम से अधिक"
+
+#: src/components/trade/mobile/mobile-position-sort.tsx
+msgid "Sort positions: Position value, high to low"
+msgstr "पोज़िशन क्रमबद्ध करें: पोज़िशन मूल्य, अधिक से कम"
+
+#: src/components/trade/mobile/mobile-position-sort.tsx
+msgid "Sort positions: Position value, low to high"
+msgstr "पोज़िशन क्रमबद्ध करें: पोज़िशन मूल्य, कम से अधिक"
+
+#: src/components/trade/mobile/mobile-position-sort.tsx
+msgid "Sort positions: ROE, high to low"
+msgstr "पोज़िशन क्रमबद्ध करें: ROE, अधिक से कम"
+
+#: src/components/trade/mobile/mobile-position-sort.tsx
+msgid "Sort positions: ROE, low to high"
+msgstr "पोज़िशन क्रमबद्ध करें: ROE, कम से अधिक"
 
 #. placeholder {0}: getColumnSortLabel(sorting[0].id)
 #: src/components/trade/chart/token-selector-content.tsx
@@ -8689,6 +8835,10 @@ msgstr "Stop Limit"
 msgid "Stop Loss"
 msgstr "Stop Loss"
 
+#: src/components/trade/mobile/mobile-position-card.tsx
+msgid "Stop loss {stopLossPrice}"
+msgstr "स्टॉप लॉस {stopLossPrice}"
+
 #: src/components/trade/positions/position-tpsl-modal.tsx
 msgid "Stop loss limit"
 msgstr "स्टॉप लॉस लिमिट"
@@ -8907,12 +9057,12 @@ msgstr "{0} बाज़ार पर स्विच करें, {sideLabel} 
 #: src/components/trade/mobile/mobile-position-card.tsx
 #: src/components/trade/positions/position-row.tsx
 msgid "Switch to {displayName} market, long position"
-msgstr "{displayName} मार्केट पर स्विच करें, Long पोज़िशन"
+msgstr "{displayName} मार्केट पर स्विच करें, लॉन्ग पोज़िशन"
 
 #: src/components/trade/mobile/mobile-position-card.tsx
 #: src/components/trade/positions/position-row.tsx
 msgid "Switch to {displayName} market, short position"
-msgstr "{displayName} मार्केट पर स्विच करें, Short पोज़िशन"
+msgstr "{displayName} मार्केट पर स्विच करें, शॉर्ट पोज़िशन"
 
 #: src/components/trade/mobile/mobile-orders-tab.tsx
 #: src/components/trade/positions/twap-fill-history-table.tsx
@@ -9003,6 +9153,14 @@ msgstr "सिस्टम अंतिमकरण · हैश उपलब्
 #: src/hooks/trade/use-order-display-labels.ts
 msgid "Take Profit"
 msgstr "Take Profit"
+
+#: src/components/trade/mobile/mobile-position-card.tsx
+msgid "Take profit {takeProfitPrice}"
+msgstr "टेक प्रॉफिट {takeProfitPrice}"
+
+#: src/components/trade/mobile/mobile-position-card.tsx
+msgid "Take profit {takeProfitPrice}, stop loss {stopLossPrice}"
+msgstr "टेक प्रॉफिट {takeProfitPrice}, स्टॉप लॉस {stopLossPrice}"
 
 #: src/config/trade-panel-labels.ts
 msgid "Take Profit / Stop Loss"
@@ -9228,6 +9386,7 @@ msgid "The Arbitrum transaction was submitted, but Circle status is temporarily 
 msgstr "Arbitrum ट्रांज़ैक्शन सबमिट हो गया है, लेकिन Circle की स्थिति अस्थायी रूप से उपलब्ध नहीं है। आपके लौटने पर ट्रैकिंग फिर शुरू हो जाएगी।"
 
 #: src/components/trade/tradebox/cctp-deposit-tracking-notifier.tsx
+#: src/components/trade/tradebox/cctp-deposit-tracking-notifier.tsx
 #: src/components/trade/tradebox/deposit-modal.tsx
 #: src/components/trade/tradebox/deposit-modal.tsx
 #: src/components/trade/tradebox/embedded-deposit-auto-bridge.tsx
@@ -9359,6 +9518,7 @@ msgid "The minimum supply is $1."
 msgstr "न्यूनतम सप्लाई $1 है।"
 
 #: src/components/trade/order-reconciliation.tsx
+#: src/components/trade/order-reconciliation.tsx
 msgid "The modification was not confirmed. Review the order before retrying."
 msgstr "संशोधन की पुष्टि नहीं हुई। फिर प्रयास करने से पहले ऑर्डर की समीक्षा करें।"
 
@@ -9421,6 +9581,10 @@ msgstr "लाइव डेटा से ऑर्डर अपडेट की 
 msgid "The order was never placed, was already canceled, or has filled."
 msgstr "ऑर्डर कभी दिया ही नहीं गया, पहले ही रद्द हो चुका है, या भर चुका है।"
 
+#: src/lib/trade/order-submission-feedback.ts
+msgid "The order was not sent because the order form closed first. Review the order and submit it again."
+msgstr "ऑर्डर नहीं भेजा गया, क्योंकि ऑर्डर फ़ॉर्म उससे पहले बंद हो गया। ऑर्डर की समीक्षा करके उसे फिर भेजें।"
+
 #: src/lib/errors/exchange-error-text.ts
 msgid "The order would exceed the maximum position size at the current leverage."
 msgstr "यह ऑर्डर मौजूदा लीवरेज पर अधिकतम पोज़िशन आकार से अधिक हो जाएगा।"
@@ -9451,7 +9615,7 @@ msgstr "भुगतान प्रदाता अभी इसे प्र�
 
 #: src/lib/trade/position-submit-feedback.ts
 msgid "The position grew after you confirmed, so nothing was closed. Reopen Market Close to review the new size."
-msgstr "आपकी पुष्टि के बाद पोज़िशन बढ़ गई, इसलिए कुछ भी क्लोज़ नहीं किया गया। नया आकार देखने के लिए Market क्लोज़ फिर से खोलें।"
+msgstr "आपकी पुष्टि के बाद पोज़िशन बढ़ गई, इसलिए कुछ भी क्लोज़ नहीं किया गया। नया आकार देखने के लिए मार्केट क्लोज़ फिर से खोलें।"
 
 #: src/components/trade/positions/position-market-close-modal.tsx
 msgid "The position size has changed since you opened this dialog. Review the close size before submitting."
@@ -9535,6 +9699,7 @@ msgstr "हस्ताक्षर से पहले क्षेत्री
 #~ msgid "The replacement expired before Hyperliquid confirmed it. Review and sign a new revocation."
 #~ msgstr "Hyperliquid द्वारा पुष्टि किए जाने से पहले प्रतिस्थापन की समय-सीमा समाप्त हो गई। नए निरसन की समीक्षा करें और उस पर हस्ताक्षर करें।"
 
+#: src/components/api-wallet/use-api-wallet-controller.ts
 #: src/lib/errors/action-error.ts
 msgid "The request could not be completed. Try again."
 msgstr "अनुरोध पूरा नहीं हो सका। फिर से प्रयास करें।"
@@ -9786,6 +9951,10 @@ msgid "This bridge was interrupted by a page reload. Retry to resume status trac
 msgstr "पेज रीलोड होने से यह ब्रिज बाधित हो गया। स्थिति ट्रैकिंग फिर से शुरू करने के लिए पुनः प्रयास करें।"
 
 #: src/lib/errors/action-error.ts
+msgid "This browser cannot safely coordinate builder fee approvals across tabs. Check site storage or use a supported browser."
+msgstr "यह ब्राउज़र अलग-अलग टैब में बिल्डर शुल्क की स्वीकृतियों का सुरक्षित रूप से समन्वय नहीं कर सकता। साइट की स्टोरेज सेटिंग जाँचें या समर्थित ब्राउज़र का उपयोग करें।"
+
+#: src/lib/errors/action-error.ts
 msgid "This browser cannot safely coordinate funds operations across tabs. Use a supported browser."
 msgstr "यह ब्राउज़र सभी टैब में धनराशि के ऑपरेशन सुरक्षित रूप से समन्वित नहीं कर सकता। समर्थित ब्राउज़र इस्तेमाल करें।"
 
@@ -9869,6 +10038,10 @@ msgstr "यह गैस-मुक्त हस्ताक्षर तेज�
 #: src/components/vaults/vaults-list.tsx
 msgid "This is a definitive empty result for the selected filter."
 msgstr "यह चुने गए फ़िल्टर के लिए निश्चित रूप से खाली परिणाम है।"
+
+#: src/components/trade/positions/send-modal.tsx
+msgid "This is a HyperCore system address used for transfers to HyperEVM. Send cannot transfer to it."
+msgstr "यह HyperEVM पर ट्रांसफ़र के लिए इस्तेमाल होने वाला HyperCore सिस्टम पता है। भेजें से इस पते पर ट्रांसफ़र नहीं किया जा सकता।"
 
 #: src/components/trade/components/mobile-agent-qr-scanner.tsx
 msgid "This is a WalletConnect QR. Scan the Link Desktop Wallet QR instead."
@@ -9965,6 +10138,7 @@ msgstr "यह फ़ोन डेस्कटॉप से स्वीकृ�
 
 #: src/components/trade/positions/position-limit-close-modal.tsx
 #: src/components/trade/positions/position-market-close-modal.tsx
+#: src/components/trade/positions/position-reverse-confirmation-controller.tsx
 msgid "This position changed sides. Close and reopen this dialog before submitting."
 msgstr "इस पोज़िशन की दिशा बदल गई। सबमिट करने से पहले यह संवाद बंद करके दोबारा खोलें।"
 
@@ -9979,6 +10153,7 @@ msgstr "यह पोज़िशन बदल गई है। फिर से
 
 #: src/components/trade/positions/position-limit-close-modal.tsx
 #: src/components/trade/positions/position-market-close-modal.tsx
+#: src/components/trade/positions/position-reverse-confirmation-controller.tsx
 msgid "This position is no longer open."
 msgstr "यह पोज़िशन अब खुली नहीं है।"
 
@@ -10210,7 +10385,11 @@ msgstr "बहुत अधिक अनुरोध। थोड़ी दे�
 #: src/components/trade/orderbook/orderbook-hover-tooltip.tsx
 #: src/components/trade/orderbook/orderbook-row.tsx
 #: src/components/trade/positions/balances-tab.tsx
+msgid "Total"
+msgstr "कुल"
+
 #: src/config/orderbook-labels.ts
+msgctxt "Order book column"
 msgid "Total"
 msgstr "कुल"
 
@@ -10271,6 +10450,25 @@ msgstr "कुल लॉक मूल्य"
 msgid "Total volume"
 msgstr "कुल वॉल्यूम"
 
+#: src/components/trade/positions/position-row.tsx
+msgctxt "Position take-profit price label"
+msgid "TP"
+msgstr "TP"
+
+#: src/components/trade/positions/position-row.tsx
+msgid "TP {tpDisplay} SL {slDisplay}"
+msgstr "TP {tpDisplay} SL {slDisplay}"
+
+#: src/config/trade.ts
+msgctxt "Compact order type"
+msgid "TP Limit"
+msgstr "TP Limit"
+
+#: src/config/trade.ts
+msgctxt "Compact order type"
+msgid "TP Market"
+msgstr "TP Market"
+
 #: src/components/trade/tradebox/trade-form-tp-sl.tsx
 #: src/lib/errors/definitions/tpsl.ts
 msgid "TP must be above entry"
@@ -10299,6 +10497,7 @@ msgid "TP/SL"
 msgstr "TP/SL"
 
 #: src/components/trade/mobile/mobile-position-card.tsx
+#: src/components/trade/positions/position-row.tsx
 msgid "TP/SL for {displayName}"
 msgstr "{displayName} के लिए TP/SL"
 
@@ -10425,6 +10624,7 @@ msgid "Trading data changed before the order modification could be submitted."
 msgstr "ऑर्डर संशोधन सबमिट होने से पहले ट्रेडिंग डेटा बदल गया।"
 
 #: src/components/trade/positions/position-isolated-margin-modal.tsx
+#: src/components/trade/positions/position-reverse-confirmation-controller.tsx
 #: src/components/trade/positions/position-tpsl-modal.tsx
 #: src/components/trade/positions/position-tpsl-modal.tsx
 #: src/components/trade/positions/position-tpsl-modal.tsx
@@ -10441,6 +10641,7 @@ msgstr "इन बाज़ारों में ट्रेडिंग म�
 msgid "Trading is not activated on this account yet. Deposit and place a first order on this desktop to finish trading authorization, then link your phone."
 msgstr "इस खाते पर ट्रेडिंग अभी सक्रिय नहीं है। ट्रेडिंग प्राधिकरण पूरा करने के लिए इसी डेस्कटॉप पर जमा करें और पहला ऑर्डर दें, फिर अपना फ़ोन लिंक करें।"
 
+#: src/components/trade/mobile/mobile-positions-tab.tsx
 #: src/components/trade/mobile/mobile-trade-view.tsx
 #: src/config/trade-panel-labels.ts
 #: src/lib/geo/trading-region.ts
@@ -10877,6 +11078,7 @@ msgstr "Hyperliquid के मौजूदा निकासी रूट क�
 msgid "Unable to verify withdrawal eligibility. Request was not submitted."
 msgstr "निकासी पात्रता सत्यापित नहीं की जा सकी। अनुरोध सबमिट नहीं किया गया।"
 
+#: src/components/trade/mobile/mobile-market-bar.tsx
 #: src/components/trade/positions/position-reverse-confirmation-modal.tsx
 #: src/components/trade/tradebox/account-mode-modal.tsx
 #: src/components/vaults/vault-detail-view.tsx
@@ -11073,8 +11275,8 @@ msgid "USDC"
 msgstr "USDC"
 
 #: src/components/trade/positions/position-isolated-margin-modal.tsx
-msgid "USDC Amount"
-msgstr "USDC राशि"
+#~ msgid "USDC Amount"
+#~ msgstr "USDC राशि"
 
 #: src/components/referrals/referral-summary-cards.tsx
 #~ msgid "USDC claimable"
@@ -11931,3 +12133,7 @@ msgstr "आपका लेन-देन प्रोसेस हो रहा 
 #: src/lib/trade/privy-fiat-funding-feedback.ts
 msgid "Your wallet session changed, so the card purchase did not open. Reconnect your wallet and try again."
 msgstr "आपका वॉलेट सत्र बदल गया, इसलिए कार्ड खरीदारी नहीं खुली। अपना वॉलेट दोबारा कनेक्ट करें और फिर से कोशिश करें।"
+
+#: src/components/trade/mobile/mobile-position-sort.tsx
+msgid "Z to A"
+msgstr "Z से A"

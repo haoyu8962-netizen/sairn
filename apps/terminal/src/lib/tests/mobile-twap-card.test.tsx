@@ -357,12 +357,8 @@ describe("MobileTwapTab card", () => {
 		expect(container.textContent).toContain("Avg Price $374.88");
 		expect(container.textContent).toContain("40%");
 		expect(container.textContent).not.toContain("Suborder Frequency");
-		const pause = container.querySelector<HTMLButtonElement>(
-			'button[aria-label="Pause unavailable: Hyperliquid does not support pausing active TWAP orders."]',
-		);
-		expect(pause?.textContent).toBe("Pause");
-		expect(pause?.disabled).toBe(true);
-		expect(pause?.className).toContain("min-h-11");
+		expect(container.textContent).not.toContain("Pause");
+		expect(container.querySelector('[aria-label^="Pause"]')).toBeNull();
 
 		const progress = container.querySelector<HTMLElement>('[data-testid="mobile-twap-progress"]');
 		expect(progress?.style.transform).toBe("scaleX(0.4)");
@@ -374,6 +370,7 @@ describe("MobileTwapTab card", () => {
 
 		const terminate = container.querySelector<HTMLButtonElement>('button[aria-label="Terminate TWAP order"]');
 		expect(terminate?.className).toContain("min-h-11");
+		expect(terminate?.classList.contains("w-full")).toBe(true);
 		expect(terminate?.classList.contains("rounded-8")).toBe(true);
 		expect(terminate?.className).toContain("disabled:text-fg-disabled");
 		expect(terminate?.className).not.toContain("disabled:text-market-close-danger-disabled");

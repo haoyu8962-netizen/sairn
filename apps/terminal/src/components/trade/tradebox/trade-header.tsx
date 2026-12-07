@@ -1,7 +1,14 @@
 import { useLingui } from "@lingui/react/macro";
 import { Dropdown } from "@sairn/ui";
 import { orderControl } from "@/components/trade/mobile/mobile-trade-header-view";
-import { ADVANCED_ORDER_TYPES, ORDER_TYPE_MESSAGES, type OrderType, SPOT_ALLOWED_TYPES } from "@/config/trade";
+import { FALLBACK_VALUE_PLACEHOLDER } from "@/config/app";
+import {
+	ADVANCED_ORDER_TYPES,
+	getCompactOrderTypeMessage,
+	ORDER_TYPE_MESSAGES,
+	type OrderType,
+	SPOT_ALLOWED_TYPES,
+} from "@/config/trade";
 import { TRADE_PANEL_LABELS } from "@/config/trade-panel-labels";
 import type { SideLabels } from "@/config/ui-text";
 import type { AccountAbstraction } from "@/hooks/trade/use-account-balances";
@@ -66,18 +73,20 @@ export function TradeHeader({
 	const modes = useAccountModeLabels();
 	const { getAdvancedOrderLabel, getAdvancedOrderTypeLabel } = useOrderDisplayLabels();
 	const tabsOrderType = getTabsOrderType(orderType);
-	const orderTypeIndex = tabsOrderType === "market" ? 0 : tabsOrderType === "limit" ? 1 : 2;
 	const orderTypeLabel =
 		tabsOrderType === "advanced"
 			? getAdvancedOrderLabel(orderType, t(TRADE_PANEL_LABELS.other))
 			: tabsOrderType === "market"
 				? t(ORDER_TYPE_MESSAGES.market)
 				: t(TRADE_PANEL_LABELS.limit);
+	const compactOrderTypeMessage = tabsOrderType === "advanced" ? getCompactOrderTypeMessage(orderType) : undefined;
+	const mobileOrderTypeLabel = compactOrderTypeMessage ? t(compactOrderTypeMessage) : orderTypeLabel;
 
 	const advancedOrderLabel =
 		tabsOrderType === "advanced"
 			? getAdvancedOrderLabel(orderType, t(TRADE_PANEL_LABELS.advanced))
 			: t(TRADE_PANEL_LABELS.advanced);
+	const advancedOrderTabLabel = compactOrderTypeMessage ? t(compactOrderTypeMessage) : advancedOrderLabel;
 	const advancedOrderTriggerAriaLabel =
 		tabsOrderType === "advanced"
 			? `${t(TRADE_PANEL_LABELS.advancedOrderTypes)}: ${advancedOrderLabel}`
@@ -136,13 +145,15 @@ export function TradeHeader({
 		return (
 			<MobileTradeHeaderView
 				isLeveraged={isLeveraged}
-				marginLabel={marginLabel}
-				leverage={leverage}
+				marginLabel={marginMode ? marginLabel : FALLBACK_VALUE_PLACEHOLDER}
+				marginAriaLabel={marginMode ? undefined : t(TRADE_PANEL_LABELS.marginMode)}
+				leverageLabel={leverage === undefined ? FALLBACK_VALUE_PLACEHOLDER : `${leverage}x`}
+				leverageAriaLabel={leverage === undefined ? t(TRADE_PANEL_LABELS.leverage) : undefined}
 				onMarginClick={handleMarginModeClick}
 				onLeverageClick={handleLeverageClick}
 				orderTypeControl={
 					<Dropdown
-						renderTrigger={<MobileOrderTypeTriggerView label={orderTypeLabel} />}
+						renderTrigger={<MobileOrderTypeTriggerView label={mobileOrderTypeLabel} fullLabel={orderTypeLabel} />}
 						items={mobileOrderTypeItems}
 						size="sm"
 						align="start"
@@ -170,7 +181,6 @@ export function TradeHeader({
 	return (
 		<TradeHeaderView
 			compact={!!compact}
-			orderTypeIndex={orderTypeIndex}
 			controls={
 				<>
 					{isLeveraged && (
@@ -228,12 +238,9 @@ export function TradeHeader({
 						renderTrigger={
 							<OrderTypeTabView
 								active={tabsOrderType === "advanced"}
-								label={advancedOrderLabel}
-								labelCompact={
-									tabsOrderType === "advanced"
-										? getAdvancedOrderLabel(orderType, t(TRADE_PANEL_LABELS.other))
-										: t(TRADE_PANEL_LABELS.other)
-								}
+								label={advancedOrderTabLabel}
+								labelCompact={tabsOrderType === "advanced" ? advancedOrderTabLabel : t(TRADE_PANEL_LABELS.other)}
+								title={tabsOrderType === "advanced" ? advancedOrderLabel : undefined}
 							/>
 						}
 						items={advancedOrderTypeItems}

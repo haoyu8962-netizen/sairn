@@ -1,6 +1,6 @@
 import type { LocaleCode } from "@/config/i18n";
 
-export const STARTUP_FONT_SPECS = ['400 14px "Inter Variable"', '400 13px "IBM Plex Sans Variable"'];
+export const STARTUP_FONT_SPECS = ['400 14px "IBM Plex Sans Variable"'];
 export const MARKET_CLOSE_FONT_SPECS = ['400 10px "IBM Plex Sans Variable"', '600 13px "IBM Plex Sans Variable"'];
 export const LANGUAGE_MENU_FONT_SPECS = ['500 13px "IBM Plex Sans Variable"'];
 export const FONT_READY_TIMEOUT_MS = 3000;

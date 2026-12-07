@@ -16,7 +16,9 @@ interface Props {
 	sideToggle: ReactNode;
 	isLeveraged?: boolean;
 	marginLabel: string;
-	leverage?: number;
+	marginAriaLabel?: string;
+	leverageLabel: string;
+	leverageAriaLabel?: string;
 	onMarginClick?: () => void;
 	onLeverageClick?: () => void;
 }
@@ -25,16 +27,19 @@ export function MobileTradeHeaderView({
 	sideToggle,
 	isLeveraged,
 	marginLabel,
-	leverage,
+	marginAriaLabel,
+	leverageLabel,
+	leverageAriaLabel,
 	onMarginClick,
 	onLeverageClick,
 }: Props) {
 	return (
 		<div className="min-w-0 space-y-0.5">
 			<div
+				data-slot="mobile-order-header"
 				className={cn(
 					"grid min-w-0 bg-surface",
-					isLeveraged ? "grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto] gap-x-1 min-[390px]:gap-x-0" : "grid-cols-1",
+					isLeveraged ? "grid-cols-[minmax(0,1fr)_auto_auto] gap-x-1 min-[390px]:gap-x-0" : "grid-cols-1",
 				)}
 			>
 				{orderTypeControl}
@@ -43,6 +48,7 @@ export function MobileTradeHeaderView({
 						<button
 							type="button"
 							onClick={onMarginClick}
+							aria-label={marginAriaLabel}
 							className={cn(MOBILE_ORDER_CONTROL_CLASS, "justify-start")}
 							aria-haspopup="dialog"
 						>
@@ -52,10 +58,11 @@ export function MobileTradeHeaderView({
 						<button
 							type="button"
 							onClick={onLeverageClick}
+							aria-label={leverageAriaLabel}
 							className={cn(MOBILE_ORDER_CONTROL_CLASS, "justify-start pe-2 min-[390px]:pe-4")}
 							aria-haspopup="dialog"
 						>
-							<span className="truncate tabular-nums">{leverage ?? 1}x</span>
+							<span className="truncate tabular-nums">{leverageLabel}</span>
 							<CaretDownIcon viewBox="32 72 192 128" className={orderCaret} />
 						</button>
 					</>
@@ -69,9 +76,10 @@ export function MobileTradeHeaderView({
 
 export function MobileOrderTypeTriggerView({
 	label,
+	fullLabel,
 	className,
 	...props
-}: ComponentPropsWithRef<"button"> & { label: string }) {
+}: ComponentPropsWithRef<"button"> & { label: string; fullLabel?: string }) {
 	return (
 		<button
 			type="button"
@@ -84,7 +92,7 @@ export function MobileOrderTypeTriggerView({
 			)}
 		>
 			<span className="inline-flex min-w-0 items-center justify-center gap-1 min-[390px]:gap-3">
-				<span className="truncate" title={label}>
+				<span className="line-clamp-2 min-w-0 whitespace-normal text-start leading-tight" title={fullLabel ?? label}>
 					{label}
 				</span>
 				<CaretDownIcon viewBox="32 72 192 128" className={orderCaret} />

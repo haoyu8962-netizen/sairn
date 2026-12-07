@@ -83,7 +83,32 @@ Do not collapse these states into one boolean.
   clears the matching active agent-only owner (`hyperliquid_active_agent_owner`)
   before logging out of Privy (`use-wallet-session.ts`,
   `closeAgentRegistrationSessionAndRemove`). If the key cannot be removed, the
-  disconnect fails and does not log out. The next connection generates and
+  disconnect fails and does not log out. Another tab's `sessionStorage` cannot
+  be reached from here, so session-scoped keys carry a generation
+  (2026-12-03, deep-audit L3a-01): the owner's current one is in `localStorage`
+  (`hyperliquid_agent_session_generation_{env}_{owner}`, created by the first
+  session-scoped write and never absent afterwards) and each tab stores the
+  generation of its key under the same name in `sessionStorage`, written
+  before the key so a failure leaves the previous record as it was: the
+  first generation is written to the tab before `localStorage` and the tab's
+  value is put back when the shared write fails, and only a valid key of an
+  earlier generation is removed ahead of the write, never a removal tombstone
+  or invalid data. The
+  verified shutdown advances the generation under the owner's lock before it
+  removes anything; if that write fails, nothing is removed and the
+  disconnect fails like a failed removal. A valid session-scoped record of an
+  earlier generation is treated as absent (the tab falls back to a shared
+  `Stay Connected` key, if any), so a key left in another tab never becomes
+  usable again after the owner logs in again, even when `localStorage` alone
+  is cleared; a removal tombstone or other invalid data keeps its precedence
+  and still fails closed. Removal evicts the signer of every stored key of
+  the slot, retired ones included. This covers every caller of
+  `closeAgentRegistrationSessionAndRemove` (disconnect, owner change, reset),
+  not the automatic stale-record cleanup or a cancelled registration. A key
+  that a version without generations wrote stays readable until the first
+  disconnect after the upgrade or the first session-scoped key this version
+  writes for the owner in any tab, whichever comes first, and comes back if `localStorage` alone is
+  cleared after that disconnect, because its tab never stored a generation. The next connection generates and
   approves a new Agent, which follows Hyperliquid's advice never to reuse API
   wallet addresses; a same-name approval deregisters the previous one. Ordinary
   email trading keeps no local Agent, so this affects external-wallet and
@@ -373,6 +398,34 @@ implementation.
   guard compares with Big.js; a JavaScript number rounds a large balance (such
   as `999999999.99999999`) up, so a Max taken from it could exceed the balance
   and be refused on every retry (2026-10-31, P2 D8).
+- Send refuses every HyperCore system address as its destination (2026-12-01):
+  `0x2222…2222` for HYPE, and `0x2000…` followed by a token index (the first 24
+  hex digits are `2` and 23 zeros). The match ignores letter case and needs a
+  complete 40-digit address (`domain/trade/hypercore-system-address.ts`, which the
+  account ledger uses to label the same addresses). The destination field says
+  why and Send stays disabled from the Perps, Spot and unified Trading accounts,
+  so `preTransferCheck` is not asked; the SDK execution guard of both `sendAsset`
+  and `spotSend` refuses such a destination again, and the Send is reported as
+  not sent. Withdrawals keep `isFundsDestinationAddress`, which does not refuse
+  these addresses, because their destination is on another chain.
+  Official terminal (bundle `config-_mD74-kR.js`, read 2026-12-01): `U8(address)`
+  is `address === "0x2222…2222" || address.startsWith("0x200000000000000000000000")`
+  on the typed text, without lower-casing; `G8(index)` gives `0x2222…2222` for
+  HYPE and `0x2000…0000 + index` otherwise; Send is disabled while
+  `U8(destination) && (token === null || destination !== G8(token))`, where
+  `token` is the selected spot token's index and `null` for the Perps account. So
+  it refuses every system address from Perps and, from Spot, every one except the
+  selected token's own; its recent-recipient list leaves system addresses out.
+  Moves between HyperCore and HyperEVM have a separate EVM Transfer dialog there,
+  with a HYPE gas-fee notice, amounts truncated to the EVM decimals, a contract
+  warning for linked tokens other than HYPE, PURR and USDC, and a list of
+  excluded tokens. Deliberate deviation: this terminal also refuses the
+  selected token's own system address, because it has no HyperEVM transfer
+  dialog to carry those protections, its Send copy promises a transfer to another
+  Hyperliquid account, and Hyperliquid's HyperEVM guide says assets other than
+  HYPE sent to `0x2222…` are lost; it also compares in lower case, so a checksum
+  form cannot pass. A Send to the user's own address stays allowed, as on the
+  official terminal, and the zero address stays refused.
 - Email-wallet withdrawals name their Arbitrum destination. Refuse the wallet's
   own address (the automatic email-wallet deposit would put it straight back),
   the native USDC token contracts of both networks and the zero address
@@ -543,6 +596,8 @@ implementation.
 - `apps/terminal/src/lib/trade/cctp-deposit-tracking.ts`
 - `apps/terminal/src/components/trade/tradebox/deposit-modal.tsx`
 - `apps/terminal/src/components/trade/tradebox/embedded-deposit-auto-bridge.tsx`
+- `apps/terminal/src/components/trade/positions/send-modal.tsx`
+- `apps/terminal/src/domain/trade/hypercore-system-address.ts`
 - `docs/hyperliquid-signing.md`
 - `docs/withdrawals.md`
 
@@ -569,6 +624,13 @@ implementation.
 - Withdrawals use only the protocol-selected route. A pre-submit route change
   aborts before signing and requires the user to review the updated fees and
   action.
+- Send refuses HyperCore system addresses: `funds-destination-rules.test.ts`
+  holds the address table (HYPE, `0x2000…` with token indexes, checksum and
+  upper-case forms, near misses), and `funds-action-balances.test.tsx` renders
+  the real Send dialog from the Perps, Spot and unified Trading accounts (field
+  error, disabled Send, no `preTransferCheck`, no SDK call) and drives both
+  pre-execution guards and the SDK execution guard with a destination that
+  became a system address after the form check.
 
 ## 3. Market, Symbol, And Perp Dex Mapping
 
@@ -687,9 +749,68 @@ mobile regressions.
 - TradingView theme CSS runs inside the iframe, so application CSS variables
   do not inherit into it. Define its semantic background variables inside
   `apps/terminal/public/tradingview-theme-{dark,light}.css`: the canvas uses
-  the terminal dark background `#0F1A1F`; raised or interactive layers use
-  `#1D1E26` (the shared `bg-surface` dark value) and are never flattened into
-  the canvas color.
+  the terminal dark background `#0F1A1F`. Since 2026-12-04, by the operator's
+  decision, the chart's own chrome and floating layers take that canvas color
+  in the dark theme instead of the raised `#1D1E26`: the top and left
+  toolbars (`--tv-bg`, separated from the canvas by their `--tv-border`
+  lines), and, through `--tv-dialog-bg`, the dialogs the library opens
+  (every element that wraps a `data-dialog-name` node), its drop-down menus
+  (`menuWrap-`), its tooltips and its inputs. The library reads several
+  variables for these surfaces, so the dark block sets each of them to
+  `--tv-dialog-bg`: the popup and dialog backgrounds, `--themed-color-bg-primary`
+  (the `theme-white`, `theme-round-shadow` and `theme-chart` tooltip variants
+  and the calendar), the two tooltip backgrounds and the input, disabled-input,
+  read-only-input and rename-input backgrounds. The library draws no backdrop
+  behind a dialog, a menu or a tooltip, so a 1px `--tv-border` outline is
+  their edge; do not remove it. Each floating surface gets one outline: the
+  dialog rule stands alone because it needs `:has()` (a browser without it
+  loses only that outline, never a background), the menu rule skips the
+  transparent wrapper the library reuses for event-marker cards
+  (`menuWrap-xBKhVqal`, a hashed class to re-check when the library is
+  upgraded), and a `theme-white` tooltip keeps the border the library puts
+  on its outer holder instead of a second one on its body. Inputs keep their
+  own border; `--themed-color-input-border` uses the application's input
+  stroke mix because the 60% divider tint is too faint on a field that has
+  the dialog's own colour. This differs on purpose from the application's
+  own menus and tooltips, which stay on the raised `bg-overlay`
+  ([ADR 0063](adr/0063-tradingview-dark-surfaces-on-canvas.md)).
+  `--tv-raised-bg` (`#1D1E26`) stays on the variables that decision did not
+  name: the button, tree, content-item and indicators-hint backgrounds, the
+  library's scrollbar colour (`--themed-color-scroll-bg`) and the five
+  neutral container fills, one of which
+  (`--themed-color-container-fill-primary-neutral-extra-light`) is the
+  borderless pill of the library's touch search field. Every variable the
+  dark block sets must also be set in the light block: in the dark-first
+  file the dark block is also `:root`, so a variable the light block lacks
+  keeps its dark value in the light theme. The light theme already drew all
+  of these on the canvas white and is unchanged. `chart-theme-colors` parses
+  both stylesheets: the two theme blocks must be identical across the files,
+  the listed variables must resolve to the canvas colour in the dark block
+  and not in the light one, the raised colour may remain only on the listed
+  variables, the page and toolbar rules may set no other background, and the
+  outline rules are compared whole. It reads the stylesheets, not a rendered
+  chart.
+  The interface accent in both stylesheets is neutral
+  (ADR 0060): text, icons, borders and selection tints use the `--action`
+  value of each theme (`#edeef2` dark, `#15171e` light); the solid fills the
+  library draws on (`--themed-color-brand*`, checked and pressed
+  checkbox/radio, active switch, `container-fill-primary-accent-bold`, drawer
+  pressed item) use the `--action` rest, hover and pressed values, and every
+  foreground drawn on them (check mark, radio centre, calendar accent date,
+  active list-row title, line-width bar, drawer item text, primary button
+  text) uses `--on-action`, like the terminal's own primary button; the
+  library's newer button, text-button and selection variables
+  (`--themed-color-btn-brand-*`, `text-btn-*`, toolbar toggles, selected rows)
+  follow the same split. `--themed-color-button-text-color` is shared with the
+  library's red and green buttons, so it keeps its earlier value at the root
+  and takes `--on-action` only on the primary and ghost button selectors; the
+  pressed switch track stays a darker neutral because the library draws a
+  white thumb on it. ADR 0060 lists the variables left to the library.
+  `tradingview-theme-accent-contract` pins each role once per theme block and
+  the 4.5:1 contrast, and fails when the library CSS gains a variable that
+  falls back to its blue and is neither set nor on the reviewed list in
+  ADR 0060. `--chart-accent` still feeds the custom-theme palette and is not
+  this accent.
 - Keep the single theme-aware TradingView stylesheet used by runtime theme
   switching; changing CSS URLs on theme changes would require rebuilding the
   iframe.
@@ -868,6 +989,16 @@ transport. Adding account subscriptions must not disturb market subscriptions.
   the clock is set back, their confirmation windows and reservations extend
   until a WebSocket result arrives or the wall clock catches up; they never
   confirm early ([ADR 0022](adr/0022-subscription-staleness-monotonic-clock.md)).
+- An order-asset reservation record (`sairn-order-asset-reservations-v1:*`,
+  `lib/trade/order-asset-lock.ts`) that is not JSON or does not match this
+  version's schema fails that check closed (`coordination-unavailable`) and is
+  removed, so the next check recovers without clearing site data. A record whose
+  `version` is higher than this build's is kept as written: this build fails
+  closed on that asset and neither clears nor overwrites it, and it does not
+  apply that record's expiry, so the asset stays unavailable in this build until
+  a build that understands the record removes it or the site data is cleared.
+  No build writes such a record today; one that changes the format must rename
+  the key or migrate (2026-11-29 deep audit, item P2-06).
 - Recovery starts when the page returns to the foreground or the network
   returns, not on the next timer ([ADR 0050](adr/0050-websocket-recovery-on-resume.md)).
   A phone suspends a hidden page, so timers stop and a connection can be closed,
@@ -980,9 +1111,17 @@ transport. Adding account subscriptions must not disturb market subscriptions.
   a ten-second monotonic receipt age (`isLiveExecutionPriceReceiptFresh`).
 - Hyperliquid limits each IP address to 10 WebSocket connections and 30 new
   connections a minute. One terminal tab holds at most five: the shared socket
-  and four pooled order-book transports, so two tabs reach the limit. The pool
-  opens at most 24 order-book connections a minute; the shared socket's
-  reconnects are outside that budget, so nothing caps one tab at 30 a minute. The phone layout does not warm a full-depth
+  and four pooled order-book transports, so two tabs reach the limit. Since
+  2026-12-01 (C-06) one rolling budget of 24 new connections a minute per page,
+  across both networks (`internal/websocket/connection-open-budget.ts`), counts
+  every pooled order-book connection and every open of the shared socket: its
+  first open, the SDK's automatic retries and explicit `reconnect()` calls all
+  wait in the URL factory that `@nktkas/rews` awaits before it constructs a
+  socket. A recovery with room in the budget still starts at once and never
+  waits for the old socket's `close`; without room the shared socket waits for
+  the next free slot (repeated recovery requests meanwhile become one open) and
+  gets it before a new pooled connection, which fails fast as before. The budget
+  bounds this page only, not other tabs on the same IP. The phone layout does not warm a full-depth
   order-book connection at startup (`lib/trade/orderbook-boot.ts`), because its
   trade page reads the compact book. The official terminal tells the user to
   close other tabs when the server refuses a connection with a reason starting
@@ -1087,7 +1226,10 @@ have an install capability.
   release reviews them.
 - The mobile Email and WalletConnect entries launch Privy with explicit login
   methods; wallet selection remains Ethereum-only. An authenticated user takes
-  the explicit reconnect path instead of starting a new login flow.
+  the explicit reconnect path instead of starting a new login flow. In the phone
+  chooser, show Email, OR, then WalletConnect for login, or Reconnect wallet
+  for an authenticated session. Link Desktop Wallet follows these choices
+  when enabled, before any available PWA offer.
 - The PWA entry is capability-driven. Show it only for a captured browser
   install prompt or supported iOS instructions, and hide it when installed or
   unsupported.
@@ -1322,7 +1464,13 @@ measures every locale, session, deposit and pairing state, and `TOP_NAV_CONNECTE
 chooses where its JSONL measurements go. It mounts the real `TopNav`, `UserMenu`, deposit
 availability, catalogs and stylesheet; the wallet session, geo verdict, pairing flag and
 modals are stubs, and nothing signs. The shared config excludes `top-nav-connected.pw.ts`;
-the regression matrix runs in both CI browser shards.
+the regression matrix runs in both CI browser shards. Besides the Latin locales it measures the
+seven languages added in p43 (`ko`, `zh-TW`, `vi`, `tr`, `ru`, `pt`, `id`) in the widest connected
+state (long e-mail, Deposit available, Link mobile device on) at 1380, 1379, 1151, 1150 and 1001px,
+after loading the font subsets each catalog draws (`fontTextForLocale`). Every scenario also runs
+the layout-integrity probe (`docs/layout-integrity.md`) on the header: no text may be cut off or
+clipped except the account chip's identifier, whose ellipsis is by design and which each connected
+scenario must find exactly once.
 
 The phone history cards fixture uses the sibling cache `node_modules/.vite-mobile-history-cards`
 and port 4191; the shared config excludes its page and test file. It mounts the real phone trade,
@@ -1341,8 +1489,9 @@ request fails the test. The browser clock is pinned to the data's instant (`acco
 time zone UTC), and the test asserts that each language renders its own catalog, that every table row or
 phone card the data implies is present and expanded, and that every webfont subset the measured text uses
 has loaded. Run it with `pnpm --dir apps/terminal test:browser:account-tables`; it compares every interface
-language with English by element (`docs/layout-integrity.md`) and takes about three and a half minutes. It
-is not yet part of the CI browser shards.
+language with English by element (`docs/layout-integrity.md`, which also records its run times). It is not
+part of the CI browser shards: CI runs it in its own three-shard workflow, `account-tables-browser.yml`, on
+Linux, and readings that only Linux gives are listed apart (`docs/layout-integrity.md`, Linux readings).
 
 The brand surface fixture uses the sibling cache `node_modules/.vite-brand-surfaces` and also
 serves its page from memory (`/brand-surfaces.html`). Run it with

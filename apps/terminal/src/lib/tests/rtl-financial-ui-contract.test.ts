@@ -65,6 +65,38 @@ describe("RTL financial UI contract", () => {
 		expect(priceSource).toContain('display.execution.kind === "market" ? execution : <bdi dir="ltr">{execution}</bdi>');
 	});
 
+	it("isolates every formatted value of a desktop position row", () => {
+		const source = readSource("components/trade/positions/position-row.tsx");
+
+		for (const value of [
+			"sizeDisplay",
+			"positionValueDisplay",
+			"entryPriceDisplay",
+			"markPriceDisplay",
+			"pnlDisplay",
+			"pnlPercentDisplay",
+			"liquidationPriceDisplay",
+			"tpDisplay",
+			"slDisplay",
+			"marginDisplay",
+			"fundingDisplay",
+		]) {
+			expect(source.match(new RegExp(`<bdi dir="ltr">\\{${value}\\}</bdi>`, "gu")), value).toHaveLength(1);
+		}
+		expect(source.match(/items-end gap-px[^"]*rtl:items-start/gu)).toHaveLength(3);
+	});
+
+	it("keeps an overflowing desktop PnL on its header's right edge in both directions", () => {
+		const source = readSource("components/trade/positions/position-row.tsx");
+		const pnlCell = source.slice(source.indexOf("pnlClass)}>"), source.indexOf("{t`Share PNL`}"));
+		const wrapper = /<div className="([^"]+)">/u.exec(pnlCell)?.[1]?.split(/\s+/) ?? [];
+
+		expect(wrapper).toEqual(expect.arrayContaining(["flex", "min-w-0", "justify-end", "rtl:justify-start"]));
+		expect(wrapper.filter((token) => /^(?:w-fit|ml-auto|mr-auto|ms-auto|me-auto|inline-flex)$/u.test(token))).toEqual(
+			[],
+		);
+	});
+
 	it("isolates Trade History price, size, fee, and PNL values independently", () => {
 		const source = readSource("components/trade-history/trade-history-page.tsx");
 
@@ -91,6 +123,49 @@ describe("RTL financial UI contract", () => {
 			source.match(/const position = getFundingPositionPresentation\(funding\.szi, market, formatToken,/gu),
 		).toHaveLength(2);
 		expect(source.match(/className="[^"]*text-right[^"]*"/gu)?.length).toBeGreaterThan(0);
+	});
+
+	it.each(["components/trade/positions/funding-tab.tsx", "components/trade/mobile/mobile-funding-tab.tsx"])(
+		"isolates the Funding tab payment amount in %s",
+		(relativePath) => {
+			const source = readSource(relativePath);
+
+			expect(source.match(/<bdi dir="ltr">\s*\{formatToken\(update\.usdc, \{/gu)).toHaveLength(1);
+			expect(source.match(/\{formatToken\(update\.usdc, \{/gu)).toHaveLength(1);
+		},
+	);
+
+	it("isolates the isolated-margin dialog's margin and liquidation price", () => {
+		const source = readSource("components/trade/positions/position-isolated-margin-modal.tsx");
+
+		expect(source.match(/value=\{\s*<bdi dir="ltr">\s*\{formatCollateralAmount\(positionValuesCurrent/gu)).toHaveLength(
+			1,
+		);
+		expect(source.match(/value=\{\s*<bdi dir="ltr">\s*\{formatLiquidationPrice\(positionValuesCurrent/gu)).toHaveLength(
+			1,
+		);
+	});
+
+	it("isolates the TP/SL dialog's size, prices and unrealized PnL", () => {
+		const source = readSource("components/trade/positions/position-tpsl-modal.tsx");
+
+		expect(source.match(/value=\{\s*<bdi dir="ltr">\s*\{formatToken\(size, /gu)).toHaveLength(1);
+		expect(source.match(/value=\{\s*<bdi dir="ltr">\s*\{formatPrice\(/gu)).toHaveLength(3);
+		expect(source).toContain('<bdi dir="ltr">{unrealizedPnlDisplay}</bdi>');
+		expect(source).toContain('(<bdi dir="ltr">{formatPercent(roe, 1)}</bdi>)');
+	});
+
+	it("isolates the TP/SL estimated PnL and risk/reward amounts", () => {
+		const sectionSource = readSource("components/trade/tradebox/tp-sl-section.tsx");
+		const priceInputSource = readSource("components/trade/tradebox/price-input-with-percent.tsx");
+
+		expect(sectionSource).toContain('<bdi dir="ltr">{formatPnlValue(riskRewardDisplay.slPnl)}</bdi>');
+		expect(sectionSource).toContain('<bdi dir="ltr">{formatPnlValue(riskRewardDisplay.tpPnl)}</bdi>');
+		expect(sectionSource).toContain('</span>≈ <bdi dir="ltr">{formatPnlValue(pnl)}</bdi>');
+		expect(sectionSource.match(/\{formatPnlValue\(/gu)).toHaveLength(3);
+		expect(priceInputSource).toMatch(
+			/<bdi dir="ltr">\s*\{formatPnlValue \? formatPnlValue\(pnlValue\) : formatUSD\(pnlValue, \{ signDisplay: "exceptZero" \}\)\}\s*<\/bdi>/u,
+		);
 	});
 
 	it("isolates Staking owner, validator, HYPE, ratio, reward, action, and transaction values", () => {

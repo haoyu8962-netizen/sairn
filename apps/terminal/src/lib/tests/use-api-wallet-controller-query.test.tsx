@@ -4,6 +4,7 @@ import { useInfo } from "@sairn/hl-react/hooks/useInfo";
 import { onlineManager, QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { act } from "react";
 import type { Root } from "react-dom/client";
+import { zeroAddress } from "viem";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { useApiWalletController } from "@/components/api-wallet/use-api-wallet-controller";
 import { createI18nRoot } from "./harness/react";
@@ -22,10 +23,14 @@ vi.mock("@sairn/hl-react", () => ({ useActiveAgentOwner: () => null }));
 vi.mock("@sairn/hl-react/transport-provider", () => ({
 	useHyperliquidTransport: () => ({ env: "Mainnet", info: { extraAgents: mocks.read } }),
 }));
-vi.mock("@/lib/hyperliquid", () => ({
-	useInfo,
-	useHyperliquid: () => ({ env: "Mainnet" }),
-}));
+vi.mock("@/lib/hyperliquid", async () => {
+	const { infoQueryOptions } = await import("@sairn/hl-react/query/info");
+	return {
+		infoQueryOptions,
+		useInfo,
+		useHyperliquid: () => ({ env: "Mainnet", info: { extraAgents: mocks.read } }),
+	};
+});
 vi.mock("@/hooks/wallet/use-wallet-session", () => ({
 	useReconnectWallet: () => ({ reconnectWallet: vi.fn() }),
 	useWalletSession: () => ({
@@ -77,6 +82,7 @@ describe("API wallet verification after a real query failure", () => {
 
 	afterEach(() => {
 		act(() => root.unmount());
+		onlineManager.setOnline(true);
 		queryClient.clear();
 		container.remove();
 		vi.useRealTimers();
@@ -106,6 +112,11 @@ describe("API wallet verification after a real query failure", () => {
 			await vi.runAllTimersAsync();
 			await submission;
 		});
+		expect(queryClient.getQueryCache().getAll()[0]?.state.status).toBe("success");
+		await act(async () => {
+			current().onRetry();
+			await vi.runAllTimersAsync();
+		});
 		expect(queryClient.getQueryCache().getAll()[0]?.state.status).toBe("error");
 		expect(current().pageState).toBe("retained");
 		expect(current().listState).toBe("retained");
@@ -114,6 +125,39 @@ describe("API wallet verification after a real query failure", () => {
 		expect(current().action?.privateKey).toBeUndefined();
 		expect(mocks.approve).toHaveBeenCalledOnce();
 	}
+
+	it("rejects an offline approval click without replaying the extraAgents preflight on reconnect", async () => {
+		act(() => current().onNameChange("grid-bot"));
+		act(() => current().onGenerate());
+		act(() => current().onAuthorize());
+		mocks.approve.mockImplementation(async ({ agentName }: { agentName: string }) => {
+			mocks.read.mockResolvedValue([
+				{ name: "grid-bot", address: AGENT, validUntil: Number(agentName.split(" ").at(-1)) },
+			]);
+		});
+		onlineManager.setOnline(false);
+		let confirmation: Promise<void> | undefined;
+		await act(async () => {
+			confirmation = current().onConfirmAction();
+		});
+		const immediateError = current().action?.errorMessage;
+		await act(async () => vi.advanceTimersByTimeAsync(5_000));
+		await act(async () => {
+			onlineManager.setOnline(true);
+			await vi.runAllTimersAsync();
+			await confirmation;
+		});
+
+		expect(mocks.approve.mock.calls.length).toBe(0);
+		expect(immediateError).toBe("Fresh API wallet data could not be verified before signing.");
+		await act(async () => {
+			const retry = current().onConfirmAction();
+			await vi.runAllTimersAsync();
+			await retry;
+		});
+		expect(mocks.approve.mock.calls.length).toBe(1);
+		expect(current().action?.result).toBe("success");
+	});
 
 	it("treats a list cached before the page mounted as a first failure", async () => {
 		act(() => root.unmount());
@@ -216,6 +260,50 @@ describe("API wallet list presentation from a real query", () => {
 		if (!query) throw new Error("The extraAgents query was not created");
 		return query.state;
 	}
+
+	it("rejects an offline removal click and only signs after a new online confirmation", async () => {
+		render();
+		await act(async () => vi.advanceTimersByTimeAsync(1));
+		const agent = current().agents[0];
+		if (!agent) throw new Error("Expected a listed API wallet");
+		act(() => current().onRemove(agent));
+		mocks.approve.mockImplementation(async () => {
+			mocks.read.mockResolvedValue([]);
+		});
+
+		onlineManager.setOnline(false);
+		let confirmation: Promise<void> | undefined;
+		await act(async () => {
+			confirmation = current().onConfirmAction();
+		});
+		const offlineReview = current().action;
+		const offlineFetchStatus = agentsQueryState().fetchStatus;
+		expect(mocks.approve).not.toHaveBeenCalled();
+		await act(async () => vi.advanceTimersByTimeAsync(5_000));
+		await act(async () => {
+			onlineManager.setOnline(true);
+			await vi.runAllTimersAsync();
+			await confirmation;
+		});
+
+		expect(mocks.approve.mock.calls.map(([params]) => params)).toEqual([]);
+		expect(offlineFetchStatus).toBe("idle");
+		expect(offlineReview).toMatchObject({
+			stage: "review",
+			locked: false,
+			errorMessage: "Fresh API wallet data could not be verified before signing.",
+		});
+		await act(async () => {
+			const retry = current().onConfirmAction();
+			await vi.runAllTimersAsync();
+			await retry;
+		});
+		expect(mocks.approve).toHaveBeenCalledExactlyOnceWith(
+			{ agentAddress: zeroAddress, agentName: agent.name },
+			expect.objectContaining({ applicationReview: "confirmed" }),
+		);
+		expect(current().action).toMatchObject({ stage: "done", result: "success" });
+	});
 
 	it.each([
 		["the master wallet", undefined, "loading"],

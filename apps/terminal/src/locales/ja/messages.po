@@ -151,6 +151,10 @@ msgstr "{positionCount, plural, =1 {保有ポジションの成行決済注文�
 msgid "{requestedPercent}% requested; {effectivePercent}% after size precision"
 msgstr "指定 {requestedPercent}%、数量精度の適用後 {effectivePercent}%"
 
+#: src/components/trade/tradebox/order-toast.tsx
+msgid "{summary} <0>{filledSize}</0>"
+msgstr "{summary} <0>{filledSize}</0>"
+
 #: src/components/trade/tradebox/bridge/success-screen.tsx
 msgid "{totalSeconds} seconds"
 msgstr "{totalSeconds} 秒"
@@ -263,6 +267,10 @@ msgstr "8時間資金調達率"
 msgid "90 days"
 msgstr "90日"
 
+#: src/lib/errors/action-error.ts
+msgid "A builder fee approval is still pending. Check the wallet or browser tab where you started it."
+msgstr "ビルダー手数料の承認が保留中です。承認を開始したウォレットまたはブラウザーのタブを確認してください。"
+
 #: src/components/trade/components/global-settings-modal.tsx
 msgid "A confirmation is shown before each market close."
 msgstr "成行決済のたびに確認画面を表示します。"
@@ -279,7 +287,7 @@ msgstr "このポジションの数量が大きいため、成行 TP/SL は大�
 msgid "A new delegation is locked to this validator for one day. Rewards are distributed daily and automatically redelegated."
 msgstr "新規の委任は1日間このバリデーターにロックされます。報酬は毎日分配され、自動的に再委任されます。"
 
-#: src/components/funds-action/funds-action-recovery-host.tsx
+#: src/components/funds-action/funds-recovery-history-match.tsx
 msgid "A new exact history event matches this request. Open the related page to verify fresh account state; the record remains locked until both checks pass."
 msgstr "このリクエストに完全一致する新しい履歴イベントがあります。関連ページを開き、最新のアカウント状態を確認してください。両方の確認が完了するまで記録はロックされます。"
 
@@ -318,6 +326,10 @@ msgstr "ドテン注文では、取引前の信頼できる清算価格を提示
 #: src/components/staking/staking-view.tsx
 msgid "A staking link cannot be removed. The staking account gains full control of the trading account's funds, so this page does not offer a link action."
 msgstr "ステーキングのリンクは解除できません。ステーキングアカウントに取引アカウントの資金に対する完全な管理権限が付与されるため、このページにはリンク操作がありません。"
+
+#: src/components/trade/mobile/mobile-position-sort.tsx
+msgid "A to Z"
+msgstr "A → Z"
 
 #: src/components/trade/components/establish-connection-modal.tsx
 #: src/lib/errors/action-error.ts
@@ -556,6 +568,11 @@ msgstr "目標まで証拠金を追加"
 msgid "Add TP/SL"
 msgstr "TP/SL を追加"
 
+#: src/components/trade/mobile/mobile-position-card.tsx
+#: src/components/trade/positions/position-row.tsx
+msgid "Add TP/SL for {displayName}"
+msgstr "{displayName} の TP/SL を追加"
+
 #: src/components/trade/positions/position-isolated-margin-modal.tsx
 msgid "Adding margin lowers effective leverage and moves the liquidation price farther away."
 msgstr "証拠金を追加すると実効レバレッジが下がり、清算価格が遠ざかります。"
@@ -569,6 +586,7 @@ msgid "Adjust Isolated Margin"
 msgstr "分離証拠金を調整"
 
 #: src/components/trade/mobile/mobile-position-card.tsx
+#: src/components/trade/positions/position-row.tsx
 msgid "Adjust isolated margin for {displayName}"
 msgstr "{displayName} の分離証拠金を調整"
 
@@ -579,7 +597,6 @@ msgstr "{displayName} の分離証拠金を調整"
 msgid "Adjust leverage"
 msgstr "レバレッジを調整"
 
-#: src/components/trade/positions/position-row.tsx
 #: src/components/trade/positions/position-row.tsx
 msgid "Adjust Margin"
 msgstr "証拠金を調整"
@@ -702,6 +719,7 @@ msgstr "ALO（流動性追加のみ）"
 #: src/components/staking/staking-view.tsx
 #: src/components/trade/components/spot-swap-modal.tsx
 #: src/components/trade/positions/position-isolated-margin-modal.tsx
+#: src/components/trade/positions/position-isolated-margin-modal.tsx
 #: src/components/trade/positions/send-modal.tsx
 #: src/components/trade/positions/send-modal.tsx
 #: src/components/trade/positions/transfer-modal.tsx
@@ -782,6 +800,10 @@ msgstr "このアカウントで別の Circle CCTP 入金が処理中です。�
 #: src/lib/errors/action-error.ts
 msgid "Another funds operation is still in progress for this account. Try again after it finishes."
 msgstr "このアカウントで別の資金操作が進行中です。完了してから再試行してください。"
+
+#: src/hooks/trade/use-position-market-close-action.ts
+msgid "Another Market Close is still in progress. Try again when it finishes."
+msgstr "別の成行決済がまだ処理中です。完了してから再試行してください。"
 
 #: src/lib/trade/position-submit-feedback.ts
 msgid "Another order for one of these markets is still being confirmed."
@@ -930,7 +952,6 @@ msgstr "売り"
 #: src/components/trade/positions/history-tab.tsx
 #: src/components/trade/positions/orders-history-tab.tsx
 #: src/components/trade/positions/orders-history-tab.tsx
-#: src/components/trade/positions/position-market-filter.tsx
 #: src/components/trade/positions/send-modal.tsx
 #: src/components/trade/positions/twap-tab.tsx
 #: src/components/trade/tradebox/deposit/funds-route-details.tsx
@@ -941,6 +962,10 @@ msgstr "資産"
 #: src/components/trade/components/market-asset-info.tsx
 msgid "Asset information could not be loaded."
 msgstr "資産情報を読み込めませんでした。"
+
+#: src/components/trade/positions/position-market-filter.tsx
+msgid "Asset: {selectedAsset}"
+msgstr "資産：{selectedAsset}"
 
 #: src/components/funds-action/funds-action-recovery-host.tsx
 #: src/components/staking/staking-action-modal.tsx
@@ -1229,6 +1254,11 @@ msgstr "買い"
 #: src/domain/trade/order-confirmation.ts
 msgid "Buy / Long"
 msgstr "買い / ロング"
+
+#: src/config/trade-panel-labels.ts
+msgctxt "phone order side"
+msgid "Buy / Long"
+msgstr "ロング"
 
 #: src/config/trade-panel-labels.ts
 msgid "Buy Long"
@@ -1645,6 +1675,7 @@ msgstr "閉じる"
 msgid "Close all"
 msgstr "すべて決済"
 
+#: src/hooks/trade/use-position-close-all-action.ts
 #: src/hooks/trade/use-position-close-all-action.ts
 #: src/hooks/trade/use-position-close-all-action.ts
 msgid "Close all is currently unavailable."
@@ -2302,7 +2333,6 @@ msgstr "累積資金調達率"
 msgid "Cumulative volume: {0}"
 msgstr "累計取引高：{0}"
 
-#: src/components/trade/positions/position-isolated-margin-modal.tsx
 #: src/components/trade/positions/position-market-filter.tsx
 #: src/components/trade/tradebox/account-mode-modal.tsx
 #: src/components/trade/tradebox/margin-mode-modal.tsx
@@ -2322,6 +2352,10 @@ msgstr "現在の損益"
 #: src/components/api-wallet/api-wallet-action-modal.tsx
 msgid "Current validity"
 msgstr "現在の有効期限"
+
+#: src/components/trade/positions/position-isolated-margin-modal.tsx
+msgid "Current: {currentLeverage}"
+msgstr "現在：{currentLeverage}"
 
 #: src/components/trade/chart/funding-history-panel.tsx
 msgctxt "Funding history range"
@@ -2343,6 +2377,10 @@ msgstr "フォロー日数"
 #: src/components/trade/components/legal-acceptance-modal.tsx
 msgid "Decline"
 msgstr "同意しない"
+
+#: src/components/trade/mobile/mobile-position-sort.tsx
+msgid "Default"
+msgstr "デフォルト"
 
 #: src/components/trade/chart/token-selector-content.tsx
 msgid "Defi"
@@ -2459,6 +2497,7 @@ msgstr "入金に失敗しました"
 msgid "Deposit native USDC on Arbitrum from your connected wallet."
 msgstr "接続中のウォレットから Arbitrum 上のネイティブ USDC を入金します。"
 
+#: src/components/trade/tradebox/cctp-deposit-tracking-notifier.tsx
 #: src/components/trade/tradebox/cctp-deposit-tracking-notifier.tsx
 #: src/components/trade/tradebox/deposit-modal.tsx
 #: src/components/trade/tradebox/deposit-modal.tsx
@@ -2824,6 +2863,11 @@ msgstr "{0} のトリガー価格を編集"
 msgid "Edit TP/SL"
 msgstr "TP/SL を編集"
 
+#: src/components/trade/mobile/mobile-position-card.tsx
+#: src/components/trade/positions/position-row.tsx
+msgid "Edit TP/SL for {displayName}"
+msgstr "{displayName} の TP/SL を編集"
+
 #: src/components/trade/positions/position-isolated-margin-modal.tsx
 msgid "Effective Leverage"
 msgstr "実効レバレッジ"
@@ -3014,10 +3058,18 @@ msgstr "推定 APR {0}"
 msgid "Estimated fee"
 msgstr "推定手数料"
 
+#: src/components/earn/earn-action-modal.tsx
+msgid "Estimated from your collateral and the pool's available liquidity. Hyperliquid also applies account and global borrow caps, which this terminal cannot read, so a borrow within this amount can still be rejected."
+msgstr "担保と資金プールの利用可能な流動性から推定した値です。Hyperliquid はアカウントと全体の借入上限も適用しますが、この端末はそれを読み取れないため、この金額以内の借入でも拒否されることがあります。"
+
 #: src/components/trade/positions/position-reverse-confirmation-modal.tsx
 #: src/domain/trade/order-confirmation.ts
 msgid "Estimated Liquidation Price"
 msgstr "推定清算価格"
+
+#: src/components/earn/earn-action-modal.tsx
+msgid "Estimated max"
+msgstr "推定最大"
 
 #: src/components/trade/positions/position-close-all-modal.tsx
 #: src/components/trade/positions/position-limit-close-modal.tsx
@@ -3342,6 +3394,7 @@ msgstr "約定状況"
 #: src/components/trade/tradebox/order-toast.tsx
 #: src/hooks/trade/use-order-display-labels.ts
 #: src/hooks/trade/use-order-display-labels.ts
+#: src/lib/trade/modify-receipt.ts
 #: src/lib/trade/order-notification-copy.ts
 msgid "Filled"
 msgstr "約定済み"
@@ -3445,7 +3498,6 @@ msgstr "入金を転送中"
 #~ msgid "Frequency"
 #~ msgstr "頻度"
 
-#: src/components/api-wallet/use-api-wallet-controller.ts
 #: src/components/api-wallet/use-api-wallet-controller.ts
 msgid "Fresh API wallet data could not be verified before signing."
 msgstr "署名前に最新の API ウォレットデータを確認できませんでした。"
@@ -3654,6 +3706,10 @@ msgstr "少額を非表示"
 msgid "High leverage significantly increases liquidation risk. Use with caution."
 msgstr "高レバレッジは清算リスクを大幅に高めます。慎重にご利用ください。"
 
+#: src/components/trade/mobile/mobile-position-sort.tsx
+msgid "High to low"
+msgstr "高い順"
+
 #: src/components/trade/mobile/mobile-twap-history-list.tsx
 #: src/components/trade/positions/twap-history-table.tsx
 msgid "Highest / Lowest Price"
@@ -3742,8 +3798,8 @@ msgstr "現在 Hyperliquid では、このアカウントは紹介コード作�
 
 #: src/components/trade/mobile/mobile-twap-tab.tsx
 #: src/components/trade/positions/twap-tab.tsx
-msgid "Hyperliquid does not support pausing active TWAP orders."
-msgstr "Hyperliquid は稼働中の TWAP 注文の一時停止に対応していません。"
+#~ msgid "Hyperliquid does not support pausing active TWAP orders."
+#~ msgstr "Hyperliquid は稼働中の TWAP 注文の一時停止に対応していません。"
 
 #: src/components/staking/domain/staking-action-feedback.ts
 msgid "Hyperliquid history has not confirmed this operation. Do not submit it again."
@@ -4152,13 +4208,17 @@ msgid "Limit Buy"
 msgstr "指値買い"
 
 #: src/components/trade/mobile/mobile-position-card.tsx
-#: src/components/trade/positions/position-inline-actions.tsx
 #: src/components/trade/positions/position-limit-close-modal.tsx
 #: src/hooks/trade/use-position-limit-close-submit.ts
 msgid "Limit Close"
 msgstr "指値決済"
 
 #: src/components/trade/mobile/mobile-position-card.tsx
+msgid "Limit Close {displayName}"
+msgstr "{displayName} を指値決済"
+
+#: src/components/trade/positions/position-inline-actions.tsx
+msgctxt "Position row action"
 msgid "Limit Close {displayName}"
 msgstr "{displayName} を指値決済"
 
@@ -4407,6 +4467,10 @@ msgstr "損失"
 msgid "Low balance"
 msgstr "残高僅少"
 
+#: src/components/trade/mobile/mobile-position-sort.tsx
+msgid "Low to high"
+msgstr "低い順"
+
 #: src/components/earn/earn-view.tsx
 msgid "LTV"
 msgstr "LTV"
@@ -4526,6 +4590,7 @@ msgstr "マーク価格：証拠金の計算、未実現損益、清算、TP/SL 
 #: src/components/trade/mobile/mobile-orders-history-tab.tsx
 #: src/components/trade/mobile/mobile-orders-tab.tsx
 #: src/components/trade/mobile/mobile-position-card.tsx
+#: src/components/trade/mobile/mobile-position-sort.tsx
 #: src/components/trade/positions/orders-tab.tsx
 #: src/components/trade/positions/position-market-filter.tsx
 #: src/components/trade/positions/position-reverse-confirmation-modal.tsx
@@ -4564,7 +4629,6 @@ msgid "Market clicks currently close the full position immediately for this acco
 msgstr "現在、このアカウントとネットワークでは「成行」をクリックすると、ポジション全体を即時決済します。"
 
 #: src/components/trade/mobile/mobile-position-card.tsx
-#: src/components/trade/positions/position-inline-actions.tsx
 #: src/components/trade/positions/position-market-close-modal.tsx
 #: src/components/trade/positions/position-market-close-modal.tsx
 #: src/lib/trade/order-notification-copy.ts
@@ -4572,6 +4636,11 @@ msgid "Market Close"
 msgstr "成行決済"
 
 #: src/components/trade/mobile/mobile-position-card.tsx
+msgid "Market Close {displayName}"
+msgstr "{displayName} を成行決済"
+
+#: src/components/trade/positions/position-inline-actions.tsx
+msgctxt "Position row action"
 msgid "Market Close {displayName}"
 msgstr "{displayName} を成行決済"
 
@@ -5607,6 +5676,10 @@ msgstr "注文タイプ"
 msgid "Order Value"
 msgstr "注文金額"
 
+#: src/lib/errors/definitions/scale.ts
+msgid "Order value exceeds the amount entered"
+msgstr "注文金額が入力した金額を超えています"
+
 #: src/lib/errors/exchange-error-text.ts
 msgid "Order value must be at least {amount} {token}."
 msgstr "注文金額は {amount} {token} 以上にしてください。"
@@ -5715,13 +5788,13 @@ msgstr "一部約定 {progress}"
 
 #: src/components/trade/mobile/mobile-twap-tab.tsx
 #: src/components/trade/positions/twap-tab.tsx
-msgid "Pause"
-msgstr "一時停止"
+#~ msgid "Pause"
+#~ msgstr "一時停止"
 
 #: src/components/trade/mobile/mobile-twap-tab.tsx
 #: src/components/trade/positions/twap-tab.tsx
-msgid "Pause unavailable: Hyperliquid does not support pausing active TWAP orders."
-msgstr "一時停止は利用できません：Hyperliquid は稼働中の TWAP 注文の一時停止に対応していません。"
+#~ msgid "Pause unavailable: Hyperliquid does not support pausing active TWAP orders."
+#~ msgstr "一時停止は利用できません：Hyperliquid は稼働中の TWAP 注文の一時停止に対応していません。"
 
 #: src/components/funding-history/funding-history-page.tsx
 #: src/components/funding-history/funding-history-page.tsx
@@ -5858,7 +5931,7 @@ msgstr "表示確認用の仮のボールトデータです。"
 #: src/components/trade-history/trade-history-page.tsx
 #: src/components/trade/chart/use-tradingview-overlay-lines.ts
 #: src/components/trade/mobile/mobile-history-tab.tsx
-#: src/components/trade/mobile/mobile-position-card.tsx
+#: src/components/trade/mobile/mobile-position-sort.tsx
 #: src/components/trade/positions/history-tab.tsx
 #: src/components/trade/positions/history-tab.tsx
 #: src/components/vaults/vault-detail-view.tsx
@@ -5871,6 +5944,7 @@ msgstr "損益"
 msgid "PNL (Price Change %)"
 msgstr "損益（価格変動 %）"
 
+#: src/components/trade/mobile/mobile-position-card.tsx
 #: src/components/trade/positions/positions-tab.tsx
 msgid "PNL (ROE %)"
 msgstr "損益（ROE %）"
@@ -6002,12 +6076,17 @@ msgstr "ポジション TP/SL"
 msgid "Position TP/SL orders must be edited from the position controls."
 msgstr "ポジションの TP/SL 注文は、ポジションの操作欄から編集してください。"
 
+#: src/components/trade/mobile/mobile-position-sort.tsx
+msgid "Position value"
+msgstr "ポジション評価額"
+
 #: src/components/trade/mobile/mobile-position-card.tsx
 #: src/components/trade/positions/positions-tab.tsx
 msgid "Position Value"
 msgstr "ポジション評価額"
 
 #: src/components/trade/positions/position-close-all-modal.tsx
+#: src/components/trade/positions/positions-tab.tsx
 #: src/config/trade.ts
 msgid "Positions"
 msgstr "ポジション"
@@ -6152,6 +6231,8 @@ msgstr "{price} より低い価格"
 msgid "Price grouping"
 msgstr "価格の集約単位"
 
+#: src/components/trade/positions/position-tpsl-modal.tsx
+#: src/components/trade/positions/position-tpsl-modal.tsx
 #: src/lib/errors/definitions/price-tick.ts
 msgid "Price must be a multiple of the tick size, with at most 5 significant figures. E.g., {validPrice}"
 msgstr "価格は呼値単位の倍数で、有効数字は最大 5 桁にしてください。例：{validPrice}"
@@ -6839,6 +6920,10 @@ msgid "Reverse {displayName} position"
 msgstr "{displayName} ポジションをドテン"
 
 #: src/components/trade/positions/position-inline-actions.tsx
+msgctxt "Position row action"
+msgid "Reverse {displayName} position"
+msgstr "{displayName} ポジションをドテン"
+
 #: src/components/trade/positions/position-reverse-confirmation-modal.tsx
 #: src/hooks/trade/use-position-reverse-submit.ts
 msgid "Reverse Position"
@@ -6967,6 +7052,10 @@ msgstr "リスク/リワード"
 #: src/components/trade/mobile/mobile-twap-tab.tsx
 msgid "RO"
 msgstr "RO"
+
+#: src/components/trade/mobile/mobile-position-sort.tsx
+msgid "ROE"
+msgstr "ROE"
 
 #: src/components/leaderboard/leaderboard-view.tsx
 msgid "ROI"
@@ -7229,6 +7318,11 @@ msgstr "売り"
 msgid "Sell / Short"
 msgstr "売り / ショート"
 
+#: src/config/trade-panel-labels.ts
+msgctxt "phone order side"
+msgid "Sell / Short"
+msgstr "ショート"
+
 #: src/components/trade/components/spot-swap-modal.tsx
 #~ msgid "Sell amount"
 #~ msgstr "売却数量"
@@ -7312,6 +7406,18 @@ msgstr "損益を共有"
 #: src/components/trade/positions/position-row.tsx
 msgid "Share PNL for {displayName}"
 msgstr "{displayName} の損益を共有"
+
+#: src/components/trade/mobile/mobile-position-card.tsx
+msgid "Share PNL is currently unavailable."
+msgstr "現在、損益の共有は利用できません。"
+
+#: src/components/trade/mobile/mobile-position-card.tsx
+msgid "Share PNL is unavailable until the live mark price arrives."
+msgstr "リアルタイムのマーク価格を受信するまで、損益の共有は利用できません。"
+
+#: src/components/trade/mobile/mobile-position-card.tsx
+msgid "Share PNL is unavailable until this market has loaded."
+msgstr "この市場が読み込まれるまで、損益の共有は利用できません。"
 
 #: src/components/funding-history/funding-history-page.tsx
 #: src/components/trade/chart/use-tradingview-overlay-lines.ts
@@ -7435,7 +7541,6 @@ msgstr "データポイントは 1 件（<0>{latestValue}</0>）のみです。"
 #: src/components/trade/orderbook/orderbook-row.tsx
 #: src/components/trade/orderbook/trade-row.tsx
 #: src/components/trade/orderbook/trade-row.tsx
-#: src/components/trade/orderbook/trades-panel.tsx
 #: src/components/trade/positions/funding-tab.tsx
 #: src/components/trade/positions/history-tab.tsx
 #: src/components/trade/positions/history-tab.tsx
@@ -7491,6 +7596,11 @@ msgstr "合計数量に対して数量の偏りが大きすぎます"
 #: src/config/orderbook-labels.ts
 msgid "Size unit"
 msgstr "数量の単位"
+
+#: src/components/trade/positions/position-row.tsx
+msgctxt "Position stop-loss price label"
+msgid "SL"
+msgstr "SL"
 
 #: src/components/trade/tradebox/trade-form-tp-sl.tsx
 #: src/lib/errors/definitions/tpsl.ts
@@ -7585,6 +7695,42 @@ msgstr "リーダーボードを並べ替え"
 #: src/components/funding-comparison/funding-comparison-view.tsx
 msgid "Sort markets"
 msgstr "市場を並べ替え"
+
+#: src/components/trade/mobile/mobile-position-sort.tsx
+msgid "Sort positions: Default"
+msgstr "ポジションの並べ替え：デフォルト"
+
+#: src/components/trade/mobile/mobile-position-sort.tsx
+msgid "Sort positions: Market, A to Z"
+msgstr "ポジションの並べ替え：市場、A → Z"
+
+#: src/components/trade/mobile/mobile-position-sort.tsx
+msgid "Sort positions: Market, Z to A"
+msgstr "ポジションの並べ替え：市場、Z → A"
+
+#: src/components/trade/mobile/mobile-position-sort.tsx
+msgid "Sort positions: PNL, high to low"
+msgstr "ポジションの並べ替え：損益、高い順"
+
+#: src/components/trade/mobile/mobile-position-sort.tsx
+msgid "Sort positions: PNL, low to high"
+msgstr "ポジションの並べ替え：損益、低い順"
+
+#: src/components/trade/mobile/mobile-position-sort.tsx
+msgid "Sort positions: Position value, high to low"
+msgstr "ポジションの並べ替え：ポジション評価額、高い順"
+
+#: src/components/trade/mobile/mobile-position-sort.tsx
+msgid "Sort positions: Position value, low to high"
+msgstr "ポジションの並べ替え：ポジション評価額、低い順"
+
+#: src/components/trade/mobile/mobile-position-sort.tsx
+msgid "Sort positions: ROE, high to low"
+msgstr "ポジションの並べ替え：ROE、高い順"
+
+#: src/components/trade/mobile/mobile-position-sort.tsx
+msgid "Sort positions: ROE, low to high"
+msgstr "ポジションの並べ替え：ROE、低い順"
 
 #. placeholder {0}: getColumnSortLabel(sorting[0].id)
 #: src/components/trade/chart/token-selector-content.tsx
@@ -7824,6 +7970,10 @@ msgstr "逆指値指値"
 #: src/domain/trade/order-confirmation.ts
 msgid "Stop Loss"
 msgstr "損切り"
+
+#: src/components/trade/mobile/mobile-position-card.tsx
+msgid "Stop loss {stopLossPrice}"
+msgstr "損切り {stopLossPrice}"
 
 #: src/components/trade/positions/position-tpsl-modal.tsx
 msgid "Stop loss limit"
@@ -8100,6 +8250,14 @@ msgstr "システムによる確定 · ハッシュなし"
 msgid "Take Profit"
 msgstr "利確"
 
+#: src/components/trade/mobile/mobile-position-card.tsx
+msgid "Take profit {takeProfitPrice}"
+msgstr "利確 {takeProfitPrice}"
+
+#: src/components/trade/mobile/mobile-position-card.tsx
+msgid "Take profit {takeProfitPrice}, stop loss {stopLossPrice}"
+msgstr "利確 {takeProfitPrice}、損切り {stopLossPrice}"
+
 #: src/config/trade-panel-labels.ts
 msgid "Take Profit / Stop Loss"
 msgstr "利確 / 損切り"
@@ -8291,6 +8449,7 @@ msgid "The Arbitrum transaction was submitted, but Circle status is temporarily 
 msgstr "Arbitrum トランザクションは送信されましたが、Circle の状況を一時的に取得できません。ページに戻ると追跡を再開します。"
 
 #: src/components/trade/tradebox/cctp-deposit-tracking-notifier.tsx
+#: src/components/trade/tradebox/cctp-deposit-tracking-notifier.tsx
 #: src/components/trade/tradebox/deposit-modal.tsx
 #: src/components/trade/tradebox/deposit-modal.tsx
 #: src/components/trade/tradebox/embedded-deposit-auto-bridge.tsx
@@ -8414,6 +8573,7 @@ msgid "The minimum supply is $1."
 msgstr "最低預入額は $1 です。"
 
 #: src/components/trade/order-reconciliation.tsx
+#: src/components/trade/order-reconciliation.tsx
 msgid "The modification was not confirmed. Review the order before retrying."
 msgstr "変更を確認できませんでした。再試行する前に注文を確認してください。"
 
@@ -8463,6 +8623,10 @@ msgstr "最新データで注文の更新を確認できませんでした。再
 #: src/lib/errors/exchange-error-text.ts
 msgid "The order was never placed, was already canceled, or has filled."
 msgstr "注文は発注されていないか、すでにキャンセルまたは約定しています。"
+
+#: src/lib/trade/order-submission-feedback.ts
+msgid "The order was not sent because the order form closed first. Review the order and submit it again."
+msgstr "注文フォームが先に閉じられたため、注文は送信されませんでした。注文を確認して再送信してください。"
 
 #: src/lib/errors/exchange-error-text.ts
 msgid "The order would exceed the maximum position size at the current leverage."
@@ -8546,6 +8710,7 @@ msgstr "更新されたボールトの識別情報が、確認した操作と一
 msgid "The regional availability check expired before signing. This referral request was not submitted."
 msgstr "署名前に地域別の利用可否の確認が期限切れになりました。この紹介リクエストは送信されていません。"
 
+#: src/components/api-wallet/use-api-wallet-controller.ts
 #: src/lib/errors/action-error.ts
 msgid "The request could not be completed. Try again."
 msgstr "リクエストを完了できませんでした。再試行してください。"
@@ -8763,6 +8928,10 @@ msgid "This bridge was interrupted by a page reload. Retry to resume status trac
 msgstr "ページの再読み込みによりブリッジが中断されました。再試行して状況追跡を再開してください。"
 
 #: src/lib/errors/action-error.ts
+msgid "This browser cannot safely coordinate builder fee approvals across tabs. Check site storage or use a supported browser."
+msgstr "このブラウザーでは、複数のタブ間でビルダー手数料の承認を安全に管理できません。サイトのストレージ設定を確認するか、対応ブラウザーを使用してください。"
+
+#: src/lib/errors/action-error.ts
 msgid "This browser cannot safely coordinate funds operations across tabs. Use a supported browser."
 msgstr "このブラウザーでは、タブ間で安全に資金操作を調整できません。対応ブラウザーをご利用ください。"
 
@@ -8816,6 +8985,10 @@ msgstr "このガス代不要の署名は、高速取引用の専用 API ウォ�
 #: src/components/vaults/vaults-list.tsx
 msgid "This is a definitive empty result for the selected filter."
 msgstr "選択したフィルターの結果は、空であることが確認されています。"
+
+#: src/components/trade/positions/send-modal.tsx
+msgid "This is a HyperCore system address used for transfers to HyperEVM. Send cannot transfer to it."
+msgstr "これは HyperEVM への転送に使われる HyperCore のシステムアドレスです。「送金」ではこのアドレスに送れません。"
 
 #: src/components/trade/components/mobile-agent-qr-scanner.tsx
 msgid "This is a WalletConnect QR. Scan the Link Desktop Wallet QR instead."
@@ -8892,6 +9065,7 @@ msgstr "このスマートフォンはデスクトップで承認した取引キ
 
 #: src/components/trade/positions/position-limit-close-modal.tsx
 #: src/components/trade/positions/position-market-close-modal.tsx
+#: src/components/trade/positions/position-reverse-confirmation-controller.tsx
 msgid "This position changed sides. Close and reopen this dialog before submitting."
 msgstr "このポジションの売買方向が変わりました。送信する前にダイアログを閉じて開き直してください。"
 
@@ -8906,6 +9080,7 @@ msgstr "このポジションが変更されました。「最大」を再度使
 
 #: src/components/trade/positions/position-limit-close-modal.tsx
 #: src/components/trade/positions/position-market-close-modal.tsx
+#: src/components/trade/positions/position-reverse-confirmation-controller.tsx
 msgid "This position is no longer open."
 msgstr "このポジションはすでに決済されています。"
 
@@ -9093,7 +9268,11 @@ msgstr "リクエストが多すぎます。しばらく待ってから再試行
 #: src/components/trade/orderbook/orderbook-hover-tooltip.tsx
 #: src/components/trade/orderbook/orderbook-row.tsx
 #: src/components/trade/positions/balances-tab.tsx
+msgid "Total"
+msgstr "合計"
+
 #: src/config/orderbook-labels.ts
+msgctxt "Order book column"
 msgid "Total"
 msgstr "合計"
 
@@ -9150,6 +9329,25 @@ msgstr "ロック総額"
 msgid "Total volume"
 msgstr "総取引高"
 
+#: src/components/trade/positions/position-row.tsx
+msgctxt "Position take-profit price label"
+msgid "TP"
+msgstr "TP"
+
+#: src/components/trade/positions/position-row.tsx
+msgid "TP {tpDisplay} SL {slDisplay}"
+msgstr "TP {tpDisplay} SL {slDisplay}"
+
+#: src/config/trade.ts
+msgctxt "Compact order type"
+msgid "TP Limit"
+msgstr "利確指値"
+
+#: src/config/trade.ts
+msgctxt "Compact order type"
+msgid "TP Market"
+msgstr "利確成行"
+
 #: src/components/trade/tradebox/trade-form-tp-sl.tsx
 #: src/lib/errors/definitions/tpsl.ts
 msgid "TP must be above entry"
@@ -9178,6 +9376,7 @@ msgid "TP/SL"
 msgstr "TP/SL"
 
 #: src/components/trade/mobile/mobile-position-card.tsx
+#: src/components/trade/positions/position-row.tsx
 msgid "TP/SL for {displayName}"
 msgstr "{displayName} の TP/SL"
 
@@ -9292,6 +9491,7 @@ msgid "Trading data changed before the order modification could be submitted."
 msgstr "注文変更を送信する前に取引データが変更されました。"
 
 #: src/components/trade/positions/position-isolated-margin-modal.tsx
+#: src/components/trade/positions/position-reverse-confirmation-controller.tsx
 #: src/components/trade/positions/position-tpsl-modal.tsx
 #: src/components/trade/positions/position-tpsl-modal.tsx
 #: src/components/trade/positions/position-tpsl-modal.tsx
@@ -9308,6 +9508,7 @@ msgstr "これらの市場での取引には、流動性の低さ、高い価格
 msgid "Trading is not activated on this account yet. Deposit and place a first order on this desktop to finish trading authorization, then link your phone."
 msgstr "このアカウントでは取引がまだ有効化されていません。このデスクトップで入金と初回注文を行って取引承認を完了してから、スマートフォンをリンクしてください。"
 
+#: src/components/trade/mobile/mobile-positions-tab.tsx
 #: src/components/trade/mobile/mobile-trade-view.tsx
 #: src/config/trade-panel-labels.ts
 #: src/lib/geo/trading-region.ts
@@ -9699,6 +9900,7 @@ msgstr "現在の Hyperliquid 出金経路を確認できません。"
 msgid "Unable to verify withdrawal eligibility. Request was not submitted."
 msgstr "出金資格を確認できません。リクエストは送信されていません。"
 
+#: src/components/trade/mobile/mobile-market-bar.tsx
 #: src/components/trade/positions/position-reverse-confirmation-modal.tsx
 #: src/components/trade/tradebox/account-mode-modal.tsx
 #: src/components/vaults/vault-detail-view.tsx
@@ -9882,8 +10084,8 @@ msgid "USDC"
 msgstr "USDC"
 
 #: src/components/trade/positions/position-isolated-margin-modal.tsx
-msgid "USDC Amount"
-msgstr "USDC 金額"
+#~ msgid "USDC Amount"
+#~ msgstr "USDC 金額"
 
 #: src/components/trade/tradebox/embedded-deposit-auto-bridge.tsx
 msgid "USDC deposit confirmed on Arbitrum"
@@ -10657,3 +10859,7 @@ msgstr "トランザクションを処理中です"
 #: src/lib/trade/privy-fiat-funding-feedback.ts
 msgid "Your wallet session changed, so the card purchase did not open. Reconnect your wallet and try again."
 msgstr "ウォレットのセッションが変わったため、カード購入画面は開きませんでした。ウォレットを再接続して再試行してください。"
+
+#: src/components/trade/mobile/mobile-position-sort.tsx
+msgid "Z to A"
+msgstr "Z → A"

@@ -38,6 +38,8 @@ export const SIDE_LABELS = {
 	sell: msg`Sell`,
 	long: msg`Long`,
 	short: msg`Short`,
+	phoneBuyLong: msg({ message: "Buy / Long", context: "phone order side" }),
+	phoneSellShort: msg({ message: "Sell / Short", context: "phone order side" }),
 	buyLong: msg`Buy Long`,
 	sellShort: msg`Sell Short`,
 };

@@ -35,11 +35,20 @@ type GlobalModal =
 	| { type: "mobileSync" }
 	| { type: "swap"; fromToken: string; toToken?: string; mode: SwapMode }
 	| { type: "commandMenu" }
-	| { type: "positionMarketClose"; session: PositionMarketCloseSession }
 	| null;
 
-type OrdinaryGlobalModal = Exclude<GlobalModal, null | { type: "positionMarketClose" }>;
+type OrdinaryGlobalModal = Exclude<GlobalModal, null>;
 type OrdinaryGlobalModalType = OrdinaryGlobalModal["type"];
+type GlobalModalType = OrdinaryGlobalModalType | "positionMarketClose";
+
+/**
+ * A Market Close session lives beside the ordinary modal: it is the visible modal only while its confirmation
+ * dialog is shown. Once dismissed (or opened direct) it runs in the background and no longer blocks the page.
+ */
+interface PositionMarketCloseSlot {
+	session: PositionMarketCloseSession;
+	opening: number;
+}
 
 interface DepositActions {
 	open: (tab?: DepositTab) => void;
@@ -106,6 +115,9 @@ export interface PositionMarketCloseActions extends Omit<PositionMarketCloseStor
 
 interface GlobalModalState {
 	modal: GlobalModal;
+	/** The open sequence of `modal`'s opening. */
+	modalOpening: number;
+	positionMarketClose: PositionMarketCloseSlot | null;
 	/** Counts every open, so two openings of the same modal type are told apart; a tab change is not an open. */
 	openSequence: number;
 	depositActions: DepositActions;
@@ -128,20 +140,36 @@ function createPositionMarketCloseSessionId(): string {
 	return `position-market-close:${Date.now()}:${fallbackSessionSequence}`;
 }
 
-function isPositionMarketCloseModal(
-	modal: GlobalModal,
-): modal is Extract<GlobalModal, { type: "positionMarketClose" }> {
-	return modal?.type === "positionMarketClose";
+function isPositionMarketCloseVisible(slot: PositionMarketCloseSlot | null): slot is PositionMarketCloseSlot {
+	return slot?.session.presentation === "confirmation";
+}
+
+function updatePositionMarketCloseSession(
+	state: GlobalModalState,
+	sessionId: string,
+	update: (session: PositionMarketCloseSession) => PositionMarketCloseSession | null,
+): Partial<GlobalModalState> | GlobalModalState {
+	const slot = state.positionMarketClose;
+	if (slot?.session.sessionId !== sessionId) return state;
+	const session = update(slot.session);
+	if (session === slot.session) return state;
+	return { positionMarketClose: session ? { ...slot, session } : null };
 }
 
 const useGlobalModalStore = create<GlobalModalState>((set) => {
 	const close = (type: OrdinaryGlobalModalType) =>
 		set((state) => (state.modal?.type === type ? { modal: null } : state));
 	const open = (modal: OrdinaryGlobalModal) =>
-		set((state) => (isPositionMarketCloseModal(state.modal) ? state : { modal, openSequence: state.openSequence + 1 }));
+		set((state) => {
+			if (isPositionMarketCloseVisible(state.positionMarketClose)) return state;
+			const openSequence = state.openSequence + 1;
+			return { modal, modalOpening: openSequence, openSequence };
+		});
 
 	return {
 		modal: null,
+		modalOpening: 0,
+		positionMarketClose: null,
 		openSequence: 0,
 		depositActions: {
 			open: (tab = "deposit") => open({ type: "deposit", tab }),
@@ -184,12 +212,14 @@ const useGlobalModalStore = create<GlobalModalState>((set) => {
 				const sessionId = createPositionMarketCloseSessionId();
 				let didOpen = false;
 				set((state) => {
-					if (isPositionMarketCloseModal(state.modal)) return state;
+					if (state.positionMarketClose) return state;
 					didOpen = true;
+					const openSequence = state.openSequence + 1;
 					return {
-						openSequence: state.openSequence + 1,
-						modal: {
-							type: "positionMarketClose",
+						openSequence,
+						...(presentation === "confirmation" ? { modal: null } : {}),
+						positionMarketClose: {
+							opening: openSequence,
 							session: {
 								sessionId,
 								owner: owner as `0x${string}`,
@@ -205,64 +235,48 @@ const useGlobalModalStore = create<GlobalModalState>((set) => {
 				return didOpen ? sessionId : null;
 			},
 			close: (sessionId) =>
-				set((state) => {
-					if (!isPositionMarketCloseModal(state.modal)) return state;
-					if (
-						state.modal.session.sessionId !== sessionId ||
-						(state.modal.session.phase !== "idle" && state.modal.session.phase !== "reconciling")
-					) {
-						return state;
-					}
-					return { modal: null };
-				}),
+				set((state) =>
+					updatePositionMarketCloseSession(state, sessionId, (session) =>
+						session.phase === "idle" || session.phase === "reconciling" ? null : session,
+					),
+				),
 			setSizingIntent: (sessionId, sizingIntent) =>
-				set((state) => {
-					if (!isPositionMarketCloseModal(state.modal)) return state;
-					if (state.modal.session.sessionId !== sessionId || state.modal.session.phase !== "idle") return state;
-					const currentSizingIntent = state.modal.session.sizingIntent;
-					const isSameSizingIntent =
-						currentSizingIntent.kind === sizingIntent.kind &&
-						(currentSizingIntent.kind === "max" ||
-							(sizingIntent.kind !== "max" && currentSizingIntent.value === sizingIntent.value));
-					if (isSameSizingIntent) return state;
-					return {
-						modal: {
-							...state.modal,
-							session: { ...state.modal.session, sizingIntent },
-						},
-					};
-				}),
+				set((state) =>
+					updatePositionMarketCloseSession(state, sessionId, (session) => {
+						if (session.phase !== "idle") return session;
+						const currentSizingIntent = session.sizingIntent;
+						const isSameSizingIntent =
+							currentSizingIntent.kind === sizingIntent.kind &&
+							(currentSizingIntent.kind === "max" ||
+								(sizingIntent.kind !== "max" && currentSizingIntent.value === sizingIntent.value));
+						return isSameSizingIntent ? session : { ...session, sizingIntent };
+					}),
+				),
 			updatePhase: (sessionId, phase) =>
-				set((state) => {
-					if (!isPositionMarketCloseModal(state.modal) || state.modal.session.sessionId !== sessionId) return state;
-					return {
-						modal: {
-							...state.modal,
-							session: { ...state.modal.session, phase },
-						},
-					};
-				}),
+				set((state) => updatePositionMarketCloseSession(state, sessionId, (session) => ({ ...session, phase }))),
 			dismiss: (sessionId) =>
-				set((state) => {
-					if (!isPositionMarketCloseModal(state.modal) || state.modal.session.sessionId !== sessionId) return state;
-					if (state.modal.session.phase !== "idle" || state.modal.session.presentation !== "confirmation") return state;
-					return {
-						modal: {
-							...state.modal,
-							session: { ...state.modal.session, presentation: "dismissed" },
-						},
-					};
-				}),
+				set((state) =>
+					updatePositionMarketCloseSession(state, sessionId, (session) =>
+						session.phase !== "idle" || session.presentation !== "confirmation"
+							? session
+							: { ...session, presentation: "dismissed" },
+					),
+				),
 		},
 	};
 });
 
-export function useGlobalModalType() {
-	return useGlobalModalStore((s) => s.modal?.type ?? null);
+export function useGlobalModalType(): GlobalModalType | null {
+	return useGlobalModalStore((s) =>
+		isPositionMarketCloseVisible(s.positionMarketClose) ? "positionMarketClose" : (s.modal?.type ?? null),
+	);
 }
 
-function getOpening(state: Pick<GlobalModalState, "modal" | "openSequence">): string | null {
-	return state.modal ? `${state.modal.type}:${state.openSequence}` : null;
+function getOpening(state: Pick<GlobalModalState, "modal" | "modalOpening" | "positionMarketClose">): string | null {
+	if (isPositionMarketCloseVisible(state.positionMarketClose)) {
+		return `positionMarketClose:${state.positionMarketClose.opening}`;
+	}
+	return state.modal ? `${state.modal.type}:${state.modalOpening}` : null;
 }
 
 /** One opening of a global modal: its type and open sequence, or `null` when none is open. */
@@ -351,24 +365,24 @@ export function useCommandMenuActions() {
 }
 
 export function usePositionMarketCloseSession(): PositionMarketCloseSession | null {
-	return useGlobalModalStore((state) => (state.modal?.type === "positionMarketClose" ? state.modal.session : null));
+	return useGlobalModalStore((state) => state.positionMarketClose?.session ?? null);
 }
 
 export function usePositionMarketClosePhase(): PositionMarketClosePhase {
-	return useGlobalModalStore((state) =>
-		state.modal?.type === "positionMarketClose" ? state.modal.session.phase : "idle",
-	);
+	return useGlobalModalStore((state) => state.positionMarketClose?.session.phase ?? "idle");
 }
 
 /**
  * The positions tables only need to know which asset currently has an in-flight
- * close. Keeping this selector scalar prevents idle sizing edits from
- * invalidating every rendered position row.
+ * close for the account and network they show. Keeping this selector scalar
+ * prevents idle sizing edits from invalidating every rendered position row.
  */
-export function usePendingPositionMarketCloseAssetId(): number | null {
+export function usePendingPositionMarketCloseAssetId(identity: PositionMarketCloseIdentity | null): number | null {
 	return useGlobalModalStore((state) => {
-		if (state.modal?.type !== "positionMarketClose" || state.modal.session.phase === "idle") return null;
-		return state.modal.session.position.assetId;
+		const session = state.positionMarketClose?.session;
+		if (!session || !identity || session.phase === "idle") return null;
+		if (session.owner !== identity.owner.toLowerCase() || session.env !== identity.env) return null;
+		return session.position.assetId;
 	});
 }
 
@@ -387,8 +401,7 @@ export function usePositionMarketCloseActions(): PositionMarketCloseActions {
 }
 
 export function getPositionMarketCloseModal(): PositionMarketCloseSession | null {
-	const modal = useGlobalModalStore.getState().modal;
-	return modal?.type === "positionMarketClose" ? modal.session : null;
+	return useGlobalModalStore.getState().positionMarketClose?.session ?? null;
 }
 
 export function getPositionMarketCloseActions(): PositionMarketCloseStoreActions {

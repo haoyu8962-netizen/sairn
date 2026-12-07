@@ -27,7 +27,7 @@ export function TradeControlButtonView({
 	className,
 	...props
 }: Props) {
-	const labelClass = "w-full min-w-0 truncate text-3xs leading-snug text-trading-panel-subtle";
+	const labelClass = "min-w-0 self-stretch truncate text-3xs leading-snug text-trading-panel-subtle";
 	return (
 		<button
 			type="button"
@@ -43,7 +43,7 @@ export function TradeControlButtonView({
 		>
 			<span className={cn(labelClass, labelCompact !== undefined && "trade-card-label-full")}>{labelFull}</span>
 			{labelCompact !== undefined && <span className={cn(labelClass, "trade-card-label-compact")}>{labelCompact}</span>}
-			<span className="flex w-full min-w-0 items-center gap-0.5 text-2sm font-semibold text-trading-panel-fg">
+			<span className="flex min-w-0 items-center gap-0.5 self-stretch text-2sm font-semibold text-trading-panel-fg">
 				{loading && <SpinnerGapIcon className={cn("size-3 shrink-0", spinnerClassName)} />}
 				<span
 					className={cn(valueCompact !== undefined && "trade-account-value-full", "min-w-0 truncate", valueClassName)}

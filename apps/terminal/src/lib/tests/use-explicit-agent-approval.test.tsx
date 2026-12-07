@@ -2,6 +2,7 @@
 
 import { createHash } from "node:crypto";
 import { i18n } from "@lingui/core";
+import { HttpRequestError } from "@nktkas/hyperliquid";
 import { createExchangeClient } from "@sairn/hl-react/clients";
 import { ExchangeActionDeadlineError } from "@sairn/hl-react/internal/exchange/request-scheduler";
 import * as session from "@sairn/hl-react/signing/agent-registration-session";
@@ -10,7 +11,9 @@ import { act, createElement } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { generatePrivateKey, privateKeyToAccount } from "viem/accounts";
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { getExplicitApprovalDelivery } from "@/hooks/wallet/explicit-approval-delivery";
 import type { ExplicitAgentApproval } from "@/hooks/wallet/use-explicit-agent-approval";
+import { isWalletRejectionError } from "@/lib/errors/action-error";
 import { formatTransferError } from "@/lib/errors/format";
 import { LocalizedActionError } from "@/lib/errors/localized-action-error";
 import { getNumberFormatters } from "@/lib/format";
@@ -1296,5 +1299,96 @@ describe("useExplicitAgentApproval", () => {
 		expect(testState.isRegistrationLeaseCurrent).toHaveBeenCalledWith(
 			expect.objectContaining({ epoch: expect.objectContaining({ env: "Mainnet", owner: OWNER }) }),
 		);
+	});
+
+	describe("how far a failed approval got", () => {
+		async function failure(start: () => Promise<unknown>): Promise<unknown> {
+			let caught: unknown;
+			await act(async () => {
+				caught = await start().then(
+					() => undefined,
+					(error: unknown) => error,
+				);
+			});
+			if (caught === undefined) throw new Error("Agent approval did not fail");
+			return caught;
+		}
+
+		function signThenSubmit(signed: Promise<void>) {
+			testState.createExchangeClient.mockImplementation(
+				(_signer: unknown, _isTestnet: boolean, _cacheKey: undefined, transport: TestTransport) => ({
+					approveAgent: async () => {
+						await signed;
+						if (!testState.beforeSubmit) throw new Error("Missing pre-submit guard");
+						await testState.beforeSubmit();
+						return transport.request("exchange", { action: "approveAgent" });
+					},
+				}),
+			);
+		}
+
+		it("records a legal refusal before the signature as not sent", async () => {
+			testState.enforceLegalActions = true;
+			testState.verifyLegalActionAllowed.mockRejectedValueOnce(new Error("Legal access unavailable"));
+			const hook = await renderApprovalHook();
+
+			const error = await failure(() =>
+				hook.mutateAsync({ agentAddress: AGENT, agentName: "sairn" }, { registrationPublicKey: AGENT }),
+			);
+
+			expect(getExplicitApprovalDelivery(error)).toBe("not-sent");
+			expect(testState.createPrivyAgentSigner).not.toHaveBeenCalled();
+		});
+
+		it("records a wallet that stopped resolving to the owner while it signed as not sent", async () => {
+			const signed = createDeferred<void>();
+			signThenSubmit(signed.promise);
+			const hook = await renderApprovalHook();
+			let request: Promise<unknown> | undefined;
+			await act(async () => {
+				request = hook.mutateAsync({ agentAddress: AGENT, agentName: "sairn" }, { registrationPublicKey: AGENT });
+				await vi.waitFor(() => expect(testState.beforeSubmit).toBeTypeOf("function"));
+			});
+			if (!request) throw new Error("Agent approval did not start");
+
+			testState.hasWalletAccess = false;
+			await renderApprovalHook();
+			signed.resolve();
+			const pending = request;
+			const error = await failure(() => pending);
+
+			expect(error).toBeInstanceOf(LocalizedActionError);
+			expect(getExplicitApprovalDelivery(error)).toBe("not-sent");
+			expect(testState.transportRequest).not.toHaveBeenCalled();
+		});
+
+		it("records a submission the registration lease refused as not sent", async () => {
+			testState.startRegistrationSubmission.mockResolvedValue({ status: "invalidated" });
+			mockSubmittingClient();
+			const hook = await renderApprovalHook();
+
+			const error = await failure(() =>
+				hook.mutateAsync({ agentAddress: AGENT, agentName: "sairn" }, { registrationPublicKey: AGENT }),
+			);
+
+			expect(getExplicitApprovalDelivery(error)).toBe("not-sent");
+			expect(testState.transportRequest).not.toHaveBeenCalled();
+		});
+
+		it("records a request handed to the transport as maybe sent, even when its error reads like a rejection", async () => {
+			testState.transportRequest.mockRejectedValueOnce(
+				new HttpRequestError({ detail: "502 Bad Gateway - user rejected the request" }),
+			);
+			mockSubmittingClient();
+			const hook = await renderApprovalHook();
+
+			const error = await failure(() =>
+				hook.mutateAsync({ agentAddress: AGENT, agentName: "sairn" }, { registrationPublicKey: AGENT }),
+			);
+
+			expect(testState.transportRequest).toHaveBeenCalledOnce();
+			expect(isWalletRejectionError(error)).toBe(true);
+			expect(getExplicitApprovalDelivery(error)).toBe("maybe-sent");
+		});
 	});
 });

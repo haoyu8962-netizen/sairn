@@ -1,4 +1,5 @@
 import { useLingui } from "@lingui/react/macro";
+import { WarningIcon } from "@phosphor-icons/react";
 import { AdaptiveModal, ModalContent, ModalDescription, ModalFooter, ModalHeader, ModalTitle } from "@sairn/ui";
 import { type ReactNode, useId } from "react";
 import { useIsMobile } from "@/hooks/use-mobile";
@@ -12,6 +13,7 @@ export interface PositionReverseConfirmationModalProps {
 	marketLabel: string;
 	currentDirection: PositionReverseDirection;
 	reverseSizeLabel: string;
+	notice?: string;
 	isConfirmDisabled?: boolean;
 	onOpenChange: (open: boolean) => void;
 	onConfirm: () => void;
@@ -22,6 +24,7 @@ export function PositionReverseConfirmationModal({
 	marketLabel,
 	currentDirection,
 	reverseSizeLabel,
+	notice,
 	isConfirmDisabled = false,
 	onOpenChange,
 	onConfirm,
@@ -97,6 +100,17 @@ export function PositionReverseConfirmationModal({
 						separated
 					/>
 				</dl>
+
+				{notice && (
+					<div
+						role="alert"
+						aria-live="assertive"
+						className="flex items-start gap-2 rounded-16 border border-stroke-error-weak bg-error-soft px-3 py-2.5 text-xs text-error"
+					>
+						<WarningIcon className="mt-0.5 size-3.5 shrink-0 text-icon-error" weight="fill" aria-hidden="true" />
+						<span className="leading-relaxed">{notice}</span>
+					</div>
+				)}
 
 				<p
 					id={unavailableDescriptionId}

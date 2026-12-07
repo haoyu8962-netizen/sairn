@@ -11,6 +11,7 @@ import {
 	resolvePositionMarketClosePercent,
 	resolvePositionMarketCloseSize,
 } from "@/domain/trade/position-market-close";
+import { useFundsSessionHold } from "@/hooks/trade/use-funds-session-hold";
 import { useHip3DisclaimerRequirement } from "@/hooks/trade/use-hip3-disclaimer";
 import { useHip3DisclaimerPresentation } from "@/hooks/trade/use-hip3-disclaimer-presentation";
 import {
@@ -19,9 +20,12 @@ import {
 } from "@/hooks/trade/use-position-limit-close-submit";
 import { useLingeringValue } from "@/hooks/use-lingering-value";
 import { useIsMobile } from "@/hooks/use-mobile";
+import { useHeldWhileResolving } from "@/hooks/wallet/use-held-while-resolving";
+import { useWalletSession } from "@/hooks/wallet/use-wallet-session";
 import { cn } from "@/lib/cn";
 import { szDecimalsToPriceDecimals, useNumberFormat } from "@/lib/format";
 import { useHyperliquid, useMarketsInfo, useUserPositions } from "@/lib/hyperliquid";
+import { formatCollateralAmount, getCollateralPriceStyle, getCollateralSymbol } from "@/lib/trade/collateral-amount";
 import { toBig } from "@/lib/trade/numbers";
 import { createPositionCloseSizingViewModel } from "@/lib/trade/position-close-sizing-presentation";
 import { getPositionMarketCloseErrorMessage } from "@/lib/trade/position-market-close-errors";
@@ -35,16 +39,17 @@ import { PositionCloseDialogHeader } from "./position-close-dialog-header";
 import { PositionCloseDialogShell } from "./position-close-dialog-shell";
 import { PositionCloseSizingControls } from "./position-close-sizing-controls";
 import { PositionCloseSummary, type PositionCloseSummaryItem } from "./position-close-summary";
-import type { LimitClosePositionData } from "./position-dialog-types";
+import type { LimitClosePositionData, LimitClosePositionTarget } from "./position-dialog-types";
 
 interface Props {
 	session: PositionLimitCloseSession | null;
 	onSessionEnd: (sessionId: string) => void;
+	onSessionSubmit?: (sessionId: string) => void;
 }
 
 const DIALOG_EXIT_MS = 250;
 
-export function PositionLimitCloseModal({ session, onSessionEnd }: Props) {
+export function PositionLimitCloseModal({ session, onSessionEnd, onSessionSubmit }: Props) {
 	const displayedSession = useLingeringValue(session, DIALOG_EXIT_MS);
 	if (!displayedSession) return null;
 	return (
@@ -55,15 +60,15 @@ export function PositionLimitCloseModal({ session, onSessionEnd }: Props) {
 			onOpenChange={(open) => {
 				if (!open) onSessionEnd(displayedSession.sessionId);
 			}}
+			onSubmitStart={() => onSessionSubmit?.(displayedSession.sessionId)}
 		/>
 	);
 }
 
-function PositionLimitCloseModalSession({ position, open, onOpenChange }: BodyProps) {
-	const { clientKey, env } = useHyperliquid();
+function PositionLimitCloseModalSession({ position, open, onOpenChange, onSubmitStart }: SessionProps) {
 	const openingTarget = useRef<PositionLimitCloseTarget>({
-		owner: clientKey === "disconnected" ? clientKey : clientKey.toLowerCase(),
-		env,
+		owner: position.owner.toLowerCase(),
+		env: position.env,
 		coin: position.coin,
 		dex: position.dex,
 		assetId: position.assetId,
@@ -92,6 +97,7 @@ function PositionLimitCloseModalSession({ position, open, onOpenChange }: BodyPr
 			openingTarget={openingTarget}
 			open={open}
 			onOpenChange={onOpenChange}
+			onSubmitStart={onSubmitStart}
 		/>
 	);
 }
@@ -102,13 +108,23 @@ interface BodyProps {
 	onOpenChange: (open: boolean) => void;
 }
 
-interface ModalBodyProps extends BodyProps {
-	openingTarget: PositionLimitCloseTarget;
+interface SessionProps {
+	position: LimitClosePositionTarget;
+	open: boolean;
+	onOpenChange: (open: boolean) => void;
+	onSubmitStart: () => void;
 }
 
-function PositionLimitCloseModalBody({ position, openingTarget, open, onOpenChange }: ModalBodyProps) {
-	const { clientKey, env } = useHyperliquid();
-	const { formatPrice, formatToken, formatUSD } = useNumberFormat();
+interface ModalBodyProps extends BodyProps {
+	openingTarget: PositionLimitCloseTarget;
+	onSubmitStart: () => void;
+}
+
+function PositionLimitCloseModalBody({ position, openingTarget, open, onOpenChange, onSubmitStart }: ModalBodyProps) {
+	const { clientKey: liveClientKey, env } = useHyperliquid();
+	const { isResolving } = useWalletSession();
+	const clientKey = useHeldWhileResolving(liveClientKey, useFundsSessionHold());
+	const { formatPrice, formatQuoteAmount, formatToken, formatUSD } = useNumberFormat();
 	const { t } = useLingui();
 	const isMobile = useIsMobile();
 	const userPositions = useUserPositions();
@@ -148,6 +164,7 @@ function PositionLimitCloseModalBody({ position, openingTarget, open, onOpenChan
 		? (livePosition?.szi ?? position.signedPositionSize)
 		: position.signedPositionSize;
 	const positionStatus = getPositionStatus({
+		isSessionResolving: isResolving,
 		isLoading: userPositions.isLoading,
 		hasError: userPositions.hasError,
 		isStale: userPositions.isStale,
@@ -204,13 +221,18 @@ function PositionLimitCloseModalBody({ position, openingTarget, open, onOpenChan
 	const helperId = `position-limit-close-helper-${position.assetId}`;
 	const priceInputId = `position-limit-close-price-${position.assetId}`;
 	const sizeSymbol = marketInfo?.shortName ?? position.coin.split(":").pop() ?? position.coin;
-	const entryPx = livePosition?.entryPx ?? position.entryPx;
-	const estimatedPnl = estimatePositionLimitClosePnl({
-		signedPositionSize,
-		normalizedCloseSize: sizing.normalizedSize,
-		entryPx,
-		limitPx: priceInput,
-	});
+	const positionValuesCurrent = positionStatus === null;
+	const entryPx = positionValuesCurrent ? livePosition?.entryPx : undefined;
+	const collateralSymbol = getCollateralSymbol(position.coin, marketInfo);
+	const priceStyle = getCollateralPriceStyle(collateralSymbol);
+	const estimatedPnl = entryPx
+		? estimatePositionLimitClosePnl({
+				signedPositionSize,
+				normalizedCloseSize: sizing.normalizedSize,
+				entryPx,
+				limitPx: priceInput,
+			})
+		: null;
 	const pnlColorClass = estimatedPnl
 		? getValueColorClass(estimatedPnl) === "text-success"
 			? "text-market-close-success"
@@ -229,19 +251,24 @@ function PositionLimitCloseModalBody({ position, openingTarget, open, onOpenChan
 		{
 			key: "entry",
 			label: t`Entry price`,
-			value: formatPrice(entryPx, { szDecimals: position.szDecimals }),
+			value: formatPrice(entryPx, { szDecimals: position.szDecimals, style: priceStyle }),
 			valueClassName: "font-semibold text-market-close-fg min-[1001px]:font-normal",
 		},
 		{
 			key: "mark",
 			label: t`Mark price`,
-			value: formatPrice(displayMarkPx, { szDecimals: position.szDecimals }),
+			value: formatPrice(displayMarkPx, { szDecimals: position.szDecimals, style: priceStyle }),
 			valueClassName: "font-semibold text-market-close-fg min-[1001px]:font-normal",
 		},
 		{
 			key: "pnl",
 			label: t`Estimated PnL`,
-			value: formatUSD(estimatedPnl, { compact: false, signDisplay: "exceptZero" }),
+			value: formatCollateralAmount(
+				estimatedPnl,
+				collateralSymbol,
+				{ formatQuoteAmount, formatUSD },
+				{ signDisplay: "exceptZero" },
+			),
 			valueClassName: cn("font-semibold", pnlColorClass),
 			emphasized: true,
 		},
@@ -290,6 +317,7 @@ function PositionLimitCloseModalBody({ position, openingTarget, open, onOpenChan
 		if (!open || !canSubmit || sizingInteractionActiveRef.current || submittedRef.current) return;
 		submittedRef.current = true;
 		setIsSubmitted(true);
+		onSubmitStart();
 		const submittedSize = sizing.normalizedSize;
 		try {
 			await submit({ price: priceInput, size: submittedSize });
@@ -425,6 +453,7 @@ function isEmptyOrZeroSizingIntent(intent: PositionCloseSizingIntent): boolean {
 type PositionStatus = "loading" | "unavailable" | "stale" | "closed" | "direction-changed" | null;
 
 interface PositionStatusInput {
+	isSessionResolving: boolean;
 	isLoading: boolean;
 	hasError: boolean;
 	isStale: boolean;
@@ -437,13 +466,14 @@ function isPositionDataPending(status: PositionStatus): boolean {
 }
 
 function getPositionStatus({
+	isSessionResolving,
 	isLoading,
 	hasError,
 	isStale,
 	hasValidLivePosition,
 	liveDirectionMatches,
 }: PositionStatusInput): PositionStatus {
-	if (isLoading) return "loading";
+	if (isSessionResolving || isLoading) return "loading";
 	if (hasError) return "unavailable";
 	if (isStale) return "stale";
 	if (!hasValidLivePosition) return "closed";

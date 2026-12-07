@@ -1,6 +1,6 @@
 import { useLingui } from "@lingui/react/macro";
 import { Button, Table, TableBody, TableCell, TableHead, TableHeader, TableRow, Tooltip } from "@sairn/ui";
-import { useId, useMemo, useState } from "react";
+import { useId, useMemo } from "react";
 import { warmPositionMarketCloseSubmitHost } from "@/components/trade/components/position-market-close-submit-host-loader";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { HL_ALL_DEXS } from "@/config/app";
@@ -11,6 +11,7 @@ import {
 	type PositionMarketIdentity,
 } from "@/domain/trade/position-toolbar";
 import { useMarketNavigation } from "@/hooks/trade/use-market-navigation";
+import { useOwnerScopedSelection } from "@/hooks/trade/use-owner-scoped-selection";
 import { usePositionCloseAllAction } from "@/hooks/trade/use-position-close-all-action";
 import { usePositionMarketCloseAction } from "@/hooks/trade/use-position-market-close-action";
 import { useGeoRestriction } from "@/hooks/use-geo-restriction";
@@ -19,6 +20,7 @@ import { cn } from "@/lib/cn";
 import { useHyperliquid, useMarkets, useMarketsInfo, useSubscription, useUserPositions } from "@/lib/hyperliquid";
 import { buildTpSlOrdersByCoin } from "@/lib/trade/open-orders";
 import type { Side } from "@/lib/trade/types";
+import { revealKeyboardFocusedControl } from "@/lib/ui/reveal-focused-control";
 import { useOrderEntryActions } from "@/stores/use-order-entry-store";
 import { usePositionDialogActions } from "@/stores/use-position-dialog-store";
 import { PassiveDataPlaceholder } from "./passive-data-placeholder";
@@ -39,6 +41,7 @@ import {
 	positionTableBodyClass,
 	positionTableHeadClass,
 	positionTableHeaderClass,
+	positionTableStickyActionsHeadClass,
 } from "./position-table-styles";
 import {
 	positionsPanelTableBodyClass,
@@ -51,17 +54,18 @@ interface Props {
 	directionFilter: PositionDirectionFilter;
 	marketFilter: PositionMarketFilter;
 	currentMarket: PositionMarketIdentity | null;
+	pnlMode: PositionPnlMode;
+	onPnlModeChange: (mode: PositionPnlMode) => void;
 }
 
-interface OwnedPositionPnlShare {
-	ownerKey: string;
-	position: PositionPnlShareData;
-}
-
-export function PositionsTab({ directionFilter, marketFilter, currentMarket }: Props) {
+export function PositionsTab({ directionFilter, marketFilter, currentMarket, pnlMode, onPnlModeChange }: Props) {
 	const { t } = useLingui();
 	const closeAllUnavailableId = useId();
 	const pnlToggleHintId = useId();
+	const markPriceHelpId = useId();
+	const pnlHelpId = useId();
+	const liquidationHelpId = useId();
+	const fundingHelpId = useId();
 	const { address, isConnected } = useWalletSession();
 	const { clientKey, env } = useHyperliquid();
 	const navigateToMarket = useMarketNavigation();
@@ -75,8 +79,7 @@ export function PositionsTab({ directionFilter, marketFilter, currentMarket }: P
 	const closeAll = usePositionCloseAllAction();
 	const { openIsolatedMargin, openLimitClose, openReverse, openTpSl } = usePositionDialogActions();
 	const tradingActionsBlocked = useGeoRestriction().actionsBlocked;
-	const [selectedPnlShare, setSelectedPnlShare] = useState<OwnedPositionPnlShare | null>(null);
-	const [pnlMode, setPnlMode] = useState<PositionPnlMode>("roe");
+	const pnlShare = useOwnerScopedSelection<PositionPnlShareData>();
 
 	const {
 		positions,
@@ -104,6 +107,10 @@ export function PositionsTab({ directionFilter, marketFilter, currentMarket }: P
 	const filteredPositions = filterPositions(positions, directionFilter, marketFilter, currentMarket);
 
 	const pnlHeader = pnlMode === "roe" ? t`PNL (ROE %)` : t`PNL (Price Change %)`;
+	const markPriceHelp = t`Mark price is derived from oracle prices and is used to calculate unrealized PnL and liquidation.`;
+	const pnlHelp = t`Unrealized PnL is estimated using the mark price. Click to switch the percentage display.`;
+	const liquidationHelp = t`A position may be liquidated when the mark price reaches its liquidation price.`;
+	const fundingHelp = t`Cumulative funding paid or received since this position was opened.`;
 
 	function handleOpenMarketClose(position: PositionMarketCloseRef) {
 		positionMarketClose.open(position);
@@ -116,7 +123,8 @@ export function PositionsTab({ directionFilter, marketFilter, currentMarket }: P
 	}
 
 	function handleOpenLimitCloseModal(data: LimitClosePositionData) {
-		openLimitClose(data);
+		if (!address || clientKey === "disconnected" || address.toLowerCase() !== clientKey.toLowerCase()) return;
+		openLimitClose({ ...data, owner: clientKey.toLowerCase(), env });
 	}
 
 	function handleOpenTpSlModal(data: TpSlPositionRef) {
@@ -130,8 +138,7 @@ export function PositionsTab({ directionFilter, marketFilter, currentMarket }: P
 	}
 
 	function handleOpenPnlShare(data: PositionPnlShareData) {
-		if (!address) return;
-		setSelectedPnlShare({ ownerKey: `${env}:${address.toLowerCase()}`, position: data });
+		pnlShare.select(data);
 	}
 
 	function renderPlaceholder() {
@@ -155,7 +162,11 @@ export function PositionsTab({ directionFilter, marketFilter, currentMarket }: P
 				{placeholder ? (
 					<div className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden">{placeholder}</div>
 				) : (
-					<ScrollArea className="min-h-0 w-full flex-1 [&_[data-slot=scroll-area-viewport]]:overscroll-x-none">
+					<ScrollArea
+						scrollableRegionLabel={t`Positions`}
+						onFocus={revealKeyboardFocusedControl}
+						className="min-h-0 w-full flex-1 [&_[data-slot=scroll-area-viewport]]:overscroll-x-none"
+					>
 						<Table
 							containerClassName="overflow-visible"
 							className="table-fixed w-full"
@@ -181,12 +192,10 @@ export function PositionsTab({ directionFilter, marketFilter, currentMarket }: P
 										{t`Entry Price`}
 									</TableHead>
 									<TableHead scope="col" size="dense" className={positionTableHeadClass}>
-										<Tooltip
-											content={t`Mark price is derived from oracle prices and is used to calculate unrealized PnL and liquidation.`}
-											side="top"
-										>
+										<Tooltip content={markPriceHelp} side="top">
 											<button
 												type="button"
+												aria-describedby={markPriceHelpId}
 												className="cursor-help border-0 border-b border-dotted border-market-close-stroke-control bg-transparent p-0 text-inherit focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-market-close-focus"
 											>
 												{t`Mark Price`}
@@ -194,14 +203,11 @@ export function PositionsTab({ directionFilter, marketFilter, currentMarket }: P
 										</Tooltip>
 									</TableHead>
 									<TableHead scope="col" size="dense" className={positionTableHeadClass}>
-										<Tooltip
-											content={t`Unrealized PnL is estimated using the mark price. Click to switch the percentage display.`}
-											side="top"
-										>
+										<Tooltip content={pnlHelp} side="top">
 											<button
 												type="button"
-												onClick={() => setPnlMode((current) => (current === "roe" ? "priceChange" : "roe"))}
-												aria-describedby={pnlToggleHintId}
+												onClick={() => onPnlModeChange(pnlMode === "roe" ? "priceChange" : "roe")}
+												aria-describedby={`${pnlHelpId} ${pnlToggleHintId}`}
 												className="cursor-pointer border-0 border-b border-dotted border-market-close-stroke-control bg-transparent p-0 text-market-close-muted transition-colors duration-[120ms] hover:text-market-close-fg focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-market-close-focus"
 											>
 												{pnlHeader} <span aria-hidden="true">▾</span>
@@ -212,12 +218,10 @@ export function PositionsTab({ directionFilter, marketFilter, currentMarket }: P
 										</span>
 									</TableHead>
 									<TableHead scope="col" size="dense" className={positionTableHeadClass}>
-										<Tooltip
-											content={t`A position may be liquidated when the mark price reaches its liquidation price.`}
-											side="top"
-										>
+										<Tooltip content={liquidationHelp} side="top">
 											<button
 												type="button"
+												aria-describedby={liquidationHelpId}
 												className="cursor-help border-0 border-b border-dotted border-market-close-stroke-control bg-transparent p-0 text-inherit focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-market-close-focus"
 											>
 												{t`Liquidation Price`}
@@ -231,19 +235,21 @@ export function PositionsTab({ directionFilter, marketFilter, currentMarket }: P
 										{t`Margin`}
 									</TableHead>
 									<TableHead scope="col" size="dense" className={positionTableHeadClass}>
-										<Tooltip
-											content={t`Cumulative funding paid or received since this position was opened.`}
-											side="top"
-										>
+										<Tooltip content={fundingHelp} side="top">
 											<button
 												type="button"
+												aria-describedby={fundingHelpId}
 												className="cursor-help border-0 border-b border-dotted border-market-close-stroke-control bg-transparent p-0 text-inherit focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-market-close-focus"
 											>
 												{t({ message: "Funding", context: "Cumulative position funding" })}
 											</button>
 										</Tooltip>
 									</TableHead>
-									<TableHead scope="col" size="dense" className={cn(positionTableHeadClass, "pe-5")}>
+									<TableHead
+										scope="col"
+										size="dense"
+										className={cn(positionTableHeadClass, positionTableStickyActionsHeadClass, "pe-5")}
+									>
 										<span className="sr-only">{t`Actions`}</span>
 										{closeAll.unavailableReason ? (
 											<span id={closeAllUnavailableId} className="sr-only">
@@ -312,16 +318,20 @@ export function PositionsTab({ directionFilter, marketFilter, currentMarket }: P
 								})}
 							</TableBody>
 						</Table>
+						<div hidden>
+							<span id={markPriceHelpId}>{markPriceHelp}</span>
+							<span id={pnlHelpId}>{pnlHelp}</span>
+							<span id={liquidationHelpId}>{liquidationHelp}</span>
+							<span id={fundingHelpId}>{fundingHelp}</span>
+						</div>
 					</ScrollArea>
 				)}
 			</div>
 
 			<PositionPnlShareModal
-				position={
-					address && selectedPnlShare?.ownerKey === `${env}:${address.toLowerCase()}` ? selectedPnlShare.position : null
-				}
+				position={pnlShare.value}
 				onOpenChange={(open) => {
-					if (!open) setSelectedPnlShare(null);
+					if (!open) pnlShare.clear();
 				}}
 			/>
 		</div>

@@ -1,15 +1,18 @@
 // @vitest-environment jsdom
 
+import { i18n } from "@lingui/core";
 import { act, createElement, type ReactNode } from "react";
 import type { Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { PositionPnlShareData } from "@/components/trade/positions/position-dialog-types";
 import { PositionPnlShareModal } from "@/components/trade/positions/position-pnl-share-modal";
+import { notifyNumberFormatChange } from "@/lib/number-format-reactivity";
 import { createI18nRoot } from "./harness/react";
 
 const mocks = vi.hoisted(() => ({
 	buildUrl: vi.fn(() => "https://trade.example.com/trade/xyz:CXMT?scope=all"),
 	copy: vi.fn(),
+	formatLocale: "en-US",
 	createQr: vi.fn(async () => "data:image/png;base64,QR"),
 	download: vi.fn(),
 	isMobile: false,
@@ -46,6 +49,11 @@ vi.mock("@sairn/ui", () => ({
 	ModalTitle: ({ children, ...props }: { children: ReactNode } & Record<string, unknown>) => (
 		<h2 {...props}>{children}</h2>
 	),
+}));
+
+vi.mock("@/stores/use-global-settings-store", async (importOriginal) => ({
+	...(await importOriginal<typeof import("@/stores/use-global-settings-store")>()),
+	getResolvedFormatLocale: () => mocks.formatLocale,
 }));
 
 vi.mock("@/hooks/use-mobile", () => ({ useIsMobile: () => mocks.isMobile }));
@@ -95,6 +103,8 @@ describe("PositionPnlShareModal", () => {
 		mocks.toastError.mockReset();
 		mocks.toastSuccess.mockReset();
 		mocks.isMobile = false;
+		mocks.formatLocale = "en-US";
+		notifyNumberFormatChange();
 		mocks.buildUrl.mockReturnValue("https://trade.example.com/trade/xyz:CXMT?scope=all");
 		mocks.createQr.mockResolvedValue("data:image/png;base64,QR");
 		mocks.readPalette.mockReturnValue({
@@ -117,6 +127,53 @@ describe("PositionPnlShareModal", () => {
 	afterEach(() => {
 		act(() => root.unmount());
 		container.remove();
+		mocks.formatLocale = "en-US";
+		notifyNumberFormatChange();
+		i18n.loadAndActivate({ locale: "en", messages: {} });
+	});
+
+	async function saveImage(sharePosition: PositionPnlShareData) {
+		await act(async () => {
+			root.render(<PositionPnlShareModal position={sharePosition} onOpenChange={vi.fn()} />);
+			await Promise.resolve();
+		});
+		await act(async () => getButton(container, "Save image").click());
+		const [card] = mocks.renderPng.mock.calls.at(-1) as unknown as [Record<string, string>];
+		return card;
+	}
+
+	it.each([
+		[position, "7.5000 USDE", "8.0000 USDE"],
+		[{ ...position, entryPx: "185.1235", markPx: "190", szDecimals: 2 }, "185.12 USDE", "190.00 USDE"],
+	])(
+		"writes entry and mark as market prices in the preview and the saved image",
+		async (sharePosition, entry, mark) => {
+			const card = await saveImage(sharePosition);
+
+			expect(card.entryValue).toBe(entry);
+			expect(card.markValue).toBe(mark);
+			const article = container.querySelector("article")?.textContent ?? "";
+			expect(article).toContain(entry);
+			expect(article).toContain(mark);
+		},
+	);
+
+	it("isolates every number on the card from the surrounding direction", async () => {
+		mocks.formatLocale = "fr-FR";
+		notifyNumberFormatChange();
+		act(() => i18n.loadAndActivate({ locale: "ar", messages: {} }));
+		const card = await saveImage({
+			...position,
+			entryPx: "97123",
+			markPx: "98000",
+			unrealizedPnl: "1234.5",
+			returnOnEquity: "12.5",
+		});
+
+		const isolated = [...container.querySelectorAll('article bdi[dir="ltr"]')].map((element) => element.textContent);
+		expect(isolated).toEqual([card.roeValue, card.pnlValue, card.entryValue, card.markValue]);
+		expect(card.entryValue).toMatch(/^97\s123 USDE$/u);
+		expect(card.pnlValue.startsWith("\u200E")).toBe(true);
 	});
 
 	it("renders the DEX and quote identity and wires QR, copy, save, and close", async () => {

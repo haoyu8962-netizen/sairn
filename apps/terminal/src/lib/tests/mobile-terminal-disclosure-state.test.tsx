@@ -136,6 +136,16 @@ describe("MobileTerminal disclosure state", () => {
 		expect(main?.style.paddingBottom).toBe("");
 	});
 
+	it("puts the workspace directly after the header region without a notification lane", () => {
+		render();
+
+		const terminal = container.querySelector<HTMLElement>(".mobile-terminal");
+		const region = terminal?.querySelector<HTMLElement>(":scope > [data-mobile-header-region]");
+		expect(region?.nextElementSibling?.tagName).toBe("MAIN");
+		expect(terminal?.querySelector("[data-notification-lane]")).toBeNull();
+		expect(terminal?.innerHTML).not.toContain("--top-notification-lane");
+	});
+
 	it("shares disclosure state across bottom navigation and resets it for a new identity", () => {
 		render();
 		const tradeSurface = container.querySelector<HTMLElement>('[data-testid="trade-surface"]');

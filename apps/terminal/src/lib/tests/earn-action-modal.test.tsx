@@ -219,13 +219,18 @@ function userResponse(hypeSupplied: string) {
 	};
 }
 
-function createData(hypeSupplied = "100", freshHypeSupplied = hypeSupplied): EarnData {
-	const reserves = parseEarnReserves(RESERVES);
+function createData(
+	hypeSupplied = "100",
+	freshHypeSupplied = hypeSupplied,
+	reserveResponse: unknown = RESERVES,
+	tokens: Map<number, EarnTokenMeta> = TOKENS,
+): EarnData {
+	const reserves = parseEarnReserves(reserveResponse);
 	const userState = parseEarnUserState(userResponse(hypeSupplied));
 	const freshUser = parseEarnUserState(userResponse(freshHypeSupplied));
 	if (!reserves || !userState || !freshUser) throw new Error("fixture must parse");
 	const snapshotInputs = {
-		tokens: TOKENS,
+		tokens,
 		portfolioMargin: false,
 		spotBalances: new Map([
 			[0, { token: 0, available: "700", total: "700" }],
@@ -387,6 +392,41 @@ describe("earn action modal", () => {
 		expect(toastText(title)).toBe("Borrowed \u20685,029.4 USDC\u2069");
 		expect(options.description).toBeUndefined();
 		expect(onOpenChange).toHaveBeenCalledWith(false);
+	});
+
+	it("labels the borrow maximum as an estimate and names the caps it cannot include", () => {
+		render("borrow", 0, createData());
+
+		expect(container.querySelector('[data-testid="max"]')?.textContent).toContain("Estimated max: 5,029.40 USDC");
+		expect(container.textContent).toContain(
+			"Estimated from your collateral and the pool's available liquidity. Hyperliquid also applies account and global borrow caps, which this terminal cannot read, so a borrow within this amount can still be rejected.",
+		);
+	});
+
+	it.each(["supply", "withdraw", "repay"] as const)("keeps the plain Max label and no cap note for %s", (operation) => {
+		render(operation, operation === "withdraw" ? 150 : 0, createData());
+
+		expect(container.textContent).toContain("Max:");
+		expect(container.textContent).not.toContain("Estimated max");
+		expect(container.textContent).not.toContain("borrow caps");
+	});
+
+	it("shows no cap note while the borrow estimate cannot be computed", () => {
+		const unpricedToken = 200;
+		const reserves = [...RESERVES, [unpricedToken, { ...(RESERVES[0]?.[1] as object), oraclePx: "0" }]];
+		const tokens = new Map(TOKENS).set(unpricedToken, {
+			index: unpricedToken,
+			name: "UNPRICED",
+			displayName: "UNPRICED",
+			weiDecimals: 8,
+			szDecimals: 2,
+		});
+		render("borrow", unpricedToken, createData("100", "100", reserves, tokens));
+
+		expect(container.textContent).toContain("UNPRICED");
+		expect(container.querySelector('[data-testid="max"]')?.textContent).toBe("");
+		expect(container.textContent).not.toContain("Estimated max");
+		expect(container.textContent).not.toContain("borrow caps");
 	});
 
 	it("rewrites a shown success notice when the number format and the language change", async () => {
@@ -758,6 +798,23 @@ describe("earn action modal", () => {
 			"Hyperliquid requires at least $1 to stay supplied. Withdraw everything with Max, or leave at least $1.",
 		);
 	});
+	it("shows an unknown borrow rejection exactly as the exchange sent it, without truncating it", async () => {
+		const rejection =
+			"Borrow/Lend error: test-only unknown rejection, not an exchange sample: the borrow would exceed a limit that this terminal cannot query; the token, the amount and the limit stay exactly as sent so the user can report them";
+		expect(rejection.length).toBeGreaterThan(200);
+		testState.borrowLend.mockRejectedValue(Object.assign(new Error(rejection), { name: "ApiRequestError" }));
+		const onOpenChange = render("borrow", 0, createData());
+		act(() => container.querySelector<HTMLButtonElement>('[data-testid="max"]')?.click());
+		act(() => getSubmit(container).click());
+		await flush();
+
+		expect(testState.borrowLend).toHaveBeenCalledExactlyOnceWith({ operation: "borrow", token: 0, amount: "5029.4" });
+		expect(toastMocks.error).toHaveBeenCalledOnce();
+		expect(toastText(toastMocks.error.mock.calls[0]?.[0])).toBe(rejection);
+		expect(toastMocks.success).not.toHaveBeenCalled();
+		expect(onOpenChange).toHaveBeenCalledWith(false);
+	});
+
 	it("keeps a limited Max exact even after the full position becomes available", async () => {
 		render("withdraw", 0, createUsdcData({ supplied: "100", reserveBalance: "50" }));
 		act(() => container.querySelector<HTMLButtonElement>('[data-testid="max"]')?.click());

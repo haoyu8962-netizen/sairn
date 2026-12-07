@@ -16,6 +16,8 @@ import "./sonner.css";
 import { useTheme } from "@/stores/use-global-settings-store";
 
 const TOAST_WIDTH = "20rem";
+const MOBILE_ORDER_TOP_OFFSET = "env(safe-area-inset-top)";
+const DESKTOP_ORDER_TOP_OFFSET = "calc(5.5rem + 12px)";
 const MOBILE_TOAST_BOTTOM_OFFSET = `calc(env(safe-area-inset-bottom) + ${MOBILE_BOTTOM_NAV_HEIGHT_PX}px + 12px)`;
 const MOBILE_TOAST_INLINE_OFFSET = "max(16px, var(--sal), var(--sar))";
 
@@ -37,11 +39,13 @@ function Toaster(props: ToasterProps) {
 			className="toaster group"
 			position="bottom-right"
 			offset={{
+				top: isMobile ? MOBILE_ORDER_TOP_OFFSET : DESKTOP_ORDER_TOP_OFFSET,
 				bottom: isMobile ? MOBILE_TOAST_BOTTOM_OFFSET : "max(24px, env(safe-area-inset-bottom))",
 				right: MOBILE_TOAST_INLINE_OFFSET,
 				left: MOBILE_TOAST_INLINE_OFFSET,
 			}}
 			mobileOffset={{
+				top: MOBILE_ORDER_TOP_OFFSET,
 				bottom: MOBILE_TOAST_BOTTOM_OFFSET,
 				left: MOBILE_TOAST_INLINE_OFFSET,
 				right: MOBILE_TOAST_INLINE_OFFSET,

@@ -8,10 +8,14 @@ import {
 	resolvePositionMarketClosePercent,
 	resolvePositionMarketCloseSize,
 } from "@/domain/trade/position-market-close";
+import { useFundsSessionHold } from "@/hooks/trade/use-funds-session-hold";
 import { useIsMobile } from "@/hooks/use-mobile";
+import { useHeldWhileResolving } from "@/hooks/wallet/use-held-while-resolving";
+import { useWalletSession } from "@/hooks/wallet/use-wallet-session";
 import { cn } from "@/lib/cn";
 import { useNumberFormat } from "@/lib/format";
 import { useHyperliquid, useMarketsInfo, useUserPositions } from "@/lib/hyperliquid";
+import { formatCollateralAmount, getCollateralPriceStyle, getCollateralSymbol } from "@/lib/trade/collateral-amount";
 import { toBig } from "@/lib/trade/numbers";
 import { createPositionCloseSizingViewModel } from "@/lib/trade/position-close-sizing-presentation";
 import { readPositionMarketCloseConfirmationPreference } from "@/lib/trade/position-market-close-confirmation-preference";
@@ -36,7 +40,7 @@ interface Props {
 }
 
 export function PositionMarketCloseModal({ showPnl = true }: Props) {
-	const { formatPrice, formatToken, formatUSD } = useNumberFormat();
+	const { formatPrice, formatQuoteAmount, formatToken, formatUSD } = useNumberFormat();
 	const { t } = useLingui();
 	const isMobile = useIsMobile();
 	const [dismissFutureConfirmation, setDismissFutureConfirmation] = useState(false);
@@ -45,7 +49,9 @@ export function PositionMarketCloseModal({ showPnl = true }: Props) {
 	const session = usePositionMarketCloseSession();
 	const actions = usePositionMarketCloseActions();
 	const userPositions = useUserPositions();
-	const { clientKey, env } = useHyperliquid();
+	const { clientKey: liveClientKey, env } = useHyperliquid();
+	const { isResolving } = useWalletSession();
+	const clientKey = useHeldWhileResolving(liveClientKey, useFundsSessionHold());
 	const { getMarketInfo } = useMarketsInfo();
 	const positionCoin = session?.position.coin ?? "";
 	const positionDex = session?.position.dex;
@@ -71,6 +77,7 @@ export function PositionMarketCloseModal({ showPnl = true }: Props) {
 		? (livePosition?.szi ?? position.signedPositionSize)
 		: position.signedPositionSize;
 	const positionStatus = getPositionStatus({
+		isSessionResolving: isResolving,
 		isLoading: userPositions.isLoading,
 		hasError: userPositions.hasError,
 		isStale: userPositions.isStale,
@@ -129,13 +136,19 @@ export function PositionMarketCloseModal({ showPnl = true }: Props) {
 	const marketInfo = getMarketInfo(position.coin);
 	const sizeSymbol = marketInfo?.shortName ?? position.coin.split(":").pop() ?? position.coin;
 	const displayMarkPx = marketInfo?.markPx ?? position.markPx;
-	const estimatedPnl = estimatePositionMarketClosePnl({
-		signedPositionSize,
-		normalizedCloseSize: sizing.normalizedSize,
-		unrealizedPnl: livePosition?.unrealizedPnl,
-		entryPx: livePosition?.entryPx,
-		markPx: displayMarkPx,
-	});
+	const collateralSymbol = getCollateralSymbol(position.coin, marketInfo);
+	const priceStyle = getCollateralPriceStyle(collateralSymbol);
+	const positionValuesCurrent = positionStatus === null;
+	const displayEntryPx = positionValuesCurrent ? livePosition?.entryPx : undefined;
+	const estimatedPnl = positionValuesCurrent
+		? estimatePositionMarketClosePnl({
+				signedPositionSize,
+				normalizedCloseSize: sizing.normalizedSize,
+				unrealizedPnl: livePosition?.unrealizedPnl,
+				entryPx: livePosition?.entryPx,
+				markPx: displayMarkPx,
+			})
+		: null;
 	const formattedCloseSize = formatToken(sizing.normalizedSize, { decimals: position.szDecimals });
 	const pnlColorClass = estimatedPnl
 		? getValueColorClass(estimatedPnl) === "text-success"
@@ -155,13 +168,13 @@ export function PositionMarketCloseModal({ showPnl = true }: Props) {
 		{
 			key: "entry",
 			label: t`Entry price`,
-			value: formatPrice(livePosition?.entryPx, { szDecimals: position.szDecimals }),
+			value: formatPrice(displayEntryPx, { szDecimals: position.szDecimals, style: priceStyle }),
 			valueClassName: "font-semibold text-market-close-fg min-[1001px]:font-normal",
 		},
 		{
 			key: "mark",
 			label: t`Mark price`,
-			value: formatPrice(displayMarkPx, { szDecimals: position.szDecimals }),
+			value: formatPrice(displayMarkPx, { szDecimals: position.szDecimals, style: priceStyle }),
 			valueClassName: "font-semibold text-market-close-fg min-[1001px]:font-normal",
 		},
 		...(showPnl
@@ -169,7 +182,12 @@ export function PositionMarketCloseModal({ showPnl = true }: Props) {
 					{
 						key: "pnl",
 						label: t`Estimated PnL`,
-						value: formatUSD(estimatedPnl, { compact: false, signDisplay: "exceptZero" }),
+						value: formatCollateralAmount(
+							estimatedPnl,
+							collateralSymbol,
+							{ formatQuoteAmount, formatUSD },
+							{ signDisplay: "exceptZero" },
+						),
 						valueClassName: cn("font-semibold", pnlColorClass),
 						emphasized: true,
 					},
@@ -333,6 +351,7 @@ function isEmptyOrZeroSizingIntent(intent: PositionMarketCloseSizingIntent): boo
 type PositionStatus = "loading" | "unavailable" | "stale" | "closed" | "direction-changed" | null;
 
 interface PositionStatusInput {
+	isSessionResolving: boolean;
 	isLoading: boolean;
 	hasError: boolean;
 	isStale: boolean;
@@ -345,13 +364,14 @@ function isPositionDataPending(status: PositionStatus): boolean {
 }
 
 function getPositionStatus({
+	isSessionResolving,
 	isLoading,
 	hasError,
 	isStale,
 	hasValidLivePosition,
 	liveDirectionMatches,
 }: PositionStatusInput): PositionStatus {
-	if (isLoading) return "loading";
+	if (isSessionResolving || isLoading) return "loading";
 	if (hasError) return "unavailable";
 	if (isStale) return "stale";
 	if (!hasValidLivePosition) return "closed";

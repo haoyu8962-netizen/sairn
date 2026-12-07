@@ -20,10 +20,9 @@ import { ExchangeScopeProvider } from "@/providers/exchange-scope";
 import { ClientRuntimeGate } from "@/providers/root";
 import "@/bones/registry";
 import ibmPlexSansLatinWoff2 from "@fontsource-variable/ibm-plex-sans/files/ibm-plex-sans-latin-wght-normal.woff2?url";
-import interLatinWoff2 from "@fontsource-variable/inter/files/inter-latin-wght-normal.woff2?url";
 import appCss from "../styles.css?url";
 
-const FONT_PRELOAD_URLS = [interLatinWoff2, ibmPlexSansLatinWoff2];
+const FONT_PRELOAD_URLS = [ibmPlexSansLatinWoff2];
 const BOOTSTRAP_ENTRY_WATCHDOG_SCRIPT = getBootstrapEntryWatchdogScript();
 
 let serviceWorkerRegistration: Promise<ServiceWorkerRegistration | undefined> | undefined;

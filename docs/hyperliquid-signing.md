@@ -70,7 +70,7 @@ High-frequency trading operations that use a "phantom agent" construction. **No 
 | Serialization | Msgpack binary → keccak256 hash |
 | Signed By | Agent wallet (viem or ethers local account) |
 | Network | None required (Hyperliquid API only) |
-| Expiry | `expiresAfter` = estimated exchange time + 15 s on every L1 action ([ADR 0045](adr/0045-l1-action-expiry.md)) |
+| Expiry | `expiresAfter` = estimated exchange time + 15 s on every L1 action while Transaction Delay Protection is on (the default; ADR 0045 decision 6), omitted when it is off ([ADR 0045](adr/0045-l1-action-expiry.md)) |
 
 Every `ExchangeClient` from `createExchangeClient` or `getTradingClient` sets the SDK's `defaultExpiresAfter`, so an L1 action that the exchange has not accepted within 15 seconds is rejected with `Action already expired` instead of executing late, as with the official terminal's default Transaction Delay Protection. The exchange time comes from an `exchangeStatus` sample per network (the server's time as received, with nothing added for the round trip) plus the monotonic time elapsed since, so once a sample exists, changing the system clock cannot stretch the 15 seconds; when the wall-clock and monotonic ages disagree by more than a second, the next action first waits for a new sample. Before the first usable sample the device clock is used, as on the official terminal. User-signed actions do not support the field and are unchanged. As on the official terminal, Settings › Trading › Transaction delay protection turns the protection off (ADR 0045 decision 6).
 
@@ -228,30 +228,35 @@ await exchangeClient.withdraw3({
 
 ## Complete Method → Signing Type Reference
 
+Checked on 2026-12-01 against `@nktkas/hyperliquid` 0.33.3 (`executeL1Action` or `executeUserSignedAction` in each `api/exchange/_methods` file) and `USER_SIGNED_METHODS` in `packages/hl-react/src/registries/exchange.ts`; the registry routes the user-signed rows to the owner client. The tables list all 42 L1 and 17 user-signed methods of that version. Earlier versions of this table listed `cDeposit`, `cWithdraw`, `linkStakingUser` and `convertToMultiSigUser` as L1 actions.
+
 ### L1 Actions (Chain ID: 1337)
 
 | Category | Methods |
 |----------|---------|
 | **Orders** | `order`, `cancel`, `cancelByCloid`, `modify`, `batchModify` |
 | **TWAP** | `twapOrder`, `twapCancel` |
-| **Position** | `updateLeverage`, `updateIsolatedMargin` |
+| **Position** | `updateLeverage`, `updateIsolatedMargin`, `topUpIsolatedOnlyMargin` |
 | **Schedule** | `scheduleCancel` |
 | **Sub-accounts** | `createSubAccount`, `subAccountTransfer`, `subAccountSpotTransfer`, `subAccountModify` |
 | **Vaults** | `createVault`, `vaultTransfer`, `vaultModify`, `vaultDistribute` |
-| **Account** | `setDisplayName`, `setReferrer`, `registerReferrer`, `claimRewards` |
-| **Staking (L1)** | `cDeposit`, `cWithdraw`, `linkStakingUser`, `cSignerAction`, `cValidatorAction` |
-| **Advanced** | `evmUserModify`, `perpDeploy`, `spotDeploy`, `reserveRequestWeight`, `agentEnableDexAbstraction`, `convertToMultiSigUser`, `noop` |
+| **Account** | `setDisplayName`, `setReferrer`, `registerReferrer`, `claimRewards`, `agentSetAbstraction`, `agentSendAsset` |
+| **Borrow / lend** | `borrowLend` |
+| **Validators (L1)** | `cSignerAction`, `cValidatorAction` |
+| **Advanced** | `evmUserModify`, `finalizeEvmContract`, `perpDeploy`, `spotDeploy`, `spotUser`, `reserveRequestWeight`, `agentEnableDexAbstraction`, `noop` |
+| **Outcomes and other protocol roles** | `activateOutcomeDeployer`, `userOutcome`, `authorizeAqav2Role`, `gossipPriorityBid`, `hip3LiquidatorTransfer`, `validatorL1Stream` |
 
 ### User-Signed Actions (Chain ID: the signer's chain)
 
 | Category | Methods |
 |----------|---------|
 | **Withdrawals** | `withdraw3` |
-| **External Transfers** | `usdSend`, `spotSend` |
+| **External Transfers** | `usdSend`, `spotSend`, `sendToEvmWithData` |
 | **Internal Transfers** | `usdClassTransfer`, `sendAsset` |
 | **Approvals** | `approveAgent`, `approveBuilderFee` |
-| **Staking** | `tokenDelegate` |
-| **Advanced** | `userDexAbstraction` |
+| **Staking** | `cDeposit`, `cWithdraw`, `tokenDelegate`, `linkStakingUser`, `stakingLinkDisableTradingUser` |
+| **Account mode** | `userSetAbstraction`, `userPortfolioMargin` |
+| **Advanced** | `userDexAbstraction`, `convertToMultiSigUser` |
 
 ### Arbitrum EVM Transactions (Chain ID: 42161)
 
@@ -365,6 +370,13 @@ Solution: Two-wallet pattern
 Agent private keys are stored in browser storage. `Stay Connected` is off by
 default: unchecked uses `sessionStorage`, while checked uses `localStorage`.
 Both scopes use the same environment-and-owner key and validated record shape.
+A session-scoped key is readable only while the generation its tab recorded
+next to it equals the owner's current generation in `localStorage`
+(`hyperliquid_agent_session_generation_{env}_{owner}`); every verified
+shutdown advances that generation before it removes the key, so another tab's
+session key does not return when the owner logs in again
+(`docs/runtime-guardrails.md` §1 owns the details and the limit for keys
+written before generations existed).
 
 This storage is acceptable within the product's Agent-wallet threat model because:
 
@@ -468,8 +480,15 @@ the product decisions and the official comparison are in
   not activated yet) the action is disabled with an explanation to deposit and
   place a first order on desktop, and a fresh `maxBuilderFee` check runs before
   the Agent is signed; an unknown answer signs nothing (ADR 0039). The dialog passes `applicationReview: "confirmed"`, so an embedded wallet
-  signs without a second Privy prompt, and the exchange's `status: "ok"` is
-  the success signal. The desktop does not poll `extraAgents`.
+  signs without a second Privy prompt, and the exchange's documented
+  acknowledgement `{"status":"ok","response":{"type":"default"}}` is the
+  success signal: the dialog checks the answer with
+  `assertExchangeActionAcknowledged("approveAgent", …)` before it enters the
+  ready state, because the pinned SDK also resolves other answers, `{}`
+  included, without an error. Any other answer is shown as a request whose
+  status could not be confirmed, with no QR and the approve action available
+  again (2026-12-03, deep-audit L2a-01). The desktop does not poll
+  `extraAgents`; the phone's import verifies the Agent there.
 - The key travels as plain JSON in the URL fragment of `/mobile-agent-sync`
   (`apps/terminal/src/lib/mobile-sync/sync-core.ts`, payload version 5, TTL
   `MOBILE_SYNC_PAYLOAD_TTL_MS` = 2 minutes, bound to the network and owner).

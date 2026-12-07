@@ -1,5 +1,4 @@
 import { useLingui } from "@lingui/react/macro";
-import { Button, Tooltip } from "@sairn/ui";
 import { useMemo, useState } from "react";
 import { type TwapSubview, TwapSubviewPanel, TwapSubviewTabs } from "@/components/trade/twap/twap-subview-tabs";
 import { ScrollArea } from "@/components/ui/scroll-area";
@@ -225,21 +224,7 @@ export function TwapTab() {
 														/>
 													)}
 												</td>
-												<td className="flex justify-end gap-2 p-0">
-													<Tooltip content={t`Hyperliquid does not support pausing active TWAP orders.`}>
-														<Button
-															type="button"
-															variant="ghost"
-															intent="neutral"
-															size="xs"
-															disabled
-															focusableWhenDisabled
-															aria-label={t`Pause unavailable: Hyperliquid does not support pausing active TWAP orders.`}
-															className="h-[27px] min-h-0 whitespace-nowrap rounded-[7px] border border-market-close-stroke-card px-3 text-xs font-semibold text-market-close-subtle hover:bg-transparent active:bg-transparent active:not-data-disabled:scale-100 data-disabled:cursor-not-allowed data-disabled:text-market-close-subtle"
-														>
-															{t`Pause`}
-														</Button>
-													</Tooltip>
+												<td className="flex justify-end p-0">
 													<button
 														type="button"
 														className="h-[27px] min-h-0 whitespace-nowrap rounded-[7px] border border-stroke-error-weak px-3 text-xs font-semibold text-market-close-danger transition-colors duration-[120ms] hover:border-market-close-danger hover:bg-market-close-danger hover:text-market-close-danger-text focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-market-close-focus disabled:cursor-not-allowed disabled:opacity-50"

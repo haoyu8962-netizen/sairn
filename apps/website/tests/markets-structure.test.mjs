@@ -7,7 +7,13 @@ import { getHip3DeployerDocumentationUrl } from "../../terminal/src/config/hip3-
 import { APP_URL } from "../src/config/brand.ts";
 import { PRE_IPO_DOCS, PRE_IPO_TERMS } from "../src/config/deployers.ts";
 import { FEATURED_MARKET_QUOTAS, FEATURED_MARKETS } from "../src/config/featured-markets.ts";
-import { documentedDexes, restrictedCountries } from "../scripts/check-terminal-release.mjs";
+import {
+	checkTerminalRelease,
+	documentedDexes,
+	jurisdictionProblems,
+	restrictedCountries,
+	restrictedRegions,
+} from "../scripts/check-terminal-release.mjs";
 import { readListedMarkets } from "../scripts/markets-snapshot.mjs";
 import {
 	ADDRESS_PATTERN,
@@ -467,7 +473,7 @@ test("the snapshot reader drops delisted assets and refuses isDelisted values ot
 	);
 });
 
-test("terminal:check reads the deployer table and the restricted countries it compares with the live commit", () => {
+test("terminal:check reads the deployer table and the restricted jurisdictions it compares with the live commit", () => {
 	const deployers = readFileSync(resolve(WEBSITE_ROOT, "../terminal/src/config/hip3-deployers.ts"), "utf8");
 	const documented = documentedDexes(deployers);
 	for (const dex of MARKET_STRUCTURE.dexes.slice(1)) {
@@ -476,6 +482,153 @@ test("terminal:check reads the deployer table and the restricted countries it co
 	assert.equal(documentedDexes(deployers.replace("HIP3_DEPLOYER_DOCUMENTATION_URLS", "RENAMED")), null);
 	const geo = readFileSync(resolve(WEBSITE_ROOT, "../terminal/src/config/geo.ts"), "utf8");
 	const countries = restrictedCountries(geo);
+	const regions = restrictedRegions(geo);
 	assert.ok(countries.includes("US") && countries.length >= 5, `read ${countries}`);
-	assert.equal(restrictedCountries(geo.replace("TRADE_RESTRICTED_COUNTRIES", "RENAMED")), null);
+	assert.ok(regions?.CA?.includes("ON"), `read ${JSON.stringify(regions)}`);
+	assert.deepEqual(jurisdictionProblems(countries, regions), [], "the terminal's geo.ts blocks what Terms §2.2 names");
+	assert.equal(restrictedCountries(geo.replaceAll("TRADE_RESTRICTED_COUNTRIES", "RENAMED")), null);
+	assert.equal(restrictedRegions(geo.replaceAll("TRADE_RESTRICTED_REGIONS", "RENAMED")), null);
+});
+
+const TERMS_NAMED_COUNTRIES = ["US", "CN", "CU", "IR", "KP", "SY", "MM"];
+const TERMS_NAMED_UKRAINE_REGIONS = ["43", "40", "14", "09"];
+
+function geoSource(countries, regions) {
+	return [
+		`export const TRADE_RESTRICTED_COUNTRIES: readonly string[] = ${countries};`,
+		"",
+		"// Sub-national blocks.",
+		`export const TRADE_RESTRICTED_REGIONS: Readonly<Record<string, readonly string[]>> = ${regions};`,
+		"",
+		"export function isTradeRestricted() {",
+		"\treturn TRADE_RESTRICTED_COUNTRIES.length > 0 && TRADE_RESTRICTED_REGIONS !== null;",
+		"}",
+	].join("\n");
+}
+
+test("terminal:check fails when the live terminal does not block Myanmar or a Ukrainian region that Terms §2.2 names", () => {
+	const named = { CA: ["ON"], UA: TERMS_NAMED_UKRAINE_REGIONS };
+	assert.deepEqual(jurisdictionProblems(TERMS_NAMED_COUNTRIES, named), []);
+
+	const beforeT4 = geoSource('["US", "CN", "CU", "IR", "KP", "SY"]', '{\n\tCA: ["ON"],\n}');
+	const problems = jurisdictionProblems(restrictedCountries(beforeT4), restrictedRegions(beforeT4));
+	assert.deepEqual(
+		problems.map((problem) => problem.split(",")[0]),
+		[
+			"the live terminal does not block MM",
+			"the live terminal does not block UA-43",
+			"the live terminal does not block UA-40",
+			"the live terminal does not block UA-14",
+			"the live terminal does not block UA-09",
+		],
+	);
+
+	for (const region of TERMS_NAMED_UKRAINE_REGIONS) {
+		const regions = { CA: ["ON"], UA: TERMS_NAMED_UKRAINE_REGIONS.filter((code) => code !== region) };
+		const missing = jurisdictionProblems(TERMS_NAMED_COUNTRIES, regions);
+		assert.equal(missing.length, 1, region);
+		assert.match(missing[0], new RegExp(`does not block UA-${region}, which Terms §2.2 names`));
+	}
+	assert.deepEqual(jurisdictionProblems(TERMS_NAMED_COUNTRIES, { CA: ["ON"], UA: ["43", "40", "14", "9"] }), [
+		"the live terminal does not block UA-09, which Terms §2.2 names; release website plan §10 T4 first",
+	]);
+	assert.equal(jurisdictionProblems(TERMS_NAMED_COUNTRIES, { CA: ["ON"] }).length, 4);
+	assert.equal(jurisdictionProblems([...TERMS_NAMED_COUNTRIES, "JP"], named).length, 1);
+});
+
+test("terminal:check reads the restricted lists in one written form and treats any other form as unreadable", () => {
+	const countries = '[\n\t"US",\n\t"CN",\n\t"MM",\n]';
+	const regions = '{\n\tCA: ["ON"],\n\tUA: [\n\t\t"43",\n\t\t"40",\n\t\t"14",\n\t\t"09",\n\t],\n}';
+	assert.deepEqual(restrictedCountries(geoSource(countries, regions)), ["US", "CN", "MM"]);
+	assert.deepEqual(restrictedRegions(geoSource(countries, regions)), { CA: ["ON"], UA: TERMS_NAMED_UKRAINE_REGIONS });
+	assert.deepEqual(restrictedRegions(geoSource(countries, "{}")), {});
+
+	for (const unreadable of [
+		'["US", // "MM"\n]',
+		'["US", "M"]',
+		'["US", "us"]',
+		'["US", ...OTHERS]',
+		'["US" "MM"]',
+		'["US",, "MM"]',
+		"OTHERS",
+	]) {
+		assert.equal(restrictedCountries(geoSource(unreadable, regions)), null, unreadable);
+	}
+	for (const unreadable of [
+		'{\n\tCA: ["ON"],\n\t// UA: ["43"],\n}',
+		'{\n\tCA: ["ON"],\n\t...OTHERS,\n}',
+		'{\n\tCA: ["on"],\n}',
+		'{\n\tCA: "ON",\n}',
+		'{\n\tCA: ["ON"],\n\tCA: ["QC"],\n}',
+		'{\n\t"CA": ["ON"],\n}',
+		'{\n\tCA: ["ON"]\n\tUA: ["43"],\n}',
+		'{\n\tCA: [ON],\n}',
+		"OTHERS",
+	]) {
+		assert.equal(restrictedRegions(geoSource(countries, unreadable)), null, unreadable);
+	}
+});
+
+test("terminal:check does not read a restricted list from a comment, a template literal or another declaration form", () => {
+	const complete = geoSource('["US", "CN", "CU", "IR", "KP", "SY", "MM"]', '{\n\tCA: ["ON"],\n\tUA: ["43", "40", "14", "09"],\n}');
+	const beforeT4 = geoSource('["US", "CN", "CU", "IR", "KP", "SY"]', '{\n\tCA: ["ON"],\n}');
+	const renamed = beforeT4.replaceAll("TRADE_RESTRICTED_", "OLD_RESTRICTED_");
+	for (const source of [
+		`/*\n${complete}\n*/\n${beforeT4}`,
+		`/*\n${complete}\n*/\n${renamed}`,
+		`const decoy = \`\n${complete}\n\`;\n${renamed}`,
+		`${beforeT4}\n${complete}`,
+		complete.replace("readonly string[] =", "readonly string[] /* note */ ="),
+		complete.replace("Readonly<Record<string, readonly string[]>> =", "Readonly<Record<string, string[]>> ="),
+		complete.replace(": readonly string[] =", " ="),
+		complete.replace(": Readonly<Record<string, readonly string[]>> =", " ="),
+		complete.replace('"MM"];', '"MM"]; // pending'),
+		complete.replace('\n};', "\n}; // pending"),
+		complete.replace("export const TRADE_RESTRICTED_COUNTRIES", "  export const TRADE_RESTRICTED_COUNTRIES"),
+		complete.replace("export const TRADE_RESTRICTED_REGIONS", "  export const TRADE_RESTRICTED_REGIONS"),
+	]) {
+		const countries = restrictedCountries(source);
+		const regions = restrictedRegions(source);
+		assert.ok(countries === null || regions === null, source);
+	}
+	assert.deepEqual(restrictedCountries(complete.replaceAll("\n", "\r\n")), TERMS_NAMED_COUNTRIES);
+	assert.deepEqual(restrictedRegions(complete.replaceAll("\n", "\r\n")), { CA: ["ON"], UA: TERMS_NAMED_UKRAINE_REGIONS });
+});
+
+async function runTerminalCheck(geo, { ok = true, commit = "a".repeat(40), known = true } = {}) {
+	const deployers = readFileSync(resolve(WEBSITE_ROOT, "../terminal/src/config/hip3-deployers.ts"), "utf8");
+	const output = [];
+	const exitCode = await checkTerminalRelease({
+		fetchBuildMeta: async () => ({ ok, status: ok ? 200 : 503, json: async () => ({ release: "p-test", commit }) }),
+		commitExists: (value) => known && value === commit,
+		readAt: (value, path) => {
+			assert.equal(value, commit);
+			if (path === "apps/terminal/src/config/hip3-deployers.ts") return deployers;
+			if (path === "apps/terminal/src/config/geo.ts") return geo;
+			throw new Error(`unexpected path ${path}`);
+		},
+		log: (line) => output.push(line),
+		error: (line) => output.push(line),
+	});
+	return { exitCode, output };
+}
+
+test("terminal:check exits 1 when the live terminal misses a Terms jurisdiction or its lists are unreadable", async () => {
+	const current = readFileSync(resolve(WEBSITE_ROOT, "../terminal/src/config/geo.ts"), "utf8");
+	const passed = await runTerminalCheck(current);
+	assert.equal(passed.exitCode, 0);
+	assert.equal(passed.output.at(-1), "terminal:check passed");
+
+	const beforeT4 = await runTerminalCheck(geoSource('["US", "CN", "CU", "IR", "KP", "SY"]', '{\n\tCA: ["ON"],\n}'));
+	assert.equal(beforeT4.exitCode, 1);
+	assert.equal(beforeT4.output[1], "terminal:check found 5 problem(s); do not publish the website:");
+	assert.equal(beforeT4.output.filter((line) => line.startsWith("  - the live terminal does not block ")).length, 5);
+
+	const unreadable = await runTerminalCheck(current.replace("\tCA: [\"ON\"],", "\t// CA\n\tCA: [\"ON\"],"));
+	assert.equal(unreadable.exitCode, 1);
+	assert.ok(unreadable.output.includes("  - could not read TRADE_RESTRICTED_REGIONS at the live commit"), unreadable.output.join("\n"));
+
+	await assert.rejects(runTerminalCheck(current, { ok: false }), /build-meta\.json answered 503/);
+	await assert.rejects(runTerminalCheck(current, { known: false }), /is not in the local repository/);
+	await assert.rejects(runTerminalCheck(current, { commit: "main" }), /has no full commit/);
 });

@@ -1,32 +1,20 @@
 import { useLingui } from "@lingui/react/macro";
 import { ChartLineIcon, TrendUpIcon } from "@phosphor-icons/react";
 import { Button } from "@sairn/ui";
-import { useMemo, useState } from "react";
+import { useMemo } from "react";
 import { warmPositionMarketCloseSubmitHost } from "@/components/trade/components/position-market-close-submit-host-loader";
 import { DataPendingState } from "@/components/ui/data-pending-state";
 import { HL_ALL_DEXS } from "@/config/app";
-import {
-	ALL_POSITION_MARKETS,
-	filterPositions,
-	type PositionDirectionFilter,
-	type PositionMarginFilter,
-	type PositionMarketFilter,
-	type PositionMarketIdentity,
-} from "@/domain/trade/position-toolbar";
+import { ALL_POSITION_MARKETS, filterPositions, sortPositions } from "@/domain/trade/position-toolbar";
 import { useMarketNavigation } from "@/hooks/trade/use-market-navigation";
+import { useOwnerScopedSelection } from "@/hooks/trade/use-owner-scoped-selection";
 import { usePositionCloseAllAction } from "@/hooks/trade/use-position-close-all-action";
 import { usePositionMarketCloseAction } from "@/hooks/trade/use-position-market-close-action";
 import { useGeoRestriction } from "@/hooks/use-geo-restriction";
 import { useWalletSession } from "@/hooks/wallet/use-wallet-session";
 import { cn } from "@/lib/cn";
-import {
-	useHyperliquid,
-	useMarkets,
-	useMarketsInfo,
-	useSelectedMarketInfo,
-	useSubscription,
-	useUserPositions,
-} from "@/lib/hyperliquid";
+import { useHyperliquid, useMarkets, useMarketsInfo, useSubscription, useUserPositions } from "@/lib/hyperliquid";
+import { getMarketListLabel } from "@/lib/hyperliquid/markets/helper";
 import { buildTpSlOrdersByCoin } from "@/lib/trade/open-orders";
 import type { Side } from "@/lib/trade/types";
 import { useOrderEntryActions } from "@/stores/use-order-entry-store";
@@ -40,39 +28,32 @@ import type {
 	TpSlPositionRef,
 } from "../positions/position-dialog-types";
 import { PositionFilterToolbar } from "../positions/position-filter-toolbar";
-import type { PositionMarketOption } from "../positions/position-market-filter";
 import { PositionPnlShareModal } from "../positions/position-pnl-share-modal";
 import { MobilePositionActions } from "./mobile-position-actions";
 import { MobilePositionCard } from "./mobile-position-card";
+import { MobilePositionSort } from "./mobile-position-sort";
 import type { MobileDataScrollMode } from "./mobile-positions-view";
+import { useMobileAccountViewIdentity } from "./use-mobile-account-view-identity";
 import type { MobileDisclosureSetState } from "./use-mobile-disclosure-set";
+import { type MobilePositionFilterState, useMobilePositionFilterState } from "./use-mobile-position-filters";
 import { useMobileTerminalTab } from "./use-mobile-terminal-tab";
 
 interface Props {
 	scrollMode?: MobileDataScrollMode;
 	disclosureState: MobileDisclosureSetState;
+	filterState?: MobilePositionFilterState;
 	onGoToTrade?: () => void;
 }
 
-interface PositionFiltersState {
-	ownerKey: string | null;
-	direction: PositionDirectionFilter;
-	margin: PositionMarginFilter;
-	market: PositionMarketFilter;
-}
-
-interface OwnedPositionPnlShare {
-	ownerKey: string;
-	position: PositionPnlShareData;
-}
-
-export function MobilePositionsTab({ scrollMode = "contained", disclosureState, onGoToTrade }: Props) {
+export function MobilePositionsTab({ scrollMode = "contained", disclosureState, filterState, onGoToTrade }: Props) {
 	const { t } = useLingui();
 	const { address, isConnected } = useWalletSession();
 	const { clientKey, env } = useHyperliquid();
 	const ownerKey = address?.toLowerCase() ?? null;
+	const localFilterState = useMobilePositionFilterState(useMobileAccountViewIdentity());
+	const positionFilters = filterState ?? localFilterState;
 	const navigateToMarket = useMarketNavigation();
-	const { setActiveTab } = useMobileTerminalTab();
+	const { activeTab, setActiveTab } = useMobileTerminalTab();
 	const { setSide } = useOrderEntryActions();
 	const positionMarketClose = usePositionMarketCloseAction();
 	const closeAll = usePositionCloseAllAction();
@@ -83,14 +64,10 @@ export function MobilePositionsTab({ scrollMode = "contained", disclosureState, 
 		setActiveTab("trade");
 	}
 	const { openIsolatedMargin, openLimitClose, openReverse, openTpSl } = usePositionDialogActions();
-	const tradingActionsBlocked = useGeoRestriction().actionsBlocked;
-	const [selectedPnlShare, setSelectedPnlShare] = useState<OwnedPositionPnlShare | null>(null);
-	const [positionFilters, setPositionFilters] = useState<PositionFiltersState>({
-		ownerKey,
-		direction: "all",
-		margin: "all",
-		market: ALL_POSITION_MARKETS,
-	});
+	const geoRestriction = useGeoRestriction();
+	const tradingActionsBlocked = geoRestriction.actionsBlocked;
+	const reverseBlockedReason = geoRestriction.tradeRestricted ? t`Trading is not available in your region` : null;
+	const pnlShare = useOwnerScopedSelection<PositionPnlShareData>();
 
 	const {
 		positions,
@@ -100,7 +77,6 @@ export function MobilePositionsTab({ scrollMode = "contained", disclosureState, 
 	} = useUserPositions();
 	const markets = useMarkets();
 	const { getMarketInfo } = useMarketsInfo();
-	const { data: selectedMarket } = useSelectedMarketInfo();
 
 	const {
 		data: openOrdersEvent,
@@ -116,63 +92,21 @@ export function MobilePositionsTab({ scrollMode = "contained", disclosureState, 
 
 	const tpSlOrdersByCoin = useMemo(() => buildTpSlOrdersByCoin(openOrders), [openOrders]);
 	const isPageScroll = scrollMode === "page";
-	const positionDirectionFilter = positionFilters.ownerKey === ownerKey ? positionFilters.direction : "all";
-	const positionMarginFilter = positionFilters.ownerKey === ownerKey ? positionFilters.margin : "all";
-	const positionMarketFilter = positionFilters.ownerKey === ownerKey ? positionFilters.market : ALL_POSITION_MARKETS;
-	const currentPositionMarket: PositionMarketIdentity | null = selectedMarket
-		? {
-				coin: selectedMarket.name,
-				dex: selectedMarket.kind === "builderPerp" ? selectedMarket.dex : "",
-			}
-		: null;
-	const positionMarketOptions: PositionMarketOption[] = positions.map((position) => {
-		const market = markets.getMarket(position.coin);
-		const baseLabel = market?.shortName ?? position.coin;
-		return {
-			coin: position.coin,
-			dex: position.dex,
-			label: position.dex ? `${baseLabel} (${position.dex})` : baseLabel,
-		};
-	});
 	const filteredPositions = filterPositions(
 		positions,
-		positionDirectionFilter,
-		positionMarketFilter,
-		currentPositionMarket,
-		positionMarginFilter,
+		positionFilters.direction,
+		ALL_POSITION_MARKETS,
+		null,
+		positionFilters.margin,
 	);
 	const filteredPositionKeys = filteredPositions.map(
 		(position) => `${ownerKey ?? "disconnected"}:${position.dex}:${position.coin}`,
 	);
+	const sortedPositions = sortPositions(filteredPositions, positionFilters.sort, (position) =>
+		getMarketListLabel(markets.getMarket(position.coin), position.coin),
+	);
 	const positionsDisclosure = disclosureState.createController(filteredPositionKeys);
 	const { expandedKeys: expandedPositionKeys, setExpanded: setPositionExpanded } = positionsDisclosure;
-
-	function handlePositionDirectionChange(direction: PositionDirectionFilter) {
-		setPositionFilters((current) => ({
-			ownerKey,
-			direction,
-			margin: current.ownerKey === ownerKey ? current.margin : "all",
-			market: current.ownerKey === ownerKey ? current.market : ALL_POSITION_MARKETS,
-		}));
-	}
-
-	function handlePositionMarginChange(margin: PositionMarginFilter) {
-		setPositionFilters((current) => ({
-			ownerKey,
-			direction: current.ownerKey === ownerKey ? current.direction : "all",
-			margin,
-			market: current.ownerKey === ownerKey ? current.market : ALL_POSITION_MARKETS,
-		}));
-	}
-
-	function handlePositionMarketChange(market: PositionMarketFilter) {
-		setPositionFilters((current) => ({
-			ownerKey,
-			direction: current.ownerKey === ownerKey ? current.direction : "all",
-			margin: current.ownerKey === ownerKey ? current.margin : "all",
-			market,
-		}));
-	}
 
 	function handlePositionExpandedChange(key: string, expanded: boolean) {
 		if (expandedPositionKeys.has(key) === expanded) return;
@@ -185,11 +119,10 @@ export function MobilePositionsTab({ scrollMode = "contained", disclosureState, 
 
 	const pnlShareModal = (
 		<PositionPnlShareModal
-			position={
-				address && selectedPnlShare?.ownerKey === `${env}:${address.toLowerCase()}` ? selectedPnlShare.position : null
-			}
+			key="pnl-share"
+			position={pnlShare.value}
 			onOpenChange={(open) => {
-				if (!open) setSelectedPnlShare(null);
+				if (!open) pnlShare.clear();
 			}}
 		/>
 	);
@@ -201,7 +134,8 @@ export function MobilePositionsTab({ scrollMode = "contained", disclosureState, 
 	}
 
 	function handleOpenLimitCloseModal(data: LimitClosePositionData) {
-		openLimitClose(data);
+		if (!address || clientKey === "disconnected" || address.toLowerCase() !== clientKey.toLowerCase()) return;
+		openLimitClose({ ...data, owner: clientKey.toLowerCase(), env });
 	}
 
 	function handleOpenTpSlModal(data: TpSlPositionRef) {
@@ -214,9 +148,15 @@ export function MobilePositionsTab({ scrollMode = "contained", disclosureState, 
 		openIsolatedMargin({ ...data, owner: clientKey.toLowerCase(), env });
 	}
 
+	const canGoToTrade = onGoToTrade !== undefined || activeTab !== "trade";
+
+	function handleGoToTrade() {
+		if (onGoToTrade) onGoToTrade();
+		else setActiveTab("trade");
+	}
+
 	function handleOpenPnlShare(data: PositionPnlShareData) {
-		if (!address) return;
-		setSelectedPnlShare({ ownerKey: `${env}:${address.toLowerCase()}`, position: data });
+		pnlShare.select(data);
 	}
 
 	function renderFilterRow(disabled: boolean) {
@@ -226,18 +166,20 @@ export function MobilePositionsTab({ scrollMode = "contained", disclosureState, 
 				className="flex h-9 shrink-0 items-center justify-between gap-3 border-b border-market-close-stroke-card px-3.5"
 			>
 				<div
-					className="min-w-0 flex-1 overflow-x-auto overflow-y-hidden py-2 scrollbar-none"
+					className="-ms-2 min-w-0 flex-1 overflow-x-auto overflow-y-hidden py-2 ps-2 scrollbar-none"
 					data-testid="mobile-position-filters-scroll"
 				>
-					<div className="w-max">
+					<div className="flex w-max items-center gap-1.5">
+						<MobilePositionSort
+							sort={positionFilters.sort}
+							onSortChange={positionFilters.setSort}
+							disabled={disabled}
+						/>
 						<PositionFilterToolbar
-							direction={positionDirectionFilter}
-							margin={positionMarginFilter}
-							market={positionMarketFilter}
-							marketOptions={positionMarketOptions}
-							onDirectionChange={handlePositionDirectionChange}
-							onMarginChange={handlePositionMarginChange}
-							onMarketChange={handlePositionMarketChange}
+							direction={positionFilters.direction}
+							margin={positionFilters.margin}
+							onDirectionChange={positionFilters.setDirection}
+							onMarginChange={positionFilters.setMargin}
 							mobile
 							disabled={disabled}
 						/>
@@ -268,8 +210,10 @@ export function MobilePositionsTab({ scrollMode = "contained", disclosureState, 
 	if (positionsLoading || positionsError || positionsStale) {
 		return (
 			<>
-				{renderFilterRow(true)}
-				<DataPendingState loading={positionsLoading} />
+				<div className="contents">
+					{renderFilterRow(true)}
+					<DataPendingState loading={positionsLoading && !positionsError && !positionsStale} />
+				</div>
 				{pnlShareModal}
 			</>
 		);
@@ -278,20 +222,25 @@ export function MobilePositionsTab({ scrollMode = "contained", disclosureState, 
 	if (positions.length === 0) {
 		return (
 			<>
-				<div className="flex-1 flex flex-col items-center justify-center gap-3 p-6 text-center">
-					<div className="size-12 rounded-full flex items-center justify-center bg-surface">
-						<ChartLineIcon className="size-6 text-fg-muted" />
+				<div className="contents">
+					{renderFilterRow(false)}
+					<div className="flex-1 flex flex-col items-center justify-center gap-3 p-6 text-center">
+						<div className="size-12 rounded-full flex items-center justify-center bg-surface">
+							<ChartLineIcon className="size-6 text-fg-muted" />
+						</div>
+						<p className="text-sm text-fg-muted text-pretty">{t`No active positions.`}</p>
+						{canGoToTrade ? (
+							<Button
+								variant="outline"
+								intent="neutral"
+								size="sm"
+								iconLeft={<TrendUpIcon className="size-4" />}
+								onClick={handleGoToTrade}
+							>
+								{t`Go to Trade`}
+							</Button>
+						) : null}
 					</div>
-					<p className="text-sm text-fg-muted text-pretty">{t`No active positions.`}</p>
-					<Button
-						variant="outline"
-						intent="neutral"
-						size="sm"
-						iconLeft={<TrendUpIcon className="size-4" />}
-						onClick={() => (onGoToTrade ? onGoToTrade() : setActiveTab("trade"))}
-					>
-						{t`Go to Trade`}
-					</Button>
 				</div>
 				{pnlShareModal}
 			</>
@@ -313,7 +262,7 @@ export function MobilePositionsTab({ scrollMode = "contained", disclosureState, 
 							{t`No positions match the selected filters.`}
 						</div>
 					) : null}
-					{filteredPositions.map((p) => {
+					{sortedPositions.map((p) => {
 						const assetId = markets.getAssetId(p.coin);
 						const isMarketClosePending = positionMarketClose.pendingAssetId === assetId;
 						const isRowClosing = isMarketClosePending;
@@ -329,6 +278,7 @@ export function MobilePositionsTab({ scrollMode = "contained", disclosureState, 
 								markPx={marketInfo?.markPx}
 								markPriceStatus={marketInfo?.markPriceStatus ?? "loading"}
 								tpSlInfo={tpSlOrdersByCoin.get(p.coin)}
+								isTpSlReady={isOpenOrdersReady}
 								isRowClosing={isRowClosing}
 								expanded={expandedPositionKeys.has(positionKey)}
 								onExpandedChange={(expanded) => handlePositionExpandedChange(positionKey, expanded)}
@@ -336,6 +286,7 @@ export function MobilePositionsTab({ scrollMode = "contained", disclosureState, 
 								onShare={handleOpenPnlShare}
 								onReverse={handleReverse}
 								reverseBlocked={tradingActionsBlocked}
+								reverseBlockedReason={reverseBlockedReason}
 								onLimitClose={handleOpenLimitCloseModal}
 								onOpenTpSl={handleOpenTpSlModal}
 								onAdjustMargin={handleOpenIsolatedMarginModal}

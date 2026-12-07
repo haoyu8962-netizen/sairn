@@ -19,7 +19,7 @@ patchedDependencies:
     hash: 5caa2023939762fb8d9fdac7aa233182f6a3604885ba160a038efaec5df70e00
     path: patches/@privy-io__react-auth@3.46.0.patch
   sonner@2.0.7:
-    hash: 32d6201a41ff8cd314a575c6c719f9c111ba0a6bbfbde30608f1c2a5b35f97a6
+    hash: ea249aaea26d975d334823b410a3481d160f2bad0722ad234f5db1a376ccd914
     path: patches/sonner@2.0.7.patch
 
 importers:
@@ -57,9 +57,6 @@ importers:
         specifier: 1.3.0
         version: 1.3.0(@types/react@19.2.7)(react-dom@19.2.0(react@19.2.0))(react@19.2.0)
       '@fontsource-variable/ibm-plex-sans':
-        specifier: 5.2.8
-        version: 5.2.8
-      '@fontsource-variable/inter':
         specifier: 5.2.8
         version: 5.2.8
       '@lifi/sdk':
@@ -157,7 +154,7 @@ importers:
         version: 2.2.3(react-dom@19.2.0(react@19.2.0))(react@19.2.0)
       sonner:
         specifier: 2.0.7
-        version: 2.0.7(patch_hash=32d6201a41ff8cd314a575c6c719f9c111ba0a6bbfbde30608f1c2a5b35f97a6)(react-dom@19.2.0(react@19.2.0))(react@19.2.0)
+        version: 2.0.7(patch_hash=ea249aaea26d975d334823b410a3481d160f2bad0722ad234f5db1a376ccd914)(react-dom@19.2.0(react@19.2.0))(react@19.2.0)
       tailwind-merge:
         specifier: 3.4.0
         version: 3.4.0
@@ -1442,9 +1439,6 @@ packages:
 
   '@fontsource-variable/ibm-plex-sans@5.2.8':
     resolution: {integrity: sha512-n5PF2iFa0CZT0QYTPzxvZ39opC9LnU0zdoRccoADbs+Dtsd+lbXOZF7RNuIPHcQX1dKjF63sxnRImQIB5eD0Ag==}
-
-  '@fontsource-variable/inter@5.2.8':
-    resolution: {integrity: sha512-kOfP2D+ykbcX/P3IFnokOhVRNoTozo5/JxhAIVYLpea/UBmCQ/YWPBfWIDuBImXX/15KH+eKh4xpEUyS2sQQGQ==}
 
   '@fontsource/ibm-plex-mono@5.3.0':
     resolution: {integrity: sha512-eTgnZjZEGk1QtD3ZstF+Vclo2HLAni8YMy34/DxllwZvyz1lR/1RF/xTiAquOBO7MvqBx8D2Ig2WCPMVfdZu7Q==}
@@ -9351,8 +9345,6 @@ snapshots:
   '@floating-ui/utils@0.2.12': {}
 
   '@fontsource-variable/ibm-plex-sans@5.2.8': {}
-
-  '@fontsource-variable/inter@5.2.8': {}
 
   '@fontsource/ibm-plex-mono@5.3.0': {}
 
@@ -18565,7 +18557,7 @@ snapshots:
     dependencies:
       atomic-sleep: 1.0.0
 
-  sonner@2.0.7(patch_hash=32d6201a41ff8cd314a575c6c719f9c111ba0a6bbfbde30608f1c2a5b35f97a6)(react-dom@19.2.0(react@19.2.0))(react@19.2.0):
+  sonner@2.0.7(patch_hash=ea249aaea26d975d334823b410a3481d160f2bad0722ad234f5db1a376ccd914)(react-dom@19.2.0(react@19.2.0))(react@19.2.0):
     dependencies:
       react: 19.2.0
       react-dom: 19.2.0(react@19.2.0)

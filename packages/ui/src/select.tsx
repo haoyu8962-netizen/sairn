@@ -55,6 +55,8 @@ interface SelectProps extends VariantProps<typeof selectTriggerVariants> {
 	disabled?: boolean;
 	className?: string;
 	triggerClassName?: string;
+	/** Replaces the default single-line `truncate` of the selected value, e.g. to let a long label wrap. */
+	valueClassName?: string;
 	triggerAriaLabel?: string;
 	popupClassName?: string;
 	name?: string;
@@ -88,6 +90,7 @@ const Select = React.forwardRef<HTMLDivElement, SelectProps>(
 		{
 			className,
 			triggerClassName,
+			valueClassName,
 			triggerAriaLabel,
 			popupClassName,
 			size: sizeProp,
@@ -161,7 +164,8 @@ const Select = React.forwardRef<HTMLDivElement, SelectProps>(
 						<BaseSelect.Value
 							placeholder={placeholder}
 							className={cn(
-								"flex-1 truncate text-start",
+								"flex-1 text-start",
+								valueClassName ?? "truncate",
 								size === "lg" ? "text-sm" : "text-xs",
 								selectedLabel ? "text-fg" : "text-fg-muted",
 							)}

@@ -1,0 +1,84 @@
+{
+	"Version": "2012-10-17",
+	"Statement": [
+		{
+			"Sid": "ReleaseIdentity",
+			"Effect": "Allow",
+			"Action": ["sts:GetCallerIdentity"],
+			"Resource": "*"
+		},
+		{
+			"Sid": "TerminalBucketList",
+			"Effect": "Allow",
+			"Action": ["s3:ListBucket", "s3:GetBucketLocation", "s3:ListBucketVersions", "s3:GetBucketVersioning"],
+			"Resource": ["arn:aws:s3:::sairn-terminal-2026"]
+		},
+		{
+			"Sid": "TerminalBucketObjects",
+			"Effect": "Allow",
+			"Action": ["s3:GetObject", "s3:GetObjectVersion", "s3:PutObject", "s3:DeleteObject"],
+			"Resource": ["arn:aws:s3:::sairn-terminal-2026/*"]
+		},
+		{
+			"Sid": "DistributionsRelease",
+			"Effect": "Allow",
+			"Action": [
+				"cloudfront:GetDistribution",
+				"cloudfront:GetDistributionConfig",
+				"cloudfront:UpdateDistribution",
+				"cloudfront:CreateInvalidation",
+				"cloudfront:GetInvalidation",
+				"cloudfront:ListInvalidations"
+			],
+			"Resource": [
+				"arn:aws:cloudfront::<ACCOUNT_ID>:distribution/ENSQPU35TE25",
+				"arn:aws:cloudfront::<ACCOUNT_ID>:distribution/E25Q52RZGW9P4Q"
+			]
+		},
+		{
+			"Sid": "EdgeFunctionsRelease",
+			"Effect": "Allow",
+			"Action": [
+				"cloudfront:DescribeFunction",
+				"cloudfront:GetFunction",
+				"cloudfront:UpdateFunction",
+				"cloudfront:PublishFunction"
+			],
+			"Resource": [
+				"arn:aws:cloudfront::<ACCOUNT_ID>:function/gatu-terminal-request",
+				"arn:aws:cloudfront::<ACCOUNT_ID>:function/gatu-terminal-response"
+			]
+		},
+		{
+			"Sid": "CloudFrontReadLists",
+			"Effect": "Allow",
+			"Action": ["cloudfront:ListDistributions", "cloudfront:ListFunctions"],
+			"Resource": "*"
+		},
+		{
+			"Sid": "LambdaCodeRelease",
+			"Effect": "Allow",
+			"Action": [
+				"lambda:GetFunction",
+				"lambda:GetFunctionConfiguration",
+				"lambda:UpdateFunctionCode",
+				"lambda:PublishVersion",
+				"lambda:ListVersionsByFunction"
+			],
+			"Resource": "arn:aws:lambda:ap-northeast-1:<ACCOUNT_ID>:function:gatu-terminal-api*"
+		},
+		{
+			"Sid": "LambdaLogsRead",
+			"Effect": "Allow",
+			"Action": ["logs:DescribeLogGroups", "logs:DescribeLogStreams", "logs:FilterLogEvents", "logs:GetLogEvents"],
+			"Resource": "arn:aws:logs:ap-northeast-1:<ACCOUNT_ID>:log-group:/aws/lambda/gatu-terminal-api*"
+		},
+		{
+			"Sid": "CertificateStatusRead",
+			"Effect": "Allow",
+			"Action": ["acm:DescribeCertificate", "acm:ListCertificates"],
+			"Resource": "*",
+			"Condition": { "StringEquals": { "aws:RequestedRegion": "us-east-1" } }
+		}
+	]
+}

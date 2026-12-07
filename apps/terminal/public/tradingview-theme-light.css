@@ -7,28 +7,28 @@ html.theme-light {
 	--tv-muted-fg: #000933;
 	--tv-border: color-mix(in srgb, #0011661a 60%, transparent);
 	--tv-toolbar-border: color-mix(in srgb, #0011661a 60%, transparent);
-	--tv-accent: #4c64d9;
+	--tv-accent: #15171e;
 
 	--tv-color-platform-background: #ffffff;
 	--tv-color-pane-background: #ffffff;
 
 	--tv-color-toolbar-button-background-hover: rgba(0, 6, 38, 0.06);
 	--tv-color-toolbar-button-background-expanded: rgba(0, 6, 38, 0.08);
-	--tv-color-toolbar-button-background-active: rgba(76, 100, 217, 0.15);
-	--tv-color-toolbar-button-background-active-hover: rgba(76, 100, 217, 0.4);
+	--tv-color-toolbar-button-background-active: rgba(21, 23, 30, 0.15);
+	--tv-color-toolbar-button-background-active-hover: rgba(21, 23, 30, 0.4);
 	--tv-color-toolbar-button-background-clicked: rgba(0, 6, 38, 0.1);
 	--tv-color-toolbar-button-text: #000933;
 	--tv-color-toolbar-button-text-hover: #000626;
-	--tv-color-toolbar-button-text-active: #4c64d9;
-	--tv-color-toolbar-button-text-active-hover: #4c64d9;
+	--tv-color-toolbar-button-text-active: #15171e;
+	--tv-color-toolbar-button-text-active-hover: #15171e;
 	--tv-color-toolbar-button-text-clicked: #000626;
 
-	--tv-color-item-active-text: #4c64d9;
-	--tv-color-toolbar-toggle-button-background-active: rgba(76, 100, 217, 0.15);
-	--tv-color-toolbar-toggle-button-background-active-hover: rgba(76, 100, 217, 0.2);
+	--tv-color-item-active-text: #15171e;
+	--tv-color-toolbar-toggle-button-background-active: rgba(21, 23, 30, 0.15);
+	--tv-color-toolbar-toggle-button-background-active-hover: rgba(21, 23, 30, 0.2);
 
 	--tv-color-toolbar-divider-background: color-mix(in srgb, #0011661a 50%, transparent);
-	--tv-color-toolbar-save-layout-loader: #4c64d9;
+	--tv-color-toolbar-save-layout-loader: #15171e;
 	--tv-color-bar-mark-background-color: #ffffff;
 
 	--tv-color-popup-background: #ffffff;
@@ -38,13 +38,13 @@ html.theme-light {
 	--tv-color-popup-element-divider-background: color-mix(in srgb, #0011661a 60%, transparent);
 	--tv-color-popup-element-secondary-text: #000933;
 	--tv-color-popup-element-hint-text: rgba(0, 9, 51, 0.7);
-	--tv-color-popup-element-text-active: #4c64d9;
-	--tv-color-popup-element-background-active: rgba(76, 100, 217, 0.15);
+	--tv-color-popup-element-text-active: #15171e;
+	--tv-color-popup-element-background-active: rgba(21, 23, 30, 0.15);
 	--tv-color-popup-element-toolbox-text: #000933;
 	--tv-color-popup-element-toolbox-text-hover: #000626;
-	--tv-color-popup-element-toolbox-text-active-hover: #4c64d9;
+	--tv-color-popup-element-toolbox-text-active-hover: #15171e;
 	--tv-color-popup-element-toolbox-background-hover: rgba(0, 6, 38, 0.06);
-	--tv-color-popup-element-toolbox-background-active-hover: rgba(76, 100, 217, 0.15);
+	--tv-color-popup-element-toolbox-background-active-hover: rgba(21, 23, 30, 0.15);
 
 	--tv-color-dialog-header-text: #000626;
 	--tv-color-dialog-header-separator: color-mix(in srgb, #0011661a 60%, transparent);
@@ -56,6 +56,7 @@ html.theme-light {
 	--themed-color-chart-page-bg: #ffffff;
 	--themed-color-pane-bg: #ffffff;
 	--themed-color-dialog-background: #ffffff;
+	--themed-color-bg-primary: #ffffff;
 	--themed-color-popup-background: #ffffff;
 	--themed-color-primary-popup: #ffffff;
 	--themed-color-tree-bg: #ffffff;
@@ -107,6 +108,7 @@ html.theme-light {
 
 	--themed-color-input-bg: #ffffff;
 	--themed-color-input-border: color-mix(in srgb, #0011661a 60%, transparent);
+	--themed-color-input-readonly-bg: #f0f3fa;
 	--themed-color-input-text: #000626;
 	--themed-color-input-placeholder-text: #000933;
 	--themed-color-input-border-hover: #000933;
@@ -126,21 +128,21 @@ html.theme-light {
 	--themed-color-button-bg-selected: rgba(0, 6, 38, 0.1);
 	--themed-color-edit-button-background-hover: rgba(0, 6, 38, 0.06);
 
-	--themed-color-item-active-text: #4c64d9;
-	--themed-color-item-active-bg: rgba(76, 100, 217, 0.15);
-	--themed-color-item-selected: rgba(76, 100, 217, 0.15);
-	--themed-color-item-selected-blue: rgba(76, 100, 217, 0.15);
-	--themed-color-item-bg-selected: rgba(76, 100, 217, 0.15);
-	--themed-color-list-item-bg-selected: rgba(76, 100, 217, 0.15);
-	--themed-color-selection-bg: rgba(76, 100, 217, 0.15);
-	--themed-color-selected-border: #4c64d9;
-	--themed-color-background-selected: rgba(76, 100, 217, 0.15);
+	--themed-color-item-active-text: #ffffff;
+	--themed-color-item-active-bg: rgba(21, 23, 30, 0.15);
+	--themed-color-item-selected: rgba(21, 23, 30, 0.15);
+	--themed-color-item-selected-blue: rgba(21, 23, 30, 0.15);
+	--themed-color-item-bg-selected: rgba(21, 23, 30, 0.15);
+	--themed-color-list-item-bg-selected: rgba(21, 23, 30, 0.15);
+	--themed-color-selection-bg: rgba(21, 23, 30, 0.15);
+	--themed-color-selected-border: #15171e;
+	--themed-color-background-selected: rgba(21, 23, 30, 0.15);
 	--themed-color-active-tab-text-color: #000626;
 
-	--themed-color-brand: #4c64d9;
-	--themed-color-brand-hover: #4c64d9;
-	--themed-color-brand-active: #4c64d9;
-	--themed-color-favorite-checked: #4c64d9;
+	--themed-color-brand: #15171e;
+	--themed-color-brand-hover: #32363d;
+	--themed-color-brand-active: #08090d;
+	--themed-color-favorite-checked: #15171e;
 
 	--themed-color-scrollbar-default: color-mix(in srgb, #0011661a 60%, transparent);
 	--themed-color-scrollbar-hover: #000933;
@@ -155,28 +157,33 @@ html.theme-light {
 
 	--themed-color-checkbox: color-mix(in srgb, #0011661a 60%, transparent);
 	--themed-color-checkbox-hover: #000933;
-	--themed-color-checkbox-checked: #4c64d9;
-	--themed-color-checkbox-checked-hover: #4c64d9;
-	--themed-color-checkbox-icon: #000626;
+	--themed-color-checkbox-checked: #15171e;
+	--themed-color-checkbox-checked-hover: #32363d;
+	--themed-color-checkbox-active: #08090d;
+	--themed-color-checkbox-icon: #ffffff;
 	--themed-color-radio: color-mix(in srgb, #0011661a 60%, transparent);
 	--themed-color-radio-hover: #000933;
-	--themed-color-radio-checked: #4c64d9;
-	--themed-color-radio-checked-hover: #4c64d9;
+	--themed-color-radio-checked: #15171e;
+	--themed-color-radio-checked-hover: #32363d;
 
 	--themed-color-switch-bg: color-mix(in srgb, #0011661a 60%, transparent);
 	--themed-color-switch-border: color-mix(in srgb, #0011661a 60%, transparent);
-	--themed-color-active-switch-bg: #4c64d9;
+	--themed-color-active-switch-bg: #15171e;
+	--themed-color-drawer-item-active-bg: #08090d;
+	--themed-color-drawer-item-active-text: #ffffff;
+	--themed-color-calendar-accent-color: #ffffff;
+	--themed-color-active-bar: #ffffff;
 
-	--themed-color-link: #4c64d9;
-	--themed-color-link-primary-default: #4c64d9;
-	--themed-color-link-primary-hover: #4c64d9;
-	--themed-color-link-primary-active: #4c64d9;
-	--themed-color-highlight-search: rgba(76, 100, 217, 0.3);
+	--themed-color-link: #15171e;
+	--themed-color-link-primary-default: #15171e;
+	--themed-color-link-primary-hover: #15171e;
+	--themed-color-link-primary-active: #15171e;
+	--themed-color-highlight-search: rgba(21, 23, 30, 0.3);
 
 	--themed-color-icon-hover: #000626;
 	--themed-color-icon-hover-color: #000626;
-	--themed-color-icon-selected: #4c64d9;
-	--themed-color-icon-selected-hover: #4c64d9;
+	--themed-color-icon-selected: #15171e;
+	--themed-color-icon-selected-hover: #15171e;
 	--themed-color-arrow-text-hover: #000626;
 	--themed-color-arrow-stroke: #000933;
 	--themed-color-caret-hover: #000626;
@@ -206,57 +213,113 @@ html.theme-light {
 	--themed-color-container-fill-secondary-neutral: #ffffff;
 	--themed-color-container-fill-secondary-neutral-normal: #ffffff;
 	--themed-color-container-fill-secondary-neutral-semi-bold: color-mix(in srgb, #0011661a 60%, transparent);
-	--themed-color-container-fill-primary-accent: rgba(76, 100, 217, 0.15);
-	--themed-color-container-fill-primary-accent-bold: #4c64d9;
-	--themed-color-container-fill-primary-accent-semi-bold: rgba(76, 100, 217, 0.3);
+	--themed-color-container-fill-primary-accent: rgba(21, 23, 30, 0.15);
+	--themed-color-container-fill-primary-accent-bold: #32363d;
+	--themed-color-container-fill-primary-accent-semi-bold: rgba(21, 23, 30, 0.3);
+
+	/* Accent roles of the library's newer button, text-button and selection components (ADR 0060). */
+	--themed-color-btn-brand-primary-default-bg: #15171e;
+	--themed-color-btn-brand-primary-default-border: #15171e;
+	--themed-color-btn-brand-primary-default-content: #ffffff;
+	--themed-color-btn-brand-primary-hover-bg: #32363d;
+	--themed-color-btn-brand-primary-hover-border: #32363d;
+	--themed-color-btn-brand-primary-hover-content: #ffffff;
+	--themed-color-btn-brand-primary-active-bg: #08090d;
+	--themed-color-btn-brand-primary-active-border: #08090d;
+	--themed-color-btn-brand-primary-active-content: #ffffff;
+	--themed-color-btn-brand-secondary-default-border: #15171e;
+	--themed-color-btn-brand-secondary-default-content: #15171e;
+	--themed-color-btn-brand-secondary-hover-bg: #32363d;
+	--themed-color-btn-brand-secondary-hover-border: #32363d;
+	--themed-color-btn-brand-secondary-hover-content: #ffffff;
+	--themed-color-btn-brand-secondary-active-bg: #08090d;
+	--themed-color-btn-brand-secondary-active-border: #08090d;
+	--themed-color-btn-brand-secondary-active-content: #ffffff;
+	--themed-color-button-content-primary-accent-light-default: #15171e;
+	--themed-color-button-fill-border-primary-accent-light-default: rgba(21, 23, 30, 0.15);
+	--themed-color-chart-active-outline: #15171e;
+	--themed-color-checkbox-focused: #15171e;
+	--themed-color-child-of-selected-hovered-button-background: rgba(21, 23, 30, 0.15);
+	--themed-color-control-highlight-intent-primary: #15171e;
+	--themed-color-control-intent-primary: #15171e;
+	--themed-color-drop-target-border: #15171e;
+	--themed-color-item-row-selected: rgba(21, 23, 30, 0.15);
+	--themed-color-popup-element-background-active: rgba(21, 23, 30, 0.15);
+	--themed-color-popup-element-toolbox-background-active-hover: rgba(21, 23, 30, 0.15);
+	--themed-color-range-slider-middle-bg: #15171e;
+	--themed-color-text-btn-activated-bg: rgba(21, 23, 30, 0.15);
+	--themed-color-text-btn-activated-content: #15171e;
+	--themed-color-text-btn-bg-active-brand: rgba(21, 23, 30, 0.15);
+	--themed-color-text-btn-bg-checked-brand: rgba(21, 23, 30, 0.15);
+	--themed-color-text-btn-bg-hover-brand: rgba(21, 23, 30, 0.15);
+	--themed-color-text-btn-content-active-brand: #15171e;
+	--themed-color-text-btn-content-brand: #15171e;
+	--themed-color-text-btn-content-checked-brand: #15171e;
+	--themed-color-text-btn-content-hover-brand: #15171e;
+	--themed-color-toolbar-button-text-active: #15171e;
+	--themed-color-toolbar-button-text-active-hover: #15171e;
+	--themed-color-toolbar-toggle-button-background-active: rgba(21, 23, 30, 0.15);
+	--themed-color-toolbar-toggle-button-background-active-hover: rgba(21, 23, 30, 0.15);
+	--themed-color-unitconversion-selected-bg: rgba(21, 23, 30, 0.15);
+	--themed-color-radio-checked-bg: #ffffff;
+	--tv-spinner-color: #000933;
+	--themed-color-unitconversion-active: #15171e;
+	--themed-color-unitconversion-active-text: #ffffff;
+	--themed-color-unitconversion-highlighted-text: #15171e;
+	--themed-color-highlighted-text: #15171e;
+	--themed-color-selected-hovered-button-background: rgba(21, 23, 30, 0.25);
+	--themed-color-icon-background-selected-hover: rgba(21, 23, 30, 0.25);
+	--themed-color-list-item-bg-selected-hover: rgba(21, 23, 30, 0.25);
+	--themed-color-popup-element-toolbox-text-active-hover: #15171e;
 }
 
 html.theme-dark {
 	--tv-app-bg: #0f1a1f;
 	--tv-raised-bg: #1d1e26;
+	--tv-dialog-bg: var(--tv-app-bg);
 	--tv-bg: var(--tv-app-bg);
 	--tv-fg: #ffffff;
 	--tv-muted-fg: #ffffffc7;
 	--tv-border: color-mix(in srgb, #ffffff1f 60%, transparent);
 	--tv-toolbar-border: color-mix(in srgb, #ffffff1f 60%, transparent);
-	--tv-accent: #b2bcf1;
+	--tv-accent: #edeef2;
 
 	--tv-color-platform-background: var(--tv-app-bg);
 	--tv-color-pane-background: var(--tv-app-bg);
 
 	--tv-color-toolbar-button-background-hover: rgba(255, 255, 255, 0.06);
 	--tv-color-toolbar-button-background-expanded: rgba(255, 255, 255, 0.08);
-	--tv-color-toolbar-button-background-active: rgba(178, 188, 241, 0.15);
-	--tv-color-toolbar-button-background-active-hover: rgba(178, 188, 241, 0.4);
+	--tv-color-toolbar-button-background-active: rgba(237, 238, 242, 0.15);
+	--tv-color-toolbar-button-background-active-hover: rgba(237, 238, 242, 0.4);
 	--tv-color-toolbar-button-background-clicked: rgba(255, 255, 255, 0.1);
 	--tv-color-toolbar-button-text: var(--tv-muted-fg);
 	--tv-color-toolbar-button-text-hover: #ffffff;
-	--tv-color-toolbar-button-text-active: #b2bcf1;
-	--tv-color-toolbar-button-text-active-hover: #b2bcf1;
+	--tv-color-toolbar-button-text-active: #edeef2;
+	--tv-color-toolbar-button-text-active-hover: #edeef2;
 	--tv-color-toolbar-button-text-clicked: #ffffff;
 
-	--tv-color-item-active-text: #b2bcf1;
-	--tv-color-toolbar-toggle-button-background-active: rgba(178, 188, 241, 0.15);
-	--tv-color-toolbar-toggle-button-background-active-hover: rgba(178, 188, 241, 0.2);
+	--tv-color-item-active-text: #edeef2;
+	--tv-color-toolbar-toggle-button-background-active: rgba(237, 238, 242, 0.15);
+	--tv-color-toolbar-toggle-button-background-active-hover: rgba(237, 238, 242, 0.2);
 
 	--tv-color-toolbar-divider-background: color-mix(in srgb, #ffffff1f 50%, transparent);
-	--tv-color-toolbar-save-layout-loader: #b2bcf1;
+	--tv-color-toolbar-save-layout-loader: #edeef2;
 	--tv-color-bar-mark-background-color: var(--tv-app-bg);
 
-	--tv-color-popup-background: var(--tv-raised-bg);
+	--tv-color-popup-background: var(--tv-dialog-bg);
 	--tv-color-popup-element-text: #ffffff;
 	--tv-color-popup-element-text-hover: #ffffff;
 	--tv-color-popup-element-background-hover: rgba(255, 255, 255, 0.06);
 	--tv-color-popup-element-divider-background: color-mix(in srgb, #ffffff1f 60%, transparent);
 	--tv-color-popup-element-secondary-text: var(--tv-muted-fg);
 	--tv-color-popup-element-hint-text: rgba(255, 255, 255, 0.7);
-	--tv-color-popup-element-text-active: #b2bcf1;
-	--tv-color-popup-element-background-active: rgba(178, 188, 241, 0.15);
+	--tv-color-popup-element-text-active: #edeef2;
+	--tv-color-popup-element-background-active: rgba(237, 238, 242, 0.15);
 	--tv-color-popup-element-toolbox-text: var(--tv-muted-fg);
 	--tv-color-popup-element-toolbox-text-hover: #ffffff;
-	--tv-color-popup-element-toolbox-text-active-hover: #b2bcf1;
+	--tv-color-popup-element-toolbox-text-active-hover: #edeef2;
 	--tv-color-popup-element-toolbox-background-hover: rgba(255, 255, 255, 0.06);
-	--tv-color-popup-element-toolbox-background-active-hover: rgba(178, 188, 241, 0.15);
+	--tv-color-popup-element-toolbox-background-active-hover: rgba(237, 238, 242, 0.15);
 
 	--tv-color-dialog-header-text: #ffffff;
 	--tv-color-dialog-header-separator: color-mix(in srgb, #ffffff1f 60%, transparent);
@@ -267,13 +330,14 @@ html.theme-dark {
 	--themed-color-main-background: var(--tv-app-bg);
 	--themed-color-chart-page-bg: var(--tv-app-bg);
 	--themed-color-pane-bg: var(--tv-app-bg);
-	--themed-color-dialog-background: var(--tv-raised-bg);
-	--themed-color-popup-background: var(--tv-raised-bg);
-	--themed-color-primary-popup: var(--tv-raised-bg);
+	--themed-color-dialog-background: var(--tv-dialog-bg);
+	--themed-color-bg-primary: var(--tv-dialog-bg);
+	--themed-color-popup-background: var(--tv-dialog-bg);
+	--themed-color-primary-popup: var(--tv-dialog-bg);
 	--themed-color-tree-bg: var(--tv-raised-bg);
 	--themed-color-content-item-bg: var(--tv-raised-bg);
-	--themed-color-properties-dialog-tab-bg: var(--tv-raised-bg);
-	--themed-color-rename-input-background: var(--tv-raised-bg);
+	--themed-color-properties-dialog-tab-bg: var(--tv-dialog-bg);
+	--themed-color-rename-input-background: var(--tv-dialog-bg);
 	--themed-color-indicators-hint-background: var(--tv-raised-bg);
 
 	--themed-color-text: #ffffff;
@@ -317,12 +381,13 @@ html.theme-dark {
 	--themed-color-item-row-border: color-mix(in srgb, #ffffff1f 60%, transparent);
 	--themed-color-white-border: color-mix(in srgb, #ffffff1f 60%, transparent);
 
-	--themed-color-input-bg: var(--tv-raised-bg);
-	--themed-color-input-border: color-mix(in srgb, #ffffff1f 60%, transparent);
+	--themed-color-input-bg: var(--tv-dialog-bg);
+	--themed-color-input-border: color-mix(in srgb, #ffffff99 40%, #ffffff1f);
+	--themed-color-input-readonly-bg: var(--tv-dialog-bg);
 	--themed-color-input-text: #ffffff;
 	--themed-color-input-placeholder-text: var(--tv-muted-fg);
 	--themed-color-input-border-hover: var(--tv-muted-fg);
-	--themed-color-input-disabled-bg: var(--tv-raised-bg);
+	--themed-color-input-disabled-bg: var(--tv-dialog-bg);
 	--themed-color-input-disabled-border: rgba(255, 255, 255, 0.060784313725490195);
 	--themed-color-input-disabled-text: var(--tv-muted-fg);
 
@@ -338,21 +403,21 @@ html.theme-dark {
 	--themed-color-button-bg-selected: rgba(255, 255, 255, 0.1);
 	--themed-color-edit-button-background-hover: rgba(255, 255, 255, 0.06);
 
-	--themed-color-item-active-text: #b2bcf1;
-	--themed-color-item-active-bg: rgba(178, 188, 241, 0.15);
-	--themed-color-item-selected: rgba(178, 188, 241, 0.15);
-	--themed-color-item-selected-blue: rgba(178, 188, 241, 0.15);
-	--themed-color-item-bg-selected: rgba(178, 188, 241, 0.15);
-	--themed-color-list-item-bg-selected: rgba(178, 188, 241, 0.15);
-	--themed-color-selection-bg: rgba(178, 188, 241, 0.15);
-	--themed-color-selected-border: #b2bcf1;
-	--themed-color-background-selected: rgba(178, 188, 241, 0.15);
+	--themed-color-item-active-text: #08090d;
+	--themed-color-item-active-bg: rgba(237, 238, 242, 0.15);
+	--themed-color-item-selected: rgba(237, 238, 242, 0.15);
+	--themed-color-item-selected-blue: rgba(237, 238, 242, 0.15);
+	--themed-color-item-bg-selected: rgba(237, 238, 242, 0.15);
+	--themed-color-list-item-bg-selected: rgba(237, 238, 242, 0.15);
+	--themed-color-selection-bg: rgba(237, 238, 242, 0.15);
+	--themed-color-selected-border: #edeef2;
+	--themed-color-background-selected: rgba(237, 238, 242, 0.15);
 	--themed-color-active-tab-text-color: #ffffff;
 
-	--themed-color-brand: #b2bcf1;
-	--themed-color-brand-hover: #b2bcf1;
-	--themed-color-brand-active: #b2bcf1;
-	--themed-color-favorite-checked: #b2bcf1;
+	--themed-color-brand: #edeef2;
+	--themed-color-brand-hover: #ffffff;
+	--themed-color-brand-active: #d5d7de;
+	--themed-color-favorite-checked: #edeef2;
 
 	--themed-color-scrollbar-default: color-mix(in srgb, #ffffff1f 60%, transparent);
 	--themed-color-scrollbar-hover: var(--tv-muted-fg);
@@ -360,35 +425,40 @@ html.theme-dark {
 	--themed-color-scroll-bg: var(--tv-raised-bg);
 	--themed-color-overlay-scroll-bar: color-mix(in srgb, #ffffff1f 60%, transparent);
 
-	--themed-color-common-tooltip-bg: var(--tv-raised-bg);
+	--themed-color-common-tooltip-bg: var(--tv-dialog-bg);
 	--themed-color-common-tooltip-text: #ffffff;
-	--themed-color-tooltip-background: var(--tv-raised-bg);
+	--themed-color-tooltip-background: var(--tv-dialog-bg);
 	--themed-color-tooltip-text: #ffffff;
 
 	--themed-color-checkbox: color-mix(in srgb, #ffffff1f 60%, transparent);
 	--themed-color-checkbox-hover: var(--tv-muted-fg);
-	--themed-color-checkbox-checked: #b2bcf1;
-	--themed-color-checkbox-checked-hover: #b2bcf1;
-	--themed-color-checkbox-icon: #ffffff;
+	--themed-color-checkbox-checked: #edeef2;
+	--themed-color-checkbox-checked-hover: #ffffff;
+	--themed-color-checkbox-active: #d5d7de;
+	--themed-color-checkbox-icon: #08090d;
 	--themed-color-radio: color-mix(in srgb, #ffffff1f 60%, transparent);
 	--themed-color-radio-hover: var(--tv-muted-fg);
-	--themed-color-radio-checked: #b2bcf1;
-	--themed-color-radio-checked-hover: #b2bcf1;
+	--themed-color-radio-checked: #edeef2;
+	--themed-color-radio-checked-hover: #ffffff;
 
 	--themed-color-switch-bg: color-mix(in srgb, #ffffff1f 60%, transparent);
 	--themed-color-switch-border: color-mix(in srgb, #ffffff1f 60%, transparent);
-	--themed-color-active-switch-bg: #b2bcf1;
+	--themed-color-active-switch-bg: #edeef2;
+	--themed-color-drawer-item-active-bg: #d5d7de;
+	--themed-color-drawer-item-active-text: #08090d;
+	--themed-color-calendar-accent-color: #08090d;
+	--themed-color-active-bar: #08090d;
 
-	--themed-color-link: #b2bcf1;
-	--themed-color-link-primary-default: #b2bcf1;
-	--themed-color-link-primary-hover: #b2bcf1;
-	--themed-color-link-primary-active: #b2bcf1;
-	--themed-color-highlight-search: rgba(178, 188, 241, 0.3);
+	--themed-color-link: #edeef2;
+	--themed-color-link-primary-default: #edeef2;
+	--themed-color-link-primary-hover: #edeef2;
+	--themed-color-link-primary-active: #edeef2;
+	--themed-color-highlight-search: rgba(237, 238, 242, 0.3);
 
 	--themed-color-icon-hover: #ffffff;
 	--themed-color-icon-hover-color: #ffffff;
-	--themed-color-icon-selected: #b2bcf1;
-	--themed-color-icon-selected-hover: #b2bcf1;
+	--themed-color-icon-selected: #edeef2;
+	--themed-color-icon-selected-hover: #edeef2;
 	--themed-color-arrow-text-hover: #ffffff;
 	--themed-color-arrow-stroke: var(--tv-muted-fg);
 	--themed-color-caret-hover: #ffffff;
@@ -418,10 +488,84 @@ html.theme-dark {
 	--themed-color-container-fill-secondary-neutral: var(--tv-raised-bg);
 	--themed-color-container-fill-secondary-neutral-normal: var(--tv-raised-bg);
 	--themed-color-container-fill-secondary-neutral-semi-bold: color-mix(in srgb, #ffffff1f 60%, transparent);
-	--themed-color-container-fill-primary-accent: rgba(178, 188, 241, 0.15);
-	--themed-color-container-fill-primary-accent-bold: #b2bcf1;
-	--themed-color-container-fill-primary-accent-semi-bold: rgba(178, 188, 241, 0.3);
+	--themed-color-container-fill-primary-accent: rgba(237, 238, 242, 0.15);
+	--themed-color-container-fill-primary-accent-bold: #696e73;
+	--themed-color-container-fill-primary-accent-semi-bold: rgba(237, 238, 242, 0.3);
+
+	/* Accent roles of the library's newer button, text-button and selection components (ADR 0060). */
+	--themed-color-btn-brand-primary-default-bg: #edeef2;
+	--themed-color-btn-brand-primary-default-border: #edeef2;
+	--themed-color-btn-brand-primary-default-content: #08090d;
+	--themed-color-btn-brand-primary-hover-bg: #ffffff;
+	--themed-color-btn-brand-primary-hover-border: #ffffff;
+	--themed-color-btn-brand-primary-hover-content: #08090d;
+	--themed-color-btn-brand-primary-active-bg: #d5d7de;
+	--themed-color-btn-brand-primary-active-border: #d5d7de;
+	--themed-color-btn-brand-primary-active-content: #08090d;
+	--themed-color-btn-brand-secondary-default-border: #edeef2;
+	--themed-color-btn-brand-secondary-default-content: #edeef2;
+	--themed-color-btn-brand-secondary-hover-bg: #ffffff;
+	--themed-color-btn-brand-secondary-hover-border: #ffffff;
+	--themed-color-btn-brand-secondary-hover-content: #08090d;
+	--themed-color-btn-brand-secondary-active-bg: #d5d7de;
+	--themed-color-btn-brand-secondary-active-border: #d5d7de;
+	--themed-color-btn-brand-secondary-active-content: #08090d;
+	--themed-color-button-content-primary-accent-light-default: #edeef2;
+	--themed-color-button-fill-border-primary-accent-light-default: rgba(237, 238, 242, 0.15);
+	--themed-color-chart-active-outline: #edeef2;
+	--themed-color-checkbox-focused: #edeef2;
+	--themed-color-child-of-selected-hovered-button-background: rgba(237, 238, 242, 0.15);
+	--themed-color-control-highlight-intent-primary: #edeef2;
+	--themed-color-control-intent-primary: #edeef2;
+	--themed-color-drop-target-border: #edeef2;
+	--themed-color-item-row-selected: rgba(237, 238, 242, 0.15);
+	--themed-color-popup-element-background-active: rgba(237, 238, 242, 0.15);
+	--themed-color-popup-element-toolbox-background-active-hover: rgba(237, 238, 242, 0.15);
+	--themed-color-range-slider-middle-bg: #edeef2;
+	--themed-color-text-btn-activated-bg: rgba(237, 238, 242, 0.15);
+	--themed-color-text-btn-activated-content: #edeef2;
+	--themed-color-text-btn-bg-active-brand: rgba(237, 238, 242, 0.15);
+	--themed-color-text-btn-bg-checked-brand: rgba(237, 238, 242, 0.15);
+	--themed-color-text-btn-bg-hover-brand: rgba(237, 238, 242, 0.15);
+	--themed-color-text-btn-content-active-brand: #edeef2;
+	--themed-color-text-btn-content-brand: #edeef2;
+	--themed-color-text-btn-content-checked-brand: #edeef2;
+	--themed-color-text-btn-content-hover-brand: #edeef2;
+	--themed-color-toolbar-button-text-active: #edeef2;
+	--themed-color-toolbar-button-text-active-hover: #edeef2;
+	--themed-color-toolbar-toggle-button-background-active: rgba(237, 238, 242, 0.15);
+	--themed-color-toolbar-toggle-button-background-active-hover: rgba(237, 238, 242, 0.15);
+	--themed-color-unitconversion-selected-bg: rgba(237, 238, 242, 0.15);
+	--themed-color-radio-checked-bg: #08090d;
+	--tv-spinner-color: #ffffffc7;
+	--themed-color-unitconversion-active: #edeef2;
+	--themed-color-unitconversion-active-text: #08090d;
+	--themed-color-unitconversion-highlighted-text: #edeef2;
+	--themed-color-highlighted-text: #edeef2;
+	--themed-color-selected-hovered-button-background: rgba(237, 238, 242, 0.25);
+	--themed-color-icon-background-selected-hover: rgba(237, 238, 242, 0.25);
+	--themed-color-list-item-bg-selected-hover: rgba(237, 238, 242, 0.25);
+	--themed-color-popup-element-toolbox-text-active-hover: #edeef2;
 }
+
+/* Primary and ghost buttons fill with the accent, so their text takes --on-action; the red and green buttons share
+   --themed-color-button-text-color and keep the value above (ADR 0060). */
+html.theme-dark .tv-button--primary,
+html.theme-dark .tv-button--primary_ghost,
+html.theme-dark .tv-button-ghost,
+html.theme-dark .tv-button--state.tv-button--primary,
+html.theme-dark .tv-button--state.tv-button-ghost-hover {
+	--themed-color-button-text-color: #08090d;
+}
+
+html.theme-light .tv-button--primary,
+html.theme-light .tv-button--primary_ghost,
+html.theme-light .tv-button-ghost,
+html.theme-light .tv-button--state.tv-button--primary,
+html.theme-light .tv-button--state.tv-button-ghost-hover {
+	--themed-color-button-text-color: #ffffff;
+}
+
 
 
 /* ========== TYPOGRAPHY ========== */
@@ -476,8 +620,8 @@ body,
 .layout__area--top,
 .layout__area--left,
 .chart-controls-bar {
-	background: var(--tv-raised-bg) !important;
-	background-color: var(--tv-raised-bg) !important;
+	background: var(--tv-bg) !important;
+	background-color: var(--tv-bg) !important;
 }
 
 .layout__area--top {
@@ -520,12 +664,25 @@ body,
 	color: var(--tv-fg) !important;
 }
 
+html.theme-dark div:has(> [data-dialog-name]) {
+	border: 1px solid var(--tv-border) !important;
+}
+
+html.theme-dark [class*="menuWrap-"]:not([class*="menuWrap-xBKhVqal"]),
+html.theme-dark [class*="common-tooltip__body-"] {
+	border: 1px solid var(--tv-border) !important;
+}
+
+html.theme-dark .theme-white [class*="common-tooltip__body-"] {
+	border: 0 !important;
+}
+
 /* ========== SEARCH INPUT ========== */
 [class*="search"] input,
 [class*="Search"] input,
 input[class*="search"],
 input[class*="Search"] {
-	background-color: var(--themed-color-input-bg, var(--tv-raised-bg)) !important;
+	background-color: var(--themed-color-input-bg, var(--tv-bg)) !important;
 	color: var(--tv-fg) !important;
 	border-color: var(--tv-border) !important;
 	caret-color: var(--tv-fg) !important;

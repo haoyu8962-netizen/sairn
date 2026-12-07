@@ -43,6 +43,7 @@ import {
 } from "./account-table-header-view";
 import { PositionFilterToolbar } from "./position-filter-toolbar";
 import type { PositionMarketOption } from "./position-market-filter";
+import type { PositionPnlMode } from "./position-row";
 
 const tabContentBaseClass = "mt-0 flex min-h-0 flex-1 flex-col pt-0";
 const CONTEXTUAL_TOOLBAR_TABS = new Set(["balances", "orders", "funding", "orders-history"]);
@@ -119,6 +120,7 @@ export function PositionsPanel({ includeTransfers = false, autoHeight = false }:
 		direction: "all",
 		market: ALL_POSITION_MARKETS,
 	});
+	const [positionPnlMode, setPositionPnlMode] = useState<PositionPnlMode>("roe");
 	const positionDirectionFilter = positionFilters.ownerKey === ownerKey ? positionFilters.direction : "all";
 	const positionMarketFilter = positionFilters.ownerKey === ownerKey ? positionFilters.market : ALL_POSITION_MARKETS;
 	const markets = useMarkets();
@@ -425,6 +427,8 @@ export function PositionsPanel({ includeTransfers = false, autoHeight = false }:
 							directionFilter={positionDirectionFilter}
 							marketFilter={positionMarketFilter}
 							currentMarket={currentPositionMarket}
+							pnlMode={positionPnlMode}
+							onPnlModeChange={setPositionPnlMode}
 						/>
 					</Suspense>
 				</TabsContent>

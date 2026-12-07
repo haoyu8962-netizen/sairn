@@ -183,6 +183,10 @@ msgstr "{positionCount, plural, one {这将为当前仓位提交市价平仓委�
 msgid "{requestedPercent}% requested; {effectivePercent}% after size precision"
 msgstr "设定 {requestedPercent}%；受数量精度限制，实际为 {effectivePercent}%"
 
+#: src/components/trade/tradebox/order-toast.tsx
+msgid "{summary} <0>{filledSize}</0>"
+msgstr "{summary} <0>{filledSize}</0>"
+
 #: src/components/trade/tradebox/bridge/success-screen.tsx
 msgid "{totalSeconds} seconds"
 msgstr "{totalSeconds} 秒"
@@ -307,6 +311,10 @@ msgstr "8小时资金费率"
 msgid "90 days"
 msgstr "90 天"
 
+#: src/lib/errors/action-error.ts
+msgid "A builder fee approval is still pending. Check the wallet or browser tab where you started it."
+msgstr "有一笔 Builder 手续费授权仍在等待确认。请查看发起授权时使用的钱包或浏览器标签页。"
+
 #: src/components/trade/components/global-settings-modal.tsx
 msgid "A confirmation is shown before each market close."
 msgstr "每次市价平仓前都会显示确认。"
@@ -323,7 +331,7 @@ msgstr "受该仓位规模影响，市价 TP/SL 可能以较大滑点成交。�
 msgid "A new delegation is locked to this validator for one day. Rewards are distributed daily and automatically redelegated."
 msgstr "新委托将锁定在此验证者下 1 天。奖励每日分发并自动复投。"
 
-#: src/components/funds-action/funds-action-recovery-host.tsx
+#: src/components/funds-action/funds-recovery-history-match.tsx
 msgid "A new exact history event matches this request. Open the related page to verify fresh account state; the record remains locked until both checks pass."
 msgstr "新的精确历史事件与此请求匹配。请打开相关页面核对最新账户状态；两项核对均通过前，记录将继续锁定。"
 
@@ -357,11 +365,15 @@ msgstr "推荐码只能绑定一次，且无法在此页面更改。"
 
 #: src/components/trade/positions/position-reverse-confirmation-modal.tsx
 msgid "A reliable pre-trade liquidation price is not available for a reverse order. Review the resulting position after execution."
-msgstr "反向委托无法提供可靠的交易前预估强平价。成交后请检查新仓位。"
+msgstr "反手委托无法提供可靠的交易前预估强平价。成交后请检查新仓位。"
 
 #: src/components/staking/staking-view.tsx
 msgid "A staking link cannot be removed. The staking account gains full control of the trading account's funds, so this page does not offer a link action."
 msgstr "质押关联无法解除。质押账户将获得交易账户资金的完全控制权，因此本页面不提供关联操作。"
+
+#: src/components/trade/mobile/mobile-position-sort.tsx
+msgid "A to Z"
+msgstr "A 到 Z"
 
 #: src/components/trade/components/establish-connection-modal.tsx
 #: src/lib/errors/action-error.ts
@@ -612,6 +624,11 @@ msgstr "补充至目标"
 msgid "Add TP/SL"
 msgstr "添加 TP/SL"
 
+#: src/components/trade/mobile/mobile-position-card.tsx
+#: src/components/trade/positions/position-row.tsx
+msgid "Add TP/SL for {displayName}"
+msgstr "添加 {displayName} 止盈止损"
+
 #: src/components/trade/positions/position-isolated-margin-modal.tsx
 msgid "Adding margin lowers effective leverage and moves the liquidation price farther away."
 msgstr "增加保证金会降低实际杠杆，并使强平价格远离当前价格。"
@@ -625,6 +642,7 @@ msgid "Adjust Isolated Margin"
 msgstr "调整逐仓保证金"
 
 #: src/components/trade/mobile/mobile-position-card.tsx
+#: src/components/trade/positions/position-row.tsx
 msgid "Adjust isolated margin for {displayName}"
 msgstr "调整 {displayName} 的逐仓保证金"
 
@@ -635,7 +653,6 @@ msgstr "调整 {displayName} 的逐仓保证金"
 msgid "Adjust leverage"
 msgstr "调整杠杆"
 
-#: src/components/trade/positions/position-row.tsx
 #: src/components/trade/positions/position-row.tsx
 msgid "Adjust Margin"
 msgstr "调整保证金"
@@ -776,6 +793,7 @@ msgstr "ALO（仅添加流动性）"
 #: src/components/staking/staking-view.tsx
 #: src/components/trade/components/spot-swap-modal.tsx
 #: src/components/trade/positions/position-isolated-margin-modal.tsx
+#: src/components/trade/positions/position-isolated-margin-modal.tsx
 #: src/components/trade/positions/send-modal.tsx
 #: src/components/trade/positions/send-modal.tsx
 #: src/components/trade/positions/transfer-modal.tsx
@@ -856,6 +874,10 @@ msgstr "此账户仍有另一笔 Circle CCTP 存款待处理。请等待其完�
 #: src/lib/errors/action-error.ts
 msgid "Another funds operation is still in progress for this account. Try again after it finishes."
 msgstr "此账户还有一项资金操作正在进行中。请等待其完成后重试。"
+
+#: src/hooks/trade/use-position-market-close-action.ts
+msgid "Another Market Close is still in progress. Try again when it finishes."
+msgstr "另一笔市价平仓仍在进行中，请在完成后重试。"
 
 #: src/components/trade/components/mobile-agent-sync-modal.tsx
 #~ msgid "Another mobile approval is already in progress for this wallet."
@@ -1044,7 +1066,6 @@ msgstr "卖盘"
 #: src/components/trade/positions/history-tab.tsx
 #: src/components/trade/positions/orders-history-tab.tsx
 #: src/components/trade/positions/orders-history-tab.tsx
-#: src/components/trade/positions/position-market-filter.tsx
 #: src/components/trade/positions/send-modal.tsx
 #: src/components/trade/positions/twap-tab.tsx
 #: src/components/trade/tradebox/deposit/funds-route-details.tsx
@@ -1055,6 +1076,10 @@ msgstr "资产"
 #: src/components/trade/components/market-asset-info.tsx
 msgid "Asset information could not be loaded."
 msgstr "无法加载资产说明。"
+
+#: src/components/trade/positions/position-market-filter.tsx
+msgid "Asset: {selectedAsset}"
+msgstr "资产：{selectedAsset}"
 
 #: src/components/funds-action/funds-action-recovery-host.tsx
 #: src/components/staking/staking-action-modal.tsx
@@ -1362,6 +1387,11 @@ msgstr "买入"
 #: src/components/trade/positions/position-reverse-confirmation-modal.tsx
 #: src/components/trade/positions/twap-tab.tsx
 #: src/domain/trade/order-confirmation.ts
+msgid "Buy / Long"
+msgstr "买入 / 做多"
+
+#: src/config/trade-panel-labels.ts
+msgctxt "phone order side"
 msgid "Buy / Long"
 msgstr "买入 / 做多"
 
@@ -1832,6 +1862,7 @@ msgstr "全部平仓"
 
 #: src/hooks/trade/use-position-close-all-action.ts
 #: src/hooks/trade/use-position-close-all-action.ts
+#: src/hooks/trade/use-position-close-all-action.ts
 msgid "Close all is currently unavailable."
 msgstr "一键全平当前不可用。"
 
@@ -1931,7 +1962,7 @@ msgstr "平仓"
 
 #: src/components/trade/positions/position-reverse-confirmation-modal.tsx
 msgid "Close reverse confirmation"
-msgstr "关闭反向仓位确认"
+msgstr "关闭反手确认"
 
 #: src/components/trade/positions/twap-fill-history-table.tsx
 #: src/hooks/trade/use-order-display-labels.ts
@@ -2575,7 +2606,6 @@ msgstr "累计资金费率"
 msgid "Cumulative volume: {0}"
 msgstr "累计成交量：{0}"
 
-#: src/components/trade/positions/position-isolated-margin-modal.tsx
 #: src/components/trade/positions/position-market-filter.tsx
 #: src/components/trade/tradebox/account-mode-modal.tsx
 #: src/components/trade/tradebox/margin-mode-modal.tsx
@@ -2595,6 +2625,10 @@ msgstr "当前 PNL"
 #: src/components/api-wallet/api-wallet-action-modal.tsx
 msgid "Current validity"
 msgstr "当前有效期"
+
+#: src/components/trade/positions/position-isolated-margin-modal.tsx
+msgid "Current: {currentLeverage}"
+msgstr "当前：{currentLeverage}"
 
 #: src/components/trade/chart/funding-history-panel.tsx
 msgctxt "Funding history range"
@@ -2616,6 +2650,10 @@ msgstr "跟随天数"
 #: src/components/trade/components/legal-acceptance-modal.tsx
 msgid "Decline"
 msgstr "拒绝"
+
+#: src/components/trade/mobile/mobile-position-sort.tsx
+msgid "Default"
+msgstr "默认"
 
 #: src/components/trade/chart/token-selector-content.tsx
 msgid "Defi"
@@ -2732,6 +2770,7 @@ msgstr "存款失败"
 msgid "Deposit native USDC on Arbitrum from your connected wallet."
 msgstr "从已连接的钱包存入 Arbitrum 上的原生 USDC。"
 
+#: src/components/trade/tradebox/cctp-deposit-tracking-notifier.tsx
 #: src/components/trade/tradebox/cctp-deposit-tracking-notifier.tsx
 #: src/components/trade/tradebox/deposit-modal.tsx
 #: src/components/trade/tradebox/deposit-modal.tsx
@@ -3125,6 +3164,11 @@ msgstr "修改 {0} 触发价格"
 msgid "Edit TP/SL"
 msgstr "编辑 TP/SL"
 
+#: src/components/trade/mobile/mobile-position-card.tsx
+#: src/components/trade/positions/position-row.tsx
+msgid "Edit TP/SL for {displayName}"
+msgstr "编辑 {displayName} 止盈止损"
+
 #: src/components/trade/positions/position-isolated-margin-modal.tsx
 msgid "Effective Leverage"
 msgstr "实际杠杆"
@@ -3327,10 +3371,18 @@ msgstr "预计 APR {0}"
 msgid "Estimated fee"
 msgstr "预估费用"
 
+#: src/components/earn/earn-action-modal.tsx
+msgid "Estimated from your collateral and the pool's available liquidity. Hyperliquid also applies account and global borrow caps, which this terminal cannot read, so a borrow within this amount can still be rejected."
+msgstr "根据抵押品和资金池可用流动性估算。Hyperliquid 还会执行账户和全局借款上限，本终端无法读取，因此在此金额以内的借款仍可能被拒绝。"
+
 #: src/components/trade/positions/position-reverse-confirmation-modal.tsx
 #: src/domain/trade/order-confirmation.ts
 msgid "Estimated Liquidation Price"
 msgstr "预估强平价格"
+
+#: src/components/earn/earn-action-modal.tsx
+msgid "Estimated max"
+msgstr "预估最大"
 
 #: src/components/trade/positions/position-close-all-modal.tsx
 #: src/components/trade/positions/position-limit-close-modal.tsx
@@ -3622,7 +3674,7 @@ msgstr "限价平仓委托下单失败"
 
 #: src/lib/trade/position-submit-feedback.ts
 msgid "Failed to reverse position"
-msgstr "反向仓位失败"
+msgstr "反手失败"
 
 #: src/components/trade/positions/position-pnl-share-modal.tsx
 msgid "Failed to save image"
@@ -3716,6 +3768,7 @@ msgstr "成交状态"
 #: src/components/trade/tradebox/order-toast.tsx
 #: src/hooks/trade/use-order-display-labels.ts
 #: src/hooks/trade/use-order-display-labels.ts
+#: src/lib/trade/modify-receipt.ts
 #: src/lib/trade/order-notification-copy.ts
 msgid "Filled"
 msgstr "已成交"
@@ -3830,7 +3883,6 @@ msgstr "正在转发存款"
 #~ msgid "Frequency"
 #~ msgstr "频率"
 
-#: src/components/api-wallet/use-api-wallet-controller.ts
 #: src/components/api-wallet/use-api-wallet-controller.ts
 msgid "Fresh API wallet data could not be verified before signing."
 msgstr "签名前无法验证最新的 API 钱包数据。"
@@ -4061,6 +4113,10 @@ msgstr "隐藏小额"
 msgid "High leverage significantly increases liquidation risk. Use with caution."
 msgstr "高杠杆将显著提高强平风险，请谨慎使用。"
 
+#: src/components/trade/mobile/mobile-position-sort.tsx
+msgid "High to low"
+msgstr "从高到低"
+
 #: src/components/trade/mobile/mobile-twap-history-list.tsx
 #: src/components/trade/positions/twap-history-table.tsx
 msgid "Highest / Lowest Price"
@@ -4170,8 +4226,8 @@ msgstr "Hyperliquid 当前未将此账户标记为符合创建推荐码的条件
 
 #: src/components/trade/mobile/mobile-twap-tab.tsx
 #: src/components/trade/positions/twap-tab.tsx
-msgid "Hyperliquid does not support pausing active TWAP orders."
-msgstr "Hyperliquid 不支持暂停正在执行的 TWAP 委托。"
+#~ msgid "Hyperliquid does not support pausing active TWAP orders."
+#~ msgstr "Hyperliquid 不支持暂停正在执行的 TWAP 委托。"
 
 #: src/components/staking/domain/staking-action-feedback.ts
 msgid "Hyperliquid history has not confirmed this operation. Do not submit it again."
@@ -4616,13 +4672,17 @@ msgid "Limit Buy"
 msgstr "限价买入"
 
 #: src/components/trade/mobile/mobile-position-card.tsx
-#: src/components/trade/positions/position-inline-actions.tsx
 #: src/components/trade/positions/position-limit-close-modal.tsx
 #: src/hooks/trade/use-position-limit-close-submit.ts
 msgid "Limit Close"
 msgstr "限价平仓"
 
 #: src/components/trade/mobile/mobile-position-card.tsx
+msgid "Limit Close {displayName}"
+msgstr "限价平仓 {displayName}"
+
+#: src/components/trade/positions/position-inline-actions.tsx
+msgctxt "Position row action"
 msgid "Limit Close {displayName}"
 msgstr "限价平仓 {displayName}"
 
@@ -4930,6 +4990,10 @@ msgstr "亏损"
 msgid "Low balance"
 msgstr "余额偏低"
 
+#: src/components/trade/mobile/mobile-position-sort.tsx
+msgid "Low to high"
+msgstr "从低到高"
+
 #: src/components/earn/earn-view.tsx
 msgid "LTV"
 msgstr "LTV"
@@ -5057,6 +5121,7 @@ msgstr "标记价格：用于计算保证金、计算未实现盈亏、清算和
 #: src/components/trade/mobile/mobile-orders-history-tab.tsx
 #: src/components/trade/mobile/mobile-orders-tab.tsx
 #: src/components/trade/mobile/mobile-position-card.tsx
+#: src/components/trade/mobile/mobile-position-sort.tsx
 #: src/components/trade/positions/orders-tab.tsx
 #: src/components/trade/positions/position-market-filter.tsx
 #: src/components/trade/positions/position-reverse-confirmation-modal.tsx
@@ -5095,7 +5160,6 @@ msgid "Market clicks currently close the full position immediately for this acco
 msgstr "当前在此账户和网络中点击“市价”会立即平掉全部仓位。"
 
 #: src/components/trade/mobile/mobile-position-card.tsx
-#: src/components/trade/positions/position-inline-actions.tsx
 #: src/components/trade/positions/position-market-close-modal.tsx
 #: src/components/trade/positions/position-market-close-modal.tsx
 #: src/lib/trade/order-notification-copy.ts
@@ -5103,6 +5167,11 @@ msgid "Market Close"
 msgstr "市价平仓"
 
 #: src/components/trade/mobile/mobile-position-card.tsx
+msgid "Market Close {displayName}"
+msgstr "市价平仓 {displayName}"
+
+#: src/components/trade/positions/position-inline-actions.tsx
+msgctxt "Position row action"
 msgid "Market Close {displayName}"
 msgstr "市价平仓 {displayName}"
 
@@ -5217,7 +5286,7 @@ msgstr "最大滑点"
 
 #: src/components/trade/tradebox/max-slippage-modal.tsx
 msgid "Max slippage applies to market orders placed from the order form and to closing or reversing a position at market. Market TP/SL orders use a max slippage of {triggerSlippage}%."
-msgstr "最大滑点适用于从下单面板提交的市价单，以及以市价平仓或反向持仓。市价止盈止损单使用 {triggerSlippage}% 的最大滑点。"
+msgstr "最大滑点适用于从下单面板提交的市价单，以及以市价平仓或反手。市价止盈止损单使用 {triggerSlippage}% 的最大滑点。"
 
 #: src/components/trade/components/market-asset-info.tsx
 msgid "Maximum leverage"
@@ -6240,6 +6309,10 @@ msgstr "订单类型"
 msgid "Order Value"
 msgstr "订单价值"
 
+#: src/lib/errors/definitions/scale.ts
+msgid "Order value exceeds the amount entered"
+msgstr "订单价值超过输入的金额"
+
 #: src/lib/errors/exchange-error-text.ts
 msgid "Order value must be at least {amount} {token}."
 msgstr "订单价值至少为 {amount} {token}。"
@@ -6368,13 +6441,13 @@ msgstr "部分成交 {progress}"
 
 #: src/components/trade/mobile/mobile-twap-tab.tsx
 #: src/components/trade/positions/twap-tab.tsx
-msgid "Pause"
-msgstr "暂停"
+#~ msgid "Pause"
+#~ msgstr "暂停"
 
 #: src/components/trade/mobile/mobile-twap-tab.tsx
 #: src/components/trade/positions/twap-tab.tsx
-msgid "Pause unavailable: Hyperliquid does not support pausing active TWAP orders."
-msgstr "暂停不可用：Hyperliquid 不支持暂停正在执行的 TWAP 委托。"
+#~ msgid "Pause unavailable: Hyperliquid does not support pausing active TWAP orders."
+#~ msgstr "暂停不可用：Hyperliquid 不支持暂停正在执行的 TWAP 委托。"
 
 #: src/components/funding-history/funding-history-page.tsx
 #: src/components/funding-history/funding-history-page.tsx
@@ -6543,7 +6616,7 @@ msgstr "用于视觉检查的占位金库数据。"
 #: src/components/trade-history/trade-history-page.tsx
 #: src/components/trade/chart/use-tradingview-overlay-lines.ts
 #: src/components/trade/mobile/mobile-history-tab.tsx
-#: src/components/trade/mobile/mobile-position-card.tsx
+#: src/components/trade/mobile/mobile-position-sort.tsx
 #: src/components/trade/positions/history-tab.tsx
 #: src/components/trade/positions/history-tab.tsx
 #: src/components/vaults/vault-detail-view.tsx
@@ -6556,6 +6629,7 @@ msgstr "盈亏"
 msgid "PNL (Price Change %)"
 msgstr "盈亏（价格变动 %）"
 
+#: src/components/trade/mobile/mobile-position-card.tsx
 #: src/components/trade/positions/positions-tab.tsx
 msgid "PNL (ROE %)"
 msgstr "盈亏（ROE %）"
@@ -6691,12 +6765,17 @@ msgstr "持仓止盈止损"
 msgid "Position TP/SL orders must be edited from the position controls."
 msgstr "仓位止盈止损委托必须从仓位操作中编辑。"
 
+#: src/components/trade/mobile/mobile-position-sort.tsx
+msgid "Position value"
+msgstr "仓位价值"
+
 #: src/components/trade/mobile/mobile-position-card.tsx
 #: src/components/trade/positions/positions-tab.tsx
 msgid "Position Value"
 msgstr "仓位价值"
 
 #: src/components/trade/positions/position-close-all-modal.tsx
+#: src/components/trade/positions/positions-tab.tsx
 #: src/config/trade.ts
 msgid "Positions"
 msgstr "持仓"
@@ -6845,6 +6924,8 @@ msgstr "价格低于 {price}"
 msgid "Price grouping"
 msgstr "价格合并"
 
+#: src/components/trade/positions/position-tpsl-modal.tsx
+#: src/components/trade/positions/position-tpsl-modal.tsx
 #: src/lib/errors/definitions/price-tick.ts
 msgid "Price must be a multiple of the tick size, with at most 5 significant figures. E.g., {validPrice}"
 msgstr "价格必须是最小价格变动单位的整数倍，且最多 5 位有效数字。例如：{validPrice}"
@@ -7585,7 +7666,7 @@ msgstr "显示"
 
 #: src/components/trade/mobile/mobile-position-card.tsx
 msgid "Reverse"
-msgstr "反向"
+msgstr "反手"
 
 #: src/components/trade/positions/position-inline-actions.tsx
 msgctxt "Position action"
@@ -7593,6 +7674,11 @@ msgid "Reverse"
 msgstr "反手"
 
 #: src/components/trade/mobile/mobile-position-card.tsx
+msgid "Reverse {displayName} position"
+msgstr "反手 {displayName} 仓位"
+
+#: src/components/trade/positions/position-inline-actions.tsx
+msgctxt "Position row action"
 msgid "Reverse {displayName} position"
 msgstr "反手 {displayName} 仓位"
 
@@ -7604,15 +7690,14 @@ msgstr "反手 {displayName} 仓位"
 #~ msgid "Reverse order filled."
 #~ msgstr "反向委托已成交。"
 
-#: src/components/trade/positions/position-inline-actions.tsx
 #: src/components/trade/positions/position-reverse-confirmation-modal.tsx
 #: src/hooks/trade/use-position-reverse-submit.ts
 msgid "Reverse Position"
-msgstr "反向仓位"
+msgstr "反手仓位"
 
 #: src/components/trade/positions/position-reverse-confirmation-modal.tsx
 msgid "Reverse quantity (2× position)"
-msgstr "反向数量（仓位的 2 倍）"
+msgstr "反手数量（仓位的 2 倍）"
 
 #: src/components/trade/positions/position-reverse-confirmation-modal.tsx
 #~ msgid "Reversing..."
@@ -7770,6 +7855,10 @@ msgstr "风险/收益"
 #: src/components/trade/mobile/mobile-twap-tab.tsx
 msgid "RO"
 msgstr "RO"
+
+#: src/components/trade/mobile/mobile-position-sort.tsx
+msgid "ROE"
+msgstr "ROE"
 
 #: src/components/leaderboard/leaderboard-view.tsx
 msgid "ROI"
@@ -8061,6 +8150,11 @@ msgstr "卖出"
 msgid "Sell / Short"
 msgstr "卖出 / 做空"
 
+#: src/config/trade-panel-labels.ts
+msgctxt "phone order side"
+msgid "Sell / Short"
+msgstr "卖出 / 做空"
+
 #: src/components/trade/components/spot-swap-modal.tsx
 #~ msgid "Sell amount"
 #~ msgstr "卖出数量"
@@ -8164,6 +8258,18 @@ msgstr "分享盈亏"
 #: src/components/trade/positions/position-row.tsx
 msgid "Share PNL for {displayName}"
 msgstr "分享 {displayName} 的盈亏"
+
+#: src/components/trade/mobile/mobile-position-card.tsx
+msgid "Share PNL is currently unavailable."
+msgstr "分享盈亏当前不可用。"
+
+#: src/components/trade/mobile/mobile-position-card.tsx
+msgid "Share PNL is unavailable until the live mark price arrives."
+msgstr "实时标记价格到达前，分享盈亏不可用。"
+
+#: src/components/trade/mobile/mobile-position-card.tsx
+msgid "Share PNL is unavailable until this market has loaded."
+msgstr "该市场加载完成前，分享盈亏不可用。"
 
 #: src/components/funding-history/funding-history-page.tsx
 #: src/components/trade/chart/use-tradingview-overlay-lines.ts
@@ -8287,7 +8393,6 @@ msgstr "仅有一个数据点：<0>{latestValue}</0>。"
 #: src/components/trade/orderbook/orderbook-row.tsx
 #: src/components/trade/orderbook/trade-row.tsx
 #: src/components/trade/orderbook/trade-row.tsx
-#: src/components/trade/orderbook/trades-panel.tsx
 #: src/components/trade/positions/funding-tab.tsx
 #: src/components/trade/positions/history-tab.tsx
 #: src/components/trade/positions/history-tab.tsx
@@ -8343,6 +8448,11 @@ msgstr "数量偏斜相对总数量过大"
 #: src/config/orderbook-labels.ts
 msgid "Size unit"
 msgstr "数量单位"
+
+#: src/components/trade/positions/position-row.tsx
+msgctxt "Position stop-loss price label"
+msgid "SL"
+msgstr "止损"
 
 #: src/components/trade/tradebox/trade-form-tp-sl.tsx
 #: src/lib/errors/definitions/tpsl.ts
@@ -8441,6 +8551,42 @@ msgstr "排行榜排序"
 #: src/components/funding-comparison/funding-comparison-view.tsx
 msgid "Sort markets"
 msgstr "市场排序"
+
+#: src/components/trade/mobile/mobile-position-sort.tsx
+msgid "Sort positions: Default"
+msgstr "持仓排序：默认"
+
+#: src/components/trade/mobile/mobile-position-sort.tsx
+msgid "Sort positions: Market, A to Z"
+msgstr "持仓排序：市场，A 到 Z"
+
+#: src/components/trade/mobile/mobile-position-sort.tsx
+msgid "Sort positions: Market, Z to A"
+msgstr "持仓排序：市场，Z 到 A"
+
+#: src/components/trade/mobile/mobile-position-sort.tsx
+msgid "Sort positions: PNL, high to low"
+msgstr "持仓排序：盈亏，从高到低"
+
+#: src/components/trade/mobile/mobile-position-sort.tsx
+msgid "Sort positions: PNL, low to high"
+msgstr "持仓排序：盈亏，从低到高"
+
+#: src/components/trade/mobile/mobile-position-sort.tsx
+msgid "Sort positions: Position value, high to low"
+msgstr "持仓排序：仓位价值，从高到低"
+
+#: src/components/trade/mobile/mobile-position-sort.tsx
+msgid "Sort positions: Position value, low to high"
+msgstr "持仓排序：仓位价值，从低到高"
+
+#: src/components/trade/mobile/mobile-position-sort.tsx
+msgid "Sort positions: ROE, high to low"
+msgstr "持仓排序：ROE，从高到低"
+
+#: src/components/trade/mobile/mobile-position-sort.tsx
+msgid "Sort positions: ROE, low to high"
+msgstr "持仓排序：ROE，从低到高"
 
 #. placeholder {0}: getColumnSortLabel(sorting[0].id)
 #: src/components/trade/chart/token-selector-content.tsx
@@ -8688,6 +8834,10 @@ msgstr "止损限价"
 #: src/domain/trade/order-confirmation.ts
 msgid "Stop Loss"
 msgstr "止损"
+
+#: src/components/trade/mobile/mobile-position-card.tsx
+msgid "Stop loss {stopLossPrice}"
+msgstr "止损 {stopLossPrice}"
 
 #: src/components/trade/positions/position-tpsl-modal.tsx
 msgid "Stop loss limit"
@@ -9004,6 +9154,14 @@ msgstr "系统结算 · 无可用交易哈希"
 msgid "Take Profit"
 msgstr "止盈"
 
+#: src/components/trade/mobile/mobile-position-card.tsx
+msgid "Take profit {takeProfitPrice}"
+msgstr "止盈 {takeProfitPrice}"
+
+#: src/components/trade/mobile/mobile-position-card.tsx
+msgid "Take profit {takeProfitPrice}, stop loss {stopLossPrice}"
+msgstr "止盈 {takeProfitPrice}，止损 {stopLossPrice}"
+
 #: src/config/trade-panel-labels.ts
 msgid "Take Profit / Stop Loss"
 msgstr "止盈 / 止损"
@@ -9228,6 +9386,7 @@ msgid "The Arbitrum transaction was submitted, but Circle status is temporarily 
 msgstr "Arbitrum 交易已提交，但暂时无法获取 Circle 状态。返回时将继续跟踪。"
 
 #: src/components/trade/tradebox/cctp-deposit-tracking-notifier.tsx
+#: src/components/trade/tradebox/cctp-deposit-tracking-notifier.tsx
 #: src/components/trade/tradebox/deposit-modal.tsx
 #: src/components/trade/tradebox/deposit-modal.tsx
 #: src/components/trade/tradebox/embedded-deposit-auto-bridge.tsx
@@ -9359,6 +9518,7 @@ msgid "The minimum supply is $1."
 msgstr "最低存入金额为 $1。"
 
 #: src/components/trade/order-reconciliation.tsx
+#: src/components/trade/order-reconciliation.tsx
 msgid "The modification was not confirmed. Review the order before retrying."
 msgstr "未能确认委托修改。重试前请检查该委托。"
 
@@ -9420,6 +9580,10 @@ msgstr "实时数据尚未确认委托更新。重试前请刷新；仍可取消
 #: src/lib/errors/exchange-error-text.ts
 msgid "The order was never placed, was already canceled, or has filled."
 msgstr "该订单未曾下达、已被取消或已成交。"
+
+#: src/lib/trade/order-submission-feedback.ts
+msgid "The order was not sent because the order form closed first. Review the order and submit it again."
+msgstr "下单表单已先行关闭，订单未发出。请重新核对后再提交。"
 
 #: src/lib/errors/exchange-error-text.ts
 msgid "The order would exceed the maximum position size at the current leverage."
@@ -9535,6 +9699,7 @@ msgstr "签名前的地区可用性检查已过期。本次推荐请求未提交
 #~ msgid "The replacement expired before Hyperliquid confirmed it. Review and sign a new revocation."
 #~ msgstr "替代密钥在 Hyperliquid 确认前已过期。请重新检查并签署新的撤销操作。"
 
+#: src/components/api-wallet/use-api-wallet-controller.ts
 #: src/lib/errors/action-error.ts
 msgid "The request could not be completed. Try again."
 msgstr "请求未能完成，请重试。"
@@ -9786,6 +9951,10 @@ msgid "This bridge was interrupted by a page reload. Retry to resume status trac
 msgstr "此次跨链因页面刷新而中断。请重试以恢复状态跟踪。"
 
 #: src/lib/errors/action-error.ts
+msgid "This browser cannot safely coordinate builder fee approvals across tabs. Check site storage or use a supported browser."
+msgstr "此浏览器无法在多个标签页之间安全协调 Builder 手续费授权。请检查网站存储设置，或使用受支持的浏览器。"
+
+#: src/lib/errors/action-error.ts
 msgid "This browser cannot safely coordinate funds operations across tabs. Use a supported browser."
 msgstr "此浏览器无法安全协调不同标签页之间的资金操作。请使用受支持的浏览器。"
 
@@ -9869,6 +10038,10 @@ msgstr "此免 Gas 签名会创建一个用于快速交易的专用 API 钱包�
 #: src/components/vaults/vaults-list.tsx
 msgid "This is a definitive empty result for the selected filter."
 msgstr "这是所选筛选条件下明确的空结果。"
+
+#: src/components/trade/positions/send-modal.tsx
+msgid "This is a HyperCore system address used for transfers to HyperEVM. Send cannot transfer to it."
+msgstr "这是 HyperCore 用于向 HyperEVM 转账的系统地址。“发送”无法转账到该地址。"
 
 #: src/components/trade/components/mobile-agent-qr-scanner.tsx
 msgid "This is a WalletConnect QR. Scan the Link Desktop Wallet QR instead."
@@ -9965,6 +10138,7 @@ msgstr "此手机使用桌面授权的交易密钥。此操作需要在桌面连
 
 #: src/components/trade/positions/position-limit-close-modal.tsx
 #: src/components/trade/positions/position-market-close-modal.tsx
+#: src/components/trade/positions/position-reverse-confirmation-controller.tsx
 msgid "This position changed sides. Close and reopen this dialog before submitting."
 msgstr "仓位方向已发生变化。请关闭并重新打开此弹窗后再提交。"
 
@@ -9979,6 +10153,7 @@ msgstr "这个仓位已变化。请重新点“最大”，或输入数量。"
 
 #: src/components/trade/positions/position-limit-close-modal.tsx
 #: src/components/trade/positions/position-market-close-modal.tsx
+#: src/components/trade/positions/position-reverse-confirmation-controller.tsx
 msgid "This position is no longer open."
 msgstr "该仓位已不再持有。"
 
@@ -10210,7 +10385,11 @@ msgstr "请求过于频繁，请稍候再试。"
 #: src/components/trade/orderbook/orderbook-hover-tooltip.tsx
 #: src/components/trade/orderbook/orderbook-row.tsx
 #: src/components/trade/positions/balances-tab.tsx
+msgid "Total"
+msgstr "合计"
+
 #: src/config/orderbook-labels.ts
+msgctxt "Order book column"
 msgid "Total"
 msgstr "合计"
 
@@ -10271,6 +10450,25 @@ msgstr "总锁仓价值"
 msgid "Total volume"
 msgstr "总成交量"
 
+#: src/components/trade/positions/position-row.tsx
+msgctxt "Position take-profit price label"
+msgid "TP"
+msgstr "止盈"
+
+#: src/components/trade/positions/position-row.tsx
+msgid "TP {tpDisplay} SL {slDisplay}"
+msgstr "止盈 {tpDisplay} 止损 {slDisplay}"
+
+#: src/config/trade.ts
+msgctxt "Compact order type"
+msgid "TP Limit"
+msgstr "止盈限价"
+
+#: src/config/trade.ts
+msgctxt "Compact order type"
+msgid "TP Market"
+msgstr "止盈市价"
+
 #: src/components/trade/tradebox/trade-form-tp-sl.tsx
 #: src/lib/errors/definitions/tpsl.ts
 msgid "TP must be above entry"
@@ -10299,8 +10497,9 @@ msgid "TP/SL"
 msgstr "止盈 / 止损"
 
 #: src/components/trade/mobile/mobile-position-card.tsx
+#: src/components/trade/positions/position-row.tsx
 msgid "TP/SL for {displayName}"
-msgstr "{displayName} 止盈 / 止损"
+msgstr "{displayName} 止盈止损"
 
 #: src/components/trade/positions/position-tpsl-modal.tsx
 msgid "TP/SL may have changed. Review this position's TP/SL before retrying."
@@ -10425,6 +10624,7 @@ msgid "Trading data changed before the order modification could be submitted."
 msgstr "委托修改提交前交易数据已变化。"
 
 #: src/components/trade/positions/position-isolated-margin-modal.tsx
+#: src/components/trade/positions/position-reverse-confirmation-controller.tsx
 #: src/components/trade/positions/position-tpsl-modal.tsx
 #: src/components/trade/positions/position-tpsl-modal.tsx
 #: src/components/trade/positions/position-tpsl-modal.tsx
@@ -10441,6 +10641,7 @@ msgstr "交易这些市场可能涉及更高风险，包括流动性不足、高
 msgid "Trading is not activated on this account yet. Deposit and place a first order on this desktop to finish trading authorization, then link your phone."
 msgstr "此账户尚未激活交易。请先在这台电脑上存款并下第一笔订单，完成交易授权后再关联手机。"
 
+#: src/components/trade/mobile/mobile-positions-tab.tsx
 #: src/components/trade/mobile/mobile-trade-view.tsx
 #: src/config/trade-panel-labels.ts
 #: src/lib/geo/trading-region.ts
@@ -10877,6 +11078,7 @@ msgstr "无法验证 Hyperliquid 当前的提款路由。"
 msgid "Unable to verify withdrawal eligibility. Request was not submitted."
 msgstr "无法验证提款资格。请求未提交。"
 
+#: src/components/trade/mobile/mobile-market-bar.tsx
 #: src/components/trade/positions/position-reverse-confirmation-modal.tsx
 #: src/components/trade/tradebox/account-mode-modal.tsx
 #: src/components/vaults/vault-detail-view.tsx
@@ -11073,8 +11275,8 @@ msgid "USDC"
 msgstr "USDC"
 
 #: src/components/trade/positions/position-isolated-margin-modal.tsx
-msgid "USDC Amount"
-msgstr "USDC 金额"
+#~ msgid "USDC Amount"
+#~ msgstr "USDC 金额"
 
 #: src/components/referrals/referral-summary-cards.tsx
 #~ msgid "USDC claimable"
@@ -11931,3 +12133,7 @@ msgstr "您的交易正在处理中"
 #: src/lib/trade/privy-fiat-funding-feedback.ts
 msgid "Your wallet session changed, so the card purchase did not open. Reconnect your wallet and try again."
 msgstr "钱包会话已变化，银行卡购买没有打开。请重新连接钱包后重试。"
+
+#: src/components/trade/mobile/mobile-position-sort.tsx
+msgid "Z to A"
+msgstr "Z 到 A"

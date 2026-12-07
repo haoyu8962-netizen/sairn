@@ -68,7 +68,7 @@ export function TopNavView({
 		<header
 			className={cn(
 				APP_HEADER_HEIGHT_CLASS,
-				"fixed right-0 left-0 z-40 flex items-center justify-between border-b border-market-close-stroke-card bg-surface px-5 font-market-close shadow-[0_1px_0_rgba(20,30,45,0.02)]",
+				"fixed right-0 left-0 z-40 flex items-center justify-between border-b border-market-close-stroke-card bg-surface px-5 font-market-close",
 				bannerOffset ? "top-8" : "top-0",
 			)}
 		>

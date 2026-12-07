@@ -20,6 +20,7 @@ import {
 	getSizeValueForModeToggle,
 } from "@/domain/trade/order/size";
 import { entryOrderRequiresAvailableBalance } from "@/domain/trade/order-action-stage";
+import { getOrderConfirmationSubmitLabel } from "@/domain/trade/order-confirmation";
 import { useWalletSession } from "@/hooks/wallet/use-wallet-session";
 import type { UnifiedMarketInfo } from "@/lib/hyperliquid/hooks/useMarketsInfo";
 import type { Side, SizeMode } from "@/lib/trade/types";
@@ -46,6 +47,7 @@ interface OrderEntryData extends OrderEntryDerived {
 	requiresAvailableBalance: boolean;
 	isOpenInterestCapped: boolean;
 	sideLabels: SideLabels;
+	perpActionLabel: string | null;
 
 	applySizePercent: (pct: number) => void;
 	beginSizePercentGesture: () => void;
@@ -57,6 +59,7 @@ interface OrderEntryData extends OrderEntryDerived {
 	currentLeverage: number;
 	pendingLeverage: number | null;
 	committedLeverage: number | null;
+	hasAccountLeverageSettings: boolean;
 	maxLeverage: number;
 	setPendingLeverage: (value: number) => void;
 	resetPendingLeverage: () => void;
@@ -76,6 +79,7 @@ interface OrderEntryData extends OrderEntryDerived {
 }
 
 interface UseOrderEntryDataOptions {
+	layout?: "desktop" | "mobile";
 	reduceOnly?: boolean;
 	positionSnapshot?: EntryPositionSnapshot;
 	market: UnifiedMarketInfo | undefined;
@@ -87,6 +91,8 @@ interface UseOrderEntryDataOptions {
 	limitPx?: number;
 	/** A scale order's value for a total size, from its actual levels; see `getOrderEntryValueForSize`. */
 	orderValueForSize?: (size: string) => number | undefined;
+	/** A scale order's exact level cost for a total size; see `getOrderEntryQuoteCostForSize`. */
+	quoteCostForSize?: (size: string) => string | undefined;
 	/** The margin a resting perp order reserves; see `getOrderEntryMarginNotionalForSize`. */
 	marginNotionalForSize?: (size: string) => number | undefined;
 	marketOrderSizing: MarketOrderSizingInput | null;
@@ -103,6 +109,7 @@ interface SizePercentBasis {
 }
 
 export function useOrderEntryData({
+	layout = "desktop",
 	market,
 	side,
 	markPx,
@@ -110,6 +117,7 @@ export function useOrderEntryData({
 	sizeInput,
 	limitPx,
 	orderValueForSize,
+	quoteCostForSize,
 	marginNotionalForSize,
 	marketOrderSizing,
 	reduceOnly = false,
@@ -134,6 +142,7 @@ export function useOrderEntryData({
 		currentLeverage,
 		pendingLeverage,
 		committedLeverage,
+		hasAccountLeverageSettings,
 		maxLeverage,
 		setPendingLeverage,
 		resetPending: resetPendingLeverage,
@@ -154,7 +163,7 @@ export function useOrderEntryData({
 		allowsIsolatedMarginRemoval,
 		subscriptionStatus,
 		subscriptionReceivedAt,
-	} = useAssetLeverage();
+	} = useAssetLeverage(layout);
 
 	const conversionPrice = getConversionPrice(markPx, limitPx);
 	const isSpotMarket = market?.kind === "spot";
@@ -202,8 +211,14 @@ export function useOrderEntryData({
 	const sideLabels: SideLabels = isSpotMarket
 		? { buy: t(SIDE_LABELS.buy), sell: t(SIDE_LABELS.sell), buyAria: t(SIDE_LABELS.buy), sellAria: t(SIDE_LABELS.sell) }
 		: {
-				buy: t(SIDE_LABELS.long),
-				sell: t(SIDE_LABELS.short),
+				buy:
+					layout === "mobile"
+						? t(SIDE_LABELS.phoneBuyLong)
+						: getOrderConfirmationSubmitLabel({ marketKind: "perp", side: "buy" }, (message) => t(message)),
+				sell:
+					layout === "mobile"
+						? t(SIDE_LABELS.phoneSellShort)
+						: getOrderConfirmationSubmitLabel({ marketKind: "perp", side: "sell" }, (message) => t(message)),
 				buyAria: t(SIDE_LABELS.buyLong),
 				sellAria: t(SIDE_LABELS.sellShort),
 			};
@@ -225,6 +240,7 @@ export function useOrderEntryData({
 		conversionPrice,
 		markPx,
 		orderValueForSize,
+		quoteCostForSize,
 		marginNotionalForSize,
 		sizeMode,
 		sizeInput,
@@ -271,7 +287,7 @@ export function useOrderEntryData({
 
 	function convertSizeForModeToggle(): string {
 		return getSizeValueForModeToggle({
-			sizeValue: derived.sizeValue,
+			sizeValue: derived.sizeForOrder,
 			sizeMode,
 			price: conversionPrice,
 			szDecimals: derived.szDecimals,
@@ -342,11 +358,13 @@ export function useOrderEntryData({
 		isOpenInterestCapped,
 		...derived,
 		sideLabels,
+		perpActionLabel: isSpotMarket ? null : t(side === "buy" ? SIDE_LABELS.long : SIDE_LABELS.short),
 		leverage,
 		leverageInteractionIdentity,
 		currentLeverage,
 		pendingLeverage,
 		committedLeverage,
+		hasAccountLeverageSettings,
 		maxLeverage,
 		setPendingLeverage,
 		resetPendingLeverage,

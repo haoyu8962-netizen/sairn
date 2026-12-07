@@ -74,12 +74,13 @@ jobs:
           --config tests/browser/playwright.config.ts
           --fully-parallel --shard=${{ matrix.shard }}/2
 
-      # One invocation for the other five specs of the shared config, so that the single
+      # One invocation for the other six specs of the shared config, so that the single
       # orderbook CLS test does not leave one shard starting the server for nothing.
-      - name: Run orderbook CLS, drawer, orderbook interaction and dashboard page regressions
+      - name: Run orderbook CLS, layout, drawer, orderbook interaction and dashboard page regressions
         run: >-
           pnpm --dir apps/terminal exec playwright test
           tests/browser/mobile-orderbook-cls.pw.ts
+          tests/browser/orderbook-layout.pw.ts
           tests/browser/drawer-interactions.pw.ts
           tests/browser/orderbook-hover.pw.ts
           tests/browser/vaults-list.pw.ts
@@ -120,8 +121,9 @@ jobs:
           --config tests/browser/brand-surfaces.playwright.config.ts
           --fully-parallel --shard=${{ matrix.shard }}/2
 
-      # The Latin locales of the connected header at each side of the compact and narrow widths
-      # (runtime guardrails §11); the full locale matrix runs locally with TOP_NAV_CONNECTED_MATRIX=full.
+      # The Latin locales of the connected header at each side of the compact and narrow widths, and the
+      # seven languages added in p43 in the widest connected state (runtime guardrails §11); the full
+      # locale matrix runs locally with TOP_NAV_CONNECTED_MATRIX=full.
       - name: Run connected header width regressions
         run: >-
           pnpm --dir apps/terminal exec playwright test

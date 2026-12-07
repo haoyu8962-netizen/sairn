@@ -6,8 +6,9 @@ import { ACCOUNT_TABLES_NOW } from "./account-tables-clock";
 /**
  * Fixed account data for the account-table layout fixture (docs/layout-integrity.md). Every value is
  * local: no request leaves the page (ADR 0056). The values are deliberately long where real accounts
- * produce long text: HIP-3 market names, many decimals, large amounts, TP/SL, isolated margin, trigger
- * and TWAP orders, every TWAP status and the longer order statuses and directions.
+ * produce long text: HIP-3 market names, many decimals, large amounts, a seven-figure PnL with a
+ * four-digit return, a spot market order whose protection price carries eight decimals, TP/SL, isolated
+ * margin, trigger and TWAP orders, every TWAP status and the longer order statuses and directions.
  */
 export const OWNER = "0x1111111111111111111111111111111111111111";
 const NOW = ACCOUNT_TABLES_NOW;
@@ -56,10 +57,17 @@ function token(name: string, index: number, szDecimals: number, weiDecimals: num
 }
 
 const spotMeta = {
-	tokens: [token("USDC", 0, 8, 8), token("HYPE", 150, 2, 8), token("UBTC", 197, 5, 10), token("USDT0", 268, 2, 8)],
+	tokens: [
+		token("USDC", 0, 8, 8),
+		token("HYPE", 150, 2, 8),
+		token("UBTC", 197, 5, 10),
+		token("USDT0", 268, 2, 8),
+		token("PURR", 300, 0, 6),
+	],
 	universe: [
 		{ tokens: [150, 0], name: "@107", index: 107, isCanonical: false },
 		{ tokens: [197, 0], name: "@142", index: 142, isCanonical: false },
+		{ tokens: [300, 0], name: "@188", index: 188, isCanonical: false },
 	],
 } as unknown as SpotMetaResponse;
 
@@ -97,13 +105,21 @@ const MARK_PRICES: Record<string, string> = {
 	"flx:TSLA": "356.78",
 	"@107": "34.561",
 	"@142": "97612",
+	"@188": "0.00012345",
 };
 
 function position(
 	coin: string,
 	szi: string,
 	entryPx: string,
-	options: { isolated?: boolean; leverage: number; liquidationPx: string | null; pnl: string; roe: string },
+	options: {
+		isolated?: boolean;
+		leverage: number;
+		liquidationPx: string | null;
+		pnl: string;
+		roe: string;
+		fundingSinceOpen?: string;
+	},
 ) {
 	const dex = coin.includes(":") ? coin.split(":")[0] : "";
 	const value = (Math.abs(Number(szi)) * Number(MARK_PRICES[coin] ?? entryPx)).toFixed(2);
@@ -122,7 +138,11 @@ function position(
 		leverage: options.isolated
 			? { type: "isolated" as const, value: options.leverage, rawUsd: `-${value}` }
 			: { type: "cross" as const, value: options.leverage },
-		cumFunding: { allTime: "-12345.678901", sinceOpen: "-1234.567891", sinceChange: "-123.456789" },
+		cumFunding: {
+			allTime: "-12345.678901",
+			sinceOpen: options.fundingSinceOpen ?? "-1234.567891",
+			sinceChange: "-123.456789",
+		},
 	};
 }
 
@@ -144,6 +164,13 @@ const POSITIONS = [
 	}),
 	position("kPEPE", "-98765432", "0.012345", { leverage: 10, liquidationPx: null, pnl: "0", roe: "0" }),
 	position("flx:TSLA", "123.456", "345.67", { leverage: 5, liquidationPx: "280.12", pnl: "1371.6", roe: "0.1607" }),
+	position("ETH", "1234.5678", "2345.67", {
+		leverage: 40,
+		liquidationPx: "2290.12",
+		pnl: "1371742.43",
+		roe: "18.9474",
+		fundingSinceOpen: "-12.345678",
+	}),
 ];
 
 type FrontendOpenOrder = FrontendOpenOrdersResponse[number];
@@ -398,6 +425,8 @@ const HISTORY_ORDERS: ReadonlyArray<[string, OrderType, string, boolean, Partial
 	["@142", "Spot Dust Conversion", "filled", false],
 	["BTC", "Vault Close", "filled", true],
 	["FARTCOIN", "Limit", "canceled", false, { origSz: "2469135.6" }],
+	["@188", "Market", "filled", false, { tif: "FrontendMarket" }],
+	["HYPE", "Limit", "filled", false, { sz: "1234.56", origSz: "2469.12" }],
 ];
 
 const ORDERS = HISTORY_ORDERS.map(([coin, orderType, status, reduceOnly, extra], index) => {
@@ -553,9 +582,13 @@ export function useUserPositions() {
 	};
 }
 
+const NO_OPEN_ORDERS: typeof OPEN_ORDERS = [];
+
+/** `?orders=none` subscribes to an account without open orders, so the open-orders tab shows its empty state. */
 export function useSubscription(method: string) {
 	if (method === "openOrders") {
-		return { data: { user: OWNER, dex: "ALL_DEXS", orders: OPEN_ORDERS }, status: "active", isStale: false, error: null };
+		const orders = new URLSearchParams(location.search).get("orders") === "none" ? NO_OPEN_ORDERS : OPEN_ORDERS;
+		return { data: { user: OWNER, dex: "ALL_DEXS", orders }, status: "active", isStale: false, error: null };
 	}
 	if (method === "twapStates") {
 		return { data: { user: OWNER, dex: "ALL_DEXS", states: TWAP_STATES }, status: "active", isStale: false, error: null };
@@ -637,6 +670,13 @@ export function useDepositAvailability() {
 		unavailableLabel: "",
 		unavailableReason: null,
 	};
+}
+
+export class FundsActionGeoExecutionError extends Error {
+	constructor(readonly reason: "restricted" | "unavailable") {
+		super(reason);
+		this.name = "FundsActionGeoExecutionError";
+	}
 }
 
 export function useFundsActionAvailability() {

@@ -301,14 +301,17 @@ describe("desktop TWAP toolbar", () => {
 		expect(container.querySelector("tbody tr")?.className).toContain("h-14");
 	});
 
-	it("explains the unsupported pause action and submits terminate with the exact SDK identity", () => {
+	it("offers only terminate, as the official terminal does, and submits it with the exact SDK identity", () => {
 		render();
 
-		const pause = container.querySelector<HTMLButtonElement>(
-			'button[aria-label="Pause unavailable: Hyperliquid does not support pausing active TWAP orders."]',
-		);
-		expect(pause?.textContent).toBe("Pause");
-		expect(pause?.getAttribute("aria-disabled")).toBe("true");
+		const actions = container
+			.querySelector<HTMLButtonElement>('button[aria-label="Terminate TWAP order"]')
+			?.closest("td");
+		expect(Array.from(actions?.querySelectorAll("button") ?? [], (button) => button.textContent)).toEqual([
+			"Terminate",
+		]);
+		expect(container.textContent).not.toContain("Pause");
+		expect(container.querySelector('[aria-label^="Pause"]')).toBeNull();
 		const terminate = container.querySelector<HTMLButtonElement>('button[aria-label="Terminate TWAP order"]');
 		expect(terminate?.textContent).toBe("Terminate");
 
@@ -584,7 +587,7 @@ describe("desktop TWAP toolbar", () => {
 		expect(testState.exportTwapFills).not.toHaveBeenCalled();
 	});
 
-	it("gives keyboard users focusable access to the pause explanation and TWAP failure reason", () => {
+	it("gives keyboard users focusable access to the TWAP failure reason", () => {
 		const history = testState.twapHistory;
 		testState.twapHistory = [
 			{
@@ -594,17 +597,6 @@ describe("desktop TWAP toolbar", () => {
 		] as TwapHistoryResponse;
 		try {
 			render();
-			const pause = container.querySelector<HTMLButtonElement>(
-				'button[aria-label="Pause unavailable: Hyperliquid does not support pausing active TWAP orders."]',
-			);
-			expect(pause).not.toBeNull();
-			expect(pause?.disabled).toBe(false);
-			expect(pause?.getAttribute("aria-disabled")).toBe("true");
-			act(() => pause?.focus());
-			expect(document.activeElement).toBe(pause);
-			act(() => pause?.click());
-			expect(testState.cancelTwap).not.toHaveBeenCalled();
-
 			selectSubview("History");
 			const statusButton = Array.from(container.querySelectorAll<HTMLButtonElement>("tbody button")).find((button) =>
 				button.textContent?.includes("Insufficient margin for slice"),

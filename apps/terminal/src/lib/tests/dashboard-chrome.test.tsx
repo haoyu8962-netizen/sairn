@@ -117,6 +117,23 @@ describe("dashboard chrome", () => {
 		expect(container.querySelector('[data-testid="footer-bar"]')).toBeNull();
 	});
 
+	it("renders the sticky mobile header alone, without a notification lane, and leaves it out of the desktop header", async () => {
+		stubMatchMedia(true);
+		testState.isMobile = true;
+		const { DashboardHeader } = await import("@/components/dashboard/dashboard-chrome");
+		root = createRoot(container);
+		act(() => root?.render(<DashboardHeader isMobile />));
+
+		expect(container.children).toHaveLength(1);
+		expect(container.firstElementChild?.getAttribute("data-testid")).toBe("mobile-header");
+		expect(container.querySelector("[data-notification-lane]")).toBeNull();
+		expect(container.innerHTML).not.toContain("--top-notification-lane");
+
+		act(() => root?.render(<DashboardHeader isMobile={false} />));
+		expect(container.querySelector('[data-testid="mobile-header"]')).toBeNull();
+		expect(container.querySelector("[data-notification-lane]")).toBeNull();
+	});
+
 	it.each([
 		["ReferralsPage", () => import("@/components/referrals/referrals-page").then((module) => module.ReferralsPage)],
 		[

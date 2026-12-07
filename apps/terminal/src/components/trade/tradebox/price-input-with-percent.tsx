@@ -119,7 +119,9 @@ export function PriceInputWithPercent({
 					<span
 						className={cn("shrink-0 whitespace-nowrap text-right text-xs tabular-nums", getValueColorClass(pnlValue))}
 					>
-						{formatPnlValue ? formatPnlValue(pnlValue) : formatUSD(pnlValue, { signDisplay: "exceptZero" })}
+						<bdi dir="ltr">
+							{formatPnlValue ? formatPnlValue(pnlValue) : formatUSD(pnlValue, { signDisplay: "exceptZero" })}
+						</bdi>
 					</span>
 				)}
 			</div>

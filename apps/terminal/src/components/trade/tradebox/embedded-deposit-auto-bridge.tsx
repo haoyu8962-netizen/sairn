@@ -17,7 +17,13 @@ import { useNumberFormat } from "@/lib/format";
 import { isDefinitiveDepositSourceFailure } from "@/lib/hyperliquid/deposit-source-error";
 import { useDeposit } from "@/lib/hyperliquid/use-deposit";
 import { meetsCctpDepositMinimum } from "@/lib/trade/cctp-deposit";
-import { readCctpSponsoredAuthorizationIntent } from "@/lib/trade/cctp-deposit-tracking";
+import {
+	CCTP_AUTHORIZATION_CHAIN_RECHECK_SECONDS,
+	type CctpSponsoredAuthorizationIntent,
+	inspectCctpSponsoredAuthorizationIntent,
+	isCctpAuthorizationIntentLocallyActive,
+	readCctpSponsoredAuthorizationIntent,
+} from "@/lib/trade/cctp-deposit-tracking";
 import { formatFundsActionFeedback } from "@/lib/trade/funds-action-feedback";
 import { runWithExclusiveBrowserLock } from "@/lib/wallet/exclusive-browser-lock";
 import { getPrivyEmailAddress } from "@/lib/wallet/privy-wagmi";
@@ -29,15 +35,30 @@ const AUTO_DEPOSIT_RETRY_DELAY_MS = 30_000;
 const AUTO_DEPOSIT_MAX_RETRY_DELAY_MS = 5 * 60_000;
 let notificationPresentationSequence = 0;
 
-type SponsoredAuthorizationState =
-	| { kind: "none" }
-	| { kind: "unresolved"; validBefore: number }
-	| { kind: "unreadable" };
+interface UnresolvedAuthorizationState {
+	kind: "unresolved";
+	recheckAtSeconds: number;
+	locallyActive: boolean;
+}
+
+type SponsoredAuthorizationState = { kind: "none" } | UnresolvedAuthorizationState | { kind: "unreadable" };
+
+function toUnresolvedAuthorizationState(intent: CctpSponsoredAuthorizationIntent): UnresolvedAuthorizationState {
+	const nowMs = Date.now();
+	const locallyActive = isCctpAuthorizationIntentLocallyActive(intent, nowMs);
+	return {
+		kind: "unresolved",
+		locallyActive,
+		recheckAtSeconds: locallyActive
+			? intent.validBefore
+			: Math.floor(nowMs / 1000) + CCTP_AUTHORIZATION_CHAIN_RECHECK_SECONDS,
+	};
+}
 
 function readSponsoredAuthorizationState(env: "Mainnet" | "Testnet", owner: string): SponsoredAuthorizationState {
 	try {
 		const intent = readCctpSponsoredAuthorizationIntent(env, owner.toLowerCase());
-		return intent ? { kind: "unresolved", validBefore: intent.validBefore } : { kind: "none" };
+		return intent ? toUnresolvedAuthorizationState(intent) : { kind: "none" };
 	} catch {
 		return { kind: "unreadable" };
 	}
@@ -99,6 +120,8 @@ export function EmbeddedDepositAutoBridge() {
 	const retryTimeoutRef = useRef<number | null>(null);
 	const authorizationRecheckTimeoutRef = useRef<number | null>(null);
 	const authorizationRecheckScopeRef = useRef<string | null>(null);
+	const authorizationRecheckDueMsRef = useRef<number | null>(null);
+	const authorizationRecheckAbortRef = useRef<AbortController | null>(null);
 	const [authorizationRecheck, setAuthorizationRecheck] = useState(0);
 	const legalActionsAllowedRef = useRef(legalActionsAllowed);
 	legalActionsAllowedRef.current = legalActionsAllowed;
@@ -166,6 +189,9 @@ export function EmbeddedDepositAutoBridge() {
 			if (authorizationRecheckTimeoutRef.current) window.clearTimeout(authorizationRecheckTimeoutRef.current);
 			authorizationRecheckTimeoutRef.current = null;
 			authorizationRecheckScopeRef.current = null;
+			authorizationRecheckDueMsRef.current = null;
+			authorizationRecheckAbortRef.current?.abort();
+			authorizationRecheckAbortRef.current = null;
 			activeAttemptAbortRef.current?.abort();
 			attemptKeyRef.current = null;
 			lastEligibleKeyRef.current = null;
@@ -211,27 +237,95 @@ export function EmbeddedDepositAutoBridge() {
 			if (authorizationRecheckTimeoutRef.current) window.clearTimeout(authorizationRecheckTimeoutRef.current);
 			authorizationRecheckTimeoutRef.current = null;
 			authorizationRecheckScopeRef.current = null;
+			authorizationRecheckDueMsRef.current = null;
+			authorizationRecheckAbortRef.current?.abort();
+			authorizationRecheckAbortRef.current = null;
+		}
+
+		function releaseAuthorizationRecheck() {
+			attemptKeyRef.current = null;
+			setAuthorizationRecheck((count) => count + 1);
 		}
 
 		function scheduleAuthorizationRecheck(validBeforeSeconds: number, owner: string) {
 			const scope = `${cctpTrackingEnv}:${owner.toLowerCase()}`;
 			if (authorizationScopeRef.current !== scope) return;
+			const dueMs = Math.max(Date.now() + 1_000, validBeforeSeconds * 1_000 + 1_000);
+			if (
+				authorizationRecheckScopeRef.current === scope &&
+				(authorizationRecheckAbortRef.current !== null ||
+					(authorizationRecheckDueMsRef.current !== null && authorizationRecheckDueMsRef.current <= dueMs))
+			) {
+				return;
+			}
 			clearAuthorizationRecheck();
-			const delay = Math.max(1_000, validBeforeSeconds * 1_000 - Date.now() + 1_000);
 			authorizationRecheckScopeRef.current = scope;
+			authorizationRecheckDueMsRef.current = dueMs;
 			authorizationRecheckTimeoutRef.current = window.setTimeout(() => {
 				authorizationRecheckTimeoutRef.current = null;
-				authorizationRecheckScopeRef.current = null;
-				if (authorizationScopeRef.current !== scope) return;
-				const authorization = readSponsoredAuthorizationState(cctpTrackingEnv, owner);
-				if (authorization.kind === "unresolved") {
-					scheduleAuthorizationRecheck(authorization.validBefore, owner);
+				authorizationRecheckDueMsRef.current = null;
+				if (authorizationScopeRef.current !== scope) {
+					authorizationRecheckScopeRef.current = null;
 					return;
 				}
-				if (authorization.kind === "unreadable") return;
-				attemptKeyRef.current = null;
-				setAuthorizationRecheck((count) => count + 1);
-			}, delay);
+				authorizationRecheckScopeRef.current = null;
+				const authorization = readSponsoredAuthorizationState(cctpTrackingEnv, owner);
+				if (authorization.kind === "unreadable") {
+					scheduleAuthorizationRecheck(Math.floor(Date.now() / 1000) + CCTP_AUTHORIZATION_CHAIN_RECHECK_SECONDS, owner);
+					return;
+				}
+				if (authorization.kind === "none") {
+					releaseAuthorizationRecheck();
+					return;
+				}
+				if (authorization.locallyActive) {
+					scheduleAuthorizationRecheck(authorization.recheckAtSeconds, owner);
+					return;
+				}
+				const inspection = new AbortController();
+				authorizationRecheckAbortRef.current = inspection;
+				authorizationRecheckScopeRef.current = scope;
+				void inspectCctpSponsoredAuthorizationIntent(cctpTrackingEnv, owner.toLowerCase(), {
+					signal: inspection.signal,
+				}).then(
+					(result) => {
+						if (inspection.signal.aborted || authorizationRecheckAbortRef.current !== inspection) return;
+						authorizationRecheckAbortRef.current = null;
+						authorizationRecheckScopeRef.current = null;
+						if (authorizationScopeRef.current !== scope) return;
+						if (result.status === "unresolved") {
+							scheduleAuthorizationRecheck(toUnresolvedAuthorizationState(result.intent).recheckAtSeconds, owner);
+							return;
+						}
+						let current: CctpSponsoredAuthorizationIntent | null;
+						try {
+							current = readCctpSponsoredAuthorizationIntent(cctpTrackingEnv, owner.toLowerCase());
+						} catch {
+							scheduleAuthorizationRecheck(
+								Math.floor(Date.now() / 1000) + CCTP_AUTHORIZATION_CHAIN_RECHECK_SECONDS,
+								owner,
+							);
+							return;
+						}
+						const finishedNonce = result.status === "can-no-longer-execute" ? result.intent.authNonce : null;
+						if (current && current.authNonce !== finishedNonce) {
+							scheduleAuthorizationRecheck(toUnresolvedAuthorizationState(current).recheckAtSeconds, owner);
+							return;
+						}
+						releaseAuthorizationRecheck();
+					},
+					() => {
+						if (authorizationRecheckAbortRef.current !== inspection) return;
+						authorizationRecheckAbortRef.current = null;
+						authorizationRecheckScopeRef.current = null;
+						if (authorizationScopeRef.current !== scope) return;
+						scheduleAuthorizationRecheck(
+							Math.floor(Date.now() / 1000) + CCTP_AUTHORIZATION_CHAIN_RECHECK_SECONDS,
+							owner,
+						);
+					},
+				);
+			}, dueMs - Date.now());
 		}
 
 		if (authorizationRecheckScopeRef.current !== null && authorizationRecheckScopeRef.current !== authorizationScope) {
@@ -325,7 +419,13 @@ export function EmbeddedDepositAutoBridge() {
 			}
 			retryKeyRef.current = null;
 			if (authorization.kind === "unresolved" && depositEmbeddedWalletAddress) {
-				scheduleAuthorizationRecheck(authorization.validBefore, depositEmbeddedWalletAddress);
+				scheduleAuthorizationRecheck(authorization.recheckAtSeconds, depositEmbeddedWalletAddress);
+			}
+			if (authorization.kind === "unreadable" && depositEmbeddedWalletAddress) {
+				scheduleAuthorizationRecheck(
+					Math.floor(Date.now() / 1000) + CCTP_AUTHORIZATION_CHAIN_RECHECK_SECONDS,
+					depositEmbeddedWalletAddress,
+				);
 			}
 			return;
 		}
@@ -344,10 +444,20 @@ export function EmbeddedDepositAutoBridge() {
 			name: lockName,
 			signal: abortController.signal,
 			task: async () => {
-				const unresolvedAuthorization = readCctpSponsoredAuthorizationIntent(cctpTrackingEnv, normalizedWalletAddress);
-				if (unresolvedAuthorization) {
-					scheduleAuthorizationRecheck(unresolvedAuthorization.validBefore, normalizedWalletAddress);
-					return;
+				if (readCctpSponsoredAuthorizationIntent(cctpTrackingEnv, normalizedWalletAddress)) {
+					const earlierAuthorization = await inspectCctpSponsoredAuthorizationIntent(
+						cctpTrackingEnv,
+						normalizedWalletAddress,
+						{ signal: abortController.signal },
+					);
+					if (abortController.signal.aborted) return;
+					if (earlierAuthorization.status === "unresolved") {
+						scheduleAuthorizationRecheck(
+							toUnresolvedAuthorizationState(earlierAuthorization.intent).recheckAtSeconds,
+							normalizedWalletAddress,
+						);
+						return;
+					}
 				}
 				const currentBalanceRaw = await refreshBalance();
 				if (abortController.signal.aborted) return;

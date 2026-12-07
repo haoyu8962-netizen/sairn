@@ -4,6 +4,7 @@ import { act, createElement } from "react";
 import type { Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { MobilePositionCard } from "@/components/trade/mobile/mobile-position-card";
+import { TOUCH_PRESS_FADE_CLASS } from "@/components/ui/touch-press";
 import type { Position } from "@/lib/hyperliquid";
 import type { Markets } from "@/lib/hyperliquid/markets";
 import { createI18nRoot } from "./harness/react";
@@ -37,6 +38,7 @@ const markets = {
 		assetId: 120_031,
 		szDecimals: 1,
 		marginMode: "noCross",
+		quoteToken: { name: "USDC", displayName: "USDC" },
 	}),
 } as unknown as Markets;
 
@@ -420,7 +422,7 @@ describe("MobilePositionCard isolated margin entry", () => {
 		expect(onExpandedChange).toHaveBeenCalledWith(true);
 	});
 
-	it("wraps long market and PNL values without hiding the position summary", () => {
+	it("wraps long market, size and PNL values as whole segments without hiding the position summary", () => {
 		const longMarketPosition: Position = {
 			...isolatedPosition,
 			coin: "xyz:BRENTOIL",
@@ -439,6 +441,7 @@ describe("MobilePositionCard isolated margin entry", () => {
 				assetId: 120_032,
 				szDecimals: 2,
 				marginMode: "noCross",
+				quoteToken: { name: "USDC", displayName: "USDC" },
 			}),
 		} as unknown as Markets;
 
@@ -476,8 +479,14 @@ describe("MobilePositionCard isolated margin entry", () => {
 		const marketName = [...marketButton.children].find((element) => element.textContent === "BRENTOIL");
 		if (!(marketName instanceof HTMLElement)) throw new Error("Long market name was not rendered");
 		expect(marketName.className).toContain("shrink-0");
-		expect(marketName.className).toContain("break-words");
+		expect(marketName.className).toContain("whitespace-nowrap");
 		expect(marketName.className).not.toContain("truncate");
+		const marketSegments = [...marketButton.querySelectorAll<HTMLElement>("[data-position-market-segment]")];
+		expect(marketSegments.map((element) => element.textContent)).toEqual(["BRENTOIL", "xyz", "Short 20x"]);
+		for (const segment of marketSegments) {
+			expect(segment.className).toContain("whitespace-nowrap");
+			expect(segment.className).not.toContain("truncate");
+		}
 		for (const label of ["Market", "Size", "PNL (ROE %)"]) {
 			const labelElement = [...container.querySelectorAll<HTMLElement>("div")].find(
 				(element) => element.children.length === 0 && element.textContent === label,
@@ -490,8 +499,21 @@ describe("MobilePositionCard isolated margin entry", () => {
 		const titledValues = [...container.querySelectorAll<HTMLElement>("[title]")];
 		const sizeValue = titledValues.find((element) => element.textContent?.trim() === "2.00 BRENTOIL");
 		if (!(sizeValue instanceof HTMLElement)) throw new Error("Long position size was not rendered");
-		expect(sizeValue.className).toContain("whitespace-normal");
 		expect(sizeValue.className).not.toContain("truncate");
+		expect(sizeValue.getAttribute("title")).toBe("2.00 BRENTOIL");
+		const sizeIsolate = sizeValue.querySelector("bdi");
+		expect(sizeIsolate?.getAttribute("dir")).toBe("ltr");
+		expect(sizeIsolate?.textContent).toBe("2.00 BRENTOIL");
+		expect(sizeIsolate?.className).not.toContain("flex");
+		expect(sizeIsolate?.childNodes[1]?.nodeType).toBe(Node.TEXT_NODE);
+		const sizeNumber = sizeValue.querySelector<HTMLElement>("[data-position-size-number]");
+		const sizeUnit = sizeValue.querySelector<HTMLElement>("[data-position-size-unit]");
+		expect(sizeNumber?.textContent).toBe("2.00");
+		expect(sizeUnit?.textContent).toBe("BRENTOIL");
+		expect(sizeNumber?.className).toContain("whitespace-nowrap");
+		expect(sizeUnit?.className).toContain("whitespace-nowrap");
+		expect(sizeUnit?.className).toContain("text-3xs");
+		expect(sizeUnit?.className).toContain("text-market-close-subtle");
 
 		const pnlValue = titledValues.find(
 			(element) => element.textContent?.includes("-$159.41") && element.textContent.includes("-22.0%"),
@@ -502,6 +524,9 @@ describe("MobilePositionCard isolated margin entry", () => {
 		expect(pnlValue.className).not.toContain("truncate");
 		expect([...pnlValue.children]).toHaveLength(2);
 		expect([...pnlValue.children].every((element) => element.className.includes("shrink-0"))).toBe(true);
+		expect([...pnlValue.children].every((element) => element.className.split(" ").includes("whitespace-nowrap"))).toBe(
+			true,
+		);
 
 		const summary = marketButton.closest("div.grid");
 		if (!(summary instanceof HTMLDivElement)) throw new Error("Position summary was not rendered");
@@ -509,8 +534,11 @@ describe("MobilePositionCard isolated margin entry", () => {
 		expect(summary.className).toContain("[&>svg]:self-center");
 		const shareButton = container.querySelector<HTMLButtonElement>('button[aria-label="Share PNL for BRENTOIL (xyz)"]');
 		expect(shareButton).not.toBeNull();
-		expect(shareButton?.className).toContain("size-11");
-		expect(shareButton?.className).not.toContain("after:size-11");
+		expect(shareButton?.className).toContain("size-3.5");
+		expect(shareButton?.className).toContain("after:size-11");
+		expect(shareButton?.className.split(" ")).not.toContain("size-11");
+		expect(shareButton?.className).toContain(TOUCH_PRESS_FADE_CLASS);
+		expect(marketButton.className).toContain(TOUCH_PRESS_FADE_CLASS);
 	});
 
 	it("does not expose the entry for cross-margin positions", () => {
@@ -582,7 +610,11 @@ describe("MobilePositionCard isolated margin entry", () => {
 			const button = buttons.find(
 				(candidate) => candidate.getAttribute("aria-label") === label || candidate.textContent?.trim() === label,
 			);
-			expect(button?.disabled, label).toBe(true);
+			if (label === "Market Close") {
+				expect(button?.getAttribute("aria-disabled"), label).toBe("true");
+			} else {
+				expect(button?.disabled, label).toBe(true);
+			}
 			act(() => button?.click());
 		}
 		const tpSlButton = buttons.find((candidate) => candidate.textContent?.trim().startsWith("TP/SL"));
@@ -677,18 +709,20 @@ describe("MobilePositionCard isolated margin entry", () => {
 		});
 
 		for (const dex of ["xyz", "flx"]) {
-			const tpSl = container.querySelector<HTMLButtonElement>(`button[aria-label="TP/SL for CXMT (${dex})"]`);
+			const tpSl = container.querySelector<HTMLButtonElement>(`button[aria-label="Edit TP/SL for CXMT (${dex})"]`);
 			expect(tpSl, `TP/SL ${dex}`).not.toBeNull();
 			const describedBy = tpSl?.getAttribute("aria-describedby");
 			expect(describedBy, `TP/SL aria-describedby ${dex}`).toBeTruthy();
-			expect(describedBy ? document.getElementById(describedBy)?.textContent : null).toContain("/");
+			expect(describedBy ? document.getElementById(describedBy)?.textContent : null).toMatch(
+				/^Take profit .+, stop loss .+$/,
+			);
 			expect(container.querySelector(`button[aria-label="Limit Close CXMT (${dex})"]`)).not.toBeNull();
 			expect(container.querySelector(`button[aria-label="Market Close CXMT (${dex})"]`)).not.toBeNull();
 			expect(container.querySelector(`button[aria-label="Reverse CXMT (${dex}) position"]`)).not.toBeNull();
 		}
 
 		act(() => {
-			container.querySelector<HTMLButtonElement>('button[aria-label="TP/SL for CXMT (flx)"]')?.click();
+			container.querySelector<HTMLButtonElement>('button[aria-label="Edit TP/SL for CXMT (flx)"]')?.click();
 			container.querySelector<HTMLButtonElement>('button[aria-label="Limit Close CXMT (flx)"]')?.click();
 			container.querySelector<HTMLButtonElement>('button[aria-label="Market Close CXMT (flx)"]')?.click();
 			container.querySelector<HTMLButtonElement>('button[aria-label="Reverse CXMT (flx) position"]')?.click();

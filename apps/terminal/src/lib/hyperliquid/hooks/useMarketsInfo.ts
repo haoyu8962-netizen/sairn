@@ -28,7 +28,7 @@ import {
 	reportFastMarketPricesFallback,
 } from "../markets/market-ctxs-fallback";
 import { useMarkets } from "../markets/use-markets";
-import { useMarketsInfoContext } from "./MarketsInfoProvider";
+import { useMarketsInfoContext } from "./markets-info-context";
 
 interface LiveMarketPriceFields {
 	markPriceStatus: MarkPriceStatus;

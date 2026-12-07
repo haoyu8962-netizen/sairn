@@ -36,3 +36,82 @@
 	border-radius: var(--radius-8);
 	background: var(--bg-overlay);
 }
+
+/* The two scroll regions can share one tall order card, including in landscape. */
+.toaster[data-y-position="top"] [data-order-scroll] {
+	max-height: min(18rem, 35dvh, calc((100dvh - var(--offset-top) - var(--offset-bottom) - 4rem) / 2));
+}
+
+@media (max-width: 1000px) {
+	/* Opposite stacks share the space between the top of the header and the navigation. Each side
+	   scrolls independently when expanded cards fill its half, including after rotating the device.
+	   The top stack floats over the header and lays its receipts out in flow, one below another. */
+	section:has(> .toaster[data-y-position="top"] > li):has(> .toaster[data-y-position="bottom"] > li) {
+		--notification-stack-count: 2;
+	}
+
+	section:has(> .toaster[data-y-position="top"] > li):has(> .toaster[data-y-position="bottom"] > li) > .toaster,
+	.toaster[data-y-position="top"]:has(> li) {
+		display: flex;
+		flex-direction: column;
+		gap: var(--gap);
+		max-height: calc(
+			(100dvh - var(--offset-top) - var(--offset-bottom) - var(--gap)) /
+			var(--notification-stack-count, 1)
+		);
+		overflow-y: auto;
+		overscroll-behavior: contain;
+		padding: 8px;
+		scrollbar-width: thin;
+		width: min(calc(var(--width) + 16px), calc(100% - 2 * var(--offset-left)));
+
+		&[data-y-position="bottom"] {
+			flex-direction: column-reverse;
+		}
+
+		&[data-y-position="top"] {
+			left: 50%;
+			right: auto;
+			padding-top: 4px;
+			transform: translateX(-50%);
+		}
+
+		& > li[data-visible="true"]:is([data-front="true"], [data-expanded="true"]),
+		&:focus-within > li[data-visible="true"],
+		&[data-y-position="top"] > li[data-visible="true"] {
+			position: relative;
+			inset: auto;
+			flex-shrink: 0;
+			width: 100%;
+			height: auto;
+			touch-action: pan-y;
+			--width: 100%;
+			--y: translateY(0);
+		}
+
+		&[data-y-position="top"] > li[data-sonner-toast][data-visible="true"][data-front][data-expanded] > * {
+			opacity: 1;
+		}
+	}
+
+	/* A bottom sheet may start underneath the order card. Reserve both edges for its close
+	   control, including RTL, without lowering the status card behind the sheet. */
+	:root:has([data-slot="drawer-popup"][data-open]) .toaster[data-y-position="top"][data-x-position="center"] {
+		left: 50%;
+		right: auto;
+		transform: translateX(-50%);
+		width: min(var(--width), calc(100% - 2 * (var(--offset-left) + 3rem)));
+	}
+
+	:root:has([data-slot="drawer-popup"][data-open])
+		.toaster[data-y-position="top"][data-x-position="center"]
+		> [data-sonner-toast] {
+		width: 100%;
+	}
+
+	/* The navigation drawer's header row holds its close control where the top stack floats.
+	   While it is open the stack starts below that row instead. */
+	:root:has([data-mobile-nav-drawer][data-open]) .toaster[data-y-position="top"] {
+		top: calc(env(safe-area-inset-top) + 3rem);
+	}
+}

@@ -33,11 +33,11 @@ export function MobileDisclosureHeader({ expanded, label, onToggle, children, cl
 				className={cn(
 					"pointer-events-none relative z-10 size-4 shrink-0 text-market-close-subtle transition-transform duration-200",
 					"[transition-timing-function:cubic-bezier(0.4,0,0.2,1)] motion-reduce:transition-none",
-					expanded ? "rotate-90" : "rtl:rotate-180",
+					expanded && "rotate-180",
 				)}
 			>
 				<path
-					d="M5.5 3.5 10 8l-4.5 4.5"
+					d="M3.5 5.5 8 10l4.5-4.5"
 					stroke="currentColor"
 					strokeWidth="2"
 					strokeLinecap="round"

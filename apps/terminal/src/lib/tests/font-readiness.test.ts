@@ -26,10 +26,11 @@ describe("areFontsReady", () => {
 	});
 
 	it("requires every spec to be loaded", () => {
-		installFontFaceSet({ check: (spec) => spec.includes("Inter") });
-		expect(areFontsReady(STARTUP_FONT_SPECS)).toBe(false);
+		const specs = [...STARTUP_FONT_SPECS, ...MARKET_CLOSE_FONT_SPECS];
+		installFontFaceSet({ check: (spec) => spec.startsWith("400") });
+		expect(areFontsReady(specs)).toBe(false);
 		installFontFaceSet({ check: () => true });
-		expect(areFontsReady(STARTUP_FONT_SPECS)).toBe(true);
+		expect(areFontsReady(specs)).toBe(true);
 	});
 });
 

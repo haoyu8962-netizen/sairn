@@ -8,10 +8,11 @@ import { HL_ALL_DEXS } from "@/config/app";
 import { isRtlLocale } from "@/config/i18n";
 import { MOBILE_POSITIONS_TABS, type MobilePositionsTabValue } from "@/config/trade";
 import { getReadyItemCount } from "@/domain/trade/position-toolbar";
+import { getTwapViewState } from "@/domain/trade/twap";
 import { useBalanceRows } from "@/hooks/trade/use-balance-rows";
 import { useWalletSession } from "@/hooks/wallet/use-wallet-session";
 import { cn } from "@/lib/cn";
-import { useHyperliquid, useSubscription, useUserPositions } from "@/lib/hyperliquid";
+import { useSubscription, useUserPositions } from "@/lib/hyperliquid";
 import { toBig } from "@/lib/trade/numbers";
 import { useGlobalSettingsActions, usePositionsActiveTab } from "@/stores/use-global-settings-store";
 import { MobileBottomNavSpacer } from "./mobile-bottom-nav";
@@ -22,6 +23,7 @@ import { MobileOrdersTab } from "./mobile-orders-tab";
 import { MobilePositionsTab } from "./mobile-positions-tab";
 import { MobilePositionsPanelView, MobilePositionsTabsView } from "./mobile-positions-tabs-view";
 import { MobileTwapTab } from "./mobile-twap-tab";
+import { useMobileAccountViewIdentity } from "./use-mobile-account-view-identity";
 import { type MobilePositionsDisclosureStates, useMobilePositionsDisclosureStates } from "./use-mobile-disclosure-set";
 
 type TabValue = MobilePositionsTabValue | "transfers";
@@ -65,11 +67,8 @@ export function MobilePositionsView({
 	const tabPreferenceTimerRef = useRef<number | null>(null);
 	const pendingTabPreferenceRef = useRef<TabValue | null>(null);
 	const { address, isConnected } = useWalletSession();
-	const { env } = useHyperliquid();
-	const disclosureIdentity = isConnected && address ? `${env}:${address.toLowerCase()}` : null;
-	const localDisclosureStates = useMobilePositionsDisclosureStates(disclosureIdentity);
-	const activeDisclosureStates =
-		disclosureStates?.identity === disclosureIdentity ? disclosureStates : localDisclosureStates;
+	const localDisclosureStates = useMobilePositionsDisclosureStates(useMobileAccountViewIdentity());
+	const activeDisclosureStates = disclosureStates ?? localDisclosureStates;
 	const { balances, hasAllDexsSnapshot, isDataReady: isBalancesReady, isPending: balancesLoading } = useBalanceRows();
 	const {
 		positions,
@@ -98,8 +97,14 @@ export function MobilePositionsView({
 		{ user: address ?? "0x0", dex: HL_ALL_DEXS },
 		{ enabled: isConnected && !!address },
 	);
-	const isLoadingOrders = ordersStatus === "subscribing" || ordersStatus === "idle";
-	const isLoadingTwap = twapStatesStatus === "subscribing" || twapStatesStatus === "idle";
+	const isLoadingOrders = isAwaitingSnapshot(ordersStatus, ordersEvent !== undefined);
+	const isLoadingTwap = isAwaitingSnapshot(twapStatesStatus, twapStatesEvent !== undefined);
+	const twapViewState = getTwapViewState({
+		isConnected,
+		status: twapStatesStatus,
+		hasData: twapStatesEvent !== undefined,
+		isStale: twapStatesStale,
+	});
 
 	useEffect(() => {
 		if (storedActiveTab === activeTab) {
@@ -163,7 +168,7 @@ export function MobilePositionsView({
 	});
 	const twapCount = getReadyItemCount({
 		isConnected,
-		isReady: twapStatesStatus === "active" && !twapStatesStale && twapStatesEvent !== undefined,
+		isReady: twapViewState === "ready",
 		count: twapStatesEvent?.states?.length ?? 0,
 	});
 	const balancesCount = getReadyItemCount({
@@ -225,7 +230,7 @@ export function MobilePositionsView({
 	function isTabLoading(tabValue: TabValue): boolean {
 		if (!isConnected) return false;
 		if (tabValue === "balances") return balancesLoading;
-		if (tabValue === "positions") return isLoadingState;
+		if (tabValue === "positions") return isLoadingState && !positionsError && !positionsStale;
 		if (tabValue === "orders") return isLoadingOrders;
 		if (tabValue === "twap") return isLoadingTwap;
 		return false;
@@ -285,6 +290,7 @@ export function MobilePositionsView({
 				<MobilePositionsTab
 					scrollMode={scrollMode}
 					disclosureState={activeDisclosureStates.positions}
+					filterState={activeDisclosureStates.positionFilters}
 					onGoToTrade={onGoToTrade}
 				/>
 			</TabsContent>
@@ -345,4 +351,8 @@ function getHorizontalTabScrollDelta(
 function resolveMobilePositionsTab(value: string, hasTransfersTab: boolean): TabValue {
 	if (hasTransfersTab && value === PORTFOLIO_TRANSFERS_TAB.value) return PORTFOLIO_TRANSFERS_TAB.value;
 	return MOBILE_POSITIONS_TAB_VALUES.has(value) ? (value as TabValue) : "positions";
+}
+
+function isAwaitingSnapshot(status: string, hasData: boolean): boolean {
+	return status === "subscribing" || status === "idle" || (status === "active" && !hasData);
 }

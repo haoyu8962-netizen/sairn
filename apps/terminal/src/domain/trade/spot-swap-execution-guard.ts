@@ -96,4 +96,22 @@ export function assertSpotSwapExecutionAllowed(
 	) {
 		throw new SpotSwapExecutionError("quote-changed");
 	}
+
+	const signedInput = getSignedSwapInput(order);
+	if (!signedInput || signedInput.lte(0) || signedInput.gt(new Big(state.requiredInput))) {
+		throw new SpotSwapExecutionError("quote-changed");
+	}
+	if (signedInput.gt(new Big(state.currentBalance))) {
+		throw new SpotSwapExecutionError("balance-changed");
+	}
+}
+
+/** The most the signed order can debit: price times size for a buy (quote spent), the size for a sell (base sold). */
+function getSignedSwapInput(order: OrderParameters["orders"][number]): Big | null {
+	try {
+		const size = new Big(order.s);
+		return order.b ? new Big(order.p).times(size) : size;
+	} catch {
+		return null;
+	}
 }

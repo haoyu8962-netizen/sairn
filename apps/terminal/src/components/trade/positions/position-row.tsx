@@ -1,6 +1,7 @@
+import { useDirection } from "@base-ui/react/direction-provider";
 import { useLingui } from "@lingui/react/macro";
 import { ShareIcon } from "@phosphor-icons/react";
-import { TableCell, TableRow, Tooltip } from "@sairn/ui";
+import { TableCell, TableHead, TableRow, Tooltip } from "@sairn/ui";
 import { useId } from "react";
 import { LIQ_WARNING_PROXIMITY } from "@/config/trade";
 import { getPerpMarginConstraint } from "@/domain/trade/isolated-margin";
@@ -8,12 +9,14 @@ import type { MarkPriceStatus } from "@/domain/trade/market-price";
 import { getPositionFundingPayment, isLiquidationPriceNear } from "@/domain/trade/position-toolbar";
 import { getToolbarPositionChangeRatio } from "@/domain/trade/trading-toolbar-metrics";
 import { cn } from "@/lib/cn";
-import { useNumberFormat } from "@/lib/format";
+import { type FormatPriceOptions, useNumberFormat } from "@/lib/format";
 import type { Position } from "@/lib/hyperliquid";
 import type { Markets } from "@/lib/hyperliquid/markets";
-import { formatCollateralAmount, getMarketCollateralSymbol } from "@/lib/trade/collateral-amount";
+import { formatCollateralAmount, getCollateralSymbol } from "@/lib/trade/collateral-amount";
+import { getMarketPriceFormatOptions } from "@/lib/trade/market-price-format";
 import { toBig } from "@/lib/trade/numbers";
 import type { TpSlOrderInfo } from "@/lib/trade/open-orders";
+import { getPositionRowMarketName } from "@/lib/trade/position-market-name";
 import type { Side } from "@/lib/trade/types";
 import { getValueColorClass } from "@/lib/ui/value-color";
 import { AssetBadge } from "../components/asset-badge";
@@ -27,7 +30,11 @@ import type {
 } from "./position-dialog-types";
 import { PositionInlineActions } from "./position-inline-actions";
 import { createPositionPnlShareData } from "./position-pnl-share-data";
-import { positionTableCellClass } from "./position-table-styles";
+import {
+	positionTableCellClass,
+	positionTableRowClass,
+	positionTableStickyActionsCellClass,
+} from "./position-table-styles";
 import { positionsPanelRowHoverClass, positionsPanelRowStripeClass } from "./positions-panel-table-styles";
 
 export type PositionPnlMode = "roe" | "priceChange";
@@ -75,21 +82,30 @@ export function PositionRow({
 	onAdjustMargin,
 	onSelectMarket,
 }: Props) {
-	const { formatLiquidationPrice, formatPercent, formatPrice, formatQuoteAmount, formatToken, formatUSD } =
-		useNumberFormat();
+	const {
+		formatDecimalString,
+		formatLiquidationPrice,
+		formatPercent,
+		formatPrice,
+		formatQuoteAmount,
+		formatToken,
+		formatUSD,
+	} = useNumberFormat();
 	const collateralFormat = { formatQuoteAmount, formatUSD };
 	const { t } = useLingui();
+	const inlineStartSide = useDirection() === "rtl" ? "right" : "left";
 	const sizeValue = toBig(p.szi);
 	const isLong = sizeValue?.gt(0) ?? false;
 	const absSize = sizeValue?.abs().toString();
 	const market = markets.getMarket(p.coin);
 	const assetId = market?.assetId;
-	const szDecimals = market?.szDecimals ?? 4;
+	const szDecimals = market?.szDecimals;
 	const markPxValue = toBig(markPxRaw);
-	const displayName = market?.pairName ?? p.coin;
+	const displayName = getPositionRowMarketName(market, p.coin, p.dex);
+	const shareSymbol = market?.pairName ?? p.coin;
 	const sizeSymbol = market?.shortName ?? p.coin.split(":").pop() ?? p.coin;
 	const marginConstraint = market?.kind === "spot" ? undefined : getPerpMarginConstraint(market);
-	const quoteSymbol = getMarketCollateralSymbol(market);
+	const quoteSymbol = getCollateralSymbol(p.coin, market);
 
 	const hasFreshMark = markPriceStatus === "success";
 	const liqIsNear =
@@ -111,6 +127,8 @@ export function PositionRow({
 		market !== undefined &&
 		market.kind !== "spot";
 	const canShare =
+		szDecimals !== undefined &&
+		quoteSymbol !== null &&
 		!isDataStale &&
 		hasFreshMark &&
 		(sizeValue?.abs().gt(0) ?? false) &&
@@ -124,10 +142,17 @@ export function PositionRow({
 	const hasTpSl = isTpSlReady && !!(tpSlInfo?.tpPrice || tpSlInfo?.slPrice);
 	const sideClass = isLong ? "text-market-close-success" : "text-market-close-danger";
 	const directionLabel = isLong ? t`Long` : t`Short`;
-	const sizeDisplay = formatToken(absSize, { decimals: szDecimals, symbol: sizeSymbol });
-	const positionValueDisplay = formatQuoteAmount(p.positionValue, quoteSymbol, { decimals: 2, compact: false });
-	const entryPriceDisplay = formatPrice(p.entryPx, { szDecimals, style: "decimal" });
-	const markPriceDisplay = formatPrice(hasFreshMark ? markPxRaw : undefined, { szDecimals, style: "decimal" });
+	const priceFormat: FormatPriceOptions =
+		szDecimals === undefined
+			? { ...getMarketPriceFormatOptions(undefined), style: "decimal" }
+			: { szDecimals, style: "decimal" };
+	const sizeDisplay =
+		szDecimals === undefined
+			? `${formatDecimalString(p.szi.replace(/^-/u, ""))} ${sizeSymbol}`
+			: formatToken(absSize, { decimals: szDecimals, symbol: sizeSymbol });
+	const positionValueDisplay = formatQuoteAmount(p.positionValue, quoteSymbol ?? "", { decimals: 2, compact: false });
+	const entryPriceDisplay = formatPrice(p.entryPx, priceFormat);
+	const markPriceDisplay = formatPrice(hasFreshMark ? markPxRaw : undefined, priceFormat);
 	const pnlDisplay = formatCollateralAmount(p.unrealizedPnl, quoteSymbol, collateralFormat, {
 		signDisplay: "exceptZero",
 	});
@@ -138,34 +163,49 @@ export function PositionRow({
 		entryPx: p.entryPx,
 	});
 	const pnlPercentDisplay = pnlMode === "roe" ? roeDisplay : formatPercent(priceChangeRatio, 1);
-	const liquidationPriceDisplay = formatLiquidationPrice(p.liquidationPx, szDecimals, { style: "decimal" });
+	const liquidationPriceDisplay =
+		szDecimals === undefined
+			? formatPrice(p.liquidationPx, priceFormat)
+			: formatLiquidationPrice(p.liquidationPx, szDecimals, { style: "decimal" });
 	const marginDisplay = formatCollateralAmount(p.marginUsed, quoteSymbol, collateralFormat);
 	const fundingDisplay = formatCollateralAmount(fundingPayment, quoteSymbol, collateralFormat, {
 		signDisplay: "exceptZero",
 	});
-	const tpDisplay = tpSlInfo?.tpPrice ? formatPrice(tpSlInfo.tpPrice, { szDecimals, style: "decimal" }) : "—";
-	const slDisplay = tpSlInfo?.slPrice ? formatPrice(tpSlInfo.slPrice, { szDecimals, style: "decimal" }) : "—";
+	const tpDisplay = tpSlInfo?.tpPrice ? formatPrice(tpSlInfo.tpPrice, priceFormat) : "—";
+	const slDisplay = tpSlInfo?.slPrice ? formatPrice(tpSlInfo.slPrice, priceFormat) : "—";
 	const marginTypeLabel = p.leverage.type === "isolated" ? t`Isolated` : t`Cross`;
+	const leverageId = useId();
 	const tpSlValueId = useId();
 	const marginValueId = useId();
-	const tpSlLabel = !isTpSlReady ? t`TP/SL` : hasTpSl ? t`Edit TP/SL` : t`Add TP/SL`;
+
+	function getTpSlLabels() {
+		if (!isTpSlReady) return { tooltip: t`TP/SL`, name: t`TP/SL for ${displayName}` };
+		if (hasTpSl) return { tooltip: t`Edit TP/SL`, name: t`Edit TP/SL for ${displayName}` };
+		return { tooltip: t`Add TP/SL`, name: t`Add TP/SL for ${displayName}` };
+	}
+
+	const tpSlLabels = getTpSlLabels();
 	function renderTpSlContent() {
 		if (!isTpSlReady) {
 			return <span className="text-xs text-market-close-subtle tabular-nums">—</span>;
 		}
 		if (hasTpSl) {
 			return (
-				<span className="flex flex-col items-end gap-px text-xs leading-4 tabular-nums">
+				<span className="flex flex-col items-end gap-px text-xs leading-4 tabular-nums rtl:items-start">
 					<span>
-						<span className="me-1 text-[10px] text-market-close-subtle">TP</span>
+						<span className="me-1 text-[10px] text-market-close-subtle">
+							{t({ message: "TP", context: "Position take-profit price label" })}
+						</span>
 						<span className={tpSlInfo?.tpPrice ? "font-semibold text-market-close-success" : "text-fg-disabled"}>
-							{tpDisplay}
+							<bdi dir="ltr">{tpDisplay}</bdi>
 						</span>
 					</span>
 					<span>
-						<span className="me-1 text-[10px] text-market-close-subtle">SL</span>
+						<span className="me-1 text-[10px] text-market-close-subtle">
+							{t({ message: "SL", context: "Position stop-loss price label" })}
+						</span>
 						<span className={tpSlInfo?.slPrice ? "font-semibold text-market-close-danger" : "text-fg-disabled"}>
-							{slDisplay}
+							<bdi dir="ltr">{slDisplay}</bdi>
 						</span>
 					</span>
 				</span>
@@ -179,7 +219,7 @@ export function PositionRow({
 	}
 
 	function buildReverseRef(): PositionReverseRef | null {
-		if (!canReverse || typeof assetId !== "number") return null;
+		if (!canReverse || typeof assetId !== "number" || szDecimals === undefined) return null;
 		return {
 			assetId,
 			coin: p.coin,
@@ -191,7 +231,7 @@ export function PositionRow({
 	}
 
 	function handleMarketClose() {
-		if (!canClose || typeof assetId !== "number") return;
+		if (!canClose || typeof assetId !== "number" || szDecimals === undefined) return;
 		onMarketClose({
 			coin: p.coin,
 			dex: p.dex,
@@ -204,7 +244,7 @@ export function PositionRow({
 	}
 
 	function handleLimitClose() {
-		if (!canClose || typeof assetId !== "number") return;
+		if (!canClose || typeof assetId !== "number" || szDecimals === undefined) return;
 		onLimitClose({
 			coin: p.coin,
 			dex: p.dex,
@@ -223,11 +263,12 @@ export function PositionRow({
 	}
 
 	function handleShare() {
+		if (szDecimals === undefined) return;
 		const data = createPositionPnlShareData({
 			position: p,
 			markPx: markPxRaw,
 			env,
-			symbol: displayName,
+			symbol: shareSymbol,
 			quoteSymbol,
 			szDecimals,
 		});
@@ -235,7 +276,7 @@ export function PositionRow({
 	}
 
 	function handleOpenTpSl() {
-		if (typeof assetId !== "number") return;
+		if (typeof assetId !== "number" || szDecimals === undefined) return;
 		onOpenTpSl({
 			coin: p.coin,
 			dex: p.dex,
@@ -247,7 +288,7 @@ export function PositionRow({
 	}
 
 	function handleAdjustMargin() {
-		if (p.leverage.type !== "isolated" || typeof assetId !== "number") return;
+		if (p.leverage.type !== "isolated" || typeof assetId !== "number" || szDecimals === undefined) return;
 		onAdjustMargin({
 			coin: p.coin,
 			dex: p.dex,
@@ -262,8 +303,10 @@ export function PositionRow({
 	}
 
 	const marginContent = (
-		<span className="inline-flex flex-col items-end gap-px whitespace-nowrap tabular-nums">
-			<span className="text-[13px] font-semibold text-market-close-fg">{marginDisplay}</span>
+		<span className="inline-flex flex-col items-end gap-px whitespace-nowrap tabular-nums rtl:items-start">
+			<span className="text-[13px] font-semibold text-market-close-fg">
+				<bdi dir="ltr">{marginDisplay}</bdi>
+			</span>
 			<span
 				className={cn(
 					"rounded-[4px] px-1.5 text-3xs leading-[14px] font-semibold text-market-close-subtle",
@@ -278,8 +321,14 @@ export function PositionRow({
 	);
 
 	return (
-		<TableRow className={cn(positionsPanelRowHoverClass, isEven && positionsPanelRowStripeClass)}>
-			<TableCell size="dense" className={cn(positionTableCellClass, "ps-5 text-start text-market-close-fg")}>
+		<TableRow
+			className={cn(positionTableRowClass, positionsPanelRowHoverClass, isEven && positionsPanelRowStripeClass)}
+		>
+			<TableHead
+				scope="row"
+				size="dense"
+				className={cn(positionTableCellClass, "ps-5 text-start font-normal text-market-close-fg")}
+			>
 				<div className="flex items-center gap-2 whitespace-nowrap">
 					<span
 						className={cn(
@@ -291,7 +340,7 @@ export function PositionRow({
 					<AssetBadge
 						coin={p.coin}
 						subtitle={
-							<span className={sideClass}>
+							<span id={leverageId} className={sideClass}>
 								{directionLabel} · {p.leverage.value}x
 							</span>
 						}
@@ -305,6 +354,7 @@ export function PositionRow({
 								? t`Switch to ${displayName} market, long position`
 								: t`Switch to ${displayName} market, short position`
 						}
+						aria-describedby={leverageId}
 					/>
 					{p.dex ? (
 						<span className="shrink-0 rounded-[4px] bg-fill-weak px-1 py-0.5 text-3xs leading-3 font-semibold text-market-close-muted">
@@ -312,20 +362,20 @@ export function PositionRow({
 						</span>
 					) : null}
 				</div>
-			</TableCell>
+			</TableHead>
 			<TableCell size="dense" className={cn(positionTableCellClass, "tabular-nums")}>
 				<span className={cn("block text-[13px] font-semibold", sideClass)} title={sizeDisplay}>
-					{sizeDisplay}
+					<bdi dir="ltr">{sizeDisplay}</bdi>
 				</span>
 			</TableCell>
 			<TableCell size="dense" className={cn(positionTableCellClass, "tabular-nums")}>
 				<span className="block text-[13px] text-market-close-fg" title={positionValueDisplay}>
-					{positionValueDisplay}
+					<bdi dir="ltr">{positionValueDisplay}</bdi>
 				</span>
 			</TableCell>
 			<TableCell size="dense" className={cn(positionTableCellClass, "tabular-nums")}>
 				<span className="block text-[13px] text-market-close-fg" title={entryPriceDisplay}>
-					{entryPriceDisplay}
+					<bdi dir="ltr">{entryPriceDisplay}</bdi>
 				</span>
 			</TableCell>
 			<TableCell size="dense" className={cn(positionTableCellClass, "tabular-nums")}>
@@ -333,16 +383,23 @@ export function PositionRow({
 					className="inline-flex items-center justify-end gap-1 text-[13px] text-market-close-fg"
 					title={markPriceDisplay}
 				>
-					{markPriceDisplay}
+					<bdi dir="ltr">{markPriceDisplay}</bdi>
 				</span>
 			</TableCell>
 			<TableCell size="dense" className={cn(positionTableCellClass, pnlClass)}>
-				<div className="flex min-w-0 items-center justify-end gap-1">
-					<span className="flex flex-col items-end gap-px tabular-nums" title={`${pnlDisplay} (${pnlPercentDisplay})`}>
-						<span className="text-[13px] font-bold">{pnlDisplay}</span>
-						<span className="text-2xs leading-[14px] font-semibold opacity-75">{pnlPercentDisplay}</span>
+				<div className="flex min-w-0 items-center justify-end gap-1 rtl:justify-start">
+					<span
+						className="flex flex-col items-end gap-px tabular-nums rtl:items-start"
+						title={`${pnlDisplay} (${pnlPercentDisplay})`}
+					>
+						<span className="text-[13px] font-bold">
+							<bdi dir="ltr">{pnlDisplay}</bdi>
+						</span>
+						<span className="text-2xs leading-[14px] font-semibold opacity-75">
+							<bdi dir="ltr">{pnlPercentDisplay}</bdi>
+						</span>
 					</span>
-					<Tooltip content={t`Share PNL`} side="top">
+					<Tooltip content={t`Share PNL`} side="top" align="end">
 						<button
 							type="button"
 							onClick={handleShare}
@@ -364,17 +421,17 @@ export function PositionRow({
 				)}
 			>
 				<span className="block text-[13px]" title={liquidationPriceDisplay}>
-					{liquidationPriceDisplay}
+					<bdi dir="ltr">{liquidationPriceDisplay}</bdi>
 					{liqIsNear ? <span className="sr-only"> {t`Near liquidation`}</span> : null}
 				</span>
 			</TableCell>
 			<TableCell size="dense" className={positionTableCellClass}>
-				<Tooltip content={tpSlLabel} side="left">
+				<Tooltip content={tpSlLabels.tooltip} side={inlineStartSide}>
 					<button
 						type="button"
 						onClick={handleOpenTpSl}
 						disabled={!canManage || isRowClosing}
-						aria-label={tpSlLabel}
+						aria-label={tpSlLabels.name}
 						aria-describedby={hasTpSl ? tpSlValueId : undefined}
 						className={cn(
 							"group inline-flex min-h-[26px] items-center justify-end rounded-[6px] transition-all duration-[120ms] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-market-close-focus disabled:cursor-not-allowed disabled:opacity-50",
@@ -386,19 +443,19 @@ export function PositionRow({
 				</Tooltip>
 				{hasTpSl ? (
 					<span id={tpSlValueId} hidden>
-						{`TP ${tpDisplay} SL ${slDisplay}`}
+						{t`TP ${tpDisplay} SL ${slDisplay}`}
 					</span>
 				) : null}
 			</TableCell>
 			<TableCell size="dense" className={cn(positionTableCellClass, "text-market-close-fg")}>
 				{p.leverage.type === "isolated" ? (
 					<>
-						<Tooltip content={t`Adjust Margin`} side="left">
+						<Tooltip content={t`Adjust Margin`} side={inlineStartSide}>
 							<button
 								type="button"
 								onClick={handleAdjustMargin}
 								disabled={!canManage || isRowClosing}
-								aria-label={t`Adjust Margin`}
+								aria-label={t`Adjust isolated margin for ${displayName}`}
 								aria-describedby={marginValueId}
 								className="inline-flex min-h-[30px] items-center justify-end rounded-[6px] transition-colors duration-[120ms] hover:bg-market-close-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-market-close-focus disabled:cursor-not-allowed disabled:opacity-50"
 							>
@@ -415,11 +472,12 @@ export function PositionRow({
 			</TableCell>
 			<TableCell size="dense" className={cn(positionTableCellClass, "tabular-nums", fundingClass)}>
 				<span className="block text-xs font-medium tabular-nums" title={fundingDisplay}>
-					{fundingDisplay}
+					<bdi dir="ltr">{fundingDisplay}</bdi>
 				</span>
 			</TableCell>
-			<TableCell size="dense" className={cn(positionTableCellClass, "pe-5")}>
+			<TableCell size="dense" className={cn(positionTableCellClass, "pe-5", positionTableStickyActionsCellClass)}>
 				<PositionInlineActions
+					displayName={displayName}
 					canClose={canClose}
 					canReverse={canReverse}
 					isRowClosing={isRowClosing}

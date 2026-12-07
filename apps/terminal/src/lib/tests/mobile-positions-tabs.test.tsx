@@ -5,10 +5,12 @@ import { I18nProvider } from "@lingui/react";
 import { act, type ReactNode } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { useMobileAccountViewIdentity } from "@/components/trade/mobile/use-mobile-account-view-identity";
 import {
 	type MobileDisclosureSetState,
 	useMobilePositionsDisclosureStates,
 } from "@/components/trade/mobile/use-mobile-disclosure-set";
+import type { MobilePositionFilterState } from "@/components/trade/mobile/use-mobile-position-filters";
 import { MOBILE_POSITIONS_TABS } from "@/config/trade";
 
 const storeState = vi.hoisted(() => ({
@@ -16,8 +18,12 @@ const storeState = vi.hoisted(() => ({
 	address: "0x1234",
 	env: "Mainnet" as "Mainnet" | "Testnet",
 	isConnected: true,
+	isResolving: false,
 	positions: [] as Array<{ coin: string; dex: string; szi: string }>,
 	snapshotsReady: true,
+	ordersEvent: { orders: [] } as { orders: unknown[] } | undefined,
+	twapEvent: { states: [] } as { states: unknown[] } | undefined,
+	isStale: false,
 }));
 const setPositionsActiveTab = vi.hoisted(() => vi.fn<(tab: string) => void>());
 
@@ -57,14 +63,15 @@ vi.mock("@/hooks/wallet/use-wallet-session", () => ({
 	useWalletSession: () => ({
 		address: storeState.isConnected ? storeState.address : null,
 		isConnected: storeState.isConnected,
+		isResolving: storeState.isResolving,
 	}),
 }));
 
 vi.mock("@/lib/hyperliquid", () => ({
 	useHyperliquid: () => ({ env: storeState.env }),
 	useSubscription: (type: string) => ({
-		data: type === "twapStates" ? { states: [] } : { orders: [] },
-		isStale: false,
+		data: type === "twapStates" ? storeState.twapEvent : storeState.ordersEvent,
+		isStale: storeState.isStale,
 		status: storeState.snapshotsReady ? "active" : "subscribing",
 	}),
 	useUserPositions: () => ({
@@ -130,8 +137,28 @@ vi.mock("@/components/trade/mobile/mobile-orders-tab", () => ({
 }));
 
 vi.mock("@/components/trade/mobile/mobile-positions-tab", () => ({
-	MobilePositionsTab: ({ disclosureState }: { disclosureState: MobileDisclosureSetState }) => (
-		<MockDisclosureTab disclosureState={disclosureState} tabValue="positions" />
+	MobilePositionsTab: ({
+		disclosureState,
+		filterState,
+	}: {
+		disclosureState: MobileDisclosureSetState;
+		filterState?: MobilePositionFilterState;
+	}) => (
+		<>
+			<MockDisclosureTab disclosureState={disclosureState} tabValue="positions" />
+			<output data-testid="positions-direction">{filterState?.direction ?? "missing"}</output>
+			<output data-testid="positions-margin">{filterState?.margin ?? "missing"}</output>
+			<button
+				type="button"
+				data-testid="filter-short-isolated"
+				onClick={() => {
+					filterState?.setDirection("short");
+					filterState?.setMargin("isolated");
+				}}
+			>
+				Short isolated
+			</button>
+		</>
 	),
 }));
 
@@ -141,8 +168,8 @@ vi.mock("@/components/trade/mobile/mobile-twap-tab", () => ({
 
 import { MobilePositionsView } from "@/components/trade/mobile/mobile-positions-view";
 
-function SharedDisclosurePositionsView({ visible, identity }: { visible: boolean; identity: string | null }) {
-	const disclosureStates = useMobilePositionsDisclosureStates(identity);
+function SharedDisclosurePositionsView({ visible }: { visible: boolean }) {
+	const disclosureStates = useMobilePositionsDisclosureStates(useMobileAccountViewIdentity());
 	return visible ? (
 		<MobilePositionsView
 			includeBottomNavSpacer={false}
@@ -164,8 +191,12 @@ describe("MobilePositionsView tabs", () => {
 		storeState.address = "0x1234";
 		storeState.env = "Mainnet";
 		storeState.isConnected = true;
+		storeState.isResolving = false;
 		storeState.positions = [];
 		storeState.snapshotsReady = true;
+		storeState.ordersEvent = { orders: [] };
+		storeState.twapEvent = { states: [] };
+		storeState.isStale = false;
 		setPositionsActiveTab.mockReset();
 		setPositionsActiveTab.mockImplementation((tab) => {
 			storeState.activeTab = tab;
@@ -266,6 +297,51 @@ describe("MobilePositionsView tabs", () => {
 			(tab) => tab.textContent,
 		);
 		expect(readyLabels.slice(0, 4)).toEqual(["Balances(0)", "Positions(0)", "Orders(0)", "TWAP(0)"]);
+	});
+
+	it("waits for each active stream's first snapshot before replacing its spinner with a count", () => {
+		storeState.ordersEvent = undefined;
+		storeState.twapEvent = undefined;
+		render();
+
+		const orders = container.querySelector<HTMLElement>('[data-mobile-position-tab-count="orders"]');
+		const twap = container.querySelector<HTMLElement>('[data-mobile-position-tab-count="twap"]');
+		expect(orders?.querySelector('[role="status"]')).toBeTruthy();
+		expect(twap?.querySelector('[role="status"]')).toBeTruthy();
+
+		storeState.twapEvent = { states: [] };
+		render();
+		expect(twap?.querySelector('[role="status"]')).toBeNull();
+		expect(twap?.textContent).toBe("(0)");
+		expect(orders?.querySelector('[role="status"]')).toBeTruthy();
+
+		storeState.ordersEvent = { orders: [{}] };
+		render();
+		expect(orders?.querySelector('[role="status"]')).toBeNull();
+		expect(orders?.textContent).toBe("(1)");
+
+		storeState.isStale = true;
+		render();
+		expect(orders?.textContent).toBe("");
+		expect(twap?.textContent).toBe("");
+		expect(orders?.querySelector('[role="status"]')).toBeNull();
+		expect(twap?.querySelector('[role="status"]')).toBeNull();
+	});
+
+	it("spins both order counts while their streams resubscribe over retained stale snapshots", () => {
+		storeState.ordersEvent = { orders: [{}] };
+		storeState.twapEvent = { states: [{}] };
+		render();
+		const orders = container.querySelector<HTMLElement>('[data-mobile-position-tab-count="orders"]');
+		const twap = container.querySelector<HTMLElement>('[data-mobile-position-tab-count="twap"]');
+		expect(orders?.textContent).toBe("(1)");
+		expect(twap?.textContent).toBe("(1)");
+
+		storeState.snapshotsReady = false;
+		storeState.isStale = true;
+		render();
+		expect(orders?.querySelector('[role="status"]')).toBeTruthy();
+		expect(twap?.querySelector('[role="status"]')).toBeTruthy();
 	});
 
 	it("keeps the horizontal scroller hidden and renders a non-interactive 28px edge fade", () => {
@@ -501,11 +577,10 @@ describe("MobilePositionsView tabs", () => {
 		storeState.positions = [{ coin: "AAVE", dex: "", szi: "1" }];
 
 		function renderSharedView(visible: boolean) {
-			const identity = storeState.isConnected ? `${storeState.env}:${storeState.address.toLowerCase()}` : null;
 			act(() => {
 				root.render(
 					<I18nProvider i18n={i18n}>
-						<SharedDisclosurePositionsView visible={visible} identity={identity} />
+						<SharedDisclosurePositionsView visible={visible} />
 					</I18nProvider>,
 				);
 			});
@@ -533,6 +608,69 @@ describe("MobilePositionsView tabs", () => {
 			act(() => container.querySelector<HTMLButtonElement>(`[data-mobile-account-tab="${tabValue}"]`)?.click());
 			expect(container.querySelector(`[data-testid="expanded-${tabValue}-keys"]`)?.textContent).toBe("");
 		}
+	});
+
+	it("keeps the phone position filters across account tabs, view remounts and a resolving session, and resets them for a new identity", () => {
+		vi.useFakeTimers();
+		storeState.positions = [{ coin: "AAVE", dex: "", szi: "1" }];
+
+		function renderSharedView(visible: boolean) {
+			act(() => {
+				root.render(
+					<I18nProvider i18n={i18n}>
+						<SharedDisclosurePositionsView visible={visible} />
+					</I18nProvider>,
+				);
+			});
+		}
+		const filters = () =>
+			`${container.querySelector('[data-testid="positions-direction"]')?.textContent}/${
+				container.querySelector('[data-testid="positions-margin"]')?.textContent
+			}`;
+		function openTab(tabValue: string) {
+			act(() => container.querySelector<HTMLButtonElement>(`[data-mobile-account-tab="${tabValue}"]`)?.click());
+		}
+
+		renderSharedView(true);
+		expect(filters()).toBe("all/all");
+		act(() => container.querySelector<HTMLButtonElement>('[data-testid="filter-short-isolated"]')?.click());
+		expect(filters()).toBe("short/isolated");
+
+		openTab("orders");
+		expect(container.querySelector('[data-testid="positions-direction"]')).toBeNull();
+		openTab("positions");
+		expect(filters()).toBe("short/isolated");
+
+		renderSharedView(false);
+		renderSharedView(true);
+		expect(filters()).toBe("short/isolated");
+
+		storeState.env = "Testnet";
+		renderSharedView(true);
+		expect(filters()).toBe("all/all");
+		storeState.env = "Mainnet";
+		renderSharedView(true);
+		expect(filters()).toBe("all/all");
+
+		act(() => container.querySelector<HTMLButtonElement>('[data-testid="filter-short-isolated"]')?.click());
+		expect(filters()).toBe("short/isolated");
+		storeState.isConnected = false;
+		storeState.isResolving = true;
+		renderSharedView(true);
+		expect(filters()).toBe("short/isolated");
+		renderSharedView(false);
+		renderSharedView(true);
+		expect(filters()).toBe("short/isolated");
+		storeState.isConnected = true;
+		storeState.isResolving = false;
+		renderSharedView(true);
+		expect(filters()).toBe("short/isolated");
+
+		storeState.isConnected = false;
+		renderSharedView(true);
+		storeState.isConnected = true;
+		renderSharedView(true);
+		expect(filters()).toBe("all/all");
 	});
 
 	it("flushes an unpersisted tab preference when the page is hidden", () => {

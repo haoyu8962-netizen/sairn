@@ -43,7 +43,15 @@ export function MobileTradeFrameView({
 		</div>
 	);
 }
-export function MobileTradeScrollAreaView({ children, embedded }: { children: ReactNode; embedded?: boolean }) {
+export function MobileTradeScrollAreaView({
+	children,
+	embedded,
+	disabled,
+}: {
+	children: ReactNode;
+	embedded?: boolean;
+	disabled?: boolean;
+}) {
 	return (
 		<div
 			data-slot="mobile-order-entry-scroll"
@@ -54,12 +62,13 @@ export function MobileTradeScrollAreaView({ children, embedded }: { children: Re
 					: "min-h-0 overflow-x-hidden overflow-y-auto overscroll-y-contain [scrollbar-width:none] [&::-webkit-scrollbar]:hidden",
 			)}
 		>
-			<div
+			<fieldset
+				disabled={disabled}
 				data-slot="mobile-order-entry-content"
-				className={cn(embedded ? tradeEmbeddedContent : "trade-panel-container px-3 py-4 space-y-4")}
+				className={cn("min-w-0", embedded ? tradeEmbeddedContent : "trade-panel-container px-3 py-4 space-y-4")}
 			>
 				{children}
-			</div>
+			</fieldset>
 		</div>
 	);
 }

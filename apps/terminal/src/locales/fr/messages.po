@@ -183,6 +183,10 @@ msgstr "{positionCount, plural, one {Cette action envoie une clôture au marché
 msgid "{requestedPercent}% requested; {effectivePercent}% after size precision"
 msgstr "{requestedPercent} % demandé ; {effectivePercent} % après application de la précision de taille"
 
+#: src/components/trade/tradebox/order-toast.tsx
+msgid "{summary} <0>{filledSize}</0>"
+msgstr "{summary} <0>{filledSize}</0>"
+
 #: src/components/trade/tradebox/bridge/success-screen.tsx
 msgid "{totalSeconds} seconds"
 msgstr "{totalSeconds} secondes"
@@ -307,6 +311,10 @@ msgstr "Financement 8 h"
 msgid "90 days"
 msgstr "90 jours"
 
+#: src/lib/errors/action-error.ts
+msgid "A builder fee approval is still pending. Check the wallet or browser tab where you started it."
+msgstr "Une autorisation de frais Builder est toujours en attente. Vérifiez le portefeuille ou l’onglet du navigateur depuis lequel vous l’avez lancée."
+
 #: src/components/trade/components/global-settings-modal.tsx
 msgid "A confirmation is shown before each market close."
 msgstr "Une confirmation est affichée avant chaque clôture au marché."
@@ -323,7 +331,7 @@ msgstr "Un TP/SL au marché peut être exécuté avec un glissement important en
 msgid "A new delegation is locked to this validator for one day. Rewards are distributed daily and automatically redelegated."
 msgstr "Une nouvelle délégation est verrouillée auprès de ce validateur pendant un jour. Les récompenses sont distribuées chaque jour et automatiquement redéléguées."
 
-#: src/components/funds-action/funds-action-recovery-host.tsx
+#: src/components/funds-action/funds-recovery-history-match.tsx
 msgid "A new exact history event matches this request. Open the related page to verify fresh account state; the record remains locked until both checks pass."
 msgstr "Un nouvel événement précis de l’historique correspond à cette demande. Ouvrez la page associée pour vérifier l’état actualisé du compte ; l’enregistrement reste verrouillé jusqu’à la réussite des deux vérifications."
 
@@ -362,6 +370,10 @@ msgstr "Aucun prix de liquidation fiable n'est disponible avant l'exécution d'u
 #: src/components/staking/staking-view.tsx
 msgid "A staking link cannot be removed. The staking account gains full control of the trading account's funds, so this page does not offer a link action."
 msgstr "Un lien de staking ne peut pas être supprimé. Le compte de staking obtient le contrôle total des fonds du compte de trading ; cette page ne propose donc aucune action de liaison."
+
+#: src/components/trade/mobile/mobile-position-sort.tsx
+msgid "A to Z"
+msgstr "De A à Z"
 
 #: src/components/trade/components/establish-connection-modal.tsx
 #: src/lib/errors/action-error.ts
@@ -612,6 +624,11 @@ msgstr "Ajouter jusqu'à la cible"
 msgid "Add TP/SL"
 msgstr "Ajouter TP/SL"
 
+#: src/components/trade/mobile/mobile-position-card.tsx
+#: src/components/trade/positions/position-row.tsx
+msgid "Add TP/SL for {displayName}"
+msgstr "Ajouter TP/SL pour {displayName}"
+
 #: src/components/trade/positions/position-isolated-margin-modal.tsx
 msgid "Adding margin lowers effective leverage and moves the liquidation price farther away."
 msgstr "Ajouter de la marge réduit le levier effectif et éloigne le prix de liquidation."
@@ -625,6 +642,7 @@ msgid "Adjust Isolated Margin"
 msgstr "Ajuster la marge isolée"
 
 #: src/components/trade/mobile/mobile-position-card.tsx
+#: src/components/trade/positions/position-row.tsx
 msgid "Adjust isolated margin for {displayName}"
 msgstr "Ajuster la marge isolée de {displayName}"
 
@@ -635,7 +653,6 @@ msgstr "Ajuster la marge isolée de {displayName}"
 msgid "Adjust leverage"
 msgstr "Ajuster l'effet de levier"
 
-#: src/components/trade/positions/position-row.tsx
 #: src/components/trade/positions/position-row.tsx
 msgid "Adjust Margin"
 msgstr "Ajuster la marge"
@@ -776,6 +793,7 @@ msgstr "ALO (Add Liquidity Only)"
 #: src/components/staking/staking-view.tsx
 #: src/components/trade/components/spot-swap-modal.tsx
 #: src/components/trade/positions/position-isolated-margin-modal.tsx
+#: src/components/trade/positions/position-isolated-margin-modal.tsx
 #: src/components/trade/positions/send-modal.tsx
 #: src/components/trade/positions/send-modal.tsx
 #: src/components/trade/positions/transfer-modal.tsx
@@ -856,6 +874,10 @@ msgstr "Un autre dépôt Circle CCTP est encore en attente pour ce compte. Atten
 #: src/lib/errors/action-error.ts
 msgid "Another funds operation is still in progress for this account. Try again after it finishes."
 msgstr "Une autre opération sur les fonds est toujours en cours pour ce compte. Réessayez une fois celle-ci terminée."
+
+#: src/hooks/trade/use-position-market-close-action.ts
+msgid "Another Market Close is still in progress. Try again when it finishes."
+msgstr "Une autre clôture au marché est toujours en cours. Réessayez une fois qu’elle est terminée."
 
 #: src/components/trade/components/mobile-agent-sync-modal.tsx
 #~ msgid "Another mobile approval is already in progress for this wallet."
@@ -1044,7 +1066,6 @@ msgstr "Vente"
 #: src/components/trade/positions/history-tab.tsx
 #: src/components/trade/positions/orders-history-tab.tsx
 #: src/components/trade/positions/orders-history-tab.tsx
-#: src/components/trade/positions/position-market-filter.tsx
 #: src/components/trade/positions/send-modal.tsx
 #: src/components/trade/positions/twap-tab.tsx
 #: src/components/trade/tradebox/deposit/funds-route-details.tsx
@@ -1055,6 +1076,10 @@ msgstr "Actif"
 #: src/components/trade/components/market-asset-info.tsx
 msgid "Asset information could not be loaded."
 msgstr "Impossible de charger les informations sur l'actif."
+
+#: src/components/trade/positions/position-market-filter.tsx
+msgid "Asset: {selectedAsset}"
+msgstr "Actif : {selectedAsset}"
 
 #: src/components/funds-action/funds-action-recovery-host.tsx
 #: src/components/staking/staking-action-modal.tsx
@@ -1364,6 +1389,11 @@ msgstr "Acheter"
 #: src/domain/trade/order-confirmation.ts
 msgid "Buy / Long"
 msgstr "Achat / Long"
+
+#: src/config/trade-panel-labels.ts
+msgctxt "phone order side"
+msgid "Buy / Long"
+msgstr "Achat"
 
 #: src/config/trade-panel-labels.ts
 msgid "Buy Long"
@@ -1830,6 +1860,7 @@ msgstr "Fermer"
 msgid "Close all"
 msgstr "Tout clôturer"
 
+#: src/hooks/trade/use-position-close-all-action.ts
 #: src/hooks/trade/use-position-close-all-action.ts
 #: src/hooks/trade/use-position-close-all-action.ts
 msgid "Close all is currently unavailable."
@@ -2575,7 +2606,6 @@ msgstr "Taux de financement cumulé"
 msgid "Cumulative volume: {0}"
 msgstr "Volume cumulé : {0}"
 
-#: src/components/trade/positions/position-isolated-margin-modal.tsx
 #: src/components/trade/positions/position-market-filter.tsx
 #: src/components/trade/tradebox/account-mode-modal.tsx
 #: src/components/trade/tradebox/margin-mode-modal.tsx
@@ -2595,6 +2625,10 @@ msgstr "PnL actuel"
 #: src/components/api-wallet/api-wallet-action-modal.tsx
 msgid "Current validity"
 msgstr "Validité actuelle"
+
+#: src/components/trade/positions/position-isolated-margin-modal.tsx
+msgid "Current: {currentLeverage}"
+msgstr "Actuel : {currentLeverage}"
 
 #: src/components/trade/chart/funding-history-panel.tsx
 msgctxt "Funding history range"
@@ -2616,6 +2650,10 @@ msgstr "Jours suivants"
 #: src/components/trade/components/legal-acceptance-modal.tsx
 msgid "Decline"
 msgstr "Refuser"
+
+#: src/components/trade/mobile/mobile-position-sort.tsx
+msgid "Default"
+msgstr "Par défaut"
 
 #: src/components/trade/chart/token-selector-content.tsx
 msgid "Defi"
@@ -2732,6 +2770,7 @@ msgstr "Échec du dépôt"
 msgid "Deposit native USDC on Arbitrum from your connected wallet."
 msgstr "Déposez des USDC natifs sur Arbitrum depuis votre portefeuille connecté."
 
+#: src/components/trade/tradebox/cctp-deposit-tracking-notifier.tsx
 #: src/components/trade/tradebox/cctp-deposit-tracking-notifier.tsx
 #: src/components/trade/tradebox/deposit-modal.tsx
 #: src/components/trade/tradebox/deposit-modal.tsx
@@ -3125,6 +3164,11 @@ msgstr "Modifier le prix de déclenchement de {0}"
 msgid "Edit TP/SL"
 msgstr "Modifier TP/SL"
 
+#: src/components/trade/mobile/mobile-position-card.tsx
+#: src/components/trade/positions/position-row.tsx
+msgid "Edit TP/SL for {displayName}"
+msgstr "Modifier TP/SL pour {displayName}"
+
 #: src/components/trade/positions/position-isolated-margin-modal.tsx
 msgid "Effective Leverage"
 msgstr "Levier effectif"
@@ -3327,10 +3371,18 @@ msgstr "Taux annuel estimé : {0}"
 msgid "Estimated fee"
 msgstr "Frais estimés"
 
+#: src/components/earn/earn-action-modal.tsx
+msgid "Estimated from your collateral and the pool's available liquidity. Hyperliquid also applies account and global borrow caps, which this terminal cannot read, so a borrow within this amount can still be rejected."
+msgstr "Estimé à partir de votre collatéral et de la liquidité disponible du pool. Hyperliquid applique aussi des plafonds d'emprunt par compte et globaux que ce terminal ne peut pas lire : un emprunt inférieur ou égal à ce montant peut donc encore être refusé."
+
 #: src/components/trade/positions/position-reverse-confirmation-modal.tsx
 #: src/domain/trade/order-confirmation.ts
 msgid "Estimated Liquidation Price"
 msgstr "Prix de liquidation estimé"
+
+#: src/components/earn/earn-action-modal.tsx
+msgid "Estimated max"
+msgstr "Max estimé"
 
 #: src/components/trade/positions/position-close-all-modal.tsx
 #: src/components/trade/positions/position-limit-close-modal.tsx
@@ -3716,6 +3768,7 @@ msgstr "Statut d'exécution"
 #: src/components/trade/tradebox/order-toast.tsx
 #: src/hooks/trade/use-order-display-labels.ts
 #: src/hooks/trade/use-order-display-labels.ts
+#: src/lib/trade/modify-receipt.ts
 #: src/lib/trade/order-notification-copy.ts
 msgid "Filled"
 msgstr "Exécuté"
@@ -3830,7 +3883,6 @@ msgstr "Transfert du dépôt"
 #~ msgid "Frequency"
 #~ msgstr "Fréquence"
 
-#: src/components/api-wallet/use-api-wallet-controller.ts
 #: src/components/api-wallet/use-api-wallet-controller.ts
 msgid "Fresh API wallet data could not be verified before signing."
 msgstr "Les données actualisées du portefeuille API n’ont pas pu être vérifiées avant la signature."
@@ -4061,6 +4113,10 @@ msgstr "Masquer les petits"
 msgid "High leverage significantly increases liquidation risk. Use with caution."
 msgstr "Un effet de levier élevé augmente considérablement le risque de liquidation. À utiliser avec prudence."
 
+#: src/components/trade/mobile/mobile-position-sort.tsx
+msgid "High to low"
+msgstr "Décroissant"
+
 #: src/components/trade/mobile/mobile-twap-history-list.tsx
 #: src/components/trade/positions/twap-history-table.tsx
 msgid "Highest / Lowest Price"
@@ -4170,8 +4226,8 @@ msgstr "Hyperliquid n’indique pas actuellement que ce compte est éligible à 
 
 #: src/components/trade/mobile/mobile-twap-tab.tsx
 #: src/components/trade/positions/twap-tab.tsx
-msgid "Hyperliquid does not support pausing active TWAP orders."
-msgstr "Hyperliquid ne permet pas de mettre en pause les ordres TWAP actifs."
+#~ msgid "Hyperliquid does not support pausing active TWAP orders."
+#~ msgstr "Hyperliquid ne permet pas de mettre en pause les ordres TWAP actifs."
 
 #: src/components/staking/domain/staking-action-feedback.ts
 msgid "Hyperliquid history has not confirmed this operation. Do not submit it again."
@@ -4616,13 +4672,17 @@ msgid "Limit Buy"
 msgstr "Achat limite"
 
 #: src/components/trade/mobile/mobile-position-card.tsx
-#: src/components/trade/positions/position-inline-actions.tsx
 #: src/components/trade/positions/position-limit-close-modal.tsx
 #: src/hooks/trade/use-position-limit-close-submit.ts
 msgid "Limit Close"
 msgstr "Clôture limite"
 
 #: src/components/trade/mobile/mobile-position-card.tsx
+msgid "Limit Close {displayName}"
+msgstr "Clôture limite {displayName}"
+
+#: src/components/trade/positions/position-inline-actions.tsx
+msgctxt "Position row action"
 msgid "Limit Close {displayName}"
 msgstr "Clôture limite {displayName}"
 
@@ -4930,6 +4990,10 @@ msgstr "Perte"
 msgid "Low balance"
 msgstr "Solde faible"
 
+#: src/components/trade/mobile/mobile-position-sort.tsx
+msgid "Low to high"
+msgstr "Croissant"
+
 #: src/components/earn/earn-view.tsx
 msgid "LTV"
 msgstr "LTV"
@@ -5057,6 +5121,7 @@ msgstr "Prix de marque : utilisé pour les calculs de marge, le PnL non réalis�
 #: src/components/trade/mobile/mobile-orders-history-tab.tsx
 #: src/components/trade/mobile/mobile-orders-tab.tsx
 #: src/components/trade/mobile/mobile-position-card.tsx
+#: src/components/trade/mobile/mobile-position-sort.tsx
 #: src/components/trade/positions/orders-tab.tsx
 #: src/components/trade/positions/position-market-filter.tsx
 #: src/components/trade/positions/position-reverse-confirmation-modal.tsx
@@ -5095,7 +5160,6 @@ msgid "Market clicks currently close the full position immediately for this acco
 msgstr "Les clics sur Marché ferment actuellement la position entière immédiatement pour ce compte et ce réseau."
 
 #: src/components/trade/mobile/mobile-position-card.tsx
-#: src/components/trade/positions/position-inline-actions.tsx
 #: src/components/trade/positions/position-market-close-modal.tsx
 #: src/components/trade/positions/position-market-close-modal.tsx
 #: src/lib/trade/order-notification-copy.ts
@@ -5103,6 +5167,11 @@ msgid "Market Close"
 msgstr "Clôture au marché"
 
 #: src/components/trade/mobile/mobile-position-card.tsx
+msgid "Market Close {displayName}"
+msgstr "Clôture au marché {displayName}"
+
+#: src/components/trade/positions/position-inline-actions.tsx
+msgctxt "Position row action"
 msgid "Market Close {displayName}"
 msgstr "Clôture au marché {displayName}"
 
@@ -6240,6 +6309,10 @@ msgstr "Type d'ordre"
 msgid "Order Value"
 msgstr "Valeur de l'ordre"
 
+#: src/lib/errors/definitions/scale.ts
+msgid "Order value exceeds the amount entered"
+msgstr "La valeur de l’ordre dépasse le montant saisi"
+
 #: src/lib/errors/exchange-error-text.ts
 msgid "Order value must be at least {amount} {token}."
 msgstr "La valeur de l'ordre doit être d'au moins {amount} {token}."
@@ -6368,13 +6441,13 @@ msgstr "Exécution partielle {progress}"
 
 #: src/components/trade/mobile/mobile-twap-tab.tsx
 #: src/components/trade/positions/twap-tab.tsx
-msgid "Pause"
-msgstr "Pause"
+#~ msgid "Pause"
+#~ msgstr "Pause"
 
 #: src/components/trade/mobile/mobile-twap-tab.tsx
 #: src/components/trade/positions/twap-tab.tsx
-msgid "Pause unavailable: Hyperliquid does not support pausing active TWAP orders."
-msgstr "Pause indisponible : Hyperliquid ne permet pas de mettre en pause les ordres TWAP actifs."
+#~ msgid "Pause unavailable: Hyperliquid does not support pausing active TWAP orders."
+#~ msgstr "Pause indisponible : Hyperliquid ne permet pas de mettre en pause les ordres TWAP actifs."
 
 #: src/components/funding-history/funding-history-page.tsx
 #: src/components/funding-history/funding-history-page.tsx
@@ -6543,7 +6616,7 @@ msgstr "Données fictives de coffre pour le contrôle visuel."
 #: src/components/trade-history/trade-history-page.tsx
 #: src/components/trade/chart/use-tradingview-overlay-lines.ts
 #: src/components/trade/mobile/mobile-history-tab.tsx
-#: src/components/trade/mobile/mobile-position-card.tsx
+#: src/components/trade/mobile/mobile-position-sort.tsx
 #: src/components/trade/positions/history-tab.tsx
 #: src/components/trade/positions/history-tab.tsx
 #: src/components/vaults/vault-detail-view.tsx
@@ -6556,6 +6629,7 @@ msgstr "PNL"
 msgid "PNL (Price Change %)"
 msgstr "PnL (% de variation du prix)"
 
+#: src/components/trade/mobile/mobile-position-card.tsx
 #: src/components/trade/positions/positions-tab.tsx
 msgid "PNL (ROE %)"
 msgstr "PnL (% ROE)"
@@ -6691,12 +6765,17 @@ msgstr "TP/SL de la position"
 msgid "Position TP/SL orders must be edited from the position controls."
 msgstr "Les ordres TP/SL de position doivent être modifiés depuis les contrôles de la position."
 
+#: src/components/trade/mobile/mobile-position-sort.tsx
+msgid "Position value"
+msgstr "Valeur de la position"
+
 #: src/components/trade/mobile/mobile-position-card.tsx
 #: src/components/trade/positions/positions-tab.tsx
 msgid "Position Value"
 msgstr "Valeur de la position"
 
 #: src/components/trade/positions/position-close-all-modal.tsx
+#: src/components/trade/positions/positions-tab.tsx
 #: src/config/trade.ts
 msgid "Positions"
 msgstr "Positions"
@@ -6845,6 +6924,8 @@ msgstr "Prix inférieur à {price}"
 msgid "Price grouping"
 msgstr "Regroupement des prix"
 
+#: src/components/trade/positions/position-tpsl-modal.tsx
+#: src/components/trade/positions/position-tpsl-modal.tsx
 #: src/lib/errors/definitions/price-tick.ts
 msgid "Price must be a multiple of the tick size, with at most 5 significant figures. E.g., {validPrice}"
 msgstr "Le prix doit être un multiple du pas de cotation, avec au plus 5 chiffres significatifs. Par exemple : {validPrice}"
@@ -7596,6 +7677,11 @@ msgstr "Inverser"
 msgid "Reverse {displayName} position"
 msgstr "Inverser la position {displayName}"
 
+#: src/components/trade/positions/position-inline-actions.tsx
+msgctxt "Position row action"
+msgid "Reverse {displayName} position"
+msgstr "Inverser la position {displayName}"
+
 #: src/components/trade/positions/position-reverse-confirmation-controller.tsx
 #~ msgid "Reverse order filled for {filledSizeLabel}."
 #~ msgstr "Ordre d'inversion exécuté pour {filledSizeLabel}."
@@ -7604,7 +7690,6 @@ msgstr "Inverser la position {displayName}"
 #~ msgid "Reverse order filled."
 #~ msgstr "Ordre d'inversion exécuté."
 
-#: src/components/trade/positions/position-inline-actions.tsx
 #: src/components/trade/positions/position-reverse-confirmation-modal.tsx
 #: src/hooks/trade/use-position-reverse-submit.ts
 msgid "Reverse Position"
@@ -7770,6 +7855,10 @@ msgstr "Risque/Rendement"
 #: src/components/trade/mobile/mobile-twap-tab.tsx
 msgid "RO"
 msgstr "RO"
+
+#: src/components/trade/mobile/mobile-position-sort.tsx
+msgid "ROE"
+msgstr "ROE"
 
 #: src/components/leaderboard/leaderboard-view.tsx
 msgid "ROI"
@@ -8061,6 +8150,11 @@ msgstr "Vendre"
 msgid "Sell / Short"
 msgstr "Vendre / Short"
 
+#: src/config/trade-panel-labels.ts
+msgctxt "phone order side"
+msgid "Sell / Short"
+msgstr "Vente"
+
 #: src/components/trade/components/spot-swap-modal.tsx
 #~ msgid "Sell amount"
 #~ msgstr "Montant à vendre"
@@ -8164,6 +8258,18 @@ msgstr "Partager le PNL"
 #: src/components/trade/positions/position-row.tsx
 msgid "Share PNL for {displayName}"
 msgstr "Partager le PNL de {displayName}"
+
+#: src/components/trade/mobile/mobile-position-card.tsx
+msgid "Share PNL is currently unavailable."
+msgstr "Le partage du PNL est actuellement indisponible."
+
+#: src/components/trade/mobile/mobile-position-card.tsx
+msgid "Share PNL is unavailable until the live mark price arrives."
+msgstr "Le partage du PNL est indisponible tant que le prix Mark en temps réel n'est pas reçu."
+
+#: src/components/trade/mobile/mobile-position-card.tsx
+msgid "Share PNL is unavailable until this market has loaded."
+msgstr "Le partage du PNL est indisponible tant que ce marché n'est pas chargé."
 
 #: src/components/funding-history/funding-history-page.tsx
 #: src/components/trade/chart/use-tradingview-overlay-lines.ts
@@ -8287,7 +8393,6 @@ msgstr "Point de données unique à <0>{latestValue}</0>."
 #: src/components/trade/orderbook/orderbook-row.tsx
 #: src/components/trade/orderbook/trade-row.tsx
 #: src/components/trade/orderbook/trade-row.tsx
-#: src/components/trade/orderbook/trades-panel.tsx
 #: src/components/trade/positions/funding-tab.tsx
 #: src/components/trade/positions/history-tab.tsx
 #: src/components/trade/positions/history-tab.tsx
@@ -8343,6 +8448,11 @@ msgstr "L'asymétrie de taille est trop importante pour la taille totale"
 #: src/config/orderbook-labels.ts
 msgid "Size unit"
 msgstr "Unité de taille"
+
+#: src/components/trade/positions/position-row.tsx
+msgctxt "Position stop-loss price label"
+msgid "SL"
+msgstr "SL"
 
 #: src/components/trade/tradebox/trade-form-tp-sl.tsx
 #: src/lib/errors/definitions/tpsl.ts
@@ -8441,6 +8551,42 @@ msgstr "Trier le classement"
 #: src/components/funding-comparison/funding-comparison-view.tsx
 msgid "Sort markets"
 msgstr "Trier les marchés"
+
+#: src/components/trade/mobile/mobile-position-sort.tsx
+msgid "Sort positions: Default"
+msgstr "Trier les positions : par défaut"
+
+#: src/components/trade/mobile/mobile-position-sort.tsx
+msgid "Sort positions: Market, A to Z"
+msgstr "Trier les positions : marché, de A à Z"
+
+#: src/components/trade/mobile/mobile-position-sort.tsx
+msgid "Sort positions: Market, Z to A"
+msgstr "Trier les positions : marché, de Z à A"
+
+#: src/components/trade/mobile/mobile-position-sort.tsx
+msgid "Sort positions: PNL, high to low"
+msgstr "Trier les positions : PnL, décroissant"
+
+#: src/components/trade/mobile/mobile-position-sort.tsx
+msgid "Sort positions: PNL, low to high"
+msgstr "Trier les positions : PnL, croissant"
+
+#: src/components/trade/mobile/mobile-position-sort.tsx
+msgid "Sort positions: Position value, high to low"
+msgstr "Trier les positions : valeur de la position, décroissante"
+
+#: src/components/trade/mobile/mobile-position-sort.tsx
+msgid "Sort positions: Position value, low to high"
+msgstr "Trier les positions : valeur de la position, croissante"
+
+#: src/components/trade/mobile/mobile-position-sort.tsx
+msgid "Sort positions: ROE, high to low"
+msgstr "Trier les positions : ROE, décroissant"
+
+#: src/components/trade/mobile/mobile-position-sort.tsx
+msgid "Sort positions: ROE, low to high"
+msgstr "Trier les positions : ROE, croissant"
 
 #. placeholder {0}: getColumnSortLabel(sorting[0].id)
 #: src/components/trade/chart/token-selector-content.tsx
@@ -8689,6 +8835,10 @@ msgstr "Stop Limit"
 msgid "Stop Loss"
 msgstr "Stop Loss"
 
+#: src/components/trade/mobile/mobile-position-card.tsx
+msgid "Stop loss {stopLossPrice}"
+msgstr "Stop Loss {stopLossPrice}"
+
 #: src/components/trade/positions/position-tpsl-modal.tsx
 msgid "Stop loss limit"
 msgstr "Limite Stop Loss"
@@ -8907,12 +9057,12 @@ msgstr "Passer au marché {0}, ordre {sideLabel}"
 #: src/components/trade/mobile/mobile-position-card.tsx
 #: src/components/trade/positions/position-row.tsx
 msgid "Switch to {displayName} market, long position"
-msgstr "Passer au marché {displayName}, position Long"
+msgstr "Passer au marché {displayName}, position à l'achat"
 
 #: src/components/trade/mobile/mobile-position-card.tsx
 #: src/components/trade/positions/position-row.tsx
 msgid "Switch to {displayName} market, short position"
-msgstr "Passer au marché {displayName}, position Short"
+msgstr "Passer au marché {displayName}, position à la vente"
 
 #: src/components/trade/mobile/mobile-orders-tab.tsx
 #: src/components/trade/positions/twap-fill-history-table.tsx
@@ -9003,6 +9153,14 @@ msgstr "Finalisation par le système · hash indisponible"
 #: src/hooks/trade/use-order-display-labels.ts
 msgid "Take Profit"
 msgstr "Take Profit"
+
+#: src/components/trade/mobile/mobile-position-card.tsx
+msgid "Take profit {takeProfitPrice}"
+msgstr "Take Profit {takeProfitPrice}"
+
+#: src/components/trade/mobile/mobile-position-card.tsx
+msgid "Take profit {takeProfitPrice}, stop loss {stopLossPrice}"
+msgstr "Take Profit {takeProfitPrice}, Stop Loss {stopLossPrice}"
 
 #: src/config/trade-panel-labels.ts
 msgid "Take Profit / Stop Loss"
@@ -9228,6 +9386,7 @@ msgid "The Arbitrum transaction was submitted, but Circle status is temporarily 
 msgstr "La transaction Arbitrum a été soumise, mais le statut Circle est temporairement indisponible. Le suivi reprendra à votre retour."
 
 #: src/components/trade/tradebox/cctp-deposit-tracking-notifier.tsx
+#: src/components/trade/tradebox/cctp-deposit-tracking-notifier.tsx
 #: src/components/trade/tradebox/deposit-modal.tsx
 #: src/components/trade/tradebox/deposit-modal.tsx
 #: src/components/trade/tradebox/embedded-deposit-auto-bridge.tsx
@@ -9359,6 +9518,7 @@ msgid "The minimum supply is $1."
 msgstr "Le montant minimum fourni est de 1 $."
 
 #: src/components/trade/order-reconciliation.tsx
+#: src/components/trade/order-reconciliation.tsx
 msgid "The modification was not confirmed. Review the order before retrying."
 msgstr "La modification n’a pas été confirmée. Vérifiez l’ordre avant de réessayer."
 
@@ -9420,6 +9580,10 @@ msgstr "La mise à jour de l'ordre n'a pas été confirmée par les données en 
 #: src/lib/errors/exchange-error-text.ts
 msgid "The order was never placed, was already canceled, or has filled."
 msgstr "L'ordre n'a jamais été passé, a déjà été annulé ou a été exécuté."
+
+#: src/lib/trade/order-submission-feedback.ts
+msgid "The order was not sent because the order form closed first. Review the order and submit it again."
+msgstr "L’ordre n’a pas été envoyé, car le formulaire d’ordre s’est fermé avant. Vérifiez l’ordre et soumettez-le à nouveau."
 
 #: src/lib/errors/exchange-error-text.ts
 msgid "The order would exceed the maximum position size at the current leverage."
@@ -9535,6 +9699,7 @@ msgstr "La vérification de disponibilité régionale a expiré avant la signatu
 #~ msgid "The replacement expired before Hyperliquid confirmed it. Review and sign a new revocation."
 #~ msgstr "Le remplacement a expiré avant que Hyperliquid ne le confirme. Vérifiez et signez une nouvelle révocation."
 
+#: src/components/api-wallet/use-api-wallet-controller.ts
 #: src/lib/errors/action-error.ts
 msgid "The request could not be completed. Try again."
 msgstr "La demande n'a pas pu aboutir. Réessayez."
@@ -9786,6 +9951,10 @@ msgid "This bridge was interrupted by a page reload. Retry to resume status trac
 msgstr "Ce transfert a été interrompu par un rechargement de la page. Réessayez pour reprendre le suivi du statut."
 
 #: src/lib/errors/action-error.ts
+msgid "This browser cannot safely coordinate builder fee approvals across tabs. Check site storage or use a supported browser."
+msgstr "Ce navigateur ne peut pas coordonner en toute sécurité les autorisations de frais Builder entre plusieurs onglets. Vérifiez les paramètres de stockage du site ou utilisez un navigateur compatible."
+
+#: src/lib/errors/action-error.ts
 msgid "This browser cannot safely coordinate funds operations across tabs. Use a supported browser."
 msgstr "Ce navigateur ne peut pas coordonner en toute sécurité les opérations sur les fonds entre les onglets. Utilisez un navigateur pris en charge."
 
@@ -9869,6 +10038,10 @@ msgstr "Cette signature sans frais de gas crée un portefeuille API dédié aux 
 #: src/components/vaults/vaults-list.tsx
 msgid "This is a definitive empty result for the selected filter."
 msgstr "Il s’agit d’un résultat définitivement vide pour le filtre sélectionné."
+
+#: src/components/trade/positions/send-modal.tsx
+msgid "This is a HyperCore system address used for transfers to HyperEVM. Send cannot transfer to it."
+msgstr "Il s'agit d'une adresse système HyperCore utilisée pour les transferts vers HyperEVM. Envoyer ne peut pas transférer vers cette adresse."
 
 #: src/components/trade/components/mobile-agent-qr-scanner.tsx
 msgid "This is a WalletConnect QR. Scan the Link Desktop Wallet QR instead."
@@ -9965,6 +10138,7 @@ msgstr "Ce téléphone utilise une clé de trading approuvée sur ordinateur. Ce
 
 #: src/components/trade/positions/position-limit-close-modal.tsx
 #: src/components/trade/positions/position-market-close-modal.tsx
+#: src/components/trade/positions/position-reverse-confirmation-controller.tsx
 msgid "This position changed sides. Close and reopen this dialog before submitting."
 msgstr "Cette position a changé de sens. Fermez puis rouvrez cette boîte de dialogue avant de soumettre."
 
@@ -9979,6 +10153,7 @@ msgstr "Cette position a changé. Utilisez à nouveau Max ou saisissez un montan
 
 #: src/components/trade/positions/position-limit-close-modal.tsx
 #: src/components/trade/positions/position-market-close-modal.tsx
+#: src/components/trade/positions/position-reverse-confirmation-controller.tsx
 msgid "This position is no longer open."
 msgstr "Cette position n'est plus ouverte."
 
@@ -10210,7 +10385,11 @@ msgstr "Trop de demandes. Patientez un instant puis réessayez."
 #: src/components/trade/orderbook/orderbook-hover-tooltip.tsx
 #: src/components/trade/orderbook/orderbook-row.tsx
 #: src/components/trade/positions/balances-tab.tsx
+msgid "Total"
+msgstr "Total"
+
 #: src/config/orderbook-labels.ts
+msgctxt "Order book column"
 msgid "Total"
 msgstr "Total"
 
@@ -10271,6 +10450,25 @@ msgstr "Valeur totale verrouillée"
 msgid "Total volume"
 msgstr "Volume total"
 
+#: src/components/trade/positions/position-row.tsx
+msgctxt "Position take-profit price label"
+msgid "TP"
+msgstr "TP"
+
+#: src/components/trade/positions/position-row.tsx
+msgid "TP {tpDisplay} SL {slDisplay}"
+msgstr "TP {tpDisplay} SL {slDisplay}"
+
+#: src/config/trade.ts
+msgctxt "Compact order type"
+msgid "TP Limit"
+msgstr "TP Limit"
+
+#: src/config/trade.ts
+msgctxt "Compact order type"
+msgid "TP Market"
+msgstr "TP Market"
+
 #: src/components/trade/tradebox/trade-form-tp-sl.tsx
 #: src/lib/errors/definitions/tpsl.ts
 msgid "TP must be above entry"
@@ -10299,6 +10497,7 @@ msgid "TP/SL"
 msgstr "TP/SL"
 
 #: src/components/trade/mobile/mobile-position-card.tsx
+#: src/components/trade/positions/position-row.tsx
 msgid "TP/SL for {displayName}"
 msgstr "TP/SL pour {displayName}"
 
@@ -10425,6 +10624,7 @@ msgid "Trading data changed before the order modification could be submitted."
 msgstr "Les données de trading ont changé avant que la modification de l'ordre ne puisse être soumise."
 
 #: src/components/trade/positions/position-isolated-margin-modal.tsx
+#: src/components/trade/positions/position-reverse-confirmation-controller.tsx
 #: src/components/trade/positions/position-tpsl-modal.tsx
 #: src/components/trade/positions/position-tpsl-modal.tsx
 #: src/components/trade/positions/position-tpsl-modal.tsx
@@ -10441,6 +10641,7 @@ msgstr "La négociation sur ces marchés peut présenter des risques élevés, n
 msgid "Trading is not activated on this account yet. Deposit and place a first order on this desktop to finish trading authorization, then link your phone."
 msgstr "Le trading n'est pas encore activé sur ce compte. Effectuez un dépôt et passez un premier ordre sur cet ordinateur pour terminer l'autorisation de trading, puis associez votre téléphone."
 
+#: src/components/trade/mobile/mobile-positions-tab.tsx
 #: src/components/trade/mobile/mobile-trade-view.tsx
 #: src/config/trade-panel-labels.ts
 #: src/lib/geo/trading-region.ts
@@ -10877,6 +11078,7 @@ msgstr "Impossible de vérifier la route de retrait actuelle d’Hyperliquid."
 msgid "Unable to verify withdrawal eligibility. Request was not submitted."
 msgstr "Impossible de vérifier l’admissibilité au retrait. La demande n’a pas été soumise."
 
+#: src/components/trade/mobile/mobile-market-bar.tsx
 #: src/components/trade/positions/position-reverse-confirmation-modal.tsx
 #: src/components/trade/tradebox/account-mode-modal.tsx
 #: src/components/vaults/vault-detail-view.tsx
@@ -11073,8 +11275,8 @@ msgid "USDC"
 msgstr "USDC"
 
 #: src/components/trade/positions/position-isolated-margin-modal.tsx
-msgid "USDC Amount"
-msgstr "Montant en USDC"
+#~ msgid "USDC Amount"
+#~ msgstr "Montant en USDC"
 
 #: src/components/referrals/referral-summary-cards.tsx
 #~ msgid "USDC claimable"
@@ -11931,3 +12133,7 @@ msgstr "Votre transaction est en cours de traitement"
 #: src/lib/trade/privy-fiat-funding-feedback.ts
 msgid "Your wallet session changed, so the card purchase did not open. Reconnect your wallet and try again."
 msgstr "Votre session de portefeuille a changé, l’achat par carte ne s’est donc pas ouvert. Reconnectez votre portefeuille et réessayez."
+
+#: src/components/trade/mobile/mobile-position-sort.tsx
+msgid "Z to A"
+msgstr "De Z à A"

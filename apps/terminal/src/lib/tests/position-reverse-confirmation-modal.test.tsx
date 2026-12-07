@@ -293,6 +293,36 @@ describe("PositionReverseConfirmationModal", () => {
 		expect(onConfirm).not.toHaveBeenCalled();
 	});
 
+	it("shows a changed-position notice next to the reviewed values and none by default", () => {
+		const render = (notice?: string) =>
+			act(() =>
+				root.render(
+					<PositionReverseConfirmationModal
+						open
+						marketLabel="BTC"
+						currentDirection="long"
+						reverseSizeLabel="0.020 BTC"
+						notice={notice}
+						isConfirmDisabled={notice !== undefined}
+						onOpenChange={vi.fn()}
+						onConfirm={vi.fn()}
+					/>,
+				),
+			);
+
+		render();
+		expect(container.querySelector('[role="alert"]')).toBeNull();
+
+		render("This position is no longer open.");
+		const alert = container.querySelector<HTMLElement>('[role="alert"]');
+		expect(alert?.textContent).toBe("This position is no longer open.");
+		expect(alert?.getAttribute("aria-live")).toBe("assertive");
+		expect(alert?.className).toContain("rounded-16");
+		expect(alert?.className).toContain("border-stroke-error-weak");
+		expect(alert?.previousElementSibling?.tagName).toBe("DL");
+		expect(getButton(container, "Sell / Short").textContent).toBe("Sell / Short");
+	});
+
 	it("wraps long market names and reverse quantities instead of truncating them", () => {
 		act(() =>
 			root.render(

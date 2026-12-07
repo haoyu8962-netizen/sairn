@@ -4,6 +4,7 @@ import { act, createElement } from "react";
 import type { Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { useAccountLedgerCsv } from "@/hooks/trade/use-account-ledger-csv";
+import { clearHistoryWalkPacersForTests } from "@/lib/trade/history-walk-pacer";
 import { createI18nRoot } from "./harness/react";
 
 const OWNER = "0x1111111111111111111111111111111111111111" as const;
@@ -59,6 +60,7 @@ describe("account ledger CSV export", () => {
 	let root: Root;
 
 	beforeEach(() => {
+		clearHistoryWalkPacersForTests();
 		mocks.downloadCsv.mockReset();
 		mocks.subAccounts.mockReset();
 		mocks.userNonFundingLedgerUpdates.mockReset().mockResolvedValue([
@@ -77,7 +79,22 @@ describe("account ledger CSV export", () => {
 	afterEach(() => {
 		act(() => root.unmount());
 		container.remove();
+		vi.useRealTimers();
 	});
+
+	function startExport() {
+		let pendingExport: Promise<void> | undefined;
+		act(() => {
+			pendingExport = exportCsv?.();
+		});
+		return pendingExport;
+	}
+
+	async function advancePacedExport(delayMs: number) {
+		await act(async () => {
+			await vi.advanceTimersByTimeAsync(delayMs);
+		});
+	}
 
 	it("labels transfers with the owner's sub-accounts from the sub-account list", async () => {
 		mocks.subAccounts.mockResolvedValue([{ name: "alpha", subAccountUser: SUB_ACCOUNT, master: OWNER }]);
@@ -98,5 +115,50 @@ describe("account ledger CSV export", () => {
 		});
 
 		expect(exportedActions()).toEqual(["Send"]);
+	});
+
+	it("paces ledger pages at the documented base weight within the shared history budget", async () => {
+		vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "performance"] });
+		mocks.subAccounts.mockResolvedValue([]);
+		const updates = Array.from({ length: 40 }, (_, index) => ({
+			delta: { type: "internalTransfer", usdc: "2", user: OWNER, destination: SUB_ACCOUNT, fee: "0" },
+			hash: `0x${(index + 1).toString(16).padStart(64, "0")}`,
+			time: index + 1,
+		}));
+		mocks.userNonFundingLedgerUpdates.mockImplementation(async ({ startTime }: { startTime: number }) =>
+			updates.filter((update) => update.time >= startTime).slice(0, 2),
+		);
+
+		const pendingExport = startExport();
+		await advancePacedExport(59_000);
+
+		expect(mocks.userNonFundingLedgerUpdates).toHaveBeenCalledTimes(36);
+		expect(mocks.downloadCsv).not.toHaveBeenCalled();
+
+		await advancePacedExport(1_000);
+		await act(async () => pendingExport);
+
+		expect(mocks.userNonFundingLedgerUpdates).toHaveBeenCalledTimes(40);
+		expect(mocks.downloadCsv.mock.calls[0]?.[1]).toHaveLength(41);
+	});
+
+	it("waits a full minute before retrying a rate-limited ledger page that carries no Retry-After", async () => {
+		vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "performance"] });
+		mocks.subAccounts.mockResolvedValue([]);
+		mocks.userNonFundingLedgerUpdates.mockRejectedValueOnce(
+			Object.assign(new Error("rate limited"), { response: { headers: { get: () => null }, status: 429 } }),
+		);
+
+		const pendingExport = startExport();
+		await advancePacedExport(59_000);
+
+		expect(mocks.userNonFundingLedgerUpdates).toHaveBeenCalledTimes(1);
+		expect(mocks.downloadCsv).not.toHaveBeenCalled();
+
+		await advancePacedExport(1_000);
+		await act(async () => pendingExport);
+
+		expect(mocks.userNonFundingLedgerUpdates).toHaveBeenCalledTimes(3);
+		expect(mocks.downloadCsv).toHaveBeenCalledTimes(1);
 	});
 });

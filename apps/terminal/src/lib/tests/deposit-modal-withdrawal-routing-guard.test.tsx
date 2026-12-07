@@ -28,6 +28,7 @@ import type { DepositReview, DepositSessionCheck, DepositSessionSettlement } fro
 import { notifyNumberFormatChange } from "@/lib/number-format-reactivity";
 import {
 	readCctpDepositTrackingRecords,
+	removeCctpDepositTrackingRecord,
 	saveCctpDepositTrackingRecord,
 	saveCctpSponsoredAuthorizationIntent,
 } from "@/lib/trade/cctp-deposit-tracking";
@@ -78,6 +79,8 @@ const toastMocks = vi.hoisted(() => ({
 	warning: vi.fn(),
 }));
 vi.mock("sonner", () => ({ toast: toastMocks }));
+const scopedOutcomes = vi.hoisted(() => vi.fn(() => toastMocks));
+vi.mock("@/components/funds-action/account-outcome-toast", () => ({ accountOutcomeToast: scopedOutcomes }));
 const closeDepositModal = vi.hoisted(() => vi.fn());
 type GlobalModalStoreModule = typeof import("@/stores/use-global-modal-store");
 const realGlobalModalStore = vi.hoisted(() => ({ module: null as GlobalModalStoreModule | null }));
@@ -1448,6 +1451,7 @@ describe("DepositModal withdrawal route pre-execution guard wiring", () => {
 				"Withdrawal submitted",
 				expect.objectContaining({ description: expect.anything() }),
 			);
+			expect(scopedOutcomes).toHaveBeenCalledWith({ env: "Mainnet", owner: OWNER });
 			expect(getToastText(toastMocks.success.mock.calls[0])).toBe(
 				"Withdrawal submitted You'll receive $1.00 on Arbitrum after confirmation.",
 			);
@@ -4046,6 +4050,270 @@ describe("DepositModal withdrawal route pre-execution guard wiring", () => {
 			await renderDialogAndNotifier();
 			expect(statusScreen()).toBeNull();
 			expect(getButton("Submit deposit").disabled).toBe(false);
+		});
+
+		it.each([
+			{ name: "a lowercase", hash: SOURCE_HASH },
+			{ name: "an uppercase", hash: `0x${SOURCE_HASH.slice(2).toUpperCase()}` as `0x${string}` },
+		])(
+			"leaves a replacement verified while the dialog waited for $name original hash to the page-level tracker",
+			async ({ hash }) => {
+				const replacementHash = `0x${"c".repeat(64)}` as const;
+				const chain = createAuthorizationChainFetch({ authorizationUsed: true, consumer: replacementHash });
+				vi.stubGlobal("fetch", vi.fn(chain.fetch));
+				testState.modalOpen = true;
+				testState.depositExecutionRoute = "cctp";
+				testState.depositHash = hash;
+				testState.depositStatus = "confirming";
+				await renderDialogAndNotifier();
+				await act(async () => {
+					await vi.waitFor(() => expect(chain.circleHashes).toEqual([replacementHash]));
+				});
+
+				testState.depositStatus = "error";
+				testState.depositError = new Error("Timed out waiting for the Arbitrum receipt");
+				await renderDialogAndNotifier();
+
+				expect(toastMocks.warning).not.toHaveBeenCalled();
+				expect(closeDepositModal).toHaveBeenCalled();
+				expect(readCctpDepositTrackingRecords("Mainnet", OWNER).map((record) => record.sourceHash)).toEqual([
+					SOURCE_HASH,
+				]);
+
+				testState.modalOpen = false;
+				await renderDialogAndNotifier();
+				await act(async () => {
+					await vi.waitFor(() =>
+						expect(toastMocks.success).toHaveBeenCalledWith("Deposit submitted to Hyperliquid", expect.anything()),
+					);
+				});
+				await act(async () => {
+					await vi.waitFor(() => expect(readCctpDepositTrackingRecords("Mainnet", OWNER)).toEqual([]));
+				});
+				expect(toastMocks.warning).not.toHaveBeenCalled();
+			},
+		);
+
+		async function timeOutWhileTheChainStillWaits() {
+			const replacementHash = `0x${"c".repeat(64)}` as const;
+			let chain = createAuthorizationChainFetch({ authorizationUsed: false });
+			vi.stubGlobal(
+				"fetch",
+				vi.fn((input: RequestInfo | URL, init?: RequestInit) => chain.fetch(input, init)),
+			);
+			testState.modalOpen = true;
+			testState.depositExecutionRoute = "cctp";
+			testState.depositHash = SOURCE_HASH;
+			testState.depositStatus = "confirming";
+			await renderDialogAndNotifier();
+			await act(async () => {
+				await vi.waitFor(() => expect(chain.methods).toContain("eth_call"));
+			});
+
+			testState.depositStatus = "error";
+			testState.depositError = new Error("Timed out waiting for the Arbitrum receipt");
+			await renderDialogAndNotifier();
+			expect(toastMocks.warning).toHaveBeenCalledWith(
+				"Deposit status unknown",
+				expect.objectContaining({
+					id: expect.stringMatching(
+						new RegExp(`^cctp-deposit:Mainnet:${OWNER}:${SOURCE_HASH}:presentation:dialog-\\d+$`),
+					),
+				}),
+			);
+			expect(closeDepositModal).toHaveBeenCalled();
+			const dialogNotice = toastMocks.warning.mock.calls[0]?.[1] as { id: string; onDismiss?: () => void };
+			return {
+				dialogNotice,
+				verifyReplacement: async () => {
+					chain = createAuthorizationChainFetch({ authorizationUsed: true, consumer: replacementHash });
+					await act(async () => {
+						await queryClient.refetchQueries({ type: "active" });
+					});
+				},
+				settleAsUsedWithoutConsumer: async () => {
+					chain = createAuthorizationChainFetch({ authorizationUsed: true, blockTimestamp: VALID_BEFORE + 600 });
+					for (let poll = 0; poll < CCTP_CONSUMER_NOT_FOUND_POLLS_BEFORE_UNKNOWN; poll += 1) {
+						await act(async () => {
+							await queryClient.refetchQueries({ type: "active" });
+						});
+					}
+				},
+				expireUnused: async () => {
+					chain = createAuthorizationChainFetch({ authorizationUsed: false, blockTimestamp: VALID_BEFORE });
+					await act(async () => {
+						await queryClient.refetchQueries({ type: "active" });
+					});
+				},
+			};
+		}
+
+		it("turns the dialog's unknown notice into the verified result in place", async () => {
+			const { dialogNotice, verifyReplacement } = await timeOutWhileTheChainStillWaits();
+
+			testState.modalOpen = false;
+			await renderDialogAndNotifier();
+			expect(toastMocks.loading).not.toHaveBeenCalled();
+			for (const [, options] of toastMocks.warning.mock.calls) {
+				expect((options as { id?: string }).id).toBe(dialogNotice.id);
+			}
+
+			await verifyReplacement();
+			await act(async () => {
+				await vi.waitFor(() =>
+					expect(toastMocks.success).toHaveBeenCalledWith(
+						"Deposit submitted to Hyperliquid",
+						expect.objectContaining({ id: dialogNotice.id }),
+					),
+				);
+			});
+			expect(toastMocks.loading).not.toHaveBeenCalled();
+			const successOptions = toastMocks.success.mock.calls.at(-1)?.[1] as Record<string, unknown>;
+			expect(Object.hasOwn(successOptions, "icon") && successOptions.icon === undefined).toBe(true);
+			expect(Object.hasOwn(successOptions, "closeButton") && successOptions.closeButton === undefined).toBe(true);
+		});
+
+		it("turns the dialog's unknown notice into the tracker's final unknown result in place", async () => {
+			const { dialogNotice, settleAsUsedWithoutConsumer } = await timeOutWhileTheChainStillWaits();
+			testState.modalOpen = false;
+			await renderDialogAndNotifier();
+			const warningsBefore = toastMocks.warning.mock.calls.length;
+
+			await settleAsUsedWithoutConsumer();
+			await renderDialogAndNotifier();
+
+			const finalUnknown = toastMocks.warning.mock.calls.slice(warningsBefore).at(-1)?.[1] as Record<string, unknown>;
+			expect(finalUnknown?.id).toBe(dialogNotice.id);
+			expect(Object.hasOwn(finalUnknown, "icon") && finalUnknown.icon === undefined).toBe(true);
+			expect(toastMocks.dismiss).not.toHaveBeenCalledWith(dialogNotice.id);
+		});
+
+		it("hands the adopted notice back to the dialog when it is opened again", async () => {
+			const { dialogNotice } = await timeOutWhileTheChainStillWaits();
+			testState.modalOpen = false;
+			await renderDialogAndNotifier();
+			expect(toastMocks.dismiss).not.toHaveBeenCalledWith(dialogNotice.id);
+
+			testState.depositStatus = "idle";
+			testState.depositError = null;
+			testState.depositHash = undefined;
+			testState.modalOpen = true;
+			await renderDialogAndNotifier();
+
+			expect(toastMocks.dismiss).toHaveBeenCalledWith(dialogNotice.id);
+		});
+
+		it("keeps an adopted notice the user closed hidden across reopening the dialog until the result", async () => {
+			const { dialogNotice, verifyReplacement } = await timeOutWhileTheChainStillWaits();
+			testState.modalOpen = false;
+			await renderDialogAndNotifier();
+			const adopted = toastMocks.warning.mock.calls.at(-1)?.[1] as { id: string; onDismiss?: () => void };
+			expect(adopted.id).toBe(dialogNotice.id);
+			adopted.onDismiss?.();
+			const warningsAfterDismissal = toastMocks.warning.mock.calls.length;
+
+			testState.depositStatus = "idle";
+			testState.depositError = null;
+			testState.depositHash = undefined;
+			testState.modalOpen = true;
+			await renderDialogAndNotifier();
+			testState.modalOpen = false;
+			await renderDialogAndNotifier();
+
+			expect(toastMocks.loading).not.toHaveBeenCalled();
+			expect(toastMocks.warning).toHaveBeenCalledTimes(warningsAfterDismissal);
+
+			await verifyReplacement();
+			await act(async () => {
+				await vi.waitFor(() =>
+					expect(toastMocks.success).toHaveBeenCalledWith("Deposit submitted to Hyperliquid", expect.anything()),
+				);
+			});
+			expect(toastMocks.success).toHaveBeenCalledOnce();
+			expect((toastMocks.success.mock.calls[0]?.[1] as { id: string }).id).not.toBe(dialogNotice.id);
+		});
+
+		it("withdraws a dialog notice not yet adopted when the account changes", async () => {
+			const { dialogNotice } = await timeOutWhileTheChainStillWaits();
+			expect(toastMocks.dismiss).not.toHaveBeenCalledWith(dialogNotice.id);
+
+			testState.walletAddress = "0x2222222222222222222222222222222222222222";
+			testState.modalOpen = false;
+			await renderDialogAndNotifier();
+
+			expect(toastMocks.dismiss).toHaveBeenCalledWith(dialogNotice.id);
+		});
+
+		it("retires the adopted notice when another tab removes the tracked deposit without a result here", async () => {
+			const { dialogNotice } = await timeOutWhileTheChainStillWaits();
+			testState.modalOpen = false;
+			await renderDialogAndNotifier();
+
+			await act(async () => {
+				removeCctpDepositTrackingRecord("Mainnet", OWNER, SOURCE_HASH);
+			});
+			await renderDialogAndNotifier();
+
+			expect(toastMocks.dismiss).toHaveBeenCalledWith(dialogNotice.id);
+		});
+
+		it("turns the dialog's unknown notice into a failure in place when the authorization expires unused", async () => {
+			const { dialogNotice, expireUnused } = await timeOutWhileTheChainStillWaits();
+			testState.modalOpen = false;
+			await renderDialogAndNotifier();
+
+			await expireUnused();
+			await act(async () => {
+				await vi.waitFor(() =>
+					expect(toastMocks.error).toHaveBeenCalledWith(
+						"Deposit failed",
+						expect.objectContaining({ id: dialogNotice.id }),
+					),
+				);
+			});
+			expect(toastMocks.success).not.toHaveBeenCalled();
+			const failureOptions = toastMocks.error.mock.calls.at(-1)?.[1] as Record<string, unknown>;
+			expect(Object.hasOwn(failureOptions, "icon") && failureOptions.icon === undefined).toBe(true);
+		});
+
+		it("does not reopen a dismissed unknown notice, and still shows the verified result", async () => {
+			const { dialogNotice, verifyReplacement } = await timeOutWhileTheChainStillWaits();
+			dialogNotice.onDismiss?.();
+
+			testState.modalOpen = false;
+			await renderDialogAndNotifier();
+			expect(toastMocks.warning).toHaveBeenCalledOnce();
+			expect(toastMocks.loading).not.toHaveBeenCalled();
+
+			await verifyReplacement();
+			await act(async () => {
+				await vi.waitFor(() =>
+					expect(toastMocks.success).toHaveBeenCalledWith("Deposit submitted to Hyperliquid", expect.anything()),
+				);
+			});
+			const successOptions = toastMocks.success.mock.calls.at(-1)?.[1] as { id: string };
+			expect(successOptions.id).not.toBe(dialogNotice.id);
+			expect(toastMocks.warning).toHaveBeenCalledOnce();
+		});
+
+		it("still removes a forwarded record when a successful deposit closes the dialog", async () => {
+			const replacementHash = `0x${"c".repeat(64)}` as const;
+			const chain = createAuthorizationChainFetch({ authorizationUsed: true, consumer: replacementHash });
+			vi.stubGlobal("fetch", vi.fn(chain.fetch));
+			testState.modalOpen = true;
+			testState.depositExecutionRoute = "cctp";
+			testState.depositHash = SOURCE_HASH;
+			testState.depositStatus = "confirming";
+			await renderDialogAndNotifier();
+			await act(async () => {
+				await vi.waitFor(() => expect(chain.circleHashes).toEqual([replacementHash]));
+			});
+
+			testState.depositStatus = "success";
+			await renderDialogAndNotifier();
+
+			expect(closeDepositModal).toHaveBeenCalled();
+			expect(readCctpDepositTrackingRecords("Mainnet", OWNER)).toEqual([]);
 		});
 
 		it("shows a definitive source failure that settles while the dialog is open as a failure", async () => {

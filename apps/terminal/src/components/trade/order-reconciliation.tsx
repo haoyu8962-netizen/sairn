@@ -40,6 +40,7 @@ import {
 	usePendingOrderSubmissions,
 } from "@/stores/use-pending-order-store";
 import {
+	getModificationTrackedOid,
 	getNextTradingActionExpiryDelayMs,
 	getPendingTradingActionActions,
 	getPendingTradingActionSnapshot,
@@ -152,18 +153,28 @@ export function OrderReconciliation() {
 		}
 
 		for (const modification of modifications) {
+			const trackedOid = getModificationTrackedOid(modification);
 			if (
 				modification.env !== env ||
 				modification.owner !== owner ||
 				modification.phase === "submitting" ||
-				completedCancellationOids.has(modification.oid) ||
-				activeCancellationOids.has(modification.oid)
+				completedCancellationOids.has(trackedOid) ||
+				activeCancellationOids.has(trackedOid)
 			) {
 				continue;
 			}
 			if (!wasReceivedAfter(openOrdersReceivedAt, modification.monotonicRequestStartedAt)) continue;
-			const matches = openOrders.filter((order) => order.oid === modification.oid);
+			const awaitsReceiptOrder = modification.receiptOid !== null && modification.phase !== "unconfirmed";
+			const matches = openOrders.filter((order) => order.oid === trackedOid);
 			if (matches.length === 0) {
+				if (!wasReceivedAfter(openOrdersReceivedAt, modification.monotonicConfirmationStartedAt)) continue;
+				if (awaitsReceiptOrder) continue;
+				if (
+					modification.receiptOid !== null &&
+					!wasReceivedAfter(openOrdersReceivedAt, modification.monotonicUnconfirmedAt)
+				) {
+					continue;
+				}
 				getPendingTradingActionActions().resolveModification(modification.id);
 				updatePendingTradingActionFeedback(modification, "modify", {
 					status: "unconfirmed",
@@ -174,6 +185,17 @@ export function OrderReconciliation() {
 			if (matches.length !== 1) continue;
 			const latest = matches[0];
 			if (!latest) continue;
+			if (lacksReplacementEvidence(modification, latest)) {
+				if (modification.phase !== "unconfirmed") continue;
+				if (!wasReceivedAfter(openOrdersReceivedAt, modification.monotonicUnconfirmedAt)) continue;
+				getPendingTradingActionActions().resolveModification(modification.id);
+				settleUnconfirmedTradingActionFeedback(
+					modification,
+					"modify",
+					msg`The modification was not confirmed. Review the order before retrying.`,
+				);
+				continue;
+			}
 			if (matchesExpectedModification(modification, latest)) {
 				getPendingTradingActionActions().resolveModification(modification.id);
 				updatePendingTradingActionFeedback(modification, "modify", {
@@ -183,6 +205,7 @@ export function OrderReconciliation() {
 				continue;
 			}
 			if (hasModificationTargetChanged(modification, latest)) {
+				if (awaitsReceiptOrder) continue;
 				const negativeConclusionStartedAt =
 					modification.phase === "unconfirmed"
 						? modification.monotonicUnconfirmedAt
@@ -267,7 +290,13 @@ export function OrderReconciliation() {
 			) {
 				continue;
 			}
-			const completed = getPendingOrderActions().resolve(env, address, update.order.cloid, update.status);
+			const completed = getPendingOrderActions().resolve(
+				env,
+				address,
+				update.order.cloid,
+				update.status,
+				update.statusTimestamp,
+			);
 			if (completed) completeReconciliation(completed);
 		}
 	}, [activeSubmissionIds, address, env, orderUpdates, submissions]);
@@ -304,7 +333,13 @@ export function OrderReconciliation() {
 						try {
 							const result = await info.orderStatus({ user, oid: child.cloid });
 							if (result.status !== "order" || !getPendingOrderActions().owns(child.submissionId)) return;
-							const completed = getPendingOrderActions().resolve(env, user, child.cloid, result.order.status);
+							const completed = getPendingOrderActions().resolve(
+								env,
+								user,
+								child.cloid,
+								result.order.status,
+								result.order.statusTimestamp,
+							);
 							if (completed) completeReconciliation(completed);
 						} catch {
 							return;
@@ -337,7 +372,7 @@ function completeCancellation(
 		if (
 			modification.env === cancellation.env &&
 			modification.owner === cancellation.owner &&
-			cancellation.oids.includes(modification.oid)
+			cancellation.oids.includes(getModificationTrackedOid(modification))
 		) {
 			updatePendingTradingActionFeedback(modification, "modify", {
 				status: "canceled",
@@ -425,15 +460,64 @@ function markExpiredTradingActions(actions: AwaitingTradingAction[], now: number
 	}
 }
 
+/**
+ * Whether the open order is the replacement the modification created: the order id its receipt named
+ * (when that differs from the original), or an order whose `origSz` is the requested size and not the
+ * original order's. A replacement's requested size is its `origSz`; fills may already have reduced `sz`.
+ */
+function isReplacementOrder(
+	modification: ReturnType<typeof usePendingOrderModifications>[number],
+	order: { oid: number; origSz?: string },
+): boolean {
+	if (modification.receiptOid !== null && modification.receiptOid !== modification.oid) {
+		return order.oid === modification.receiptOid;
+	}
+	if (modification.expectedSize === null || order.origSz === undefined) return false;
+	if (!decimalsEqual(order.origSz, modification.expectedSize)) return false;
+	return modification.originalOrigSz === null || !decimalsEqual(order.origSz, modification.originalOrigSz);
+}
+
+function matchesExpectedSize(
+	modification: ReturnType<typeof usePendingOrderModifications>[number],
+	order: { oid: number; sz: string; origSz?: string },
+): boolean {
+	if (modification.expectedSize === null) return true;
+	if (decimalsEqual(order.sz, modification.expectedSize)) return true;
+	return (
+		isReplacementOrder(modification, order) &&
+		order.origSz !== undefined &&
+		decimalsEqual(order.origSz, modification.expectedSize)
+	);
+}
+
 function matchesExpectedModification(
 	modification: ReturnType<typeof usePendingOrderModifications>[number],
-	order: { sz: string; triggerPx: string; limitPx: string },
+	order: { oid: number; sz: string; origSz?: string; triggerPx: string; limitPx: string },
 ): boolean {
 	return (
-		(modification.expectedSize === null || decimalsEqual(order.sz, modification.expectedSize)) &&
+		matchesExpectedSize(modification, order) &&
 		(modification.expectedTriggerPx === null || decimalsEqual(order.triggerPx, modification.expectedTriggerPx)) &&
 		(modification.expectedLimitPx === null || decimalsEqual(order.limitPx, modification.expectedLimitPx))
 	);
+}
+
+/**
+ * A size-only reduction the exchange never accepted (a lost or invalid receipt) can look applied
+ * when the original order simply filled down to the requested size. Without an accepting receipt,
+ * only an open order whose `origSz` is the requested size and not the original one shows the
+ * replacement; anything else stays unconfirmed rather than being reported as modified or changed.
+ */
+function lacksReplacementEvidence(
+	modification: ReturnType<typeof usePendingOrderModifications>[number],
+	order: { sz: string; origSz?: string },
+): boolean {
+	if (modification.accepted) return false;
+	if (modification.expectedSize === null) return false;
+	if (modification.expectedTriggerPx !== null || modification.expectedLimitPx !== null) return false;
+	if (!decimalsEqual(order.sz, modification.expectedSize)) return false;
+	if (order.origSz === undefined) return true;
+	if (!decimalsEqual(order.origSz, modification.expectedSize)) return true;
+	return modification.originalOrigSz !== null && decimalsEqual(order.origSz, modification.originalOrigSz);
 }
 
 function hasModificationTargetChanged(

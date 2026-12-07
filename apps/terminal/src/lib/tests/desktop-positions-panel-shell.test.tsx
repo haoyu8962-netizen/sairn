@@ -137,7 +137,15 @@ vi.mock("@/lib/hyperliquid", () => ({
 vi.mock("@/lib/lazy", () => ({
 	createLazyComponent: (_loader: unknown, name: string) =>
 		Object.assign(
-			function MockLazyComponent({ toolbarTarget }: { toolbarTarget?: HTMLElement | null }) {
+			function MockLazyComponent({
+				toolbarTarget,
+				pnlMode,
+				onPnlModeChange,
+			}: {
+				toolbarTarget?: HTMLElement | null;
+				pnlMode?: string;
+				onPnlModeChange?: (mode: "roe" | "priceChange") => void;
+			}) {
 				if (!testState.loadedLazyComponents.has(name)) throw testState.pendingLazyComponent;
 
 				return (
@@ -145,7 +153,10 @@ vi.mock("@/lib/lazy", () => ({
 						{toolbarTarget
 							? createPortal(<div data-mock-toolbar={name} data-testid={`${name}-header-actions`} />, toolbarTarget)
 							: null}
-						<div data-lazy-component={name} />
+						<div data-lazy-component={name} data-pnl-mode={pnlMode} />
+						{onPnlModeChange ? (
+							<button type="button" data-pnl-mode-toggle onClick={() => onPnlModeChange("priceChange")} />
+						) : null}
 					</>
 				);
 			},
@@ -223,6 +234,23 @@ describe("desktop positions panel shell", () => {
 	function render(includeTransfers = false) {
 		renderNode(<PositionsPanel includeTransfers={includeTransfers} />);
 	}
+
+	it("keeps the positions PNL display mode while another account tab is shown", () => {
+		render();
+		const positionsTab = () => container.querySelector('[data-lazy-component="PositionsTab"]');
+		expect(positionsTab()?.getAttribute("data-pnl-mode")).toBe("roe");
+
+		act(() => container.querySelector<HTMLButtonElement>("[data-pnl-mode-toggle]")?.click());
+		expect(positionsTab()?.getAttribute("data-pnl-mode")).toBe("priceChange");
+
+		testState.activeTab = "orders";
+		render();
+		expect(positionsTab()).toBeNull();
+
+		testState.activeTab = "positions";
+		render();
+		expect(positionsTab()?.getAttribute("data-pnl-mode")).toBe("priceChange");
+	});
 
 	it("keeps the canonical seven tabs and their live counts", () => {
 		render();
@@ -419,7 +447,8 @@ describe("desktop positions panel shell", () => {
 		expect(Array.from(actions?.querySelectorAll("button") ?? [], (button) => button.textContent)).not.toContain(
 			"Withdraw",
 		);
-		if (activeTab !== "balances" && activeTab !== "positions") expect(actions?.className).not.toContain("pl-3");
+		if (activeTab !== "balances" && activeTab !== "positions") expect(actions?.className).not.toContain("ps-3");
+		expect(actions?.className).not.toContain("pl-3");
 	});
 
 	it("mounts the balance settings in the tab header", () => {
@@ -427,7 +456,7 @@ describe("desktop positions panel shell", () => {
 		render();
 
 		const actions = container.querySelector<HTMLElement>('[data-testid="positions-header-actions"]');
-		expect(actions?.className).toContain("pl-3");
+		expect(actions?.className).toContain("ps-3");
 		expect(actions?.querySelector('[data-testid="BalancesTab-header-actions"]')).not.toBeNull();
 	});
 

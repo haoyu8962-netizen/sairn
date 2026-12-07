@@ -12,6 +12,7 @@ interface Props {
 	subtitle?: ReactNode;
 	iconUrl?: string;
 	"aria-label"?: string;
+	"aria-describedby"?: string;
 	className?: string;
 	nameClassName?: string;
 	subtitleClassName?: string;
@@ -41,6 +42,7 @@ export function AssetBadge({
 	subtitle,
 	iconUrl,
 	"aria-label": ariaLabel,
+	"aria-describedby": ariaDescribedBy,
 	className,
 	nameClassName,
 	subtitleClassName,
@@ -77,6 +79,7 @@ export function AssetBadge({
 			intent="neutral"
 			onClick={onClick}
 			aria-label={ariaLabel}
+			aria-describedby={ariaDescribedBy}
 			className={cn(
 				pillClass,
 				pillWidthClass(fit),

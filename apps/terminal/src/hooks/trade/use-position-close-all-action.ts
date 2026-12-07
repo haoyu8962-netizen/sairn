@@ -16,7 +16,8 @@ export function usePositionCloseAllSnapshotResolver() {
 	const { positions, isLoading, hasError, isStale } = useUserPositions();
 	const identityReady =
 		isConnected && !!address && clientKey !== "disconnected" && address.toLowerCase() === clientKey.toLowerCase();
-	const dataReady = !isLoading && !hasError && !isStale && !markets.isLoading && !markets.error;
+	const positionsReady = !isLoading && !hasError && !isStale;
+	const dataReady = positionsReady && !markets.isLoading && !markets.error;
 
 	function resolveSnapshot() {
 		return resolvePositionCloseAllSnapshot({
@@ -39,15 +40,18 @@ export function usePositionCloseAllSnapshotResolver() {
 		});
 	}
 
-	return { address, env, identityReady, dataReady, resolveSnapshot };
+	return { address, env, identityReady, positionsReady, dataReady, resolveSnapshot };
 }
 
 export function usePositionCloseAllAction() {
 	const { t } = useLingui();
-	const { address, env, identityReady, dataReady, resolveSnapshot } = usePositionCloseAllSnapshotResolver();
+	const { address, env, identityReady, positionsReady, dataReady, resolveSnapshot } =
+		usePositionCloseAllSnapshotResolver();
 	const session = usePositionCloseAllSession();
 	const { openCloseAll } = usePositionDialogActions();
-	const hasSession = !!address && session?.snapshot.owner === address.toLowerCase() && session.snapshot.env === env;
+	const hasSession =
+		!!session?.submitted ||
+		(!!address && session?.snapshot.owner === address.toLowerCase() && session.snapshot.env === env);
 	const resolution = resolveSnapshot();
 	const issues: readonly PositionCloseAllSnapshotIssue[] = resolution.issues;
 	const canOpen = identityReady && dataReady && resolution.snapshot !== null && !hasSession;
@@ -55,6 +59,7 @@ export function usePositionCloseAllAction() {
 	function getUnavailableReason() {
 		if (canOpen || hasSession) return null;
 		if (!identityReady) return t`Close all is currently unavailable.`;
+		if (positionsReady && issues.includes("empty")) return t`Close all is currently unavailable.`;
 		if (!dataReady || issues.includes("invalid-market")) {
 			return t`Close all is unavailable until every position market has loaded.`;
 		}

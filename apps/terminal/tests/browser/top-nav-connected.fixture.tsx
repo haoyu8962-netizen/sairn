@@ -1,3 +1,5 @@
+import { i18n } from "@lingui/core";
+import { msg } from "@lingui/core/macro";
 import { createMemoryHistory, createRootRoute, createRouter, RouterProvider } from "@tanstack/react-router";
 import { useEffect, useLayoutEffect } from "react";
 import { preloadTopNav, TopNav } from "@/components/trade/header/top-nav";
@@ -8,7 +10,12 @@ import "./trade-slider.css";
 
 declare global {
 	interface Window {
-		__sairnTopNavConnected?: { ready: boolean; locale: string; theme: "dark" | "light" };
+		__sairnTopNavConnected?: {
+			ready: boolean;
+			locale: string;
+			theme: "dark" | "light";
+			labels: { linkMobile: string; deposit: string };
+		};
 	}
 }
 
@@ -26,7 +33,14 @@ function Fixture() {
 	}, [themeApplied, setTheme]);
 
 	useEffect(() => {
-		if (themeApplied) window.__sairnTopNavConnected = { ready: true, locale, theme: requestedTheme };
+		if (themeApplied) {
+			window.__sairnTopNavConnected = {
+				ready: true,
+				locale,
+				theme: requestedTheme,
+				labels: { linkMobile: i18n._(msg`Link mobile device`), deposit: i18n._(msg`Deposit`) },
+			};
+		}
 	}, [themeApplied]);
 
 	if (!themeApplied) return null;

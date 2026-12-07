@@ -151,6 +151,10 @@ msgstr "{positionCount, plural, one {Bu işlem, açık pozisyon için piyasa fiy
 msgid "{requestedPercent}% requested; {effectivePercent}% after size precision"
 msgstr "{requestedPercent}% istendi; miktar hassasiyetinden sonra {effectivePercent}%"
 
+#: src/components/trade/tradebox/order-toast.tsx
+msgid "{summary} <0>{filledSize}</0>"
+msgstr "{summary} <0>{filledSize}</0>"
+
 #: src/components/trade/tradebox/bridge/success-screen.tsx
 msgid "{totalSeconds} seconds"
 msgstr "{totalSeconds} saniye"
@@ -263,6 +267,10 @@ msgstr "8s fonlama"
 msgid "90 days"
 msgstr "90 gün"
 
+#: src/lib/errors/action-error.ts
+msgid "A builder fee approval is still pending. Check the wallet or browser tab where you started it."
+msgstr "Bir Builder ücreti onayı hâlâ beklemede. Onayı başlattığınız cüzdanı veya tarayıcı sekmesini kontrol edin."
+
 #: src/components/trade/components/global-settings-modal.tsx
 msgid "A confirmation is shown before each market close."
 msgstr "Her piyasa fiyatıyla kapatma öncesinde onay gösterilir."
@@ -279,7 +287,7 @@ msgstr "Bu pozisyonun miktarı nedeniyle piyasa TP/SL emri yüksek kaymayla ger�
 msgid "A new delegation is locked to this validator for one day. Rewards are distributed daily and automatically redelegated."
 msgstr "Yeni bir delegasyon bu doğrulayıcıda bir gün boyunca kilitli kalır. Ödüller günlük olarak dağıtılır ve otomatik olarak yeniden delege edilir."
 
-#: src/components/funds-action/funds-action-recovery-host.tsx
+#: src/components/funds-action/funds-recovery-history-match.tsx
 msgid "A new exact history event matches this request. Open the related page to verify fresh account state; the record remains locked until both checks pass."
 msgstr "Yeni ve tam eşleşen bir geçmiş olayı bu istekle örtüşüyor. Güncel hesap durumunu doğrulamak için ilgili sayfayı açın; her iki kontrol de geçilene kadar kayıt kilitli kalır."
 
@@ -318,6 +326,10 @@ msgstr "Tersine çevirme emri için işlem öncesi güvenilir bir likidasyon fiy
 #: src/components/staking/staking-view.tsx
 msgid "A staking link cannot be removed. The staking account gains full control of the trading account's funds, so this page does not offer a link action."
 msgstr "Staking bağlantısı kaldırılamaz. Staking hesabı, işlem hesabının fonları üzerinde tam kontrol kazanır; bu nedenle bu sayfada bağlama işlemi sunulmaz."
+
+#: src/components/trade/mobile/mobile-position-sort.tsx
+msgid "A to Z"
+msgstr "A'dan Z'ye"
 
 #: src/components/trade/components/establish-connection-modal.tsx
 #: src/lib/errors/action-error.ts
@@ -548,6 +560,11 @@ msgstr "Hedefe kadar marjin ekle"
 msgid "Add TP/SL"
 msgstr "TP/SL ekle"
 
+#: src/components/trade/mobile/mobile-position-card.tsx
+#: src/components/trade/positions/position-row.tsx
+msgid "Add TP/SL for {displayName}"
+msgstr "{displayName} için TP/SL ekle"
+
 #: src/components/trade/positions/position-isolated-margin-modal.tsx
 msgid "Adding margin lowers effective leverage and moves the liquidation price farther away."
 msgstr "Marjin eklemek etkin kaldıracı düşürür ve likidasyon fiyatını daha uzağa taşır."
@@ -561,6 +578,7 @@ msgid "Adjust Isolated Margin"
 msgstr "İzole marjini ayarla"
 
 #: src/components/trade/mobile/mobile-position-card.tsx
+#: src/components/trade/positions/position-row.tsx
 msgid "Adjust isolated margin for {displayName}"
 msgstr "{displayName} için izole marjini ayarla"
 
@@ -571,7 +589,6 @@ msgstr "{displayName} için izole marjini ayarla"
 msgid "Adjust leverage"
 msgstr "Kaldıracı ayarla"
 
-#: src/components/trade/positions/position-row.tsx
 #: src/components/trade/positions/position-row.tsx
 msgid "Adjust Margin"
 msgstr "Marjini ayarla"
@@ -694,6 +711,7 @@ msgstr "ALO (Yalnızca likidite ekle)"
 #: src/components/staking/staking-view.tsx
 #: src/components/trade/components/spot-swap-modal.tsx
 #: src/components/trade/positions/position-isolated-margin-modal.tsx
+#: src/components/trade/positions/position-isolated-margin-modal.tsx
 #: src/components/trade/positions/send-modal.tsx
 #: src/components/trade/positions/send-modal.tsx
 #: src/components/trade/positions/transfer-modal.tsx
@@ -774,6 +792,10 @@ msgstr "Bu hesap için başka bir Circle CCTP yatırma işlemi hâlâ beklemede.
 #: src/lib/errors/action-error.ts
 msgid "Another funds operation is still in progress for this account. Try again after it finishes."
 msgstr "Bu hesap için başka bir fon işlemi hâlâ devam ediyor. Tamamlandıktan sonra tekrar deneyin."
+
+#: src/hooks/trade/use-position-market-close-action.ts
+msgid "Another Market Close is still in progress. Try again when it finishes."
+msgstr "Başka bir piyasa fiyatıyla kapatma işlemi hâlâ sürüyor. Tamamlandığında tekrar deneyin."
 
 #: src/lib/trade/position-submit-feedback.ts
 msgid "Another order for one of these markets is still being confirmed."
@@ -918,7 +940,6 @@ msgstr "Satış"
 #: src/components/trade/positions/history-tab.tsx
 #: src/components/trade/positions/orders-history-tab.tsx
 #: src/components/trade/positions/orders-history-tab.tsx
-#: src/components/trade/positions/position-market-filter.tsx
 #: src/components/trade/positions/send-modal.tsx
 #: src/components/trade/positions/twap-tab.tsx
 #: src/components/trade/tradebox/deposit/funds-route-details.tsx
@@ -929,6 +950,10 @@ msgstr "Varlık"
 #: src/components/trade/components/market-asset-info.tsx
 msgid "Asset information could not be loaded."
 msgstr "Varlık bilgileri yüklenemedi."
+
+#: src/components/trade/positions/position-market-filter.tsx
+msgid "Asset: {selectedAsset}"
+msgstr "Varlık: {selectedAsset}"
 
 #: src/components/funds-action/funds-action-recovery-host.tsx
 #: src/components/staking/staking-action-modal.tsx
@@ -1209,6 +1234,11 @@ msgstr "Al"
 #: src/domain/trade/order-confirmation.ts
 msgid "Buy / Long"
 msgstr "Al / Long"
+
+#: src/config/trade-panel-labels.ts
+msgctxt "phone order side"
+msgid "Buy / Long"
+msgstr "Long"
 
 #: src/config/trade-panel-labels.ts
 msgid "Buy Long"
@@ -1621,6 +1651,7 @@ msgstr "Kapat"
 msgid "Close all"
 msgstr "Tümünü kapat"
 
+#: src/hooks/trade/use-position-close-all-action.ts
 #: src/hooks/trade/use-position-close-all-action.ts
 #: src/hooks/trade/use-position-close-all-action.ts
 msgid "Close all is currently unavailable."
@@ -2274,7 +2305,6 @@ msgstr "Kümülatif fonlama oranı"
 msgid "Cumulative volume: {0}"
 msgstr "Kümülatif hacim: {0}"
 
-#: src/components/trade/positions/position-isolated-margin-modal.tsx
 #: src/components/trade/positions/position-market-filter.tsx
 #: src/components/trade/tradebox/account-mode-modal.tsx
 #: src/components/trade/tradebox/margin-mode-modal.tsx
@@ -2294,6 +2324,10 @@ msgstr "Mevcut PnL"
 #: src/components/api-wallet/api-wallet-action-modal.tsx
 msgid "Current validity"
 msgstr "Mevcut geçerlilik"
+
+#: src/components/trade/positions/position-isolated-margin-modal.tsx
+msgid "Current: {currentLeverage}"
+msgstr "Mevcut: {currentLeverage}"
 
 #: src/components/trade/chart/funding-history-panel.tsx
 msgctxt "Funding history range"
@@ -2315,6 +2349,10 @@ msgstr "Takip edilen gün"
 #: src/components/trade/components/legal-acceptance-modal.tsx
 msgid "Decline"
 msgstr "Reddet"
+
+#: src/components/trade/mobile/mobile-position-sort.tsx
+msgid "Default"
+msgstr "Varsayılan"
 
 #: src/components/trade/chart/token-selector-content.tsx
 msgid "Defi"
@@ -2431,6 +2469,7 @@ msgstr "Yatırma başarısız"
 msgid "Deposit native USDC on Arbitrum from your connected wallet."
 msgstr "Bağlı cüzdanınızdan Arbitrum üzerindeki yerel USDC'yi yatırın."
 
+#: src/components/trade/tradebox/cctp-deposit-tracking-notifier.tsx
 #: src/components/trade/tradebox/cctp-deposit-tracking-notifier.tsx
 #: src/components/trade/tradebox/deposit-modal.tsx
 #: src/components/trade/tradebox/deposit-modal.tsx
@@ -2788,6 +2827,11 @@ msgstr "{0} tetikleme fiyatını düzenle"
 msgid "Edit TP/SL"
 msgstr "TP/SL düzenle"
 
+#: src/components/trade/mobile/mobile-position-card.tsx
+#: src/components/trade/positions/position-row.tsx
+msgid "Edit TP/SL for {displayName}"
+msgstr "{displayName} için TP/SL düzenle"
+
 #: src/components/trade/positions/position-isolated-margin-modal.tsx
 msgid "Effective Leverage"
 msgstr "Etkin kaldıraç"
@@ -2969,10 +3013,18 @@ msgstr "Tahmini APR {0}"
 msgid "Estimated fee"
 msgstr "Tahmini ücret"
 
+#: src/components/earn/earn-action-modal.tsx
+msgid "Estimated from your collateral and the pool's available liquidity. Hyperliquid also applies account and global borrow caps, which this terminal cannot read, so a borrow within this amount can still be rejected."
+msgstr "Teminatınıza ve havuzun kullanılabilir likiditesine göre tahmin edilir. Hyperliquid ayrıca bu terminalin okuyamadığı hesap ve genel borç limitleri uygular; bu nedenle bu tutarın içindeki bir borç da reddedilebilir."
+
 #: src/components/trade/positions/position-reverse-confirmation-modal.tsx
 #: src/domain/trade/order-confirmation.ts
 msgid "Estimated Liquidation Price"
 msgstr "Tahmini likidasyon fiyatı"
+
+#: src/components/earn/earn-action-modal.tsx
+msgid "Estimated max"
+msgstr "Tahmini maks."
 
 #: src/components/trade/positions/position-close-all-modal.tsx
 #: src/components/trade/positions/position-limit-close-modal.tsx
@@ -3289,6 +3341,7 @@ msgstr "Gerçekleşme durumu"
 #: src/components/trade/tradebox/order-toast.tsx
 #: src/hooks/trade/use-order-display-labels.ts
 #: src/hooks/trade/use-order-display-labels.ts
+#: src/lib/trade/modify-receipt.ts
 #: src/lib/trade/order-notification-copy.ts
 msgid "Filled"
 msgstr "Gerçekleşti"
@@ -3388,7 +3441,6 @@ msgstr "Örneğin: grid-bot"
 msgid "Forwarding deposit"
 msgstr "Yatırma yönlendiriliyor"
 
-#: src/components/api-wallet/use-api-wallet-controller.ts
 #: src/components/api-wallet/use-api-wallet-controller.ts
 msgid "Fresh API wallet data could not be verified before signing."
 msgstr "İmzalamadan önce güncel API cüzdanı verileri doğrulanamadı."
@@ -3589,6 +3641,10 @@ msgstr "Küçükleri gizle"
 msgid "High leverage significantly increases liquidation risk. Use with caution."
 msgstr "Yüksek kaldıraç likidasyon riskini önemli ölçüde artırır. Dikkatli kullanın."
 
+#: src/components/trade/mobile/mobile-position-sort.tsx
+msgid "High to low"
+msgstr "Yüksekten düşüğe"
+
 #: src/components/trade/mobile/mobile-twap-history-list.tsx
 #: src/components/trade/positions/twap-history-table.tsx
 msgid "Highest / Lowest Price"
@@ -3673,8 +3729,8 @@ msgstr "Hyperliquid şu anda bu hesabı referans kodu oluşturmaya uygun göster
 
 #: src/components/trade/mobile/mobile-twap-tab.tsx
 #: src/components/trade/positions/twap-tab.tsx
-msgid "Hyperliquid does not support pausing active TWAP orders."
-msgstr "Hyperliquid, aktif TWAP emirlerini duraklatmayı desteklemez."
+#~ msgid "Hyperliquid does not support pausing active TWAP orders."
+#~ msgstr "Hyperliquid, aktif TWAP emirlerini duraklatmayı desteklemez."
 
 #: src/components/staking/domain/staking-action-feedback.ts
 msgid "Hyperliquid history has not confirmed this operation. Do not submit it again."
@@ -4083,13 +4139,17 @@ msgid "Limit Buy"
 msgstr "Limit alım"
 
 #: src/components/trade/mobile/mobile-position-card.tsx
-#: src/components/trade/positions/position-inline-actions.tsx
 #: src/components/trade/positions/position-limit-close-modal.tsx
 #: src/hooks/trade/use-position-limit-close-submit.ts
 msgid "Limit Close"
 msgstr "Limit fiyatla kapat"
 
 #: src/components/trade/mobile/mobile-position-card.tsx
+msgid "Limit Close {displayName}"
+msgstr "{displayName} pozisyonunu limit fiyatla kapat"
+
+#: src/components/trade/positions/position-inline-actions.tsx
+msgctxt "Position row action"
 msgid "Limit Close {displayName}"
 msgstr "{displayName} pozisyonunu limit fiyatla kapat"
 
@@ -4334,6 +4394,10 @@ msgstr "Zarar"
 msgid "Low balance"
 msgstr "Düşük bakiye"
 
+#: src/components/trade/mobile/mobile-position-sort.tsx
+msgid "Low to high"
+msgstr "Düşükten yükseğe"
+
 #: src/components/earn/earn-view.tsx
 msgid "LTV"
 msgstr "LTV"
@@ -4445,6 +4509,7 @@ msgstr "İşaret fiyatı: marjin hesaplamaları, gerçekleşmemiş PnL, likidasy
 #: src/components/trade/mobile/mobile-orders-history-tab.tsx
 #: src/components/trade/mobile/mobile-orders-tab.tsx
 #: src/components/trade/mobile/mobile-position-card.tsx
+#: src/components/trade/mobile/mobile-position-sort.tsx
 #: src/components/trade/positions/orders-tab.tsx
 #: src/components/trade/positions/position-market-filter.tsx
 #: src/components/trade/positions/position-reverse-confirmation-modal.tsx
@@ -4483,7 +4548,6 @@ msgid "Market clicks currently close the full position immediately for this acco
 msgstr "Bu hesap ve ağda Piyasa seçeneğine tıklandığında tüm pozisyon anında kapatılır."
 
 #: src/components/trade/mobile/mobile-position-card.tsx
-#: src/components/trade/positions/position-inline-actions.tsx
 #: src/components/trade/positions/position-market-close-modal.tsx
 #: src/components/trade/positions/position-market-close-modal.tsx
 #: src/lib/trade/order-notification-copy.ts
@@ -4491,6 +4555,11 @@ msgid "Market Close"
 msgstr "Piyasa fiyatıyla kapat"
 
 #: src/components/trade/mobile/mobile-position-card.tsx
+msgid "Market Close {displayName}"
+msgstr "{displayName} pozisyonunu piyasa fiyatıyla kapat"
+
+#: src/components/trade/positions/position-inline-actions.tsx
+msgctxt "Position row action"
 msgid "Market Close {displayName}"
 msgstr "{displayName} pozisyonunu piyasa fiyatıyla kapat"
 
@@ -5509,6 +5578,10 @@ msgstr "Emir türü"
 msgid "Order Value"
 msgstr "Emir değeri"
 
+#: src/lib/errors/definitions/scale.ts
+msgid "Order value exceeds the amount entered"
+msgstr "Emir değeri girilen tutarı aşıyor"
+
 #: src/lib/errors/exchange-error-text.ts
 msgid "Order value must be at least {amount} {token}."
 msgstr "Emir değeri en az {amount} {token} olmalıdır."
@@ -5612,13 +5685,13 @@ msgstr "Kısmen gerçekleşti {progress}"
 
 #: src/components/trade/mobile/mobile-twap-tab.tsx
 #: src/components/trade/positions/twap-tab.tsx
-msgid "Pause"
-msgstr "Duraklat"
+#~ msgid "Pause"
+#~ msgstr "Duraklat"
 
 #: src/components/trade/mobile/mobile-twap-tab.tsx
 #: src/components/trade/positions/twap-tab.tsx
-msgid "Pause unavailable: Hyperliquid does not support pausing active TWAP orders."
-msgstr "Duraklatma kullanılamıyor: Hyperliquid etkin TWAP emirlerinin duraklatılmasını desteklemez."
+#~ msgid "Pause unavailable: Hyperliquid does not support pausing active TWAP orders."
+#~ msgstr "Duraklatma kullanılamıyor: Hyperliquid etkin TWAP emirlerinin duraklatılmasını desteklemez."
 
 #: src/components/funding-history/funding-history-page.tsx
 #: src/components/funding-history/funding-history-page.tsx
@@ -5755,7 +5828,7 @@ msgstr "Görsel inceleme için yer tutucu kasa verileri."
 #: src/components/trade-history/trade-history-page.tsx
 #: src/components/trade/chart/use-tradingview-overlay-lines.ts
 #: src/components/trade/mobile/mobile-history-tab.tsx
-#: src/components/trade/mobile/mobile-position-card.tsx
+#: src/components/trade/mobile/mobile-position-sort.tsx
 #: src/components/trade/positions/history-tab.tsx
 #: src/components/trade/positions/history-tab.tsx
 #: src/components/vaults/vault-detail-view.tsx
@@ -5768,6 +5841,7 @@ msgstr "PnL"
 msgid "PNL (Price Change %)"
 msgstr "PnL (Fiyat değişimi %)"
 
+#: src/components/trade/mobile/mobile-position-card.tsx
 #: src/components/trade/positions/positions-tab.tsx
 msgid "PNL (ROE %)"
 msgstr "PnL (ROE %)"
@@ -5899,12 +5973,17 @@ msgstr "Pozisyon TP/SL"
 msgid "Position TP/SL orders must be edited from the position controls."
 msgstr "Pozisyon TP/SL emirleri pozisyon kontrollerinden düzenlenmelidir."
 
+#: src/components/trade/mobile/mobile-position-sort.tsx
+msgid "Position value"
+msgstr "Pozisyon değeri"
+
 #: src/components/trade/mobile/mobile-position-card.tsx
 #: src/components/trade/positions/positions-tab.tsx
 msgid "Position Value"
 msgstr "Pozisyon değeri"
 
 #: src/components/trade/positions/position-close-all-modal.tsx
+#: src/components/trade/positions/positions-tab.tsx
 #: src/config/trade.ts
 msgid "Positions"
 msgstr "Pozisyonlar"
@@ -6049,6 +6128,8 @@ msgstr "Fiyat {price} altında"
 msgid "Price grouping"
 msgstr "Fiyat gruplama"
 
+#: src/components/trade/positions/position-tpsl-modal.tsx
+#: src/components/trade/positions/position-tpsl-modal.tsx
 #: src/lib/errors/definitions/price-tick.ts
 msgid "Price must be a multiple of the tick size, with at most 5 significant figures. E.g., {validPrice}"
 msgstr "Fiyat, en fazla 5 anlamlı basamakla fiyat adımının tam katı olmalıdır. Örn. {validPrice}"
@@ -6700,6 +6781,10 @@ msgid "Reverse {displayName} position"
 msgstr "{displayName} pozisyonunu tersine çevir"
 
 #: src/components/trade/positions/position-inline-actions.tsx
+msgctxt "Position row action"
+msgid "Reverse {displayName} position"
+msgstr "{displayName} pozisyonunu tersine çevir"
+
 #: src/components/trade/positions/position-reverse-confirmation-modal.tsx
 #: src/hooks/trade/use-position-reverse-submit.ts
 msgid "Reverse Position"
@@ -6824,6 +6909,10 @@ msgstr "Risk/Ödül"
 #: src/components/trade/mobile/mobile-twap-tab.tsx
 msgid "RO"
 msgstr "RO"
+
+#: src/components/trade/mobile/mobile-position-sort.tsx
+msgid "ROE"
+msgstr "ROE"
 
 #: src/components/leaderboard/leaderboard-view.tsx
 msgid "ROI"
@@ -7087,6 +7176,11 @@ msgid "Sell / Short"
 msgstr "Sat / Short"
 
 #: src/config/trade-panel-labels.ts
+msgctxt "phone order side"
+msgid "Sell / Short"
+msgstr "Short"
+
+#: src/config/trade-panel-labels.ts
 msgid "Sell Short"
 msgstr "Sat / Short"
 
@@ -7161,6 +7255,18 @@ msgstr "PnL paylaş"
 #: src/components/trade/positions/position-row.tsx
 msgid "Share PNL for {displayName}"
 msgstr "{displayName} için PnL paylaş"
+
+#: src/components/trade/mobile/mobile-position-card.tsx
+msgid "Share PNL is currently unavailable."
+msgstr "PnL paylaşımı şu anda kullanılamıyor."
+
+#: src/components/trade/mobile/mobile-position-card.tsx
+msgid "Share PNL is unavailable until the live mark price arrives."
+msgstr "Canlı işaret fiyatı gelene kadar PnL paylaşımı kullanılamıyor."
+
+#: src/components/trade/mobile/mobile-position-card.tsx
+msgid "Share PNL is unavailable until this market has loaded."
+msgstr "Bu piyasa yüklenene kadar PnL paylaşımı kullanılamıyor."
 
 #: src/components/funding-history/funding-history-page.tsx
 #: src/components/trade/chart/use-tradingview-overlay-lines.ts
@@ -7284,7 +7390,6 @@ msgstr "Tek veri noktası: <0>{latestValue}</0>."
 #: src/components/trade/orderbook/orderbook-row.tsx
 #: src/components/trade/orderbook/trade-row.tsx
 #: src/components/trade/orderbook/trade-row.tsx
-#: src/components/trade/orderbook/trades-panel.tsx
 #: src/components/trade/positions/funding-tab.tsx
 #: src/components/trade/positions/history-tab.tsx
 #: src/components/trade/positions/history-tab.tsx
@@ -7304,7 +7409,7 @@ msgstr "Miktar"
 #: src/config/orderbook-labels.ts
 msgctxt "Order book column"
 msgid "Size"
-msgstr "Miktar"
+msgstr "Mik."
 
 #: src/components/trade/positions/position-tpsl-modal.tsx
 #: src/components/trade/positions/position-tpsl-modal.tsx
@@ -7340,6 +7445,11 @@ msgstr "Miktar eğimi toplam miktar için fazla agresif"
 #: src/config/orderbook-labels.ts
 msgid "Size unit"
 msgstr "Miktar birimi"
+
+#: src/components/trade/positions/position-row.tsx
+msgctxt "Position stop-loss price label"
+msgid "SL"
+msgstr "SL"
 
 #: src/components/trade/tradebox/trade-form-tp-sl.tsx
 #: src/lib/errors/definitions/tpsl.ts
@@ -7434,6 +7544,42 @@ msgstr "Liderlik tablosunu sırala"
 #: src/components/funding-comparison/funding-comparison-view.tsx
 msgid "Sort markets"
 msgstr "Piyasaları sırala"
+
+#: src/components/trade/mobile/mobile-position-sort.tsx
+msgid "Sort positions: Default"
+msgstr "Pozisyonları sırala: Varsayılan"
+
+#: src/components/trade/mobile/mobile-position-sort.tsx
+msgid "Sort positions: Market, A to Z"
+msgstr "Pozisyonları sırala: Piyasa, A'dan Z'ye"
+
+#: src/components/trade/mobile/mobile-position-sort.tsx
+msgid "Sort positions: Market, Z to A"
+msgstr "Pozisyonları sırala: Piyasa, Z'den A'ya"
+
+#: src/components/trade/mobile/mobile-position-sort.tsx
+msgid "Sort positions: PNL, high to low"
+msgstr "Pozisyonları sırala: PnL, yüksekten düşüğe"
+
+#: src/components/trade/mobile/mobile-position-sort.tsx
+msgid "Sort positions: PNL, low to high"
+msgstr "Pozisyonları sırala: PnL, düşükten yükseğe"
+
+#: src/components/trade/mobile/mobile-position-sort.tsx
+msgid "Sort positions: Position value, high to low"
+msgstr "Pozisyonları sırala: Pozisyon değeri, yüksekten düşüğe"
+
+#: src/components/trade/mobile/mobile-position-sort.tsx
+msgid "Sort positions: Position value, low to high"
+msgstr "Pozisyonları sırala: Pozisyon değeri, düşükten yükseğe"
+
+#: src/components/trade/mobile/mobile-position-sort.tsx
+msgid "Sort positions: ROE, high to low"
+msgstr "Pozisyonları sırala: ROE, yüksekten düşüğe"
+
+#: src/components/trade/mobile/mobile-position-sort.tsx
+msgid "Sort positions: ROE, low to high"
+msgstr "Pozisyonları sırala: ROE, düşükten yükseğe"
 
 #. placeholder {0}: getColumnSortLabel(sorting[0].id)
 #: src/components/trade/chart/token-selector-content.tsx
@@ -7669,6 +7815,10 @@ msgstr "Stop limit"
 #: src/domain/trade/order-confirmation.ts
 msgid "Stop Loss"
 msgstr "Zarar durdur"
+
+#: src/components/trade/mobile/mobile-position-card.tsx
+msgid "Stop loss {stopLossPrice}"
+msgstr "Zarar durdur {stopLossPrice}"
 
 #: src/components/trade/positions/position-tpsl-modal.tsx
 msgid "Stop loss limit"
@@ -7937,6 +8087,14 @@ msgstr "Sistem kesinleştirmesi · hash kullanılamıyor"
 msgid "Take Profit"
 msgstr "Kâr al"
 
+#: src/components/trade/mobile/mobile-position-card.tsx
+msgid "Take profit {takeProfitPrice}"
+msgstr "Kâr al {takeProfitPrice}"
+
+#: src/components/trade/mobile/mobile-position-card.tsx
+msgid "Take profit {takeProfitPrice}, stop loss {stopLossPrice}"
+msgstr "Kâr al {takeProfitPrice}, zarar durdur {stopLossPrice}"
+
 #: src/config/trade-panel-labels.ts
 msgid "Take Profit / Stop Loss"
 msgstr "Kâr al / Zarar durdur"
@@ -8128,6 +8286,7 @@ msgid "The Arbitrum transaction was submitted, but Circle status is temporarily 
 msgstr "Arbitrum işlemi gönderildi, ancak Circle durumu geçici olarak kullanılamıyor. Geri döndüğünüzde takip devam edecektir."
 
 #: src/components/trade/tradebox/cctp-deposit-tracking-notifier.tsx
+#: src/components/trade/tradebox/cctp-deposit-tracking-notifier.tsx
 #: src/components/trade/tradebox/deposit-modal.tsx
 #: src/components/trade/tradebox/deposit-modal.tsx
 #: src/components/trade/tradebox/embedded-deposit-auto-bridge.tsx
@@ -8243,6 +8402,7 @@ msgid "The minimum supply is $1."
 msgstr "Minimum sağlama tutarı $1."
 
 #: src/components/trade/order-reconciliation.tsx
+#: src/components/trade/order-reconciliation.tsx
 msgid "The modification was not confirmed. Review the order before retrying."
 msgstr "Değişiklik onaylanmadı. Tekrar denemeden önce emri inceleyin."
 
@@ -8292,6 +8452,10 @@ msgstr "Emir güncellemesi canlı verilerle onaylanmadı. Tekrar denemeden önce
 #: src/lib/errors/exchange-error-text.ts
 msgid "The order was never placed, was already canceled, or has filled."
 msgstr "Emir hiç verilmedi, zaten iptal edildi veya gerçekleşti."
+
+#: src/lib/trade/order-submission-feedback.ts
+msgid "The order was not sent because the order form closed first. Review the order and submit it again."
+msgstr "Emir formu daha önce kapandığı için emir gönderilmedi. Emri inceleyip tekrar gönderin."
 
 #: src/lib/errors/exchange-error-text.ts
 msgid "The order would exceed the maximum position size at the current leverage."
@@ -8371,6 +8535,7 @@ msgstr "Yenilenen kasa kimliği incelenen bu işlemle eşleşmedi."
 msgid "The regional availability check expired before signing. This referral request was not submitted."
 msgstr "Bölgesel kullanılabilirlik kontrolü imzalamadan önce zaman aşımına uğradı. Bu referans isteği gönderilmedi."
 
+#: src/components/api-wallet/use-api-wallet-controller.ts
 #: src/lib/errors/action-error.ts
 msgid "The request could not be completed. Try again."
 msgstr "İstek tamamlanamadı. Tekrar deneyin."
@@ -8572,6 +8737,10 @@ msgid "This bridge was interrupted by a page reload. Retry to resume status trac
 msgstr "Bu köprü işlemi sayfa yenilemesi nedeniyle kesintiye uğradı. Durum takibine devam etmek için tekrar deneyin."
 
 #: src/lib/errors/action-error.ts
+msgid "This browser cannot safely coordinate builder fee approvals across tabs. Check site storage or use a supported browser."
+msgstr "Bu tarayıcı, Builder ücreti onaylarını sekmeler arasında güvenli bir şekilde koordine edemiyor. Site depolama ayarlarını kontrol edin veya desteklenen bir tarayıcı kullanın."
+
+#: src/lib/errors/action-error.ts
 msgid "This browser cannot safely coordinate funds operations across tabs. Use a supported browser."
 msgstr "Bu tarayıcı, sekmeler arasında fon işlemlerini güvenli bir şekilde koordine edemiyor. Desteklenen bir tarayıcı kullanın."
 
@@ -8625,6 +8794,10 @@ msgstr "Bu Gas gerektirmeyen imza, hızlı işlem için özel bir API cüzdanı 
 #: src/components/vaults/vaults-list.tsx
 msgid "This is a definitive empty result for the selected filter."
 msgstr "Bu, seçili filtre için kesin olarak boş bir sonuçtur."
+
+#: src/components/trade/positions/send-modal.tsx
+msgid "This is a HyperCore system address used for transfers to HyperEVM. Send cannot transfer to it."
+msgstr "Bu, HyperEVM'e transferler için kullanılan bir HyperCore sistem adresidir. Gönder ile bu adrese transfer yapılamaz."
 
 #: src/components/trade/components/mobile-agent-qr-scanner.tsx
 msgid "This is a WalletConnect QR. Scan the Link Desktop Wallet QR instead."
@@ -8701,6 +8874,7 @@ msgstr "Bu telefon masaüstünde onaylanan bir işlem anahtarı kullanıyor. Bu 
 
 #: src/components/trade/positions/position-limit-close-modal.tsx
 #: src/components/trade/positions/position-market-close-modal.tsx
+#: src/components/trade/positions/position-reverse-confirmation-controller.tsx
 msgid "This position changed sides. Close and reopen this dialog before submitting."
 msgstr "Bu pozisyonun yönü değişti. Göndermeden önce bu pencereyi kapatıp yeniden açın."
 
@@ -8715,6 +8889,7 @@ msgstr "Bu pozisyon değişti. Maks. seçeneğini tekrar kullanın veya bir tuta
 
 #: src/components/trade/positions/position-limit-close-modal.tsx
 #: src/components/trade/positions/position-market-close-modal.tsx
+#: src/components/trade/positions/position-reverse-confirmation-controller.tsx
 msgid "This position is no longer open."
 msgstr "Bu pozisyon artık açık değil."
 
@@ -8902,9 +9077,13 @@ msgstr "Çok fazla istek gönderildi. Biraz bekleyip tekrar deneyin."
 #: src/components/trade/orderbook/orderbook-hover-tooltip.tsx
 #: src/components/trade/orderbook/orderbook-row.tsx
 #: src/components/trade/positions/balances-tab.tsx
-#: src/config/orderbook-labels.ts
 msgid "Total"
 msgstr "Toplam"
+
+#: src/config/orderbook-labels.ts
+msgctxt "Order book column"
+msgid "Total"
+msgstr "Top."
 
 #: src/components/trade/mobile/mobile-book-view.tsx
 #: src/components/trade/mobile/mobile-book-view.tsx
@@ -8959,6 +9138,25 @@ msgstr "Toplam kilitli değer"
 msgid "Total volume"
 msgstr "Toplam hacim"
 
+#: src/components/trade/positions/position-row.tsx
+msgctxt "Position take-profit price label"
+msgid "TP"
+msgstr "TP"
+
+#: src/components/trade/positions/position-row.tsx
+msgid "TP {tpDisplay} SL {slDisplay}"
+msgstr "TP {tpDisplay} SL {slDisplay}"
+
+#: src/config/trade.ts
+msgctxt "Compact order type"
+msgid "TP Limit"
+msgstr "Kâr al limit"
+
+#: src/config/trade.ts
+msgctxt "Compact order type"
+msgid "TP Market"
+msgstr "Kâr al piyasa"
+
 #: src/components/trade/tradebox/trade-form-tp-sl.tsx
 #: src/lib/errors/definitions/tpsl.ts
 msgid "TP must be above entry"
@@ -8987,6 +9185,7 @@ msgid "TP/SL"
 msgstr "TP/SL"
 
 #: src/components/trade/mobile/mobile-position-card.tsx
+#: src/components/trade/positions/position-row.tsx
 msgid "TP/SL for {displayName}"
 msgstr "{displayName} için TP/SL"
 
@@ -9093,6 +9292,7 @@ msgid "Trading data changed before the order modification could be submitted."
 msgstr "Emir değişikliği gönderilmeden önce işlem verileri değişti."
 
 #: src/components/trade/positions/position-isolated-margin-modal.tsx
+#: src/components/trade/positions/position-reverse-confirmation-controller.tsx
 #: src/components/trade/positions/position-tpsl-modal.tsx
 #: src/components/trade/positions/position-tpsl-modal.tsx
 #: src/components/trade/positions/position-tpsl-modal.tsx
@@ -9109,6 +9309,7 @@ msgstr "Bu piyasalarda işlem yapmak; düşük likidite, yüksek oynaklık, eksi
 msgid "Trading is not activated on this account yet. Deposit and place a first order on this desktop to finish trading authorization, then link your phone."
 msgstr "Bu hesapta işlemler henüz etkinleştirilmedi. İşlem yetkilendirmesini tamamlamak için önce bu masaüstünden fon yatırıp ilk emrinizi verin, ardından telefonunuzu bağlayın."
 
+#: src/components/trade/mobile/mobile-positions-tab.tsx
 #: src/components/trade/mobile/mobile-trade-view.tsx
 #: src/config/trade-panel-labels.ts
 #: src/lib/geo/trading-region.ts
@@ -9496,6 +9697,7 @@ msgstr "Güncel Hyperliquid çekim rotası doğrulanamadı."
 msgid "Unable to verify withdrawal eligibility. Request was not submitted."
 msgstr "Çekim uygunluğu doğrulanamadı. Talep gönderilmedi."
 
+#: src/components/trade/mobile/mobile-market-bar.tsx
 #: src/components/trade/positions/position-reverse-confirmation-modal.tsx
 #: src/components/trade/tradebox/account-mode-modal.tsx
 #: src/components/vaults/vault-detail-view.tsx
@@ -9679,8 +9881,8 @@ msgid "USDC"
 msgstr "USDC"
 
 #: src/components/trade/positions/position-isolated-margin-modal.tsx
-msgid "USDC Amount"
-msgstr "USDC tutarı"
+#~ msgid "USDC Amount"
+#~ msgstr "USDC tutarı"
 
 #: src/components/trade/tradebox/embedded-deposit-auto-bridge.tsx
 msgid "USDC deposit confirmed on Arbitrum"
@@ -10408,3 +10610,7 @@ msgstr "İşleminiz işleniyor"
 #: src/lib/trade/privy-fiat-funding-feedback.ts
 msgid "Your wallet session changed, so the card purchase did not open. Reconnect your wallet and try again."
 msgstr "Cüzdan oturumunuz değiştiği için kartla satın alma ekranı açılmadı. Cüzdanınızı yeniden bağlayıp tekrar deneyin."
+
+#: src/components/trade/mobile/mobile-position-sort.tsx
+msgid "Z to A"
+msgstr "Z'den A'ya"

@@ -9,7 +9,7 @@ import { useCopyToClipboard } from "@/hooks/ui/use-copy-to-clipboard";
 import { useLingeringValue } from "@/hooks/use-lingering-value";
 import { useIsMobile } from "@/hooks/use-mobile";
 import { cn } from "@/lib/cn";
-import { formatDateTime, szDecimalsToPriceDecimals, useNumberFormat } from "@/lib/format";
+import { formatDateTime, useNumberFormat } from "@/lib/format";
 import { toBig } from "@/lib/trade/numbers";
 import {
 	buildPositionPnlShareUrl,
@@ -46,7 +46,7 @@ export function PositionPnlShareModal({ position, onOpenChange }: PositionPnlSha
 }
 
 function PositionPnlShareDialog({ position, open, onOpenChange }: PositionPnlShareDialogProps) {
-	const { formatPercent, formatQuoteAmount } = useNumberFormat();
+	const { formatPercent, formatPrice, formatQuoteAmount } = useNumberFormat();
 	const { i18n, t } = useLingui();
 	const locale = i18n.locale;
 	const isMobile = useIsMobile();
@@ -84,16 +84,9 @@ function PositionPnlShareDialog({ position, open, onOpenChange }: PositionPnlSha
 		signDisplay: "exceptZero",
 	});
 	const entryLabel = t`Entry Price`;
-	const priceDecimals = szDecimalsToPriceDecimals(position.szDecimals);
-	const entryValue = formatQuoteAmount(position.entryPx, position.quoteSymbol, {
-		decimals: priceDecimals,
-		compact: false,
-	});
+	const entryValue = `${formatPrice(position.entryPx, { szDecimals: position.szDecimals, style: "decimal" })} ${position.quoteSymbol}`;
 	const markLabel = t`Mark Price`;
-	const markValue = formatQuoteAmount(position.markPx, position.quoteSymbol, {
-		decimals: priceDecimals,
-		compact: false,
-	});
+	const markValue = `${formatPrice(position.markPx, { szDecimals: position.szDecimals, style: "decimal" })} ${position.quoteSymbol}`;
 	const pnlToneClass = isProfit ? "text-position-share-profit" : "text-position-share-loss";
 
 	useEffect(() => {
@@ -195,7 +188,7 @@ function PositionPnlShareDialog({ position, open, onOpenChange }: PositionPnlSha
 			<ModalPopup
 				size="sm"
 				showClose={false}
-				className="font-market-close !w-[calc(100vw-2rem)] !max-w-[360px] shrink-0 !overflow-visible !rounded-none !bg-transparent !shadow-none min-[1001px]:!w-[360px]"
+				className="font-market-close !w-[calc(100vw-2rem)] !max-w-[360px] shrink-0 !overflow-visible !rounded-none !border-0 !bg-transparent !shadow-none min-[1001px]:!w-[360px]"
 				data-testid="position-pnl-share-modal"
 			>
 				<ModalTitle className="sr-only">{t`Share PNL`}</ModalTitle>
@@ -251,7 +244,7 @@ function PositionPnlShareDialog({ position, open, onOpenChange }: PositionPnlSha
 									pnlToneClass,
 								)}
 							>
-								{roeValue}
+								<bdi dir="ltr">{roeValue}</bdi>
 							</strong>
 							<span
 								className={cn(
@@ -259,11 +252,14 @@ function PositionPnlShareDialog({ position, open, onOpenChange }: PositionPnlSha
 									pnlToneClass,
 								)}
 							>
-								{pnlValue}
+								<bdi dir="ltr">{pnlValue}</bdi>
 							</span>
 						</div>
 
-						<div className="flex min-w-0 items-start gap-[18px] border-t border-position-share-divider pt-3 min-[1001px]:gap-6 min-[1001px]:pt-3.5">
+						<div
+							data-slot="position-share-prices"
+							className="flex min-w-0 items-start gap-[18px] border-t border-position-share-divider pt-3 min-[1001px]:gap-4 min-[1001px]:pt-3.5"
+						>
 							<SharePrice label={entryLabel} value={entryValue} />
 							<SharePrice label={markLabel} value={markValue} />
 							<div className="ms-auto grid size-[38px] shrink-0 place-items-center overflow-hidden rounded-[6px] bg-position-share-fg min-[1001px]:size-11">
@@ -336,7 +332,7 @@ function SharePrice({ label, value }: { label: string; value: string }) {
 				{label}
 			</div>
 			<div className="overflow-hidden text-xs leading-[17px] font-semibold text-ellipsis whitespace-nowrap text-position-share-fg tabular-nums min-[1001px]:text-2sm min-[1001px]:leading-[18px]">
-				{value}
+				<bdi dir="ltr">{value}</bdi>
 			</div>
 		</div>
 	);

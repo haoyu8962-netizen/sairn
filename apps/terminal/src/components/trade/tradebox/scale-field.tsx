@@ -30,10 +30,13 @@ export function ScaleField({ compact, desktop, range, disabled, label, action, c
 
 	return (
 		<div className={cn(tradingInputFrameClass, desktop ? "h-9 px-2.5" : "h-8 px-2.5", disabled && "opacity-50")}>
-			<span className="me-1.5 min-w-0 shrink truncate whitespace-nowrap text-2xs text-trading-panel-subtle">
+			<span
+				className="me-1.5 min-w-0 shrink truncate whitespace-nowrap text-2xs text-trading-panel-subtle"
+				title={label}
+			>
 				{label}
 			</span>
-			<div className="min-w-0 flex-1">{children}</div>
+			<div className="min-w-12 flex-1">{children}</div>
 			{action}
 		</div>
 	);

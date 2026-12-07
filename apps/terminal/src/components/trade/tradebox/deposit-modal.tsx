@@ -8,10 +8,11 @@ import {
 import { Button } from "@sairn/ui";
 import { useQueryClient } from "@tanstack/react-query";
 import { Suspense, useEffect, useLayoutEffect, useRef, useState } from "react";
-import { toast } from "sonner";
+import { toast as trackingToast } from "sonner";
 import { type Address, formatUnits, parseUnits, zeroAddress } from "viem";
 import { arbitrum, arbitrumSepolia } from "viem/chains";
 import { StatusGlyph } from "@/components/brand/status-glyph";
+import { accountOutcomeToast } from "@/components/funds-action/account-outcome-toast";
 import { PassiveDataPlaceholder } from "@/components/trade/positions/passive-data-placeholder";
 import { DEFAULT_QUOTE_TOKEN } from "@/config/app";
 import { isCctpExternalDepositEnabled, isCctpSponsoredDepositEnabled } from "@/config/cctp-deposit";
@@ -84,6 +85,11 @@ import {
 	getCctpDepositMinimumRaw,
 	reviewCctpDepositFee,
 } from "@/lib/trade/cctp-deposit";
+import {
+	getCctpDepositNotificationKey,
+	markCctpDepositNoticeHandoffDismissed,
+	startCctpDepositNoticeHandoff,
+} from "@/lib/trade/cctp-deposit-notice-handoff";
 import { removeCctpDepositTrackingRecord } from "@/lib/trade/cctp-deposit-tracking";
 import {
 	FundsActionFeedbackCause,
@@ -216,6 +222,7 @@ export function DepositModal({ onSurfaceChange }: Props) {
 	const observedWithdrawalRouteRef = useRef<WithdrawalRoute | null>(null);
 	const queryClient = useQueryClient();
 	const { clientKey, env, info, sessionMode } = useHyperliquid();
+	const toast = accountOutcomeToast({ env, owner: clientKey });
 	const isTestnet = useIsTestnet();
 	const depositAvailability = useDepositAvailability();
 	const depositTxChain = isTestnet ? arbitrumSepolia : arbitrum;
@@ -880,6 +887,10 @@ export function DepositModal({ onSurfaceChange }: Props) {
 	}
 
 	function handleClose() {
+		closeDialog({ keepTrackingRecord: false });
+	}
+
+	function closeDialog({ keepTrackingRecord }: { keepTrackingRecord: boolean }) {
 		const completedTrackingHash =
 			cctpDepositTracking.data?.status === "forward-submitted" ? cctpDepositTracking.trackedSourceHash : undefined;
 		const definitivelyFailedTrackingHash =
@@ -887,7 +898,7 @@ export function DepositModal({ onSurfaceChange }: Props) {
 				? depositHash
 				: undefined;
 		const removableTrackingHash = completedTrackingHash ?? definitivelyFailedTrackingHash;
-		if (removableTrackingHash && cctpTrackingOwner) {
+		if (removableTrackingHash && cctpTrackingOwner && !keepTrackingRecord) {
 			try {
 				removeCctpDepositTrackingRecord(isTestnet ? "Testnet" : "Mainnet", cctpTrackingOwner, removableTrackingHash);
 			} catch {
@@ -1419,8 +1430,35 @@ export function DepositModal({ onSurfaceChange }: Props) {
 		const hasSubmittedDeposit = !!depositHash;
 		const depositStatusUnknown =
 			submissionOutcomeUnknown || (hasSubmittedDeposit && !isDefinitiveDepositSourceFailure(depositError));
+		const trackingVerifiedForwarding =
+			depositExecutionRoute === "cctp" &&
+			!!depositHash &&
+			cctpDepositTracking.data?.status === "forward-submitted" &&
+			cctpDepositTracking.trackedSourceHash?.toLowerCase() === depositHash.toLowerCase();
+		if (depositStatusUnknown && trackingVerifiedForwarding) {
+			closeDialog({ keepTrackingRecord: true });
+			return;
+		}
 		if (depositStatusUnknown) {
-			toast.warning(t`Deposit status unknown`, {
+			const trackingNoticeKey =
+				depositExecutionRoute === "cctp" &&
+				depositHash &&
+				!cctpRecoveryUnavailable &&
+				!isEmbeddedDeposit &&
+				cctpTrackingOwner
+					? getCctpDepositNotificationKey(isTestnet ? "Testnet" : "Mainnet", cctpTrackingOwner, depositHash)
+					: null;
+			const handoff = trackingNoticeKey ? startCctpDepositNoticeHandoff(trackingNoticeKey) : null;
+			const handoffLifecycle =
+				trackingNoticeKey && handoff
+					? {
+							id: handoff.presentationId,
+							onDismiss: () => markCctpDepositNoticeHandoffDismissed(trackingNoticeKey, handoff.presentationId),
+						}
+					: {};
+			const notices = handoff ? trackingToast : toast;
+			notices.warning(t`Deposit status unknown`, {
+				...handoffLifecycle,
 				icon: <StatusGlyph glyph={STATUS_GLYPH_UNKNOWN} />,
 				description: (
 					<span className="flex flex-col gap-1">
@@ -1435,7 +1473,7 @@ export function DepositModal({ onSurfaceChange }: Props) {
 				duration: Number.POSITIVE_INFINITY,
 				closeButton: true,
 			});
-			handleClose();
+			closeDialog({ keepTrackingRecord: true });
 			return;
 		}
 

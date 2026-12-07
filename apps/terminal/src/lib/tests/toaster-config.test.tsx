@@ -1,6 +1,8 @@
 // @vitest-environment jsdom
 
 import { createHash } from "node:crypto";
+import { readFileSync } from "node:fs";
+import { resolve } from "node:path";
 import { i18n } from "@lingui/core";
 import { act } from "react";
 import type { Root } from "react-dom/client";
@@ -115,6 +117,31 @@ describe("Toaster configuration", () => {
 		expect(toaster?.style.getPropertyValue("--offset-bottom")).toContain("56px + 12px");
 		expect(toaster?.style.zIndex).toBe("var(--z-toast)");
 	});
+
+	it("starts the phone top stack at the top of the header, below the safe area only", async () => {
+		viewport.mobile = true;
+		act(() => root.render(<Toaster />));
+		await act(async () => {
+			toast.info("Phone notice");
+			await vi.advanceTimersByTimeAsync(0);
+		});
+		const toaster = container.querySelector<HTMLOListElement>("[data-sonner-toaster]");
+		expect(toaster?.style.getPropertyValue("--offset-top")).toBe("env(safe-area-inset-top)");
+		expect(toaster?.style.getPropertyValue("--mobile-offset-top")).toBe("env(safe-area-inset-top)");
+		expect(toaster?.closest("section")?.hasAttribute("data-notification-lane-pending")).toBe(false);
+		expect(document.documentElement.style.getPropertyValue("--top-notification-lane")).toBe("");
+	});
+
+	it("moves the phone top stack below the navigation drawer's header row while that drawer is open", () => {
+		const css = readFileSync(resolve(process.cwd(), "src/components/ui/sonner.css"), "utf8");
+		const drawer = readFileSync(resolve(process.cwd(), "src/components/trade/mobile/mobile-nav-drawer.tsx"), "utf8");
+		expect(drawer).toMatch(/<DrawerContent\s+data-mobile-nav-drawer=""/);
+		expect(drawer).toContain("h-[calc(3rem+env(safe-area-inset-top))]");
+		expect(css.replace(/\s+/g, " ")).toContain(
+			':root:has([data-mobile-nav-drawer][data-open]) .toaster[data-y-position="top"] { top: calc(env(safe-area-inset-top) + 3rem); }',
+		);
+	});
+
 	it("gives a toast a full period when its duration comes back from Infinity while the stack is held open", async () => {
 		const showTimed = (duration: number) =>
 			toast.custom(() => <span>Timed notification</span>, { id: "timed", duration });

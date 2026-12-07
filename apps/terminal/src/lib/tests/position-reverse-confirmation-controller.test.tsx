@@ -18,6 +18,16 @@ const mocks = vi.hoisted(() => ({
 	warning: vi.fn(),
 	info: vi.fn(),
 	errorToast: vi.fn(),
+	clientKey: "0x1111111111111111111111111111111111111111",
+	env: "Mainnet" as "Mainnet" | "Testnet",
+	isResolving: false,
+	positions: {
+		isLoading: false,
+		hasError: false,
+		isStale: false,
+		position: { szi: "2.5", leverage: { type: "isolated" } } as { szi: string; leverage: { type: string } } | undefined,
+	},
+	markets: { isLoading: false, error: null as Error | null },
 }));
 
 vi.mock("@/components/trade/positions/position-reverse-confirmation-modal", () => ({
@@ -58,7 +68,31 @@ vi.mock("@/hooks/trade/use-position-reverse-submit", () => ({
 
 vi.mock("@/lib/hyperliquid", () => ({
 	useMarkets: () => ({
-		getMarket: () => ({ pairName: "CXMT-USDC", shortName: "CXMT" }),
+		isLoading: mocks.markets.isLoading,
+		error: mocks.markets.error,
+		getMarket: () => ({
+			kind: "builderPerp",
+			dex: "xyz",
+			assetId: 120_031,
+			szDecimals: 3,
+			pairName: "CXMT-USDC",
+			shortName: "CXMT",
+		}),
+	}),
+	useHyperliquid: () => ({ clientKey: mocks.clientKey, env: mocks.env }),
+	useUserPositions: () => ({
+		isLoading: mocks.positions.isLoading,
+		hasError: mocks.positions.hasError,
+		isStale: mocks.positions.isStale,
+		getPosition: () => mocks.positions.position,
+	}),
+}));
+
+vi.mock("@/hooks/wallet/use-wallet-session", () => ({
+	useWalletSession: () => ({
+		isResolving: mocks.isResolving,
+		isConnected: mocks.clientKey !== "disconnected",
+		address: mocks.clientKey === "disconnected" ? undefined : mocks.clientKey,
 	}),
 }));
 
@@ -103,6 +137,16 @@ describe("PositionReverseConfirmationController", () => {
 		mocks.warning.mockReset();
 		mocks.info.mockReset();
 		mocks.errorToast.mockReset();
+		mocks.clientKey = "0x1111111111111111111111111111111111111111";
+		mocks.env = "Mainnet";
+		mocks.isResolving = false;
+		mocks.positions = {
+			isLoading: false,
+			hasError: false,
+			isStale: false,
+			position: { szi: "2.5", leverage: { type: "isolated" } },
+		};
+		mocks.markets = { isLoading: false, error: null };
 		container = document.createElement("div");
 		document.body.appendChild(container);
 		root = createI18nRoot(container);
@@ -257,5 +301,103 @@ describe("PositionReverseConfirmationController", () => {
 		});
 		expect(mocks.errorToast).not.toHaveBeenCalled();
 		expect(onSessionEnd).toHaveBeenCalledExactlyOnceWith(SESSION_ID);
+	});
+
+	it.each([
+		[
+			"the position closed",
+			() => {
+				mocks.positions.position = undefined;
+			},
+			"This position is no longer open.",
+		],
+		[
+			"the position was resized",
+			() => {
+				mocks.positions.position = { szi: "3", leverage: { type: "isolated" } };
+			},
+			"Trading data changed while this dialog was open. Close and reopen it before submitting.",
+		],
+		[
+			"the position changed sides",
+			() => {
+				mocks.positions.position = { szi: "-2.5", leverage: { type: "isolated" } };
+			},
+			"This position changed sides. Close and reopen this dialog before submitting.",
+		],
+		[
+			"the margin mode changed",
+			() => {
+				mocks.positions.position = { szi: "2.5", leverage: { type: "cross" } };
+			},
+			"Trading data changed while this dialog was open. Close and reopen it before submitting.",
+		],
+	])("disables Confirm and says so when %s while the dialog is open", (_label, change, notice) => {
+		act(() => root.render(<PositionReverseConfirmationController session={session} onSessionEnd={vi.fn()} />));
+		expect(mocks.modalProps).toMatchObject({ open: true, isConfirmDisabled: false });
+		expect(mocks.modalProps?.notice).toBeUndefined();
+
+		change();
+		act(() => root.render(<PositionReverseConfirmationController session={session} onSessionEnd={vi.fn()} />));
+		expect(mocks.modalProps).toMatchObject({ open: true, isConfirmDisabled: true, notice });
+	});
+
+	it("enables Confirm again without a notice when the live position returns to the confirmed size", () => {
+		function render() {
+			act(() => root.render(<PositionReverseConfirmationController session={session} onSessionEnd={vi.fn()} />));
+		}
+		render();
+		expect(mocks.modalProps).toMatchObject({ open: true, isConfirmDisabled: false });
+
+		mocks.positions.position = { szi: "3", leverage: { type: "isolated" } };
+		render();
+		expect(mocks.modalProps).toMatchObject({
+			open: true,
+			isConfirmDisabled: true,
+			notice: "Trading data changed while this dialog was open. Close and reopen it before submitting.",
+		});
+
+		mocks.positions.position = { szi: "2.5", leverage: { type: "isolated" } };
+		render();
+		expect(mocks.modalProps).toMatchObject({ open: true, isConfirmDisabled: false });
+		expect(mocks.modalProps?.notice).toBeUndefined();
+	});
+
+	it.each([
+		[
+			"the positions snapshot is stale",
+			() => {
+				mocks.positions.isStale = true;
+			},
+		],
+		[
+			"the positions snapshot failed",
+			() => {
+				mocks.positions.hasError = true;
+			},
+		],
+		[
+			"the wallet session is resolving",
+			() => {
+				mocks.isResolving = true;
+			},
+		],
+		[
+			"markets are loading",
+			() => {
+				mocks.markets.isLoading = true;
+			},
+		],
+		[
+			"another account signs",
+			() => {
+				mocks.clientKey = "0x2222222222222222222222222222222222222222";
+			},
+		],
+	])("disables Confirm without a notice while %s", (_label, change) => {
+		change();
+		act(() => root.render(<PositionReverseConfirmationController session={session} onSessionEnd={vi.fn()} />));
+		expect(mocks.modalProps).toMatchObject({ open: true, isConfirmDisabled: true });
+		expect(mocks.modalProps?.notice).toBeUndefined();
 	});
 });

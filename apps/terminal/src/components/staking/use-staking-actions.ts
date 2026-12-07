@@ -11,7 +11,8 @@ import { useWalletSession } from "@/hooks/wallet/use-wallet-session";
 import {
 	type ActionFailure,
 	classifyActionErrorOr,
-	isExchangeRequestNotSentError,
+	isExchangeRequestStoppedBeforeSending,
+	isWalletAccountMismatchError,
 	isWalletRejectionError,
 } from "@/lib/errors/action-error";
 import { getReferralActionGeo, type ReferralActionGeoDecision } from "@/lib/geo/get-referral-action-geo";
@@ -127,14 +128,24 @@ export interface StakingActionErrorDecision {
 	reconcile: boolean;
 }
 
+const SENT_REQUEST_AMBIGUOUS_ERROR_NAMES = new Set([
+	"TransportError",
+	"HttpRequestError",
+	"WebSocketRequestError",
+	"ExchangeResponseUnverifiedError",
+]);
+
 export function classifyStakingActionError(error: unknown, sdkBoundaryPassed: boolean): StakingActionErrorKind {
 	if (error instanceof StakingActionPreflightError) return "preflight";
-	// Raised before the request reached the exchange, also after the SDK boundary (ADR 0053, 0058): nothing was sent.
-	if (isExchangeRequestNotSentError(error)) return "preflight";
+	// Raised before the request reached the exchange, also after the SDK boundary (ADR 0053, 0058), or a signature
+	// discarded because it recovers to another account: nothing was sent.
+	if (isExchangeRequestStoppedBeforeSending(error) || isWalletAccountMismatchError(error)) return "preflight";
 	if (!sdkBoundaryPassed) return "preflight";
 	if (error instanceof Error && (error.name === "ApiRequestError" || error.name === "ValidationError")) {
 		return "apiError";
 	}
+	// The request was handed to the transport; a body that reads like a wallet rejection does not prove it did not run.
+	if (error instanceof Error && SENT_REQUEST_AMBIGUOUS_ERROR_NAMES.has(error.name)) return "unknown";
 	if (isWalletRejectionError(error)) return "rejected";
 	return "unknown";
 }

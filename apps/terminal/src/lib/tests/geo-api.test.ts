@@ -9,6 +9,14 @@ const ALLOWED_IPDATA_RESPONSE = { country_code: "GB", region_code: "ENG", threat
 const PROXY_IPDATA_RESPONSE = { country_code: "GB", region_code: "ENG", threat: { ...THREAT_CLEAR, is_proxy: true } };
 const ONTARIO_IPDATA_RESPONSE = { country_code: "CA", region_code: "ON", threat: THREAT_CLEAR };
 const CANADA_WITHOUT_REGION = { country_code: "CA", region_code: null, threat: THREAT_CLEAR };
+const MYANMAR_IPDATA_RESPONSE = { country_code: "MM", region_code: "06", threat: THREAT_CLEAR };
+const UKRAINE_TERMS_REGIONS = ["43", "40", "14", "09"];
+const UKRAINE_WITHOUT_REGION = { country_code: "UA", region_code: null, threat: THREAT_CLEAR };
+const UKRAINE_REGION_MISSING = { country_code: "UA", threat: THREAT_CLEAR };
+
+function ukraineIpdataResponse(region: string) {
+	return { country_code: "UA", region_code: region, threat: THREAT_CLEAR };
+}
 
 function ipdataResponse(body: unknown, ok = true): Response {
 	return { ok, json: async () => body } as unknown as Response;
@@ -70,6 +78,26 @@ describe("geo API handlers in development", () => {
 		await expect(
 			handlers.referralActionGeo(referralRequest({ override: "not-a-country" })).then((r) => r.json()),
 		).resolves.toMatchObject({ reason: "invalid_response", status: "unavailable" });
+		expect(fetchMock).not.toHaveBeenCalled();
+	});
+
+	it("simulates Myanmar and the restricted Ukrainian regions", async () => {
+		for (const override of ["MM", ...UKRAINE_TERMS_REGIONS.map((region) => `UA-${region}`)]) {
+			await expect(
+				handlers.geo(geoRequest(`?override=${override}`)).then((response) => response.json()),
+			).resolves.toMatchObject({ tradeRestricted: true });
+			await expect(
+				handlers.referralActionGeo(referralRequest({ override })).then((response) => response.json()),
+			).resolves.toMatchObject({ reason: "jurisdiction", status: "blocked" });
+		}
+		await expect(handlers.geo(geoRequest("?override=UA-30")).then((response) => response.json())).resolves.toEqual({
+			country: "UA",
+			proxy: false,
+			tradeRestricted: false,
+		});
+		await expect(
+			handlers.referralActionGeo(referralRequest({ override: "UA-30" })).then((response) => response.json()),
+		).resolves.toMatchObject({ country: "UA", status: "allowed" });
 		expect(fetchMock).not.toHaveBeenCalled();
 	});
 });
@@ -152,6 +180,60 @@ describe("geo API handlers in production", () => {
 			proxy: true,
 			tradeRestricted: true,
 		});
+	});
+
+	it("restricts Myanmar and the Ukrainian regions named in the Terms, and fails closed for Ukraine without a region", async () => {
+		function handlersAnswering(body: unknown) {
+			return createGeoApiHandlers(createEnvironment({ fetch: vi.fn().mockResolvedValue(ipdataResponse(body)) }));
+		}
+
+		await expect(
+			handlersAnswering(MYANMAR_IPDATA_RESPONSE)
+				.geo(geoRequest())
+				.then((r) => r.json()),
+		).resolves.toEqual({
+			country: "MM",
+			proxy: false,
+			tradeRestricted: true,
+		});
+		await expect(
+			handlersAnswering(MYANMAR_IPDATA_RESPONSE)
+				.referralActionGeo(referralRequest())
+				.then((r) => r.json()),
+		).resolves.toMatchObject({ country: "MM", reason: "jurisdiction", status: "blocked" });
+		for (const region of UKRAINE_TERMS_REGIONS) {
+			await expect(
+				handlersAnswering(ukraineIpdataResponse(region))
+					.geo(geoRequest())
+					.then((r) => r.json()),
+			).resolves.toEqual({ country: "UA", proxy: false, tradeRestricted: true });
+			await expect(
+				handlersAnswering(ukraineIpdataResponse(region))
+					.referralActionGeo(referralRequest())
+					.then((r) => r.json()),
+			).resolves.toMatchObject({ country: "UA", reason: "jurisdiction", status: "blocked" });
+		}
+		await expect(
+			handlersAnswering(ukraineIpdataResponse("30"))
+				.geo(geoRequest())
+				.then((r) => r.json()),
+		).resolves.toEqual({ country: "UA", proxy: false, tradeRestricted: false });
+		await expect(
+			handlersAnswering(ukraineIpdataResponse("30"))
+				.referralActionGeo(referralRequest())
+				.then((r) => r.json()),
+		).resolves.toMatchObject({ country: "UA", status: "allowed" });
+
+		for (const body of [UKRAINE_WITHOUT_REGION, UKRAINE_REGION_MISSING]) {
+			const response = await handlersAnswering(body).geo(geoRequest());
+			expect(response.status).toBe(503);
+			await expect(response.json()).resolves.toMatchObject({ reason: "invalid_response" });
+			await expect(
+				handlersAnswering(body)
+					.referralActionGeo(referralRequest())
+					.then((r) => r.json()),
+			).resolves.toMatchObject({ reason: "invalid_response", status: "unavailable" });
+		}
 	});
 
 	it("requires same-origin POSTs for referral decisions and never serves them from the cache", async () => {

@@ -8,6 +8,15 @@ changes, not evidence that a build has been deployed or accepted on real devices
 
 ### Added
 
+- Sorting for phone positions: an icon at the start of the Positions filter row sorts the cards by PNL, ROE,
+  position value or market name, high to low or low to high (A to Z or Z to A for markets). Default keeps the
+  existing order. Sorting changes only the order of the cards: filters, expanded cards and Close all are
+  unaffected. It resets when the account or network changes and is not saved. HIP-3 positions are compared by
+  their raw amounts, whatever their collateral.
+- Traditional Chinese descriptions in the spot asset information dialog. In Traditional Chinese the dialog used
+  to show only the local copy of a few assets or the generic market sentence; it now shows a reviewed Taiwanese
+  translation of Hyperliquid's descriptions, keeps the reviewed local copy for HYPE, SPCXD, UBTC and USOL, and never
+  shows Simplified Chinese.
 - Indonesian interface language (Bahasa Indonesia) in the language menu, including the TradingView
   chart and Indonesian dates; numbers keep following the separate number-format setting.
 - Brazilian Portuguese interface language (Português) in the language menu, including the TradingView
@@ -89,6 +98,98 @@ changes, not evidence that a build has been deployed or accepted on real devices
 - Website section directories open directly on the section title. The learning directory shows article summaries and publication dates in cards that stack on small screens. Glossary entries remain easy to scan by term.
 - Website readers can return to their language’s homepage or browse its sections from the header on phones and desktops. Learning articles and glossary entries now end with a link back to their directory.
 
+- Phone order receipts (orders, closes, cancels and other tasks with a market) now float over the header row
+  instead of opening a lane below it, so the page no longer moves down and back when a receipt appears and
+  leaves. While a receipt is shown, the header buttons it covers (menu, address, language, settings) cannot be
+  pressed; a multi-line or batch receipt taller than the header also covers the top of what lies below it (the
+  market bar on the Trade page). This replaces the lane described under Fixed below.
+- Phone position cards show Market, Size and PNL on one row when the card is wide enough (375 and 390px phones
+  on the Trade and Portfolio pages); narrower cards, such as on 320px phones, keep PNL on a second row. Numbers
+  never break or truncate: a value that does not fit moves to the next line as a whole. The Size unit is smaller
+  and lighter, and the share icon follows the PNL directly.
+- The phone account cards' expand arrow points down and turns up when a card opens (positions, open orders,
+  trade history, order history and funding), in both reading directions.
+- The phone Positions toolbar shows Expand all / Collapse all as an icon button and Close all as a small red
+  outlined button at the end of the row; their names, conditions and behaviour are unchanged.
+- Dark theme: the TradingView chart's toolbars, dialogs (Indicators, Chart settings and the others), drop-down
+  menus, tooltips and inputs now use the terminal background colour instead of the raised navy-grey, so the chart
+  reads as one surface with the rest of the terminal; dialogs, menus and tooltips get a thin outline as their edge.
+  The light theme is unchanged.
+- The desktop account tables (Positions, Open Orders, TWAP, histories, Balances and the others) no longer
+  show scrollbars. They still scroll with the mouse wheel, a trackpad, touch and the arrow keys; Shift + wheel
+  scrolls a wide table sideways. The Positions table keeps each row's Limit, Market and Reverse buttons and
+  Close All Positions pinned at the end of the row while the other columns scroll under them, in left-to-right and
+  right-to-left layouts, and keyboard focus no longer stops under the table header or that pinned column. A
+  button that keyboard focus brings in from the table's bottom or starting edge shows its whole focus ring, not
+  one cut off by that edge. In right-to-left layouts the TP/SL and Adjust Margin tooltips open away from the
+  pinned buttons, not over them, and the Share PNL tooltip now lines up with the end of its button, so it stays
+  off the pinned column in a narrow window.
+- An empty phone Positions list keeps its filter row, with Close all and expand/collapse disabled, and Go to Trade
+  no longer appears on the Trade page itself.
+- The TP and SL labels in the desktop positions table and the desktop “Asset:” filter are translated as whole
+  phrases, so Chinese shows its own take-profit and stop-loss words and its own colon.
+- Trading is blocked when the IP location service places a visitor in Myanmar, in Crimea (including
+  Sevastopol) or in the Donetsk or Luhansk region of Ukraine, which the Terms (§2.2) name as restricted.
+  Visitors there can still browse. IP location is less precise for these regions: the whole Donetsk and
+  Luhansk regions are blocked, and a visitor in Ukraine whose region the service cannot determine sees
+  that the region cannot be verified instead of being able to trade (ADR 0062). The website's release
+  check now fails while the live terminal does not block these places.
+- On phones, email and WalletConnect now appear before “Link Desktop Wallet”. Signed-in users see “Reconnect wallet” first.
+
+- Preview order values and fees on desktop and mobile by entering prices and sizes before connecting a wallet or funding an account. Connecting keeps the draft.
+- Desktop perpetual order forms now show “Buy / Long” and “Sell / Short”. Phones show the full labels only in Simplified Chinese, Traditional Chinese and Korean. All other languages use their existing “Long” and “Short” translations to fit the narrower order column at 320px, including builder markets and Scale orders. Spot forms keep “Buy” and “Sell”.
+
+- The Earn borrow dialog labels its maximum "Estimated max" and explains under the amount that it is
+  estimated from collateral and pool liquidity: Hyperliquid also applies account and global borrow
+  caps that the terminal cannot read, so a borrow within that amount can still be rejected.
+- For Unified and Portfolio Margin accounts, the check that follows a Vault deposit or withdrawal now
+  compares the account's spot USDC, where Hyperliquid keeps these accounts' balances, instead of the
+  main perp balance, which Hyperliquid documents as not meaningful for them. The exact ledger entry is
+  still required. Only the Vault equity counts when the account mode now keeps the balance somewhere
+  other than where it was read before signing; when the account mode cannot be read, the check does not
+  pass and the transfer stays unconfirmed. A deposit from such an account is no longer stopped, or held
+  past its signing deadline, by the unused perp balance; a spot balance list with an entry that names no
+  token counts as unreadable instead of as no USDC; and a Portfolio Margin account that is borrowing
+  USDC shows nothing available to deposit instead of a balance that could not be verified, and a deposit
+  in an account mode that cannot fund it no longer waits for either balance read before it is refused. Before signing a withdrawal, an unreadable account
+  mode or spot balance makes the terminal use the perp balance for its baseline.
+- The Send and Transfer dialogs now have a test that renders the real dialog, submits through the real
+  exchange path and compares the amount, asset, recipient and direction the dialog showed with the
+  request it sent. It found no difference; deposits are not covered yet.
+- The last mark price kept for the selected market is written to browser storage at most once every
+  five seconds instead of on every price change, and right away when the page is hidden or closed.
+  Entries older than an hour are removed when the store is read or written, and a damaged store is
+  replaced instead of blocking later saves.
+- The market selector and the ⌘K command menu keep their search index while open instead of rebuilding
+  it on every price frame (about once a second). Results, favourites, categories and searches in every language are
+  unchanged; the index is rebuilt only when the market catalog, the perp annotations or the language
+  changes.
+- The leaderboard API parses each trader's sort value once per sort instead of in every comparison, which
+  shortens the first sort after a snapshot refresh; the order is unchanged.
+- The Vaults list sorts once when the Vault data or your account changes instead of on every keystroke
+  of the search box, as long as every open Vault has a usable TVL (otherwise each search result is sorted
+  as before); the order is unchanged. The public Vault list request now gives up when its response
+  has not started within 20 seconds, when the list then stops arriving for 20 seconds, or after five
+  minutes in all, and shows the usual Retry instead of loading indefinitely; a slow connection that
+  keeps receiving the list still loads it, as long as the whole list arrives within those five minutes.
+- The terminal's interface text uses one web font, IBM Plex Sans. The order book, most of the order
+  form and the other surfaces that used Inter now match the header, the account tables and the website;
+  the chart keeps its system font. Chinese keeps its regional system fonts; Japanese, Korean, Hindi and
+  Arabic text on the surfaces that were already in IBM Plex Sans now falls back to the system interface
+  font instead of PingFang SC. The first screen preloads one Latin font file instead of two (languages
+  with letters beyond Latin still wait for their extra IBM Plex subsets).
+- The chart's toolbar, menus, links, checkboxes and switches use the terminal's neutral black and white
+  instead of the blue-violet that came with the chart library; filled primary buttons, checked boxes
+  and radios, calendar dates and the selected row in chart lists use the terminal's primary-button
+  colours (white with dark text in the dark theme, near-black with white text in the light theme), and
+  the chart's loading spinner is neutral. The chart's red and green buttons keep their text colour.
+  Indicator and drawing default colours and the Portfolio and Vault performance lines keep their colour.
+- The dashboard pages (Portfolio, Earn, Vaults, Staking, Referrals and the others) sit on the same dark
+  background as the gaps between the trading panels instead of a dark green.
+- An active TWAP shows only Terminate, on desktop and on the phone: the disabled Pause button next to
+  it is gone, because Hyperliquid has no pause for a TWAP and the official terminal shows none.
+- The Recent Trades column headings (Price, Size, Time) are no longer upper-case with wide letter
+  spacing, on desktop and on phones. They now match the order book headings and the official terminal.
 - The surfaces set in IBM Plex Sans (header, market overview, token selector, account tables, menus and
   funds dialogs) now draw Latin Extended, Vietnamese, Cyrillic and Greek letters, for example in a token
   name, in IBM Plex instead of a system font. Hovering, pressing or focusing the language button starts
@@ -157,6 +258,312 @@ changes, not evidence that a build has been deployed or accepted on real devices
 
 ### Fixed
 
+- The PNL share dialog no longer shows a thin rectangular frame around the share card and its buttons.
+- The PNL share card shows long entry and mark prices in full where they fit: the saved image divides the row by
+  the width each price needs instead of two fixed columns, and the desktop preview leaves the two prices more room.
+  A price that still does not fit ends in an ellipsis.
+- Positions and their dialogs (2026-12-03 review of both surfaces):
+  - A HIP-3 position whose market or collateral token has not loaded shows its PnL, margin, funding and value as
+    a bare number instead of a guessed USDC amount, and Share PnL waits for the collateral. The Market Close,
+    Limit Close and TP/SL dialogs write a HIP-3 position's PnL in its collateral token and its prices without a
+    dollar sign, and the TP/SL dialog's estimated take-profit and stop-loss PnL and Risk/Reward amounts use the
+    same collateral (a bare number while it is unknown). The button that switches the dialog's return fields
+    between percent and an amount names that collateral too (`USDT`, not the protocol name `USDT0`); while the
+    collateral is unknown it still reads `USDC`. The isolated-margin dialog writes its current margin,
+    liquidation price and amount unit in that DEX's collateral, which is what the transfer moves. The
+    isolated-margin dialog and the Close All list name a HIP-3 market by its display name and deployer (for
+    example `GOLD (xyz)`), and the TP/SL size row writes the size in the market's base symbol (`GOLD`) instead of
+    the protocol coin (`xyz:GOLD`).
+  - Position dialogs no longer present values from a positions snapshot that is not current. The isolated-margin
+    dialog shows a neutral placeholder for its current margin, effective leverage and liquidation price while
+    the snapshot is loading, failed, stale or another account's, when it no longer contains the position, and
+    when the position has no liquidation price, and it keeps the draft. The TP/SL dialog does the same for its
+    entry price, liquidation price and unrealized PnL while the snapshot is failed, stale or refreshing, while
+    the wallet reconnects and while its open orders are not current; another account or a closed position
+    replaces the form with a message, as before. Market Close and Limit Close show the placeholder for their
+    entry price and estimated PnL while the position is loading, failed, stale, closed or has changed sides;
+    their mark price is unchanged. The TP/SL dialog also waits for current open orders before it fills in an
+    existing take-profit or stop-loss, so opening it on stale orders no longer ends in a false “Trading data
+    changed” notice. While it has no form to show yet, its waiting placeholder stays marked as busy for screen
+    readers for as long as open orders, the position or the wallet session are still awaited (a failed orders
+    stream on its own is not marked as busy); a form that is already on screen stays as it is, with Confirm
+    disabled, until current orders are back. A TP/SL dialog closed while it shows “No active positions.” keeps
+    that message instead of switching to a loading state as it fades out. The phone card no longer shows “no
+    TP/SL” while open orders are loading, stale or failed, and the phone Positions tab no longer marks itself
+    busy when its data has failed or is stale.
+  - Position values no longer round with guessed decimals while a market's details are missing: the desktop row
+    and the phone card show the exchange's exact size and its prices with up to eight decimals. The PnL share
+    card writes prices with the same digits as the row.
+  - Position dialogs left open when you leave the Trade or Portfolio page no longer reappear on their own when
+    you come back or block new dialogs. A confirmed Market Close, Close All or Reverse that had not reached the
+    exchange yet is cancelled and reported as failed, an order already sent keeps its result, and a confirmed
+    Limit Close, TP/SL or isolated-margin change still finishes on the data the dialog last showed.
+  - Switching to another account or network closes an unconfirmed Close All, Limit Close, Reverse or Market Close
+    confirmation instead of hiding it, so it no longer reopens without a click when you switch back; a confirmed one
+    is not closed: if it had not reached the exchange yet, its own account check stops it and its notification says
+    so, and one already sent reports its result. While the wallet reconnects, Close All, Market Close and Limit Close
+    stay open with their controls disabled and no message; Market Close and Limit Close no longer say “This position
+    is no longer open.” and keep what you entered (the close size, and Limit Close's price) when the same account
+    returns. A Close All, Reverse, TP/SL or isolated-margin request that is still running is no longer interrupted
+    when the same dialog is opened from another account or network after a switch; that open does nothing until the
+    request has finished. A TP/SL update you confirmed no longer reopens when the account changes or the position
+    closes during submission, and the PnL share card no longer reopens with another account's data.
+  - The Reverse confirmation says when the position was closed, changed sides, or changed size or margin mode
+    while it was open, and disables its confirm button while the position differs from what you confirmed; it is
+    also disabled while positions are loading, stale or failed to load, or while markets are loading or failed to
+    load.
+  - Clicking Market Close while another Market Close is still in progress shows a short notice instead of doing
+    nothing, and the “closing” state shows only for the account and network that started the close. A Market
+    Close running in the background no longer stops Deposit, Settings, Swap, Send, Transfer, Link mobile device or
+    the command menu from opening, and switching to a third-party (HIP-3) market you have not accepted during
+    that time shows the market's disclaimer at once instead of after the close finishes.
+  - Screen readers hear the market in every desktop position action and the phone TP/SL entry (for example
+    “Limit Close BTC”, “Edit TP/SL for BTC”, and “Market Close CXMT (xyz)” for a HIP-3 market, so two deployers'
+    positions on the same base have different names), the desktop market cell is the row header, the market
+    button carries the direction and leverage, the Mark Price, PnL, Liquidation Price and Funding headers read
+    their help text, the phone card explains a disabled Share PnL and a region-blocked Reverse, and the scrolling
+    table is a region named “Positions” while it overflows, also when positions open or close without the panel
+    changing size. A desktop account table that has keyboard focus shows its focus ring inside the panel; the
+    ring used to be cut off by the panel edge. Each position button's visible label is part of its name in every
+    interface language (Chinese now writes 反手 throughout the Reverse flow and 止盈止损 in the phone TP/SL names;
+    the French, Spanish and Arabic market buttons say their own long and short words; Russian, Hindi, Indonesian
+    and Portuguese names were adjusted).
+  - After you confirm Market Close, keyboard focus returns to the row's Market Close button on both surfaces
+    instead of being lost; while the row closes, its Limit, Market and Reverse buttons on desktop and its Market
+    Close button on the phone stay focusable but inactive.
+  - In Arabic, position values stay in one piece on both surfaces and in the share card, as do the Funding tab's
+    payments, the amounts and prices in the isolated-margin and TP/SL dialogs, and the estimated profit, loss
+    and Risk/Reward amounts of the TP/SL fields in the TP/SL dialog and the order form, and each desktop column
+    lines up with its header. Arabic order, trade and position counts use the dual and the other plural forms
+    the count needs, and Hindi writes margin, long, short and the close buttons in Devanagari.
+  - The phone cards respond to a press on every control, Limit Close, Market Close and Reverse have 44px tap targets,
+    and `PNL (ROE %)` is translated as one phrase. Phone position filters stay set when switching account tabs or
+    between Markets and Trade and while the wallet reconnects to the same account, expanded position cards stay open
+    through such a reconnect, and an open PnL share card no longer restarts when the positions list reloads, goes
+    stale or fails to load. The phone filter row is no longer rebuilt when the list empties, reloads or fills again,
+    so its scroll position is kept, and keyboard focus stays on a filter while the list empties or fills again (the
+    filters are disabled while the list reloads, as before). The desktop PnL percentage mode is kept when switching
+    account tabs.
+  - The isolated-margin target-leverage hint is one translatable sentence.
+- Link mobile device offers the QR only after Hyperliquid answers the Mobile Agent approval with its documented
+  acknowledgement (`{"status":"ok","response":{"type":"default"}}`). The pinned SDK also resolves other answers,
+  including `{}`, as success; such an answer now shows that the request status could not be confirmed, offers no QR
+  and lets the user approve again.
+- Disconnecting in one tab no longer lets another tab's session-only trading key (`Stay Connected` off) come back
+  after the same wallet logs in again. Each verified disconnect retires the session-only keys that other tabs of this
+  browser still hold for that owner, so the next connection there approves a new Agent; `Stay Connected` keys,
+  which every tab shares, behave as before.
+- A staking request signed by a wallet other than the account's owner no longer blocks new Vault and Staking actions.
+  The request was discarded before it was sent, yet the Staking page reported its outcome as unknown and kept the
+  `Pending funds operation` notice: unless matching history and balance changes turned up, Vault and Staking
+  submissions for that account on that network stayed blocked until the user chose `Clear record`. It now reports
+  `Request not submitted` and clears the record, as it already did when the start deadline passed or the session was
+  replaced just before sending. If clearing the record itself fails, the notice stays and `Clear record` still works.
+- A staking request whose failed response reads like a wallet rejection (a gateway error page saying "User
+  rejected", for example) is no longer reported as rejected in the wallet. The request had already been sent, so the
+  Staking page now checks history and balances read-only, as it does after any other transport failure: it reports
+  success when they match and otherwise ends unknown and keeps the `Pending funds operation` notice, instead of
+  clearing it and allowing a second submission.
+- On the phone, an order or TWAP you have already confirmed is no longer dropped when you switch to Markets or
+  Account before it is sent. The order form stays behind the other tab, so the final check before sending no longer
+  treats the switch as a closed form, and the notification no longer says the order's market does not match. If the
+  form really closes first (for example because the market changed), the order is not sent and the notification says
+  so in every interface language.
+- The mobile trade header shows `0` until a valid quote arrives. Order book placeholders align with live
+  prices and sizes, and the grouping selector waits for available options. Open order and TWAP counts
+  wait for their own first snapshots.
+- Mobile margin and leverage controls show confirmed account settings and keep an open draft while account
+  data refreshes or resubscribes; a wallet reconnect still discards it. While the first trading
+  authorization check loads, the mobile order button keeps the selected direction; afterwards Enable
+  Trading stays available as on desktop, including while a check refreshes or has failed.
+- Mobile order receipts appear in a lane below the header that moves the page down instead of covering it,
+  including on a scrolled dashboard page. The lane does not resize while a pointer is pressed outside the
+  price chart, or between a tap and its click, so a press lands on the control where it started. (Superseded on
+  2026-12-05: receipts now float over the header and the lane is gone; see Changed above.) A verified
+  single-position market close shows its filled quantity inline. Timed notifications keep their remaining
+  reading time while covered, in the background, or focused with the keyboard.
+- The page scrolls again when the pointer rests on an order notification whose text fits. The notification's text
+  areas kept the mouse wheel to themselves even when they had nothing to scroll; they now do so only while their
+  content overflows.
+- On desktop the page scrolls again while the pointer is over the order form. In Chrome 144 and later a scroll
+  that started there did nothing unless the form itself had something to scroll. A form that is taller than its
+  panel still scrolls inside the panel first.
+- The desktop order form shows the selected advanced order type and the margin, leverage and account cards in
+  full in every interface language at 1440 and 1100px. The three order-type tabs and the three cards stay equal
+  unless one label needs more room, the take-profit types use the same short names as the phone (`TP Market`,
+  `TP Limit`; French, Vietnamese and Arabic now shorten them too), and the full name stays in the menu and the tab's
+  title. The active tab's underline no longer slides between tabs.
+- The phone order form shows the whole order-type name in every interface language at 320, 375 and 390px
+  wide; it used to cut off `Stop Market` and both take-profit types even in English. The name now takes the
+  room left by the margin and leverage buttons and wraps onto a second line when needed; the two take-profit
+  types read `TP Market` / `TP Limit` on that button (and the matching short form in Spanish, Portuguese,
+  Russian, Indonesian and Hindi), while the menu and every other screen keep the full names.
+- The Portfolio page's fee-market, period and account-scope selects no longer cut off their value in French,
+  Russian, Japanese, Spanish, Portuguese, Turkish, Vietnamese or Indonesian (and the account scope in English at
+  medium desktop widths); summary amounts no longer break in the middle of the number; in Arabic the
+  performance chart's date labels stay inside the chart. On phones the fee card's market select moves
+  under the card's title when the two do not fit side by side, so it stays inside the card and the page
+  does not scroll sideways on a 320px phone; desktop widths keep both on one row.
+- Send no longer accepts a HyperCore system address as its destination (`0x2222…2222` for HYPE, or
+  `0x2000…` followed by a token index, in any letter case). Those addresses move tokens to HyperEVM, and
+  Hyperliquid's guide says assets other than HYPE sent to `0x2222…` are lost; Send only moves funds
+  between Hyperliquid accounts. The destination field explains why and Send stays disabled from the
+  Perps, Spot and unified Trading accounts, and the last check before signing refuses such a destination
+  and reports that nothing was sent. The official terminal still lets a token go to its own system
+  address from its Send dialog; this terminal has no HyperEVM transfer dialog yet, so it refuses that
+  case too. Withdrawals, which go to another chain, are unchanged.
+- An external-wallet CCTP deposit that ends the deposit dialog in "Deposit status unknown" keeps one
+  notification: when the deposit is later verified, failed or settled as unknown, that result replaces
+  the unknown notice in place instead of appearing next to it. A notice that was dismissed is not shown
+  again until the result changes.
+- Spot Swap no longer signs a price past the 1% slippage tolerance. The protection price used to be
+  rounded to the market's tick only when the order was built, so a buy could round up (for example
+  0.0005151 to 0.00052) and spend more than the quote checked against the balance; it is now rounded
+  toward the user (down for a buy, up for a sell) before the quote is computed, the same price sizes
+  the depth, the maximum spend and the order, and the last check before signing refuses an order
+  whose maximum spend (price times size for a buy, the size for a sell) exceeds the confirmed maximum
+  or the balance of the token it spends.
+- A Vault deposit or withdrawal is reconciled against the whole ledger window, not only its first
+  page: on a busy account the new transfer could sit on the second page, so the result stayed
+  unconfirmed even after the Vault changed. The window is read to its end however many entries the
+  exchange puts on a page. A ledger that cannot be read completely now stops the
+  request before signing and keeps the pending record after signing. A record saved by an earlier
+  version is no longer confirmed automatically, because its baseline holds only the first page; it
+  stays pending until it is checked and cleared by hand.
+- While a Vault deposit or withdrawal runs its checks after Confirm, Close and Back now work at once
+  until the request's pending record is saved, the last step before signing: they cancel the checks,
+  including the ledger read they started, where they used to do nothing until the checks ended. The
+  checks also stop 15 seconds after the click, the limit that already applied to the signature, and
+  the review then says that nothing was signed or sent instead of waiting for a slow, rate-limited or
+  offline read.
+- Close All and other multi-order confirmations no longer let an older order status replace a newer
+  one: a late reply that said an order was still open could undo its confirmed fill and leave the
+  whole batch unconfirmed. A final status never goes back to open, reports carrying an exchange
+  status time are ordered by it, and a repeated status still moves that time forward.
+- The funding chart and the deposits and withdrawals list now share the per-minute history budget
+  with the exports, and that budget reserves a request's weight when it lets it through and releases
+  it only for that request, so reads that start together can no longer pass one check and exceed it.
+- Reconnects of the shared WebSocket now count against the same per-minute connection budget as the
+  order-book connections. A recovery still starts at once while there is room; a tab whose network
+  kept dropping could otherwise open more new connections a minute than Hyperliquid allows.
+- On a 320px phone in Russian or Turkish, the Start Price and End Price fields of a Scale order no
+  longer shrink to a few pixels next to their long labels: the input keeps at least 48px and the
+  label ends with an ellipsis, with its full name in a tooltip.
+- An external-wallet CCTP deposit that was sped up in the wallet while the deposit dialog stayed open
+  reports "Deposit submitted to Hyperliquid" once the dialog closes. When the dialog's own wait for the
+  original transaction timed out after the replacement had already been verified, it used to show
+  "Deposit status unknown" and delete the tracked deposit, so the verified result never followed. The
+  dialog now also finds the tracked deposit when the wallet returned the transaction hash in upper case.
+- A scale order sized in USD no longer sends levels that cost more than the amount typed. When no
+  whole-lot size splits into levels within that amount, the form says "Order value exceeds the amount
+  entered" and blocks the order instead of sending the larger size; submission re-checks the signed
+  levels against the amount, including when the confirmation is skipped.
+- Switching the order size between the base token and USD now converts the exact quantity instead of
+  a rounded number, so a very large quantity (past about 9 quadrillion units) can no longer come back
+  one unit larger than the one entered.
+- A scale order's start or end price that is not on the market's tick is now rejected in the form
+  with a valid example inside the range, as limit prices already were, instead of being rounded past
+  the range or to a different price than the confirmation showed.
+- A position TP/SL limit (execution) price that is not on the market's tick is now rejected with a
+  valid example instead of being rounded to a worse price when sent; nothing is cancelled or placed
+  while it is off the tick.
+- A CCTP deposit whose wallet never returned a transaction hash keeps blocking another deposit until
+  Arbitrum shows that its authorization can no longer execute. The block used to lift when the
+  device clock passed the authorization's expiry, so a device whose clock ran ahead of the chain
+  could sign a second deposit while the first could still go through.
+- Adding a take profit to a position no longer cancels and re-places an existing market stop loss
+  that another terminal created with a slightly different protection price.
+- A TWAP is reported started, finished or terminated only by the TWAP id the exchange returned for
+  it. A later ending in the history now wins over an earlier activation or a lagging active list,
+  and a TWAP with the same settings started elsewhere is no longer claimed as this order; without a
+  returned id the order is reported unconfirmed instead. An ending that arrives while the terminal
+  waits for another tab is reported instead of "started".
+- A TWAP termination whose result was unknown is no longer reported as Terminated, or as finished before it
+  could be terminated, when the newest second of the TWAP's history lists two different endings and no later
+  entry settles it; it then stays unconfirmed.
+- An order modification whose request timed out is no longer reported as Modified when the original
+  order simply filled down to the requested size. Modifications follow the order id the exchange
+  returns, and a modification that filled at once is reported as filled, or as partially filled when
+  the exchange reports less than the requested size. A modification is no longer called gone or
+  changed from open orders received before its confirmation timed out, and cancelling the original
+  order id no longer reports the replacement order as canceled while it is still open.
+- Builder fee approval: two tabs of the same account no longer each ask the wallet to approve the same
+  builder fee. Approvals for one network, account and builder now wait for each other, and the second
+  re-reads the approved amount and signs nothing when it is already approved. Browsers without the Web
+  Locks API cannot approve the builder fee, as they already cannot run funds actions. While one tab's
+  approval is still open in the wallet, another tab says so instead of asking again; once that tab is
+  closed, the next approval re-reads the approved amount and continues.
+- API wallet authorization and removal report a request that never reached Hyperliquid as not sent. Terms not
+  accepted, an account that may not trade, a legal check that timed out, was rate limited or ran offline, a
+  signature from another account, a wallet that changed while it signed or a signing failure used to start eight
+  verification reads and end with "may have succeeded"; parameters the SDK rejected before signing and the
+  signing deadline used to show "Hyperliquid rejected the request". All of them now return the dialog to the
+  review with the reason, and the same key can be signed again. Only Hyperliquid's own rejection keeps the
+  "Hyperliquid rejected the request" result, and a request that reached the network is verified even when its
+  error reads like a rejection in the wallet.
+- A reconnect of the same wallet while the session resolves no longer clears the API wallet dialog: the review,
+  the one-time key and an approval waiting in the wallet stay. An approval the wallet answers after the session
+  settles reaches its result; one it answers before is not sent and returns to the review. Confirm is disabled
+  during the reconnect, and a preflight that finishes during it signs nothing. When a signed-in session loses its
+  wallet without another account appearing, only a successful authorization whose key is not yet saved stays,
+  until it is downloaded and confirmed; every other stage, including an approval already sent, is still cleared.
+  Another account, another network, an Agent-only session or signing out clears the key at once.
+- API wallet verification reads no longer pause while offline. Each read before and after signing asks
+  Hyperliquid directly and stops after ten seconds, so an authorization or removal always reaches its result or
+  "status unknown".
+- A trading connection, Enable, API wallet authorization or removal, or Link mobile device confirmed while offline
+  now fails at once with the existing message. If the connection came back within a few seconds, the old
+  click could still open the wallet approval; you now confirm again once you are online.
+- TWAP confirmation never reports success it cannot prove: a TWAP that was terminated is no longer shown
+  as started when its history also lists the earlier start; a TWAP without a returned ID stays unconfirmed
+  once its two-minute window has passed instead of being matched to a later TWAP with the same
+  parameters; and a full or failing browser storage no longer loops the page or confirms one TWAP twice.
+- TWAP: while confirming a new TWAP waits for another tab to release the market's order lock, the
+  two-minute confirmation limit still applies, so the notification turns to unconfirmed instead of
+  staying on confirming. Another tab of the same account and network can take over and confirm a TWAP
+  whose exchange ID was saved; without that ID the notification becomes unconfirmed at the deadline, or on
+  the first check after a request that was still being sent returns.
+- TWAP: a later TWAP with the same market, side, size and duration no longer marks an earlier TWAP whose
+  result was unknown as created. When the exchange returns the TWAP's ID it is kept and used to confirm
+  that exact TWAP, also after a reload once the ID was saved before the page closed. Without an ID the
+  TWAP is not matched by its parameters, not even on the page that submitted it, and stays unconfirmed.
+- Open Orders on desktop and phones: while the market catalog is loading, unavailable, paused or not yet
+  able to say that the order's market is missing, the edit buttons are disabled instead of answering
+  "Market metadata changed". That message now appears only when the catalog can confirm that the
+  market is gone; an order whose market is already in a partly loaded catalog can be edited.
+- Desktop Open Orders: `Cancel selected` is disabled while another cancellation is still pending, as
+  `Cancel all` already was. It used to stay enabled and a click did nothing.
+- Offline start after a release on a nearly full device: when storing the new page shell ran out of space,
+  the service worker emptied its asset cache and then recorded the new startup scripts as cached without
+  fetching them, so a later offline start could load the new shell without its entry script. It now fetches
+  and checks them first, and keeps trying on later visits until they are stored, also after a restart of the
+  service worker. When even the retried shell does not fit, the previous shell's assets are fetched back so
+  the shell left in the cache can still start offline.
+- Market Close and Reverse on a position whose market has a running TWAP now say that a TWAP is
+  active, as Close All already did, instead of "Another order for this market is still being
+  confirmed.", which suggested that waiting would help. Nothing is sent in either case.
+- On a phone, a position card's PnL and return no longer break in the middle of a number: they have
+  their own row under the market and size, with the share button at its end.
+- Exporting a long funding, trade, TWAP fill or deposit and withdrawal history, or opening the
+  funding history page of a large account, no longer uses up the per-IP request budget that orders
+  and cancels share: within a tab these downloads now pace themselves together, leaving part of
+  that budget free, and can take a few minutes for a large history.
+- In the desktop account panel, the position actions (Limit, Market, Reverse) and the order
+  history's time, price, status and update time have room for their longest translations, so
+  Vietnamese, French, Turkish, Spanish, Portuguese, Japanese and Traditional Chinese text no longer
+  runs into the next column. The order history keeps fitting a 1440px window without scrolling
+  sideways.
+- The desktop order book and Recent Trades column headings no longer cut off a unit of up to four letters
+  (such as USDC or HYPE) at the default 1421px layout. Spanish, Indonesian, Turkish, Russian and Arabic use a short form in these columns
+  only (`Tam.`, `Ukr.`, `Mik.` / `Top.`, `Разм.`, `إجمالي`), and other screens keep the full word. Two
+  cases were still cut when measured with the earlier interface font (Inter). Vietnamese `Lượng` in the
+  order book size column, with USDC as the unit, was less than 1.7px short at panel widths above 261px
+  and up to 266px. Arabic `إجمالي` in the order book total column, with USDC as the unit, was cut on
+  Linux at the default 1421px layout, because the interface fonts have no Arabic letters and the Linux
+  system font draws them wider than macOS does. Since the terminal moved to IBM Plex Sans, both fit at
+  the widths the browser test samples (261.5, 262 and 263px) on macOS and on Linux. When you narrow the panel to 261px or less, the
+  headings drop the unit and keep the whole word, instead of cutting it off. Before, the unit was only
+  dropped at 239px or less. Symbols longer than four letters still shorten after the full word.
 - The Circle deposit limits, the referral code volume threshold and the leaderboard exclusion rule
   now follow the number-format setting (for example `10.000.000 USDC` or `10 000 000 USDC`), in the
   deposit form, in its error messages and notifications, and on the Referrals and Leaderboard pages.
@@ -303,8 +710,9 @@ changes, not evidence that a build has been deployed or accepted on real devices
   and recovers it on the next run after an interruption.
 - An external-wallet deposit whose wallet returned no transaction hash (for example after a
   disconnect) now blocks another deposit signature for the same account and network, across
-  reloads and tabs, until the wallet's earlier authorization is shown to be used or has expired (at
-  most one hour). A rejection in the wallet still allows an immediate retry.
+  reloads and tabs, until the wallet's earlier authorization is shown to be used or has expired
+  (about one hour; since 2026-12-01 the expiry is read from Arbitrum, so the block lasts while
+  Arbitrum cannot be reached). A rejection in the wallet still allows an immediate retry.
 - A deposit that the wallet sped up is now followed through the transaction that actually used the
   authorization, and one that was cancelled or dropped is settled once its authorization expires,
   instead of waiting on the original hash for up to 30 days.

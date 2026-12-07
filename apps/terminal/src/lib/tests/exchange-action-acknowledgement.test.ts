@@ -9,7 +9,9 @@ import { isAmbiguousExchangeActionError } from "@/lib/errors/format";
 
 const DESTINATION = "0x2222222222222222222222222222222222222222";
 const ACKNOWLEDGED = { status: "ok", response: { type: "default" } };
-const FUNDS_METHODS = [
+const DEFAULT_ACKNOWLEDGED_METHODS = [
+	"approveAgent",
+	"approveBuilderFee",
 	"sendAsset",
 	"sendToEvmWithData",
 	"spotSend",
@@ -29,6 +31,8 @@ function createClient(answer: unknown) {
 describe("exchange action acknowledgement", () => {
 	it("is needed because the pinned SDK resolves an undocumented answer as success", async () => {
 		const client = createClient({});
+		await expect(client.approveAgent({ agentAddress: DESTINATION, agentName: "Mobile QR" })).resolves.toEqual({});
+		await expect(client.approveBuilderFee({ builder: DESTINATION, maxFeeRate: "0.01%" })).resolves.toEqual({});
 		await expect(client.withdraw3({ destination: DESTINATION, amount: "2" })).resolves.toEqual({});
 		await expect(client.usdClassTransfer({ amount: "2", toPerp: true })).resolves.toEqual({});
 		await expect(
@@ -36,7 +40,7 @@ describe("exchange action acknowledgement", () => {
 		).resolves.toEqual({});
 	});
 
-	it.each(FUNDS_METHODS)("accepts the documented acknowledgement of %s", (method) => {
+	it.each(DEFAULT_ACKNOWLEDGED_METHODS)("accepts the documented acknowledgement of %s", (method) => {
 		expect(() => assertExchangeActionAcknowledged(method, ACKNOWLEDGED)).not.toThrow();
 	});
 
@@ -47,8 +51,8 @@ describe("exchange action acknowledgement", () => {
 		["an ok status without a response", { status: "ok" }],
 		["another response type", { status: "ok", response: { type: "order", data: {} } }],
 		["an unknown status", { status: "pending", response: { type: "default" } }],
-	])("reports %s as an unknown outcome for every funds method", (_case, answer) => {
-		for (const method of FUNDS_METHODS) {
+	])("reports %s as an unknown outcome for every method requiring the default acknowledgement", (_case, answer) => {
+		for (const method of DEFAULT_ACKNOWLEDGED_METHODS) {
 			let thrown: unknown;
 			try {
 				assertExchangeActionAcknowledged(method, answer);
