@@ -944,6 +944,128 @@ for (const locale of ["English", "العربية"]) {
 	});
 }
 
+const UNIT_FOCUS_STATES = ["editable", "read-only", "disabled"] as const;
+
+function unitField(page: Page, state: string) {
+	const input = page.locator(`[data-unit-state="${state}"] input`);
+	return { input, unit: input.locator("xpath=following-sibling::span[1]") };
+}
+
+async function setLongUnit(page: Page, long: boolean) {
+	const { unit } = unitField(page, "editable");
+	if (long !== (await unit.textContent())?.includes("VERY-LONG")) await scriptClick(page, "Toggle long symbol");
+	await expect.poll(async () => (await unit.getAttribute("title")) ?? "").toMatch(long ? /VERY-LONG/ : /^$/);
+}
+
+/** Presses the centre of a field's unit (the pointer, or a tap) and reports whether the field's input took focus. */
+async function pressUnit(page: Page, state: string, input: "mouse" | "touch" = "mouse") {
+	const field = unitField(page, state);
+	await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
+	const box = await field.unit.boundingBox();
+	if (!box) throw new Error(`missing ${state} unit`);
+	const point = { x: box.x + box.width / 2, y: box.y + box.height / 2 };
+	if (input === "touch") await page.touchscreen.tap(point.x, point.y);
+	else await page.mouse.click(point.x, point.y);
+	return field.input.evaluate((node) => document.activeElement === node);
+}
+
+test("gives a press on a clipped unit the result a press on an unclipped unit has, for editable, read-only and disabled inputs", async ({
+	page,
+}) => {
+	await page.setViewportSize({ width: 320, height: 700 });
+	await page.goto("/account-actions.html?surface=suffix&part=unit-focus");
+	const columns: Record<"unclipped" | "clipped", boolean[]> = { unclipped: [], clipped: [] };
+	for (const long of [false, true]) {
+		await setLongUnit(page, long);
+		for (const state of UNIT_FOCUS_STATES) columns[long ? "clipped" : "unclipped"].push(await pressUnit(page, state));
+	}
+	expect(columns.unclipped).toEqual([true, true, false]);
+	expect(columns.clipped).toEqual(columns.unclipped);
+	for (const state of UNIT_FOCUS_STATES) await expect(unitField(page, state).input).toHaveValue("0.1234");
+});
+
+test("keeps forwarding a press on a clipped unit after the same field remounts its unit", async ({ page }) => {
+	await page.setViewportSize({ width: 320, height: 700 });
+	await page.goto("/account-actions.html?surface=suffix&part=unit-focus");
+	await setLongUnit(page, true);
+	const focused: boolean[] = [];
+	for (let press = 0; press < 3; press += 1) {
+		if (press > 0) await scriptClick(page, "Toggle label");
+		await expect.poll(async () => (await unitField(page, "editable").unit.getAttribute("title")) ?? "").toMatch(/VERY-LONG/);
+		focused.push(await pressUnit(page, "editable"));
+	}
+	expect(focused).toEqual([true, true, true]);
+});
+
+test("focuses the input from a tap on its unit, short, clipped and short again", async ({ browser }) => {
+	const context = await browser.newContext({
+		baseURL: test.info().project.use.baseURL,
+		viewport: { width: 320, height: 700 },
+		hasTouch: true,
+		isMobile: true,
+	});
+	const page = await context.newPage();
+	try {
+		await page.goto("/account-actions.html?surface=suffix&part=unit-focus");
+		const focused: boolean[] = [];
+		for (const long of [false, true, false]) {
+			await setLongUnit(page, long);
+			focused.push(await pressUnit(page, "editable", "touch"));
+		}
+		expect(focused).toEqual([true, true, true]);
+	} finally {
+		await context.close();
+	}
+});
+
+test("gives a press during a closing dialog's exit the same result on the input, an unclipped unit and a clipped unit", async ({
+	page,
+}) => {
+	test.setTimeout(120_000);
+	await page.setViewportSize({ width: 1363, height: 852 });
+	await page.goto("/account-actions.html?surface=suffix&part=unit-focus");
+	const cdp = await page.context().newCDPSession(page);
+	await cdp.send("Animation.enable");
+	const popup = page.locator('[role="dialog"]');
+	const results: Record<string, { ending: boolean; focused: boolean; value: string }> = {};
+	for (const [name, long, target] of [
+		["input", false, "input"],
+		["unclipped unit", false, "unit"],
+		["clipped unit", true, "unit"],
+	] as const) {
+		await setLongUnit(page, long);
+		await cdp.send("Animation.setPlaybackRate", { playbackRate: 1 });
+		await page.getByRole("button", { name: "Open unit dialog", exact: true }).click();
+		await expect(popup).toBeVisible();
+		await expect(popup).not.toHaveAttribute("data-starting-style", "");
+		const field = unitField(page, "dialog");
+		await expect.poll(async () => (await field.unit.getAttribute("title")) ?? "").toMatch(long ? /VERY-LONG/ : /^$/);
+		const box = await (target === "input" ? field.input : field.unit).boundingBox();
+		if (!box) throw new Error(`missing ${name}`);
+		const point =
+			target === "input" ? { x: box.x + 20, y: box.y + box.height / 2 } : { x: box.x + box.width / 2, y: box.y + box.height / 2 };
+		await cdp.send("Animation.setPlaybackRate", { playbackRate: 0.005 });
+		await popup.getByRole("button", { name: "Close", exact: true }).click();
+		await expect(popup).toHaveAttribute("data-ending-style", "");
+		await page.mouse.click(point.x, point.y);
+		results[name] = await page.evaluate(() => {
+			const dialog = document.querySelector('[role="dialog"]');
+			const input = dialog?.querySelector<HTMLInputElement>('[data-unit-state="dialog"] input');
+			return {
+				ending: dialog?.hasAttribute("data-ending-style") ?? false,
+				focused: input != null && document.activeElement === input,
+				value: input?.value ?? "",
+			};
+		});
+		await cdp.send("Animation.setPlaybackRate", { playbackRate: 1 });
+		await expect(popup).toHaveCount(0);
+	}
+	for (const reading of Object.values(results)) expect(reading).toMatchObject({ ending: true, value: "0.1234" });
+	expect(results["clipped unit"].focused).toBe(results["unclipped unit"].focused);
+	expect(results["unclipped unit"].focused).toBe(results.input.focused);
+	test.info().annotations.push({ type: "exit-focus", description: JSON.stringify(results) });
+});
+
 for (const width of [320, 375, 390]) {
 	for (const locale of ["English", "العربية"]) {
 		test(`keeps every Bridge amount whole, left to right and the Continue button in place in ${locale} at ${width}px`, async ({
@@ -1177,8 +1299,11 @@ for (const viewport of [
 		await cdp.send("CSS.forcePseudoState", { nodeId, forcedPseudoClasses: [] });
 		await page.mouse.move(1, 1);
 		const left = await read();
+		await page.keyboard.press("Tab");
+		await expect(dialog.locator("[data-suffix-layout] > button")).toBeFocused();
+		const maxFocused = await read();
 		expect(rest.overlap).toBe(false);
 		expect(rest.gap).toBeGreaterThanOrEqual(0);
-		expect({ focused, hovered, left }).toEqual({ focused: rest, hovered: rest, left: rest });
+		expect({ focused, hovered, left, maxFocused }).toEqual({ focused: rest, hovered: rest, left: rest, maxFocused: rest });
 	});
 }

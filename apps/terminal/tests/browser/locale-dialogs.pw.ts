@@ -355,6 +355,8 @@ async function readCloseSizeSuffix(page: Page, testId: string) {
 
 /** The Limit Close price field's Mid action, by language (catalog `Mid`). */
 const MID_LABEL = { en: "Mid", ar: "المتوسط", vi: "Giá giữa", zh: "中间价" } as const;
+/** The fixture's SMALL2000 mid (`2234.56`, account-tables.browser.tsx) as the Limit Close price field writes it at the market's price precision. */
+const SMALL2000_MID_PRICE = "2234.6";
 /** The isolated-margin dialog's unit per mode tab: the collateral code (amount), then the leverage sign (target). */
 const MARGIN_SUFFIXES = ["USDC", "×"] as const;
 
@@ -410,8 +412,7 @@ for (const width of [320, 375, 390, 1440]) {
 					await price.fill("1");
 					await price.blur();
 					await page.getByRole("dialog").getByRole("button", { name: MID_LABEL[locale], exact: true }).click();
-					await expect(price, `${locale} Mid fills the price`).not.toHaveValue("1");
-					await expect(price, `${locale} Mid fills the price`).toHaveValue(/^\d+(?:\.\d+)?$/);
+					await expect(price, `${locale} Mid fills the price`).toHaveValue(SMALL2000_MID_PRICE);
 				}
 				await closePopups(page);
 			}

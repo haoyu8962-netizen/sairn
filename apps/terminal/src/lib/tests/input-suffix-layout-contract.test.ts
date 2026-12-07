@@ -62,7 +62,8 @@ const BARE_EXCEPTIONS: ReadonlyArray<{ file: string; detail: string; count: numb
 
 const FIXED_END_PADDING =
 	/(^|[\s:])(!?(pr|pe)-\S+|!p[xytrblse]?-\S+|p[xytrblse]?-\S+!|!?\[padding(-right|-inline-end|-inline|-x)?:[^\]]*\]!?)(?=\s|$)/u;
-const ABSOLUTE = /(^|\s)([^\s:]+:)*!?absolute!?(?=\s|$)/u;
+/** An out-of-flow position class under any variant prefix: `absolute`, `fixed`, or `[position:absolute|fixed]`. */
+const OUT_OF_FLOW = /(^|\s)([^\s:]+:)*!?(absolute|fixed|\[position:(absolute|fixed)\])!?(?=\s|$)/u;
 
 interface Finding {
 	file: string;
@@ -190,22 +191,35 @@ function readPartialClass(opening: ts.JsxOpeningLikeElement): { literals: string
 }
 
 /** How a sibling is positioned: absolute by class (any variant) or inline style, unreadable, or not absolute. */
-function siblingPosition(opening: ts.JsxOpeningLikeElement): "absolute" | "unreadable" | null {
+/** How a sibling's inline `style` positions it: out of flow, unreadable, or not positioned by the style. */
+function stylePosition(opening: ts.JsxOpeningLikeElement): "absolute" | "unreadable" | null {
 	const style = findAttribute(opening, "style");
-	if (style) {
-		const expression = attributeExpression(style);
-		if (!expression || !ts.isObjectLiteralExpression(expression)) return "unreadable";
-		for (const property of expression.properties) {
-			if (!ts.isPropertyAssignment(property)) return "unreadable";
-			if (property.name.getText().replace(/["']/gu, "") !== "position") continue;
-			if (!ts.isStringLiteral(property.initializer)) return "unreadable";
-			if (property.initializer.text === "absolute" || property.initializer.text === "fixed") return "absolute";
+	if (!style) return null;
+	const expression = attributeExpression(style);
+	if (!expression || !ts.isObjectLiteralExpression(expression)) return "unreadable";
+	let unreadable = false;
+	for (const property of expression.properties) {
+		if (!ts.isPropertyAssignment(property)) {
+			unreadable = true;
+			continue;
 		}
+		if (property.name.getText().replace(/["']/gu, "") !== "position") continue;
+		if (!ts.isStringLiteral(property.initializer)) unreadable = true;
+		else if (property.initializer.text === "absolute" || property.initializer.text === "fixed") return "absolute";
 	}
-	if (opening.attributes.properties.some((attribute) => ts.isJsxSpreadAttribute(attribute))) return "unreadable";
-	const { literals, unreadable } = readPartialClass(opening);
-	if (literals.some((literal) => ABSOLUTE.test(literal))) return "absolute";
 	return unreadable ? "unreadable" : null;
+}
+
+/**
+ * How a sibling is positioned. Known out-of-flow evidence (a class under any variant, an arbitrary `[position:…]`
+ * class, an inline `position`) is collected first and wins over anything unreadable beside it.
+ */
+function siblingPosition(opening: ts.JsxOpeningLikeElement): "absolute" | "unreadable" | null {
+	const { literals, unreadable: classUnreadable } = readPartialClass(opening);
+	const style = stylePosition(opening);
+	if (literals.some((literal) => OUT_OF_FLOW.test(literal)) || style === "absolute") return "absolute";
+	const spread = opening.attributes.properties.some((attribute) => ts.isJsxSpreadAttribute(attribute));
+	return classUnreadable || style === "unreadable" || spread ? "unreadable" : null;
 }
 
 function strongestPosition(
@@ -503,6 +517,21 @@ describe("input suffix layout contract", () => {
 			"an inline absolute sibling",
 			'<div><input className="pr-[124px]" /><span style={{ position: "absolute" }}>USDC</span></div>',
 			"input padded, sibling absolute @ unanchored",
+		],
+		[
+			"a known absolute class beside an unreadable style",
+			'<div data-bridge-slot="usd-amount"><span className={cn(size, "absolute right-0")} style={{ ...{ color: "inherit" } }}>$</span><input className={cn(size, "h-11")} /></div>',
+			"input unreadable, sibling absolute @ data-bridge-slot=usd-amount",
+		],
+		[
+			"an arbitrary position property",
+			'<div data-bridge-slot="usd-amount"><span className={cn(size, "[position:absolute]")}>$</span><input className={cn(size, "h-11")} /></div>',
+			"input unreadable, sibling absolute @ data-bridge-slot=usd-amount",
+		],
+		[
+			"a fixed sibling",
+			'<div data-bridge-slot="usd-amount"><span className={cn(size, "fixed right-0")}>$</span><input className={cn(size, "h-11")} /></div>',
+			"input unreadable, sibling absolute @ data-bridge-slot=usd-amount",
 		],
 		[
 			"an important start padding",

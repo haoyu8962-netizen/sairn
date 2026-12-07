@@ -1,8 +1,10 @@
+import { AdaptiveModal, ModalContent, ModalHeader, ModalTitle } from "@sairn/ui";
 import { useState } from "react";
 import { PositionCloseSizingControls } from "@/components/trade/positions/position-close-sizing-controls";
 import { AmountEntryScreen } from "@/components/trade/tradebox/bridge/amount-entry-screen";
 import { PoweredByLiFi } from "@/components/trade/tradebox/bridge/shared-ui";
 import { FundsActionRecoveryHost } from "@/components/funds-action/funds-action-recovery-host";
+import { NumberInput } from "@/components/ui/number-input";
 import { Toaster } from "@/components/ui/sonner";
 import type { BridgeToken } from "@/lib/lifi/use-balances";
 
@@ -49,11 +51,63 @@ function seedRecoveryMarker(kind: keyof typeof RECOVERY_AMOUNTS) {
 	localStorage.setItem("sairn.funds_action.pending.v1", JSON.stringify([marker]));
 }
 
+const UNIT_STATES = ["editable", "read-only", "disabled"] as const;
+
+/**
+ * One `NumberInput` per input state with the same unit, a label toggle that remounts the editable field's unit node,
+ * and a centred `AdaptiveModal` holding a field, so a press on a clipped unit can be compared with a press on an
+ * unclipped one (which falls through to the input) in every state, including the dialog's exit transition.
+ */
+function UnitFocusFixture() {
+	const [longSymbol, setLongSymbol] = useState(false);
+	const [labelled, setLabelled] = useState(false);
+	const [open, setOpen] = useState(false);
+	const symbol = longSymbol ? LONG_SYMBOL : SHORT_SYMBOL;
+	return (
+		<div className="mx-auto w-[288px] space-y-4 bg-modal p-4" data-fixture-surface="unit-focus">
+			<button type="button" onClick={() => setLongSymbol(!longSymbol)}>
+				Toggle long symbol
+			</button>
+			<button type="button" onClick={() => setLabelled(!labelled)}>
+				Toggle label
+			</button>
+			<button type="button" onClick={() => setOpen(true)}>
+				Open unit dialog
+			</button>
+			{UNIT_STATES.map((state) => (
+				<div key={state} className="w-[176px]" data-unit-state={state}>
+					<NumberInput
+						aria-label={state}
+						value="0.1234"
+						onChange={noop}
+						suffix={symbol}
+						readOnly={state === "read-only"}
+						disabled={state === "disabled"}
+						label={state === "editable" && labelled ? "Amount" : undefined}
+						className="h-11 px-3"
+					/>
+				</div>
+			))}
+			<AdaptiveModal open={open} onOpenChange={setOpen} presentation="modal">
+				<ModalHeader>
+					<ModalTitle>Unit dialog</ModalTitle>
+				</ModalHeader>
+				<ModalContent>
+					<div className="w-[176px]" data-unit-state="dialog">
+						<NumberInput aria-label="dialog" value="0.1234" onChange={noop} suffix={symbol} className="h-11 px-3" />
+					</div>
+				</ModalContent>
+			</AdaptiveModal>
+		</div>
+	);
+}
+
 export function NumberSuffixFixture() {
 	const [longSymbol, setLongSymbol] = useState(false);
 	const [percent, setPercent] = useState(40);
 	const [sizeInput, setSizeInput] = useState("0.1234");
 	const part = new URLSearchParams(location.search).get("part");
+	if (part === "unit-focus") return <UnitFocusFixture />;
 	if (part === "usdc" || part === "hype") {
 		seedRecoveryMarker(part);
 		return (

@@ -206,6 +206,35 @@ describe("NumberInput suffix layout", () => {
 		expect(document.activeElement).not.toBe(input);
 	});
 
+	function pressUnit(props: { label?: string; readOnly?: boolean; disabled?: boolean }) {
+		(document.activeElement as HTMLElement | null)?.blur();
+		act(() => {
+			root.render(<NumberInput value="1" onChange={vi.fn()} suffix="SMALL2000" {...props} />);
+		});
+		const input = container.querySelector("input") as HTMLInputElement;
+		const suffix = container.querySelector(`[id="${input.id}-suffix"]`) as HTMLElement;
+		input.blur();
+		const press = new MouseEvent("mousedown", { bubbles: true, cancelable: true });
+		suffix.dispatchEvent(press);
+		return { suffix, focused: document.activeElement === input, prevented: press.defaultPrevented };
+	}
+
+	it("keeps forwarding a press on a clipped unit after the same field remounts its unit node", () => {
+		geometry.content = 250;
+		const first = pressUnit({});
+		const labelled = pressUnit({ label: "Amount" });
+		const back = pressUnit({});
+		expect(labelled.suffix).not.toBe(first.suffix);
+		expect(back.suffix).not.toBe(labelled.suffix);
+		expect([first, labelled, back].map((reading) => reading.focused)).toEqual([true, true, true]);
+	});
+
+	it("forwards a clipped unit's press as an unclipped unit's falls through: read-only focuses, disabled does not", () => {
+		geometry.content = 250;
+		expect(pressUnit({ readOnly: true })).toMatchObject({ focused: true, prevented: true });
+		expect(pressUnit({ disabled: true })).toMatchObject({ focused: false, prevented: false });
+	});
+
 	it("moves a wide suffix below the value only when the caller opts in, and back without hysteresis", () => {
 		geometry.content = 200;
 		expect(render("Max: 123,456,789,012,345.12").field.dataset.suffixLayout).toBe("inline");
