@@ -1,7 +1,9 @@
 import { readdirSync, readFileSync } from "node:fs";
 import { dirname, join, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
+import ts from "typescript";
 import { describe, expect, it } from "vitest";
+import { parseCss } from "./harness/css-source";
 
 const TEST_DIR = dirname(fileURLToPath(import.meta.url));
 const SCROLL_CONTAINER_SOURCES = [
@@ -40,23 +42,70 @@ function listSourceFiles(directory: string): string[] {
 	});
 }
 
-// Tailwind 4.1 has no scrollbar utilities (4.3 added them), so a `scrollbar-*` class only works when one of
-// the two stylesheets defines it with `@utility`; the arbitrary `[scrollbar-width:none]` form is not matched.
-const DEFINED_SCROLLBAR_UTILITIES = new Set(
-	STYLESHEETS.flatMap((source) => [...source.matchAll(/@utility\s+(scrollbar-[\w-]+)/g)].map((match) => match[1])),
+// Tailwind 4.1 has no scrollbar utilities (4.3 added them). In the source text of a component, every
+// "scrollbar" must therefore be one of the two arbitrary forms below, written without a variant, or a
+// utility one of the two stylesheets defines with a real `@utility` rule (comments are not read). Anything
+// else, including arbitrary values, other arbitrary properties and names assembled from pieces, fails.
+const DEFINED_SCROLLBAR_UTILITIES = STYLESHEETS.flatMap((source) =>
+	parseCss(source)
+		.atRules.filter((rule) => rule.name === "utility" && rule.params.startsWith("scrollbar-"))
+		.map((rule) => rule.params),
 );
-const SCROLLBAR_CLASS = /(?<![\w[\-/.])(?:[\w-]+:)*(scrollbar-[a-z0-9-]+)(?![\w-])/g;
+const ACCEPTED_SCROLLBAR_TOKENS = [
+	"[scrollbar-width:none]",
+	"[&::-webkit-scrollbar]:hidden",
+	...DEFINED_SCROLLBAR_UTILITIES,
+];
+
+function stringTexts(file: string): string[] {
+	const source = ts.createSourceFile(file, readFileSync(file, "utf8"), ts.ScriptTarget.Latest, true);
+	const texts: string[] = [];
+	const visit = (node: ts.Node) => {
+		if (
+			ts.isStringLiteral(node) ||
+			ts.isNoSubstitutionTemplateLiteral(node) ||
+			ts.isTemplateHead(node) ||
+			ts.isTemplateMiddle(node) ||
+			ts.isTemplateTail(node) ||
+			ts.isJsxText(node)
+		) {
+			texts.push(node.text);
+		}
+		ts.forEachChild(node, visit);
+	};
+	visit(source);
+	return texts;
+}
+
+function unacceptedScrollbarUses(text: string): string[] {
+	const tokens = text.split(/\s+/).filter((token) => token.toLowerCase().includes("scrollbar"));
+	return tokens.filter((token) => !ACCEPTED_SCROLLBAR_TOKENS.includes(token));
+}
 
 describe("scrollbar utility contract", () => {
-	it("uses only scrollbar utilities this Tailwind build defines", () => {
+	it("reads only real @utility rules as definitions", () => {
+		expect(DEFINED_SCROLLBAR_UTILITIES).toEqual([]);
+		expect(unacceptedScrollbarUses("a [scrollbar-width:none] [&::-webkit-scrollbar]:hidden b")).toEqual([]);
+		for (const offender of [
+			"scrollbar-none",
+			"md:scrollbar-thin",
+			"scrollbar-[thin]",
+			"[scrollbar-width:thin]",
+			"dark:[scrollbar-width:none]",
+			"scrollbar-",
+		]) {
+			expect(unacceptedScrollbarUses(`flex ${offender}`), offender).toEqual([offender]);
+		}
+	});
+
+	it("uses only the accepted scrollbar class forms in every component and helper", () => {
 		const files = [...listSourceFiles(SOURCE_ROOT), ...listSourceFiles(UI_SOURCE_ROOT)];
 		expect(files.length).toBeGreaterThan(100);
-		const undefinedUses = files.flatMap((file) =>
-			[...readFileSync(file, "utf8").matchAll(SCROLLBAR_CLASS)]
-				.map((match) => match[1])
-				.filter((utility) => !DEFINED_SCROLLBAR_UTILITIES.has(utility))
-				.map((utility) => `${relative(REPOSITORY_ROOT, file)}: ${utility}`),
+		const offenders = files.flatMap((file) =>
+			stringTexts(file)
+				.flatMap(unacceptedScrollbarUses)
+				.map((token) => `${relative(REPOSITORY_ROOT, file)}: ${token}`),
 		);
-		expect(undefinedUses).toEqual([]);
-	});
+		expect(offenders).toEqual([]);
+	}, 60_000);
 });

@@ -109,6 +109,26 @@ describe("color contrast helpers", () => {
 		}
 	});
 
+	it("composites with the source-over formula at intermediate alphas", () => {
+		expect(compositeOver({ ...WHITE, alpha: 0.5 }, BLACK)).toEqual({ red: 127.5, green: 127.5, blue: 127.5, alpha: 1 });
+		expect(compositeOver({ ...WHITE, alpha: 0.25 }, BLACK)).toEqual({
+			red: 63.75,
+			green: 63.75,
+			blue: 63.75,
+			alpha: 1,
+		});
+		expect(
+			compositeOver({ red: 200, green: 100, blue: 0, alpha: 0.4 }, { red: 0, green: 100, blue: 200, alpha: 1 }),
+		).toEqual({ red: 80, green: 100, blue: 120, alpha: 1 });
+	});
+
+	it("uses the current sRGB linearisation threshold of 0.04045", () => {
+		const betweenThresholds = { red: 0, green: 10.2, blue: 0, alpha: 1 };
+		expect(relativeLuminance(betweenThresholds)).toBeCloseTo((0.7152 * (10.2 / 255)) / 12.92, 15);
+		const aboveThreshold = { red: 0, green: 10.4, blue: 0, alpha: 1 };
+		expect(relativeLuminance(aboveThreshold)).toBeCloseTo(0.7152 * ((10.4 / 255 + 0.055) / 1.055) ** 2.4, 15);
+	});
+
 	it("refuses luminance and compositing onto translucent colors", () => {
 		expect(() => relativeLuminance({ ...WHITE, alpha: 0.5 })).toThrow();
 		expect(() => compositeOver(WHITE, { ...BLACK, alpha: 0.5 })).toThrow();
@@ -121,5 +141,12 @@ describe("color contrast helpers", () => {
 		expect(() => resolveCssVariable([css], ".dark", "--b")).toThrow();
 		const loop = ":root {\n  --a: var(--b);\n  --b: var(--a);\n}";
 		expect(() => resolveCssVariable([loop], ":root", "--a")).toThrow();
+		const repeated = ":root {\n  --a: #111111;\n  --a: #ffffff;\n}";
+		expect(() => resolveCssVariable([repeated], ":root", "--a")).toThrow(/declared 2 times/);
+		const split =
+			"@layer base {\n  :root {\n    --a: #111111;\n  }\n}\n@layer base {\n  :root {\n    --a: #ffffff;\n  }\n}";
+		expect(() => resolveCssVariable([split], ":root", "--a")).toThrow(/declared 2 times/);
+		const commented = ":root {\n  /* --a: #ffffff; */\n  --a: #111111;\n}";
+		expect(resolveCssVariable([commented], ":root", "--a")).toBe("#111111");
 	});
 });

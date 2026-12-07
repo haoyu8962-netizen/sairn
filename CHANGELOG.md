@@ -258,8 +258,9 @@ changes, not evidence that a build has been deployed or accepted on real devices
 - Desktop panel resizing, disabled trading buttons and the phone position filters follow the terminal's own
   styles again: while a panel is resized its outline is the theme's neutral fill instead of a red block, the
   resize corner uses the theme's stroke colour, a disabled Buy, Sell or Connect button in the light theme shows
-  its label in muted dark ink (at least 4.5:1 instead of white text at about 1.5:1), and the phone position filter
-  row no longer shows a native scrollbar.
+  its label in muted dark ink (at least 4.5:1 instead of white text at about 1.5:1), disabled Buy, Sell and
+  restricted buttons no longer fade under the pointer or when pressed (which had dropped their label contrast in
+  both themes), and the phone position filter row no longer shows a native scrollbar.
 - The PNL share dialog no longer shows a thin rectangular frame around the share card and its buttons.
 - The PNL share card shows long entry and mark prices in full where they fit: the saved image divides the row by
   the width each price needs instead of two fixed columns, and the desktop preview leaves the two prices more room.

@@ -10,7 +10,7 @@
   "summary": "修三条样式层缺陷：react-grid-layout 样式表改为导入 vendor 层（位于 base 与 components 之间），应用自己的缩放占位与手柄样式生效；亮色禁用交易按钮文字由白色改为 var(--text-weak)，对禁用填充 5.18–5.35:1；无效的 scrollbar-none 换成 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden。加三条契约测试与浏览器验收；未推送、未开 PR。",
   "thread": null,
   "baseCommit": "35cb02cbd",
-  "commits": [],
+  "commits": ["17a440e07"],
   "sources": [
     { "path": "apps/terminal/src/styles.css" },
     { "path": "apps/terminal/src/lib/tests/third-party-css-layer-contract.test.ts" },
@@ -42,13 +42,26 @@
 
 - 红灯前置：三条新契约在基线 `styles.css` 与组件上运行，4 条用例失败（禁用文字两条 1.576:1、未分层导入一条、`scrollbar-none` 一条），修复后 21/21 通过。
 - 变异：对照变异（亮度公式去掉红色通道）变红；回退未分层导入、把 vendor 放到 components 之后、删掉层顺序声明、回退白色文字、边界值 `--icon-neutral`、禁用卖出填充等于可用填充、回退 `scrollbar-none`、UI 包新增 `md:scrollbar-thin`、模块里 `import "react-grid-layout/css/styles.css"`、合成忽略 alpha、多一条未分层例外导入，全部变红；还原后全绿。
-- 浏览器验收（Playwright 协议输入，`CI=1`，打包的 Chromium）：`desktop-grid-layout.pw.ts` 新增用例经真实 `styles.css` 渲染（`desktop-grid-styles.html`），亮/暗两主题 × 1440/1100/1001px，读缩放中的占位背景、边框与透明度，读手柄与其 `::after` 的几何与颜色、悬停后透明度 0.8；禁用 CTA 用真实 `TradeCtaView` 读四种变体在桌面与手机两种尺寸下的计算色：亮色 5.18–5.33:1，暗色 5.598:1；可用/禁用填充对比亮色买 4.93、卖 4.28、中性 11.36、受限 10.18，暗色买 1.23、卖 1.24、中性 1.21（暗色的禁用与可用区别主要靠文字颜色与填充色相，本批未改暗色）。`account-tables-scrollbar.pw.ts` 在 390/375/320 × 双主题读手机仓位筛选条的 `scrollbar-width: none`、原生滚动条高度 0、仍可横向滚动。
+- 浏览器验收（`CI=1`，打包的 Chromium；首轮提交 `17a440e07` 的读数，复审修订见下文「复审修订」）：`desktop-grid-layout.pw.ts` 新增用例经真实 `styles.css` 渲染（`desktop-grid-styles.html`），亮/暗两主题 × 1440/1100/1001px，读缩放中的占位背景、边框与透明度，读手柄与其 `::after` 的几何与颜色、悬停后透明度 0.8；禁用 CTA 用真实 `TradeCtaView` 读四种变体在桌面与手机两种尺寸下的计算色：亮色 5.18–5.33:1，暗色 5.598:1；可用/禁用填充对比亮色买 4.93、卖 4.28、中性 11.36、受限 10.18，暗色买 1.23、卖 1.24、中性 1.21（暗色的禁用与可用区别主要靠文字颜色与填充色相，本批未改暗色）。`account-tables-scrollbar.pw.ts` 在 390/375/320 读手机仓位筛选条的 `scrollbar-width: none`、原生滚动条高度 0、仍可横向滚动。**更正**：首轮的「双主题」不成立，夹具只改根 class，持久化设置 store 随后按缺省设置改回 `dark`，三例「亮色」实际渲染为暗色（复审发现 3）；复审修订后改为经 `global-settings-v2` 初始化主题并先断言根 class。
 - 浏览器变异：把库样式改回未分层并把亮色文字改回白色，`desktop-grid-layout.pw.ts` 新增用例 7 条变红（手柄 `opacity` 读到 0、角标读到 `rgba(0, 0, 0, 0.4)`，亮色禁用文字读到 1.483–1.587:1），暗色 CTA 用例保持绿；把 `scrollbar-none` 改回去，`account-tables-scrollbar.pw.ts` 读到 `scrollbar-width: thin` 变红。
 - 生产构建（固定身份 `startup-guardrail-baseline`，无 `.env.local`）：配对关 total +3,607 / 10,000，配对开 +6,578 / 10,000，两态均过包体门；产物 CSS 里层的首次出现顺序为 `properties, theme, base, vendor, components, utilities`（lightningcss 去掉了层顺序声明，但块的先后保持同一顺序）。CSS 改动的字节增量没有和基线成对构建，未做归因。
-- 限制：读数来自脚本注入的指针事件与计算样式，不是真人拖动或目视；只测了 Chromium，没有 WebKit/Firefox；`pointer: coarse`、横屏视口与真机没有跑；Windows 的经典滚动条没有测。
+- 限制：桌面缩放与 CTA 悬停／按下用的是 Playwright 协议鼠标（`mouse.move/down/up`、`hover()`），320px 横向滚动用协议滚轮；主题存储、滚动条的溢出探针节点与 `scrollLeft` 是脚本注入；颜色读数来自真实 Chromium 的计算样式，对比度是在色值上合成计算，不是真人拖动、目视或像素测色；只测了 Chromium，没有 WebKit/Firefox；`pointer: coarse`、横屏视口与真机没有跑；Windows 的经典滚动条没有测。
 
 ## 后续与替代关系
 
 - 暗色主题禁用与可用填充的对比只有 1.2:1 左右，可读性靠文字颜色区分；是否需要调暗色禁用填充留给运营方决定（本批范围只限亮色）。
 - 其他第三方样式表若以后进入终端，按 `design-tokens.md` 的 Third-party stylesheets 一节导入 `vendor` 层；契约会拦截未分层导入与模块内导入。
 - D-R6 的其余项与 `pointer: coarse` 输入字号规则仍待运营方决定，见审查规划。
+
+## 复审修订（2026-12-07，gpt-6.2-sol 对抗复审「需小修后通过」）
+
+复审全文在未入库的 `.worklog/ui-ux-audit-2026-12-07/phase4-review-b3-gpt-6.2-sol.md`。逐条先复现再改，追加一个新提交（不 amend）：
+
+1. **禁用 CTA 悬停／按下对比度跌破 4.5:1（major，基线已有行为）**：协议 `hover()`／`mouse.down()` 后复现亮色买入 5.331 / 4.257 / 3.435（与复审一致）。`trade-cta-view.tsx` 非 cyan 分支的 `hover:opacity-90 active:opacity-80` 改为 `hover:not-data-disabled:opacity-90 active:not-data-disabled:opacity-80`，可用按钮的反馈不变（浏览器读到可用买入悬停 0.9、按下 0.8）。浏览器用例改为在 `bg-surface` 与 `bg-modal` 两种真实底色、LTR 与 RTL、桌面与手机尺寸、双主题下，按元素链上的有效 opacity 重算静止／悬停／按下三态的最终对比度；修后全部三态亮色 5.176–5.331:1、暗色 5.598:1。契约新增：CTA 源码里的 hover／active `opacity-*` 必须带 `not-data-disabled`。`trade-form-views.test.tsx` 原先要求 `TradeCtaView` 与共享 `Button` 的类完全一致，改为允许这两个类的守卫差异。共享 `@sairn/ui` 填充 `Button` 自身同样在禁用时淡出，不在本批边界内，留给运营方。
+2. **层契约漏掉更早的错误层声明**：契约改为计算每个入口样式表（跟随一方导入）第一次确立的层顺序，并要求 `theme, base, vendor, components, utilities`；浏览器用例另从 CSSOM 读首次出现顺序。
+3. **手机滚动条亮色用例实际是暗色**：见上文更正。
+4. **CTA 浏览器检查只有一种底色、没有独立 opacity**：见第 1 条。
+5. **源码契约解析边界窄**：CSS 改用仓库内的小型解析器（`harness/css-source.ts`：去注释、认字符串、列出 at-rule 与样式规则），`@import` 只接受顶层 `@import "<path>"` 加可选 `layer(<name>)`，路径先解析到文件（相对路径进入 `node_modules` 算第三方），`url(...)`、站点绝对路径与无法解析的写法一律失败；扫描范围加入浏览器夹具的样式与模块。模块改用 TypeScript AST：静态导入／再导出、`import()` 与 `require()` 的字符串和模板字面量、`import.meta.glob`、`new URL(..., import.meta.url)`，计算出的引用文本含 `.css` 也失败；注释不再误拒。唯一登记的模块例外是只测几何、不加载应用样式表的 `desktop-grid-layout.fixture.tsx`。主题令牌在同一主题选择器下重复声明（同块或后续块）即失败。滚动条契约改为用 AST 读字符串与模板片段，只接受无变体的 `[scrollbar-width:none]`、`[&::-webkit-scrollbar]:hidden` 与真实 `@utility` 定义；注释里的伪 `@utility` 不算。覆盖不到的：包子路径导出解析到 CSS 而说明符不含 `.css`，以及由非字面值计算出的类名；渲染兜底分别是浏览器的层顺序／占位读数与手机滚动条用例。
+6. **旧 sRGB 分段点**：改为 `0.04045`，补 50% 白覆黑每通道 127.5、25% 63.75 与一组彩色中间 alpha 的精确值，以及两个分段点之间（10.2）与之上（10.4）的通道样本。
+
+复审修订的验证、变异与构建读数见本批最终报告；文档（`design-tokens.md`、`style-ui-guide.md`、`AGENTS.md`、`CHANGELOG.md`、`docs/desktop-grid-layout.md`）的 4.5:1 保证已写明适用状态（静止、悬停、按下）与背景（`bg-surface`、`bg-modal`），`AGENTS.md` 的「never override」改为只就普通声明而言。

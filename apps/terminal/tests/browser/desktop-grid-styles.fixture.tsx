@@ -6,34 +6,50 @@ import "./desktop-grid-styles.css";
 
 const PANELS = ["favoriteCoins", "coinInfo", "chart", "marketData", "tradingInterface", "accountTable", "accountInfo"];
 const CTA_VARIANTS = ["buy", "sell", "cyan", "restricted"] as const;
+const CTA_BACKGROUNDS = [
+	{ name: "surface", className: "bg-surface" },
+	{ name: "modal", className: "bg-modal" },
+] as const;
+const CTA_DIRECTIONS = ["ltr", "rtl"] as const;
 
 function CtaSamples() {
 	return (
-		<section data-cta-samples className="grid w-96 grid-cols-2 gap-2 bg-surface p-2">
-			{CTA_VARIANTS.flatMap((variant) =>
-				[false, true].flatMap((mobile) =>
-					[false, true].map((disabled) => (
-						<TradeCtaView
-							key={`${variant}-${mobile}-${disabled}`}
-							label="Place order"
-							variant={variant}
-							mobile={mobile}
-							disabled={disabled}
-							data-cta={`${variant}-${mobile ? "mobile" : "desktop"}-${disabled ? "disabled" : "enabled"}`}
-						/>
-					)),
-				),
+		<div className="flex flex-wrap gap-2 p-2">
+			{CTA_BACKGROUNDS.flatMap((background) =>
+				CTA_DIRECTIONS.map((direction) => (
+					<section
+						key={`${background.name}-${direction}`}
+						dir={direction}
+						data-cta-samples={`${background.name}-${direction}`}
+						className={`grid w-96 grid-cols-2 gap-2 p-2 ${background.className}`}
+					>
+						{CTA_VARIANTS.flatMap((variant) =>
+							[false, true].flatMap((mobile) =>
+								[false, true].map((disabled) => (
+									<TradeCtaView
+										key={`${variant}-${mobile}-${disabled}`}
+										label="Place order"
+										variant={variant}
+										mobile={mobile}
+										disabled={disabled}
+										data-cta={`${background.name}-${direction}-${variant}-${mobile ? "mobile" : "desktop"}-${disabled ? "disabled" : "enabled"}`}
+									/>
+								)),
+							),
+						)}
+					</section>
+				)),
 			)}
-		</section>
+		</div>
 	);
 }
 
 function Fixture() {
 	const { width, containerRef, mounted } = useContainerWidth({ measureBeforeMount: true });
 	const { gridProps, accountContentRef } = useDesktopGridLayout(width, mounted);
+	if (new URLSearchParams(location.search).has("cta")) return <CtaSamples />;
 	return (
 		<>
-			<CtaSamples />
 			<main ref={containerRef} data-main-workspace className="min-h-0 flex-1 bg-grid-container">
 				{mounted ? (
 					<Responsive className="desktop-terminal-grid" {...gridProps}>

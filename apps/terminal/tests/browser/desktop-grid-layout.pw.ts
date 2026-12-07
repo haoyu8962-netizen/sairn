@@ -1,5 +1,5 @@
 import { expect, type Page, test } from "@playwright/test";
-import { compositeOver, contrastRatio, parseCssColor } from "../../src/lib/tests/harness/color-contrast";
+import { compositeOver, contrastRatio, parseCssColor, type RgbaColor } from "../../src/lib/tests/harness/color-contrast";
 
 type PanelBounds = { top: number; bottom: number; left: number; right: number; height: number; width: number };
 
@@ -205,17 +205,56 @@ test("stacks the right column at the medium breakpoint and resizes its boundarie
 	expect((await bounds(page)).marketData.top).toBeLessThan((await bounds(page)).accountTable.top);
 });
 
-function readCta(page: Page, name: string) {
+function readCta(page: Page, name: string): Promise<CtaReading> {
 	return page.locator(`[data-cta="${name}"]`).evaluate((button) => {
 		const style = getComputedStyle(button);
+		let opacity = 1;
+		for (let element: Element | null = button; element; element = element.parentElement) {
+			opacity *= Number(getComputedStyle(element).opacity);
+		}
 		let surface = button.parentElement;
 		while (surface && getComputedStyle(surface).backgroundColor === "rgba(0, 0, 0, 0)") surface = surface.parentElement;
+		if (!surface) throw new Error("No opaque surface behind the CTA");
 		return {
 			color: style.color,
 			background: style.backgroundColor,
-			surface: surface ? getComputedStyle(surface).backgroundColor : "rgb(255, 255, 255)",
+			surface: getComputedStyle(surface).backgroundColor,
+			opacity,
 		};
 	});
+}
+
+interface CtaReading {
+	color: string;
+	background: string;
+	surface: string;
+	opacity: number;
+}
+
+interface PaintedCta {
+	ratio: number;
+	fill: RgbaColor;
+	opacity: number;
+}
+
+function paintedCta(reading: CtaReading): PaintedCta {
+	const base = parseCssColor(reading.surface);
+	const fill = compositeOver(parseCssColor(reading.background), base);
+	const text = compositeOver(parseCssColor(reading.color), fill);
+	const group = (color: RgbaColor) => compositeOver({ ...color, alpha: reading.opacity }, base);
+	const finalFill = group(fill);
+	return { ratio: contrastRatio(group(text), finalFill), fill: finalFill, opacity: reading.opacity };
+}
+
+async function readSettledCta(page: Page, name: string): Promise<CtaReading> {
+	let previous = await readCta(page, name);
+	for (let attempt = 0; attempt < 20; attempt += 1) {
+		await page.waitForTimeout(60);
+		const next = await readCta(page, name);
+		if (JSON.stringify(next) === JSON.stringify(previous)) return next;
+		previous = next;
+	}
+	throw new Error(`${name} did not settle`);
 }
 
 function probeColor(page: Page, value: string) {
@@ -236,6 +275,26 @@ for (const theme of ["light", "dark"] as const) {
 			await page.goto(`/desktop-grid-styles.html?theme=${theme}`);
 			const chart = page.locator('[data-panel="chart"]');
 			await expect(chart).toBeVisible();
+			const layerOrder = await page.evaluate(() => {
+				const order: string[] = [];
+				const visit = (rules: CSSRuleList) => {
+					for (const rule of Array.from(rules)) {
+						const names: string[] = [];
+						if (rule instanceof CSSLayerStatementRule) names.push(...rule.nameList);
+						if (rule instanceof CSSLayerBlockRule) names.push(rule.name);
+						for (const name of names) if (!order.includes(name)) order.push(name);
+						if (rule instanceof CSSImportRule && rule.styleSheet) visit(rule.styleSheet.cssRules);
+					}
+				};
+				for (const sheet of Array.from(document.styleSheets)) visit(sheet.cssRules);
+				return order;
+			});
+			expect(layerOrder.filter((name) => ["base", "vendor", "components", "utilities"].includes(name))).toEqual([
+				"base",
+				"vendor",
+				"components",
+				"utilities",
+			]);
 			const grid = page.locator(".desktop-terminal-grid");
 			expect(await grid.evaluate((element) => getComputedStyle(element).position)).toBe("relative");
 			expect(await grid.evaluate((element) => getComputedStyle(element).backgroundColor)).toBe("rgba(0, 0, 0, 0)");
@@ -294,29 +353,53 @@ for (const theme of ["light", "dark"] as const) {
 		});
 	}
 
-	test(`keeps every disabled trading CTA readable on its fill (${theme})`, async ({ page }) => {
-		await page.setViewportSize({ width: 1440, height: 1000 });
-		await page.goto(`/desktop-grid-styles.html?theme=${theme}`);
-		await expect(page.locator("[data-cta-samples]")).toBeVisible();
+	test(`keeps every disabled trading CTA readable at rest, under hover and while pressed (${theme})`, async ({
+		page,
+	}) => {
+		await page.setViewportSize({ width: 1600, height: 1000 });
+		await page.goto(`/desktop-grid-styles.html?theme=${theme}&cta`);
+		await expect(page.locator("html")).toHaveClass(theme === "dark" ? /\bdark\b/ : /^(?!.*\bdark\b)/);
+		await expect(page.locator("[data-cta-samples]")).toHaveCount(4);
 		const findings: string[] = [];
-		for (const variant of ["buy", "sell", "cyan", "restricted"]) {
-			for (const surface of ["desktop", "mobile"]) {
-				const disabled = await readCta(page, `${variant}-${surface}-disabled`);
-				const enabled = await readCta(page, `${variant}-${surface}-enabled`);
-				const base = parseCssColor(disabled.surface);
-				const fill = compositeOver(parseCssColor(disabled.background), base);
-				const text = compositeOver(parseCssColor(disabled.color), fill);
-				const ratio = contrastRatio(text, fill);
-				const fillDifference = contrastRatio(fill, compositeOver(parseCssColor(enabled.background), base));
-				console.info(
-					`${theme} ${variant} ${surface}: text ${ratio.toFixed(3)}:1, enabled/disabled fill ${fillDifference.toFixed(3)}:1`,
+		const readings: string[] = [];
+		for (const background of ["surface", "modal"]) {
+			for (const direction of ["ltr", "rtl"]) {
+				const sample = page.locator(`[data-cta-samples="${background}-${direction}"]`);
+				expect(await sample.evaluate((element) => getComputedStyle(element).backgroundColor)).toBe(
+					await probeColor(page, `var(--bg-${background === "surface" ? "raised" : "modal"})`),
 				);
-				if (ratio < 4.5) findings.push(`${variant} ${surface} disabled text ${ratio.toFixed(3)}:1`);
-				if (variant !== "restricted" && disabled.background === enabled.background) {
-					findings.push(`${variant} ${surface} disabled fill equals the enabled fill`);
+				for (const variant of ["buy", "sell", "cyan", "restricted"]) {
+					for (const size of ["desktop", "mobile"]) {
+						const name = `${background}-${direction}-${variant}-${size}`;
+						const enabled = paintedCta(await readCta(page, `${name}-enabled`));
+						const disabledButton = page.locator(`[data-cta="${name}-disabled"]`);
+						const states: Record<string, PaintedCta> = { rest: paintedCta(await readCta(page, `${name}-disabled`)) };
+						await disabledButton.hover();
+						states.hover = paintedCta(await readSettledCta(page, `${name}-disabled`));
+						await page.mouse.down();
+						states.active = paintedCta(await readSettledCta(page, `${name}-disabled`));
+						await page.mouse.up();
+						await page.mouse.move(0, 0);
+						for (const [state, painted] of Object.entries(states)) {
+							readings.push(`${name} ${state}: ${painted.ratio.toFixed(3)}:1 (opacity ${painted.opacity})`);
+							if (painted.ratio < 4.5) findings.push(`${name} disabled ${state} text ${painted.ratio.toFixed(3)}:1`);
+						}
+						if (variant !== "restricted" && contrastRatio(states.rest.fill, enabled.fill) < 1.1) {
+							findings.push(`${name} disabled fill matches the enabled fill`);
+						}
+					}
 				}
 			}
 		}
+		const enabledBuy = page.locator('[data-cta="surface-ltr-buy-desktop-enabled"]');
+		await enabledBuy.hover();
+		expect((await readSettledCta(page, "surface-ltr-buy-desktop-enabled")).opacity).toBe(0.9);
+		await page.mouse.down();
+		expect((await readSettledCta(page, "surface-ltr-buy-desktop-enabled")).opacity).toBe(0.8);
+		await page.mouse.move(0, 0);
+		await page.mouse.up();
+		console.info(readings.filter((line) => line.includes("-ltr-") && line.includes("-desktop ")).join("\n"));
 		expect(findings).toEqual([]);
 	});
+
 }

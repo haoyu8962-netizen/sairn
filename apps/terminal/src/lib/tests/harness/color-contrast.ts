@@ -1,3 +1,5 @@
+import { parseCss } from "./css-source";
+
 export interface RgbaColor {
 	red: number;
 	green: number;
@@ -46,7 +48,7 @@ export function compositeOver(foreground: RgbaColor, background: RgbaColor): Rgb
 
 function linearChannel(channel: number): number {
 	const value = channel / 255;
-	return value <= 0.03928 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4;
+	return value <= 0.04045 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4;
 }
 
 export function relativeLuminance(color: RgbaColor): number {
@@ -64,22 +66,25 @@ export function textContrastOnFill(text: RgbaColor, fill: RgbaColor, surface: Rg
 	return contrastRatio(compositeOver(text, paintedFill), paintedFill);
 }
 
-export function readCssBlockVariable(source: string, selector: string, variable: string): string | undefined {
-	const selectorStart = source.indexOf(`${selector} {`);
-	if (selectorStart === -1) return undefined;
-	const blockStart = source.indexOf("{", selectorStart);
-	const blockEnd = source.indexOf("}", blockStart);
-	if (blockStart === -1 || blockEnd === -1) return undefined;
-	const declaration = new RegExp(`(?:^|[;{\\s])${variable}:\\s*([^;]+);`).exec(source.slice(blockStart, blockEnd));
-	return declaration?.[1]?.trim();
+/**
+ * Reads a custom property from the style rules whose selector is exactly `selector`, anywhere in the given
+ * stylesheets. A property declared more than once under that selector is refused: the cascade would pick the
+ * later one, and a contract that silently read the first could pass on a value the page never shows.
+ */
+export function readThemeVariable(sources: readonly string[], selector: string, variable: string): string | undefined {
+	const values = sources.flatMap((source) =>
+		parseCss(source)
+			.rules.filter((rule) => rule.selector === selector)
+			.flatMap((rule) => rule.declarations.filter(({ property }) => property === variable).map(({ value }) => value)),
+	);
+	if (values.length > 1) throw new Error(`${variable} is declared ${values.length} times under ${selector}`);
+	return values[0];
 }
 
 export function resolveCssVariable(sources: readonly string[], selector: string, variable: string): string {
 	let name = variable;
 	for (let depth = 0; depth < 8; depth += 1) {
-		const value = sources
-			.map((source) => readCssBlockVariable(source, selector, name))
-			.find((found) => found !== undefined);
+		const value = readThemeVariable(sources, selector, name);
 		if (value === undefined) throw new Error(`${name} is not declared in ${selector}`);
 		const reference = /^var\((--[\w-]+)\)$/.exec(value);
 		if (!reference) return value;
