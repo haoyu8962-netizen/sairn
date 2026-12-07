@@ -85,3 +85,11 @@
 - 文字更正：ROE 样本 `+99,999,999.9%` 在 50 倍杠杆下对应价格涨约 2 万倍，不是 200 万倍（`docs/layout-integrity.md` 与 `position-pnl-share.test.ts` 的注释同步改）。样式指南的热区一句改为只写实际的取值与拒绝条件（四个 inset 相对边框盒，非有限 inset 或 `transform` 不是 `none` 时失败，显式宽高与独立 `translate` 不读也不拒绝），横幅一句改为只写实际比较的范围（横幅盒、横向 0 到 `innerWidth`、`overflow` 不是 `visible` 的祖先盒）。`docs/layout-integrity.md` 把首次提交时的采样表与当前规格的覆盖分开写。
 - 本轮门禁：`pnpm check` 通过；`pnpm typecheck` 通过；差异空白检查无输出；`position-pnl-share.test.ts` 与 `terminal-token-cleanup-contract.test.ts` 28/28；`low-risk-layout` 清缓存后 `CI=1` Chromium 69/69，Chrome 通道见最终报告；`node --test scripts/*.test.mjs` 95/95；`pnpm memory:check`、`pnpm memory:test` 通过。
 - 未运行：全量 Vitest、生产构建、Lambda/CSP、`pnpm audit`。这一轮没有改产品文件和依赖，只改测试与文档。
+
+## 补记：终验后的文字更正（2026-12-08）
+
+追加记录，以上段落不改写。
+
+- 终验指出 `docs/layout-integrity.md`「横幅逐字符检查的取值方式」一段比规格写得强：原文说父元素的 `color` 与 `-webkit-text-fill-color`「不透明」，规格实际只判断计算值是否以 `, 0)` 结尾，即只拦完全透明。复审在浅色俄语 320×568 注入 `rgba(255, 255, 255, 0.5)`，读数与干净代码相同（`hidden: 0`），透明度为 0 的对照为 `hidden: 340`。该段已改成与规格逐项一致：三处比较各有 0.5px 容差，祖先链的条件逐项列出，并写明半透明文字颜色拦不住。只改了这一段文字，测试、规格与产品文件都没有改。
+- 后续事项：半透明的文字填色目前拦不住。以后如果要强制文字不透明，应分别解析 `color` 与 `-webkit-text-fill-color` 的 alpha，并用半透明、不透明两条对照把断言钉住。
+- 本次门禁：已跑差异空白检查、`pnpm memory:check`、`pnpm memory:test`。未运行：浏览器规格、Vitest、`pnpm check`、`pnpm typecheck`、构建、Lambda/CSP、`pnpm audit`，原因是本次只改了文档文字。

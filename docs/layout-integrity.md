@@ -496,7 +496,7 @@ CI 只打印这些汇总行。按元素的报告（anchor、文字、溢出量�
 
 热区几何的取值方式：伪元素只取 `position: absolute` 的，盒子由 `top` / `right` / `bottom` / `left` 四个 inset 相对控件边框盒算出；`static` 或 `relative` 的伪元素当作在控件之内跳过，零尺寸的控件跳过；inset 不是有限数值或 `transform` 不是 `none` 时测试失败。显式的 `width` / `height` 与独立的 `translate` 属性不读也不拒绝，这样定尺寸的伪元素会被算错而不报错。
 
-横幅逐字符检查的取值方式：每个非空白字符用一个 Range 取盒，要求它在横幅盒内（各边 0.5px 容差）、横向在 0 到 `innerWidth` 之间（纵向不和视口比较），并且在每个 `overflow` 不是 `visible` 的祖先盒内（`html`、`body` 除外）；祖先链上不得有 `visibility: hidden`、`display: none`、`clip-path`、`filter`，不透明度乘积为 1，父元素的 `color` 与 `-webkit-text-fill-color` 不透明。
+横幅逐字符检查的取值方式：每个非空白字符用一个 Range 取盒，要求盒宽大于 0，并做三处比较，每处都有 0.5px 容差：在横幅盒内；横向在 0 到 `innerWidth` 之间（纵向不和视口比较）；在每个 `overflow` 不是 `visible` 的祖先盒内（`html`、`body` 除外，四边都比）。从文字的父元素到 `html` 的祖先链上不得有 `visibility: hidden`、`display: none`、不是 `none` 的 `clip-path` 或 `filter`，各层 `opacity` 的乘积为 1。父元素 `color` 与 `-webkit-text-fill-color` 的计算值都不得以 `, 0)` 结尾：这只拦完全透明的文字，半透明的文字颜色（例如 `rgba(255, 255, 255, 0.5)`）不会被拦下。
 
 导出图片（D-R8 并入 C-R7）：补测在真实 Canvas 上读到注入的极端 ROE 被画成 `-987 654 321 …`。改为金额（ROE 与 PnL）先缩小字号以放进 308px，最小 12px，仍放不下才用省略号（与此前相同）。12px 下整串能画下的最长输入（本机 macOS 无头 Chromium，IBM Plex Sans Variable，`measureText`，308px）：
 
