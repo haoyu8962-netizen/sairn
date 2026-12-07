@@ -246,7 +246,29 @@ function paintedCta(reading: CtaReading): PaintedCta {
 	return { ratio: contrastRatio(group(text), finalFill), fill: finalFill, opacity: reading.opacity };
 }
 
+/** The longest delay plus duration among the button's computed transitions, in milliseconds. */
+function transitionTime(page: Page, name: string) {
+	return page.locator(`[data-cta="${name}"]`).evaluate((button) => {
+		const style = getComputedStyle(button);
+		const seconds = (value: string) =>
+			value.split(",").map((part) => {
+				const trimmed = part.trim();
+				return trimmed.endsWith("ms") ? Number.parseFloat(trimmed) / 1000 : Number.parseFloat(trimmed);
+			});
+		const durations = seconds(style.transitionDuration);
+		const delays = seconds(style.transitionDelay);
+		const count = Math.max(durations.length, delays.length);
+		let longest = 0;
+		for (let index = 0; index < count; index += 1) {
+			const total = (durations[index % durations.length] ?? 0) + (delays[index % delays.length] ?? 0);
+			longest = Math.max(longest, total);
+		}
+		return Math.ceil(longest * 1000);
+	});
+}
+
 async function readSettledCta(page: Page, name: string): Promise<CtaReading> {
+	await page.waitForTimeout((await transitionTime(page, name)) + 50);
 	let previous = await readCta(page, name);
 	for (let attempt = 0; attempt < 20; attempt += 1) {
 		await page.waitForTimeout(60);
@@ -284,6 +306,9 @@ for (const theme of ["light", "dark"] as const) {
 						if (rule instanceof CSSLayerBlockRule) names.push(rule.name);
 						for (const name of names) if (!order.includes(name)) order.push(name);
 						if (rule instanceof CSSImportRule && rule.styleSheet) visit(rule.styleSheet.cssRules);
+						if (rule instanceof CSSMediaRule && matchMedia(rule.media.mediaText).matches) visit(rule.cssRules);
+						if (rule instanceof CSSSupportsRule && CSS.supports(rule.conditionText)) visit(rule.cssRules);
+						if (rule instanceof CSSContainerRule) visit(rule.cssRules);
 					}
 				};
 				for (const sheet of Array.from(document.styleSheets)) visit(sheet.cssRules);
@@ -353,10 +378,11 @@ for (const theme of ["light", "dark"] as const) {
 		});
 	}
 
-	test(`keeps every disabled trading CTA readable at rest, under hover and while pressed (${theme})`, async ({
+	for (const width of [1600, 390]) {
+	test(`keeps every disabled trading CTA readable at rest, under hover and while pressed (${theme}, ${width}px)`, async ({
 		page,
 	}) => {
-		await page.setViewportSize({ width: 1600, height: 1000 });
+		await page.setViewportSize({ width, height: 1000 });
 		await page.goto(`/desktop-grid-styles.html?theme=${theme}&cta`);
 		await expect(page.locator("html")).toHaveClass(theme === "dark" ? /\bdark\b/ : /^(?!.*\bdark\b)/);
 		await expect(page.locator("[data-cta-samples]")).toHaveCount(4);
@@ -401,5 +427,5 @@ for (const theme of ["light", "dark"] as const) {
 		console.info(readings.filter((line) => line.includes("-ltr-") && line.includes("-desktop ")).join("\n"));
 		expect(findings).toEqual([]);
 	});
-
+	}
 }

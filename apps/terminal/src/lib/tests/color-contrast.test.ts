@@ -123,6 +123,10 @@ describe("color contrast helpers", () => {
 	});
 
 	it("uses the current sRGB linearisation threshold of 0.04045", () => {
+		const justBelow = { red: 0, green: 10.3, blue: 0, alpha: 1 };
+		expect(relativeLuminance(justBelow)).toBeCloseTo((0.7152 * (10.3 / 255)) / 12.92, 15);
+		const justAbove = { red: 0, green: 10.32, blue: 0, alpha: 1 };
+		expect(relativeLuminance(justAbove)).toBeCloseTo(0.7152 * ((10.32 / 255 + 0.055) / 1.055) ** 2.4, 15);
 		const betweenThresholds = { red: 0, green: 10.2, blue: 0, alpha: 1 };
 		expect(relativeLuminance(betweenThresholds)).toBeCloseTo((0.7152 * (10.2 / 255)) / 12.92, 15);
 		const aboveThreshold = { red: 0, green: 10.4, blue: 0, alpha: 1 };
@@ -146,6 +150,14 @@ describe("color contrast helpers", () => {
 		const split =
 			"@layer base {\n  :root {\n    --a: #111111;\n  }\n}\n@layer base {\n  :root {\n    --a: #ffffff;\n  }\n}";
 		expect(() => resolveCssVariable([split], ":root", "--a")).toThrow(/declared 2 times/);
+		const listed = ":root {\n  --a: #111111;\n}\n:root, html.light {\n  --a: #ffffff;\n}";
+		expect(() => resolveCssVariable([listed], ":root", "--a")).toThrow(/declared 2 times/);
+		const themed = ":root {\n  --a: #111111;\n}\n@theme {\n  --a: #ffffff;\n}";
+		expect(() => resolveCssVariable([themed], ":root", "--a")).toThrow(/declared 2 times/);
+		const quoted = ':root {\n  --a: #111111;\n  content: "--a: #ffffff";\n}';
+		expect(resolveCssVariable([quoted], ":root", "--a")).toBe("#111111");
+		const darkListed = ".dark {\n  --a: #111111;\n}\nhtml.dark, .x {\n  --a: #ffffff;\n}";
+		expect(() => resolveCssVariable([darkListed], ".dark", "--a")).toThrow(/declared 2 times/);
 		const commented = ":root {\n  /* --a: #ffffff; */\n  --a: #111111;\n}";
 		expect(resolveCssVariable([commented], ":root", "--a")).toBe("#111111");
 	});

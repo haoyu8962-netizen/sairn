@@ -61,16 +61,20 @@ describe("trading CTA disabled contrast contract", () => {
 	}
 
 	it("never fades a disabled CTA on hover or press: opacity states are guarded by not-data-disabled", () => {
-		const unguarded = CTA_SOURCES.flatMap(({ path, source }) =>
-			(source.match(/(?<![\w-])(?:hover|active|focus-visible):(?!not-data-disabled:)[\w:-]*opacity-\d+/g) ?? []).map(
-				(token) => `${path}: ${token}`,
-			),
+		const tokens = CTA_SOURCES.flatMap(({ path, source }) =>
+			(source.match(/[^\s"'`]*opacity-[^\s"'`]*/g) ?? []).map((token) => ({ path, token })),
 		);
+		const interactive = tokens.filter(({ token }) =>
+			/(?:^|:)(?:hover|active|focus|focus-visible|group-hover):/.test(token),
+		);
+		const unguarded = interactive
+			.filter(({ token }) => !token.split(":").includes("not-data-disabled"))
+			.map(({ path, token }) => `${path}: ${token}`);
 		expect(unguarded).toEqual([]);
-		const guarded = CTA_SOURCES.flatMap(
-			({ source }) => source.match(/(?:hover|active):not-data-disabled:opacity-\d+/g) ?? [],
-		);
-		expect(guarded).toEqual(["hover:not-data-disabled:opacity-90", "active:not-data-disabled:opacity-80"]);
+		expect(interactive.map(({ token }) => token)).toEqual([
+			"hover:not-data-disabled:opacity-90",
+			"active:not-data-disabled:opacity-80",
+		]);
 	});
 
 	it("keeps the light disabled buy and sell fills distinct from their enabled fills", () => {

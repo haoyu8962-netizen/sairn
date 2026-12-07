@@ -1,0 +1,82 @@
+import { readFileSync } from "node:fs";
+import { dirname, resolve } from "node:path";
+import { fileURLToPath } from "node:url";
+import { describe, expect, it } from "vitest";
+import { parseCss, splitTopLevel, UnreadableCssError } from "./harness/css-source";
+
+const SOURCE_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "../..");
+
+describe("strict CSS reader", () => {
+	it("lists at-rules and rules in source order with their enclosing at-rules", () => {
+		const parsed = parseCss(
+			'@layer a, b;\n@import "x.css" layer(vendor);\n@media (min-width: 1px) {\n  @layer c {\n    .x { color: red; }\n  }\n}\n',
+		);
+		expect(parsed.atRules.map(({ name, params, depth, ancestors }) => ({ name, params, depth, ancestors }))).toEqual([
+			{ name: "layer", params: "a, b", depth: 0, ancestors: [] },
+			{ name: "import", params: '"x.css" layer(vendor)', depth: 0, ancestors: [] },
+			{ name: "media", params: "(min-width: 1px)", depth: 0, ancestors: [] },
+			{ name: "layer", params: "c", depth: 1, ancestors: ["media"] },
+		]);
+		expect(parsed.rules).toEqual([
+			{
+				selector: ".x",
+				selectors: [".x"],
+				declarations: [{ property: "color", value: "red" }],
+				depth: 2,
+				ancestors: ["media", "layer"],
+			},
+		]);
+	});
+
+	it("ignores comments and keeps strings whole", () => {
+		const parsed = parseCss(
+			'/* @import "evil.css"; @utility scrollbar-none {} */\n:root {\n  --a: "x; --a: #fff";\n  content: "a:b";\n}\n',
+		);
+		expect(parsed.atRules).toEqual([]);
+		expect(parsed.rules[0].declarations).toEqual([
+			{ property: "--a", value: '"x; --a: #fff"' },
+			{ property: "content", value: '"a:b"' },
+		]);
+	});
+
+	it("splits selector lists on top-level commas only", () => {
+		const parsed = parseCss(":root, html.light, :is(.a, .b) { --a: 1; }");
+		expect(parsed.rules[0].selectors).toEqual([":root", "html.light", ":is(.a, .b)"]);
+		expect(splitTopLevel('a, "b, c", (d, e)', ",")).toEqual(["a", ' "b, c"', " (d, e)"]);
+	});
+
+	it("records declarations written directly inside at-rule blocks such as @theme", () => {
+		const parsed = parseCss("@theme inline {\n  --color-a: var(--a);\n}\n");
+		expect(parsed.rules).toEqual([
+			{
+				selector: "@theme inline",
+				selectors: ["@theme inline"],
+				declarations: [{ property: "--color-a", value: "var(--a)" }],
+				depth: 0,
+				ancestors: [],
+			},
+		]);
+	});
+
+	it.each([
+		["an uppercase at-rule", '@IMPORT "x.css";'],
+		["an uppercase layer statement", "@LAYER a, b;"],
+		["an escaped at-rule name", '@\\69mport "x.css";'],
+		["an escape inside an at-rule", '@import "x.css" layer(\\76 endor);'],
+		["an at-rule without its semicolon at the end of the file", '@import "x.css"'],
+		["an at-rule left open before a closing brace", '@media print { @import "x.css" }'],
+		["an unbalanced closing brace", ".a { color: red; } }"],
+		["an unclosed block", ".a { color: red;"],
+		["an unterminated string", '.a { content: "x; }'],
+		["an unterminated comment", ".a { color: red; } /* open"],
+		["a vendor-prefixed at-rule", "@-webkit-keyframes x { from { opacity: 0; } }"],
+	])("fails on %s", (_name, source) => {
+		expect(() => parseCss(source)).toThrow(UnreadableCssError);
+	});
+
+	it("reads every stylesheet the terminal and its fixtures ship", () => {
+		for (const path of ["styles.css", "../../../packages/ui/src/globals.css", "components/ui/sonner.css"]) {
+			expect(() => parseCss(readFileSync(resolve(SOURCE_ROOT, path), "utf8")), path).not.toThrow();
+		}
+	});
+});

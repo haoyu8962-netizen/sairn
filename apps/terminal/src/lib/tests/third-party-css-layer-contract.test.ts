@@ -16,7 +16,6 @@ const SCANNED_ROOTS = [TERMINAL_SOURCE, UI_SOURCE, BROWSER_FIXTURES];
 const VENDOR_LAYER = "vendor";
 const EXPECTED_LAYER_ORDER = ["theme", "base", "vendor", "components", "utilities"];
 const TAILWIND_LAYERS = ["theme", "base", "components", "utilities"];
-const STYLE_QUERY = /\?(inline|url|raw)$/;
 
 // Third-party stylesheets that may stay unlayered, each with its reason and the number of imports.
 const UNLAYERED_EXCEPTIONS: Record<string, { reason: string; count: number }> = {
@@ -38,6 +37,15 @@ const MODULE_STYLESHEET_EXCEPTIONS: Record<string, { reason: string; count: numb
 	},
 };
 
+const MANAGED_LAYERS = new Set(EXPECTED_LAYER_ORDER);
+const CONDITIONAL_AT_RULES = new Set(["media", "supports", "container", "scope", "starting-style"]);
+const MODULE_EXTENSIONS = [".ts", ".tsx", ".mts", ".cts", ".js", ".jsx", ".mjs", ".cjs"];
+const NODE_MODULE_ROOTS = [
+	resolve(TERMINAL_ROOT, "node_modules"),
+	resolve(REPOSITORY_ROOT, "packages/ui/node_modules"),
+	resolve(REPOSITORY_ROOT, "node_modules"),
+];
+
 const TAILWIND_ONLY_AT_RULES = new Set(["theme", "utility", "keyframes", "property", "custom-variant"]);
 
 function listFiles(directory: string, extensions: readonly string[]): string[] {
@@ -52,25 +60,65 @@ function repositoryPath(path: string) {
 	return relative(REPOSITORY_ROOT, path);
 }
 
-type Origin = { kind: "first-party"; file: string } | { kind: "third-party"; name: string } | { kind: "unreadable" };
+type Origin =
+	| { kind: "first-party"; file: string }
+	| { kind: "third-party"; name: string; file: string }
+	| { kind: "unreadable"; reason: string };
 
-/** Classifies a stylesheet specifier by the file it resolves to; any form this contract does not read is refused. */
+function withoutQuery(specifier: string) {
+	const query = specifier.indexOf("?");
+	return query === -1 ? specifier : specifier.slice(0, query);
+}
+
+/** Splits a resolved path at its last node_modules segment into the package and the path inside it. */
+function packageOf(file: string) {
+	const parts = file.split("/node_modules/");
+	return parts.length > 1 ? (parts.at(-1) ?? "") : undefined;
+}
+
+/** Resolves a bare package specifier the way the build does: the package's `style` export for a bare name, the file otherwise. */
+function resolveBarePackage(specifier: string): string | undefined {
+	const segments = specifier.split("/");
+	const packageName = specifier.startsWith("@") ? segments.slice(0, 2).join("/") : segments[0];
+	const subpath = specifier.slice(packageName.length + 1);
+	for (const root of NODE_MODULE_ROOTS) {
+		const packageRoot = join(root, packageName);
+		if (!existsSync(join(packageRoot, "package.json"))) continue;
+		if (subpath) {
+			const file = join(packageRoot, subpath);
+			return existsSync(file) ? file : undefined;
+		}
+		const manifest = JSON.parse(readFileSync(join(packageRoot, "package.json"), "utf8"));
+		const style = manifest.exports?.["."]?.style ?? manifest.style;
+		if (typeof style !== "string") return undefined;
+		const file = resolve(packageRoot, style);
+		return existsSync(file) ? file : undefined;
+	}
+	return undefined;
+}
+
+/**
+ * Resolves a stylesheet specifier to the file it names, with the build's aliases (`@/` for the terminal source,
+ * `@sairn/ui/globals.css` for the UI package), the query string removed, and decides its origin from that file:
+ * anything under a node_modules directory is third-party, however it was spelled. A specifier that resolves to no
+ * existing file, or that this contract does not read (site-absolute, URL, other `@sairn/` paths), is unreadable.
+ */
 function classifySpecifier(fromFile: string, specifier: string): Origin {
-	const bare = specifier.replace(STYLE_QUERY, "");
-	if (bare.startsWith("./") || bare.startsWith("../")) {
-		const file = resolve(dirname(fromFile), bare);
-		const packagePath = file.split("/node_modules/");
-		if (packagePath.length > 1) return { kind: "third-party", name: packagePath.at(-1) ?? "" };
-		return existsSync(file) ? { kind: "first-party", file } : { kind: "unreadable" };
+	const bare = withoutQuery(specifier);
+	let file: string | undefined;
+	if (bare.startsWith("./") || bare.startsWith("../")) file = resolve(dirname(fromFile), bare);
+	else if (bare.startsWith("@/")) file = resolve(TERMINAL_SOURCE, bare.slice(2));
+	else if (bare === "@sairn/ui/globals.css") file = resolve(UI_SOURCE, "globals.css");
+	else if (bare.startsWith("@sairn/") || bare.startsWith("/") || bare.includes(":") || bare.length === 0) {
+		return { kind: "unreadable", reason: "not a form this contract resolves" };
+	} else {
+		const resolved = resolveBarePackage(bare);
+		if (!resolved) return { kind: "unreadable", reason: "no installed file" };
+		return { kind: "third-party", name: bare, file: resolved };
 	}
-	if (bare.startsWith("@/")) {
-		const file = resolve(TERMINAL_SOURCE, bare.slice(2));
-		return existsSync(file) ? { kind: "first-party", file } : { kind: "unreadable" };
-	}
-	if (bare === "@sairn/ui/globals.css") return { kind: "first-party", file: resolve(UI_SOURCE, "globals.css") };
-	if (bare.startsWith("@sairn/")) return { kind: "unreadable" };
-	if (bare.startsWith("/") || bare.includes(":") || bare.length === 0) return { kind: "unreadable" };
-	return { kind: "third-party", name: bare };
+	if (!existsSync(file)) return { kind: "unreadable", reason: "no such file" };
+	const packagePath = packageOf(file);
+	return packagePath === undefined ? { kind: "first-party", file } : { kind: "third-party", name: packagePath, file };
 }
 
 interface CssImport {
@@ -119,38 +167,61 @@ function effectiveLayerOrder(file: string, order: string[] = [], seen = new Set<
 }
 
 const STYLESHEETS = SCANNED_ROOTS.flatMap((root) => listFiles(root, [".css"]));
+
+/** Every `@layer` that names a managed layer inside a conditional group rule, where it could set the order first. */
+function conditionalManagedLayers(file: string): string[] {
+	return parseCss(readFileSync(file, "utf8"))
+		.atRules.filter((rule) => rule.name === "layer" && rule.ancestors.some((name) => CONDITIONAL_AT_RULES.has(name)))
+		.filter((rule) =>
+			rule.params
+				.split(",")
+				.map((name) => name.trim().split(".")[0])
+				.some((name) => MANAGED_LAYERS.has(name)),
+		)
+		.map((rule) => `${repositoryPath(file)}: @layer ${rule.params} inside @${rule.ancestors.join(" @")}`);
+}
 const CSS_IMPORTS = STYLESHEETS.flatMap(readCssImports);
 
 interface ModuleReference {
 	file: string;
 	specifier: string | undefined;
 	text: string;
+	kind: "import" | "string";
 }
+
+const STYLESHEET_PATH = /\.css$/;
 
 function readModuleReferences(file: string): ModuleReference[] {
 	const source = ts.createSourceFile(file, readFileSync(file, "utf8"), ts.ScriptTarget.Latest, true);
 	const references: ModuleReference[] = [];
+	const isTest = /\.(test|spec)\.[cm]?[jt]sx?$/.test(file);
 	const literal = (node: ts.Node | undefined) =>
 		node && (ts.isStringLiteral(node) || ts.isNoSubstitutionTemplateLiteral(node)) ? node.text : undefined;
+	const seen = new Set<ts.Node>();
+	const add = (node: ts.Node) => {
+		seen.add(node);
+		references.push({ file, specifier: literal(node), text: node.getText(), kind: "import" });
+	};
 	const visit = (node: ts.Node) => {
 		if ((ts.isImportDeclaration(node) || ts.isExportDeclaration(node)) && node.moduleSpecifier) {
-			references.push({ file, specifier: literal(node.moduleSpecifier), text: node.moduleSpecifier.getText() });
+			add(node.moduleSpecifier);
 		} else if (ts.isImportEqualsDeclaration(node) && ts.isExternalModuleReference(node.moduleReference)) {
-			const expression = node.moduleReference.expression;
-			references.push({ file, specifier: literal(expression), text: expression.getText() });
+			add(node.moduleReference.expression);
 		} else if (ts.isCallExpression(node)) {
 			const isImport = node.expression.kind === ts.SyntaxKind.ImportKeyword;
 			const isRequire = ts.isIdentifier(node.expression) && node.expression.text === "require";
-			const isGlob = node.expression.getText().endsWith("import.meta.glob");
-			if (isImport || isRequire || isGlob) {
-				for (const argument of isGlob ? node.arguments : node.arguments.slice(0, 1)) {
-					references.push({ file, specifier: literal(argument), text: argument.getText() });
-				}
+			const isGlob = /import\.meta\.glob(Eager)?$/.test(node.expression.getText());
+			if (isImport || isRequire) {
+				if (node.arguments[0]) add(node.arguments[0]);
+			} else if (isGlob) {
+				for (const argument of node.arguments) add(argument);
 			}
 		} else if (ts.isNewExpression(node) && node.expression.getText() === "URL" && node.arguments?.length) {
 			const [target, base] = node.arguments;
-			if (base?.getText() === "import.meta.url") {
-				references.push({ file, specifier: literal(target), text: target.getText() });
+			if (base?.getText() === "import.meta.url") add(target);
+		} else if (!isTest && !seen.has(node) && (ts.isStringLiteral(node) || ts.isNoSubstitutionTemplateLiteral(node))) {
+			if (STYLESHEET_PATH.test(withoutQuery(node.text)) && node.text.includes("/")) {
+				references.push({ file, specifier: node.text, text: node.getText(), kind: "string" });
 			}
 		}
 		ts.forEachChild(node, visit);
@@ -159,7 +230,13 @@ function readModuleReferences(file: string): ModuleReference[] {
 	return references;
 }
 
-const MODULES = SCANNED_ROOTS.flatMap((root) => listFiles(root, [".ts", ".tsx", ".mts"])).filter(
+/** A site-absolute string the terminal serves from its own `public/` directory (the chart's theme sheets). */
+function isPublicAsset(specifier: string) {
+	const bare = withoutQuery(specifier);
+	return bare.startsWith("/") && !bare.startsWith("//") && existsSync(join(TERMINAL_ROOT, "public", bare));
+}
+
+const MODULES = SCANNED_ROOTS.flatMap((root) => listFiles(root, MODULE_EXTENSIONS)).filter(
 	(file) => !file.endsWith(".d.ts"),
 );
 
@@ -191,7 +268,7 @@ describe("third-party stylesheet layer contract", () => {
 			const origin = classifySpecifier(cssImport.file, cssImport.specifier);
 			const where = `${repositoryPath(cssImport.file)} imports ${cssImport.specifier}`;
 			if (origin.kind === "unreadable") {
-				problems.push(`${where}: cannot resolve it to a file`);
+				problems.push(`${where}: ${origin.reason}`);
 			} else if (origin.kind === "third-party") {
 				if (cssImport.layer === undefined && UNLAYERED_EXCEPTIONS[cssImport.specifier]) {
 					unlayered[cssImport.specifier] = (unlayered[cssImport.specifier] ?? 0) + 1;
@@ -222,11 +299,15 @@ describe("third-party stylesheet layer contract", () => {
 		const stylePath: string = manifest.exports["."].style;
 		const stylesheet = readFileSync(resolve(packageRoot, stylePath), "utf8");
 		const parsed = parseCss(stylesheet);
-		expect(parsed.rules.filter((rule) => rule.depth === 0)).toEqual([]);
+		expect(parsed.rules.filter((rule) => rule.depth === 0 && !rule.selector.startsWith("@"))).toEqual([]);
 		const topLevel = topLevelAtRulesOf(stylesheet);
 		expect(topLevel.length).toBeGreaterThan(0);
 		for (const rule of topLevel)
 			expect(TAILWIND_ONLY_AT_RULES.has(rule.name), `${specifier}: @${rule.name}`).toBe(true);
+	});
+
+	it("never names a managed layer inside a conditional group rule", () => {
+		expect(STYLESHEETS.flatMap(conditionalManagedLayers)).toEqual([]);
 	});
 
 	it("never loads a third-party stylesheet from a module, where it would land unlayered", () => {
@@ -238,16 +319,17 @@ describe("third-party stylesheet layer contract", () => {
 				if (/\.css\b/.test(reference.text)) problems.push(`${where}: computed stylesheet reference ${reference.text}`);
 				continue;
 			}
-			if (!/\.css(\?\w+)?$/.test(reference.specifier)) continue;
+			if (!STYLESHEET_PATH.test(withoutQuery(reference.specifier))) continue;
 			const origin = classifySpecifier(reference.file, reference.specifier);
 			if (origin.kind === "first-party") continue;
+			if (reference.kind === "string" && isPublicAsset(reference.specifier)) continue;
 			if (origin.kind === "unreadable") {
-				problems.push(`${where}: cannot resolve ${reference.specifier}`);
+				problems.push(`${where}: ${reference.specifier} (${origin.reason})`);
 				continue;
 			}
-			const key = `${where} ${origin.name.replace(STYLE_QUERY, "")}`;
-			if (MODULE_STYLESHEET_EXCEPTIONS[key]) loaded[key] = (loaded[key] ?? 0) + 1;
-			else problems.push(`${where}: ${reference.specifier}`);
+			const key = `${where} ${origin.name}`;
+			if (reference.kind === "import" && MODULE_STYLESHEET_EXCEPTIONS[key]) loaded[key] = (loaded[key] ?? 0) + 1;
+			else problems.push(`${where}: ${reference.kind} ${reference.specifier}`);
 		}
 		expect(problems).toEqual([]);
 		expect(loaded).toEqual(

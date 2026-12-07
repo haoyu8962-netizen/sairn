@@ -74,11 +74,26 @@ export function textContrastOnFill(text: RgbaColor, fill: RgbaColor, surface: Rg
 export function readThemeVariable(sources: readonly string[], selector: string, variable: string): string | undefined {
 	const values = sources.flatMap((source) =>
 		parseCss(source)
-			.rules.filter((rule) => rule.selector === selector)
+			.rules.filter((rule) => rule.selectors.some((item) => targetsThemeRoot(item, selector)))
 			.flatMap((rule) => rule.declarations.filter(({ property }) => property === variable).map(({ value }) => value)),
 	);
 	if (values.length > 1) throw new Error(`${variable} is declared ${values.length} times under ${selector}`);
 	return values[0];
+}
+
+const LIGHT_ROOT = /^(?::root|html)?(?:\.light|:not\(\.dark\))*$/;
+const DARK_ROOT = /^(?::root|html)?\.dark$/;
+
+/**
+ * Whether a selector-list item (or a Tailwind `@theme` block) sets custom properties on the root element in
+ * the given theme. Any such rule counts as a declaration of the theme's tokens, so a second one, even in a
+ * selector list or inside a condition, is refused instead of being silently ignored.
+ */
+function targetsThemeRoot(item: string, theme: string): boolean {
+	const compact = item.replace(/\s+/g, "");
+	if (compact.startsWith("@theme")) return true;
+	if (theme === ".dark") return DARK_ROOT.test(compact);
+	return compact.length > 0 && LIGHT_ROOT.test(compact);
 }
 
 export function resolveCssVariable(sources: readonly string[], selector: string, variable: string): string {

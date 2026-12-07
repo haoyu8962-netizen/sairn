@@ -24,6 +24,7 @@ for (const theme of ["light", "dark"] as const) {
 				const style = getComputedStyle(element);
 				return {
 					scrollbarWidth: style.scrollbarWidth,
+					webkitScrollbarDisplay: getComputedStyle(element, "::-webkit-scrollbar").display,
 					overflowX: style.overflowX,
 					nativeBarHeight:
 						element.offsetHeight -
@@ -34,6 +35,7 @@ for (const theme of ["light", "dark"] as const) {
 			});
 			expect(reading).toEqual({
 				scrollbarWidth: "none",
+				webkitScrollbarDisplay: "none",
 				overflowX: "auto",
 				nativeBarHeight: 0,
 			});

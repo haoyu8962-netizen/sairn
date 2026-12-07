@@ -10,7 +10,7 @@
   "summary": "修三条样式层缺陷：react-grid-layout 样式表改为导入 vendor 层（位于 base 与 components 之间），应用自己的缩放占位与手柄样式生效；亮色禁用交易按钮文字由白色改为 var(--text-weak)，对禁用填充 5.18–5.35:1；无效的 scrollbar-none 换成 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden。加三条契约测试与浏览器验收；未推送、未开 PR。",
   "thread": null,
   "baseCommit": "35cb02cbd",
-  "commits": ["17a440e07"],
+  "commits": ["17a440e07", "021b016da"],
   "sources": [
     { "path": "apps/terminal/src/styles.css" },
     { "path": "apps/terminal/src/lib/tests/third-party-css-layer-contract.test.ts" },
@@ -65,3 +65,16 @@
 6. **旧 sRGB 分段点**：改为 `0.04045`，补 50% 白覆黑每通道 127.5、25% 63.75 与一组彩色中间 alpha 的精确值，以及两个分段点之间（10.2）与之上（10.4）的通道样本。
 
 复审修订的验证、变异与构建读数见本批最终报告；文档（`design-tokens.md`、`style-ui-guide.md`、`AGENTS.md`、`CHANGELOG.md`、`docs/desktop-grid-layout.md`）的 4.5:1 保证已写明适用状态（静止、悬停、按下）与背景（`bg-surface`、`bg-modal`），`AGENTS.md` 的「never override」改为只就普通声明而言。
+
+## 第二轮复审收口（2026-12-07）
+
+第二轮复审（未入库的 `.worklog/ui-ux-audit-2026-12-07/phase4-review-b3-round2-gpt-6.2-sol.md`）确认产品行为全部通过，剩余问题都在源码契约的解析边界与浏览器规格的覆盖上。按手册 §7「审不收敛时」收口：让保证落在渲染兜底上，源码契约对读不懂的写法一律失败，不再逐个补写法。本轮只改测试、夹具、测试基础设施与文档。
+
+- **CSS 读取器**（`harness/css-source.ts`，新增 `css-source.test.ts`）：非小写的 at 规则名（`@IMPORT`、`@LAYER`）、at 规则里的转义（`@\69mport`）、文件末尾缺分号的语句、括号或字符串不闭合，一律抛 `UnreadableCssError`。声明按字符串与括号边界切分，选择器列表按顶层逗号切分，`@theme` 等 at 规则块里的声明也记录下来。
+- **层契约**：受管层（`theme/base/vendor/components/utilities`）不得在 `@media`、`@supports`、`@container`、`@scope`、`@starting-style` 里出现；样式路径按构建的解析方式落到实际文件（`@/`、`@sairn/ui/globals.css`、去掉查询串、裸包到安装文件或 `style` 导出），位于 `node_modules` 下即算第三方，解析不到文件即失败；模块扫描加入 `.js/.jsx/.mjs/.cjs/.cts`、`globEager`，并在非测试模块里把「以 `.css` 结尾且解析到第三方文件的字符串」也算作引用。浏览器的 CSSOM 子检查现在会进入当前命中的 `@media`/`@supports` 与 `@container`。
+- **令牌契约**：同一主题下，选择器列表中任一项落在根元素上（`:root`/`html` 加 `.light` 或 `:not(.dark)`；`.dark` 可带 `:root`/`html`）或 `@theme` 块，都算一次声明，重复即失败；CSS 字符串里的同名文本不再误报。
+- **CTA**：禁用态保证限定为「调用方显式传 `disabled`」。新增 `trade-cta-disabled-marker.test.tsx`，检查四种变体的 `data-disabled` 标记，并要求三个生产调用点都传 `disabled`、其后没有展开属性。契约里的交互态透明度检查改为按类名 token 判断（含任意值与额外变体）。浏览器规格加跑真实 390px 视口，并在读取按钮计算出的 `transition-delay + transition-duration` 之后再量。
+- **滚动条**：真实 `@utility scrollbar-…` 块允许使用；直接断言手机仓位筛选条带两个隐藏类；浏览器规格补读 `::-webkit-scrollbar` 的 `display`。
+- **文档**：`design-tokens.md` 写明每条源码契约接受的唯一写法、读不懂即失败的范围，以及对应的渲染兜底。
+
+全量 Vitest 本轮未跑：机器上同时有其他批次，按总控安排留到空闲时补。上一次全量（提交 `021b016da` 时）的 45 条失败均为负载型超时，失败的 9 个文件单独重跑后全部通过。
