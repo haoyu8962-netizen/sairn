@@ -351,19 +351,23 @@ interface TextReading {
 	problems: string[];
 	outsideScroller: string[];
 	paint: number;
+	paintShown: number;
 }
 
 /**
  * The one text-level reading used for every text that must be read in these dialogs (each Swap warning, the reverse
  * notice and the liquidation note), installed into the page as `window.__readText(subject)`. A conservative,
  * style-level check, not a pixel proof (docs/confirmation-surfaces.md lists what it covers and what it does not):
- * for each text node, from its own parent up, it fails on a computed `visibility` other than `visible`, any `filter`
- * or `clip-path` other than `none` (also ones that would leave the text visible, a deliberate cost), a line clamp or
- * ellipsis, content overflowing a clipping axis of an element inside the subject, a non-default
- * `overflow-clip-margin` (not supported), and a character Range outside the padding box of an ancestor that clips it
- * on that axis (`hidden` / `clip`); a Range outside the padding box of a scrolling ancestor (`auto` / `scroll`) is
- * reported apart in `outsideScroller`. `paint` is the lowest glyph fill alpha times opacity product over the text.
- * Overflow is read up to, not including, `body` (the scroll lock clips it); the rest up to the root element.
+ * for each text node, from its own parent up to the root element, it fails on a computed `visibility` other than
+ * `visible`, any `filter` or `clip-path` other than `none` and any `mix-blend-mode` other than `normal` (also ones
+ * that would leave the text visible, a deliberate cost). From the same parent up to, not including, `body` (the scroll
+ * lock clips it; `body` and the root element are not read for these) it fails on a line clamp or ellipsis, content
+ * overflowing a clipping axis of an element inside the subject (`scrollWidth/Height > clientWidth/Height + 1`, a 1px
+ * tolerance), a non-zero `overflow-clip-margin` on an axis it reads as `hidden` / `clip` (not supported), and a
+ * character Range more than 0.5px outside the padding box of an ancestor that clips it on that axis; a Range outside
+ * the padding box of a scrolling ancestor (`auto` / `scroll`) is reported apart in `outsideScroller`. `paint` is the
+ * lowest glyph fill alpha times opacity product over the text, compared unrounded; `paintShown` is the same number
+ * rounded to three decimals, for messages only.
  */
 function installTextReader() {
 	const canvas = document.createElement("canvas");
@@ -407,6 +411,7 @@ function installTextReader() {
 				if (style.visibility !== "visible") problems.push(`visibility ${style.visibility} on ${name}`);
 				if (style.filter !== "none") problems.push(`filter ${style.filter} on ${name}`);
 				if (style.clipPath !== "none") problems.push(`clip-path ${style.clipPath} on ${name}`);
+				if (style.mixBlendMode !== "normal") problems.push(`blend ${style.mixBlendMode} on ${name}`);
 				if (element !== document.body && element !== document.documentElement && !element.contains(document.body)) {
 					rectsByElement.set(element, [...(rectsByElement.get(element) ?? []), ...rects]);
 				}
@@ -448,12 +453,12 @@ function installTextReader() {
 				}
 			}
 		}
-		return { problems: [...new Set(problems)], outsideScroller: [...new Set(outsideScroller)], paint: round(paint) };
+		return { problems: [...new Set(problems)], outsideScroller: [...new Set(outsideScroller)], paint, paintShown: round(paint) };
 	};
 }
 
 function readText(reading: TextReading | null | undefined) {
-	return reading == null ? null : { problems: reading.problems, legible: reading.paint >= LEGIBLE_TEXT_MINIMUM, paint: reading.paint };
+	return reading == null ? null : { problems: reading.problems, legible: reading.paint >= LEGIBLE_TEXT_MINIMUM, paint: reading.paintShown };
 }
 
 /**

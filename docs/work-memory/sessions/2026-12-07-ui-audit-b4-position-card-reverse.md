@@ -98,6 +98,14 @@
 - 一次作废的运行：第一次绿跑与上面的卡片和 jsdom 变异同时进行，夹具开发服务器热更新到了被改的源文件（`card-module` 的导入错误、说明的内联 `color: transparent`），所以那次 5 通过 2 失败的结果不算新断言的误报；之后不再并行改源文件，下面的三轮是干净的运行。
 - 门禁（本提交，产品文件与 `1566910a1` 无差异，`spot-swap-modal.tsx` 与 `origin/main` 无差异）：`pnpm check`（1,949 个文件）、`pnpm typecheck`、`pnpm memory:check`、`pnpm memory:test`（12/12）、`git diff --check` 通过。Vitest 命令（在 `apps/terminal` 下）：`awk '/^# Confirmation surfaces/{f=1;next} f&&/^# /{exit} f' ../../AGENTS.md | grep -oE "(src|tests)/[^ ]+\.test\.tsx?" | sort -u` 得到 76 个文件，再加 `src/lib/tests/mobile-position-card-header-contract.test.ts` 交给 `pnpm exec vitest run`，77 个文件 2,606 项通过（反手确认与 Swap 两个文件在整组里）。`CI=1 pnpm exec playwright test --config tests/browser/locale-dialogs.playwright.config.ts --grep "reverse confirmation|Spot Swap" --repeat-each=3 --workers 1`：21/21（反手 12/12、Swap 9/9），这一轮没有夹具超时。`CI=1 pnpm exec playwright test --config tests/browser/account-tables.playwright.config.ts --grep "phone position card|long-data" --workers 1`：9/9。未运行：全量 Vitest、两种开关的生产构建、Lambda/CSP、`test:cloudfront`、`test:brand`，原因是产品文件无差异，`1566910a1` 已跑过且通过。
 
+第六轮收口核验（「需小修后通过」）后的小修（只改 `locale-dialogs.pw.ts`、`docs/confirmation-surfaces.md` 与本记录，产品文件仍与 `1566910a1` 相同）：
+
+- 回归更正：第五轮提交 `2f89610f4` 用 `installTextReader` 取代 `noticeChain` / `noteChain` 时漏掉了 `mix-blend-mode`，说明加 `mix-blend-mode: darken` 与白色填色时全部放行（`4658eaa87` 会报 `blend darken`）。本轮在文字级读取的逐层检查里补回「`mix-blend-mode` 非 `normal` 即失败」，三类文字都生效。
+- 透明度下限改用未舍入的乘积比较，三位小数只用于报错信息（此前 `opacity: .4998` 会被读成 0.5 而通过）。
+- 列举表补写实际范围：行数截断、省略号与溢出几何只读到 `body` 之前，`body` 与 `html` 不查；内容溢出用 1px 容差，字符 Range 用 0.5px；非零 `overflow-clip-margin` 只在读到的 `hidden` / `clip` 轴上报错；新口径是一个门槛，提示或说明只加 `opacity: .9` 会通过（旧外盒检查要求满透明度）。
+- 对照（逐条单独跑、跑完还原，`git diff` 核对无残留；反手 390px、Swap 390×844）：说明加 `mix-blend-mode: darken`（连同透明底、白色填色）→ 红（`blend darken on the text`）；提示加同一声明 → 红（`blend darken on span`）；Swap 警告加同一声明 → 红；不透明填色加 `opacity: .4998` → 红（glyph fill × opacity）；`opacity: .5` → 绿（1 passed）；禁用 CTA 加 `mix-blend-mode: multiply` → 仍红（`no filter or blend on the button or an ancestor`）。
+- 门禁（本提交，产品文件无差异）：`pnpm check`（1,949 个文件）、`pnpm typecheck`（0 个错误）、`pnpm memory:check`、`pnpm memory:test`（12/12）、`git diff --check` 通过；`pnpm exec vitest run` 反手确认、Swap、卡片头部契约三个文件 46/46；`CI=1 pnpm exec playwright test --config tests/browser/locale-dialogs.playwright.config.ts --grep "reverse confirmation|Spot Swap" --repeat-each=3 --workers 1` 21/21（干净代码，与变异不并行，无夹具超时）。未运行：「Confirmation surfaces」整组、`account-tables`、全量 Vitest、生产构建、Lambda/CSP，本轮不要求，且只改了浏览器规格与文档。
+
 - 亚像素差异（复审 nit）：375px 常规数据抽样，持仓卡元素较基线最多差约 0.02px（Size 行内起点 108.22→108.23、盈亏 201.45→201.47、箭头 315.98→316），命中分布不变。浏览器检查对常规数据的位置比较容差明确为：同行判定 2px，回报率起点对齐 1px，矩形越界与重叠 0.5px（`account-tables.pw.ts` 的 `phonePnlProblems`），均远大于该差异。
 - 浏览器读数只有 macOS 本机 Chrome，输入是 Playwright 协议事件与脚本改数据；没有真机、WebKit、Firefox，也没有点击确认按钮。
 - 持仓卡长数据退回两行时盈亏列起点比常规两行排法靠前 10px；一行排法里分享按钮 44px 命中区可以碰到箭头的行内起点一侧（规格允许它盖住展开按钮）。

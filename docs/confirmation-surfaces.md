@@ -171,13 +171,14 @@ pnpm --dir apps/terminal exec vitest run \
     | 项 | 内容 |
     | --- | --- |
     | 作用的文字 | Swap 每条应出现的警告；反手的对象变化提示（`role="alert"`）；反手的强平价说明（`role="note"`） |
-    | 读取起点 | 每个文本节点自己的父元素，逐层向上（裁切读到 `body` 之前，因为弹窗打开时滚动锁会裁 `body`；其余读到根元素） |
-    | 行数截断与省略号 | 链上任一元素有 `-webkit-line-clamp` 或 `text-overflow: ellipsis` 即失败 |
-    | 按轴的溢出裁切 | 横纵两轴分开判断；`hidden` / `clip` 的祖先按 padding box（去掉边框）判界，字符 Range 越出 0.5px 即失败；文字所在主体之内的元素在会裁切的轴上内容溢出也失败；`overflow-clip-margin` 不支持，出现非 `0px` 值即失败 |
+    | 读取起点 | 每个文本节点自己的父元素，逐层向上。`visibility`、`filter`、`clip-path`、`mix-blend-mode` 与透明度读到根元素；行数截断、省略号与溢出几何只读到 `body` 之前，`body` 与 `html` 不查（弹窗打开时滚动锁会裁 `body`），所以 `body` 上的 `text-overflow: ellipsis` 不会被发现 |
+    | 行数截断与省略号 | 从文字父元素到 `body` 之前的任一元素有 `-webkit-line-clamp` 或 `text-overflow: ellipsis` 即失败 |
+    | 按轴的溢出裁切 | 横纵两轴分开判断；`hidden` / `clip` 的祖先按 padding box（去掉边框）判界，字符 Range 越出 0.5px 即失败；文字所在主体之内的元素在会裁切的轴上内容溢出也失败（判定条件是 `scrollWidth/Height > clientWidth/Height + 1`，1px 容差，与字符 Range 的 0.5px 容差分开）；`overflow-clip-margin` 不支持，只在读到的 `hidden` / `clip` 轴上出现非 `0px` 值时失败 |
     | `visibility` | 链上任一层计算值不是 `visible` 即失败 |
     | `filter` | 链上任一层不是 `none` 即失败（有意的代价：不会让文字消失的滤镜也算失败） |
     | `clip-path` | 链上任一层不是 `none` 即失败（同样的保守口径） |
-    | 透明度乘积与字形填色 | 计算出的 `-webkit-text-fill-color` 的 alpha（未设置时等于 `color`）乘以从父元素起的透明度乘积，取所有文本节点中最低的一个，不低于 0.5（终端最淡的文字色 alpha 为 0.6–0.78） |
+    | `mix-blend-mode` | 链上任一层不是 `normal` 即失败（同样的保守口径；第五轮提交曾漏掉这一项，第六轮补回） |
+    | 透明度乘积与字形填色 | 计算出的 `-webkit-text-fill-color` 的 alpha（未设置时等于 `color`）乘以从父元素起的透明度乘积，取所有文本节点中最低的一个，用未舍入的乘积比较，不低于 0.5（终端最淡的文字色 alpha 为 0.6–0.78；报错信息里的三位小数只供阅读）。这是一个门槛，不再要求满透明度：旧的外盒检查要求提示与说明的透明度乘积为 1，现在只加 `opacity: .9` 是通过的，这是有意的取舍 |
     | 首屏不越出滚动容器 | 只在 Swap 的 1440×900 与 390×844：字符 Range 不越出 `auto` / `scroll` 祖先的 padding box 0.5px 以上 |
     | 采样 | 反手：1440、1100、1001、390 宽 × en、ar、ru × 深浅两种主题，两个方向的可用态说明，加三种提示各自出现时的提示与说明。Swap：1440×900、390×844、390×450 × 英文 × 深浅两种主题 × 三组组合。只在 macOS 本机 Chromium 上跑 |
     | 不覆盖 | `mask`、`transform`、`font-size: 0`、`text-indent`、文字色与底色相同、九点命中测不到的遮挡、`overflow-clip-margin` 的非零值（只会直接失败，不按它计算边界）、其它浏览器引擎（WebKit、Firefox） |
