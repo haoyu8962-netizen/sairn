@@ -7,10 +7,10 @@
   "kind": "task",
   "status": "recorded",
   "topics": ["order-entry"],
-  "summary": "UI/UX 审查（2026-12-07）批 4。已修：手机持仓卡头部改为可换行弹性行，长数据下盈亏整列换行而不越出卡片（C-R3）；反手确认按钮按新方向取下单按钮的买卖色，禁用态保持基线中性色且悬停/按压不变淡，桌面按压与悬停同为 0.9（#4，第二轮复审后）。复审（gpt-6.2-sol，不通过）后按「不隐藏基线信息、常态不比基线高」恢复基线：现货兑换警告槽位（A-R10）与反手提示占用强平价说明位置（A-R9 反手）。待运营方决定：确认面提示推移桌面按钮（反手、市价/限价平仓、Swap）、TP/SL 滑点提示位置、亮色反手禁用态是否改中性色、共享买卖 CTA 桌面按压 0.8（基线已有）、暗色可用态对比度低于基线（配色本身）。第三轮复审后只补测试与文档：Swap 警告逐字符未裁与滚动前首屏读数、提示与说明的祖先链可见性、CTA 祖先链无滤镜与混合模式、卡片头部类白名单。只改展示，提交路径、上界、守卫与签名未动。",
+  "summary": "UI/UX 审查（2026-12-07）批 4。已修：手机持仓卡头部改为可换行弹性行，长数据下盈亏整列换行而不越出卡片（C-R3）；反手确认按钮按新方向取下单按钮的买卖色，禁用态保持基线中性色且悬停/按压不变淡，桌面按压与悬停同为 0.9（#4，第二轮复审后）。复审（gpt-6.2-sol，不通过）后按「不隐藏基线信息、常态不比基线高」恢复基线：现货兑换警告槽位（A-R10）与反手提示占用强平价说明位置（A-R9 反手）。待运营方决定：确认面提示推移桌面按钮（反手、市价/限价平仓、Swap）、TP/SL 滑点提示位置、亮色反手禁用态是否改中性色、共享买卖 CTA 桌面按压 0.8（基线已有）、暗色可用态对比度低于基线（配色本身）。第三轮复审后只补测试与文档：Swap 警告逐字符未裁与滚动前首屏读数、提示与说明的祖先链可见性、CTA 祖先链无滤镜与混合模式、卡片头部类白名单。第四轮复审后再补：裁剪链从每个文本节点的父元素算起、首屏视口比较滚动容器可见区域、必读文本的字形填色与透明度阈值、卡片头部 JSX 类绑定、首屏滚动计数只看弹窗祖先链。只改展示，提交路径、上界、守卫与签名未动。",
   "thread": null,
   "baseCommit": "35cb02cbd",
-  "commits": ["df98a2925", "24946727e", "1566910a1"],
+  "commits": ["df98a2925", "24946727e", "1566910a1", "59fd09f4a"],
   "sources": [
     { "path": "apps/terminal/src/components/trade/mobile/mobile-position-card.tsx" },
     { "path": "apps/terminal/src/components/trade/positions/position-reverse-confirmation-modal.tsx" },
@@ -68,6 +68,18 @@
 - 卡片头部与盈亏列的类改为精确白名单，另禁止 `flex-nowrap` / `flex-wrap-reverse`。
 - 变异（均立即还原并用 shasum / `git diff` 核对）：`swap-clamp`（警告加 `line-clamp-1`）被浏览器「逐字符未裁」拦下；`note-opacity`（说明加 `opacity-0`）被 jsdom 与浏览器「notice and note painted」拦下；`cta-filter`、`cta-blend`（按钮加 `grayscale` / `mix-blend-multiply`）被浏览器「no filter or blend」拦下；`swap-edge`（夹具样式把对话框压到 360px 高并滚动）被浏览器「first screen, unscrolled」拦下（读数 0/9）。首次在 `ModalPopup` 上加 `max-h-[360px]` 的变异没有落到 `role=dialog` 元素上，未起作用，已换成上面的写法。
 - 已知抽样边界（登记，不修）：桌面按压只在 1001、1100、1440px 取样，只在 1020–1050px 生效的规则测不到（复审在 1024px 读到 3.807）；≤1000px 触摸视口的按压没有设门槛。复审指出的 `dark:[flex-wrap:nowrap]!` 绕过已由精确白名单拦下，不再是边界。
+- 门禁（提交 `59fd09f4a`，产品文件与 `1566910a1` 无差异）：`pnpm check`（1,949 个文件）、`pnpm typecheck`、`pnpm memory:check`、`git diff --check` 通过；Vitest 反手确认、Swap、卡片头部契约加「Confirmation surfaces」整组共 86 个文件 2,735 项通过；`CI=1 test:browser:locale-dialogs`（反手与 Swap）7/7；`test:browser:account-tables` 手机持仓卡与长数据 9/9；提交时 lefthook（biome、lingui-extract、commitlint）通过。未重跑：全量 Vitest、两种开关的生产构建、Lambda/CSP、`test:cloudfront`、`test:brand`，原因是产品文件无差异，`1566910a1` 已跑过且通过。
+
+第四轮复审（「需小修后通过」）后再补测试、夹具与文档（产品文件仍与 `1566910a1` 相同）：
+
+- Swap 逐字符裁切改为从每个文本节点自己的父元素向上追踪，按轴判断：链上的行数截断与省略号、警告之内元素在裁切轴上的内容溢出、字符矩形越出按该轴裁切（`hidden` / `clip`）的祖先。滚动祖先（`auto` / `scroll`）的可见区域单独比较（`outsideScroller`），只在要求首屏的 1440×900 与 390×844 断言为空；390×450 不比，因为基线弹窗在那里本来要滚动。正常数据下这项没有误报（见下方门禁）。
+- 必读文本的填色：Swap 每条警告、反手提示与强平价说明，逐个文本节点读计算 `color` 与 `-webkit-text-fill-color` 的 alpha（取较低者）和从父元素起的透明度乘积，两者各自不低于 0.5（批 2 的口径；终端最淡的文字色 alpha 为 0.6–0.78）。jsdom 说明断言扩到说明的子元素，拒绝的类加 `text-transparent`，内联样式加 `color`。
+- 卡片契约钉住唯一的 `MobileDisclosureHeader` 只绑定 `className={MOBILE_POSITION_HEADER_GRID_CLASS}`（无 `cn()`、无展开），两个常量各只出现两次。
+- 首屏前的滚动计数改为只看警告的祖先链（弹窗的滚动链与文档），不再把页面上无关背景容器的预滚动算进去。
+- 混合模式的文档极性改正为「`mix-blend-mode` 都是 `normal`」，并注明提示透明度乘积取三位小数。
+- 变异（均立即还原，shasum 与 `git diff` 核对无残留）：`swap-inner-ellipsis`（部分成交文本包进 180px 单行省略 `span`）被「rendered」拦下（`content 315 in 180 on x of span`、`ellipsis on span`、`text outside span on x`），首屏视口另由「first screen, unscrolled」拦下（文字越出滚动容器 24.3px）；`swap-transparent`（部分成交 `[color:transparent]!`）被「text painted」拦下（`fill 0`）；`note-color`（说明 `[color:transparent]!`）在 390px 被「note text painted」与「notice and note text painted」拦下（30 条）；说明加 `text-transparent` 被 jsdom 说明类断言拦下（1 红 16 绿）；`card-indirect`（头部 `cn(MOBILE_POSITION_HEADER_GRID_CLASS, "[flex-wrap:nowrap]!")`）被源码契约拦下（1 红 2 绿），375×812 长数据浏览器用例也红（「pnl overlaps arrow」「the arrow's centre does not reach its disclosure」）。复审量到的滚动边缘情形用夹具样式把对话框限高 457px 复现，被「first screen, unscrolled」拦下（文字越出滚动容器底边 3px）。
+- 门禁（本提交，产品文件与 `59fd09f4a` 无差异，`spot-swap-modal.tsx` 与 `origin/main` 无差异）：`pnpm check`（1,949 个文件）、`pnpm typecheck`、`pnpm memory:check`、`git diff --check` 通过；Vitest 反手确认、Swap、卡片头部契约加「Confirmation surfaces」整组共 86 个文件 2,735 项通过；`CI=1 test:browser:locale-dialogs`（反手与 Swap）7/7；`test:browser:account-tables` 手机持仓卡与长数据 9/9。未重跑：全量 Vitest、两种开关的生产构建、Lambda/CSP、`test:cloudfront`、`test:brand`，原因同上（产品文件无差异，`1566910a1` 已跑过且通过）。
+- 观察（登记，不修）：机器负载高时，`locale-dialogs` 与 `account-tables` 两套浏览器规格的夹具就绪等待（等 `SMALL2000` 出现，默认 5 秒）会超时，复审在 `--repeat-each=3` 下 6 条红都卡在这里，放宽等待后通过；就绪等待对机器负载敏感。
 
 - 亚像素差异（复审 nit）：375px 常规数据抽样，持仓卡元素较基线最多差约 0.02px（Size 行内起点 108.22→108.23、盈亏 201.45→201.47、箭头 315.98→316），命中分布不变。浏览器检查对常规数据的位置比较容差明确为：同行判定 2px，回报率起点对齐 1px，矩形越界与重叠 0.5px（`account-tables.pw.ts` 的 `phonePnlProblems`），均远大于该差异。
 - 浏览器读数只有 macOS 本机 Chrome，输入是 Playwright 协议事件与脚本改数据；没有真机、WebKit、Firefox，也没有点击确认按钮。

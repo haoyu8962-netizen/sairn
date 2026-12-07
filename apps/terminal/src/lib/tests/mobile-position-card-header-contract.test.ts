@@ -116,6 +116,17 @@ describe("phone position card header layouts", () => {
 		]);
 		expect(header).toContain("flex-wrap");
 		expect(CARD).not.toMatch(/flex-nowrap|flex-wrap-reverse/);
+		// The allowlist above only holds if the header and the PNL column take the constants as they are: the one
+		// header element binds `className={MOBILE_POSITION_HEADER_GRID_CLASS}` and nothing else (no `cn()` around it,
+		// no spread), and neither constant is used anywhere else in the file.
+		const headers = [...CARD.matchAll(/<MobileDisclosureHeader\b([^>]*)>/g)].map((match) => match[1]);
+		expect(headers).toHaveLength(1);
+		expect([...headers[0].matchAll(/\bclassName=(\{[^}]*\}|"[^"]*")/g)].map((match) => match[1])).toEqual([
+			"{MOBILE_POSITION_HEADER_GRID_CLASS}",
+		]);
+		expect(headers[0]).not.toMatch(/\{\s*\.\.\./);
+		expect(CARD.match(/\bMOBILE_POSITION_HEADER_GRID_CLASS\b/g)).toHaveLength(2);
+		expect(CARD.match(/\bMOBILE_POSITION_PNL_COLUMN_CLASS\b/g)).toHaveLength(2);
 		expect(header.filter((token) => /grid-cols|col-span|col-start|row-span|minmax\(/.test(token))).toEqual([]);
 		expect(
 			[...header, ...column, ...pnl].filter((token) =>

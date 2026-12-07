@@ -375,10 +375,14 @@ describe("PositionReverseConfirmationModal", () => {
 		expect(alert?.previousElementSibling?.tagName).toBe("DL");
 		expect(alert?.nextElementSibling).toBe(note);
 		expect(content?.querySelectorAll('[role="alert"]')).toHaveLength(1);
-		expect(note?.className).not.toMatch(/(?:^|\s|:)(?:invisible|hidden|sr-only|opacity-0)(?:\s|$)/);
-		expect(note?.getAttribute("aria-hidden")).toBeNull();
-		expect(note?.hasAttribute("hidden")).toBe(false);
-		expect(note?.getAttribute("style") ?? "").not.toMatch(/visibility|display|opacity/);
+		for (const element of [note, ...(note?.querySelectorAll<HTMLElement>("*") ?? [])]) {
+			expect(element?.className).not.toMatch(
+				/(?:^|\s|:)(?:invisible|hidden|sr-only|opacity-0|text-transparent)!?(?:\s|$)/,
+			);
+			expect(element?.getAttribute("aria-hidden")).toBeNull();
+			expect(element?.hasAttribute("hidden")).toBe(false);
+			expect(element?.getAttribute("style") ?? "").not.toMatch(/visibility|display|opacity|color/);
+		}
 		const confirm = getButton(container, "Sell / Short");
 		expect(confirm.disabled).toBe(false);
 		act(() => confirm.click());
