@@ -10,7 +10,7 @@
   "summary": "修三条样式层缺陷：react-grid-layout 样式表改为导入 vendor 层（位于 base 与 components 之间），应用自己的缩放占位与手柄样式生效；亮色禁用交易按钮文字由白色改为 var(--text-weak)，对禁用填充 5.18–5.35:1；无效的 scrollbar-none 换成 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden。加三条契约测试与浏览器验收；未推送、未开 PR。",
   "thread": null,
   "baseCommit": "35cb02cbd",
-  "commits": ["17a440e07", "021b016da", "9055d1339", "76d7e818d", "109ac00a6"],
+  "commits": ["17a440e07", "021b016da", "9055d1339", "76d7e818d", "109ac00a6", "c18883ffd"],
   "sources": [
     { "path": "apps/terminal/src/styles.css" },
     { "path": "apps/terminal/src/lib/tests/third-party-css-layer-contract.test.ts" },
@@ -122,3 +122,18 @@
 - **文档**：登记表按层和值精确匹配的代价、两条不覆盖项（同层同值的第二张样式表、承载文字的子节点上的延迟淡出）。
 
 `tests/browser` 不在 Biome 的检查范围内，新增的浏览器规格与辅助文件（含 `cta-contrast.ts`）没有被 lint。**未运行**：全量 Vitest、双开关生产构建、`perf:startup`、Lambda/CSP（本轮改了 `package.json` 的脚本与工作流，但不改产物）。
+
+## 第六轮复审收口（2026-12-08）
+
+第六轮复审（未入库的 `.worklog/ui-ux-audit-2026-12-07/phase4-review-b3-round6-gpt-6.2-sol.md`）。本轮只改测试、测试辅助、测试配置与文档，不改产品文件，也不扩展样式模型。
+
+- **更正（第五轮记录）**：报告里「把读取函数改回逐层衰减填充后得到 8.456」不是上一版实现的读数。复审原样加载 `109ac00a6` 的读取器得到 4.891393；8.455918 是我做的另一种数值变异（直接拿未衰减的字形灰度 190 对 35）。原句保留。
+- **标签墨迹**：`cta-contrast.ts` 加 `ctaLabelInkPixels`（照抄批 2 规格里的取墨迹做法，不导入、不改那份文件），在真实面板五格与网格 CTA 矩阵每个禁用变体的静止态断言墨迹像素大于 0；有效 alpha 为 0 的文本节点不再算标签。
+- **承载面背景图**：承载面自己的 `background-image` 也拒绝，有专用报错。
+- **读取器**：注释与无引号 URL 在同一遍扫描里判定，函数名必须正好是 `url`，URL 主体跳过转义。
+- **关键帧**：带厂商前缀的属性名归一化（`webkitTextFillColor` → `-webkit-text-fill-color`）。
+- **自检**：每个拒绝条件各有只触发它自己的样本；CSSOM 自检加字形填充声明；两个新的像素对照样本，期望值来自本提交写测试时对这两个元素截图取到的灰度（141 / 40 与 128 / 64），与复审在它自己的样本上读到的 142 / 41、128 / 64 不是同一组元素。
+- **配置**：真实面板配置的测试时限 30 秒（默认）→ 120 秒，导航时限（未设）→ 120 秒，`expect` 5 秒（默认）→ 30 秒；`webServer` 120 秒不变。
+- **文档**：`design-tokens.md` 新增「Disabled CTA label reader」列举表；`tw-animate-css` 的允许集合补上 `@custom-variant`。
+
+**未运行**：全量 Vitest、双开关生产构建、`perf:startup`、Lambda/CSP（本轮只改测试、测试配置与文档，不改产物）。

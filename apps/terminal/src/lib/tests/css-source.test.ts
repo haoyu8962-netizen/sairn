@@ -117,9 +117,19 @@ describe("strict CSS reader", () => {
 		["a non-ASCII custom property name, valid CSS refused on purpose", "a { --café: blue; }"],
 		["a custom property with an empty name", "a { --: red; }"],
 		["a comment opener inside an unquoted url(), valid CSS refused on purpose", "a { background: url(a/*b*/c.png); }"],
+		[
+			"a comment opener after an escaped parenthesis inside an unquoted url()",
+			"a { background: url(a\\)/*b*/c.png); }",
+		],
 		["a custom property whose value is a {} block", ":root { --review: { color: red; } !important; }"],
 	])("fails on %s", (_name, source) => {
 		expect(() => parseCss(source)).toThrow(UnreadableCssError);
+	});
+
+	it("strips a comment inside a function whose name only ends in url", () => {
+		expect(parseCss("a { --x: my-url(/* c */a); }").rules[0].declarations).toEqual([
+			{ property: "--x", value: "my-url(       a)" },
+		]);
 	});
 
 	it("names the check that refuses a declaration", () => {

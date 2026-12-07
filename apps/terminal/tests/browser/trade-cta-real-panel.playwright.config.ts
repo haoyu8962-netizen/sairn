@@ -11,7 +11,10 @@ export default defineConfig({
 	workers: 1,
 	fullyParallel: false,
 	reporter: "line",
+	timeout: 120_000,
+	expect: { timeout: 30_000 },
 	use: {
+		navigationTimeout: 120_000,
 		launchOptions: { args: LOCAL_HOSTS_ONLY_ARGS },
 		baseURL: "http://127.0.0.1:4352",
 		browserName: "chromium",

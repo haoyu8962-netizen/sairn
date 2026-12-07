@@ -51,10 +51,21 @@ export function stripCssComments(source: string): string {
 			const end = skipString(source, index);
 			output += source.slice(index, end + 1);
 			index = end;
-		} else if (character === "/" && source[index + 1] === "*") {
-			if (/url\(\s*[^"'()\s]*$/i.test(output)) {
-				throw new UnreadableCssError(`A comment opener inside an unquoted url( at ${index}`);
+		} else if (
+			/^url\(/i.test(source.slice(index, index + 4)) &&
+			!/[\w-]/.test(source[index - 1] ?? "") &&
+			!/^\s*["']/.test(source.slice(index + 4))
+		) {
+			let cursor = index + 4;
+			for (; cursor < source.length && source[cursor] !== ")"; cursor += 1) {
+				if (source[cursor] === "\\") cursor += 1;
+				else if (source[cursor] === "/" && source[cursor + 1] === "*") {
+					throw new UnreadableCssError(`A comment opener inside an unquoted url( at ${cursor}`);
+				}
 			}
+			output += source.slice(index, cursor + 1);
+			index = cursor;
+		} else if (character === "/" && source[index + 1] === "*") {
 			const end = source.indexOf("*/", index + 2);
 			if (end === -1) throw new UnreadableCssError("Unterminated CSS comment");
 			output += " ".repeat(end + 2 - index);

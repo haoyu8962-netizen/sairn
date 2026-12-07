@@ -1,6 +1,6 @@
 import { expect, type Page, test } from "@playwright/test";
 import { contrastRatio } from "../../src/lib/tests/harness/color-contrast";
-import { type CtaReading, type PaintedCta, paintedCta, readCtaLocator } from "./cta-contrast";
+import { type CtaReading, ctaLabelInkPixels, type PaintedCta, paintedCta, readCtaLocator } from "./cta-contrast";
 import {
 	borderAllowances,
 	CTA_ALLOWED,
@@ -466,6 +466,9 @@ for (const theme of ["light", "dark"] as const) {
 						const enabled = paintedCta(await readCta(page, `${name}-enabled`));
 						const disabledButton = page.locator(`[data-cta="${name}-disabled"]`);
 						const states: Record<string, PaintedCta> = { rest: paintedCta(await readCta(page, `${name}-disabled`)) };
+						if ((await ctaLabelInkPixels(page, disabledButton, states.rest.fill)) === 0) {
+							findings.push(`${name} disabled rest label has no ink pixels`);
+						}
 						for (const finding of await styleRuleOffenders(disabledButton, {
 							properties: CTA_PROTECTED,
 							allowed: CTA_ALLOWED,
@@ -564,6 +567,7 @@ test("the style-rule guard reads nested declarations, layers, adopted sheets and
 			".guard-probe-unrelated { &:hover { color: rgb(1, 2, 3); } opacity: 0.32; }",
 			"@layer base { * { opacity: 0.33; } button { color: red; } }",
 			"button { opacity: 1; }",
+			'[data-cta="surface-ltr-buy-desktop-disabled"] { -webkit-text-fill-color: rgb(7, 8, 9); }',
 		].join("\n");
 		document.head.append(style);
 		const sheet = new CSSStyleSheet();
@@ -581,6 +585,7 @@ test("the style-rule guard reads nested declarations, layers, adopted sheets and
 			"* sets opacity: 0.33 (document/base)",
 			"button sets color: red (document/base)",
 			"button sets opacity: 1 (document)",
+			'[data-cta="surface-ltr-buy-desktop-disabled"] sets -webkit-text-fill-color: rgb(7, 8, 9) (document)',
 		].sort(),
 	);
 	await page.evaluate(() => {
@@ -588,38 +593,65 @@ test("the style-rule guard reads nested declarations, layers, adopted sheets and
 		document.adoptedStyleSheets = [];
 	});
 	expect(await guard()).toEqual([]);
+	await page.evaluate(() => {
+		const style = document.createElement("style");
+		style.dataset.guardProbe = "";
+		style.textContent = "@keyframes guard-probe-fill { to { -webkit-text-fill-color: white; } }";
+		document.head.append(style);
+		const section = document.querySelector('[data-cta-samples="surface-ltr"]') as HTMLElement;
+		section.style.animation = "guard-probe-fill 1s 60s both";
+	});
+	const onSection = (await pendingPaintAnimations(button, PAINT_PROPERTIES, 0)).filter((found) => found.element === "section");
+	expect(onSection).toEqual([
+		{ element: "section", kind: "CSSAnimation", properties: ["-webkit-text-fill-color"], playState: "running" },
+	]);
 });
 
-test("reads a CTA label the way the browser paints it", async ({ page }) => {
+test("reads a CTA label with the style model and refuses what it cannot read", async ({ page }) => {
 	await page.setViewportSize({ width: 1440, height: 1000 });
 	await openStylesFixture(page, "light", "?cta");
 	await page.evaluate(() => {
-		const host = document.createElement("section");
-		host.dataset.paintProbe = "";
-		host.style.background = "rgb(255, 255, 255)";
-		host.innerHTML = [
-			'<button data-probe="group" style="background: rgb(0, 0, 0)"><span style="background: rgb(50, 50, 50); color: rgb(190, 190, 190); opacity: 0.7">Place order</span></button>',
-			'<button data-probe="hidden-only" style="background: rgb(0, 0, 0); color: white"><span hidden>Place order</span></button>',
-			'<button data-probe="hidden-beside" style="background: rgb(255, 255, 255); color: black">Place order<span style="display: none; color: white">debug</span><span style="visibility: hidden; color: white">debug</span></button>',
-			'<button data-probe="svg-title" style="background: rgb(255, 255, 255); color: black"><svg width="10" height="10"><title>white title</title></svg>Place order</button>',
-			'<button data-probe="aria-hidden" style="background: rgb(255, 255, 255); color: black"><span aria-hidden="true" style="color: rgb(250, 250, 250)">+</span>Place order</button>',
-			'<button data-probe="text-fill" style="background: rgb(255, 255, 255); color: black; -webkit-text-fill-color: white">Place order</button>',
-			'<button data-probe="clip-text" style="background: linear-gradient(black, black); -webkit-background-clip: text; color: transparent">Place order</button>',
-		].join("");
-		document.body.append(host);
+		const probes: Record<string, [string, string]> = {
+			"group": ["background: rgb(255, 255, 255)", '<button style="background: rgb(0, 0, 0)"><span style="background: rgb(50, 50, 50); color: rgb(190, 190, 190); opacity: 0.7">Place order</span></button>'],
+			"two-groups": ["background: rgb(255, 255, 255)", '<button style="background: rgb(0, 0, 0)"><span style="background: rgb(50, 50, 50); opacity: 0.8"><span style="background: rgb(52, 52, 52); color: rgb(254, 254, 254); opacity: 0.625">Place order</span></span></button>'],
+			"child-fill": ["background: rgb(255, 255, 255)", '<button style="background: rgb(56, 56, 56)"><span style="background: rgb(72, 72, 72); color: rgb(200, 200, 200); opacity: 0.5">Place order</span></button>'],
+			"hidden-only": ["background: rgb(255, 255, 255)", '<button style="background: rgb(0, 0, 0); color: white"><span hidden>Place order</span></button>'],
+			"transparent-only": ["background: rgb(255, 255, 255)", '<button style="background: rgb(0, 0, 0); color: white"><span style="opacity: 0">Place order</span></button>'],
+			"hidden-beside": ["background: rgb(255, 255, 255)", '<button style="background: rgb(255, 255, 255); color: black">Place order<span style="display: none; color: white">a</span><span style="visibility: hidden; color: white">b</span><span style="font-size: 0; color: white">c</span><span style="opacity: 0; color: white">d</span></button>'],
+			"svg-title": ["background: rgb(255, 255, 255)", '<button style="background: rgb(255, 255, 255); color: black"><svg width="10" height="10"><title>white title</title></svg>Place order</button>'],
+			"aria-hidden": ["background: rgb(255, 255, 255)", '<button style="background: rgb(255, 255, 255); color: black"><span aria-hidden="true" style="color: rgb(250, 250, 250)">+</span>Place order</button>'],
+			"text-fill": ["background: rgb(255, 255, 255)", '<button style="background: rgb(255, 255, 255); color: black; -webkit-text-fill-color: white">Place order</button>'],
+			"clip-text": ["background: rgb(255, 255, 255)", '<button style="background-color: rgb(0, 0, 0); -webkit-background-clip: text; background-clip: text; color: black">Place order</button>'],
+			"label-image": ["background: rgb(255, 255, 255)", '<button style="background-color: rgb(198, 207, 217); background-image: linear-gradient(black, black); color: black">Place order</button>'],
+			"surface-image": ["background-color: rgb(255, 255, 255); background-image: linear-gradient(black, black)", '<button style="background: rgba(198, 207, 217, 0.5); color: rgba(0, 9, 51, 0.65)">Place order</button>'],
+			"translucent-surface": ["background: rgb(255, 255, 255); opacity: 0.9", '<button style="background: rgb(255, 255, 255); color: black">Place order</button>'],
+		};
+		for (const [name, [surface, markup]] of Object.entries(probes)) {
+			const host = document.createElement("div");
+			host.dataset.paintProbe = name;
+			host.setAttribute("style", `${surface}; padding: 4px`);
+			host.innerHTML = markup;
+			document.body.append(host);
+		}
 	});
-	const probe = (name: string) => readCtaLocator(page.locator(`[data-probe="${name}"]`));
-	// Pixel reference from the round-5 review (phase4-review-b3-round5, finding 2): a headless Chromium
-	// screenshot of this button read glyph pixels at 133 and the fill next to them at 35, 4.259:1.
-	const group = paintedCta(await probe("group"));
-	expect(group.ratio).toBeCloseTo(4.259, 2);
-	expect(group.ratio).toBeLessThan(4.5);
-	await expect(probe("hidden-only")).rejects.toThrow("no painted label text");
+	const probe = (name: string) => readCtaLocator(page.locator(`[data-paint-probe="${name}"] button`));
+	// Pixel references, each the contrast of the grey glyph and fill pixels of a headless Chromium screenshot,
+	// tolerance 0.005: "group" 133 / 35 (round-5 review, finding 2); "two-groups" 141 / 40 and "child-fill"
+	// 128 / 64, read from these exact elements when this test was written (the round-6 review read 142 / 41 and
+	// 128 / 64 from its own two-layer and child-fill probes).
+	expect(paintedCta(await probe("group")).ratio).toBeCloseTo(4.259, 2);
+	expect(paintedCta(await probe("two-groups")).ratio).toBeCloseTo(4.442, 2);
+	expect(paintedCta(await probe("child-fill")).ratio).toBeCloseTo(2.625, 2);
+	await expect(probe("hidden-only")).rejects.toThrow("The CTA has no painted label text");
+	await expect(probe("transparent-only")).rejects.toThrow("The CTA has no painted label text");
 	expect((await probe("hidden-beside")).labels.map((label) => label.text)).toEqual(["Place order"]);
 	expect(paintedCta(await probe("hidden-beside")).ratio).toBeCloseTo(21, 0);
 	expect((await probe("svg-title")).labels.map((label) => label.text)).toEqual(["Place order"]);
 	expect((await probe("aria-hidden")).labels.map((label) => label.text)).toEqual(["+", "Place order"]);
 	expect(paintedCta(await probe("aria-hidden")).ratio).toBeLessThan(1.1);
 	expect(paintedCta(await probe("text-fill")).ratio).toBeCloseTo(1, 1);
-	await expect(probe("clip-text")).rejects.toThrow();
+	await expect(probe("clip-text")).rejects.toThrow("A label drawn through background-clip: text");
+	await expect(probe("label-image")).rejects.toThrow("A background image under the label");
+	await expect(probe("surface-image")).rejects.toThrow("The surface behind the CTA has a background image");
+	await expect(probe("translucent-surface")).rejects.toThrow("An element at or above the surface is translucent");
 });

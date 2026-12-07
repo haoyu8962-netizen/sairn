@@ -256,7 +256,9 @@ export function pendingPaintAnimations(target: Locator, properties: string[], ti
 							.flatMap((frame) => Object.keys(frame))
 							.filter((key) => !["offset", "easing", "composite", "computedOffset"].includes(key)),
 					),
-				].map((key) => key.replace(/[A-Z]/g, (letter) => `-${letter.toLowerCase()}`));
+				]
+					.map((key) => key.replace(/[A-Z]/g, (letter) => `-${letter.toLowerCase()}`))
+					.map((name) => (/^(webkit|moz|ms)-/.test(name) ? `-${name}` : name));
 			};
 			const relevant = animations.filter(({ animation }) => touched(animation).some((name) => properties.includes(name)));
 			const findings = relevant.map(({ node, animation }) => ({

@@ -1,9 +1,9 @@
 import { expect, type Page, test } from "@playwright/test";
-import { paintedCta, readCtaLocator } from "./cta-contrast";
+import { ctaLabelInkPixels, paintedCta, readCtaLocator } from "./cta-contrast";
 import { CTA_ALLOWED, CTA_PROTECTED, describeFinding, styleRuleOffenders } from "./style-guards";
 
 // The real order panel (desktop TradePanel at 1440px, the phone MobileTradeView at 390px) with the account
-// snapshot still loading, which disables the order CTA. The label is read from the element that paints it.
+// snapshot still loading, which disables the order CTA. The label is read with the label reader of cta-contrast.ts.
 async function openLoadingPanel(page: Page, theme: "light" | "dark", width: number) {
 	await page.setViewportSize({ width, height: 1000 });
 	await page.addInitScript((storedTheme) => {
@@ -33,6 +33,7 @@ async function expectReadableAtRest(page: Page, theme: "light" | "dark", width: 
 	const painted = paintedCta(reading);
 	console.info(`${theme} ${width}px "${reading.labels.map((label) => label.text).join(" | ")}" ${painted.ratio.toFixed(3)}:1`);
 	expect(painted.ratio, JSON.stringify(reading)).toBeGreaterThanOrEqual(4.5);
+	expect(await ctaLabelInkPixels(page, cta, painted.fill), "label ink pixels at rest").toBeGreaterThan(0);
 	const offenders = await styleRuleOffenders(cta, { properties: CTA_PROTECTED, allowed: CTA_ALLOWED });
 	expect(offenders.map(describeFinding)).toEqual([]);
 }
