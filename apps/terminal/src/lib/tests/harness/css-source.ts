@@ -43,6 +43,11 @@ function skipString(source: string, start: number): number {
 	throw new UnreadableCssError(`Unterminated CSS string at ${start}`);
 }
 
+/** Whether the character can be part of a CSS identifier: ASCII word characters, `-`, and any non-ASCII code point. */
+function isIdentifierCharacter(character: string | undefined): boolean {
+	return character !== undefined && (/[\w-]/.test(character) || character.charCodeAt(0) > 0x7f);
+}
+
 export function stripCssComments(source: string): string {
 	let output = "";
 	for (let index = 0; index < source.length; index += 1) {
@@ -53,7 +58,7 @@ export function stripCssComments(source: string): string {
 			index = end;
 		} else if (
 			/^url\(/i.test(source.slice(index, index + 4)) &&
-			!/[\w-]/.test(source[index - 1] ?? "") &&
+			!isIdentifierCharacter(source[index - 1]) &&
 			!/^\s*["']/.test(source.slice(index + 4))
 		) {
 			let cursor = index + 4;
@@ -84,7 +89,7 @@ export function stripCssComments(source: string): string {
  * url instead of removing it. Returns -1 when no unquoted url starts there; an unquoted url left open fails.
  */
 function skipUnquotedUrl(text: string, index: number): number {
-	if (!/^url\(/i.test(text.slice(index, index + 4)) || /[\w-]/.test(text[index - 1] ?? "")) return -1;
+	if (!/^url\(/i.test(text.slice(index, index + 4)) || isIdentifierCharacter(text[index - 1])) return -1;
 	let cursor = index + 4;
 	while (/\s/.test(text[cursor] ?? "")) cursor += 1;
 	if (text[cursor] === '"' || text[cursor] === "'") return -1;

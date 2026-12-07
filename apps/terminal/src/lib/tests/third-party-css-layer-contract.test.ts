@@ -24,7 +24,8 @@ const UNLAYERED_EXCEPTIONS: Record<string, { reason: string; count: number }> = 
 		count: 2,
 	},
 	"tw-animate-css": {
-		reason: "a Tailwind plugin stylesheet that only declares @theme, @utility, @keyframes and @property",
+		reason:
+			"a Tailwind plugin stylesheet that only declares @theme, @utility, @custom-variant, @keyframes and @property",
 		count: 1,
 	},
 };

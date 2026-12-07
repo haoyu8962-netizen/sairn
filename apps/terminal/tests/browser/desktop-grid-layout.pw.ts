@@ -625,6 +625,10 @@ test("reads a CTA label with the style model and refuses what it cannot read", a
 			"label-image": ["background: rgb(255, 255, 255)", '<button style="background-color: rgb(198, 207, 217); background-image: linear-gradient(black, black); color: black">Place order</button>'],
 			"surface-image": ["background-color: rgb(255, 255, 255); background-image: linear-gradient(black, black)", '<button style="background: rgba(198, 207, 217, 0.5); color: rgba(0, 9, 51, 0.65)">Place order</button>'],
 			"translucent-surface": ["background: rgb(255, 255, 255); opacity: 0.9", '<button style="background: rgb(255, 255, 255); color: black">Place order</button>'],
+			"surface-clip": ["background: rgb(255, 255, 255); -webkit-background-clip: text; background-clip: text", '<button style="background: transparent; color: black">Place order</button>'],
+			"contents-opacity": ["background: rgb(255, 255, 255)", '<button style="background: rgb(255, 255, 255); color: black"><span style="display: contents; opacity: 0">Place order</span></button>'],
+			"color-syntax": ["background: rgb(255, 255, 255)", '<button style="background: rgb(255, 255, 255); color: black">Place order<span style="color: color(srgb 1 0 0 / 0)">d</span></button>'],
+			"text-outside": ["background: rgb(255, 255, 255); padding: 8px 260px", '<button style="position: relative; width: 120px; height: 32px; background: rgb(255, 255, 255); border: 2px solid black; color: black"><span style="position: absolute; left: -200px; top: 0">Place</span><span style="position: absolute; left: 160px; top: 0">order</span></button>'],
 		};
 		for (const [name, [surface, markup]] of Object.entries(probes)) {
 			const host = document.createElement("div");
@@ -654,4 +658,11 @@ test("reads a CTA label with the style model and refuses what it cannot read", a
 	await expect(probe("label-image")).rejects.toThrow("A background image under the label");
 	await expect(probe("surface-image")).rejects.toThrow("The surface behind the CTA has a background image");
 	await expect(probe("translucent-surface")).rejects.toThrow("An element at or above the surface is translucent");
+	await expect(probe("surface-clip")).rejects.toThrow("The surface behind the CTA is drawn through background-clip: text");
+	expect((await probe("contents-opacity")).labels.map((label) => label.text)).toEqual(["Place order"]);
+	expect(paintedCta(await probe("contents-opacity")).ratio).toBeCloseTo(21, 0);
+	const colorSyntax = await probe("color-syntax");
+	expect(() => paintedCta(colorSyntax)).toThrow("Unsupported CSS color: color(srgb 1 0 0 / 0)");
+	const outside = page.locator('[data-paint-probe="text-outside"] button');
+	expect(await ctaLabelInkPixels(page, outside, paintedCta(await probe("text-outside")).fill)).toBe(0);
 });
