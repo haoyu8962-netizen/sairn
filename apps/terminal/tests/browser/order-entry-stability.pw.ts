@@ -572,8 +572,9 @@ for (const dragCase of DRAG_CASES) {
  *
  * The same-tree paths are read once and never retried: after the call that triggered the cancel returns, the page
  * waits for the reason (already written in every measured run) and then two more animation frames, and reads. Measured
- * against the frame the reason was written in, that read lands on frame 3 to 5 (round-6 review); a delay of 50 ms or
- * more fails every case, a three-frame delay fails most, a one-frame delay is not detected. A test that waited for the
+ * against the frame the reason was written in, that read lands on frame 3 to 5 (round-6 review). Observed: a release
+ * delayed by 100 ms or 500 ms failed every cancel case; 50 ms failed all 16 in two of three readings and 15 in the
+ * third; a three-frame delay failed most; a one-frame delay was not detected. A test that waited for the
  * release would hold the row for the user for as long as the product delays it. `disabled` cuts the
  * funds (the fixture then shows a zero balance); `disabled-max-zero` keeps the long balance and sets only the
  * maximum size to 0, so the released row's wrapped height can be read before the pointer goes up.

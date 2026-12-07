@@ -841,6 +841,28 @@ describe("trade terminal page boot", () => {
 			);
 		});
 
+		it("returns to the first market with defaults after a round trip with no edit on the way", () => {
+			testState.markets = [BTC_MARKET, CXMT_MARKET];
+			renderPage();
+			expect(realWorkspace(), "the real MainWorkspace is mounted, with its own effects").not.toBeNull();
+			seedDrafts();
+			testState.routeMarketName = CXMT_MARKET.name;
+			testState.pathname = "/trade/xyz:CXMT";
+			renderPage();
+			expect(probe, "the route alone moved to the new market: all four are cleared").toEqual(EMPTY);
+			testState.selectedMarket = CXMT_MARKET;
+			renderPage();
+			expect(probe, "the selection caught up with the route: still cleared").toEqual(EMPTY);
+			testState.routeMarketName = BTC_MARKET.name;
+			testState.pathname = "/trade/BTC";
+			renderPage();
+			expect(probe, "nothing was edited on the way: the route alone moving back to BTC finds defaults").toEqual(EMPTY);
+			testState.selectedMarket = BTC_MARKET;
+			renderPage();
+			act(() => draftActions.claimTpSlReturnContext("BTC|USDC"));
+			expect(probe, "the selection caught up and a form claimed the context: still the defaults").toEqual(EMPTY);
+		});
+
 		it("drops all four when the page unmounts and comes back on the same market", () => {
 			renderPage();
 			seedDrafts();
