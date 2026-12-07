@@ -13,7 +13,9 @@ vi.mock("@/stores/use-global-settings-store", async (importOriginal) => ({
 	getResolvedFormatLocale: () => numberFormatSetting.locale,
 }));
 
-const FORMAT_LOCALES = ["en-US", "de-DE", "fr-FR", "ar"] as const;
+// The three number-format settings (config/i18n.ts). The interface language and its direction are a separate setting
+// and are crossed with these in the browser suite (order-entry-stability.pw.ts), not mocked here.
+const FORMAT_LOCALES = ["en-US", "de-DE", "fr-FR"] as const;
 const QUOTES = ["USDH", "USDE", "USDT", "USDT0", "HYPE", "UBTC", "USDC0", "usdc"] as const;
 const DOLLAR_SIGNS = /\$|USD\b/u;
 
@@ -93,5 +95,20 @@ describe("order summary units", () => {
 		expect(formatOrderSummaryAmount(150_000, "USDH", numberFormat)).toBe("150,000.00 USDH");
 		expect(formatOrderSummaryAmount(150_000, "USDC", numberFormat)).toBe("$150,000.00");
 		expect(formatOrderSummaryAmount(0.004, "USDH", numberFormat)).toBe("0.00 USDH");
+	});
+
+	it("groups a non-USDC price above one thousand exactly as the number format groups a plain number", () => {
+		const cases = [
+			["en-US", "130,000", "1,234.5", "12,345,678"],
+			["de-DE", "130.000", "1.234,5", "12.345.678"],
+			["fr-FR", "130 000", "1 234,5", "12 345 678"],
+		] as const;
+		for (const [locale, large, decimal, huge] of cases) {
+			numberFormatSetting.locale = locale;
+			const numberFormat = getNumberFormatters();
+			expect(formatOrderSummaryPrice(130_000, "USDH", { szDecimals: 2 }, numberFormat), locale).toBe(large);
+			expect(formatOrderSummaryPrice(1234.5, "USDH", { szDecimals: 2 }, numberFormat), locale).toBe(decimal);
+			expect(formatOrderSummaryPrice(12_345_678, "USDE", { szDecimals: 0 }, numberFormat), locale).toBe(huge);
+		}
 	});
 });

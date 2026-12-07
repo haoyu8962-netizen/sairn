@@ -124,6 +124,36 @@ describe("TwapOrderSummary trigger and stop rows", () => {
 		expect(labels).not.toContain("Max Price");
 	});
 
+	it("writes a non-USDC perpetual TWAP's trigger, max and min prices without a dollar sign on both sides", () => {
+		for (const [pairName, kind, prefix] of [
+			["BTC-USDH", "builderPerp", ""],
+			["BTC-USDC", "perp", "$"],
+		] as const) {
+			selectedMarket.current = { pairName, kind };
+			act(() =>
+				root.render(
+					<TwapOrderSummary {...baseProps} marketKind={kind} twapTriggerPriceNum={105.5} twapStopPriceNum={110} />,
+				),
+			);
+			expect(getRowValue(container, "Trigger Price"), pairName).toBe(`${prefix}105.5`);
+			expect(getRowValue(container, "Max Price"), pairName).toBe(`${prefix}110.0`);
+
+			act(() =>
+				root.render(
+					<TwapOrderSummary
+						{...baseProps}
+						marketKind={kind}
+						side="sell"
+						twapTriggerPriceNum={105.5}
+						twapStopPriceNum={90}
+					/>,
+				),
+			);
+			expect(getRowValue(container, "Trigger Price"), pairName).toBe(`${prefix}105.5`);
+			expect(getRowValue(container, "Min Price"), pairName).toBe(`${prefix}90.0`);
+		}
+	});
+
 	it("preserves spot precision for low-priced TWAP trigger and stop values", () => {
 		act(() =>
 			root.render(

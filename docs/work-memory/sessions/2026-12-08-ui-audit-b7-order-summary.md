@@ -54,3 +54,42 @@
 - 后续：把计价币作为属性从 `trade-panel.tsx` 传入摘要，替换摘要组件里的 `useSelectedMarketInfo()`（需要改批 2 边界内的文件）。
 - 本记录不替代此前的记录；2026-11-04 记录里「Scale/TWAP 与桌面摘要的显示仍待决定」一项，本批只处理了其中非 USDC 计价市场的单位。
 - 未验证：现货非 USDC 报价只在 jsdom 里测过（浏览器夹具只有 `BTC-USDH` 建设者永续）；真实钱包、真机与 WebKit / Firefox 未测。
+
+## 第二轮：首轮复审之后（2026-12-08，追加）
+
+首轮复审（gpt-6.2-sol，未入库的 `.worklog/ui-ux-audit-2026-12-07/phase4-review-b7-round1-gpt-6.2-sol.md`）结论为需小修：A1 一条、B1 七条、B2 两条、C 两条。本节只追加，不改写上文。
+
+### 首轮未写的未运行项（补记）
+
+- `pnpm audit`：首轮未运行。理由是本批没有改依赖或补丁；本轮同样未运行。
+- `apps/terminal/tests/browser/csp-coverage.mjs`：两轮都未运行。理由是本批没有新增 HTML、内联脚本或外部请求。Lambda 构建、`check-lambda`、两个入口 `node --check`、`test:cloudfront` 在首轮已运行（见上文）；CSP 相关的 Vitest 契约在全量 Vitest 里。
+
+### A1：手机 Scale 长金额把标签挤成省略号（停下，待运营方决定）
+
+- 复现（本工作树探针，Chromium、Playwright 协议输入，USDH 永续，数量 9，起止价 130,000 / 160,000，标记价 145,000，余额 1,000,000）：英文 320px 三种数字格式的价值标签 `55/64`–`56/64`（`clientWidth/scrollWidth`）；俄语 320px 的价值、保证金，375 / 390px 的价值被截。复审报告的阿语截断在同样输入下没有复现，三种数字格式下阿语每行都完整，原因未查明。
+- 批 2 已有、与本批无关的截断（USDC 市场同样出现）：俄语 Scale 的预估费用标签（三个宽度），320px 俄语 TWAP 每笔数量标签、俄语 Scale 价值标签。TWAP 没有本批引入的截断。
+- 红灯：新增浏览器用例「keeps every phone scale and TWAP summary label and amount whole」在修复前于 320 / 375 / 390px 全部失败（320px 共 59 行差异，例如 `320px en en-US scale light: "Order Value" is cut`）。
+- 量过的修法 S1：`SummaryRow` 加可选的 `wrapValue`，行改为 `flex-wrap gap-x-2`、金额 `ms-auto`，只给 Scale 的价值与保证金行。放得下时版式不变（108 个组合里 93 个与修复前逐项相同，包括所有放得下的 USDC 组合）；放不下时金额换到下一行，行高 20 → 36px，按钮下移 16px（一行）或 32px（两行）。逐字输入结束价 `160000` 时按钮 top 依次为 644、620、620、620、620、636（644 是批 2 已有的校验提示行），只在最后一位换行一次；标记价在 144,999 到 1,000,001 之间跳动 7 次，按钮不动（Scale 金额不随标记价变）。
+- 停下的原因：375×667 俄语时，S1 让按钮底边从 658 移到 674，超出 667 的视口，按钮从首屏内完整可见变成部分在首屏外；320×568 时按钮在修前修后都在首屏外（658 / 674 / 705）。按任务书这一项不提交产品改动。
+- 其他方案（未实现、未量）：缩短标签文案（改译文，属运营方决定）；把 Scale 金额改回 `$`（撤回 #5b）；小屏缩小字号。
+- S1 补丁（相对 `3dab7db64`）保留在这里，运营方决定采用时可直接应用：`summary-row-view.tsx` 增加 `wrapValue?: boolean`，根元素类名在 `wrapValue` 时用 `flex-wrap gap-x-2`、否则 `gap-2`，金额 span 在 `wrapValue` 时加 `ms-auto`；`scale-order-summary.tsx` 的 `Order Value` 与 `Margin Req.` 两个 `SummaryRow` 传 `wrapValue`。
+- 用例现状：所有截断登记在 `PENDING_LABEL_CUTS`（按宽度、语言、订单、标签），修好或出现新截断都会失败。
+
+### B1、B2、C1、C2
+
+- B1 七条都补了 jsdom 精确断言：USDH 永续六类普通订单逐行；USDH 现货市价与限价的价值；三种数字格式切换后的完整金额（`150 000,00 USDH` 等）；USDH 与 USDC 永续 TWAP 的触发价、最高价、卖出最低价；大于一千的非 USDC 价格逐字核对分组；USDC 现货 Scale 的完整金额。
+- B2 两条：阿语 × 三种数字格式的手机 Scale 断言每行 DOM 精确文本（`95,500`、`105,25`、`100,38 USDH`、`10,04 USDH` 等）。
+- C1：`order-summary-units.test.ts` 去掉 mock 的 `ar`，只测三种设置；阿语方向与三种设置的交叉放在浏览器用例里。parity 文档的采样说明已改成事实。
+- C2：`AGENTS.md` 的指针写明适用的行与两个例外；浏览器规格的注释按实际断言分成精确文本、只校验外形、只查币种和逐字符可见四类。
+
+### 已知的基线问题
+
+- 阿语加 fr-FR 时空格分组的数字在从右到左的行里绘制顺序颠倒（DOM `12 345` 画成 `345 12`），批 2 上同样存在，属于数字双向隔离（批 1 的范围）。新加的阿语断言只钉 DOM 文本与字符未裁切，不钉绘制顺序。
+
+### 第二轮的门禁读数
+
+- 本轮没有产品代码改动（相对 `3dab7db64` 只改了测试、`AGENTS.md`、parity 文档和本记录）。`pnpm check`、`pnpm typecheck`、`git diff --check`、`memory:check` 通过。
+- 全量终端 Vitest：13,954 通过，1 失败（`vite-development-cache`，沙盒内 `listen EPERM`）；沙盒外单独重跑 1/1 通过。
+- 订单录入 Playwright 整套（`CI=1`，端口 4431 的临时配置副本，清过 `.vite-mobile-trade-all-orders`）：首跑 179/180。失败的是批 2 用例「keeps the desktop available row height when the Swap entry appears (224px column, long balance, en, light)」，读到行高 17.5（期望 33.5），当时全量 Vitest 正同时在跑；单独重跑该用例所在组 6/6 通过。滑杆套件 22/22。
+- 变异：B1 七条（16、18、20、22、27、28、29）各被新增的 jsdom 断言拦下；B2 两条（23、26）被阿语精确文本用例拦下；A1 用例对四条变异变红（套用 S1 使登记的截断消失、Scale 金额改回 `$`、只在阿语加宽金额、只在 320px 加宽金额）。每条还原后都核对了文件哈希。
+- 未运行：两种配对的生产构建、`perf:startup`、Lambda / CSP 门。原因是本轮没有产品代码改动，产物与首轮读数对应的 `3dab7db64` 相同。`pnpm audit` 未运行，原因同上一段。

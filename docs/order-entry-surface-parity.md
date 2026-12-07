@@ -332,7 +332,15 @@ pnpm --dir apps/terminal exec playwright test \
 - 不改：费用行里的金额仍由 `OrderFeeSummaryValue` 写成 `$`（本批文件边界之外，记为后续）；计算、提交、确认弹窗与执行守卫都没有动。
 - 汇总组件自己读所选市场（`useSelectedMarketInfo()`，与 `trade-form-fields.tsx` 同样的做法），因为桌面面板 `trade-panel.tsx` 不在本批的改动范围内；两端渲染同一市场。
 
-测试与采样：`order-summary.test.tsx`、`twap-order-summary.test.tsx`（jsdom，手写期望值，USDH 与 USDC 各一）；`order-summary-units.test.ts`（en-US / de-DE / fr-FR / ar 四种数字格式 × 8 个计价币 × 208 个数值，非 USDC 不出现 `$`、USDC 与 `formatPrice` / `formatUSD` 逐字相同）；浏览器 `order-entry-stability.pw.ts` 的「quote token」用例：手机 320 / 375 / 390px 的 Scale、桌面 1001 / 1100 / 1440px 的限价与 Scale，各在明暗两主题、USDH 与 USDC 两种市场下读值并逐字符检查可见，另有阿语 375px 的手机 Scale 一例。只测了夹具的 `BTC-USDH` 建设者永续与 `BTC-USDC` 永续；现货的非 USDC 报价只在 jsdom 里测过。
+测试与采样（2026-12-08 第二轮复审后更正：原文把 mock 的 `ar` 算作第四种数字格式，实际只有 en-US / de-DE / fr-FR 三种设置，`format.ts` 对其他值回退 en-US；界面语言是另一项设置）：
+- `order-summary.test.tsx`、`twap-order-summary.test.tsx`（jsdom，手写期望值）：USDH 永续六类普通订单逐行；USDH 现货的市价与限价价值；三种数字格式切换后同一摘要的完整金额（如 `150 000,00 USDH`）；USDC 现货 Scale 的完整金额；USDH 与 USDC 永续 TWAP 的触发价、最高价与卖出最低价。
+- `order-summary-units.test.ts`：三种数字格式 × 8 个计价币 × 208 个数值，非 USDC 不出现 `$`、USDC 与 `formatPrice` / `formatUSD` 逐字相同；大于一千的非 USDC 价格逐字核对分组（如 fr-FR `130 000`）。
+- 浏览器 `order-entry-stability.pw.ts`：手机 320 / 375 / 390px 的 Scale 与桌面 1001 / 1100 / 1440px 的限价与 Scale，明暗两主题，USDH 与 USDC：起止价精确文本，价值与保证金只校验外形（`… USDH` / `$…`），除费用行外不出现 `$`，所列行逐字符可见。阿语（从右到左）× 三种数字格式的手机 Scale 断言每行的 DOM 精确文本与字符未被裁切，不断言绘制顺序（见下文已知问题）。320 / 375 / 390px × 英文、阿语、俄语 × 三种数字格式的手机 Scale 与 TWAP，逐行检查标签与金额完整，已知截断登记在用例里（见下一段）。
+- 只测了夹具的 `BTC-USDH` 建设者永续与 `BTC-USDC` 永续；现货的非 USDC 报价只在 jsdom 里测过。
+
+**窄屏截断（A1，待运营方决定）。** 非 USDC 的 `USDH` 后缀比 `$` 宽：手机 Scale 摘要的价值、保证金行在长金额下（数量 9、价格 130,000–160,000）把标签挤成省略号，英文 320px 与俄语 320 / 375 / 390px 都会出现；批 2 已有的截断是俄语的预估费用标签、320px 的俄语 TWAP 每笔数量标签和 320px 的俄语价值标签（USDC 市场同样截断）。复审在阿语 320px 读到的价值、保证金标签截断，本轮在同样输入下没有复现（三种数字格式都完整），原因未查明。量过的唯一修法是让放不下的金额换到下一行：标签与金额都完整，但每换一行摘要高 16px，下单按钮随之下移 16–32px；375×667 俄语时按钮底边从 658 移到 674，被挤出首屏（视口高 667）。按任务书这一项停下，没有合入该修法，读数与补丁见[任务记录](work-memory/sessions/2026-12-08-ui-audit-b7-order-summary.md)第二轮一节。
+
+**已知的基线问题（不在本批修）：** 阿语加 fr-FR 时，空格分组的数字在从右到左的行里绘制顺序颠倒（DOM `12 345` 画成 `345 12`），批 2 上同样存在，属于数字双向隔离。
 
 **费用行（未改，待运营方决定）。** 审查条目 #5a：手机市价、限价与四种条件单的摘要没有费用行，TWAP 与 Scale 有。现行文档在这一点上互相矛盾：本文「八类订单的最终布局」表格市价一行写摘要包含「费用」，限价与条件单写「同上」或「普通杠杆订单摘要」；而本文 2026-11-04 一节写明官方手机摘要「费用行只在桌面显示」，并且运营方当时要求「移除预估费用行」，[当时的任务记录](work-memory/sessions/2026-11-04-mobile-order-summary-official.md)同样写明已按官方移除。按规则这一项停下，没有改代码。现状对照（2026-12-08 源码）：
 

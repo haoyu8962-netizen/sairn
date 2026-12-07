@@ -259,6 +259,69 @@ describe("OrderSummary information rows", () => {
 		act(() => notifyNumberFormatChange());
 		expect(getRowValue(container, "Est. Fee")).toBe("0,0190% ($1 900,00)");
 	});
+	it("writes every ordinary order type of a non-USDC perpetual in the quote token, row by row", () => {
+		selectedMarket.current = { pairName: "TSLA-USDH", kind: "builderPerp" };
+		for (const orderType of [
+			"market",
+			"limit",
+			"stopMarket",
+			"stopLimit",
+			"takeProfitMarket",
+			"takeProfitLimit",
+		] as const) {
+			act(() => root.render(<OrderSummary {...baseProps} orderType={orderType} marketKind="builderPerp" />));
+			expect(getRowValue(container, "Liq. Price"), orderType).toBe("65.000");
+			expect(getRowValue(container, "Order Value"), orderType).toBe("150,000.00 USDH");
+			expect(getRowValue(container, "Margin Req."), orderType).toBe("12,000.00 USDH");
+		}
+	});
+
+	it("writes the order value of a non-USDC spot market and limit order in the quote token", () => {
+		selectedMarket.current = { pairName: "HYPE/USDH", kind: "spot" };
+		for (const orderType of ["market", "limit"] as const) {
+			act(() => root.render(<OrderSummary {...baseProps} orderType={orderType} marketKind="spot" />));
+			expect(getRowValue(container, "Order Value"), orderType).toBe("150,000.00 USDH");
+			expect(getRowLabels(container)).not.toContain("Liq. Price");
+		}
+	});
+
+	it("writes a non-USDC amount in the quote token in every number format", () => {
+		selectedMarket.current = { pairName: "TSLA-USDH", kind: "builderPerp" };
+		act(() => root.render(<OrderSummary {...baseProps} orderType="limit" marketKind="builderPerp" />));
+		for (const [locale, value, margin] of [
+			["fr-FR", "150 000,00 USDH", "12 000,00 USDH"],
+			["de-DE", "150.000,00 USDH", "12.000,00 USDH"],
+			["en-US", "150,000.00 USDH", "12,000.00 USDH"],
+		] as const) {
+			numberFormatSetting.locale = locale;
+			act(() => notifyNumberFormatChange());
+			expect(getRowValue(container, "Order Value"), locale).toBe(value);
+			expect(getRowValue(container, "Margin Req."), locale).toBe(margin);
+		}
+	});
+
+	it("keeps the full dollar amount of a USDC spot scale", () => {
+		selectedMarket.current = { pairName: "PURR/USDC", kind: "spot" };
+		act(() =>
+			root.render(
+				<ScaleOrderSummary
+					compact
+					marketKind="spot"
+					scaleStart={0.123}
+					scaleEnd={0.456}
+					scaleLevels={4}
+					scaleSkew={1}
+					orderValue={1234.5}
+					marginRequired={0}
+					feeQuote={baseProps.takerFeeQuote}
+					szDecimals={5}
+				/>,
+			),
+		);
+		expect(getRowValue(container, "Start Price")).toBe("$0.123");
+		expect(getRowValue(container, "Order Value")).toBe("$1,234.50");
+	});
+
 	it("writes a non-USDC market's prices without a dollar sign and its amounts in the quote token", () => {
 		selectedMarket.current = { pairName: "TSLA-USDH", kind: "builderPerp" };
 		act(() => root.render(<OrderSummary {...baseProps} orderType="limit" marketKind="builderPerp" />));
