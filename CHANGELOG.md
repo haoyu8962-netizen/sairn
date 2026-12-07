@@ -255,6 +255,16 @@ changes, not evidence that a build has been deployed or accepted on real devices
 
 ### Fixed
 
+- Connection dialogs no longer move the button you are about to press when their state changes (2026-12-08):
+  on phones the wallet drawer decides whether to offer the PWA when it opens, so an install prompt that arrives
+  while it is open no longer pushes Email, WalletConnect and Link Desktop Wallet up (it is offered the next
+  time the drawer opens, and an offer whose prompt is used up disappears instead of staying as a dead button);
+  an unreadable QR shrinks the camera preview instead of pushing Start camera and Back down; an acceptance
+  failure in the terms dialog appears above the two acknowledgements, so they and the Confirm and Decline
+  buttons stay put; and a connection error keeps Establish Connection where it was, with Reset trading
+  connection appearing above it. On desktop the two centred dialogs grow by the same height below their last
+  control, so they get taller than before in an error state. Stay Connected and the close button of the
+  connection dialog still move, and a dialog that reaches its maximum height still scrolls.
 - The PNL share dialog no longer shows a thin rectangular frame around the share card and its buttons.
 - The PNL share card shows long entry and mark prices in full where they fit: the saved image divides the row by
   the width each price needs instead of two fixed columns, and the desktop preview leaves the two prices more room.

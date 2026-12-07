@@ -317,6 +317,36 @@ describe("LegalAcceptanceModal", () => {
 		expect(findButton(container, "Confirm in wallet").disabled).toBe(true);
 	});
 
+	it("places an acceptance failure above the acknowledgements and balances it below on desktop only", async () => {
+		const { LegalAcceptanceModal } = await import("@/components/trade/components/legal-acceptance-modal");
+		const props = { onAccept, onRetryStatus, onRetryWalletSetup, onResetAcceptance };
+
+		act(() => {
+			root.render(createElement(LegalAcceptanceModal, { state: "required", acceptanceError: null, ...props }));
+		});
+		expect(container.querySelector('[data-slot="legal-acceptance-growth-balance"]')).toBeNull();
+
+		act(() => {
+			root.render(
+				createElement(LegalAcceptanceModal, { state: "required", acceptanceError: new Error("x"), ...props }),
+			);
+		});
+		const alert = container.querySelector('[role="alert"]');
+		const balance = container.querySelector('[data-slot="legal-acceptance-growth-balance"]');
+		const firstAcknowledgement = [...container.querySelectorAll("*")].find((element) =>
+			element.textContent?.startsWith("I have read and agree"),
+		);
+		expect(alert?.className).toContain("mb-2");
+		expect(alert?.compareDocumentPosition(firstAcknowledgement as Node)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
+		expect(balance?.getAttribute("aria-hidden")).toBe("true");
+		expect(balance?.className.split(" ")).toEqual(
+			expect.arrayContaining(["invisible", "-mt-2.5", "max-[1000px]:hidden"]),
+		);
+		expect(balance?.textContent).toBe(alert?.textContent);
+		expect(balance?.parentElement?.lastElementChild).toBe(balance);
+		expect(container.querySelectorAll('[role="alert"]')).toHaveLength(1);
+	});
+
 	it("supports a capability-specific blocked description", async () => {
 		const { LegalAcceptanceModal } = await import("@/components/trade/components/legal-acceptance-modal");
 
