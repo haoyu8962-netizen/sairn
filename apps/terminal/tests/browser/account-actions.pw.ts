@@ -1008,12 +1008,76 @@ async function readFieldRow(page: Page, state: string) {
 	return row;
 }
 
+interface PressEvidence {
+	popupMounted: boolean;
+	popupEnding: boolean;
+	fieldMounted: boolean;
+	withinField: boolean;
+	inPopup: boolean;
+	inField: boolean;
+	inBody: boolean;
+	target: string;
+	value: string;
+}
+
+/**
+ * Records, in the capture phase of the real `pointerdown`, what the press met at that instant: whether the dialog and
+ * the field are still mounted, whether the dialog carries its exit marker, whether the press point lies inside the
+ * field's geometry at that moment, which node was hit and the input's value then.
+ */
+async function recordPressEvidence(page: Page, state: string) {
+	await page.evaluate((state) => {
+		const host = window as unknown as {
+			unitPressEvidence: PressEvidence | null;
+			unitPressState: string;
+			unitPressListening?: boolean;
+		};
+		host.unitPressEvidence = null;
+		host.unitPressState = state;
+		if (host.unitPressListening) return;
+		host.unitPressListening = true;
+		window.addEventListener(
+			"pointerdown",
+			(event) => {
+				const popup = document.querySelector('[role="dialog"]');
+				const input = document.querySelector<HTMLInputElement>(`[data-unit-state="${host.unitPressState}"] input`);
+				const field = input?.parentElement ?? null;
+				const box = field?.getBoundingClientRect();
+				const target = event.target instanceof Element ? event.target : null;
+				host.unitPressEvidence = {
+					popupMounted: popup != null,
+					popupEnding: popup?.hasAttribute("data-ending-style") ?? false,
+					fieldMounted: input != null,
+					withinField:
+						box != null &&
+						event.clientX >= box.left &&
+						event.clientX <= box.right &&
+						event.clientY >= box.top &&
+						event.clientY <= box.bottom,
+					inPopup: popup != null && target != null && popup.contains(target),
+					inField: field != null && target != null && field.contains(target),
+					inBody: target != null && target !== document.documentElement && document.body.contains(target),
+					target: target
+						? `${target.tagName}${target.getAttribute("data-slot") ? `[data-slot=${target.getAttribute("data-slot")}]` : ""}${target.getAttribute("data-fixture-surface") ? `[data-fixture-surface=${target.getAttribute("data-fixture-surface")}]` : ""}${target.id ? `#${target.id}` : ""}.${[...target.classList].slice(0, 3).join(".")}`
+						: "",
+					value: input?.value ?? "",
+				};
+			},
+			{ capture: true },
+		);
+	}, state);
+}
+
+async function readPressEvidence(page: Page) {
+	return page.evaluate(() => (window as unknown as { unitPressEvidence: PressEvidence | null }).unitPressEvidence);
+}
+
 /** A field in a dialog, each target pressed during the dialog's exit transition (slowed through CDP). */
 async function readExitRow(page: Page, presentation: "modal" | "drawer") {
 	const cdp = await page.context().newCDPSession(page);
 	await cdp.send("Animation.enable");
 	const popup = page.locator('[role="dialog"]');
-	const row: Record<string, PressReading & { ending: boolean }> = {};
+	const row: Record<string, PressReading & { valueBefore: string; atPress: PressEvidence | null }> = {};
 	for (const target of UNIT_FOCUS_TARGETS) {
 		await setLongUnit(page, target === "clipped unit");
 		await cdp.send("Animation.setPlaybackRate", { playbackRate: 1 });
@@ -1030,8 +1094,10 @@ async function readExitRow(page: Page, presentation: "modal" | "drawer") {
 		await cdp.send("Animation.setPlaybackRate", { playbackRate: 0.005 });
 		await popup.getByRole("button", { name: "Close", exact: true }).click();
 		await expect(popup).toHaveAttribute("data-ending-style", "");
-		const ending = (await popup.getAttribute("data-ending-style")) !== null;
-		row[target] = { ...(await pressAt(page, presentation, point)), ending };
+		const valueBefore = await unitField(page, presentation).input.inputValue();
+		await recordPressEvidence(page, presentation);
+		const reading = await pressAt(page, presentation, point);
+		row[target] = { ...reading, valueBefore, atPress: await readPressEvidence(page) };
 		await cdp.send("Animation.setPlaybackRate", { playbackRate: 1 });
 		await expect(popup).toHaveCount(0);
 	}
@@ -1040,6 +1106,29 @@ async function readExitRow(page: Page, presentation: "modal" | "drawer") {
 
 function focusColumns(row: Record<string, { focused: boolean }>) {
 	return UNIT_FOCUS_TARGETS.map((target) => row[target].focused);
+}
+
+/** The fixture page's own background, which a press falls through to while the phone sheet stops pointer events. */
+const FIXTURE_CANVAS = "DIV.min-h-svh.bg-canvas.text-fg";
+
+/** Every press during an exit met the mounted, ending dialog and field, inside the field's geometry, with the value unchanged. */
+function expectExitPresses(row: Awaited<ReturnType<typeof readExitRow>>, label: string, hitsField: boolean) {
+	for (const [target, reading] of Object.entries(row)) {
+		const context = `${label} press on the ${target}`;
+		expect(reading.valueBefore, `${context}: value before`).toBe("0.1234");
+		expect(reading.value, `${context}: value after`).toBe("0.1234");
+		expect(reading.atPress, `${context}: evidence at the press`).toMatchObject({
+			popupMounted: true,
+			popupEnding: true,
+			fieldMounted: true,
+			withinField: true,
+			inPopup: hitsField,
+			inField: hitsField,
+			inBody: true,
+			value: "0.1234",
+		});
+		if (!hitsField) expect(reading.atPress?.target, `${context}: the page canvas behind the sheet`).toBe(FIXTURE_CANVAS);
+	}
 }
 
 test("gives a press on a clipped unit the focus result of a press on the input and on an unclipped unit in every state", async ({
@@ -1059,15 +1148,28 @@ test("gives a press on a clipped unit the focus result of a press on the input a
 	}
 	await page.setViewportSize({ width: 1363, height: 852 });
 	const modal = await readExitRow(page, "modal");
-	for (const reading of Object.values(modal)) expect(reading, "modal exit press").toMatchObject({ ending: true, inField: true });
+	expectExitPresses(modal, "modal exit", true);
 	table["modal exit"] = focusColumns(modal);
 	await page.setViewportSize({ width: 320, height: 700 });
 	const drawer = await readExitRow(page, "drawer");
-	for (const [target, reading] of Object.entries(drawer)) {
-		expect(reading, `drawer exit press on the ${target}`).toMatchObject({ ending: true, inField: false });
-	}
+	expectExitPresses(drawer, "drawer exit", false);
 	table["drawer exit"] = focusColumns(drawer);
+	const drawerTargets: Record<string, string[]> = { "drawer exit": Object.values(drawer).map((reading) => reading.atPress?.target ?? "") };
+	for (const [theme, width] of [
+		["light", 320],
+		["dark", 390],
+	] as const) {
+		await scriptClick(page, `Theme ${theme}`);
+		await expect(page.locator("html")).toHaveClass(new RegExp(`\\b${theme}\\b`));
+		await page.setViewportSize({ width, height: 700 });
+		const sample = await readExitRow(page, "drawer");
+		const label = `drawer exit ${theme} ${width}`;
+		expectExitPresses(sample, label, false);
+		table[label] = focusColumns(sample);
+		drawerTargets[label] = Object.values(sample).map((reading) => reading.atPress?.target ?? "");
+	}
 	test.info().annotations.push({ type: "unit-focus-table", description: JSON.stringify(table) });
+	test.info().annotations.push({ type: "drawer-exit-targets", description: JSON.stringify(drawerTargets) });
 	expect(table).toEqual({
 		editable: [true, true, true],
 		"read-only": [true, true, true],
@@ -1075,6 +1177,8 @@ test("gives a press on a clipped unit the focus result of a press on the input a
 		"inherited-disabled": [false, false, false],
 		"modal exit": [true, true, true],
 		"drawer exit": [false, false, false],
+		"drawer exit light 320": [false, false, false],
+		"drawer exit dark 390": [false, false, false],
 	});
 });
 

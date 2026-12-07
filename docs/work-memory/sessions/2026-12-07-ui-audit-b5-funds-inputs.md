@@ -127,6 +127,28 @@
   - 调用方取消输入自己的 `onMouseDown` 时，截断单位仍可直接聚焦；
   - 同一字段切换有无 `label` 后，`ResizeObserver` 丢失观察目标（只在合成场景复现，资金流程未找到路径）。
 
+### 第六轮收尾：复审 phase4 round6 之后（2026-12-08，只改测试）
+
+第六轮复审（`.worklog/ui-ux-audit-2026-12-07/phase4-review-b5-round6-gpt-6.2-sol.md`）确认产品代码没有问题，第五轮的四条都已关闭；剩下两条是 `f4c808183` 的规格自己的缺口。本轮只改了 `account-actions.pw.ts`。
+
+- **抽屉退场是负断言。** 原规格先存下 `ending` 再按下；字段不存在、被遮盖或被移走时，也会得到「不在字段内、未聚焦」，于是照样通过。改法：在真实 `pointerdown` 的捕获阶段取证，记录按下那一刻：
+  - 弹窗与字段是否仍挂载；
+  - 弹窗是否带 `data-ending-style`；
+  - 按下坐标是否落在那一刻 `getBoundingClientRect()` 给出的字段几何之内；
+  - 命中节点、它是否在弹窗或字段内；
+  - 输入值。
+
+  居中弹窗要求命中字段内的节点，抽屉要求命中弹窗之外的页面底层 `DIV.min-h-svh.bg-canvas.text-fg`（夹具自己的页面画布）。两者都要求按下时弹窗和字段仍挂载、带退场标记、坐标在字段内。
+- **退场期间输入值。** 两类退场都在按下前、按下当时（捕获阶段）、按下后三处比较值等于 `0.1234`。
+- **抽屉多采两个样本（只加不换）。** 在原有默认样本之外，加浅色 320px 与深色 390px 两个抽屉退场样本，三个样本都是 `[false, false, false]`。
+- **变异前置与重放**（复审 `mutations.py` 的同名编辑；`r6-unmount-drawer` 的锚点按新规格改到同一个按下调用之前）：
+  - 未改规格上，`r6-unmount-drawer`、`r6-cover-drawer`、`r6-drawer-miss`、`r6-exit-value` 各 1 passed，缺口属实。
+  - 改后四条都红：卸载停在「value after」；遮盖与移位停在「evidence at the press」；退场改值停在居中弹窗的「value before」。
+  - 抽查 `r6-auto`、`r6-disabled`、`new-exit-all-miss`、`10-forward` 仍红。
+  - 顺带的 `r6-theme-auto`、`r6-width-auto` 分别在新增的「drawer exit light 320」「drawer exit dark 390」样本处变红。
+- **第六轮门禁。** `pnpm check`、`pnpm typecheck`、`git diff --check`、`memory:check`、`memory:test` 通过。`CI=1` 账户动作整套首跑 95/95；四条聚焦用例（含退场表）在 `--workers=2` 下连跑三轮，各 4/4。
+- **本轮未运行**：全量 Vitest、生产构建与预算、`build:lambda` / `check-lambda`、`pnpm audit`。本轮不含产品改动，按协调方要求不跑。
+
 ## 后续与替代关系
 
 1. 运营方决定充值方式选择通知与 Transfer 首次就绪的占位方式、逐仓弹窗的处理（测试口径或顶部对齐）与 RTL 后缀方向。
