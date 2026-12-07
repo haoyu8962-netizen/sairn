@@ -182,6 +182,30 @@ describe("NumberInput suffix layout", () => {
 		expect(input?.getAttribute("aria-describedby")).toBe(`error ${suffix?.id}`);
 	});
 
+	it("focuses the input when its unit suffix is pressed, clipped or not, and never the Max button", () => {
+		for (const content of [40, 250, 40]) {
+			geometry.content = content;
+			act(() => {
+				root.render(<NumberInput value="1" onChange={vi.fn()} suffix="SMALL2000" />);
+			});
+			const input = container.querySelector("input") as HTMLInputElement;
+			const suffix = input.parentElement?.querySelector("span") as HTMLElement;
+			input.blur();
+			const press = new MouseEvent("mousedown", { bubbles: true, cancelable: true });
+			suffix.dispatchEvent(press);
+			expect(document.activeElement, `content ${content}`).toBe(input);
+			expect(press.defaultPrevented).toBe(true);
+			expect(suffix.style.pointerEvents).toBe(content === 250 ? "auto" : "");
+		}
+		geometry.content = 40;
+		const { input, suffix } = render("Max");
+		input.blur();
+		const press = new MouseEvent("mousedown", { bubbles: true, cancelable: true });
+		suffix.dispatchEvent(press);
+		expect(press.defaultPrevented).toBe(false);
+		expect(document.activeElement).not.toBe(input);
+	});
+
 	it("moves a wide suffix below the value only when the caller opts in, and back without hysteresis", () => {
 		geometry.content = 200;
 		expect(render("Max: 123,456,789,012,345.12").field.dataset.suffixLayout).toBe("inline");

@@ -917,6 +917,33 @@ for (const viewport of [
 	}
 }
 
+for (const locale of ["English", "العربية"]) {
+	test(`focuses the close-size input from a press on its unit, short, clipped and short again, in ${locale} at 320px`, async ({
+		page,
+	}) => {
+		await page.setViewportSize({ width: 320, height: 700 });
+		await page.goto("/account-actions.html?surface=suffix");
+		await page.getByRole("button", { name: locale, exact: true }).click();
+		const sizeInput = page.getByTestId("fixture-close-sizing").locator("input").first();
+		const suffix = sizeInput.locator("xpath=following-sibling::span[1]");
+		const results: Array<{ title: string; focused: boolean }> = [];
+		for (const long of [false, true, false]) {
+			if (long !== (await suffix.textContent())?.includes("VERY-LONG")) await scriptClick(page, "Toggle long symbol");
+			await expect.poll(async () => (await suffix.getAttribute("title")) ?? "").toMatch(long ? /VERY-LONG/ : /^$/);
+			await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
+			const box = await suffix.boundingBox();
+			if (!box) throw new Error("missing suffix");
+			await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
+			results.push({
+				title: await suffix.getAttribute("title").then((title) => title ?? ""),
+				focused: await sizeInput.evaluate((node) => document.activeElement === node),
+			});
+		}
+		expect(results.map((result) => result.focused)).toEqual([true, true, true]);
+		expect(results[1].title).toContain("VERY-LONG");
+	});
+}
+
 for (const width of [320, 375, 390]) {
 	for (const locale of ["English", "العربية"]) {
 		test(`keeps every Bridge amount whole, left to right and the Continue button in place in ${locale} at ${width}px`, async ({
@@ -1069,35 +1096,37 @@ for (const theme of ["light", "dark"] as const) {
 
 const ALL_LOCALES = ["en", "zh", "zh-TW", "ja", "ko", "vi", "id", "hi", "es", "pt", "fr", "tr", "ru", "ar"] as const;
 
-test("keeps the Bridge Continue button in place across every font-size step in all 14 languages at 320px", async ({
-	page,
-}) => {
-	test.setTimeout(240_000);
-	await page.setViewportSize({ width: 320, height: 700 });
-	await page.goto("/account-actions.html?surface=suffix&part=bridge");
-	const surface = page.locator('[data-fixture-surface="bridge-amount"]');
-	const input = surface.locator('[data-bridge-slot="usd-amount"] input');
-	const moved: string[] = [];
-	for (const locale of ALL_LOCALES) {
-		await page.evaluate((code) => (window as unknown as { loadFixtureLocale: (code: string) => Promise<void> }).loadFixtureLocale(code), locale);
-		await expect(page.locator("html")).toHaveAttribute("lang", locale);
-		const next = surface.getByRole("button").last();
-		await input.fill("");
-		const start = (await next.boundingBox())?.y;
-		for (const value of ["9", "98765432", "987654321", "9876543210", "987654321098", "9876543210987", "98765432109876", "9876543210987654.98"]) {
-			await input.fill(value);
-			const y = (await next.boundingBox())?.y;
-			if (y !== start) moved.push(`${locale} ${value}: ${start} -> ${y}`);
+for (const width of [320, 375]) {
+	test(`keeps the Bridge Continue button in place across every font-size step in all 14 languages at ${width}px`, async ({
+		page,
+	}) => {
+		test.setTimeout(240_000);
+		await page.setViewportSize({ width, height: 700 });
+		await page.goto("/account-actions.html?surface=suffix&part=bridge");
+		const surface = page.locator('[data-fixture-surface="bridge-amount"]');
+		const input = surface.locator('[data-bridge-slot="usd-amount"] input');
+		const moved: string[] = [];
+		for (const locale of ALL_LOCALES) {
+			await page.evaluate((code) => (window as unknown as { loadFixtureLocale: (code: string) => Promise<void> }).loadFixtureLocale(code), locale);
+			await expect(page.locator("html")).toHaveAttribute("lang", locale);
+			const next = surface.getByRole("button").last();
+			await input.fill("");
+			const start = (await next.boundingBox())?.y;
+			for (const value of ["9", "98765432", "987654321", "9876543210", "987654321098", "9876543210987", "98765432109876", "9876543210987654.98"]) {
+				await input.fill(value);
+				const y = (await next.boundingBox())?.y;
+				if (y !== start) moved.push(`${locale} ${value}: ${start} -> ${y}`);
+			}
 		}
-	}
-	expect(moved).toEqual([]);
-});
+		expect(moved).toEqual([]);
+	});
+}
 
 for (const viewport of [
 	{ width: 320, height: 850 },
 	{ width: 1363, height: 852 },
 ]) {
-	test(`keeps the Withdraw Max label in place and clear of the amount while it is hovered at ${viewport.width}px`, async ({
+	test(`keeps the Withdraw Max label in place and clear of the amount before and after focus, while hovered and after at ${viewport.width}px`, async ({
 		page,
 	}) => {
 		await page.setViewportSize(viewport);
@@ -1109,9 +1138,12 @@ for (const viewport of [
 		await page.evaluate(() =>
 			Promise.all(document.getAnimations().map((animation) => animation.finished.catch(() => undefined))),
 		);
-		await input.focus();
-		const read = () =>
-			input.evaluate((node) => {
+		await input.blur();
+		const read = async () => {
+			await page.evaluate(() =>
+				Promise.all(document.getAnimations().map((animation) => animation.finished.catch(() => undefined))),
+			);
+			return input.evaluate((node) => {
 				const field = node as HTMLInputElement;
 				const max = field.parentElement?.querySelector("button") as HTMLElement;
 				const style = getComputedStyle(field);
@@ -1123,10 +1155,14 @@ for (const viewport of [
 				const maxBox = max.getBoundingClientRect();
 				return {
 					max: [maxBox.left, maxBox.top, maxBox.width, maxBox.height].map((value) => Math.round(value * 100) / 100),
+					gap: Math.round((text.left - contentRight) * 100) / 100,
 					overlap: box.bottom > text.top && box.top < text.bottom && contentRight > text.left + 0.5,
 				};
 			});
+		};
 		const rest = await read();
+		await input.focus();
+		const focused = await read();
 		const cdp = await page.context().newCDPSession(page);
 		await cdp.send("DOM.enable");
 		await cdp.send("CSS.enable");
@@ -1139,7 +1175,10 @@ for (const viewport of [
 		await dialog.locator("[data-suffix-layout] > button").hover({ force: true });
 		const hovered = await read();
 		await cdp.send("CSS.forcePseudoState", { nodeId, forcedPseudoClasses: [] });
+		await page.mouse.move(1, 1);
+		const left = await read();
 		expect(rest.overlap).toBe(false);
-		expect(hovered).toEqual(rest);
+		expect(rest.gap).toBeGreaterThanOrEqual(0);
+		expect({ focused, hovered, left }).toEqual({ focused: rest, hovered: rest, left: rest });
 	});
 }

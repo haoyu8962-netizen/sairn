@@ -17,7 +17,11 @@ const SRC = join(__dirname, "../..");
  *   or important padding (`pr-*`, `pe-*`, `!px-*`, `!p-*`, ...);
  * - `suffixOverflow` (which lets a suffix move below the value and so changes the field height) is a literal and
  *   appears only in the files listed below, none of which has a slider;
- * - a bare input with a fixed inline-end padding never sits beside an absolutely positioned sibling.
+ * - a bare input with a fixed inline-end padding never sits beside an absolutely positioned sibling. Each such
+ *   finding names its cause on both sides (the input's padding is known or unreadable; the sibling is absolute,
+ *   by any variant prefix or an inline `position`, or unreadable) and the element it is about, and an exception
+ *   matches that cause and element exactly, so a known padding or a known absolute sibling never uses an
+ *   exception registered for an unreadable class.
  * Exceptions carry a reason and an exact count; an unused one fails.
  */
 const FIELD_MODULES = new Map([
@@ -46,9 +50,10 @@ const SUFFIX_OVERFLOW_STACK: ReadonlyArray<{ file: string; count: number; reason
 	},
 ];
 
-const BARE_EXCEPTIONS: ReadonlyArray<{ file: string; count: number; reason: string }> = [
+const BARE_EXCEPTIONS: ReadonlyArray<{ file: string; detail: string; count: number; reason: string }> = [
 	{
 		file: "components/trade/tradebox/bridge/amount-entry-screen.tsx",
+		detail: "input unreadable, sibling unreadable @ data-bridge-slot=usd-amount",
 		count: 1,
 		reason:
 			"the amount input and its $ sign take their size class from bridge-usd-input-size (text-4xl/xl/lg); neither is absolutely positioned, and account-actions.pw.ts measures the whole amount inside the input",
@@ -56,7 +61,8 @@ const BARE_EXCEPTIONS: ReadonlyArray<{ file: string; count: number; reason: stri
 ];
 
 const FIXED_END_PADDING =
-	/(^|[\s:])(!?(pr|pe)-\S+|!(px|p)-\S+|(px|p)-\S+!|!?\[padding(-right|-inline-end|-inline|-x)?:[^\]]*\]!?)(?=\s|$)/u;
+	/(^|[\s:])(!?(pr|pe)-\S+|!p[xytrblse]?-\S+|p[xytrblse]?-\S+!|!?\[padding(-right|-inline-end|-inline|-x)?:[^\]]*\]!?)(?=\s|$)/u;
+const ABSOLUTE = /(^|\s)([^\s:]+:)*!?absolute!?(?=\s|$)/u;
 
 interface Finding {
 	file: string;
@@ -87,7 +93,16 @@ function resolveModule(fromFile: string, specifier: string): string | null {
 	if (specifier.startsWith("@/")) base = join(SRC, specifier.slice(2));
 	else if (specifier.startsWith(".")) base = resolve(dirname(fromFile), specifier);
 	else return null;
-	for (const candidate of [base, `${base}.tsx`, `${base}.ts`, join(base, "index.tsx"), join(base, "index.ts")]) {
+	const stem = base.replace(/\.(js|jsx|mjs)$/u, "");
+	for (const candidate of [
+		base,
+		`${base}.tsx`,
+		`${base}.ts`,
+		`${stem}.tsx`,
+		`${stem}.ts`,
+		join(base, "index.tsx"),
+		join(base, "index.ts"),
+	]) {
 		if (existsSync(candidate) && statSync(candidate).isFile()) return relative(SRC, candidate);
 	}
 	return relative(SRC, base);
@@ -141,6 +156,77 @@ function classLiterals(expression: ts.Expression, depth = 0): string[] | null {
 		return parts;
 	}
 	return null;
+}
+
+/** The readable literals of a class expression, and whether any part of it could not be read. */
+function partialClassLiterals(expression: ts.Expression): { literals: string[]; unreadable: boolean } {
+	const whole = classLiterals(expression);
+	if (whole) return { literals: whole, unreadable: false };
+	if (
+		ts.isCallExpression(expression) &&
+		ts.isIdentifier(expression.expression) &&
+		expression.expression.text === "cn"
+	) {
+		const parts = expression.arguments.map((argument) => partialClassLiterals(argument));
+		return { literals: parts.flatMap((part) => part.literals), unreadable: parts.some((part) => part.unreadable) };
+	}
+	if (ts.isBinaryExpression(expression) && expression.operatorToken.kind === ts.SyntaxKind.AmpersandAmpersandToken) {
+		return partialClassLiterals(expression.right);
+	}
+	return { literals: [], unreadable: true };
+}
+
+function findAttribute(opening: ts.JsxOpeningLikeElement, name: string): ts.JsxAttribute | undefined {
+	return opening.attributes.properties.find(
+		(attribute): attribute is ts.JsxAttribute => ts.isJsxAttribute(attribute) && attributeName(attribute) === name,
+	);
+}
+
+function readPartialClass(opening: ts.JsxOpeningLikeElement): { literals: string[]; unreadable: boolean } {
+	const attribute = findAttribute(opening, "className");
+	if (!attribute) return { literals: [], unreadable: false };
+	const expression = attributeExpression(attribute);
+	return expression ? partialClassLiterals(expression) : { literals: [], unreadable: true };
+}
+
+/** How a sibling is positioned: absolute by class (any variant) or inline style, unreadable, or not absolute. */
+function siblingPosition(opening: ts.JsxOpeningLikeElement): "absolute" | "unreadable" | null {
+	const style = findAttribute(opening, "style");
+	if (style) {
+		const expression = attributeExpression(style);
+		if (!expression || !ts.isObjectLiteralExpression(expression)) return "unreadable";
+		for (const property of expression.properties) {
+			if (!ts.isPropertyAssignment(property)) return "unreadable";
+			if (property.name.getText().replace(/["']/gu, "") !== "position") continue;
+			if (!ts.isStringLiteral(property.initializer)) return "unreadable";
+			if (property.initializer.text === "absolute" || property.initializer.text === "fixed") return "absolute";
+		}
+	}
+	if (opening.attributes.properties.some((attribute) => ts.isJsxSpreadAttribute(attribute))) return "unreadable";
+	const { literals, unreadable } = readPartialClass(opening);
+	if (literals.some((literal) => ABSOLUTE.test(literal))) return "absolute";
+	return unreadable ? "unreadable" : null;
+}
+
+function strongestPosition(
+	positions: ReadonlyArray<"absolute" | "unreadable" | null>,
+): "absolute" | "unreadable" | null {
+	if (positions.includes("absolute")) return "absolute";
+	if (positions.includes("unreadable")) return "unreadable";
+	return null;
+}
+
+/** The element a bare-input finding is about: the parent's first data attribute, else the input's aria-label. */
+function bareAnchor(input: ts.JsxOpeningLikeElement, parent: ts.JsxElement): string {
+	const data = parent.openingElement.attributes.properties.find(
+		(attribute): attribute is ts.JsxAttribute =>
+			ts.isJsxAttribute(attribute) && attributeName(attribute).startsWith("data-"),
+	);
+	const anchor = data ?? findAttribute(input, "aria-label");
+	if (!anchor) return "unanchored";
+	const initializer = anchor.initializer;
+	const value = initializer && ts.isStringLiteral(initializer) ? initializer.text : initializer?.getText();
+	return `${attributeName(anchor)}=${value ?? ""}`;
 }
 
 function attributeExpression(attribute: ts.JsxAttribute): ts.Expression | null {
@@ -252,32 +338,25 @@ function scanSource(file: string, source: string): Finding[] {
 				}
 			}
 			if (tag === "input" || tag === "BaseInput" || tag === "TextInput") {
-				const classAttribute = attributes.find(
-					(attribute): attribute is ts.JsxAttribute =>
-						ts.isJsxAttribute(attribute) && attributeName(attribute) === "className",
-				);
-				const literals = classAttribute ? readClass(classAttribute) : [];
+				const { literals, unreadable } = readPartialClass(node);
+				const padded = literals.some((literal) => FIXED_END_PADDING.test(literal));
 				const self = ts.isJsxSelfClosingElement(node) ? node : node.parent;
 				const parent = self.parent;
-				if (
-					(literals === null || literals.some((literal) => FIXED_END_PADDING.test(literal))) &&
-					parent &&
-					ts.isJsxElement(parent)
-				) {
-					const siblings = parent.children.filter(
-						(child): child is ts.JsxElement | ts.JsxSelfClosingElement =>
-							(ts.isJsxElement(child) || ts.isJsxSelfClosingElement(child)) && child !== self,
-					);
-					const absoluteSibling = siblings.some((child) => {
-						const opening = ts.isJsxElement(child) ? child.openingElement : child;
-						const siblingClass = opening.attributes.properties.find(
-							(attribute): attribute is ts.JsxAttribute =>
-								ts.isJsxAttribute(attribute) && attributeName(attribute) === "className",
-						);
-						const siblingLiterals = siblingClass ? readClass(siblingClass) : [];
-						return siblingLiterals === null || siblingLiterals.some((literal) => /(^|\s)absolute(\s|$)/u.test(literal));
-					});
-					if (absoluteSibling) findings.push({ file, kind: "bare", detail: node.getText() });
+				if ((padded || unreadable) && parent && ts.isJsxElement(parent)) {
+					const positions = parent.children
+						.filter(
+							(child): child is ts.JsxElement | ts.JsxSelfClosingElement =>
+								(ts.isJsxElement(child) || ts.isJsxSelfClosingElement(child)) && child !== self,
+						)
+						.map((child) => siblingPosition(ts.isJsxElement(child) ? child.openingElement : child));
+					const sibling = strongestPosition(positions);
+					if (sibling) {
+						findings.push({
+							file,
+							kind: "bare",
+							detail: `input ${padded ? "padded" : "unreadable"}, sibling ${sibling} @ ${bareAnchor(node, parent)}`,
+						});
+					}
 				}
 			}
 		}
@@ -327,7 +406,15 @@ describe("input suffix layout contract", () => {
 	});
 
 	it("keeps bare inputs with a fixed inline-end padding away from absolutely positioned siblings", () => {
-		expect(count(findings, "bare")).toEqual(expected(BARE_EXCEPTIONS));
+		const bare: Record<string, number> = {};
+		for (const finding of findings) {
+			if (finding.kind !== "bare") continue;
+			const key = `${finding.file} :: ${finding.detail}`;
+			bare[key] = (bare[key] ?? 0) + 1;
+		}
+		expect(bare).toEqual(
+			Object.fromEntries(BARE_EXCEPTIONS.map((entry) => [`${entry.file} :: ${entry.detail}`, entry.count])),
+		);
 	});
 
 	it.each([
@@ -398,6 +485,38 @@ describe("input suffix layout contract", () => {
 			'const PADDED = "h-11 pr-[74px]";',
 			"export const x = <NumberInput suffix={s} className={cn(PADDED)} />;",
 		].join("\n");
+		expect(scanSource("components/sample.tsx", source).map((finding) => finding.kind)).toEqual(["padding"]);
+	});
+
+	it.each([
+		[
+			"a known padding and a known absolute sibling beside an unreadable size class (M29)",
+			'<div data-bridge-slot="usd-amount"><span className={cn(size, "absolute right-0")}>$</span><input className={cn(size, "pr-8")} /></div>',
+			"input padded, sibling absolute @ data-bridge-slot=usd-amount",
+		],
+		[
+			"a responsive absolute sibling",
+			'<div><input className="pr-[124px]" /><span className="min-[1001px]:absolute right-2">USDC</span></div>',
+			"input padded, sibling absolute @ unanchored",
+		],
+		[
+			"an inline absolute sibling",
+			'<div><input className="pr-[124px]" /><span style={{ position: "absolute" }}>USDC</span></div>',
+			"input padded, sibling absolute @ unanchored",
+		],
+		[
+			"an important start padding",
+			'<div><input className="!pl-20" /><span className="absolute left-2">USDC</span></div>',
+			"input padded, sibling absolute @ unanchored",
+		],
+	])("names the cause of %s", (_name, element, detail) => {
+		const result = scanSource("components/trade/sample.tsx", `export const x = ${element};`);
+		expect(result.map((finding) => finding.detail)).toEqual([detail]);
+	});
+
+	it("resolves a .js import specifier to the TypeScript field module", () => {
+		const source =
+			'import { NumberInput } from "@/components/ui/number-input.js";\nexport const x = <NumberInput suffix="%" className="pr-0" />;';
 		expect(scanSource("components/sample.tsx", source).map((finding) => finding.kind)).toEqual(["padding"]);
 	});
 

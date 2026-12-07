@@ -259,7 +259,7 @@ changes, not evidence that a build has been deployed or accepted on real devices
   close-size and margin fields. In the Withdraw form a Max label wider than half the field moves below the amount.
   Elsewhere the field keeps its height, so any slider under it keeps its place; a unit is shortened with an ellipsis
   only when the amount would otherwise keep less than about four digits, and then its full text is available as a
-  tooltip and is read with the field (the market names of the repository samples, such as `SMALL2000` in a 320px
+  desktop tooltip (not on touch screens) and is read with the field, and pressing it still focuses the field (the market names of the repository samples, such as `SMALL2000` in a 320px
   close dialog, stay whole). The Bridge amount field grows with the amount and steps its font down, so the leading
   digits stay readable, also in Arabic, without moving the Continue button. The Withdraw and Deposit buttons no
   longer jump when data fails or the funding address fails, and Bridge Confirm no longer jumps when a quote notice

@@ -1,5 +1,6 @@
 import { writeFile } from "node:fs/promises";
 import { expect, type Page, test } from "@playwright/test";
+import { ACCOUNT_TABLES_NOW } from "./account-tables-clock";
 import { findLayoutIntegrityIssues, type LayoutIntegrityFinding } from "./layout-integrity";
 
 /**
@@ -352,11 +353,17 @@ async function readCloseSizeSuffix(page: Page, testId: string) {
 	});
 }
 
+/** The Limit Close price field's Mid action, by language (catalog `Mid`). */
+const MID_LABEL = { en: "Mid", ar: "المتوسط", vi: "Giá giữa", zh: "中间价" } as const;
+/** The isolated-margin dialog's unit per mode tab: the collateral code (amount), then the leverage sign (target). */
+const MARGIN_SUFFIXES = ["USDC", "×"] as const;
+
 for (const width of [320, 375, 390, 1440]) {
 	test(`keeps the market short name whole in the real Market Close and Limit Close size fields at ${width}px`, async ({
 		page,
 	}) => {
 		test.setTimeout(180_000);
+		await page.clock.setFixedTime(ACCOUNT_TABLES_NOW);
 		await page.setViewportSize({ width, height: isDesktop(width) ? 900 : 844 });
 		await page.goto("/locale-dialogs.html?locale=en");
 		await openTab(page, width, "positions");
@@ -394,13 +401,33 @@ for (const width of [320, 375, 390, 1440]) {
 				expect(reading.text, `${locale} ${name}`).toBe("SMALL2000");
 				expect(reading.cut, `${locale} ${name} at a ${reading.fieldWidth}px field`).toEqual([]);
 				if (width === 320 && name === "market-close") expect(reading.fieldWidth).toBe(176);
-				for (const field of await readDialogSuffixes(page)) expect(field.cut, `${locale} ${name} ${field.text}`).toEqual([]);
+				const fields = await readDialogSuffixes(page);
+				const expected = name === "limit-close" ? [MID_LABEL[locale], "SMALL2000", "%"] : ["SMALL2000", "%"];
+				expect(fields.map((field) => field.text).sort(), `${locale} ${name} suffixes`).toEqual([...expected].sort());
+				for (const field of fields) expect(field.cut, `${locale} ${name} ${field.text}`).toEqual([]);
+				if (name === "limit-close") {
+					const price = page.getByRole("dialog").locator("[data-suffix-layout]:has(> button) input");
+					await price.fill("1");
+					await price.blur();
+					await page.getByRole("dialog").getByRole("button", { name: MID_LABEL[locale], exact: true }).click();
+					await expect(price, `${locale} Mid fills the price`).not.toHaveValue("1");
+					await expect(price, `${locale} Mid fills the price`).toHaveValue(/^\d+(?:\.\d+)?$/);
+				}
 				await closePopups(page);
 			}
 			await buttons.nth(indices["isolated-margin"]).scrollIntoViewIfNeeded();
 			await buttons.nth(indices["isolated-margin"]).click();
 			await expect(page.getByRole("dialog").locator("[data-suffix-layout]").first()).toBeVisible();
-			for (const field of await readDialogSuffixes(page)) expect(field.cut, `${locale} isolated margin ${field.text}`).toEqual([]);
+			for (const [mode, unit] of MARGIN_SUFFIXES.entries()) {
+				if (mode > 0) await page.getByRole("dialog").getByRole("tab").nth(mode).click();
+				await expect(page.getByRole("dialog").locator("[data-suffix-layout]")).toHaveCount(1);
+				const marginFields = await readDialogSuffixes(page);
+				expect(
+					marginFields.map((field) => field.text),
+					`${locale} isolated margin mode ${mode}`,
+				).toEqual([unit]);
+				for (const field of marginFields) expect(field.cut, `${locale} isolated margin ${field.text}`).toEqual([]);
+			}
 			await closePopups(page);
 		}
 	});

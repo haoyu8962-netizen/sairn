@@ -94,6 +94,8 @@ export interface NumberInputSuffixLayout {
  * field width only, never from where the suffix currently sits, so the decision has no hysteresis.
  * `clip` (the default) keeps the field height constant and ellipsises the suffix only when it needs more
  * than half the field and the value would keep less than `MIN_VALUE_AREA_PX`. `stack` moves a suffix wider than half the field below the value.
+ * A clipped unit takes pointer events so its `title` can show the full text; pressing it focuses the input, as a press on
+ * an unclipped unit (which takes no pointer events) does.
  */
 export function resolveNumberInputSuffixLayout({
 	fieldWidth,
@@ -171,6 +173,17 @@ function useSuffixLayout(kind: "max" | "suffix" | null, overflow: NumberInputSuf
 		observer.observe(content);
 		return () => observer.disconnect();
 	}, [kind, overflow]);
+
+	useLayoutEffect(() => {
+		const suffix = suffixRef.current;
+		if (kind !== "suffix" || !suffix) return;
+		function focusInput(event: MouseEvent) {
+			event.preventDefault();
+			inputRef.current?.focus();
+		}
+		suffix.addEventListener("mousedown", focusInput);
+		return () => suffix.removeEventListener("mousedown", focusInput);
+	}, [kind]);
 
 	return { fieldRef, inputRef, suffixRef, contentRef };
 }
