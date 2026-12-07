@@ -52,6 +52,9 @@ export function stripCssComments(source: string): string {
 			output += source.slice(index, end + 1);
 			index = end;
 		} else if (character === "/" && source[index + 1] === "*") {
+			if (/url\(\s*[^"'()\s]*$/i.test(output)) {
+				throw new UnreadableCssError(`A comment opener inside an unquoted url( at ${index}`);
+			}
 			const end = source.indexOf("*/", index + 2);
 			if (end === -1) throw new UnreadableCssError("Unterminated CSS comment");
 			output += " ".repeat(end + 2 - index);
@@ -66,7 +69,8 @@ export function stripCssComments(source: string): string {
 /**
  * When `index` starts an unquoted `url(` token, returns the index of its closing `)`: the contents are read as
  * one opaque piece up to the first unescaped `)`, as the CSS url token is, so `;`, `[` and an escaped `)` inside
- * do not count. Returns -1 when no unquoted url starts there; an unquoted url left open fails.
+ * do not count. Comments are stripped before this runs, so `stripCssComments` refuses a `/*` inside an unquoted
+ * url instead of removing it. Returns -1 when no unquoted url starts there; an unquoted url left open fails.
  */
 function skipUnquotedUrl(text: string, index: number): number {
 	if (!/^url\(/i.test(text.slice(index, index + 4)) || /[\w-]/.test(text[index - 1] ?? "")) return -1;
@@ -137,7 +141,7 @@ function parseDeclarations(body: string): CssDeclaration[] {
 			if (head.length < 2) throw new UnreadableCssError(`A declaration without a colon: ${part.slice(0, 40)}`);
 			const colon = head[0].length;
 			const property = part.slice(0, colon).trim();
-			if (!/^(--[\w-]*|-?[a-zA-Z][\w-]*)$/.test(property)) {
+			if (!/^(--[a-zA-Z_][\w-]*|-?[a-zA-Z][\w-]*)$/.test(property)) {
 				throw new UnreadableCssError(`Not a property name: ${property.slice(0, 40)}`);
 			}
 			return { property, value: part.slice(colon + 1).trim() };

@@ -290,8 +290,8 @@ export const SCROLL_ALLOWED: StyleRuleAllowance[] = [
 	reason: "globals.css @layer base gives every element a thin scrollbar; the strip's own [scrollbar-width:none] utility overrides it",
 }));
 
-export const CTA_PROTECTED = ["opacity", "color", "background-color", "animation*"];
-export const PAINT_PROPERTIES = ["opacity", "color", "background-color"];
+export const CTA_PROTECTED = ["opacity", "color", "-webkit-text-fill-color", "background-color", "animation*"];
+export const PAINT_PROPERTIES = ["opacity", "color", "-webkit-text-fill-color", "background-color"];
 // Rules other than the button's own utilities that may set a protected property on a disabled trading CTA.
 export const CTA_ALLOWED: StyleRuleAllowance[] = [
 	...[

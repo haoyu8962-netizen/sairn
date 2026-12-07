@@ -497,9 +497,9 @@ for (const theme of ["light", "dark"] as const) {
 		}
 		const enabledBuy = page.locator('[data-cta="surface-ltr-buy-desktop-enabled"]');
 		await enabledBuy.hover();
-		expect((await readSettledCta(page, "surface-ltr-buy-desktop-enabled")).opacity).toBe(0.9);
+		expect((await readSettledCta(page, "surface-ltr-buy-desktop-enabled")).buttonLayers.at(-1)?.opacity).toBe(0.9);
 		await page.mouse.down();
-		expect((await readSettledCta(page, "surface-ltr-buy-desktop-enabled")).opacity).toBe(0.8);
+		expect((await readSettledCta(page, "surface-ltr-buy-desktop-enabled")).buttonLayers.at(-1)?.opacity).toBe(0.8);
 		await page.mouse.move(0, 0);
 		await page.mouse.up();
 		console.info(readings.filter((line) => line.includes("-ltr-") && line.includes("-desktop ")).join("\n"));
@@ -588,4 +588,38 @@ test("the style-rule guard reads nested declarations, layers, adopted sheets and
 		document.adoptedStyleSheets = [];
 	});
 	expect(await guard()).toEqual([]);
+});
+
+test("reads a CTA label the way the browser paints it", async ({ page }) => {
+	await page.setViewportSize({ width: 1440, height: 1000 });
+	await openStylesFixture(page, "light", "?cta");
+	await page.evaluate(() => {
+		const host = document.createElement("section");
+		host.dataset.paintProbe = "";
+		host.style.background = "rgb(255, 255, 255)";
+		host.innerHTML = [
+			'<button data-probe="group" style="background: rgb(0, 0, 0)"><span style="background: rgb(50, 50, 50); color: rgb(190, 190, 190); opacity: 0.7">Place order</span></button>',
+			'<button data-probe="hidden-only" style="background: rgb(0, 0, 0); color: white"><span hidden>Place order</span></button>',
+			'<button data-probe="hidden-beside" style="background: rgb(255, 255, 255); color: black">Place order<span style="display: none; color: white">debug</span><span style="visibility: hidden; color: white">debug</span></button>',
+			'<button data-probe="svg-title" style="background: rgb(255, 255, 255); color: black"><svg width="10" height="10"><title>white title</title></svg>Place order</button>',
+			'<button data-probe="aria-hidden" style="background: rgb(255, 255, 255); color: black"><span aria-hidden="true" style="color: rgb(250, 250, 250)">+</span>Place order</button>',
+			'<button data-probe="text-fill" style="background: rgb(255, 255, 255); color: black; -webkit-text-fill-color: white">Place order</button>',
+			'<button data-probe="clip-text" style="background: linear-gradient(black, black); -webkit-background-clip: text; color: transparent">Place order</button>',
+		].join("");
+		document.body.append(host);
+	});
+	const probe = (name: string) => readCtaLocator(page.locator(`[data-probe="${name}"]`));
+	// Pixel reference from the round-5 review (phase4-review-b3-round5, finding 2): a headless Chromium
+	// screenshot of this button read glyph pixels at 133 and the fill next to them at 35, 4.259:1.
+	const group = paintedCta(await probe("group"));
+	expect(group.ratio).toBeCloseTo(4.259, 2);
+	expect(group.ratio).toBeLessThan(4.5);
+	await expect(probe("hidden-only")).rejects.toThrow("no painted label text");
+	expect((await probe("hidden-beside")).labels.map((label) => label.text)).toEqual(["Place order"]);
+	expect(paintedCta(await probe("hidden-beside")).ratio).toBeCloseTo(21, 0);
+	expect((await probe("svg-title")).labels.map((label) => label.text)).toEqual(["Place order"]);
+	expect((await probe("aria-hidden")).labels.map((label) => label.text)).toEqual(["+", "Place order"]);
+	expect(paintedCta(await probe("aria-hidden")).ratio).toBeLessThan(1.1);
+	expect(paintedCta(await probe("text-fill")).ratio).toBeCloseTo(1, 1);
+	await expect(probe("clip-text")).rejects.toThrow();
 });

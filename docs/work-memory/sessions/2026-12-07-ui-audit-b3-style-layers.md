@@ -10,7 +10,7 @@
   "summary": "修三条样式层缺陷：react-grid-layout 样式表改为导入 vendor 层（位于 base 与 components 之间），应用自己的缩放占位与手柄样式生效；亮色禁用交易按钮文字由白色改为 var(--text-weak)，对禁用填充 5.18–5.35:1；无效的 scrollbar-none 换成 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden。加三条契约测试与浏览器验收；未推送、未开 PR。",
   "thread": null,
   "baseCommit": "35cb02cbd",
-  "commits": ["17a440e07", "021b016da", "9055d1339", "76d7e818d"],
+  "commits": ["17a440e07", "021b016da", "9055d1339", "76d7e818d", "109ac00a6"],
   "sources": [
     { "path": "apps/terminal/src/styles.css" },
     { "path": "apps/terminal/src/lib/tests/third-party-css-layer-contract.test.ts" },
@@ -110,3 +110,15 @@
 - **文档**：写明检查只读能作用于节点本身的规则（祖先上的遮罩、透明度只靠渲染读数）、`:is()/:where()/:not()` 里的状态伪类与 `@scope` 的根和界限不保证、动画检查看不到伪元素动画、视图过渡和自定义属性动画；调用点扫描看不到 `React.lazy(import())` 与 `packages/`；`browser` 字段只拒绝对象映射；不以 `.css` 结尾的说明符在解析前即跳过。
 
 本轮执行范围与变异结果见本批第五轮报告。**未运行**：全量 Vitest（本轮只改测试与文档，按总控安排不再跑）、双开关生产构建、`perf:startup`、Lambda/CSP（不改产物）。
+
+## 第五轮复审收口（2026-12-08）
+
+第五轮复审（未入库的 `.worklog/ui-ux-audit-2026-12-07/phase4-review-b3-round5-gpt-6.2-sol.md`）确认产品修复的直接回退全部被拦下；本轮按总控要求不再加新检查机制，只修列出的问题。改测试、测试基础设施、测试配置、CI 接线与文档，不改产品文件。
+
+- **真实面板入口**：`apps/terminal/package.json` 加 `test:browser:trade-cta`；`.github/workflows/slider-browser.yml` 末尾加一个与其他配置同样分片的步骤；`AGENTS.md` Verification 与 `design-tokens.md` 写上命令。`scripts/ci-workflows.test.mjs` 无需改动，仍全部通过。
+- **对比度读取**：按 CSS 的分组合成计算（每个元素的底色与内容先成组，再按自身 opacity 合成到父层）；复审的 0.7 分组像素对照（4.259:1）固化为用例。
+- **标签识别**：只算实际绘制的文本（有非零尺寸的盒子且 `visibility: visible`），不算 SVG `<title>`/`<desc>`；没有就失败。字形色取 `-webkit-text-fill-color`，并加入受保护属性；`background-clip: text` 与背景图下的文字直接失败。
+- **读取器**：`--:` 改为拒绝；转义属性名、非 ASCII 自定义属性名、含 `/*` 的无引号 URL 写明为有意拒绝的合法写法并各有用例；冒号检查与属性名检查各断言自己的错误信息。
+- **文档**：登记表按层和值精确匹配的代价、两条不覆盖项（同层同值的第二张样式表、承载文字的子节点上的延迟淡出）。
+
+`tests/browser` 不在 Biome 的检查范围内，新增的浏览器规格与辅助文件（含 `cta-contrast.ts`）没有被 lint。**未运行**：全量 Vitest、双开关生产构建、`perf:startup`、Lambda/CSP（本轮改了 `package.json` 的脚本与工作流，但不改产物）。

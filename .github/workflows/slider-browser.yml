@@ -129,3 +129,12 @@ jobs:
           pnpm --dir apps/terminal exec playwright test
           --config tests/browser/top-nav-connected.playwright.config.ts
           --fully-parallel --shard=${{ matrix.shard }}/2
+
+      # The real order panel's disabled CTA while the account loads (desktop TradePanel and phone
+      # MobileTradeView, both themes, one reduced-motion cell), served from the order-entry fixture on its
+      # own port and Vite cache (design-tokens.md, Market / Trading Extensions).
+      - name: Run disabled order CTA regressions
+        run: >-
+          pnpm --dir apps/terminal exec playwright test
+          --config tests/browser/trade-cta-real-panel.playwright.config.ts
+          --fully-parallel --shard=${{ matrix.shard }}/2

@@ -113,11 +113,19 @@ describe("strict CSS reader", () => {
 		["crossed brackets", "a { --x: ([)]; }"],
 		["a closing bracket with nothing open", "a { --x: 1); }"],
 		["an unquoted url() left open", "a { background: url(data:image/gif;base64,AA; }"],
-		["a declaration without a colon", "a { color red; }"],
-		["a declaration whose name is not a property", "a { 1color: red; }"],
+		["an escaped property name, valid CSS refused on purpose", "a { c\\6flor: red; }"],
+		["a non-ASCII custom property name, valid CSS refused on purpose", "a { --café: blue; }"],
+		["a custom property with an empty name", "a { --: red; }"],
+		["a comment opener inside an unquoted url(), valid CSS refused on purpose", "a { background: url(a/*b*/c.png); }"],
 		["a custom property whose value is a {} block", ":root { --review: { color: red; } !important; }"],
 	])("fails on %s", (_name, source) => {
 		expect(() => parseCss(source)).toThrow(UnreadableCssError);
+	});
+
+	it("names the check that refuses a declaration", () => {
+		expect(() => parseCss("a { color red; }")).toThrow(/^A declaration without a colon: color red/);
+		expect(() => parseCss("a { 1color: red; }")).toThrow(/^Not a property name: 1color/);
+		expect(() => parseCss("a { co lor: red; }")).toThrow(/^Not a property name: co lor/);
 	});
 
 	it("reads every stylesheet the terminal and its fixtures ship", () => {

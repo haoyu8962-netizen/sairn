@@ -1,20 +1,24 @@
 import type { Locator } from "@playwright/test";
-import { compositeOver, contrastRatio, parseCssColor, type RgbaColor } from "../../src/lib/tests/harness/color-contrast";
+import { contrastRatio, parseCssColor, type RgbaColor } from "../../src/lib/tests/harness/color-contrast";
+
+/** One element between the opaque surface and the text, outermost first. */
+export interface PaintLayer {
+	background: string;
+	opacity: number;
+}
 
 export interface CtaLabelReading {
 	text: string;
-	color: string;
-	/** Product of the opacities from the element holding the text up to, not including, the button. */
-	innerOpacity: number;
-	/** Background colours between the button and the text, outermost first, each with its own inner opacity. */
-	innerFills: { color: string; opacity: number }[];
+	/** The glyph colour: the computed `-webkit-text-fill-color`, which is `color` unless a rule sets it. */
+	glyph: string;
+	/** Every element below the surface down to the element that holds the text, outermost first. */
+	layers: PaintLayer[];
 }
 
 export interface CtaReading {
-	background: string;
 	surface: string;
-	/** Product of the button's opacity and every ancestor's. */
-	opacity: number;
+	/** The layers from below the surface down to the button itself, outermost first. */
+	buttonLayers: PaintLayer[];
 	labels: CtaLabelReading[];
 }
 
@@ -25,57 +29,88 @@ export interface PaintedCta {
 }
 
 /**
- * Reads a CTA where its label is painted: every non-blank text node inside the button is read from the element
- * that holds it, with the opacities and fills of the elements between that element and the button. A button
- * without label text fails instead of passing.
+ * Reads a CTA where its label is painted. A label is a text node with at least one rendered box of non-zero
+ * size and `visibility: visible` (so `hidden`, `display: none`, `visibility: hidden` and empty boxes do not
+ * count; `aria-hidden` text that is drawn does), never the text of an SVG `<title>` or `<desc>`. A button with
+ * no painted label fails. The glyph colour is `-webkit-text-fill-color`; a label drawn through
+ * `background-clip: text` or over a background image anywhere between the surface and the text fails, because
+ * its glyph colour cannot be read, and so does an ancestor at or above the surface with an opacity below 1.
  */
 export function readCtaLocator(button: Locator): Promise<CtaReading> {
 	return button.evaluate((element) => {
-		const opacityOf = (node: Element) => Number(getComputedStyle(node).opacity);
-		let opacity = 1;
-		for (let node: Element | null = element; node; node = node.parentElement) opacity *= opacityOf(node);
 		let surface = element.parentElement;
 		while (surface && getComputedStyle(surface).backgroundColor === "rgba(0, 0, 0, 0)") surface = surface.parentElement;
 		if (!surface) throw new Error("No opaque surface behind the CTA");
+		for (let node: Element | null = surface; node; node = node.parentElement) {
+			if (Number(getComputedStyle(node).opacity) !== 1) throw new Error("An element at or above the surface is translucent");
+		}
+		const layersDownTo = (target: Element) => {
+			const chain: Element[] = [];
+			for (let node: Element | null = target; node && node !== surface; node = node.parentElement) chain.unshift(node);
+			return chain.map((node) => {
+				const style = getComputedStyle(node);
+				if (style.backgroundImage !== "none") throw new Error(`A background image under the label: ${style.backgroundImage}`);
+				if (style.backgroundClip === "text" || style.getPropertyValue("-webkit-background-clip") === "text") {
+					throw new Error("A label drawn through background-clip: text");
+				}
+				return { background: style.backgroundColor, opacity: Number(style.opacity) };
+			});
+		};
 		const labels = [];
 		const walker = document.createTreeWalker(element, NodeFilter.SHOW_TEXT);
 		for (let node = walker.nextNode(); node; node = walker.nextNode()) {
 			const text = node.textContent?.trim() ?? "";
-			if (!text) continue;
-			const holder = node.parentElement as Element;
-			const between: Element[] = [];
-			for (let current: Element | null = holder; current && current !== element; current = current.parentElement) {
-				between.unshift(current);
-			}
-			let innerOpacity = 1;
-			for (const node of between) innerOpacity *= opacityOf(node);
-			const innerFills = between.map((node, index) => ({
-				color: getComputedStyle(node).backgroundColor,
-				opacity: between.slice(index).reduce((product, inner) => product * opacityOf(inner), 1),
-			}));
-			labels.push({ text, color: getComputedStyle(holder).color, innerOpacity, innerFills });
+			const holder = node.parentElement;
+			if (!text || !holder) continue;
+			if (holder.closest("title, desc") && holder.closest("svg")) continue;
+			const range = document.createRange();
+			range.selectNodeContents(node);
+			const painted = [...range.getClientRects()].some((rect) => rect.width > 0 && rect.height > 0);
+			if (!painted || getComputedStyle(holder).visibility !== "visible") continue;
+			labels.push({ text, glyph: getComputedStyle(holder).webkitTextFillColor, layers: layersDownTo(holder) });
 		}
-		if (labels.length === 0) throw new Error("The CTA has no label text");
-		return { background: getComputedStyle(element).backgroundColor, surface: getComputedStyle(surface).backgroundColor, opacity, labels };
+		if (labels.length === 0) throw new Error("The CTA has no painted label text");
+		return { surface: getComputedStyle(surface).backgroundColor, buttonLayers: layersDownTo(element), labels };
 	});
 }
 
-/** The lowest contrast of any label against what is painted behind it, after every opacity. */
+type Premultiplied = [number, number, number, number];
+
+function premultiply(color: RgbaColor): Premultiplied {
+	return [color.red * color.alpha, color.green * color.alpha, color.blue * color.alpha, color.alpha];
+}
+
+function over(top: Premultiplied, bottom: Premultiplied): Premultiplied {
+	return top.map((channel, index) => channel + bottom[index] * (1 - top[3])) as Premultiplied;
+}
+
+/**
+ * The pixel CSS paints: each element's background and content form a group over a transparent layer, and the
+ * group is composited onto its parent at the element's opacity (source-over, premultiplied).
+ */
+function paintPixel(surface: string, layers: PaintLayer[], glyph?: string): RgbaColor {
+	let content: Premultiplied = glyph ? premultiply(parseCssColor(glyph)) : [0, 0, 0, 0];
+	for (const layer of [...layers].reverse()) {
+		const group = over(content, premultiply(parseCssColor(layer.background)));
+		content = group.map((channel) => channel * layer.opacity) as Premultiplied;
+	}
+	const [red, green, blue, alpha] = over(content, premultiply(parseCssColor(surface)));
+	if (Math.abs(alpha - 1) > 1e-9) throw new Error("The painted pixel is not opaque");
+	return { red, green, blue, alpha: 1 };
+}
+
+/** The lowest contrast of any painted label against the pixels painted next to it. */
 export function paintedCta(reading: CtaReading): PaintedCta {
-	const base = parseCssColor(reading.surface);
-	const fill = compositeOver(parseCssColor(reading.background), base);
-	const group = (color: RgbaColor) => compositeOver({ ...color, alpha: reading.opacity }, base);
-	const finalFill = group(fill);
 	let ratio = Number.POSITIVE_INFINITY;
 	for (const label of reading.labels) {
-		let behind = fill;
-		for (const inner of label.innerFills) {
-			const color = parseCssColor(inner.color);
-			behind = compositeOver({ ...color, alpha: color.alpha * inner.opacity }, behind);
-		}
-		const textColor = parseCssColor(label.color);
-		const text = compositeOver({ ...textColor, alpha: textColor.alpha * label.innerOpacity }, behind);
-		ratio = Math.min(ratio, contrastRatio(group(text), group(behind)));
+		ratio = Math.min(
+			ratio,
+			contrastRatio(paintPixel(reading.surface, label.layers, label.glyph), paintPixel(reading.surface, label.layers)),
+		);
 	}
-	return { ratio, fill: finalFill, opacity: reading.opacity };
+	return {
+		ratio,
+		fill: paintPixel(reading.surface, reading.buttonLayers),
+		opacity: reading.buttonLayers.reduce((product, layer) => product * layer.opacity, 1),
+	};
 }
