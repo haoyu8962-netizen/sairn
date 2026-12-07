@@ -317,13 +317,19 @@ test.describe("restricted-jurisdiction banner", () => {
 	}
 
 	for (const theme of THEMES) {
-		for (const width of [1440, 390, 375, 320]) {
-			test(`keeps the banner type, spacing, colours and full text in the ${theme} theme at ${width}px`, async ({
+		for (const { width, height } of [
+			{ width: 1440, height: 900 },
+			{ width: 390, height: 900 },
+			{ width: 375, height: 900 },
+			{ width: 320, height: 900 },
+			{ width: 320, height: 568 },
+		]) {
+			test(`keeps the banner type, spacing, colours and full text in the ${theme} theme at ${width}x${height}`, async ({
 				page,
 			}) => {
 				const phone = width <= 1000;
 				for (const locale of ["en", "ar", "ru"]) {
-					await open(page, { scenario: "terminal", locale, deposit: "unavailable" }, { width, height: 900 }, theme);
+					await open(page, { scenario: "terminal", locale, deposit: "unavailable" }, { width, height }, theme);
 					const reading = await readGeoBanner(page);
 					expect.soft(reading.hiddenCharacters, `${locale}`).toEqual([]);
 					expect.soft(reading.color, `${locale} text colour`).toBe("rgb(255, 255, 255)");

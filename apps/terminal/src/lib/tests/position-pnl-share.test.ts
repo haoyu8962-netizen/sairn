@@ -239,7 +239,7 @@ describe("position PNL share drawing", () => {
 		}
 	});
 
-	// The longest amounts the card is expected to carry: a ROE of +99,999,999.9% (a 2,000,000x price move
+	// The longest amounts the card is expected to carry: a ROE of +99,999,999.9% (about a 20,000x price move
 	// at 50x leverage) and a PNL of -1,000,000,000,000.00 USDC (more than the USDC in circulation).
 	// docs/layout-integrity.md records what 12px holds in the real font.
 	it("draws the longest expected ROE and PNL whole", async () => {
