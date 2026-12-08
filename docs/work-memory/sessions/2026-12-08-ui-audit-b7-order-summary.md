@@ -155,3 +155,59 @@
 - 临时规格：带字体等待的一组在字体延迟 1.4 秒时 `--repeat-each=5`，10/10；不带等待的一组首跑两例都失败（见上文）。
 - 滑杆套件 22/22。`memory:check`、`memory:test` 见提交前的运行。
 - 边界说明：浏览器读数都来自本机 macOS 无头 Chromium，输入是 Playwright 协议输入。
+
+## 第四轮：终验之后（2026-12-08，追加）
+
+终验（gpt-6.2-sol，未入库的 `.worklog/ui-ux-audit-2026-12-07/phase4-review-b7-round3-gpt-6.2-sol.md`）指出，`07dd53892` 给边界行和登记行开的豁免让标签跳过了逐字符绘制检查，「4px」的说法也写宽了。本轮只改 `order-entry-stability.pw.ts` 里本批的那一段和本记录；产品文件没动，批 2 的那段仍只有上一轮那 6 行字体等待。
+
+### 对上文的更正
+
+- 第三轮一节说「把边界行截掉一大截不会漏掉……只会漏掉 4px 以内的轻微截断」，规格注释说更深的裁切会失败，两处都写宽了。登记表与边界行的下限约束的是**标签盒宽**（`clientWidth`），容差是「标签盒宽比本机读数最多窄 4px」，不是可见范围。遮罩、透明、遮挡由逐字符检查负责，而在 `07dd53892` 里，边界行和登记行的标签恰好跳过了逐字符检查：给 `Комиссии` 加 `clip-path: inset(0 26px 0 0)` 时，盒宽仍是 56/56，用例照样通过。
+
+### 改动
+
+- 新增 `labelPaintIssues`：对登记行和边界行的标签运行 `clippedCharacters`，只放过越过标签自身行内末端的那些字符上的两类发现，即「被该标签自身裁切」和「中心被遮挡」，也就是省略号截断本身。其余发现照常报告，覆盖每个字符：遮罩（`clip-path`、`mask-image`）、`opacity`、文字色 alpha、`visibility`、被祖先裁切、纵向裁切、起始侧裁切、超出视口。
+- 规格注释改成按实际行为描述：下限只约束标签盒宽，盒内画出了什么由逐字符检查负责。
+
+### 被删除、改写或被新分支绕过的断言（`git diff 183719d80..HEAD -- order-entry-stability.pw.ts`，行号以本轮提交为准）
+
+| 原断言（`183719d80`） | 原来保证什么 | 现在由谁保证（行号） | 豁免的行与范围 |
+| --- | --- | --- | --- |
+| 阿语 95.5 / 105.25：`values.slice(0, 4)` 与 `ARABIC_SCALE_ROWS` 精确相等 | 前四行金额的 DOM 文本 | 第 1061 行断言行数为 5，第 1062 行断言五行的标签与金额（费用行在内），第 1065 行断言整个摘要字符未被裁切 | 无 |
+| 首轮阿语 95 / 105 用例（`183719d80` 已删） | 除费用行外不出现 `$`，整个摘要字符未被裁切 | 已原样恢复：第 987、988 行 | 费用行不查 `$`（费用金额仍是美元，是有意的） |
+| `readSummaryRows` 按 `span.truncate` 取行 | 每行的标签、金额、是否截断、行高 | `readStructuredRows`（第 995 行）按结构取行；第 1213 行断言行数与每行有两个子元素 | 无 |
+| 矩阵在同一页面累积 `addInitScript` | 三种数字格式 | 每个组合一个新页面，只调一次 `setNumberFormat`（第 1206 行）；第 1214 行（Scale 价值精确文本）和第 1215 行（TWAP 费率小数符号）确认格式生效 | 无 |
+| TWAP 用 `toMatch(/\d/u)` 等待渲染 | 摘要已渲染 | 改为等 `%` 出现；第 1213 行断言 3 行，第 1215 行断言费率数字 | 无 |
+| 登记行：`!labelWhole` 时 `seenPending.add` 后 `continue`，跳过标签与金额的全部检查 | 登记项至少在某个格式里仍被截断 | 第 1228 行逐格断言仍被截断；第 1247 行断言每格恰好出现一次；第 1224 行断言标签盒宽下限；第 1220 行检查金额逐字符；第 1230 行用 `labelPaintIssues` 检查标签逐字符（本轮补） | 只豁免标签末端越界字符上的「被自身裁切 / 被遮挡」，以及「盒宽比本机读数窄 4px 以内」 |
+| `seenPending`（集合）与 `PENDING_LABEL_CUTS[width]` 相等 | 每个登记标签在该宽度至少截断一次 | 第 1198 行与第 1247 行改为按「宽度 × 语言 × 订单 × 标签 × 格式」逐格消耗 | 无 |
+| 未登记行：`!labelWhole` 报 `is cut` | 标签完整 | 第 1234 行（同义，改用结构读数） | 边界行（`BORDERLINE_LABELS`）不断言截或不截，只断言盒宽下限 52px（第 1224 行），并走第 1230 行的逐字符检查 |
+| 未登记行：`clippedCharacters(按文本定位的行)` | 整行逐字符可见 | 第 1235 行（`clippedCharacters(rowLocator)`，按结构定位），第 1220 行另查金额 | 登记行和边界行不走第 1235 行，改走第 1220 行（金额）加第 1230 行（标签） |
+| USDC 单行：各行行高等于首行 | 没有哪一行换行 | 第 1258 行断言 5 行；第 1260 行断言每行行高为手写的 20px；第 1261 行断言标签与金额在同一文字行 | 无 |
+| `test.setTimeout(240_000)`、在矩阵用例的页面上 `setViewportSize` | 超时预算、视口 | 改为 300,000，视口在每个组合的新页面上设置 | 无 |
+
+表中每一行都填得出「现在由谁保证」，不需要再加回断言。
+
+### 变异重放
+
+见本轮门禁一节。
+
+### 后续（读数追加）
+
+- A1 仍等运营方决定。
+- 阿语大额样本（12,345,678 / 24,680,123 × 9）没有用例覆盖。
+- 阿语加 fr-FR 的数字绘制顺序颠倒、批 2 的俄语标签截断，都是基线问题。
+- Linux 实测：终验用 CDP 读到，俄语标签用的是随应用加载的 IBM Plex Sans，阿语字形来自系统字体；320px 阿语保证金标签只余 +2.08px。登记表、边界行和「完整」断言都需要在 CI（Ubuntu 24.04）上实测后再定。
+
+### 第四轮的门禁与变异读数
+
+- `pnpm check`、`pnpm typecheck`、`git diff --check` 通过；`memory:check`、`memory:test` 在提交前运行。
+- 订单录入 Playwright 整套（`CI=1`，端口 4431 的临时配置副本，清过 `.vite-mobile-trade-all-orders`，`--workers=3`）首跑 181/181。窄屏矩阵、三条阿语用例和 USDC 单行用例在 `--workers=2` 下连跑三轮，每轮 8/8。
+- 变异（每条注入后先看过 `git diff --stat`，还原后核对了文件哈希）：
+  - `borderline-label-mask`：红，`label "Комиссии": К (#0 …) is masked by clip-path inset(0px 26px 0px 0px)`。
+  - 登记标签加 26px 遮罩：红，`label "Order Value": O (#0 …) is masked by clip-path`。
+  - 登记标签盒宽压到 50px：红，`keeps 50px, less than 51px`。压到 52px：绿，在容差内。
+  - 边界行金额 `opacity: 0.2`：红，`painted at opacity 0.2`。登记行金额 10px 遮罩：红，`masked by clip-path inset(0px 10px 0px 0px)`。
+  - `font-metrics-01`：绿，不误红。`borderline-heavy-cut`、`pending-only-ellipsis`：红。
+  - 抽查：`arabic-legacy-dollar`、`arabic-legacy-clip`、`arabic-extra-dollar-row`、`pending-hidden-value`、`pending-one-format-fixed`、`hidden-unregistered-row`、`usdc-all-rows-two-lines`、`narrow-format-inert`、套用 S1、19、23、26 都仍是红。
+- 未运行：全量 Vitest、生产构建、Lambda / CSP、`pnpm audit`。本轮没有产品文件改动，沿用首轮验证结论，本轮未重建。
+- 边界说明：浏览器读数都来自本机 macOS 无头 Chromium，输入是 Playwright 协议输入。
