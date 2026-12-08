@@ -258,6 +258,10 @@ changes, not evidence that a build has been deployed or accepted on real devices
 - On a phone held sideways, the full-screen market selector now covers the left and right safe-area strips
   (beside the notch) instead of leaving them transparent, so the page header and bottom navigation no longer show through;
   the search field, close button and list keep clear of those strips as before. Portrait screens are unchanged.
+- On narrow phones the market name in the phone market bar opens the market selector along its whole width; the
+  part that reached into the price column used to be covered by the price. Nothing in the bar moved.
+- In the phone market selector list, narrower than 390px, the last-price column is 3px wider (the column gaps are
+  1px narrower each), so prices with ten characters such as `0.00000123` show their last digit.
 - The PNL share dialog no longer shows a thin rectangular frame around the share card and its buttons.
 - The PNL share card shows long entry and mark prices in full where they fit: the saved image divides the row by
   the width each price needs instead of two fixed columns, and the desktop preview leaves the two prices more room.

@@ -1,13 +1,9 @@
 import { i18n } from "@lingui/core";
-import { Drawer, DrawerContent } from "@sairn/ui";
+import { Drawer } from "@sairn/ui";
 import Big from "big.js";
-import { createRef, useEffect } from "react";
-import type { MarketRow, MarketScope } from "@/components/trade/chart/token-selector-categories";
-import {
-	TOKEN_SELECTOR_MOBILE_SCRIM_CLASS,
-	TOKEN_SELECTOR_MOBILE_SHEET_CLASS,
-	TokenSelectorContent,
-} from "@/components/trade/chart/token-selector-content";
+import { useEffect } from "react";
+import type { MarketRow } from "@/components/trade/chart/token-selector-categories";
+import { TokenSelectorPopup } from "@/components/trade/chart/token-selector-popup";
 import { MobileMarketBarView } from "@/components/trade/mobile/mobile-market-bar-view";
 import { MobileTokenSelectorView } from "@/components/trade/mobile/mobile-token-selector-view";
 import type { NumberFormatLocale } from "@/config/i18n";
@@ -18,12 +14,21 @@ import { messages as ar } from "@/locales/ar/messages.po";
 import { messages as en } from "@/locales/en/messages.po";
 import { messages as es } from "@/locales/es/messages.po";
 import { messages as fr } from "@/locales/fr/messages.po";
+import { messages as hi } from "@/locales/hi/messages.po";
+import { messages as id } from "@/locales/id/messages.po";
+import { messages as ja } from "@/locales/ja/messages.po";
+import { messages as ko } from "@/locales/ko/messages.po";
+import { messages as pt } from "@/locales/pt/messages.po";
 import { messages as ru } from "@/locales/ru/messages.po";
+import { messages as tr } from "@/locales/tr/messages.po";
+import { messages as vi } from "@/locales/vi/messages.po";
 import { messages as zh } from "@/locales/zh/messages.po";
+import { messages as zhTW } from "@/locales/zh-TW/messages.po";
 import { useGlobalSettingsActions } from "@/stores/use-global-settings-store";
+import { setFixtureMarkets } from "./market-selector-layout.browser";
 import "./market-selector-layout.css";
 
-const catalogs = { en, ar, ru, es, fr, zh };
+const catalogs = { en, ar, ru, es, fr, zh, "zh-TW": zhTW, ja, ko, vi, id, pt, hi, tr };
 type FixtureLocale = keyof typeof catalogs;
 
 export interface BarMarket {
@@ -46,6 +51,7 @@ export interface ListMarket {
 	dayNtlVlm: string;
 	openInterest: string;
 	maxLeverage?: number;
+	quoteToken?: string;
 }
 
 export interface FixtureOptions {
@@ -54,12 +60,13 @@ export interface FixtureOptions {
 	theme?: "dark" | "light";
 	numberFormat?: NumberFormatLocale;
 	bar?: BarMarket;
-	list?: { scope: MarketScope; markets: ListMarket[]; subcategories?: { value: string; label: string }[] };
+	markets?: ListMarket[];
 }
 
 declare global {
 	interface Window {
 		renderMarketSelectorFixture: (options: FixtureOptions) => Promise<void>;
+		switchMarketSelectorLocale: (locale: FixtureLocale) => Promise<void>;
 	}
 }
 
@@ -155,85 +162,67 @@ function toMarketRow(market: ListMarket): MarketRow {
 	return { ...base, kind: "perp", maxLeverage: market.maxLeverage ?? 3 } as unknown as MarketRow;
 }
 
-function SheetFixture({ list }: { list: NonNullable<FixtureOptions["list"]> }) {
-	const markets = list.markets.map(toMarketRow);
-	const rows = markets.map((market) => ({ id: market.name, original: market }));
-	const rowHeight = 48;
-	const virtualItems = rows.map((_, index) => ({
-		index,
-		key: index,
-		start: index * rowHeight,
-		end: (index + 1) * rowHeight,
-		size: rowHeight,
-		lane: 0,
-	}));
-	const noop = () => undefined;
-	const table = { getHeaderGroups: () => [{ headers: [] }] };
+function SheetFixture() {
 	return (
 		<div data-slot="fixture-page" className="flex min-h-dvh flex-col bg-background">
 			<header data-slot="fixture-page-header" className="h-12 shrink-0 bg-error" />
 			<main className="flex-1" />
 			<nav data-slot="fixture-page-nav" className="h-14 shrink-0 bg-warning" />
 			<Drawer side="bottom" modal="trap-focus" open>
-				<DrawerContent
-					className={TOKEN_SELECTOR_MOBILE_SHEET_CLASS}
-					overlayClassName={TOKEN_SELECTOR_MOBILE_SCRIM_CLASS}
-					aria-labelledby="fixture-selector-heading"
-				>
-					<TokenSelectorContent
-						selectedMarket={undefined}
-						scope={list.scope}
-						subcategory="all"
-						subcategories={list.subcategories ?? []}
-						search=""
-						setSearch={noop}
-						isLoading={false}
-						hasClassificationError={false}
-						onRetryClassifications={noop}
-						isFavorite={() => false}
-						sorting={[{ id: "volume", desc: true }]}
-						handleSort={noop}
-						handleSelect={noop}
-						handleSubcategorySelect={noop}
-						handleScopeSelect={noop}
-						toggleFavorite={noop}
-						table={table as never}
-						rows={rows as never}
-						virtualItems={virtualItems as never}
-						virtualTotalSize={rows.length * rowHeight}
-						containerRef={createRef<HTMLDivElement>()}
-						filteredMarkets={markets as never}
-						highlightedIndex={-1}
-						headingId="fixture-selector-heading"
-						mobile
-						onClose={noop}
-					/>
-				</DrawerContent>
+				<TokenSelectorPopup
+					selectedMarket={undefined}
+					onValueChange={() => undefined}
+					open
+					onOpenChange={() => undefined}
+					mobile
+					headingId="fixture-selector-heading"
+				/>
 			</Drawer>
 		</div>
 	);
 }
 
-window.renderMarketSelectorFixture = async (options) => {
-	const locale = options.locale ?? "en";
+function applyLocale(locale: FixtureLocale) {
 	i18n.loadAndActivate({ locale, messages: catalogs[locale] });
 	document.documentElement.lang = locale;
 	document.documentElement.dir = locale === "ar" ? "rtl" : "ltr";
+}
+
+async function loadFonts() {
+	await nextFrames();
+	const text = document.body.innerText || "A";
+	await Promise.all(
+		["400", "500", "600", "700"].map((weight) => document.fonts.load(`${weight} 16px "IBM Plex Sans Variable"`, text)),
+	);
+	await document.fonts.ready;
+	if (!document.fonts.check('700 16px "IBM Plex Sans Variable"', "ANSEM-19/USDC 0.00000123")) {
+		throw new Error("IBM Plex Sans did not load");
+	}
+	await nextFrames();
+}
+
+function nextFrames() {
+	return new Promise<void>((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve())));
+}
+
+window.renderMarketSelectorFixture = async (options) => {
+	applyLocale(options.locale ?? "en");
+	setFixtureMarkets((options.markets ?? []).map(toMarketRow));
 	const theme = options.theme ?? "dark";
 	root.render(
 		<>
 			<SettingsSync theme={theme} numberFormat={options.numberFormat ?? "en-US"} />
-			{options.surface === "bar" && options.bar ? (
-				<MarketBarFixture market={options.bar} />
-			) : (
-				<SheetFixture list={options.list ?? { scope: "perp", markets: [] }} />
-			)}
+			{options.surface === "bar" && options.bar ? <MarketBarFixture market={options.bar} /> : <SheetFixture />}
 		</>,
 	);
 	for (let attempt = 0; attempt < 200 && !document.documentElement.classList.contains(theme); attempt += 1) {
 		await new Promise((resolve) => setTimeout(resolve, 10));
 	}
 	if (!document.documentElement.classList.contains(theme)) throw new Error(`Theme ${theme} was not applied`);
-	await document.fonts.ready;
-	await new Promise<void>((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve())));
+	await loadFonts();
+};
+
+window.switchMarketSelectorLocale = async (locale) => {
+	applyLocale(locale);
+	await loadFonts();
 };

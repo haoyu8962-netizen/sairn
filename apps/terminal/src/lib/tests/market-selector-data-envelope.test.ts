@@ -80,7 +80,16 @@ function samplePrices(): string[] {
 	const random = createRandom(20261208);
 	const prices: string[] = [];
 	for (let exponent = -10; exponent <= 6; exponent += 1) {
-		for (const mantissa of ["1", "1.2345", "4.99995", "9.99995", "9.9999949"]) {
+		for (const mantissa of [
+			"1",
+			"1.2345",
+			"4.99995",
+			"9.99995",
+			"9.9999949",
+			"9.99999949",
+			"9.9999995",
+			"9.99999999",
+		]) {
 			prices.push(`${mantissa}e${exponent}`);
 		}
 		for (let sample = 0; sample < 40; sample += 1) {
@@ -114,31 +123,42 @@ describe("phone market selector data envelope", () => {
 		expect(getMarketSelectorPairName(annotated)).not.toBe(annotated.pairName);
 	});
 
-	it("bounds formatted perp prices below ten million at nine characters", () => {
-		let longestText = "";
+	it("bounds formatted perp prices at nine characters below 9,999,999.5 and at ten once they round up to 10,000,000", () => {
+		let longestBelowCarry = "";
 		for (const szDecimals of [0, 1, 2, 3, 4, 5]) {
 			for (const price of samplePrices()) {
 				const text = formatMarketPrice(price, szDecimals, "perp");
-				expect(text.length, `${price} szDecimals ${szDecimals} -> ${text}`).toBeLessThanOrEqual(9);
-				if (text.length > longestText.length) longestText = text;
+				const label = `${price} szDecimals ${szDecimals} -> ${text}`;
+				if (Number(price) < 9_999_999.5) {
+					expect(text.length, label).toBeLessThanOrEqual(9);
+					if (text.length > longestBelowCarry.length) longestBelowCarry = text;
+				} else {
+					expect(text, label).toBe("10,000,000");
+				}
 			}
 		}
-		expect(longestText.length).toBe(9);
+		expect(longestBelowCarry.length).toBe(9);
+		expect(formatMarketPrice("9999999.49", 1, "perp")).toBe("9,999,999");
+		expect(formatMarketPrice("9999999.5", 1, "perp")).toBe("10,000,000");
 	});
 
-	it("bounds formatted spot prices below ten million at ten characters, reached only below 0.001 with szDecimals 0", () => {
+	it("bounds formatted spot prices below ten million at ten characters: tiny szDecimals-0 prices or the 10,000,000 carry", () => {
 		for (const szDecimals of [0, 1, 2, 3, 4, 5, 6, 7, 8]) {
 			for (const price of samplePrices()) {
 				const text = formatMarketPrice(price, szDecimals, "spot");
-				expect(text.length, `${price} szDecimals ${szDecimals} -> ${text}`).toBeLessThanOrEqual(10);
-				if (text.length === 10 && !text.includes(",")) {
-					expect(szDecimals, `${price} -> ${text}`).toBe(0);
-					expect(Number(price)).toBeLessThan(0.001);
+				const label = `${price} szDecimals ${szDecimals} -> ${text}`;
+				expect(text.length, label).toBeLessThanOrEqual(10);
+				if (text.length === 10) {
+					const tiny = szDecimals === 0 && Number(price) < 0.001;
+					const carried = text === "10,000,000" && Number(price) >= 9_999_999.5;
+					expect(tiny || carried, label).toBe(true);
 				}
 			}
 		}
 		expect(formatMarketPrice("0.0000012345", 0, "spot")).toBe("0.00000123");
 		expect(formatMarketPrice("0.0000012345", 0, "perp")).toBe("0.000001");
+		expect(formatMarketPrice("9999999.49", 8, "spot")).toBe("9,999,999");
+		expect(formatMarketPrice("9999999.5", 8, "spot")).toBe("10,000,000");
 	});
 
 	it("never shows decimals from six integer digits on, so a price like 1,234,567.89 cannot be displayed", () => {

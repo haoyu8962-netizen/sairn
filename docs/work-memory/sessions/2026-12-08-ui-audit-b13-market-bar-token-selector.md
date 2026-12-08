@@ -7,7 +7,7 @@
   "kind": "task",
   "status": "recorded",
   "topics": ["order-entry", "pr-review"],
-  "summary": "处理 2026-12-07 UI/UX 审查的 C-R5、P35 与 A-R15 选币分类一条。P35 已修：手机选币抽屉表面盖满视口宽度，横屏安全区改为表面的物理左右内边距，独立浏览器规格在 667×375 与 568×320、安全区 44/36、深浅主题与 en/ar/ru 下断言边带最上层是抽屉表面且不透明。C-R5 先定数据包络（主网市场名最长 13 字符，价格永续 9、现货 10 字符，1,234,567.89 到不了），按包络最坏组合行情栏在 390/375/361/360/320px 分别差 0.61/15.61/29.61/30.61/5.60px、选币列表在 375/360/320px 差 2/17/57px，只靠列宽与间距放不下，停在此项交运营方。A-R15 探针未复现：分类行有无只由分类决定，未改动。CI 尚未运行新浏览器规格，需要工作流加一步。",
+  "summary": "第一轮修 P35（手机选币抽屉表面盖满视口，横屏安全区改为物理左右内边距），定数据包络，A-R15 探针未复现；行情栏与选币列表当时整体停手。第二轮（复审不通过之后）：浏览器套件改挂真实 TokenSelectorPopup，补内容盒四边、五段矩形、mask/clip 与幕布断言；包络补进位（9,999,999.5 起显示 10,000,000）；行情栏触发器热区修好（左列 relative z-1，几何不变，375/361/360px 九点由 110110110 变 111111111）；选币列表窄于 390px 时价格列 72→75px（列间距各让 1px）且列头与行共用列模板；361/360px 的 1–2px 文字交叠与最坏组合排法留给运营方；新套件接进 slider-browser.yml。",
   "thread": null,
   "baseCommit": "35cb02cbd",
   "commits": [],
@@ -21,6 +21,9 @@
     { "path": "apps/terminal/tests/browser/market-selector-layout.e2e.ts" },
     { "path": "apps/terminal/tests/browser/market-selector-layout.fixture.tsx" },
     { "path": "apps/terminal/tests/browser/market-selector-layout.playwright.config.ts" },
+    { "path": "apps/terminal/src/components/trade/mobile/mobile-market-bar-view.tsx" },
+    { "path": "apps/terminal/src/components/trade/chart/token-selector-row.tsx" },
+    { "path": ".github/workflows/slider-browser.yml" },
     { "path": "docs/layout-integrity.md" }
   ],
   "supersedes": []
@@ -64,3 +67,71 @@
 - 运营方在上表里为行情栏与选币列表选定做法后，再改排版并为包络最坏组合加浏览器断言（名称、价格、涨跌逐字符不相交、无省略号、九点命中）。
 - 把 `market-selector-layout` 规格接进 CI（`slider-browser.yml` 加一步 `--config tests/browser/market-selector-layout.playwright.config.ts`），或给它加 package.json 脚本。
 - 包络之外、不保证：HIP-3 与测试网名称、永续注释显示名、价格一千万及以上、涨跌文字长度。
+
+## 第二轮修改（2026-12-08，第一轮复审之后，追加）
+
+第一轮复审（gpt-6.2-sol，`phase4-review-b13-round1-gpt-6.2-sol.md`，未入库）结论不通过：B1（major）浏览器规格没有挂真实 `TokenSelectorPopup`；B2 `mask-image` 抹掉边带仍全绿；C 三条：包络漏了进位、文档对零安全区内容盒的说法比断言宽、停手范围过大。以下按第二轮的改动记录，上面第一轮的段落保留原样；其中与本段冲突的说法（「行情栏与选币列表未修改」「浏览器规格没有进 CI」「价格永续最长 9 字符」）以本段为准。
+
+**浏览器套件改挂真实弹层。** 夹具（`market-selector-layout.fixture.tsx`）改为把真实的 `TokenSelectorPopup`（含真实 `useTokenSelector`、`TokenSelectorContent`、行与收藏按钮）放进真实的 `Drawer`；读的是真实的弹层节点（`data-slot="drawer-popup"`）与幕布节点。替换的模块只有三处，都在 `market-selector-layout.vite.config.ts` 里指向 `market-selector-layout.browser.ts`：`@/lib/hyperliquid`（`useMarketsInfo`、`useMarkets`）、`@/lib/hyperliquid/markets/use-markets`（`AssetDisplay` 读的目录，返回找不到市场）与 `@sairn/hl-react`（只有 `useInfo`，永续注释返回空表）。行情栏部分仍是真实的 `MobileMarketBarView` 与 `MobileTokenSelectorView`，资产按钮位置画一个 44px 占位块，价格与涨跌文字由夹具按 `getTradePriceDecimals` 与 `useNumberFormat()` 生成，没有经过 `MobileMarketBar` 的数据钩子与 `MarketAssetInfo`。第一轮夹具里自己拼 `DrawerContent` 的做法已删除。两份源码契约（`mobile-safe-area-contract`、`modal-surface-contract`）没有再加大，`docs/layout-integrity.md` 写明它们只证明字面值。
+
+**断言补强。** 抽屉：内容盒四边、内容五段与首行矩形（手写期望值，零安全区与 44/36 两种）、幕布计算背景 `rgba(0, 0, 0, 0)`；边带命中点从命中元素到根，`mask-image` / `-webkit-mask-image` 不是 `none` 或 `clip-path` 不是 `none` 即失败；抽屉节点自身也检查一遍。另加一条英文热切换到阿拉伯文后仍是同一抽屉节点、内容盒仍缩进 44/36。
+
+**包络进位。** 价格长度改为「格式化（含取整）之后」的字符数，按原始价格分段：永续原始价低于 9,999,999.5 时最多 9 字符；9,999,999.5 起进位成 `10,000,000`（10 字符），永续 szDecimals 1 与现货 szDecimals 8 都钉了 `9999999.49` → `9,999,999`、`9999999.5` → `10,000,000` 两侧；现货 10 字符只来自 szDecimals 0 且价格低于 0.001，或进位成 `10,000,000`。第一轮写的「永续最长 9 字符」「现货 10 字符只在 szDecimals 0 时出现」是错的（复审 `probe-run.sh more` 的反例），以此为准。
+
+**停手范围拆分。**
+
+- (a) 行情栏触发器热区：已修。根因是触发器伸进价格列后被后绘制的价格盒盖住；`MobileMarketBarView` 的左列加 `relative z-1`（常量 `marketIdentity`），几何不变。纯视图，只改类名。
+- (b) 361 / 360px 的 1–2px 文字交叠：没动。试过宽档列间距 16 → 20px：交叠消失（价格左缘 190.5 / 190 > 名称右缘 189.83），但 390px 最坏组合栏高 67 → 73px（涨跌换成两行），不满足「栏高不变」。只在 360–374px 改间距会让这一段的价格列窄 2px，未采样的数据可能多换一行，证明不了「不让任何一类数据变差」。
+- (c) 选币列表价格列：已修。窄于 390px 时价格列 72 → 75px，从两个列间距各拿 1px（`gap-x-2` → `gap-x-1.5`），成交量列 74px 不变、名称列 +1px；390px 起不变。列头与数据行改为共用 `MOBILE_MARKET_TABLE_GRID_CLASS`。
+- (d) 仍留给运营方、未实现：行情栏在包络最坏组合下的排法（宽档需要 390.61px、窄档 325.60px），选币列表 320px 的名称槽（48px）。复审第 4 节「待运营方的两项排版取舍」的方案表（名称两行、宽档也用窄档字号、较早切窄档、按内容分列、缩成交量列、收窄收藏预留、列表名称两行，各附实测与代价）作为决策依据引用，不在此复制。
+
+**逐宽读数（英文、深色，Chrome，夹具同上）。**
+
+行情栏，九点命中「基线 → 本次」，栏高与文字边缘本次与基线相同：
+
+| 宽度 | 最坏组合触发器 | 普通组合触发器 | 栏高（最坏 / 普通） | 名称右缘 / 价格左缘（最坏） |
+| --- | --- | --- | --- | --- |
+| 390 | 111111111 → 111111111 | 111111111 → 111111111 | 67 / 67 | 189.83 / 203 |
+| 375 | 110110110 → 111111111 | 111111111 → 111111111 | 73 / 67 | 189.83 / 195.5 |
+| 361 | 110110110 → 111111111 | 110110110 → 111111111 | 73 / 67 | 189.83 / 188.5 |
+| 360 | 110110110 → 111111111 | 110110110 → 111111111 | 73 / 67 | 189.83 / 188 |
+| 359 | 111111111 → 111111111 | 111111111 → 111111111 | 71 / 65 | 160.23 / 194.89 |
+| 320 | 111111111 → 111111111 | 111111111 → 111111111 | 71 / 71 | 160.23 / 173.83 |
+
+展开按钮以中心取 44×44 的九点在全部格子都是 `111111111`，不与触发器重叠；价格在全部格子都没有被裁。
+
+选币列表（列宽「基线 → 本次」；价格 `0.00000123` 需要 74.23px）：
+
+| 宽度 | 列宽 | 价格槽 | 名称槽 | 价格列排序标签槽 | 成交量列排序标签槽 |
+| --- | --- | --- | --- | --- | --- |
+| 390 | 156/102/84 → 不变 | 84 → 84 | 77 → 77 | 70 → 70 | 88 → 88 |
+| 375 | 181/74/72 → 182/74/75 | 72 → 75 | 102 → 102 | 58 → 61 | 60 → 60 |
+| 360 | 166/74/72 → 167/74/75 | 72 → 75 | 87 → 88 | 58 → 61 | 60 → 60 |
+| 320 | 126/74/72 → 127/74/75 | 72 → 75 | 47 → 48 | 58 → 61 | 60 → 60 |
+
+14 种语言里价格列标签基线上被截的（ru `Последняя цена` 需 78px、es、vi、id）现在多显示 3px；成交量列标签不变（ru、pt 仍被截）。成交量样本最宽 `$999.99M` 61.31px，没有量全市场的成交量上界。
+
+**未运行与原因（补记第一轮遗漏）。** 第一轮没有跑 `pnpm test:brand`（品牌文件未改）与 `pnpm audit`（未改依赖或补丁）。第二轮跑了 `pnpm test:brand`（见下）；`pnpm audit` 仍未运行，原因同上。
+
+**CI 接入。** 运营方经总控授权：`.github/workflows/slider-browser.yml` 末尾加一步分两片运行本套件；`apps/terminal/package.json` 加 `test:browser:market-selector-layout`；共用 `tests/browser/vite.config.ts` 的依赖扫描排除表加 `!market-selector-layout.html`（与其他独立夹具相同的写法）。
+
+**回退总检（第二轮，`mutate2.py`，改自复审的 `mutate.py`；每条注入后存 diff、跑完逐字节还原）。** 浏览器为本套件 41 项，单元为 `mobile-safe-area-contract`、`modal-surface-contract`、`token-selector-wiring`、`dialog-dismiss-control-contract`。
+
+| 变异 | 浏览器 | 拦下的断言 |
+| --- | --- | --- |
+| `popup-inset`（真实弹层加内联 `left/right: var(--sa*)`） | 13 败 | 抽屉盒 `[0, 0, 宽, 高]` |
+| `rtl-js`（真实弹层按 `dir` 加回缩进） | 5 败 | 同上（阿拉伯文各格与热切换） |
+| `popup-opacity`（真实弹层背景透明） | 30 败 | 抽屉计算背景 |
+| `mask`（`mask-image` 抹掉边带） | 30 败 | 抽屉节点的 `mask-image` 检查 |
+| `short-content`（手机内容 `h-[90%]`） | 31 败 | 内容盒四边 |
+| `control`、`left`、`right`、`no-padding`、`logical`、`rtl-variant`、`light-only`、`dark-only`、`568-only`、`zero-one`、`half`、`margin`、`max`、`env` | 全部有失败 | 抽屉盒、内容盒或背景 |
+| `a-revert`（去掉 `relative z-1`） | 3 败 | 375 / 361 / 360px 触发器九点 |
+| `a-narrow2`（≤375px 回退）、`a-rtl2`（`rtl:` 回退）、`a-dir2`（按 `[dir=rtl]` 回退）、`a-light2`（只在浅色回退） | 2 / 3 / 3 / 3 败 | 触发器九点 |
+| `a-narrow`、`a-rtl`、`a-dir`、`a-light`、`a-z-only`、`a-relative-only`（只回退 `relative` 与 `z-1` 其中之一） | 全绿 | 未拦下：左列是网格项，`z-1` 单独就成立层叠上下文，`relative` 单独也会让它画在后面的非定位价格列之上，所以只去掉其一不改变绘制，是等价变异 |
+| `c-revert`（列表回到 72px） | 3 败 | 375 / 360 / 320px 列宽 |
+| `c-header-only`、`c-row-only`（只改列头或只改数据行） | 各 3 败 | 列宽（列头与行都比对手写值） |
+| `c-narrow`（只在 ≤360px 回退）、`c-rtl`（只在 RTL 回退） | 2 / 4 败 | 列宽 |
+
+包络测试改动后重放 Vitest 变异：`spot-cap`（现货小数上限 9）、`perp-cap`（永续 7）各 1 条失败，`whole-digits`（六位整数强留两位小数）3 条失败。`spot-scope`、`hip3-scope` 的测试未改，未重放。
+
+**第二轮验证（本工作树，提交前的同一份代码）。** `pnpm check`、`pnpm typecheck`、`git diff --check` 通过；全量 `pnpm --filter @sairn/terminal test --maxWorkers=4`（沙盒外）860 个文件、13,926 项通过、1 项跳过；`market-selector-layout` 套件 `CI=1`、`--fully-parallel --workers=2` 两轮各 41 项通过，开发服务器零依赖扫描报错；CI 的分片命令加 `--list` 为 21 + 20 = 41 项，共用配置仍是 16 个文件 206 项；`test:browser:slider` 22 项通过；`node --test scripts/*.test.mjs` 95 项通过（沙盒外，`serve-spa-static` 要监听端口）；`pnpm test:brand` 通过（Vitest 64、Node 106 + 7）；`pnpm i18n:extract` 后 `.po` 不变；`pnpm memory:check`、`pnpm memory:test` 通过。双开关构建都通过，余量（关闭 / 开启配对）：总量 6,024 / 3,053，静态启动闭包 4,404 / 3,429，手机运行时 1,905 / 1,904，桌面运行时 939 / 961，`trade-terminal-page` 1,003 / 1,008，`token-selector-popup` 470 / 476，`api-wallet` 208 / 314，`vaults-page` 270 / 271；`perf:startup` 启动闭包 39 个分块 1,318,676 gzip 字节。`build:lambda`、`check-lambda`、两个 `node --check`、`pnpm test:cloudfront`、`verify-chart-build` 都是 exit 0。`pnpm audit` 未运行（没有改依赖或补丁）。
