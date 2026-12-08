@@ -4,7 +4,12 @@ import { SCALE_SKEW_MAX_DECIMALS } from "@/config/trade";
 import type { OrderFeeQuote } from "@/domain/trade/order-fee-quote";
 import { cn } from "@/lib/cn";
 import { useNumberFormat } from "@/lib/format";
-import type { MarketKind } from "@/lib/hyperliquid";
+import { type MarketKind, useSelectedMarketInfo } from "@/lib/hyperliquid";
+import {
+	formatOrderSummaryAmount,
+	formatOrderSummaryPrice,
+	getOrderSummaryQuoteSymbol,
+} from "@/lib/trade/order-summary-units";
 import { OrderFeeSummaryValue } from "../components/order-fee-summary-value";
 import { SummaryRow } from "../components/summary-row-view";
 
@@ -33,9 +38,13 @@ export function ScaleOrderSummary({
 	marketKind = "perp",
 	compact,
 }: Props) {
-	const { formatNumber, formatPrice, formatUSD } = useNumberFormat();
+	const numberFormat = useNumberFormat();
+	const { formatNumber } = numberFormat;
 	const { t } = useLingui();
+	const { data: market } = useSelectedMarketInfo();
+	const quoteSymbol = getOrderSummaryQuoteSymbol(market);
 	const isLeveraged = marketKind !== "spot";
+	const priceOptions = { szDecimals, marketType: marketKind === "spot" ? "spot" : "perp" } as const;
 
 	return (
 		<div className="flex min-w-0 flex-col">
@@ -47,7 +56,7 @@ export function ScaleOrderSummary({
 					)}
 				>
 					{scaleStart !== null && scaleStart > 0
-						? formatPrice(scaleStart, { szDecimals, marketType: marketKind === "spot" ? "spot" : "perp" })
+						? formatOrderSummaryPrice(scaleStart, quoteSymbol, priceOptions, numberFormat)
 						: FALLBACK_VALUE_PLACEHOLDER}
 				</span>
 			</SummaryRow>
@@ -59,7 +68,7 @@ export function ScaleOrderSummary({
 					)}
 				>
 					{scaleEnd !== null && scaleEnd > 0
-						? formatPrice(scaleEnd, { szDecimals, marketType: marketKind === "spot" ? "spot" : "perp" })
+						? formatOrderSummaryPrice(scaleEnd, quoteSymbol, priceOptions, numberFormat)
 						: FALLBACK_VALUE_PLACEHOLDER}
 				</span>
 			</SummaryRow>
@@ -86,7 +95,9 @@ export function ScaleOrderSummary({
 			)}
 			<SummaryRow compact={compact} label={t`Order Value`}>
 				<span className={cn("whitespace-nowrap", orderValue > 0 ? "" : "font-normal text-trading-panel-muted")}>
-					{orderValue > 0 ? formatUSD(orderValue, { compact: false }) : FALLBACK_VALUE_PLACEHOLDER}
+					{orderValue > 0
+						? formatOrderSummaryAmount(orderValue, quoteSymbol, numberFormat)
+						: FALLBACK_VALUE_PLACEHOLDER}
 				</span>
 			</SummaryRow>
 			{isLeveraged && (
@@ -98,7 +109,7 @@ export function ScaleOrderSummary({
 						)}
 					>
 						{marginRequired !== null && marginRequired > 0
-							? formatUSD(marginRequired, { compact: false })
+							? formatOrderSummaryAmount(marginRequired, quoteSymbol, numberFormat)
 							: FALLBACK_VALUE_PLACEHOLDER}
 					</span>
 				</SummaryRow>

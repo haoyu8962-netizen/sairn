@@ -7,7 +7,12 @@ import type { MarketSlippageEstimate } from "@/domain/trade/order/slippage";
 import type { OrderFeeQuote } from "@/domain/trade/order-fee-quote";
 import { cn } from "@/lib/cn";
 import { useNumberFormat } from "@/lib/format";
-import type { MarketKind } from "@/lib/hyperliquid";
+import { type MarketKind, useSelectedMarketInfo } from "@/lib/hyperliquid";
+import {
+	formatOrderSummaryAmount,
+	formatOrderSummaryPrice,
+	getOrderSummaryQuoteSymbol,
+} from "@/lib/trade/order-summary-units";
 import { OrderFeeRatePairValue } from "../components/order-fee-summary-value";
 import { SummaryRow } from "../components/summary-row-view";
 
@@ -42,8 +47,11 @@ export function OrderSummary({
 	marketKind = "perp",
 	compact,
 }: Props) {
-	const { formatNumber, formatPrice, formatSlippageBps, formatUSD } = useNumberFormat();
+	const numberFormat = useNumberFormat();
+	const { formatNumber, formatSlippageBps } = numberFormat;
 	const { t } = useLingui();
+	const { data: market } = useSelectedMarketInfo();
+	const quoteSymbol = getOrderSummaryQuoteSymbol(market);
 	const isLeveraged = marketKind !== "spot";
 	const showSlippage = orderType === "market";
 	const estimatedSlippageText = formatSlippageBps(estimatedSlippage?.slippageBps, {
@@ -60,13 +68,17 @@ export function OrderSummary({
 							liqPrice ? liqWarning && "text-trading-panel-error" : "font-normal text-trading-panel-muted",
 						)}
 					>
-						{liqPrice ? formatPrice(liqPrice, { szDecimals }) : FALLBACK_VALUE_PLACEHOLDER}
+						{liqPrice
+							? formatOrderSummaryPrice(liqPrice, quoteSymbol, { szDecimals }, numberFormat)
+							: FALLBACK_VALUE_PLACEHOLDER}
 					</span>
 				</SummaryRow>
 			)}
 			<SummaryRow compact={compact} label={t(TRADE_PANEL_LABELS.orderValue)}>
 				<span className={cn("whitespace-nowrap", orderValue <= 0 && "font-normal text-trading-panel-muted")}>
-					{orderValue > 0 ? formatUSD(orderValue, { compact: false }) : FALLBACK_VALUE_PLACEHOLDER}
+					{orderValue > 0
+						? formatOrderSummaryAmount(orderValue, quoteSymbol, numberFormat)
+						: FALLBACK_VALUE_PLACEHOLDER}
 				</span>
 			</SummaryRow>
 			{isLeveraged && (
@@ -78,7 +90,7 @@ export function OrderSummary({
 						)}
 					>
 						{marginRequired !== null && marginRequired > 0
-							? formatUSD(marginRequired, { compact: false })
+							? formatOrderSummaryAmount(marginRequired, quoteSymbol, numberFormat)
 							: FALLBACK_VALUE_PLACEHOLDER}
 					</span>
 				</SummaryRow>

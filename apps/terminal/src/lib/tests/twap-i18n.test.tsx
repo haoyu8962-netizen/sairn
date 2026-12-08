@@ -31,6 +31,11 @@ vi.mock("@/stores/use-order-entry-store", () => ({
 	useTwapStopPrice: () => "110",
 }));
 
+vi.mock("@/lib/hyperliquid", async (importOriginal) => ({
+	...(await importOriginal<typeof import("@/lib/hyperliquid")>()),
+	useSelectedMarketInfo: () => ({ data: undefined }),
+}));
+
 vi.mock("@/components/trade/components/trading-action-button", () => ({
 	TradingActionButton: ({ children, onClick }: { children: ReactNode; onClick: () => void }) => (
 		<button type="button" onClick={onClick}>

@@ -3,12 +3,21 @@
 import { i18n } from "@lingui/core";
 import { act } from "react";
 import type { Root } from "react-dom/client";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { TwapOrderSummary } from "@/components/trade/tradebox/twap-order-summary";
 import { buildOrderFeeQuote } from "@/domain/trade/order-fee-quote";
 import { createI18nRoot } from "./harness/react";
 
 Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
+
+const selectedMarket = vi.hoisted(() => ({
+	current: undefined as { pairName: string; kind: "perp" | "spot" | "builderPerp" } | undefined,
+}));
+
+vi.mock("@/lib/hyperliquid", async (importOriginal) => ({
+	...(await importOriginal<typeof import("@/lib/hyperliquid")>()),
+	useSelectedMarketInfo: () => ({ data: selectedMarket.current }),
+}));
 
 const baseProps = {
 	twapMinutesNum: 30,
@@ -45,6 +54,7 @@ describe("TwapOrderSummary trigger and stop rows", () => {
 	let root: Root;
 
 	beforeEach(() => {
+		selectedMarket.current = undefined;
 		container = document.createElement("div");
 		document.body.appendChild(container);
 		root = createI18nRoot(container);
@@ -114,6 +124,36 @@ describe("TwapOrderSummary trigger and stop rows", () => {
 		expect(labels).not.toContain("Max Price");
 	});
 
+	it("writes a non-USDC perpetual TWAP's trigger, max and min prices without a dollar sign on both sides", () => {
+		for (const [pairName, kind, prefix] of [
+			["BTC-USDH", "builderPerp", ""],
+			["BTC-USDC", "perp", "$"],
+		] as const) {
+			selectedMarket.current = { pairName, kind };
+			act(() =>
+				root.render(
+					<TwapOrderSummary {...baseProps} marketKind={kind} twapTriggerPriceNum={105.5} twapStopPriceNum={110} />,
+				),
+			);
+			expect(getRowValue(container, "Trigger Price"), pairName).toBe(`${prefix}105.5`);
+			expect(getRowValue(container, "Max Price"), pairName).toBe(`${prefix}110.0`);
+
+			act(() =>
+				root.render(
+					<TwapOrderSummary
+						{...baseProps}
+						marketKind={kind}
+						side="sell"
+						twapTriggerPriceNum={105.5}
+						twapStopPriceNum={90}
+					/>,
+				),
+			);
+			expect(getRowValue(container, "Trigger Price"), pairName).toBe(`${prefix}105.5`);
+			expect(getRowValue(container, "Min Price"), pairName).toBe(`${prefix}90.0`);
+		}
+	});
+
 	it("preserves spot precision for low-priced TWAP trigger and stop values", () => {
 		act(() =>
 			root.render(
@@ -132,6 +172,38 @@ describe("TwapOrderSummary trigger and stop rows", () => {
 		const stopRow = labels.find((label) => label.textContent === "Max Price")?.parentElement;
 		expect(triggerRow?.lastElementChild?.textContent).toBe("$0.123");
 		expect(stopRow?.lastElementChild?.textContent).toBe("$0.456");
+	});
+
+	it("writes a non-USDC market's trigger and stop prices without a dollar sign and keeps USDC in dollars", () => {
+		selectedMarket.current = { pairName: "HYPE/USDH", kind: "spot" };
+		act(() =>
+			root.render(
+				<TwapOrderSummary
+					{...baseProps}
+					compact
+					marketKind="spot"
+					twapTriggerPriceNum={0.123}
+					twapStopPriceNum={0.456}
+				/>,
+			),
+		);
+		expect(getRowValue(container, "Trigger Price")).toBe("0.123");
+		expect(getRowValue(container, "Max Price")).toBe("0.456");
+
+		selectedMarket.current = { pairName: "PURR/USDC", kind: "spot" };
+		act(() =>
+			root.render(
+				<TwapOrderSummary
+					{...baseProps}
+					compact
+					marketKind="spot"
+					twapTriggerPriceNum={0.123}
+					twapStopPriceNum={0.456}
+				/>,
+			),
+		);
+		expect(getRowValue(container, "Trigger Price")).toBe("$0.123");
+		expect(getRowValue(container, "Max Price")).toBe("$0.456");
 	});
 
 	it("preserves exact minutes above one day and hot-switches duration units with the locale", () => {

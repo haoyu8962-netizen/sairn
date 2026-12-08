@@ -12,6 +12,14 @@ import { createI18nRoot } from "./harness/react";
 Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
 
 const numberFormatSetting = vi.hoisted(() => ({ locale: "en-US" }));
+const selectedMarket = vi.hoisted(() => ({
+	current: undefined as { pairName: string; kind: "perp" | "spot" | "builderPerp" } | undefined,
+}));
+
+vi.mock("@/lib/hyperliquid", async (importOriginal) => ({
+	...(await importOriginal<typeof import("@/lib/hyperliquid")>()),
+	useSelectedMarketInfo: () => ({ data: selectedMarket.current }),
+}));
 
 vi.mock("@/stores/use-global-settings-store", async (importOriginal) => ({
 	...(await importOriginal<typeof import("@/stores/use-global-settings-store")>()),
@@ -60,6 +68,7 @@ describe("OrderSummary information rows", () => {
 
 	beforeEach(() => {
 		numberFormatSetting.locale = "en-US";
+		selectedMarket.current = undefined;
 		container = document.createElement("div");
 		document.body.appendChild(container);
 		root = createI18nRoot(container);
@@ -249,5 +258,135 @@ describe("OrderSummary information rows", () => {
 		numberFormatSetting.locale = "fr-FR";
 		act(() => notifyNumberFormatChange());
 		expect(getRowValue(container, "Est. Fee")).toBe("0,0190% ($1\u00a0900,00)");
+	});
+	it("writes every ordinary order type of a non-USDC perpetual in the quote token, row by row", () => {
+		selectedMarket.current = { pairName: "TSLA-USDH", kind: "builderPerp" };
+		for (const orderType of [
+			"market",
+			"limit",
+			"stopMarket",
+			"stopLimit",
+			"takeProfitMarket",
+			"takeProfitLimit",
+		] as const) {
+			act(() => root.render(<OrderSummary {...baseProps} orderType={orderType} marketKind="builderPerp" />));
+			expect(getRowValue(container, "Liq. Price"), orderType).toBe("65.000");
+			expect(getRowValue(container, "Order Value"), orderType).toBe("150,000.00 USDH");
+			expect(getRowValue(container, "Margin Req."), orderType).toBe("12,000.00 USDH");
+		}
+	});
+
+	it("writes the order value of a non-USDC spot market and limit order in the quote token", () => {
+		selectedMarket.current = { pairName: "HYPE/USDH", kind: "spot" };
+		for (const orderType of ["market", "limit"] as const) {
+			act(() => root.render(<OrderSummary {...baseProps} orderType={orderType} marketKind="spot" />));
+			expect(getRowValue(container, "Order Value"), orderType).toBe("150,000.00 USDH");
+			expect(getRowLabels(container)).not.toContain("Liq. Price");
+		}
+	});
+
+	it("writes a non-USDC amount in the quote token in every number format", () => {
+		selectedMarket.current = { pairName: "TSLA-USDH", kind: "builderPerp" };
+		act(() => root.render(<OrderSummary {...baseProps} orderType="limit" marketKind="builderPerp" />));
+		for (const [locale, value, margin] of [
+			["fr-FR", "150 000,00 USDH", "12 000,00 USDH"],
+			["de-DE", "150.000,00 USDH", "12.000,00 USDH"],
+			["en-US", "150,000.00 USDH", "12,000.00 USDH"],
+		] as const) {
+			numberFormatSetting.locale = locale;
+			act(() => notifyNumberFormatChange());
+			expect(getRowValue(container, "Order Value"), locale).toBe(value);
+			expect(getRowValue(container, "Margin Req."), locale).toBe(margin);
+		}
+	});
+
+	it("keeps the full dollar amount of a USDC spot scale", () => {
+		selectedMarket.current = { pairName: "PURR/USDC", kind: "spot" };
+		act(() =>
+			root.render(
+				<ScaleOrderSummary
+					compact
+					marketKind="spot"
+					scaleStart={0.123}
+					scaleEnd={0.456}
+					scaleLevels={4}
+					scaleSkew={1}
+					orderValue={1234.5}
+					marginRequired={0}
+					feeQuote={baseProps.takerFeeQuote}
+					szDecimals={5}
+				/>,
+			),
+		);
+		expect(getRowValue(container, "Start Price")).toBe("$0.123");
+		expect(getRowValue(container, "Order Value")).toBe("$1,234.50");
+	});
+
+	it("writes a non-USDC market's prices without a dollar sign and its amounts in the quote token", () => {
+		selectedMarket.current = { pairName: "TSLA-USDH", kind: "builderPerp" };
+		act(() => root.render(<OrderSummary {...baseProps} orderType="limit" marketKind="builderPerp" />));
+
+		expect(getRowValue(container, "Liq. Price")).toBe("65.000");
+		expect(getRowValue(container, "Order Value")).toBe("150,000.00 USDH");
+		expect(getRowValue(container, "Margin Req.")).toBe("12,000.00 USDH");
+		expect(container.textContent).not.toContain("$");
+	});
+
+	it("keeps the dollar format of a USDC market", () => {
+		selectedMarket.current = { pairName: "HYPE-USDC", kind: "perp" };
+		act(() => root.render(<OrderSummary {...baseProps} orderType="limit" />));
+
+		expect(getRowValue(container, "Liq. Price")).toBe("$65.000");
+		expect(getRowValue(container, "Order Value")).toBe("$150,000.00");
+		expect(getRowValue(container, "Margin Req.")).toBe("$12,000.00");
+	});
+
+	it("writes a non-USDC spot scale in the quote token", () => {
+		selectedMarket.current = { pairName: "HYPE/USDH", kind: "spot" };
+		act(() =>
+			root.render(
+				<ScaleOrderSummary
+					compact
+					marketKind="spot"
+					scaleStart={0.123}
+					scaleEnd={0.456}
+					scaleLevels={4}
+					scaleSkew={1}
+					orderValue={400}
+					marginRequired={0}
+					feeQuote={baseProps.takerFeeQuote}
+					szDecimals={5}
+				/>,
+			),
+		);
+
+		expect(getRowValue(container, "Start Price")).toBe("0.123");
+		expect(getRowValue(container, "End Price")).toBe("0.456");
+		expect(getRowValue(container, "Order Value")).toBe("400.00 USDH");
+	});
+
+	it("writes a non-USDC perpetual scale margin in the quote token and keeps a USDC scale in dollars", () => {
+		selectedMarket.current = { pairName: "TSLA-USDH", kind: "builderPerp" };
+		const scaleProps = {
+			scaleStart: 95,
+			scaleEnd: 105,
+			scaleLevels: 4,
+			scaleSkew: 1,
+			orderValue: 400,
+			marginRequired: 40,
+			feeQuote: baseProps.takerFeeQuote,
+			szDecimals: 2,
+		} as const;
+		act(() => root.render(<ScaleOrderSummary {...scaleProps} marketKind="builderPerp" />));
+		expect(getRowValue(container, "Start Price")).toBe("95.000");
+		expect(getRowValue(container, "End Price")).toBe("105.00");
+		expect(getRowValue(container, "Margin Req.")).toBe("40.00 USDH");
+
+		selectedMarket.current = { pairName: "HYPE-USDC", kind: "perp" };
+		act(() => root.render(<ScaleOrderSummary {...scaleProps} />));
+		expect(getRowValue(container, "Start Price")).toBe("$95.000");
+		expect(getRowValue(container, "End Price")).toBe("$105.00");
+		expect(getRowValue(container, "Order Value")).toBe("$400.00");
+		expect(getRowValue(container, "Margin Req.")).toBe("$40.00");
 	});
 });
