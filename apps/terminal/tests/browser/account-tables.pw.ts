@@ -494,8 +494,10 @@ const LONGEST_PNL = { market: "ETH", amount: "+$1,371,742.43", ratio: "(+1,894.7
 
 interface PhonePnlInput {
 	cards: number;
-	longest: typeof LONGEST_PNL;
-	layout: PhonePnlLayout;
+	/** The card that must show the fixture's longest pair, or `null` for data without one (the long-data check). */
+	longest: typeof LONGEST_PNL | null;
+	/** `any`: the header may take either layout, as it does when its content does not fit on one row. */
+	layout: PhonePnlLayout | "any";
 }
 
 function phonePnlProblems({ cards: expectedCards, longest, layout }: PhonePnlInput) {
@@ -580,7 +582,7 @@ function phonePnlProblems({ cards: expectedCards, longest, layout }: PhonePnlInp
 		const marketTop = marketColumn.getBoundingClientRect().top;
 		const pnlTop = pnlColumn.getBoundingClientRect().top;
 		const actualLayout: PhonePnlLayout = pnlTop > marketTop + 2 ? "two" : "one";
-		if (actualLayout !== layout) problems.push(`card ${index}: header on ${actualLayout === "one" ? "one row" : "two rows"}, expected ${layout === "one" ? "one row" : "two rows"}`);
+		if (layout !== "any" && actualLayout !== layout) problems.push(`card ${index}: header on ${actualLayout === "one" ? "one row" : "two rows"}, expected ${layout === "one" ? "one row" : "two rows"}`);
 		const arrow = card.querySelector(":scope > div > svg[aria-hidden]");
 		const columnBoxes = [marketColumn, sizeColumn, pnlColumn].map(contentBox);
 		const columnNames = ["market", "size", "pnl"];
@@ -608,7 +610,7 @@ function phonePnlProblems({ cards: expectedCards, longest, layout }: PhonePnlInp
 		const headerText = [marketColumn, sizeColumn, pnlColumn].flatMap((column) => textBoxes(column));
 		if (headerText.some((box) => overlaps(box, share))) problems.push(`card ${index}: share icon covers text`);
 		const marketName = card.querySelector("[data-position-market-segment]");
-		if (bare(marketName?.textContent) === longest.market) {
+		if (longest && bare(marketName?.textContent) === longest.market) {
 			longestCards += 1;
 			if (bare(amount.textContent) !== longest.amount || bare(ratio.textContent) !== longest.ratio) {
 				problems.push(`card ${index}: ${longest.market} shows «${bare(amount.textContent)} ${bare(ratio.textContent)}»`);
@@ -652,7 +654,7 @@ function phonePnlProblems({ cards: expectedCards, longest, layout }: PhonePnlInp
 		if (lines.length === 2) {
 			const sameLine = Math.abs(lines[0].top - lines[1].top) <= 2;
 			if (layout === "two" && !sameLine) problems.push(`card ${index}: amount and return on different lines`);
-			if (layout === "one" && !sameLine) {
+			if (layout !== "two" && !sameLine) {
 				const lineHeight = Number.parseFloat(getComputedStyle(amount).lineHeight) || 17;
 				const below = lines[1].top - lines[0].top;
 				if (below < lineHeight - 2 || below > lineHeight + 2) problems.push(`card ${index}: return is not on the line after the amount`);
@@ -660,7 +662,90 @@ function phonePnlProblems({ cards: expectedCards, longest, layout }: PhonePnlInp
 			}
 		}
 	});
-	if (longestCards !== 1) problems.push(`${longestCards} ${longest.market} cards, expected one with ${longest.amount} ${longest.ratio}`);
+	if (longest && longestCards !== 1) {
+		problems.push(`${longestCards} ${longest.market} cards, expected one with ${longest.amount} ${longest.ratio}`);
+	}
+	return problems;
+}
+
+/**
+ * Long data on the phone position cards (docs/mobile-positions-one-row-spec.md, C12): nine-digit sizes and amounts,
+ * the widest market names and a non-USDC collateral (`?positions=long`). Whatever layout the header takes, no card
+ * scrolls or overflows sideways, every header text box stays inside its card, the share button is inside the card
+ * and on top at nine points of its box, and the disclosure arrow is inside the card with its centre reaching the
+ * card's disclosure button (the arrow takes no pointer). The share button's 44px hit area may reach the arrow's
+ * inline-start edge on a one-row card (the spec lets it cover the disclosure button, not the market name), so an
+ * arrow point may reach the share button; it may reach nothing else.
+ */
+const LONG_POSITION_CARDS = 4;
+const LONG_POSITION_VIEW: View = { name: "positions-long", tab: "positions", items: LONG_POSITION_CARDS, disclosures: true };
+const LONG_POSITION_VIEWPORTS = [
+	{ width: 320, height: 640 },
+	{ width: 375, height: 812 },
+	{ width: 390, height: 844 },
+	{ width: 667, height: 375 },
+	{ width: 568, height: 320 },
+] as const;
+const LONG_POSITION_LOCALES = ["en", "ar", "ru"] as const;
+
+function phoneCardContainmentProblems() {
+	const problems: string[] = [];
+	const cards = [...document.querySelectorAll('[data-panel="mobileAccount"] [data-account-card]')];
+	const textBoxes = (element: Element) => {
+		const boxes: DOMRect[] = [];
+		const walker = document.createTreeWalker(element, NodeFilter.SHOW_TEXT);
+		for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+			if (!node.textContent?.trim()) continue;
+			const range = document.createRange();
+			range.selectNodeContents(node);
+			boxes.push(...[...range.getClientRects()].filter((box) => box.width > 0 && box.height > 0));
+		}
+		return boxes;
+	};
+	const ninePoints = (box: DOMRect) =>
+		[0.15, 0.5, 0.85].flatMap((x) => [0.15, 0.5, 0.85].map((y) => [box.left + box.width * x, box.top + box.height * y]));
+	cards.forEach((card, index) => {
+		if (card.scrollWidth > card.clientWidth + 0.5) problems.push(`card ${index}: scrollWidth ${card.scrollWidth} > ${card.clientWidth}`);
+		const border = card.getBoundingClientRect();
+		const inner = new DOMRect(border.left + card.clientLeft, border.top + card.clientTop, card.clientWidth, card.clientHeight);
+		const inside = (box: DOMRect) =>
+			box.left >= inner.left - 0.5 && box.right <= inner.right + 0.5 && box.top >= inner.top - 0.5 && box.bottom <= inner.bottom + 0.5;
+		const header = card.querySelector(":scope > div");
+		if (!header) {
+			problems.push(`card ${index}: no header`);
+			return;
+		}
+		for (const box of textBoxes(header)) {
+			if (!inside(box)) problems.push(`card ${index}: header text at ${Math.round(box.left)}–${Math.round(box.right)} leaves the card ${Math.round(inner.left)}–${Math.round(inner.right)}`);
+		}
+		const share = card.querySelector<HTMLElement>("button[data-position-pnl-share]");
+		const arrow = header.querySelector(":scope > svg[aria-hidden]");
+		const disclosure = header.querySelector(":scope > button[aria-expanded]");
+		if (!share || !arrow || !disclosure) {
+			problems.push(`card ${index}: share button, arrow or disclosure missing`);
+			return;
+		}
+		header.scrollIntoView({ block: "center", inline: "nearest", behavior: "instant" });
+		const scrolled = card.getBoundingClientRect();
+		inner.x = scrolled.left + card.clientLeft;
+		inner.y = scrolled.top + card.clientTop;
+		const shareBox = share.getBoundingClientRect();
+		const arrowBox = arrow.getBoundingClientRect();
+		if (!inside(shareBox)) problems.push(`card ${index}: share button outside the card`);
+		if (!inside(arrowBox)) problems.push(`card ${index}: arrow outside the card`);
+		const shareHits = ninePoints(shareBox).filter(([x, y]) => {
+			const hit = document.elementFromPoint(x, y);
+			return hit !== null && (hit === share || share.contains(hit));
+		}).length;
+		if (shareHits !== 9) problems.push(`card ${index}: share button on top at ${shareHits}/9 points`);
+		const arrowCentre = document.elementFromPoint(arrowBox.left + arrowBox.width / 2, arrowBox.top + arrowBox.height / 2);
+		const arrowCovered = ninePoints(arrowBox).filter(([x, y]) => {
+			const hit = document.elementFromPoint(x, y);
+			return hit !== disclosure && !(hit === share || share.contains(hit as Node));
+		}).length;
+		if (arrowCentre !== disclosure) problems.push(`card ${index}: the arrow's centre does not reach its disclosure`);
+		if (arrowCovered > 0) problems.push(`card ${index}: ${arrowCovered}/9 arrow points reach neither the disclosure nor the share button`);
+	});
 	return problems;
 }
 
@@ -2443,3 +2528,54 @@ VIEWPORTS.forEach((viewport, index) => {
 	}
 	declareEmptyOrdersTest(EMPTY_ORDERS_WIDTHS[index]);
 });
+
+for (const viewport of LONG_POSITION_VIEWPORTS) {
+	test(`keeps long-data phone position cards inside the card at ${viewport.width}×${viewport.height}`, async ({ browser }) => {
+		const context = await browser.newContext({ viewport, hasTouch: true });
+		const page = await context.newPage();
+		const outside: string[] = [];
+		await guardNetwork(page, outside);
+		await page.clock.setFixedTime(ACCOUNT_TABLES_NOW);
+		for (const surface of PHONE_PNL_SURFACES) {
+			for (const locale of LONG_POSITION_LOCALES) {
+				for (const theme of ["dark", "light"] as const) {
+					await page.goto(`/account-tables.html?locale=${locale}&surface=${surface}&theme=${theme}&positions=long`);
+					await expect(page.locator("html")).toHaveAttribute("lang", locale);
+					expect(await page.evaluate(() => matchMedia("(pointer: coarse)").matches)).toBe(true);
+					await openView(page, viewport.width, LONG_POSITION_VIEW);
+					const label = `${surface} ${locale} ${theme}`;
+					expect
+						.soft(
+							await page.evaluate(() => {
+								const card = document.querySelector('[data-panel="mobileAccount"] [data-account-card]');
+								const probe = document.createElement("div");
+								probe.className = "bg-surface";
+								document.body.append(probe);
+								const surfaceColour = getComputedStyle(probe).backgroundColor;
+								probe.remove();
+								return {
+									dark: document.documentElement.classList.contains("dark"),
+									light: document.documentElement.classList.contains("light"),
+									cardIsSurface: card ? getComputedStyle(card).backgroundColor === surfaceColour : false,
+									surfaceColour,
+								};
+							}),
+							`${label} theme`,
+						)
+						.toEqual(
+							expect.objectContaining({ dark: theme === "dark", light: theme === "light", cardIsSurface: true }),
+						);
+					expect
+						.soft(
+							await page.evaluate(phonePnlProblems, { cards: LONG_POSITION_CARDS, longest: null, layout: "any" as const }),
+							label,
+						)
+						.toEqual([]);
+					expect.soft(await page.evaluate(phoneCardContainmentProblems), label).toEqual([]);
+				}
+			}
+		}
+		expect(outside).toEqual([]);
+		await context.close();
+	});
+}

@@ -230,6 +230,7 @@ test.beforeEach(async ({ page }) => {
 	page.on("pageerror", (error) => {
 		throw error;
 	});
+	await page.addInitScript(installTextReader);
 	await page.route(
 		(url) => !["127.0.0.1", "localhost"].includes(url.hostname),
 		async (route) => {
@@ -290,5 +291,464 @@ for (const width of WIDTHS) {
 			),
 		);
 		expect(localeOnly).toEqual(expected);
+	});
+}
+
+/**
+ * Reverse confirmation (docs/confirmation-surfaces.md, 2026-12-07). Both sides are read: Long → Short (BTC) and
+ * Short → Long (kPEPE). The button takes the buy or sell colour of the side it opens. Every state (rest, hover,
+ * press) is read as a contrast ratio: the computed fill and text, composited over the dialog surface, then faded by
+ * the product of the opacities of the button and every ancestor. A desktop (≥ 1001px) enabled press is never
+ * lighter than its hover and, in the light theme, never below the baseline 4.398:1; a disabled button never falls
+ * below the baseline at rest (light 3.780:1; dark 8.266:1 by floating-point compositing, read back as 8.235:1
+ * through the same canvas method, which the assertion uses) in any state. The three changed-target notices (size,
+ * side, position closed) and the liquidation note are both on top at nine points on first screen, meaning after the
+ * enter transition and without scrolling the dialog. The theme comes from the real settings store (`?theme=`), and
+ * every cell first checks the root class and the dialog surface colour. Chromium, script-changed data, Playwright
+ * protocol hover and mouse down; the confirm button is never clicked.
+ */
+const REVERSE_LOCALES = ["en", "ar", "ru"] as const;
+const REVERSE_THEMES = ["dark", "light"] as const;
+const REVERSE_WIDTHS = [
+	{ width: 1440, height: 900 },
+	{ width: 1100, height: 900 },
+	{ width: 1001, height: 900 },
+	{ width: 390, height: 844 },
+] as const;
+const REVERSE_SIDES = [
+	{ side: "long", coin: "BTC", label: /^Reverse(?: Position| BTC(?:-USDC)? position)$/, fill: "bg-trading-panel-error-fill", change: { szi: "1.5" } },
+	{ side: "short", coin: "kPEPE", label: /^Reverse(?: kPEPE(?:-USDC)? position)$/, fill: "bg-trading-panel-success-fill", change: { szi: "-1" } },
+] as const;
+/** The changed-target notices, applied to the BTC long one after another; the position is removed last. */
+const REVERSE_NOTICES = [
+	["size", { szi: "1.5" }],
+	["side", { szi: "-12.34567" }],
+	["closed", null],
+] as const;
+/** Baseline contrast (35cb02cbd, 1001px, read with this canvas compositing): a light enabled press, and a disabled button at rest. */
+const BASELINE_LIGHT_ENABLED_PRESS = 4.398;
+const BASELINE_DISABLED_REST = { light: 3.78, dark: 8.235 } as const;
+
+/** A utility class's resolved background colour in the current theme, read from a probe element. */
+function resolvedBackground(className: string) {
+	const probe = document.createElement("div");
+	probe.className = className;
+	document.body.append(probe);
+	const colour = getComputedStyle(probe).backgroundColor;
+	probe.remove();
+	return colour;
+}
+
+/**
+ * The lowest effective glyph alpha a text that must be read may have: the computed `-webkit-text-fill-color` alpha
+ * (it equals `color` unless set) times the opacity product from the text's parent up. The faintest text colour the
+ * terminal uses has an alpha of 0.6–0.78, so 0.5 sits below every real token and far above a transparent or faded
+ * fill (the same 0.5 as batch 2, applied here to the one composed number).
+ */
+const LEGIBLE_TEXT_MINIMUM = 0.5;
+
+interface TextReading {
+	problems: string[];
+	outsideScroller: string[];
+	paint: number;
+	paintShown: number;
+}
+
+/**
+ * The one text-level reading used for every text that must be read in these dialogs (each Swap warning, the reverse
+ * notice and the liquidation note), installed into the page as `window.__readText(subject)`. A conservative,
+ * style-level check, not a pixel proof (docs/confirmation-surfaces.md lists what it covers and what it does not):
+ * for each text node, from its own parent up to the root element, it fails on a computed `visibility` other than
+ * `visible`, any `filter` or `clip-path` other than `none` and any `mix-blend-mode` other than `normal` (also ones
+ * that would leave the text visible, a deliberate cost). From the same parent up to, not including, `body` (the scroll
+ * lock clips it; `body` and the root element are not read for these) it fails on a line clamp or ellipsis, content
+ * overflowing a clipping axis of an element inside the subject (`scrollWidth/Height > clientWidth/Height + 1`, a 1px
+ * tolerance), a non-zero `overflow-clip-margin` on an axis it reads as `hidden` / `clip` (not supported), and a
+ * character Range more than 0.5px outside the padding box of an ancestor that clips it on that axis; a Range outside
+ * the padding box of a scrolling ancestor (`auto` / `scroll`) is reported apart in `outsideScroller`. `paint` is the
+ * lowest glyph fill alpha times opacity product over the text, compared unrounded; `paintShown` is the same number
+ * rounded to three decimals, for messages only.
+ */
+function installTextReader() {
+	const canvas = document.createElement("canvas");
+	canvas.width = 1;
+	canvas.height = 1;
+	const alpha = (css: string) => {
+		const context = canvas.getContext("2d", { willReadFrequently: true });
+		if (!context) throw new Error("No canvas");
+		context.clearRect(0, 0, 1, 1);
+		context.fillStyle = "#000";
+		context.fillStyle = css;
+		context.fillRect(0, 0, 1, 1);
+		return context.getImageData(0, 0, 1, 1).data[3] / 255;
+	};
+	const round = (value: number) => Math.round(value * 1000) / 1000;
+	(window as unknown as { __readText: (subject: Element) => TextReading }).__readText = (subject) => {
+		const problems: string[] = [];
+		const outsideScroller: string[] = [];
+		let paint = 1;
+		const rectsByElement = new Map<Element, DOMRect[]>();
+		const walker = document.createTreeWalker(subject, NodeFilter.SHOW_TEXT);
+		for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+			const text = node.textContent ?? "";
+			const parent = node.parentElement;
+			if (!text.trim() || !parent) continue;
+			const rects: DOMRect[] = [];
+			for (let index = 0; index < text.length; index += 1) {
+				if (!text[index].trim()) continue;
+				const range = document.createRange();
+				range.setStart(node, index);
+				range.setEnd(node, index + 1);
+				const rect = range.getBoundingClientRect();
+				if (rect.width === 0 || rect.height === 0) problems.push(`«${text[index]}» has no box`);
+				else rects.push(rect);
+			}
+			let opacity = 1;
+			for (let element: Element | null = parent; element; element = element.parentElement) {
+				const style = getComputedStyle(element);
+				const name = element === subject ? "the text" : element.tagName.toLowerCase();
+				opacity *= Number.parseFloat(style.opacity);
+				if (style.visibility !== "visible") problems.push(`visibility ${style.visibility} on ${name}`);
+				if (style.filter !== "none") problems.push(`filter ${style.filter} on ${name}`);
+				if (style.clipPath !== "none") problems.push(`clip-path ${style.clipPath} on ${name}`);
+				if (style.mixBlendMode !== "normal") problems.push(`blend ${style.mixBlendMode} on ${name}`);
+				if (element !== document.body && element !== document.documentElement && !element.contains(document.body)) {
+					rectsByElement.set(element, [...(rectsByElement.get(element) ?? []), ...rects]);
+				}
+			}
+			paint = Math.min(paint, alpha(getComputedStyle(parent).webkitTextFillColor) * opacity);
+		}
+		for (const [element, rects] of rectsByElement) {
+			const style = getComputedStyle(element);
+			const name = element === subject ? "the text" : element.tagName.toLowerCase();
+			if (style.webkitLineClamp !== "none" && style.webkitLineClamp !== "") problems.push(`line clamp ${style.webkitLineClamp} on ${name}`);
+			if (style.textOverflow === "ellipsis") problems.push(`ellipsis on ${name}`);
+			const box = element.getBoundingClientRect();
+			const padding = {
+				left: box.left + element.clientLeft,
+				right: box.left + element.clientLeft + element.clientWidth,
+				top: box.top + element.clientTop,
+				bottom: box.top + element.clientTop + element.clientHeight,
+			};
+			for (const [axis, overflow, content, client] of [
+				["x", style.overflowX, element.scrollWidth, element.clientWidth],
+				["y", style.overflowY, element.scrollHeight, element.clientHeight],
+			] as const) {
+				if (overflow === "visible") continue;
+				if (subject.contains(element) && content > client + 1) problems.push(`content ${content} in ${client} on ${axis} of ${name}`);
+				const beyond = Math.max(
+					0,
+					...rects.map((rect) =>
+						axis === "x"
+							? Math.max(padding.left - rect.left, rect.right - padding.right)
+							: Math.max(padding.top - rect.top, rect.bottom - padding.bottom),
+					),
+				);
+				if (/hidden|clip/.test(overflow)) {
+					const margin = style.getPropertyValue("overflow-clip-margin");
+					if (margin && margin !== "0px") problems.push(`overflow-clip-margin ${margin} on ${name} (not supported)`);
+					if (beyond > 0.5) problems.push(`text ${round(beyond)}px outside the padding box of ${name} on ${axis}`);
+				} else if (beyond > 0.5) {
+					outsideScroller.push(`text ${round(beyond)}px outside scrolling ${name} on ${axis}`);
+				}
+			}
+		}
+		return { problems: [...new Set(problems)], outsideScroller: [...new Set(outsideScroller)], paint, paintShown: round(paint) };
+	};
+}
+
+function readText(reading: TextReading | null | undefined) {
+	return reading == null ? null : { problems: reading.problems, legible: reading.paint >= LEGIBLE_TEXT_MINIMUM, paint: reading.paintShown };
+}
+
+/**
+ * The open reverse dialog: its confirm button's contrast and effective opacity (the product over the button and
+ * every ancestor), and how many of nine points of the notice and the note are on top.
+ */
+function readReverse() {
+	const dialog = [...document.querySelectorAll('[role="dialog"]')].filter((element) => element.checkVisibility()).pop();
+	const confirm = dialog?.querySelector<HTMLElement>("[data-reverse-cta]");
+	if (!dialog || !confirm) throw new Error("No reverse confirmation open");
+	const canvas = document.createElement("canvas");
+	canvas.width = 1;
+	canvas.height = 1;
+	const context = canvas.getContext("2d", { willReadFrequently: true });
+	if (!context) throw new Error("No canvas");
+	const rgba = (css: string) => {
+		context.clearRect(0, 0, 1, 1);
+		context.fillStyle = "#000";
+		context.fillStyle = css;
+		context.fillRect(0, 0, 1, 1);
+		const [r, g, b, a] = context.getImageData(0, 0, 1, 1).data;
+		return [r, g, b, a / 255];
+	};
+	const over = (top: number[], below: number[]) => [0, 1, 2].map((i) => top[i] * top[3] + below[i] * (1 - top[3]));
+	const luminance = (rgb: number[]) => {
+		const [r, g, b] = rgb.map((value) => {
+			const c = value / 255;
+			return c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
+		});
+		return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+	};
+	const surface = rgba(getComputedStyle(dialog).backgroundColor);
+	let opacity = 1;
+	for (let element: Element | null = confirm; element; element = element.parentElement) {
+		opacity *= Number.parseFloat(getComputedStyle(element).opacity);
+	}
+	/**
+	 * The element and every ancestor: computed visibility, the opacity product, and any filter or blend mode, which
+	 * fade a box without changing its computed opacity (`backdrop-filter` is not counted).
+	 */
+	const chain = (element: Element | null | undefined) => {
+		if (!element) return null;
+		let product = 1;
+		const problems: string[] = [];
+		if (getComputedStyle(element).visibility !== "visible") problems.push("visibility");
+		for (let node: Element | null = element; node; node = node.parentElement) {
+			const style = getComputedStyle(node);
+			product *= Number.parseFloat(style.opacity);
+			if (style.filter !== "none") problems.push(`filter ${style.filter}`);
+			if (style.mixBlendMode !== "normal") problems.push(`blend ${style.mixBlendMode}`);
+		}
+		return { opacity: Math.round(product * 1000) / 1000, problems };
+	};
+	const readTextOf = (element: Element | null) =>
+		element ? (window as unknown as { __readText: (subject: Element) => TextReading }).__readText(element) : null;
+	const style = getComputedStyle(confirm);
+	const fill = over(rgba(style.backgroundColor), surface);
+	const text = over(rgba(style.color), fill);
+	const faded = (rgb: number[]) => over([...rgb, opacity], surface);
+	const [l1, l2] = [luminance(faded(text)), luminance(faded(fill))].sort((a, b) => b - a);
+	const onTop = (element: Element | null | undefined) => {
+		if (!element) return null;
+		const box = element.getBoundingClientRect();
+		return [0.15, 0.5, 0.85]
+			.flatMap((x) => [0.15, 0.5, 0.85].map((y) => [box.left + box.width * x, box.top + box.height * y]))
+			.filter(([x, y]) => {
+				const hit = document.elementFromPoint(x, y);
+				return hit !== null && (hit === element || element.contains(hit));
+			}).length;
+	};
+	return {
+		dark: document.documentElement.classList.contains("dark"),
+		light: document.documentElement.classList.contains("light"),
+		surface: getComputedStyle(dialog).backgroundColor,
+		disabled: confirm.hasAttribute("data-disabled"),
+		background: style.backgroundColor,
+		opacity: Math.round(opacity * 1000) / 1000,
+		contrast: Math.round(((l1 + 0.05) / (l2 + 0.05)) * 1000) / 1000,
+		ctaChain: chain(confirm)?.problems ?? [],
+		noticeText: readTextOf(dialog.querySelector('[role="alert"]')),
+		noteText: readTextOf(dialog.querySelector('[role="note"]')),
+		notice: onTop(dialog.querySelector('[role="alert"]')),
+		note: onTop(dialog.querySelector('[role="note"]')),
+	};
+}
+
+async function readStates(page: Page) {
+	const rest = await page.evaluate(readReverse);
+	await page.locator('[role="dialog"]:visible [data-reverse-cta]').hover();
+	const hover = await page.evaluate(readReverse);
+	await page.mouse.down();
+	const press = await page.evaluate(readReverse);
+	await page.mouse.move(0, 0);
+	await page.mouse.up();
+	return { rest, hover, press };
+}
+
+async function updateFixturePosition(page: Page, coin: string, patch: object | null) {
+	await page.evaluate(
+		({ coin, patch }) =>
+			(window as unknown as { __accountTablesFixture: { updatePosition: (coin: string, patch: object | null) => void } })
+				.__accountTablesFixture.updatePosition(coin, patch),
+		{ coin, patch },
+	);
+}
+
+for (const viewport of REVERSE_WIDTHS) {
+	test(`reverse confirmation keeps its contrast and shows notices with the liquidation note at ${viewport.width}px`, async ({
+		page,
+	}) => {
+		const desktop = isDesktop(viewport.width);
+		await page.setViewportSize(viewport);
+		await page.goto("/locale-dialogs.html?locale=en");
+		await openTab(page, viewport.width, "positions");
+		await expandCards(page, viewport.width);
+		const indices = await page.evaluate(rowControlIndices, {
+			root: accountRoot(viewport.width),
+			labels: REVERSE_SIDES.map(({ side, label }) => ({ name: side, source: label.source })),
+		});
+		for (const locale of REVERSE_LOCALES) {
+			for (const theme of REVERSE_THEMES) {
+				for (const { side, coin, fill, change } of REVERSE_SIDES) {
+					const label = `${locale} ${theme} ${side}`;
+					await page.goto(`/locale-dialogs.html?locale=${locale}&theme=${theme}`);
+					await openTab(page, viewport.width, "positions");
+					await expandCards(page, viewport.width);
+					const buttons = page.locator(`${accountRoot(viewport.width)} button:visible`);
+					await buttons.nth(indices[side]).scrollIntoViewIfNeeded();
+					await buttons.nth(indices[side]).click();
+					await markPopup(page, "dialog");
+
+					const enabled = await readStates(page);
+					expect.soft([enabled.rest.dark, enabled.rest.light], `${label} root class`).toEqual([theme === "dark", theme === "light"]);
+					expect.soft(enabled.rest.surface, `${label} dialog surface`).toBe(await page.evaluate(resolvedBackground, "bg-modal"));
+					expect.soft(enabled.rest.disabled, `${label} enabled`).toBe(false);
+					expect.soft(enabled.rest.background, `${label} colour`).toBe(await page.evaluate(resolvedBackground, fill));
+					expect.soft(readText(enabled.rest.noteText), `${label} note text`).toEqual(expect.objectContaining({ problems: [], legible: true }));
+					expect.soft(enabled.rest.note, `${label} note on top`).toBe(9);
+					if (desktop) {
+						const states = JSON.stringify([enabled.hover, enabled.press].map(({ contrast, opacity }) => ({ contrast, opacity })));
+						expect.soft(enabled.press.contrast, `${label} press no lighter than hover ${states}`).toBeGreaterThanOrEqual(enabled.hover.contrast - 0.001);
+						if (theme === "light") {
+							expect.soft(enabled.press.contrast, `${label} light press ${states}`).toBeGreaterThanOrEqual(BASELINE_LIGHT_ENABLED_PRESS);
+						}
+					}
+
+					await updateFixturePosition(page, coin, change);
+					await expect(page.locator('[role="dialog"]:visible [role="alert"]')).toBeVisible();
+					const disabled = await readStates(page);
+					expect.soft(disabled.rest.disabled, `${label} disabled by the change`).toBe(true);
+					for (const [state, reading] of [...Object.entries(enabled).map(([s, r]) => [`enabled ${s}`, r] as const), ...Object.entries(disabled).map(([s, r]) => [`disabled ${s}`, r] as const)]) {
+						expect.soft(reading.ctaChain, `${label} ${state}: no filter or blend on the button or an ancestor`).toEqual([]);
+					}
+					for (const [state, reading] of Object.entries(disabled)) {
+						expect
+							.soft(reading.contrast, `${label} disabled ${state} (opacity ${reading.opacity})`)
+							.toBeGreaterThanOrEqual(BASELINE_DISABLED_REST[theme]);
+					}
+					await closePopups(page);
+				}
+
+				const label = `${locale} ${theme} notices`;
+				await page.goto(`/locale-dialogs.html?locale=${locale}&theme=${theme}`);
+				await openTab(page, viewport.width, "positions");
+				await expandCards(page, viewport.width);
+				const buttons = page.locator(`${accountRoot(viewport.width)} button:visible`);
+				await buttons.nth(indices.long).scrollIntoViewIfNeeded();
+				await buttons.nth(indices.long).click();
+				await markPopup(page, "dialog");
+				for (const [notice, patch] of REVERSE_NOTICES) {
+					await updateFixturePosition(page, "BTC", patch);
+					await expect(page.locator('[role="dialog"]:visible [role="alert"]')).toBeVisible();
+					const reading = await page.evaluate(readReverse);
+					const shown = expect.objectContaining({ problems: [], legible: true });
+					expect.soft([readText(reading.noticeText), readText(reading.noteText)], `${label} ${notice}: notice and note text`).toEqual([shown, shown]);
+					expect.soft([reading.notice, reading.note], `${label} ${notice}: notice and note on top`).toEqual([9, 9]);
+				}
+				await closePopups(page);
+			}
+		}
+	});
+}
+
+/**
+ * Spot Swap warnings that hold together are shown together (docs/confirmation-surfaces.md, 2026-12-07; the
+ * component is the baseline one, unchanged). Three combinations: minimum value and partial fill, insufficient
+ * balance and no liquidity, restricted region and partial fill. Each expected warning must be rendered visible
+ * (`checkVisibility` with visibility and opacity, a non-empty box) and reachable: on top at nine points after
+ * scrolling it into view. On first screen (no scrolling) it must also be on top where the dialog fits the viewport
+ * (1440×900, 390×844); at 390×450 the baseline dialog already needs scrolling, so only reachability is asserted.
+ * Chromium, script-changed order book and region, Playwright `fill` input; Swap is never pressed.
+ */
+const SWAP_VIEWPORTS = [
+	{ width: 1440, height: 900, firstScreen: true },
+	{ width: 390, height: 844, firstScreen: true },
+	{ width: 390, height: 450, firstScreen: false },
+] as const;
+const SWAP_COMBINATIONS = [
+	{ name: "minimum + partial", geo: "", depth: "0.1", amount: "9", warnings: ["Minimum order value is", "Available order book liquidity can only fill part"] },
+	{ name: "insufficient + no liquidity", geo: "", depth: "0", amount: "200000", warnings: ["Insufficient", "No liquidity was available within the"] },
+	{ name: "restricted + partial", geo: "restricted", depth: "0.1", amount: "100", warnings: ["Trading is not available in your region", "Available order book liquidity can only fill part"] },
+] as const;
+
+function readSwapWarnings(prefixes: readonly string[]) {
+	const dialog = [...document.querySelectorAll('[role="dialog"]')].filter((element) => element.checkVisibility()).pop();
+	if (!dialog) throw new Error("No Swap dialog open");
+	const ninePoints = (element: Element) => {
+		const box = element.getBoundingClientRect();
+		return [0.15, 0.5, 0.85]
+			.flatMap((x) => [0.15, 0.5, 0.85].map((y) => [box.left + box.width * x, box.top + box.height * y]))
+			.filter(([x, y]) => {
+				const hit = document.elementFromPoint(x, y);
+				return hit !== null && (hit === element || element.contains(hit));
+			}).length;
+	};
+	const warnings = prefixes.map((prefix) => ({
+		prefix,
+		warning: [...dialog.querySelectorAll("p")].find((element) => element.textContent?.trim().startsWith(prefix)),
+	}));
+	/** Scrolled boxes on the warnings' own ancestor chains (the dialog's scroll chain and the document), not the page's. */
+	const scrolled = new Set<Element>();
+	for (const { warning } of warnings) {
+		for (let element = warning?.parentElement ?? null; element; element = element.parentElement) {
+			if (element.scrollTop !== 0 || element.scrollLeft !== 0) scrolled.add(element);
+		}
+	}
+	const before = warnings.map(({ prefix, warning }) => {
+		if (!warning) return { prefix, found: false };
+		const box = warning.getBoundingClientRect();
+		const { problems, outsideScroller, paint } = (window as unknown as { __readText: (subject: Element) => TextReading }).__readText(
+			warning,
+		);
+		return {
+			prefix,
+			found: true,
+			visible: warning.checkVisibility({ visibilityProperty: true, opacityProperty: true }),
+			sized: box.width > 0 && box.height > 0,
+			clipped: problems,
+			paint,
+			outsideScroller,
+			firstScreen: ninePoints(warning),
+		};
+	});
+	return before.map((reading, index) => {
+		const warning = warnings[index].warning;
+		if (!warning) return { ...reading, scrolledBeforeFirstScreen: scrolled.size };
+		warning.scrollIntoView({ block: "center", behavior: "instant" });
+		return { ...reading, scrolledBeforeFirstScreen: scrolled.size, reachable: ninePoints(warning) };
+	});
+}
+
+for (const viewport of SWAP_VIEWPORTS) {
+	test(`Spot Swap shows every warning that holds at ${viewport.width}×${viewport.height}`, async ({ page }) => {
+		await page.setViewportSize({ width: viewport.width, height: viewport.height });
+		for (const theme of REVERSE_THEMES) {
+			for (const combination of SWAP_COMBINATIONS) {
+				const label = `${theme} ${combination.name}`;
+				const geo = combination.geo ? `&geo=${combination.geo}` : "";
+				await page.goto(`/locale-dialogs.html?locale=en&theme=${theme}${geo}`);
+				await page.evaluate(
+					(depth) =>
+						(window as unknown as { __localeDialogsFixture: { setSwapAskDepth: (size: string) => void } }).__localeDialogsFixture.setSwapAskDepth(
+							depth,
+						),
+					combination.depth,
+				);
+				await page.getByRole("button", { name: "Open swap", exact: true }).click();
+				await markPopup(page, "dialog");
+				const dialog = page.locator('[role="dialog"]:visible').last();
+				await dialog.locator("input").first().fill(combination.amount);
+				await expect(dialog.getByText(combination.warnings[1], { exact: false })).toHaveCount(1);
+				const readings = await page.evaluate(readSwapWarnings, combination.warnings);
+				for (const reading of readings) {
+					expect.soft(reading, `${label} «${reading.prefix}» rendered`).toEqual(
+						expect.objectContaining({ found: true, visible: true, sized: true, clipped: [], reachable: 9 }),
+					);
+					if ("paint" in reading) {
+						expect.soft(reading.paint, `${label} «${reading.prefix}» glyph fill × opacity`).toBeGreaterThanOrEqual(LEGIBLE_TEXT_MINIMUM);
+					}
+					if (viewport.firstScreen && "firstScreen" in reading) {
+						expect
+							.soft(
+								[reading.scrolledBeforeFirstScreen, reading.firstScreen, reading.outsideScroller],
+								`${label} «${reading.prefix}» first screen, unscrolled`,
+							)
+							.toEqual([0, 9, []]);
+					}
+				}
+				await closePopups(page);
+			}
+		}
 	});
 }
