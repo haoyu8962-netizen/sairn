@@ -182,3 +182,40 @@
 门禁：`pnpm check`、`pnpm --filter @sairn/terminal typecheck`、`git diff --check` 通过；盘口 Vitest 20 个文件 402 个用例通过；`CI=1` 下 `orderbook-layout.pw.ts` 整份连跑两轮 44/44（2.7 分钟）与 44/44（2.4 分钟）；`orderbook-hover`、`orderbook-level-pulse`、`desktop-grid-layout` 56/56；CI 的确切命令加 `--list`：两个分片各 63 项，`orderbook-layout.pw.ts` 的 44 项分为 36 与 8，新增的四条桌面与手机包络、列边缘用例都在第一分片。未运行：全量 Vitest、生产构建、Lambda 检验、`pnpm audit`，原因是本轮没有产品或依赖改动。
 
 后续（只登记）：分栏价格列头去掉 `shrink-0` 的等效写法不被拦下；占位行固定 23 px 不被拦下；表头内联同款类不被拦下；包络属性测试不单独钉分组键（既有 `orderbook.test.ts` 会拦下只保留第一种分组）。
+
+### 第四轮修改（2026-12-08，终验后，追加；只改规格、任务记录与文档一句）
+
+终验结论：第二轮的四条 B1 与两条 C 已关闭；`a7f5cc891` 改规格时丢了两项旧覆盖，另有三处措辞与实际检查不符。产品代码本轮未改。
+
+**更正第三轮记录。**
+- 第三轮第一条写「列头、档位行和价差栏各自的计算内边距、字号、轨道数和第三格的显示状态」，不准确：轨道数与第三格只对列头和档位行核对；价差栏是 `display: flex`（`gridTemplateColumns: none`、两个子格），只核对内边距、字号与两个文字边缘。
+- 第三轮写「每项挂到 `ENVELOPE_PENDING_CAUSES` 的分组原因」，不准确：39 条桌面登记挂这张表；2 条手机登记用独立的原因 `subUnitQuote`，写在 `PHONE_ENVELOPE_PENDING` 的注释里。
+
+**本轮改动（`orderbook-layout.pw.ts`）。**
+1. 列边缘用例改为核对两侧全部 11 档（`EDGE_ROWS`，按 `data-orderbook-rank` 取），卖侧最远的 `rank=10` 回到采样里。
+2. 恢复可见子格数量断言：列头与每一档的可见子格（`display` 不是 `none`、`visibility` 可见、有面积）在三列档为 3；≤179 px 按登记为列头 2、档位行 3。
+3. ≤179 px 量累计格位置：累计格的顶边须不高于前两格的底边（落在第二行），失败信息写明这是登记的基线缺陷、修好时请更新登记；三列档要求累计格与价格格顶边相差小于 0.5 px。`docs/orderbook-layout.md` 第 24 行同步写明钉住的三项。
+4. 字体等待改为：每组 `document.fonts.load`（11、12、16 px × 400、500）必须返回至少一个 FontFace，否则列出没有匹配的字重与字号并失败。
+
+**被删改的断言 → 现在由谁保证**（`git diff beaf33037..HEAD -- apps/terminal/tests/browser/orderbook-layout.pw.ts` 中所有删除或改写的断言；行号是本轮提交里的行号）：
+
+| 原断言（`beaf33037`） | 原来保证什么 | 现在由谁保证 |
+| --- | --- | --- |
+| `if (body === source) throw …`（市场桩改写） | 两处字段都没改写到时报错 | 第 586 行：每个字段恰好命中一次，否则报错；第 613–614 行：渲染出 `12.34500000` 与 `123`，证明两个字段都生效（第 811、1032 行调用） |
+| `expect(…rank="0"…).toBeVisible()`（列边缘用例开头） | 盘口已渲染 | 第 907 行：卖侧 `rank=10` 可见（更远的档也已渲染） |
+| `if (!header \|\| !row \|\| !spread) throw` | 列头、一行、价差栏存在 | 第 922 行：列头、价差栏与两侧全部 22 档都存在 |
+| `expect(reading.row).toBe(reading.header)` | 档位行轨道等于列头轨道 | 第 981 行：两侧每一档的轨道等于列头 |
+| `expect(widths.length).toBe(tracks.length)` | 轨道数 | 第 963 行（列头）；行轨道由第 981 行等于列头 |
+| 轨道比例 `track ${index}` | 各轨道比例 | 第 966 行（未改） |
+| `expect(reading.insets).toEqual(…×3)` | 列头、行、价差栏内边距 | 第 967 行（列头）、968 行（价差栏）、982 行（每一档） |
+| `expect(reading.rowFont).toBe(font)` | 一行的字号 | 第 983 行（每一档）；另加第 969–970 行列头与价差栏 12 px |
+| `expect(reading.headerText.length).toBe(reading.rowText.length)` | 列头与行的可见子格数相同（第三格显隐一致、没有多余子格） | 第 974 行（列头可见子格数）、985 行（每一档可见子格数）、971 行与 984 行（第三格显示状态）；≤179 px 的差异按 `NARROW_TOTAL_CELL_PENDING` 登记，并由第 987–991 行量累计格的位置 |
+| `price start`（取卖侧 DOM 第一行，即 `rank=10`） | 那一档价格起点与列头对齐 | 第 993 行：两侧 0–10 档每一档 |
+| `column ${column} end` | 那一档数量、累计终点与列头对齐 | 第 994–997 行：每一档，按当前档位的列数 |
+| `spread label start` / `spread value end` | 价差栏文字边缘与那一档对齐 | 第 998–999 行：每一档 |
+
+**变异重放**（终验的 `mutate.py` 复制到 `.worklog/b12-r4/`，端口 4450 的配置，每条注入后记录 `git diff` 行数，结束按原字节还原）：`ask10` 在 `en 310px ask 10 price start` 变红（同一变异对 `beaf33037` 的规格也红）；`extra-cell` 在 `en 310px ask 0 visible cells` 变红；`narrow-no-wrap` 在 `en 179px ask 0` 的换行位置断言变红。抽查 00、N3、36r、N14、N8、N9、N15、N20、bid0、N10、02、03、11、16–19、22、24、25、26、28、N1、N11–N13 全部变红。
+
+门禁与未运行项见本批终验回报；全量 Vitest、生产构建、Lambda 检验、`pnpm audit` 本轮未运行（没有产品或依赖改动）。
+
+第四轮门禁：`pnpm check`、`pnpm typecheck`、`git diff --check` 通过；`CI=1` 下 `orderbook-layout.pw.ts` 整份连跑两轮 44/44（2.2 分钟）与 44/44（2.0 分钟）；CI 确切命令（共享配置的六个规格）加 `--list` 共 126 项；`pnpm memory:check` 通过、`pnpm memory:test` 12/12。

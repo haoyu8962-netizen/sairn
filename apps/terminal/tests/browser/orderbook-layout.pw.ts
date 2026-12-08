@@ -622,11 +622,11 @@ async function waitForBookFonts(page: Page) {
 			`400 ${size} "IBM Plex Sans Variable"`,
 			`500 ${size} "IBM Plex Sans Variable"`,
 		]);
-		await Promise.all(faces.map((face) => document.fonts.load(face, sample)));
+		const matched = await Promise.all(faces.map(async (face) => [face, (await document.fonts.load(face, sample)).length] as const));
 		await document.fonts.ready;
-		return faces.every((face) => document.fonts.check(face, sample));
+		return matched.filter(([, count]) => count === 0).map(([face]) => face);
 	});
-	expect(loaded, "IBM Plex faces of the book loaded").toBe(true);
+	expect(loaded, "IBM Plex faces with no matching FontFace (weight and size)").toEqual([]);
 }
 
 async function readDesktopOrderbookWidths(page: Page) {
@@ -874,9 +874,11 @@ const DESKTOP_EDGE_WIDTHS = [
 /**
  * At 179px and below the header hides its third cell but every row keeps its total cell, which wraps onto an
  * implicit second grid row: the cell's `flex` utility outranks `.orderbook-grid > :nth-child(3) { display: none }`
- * in styles.css. Pinned as it is (baseline behaviour, not fixed in this change); docs/orderbook-layout.md lists it.
+ * in styles.css. Pinned as it is (baseline behaviour, not fixed in this change): the display states, the visible cell
+ * counts and the wrap (the total cell starts at or below the bottom of the first two cells). docs/orderbook-layout.md
+ * lists it.
  */
-const NARROW_TOTAL_CELL_PENDING = { header: "none", row: "flex" } as const;
+const NARROW_TOTAL_CELL_PENDING = { header: "none", row: "flex", headerCells: 2, rowCells: 3 } as const;
 
 /** Container tiers of the desktop book, hand-written from docs/orderbook-layout.md. */
 function desktopTier(width: number) {
@@ -885,13 +887,10 @@ function desktopTier(width: number) {
 	return { tracks: [1, 1], inset: 4, font: 11, columns: 2 };
 }
 
-/** Best levels by rank, plus one further level on each side. */
-const EDGE_ROWS = [
-	{ side: "ask", rank: 0 },
-	{ side: "bid", rank: 0 },
-	{ side: "ask", rank: 5 },
-	{ side: "bid", rank: 10 },
-] as const;
+/** Every visible level of both sides of the 677px fixture (11 per side), each by its rank. */
+const EDGE_ROWS = (["ask", "bid"] as const).flatMap((side) =>
+	Array.from({ length: 11 }, (_, rank) => ({ side, rank })),
+);
 
 test("desktop order book header, rows and spread share their column and text edges at every container tier", async ({
 	page,
@@ -931,12 +930,18 @@ test("desktop order book header, rows and spread share their column and text edg
 						right: Math.max(...rects.map((rect) => rect.right)),
 					};
 				};
+				const visibleCells = (element: Element) =>
+					[...element.children].filter((cell) => {
+						const box = cell.getBoundingClientRect();
+						return style(cell).display !== "none" && style(cell).visibility === "visible" && box.width > 0 && box.height > 0;
+					}).length;
 				return {
 					rtl: style(header).direction === "rtl",
 					header: style(header).gridTemplateColumns,
 					headerInset: [style(header).paddingLeft, style(header).paddingRight],
 					headerFont: style(header).fontSize,
 					headerDisplay: [...header.children].map((cell) => style(cell).display),
+					headerVisibleCells: visibleCells(header),
 					headerText: [...header.children].map(textEdges),
 					spreadInset: [style(spread).paddingLeft, style(spread).paddingRight],
 					spreadFont: style(spread).fontSize,
@@ -946,6 +951,9 @@ test("desktop order book header, rows and spread share their column and text edg
 						inset: [style(row).paddingLeft, style(row).paddingRight],
 						font: style(row).fontSize,
 						display: [...row.children].map((cell) => style(cell).display),
+						visibleCells: visibleCells(row),
+						cellTops: [...row.children].map((cell) => cell.getBoundingClientRect().top),
+						cellBottoms: [...row.children].map((cell) => cell.getBoundingClientRect().bottom),
 						text: [...row.children].map(textEdges),
 					})),
 				};
@@ -963,6 +971,9 @@ test("desktop order book header, rows and spread share their column and text edg
 			expect(reading.headerDisplay[2], `${where} header third cell`).toBe(
 				columns === 3 ? "block" : NARROW_TOTAL_CELL_PENDING.header,
 			);
+			expect(reading.headerVisibleCells, `${where} header visible cells`).toBe(
+				columns === 3 ? 3 : NARROW_TOTAL_CELL_PENDING.headerCells,
+			);
 			const start = (edges: { left: number; right: number }) => (reading.rtl ? edges.right : edges.left);
 			const end = (edges: { left: number; right: number }) => (reading.rtl ? edges.left : edges.right);
 			for (const [index, row] of reading.rows.entries()) {
@@ -971,6 +982,14 @@ test("desktop order book header, rows and spread share their column and text edg
 				expect(row.inset, `${at} inset`).toEqual([`${inset}px`, `${inset}px`]);
 				expect(row.font, `${at} font`).toBe(`${font}px`);
 				expect(row.display[2], `${at} total cell`).toBe(columns === 3 ? "flex" : NARROW_TOTAL_CELL_PENDING.row);
+				expect(row.visibleCells, `${at} visible cells`).toBe(columns === 3 ? 3 : NARROW_TOTAL_CELL_PENDING.rowCells);
+				if (columns === 3)
+					expect(Math.abs(row.cellTops[2] - row.cellTops[0]), `${at} total cell on the first line`).toBeLessThan(0.5);
+				else
+					expect(
+						row.cellTops[2],
+						`${at}: the total cell wraps below the first two cells, the registered baseline defect (NARROW_TOTAL_CELL_PENDING); update the registration when it is fixed`,
+					).toBeGreaterThanOrEqual(Math.max(row.cellBottoms[0], row.cellBottoms[1]) - 0.5);
 				expect(Math.abs(start(reading.headerText[0]) - start(row.text[0])), `${at} price start`).toBeLessThan(0.5);
 				for (let column = 1; column < columns; column += 1)
 					expect(Math.abs(end(reading.headerText[column]) - end(row.text[column])), `${at} column ${column} end`).toBeLessThan(
