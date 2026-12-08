@@ -95,6 +95,12 @@ changes, not evidence that a build has been deployed or accepted on real devices
 
 ### Changed
 
+- The phone market bar lays out the market selector and the price side by side, as the official terminal does:
+  the selector no longer reaches under the price, so a tap anywhere on the selector opens it and the price and
+  24h change never sit under it. When room runs short the 24h change wraps below the price, a long USDC perp name
+  drops its `-USDC` (`FARTCOIN-USDC` shows `FARTCOIN`; `HYPE-USDC` and shorter names stay whole; spot and HIP-3
+  names never drop their quote), and a spot name that still does not fit is cut with an ellipsis. The full name
+  stays in the name's tooltip and in the market list. The price is never cut.
 - Phone order receipts (orders, closes, cancels and other tasks with a market) now float over the header row
   instead of opening a lane below it, so the page no longer moves down and back when a receipt appears and
   leaves. While a receipt is shown, the header buttons it covers (menu, address, language, settings) cannot be

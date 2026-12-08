@@ -5,7 +5,10 @@ import { useEffect, useState } from "react";
 import type { MarketRow } from "@/components/trade/chart/token-selector-categories";
 import { TokenSelectorPopup } from "@/components/trade/chart/token-selector-popup";
 import { MobileMarketBarView } from "@/components/trade/mobile/mobile-market-bar-view";
-import { MobileTokenSelectorView } from "@/components/trade/mobile/mobile-token-selector-view";
+import {
+	MobileTokenSelectorView,
+	shouldHideMobileQuoteSuffix,
+} from "@/components/trade/mobile/mobile-token-selector-view";
 import type { NumberFormatLocale } from "@/config/i18n";
 import { useNumberFormat } from "@/lib/format";
 import { createI18nRoot } from "@/lib/tests/harness/react";
@@ -115,6 +118,7 @@ function MarketBarFixture({ market }: { market: BarMarket }) {
 							document.documentElement.dataset.triggerClicks = String(clicks + 1);
 						}}
 						pairName={market.pairName}
+						hideQuoteSuffix={shouldHideMobileQuoteSuffix(market.kind, market.pairName)}
 						kindBadge={market.kindBadge === undefined ? null : market.kindBadge}
 						leverageBadge={market.kind === "spot" ? undefined : (market.leverage ?? null)}
 						isSpot={market.kind === "spot"}

@@ -307,44 +307,27 @@ test.describe("phone market selector sheet and the horizontal safe area", () => 
 });
 
 const BAR_WIDTHS = [390, 375, 361, 360, 359, 320] as const;
-/** Bar heights on the base commit (35cb02cbd), worst and ordinary combination. */
-const BAR_HEIGHT = {
-	worst: { 390: 67, 375: 73, 361: 73, 360: 73, 359: 71, 320: 71 },
-	normal: { 390: 67, 375: 67, 361: 67, 360: 67, 359: 65, 320: 71 },
-} as const;
-/** Left-to-right text edges on the base commit: [name right, price left]. */
-const BAR_TEXT_EDGES = {
-	worst: {
-		390: [189.83, 203],
-		375: [189.83, 195.5],
-		361: [189.83, 188.5],
-		360: [189.83, 188],
-		359: [160.23, 194.89],
-		320: [160.23, 173.83],
-	},
-	normal: {
-		390: [186.31, 203],
-		375: [186.31, 195.5],
-		361: [186.31, 188.5],
-		360: [186.31, 188],
-		359: [157.39, 194.89],
-		320: [157.39, 173.83],
-	},
-} as const;
-
 /**
- * Base-commit nine-point readings of the selector trigger (registered, waiting for the operator:
- * who owns the strip where the trigger box reaches into the price column). The price column is painted
- * after the trigger, so in these cells the three points at the trigger's inline end land on the price
- * (`span` with `title`) or the 24h change (`div` with `title`). 28 of the 48 cells hit 9 of 9.
+ * Bar heights after the official sequential layout (2026-12-08 operator decision), worst and ordinary combination.
+ * The base commit (35cb02cbd) read worst 67 / 73 / 73 / 73 / 71 / 71 and ordinary 67 / 67 / 67 / 67 / 65 / 71;
+ * its maximum, 73px, is the ceiling.
  */
-function expectedTriggerHits(width: number, locale: "en" | "ar", combination: "worst" | "normal") {
-	const shared = width === 361 || width === 360 || (width === 375 && combination === "worst");
-	if (!shared) return { pattern: "111111111", lost: [] as string[] };
-	return {
-		pattern: locale === "ar" ? "011011011" : "110110110",
-		lost: combination === "worst" ? ["price", "change", "change"] : ["price", "price", "change"],
-	};
+const BAR_HEIGHT = {
+	worst: { 390: 73, 375: 73, 361: 73, 360: 73, 359: 71, 320: 71 },
+	normal: { 390: 67, 375: 67, 361: 67, 360: 67, 359: 65, 320: 65 },
+} as const;
+const BAR_HEIGHT_CEILING = 73;
+/**
+ * Cells whose market name does not fit beside the price and is cut with an ellipsis (registered, waiting for the operator:
+ * the spot name `ANSEM-19/USDC` may not drop its quote, docs/spot-market-names.md). Everything else shows the name in full.
+ */
+function expectedNameCut(width: number, combination: "worst" | "normal") {
+	return combination === "worst" && (width === 375 || width === 361 || width === 360 || width === 320);
+}
+
+/** The trigger and the price sit side by side, so every one of the nine points hits the trigger. */
+function expectedTriggerHits(_width: number, _locale: "en" | "ar", _combination: "worst" | "normal") {
+	return { pattern: "111111111", lost: [] as string[] };
 }
 
 /** Computed placement of the expand button's 44px `::after` on the base commit (36×30px button, 1px border). */
@@ -396,6 +379,22 @@ function readBar(page: Page) {
 			height: 44,
 		};
 		const priceBox = price.getBoundingClientRect();
+		const textBox = (node: Element) => {
+			const range = document.createRange();
+			range.selectNodeContents(node);
+			return range.getBoundingClientRect();
+		};
+		const intersects = (
+			first: { left: number; right: number; top: number; bottom: number },
+			second: { left: number; right: number; top: number; bottom: number },
+		) =>
+			first.left < second.right && second.left < first.right && first.top < second.bottom && second.top < first.bottom;
+		const priceText = textBox(price);
+		const changeText = change ? textBox(change) : null;
+		const visibleName = [...name.querySelectorAll("span")]
+			.filter((part) => !part.classList.contains("sr-only"))
+			.map((part) => part.textContent)
+			.join("");
 		const after = getComputedStyle(expand, "::after");
 		const edgePoints = [
 			[expandHitArea.left + 1, expandHitArea.top + 22],
@@ -433,6 +432,30 @@ function readBar(page: Page) {
 			triggerHits,
 			triggerLost: lost,
 			triggerOverPrice: triggerBox.right > priceBox.left && triggerBox.left < priceBox.right,
+			triggerOverText:
+				intersects(triggerBox, priceText) || (changeText !== null && intersects(triggerBox, changeText)),
+			expandOverText: [priceText, changeText].some(
+				(box) =>
+					box !== null &&
+					intersects(
+						{
+							left: expandHitArea.left,
+							right: expandHitArea.left + 44,
+							top: expandHitArea.top,
+							bottom: expandHitArea.top + 44,
+						},
+						box,
+					),
+			),
+			nameCut: name.scrollWidth > name.clientWidth,
+			triggerContentOverflow: trigger.scrollWidth > trigger.clientWidth,
+			nameTitle: name.title,
+			visibleName,
+			nameText: name.textContent,
+			nameVisibleRight: Math.min(textBox(name).right, name.getBoundingClientRect().right),
+			nameVisibleLeft: Math.max(textBox(name).left, name.getBoundingClientRect().left),
+			priceTextEdges: [priceText.left, priceText.right],
+			triggerEdges: [triggerBox.left, triggerBox.right],
 			expandHits: nine(expand, expandHitArea),
 			expandEdgeHits: edgePoints
 				.map(([x, y]) => {
@@ -451,7 +474,7 @@ function readBar(page: Page) {
 
 test.describe("phone market bar trigger", () => {
 	for (const width of BAR_WIDTHS) {
-		test(`${width}px: trigger and expand hit areas and geometry as on the base commit`, async ({ browser }) => {
+		test(`${width}px: trigger and price side by side, trigger and expand hit areas and geometry`, async ({ browser }) => {
 			const { context, page, pageErrors } = await openFixture(browser, width, 700);
 			try {
 				for (const theme of ["dark", "light"] as const) {
@@ -493,11 +516,28 @@ test.describe("phone market bar trigger", () => {
 							expect(reading.height, label).toBe(BAR_HEIGHT[combination][width]);
 							expect(reading.priceClipped, label).toBe(false);
 							expect(reading.priceTitle, label).toBe(reading.priceText);
-							if (locale === "en") {
-								const [nameRight, priceLeft] = BAR_TEXT_EDGES[combination][width];
-								expect(reading.name[1], label).toBeCloseTo(nameRight, 1);
-								expect(reading.price[0], label).toBeCloseTo(priceLeft, 1);
-							}
+							expect(reading.height, `${label} at most the base maximum`).toBeLessThanOrEqual(BAR_HEIGHT_CEILING);
+							expect(reading.triggerOverText, `${label} trigger box clear of the price and change text`).toBe(false);
+							expect(
+								locale === "ar"
+									? reading.triggerEdges[0] - reading.priceTextEdges[1]
+									: reading.priceTextEdges[0] - reading.triggerEdges[1],
+								`${label} the price follows the trigger after the row gap`,
+							).toBeCloseTo(width < 360 ? 8 : 12, 0);
+							expect(reading.expandOverText, `${label} expand hit area clear of the price and change text`).toBe(false);
+							expect(
+								locale === "ar"
+									? reading.priceTextEdges[1] <= reading.nameVisibleLeft
+									: reading.nameVisibleRight <= reading.priceTextEdges[0],
+								`${label} visible name ends before the price starts`,
+							).toBe(true);
+							expect(reading.nameCut, `${label} registered name cut`).toBe(expectedNameCut(width, combination));
+							expect(reading.triggerContentOverflow, `${label} name, caret and badges stay inside the trigger`).toBe(false);
+							expect(reading.nameTitle, `${label} full name in the title`).toBe(BARS[combination].pairName);
+							expect(reading.nameText, `${label} full name in the text`).toBe(BARS[combination].pairName);
+							expect(reading.visibleName, `${label} visible name`).toBe(
+								combination === "normal" ? "FARTCOIN" : BARS[combination].pairName,
+							);
 						}
 					}
 				}
@@ -509,6 +549,23 @@ test.describe("phone market bar trigger", () => {
 				expect(german.priceText).toBe("0,00000123");
 				expect(german.triggerHits).toBe(expectedTriggerHits(width, "en", "worst").pattern);
 				expect(german.priceClipped).toBe(false);
+				for (const locale of ["en", "ar"] as const) {
+					for (const combination of ["worst", "normal"] as const) {
+						await page.evaluate(
+							({ bar, nextLocale }) =>
+								window.renderMarketSelectorFixture({ surface: "bar", bar: bar as never, locale: nextLocale }),
+							{ bar: { ...BARS[combination], price: null }, nextLocale: locale },
+						);
+						const loading = await readBar(page);
+						const label = `loading ${locale} ${combination}`;
+						expect(loading.priceText, label).toBe("0");
+						expect(loading.triggerHits, label).toBe("111111111");
+						expect(loading.triggerOverText, label).toBe(false);
+						expect(loading.expandOverText, label).toBe(false);
+						expect(loading.triggerContentOverflow, label).toBe(false);
+						expect(loading.height, label).toBeLessThanOrEqual(BAR_HEIGHT_CEILING);
+					}
+				}
 				expect(pageErrors).toEqual([]);
 			} finally {
 				await context.close();

@@ -7,7 +7,7 @@
   "kind": "task",
   "status": "recorded",
   "topics": ["order-entry", "pr-review"],
-  "summary": "手机选币抽屉（P35）已修：表面盖满视口，横屏安全区改为物理左右内边距，浏览器套件挂真实 TokenSelectorPopup 量四边、边带命中与像素。选币列表窄于 390px 时价格列 72→75px（两个列间距各让 2px），列头与行共用列模板。数据包络（含 9,999,999.5 起进位成 10,000,000）做成属性测试。A-R15 探针未复现。行情栏触发器热区经三轮尝试（提层、淡出、价格列不响应指针）后于第四轮整体撤回，视图与基线相同，交叠条归属与最坏组合排法等待运营方；规格逐格登记基线九点读数并钉住价格选字与悬停目标。新套件接进 slider-browser.yml。",
+  "summary": "手机选币抽屉（P35）已修：表面盖满视口，横屏安全区改为物理左右内边距，浏览器套件挂真实 TokenSelectorPopup 量四边、边带命中与像素。选币列表窄于 390px 时价格列 72→75px（两个列间距各让 2px），列头与行共用列模板。数据包络（含 9,999,999.5 起进位成 10,000,000）做成属性测试。A-R15 探针未复现。行情栏触发器热区经三轮尝试后于第四轮撤回；第六轮按运营方 2026-12-08 的决定照官方改：触发器与价格先后排列、互不交叠，48 格九点全中，涨跌放不下时折行，长 USDC 永续名去掉 -USDC，现货长名放不下时以省略号截断（待运营方）；规格钉住不相交、间距、栏高上限与价格选字。新套件接进 slider-browser.yml。",
   "thread": null,
   "baseCommit": "35cb02cbd",
   "commits": [],
@@ -269,3 +269,53 @@
 **仍未补、登记为后续。** `bar-static-strip`（价格常态就被一条 8px 色块遮住时，帧间计数仍为 0）需要独立来源的字形基准，本轮仍绿；`sheet-scrim-string-bypass`（词法契约里期望字串放进无关属性）要改 `modal-surface-contract.test.ts`，在 `apps/terminal/src` 下，本轮范围不含；`ci-drop-step`（删掉 CI 步骤后 `scripts/ci-workflows.test.mjs` 仍过）按总控要求不改该文件。
 
 **第五轮验证。** `pnpm check`、`pnpm typecheck`、`git diff --check` 通过；`memory:check`、`memory:test` 通过。`market-selector-layout`（`CI=1 --fully-parallel --workers=2`）两轮各 61 项通过（多出的 1 项是新加的鼠标点击展开用例），用时 313 秒与 443 秒（Playwright 自报 5.2 / 7.3 分钟）；CI 两片（`--fully-parallel --shard`）`--list` 为 31 + 30；共用配置仍是 16 个文件 206 项。本轮没有改产品文件，全量 Vitest、双开关构建、Lambda 与 `pnpm audit` 未运行（第四轮已在同一产品代码上跑过，产品文件本轮零差异）。
+
+## 第六轮：行情栏照官方改（2026-12-08，运营方决定之后，追加）
+
+**依据。** 运营方 2026-12-08 决定行情栏「照官方改」。官方读数来自总控的只读实测（`phase2c-official-four-decisions.md`，未入库）：触发器与价格是先后排列、互不交叠的两个盒子；390 / 360 / 320px 的 HYPE 触发器可点区域到 184.5px，价格从 204.5px 起；长名称去掉 `-USDC`（`FARTCOIN-USDC` 显示为 `FARTCOIN`）；320px 下涨跌折成两行落在价格下方；价格没有 `title`。
+
+**改动（只改类名与纯展示结构，没有新 hook、store 或运行时依赖）。**
+
+- `mobile-market-bar-view.tsx`：`marketGrid` 由两列网格改为弹性一行（`flex`，宽档间距 12px，窄于 360px 为 8px）；`marketQuote` 为 `grow shrink-0`，价格列按价格自身宽度占位、不收缩；`marketChange` 为 `w-0 min-w-full`，不参与占位、按价格列宽折行；窄档去掉 `max-[360px]:gap-1`，价格与展开按钮之间保持 8px。
+- `mobile-token-selector-view.tsx`：触发器去掉 `shrink-0`，名称行加 `max-w-full`，名称 `min-w-0 overflow-hidden text-ellipsis`；新增纯函数 `shouldHideMobileQuoteSuffix(kind, pairName)` 与 `MOBILE_COMPACT_NAME_MAX_LENGTH = 9`，为真时后缀 `span` 加 `sr-only`（名称的 `title` 与文本仍是全名）。`token-selector-trigger.tsx` 把结果传给视图；浏览器夹具用同一个函数。
+- 价格的 `title`、`aria-hidden` 占位与展开按钮不变（价格保留 `title`，与官方不同）。
+
+**名称缩写的契约核对。** `docs/spot-market-names.md` 规定现货显示名在每个界面都是同一个名字；同一底层资产可以有多个报价币，现货去掉 `/USDC` 会与同名永续或不同报价币的同名现货混淆，所以现货不缩写（停在此项）。HIP-3 永续的短名已去掉 DEX 前缀，不同 DEX 的同名市场靠报价币与徽标区分，也不缩写。只有主 DEX 的 USDC 永续、全名超过 9 个字符时去掉 `-USDC`：主 DEX 永续名称唯一，名称下方仍有 `Perp` 与杠杆徽标。9 个字符取自官方两个样本（`HYPE-USDC` 保留，`FARTCOIN-USDC` 去掉），官方确切规则没有读到。触发器的可访问名称是 `Select token`（基线如此，未改），全名在名称 `title`、DOM 文本与选币器列表里。
+
+**过程中发现并改掉的两处。** 一是第一版把价格列写成 `flex-1`，基准为 0，结果收缩的是价格（360px 起最坏组合价格被裁）而不是名称；改为 `grow shrink-0`。二是名称所在的列 `items-start`，名称行不随列收缩，名称与下拉箭头画出触发器盒，360px 最坏组合的箭头画到价格上；名称行加 `max-w-full` 后名称按省略号收缩，规格新增「触发器内容不溢出」断言钉住。三是窄档价格与展开按钮间距若保持 4px，320px 最坏组合价格右缘贴到展开按钮 44px 热区左缘，从价格起点拖到终点时终点落在展开按钮上、选区越过价格（第五轮的价格拖选断言报出）；窄档改为 8px，规格新增「展开热区不与价格、涨跌文字相交」。
+
+**读数。** 见 `docs/layout-integrity.md`（行情栏：已按官方做法处理）的读数表：48 格九点全中；触发器盒与价格、涨跌文字盒在所有格子都不相交，宽档间距 12px、窄档 8px；361 / 360px 的静态文字交叠消失；栏高没有一格超过基线最大 73px，变高的只有 390px 最坏组合（67 → 73），320px 普通组合变矮（71 → 65）；加载占位时最坏组合不截名称，栏高 67 / 65px。
+
+**仍待运营方。** 现货长名称放不下时怎么让：包络最坏组合（现货 `ANSEM-19/USDC`）在 375 / 361 / 360 / 320px 以省略号截去名称末尾 12 / 26 / 27 / 13px。这是按契约不能去掉现货报价币之后的兜底，官方样本里没有。可选：（a）保持省略号；（b）375px 及以下名称改用窄档 13px；（c）价格在 375px 及以下改用 16px；（d）允许名称折行、栏变高（超过 73px，需要另行同意）。缩写阈值 9 个字符也请运营方确认。
+
+**规格去向表。**
+
+| 原断言 | 去向 | 原因 |
+| --- | --- | --- |
+| `expectedTriggerHits` 登记 20 格丢点（en `110110110`、ar `011011011`，落处价格 / 涨跌） | 清成全部 `111111111`，`lost` 为空；「待运营方：交叠条归属」关闭 | 触发器与价格不再交叠 |
+| `BAR_HEIGHT` 最坏 390px 67、普通 320px 71 | 改为 73 与 65，其余不变；另加不超过 73px 的上限断言 | 390px 最坏组合涨跌折两行；320px 普通组合涨跌不再折行 |
+| `BAR_TEXT_EDGES`（英文名称右缘、价格左缘逐宽手写值） | 删除，改为：触发器盒与价格、涨跌文字盒不相交；名称可见部分止于价格之前（阿文镜像）；名称、箭头与徽标不溢出触发器 | 手写边缘值随排法全部改变，结构断言覆盖原意（名称与价格不交叠） |
+| 视觉契约 `marketGrid` 含 `grid-cols-2 …`，用例名「keeps the complete market pair visible in narrow viewports」 | 改为 `flex min-h-[61px] min-w-0 items-center gap-x-3 px-4 py-2.5`、不含 `grid-cols-2`，另钉 `grow shrink-0`、`w-0 min-w-full`、触发器 `min-w-0` 且无 `shrink-0`、名称省略号；用例改名 | 排法改变；名称不再总是完整可见 |
+| 反馈用例的两端按压列 | 不改代码：图样全 1 后两端列为 0.1 / 0.9 | 由登记图样推出 |
+
+新增：名称截断只出现在登记的四格（`expectedNameCut`，待运营方）；名称 `title` 与文本为全名，普通组合可见名称为 `FARTCOIN`；展开 44px 热区不与价格、涨跌文字相交；加载占位（价格为空，en / ar，两种组合）九点全中、不相交、不溢出、栏高不超过 73px；`shouldHideMobileQuoteSuffix` 的单测（主 DEX 长 USDC 永续为真；`HYPE-USDC`、现货、HIP-3、非 USDC、缺类型、空名为假）。
+
+**回退总检（`t2mut.py`；注入后先存 diff 再跑，跑完逐字节还原；视觉契约单测 4 项 + 浏览器 `-g "market bar"` 24 项，先 `--list`）。**
+
+| 变异 | 单测 | 浏览器 | 拦下的断言 |
+| --- | --- | --- | --- |
+| `restore-overlap`（行情栏视图整份恢复到基线网格，触发器视图保持新版） | 1 败 | 6 败 | 价格紧跟触发器的间距、390px 最坏 / 320px 普通栏高。补「间距」断言之前只有栏高拦下 2 项：新触发器可收缩，基线网格里也不再交叠，只是名称截得更多、价格不紧跟 |
+| `overlap-360-only`（只在 360px 恢复两列网格） | 1 败 | 1 败 | 价格紧跟触发器的间距（补这条之前浏览器 24 项全绿） |
+| `overlap-rtl-only`（只在 RTL 恢复两列网格） | 1 败 | 6 败 | 间距、登记的名称截断、栏高 |
+| `overlap-light-only`（只在浅色恢复两列网格，样式表注入） | 通过 | 6 败 | 同上 |
+| `overlap-spot-only`（现货触发器不收缩，恢复溢出） | 通过 | 6 败 | 触发器盒与价格文字相交、登记九点、名称截断、逻辑行尾按压 |
+| `abbreviate-spot`（现货也去掉 `/USDC`） | 1 败 | 6 败 | 栏高（名称变短后涨跌不再折行）、可见名称；单测的现货为假 |
+| `abbreviate-all-kinds`（任何类型都去掉报价币） | 1 败 | 6 败 | 同上；单测的 HIP-3 为假 |
+| `change-nowrap`（涨跌不折行） | 1 败 | 6 败 | 栏高 73 → 67 等 |
+| `change-sizes`（涨跌参与价格列占位） | 1 败 | 6 败 | 栏高等 |
+| `quote-shrinks`（价格列改回 `min-w-0 flex-1`，可收缩） | 1 败 | 6 败 | 栏高、320px 最坏组合价格拖选越界 |
+| `narrow-quote-gap`（窄档价格与展开按钮间距回到 4px） | 通过 | 1 败 | 320px 价格拖选终点落在展开按钮上 |
+| `name-no-truncate`（名称行去掉 `max-w-full`，不随列收缩） | 通过 | 4 败 | 登记的名称截断（名称不缩而画出触发器） |
+| `restore-both`（两份视图都恢复到基线） | 2 败 | 24 项超时 | 夹具引用新导出 `shouldHideMobileQuoteSuffix`，基线视图没有它，页面起不来；这一条只说明夹具依赖新导出，不算有效的读数 |
+
+**第六轮验证。** `pnpm check`、`pnpm typecheck`、`git diff --check` 通过；`memory:check`、`memory:test` 通过。全量 Vitest 第一次与回退总检之前的浏览器探针同时跑，11 个文件 44 项失败（`mobile-agent-sync-modal` 33 项等，多为 5 秒 / 10 秒超时，都不引用行情栏或选币器文件），逐个文件单独重跑全部通过；回退总检结束、机器空闲后再跑全量（`--maxWorkers=4`）：13,927 通过、1 跳过，exit 0。`market-selector-layout`（`CI=1 --fully-parallel --workers=2`）两轮各 61 项通过，222 秒与 217 秒；CI 两片各实跑一次 31 + 30 项通过，`--list` 同为 31 + 30；共用配置仍是 16 个文件 206 项；开发服务器零依赖扫描报错。`test:browser:slider` 22 项通过；`trade-terminal-page-boot`、`root-startup-fallback`、`top-nav`、`mobile-market-bar`、`mobile-market-bar-provider`、`token-selector-trigger-visual-contract`、`i18n-reactivity-contract` 共 368 项通过；`node --test scripts/*.test.mjs` 95 项通过。双开关构建通过，余量（关闭 / 开启配对，字节）：总量 6,373 / 3,889，静态启动闭包 4,435 / 3,484，手机运行时 1,915 / 1,910，桌面运行时 1,007 / 1,008，`trade-terminal-page` 907 / 913，`token-selector-popup` 471 / 473，`api-wallet` 210 / 315，`vaults-page` 273 / 275，其余分项都在 598 以上；`perf:startup` 39 个分块 1,318,608 gzip 字节；Lambda、`check-lambda`、`node --check`、`test:cloudfront`、`verify-chart-build` 都是 exit 0。`pnpm audit` 与 `pnpm test:brand` 未运行（没有改依赖、品牌文件与读取方）。
