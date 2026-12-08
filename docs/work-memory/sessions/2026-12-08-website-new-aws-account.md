@@ -58,7 +58,7 @@
 
 本地检查（工作树，基线 `35cb02cb` 加本任务改动）：`pnpm test:cloudfront` 129 通过；`pnpm --filter @sairn/website test` 106 通过；`build` 成功；`test:dist` 初次 9 项因写死 ANTH / 十张卡片 / OURA 失败，改为从 `FEATURED_MARKETS` 推导、按股报价改用合成样例后 95 项通过。`pnpm memory:test` 通过；`pnpm memory:check` 因已有记录引用本工作树未拉取的图表库而失败，与本任务无关。
 
-未做：浏览器里打开线上页面（本机 DNS 经代理，检查用 curl 完成）；Safari/Firefox、真机；社交卡片抓取；旧账号状态核实。
+未做：浏览器里打开线上页面（本机 DNS 经代理，检查用 curl 完成）；Safari/Firefox、真机；社交卡片抓取。旧账号不再核实（运营方 2026-12-08 决定忽略）。
 
 ## 后续与替代关系
 
@@ -68,7 +68,7 @@
 
 1. 把官网桶与分发的发布权限补进 `sairn-edge-release-policy.json`，由运营方应用；之后官网发布不再用 `sairn-bootstrap`。
 2. 官网响应头策略（[官网重建规划](../../website-rebuild-plan.md)第 17 节）仍待批准。
-3. 旧账号状态由运营方决定是否核实；若找回，旧分发 `EP2DIBP3T7M3G` 应摘除别名后停用，避免与新分发争用。
+3. 旧账号：运营方 2026-12-08 决定不再使用、不再追查，不列为后续事项。两个别名已移到新分发，旧分发无法再占用它们。
 4. 按股报价（`quotedPerShare`）路径目前只有合成测试样例，没有线上数据。
 
 替代关系：`deploy/website/README.md` 里 `gatu-dist-2026`、`EP2DIBP3T7M3G`、`gatu-edge` 的发布说明被本次替代；ADR 0061 决策 6「官网不迁」由 ADR 0064 接续。
