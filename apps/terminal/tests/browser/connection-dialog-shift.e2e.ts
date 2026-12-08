@@ -391,6 +391,16 @@ function expectStill(entry: ControlReading & { relaxed?: boolean }) {
 	expect(entry.hits, `${entry.label} nine-point hits`).toBe(9);
 }
 
+// Stay Connected sits above Reset trading connection, which must appear between it and the primary
+// action; it moves by that button and its gap (40 + 8) and by nothing else (pending operator decision).
+// Carried over from the first version of this spec; it found Stay Connected by its empty label there and
+// finds it by its key (checkbox0) here, since readings are now keyed.
+function expectStayConnectedBound(readings: (ControlReading & { relaxed?: boolean })[]) {
+	const stayConnected = reading(readings, "checkbox0");
+	if (stayConnected.relaxed) return;
+	expect(stayConnected.maxMove, "Stay Connected moves by the Reset entry only").toBeLessThanOrEqual(48.5);
+}
+
 async function openScanner(page: Page) {
 	await settle(page);
 	await page.getByRole("dialog").locator("button.h-13").last().click();
@@ -524,6 +534,7 @@ async function establishErrorCase(page: Page) {
 	const { readings } = await measureChange(page, "establish-error", () => triggerEstablishError(page));
 	const main = reading(readings, mainKey);
 	expectStill(main);
+	expectStayConnectedBound(readings);
 	if (!main.relaxed) {
 		const center = { x: main.before.x + main.before.width / 2, y: main.before.y + main.before.height / 2 };
 		expect(await page.evaluate(({ x, y }) => window.__shiftProbe.topControlAt(x, y), center)).toBe(main.label);
@@ -536,6 +547,7 @@ async function legalErrorCase(page: Page) {
 	await checkBothLegalItems(page);
 	const { readings } = await measureChange(page, "legal-error", () => triggerLegalError(page));
 	expect(readings.length).toBeGreaterThanOrEqual(8);
+	expect(readings.filter((entry) => entry.label).length).toBeGreaterThanOrEqual(4);
 	for (const entry of readings) expectStill(entry);
 	expect(await findLayoutIntegrityIssues(page, { root: '[role="alert"]' })).toEqual([]);
 	return readings;
@@ -673,6 +685,7 @@ test.describe("balancing copies take no focus", () => {
 		const balance = page.locator('[data-slot="establish-connection-growth-balance"]');
 		await expect(balance).toHaveCount(1);
 		expect(await balance.locator(FOCUSABLE).count()).toBe(0);
+		expect(await balance.evaluate((node) => node.hasAttribute("inert"))).toBe(true);
 		expect(await focusChain(page)).toEqual(["checkbox", "Reset trading connection", "Establish Connection", "Close"]);
 	});
 
@@ -696,6 +709,7 @@ test.describe("balancing copies take no focus", () => {
 		const balance = page.locator('[data-slot="legal-acceptance-growth-balance"]');
 		await expect(balance).toHaveCount(1);
 		expect(await balance.locator(FOCUSABLE).count()).toBe(0);
+		expect(await balance.evaluate((node) => node.hasAttribute("inert"))).toBe(true);
 		expect(await focusChain(page)).toEqual(expected);
 	});
 });
@@ -791,6 +805,39 @@ test.describe("readings", () => {
 			expect(reading(readings, install.key).connected).toBe(false);
 			expect(reading(readings, back.key).connected).toBe(true);
 		});
+	}
+});
+
+// Every key of the two registries must name a cell this spec actually samples, so an entry for a
+// viewport or language that is never run cannot sit in the lists unnoticed.
+test("the registries name only sampled cells", () => {
+	const cells = new Set<string>();
+	const add = (scenario: string, viewports: readonly Viewport[], locales: readonly string[]) => {
+		for (const viewport of viewports) for (const locale of locales) cells.add(`${scenario}@${surfaceName(viewport)}@${locale}`);
+	};
+	const switchWidths = [999, 1000, 1001].map((width) => ({ width, height: 701 }));
+	const readingViewports = [
+		{ width: 390, height: 844 },
+		{ width: 320, height: 568 },
+	];
+	const localeViewports = [
+		{ width: 1001, height: 700 },
+		{ width: 320, height: 568 },
+	];
+	add("pwa-arrives", DRAWER_VIEWPORTS, MAIN_LOCALES);
+	add("scan-error", DRAWER_VIEWPORTS, MAIN_LOCALES);
+	add("scan-error", [{ width: 320, height: 568 }], LOCALES);
+	for (const scenario of ["establish-error", "legal-error"]) {
+		add(scenario, [...DESKTOP_VIEWPORTS, ...DRAWER_VIEWPORTS], MAIN_LOCALES);
+		add(scenario, localeViewports, LOCALES);
+		add(scenario, switchWidths, ["en"]);
+	}
+	add("legal-submitting", readingViewports, ["en", "ru"]);
+	add("pwa-used-up", readingViewports, ["en"]);
+	add("install-failed", readingViewports, ["en"]);
+	for (const key of Object.keys(REPLACEMENTS)) expect(cells.has(key), `REPLACEMENTS ${key}`).toBe(true);
+	for (const [key, locales] of Object.entries(SCROLLS_AFTER_CHANGE)) {
+		for (const locale of locales) expect(cells.has(`${key}@${locale}`), `SCROLLS_AFTER_CHANGE ${key}@${locale}`).toBe(true);
 	}
 });
 
