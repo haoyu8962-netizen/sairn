@@ -109,6 +109,10 @@ function MarketBarFixture({ market }: { market: BarMarket }) {
 				selector={
 					<MobileTokenSelectorView
 						aria-label="Select token"
+						onClick={() => {
+							const clicks = Number(document.documentElement.dataset.triggerClicks ?? "0");
+							document.documentElement.dataset.triggerClicks = String(clicks + 1);
+						}}
 						pairName={market.pairName}
 						kindBadge={market.kindBadge === undefined ? null : market.kindBadge}
 						leverageBadge={market.kind === "spot" ? undefined : (market.leverage ?? null)}

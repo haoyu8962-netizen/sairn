@@ -7,7 +7,7 @@
   "kind": "task",
   "status": "recorded",
   "topics": ["order-entry", "pr-review"],
-  "summary": "第一轮修 P35（手机选币抽屉表面盖满视口，横屏安全区改为物理左右内边距），定数据包络，A-R15 探针未复现；行情栏与选币列表当时整体停手。第二轮（复审不通过之后）：浏览器套件改挂真实 TokenSelectorPopup，补内容盒四边、五段矩形、mask/clip 与幕布断言；包络补进位（9,999,999.5 起显示 10,000,000）；行情栏触发器热区修好（左列 relative z-1，几何不变，375/361/360px 九点由 110110110 变 111111111）；选币列表窄于 390px 时价格列 72→75px（列间距各让 1px）且列头与行共用列模板；361/360px 的 1–2px 文字交叠与最坏组合排法留给运营方；新套件接进 slider-browser.yml。",
+  "summary": "第一轮修 P35（手机选币抽屉表面盖满视口，横屏安全区改为物理左右内边距），定数据包络，A-R15 探针未复现；行情栏与选币列表当时整体停手。第二轮（复审不通过之后）：浏览器套件改挂真实 TokenSelectorPopup，补内容盒四边、五段矩形、mask/clip 与幕布断言；包络补进位（9,999,999.5 起显示 10,000,000）；行情栏触发器热区修好（375/361/360px 九点由 110110110 变 111111111；第三轮改为价格列不响应指针、绘制顺序回到基线，第二轮的 relative z-1 会让浅色悬停底色盖住价格数字）；选币列表窄于 390px 时价格列 72→75px（两个列间距各让 2px，第二轮误写为 1px）且列头与行共用列模板；361/360px 的 1–2px 文字交叠与最坏组合排法留给运营方；新套件接进 slider-browser.yml。",
   "thread": null,
   "baseCommit": "35cb02cbd",
   "commits": [],
@@ -135,3 +135,50 @@
 包络测试改动后重放 Vitest 变异：`spot-cap`（现货小数上限 9）、`perp-cap`（永续 7）各 1 条失败，`whole-digits`（六位整数强留两位小数）3 条失败。`spot-scope`、`hip3-scope` 的测试未改，未重放。
 
 **第二轮验证（本工作树，提交前的同一份代码）。** `pnpm check`、`pnpm typecheck`、`git diff --check` 通过；全量 `pnpm --filter @sairn/terminal test --maxWorkers=4`（沙盒外）860 个文件、13,926 项通过、1 项跳过；`market-selector-layout` 套件 `CI=1`、`--fully-parallel --workers=2` 两轮各 41 项通过，开发服务器零依赖扫描报错；CI 的分片命令加 `--list` 为 21 + 20 = 41 项，共用配置仍是 16 个文件 206 项；`test:browser:slider` 22 项通过；`node --test scripts/*.test.mjs` 95 项通过（沙盒外，`serve-spa-static` 要监听端口）；`pnpm test:brand` 通过（Vitest 64、Node 106 + 7）；`pnpm i18n:extract` 后 `.po` 不变；`pnpm memory:check`、`pnpm memory:test` 通过。双开关构建都通过，余量（关闭 / 开启配对）：总量 6,024 / 3,053，静态启动闭包 4,404 / 3,429，手机运行时 1,905 / 1,904，桌面运行时 939 / 961，`trade-terminal-page` 1,003 / 1,008，`token-selector-popup` 470 / 476，`api-wallet` 208 / 314，`vaults-page` 270 / 271；`perf:startup` 启动闭包 39 个分块 1,318,676 gzip 字节。`build:lambda`、`check-lambda`、两个 `node --check`、`pnpm test:cloudfront`、`verify-chart-build` 都是 exit 0。`pnpm audit` 未运行（没有改依赖或补丁）。
+
+## 第三轮修改（2026-12-08，第二轮复审之后，追加）
+
+第二轮复审（gpt-6.2-sol，`phase4-review-b13-round2-gpt-6.2-sol.md`，未入库）：首轮问题全部关闭；新发现一条 A（第二轮的触发器修法让浅色主题的悬停与按压底色画到价格字形上）、两条 B1（选币列表只量列宽不量横坐标；359px 可单点回退）、两条 C（间距少写一半；行情栏反馈范围写窄）。上面第二轮段落保留原样，下列更正以本段为准。
+
+**更正。** 第二轮写的「从两个列间距各拿 1px」是错的：窄档两个列间距各从 8px 收到 6px，各让出 2px，三列变化为名称 +1 / 成交量 0 / 价格 +3px（`CHANGELOG.md` 与 `docs/layout-integrity.md` 已同步改正）。第二轮读数表里被截断的语种枚举补齐：375px 下法语涨跌排序标签 58 → 61px；葡语价格区两个排序标签 58 → 59px 与 58 → 60px（它们本来就不需要更宽，所以只到内容宽为止）。第二轮写的「交叠的 1–2px 里按压底色会盖住这一小段价格」低估了范围：触发器盒子伸进价格文字盒的范围远大于两段文字的静态交叠（复审量得 360px 英文最坏组合 23.83px、普通组合 20.31px），悬停与按压底色画到了整个伸进部分的价格字形上，普通组合也有。
+
+**触发器热区的第三轮改法。** 撤掉左列的 `relative z-1`，绘制顺序回到基线（价格画在触发器之上）；价格列 `marketQuote` 加 `pointer-events-none`，展开按钮加 `pointer-events-auto`。这样点击穿过价格列落到下面的触发器，热区仍是九点全中；触发器原有的 `hover:bg-trading-panel-hover active:bg-fill-press` 不变，画在价格字形之下，按压仍有可见的底色变化。没有采用复审提的淡出（`TOUCH_PRESS_FADE_CLASS`）：试过，触发器仍画在价格之上，淡出时下拉箭头（`text-trading-panel-subtle`）与名称字形盖住的价格像素会跟着变色，浅色主题下每格 1–4 个像素（`dark en worst` 在 361 / 360px 为 2）。代价：价格与涨跌文字不再响应指针，`title` 属性仍在但鼠标悬停看不到提示框；包络内两者都完整显示，包络外被截断的价格没有可触达的全文，列为待运营方确认。纯视图，只改类名，没有新增依赖。
+
+**价格区像素读数（被替换的价格实色字形像素数，浅色主题；悬停 / 按压（鼠标）/ 按压（触摸），第二轮代码 → 第三轮代码）。** 掩码取自隐藏触发器的价格区截图，与价格计算颜色每通道相差不超过 2 的像素算实色字形；与无指针参考帧相比任一通道变化超过 1 即计为被替换。macOS Chrome，Playwright 协议输入，设备像素比 1。
+
+| 宽度 | 最坏组合 en | 最坏组合 ar | 普通组合 en | 普通组合 ar |
+| --- | --- | --- | --- | --- |
+| 390 | 41/39/39 → 0/0/0 | 35/34/34 → 0/0/0 | 22/22/22 → 0/0/0 | 18/18/18 → 0/0/0 |
+| 375 | 48/47/47 → 0/0/0 | 58/56/56 → 0/0/0 | 46/46/46 → 0/0/0 | 39/37/37 → 0/0/0 |
+| 361 | 73/72/72 → 0/0/0 | 79/77/77 → 0/0/0 | 57/56/56 → 0/0/0 | 74/71/71 → 0/0/0 |
+| 360 | 73/72/72 → 0/0/0 | 76/74/74 → 0/0/0 | 60/59/59 → 0/0/0 | 69/67/67 → 0/0/0 |
+| 359 | 0/0/0 → 0/0/0 | 0/0/0 → 0/0/0 | 0/0/0 → 0/0/0 | 0/0/0 → 0/0/0 |
+| 320 | 17/16/16 → 0/0/0 | 18/17/17 → 0/0/0 | 10/9/9 → 0/0/0 | 9/8/8 → 0/0/0 |
+
+深色主题两版都是 0（悬停与按压底色在深色下不改变白色字形的实色像素）；常态（移开指针后）两版都是 0。复审用强制伪类读到的 66 / 68 / 50 与这里的数字掩码不同，量法不同，方向一致。
+
+**给运营方看的可见差别。** 与基线（本批之前）相比：触发器的外观、悬停底色与按压底色都和基线一样；第二轮那种悬停时底色盖住价格数字的现象没有了；价格与涨跌的位置、颜色不变。不同的只有两点：按在价格数字上会打开选币器（触发器伸进价格区的那一段），按在价格右侧的展开按钮仍是展开；鼠标停在价格或涨跌上不再弹出浏览器提示框。
+
+**选币列表规格补强。** 列表矩阵改用与行情栏同一组边界样本（390 / 375 / 361 / 360 / 359 / 320px）；列头与每一行逐列比较物理左右边与手写值（容差 0.5px），阿拉伯文下按物理方向镜像。抽屉边带的绘制检查加上 `filter`（复审的 `popup-filter`）。
+
+**后续（登记，不在本批改）。** `scripts/ci-workflows.test.mjs` 没有钉住 `slider-browser.yml` 里新加的这一步（删掉整步仍 23/23），合并集成时统一处理；价格与涨跌提示框是否需要别的可触达全文，待运营方确认。
+
+**回退总检（第三轮，`mutate3.py`；注入后存 diff，跑完逐字节还原；浏览器 55 项）。**
+
+| 变异 | 浏览器 | 拦下的断言 |
+| --- | --- | --- |
+| `bar-z1-back`（回到第二轮：左列 `relative z-1`、价格列不去指针） | 10 败 | 浅色悬停 / 按压被替换的价格像素 |
+| `bar-pe-removed`（价格列恢复指针事件） | 9 败 | 触发器九点与按压反馈（按下点落在价格列上） |
+| `bar-pe-narrow`（≤375px 恢复）、`bar-pe-rtl`（`rtl:` 恢复）、`bar-pe-light`（只在浅色恢复） | 6 / 9 / 9 败 | 九点命中、点击计数或按压反馈 |
+| `bar-expand-none`（展开按钮也不响应指针） | 6 败 | 展开按钮 44px 九点 |
+| `trigger-hover-over` / `trigger-press-over`（只在悬停 / 只在按压时把触发器提到价格之上） | 5 / 10 败 | 悬停 / 按压被替换的价格像素 |
+| `trigger-light-over`（只在浅色主题提上去） | 10 败 | 浅色悬停与按压被替换的价格像素 |
+| `list-shift-header-narrow`（窄档列头整体右移 4px） | 5 败 | 列头第 0 列左边 |
+| `list-359-only`（只在 359px 回到 72px 与 8px 间距） | 1 败 | 359px 列宽 |
+| `popup-filter`（真实弹层 `filter: opacity(0)`） | 有失败 | 抽屉绘制链的 `filter` 检查 |
+| `control`、`popup-inset`、`rtl-js`、`popup-opacity`、`mask`、`short-content`、`c-revert`、`c-header-only`、`c-row-only` | 全部有失败 | 同第二轮 |
+| `spot-cap`、`perp-cap`（Vitest） | 各 1 败 | 包络长度 |
+
+复审点名的 `bar-base`、`bar-375-only`、`bar-price-z2`、`bar-rtl-variant`、`bar-light-only`、`list-74`、`list-391`、`boundary-expected` 是针对第二轮 `relative z-1` 写法或其脚本里的定义，没有原样重放；第三轮的等价回退见上表（`bar-pe-*`、`trigger-*`、`c-*`、`list-*`）。
+
+**第三轮验证。** `pnpm check`、`pnpm typecheck`、`git diff --check`、`memory:check`、`memory:test` 通过。全量 Vitest（沙盒外）首跑 13,915 通过、5 失败、7 跳过：失败的 6 个文件（`chart-build-assets`、`global-modals-hip3-disclaimer`、`i18n-reactivity-contract`、`mobile-agent-sync-modal`、`positions-panel-preload`、`status-motion-surface-contract`）都是 5 秒超时，当时机器上并行着别的批次；空闲后单独重跑 6 个文件 369 项全部通过。`market-selector-layout`（`CI=1 --fully-parallel --workers=2`）两轮各 55 项通过，用时 108 / 111 秒；两个 CI 分片各实跑一次 28 + 27 项通过，`--list` 也是 28 + 27；共用配置仍是 16 个文件 206 项；开发服务器零依赖扫描报错。`test:browser:slider` 22 项通过；`trade-terminal-page-boot`、`root-startup-fallback`、`mobile-market-bar`、`mobile-market-bar-provider`、`token-selector-trigger-visual-contract` 75 项通过；`node --test scripts/*.test.mjs` 95 项通过。双开关构建通过，余量（关闭 / 开启配对）：总量 6,147 / 3,333，静态启动闭包 4,387 / 3,483，手机运行时 1,902 / 1,908，桌面运行时 944 / 1,032，`trade-terminal-page` 994 / 1,003，`token-selector-popup` 469 / 474，`api-wallet` 208 / 316，`vaults-page` 273 / 274，其余分项都在 598 以上；`perf:startup` 39 个分块 1,318,635 gzip 字节；Lambda、`check-lambda`、`node --check`、`test:cloudfront`、`verify-chart-build` 都是 exit 0。`pnpm audit` 未运行（没有改依赖）；`pnpm test:brand` 本轮未重跑（品牌文件与读取方都没改）。

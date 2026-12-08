@@ -114,6 +114,7 @@ function readSheet(page: Page, left: number, right: number) {
 				let opacity = 1;
 				const masks: string[] = [];
 				const clips: string[] = [];
+				const filters: string[] = [];
 				for (let node: Element | null = hit; node; node = node.parentElement) {
 					const style = getComputedStyle(node);
 					opacity *= Number(style.opacity);
@@ -121,6 +122,7 @@ function readSheet(page: Page, left: number, right: number) {
 					const webkitMask = style.getPropertyValue("-webkit-mask-image") || "none";
 					if (mask !== "none" || webkitMask !== "none") masks.push(`${node.tagName}:${mask}|${webkitMask}`);
 					if (style.clipPath !== "none") clips.push(`${node.tagName}:${style.clipPath}`);
+					if (style.filter !== "none") filters.push(`${node.tagName}:${style.filter}`);
 				}
 				return {
 					isSheet: hit === popup,
@@ -129,6 +131,7 @@ function readSheet(page: Page, left: number, right: number) {
 					opacity,
 					masks,
 					clips,
+					filters,
 				};
 			}
 			function band(from: number, to: number) {
@@ -202,7 +205,7 @@ test.describe("phone market selector sheet and the horizontal safe area", () => 
 						expect(reading.dir).toBe(locale === "ar" ? "rtl" : "ltr");
 						expect(reading.sheet).toEqual([0, 0, width, height]);
 						expect(reading.sheetBackground).toBe(SURFACE[theme]);
-						expect(reading.sheetPaint).toMatchObject({ opacity: 1, masks: [], clips: [] });
+						expect(reading.sheetPaint).toMatchObject({ opacity: 1, masks: [], clips: [], filters: [] });
 						expect(reading.scrimBackground).toBe("rgba(0, 0, 0, 0)");
 						expect(reading.content).toEqual([left, 0, width - right, height]);
 						expect(reading.sections).toEqual([
@@ -228,6 +231,7 @@ test.describe("phone market selector sheet and the horizontal safe area", () => 
 								opacity: 1,
 								masks: [],
 								clips: [],
+								filters: [],
 							});
 						}
 						expect(pageErrors).toEqual([]);
@@ -396,14 +400,30 @@ test.describe("phone market bar trigger", () => {
 });
 
 /** Market-list columns [market, volume, price] per width. */
-const LIST_COLUMNS = { 390: [156, 102, 84], 375: [182, 74, 75], 360: [167, 74, 75], 320: [127, 74, 75] } as const;
+const LIST_COLUMNS = {
+	390: [156, 102, 84],
+	375: [182, 74, 75],
+	361: [168, 74, 75],
+	360: [167, 74, 75],
+	359: [166, 74, 75],
+	320: [127, 74, 75],
+} as const;
+/** Column gap per width: 8px from 390px, 6px below. */
+const LIST_GAP = { 390: 8, 375: 6, 361: 6, 360: 6, 359: 6, 320: 6 } as const;
 /** Visible width of the market name on the base commit; the new grid must not show less. */
-const BASE_NAME_SLOT = { 390: 77, 375: 102, 360: 87, 320: 47 } as const;
+const BASE_NAME_SLOT = { 390: 77, 375: 102, 361: 88, 360: 87, 359: 86, 320: 47 } as const;
 /** Sort-label slots on the base commit: [volume column, price column]. */
-const BASE_LABEL_SLOT = { 390: [88, 70], 375: [60, 58], 360: [60, 58], 320: [60, 58] } as const;
+const BASE_LABEL_SLOT = {
+	390: [88, 70],
+	375: [60, 58],
+	361: [60, 58],
+	360: [60, 58],
+	359: [60, 58],
+	320: [60, 58],
+} as const;
 
 test.describe("phone market list columns", () => {
-	for (const width of [390, 375, 360, 320] as const) {
+	for (const width of BAR_WIDTHS) {
 		test(`${width}px: header and rows share one grid and prices show in full in 14 languages`, async ({
 			browser,
 		}) => {
@@ -425,6 +445,10 @@ test.describe("phone market list columns", () => {
 						const header = listbox?.parentElement?.previousElementSibling?.firstElementChild as HTMLElement | null;
 						if (!header) throw new Error("Missing list header");
 						const width = (node: Element) => Math.round(node.getBoundingClientRect().width * 100) / 100;
+						const edges = (node: Element) => {
+							const box = node.getBoundingClientRect();
+							return [Math.round(box.left * 100) / 100, Math.round(box.right * 100) / 100];
+						};
 						const rows = [...document.querySelectorAll('[role="listbox"] li')];
 						const labels = [...header.children].slice(1).map((column) =>
 							[...column.querySelectorAll<HTMLElement>("button span.truncate")].map((span) => ({
@@ -434,6 +458,8 @@ test.describe("phone market list columns", () => {
 						);
 						return {
 							header: [...header.children].map(width),
+							headerEdges: [...header.children].map(edges),
+							rowEdges: rows.map((row) => [...row.children].slice(1).map(edges)),
 							rows: rows.map((row) => [...row.children].slice(1).map(width)),
 							labels,
 							cells: rows.map((row) => {
@@ -449,6 +475,21 @@ test.describe("phone market list columns", () => {
 					});
 					expect(reading.header, locale).toEqual([...LIST_COLUMNS[width]]);
 					for (const row of reading.rows) expect(row, locale).toEqual([...LIST_COLUMNS[width]]);
+					const [nameWidth, volumeWidth, priceWidth] = LIST_COLUMNS[width];
+					const gap = LIST_GAP[width];
+					const ltrEdges = [
+						[16, 16 + nameWidth],
+						[16 + nameWidth + gap, 16 + nameWidth + gap + volumeWidth],
+						[width - 16 - priceWidth, width - 16],
+					];
+					const expectedEdges = locale === "ar" ? ltrEdges.map(([left, right]) => [width - right, width - left]) : ltrEdges;
+					for (const columns of [reading.headerEdges, ...reading.rowEdges]) {
+						expect(columns, locale).toHaveLength(3);
+						columns.forEach(([left, right], index) => {
+							expect(left, `${locale} column ${index} left`).toBeCloseTo(expectedEdges[index][0], 0);
+							expect(right, `${locale} column ${index} right`).toBeCloseTo(expectedEdges[index][1], 0);
+						});
+					}
 					expect(reading.cells.map((cell) => cell.price.text), locale).toEqual(["104,123", "0.00000123", "0.51234"]);
 					for (const cell of reading.cells) {
 						expect(cell.price.scroll, `${locale} ${cell.price.text}`).toBeLessThanOrEqual(cell.price.client);
@@ -471,5 +512,175 @@ test.describe("phone market list columns", () => {
 				await context.close();
 			}
 		});
+	}
+});
+
+interface PriceArea {
+	x: number;
+	y: number;
+	width: number;
+	height: number;
+	color: string;
+}
+
+function readPriceArea(page: Page): Promise<PriceArea> {
+	return page.evaluate(() => {
+		const price = document.querySelector<HTMLElement>('[data-boneyard="market-price"] span');
+		if (!price) throw new Error("Missing price");
+		const range = document.createRange();
+		range.selectNodeContents(price);
+		const box = range.getBoundingClientRect();
+		const x = Math.floor(box.left);
+		const y = Math.floor(box.top);
+		return {
+			x,
+			y,
+			width: Math.ceil(box.right) - x,
+			height: Math.ceil(box.bottom) - y,
+			color: getComputedStyle(price).color,
+		};
+	});
+}
+
+/**
+ * Counts the solid price-glyph pixels that changed between the reference frame and another frame. The glyph
+ * mask comes from a frame with the trigger hidden, so a pixel of the market name drawn in the same colour
+ * is never mistaken for the price. Decoded in the page with `createImageBitmap`, so no PNG library is needed.
+ */
+function countReplacedGlyphPixels(page: Page, priceOnly: Buffer, reference: Buffer, frame: Buffer, color: string) {
+	return page.evaluate(
+		async ({ maskData, referenceData, frameData, textColor }) => {
+			async function pixels(base64: string) {
+				const blob = await (await fetch(`data:image/png;base64,${base64}`)).blob();
+				const bitmap = await createImageBitmap(blob);
+				const canvas = new OffscreenCanvas(bitmap.width, bitmap.height);
+				const context = canvas.getContext("2d");
+				if (!context) throw new Error("No 2d context");
+				context.drawImage(bitmap, 0, 0);
+				return context.getImageData(0, 0, bitmap.width, bitmap.height).data;
+			}
+			const [r, g, b] = (textColor.match(/\d+(\.\d+)?/gu) ?? []).map(Number);
+			const mask = await pixels(maskData);
+			const before = await pixels(referenceData);
+			const after = await pixels(frameData);
+			let glyph = 0;
+			let replaced = 0;
+			for (let index = 0; index < before.length; index += 4) {
+				const solid =
+					Math.abs(mask[index] - r) <= 2 && Math.abs(mask[index + 1] - g) <= 2 && Math.abs(mask[index + 2] - b) <= 2;
+				if (!solid) continue;
+				glyph += 1;
+				const changed =
+					Math.abs(after[index] - before[index]) > 1 ||
+					Math.abs(after[index + 1] - before[index + 1]) > 1 ||
+					Math.abs(after[index + 2] - before[index + 2]) > 1;
+				if (changed) replaced += 1;
+			}
+			return { glyph, replaced };
+		},
+		{
+			maskData: priceOnly.toString("base64"),
+			referenceData: reference.toString("base64"),
+			frameData: frame.toString("base64"),
+			textColor: color,
+		},
+	);
+}
+
+test.describe("phone market bar trigger feedback over the price", () => {
+	for (const width of BAR_WIDTHS) {
+		for (const pointer of ["mouse", "touch"] as const) {
+			test(`${width}px ${pointer}: hover and press never repaint the price, and the whole trigger opens the selector`, async ({
+				browser,
+			}) => {
+				const context = await browser.newContext({
+					viewport: { width, height: 700 },
+					deviceScaleFactor: 1,
+					hasTouch: pointer === "touch",
+					isMobile: pointer === "touch",
+				});
+				const page = await context.newPage();
+				const pageErrors: string[] = [];
+				page.on("pageerror", (error) => pageErrors.push(error.message));
+				try {
+					await page.goto("/market-selector-layout.html");
+					await page.waitForFunction(() => typeof window.renderMarketSelectorFixture === "function", undefined, {
+						timeout: 120_000,
+					});
+					for (const theme of ["dark", "light"] as const) {
+						for (const locale of ["en", "ar"] as const) {
+							for (const combination of ["worst", "normal"] as const) {
+								const label = `${theme} ${locale} ${combination}`;
+								await page.mouse.move(1, 690);
+								await page.evaluate(
+									({ bar, nextTheme, nextLocale }) =>
+										window.renderMarketSelectorFixture({
+											surface: "bar",
+											bar: bar as never,
+											theme: nextTheme,
+											locale: nextLocale,
+										}),
+									{ bar: BARS[combination], nextTheme: theme, nextLocale: locale },
+								);
+								const area = await readPriceArea(page);
+								const clip = { x: area.x, y: area.y, width: area.width, height: area.height };
+								const trigger = page.locator('[data-slot="mobile-market-selector"]');
+								const box = await trigger.boundingBox();
+								if (!box) throw new Error("Missing trigger box");
+								await trigger.evaluate((node) => {
+									(node as HTMLElement).style.visibility = "hidden";
+								});
+								const priceOnly = await page.screenshot({ clip, animations: "disabled" });
+								await trigger.evaluate((node) => {
+									(node as HTMLElement).style.removeProperty("visibility");
+								});
+								const reference = await page.screenshot({ clip, animations: "disabled" });
+								const restFill = await trigger.evaluate((node) => getComputedStyle(node).backgroundColor);
+								const target = { x: box.x + box.width * 0.9, y: box.y + box.height * 0.5 };
+								const states: Record<string, Buffer> = {};
+								if (pointer === "mouse") {
+									await page.mouse.move(target.x, target.y);
+									await page.waitForTimeout(250);
+									states.hover = await page.screenshot({ clip, animations: "disabled" });
+								}
+								await page.mouse.move(target.x, target.y);
+								await page.mouse.down();
+								await page.waitForTimeout(250);
+								const pressedFill = await trigger.evaluate((node) => getComputedStyle(node).backgroundColor);
+								states.press = await page.screenshot({ clip, animations: "disabled" });
+								await page.mouse.up();
+								await page.mouse.move(1, 690);
+								await page.waitForTimeout(250);
+								states.rest = await page.screenshot({ clip, animations: "disabled" });
+
+								expect(restFill, `${label} rest fill`).toBe("rgba(0, 0, 0, 0)");
+								expect(pressedFill, `${label} press feedback`).not.toBe(restFill);
+								for (const [state, frame] of Object.entries(states)) {
+									const counts = await countReplacedGlyphPixels(page, priceOnly, reference, frame, area.color);
+									expect(counts.glyph, `${label} ${state} glyph pixels`).toBeGreaterThan(20);
+									expect(counts.replaced, `${label} ${state} replaced price pixels`).toBe(0);
+								}
+
+								await page.evaluate(() => {
+									document.documentElement.dataset.triggerClicks = "0";
+								});
+								for (const fy of [0.1, 0.5, 0.9]) {
+									for (const fx of [0.1, 0.5, 0.9]) {
+										await page.mouse.click(box.x + box.width * fx, box.y + box.height * fy);
+									}
+								}
+								expect(
+									await page.evaluate(() => document.documentElement.dataset.triggerClicks),
+									`${label} clicks`,
+								).toBe("9");
+							}
+						}
+					}
+					expect(pageErrors).toEqual([]);
+				} finally {
+					await context.close();
+				}
+			});
+		}
 	}
 });
