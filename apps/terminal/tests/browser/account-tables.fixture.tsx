@@ -23,7 +23,6 @@ import { messages as vi } from "@/locales/vi/messages.po";
 import { messages as zh } from "@/locales/zh/messages.po";
 import { messages as zhTW } from "@/locales/zh-TW/messages.po";
 import { BaseUiDirectionProvider } from "@/providers/base-ui-direction";
-import "react-grid-layout/css/styles.css";
 import "./account-tables.css";
 
 const catalogs = { en, zh, "zh-TW": zhTW, ja, ko, vi, id, hi, es, pt, fr, tr, ru, ar };

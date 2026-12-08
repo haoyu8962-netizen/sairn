@@ -23,6 +23,7 @@
 		"test:browser:portfolio-overview": "playwright test --config tests/browser/portfolio-overview.playwright.config.ts",
 		"test:browser:locale-dialogs": "playwright test --config tests/browser/locale-dialogs.playwright.config.ts",
 		"test:browser:order-type-locales": "playwright test --config tests/browser/order-type-locales.playwright.config.ts",
+		"test:browser:trade-cta": "playwright test --config tests/browser/trade-cta-real-panel.playwright.config.ts",
 		"typecheck": "tsc --noEmit --pretty false",
 		"i18n:extract": "lingui extract",
 		"i18n:compile": "lingui compile",

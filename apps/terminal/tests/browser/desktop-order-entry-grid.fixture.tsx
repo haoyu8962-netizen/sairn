@@ -2,7 +2,6 @@ import { Responsive, useContainerWidth } from "react-grid-layout";
 import { useDesktopGridLayout } from "@/components/trade/layout/use-desktop-grid-layout";
 import { TradePanel } from "@/components/trade/tradebox/trade-panel";
 import { useOrderType } from "@/stores/use-order-entry-store";
-import "react-grid-layout/css/styles.css";
 
 export function DesktopOrderEntryGrid() {
 	const { width, containerRef, mounted } = useContainerWidth({ measureBeforeMount: true });
