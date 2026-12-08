@@ -262,3 +262,9 @@
 本轮未运行：全量 Vitest、生产构建、Lambda 检验、`pnpm audit`，原因是没有产品或依赖改动。
 
 第五轮门禁：`pnpm check`、`pnpm typecheck`、`git diff --check` 通过；`CI=1 … --workers=2 --fully-parallel` 下 `orderbook-layout.pw.ts` 整份连跑两轮 45/45（1.7 分钟）与 45/45（1.4 分钟），比上一轮多的一项是加回的「checks kept from beaf33037」用例；`pnpm memory:check` 通过、`pnpm memory:test` 12/12。
+
+**对本节的更正（第五轮终验后追加，第 225、235 行原文不改）。**
+- 第 225 行「终验结论：第四轮五条里四条关闭」把两层结论混在一起。分开写：第四轮终验的结论是**第三轮**点名的五条里四条关闭，另有三处强度缺口（卖一按钮可见、子格数法、≤179 px 累计格位置只有下界）、一处措辞和一处去向表漏项；**第四轮**点名的五条——卖一按钮可见、零外框的额外子格、≤179 px 累计格位置及隐藏累计格时的提示、去向表漏列文字绘制谓词、文档把下界写成「落到第二行」——经第五轮终验独立核验，五条全部关闭。
+- 第 235 行说第三格显示状态、可见子格数、行轨道与位置的失败信息「都带」登记提示，范围写宽了。登记提示（`NARROW_TOTAL_CELL_NOTE`）只加在**档位行**的断言上：规格第 1019–1036 行的档位行第三格显示状态、档位行可见子格数、`display` 不是 `none` 的子格数、网格行轨道与累计格位置。**列头**的两条断言（第 1004 行 `header third cell`、第 1007 行 `header visible cells`）不带提示；第五轮终验用 `header-show-total`、`header-hide-size` 实测，两条都被拦下，但失败信息没有提示。这是有意的：≤179 px 时列头隐藏第三格来自 `styles.css` 的两列档规则（`@container orderbook-panel (max-width: 11.1875rem)` 里的 `.orderbook-grid > :nth-child(3) { display: none }`，`docs/orderbook-layout.md` 第 24 行写作「≤179 px（只剩两列）」），是设计行为，不是登记的基线缺陷；登记的缺陷是档位行的累计格没有跟着隐藏。缺陷修好时，列头的期望（第三格 `none`、可见子格 2）不变，只有档位行的期望要改。列头这两个期望值目前和档位行的登记值放在同一个对象 `NARROW_TOTAL_CELL_PENDING` 里（`header`、`headerCells` 两个字段）。
+
+本次只追加任务记录：`git diff --check`、`pnpm memory:check` 已运行；其余门禁未运行，原因是只追加任务记录。
