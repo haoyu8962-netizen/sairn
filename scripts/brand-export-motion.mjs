@@ -135,7 +135,8 @@ async function renderSupplement(page, deliveredRoot, tokens) {
 	const files = await page.evaluate(
 		({ additions, source, themes }) => {
 			const motion = window.SairnMotion;
-			for (const [theme, extra] of Object.entries(additions)) Object.assign(motion.motionTokens().themes[theme], extra);
+			const palettes = motion.PALETTES ?? motion.motionTokens().themes;
+			for (const [theme, extra] of Object.entries(additions)) Object.assign(palettes[theme], extra);
 			const added = (0, eval)(source);
 			const known = new Set(motion.GLYPHS.map((glyph) => glyph.id));
 			for (const glyph of added) {

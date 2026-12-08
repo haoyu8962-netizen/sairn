@@ -9,7 +9,9 @@ SVG 文件自带 CSS，不含脚本、字体与外部资源。
 | `svg/<外观>/static/<动效>.svg` | 静态终态（减少动态效果时使用） |
 | `glyphs/<外观>/<符号>.svg` | 状态符号，24 网格，20–32 px |
 | `glyphs/<外观>/16/<符号>.svg` | 状态符号，16 网格，16 px |
-| `sairn-motion.js` | 内联渲染：renderMotion、renderGlyph、motionCSS、setProgress 等。`<script>` 引入后为 `window.SairnMotion`，也可 `require` |
+| `glyphs/<外观>/static/<符号>.svg` | 动态状态符号的静态终态（24 网格） |
+| `glyphs/<外观>/16/static/<符号>.svg` | 动态状态符号的静态终态（16 网格） |
+| `sairn-motion.js` | 内联渲染：renderMotion、renderGlyph、motionCSS、setProgress 等。`<script>` 引入后为 `window.SairnMotion`，CommonJS 下可用 `require`，ESM 环境下挂载于 `globalThis.SairnMotion` |
 | `sairn-motion.d.ts` | TypeScript 类型 |
 | `sairn-motion.tokens.json` | 时长、缓动、最暗帧透明度、业务状态映射 |
 

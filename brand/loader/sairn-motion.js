@@ -1,8 +1,8 @@
 /*! Sairn Motion 1.3.0 — SVG + CSS motion for the A / Signal Gate mark. No dependencies. */
 (function (root, factory) {
   if (typeof module === 'object' && module.exports) module.exports = factory();
-  else root.SairnMotion = factory();
-})(typeof self !== 'undefined' ? self : this, function () {
+  else if (root) root.SairnMotion = factory();
+})(typeof globalThis !== 'undefined' ? globalThis : typeof self !== 'undefined' ? self : this, function () {
 'use strict';const modules={"/lib/tokens.js":function(module,exports,require){
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
@@ -243,6 +243,7 @@ function common(options) {
     if (!THEMES.includes(theme)) throw new RangeError('theme 须为 on-dark、on-light 或 mono。');
     for (const k of ['reducedMotion', 'paused', 'decorative', 'embedStyle'])
         if (options[k] !== undefined && typeof options[k] !== 'boolean') throw new TypeError(`${k} 须为布尔值。`);
+    if (options.size !== undefined && (typeof options.size !== 'number' || !Number.isFinite(options.size) || options.size <= 0)) throw new RangeError('size 须为正有限数值。');
     if (options.label !== undefined && (typeof options.label !== 'string' || !options.label.trim())) throw new TypeError('label 须为非空文本。');
     return { theme, p: catalog_1.PALETTES[theme] };
 }
@@ -250,7 +251,9 @@ function svgOpen(o) {
     const aria = o.decorative ? 'aria-hidden="true"' : o.role === 'progressbar'
         ? `role="progressbar" aria-label="${esc(o.label)}" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${o.progress}"`
         : `role="img" aria-label="${esc(o.label)}"`;
-    const size = o.size ? ` width="${o.size}" height="${o.size}"` : ` width="${o.width}" height="${o.height}"`;
+    const w = o.size ? o.size : o.width;
+    const h = o.size ? Math.round((o.size * o.height / o.width) * 100) / 100 : o.height;
+    const size = ` width="${w}" height="${h}"`;
     return `<svg xmlns="http://www.w3.org/2000/svg"${size} viewBox="${o.viewBox}" class="srm ${o.cls}" data-motion="${o.id}" data-theme="${o.theme}" data-paused="${!!o.paused}" data-reduced="${!!o.reducedMotion}" style="--srm-floor:${o.floor}" color-interpolation="sRGB" focusable="false" ${aria}>`;
 }
 /**
@@ -265,9 +268,10 @@ function renderMotion(id, options = {}) {
     const progress = id === 'progress' ? requireProgress(options.progress ?? 0) : 0;
     const label = options.label ?? m.name;
     const body = m.body(p, { progress });
+    const title = options.decorative ? '' : `<title>${esc(label)}</title>`;
     const style = options.reducedMotion || options.embedStyle === false ? '' : `<style>${BASE}${m.css}</style>`;
     return svgOpen({ id, theme, cls: `srm-${id}`, viewBox: m.viewBox || '0 0 1024 1024', width: m.width || 1024, height: m.height || 1024, size: options.size, paused: options.paused, reducedMotion: options.reducedMotion, floor: p.floor, decorative: options.decorative, label, role: id === 'progress' ? 'progressbar' : 'img', progress })
-        + `<title>${esc(label)}</title>${style}${body}</svg>`;
+        + `${title}${style}${body}</svg>`;
 }
 /**
  * Small status glyph for toasts, rows and buttons. 24 grid for 20–32 px; at size ≤ 18 the 16-grid outline is used,
@@ -289,16 +293,17 @@ function renderGlyph(id, options = {}) {
         const c = p[g.ring];
         body = ring.replace('%C', c) + draw(c);
     }
+    const title = options.decorative ? '' : `<title>${esc(label)}</title>`;
     const style = options.reducedMotion || options.embedStyle === false || !g.css ? '' : `<style>${BASE}${g.css}</style>`;
     const vb = g16 ? 16 : 24;
     return svgOpen({ id: 'glyph-' + id, theme, cls: `srm-g-${id}${g16 ? ' srm-g16' : ''}`, viewBox: `0 0 ${vb} ${vb}`, width: vb, height: vb, size: options.size, paused: options.paused, reducedMotion: options.reducedMotion, floor: p.floor, decorative: options.decorative, label })
-        + `<title>${esc(label)}</title>${style}${body}</svg>`;
+        + `${title}${style}${body}</svg>`;
 }
 const PHASES = { idle: null, 'wallet-awaiting': 'wallet-awaiting', submitting: 'submitting', 'awaiting-result': 'awaiting-result', confirmed: 'success', failed: 'error', cancelled: 'cancelled', unknown: 'unknown' };
 const PHASE_GLYPH = { 'wallet-awaiting': 'wallet', submitting: 'submitting', 'awaiting-result': 'pending', confirmed: 'success', failed: 'error', cancelled: 'cancelled', unknown: 'unknown' };
 /** Business phase → motion. Unknown stays unknown; it never maps to failure or a retry. */
 function motionForPhase(phase) { if (!Object.hasOwnProperty.call(PHASES, phase)) throw new RangeError('Unknown business phase.'); return PHASES[phase]; }
-function glyphForPhase(phase) { if (phase === 'idle') return null; if (!PHASE_GLYPH[phase]) throw new RangeError('Unknown business phase.'); return PHASE_GLYPH[phase]; }
+function glyphForPhase(phase) { if (phase === 'idle') return null; if (!Object.hasOwnProperty.call(PHASE_GLYPH, phase)) throw new RangeError('Unknown business phase.'); return PHASE_GLYPH[phase]; }
 /** Update a rendered progress SVG with a measured value. Never emits completion. */
 function setProgress(svg, value) {
     const v = requireProgress(value);
@@ -312,7 +317,7 @@ function motionTokens() {
         version: '1.3.0', brand: T.identity,
         duration: T.motion.duration, easing: T.motion.easing, loopFloor: T.motion.loopFloor,
         maxPanelTranslationAt1024: T.motion.maxPanelTranslation, rules: T.motion.rules,
-        themes: catalog_1.PALETTES,
+        themes: Object.fromEntries(Object.entries(catalog_1.PALETTES).map(([k, v]) => [k, { ...v }])),
         motions: catalog_1.CATALOG.map(m => ({ id: m.id, name: m.name, english: m.english, group: m.group, kind: m.kind, token: m.token, durationMs: m.token ? T.motion.duration[m.token] : 0, minSize: m.minSize, description: m.description, viewBox: m.viewBox || '0 0 1024 1024' })),
         glyphs: catalog_1.GLYPHS.map(g => ({ id: g.id, name: g.name, animated: !!g.css, viewBox: '0 0 24 24', sizes: [20, 24, 32], viewBox16: '0 0 16 16', sizes16: [16] })),
         phases: Object.fromEntries(Object.keys(PHASES).filter(k => k !== 'idle').map(k => [k, { motion: PHASES[k], glyph: PHASE_GLYPH[k] }]))

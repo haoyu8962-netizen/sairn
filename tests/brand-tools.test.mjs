@@ -1,0 +1,190 @@
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { dirname, resolve } from "node:path";
+import test from "node:test";
+import { fileURLToPath, pathToFileURL } from "node:url";
+import vm from "node:vm";
+
+const REPOSITORY_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
+const MOTION_HTML_PATH = resolve(REPOSITORY_ROOT, "brand/tools/Sairn-Motion-Library-v1.3.html");
+const STUDIO_HTML_PATH = resolve(REPOSITORY_ROOT, "brand/tools/Sairn-Share-Studio-v1.3.html");
+const MOTION_JS_PATH = resolve(REPOSITORY_ROOT, "brand/loader/sairn-motion.js");
+const MOTION_README_PATH = resolve(REPOSITORY_ROOT, "brand/loader/README.md");
+
+const MOTION_HTML = readFileSync(MOTION_HTML_PATH, "utf8");
+const STUDIO_HTML = readFileSync(STUDIO_HTML_PATH, "utf8");
+
+function loadStudioModules() {
+	const scriptMatch = /<script>([\s\S]*?)<\/script>\s*<\/body>/i.exec(STUDIO_HTML);
+	assert.ok(scriptMatch, "Share Studio script bundle must exist");
+	const source = scriptMatch[1].replace(/load\('\/lib\/studio\.js'\);\}\)\(\);$/, "return load;})()");
+	const loader = vm.runInNewContext(source, {
+		Intl,
+		URL,
+		Map,
+		Set,
+		Array,
+		Object,
+		Number,
+		String,
+		Boolean,
+		Math,
+		JSON,
+		Error,
+		RangeError,
+		TypeError,
+	});
+	return {
+		defaults: loader("/lib/defaults.js"),
+		format: loader("/lib/format.js"),
+		model: loader("/lib/model.js"),
+		render: loader("/lib/render.js"),
+		tokens: loader("/lib/tokens.js"),
+	};
+}
+
+test("exported sairn-motion.js loads safely under ESM and enforces size, phase, decorative and immutability rules", async () => {
+	const previous = globalThis.SairnMotion;
+	delete globalThis.SairnMotion;
+	try {
+		await import(`${pathToFileURL(MOTION_JS_PATH).href}?t=${Date.now()}`);
+		const motion = globalThis.SairnMotion;
+		assert.equal(typeof motion?.renderMotion, "function");
+
+		// Reject invalid/injected size values
+		for (const bad of ['10" onload="alert(1)', 0, -4, Number.NaN, Number.POSITIVE_INFINITY, "24"]) {
+			assert.throws(() => motion.renderMotion("page-loading", { size: bad }), RangeError);
+			assert.throws(() => motion.renderGlyph("success", { size: bad }), RangeError);
+		}
+
+		// Non-square motions keep their aspect ratio when size is supplied
+		assert.match(motion.renderMotion("progress", { size: 200 }), /width="200" height="10"/);
+		assert.match(motion.renderMotion("skeleton", { size: 320 }), /width="320" height="160"/);
+
+		// decorative: true omits <title> while non-decorative keeps it
+		assert.equal(motion.renderMotion("page-loading", { decorative: true }).includes("<title>"), false);
+		assert.equal(motion.renderGlyph("success", { decorative: true }).includes("<title>"), false);
+		assert.equal(motion.renderMotion("page-loading", { decorative: false }).includes("<title>"), true);
+
+		// Prototype keys throw RangeError in both phase lookup helpers
+		assert.throws(() => motion.motionForPhase("toString"), RangeError);
+		assert.throws(() => motion.glyphForPhase("toString"), RangeError);
+		assert.throws(() => motion.glyphForPhase("constructor"), RangeError);
+		assert.equal(motion.glyphForPhase("idle"), null);
+		assert.equal(motion.glyphForPhase("confirmed"), "success");
+
+		// Mutating motionTokens().themes must not affect subsequent renders
+		const tokens = motion.motionTokens();
+		tokens.themes["on-dark"].signal = "#123456";
+		assert.equal(motion.renderMotion("page-loading", { theme: "on-dark" }).includes("#123456"), false);
+	} finally {
+		if (previous === undefined) delete globalThis.SairnMotion;
+		else globalThis.SairnMotion = previous;
+	}
+});
+
+test("exported sairn-motion.js still works under CommonJS module.exports", () => {
+	const source = readFileSync(MOTION_JS_PATH, "utf8");
+	const cjsModule = { exports: {} };
+	vm.runInNewContext(source, { module: cjsModule, exports: cjsModule.exports, globalThis: {} });
+	assert.equal(typeof cjsModule.exports.renderMotion, "function");
+	assert.equal(typeof cjsModule.exports.renderGlyph, "function");
+});
+
+test("Motion Library README and UI cover static glyphs, mono preview, trailing newline, and pause-safe replay", () => {
+	const readme = readFileSync(MOTION_README_PATH, "utf8");
+	assert.match(readme, /glyphs\/<外观>\/static\/<符号>\.svg/);
+	assert.match(readme, /glyphs\/<外观>\/16\/static\/<符号>\.svg/);
+	assert.match(MOTION_HTML, /\.srm\.srm-reset \.srm-anim\{animation:none!important\}/);
+	assert.match(MOTION_HTML, /pauseBtn\.disabled = reduced;/);
+	assert.match(MOTION_HTML, /panel\('mono', '单色 · currentColor'\)/);
+	assert.match(MOTION_HTML, /JSON\.stringify\(motionTokens\(\), null, 2\) \+ '\\n'/);
+});
+
+test("Share Studio token template never draws a fabricated chart when demo is false and validates series endpoint", () => {
+	const { defaults, model, render } = loadStudioModules();
+	const card = defaults.createDefault("token");
+	card.demo = false;
+	card.source = "Hyperliquid";
+	card.date = "2026.12.08 · 08:00 UTC";
+	card.title = "ETH 观察";
+	card.subtitle = "简短副标题";
+	card.insight = "简短观察。";
+	assert.equal(model.validateCard(card).length, 0);
+
+	for (const format of ["portrait", "square", "story", "landscape"]) {
+		const { svg } = render.layoutCard(card, { format, preview: false });
+		assert.equal(svg.includes("area-tk"), false, `token demo=false should not draw fake chart in ${format}`);
+	}
+
+	// Real series whose endpoint mismatches price must fail validation for token too
+	card.price = 5000;
+	card.series = [100, 110, 120];
+	assert.ok(model.validateCard(card).some((msg) => msg.includes("价格须等于趋势序列的最后一个点")));
+});
+
+test("Share Studio trade template reports hero and cell overflows and formats zero/leverage consistently", () => {
+	const { defaults, format, render } = loadStudioModules();
+
+	// Zero and sub-cent values avoid +$0.00 / -$0.00
+	assert.equal(format.signedMoney(0), "$0.00");
+	assert.equal(format.signedMoney(-0.001), "$0.00");
+	assert.equal(format.signedMoney(0.001), "$0.00");
+	assert.equal(format.signedMoney(12.34), "+$12.34");
+	assert.equal(format.signedMoney(-12.34), "−$12.34");
+
+	// Tiny positive PnL/ROE that rounds to 0.00% / $0.00 must render in neutral text color, not green
+	const tiny = defaults.createDefault("trade");
+	tiny.trade.entry = 10000;
+	tiny.trade.exit = 10000.001;
+	tiny.trade.quantity = 1;
+	tiny.trade.leverage = 3.25;
+	tiny.trade.fees = 0;
+	tiny.trade.funding = 0;
+	const tinySvg = render.layoutCard(tiny, { format: "portrait", appearance: "brand", preview: false }).svg;
+	assert.match(tinySvg, />3\.25×</);
+	assert.match(tinySvg, /fill="#F4F8F4" data-figure="true"[^>]*>0\.00%</);
+	assert.match(tinySvg, /净盈亏<\/text><text[^>]*fill="#F4F8F4"[^>]*>\$0\.00</);
+
+	// Oversized hero PnL must emit both overflow issue and data-truncated="true"
+	const hugeHero = defaults.createDefault("trade");
+	hugeHero.heroMetric = "pnl";
+	hugeHero.trade.entry = 100000000;
+	hugeHero.trade.exit = 200000000;
+	hugeHero.trade.quantity = 10000;
+	const heroRes = render.layoutCard(hugeHero, { format: "landscape", preview: false });
+	assert.ok(heroRes.issues.some((i) => i.field === "heroMetric" && i.kind === "overflow"));
+	assert.match(heroRes.svg, /data-field="heroMetric" data-truncated="true"/);
+
+	// Oversized cell value (fees) must also emit a layoutCard overflow issue
+	const hugeFees = defaults.createDefault("trade");
+	hugeFees.trade.fees = 123456789012;
+	const feesRes = render.layoutCard(hugeFees, { format: "portrait", preview: false });
+	assert.ok(feesRes.issues.some((i) => i.kind === "overflow"));
+});
+
+test("Share Studio checks landscape left-column height, aligns header with anchor=end, and uses canonical viewBoxes", () => {
+	const { defaults, render } = loadStudioModules();
+
+	const tallLandscape = defaults.createDefault("token");
+	tallLandscape.title = "第一行很长主标题\n第二行很长主标题\n第三行很长主标题\n第四行主标题";
+	tallLandscape.subtitle = "第一行副标题内容测试长度表现\n第二行副标题内容测试长度表现\n第三行副标题内容测试长度表现";
+	const res = render.layoutCard(tallLandscape, { format: "landscape", preview: false });
+	assert.ok(res.issues.some((i) => i.field === "layout" && i.kind === "overflow"));
+
+	const marketSvg = render.layoutCard(defaults.createDefault("market"), { format: "portrait", preview: false }).svg;
+	assert.match(marketSvg, /viewBox="90 75 1244 330"/);
+	assert.match(marketSvg, /text-anchor="end" letter-spacing="2\.5">MARKET INSIGHT<\/text>/);
+
+	const annSvg = render.layoutCard(defaults.createDefault("announcement"), { format: "portrait", preview: false }).svg;
+	assert.match(annSvg, /viewBox="290 183\.592 472 631"/);
+});
+
+test("Share Studio UI escapes dynamic unit text, avoids clipping, scopes license header, and uses theme PNG fill", () => {
+	assert.match(STUDIO_HTML, /<span class="ss-count">\$\{esc\(o\.unit\)\}<\/span>/);
+	assert.match(STUDIO_HTML, /\.ss-stage\{display:flex;flex-direction:column;min-width:0;min-height:0;overflow:auto\}/);
+	assert.match(STUDIO_HTML, /ctx\.fillStyle = \(options\.appearance \?\? 'brand'\) === 'paper' \? '#F5F4EE' : '#0A3038'/);
+	assert.match(STUDIO_HTML, /Third-party license notices: the Apache License 2\.0 and MIT notices below apply/);
+	assert.equal(STUDIO_HTML.includes("choiceOnRaised"), false);
+	assert.equal(STUDIO_HTML.includes("lockupLight"), false);
+});

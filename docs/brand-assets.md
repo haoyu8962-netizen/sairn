@@ -124,7 +124,7 @@
 |---|---|
 | `pnpm brand:check` | 上面的静态文件与动效导出、几何模块与同步的公共文件是否最新、图标 PNG 的尺寸与不透明度；同时校验 `brand.json` 的结构（域名小写、子域名属于同一顶级域、邮箱使用主域名、主机不重复；`websiteColors.*.marketingAccent` 等于 `logo.*.choice`），以及官网 `--marketing-accent` 与两个氛围光令牌取自它、共享 UI 与终端不定义它 |
 | `pnpm brand:sync` | 重新生成 Logo 几何、状态动效模块与样式，复制公共文件，然后执行同样的检查；不会重新导出 `brand/loader`、`brand/loader-supplement/glyphs`、`brand/tokens`（用 `pnpm brand:export-motion`）或重新派生图标与邮件 Logo（用 `pnpm brand:derive-icons`） |
-| `node --test tests/brand-cross-app.test.mjs` | `packages/ui`、终端、官网三份样式表的品牌色等于 `brand.json`；官网营销强调色等于 `websiteColors.dark.marketingAccent` 且只在官网定义 |
+| `node --test tests/brand-cross-app.test.mjs tests/brand-tools.test.mjs` | `packages/ui`、终端、官网三份样式表的品牌色等于 `brand.json`；官网营销强调色等于 `websiteColors.dark.marketingAccent` 且只在官网定义；`brand/tools/` 与导出的 `sairn-motion.js` 的回归契约 |
 | `pnpm test:brand` | 以上两项、OG 卡、终端品牌契约测试与官网测试 |
 | `pnpm brand:export-motion`、`node scripts/brand-export-motion.mjs --check` | 重新导出动效与补充符号，并确认导出可以复现（需要 Chromium，不在 CI 中运行） |
 | `pnpm --dir apps/terminal test:browser:brand-surfaces` | 真实浏览器中的品牌表面填色与动画；`BRAND_SURFACES_ENGINES=webkit,firefox`（Firefox 另需 `BRAND_SURFACES_FIREFOX` 指向可执行文件）加测其他引擎 |

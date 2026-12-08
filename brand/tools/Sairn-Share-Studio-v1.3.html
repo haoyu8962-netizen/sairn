@@ -1,5 +1,9 @@
 <!doctype html>
 <!--
+Third-party license notices: the Apache License 2.0 and MIT notices below apply
+to the vendored QR code encoder (qrcode-terminal / QRCode for JavaScript)
+bundled inside this file, not to Sairn brand assets or Share Studio code.
+
 Apache License
                            Version 2.0, January 2004
                         http://www.apache.org/licenses/
@@ -291,16 +295,16 @@ Located in ./vendor/QRCode
 .sairn-studio .ss-template .ss-badge{display:inline-block;margin-left:6px;vertical-align:1px;padding:0 5px;border-radius:5px;background:var(--danger-soft);color:var(--danger);font-size:var(--f11);font-style:normal;font-weight:600;line-height:18px;white-space:nowrap}
 .sairn-studio .ss-template .ss-badge.is-need{background:#F6ECDD;color:#7A4B12}
 /* stage */
-.sairn-studio .ss-stage{display:flex;flex-direction:column;min-width:0}
+.sairn-studio .ss-stage{display:flex;flex-direction:column;min-width:0;min-height:0;overflow:auto}
 .sairn-studio .ss-stage-bar{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 16px;border-bottom:1px solid var(--line);flex-wrap:wrap}
 .sairn-studio .ss-stage-bar .ss-group{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
 .sairn-studio .ss-canvas-area{flex:1;display:flex;flex-direction:column;align-items:center;gap:14px;padding:18px 24px;background:#EEF1EB;background-image:radial-gradient(#C3CFCA66 .8px,transparent .8px);background-size:12px 12px}
 .sairn-studio .ss-canvas-top,.sairn-studio .ss-canvas-bottom{width:100%;display:flex;align-items:center;justify-content:space-between;gap:12px;font-size:var(--f12);color:var(--muted);flex-wrap:wrap}
 .sairn-studio .ss-check{display:inline-flex;align-items:center;gap:6px;cursor:pointer;font-size:var(--f12);color:var(--muted)}
 .sairn-studio .ss-check input{width:15px;height:15px;accent-color:var(--accent);margin:0}
-.sairn-studio .ss-canvas-wrap{position:relative;width:min(100%,500px);width:min(100%,500px,max(300px,calc((100svh - 240px) * 4 / 5)));margin:auto 0;box-shadow:0 10px 30px #08262E1F;line-height:0;border-radius:2px;overflow:hidden}
-.sairn-studio .ss-canvas-wrap[data-format=square]{width:min(100%,560px);width:min(100%,560px,max(300px,calc(100svh - 240px)))}
-.sairn-studio .ss-canvas-wrap[data-format=story]{width:min(100%,370px);width:min(100%,370px,max(240px,calc((100svh - 240px) * 9 / 16)))}
+.sairn-studio .ss-canvas-wrap{position:relative;width:min(100%,500px);width:min(100%,500px,max(280px,calc((100svh - 280px) * 4 / 5)));margin:auto 0;box-shadow:0 10px 30px #08262E1F;line-height:0;border-radius:2px;overflow:hidden}
+.sairn-studio .ss-canvas-wrap[data-format=square]{width:min(100%,560px);width:min(100%,560px,max(280px,calc(100svh - 280px)))}
+.sairn-studio .ss-canvas-wrap[data-format=story]{width:min(100%,370px);width:min(100%,370px,max(220px,calc((100svh - 280px) * 9 / 16)))}
 .sairn-studio .ss-canvas-wrap[data-format=landscape]{width:min(100%,720px)}
 .sairn-studio .ss-card-host>svg{width:100%;height:auto}
 .sairn-studio .ss-card-host{transition:opacity .15s}
@@ -462,9 +466,7 @@ function cardPalette(appearance = 'brand', pnl = 'green-up') {
         text: th.text.primary, muted: th.text.secondary, onAccent: th.text['on-accent'],
         signal: th.brand.signal, choice: th.brand.choice, wordmark: th.brand.wordmark,
         success: th.status.success, error: th.status.error, pending: th.status.pending,
-        up: th.pnl[conv.up], down: th.pnl[conv.down],
-        // choice colour is only used for text on raised surfaces in dark mode (light: 4.36:1)
-        choiceOnRaised: appearance === 'paper' ? th.text.primary : th.brand.choice,
+        up: th.pnl[conv.up], down: th.pnl[conv.down]
     };
 }
 },
@@ -510,7 +512,7 @@ function frame(format) {
 "/lib/brand.js":function(module,exports,require){
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
-exports.TOKENS = exports.BRAND = void 0;
+exports.BRAND = void 0;
 // Exact paths from the approved A / Signal Gate brand kit. Do not redraw.
 exports.BRAND = {
     "paths": [
@@ -536,23 +538,8 @@ exports.BRAND = {
             "fill": "#FFFFFF",
             "d": "M477.09595985836467 404.9430315251632C535.0759345763008 404.9430315251632 566.2651623556044 373.7538037458596 566.2651623556044 334.1674761798205C566.2651623556044 292.98170103535546 533.476486997875 277.78694904031016 503.8867067969972 266.59081599132935C479.89499312060985 257.79385430998735 459.5020364956806 251.7959258908905 459.5020364956806 235.40158821202579C459.5020364956806 222.6060075846192 469.09872196623553 213.80904590327717 489.4916785911648 213.80904590327717C505.8860162700295 213.80904590327717 521.4806301596813 221.8062837954063 537.4751059439395 233.00241684438706L563.8659909879657 197.41470822441246C545.4723438360686 183.01968001858006 520.2810444758619 169.824237496567 487.892231012739 169.824237496567C436.7099085031126 169.824237496567 404.32109503998964 198.21443201362538 404.32109503998964 238.200621474271C404.32109503998964 275.7876395672779 435.9101847138997 292.98170103535546 464.3003792309581 303.7779721897298C487.892231012739 312.97479576567827 511.0842208999134 320.5721717632009 511.0842208999134 337.3663713366721C511.0842208999134 351.36153764789805 501.087673534752 360.958223118453 478.69540743679045 360.958223118453C457.5027270226483 360.958223118453 438.7092179761449 351.76139954250453 418.7161232458221 336.5666475474592L391.9253763071895 373.7538037458596C414.31764240515105 392.1474508977566 447.10631776288045 404.9430315251632 477.09595985836467 404.9430315251632ZM664.6311884287925 404.9430315251632C690.6222115782123 404.9430315251632 713.0144776761738 392.5473127923631 732.2078486172836 375.35325132428545H734.2071580903159L738.2057770363805 399.3449650006728H786.1892043891553V268.5901254643617C786.1892043891553 203.81249853811576 756.9992860828839 169.824237496567 700.2188970487671 169.824237496567C665.0310503233991 169.824237496567 633.0420987548825 183.4195419131865 607.0510756054629 199.41401769744476L627.8438941249985 238.60048336887743C648.6367126445343 226.2047646360773 668.6298073748571 217.00794106012881 689.4226258943929 217.00794106012881C717.0130966222383 217.00794106012881 726.6097820927932 233.80214063359998 727.4095058820062 255.79454483695505C637.4405795955536 265.39123030751 598.6539758187273 290.58252966771676 598.6539758187273 338.166095125885C598.6539758187273 376.5528370081048 624.644998968147 404.9430315251632 664.6311884287925 404.9430315251632ZM684.2244212645089 358.95891364542075C667.0303597964313 358.95891364542075 654.6346410636311 351.36153764789805 654.6346410636311 333.767614285214C654.6346410636311 313.37465766028475 672.6284263209217 298.5797675598459 727.4095058820062 292.18197724614254V336.96650944206567C713.4143395707802 350.9616757532916 701.01862083798 358.95891364542075 684.2244212645089 358.95891364542075ZM844.9689028963043 399.3449650006728H903.7486014034532V175.42230402105739H844.9689028963043V399.3449650006728ZM874.558683097182 139.0348716118699C894.5517778275048 139.0348716118699 908.5469441387309 126.63915287906974 908.5469441387309 107.04592004335336C908.5469441387309 87.85254910224347 894.5517778275048 75.05696847483688 874.558683097182 75.05696847483688C853.7658645776463 75.05696847483688 840.5704220556332 87.85254910224347 840.5704220556332 107.04592004335336C840.5704220556332 126.63915287906974 853.7658645776463 139.0348716118699 874.558683097182 139.0348716118699ZM965.3273331728476 399.3449650006728H1024.1070316799967V265.7910922021165C1036.9026123074032 233.40227873899352 1057.695430826939 221.8062837954063 1074.8894922950165 221.8062837954063C1084.4861777655715 221.8062837954063 1090.8839680792748 223.00586947922565 1098.881205971404 225.4050408468644L1108.477891441959 174.62258023184447C1102.0801011282556 171.82354696959928 1094.8825870253393 169.824237496567 1082.4868682925392 169.824237496567C1059.2948784053647 169.824237496567 1035.3031647289774 185.81871328082525 1018.9088270501127 215.00863158709654H1017.7092413662933L1013.3107605256223 175.42230402105739H965.3273331728476V399.3449650006728ZM1138.4675335374432 399.3449650006728H1197.247232044592V245.3981355771872C1213.6415697234568 229.0037978983225 1225.6374265616505 220.20683621698046 1243.631211818941 220.20683621698046C1265.6236160222961 220.20683621698046 1275.220301492851 232.20269305517414 1275.220301492851 266.99067788593584V399.3449650006728H1334.0V259.7931637830196C1334.0 203.4126366435093 1313.2071814804644 169.824237496567 1264.8238922330831 169.824237496567C1234.4343882429926 169.824237496567 1211.6422602504244 185.81871328082525 1192.0490274147082 205.01208422193514H1190.8494417308889L1186.4509608902179 175.42230402105739H1138.4675335374432V399.3449650006728Z"
         }
-    ],
-    "lockupLight": [
-        {
-            "fill": "#176B64",
-            "d": "M90.0 85.62335534286787C90.0 75.16041566883442 94.1851758696134 72.54468075032605 103.07867459254183 77.2530036036411L194.6293967403345 126.42882007159832C202.9997484795613 131.13714292491338 207.18492434917468 137.93805371303512 207.18492434917468 147.8778464033669V293.3127078724319C207.18492434917468 303.77564754646534 202.9997484795613 311.6228523019904 194.6293967403345 316.85432213900714L103.07867459254183 368.6458735254727C94.1851758696134 373.87734336248946 90.0 371.2616084439811 90.0 360.79866876994765V85.62335534286787Z"
-        },
-        {
-            "fill": "#99621F",
-            "d": "M325.41614266575266 144.73896450115686C334.30964138868114 139.50749466414015 336.9253763071895 142.64637656635017 336.9253763071895 153.6324632240853V393.23378175945135C336.9253763071895 404.21986841718643 333.7864944049794 407.8818973030982 325.41614266575266 402.65042746608145L253.22185891492185 358.18293385143926C244.8515071756951 352.9514640144225 240.66633130608173 345.10425925889746 240.66633130608173 334.641319584864V211.17863143126928C240.66633130608173 200.71569175723585 244.8515071756951 193.39163398541243 253.22185891492185 188.1601641483957L325.41614266575266 144.73896450115686Z"
-        },
-        {
-            "fill": "#08262E",
-            "d": "M477.09595985836467 404.9430315251632C535.0759345763008 404.9430315251632 566.2651623556044 373.7538037458596 566.2651623556044 334.1674761798205C566.2651623556044 292.98170103535546 533.476486997875 277.78694904031016 503.8867067969972 266.59081599132935C479.89499312060985 257.79385430998735 459.5020364956806 251.7959258908905 459.5020364956806 235.40158821202579C459.5020364956806 222.6060075846192 469.09872196623553 213.80904590327717 489.4916785911648 213.80904590327717C505.8860162700295 213.80904590327717 521.4806301596813 221.8062837954063 537.4751059439395 233.00241684438706L563.8659909879657 197.41470822441246C545.4723438360686 183.01968001858006 520.2810444758619 169.824237496567 487.892231012739 169.824237496567C436.7099085031126 169.824237496567 404.32109503998964 198.21443201362538 404.32109503998964 238.200621474271C404.32109503998964 275.7876395672779 435.9101847138997 292.98170103535546 464.3003792309581 303.7779721897298C487.892231012739 312.97479576567827 511.0842208999134 320.5721717632009 511.0842208999134 337.3663713366721C511.0842208999134 351.36153764789805 501.087673534752 360.958223118453 478.69540743679045 360.958223118453C457.5027270226483 360.958223118453 438.7092179761449 351.76139954250453 418.7161232458221 336.5666475474592L391.9253763071895 373.7538037458596C414.31764240515105 392.1474508977566 447.10631776288045 404.9430315251632 477.09595985836467 404.9430315251632ZM664.6311884287925 404.9430315251632C690.6222115782123 404.9430315251632 713.0144776761738 392.5473127923631 732.2078486172836 375.35325132428545H734.2071580903159L738.2057770363805 399.3449650006728H786.1892043891553V268.5901254643617C786.1892043891553 203.81249853811576 756.9992860828839 169.824237496567 700.2188970487671 169.824237496567C665.0310503233991 169.824237496567 633.0420987548825 183.4195419131865 607.0510756054629 199.41401769744476L627.8438941249985 238.60048336887743C648.6367126445343 226.2047646360773 668.6298073748571 217.00794106012881 689.4226258943929 217.00794106012881C717.0130966222383 217.00794106012881 726.6097820927932 233.80214063359998 727.4095058820062 255.79454483695505C637.4405795955536 265.39123030751 598.6539758187273 290.58252966771676 598.6539758187273 338.166095125885C598.6539758187273 376.5528370081048 624.644998968147 404.9430315251632 664.6311884287925 404.9430315251632ZM684.2244212645089 358.95891364542075C667.0303597964313 358.95891364542075 654.6346410636311 351.36153764789805 654.6346410636311 333.767614285214C654.6346410636311 313.37465766028475 672.6284263209217 298.5797675598459 727.4095058820062 292.18197724614254V336.96650944206567C713.4143395707802 350.9616757532916 701.01862083798 358.95891364542075 684.2244212645089 358.95891364542075ZM844.9689028963043 399.3449650006728H903.7486014034532V175.42230402105739H844.9689028963043V399.3449650006728ZM874.558683097182 139.0348716118699C894.5517778275048 139.0348716118699 908.5469441387309 126.63915287906974 908.5469441387309 107.04592004335336C908.5469441387309 87.85254910224347 894.5517778275048 75.05696847483688 874.558683097182 75.05696847483688C853.7658645776463 75.05696847483688 840.5704220556332 87.85254910224347 840.5704220556332 107.04592004335336C840.5704220556332 126.63915287906974 853.7658645776463 139.0348716118699 874.558683097182 139.0348716118699ZM965.3273331728476 399.3449650006728H1024.1070316799967V265.7910922021165C1036.9026123074032 233.40227873899352 1057.695430826939 221.8062837954063 1074.8894922950165 221.8062837954063C1084.4861777655715 221.8062837954063 1090.8839680792748 223.00586947922565 1098.881205971404 225.4050408468644L1108.477891441959 174.62258023184447C1102.0801011282556 171.82354696959928 1094.8825870253393 169.824237496567 1082.4868682925392 169.824237496567C1059.2948784053647 169.824237496567 1035.3031647289774 185.81871328082525 1018.9088270501127 215.00863158709654H1017.7092413662933L1013.3107605256223 175.42230402105739H965.3273331728476V399.3449650006728ZM1138.4675335374432 399.3449650006728H1197.247232044592V245.3981355771872C1213.6415697234568 229.0037978983225 1225.6374265616505 220.20683621698046 1243.631211818941 220.20683621698046C1265.6236160222961 220.20683621698046 1275.220301492851 232.20269305517414 1275.220301492851 266.99067788593584V399.3449650006728H1334.0V259.7931637830196C1334.0 203.4126366435093 1313.2071814804644 169.824237496567 1264.8238922330831 169.824237496567C1234.4343882429926 169.824237496567 1211.6422602504244 185.81871328082525 1192.0490274147082 205.01208422193514H1190.8494417308889L1186.4509608902179 175.42230402105739H1138.4675335374432V399.3449650006728Z"
-        }
     ]
 };
-exports.TOKENS = { teal: "#0A3038", mint: "#86E5D3", amber: "#E6B766", paper: "#F5F4EE", ink: "#08262E", slate: "#536C70" };
 
 },
 "/lib/typeset.js":function(module,exports,require){
@@ -884,8 +871,11 @@ function formatQuantity(n) {
 }
 function num(n, d = 2) { return new Intl.NumberFormat('en-US', { minimumFractionDigits: d, maximumFractionDigits: d }).format(n); }
 function money(n, d = 2) { return '$' + num(Math.abs(n), d); }
-/** +$297.60 / −$12.40 (true minus sign). */
-function signedMoney(n, d = 2) { return (n < 0 ? MINUS : '+') + money(n, d); }
+/** +$297.60 / −$12.40 (true minus sign). Values rounding to $0.00 print without a sign. */
+function signedMoney(n, d = 2) {
+    if (Math.abs(n) < 0.5 * Math.pow(10, -d)) return money(0, d);
+    return (n < 0 ? MINUS : '+') + money(n, d);
+}
 /** +5.24% / −3.10%. Values within ±0.005 print as 0.00% without a sign. */
 function pct(n, d = 2) {
     if (Math.abs(n) < 0.5 * Math.pow(10, -d)) return num(0, d) + '%';
@@ -1010,7 +1000,7 @@ function validateCardFields(value) {
     if (d.demo === false) {
         if (typeof d.source !== 'string' || !d.source.trim() || /演示|示例|Design Lab/i.test(d.source)) err('source', '关闭示例标记前，填写真实来源。');
         if (typeof d.date !== 'string' || !d.date.trim()) err('date', '关闭示例标记前，填写时间。');
-        if (d.template === 'market' && Array.isArray(d.series) && d.series.length >= 2 && typeof d.price === 'number' && Math.abs(d.series[d.series.length - 1] - d.price) > Math.max(1e-14, Math.abs(d.price) * 1e-8))
+        if ((d.template === 'market' || d.template === 'token') && Array.isArray(d.series) && d.series.length >= 2 && typeof d.price === 'number' && Math.abs(d.series[d.series.length - 1] - d.price) > Math.max(1e-14, Math.abs(d.price) * 1e-8))
             err('price', '价格须等于趋势序列的最后一个点。');
     }
     if (!out.length) try { tradeMetrics(d); } catch (e) { err('trade', e.message); }
@@ -2213,7 +2203,7 @@ function textLines(lines, x, y, size, fill, o = {}) {
     const cont = lines.cont || [];
     let s = '';
     lines.forEach((line, i) => {
-        const a = [`x="${r(anchor === 'end' && tracking ? x + tracking : x)}"`, `y="${r(y + i * step + off)}"`, `font-size="${size}"`];
+        const a = [`x="${r(x)}"`, `y="${r(y + i * step + off)}"`, `font-size="${size}"`];
         if (weight !== 400) a.push(`font-weight="${weight}"`);
         a.push(`fill="${fill}"`);
         if (anchor !== 'start') a.push(`text-anchor="${anchor}"`);
@@ -2238,12 +2228,12 @@ function figure(str, x, y, size, fill, o = {}) {
 function brandMark(x, y, w, h, appearance = 'brand', opacity = 1) {
     const P = tokens_1.cardPalette(appearance);
     const fills = [P.signal, P.choice];
-    return `<svg x="${r(x)}" y="${r(y)}" width="${r(w)}" height="${r(h)}" viewBox="260 170 530 660"${opacity !== 1 ? ` opacity="${opacity}"` : ''} aria-hidden="true">${brand_1.BRAND.paths.map((p, i) => `<path fill="${fills[i]}" d="${p.d}"/>`).join('')}</svg>`;
+    return `<svg x="${r(x)}" y="${r(y)}" width="${r(w)}" height="${r(h)}" viewBox="290 183.592 472 631"${opacity !== 1 ? ` opacity="${opacity}"` : ''} aria-hidden="true">${brand_1.BRAND.paths.map((p, i) => `<path fill="${fills[i]}" d="${p.d}"/>`).join('')}</svg>`;
 }
 function brandLockup(x, y, w, h, appearance = 'brand') {
     const P = tokens_1.cardPalette(appearance);
     const fills = [P.signal, P.choice, P.wordmark];
-    return `<svg x="${r(x)}" y="${r(y)}" width="${r(w)}" height="${r(h)}" viewBox="84 64 1260 352" aria-hidden="true">${brand_1.BRAND.lockupDark.map((p, i) => `<path fill="${fills[i]}" d="${p.d}"/>`).join('')}</svg>`;
+    return `<svg x="${r(x)}" y="${r(y)}" width="${r(w)}" height="${r(h)}" viewBox="90 75 1244 330" aria-hidden="true">${brand_1.BRAND.lockupDark.map((p, i) => `<path fill="${fills[i]}" d="${p.d}"/>`).join('')}</svg>`;
 }
 function uiIcon(name, size = 20) {
     const icons = {
@@ -2278,12 +2268,12 @@ function sampleSeries(price, change) {
     const amp = Math.max(price * .008, Math.abs(price - start));
     return wave.map((v, i) => start + (price - start) * i / (wave.length - 1) + (v - i / (wave.length - 1)) * amp);
 }
-function dirColor(C, v) { return v > 0 ? C.P.up : v < 0 ? C.P.down : C.P.text; }
+function dirColor(C, v, eps = 0.005) { return Math.abs(v) < eps ? C.P.text : v > 0 ? C.P.up : C.P.down; }
 /* ---------- header / heading / footer ---------- */
 function header(C) {
     const { F, P, d, format, sp } = C;
     const tpl = types_1.TEMPLATES.find(t => t.id === d.template);
-    const lockH = sp.lock, lockW = lockH * 1260 / 352;
+    const lockH = sp.lock, lockW = lockH * 1244 / 330;
     const L = 28, lh = 1.25, tr = 2.5;
     const enW = TS.measure(tpl.en, L, 600, tr);
     let s = '';
@@ -2294,14 +2284,14 @@ function header(C) {
         const dateW = TS.measure(date.text, L);
         s += brandLockup(F.x, F.top, lockW, lockH, C.appearance);
         s += textLines([date.text], F.x + F.w, rowY, L, P.muted, { anchor: 'end', lh, field: 'date', truncated: date.overflow > 0 }).svg;
-        s += textLines([tpl.en], F.x + F.w - dateW - 28 - enW + tr, rowY, L, P.choice, { weight: 600, tracking: tr, lh }).svg;
+        s += textLines([tpl.en], F.x + F.w - dateW - 28, rowY, L, P.choice, { anchor: 'end', weight: 600, tracking: tr, lh }).svg;
         return { svg: s, bottom: F.top + lockH };
     }
     const blockH = L * lh * 2, hH = Math.max(lockH, blockH), y0 = F.top + (hH - blockH) / 2;
     const date = TS.fitLine(d.date, { max: F.w - lockW - 48, size: L });
     if (date.overflow) C.over('date', date.overflow);
     s += brandLockup(F.x, F.top + (hH - lockH) / 2, lockW, lockH, C.appearance);
-    s += textLines([tpl.en], F.x + F.w - enW + tr, y0, L, P.choice, { weight: 600, tracking: tr, lh }).svg;
+    s += textLines([tpl.en], F.x + F.w, y0, L, P.choice, { anchor: 'end', weight: 600, tracking: tr, lh }).svg;
     s += textLines([date.text], F.x + F.w, y0 + L * lh, L, P.muted, { anchor: 'end', lh, field: 'date', truncated: date.overflow > 0 }).svg;
     return { svg: s, bottom: F.top + hH };
 }
@@ -2338,7 +2328,7 @@ function footer(C) {
             const lf = TS.fitLine(link, { max: 380, size: L, weight: 600 });
             if (lf.overflow) C.over('qrUrl', lf.overflow);
             rightW = TS.measure(lf.text, L, 600) + 40;
-            s += textLines([lf.text], F.x + F.w, F.bottom - L * 1.3, L, P.signal, { anchor: 'end', weight: 600 }).svg;
+            s += textLines([lf.text], F.x + F.w, F.bottom - L * 1.3, L, P.signal, { anchor: 'end', weight: 600, field: 'qrUrl', truncated: lf.overflow > 0 }).svg;
         }
         const lg = TS.fitPhrases(legalParts(d), { max: F.w - rightW, size: L, maxLines: 2 });
         if (lg.overflow) C.over('source', lg.overflow);
@@ -2385,12 +2375,13 @@ function qrBlock(C, x, y, size) {
 function chart(C, x, y, w, h, o = {}) {
     const { d, P } = C;
     const pts = d.series.length >= 2 ? d.series : sampleSeries(d.price, d.changePct);
-    const color = o.color || (d.changePct > 0 ? P.up : d.changePct < 0 ? P.down : P.muted);
+    const color = o.color || (Math.abs(d.changePct) < 0.005 ? P.muted : d.changePct > 0 ? P.up : P.down);
     let s = '', top = y;
     if (o.labels !== false) {
         const L = FLOOR;
         const pair = TS.fitLine(`${d.ticker} / USD · 24H`, { max: w * 0.66, size: L });
-        s += textLines([pair.text], x, y, L, P.muted).svg;
+        if (pair.overflow) C.over('ticker', pair.overflow);
+        s += textLines([pair.text], x, y, L, P.muted, { field: 'ticker', truncated: pair.overflow > 0 }).svg;
         if (d.demo) s += textLines(['示例走势'], x + w, y, L, P.muted, { anchor: 'end' }).svg;
         top += L * 1.3 + 22;
     }
@@ -2459,7 +2450,7 @@ function imageBox(C, img, x, y, w, h, align = 'start', key = 'img') {
     const iy = y + (h - ih) / 2;
     const cid = `${C.id}-${key}`;
     return `<defs><clipPath id="${cid}"><rect x="${r(ix)}" y="${r(iy)}" width="${r(iw)}" height="${r(ih)}" rx="24"/></clipPath></defs>`
-        + `<image href="${img.src}" x="${r(ix)}" y="${r(iy)}" width="${r(iw)}" height="${r(ih)}" preserveAspectRatio="xMidYMid slice" clip-path="url(#${cid})" data-image="true"/>`
+        + `<image xmlns:xlink="http://www.w3.org/1999/xlink" href="${img.src}" xlink:href="${img.src}" x="${r(ix)}" y="${r(iy)}" width="${r(iw)}" height="${r(ih)}" preserveAspectRatio="xMidYMid slice" clip-path="url(#${cid})" data-image="true"/>`
         + rect(ix, iy, iw, ih, 24, 'none', P.lineStrong, 2);
 }
 /** Height an image takes at width w (capped at maxH). */
@@ -2469,7 +2460,7 @@ function illustration(C, x, y, w, h) {
     const { P, d } = C;
     const pad = Math.round(Math.max(22, Math.min(36, w * 0.06)));
     let s = rect(x, y, w, h, 28, P.raised, P.line);
-    const mh = 30, mw = mh * 530 / 660;
+    const mh = 30, mw = mh * 472 / 631;
     s += brandMark(x + pad, y + pad, mw, mh, C.appearance);
     s += rect(x + pad + mw + 18, y + pad + 9, Math.min(160, w * 0.26), 12, 6, P.muted, 'none', 0, 'opacity=".45"');
     s += rect(x + w - pad - Math.min(110, w * 0.2), y + pad + 3, Math.min(110, w * 0.2), 24, 12, P.signal, 'none', 0, 'opacity=".9"');
@@ -2575,10 +2566,11 @@ function tokenBody(C, b) {
     const stackH = statH + gap + boxH;
     C.need(stackH, b.h);
     let s = '';
+    const noSeries = !d.demo && d.series.length < 2;
     const spare = b.h - stackH, chartGap = format === 'story' ? 56 : 40, cap = format === 'story' ? 520 : 360;
     const chartH = Math.min(spare - chartGap, cap);
     let top = b.y + b.h - stackH;
-    if (chartH >= 100) {
+    if (!noSeries && chartH >= 100) {
         const offset = (spare - chartGap - chartH) / 2;
         s += chart(C, b.x, b.y + offset, b.w, chartH, { key: 'tk', labels: chartH >= 180 });
         top -= offset;
@@ -2605,11 +2597,11 @@ function tradeBody(C, b) {
     const caption = { roe: '收益率 · 杠杆后 · 已扣费用', unlevered: '收益率 · 未加杠杆 · 已扣费用', pnl: '净盈亏 · USD · 已扣费用' }[heroMetric];
     const money = v => hide ? MASK : [fmt.formatPrice(v), fmt.compactPrice(v)];
     const row1 = [
-        heroMetric === 'pnl' ? ['收益率', fmt.pct(m.roe), dirColor(C, m.roe)] : ['净盈亏', hide ? MASK : fmt.signedMoney(m.net), hide ? null : dirColor(C, m.net)],
-        ['开仓价格', money(t.entry)], ['平仓价格', money(t.exit)]
+        heroMetric === 'pnl' ? ['收益率', fmt.pct(m.roe), dirColor(C, m.roe), 'heroMetric'] : ['净盈亏', hide ? MASK : fmt.signedMoney(m.net), hide ? null : dirColor(C, m.net), 'heroMetric'],
+        ['开仓价格', money(t.entry), null, 'trade.entry'], ['平仓价格', money(t.exit), null, 'trade.exit']
     ];
-    const row2 = [['价格变动', fmt.pct(m.move)], ['持仓数量', hide ? MASK : [fmt.formatQuantity(t.quantity) + ' ' + d.ticker, fmt.formatQuantity(t.quantity)]], ['持仓时长', t.duration, null, 'trade.duration']];
-    const row3 = [['交易费用', hide ? MASK : fmt.money(t.fees)], ['资金费', hide ? MASK : (t.funding === 0 ? '$0.00' : fmt.signedMoney(-t.funding))], ['初始保证金', hide ? MASK : fmt.money(m.initialMargin)]];
+    const row2 = [['价格变动', fmt.pct(m.move), null, 'trade.exit'], ['持仓数量', hide ? MASK : [fmt.formatQuantity(t.quantity) + ' ' + d.ticker, fmt.formatQuantity(t.quantity)], null, 'trade.quantity'], ['持仓时长', t.duration, null, 'trade.duration']];
+    const row3 = [['交易费用', hide ? MASK : fmt.money(t.fees), null, 'trade.fees'], ['资金费', hide ? MASK : (Math.abs(t.funding) < 0.005 ? '$0.00' : fmt.signedMoney(-t.funding)), null, 'trade.funding'], ['初始保证金', hide ? MASK : fmt.money(m.initialMargin), null, 'trade.leverage']];
     const inner = b.w - pad * 2;
     // natural heights
     const badgeH = 56, gapA = sq ? 20 : 26, capH = FLOOR * 1.3, gapB = sq ? 18 : 24, rowGap = sq ? 18 : 22;
@@ -2638,13 +2630,14 @@ function tradeBody(C, b) {
         if (extra > 0) { const grow = Math.min(heroMax - heroSize, extra / CAP * 0.6); heroSize += grow; h += grow * CAP; }
     }
     const hero = TS.fitLine(heroStr, { max: inner, size: Math.round(heroSize), minSize: heroMin, weight: 700 });
+    if (hero.overflow) C.over('heroMetric', hero.overflow);
     heroSize = hero.size;
     const panelH = land ? b.h : Math.min(b.h, h);
     const y0 = land ? b.y : b.y + (b.h - panelH) / 2;
     let s = land ? '' : rect(b.x, y0, b.w, panelH, 28, P.raised, P.line);
     let x = b.x + pad, y = y0 + pad;
     // badges
-    const sideTxt = t.side === 'long' ? '做多' : '做空', levTxt = `${fmt.num(t.leverage, 1)}×`;
+    const sideTxt = t.side === 'long' ? '做多' : '做空', levTxt = `${new Intl.NumberFormat('en-US', { minimumFractionDigits: 1, maximumFractionDigits: 4 }).format(t.leverage)}×`;
     const fixedBadges = TS.measure(sideTxt, FLOOR, 600) + TS.measure(levTxt, FLOOR, 600) + 36 * 2 + 24;
     const room = inner - TS.measure('已平仓', FLOOR) - 20 - fixedBadges - 12;
     const perp = `${d.ticker}-PERP`;
@@ -2653,7 +2646,7 @@ function tradeBody(C, b) {
     const b3 = badge(C, levTxt, x + b1.w + b2.w + 24, y, {}); s += b3.svg;
     s += textLines(['已平仓'], x + inner, y + (badgeH - FLOOR * 1.3) / 2, FLOOR, P.muted, { anchor: 'end' }).svg;
     y += badgeH + gapA;
-    s += figure(hero.text, x - heroSize * 0.03, y, heroSize, dirColor(C, heroVal));
+    s += figure(hero.text, x - heroSize * 0.03, y, heroSize, dirColor(C, heroVal), { field: 'heroMetric', truncated: hero.overflow > 0 });
     y += CAP * heroSize + 18;
     s += textLines([caption], x, y, FLOOR, P.muted).svg;
     y += capH + 8;
@@ -2742,7 +2735,7 @@ function announcementBody(C, b) {
     const { d, P, format } = C;
     if (format === 'landscape') {
         if (d.image) return imageBox(C, d.image, b.x, b.y, b.w, b.h, 'center');
-        const mh = Math.min(b.h, 300), mw = mh * 530 / 660;
+        const mh = Math.min(b.h, 300), mw = mh * 472 / 631;
         return brandMark(b.x + (b.w - mw) / 2, b.y + (b.h - mh) / 2, mw, mh, C.appearance);
     }
     const tag = '独立终端 · AI 辅助 · 资产自托管';
@@ -2754,14 +2747,13 @@ function announcementBody(C, b) {
     if (vh < 140) { if (d.image) C.omit('image'); }
     else if (d.image) { const ih = imageHeight(d.image, b.w, vh); s += imageBox(C, d.image, b.x, b.y + (vh - ih) / 2, b.w, ih, 'center'); }
     else {
-        const mh = Math.min(vh, format === 'story' ? 640 : 460), mw = mh * 530 / 660;
+        const mh = Math.min(vh, format === 'story' ? 640 : 460), mw = mh * 472 / 631;
         s += brandMark(b.x + (b.w - mw) / 2, b.y + (vh - mh) / 2, mw, mh, C.appearance);
     }
     const cx = b.x + b.w / 2, vy = b.y + b.h - bottomH;
     const ver = TS.fitLine(d.version, { max: b.w, size: FLOOR, weight: 600, tracking: 3 });
     if (ver.overflow) C.over('version', ver.overflow);
-    const vw = TS.measure(ver.text, FLOOR, 600, 3);
-    s += textLines([ver.text], cx - vw / 2, vy, FLOOR, P.choice, { weight: 600, tracking: 3, field: 'version', truncated: ver.overflow > 0 }).svg;
+    s += textLines([ver.text], cx, vy, FLOOR, P.choice, { anchor: 'middle', weight: 600, tracking: 3, field: 'version', truncated: ver.overflow > 0 }).svg;
     s += textLines([tag], cx, vy + verH + 14, 30, P.muted, { anchor: 'middle' }).svg;
     return s;
 }
@@ -2771,6 +2763,8 @@ function inviteBody(C, b) {
     let q = land ? 220 : { portrait: 240, square: 196, story: 340 }[format];
     const codeLabel = 'INVITATION CODE';
     if (land) {
+        q = Math.min(220, Math.max(168, b.h));
+        C.need(q, b.h);
         let s = qrBlock(C, b.x + b.w - q, b.y, q);
         const lw = b.w - q - 32;
         s += textLines([codeLabel], b.x, b.y + 4, FLOOR, P.choice, { weight: 600, tracking: 2.5 }).svg;
@@ -2779,7 +2773,7 @@ function inviteBody(C, b) {
         s += figure(code.text, b.x, b.y + FLOOR * 1.3 + 22, code.size, P.text, { field: 'inviteCode', truncated: code.overflow > 0 });
         const cta = TS.fitLine(d.cta + ' →', { max: lw, size: 32, weight: 700 });
         if (cta.overflow) C.over('cta', cta.overflow);
-        s += textLines([cta.text], b.x, b.y + q - 32 * 1.3, 32, P.signal, { weight: 700 }).svg;
+        s += textLines([cta.text], b.x, b.y + q - 32 * 1.3, 32, P.signal, { weight: 700, field: 'cta', truncated: cta.overflow > 0 }).svg;
         return s;
     }
     const capH = FLOOR * 1.3, btnH = sq ? 84 : 92, gapA = sq ? 26 : 40, gapB = sq ? 22 : 32;
@@ -2793,8 +2787,8 @@ function inviteBody(C, b) {
     const stackH = blockH + gapA + codeH + gapB + btnH;
     const y0 = b.y + Math.max(0, (b.h - stackH) / 2);
     let s = '';
-    const mh = Math.min(blockH, sq ? 220 : format === 'story' ? 380 : 300), mw = mh * 530 / 660;
-    s += brandMark(b.x - 6, y0 + (blockH - mh) / 2, mw, mh, C.appearance);
+    const mh = Math.min(blockH, sq ? 220 : format === 'story' ? 380 : 300), mw = mh * 472 / 631;
+    s += brandMark(b.x, y0 + (blockH - mh) / 2, mw, mh, C.appearance);
     s += qrBlock(C, b.x + b.w - q, y0, q);
     const qcap = d.qrUrl.trim() ? '扫码下载 Sairn' : '二维码需要链接';
     const qcx = Math.min(b.x + b.w - q / 2, b.x + b.w - TS.measure(qcap, FLOOR) / 2);
@@ -2836,7 +2830,7 @@ function layoutCard(input, options = {}) {
     s += `<defs><linearGradient id="${C.id}-bg" x1="0" y1="0" x2="0" y2="1"><stop stop-color="${P.top}"/><stop offset="1" stop-color="${P.bottom}"/></linearGradient></defs>`;
     s += rect(0, 0, F.W, F.H, 0, `url(#${C.id}-bg)`);
     if (format === 'story') {
-        const mh = 760, mw = mh * 530 / 660;
+        const mh = 760, mw = mh * 472 / 631;
         s += `<g aria-hidden="true" data-decor="true">${brandMark((F.W - mw) / 2, F.safeBottom + 70, mw, mh, appearance, appearance === 'paper' ? 0.1 : 0.08)}</g>`;
     }
     const hd = header(C);
@@ -2845,9 +2839,11 @@ function layoutCard(input, options = {}) {
     if (format === 'landscape') {
         const top = hd.bottom + C.sp.afterHeader;
         const leftW = 520, gap = 48;
+        const availH = ft.top - C.sp.footerRule - top;
         const hg = heading(C, F.x, top, leftW, d.template === 'token' ? tickerRow(C, true) : null);
+        C.need(hg.h, availH);
         s += hg.svg;
-        const body = { x: F.x + leftW + gap, y: top, w: F.w - leftW - gap, h: ft.top - C.sp.footerRule - top };
+        const body = { x: F.x + leftW + gap, y: top, w: F.w - leftW - gap, h: availH };
         s += BODIES[d.template](C, body);
     }
     else {
@@ -2971,7 +2967,7 @@ async function toPng(data, options = {}, scale = 1) {
         canvas.width = width * scale; canvas.height = height * scale;
         const ctx = canvas.getContext('2d', { alpha: false });
         if (!ctx) throw new Error('无法创建 Canvas。');
-        ctx.fillStyle = '#0A3038'; ctx.fillRect(0, 0, canvas.width, canvas.height);
+        ctx.fillStyle = (options.appearance ?? 'brand') === 'paper' ? '#F5F4EE' : '#0A3038'; ctx.fillRect(0, 0, canvas.width, canvas.height);
         ctx.drawImage(image, 0, 0, canvas.width, canvas.height);
         return await new Promise((resolve, reject) => canvas.toBlob(b => b ? resolve(b) : reject(new Error('图片导出失败。')), 'image/png'));
     }
@@ -3108,7 +3104,13 @@ const layout_1 = require("./layout");
 const KEY = 'sairn.share-studio.v2', OLD_KEY = 'sairn.share-studio.v1';
 const PNL = { 'green-up': '绿涨红跌', 'red-up': '红涨绿跌' };
 let state = { version: 2, cards: (0, defaults_1.createDefaults)(), selected: 'market', format: 'portrait', appearance: 'brand', pnl: 'green-up' };
+let lastSavedCards = JSON.parse(JSON.stringify(state.cards));
 const fieldErrors = new Map();
+const getFieldErrors = (tpl = state.selected) => {
+    let m = fieldErrors.get(tpl);
+    if (!m) { m = new Map(); fieldErrors.set(tpl, m); }
+    return m;
+};
 let busy = false, view = 'editor', storage = 'ok', toastTimer = 0, formError = '', lastIssues = [];
 function restore() {
     for (const key of [KEY, OLD_KEY]) {
@@ -3117,12 +3119,20 @@ function restore() {
         if (!raw) continue;
         try {
             const v = JSON.parse(raw);
+            if (!v || typeof v !== 'object' || !v.cards || typeof v.cards !== 'object') continue;
             const cards = {};
+            let anyValid = false;
             for (const t of types_1.TEMPLATES) {
-                const d = (0, model_1.normalize)(v.cards?.[t.id]);
-                if (!d || (0, model_1.validateCard)(d).length) throw new Error('invalid');
-                cards[t.id] = (0, model_1.cleanCard)(d);
+                try {
+                    const d = (0, model_1.normalize)(v.cards[t.id]);
+                    if (!d || (0, model_1.validateCard)(d).length) throw new Error('invalid');
+                    cards[t.id] = (0, model_1.cleanCard)(d);
+                    anyValid = true;
+                } catch {
+                    cards[t.id] = (0, defaults_1.createDefault)(t.id);
+                }
             }
+            if (!anyValid) continue;
             state = {
                 version: 2, cards,
                 selected: types_1.TEMPLATES.some(t => t.id === v.selected) ? v.selected : 'market',
@@ -3130,6 +3140,7 @@ function restore() {
                 appearance: v.appearance === 'paper' ? 'paper' : 'brand',
                 pnl: v.pnl === 'red-up' ? 'red-up' : 'green-up'
             };
+            lastSavedCards = JSON.parse(JSON.stringify(cards));
             return;
         } catch { /* ignore a damaged draft */ }
     }
@@ -3141,12 +3152,20 @@ const icon = (name) => (0, render_1.uiIcon)(name);
 const esc = render_1.escapeXml;
 const len = (v) => Array.from(String(v ?? '')).length;
 function persist() {
-    if (storage === 'off') return setSave();
-    const withImages = JSON.stringify(state);
-    try { localStorage.setItem(KEY, withImages); storage = 'ok'; }
+    const safeCards = {};
+    for (const t of types_1.TEMPLATES) {
+        const d = state.cards[t.id];
+        const errs = getFieldErrors(t.id);
+        if (!errs.size && !(0, model_1.validateCard)(d).length) {
+            lastSavedCards[t.id] = JSON.parse(JSON.stringify(d));
+        }
+        safeCards[t.id] = lastSavedCards[t.id];
+    }
+    const payload = { ...state, cards: safeCards };
+    try { localStorage.setItem(KEY, JSON.stringify(payload)); storage = 'ok'; }
     catch {
         try {
-            const lite = { ...state, cards: Object.fromEntries(Object.entries(state.cards).map(([k, d]) => [k, { ...d, image: null }])) };
+            const lite = { ...payload, cards: Object.fromEntries(Object.entries(safeCards).map(([k, d]) => [k, { ...d, image: null }])) };
             localStorage.setItem(KEY, JSON.stringify(lite)); storage = 'no-images';
         } catch { storage = 'off'; }
     }
@@ -3185,11 +3204,12 @@ function glue(root) {
 const fid = (key) => 'field-' + key.replace(/\./g, '-');
 function field(key, label, value, o = {}) {
     const type = o.type || 'text', max = o.max;
-    const count = max ? `<span class="ss-count" data-count="${key}">${len(value)}/${max}</span>` : (o.unit ? `<span class="ss-count">${o.unit}</span>` : '');
+    const raw = getFieldErrors().has(key) ? getFieldErrors().get(key).raw : value;
+    const count = max ? `<span class="ss-count" data-count="${key}">${len(raw)}/${max}</span>` : (o.unit ? `<span class="ss-count">${esc(o.unit)}</span>` : '');
     const attrs = `id="${fid(key)}" data-field="${key}"${max ? ` maxlength="${max}"` : ''}${o.placeholder ? ` placeholder="${esc(o.placeholder)}"` : ''}`;
     const control = type === 'textarea'
-        ? `<textarea ${attrs} rows="${o.rows || 2}">${esc(value)}</textarea>`
-        : `<input ${attrs} type="${type === 'number' ? 'text' : type}" value="${esc(value)}"${type === 'number' ? ' inputmode="decimal" data-number="true" autocomplete="off"' : ''}${type === 'url' ? ' inputmode="url" autocomplete="off" spellcheck="false"' : ''}>`;
+        ? `<textarea ${attrs} rows="${o.rows || 2}">${esc(raw)}</textarea>`
+        : `<input ${attrs} type="${type === 'number' ? 'text' : type}" value="${esc(raw)}"${type === 'number' ? ' inputmode="decimal" data-number="true" autocomplete="off"' : ''}${type === 'url' ? ' inputmode="url" autocomplete="off" spellcheck="false"' : ''}>`;
     return `<label class="ss-field${o.full ? ' ss-full' : ''}" data-wrap="${key}"><span class="ss-field-head"><span>${label}</span>${count}</span>${control}<p class="ss-msg" data-msg="${key}"></p></label>`;
 }
 function selectField(key, label, value, opts, full = false) {
@@ -3244,11 +3264,32 @@ const { svg, issues } = layoutCard(data, {
     render();
 }
 function drawNav(bad = new Map()) {
-    $('template-nav').innerHTML = types_1.TEMPLATES.map(t => `<button type="button" class="ss-template${state.selected === t.id ? ' active' : ''}" data-template="${t.id}" aria-pressed="${state.selected === t.id}"${bad.has(t.id) ? ` title="${esc(bad.get(t.id))}"` : ''}><span class="ss-template-icon">${icon(t.icon)}</span><span><strong>${t.name}${bad.has(t.id) ? `<em class="ss-badge${/二维码链接/.test(bad.get(t.id)) ? ' is-need' : ''}" aria-hidden="true">${badge(bad.get(t.id))}</em>` : ''}</strong><small>${t.description}</small>${bad.has(t.id) ? `<span class="ss-sr">：${esc(bad.get(t.id))}</span>` : ''}</span></button>`).join('');
+    const nav = $('template-nav');
+    if (!nav.children.length) {
+        nav.innerHTML = types_1.TEMPLATES.map(t => `<button type="button" class="ss-template" data-template="${t.id}" aria-pressed="false"><span class="ss-template-icon">${icon(t.icon)}</span><span><strong>${t.name}<em class="ss-badge" aria-hidden="true" hidden></em></strong><small>${t.description}</small><span class="ss-sr" hidden></span></span></button>`).join('');
+    }
+    for (const btn of nav.querySelectorAll('[data-template]')) {
+        const id = btn.dataset.template;
+        const active = state.selected === id;
+        const reason = bad.get(id) || '';
+        btn.classList.toggle('active', active);
+        btn.setAttribute('aria-pressed', String(active));
+        if (reason) btn.setAttribute('title', reason); else btn.removeAttribute('title');
+        const b = btn.querySelector('.ss-badge');
+        if (b) {
+            b.hidden = !reason;
+            b.className = `ss-badge${reason && /二维码链接/.test(reason) ? ' is-need' : ''}`;
+            b.textContent = reason ? badge(reason) : '';
+        }
+        const sr = btn.querySelector('.ss-sr');
+        if (sr) { sr.hidden = !reason; sr.textContent = reason ? `：${reason}` : ''; }
+    }
     moreHint();
 }
 /** Why a card cannot be exported in the current format, or '' if it can. */
 function blockReason(d, prefix) {
+    const curErrs = getFieldErrors(d.template);
+    if (curErrs.size) return [...curErrs.values()][0].error;
     const errs = (0, model_1.validateCard)(d);
     if (errs.length) return errs[0];
     const a = analyse(d, prefix);
@@ -3257,14 +3298,26 @@ function blockReason(d, prefix) {
     if (h.kind === 'blocker' || h.field === 'layout') return h.message;
     return '有内容超出版面';
 }
-function segment(items, current, attr) {
-    return items.map(([v, label, extra]) => `<button type="button" data-${attr}="${v}" class="${current === v ? 'active' : ''}" aria-pressed="${current === v}">${label}${extra ? `<small>${extra}</small>` : ''}</button>`).join('');
+function mountSegment(id, items, attr) {
+    const el = $(id);
+    if (!el.children.length) {
+        el.innerHTML = items.map(([v, label, extra]) => `<button type="button" data-${attr}="${v}" aria-pressed="false">${label}${extra ? `<small>${extra}</small>` : ''}</button>`).join('');
+    }
+    return el;
+}
+function syncSegment(el, attr, current) {
+    for (const btn of el.querySelectorAll(`[data-${attr}]`)) {
+        const active = btn.dataset[attr] === current;
+        btn.classList.toggle('active', active);
+        btn.setAttribute('aria-pressed', String(active));
+    }
 }
 function drawControls() {
-    $('format-tabs').innerHTML = segment(Object.entries(types_1.FORMATS).map(([id, f]) => [id, f.label, f.ratio]), state.format, 'format');
-    $('appearance').innerHTML = segment([['brand', icon('moon') + '深色'], ['paper', icon('sun') + '浅色']], state.appearance, 'appearance');
-    $('pnl').innerHTML = segment([['green-up', '绿涨'], ['red-up', '红涨']], state.pnl, 'pnl');
-    $('pnl').title = '涨跌颜色：' + PNL[state.pnl];
+    syncSegment(mountSegment('format-tabs', Object.entries(types_1.FORMATS).map(([id, f]) => [id, f.label, f.ratio]), 'format'), 'format', state.format);
+    syncSegment(mountSegment('appearance', [['brand', icon('moon') + '深色'], ['paper', icon('sun') + '浅色']], 'appearance'), 'appearance', state.appearance);
+    const pnlEl = mountSegment('pnl', [['green-up', '绿涨'], ['red-up', '红涨']], 'pnl');
+    syncSegment(pnlEl, 'pnl', state.pnl);
+    pnlEl.title = '涨跌颜色：' + PNL[state.pnl];
 }
 function drawEditor() {
     const d = selected();
@@ -3303,7 +3356,6 @@ function drawEditor() {
         + toggle('demo', '示例标记', d.demo) + `<p class="ss-note">关闭示例标记需填写真实来源与时间。</p><p class="ss-note" data-msg="demo"></p></div>`;
     $('editor-form').innerHTML = h;
     formError = '';
-    fieldErrors.clear();
 }
 function imageControl(d) {
     const img = d.image;
@@ -3347,14 +3399,15 @@ function analyse(d, prefix) {
 }
 function render() {
     const d = selected();
-    const fieldErrs = (0, model_1.validateCardFields)(d).filter(e => !fieldErrors.has(e.field));
+    const curFieldErrors = getFieldErrors();
+    const fieldErrs = (0, model_1.validateCardFields)(d).filter(e => !curFieldErrors.has(e.field));
     let errors = fieldErrs.map(e => e.message);
     if (formError) errors = [formError, ...errors];
-    if (fieldErrors.size) errors = [...fieldErrors.values(), ...errors];
+    if (curFieldErrors.size) errors = [...[...curFieldErrors.values()].map(v => v.error), ...errors];
     // reset field states
     document.querySelectorAll('.ss-field.is-error').forEach(el => el.classList.remove('is-error'));
     document.querySelectorAll('[data-msg]').forEach(el => { el.textContent = ''; });
-    for (const [key, msg] of [...fieldErrors, ...fieldErrs.map(e => [e.field, e.message])]) {
+    for (const [key, msg] of [...[...curFieldErrors.entries()].map(([k, v]) => [k, v.error]), ...fieldErrs.map(e => [e.field, e.message])]) {
         if (!key) continue;
         wrapFor(key)?.classList.add('is-error');
         const m = msgFor(key); if (m && !m.textContent) m.textContent = msg;
@@ -3366,7 +3419,7 @@ function render() {
         hard = a.hard; soft = a.soft;
         $('card-host').innerHTML = a.svg;
         const svg = $('card-host').querySelector('svg');
-        if (svg) for (const i of (0, layout_1.inspectLayout)(svg)) if (i.kind !== 'truncated') hard.push({ field: 'layout', kind: i.kind, message: i.message });
+        if (svg) for (const i of (0, layout_1.inspectLayout)(svg)) if (i.kind !== 'truncated' || !hard.some(h => h.kind === 'overflow')) hard.push({ field: 'layout', kind: i.kind, message: i.message });
         for (const i of [...hard, ...soft]) {
             const keys = i.field === 'layout' ? ['title', 'subtitle'] : [MSG_KEY[i.field] || i.field];
             keys.forEach((key, n) => {
@@ -3420,16 +3473,25 @@ function render() {
     const shown = d.image ? { ...d, image: { ...d.image, src: d.image.src.slice(0, 48) + '…' } } : d;
     $('json-preview').textContent = d.hideAmounts ? '隐藏金额已开启：此处不展开原始数据。' : JSON.stringify({ schemaVersion: 2, format: state.format, appearance: state.appearance, pnl: state.pnl, data: shown }, null, 2);
     if (view === 'gallery') drawGallery();
-    if (!errors.length) persist();
+    persist();
 }
 function drawGallery() {
-    const fmtOpts = Object.entries(types_1.FORMATS).map(([id, f]) => `<option value="${id}"${state.format === id ? ' selected' : ''}>${f.label} · ${f.ratio}</option>`).join('');
-    $('gallery').innerHTML = `<div class="ss-gallery-head"><div><p class="ss-eyebrow">ALL TEMPLATES</p><h2>六种内容，一套品牌语言。</h2></div><div><select id="gallery-format" class="ss-select" aria-label="画幅">${fmtOpts}</select><button type="button" class="ss-btn ss-btn-outline" id="gallery-theme">${icon(state.appearance === 'brand' ? 'sun' : 'moon')}${state.appearance === 'brand' ? '浅色' : '深色'}</button></div></div><div class="ss-gallery-grid${state.format === 'landscape' ? ' is-landscape' : ''}">${types_1.TEMPLATES.map((t, i) => {
-        const a = analyse(state.cards[t.id], 'gallery-' + t.id);
+    const g = $('gallery');
+    if (!g.querySelector('.ss-gallery-head')) {
+        const fmtOpts = Object.entries(types_1.FORMATS).map(([id, f]) => `<option value="${id}">${f.label} · ${f.ratio}</option>`).join('');
+        g.innerHTML = `<div class="ss-gallery-head"><div><p class="ss-eyebrow">ALL TEMPLATES</p><h2>六种内容，一套品牌语言。</h2></div><div><select id="gallery-format" class="ss-select" aria-label="画幅">${fmtOpts}</select><button type="button" class="ss-btn ss-btn-outline" id="gallery-theme"></button></div></div><div class="ss-gallery-grid" id="gallery-grid"></div>`;
+    }
+    $('gallery-format').value = state.format;
+    $('gallery-theme').innerHTML = `${icon(state.appearance === 'brand' ? 'sun' : 'moon')}${state.appearance === 'brand' ? '浅色' : '深色'}`;
+    const grid = $('gallery-grid');
+    grid.classList.toggle('is-landscape', state.format === 'landscape');
+    grid.innerHTML = types_1.TEMPLATES.map((t, i) => {
+        const curErrs = getFieldErrors(t.id);
+        const a = curErrs.size ? { svg: '' } : analyse(state.cards[t.id], 'gallery-' + t.id);
         const svg = a.svg || '<p>数据未通过校验</p>';
         const reason = blockReason(state.cards[t.id], 'gr-' + t.id);
         return `<article class="ss-gallery-item"><div class="ss-gallery-label"><span>${String(i + 1).padStart(2, '0')} / ${t.name}</span><span>${t.en}</span></div><button type="button" data-open="${t.id}" class="ss-gallery-card" aria-label="编辑${t.name}">${svg}</button><div class="ss-gallery-foot"><span${reason ? ' class="is-error"' : ''}>${reason ? esc(reason) : t.description}</span><button type="button" data-open="${t.id}">编辑 ${icon('arrow')}</button></div></article>`;
-    }).join('')}</div>`;
+    }).join('');
 }
 function changeTemplate(id) { if (!types_1.TEMPLATES.some(t => t.id === id)) return; state.selected = id; drawEditor(); render(); }
 function setView(next) {
@@ -3451,15 +3513,16 @@ function parseNumber(raw) {
 function updateField(el) {
     const key = el.dataset.field;
     if (!key || !SAFE_KEY(key)) return;
+    const curErrs = getFieldErrors();
     let value;
     if (el instanceof HTMLInputElement && el.type === 'checkbox') value = el.checked;
     else if (el.dataset.number) {
         const p = parseNumber(el.value);
-        if (p.error) { fieldErrors.set(key, p.error); setByPath(selected(), key, NaN); render(); return; }
+        if (p.error) { curErrs.set(key, { raw: el.value, error: p.error }); render(); return; }
         value = p.value;
     }
     else value = el.value;
-    fieldErrors.delete(key);
+    curErrs.delete(key);
     formError = '';
     setByPath(selected(), key, value);
     if (key === 'hideAmounts' || key === 'ticker' && selected().template === 'trade') {
@@ -3474,8 +3537,9 @@ function setBusy(value) {
 }
 async function exportOne(kind) {
     const d = selected();
+    const curErrs = getFieldErrors();
     const errs = (0, model_1.validateCard)(d);
-    if (errs.length || fieldErrors.size) { toast(errs[0] || [...fieldErrors.values()][0], true); return; }
+    if (errs.length || curErrs.size) { toast(curErrs.size ? [...curErrs.values()][0].error : errs[0], true); return; }
     if (lastIssues.length) { toast(lastIssues[0].kind === 'blocker' ? lastIssues[0].message : '有内容超出版面，调整后再导出。', true); return; }
     const data = JSON.parse(JSON.stringify(d)), opt = options('export', false), scale = Number($('scale').value);
     setBusy(true);
@@ -3494,11 +3558,17 @@ async function exportOne(kind) {
     finally { setBusy(false); }
 }
 async function exportAll() {
-    if (formError || fieldErrors.size) { toast(formError || [...fieldErrors.values()][0], true); return; }
+    if (formError) { toast(formError, true); return; }
     const data = JSON.parse(JSON.stringify(state.cards)), opt = options('batch', false), scale = pngScale();
     const ready = [], skipped = [];
     for (const t of types_1.TEMPLATES) {
-        const r = blockReason(data[t.id], 'check-' + t.id);
+        let r = blockReason(data[t.id], 'check-' + t.id);
+        if (!r) {
+            try {
+                const { svg } = (0, render_1.layoutCard)(data[t.id], { ...opt, idPrefix: 'check-' + t.id });
+                await (0, layout_1.assertExportLayout)(svg);
+            } catch (e) { r = e.message; }
+        }
         if (r) skipped.push(`${t.name}（${r.replace(/。$/, '')}）`); else ready.push(t);
     }
     if (!ready.length) { toast('没有可导出的模板：' + skipped.join('；'), true); return; }
@@ -3565,12 +3635,14 @@ function bind() {
     $('batch-export').onclick = () => void exportAll();
     $('reset-card').onclick = () => {
         if (!window.confirm('当前模板恢复为示例内容，其他模板不变。')) return;
+        fieldErrors.delete(state.selected);
         state.cards[state.selected] = (0, defaults_1.createDefault)(state.selected); drawEditor(); render(); toast('已恢复示例内容。');
     };
     function backup(all) {
         const cards = all ? Object.values(state.cards) : [selected()];
-        const errors = cards.flatMap(model_1.validateCard);
-        if (errors.length || fieldErrors.size) { toast(errors[0] || [...fieldErrors.values()][0], true); return; }
+        const pendingErrs = cards.flatMap(d => [...getFieldErrors(d.template).values()].map(v => v.error));
+        const errors = [...pendingErrs, ...cards.flatMap(model_1.validateCard)];
+        if (errors.length) { toast(errors[0], true); return; }
         if (cards.some(d => d.hideAmounts) && !window.confirm('备份文件包含原始价格、数量与费用（隐藏金额不影响备份）。继续？')) return;
         const value = { schemaVersion: 2, format: state.format, appearance: state.appearance, pnl: state.pnl, ...(all ? { cards: state.cards } : { data: selected() }) };
         (0, export_1.saveBlob)(new Blob([JSON.stringify(value, null, 2)], { type: 'application/json' }), all ? 'sairn-share-studio-backup.json' : `sairn-${state.selected}-backup.json`);
@@ -3580,7 +3652,11 @@ function bind() {
     $('clear-local').onclick = () => {
         if (!window.confirm('清除本浏览器中的全部草稿并恢复示例？此操作不可撤销。')) return;
         try { localStorage.removeItem(KEY); localStorage.removeItem(OLD_KEY); } catch { /* storage unavailable */ }
-        state.cards = (0, defaults_1.createDefaults)(); drawEditor(); render(); toast('草稿已清除。');
+        fieldErrors.clear();
+        storage = 'ok';
+        state.cards = (0, defaults_1.createDefaults)();
+        lastSavedCards = JSON.parse(JSON.stringify(state.cards));
+        drawEditor(); render(); toast('草稿已清除。');
     };
     $('import-json').onclick = () => $('json-file').click();
     $('json-file').onchange = async () => {
@@ -3589,7 +3665,7 @@ function bind() {
         try {
             if (file.size > 16 * 1024 * 1024) throw new Error('JSON 文件不能大于 16 MB。');
             const value = (0, model_1.decodeWorkspaceImport)(JSON.parse(await file.text()));
-            for (const d of value.cards) state.cards[d.template] = d;
+            for (const d of value.cards) { fieldErrors.delete(d.template); state.cards[d.template] = d; }
             state.selected = value.cards[0].template;
             if (value.format && Object.hasOwnProperty.call(types_1.FORMATS, value.format)) state.format = value.format;
             if (value.appearance) state.appearance = value.appearance;

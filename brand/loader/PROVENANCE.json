@@ -1,10 +1,10 @@
 {
   "source": "brand/tools/Sairn-Motion-Library-v1.3.html",
-  "sourceSha256": "adc0dba31bc962fb6216b5c2ffe6464fe90d9362b72b7ad2de5d680bdd42ac48",
+  "sourceSha256": "528a0cae48eacdf4f5abdba2f906f523fca13f8d5a3064d35da0c04ab67d55ed",
   "exporter": "scripts/brand-export-motion.mjs",
   "method": "Chromium (@playwright/test) opens the source page and clicks #download-all; the downloaded ZIP is unpacked here.",
   "files": {
-    "README.md": "91555029f5085d7692b56d9b0d58882b29f7c8e389fa40e50baa8d4e455e72b7",
+    "README.md": "498ce23424b845b1325566fac1eaa0b21bd72ce2bd8305f447679a76bde5bff4",
     "glyphs/mono/16/cancelled.svg": "93f92ec55bb0b9c9e3b9a27e373717064d71ebf784cc3426f8babf52631af151",
     "glyphs/mono/16/error.svg": "699eae5dbfd3ea937eb57b5000493d83eb842148d7bad9b2baf7521182c44518",
     "glyphs/mono/16/pending.svg": "1c2b2842973dc4de5dc57bbe898df48740470e86d702a536f7c2bb7d88b903fb",
@@ -71,8 +71,8 @@
     "glyphs/on-light/success.svg": "f1d1e7dbe11ee3b78ff41118ef1e98d9a0a366464402aad28559b22bf809a3ab",
     "glyphs/on-light/unknown.svg": "f6d414957818c0c21e169166d2c444a76d016b14e7f70961aa23378fe9ca3ae5",
     "glyphs/on-light/wallet.svg": "29caee15837bb38e09091bed669480d861666328ccc3456fd85afd2937394fc8",
-    "sairn-motion.d.ts": "c33b934d48c37fe3b53da704f782e8bc841e5fc336987151c3f8a997e4d1c769",
-    "sairn-motion.js": "0d565949960113ca07c67f3d24b39a02b31c0a54cf62900b2bf149e8e65b27aa",
+    "sairn-motion.d.ts": "8921e2e2945a1c6ad54f495b82ca75859a38bbff8087b26749b106ea3110ff37",
+    "sairn-motion.js": "85945305a9d0743b2aa4aedfa552bc7ab99bdd122d7e7c049ee2dc5e0fc631c8",
     "sairn-motion.tokens.json": "21dd74dc0f505f2fee701b913ec02d98cde26a88d742260a1173de6fb73c6771",
     "svg/mono/ai-analyzing.svg": "a55a9ad78f7491b53ba6a0e925d3d906e74e74c46dc4f067943c1c349a9f7c5f",
     "svg/mono/awaiting-result.svg": "6b2892b3656a8b0dc28872d34c53f69596a7ea8400f9d12da40409befa29b834",
