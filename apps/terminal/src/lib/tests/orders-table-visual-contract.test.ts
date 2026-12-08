@@ -19,7 +19,7 @@ describe("orders toolbar visual contract", () => {
 		expect(DESKTOP_SOURCE).toContain("h-[33px]");
 		expect(DESKTOP_SOURCE).toContain("h-[60px]");
 		expect(DESKTOP_SOURCE).toContain(
-			"grid-cols-[126px_84px_70px_72px_100px_84px_104px_66px_52px_minmax(0,1fr)_76px_76px]",
+			"grid-cols-[126px_84px_70px_60px_100px_84px_104px_66px_52px_minmax(0,1fr)_76px_88px]",
 		);
 		expect(DESKTOP_SOURCE).toContain("gap-x-3 px-5");
 		expect(DESKTOP_SOURCE).toContain("min-w-[1280px]");

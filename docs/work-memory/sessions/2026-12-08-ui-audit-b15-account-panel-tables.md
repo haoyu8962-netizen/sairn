@@ -87,3 +87,26 @@
    - `loading-placeholder-contract.test.ts`：`mobile-account-transfers-tab.tsx` 的 `animate-pulse` 计数 2 → 1，因为两个导出按钮合并成一个，图标只出现一次；登记理由「导出进行中的按钮图标，不是占位」仍然准确。
    - 14 个 `.po` 各少一行：消息 `Export CSV` 的来源引用里，`src/components/trade/mobile/mobile-account-transfers-tab.tsx` 原来出现两次（页脚与标题行各一次），合并后只剩一次。
 - 门禁：`account-control-stability`（`CI=1 --fully-parallel --workers=2`）两轮各 46/46 通过，用时 624 s 与 645 s；`test:browser:account-tables` 16/16 通过（504 s）；`pnpm check`、`pnpm typecheck`、`git diff --check`、`memory:check`、`memory:test` 通过。
+
+## 第三轮（首轮复审不通过之后，追加）
+
+复审（gpt-6.2-sol）提出 A1–A3、B1、B2、C。本轮产品改动只有两处：`orders-tab.tsx` 的列宽回到基线（方向 60、操作 88，方向文字仍可换行），`mobile-account-transfers-tab.tsx` 的记录数只在列表被展示时显示。工具栏的 `order-first` 保留。
+
+- A1：停在此项。临时探针（未入库）在 1440 / 1100 / 1001 / 最窄 × en / es / ru / ar × 1 / 99 / 999 条 × 勾选一行 / 全选（80 个状态）比较四种做法，读数表在 `docs/layout-integrity.md`（第三轮）。基线 80 / 80 个状态有控件的点被别的控件占据；现状 69 / 80（占据者是 Cancel selected 或被滚动的相邻页签）；页签条宽度固定的做法 0 / 80，但 Cancel selected 在 80 个状态里都只露出一部分（被裁）；把批量操作放进表头行的模拟读数无效（叠放顺序），按布局推断只能盖住列标题或下推表体。没有一种同时满足全部约束，交运营方选择。规格现在按节点身份逐点比对每个表头控件（含每个账户页签），Type、Direction、Cancel all 在放得下时不得失去任何点；现状的占据逐条登记在 `HEADER_TAKEOVERS_PENDING`（41 个键，macOS）。
+- A2：已修复（回到基线列宽）。规格新增表体逐字符命中检查与撤单按钮检查；基线上已有的 TP/SL 末尾字符压在 ja / id / es / pt / fr / ru 较宽的撤单按钮下（`BASELINE_CELL_HITS`），在基线代码上跑同一用例读数相同。
+- A3：已修复。新增 `mobile-account-transfers-ledger-error.test.tsx`（真实 `useAccountLedger`），改前读到 `Deposits & Withdrawals1`，改后无计数。
+- B1：已补。工具栏用例加 1200 / 1420 / 1421；锁定时行复选框必须可勾选；夹具导出永不结束，断言按钮禁用且第二次按下不触发。
+- B2：补了字形 `-webkit-text-fill-color` 与最窄溢出登记的不可达键；`min-h-[60px]` 单独变异与注释类名计数未补，列入后续。
+- C：样式指南按每个表面的实际采样条件重写；`CHANGELOG.md` 改为「选择计数与 Cancel selected 出现在委托数之后、筛选器之前」，补空提示下移约 44px；`docs/layout-integrity.md` 删去「tr 折两行」的错误说法，第三轮写明 60px 下的折行语言。
+- CI 分片：选择不变量分两半注册（文件开头与末尾），两片各得两个 999 条用例。
+
+被删改的断言与去向：
+
+| 断言 | 改前 | 改后 | 现在由谁保证 |
+| --- | --- | --- | --- |
+| `orders-table-visual-contract` 网格字符串 | 72 / 76px 版本 | 恢复为 `35cb02cbd` 的原串 | 同一断言 |
+| `desktop-orders-cancel-all` 列宽用例 | 期望 72 / 76px | 期望 60 / 88px 与方向格不含 `truncate` | 同一用例 |
+| 规格方向列宽 | 72 | 60 | 同一断言 |
+| 规格修改锁定的复选框 | 可勾选时才继续 | 必须可勾选 | 同一用例，硬断言 |
+| 规格主题 | 表面计算色非空 | 等于 `bg-surface` 的深 / 浅色值 | `applyTheme` |
+- 第三轮门禁（产品改动后，沙盒外）：全量 Vitest 13,915 通过、1 跳过、0 失败（321 s）；`account-control-stability`（`CI=1 --fully-parallel --workers=2`）两轮各 49 / 49，用时 952 s 与 740 s（与 Vitest 和构建串行，机器同时有其他批次）；分片清单 25 / 24 个用例，各含两个 999 条用例；`account-tables` 16 / 16、`locale-dialogs` 2 / 2、`mobile-trade-all-orders` 82 / 82；两种配对开关构建通过预算（总量余量 6,367 / 3,651，桌面运行时 985 / 1,037，`trade-terminal-page` 1,003 / 1,013，`api-wallet` 211 / 316，`vaults-page` 269 / 274）；`perf:startup` 39 块 / 1,318,595 gzip；`build:lambda`、`check-lambda`、`node --check`、`test:cloudfront`、`verify-chart-build` 通过。回退总检：恢复旧工具栏、操作列再收到 76、只在 1200 宽回退、锁定时禁用行复选框、导出进行中仍启用、记录数条件改回，各自对应的用例都变红；把 `orders-tab.tsx` 整个换回 `35cb02cbd` 后，方向列用例只报方向格被截，`BASELINE_CELL_HITS` 与基线相同。

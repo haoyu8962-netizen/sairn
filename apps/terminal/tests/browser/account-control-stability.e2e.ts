@@ -96,14 +96,18 @@ async function openPage(page: Page, query: string, viewport: { width: number; he
 	await page.goto(`/account-control-stability.html?${query}`);
 }
 
+/** `bg-surface` in the terminal themes (`.claude/rules/design-tokens.md`): dark #0f1a1f, light #ffffff. */
+const SURFACE_COLOURS = { dark: "rgb(15, 26, 31)", light: "rgb(255, 255, 255)" } as const;
+
 async function applyTheme(page: Page, theme: "light" | "dark") {
 	await page.evaluate((next) => window.__accountControlTheme?.(next), theme);
 	await expect(page.locator("html")).toHaveClass(new RegExp(`(^|\\s)${theme}(\\s|$)`));
 	const surface = await page.evaluate(() => {
 		const panel = document.querySelector('[data-panel="accountTable"], [data-panel="mobileAccount"]');
-		return panel ? getComputedStyle(panel).backgroundColor : "";
+		const surfaceElement = panel?.matches(".bg-surface") ? panel : panel?.querySelector(".bg-surface");
+		return surfaceElement ? getComputedStyle(surfaceElement).backgroundColor : "";
 	});
-	expect(surface, `${theme} surface colour`).not.toBe("");
+	expect(surface, `${theme} surface colour`).toBe(SURFACE_COLOURS[theme]);
 	return surface;
 }
 
@@ -136,7 +140,13 @@ async function undrawnCharacters(page: Page, selector: string, index = 0) {
 				const parentStyle = getComputedStyle(parent);
 				if (parentStyle.visibility !== "visible") problems.push(`hidden «${node.textContent}»`);
 				if (opacity === 0) problems.push(`opacity 0 «${node.textContent}»`);
-				if (/,\s*0\)$/u.test(parentStyle.color) || parentStyle.color === "transparent") {
+				const fill = parentStyle.webkitTextFillColor || parentStyle.color;
+				if (
+					/,\s*0\)$/u.test(parentStyle.color) ||
+					parentStyle.color === "transparent" ||
+					/,\s*0\)$/u.test(fill) ||
+					fill === "transparent"
+				) {
 					problems.push(`transparent fill «${node.textContent}»`);
 				}
 				const clips: DOMRect[] = [
@@ -259,13 +269,206 @@ const TOOLBAR_AT_REST: Partial<Record<string, { type: [number, number]; directio
  */
 const NARROWEST_OVERFLOW_LOCALES = new Set<Locale>(["en", "ru", "es", "fr"]);
 
+/**
+ * Header points (account tabs, toolbar controls) that another control covers once rows are selected, per toolbar case
+ * and step (macOS Chrome, 2026-12-08). Finding A1 of the first review: the selection count and Cancel selected grow the
+ * toolbar into the tab strip, so Cancel selected can land where an account tab was. Waiting for the operator
+ * (docs/layout-integrity.md, 账户面板与账户页签的控件位置, 第三轮); a change in either direction fails.
+ */
+const HEADER_TAKEOVERS_PENDING: Record<string, string[]> = {
+	"1001-narrowest|ar|all rows": [
+		"tab «الأوامر المفتوحة(8)» → button «إلغاء الأوامر المحددة»",
+		"tab «المراكز(6)» → tab «الأوامر المفتوحة(8)»",
+	],
+	"1001-narrowest|ar|none": [
+		"tab «الأوامر المفتوحة(8)» → tab «TWAP(2)»",
+		"tab «المراكز(6)» → tab «الأوامر المفتوحة(8)»",
+	],
+	"1001-narrowest|ar|one row": [
+		"tab «الأوامر المفتوحة(8)» → button «إلغاء الأوامر المحددة»",
+		"tab «المراكز(6)» → tab «الأوامر المفتوحة(8)»",
+	],
+	"1001-narrowest|ar|two rows": [
+		"tab «الأوامر المفتوحة(8)» → button «إلغاء الأوامر المحددة»",
+		"tab «المراكز(6)» → tab «الأوامر المفتوحة(8)»",
+	],
+	"1001-narrowest|en|all rows": [
+		"tab «Open Orders(8)» → button «Cancel selected orders»",
+	],
+	"1001-narrowest|en|none": [
+		"tab «Open Orders(8)» → tab «TWAP(2)»",
+		"tab «Positions(6)» → tab «Open Orders(8)»",
+	],
+	"1001-narrowest|en|one row": [
+		"tab «Open Orders(8)» → button «Cancel selected orders»",
+	],
+	"1001-narrowest|en|two rows": [
+		"tab «Open Orders(8)» → button «Cancel selected orders»",
+	],
+	"1001-narrowest|es|all rows": [
+		"button «Cancelar todas las órdenes» → combobox «Dirección»",
+		"combobox «Dirección» → button «Cancelar órdenes seleccionadas»",
+		"combobox «Dirección» → combobox «Tipo»",
+		"combobox «Tipo» → button «Cancelar órdenes seleccionadas»",
+	],
+	"1001-narrowest|es|one row": [
+		"button «Cancelar todas las órdenes» → combobox «Dirección»",
+		"combobox «Dirección» → button «Cancelar órdenes seleccionadas»",
+		"combobox «Dirección» → combobox «Tipo»",
+		"combobox «Tipo» → button «Cancelar órdenes seleccionadas»",
+	],
+	"1001-narrowest|es|two rows": [
+		"button «Cancelar todas las órdenes» → combobox «Dirección»",
+		"combobox «Dirección» → button «Cancelar órdenes seleccionadas»",
+		"combobox «Dirección» → combobox «Tipo»",
+		"combobox «Tipo» → button «Cancelar órdenes seleccionadas»",
+	],
+	"1001-narrowest|fr|all rows": [
+		"button «Annuler tous les ordres» → combobox «Direction»",
+		"combobox «Direction» → combobox «Type»",
+		"combobox «Type» → button «Annuler les ordres sélectionnés»",
+	],
+	"1001-narrowest|fr|one row": [
+		"button «Annuler tous les ordres» → combobox «Direction»",
+		"combobox «Direction» → combobox «Type»",
+		"combobox «Type» → button «Annuler les ordres sélectionnés»",
+	],
+	"1001-narrowest|fr|two rows": [
+		"button «Annuler tous les ordres» → combobox «Direction»",
+		"combobox «Direction» → combobox «Type»",
+		"combobox «Type» → button «Annuler les ordres sélectionnés»",
+	],
+	"1001-narrowest|ru|all rows": [
+		"button «Отменить все ордера» → combobox «Направл.»",
+		"combobox «Направл.» → combobox «Тип»",
+		"combobox «Тип» → button «Отменить выбранные ордера»",
+	],
+	"1001-narrowest|ru|one row": [
+		"button «Отменить все ордера» → combobox «Направл.»",
+		"combobox «Направл.» → combobox «Тип»",
+		"combobox «Тип» → button «Отменить выбранные ордера»",
+	],
+	"1001-narrowest|ru|two rows": [
+		"button «Отменить все ордера» → combobox «Направл.»",
+		"combobox «Направл.» → combobox «Тип»",
+		"combobox «Тип» → button «Отменить выбранные ордера»",
+	],
+	"1001-narrowest|vi|all rows": [
+		"tab «Lệnh đang mở(8)» → button «Hủy các lệnh đã chọn»",
+		"tab «Vị thế(6)» → tab «Lệnh đang mở(8)»",
+	],
+	"1001-narrowest|vi|none": [
+		"tab «Lệnh đang mở(8)» → tab «TWAP(2)»",
+		"tab «Vị thế(6)» → tab «Lệnh đang mở(8)»",
+	],
+	"1001-narrowest|vi|one row": [
+		"tab «Lệnh đang mở(8)» → button «Hủy các lệnh đã chọn»",
+		"tab «Vị thế(6)» → tab «Lệnh đang mở(8)»",
+	],
+	"1001-narrowest|vi|two rows": [
+		"tab «Lệnh đang mở(8)» → button «Hủy các lệnh đã chọn»",
+		"tab «Vị thế(6)» → tab «Lệnh đang mở(8)»",
+	],
+	"1001|ar|all rows": [
+		"tab «سجل التداول» → button «إلغاء الأوامر المحددة»",
+	],
+	"1001|ar|one row": [
+		"tab «سجل التداول» → button «إلغاء الأوامر المحددة»",
+	],
+	"1001|ar|two rows": [
+		"tab «سجل التداول» → button «إلغاء الأوامر المحددة»",
+	],
+	"1001|en|all rows": [
+		"tab «Balances(3)» → tab «Open Orders(8)»",
+		"tab «Balances(3)» → tab «Positions(6)»",
+		"tab «Positions(6)» → tab «Open Orders(8)»",
+		"tab «TWAP(2)» → button «Cancel selected orders»",
+	],
+	"1001|en|none": [
+		"tab «Balances(3)» → tab «Open Orders(8)»",
+		"tab «Balances(3)» → tab «Positions(6)»",
+		"tab «Open Orders(8)» → tab «TWAP(2)»",
+		"tab «Open Orders(8)» → tab «Trade History»",
+		"tab «Positions(6)» → tab «Open Orders(8)»",
+		"tab «TWAP(2)» → tab «Trade History»",
+	],
+	"1001|en|one row": [
+		"tab «Balances(3)» → tab «Open Orders(8)»",
+		"tab «Balances(3)» → tab «Positions(6)»",
+		"tab «Positions(6)» → tab «Open Orders(8)»",
+		"tab «TWAP(2)» → button «Cancel selected orders»",
+	],
+	"1001|en|two rows": [
+		"tab «Balances(3)» → tab «Open Orders(8)»",
+		"tab «Balances(3)» → tab «Positions(6)»",
+		"tab «Positions(6)» → tab «Open Orders(8)»",
+		"tab «TWAP(2)» → button «Cancel selected orders»",
+	],
+	"1100|ar|all rows": [
+		"tab «سجل التداول» → button «إلغاء الأوامر المحددة»",
+	],
+	"1100|ar|one row": [
+		"tab «سجل التداول» → button «إلغاء الأوامر المحددة»",
+	],
+	"1100|ar|two rows": [
+		"tab «سجل التداول» → button «إلغاء الأوامر المحددة»",
+	],
+	"1100|en|all rows": [
+		"tab «Balances(3)» → tab «Positions(6)»",
+		"tab «Positions(6)» → tab «Open Orders(8)»",
+		"tab «TWAP(2)» → button «Cancel selected orders»",
+	],
+	"1100|en|none": [
+		"tab «Balances(3)» → tab «Positions(6)»",
+		"tab «Open Orders(8)» → tab «TWAP(2)»",
+		"tab «Positions(6)» → tab «Open Orders(8)»",
+		"tab «TWAP(2)» → tab «Trade History»",
+	],
+	"1100|en|one row": [
+		"tab «Balances(3)» → tab «Positions(6)»",
+		"tab «Positions(6)» → tab «Open Orders(8)»",
+		"tab «TWAP(2)» → button «Cancel selected orders»",
+	],
+	"1100|en|two rows": [
+		"tab «Balances(3)» → tab «Positions(6)»",
+		"tab «Positions(6)» → tab «Open Orders(8)»",
+		"tab «TWAP(2)» → button «Cancel selected orders»",
+	],
+	"1200|en|all rows": [
+		"tab «Trade History» → button «Cancel selected orders»",
+	],
+	"1200|en|one row": [
+		"tab «Trade History» → button «Cancel selected orders»",
+	],
+	"1200|en|two rows": [
+		"tab «Trade History» → button «Cancel selected orders»",
+	],
+	"1420|en|all rows": [
+		"tab «Funding Payments» → button «Cancel selected orders»",
+	],
+	"1420|en|one row": [
+		"tab «Funding Payments» → button «Cancel selected orders»",
+	],
+	"1420|en|two rows": [
+		"tab «Funding Payments» → button «Cancel selected orders»",
+	],
+};
+
 interface ToolbarCase {
 	width: DesktopWidth;
 	locale: Locale;
 	theme: "dark" | "light";
 }
 
+/** Extra widths inside and at the edges of the 1001–1420px layout (default geometry, English, dark). */
+const TOOLBAR_EXTRA_WIDTHS: readonly DesktopWidth[] = [
+	{ name: "1200", width: 1200 },
+	{ name: "1420", width: 1420 },
+	{ name: "1421", width: 1421 },
+];
+
 const TOOLBAR_CASES: ToolbarCase[] = [
+	...TOOLBAR_EXTRA_WIDTHS.map((width) => ({ width, locale: "en" as const, theme: "dark" as const })),
 	...DESKTOP_WIDTHS.flatMap((width) => [
 		{ width, locale: "en" as const, theme: "dark" as const },
 		{ width, locale: "en" as const, theme: "light" as const },
@@ -277,6 +480,179 @@ const TOOLBAR_CASES: ToolbarCase[] = [
 		theme: "dark" as const,
 	})),
 ];
+
+
+/**
+ * Every control of the account-table header (each account tab, each toolbar control) with up to nine points inside
+ * its box that it owns at rest (the topmost control there is the control itself). Controls are tagged with an id that
+ * survives re-renders of the same node, so a later reading can tell which node a point belongs to.
+ */
+async function headerControlPoints(page: Page) {
+	return page.evaluate(() => {
+		const header = document.querySelector('[data-testid="positions-toolbar-header"]') as HTMLElement;
+		const clip = header.getBoundingClientRect();
+		const selector = "button, a[href], [role='tab'], [role='combobox'], [role='checkbox']";
+		const all = [...header.querySelectorAll(selector)] as HTMLElement[];
+		const controls = all.filter((el) => !all.some((other) => other !== el && other.contains(el)));
+		const store = window as unknown as { __headerIds?: WeakMap<Element, string>; __headerNext?: number };
+		store.__headerIds ??= new WeakMap();
+		store.__headerNext ??= 0;
+		const label = (el: Element) => {
+			const known = store.__headerIds?.get(el);
+			if (known) return known;
+			const name = `${el.getAttribute("role") ?? el.tagName.toLowerCase()} «${el.getAttribute("aria-label") ?? el.textContent?.trim() ?? ""}»`;
+			store.__headerIds?.set(el, name);
+			return name;
+		};
+		return controls.map((el) => {
+			const r = el.getBoundingClientRect();
+			const points: [number, number][] = [];
+			for (const fx of [0.15, 0.5, 0.85]) {
+				for (const fy of [0.15, 0.5, 0.85]) {
+					const x = r.left + r.width * fx;
+					const y = r.top + r.height * fy;
+					if (x < clip.left || x > clip.right || y < clip.top || y > clip.bottom) continue;
+					if (document.elementFromPoint(x, y)?.closest(selector) === el) points.push([x, y]);
+				}
+			}
+			return { name: label(el), points };
+		});
+	});
+}
+
+/** Which rest-owned header points another control (by node) now covers, as `old «name» → new «name»`. */
+async function headerTakeovers(page: Page, rest: { name: string; points: [number, number][] }[]) {
+	return page.evaluate((controls) => {
+		const selector = "button, a[href], [role='tab'], [role='combobox'], [role='checkbox']";
+		const store = window as unknown as { __headerIds?: WeakMap<Element, string> };
+		const takeovers = new Set<string>();
+		for (const control of controls) {
+			for (const [x, y] of control.points) {
+				const owner = document.elementFromPoint(x, y)?.closest(selector);
+				if (!owner) continue;
+				const name =
+					store.__headerIds?.get(owner) ??
+					`${owner.getAttribute("role") ?? owner.tagName.toLowerCase()} «${owner.getAttribute("aria-label") ?? owner.textContent?.trim() ?? ""}»`;
+				if (name !== control.name) takeovers.add(`${control.name} → ${name}`);
+			}
+		}
+		return [...takeovers].sort();
+	}, rest);
+}
+
+// ---------------------------------------------------------------------------------------------------------------
+// Open-orders toolbar invariant: Type, Direction and Cancel all depend on the order count's digits and the language,
+// never on how many rows are selected.
+
+const ORDER_COUNTS = [1, 9, 99, 999] as const;
+type Selection = "one" | "all";
+
+/**
+ * How far the toolbar overflows the narrowest account table's header with rows selected (px, macOS Chrome,
+ * 2026-12-08), per language, order count and selection. Waiting for an operator decision: 待运营方：最窄账户表工具栏溢出
+ * (docs/layout-integrity.md, 账户面板与账户页签的控件位置). Compared within NARROWEST_OVERFLOW_TOLERANCE on macOS; a cell
+ * that stops overflowing or overflows by another amount fails and asks for this table to be updated. Absent = 0.
+ */
+const NARROWEST_OVERFLOW: Partial<Record<Locale, Partial<Record<`${(typeof ORDER_COUNTS)[number]}:${Selection}`, number>>>> = {
+	en: { "9:one": 3.3, "9:all": 3.3, "99:one": 10.5, "99:all": 17.1, "999:one": 17.7, "999:all": 30.9 },
+	ja: { "9:one": 54.5, "9:all": 54.5, "99:one": 61.8, "99:all": 68.3, "999:one": 68.9, "999:all": 82.1, "1:one": 54.5 },
+	id: { "9:one": 28.7, "9:all": 28.7, "99:one": 35.9, "99:all": 42.5, "999:one": 43.1, "999:all": 56.3, "1:one": 28.7 },
+	es: { "9:one": 100.3, "9:all": 100.3, "99:one": 107.5, "99:all": 114.0, "999:one": 114.6, "999:all": 127.8, "1:one": 87.8 },
+	pt: { "9:one": 78.2, "9:all": 78.2, "99:one": 85.4, "99:all": 92.0, "999:one": 92.6, "999:all": 105.8, "1:one": 76.0 },
+	fr: { "9:one": 56.9, "9:all": 56.9, "99:one": 64.1, "99:all": 70.7, "999:one": 71.3, "999:all": 84.5, "1:one": 51.0 },
+	tr: { "999:all": 13.1 },
+	ru: { "9:one": 80.5, "9:all": 80.5, "99:one": 87.7, "99:all": 94.3, "999:one": 94.9, "999:all": 108.1, "1:one": 67.0 },
+};
+const NARROWEST_OVERFLOW_TOLERANCE = 1;
+
+function registerSelectionInvariant(widths: readonly DesktopWidth[]) {
+	for (const width of widths) {
+	for (const orderCount of ORDER_COUNTS) {
+		test(`open-orders toolbar ignores the selection for ${orderCount} orders in every language (${width.name})`, async ({
+			page,
+		}) => {
+			const readings: string[] = [];
+			for (const locale of LOCALES) {
+				await openPage(
+					page,
+					`surface=desktop&locale=${locale}&orderCount=${orderCount}`,
+					{ width: width.width, height: 900 },
+					width.narrowest,
+				);
+				const tab = page.locator('[data-positions-tab="orders"]');
+				await tab.click();
+				const rows = page.locator('[data-panel="accountTable"] tbody tr');
+				await expect(rows).toHaveCount(orderCount, { timeout: 60_000 });
+				await settle(page);
+				const rtl = locale === "ar";
+				const shifted = (box: Box, overflow: number) => ({ ...box, x: box.x + (rtl ? -overflow : overflow) });
+				const rest = await readToolbar(page);
+				expect.soft(rest.overflow, `${locale}: fits at rest`).toBe(0);
+				const states: [Selection, () => Promise<void>][] = [
+					[
+						"one",
+						async () => {
+							const checkbox = rows.nth(0).getByRole("checkbox");
+							await checkbox.click();
+							await expect(checkbox).toHaveAttribute("aria-checked", "true");
+						},
+					],
+					[
+						"all",
+						async () => {
+							const all = page.locator('[data-panel="accountTable"] thead').getByRole("checkbox");
+							await all.click();
+							await expect(all).toHaveAttribute("aria-checked", "true");
+						},
+					],
+				];
+				const cells: string[] = [];
+				// With a single order, ticking it already selects all; the header would then clear the selection.
+				for (const [selection, act] of orderCount === 1 ? states.slice(0, 1) : states) {
+					await act();
+					await settle(page);
+					const reading = await readToolbar(page, rest);
+					cells.push(`${selection} ${reading.overflow.toFixed(1)}`);
+					const label = `${locale} ${orderCount} orders, ${selection}`;
+					expect.soft(sameBox(reading.type, shifted(rest.type, reading.overflow)), `${label}: Type`).toBe(true);
+					expect
+						.soft(sameBox(reading.direction, shifted(rest.direction, reading.overflow)), `${label}: Direction`)
+						.toBe(true);
+					expect
+						.soft(sameBox(reading.cancelAll, shifted(rest.cancelAll, reading.overflow)), `${label}: Cancel all`)
+						.toBe(true);
+					if (!width.narrowest) {
+						expect.soft(reading.overflow, `${label}: fits`).toBe(0);
+					} else if (ON_MAC) {
+						const expected = NARROWEST_OVERFLOW[locale]?.[`${orderCount}:${selection}`] ?? 0;
+						expect
+							.soft(
+								Math.abs(reading.overflow - expected),
+								`${label}: overflow ${reading.overflow.toFixed(1)}px, registered ${expected}px; update NARROWEST_OVERFLOW`,
+							)
+							.toBeLessThanOrEqual(NARROWEST_OVERFLOW_TOLERANCE);
+					}
+				}
+				if (width.narrowest) {
+					const sampled = new Set(
+						(orderCount === 1 ? states.slice(0, 1) : states).map(([selection]) => `${orderCount}:${selection}`),
+					);
+					const unreachable = Object.keys(NARROWEST_OVERFLOW[locale] ?? {}).filter(
+						(key) => key.startsWith(`${orderCount}:`) && !sampled.has(key),
+					);
+					expect.soft(unreachable, `${locale}: registered overflow cells this test never samples`).toEqual([]);
+				}
+				readings.push(`${locale}: ${cells.join(", ")}`);
+			}
+			test.info().annotations.push({ type: "overflow", description: readings.join("; ") });
+		});
+	}
+}
+}
+
+// The selection invariant is registered in two halves, one here and one at the end of the file, so that CI's two
+// shards (which split this file's tests in order) each get two of the four 999-order cases.
+registerSelectionInvariant([DESKTOP_WIDTHS[0], DESKTOP_WIDTHS[2]] as DesktopWidth[]);
 
 for (const toolbarCase of TOOLBAR_CASES) {
 	const { width, locale, theme } = toolbarCase;
@@ -319,6 +695,8 @@ for (const toolbarCase of TOOLBAR_CASES) {
 		expect(rest.overflow, "header actions fit at rest").toBe(0);
 		const overflows: string[] = [];
 		const pressed: Box[] = [];
+		const restHeader = await headerControlPoints(page);
+		const takeovers: string[] = [];
 		const steps: { label: string; act: () => Promise<void>; selected: boolean }[] = [
 			{
 				label: "one row",
@@ -406,6 +784,22 @@ for (const toolbarCase of TOOLBAR_CASES) {
 			expect.soft(moved.slice(0, 2), `${step.label}: Type, Direction and Cancel all in every frame`).toEqual([]);
 
 			const reading = await readToolbar(page, rest);
+			const taken = await headerTakeovers(page, restHeader);
+			takeovers.push(`${step.label}: ${taken.join("; ") || "none"}`);
+			// Type, Direction and Cancel all never lose a point to another control (where the group fits the header).
+			if (reading.overflow === 0) {
+				expect
+					.soft(
+						taken.filter((entry) => /^combobox|Cancel all orders|إلغاء جميع|Отменить все|Cancelar todas|Annuler tous|Hủy tất cả/u.test(entry)),
+						`${step.label}: filters and Cancel all keep their points`,
+					)
+					.toEqual([]);
+			}
+			if (ON_MAC) {
+				expect
+					.soft(taken, `${step.label}: header points taken by another control (A1, waiting for the operator)`)
+					.toEqual(HEADER_TAKEOVERS_PENDING[`${width.name}|${locale}|${step.label}`] ?? []);
+			}
 			overflows.push(`${step.label} ${reading.overflow.toFixed(1)}px (Type's place: ${reading.underType})`);
 			if (ON_MAC || !width.narrowest) {
 				expect
@@ -457,6 +851,7 @@ for (const toolbarCase of TOOLBAR_CASES) {
 		}
 
 		test.info().annotations.push({ type: "header overflow", description: overflows.join("; ") });
+		test.info().annotations.push({ type: "header takeovers", description: takeovers.join(" || ") });
 
 		// Keyboard order after selecting a row: the filters come first, the destructive actions after them.
 		await rows.nth(0).getByRole("checkbox").click();
@@ -512,6 +907,29 @@ const TABLE_MIN_WIDTH = 1280;
 /** Trigger Condition at the table's minimum width: 1280 − 40 padding − 11 × 12 gaps − the eleven fixed tracks (910). */
 const TRIGGER_WIDTH_AT_MIN = 198;
 const ACTIONS_COLUMN = 11;
+const TP_SL_UNDER_CANCEL = "row 8 column 11 «0» of «$400.00 / $300.00» under column 12";
+/**
+ * Present on origin/main as well (same column widths, macOS Chrome): in these languages the row's Cancel button is wider
+ * than the English one, and the last characters of the TP/SL value `$400.00 / $300.00`, which already spills out of its
+ * 76px column (`account-tables.pw.ts`, «TP/SL» cell spill), lie under it. Listed so a new overlap fails.
+ */
+const BASELINE_CELL_HITS: Partial<Record<Locale, string[]>> = {
+	ja: ["row 8 column 11 «.» of «$400.00 / $300.00» under column 12", TP_SL_UNDER_CANCEL, TP_SL_UNDER_CANCEL],
+	id: [TP_SL_UNDER_CANCEL, TP_SL_UNDER_CANCEL],
+	es: [TP_SL_UNDER_CANCEL, TP_SL_UNDER_CANCEL],
+	pt: [TP_SL_UNDER_CANCEL, TP_SL_UNDER_CANCEL],
+	fr: [TP_SL_UNDER_CANCEL],
+	ru: ["row 8 column 11 «.» of «$400.00 / $300.00» under column 12", TP_SL_UNDER_CANCEL, TP_SL_UNDER_CANCEL],
+};
+
+/** Open-orders scroll viewport ranges [horizontal, vertical] with the eight fixture orders (35cb02cbd and after). */
+const SCROLL_RANGES: Record<string, [number, number]> = {
+	"1440": [115, 141],
+	"1100": [499, 141],
+	"1001": [570, 141],
+	"1001-narrowest": [784, 141],
+};
+
 /** Every open-orders row is `h-[60px]`, before and after this change. */
 const ORDER_ROW_HEIGHT = 60;
 
@@ -555,6 +973,7 @@ for (const width of DESKTOP_WIDTHS) {
 					return {
 						tableWidth: table.getBoundingClientRect().width,
 						scrollRange: viewport ? viewport.scrollWidth - viewport.clientWidth : null,
+						verticalRange: viewport ? viewport.scrollHeight - viewport.clientHeight : null,
 						headerDirection: edge(header[direction as number]),
 						bodyDirection: edge(body[direction as number]),
 						headerTrigger: edge(header[trigger as number]),
@@ -564,13 +983,18 @@ for (const width of DESKTOP_WIDTHS) {
 				[DIRECTION_COLUMN, TRIGGER_COLUMN] as const,
 			);
 			const panelWidth = await page.locator('[data-panel="accountTable"]').evaluate((panel) => panel.clientWidth);
+			// Same table, same scroll ranges as origin/main (handwritten readings of 35cb02cbd, macOS Chrome).
+			if (ON_MAC) {
+				expect.soft(geometry.scrollRange, `${locale}: horizontal scroll range`).toBe(SCROLL_RANGES[width.name]?.[0]);
+				expect.soft(geometry.verticalRange, `${locale}: vertical scroll range`).toBe(SCROLL_RANGES[width.name]?.[1]);
+			}
 			expect.soft(geometry.tableWidth, `${locale}: table width`).toBeCloseTo(Math.max(TABLE_MIN_WIDTH, panelWidth), 0);
 			expect.soft(geometry.headerDirection?.left, `${locale}: Direction header and cells share their start`).toBeCloseTo(
 				geometry.bodyDirection?.left ?? Number.NaN,
 				0,
 			);
-			expect.soft(geometry.headerDirection?.width, `${locale}: Direction header width`).toBeCloseTo(72, 0);
-			expect.soft(geometry.bodyDirection?.width, `${locale}: Direction column width`).toBeCloseTo(72, 0);
+			expect.soft(geometry.headerDirection?.width, `${locale}: Direction header width`).toBeCloseTo(60, 0);
+			expect.soft(geometry.bodyDirection?.width, `${locale}: Direction column width`).toBeCloseTo(60, 0);
 			if (panelWidth <= TABLE_MIN_WIDTH) {
 				expect.soft(geometry.bodyTrigger?.width, `${locale}: Trigger Condition width`).toBeCloseTo(TRIGGER_WIDTH_AT_MIN, 0);
 			}
@@ -608,6 +1032,19 @@ for (const width of DESKTOP_WIDTHS) {
 			expect.soft(heights.tbody, `${locale}: body height`).toBeCloseTo(ORDER_ROW_HEIGHT * rowCount, 0);
 			expect.soft(heights.maxDirectionLines, `${locale}: Direction lines`).toBeLessThanOrEqual(2);
 			wrapped.push(`${locale} ${heights.maxDirectionLines}`);
+			for (const edge of ["start", "end"] as const) {
+				await page.evaluate((side) => {
+					const viewport = document.querySelector(
+						'[data-panel="accountTable"] [data-slot="scroll-area-viewport"]',
+					) as HTMLElement;
+					viewport.scrollLeft = side === "start" ? 0 : (document.documentElement.dir === "rtl" ? -1 : 1) * viewport.scrollWidth;
+				}, edge);
+				await settle(page);
+				expect
+					.soft(await cellHitProblems(page), `${locale} at the inline ${edge}: characters hit by another cell`)
+					.toEqual(edge === "end" ? (BASELINE_CELL_HITS[locale] ?? []) : []);
+			}
+			expect.soft(await cancelButtonProblems(page), `${locale}: row Cancel buttons`).toEqual([]);
 			if (locale === "en" || locale === "ar") {
 				const sizeSpans = await page.evaluate(() =>
 					[5, 6].map((column) => {
@@ -626,6 +1063,84 @@ for (const width of DESKTOP_WIDTHS) {
 			}
 		}
 		test.info().annotations.push({ type: "Direction lines per language", description: wrapped.join(", ") });
+	});
+}
+
+/**
+ * Drawn characters of every open-orders body cell whose centre, where it lies inside the scroll viewport, is topped by
+ * content of another cell (a neighbouring cell's text or button). Characters cut off by their own cell's truncation are
+ * skipped, and so is a centre that lands on the 12px gap or on another cell's empty background.
+ */
+async function cellHitProblems(page: Page) {
+	return page.evaluate(() => {
+		const viewport = document.querySelector(
+			'[data-panel="accountTable"] [data-slot="scroll-area-viewport"]',
+		) as HTMLElement;
+		const clip = viewport.getBoundingClientRect();
+		const header = document.querySelector('[data-panel="accountTable"] thead') as HTMLElement;
+		const top = header.getBoundingClientRect().bottom;
+		const problems: string[] = [];
+		document.querySelectorAll('[data-panel="accountTable"] tbody tr').forEach((row, rowIndex) => {
+			[...row.children].forEach((cell, columnIndex) => {
+				const walker = document.createTreeWalker(cell, NodeFilter.SHOW_TEXT);
+				for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+					const text = node.textContent ?? "";
+					for (let offset = 0; offset < text.length; offset += 1) {
+						if (/\s/u.test(text[offset] ?? "")) continue;
+						const range = document.createRange();
+						range.setStart(node, offset);
+						range.setEnd(node, offset + 1);
+						const box = range.getBoundingClientRect();
+						if (box.width === 0) continue;
+						const x = box.left + box.width / 2;
+						const y = box.top + box.height / 2;
+						if (x < clip.left || x > clip.right || y < top || y > clip.bottom) continue;
+						// Only characters that are drawn: a character cut off by a truncating ancestor of its own cell is not.
+						let clipped = false;
+						for (let ancestor = node.parentElement; ancestor && ancestor !== cell.parentElement; ancestor = ancestor.parentElement) {
+							const style = getComputedStyle(ancestor);
+							if (style.overflowX === "visible") continue;
+							const r = ancestor.getBoundingClientRect();
+							if (x < r.left || x > r.right) clipped = true;
+						}
+						if (clipped) continue;
+						const hit = document.elementFromPoint(x, y);
+						const hitCell = hit?.closest("td, th");
+						// Another cell's content (its text or control) on top of the character; the other cell's empty
+						// background is not counted, so a value spilling into the next column's blank start passes.
+						if (hitCell && hitCell !== cell && hit !== hitCell) {
+							problems.push(`row ${rowIndex + 1} column ${columnIndex + 1} «${text[offset]}» of «${text}» under column ${[...(hitCell.parentElement?.children ?? [])].indexOf(hitCell) + 1}`);
+						}
+					}
+				}
+			});
+		});
+		return problems;
+	});
+}
+
+/** Each row's Cancel button keeps its label on one line inside the button, and the button inside its column. */
+async function cancelButtonProblems(page: Page) {
+	return page.evaluate(() => {
+		const problems: string[] = [];
+		document.querySelectorAll('[data-panel="accountTable"] tbody tr').forEach((row, rowIndex) => {
+			const cell = row.children[row.children.length - 1] as HTMLElement;
+			const button = cell.querySelector("button") as HTMLElement | null;
+			if (!button) return problems.push(`row ${rowIndex + 1}: no button`);
+			const range = document.createRange();
+			range.selectNodeContents(button);
+			const lines = new Set([...range.getClientRects()].map((rect) => Math.round(rect.top)));
+			const text = range.getBoundingClientRect();
+			const own = button.getBoundingClientRect();
+			const column = cell.getBoundingClientRect();
+			if (lines.size !== 1) problems.push(`row ${rowIndex + 1}: ${lines.size} lines`);
+			if (text.left < own.left - 0.5 || text.right > own.right + 0.5 || text.top < own.top - 0.5 || text.bottom > own.bottom + 0.5) {
+				problems.push(`row ${rowIndex + 1}: label outside its button`);
+			}
+			if (own.left < column.left - 0.5 || own.right > column.right + 0.5) problems.push(`row ${rowIndex + 1}: button outside its column`);
+			return undefined;
+		});
+		return problems;
 	});
 }
 
@@ -666,6 +1181,18 @@ async function sampleWhile(page: Page, selector: string, act: () => Promise<void
 		| Box
 		| null
 	)[];
+}
+
+/**
+ * A running export disables its button (as on origin/main, `disabled={isExporting}`): the fixture's export never
+ * finishes, so after one press the button stays disabled and a second press starts nothing.
+ */
+async function expectExportLocksWhileRunning(page: Page, button: ReturnType<Page["locator"]>) {
+	await expect(button).toBeEnabled();
+	await button.click();
+	await expect(button).toBeDisabled();
+	await button.dispatchEvent("click");
+	expect(await page.evaluate(() => window.__accountControl?.actions()), "one export started").toEqual(["ledger-export"]);
 }
 
 async function ninePointHits(page: Page, selector: string) {
@@ -742,6 +1269,7 @@ for (const viewport of PHONES) {
 			}
 			const actions = await page.evaluate(() => window.__accountControl?.actions());
 			expect(actions, "no export or retry ran").toEqual([]);
+			await expectExportLocksWhileRunning(page, page.locator(PHONE_EXPORT));
 			await page.evaluate(() => window.__accountControl?.set({ connected: false }));
 			await expect(page.locator(PHONE_EXPORT)).toHaveCount(0);
 		});
@@ -768,6 +1296,7 @@ for (const width of DESKTOP_WIDTHS.slice(0, 3)) {
 			const after = (await button.boundingBox()) as Box;
 			expect.soft(sameBox(after, before), `${from} → ${to}: desktop Export CSV`).toBe(true);
 		}
+		await expectExportLocksWhileRunning(page, button);
 	});
 }
 
@@ -803,6 +1332,7 @@ test("open-orders toolbar keeps its place and its disabled filters while a modif
 
 	const checkbox = rows.nth(1).getByRole("checkbox");
 	const selectable = await checkbox.isEnabled();
+	expect(selectable, "row checkbox enabled while a modification is in flight (as on origin/main)").toBe(true);
 	test.info().annotations.push({ type: "row checkbox while locked", description: selectable ? "enabled" : "disabled" });
 	if (selectable) {
 		await checkbox.click();
@@ -822,101 +1352,4 @@ test("open-orders toolbar keeps its place and its disabled filters while a modif
 	expect(await page.evaluate(() => window.__accountControl?.actions())).toEqual(["exchange"]);
 });
 
-// ---------------------------------------------------------------------------------------------------------------
-// Open-orders toolbar invariant: Type, Direction and Cancel all depend on the order count's digits and the language,
-// never on how many rows are selected.
-
-const ORDER_COUNTS = [1, 9, 99, 999] as const;
-type Selection = "one" | "all";
-
-/**
- * How far the toolbar overflows the narrowest account table's header with rows selected (px, macOS Chrome,
- * 2026-12-08), per language, order count and selection. Waiting for an operator decision: 待运营方：最窄账户表工具栏溢出
- * (docs/layout-integrity.md, 账户面板与账户页签的控件位置). Compared within NARROWEST_OVERFLOW_TOLERANCE on macOS; a cell
- * that stops overflowing or overflows by another amount fails and asks for this table to be updated. Absent = 0.
- */
-const NARROWEST_OVERFLOW: Partial<Record<Locale, Partial<Record<`${(typeof ORDER_COUNTS)[number]}:${Selection}`, number>>>> = {
-	en: { "9:one": 3.3, "9:all": 3.3, "99:one": 10.5, "99:all": 17.1, "999:one": 17.7, "999:all": 30.9 },
-	ja: { "9:one": 54.5, "9:all": 54.5, "99:one": 61.8, "99:all": 68.3, "999:one": 68.9, "999:all": 82.1, "1:one": 54.5 },
-	id: { "9:one": 28.7, "9:all": 28.7, "99:one": 35.9, "99:all": 42.5, "999:one": 43.1, "999:all": 56.3, "1:one": 28.7 },
-	es: { "9:one": 100.3, "9:all": 100.3, "99:one": 107.5, "99:all": 114.0, "999:one": 114.6, "999:all": 127.8, "1:one": 87.8 },
-	pt: { "9:one": 78.2, "9:all": 78.2, "99:one": 85.4, "99:all": 92.0, "999:one": 92.6, "999:all": 105.8, "1:one": 76.0 },
-	fr: { "9:one": 56.9, "9:all": 56.9, "99:one": 64.1, "99:all": 70.7, "999:one": 71.3, "999:all": 84.5, "1:one": 51.0 },
-	tr: { "999:all": 13.1 },
-	ru: { "9:one": 80.5, "9:all": 80.5, "99:one": 87.7, "99:all": 94.3, "999:one": 94.9, "999:all": 108.1, "1:one": 67.0 },
-};
-const NARROWEST_OVERFLOW_TOLERANCE = 1;
-
-for (const width of DESKTOP_WIDTHS) {
-	for (const orderCount of ORDER_COUNTS) {
-		test(`open-orders toolbar ignores the selection for ${orderCount} orders in every language (${width.name})`, async ({
-			page,
-		}) => {
-			const readings: string[] = [];
-			for (const locale of LOCALES) {
-				await openPage(
-					page,
-					`surface=desktop&locale=${locale}&orderCount=${orderCount}`,
-					{ width: width.width, height: 900 },
-					width.narrowest,
-				);
-				const tab = page.locator('[data-positions-tab="orders"]');
-				await tab.click();
-				const rows = page.locator('[data-panel="accountTable"] tbody tr');
-				await expect(rows).toHaveCount(orderCount);
-				await settle(page);
-				const rtl = locale === "ar";
-				const shifted = (box: Box, overflow: number) => ({ ...box, x: box.x + (rtl ? -overflow : overflow) });
-				const rest = await readToolbar(page);
-				expect.soft(rest.overflow, `${locale}: fits at rest`).toBe(0);
-				const states: [Selection, () => Promise<void>][] = [
-					[
-						"one",
-						async () => {
-							const checkbox = rows.nth(0).getByRole("checkbox");
-							await checkbox.click();
-							await expect(checkbox).toHaveAttribute("aria-checked", "true");
-						},
-					],
-					[
-						"all",
-						async () => {
-							const all = page.locator('[data-panel="accountTable"] thead').getByRole("checkbox");
-							await all.click();
-							await expect(all).toHaveAttribute("aria-checked", "true");
-						},
-					],
-				];
-				const cells: string[] = [];
-				// With a single order, ticking it already selects all; the header would then clear the selection.
-				for (const [selection, act] of orderCount === 1 ? states.slice(0, 1) : states) {
-					await act();
-					await settle(page);
-					const reading = await readToolbar(page, rest);
-					cells.push(`${selection} ${reading.overflow.toFixed(1)}`);
-					const label = `${locale} ${orderCount} orders, ${selection}`;
-					expect.soft(sameBox(reading.type, shifted(rest.type, reading.overflow)), `${label}: Type`).toBe(true);
-					expect
-						.soft(sameBox(reading.direction, shifted(rest.direction, reading.overflow)), `${label}: Direction`)
-						.toBe(true);
-					expect
-						.soft(sameBox(reading.cancelAll, shifted(rest.cancelAll, reading.overflow)), `${label}: Cancel all`)
-						.toBe(true);
-					if (!width.narrowest) {
-						expect.soft(reading.overflow, `${label}: fits`).toBe(0);
-					} else if (ON_MAC) {
-						const expected = NARROWEST_OVERFLOW[locale]?.[`${orderCount}:${selection}`] ?? 0;
-						expect
-							.soft(
-								Math.abs(reading.overflow - expected),
-								`${label}: overflow ${reading.overflow.toFixed(1)}px, registered ${expected}px; update NARROWEST_OVERFLOW`,
-							)
-							.toBeLessThanOrEqual(NARROWEST_OVERFLOW_TOLERANCE);
-					}
-				}
-				readings.push(`${locale}: ${cells.join(", ")}`);
-			}
-			test.info().annotations.push({ type: "overflow", description: readings.join("; ") });
-		});
-	}
-}
+registerSelectionInvariant([DESKTOP_WIDTHS[1], DESKTOP_WIDTHS[3]] as DesktopWidth[]);

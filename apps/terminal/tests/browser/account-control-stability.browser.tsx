@@ -23,6 +23,7 @@ interface FixtureState {
 	mode: "disabled" | "unifiedAccount";
 	bridgeEntry: boolean;
 	ledger: LedgerState;
+	exporting: boolean;
 	actions: string[];
 }
 
@@ -33,6 +34,7 @@ export const useAccountControlFixture = create<FixtureState>(() => ({
 	mode: "disabled",
 	bridgeEntry: false,
 	ledger: "loading",
+	exporting: false,
 	actions: [],
 }));
 
@@ -142,8 +144,17 @@ export function useAccountLedger() {
 	};
 }
 
+/** An export that never finishes: the first call records itself and leaves the hook exporting. */
 export function useAccountLedgerCsv() {
-	return { exportCsv: async () => recordAction("ledger-export"), isExporting: false };
+	const isExporting = useAccountControlFixture((state) => state.exporting);
+	return {
+		exportCsv: () => {
+			recordAction("ledger-export");
+			useAccountControlFixture.setState({ exporting: true });
+			return new Promise<void>(() => {});
+		},
+		isExporting,
+	};
 }
 
 /**

@@ -31,10 +31,11 @@ export function MobileAccountTransfersTab({ className, scrollMode = "contained" 
 	const { exportCsv, isExporting } = useAccountLedgerCsv();
 	const isTestnet = useIsTestnet();
 	const isPageScroll = scrollMode === "page";
+	const listsRows = status === "ready" && rows.length > 0;
 	const exportHeader = (
 		<div className="flex min-h-11 items-center gap-2 px-3 py-1 text-xs text-fg-muted">
 			<span className="min-w-0 break-words uppercase tracking-wider">{t`Deposits & Withdrawals`}</span>
-			<span className="ms-auto shrink-0 tabular-nums text-fg">{rows.length > 0 ? rows.length : null}</span>
+			<span className="ms-auto shrink-0 tabular-nums text-fg">{listsRows ? rows.length : null}</span>
 			<Button
 				variant="ghost"
 				intent="neutral"

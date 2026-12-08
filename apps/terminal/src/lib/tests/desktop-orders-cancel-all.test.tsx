@@ -709,16 +709,16 @@ describe("desktop cancel all orders confirmation", () => {
 		expect(firstFlexItems).toEqual([true, false, false, true, true, false]);
 	});
 
-	it("gives the open-orders Direction column a 72px track taken from Actions and lets its label wrap", () => {
+	it("keeps the open-orders column tracks and lets the Direction label wrap inside its 60px column", () => {
 		mocks.orders = [order];
 		act(() => root.render(<ReviewedOrders />));
 		const headerRow = container.querySelector<HTMLElement>("thead tr");
 		const bodyRow = container.querySelector<HTMLElement>("tbody tr");
-		const tracks = "grid-cols-[126px_84px_70px_72px_100px_84px_104px_66px_52px_minmax(0,1fr)_76px_76px]";
+		const tracks = "grid-cols-[126px_84px_70px_60px_100px_84px_104px_66px_52px_minmax(0,1fr)_76px_88px]";
 		expect(headerRow?.className.split(/\s+/)).toContain(tracks);
 		expect(bodyRow?.className.split(/\s+/)).toContain(tracks);
-		expect(container.querySelectorAll("thead th")[3]?.className.split(/\s+/)).toContain("w-[72px]");
-		expect(container.querySelectorAll("thead th")[11]?.className.split(/\s+/)).toContain("w-[76px]");
+		expect(container.querySelectorAll("thead th")[3]?.className.split(/\s+/)).toContain("w-[60px]");
+		expect(container.querySelectorAll("thead th")[11]?.className.split(/\s+/)).toContain("w-[88px]");
 		const directionCell = bodyRow?.children[3]?.className.split(/\s+/) ?? [];
 		expect(directionCell).toContain("break-words");
 		expect(directionCell).not.toContain("truncate");

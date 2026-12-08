@@ -118,7 +118,7 @@ const ordersTableHeadClass =
 	"flex h-[33px] min-w-0 items-center px-0 py-0 text-[11px] font-semibold normal-case tracking-normal text-market-close-subtle";
 const ordersTableCellClass = "flex h-[60px] min-w-0 items-center px-0 py-0 text-[13px] text-market-close-fg";
 const ordersTableGridClass =
-	"grid grid-cols-[126px_84px_70px_72px_100px_84px_104px_66px_52px_minmax(0,1fr)_76px_76px] gap-x-3 px-5";
+	"grid grid-cols-[126px_84px_70px_60px_100px_84px_104px_66px_52px_minmax(0,1fr)_76px_88px] gap-x-3 px-5";
 
 type CancelScope = "row" | "selected" | "all";
 interface CancelCallbacks {
@@ -1325,7 +1325,7 @@ function OrdersTableHeader({ allSelected, someSelected, disabled, onToggleAll }:
 	const columns: readonly { label: string; className: string; tooltip?: boolean }[] = [
 		{ label: t`Type`, className: "w-[84px] text-start" },
 		{ label: t`Market`, className: "w-[70px] text-start" },
-		{ label: t`Direction`, className: "w-[72px] text-start" },
+		{ label: t`Direction`, className: "w-[60px] text-start" },
 		{ label: t`Size`, className: "w-[100px] justify-end text-right" },
 		{ label: t`Original Size`, className: "w-[84px] justify-end text-right", tooltip: true },
 		{ label: t`Order Value`, className: "w-[104px] justify-end text-right" },
@@ -1333,7 +1333,7 @@ function OrdersTableHeader({ allSelected, someSelected, disabled, onToggleAll }:
 		{ label: t`Reduce Only`, className: "w-[52px] text-start", tooltip: true },
 		{ label: t`Trigger Condition`, className: "w-auto text-start", tooltip: true },
 		{ label: t({ message: "TP/SL", context: "Current orders column" }), className: "w-[76px] text-start" },
-		{ label: t`Actions`, className: "w-[76px] justify-end text-right" },
+		{ label: t`Actions`, className: "w-[88px] justify-end text-right" },
 	];
 
 	return (

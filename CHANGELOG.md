@@ -255,16 +255,19 @@ changes, not evidence that a build has been deployed or accepted on real devices
 
 ### Fixed
 
-- Account tabs keep their controls in place (2026-12-08 UI audit, batch 15): ticking open orders no longer slides
-  the Type and Direction filters sideways (the selection count and Cancel selected now appear before the order count,
-  on the side away from the filters); the phone Portfolio Transfers tab keeps Export CSV at the top of the tab while
-  the history loads, fails, is empty or arrives, instead of jumping from the bottom to the top; and the open-orders
-  Direction column shows labels such as `Close Short` in full in every language (longer translations wrap to a
-  second line inside the unchanged 60px row: Japanese, Spanish, Portuguese, French and Russian), with the table's
-  width and height unchanged. Keyboard focus in the open-orders toolbar still goes Type, Direction, Cancel selected,
-  Cancel all, so after the filters it moves back to Cancel selected, which now sits before them.
-  The phone Account view's Deposit / Withdraw still move when the Perps ↔ Spot or Bridge row appears; that one waits
-  for a design decision.
+- Account tabs keep more of their controls in place (2026-12-08 UI audit, batch 15): ticking open orders no longer
+  slides the Type and Direction filters sideways (the selection count and Cancel selected now appear after the order
+  count and before the filters); the phone Portfolio Transfers tab keeps Export CSV at the top of the tab while the
+  history loads, fails, is empty or arrives, instead of jumping from the bottom to the top (the "No deposits or
+  withdrawals found." notice sits about 44px lower, under the title row, and the record count shows only while the
+  records are listed); and the open-orders Direction column shows labels such as `Close Short` in full in every
+  language by wrapping them to a second line inside the unchanged 60px column and row (English, Japanese,
+  Vietnamese, Indonesian, Spanish, Portuguese, French, Turkish, Russian and Arabic), with every column width unchanged.
+  Keyboard focus in the open-orders toolbar still goes Type, Direction, Cancel selected, Cancel all, so after the
+  filters it moves back to Cancel selected, which now sits before them. Still open: with rows selected the toolbar
+  grows into the account tab strip, so Cancel selected can take the place of an account tab, and at the narrowest
+  account table it does not fit; the phone Account view's Deposit / Withdraw still move when the Perps ↔ Spot or
+  Bridge row appears. Both wait for a design decision.
 - The PNL share dialog no longer shows a thin rectangular frame around the share card and its buttons.
 - The PNL share card shows long entry and mark prices in full where they fit: the saved image divides the row by
   the width each price needs instead of two fixed columns, and the desktop preview leaves the two prices more room.
