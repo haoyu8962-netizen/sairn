@@ -225,3 +225,47 @@
 | `spot-cap`、`perp-cap`、`boundary-expected`（Vitest） | 各 1 败 | 包络 |
 
 **第四轮验证。** `pnpm check`、`pnpm typecheck`、`git diff --check`、`memory:check`、`memory:test` 通过。全量 Vitest（沙盒外）首跑 13,926 通过、1 跳过，没有超时。`market-selector-layout`（`CI=1 --fully-parallel --workers=2`）两轮各 60 项通过，各用时 165 秒；两个 CI 分片各实跑一次 30 + 30 项通过，`--list` 同为 30 + 30；共用配置仍是 16 个文件 206 项；开发服务器零依赖扫描报错。`test:browser:slider` 22 项通过；`trade-terminal-page-boot`、`root-startup-fallback`、`mobile-market-bar`、`mobile-market-bar-provider`、`token-selector-trigger-visual-contract` 75 项通过；`node --test scripts/*.test.mjs` 95 项通过。双开关构建通过，余量（关闭 / 开启配对）：总量 6,458 / 3,434，静态启动闭包 4,503 / 3,460，手机运行时 1,906 / 1,915，桌面运行时 961 / 994，`trade-terminal-page` 1,006 / 1,015，`token-selector-popup` 470 / 477，`api-wallet` 212 / 317，`vaults-page` 272 / 277，其余分项都在 598 以上；`perf:startup` 39 个分块 1,318,654 gzip 字节；Lambda、`check-lambda`、`node --check`、`test:cloudfront`、`verify-chart-build` 都是 exit 0。`pnpm audit` 与 `pnpm test:brand` 未运行（没有改依赖、品牌文件与读取方）。
+
+## 第五轮修改（2026-12-08，第四轮复审之后，追加）
+
+第四轮复审（gpt-6.2-sol，`phase4-review-b13-round4-gpt-6.2-sol.md`，未入库）：撤回与基线九点证实，另有 minor 两条（B1：鼠标悬停可以冒充按压、中心按压漏掉可点的边缘）、nit 三条（C：包络外「会被省略」过宽、折中方案少列一条实现条件与量法来源、按压点迁移理由少了 RTL），以及六条构造性绕过。本轮只改浏览器规格、`docs/layout-integrity.md` 与本记录，没有改产品文件；已有断言原样保留，新断言另加。
+
+**对前文的更正（不改原文，以本段为准）。**
+
+- 第四轮「规格去向表」第三行写「0.9 处在 20 格里落在价格上」，范围不对。复审 `probe.cjs` 读到：0.9 点只在 10 个英文格落空；另外 10 个阿文格的空点在 0.1 处（阿文的行尾在物理左侧）；中心 48 格全中。中心点本身不错，错的是原因只写了英文一侧。
+- 第四轮「折中做法」一段写价格与涨跌「盒宽等于文字宽，正好盖住整条交叠条」，说法不对。覆盖靠的是命中盒：复审在 360px 英文最坏组合量得涨跌 `div` 盒宽 112px、文字 Range 宽 76.70px。折中做法也少列了一个条件：展开按钮要恢复 `pointer-events-auto`，所以是三个子元素（价格 `span`、涨跌 `div`、展开按钮）各自恢复指针。
+- 第四轮「文档」一段转述的「包络外会省略」已在 `docs/layout-integrity.md` 改为「可能省略」，只写已测的两个值（360px，`10,000,000` 98 / 98 没有省略，`1,222,222,222` 112 / 125 被省略）与已测的入口。
+- 方案表里提层一行的读数来自第二轮复审的强制伪类与作者的掩码量法，第四轮复审同口径复测相同；淡出一行是作者自报，复审没有按原采样复测。两行已在文档里注明。
+
+**新增断言（`market-selector-layout.e2e.ts`）。**
+
+- 反馈用例改名为 `… hover and press never repaint the price, press shows at both hittable ends of the trigger, and each registered trigger point opens the selector`，并注明行情栏夹具只记录触发器点击（落在价格或涨跌上的点不计数）。
+- 普通鼠标上下文、浅色：触发器按压帧与悬停帧相比超过 20 个像素不同；展开按钮先悬停取帧再按下，按压帧与悬停帧相比也要超过 20 个像素。深色不断言这一条：第四轮复审的像素表里，深色触发器悬停与按压相对无指针帧的变化范围逐宽相同，按压与悬停在截图上分不开。深色仍断言按压帧与无指针帧不同。
+- 中心按压保留；另在登记图样中间一行为 `1` 的两端列各按一次：逻辑行首与逻辑行尾，阿文物理镜像。在丢点的 20 格里，行尾一侧取到的是中心列。每次要求按下时的计算底色等于中心按压的底色，按压帧与无指针帧相比超过 20 个像素；浅色鼠标上下文另与悬停帧比较。
+- 构造性绕过里便宜的三条一并补上：展开按钮 `::after` 的计算 `left` / `top` / `translate` 等于基线值（`17px` / `14px` / `-50% -50%`）；触发器盒内上、中、下三行每隔 1px 取样，命中只能是触发器、价格 `span` 或涨跌 `div`，圆角带里的点跳过；新增一个用例，在 360px（en 与 ar）用普通鼠标点击展开按钮，`aria-expanded` 与详情随之切换。
+
+**回退总检（第五轮，`mutate5.py`；注入后先存 diff 再跑，跑完逐字节还原；行情栏变异用 `-g "market bar"`，先 `--list` 得到 24 项；其余跑全套）。**
+
+| 变异 | 浏览器 | 拦下的断言 |
+| --- | --- | --- |
+| `bar-desktop-active`（两个控件的按压底色限定为 `(hover:none)`，复审变异） | 第四轮规格 2/2 绿；本轮 6 败 | 浅色鼠标上下文触发器按压帧与悬停帧不同 |
+| `bar-edge-press`（触发器物理右侧 20% 按下时底色透明，复审变异） | 第四轮规格 2/2 绿；本轮 12 败 | 逻辑行尾（英文 0.9）与逻辑行首（阿文 0.9）按压底色 |
+| `bar-expand-subpixel`（`::after` 横向多平移 0.5px） | 6 败 | `::after` 的计算 `translate` |
+| `bar-expand-ignore-mouse`（展开回调忽略 `pointerType === "mouse"`） | 1 败 | 鼠标点击后 `aria-expanded` |
+| `bar-quote-cover`（价格容器向触发器伸出 10px 透明热区） | 11 败 | 触发器三行 1px 取样、登记九点、逻辑行尾按压 |
+| `bar-static-strip`（价格首字常态被 8px 色块遮住） | 24 项全绿，**未拦下** | 登记为后续 |
+| `r3-trigger`（加回 `11cabe2d0` 的两处类名） | 11 败 | 登记点击数、九点、价格首字最上层元素 |
+| `r2-z1`（加回第二轮左列 `relative z-1`） | 15 败 | 同上，另有悬停 / 按压替换的价格像素 |
+| `bar-no-hover` | 6 败 | 触发器悬停反馈 |
+| `bar-expand-press` | 12 败 | 展开按压反馈；新加的按压与悬停不同 |
+| `bar-expand-offset` | 6 败 | 44px 四边内侧命中 |
+| `bar-expand-ignore-touch` | 3 败 | 真实触摸点开后 `aria-expanded` |
+| `sheet-occluder`（全套） | 12 败 | 边带截图像素 |
+| `list-shift-header-narrow` / `list-359-only`（全套） | 5 / 1 败 | 列头左边 / 359px 列宽 |
+| `popup-filter`（全套，`--max-failures=1`） | 首败即停 | 抽屉几何读数（`toMatchObject`） |
+
+各变异的定向 Vitest（安全区、弹窗表面、选币器接线、关闭控件契约，4 个文件 61 项）都通过：这些变异只在浏览器里可见。
+
+**仍未补、登记为后续。** `bar-static-strip`（价格常态就被一条 8px 色块遮住时，帧间计数仍为 0）需要独立来源的字形基准，本轮仍绿；`sheet-scrim-string-bypass`（词法契约里期望字串放进无关属性）要改 `modal-surface-contract.test.ts`，在 `apps/terminal/src` 下，本轮范围不含；`ci-drop-step`（删掉 CI 步骤后 `scripts/ci-workflows.test.mjs` 仍过）按总控要求不改该文件。
+
+**第五轮验证。** `pnpm check`、`pnpm typecheck`、`git diff --check` 通过；`memory:check`、`memory:test` 通过。`market-selector-layout`（`CI=1 --fully-parallel --workers=2`）两轮各 61 项通过（多出的 1 项是新加的鼠标点击展开用例），用时 313 秒与 443 秒（Playwright 自报 5.2 / 7.3 分钟）；CI 两片（`--fully-parallel --shard`）`--list` 为 31 + 30；共用配置仍是 16 个文件 206 项。本轮没有改产品文件，全量 Vitest、双开关构建、Lambda 与 `pnpm audit` 未运行（第四轮已在同一产品代码上跑过，产品文件本轮零差异）。

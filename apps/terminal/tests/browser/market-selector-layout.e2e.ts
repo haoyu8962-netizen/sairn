@@ -347,6 +347,9 @@ function expectedTriggerHits(width: number, locale: "en" | "ar", combination: "w
 	};
 }
 
+/** Computed placement of the expand button's 44px `::after` on the base commit (36×30px button, 1px border). */
+const EXPAND_AFTER_PLACEMENT = { left: "17px", top: "14px", translate: "-50% -50%" };
+
 function readBar(page: Page) {
 	return page.evaluate(() => {
 		const bar = document.querySelector<HTMLElement>('[data-slot="mobile-market-bar"]');
@@ -405,6 +408,18 @@ function readBar(page: Page) {
 			[expandHitArea.left + 43, expandHitArea.top + 43],
 		];
 		const triggerHits = nine(trigger, triggerBox, true);
+		const foreignInTrigger: string[] = [];
+		const radius = Number.parseFloat(getComputedStyle(trigger).borderTopLeftRadius);
+		for (const fy of [0.1, 0.5, 0.9]) {
+			const y = triggerBox.top + triggerBox.height * fy;
+			const inCornerBand = y - triggerBox.top < radius || triggerBox.bottom - y < radius;
+			for (let x = Math.ceil(triggerBox.left) + 0.5; x < triggerBox.right; x += 1) {
+				if (inCornerBand && (x - triggerBox.left < radius || triggerBox.right - x < radius)) continue;
+				const hit = document.elementFromPoint(x, y);
+				if (hit && (trigger.contains(hit) || hit === price || change?.contains(hit))) continue;
+				foreignInTrigger.push(`${hit?.tagName ?? "none"}@${x},${Math.round(y)}`);
+			}
+		}
 		return {
 			root: document.documentElement.className,
 			surface: getComputedStyle(bar).backgroundColor,
@@ -426,6 +441,8 @@ function readBar(page: Page) {
 				})
 				.join(""),
 			expandAfter: { width: after.width, height: after.height, transform: after.transform, scale: after.scale },
+			expandAfterPlacement: { left: after.left, top: after.top, translate: after.translate },
+			foreignInTrigger,
 			expandHitAreaClearOfTrigger:
 				expandHitArea.left >= triggerBox.right || expandHitArea.left + 44 <= triggerBox.left,
 		};
@@ -466,6 +483,13 @@ test.describe("phone market bar trigger", () => {
 								scale: "none",
 							});
 							expect(reading.expandHitAreaClearOfTrigger, label).toBe(true);
+							expect(reading.expandAfterPlacement, `${label} expand hit area centred on the button`).toEqual(
+								EXPAND_AFTER_PLACEMENT,
+							);
+							expect(
+								reading.foreignInTrigger,
+								`${label} every 1px point of the three trigger rows (outside the rounded corners) hits the trigger, the price or the change`,
+							).toEqual([]);
 							expect(reading.height, label).toBe(BAR_HEIGHT[combination][width]);
 							expect(reading.priceClipped, label).toBe(false);
 							expect(reading.priceTitle, label).toBe(reading.priceText);
@@ -714,7 +738,7 @@ function countChangedPixels(page: Page, before: Buffer, after: Buffer) {
 test.describe("phone market bar trigger feedback over the price", () => {
 	for (const width of BAR_WIDTHS) {
 		for (const pointer of ["mouse", "touch"] as const) {
-			test(`${width}px ${pointer}: hover and press never repaint the price, and the whole trigger opens the selector`, async ({
+			test(`${width}px ${pointer}: hover and press never repaint the price, press shows at both hittable ends of the trigger, and each registered trigger point opens the selector`, async ({
 				browser,
 			}) => {
 				const context = await browser.newContext({
@@ -769,11 +793,13 @@ test.describe("phone market bar trigger feedback over the price", () => {
 								};
 								const triggerRest = await page.screenshot({ clip: triggerClip, animations: "disabled" });
 								const states: Record<string, Buffer> = {};
+								let hoverFrame: Buffer | undefined;
 								if (pointer === "mouse") {
 									await page.mouse.move(target.x, target.y);
 									await page.waitForTimeout(250);
 									states.hover = await page.screenshot({ clip, animations: "disabled" });
 									const triggerHover = await page.screenshot({ clip: triggerClip, animations: "disabled" });
+									hoverFrame = triggerHover;
 									expect(
 										await countChangedPixels(page, triggerRest, triggerHover),
 										`${label} trigger hover feedback`,
@@ -796,6 +822,41 @@ test.describe("phone market bar trigger feedback over the price", () => {
 									await countChangedPixels(page, triggerRest, triggerPress),
 									`${label} trigger press feedback`,
 								).toBeGreaterThan(20);
+								if (hoverFrame && theme === "light") {
+									expect(
+										await countChangedPixels(page, hoverFrame, triggerPress),
+										`${label} trigger press differs from hover`,
+									).toBeGreaterThan(20);
+								}
+
+								const middleRow = expectedTriggerHits(width, locale, combination).pattern.slice(3, 6);
+								const hittable = [0.1, 0.5, 0.9].filter((_, column) => middleRow[column] === "1");
+								const ends = {
+									start: locale === "ar" ? Math.max(...hittable) : Math.min(...hittable),
+									end: locale === "ar" ? Math.min(...hittable) : Math.max(...hittable),
+								};
+								for (const [side, fx] of Object.entries(ends)) {
+									const point = { x: box.x + box.width * fx, y: target.y };
+									await page.mouse.move(point.x, point.y);
+									await page.mouse.down();
+									await page.waitForTimeout(250);
+									const edgeFill = await trigger.evaluate((node) => getComputedStyle(node).backgroundColor);
+									const edgeFrame = await page.screenshot({ clip: triggerClip, animations: "disabled" });
+									await page.mouse.move(1, 690);
+									await page.mouse.up();
+									await page.waitForTimeout(250);
+									expect(edgeFill, `${label} logical ${side} (${fx}) press fill`).toBe(pressedFill);
+									expect(
+										await countChangedPixels(page, triggerRest, edgeFrame),
+										`${label} logical ${side} (${fx}) press feedback`,
+									).toBeGreaterThan(20);
+									if (hoverFrame && theme === "light") {
+										expect(
+											await countChangedPixels(page, hoverFrame, edgeFrame),
+											`${label} logical ${side} (${fx}) press differs from hover`,
+										).toBeGreaterThan(20);
+									}
+								}
 
 								const expandButton = page.locator('[data-slot="mobile-market-bar"] button[aria-expanded]');
 								const expandBox = await expandButton.boundingBox();
@@ -809,6 +870,8 @@ test.describe("phone market bar trigger feedback over the price", () => {
 								const expandCentre = { x: expandBox.x + expandBox.width / 2, y: expandBox.y + expandBox.height / 2 };
 								const expandBefore = await page.screenshot({ clip: expandClip, animations: "disabled" });
 								await page.mouse.move(expandCentre.x, expandCentre.y);
+								await page.waitForTimeout(250);
+								const expandHover = await page.screenshot({ clip: expandClip, animations: "disabled" });
 								await page.mouse.down();
 								await page.waitForTimeout(250);
 								const expandPress = await page.screenshot({ clip: expandClip, animations: "disabled" });
@@ -819,12 +882,19 @@ test.describe("phone market bar trigger feedback over the price", () => {
 									await countChangedPixels(page, expandBefore, expandPress),
 									`${label} expand press feedback`,
 								).toBeGreaterThan(20);
+								if (pointer === "mouse" && theme === "light") {
+									expect(
+										await countChangedPixels(page, expandHover, expandPress),
+										`${label} expand press differs from hover`,
+									).toBeGreaterThan(20);
+								}
 								for (const [state, frame] of Object.entries(states)) {
 									const counts = await countReplacedGlyphPixels(page, priceOnly, reference, frame, area.color);
 									expect(counts.glyph, `${label} ${state} glyph pixels`).toBeGreaterThan(20);
 									expect(counts.replaced, `${label} ${state} replaced price pixels`).toBe(0);
 								}
 
+								// The bar fixture counts clicks on the trigger only, so a point that lands on the price or the change adds nothing.
 								await page.evaluate(() => {
 									document.documentElement.dataset.triggerClicks = "0";
 								});
@@ -884,6 +954,35 @@ test.describe("phone market bar expand button with real touch input", () => {
 			}
 		});
 	}
+});
+
+test.describe("phone market bar expand button with a mouse click", () => {
+	test("360px: a click expands the details and a second click collapses them", async ({ browser }) => {
+		const { context, page, pageErrors } = await openFixture(browser, 360, 700);
+		try {
+			for (const locale of ["en", "ar"] as const) {
+				await page.evaluate(
+					({ bar, nextLocale }) =>
+						window.renderMarketSelectorFixture({ surface: "bar", bar: bar as never, locale: nextLocale }),
+					{ bar: BARS.worst, nextLocale: locale },
+				);
+				const expand = page.locator('[data-slot="mobile-market-bar"] button[aria-expanded]');
+				const details = page.locator('[data-slot="fixture-market-details"]');
+				await expect(expand, locale).toHaveAttribute("aria-expanded", "false");
+				const box = await expand.boundingBox();
+				if (!box) throw new Error("Missing expand box");
+				await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
+				await expect(expand, locale).toHaveAttribute("aria-expanded", "true");
+				await expect(details, locale).toBeVisible();
+				await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
+				await expect(expand, locale).toHaveAttribute("aria-expanded", "false");
+				await expect(details, locale).toHaveCount(0);
+			}
+			expect(pageErrors).toEqual([]);
+		} finally {
+			await context.close();
+		}
+	});
 });
 
 test.describe("phone market bar price stays a text target", () => {
