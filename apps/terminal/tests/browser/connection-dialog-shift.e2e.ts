@@ -428,6 +428,18 @@ function surfaceName(viewport: Viewport) {
 	return `${viewport.width}x${viewport.height}`;
 }
 
+// The cells a change is measured in. Every test that measures a change is registered through
+// sampledTest with the cells it measures, so this set is filled by the same calls that register the
+// tests: a test that is no longer registered no longer contributes its cells.
+const sampledCells = new Set<string>();
+
+type Cell = readonly [scenario: string, viewport: Viewport, locale: string];
+
+function sampledTest(cells: readonly Cell[], title: string, body: (args: { page: Page }) => Promise<void>) {
+	for (const [scenario, viewport, locale] of cells) sampledCells.add(`${scenario}@${surfaceName(viewport)}@${locale}`);
+	test(title, body);
+}
+
 async function emitInvalidQr(page: Page) {
 	await page.evaluate(() => window.__connectionFixture.emitQrValue("not a desktop wallet link"));
 	await expect(page.getByRole("alert")).toBeVisible();
@@ -441,7 +453,7 @@ test.describe("phone drawers", () => {
 			for (const locale of MAIN_LOCALES) {
 				const name = `${surfaceName(viewport)} ${theme} ${locale}`;
 
-				test(`wallet drawer keeps its entries when an install prompt arrives while open, ${name}`, async ({ page }) => {
+				sampledTest([["pwa-arrives", viewport, locale]], `wallet drawer keeps its entries when an install prompt arrives while open, ${name}`, async ({ page }) => {
 					await open(page, { surface: "wallet", open: "1", theme, locale }, viewport);
 					const { readings } = await measureChange(page, "pwa-arrives", () => dispatchInstallPrompt(page));
 					expect(readings.length).toBe(4);
@@ -454,7 +466,7 @@ test.describe("phone drawers", () => {
 					expect(await page.evaluate(() => window.__shiftProbe.controls().length)).toBe(5);
 				});
 
-				test(`scanner keeps Start camera and Back when an invalid QR is read, ${name}`, async ({ page }) => {
+				sampledTest([["scan-error", viewport, locale]], `scanner keeps Start camera and Back when an invalid QR is read, ${name}`, async ({ page }) => {
 					await open(page, { surface: "wallet", open: "1", theme, locale }, viewport);
 					const { start, back } = await openScanner(page);
 					const { readings } = await measureChange(page, "scan-error", () => emitInvalidQr(page));
@@ -479,7 +491,7 @@ test.describe("phone drawers", () => {
 	}
 
 	for (const locale of LOCALES) {
-		test(`scanner error in ${locale} at 320x568 keeps the controls`, async ({ page }) => {
+		sampledTest([["scan-error", { width: 320, height: 568 }, locale]], `scanner error in ${locale} at 320x568 keeps the controls`, async ({ page }) => {
 			await open(page, { surface: "wallet", open: "1", locale }, { width: 320, height: 568 });
 			const { start, back } = await openScanner(page);
 			const { readings } = await measureChange(page, "scan-error", () => emitInvalidQr(page));
@@ -528,6 +540,20 @@ async function mainActionKey(page: Page) {
 	return main.key;
 }
 
+const COPY_FOCUSABLE =
+	'a[href], button, input, select, textarea, summary, iframe, [tabindex], [contenteditable], [role="button"], [role="link"], [onclick]';
+
+// In every cell of the error cases: the copy exists exactly when the dialog is centred (wider than
+// 1000px), and then it is inert and holds nothing focusable or clickable.
+async function expectCopyInert(page: Page, slot: "establish-connection" | "legal-acceptance") {
+	const balance = page.locator(`[data-slot="${slot}-growth-balance"]`);
+	const centred = (page.viewportSize()?.width ?? 0) > 1000;
+	await expect(balance).toHaveCount(centred ? 1 : 0);
+	if (!centred) return;
+	expect(await balance.evaluate((node) => node.hasAttribute("inert"))).toBe(true);
+	expect(await balance.locator(COPY_FOCUSABLE).count()).toBe(0);
+}
+
 async function establishErrorCase(page: Page) {
 	await settle(page);
 	const mainKey = await mainActionKey(page);
@@ -535,6 +561,8 @@ async function establishErrorCase(page: Page) {
 	const main = reading(readings, mainKey);
 	expectStill(main);
 	expectStayConnectedBound(readings);
+	await expect(page.getByRole("alert")).toBeVisible();
+	await expectCopyInert(page, "establish-connection");
 	if (!main.relaxed) {
 		const center = { x: main.before.x + main.before.width / 2, y: main.before.y + main.before.height / 2 };
 		expect(await page.evaluate(({ x, y }) => window.__shiftProbe.topControlAt(x, y), center)).toBe(main.label);
@@ -549,6 +577,8 @@ async function legalErrorCase(page: Page) {
 	expect(readings.length).toBeGreaterThanOrEqual(8);
 	expect(readings.filter((entry) => entry.label).length).toBeGreaterThanOrEqual(4);
 	for (const entry of readings) expectStill(entry);
+	await expect(page.getByRole("alert")).toBeVisible();
+	await expectCopyInert(page, "legal-acceptance");
 	expect(await findLayoutIntegrityIssues(page, { root: '[role="alert"]' })).toEqual([]);
 	return readings;
 }
@@ -564,13 +594,13 @@ for (const [group, viewports, extra] of [
 				for (const locale of MAIN_LOCALES) {
 					const name = `${surfaceName(viewport)} ${theme} ${locale}`;
 
-					test(`establish connection keeps its primary action on an error, ${name}`, async ({ page }) => {
+					sampledTest([["establish-error", viewport, locale]], `establish connection keeps its primary action on an error, ${name}`, async ({ page }) => {
 						await open(page, { surface: "establish", theme, locale }, viewport);
 						const readings = await establishErrorCase(page);
 						expect(await page.evaluate(() => window.__shiftProbe.controls().length)).toBe(readings.length + 1);
 					});
 
-					test(`legal acceptance keeps its controls on an acceptance error, ${name}`, async ({ page }) => {
+					sampledTest([["legal-error", viewport, locale]], `legal acceptance keeps its controls on an acceptance error, ${name}`, async ({ page }) => {
 						await open(page, { surface: "legal", theme, locale }, viewport);
 						await legalErrorCase(page);
 					});
@@ -585,12 +615,19 @@ for (const locale of LOCALES) {
 		{ width: 1001, height: 700 },
 		{ width: 320, height: 568 },
 	]) {
-		test(`establish and legal errors in ${locale} at ${surfaceName(viewport)}`, async ({ page }) => {
-			await open(page, { surface: "establish", locale }, viewport);
-			await establishErrorCase(page);
-			await open(page, { surface: "legal", locale }, viewport);
-			await legalErrorCase(page);
-		});
+		sampledTest(
+			[
+				["establish-error", viewport, locale],
+				["legal-error", viewport, locale],
+			],
+			`establish and legal errors in ${locale} at ${surfaceName(viewport)}`,
+			async ({ page }) => {
+				await open(page, { surface: "establish", locale }, viewport);
+				await establishErrorCase(page);
+				await open(page, { surface: "legal", locale }, viewport);
+				await legalErrorCase(page);
+			},
+		);
 	}
 }
 
@@ -601,7 +638,7 @@ test.describe("at the presentation switch", () => {
 		const viewport = { width, height: 701 };
 		const centred = width > 1000;
 
-		test(`establish connection at ${width}px`, async ({ page }) => {
+		sampledTest([["establish-error", viewport, "en"]], `establish connection at ${width}px`, async ({ page }) => {
 			await open(page, { surface: "establish", locale: "en" }, viewport);
 			const readings = await establishErrorCase(page);
 			await expect(page.locator('[data-slot="establish-connection-growth-balance"]')).toHaveCount(centred ? 1 : 0);
@@ -614,7 +651,7 @@ test.describe("at the presentation switch", () => {
 			expect(await page.evaluate(() => window.__connectionFixture.getRegisterCalls())).toBe(0);
 		});
 
-		test(`legal acceptance at ${width}px`, async ({ page }) => {
+		sampledTest([["legal-error", viewport, "en"]], `legal acceptance at ${width}px`, async ({ page }) => {
 			await open(page, { surface: "legal", locale: "en" }, viewport);
 			await legalErrorCase(page);
 			await expect(page.locator('[data-slot="legal-acceptance-growth-balance"]')).toHaveCount(centred ? 1 : 0);
@@ -715,7 +752,7 @@ test.describe("balancing copies take no focus", () => {
 });
 
 test.describe("a late webfont", () => {
-	test("legal acceptance at 1001x700 waits for the fonts it draws with", async ({ page }) => {
+	sampledTest([["legal-error", { width: 1001, height: 700 }, "en"]], "legal acceptance at 1001x700 waits for the fonts it draws with", async ({ page }) => {
 		await page.route("**/*.woff2", async (route) => {
 			await new Promise((resolve) => setTimeout(resolve, 1_000));
 			await route.continue();
@@ -760,7 +797,7 @@ test.describe("readings", () => {
 		{ width: 320, height: 568 },
 	]) {
 		for (const locale of ["en", "ru"]) {
-			test(`legal footer status line through submitting, ${surfaceName(viewport)} ${locale}`, async ({ page }) => {
+			sampledTest([["legal-submitting", viewport, locale]], `legal footer status line through submitting, ${surfaceName(viewport)} ${locale}`, async ({ page }) => {
 				await open(page, { surface: "legal", locale }, viewport);
 				await settle(page);
 				await checkBothLegalItems(page);
@@ -772,7 +809,7 @@ test.describe("readings", () => {
 			});
 		}
 
-		test(`wallet drawer when the offered install prompt is used up, ${surfaceName(viewport)}`, async ({ page }) => {
+		sampledTest([["pwa-used-up", viewport, "en"]], `wallet drawer when the offered install prompt is used up, ${surfaceName(viewport)}`, async ({ page }) => {
 			await open(page, { surface: "wallet", locale: "en" }, viewport);
 			await dispatchInstallPrompt(page);
 			await page.evaluate(() => window.__connectionFixture.setWalletOpen(true));
@@ -787,7 +824,7 @@ test.describe("readings", () => {
 			expect(await page.evaluate(() => window.__shiftProbe.controls().length)).toBe(4);
 		});
 
-		test(`wallet install view when the browser prompt fails, ${surfaceName(viewport)}`, async ({ page }) => {
+		sampledTest([["install-failed", viewport, "en"]], `wallet install view when the browser prompt fails, ${surfaceName(viewport)}`, async ({ page }) => {
 			await open(page, { surface: "wallet", locale: "en" }, viewport);
 			await dispatchInstallPrompt(page);
 			await page.evaluate(() => window.__connectionFixture.setWalletOpen(true));
@@ -808,33 +845,13 @@ test.describe("readings", () => {
 	}
 });
 
-// Every key of the two registries must name a cell this spec actually samples, so an entry for a
-// viewport or language that is never run cannot sit in the lists unnoticed.
+// Every key of the two registries must name a cell that a registered test measures (sampledCells is
+// filled by sampledTest), so an entry for a viewport or language that is never run cannot sit in the
+// lists unnoticed, and a removed test cannot leave its entries behind. This holds for tests that are
+// registered; a test registered but skipped at run time, or filtered out with -g, still counts.
 test("the registries name only sampled cells", () => {
-	const cells = new Set<string>();
-	const add = (scenario: string, viewports: readonly Viewport[], locales: readonly string[]) => {
-		for (const viewport of viewports) for (const locale of locales) cells.add(`${scenario}@${surfaceName(viewport)}@${locale}`);
-	};
-	const switchWidths = [999, 1000, 1001].map((width) => ({ width, height: 701 }));
-	const readingViewports = [
-		{ width: 390, height: 844 },
-		{ width: 320, height: 568 },
-	];
-	const localeViewports = [
-		{ width: 1001, height: 700 },
-		{ width: 320, height: 568 },
-	];
-	add("pwa-arrives", DRAWER_VIEWPORTS, MAIN_LOCALES);
-	add("scan-error", DRAWER_VIEWPORTS, MAIN_LOCALES);
-	add("scan-error", [{ width: 320, height: 568 }], LOCALES);
-	for (const scenario of ["establish-error", "legal-error"]) {
-		add(scenario, [...DESKTOP_VIEWPORTS, ...DRAWER_VIEWPORTS], MAIN_LOCALES);
-		add(scenario, localeViewports, LOCALES);
-		add(scenario, switchWidths, ["en"]);
-	}
-	add("legal-submitting", readingViewports, ["en", "ru"]);
-	add("pwa-used-up", readingViewports, ["en"]);
-	add("install-failed", readingViewports, ["en"]);
+	const cells = sampledCells;
+	expect(cells.size).toBeGreaterThan(0);
 	for (const key of Object.keys(REPLACEMENTS)) expect(cells.has(key), `REPLACEMENTS ${key}`).toBe(true);
 	for (const [key, locales] of Object.entries(SCROLLS_AFTER_CHANGE)) {
 		for (const locale of locales) expect(cells.has(`${key}@${locale}`), `SCROLLS_AFTER_CHANGE ${key}@${locale}`).toBe(true);
