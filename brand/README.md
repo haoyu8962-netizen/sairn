@@ -10,7 +10,7 @@
 | `LOGO-KIT.md` | Logo 与图标套件 v1.3 的说明：尺寸规则、安全空间、颜色、各平台接入方式 | 设计方原文 |
 | `svg/`、`png/` | 标志、简化标志、横版组合、字标；SVG 五种配色（on-light、on-dark、black、white、mono） | 设计方原件 |
 | `web/` | favicon、apple-touch、PWA 图标、`site.webmanifest`、`head.html` | 设计方原件；`icon.svg`、`icon-maskable-192.png` 与 Privy 登录邮件用的 `email-logo.png`（360×180、白底横版组合）由 `pnpm brand:derive-icons` 按套件几何派生 |
-| `social/` | 社交平台头像（深、浅 × 400、1024） | 设计方原件 |
+| `social/` | 社交平台头像（深、浅 × 400、1024）；X 背景图 `sairn-x-header-{dark,light}-1500x500`（SVG 与 PNG） | 头像为设计方原件；X 背景图由 Claude 依据 v1.3 规则派生、待设计方确认：`svg/lockup` 的横版组合原样居中（标志高 150 px，四周留白超过标志高度的 25%），底色取同主题头像的底色（深 `#0A3038`、浅 `#F5F4EE`），PNG 由 `rsvg-convert` 从同名 SVG 渲染 |
 | `ios/`、`android/`、`harmonyos/` | 原生 App 图标集 | 设计方原件；仓库没有原生工程，仅存档 |
 | `tools/` | Motion Library 与 Share Studio 两个离线 HTML 工具 | 设计方原件；产品代码不引用 |
 | `loader/` | 动效库导出：16 种动效（三种外观、动态与静态终态）、7 个状态符号、时长令牌；`PROVENANCE.json` 记录来源哈希 | 由 `node scripts/brand-export-motion.mjs` 从 `tools/` 导出 |
