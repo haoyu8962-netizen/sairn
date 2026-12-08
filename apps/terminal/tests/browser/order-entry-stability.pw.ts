@@ -1081,10 +1081,11 @@ for (const [format, values] of Object.entries(ARABIC_SCALE_VALUES)) {
  * - a borderline row (`BORDERLINE_LABELS`, less than 1.5px either side in this machine's readings) is asserted
  *   neither cut nor whole, only the same label-box floor;
  * - the label of a registered or borderline row goes through `labelPaintIssues`: characters inside the label's
- *   inline-end edge keep every `clippedCharacters` finding; past that edge, and only while the label truncates with an
- *   ellipsis, "clipped by" the label's own class and "covered by" are dropped (those characters are not painted) and
- *   the other findings kept; a label that does not truncate with an ellipsis has nothing dropped (see that function
- *   for what is not guaranteed). The floors bound the label box only; what is painted is the job of that check.
+ *   inline-end edge keep every `clippedCharacters` finding; past that edge, "clipped by" the label's own class and
+ *   "covered by" are dropped only when the three conditions listed on that function all hold, and the other findings
+ *   are kept. Those conditions are narrower than the cases in which a browser paints an ellipsis (see that function),
+ *   so in the other cases nothing is dropped and the check is stricter. The floors bound the label box only; what is
+ *   painted is the job of that check.
  * The readings behind both lists are from headless Chromium on macOS (system Arabic glyphs from Geeza Pro); Linux has
  * not been measured. The order button's top and the summary height are attached for the record.
  */
@@ -1149,16 +1150,21 @@ async function openLongScaleOrTwap(page: Page, order: "scale" | "twap", locale: 
 /**
  * `clippedCharacters` for the label of a registered or borderline row. Characters that stay inside the label's own
  * inline-end content edge keep every finding `clippedCharacters` reports. For characters that reach past that edge,
- * and only while the label itself truncates with an ellipsis (`overflow-x` is `hidden` or `clip`, `text-overflow` is
- * `ellipsis`, and `scrollWidth > clientWidth`), two kinds of finding are dropped: "clipped by" a `span` with the label's
- * own class name (on either axis) and "covered by". With an ellipsis those characters, the partly crossing one
- * included, are replaced by the ellipsis and not painted (the 2026-12-08 round-4 review compared CSS highlights with
- * PNG differences on clean code: at 320px the excused `Order Value` characters #9–10 fall inside the unpainted #7–10).
- * Their other findings (masks, opacity, colour alpha, visibility and the rest) are kept. When the label does not
- * truncate with an ellipsis (`overflow: visible`, or `text-overflow: clip`), crossing characters are painted wholly or
- * in part, so nothing is dropped. Not guaranteed: "the label" is recognised by class name, so clipping by an ancestor
- * `span` with the same class would be taken for the label's own (in the real DOM the row is a `div`); and
- * `clippedCharacters` reports only the first clipping ancestor of each character.
+ * this check drops two kinds of finding, "clipped by" a `span` with the label's own class name (on either axis) and
+ * "covered by", only when three conditions all hold: the label's computed `overflow-x` is `hidden` or `clip`, its
+ * `text-overflow` is `ellipsis`, and `scrollWidth > clientWidth`. The other findings of those characters (masks,
+ * opacity, colour alpha, visibility and the rest) are kept. The conditions are a conservative filter, not the
+ * conditions under which a browser paints an ellipsis; they are narrower. Measured cases that paint an ellipsis while
+ * the filter is false (the 2026-12-08 round-5 review): a label 0.3px too wide reads 56/56 yet already ends in an
+ * ellipsis, and `overflow: auto` / `scroll`, or `overflow-x: visible; overflow-y: hidden` (computed `auto` / `hidden`),
+ * ellipsize as well. Nothing is dropped in those cases, so the check is stricter there; the product labels use none of
+ * these styles. Where the filter holds, the excused characters were measured as not painted on clean code (round-4
+ * review, CSS highlights against PNG differences: at 320px the excused `Order Value` characters #9-10 fall inside the
+ * unpainted #7-10). With `text-overflow: clip` a glyph still partly inside the box paints its visible part (the
+ * crossing #9 of `Order Value`, 18 coloured pixels), while a glyph wholly past the edge paints nothing (#10, 0 pixels);
+ * the filter is false there, so neither is excused. Not guaranteed: "the label" is recognised by class name, so clipping
+ * by an ancestor `span` with the same class would be taken for the label's own (in the real DOM the row is a `div`);
+ * and `clippedCharacters` reports only the first clipping ancestor of each character.
  */
 async function labelPaintIssues(label: Locator): Promise<string[]> {
 	const { beyond, className } = await label.evaluate((node) => {
