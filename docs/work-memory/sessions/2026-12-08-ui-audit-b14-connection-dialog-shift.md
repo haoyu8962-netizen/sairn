@@ -103,3 +103,5 @@
 - 变异 50：副本里的空 `div` 若加 React `onClick` 不会被发现（React 事件不生成 `[onclick]` 属性，`inert` 挡住了实际交互）。
 - 变异 44：删掉 CI 里这一步，`scripts/ci-workflows.test.mjs` 仍通过；该文件不在本批改动范围，合并集成时统一处理。
 - **基线已有、本批不处理、交运营方**：条款弹窗的抽屉在接受失败后进入滚动态时，旧 Decline 的位置可能落着已启用的 Confirm in wallet。复审读数：320×568 en 的 `(59.2, 454.12)` 在基线与当前都命中 Confirm、接受替身各调用 1 次；320×568 ru、667×375 en / ar / ru、568×320 ar 同样；568×320 en / ru 由基线的 3/6 个点降到当前的 0。这属于「达到最大高度后的滚动状态」，在本批不保证清单里。
+
+第三轮门禁读数（本工作区，提交 `37be5ea57` 之上）：`pnpm check`、`pnpm typecheck`、`git diff --check`、`pnpm memory:check`、`pnpm memory:test` 通过；五个相关单元测试文件 68/68；`node --test scripts/*.test.mjs` 95/95（沙盒外）；共用配置 `--list` 206 项 / 16 个文件；独立配置按 CI 两片 `--list` 各 110 项。浏览器规格 `CI=1 --fully-parallel --workers=2` 第一轮 218 通过、2 失败（`[data-fixture-ready]` 的 5 秒就绪断言在高负载下超时），`--last-failed` 单独复跑 2/2；第二轮 220/220。变异 34 在第二轮规格上为绿，加回上限后为红（`Received: 49`）。复审变异按其脚本重放：00–03、05–13、15–31、33、34 变红；32（副本里加带 React `onClick` 的 span）只被单元测试拦下；35 未变红（已登记）。规格侧 36–38、39（按复审的较宽用例集）、40–42、45 变红；43（字体延迟 500ms，等待在位）与 49 未变红（43 是预期的正常通过，49 已登记）。全量 Vitest、构建、Lambda / CSP、`pnpm audit` 本轮未运行：本轮没有改动产品文件与依赖。
