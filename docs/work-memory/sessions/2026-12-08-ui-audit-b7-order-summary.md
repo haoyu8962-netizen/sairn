@@ -213,3 +213,74 @@
 - 边界说明：浏览器读数都来自本机 macOS 无头 Chromium，输入是 Playwright 协议输入。
 
 - 补记：parity 文档「窄屏矩阵」一条（第 341 行）原来仍是 `07dd53892` 的写法，说的是「可见宽度」「只断言可见宽度下限 52px」，与 `6cf9cc01f` 的规格不符。已在紧随 `6cf9cc01f` 的文档提交里同步更正为：标签盒宽下限，加上登记行与边界行标签的逐字符绘制检查。该提交只改文档与本记录。
+
+## 第五轮：第四轮终验之后（2026-12-08，追加）
+
+第四轮终验（gpt-6.2-sol，未入库的 `.worklog/ui-ux-audit-2026-12-07/phase4-review-b7-round4-gpt-6.2-sol.md`）指出三处问题：
+
+- `labelPaintIssues` 的豁免放过了「标签自己不再截断」时的遮挡（major）；
+- 两处文档写得比实现宽（minor）；
+- 本记录一处计数写错（nit）。
+
+本轮只改了两处：`order-entry-stability.pw.ts` 里本批那一段，以及 parity 文档第 341 行。产品文件、批 2 那段（包括 `clippedCharacters`）、登记表的键与下限都没动。
+
+### 改动
+
+- `labelPaintIssues` 的豁免加了前提：标签自身确实在做末端省略。三个条件缺一不可：
+  - 计算样式的 `overflow-x` 是 `hidden` 或 `clip`；
+  - `text-overflow` 是 `ellipsis`；
+  - `scrollWidth > clientWidth`。
+
+  条件不满足时，任何发现都不豁免。理由已按事实写进函数注释：用省略号截断时，越过末端的字符（包括只越过一部分的）被省略号顶掉、不会绘制。终验用 CSS Highlight 加 PNG 差分在干净代码上量过，320px `Order Value` 被豁免的 #9–10 落在实际未绘制的 #7–10 之内。反过来，`overflow: visible` 或 `text-overflow: clip` 时，越界或跨边的字符会画出全部或一部分，遮住它们就是真实缺陷。
+- 规格注释、parity 文档第 341 行都改成按实际能力描述，见下一节「更正」。
+- 本轮没有删改已有断言：只在 `labelPaintIssues` 里加了一个前提（豁免变窄），并改写了注释。
+
+### 更正
+
+- 第四轮一节说「其余发现照常报告，覆盖每个字符：遮罩……被祖先裁切、纵向裁切、起始侧裁切」，表里第 6、9 项的「豁免」一栏也是这个意思。这些写法比实现宽，原文不改，在这里更正：
+  - 盒内的字符（没有越过标签行内末端的）：`clippedCharacters` 的全部发现都报告。
+  - 越界的字符：仅当标签自身在做末端省略（上面三个条件）时，放过两类发现：一是「被该标签裁切」，按标签类名识别，不分裁切轴，所以标签自身造成的纵向裁切也会被放过；二是「中心被遮挡」。这些字符本来就被省略号顶掉、没有画出来。其余发现（遮罩、透明度、文字色 alpha、可见性等）仍报告。
+  - 标签不在做末端省略时，不豁免任何发现。
+  - 不保证两点：一是按类名识别「该标签」，同类名的祖先 `span` 的裁切会被当成标签自己的（真实 DOM 里行容器是 `div`，没有这样的祖先）；二是 `clippedCharacters` 只报告第一个裁切祖先。
+- 第三轮门禁一节（第 204 行）写「窄屏矩阵、三条阿语用例和 USDC 单行用例……每轮 8/8」，阿语用例的条数写错了，原文不改。定向命令列出的 8 条是：三条窄屏矩阵、四条阿语用例（95 / 105 一条，95.5 / 105.25 三条）、一条 USDC 单行。第四轮门禁一节同样按这个口径理解。
+
+### 豁免读数（干净代码，改后）
+
+- 27 个登记格：豁免共 117 条，与终验读数一致，各格的序号也一致。320px 每种格式各一组：
+  - `Order Value` #9–10；
+  - `Стоимость ордера` 13 条；
+  - `Треб. маржа` #10；
+  - `Ориент. комиссия` 13 条；
+  - `Размер субордера` #15。
+
+  375px：`Стоимость ордера` 4 条、`Ориент. комиссия` 3 条。390px：两者各 1 条。
+- 边界行六格：0 条。
+
+### 第五轮变异表（每条注入后都先看过 `git diff --stat`，`-g` 用到的模式先用 `--list` 确认收集到了：320px 矩阵 1 条、375px 矩阵 1 条、矩阵 3 条、阿语 4 条、阿语精确 3 条、USDC 1 条、组合 8 条；还原后都核对了文件哈希）
+
+| 变异 | 改前（`bd0e902f9`） | 改后 | 拦下的断言 |
+| --- | --- | --- | --- |
+| `edge-overlay`：320px 俄语 TWAP `Комиссии`，`max-width:54px; overflow:visible`，盖住末字 #7（越界 1.89px，`hit:true`，三种格式） | 绿 | 红 | `label "Комиссии": и (#7 …) covered by div` |
+| 同一构造，阿语边界行 `الرسوم المقدرة` 末字 #13 | — | 红 | `ة (#13 …) covered by div` |
+| 同一构造，登记行 `Order Value` 末字 #10 | — | 红 | `e (#10 …) covered by div` |
+| 保持 `overflow:hidden`，`text-overflow:clip`，盖住跨边字符 #9 | — | 红 | 越界字符不再豁免，报告标签自身裁切与遮挡 |
+| 保持省略，只盖住已被省略号顶掉的 #10 | — | 绿（有意：该字符本来就没画出来） | — |
+| 同类名祖先 `span`（盒宽 40px）裁切，标签自身 `overflow:visible` | — | 红 | `keeps 40px, less than 52px`，以及 `с (#5 …) clipped by span…` |
+| `borderline-label-mask`、登记标签 26px 遮罩、`borderline-heavy-cut`、`pending-only-ellipsis`、`pending-hidden-value`、`pending-one-format-fixed`、`hidden-unregistered-row`、`arabic-legacy-dollar`、`arabic-legacy-clip`、`arabic-extra-dollar-row`、`usdc-all-rows-two-lines`、`narrow-format-inert`、19、23、26 | — | 全部红 | 同前几轮 |
+| 套用 S1 | — | 红 | 375 / 390px 报 `registered cut "Стоимость ордера" is whole`；320px 那条用例首先因加载超时（`toBeVisible`）失败 |
+| `font-metrics-01` | — | 绿 | 不误红 |
+| 登记标签盒宽压到 52px / 51px / 50px | — | 绿 / 绿 / 红 | 50px 报 `keeps 50px, less than 51px` |
+
+复审「关闭自身 overflow 后盖末字」的三格，就是上表第一行在三种数字格式下的三个组合（同一条 320px 用例覆盖）。
+
+### 第五轮门禁
+
+- `pnpm check`、`pnpm typecheck`、`git diff --check`、`memory:check`、`memory:test` 在提交前运行，见下一句；本轮通过。
+- 订单录入 Playwright 整套：
+  - 首跑（`CI=1`，`--workers=3`）：176/181。失败的 5 条是批 2 与其他已有用例（`desktop-order-entry-layout` 的选项间距、手机方向标签、桌面预填恢复、320px 长余额、300px Swap），都卡在夹具加载时 5 秒内等不到 `Theme` 按钮，当时机器负载为 14–23。
+  - 这 5 条单独重跑：5/5。
+  - 整套第二次（`--workers=2`）：181/181。
+- 窄屏矩阵、阿语、USDC 单行用例在 `--workers=2` 下连跑三轮，每轮共 8 条：三条矩阵、四条阿语、一条 USDC。
+  - 第一轮 7/8：USDC 单行用例同样因 `Theme` 按钮加载超时失败。
+  - 第二、三轮 8/8。
+- 未运行：全量 Vitest、生产构建、Lambda / CSP、`pnpm audit`。本轮没有产品文件改动，沿用首轮验证结论，本轮未重建。

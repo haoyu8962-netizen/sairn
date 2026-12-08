@@ -1080,10 +1080,11 @@ for (const [format, values] of Object.entries(ARABIC_SCALE_VALUES)) {
  *   narrower label box fails;
  * - a borderline row (`BORDERLINE_LABELS`, less than 1.5px either side in this machine's readings) is asserted
  *   neither cut nor whole, only the same label-box floor;
- * - the label of a registered or borderline row still goes through `labelPaintIssues`: only the characters past its
- *   own inline-end edge are excused (the ellipsis truncation); masks, opacity, colour alpha, visibility and clipping
- *   by an ancestor, on the block axis or at the inline start are still reported for every character. The floors bound
- *   the label box only; what is painted inside it is the job of that character check.
+ * - the label of a registered or borderline row goes through `labelPaintIssues`: characters inside the label's
+ *   inline-end edge keep every `clippedCharacters` finding; past that edge, and only while the label truncates with an
+ *   ellipsis, "clipped by" the label's own class and "covered by" are dropped (those characters are not painted) and
+ *   the other findings kept; a label that does not truncate with an ellipsis has nothing dropped (see that function
+ *   for what is not guaranteed). The floors bound the label box only; what is painted is the job of that check.
  * The readings behind both lists are from headless Chromium on macOS (system Arabic glyphs from Geeza Pro); Linux has
  * not been measured. The order button's top and the summary height are attached for the record.
  */
@@ -1146,15 +1147,29 @@ async function openLongScaleOrTwap(page: Page, order: "scale" | "twap", locale: 
 }
 
 /**
- * `clippedCharacters` for a label that may be truncated at its inline end: of the characters whose box reaches past
- * the label's own inline-end content edge, only "clipped by" that label and "covered by" are excused (the ellipsis
- * truncation itself). Every other finding stays, for every character: masks, opacity, colour alpha, visibility,
- * clipping by an ancestor or on the block axis or at the inline start, and the viewport.
+ * `clippedCharacters` for the label of a registered or borderline row. Characters that stay inside the label's own
+ * inline-end content edge keep every finding `clippedCharacters` reports. For characters that reach past that edge,
+ * and only while the label itself truncates with an ellipsis (`overflow-x` is `hidden` or `clip`, `text-overflow` is
+ * `ellipsis`, and `scrollWidth > clientWidth`), two kinds of finding are dropped: "clipped by" a `span` with the label's
+ * own class name (on either axis) and "covered by". With an ellipsis those characters, the partly crossing one
+ * included, are replaced by the ellipsis and not painted (the 2026-12-08 round-4 review compared CSS highlights with
+ * PNG differences on clean code: at 320px the excused `Order Value` characters #9–10 fall inside the unpainted #7–10).
+ * Their other findings (masks, opacity, colour alpha, visibility and the rest) are kept. When the label does not
+ * truncate with an ellipsis (`overflow: visible`, or `text-overflow: clip`), crossing characters are painted wholly or
+ * in part, so nothing is dropped. Not guaranteed: "the label" is recognised by class name, so clipping by an ancestor
+ * `span` with the same class would be taken for the label's own (in the real DOM the row is a `div`); and
+ * `clippedCharacters` reports only the first clipping ancestor of each character.
  */
 async function labelPaintIssues(label: Locator): Promise<string[]> {
 	const { beyond, className } = await label.evaluate((node) => {
+		const style = getComputedStyle(node);
+		const truncatesWithEllipsis =
+			(style.overflowX === "hidden" || style.overflowX === "clip") &&
+			style.textOverflow === "ellipsis" &&
+			node.scrollWidth > node.clientWidth;
+		if (!truncatesWithEllipsis) return { beyond: [] as number[], className: (node as HTMLElement).className };
 		const box = node.getBoundingClientRect();
-		const rtl = getComputedStyle(node).direction === "rtl";
+		const rtl = style.direction === "rtl";
 		const start = rtl ? box.right - node.clientLeft : box.left + node.clientLeft;
 		const end = rtl ? start - node.clientWidth : start + node.clientWidth;
 		const indices: number[] = [];
