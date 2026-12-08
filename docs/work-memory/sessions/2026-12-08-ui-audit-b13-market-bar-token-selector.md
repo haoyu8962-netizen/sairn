@@ -7,7 +7,7 @@
   "kind": "task",
   "status": "recorded",
   "topics": ["order-entry", "pr-review"],
-  "summary": "第一轮修 P35（手机选币抽屉表面盖满视口，横屏安全区改为物理左右内边距），定数据包络，A-R15 探针未复现；行情栏与选币列表当时整体停手。第二轮（复审不通过之后）：浏览器套件改挂真实 TokenSelectorPopup，补内容盒四边、五段矩形、mask/clip 与幕布断言；包络补进位（9,999,999.5 起显示 10,000,000）；行情栏触发器热区修好（375/361/360px 九点由 110110110 变 111111111；第三轮改为价格列不响应指针、绘制顺序回到基线，第二轮的 relative z-1 会让浅色悬停底色盖住价格数字）；选币列表窄于 390px 时价格列 72→75px（两个列间距各让 2px，第二轮误写为 1px）且列头与行共用列模板；361/360px 的 1–2px 文字交叠与最坏组合排法留给运营方；新套件接进 slider-browser.yml。",
+  "summary": "手机选币抽屉（P35）已修：表面盖满视口，横屏安全区改为物理左右内边距，浏览器套件挂真实 TokenSelectorPopup 量四边、边带命中与像素。选币列表窄于 390px 时价格列 72→75px（两个列间距各让 2px），列头与行共用列模板。数据包络（含 9,999,999.5 起进位成 10,000,000）做成属性测试。A-R15 探针未复现。行情栏触发器热区经三轮尝试（提层、淡出、价格列不响应指针）后于第四轮整体撤回，视图与基线相同，交叠条归属与最坏组合排法等待运营方；规格逐格登记基线九点读数并钉住价格选字与悬停目标。新套件接进 slider-browser.yml。",
   "thread": null,
   "baseCommit": "35cb02cbd",
   "commits": [],
@@ -182,3 +182,46 @@
 复审点名的 `bar-base`、`bar-375-only`、`bar-price-z2`、`bar-rtl-variant`、`bar-light-only`、`list-74`、`list-391`、`boundary-expected` 是针对第二轮 `relative z-1` 写法或其脚本里的定义，没有原样重放；第三轮的等价回退见上表（`bar-pe-*`、`trigger-*`、`c-*`、`list-*`）。
 
 **第三轮验证。** `pnpm check`、`pnpm typecheck`、`git diff --check`、`memory:check`、`memory:test` 通过。全量 Vitest（沙盒外）首跑 13,915 通过、5 失败、7 跳过：失败的 6 个文件（`chart-build-assets`、`global-modals-hip3-disclaimer`、`i18n-reactivity-contract`、`mobile-agent-sync-modal`、`positions-panel-preload`、`status-motion-surface-contract`）都是 5 秒超时，当时机器上并行着别的批次；空闲后单独重跑 6 个文件 369 项全部通过。`market-selector-layout`（`CI=1 --fully-parallel --workers=2`）两轮各 55 项通过，用时 108 / 111 秒；两个 CI 分片各实跑一次 28 + 27 项通过，`--list` 也是 28 + 27；共用配置仍是 16 个文件 206 项；开发服务器零依赖扫描报错。`test:browser:slider` 22 项通过；`trade-terminal-page-boot`、`root-startup-fallback`、`mobile-market-bar`、`mobile-market-bar-provider`、`token-selector-trigger-visual-contract` 75 项通过；`node --test scripts/*.test.mjs` 95 项通过。双开关构建通过，余量（关闭 / 开启配对）：总量 6,147 / 3,333，静态启动闭包 4,387 / 3,483，手机运行时 1,902 / 1,908，桌面运行时 944 / 1,032，`trade-terminal-page` 994 / 1,003，`token-selector-popup` 469 / 474，`api-wallet` 208 / 316，`vaults-page` 273 / 274，其余分项都在 598 以上；`perf:startup` 39 个分块 1,318,635 gzip 字节；Lambda、`check-lambda`、`node --check`、`test:cloudfront`、`verify-chart-build` 都是 exit 0。`pnpm audit` 未运行（没有改依赖）；`pnpm test:brand` 本轮未重跑（品牌文件与读取方都没改）。
+
+## 第四轮修改（2026-12-08，第三轮复审之后，追加）
+
+第三轮复审（gpt-6.2-sol，`phase4-review-b13-round3-gpt-6.2-sol.md`，未入库）结论「需小修后通过」：第二轮五条全部关闭。新发现 A 一条（第三轮的 `pointer-events-none` 让价格靠触发器一端的字失去拖选与双击选字的起点）、B1 三条（触发器悬停与两个控件按压的反馈、展开按钮 44px 热区被缩小、只忽略触摸的展开回调都测不出）、B2 两条（抽屉边带被伪元素涂色、价格常态就被遮一条时帧间计数仍为 0）、C 一条（全文可达性写过头）。
+
+**撤回。** 总控决定把行情栏的热区改动整体撤回、交运营方决定。理由：触发器盒子从左列溢出 3–24px 伸进价格列的起始处，而价格与涨跌正是从这条边开始排，这一条像素只能归一个元素——归价格（基线）则 20 格丢触发器 3 个点；归触发器（第三轮）则那里的字失去悬停提示、双击与拖选起点；提层（第二轮）或淡出则反馈画到价格字形上。三种都改了本批条目之外的价格行为（`AGENTS.md`，Change discipline）。`mobile-market-bar-view.tsx` 回到基线：`git diff 35cb02cbd -- apps/terminal/src/components/trade/mobile/mobile-market-bar-view.tsx` 为空。`11cabe2d0` 留在历史里，运营方选「归触发器」时两处类名即可恢复。选币抽屉（P35）与选币列表列宽（c）不动。上面各轮里「(a) 已修」的说法以本段为准：(a) 改为停在此项，待运营方。
+
+**基线九点读数（独立量，`elementFromPoint`，六宽 × 深浅 × en / ar × 两种组合）。** 48 格中 28 格 9/9。20 格各丢 3 个点，都是触发器行尾一侧那一列（英文为右列 `110110110`，阿文为左列 `011011011`）：375px 最坏组合（深浅 × en / ar，4 格），361 与 360px 的两种组合（16 格）。丢的点落处：最坏组合为价格 `span`、涨跌 `div`、涨跌 `div`；普通组合为价格、价格、涨跌，三者都带 `title`。与复审第 4 节「28 格全中、20 格各丢触发器一侧三个点」一致；复审用的是真实触摸协议，这里是命中测试。
+
+**折中做法（临时量，未提交）。** 价格列 `pointer-events-none`、展开按钮 `pointer-events-auto`，价格 `span` 与涨跌 `div` 各加 `pointer-events-auto`。六宽 × en / ar × 两种组合（浅色）的读数与基线逐格完全相同：同样 20 格丢 3 点、落处相同；交叠条里逐像素取样的点全部落在价格或涨跌上（例：360px 英文最坏组合 432 + 672 个样本点，普通组合 420 + 320），没有一个落到触发器；价格靠触发器一端的字仍是悬停目标、双击与拖选起点。原因：价格与涨跌是 `items-start` 的弹性子项，盒宽等于文字宽，正好盖住整条交叠条，所以这个折中不改变任何命中，等于基线。同一探针对「归触发器」做法：48 格全中；那个字上双击，390–360px 的大多数格子与 320px 最坏组合选区为空并记两次触发器点击（390px 英文普通组合与 320px 普通组合那个字没被盖到，仍选中），拖选除 359px 外全部为空。
+
+**规格去向表。**
+
+| 原断言 | 去向 | 原因 |
+| --- | --- | --- |
+| 「phone market bar trigger」各格触发器九点 `111111111` | 改为逐格登记的基线读数：图样与丢点落处（`expectedTriggerHits`，手写），多一格、少一格或点数不同都失败 | 撤回后 20 格不再是 9/9；登记原因「待运营方：交叠条归属」。这是唯一改写的已有断言 |
+| 同一用例里 `de-DE` 九点 `111111111` | 改为登记值（360px 等格为 `110110110`） | 同上 |
+| 「feedback」用例按下点在触发器宽度的 0.9 处、九次点击计数为 9 | 按下点改为触发器中心；点击计数改为登记图样里 `1` 的个数 | 0.9 处在 20 格里落在价格上，不再是触发器 |
+| 价格字形被替换像素为 0（悬停、按压、常态） | 原样保留 | 基线绘制顺序满足 |
+| 其余（栏高、文字边缘、展开九点、列表、抽屉） | 原样保留 | — |
+
+**新增断言。** 鼠标悬停时触发器区域、按下时触发器与展开按钮各自区域相对无指针帧有像素变化（超过 20 个像素，鼠标与模拟触摸两种上下文，深浅主题都量；模拟触摸上下文里按下用的是鼠标协议，真实触摸协议的按下在无头 Chromium 里不进入 `:active`）；展开按钮 44px 热区四边中点与四角内侧 1px 共 8 个点都命中，`::after` 计算宽高 44px、`transform` 与 `scale` 为 `none`；真实触摸协议（`page.touchscreen.tap`）点展开按钮后 `aria-expanded` 为 `true`、`aria-controls` 指向详情、详情可见，再点一次收起（390 / 360 / 320px，en 与 ar；夹具给 `MobileMarketBarView` 加了真实的展开状态）；360 与 320px、en 与 ar、两种组合下，靠触发器一端的价格字符最上层是带 `title` 的价格 `span`，双击选中价格全文，从价格起点拖到终点选中全文（Playwright 鼠标协议）；抽屉左右边带取截图像素，必须全部是抽屉表面颜色（`sheet-occluder`）。未做：`bar-static-strip`（价格常态就被遮一条时帧间计数仍为 0），字形基准要换成独立来源，登记为后续。
+
+**文档。** `CHANGELOG.md` 删掉行情栏那一条（交叠区可点、悬停提示不再出现），本批对用户可见的变化只剩选币抽屉与选币列表价格列。`docs/layout-integrity.md` 行情栏一段改写为「停在此项，待运营方」，含方案表；全文可达性按事实写：包络内完整显示，包络外会省略，全文可从 `title`、双击选中、可访问性树与现货展开详情读到（后两者是复审的读数）。`AGENTS.md` 指针改为行情栏未改、归属待运营方。
+
+**未决（待运营方）。** 交叠条归属（基线 / 归触发器 / 其他），行情栏最坏组合的整体排法，361 / 360px 静态文字交叠，320px 名称槽，D15。后续：`bar-static-strip` 的独立字形基准；`scripts/ci-workflows.test.mjs` 未钉住新 CI 步骤（第三轮已登记）。
+
+**回退总检（第四轮，`mutate4.py`；注入后存 diff，跑完逐字节还原；浏览器 60 项）。**
+
+| 变异 | 浏览器 | 拦下的断言 |
+| --- | --- | --- |
+| `r3-trigger`（加回 `11cabe2d0` 的两处类名） | 11 败 | 登记的触发器点击数与九点图样、价格字符最上层元素 |
+| `r2-z1`（加回第二轮左列 `relative z-1`） | 15 败 | 登记的点击数与九点、按压被替换的价格像素 |
+| `bar-no-hover`（删掉触发器悬停底色） | 6 败 | 触发器悬停反馈 |
+| `bar-expand-press`（删掉展开按钮按压底色） | 6 败 | 展开按钮按压反馈 |
+| `bar-expand-offset`（`after:scale-90`） | 6 败 | 44px 四边内侧命中 |
+| `bar-expand-ignore-touch`（只忽略 `pointerType === "touch"`） | 3 败 | 真实触摸点开后 `aria-expanded` |
+| `sheet-occluder`（伪元素给边带涂色） | 12 败 | 边带截图像素 |
+| `list-shift-header-narrow` / `list-359-only` / `list-74` / `list-391` / `c-revert` | 5 / 1 / 5 / 1 / 有失败 | 列头左边或列宽 |
+| `popup-filter`、`control`、`popup-inset`、`rtl-js`、`popup-opacity`、`mask`、`short-content` | 全部有失败 | 抽屉几何、背景、mask、filter |
+| `spot-cap`、`perp-cap`、`boundary-expected`（Vitest） | 各 1 败 | 包络 |
+
+**第四轮验证。** `pnpm check`、`pnpm typecheck`、`git diff --check`、`memory:check`、`memory:test` 通过。全量 Vitest（沙盒外）首跑 13,926 通过、1 跳过，没有超时。`market-selector-layout`（`CI=1 --fully-parallel --workers=2`）两轮各 60 项通过，各用时 165 秒；两个 CI 分片各实跑一次 30 + 30 项通过，`--list` 同为 30 + 30；共用配置仍是 16 个文件 206 项；开发服务器零依赖扫描报错。`test:browser:slider` 22 项通过；`trade-terminal-page-boot`、`root-startup-fallback`、`mobile-market-bar`、`mobile-market-bar-provider`、`token-selector-trigger-visual-contract` 75 项通过；`node --test scripts/*.test.mjs` 95 项通过。双开关构建通过，余量（关闭 / 开启配对）：总量 6,458 / 3,434，静态启动闭包 4,503 / 3,460，手机运行时 1,906 / 1,915，桌面运行时 961 / 994，`trade-terminal-page` 1,006 / 1,015，`token-selector-popup` 470 / 477，`api-wallet` 212 / 317，`vaults-page` 272 / 277，其余分项都在 598 以上；`perf:startup` 39 个分块 1,318,654 gzip 字节；Lambda、`check-lambda`、`node --check`、`test:cloudfront`、`verify-chart-build` 都是 exit 0。`pnpm audit` 与 `pnpm test:brand` 未运行（没有改依赖、品牌文件与读取方）。

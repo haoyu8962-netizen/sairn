@@ -1,7 +1,7 @@
 import { i18n } from "@lingui/core";
 import { Drawer } from "@sairn/ui";
 import Big from "big.js";
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import type { MarketRow } from "@/components/trade/chart/token-selector-categories";
 import { TokenSelectorPopup } from "@/components/trade/chart/token-selector-popup";
 import { MobileMarketBarView } from "@/components/trade/mobile/mobile-market-bar-view";
@@ -89,6 +89,7 @@ function signed(text: string, positive: boolean): string {
 }
 
 function MarketBarFixture({ market }: { market: BarMarket }) {
+	const [expanded, setExpanded] = useState(false);
 	const numberFormat = useNumberFormat();
 	const marketType = market.kind === "spot" ? "spot" : "perp";
 	const decimals = getTradePriceDecimals(market.price, market.szDecimals, marketType);
@@ -127,8 +128,17 @@ function MarketBarFixture({ market }: { market: BarMarket }) {
 				changeClassName={market.price === null ? "invisible text-trading-panel-subtle" : "text-trading-panel-success"}
 				changeTitle={changeText}
 				changeText={changeText}
-				expanded={false}
+				expanded={expanded}
+				detailsId="fixture-market-details"
 				expandLabel="Expand"
+				onToggle={() => setExpanded((value) => !value)}
+				details={
+					expanded ? (
+						<div id="fixture-market-details" data-slot="fixture-market-details" className="px-4 py-2 text-xs">
+							Market details
+						</div>
+					) : null
+				}
 			/>
 		</div>
 	);

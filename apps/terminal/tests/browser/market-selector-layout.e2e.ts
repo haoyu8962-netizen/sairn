@@ -164,6 +164,30 @@ function readSheet(page: Page, left: number, right: number) {
 	);
 }
 
+/** Counts the pixels of a screenshot that are not the given `rgb(...)` colour (each channel within 2). */
+function countOffColourPixels(page: Page, frame: Buffer, colour: string) {
+	return page.evaluate(
+		async ({ frameData, expected }) => {
+			const blob = await (await fetch(`data:image/png;base64,${frameData}`)).blob();
+			const bitmap = await createImageBitmap(blob);
+			const canvas = new OffscreenCanvas(bitmap.width, bitmap.height);
+			const context = canvas.getContext("2d");
+			if (!context) throw new Error("No 2d context");
+			context.drawImage(bitmap, 0, 0);
+			const data = context.getImageData(0, 0, bitmap.width, bitmap.height).data;
+			const [r, g, b] = (expected.match(/\d+/gu) ?? []).map(Number);
+			let off = 0;
+			for (let index = 0; index < data.length; index += 4) {
+				if (Math.abs(data[index] - r) > 2 || Math.abs(data[index + 1] - g) > 2 || Math.abs(data[index + 2] - b) > 2) {
+					off += 1;
+				}
+			}
+			return off;
+		},
+		{ frameData: frame.toString("base64"), expected: colour },
+	);
+}
+
 interface SheetCase {
 	width: number;
 	height: number;
@@ -223,6 +247,20 @@ test.describe("phone market selector sheet and the horizontal safe area", () => 
 						}
 						expect(reading.leftBand).toHaveLength(left > 0 ? 9 : 0);
 						expect(reading.rightBand).toHaveLength(right > 0 ? 9 : 0);
+						for (const band of [
+							{ x: 0, width: left },
+							{ x: width - right, width: right },
+						]) {
+							if (band.width === 0) continue;
+							const frame = await page.screenshot({
+								clip: { x: band.x, y: 0, width: band.width, height },
+								animations: "disabled",
+							});
+							expect(
+								await countOffColourPixels(page, frame, SURFACE[theme]),
+								`band at ${band.x} painted in the sheet colour`,
+							).toBe(0);
+						}
 						for (const point of [...reading.leftBand, ...reading.rightBand]) {
 							expect(point).toEqual({
 								isSheet: true,
@@ -294,6 +332,21 @@ const BAR_TEXT_EDGES = {
 	},
 } as const;
 
+/**
+ * Base-commit nine-point readings of the selector trigger (registered, waiting for the operator:
+ * who owns the strip where the trigger box reaches into the price column). The price column is painted
+ * after the trigger, so in these cells the three points at the trigger's inline end land on the price
+ * (`span` with `title`) or the 24h change (`div` with `title`). 28 of the 48 cells hit 9 of 9.
+ */
+function expectedTriggerHits(width: number, locale: "en" | "ar", combination: "worst" | "normal") {
+	const shared = width === 361 || width === 360 || (width === 375 && combination === "worst");
+	if (!shared) return { pattern: "111111111", lost: [] as string[] };
+	return {
+		pattern: locale === "ar" ? "011011011" : "110110110",
+		lost: combination === "worst" ? ["price", "change", "change"] : ["price", "price", "change"],
+	};
+}
+
 function readBar(page: Page) {
 	return page.evaluate(() => {
 		const bar = document.querySelector<HTMLElement>('[data-slot="mobile-market-bar"]');
@@ -309,12 +362,24 @@ function readBar(page: Page) {
 			const box = range.getBoundingClientRect();
 			return [Math.round(box.left * 100) / 100, Math.round(box.right * 100) / 100];
 		};
-		const nine = (target: Element, box: { left: number; top: number; width: number; height: number }) => {
+		const change = price.parentElement?.querySelector<HTMLElement>("div[title]") ?? null;
+		const lost: string[] = [];
+		const nine = (
+			target: Element,
+			box: { left: number; top: number; width: number; height: number },
+			record = false,
+		) => {
 			let pattern = "";
 			for (const fy of [0.1, 0.5, 0.9]) {
 				for (const fx of [0.1, 0.5, 0.9]) {
 					const hit = document.elementFromPoint(box.left + box.width * fx, box.top + box.height * fy);
-					pattern += hit && target.contains(hit) ? "1" : "0";
+					const own = Boolean(hit && target.contains(hit));
+					pattern += own ? "1" : "0";
+					if (!own && record) {
+						if (hit === price) lost.push("price");
+						else if (hit && change?.contains(hit)) lost.push("change");
+						else lost.push(hit?.tagName ?? "none");
+					}
 				}
 			}
 			return pattern;
@@ -328,6 +393,18 @@ function readBar(page: Page) {
 			height: 44,
 		};
 		const priceBox = price.getBoundingClientRect();
+		const after = getComputedStyle(expand, "::after");
+		const edgePoints = [
+			[expandHitArea.left + 1, expandHitArea.top + 22],
+			[expandHitArea.left + 43, expandHitArea.top + 22],
+			[expandHitArea.left + 22, expandHitArea.top + 1],
+			[expandHitArea.left + 22, expandHitArea.top + 43],
+			[expandHitArea.left + 1, expandHitArea.top + 1],
+			[expandHitArea.left + 43, expandHitArea.top + 1],
+			[expandHitArea.left + 1, expandHitArea.top + 43],
+			[expandHitArea.left + 43, expandHitArea.top + 43],
+		];
+		const triggerHits = nine(trigger, triggerBox, true);
 		return {
 			root: document.documentElement.className,
 			surface: getComputedStyle(bar).backgroundColor,
@@ -338,9 +415,17 @@ function readBar(page: Page) {
 			priceTitle: price.title,
 			priceClipped: price.scrollWidth > price.clientWidth,
 			priceOverflow: getComputedStyle(price).textOverflow,
-			triggerHits: nine(trigger, triggerBox),
+			triggerHits,
+			triggerLost: lost,
 			triggerOverPrice: triggerBox.right > priceBox.left && triggerBox.left < priceBox.right,
 			expandHits: nine(expand, expandHitArea),
+			expandEdgeHits: edgePoints
+				.map(([x, y]) => {
+					const hit = document.elementFromPoint(x, y);
+					return hit && expand.contains(hit) ? "1" : "0";
+				})
+				.join(""),
+			expandAfter: { width: after.width, height: after.height, transform: after.transform, scale: after.scale },
 			expandHitAreaClearOfTrigger:
 				expandHitArea.left >= triggerBox.right || expandHitArea.left + 44 <= triggerBox.left,
 		};
@@ -349,7 +434,7 @@ function readBar(page: Page) {
 
 test.describe("phone market bar trigger", () => {
 	for (const width of BAR_WIDTHS) {
-		test(`${width}px: the whole trigger opens the selector, geometry as on the base commit`, async ({ browser }) => {
+		test(`${width}px: trigger and expand hit areas and geometry as on the base commit`, async ({ browser }) => {
 			const { context, page, pageErrors } = await openFixture(browser, width, 700);
 			try {
 				for (const theme of ["dark", "light"] as const) {
@@ -369,8 +454,17 @@ test.describe("phone market bar trigger", () => {
 							const label = `${theme} ${locale} ${combination}`;
 							expect(reading.root.split(/\s+/u), label).toContain(theme);
 							expect(reading.surface, label).toBe(SURFACE[theme]);
-							expect(reading.triggerHits, label).toBe("111111111");
+							const registered = expectedTriggerHits(width, locale, combination);
+							expect(reading.triggerHits, `${label} registered trigger points`).toBe(registered.pattern);
+							expect(reading.triggerLost, `${label} registered lost points`).toEqual(registered.lost);
 							expect(reading.expandHits, label).toBe("111111111");
+							expect(reading.expandEdgeHits, `${label} expand 44px edges`).toBe("11111111");
+							expect(reading.expandAfter, `${label} expand hit area`).toEqual({
+								width: "44px",
+								height: "44px",
+								transform: "none",
+								scale: "none",
+							});
 							expect(reading.expandHitAreaClearOfTrigger, label).toBe(true);
 							expect(reading.height, label).toBe(BAR_HEIGHT[combination][width]);
 							expect(reading.priceClipped, label).toBe(false);
@@ -389,7 +483,7 @@ test.describe("phone market bar trigger", () => {
 				);
 				const german = await readBar(page);
 				expect(german.priceText).toBe("0,00000123");
-				expect(german.triggerHits).toBe("111111111");
+				expect(german.triggerHits).toBe(expectedTriggerHits(width, "en", "worst").pattern);
 				expect(german.priceClipped).toBe(false);
 				expect(pageErrors).toEqual([]);
 			} finally {
@@ -587,6 +681,36 @@ function countReplacedGlyphPixels(page: Page, priceOnly: Buffer, reference: Buff
 	);
 }
 
+function countChangedPixels(page: Page, before: Buffer, after: Buffer) {
+	return page.evaluate(
+		async ({ beforeData, afterData }) => {
+			async function pixels(base64: string) {
+				const blob = await (await fetch(`data:image/png;base64,${base64}`)).blob();
+				const bitmap = await createImageBitmap(blob);
+				const canvas = new OffscreenCanvas(bitmap.width, bitmap.height);
+				const context = canvas.getContext("2d");
+				if (!context) throw new Error("No 2d context");
+				context.drawImage(bitmap, 0, 0);
+				return context.getImageData(0, 0, bitmap.width, bitmap.height).data;
+			}
+			const first = await pixels(beforeData);
+			const second = await pixels(afterData);
+			let changed = 0;
+			for (let index = 0; index < first.length; index += 4) {
+				if (
+					Math.abs(first[index] - second[index]) > 1 ||
+					Math.abs(first[index + 1] - second[index + 1]) > 1 ||
+					Math.abs(first[index + 2] - second[index + 2]) > 1
+				) {
+					changed += 1;
+				}
+			}
+			return changed;
+		},
+		{ beforeData: before.toString("base64"), afterData: after.toString("base64") },
+	);
+}
+
 test.describe("phone market bar trigger feedback over the price", () => {
 	for (const width of BAR_WIDTHS) {
 		for (const pointer of ["mouse", "touch"] as const) {
@@ -636,18 +760,31 @@ test.describe("phone market bar trigger feedback over the price", () => {
 								});
 								const reference = await page.screenshot({ clip, animations: "disabled" });
 								const restFill = await trigger.evaluate((node) => getComputedStyle(node).backgroundColor);
-								const target = { x: box.x + box.width * 0.9, y: box.y + box.height * 0.5 };
+								const target = { x: box.x + box.width * 0.5, y: box.y + box.height * 0.5 };
+								const triggerClip = {
+									x: Math.floor(box.x),
+									y: Math.floor(box.y),
+									width: Math.ceil(box.width),
+									height: Math.ceil(box.height),
+								};
+								const triggerRest = await page.screenshot({ clip: triggerClip, animations: "disabled" });
 								const states: Record<string, Buffer> = {};
 								if (pointer === "mouse") {
 									await page.mouse.move(target.x, target.y);
 									await page.waitForTimeout(250);
 									states.hover = await page.screenshot({ clip, animations: "disabled" });
+									const triggerHover = await page.screenshot({ clip: triggerClip, animations: "disabled" });
+									expect(
+										await countChangedPixels(page, triggerRest, triggerHover),
+										`${label} trigger hover feedback`,
+									).toBeGreaterThan(20);
 								}
 								await page.mouse.move(target.x, target.y);
 								await page.mouse.down();
 								await page.waitForTimeout(250);
 								const pressedFill = await trigger.evaluate((node) => getComputedStyle(node).backgroundColor);
 								states.press = await page.screenshot({ clip, animations: "disabled" });
+								const triggerPress = await page.screenshot({ clip: triggerClip, animations: "disabled" });
 								await page.mouse.up();
 								await page.mouse.move(1, 690);
 								await page.waitForTimeout(250);
@@ -655,6 +792,33 @@ test.describe("phone market bar trigger feedback over the price", () => {
 
 								expect(restFill, `${label} rest fill`).toBe("rgba(0, 0, 0, 0)");
 								expect(pressedFill, `${label} press feedback`).not.toBe(restFill);
+								expect(
+									await countChangedPixels(page, triggerRest, triggerPress),
+									`${label} trigger press feedback`,
+								).toBeGreaterThan(20);
+
+								const expandButton = page.locator('[data-slot="mobile-market-bar"] button[aria-expanded]');
+								const expandBox = await expandButton.boundingBox();
+								if (!expandBox) throw new Error("Missing expand box");
+								const expandClip = {
+									x: Math.floor(expandBox.x),
+									y: Math.floor(expandBox.y),
+									width: Math.ceil(expandBox.width),
+									height: Math.ceil(expandBox.height),
+								};
+								const expandCentre = { x: expandBox.x + expandBox.width / 2, y: expandBox.y + expandBox.height / 2 };
+								const expandBefore = await page.screenshot({ clip: expandClip, animations: "disabled" });
+								await page.mouse.move(expandCentre.x, expandCentre.y);
+								await page.mouse.down();
+								await page.waitForTimeout(250);
+								const expandPress = await page.screenshot({ clip: expandClip, animations: "disabled" });
+								await page.mouse.move(1, 690);
+								await page.mouse.up();
+								await page.waitForTimeout(250);
+								expect(
+									await countChangedPixels(page, expandBefore, expandPress),
+									`${label} expand press feedback`,
+								).toBeGreaterThan(20);
 								for (const [state, frame] of Object.entries(states)) {
 									const counts = await countReplacedGlyphPixels(page, priceOnly, reference, frame, area.color);
 									expect(counts.glyph, `${label} ${state} glyph pixels`).toBeGreaterThan(20);
@@ -672,7 +836,7 @@ test.describe("phone market bar trigger feedback over the price", () => {
 								expect(
 									await page.evaluate(() => document.documentElement.dataset.triggerClicks),
 									`${label} clicks`,
-								).toBe("9");
+								).toBe(String([...expectedTriggerHits(width, locale, combination).pattern].filter((point) => point === "1").length));
 							}
 						}
 					}
@@ -682,5 +846,116 @@ test.describe("phone market bar trigger feedback over the price", () => {
 				}
 			});
 		}
+	}
+});
+
+test.describe("phone market bar expand button with real touch input", () => {
+	for (const width of [390, 360, 320] as const) {
+		test(`${width}px: a tap expands the details and a second tap collapses them`, async ({ browser }) => {
+			const context = await browser.newContext({ viewport: { width, height: 700 }, hasTouch: true, isMobile: true });
+			const page = await context.newPage();
+			try {
+				await page.goto("/market-selector-layout.html");
+				await page.waitForFunction(() => typeof window.renderMarketSelectorFixture === "function", undefined, {
+					timeout: 120_000,
+				});
+				for (const locale of ["en", "ar"] as const) {
+					await page.evaluate(
+						({ bar, nextLocale }) =>
+							window.renderMarketSelectorFixture({ surface: "bar", bar: bar as never, locale: nextLocale }),
+						{ bar: BARS.worst, nextLocale: locale },
+					);
+					const expand = page.locator('[data-slot="mobile-market-bar"] button[aria-expanded]');
+					const details = page.locator('[data-slot="fixture-market-details"]');
+					await expect(expand, locale).toHaveAttribute("aria-expanded", "false");
+					await expect(details, locale).toHaveCount(0);
+					const box = await expand.boundingBox();
+					if (!box) throw new Error("Missing expand box");
+					await page.touchscreen.tap(box.x + box.width / 2, box.y + box.height / 2);
+					await expect(expand, locale).toHaveAttribute("aria-expanded", "true");
+					await expect(expand, locale).toHaveAttribute("aria-controls", "fixture-market-details");
+					await expect(details, locale).toBeVisible();
+					await page.touchscreen.tap(box.x + box.width / 2, box.y + box.height / 2);
+					await expect(expand, locale).toHaveAttribute("aria-expanded", "false");
+					await expect(details, locale).toHaveCount(0);
+				}
+			} finally {
+				await context.close();
+			}
+		});
+	}
+});
+
+test.describe("phone market bar price stays a text target", () => {
+	for (const width of [360, 320] as const) {
+		test(`${width}px: the price digit next to the trigger starts a double-click and a drag selection and shows the title`, async ({
+			browser,
+		}) => {
+			const context = await browser.newContext({ viewport: { width, height: 700 }, deviceScaleFactor: 1 });
+			const page = await context.newPage();
+			try {
+				await page.goto("/market-selector-layout.html");
+				await page.waitForFunction(() => typeof window.renderMarketSelectorFixture === "function", undefined, {
+					timeout: 120_000,
+				});
+				for (const locale of ["en", "ar"] as const) {
+					for (const combination of ["worst", "normal"] as const) {
+						const label = `${locale} ${combination}`;
+						await page.mouse.move(1, 690);
+						await page.evaluate(
+							({ bar, nextLocale }) =>
+								window.renderMarketSelectorFixture({
+									surface: "bar",
+									bar: bar as never,
+									theme: "light",
+									locale: nextLocale,
+								}),
+							{ bar: BARS[combination], nextLocale: locale },
+						);
+						const geometry = await page.evaluate((rtl) => {
+							const price = document.querySelector<HTMLElement>('[data-boneyard="market-price"] span');
+							const text = price?.firstChild;
+							if (!price || !(text instanceof Text)) throw new Error("Missing price text");
+							const glyphRange = document.createRange();
+							const index = rtl ? text.length - 1 : 0;
+							glyphRange.setStart(text, index);
+							glyphRange.setEnd(text, index + 1);
+							const glyph = glyphRange.getBoundingClientRect();
+							const wholeRange = document.createRange();
+							wholeRange.selectNodeContents(price);
+							const whole = wholeRange.getBoundingClientRect();
+							return {
+								text: price.textContent ?? "",
+								glyph: { x: glyph.left + glyph.width / 2, y: glyph.top + glyph.height / 2 },
+								start: rtl ? whole.right - 1 : whole.left + 1,
+								end: rtl ? whole.left + 0.5 : whole.right - 0.5,
+								y: whole.top + whole.height / 2,
+							};
+						}, locale === "ar");
+						expect(geometry.text, label).toBe(combination === "worst" ? "0.00000123" : "0.51234");
+						const topmost = await page.evaluate(({ x, y }) => {
+							const hit = document.elementFromPoint(x, y) as HTMLElement | null;
+							const price = document.querySelector('[data-boneyard="market-price"] span');
+							return { isPrice: hit === price, title: hit?.title ?? null };
+						}, geometry.glyph);
+						expect(topmost, `${label} topmost at the digit next to the trigger`).toEqual({
+							isPrice: true,
+							title: geometry.text,
+						});
+						await page.evaluate(() => getSelection()?.removeAllRanges());
+						await page.mouse.dblclick(geometry.glyph.x, geometry.glyph.y);
+						expect(await page.evaluate(() => getSelection()?.toString()), `${label} double click`).toBe(geometry.text);
+						await page.evaluate(() => getSelection()?.removeAllRanges());
+						await page.mouse.move(geometry.start, geometry.y);
+						await page.mouse.down();
+						await page.mouse.move(geometry.end, geometry.y, { steps: 8 });
+						await page.mouse.up();
+						expect(await page.evaluate(() => getSelection()?.toString()), `${label} drag`).toBe(geometry.text);
+					}
+				}
+			} finally {
+				await context.close();
+			}
+		});
 	}
 });
