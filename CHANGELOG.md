@@ -255,6 +255,10 @@ changes, not evidence that a build has been deployed or accepted on real devices
 
 ### Fixed
 
+- The not-found page for a missing file and the "Something went wrong" page shown when the terminal cannot
+  start now follow the light theme: with the light theme chosen in Settings they are white with dark text
+  instead of the dark canvas. As in the terminal, the system light or dark setting does not change them, and
+  the dark theme keeps their previous colours.
 - The PNL share dialog no longer shows a thin rectangular frame around the share card and its buttons.
 - The PNL share card shows long entry and mark prices in full where they fit: the saved image divides the row by
   the width each price needs instead of two fixed columns, and the desktop preview leaves the two prices more room.

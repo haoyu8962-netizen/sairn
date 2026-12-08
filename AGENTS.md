@@ -185,6 +185,7 @@ This file contains durable project instructions for coding agents. Read `agent.m
 - Desktop and mobile trade loading states use their real frame/header/navigation/footer with an empty busy workspace. Reveal market content inside the existing frame when ready, preserving chrome DOM identity and mobile navigation state. Dashboard pending routes use the empty announcement; loaded pages own their real frame.
 - Runtime views stay pure, deterministic and props-only. Preserve mounted component behavior, translated labels, drafts, protocol values and every signing/data-availability guard. Do not reintroduce placeholder trees, shell-specific English catalogs or hydration route-surface overrides.
 - Application webfonts use `font-display: block`, and the startup gate waits (bounded) for the persisted locale catalog and the startup fonts, including the subsets that language draws beyond Latin, before the first real render, so text never paints in a fallback font and reflows; a language whose catalog uses another subset lists its sample in `LOCALE_FONT_SAMPLES` ([ADR 0059](docs/adr/0059-language-aware-startup-fonts.md)).
+- `public/404.html` and the startup failure page render without the application stylesheet and follow the application's theme rule (persisted light, otherwise dark) with colours from the theme tokens; `.claude/rules/startup-rendering.md` (Static fallback pages) owns the rule and what it does not cover.
 
 ## Brand identity contract
 
@@ -599,7 +600,8 @@ pnpm --dir apps/terminal exec vitest run \
   src/lib/tests/startup-font-display-contract.test.ts \
   src/lib/tests/font-readiness.test.ts \
   src/lib/tests/locale-font-subset-contract.test.ts \
-  src/lib/tests/language-switcher-font-warm.test.tsx
+  src/lib/tests/language-switcher-font-warm.test.tsx \
+  src/lib/tests/static-fallback-theme.test.ts
 
 # Runtime translation contract (Change discipline) and error text (ADR 0024)
 pnpm --dir apps/terminal exec vitest run \
