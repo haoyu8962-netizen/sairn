@@ -22,6 +22,7 @@ export default defineConfig({
 		"account-tables.pw.ts",
 		"account-tables-scrollbar.pw.ts",
 		"trade-cta-real-panel.pw.ts",
+		"low-risk-layout.pw.ts",
 	],
 	outputDir: fileURLToPath(new URL("../../test-results/shared-browser", import.meta.url)),
 	fullyParallel: false,

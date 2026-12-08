@@ -44,7 +44,8 @@ const CONTROL_EXCEPTIONS = [
 	},
 	{
 		file: "components/portfolio/portfolio-performance-chart.tsx",
-		contains: "z-[var(--z-tooltip)]",
+		contains: "pointer-events-none absolute z-1",
+		anyOrder: true,
 		count: 1,
 		reason: "chart tooltip overlay",
 	},
@@ -227,11 +228,18 @@ const CLASS_STRINGS: readonly ClassString[] = DASHBOARD_SOURCES.flatMap((file) =
 );
 
 function isControlException({ file, value }: ClassString): boolean {
-	return CONTROL_EXCEPTIONS.some((exception) => exception.file === file && value.includes(exception.contains));
+	return CONTROL_EXCEPTIONS.some((exception) => exception.file === file && matchesException(exception, value));
 }
 
 function describeClass({ file, value }: ClassString): string {
 	return `${file}: ${value}`;
+}
+
+// An exception marked anyOrder matches a class string that holds all of its tokens, in any order.
+function matchesException(exception: { contains: string; anyOrder?: boolean }, value: string) {
+	if (!exception.anyOrder) return value.includes(exception.contains);
+	const tokens = new Set(value.split(/\s+/));
+	return exception.contains.split(/\s+/).every((token) => tokens.has(token));
 }
 
 describe("dashboard surface radius contract", () => {
@@ -267,7 +275,7 @@ describe("dashboard surface radius contract", () => {
 	it("keeps each listed control exception in use", () => {
 		for (const exception of CONTROL_EXCEPTIONS) {
 			const matches = CLASS_STRINGS.filter(
-				(entry) => entry.file === exception.file && entry.value.includes(exception.contains),
+				(entry) => entry.file === exception.file && matchesException(exception, entry.value),
 			);
 			expect(matches.length, `${exception.file}: ${exception.contains} (${exception.reason})`).toBe(exception.count);
 		}

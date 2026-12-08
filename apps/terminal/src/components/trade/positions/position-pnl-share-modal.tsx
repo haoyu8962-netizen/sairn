@@ -188,7 +188,7 @@ function PositionPnlShareDialog({ position, open, onOpenChange }: PositionPnlSha
 			<ModalPopup
 				size="sm"
 				showClose={false}
-				className="font-market-close !w-[calc(100vw-2rem)] !max-w-[360px] shrink-0 !overflow-visible !rounded-none !border-0 !bg-transparent !shadow-none min-[1001px]:!w-[360px]"
+				className="font-market-close !w-[calc(100vw-2rem)] !max-w-[360px] shrink-0 !max-h-none !overflow-visible !rounded-none !border-0 !bg-transparent !shadow-none min-[1001px]:!w-[360px]"
 				data-testid="position-pnl-share-modal"
 			>
 				<ModalTitle className="sr-only">{t`Share PNL`}</ModalTitle>
@@ -292,7 +292,7 @@ function PositionPnlShareDialog({ position, open, onOpenChange }: PositionPnlSha
 							onClick={() => void handleSaveImage()}
 							disabled={isSaving || (!isTestnet && !shareUrl)}
 							aria-busy={isSaving}
-							className="inline-flex min-h-11 items-center justify-center gap-1.5 rounded-[10px] bg-position-share-fg px-2 text-xs font-bold whitespace-nowrap text-position-share-card transition-all duration-[120ms] min-[1001px]:min-h-10 min-[1001px]:text-[13px] min-[1001px]:hover:bg-position-share-button-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-stroke-focus disabled:cursor-not-allowed disabled:opacity-50"
+							className="inline-flex min-h-11 items-center justify-center gap-1.5 rounded-[10px] bg-position-share-fg px-2 py-1 text-center text-xs font-bold text-position-share-card transition-all duration-[120ms] min-[1001px]:min-h-10 min-[1001px]:text-[13px] min-[1001px]:hover:bg-position-share-button-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-stroke-focus disabled:cursor-not-allowed disabled:opacity-50"
 						>
 							<DownloadSimpleIcon aria-hidden="true" className="size-3.5" weight="bold" />
 							{isSaving ? t`Saving...` : t`Save image`}
@@ -302,7 +302,7 @@ function PositionPnlShareDialog({ position, open, onOpenChange }: PositionPnlSha
 							onClick={handleCopyLink}
 							disabled={!shareUrl}
 							aria-label={t`Copy a link that opens the ${position.symbol} market`}
-							className="hidden min-h-10 items-center justify-center gap-1.5 rounded-[10px] bg-position-share-fg px-2 text-[13px] font-bold whitespace-nowrap text-position-share-card transition-all duration-[120ms] min-[1001px]:inline-flex min-[1001px]:hover:bg-position-share-button-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-stroke-focus disabled:cursor-not-allowed disabled:opacity-50"
+							className="hidden min-h-10 items-center justify-center gap-1.5 rounded-[10px] bg-position-share-fg px-2 py-1 text-center text-[13px] font-bold text-position-share-card transition-all duration-[120ms] min-[1001px]:inline-flex min-[1001px]:hover:bg-position-share-button-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-stroke-focus disabled:cursor-not-allowed disabled:opacity-50"
 						>
 							{copied ? (
 								<CheckIcon aria-hidden="true" className="size-3.5" weight="bold" />
@@ -314,7 +314,7 @@ function PositionPnlShareDialog({ position, open, onOpenChange }: PositionPnlSha
 						<button
 							type="button"
 							onClick={() => onOpenChange(false)}
-							className="inline-flex min-h-11 items-center justify-center rounded-[10px] border border-position-share-outline bg-transparent px-2 text-xs font-semibold whitespace-nowrap text-position-share-fg transition-all duration-[120ms] min-[1001px]:min-h-10 min-[1001px]:text-[13px] min-[1001px]:hover:bg-position-share-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-stroke-focus"
+							className="inline-flex min-h-11 items-center justify-center rounded-[10px] border border-position-share-outline bg-transparent px-2 py-1 text-center text-xs font-semibold text-position-share-fg transition-all duration-[120ms] min-[1001px]:min-h-10 min-[1001px]:text-[13px] min-[1001px]:hover:bg-position-share-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-stroke-focus"
 						>
 							{t`Close`}
 						</button>
