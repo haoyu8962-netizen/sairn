@@ -23,7 +23,7 @@ interface BootstrapErrorPalette {
  * The page cannot rely on the application stylesheet, so it carries its own colours. Dark keeps the
  * values the page has always had; light takes the light theme's `--bg-base`, `--text-strong` and
  * `--text-weak` and the neutral filled-button pair `--action` / `--on-action` of the terminal
- * stylesheet, which `bootstrap-error-page-theme.test.ts` pins to `styles.css` and `brand/brand.json`.
+ * stylesheet, which `static-fallback-theme.test.ts` pins to `styles.css` and `brand/brand.json`.
  */
 export const BOOTSTRAP_ERROR_PALETTES: Readonly<Record<BootstrapErrorTheme, BootstrapErrorPalette>> = {
 	dark: { background: "#0F1A1F", text: "#fff", muted: "#aab4b9", action: "#86E5D3", onAction: "#08090D" },

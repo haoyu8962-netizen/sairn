@@ -154,6 +154,28 @@ describe("static not-found page theme", () => {
 		expect(NOT_FOUND_PAGE.indexOf("<script>")).toBeLessThan(NOT_FOUND_PAGE.indexOf("<body>"));
 	});
 
+	// A deferred bootstrap (module, defer, async, src) would apply the class only after the stylesheet and the
+	// body, so the page would first paint dark. The one script is a classic synchronous head script.
+	it("runs the bootstrap as a classic synchronous head script before the styles and the body", () => {
+		const tags = [...NOT_FOUND_PAGE.matchAll(/<script\b([^>]*)>/gi)];
+		expect(tags).toHaveLength(1);
+		const [tag] = tags;
+		expect(tag[1]).toBe("");
+		const scriptIndex = tag.index ?? -1;
+		const headStart = NOT_FOUND_PAGE.indexOf("<head>");
+		const headEnd = NOT_FOUND_PAGE.indexOf("</head>");
+		const styleIndex = NOT_FOUND_PAGE.indexOf("<style>");
+		const bodyIndex = NOT_FOUND_PAGE.indexOf("<body>");
+		expect(headStart).toBeGreaterThan(-1);
+		expect(styleIndex).toBeGreaterThan(-1);
+		expect(bodyIndex).toBeGreaterThan(-1);
+		expect(scriptIndex).toBeGreaterThan(headStart);
+		expect(scriptIndex).toBeLessThan(headEnd);
+		expect(scriptIndex).toBeLessThan(styleIndex);
+		expect(scriptIndex).toBeLessThan(bodyIndex);
+		expect(NOT_FOUND_PAGE.match(/<style\b/gi)).toHaveLength(1);
+	});
+
 	it("keeps the dark colours it always had and adds light ones only under the light class", () => {
 		const rules = notFoundStyleRules();
 		expect(declaration(rules.get("body"), "background")).toBe("#0f1a1f");
@@ -192,6 +214,38 @@ describe("static not-found page theme", () => {
 		);
 		expect(literals.filter((literal) => !registered.has(literal))).toEqual([]);
 		expect(new Set(literals)).toEqual(new Set(registered.keys()));
+	});
+
+	// Exact declarations per rule, in order: a named colour, an extra property (outline-color, border-color)
+	// or a repeated declaration that overrides a registered value fails here.
+	it("declares exactly the registered properties in each rule", () => {
+		const style = /<style>([\s\S]*?)<\/style>/.exec(NOT_FOUND_PAGE)?.[1] ?? "";
+		const rules = [...style.matchAll(/([^{}]+)\{([^}]*)\}/g)].map((match) => [
+			match[1].trim(),
+			match[2]
+				.split(";")
+				.map((part) => part.trim().replace(/\s+/g, " "))
+				.filter(Boolean),
+		]);
+		expect(rules).toEqual([
+			[
+				"body",
+				[
+					"margin: 0",
+					"min-height: 100vh",
+					"display: grid",
+					"place-items: center",
+					"background: #0f1a1f",
+					"color: #d2dad7",
+					"font: 14px system-ui, sans-serif",
+				],
+			],
+			["main", ["text-align: center"]],
+			["a", ["color: #1fa67d"]],
+			["html.light body", ["background: #ffffff", "color: #000626e5"]],
+			["html.light a", ["color: #176b64"]],
+		]);
+		expect(style.replace(/([^{}]+)\{([^}]*)\}/g, "").trim()).toBe("");
 	});
 
 	it("keeps body text and links at 4.5:1 against the page in both themes", () => {
@@ -355,4 +409,21 @@ describe("startup failure page theme", () => {
 			});
 		}
 	}
+});
+
+// The token reader takes the first declaration in a block; a second declaration of the same token anywhere in
+// the stylesheet (which would win the cascade) must fail instead of being read past.
+describe("static fallback page tokens", () => {
+	it("are declared once for light and once for dark in the terminal stylesheet", () => {
+		for (const variable of ["--bg-base", "--text-strong", "--text-weak", "--signal", "--action", "--on-action"]) {
+			const pattern = new RegExp(`(^|[\\s;{])${variable}\\s*:`, "gm");
+			expect(TERMINAL_STYLES.match(pattern) ?? [], variable).toHaveLength(2);
+			for (const selector of [":root", ".dark"]) {
+				const start = TERMINAL_STYLES.indexOf(`${selector} {`);
+				const blockStart = TERMINAL_STYLES.indexOf("{", start);
+				const block = TERMINAL_STYLES.slice(blockStart + 1, TERMINAL_STYLES.indexOf("}", blockStart));
+				expect(block.match(pattern) ?? [], `${selector} ${variable}`).toHaveLength(1);
+			}
+		}
+	});
 });

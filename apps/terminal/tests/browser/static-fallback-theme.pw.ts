@@ -13,6 +13,7 @@ import { type Browser, type BrowserContextOptions, expect, type Page, test } fro
 const NOT_FOUND_FILE = fileURLToPath(new URL("../../public/404.html", import.meta.url));
 const NOT_FOUND_PATH = "/static-fallback/404.html";
 const BASELINE_NOT_FOUND_PATH = "/static-fallback/404-baseline.html";
+const HEAD_ORDER_PATH = "/static-fallback/404-head-order.html";
 const FAILURE_PAGE_PATH = "/static-fallback-theme.html";
 const SETTINGS_KEY = "global-settings-v2";
 
@@ -101,6 +102,18 @@ async function openContext(browser: Browser, options: BrowserContextOptions, sto
 	);
 	await context.route(`**${BASELINE_NOT_FOUND_PATH}`, (route) =>
 		route.fulfill({ status: 404, contentType: "text/html; charset=utf-8", body: BASELINE_NOT_FOUND }),
+	);
+	// The real file with one synchronous observer inserted right before its <style>: it records what the page
+	// has applied by the time the parser reaches the stylesheet, before the body exists.
+	await context.route(`**${HEAD_ORDER_PATH}`, (route) =>
+		route.fulfill({
+			status: 404,
+			contentType: "text/html; charset=utf-8",
+			body: readFileSync(NOT_FOUND_FILE, "utf8").replace(
+				"<style>",
+				"<script>window.__atStyle=[document.documentElement.className,document.body===null]</script><style>",
+			),
+		}),
 	);
 	if (stored) await context.addInitScript(storageInitScript(), { key: SETTINGS_KEY, stored });
 	return context;
@@ -293,6 +306,18 @@ test.describe("static not-found page theme", () => {
 	}
 
 	for (const stored of ["light", "dark"] as const) {
+		test(`404 applies the stored ${stored} theme before its stylesheet and body`, async ({ browser }) => {
+			const context = await openContext(browser, { colorScheme: "light", viewport: { width: 390, height: 640 } }, stored);
+			const page = await context.newPage();
+			await page.goto(HEAD_ORDER_PATH);
+			const atStyle = await page.evaluate(() => (window as unknown as { __atStyle?: unknown }).__atStyle);
+			expect(atStyle).toEqual([stored, true]);
+			expect(await page.evaluate(() => document.documentElement.className)).toBe(stored);
+			await context.close();
+		});
+	}
+
+	for (const stored of ["light", "dark"] as const) {
 		test(`404 in forced colours with stored ${stored} paints like the baseline`, async ({ browser }) => {
 			const context = await openContext(
 				browser,
@@ -320,6 +345,34 @@ test.describe("static not-found page theme", () => {
 });
 
 test.describe("startup failure page theme", () => {
+	for (const mode of ["client", "watchdog"] as const) {
+		test(`${mode} failure page in Arabic (right to left) with stored light at 320px`, async ({ browser }) => {
+			const context = await openContext(browser, { colorScheme: "dark", viewport: { width: 320, height: 640 } }, "light");
+			await context.addInitScript(() => localStorage.setItem("locale-v1", "ar"));
+			const page = await context.newPage();
+			await page.goto(`${FAILURE_PAGE_PATH}?mode=${mode}&bootstrap=1`);
+			await page.waitForFunction(() => window.__staticFallbackReady === true, undefined, { timeout: 30_000 });
+			await waitForFonts(page);
+			const direction = await page.evaluate(() => ({
+				lang: document.documentElement.lang,
+				dir: document.documentElement.dir,
+				mainDir: document.querySelector("[data-terminal-bootstrap-error]")?.getAttribute("dir"),
+				text: document.querySelector("[data-terminal-bootstrap-error] h1")?.textContent,
+			}));
+			expect(direction).toEqual({ lang: "ar", dir: "rtl", mainDir: "rtl", text: "حدث خطأ ما" });
+			const read = await readFailurePage(page);
+			expect(read.className).toBe("light");
+			expect({
+				background: read.background,
+				text: read.text,
+				muted: read.muted,
+				action: read.action,
+				onAction: read.onAction,
+			}).toEqual(FAILURE_COLORS.light);
+			await context.close();
+		});
+	}
+
 	for (const mode of ["client", "watchdog"] as const) {
 		for (const width of WIDTHS) {
 			const cases: { stored: Stored; scheme: Scheme; bootstrap: boolean }[] = [

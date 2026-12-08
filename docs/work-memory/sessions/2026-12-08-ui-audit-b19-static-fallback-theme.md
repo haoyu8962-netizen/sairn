@@ -68,3 +68,29 @@
 - 变异（每条注入后核对 diff，还原后与修复版逐字节比较一致；数字为契约 / 浏览器变红例数）：对照（404 深色底改 `#000000`）3 / 9；回退 404 修复 17 / 10；回退启动失败页 15 / 4；只在「持久化 light + 系统深色」回退，404 3 / 1、启动失败页 3 / 1（看门狗未变异，浏览器只有客户端那例红，契约的看门狗一致测试红）；「无持久化 + 系统浅色」改为跟系统，404 1 / 1、启动失败页 24 / 1；浅色底 `#fefefe`，404 3 / 2、启动失败页 2 / 4；浅色正文或描述改 `#999999`，404 4 / 2、启动失败页 3 / 4；存储键写成 `global-settings-v1` 3 / 2；404 脚本默认改 light 11 / 4；404 脚本加一个空格（行为不变）1 / 0（预期：只有逐字一致的契约测试能发现，构建会自动收集新哈希）；看门狗不看主题 1 / 2；按钮 `outline:none` 1 / 4；深色按钮 `#86E5D4` 3 / 2；404 深色链接 `#1fa67e` 2 / 1。没有存活的变异。
 - 构建（无 `.env.local`，同一工作树先后两次）：`VITE_MOBILE_PAIRING_ENABLED=false` 总量 3,752,129（余量 6,314）、启动闭包 1,695,441（4,363）、手机运行时 124,181（1,946）、桌面运行时 213,179（984）、`trade-terminal-page` 131,861（1,011）、`api-wallet` 19,758（209）、`vaults-page` 31,610（273）、`token-selector-popup` 16,221（500）；`true` 总量 3,755,056（3,387）、启动闭包 1,696,483（3,321）、手机 124,197（1,930）、桌面 213,090（1,073）、`trade-terminal-page` 131,846（1,026）、`api-wallet` 19,652（315）、`vaults-page` 31,610（273）。均未触发报警线；没有基线构建做差值。`404.html` 与壳内看门狗脚本不在资产预算统计内，`renderBootstrapErrorPage` 在客户端入口里、计入启动闭包。`perf:startup`：client-root 静态闭包 39 个 chunk / 1,318,802 gzip。
 - CSP：两次构建的 `inline-script-hashes.json` 都是 2 个页面 4 个不同哈希，`404.html` 的唯一哈希就是壳里主题引导的哈希。本地探针把构建出的 `404.html` 放在只含本次哈希、没有 `'unsafe-inline'` 的 `script-src` 下加载：无违规，持久化 light 时得到 `light` 类与白底；去掉哈希的对照出现 `script-src-elem inline` 违规并退回深色。`build:lambda` + `deploy.mjs check-lambda` 通过，两个 Lambda 入口 `node --check` 通过，`pnpm test:cloudfront` 125 例通过，`verify-chart-build` 通过。`csp-coverage.mjs` 未运行：它只针对已发布的 CloudFront 源，本批不访问线上，以上本地探针代替。没有新增 `unsafe-inline`、来源或放宽的指令；读存储只比较 `theme === "light"`，没有 `innerHTML` 拼接。
+
+## 第二轮：首轮复审后的补强（2026-12-08，基于 d3035ecbf）
+
+复审（gpt-6.2-sol，首轮）结论为「需小修后通过」，A 类 0 条。本轮不改产品行为，唯一的源码改动是 `bootstrap-error-page.ts` 一句注释。
+
+更正（追加，上文原文不改）：
+- 上文「后续与替代关系」写「新 `404.html` 到达边缘缓存前（最长约 60 秒错误缓存）」过实。事实：`deploy/cloudfront/distribution-config.mjs` 给 404 配的是 `ErrorCachingMinTTL: 60`（最小错误缓存时间），`objectCacheControl('404.html')` 给对象的是 `public, max-age=0, s-maxage=60, stale-while-revalidate=300`。60 秒是配置里的最小错误缓存值，用户实际还会看到旧页多久没有在线上验证。`CHANGELOG.md` 没有这句说法；`.claude/rules/startup-rendering.md` 已按此改写。
+- 上文与规范里「compares forced colours with them」比断言宽：强制颜色只有 2 例（390px 的 404，存储 light / dark），只比计算色；暗色基线是规格与夹具里的手写副本，不是从 Git 读的；看门狗用的是夹具里由源码生成的脚本，不是构建出的壳；严格 CSP 的产物探针是一次性的本地独立验证，不在规格里。规范已按这些事实改写。
+- 注释 `bootstrap-error-page-theme.test.ts` 改为实际文件名 `static-fallback-theme.test.ts`。
+
+新增检查：
+- 契约：404 页全文只有一个 `<script>`，标签没有任何属性（排除 `type="module"`、`defer`、`async`、`src`），位于 `<head>` 内、唯一的 `<style>` 与 `<body>` 之前；每条 CSS 规则的声明逐条、按序精确比对（陌生属性、命名色、重复声明都失败）；六个令牌在 `styles.css` 全文各声明两次、`:root` 与 `.dark` 块内各一次。
+- 浏览器：在 404 的 `<style>` 前插入一个同步观测脚本，断言此时类已是存储的主题、body 尚不存在（存储 light / dark 两例）；客户端与看门狗两条路径各一例 `ar` + 持久化 light + 320px，断言 `lang=ar`、`dir=rtl`、阿拉伯语标题与五项浅色计算色。规格由 101 例变为 105 例。
+- 原有断言全部原样保留，没有删改。
+
+CI 入口（总控授权）：`.github/workflows/slider-browser.yml` 共用配置那一步的规格清单加了 `tests/browser/static-fallback-theme.pw.ts`。`paths` 加 `apps/terminal/public/404.html` **没有做**：`scripts/ci-workflows.test.mjs` 要求 `slider-browser.yml` 与 `account-tables-browser.yml` 的 `paths` 相同（各自的工作流文件除外），只加一处会让该测试失败；按指示没有改测试，也没有改 `account-tables-browser.yml`，留待决定（两份工作流同时加这一行，或接受只改 404 的 PR 不触发浏览器回归）。
+
+第二轮读数：
+- 契约 39 例通过（原 36 加 3）；浏览器规格两轮 `CI=1` 各 105 例通过；`node --test scripts/*.test.mjs` 通过；共用配置 `--list` 为 17 个文件 311 例，CI 那一步的两片 `--list` 为 107 例（6 个文件）与 106 例（2 个文件），本规格分别收集 19 与 86 例。
+- 变异（注入后核对 diff，还原后与修复版逐字节比较；契约红例数 / 浏览器红例数）：404 脚本改 `type="module"` 1 / 2；改 `defer` 加 `src` 1 / 2；脚本移到 `<style>` 之后 2 / 2；`styles.css` 浅色根内重复 `--bg-base: #fefefe` 1 / 未跑；在后面的 `:root` 块再声明一次 1 / 未跑；两条路径仅 RTL + light 时取深色 0 / 2（只有浏览器能发现，jsdom 契约不覆盖 RTL）；仅看门狗如此 0 / 1；浅色链接加 `outline-color: red` 与重复 `color` 1 / 未跑；浅色链接加重复 `color: red` 1 / 未跑。上一轮抽查 6 条仍红：回退 404 19 / 10，回退启动失败页 15 / 4，404 只在系统深色回退 4 / 1，失败页描述 `#999999` 3 / 4，404 脚本默认 light 11 / 4，按钮 `outline:none` 1 / 4。没有存活的变异。
+- 全量终端 Vitest（沙盒外，`--maxWorkers=4`）：860 个文件 13,951 例中 1 例失败，`root-route-transition` 的钩子 10 秒超时（同时有其他批次在跑，不是空闲机器）；单独重跑该文件 30 例通过。没有得到一次零失败的全量。Startup rendering 整组 26 个文件 520 例通过；`pnpm check`、`pnpm typecheck`、`git diff --check`、`pnpm memory:check`、`pnpm memory:test`（12 例）通过。
+- 构建、Lambda、CSP 产物读数沿用 d3035ecbf（本轮没有产品行为改动，未重跑）。
+
+后续（新增）：
+- 决定是否在两份浏览器工作流的 `paths` 同时加 `apps/terminal/public/404.html`。
+- 已知基线现象（复审第 3 节）：启动失败页在无应用 CSS 时 `min-height:100vh` 加内边距和默认 body 外边距会产生一段纵向滚动，本批前后相同，未改。
