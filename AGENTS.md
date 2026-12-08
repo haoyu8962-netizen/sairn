@@ -91,6 +91,7 @@ This file contains durable project instructions for coding agents. Read `agent.m
 - Keep theme colors in shared tokens or existing style abstractions instead of scattering new literals.
 - Third-party stylesheets enter the `vendor` cascade layer (declared between `base` and `components`) so their ordinary declarations rank below the application's `components` and `utilities` layers (`!important` declarations rank the other way); a scrollbar is hidden only with `[scrollbar-width:none] [&::-webkit-scrollbar]:hidden` or a utility a stylesheet defines; trading CTAs given the `disabled` prop keep their labels at 4.5:1 on their fills in both themes at rest, under hover and while pressed, measured over `bg-surface` and `bg-modal` (`.claude/rules/design-tokens.md`: Third-party stylesheets, Scrollbar utilities, Market / Trading Extensions; `third-party-css-layer-contract`, `trading-cta-disabled-contrast-contract`).
 - Loading placeholders never redraw the layout they stand in for: use a blank busy region, a neutral spinner or geometry taken from the same source as the content; a chunk fallback either claims no dialog chrome or, as the deposit dialog does, keeps the one shell mounted by its host while only the body loads lazily, so the dialog never remounts around the loaded content (`.claude/rules/style-ui-guide.md`, Loading placeholders; `loading-placeholder-contract.test.ts`, `deposit-modal-host.test.tsx`).
+- A number field's suffix or Max label takes part in layout: `NumberInput` measures it and keeps the field height fixed unless a caller registered in `input-suffix-layout-contract.test.ts` opts into `suffixOverflow="stack"` (never a form with a slider); no fixed `pr-*`, inline style or spread on a field with a suffix. The Withdraw and Deposit controls and Bridge Confirm do not move for the state changes listed in `.claude/rules/style-ui-guide.md` (Input suffixes and funds-dialog states), which also lists the ones that still do.
 - Dashboard surfaces, the cards inside them and dialog notices follow the corner tiers in `.claude/rules/style-ui-guide.md` (Dashboard page gutters, Dialog content blocks). `dashboard-surface-radius-contract.test.ts` and `dialog-notice-radius-contract.test.ts` enforce them with explicit exception lists; a new visual rule follows the same pattern (Checking a visual rule).
 
 ## Order book contract
@@ -359,7 +360,10 @@ pnpm --dir apps/terminal exec vitest run \
   src/lib/tests/third-party-css-layer-contract.test.ts \
   src/lib/tests/trading-cta-disabled-contrast-contract.test.ts \
   src/lib/tests/color-contrast.test.ts \
-  src/lib/tests/hidden-horizontal-scrollbar-contract.test.ts
+  src/lib/tests/hidden-horizontal-scrollbar-contract.test.ts \
+  src/lib/tests/input-suffix-layout-contract.test.ts \
+  src/lib/tests/number-input-suffix-layout.test.tsx \
+  src/lib/tests/funds-presentation-geometry.test.ts
 
 # Order book: geometry, transport, animation and palette
 pnpm --dir apps/terminal exec vitest run \

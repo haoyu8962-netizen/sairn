@@ -14,9 +14,10 @@
  * without rewriting every caller's `onChange(e)` handler.
  */
 import { Input as BaseInput } from "@base-ui/react/input";
+import { i18n } from "@lingui/core";
 import Big from "big.js";
 import type * as React from "react";
-import { useCallback, useId } from "react";
+import { useCallback, useId, useLayoutEffect, useRef, useSyncExternalStore } from "react";
 import { normalizeDecimalInputEvent } from "@/components/ui/decimal-input-event";
 import { cn } from "@/lib/cn";
 import { normalizeDecimalInput } from "@/lib/format";
@@ -66,6 +67,123 @@ function roundLikeMath(value: Big): Big {
 	return fraction.gt("0.5") ? integer.minus(1) : integer;
 }
 
+const SUFFIX_GAP_PX = 8;
+const SUFFIX_STACK_RATIO = 0.5;
+/** What a clipped suffix always leaves to the value: the input's inline-start padding and about four digits. */
+const MIN_VALUE_AREA_PX = 72;
+const STACKED_SUFFIX_STYLE =
+	"position:relative;top:auto;translate:none;margin-left:auto;display:block;width:fit-content;max-width:100%;white-space:normal;text-align:right;overflow-wrap:anywhere";
+
+export type NumberInputSuffixOverflow = "clip" | "stack";
+
+interface SuffixMeasurement {
+	fieldWidth: number;
+	suffixWidth: number;
+	suffixEndInset: number;
+	overflow: NumberInputSuffixOverflow;
+}
+
+export interface NumberInputSuffixLayout {
+	reserve: number;
+	stacked: boolean;
+	suffixMaxWidth: number | null;
+}
+
+/**
+ * Decides where a field's suffix goes from the suffix's intrinsic width, its fixed physical inset and the
+ * field width only, never from where the suffix currently sits, so the decision has no hysteresis.
+ * `clip` (the default) keeps the field height constant and ellipsises the suffix only when it needs more
+ * than half the field and the value would keep less than `MIN_VALUE_AREA_PX`. `stack` moves a suffix wider than half the field below the value.
+ * A clipped unit takes its field's pointer events (`inherit`, so a dialog that stops pointer events during its exit
+ * stops them here too) so its `title` can show the full text; a press on it then focuses the input as a press
+ * falling through an unclipped unit would, unless the input matches `:disabled` (its own flag or a disabled fieldset).
+ */
+export function resolveNumberInputSuffixLayout({
+	fieldWidth,
+	suffixWidth,
+	suffixEndInset,
+	overflow,
+}: SuffixMeasurement): NumberInputSuffixLayout | null {
+	if (fieldWidth <= 0) return null;
+	const inset = Math.max(0, suffixEndInset);
+	const needed = Math.ceil(suffixWidth + inset + SUFFIX_GAP_PX);
+	const half = Math.floor(fieldWidth * SUFFIX_STACK_RATIO);
+	const limit = overflow === "stack" ? half : Math.max(half, Math.floor(fieldWidth - MIN_VALUE_AREA_PX));
+	if (needed <= limit) return { reserve: needed, stacked: false, suffixMaxWidth: null };
+	if (overflow === "stack") return { reserve: needed, stacked: true, suffixMaxWidth: null };
+	return { reserve: limit, stacked: false, suffixMaxWidth: Math.max(0, limit - inset - SUFFIX_GAP_PX) };
+}
+
+function getSuffixStyle({ stacked, suffixMaxWidth }: NumberInputSuffixLayout): string {
+	if (stacked) return STACKED_SUFFIX_STYLE;
+	if (suffixMaxWidth === null) return "";
+	return `max-width:${suffixMaxWidth}px;pointer-events:inherit`;
+}
+
+function measureSuffixLayout(
+	kind: "max" | "suffix" | null,
+	overflow: NumberInputSuffixOverflow,
+	field: HTMLElement | null,
+	input: HTMLInputElement | null,
+	suffix: HTMLElement | null,
+	content: HTMLElement | null,
+) {
+	if (kind === null || !field || !input || !suffix || !content) return;
+	const layout = resolveNumberInputSuffixLayout({
+		fieldWidth: field.clientWidth,
+		suffixWidth: content.offsetWidth,
+		suffixEndInset: Number.parseFloat(getComputedStyle(suffix).right) || 0,
+		overflow,
+	});
+	if (!layout) return;
+	const clipped = layout.suffixMaxWidth !== null;
+	field.dataset.suffixLayout = layout.stacked ? "stacked" : "inline";
+	input.style.paddingRight = layout.stacked ? getComputedStyle(input).paddingLeft : `${layout.reserve}px`;
+	suffix.style.cssText = getSuffixStyle(layout);
+	suffix.title = clipped ? (content.textContent ?? "") : "";
+}
+
+function subscribeInterfaceLocale(listener: () => void): () => void {
+	return i18n.on("change", listener);
+}
+
+function readInterfaceLocale(): string {
+	return i18n.locale ?? "";
+}
+
+function useSuffixLayout(kind: "max" | "suffix" | null, overflow: NumberInputSuffixOverflow) {
+	const fieldRef = useRef<HTMLDivElement>(null);
+	const inputRef = useRef<HTMLInputElement>(null);
+	const suffixRef = useRef<HTMLButtonElement & HTMLSpanElement>(null);
+	const contentRef = useRef<HTMLSpanElement>(null);
+
+	useSyncExternalStore(subscribeInterfaceLocale, readInterfaceLocale, readInterfaceLocale);
+
+	useLayoutEffect(() => {
+		measureSuffixLayout(kind, overflow, fieldRef.current, inputRef.current, suffixRef.current, contentRef.current);
+	});
+
+	useLayoutEffect(() => {
+		const field = fieldRef.current;
+		const content = contentRef.current;
+		if (kind === null || !field || !content || typeof ResizeObserver === "undefined") return;
+		const observer = new ResizeObserver(() => {
+			measureSuffixLayout(kind, overflow, fieldRef.current, inputRef.current, suffixRef.current, contentRef.current);
+		});
+		observer.observe(field);
+		observer.observe(content);
+		return () => observer.disconnect();
+	}, [kind, overflow]);
+
+	return { fieldRef, inputRef, suffixRef, contentRef };
+}
+
+function getSuffixKind(hasMax: boolean, hasSuffix: boolean): "max" | "suffix" | null {
+	if (hasMax) return "max";
+	if (hasSuffix) return "suffix";
+	return null;
+}
+
 interface StepValueInput {
 	allowNegative: boolean;
 	currentValue: string;
@@ -112,6 +230,7 @@ interface Props extends Omit<React.ComponentProps<"input">, "type" | "onChange" 
 	onMaxClick?: () => void;
 	suffix?: React.ReactNode;
 	suffixClassName?: string;
+	suffixOverflow?: NumberInputSuffixOverflow;
 	onChange?: (e: React.ChangeEvent<HTMLInputElement>) => void;
 	label?: string;
 	labelValue?: React.ReactNode;
@@ -132,12 +251,15 @@ export function NumberInput({
 	onMaxClick,
 	suffix,
 	suffixClassName,
+	suffixOverflow = "clip",
 	value,
 	onChange,
 	onKeyDown,
 	disabled,
 	dir,
 	id,
+	style,
+	"aria-describedby": ariaDescribedBy,
 	label,
 	labelValue,
 	onLabelValueClick,
@@ -148,6 +270,17 @@ export function NumberInput({
 	const effectiveAllowDecimals = allowDecimals && (maxAllowedDecimals === undefined || maxAllowedDecimals > 0);
 	const hasMax = maxLabel != null && onMaxClick != null;
 	const hasSuffix = !hasMax && suffix != null;
+	const { fieldRef, inputRef, suffixRef, contentRef } = useSuffixLayout(
+		getSuffixKind(hasMax, hasSuffix),
+		suffixOverflow,
+	);
+
+	function handleSuffixMouseDown(event: React.MouseEvent<HTMLSpanElement>) {
+		const input = inputRef.current;
+		if (!input || input.matches(":disabled")) return;
+		event.preventDefault();
+		input.focus();
+	}
 
 	const createSyntheticEvent = useCallback(
 		(input: HTMLInputElement, newValue: string): React.ChangeEvent<HTMLInputElement> => {
@@ -262,39 +395,58 @@ export function NumberInput({
 				cn("w-full", hasMax && "pr-20", hasSuffix && "pr-7", className),
 				mobileSafe,
 			)}
+			ref={inputRef}
+			style={style}
+			aria-describedby={hasSuffix ? `${ariaDescribedBy ?? ""} ${inputId}-suffix`.trim() : ariaDescribedBy}
 			onKeyDown={handleKeyDown}
 			onChange={handleChange}
 			{...props}
 		/>
 	);
 
+	const fieldClassName = "relative min-w-0";
+	const suffixPositionClassName = "absolute top-1/2 -translate-y-1/2 overflow-hidden text-ellipsis";
+
 	function renderInputWithAction() {
 		if (hasMax) {
 			return (
-				<div className="relative min-w-0">
+				<div ref={fieldRef} className={fieldClassName}>
 					{inputEl}
 					<button
+						ref={suffixRef}
 						type="button"
 						onClick={onMaxClick}
 						disabled={disabled}
-						className="absolute right-2 top-1/2 -translate-y-1/2 text-xs text-signal hover:text-signal-hover active:scale-90 active:opacity-70 transition-[color,opacity,transform] whitespace-nowrap tabular-nums disabled:opacity-50 disabled:pointer-events-none"
+						className={cn(
+							"right-2 text-xs text-signal hover:text-signal-hover active:scale-90 active:opacity-70 transition-[color,opacity,transform] whitespace-nowrap tabular-nums disabled:opacity-50 disabled:pointer-events-none",
+							suffixPositionClassName,
+						)}
 					>
-						{maxLabel}
+						<span ref={contentRef} className="inline-block">
+							{maxLabel}
+						</span>
 					</button>
 				</div>
 			);
 		}
 		if (hasSuffix) {
 			return (
-				<div className="relative min-w-0">
+				<div ref={fieldRef} className={fieldClassName}>
 					{inputEl}
+					{/* biome-ignore lint/a11y/noStaticElementInteractions: the unit is not a control; a press on it focuses the input, as a press on an unclipped unit falls through to it. */}
 					<span
+						ref={suffixRef}
+						id={`${inputId}-suffix`}
+						onMouseDown={handleSuffixMouseDown}
 						className={cn(
-							"pointer-events-none absolute right-2 top-1/2 -translate-y-1/2 whitespace-nowrap text-xs text-fg-muted tabular-nums",
+							"pointer-events-none right-2 whitespace-nowrap text-xs text-fg-muted tabular-nums",
+							suffixPositionClassName,
 							suffixClassName,
 						)}
 					>
-						{suffix}
+						<span ref={contentRef} className="inline-block">
+							{suffix}
+						</span>
 					</span>
 				</div>
 			);

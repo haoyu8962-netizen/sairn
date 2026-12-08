@@ -276,6 +276,42 @@ describe("bridge quote confirmation", () => {
 		expect(onConfirm).not.toHaveBeenCalled();
 	});
 
+	it("reserves the quote notice slot with every notice it can show, so Confirm does not move when one appears", () => {
+		const quote = createQuote();
+		const refreshedAt = Date.now();
+		const query = { data: quote, isLoading: false, isError: false, error: null, refetch: vi.fn() };
+		render({ ...query, dataUpdatedAt: refreshedAt });
+		const slot = container.querySelector<HTMLElement>('[data-bridge-slot="quote-notice"]');
+		const reserved = [...(slot?.querySelectorAll<HTMLElement>('[data-bridge-notice="reserved"]') ?? [])];
+		expect(reserved).toHaveLength(6);
+		expect(slot?.className.split(/\s+/u)).toContain("grid");
+		expect(new Set(reserved.map((box) => box.textContent))).toEqual(
+			new Set([
+				"Quote expired. Refresh it before confirming.",
+				"Quote refresh failed. Try again before confirming.",
+				"Quote updated. Review the new amount before confirming.",
+				"Amount is too low for the available bridge routes.",
+				"Fees are higher than the bridge amount.",
+				"No route available. Try a different amount or asset.",
+			]),
+		);
+		for (const box of reserved) {
+			expect(box.className).toContain("invisible");
+			expect(box.className).toContain("col-start-1 row-start-1");
+			expect(box.getAttribute("aria-hidden")).toBe("true");
+		}
+		expect(slot?.querySelector('[data-bridge-notice="current"]')).toBeNull();
+		expect(slot?.nextElementSibling?.textContent).toBe("Confirm");
+
+		render({ ...query, dataUpdatedAt: refreshedAt - 31_000 });
+		const current = container.querySelector<HTMLElement>('[data-bridge-notice="current"]');
+		expect(current?.textContent).toBe("Quote expired. Refresh it before confirming.");
+		expect(current?.className).not.toContain("invisible");
+		expect(current?.closest('[aria-live="polite"]')?.className).toContain("col-start-1 row-start-1");
+		expect(container.querySelectorAll('[data-bridge-notice="reserved"]')).toHaveLength(5);
+		expect(container.querySelector('[data-bridge-slot="quote-notice"]')).toBe(slot);
+	});
+
 	it("announces quote updates and refresh failures in a pre-mounted polite live region linked to Confirm", async () => {
 		const quote = createQuote();
 		const worseQuote = createQuote({ toAmountMin: "900000" });
