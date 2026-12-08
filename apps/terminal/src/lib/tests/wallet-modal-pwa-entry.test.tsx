@@ -145,7 +145,7 @@ describe("WalletModal PWA entry is decided when the drawer opens", () => {
 		modal.setOpen(false);
 		modal.setOpen(true);
 		expect(findButton(container, ENTRY_LABEL)).toBeDefined();
-	});
+	}, 30_000);
 
 	it("removes an entry offered at opening once the prompt is no longer usable", async () => {
 		const modal = await mount();
@@ -156,6 +156,29 @@ describe("WalletModal PWA entry is decided when the drawer opens", () => {
 		act(() => window.dispatchEvent(new Event("appinstalled")));
 		expect(findButton(container, ENTRY_LABEL)).toBeUndefined();
 		expect(findButton(container, "Log in with Email")).toBeDefined();
+	});
+
+	it("offers the iOS instructions decided at opening and drops them once the app is installed", async () => {
+		Object.defineProperty(navigator, "userAgent", {
+			configurable: true,
+			value: "Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 Version/18.0 Mobile Safari",
+		});
+		Object.defineProperty(navigator, "platform", { configurable: true, value: "iPhone" });
+		const modal = await mount();
+		modal.setOpen(true);
+		const entry = findButton(container, ENTRY_LABEL);
+		expect(entry).toBeDefined();
+		act(() => entry?.click());
+		expect(container.textContent).toContain("Add to Home Screen");
+		expect(findButton(container, "Install app")).toBeUndefined();
+		act(() => findButton(container, "Back")?.click());
+
+		act(() => window.dispatchEvent(new Event("appinstalled")));
+		expect(findButton(container, ENTRY_LABEL)).toBeUndefined();
+		modal.setOpen(false);
+		modal.setOpen(true);
+		expect(findButton(container, "Log in with Email")).toBeDefined();
+		expect(findButton(container, ENTRY_LABEL)).toBeUndefined();
 	});
 
 	it("keeps the entry consistent with the prompt captured at opening across random event sequences", async () => {

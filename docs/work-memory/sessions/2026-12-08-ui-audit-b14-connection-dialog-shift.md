@@ -16,7 +16,7 @@
     { "path": "apps/terminal/src/components/trade/components/mobile-agent-qr-scanner.tsx" },
     { "path": "apps/terminal/src/components/trade/components/establish-connection-modal.tsx" },
     { "path": "apps/terminal/src/components/trade/components/legal-acceptance-modal.tsx" },
-    { "path": "apps/terminal/tests/browser/connection-dialog-shift.pw.ts" },
+    { "path": "apps/terminal/tests/browser/connection-dialog-shift.e2e.ts" },
     { "path": "apps/terminal/src/lib/tests/wallet-modal-pwa-entry.test.tsx" },
     { "path": ".claude/rules/style-ui-guide.md" },
     { "path": "docs/layout-integrity.md" }
@@ -48,3 +48,17 @@
 - 运营方决定：连接弹窗 Stay Connected 与关闭按钮的位移（方案 A/B/C）；条款页脚状态行折行；滚动态是否接受。
 - 接入 CI：在 `slider-browser.yml` 加一步 `pnpm --dir apps/terminal exec playwright test --config tests/browser/connection-dialog-shift.playwright.config.ts --fully-parallel --shard=${{ matrix.shard }}/2`，`package.json` 加 `test:browser:connection-dialog-shift`，并同步 `scripts/ci-workflows.test.mjs`。
 - 未覆盖：语言热切换中、`missingReasonMessage` 单独出现或消失、出错—重试成功—再出错的往返、其它弹窗。
+
+## 第二轮（2026-12-08，复审后追加）
+
+复审（gpt-6.2-sol 第一轮，不通过）指出并经本轮复现与修正：
+
+- **1000px（blocker）**：副本用 `max-[1000px]:hidden`（编译为宽度小于 1000px 才隐藏），而抽屉判定 `(max-width: 1000px)` 含 1000，恰好 1000px 时副本留在抽屉里，连接弹窗主按钮上移 80px、旧 Stay Connected 中心点到主按钮。改为副本只在 `!isMobile`（同一判定）时渲染，并加 `inert`。修后 999 / 1000 / 1001px 的读数见 `docs/layout-integrity.md`。
+- **旧位置被别的控件占据（major）**：Reset 必须夹在 Stay Connected 与主按钮之间，按当前做法（A）Reset 会落在旧 Stay Connected 上。没有改顺序；新增 `REPLACEMENTS` 逐格登记（A 16 格），并用临时改动量了 B（去掉副本）29 格、C（去掉副本并把 Reset 放到主按钮下方）27 格，交运营方。
+- **字体时序**：第一轮那次 7.9px 的不明失败是字体晚到；规格现在读位置前先加载字体并等 `document.fonts.ready`，另有一条人为延迟字体的回归用例。
+- **共用配置误收新规格**：改名为 `connection-dialog-shift.e2e.ts`，共用配置 `--list` 恢复为 16 个文件 206 项；夹具页搬回 `tests/browser/connection-dialog-shift.html`，共用 `vite.config.ts` 的依赖扫描排除它；`slider-browser.yml` 末尾加一步、`package.json` 加 `test:browser:connection-dialog-shift`（总控授权）。
+- 副本可藏可聚焦控件、扫码缩放方式、iOS 分支三处没被钉住：补了子树无可聚焦元素与 Tab 序列断言、`object-fit: cover` 断言、真实抽屉的 iOS 用例。
+
+第一轮记录里没有写的未运行项（补记）：`pnpm audit` 未运行（依赖未变）；`apps/terminal/tests/browser/csp-coverage.mjs` 未运行（本批不改 CSP 与入口页）；配对关闭时这套浏览器规格未运行（规格按开启写，配置把开关固定为开启，因为 Link Desktop Wallet 与扫码只在开启时存在）。第二轮各门的命令与结果见本轮最终报告。
+
+第二轮门禁读数（本工作区）：全量终端 Vitest 13,918 通过、1 跳过（沙盒外）；`pnpm check`、`pnpm typecheck`、`git diff --check`、`node --test scripts/*.test.mjs`（95/95，沙盒外）、`build:lambda`、`check-lambda`、`test:cloudfront`（125）、`verify-chart-build`、`test:brand`、`perf:startup` 通过。关闭配对构建总量 3,752,420 gzip（余 6,023），桌面运行时余 468、手机运行时余 1,392、api-wallet 余 210；开启配对构建总量 3,755,433（余 3,010），桌面运行时余 519、api-wallet 余 316。浏览器规格修后连跑两轮均 219/219；第二轮变异与回退总检全部被拦下，其中去掉 `inert` 只被单元测试的属性断言拦下（副本里没有控件时它在浏览器里没有可观察的差别）。

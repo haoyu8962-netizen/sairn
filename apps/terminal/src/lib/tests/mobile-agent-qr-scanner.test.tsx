@@ -225,6 +225,9 @@ describe("MobileAgentQrScanner", () => {
 		expect(stage?.className.split(" ")).toEqual(expect.arrayContaining(["flex", "aspect-square", "flex-col", "gap-4"]));
 		expect(stage?.children).toHaveLength(1);
 		expect(stage?.firstElementChild?.className.split(" ")).toEqual(expect.arrayContaining(["min-h-0", "flex-1"]));
+		expect(container.querySelector("video")?.className.split(" ")).toEqual(
+			expect.arrayContaining(["size-full", "object-cover"]),
+		);
 
 		act(() => {
 			scannerState.callback?.("not a desktop wallet link", { stop: scannerState.controlsStop });

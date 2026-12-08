@@ -21,7 +21,7 @@ import { messages as zh } from "@/locales/zh/messages.po";
 import { messages as zhTW } from "@/locales/zh-TW/messages.po";
 import { PwaInstallProvider } from "@/providers/pwa-install";
 import { useGlobalSettingsActions, useTheme } from "@/stores/use-global-settings-store";
-import { emitQrValue, setRegistration } from "./connection-dialog-shift.browser";
+import { emitQrValue, getRegisterCalls, setRegistration } from "./connection-dialog-shift.browser";
 import "./account-tables.css";
 
 const catalogs = { en, zh, "zh-TW": zhTW, ja, ko, vi, id, hi, es, pt, fr, tr, ru, ar };
@@ -32,6 +32,7 @@ interface FixtureApi {
 	setLegal: (next: { state?: "required" | "submitting"; error?: boolean }) => void;
 	setRegistration: typeof setRegistration;
 	emitQrValue: typeof emitQrValue;
+	getRegisterCalls: typeof getRegisterCalls;
 	setLocale: (locale: string) => void;
 }
 
@@ -69,6 +70,7 @@ function Fixture() {
 			setLegalState((previous) => ({ state: next.state ?? previous.state, error: next.error ?? previous.error })),
 		setRegistration,
 		emitQrValue,
+		getRegisterCalls,
 		setLocale: activateLocale,
 	};
 	if (theme !== requestedTheme) return null;

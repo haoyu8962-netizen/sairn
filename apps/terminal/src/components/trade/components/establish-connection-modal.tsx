@@ -247,6 +247,7 @@ export function EstablishConnectionModal({ onClose, onConnected }: Props) {
 					</Button>
 				)}
 				<CenteredGrowthBalance
+					centered={!isMobile}
 					messages={
 						isResetConfirmationOpen
 							? [{ className: ERROR_CLASS, text: resetErrorMessage }]
@@ -315,19 +316,22 @@ interface GrowthBalanceMessage {
 }
 
 function CenteredGrowthBalance({
+	centered,
 	messages,
 	includesResetEntry,
 }: {
+	centered: boolean;
 	messages: readonly GrowthBalanceMessage[];
 	includesResetEntry: boolean;
 }) {
 	const shown = messages.filter((message) => message.text);
-	if (shown.length === 0 && !includesResetEntry) return null;
+	if (!centered || (shown.length === 0 && !includesResetEntry)) return null;
 	return (
 		<div
 			aria-hidden="true"
+			inert
 			data-slot="establish-connection-growth-balance"
-			className="invisible -mt-2 flex flex-col max-[1000px]:hidden"
+			className="invisible -mt-2 flex flex-col"
 		>
 			{shown.map((message) => (
 				<p key={message.className} className={cn("mt-4", message.className)}>

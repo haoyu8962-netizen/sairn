@@ -262,9 +262,11 @@ changes, not evidence that a build has been deployed or accepted on real devices
   an unreadable QR shrinks the camera preview instead of pushing Start camera and Back down; an acceptance
   failure in the terms dialog appears above the two acknowledgements, so they and the Confirm and Decline
   buttons stay put; and a connection error keeps Establish Connection where it was, with Reset trading
-  connection appearing above it. On desktop the two centred dialogs grow by the same height below their last
-  control, so they get taller than before in an error state. Stay Connected and the close button of the
-  connection dialog still move, and a dialog that reaches its maximum height still scrolls.
+  connection appearing above it, while the connection dialog's error and its missing-connection notice now
+  appear above Stay Connected instead of below it. In the centred desktop dialogs (wider than 1000px) both
+  grow by the same height below their last control, so they get taller than before in an error state; phone
+  sheets, 1000px wide included, do not. Stay Connected and the close button of the connection dialog still
+  move, and Reset can land where Stay Connected was; a dialog that reaches its maximum height still scrolls.
 - The PNL share dialog no longer shows a thin rectangular frame around the share card and its buttons.
 - The PNL share card shows long entry and mark prices in full where they fit: the saved image divides the row by
   the width each price needs instead of two fixed columns, and the desktop preview leaves the two prices more room.

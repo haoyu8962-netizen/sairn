@@ -23,6 +23,11 @@ let registration: RegistrationState = {
 	canResetConnection: false,
 };
 const listeners = new Set<() => void>();
+let registerCalls = 0;
+
+export function getRegisterCalls() {
+	return registerCalls;
+}
 
 export function setRegistration(next: Partial<RegistrationState>) {
 	registration = { ...registration, ...next };
@@ -38,7 +43,10 @@ export function useAgentRegistration() {
 	const state = useSyncExternalStore(subscribe, () => registration);
 	return {
 		...state,
-		register: () => Promise.reject(new Error("Fixture never registers")),
+		register: () => {
+			registerCalls += 1;
+			return Promise.reject(new Error("Fixture never registers"));
+		},
 		resetConnection: () => Promise.reject(new Error("Fixture never resets")),
 	};
 }

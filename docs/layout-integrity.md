@@ -474,13 +474,13 @@ CI 只打印这些汇总行。按元素的报告（anchor、文字、溢出量�
 
 规则见 `.claude/rules/style-ui-guide.md`「State changes inside an open dialog」。这一节记读数和测法，不是保证。
 
-**测法。** `apps/terminal/tests/browser/connection-dialog-shift.pw.ts`（自己的配置 `connection-dialog-shift.playwright.config.ts`、自己的 Vite 缓存 `.vite-connection-dialog-shift`，夹具页放在 `tests/connection-dialog-shift/index.html`，不在共用夹具服务器扫描的 `tests/browser` 下）。夹具用真实的 `WalletModal`、`PwaInstallProvider`、`MobileAgentQrScanner`、`EstablishConnectionModal`、`LegalAcceptanceModal`、真实的路由与全局设置 store（主题经 `setTheme` 生效，每格先断言根元素只有对应的 `dark` / `light` 类、夹具表面计算色为 `rgb(15, 26, 31)` / `rgb(255, 255, 255)`）；只替换 Privy、钱包会话、Agent 注册状态和 `qr-scanner`（相机），都不签名、不发请求。状态变化由夹具触发：派发 `beforeinstallprompt` / `appinstalled` 事件、相机替身的解码回调返回一个无效码、把 Agent 注册状态设为 `verification` 阶段的错误并可重置、把条款弹窗设为带 `acceptanceError` 的 `required`。探针在变化前记下对话框里每个按钮、链接、输入框和复选框的盒子，变化期间每个动画帧读一次，变化后要求：每个控件移动不超过 0.5px、在视口内、九点命中自己（折行的链接改为每个行盒中心命中自己），连接弹窗的主按钮原中心处最上层的控件仍是它。输入路径：Playwright 协议输入加脚本派发事件，macOS 上的 Chromium（`CI=1`，无头）；没有测 WebKit、Firefox 和真机。
+**测法（第二轮后）。** `apps/terminal/tests/browser/connection-dialog-shift.e2e.ts`（自己的配置 `connection-dialog-shift.playwright.config.ts`、自己的 Vite 缓存 `.vite-connection-dialog-shift`，夹具页 `tests/browser/connection-dialog-shift.html`，共用夹具服务器的依赖扫描排除了它；CI 在 `slider-browser.yml` 末步分两片运行，本地 `pnpm --dir apps/terminal test:browser:connection-dialog-shift`）。夹具用真实的 `WalletModal`、`PwaInstallProvider`、`MobileAgentQrScanner`、`EstablishConnectionModal`、`LegalAcceptanceModal`、真实的路由与全局设置 store（主题经 `setTheme` 生效，每格先断言根元素只有对应的 `dark` / `light` 类、夹具表面计算色为 `rgb(15, 26, 31)` / `rgb(255, 255, 255)`）；只替换 Privy、钱包会话、Agent 注册状态和 `qr-scanner`（相机），都不签名、不发请求；配置把 `VITE_MOBILE_PAIRING_ENABLED` 固定为 `true`（Link Desktop Wallet 与扫码只在开启时存在，钱包用例按开启时的 4 / 5 个控件写），关闭时不运行这套规格。每次读位置前先按弹窗用到的字号与字重 `document.fonts.load` 页面文字（每组至少匹配一个 FontFace，否则报错），再等 `document.fonts.ready`。断言：钱包入口、扫码的 Start camera 与 Back、条款弹窗全部控件、连接弹窗主按钮在变化期间每帧位移不超过 0.5px、在视口内、九点命中自己（折行链接为各行盒中心）；连接弹窗主按钮原中心处最上层的控件仍是它；每次变化后，逐个读变化前每个控件的九个点（折行链接为行盒中心）现在最上层是哪个控件，按「场景@视口@语言」与 `REPLACEMENTS` 逐格比对，多一条、少一条都失败；滚动格按 `SCROLLS_AFTER_CHANGE` 逐格比对，滚动格里只查控件仍在 DOM（扫码除外，照样零位移）；视频计算样式 `object-fit: cover`；两个副本子树没有可聚焦或可点击元素，1440×900 英文常态与出错态的 Tab 序列与手写序列相同；999 / 1000 / 1001px 下副本数分别为 0 / 0 / 1，打开时拖过 1000px 副本随之消失与恢复；1000px 下在旧 Stay Connected 与旧关闭按钮中心点击后注册替身调用 0 次。Stay Connected 与连接弹窗关闭按钮的位置本身没有断言，只在 `REPLACEMENTS` 里出现。输入路径：Playwright 协议输入加脚本派发事件，macOS 上的 Chromium（`CI=1`，无头）；没有测 WebKit、Firefox 和真机。
 
 **采样。** 抽屉 390×844、375×667、320×568、667×375、568×320（带触摸、`isMobile`）；居中弹窗 1440×900、1100×800、1001×700；两种主题；en、ar、ru。另外 14 种语言在 1001×700 与 320×568（深色）各跑连接弹窗与条款弹窗的出错，在 320×568 跑扫码出错。钱包抽屉常态下三个入口的 top 与审查读数相同（390×844：620 / 712 / 776；320×568：344 / 436 / 500）。
 
 **未修前（origin/main 的四个组件，同一规格）。** 198 个用例里 180 个失败；这次运行的浅色格因夹具当时直接改根元素的类、被设置 store 改回深色而无效，失败原因不全是位移，深色格的失败与审查读数一致（钱包入口 −64，扫码 320 宽 Back 被推出视口，居中弹窗主按钮下移）。
 
-**修后读数（同一规格 206 个用例一次完整运行全部通过，加入常态读数与 Stay Connected 上限后 208 个用例再跑一次全部通过；此前一次运行有一个 1001×700 英文条款弹窗的链接移动 7.9px 的失败，复跑未复现，原因未查明）。**
+**第一轮修后读数（当时的 `connection-dialog-shift.pw.ts`，206 个用例一次完整运行全部通过，加入常态读数与 Stay Connected 上限后 208 个再跑一次全部通过；此前一次运行有一个 1001×700 英文条款弹窗的链接移动 7.9px 的失败——第二轮复审查明是字体晚到，见下文）。**
 
 | 面 | 变化 | 读数 |
 | --- | --- | --- |
@@ -496,7 +496,16 @@ CI 只打印这些汇总行。按元素的报告（anchor、文字、溢出量�
 
 未修前同一位置的读数（审查报告）：居中弹窗主按钮 +40、抽屉 0；Stay Connected 与关闭按钮没有读数（本批没有对 origin/main 单独测它们）。居中弹窗里为了让主按钮不动，下方加了与新增内容等高的不可见副本，弹窗出错态比以前高出同样的高度，关闭按钮的位移随之变大，这是留给运营方的取舍之一。
 
-**不保证。** 达到最大高度后的滚动态；连接弹窗的 Stay Connected 与关闭按钮；条款页脚状态行折行变化；语言热切换中的位移（规格只在页面加载时设语言）；`missingReasonMessage` 单独出现或消失（单元测试只核对它与错误一起时的结构与副本，浏览器规格没有单独触发它）；出错、重试成功、再出错的往返；钱包抽屉以外调用扫码组件的地方（当前代码里没有第二个调用点）；未列出的弹窗。
+**第二轮（2026-12-08，复审后）。**
+
+- 1000px：第一轮的副本用 `max-[1000px]:hidden`，编译为 `@media not all and (min-width:1000px)`，而弹窗切成抽屉用的是 `(max-width: 1000px)`，恰好 1000px 时抽屉里留着副本（复审读数：连接弹窗主按钮 y641→561，旧 Stay Connected 中心点到主按钮，协议点击调用一次注册替身；条款控件整体移动 23.19px）。现在两处副本只在 `!isMobile` 时渲染并带 `inert`。修后 999 / 1000 / 1001px（英文，高 701）：条款弹窗全部控件 0；连接弹窗主按钮 0，Stay Connected 48、关闭按钮 80 / 80 / 96；1000px 下在旧 Stay Connected 与旧关闭按钮中心点击，注册替身 0 次。
+- 字体：复审给 woff2 加 1 秒延迟后，1001×700 英文条款的链接每次移动 7.9375px（采样起点 `document.fonts.status="loading"`）。加了字体等待后，同样延迟的回归用例通过。
+- 旧位置被别的控件占据（`REPLACEMENTS`，主题合并后的格数；连接弹窗的「出错」格共 55 个）。钱包、扫码、条款三面在不滚动的格里都是空的；条款在滚动格里有 14 格（见规格），页脚提交中 1 格（390×844 ru），钱包提示失效 2 格。连接弹窗（A，当前做法）16 格：居中弹窗 1001×700 的 ar、hi、id、ko、zh、zh-TW 与 1100×800、1440×900 的 ar，Reset 落在旧 Stay Connected 上；抽屉 667×375 en/ar/ru、568×320 ar、999 与 1000px，Reset 落在旧 Stay Connected 上；568×320 en/ru（滚动）Reset 落在旧主按钮上。同一规格下的两种替代做法（临时改动，量完还原）：B（去掉副本）29 格，居中弹窗的每一格都是 Reset 落在旧主按钮上；C（去掉副本并把 Reset 放到主按钮之下，改变控件顺序）27 格，抽屉的每一格都是 Reset 落在旧主按钮上，居中弹窗没有。
+- 滚动格（`SCROLLS_AFTER_CHANGE`，主题合并）：连接出错 568×320 en/ru；条款出错 320×568 en、es、fr、id、ja、pt、ru、tr、vi，568×320 与 667×375 ar/en/ru；条款提交中 320×568 ru；扫码出错 320×568 fr/ru，568×320 与 667×375 ar/en/ru（扫码在这些格里照样零位移）。
+
+**不保证。** 滚动格里的位移（扫码除外）；连接弹窗 Stay Connected 与关闭按钮的位置，以及 Reset 落在旧 Stay Connected 上（A 的 16 格）；条款页脚状态行折行变化；语言热切换中的位移（规格只在页面加载时设语言）；`missingReasonMessage` 单独出现或消失（单元测试只核对它与错误一起时的结构与副本，浏览器规格没有单独触发它）；出错、重试成功、再出错的往返；Tab 序列只在 1440×900 英文核对；配对关闭时的这几面；钱包抽屉以外调用扫码组件的地方（当前代码里没有第二个调用点）；未列出的弹窗。
+
+第一轮的「不保证」清单已并入上段（第一轮还没有 1000px、字体与旧位置占据的检查）。
 
 ## 局限
 

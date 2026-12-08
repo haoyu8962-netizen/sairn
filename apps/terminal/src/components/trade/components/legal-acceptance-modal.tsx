@@ -290,11 +290,12 @@ export function LegalAcceptanceModal({
 					<Trans>Terms acceptance is linked to the selected wallet.</Trans>
 				</p>
 
-				{acceptanceError && (
+				{acceptanceError && !isMobile && (
 					<p
 						aria-hidden="true"
+						inert
 						data-slot="legal-acceptance-growth-balance"
-						className={cn("invisible -mt-2.5 max-[1000px]:hidden", ACCEPTANCE_ERROR_CLASS)}
+						className={cn("invisible -mt-2.5", ACCEPTANCE_ERROR_CLASS)}
 					>
 						{acceptanceErrorText}
 					</p>

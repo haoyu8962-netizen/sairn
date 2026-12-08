@@ -222,9 +222,13 @@ describe("EstablishConnectionModal", () => {
 
 		const balance = container.querySelector('[data-slot="establish-connection-growth-balance"]');
 		expect(balance?.getAttribute("aria-hidden")).toBe("true");
-		expect(balance?.className.split(" ")).toEqual(
-			expect.arrayContaining(["invisible", "-mt-2", "max-[1000px]:hidden"]),
-		);
+		expect(balance?.hasAttribute("inert")).toBe(true);
+		expect(balance?.className.split(" ")).toEqual(expect.arrayContaining(["invisible", "-mt-2"]));
+		expect(
+			balance?.querySelectorAll(
+				'a[href], button, input, select, textarea, summary, iframe, [tabindex], [contenteditable], [role="button"], [role="link"], [onclick]',
+			),
+		).toHaveLength(0);
 		const mirrored = [...(balance?.children ?? [])];
 		expect(mirrored.map((element) => element.textContent)).toEqual([notice?.textContent, alert?.textContent, ""]);
 		expect(mirrored[0]?.className).toBe(`mt-4 ${notice?.className}`);
@@ -233,6 +237,13 @@ describe("EstablishConnectionModal", () => {
 		const buttons = [...container.querySelectorAll("button")].map((button) => button.textContent);
 		expect(buttons.indexOf("Reset trading connection")).toBeLessThan(buttons.indexOf("Establish Connection"));
 		expect(balance?.previousElementSibling?.textContent).toBe("Establish Connection");
+
+		act(() => root.unmount());
+		root = createI18nRoot(container);
+		testState.isMobile = true;
+		await renderModal();
+		expect(container.querySelector('[role="alert"]')).not.toBeNull();
+		expect(container.querySelector('[data-slot="establish-connection-growth-balance"]')).toBeNull();
 	});
 
 	it.each(["no_local_key", "local_key_not_approved", "remote_key_replaced"] as const satisfies AgentMissingReason[])(

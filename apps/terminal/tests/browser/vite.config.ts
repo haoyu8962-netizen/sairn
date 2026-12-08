@@ -24,6 +24,7 @@ export default defineConfig({
 			"!account-tables.html",
 			"!portfolio-overview.html",
 			"!locale-dialogs.html",
+			"!connection-dialog-shift.html",
 		],
 	},
 	define: { "process.env.DRAGGABLE_DEBUG": "false" },
