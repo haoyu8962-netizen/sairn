@@ -428,9 +428,10 @@ function surfaceName(viewport: Viewport) {
 	return `${viewport.width}x${viewport.height}`;
 }
 
-// The cells a change is measured in. Every test that measures a change is registered through
-// sampledTest with the cells it measures, so this set is filled by the same calls that register the
-// tests: a test that is no longer registered no longer contributes its cells.
+// The cells the tests declare they measure. Every test that measures a change is registered through
+// sampledTest with a hand-written list of cells, and this set collects those declarations when the
+// test is registered. The declared cells are not compared at run time with the viewport and language
+// the test body actually opens.
 const sampledCells = new Set<string>();
 
 type Cell = readonly [scenario: string, viewport: Viewport, locale: string];
@@ -543,8 +544,8 @@ async function mainActionKey(page: Page) {
 const COPY_FOCUSABLE =
 	'a[href], button, input, select, textarea, summary, iframe, [tabindex], [contenteditable], [role="button"], [role="link"], [onclick]';
 
-// In every cell of the error cases: the copy exists exactly when the dialog is centred (wider than
-// 1000px), and then it is inert and holds nothing focusable or clickable.
+// In every cell of the error cases: the copy exists exactly when the viewport is wider than 1000px,
+// and then it carries `inert` and none of its descendants matches COPY_FOCUSABLE (a selector check).
 async function expectCopyInert(page: Page, slot: "establish-connection" | "legal-acceptance") {
 	const balance = page.locator(`[data-slot="${slot}-growth-balance"]`);
 	const centred = (page.viewportSize()?.width ?? 0) > 1000;
@@ -845,10 +846,10 @@ test.describe("readings", () => {
 	}
 });
 
-// Every key of the two registries must name a cell that a registered test measures (sampledCells is
-// filled by sampledTest), so an entry for a viewport or language that is never run cannot sit in the
-// lists unnoticed, and a removed test cannot leave its entries behind. This holds for tests that are
-// registered; a test registered but skipped at run time, or filtered out with -g, still counts.
+// Every key of the two registries must be declared by at least one registered sampledTest. Limits:
+// keys do not name the theme, so a key stays satisfied while any test (of either theme) declares it;
+// declarations are not compared with what the test body opens; a registered test that is filtered
+// out with -g or skipped at run time still counts.
 test("the registries name only sampled cells", () => {
 	const cells = sampledCells;
 	expect(cells.size).toBeGreaterThan(0);
