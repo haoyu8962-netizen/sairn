@@ -255,6 +255,10 @@ changes, not evidence that a build has been deployed or accepted on real devices
 
 ### Fixed
 
+- With the `1 234,56` number format and the Arabic interface, numbers no longer read backwards in groups
+  (`10 000` drawn as `000 10`) in the order book, recent trades, balances, orders and the withdraw form: the
+  format now groups digits with a no-break space, which keeps a number in one piece in right-to-left text and has
+  the same width as the space it replaces. Copied numbers carry that no-break space instead of an ordinary space.
 - The PNL share dialog no longer shows a thin rectangular frame around the share card and its buttons.
 - The PNL share card shows long entry and mark prices in full where they fit: the saved image divides the row by
   the width each price needs instead of two fixed columns, and the desktop preview leaves the two prices more room.

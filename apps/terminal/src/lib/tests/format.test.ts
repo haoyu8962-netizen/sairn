@@ -158,7 +158,7 @@ describe("format", () => {
 	it.each([
 		["en-US", "1,234.56", "$1,234.56", "+12.50%", "$12.5K"],
 		["de-DE", "1.234,56", "$1.234,56", "+12,50%", "$12,5K"],
-		["fr-FR", "1 234,56", "$1 234,56", "+12,50%", "$12,5K"],
+		["fr-FR", "1\u00a0234,56", "$1\u00a0234,56", "+12,50%", "$12,5K"],
 	] as const)("changes only number separators for the %s preset", (locale, number, usd, percent, compactUsd) => {
 		formatSettings.numberFormatLocale = locale;
 
@@ -171,7 +171,15 @@ describe("format", () => {
 	it.each([
 		["en-US", "9,007,199,254,740,993.01", "-1,234.50", "+2,345", "12,345.6789", "1,234", "0.0450"],
 		["de-DE", "9.007.199.254.740.993,01", "-1.234,50", "+2.345", "12.345,6789", "1.234", "0,0450"],
-		["fr-FR", "9 007 199 254 740 993,01", "-1 234,50", "+2 345", "12 345,6789", "1 234", "0,0450"],
+		[
+			"fr-FR",
+			"9\u00a0007\u00a0199\u00a0254\u00a0740\u00a0993,01",
+			"-1\u00a0234,50",
+			"+2\u00a0345",
+			"12\u00a0345,6789",
+			"1\u00a0234",
+			"0,0450",
+		],
 	] as const)(
 		"writes exact decimal strings with the %s separators and unchanged digits",
 		(locale, beyondDouble, negative, signed, trimmed, whole, rate) => {
