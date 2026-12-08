@@ -454,6 +454,37 @@ Codex 只读审查指出列对齐检查对量不出内容或比单元格宽的�
 
 补修后用原命令 `pnpm --dir apps/terminal test:browser:account-tables`（端口 4192）跑完整套件：15 个用例全部通过，用时 12.2 分钟（本机 macOS Chrome，2026-12-03）。跑的同时，本机还在跑本组的单元测试和其他组的任务，所以比上一次的 5.7 分钟慢。
 
+### 账户面板与账户页签的控件位置（2026-12-08）
+
+规则见 `.claude/rules/style-ui-guide.md`「Account controls stay put」。检查在 `account-control-stability.e2e.ts`（`pnpm --dir apps/terminal test:browser:account-control-stability`，自己的夹具与配置，端口 4197）。夹具用真实组件：桌面是真实网格里的 `PositionsPanel`，手机账户页是真实手机终端骨架（`MobileTerminalFrameView`、`MobileHeaderView`、`MobileBottomNav`，账户视图 `absolute inset-0` 填满工作区，与 `mobile-terminal.tsx` 相同），手机 Portfolio 是 `MobilePositionsView` 加 `MobileAccountTransfersTab`。状态（钱包会话、账户模式、Bridge 恢复入口、出入金账本）由夹具自己的 store 切换，账本与导出是替身，委托与行情沿用 `account-tables.browser.tsx` 的数据。以下读数都是 macOS 本机 Chrome（CI 用 Playwright 自带 Chromium），点击与按键是 Playwright 协议输入，状态切换是脚本注入。
+
+**当前委托工具栏。** 未修时（`origin/main`）在 1440 宽英文勾选一行，Type 从 `(921.0, 684.5)` 移到 `(753.6, 684.5)`，−167.4px，Direction 同差值，`Cancel selected`（`979.7`，宽 100）落在 Direction 原来的位置上；1100、1001 宽同样 −167.4px。改法：委托数、`N selected`、`Cancel selected` 加 `order-first`，在靠行尾对齐的一组里排到行首一侧，DOM 顺序不变（读屏与 Tab 顺序仍是 Type、Direction、Cancel selected、Cancel all，视觉顺序是 委托数、N selected、Cancel selected、Type、Direction、Cancel all）。检查在 1440 / 1100 / 1001 宽（英文明暗、阿拉伯文暗）与 md 布局左列拖到最小（账户面板 490–500px；英、阿、俄、西、法、越）下，勾选一行 → 两行 → 表头全选 → 全不选，每一帧（rAF 采样，最多 240 帧，动作后再等 300ms）比较 Type、Direction、Cancel all 的盒子，横纵坐标与宽高容差 0.5px；之后读 Type / Direction 原中心点下的控件是否仍是它们自己、新出现的两项不与 Type / Direction / Cancel all 原位置、页签条、委托数和刚按过的复选框相交，并逐字符检查工具栏文字是否画全（文本节点向上的裁剪链、视口、不透明度乘积、`visibility`、`filter`、`clip-path`、`mask`、`mix-blend-mode`、字形填色 alpha；纵向容差 2px，因为字形 em 盒比 `leading-tight` 行盒高而墨迹不被裁）。
+
+最窄账户表放不下，停在这一项交运营方：勾选后整组比表头内容盒宽，页签条已被挤到 0 宽，整组从行尾溢出，Type、Direction、Cancel all 一起按溢出量移动，且 Cancel all 被表头 `overflow-hidden` 裁掉末尾几个字。读数（溢出量；Type 原位置上的控件；Cancel all 被裁字符数）：英文 3.3px、仍是 Type、0；俄文 80.5px、Cancel selected、9；西文 100.3px、Cancel selected、12；法文 56.9px、Cancel selected、7；阿拉伯文与越南文不溢出。未修时总宽相同，所以溢出量相同，只是再加上 −167.4px 的横移。可选做法（都没有实现）：缩小工具栏间距或按钮内边距（改变常态位置）、在最窄宽度把选择操作移到第二行（表头变高）、或缩短文案（需要新译文）。检查把这四种语言登记在 `NARROWEST_OVERFLOW_LOCALES`，只在 macOS 上比对这份名单；在所有平台上都断言三者只按溢出量移动。
+
+**手机 Transfers 的 Export CSV。** 未修时加载中、出错、刷新中、确认为空四种状态把 Export CSV 放在页签底部的页脚里，有记录时放在顶部标题行：390×844 从 y 216 跳到 40（与补测一致）。改法：标题行（「Deposits & Withdrawals」、记录数、Export CSV）在每个已连接状态都画在顶部，记录数只在有记录时出现；未连接时仍不画按钮。检查在 390×844、375×667、320×568、明暗两主题下走 加载中→有记录、加载中→确认为空、出错→有记录、刷新中→有记录、有记录→加载中，每一帧零移动（0.5px），之后九点命中自己、在视口内、页签面板里别的按钮与链接不与它原位置相交，并且没有触发导出或重试。手写基线（macOS）：Export CSV 在标签面板顶部，x 为视口宽减 64（390 宽时 326），44×44。确认为空时的提示文字因此在剩余区域里下移约 44px（文字，不是控件）。桌面 Transfers（1440 / 1100 / 1001）的说明行本来就固定，加了同样五种转换的断言钉住它。
+
+**当前委托表的方向列。** 各列在 14 种语言下的最宽内容（1440 宽，单元格内文本节点的最宽矩形）与列宽：
+
+| 列 | 列宽 | 最宽读数 |
+| --- | --- | --- |
+| 方向（改前） | 60 | ja「ショートを決済」91.0、ru「Закрыть шорт」89.3、fr 79.4、pt 75.6、es 72.3、tr 70.4、id 69.4、en「Close Short」69.2 |
+| 数量 | 100 | 默认数据 74.1；九位数样本被截（见下） |
+| 原始数量 | 84 | 默认数据 73.0；九位数样本被截 |
+| 委托价值 | 104 | 86.0 |
+| 价格 | 66 | fr 64.9（`Au marché`） |
+| 只减仓 | 52 | ja 39.0 |
+| 触发条件（`minmax(0,1fr)`） | 表格最小宽度 1280 时 198 | 67.2 |
+| 操作 | 88 | ja 59.6 |
+
+先试过把方向列加到 100px、差额 40px 从触发条件这条弹性列出（最小宽度时 198 → 158）。`test:browser:account-tables` 在西班牙文下报出新的越列：触发条件格第二行的距标记价「Distancia al precio de marca −10.9%」约 181px，越出 158px 的格 21–23px（上表的读法按单个文本节点取宽，漏掉了这一行）。所以改成：方向列 60 → 72px（`Close Short` 69.2 一行放得下），12px 从操作列出（88 → 76，最宽的「キャンセル」59.6 仍留 16px）；方向文字去掉 `truncate whitespace-nowrap`，改为可以换行（`break-words`，行高 18px，两行在 60px 行高里放得下），所以 ja、ru、fr、pt、es、tr 等较长的标签在 72px 里折成两行、逐字完整。表格最小宽度仍是 1280px，触发条件仍是 198px，1440 / 1100 / 1001 与最窄布局下表格总宽与横向滚动范围不变。表头 Direction 与 Actions 单元格同步改为 72 / 76px，表头与数据格起点相同（断言）。检查在四个宽度、14 种语言下逐字符读方向、触发条件、数量、原始数量、操作五列的每一行，单元格自身也算一层裁剪（内容越出本格即判失败，越列也算），并断言方向列与表头宽 72、触发条件在最小宽度时 198。
+
+九位数数量（夹具 `?bigSizes=1`，`123,456,789.123` 与 `987,654,321.988`）在改前改后都被截：数量列 100px 里文字只有 80px（铅笔按钮占 20px），原始数量 84px，截断带省略号与提示气泡。这两列不在本批，读数按语言方向登记在 `BIG_SIZE_CUTS` / `BIG_SIZE_CUTS_RTL`（英文截 `.123` 与 `988` 一侧，阿拉伯文截另一侧），列入任务记录的后续事项。2026-12-07 补测记录这两个值「完整」，与这里的读数不一致，原因没有查明。
+
+**手机账户页的资金按钮（停在此项）。** 真实骨架里能复现。账户视图的操作区是 `mt-auto`，内容比工作区矮时贴底，所以 Deposit / Withdraw 随下面 Perps ↔ Spot 与 Bridge 两行的出现消失移动。Deposit 的 y（手动、统一、统一+Bridge、Agent-only、手动+Bridge、未连接）：390×844 为 679 / 731 / 679 / 731 / 627 / 731；375×667 为 502 / 554 / 502 / 554 / 450 / 554；320×568 为 436 / 455 / 436 / 455 / 436 / 455；667×375 与 568×320 内容超出视口，都是 436。夹具的「会话解析中」不改变这个视图，读数与前一状态相同。两种改法都量过，都会改变某种常态的位置：把两行移到资金按钮上方，390 与 375 宽所有状态都是 731 / 554，但 320 宽与横屏变成 455→488→540、436→488→540（原来不动的地方开始动），手动模式的常态位置也下移 52px；去掉 `mt-auto`，所有状态都是 436，但 390 与 375 宽的常态位置从底部上移约 300px。需要运营方决定，代码没有改。
+
+**不保证。** 只覆盖上面三个表面与列出的宽度、语言、主题；TWAP 当前表反馈行、TWAP 历史 Retry、独立历史页分页、手机当前委托页签、别的账户表的方向列都没有检查（任务记录后续事项）。修改锁定（`isModifyLocked`）时的禁用态没有在浏览器里触发。读数只有 Chromium；Linux 字体下的手写基线只在 macOS 比对。
+
 ### Linux 读数（2026-12-02）
 
 PR #66 第一次在 CI 上跑这套夹具：runner 镜像 `ubuntu-24.04`（版本 20261122.23.1），Playwright 的无头 Chromium（chromium-headless-shell v1217，147.0.7727.15）；字体是镜像自带的（如 fonts-liberation）加上 `playwright install --with-deps chromium` 新装的包（日志列出 fonts-wqy-zenhei、fonts-ipafont-gothic、fonts-freefont-ttf、fonts-unifont 等），镜像更新可能改变系统字体绘制的读数。手机 390 宽的逐语言对照与 320 / 375 / 390 宽的盈亏单行全部通过；两个桌面宽度多出下面这些 macOS 上没有的读数：

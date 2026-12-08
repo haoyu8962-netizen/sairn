@@ -1,0 +1,716 @@
+import { expect, type Page, test } from "@playwright/test";
+
+/**
+ * Account-panel and account-tab controls stay where the user is about to press them while data arrives, the
+ * selection changes or the account state changes (docs/layout-integrity.md, 账户面板与账户页签的控件位置;
+ * .claude/rules/style-ui-guide.md, Account controls stay put). Three surfaces are covered:
+ *
+ * - the desktop open-orders toolbar while rows are selected (Type, Direction and Cancel all stay; the selection
+ *   count and Cancel selected appear on the inline-start side of the group);
+ * - the Transfers tab's Export CSV while the ledger loads, fails, refreshes or arrives (phone Portfolio and the
+ *   desktop account panel);
+ * - the open-orders Direction column, whose longest label in every interface language is drawn whole.
+ *
+ * State changes go through the fixture's own store (account-control-stability.browser.tsx) and the real
+ * checkboxes; no request leaves the page and no order is cancelled. Readings are Chromium only, with Playwright
+ * protocol input for clicks and key presses.
+ */
+
+const LOCALES = ["en", "zh", "zh-TW", "ja", "ko", "vi", "id", "hi", "es", "pt", "fr", "tr", "ru", "ar"] as const;
+type Locale = (typeof LOCALES)[number];
+
+const ON_MAC = process.platform === "darwin";
+const POSITION_TOLERANCE = 0.5;
+
+/** The 1001–1420px layout with its left column dragged to the minimum (7 of 14 columns): the narrowest account table. */
+const NARROWEST_MD_LAYOUT = {
+	md: [
+		{ i: "favoriteCoins", x: 0, y: 0, w: 7, h: 1.3 },
+		{ i: "coinInfo", x: 0, y: 1.3, w: 7, h: 1.4 },
+		{ i: "chart", x: 0, y: 2.7, w: 7, h: 17.9 },
+		{ i: "marketData", x: 7, y: 20.6, w: 7, h: 20.4 },
+		{ i: "tradingInterface", x: 7, y: 0, w: 7, h: 20.6 },
+		{ i: "accountTable", x: 0, y: 20.6, w: 7, h: 14 },
+		{ i: "accountInfo", x: 7, y: 41, w: 7, h: 14 },
+	],
+};
+
+interface DesktopWidth {
+	name: string;
+	width: number;
+	narrowest?: boolean;
+}
+
+const DESKTOP_WIDTHS: readonly DesktopWidth[] = [
+	{ name: "1440", width: 1440 },
+	{ name: "1100", width: 1100 },
+	{ name: "1001", width: 1001 },
+	{ name: "1001-narrowest", width: 1001, narrowest: true },
+];
+
+interface Box {
+	x: number;
+	y: number;
+	width: number;
+	height: number;
+}
+
+function sameBox(actual: Box, expected: Box) {
+	return (["x", "y", "width", "height"] as const).every(
+		(key) => Math.abs(actual[key] - expected[key]) <= POSITION_TOLERANCE,
+	);
+}
+
+function intersects(a: Box, b: Box) {
+	return a.x < b.x + b.width && b.x < a.x + a.width && a.y < b.y + b.height && b.y < a.y + a.height;
+}
+
+async function settle(page: Page) {
+	await page.evaluate(async () => {
+		const loads = [
+			"400 11px 'IBM Plex Sans Variable'",
+			"400 12px 'IBM Plex Sans Variable'",
+			"500 12px 'IBM Plex Sans Variable'",
+			"600 12px 'IBM Plex Sans Variable'",
+			"600 13px 'IBM Plex Sans Variable'",
+			"700 13px 'IBM Plex Sans Variable'",
+			"500 14px 'IBM Plex Sans Variable'",
+		];
+		const text = document.body.innerText;
+		const matched = await Promise.all(loads.map((font) => document.fonts.load(font, text)));
+		if (matched.some((faces) => faces.length === 0)) throw new Error("A webfont load matched no face");
+		await document.fonts.ready;
+		await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+	});
+}
+
+async function openPage(page: Page, query: string, viewport: { width: number; height: number }, narrowest = false) {
+	await page.setViewportSize(viewport);
+	await page.addInitScript(
+		([layout, enabled]) => {
+			if (enabled) window.localStorage.setItem("trade-desktop-grid-layout-v12", layout as string);
+			else window.localStorage.removeItem("trade-desktop-grid-layout-v12");
+		},
+		[JSON.stringify(NARROWEST_MD_LAYOUT), narrowest] as const,
+	);
+	await page.goto(`/account-control-stability.html?${query}`);
+}
+
+async function applyTheme(page: Page, theme: "light" | "dark") {
+	await page.evaluate((next) => window.__accountControlTheme?.(next), theme);
+	await expect(page.locator("html")).toHaveClass(new RegExp(`(^|\\s)${theme}(\\s|$)`));
+	const surface = await page.evaluate(() => {
+		const panel = document.querySelector('[data-panel="accountTable"], [data-panel="mobileAccount"]');
+		return panel ? getComputedStyle(panel).backgroundColor : "";
+	});
+	expect(surface, `${theme} surface colour`).not.toBe("");
+	return surface;
+}
+
+/**
+ * Characters of the element's text that are not drawn whole: a glyph box outside a clipping ancestor or the
+ * viewport (horizontally by more than 0.5px; vertically by more than 2px, because a glyph's em box is taller than
+ * a `leading-tight` line box without its ink being cut), a transparent glyph fill, a zero opacity product, `visibility: hidden` or a filter, clip-path or mask on
+ * the way up. Returns the characters with the reason, so an empty list means every character is drawn.
+ */
+async function undrawnCharacters(page: Page, selector: string, index = 0) {
+	return page.evaluate(
+		([rootSelector, position]) => {
+			const element = document.querySelectorAll(rootSelector)[position as number] as HTMLElement | undefined;
+			if (!element) return [`missing ${rootSelector}[${position}]`];
+			const problems: string[] = [];
+			const walker = document.createTreeWalker(element, NodeFilter.SHOW_TEXT);
+			let characters = 0;
+			for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+				const parent = node.parentElement;
+				if (!parent || parent.getClientRects().length === 0) continue;
+				let opacity = 1;
+				for (let current: HTMLElement | null = parent; current; current = current.parentElement) {
+					const style = getComputedStyle(current);
+					opacity *= Number(style.opacity);
+					if (style.filter !== "none") problems.push(`filter on ${current.tagName}`);
+					if (style.clipPath !== "none") problems.push(`clip-path on ${current.tagName}`);
+					if (style.maskImage !== "none") problems.push(`mask on ${current.tagName}`);
+					if (style.mixBlendMode !== "normal") problems.push(`blend mode on ${current.tagName}`);
+				}
+				const parentStyle = getComputedStyle(parent);
+				if (parentStyle.visibility !== "visible") problems.push(`hidden «${node.textContent}»`);
+				if (opacity === 0) problems.push(`opacity 0 «${node.textContent}»`);
+				if (/,\s*0\)$/u.test(parentStyle.color) || parentStyle.color === "transparent") {
+					problems.push(`transparent fill «${node.textContent}»`);
+				}
+				const clips: DOMRect[] = [
+					new DOMRect(0, 0, document.documentElement.clientWidth, document.documentElement.clientHeight),
+					element.getBoundingClientRect(),
+				];
+				for (let current: HTMLElement | null = parent; current; current = current.parentElement) {
+					const style = getComputedStyle(current);
+					if (style.overflowX !== "visible" || style.overflowY !== "visible") clips.push(current.getBoundingClientRect());
+				}
+				const text = node.textContent ?? "";
+				for (let offset = 0; offset < text.length; offset += 1) {
+					if (/\s/u.test(text[offset] ?? "")) continue;
+					const range = document.createRange();
+					range.setStart(node, offset);
+					range.setEnd(node, offset + 1);
+					const box = range.getBoundingClientRect();
+					if (box.width === 0) continue;
+					characters += 1;
+					for (const clip of clips) {
+						if (
+							box.left < clip.left - 0.5 ||
+							box.right > clip.right + 0.5 ||
+							box.top < clip.top - 2 ||
+							box.bottom > clip.bottom + 2
+						) {
+							problems.push(`«${text[offset]}» of «${text}» outside ${Math.round(clip.left)}–${Math.round(clip.right)}`);
+							break;
+						}
+					}
+				}
+			}
+			if (characters === 0) problems.push(`no drawn character under ${rootSelector}[${position}]`);
+			return problems;
+		},
+		[selector, index] as const,
+	);
+}
+
+// ---------------------------------------------------------------------------------------------------------------
+// Open-orders toolbar
+
+interface ToolbarReading {
+	count: Box | null;
+	type: Box;
+	direction: Box;
+	selected: Box | null;
+	cancelSelected: Box | null;
+	cancelAll: Box;
+	tabs: Box;
+	header: Box;
+	/** How far the header actions are wider than the header's content box (0 when they fit). */
+	overflow: number;
+	/** The control under the centre of Type and Direction as they stood with nothing selected. */
+	underType: string;
+	underDirection: string;
+}
+
+async function readToolbar(page: Page, rest?: { type: Box; direction: Box }): Promise<ToolbarReading> {
+	return page.evaluate((origin) => {
+		const toolbar = document.querySelector('[data-testid="orders-toolbar-actions"]') as HTMLElement;
+		const box = (element: Element | null | undefined) => {
+			if (!element) return null;
+			const { x, y, width, height } = element.getBoundingClientRect();
+			return { x, y, width, height };
+		};
+		const children = [...toolbar.children] as HTMLElement[];
+		const comboboxes = [...toolbar.querySelectorAll('[role="combobox"]')];
+		const firstSelect = children.findIndex((child) => child.contains(comboboxes[0] ?? null));
+		const lastSelect = children.findIndex((child) => child.contains(comboboxes[1] ?? null));
+		const spanBefore = children.slice(0, firstSelect).find((child) => child.tagName === "SPAN");
+		const after = children.slice(lastSelect + 1);
+		const buttons = after.filter((child) => child.tagName === "BUTTON");
+		const selectedSpan = after.find((child) => child.tagName === "SPAN");
+		const headerOverflow = () => {
+			const header = document.querySelector('[data-testid="positions-toolbar-header"]') as HTMLElement;
+			const actions = document.querySelector('[data-testid="positions-header-actions"]') as HTMLElement;
+			const style = getComputedStyle(header);
+			const content = header.clientWidth - Number.parseFloat(style.paddingLeft) - Number.parseFloat(style.paddingRight);
+			return Math.max(0, actions.getBoundingClientRect().width - content);
+		};
+		const describe = (point: { x: number; y: number } | null, fallback: Element | null) => {
+			if (!point) return "";
+			const hit = document.elementFromPoint(point.x, point.y);
+			const control = hit?.closest("button, a, input, select, [role='combobox'], [role='checkbox'], [role='tab']");
+			if (!control) return "none";
+			if (control === fallback) return "same";
+			return `${control.getAttribute("role") ?? control.tagName.toLowerCase()}:${control.getAttribute("aria-label") ?? control.textContent?.trim()}`;
+		};
+		const centre = (value: { x: number; y: number; width: number; height: number } | undefined) =>
+			value ? { x: value.x + value.width / 2, y: value.y + value.height / 2 } : null;
+		return {
+			count: box(spanBefore),
+			type: box(comboboxes[0]) as never,
+			direction: box(comboboxes[1]) as never,
+			selected: box(selectedSpan),
+			cancelSelected: buttons.length === 2 ? box(buttons[0]) : null,
+			cancelAll: box(buttons[buttons.length - 1]) as never,
+			tabs: box(document.querySelector('[data-testid="positions-tabs-scroll"]')) as never,
+			header: box(document.querySelector('[data-testid="positions-toolbar-header"]')) as never,
+			overflow: headerOverflow(),
+			underType: describe(centre(origin?.type), comboboxes[0] ?? null),
+			underDirection: describe(centre(origin?.direction), comboboxes[1] ?? null),
+		};
+	}, rest ?? null);
+}
+
+/** Toolbar positions with nothing selected, read on macOS Chrome from origin/main before this change (dark English). */
+const TOOLBAR_AT_REST: Partial<Record<string, { type: [number, number]; direction: [number, number]; cancelAll: [number, number] }>> = {
+	"1440": { type: [921.0, 684.5], direction: [992.9, 684.5], cancelAll: [1093.7, 684.5] },
+	"1100": { type: [537.0, 691.5], direction: [608.9, 691.5], cancelAll: [709.7, 691.5] },
+	"1001": { type: [466.0, 691.5], direction: [537.9, 691.5], cancelAll: [638.7, 691.5] },
+};
+
+/**
+ * Languages whose toolbar, with rows selected, is wider than the narrowest account table's header (macOS Chrome
+ * reading, 2026-12-08): the tab strip is already squeezed to nothing and the whole group overflows its inline end,
+ * so Type, Direction and Cancel all move by the overflow. Waiting for an operator decision (docs/layout-integrity.md,
+ * 账户面板与账户页签的控件位置); the check fails when the set changes, so a wider or narrower toolbar shows up.
+ */
+const NARROWEST_OVERFLOW_LOCALES = new Set<Locale>(["en", "ru", "es", "fr"]);
+
+interface ToolbarCase {
+	width: DesktopWidth;
+	locale: Locale;
+	theme: "dark" | "light";
+}
+
+const TOOLBAR_CASES: ToolbarCase[] = [
+	...DESKTOP_WIDTHS.flatMap((width) => [
+		{ width, locale: "en" as const, theme: "dark" as const },
+		{ width, locale: "en" as const, theme: "light" as const },
+		{ width, locale: "ar" as const, theme: "dark" as const },
+	]),
+	...(["ru", "es", "fr", "vi"] as const).map((locale) => ({
+		width: DESKTOP_WIDTHS[3] as DesktopWidth,
+		locale,
+		theme: "dark" as const,
+	})),
+];
+
+for (const toolbarCase of TOOLBAR_CASES) {
+	const { width, locale, theme } = toolbarCase;
+	test(`open-orders toolbar keeps its filters and Cancel all while rows are selected (${width.name}, ${locale}, ${theme})`, async ({
+		page,
+	}) => {
+		await openPage(page, `surface=desktop&locale=${locale}`, { width: width.width, height: 900 }, width.narrowest);
+		await applyTheme(page, theme);
+		const tab = page.locator('[data-positions-tab="orders"]');
+		await tab.click();
+		await expect(tab).toHaveAttribute("aria-selected", "true");
+		const rows = page.locator('[data-panel="accountTable"] tbody tr');
+		await expect(rows).toHaveCount(8);
+		await settle(page);
+		if (width.narrowest) {
+			const tableWidth = await page.locator('[data-panel="accountTable"]').evaluate((panel) => panel.clientWidth);
+			expect(tableWidth, "narrowest account panel").toBeGreaterThanOrEqual(490);
+			expect(tableWidth, "narrowest account panel").toBeLessThanOrEqual(500);
+		}
+
+		const rest = await readToolbar(page);
+		expect(rest.selected, "no selection count at rest").toBeNull();
+		expect(rest.cancelSelected, "no Cancel selected at rest").toBeNull();
+		expect(rest.count, "order count at rest").not.toBeNull();
+		const atRest = TOOLBAR_AT_REST[width.name];
+		if (ON_MAC && atRest && locale === "en" && !width.narrowest) {
+			expect.soft([rest.type.x, rest.type.y], "Type at rest").toEqual(atRest.type.map((v) => expect.closeTo(v, 0)));
+			expect
+				.soft([rest.direction.x, rest.direction.y], "Direction at rest")
+				.toEqual(atRest.direction.map((v) => expect.closeTo(v, 0)));
+			expect
+				.soft([rest.cancelAll.x, rest.cancelAll.y], "Cancel all at rest")
+				.toEqual(atRest.cancelAll.map((v) => expect.closeTo(v, 0)));
+		}
+		const rtl = locale === "ar";
+		const inlineEnd = (b: Box) => (rtl ? b.x : b.x + b.width);
+		const headerInlineEnd = rtl ? rest.header.x + 20 : rest.header.x + rest.header.width - 20;
+		expect.soft(Math.abs(inlineEnd(rest.cancelAll) - headerInlineEnd), "Cancel all ends on the header's inline end").toBeLessThan(1);
+
+		expect(rest.overflow, "header actions fit at rest").toBe(0);
+		const overflows: string[] = [];
+		const pressed: Box[] = [];
+		const steps: { label: string; act: () => Promise<void>; selected: boolean }[] = [
+			{
+				label: "one row",
+				selected: true,
+				act: async () => {
+					const checkbox = rows.nth(0).getByRole("checkbox");
+					pressed.push((await checkbox.boundingBox()) as Box);
+					await checkbox.click();
+					await expect(checkbox).toHaveAttribute("aria-checked", "true");
+				},
+			},
+			{
+				label: "two rows",
+				selected: true,
+				act: async () => {
+					const checkbox = rows.nth(1).getByRole("checkbox");
+					pressed.push((await checkbox.boundingBox()) as Box);
+					await checkbox.click();
+					await expect(checkbox).toHaveAttribute("aria-checked", "true");
+				},
+			},
+			{
+				label: "all rows",
+				selected: true,
+				act: async () => {
+					const all = page.locator('[data-panel="accountTable"] thead').getByRole("checkbox");
+					pressed.push((await all.boundingBox()) as Box);
+					await all.click();
+					await expect(all).toHaveAttribute("aria-checked", "true");
+				},
+			},
+			{
+				label: "none",
+				selected: false,
+				act: async () => {
+					const all = page.locator('[data-panel="accountTable"] thead').getByRole("checkbox");
+					pressed.push((await all.boundingBox()) as Box);
+					await all.click();
+					await expect(all).toHaveAttribute("aria-checked", "false");
+				},
+			},
+		];
+
+		for (const step of steps) {
+			await page.evaluate(() => {
+				const samples: unknown[] = [];
+				(window as unknown as { __toolbarSamples: unknown[] }).__toolbarSamples = samples;
+				const read = () => {
+					const toolbar = document.querySelector('[data-testid="orders-toolbar-actions"]');
+					if (!toolbar) return;
+					const comboboxes = [...toolbar.querySelectorAll('[role="combobox"]')];
+					const buttons = [...toolbar.children].filter((child) => child.tagName === "BUTTON");
+					const header = document.querySelector('[data-testid="positions-toolbar-header"]') as HTMLElement;
+					const actions = document.querySelector('[data-testid="positions-header-actions"]') as HTMLElement;
+					const style = getComputedStyle(header);
+					const content =
+						header.clientWidth - Number.parseFloat(style.paddingLeft) - Number.parseFloat(style.paddingRight);
+					const overflow = Math.max(0, actions.getBoundingClientRect().width - content);
+					samples.push([
+						...[comboboxes[0], comboboxes[1], buttons[buttons.length - 1]].map((element) => {
+							const { x, y, width, height } = (element as Element).getBoundingClientRect();
+							return { x, y, width, height };
+						}),
+						{ x: overflow, y: 0, width: 0, height: 0 },
+					]);
+					if (samples.length < 240) requestAnimationFrame(read);
+				};
+				requestAnimationFrame(read);
+			});
+			await step.act();
+			await page.evaluate(() => new Promise((resolve) => setTimeout(resolve, 300)));
+			const samples = (await page.evaluate(
+				() => (window as unknown as { __toolbarSamples: Box[][] }).__toolbarSamples,
+			)) as Box[][];
+			expect(samples.length, `${step.label}: frames sampled`).toBeGreaterThan(3);
+			// Where the header actions no longer fit (only at the narrowest account table), the whole group overflows its
+			// inline end by that amount; the expected place moves by exactly the overflow and nothing else.
+			const shifted = (box: Box, overflow: number) => ({ ...box, x: box.x + (rtl ? -overflow : overflow) });
+			const moved = samples.filter(
+				([type, direction, cancelAll, overflow]) =>
+					!sameBox(type as Box, shifted(rest.type, (overflow as Box).x)) ||
+					!sameBox(direction as Box, shifted(rest.direction, (overflow as Box).x)) ||
+					!sameBox(cancelAll as Box, shifted(rest.cancelAll, (overflow as Box).x)),
+			);
+			expect.soft(moved.slice(0, 2), `${step.label}: Type, Direction and Cancel all in every frame`).toEqual([]);
+
+			const reading = await readToolbar(page, rest);
+			overflows.push(`${step.label} ${reading.overflow.toFixed(1)}px (Type's place: ${reading.underType})`);
+			if (ON_MAC || !width.narrowest) {
+				expect
+					.soft(reading.overflow > 0 ? `${locale} overflows` : "fits", `${step.label}: header actions fit`)
+					.toBe(width.narrowest && NARROWEST_OVERFLOW_LOCALES.has(locale) && step.selected ? `${locale} overflows` : "fits");
+			}
+			expect.soft(sameBox(reading.type, shifted(rest.type, reading.overflow)), `${step.label}: Type`).toBe(true);
+			expect.soft(sameBox(reading.direction, shifted(rest.direction, reading.overflow)), `${step.label}: Direction`).toBe(true);
+			expect.soft(sameBox(reading.cancelAll, shifted(rest.cancelAll, reading.overflow)), `${step.label}: Cancel all`).toBe(true);
+			if (reading.overflow === 0) {
+				expect.soft(reading.underType, `${step.label}: control at Type's place`).toBe("same");
+				expect.soft(reading.underDirection, `${step.label}: control at Direction's place`).toBe("same");
+			}
+			if (!step.selected) {
+				expect.soft(reading.selected, `${step.label}: no selection count`).toBeNull();
+				expect.soft(reading.cancelSelected, `${step.label}: no Cancel selected`).toBeNull();
+				continue;
+			}
+			const selected = reading.selected as Box;
+			const cancelSelected = reading.cancelSelected as Box;
+			expect(selected, `${step.label}: selection count`).not.toBeNull();
+			expect(cancelSelected, `${step.label}: Cancel selected`).not.toBeNull();
+			const fits = reading.overflow === 0;
+			for (const added of [selected, cancelSelected]) {
+				if (fits) {
+					expect.soft(intersects(added, rest.type), `${step.label}: appears over Type's place`).toBe(false);
+					expect.soft(intersects(added, rest.direction), `${step.label}: appears over Direction's place`).toBe(false);
+					expect.soft(intersects(added, rest.cancelAll), `${step.label}: appears over Cancel all's place`).toBe(false);
+				}
+				expect.soft(intersects(added, reading.tabs), `${step.label}: crosses the tab strip`).toBe(false);
+				if (reading.count) expect.soft(intersects(added, reading.count), `${step.label}: crosses the order count`).toBe(false);
+				for (const box of pressed) expect.soft(intersects(added, box), `${step.label}: lands on the pressed checkbox`).toBe(false);
+			}
+			// Logical order: the added pieces sit on the group's inline-start side, before Type.
+			const before = (a: Box, b: Box) => (rtl ? a.x >= b.x + b.width - 0.5 : a.x + a.width <= b.x + 0.5);
+			expect.soft(before(cancelSelected, reading.type), `${step.label}: Cancel selected before Type`).toBe(true);
+			expect.soft(before(selected, cancelSelected), `${step.label}: count before Cancel selected`).toBe(true);
+			for (const selector of [
+				'[data-testid="orders-toolbar-actions"] > span:not(:has([role="combobox"]))',
+				'[data-testid="orders-toolbar-actions"] > button',
+			]) {
+				const count = await page.locator(selector).count();
+				for (let index = 0; index < count; index += 1) {
+					const undrawn = await undrawnCharacters(page, selector, index);
+					if (fits) expect.soft(undrawn, `${step.label}: ${selector} #${index}`).toEqual([]);
+					else if (undrawn.length > 0) overflows.push(`${step.label} ${selector} #${index} cut: ${undrawn.length} characters`);
+				}
+			}
+		}
+
+		test.info().annotations.push({ type: "header overflow", description: overflows.join("; ") });
+
+		// Keyboard order after selecting a row: the filters come first, the destructive actions after them.
+		await rows.nth(0).getByRole("checkbox").click();
+		const toolbar = page.getByTestId("orders-toolbar-actions");
+		await toolbar.getByRole("combobox").first().focus();
+		const order: string[] = [];
+		for (let index = 0; index < 4; index += 1) {
+			order.push(
+				await page.evaluate(() => {
+					const active = document.activeElement;
+					const toolbarElement = document.querySelector('[data-testid="orders-toolbar-actions"]');
+					if (!active || !toolbarElement?.contains(active)) return "outside";
+					if (active.getAttribute("role") === "combobox") {
+						return [...toolbarElement.querySelectorAll('[role="combobox"]')].indexOf(active) === 0 ? "type" : "direction";
+					}
+					const buttons = [...toolbarElement.children].filter((child) => child.tagName === "BUTTON");
+					return buttons.indexOf(active) === 0 ? "cancel-selected" : "cancel-all";
+				}),
+			);
+			await page.keyboard.press("Tab");
+		}
+		expect.soft(order, "Tab order").toEqual(["type", "direction", "cancel-selected", "cancel-all"]);
+	});
+}
+
+// ---------------------------------------------------------------------------------------------------------------
+// Open-orders Direction column
+
+const DIRECTION_COLUMN = 3;
+const TRIGGER_COLUMN = 9;
+const SIZE_COLUMN = 4;
+const ORIGINAL_SIZE_COLUMN = 5;
+
+/** The open-orders table keeps its 1280px minimum: the Direction column's 12px come out of Actions. */
+const TABLE_MIN_WIDTH = 1280;
+/** Trigger Condition at the table's minimum width: 1280 − 40 padding − 11 × 12 gaps − the eleven fixed tracks (910). */
+const TRIGGER_WIDTH_AT_MIN = 198;
+const ACTIONS_COLUMN = 11;
+
+/**
+ * Nine-digit sizes (`?bigSizes=1`, rows 4 and 5) are cut in Size and Original Size before and after this change: those
+ * tracks are not touched here and their truncation (with a tooltip) is a recorded follow-up. Listed so the check
+ * still fails if any other cell starts cutting, or if these cut other characters than they did before the change.
+ */
+const BIG_SIZE_CUTS: Record<string, string[]> = {
+	"4:5": ["«.» of «123,456,789.123»", "«1» of «123,456,789.123»", "«2» of «123,456,789.123»", "«3» of «123,456,789.123»"],
+	"5:5": ["«.» of «123,456,789.123»", "«1» of «123,456,789.123»", "«2» of «123,456,789.123»", "«3» of «123,456,789.123»"],
+	"4:6": ["«9» of «987,654,321.988»", "«8» of «987,654,321.988»", "«8» of «987,654,321.988»"],
+	"5:6": ["«9» of «987,654,321.988»", "«8» of «987,654,321.988»", "«8» of «987,654,321.988»"],
+};
+/** The same cells in Arabic, where the cut falls on other characters of the same strings. */
+const BIG_SIZE_CUTS_RTL: Record<string, string[]> = {
+	"4:5": ["«1» of «123,456,789.123»", "«2» of «123,456,789.123»", "«3» of «123,456,789.123»", "«,» of «123,456,789.123»"],
+	"5:5": ["«1» of «123,456,789.123»", "«2» of «123,456,789.123»", "«3» of «123,456,789.123»", "«,» of «123,456,789.123»"],
+	"4:6": ["«9» of «987,654,321.988»", "«8» of «987,654,321.988»", "«7» of «987,654,321.988»"],
+	"5:6": ["«9» of «987,654,321.988»", "«8» of «987,654,321.988»", "«7» of «987,654,321.988»"],
+};
+
+for (const width of DESKTOP_WIDTHS) {
+	test(`open-orders Direction column draws every label whole in every language (${width.name})`, async ({ page }) => {
+		for (const locale of LOCALES) {
+			await openPage(page, `surface=desktop&locale=${locale}&bigSizes=1`, { width: width.width, height: 900 }, width.narrowest);
+			const tab = page.locator('[data-positions-tab="orders"]');
+			await tab.click();
+			const rows = page.locator('[data-panel="accountTable"] tbody tr');
+			await expect(rows).toHaveCount(8);
+			await expect(page.locator('[data-panel="accountTable"]').getByText("123,456,789.123").first()).toBeVisible();
+			await settle(page);
+			const geometry = await page.evaluate(
+				([direction, trigger]) => {
+					const table = document.querySelector('[data-panel="accountTable"] table') as HTMLElement;
+					const viewport = table.closest("[data-slot='scroll-area-viewport'], [style*='overflow']") as HTMLElement | null;
+					const header = [...(table.querySelector("thead tr")?.children ?? [])] as HTMLElement[];
+					const body = [...(table.querySelector("tbody tr")?.children ?? [])] as HTMLElement[];
+					const edge = (element: HTMLElement | undefined) => element?.getBoundingClientRect();
+					return {
+						tableWidth: table.getBoundingClientRect().width,
+						scrollRange: viewport ? viewport.scrollWidth - viewport.clientWidth : null,
+						headerDirection: edge(header[direction as number]),
+						bodyDirection: edge(body[direction as number]),
+						headerTrigger: edge(header[trigger as number]),
+						bodyTrigger: edge(body[trigger as number]),
+					};
+				},
+				[DIRECTION_COLUMN, TRIGGER_COLUMN] as const,
+			);
+			const panelWidth = await page.locator('[data-panel="accountTable"]').evaluate((panel) => panel.clientWidth);
+			expect.soft(geometry.tableWidth, `${locale}: table width`).toBeCloseTo(Math.max(TABLE_MIN_WIDTH, panelWidth), 0);
+			expect.soft(geometry.headerDirection?.left, `${locale}: Direction header and cells share their start`).toBeCloseTo(
+				geometry.bodyDirection?.left ?? Number.NaN,
+				0,
+			);
+			expect.soft(geometry.headerDirection?.width, `${locale}: Direction header width`).toBeCloseTo(72, 0);
+			expect.soft(geometry.bodyDirection?.width, `${locale}: Direction column width`).toBeCloseTo(72, 0);
+			if (panelWidth <= TABLE_MIN_WIDTH) {
+				expect.soft(geometry.bodyTrigger?.width, `${locale}: Trigger Condition width`).toBeCloseTo(TRIGGER_WIDTH_AT_MIN, 0);
+			}
+			expect.soft(geometry.headerTrigger?.left, `${locale}: Trigger header and cells share their start`).toBeCloseTo(
+				geometry.bodyTrigger?.left ?? Number.NaN,
+				0,
+			);
+			const rowCount = await rows.count();
+			for (let row = 0; row < rowCount; row += 1) {
+				for (const column of [DIRECTION_COLUMN, TRIGGER_COLUMN, SIZE_COLUMN, ORIGINAL_SIZE_COLUMN, ACTIONS_COLUMN]) {
+					const cell = `[data-panel="accountTable"] tbody tr:nth-child(${row + 1}) > :nth-child(${column + 1})`;
+					await page.locator(cell).scrollIntoViewIfNeeded();
+					const undrawn = (await undrawnCharacters(page, cell)).map((entry) => entry.replace(/ outside .*$/u, ""));
+					expect
+						.soft(undrawn, `${locale}: row ${row + 1} column ${column + 1}`)
+						.toEqual((locale === "ar" ? BIG_SIZE_CUTS_RTL : BIG_SIZE_CUTS)[`${row + 1}:${column + 1}`] ?? []);
+				}
+			}
+		}
+	});
+}
+
+// ---------------------------------------------------------------------------------------------------------------
+// Transfers Export CSV
+
+const PHONES = [
+	{ width: 390, height: 844 },
+	{ width: 375, height: 667 },
+	{ width: 320, height: 568 },
+];
+
+const LEDGER_TRANSITIONS = [
+	["loading", "rows"],
+	["loading", "empty"],
+	["error", "rows"],
+	["refreshing", "rows"],
+	["rows", "loading"],
+] as const;
+
+async function sampleWhile(page: Page, selector: string, act: () => Promise<void>) {
+	await page.evaluate((target) => {
+		const samples: (Box | null)[] = [];
+		(window as unknown as { __exportSamples: (Box | null)[] }).__exportSamples = samples;
+		const read = () => {
+			const element = document.querySelector(target);
+			if (element) {
+				const { x, y, width, height } = element.getBoundingClientRect();
+				samples.push({ x, y, width, height });
+			} else samples.push(null);
+			if (samples.length < 240) requestAnimationFrame(read);
+		};
+		requestAnimationFrame(read);
+	}, selector);
+	await act();
+	await page.evaluate(() => new Promise((resolve) => setTimeout(resolve, 300)));
+	return (await page.evaluate(() => (window as unknown as { __exportSamples: (Box | null)[] }).__exportSamples)) as (
+		| Box
+		| null
+	)[];
+}
+
+async function ninePointHits(page: Page, selector: string) {
+	return page.evaluate((target) => {
+		const element = document.querySelector(target) as HTMLElement;
+		const box = element.getBoundingClientRect();
+		const misses: string[] = [];
+		for (const fx of [0.15, 0.5, 0.85]) {
+			for (const fy of [0.15, 0.5, 0.85]) {
+				const x = box.left + box.width * fx;
+				const y = box.top + box.height * fy;
+				const hit = document.elementFromPoint(x, y);
+				if (!hit || !(hit === element || element.contains(hit))) misses.push(`${fx},${fy}`);
+			}
+		}
+		const inside =
+			box.left >= 0 && box.top >= 0 && box.right <= window.innerWidth && box.bottom <= window.innerHeight;
+		return { misses, inside };
+	}, selector);
+}
+
+const PHONE_EXPORT = '[data-panel="mobileAccount"] [role="tabpanel"]:not([hidden]) button[aria-label="Export CSV"]';
+
+/** Export CSV on the phone Portfolio with a ledger loading, read on macOS Chrome after this change. */
+const PHONE_EXPORT_AT_REST: Record<number, Box> = {
+	390: { x: 326, y: 0, width: 44, height: 44 },
+	375: { x: 311, y: 0, width: 44, height: 44 },
+	320: { x: 256, y: 0, width: 44, height: 44 },
+};
+
+for (const viewport of PHONES) {
+	for (const theme of ["dark", "light"] as const) {
+		test(`phone Transfers keeps Export CSV in place while the ledger changes (${viewport.width}×${viewport.height}, ${theme})`, async ({
+			page,
+		}) => {
+			await openPage(page, "surface=portfolio&locale=en", viewport);
+			await applyTheme(page, theme);
+			const tab = page.locator('[data-mobile-account-tab="transfers"]');
+			await tab.click();
+			await expect(tab).toHaveAttribute("aria-selected", "true");
+			await settle(page);
+			for (const [from, to] of LEDGER_TRANSITIONS) {
+				await page.evaluate((state) => window.__accountControl?.set({ ledger: state }), from);
+				const button = page.locator(PHONE_EXPORT);
+				await expect(button).toHaveCount(1);
+				await settle(page);
+				const before = (await button.boundingBox()) as Box;
+				const tabBox = (await page.locator('[data-panel="mobileAccount"] [role="tabpanel"]:not([hidden])').boundingBox()) as Box;
+				if (ON_MAC && from === "loading") {
+					const expected = PHONE_EXPORT_AT_REST[viewport.width] as Box;
+					expect.soft(before.x, `${from}: Export CSV x`).toBeCloseTo(expected.x, 0);
+					expect.soft(before.y - tabBox.y, `${from}: Export CSV top in its tab panel`).toBeCloseTo(expected.y, 0);
+					expect.soft(before.width, `${from}: Export CSV width`).toBeCloseTo(expected.width, 0);
+				}
+				const samples = await sampleWhile(page, PHONE_EXPORT, async () => {
+					await page.evaluate((state) => window.__accountControl?.set({ ledger: state }), to);
+					if (to === "rows") await expect(page.getByText("Completed").first()).toBeVisible();
+					if (to === "empty") await expect(page.getByText("No deposits or withdrawals found.")).toBeVisible();
+				});
+				expect(samples.length, `${from} → ${to}: frames sampled`).toBeGreaterThan(3);
+				const moved = samples.filter((sample) => !sample || !sameBox(sample, before));
+				expect.soft(moved.slice(0, 2), `${from} → ${to}: Export CSV in every frame`).toEqual([]);
+				const hits = await ninePointHits(page, PHONE_EXPORT);
+				expect.soft(hits, `${from} → ${to}: Export CSV hit and inside the viewport`).toEqual({ misses: [], inside: true });
+				const after = (await button.boundingBox()) as Box;
+				for (const other of await page
+					.locator('[data-panel="mobileAccount"] [role="tabpanel"]:not([hidden]) :is(button, a)')
+					.all()) {
+					if ((await other.getAttribute("aria-label")) === "Export CSV") continue;
+					const box = await other.boundingBox();
+					if (box) expect.soft(intersects(box, before), `${from} → ${to}: another control at Export's place`).toBe(false);
+				}
+				expect.soft(sameBox(after, before), `${from} → ${to}: Export CSV after`).toBe(true);
+			}
+			const actions = await page.evaluate(() => window.__accountControl?.actions());
+			expect(actions, "no export or retry ran").toEqual([]);
+			await page.evaluate(() => window.__accountControl?.set({ connected: false }));
+			await expect(page.locator(PHONE_EXPORT)).toHaveCount(0);
+		});
+	}
+}
+
+for (const width of DESKTOP_WIDTHS.slice(0, 3)) {
+	test(`desktop Transfers keeps Export CSV in place while the ledger changes (${width.name})`, async ({ page }) => {
+		await openPage(page, "surface=desktop&locale=en&transfers=1", { width: width.width, height: 900 });
+		const tab = page.locator('[data-positions-tab="transfers"]');
+		await tab.click();
+		await expect(tab).toHaveAttribute("aria-selected", "true");
+		const button = page.locator('[data-panel="accountTable"] [role="tabpanel"]:not([hidden])').getByRole("button", {
+			name: "Export CSV",
+		});
+		await expect(button).toHaveCount(1);
+		await settle(page);
+		for (const [from, to] of LEDGER_TRANSITIONS) {
+			await page.evaluate((state) => window.__accountControl?.set({ ledger: state }), from);
+			await settle(page);
+			const before = (await button.boundingBox()) as Box;
+			await page.evaluate((state) => window.__accountControl?.set({ ledger: state }), to);
+			await settle(page);
+			const after = (await button.boundingBox()) as Box;
+			expect.soft(sameBox(after, before), `${from} → ${to}: desktop Export CSV`).toBe(true);
+		}
+	});
+}

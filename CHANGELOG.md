@@ -255,6 +255,14 @@ changes, not evidence that a build has been deployed or accepted on real devices
 
 ### Fixed
 
+- Account tabs keep their controls in place (2026-12-08 UI audit, batch 15): ticking open orders no longer slides
+  the Type and Direction filters sideways (the selection count and Cancel selected now appear before the order count,
+  on the side away from the filters); the phone Portfolio Transfers tab keeps Export CSV at the top of the tab while
+  the history loads, fails, is empty or arrives, instead of jumping from the bottom to the top; and the open-orders
+  Direction column shows labels such as `Close Short` in full in every language (longer translations wrap to a
+  second line), with the table's width unchanged.
+  The phone Account view's Deposit / Withdraw still move when the Perps ↔ Spot or Bridge row appears; that one waits
+  for a design decision.
 - The PNL share dialog no longer shows a thin rectangular frame around the share card and its buttons.
 - The PNL share card shows long entry and mark prices in full where they fit: the saved image divides the row by
   the width each price needs instead of two fixed columns, and the desktop preview leaves the two prices more room.

@@ -20,6 +20,7 @@
 		"test:browser:brand-surfaces": "playwright test --config tests/browser/brand-surfaces.playwright.config.ts",
 		"test:browser:mobile-history-cards": "playwright test --config tests/browser/mobile-history-cards.playwright.config.ts",
 		"test:browser:account-tables": "playwright test --config tests/browser/account-tables.playwright.config.ts",
+		"test:browser:account-control-stability": "playwright test --config tests/browser/account-control-stability.playwright.config.ts",
 		"test:browser:portfolio-overview": "playwright test --config tests/browser/portfolio-overview.playwright.config.ts",
 		"test:browser:locale-dialogs": "playwright test --config tests/browser/locale-dialogs.playwright.config.ts",
 		"test:browser:order-type-locales": "playwright test --config tests/browser/order-type-locales.playwright.config.ts",

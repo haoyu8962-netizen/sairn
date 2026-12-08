@@ -118,7 +118,7 @@ const ordersTableHeadClass =
 	"flex h-[33px] min-w-0 items-center px-0 py-0 text-[11px] font-semibold normal-case tracking-normal text-market-close-subtle";
 const ordersTableCellClass = "flex h-[60px] min-w-0 items-center px-0 py-0 text-[13px] text-market-close-fg";
 const ordersTableGridClass =
-	"grid grid-cols-[126px_84px_70px_60px_100px_84px_104px_66px_52px_minmax(0,1fr)_76px_88px] gap-x-3 px-5";
+	"grid grid-cols-[126px_84px_70px_72px_100px_84px_104px_66px_52px_minmax(0,1fr)_76px_76px] gap-x-3 px-5";
 
 type CancelScope = "row" | "selected" | "all";
 interface CancelCallbacks {
@@ -1127,7 +1127,7 @@ export function OrdersTab({ toolbarTarget }: Props = {}) {
 					className="flex min-w-0 shrink-0 items-center gap-2 font-market-close"
 				>
 					{isConnected && hasCurrentOrders ? (
-						<span className="shrink-0 text-xs text-market-close-muted tabular-nums">
+						<span className="order-first shrink-0 text-xs text-market-close-muted tabular-nums">
 							<Plural value={openOrders.length} one="# order" other="# orders" />
 						</span>
 					) : null}
@@ -1163,7 +1163,7 @@ export function OrdersTab({ toolbarTarget }: Props = {}) {
 						className="w-auto [&>label]:sr-only"
 					/>
 					{isConnected && selectedCount > 0 ? (
-						<span className="shrink-0 text-[11px] text-market-close-subtle tabular-nums">
+						<span className="order-first shrink-0 text-[11px] text-market-close-subtle tabular-nums">
 							{selectedCount} {t`selected`}
 						</span>
 					) : null}
@@ -1174,7 +1174,7 @@ export function OrdersTab({ toolbarTarget }: Props = {}) {
 							aria-label={t`Cancel selected orders`}
 							onClick={handleCancelSelected}
 							disabled={disableCancelSelected}
-							className="h-[27px] min-h-0 px-1.5 text-xs font-semibold text-market-close-danger no-underline shadow-none transition-colors duration-[120ms] hover:text-market-close-danger/80 hover:no-underline active:not-data-disabled:scale-100"
+							className="order-first h-[27px] min-h-0 px-1.5 text-xs font-semibold text-market-close-danger no-underline shadow-none transition-colors duration-[120ms] hover:text-market-close-danger/80 hover:no-underline active:not-data-disabled:scale-100"
 						>
 							{t`Cancel selected`}
 						</Button>
@@ -1325,7 +1325,7 @@ function OrdersTableHeader({ allSelected, someSelected, disabled, onToggleAll }:
 	const columns: readonly { label: string; className: string; tooltip?: boolean }[] = [
 		{ label: t`Type`, className: "w-[84px] text-start" },
 		{ label: t`Market`, className: "w-[70px] text-start" },
-		{ label: t`Direction`, className: "w-[60px] text-start" },
+		{ label: t`Direction`, className: "w-[72px] text-start" },
 		{ label: t`Size`, className: "w-[100px] justify-end text-right" },
 		{ label: t`Original Size`, className: "w-[84px] justify-end text-right", tooltip: true },
 		{ label: t`Order Value`, className: "w-[104px] justify-end text-right" },
@@ -1333,7 +1333,7 @@ function OrdersTableHeader({ allSelected, someSelected, disabled, onToggleAll }:
 		{ label: t`Reduce Only`, className: "w-[52px] text-start", tooltip: true },
 		{ label: t`Trigger Condition`, className: "w-auto text-start", tooltip: true },
 		{ label: t({ message: "TP/SL", context: "Current orders column" }), className: "w-[76px] text-start" },
-		{ label: t`Actions`, className: "w-[88px] justify-end text-right" },
+		{ label: t`Actions`, className: "w-[76px] justify-end text-right" },
 	];
 
 	return (
@@ -1553,7 +1553,7 @@ function OrderRow({
 				className={cn(
 					positionsPanelTableCellClass,
 					ordersTableCellClass,
-					"truncate whitespace-nowrap font-semibold",
+					"break-words font-semibold leading-[18px]",
 					isBuy ? "text-market-close-success" : "text-market-close-danger",
 				)}
 			>

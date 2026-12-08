@@ -31,8 +31,10 @@ export function MobileAccountTransfersTab({ className, scrollMode = "contained" 
 	const { exportCsv, isExporting } = useAccountLedgerCsv();
 	const isTestnet = useIsTestnet();
 	const isPageScroll = scrollMode === "page";
-	const emptyStateExportFooter = (
-		<div className="flex min-h-11 shrink-0 items-center justify-end px-3">
+	const exportHeader = (
+		<div className="flex min-h-11 items-center gap-2 px-3 py-1 text-xs text-fg-muted">
+			<span className="min-w-0 break-words uppercase tracking-wider">{t`Deposits & Withdrawals`}</span>
+			<span className="ms-auto shrink-0 tabular-nums text-fg">{rows.length > 0 ? rows.length : null}</span>
 			<Button
 				variant="ghost"
 				intent="neutral"
@@ -40,7 +42,7 @@ export function MobileAccountTransfersTab({ className, scrollMode = "contained" 
 				disabled={isExporting}
 				onClick={() => void exportCsv()}
 				aria-label={t`Export CSV`}
-				className="-me-2 min-h-11 min-w-11"
+				className="-my-1 -me-2 min-h-11 min-w-11 shrink-0"
 			>
 				<DownloadSimpleIcon className={cn("size-3.5", isExporting && "animate-pulse")} aria-hidden="true" />
 			</Button>
@@ -54,8 +56,8 @@ export function MobileAccountTransfersTab({ className, scrollMode = "contained" 
 	if (status !== "ready") {
 		return (
 			<div className={cn("flex min-h-0 flex-1 flex-col", className)}>
+				{exportHeader}
 				<DataPendingState loading={status === "loading" || status === "idle"} />
-				{emptyStateExportFooter}
 			</div>
 		);
 	}
@@ -63,8 +65,8 @@ export function MobileAccountTransfersTab({ className, scrollMode = "contained" 
 	if (rows.length === 0 && !canConfirmEmpty) {
 		return (
 			<div className={cn("flex min-h-0 flex-1 flex-col", className)}>
+				{exportHeader}
 				<DataPendingState loading={isRefreshing} />
-				{emptyStateExportFooter}
 			</div>
 		);
 	}
@@ -72,31 +74,17 @@ export function MobileAccountTransfersTab({ className, scrollMode = "contained" 
 	if (status === "ready" && rows.length === 0) {
 		return (
 			<div className={cn("flex flex-1 min-h-0 flex-col", className)}>
+				{exportHeader}
 				<div className="flex flex-1 items-center justify-center p-6 text-center text-sm text-fg-muted">
 					{t`No deposits or withdrawals found.`}
 				</div>
-				{emptyStateExportFooter}
 			</div>
 		);
 	}
 
 	return (
 		<div className={cn(isPageScroll ? "min-h-0 flex flex-col" : "flex-1 min-h-0 flex flex-col", className)}>
-			<div className="flex min-h-11 items-center gap-2 px-3 py-1 text-xs text-fg-muted">
-				<span className="min-w-0 break-words uppercase tracking-wider">{t`Deposits & Withdrawals`}</span>
-				<span className="ms-auto shrink-0 tabular-nums text-fg">{rows.length}</span>
-				<Button
-					variant="ghost"
-					intent="neutral"
-					size="xxs"
-					disabled={isExporting}
-					onClick={() => void exportCsv()}
-					aria-label={t`Export CSV`}
-					className="-my-1 -me-2 min-h-11 min-w-11 shrink-0"
-				>
-					<DownloadSimpleIcon className={cn("size-3.5", isExporting && "animate-pulse")} aria-hidden="true" />
-				</Button>
-			</div>
+			{exportHeader}
 			<div className={cn("space-y-2 px-3 pb-3", !isPageScroll && "min-h-0 flex-1 overflow-y-auto")}>
 				{rows.map((row) => {
 					const amount = toNumber(row.amount);
