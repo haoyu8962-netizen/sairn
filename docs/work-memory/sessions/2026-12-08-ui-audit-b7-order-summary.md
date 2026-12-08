@@ -211,3 +211,5 @@
   - 抽查：`arabic-legacy-dollar`、`arabic-legacy-clip`、`arabic-extra-dollar-row`、`pending-hidden-value`、`pending-one-format-fixed`、`hidden-unregistered-row`、`usdc-all-rows-two-lines`、`narrow-format-inert`、套用 S1、19、23、26 都仍是红。
 - 未运行：全量 Vitest、生产构建、Lambda / CSP、`pnpm audit`。本轮没有产品文件改动，沿用首轮验证结论，本轮未重建。
 - 边界说明：浏览器读数都来自本机 macOS 无头 Chromium，输入是 Playwright 协议输入。
+
+- 补记：parity 文档「窄屏矩阵」一条（第 341 行）原来仍是 `07dd53892` 的写法，说的是「可见宽度」「只断言可见宽度下限 52px」，与 `6cf9cc01f` 的规格不符。已在紧随 `6cf9cc01f` 的文档提交里同步更正为：标签盒宽下限，加上登记行与边界行标签的逐字符绘制检查。该提交只改文档与本记录。
