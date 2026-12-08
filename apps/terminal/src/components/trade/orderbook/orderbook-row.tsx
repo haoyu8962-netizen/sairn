@@ -11,9 +11,6 @@ import { useOrderbookActions } from "@/stores/use-orderbook-actions-store";
 import { OrderbookLevelPulse } from "./orderbook-level-pulse";
 import { OrderbookSizeCell } from "./orderbook-size-cell";
 
-export const ORDERBOOK_GRID_INSET_CLASS = "px-2 [@container_orderbook-panel_(max-width:17.4375rem)]:px-1";
-const ORDERBOOK_ROW_TEXT_CLASS = "text-xs [@container_orderbook-panel_(max-width:17.4375rem)]:text-2xs";
-
 interface Props {
 	flashResetKey: string;
 	level: BookLevel;
@@ -117,9 +114,7 @@ function OrderbookRowComponent({
 			<span
 				className={cn(
 					"grid h-full items-center gap-1 tabular-nums py-0.5 relative z-10",
-					compact
-						? COMPACT_ORDERBOOK_ROW_GRID_CLASS
-						: ["orderbook-grid", ORDERBOOK_GRID_INSET_CLASS, ORDERBOOK_ROW_TEXT_CLASS],
+					compact ? COMPACT_ORDERBOOK_ROW_GRID_CLASS : "orderbook-grid px-2 text-xs",
 				)}
 			>
 				<span className="min-w-0 whitespace-nowrap text-start">

@@ -505,14 +505,17 @@ type ValuePair = "price/size" | "size/total" | "price/total";
  * Measured overlaps the guarantee does not cover, each pinned to its width, scenario, side, ranks and pair of values,
  * a cause from ENVELOPE_PENDING_CAUSES and a hand-written maximum (the reading plus 0.5px). The list is exact: an unlisted overlap fails, a listed one that no
  * longer occurs fails, and a listed one that grows past its maximum fails. Listed rows still go through the clipping
- * scan. 279.5–282px keeps the regular 1fr / 2fr / 2fr columns, unchanged from the baseline.
+ * scan. The geometry is the baseline's (12px numerals, 8px insets, equal columns at 180–279px), restored by the
+ * operator's decision of 2026-12-08 「照官方改」; the readings come from that geometry.
  */
 /** Why a measured overlap is outside the guarantee; every ENVELOPE_PENDING entry names one of these. */
 const ENVELOPE_PENDING_CAUSES = {
 	dragged:
-		"232 and 211px exist only when the 1100px or 1001px window drags the column boundary to its minimum; at 11px the three values need more than the equal columns give",
+		"232 and 211px exist only when the 1100px or 1001px window drags the column boundary to its minimum; at 12px the three values need more than the equal columns give",
 	twoColumnEdge:
 		"179.5 and 180px sit just above the two-column tier; three equal columns of about 55px cannot hold a nine-digit value",
+	equalColumns:
+		"261–278px (267px is the 1440px default) keep the baseline's three equal columns with 12px numerals and 8px insets; a nine-digit size and its total need more than a third each",
 	regularColumns:
 		"above 279px the regular 1fr / 2fr / 2fr columns give the price about 52–57px; unchanged from the baseline",
 } as const;
@@ -526,42 +529,98 @@ const ENVELOPE_PENDING: readonly {
 	max: number;
 	cause: keyof typeof ENVELOPE_PENDING_CAUSES;
 }[] = [
-	{ width: 179.5, scenario: "long size, base", side: "ask", ranks: [0], pair: "price/size", max: 21.27, cause: "twoColumnEdge" },
-	{ width: 179.5, scenario: "long size, base", side: "ask", ranks: ALL_RANKS, pair: "size/total", max: 23.58, cause: "twoColumnEdge" },
-	{ width: 179.5, scenario: "long size, quote", side: "ask", ranks: [0], pair: "price/size", max: 5.08, cause: "twoColumnEdge" },
-	{ width: 179.5, scenario: "long size, quote", side: "ask", ranks: ALL_RANKS, pair: "size/total", max: 7.39, cause: "twoColumnEdge" },
-	{ width: 179.5, scenario: "eight-decimal price, quote", side: "ask", ranks: [0], pair: "price/size", max: 15.3, cause: "twoColumnEdge" },
-	{ width: 179.5, scenario: "eight-decimal price, quote", side: "ask", ranks: ALL_RANKS, pair: "size/total", max: 7.39, cause: "twoColumnEdge" },
-	{ width: 179.5, scenario: "long size, base", side: "bid", ranks: [0], pair: "price/size", max: 21.27, cause: "twoColumnEdge" },
-	{ width: 179.5, scenario: "long size, base", side: "bid", ranks: ALL_RANKS, pair: "size/total", max: 23.58, cause: "twoColumnEdge" },
-	{ width: 179.5, scenario: "long size, quote", side: "bid", ranks: [0], pair: "price/size", max: 5.08, cause: "twoColumnEdge" },
-	{ width: 179.5, scenario: "long size, quote", side: "bid", ranks: ALL_RANKS, pair: "size/total", max: 7.39, cause: "twoColumnEdge" },
-	{ width: 179.5, scenario: "eight-decimal price, quote", side: "bid", ranks: [0], pair: "price/size", max: 15.3, cause: "twoColumnEdge" },
-	{ width: 179.5, scenario: "eight-decimal price, quote", side: "bid", ranks: ALL_RANKS, pair: "size/total", max: 7.39, cause: "twoColumnEdge" },
-	{ width: 179.5, scenario: "long common price, quote", side: "ask", ranks: [0], pair: "price/size", max: 38.08, cause: "twoColumnEdge" },
-	{ width: 179.5, scenario: "long common price, quote", side: "ask", ranks: [0], pair: "size/total", max: 7.39, cause: "twoColumnEdge" },
-	{ width: 179.5, scenario: "long common price, quote", side: "bid", ranks: [0], pair: "price/size", max: 2.09, cause: "twoColumnEdge" },
-	{ width: 180, scenario: "long size, base", side: "ask", ranks: [0], pair: "price/size", max: 20.94, cause: "twoColumnEdge" },
-	{ width: 180, scenario: "long size, base", side: "ask", ranks: ALL_RANKS, pair: "size/total", max: 23.41, cause: "twoColumnEdge" },
-	{ width: 180, scenario: "long size, quote", side: "ask", ranks: [0], pair: "price/size", max: 4.75, cause: "twoColumnEdge" },
-	{ width: 180, scenario: "long size, quote", side: "ask", ranks: ALL_RANKS, pair: "size/total", max: 7.22, cause: "twoColumnEdge" },
-	{ width: 180, scenario: "eight-decimal price, quote", side: "ask", ranks: [0], pair: "price/size", max: 14.97, cause: "twoColumnEdge" },
-	{ width: 180, scenario: "eight-decimal price, quote", side: "ask", ranks: ALL_RANKS, pair: "size/total", max: 7.22, cause: "twoColumnEdge" },
-	{ width: 180, scenario: "long size, base", side: "bid", ranks: [0], pair: "price/size", max: 20.94, cause: "twoColumnEdge" },
-	{ width: 180, scenario: "long size, base", side: "bid", ranks: ALL_RANKS, pair: "size/total", max: 23.41, cause: "twoColumnEdge" },
-	{ width: 180, scenario: "long size, quote", side: "bid", ranks: [0], pair: "price/size", max: 4.75, cause: "twoColumnEdge" },
-	{ width: 180, scenario: "long size, quote", side: "bid", ranks: ALL_RANKS, pair: "size/total", max: 7.22, cause: "twoColumnEdge" },
-	{ width: 180, scenario: "eight-decimal price, quote", side: "bid", ranks: [0], pair: "price/size", max: 14.97, cause: "twoColumnEdge" },
-	{ width: 180, scenario: "eight-decimal price, quote", side: "bid", ranks: ALL_RANKS, pair: "size/total", max: 7.22, cause: "twoColumnEdge" },
-	{ width: 180, scenario: "long common price, quote", side: "ask", ranks: [0], pair: "price/size", max: 37.75, cause: "twoColumnEdge" },
-	{ width: 180, scenario: "long common price, quote", side: "ask", ranks: [0], pair: "size/total", max: 7.22, cause: "twoColumnEdge" },
-	{ width: 180, scenario: "long common price, quote", side: "bid", ranks: [0], pair: "price/size", max: 1.77, cause: "twoColumnEdge" },
-	{ width: 211, scenario: "long size, base", side: "ask", ranks: ALL_RANKS, pair: "size/total", max: 13.08, cause: "dragged" },
-	{ width: 211, scenario: "long size, base", side: "bid", ranks: ALL_RANKS, pair: "size/total", max: 13.08, cause: "dragged" },
-	{ width: 211, scenario: "long common price, quote", side: "ask", ranks: [0], pair: "price/size", max: 17.08, cause: "dragged" },
-	{ width: 232, scenario: "long size, base", side: "ask", ranks: ALL_RANKS, pair: "size/total", max: 6.08, cause: "dragged" },
-	{ width: 232, scenario: "long size, base", side: "bid", ranks: ALL_RANKS, pair: "size/total", max: 6.08, cause: "dragged" },
-	{ width: 232, scenario: "long common price, quote", side: "ask", ranks: [0], pair: "price/size", max: 3.08, cause: "dragged" },
+	{ width: 179.5, scenario: "eight-decimal price, quote", side: "ask", ranks: ALL_RANKS, pair: "price/size", max: 32.25, cause: "twoColumnEdge" },
+	{ width: 179.5, scenario: "eight-decimal price, quote", side: "ask", ranks: ALL_RANKS, pair: "size/total", max: 16, cause: "twoColumnEdge" },
+	{ width: 179.5, scenario: "long common price, quote", side: "ask", ranks: [0], pair: "price/size", max: 57.11, cause: "twoColumnEdge" },
+	{ width: 179.5, scenario: "long common price, quote", side: "ask", ranks: [0], pair: "price/total", max: 1.28, cause: "twoColumnEdge" },
+	{ width: 179.5, scenario: "long common price, quote", side: "ask", ranks: [0], pair: "size/total", max: 16, cause: "twoColumnEdge" },
+	{ width: 179.5, scenario: "long size, base", side: "ask", ranks: [0], pair: "price/size", max: 38.78, cause: "twoColumnEdge" },
+	{ width: 179.5, scenario: "long size, base", side: "ask", ranks: ALL_RANKS, pair: "size/total", max: 33.67, cause: "twoColumnEdge" },
+	{ width: 179.5, scenario: "long size, quote", side: "ask", ranks: [0], pair: "price/size", max: 21.11, cause: "twoColumnEdge" },
+	{ width: 179.5, scenario: "long size, quote", side: "ask", ranks: ALL_RANKS, pair: "size/total", max: 16, cause: "twoColumnEdge" },
+	{ width: 179.5, scenario: "eight-decimal price, quote", side: "bid", ranks: ALL_RANKS, pair: "price/size", max: 32.25, cause: "twoColumnEdge" },
+	{ width: 179.5, scenario: "eight-decimal price, quote", side: "bid", ranks: ALL_RANKS, pair: "size/total", max: 16, cause: "twoColumnEdge" },
+	{ width: 179.5, scenario: "long common price, quote", side: "bid", ranks: [0], pair: "price/size", max: 17.86, cause: "twoColumnEdge" },
+	{ width: 179.5, scenario: "long size, base", side: "bid", ranks: [0], pair: "price/size", max: 38.78, cause: "twoColumnEdge" },
+	{ width: 179.5, scenario: "long size, base", side: "bid", ranks: ALL_RANKS, pair: "size/total", max: 33.67, cause: "twoColumnEdge" },
+	{ width: 179.5, scenario: "long size, quote", side: "bid", ranks: [0], pair: "price/size", max: 21.11, cause: "twoColumnEdge" },
+	{ width: 179.5, scenario: "long size, quote", side: "bid", ranks: ALL_RANKS, pair: "size/total", max: 16, cause: "twoColumnEdge" },
+	{ width: 180, scenario: "eight-decimal price, quote", side: "ask", ranks: ALL_RANKS, pair: "price/size", max: 31.91, cause: "twoColumnEdge" },
+	{ width: 180, scenario: "eight-decimal price, quote", side: "ask", ranks: ALL_RANKS, pair: "size/total", max: 15.83, cause: "twoColumnEdge" },
+	{ width: 180, scenario: "long common price, quote", side: "ask", ranks: [0], pair: "price/size", max: 56.77, cause: "twoColumnEdge" },
+	{ width: 180, scenario: "long common price, quote", side: "ask", ranks: [0], pair: "price/total", max: 0.77, cause: "twoColumnEdge" },
+	{ width: 180, scenario: "long common price, quote", side: "ask", ranks: [0], pair: "size/total", max: 15.83, cause: "twoColumnEdge" },
+	{ width: 180, scenario: "long size, base", side: "ask", ranks: [0], pair: "price/size", max: 38.44, cause: "twoColumnEdge" },
+	{ width: 180, scenario: "long size, base", side: "ask", ranks: ALL_RANKS, pair: "size/total", max: 33.5, cause: "twoColumnEdge" },
+	{ width: 180, scenario: "long size, quote", side: "ask", ranks: [0], pair: "price/size", max: 20.77, cause: "twoColumnEdge" },
+	{ width: 180, scenario: "long size, quote", side: "ask", ranks: ALL_RANKS, pair: "size/total", max: 15.83, cause: "twoColumnEdge" },
+	{ width: 180, scenario: "eight-decimal price, quote", side: "bid", ranks: ALL_RANKS, pair: "price/size", max: 31.91, cause: "twoColumnEdge" },
+	{ width: 180, scenario: "eight-decimal price, quote", side: "bid", ranks: ALL_RANKS, pair: "size/total", max: 15.83, cause: "twoColumnEdge" },
+	{ width: 180, scenario: "long common price, quote", side: "bid", ranks: [0], pair: "price/size", max: 17.52, cause: "twoColumnEdge" },
+	{ width: 180, scenario: "long size, base", side: "bid", ranks: [0], pair: "price/size", max: 38.44, cause: "twoColumnEdge" },
+	{ width: 180, scenario: "long size, base", side: "bid", ranks: ALL_RANKS, pair: "size/total", max: 33.5, cause: "twoColumnEdge" },
+	{ width: 180, scenario: "long size, quote", side: "bid", ranks: [0], pair: "price/size", max: 20.77, cause: "twoColumnEdge" },
+	{ width: 180, scenario: "long size, quote", side: "bid", ranks: ALL_RANKS, pair: "size/total", max: 15.83, cause: "twoColumnEdge" },
+	{ width: 211, scenario: "eight-decimal price, quote", side: "ask", ranks: [0], pair: "price/size", max: 11.25, cause: "dragged" },
+	{ width: 211, scenario: "eight-decimal price, quote", side: "ask", ranks: ALL_RANKS, pair: "size/total", max: 5.5, cause: "dragged" },
+	{ width: 211, scenario: "long common price, quote", side: "ask", ranks: [0], pair: "price/size", max: 36.11, cause: "dragged" },
+	{ width: 211, scenario: "long common price, quote", side: "ask", ranks: [0], pair: "size/total", max: 5.5, cause: "dragged" },
+	{ width: 211, scenario: "long size, base", side: "ask", ranks: [0], pair: "price/size", max: 17.78, cause: "dragged" },
+	{ width: 211, scenario: "long size, base", side: "ask", ranks: ALL_RANKS, pair: "size/total", max: 23.17, cause: "dragged" },
+	{ width: 211, scenario: "long size, quote", side: "ask", ranks: ALL_RANKS, pair: "size/total", max: 5.5, cause: "dragged" },
+	{ width: 211, scenario: "eight-decimal price, quote", side: "bid", ranks: [0], pair: "price/size", max: 11.25, cause: "dragged" },
+	{ width: 211, scenario: "eight-decimal price, quote", side: "bid", ranks: ALL_RANKS, pair: "size/total", max: 5.5, cause: "dragged" },
+	{ width: 211, scenario: "long size, base", side: "bid", ranks: [0], pair: "price/size", max: 17.78, cause: "dragged" },
+	{ width: 211, scenario: "long size, base", side: "bid", ranks: ALL_RANKS, pair: "size/total", max: 23.17, cause: "dragged" },
+	{ width: 211, scenario: "long size, quote", side: "bid", ranks: ALL_RANKS, pair: "size/total", max: 5.5, cause: "dragged" },
+	{ width: 232, scenario: "long common price, quote", side: "ask", ranks: [0], pair: "price/size", max: 22.11, cause: "dragged" },
+	{ width: 232, scenario: "long size, base", side: "ask", ranks: [0], pair: "price/size", max: 3.78, cause: "dragged" },
+	{ width: 232, scenario: "long size, base", side: "ask", ranks: ALL_RANKS, pair: "size/total", max: 16.16, cause: "dragged" },
+	{ width: 232, scenario: "long size, base", side: "bid", ranks: [0], pair: "price/size", max: 3.78, cause: "dragged" },
+	{ width: 232, scenario: "long size, base", side: "bid", ranks: ALL_RANKS, pair: "size/total", max: 16.16, cause: "dragged" },
+	{ width: 261, scenario: "long common price, quote", side: "ask", ranks: [0], pair: "price/size", max: 2.77, cause: "equalColumns" },
+	{ width: 261, scenario: "long size, base", side: "ask", ranks: ALL_RANKS, pair: "size/total", max: 6.5, cause: "equalColumns" },
+	{ width: 261, scenario: "long size, base", side: "bid", ranks: ALL_RANKS, pair: "size/total", max: 6.5, cause: "equalColumns" },
+	{ width: 261.5, scenario: "long common price, quote", side: "ask", ranks: [0], pair: "price/size", max: 2.44, cause: "equalColumns" },
+	{ width: 261.5, scenario: "long size, base", side: "ask", ranks: ALL_RANKS, pair: "size/total", max: 6.34, cause: "equalColumns" },
+	{ width: 261.5, scenario: "long size, base", side: "bid", ranks: ALL_RANKS, pair: "size/total", max: 6.34, cause: "equalColumns" },
+	{ width: 262, scenario: "long common price, quote", side: "ask", ranks: [0], pair: "price/size", max: 2.11, cause: "equalColumns" },
+	{ width: 262, scenario: "long size, base", side: "ask", ranks: ALL_RANKS, pair: "size/total", max: 6.16, cause: "equalColumns" },
+	{ width: 262, scenario: "long size, base", side: "bid", ranks: ALL_RANKS, pair: "size/total", max: 6.16, cause: "equalColumns" },
+	{ width: 263, scenario: "long common price, quote", side: "ask", ranks: [0], pair: "price/size", max: 1.44, cause: "equalColumns" },
+	{ width: 263, scenario: "long size, base", side: "ask", ranks: ALL_RANKS, pair: "size/total", max: 5.84, cause: "equalColumns" },
+	{ width: 263, scenario: "long size, base", side: "bid", ranks: ALL_RANKS, pair: "size/total", max: 5.84, cause: "equalColumns" },
+	{ width: 264, scenario: "long common price, quote", side: "ask", ranks: [0], pair: "price/size", max: 0.77, cause: "equalColumns" },
+	{ width: 264, scenario: "long size, base", side: "ask", ranks: ALL_RANKS, pair: "size/total", max: 5.5, cause: "equalColumns" },
+	{ width: 264, scenario: "long size, base", side: "bid", ranks: ALL_RANKS, pair: "size/total", max: 5.5, cause: "equalColumns" },
+	{ width: 265, scenario: "long size, base", side: "ask", ranks: ALL_RANKS, pair: "size/total", max: 5.16, cause: "equalColumns" },
+	{ width: 265, scenario: "long size, base", side: "bid", ranks: ALL_RANKS, pair: "size/total", max: 5.16, cause: "equalColumns" },
+	{ width: 266, scenario: "long size, base", side: "ask", ranks: ALL_RANKS, pair: "size/total", max: 4.84, cause: "equalColumns" },
+	{ width: 266, scenario: "long size, base", side: "bid", ranks: ALL_RANKS, pair: "size/total", max: 4.84, cause: "equalColumns" },
+	{ width: 267, scenario: "long size, base", side: "ask", ranks: ALL_RANKS, pair: "size/total", max: 4.5, cause: "equalColumns" },
+	{ width: 267, scenario: "long size, base", side: "bid", ranks: ALL_RANKS, pair: "size/total", max: 4.5, cause: "equalColumns" },
+	{ width: 268, scenario: "long size, base", side: "ask", ranks: ALL_RANKS, pair: "size/total", max: 4.16, cause: "equalColumns" },
+	{ width: 268, scenario: "long size, base", side: "bid", ranks: ALL_RANKS, pair: "size/total", max: 4.16, cause: "equalColumns" },
+	{ width: 269, scenario: "long size, base", side: "ask", ranks: ALL_RANKS, pair: "size/total", max: 3.84, cause: "equalColumns" },
+	{ width: 269, scenario: "long size, base", side: "bid", ranks: ALL_RANKS, pair: "size/total", max: 3.84, cause: "equalColumns" },
+	{ width: 270, scenario: "long size, base", side: "ask", ranks: ALL_RANKS, pair: "size/total", max: 3.5, cause: "equalColumns" },
+	{ width: 270, scenario: "long size, base", side: "bid", ranks: ALL_RANKS, pair: "size/total", max: 3.5, cause: "equalColumns" },
+	{ width: 271, scenario: "long size, base", side: "ask", ranks: ALL_RANKS, pair: "size/total", max: 3.16, cause: "equalColumns" },
+	{ width: 271, scenario: "long size, base", side: "bid", ranks: ALL_RANKS, pair: "size/total", max: 3.16, cause: "equalColumns" },
+	{ width: 272, scenario: "long size, base", side: "ask", ranks: ALL_RANKS, pair: "size/total", max: 2.84, cause: "equalColumns" },
+	{ width: 272, scenario: "long size, base", side: "bid", ranks: ALL_RANKS, pair: "size/total", max: 2.84, cause: "equalColumns" },
+	{ width: 273, scenario: "long size, base", side: "ask", ranks: ALL_RANKS, pair: "size/total", max: 2.5, cause: "equalColumns" },
+	{ width: 273, scenario: "long size, base", side: "bid", ranks: ALL_RANKS, pair: "size/total", max: 2.5, cause: "equalColumns" },
+	{ width: 274, scenario: "long size, base", side: "ask", ranks: ALL_RANKS, pair: "size/total", max: 2.16, cause: "equalColumns" },
+	{ width: 274, scenario: "long size, base", side: "bid", ranks: ALL_RANKS, pair: "size/total", max: 2.16, cause: "equalColumns" },
+	{ width: 275, scenario: "long size, base", side: "ask", ranks: ALL_RANKS, pair: "size/total", max: 1.84, cause: "equalColumns" },
+	{ width: 275, scenario: "long size, base", side: "bid", ranks: ALL_RANKS, pair: "size/total", max: 1.84, cause: "equalColumns" },
+	{ width: 276, scenario: "long size, base", side: "ask", ranks: ALL_RANKS, pair: "size/total", max: 1.5, cause: "equalColumns" },
+	{ width: 276, scenario: "long size, base", side: "bid", ranks: ALL_RANKS, pair: "size/total", max: 1.5, cause: "equalColumns" },
+	{ width: 277, scenario: "long size, base", side: "ask", ranks: ALL_RANKS, pair: "size/total", max: 1.16, cause: "equalColumns" },
+	{ width: 277, scenario: "long size, base", side: "bid", ranks: ALL_RANKS, pair: "size/total", max: 1.16, cause: "equalColumns" },
+	{ width: 278, scenario: "long size, base", side: "ask", ranks: ALL_RANKS, pair: "size/total", max: 0.84, cause: "equalColumns" },
+	{ width: 278, scenario: "long size, base", side: "bid", ranks: ALL_RANKS, pair: "size/total", max: 0.84, cause: "equalColumns" },
 	{ width: 279.5, scenario: "long common price, quote", side: "ask", ranks: [0], pair: "price/size", max: 7.47, cause: "regularColumns" },
 	{ width: 280, scenario: "long common price, quote", side: "ask", ranks: [0], pair: "price/size", max: 7.17, cause: "regularColumns" },
 	{ width: 282, scenario: "long common price, quote", side: "ask", ranks: [0], pair: "price/size", max: 5.97, cause: "regularColumns" },
@@ -904,8 +963,8 @@ const NARROW_TOTAL_CELL_NOTE = "the registered baseline defect (NARROW_TOTAL_CEL
 /** Container tiers of the desktop book, hand-written from docs/orderbook-layout.md. */
 function desktopTier(width: number) {
 	if (width > 279) return { tracks: [1, 2, 2], inset: 8, font: 12, columns: 3 };
-	if (width > 179) return { tracks: [1, 1, 1], inset: 4, font: 11, columns: 3 };
-	return { tracks: [1, 1], inset: 4, font: 11, columns: 2 };
+	if (width > 179) return { tracks: [1, 1, 1], inset: 8, font: 12, columns: 3 };
+	return { tracks: [1, 1], inset: 8, font: 12, columns: 2 };
 }
 
 /** Every visible level of both sides of the 677px fixture (11 per side), each by its rank. */
@@ -1061,7 +1120,7 @@ const BEAF_DESKTOP_EDGE_WIDTHS = [310, 282, 280, 279.5, 279, 277, 275, 273, 271,
  */
 function beafDesktopTier(width: number) {
 	if (width > 279) return { tracks: [1, 2, 2], inset: 8, font: 12 };
-	return { tracks: [1, 1, 1], inset: 4, font: 11 };
+	return { tracks: [1, 1, 1], inset: 8, font: 12 };
 }
 
 test("desktop order book header, rows and spread share their column and text edges (checks kept from beaf33037)", async ({
