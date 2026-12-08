@@ -90,7 +90,7 @@ test("real titles and slugs with the word fixture, BTC and the reviewer's two bl
 		const titles = (file) => /<title>([^<]*)<\/title>/.exec(readFileSync(join(website, "dist", file), "utf8"))?.[1] ?? "";
 		assert.match(titles("learn/testing-fixture/index.html"), /^Testing fixture/);
 
-		const tests = await run(["--experimental-strip-types", "--disable-warning=ExperimentalWarning", "--test", ...DIST_TESTS], website);
+		const tests = await run(["--experimental-strip-types", "--disable-warning=ExperimentalWarning", "--test", "--test-reporter=spec", ...DIST_TESTS], website);
 		assert.equal(tests.status, 0, tests.output.split("\n").filter((line) => !/^\s+at /.test(line)).join("\n").slice(-6000));
 		assert.match(tests.output, /ℹ fail 0/);
 		assert.match(tests.output, /ℹ skipped 0/);

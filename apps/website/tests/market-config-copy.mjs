@@ -36,7 +36,8 @@ export const CHANGES_TEST = "tests/market-config-changes.test.mjs";
 // time, such as tests/i18n-site-build.test.mjs): copying it raced those builds, whose files vanish mid-copy (ENOENT).
 const NOT_COPIED = new Set(["node_modules", "dist", ".astro", ".release"]);
 const CACHES = new Set([".astro", ".vite", ".cache"]);
-const NODE_TEST = ["--experimental-strip-types", "--disable-warning=ExperimentalWarning", "--test"];
+// The spec reporter is named: runTests reads its summary lines (ℹ fail 0), and Node 22 reports TAP when not on a TTY.
+const NODE_TEST = ["--experimental-strip-types", "--disable-warning=ExperimentalWarning", "--test", "--test-reporter=spec"];
 const DOCS_TABLE = "src/config/hip3-deployers.ts";
 
 export const SYNTHETIC = {

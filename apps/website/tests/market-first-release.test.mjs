@@ -63,7 +63,7 @@ test("the first market release and the first blog post: the ordinary build passe
 				assert.deepEqual(markets, ["/markets/"], `${file} ${part}`);
 			}
 		}
-		const tests = await run(["--experimental-strip-types", "--disable-warning=ExperimentalWarning", "--test", ...DIST_TESTS], website);
+		const tests = await run(["--experimental-strip-types", "--disable-warning=ExperimentalWarning", "--test", "--test-reporter=spec", ...DIST_TESTS], website);
 		assert.equal(tests.status, 0, tests.output.slice(-4000));
 		assert.match(tests.output, /ℹ fail 0/);
 		assert.match(tests.output, /ℹ skipped 0/);

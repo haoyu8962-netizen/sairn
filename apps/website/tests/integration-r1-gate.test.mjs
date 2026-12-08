@@ -152,7 +152,7 @@ test("BTC and a real article learn/testing-fixture released: the ordinary build 
 		const { published } = readReleaseFiles(join(website, ".release"));
 		assert.ok(published.pages.some((page) => page.key === `learn/${slug}` && page.locale === "en"), "the article is published");
 		assert.ok(published.pages.some((page) => page.key === "markets/btc" && page.locale === "en"), "BTC's page is published");
-		const tests = await run(["--experimental-strip-types", "--disable-warning=ExperimentalWarning", "--test", ...DIST_TESTS], website);
+		const tests = await run(["--experimental-strip-types", "--disable-warning=ExperimentalWarning", "--test", "--test-reporter=spec", ...DIST_TESTS], website);
 		assert.equal(tests.status, 0, tests.output.split("\n").filter((line) => !/^\s+at /.test(line)).join("\n").slice(-5000));
 		assert.match(tests.output, /ℹ fail 0/);
 		assert.match(tests.output, /ℹ skipped 0/);
