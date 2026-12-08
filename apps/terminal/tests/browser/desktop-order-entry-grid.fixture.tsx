@@ -11,7 +11,7 @@ export function DesktopOrderEntryGrid() {
 	return (
 		<div ref={containerRef} className="bg-canvas" data-fixture-desktop-grid>
 			{mounted && (
-				<Responsive {...gridProps}>
+				<Responsive className="desktop-terminal-grid" {...gridProps}>
 					<div key="favoriteCoins" data-panel="favoriteCoins" className="overflow-hidden bg-surface">
 						Favorites
 					</div>

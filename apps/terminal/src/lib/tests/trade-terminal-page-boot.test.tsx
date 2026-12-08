@@ -6,7 +6,12 @@ import type { Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { MOBILE_NAV_ITEMS } from "@/config/nav";
 import type { MarketCatalogState } from "@/lib/hyperliquid/markets/market-catalog-state";
-import { useOrderEntryActions, useOrderSize } from "@/stores/use-order-entry-store";
+import {
+	useOrderEntryActions,
+	useOrderSize,
+	useTpSlReturnDraft,
+	useTpSlReturnUnit,
+} from "@/stores/use-order-entry-store";
 import { createI18nRoot } from "./harness/react";
 
 interface TestToken {
@@ -27,6 +32,8 @@ const testState = vi.hoisted(() => ({
 	footerMounts: 0,
 	footerUnmounts: 0,
 	isMobile: false,
+	realMediaQuery: false,
+	realWorkspace: false,
 	mobileTab: "trade",
 	isTestnet: false,
 	markets: [] as TestMarket[],
@@ -98,9 +105,14 @@ vi.mock("@/providers/exchange-scope", () => ({
 	}),
 }));
 
-vi.mock("@/hooks/use-mobile", () => ({
-	useIsMobile: () => testState.isMobile,
-}));
+vi.mock("@/hooks/use-mobile", async (importOriginal) => {
+	const actual = await importOriginal<typeof import("@/hooks/use-mobile")>();
+	return {
+		...actual,
+		// biome-ignore lint/correctness/useHookAtTopLevel: realMediaQuery is set before each render and never changes within a test
+		useIsMobile: () => (testState.realMediaQuery ? actual.useIsMobile() : testState.isMobile),
+	};
+});
 
 vi.mock("@/hooks/use-document-title", () => ({
 	TabTitleSync: () => {
@@ -132,6 +144,7 @@ vi.mock("@/lib/hyperliquid/market-scope", () => ({
 }));
 
 vi.mock("@/lib/lazy", () => ({
+	preloadLazyComponents: async () => undefined,
 	createLazyComponent: (_loader: unknown, exportName: string) => {
 		if (exportName === "FooterBar") {
 			return function FooterProbe({ mode = "default" }: { mode?: string }) {
@@ -194,12 +207,37 @@ vi.mock("@/components/trade/header/top-nav", () => {
 	};
 });
 
-vi.mock("@/components/trade/layout/main-workspace", () => ({
-	MainWorkspace: () => {
-		draftActions = useOrderEntryActions();
-		return <main data-testid="main-workspace" data-size={useOrderSize()} />;
-	},
+vi.mock("@/components/trade/layout/main-workspace", async (importOriginal) => {
+	const actual = await importOriginal<typeof import("@/components/trade/layout/main-workspace")>();
+	return {
+		...actual,
+		MainWorkspace: (props: { orderEntryDraftReady?: boolean }) => {
+			draftActions = useOrderEntryActions();
+			const size = useOrderSize();
+			if (!testState.realWorkspace) return <main data-testid="main-workspace" data-size={size} />;
+			return (
+				<div data-testid="main-workspace" data-size={size}>
+					<actual.MainWorkspace {...props} />
+				</div>
+			);
+		},
+	};
+});
+
+vi.mock("react-grid-layout", () => ({
+	Responsive: ({ children }: { children: ReactNode }) => <div data-testid="workspace-grid">{children}</div>,
+	useContainerWidth: () => ({ width: 1440, containerRef: { current: null }, mounted: true }),
 }));
+vi.mock("@/components/trade/layout/use-desktop-grid-layout", () => ({
+	useDesktopGridLayout: () => ({ gridProps: {}, accountContentRef: { current: null } }),
+}));
+vi.mock("@/hooks/trade/use-market-navigation", () => ({ useMarketNavigation: () => vi.fn() }));
+vi.mock("@/components/trade/header/favorites-strip", () => ({ useFavoritesStripProps: () => ({}) }));
+vi.mock("@/components/trade/header/favorites-strip-view", () => ({ FavoritesStripView: () => null }));
+vi.mock("@/components/trade/chart/token-selector", () => ({ TokenSelector: () => null }));
+vi.mock("@/components/trade/components/market-asset-info", () => ({ MarketAssetInfo: () => null }));
+vi.mock("@/components/trade/components/spot-market-social-links", () => ({ SpotMarketSocialLinks: () => null }));
+vi.mock("@/components/trade/market-overview", () => ({ MarketOverview: () => null }));
 
 vi.mock("@/components/trade/geo/geo-restriction-banner", () => ({
 	GeoRestrictionBanner: () => <aside data-testid="geo-restriction-banner" />,
@@ -643,5 +681,207 @@ describe("trade terminal page boot", () => {
 		testState.catalogState = catalogState();
 		renderPage();
 		expect(container.querySelector('nav [aria-current="page"]')).toBe(active);
+	});
+
+	describe("TP/SL return drafts belong to one mount of the trading page", () => {
+		type Slots = { tpUnit: unknown; slUnit: unknown; tpDraft: unknown; slDraft: unknown };
+		let probe: Slots = { tpUnit: null, slUnit: null, tpDraft: null, slDraft: null };
+		let probeContainer: HTMLDivElement;
+		let probeRoot: Root;
+		const EMPTY: Slots = { tpUnit: null, slUnit: null, tpDraft: null, slDraft: null };
+		const SEEDED: Slots = {
+			tpUnit: { contextKey: "BTC|USDC", unit: "collateral" },
+			slUnit: { contextKey: "BTC|USDC", unit: "collateral" },
+			tpDraft: { contextKey: "BTC|buy|USDC", value: "100.0", intermediateErrorRevealed: false },
+			slDraft: { contextKey: "BTC|buy|USDC", value: "0.", intermediateErrorRevealed: true },
+		};
+
+		function Probe() {
+			probe = {
+				tpUnit: useTpSlReturnUnit("tp"),
+				slUnit: useTpSlReturnUnit("sl"),
+				tpDraft: useTpSlReturnDraft("tp"),
+				slDraft: useTpSlReturnDraft("sl"),
+			};
+			return null;
+		}
+
+		function seedDrafts() {
+			act(() => {
+				draftActions.claimTpSlReturnContext("BTC|USDC");
+				draftActions.setTpSlReturnUnit("tp", { contextKey: "BTC|USDC", unit: "collateral" });
+				draftActions.setTpSlReturnUnit("sl", { contextKey: "BTC|USDC", unit: "collateral" });
+				draftActions.setTpSlReturnDraft("tp", {
+					contextKey: "BTC|buy|USDC",
+					value: "100.0",
+					intermediateErrorRevealed: false,
+				});
+				draftActions.setTpSlReturnDraft("sl", {
+					contextKey: "BTC|buy|USDC",
+					value: "0.",
+					intermediateErrorRevealed: true,
+				});
+			});
+			expect(probe, "all four slots seeded with values a recomputation cannot produce").toEqual(SEEDED);
+		}
+
+		beforeEach(() => {
+			probeContainer = document.createElement("div");
+			probeRoot = createI18nRoot(probeContainer);
+			act(() => probeRoot.render(<Probe />));
+			testState.catalogState = catalogState();
+			testState.markets = [BTC_MARKET];
+			testState.realWorkspace = true;
+		});
+
+		afterEach(() => {
+			act(() => probeRoot.unmount());
+			testState.realMediaQuery = false;
+			testState.realWorkspace = false;
+		});
+
+		function realWorkspace() {
+			return container.querySelector("[data-main-workspace]");
+		}
+
+		it("keeps all four when the real media query swaps the desktop and phone trees", () => {
+			const originalMatchMedia = window.matchMedia;
+			const listeners = new Set<() => void>();
+			let phone = false;
+			window.matchMedia = ((query: string) => ({
+				matches: query.includes("max-width") ? phone : false,
+				media: query,
+				onchange: null,
+				addEventListener: (_type: string, listener: () => void) => listeners.add(listener),
+				removeEventListener: (_type: string, listener: () => void) => listeners.delete(listener),
+				addListener: () => {},
+				removeListener: () => {},
+				dispatchEvent: () => false,
+			})) as unknown as typeof window.matchMedia;
+			function crossBreakpoint(next: boolean) {
+				phone = next;
+				act(() => {
+					for (const listener of [...listeners]) listener();
+				});
+			}
+			try {
+				testState.realMediaQuery = true;
+				renderPage();
+				const desktop = container.querySelector('[data-testid="desktop-terminal-surface"]');
+				expect(desktop).not.toBeNull();
+				expect(listeners.size).toBeGreaterThan(0);
+				const workspace = realWorkspace();
+				expect(workspace, "the real MainWorkspace is mounted, with its own effects").not.toBeNull();
+				seedDrafts();
+				crossBreakpoint(true);
+				expect(desktop?.isConnected, "the desktop tree is detached").toBe(false);
+				expect(workspace?.isConnected, "the real MainWorkspace unmounted").toBe(false);
+				expect(container.querySelector('[data-testid="mobile-content"]'), "the phone tree is mounted").not.toBeNull();
+				expect(probe, "the phone tree sees the drafts").toEqual(SEEDED);
+				crossBreakpoint(false);
+				expect(container.querySelector('[data-testid="mobile-content"]')).toBeNull();
+				expect(container.querySelector('[data-testid="desktop-terminal-surface"]')).not.toBeNull();
+				expect(realWorkspace(), "the real MainWorkspace mounted again").not.toBeNull();
+				expect(probe, "the desktop tree sees the drafts again").toEqual(SEEDED);
+			} finally {
+				window.matchMedia = originalMatchMedia;
+			}
+		});
+
+		it("keeps all four when the same market leaves and regains readiness without unmounting the page", () => {
+			renderPage();
+			const surface = container.querySelector('[data-testid="desktop-terminal-surface"]');
+			const workspace = realWorkspace();
+			expect(workspace, "the real MainWorkspace is mounted, with its own effects").not.toBeNull();
+			seedDrafts();
+			testState.catalogState = catalogState({ status: "loading" });
+			testState.markets = [];
+			renderPage();
+			expect(
+				container.querySelector('[data-testid="main-workspace"]'),
+				"the workspace left the ready branch",
+			).toBeNull();
+			expect(workspace?.isConnected, "the real MainWorkspace unmounted").toBe(false);
+			expect(container.querySelector('[data-testid="desktop-terminal-surface"]'), "the page stayed mounted").toBe(
+				surface,
+			);
+			testState.catalogState = catalogState();
+			testState.markets = [BTC_MARKET];
+			renderPage();
+			expect(realWorkspace(), "the real MainWorkspace mounted again").not.toBeNull();
+			expect(probe, "a deliberate deviation from the baseline (docs/order-entry-surface-parity.md)").toEqual(SEEDED);
+		});
+
+		it("drops all four on a route-driven market change, and a return starts from the defaults", () => {
+			testState.markets = [BTC_MARKET, CXMT_MARKET];
+			renderPage();
+			expect(realWorkspace(), "the real MainWorkspace is mounted, with its own effects").not.toBeNull();
+			seedDrafts();
+			testState.routeMarketName = CXMT_MARKET.name;
+			testState.pathname = "/trade/xyz:CXMT";
+			renderPage();
+			expect(probe, "the route alone moved to the new market (selection still BTC): all four are cleared").toEqual(
+				EMPTY,
+			);
+			testState.selectedMarket = CXMT_MARKET;
+			renderPage();
+			expect(probe, "the selection caught up with the route: still cleared").toEqual(EMPTY);
+			seedDrafts();
+			testState.routeMarketName = BTC_MARKET.name;
+			testState.pathname = "/trade/BTC";
+			renderPage();
+			expect(probe, "the route alone moved back to BTC (selection still the new market): all four are cleared").toEqual(
+				EMPTY,
+			);
+			testState.selectedMarket = BTC_MARKET;
+			renderPage();
+			act(() => draftActions.claimTpSlReturnContext("BTC|USDC"));
+			expect(probe, "back on the first market, a form claiming its context finds defaults, not the old drafts").toEqual(
+				EMPTY,
+			);
+		});
+
+		it("returns to the first market with defaults after a round trip with no edit on the way", () => {
+			testState.markets = [BTC_MARKET, CXMT_MARKET];
+			renderPage();
+			expect(realWorkspace(), "the real MainWorkspace is mounted, with its own effects").not.toBeNull();
+			seedDrafts();
+			testState.routeMarketName = CXMT_MARKET.name;
+			testState.pathname = "/trade/xyz:CXMT";
+			renderPage();
+			expect(probe, "the route alone moved to the new market: all four are cleared").toEqual(EMPTY);
+			testState.selectedMarket = CXMT_MARKET;
+			renderPage();
+			expect(probe, "the selection caught up with the route: still cleared").toEqual(EMPTY);
+			testState.routeMarketName = BTC_MARKET.name;
+			testState.pathname = "/trade/BTC";
+			renderPage();
+			expect(probe, "nothing was edited on the way: the route alone moving back to BTC finds defaults").toEqual(EMPTY);
+			testState.selectedMarket = BTC_MARKET;
+			renderPage();
+			act(() => draftActions.claimTpSlReturnContext("BTC|USDC"));
+			expect(probe, "the selection caught up and a form claimed the context: still the defaults").toEqual(EMPTY);
+		});
+
+		it("drops all four when the page unmounts and comes back on the same market", () => {
+			renderPage();
+			seedDrafts();
+			act(() => root.render(<div />));
+			act(() => root.render(<TradeTerminalPage />));
+			expect(probe).toEqual(EMPTY);
+		});
+
+		it("drops all four when the catalog error branch replaces the page content", () => {
+			renderPage();
+			seedDrafts();
+			testState.catalogState = catalogState({ status: "error", error: new Error("failed"), isStale: true });
+			testState.markets = [];
+			renderPage();
+			expect(container.querySelector('[data-testid="terminal-boot-error"]')).not.toBeNull();
+			testState.catalogState = catalogState();
+			testState.markets = [BTC_MARKET];
+			renderPage();
+			expect(probe).toEqual(EMPTY);
+		});
 	});
 });

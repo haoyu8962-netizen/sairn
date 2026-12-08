@@ -153,6 +153,7 @@ This file contains durable project instructions for coding agents. Read `agent.m
 - A limit or trigger price that is not on the market's tick is rejected in the form with a valid example, never rounded silently; at submission a limit price may only round toward the user's bound (down for a buy, up for a sell). A scale order is sized, valued and charged at the size-weighted average of its levels (`docs/order-entry-surface-parity.md`).
 - A perp entry's maximum size follows the margin its resting price reserves, in the form and in the execution guard alike; stop and take-profit orders on a funded account need neither free balance nor size headroom, as on the official terminal (`docs/order-entry-surface-parity.md`, 2026-10-31).
 - Order-entry content must not resize the desktop grid: Market/Limit, advanced-order fields and feedback adapt within the trading panel while chart, order-book and account boundaries, internal scrolling and user-selected grid geometry stay intact. The embedded mobile form must not own its own vertical scroll viewport, and market data must never drive measured height state.
+- The available-balance row wraps instead of truncating (its value and token sit in no truncating box) and is held at its height for the length of a size-slider gesture; every desktop action-feedback row renders above the order button; the TP/SL return unit and typed return live in the shared order-entry draft, and which operations keep or clear them is the retention table of `docs/order-entry-surface-parity.md`, 下单区稳定, which also lists the measured coverage and the open Scale-slack gap; `order-entry-stability-contract`, browser `order-entry-stability.pw.ts`).
 
 ## Confirmation surface contract
 
@@ -481,6 +482,8 @@ pnpm --dir apps/terminal exec vitest run \
   tests/mobile-trade-session-resolving.test.tsx \
   tests/trade-panel-session-resolving.test.tsx \
   tests/trade-panel-open-interest-cap.test.tsx \
+  src/lib/tests/order-entry-stability-contract.test.ts \
+  src/lib/tests/trade-form-tp-sl-remount-property.test.tsx \
   src/lib/tests/market-store-cross-window.test.ts
 
 # Confirmation surfaces (see docs/confirmation-surfaces.md)

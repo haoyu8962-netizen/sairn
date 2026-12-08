@@ -237,8 +237,11 @@ export function MobileTradeView({ active = true, className, embedded, sizeMode, 
 	const sizeSource = useOrderSizeSource();
 	const { setSizeSelection } = useOrderEntryActions();
 	const sizeInteractionRef = useRef(false);
+	const availableRowRef = useRef<HTMLButtonElement>(null);
+	const [availableRowHeldHeight, setAvailableRowHeldHeight] = useState<number | null>(null);
 	function handleSizeInteractionChange(active: boolean) {
 		sizeInteractionRef.current = active;
+		setAvailableRowHeldHeight(active ? (availableRowRef.current?.getBoundingClientRect().height ?? null) : null);
 		if (active) beginSizePercentGesture();
 		else endSizePercentGesture();
 	}
@@ -1014,6 +1017,8 @@ export function MobileTradeView({ active = true, className, embedded, sizeMode, 
 				/>
 
 				<MobileTradeAvailableView
+					ref={availableRowRef}
+					style={availableRowHeldHeight === null ? undefined : { height: availableRowHeldHeight, overflow: "hidden" }}
 					label={t`Available`}
 					title={maxSizeLabel}
 					value={formatAvailableBalance()}

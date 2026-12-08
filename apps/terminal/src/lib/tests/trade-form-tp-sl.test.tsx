@@ -4,7 +4,7 @@ import { act, createElement, Fragment } from "react";
 import type { Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { TradeFormTpSl } from "@/components/trade/tradebox/trade-form-tp-sl";
-import { useOrderEntryActions, useTpReturnInvalid } from "@/stores/use-order-entry-store";
+import { getOrderEntryDraftResetToken, useOrderEntryActions, useTpReturnInvalid } from "@/stores/use-order-entry-store";
 import { createI18nRoot } from "./harness/react";
 
 function findInput(container: HTMLElement, ariaLabel: string): HTMLInputElement {
@@ -31,7 +31,9 @@ async function chooseOtherUnit(container: HTMLElement, index = 0) {
 		trigger.click();
 		await Promise.resolve();
 	});
-	const option = Array.from(document.body.querySelectorAll<HTMLElement>('[role="option"]')).find(
+	const listbox = document.getElementById(trigger.getAttribute("aria-controls") ?? "");
+	if (!listbox) throw new Error("Missing return unit listbox");
+	const option = Array.from(listbox.querySelectorAll<HTMLElement>('[role="option"]')).find(
 		(candidate) => candidate.textContent !== previousUnit,
 	);
 	if (!option) throw new Error("Missing alternate return unit");
@@ -62,6 +64,8 @@ describe("TradeFormTpSl linked return inputs", () => {
 	});
 
 	afterEach(() => {
+		act(() => orderActions?.setOrderType("market"));
+		act(() => orderActions?.resetForm());
 		act(() => root.unmount());
 		container.remove();
 	});
@@ -363,6 +367,139 @@ describe("TradeFormTpSl linked return inputs", () => {
 		expect(toggle?.textContent).toBe("$");
 
 		act(() => orderActions.setSide("buy"));
+	});
+
+	it("keeps the return unit and typed return across a remount, as at the 1000/1001px breakpoint", async () => {
+		resetPrices();
+		await chooseOtherUnit(container);
+		changeInput(findInput(container, "Take profit return"), "10");
+		const tpPriceBefore = findInput(container, "Take Profit").value;
+		const before = [
+			container.querySelectorAll<HTMLButtonElement>('button[role="combobox"][aria-label$="return unit"]')[0]
+				?.textContent,
+			findInput(container, "Take profit return").value,
+			tpPriceBefore,
+		];
+		expect(before).toEqual(["$", "10", "105.00"]);
+
+		act(() => root.render(createElement(ActionsProbe)));
+		renderForm();
+		const after = [
+			container.querySelectorAll<HTMLButtonElement>('button[role="combobox"][aria-label$="return unit"]')[0]
+				?.textContent,
+			findInput(container, "Take profit return").value,
+			findInput(container, "Take Profit").value,
+		];
+		expect(after).toEqual(before);
+	});
+
+	it("keeps an invalid return draft blocked across a remount", () => {
+		resetPrices({ referencePrice: 80 });
+		changeInput(findInput(container, "Take profit return"), "0.01");
+		expect(tpReturnInvalidState).toBe(true);
+
+		act(() => root.render(createElement(ActionsProbe)));
+		expect(tpReturnInvalidState).toBe(false);
+		renderForm({ referencePrice: 80 });
+		expect(findInput(container, "Take profit return").value).toBe("0.01");
+		expect(tpReturnInvalidState).toBe(true);
+	});
+
+	function unitLabels(): (string | null)[] {
+		return Array.from(
+			container.querySelectorAll<HTMLButtonElement>('button[role="combobox"][aria-label$="return unit"]'),
+		).map((toggle) => toggle.textContent);
+	}
+
+	function unmountForm() {
+		act(() => root.render(createElement(ActionsProbe)));
+	}
+
+	it("drops the drafts when the quote asset changes and does not bring them back on return, as before", async () => {
+		resetPrices();
+		await chooseOtherUnit(container);
+		changeInput(findInput(container, "Take profit return"), "10");
+		expect([unitLabels()[0], findInput(container, "Take Profit").value]).toEqual(["$", "105.00"]);
+		renderForm({ quoteSymbol: "USDH" });
+		expect(unitLabels()[0]).toBe("%");
+		renderForm({ quoteSymbol: "USDC" });
+		expect([
+			unitLabels()[0],
+			findInput(container, "Take profit return").value,
+			findInput(container, "Take Profit").value,
+		]).toEqual(["%", "50", "105.00"]);
+	});
+
+	for (const hidden of ["twap", "scale", "stopMarket", "takeProfitLimit"] as const) {
+		it(`drops the drafts when ${hidden} hides TP/SL and does not bring them back, as before`, async () => {
+			act(() => orderActions.setTpSlEnabled(true));
+			resetPrices();
+			await chooseOtherUnit(container, 0);
+			await chooseOtherUnit(container, 1);
+			changeInput(findInput(container, "Stop loss return"), "0.");
+			expect(unitLabels()).toEqual(["$", "$"]);
+			unmountForm();
+			act(() => orderActions.setOrderType(hidden));
+			act(() => orderActions.setOrderType("market"));
+			act(() => orderActions.setTpSlEnabled(true));
+			renderForm();
+			expect(unitLabels()).toEqual(["%", "%"]);
+			expect(findInput(container, "Stop loss return").value).not.toBe("0.");
+		});
+	}
+
+	it("drops the drafts when Reduce Only clears TP/SL, as before", async () => {
+		act(() => orderActions.setTpSlEnabled(true));
+		resetPrices();
+		await chooseOtherUnit(container, 0);
+		await chooseOtherUnit(container, 1);
+		changeInput(findInput(container, "Stop loss return"), "0.");
+		unmountForm();
+		act(() => orderActions.setReduceOnly(true));
+		act(() => orderActions.setReduceOnly(false));
+		act(() => orderActions.setTpSlEnabled(true));
+		renderForm();
+		expect(unitLabels()).toEqual(["%", "%"]);
+		expect(findInput(container, "Stop loss return").value).not.toBe("0.");
+	});
+
+	it("counts a unit change as an edit, so an older reset token cannot clear it", async () => {
+		resetPrices();
+		const token = getOrderEntryDraftResetToken();
+		await chooseOtherUnit(container);
+		let reset = true;
+		act(() => {
+			reset = orderActions.resetFormIfCurrent(token);
+		});
+		expect(reset).toBe(false);
+		expect(unitLabels()[0]).toBe("$");
+	});
+
+	it("keeps each row's draft in its own slot across a remount", () => {
+		resetPrices();
+		changeInput(findInput(container, "Take profit return"), "10");
+		changeInput(findInput(container, "Stop loss return"), "0.");
+		unmountForm();
+		renderForm();
+		expect([findInput(container, "Take profit return").value, findInput(container, "Stop loss return").value]).toEqual([
+			"10",
+			"0.",
+		]);
+		expect(findInput(container, "Take Profit").value).toBe("101.00");
+	});
+
+	it("returns to the default unit when TP/SL is turned off and on again, as before", async () => {
+		act(() => orderActions.setTpSlEnabled(true));
+		resetPrices();
+		await chooseOtherUnit(container);
+		act(() => orderActions.setTpSlEnabled(false));
+		act(() => root.render(createElement(ActionsProbe)));
+		act(() => orderActions.setTpSlEnabled(true));
+		renderForm();
+		const toggle = container.querySelectorAll<HTMLButtonElement>(
+			'button[role="combobox"][aria-label$="return unit"]',
+		)[0];
+		expect(toggle?.textContent).toBe("%");
 	});
 
 	it("fails closed when builder collateral metadata is missing", () => {
