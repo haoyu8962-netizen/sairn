@@ -150,9 +150,50 @@ export function useAccountLedgerCsv() {
  * `?bigSizes=1` gives the xyz:SMALL2000 open orders nine-digit sizes (the samples of the 2026-12-07 audit), so the
  * open-orders Size and Original Size columns are measured with the widest amounts the audit used.
  */
+/**
+ * The fixture's exchange never answers, so a confirmed inline order change stays in flight and the open-orders tab
+ * stays in its modification lock. Nothing is signed or sent: the call only records itself.
+ */
+export function useExchange() {
+	return {
+		error: null,
+		isPending: false,
+		mutate: () => recordAction("exchange"),
+		mutateAsync: () => {
+			recordAction("exchange");
+			return new Promise<never>(() => {});
+		},
+		reset: () => {},
+	};
+}
+
+type OpenOrderLike ={ oid: number; timestamp: number; coin: string; sz: string; origSz: string };
+const repeatedOrders = new Map<number, OpenOrderLike[]>();
+
+/**
+ * `?orderCount=N` repeats the fixed open orders until there are N of them (new order ids, one minute apart), so the
+ * open-orders toolbar can be read with a one-, two- and three-digit order count.
+ */
+function repeatOrders(orders: OpenOrderLike[], count: number) {
+	const cached = repeatedOrders.get(count);
+	if (cached) return cached;
+	const repeated = Array.from({ length: count }, (_, index) => {
+		const order = orders[index % orders.length] as OpenOrderLike;
+		return { ...order, oid: 900_000 + index, timestamp: order.timestamp - index * 60_000 };
+	});
+	repeatedOrders.set(count, repeated);
+	return repeated;
+}
+
 export function useSubscription(method: string) {
 	const result = useTableSubscription(method);
-	if (method !== "openOrders" || new URLSearchParams(location.search).get("bigSizes") !== "1") return result;
+	const params = new URLSearchParams(location.search);
+	const orderCount = Number(params.get("orderCount") ?? 0);
+	if (method === "openOrders" && orderCount > 0) {
+		const data = result.data as { orders: OpenOrderLike[] };
+		return { ...result, data: { ...data, orders: repeatOrders(data.orders, orderCount) } };
+	}
+	if (method !== "openOrders" || params.get("bigSizes") !== "1") return result;
 	const data = result.data as { orders: { coin: string; sz: string; origSz: string }[] };
 	return {
 		...result,

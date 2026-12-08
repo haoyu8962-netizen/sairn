@@ -58,3 +58,32 @@
 - 单元：`mobile-account-transfers-layout`、`desktop-orders-cancel-all` 新增用例在改前失败、改后通过；`orders-table-visual-contract` 的网格字符串与 `loading-placeholder-contract` 的计数随改动更新（旧值不再成立，新值由同一断言和浏览器规格保证）。
 - 全量终端 Vitest：13,911 通过、3 失败，其中 `orders-table-visual-contract` 为本批改动所致、已更新；`mobile-agent-sync-modal` 单独重跑通过（负载）；`vite-development-cache` 沙盒内 `listen EPERM`，沙盒外单独重跑通过。
 - 构建：两种配对开关都通过包体预算，余量见最终报告；`build:lambda`、`check-lambda`、`node --check`、`test:cloudfront`（125/125）、`verify-chart-build` 通过。
+
+## 第二轮补充（复审前，追加）
+
+总控核对 `3ee4b3dd5` 后要求补齐首轮报告里写了「没有运行 / 没有查」的项。产品文件没有再改，构建与 Lambda 沿用 `3ee4b3dd5` 的读数；本轮只改了规格、夹具与文档。
+
+1. 干净的全量 Vitest：在 `3ee4b3dd5` 的代码上、沙盒外、`--maxWorkers=4`：858 个文件通过、1 个跳过；13,914 个用例通过、1 个跳过、0 失败。
+2. 工具栏不变量：委托数 1 / 9 / 99 / 999（夹具 `?orderCount=N`）× 未勾选 / 勾选一行 / 全选（1 条时只有两种）× 14 种语言 × 1440 / 1100 / 1001 / 最窄，共 16 个用例。前三个宽度溢出全为 0、位置不随勾选变化；最窄布局下溢出量逐格登记在 `NARROWEST_OVERFLOW`（读数表在 `docs/layout-integrity.md`）。在 `35cb02cbd` 的产品文件上同一用例的溢出量逐格相同，位置断言全部失败。
+3. 三个未跑的套件（`CI=1`）：`locale-dialogs` 2/2 通过；`mobile-trade-all-orders` 82/82 通过；`portfolio-overview` 3 通过 1 失败，失败项是 320px 中文 Portfolio 指标卡标题「手续费（吃单 / 挂单）」越出卡片内容盒 2.3px（8 处），把两份产品文件换回 `35cb02cbd` 后同一失败原样出现（8 处、同样读数），与本批改动无关，登记为后续事项。注意：`locale-dialogs` 的第一次运行与基线回退时间重叠，作废后在恢复的代码上重跑，上面是重跑结果。
+4. 修改锁定：夹具交易所改为永不返回（只记 `exchange`）。改 BTC 价格并确认后两个筛选器 `data-disabled`、Cancel all 禁用，位置不变；锁定时行复选框可勾选，勾选后 Type / Direction / Cancel all 不动，Cancel selected 禁用。基线上勾选后 Type / Direction 横移（用例失败）。读的代码：`isModifyLocked = modifyPhase !== "idle" || hasActiveModification`，本批没有改它和两个 `disabled={isModifyLocked}`。
+5. 折行与行高：ja / es / pt / fr / ru 方向文字两行，其余一行；所有行 60px，表体高 = 行数 × 60，总高与纵向滚动范围不变（四个宽度相同）。变异（行改 `min-h-[60px]`、方向行高 34px）后行高断言变红。
+6. 焦点顺序：规格新增 DOM（读屏）顺序与视觉顺序断言，原有 Tab 顺序断言保留。基线上视觉顺序断言失败；把 Cancel selected 的 JSX 挪到筛选器前（改 DOM 顺序）的变异下用例失败。另一种做法（改 DOM 顺序而不用 `order`）用脚本在 4 个组合下读：位置与现做法逐个相同，Tab 顺序变为 Cancel selected → Type → Direction → Cancel all。列入待运营方。
+7. 九位数数量：数量格 100px、截断 span 80 / 105；原始数量 84 / 104；英文与阿语相同，基线相同。与 12-07 补测「完整」的差异原因无法核对（补测脚本未入库），登记为基线读数。
+8. 手机 Transfers 导出按钮的 `disabled`：
+
+   | 状态 | 基线按钮位置 | 基线 `disabled` | 现在 | 现在 `disabled` |
+   | --- | --- | --- | --- | --- |
+   | 未连接 | 不渲染 | — | 不渲染 | — |
+   | 加载中 | 底部页脚 | `isExporting` | 顶部标题行 | `isExporting` |
+   | 出错 | 底部页脚 | `isExporting` | 顶部标题行 | `isExporting` |
+   | 刷新中 / 未确认为空 | 底部页脚 | `isExporting` | 顶部标题行 | `isExporting` |
+   | 确认为空 | 底部页脚 | `isExporting` | 顶部标题行 | `isExporting` |
+   | 有记录 | 顶部标题行 | `isExporting` | 顶部标题行 | `isExporting` |
+
+   `onClick`（`exportCsv()`）与 `aria-label` 在每种状态下也与基线相同；启用条件没有变化。
+9. 改了期望值的已有测试：
+   - `orders-table-visual-contract.test.ts`：网格轨道从 `…70px_60px_…_76px_88px` 改为 `…70px_72px_…_76px_76px`，因为它逐字钉住网格字符串，方向列与操作列的宽度变了旧串必然失败；新串仍由同一断言钉住，另由浏览器规格量实际宽度。
+   - `loading-placeholder-contract.test.ts`：`mobile-account-transfers-tab.tsx` 的 `animate-pulse` 计数 2 → 1，因为两个导出按钮合并成一个，图标只出现一次；登记理由「导出进行中的按钮图标，不是占位」仍然准确。
+   - 14 个 `.po` 各少一行：消息 `Export CSV` 的来源引用里，`src/components/trade/mobile/mobile-account-transfers-tab.tsx` 原来出现两次（页脚与标题行各一次），合并后只剩一次。
+- 门禁：`account-control-stability`（`CI=1 --fully-parallel --workers=2`）两轮各 46/46 通过，用时 624 s 与 645 s；`test:browser:account-tables` 16/16 通过（504 s）；`pnpm check`、`pnpm typecheck`、`git diff --check`、`memory:check`、`memory:test` 通过。

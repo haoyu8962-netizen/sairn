@@ -260,7 +260,9 @@ changes, not evidence that a build has been deployed or accepted on real devices
   on the side away from the filters); the phone Portfolio Transfers tab keeps Export CSV at the top of the tab while
   the history loads, fails, is empty or arrives, instead of jumping from the bottom to the top; and the open-orders
   Direction column shows labels such as `Close Short` in full in every language (longer translations wrap to a
-  second line), with the table's width unchanged.
+  second line inside the unchanged 60px row: Japanese, Spanish, Portuguese, French and Russian), with the table's
+  width and height unchanged. Keyboard focus in the open-orders toolbar still goes Type, Direction, Cancel selected,
+  Cancel all, so after the filters it moves back to Cancel selected, which now sits before them.
   The phone Account view's Deposit / Withdraw still move when the Perps ↔ Spot or Bridge row appears; that one waits
   for a design decision.
 - The PNL share dialog no longer shows a thin rectangular frame around the share card and its buttons.

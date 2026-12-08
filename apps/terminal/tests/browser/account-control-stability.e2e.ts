@@ -479,6 +479,23 @@ for (const toolbarCase of TOOLBAR_CASES) {
 			await page.keyboard.press("Tab");
 		}
 		expect.soft(order, "Tab order").toEqual(["type", "direction", "cancel-selected", "cancel-all"]);
+		// Reading order is the DOM order, which differs from the visual order on purpose (style-ui-guide, Account controls
+		// stay put): count, filters, selection count, Cancel selected, Cancel all.
+		const domOrder = await page.evaluate(() =>
+			[...(document.querySelector('[data-testid="orders-toolbar-actions"]')?.children ?? [])].map((child) => {
+				if (child.querySelector('[role="combobox"]')) return "filter";
+				if (child.tagName === "BUTTON") return "button";
+				return "text";
+			}),
+		);
+		expect.soft(domOrder, "reading order").toEqual(["text", "filter", "filter", "text", "button", "button"]);
+		const visualOrder = await page.evaluate((isRtl) => {
+			const children = [...(document.querySelector('[data-testid="orders-toolbar-actions"]')?.children ?? [])];
+			const labelled = children.map((child, index) => ({ index, x: child.getBoundingClientRect().x }));
+			labelled.sort((a, b) => (isRtl ? b.x - a.x : a.x - b.x));
+			return labelled.map((entry) => entry.index);
+		}, rtl);
+		expect.soft(visualOrder, "visual order (DOM indices from the inline start)").toEqual([0, 3, 4, 1, 2, 5]);
 	});
 }
 
@@ -495,6 +512,8 @@ const TABLE_MIN_WIDTH = 1280;
 /** Trigger Condition at the table's minimum width: 1280 − 40 padding − 11 × 12 gaps − the eleven fixed tracks (910). */
 const TRIGGER_WIDTH_AT_MIN = 198;
 const ACTIONS_COLUMN = 11;
+/** Every open-orders row is `h-[60px]`, before and after this change. */
+const ORDER_ROW_HEIGHT = 60;
 
 /**
  * Nine-digit sizes (`?bigSizes=1`, rows 4 and 5) are cut in Size and Original Size before and after this change: those
@@ -517,6 +536,7 @@ const BIG_SIZE_CUTS_RTL: Record<string, string[]> = {
 
 for (const width of DESKTOP_WIDTHS) {
 	test(`open-orders Direction column draws every label whole in every language (${width.name})`, async ({ page }) => {
+		const wrapped: string[] = [];
 		for (const locale of LOCALES) {
 			await openPage(page, `surface=desktop&locale=${locale}&bigSizes=1`, { width: width.width, height: 900 }, width.narrowest);
 			const tab = page.locator('[data-positions-tab="orders"]');
@@ -569,7 +589,43 @@ for (const width of DESKTOP_WIDTHS) {
 						.toEqual((locale === "ar" ? BIG_SIZE_CUTS_RTL : BIG_SIZE_CUTS)[`${row + 1}:${column + 1}`] ?? []);
 				}
 			}
+			// A wrapped Direction label stays inside the fixed 60px row: rows, header and body keep their height.
+			const heights = await page.evaluate(() => {
+				const table = document.querySelector('[data-panel="accountTable"] table') as HTMLElement;
+				const directionLines = [...table.querySelectorAll("tbody tr")].map((row) => {
+					const cell = row.children[3] as HTMLElement;
+					const range = document.createRange();
+					range.selectNodeContents(cell);
+					return new Set([...range.getClientRects()].map((rect) => Math.round(rect.top))).size;
+				});
+				return {
+					rows: [...table.querySelectorAll("tbody tr")].map((row) => row.getBoundingClientRect().height),
+					tbody: (table.querySelector("tbody") as HTMLElement).getBoundingClientRect().height,
+					maxDirectionLines: Math.max(...directionLines),
+				};
+			});
+			expect.soft(new Set(heights.rows), `${locale}: row heights`).toEqual(new Set([ORDER_ROW_HEIGHT]));
+			expect.soft(heights.tbody, `${locale}: body height`).toBeCloseTo(ORDER_ROW_HEIGHT * rowCount, 0);
+			expect.soft(heights.maxDirectionLines, `${locale}: Direction lines`).toBeLessThanOrEqual(2);
+			wrapped.push(`${locale} ${heights.maxDirectionLines}`);
+			if (locale === "en" || locale === "ar") {
+				const sizeSpans = await page.evaluate(() =>
+					[5, 6].map((column) => {
+						const row = [...document.querySelectorAll('[data-panel="accountTable"] tbody tr')].find((candidate) =>
+							candidate.textContent?.includes("123,456,789.123"),
+						) as HTMLElement;
+						const cell = row.children[column - 1] as HTMLElement;
+						const span = [...cell.querySelectorAll("span")].find((candidate) =>
+							getComputedStyle(candidate).textOverflow.includes("ellipsis"),
+						);
+						if (!span) return `col ${column} cell ${cell.clientWidth} no truncating span`;
+						return `col ${column} cell ${cell.clientWidth} span ${span.clientWidth}/${span.scrollWidth} «${span.textContent}»`;
+					}),
+				);
+				test.info().annotations.push({ type: `${locale} nine-digit sizes`, description: sizeSpans.join("; ") });
+			}
 		}
+		test.info().annotations.push({ type: "Direction lines per language", description: wrapped.join(", ") });
 	});
 }
 
@@ -713,4 +769,154 @@ for (const width of DESKTOP_WIDTHS.slice(0, 3)) {
 			expect.soft(sameBox(after, before), `${from} → ${to}: desktop Export CSV`).toBe(true);
 		}
 	});
+}
+
+// ---------------------------------------------------------------------------------------------------------------
+// Modification lock: while an inline price change is being sent (the fixture's exchange never answers), the filters
+// are disabled exactly as before, and neither they nor Cancel all move when a row is then selected.
+
+test("open-orders toolbar keeps its place and its disabled filters while a modification is in flight (1440, en)", async ({
+	page,
+}) => {
+	await openPage(page, "surface=desktop&locale=en", { width: 1440, height: 900 });
+	await page.locator('[data-positions-tab="orders"]').click();
+	const rows = page.locator('[data-panel="accountTable"] tbody tr');
+	await expect(rows).toHaveCount(8);
+	await settle(page);
+	const toolbar = page.getByTestId("orders-toolbar-actions");
+	const filters = toolbar.getByRole("combobox");
+	await expect(filters).toHaveCount(2);
+	for (const filter of await filters.all()) await expect(filter).not.toHaveAttribute("data-disabled", /.*/);
+	const rest = await readToolbar(page);
+
+	await page.getByRole("button", { name: "Edit BTC order price" }).first().click();
+	const input = page.getByRole("textbox", { name: "Edit BTC order price" });
+	await input.fill("95001");
+	await page.getByRole("button", { name: "Confirm order price change" }).click();
+	for (const filter of await filters.all()) await expect(filter).toHaveAttribute("data-disabled", /.*/);
+	await settle(page);
+	const locked = await readToolbar(page, rest);
+	expect.soft(sameBox(locked.type, rest.type), "locked: Type").toBe(true);
+	expect.soft(sameBox(locked.direction, rest.direction), "locked: Direction").toBe(true);
+	expect.soft(sameBox(locked.cancelAll, rest.cancelAll), "locked: Cancel all").toBe(true);
+	expect.soft(await toolbar.getByRole("button", { name: "Cancel all orders" }).isDisabled(), "locked: Cancel all disabled").toBe(true);
+
+	const checkbox = rows.nth(1).getByRole("checkbox");
+	const selectable = await checkbox.isEnabled();
+	test.info().annotations.push({ type: "row checkbox while locked", description: selectable ? "enabled" : "disabled" });
+	if (selectable) {
+		await checkbox.click();
+		await expect(checkbox).toHaveAttribute("aria-checked", "true");
+		await settle(page);
+		const selected = await readToolbar(page, rest);
+		expect.soft(sameBox(selected.type, rest.type), "locked and selected: Type").toBe(true);
+		expect.soft(sameBox(selected.direction, rest.direction), "locked and selected: Direction").toBe(true);
+		expect.soft(sameBox(selected.cancelAll, rest.cancelAll), "locked and selected: Cancel all").toBe(true);
+		expect.soft(selected.underType, "locked and selected: control at Type's place").toBe("same");
+		expect
+			.soft(await toolbar.getByRole("button", { name: "Cancel selected orders" }).isDisabled(), "Cancel selected disabled")
+			.toBe(true);
+		for (const filter of await filters.all()) await expect(filter).toHaveAttribute("data-disabled", /.*/);
+	}
+	// The one call is the confirmed price change reaching the fixture's exchange, which never answers.
+	expect(await page.evaluate(() => window.__accountControl?.actions())).toEqual(["exchange"]);
+});
+
+// ---------------------------------------------------------------------------------------------------------------
+// Open-orders toolbar invariant: Type, Direction and Cancel all depend on the order count's digits and the language,
+// never on how many rows are selected.
+
+const ORDER_COUNTS = [1, 9, 99, 999] as const;
+type Selection = "one" | "all";
+
+/**
+ * How far the toolbar overflows the narrowest account table's header with rows selected (px, macOS Chrome,
+ * 2026-12-08), per language, order count and selection. Waiting for an operator decision: 待运营方：最窄账户表工具栏溢出
+ * (docs/layout-integrity.md, 账户面板与账户页签的控件位置). Compared within NARROWEST_OVERFLOW_TOLERANCE on macOS; a cell
+ * that stops overflowing or overflows by another amount fails and asks for this table to be updated. Absent = 0.
+ */
+const NARROWEST_OVERFLOW: Partial<Record<Locale, Partial<Record<`${(typeof ORDER_COUNTS)[number]}:${Selection}`, number>>>> = {
+	en: { "9:one": 3.3, "9:all": 3.3, "99:one": 10.5, "99:all": 17.1, "999:one": 17.7, "999:all": 30.9 },
+	ja: { "9:one": 54.5, "9:all": 54.5, "99:one": 61.8, "99:all": 68.3, "999:one": 68.9, "999:all": 82.1, "1:one": 54.5 },
+	id: { "9:one": 28.7, "9:all": 28.7, "99:one": 35.9, "99:all": 42.5, "999:one": 43.1, "999:all": 56.3, "1:one": 28.7 },
+	es: { "9:one": 100.3, "9:all": 100.3, "99:one": 107.5, "99:all": 114.0, "999:one": 114.6, "999:all": 127.8, "1:one": 87.8 },
+	pt: { "9:one": 78.2, "9:all": 78.2, "99:one": 85.4, "99:all": 92.0, "999:one": 92.6, "999:all": 105.8, "1:one": 76.0 },
+	fr: { "9:one": 56.9, "9:all": 56.9, "99:one": 64.1, "99:all": 70.7, "999:one": 71.3, "999:all": 84.5, "1:one": 51.0 },
+	tr: { "999:all": 13.1 },
+	ru: { "9:one": 80.5, "9:all": 80.5, "99:one": 87.7, "99:all": 94.3, "999:one": 94.9, "999:all": 108.1, "1:one": 67.0 },
+};
+const NARROWEST_OVERFLOW_TOLERANCE = 1;
+
+for (const width of DESKTOP_WIDTHS) {
+	for (const orderCount of ORDER_COUNTS) {
+		test(`open-orders toolbar ignores the selection for ${orderCount} orders in every language (${width.name})`, async ({
+			page,
+		}) => {
+			const readings: string[] = [];
+			for (const locale of LOCALES) {
+				await openPage(
+					page,
+					`surface=desktop&locale=${locale}&orderCount=${orderCount}`,
+					{ width: width.width, height: 900 },
+					width.narrowest,
+				);
+				const tab = page.locator('[data-positions-tab="orders"]');
+				await tab.click();
+				const rows = page.locator('[data-panel="accountTable"] tbody tr');
+				await expect(rows).toHaveCount(orderCount);
+				await settle(page);
+				const rtl = locale === "ar";
+				const shifted = (box: Box, overflow: number) => ({ ...box, x: box.x + (rtl ? -overflow : overflow) });
+				const rest = await readToolbar(page);
+				expect.soft(rest.overflow, `${locale}: fits at rest`).toBe(0);
+				const states: [Selection, () => Promise<void>][] = [
+					[
+						"one",
+						async () => {
+							const checkbox = rows.nth(0).getByRole("checkbox");
+							await checkbox.click();
+							await expect(checkbox).toHaveAttribute("aria-checked", "true");
+						},
+					],
+					[
+						"all",
+						async () => {
+							const all = page.locator('[data-panel="accountTable"] thead').getByRole("checkbox");
+							await all.click();
+							await expect(all).toHaveAttribute("aria-checked", "true");
+						},
+					],
+				];
+				const cells: string[] = [];
+				// With a single order, ticking it already selects all; the header would then clear the selection.
+				for (const [selection, act] of orderCount === 1 ? states.slice(0, 1) : states) {
+					await act();
+					await settle(page);
+					const reading = await readToolbar(page, rest);
+					cells.push(`${selection} ${reading.overflow.toFixed(1)}`);
+					const label = `${locale} ${orderCount} orders, ${selection}`;
+					expect.soft(sameBox(reading.type, shifted(rest.type, reading.overflow)), `${label}: Type`).toBe(true);
+					expect
+						.soft(sameBox(reading.direction, shifted(rest.direction, reading.overflow)), `${label}: Direction`)
+						.toBe(true);
+					expect
+						.soft(sameBox(reading.cancelAll, shifted(rest.cancelAll, reading.overflow)), `${label}: Cancel all`)
+						.toBe(true);
+					if (!width.narrowest) {
+						expect.soft(reading.overflow, `${label}: fits`).toBe(0);
+					} else if (ON_MAC) {
+						const expected = NARROWEST_OVERFLOW[locale]?.[`${orderCount}:${selection}`] ?? 0;
+						expect
+							.soft(
+								Math.abs(reading.overflow - expected),
+								`${label}: overflow ${reading.overflow.toFixed(1)}px, registered ${expected}px; update NARROWEST_OVERFLOW`,
+							)
+							.toBeLessThanOrEqual(NARROWEST_OVERFLOW_TOLERANCE);
+					}
+				}
+				readings.push(`${locale}: ${cells.join(", ")}`);
+			}
+			test.info().annotations.push({ type: "overflow", description: readings.join("; ") });
+		});
+	}
 }
