@@ -46,15 +46,6 @@ export const PRE_IPO_TERMS: readonly PreIpoTerms[] = [
 		earlySettlementOnNotice: true,
 		earlySettlementSource: ENTROPY_NO_IPO_RESOLUTION,
 	},
-	{
-		coin: "io:ANTH",
-		valuationPerPriceUsd: "1000000000",
-		unitSource: ENTROPY_UNIT,
-		scheduledSettlement: "2028-08-18",
-		settlementSource: ENTROPY_ASSETS,
-		earlySettlementOnNotice: true,
-		earlySettlementSource: ENTROPY_NO_IPO_RESOLUTION,
-	},
 ];
 
 export interface PreIpoDocumentation {
@@ -64,18 +55,9 @@ export interface PreIpoDocumentation {
 	source: DeployerSource;
 }
 
-// XYZ lists OURA in its Pre-IPO specification index, not in the general one the terminal links. It
-// references one share of the company. XYZ converts a Pre-IPO market to a standard equity perpetual after the
-// IPO, which fails `markets:snapshot --check` until this entry and the snapshot are updated in a reviewed
-// commit: JIO converted after its 2026-10-28 listing and was removed on 2026-11-04; ANT was removed on
-// 2026-11-20, when the exchange already classified xyz:ANT as a stock while the index still showed it Live on
-// its anticipated listing date that day. On 2026-11-20 the index showed OURA Live with an anticipated listing
-// date of 2026-10-02 and a grace period ending 2026-12-01.
-const XYZ_PRE_IPO_INDEX: DeployerSource = {
-	url: "https://docs.trade.xyz/perpetuals/specifications-and-schedules/pre-ipo-specification-index",
-	readOn: "2026-11-20",
-};
-
-export const PRE_IPO_DOCS: readonly PreIpoDocumentation[] = [
-	{ coin: "xyz:OURA", quotedPerShare: true, source: XYZ_PRE_IPO_INDEX },
-];
+// XYZ converts a Pre-IPO market to a standard equity perpetual after the IPO, which fails
+// `markets:snapshot --check` until its entry and the snapshot are updated in a reviewed commit: JIO converted
+// after its 2026-10-28 listing and was removed on 2026-11-04; ANT was removed on 2026-11-20; OURA, quoted per
+// share in XYZ's Pre-IPO specification index, was delisted and removed on 2026-12-08, when io:ANTH was also
+// reclassified from preipo to stocks and left the Pre-IPO terms above.
+export const PRE_IPO_DOCS: readonly PreIpoDocumentation[] = [];

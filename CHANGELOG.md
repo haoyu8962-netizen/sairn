@@ -95,6 +95,9 @@ changes, not evidence that a build has been deployed or accepted on real devices
 
 ### Changed
 
+- Website: the home page no longer features Anthropic (`io:ANTH`), which the exchange now lists as a stock
+  perpetual rather than a Pre-IPO market; OpenAI is the only Pre-IPO market named in the hero. The website is
+  served from a new hosting account after the previous one became unreachable on 2026-12-08.
 - Phone order receipts (orders, closes, cancels and other tasks with a market) now float over the header row
   instead of opening a lane below it, so the page no longer moves down and back when a receipt appears and
   leaves. While a receipt is shown, the header buttons it covers (menu, address, language, settings) cannot be

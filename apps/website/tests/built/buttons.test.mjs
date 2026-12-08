@@ -6,6 +6,7 @@ import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import test from "node:test";
 import { fileURLToPath } from "node:url";
+import { FEATURED_MARKETS } from "../../src/config/featured-markets.ts";
 import { byName, closest, findAll, hasAttr, normalizedText, parseHtml } from "./html.mjs";
 
 const DIST = resolve(dirname(fileURLToPath(import.meta.url)), "../../dist");
@@ -70,7 +71,8 @@ test("the home page's named buttons keep their copy, variant, size and arrow", (
 	const browse = buttons.find((element) => normalizedText(element) === "Browse markets");
 	assert.equal(browse.attrs.href, "#markets");
 	const heroChips = findAll(home, (element) => TERMINAL_LINK(element) && element.attrs.href.endsWith("utm_content=hero_market"));
-	assert.ok(heroChips.length >= 2);
+	assert.equal(heroChips.length, FEATURED_MARKETS.filter((market) => market.hero).length, "one chip per hero market");
+	assert.ok(heroChips.length >= 1);
 	for (const chip of heroChips) assert.deepEqual(classesOf(chip), ["btn", "btn-secondary", "btn-sm"]);
 	const trade = findAll(home, (element) => TERMINAL_LINK(element) && /utm_content=markets_(?!preipo)/.test(element.attrs.href));
 	assert.ok(trade.length >= 20);

@@ -6,6 +6,7 @@ import { readFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { after, before, test } from "node:test";
 import { fileURLToPath } from "node:url";
+import { FEATURED_MARKETS } from "../../src/config/featured-markets.ts";
 import { launch, openPage } from "./browser.mjs";
 
 const FIXTURES = resolve(dirname(fileURLToPath(import.meta.url)), "../fixtures");
@@ -46,7 +47,7 @@ test("G-01: moving ticker mirror links receive pointer clicks while staying hidd
 		assert.equal(state.inert, false, "mirror list must not use inert, which blocks pointer clicks");
 		assert.equal(state.ariaHidden, "true", "mirror list stays hidden from screen readers");
 		assert.equal(state.display, "flex", "mirror list displays while moving");
-		assert.ok(state.linkCount >= 10);
+		assert.equal(state.linkCount, FEATURED_MARKETS.length, "one mirror card per featured market");
 		assert.equal(state.allNegativeTabindex, true, "mirror links stay out of keyboard Tab order");
 		assert.equal(state.allHaveHref, true);
 
