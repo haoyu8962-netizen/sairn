@@ -1,0 +1,24 @@
+---
+import Ltr from "@/components/Ltr.astro";
+import type { TextPart } from "@/lib/markets/dictionary";
+
+interface Props {
+	parts: readonly TextPart[];
+	/** Parameters rendered as plain text; every other parameter (codes, amounts, rates, counts, dates) is isolated. */
+	plain?: readonly string[];
+	/**
+	 * Parameters that are a fee multiplier (×N): isolated inside an element marked data-fee-factor that holds the
+	 * multiplier and nothing else, the one place the R5 check allows a multiplier (tests/markets-html-rules.mjs).
+	 */
+	factors?: readonly string[];
+}
+
+const { parts, plain = ["name", "deployer", "deployers", "brand", "category", "referent"], factors = [] } = Astro.props;
+---
+
+{parts.map((part) =>
+	"text" in part ? part.text
+	: plain.includes(part.param) ? part.value
+	: factors.includes(part.param) ? <span data-fee-factor><Ltr>{part.value}</Ltr></span>
+	: <Ltr>{part.value}</Ltr>,
+)}

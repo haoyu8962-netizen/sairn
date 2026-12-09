@@ -260,7 +260,7 @@ test("Pre-IPO rows show EntropyIO's implied valuation from the recorded answers"
 });
 
 test("a Pre-IPO input quoted per share shows its mark price with the basis and no valuation", async () => {
-	// No listed Pre-IPO market is quoted per share since XYZ delisted OURA (2026-12-08), so the built page's
+	// No listed Pre-IPO market is quoted per share since xyz:OURA left the snapshot (2026-12-05), so the built page's
 	// Pre-IPO input is rewritten to that basis; the row and card markup and the recorded answer are real.
 	const html = withInputs((input) => (input.coin === PRE_IPO_COIN ? { ...input, quoteBasis: "per-share", valuationPerPriceUsd: null } : null));
 	const page = await boot((dex) => ok(dex), { html });

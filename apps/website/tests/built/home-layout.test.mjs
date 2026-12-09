@@ -58,15 +58,24 @@ test("the header has the logo lockup, the five anchors and Open terminal, with n
 	const logo = findAll(header, (element) => element.name === "img" && element.attrs["data-brand-logo"] === "lockup")[0];
 	assert.ok(logo && Number(logo.attrs.height) >= 24, "horizontal logo at least 24px");
 	const anchors = findAll(header, (element) => element.name === "a" && (element.attrs.href ?? "").startsWith("/#"));
+	// Once the market directory /markets/ is built (work package D), it takes the place of the "Markets" anchor
+	// (src/components/Nav.astro), so the header never shows "Markets" twice; the other four anchors stay.
+	const directory = FILES.includes("markets/index.html");
 	assert.deepEqual(
 		anchors.map((anchor) => [normalizedText(anchor), anchor.attrs.href]),
 		[
-			["Markets", "/#markets"],
+			...(directory ? [] : [["Markets", "/#markets"]]),
 			["Features", "/#features"],
 			["Fees", "/#fees"],
 			["Security", "/#security"],
 			["FAQ", "/#faq"],
 		],
+	);
+	const directoryLinks = findAll(header, (element) => element.name === "a" && element.attrs.href === "/markets/");
+	assert.deepEqual(
+		directoryLinks.map((link) => normalizedText(link)),
+		directory ? ["Markets"] : [],
+		"the header links /markets/ as Markets exactly when the directory is built",
 	);
 	const cta = findAll(header, TERMINAL_LINK);
 	assert.equal(cta.length, 1);
@@ -170,8 +179,11 @@ test("the build ships only the Plex Sans and Plex Mono latin fonts and preloads 
 		assert.match(rule, /unicode-range:U\+0000-00FF,/, "latin subset only");
 		assert.equal(rule.match(/@font-face/g)?.length, 1, "no generated fallback face (astro.config.mjs explains why)");
 	}
-	// Glyphs outside the latin files (→, ▲▼) keep coming from the same system fonts as before the Fonts API.
-	assert.match(sansFaces, /--font-plex-sans:"IBM Plex Sans Variable-\w+","IBM Plex Sans",ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-serif;/);
+	// Glyphs outside the latin files (→, ▲▼) keep coming from the same system fonts as before the Fonts API: the
+	// generic families moved from the Fonts API's variable into --font-sans (src/styles/locale-fonts.css), so that
+	// each page language's system fonts can come before them; the English stack is the same list as before.
+	assert.match(sansFaces, /--font-plex-sans:"IBM Plex Sans Variable-\w+","IBM Plex Sans";/);
+	assert.match(css, /:root\{--font-sans:var\(--font-plex-sans\), ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif\}/);
 	assert.match(monoFaces, /--font-plex-mono:"IBM Plex Mono-\w+",ui-monospace,"SF Mono",Menlo,Consolas,monospace;/);
 
 	const preloads = findAll(HOME, (element) => element.name === "link" && element.attrs.rel === "preload");

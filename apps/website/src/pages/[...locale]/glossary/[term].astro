@@ -1,0 +1,31 @@
+---
+import LearnContentPage from "@/components/LearnContentPage.astro";
+import { contentPaths, viewContext } from "@/lib/learn/routes";
+import { pageView, termSetOf } from "@/lib/learn/view";
+import { definedTermSchema } from "@/lib/structured-data/learn";
+import type { ResolvedPage } from "@/lib/publication/types";
+
+export function getStaticPaths() {
+	return contentPaths("glossary", "term");
+}
+
+interface Props {
+	page: ResolvedPage;
+}
+
+const { page } = Astro.props;
+const context = await viewContext();
+const view = pageView(page, context);
+const jsonLd = [
+	definedTermSchema({
+		name: view.title,
+		description: view.description,
+		path: view.path,
+		lang: view.lang,
+		aliases: view.aliasNames,
+		termSet: termSetOf(context.publication, view.locale),
+	}),
+];
+---
+
+<LearnContentPage view={view} jsonLd={jsonLd} kind="glossary" />

@@ -1,0 +1,59 @@
+---
+// Arabic mixed-direction test page (work package F, deliverable 6). Never part of the site: only
+// tests/fixtures/bidi/build.mjs injects it, into a throwaway build with WEBSITE_FIXTURES=1. It mixes contract codes,
+// numbers, percentages, a formula, a date and an amount with Arabic text, inline, in a table, in a list and in a
+// heading. The "isolated" half wraps each left-to-right value in the shared <Ltr> component (shared contract §12);
+// the "control" half prints the same values without it, so the browser test can show that its assertions fail
+// when the isolation is missing. The Arabic sentences are test text, not site copy.
+import Ltr from "@/components/Ltr.astro";
+
+const VALUES = {
+	contract: "xyz:TSM",
+	funding: "-0.0125%",
+	formula: "0.045% + 0.025% = 0.07%",
+	date: "2026-11-29 14:00 UTC",
+	amount: "1,250.00 USDC",
+};
+const VARIANTS = ["isolated", "control"] as const;
+---
+
+<html lang="ar" dir="rtl" data-bidi-fixture="ar-mixed">
+	<head>
+		<meta charset="utf-8" />
+		<meta name="robots" content="noindex, nofollow" />
+		<title>اختبار اتجاه النص</title>
+		<style>
+			body { font: 16px/1.6 sans-serif; margin: 24px; width: 960px; }
+			p, li, h2, td, th { white-space: nowrap; }
+			table { border-collapse: collapse; }
+			th, td { padding: 4px 16px; border: 1px solid #999; }
+		</style>
+	</head>
+	<body>
+		{VARIANTS.map((variant) => {
+			const value = (name: keyof typeof VALUES) => (
+				<span data-ltr-case={name}>{variant === "isolated" ? <Ltr>{VALUES[name]}</Ltr> : VALUES[name]}</span>
+			);
+			return (
+				<section data-variant={variant}>
+					<h2 data-position="heading">عقد {value("contract")} بتاريخ {value("date")}</h2>
+					<p data-position="inline">
+						سعر التمويل الحالي {value("funding")} للعقد {value("contract")} والمبلغ {value("amount")}.
+					</p>
+					<table data-position="table">
+						<thead>
+							<tr><th>العقد</th><th>التمويل</th><th>التاريخ</th></tr>
+						</thead>
+						<tbody>
+							<tr><td>{value("contract")}</td><td>{value("funding")}</td><td>{value("date")}</td></tr>
+						</tbody>
+					</table>
+					<ul data-position="list">
+						<li><span data-label>الرسوم:</span> {value("formula")}</li>
+						<li><span data-label>المبلغ:</span> {value("amount")}</li>
+					</ul>
+				</section>
+			);
+		})}
+	</body>
+</html>
