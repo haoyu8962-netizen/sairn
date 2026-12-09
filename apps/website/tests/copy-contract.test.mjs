@@ -50,11 +50,21 @@ test("website copy follows the plan's wording rules (R2, R3, R5, R9, R12)", () =
 	assert.deepEqual(violations, []);
 });
 
+// Articles and fact tables (src/content/) are read line by line and at CJK full stops: their front matter, JSON
+// strings and Chinese text have no ". " between sentences, so a whole file read as one sentence fails as soon as
+// an article about cross margin has a section on HIP-3 (learn/cross-vs-isolated-margin, 2026-12-09). A line or a
+// sentence that names both still fails. Site copy keeps the plain split: its sentences wrap across lines.
+function contentLines(file, text) {
+	return file.startsWith("src/content/") ? text.split(/\n+|(?<=[。！？；])/) : [text];
+}
+
 test("HIP-3 copy never puts those markets on cross margin (R5)", () => {
 	const violations = [];
 	for (const { file, text } of SOURCES) {
-		for (const sentence of hip3CrossMarginSentences(text)) {
-			violations.push(`${file}: "${sentence.trim().slice(0, 120)}"`);
+		for (const part of contentLines(file, text)) {
+			for (const sentence of hip3CrossMarginSentences(part)) {
+				violations.push(`${file}: "${sentence.trim().slice(0, 120)}"`);
+			}
 		}
 	}
 	assert.deepEqual(violations, [], HIP3_CROSS_MARGIN.reason);
