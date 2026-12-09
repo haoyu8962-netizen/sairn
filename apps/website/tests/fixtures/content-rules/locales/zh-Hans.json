@@ -1,0 +1,15 @@
+{
+	"locale": "zh-Hans",
+	"source": "Test fixture written by work package F to exercise the loader and the checker; not the real Simplified Chinese list.",
+	"entries": [
+		{
+			"id": "zh-hans.fixture.invest-in",
+			"rule": "R2",
+			"pattern": "投资于|买入?[^。，；\\s]{0,8}股票",
+			"flags": "u",
+			"positive": ["你可以投资于这家公司。", "在这里买特斯拉股票。"],
+			"negative": ["这些合约不是股份，不给予所有权。"],
+			"why": "a perpetual is not an investment in the company, and no stock is bought"
+		}
+	]
+}

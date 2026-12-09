@@ -1,0 +1,17 @@
+{
+	"key": "learn/fixture-c-twin",
+	"revision": 1,
+	"criticalChangedInRevision": 1,
+	"facts": [
+		{
+			"id": "F1",
+			"critical": true,
+			"checkedOn": "2026-01-01",
+			"validUntil": "2026-01-01",
+			"anchors": [
+				"basics"
+			],
+			"dependsOn": []
+		}
+	]
+}

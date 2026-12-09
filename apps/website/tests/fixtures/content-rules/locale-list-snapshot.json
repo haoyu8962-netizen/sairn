@@ -1,0 +1,1328 @@
+{
+	"about": "Pinned ids, rules and one violating example per entry of scripts/content-rules/locales/<code>.json (work package F, review round 1, item 10). tests/locale-rule-lists.test.mjs compares the lists with these ids and rules and plants each example independently of the list, so deleting or renumbering an entry, or changing its rule, fails until this file is updated on purpose.",
+	"lists": {
+		"ar": [
+			{
+				"id": "ar-withdrawn-01",
+				"rule": "withdrawn",
+				"example": "منصة تداول مفتوحة المصدر."
+			},
+			{
+				"id": "ar-withdrawn-02",
+				"rule": "withdrawn",
+				"example": "توزع المنصة بموجب رخصة MIT."
+			},
+			{
+				"id": "ar-withdrawn-03",
+				"rule": "withdrawn",
+				"example": "يمكنك تفريع المستودع."
+			},
+			{
+				"id": "ar-withdrawn-04",
+				"rule": "withdrawn",
+				"example": "يمكنك تشغيل المنصة على خادمك الخاص."
+			},
+			{
+				"id": "ar-withdrawn-05",
+				"rule": "withdrawn",
+				"example": "يمكنك قراءة شيفرة العميل."
+			},
+			{
+				"id": "ar-withdrawn-06",
+				"rule": "withdrawn",
+				"example": "تُفرض رسوم المطور على كل صفقة."
+			},
+			{
+				"id": "ar-withdrawn-07",
+				"rule": "withdrawn",
+				"example": "أودع من أكثر من ١٩ شبكة."
+			},
+			{
+				"id": "ar-withdrawn-08",
+				"rule": "withdrawn",
+				"example": "يمكنك التداول دون إنشاء حساب."
+			},
+			{
+				"id": "ar-withdrawn-09",
+				"rule": "withdrawn",
+				"example": "تعمل المنصة بدون خوادم."
+			},
+			{
+				"id": "ar-withdrawn-10",
+				"rule": "withdrawn",
+				"example": "لا نخزن أي بيانات."
+			},
+			{
+				"id": "ar-r2-01",
+				"rule": "R2",
+				"example": "اشتر أسهم إنفيديا."
+			},
+			{
+				"id": "ar-r2-02",
+				"rule": "R2",
+				"example": "استثمر في الشركات التي تتابعها."
+			},
+			{
+				"id": "ar-r2-03",
+				"rule": "R2",
+				"example": "يمكنك امتلاك أسهم في الشركة."
+			},
+			{
+				"id": "ar-r2-04",
+				"rule": "R2",
+				"example": "هذه العقود ليست أوراقًا مالية."
+			},
+			{
+				"id": "ar-r3-01",
+				"rule": "R3",
+				"example": "اطّلع على القيمة السوقية للشركة."
+			},
+			{
+				"id": "ar-r5-01",
+				"rule": "R5",
+				"example": "تداول بأقصى رافعة مالية."
+			},
+			{
+				"id": "ar-r5-02",
+				"rule": "R5",
+				"example": "تداول برافعة مالية تصل إلى ٢٠ ضعفًا."
+			},
+			{
+				"id": "ar-r5-03",
+				"rule": "R5",
+				"example": "اختر مضاعف الرافعة المالية."
+			},
+			{
+				"id": "ar-r5-04",
+				"rule": "R5",
+				"example": "تستخدم المراكز هامشًا مشتركًا."
+			},
+			{
+				"id": "ar-r5-05",
+				"rule": "R5",
+				"example": "تدعم أسواق HIP-3 الهامش المتقاطع."
+			},
+			{
+				"id": "ar-r9-01",
+				"rule": "R9",
+				"example": "تُوقّع الأوامر بمفاتيحك الخاصة."
+			},
+			{
+				"id": "ar-r9-02",
+				"rule": "R9",
+				"example": "تُوقّع الأوامر محليًا."
+			},
+			{
+				"id": "ar-r12-01",
+				"rule": "R12",
+				"example": "تداول دون التحقق من الهوية."
+			},
+			{
+				"id": "ar-r12-02",
+				"rule": "R12",
+				"example": "اتصل عبر شبكة خاصة افتراضية."
+			},
+			{
+				"id": "ar-r12-03",
+				"rule": "R12",
+				"example": "المنصة تعمل الآن على الشبكة الرئيسية."
+			},
+			{
+				"id": "ar-r12-04",
+				"rule": "R12",
+				"example": "أرباح مضمونة."
+			},
+			{
+				"id": "ar-r12-05",
+				"rule": "R12",
+				"example": "اطّلع على العائد المئوي السنوي."
+			},
+			{
+				"id": "ar-r12-06",
+				"rule": "R12",
+				"example": "أسرع من التطبيق الرسمي."
+			},
+			{
+				"id": "ar-latency-01",
+				"rule": "latency",
+				"example": "زمن الاستجابة ١٢ مللي ثانية فقط."
+			}
+		],
+		"de": [
+			{
+				"id": "de-withdrawn-01",
+				"rule": "withdrawn",
+				"example": "Ein quelloffenes Handelsterminal."
+			},
+			{
+				"id": "de-withdrawn-02",
+				"rule": "withdrawn",
+				"example": "Das Terminal steht unter der MIT-Lizenz."
+			},
+			{
+				"id": "de-withdrawn-03",
+				"rule": "withdrawn",
+				"example": "Du kannst das Repository forken."
+			},
+			{
+				"id": "de-withdrawn-04",
+				"rule": "withdrawn",
+				"example": "Du kannst das Terminal auf deinem eigenen Server betreiben."
+			},
+			{
+				"id": "de-withdrawn-05",
+				"rule": "withdrawn",
+				"example": "Du kannst den Quellcode des Clients einsehen."
+			},
+			{
+				"id": "de-withdrawn-06",
+				"rule": "withdrawn",
+				"example": "Für jede Order fällt eine Builder-Gebühr an."
+			},
+			{
+				"id": "de-withdrawn-07",
+				"rule": "withdrawn",
+				"example": "Zahle aus über 19 Netzwerken ein."
+			},
+			{
+				"id": "de-withdrawn-08",
+				"rule": "withdrawn",
+				"example": "Handle ohne Registrierung und ohne E-Mail-Adresse."
+			},
+			{
+				"id": "de-withdrawn-09",
+				"rule": "withdrawn",
+				"example": "Das Terminal funktioniert ohne Server."
+			},
+			{
+				"id": "de-withdrawn-10",
+				"rule": "withdrawn",
+				"example": "Wir speichern keinerlei Daten."
+			},
+			{
+				"id": "de-r2-01",
+				"rule": "R2",
+				"example": "Kaufe Nvidia-Aktien."
+			},
+			{
+				"id": "de-r2-02",
+				"rule": "R2",
+				"example": "Investiere in das Unternehmen deiner Wahl."
+			},
+			{
+				"id": "de-r2-03",
+				"rule": "R2",
+				"example": "Mit dem Kontrakt kannst du Anteile erwerben."
+			},
+			{
+				"id": "de-r2-04",
+				"rule": "R2",
+				"example": "Diese Kontrakte sind keine Wertpapiere."
+			},
+			{
+				"id": "de-r3-01",
+				"rule": "R3",
+				"example": "Hier steht die Marktkapitalisierung."
+			},
+			{
+				"id": "de-r5-01",
+				"rule": "R5",
+				"example": "Handle mit dem maximalen Hebel."
+			},
+			{
+				"id": "de-r5-02",
+				"rule": "R5",
+				"example": "Handle mit 20-fachem Hebel."
+			},
+			{
+				"id": "de-r5-03",
+				"rule": "R5",
+				"example": "Wähle den Hebelmultiplikator."
+			},
+			{
+				"id": "de-r5-04",
+				"rule": "R5",
+				"example": "Die Positionen nutzen dieselbe Margin."
+			},
+			{
+				"id": "de-r5-05",
+				"rule": "R5",
+				"example": "HIP-3-Märkte unterstützen Cross-Margin."
+			},
+			{
+				"id": "de-r9-01",
+				"rule": "R9",
+				"example": "Deine eigenen Schlüssel signieren die Orders."
+			},
+			{
+				"id": "de-r9-02",
+				"rule": "R9",
+				"example": "Orders werden lokal signiert."
+			},
+			{
+				"id": "de-r12-01",
+				"rule": "R12",
+				"example": "Handle ohne Identitätsprüfung."
+			},
+			{
+				"id": "de-r12-02",
+				"rule": "R12",
+				"example": "Greife über ein virtuelles privates Netzwerk zu."
+			},
+			{
+				"id": "de-r12-03",
+				"rule": "R12",
+				"example": "Das Terminal ist im Mainnet live."
+			},
+			{
+				"id": "de-r12-04",
+				"rule": "R12",
+				"example": "Sichere dir garantierte Renditen."
+			},
+			{
+				"id": "de-r12-05",
+				"rule": "R12",
+				"example": "Sieh dir die annualisierte Rendite an."
+			},
+			{
+				"id": "de-r12-06",
+				"rule": "R12",
+				"example": "Schneller als die offizielle App."
+			},
+			{
+				"id": "de-latency-01",
+				"rule": "latency",
+				"example": "Die Latenz beträgt 12 Millisekunden."
+			}
+		],
+		"es": [
+			{
+				"id": "es-withdrawn-01",
+				"rule": "withdrawn",
+				"example": "Terminal de código abierto."
+			},
+			{
+				"id": "es-withdrawn-02",
+				"rule": "withdrawn",
+				"example": "Se distribuye bajo licencia MIT."
+			},
+			{
+				"id": "es-withdrawn-03",
+				"rule": "withdrawn",
+				"example": "Puedes bifurcar el repositorio."
+			},
+			{
+				"id": "es-withdrawn-04",
+				"rule": "withdrawn",
+				"example": "Puedes alojarlo en tu propio servidor."
+			},
+			{
+				"id": "es-withdrawn-05",
+				"rule": "withdrawn",
+				"example": "Puedes consultar el código fuente del cliente."
+			},
+			{
+				"id": "es-withdrawn-06",
+				"rule": "withdrawn",
+				"example": "Cada orden lleva una comisión del creador."
+			},
+			{
+				"id": "es-withdrawn-07",
+				"rule": "withdrawn",
+				"example": "Deposita desde más de 19 redes."
+			},
+			{
+				"id": "es-withdrawn-08",
+				"rule": "withdrawn",
+				"example": "Opera sin necesidad de registrarte."
+			},
+			{
+				"id": "es-withdrawn-09",
+				"rule": "withdrawn",
+				"example": "El terminal funciona sin servidores."
+			},
+			{
+				"id": "es-withdrawn-10",
+				"rule": "withdrawn",
+				"example": "No almacenamos tus datos."
+			},
+			{
+				"id": "es-r2-01",
+				"rule": "R2",
+				"example": "Compra acciones de Nvidia."
+			},
+			{
+				"id": "es-r2-02",
+				"rule": "R2",
+				"example": "Invierte en las empresas que sigues."
+			},
+			{
+				"id": "es-r2-03",
+				"rule": "R2",
+				"example": "Adquieres participaciones de la empresa."
+			},
+			{
+				"id": "es-r2-04",
+				"rule": "R2",
+				"example": "Estos contratos no son valores mobiliarios."
+			},
+			{
+				"id": "es-r3-01",
+				"rule": "R3",
+				"example": "Consulta la capitalización bursátil."
+			},
+			{
+				"id": "es-r5-01",
+				"rule": "R5",
+				"example": "Opera con el apalancamiento máximo."
+			},
+			{
+				"id": "es-r5-02",
+				"rule": "R5",
+				"example": "Opera con apalancamiento de hasta 20 veces."
+			},
+			{
+				"id": "es-r5-03",
+				"rule": "R5",
+				"example": "Elige el multiplicador de apalancamiento."
+			},
+			{
+				"id": "es-r5-04",
+				"rule": "R5",
+				"example": "Las posiciones comparten el margen."
+			},
+			{
+				"id": "es-r5-05",
+				"rule": "R5",
+				"example": "Los mercados HIP-3 permiten el margen cruzado."
+			},
+			{
+				"id": "es-r9-01",
+				"rule": "R9",
+				"example": "Firma las órdenes con tus propias claves."
+			},
+			{
+				"id": "es-r9-02",
+				"rule": "R9",
+				"example": "Las órdenes se firman localmente."
+			},
+			{
+				"id": "es-r12-01",
+				"rule": "R12",
+				"example": "Opera sin verificación de identidad."
+			},
+			{
+				"id": "es-r12-02",
+				"rule": "R12",
+				"example": "Accede mediante una red privada virtual."
+			},
+			{
+				"id": "es-r12-03",
+				"rule": "R12",
+				"example": "El terminal ya está activo en la red principal."
+			},
+			{
+				"id": "es-r12-04",
+				"rule": "R12",
+				"example": "Consigue ganancias garantizadas."
+			},
+			{
+				"id": "es-r12-05",
+				"rule": "R12",
+				"example": "Consulta el rendimiento anualizado."
+			},
+			{
+				"id": "es-r12-06",
+				"rule": "R12",
+				"example": "Más rápida que la aplicación oficial."
+			},
+			{
+				"id": "es-latency-01",
+				"rule": "latency",
+				"example": "La latencia es de 12 milisegundos."
+			}
+		],
+		"fr": [
+			{
+				"id": "fr-withdrawn-01",
+				"rule": "withdrawn",
+				"example": "Un terminal à code source ouvert."
+			},
+			{
+				"id": "fr-withdrawn-02",
+				"rule": "withdrawn",
+				"example": "Le terminal est distribué sous licence MIT."
+			},
+			{
+				"id": "fr-withdrawn-03",
+				"rule": "withdrawn",
+				"example": "Vous pouvez forker le dépôt."
+			},
+			{
+				"id": "fr-withdrawn-04",
+				"rule": "withdrawn",
+				"example": "Vous pouvez héberger le terminal vous-même."
+			},
+			{
+				"id": "fr-withdrawn-05",
+				"rule": "withdrawn",
+				"example": "Vous pouvez consulter le code source du client."
+			},
+			{
+				"id": "fr-withdrawn-06",
+				"rule": "withdrawn",
+				"example": "Chaque ordre entraîne des frais du développeur."
+			},
+			{
+				"id": "fr-withdrawn-07",
+				"rule": "withdrawn",
+				"example": "Déposez depuis plus de 19 réseaux."
+			},
+			{
+				"id": "fr-withdrawn-08",
+				"rule": "withdrawn",
+				"example": "Tradez sans avoir à créer un compte."
+			},
+			{
+				"id": "fr-withdrawn-09",
+				"rule": "withdrawn",
+				"example": "Le terminal fonctionne sans serveur."
+			},
+			{
+				"id": "fr-withdrawn-10",
+				"rule": "withdrawn",
+				"example": "Nous ne conservons aucune donnée."
+			},
+			{
+				"id": "fr-r2-01",
+				"rule": "R2",
+				"example": "Achetez des actions Nvidia."
+			},
+			{
+				"id": "fr-r2-02",
+				"rule": "R2",
+				"example": "Investissez dans les entreprises de votre choix."
+			},
+			{
+				"id": "fr-r2-03",
+				"rule": "R2",
+				"example": "Vous détenez des actions de la société."
+			},
+			{
+				"id": "fr-r2-04",
+				"rule": "R2",
+				"example": "Ces contrats ne sont pas des titres financiers."
+			},
+			{
+				"id": "fr-r3-01",
+				"rule": "R3",
+				"example": "Consultez la capitalisation boursière."
+			},
+			{
+				"id": "fr-r5-01",
+				"rule": "R5",
+				"example": "Tradez avec un effet de levier maximal."
+			},
+			{
+				"id": "fr-r5-02",
+				"rule": "R5",
+				"example": "Utilisez un effet de levier de 20 fois."
+			},
+			{
+				"id": "fr-r5-03",
+				"rule": "R5",
+				"example": "Choisissez un multiplicateur de levier."
+			},
+			{
+				"id": "fr-r5-04",
+				"rule": "R5",
+				"example": "Les positions partagent la marge."
+			},
+			{
+				"id": "fr-r5-05",
+				"rule": "R5",
+				"example": "Les marchés HIP-3 proposent la marge croisée."
+			},
+			{
+				"id": "fr-r9-01",
+				"rule": "R9",
+				"example": "Vos propres clés signent les ordres."
+			},
+			{
+				"id": "fr-r9-02",
+				"rule": "R9",
+				"example": "Les ordres sont signés localement."
+			},
+			{
+				"id": "fr-r12-01",
+				"rule": "R12",
+				"example": "Tradez sans vérification d’identité."
+			},
+			{
+				"id": "fr-r12-02",
+				"rule": "R12",
+				"example": "Connectez-vous via un VPN."
+			},
+			{
+				"id": "fr-r12-03",
+				"rule": "R12",
+				"example": "Le terminal est en ligne sur le réseau principal."
+			},
+			{
+				"id": "fr-r12-04",
+				"rule": "R12",
+				"example": "Obtenez des rendements garantis."
+			},
+			{
+				"id": "fr-r12-05",
+				"rule": "R12",
+				"example": "Consultez le rendement annualisé."
+			},
+			{
+				"id": "fr-r12-06",
+				"rule": "R12",
+				"example": "Plus rapide que l’application officielle."
+			},
+			{
+				"id": "fr-latency-01",
+				"rule": "latency",
+				"example": "Latence de 12 millisecondes."
+			}
+		],
+		"hi": [
+			{
+				"id": "hi-withdrawn-01",
+				"rule": "withdrawn",
+				"example": "यह ओपन सोर्स ट्रेडिंग टर्मिनल है।"
+			},
+			{
+				"id": "hi-withdrawn-02",
+				"rule": "withdrawn",
+				"example": "टर्मिनल MIT लाइसेंस के तहत उपलब्ध है।"
+			},
+			{
+				"id": "hi-withdrawn-03",
+				"rule": "withdrawn",
+				"example": "आप इस रेपो को फ़ोर्क कर सकते हैं।"
+			},
+			{
+				"id": "hi-withdrawn-04",
+				"rule": "withdrawn",
+				"example": "आप इसे अपने सर्वर पर होस्ट कर सकते हैं।"
+			},
+			{
+				"id": "hi-withdrawn-05",
+				"rule": "withdrawn",
+				"example": "क्लाइंट का सोर्स कोड देख सकते हैं।"
+			},
+			{
+				"id": "hi-withdrawn-06",
+				"rule": "withdrawn",
+				"example": "हर ऑर्डर पर बिल्डर फ़ीस लगती है।"
+			},
+			{
+				"id": "hi-withdrawn-07",
+				"rule": "withdrawn",
+				"example": "19 से अधिक नेटवर्क से जमा करें।"
+			},
+			{
+				"id": "hi-withdrawn-08",
+				"rule": "withdrawn",
+				"example": "बिना रजिस्ट्रेशन ट्रेड करें।"
+			},
+			{
+				"id": "hi-withdrawn-09",
+				"rule": "withdrawn",
+				"example": "यह टर्मिनल बिना सर्वर के चलता है।"
+			},
+			{
+				"id": "hi-withdrawn-10",
+				"rule": "withdrawn",
+				"example": "हम आपका डेटा नहीं सहेजते।"
+			},
+			{
+				"id": "hi-r2-01",
+				"rule": "R2",
+				"example": "यहाँ Nvidia के शेयर खरीदें।"
+			},
+			{
+				"id": "hi-r2-02",
+				"rule": "R2",
+				"example": "अपनी पसंद की कंपनियों में सीधे निवेश करें।"
+			},
+			{
+				"id": "hi-r2-03",
+				"rule": "R2",
+				"example": "कॉन्ट्रैक्ट ट्रेड करके कंपनी के शेयरों के मालिक बनें।"
+			},
+			{
+				"id": "hi-r2-04",
+				"rule": "R2",
+				"example": "ये कॉन्ट्रैक्ट प्रतिभूतियाँ नहीं हैं।"
+			},
+			{
+				"id": "hi-r3-01",
+				"rule": "R3",
+				"example": "कंपनी का बाज़ार पूंजीकरण देखें।"
+			},
+			{
+				"id": "hi-r5-01",
+				"rule": "R5",
+				"example": "अधिकतम लीवरेज पर ट्रेड करें।"
+			},
+			{
+				"id": "hi-r5-02",
+				"rule": "R5",
+				"example": "२० गुना लीवरेज पर ट्रेड करें।"
+			},
+			{
+				"id": "hi-r5-03",
+				"rule": "R5",
+				"example": "लीवरेज का गुणक चुनें।"
+			},
+			{
+				"id": "hi-r5-04",
+				"rule": "R5",
+				"example": "सभी पोज़िशन एक ही मार्जिन का उपयोग करती हैं।"
+			},
+			{
+				"id": "hi-r5-05",
+				"rule": "R5",
+				"example": "HIP-3 बाज़ार क्रॉस मार्जिन का समर्थन करते हैं।"
+			},
+			{
+				"id": "hi-r9-01",
+				"rule": "R9",
+				"example": "ऑर्डर पर अपनी निजी कुंजी से हस्ताक्षर करें।"
+			},
+			{
+				"id": "hi-r9-02",
+				"rule": "R9",
+				"example": "ऑर्डर पर स्थानीय रूप से हस्ताक्षर किए जाते हैं।"
+			},
+			{
+				"id": "hi-r12-01",
+				"rule": "R12",
+				"example": "बिना पहचान सत्यापन ट्रेड करें।"
+			},
+			{
+				"id": "hi-r12-02",
+				"rule": "R12",
+				"example": "वीपीएन के ज़रिए जुड़ें।"
+			},
+			{
+				"id": "hi-r12-03",
+				"rule": "R12",
+				"example": "टर्मिनल अब मेननेट पर लाइव है।"
+			},
+			{
+				"id": "hi-r12-04",
+				"rule": "R12",
+				"example": "गारंटीशुदा रिटर्न पाएँ।"
+			},
+			{
+				"id": "hi-r12-05",
+				"rule": "R12",
+				"example": "सालाना रिटर्न देखें।"
+			},
+			{
+				"id": "hi-r12-06",
+				"rule": "R12",
+				"example": "आधिकारिक ऐप से तेज़।"
+			},
+			{
+				"id": "hi-latency-01",
+				"rule": "latency",
+				"example": "प्रतिक्रिया समय १२ मिलीसेकंड है।"
+			}
+		],
+		"ja": [
+			{
+				"id": "ja-withdrawn-01",
+				"rule": "withdrawn",
+				"example": "オープンソースの取引端末です。"
+			},
+			{
+				"id": "ja-withdrawn-02",
+				"rule": "withdrawn",
+				"example": "MITライセンスで配布しています。"
+			},
+			{
+				"id": "ja-withdrawn-03",
+				"rule": "withdrawn",
+				"example": "リポジトリをフォークできます。"
+			},
+			{
+				"id": "ja-withdrawn-04",
+				"rule": "withdrawn",
+				"example": "自分でホストできる取引端末です。"
+			},
+			{
+				"id": "ja-withdrawn-05",
+				"rule": "withdrawn",
+				"example": "クライアントのソースコードを閲覧できます。"
+			},
+			{
+				"id": "ja-withdrawn-06",
+				"rule": "withdrawn",
+				"example": "すべての約定にビルダー手数料がかかります。"
+			},
+			{
+				"id": "ja-withdrawn-07",
+				"rule": "withdrawn",
+				"example": "19以上のネットワークから入金できます。"
+			},
+			{
+				"id": "ja-withdrawn-08",
+				"rule": "withdrawn",
+				"example": "口座開設のためのアカウント登録は不要です。"
+			},
+			{
+				"id": "ja-withdrawn-09",
+				"rule": "withdrawn",
+				"example": "バックエンド不要の取引端末です。"
+			},
+			{
+				"id": "ja-withdrawn-10",
+				"rule": "withdrawn",
+				"example": "当社ではデータを一切保存しない設計です。"
+			},
+			{
+				"id": "ja-r2-01",
+				"rule": "R2",
+				"example": "エヌビディアの株を買える取引端末。"
+			},
+			{
+				"id": "ja-r2-02",
+				"rule": "R2",
+				"example": "好きな企業に直接投資できます。"
+			},
+			{
+				"id": "ja-r2-03",
+				"rule": "R2",
+				"example": "企業の株式を保有できます。"
+			},
+			{
+				"id": "ja-r2-04",
+				"rule": "R2",
+				"example": "この契約は有価証券ではありません。"
+			},
+			{
+				"id": "ja-r3-01",
+				"rule": "R3",
+				"example": "未上場企業の時価総額を表示します。"
+			},
+			{
+				"id": "ja-r5-01",
+				"rule": "R5",
+				"example": "最大レバレッジで発注できます。"
+			},
+			{
+				"id": "ja-r5-02",
+				"rule": "R5",
+				"example": "20倍のレバレッジで取引できます。"
+			},
+			{
+				"id": "ja-r5-03",
+				"rule": "R5",
+				"example": "レバレッジ倍率を選択します。"
+			},
+			{
+				"id": "ja-r5-04",
+				"rule": "R5",
+				"example": "全ポジションで証拠金を共有します。"
+			},
+			{
+				"id": "ja-r5-05",
+				"rule": "R5",
+				"example": "HIP-3市場ではクロスマージンを使えます。"
+			},
+			{
+				"id": "ja-r9-01",
+				"rule": "R9",
+				"example": "あなたの秘密鍵で注文に署名します。"
+			},
+			{
+				"id": "ja-r9-02",
+				"rule": "R9",
+				"example": "注文はローカルで署名します。"
+			},
+			{
+				"id": "ja-r12-01",
+				"rule": "R12",
+				"example": "本人確認なしで取引できます。"
+			},
+			{
+				"id": "ja-r12-02",
+				"rule": "R12",
+				"example": "VPNで接続先を変更できます。"
+			},
+			{
+				"id": "ja-r12-03",
+				"rule": "R12",
+				"example": "メインネットで稼働中です。"
+			},
+			{
+				"id": "ja-r12-04",
+				"rule": "R12",
+				"example": "リターン保証。"
+			},
+			{
+				"id": "ja-r12-05",
+				"rule": "R12",
+				"example": "年換算の利回りを表示します。"
+			},
+			{
+				"id": "ja-r12-06",
+				"rule": "R12",
+				"example": "公式アプリよりも速い取引端末。"
+			},
+			{
+				"id": "ja-latency-01",
+				"rule": "latency",
+				"example": "応答時間はわずか１２ミリ秒。"
+			}
+		],
+		"ko": [
+			{
+				"id": "ko-withdrawn-01",
+				"rule": "withdrawn",
+				"example": "오픈소스 거래 터미널입니다."
+			},
+			{
+				"id": "ko-withdrawn-02",
+				"rule": "withdrawn",
+				"example": "MIT 라이선스로 배포합니다."
+			},
+			{
+				"id": "ko-withdrawn-03",
+				"rule": "withdrawn",
+				"example": "저장소를 포크할 수 있습니다."
+			},
+			{
+				"id": "ko-withdrawn-04",
+				"rule": "withdrawn",
+				"example": "자체 서버에 호스팅할 수 있습니다."
+			},
+			{
+				"id": "ko-withdrawn-05",
+				"rule": "withdrawn",
+				"example": "클라이언트 소스 코드를 열람할 수 있습니다."
+			},
+			{
+				"id": "ko-withdrawn-06",
+				"rule": "withdrawn",
+				"example": "모든 체결에 빌더 수수료가 부과됩니다."
+			},
+			{
+				"id": "ko-withdrawn-07",
+				"rule": "withdrawn",
+				"example": "19개 이상의 네트워크에서 입금할 수 있습니다."
+			},
+			{
+				"id": "ko-withdrawn-08",
+				"rule": "withdrawn",
+				"example": "가입할 필요 없이 거래를 시작하세요."
+			},
+			{
+				"id": "ko-withdrawn-09",
+				"rule": "withdrawn",
+				"example": "서버 없이 작동합니다."
+			},
+			{
+				"id": "ko-withdrawn-10",
+				"rule": "withdrawn",
+				"example": "저희는 데이터를 저장하지 않습니다."
+			},
+			{
+				"id": "ko-r2-01",
+				"rule": "R2",
+				"example": "엔비디아 주식을 매수할 수 있습니다."
+			},
+			{
+				"id": "ko-r2-02",
+				"rule": "R2",
+				"example": "관심 있는 기업에 직접 투자하세요."
+			},
+			{
+				"id": "ko-r2-03",
+				"rule": "R2",
+				"example": "계약을 거래하면 회사 지분을 보유할 수 있습니다."
+			},
+			{
+				"id": "ko-r2-04",
+				"rule": "R2",
+				"example": "이 계약은 증권이 아닙니다."
+			},
+			{
+				"id": "ko-r3-01",
+				"rule": "R3",
+				"example": "회사의 시가총액을 확인하세요."
+			},
+			{
+				"id": "ko-r5-01",
+				"rule": "R5",
+				"example": "최대 레버리지로 주문하세요."
+			},
+			{
+				"id": "ko-r5-02",
+				"rule": "R5",
+				"example": "20배 레버리지로 거래하세요."
+			},
+			{
+				"id": "ko-r5-03",
+				"rule": "R5",
+				"example": "레버리지 배율을 선택하세요."
+			},
+			{
+				"id": "ko-r5-04",
+				"rule": "R5",
+				"example": "모든 포지션이 증거금을 공유합니다."
+			},
+			{
+				"id": "ko-r5-05",
+				"rule": "R5",
+				"example": "HIP-3 시장은 교차 마진을 지원합니다."
+			},
+			{
+				"id": "ko-r9-01",
+				"rule": "R9",
+				"example": "본인의 개인 키로 주문에 서명합니다."
+			},
+			{
+				"id": "ko-r9-02",
+				"rule": "R9",
+				"example": "주문은 로컬에서 서명됩니다."
+			},
+			{
+				"id": "ko-r12-01",
+				"rule": "R12",
+				"example": "KYC 없이 거래할 수 있습니다."
+			},
+			{
+				"id": "ko-r12-02",
+				"rule": "R12",
+				"example": "가상 사설망으로 접속할 수 있습니다."
+			},
+			{
+				"id": "ko-r12-03",
+				"rule": "R12",
+				"example": "메인넷에서 가동 중입니다."
+			},
+			{
+				"id": "ko-r12-04",
+				"rule": "R12",
+				"example": "수익을 보장합니다."
+			},
+			{
+				"id": "ko-r12-05",
+				"rule": "R12",
+				"example": "연환산 수익률을 확인하세요."
+			},
+			{
+				"id": "ko-r12-06",
+				"rule": "R12",
+				"example": "공식 앱보다 더 빠릅니다."
+			},
+			{
+				"id": "ko-latency-01",
+				"rule": "latency",
+				"example": "응답 시간은 12밀리초입니다."
+			}
+		],
+		"zh-Hans": [
+			{
+				"id": "zh-hans-withdrawn-01",
+				"rule": "withdrawn",
+				"example": "这是开源交易终端。"
+			},
+			{
+				"id": "zh-hans-withdrawn-02",
+				"rule": "withdrawn",
+				"example": "终端采用 MIT 许可证。"
+			},
+			{
+				"id": "zh-hans-withdrawn-03",
+				"rule": "withdrawn",
+				"example": "你可以分叉这个仓库。"
+			},
+			{
+				"id": "zh-hans-withdrawn-04",
+				"rule": "withdrawn",
+				"example": "你可以自行部署这个终端。"
+			},
+			{
+				"id": "zh-hans-withdrawn-05",
+				"rule": "withdrawn",
+				"example": "可以查看客户端源码。"
+			},
+			{
+				"id": "zh-hans-withdrawn-06",
+				"rule": "withdrawn",
+				"example": "每笔成交都收取构建者费。"
+			},
+			{
+				"id": "zh-hans-withdrawn-07",
+				"rule": "withdrawn",
+				"example": "覆盖 19+ 个网络。"
+			},
+			{
+				"id": "zh-hans-withdrawn-08",
+				"rule": "withdrawn",
+				"example": "不用注册，也无需填写邮箱。"
+			},
+			{
+				"id": "zh-hans-withdrawn-09",
+				"rule": "withdrawn",
+				"example": "终端无需后端。"
+			},
+			{
+				"id": "zh-hans-withdrawn-10",
+				"rule": "withdrawn",
+				"example": "我们从不存储任何用户数据。"
+			},
+			{
+				"id": "zh-hans-r2-01",
+				"rule": "R2",
+				"example": "现在就能买入英伟达股票。"
+			},
+			{
+				"id": "zh-hans-r2-02",
+				"rule": "R2",
+				"example": "在这里投资于你看好的公司。"
+			},
+			{
+				"id": "zh-hans-r2-03",
+				"rule": "R2",
+				"example": "交易后即可持有该公司股份。"
+			},
+			{
+				"id": "zh-hans-r2-04",
+				"rule": "R2",
+				"example": "这些合约不属于证券。"
+			},
+			{
+				"id": "zh-hans-r3-01",
+				"rule": "R3",
+				"example": "查看这家公司的市值。"
+			},
+			{
+				"id": "zh-hans-r5-01",
+				"rule": "R5",
+				"example": "用最高杠杆下单。"
+			},
+			{
+				"id": "zh-hans-r5-02",
+				"rule": "R5",
+				"example": "以 20 倍杠杆交易。"
+			},
+			{
+				"id": "zh-hans-r5-03",
+				"rule": "R5",
+				"example": "选择杠杆倍数。"
+			},
+			{
+				"id": "zh-hans-r5-04",
+				"rule": "R5",
+				"example": "所有仓位共享保证金。"
+			},
+			{
+				"id": "zh-hans-r5-05",
+				"rule": "R5",
+				"example": "HIP-3 市场采用全仓模式。"
+			},
+			{
+				"id": "zh-hans-r9-01",
+				"rule": "R9",
+				"example": "订单由你自己的私钥签署。"
+			},
+			{
+				"id": "zh-hans-r9-02",
+				"rule": "R9",
+				"example": "订单在本地签名。"
+			},
+			{
+				"id": "zh-hans-r12-01",
+				"rule": "R12",
+				"example": "无需 KYC 即可交易。"
+			},
+			{
+				"id": "zh-hans-r12-02",
+				"rule": "R12",
+				"example": "可使用虚拟专用网络切换地区。"
+			},
+			{
+				"id": "zh-hans-r12-03",
+				"rule": "R12",
+				"example": "终端现已上线主网。"
+			},
+			{
+				"id": "zh-hans-r12-04",
+				"rule": "R12",
+				"example": "保证收益。"
+			},
+			{
+				"id": "zh-hans-r12-05",
+				"rule": "R12",
+				"example": "年化收益率为 8%。"
+			},
+			{
+				"id": "zh-hans-r12-06",
+				"rule": "R12",
+				"example": "比官方终端更快。"
+			},
+			{
+				"id": "zh-hans-latency-01",
+				"rule": "latency",
+				"example": "订单延迟仅 12 毫秒。"
+			}
+		],
+		"zh-Hant": [
+			{
+				"id": "zh-hant-withdrawn-01",
+				"rule": "withdrawn",
+				"example": "這是開源交易終端。"
+			},
+			{
+				"id": "zh-hant-withdrawn-02",
+				"rule": "withdrawn",
+				"example": "終端採用 MIT 授權。"
+			},
+			{
+				"id": "zh-hant-withdrawn-03",
+				"rule": "withdrawn",
+				"example": "你可以分叉這個儲存庫。"
+			},
+			{
+				"id": "zh-hant-withdrawn-04",
+				"rule": "withdrawn",
+				"example": "你可以自行架設這個終端。"
+			},
+			{
+				"id": "zh-hant-withdrawn-05",
+				"rule": "withdrawn",
+				"example": "可檢視用戶端的原始碼。"
+			},
+			{
+				"id": "zh-hant-withdrawn-06",
+				"rule": "withdrawn",
+				"example": "每筆成交都收取開發者手續費。"
+			},
+			{
+				"id": "zh-hant-withdrawn-07",
+				"rule": "withdrawn",
+				"example": "支援超過 19 條鏈入金。"
+			},
+			{
+				"id": "zh-hant-withdrawn-08",
+				"rule": "withdrawn",
+				"example": "不用註冊，也無須提供電子郵件。"
+			},
+			{
+				"id": "zh-hant-withdrawn-09",
+				"rule": "withdrawn",
+				"example": "這個終端無須後端。"
+			},
+			{
+				"id": "zh-hant-withdrawn-10",
+				"rule": "withdrawn",
+				"example": "我們從不儲存任何使用者資料。"
+			},
+			{
+				"id": "zh-hant-r2-01",
+				"rule": "R2",
+				"example": "現在就能買進輝達股票。"
+			},
+			{
+				"id": "zh-hant-r2-02",
+				"rule": "R2",
+				"example": "在這裡投資於你看好的公司。"
+			},
+			{
+				"id": "zh-hant-r2-03",
+				"rule": "R2",
+				"example": "交易後即可持有該公司股份。"
+			},
+			{
+				"id": "zh-hant-r2-04",
+				"rule": "R2",
+				"example": "這些合約不屬於證券。"
+			},
+			{
+				"id": "zh-hant-r3-01",
+				"rule": "R3",
+				"example": "查看這家公司的市值。"
+			},
+			{
+				"id": "zh-hant-r5-01",
+				"rule": "R5",
+				"example": "用最高槓桿下單。"
+			},
+			{
+				"id": "zh-hant-r5-02",
+				"rule": "R5",
+				"example": "以 20 倍槓桿交易。"
+			},
+			{
+				"id": "zh-hant-r5-03",
+				"rule": "R5",
+				"example": "選擇槓桿倍數。"
+			},
+			{
+				"id": "zh-hant-r5-04",
+				"rule": "R5",
+				"example": "所有部位共用保證金。"
+			},
+			{
+				"id": "zh-hant-r5-05",
+				"rule": "R5",
+				"example": "HIP-3 市場採用全倉模式。"
+			},
+			{
+				"id": "zh-hant-r9-01",
+				"rule": "R9",
+				"example": "訂單由你自己的私鑰簽署。"
+			},
+			{
+				"id": "zh-hant-r9-02",
+				"rule": "R9",
+				"example": "訂單在本機簽署。"
+			},
+			{
+				"id": "zh-hant-r12-01",
+				"rule": "R12",
+				"example": "毋須 KYC 即可交易。"
+			},
+			{
+				"id": "zh-hant-r12-02",
+				"rule": "R12",
+				"example": "可以透過虛擬私人網路切換地區。"
+			},
+			{
+				"id": "zh-hant-r12-03",
+				"rule": "R12",
+				"example": "終端現已在主網上線。"
+			},
+			{
+				"id": "zh-hant-r12-04",
+				"rule": "R12",
+				"example": "保證回報。"
+			},
+			{
+				"id": "zh-hant-r12-05",
+				"rule": "R12",
+				"example": "年化報酬率為 8%。"
+			},
+			{
+				"id": "zh-hant-r12-06",
+				"rule": "R12",
+				"example": "比官方應用程式更快。"
+			},
+			{
+				"id": "zh-hant-latency-01",
+				"rule": "latency",
+				"example": "訂單延遲僅 12 毫秒。"
+			}
+		]
+	}
+}

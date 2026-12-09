@@ -185,6 +185,23 @@ const INPUTS = JSON.parse(new JSDOM(HOME_HTML).window.document.querySelector("[d
 const PLAN = createRequestPlan(INPUTS.map((input) => input.coin));
 const FIRST_ROUND = Math.floor(WEIGHT_LIMIT / META_AND_ASSET_CTXS_WEIGHT);
 
+// No listed Pre-IPO market has been quoted per share since xyz:OURA left the snapshot on 2026-12-05, so the per-share
+// rows below are a fixture: io:ANTH's built row with the coin changed to xyz:OURA, which the recorded XYZ answer
+// still carries, and the input XYZ's per-share quote gave it.
+const PER_SHARE_COIN = "xyz:OURA";
+const PER_SHARE_INPUT = { coin: PER_SHARE_COIN, dex: "xyz", szDecimals: 1, valuationPerPriceUsd: null, kind: "preipo", quoteBasis: "per-share" };
+
+/** The built page with the per-share fixture row and `inputs` (INPUTS plus the fixture's input by default). */
+function withPerShareRow(inputs = [...INPUTS, PER_SHARE_INPUT]) {
+	const row = HOME_HTML.match(/<tr\b[^>]*data-live-row="io:ANTH"[\s\S]*?<\/tr>/)[0];
+	const html = HOME_HTML.replace(row, `${row}${row.replaceAll("io:ANTH", PER_SHARE_COIN)}`).replace(
+		/(<script type="application\/json" data-live-inputs>)[\s\S]*?(<\/script>)/,
+		(_match, open, close) => `${open}${JSON.stringify(inputs)}${close}`,
+	);
+	assert.notEqual(html, HOME_HTML);
+	return html;
+}
+
 test("the page under test has the live strip, both pause controls and ten featured cards", () => {
 	const { document } = new JSDOM(HOME_HTML).window;
 	assert.equal(document.querySelectorAll("[data-live-card]").length, 10);
@@ -219,8 +236,8 @@ test("numbers appear only from validated answers, and the strip stays blank unti
 
 test("Pre-IPO rows show EntropyIO's implied valuation and XYZ's per-share mark price from the recorded answers", async () => {
 	const basis = Object.fromEntries(INPUTS.filter((input) => input.kind === "preipo").map((input) => [input.coin, input.quoteBasis]));
-	assert.deepEqual(basis, { "io:OAI": "valuation", "io:ANTH": "valuation", "xyz:OURA": "per-share" });
-	const page = await boot((dex) => ok(dex));
+	assert.deepEqual(basis, { "io:OAI": "valuation", "io:ANTH": "valuation" });
+	const page = await boot((dex) => ok(dex), { html: withPerShareRow() });
 	try {
 		await page.advance(2 * PLAN.requestSpacingMs + 1_000);
 		const slots = (coin) => {
@@ -242,7 +259,7 @@ test("Pre-IPO rows show EntropyIO's implied valuation and XYZ's per-share mark p
 });
 
 test("a Pre-IPO input without a verified unit, or without a quote basis, shows no number and derives no valuation", async () => {
-	// The page has one per-share Pre-IPO row, so its unknown and missing quote bases each get a page of their own.
+	// The fixture has one per-share Pre-IPO row, so its unknown and missing quote bases each get a page of their own.
 	const variants = [
 		{
 			"xyz:OURA": (input) => ({ ...input, quoteBasis: "unknown" }),
@@ -251,13 +268,8 @@ test("a Pre-IPO input without a verified unit, or without a quote basis, shows n
 		{ "xyz:OURA": ({ quoteBasis: _dropped, ...rest }) => rest },
 	];
 	for (const variant of variants) {
-		const inputs = INPUTS.map((input) => variant[input.coin]?.(input) ?? input);
-		const html = HOME_HTML.replace(
-			/(<script type="application\/json" data-live-inputs>)[\s\S]*?(<\/script>)/,
-			(_match, open, close) => `${open}${JSON.stringify(inputs)}${close}`,
-		);
-		assert.notEqual(html, HOME_HTML);
-		const page = await boot((dex) => ok(dex), { html });
+		const inputs = [...INPUTS, PER_SHARE_INPUT].map((input) => variant[input.coin]?.(input) ?? input);
+		const page = await boot((dex) => ok(dex), { html: withPerShareRow(inputs) });
 		try {
 			await page.advance(2 * PLAN.requestSpacingMs + 1_000);
 			for (const coin of Object.keys(variant)) {

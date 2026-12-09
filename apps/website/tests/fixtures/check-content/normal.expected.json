@@ -1,0 +1,14 @@
+{
+	"ok": true,
+	"rulesVersion": "<rulesVersion>",
+	"files": [
+		{
+			"file": "apps/website/tests/fixtures/check-content/normal/en.md",
+			"locale": "en",
+			"type": "learn",
+			"risk": "normal",
+			"riskBasis": "no-facts",
+			"problems": []
+		}
+	]
+}

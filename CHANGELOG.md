@@ -95,6 +95,9 @@ changes, not evidence that a build has been deployed or accepted on real devices
 
 ### Changed
 
+- Website section directories open directly on the section title. The learning directory shows article summaries and publication dates in cards that stack on small screens. Glossary entries remain easy to scan by term.
+- Website readers can return to their language’s homepage or browse its sections from the header on phones and desktops. Learning articles and glossary entries now end with a link back to their directory.
+
 - Phone order receipts (orders, closes, cancels and other tasks with a market) now float over the header row
   instead of opening a lane below it, so the page no longer moves down and back when a receipt appears and
   leaves. While a receipt is shown, the header buttons it covers (menu, address, language, settings) cannot be

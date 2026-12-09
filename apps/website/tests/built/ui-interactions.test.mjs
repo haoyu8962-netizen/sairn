@@ -114,8 +114,7 @@ test("G-03: coarse-pointer touch devices at 640px and 768px keep at least 44px h
 							failures.push(`${label} (${el.textContent.replace(/\s+/g, " ").trim().slice(0, 30)}): ${height.toFixed(1)}px`);
 						}
 					}
-					const hiddenBelowMd = selector === "header nav ul a" && window.innerWidth < 768;
-					if (!hiddenBelowMd && visibleCount === 0) missing.push(label);
+					if (visibleCount === 0) missing.push(label);
 				}
 				return { coarse, failures, missing };
 			});
