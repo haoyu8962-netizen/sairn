@@ -1,6 +1,6 @@
 {
 	"schemaVersion": 2,
-	"fetchedAt": "2026-12-08T08:32:26.515Z",
+	"fetchedAt": "2026-12-09T13:41:13.538Z",
 	"source": "GET https://app.hyperliquid.xyz/coins/<coin>.svg (the terminal's TOKEN_ICON_BASE_URL), sanitized by scripts/svg-sanitize.mjs and optimized by scripts/market-icons.mjs",
 	"icons": [
 		{
@@ -124,18 +124,6 @@
 			}
 		},
 		{
-			"coin": "ZEC",
-			"file": "ZEC.svg",
-			"sourceUrl": "https://app.hyperliquid.xyz/coins/ZEC.svg",
-			"bytes": 1069,
-			"backplate": false,
-			"surface": {
-				"transparentShare": 0,
-				"inkOnDark": 0.44,
-				"inkOnWhite": 0.59
-			}
-		},
-		{
 			"coin": "SOL",
 			"file": "SOL.svg",
 			"sourceUrl": "https://app.hyperliquid.xyz/coins/SOL.svg",
@@ -148,6 +136,18 @@
 			}
 		},
 		{
+			"coin": "ZEC",
+			"file": "ZEC.svg",
+			"sourceUrl": "https://app.hyperliquid.xyz/coins/ZEC.svg",
+			"bytes": 1069,
+			"backplate": false,
+			"surface": {
+				"transparentShare": 0,
+				"inkOnDark": 0.44,
+				"inkOnWhite": 0.59
+			}
+		},
+		{
 			"coin": "NEAR",
 			"file": "NEAR.svg",
 			"sourceUrl": "https://app.hyperliquid.xyz/coins/NEAR.svg",
@@ -156,18 +156,6 @@
 			"surface": {
 				"transparentShare": 0.8,
 				"inkOnDark": 0,
-				"inkOnWhite": 0.2
-			}
-		},
-		{
-			"coin": "xyz:ANT",
-			"file": "xyz--ANT.svg",
-			"sourceUrl": "https://app.hyperliquid.xyz/coins/xyz:ANT.svg",
-			"bytes": 340,
-			"backplate": false,
-			"surface": {
-				"transparentShare": 0,
-				"inkOnDark": 0.82,
 				"inkOnWhite": 0.2
 			}
 		},
@@ -184,6 +172,18 @@
 			}
 		},
 		{
+			"coin": "xyz:ANT",
+			"file": "xyz--ANT.svg",
+			"sourceUrl": "https://app.hyperliquid.xyz/coins/xyz:ANT.svg",
+			"bytes": 340,
+			"backplate": false,
+			"surface": {
+				"transparentShare": 0,
+				"inkOnDark": 0.82,
+				"inkOnWhite": 0.2
+			}
+		},
+		{
 			"coin": "xyz:SOXL",
 			"file": "xyz--SOXL.svg",
 			"sourceUrl": "https://app.hyperliquid.xyz/coins/xyz:SOXL.svg",
@@ -196,15 +196,15 @@
 			}
 		},
 		{
-			"coin": "xyz:TSLA",
-			"file": "xyz--TSLA.svg",
-			"sourceUrl": "https://app.hyperliquid.xyz/coins/xyz:TSLA.svg",
-			"bytes": 657,
+			"coin": "xyz:MU",
+			"file": "xyz--MU.svg",
+			"sourceUrl": "https://app.hyperliquid.xyz/coins/xyz:MU.svg",
+			"bytes": 980,
 			"backplate": false,
 			"surface": {
 				"transparentShare": 0,
-				"inkOnDark": 1,
-				"inkOnWhite": 0.86
+				"inkOnDark": 0.21,
+				"inkOnWhite": 0.82
 			}
 		},
 		{
@@ -316,13 +316,13 @@
 			"reason": "no icon (served text/html)"
 		},
 		{
-			"coin": "para:2Y",
-			"sourceUrl": "https://app.hyperliquid.xyz/coins/para:2Y.svg",
+			"coin": "para:10Y",
+			"sourceUrl": "https://app.hyperliquid.xyz/coins/para:10Y.svg",
 			"reason": "no icon (served text/html)"
 		},
 		{
-			"coin": "para:10Y",
-			"sourceUrl": "https://app.hyperliquid.xyz/coins/para:10Y.svg",
+			"coin": "para:2Y",
+			"sourceUrl": "https://app.hyperliquid.xyz/coins/para:2Y.svg",
 			"reason": "no icon (served text/html)"
 		},
 		{
