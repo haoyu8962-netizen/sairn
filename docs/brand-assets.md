@@ -69,7 +69,7 @@
 |---|---|---|
 | 几何与关键帧 | `lib/brand/status-glyph.gen.ts`（类型与状态符号，随通知进启动闭包）、`button-loading.gen.ts`（按钮加载，随交易面板进启动闭包）、`brand-motion.gen.ts`（状态插图与复制反馈，只随弹层懒加载）和 `status-motion.gen.css`，由 `pnpm brand:sync`（`scripts/brand-status-motion.mjs`）从 `brand/loader` 与 `brand/loader-supplement` 的 on-light 文件生成 | 按加载层级拆成三个模块，每个符号与插图一个具名导出；关键帧和每个动效的规则逐字取自导出文件，共用规则只保留用到的部分；生成器核对深浅两套文件几何一致、插图里的标志与 Logo 套件完全相同；不要手改 |
 | 状态符号 | `StatusGlyph`（`components/brand/status-glyph.tsx`） | 16 px 用 16 网格，大于 18 px 用 24 网格；通知 16 px，资金恢复提醒 20 px |
-| 插图 | `BrandMotion`（`components/brand/brand-motion.tsx`） | 进行中 64 px（`wallet-awaiting`、`submitting`、`awaiting-result`），结果至少 48 px；复制反馈 `copy-feedback` 16 px |
+| 插图 | `BrandMotion`（`components/brand/brand-motion.tsx`） | 进行中 64 px（`wallet-awaiting`、`submitting`、`awaiting-result`，顶部带品牌标志、下方为进行中环）；结果至少 48 px（`success`、`error`、`cancelled`、`unknown`，纯居中状态徽章，不叠加缩小标志以符合 `brand/LOGO-KIT.md` 的 24 px 最小标志高度与 25% 安全空间规则）；复制反馈 `copy-feedback` 16 px |
 | 按钮加载 | `ButtonLoading`（`components/brand/button-loading.tsx`） | 16 px、mono（`currentColor`），只用于钱包握手、安装、扫码等已点击的按钮；设计方配色放在实心按钮上对比度只有 1.28:1（深色）和 2.83:1（浅色） |
 | 颜色 | `styles.css` 按 `data-tone` 映射 | success、error、attention、neutral、info 分别取 `--text-success`、`--text-error`、`--text-warning`、`--text-weak`、`--text-info`，与 Sonner 各类型通知的文字色一致；进行中的循环从不用成功色（成功色的循环读起来像「已完成」），所以设计方画成成功色的 `submitting` 在终端里是中性色；镂空记号取 `--on-action`；插图里的标志取 `--logo-*`；循环最暗帧 `--srm-floor` 跟随 `--logo-loader-floor`（浅色 0.78、深色 0.55），mono 固定 0.78 |
 | 无障碍 | 组件默认 `aria-hidden`，单独出现时由调用方传 `label`（已翻译） | 不输出 `<title>`；循环中的组件带 `data-loading-indicator`，测试用 `harness/loading-indicator.ts` 的选择器判断「没有进度」 |

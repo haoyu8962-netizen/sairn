@@ -32,8 +32,9 @@ const GLYPHS = {
 };
 const GLYPH_SOURCES = ["brand/loader", "brand/loader-supplement"];
 
-// Motions the terminal renders. Status illustrations put a badge under the brand mark; button-loading is the
-// mono 16px button indicator and copy-feedback the 16px copy confirmation.
+// Motions the terminal renders. In-progress status illustrations put a ring under the brand mark; terminal result
+// illustrations are pure centred status badges; button-loading is the mono 16px button indicator and copy-feedback
+// the 16px copy confirmation.
 const MOTIONS = {
 	"wallet-awaiting": { tone: "attention", appearance: "on-light" },
 	"awaiting-result": { tone: "attention", appearance: "on-light" },

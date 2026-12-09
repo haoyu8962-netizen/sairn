@@ -104,41 +104,88 @@ describe("status motion contract", () => {
 		expect(brandMotions.BRAND_MOTION_SUBMITTING.tone).toBe("neutral");
 	});
 
+	it("keeps the brand mark only on in-progress illustrations and uses pure centred badges for results", () => {
+		for (const motion of [
+			brandMotions.BRAND_MOTION_WALLET_AWAITING,
+			brandMotions.BRAND_MOTION_SUBMITTING,
+			brandMotions.BRAND_MOTION_AWAITING_RESULT,
+		]) {
+			expect(motion.drawing.markTransform, motion.id).toBeTruthy();
+		}
+		for (const motion of [
+			brandMotions.BRAND_MOTION_SUCCESS,
+			brandMotions.BRAND_MOTION_ERROR,
+			brandMotions.BRAND_MOTION_CANCELLED,
+			brandMotions.BRAND_MOTION_UNKNOWN,
+		]) {
+			expect(motion.drawing.markTransform, motion.id).toBeUndefined();
+			const badge = motion.drawing.shapes[0];
+			expect(badge?.tag, motion.id).toBe("circle");
+			expect(badge?.attributes.cx, motion.id).toBe("512");
+			expect(badge?.attributes.cy, motion.id).toBe("512");
+		}
+	});
+
 	it("refuses exported drawings the components would not reproduce", async () => {
 		const { parseMotionSvgSource } = await import(resolve(REPOSITORY_ROOT, "scripts/brand-status-motion.mjs"));
-		const source = readFileSync(resolve(REPOSITORY_ROOT, "brand/loader/svg/on-light/error.svg"), "utf8");
-		expect(() => parseMotionSvgSource(source, "error.svg")).not.toThrow();
-		const mutations: [string, string][] = [
+		const errorSource = readFileSync(resolve(REPOSITORY_ROOT, "brand/loader/svg/on-light/error.svg"), "utf8");
+		const waitingSource = readFileSync(
+			resolve(REPOSITORY_ROOT, "brand/loader/svg/on-light/wallet-awaiting.svg"),
+			"utf8",
+		);
+		expect(() => parseMotionSvgSource(errorSource, "error.svg")).not.toThrow();
+		expect(() => parseMotionSvgSource(waitingSource, "wallet-awaiting.svg")).not.toThrow();
+		const mutations: [string, string, string][] = [
 			[
 				"clip path",
-				source.replace("</svg>", '<clipPath id="c"><rect x="0" y="0" width="1" height="1"/></clipPath></svg>'),
+				errorSource,
+				errorSource.replace("</svg>", '<clipPath id="c"><rect x="0" y="0" width="1" height="1"/></clipPath></svg>'),
 			],
-			["group opacity", source.replace('<g class="srm-mark">', '<g class="srm-mark" opacity=".5">')],
-			["mark transform", source.replace('data-part="signal"', 'data-part="signal" transform="scale(2)"')],
+			[
+				"group opacity",
+				waitingSource,
+				waitingSource.replace('<g class="srm-mark">', '<g class="srm-mark" opacity=".5">'),
+			],
+			[
+				"mark transform",
+				waitingSource,
+				waitingSource.replace('data-part="signal"', 'data-part="signal" transform="scale(2)"'),
+			],
 			[
 				"unknown attribute",
-				source.replace('<circle class="srm-anim srm-token"', '<circle class="srm-anim srm-token" filter="url(#f)"'),
+				errorSource,
+				errorSource.replace(
+					'<circle class="srm-anim srm-token"',
+					'<circle class="srm-anim srm-token" filter="url(#f)"',
+				),
 			],
-			["stray content", source.replace("</svg>", "<!-- note --></svg>")],
+			["stray content", errorSource, errorSource.replace("</svg>", "<!-- note --></svg>")],
 			[
 				"root attribute",
-				source.replace(
+				errorSource,
+				errorSource.replace(
 					'<svg xmlns="http://www.w3.org/2000/svg"',
 					'<svg xmlns="http://www.w3.org/2000/svg" opacity=".5"',
 				),
 			],
-			["root style", source.replace(/style="--srm-floor:([0-9.]+)"/, 'style="--srm-floor:$1;opacity:.5"')],
+			[
+				"root style",
+				errorSource,
+				errorSource.replace(/style="--srm-floor:([0-9.]+)"/, 'style="--srm-floor:$1;opacity:.5"'),
+			],
 			[
 				"single-quoted attribute",
-				source.replace('<circle class="srm-anim srm-token"', "<circle class=\"srm-anim srm-token\" opacity='.5'"),
+				errorSource,
+				errorSource.replace('<circle class="srm-anim srm-token"', "<circle class=\"srm-anim srm-token\" opacity='.5'"),
 			],
 			[
 				"unquoted attribute",
-				source.replace('<circle class="srm-anim srm-token"', '<circle class="srm-anim srm-token" opacity=.5'),
+				errorSource,
+				errorSource.replace('<circle class="srm-anim srm-token"', '<circle class="srm-anim srm-token" opacity=.5'),
 			],
 		];
-		for (const [name, mutated] of mutations) {
-			expect(mutated, name).not.toBe(source);
+		for (const [name, base, mutated] of mutations) {
+			expect(mutated, name).not.toBe(base);
 			expect(() => parseMotionSvgSource(mutated, name), name).toThrow();
 		}
 	});

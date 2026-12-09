@@ -101,6 +101,36 @@ test("Motion Library README and UI cover static glyphs, mono preview, trailing n
 	assert.match(MOTION_HTML, /JSON\.stringify\(motionTokens\(\), null, 2\) \+ '\\n'/);
 });
 
+test("Result motions (10-13) are decoupled from smallMark and centred on 1024 canvas across themes", () => {
+	const source = readFileSync(MOTION_JS_PATH, "utf8");
+	const cjsModule = { exports: {} };
+	vm.runInNewContext(source, { module: cjsModule, exports: cjsModule.exports, globalThis: {} });
+	const motion = cjsModule.exports;
+
+	for (const id of ["success", "error", "cancelled", "unknown"]) {
+		for (const theme of ["on-dark", "on-light", "mono"]) {
+			for (const reducedMotion of [false, true]) {
+				const svg = motion.renderMotion(id, { theme, reducedMotion });
+				assert.equal(svg.includes("srm-mark"), false, `${id} (${theme}) must not embed a shrunk logo mark`);
+				if (theme === "mono") {
+					assert.match(svg, /<circle class="srm-anim srm-token" cx="512" cy="512" r="307" fill="none" stroke="currentColor" stroke-width="58"\/>/);
+				} else {
+					assert.match(svg, /<circle class="srm-anim srm-token" cx="512" cy="512" r="336" fill="#[0-9A-F]{6}"\/>/);
+				}
+			}
+		}
+	}
+
+	const successSvg = motion.renderMotion("success", { theme: "on-dark" });
+	assert.match(successSvg, /d="M363 512 L463 612 L661 414"/);
+	assert.match(successSvg, /stroke-dasharray:424/);
+
+	for (const id of ["wallet-awaiting", "submitting", "awaiting-result"]) {
+		const svg = motion.renderMotion(id, { theme: "on-dark" });
+		assert.equal(svg.includes("srm-mark"), true, `${id} keeps the brand mark above its in-progress ring`);
+	}
+});
+
 test("Share Studio token template never draws a fabricated chart when demo is false and validates series endpoint", () => {
 	const { defaults, model, render } = loadStudioModules();
 	const card = defaults.createDefault("token");
