@@ -95,6 +95,9 @@ changes, not evidence that a build has been deployed or accepted on real devices
 
 ### Changed
 
+- Website: the home page no longer features Anthropic (`io:ANTH`), which the exchange now lists as a stock
+  perpetual rather than a Pre-IPO market; OpenAI is the only Pre-IPO market named in the hero. The website is
+  served from a new hosting account after the previous one became unreachable on 2026-12-08.
 - Website section directories open directly on the section title. The learning directory shows article summaries and publication dates in cards that stack on small screens. Glossary entries remain easy to scan by term.
 - Website readers can return to their language’s homepage or browse its sections from the header on phones and desktops. Learning articles and glossary entries now end with a link back to their directory.
 

@@ -19,6 +19,8 @@ import {
 	WEIGHT_WINDOW_MS,
 } from "../../src/lib/markets/live.js";
 import { REQUEST_TIMEOUT_MS, startLiveMarkets } from "../../src/scripts/live-markets.ts";
+import { FEATURED_MARKETS } from "../../src/config/featured-markets.ts";
+import { getPreIpoQuoteBasis } from "../../src/lib/markets/structure.ts";
 
 const WEBSITE_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "../..");
 const HOME_HTML = readFileSync(resolve(WEBSITE_ROOT, "dist/index.html"), "utf8");
@@ -184,17 +186,16 @@ const ok = (dex) => ({ status: 200, body: fixtureBody(dex) });
 const INPUTS = JSON.parse(new JSDOM(HOME_HTML).window.document.querySelector("[data-live-inputs]").textContent);
 const PLAN = createRequestPlan(INPUTS.map((input) => input.coin));
 const FIRST_ROUND = Math.floor(WEIGHT_LIMIT / META_AND_ASSET_CTXS_WEIGHT);
+const FEATURED_COINS = FEATURED_MARKETS.map((market) => market.coin);
+// The first request goes to the dex of the first featured card, so its cards are the first to fill.
+const FIRST_DEX = dexOfCoin(FEATURED_COINS[0]);
+const FIRST_DEX_CARDS = FEATURED_COINS.filter((coin) => dexOfCoin(coin) === FIRST_DEX);
+const PRE_IPO_COIN = INPUTS.find((input) => input.kind === "preipo" && input.quoteBasis === "valuation").coin;
+const HERO_NAMES = FEATURED_MARKETS.filter((market) => market.hero).map((market) => market.name);
 
-// No listed Pre-IPO market has been quoted per share since xyz:OURA left the snapshot on 2026-12-05, so the per-share
-// rows below are a fixture: io:ANTH's built row with the coin changed to xyz:OURA, which the recorded XYZ answer
-// still carries, and the input XYZ's per-share quote gave it.
-const PER_SHARE_COIN = "xyz:OURA";
-const PER_SHARE_INPUT = { coin: PER_SHARE_COIN, dex: "xyz", szDecimals: 1, valuationPerPriceUsd: null, kind: "preipo", quoteBasis: "per-share" };
-
-/** The built page with the per-share fixture row and `inputs` (INPUTS plus the fixture's input by default). */
-function withPerShareRow(inputs = [...INPUTS, PER_SHARE_INPUT]) {
-	const row = HOME_HTML.match(/<tr\b[^>]*data-live-row="io:ANTH"[\s\S]*?<\/tr>/)[0];
-	const html = HOME_HTML.replace(row, `${row}${row.replaceAll("io:ANTH", PER_SHARE_COIN)}`).replace(
+function withInputs(transform) {
+	const inputs = INPUTS.map((input) => transform(input) ?? input);
+	const html = HOME_HTML.replace(
 		/(<script type="application\/json" data-live-inputs>)[\s\S]*?(<\/script>)/,
 		(_match, open, close) => `${open}${JSON.stringify(inputs)}${close}`,
 	);
@@ -202,15 +203,19 @@ function withPerShareRow(inputs = [...INPUTS, PER_SHARE_INPUT]) {
 	return html;
 }
 
-test("the page under test has the live strip, both pause controls and ten featured cards", () => {
+function liveText(element) {
+	return [...element.querySelectorAll("[data-live-primary], [data-live-secondary], [data-live-change]")].map((slot) => slot.textContent).join("");
+}
+
+test("the page under test has the live strip, both pause controls and one card per featured market", () => {
 	const { document } = new JSDOM(HOME_HTML).window;
-	assert.equal(document.querySelectorAll("[data-live-card]").length, 10);
+	assert.deepEqual([...document.querySelectorAll("[data-live-card]")].map((card) => card.dataset.liveCard), FEATURED_COINS);
 	assert.equal(document.querySelectorAll("[data-live-pause]").length, 2, "02's Pause updates and the footer's Pause live data");
 	assert.ok(document.querySelector("footer [data-live-pause]"));
 	assert.deepEqual(PLAN.dexes.slice(0, 3), ["", "io", "xyz"], "the featured cards' dexes come first");
 	assert.deepEqual(PLAN.dexes.slice(3).sort(), ["para"], "03's tab rows add the other listed dexes");
 	assert.ok(document.querySelectorAll("[data-live-row]").length >= 20, "03 tab rows carry live slots");
-	assert.equal(document.querySelectorAll("[data-live-mirror]").length, 10, "the marquee's mirror copy has one card per featured market");
+	assert.equal(document.querySelectorAll("[data-live-mirror]").length, FEATURED_COINS.length, "the marquee's mirror copy has one card per featured market");
 	assert.equal(document.querySelector("[data-live-strip]").dataset.ticker, "static", "the ticker is a scroll-snap row until the script runs");
 });
 
@@ -219,65 +224,80 @@ test("numbers appear only from validated answers, and the strip stays blank unti
 	try {
 		for (const button of page.document.querySelectorAll("[data-live-pause]")) assert.equal(button.hidden, false);
 		assert.equal(page.calls.length, 1);
+		assert.equal(page.calls[0].dex, FIRST_DEX);
 		const filled = page.filledCards().map((card) => card.dataset.liveCard);
-		assert.deepEqual(filled, ["io:OAI", "io:ANTH"]);
-		const oai = page.document.querySelector('[data-live-card="io:OAI"]');
+		assert.deepEqual(filled, FIRST_DEX_CARDS);
+		const oai = page.document.querySelector(`[data-live-card="${PRE_IPO_COIN}"]`);
 		assert.match(oai.querySelector("[data-live-primary]").textContent, /^US\$\d.*implied valuation$/);
 		assert.match(oai.querySelector("[data-live-secondary]").textContent, /^Mark \$/);
 		assert.equal(page.document.querySelector("[data-live-list]").getAttribute("aria-busy"), "false");
 		assert.equal(page.document.querySelector("[data-live-asof]").hidden, false);
 		await page.advance(2 * PLAN.requestSpacingMs + 1_000);
-		assert.equal(page.filledCards().length, 10);
+		assert.equal(page.filledCards().length, FEATURED_COINS.length);
 		assert.doesNotMatch(page.allNumberText(), /—|NaN|undefined|\de[+-]?\d/);
 	} finally {
 		page.close();
 	}
 });
 
-test("Pre-IPO rows show EntropyIO's implied valuation and XYZ's per-share mark price from the recorded answers", async () => {
-	const basis = Object.fromEntries(INPUTS.filter((input) => input.kind === "preipo").map((input) => [input.coin, input.quoteBasis]));
-	assert.deepEqual(basis, { "io:OAI": "valuation", "io:ANTH": "valuation" });
-	const page = await boot((dex) => ok(dex), { html: withPerShareRow() });
+test("Pre-IPO rows show EntropyIO's implied valuation from the recorded answers", async () => {
+	const preIpo = INPUTS.filter((input) => input.kind === "preipo");
+	assert.ok(preIpo.length > 0);
+	for (const input of preIpo) assert.equal(input.quoteBasis, getPreIpoQuoteBasis(input.coin), `${input.coin} carries the configured quote basis`);
+	const page = await boot((dex) => ok(dex));
 	try {
 		await page.advance(2 * PLAN.requestSpacingMs + 1_000);
-		const slots = (coin) => {
-			const row = page.document.querySelector(`[data-live-row="${coin}"]`);
-			return ["primary", "secondary", "change"].map((name) => row.querySelector(`[data-live-${name}]`).textContent);
-		};
-		assert.deepEqual(slots("xyz:OURA"), ["$48.707", "Quoted per share", "-0.56% ▼"]);
-		const [primary, secondary, change] = slots("io:OAI");
+		const row = page.document.querySelector(`[data-live-row="${PRE_IPO_COIN}"]`);
+		const [primary, secondary, change] = ["primary", "secondary", "change"].map((name) => row.querySelector(`[data-live-${name}]`).textContent);
 		assert.match(primary, /^US\$\d[\d.,]*[KMBT]implied valuation$/);
 		assert.match(secondary, /^Mark \$\d/);
 		assert.match(change, /^[+-]?\d+\.\d{2}%/);
-		const label = page.document.querySelector('[data-live-row="io:OAI"] [data-live-primary] span');
+		const label = row.querySelector("[data-live-primary] span");
 		assert.match(label.className, /\btext-xs\b/, "the unit label is at least 12px");
-		const perShare = page.document.querySelector('[data-live-row="xyz:OURA"] [data-live-secondary] span');
-		assert.equal(perShare.textContent, "Quoted per share");
+	} finally {
+		page.close();
+	}
+});
+
+test("a Pre-IPO input quoted per share shows its mark price with the basis and no valuation", async () => {
+	// No listed Pre-IPO market is quoted per share since xyz:OURA left the snapshot (2026-12-05), so the built page's
+	// Pre-IPO input is rewritten to that basis; the row and card markup and the recorded answer are real.
+	const html = withInputs((input) => (input.coin === PRE_IPO_COIN ? { ...input, quoteBasis: "per-share", valuationPerPriceUsd: null } : null));
+	const page = await boot((dex) => ok(dex), { html });
+	try {
+		await page.advance(2 * PLAN.requestSpacingMs + 1_000);
+		const [meta, contexts] = fixtureBody(dexOfCoin(PRE_IPO_COIN));
+		const { markPx } = contexts[meta.universe.findIndex((asset) => asset.name === PRE_IPO_COIN)];
+		for (const selector of [`[data-live-row="${PRE_IPO_COIN}"]`, `[data-live-card="${PRE_IPO_COIN}"]`]) {
+			const target = page.document.querySelector(selector);
+			const [primary, secondary, change] = ["primary", "secondary", "change"].map((name) => target.querySelector(`[data-live-${name}]`).textContent);
+			assert.equal(primary.replace(/[$,]/g, ""), markPx, `${selector} shows the mark price itself`);
+			assert.equal(secondary, "Quoted per share");
+			assert.equal(target.querySelector("[data-live-secondary] span").textContent, "Quoted per share");
+			assert.match(change, /^[+-]?\d+\.\d{2}%/);
+		}
+		assert.doesNotMatch(page.allNumberText(), /implied valuation/);
 	} finally {
 		page.close();
 	}
 });
 
 test("a Pre-IPO input without a verified unit, or without a quote basis, shows no number and derives no valuation", async () => {
-	// The fixture has one per-share Pre-IPO row, so its unknown and missing quote bases each get a page of their own.
+	// The page has one Pre-IPO row, so each broken input gets a page of its own.
 	const variants = [
-		{
-			"xyz:OURA": (input) => ({ ...input, quoteBasis: "unknown" }),
-			"io:ANTH": (input) => ({ ...input, valuationPerPriceUsd: null }),
-		},
-		{ "xyz:OURA": ({ quoteBasis: _dropped, ...rest }) => rest },
+		(input) => ({ ...input, quoteBasis: "unknown" }),
+		(input) => ({ ...input, valuationPerPriceUsd: null }),
+		({ quoteBasis: _dropped, ...rest }) => rest,
 	];
 	for (const variant of variants) {
-		const inputs = [...INPUTS, PER_SHARE_INPUT].map((input) => variant[input.coin]?.(input) ?? input);
-		const page = await boot((dex) => ok(dex), { html: withPerShareRow(inputs) });
+		const html = withInputs((input) => (input.coin === PRE_IPO_COIN ? variant(input) : null));
+		const page = await boot((dex) => ok(dex), { html });
 		try {
 			await page.advance(2 * PLAN.requestSpacingMs + 1_000);
-			for (const coin of Object.keys(variant)) {
-				const row = page.document.querySelector(`[data-live-row="${coin}"]`);
-				const text = [...row.querySelectorAll("[data-live-primary], [data-live-secondary], [data-live-change]")].map((slot) => slot.textContent).join("");
-				assert.equal(text, "", `${coin} shows nothing`);
-			}
-			assert.match(page.document.querySelector('[data-live-row="io:OAI"] [data-live-primary]').textContent, /implied valuation$/);
+			assert.equal(liveText(page.document.querySelector(`[data-live-row="${PRE_IPO_COIN}"]`)), "", `${PRE_IPO_COIN} row shows nothing`);
+			assert.equal(liveText(page.document.querySelector(`[data-live-card="${PRE_IPO_COIN}"]`)), "", `${PRE_IPO_COIN} card shows nothing`);
+			assert.doesNotMatch(page.allNumberText(), /implied valuation/);
+			assert.equal(page.filledCards().length, FEATURED_COINS.length - 1, "every other featured card still shows its number");
 		} finally {
 			page.close();
 		}
@@ -307,7 +327,7 @@ test("pausing from the footer stops requests; numbers clear once stale and reque
 	const page = await boot((dex) => ok(dex));
 	try {
 		await page.advance(2 * PLAN.requestSpacingMs + 1_000);
-		assert.equal(page.filledCards().length, 10);
+		assert.equal(page.filledCards().length, FEATURED_COINS.length);
 		const footerPause = page.document.querySelector("footer [data-live-pause]");
 		footerPause.click();
 		for (const button of page.document.querySelectorAll("[data-live-pause]")) {
@@ -345,15 +365,22 @@ test("while another tab holds the lock this tab sends nothing, and it takes over
 });
 
 test("a market reported delisted is removed from 02 and 03 while the hero sentence stays whole", async () => {
+	const delisted = FEATURED_MARKETS.find((market) => market.hero)?.coin;
+	assert.ok(delisted, "the hero names at least one market");
+	const others = FEATURED_COINS.filter((coin) => coin !== delisted);
+	const kept = others.find((coin) => dexOfCoin(coin) === dexOfCoin(delisted)) ?? others[0];
+	assert.ok(new JSDOM(HOME_HTML).window.document.querySelectorAll(`[data-market-coin="${delisted}"]`).length > 0, "the built page lists the market in 02 or 03");
 	const page = await boot((dex) =>
-		dex === "io" ? { status: 200, body: setEntry(fixtureBody("io"), "io:ANTH", "asset", { isDelisted: true }) } : ok(dex),
+		dex === dexOfCoin(delisted) ? { status: 200, body: setEntry(fixtureBody(dex), delisted, "asset", { isDelisted: true }) } : ok(dex),
 	);
 	try {
-		assert.equal(page.document.querySelectorAll('[data-market-coin="io:ANTH"]').length, 0);
-		assert.ok(page.document.querySelector('[data-market-coin="io:OAI"]'));
+		await page.advance(2 * PLAN.requestSpacingMs + 1_000);
+		assert.equal(page.document.querySelectorAll(`[data-market-coin="${delisted}"]`).length, 0);
+		assert.ok(page.document.querySelector(`[data-market-coin="${kept}"]`));
 		const hero = page.document.querySelector("h1").closest("section");
-		assert.ok(hero.querySelector('a[href*="/trade/io:ANTH"]'), "the hero link is not removed at run time");
-		assert.match(hero.textContent.replace(/\s+/g, " "), /Pre-IPO perpetuals by EntropyIO — not shares OpenAI\b[^.]*\bAnthropic\b/);
+		assert.ok(hero.querySelector(`a[href*="/trade/${delisted}"]`), "the hero link is not removed at run time");
+		const names = HERO_NAMES.map((name) => name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")).join("\\b[^.]*\\b");
+		assert.match(hero.textContent.replace(/\s+/g, " "), new RegExp(`Pre-IPO perpetuals by EntropyIO — not shares ${names}\\b`));
 	} finally {
 		page.close();
 	}
@@ -384,9 +411,9 @@ test("a hung request times out, and once retries are used up every number clears
 });
 
 test("pagehide releases the lock; a page restored from the back-forward cache drops stale numbers at once and resumes", async () => {
-	const page = await boot((dex) => (dex === "io" ? ok(dex) : "hang"));
+	const page = await boot((dex) => (dex === FIRST_DEX ? ok(dex) : "hang"));
 	try {
-		assert.equal(page.filledCards().length, 2);
+		assert.equal(page.filledCards().length, FIRST_DEX_CARDS.length);
 		assert.equal(page.locks.isHeldHere(), true);
 		page.window.dispatchEvent(new page.window.Event("pagehide"));
 		await flush();

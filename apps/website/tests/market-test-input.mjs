@@ -87,6 +87,31 @@ export function pinnedInput(fixtures = false, change = {}) {
 	};
 }
 
+/**
+ * io:ANTH as batch 1 and deployers.ts had it until the exchange reclassified it from preipo to stocks on 2026-12-08: a
+ * Pre-IPO entry right after io:OAI whose terms the registry holds (preIpoTermsHeld) while PRE_IPO_TERMS still gives it
+ * a unit and a settlement. The pinned snapshot keeps its preipo row, so the state tests read the held-terms rule on it.
+ */
+export function heldPreIpoChange(fixtures = false) {
+	const input = pinnedInput(fixtures);
+	const held = {
+		coin: "io:ANTH",
+		name: "Anthropic",
+		referent: "Anthropic PBC",
+		sourceUrl: "https://docs.entropy.io/asset-directory/equity-assets",
+		readOn: "2026-11-28",
+		preIpoTermsHeld:
+			"EntropyIO's equity assets page (2026-11-28) quotes it on the share price, while PRE_IPO_TERMS (2026-10-25) gives an implied-valuation unit; the owner decides which holds",
+		batch: 1,
+	};
+	const oai = input.registry.findIndex((entry) => entry.coin === "io:OAI");
+	const oaiTerms = input.preIpoTerms.find((terms) => terms.coin === "io:OAI");
+	return {
+		registry: [...input.registry.slice(0, oai + 1), held, ...input.registry.slice(oai + 1)],
+		preIpoTerms: [...input.preIpoTerms, { ...oaiTerms, coin: "io:ANTH", scheduledSettlement: "2028-08-18" }],
+	};
+}
+
 export function pinnedCatalog(fixtures = false, change = {}) {
 	return buildMarketCatalog(pinnedInput(fixtures, change));
 }

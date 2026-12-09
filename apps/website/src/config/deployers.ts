@@ -46,15 +46,6 @@ export const PRE_IPO_TERMS: readonly PreIpoTerms[] = [
 		earlySettlementOnNotice: true,
 		earlySettlementSource: ENTROPY_NO_IPO_RESOLUTION,
 	},
-	{
-		coin: "io:ANTH",
-		valuationPerPriceUsd: "1000000000",
-		unitSource: ENTROPY_UNIT,
-		scheduledSettlement: "2028-08-18",
-		settlementSource: ENTROPY_ASSETS,
-		earlySettlementOnNotice: true,
-		earlySettlementSource: ENTROPY_NO_IPO_RESOLUTION,
-	},
 ];
 
 export interface PreIpoDocumentation {
@@ -72,7 +63,9 @@ export interface PreIpoDocumentation {
 // para:ANTH were removed on 2026-11-20, when the exchange already classified them as stocks while XYZ's index
 // still showed ANT Live on its anticipated listing date that day; xyz:OURA, which XYZ quoted per share with an
 // anticipated listing date of 2026-10-02 and a grace period ending 2026-12-01, was removed on 2026-12-05, when
-// the exchange no longer listed it and the snapshot dropped it. No listed Pre-IPO market needs an entry now.
+// the exchange no longer listed it and the snapshot dropped it. io:ANTH, which needed no entry here, was
+// reclassified from preipo to stocks on 2026-12-08 and left the Pre-IPO terms above. No listed Pre-IPO market
+// needs an entry now.
 export const PRE_IPO_DOCS: readonly PreIpoDocumentation[] = [];
 
 /**

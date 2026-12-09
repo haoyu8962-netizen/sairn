@@ -8,7 +8,7 @@ import test from "node:test";
 import { FIXTURE_COINS } from "../src/lib/markets/fixtures.ts";
 import { resolvePublication } from "../src/lib/publication/registry.ts";
 import { expectedMarketFiles, fixtureBuildPublication } from "./market-build-expectations.mjs";
-import { pinnedProviders } from "./market-test-input.mjs";
+import { heldPreIpoChange, pinnedProviders } from "./market-test-input.mjs";
 
 const NOW = new Date("2026-11-29T00:00:00Z");
 // Work package D's providers only (market-providers.mjs says why): the market pages depend on no other provider's.
@@ -27,7 +27,10 @@ test("without a ledger record an eligible market page is pending in the plan and
 	assert.deepEqual(state(plan, "markets/eth", "en"), ["ineligible", "market-ineligible"]);
 	assert.deepEqual(state(plan, "markets/xyz-tsm", "en"), ["ineligible", "batch-closed"]);
 	assert.deepEqual(state(plan, "markets/btc", "ja"), ["ineligible", "batch-closed"]);
-	assert.deepEqual(state(plan, "markets/io-anth", "en"), ["ineligible", "market-ineligible"]);
+	// A Pre-IPO contract whose terms the registry holds (io:ANTH until 2026-12-08, market-test-input.mjs).
+	const held = await resolve("plan", { providers: pinnedProviders(heldPreIpoChange()) });
+	assert.deepEqual(state(held, "markets/io-anth", "en"), ["ineligible", "market-ineligible"]);
+	assert.equal(state(plan, "markets/io-anth", "en"), undefined, "io:ANTH is not registered since it became a stock");
 	// Fixture pages by the provider's fixture flag (B's review, integration), not by the word in a key.
 	const fixturePlan = await resolve("plan", { fixtures: true });
 	const fixtureKeys = new Set(fixturePlan.pages.filter((page) => page.fixture).map((page) => page.key));

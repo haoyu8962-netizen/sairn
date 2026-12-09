@@ -70,23 +70,15 @@ interface FeaturedSupplement {
 	preIpoTermsHeld?: string;
 }
 
-// io:ANTH: on 2026-11-28 EntropyIO lists ANTH among its equity assets as a post-transition pre-IPO market quoted on
-// the share price with a multiplier, while the exchange still classifies it as preipo and PRE_IPO_TERMS in
-// deployers.ts (read 2026-10-25) still gives it an implied-valuation unit and a 2028-08-18 settlement. Which one holds
-// is the owner's decision; until then the market pages hold its terms, so the Pre-IPO page condition (unit and
-// settlement) is not met, and neither file's data is changed here.
+// io:ANTH left batch 1 on 2026-12-08, when the exchange reclassified it from preipo to stocks and it left
+// FEATURED_MARKETS and PRE_IPO_TERMS; until then its terms were held here (preIpoTermsHeld), because EntropyIO's equity
+// assets page (2026-11-28) quoted it on the share price while PRE_IPO_TERMS gave an implied-valuation unit. It is not
+// registered as a stock. tests/market-test-input.mjs keeps that held entry as a fixture of the rule.
 const FEATURED_SUPPLEMENT: Readonly<Record<string, FeaturedSupplement>> = {
 	"io:OAI": {
 		referent: "OpenAI Group PBC, a private company, before it lists publicly",
 		readOn: READ_ON,
 		sourceUrl: ENTROPY_PRE_IPO_ASSETS,
-	},
-	"io:ANTH": {
-		referent: "Anthropic PBC",
-		readOn: READ_ON,
-		sourceUrl: ENTROPY_EQUITY_ASSETS,
-		preIpoTermsHeld:
-			"EntropyIO's equity assets page (2026-11-28) quotes it on the share price, while PRE_IPO_TERMS (2026-10-25) gives an implied-valuation unit; the owner decides which holds",
 	},
 	"xyz:SKHX": { referent: "1 SK hynix Inc. common share (KRX: 000660)", readOn: READ_ON, unit: KRW_CONVERTED },
 	"xyz:SNDK": {

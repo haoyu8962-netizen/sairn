@@ -25,7 +25,7 @@ import { BRAND_NAME } from "../src/config/brand.ts";
 import { getHip3DeployerDocumentationUrl } from "../../terminal/src/config/hip3-deployers.ts";
 import { parseHtml } from "./built/html.mjs";
 import { allRuleProblems, marketFacts, RULE_SENTENCES } from "./markets-html-rules.mjs";
-import { partsText, pinnedCatalog, pinnedInput, pinnedListing } from "./market-test-input.mjs";
+import { heldPreIpoChange, partsText, pinnedCatalog, pinnedInput, pinnedListing } from "./market-test-input.mjs";
 
 const NOW = new Date("2026-11-29T00:00:00Z");
 const COMMON = (key, params = {}) =>
@@ -129,13 +129,17 @@ test("a Pre-IPO contract needs its unit and its settlement, from deployers.ts; i
 	assert.equal(oai.preIpoTerms.valuationPerPriceUsd, configured.valuationPerPriceUsd);
 	assert.equal(oai.preIpoTerms.scheduledSettlement, configured.scheduledSettlement);
 	assert.equal(catalog.eligibility("io:OAI", "en", NOW).eligible, true);
-	const anth = catalog.byCoin.get("io:ANTH");
-	assert.ok(PRE_IPO_TERMS.some((terms) => terms.coin === "io:ANTH"), "deployers.ts still configures io:ANTH (owner decision)");
+	// io:ANTH as it was registered until 2026-12-08 (market-test-input.mjs): deployers.ts configures its terms, the
+	// registry holds them.
+	const held = pinnedCatalog(false, heldPreIpoChange());
+	const anth = held.byCoin.get("io:ANTH");
+	assert.ok(heldPreIpoChange().preIpoTerms.some((terms) => terms.coin === "io:ANTH"), "the fixture configures io:ANTH's terms");
 	assert.match(anth.entry.preIpoTermsHeld, /owner decides/);
 	assert.equal(anth.preIpoTerms, null);
 	assert.deepEqual(anth.missingFacts, ["unit", "settlement"]);
-	assert.deepEqual(catalog.eligibility("io:ANTH", "en", NOW), { eligible: false, reason: "market-ineligible", batchOpen: true, qa: null });
-	assert.equal(catalog.listed.find((market) => market.coin === "io:ANTH").preIpoTerms, null, "its row shows no held terms");
+	assert.deepEqual(held.eligibility("io:ANTH", "en", NOW), { eligible: false, reason: "market-ineligible", batchOpen: true, qa: null });
+	assert.equal(held.listed.find((market) => market.coin === "io:ANTH").preIpoTerms, null, "its row shows no held terms");
+	assert.equal(held.eligibility("io:OAI", "en", NOW).eligible, true, "holding one contract's terms leaves the others'");
 });
 
 test("Pre-IPO units and settlement have one source: a change in deployers.ts reaches the page and the directory row", () => {

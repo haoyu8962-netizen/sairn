@@ -182,27 +182,21 @@ test("every included HIP-3 dex has a documentation link in the terminal's deploy
 
 test("FEATURED_MARKETS fills the category quotas with listed markets, Pre-IPO heroes first", () => {
 	assert.deepEqual(findFeaturedProblems(MARKET_STRUCTURE, FEATURED_MARKETS), []);
-	assert.equal(FEATURED_MARKETS.length, 10);
+	assert.equal(FEATURED_MARKETS.length, 9);
 	const counts = {};
 	for (const market of FEATURED_MARKETS) counts[market.category] = (counts[market.category] ?? 0) + 1;
 	assert.deepEqual(counts, FEATURED_MARKET_QUOTAS);
 	assert.deepEqual(
-		FEATURED_MARKETS.slice(0, 2).map((market) => [market.coin, market.hero]),
-		[
-			["io:OAI", true],
-			["io:ANTH", true],
-		],
+		FEATURED_MARKETS.slice(0, 1).map((market) => [market.coin, market.hero]),
+		[["io:OAI", true]],
 	);
-	assert.equal(FEATURED_MARKETS.filter((market) => market.hero).length, 2);
+	assert.equal(FEATURED_MARKETS.filter((market) => market.hero).length, 1);
 	for (const market of FEATURED_MARKETS) {
 		assert.ok(market.name.trim().length > 0 && market.nameSource.trim().length > 0, market.coin);
 	}
 	assert.deepEqual(
 		getHeroMarkets().map((market) => [market.name, market.deployerFullName]),
-		[
-			["OpenAI", "EntropyIO"],
-			["Anthropic", "EntropyIO"],
-		],
+		[["OpenAI", "EntropyIO"]],
 	);
 });
 
@@ -221,8 +215,8 @@ test("the build check fails on a stale or future snapshot, an address, or a feat
 	leaked.dexes[1].fullName = `Deployer 0x${"a".repeat(40)}`;
 	assert.match(findSnapshotProblems(leaked).join("\n"), /address/);
 
-	const delisted = withoutMarket(snapshotCopy(), "io:ANTH");
-	assert.match(findStructureProblems(baseInput(delisted)).join("\n"), /io:ANTH is not a listed market/);
+	const delisted = withoutMarket(snapshotCopy(), "io:OAI");
+	assert.match(findStructureProblems(baseInput(delisted)).join("\n"), /io:OAI is not a listed market/);
 
 	const recategorized = snapshotCopy();
 	marketOf(recategorized, "xyz:JPY").category = "commodities";
@@ -239,16 +233,16 @@ test("deployers.ts reviews are within 90 days, never dated ahead, and fail once 
 	const terms = PRE_IPO_TERMS.map((entry) => ({ ...entry, unitSource: { ...entry.unitSource, readOn: "2026-10-25" } }));
 	const overdue = terms.map((entry) => ({ ...entry, unitSource: { ...entry.unitSource, readOn: "2026-01-01" } }));
 	const reviewNow = Date.parse("2026-10-25T00:00:00Z");
-	assert.equal(findPreIpoReviewProblems(overdue, [], reviewNow).length, 2);
+	assert.equal(findPreIpoReviewProblems(overdue, [], reviewNow).length, PRE_IPO_TERMS.length);
 	const sameDay = terms.map((entry) => ({
 		...entry,
 		settlementSource: { ...entry.settlementSource, readOn: "2026-10-25" },
 		earlySettlementSource: { ...entry.earlySettlementSource, readOn: "2026-10-25" },
 	}));
-	assert.equal(findPreIpoReviewProblems(sameDay, [], reviewNow + 91 * DAY_MS).length, 6);
+	assert.equal(findPreIpoReviewProblems(sameDay, [], reviewNow + 91 * DAY_MS).length, 3 * PRE_IPO_TERMS.length);
 	assert.deepEqual(findPreIpoReviewProblems(sameDay, [], reviewNow + 90 * DAY_MS), []);
 	assert.match(findPreIpoReviewProblems(sameDay, [], reviewNow - 1).join("\n"), /is in the future/);
-	assert.equal(findPreIpoReviewProblems(sameDay, [], reviewNow - 1).length, 6);
+	assert.equal(findPreIpoReviewProblems(sameDay, [], reviewNow - 1).length, 3 * PRE_IPO_TERMS.length);
 
 	const settled = sameDay.map((entry) => ({ ...entry, scheduledSettlement: "2026-10-25" }));
 	assert.match(findPreIpoReviewProblems(settled, [], reviewNow).join("\n"), /scheduledSettlement 2026-10-25 has passed/);
@@ -270,7 +264,7 @@ test("deployers.ts reviews are within 90 days, never dated ahead, and fail once 
 	}
 	assert.deepEqual(
 		Object.fromEntries(PRE_IPO_TERMS.map((entry) => [entry.coin, entry.scheduledSettlement])),
-		{ "io:OAI": "2028-09-02", "io:ANTH": "2028-08-18" },
+		{ "io:OAI": "2028-09-02" },
 	);
 });
 
@@ -278,7 +272,7 @@ test("Pre-IPO rows list every listed preipo market and leave units off where non
 	const rows = getPreIpoRows();
 	const snapshotPreIpo = MARKET_STRUCTURE.dexes.flatMap((dex) => dex.markets).filter((m) => m.category === "preipo");
 	assert.equal(rows.length, snapshotPreIpo.length);
-	assert.deepEqual(rows.slice(0, 2).map((row) => row.coin), ["io:OAI", "io:ANTH"]);
+	assert.deepEqual(rows.slice(0, 1).map((row) => row.coin), ["io:OAI"]);
 	for (const row of rows) {
 		const configured = PRE_IPO_TERMS.some((entry) => entry.coin === row.coin);
 		assert.equal(row.preIpoTerms !== null, configured, row.coin);
@@ -306,8 +300,8 @@ test("Pre-IPO rows list every listed preipo market and leave units off where non
 		/lists xyz:OURA twice/,
 	);
 	const published = snapshotCopy();
+	marketOf(published, "io:ANTH").category = "preipo";
 	const fresh = withoutMarket(snapshotCopy(), "io:OAI");
-	marketOf(fresh, "io:ANTH").category = "stocks";
 	assert.deepEqual(findPublishedPreIpoProblems(published, fresh), [
 		"published Pre-IPO row io:OAI is delisted or removed",
 		'published Pre-IPO row io:ANTH changed category to "stocks"',
