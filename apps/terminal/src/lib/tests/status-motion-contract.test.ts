@@ -104,13 +104,21 @@ describe("status motion contract", () => {
 		expect(brandMotions.BRAND_MOTION_SUBMITTING.tone).toBe("neutral");
 	});
 
-	it("keeps the brand mark only on in-progress illustrations and uses pure centred badges for results", () => {
+	it("draws all status illustrations as concentric centred badges (hollow for in-progress, filled for results)", () => {
 		for (const motion of [
 			brandMotions.BRAND_MOTION_WALLET_AWAITING,
 			brandMotions.BRAND_MOTION_SUBMITTING,
 			brandMotions.BRAND_MOTION_AWAITING_RESULT,
 		]) {
-			expect(motion.drawing.markTransform, motion.id).toBeTruthy();
+			expect(motion.drawing.markTransform, motion.id).toBeUndefined();
+			const ring = motion.drawing.shapes[0];
+			expect(ring?.tag, motion.id).toBe("circle");
+			expect(ring?.fill, motion.id).toBe("none");
+			expect(ring?.stroke, motion.id).toBe("tone");
+			expect(ring?.attributes.cx, motion.id).toBe("512");
+			expect(ring?.attributes.cy, motion.id).toBe("512");
+			expect(ring?.attributes.r, motion.id).toBe("307");
+			expect(ring?.attributes.strokeWidth, motion.id).toBe("58");
 		}
 		for (const motion of [
 			brandMotions.BRAND_MOTION_SUCCESS,
@@ -121,8 +129,10 @@ describe("status motion contract", () => {
 			expect(motion.drawing.markTransform, motion.id).toBeUndefined();
 			const badge = motion.drawing.shapes[0];
 			expect(badge?.tag, motion.id).toBe("circle");
+			expect(badge?.fill, motion.id).toBe("tone");
 			expect(badge?.attributes.cx, motion.id).toBe("512");
 			expect(badge?.attributes.cy, motion.id).toBe("512");
+			expect(badge?.attributes.r, motion.id).toBe("336");
 		}
 	});
 
@@ -133,8 +143,13 @@ describe("status motion contract", () => {
 			resolve(REPOSITORY_ROOT, "brand/loader/svg/on-light/wallet-awaiting.svg"),
 			"utf8",
 		);
+		const markedSource = waitingSource.replace(
+			"<circle",
+			'<g transform="translate(0 0)"><g class="srm-mark"><path class="" data-part="signal" fill="#176B64" d="M0 0"/><path class="" data-part="choice" fill="#99621F" d="M0 0"/></g></g><circle',
+		);
 		expect(() => parseMotionSvgSource(errorSource, "error.svg")).not.toThrow();
 		expect(() => parseMotionSvgSource(waitingSource, "wallet-awaiting.svg")).not.toThrow();
+		expect(() => parseMotionSvgSource(markedSource, "marked.svg")).not.toThrow();
 		const mutations: [string, string, string][] = [
 			[
 				"clip path",
@@ -143,13 +158,13 @@ describe("status motion contract", () => {
 			],
 			[
 				"group opacity",
-				waitingSource,
-				waitingSource.replace('<g class="srm-mark">', '<g class="srm-mark" opacity=".5">'),
+				markedSource,
+				markedSource.replace('<g class="srm-mark">', '<g class="srm-mark" opacity=".5">'),
 			],
 			[
 				"mark transform",
-				waitingSource,
-				waitingSource.replace('data-part="signal"', 'data-part="signal" transform="scale(2)"'),
+				markedSource,
+				markedSource.replace('data-part="signal"', 'data-part="signal" transform="scale(2)"'),
 			],
 			[
 				"unknown attribute",

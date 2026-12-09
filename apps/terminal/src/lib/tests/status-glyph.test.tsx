@@ -54,15 +54,13 @@ describe("StatusGlyph", () => {
 });
 
 describe("BrandMotion", () => {
-	it("draws the brand mark above the in-progress ring and a pure centred badge for final results", () => {
+	it("draws concentric centred rings for in-progress states and filled badges for final results", () => {
 		const waiting = render(<BrandMotion motion={BRAND_MOTION_WALLET_AWAITING} size={64} />);
 		expect(waiting.getAttribute("data-brand-motion")).toBe("wallet-awaiting");
 		expect(waiting.getAttribute("viewBox")).toBe("0 0 1024 1024");
 		expect(waiting.getAttribute("aria-hidden")).toBe("true");
-		expect([...waiting.querySelectorAll("g > path")].map((path) => path.getAttribute("fill"))).toEqual([
-			"var(--logo-signal, currentColor)",
-			"var(--logo-choice, currentColor)",
-		]);
+		expect(waiting.querySelector("g")).toBeNull();
+		expect(waiting.querySelector(":scope > circle")?.getAttribute("fill")).toBe("none");
 		expect(waiting.querySelector(":scope > circle")?.getAttribute("stroke")).toBe("var(--status-tone, currentColor)");
 		expect(waiting.hasAttribute("data-loading-indicator")).toBe(true);
 

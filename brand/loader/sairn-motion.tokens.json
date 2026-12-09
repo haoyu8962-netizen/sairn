@@ -109,8 +109,8 @@
       "kind": "loop",
       "token": "loop",
       "durationMs": 2000,
-      "minSize": 96,
-      "description": "底部三个节点依次点亮，标志保持静止。只表示请求处理中。",
+      "minSize": 48,
+      "description": "四个信号节点顺时针依次点亮。只表示请求处理中。",
       "viewBox": "0 0 1024 1024"
     },
     {
@@ -121,8 +121,8 @@
       "kind": "loop",
       "token": "loop",
       "durationMs": 2000,
-      "minSize": 96,
-      "description": "两扇面板轻微反向移动，下方两段交替。行情刷新时仍需显示最后更新时间。",
+      "minSize": 48,
+      "description": "双通道箭头交替反向推进。行情刷新时仍需显示最后更新时间。",
       "viewBox": "0 0 1024 1024"
     },
     {
@@ -133,8 +133,8 @@
       "kind": "loop",
       "token": "loop-calm",
       "durationMs": 2800,
-      "minSize": 96,
-      "description": "中间连接块慢速起伏。连接恢复前，不自动重试下单。",
+      "minSize": 48,
+      "description": "断开双端间的连接块慢速起伏。连接恢复前，不自动重试下单。",
       "viewBox": "0 0 1024 1024"
     },
     {
@@ -145,8 +145,8 @@
       "kind": "loop",
       "token": "loop-calm",
       "durationMs": 2800,
-      "minSize": 64,
-      "description": "暂停符号缓慢呼吸，表示需要用户在钱包中操作。保留取消入口。",
+      "minSize": 48,
+      "description": "空心环内暂停符号缓慢呼吸，表示需要用户在钱包中操作。保留取消入口。",
       "viewBox": "0 0 1024 1024"
     },
     {
@@ -157,8 +157,8 @@
       "kind": "loop",
       "token": "loop-fast",
       "durationMs": 1400,
-      "minSize": 64,
-      "description": "箭头沿提交方向推进。动画结束不代表成交，不触发成功状态。",
+      "minSize": 48,
+      "description": "中性色空心环内箭头沿提交方向推进。动画结束不代表成交，不触发成功状态。",
       "viewBox": "0 0 1024 1024"
     },
     {
@@ -169,8 +169,8 @@
       "kind": "loop",
       "token": "loop",
       "durationMs": 2000,
-      "minSize": 64,
-      "description": "三点依次呼吸，表示服务端尚未返回最终状态。受理不等于成交。",
+      "minSize": 48,
+      "description": "空心环内三点依次呼吸，表示服务端尚未返回最终状态。受理不等于成交。",
       "viewBox": "0 0 1024 1024"
     },
     {

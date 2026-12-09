@@ -95,11 +95,12 @@ changes, not evidence that a build has been deployed or accepted on real devices
 
 ### Changed
 
-- Result status illustrations in deposit, API wallet, and vault dialogs (`success`, `error`, `cancelled`, `unknown`)
-  now render as centred status badges without a shrunk brand mark above them, keeping `48 px` result surfaces compliant
-  with the logo kit's minimum mark height and clear-space rules, aligning checkmark and question-mark proportions, and
-  removing the dark-theme mint/success colour clash; in-progress illustrations (`wallet-awaiting`, `submitting`,
-  `awaiting-result`) keep the brand mark above their animated ring.
+- Status illustrations in deposit, bridge, API wallet, and vault dialogs (`wallet-awaiting`, `submitting`,
+  `awaiting-result`, `success`, `error`, `cancelled`, `unknown`) now render as concentric centred badges without a
+  shrunk brand mark above them — hollow rings for in-progress steps and filled discs for final results — keeping all
+  surfaces compliant with the logo kit's minimum mark height and 25% clear-space rules, eliminating layout jumps
+  between in-progress and result states, aligning glyph proportions, and removing the dark-theme mint/success colour
+  clash.
 - Phone order receipts (orders, closes, cancels and other tasks with a market) now float over the header row
   instead of opening a lane below it, so the page no longer moves down and back when a receipt appears and
   leaves. While a receipt is shown, the header buttons it covers (menu, address, language, settings) cannot be

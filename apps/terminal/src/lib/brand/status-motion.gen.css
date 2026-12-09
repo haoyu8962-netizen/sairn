@@ -10,7 +10,7 @@
 @keyframes srm13-gdraw{from{stroke-dashoffset:1}to{stroke-dashoffset:0}}
 @keyframes srm13-gsend{0%{opacity:var(--srm-floor,.55);transform:translateX(-1px)}55%,70%{opacity:1;transform:translateX(1px)}100%{opacity:var(--srm-floor,.55);transform:translateX(1px)}}
 @keyframes srm13-gfill{from{stroke-dashoffset:1}to{stroke-dashoffset:0}}
-@keyframes srm13-send{0%{opacity:var(--srm-floor,.55);transform:translateX(-14px)}55%,70%{opacity:1;transform:translateX(12px)}100%{opacity:var(--srm-floor,.55);transform:translateX(12px)}}
+@keyframes srm13-send{0%{opacity:var(--srm-floor,.55);transform:translateX(-20px)}55%,70%{opacity:1;transform:translateX(20px)}100%{opacity:var(--srm-floor,.55);transform:translateX(20px)}}
 @keyframes srm13-draw{from{stroke-dashoffset:424}to{stroke-dashoffset:0}}
 @keyframes srm13-draw-s{from{stroke-dashoffset:28}to{stroke-dashoffset:0}}
 .srm-g-success .srm-gcheck{stroke-dasharray:1;animation:srm13-gdraw 560ms cubic-bezier(.22,.7,.28,1) both}

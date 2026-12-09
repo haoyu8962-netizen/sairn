@@ -101,12 +101,43 @@ test("Motion Library README and UI cover static glyphs, mono preview, trailing n
 	assert.match(MOTION_HTML, /JSON\.stringify\(motionTokens\(\), null, 2\) \+ '\\n'/);
 });
 
-test("Result motions (10-13) are decoupled from smallMark and centred on 1024 canvas across themes", () => {
+test("Data, trade, and result motions (04-13) are decoupled from the logo mark and keep concentric status geometry", () => {
 	const source = readFileSync(MOTION_JS_PATH, "utf8");
 	const cjsModule = { exports: {} };
 	vm.runInNewContext(source, { module: cjsModule, exports: cjsModule.exports, globalThis: {} });
 	const motion = cjsModule.exports;
 
+	// Only brand-intro and page-loading embed the full srm-mark
+	for (const id of ["brand-intro", "page-loading"]) {
+		assert.equal(motion.renderMotion(id, { theme: "on-dark" }).includes("srm-mark"), true, `${id} keeps srm-mark`);
+	}
+
+	// Data motions (04-06) are frameless pure graphics without srm-mark
+	for (const id of ["ai-analyzing", "data-syncing", "reconnecting"]) {
+		for (const theme of ["on-dark", "on-light", "mono"]) {
+			const svg = motion.renderMotion(id, { theme });
+			assert.equal(svg.includes("srm-mark"), false, `${id} (${theme}) must not embed srm-mark`);
+		}
+	}
+
+	// Trade in-progress motions (07-09) use concentric hollow rings centred at (512, 512)
+	for (const id of ["wallet-awaiting", "submitting", "awaiting-result"]) {
+		for (const theme of ["on-dark", "on-light", "mono"]) {
+			for (const reducedMotion of [false, true]) {
+				const svg = motion.renderMotion(id, { theme, reducedMotion });
+				assert.equal(svg.includes("srm-mark"), false, `${id} (${theme}) must not embed srm-mark`);
+				assert.match(svg, /<circle class="" cx="512" cy="512" r="307" fill="none" stroke="[^"]+" stroke-width="58"\/>/);
+			}
+		}
+	}
+
+	// Submitting uses neutral colour in both motion and glyph (never success colour for in-flight loop)
+	assert.match(motion.renderMotion("submitting", { theme: "on-dark" }), /stroke="#A5BFBC"/);
+	assert.match(motion.renderMotion("submitting", { theme: "on-light" }), /stroke="#536C70"/);
+	assert.match(motion.renderGlyph("submitting", { theme: "on-dark" }), /stroke="#A5BFBC"/);
+	assert.match(motion.renderGlyph("submitting", { theme: "on-light" }), /stroke="#536C70"/);
+
+	// Result motions (10-13) use concentric filled badges centred at (512, 512)
 	for (const id of ["success", "error", "cancelled", "unknown"]) {
 		for (const theme of ["on-dark", "on-light", "mono"]) {
 			for (const reducedMotion of [false, true]) {
@@ -124,11 +155,6 @@ test("Result motions (10-13) are decoupled from smallMark and centred on 1024 ca
 	const successSvg = motion.renderMotion("success", { theme: "on-dark" });
 	assert.match(successSvg, /d="M363 512 L463 612 L661 414"/);
 	assert.match(successSvg, /stroke-dasharray:424/);
-
-	for (const id of ["wallet-awaiting", "submitting", "awaiting-result"]) {
-		const svg = motion.renderMotion(id, { theme: "on-dark" });
-		assert.equal(svg.includes("srm-mark"), true, `${id} keeps the brand mark above its in-progress ring`);
-	}
 });
 
 test("Share Studio token template never draws a fabricated chart when demo is false and validates series endpoint", () => {

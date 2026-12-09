@@ -1,7 +1,7 @@
 {
   "note": "Not a designer delivery: glyphs the v1.3 library lacks, rendered by its engine from definitions.js pending the designer's confirmation.",
   "source": "brand/tools/Sairn-Motion-Library-v1.3.html",
-  "sourceSha256": "6cd3243c8298f97ba9413920b02fd5f888b0c954c77f25fcf2f80a9bc14990be",
+  "sourceSha256": "3ce656a362526f848f23b2a085447fd4216314b5b233561dd3a28dacd67cc7fa",
   "definitions": "brand/loader-supplement/definitions.js",
   "definitionsSha256": "8f73bb5fbe8aefc01cd2825274d2dd87dc518ada43ad033a5b73a5e7059391c2",
   "exporter": "scripts/brand-export-motion.mjs",
