@@ -10,7 +10,7 @@
   "summary": "把 2026-12-07 UI 审查已通过复审的批 1–7、12、13、14、15、19 按序 merge --no-ff 到本地分支 integrate/ui-audit-2026-12-07（基线 35cb02cbd，未推送）。冲突全是文档、CHANGELOG、AGENTS 清单、工作流与配置清单的并集，产品代码没有真冲突；合并后修了两处跨批不一致（批 7 测试仍按 fr-FR 普通空格分组、批 15 新夹具以模块方式载入第三方样式违反批 3 的层契约），把总量与桌面运行时两项超限预算按增量放宽，并把新增 CI 步骤钉进 ci-workflows 测试。全量 Vitest 14,266 通过 0 失败；两份浏览器工作流按 CI 命令两片、三片全过，但 slider-browser 每片本机约 32–37 分钟，超过 25 分钟上限。未在 Linux、真机、WebKit/Firefox 验证。2026-12-10 又合入 main 1de393c2e（只改网站与文档，与集成只在 CHANGELOG 重叠），以 main 的预算为底重量并再次只放宽这两项，门禁在最终 HEAD 上全部重跑通过。",
   "thread": null,
   "baseCommit": "35cb02cbd8aaca44ff22d46b3b3552255a29dc3d",
-  "commits": ["852b4052b", "3c16a30d6", "52dc85c93", "26bd901ed", "7b1d667ba", "b54fa18c3", "8957a6ecd", "bec0857a0", "494e42a65", "024e2f49b", "b5d25cd71", "9a3c8c6ef", "b3753de19", "b8a2aa60c", "c30f30931", "02856b423", "fddbfc82b", "161fb9c56", "ee6afb141"],
+  "commits": ["852b4052b", "3c16a30d6", "52dc85c93", "26bd901ed", "7b1d667ba", "b54fa18c3", "8957a6ecd", "bec0857a0", "494e42a65", "024e2f49b", "b5d25cd71", "9a3c8c6ef", "b3753de19", "b8a2aa60c", "c30f30931", "02856b423", "fddbfc82b", "161fb9c56", "ee6afb141", "d8b2bd342", "b991d011d"],
   "sources": [
     { "path": "scripts/ci-workflows.test.mjs" },
     { "path": "scripts/check-client-bundle-budget.mjs" },
@@ -106,9 +106,35 @@
 
 未验证项同上一节：Linux CI 读数与时长、WebKit/Firefox、真机、线上行为。
 
+## 分 4 片（2026-12-10）
+
+运营方决定推送前把 `slider-browser.yml` 的浏览器回归从两片改成四片。从 `d8b2bd342` 接着做，提交 `b991d011d`（`ci(terminal): run the browser regressions in four shards`）：矩阵改为 `[1, 2, 3, 4]`，13 个步骤的 `--shard` 分母改为 4，作业名改为 `Terminal browser regressions (N/4)`；`timeout-minutes: 25`、各配置的 `workers: 1`、`--fully-parallel`、步骤顺序与集合都没动，`account-tables-browser.yml` 的三片没动。
+
+**结构测试。** `scripts/ci-workflows.test.mjs` 用常量 `BROWSER_SHARDS = 4` 钉住片数：矩阵必须恰好是 `[1, 2, 3, 4]`（只列片号，后面紧跟作业名，夹 `include`/`exclude` 会失败），去掉注释行后每个调用恰好一个 `--shard`，所有分母相同且等于矩阵的片数，作业名的分母也等于它；UI 审查各规格那张表的片数也取这个常量。复审登记的两条 B2 没有修：`playwrightConfigEntries` 仍只认双引号；表里各规格那条测试仍按拼接子串匹配分片参数，但新加的分母检查是逐个读出数字比较的，所以整体没有变松。
+
+**空片。** Playwright 1.59.1 带 `--shard` 时，某一片分到 0 个用例照样以 0 退出，不报 `No tests found`（本机实测：品牌表面规格只有 2 例，第 3、4 片 0 例，均 1 秒、退出码 0）。代价是：给一个不存在的规格路径加上 `--shard=1/2` 或 `--shard=1/4` 也以 0 退出，不带分片才报 `No tests found` 并以 1 退出——这在两片时就已如此，不是这次引入的。所以没有加 `--pass-with-no-tests`（也不需要）；防「路径写错或规格被删光仍通过」靠结构测试：`never lists a test path that matches no file` 钉住工作流里列出的每个路径都存在，UI 审查各规格那组测试钉住它们存在且被所在配置的 `testMatch` 收到。其它旧规格（例如各独立配置里 `testMatch` 指向的文件）没有逐个钉住，删掉其中一个文件不会让任何测试变红——这是两片时就有的缺口，记入后续事项。
+
+**四片实测（与 `b991d011d` 相同的工作流与规格，清缓存、`CI=1`、工作流原命令、不覆盖 worker 数，macOS，仅测试时间）。**
+
+| 片 | 用例 | 通过 | 用时 |
+| --- | ---: | ---: | ---: |
+| 1/4 | 281 | 281 | 1,906 秒（31.8 分钟） |
+| 2/4 | 274 | 274 | 1,265 秒（21.1 分钟） |
+| 3/4 | 272 | 272 | 1,339 秒（22.3 分钟） |
+| 4/4 | 268 | 268 | 1,892 秒（31.5 分钟） |
+
+四片合计 1,095 例，等于两片时的 552 + 543。依赖扫描错误 0。各片最长的步骤：`account-control-stability` 735 / 93 / 411 / 749 秒——选择不变量的 16 个用例分两半注册在文件首尾，四片下首尾两片各得 8 个（含全部 4 个 999 条用例），中间两片没有；其次是订单簿等共享配置一步（295 / 335 / 26 / 45 秒，第 1、2 片冷启动依赖优化）、下单（174 / 131 / 136 / 271 秒）、连接弹窗（167 / 157 / 153 / 225 秒）。四片都 ≥ 20 分钟，第 1、4 片仍超过 25 分钟上限；Linux CI 的时长未知。逐步读数在本地 `.worklog/integration/logs/s4-gate3.txt`。
+
+**变异。** 新增 8 条全部变红：矩阵改回 `[1, 2]` 而步骤仍是 `/4`；某一步改回 `/2`；矩阵 `[1, 2, 3]`；某一步删掉 `--shard`；作业名分母 `/2`；矩阵与全部步骤一起改回两片（彼此一致但不是四片）；矩阵乱序 `[1, 2, 4, 3]`；矩阵加 `include`。原有 12 条 CI 钉住变异与对照在新测试上全红。每条都还原，工作区为空。
+
+**门禁。** `node --test scripts/*.test.mjs` 104/104，`pnpm check`（1,975 个文件）通过，`pnpm memory:check` 通过，`d8b2bd342..HEAD` 的空白检查无输出，同一范围内 `apps/terminal/src`、`packages`、`scripts/check-client-bundle-budget.mjs` 没有差异。全量 Vitest、生产构建与预算未运行：这次没有改终端源码、`packages` 或预算脚本，`account-control-stability.e2e.ts` 只改了注释。
+
+**提醒。** 作业名从 `(1/2)`、`(2/2)` 变成 `(1/4)`…`(4/4)`。仓库里没有列出必需检查名的文档或脚本（只有历史任务记录引用过旧名字；ADR 0016 写过「将来按 D5 给 `main` 设必选检查」）。GitHub 分支保护是否把旧名字设成了必需检查需要运营方核对；本次没有查看或改动任何 GitHub 设置。
+
 ## 后续与替代关系
 
-- **slider-browser 时长**：合入 main 后重量为每片约 34 / 38 分钟（合入前 32 / 37 分钟）；本机按 CI 命令（仅测试时间，不含装依赖与 Chromium），超过 job 的 25 分钟上限；Linux CI 的实际时长未知。最长的是 `account-control-stability`（每片 7.7–10.2 分钟）、`connection-dialog-shift`（5.3–6 分钟）、order-entry（4.7–6.3 分钟）。可选方案：把这三项移到第三个 job（或像 `account-tables-browser.yml` 那样单独成工作流并在 `ci-workflows.test.mjs` 里钉住 `paths` 一致），或提高分片数；需总控或运营方决定，本次未改。
+- **slider-browser 时长**：2026-12-10 已改为四片，本机每片 21–32 分钟，第 1、4 片仍超过 25 分钟（见「分 4 片」一节；选项：把选择不变量首尾两半改为均匀分布、把 `account-control-stability` 单独成工作流，或调整时间上限，需运营方决定）。此前：合入 main 后重量为每片约 34 / 38 分钟（合入前 32 / 37 分钟）；本机按 CI 命令（仅测试时间，不含装依赖与 Chromium），超过 job 的 25 分钟上限；Linux CI 的实际时长未知。最长的是 `account-control-stability`（每片 7.7–10.2 分钟）、`connection-dialog-shift`（5.3–6 分钟）、order-entry（4.7–6.3 分钟）。可选方案：把这三项移到第三个 job（或像 `account-tables-browser.yml` 那样单独成工作流并在 `ci-workflows.test.mjs` 里钉住 `paths` 一致），或提高分片数；需总控或运营方决定，本次未改。
 - 授权 B 未覆盖：`paths` 是否加 `apps/terminal/public/404.html`（运营方未定）。
+- 结构测试未逐个钉住旧的独立配置规格文件存在（带分片时 Playwright 不报 `No tests found`），删掉其中一个不会变红。
 - 预算：合入 main 后 `api-wallet` 余量 211 字节（配对关）、`vaults-page` 269 字节，下次合入要先量。
 - 各批复审留下的后续事项与待运营方的决定不变，见各批任务记录。
