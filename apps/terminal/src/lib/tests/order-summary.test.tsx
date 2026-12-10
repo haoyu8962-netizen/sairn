@@ -289,7 +289,7 @@ describe("OrderSummary information rows", () => {
 		selectedMarket.current = { pairName: "TSLA-USDH", kind: "builderPerp" };
 		act(() => root.render(<OrderSummary {...baseProps} orderType="limit" marketKind="builderPerp" />));
 		for (const [locale, value, margin] of [
-			["fr-FR", "150 000,00 USDH", "12 000,00 USDH"],
+			["fr-FR", "150\u00a0000,00 USDH", "12\u00a0000,00 USDH"],
 			["de-DE", "150.000,00 USDH", "12.000,00 USDH"],
 			["en-US", "150,000.00 USDH", "12,000.00 USDH"],
 		] as const) {

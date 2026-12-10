@@ -101,7 +101,7 @@ describe("order summary units", () => {
 		const cases = [
 			["en-US", "130,000", "1,234.5", "12,345,678"],
 			["de-DE", "130.000", "1.234,5", "12.345.678"],
-			["fr-FR", "130 000", "1 234,5", "12 345 678"],
+			["fr-FR", "130\u00a0000", "1\u00a0234,5", "12\u00a0345\u00a0678"],
 		] as const;
 		for (const [locale, large, decimal, huge] of cases) {
 			numberFormatSetting.locale = locale;

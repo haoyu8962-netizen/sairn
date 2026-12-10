@@ -1094,7 +1094,7 @@ const NUMBER_FORMATS = ["en-US", "de-DE", "fr-FR"] as const;
 const SCALE_ORDER_VALUE = {
 	"en-US": "1,305,000.00 USDH",
 	"de-DE": "1.305.000,00 USDH",
-	"fr-FR": "1 305 000,00 USDH",
+	"fr-FR": "1\u00a0305\u00a0000,00 USDH",
 } as const;
 const DECIMAL_SIGN = { "en-US": ".", "de-DE": ",", "fr-FR": "," } as const;
 /**
