@@ -1,0 +1,25 @@
+---
+import type { Crumb } from "@/lib/markets/views";
+
+interface Props {
+	crumbs: readonly Crumb[];
+	label: string;
+}
+
+const { crumbs, label } = Astro.props;
+---
+
+<nav aria-label={label} class="text-xs text-fg-subtle">
+	<ol class="flex flex-wrap items-center gap-x-2 gap-y-1">
+		{crumbs.map((crumb, index) => (
+			<li class="flex items-center gap-2">
+				{index > 0 && <span aria-hidden="true">/</span>}
+				{crumb.path && index < crumbs.length - 1 ? (
+					<a href={crumb.path} class="underline underline-offset-2 hover:text-fg-muted">{crumb.name}</a>
+				) : (
+					<span aria-current={index === crumbs.length - 1 ? "page" : undefined}>{crumb.name}</span>
+				)}
+			</li>
+		))}
+	</ol>
+</nav>

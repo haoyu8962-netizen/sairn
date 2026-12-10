@@ -1,0 +1,11 @@
+---
+// Keeps contract codes, numbers, percentages and formulas left to right inside right-to-left text (contract §12).
+// Work package B owns this file. C, D and F import it from "@/components/Ltr.astro"; the path and props are fixed.
+interface Props {
+	class?: string;
+}
+
+const { class: className } = Astro.props;
+---
+
+<bdi dir="ltr" class={className}><slot /></bdi>

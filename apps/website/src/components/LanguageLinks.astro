@@ -1,0 +1,38 @@
+---
+// The language switcher of the shared footer (work package B deliverable 6): plain links to the page's own version
+// in each other generated language, else to that language's home, else nothing for that language. It writes
+// nothing to the browser. On the English pages it is the group of links to the language homes.
+import { autonym, commonText } from "@/i18n/common";
+import { getLocale, type LocaleCode } from "@/i18n/locales";
+import { languageLinks } from "@/lib/publication/navigation";
+import type { Publication } from "@/lib/publication/types";
+
+interface Props {
+	publication: Publication;
+	locale: LocaleCode;
+	pageKey?: string;
+}
+
+const { publication, locale, pageKey } = Astro.props;
+const links = languageLinks(publication, { key: pageKey, locale });
+---
+
+{links.length > 0 && (
+	<nav data-language-switcher aria-label={commonText(locale, "languages.label")} class="mt-10 border-t border-stroke-weaker pt-6">
+		<ul class="flex flex-wrap items-center gap-x-1 gap-y-1 text-sm text-fg-muted">
+			{links.map((link) => (
+				<li>
+					<a
+						href={link.href}
+						hreflang={getLocale(link.locale).lang}
+						lang={getLocale(link.locale).lang}
+						data-language-link={link.kind}
+						class="inline-flex min-h-11 items-center rounded-8 px-2 hover:bg-fill-weaker hover:text-fg active:bg-fill-press active:text-fg md:min-h-9 md:any-pointer-coarse:min-h-11"
+					>
+						{autonym(link.locale)}
+					</a>
+				</li>
+			))}
+		</ul>
+	</nav>
+)}

@@ -1,0 +1,15 @@
+{
+	"article.keyPoints": "मुख्य बातें",
+	"article.related": "संबंधित",
+	"catalog.glossary.back": "शब्दावली पर वापस जाएँ",
+	"catalog.glossary.description": "इन गाइडों में आने वाले शब्दों की छोटी परिभाषाएँ।",
+	"catalog.glossary.inArticle": "{article} में समझाया गया",
+	"catalog.glossary.title": "शब्दावली",
+	"catalog.learn.articles": "लेख",
+	"catalog.learn.back": "शिक्षण केंद्र पर वापस जाएँ",
+	"catalog.learn.description": "Hyperliquid परपेचुअल्स, HIP-3 बाज़ारों और टर्मिनल पर आसान भाषा में गाइड।",
+	"catalog.learn.title": "सीखें",
+	"nav.breadcrumb": "ब्रेडक्रंब",
+	"nav.home": "होम",
+	"term.aliases": "इसे {aliases} भी कहते हैं"
+}

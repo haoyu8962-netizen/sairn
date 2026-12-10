@@ -6,6 +6,8 @@ dist/
 .output/
 .vercel/
 .netlify/
+# Plan and manifests of the page registry (shared contract §7), never committed or uploaded
+.release/
 
 # Local environment
 .env

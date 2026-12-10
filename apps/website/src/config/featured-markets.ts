@@ -16,7 +16,7 @@ export interface FeaturedMarket {
 }
 
 export const FEATURED_MARKET_QUOTAS: Readonly<Record<FeaturedCategory, number>> = {
-	preipo: 2,
+	preipo: 1,
 	stocks: 2,
 	indices: 1,
 	commodities: 2,
@@ -30,7 +30,6 @@ const MAIN_DEX_NAME = "main-dex perp; no deployer documentation, asset name";
 
 export const FEATURED_MARKETS: readonly FeaturedMarket[] = [
 	{ coin: "io:OAI", category: "preipo", name: "OpenAI", nameSource: ENTROPY_PRE_IPO_ASSETS, hero: true },
-	{ coin: "io:ANTH", category: "preipo", name: "Anthropic", nameSource: ENTROPY_PRE_IPO_ASSETS, hero: true },
 	{ coin: "xyz:SKHX", category: "stocks", name: "SK hynix", nameSource: XYZ_SPECIFICATION_INDEX },
 	{ coin: "xyz:SNDK", category: "stocks", name: "Sandisk", nameSource: XYZ_SPECIFICATION_INDEX },
 	{ coin: "xyz:XYZ100", category: "indices", name: "XYZ100", nameSource: XYZ_SPECIFICATION_INDEX },

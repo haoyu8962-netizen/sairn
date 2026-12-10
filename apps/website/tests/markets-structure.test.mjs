@@ -71,6 +71,23 @@ function snapshotCopy() {
 	return structuredClone(MARKET_STRUCTURE);
 }
 
+// A Pre-IPO market its deployer documents on a page of its own and quotes per share: xyz:OURA as the snapshot of
+// 2026-11-28 listed it and deployers.ts documented it (the exchange no longer listed it on 2026-12-05, and
+// PRE_IPO_DOCS has no entry since). The PRE_IPO_DOCS rules are checked on this fixture.
+const PER_SHARE_LISTING = { coin: "xyz:OURA", category: "preipo", displayName: "OURA", szDecimals: 1, onlyIsolated: true, growthMode: true, deployerFeeScale: "1.0", dayNtlVlm: "1153" };
+const PER_SHARE_DOCS = [
+	{
+		coin: "xyz:OURA",
+		quotedPerShare: true,
+		source: { url: "https://docs.trade.xyz/perpetuals/specifications-and-schedules/pre-ipo-specification-index", readOn: "2026-11-20" },
+	},
+];
+
+function withPerShareMarket(snapshot) {
+	for (const dex of snapshot.dexes) if (dex.dex === "xyz") dex.markets.push(structuredClone(PER_SHARE_LISTING));
+	return snapshot;
+}
+
 function withoutMarket(snapshot, coin) {
 	for (const dex of snapshot.dexes) dex.markets = dex.markets.filter((market) => market.coin !== coin);
 	return snapshot;
@@ -165,27 +182,21 @@ test("every included HIP-3 dex has a documentation link in the terminal's deploy
 
 test("FEATURED_MARKETS fills the category quotas with listed markets, Pre-IPO heroes first", () => {
 	assert.deepEqual(findFeaturedProblems(MARKET_STRUCTURE, FEATURED_MARKETS), []);
-	assert.equal(FEATURED_MARKETS.length, 10);
+	assert.equal(FEATURED_MARKETS.length, 9);
 	const counts = {};
 	for (const market of FEATURED_MARKETS) counts[market.category] = (counts[market.category] ?? 0) + 1;
 	assert.deepEqual(counts, FEATURED_MARKET_QUOTAS);
 	assert.deepEqual(
-		FEATURED_MARKETS.slice(0, 2).map((market) => [market.coin, market.hero]),
-		[
-			["io:OAI", true],
-			["io:ANTH", true],
-		],
+		FEATURED_MARKETS.slice(0, 1).map((market) => [market.coin, market.hero]),
+		[["io:OAI", true]],
 	);
-	assert.equal(FEATURED_MARKETS.filter((market) => market.hero).length, 2);
+	assert.equal(FEATURED_MARKETS.filter((market) => market.hero).length, 1);
 	for (const market of FEATURED_MARKETS) {
 		assert.ok(market.name.trim().length > 0 && market.nameSource.trim().length > 0, market.coin);
 	}
 	assert.deepEqual(
 		getHeroMarkets().map((market) => [market.name, market.deployerFullName]),
-		[
-			["OpenAI", "EntropyIO"],
-			["Anthropic", "EntropyIO"],
-		],
+		[["OpenAI", "EntropyIO"]],
 	);
 });
 
@@ -204,8 +215,8 @@ test("the build check fails on a stale or future snapshot, an address, or a feat
 	leaked.dexes[1].fullName = `Deployer 0x${"a".repeat(40)}`;
 	assert.match(findSnapshotProblems(leaked).join("\n"), /address/);
 
-	const delisted = withoutMarket(snapshotCopy(), "io:ANTH");
-	assert.match(findStructureProblems(baseInput(delisted)).join("\n"), /io:ANTH is not a listed market/);
+	const delisted = withoutMarket(snapshotCopy(), "io:OAI");
+	assert.match(findStructureProblems(baseInput(delisted)).join("\n"), /io:OAI is not a listed market/);
 
 	const recategorized = snapshotCopy();
 	marketOf(recategorized, "xyz:JPY").category = "commodities";
@@ -222,25 +233,30 @@ test("deployers.ts reviews are within 90 days, never dated ahead, and fail once 
 	const terms = PRE_IPO_TERMS.map((entry) => ({ ...entry, unitSource: { ...entry.unitSource, readOn: "2026-10-25" } }));
 	const overdue = terms.map((entry) => ({ ...entry, unitSource: { ...entry.unitSource, readOn: "2026-01-01" } }));
 	const reviewNow = Date.parse("2026-10-25T00:00:00Z");
-	assert.equal(findPreIpoReviewProblems(overdue, [], reviewNow).length, 2);
+	assert.equal(findPreIpoReviewProblems(overdue, [], reviewNow).length, PRE_IPO_TERMS.length);
 	const sameDay = terms.map((entry) => ({
 		...entry,
 		settlementSource: { ...entry.settlementSource, readOn: "2026-10-25" },
 		earlySettlementSource: { ...entry.earlySettlementSource, readOn: "2026-10-25" },
 	}));
-	assert.equal(findPreIpoReviewProblems(sameDay, [], reviewNow + 91 * DAY_MS).length, 6);
+	assert.equal(findPreIpoReviewProblems(sameDay, [], reviewNow + 91 * DAY_MS).length, 3 * PRE_IPO_TERMS.length);
 	assert.deepEqual(findPreIpoReviewProblems(sameDay, [], reviewNow + 90 * DAY_MS), []);
 	assert.match(findPreIpoReviewProblems(sameDay, [], reviewNow - 1).join("\n"), /is in the future/);
-	assert.equal(findPreIpoReviewProblems(sameDay, [], reviewNow - 1).length, 6);
+	assert.equal(findPreIpoReviewProblems(sameDay, [], reviewNow - 1).length, 3 * PRE_IPO_TERMS.length);
 
 	const settled = sameDay.map((entry) => ({ ...entry, scheduledSettlement: "2026-10-25" }));
 	assert.match(findPreIpoReviewProblems(settled, [], reviewNow).join("\n"), /scheduledSettlement 2026-10-25 has passed/);
 	assert.deepEqual(findPreIpoReviewProblems(settled, [], reviewNow - 1).filter((problem) => /has passed/.test(problem)), []);
 
-	const docsReadOn = Date.parse(`${PRE_IPO_DOCS[0].source.readOn}T00:00:00Z`);
-	assert.deepEqual(findPreIpoReviewProblems([], PRE_IPO_DOCS, docsReadOn), []);
-	assert.equal(findPreIpoReviewProblems([], PRE_IPO_DOCS, docsReadOn - 1).length, PRE_IPO_DOCS.length);
-	assert.equal(findPreIpoReviewProblems([], PRE_IPO_DOCS, docsReadOn + 91 * DAY_MS).length, PRE_IPO_DOCS.length);
+	const docsReadOn = Date.parse(`${PER_SHARE_DOCS[0].source.readOn}T00:00:00Z`);
+	assert.deepEqual(findPreIpoReviewProblems([], PER_SHARE_DOCS, docsReadOn), []);
+	assert.equal(findPreIpoReviewProblems([], PER_SHARE_DOCS, docsReadOn - 1).length, PER_SHARE_DOCS.length);
+	assert.equal(findPreIpoReviewProblems([], PER_SHARE_DOCS, docsReadOn + 91 * DAY_MS).length, PER_SHARE_DOCS.length);
+	for (const entry of PRE_IPO_DOCS) {
+		const readOn = Date.parse(`${entry.source.readOn}T00:00:00Z`);
+		assert.deepEqual(findPreIpoReviewProblems([], [entry], readOn), [], entry.coin);
+		assert.equal(findPreIpoReviewProblems([], [entry], readOn + 91 * DAY_MS).length, 1, entry.coin);
+	}
 	for (const entry of PRE_IPO_TERMS) {
 		assert.equal(entry.valuationPerPriceUsd, "1000000000", "EntropyIO: 1 USD of price is 1 billion USD implied valuation");
 		assert.match(entry.unitSource.url, /^https:\/\/docs\.entropy\.io\//);
@@ -248,7 +264,7 @@ test("deployers.ts reviews are within 90 days, never dated ahead, and fail once 
 	}
 	assert.deepEqual(
 		Object.fromEntries(PRE_IPO_TERMS.map((entry) => [entry.coin, entry.scheduledSettlement])),
-		{ "io:OAI": "2028-09-02", "io:ANTH": "2028-08-18" },
+		{ "io:OAI": "2028-09-02" },
 	);
 });
 
@@ -256,7 +272,7 @@ test("Pre-IPO rows list every listed preipo market and leave units off where non
 	const rows = getPreIpoRows();
 	const snapshotPreIpo = MARKET_STRUCTURE.dexes.flatMap((dex) => dex.markets).filter((m) => m.category === "preipo");
 	assert.equal(rows.length, snapshotPreIpo.length);
-	assert.deepEqual(rows.slice(0, 2).map((row) => row.coin), ["io:OAI", "io:ANTH"]);
+	assert.deepEqual(rows.slice(0, 1).map((row) => row.coin), ["io:OAI"]);
 	for (const row of rows) {
 		const configured = PRE_IPO_TERMS.some((entry) => entry.coin === row.coin);
 		assert.equal(row.preIpoTerms !== null, configured, row.coin);
@@ -271,16 +287,21 @@ test("Pre-IPO rows list every listed preipo market and leave units off where non
 		"every Pre-IPO row without verified units links to the page that lists it",
 	);
 	assert.deepEqual(findPreIpoDocsProblems(MARKET_STRUCTURE, PRE_IPO_DOCS), []);
-	const converted = snapshotCopy();
+	const listed = withPerShareMarket(snapshotCopy());
+	assert.deepEqual(findPreIpoDocsProblems(listed, PER_SHARE_DOCS), []);
+	const converted = withPerShareMarket(snapshotCopy());
 	marketOf(converted, "xyz:OURA").category = "stocks";
-	assert.deepEqual(findPreIpoDocsProblems(converted, PRE_IPO_DOCS), ["deployers.ts xyz:OURA is no longer preipo"]);
+	assert.deepEqual(findPreIpoDocsProblems(converted, PER_SHARE_DOCS), ["deployers.ts xyz:OURA is no longer preipo"]);
+	assert.deepEqual(findPreIpoDocsProblems(withoutMarket(snapshotCopy(), "xyz:OURA"), PER_SHARE_DOCS), [
+		"deployers.ts xyz:OURA is not a listed market in the snapshot",
+	]);
 	assert.match(
-		findPreIpoDocsProblems(MARKET_STRUCTURE, [...PRE_IPO_DOCS, PRE_IPO_DOCS[0]]).join("\n"),
+		findPreIpoDocsProblems(listed, [...PER_SHARE_DOCS, PER_SHARE_DOCS[0]]).join("\n"),
 		/lists xyz:OURA twice/,
 	);
 	const published = snapshotCopy();
+	marketOf(published, "io:ANTH").category = "preipo";
 	const fresh = withoutMarket(snapshotCopy(), "io:OAI");
-	marketOf(fresh, "io:ANTH").category = "stocks";
 	assert.deepEqual(findPublishedPreIpoProblems(published, fresh), [
 		"published Pre-IPO row io:OAI is delisted or removed",
 		'published Pre-IPO row io:ANTH changed category to "stocks"',
@@ -292,12 +313,18 @@ test("every Pre-IPO input states its quote basis: a verified valuation unit, per
 		const expected = row.preIpoTerms ? "valuation" : row.quotedPerShare ? "per-share" : "unknown";
 		assert.equal(getPreIpoQuoteBasis(row.coin), expected, row.coin);
 	}
-	// The committed configs: EntropyIO publishes a valuation unit; XYZ (OURA) quotes per share.
+	// The committed configs: EntropyIO publishes a valuation unit. No listed Pre-IPO market is quoted per share since
+	// xyz:OURA left the snapshot on 2026-12-05; the per-share basis is checked on a fixture in tests/market-catalog.test.mjs
+	// and tests/built/live-markets-dom.test.mjs.
 	assert.equal(getPreIpoQuoteBasis("io:OAI"), "valuation");
-	assert.equal(getPreIpoQuoteBasis("xyz:OURA"), "per-share");
 	const preIpoInputs = getLiveMarketInputs().filter((input) => input.kind === "preipo");
 	const inputBases = new Set(preIpoInputs.map((input) => input.quoteBasis));
-	assert.ok(inputBases.has("valuation") && inputBases.has("per-share"), "the live inputs cover both verified quote bases");
+	assert.ok(inputBases.has("valuation"), "the live inputs carry the verified valuation basis");
+	assert.deepEqual(
+		[...inputBases].sort(),
+		[...new Set(getPreIpoRows().map((row) => getPreIpoQuoteBasis(row.coin)))].sort(),
+		"the live inputs carry every quote basis the Pre-IPO rows have",
+	);
 	for (const input of preIpoInputs) {
 		if (input.quoteBasis === "valuation") assert.match(input.valuationPerPriceUsd, /^\d+$/, `${input.coin} carries its unit`);
 		else assert.equal(input.valuationPerPriceUsd, null, `${input.coin} carries no unit, so no valuation can be derived`);

@@ -1,0 +1,32 @@
+---
+import LearnContentPage from "@/components/LearnContentPage.astro";
+import { contentPaths, viewContext } from "@/lib/learn/routes";
+import { pageView } from "@/lib/learn/view";
+import { articleSchema, breadcrumbListSchema } from "@/lib/structured-data/learn";
+import type { ResolvedPage } from "@/lib/publication/types";
+
+export function getStaticPaths() {
+	return contentPaths("learn", "slug");
+}
+
+interface Props {
+	page: ResolvedPage;
+}
+
+const { page } = Astro.props;
+const view = pageView(page, await viewContext());
+const jsonLd = [
+	articleSchema({
+		title: view.title,
+		description: view.description,
+		path: view.path,
+		lang: view.lang,
+		publishedAt: view.published?.datetime ?? null,
+		modifiedAt: view.updated?.datetime ?? null,
+		editorialPolicyPath: view.editorialPolicyPath,
+	}),
+	breadcrumbListSchema(view.breadcrumbs.crumbs.flatMap((crumb) => (crumb.path === null ? [] : [{ name: crumb.name, path: crumb.path }]))),
+];
+---
+
+<LearnContentPage view={view} jsonLd={jsonLd} kind="learn" />
