@@ -1127,7 +1127,7 @@ export function OrdersTab({ toolbarTarget }: Props = {}) {
 					className="flex min-w-0 shrink-0 items-center gap-2 font-market-close"
 				>
 					{isConnected && hasCurrentOrders ? (
-						<span className="shrink-0 text-xs text-market-close-muted tabular-nums">
+						<span className="order-first shrink-0 text-xs text-market-close-muted tabular-nums">
 							<Plural value={openOrders.length} one="# order" other="# orders" />
 						</span>
 					) : null}
@@ -1163,7 +1163,7 @@ export function OrdersTab({ toolbarTarget }: Props = {}) {
 						className="w-auto [&>label]:sr-only"
 					/>
 					{isConnected && selectedCount > 0 ? (
-						<span className="shrink-0 text-[11px] text-market-close-subtle tabular-nums">
+						<span className="order-first shrink-0 text-[11px] text-market-close-subtle tabular-nums">
 							{selectedCount} {t`selected`}
 						</span>
 					) : null}
@@ -1174,7 +1174,7 @@ export function OrdersTab({ toolbarTarget }: Props = {}) {
 							aria-label={t`Cancel selected orders`}
 							onClick={handleCancelSelected}
 							disabled={disableCancelSelected}
-							className="h-[27px] min-h-0 px-1.5 text-xs font-semibold text-market-close-danger no-underline shadow-none transition-colors duration-[120ms] hover:text-market-close-danger/80 hover:no-underline active:not-data-disabled:scale-100"
+							className="order-first h-[27px] min-h-0 px-1.5 text-xs font-semibold text-market-close-danger no-underline shadow-none transition-colors duration-[120ms] hover:text-market-close-danger/80 hover:no-underline active:not-data-disabled:scale-100"
 						>
 							{t`Cancel selected`}
 						</Button>
@@ -1553,7 +1553,7 @@ function OrderRow({
 				className={cn(
 					positionsPanelTableCellClass,
 					ordersTableCellClass,
-					"truncate whitespace-nowrap font-semibold",
+					"break-words font-semibold leading-[18px]",
 					isBuy ? "text-market-close-success" : "text-market-close-danger",
 				)}
 			>

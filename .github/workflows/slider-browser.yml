@@ -101,6 +101,14 @@ jobs:
           --config tests/browser/account-actions.playwright.config.ts
           --fully-parallel --shard=${{ matrix.shard }}/2
 
+      # Account controls that must stay put while data, selection or account state changes
+      # (docs/layout-integrity.md, 账户面板与账户页签的控件位置).
+      - name: Run account control stability regressions
+        run: >-
+          pnpm --dir apps/terminal exec playwright test
+          --config tests/browser/account-control-stability.playwright.config.ts
+          --fully-parallel --shard=${{ matrix.shard }}/2
+
       - name: Run mobile close-all positions regressions
         run: >-
           pnpm --dir apps/terminal exec playwright test

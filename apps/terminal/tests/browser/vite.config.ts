@@ -22,6 +22,7 @@ export default defineConfig({
 			"!notifications.html",
 			"!mobile-history-cards.html",
 			"!account-tables.html",
+			"!account-control-stability.html",
 			"!portfolio-overview.html",
 			"!locale-dialogs.html",
 			"!market-selector-layout.html",
