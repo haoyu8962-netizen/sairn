@@ -7,10 +7,10 @@
   "kind": "task",
   "status": "recorded",
   "topics": ["pr-review", "order-entry", "static-hosting"],
-  "summary": "把 2026-12-07 UI 审查已通过复审的批 1–7、12、13、14、15、19 按序 merge --no-ff 到本地分支 integrate/ui-audit-2026-12-07（基线 35cb02cbd，未推送）。冲突全是文档、CHANGELOG、AGENTS 清单、工作流与配置清单的并集，产品代码没有真冲突；合并后修了两处跨批不一致（批 7 测试仍按 fr-FR 普通空格分组、批 15 新夹具以模块方式载入第三方样式违反批 3 的层契约），把总量与桌面运行时两项超限预算按增量放宽，并把新增 CI 步骤钉进 ci-workflows 测试。全量 Vitest 14,266 通过 0 失败；两份浏览器工作流按 CI 命令两片、三片全过，但 slider-browser 每片本机约 32–37 分钟，超过 25 分钟上限。未在 Linux、真机、WebKit/Firefox 验证。",
+  "summary": "把 2026-12-07 UI 审查已通过复审的批 1–7、12、13、14、15、19 按序 merge --no-ff 到本地分支 integrate/ui-audit-2026-12-07（基线 35cb02cbd，未推送）。冲突全是文档、CHANGELOG、AGENTS 清单、工作流与配置清单的并集，产品代码没有真冲突；合并后修了两处跨批不一致（批 7 测试仍按 fr-FR 普通空格分组、批 15 新夹具以模块方式载入第三方样式违反批 3 的层契约），把总量与桌面运行时两项超限预算按增量放宽，并把新增 CI 步骤钉进 ci-workflows 测试。全量 Vitest 14,266 通过 0 失败；两份浏览器工作流按 CI 命令两片、三片全过，但 slider-browser 每片本机约 32–37 分钟，超过 25 分钟上限。未在 Linux、真机、WebKit/Firefox 验证。2026-12-10 又合入 main 1de393c2e（只改网站与文档，与集成只在 CHANGELOG 重叠），以 main 的预算为底重量并再次只放宽这两项，门禁在最终 HEAD 上全部重跑通过。",
   "thread": null,
   "baseCommit": "35cb02cbd8aaca44ff22d46b3b3552255a29dc3d",
-  "commits": ["852b4052b", "3c16a30d6", "52dc85c93", "26bd901ed", "7b1d667ba", "b54fa18c3", "8957a6ecd", "bec0857a0", "494e42a65", "024e2f49b", "b5d25cd71", "9a3c8c6ef", "b3753de19", "b8a2aa60c", "c30f30931", "02856b423"],
+  "commits": ["852b4052b", "3c16a30d6", "52dc85c93", "26bd901ed", "7b1d667ba", "b54fa18c3", "8957a6ecd", "bec0857a0", "494e42a65", "024e2f49b", "b5d25cd71", "9a3c8c6ef", "b3753de19", "b8a2aa60c", "c30f30931", "02856b423", "fddbfc82b", "161fb9c56", "ee6afb141"],
   "sources": [
     { "path": "scripts/ci-workflows.test.mjs" },
     { "path": "scripts/check-client-bundle-budget.mjs" },
@@ -87,9 +87,28 @@
 
 证明不了的：Linux CI 上的读数（批 15 的 `HEADER_TAKEOVERS_PENDING` 只在 macOS 比对，`BASELINE_CELL_HITS` 没有平台守卫）、CI 实际时长、WebKit/Firefox、真机与物理输入、线上 CloudFront 行为。没有登录、连接钱包、签名或触发任何真实交易与资金操作。本地证据在 Git 忽略的 `.worklog/integration/`。
 
+## 合入 main（2026-12-10）
+
+运营方要求「合入最新 main」。`git fetch origin` 时 `origin/main` 为 `1de393c2e051f1be97c0ee91015381c4d11d85d9`（基线 `35cb02cbd` 之后 128 个提交，两个 PR：网站第二波与网站托管迁移）。`git merge --no-ff` 得合并提交 `161fb9c56`（`chore(merge): main into ui audit integration`），只合这一次。
+
+**冲突与语义核对。** main 改了 361 个文件：`apps/website` 343、`docs/work-memory` 10、`deploy/website` 3、`docs/adr` 2、根 `package.json`（`test:cloudfront` 加上 `deploy/website/functions` 的测试）、`docs/agent-handbook.md`、`CHANGELOG.md`。与集成分支（相对 `35cb02cbd`）改过的文件交集只有 `CHANGELOG.md`；没有一个文件被两边同时改过代码，也就没有需要通读的产品代码交集。main 没碰终端、`packages`、工作流、`scripts/`、`AGENTS.md`、Playwright 配置与任何登记或契约文件，所以批次依赖的数字格式、样式层、下单表单、行情栏、盘口、账户表、连接弹窗、404 页、`slider-browser.yml` 与 `ci-workflows.test.mjs` 都没有变化，登记计数不需要调整。`CHANGELOG.md` 一个冲突块，在 `Unreleased` 的 `Changed` 里两边都新增，取并集；核对脚本确认集成分支新增的 93 行与 main 新增的 5 行全部在、全部位于 `Unreleased`，main 没有把 `Unreleased` 切成发布版本。锁文件、工作区配置与补丁未变，`pnpm install --frozen-lockfile --prefer-offline --ignore-scripts` 为已是最新；图表库清单未变。`pnpm i18n:extract` 后无变化。
+
+**预算。** 合并后的预算文件是集成分支上次放宽的值（main 没改这个文件）。先恢复成 main 的值，再量：合并结果总量配对开超 1,896、桌面运行时配对关超 96、配对开超 22；main 尖端自身两种状态都通过。仍按较大增量放宽这两项，使余量回到 main 的水平：总量 +5,739（基线 3,748,443 → 3,754,182），桌面运行时 +1,099（204,163 → 205,262），单独提交 `ee6afb141`。读数表见 `docs/terminal-performance-baseline.md` 新的一节；上一节（对 `35cb02cbd` 的放宽）保留并标注已被取代。放宽后复建两种状态通过：总量余量 6,500 / 4,055，桌面运行时 1,001 / 1,083。未触发报警线（总量 < 1,000、分项 < 200）；最接近的是 `api-wallet` 211 字节（配对关）。
+
+**门禁（最终 HEAD `ee6afb141`，任务记录提交只改本文件）。**
+- 全量 Vitest：合并后首跑（`161fb9c56`）880 个文件通过、1 跳过，14,266 例通过、0 失败，261 秒；最终 HEAD 的重跑读数见本节末行。
+- `node --test scripts/*.test.mjs` 104/104；`pnpm test:brand` 通过（网站测试 662 例，耗时增至 272 秒）；typecheck、Biome（1,975 个文件）、`i18n:extract`（无变化）、`i18n:compile`、`memory:check`、`memory:test`、`git diff --check` 通过。
+- 构建与性能：Node 22.15.0 两种配对状态放宽后通过；`perf:startup`（39 个块、1,318,921 字节）、`verify-chart-build`、`orderbook-cls`（1）、`slider`（22）通过。
+- 安全：`build:lambda`、`check-lambda`、两个 `node --check`、`test:cloudfront`（129/129，含 main 新增的网站函数测试）通过；内联脚本哈希与重算一致，404 哈希在壳里。`pnpm audit` 未运行（依赖未变）。
+- 浏览器（清缓存、`CI=1`、工作流原命令）：`slider-browser.yml` 第 1 片 552 例、约 2,048 秒，第 2 片 543 例、约 2,302 秒；`account-tables-browser.yml` 三片各 9 例；`locale-dialogs` 13 例；依赖扫描错误 0。main 没有新增浏览器工作流或步骤。
+- 变异（最终 HEAD）：对照 1 条与每批 1 条核心回退（12 条）全部拦下；两处集成修复各 1 条（重新以模块导入网格样式、把 fr-FR 分组改回普通空格让批 7 测试看到）也被拦下。main 与批次没有同时改过的代码文件，所以没有该类修复点可加变异。CI 钉住的 12 条变异在最终 HEAD 上仍全红。
+- 最终 HEAD 重跑：全量 Vitest 880 个文件通过、1 跳过，14,266 例通过、0 失败，257 秒；`node --test scripts/*.test.mjs` 104/104（沙盒外）。
+
+未验证项同上一节：Linux CI 读数与时长、WebKit/Firefox、真机、线上行为。
+
 ## 后续与替代关系
 
-- **slider-browser 时长**：本机按 CI 命令每片约 32–37 分钟（仅测试时间，不含装依赖与 Chromium），超过 job 的 25 分钟上限；Linux CI 的实际时长未知。最长的是 `account-control-stability`（每片 7.7–10.2 分钟）、`connection-dialog-shift`（5.3–6 分钟）、order-entry（4.7–6.3 分钟）。可选方案：把这三项移到第三个 job（或像 `account-tables-browser.yml` 那样单独成工作流并在 `ci-workflows.test.mjs` 里钉住 `paths` 一致），或提高分片数；需总控或运营方决定，本次未改。
+- **slider-browser 时长**：合入 main 后重量为每片约 34 / 38 分钟（合入前 32 / 37 分钟）；本机按 CI 命令（仅测试时间，不含装依赖与 Chromium），超过 job 的 25 分钟上限；Linux CI 的实际时长未知。最长的是 `account-control-stability`（每片 7.7–10.2 分钟）、`connection-dialog-shift`（5.3–6 分钟）、order-entry（4.7–6.3 分钟）。可选方案：把这三项移到第三个 job（或像 `account-tables-browser.yml` 那样单独成工作流并在 `ci-workflows.test.mjs` 里钉住 `paths` 一致），或提高分片数；需总控或运营方决定，本次未改。
 - 授权 B 未覆盖：`paths` 是否加 `apps/terminal/public/404.html`（运营方未定）。
-- 预算：配对开的静态交易启动余量 885 字节、`api-wallet` 余量 210 字节（配对关），下次合入要先量。
+- 预算：合入 main 后 `api-wallet` 余量 211 字节（配对关）、`vaults-page` 269 字节，下次合入要先量。
 - 各批复审留下的后续事项与待运营方的决定不变，见各批任务记录。
