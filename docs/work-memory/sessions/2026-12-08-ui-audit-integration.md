@@ -10,7 +10,7 @@
   "summary": "把 2026-12-07 UI 审查已通过复审的批 1–7、12、13、14、15、19 按序 merge --no-ff 到本地分支 integrate/ui-audit-2026-12-07（基线 35cb02cbd，未推送）。冲突全是文档、CHANGELOG、AGENTS 清单、工作流与配置清单的并集，产品代码没有真冲突；合并后修了两处跨批不一致（批 7 测试仍按 fr-FR 普通空格分组、批 15 新夹具以模块方式载入第三方样式违反批 3 的层契约），把总量与桌面运行时两项超限预算按增量放宽，并把新增 CI 步骤钉进 ci-workflows 测试。全量 Vitest 14,266 通过 0 失败；两份浏览器工作流按 CI 命令两片、三片全过，但 slider-browser 每片本机约 32–37 分钟，超过 25 分钟上限。未在 Linux、真机、WebKit/Firefox 验证。2026-12-10 又合入 main 1de393c2e（只改网站与文档，与集成只在 CHANGELOG 重叠），以 main 的预算为底重量并再次只放宽这两项，门禁在最终 HEAD 上全部重跑通过。",
   "thread": null,
   "baseCommit": "35cb02cbd8aaca44ff22d46b3b3552255a29dc3d",
-  "commits": ["852b4052b", "3c16a30d6", "52dc85c93", "26bd901ed", "7b1d667ba", "b54fa18c3", "8957a6ecd", "bec0857a0", "494e42a65", "024e2f49b", "b5d25cd71", "9a3c8c6ef", "b3753de19", "b8a2aa60c", "c30f30931", "02856b423", "fddbfc82b", "161fb9c56", "ee6afb141", "d8b2bd342", "b991d011d"],
+  "commits": ["852b4052b", "3c16a30d6", "52dc85c93", "26bd901ed", "7b1d667ba", "b54fa18c3", "8957a6ecd", "bec0857a0", "494e42a65", "024e2f49b", "b5d25cd71", "9a3c8c6ef", "b3753de19", "b8a2aa60c", "c30f30931", "02856b423", "fddbfc82b", "161fb9c56", "ee6afb141", "d8b2bd342", "b991d011d", "e3d23527b", "369bbe2a7"],
   "sources": [
     { "path": "scripts/ci-workflows.test.mjs" },
     { "path": "scripts/check-client-bundle-budget.mjs" },
@@ -131,9 +131,42 @@
 
 **提醒。** 作业名从 `(1/2)`、`(2/2)` 变成 `(1/4)`…`(4/4)`。仓库里没有列出必需检查名的文档或脚本（只有历史任务记录引用过旧名字；ADR 0016 写过「将来按 D5 给 `main` 设必选检查」）。GitHub 分支保护是否把旧名字设成了必需检查需要运营方核对；本次没有查看或改动任何 GitHub 设置。
 
+## 拆出账户控件稳定性作业（2026-12-10）
+
+四片后首尾两片仍约 32 分钟。运营方决定把账户控件稳定性套件从浏览器回归作业里拆出来，放进同一工作流里的独立作业。从 `e3d23527b` 接着做，提交 `369bbe2a7`（`ci(terminal): run the account control stability suite in its own job`）。
+
+**改动。** `slider-browser.yml`：`terminal-browser` 去掉「Run account control stability regressions」一步，剩下 12 步、四片、`timeout-minutes: 25`、`--fully-parallel`、步骤顺序不变；新作业 `account-control-stability` 与它同样的触发条件、`runs-on`、检出、图表库、依赖与 Chromium 安装步骤（逐字相同）和 `timeout-minutes: 25`，没有 `needs` 与 `if`，只跑这一步，命令与原步骤相同，分母取自己的矩阵（两片），作业名 `Account control stability regressions (N/2)`。没有新建工作流文件，没动 `paths` 与 `account-tables-browser.yml`。
+
+**片数的选择（`CI=1`、清缓存、不覆盖 worker 数，macOS，仅测试时间；端口 4560 经配置的端口环境变量）。** 取每片不超过 15 分钟的最小片数：两片即满足，所以用两片。
+
+| 片数 | 各片用例 | 各片用时 | 含 999 条用例 |
+| --- | --- | --- | --- |
+| 2（采用） | 25 / 24 | 476 / 652 秒（7.9 / 10.9 分钟） | 2 / 2 |
+| 3 | 17 / 16 / 16 | 447 / 252 / 434 秒（7.5 / 4.2 / 7.2 分钟） | 2 / 0 / 2 |
+| 4（取自上一轮四片的浏览器作业内） | 13 / 12 / 12 / 12 | 735 / 93 / 411 / 749 秒（12.3 / 1.6 / 6.9 / 12.5 分钟） | 2 / 0 / 0 / 2 |
+
+**浏览器作业四片（拆分后，实际重跑，同样条件）。**
+
+| 片 | 用例 / 通过 | 用时 | 最长的几步（秒） |
+| --- | ---: | ---: | --- |
+| 1/4 | 268 / 268 | 826 秒（13.8 分钟） | 下单 172、连接弹窗 169、订单簿等 135 |
+| 2/4 | 262 / 262 | 817 秒（13.6 分钟） | 连接弹窗 156、订单簿等 154、下单 131 |
+| 3/4 | 260 / 260 | 773 秒（12.9 分钟） | 连接弹窗 149、下单 136、行情选择器 118 |
+| 4/4 | 256 / 256 | 993 秒（16.5 分钟） | 行情选择器 255、下单 253、连接弹窗 222 |
+
+浏览器作业 1,046 例加稳定性作业 49 例共 1,095 例，与拆分前相同。两个作业每片都不超过 20 分钟、全部通过，依赖扫描错误 0。行情选择器与下单这两步在不同片、不同轮次间读数波动较大（例如行情选择器 33–255 秒），第 4 片的 16.5 分钟里有这部分波动。Linux CI 时长未测。逐步读数在本地 `.worklog/integration/logs/split-main.txt` 与 `acs-m2.txt`、`acs-m3.txt`。
+
+**结构测试。** `scripts/ci-workflows.test.mjs`：原来的「每个工作流只有一个作业」改为按工作流列出允许的作业，`slider-browser.yml` 是 `terminal-browser` 与 `account-control-stability` 两个，每个都不得有 `needs` 与 `if`。分片测试改为对两个作业各自检查：矩阵恰好是 1..N 且 N 等于该作业的片数常量（4 与 `ACCOUNT_CONTROL_SHARDS = 2`），去掉注释后每个调用恰好一个 `--shard`，分母都等于本作业片数，作业名分母一致，超时不少于 25 分钟；浏览器作业的 12 步按配置逐个钉住顺序；稳定性配置在整个工作流里恰好出现一次，只在新作业里；两个作业的准备步骤逐字相同、`runs-on` 相同。UI 审查规格表里稳定性那一行改为新作业与两片。两条 B2 没有修，也没有放松（新增检查都按数字或整段文本比较）。ADR 0055 决定 4 写着这几个工作流各只剩一个作业，按惯例追加了补记，说明这是运营方的决定，两个作业都没有 `needs` 与 `if`。
+
+**变异（每条写回前先确认匹配成功，跑完按原字节还原）。** 拆分相关 8 条全部变红：稳定性步骤加回浏览器作业（重复）、从新作业删掉（丢失）、新作业矩阵 `[1, 2, 3]` 而分母 2、新作业名分母 3、浏览器作业矩阵改回两片、新作业去掉 `--shard`、新作业装依赖的方式不同、新作业加 `needs`。上一轮 8 条四片变异与原有 12 条 CI 钉住变异加对照在新测试上全部变红（其中「删连接弹窗那一步」因为它是浏览器作业的最后一步，脚本连带删到了下一个作业的开头，变异比原意更大，仍为红）。
+
+**门禁。** `node --test scripts/*.test.mjs` 104/104，`pnpm check`（1,975 个文件）、`pnpm memory:check`、`pnpm memory:test` 通过；`e3d23527b..HEAD` 的空白检查无输出；`d8b2bd342..HEAD` 范围内 `apps/terminal/src`、`packages`、`scripts/check-client-bundle-budget.mjs` 没有差异。全量 Vitest、生产构建与预算未运行：这次只改工作流、结构测试与文档。
+
+**新的作业名。** `Terminal browser regressions (1/4)` 到 `(4/4)`，`Account control stability regressions (1/2)`、`(2/2)`。ADR 0055 写着 `main` 目前没有分支保护；是否已有必需检查仍需运营方在 GitHub 核对，本次没有查看或改动任何 GitHub 设置。
+
 ## 后续与替代关系
 
-- **slider-browser 时长**：2026-12-10 已改为四片，本机每片 21–32 分钟，第 1、4 片仍超过 25 分钟（见「分 4 片」一节；选项：把选择不变量首尾两半改为均匀分布、把 `account-control-stability` 单独成工作流，或调整时间上限，需运营方决定）。此前：合入 main 后重量为每片约 34 / 38 分钟（合入前 32 / 37 分钟）；本机按 CI 命令（仅测试时间，不含装依赖与 Chromium），超过 job 的 25 分钟上限；Linux CI 的实际时长未知。最长的是 `account-control-stability`（每片 7.7–10.2 分钟）、`connection-dialog-shift`（5.3–6 分钟）、order-entry（4.7–6.3 分钟）。可选方案：把这三项移到第三个 job（或像 `account-tables-browser.yml` 那样单独成工作流并在 `ci-workflows.test.mjs` 里钉住 `paths` 一致），或提高分片数；需总控或运营方决定，本次未改。
+- **slider-browser 时长**：2026-12-10 拆出账户控件稳定性作业后，本机浏览器作业每片 12.9–16.5 分钟、稳定性作业每片 7.9–10.9 分钟，都在 25 分钟上限内；Linux CI 未测。更早：四片时每片 21–32 分钟；合入 main 后重量为每片约 34 / 38 分钟（合入前 32 / 37 分钟）；本机按 CI 命令（仅测试时间，不含装依赖与 Chromium），超过 job 的 25 分钟上限；Linux CI 的实际时长未知。最长的是 `account-control-stability`（每片 7.7–10.2 分钟）、`connection-dialog-shift`（5.3–6 分钟）、order-entry（4.7–6.3 分钟）。可选方案：把这三项移到第三个 job（或像 `account-tables-browser.yml` 那样单独成工作流并在 `ci-workflows.test.mjs` 里钉住 `paths` 一致），或提高分片数；需总控或运营方决定，本次未改。
 - 授权 B 未覆盖：`paths` 是否加 `apps/terminal/public/404.html`（运营方未定）。
 - 结构测试未逐个钉住旧的独立配置规格文件存在（带分片时 Playwright 不报 `No tests found`），删掉其中一个不会变红。
 - 预算：合入 main 后 `api-wallet` 余量 211 字节（配对关）、`vaults-page` 269 字节，下次合入要先量。
