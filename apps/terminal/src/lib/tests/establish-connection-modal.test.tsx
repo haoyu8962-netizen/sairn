@@ -200,6 +200,52 @@ describe("EstablishConnectionModal", () => {
 		expect(onClose).toHaveBeenCalledOnce();
 	});
 
+	it("shows state messages above Stay Connected and mirrors them below the primary action on desktop only", async () => {
+		await renderModal();
+		expect(container.querySelector('[data-slot="establish-connection-growth-balance"]')).toBeNull();
+		act(() => root.unmount());
+		root = createI18nRoot(container);
+
+		testState.error = new Error("Wallet rejected request");
+		testState.status = "error";
+		testState.agentMissingReason = "approval_unconfirmed";
+		testState.canResetConnection = true;
+		await renderModal();
+
+		const alert = container.querySelector('[role="alert"]');
+		const notice = container.querySelector("output");
+		const stayConnected = [...container.querySelectorAll("*")].find(
+			(element) => element.textContent === "Stay Connected",
+		);
+		expect(notice?.compareDocumentPosition(alert as Node)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
+		expect(alert?.compareDocumentPosition(stayConnected as Node)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
+
+		const balance = container.querySelector('[data-slot="establish-connection-growth-balance"]');
+		expect(balance?.getAttribute("aria-hidden")).toBe("true");
+		expect(balance?.hasAttribute("inert")).toBe(true);
+		expect(balance?.className.split(" ")).toEqual(expect.arrayContaining(["invisible", "-mt-2"]));
+		expect(
+			balance?.querySelectorAll(
+				'a[href], button, input, select, textarea, summary, iframe, [tabindex], [contenteditable], [role="button"], [role="link"], [onclick]',
+			),
+		).toHaveLength(0);
+		const mirrored = [...(balance?.children ?? [])];
+		expect(mirrored.map((element) => element.textContent)).toEqual([notice?.textContent, alert?.textContent, ""]);
+		expect(mirrored[0]?.className).toBe(`mt-4 ${notice?.className}`);
+		expect(mirrored[1]?.className).toBe(`mt-4 ${alert?.className}`);
+		expect(mirrored[2]?.className).toBe("mt-2 h-10 shrink-0");
+		const buttons = [...container.querySelectorAll("button")].map((button) => button.textContent);
+		expect(buttons.indexOf("Reset trading connection")).toBeLessThan(buttons.indexOf("Establish Connection"));
+		expect(balance?.previousElementSibling?.textContent).toBe("Establish Connection");
+
+		act(() => root.unmount());
+		root = createI18nRoot(container);
+		testState.isMobile = true;
+		await renderModal();
+		expect(container.querySelector('[role="alert"]')).not.toBeNull();
+		expect(container.querySelector('[data-slot="establish-connection-growth-balance"]')).toBeNull();
+	});
+
 	it.each(["no_local_key", "local_key_not_approved", "remote_key_replaced"] as const satisfies AgentMissingReason[])(
 		"explains a missing connection for %s and says that reconnecting creates or replaces the key",
 		async (reason) => {

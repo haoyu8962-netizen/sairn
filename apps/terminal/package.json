@@ -26,6 +26,7 @@
 		"test:browser:trade-cta": "playwright test --config tests/browser/trade-cta-real-panel.playwright.config.ts",
 		"test:browser:low-risk-layout": "playwright test --config tests/browser/low-risk-layout.playwright.config.ts",
 		"test:browser:market-selector-layout": "playwright test --config tests/browser/market-selector-layout.playwright.config.ts",
+		"test:browser:connection-dialog-shift": "playwright test --config tests/browser/connection-dialog-shift.playwright.config.ts",
 		"typecheck": "tsc --noEmit --pretty false",
 		"i18n:extract": "lingui extract",
 		"i18n:compile": "lingui compile",

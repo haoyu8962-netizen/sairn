@@ -155,3 +155,9 @@ jobs:
           pnpm --dir apps/terminal exec playwright test
           --config tests/browser/market-selector-layout.playwright.config.ts
           --fully-parallel --shard=${{ matrix.shard }}/2
+
+      - name: Run connection dialog shift regression
+        run: >-
+          pnpm --dir apps/terminal exec playwright test
+          --config tests/browser/connection-dialog-shift.playwright.config.ts
+          --fully-parallel --shard=${{ matrix.shard }}/2

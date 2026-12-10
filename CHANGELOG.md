@@ -322,6 +322,18 @@ changes, not evidence that a build has been deployed or accepted on real devices
   the search field, close button and list keep clear of those strips as before. Portrait screens are unchanged.
 - In the phone market selector list, narrower than 390px, the last-price column is 3px wider (the two column gaps are
   2px narrower each, 8 → 6px), so prices with ten characters such as `0.00000123` show their last digit.
+- Connection dialogs no longer move the button you are about to press when their state changes (2026-12-08):
+  on phones the wallet drawer decides whether to offer the PWA when it opens, so an install prompt that arrives
+  while it is open no longer pushes Email, WalletConnect and Link Desktop Wallet up (it is offered the next
+  time the drawer opens, and an offer whose prompt is used up disappears instead of staying as a dead button);
+  an unreadable QR shrinks the camera preview instead of pushing Start camera and Back down; an acceptance
+  failure in the terms dialog appears above the two acknowledgements, so they and the Confirm and Decline
+  buttons stay put; and a connection error keeps Establish Connection where it was, with Reset trading
+  connection appearing above it, while the connection dialog's error and its missing-connection notice now
+  appear above Stay Connected instead of below it. In the centred desktop dialogs (wider than 1000px) both
+  grow by the same height below their last control, so they get taller than before in an error state; phone
+  sheets, 1000px wide included, do not. Stay Connected and the close button of the connection dialog still
+  move, and Reset can land where Stay Connected was; a dialog that reaches its maximum height still scrolls.
 - The PNL share dialog no longer shows a thin rectangular frame around the share card and its buttons.
 - The PNL share card shows long entry and mark prices in full where they fit: the saved image divides the row by
   the width each price needs instead of two fixed columns, and the desktop preview leaves the two prices more room.

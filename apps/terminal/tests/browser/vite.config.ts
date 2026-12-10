@@ -25,6 +25,7 @@ export default defineConfig({
 			"!portfolio-overview.html",
 			"!locale-dialogs.html",
 			"!market-selector-layout.html",
+			"!connection-dialog-shift.html",
 		],
 	},
 	define: { "process.env.DRAGGABLE_DEBUG": "false" },
