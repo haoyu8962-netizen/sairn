@@ -433,7 +433,36 @@ The sixth round (commit `4af147fd`) changed one classification function in the d
 3,286,638 in total (+16), 1,626,663 static trade startup, 117,769 mobile and 201,070 desktop, with the desktop runtime
 increment 918 bytes under its allowance. Later commits on the branch change tests and documents only.
 
-## UI audit integration total and desktop-runtime re-baseline (2026-12-10)
+## UI audit integration re-baseline after merging main `1de393c2e` (2026-12-10)
+
+`main` moved from `35cb02cbd` to `1de393c2e` (128 commits, website, deploy and work-memory changes only; no file under
+`apps/terminal`, `packages` or `scripts/check-client-bundle-budget.mjs` changed) and was merged into
+`integrate/ui-audit-2026-12-07` (`161fb9c56`). The raise of the next section was reverted to `main`'s allowances first
+and the merged tree measured against them: the total read +11,896 pairing on (1,896 over) and the desktop runtime
+startup +10,096 pairing off (96 over) and +10,022 pairing on (22 over). Only those two allowances were raised again,
+by the larger of the two pairing-state increments over `main` `1de393c2e`, so each keeps the room `main` has.
+
+Builds in one worktree, one after the other: `161fb9c56` and `main` `1de393c2e` (a detached checkout), Node 22.15.0,
+no `apps/terminal/.env.local`, `NODE_ENV=production`, `NITRO_PRESET=node-server`, `SAIRN_RELEASE_ID=ci-local-integration`
+and `SAIRN_BUILD_SHA` set to the built commit. A second pairing-off build of `161fb9c56` read the total 3,756,863
+and the desktop runtime 214,169 (-300 and -90 against the first).
+
+| Allowance | Limit before | `main` off / on | Merged off / on | Increment off / on | Limit after | Room after off / on |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Total client gzip | 3,758,443 | 3,752,497 / 3,754,600 | 3,757,163 / 3,760,339 | +4,666 / +5,739 | 3,764,182 | 7,019 / 3,843 |
+| Desktop runtime startup | 214,163 | 213,218 / 213,086 | 214,259 / 214,185 | +1,041 / +1,099 | 215,262 | 1,003 / 1,077 |
+
+Nothing else was over and nothing else changed. The closest remaining allowances on the merged tree: `api-wallet`
+211 / 314 bytes left, `vaults-page` 273 / 269, `token-selector-popup` 474 / 476, `trade-terminal-page` 869 / 880,
+static trade startup 1,909 / 899.
+
+A second pair of builds after the raise passed both states: total 3,757,682 / 3,760,127 (6,500 / 4,055 left), desktop
+runtime 214,261 / 214,179 (1,001 / 1,083 left).
+
+## UI audit integration total and desktop-runtime re-baseline (2026-12-10, superseded)
+
+Superseded by the section above: this raise was measured against `main` `35cb02cbd` and was reverted when `main`
+`1de393c2e` was merged; its readings stay as the record of that measurement.
 
 The twelve UI audit batches of 2026-12-07 (1-7, 12, 13, 14, 15 and 19), merged on the local branch
 `integrate/ui-audit-2026-12-07` (`c30f30931`), went over two allowances: the total read +11,574 pairing on (1,574

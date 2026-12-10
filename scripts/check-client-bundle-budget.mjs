@@ -200,12 +200,12 @@ const budgets = {
 	// 3,756,523 for the branch merged with main minus 3,750,688 for main 6b9983b5 (pairing off measures +5,582:
 	// 3,753,132 minus 3,747,550), so pairing on keeps main's 1,920 and pairing off has 5,311
 	// (docs/terminal-performance-baseline.md).
-	// Raised 2026-12-10 by +5,122 for the twelve merged 2026-12-07 UI audit batches (integration branch
-	// integrate/ui-audit-2026-12-07, by the operator's decision to widen the budget). Node 22.15.0 builds without
-	// .env.local: pairing off 3,757,497 for c30f30931 minus 3,752,375 for main 35cb02cbd (pairing on +5,088: 3,760,017
-	// minus 3,754,929; before the raise pairing on was 1,574 over). The larger increment is used, so pairing off keeps
-	// main's 6,068 and pairing on has 3,548 (main 3,514) (docs/terminal-performance-baseline.md).
-	totalGzipBaselineBytes: 3_753_565,
+	// Raised 2026-12-10 by +5,739 for the twelve merged 2026-12-07 UI audit batches after merging main 1de393c2e into
+	// integrate/ui-audit-2026-12-07 (161fb9c56), by the operator's decision to widen the budget. Node 22.15.0 builds
+	// without .env.local: pairing on 3,760,339 for 161fb9c56 minus 3,754,600 for main 1de393c2e (pairing off +4,666:
+	// 3,757,163 minus 3,752,497; before the raise pairing on was 1,896 over). The larger increment is used, so pairing
+	// on keeps main's 3,843 and pairing off has 7,019 (main 5,946) (docs/terminal-performance-baseline.md).
+	totalGzipBaselineBytes: 3_754_182,
 	totalGzipAllowedIncreaseBytes: 10_000,
 	tradeStartup: {
 		requiredRouteIds: ["__root__", "/trade/$symbol"],
@@ -339,11 +339,11 @@ const budgets = {
 				// with pairing off and the smaller one would leave 35; pairing off keeps main's 165 and pairing on has 278
 				// (main 148). A second pair with caches removed read +1,457 pairing off (main 212,541, 142 left). The growth
 				// is the positions tab (+1,039) and the shared chunks the desktop Positions surface loads.
-				// Raised 2026-12-10 by +1,063 for the twelve merged UI audit batches (see the total above): pairing on
-				// 214,158 for c30f30931 minus main 35cb02cbd's 213,095 (pairing off +1,003: 214,191 minus 213,188; before the
-				// raise pairing off was 28 bytes over). The larger increment is used, so pairing on keeps main's 1,068 and
-				// pairing off has 1,035 (main 975).
-				baselineGzipBytes: 205_226,
+				// Raised 2026-12-10 by +1,099 for the twelve merged UI audit batches (see the total above): pairing on
+				// 214,185 for 161fb9c56 minus main 1de393c2e's 213,086 (pairing off +1,041: 214,259 minus 213,218; before
+				// the raise both states were over, by 22 and 96). The larger increment is used, so pairing on keeps main's
+				// 1,077 and pairing off has 1,003 (main 945).
+				baselineGzipBytes: 205_262,
 				allowedIncreaseBytes: 10_000,
 			},
 		],
