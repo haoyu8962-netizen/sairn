@@ -200,7 +200,12 @@ const budgets = {
 	// 3,756,523 for the branch merged with main minus 3,750,688 for main 6b9983b5 (pairing off measures +5,582:
 	// 3,753,132 minus 3,747,550), so pairing on keeps main's 1,920 and pairing off has 5,311
 	// (docs/terminal-performance-baseline.md).
-	totalGzipBaselineBytes: 3_748_443,
+	// Raised 2026-12-10 by +5,122 for the twelve merged 2026-12-07 UI audit batches (integration branch
+	// integrate/ui-audit-2026-12-07, by the operator's decision to widen the budget). Node 22.15.0 builds without
+	// .env.local: pairing off 3,757,497 for c30f30931 minus 3,752,375 for main 35cb02cbd (pairing on +5,088: 3,760,017
+	// minus 3,754,929; before the raise pairing on was 1,574 over). The larger increment is used, so pairing off keeps
+	// main's 6,068 and pairing on has 3,548 (main 3,514) (docs/terminal-performance-baseline.md).
+	totalGzipBaselineBytes: 3_753_565,
 	totalGzipAllowedIncreaseBytes: 10_000,
 	tradeStartup: {
 		requiredRouteIds: ["__root__", "/trade/$symbol"],
@@ -334,7 +339,11 @@ const budgets = {
 				// with pairing off and the smaller one would leave 35; pairing off keeps main's 165 and pairing on has 278
 				// (main 148). A second pair with caches removed read +1,457 pairing off (main 212,541, 142 left). The growth
 				// is the positions tab (+1,039) and the shared chunks the desktop Positions surface loads.
-				baselineGzipBytes: 204_163,
+				// Raised 2026-12-10 by +1,063 for the twelve merged UI audit batches (see the total above): pairing on
+				// 214,158 for c30f30931 minus main 35cb02cbd's 213,095 (pairing off +1,003: 214,191 minus 213,188; before the
+				// raise pairing off was 28 bytes over). The larger increment is used, so pairing on keeps main's 1,068 and
+				// pairing off has 1,035 (main 975).
+				baselineGzipBytes: 205_226,
 				allowedIncreaseBytes: 10_000,
 			},
 		],

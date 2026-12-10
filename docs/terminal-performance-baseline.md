@@ -433,6 +433,32 @@ The sixth round (commit `4af147fd`) changed one classification function in the d
 3,286,638 in total (+16), 1,626,663 static trade startup, 117,769 mobile and 201,070 desktop, with the desktop runtime
 increment 918 bytes under its allowance. Later commits on the branch change tests and documents only.
 
+## UI audit integration total and desktop-runtime re-baseline (2026-12-10)
+
+The twelve UI audit batches of 2026-12-07 (1-7, 12, 13, 14, 15 and 19), merged on the local branch
+`integrate/ui-audit-2026-12-07` (`c30f30931`), went over two allowances: the total read +11,574 pairing on (1,574
+over) and the desktop runtime startup +10,028 pairing off (28 over). The operator decided to widen the budget; only
+the two allowances that were exceeded were raised, by the larger of the two pairing-state increments over `main`, so
+each keeps the room `main` had.
+
+Builds in one worktree, one after the other: `c30f30931` and `main` `35cb02cbd` (a detached checkout of the same
+worktree), Node 22.15.0, no `apps/terminal/.env.local`, `NODE_ENV=production`, `NITRO_PRESET=node-server`,
+`SAIRN_RELEASE_ID=ci-local-integration` and `SAIRN_BUILD_SHA` set to the built commit. Each state was built once.
+
+| Allowance | Limit before | `main` off / on | Merged off / on | Increment off / on | Limit after | Room after off / on |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Total client gzip | 3,758,443 | 3,752,375 / 3,754,929 | 3,757,497 / 3,760,017 | +5,122 / +5,088 | 3,763,565 | 6,068 / 3,548 |
+| Desktop runtime startup | 214,163 | 213,188 / 213,095 | 214,191 / 214,158 | +1,003 / +1,063 | 215,226 | 1,035 / 1,068 |
+
+Nothing else was over and nothing else changed. The closest remaining allowances after the merge: static trade
+startup 1,657 / 985 bytes left (pairing on is under the precheck's 1,000), `api-wallet` 210 / 314,
+`vaults-page` 270 / 271, `token-selector-popup` 474 / 476, `trade-terminal-page` 872 / 878. The record of the
+integration is `docs/work-memory/sessions/2026-12-08-ui-audit-integration.md`.
+
+A second pair of builds of the same tree after the raise passed both states and read the total 3,757,598 / 3,760,589
+(+101 / +572 against the first reading) and the desktop runtime 214,265 / 214,223 (+74 / +65), so a single reading
+varies by up to about 600 bytes; static trade startup read 885 bytes left with pairing on.
+
 ## Phone position cards total and static trade startup re-baseline (2026-12-05)
 
 The one-row phone position cards, their sort entry and the toolbar changes (`docs/mobile-positions-one-row-spec.md`,
