@@ -650,8 +650,9 @@ function registerSelectionInvariant(widths: readonly DesktopWidth[]) {
 }
 }
 
-// The selection invariant is registered in two halves, one here and one at the end of the file, so that CI's two
-// shards (which split this file's tests in order) each get two of the four 999-order cases.
+// The selection invariant is registered in two halves, one here and one at the end of the file, so that two CI
+// shards (which split this file's tests in order) each get two of the four 999-order cases. With the four shards of
+// 2026-12-10 those are the first and the last shard; the middle two get none (macOS reading, docs/layout-integrity.md).
 registerSelectionInvariant([DESKTOP_WIDTHS[0], DESKTOP_WIDTHS[2]] as DesktopWidth[]);
 
 for (const toolbarCase of TOOLBAR_CASES) {

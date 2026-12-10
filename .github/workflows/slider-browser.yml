@@ -25,19 +25,22 @@ concurrency:
 
 jobs:
   terminal-browser:
-    # Every suite below runs with `--shard`, so each job runs half of each suite.
+    # Every suite below runs with `--shard`, so each of the four jobs runs a quarter of each suite.
     # `--fully-parallel` makes Playwright shard by test: by default it shards by file, which
-    # leaves one shard with all of the order-entry and account suites and the other with none.
+    # leaves some shards with all of the order-entry and account suites and the others with none.
     # The configs keep `workers: 1`, so tests inside a shard still run one at a time.
     strategy:
       fail-fast: false
       matrix:
-        shard: [1, 2]
-    name: Terminal browser regressions (${{ matrix.shard }}/2)
+        shard: [1, 2, 3, 4]
+    name: Terminal browser regressions (${{ matrix.shard }}/4)
     # Pinned: Playwright 1.59.1 cannot install Chromium on the ubuntu-26.04 image that ubuntu-latest became (2026-11-12).
     runs-on: ubuntu-24.04
     # Before the brand surface and connected header suites a shard took about 13.5 minutes; with them it
     # outran 15 minutes (run 36889833960 was cancelled in the notification step, before the last two).
+    # Four jobs since 2026-12-10: with the UI audit suites two jobs read about 34 and 38 minutes on macOS. Four
+    # read 31.8, 21.1, 22.3 and 31.5 minutes on macOS (tests only, no install), the first and last carrying the four
+    # 999-order account-control cases; Linux timings have not been measured.
     timeout-minutes: 25
     steps:
       - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
@@ -66,13 +69,13 @@ jobs:
         run: pnpm --dir apps/terminal exec playwright install --with-deps chromium
 
       # The slider spec stays first and on its own, so the spec that meets the fixture server's
-      # cold start is the same one as before sharding, in both shards.
+      # cold start is the same one as before sharding, in every shard.
       - name: Run slider browser regression
         run: >-
           pnpm --dir apps/terminal exec playwright test
           tests/browser/trade-size-slider-performance.pw.ts
           --config tests/browser/playwright.config.ts
-          --fully-parallel --shard=${{ matrix.shard }}/2
+          --fully-parallel --shard=${{ matrix.shard }}/4
 
       # One invocation for the other six specs of the shared config, so that the single
       # orderbook CLS test does not leave one shard starting the server for nothing.
@@ -88,19 +91,19 @@ jobs:
           tests/browser/number-bidi.pw.ts
           tests/browser/static-fallback-theme.pw.ts
           --config tests/browser/playwright.config.ts
-          --fully-parallel --shard=${{ matrix.shard }}/2
+          --fully-parallel --shard=${{ matrix.shard }}/4
 
       - name: Run desktop and mobile order-entry regressions
         run: >-
           pnpm --dir apps/terminal exec playwright test
           --config tests/browser/mobile-trade-all-orders.playwright.config.ts
-          --fully-parallel --shard=${{ matrix.shard }}/2
+          --fully-parallel --shard=${{ matrix.shard }}/4
 
       - name: Run desktop and mobile account funding regressions
         run: >-
           pnpm --dir apps/terminal exec playwright test
           --config tests/browser/account-actions.playwright.config.ts
-          --fully-parallel --shard=${{ matrix.shard }}/2
+          --fully-parallel --shard=${{ matrix.shard }}/4
 
       # Account controls that must stay put while data, selection or account state changes
       # (docs/layout-integrity.md, 账户面板与账户页签的控件位置).
@@ -108,19 +111,19 @@ jobs:
         run: >-
           pnpm --dir apps/terminal exec playwright test
           --config tests/browser/account-control-stability.playwright.config.ts
-          --fully-parallel --shard=${{ matrix.shard }}/2
+          --fully-parallel --shard=${{ matrix.shard }}/4
 
       - name: Run mobile close-all positions regressions
         run: >-
           pnpm --dir apps/terminal exec playwright test
           --config tests/browser/position-close-all.playwright.config.ts
-          --fully-parallel --shard=${{ matrix.shard }}/2
+          --fully-parallel --shard=${{ matrix.shard }}/4
 
       - name: Run notification lifecycle and layout regressions
         run: >-
           pnpm --dir apps/terminal exec playwright test
           --config tests/browser/notifications.playwright.config.ts
-          --fully-parallel --shard=${{ matrix.shard }}/2
+          --fully-parallel --shard=${{ matrix.shard }}/4
 
       # Logo, loader, status glyphs, motions and notification icons in a real browser: painted colours
       # against the terminal tokens and animations with and without reduced motion (Chromium only here;
@@ -129,7 +132,7 @@ jobs:
         run: >-
           pnpm --dir apps/terminal exec playwright test
           --config tests/browser/brand-surfaces.playwright.config.ts
-          --fully-parallel --shard=${{ matrix.shard }}/2
+          --fully-parallel --shard=${{ matrix.shard }}/4
 
       # The Latin locales of the connected header at each side of the compact and narrow widths, and the
       # seven languages added in p43 in the widest connected state (runtime guardrails §11); the full
@@ -138,7 +141,7 @@ jobs:
         run: >-
           pnpm --dir apps/terminal exec playwright test
           --config tests/browser/top-nav-connected.playwright.config.ts
-          --fully-parallel --shard=${{ matrix.shard }}/2
+          --fully-parallel --shard=${{ matrix.shard }}/4
 
       # The real order panel's disabled CTA while the account loads (desktop TradePanel and phone
       # MobileTradeView, both themes, one reduced-motion cell), served from the order-entry fixture on its
@@ -147,7 +150,7 @@ jobs:
         run: >-
           pnpm --dir apps/terminal exec playwright test
           --config tests/browser/trade-cta-real-panel.playwright.config.ts
-          --fully-parallel --shard=${{ matrix.shard }}/2
+          --fully-parallel --shard=${{ matrix.shard }}/4
 
       # Hit areas of the phone header and the shared Pagination, the restricted and offline banners, the PNL share
       # dialog on short screens and the Portfolio chart tooltip (docs/layout-integrity.md, 低风险布局合批).
@@ -155,7 +158,7 @@ jobs:
         run: >-
           pnpm --dir apps/terminal exec playwright test
           --config tests/browser/low-risk-layout.playwright.config.ts
-          --fully-parallel --shard=${{ matrix.shard }}/2
+          --fully-parallel --shard=${{ matrix.shard }}/4
 
       # The real phone market selector sheet with the landscape safe area, the phone market bar trigger
       # and the phone market list columns (docs/layout-integrity.md).
@@ -163,10 +166,10 @@ jobs:
         run: >-
           pnpm --dir apps/terminal exec playwright test
           --config tests/browser/market-selector-layout.playwright.config.ts
-          --fully-parallel --shard=${{ matrix.shard }}/2
+          --fully-parallel --shard=${{ matrix.shard }}/4
 
       - name: Run connection dialog shift regression
         run: >-
           pnpm --dir apps/terminal exec playwright test
           --config tests/browser/connection-dialog-shift.playwright.config.ts
-          --fully-parallel --shard=${{ matrix.shard }}/2
+          --fully-parallel --shard=${{ matrix.shard }}/4

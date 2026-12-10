@@ -104,6 +104,9 @@ changes, not evidence that a build has been deployed or accepted on real devices
 
 ### Changed
 
+- The pull-request browser regressions (`Terminal Browser Tests`) run in four parallel jobs instead of two, because two
+  jobs had outgrown their 25-minute limit in local measurements; the jobs are named `Terminal browser regressions (1/4)`
+  to `(4/4)`. Developer tooling only; nothing in the terminal changes.
 - The phone market bar lays out the market selector and the price side by side, as the official terminal does:
   the selector no longer reaches under the price, so a tap anywhere on the selector opens it and the price and
   24h change never sit under it. When room runs short the 24h change wraps below the price, a long USDC perp name

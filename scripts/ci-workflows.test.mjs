@@ -10,7 +10,9 @@ const TEST_RUNNER = /^(?:vitest run|playwright test|node --test)$/;
 const TEST_RUNNER_IN_TEXT = /(?<!\S)(?:vitest\s+run|playwright\s+test|node\s+--test)(?!\S)/g;
 const SHELL_OPERATOR = /^(?:&&|\|\|?|;)$/;
 const CONCURRENCY_GROUP = "group: ${{ github.workflow }}-${{ github.ref }}";
-const SHARD_FLAGS = "--fully-parallel --shard=${{ matrix.shard }}/2";
+// The browser regressions run in four jobs (operator decision of 2026-12-10, docs/work-memory/sessions/2026-12-08-ui-audit-integration.md).
+const BROWSER_SHARDS = 4;
+const SHARD_FLAGS = `--fully-parallel --shard=\${{ matrix.shard }}/${BROWSER_SHARDS}`;
 const PULL_REQUEST_WORKFLOWS = [
 	"production-build.yml",
 	"terminal-tests.yml",
@@ -193,15 +195,42 @@ test("starts the release builds for release tags only, never for archive tags", 
 	}
 });
 
-test("shards every browser invocation by test, in two jobs", () => {
+test("shards every browser invocation by test, in four jobs", () => {
 	const browser = readWorkflow("slider-browser.yml");
 
-	assert.equal(browser.includes("shard: [1, 2]"), true);
+	assert.equal(browser.includes("shard: [1, 2, 3, 4]"), true);
 	assert.equal(/^\s+branches:/m.test(browser), false);
 	const invocations = countOccurrences(browser, "exec playwright test");
 	assert.equal(invocations >= 4, true);
-	assert.equal(countOccurrences(browser, SHARD_FLAGS), invocations, "an unsharded invocation runs in full in both jobs");
+	assert.equal(countOccurrences(browser, SHARD_FLAGS), invocations, "an unsharded invocation runs in full in every job");
 	assert.equal(/pnpm --dir apps\/terminal test:browser/.test(browser), false, "package scripts bypass the shard flags");
+	const job = workflowJobs(browser)["terminal-browser"];
+	const matrix = /^ {6}matrix:\n {8}shard: \[([^\]]*)\]\n {4}name: /m.exec(job);
+	assert.ok(matrix, "the matrix lists the shard numbers and nothing else: an include or exclude entry would drop or add a job");
+	const listed = matrix[1].split(",").map((value) => Number(value.trim()));
+	assert.deepEqual(
+		listed,
+		Array.from({ length: listed.length }, (_, index) => index + 1),
+		"the matrix numbers its jobs 1 to N, each once",
+	);
+	assert.equal(listed.length, BROWSER_SHARDS, `the browser regressions run in ${BROWSER_SHARDS} jobs`);
+	const code = browser
+		.split("\n")
+		.filter((line) => !line.trim().startsWith("#"))
+		.join("\n");
+	const denominators = [...code.matchAll(/--shard=\$\{\{ matrix\.shard \}\}\/(\d+)/g)].map((match) => Number(match[1]));
+	assert.equal(countOccurrences(code, "--shard"), invocations, "every invocation passes --shard exactly once");
+	assert.equal(denominators.length, invocations, "every --shard takes its number from the matrix");
+	assert.deepEqual(
+		[...new Set(denominators)],
+		[listed.length],
+		"every --shard divides by the number of jobs in the matrix: a larger divisor never runs a part, a smaller one runs a part twice",
+	);
+	assert.equal(
+		/^ {4}name: Terminal browser regressions \(\$\{\{ matrix\.shard \}\}\/(\d+)\)$/m.exec(job)?.[1],
+		String(listed.length),
+		"the job name shows the same number of jobs as the matrix",
+	);
 	assert.equal(
 		browser.includes("--config tests/browser/notifications.playwright.config.ts"),
 		true,
@@ -366,13 +395,13 @@ test("runs the number bidi browser regression in an unconditional, unfiltered st
  * the shard flags fails here; `number-bidi.pw.ts` (batch 1) has its own test above.
  */
 const UI_AUDIT_BROWSER_RUNS = [
-	["slider-browser.yml", "terminal-browser", 2, "tests/browser/playwright.config.ts", "tests/browser/static-fallback-theme.pw.ts"],
-	["slider-browser.yml", "terminal-browser", 2, "tests/browser/mobile-trade-all-orders.playwright.config.ts", "tests/browser/order-entry-stability.pw.ts"],
-	["slider-browser.yml", "terminal-browser", 2, "tests/browser/trade-cta-real-panel.playwright.config.ts", "tests/browser/trade-cta-real-panel.pw.ts"],
-	["slider-browser.yml", "terminal-browser", 2, "tests/browser/low-risk-layout.playwright.config.ts", "tests/browser/low-risk-layout.pw.ts"],
-	["slider-browser.yml", "terminal-browser", 2, "tests/browser/market-selector-layout.playwright.config.ts", "tests/browser/market-selector-layout.e2e.ts"],
-	["slider-browser.yml", "terminal-browser", 2, "tests/browser/connection-dialog-shift.playwright.config.ts", "tests/browser/connection-dialog-shift.e2e.ts"],
-	["slider-browser.yml", "terminal-browser", 2, "tests/browser/account-control-stability.playwright.config.ts", "tests/browser/account-control-stability.e2e.ts"],
+	["slider-browser.yml", "terminal-browser", BROWSER_SHARDS, "tests/browser/playwright.config.ts", "tests/browser/static-fallback-theme.pw.ts"],
+	["slider-browser.yml", "terminal-browser", BROWSER_SHARDS, "tests/browser/mobile-trade-all-orders.playwright.config.ts", "tests/browser/order-entry-stability.pw.ts"],
+	["slider-browser.yml", "terminal-browser", BROWSER_SHARDS, "tests/browser/trade-cta-real-panel.playwright.config.ts", "tests/browser/trade-cta-real-panel.pw.ts"],
+	["slider-browser.yml", "terminal-browser", BROWSER_SHARDS, "tests/browser/low-risk-layout.playwright.config.ts", "tests/browser/low-risk-layout.pw.ts"],
+	["slider-browser.yml", "terminal-browser", BROWSER_SHARDS, "tests/browser/market-selector-layout.playwright.config.ts", "tests/browser/market-selector-layout.e2e.ts"],
+	["slider-browser.yml", "terminal-browser", BROWSER_SHARDS, "tests/browser/connection-dialog-shift.playwright.config.ts", "tests/browser/connection-dialog-shift.e2e.ts"],
+	["slider-browser.yml", "terminal-browser", BROWSER_SHARDS, "tests/browser/account-control-stability.playwright.config.ts", "tests/browser/account-control-stability.e2e.ts"],
 	["account-tables-browser.yml", "account-tables", 3, "tests/browser/account-tables.playwright.config.ts", "tests/browser/account-tables-scrollbar.pw.ts"],
 ];
 const SHARED_BROWSER_CONFIG = "tests/browser/playwright.config.ts";
