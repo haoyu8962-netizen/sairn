@@ -29,7 +29,6 @@ import { messages as zh } from "@/locales/zh/messages.po";
 import { messages as zhTW } from "@/locales/zh-TW/messages.po";
 import { BaseUiDirectionProvider } from "@/providers/base-ui-direction";
 import { useSetTheme } from "@/stores/use-global-settings-store";
-import "react-grid-layout/css/styles.css";
 import "./account-tables.css";
 
 /**
