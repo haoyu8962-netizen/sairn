@@ -360,6 +360,92 @@ test("runs the number bidi browser regression in an unconditional, unfiltered st
 	}
 });
 
+/**
+ * The browser specs and suites the 2026-12-07 UI audit added (batches 2, 3, 6, 13, 14, 15 and 19), with the workflow
+ * and job that run each and that job's shard count. Deleting a step, a listed spec, a config's `testMatch` entry or
+ * the shard flags fails here; `number-bidi.pw.ts` (batch 1) has its own test above.
+ */
+const UI_AUDIT_BROWSER_RUNS = [
+	["slider-browser.yml", "terminal-browser", 2, "tests/browser/playwright.config.ts", "tests/browser/static-fallback-theme.pw.ts"],
+	["slider-browser.yml", "terminal-browser", 2, "tests/browser/mobile-trade-all-orders.playwright.config.ts", "tests/browser/order-entry-stability.pw.ts"],
+	["slider-browser.yml", "terminal-browser", 2, "tests/browser/trade-cta-real-panel.playwright.config.ts", "tests/browser/trade-cta-real-panel.pw.ts"],
+	["slider-browser.yml", "terminal-browser", 2, "tests/browser/low-risk-layout.playwright.config.ts", "tests/browser/low-risk-layout.pw.ts"],
+	["slider-browser.yml", "terminal-browser", 2, "tests/browser/market-selector-layout.playwright.config.ts", "tests/browser/market-selector-layout.e2e.ts"],
+	["slider-browser.yml", "terminal-browser", 2, "tests/browser/connection-dialog-shift.playwright.config.ts", "tests/browser/connection-dialog-shift.e2e.ts"],
+	["slider-browser.yml", "terminal-browser", 2, "tests/browser/account-control-stability.playwright.config.ts", "tests/browser/account-control-stability.e2e.ts"],
+	["account-tables-browser.yml", "account-tables", 3, "tests/browser/account-tables.playwright.config.ts", "tests/browser/account-tables-scrollbar.pw.ts"],
+];
+const SHARED_BROWSER_CONFIG = "tests/browser/playwright.config.ts";
+
+/** The literal entries of a Playwright config's `testMatch` or `testIgnore`, read from its source. */
+function playwrightConfigEntries(config, key) {
+	const source = readFileSync(join(REPOSITORY_ROOT, "apps/terminal", config), "utf8");
+	const value = new RegExp(`\\b${key}:\\s*(\\[[^\\]]*\\]|"[^"]*")`).exec(source)?.[1] ?? "";
+	return [...value.matchAll(/"([^"]+)"/g)].map((match) => match[1]);
+}
+
+for (const [workflow, jobId, shards, config, spec] of UI_AUDIT_BROWSER_RUNS) {
+	test(`runs ${basename(spec)} in one unconditional, unfiltered, sharded step of ${workflow}`, () => {
+		const job = workflowJobs(readWorkflow(workflow))[jobId];
+		assert.ok(job, `${workflow} has its ${jobId} job`);
+		assert.equal(jobValue(job, "if"), undefined, `the ${jobId} job runs on every trigger`);
+		assert.equal(jobValue(job, "continue-on-error"), undefined, `a failing ${jobId} job fails the run`);
+		// The shared config runs only the specs its step lists; any other config runs its whole `testMatch`.
+		const listed = config === SHARED_BROWSER_CONFIG;
+		const steps = workflowListItems(job).filter((item) => item.lines.some((line) => /^\s*run:/.test(line)));
+		const listing = steps.filter((step) => {
+			const { directory, commands } = stepCommands(step);
+			return commands
+				.flatMap((command) => testRunnerCalls(directory, command))
+				.some(
+					(call) =>
+						call.runner === "playwright test" &&
+						call.directory === "apps/terminal" &&
+						call.paths.includes(config) &&
+						(listed ? call.paths.includes(spec) : call.paths.length === 1),
+				);
+		});
+		assert.equal(listing.length, 1, `exactly one step runs ${spec} through ${config}`);
+		const [step] = listing;
+		const keys = step.lines
+			.filter((line) => line.search(/\S/) === step.indent + 2)
+			.map((line) => /^\s*([\w-]+):/.exec(line)?.[1]);
+		for (const key of ["if", "continue-on-error"]) {
+			assert.equal(keys.includes(key), false, `the step that runs ${spec} has no ${key}`);
+		}
+		const command = stepCommands(step).commands.join(" ");
+		assert.equal(
+			command.includes(`--fully-parallel --shard=\${{ matrix.shard }}/${shards}`),
+			true,
+			`the step that runs ${spec} is sharded by test across the ${shards} jobs`,
+		);
+		const tokens = command.split(/\s+/);
+		for (const filter of ["--grep", "-g", "--grep-invert", "--list", "--pass-with-no-tests", "--only-changed", "--last-failed"]) {
+			assert.equal(
+				tokens.some((token) => token === filter || token.startsWith(`${filter}=`)),
+				false,
+				`the step that runs ${spec} must not narrow or skip its tests with ${filter}`,
+			);
+		}
+		assert.equal(existsSync(join(REPOSITORY_ROOT, "apps/terminal", spec)), true, `${spec} is missing`);
+		const name = basename(spec);
+		const matches = playwrightConfigEntries(config, "testMatch");
+		assert.equal(
+			matches.includes(name) || (matches.includes("*.pw.ts") && name.endsWith(".pw.ts")),
+			true,
+			`${config} collects ${name}`,
+		);
+		assert.equal(playwrightConfigEntries(config, "testIgnore").includes(name), false, `${config} does not ignore ${name}`);
+		if (!listed && name.endsWith(".pw.ts")) {
+			assert.equal(
+				playwrightConfigEntries(SHARED_BROWSER_CONFIG, "testIgnore").includes(name),
+				true,
+				`the shared config ignores ${name}, which ${config} runs, so it does not run twice`,
+			);
+		}
+	});
+}
+
 test("does not start the browser regressions for a change to unit tests only", () => {
 	const browser = readWorkflow("slider-browser.yml");
 	const paths = [.../^      - "([^"]+)"$/gm[Symbol.matchAll](browser)].map((match) => match[1]);
