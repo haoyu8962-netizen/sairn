@@ -39,6 +39,8 @@ ADR 0016 让工作分支先进 `dev`，再由 `dev` 晋升到 `main`，有两个
 - 工作手册第 8 节的发布步骤只改了与分支有关的句子；按新流程完整走一次发布之后再整体校订。
 - 推送发布标签会触发 `Production Builds`；补打的 p41 标签推送时 Actions 关闭，没有运行。
 
+- 2026-12-10 补记（[任务记录](../work-memory/sessions/2026-12-08-ui-audit-integration.md)）：决定 4 说这四个工作流各只剩一个作业。运营方 2026-12-10 决定把账户控件稳定性套件从浏览器回归作业里拆成同一工作流 `slider-browser.yml` 里的第二个作业 `account-control-stability`，所以这个工作流现在有两个作业。两者都没有 `needs` 与 `if`，与晋升覆盖无关，决定 4 要去掉的东西（晋升覆盖作业、作业间等待与条件）仍然不存在；`scripts/ci-workflows.test.mjs` 按工作流列出允许的作业，并要求每个作业都没有 `needs` 与 `if`。
+
 ## 验证
 
 在公开仓库的克隆上（Node 22.15.0）：
