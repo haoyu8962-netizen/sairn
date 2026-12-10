@@ -308,6 +308,9 @@ changes, not evidence that a build has been deployed or accepted on real devices
   keep their dollar format, and the estimated fee amount is still written in dollars. The phone summary of market,
   limit and the four trigger orders still shows no fee row: the current documents disagree on whether it should,
   so that waits for an operator decision.
+- Phone split order book: the `Total (unit)` heading may use the room the short `Price` heading leaves (the half
+  width less its 8px side insets, the 4px gap and the price heading), so it is no longer cut at 320px in Japanese,
+  Traditional Chinese, Turkish and Arabic with the USDC unit.
 - The PNL share dialog no longer shows a thin rectangular frame around the share card and its buttons.
 - The PNL share card shows long entry and mark prices in full where they fit: the saved image divides the row by
   the width each price needs instead of two fixed columns, and the desktop preview leaves the two prices more room.

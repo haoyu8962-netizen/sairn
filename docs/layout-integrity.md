@@ -456,6 +456,12 @@ Codex 只读审查指出列对齐检查对量不出内容或比单元格宽的�
 
 补修后用原命令 `pnpm --dir apps/terminal test:browser:account-tables`（端口 4192）跑完整套件：15 个用例全部通过，用时 12.2 分钟（本机 macOS Chrome，2026-12-03）。跑的同时，本机还在跑本组的单元测试和其他组的任务，所以比上一次的 5.7 分钟慢。
 
+### 订单簿窄宽长数值（2026-12-08）
+
+订单簿的价格、数量、累计在列宽之外是允许溢出的（数值单元格靠右、向左溢出到相邻空白，`docs/orderbook-layout.md`），所以 `findLayoutIntegrityIssues` 报不出两段文字互相压住：它只看裁切与截断。`orderbook-layout.pw.ts` 的三个「long-value envelope」用例另读每一行各段文字的逐字符 Range（桌面每行三段，手机每行两段），要求两两不相交、不出档位行；文字元素计算出的 `color` 或 `-webkit-text-fill-color` 的 alpha 小于 1、或祖先链 `opacity` 之积小于 1 即失败；`filter`、`clip-path`、`mask-image` 或 `-webkit-mask-image`（不为 `none`）也失败；每次导航后先加载书用到的 IBM Plex 字体（11、12、16 px，常规与中等字重）并等待 `document.fonts.ready` 再读 Range；市场夹具的两处改写各须恰好命中一次，且测量前先确认缺标记价的现货样本显示 `12.34500000` 与 `123`。再对两侧梯子各跑一次 `findLayoutIntegrityIssues`；登记在 `ENVELOPE_PENDING` / `PHONE_ENVELOPE_PENDING` 的相交按宽度、数据、侧、档位、字段对和最大值逐项比对，登记项不跳过裁切扫描。数据取 `docs/orderbook-layout.md`「长数值包络」的四组，市场种类与 `szDecimals` 通过改写共用市场桩（`installFixtureMarketRoute`）成为真实输入，期望字符串手写；桌面宽度先在 `desktop-grid-layout.html` 里读默认面板宽度、用 Playwright 协议输入把订单簿的西侧手柄拖到最小，再把读到的宽度交给 `orderbook-layout.html` 的真实 `OrderbookPanel`，另按固定宽度扫过 179.5–310 px；手机用例开启 `hasTouch`。读不到的：真机、WebKit、Firefox、Linux 字形。
+
+本机 macOS Chrome 读数（深色英文，最小段间距，负数为相交；基线 → 本批第二轮）：基础币九位数量一组 267 px −4.00 → +6.08、279 px 0 → +10.08、232 px −15.66 → −5.58、211 px −22.67 → −12.58；远价档把价格补到 `1,000.10000000` 的一组 267 px +1.73 → +20.75、264 px −0.27 → +18.75、232 px −21.61 → −2.58、282 px −5.47 → −5.47（未改）。第一轮的 0.85 / 1 / 1.15 列比例让后一组在 261.5–279 px 变成相交（267 px −10.42 px），第二轮撤回。**2026-12-08 补记**：运营方决定盘口「照官方改」（官方数字始终 12 px、文字到行边 10 px），第二轮的 4 px 内边距与 11 px 数字随之撤回，桌面几何回到基线，所以上面箭头右侧的「本批第二轮」读数只代表撤回前的分支；现在的读数就是箭头左侧的基线读数，相交逐项登记在 `ENVELOPE_PENDING`。官方的 20 / 40 / 40 列比在 ≤279 px 量过比等宽差，没有采用（`docs/orderbook-layout.md`）。手机分栏的列头在 320 px 下 ja、zh-TW、tr、ar 配 `(USDC)` 改前被截，改后 14 种语言 × 320、375、390 px × BTC、USDC、HYPE 都完整；审查读到的俄语 `YPE)` 越界在本工作树基线上没有复现（审查当时的字体与文案可能不同）。
+
 ### Linux 读数（2026-12-02）
 
 PR #66 第一次在 CI 上跑这套夹具：runner 镜像 `ubuntu-24.04`（版本 20261122.23.1），Playwright 的无头 Chromium（chromium-headless-shell v1217，147.0.7727.15）；字体是镜像自带的（如 fonts-liberation）加上 `playwright install --with-deps chromium` 新装的包（日志列出 fonts-wqy-zenhei、fonts-ipafont-gothic、fonts-freefont-ttf、fonts-unifont 等），镜像更新可能改变系统字体绘制的读数。手机 390 宽的逐语言对照与 320 / 375 / 390 宽的盈亏单行全部通过；两个桌面宽度多出下面这些 macOS 上没有的读数：
