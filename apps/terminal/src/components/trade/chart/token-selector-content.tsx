@@ -6,8 +6,12 @@ import { cn } from "@/lib/cn";
 import type { UnifiedMarketInfo } from "@/lib/hyperliquid";
 import { useRenderCommitTrack } from "@/lib/performance/render-profile";
 import { getMarketTableGridClass, type MarketScope, type MarketTableLayout } from "./token-selector-columns";
-import { TokenSelectorRow } from "./token-selector-row";
+import { MOBILE_MARKET_TABLE_GRID_CLASS, TokenSelectorRow } from "./token-selector-row";
 import type { useTokenSelector } from "./use-token-selector";
+
+export const TOKEN_SELECTOR_MOBILE_SHEET_CLASS =
+	"inset-y-0 left-0 right-0 z-[90] h-dvh max-h-none overflow-hidden overscroll-none rounded-none border-0 bg-modal p-0 pl-[var(--sal)] pr-[var(--sar)] shadow-none transition-[opacity,transform] duration-200 ease-out data-starting-style:-translate-y-[5px] data-starting-style:opacity-0 data-ending-style:-translate-y-[5px] data-ending-style:opacity-0 motion-reduce:transition-none";
+export const TOKEN_SELECTOR_MOBILE_SCRIM_CLASS = "z-10 bg-transparent overscroll-none transition-none";
 
 function SortIcon({ columnId, sorting }: { columnId: string; sorting: { id: string; desc: boolean }[] }) {
 	const sort = sorting.find((s) => s.id === columnId);
@@ -407,7 +411,12 @@ export function TokenSelectorContent({
 			) : null}
 			<div className="shrink-0 border-b border-trading-panel-stroke-card bg-surface">
 				{mobile ? (
-					<div className="grid w-full grid-cols-[minmax(0,1fr)_74px_72px] items-end gap-x-2 px-4 py-2 text-[10px] text-trading-panel-subtle min-[390px]:grid-cols-[minmax(0,1fr)_102px_84px]">
+					<div
+						className={cn(
+							"grid w-full items-end py-2 text-[10px] text-trading-panel-subtle",
+							MOBILE_MARKET_TABLE_GRID_CLASS,
+						)}
+					>
 						<div className="min-w-0 pb-0.5 text-start font-medium">{t`Market`}</div>
 						<div className="flex min-w-0 flex-col items-end text-right">
 							{renderMobileSortHeader("volume")}

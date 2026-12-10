@@ -147,3 +147,11 @@ jobs:
           pnpm --dir apps/terminal exec playwright test
           --config tests/browser/low-risk-layout.playwright.config.ts
           --fully-parallel --shard=${{ matrix.shard }}/2
+
+      # The real phone market selector sheet with the landscape safe area, the phone market bar trigger
+      # and the phone market list columns (docs/layout-integrity.md).
+      - name: Run mobile market selector layout regression
+        run: >-
+          pnpm --dir apps/terminal exec playwright test
+          --config tests/browser/market-selector-layout.playwright.config.ts
+          --fully-parallel --shard=${{ matrix.shard }}/2

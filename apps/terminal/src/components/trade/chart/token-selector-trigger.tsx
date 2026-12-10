@@ -1,6 +1,6 @@
 import { useLingui } from "@lingui/react/macro";
 import type { ComponentPropsWithRef } from "react";
-import { marketSelector } from "@/components/trade/mobile/mobile-token-selector-view";
+import { marketSelector, shouldHideMobileQuoteSuffix } from "@/components/trade/mobile/mobile-token-selector-view";
 import type { UnifiedMarketInfo } from "@/lib/hyperliquid";
 import { AssetDisplay } from "../components/asset-display";
 import { MobileTokenSelectorView } from "../mobile/mobile-token-selector-view";
@@ -47,6 +47,7 @@ export function TokenSelectorTriggerContent({
 				{...rest}
 				showAssetIcon={showAssetIcon}
 				pairName={pairName || null}
+				hideQuoteSuffix={shouldHideMobileQuoteSuffix(selectedMarket?.kind, pairName || null)}
 				kindBadge={showMetadataBadge ? kindBadge || null : undefined}
 				leverageBadge={showMetadataBadge ? (selectedMarket ? (leverageLabel ?? undefined) : null) : undefined}
 				isSpot={isSpot}

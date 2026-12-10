@@ -32,6 +32,9 @@ interface Props {
 	onFavoriteButtonRef?: (name: string, node: HTMLButtonElement | null) => void;
 }
 
+export const MOBILE_MARKET_TABLE_GRID_CLASS =
+	"grid-cols-[minmax(0,1fr)_74px_75px] gap-x-1.5 px-4 min-[390px]:grid-cols-[minmax(0,1fr)_102px_84px] min-[390px]:gap-x-2";
+
 function getSzDecimals(market: MarketRow): number {
 	if (market.kind === "spot") return market.tokensInfo[0]?.szDecimals ?? 4;
 	return market.szDecimals;
@@ -203,7 +206,8 @@ export function TokenSelectorRow({
 			<li
 				role="none"
 				className={cn(
-					"absolute top-0 left-0 grid w-full grid-cols-[minmax(0,1fr)_74px_72px] items-center gap-x-2 border-b border-trading-panel-stroke-row px-4 transition-colors duration-[120ms] hover:bg-trading-panel-card min-[390px]:grid-cols-[minmax(0,1fr)_102px_84px]",
+					"absolute top-0 left-0 grid w-full items-center border-b border-trading-panel-stroke-row transition-colors duration-[120ms] hover:bg-trading-panel-card",
+					MOBILE_MARKET_TABLE_GRID_CLASS,
 					isSelected && !isHighlighted && "bg-trading-panel-hover",
 					isHighlighted && "bg-trading-panel-hover",
 				)}
