@@ -20,6 +20,7 @@ const LOCALES = ["en", "zh", "zh-TW", "ja", "ko", "vi", "id", "hi", "es", "pt", 
 type Locale = (typeof LOCALES)[number];
 
 const ON_MAC = process.platform === "darwin";
+const ON_LINUX = process.platform === "linux";
 const POSITION_TOLERANCE = 0.5;
 
 /** The 1001–1420px layout with its left column dragged to the minimum (7 of 14 columns): the narrowest account table. */
@@ -922,6 +923,27 @@ const BASELINE_CELL_HITS: Partial<Record<Locale, string[]>> = {
 	fr: [TP_SL_UNDER_CANCEL],
 	ru: ["row 8 column 11 «.» of «$400.00 / $300.00» under column 12", TP_SL_UNDER_CANCEL, TP_SL_UNDER_CANCEL],
 };
+/**
+ * Readings only Linux gives (the same split as account-tables.pw.ts, LINUX_*), pending like the list above: the overlap
+ * is on origin/main too and waits for the operator's decision on the open-orders column widths (A2). CI's headless
+ * Chromium on Linux lays text out on whole-pixel glyph advances, so `$400.00 / $300.00` is about 3px wider than on
+ * macOS and one more character lies under the Cancel button in English and Japanese. Read on PR #88's first CI run
+ * (2026-12-12) and in mcr.microsoft.com/playwright:v1.59.1-noble (arm64) at all four widths. Linux uses these lists in
+ * place of the macOS ones for these two languages; every other language reads the same as on macOS.
+ */
+const LINUX_BASELINE_CELL_HITS: Partial<Record<Locale, string[]>> = {
+	en: [TP_SL_UNDER_CANCEL],
+	ja: [
+		TP_SL_UNDER_CANCEL,
+		"row 8 column 11 «.» of «$400.00 / $300.00» under column 12",
+		TP_SL_UNDER_CANCEL,
+		TP_SL_UNDER_CANCEL,
+	],
+};
+
+function baselineCellHits(locale: Locale) {
+	return (ON_LINUX && LINUX_BASELINE_CELL_HITS[locale]) || BASELINE_CELL_HITS[locale] || [];
+}
 
 /** Open-orders scroll viewport ranges [horizontal, vertical] with the eight fixture orders (35cb02cbd and after). */
 const SCROLL_RANGES: Record<string, [number, number]> = {
@@ -1043,7 +1065,7 @@ for (const width of DESKTOP_WIDTHS) {
 				await settle(page);
 				expect
 					.soft(await cellHitProblems(page), `${locale} at the inline ${edge}: characters hit by another cell`)
-					.toEqual(edge === "end" ? (BASELINE_CELL_HITS[locale] ?? []) : []);
+					.toEqual(edge === "end" ? baselineCellHits(locale) : []);
 			}
 			expect.soft(await cancelButtonProblems(page), `${locale}: row Cancel buttons`).toEqual([]);
 			if (locale === "en" || locale === "ar") {

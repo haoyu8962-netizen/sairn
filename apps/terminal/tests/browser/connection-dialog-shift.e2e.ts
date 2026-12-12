@@ -350,6 +350,26 @@ const REPLACEMENTS: Record<string, readonly string[]> = {
 	"pwa-used-up@390x844@en": ["button2>button1", "button3>button2", "button4>button3"],
 };
 
+// Readings only Linux gives (the same split as account-tables.pw.ts, LINUX_*), pending like REPLACEMENTS. CI's
+// headless Chromium on Linux lays text out on whole-pixel glyph advances and falls back to other fonts, so lines
+// wrap elsewhere and other controls land on the former boxes. Read 2026-12-12 in
+// mcr.microsoft.com/playwright:v1.59.1-noble (arm64, the fonts `playwright install --with-deps chromium` adds);
+// these three cells ran in no CI job before PR #88 was split into four shards. Korean is drawn in the container's
+// CJK fallback (WenQuanYi Zen Hei); the CI runner may pick another CJK font, so the ko reading is the container's
+// and may differ on CI. On Linux a key listed here replaces the REPLACEMENTS entry; every other cell reads as on macOS.
+const ON_LINUX = process.platform === "linux";
+
+const LINUX_REPLACEMENTS: Record<string, readonly string[]> = {
+	"establish-error@1001x700@ko": [],
+	"establish-error@1001x700@tr": ["checkbox0>new-button0"],
+	"legal-error@320x568@vi": ["button0>link3", "button1>button0", "link2>link0"],
+};
+
+function platformReplacements(key: string): readonly string[] {
+	if (ON_LINUX && key in LINUX_REPLACEMENTS) return LINUX_REPLACEMENTS[key];
+	return REPLACEMENTS[key] ?? [];
+}
+
 async function measureChange(page: Page, name: string, change: () => Promise<void>, settleFrames = 30) {
 	await settle(page);
 	expect(await page.evaluate(() => window.__shiftProbe.start())).toBeGreaterThan(0);
@@ -372,7 +392,7 @@ async function measureChange(page: Page, name: string, change: () => Promise<voi
 		}),
 	});
 	if (!RECORD) expect(scrolls, `${cell}@${locale} scrolls after the change`).toBe(scrollLocales.includes(locale));
-	if (!RECORD) expect(replacements, `${cell}@${locale} replacements`).toEqual(REPLACEMENTS[`${cell}@${locale}`] ?? []);
+	if (!RECORD) expect(replacements, `${cell}@${locale} replacements`).toEqual(platformReplacements(`${cell}@${locale}`));
 	const relaxed = scrolls && name !== "scan-error";
 	return { readings: readings.map((entry) => ({ ...entry, relaxed })), replacements } satisfies ChangeResult;
 }
@@ -854,6 +874,7 @@ test("the registries name only sampled cells", () => {
 	const cells = sampledCells;
 	expect(cells.size).toBeGreaterThan(0);
 	for (const key of Object.keys(REPLACEMENTS)) expect(cells.has(key), `REPLACEMENTS ${key}`).toBe(true);
+	for (const key of Object.keys(LINUX_REPLACEMENTS)) expect(cells.has(key), `LINUX_REPLACEMENTS ${key}`).toBe(true);
 	for (const [key, locales] of Object.entries(SCROLLS_AFTER_CHANGE)) {
 		for (const locale of locales) expect(cells.has(`${key}@${locale}`), `SCROLLS_AFTER_CHANGE ${key}@${locale}`).toBe(true);
 	}
