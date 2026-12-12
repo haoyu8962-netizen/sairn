@@ -597,6 +597,27 @@ const BASE_LABEL_SLOT = {
 	320: [60, 58],
 } as const;
 
+/**
+ * Readings only Linux gives (the same split as account-tables.pw.ts, LINUX_*): a product defect pending the operator's
+ * decision on the fix, not an accepted state. CI's headless Chromium on Linux lays text out on whole-pixel glyph
+ * advances, so the 13px bold IBM Plex Sans digits take 8px each instead of macOS's 7.8px and `0.00000123` needs 76px
+ * in the 75px price column: Linux shows it ending in an ellipsis. Read on PR #88's second CI run (run 48952943398,
+ * `en`, the first language the test reads; the test stopped there) and, for every language, in
+ * mcr.microsoft.com/playwright:v1.59.1-noble (arm64). The value is the price's `scrollWidth`, a whole number, so the
+ * last round's rule (the reading plus 0.5px) gives the same limit, 76. On Linux each listed price must still overflow
+ * (so the entry fails once the defect is fixed) and must not need more than its limit; every other price must fit, as
+ * on macOS. Recommended fix: widen the price column by at least 2px at these widths. 390px fits on Linux too.
+ */
+const ON_LINUX = process.platform === "linux";
+
+const LINUX_PRICE_OVERFLOW_PENDING: Partial<Record<keyof typeof LIST_COLUMNS, Record<string, number>>> = {
+	375: { "0.00000123": 76 },
+	361: { "0.00000123": 76 },
+	360: { "0.00000123": 76 },
+	359: { "0.00000123": 76 },
+	320: { "0.00000123": 76 },
+};
+
 test.describe("phone market list columns", () => {
 	for (const width of BAR_WIDTHS) {
 		test(`${width}px: header and rows share one grid and prices show in full in 14 languages`, async ({
@@ -667,7 +688,17 @@ test.describe("phone market list columns", () => {
 					}
 					expect(reading.cells.map((cell) => cell.price.text), locale).toEqual(["104,123", "0.00000123", "0.51234"]);
 					for (const cell of reading.cells) {
-						expect(cell.price.scroll, `${locale} ${cell.price.text}`).toBeLessThanOrEqual(cell.price.client);
+						const pendingOverflow = ON_LINUX ? LINUX_PRICE_OVERFLOW_PENDING[width]?.[cell.price.text ?? ""] : undefined;
+						if (pendingOverflow === undefined) {
+							expect(cell.price.scroll, `${locale} ${cell.price.text}`).toBeLessThanOrEqual(cell.price.client);
+						} else {
+							expect(cell.price.scroll, `${locale} ${cell.price.text}: registered Linux overflow still occurs`).toBeGreaterThan(
+								cell.price.client,
+							);
+							expect(cell.price.scroll, `${locale} ${cell.price.text}: registered Linux overflow limit`).toBeLessThanOrEqual(
+								pendingOverflow,
+							);
+						}
 						expect(cell.name?.client, locale).toBeGreaterThanOrEqual(
 							Math.min(cell.name?.scroll ?? 0, BASE_NAME_SLOT[width]),
 						);

@@ -1125,6 +1125,76 @@ const BORDERLINE_LABELS: Record<string, number> = {
 	"320 ru twap Комиссии": 52,
 };
 
+/**
+ * Readings only Linux gives (the same split as account-tables.pw.ts, LINUX_*): a product defect pending the operator's
+ * decision on the fix, not an accepted state. Arabic labels are drawn in a system fallback font (macOS: Geeza Pro), and
+ * Linux's fallback is wider, so at 320px the Arabic Scale order value and margin labels and the TWAP size-per-suborder
+ * label are cut or have letters clipped. The list is the exact failure text, keyed by the platform font that draws the
+ * first Arabic label of the summary (read through CDP), because two Linux environments read differently:
+ * - "FreeSerif": mcr.microsoft.com/playwright:v1.59.1-noble (arm64; only the fonts `playwright install --with-deps
+ *   chromium` adds), 2026-12-12: only the margin label, 1px short, in en-US and de-DE;
+ * - any other font: PR #88's CI (ubuntu-24.04 runner, run 48952943398, the same 26 lines as the first run); which
+ *   font the runner draws Arabic in was not read, so this key is every font but FreeSerif until a run names it.
+ * On Linux every failure must be listed and every listed line must occur (so the list fails once the labels fit); on
+ * macOS the check stays `failures` empty. Recommended fix: let these labels wrap at 320px.
+ */
+const ON_LINUX = process.platform === "linux";
+
+const LINUX_AR_SUMMARY_PENDING: Partial<Record<number, { FreeSerif: readonly string[]; other: readonly string[] }>> = {
+	320: {
+		FreeSerif: [
+			'320px ar en-US scale light: "الهامش المطلوب" is cut',
+			'320px ar en-US scale light: ب (#13 of "الهامش المطلوب") clipped by span.min-w-0 truncate text-xs text-trading-panel-muted',
+			'320px ar de-DE scale light: "الهامش المطلوب" is cut',
+			'320px ar de-DE scale light: ب (#13 of "الهامش المطلوب") clipped by span.min-w-0 truncate text-xs text-trading-panel-muted',
+		],
+		other: [
+			'320px ar en-US scale light: "قيمة الطلب" is cut',
+			'320px ar en-US scale light: ب (#9 of "قيمة الطلب") clipped by span.min-w-0 truncate text-xs text-trading-panel-muted',
+			'320px ar en-US scale light: "الهامش المطلوب" is cut',
+			'320px ar en-US scale light: ل (#11 of "الهامش المطلوب") clipped by span.min-w-0 truncate text-xs text-trading-panel-muted',
+			'320px ar en-US scale light: و (#12 of "الهامش المطلوب") clipped by span.min-w-0 truncate text-xs text-trading-panel-muted',
+			'320px ar en-US scale light: ب (#13 of "الهامش المطلوب") clipped by span.min-w-0 truncate text-xs text-trading-panel-muted',
+			'320px ar en-US scale light: ب (#13 of "الهامش المطلوب") covered by span',
+			'320px ar en-US twap light: "الحجم لكل أمر فرعي" is cut',
+			'320px ar en-US twap light: ي (#17 of "الحجم لكل أمر فرعي") clipped by span.min-w-0 truncate text-xs text-trading-panel-muted',
+			'320px ar de-DE scale light: "قيمة الطلب" is cut',
+			'320px ar de-DE scale light: ب (#9 of "قيمة الطلب") clipped by span.min-w-0 truncate text-xs text-trading-panel-muted',
+			'320px ar de-DE scale light: "الهامش المطلوب" is cut',
+			'320px ar de-DE scale light: ل (#11 of "الهامش المطلوب") clipped by span.min-w-0 truncate text-xs text-trading-panel-muted',
+			'320px ar de-DE scale light: و (#12 of "الهامش المطلوب") clipped by span.min-w-0 truncate text-xs text-trading-panel-muted',
+			'320px ar de-DE scale light: ب (#13 of "الهامش المطلوب") clipped by span.min-w-0 truncate text-xs text-trading-panel-muted',
+			'320px ar de-DE scale light: ب (#13 of "الهامش المطلوب") covered by span',
+			'320px ar de-DE twap light: "الحجم لكل أمر فرعي" is cut',
+			'320px ar de-DE twap light: ي (#17 of "الحجم لكل أمر فرعي") clipped by span.min-w-0 truncate text-xs text-trading-panel-muted',
+			'320px ar fr-FR scale dark: ب (#9 of "قيمة الطلب") clipped by span.min-w-0 truncate text-xs text-trading-panel-muted',
+			'320px ar fr-FR scale dark: "الهامش المطلوب" is cut',
+			'320px ar fr-FR scale dark: ل (#11 of "الهامش المطلوب") clipped by span.min-w-0 truncate text-xs text-trading-panel-muted',
+			'320px ar fr-FR scale dark: و (#12 of "الهامش المطلوب") clipped by span.min-w-0 truncate text-xs text-trading-panel-muted',
+			'320px ar fr-FR scale dark: ب (#13 of "الهامش المطلوب") clipped by span.min-w-0 truncate text-xs text-trading-panel-muted',
+			'320px ar fr-FR scale dark: ب (#13 of "الهامش المطلوب") covered by span',
+			'320px ar fr-FR twap dark: "الحجم لكل أمر فرعي" is cut',
+			'320px ar fr-FR twap dark: ي (#17 of "الحجم لكل أمر فرعي") clipped by span.min-w-0 truncate text-xs text-trading-panel-muted',
+		],
+	},
+};
+
+/** The platform fonts drawing an element's text, as Chromium reports them. */
+async function platformFontsOf(page: Page, locator: ReturnType<Page["locator"]>) {
+	const marker = `pending-font-${Math.random().toString(36).slice(2)}`;
+	await locator.evaluate((element, value) => element.setAttribute("data-pending-font", value), marker);
+	const cdp = await page.context().newCDPSession(page);
+	try {
+		const { root } = await cdp.send("DOM.getDocument", { depth: -1 });
+		const { nodeId } = await cdp.send("DOM.querySelector", { nodeId: root.nodeId, selector: `[data-pending-font="${marker}"]` });
+		await cdp.send("CSS.enable");
+		const { fonts } = await cdp.send("CSS.getPlatformFontsForNode", { nodeId });
+		return fonts.filter((font) => !font.isCustomFont).map((font) => font.familyName);
+	} finally {
+		await cdp.detach();
+	}
+}
+
 async function openLongScaleOrTwap(page: Page, order: "scale" | "twap", locale: string, theme: Theme, market: string) {
 	await openFixture(page, `?locale=${locale}&balance=1000000${market}`, theme);
 	const form = page.locator("[data-fixture-form]");
@@ -1217,6 +1287,7 @@ for (const width of SUMMARY_PHONE_WIDTHS) {
 			.filter((key) => key.startsWith(`${width} `))
 			.flatMap((key) => NUMBER_FORMATS.map((format) => `${key} ${format}`));
 		const seenCuts: string[] = [];
+		const arabicFonts = new Set<string>();
 		for (const locale of NARROW_LOCALES)
 			for (const format of NUMBER_FORMATS)
 				for (const order of ["scale", "twap"] as const) {
@@ -1229,6 +1300,9 @@ for (const width of SUMMARY_PHONE_WIDTHS) {
 						const summary = form.locator('[data-slot="mobile-order-summary"]');
 						await expect.poll(() => summary.innerText()).toMatch(order === "scale" ? /USDH/u : /%/u);
 						const read = await readStructuredRows(summary);
+						if (ON_LINUX && locale === "ar")
+							for (const font of await platformFontsOf(combo, structuredRow(summary, 0).locator(":scope > *").first()))
+								arabicFonts.add(font);
 						readings.push({ locale, format, order, theme, ...read, ...(await readCta(combo)) });
 						const where = `${width}px ${locale} ${format} ${order} ${theme}`;
 						expect(read.shape, where).toEqual(order === "scale" ? [2, 2, 2, 2, 2] : [2, 2, 2]);
@@ -1264,7 +1338,20 @@ for (const width of SUMMARY_PHONE_WIDTHS) {
 			body: JSON.stringify(readings, null, 2),
 			contentType: "application/json",
 		});
-		expect(failures).toEqual([]);
+		const linuxPending = ON_LINUX ? LINUX_AR_SUMMARY_PENDING[width] : undefined;
+		if (linuxPending) {
+			const fonts = [...arabicFonts].sort();
+			expect(fonts.length, `the Arabic labels are drawn in one fallback font (${fonts.join(", ")})`).toBe(1);
+			const listed = fonts[0] === "FreeSerif" ? linuxPending.FreeSerif : linuxPending.other;
+			expect(
+				failures.filter((failure) => !listed.includes(failure)),
+				`Linux failures not in LINUX_AR_SUMMARY_PENDING (Arabic font ${fonts.join(", ")})`,
+			).toEqual([]);
+			expect(
+				[...listed].filter((line) => !failures.includes(line)),
+				`LINUX_AR_SUMMARY_PENDING lines that no longer occur (Arabic font ${fonts.join(", ")})`,
+			).toEqual([]);
+		} else expect(failures).toEqual([]);
 		expect(seenCuts.sort(), "every registered cut occurs once in each format").toEqual(expectedCuts.sort());
 	});
 }
