@@ -1,0 +1,27 @@
+{
+  "key": "learn/order-types",
+  "revision": 1,
+  "criticalChangedInRevision": 1,
+  "facts": [
+    {
+      "id": "F1",
+      "critical": false,
+      "checkedOn": "2026-12-08",
+      "validUntil": "2027-03-09",
+      "anchors": [
+        "documentation-scope"
+      ],
+      "dependsOn": []
+    },
+    {
+      "id": "F2",
+      "critical": false,
+      "checkedOn": "2026-12-08",
+      "validUntil": "2027-03-09",
+      "anchors": [
+        "documentation-scope"
+      ],
+      "dependsOn": []
+    }
+  ]
+}

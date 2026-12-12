@@ -1,0 +1,259 @@
+{
+  "key": "learn/liquidation",
+  "revision": 1,
+  "criticalChangedInRevision": 1,
+  "facts": [
+    {
+      "id": "F1",
+      "critical": true,
+      "checkedOn": "2026-12-08",
+      "validUntil": "2027-03-10",
+      "anchors": [
+        "what-is-liquidation"
+      ],
+      "dependsOn": []
+    },
+    {
+      "id": "F2",
+      "critical": true,
+      "checkedOn": "2026-12-08",
+      "validUntil": "2027-03-10",
+      "anchors": [
+        "when-liquidation-happens"
+      ],
+      "dependsOn": []
+    },
+    {
+      "id": "F3",
+      "critical": true,
+      "checkedOn": "2026-12-08",
+      "validUntil": "2027-03-10",
+      "anchors": [
+        "when-liquidation-happens"
+      ],
+      "dependsOn": []
+    },
+    {
+      "id": "F4",
+      "critical": false,
+      "checkedOn": "2026-12-08",
+      "validUntil": "2027-03-10",
+      "anchors": [
+        "when-liquidation-happens"
+      ],
+      "dependsOn": []
+    },
+    {
+      "id": "F5",
+      "critical": true,
+      "checkedOn": "2026-12-08",
+      "validUntil": "2027-03-10",
+      "anchors": [
+        "when-liquidation-happens"
+      ],
+      "dependsOn": []
+    },
+    {
+      "id": "F6",
+      "critical": false,
+      "checkedOn": "2026-12-08",
+      "validUntil": "2027-03-10",
+      "anchors": [
+        "when-liquidation-happens"
+      ],
+      "dependsOn": []
+    },
+    {
+      "id": "F7",
+      "critical": false,
+      "checkedOn": "2026-12-08",
+      "validUntil": "2027-03-10",
+      "anchors": [
+        "liquidation-price"
+      ],
+      "dependsOn": []
+    },
+    {
+      "id": "F8",
+      "critical": false,
+      "checkedOn": "2026-12-08",
+      "validUntil": "2027-03-10",
+      "anchors": [
+        "liquidation-price"
+      ],
+      "dependsOn": []
+    },
+    {
+      "id": "F9",
+      "critical": false,
+      "checkedOn": "2026-12-08",
+      "validUntil": "2027-03-10",
+      "anchors": [
+        "liquidation-price",
+        "reducing-risk"
+      ],
+      "dependsOn": []
+    },
+    {
+      "id": "F10",
+      "critical": false,
+      "checkedOn": "2026-12-08",
+      "validUntil": "2027-03-10",
+      "anchors": [
+        "cross-and-isolated"
+      ],
+      "dependsOn": []
+    },
+    {
+      "id": "F11",
+      "critical": true,
+      "checkedOn": "2026-12-08",
+      "validUntil": "2027-03-10",
+      "anchors": [
+        "cross-and-isolated"
+      ],
+      "dependsOn": []
+    },
+    {
+      "id": "F12",
+      "critical": false,
+      "checkedOn": "2026-12-08",
+      "validUntil": "2027-03-10",
+      "anchors": [
+        "cross-and-isolated"
+      ],
+      "dependsOn": []
+    },
+    {
+      "id": "F13",
+      "critical": false,
+      "checkedOn": "2026-12-08",
+      "validUntil": "2027-03-10",
+      "anchors": [
+        "cross-and-isolated"
+      ],
+      "dependsOn": []
+    },
+    {
+      "id": "F14",
+      "critical": true,
+      "checkedOn": "2026-12-08",
+      "validUntil": "2027-03-10",
+      "anchors": [
+        "how-liquidation-works"
+      ],
+      "dependsOn": []
+    },
+    {
+      "id": "F15",
+      "critical": true,
+      "checkedOn": "2026-12-08",
+      "validUntil": "2027-03-10",
+      "anchors": [
+        "how-liquidation-works",
+        "after-liquidation"
+      ],
+      "dependsOn": []
+    },
+    {
+      "id": "F16",
+      "critical": true,
+      "checkedOn": "2026-12-08",
+      "validUntil": "2027-03-10",
+      "anchors": [
+        "how-liquidation-works"
+      ],
+      "dependsOn": []
+    },
+    {
+      "id": "F17",
+      "critical": true,
+      "checkedOn": "2026-12-08",
+      "validUntil": "2027-03-10",
+      "anchors": [
+        "how-liquidation-works"
+      ],
+      "dependsOn": []
+    },
+    {
+      "id": "F18",
+      "critical": true,
+      "checkedOn": "2026-12-08",
+      "validUntil": "2027-03-10",
+      "anchors": [
+        "backstop-liquidation"
+      ],
+      "dependsOn": []
+    },
+    {
+      "id": "F19",
+      "critical": true,
+      "checkedOn": "2026-12-08",
+      "validUntil": "2027-03-10",
+      "anchors": [
+        "backstop-liquidation"
+      ],
+      "dependsOn": []
+    },
+    {
+      "id": "F20",
+      "critical": true,
+      "checkedOn": "2026-12-08",
+      "validUntil": "2027-03-10",
+      "anchors": [
+        "backstop-liquidation"
+      ],
+      "dependsOn": []
+    },
+    {
+      "id": "F21",
+      "critical": true,
+      "checkedOn": "2026-12-08",
+      "validUntil": "2027-03-10",
+      "anchors": [
+        "after-liquidation"
+      ],
+      "dependsOn": []
+    },
+    {
+      "id": "F22",
+      "critical": true,
+      "checkedOn": "2026-12-08",
+      "validUntil": "2027-03-10",
+      "anchors": [
+        "after-liquidation"
+      ],
+      "dependsOn": []
+    },
+    {
+      "id": "F23",
+      "critical": false,
+      "checkedOn": "2026-12-08",
+      "validUntil": "2027-03-10",
+      "anchors": [
+        "reducing-risk"
+      ],
+      "dependsOn": []
+    },
+    {
+      "id": "F24",
+      "critical": false,
+      "checkedOn": "2026-12-08",
+      "validUntil": "2027-03-10",
+      "anchors": [
+        "reducing-risk"
+      ],
+      "dependsOn": []
+    },
+    {
+      "id": "F25",
+      "critical": false,
+      "checkedOn": "2026-12-08",
+      "validUntil": "2027-03-10",
+      "anchors": [
+        "reducing-risk"
+      ],
+      "dependsOn": []
+    }
+  ]
+}

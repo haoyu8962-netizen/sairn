@@ -1,0 +1,214 @@
+{
+  "key": "learn/what-is-a-perp-dex",
+  "revision": 1,
+  "criticalChangedInRevision": 1,
+  "facts": [
+    {
+      "id": "F1",
+      "critical": true,
+      "checkedOn": "2026-12-08",
+      "validUntil": "2027-03-10",
+      "anchors": [
+        "what-is-a-perp-dex",
+        "perp-dex-vs-dex",
+        "funding"
+      ],
+      "dependsOn": []
+    },
+    {
+      "id": "F2",
+      "critical": true,
+      "checkedOn": "2026-12-08",
+      "validUntil": "2027-03-10",
+      "anchors": [
+        "funding"
+      ],
+      "dependsOn": []
+    },
+    {
+      "id": "F3",
+      "critical": true,
+      "checkedOn": "2026-12-08",
+      "validUntil": "2027-03-10",
+      "anchors": [
+        "funding"
+      ],
+      "dependsOn": []
+    },
+    {
+      "id": "F4",
+      "critical": true,
+      "checkedOn": "2026-12-08",
+      "validUntil": "2027-03-10",
+      "anchors": [
+        "funding"
+      ],
+      "dependsOn": []
+    },
+    {
+      "id": "F5",
+      "critical": true,
+      "checkedOn": "2026-12-08",
+      "validUntil": "2027-03-10",
+      "anchors": [
+        "funding"
+      ],
+      "dependsOn": []
+    },
+    {
+      "id": "F6",
+      "critical": true,
+      "checkedOn": "2026-12-08",
+      "validUntil": "2027-03-10",
+      "anchors": [
+        "funding"
+      ],
+      "dependsOn": [],
+      "numbers": [
+        "8"
+      ]
+    },
+    {
+      "id": "F7",
+      "critical": true,
+      "checkedOn": "2026-12-08",
+      "validUntil": "2027-03-10",
+      "anchors": [
+        "funding"
+      ],
+      "dependsOn": []
+    },
+    {
+      "id": "F8",
+      "critical": true,
+      "checkedOn": "2026-12-08",
+      "validUntil": "2027-03-10",
+      "anchors": [
+        "perp-dex-vs-dex"
+      ],
+      "dependsOn": []
+    },
+    {
+      "id": "F9",
+      "critical": true,
+      "checkedOn": "2026-12-08",
+      "validUntil": "2027-03-10",
+      "anchors": [
+        "perp-dex-vs-dex",
+        "margin-and-leverage"
+      ],
+      "dependsOn": []
+    },
+    {
+      "id": "F10",
+      "critical": false,
+      "checkedOn": "2026-12-08",
+      "validUntil": "2027-03-10",
+      "anchors": [
+        "margin-and-leverage"
+      ],
+      "dependsOn": []
+    },
+    {
+      "id": "F12",
+      "critical": false,
+      "checkedOn": "2026-12-08",
+      "validUntil": "2027-03-10",
+      "anchors": [
+        "margin-and-leverage"
+      ],
+      "dependsOn": []
+    },
+    {
+      "id": "F13",
+      "critical": true,
+      "checkedOn": "2026-12-08",
+      "validUntil": "2027-03-10",
+      "anchors": [
+        "margin-and-leverage"
+      ],
+      "dependsOn": []
+    },
+    {
+      "id": "F14",
+      "critical": true,
+      "checkedOn": "2026-12-08",
+      "validUntil": "2027-03-10",
+      "anchors": [
+        "perp-dex-vs-dex",
+        "liquidation"
+      ],
+      "dependsOn": []
+    },
+    {
+      "id": "F15",
+      "critical": true,
+      "checkedOn": "2026-12-08",
+      "validUntil": "2027-03-10",
+      "anchors": [
+        "liquidation"
+      ],
+      "dependsOn": []
+    },
+    {
+      "id": "F16",
+      "critical": true,
+      "checkedOn": "2026-12-08",
+      "validUntil": "2027-03-10",
+      "anchors": [
+        "liquidation"
+      ],
+      "dependsOn": []
+    },
+    {
+      "id": "F17",
+      "critical": true,
+      "checkedOn": "2026-12-08",
+      "validUntil": "2027-03-10",
+      "anchors": [
+        "liquidation"
+      ],
+      "dependsOn": []
+    },
+    {
+      "id": "F18",
+      "critical": true,
+      "checkedOn": "2026-12-08",
+      "validUntil": "2027-03-10",
+      "anchors": [
+        "liquidation"
+      ],
+      "dependsOn": []
+    },
+    {
+      "id": "F19",
+      "critical": false,
+      "checkedOn": "2026-12-08",
+      "validUntil": "2027-03-10",
+      "anchors": [
+        "liquidation"
+      ],
+      "dependsOn": []
+    },
+    {
+      "id": "F20",
+      "critical": false,
+      "checkedOn": "2026-12-08",
+      "validUntil": "2027-03-10",
+      "anchors": [
+        "liquidation"
+      ],
+      "dependsOn": []
+    },
+    {
+      "id": "F21",
+      "critical": false,
+      "checkedOn": "2026-12-08",
+      "validUntil": "2027-03-10",
+      "anchors": [
+        "how-it-works"
+      ],
+      "dependsOn": []
+    }
+  ]
+}
