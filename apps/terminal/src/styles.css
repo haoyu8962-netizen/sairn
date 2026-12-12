@@ -1072,6 +1072,9 @@
   }
 
   .orderbook-figures.orderbook-grid {
+    /* Linux rounds fractional font sizes to whole pixels. Reserve half
+       a pixel so it cannot round the price, size or total above its fit. */
+    --book-rounding: 0.5px;
     --book-pair-width: calc((100cqw - 0.5rem) * 3 / 5);
     --book-total-width: calc((100cqw - 0.5rem) * 2 / 5);
   }
@@ -1088,7 +1091,7 @@
      ratio without relying on CSS typed division. Compress only at the limit. */
   .orderbook-figures > *,
   [data-slot="compact-orderbook-mid-price"] {
-    font-size: clamp(9px, var(--book-fit), var(--book-max, 1em));
+    font-size: clamp(9px, calc(var(--book-fit) - var(--book-rounding, 0px)), var(--book-max, 1em));
     scale: min(1, tan(atan2(var(--book-fit), 9px))) 1;
     transform-origin: right center;
   }

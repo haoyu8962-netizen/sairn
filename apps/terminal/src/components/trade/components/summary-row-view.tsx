@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import { FALLBACK_VALUE_PLACEHOLDER } from "@/config/app";
 import { cn } from "@/lib/cn";
 
 interface Props {
@@ -14,7 +15,13 @@ export function SummaryRow({ label, children, compact }: Props) {
 				{label}
 			</span>
 			<span dir="ltr" className="ms-auto min-w-0 text-end text-xs font-semibold tabular-nums text-trading-panel-fg">
-				{children}
+				{children === null || typeof children === "string" ? (
+					<span className={cn("whitespace-nowrap", children === null && "font-normal text-trading-panel-muted")}>
+						{children ?? FALLBACK_VALUE_PLACEHOLDER}
+					</span>
+				) : (
+					children
+				)}
 			</span>
 		</div>
 	);
