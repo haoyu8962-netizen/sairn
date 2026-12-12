@@ -1,0 +1,292 @@
+{
+  "key": "learn/what-are-perpetual-futures",
+  "revision": 1,
+  "criticalChangedInRevision": 1,
+  "facts": [
+    {
+      "id": "F1",
+      "critical": false,
+      "checkedOn": "2026-12-05",
+      "validUntil": "2027-03-05",
+      "anchors": [
+        "what-is-a-perpetual-future"
+      ],
+      "dependsOn": []
+    },
+    {
+      "id": "F2",
+      "critical": false,
+      "checkedOn": "2026-12-05",
+      "validUntil": "2027-03-05",
+      "anchors": [
+        "what-is-a-perpetual-future"
+      ],
+      "dependsOn": []
+    },
+    {
+      "id": "F3",
+      "critical": false,
+      "checkedOn": "2026-12-05",
+      "validUntil": "2027-03-05",
+      "anchors": [
+        "what-is-a-perpetual-future",
+        "bitcoin-and-ethereum"
+      ],
+      "dependsOn": []
+    },
+    {
+      "id": "F4",
+      "critical": true,
+      "checkedOn": "2026-12-05",
+      "validUntil": "2027-03-05",
+      "anchors": [
+        "funding",
+        "long-and-short"
+      ],
+      "dependsOn": []
+    },
+    {
+      "id": "F5",
+      "critical": true,
+      "checkedOn": "2026-12-05",
+      "validUntil": "2027-03-05",
+      "anchors": [
+        "funding"
+      ],
+      "dependsOn": []
+    },
+    {
+      "id": "F6",
+      "critical": true,
+      "checkedOn": "2026-12-05",
+      "validUntil": "2027-03-05",
+      "anchors": [
+        "funding"
+      ],
+      "dependsOn": []
+    },
+    {
+      "id": "F7",
+      "critical": true,
+      "checkedOn": "2026-12-05",
+      "validUntil": "2027-03-05",
+      "anchors": [
+        "funding"
+      ],
+      "dependsOn": []
+    },
+    {
+      "id": "F8",
+      "critical": true,
+      "checkedOn": "2026-12-05",
+      "validUntil": "2027-03-05",
+      "anchors": [
+        "funding"
+      ],
+      "dependsOn": []
+    },
+    {
+      "id": "F9",
+      "critical": true,
+      "checkedOn": "2026-12-05",
+      "validUntil": "2027-03-05",
+      "anchors": [
+        "funding"
+      ],
+      "dependsOn": [],
+      "numbers": [
+        "8"
+      ]
+    },
+    {
+      "id": "F10",
+      "critical": true,
+      "checkedOn": "2026-12-05",
+      "validUntil": "2027-03-05",
+      "anchors": [
+        "funding"
+      ],
+      "dependsOn": []
+    },
+    {
+      "id": "F11",
+      "critical": true,
+      "checkedOn": "2026-12-05",
+      "validUntil": "2027-03-05",
+      "anchors": [
+        "bitcoin-and-ethereum"
+      ],
+      "dependsOn": []
+    },
+    {
+      "id": "F12",
+      "critical": false,
+      "checkedOn": "2026-12-05",
+      "validUntil": "2027-03-05",
+      "anchors": [
+        "mark-and-oracle-prices"
+      ],
+      "dependsOn": []
+    },
+    {
+      "id": "F13",
+      "critical": false,
+      "checkedOn": "2026-12-05",
+      "validUntil": "2027-03-05",
+      "anchors": [
+        "mark-and-oracle-prices"
+      ],
+      "dependsOn": []
+    },
+    {
+      "id": "F14",
+      "critical": false,
+      "checkedOn": "2026-12-05",
+      "validUntil": "2027-03-05",
+      "anchors": [
+        "mark-and-oracle-prices"
+      ],
+      "dependsOn": []
+    },
+    {
+      "id": "F15",
+      "critical": false,
+      "checkedOn": "2026-12-05",
+      "validUntil": "2027-03-05",
+      "anchors": [
+        "mark-and-oracle-prices"
+      ],
+      "dependsOn": []
+    },
+    {
+      "id": "F16",
+      "critical": false,
+      "checkedOn": "2026-12-05",
+      "validUntil": "2027-03-05",
+      "anchors": [
+        "mark-and-oracle-prices"
+      ],
+      "dependsOn": []
+    },
+    {
+      "id": "F17",
+      "critical": true,
+      "checkedOn": "2026-12-05",
+      "validUntil": "2027-03-05",
+      "anchors": [
+        "margin-and-leverage"
+      ],
+      "dependsOn": []
+    },
+    {
+      "id": "F18",
+      "critical": true,
+      "checkedOn": "2026-12-05",
+      "validUntil": "2027-03-05",
+      "anchors": [
+        "margin-and-leverage"
+      ],
+      "dependsOn": []
+    },
+    {
+      "id": "F19",
+      "critical": true,
+      "checkedOn": "2026-12-05",
+      "validUntil": "2027-03-05",
+      "anchors": [
+        "liquidation"
+      ],
+      "dependsOn": []
+    },
+    {
+      "id": "F20",
+      "critical": true,
+      "checkedOn": "2026-12-05",
+      "validUntil": "2027-03-05",
+      "anchors": [
+        "liquidation"
+      ],
+      "dependsOn": []
+    },
+    {
+      "id": "F21",
+      "critical": true,
+      "checkedOn": "2026-12-05",
+      "validUntil": "2027-03-05",
+      "anchors": [
+        "liquidation"
+      ],
+      "dependsOn": []
+    },
+    {
+      "id": "F22",
+      "critical": true,
+      "checkedOn": "2026-12-05",
+      "validUntil": "2027-03-05",
+      "anchors": [
+        "liquidation"
+      ],
+      "dependsOn": []
+    },
+    {
+      "id": "F23",
+      "critical": true,
+      "checkedOn": "2026-12-05",
+      "validUntil": "2027-03-05",
+      "anchors": [
+        "liquidation"
+      ],
+      "dependsOn": []
+    },
+    {
+      "id": "F24",
+      "critical": false,
+      "checkedOn": "2026-12-05",
+      "validUntil": "2027-03-05",
+      "anchors": [
+        "bitcoin-and-ethereum"
+      ],
+      "dependsOn": []
+    },
+    {
+      "id": "F25",
+      "critical": false,
+      "checkedOn": "2026-12-05",
+      "validUntil": "2027-03-05",
+      "anchors": [
+        "mark-and-oracle-prices"
+      ],
+      "dependsOn": []
+    },
+    {
+      "id": "F26",
+      "critical": true,
+      "checkedOn": "2026-12-05",
+      "validUntil": "2027-03-05",
+      "anchors": [
+        "liquidation"
+      ],
+      "dependsOn": []
+    },
+    {
+      "id": "F27",
+      "critical": true,
+      "checkedOn": "2026-12-05",
+      "validUntil": "2027-03-05",
+      "anchors": [
+        "liquidation"
+      ],
+      "dependsOn": []
+    },
+    {
+      "id": "F28",
+      "critical": false,
+      "checkedOn": "2026-12-05",
+      "validUntil": "2027-03-05",
+      "anchors": [
+        "bitcoin-and-ethereum"
+      ],
+      "dependsOn": []
+    }
+  ]
+}

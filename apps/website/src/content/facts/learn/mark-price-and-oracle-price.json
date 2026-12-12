@@ -1,0 +1,306 @@
+{
+  "key": "learn/mark-price-and-oracle-price",
+  "revision": 1,
+  "criticalChangedInRevision": 1,
+  "facts": [
+    {
+      "id": "F1",
+      "critical": false,
+      "checkedOn": "2026-12-08",
+      "validUntil": "2027-03-09",
+      "anchors": [
+        "what-is-oracle-price",
+        "oracle-price-risks"
+      ],
+      "dependsOn": []
+    },
+    {
+      "id": "F2",
+      "critical": true,
+      "checkedOn": "2026-12-08",
+      "validUntil": "2027-03-09",
+      "anchors": [
+        "oracle-price-uses"
+      ],
+      "dependsOn": []
+    },
+    {
+      "id": "F3",
+      "critical": false,
+      "checkedOn": "2026-12-08",
+      "validUntil": "2027-03-09",
+      "anchors": [
+        "what-is-oracle-price",
+        "why-prices-differ",
+        "oracle-price-risks"
+      ],
+      "dependsOn": []
+    },
+    {
+      "id": "F4",
+      "critical": false,
+      "checkedOn": "2026-12-08",
+      "validUntil": "2027-03-09",
+      "anchors": [
+        "what-is-oracle-price"
+      ],
+      "dependsOn": []
+    },
+    {
+      "id": "F5",
+      "critical": false,
+      "checkedOn": "2026-12-08",
+      "validUntil": "2027-03-09",
+      "anchors": [
+        "what-is-mark-price",
+        "mark-oracle-last-trade",
+        "why-prices-differ"
+      ],
+      "dependsOn": []
+    },
+    {
+      "id": "F6",
+      "critical": false,
+      "checkedOn": "2026-12-08",
+      "validUntil": "2027-03-09",
+      "anchors": [
+        "what-is-mark-price",
+        "mark-oracle-last-trade",
+        "why-prices-differ"
+      ],
+      "dependsOn": []
+    },
+    {
+      "id": "F7",
+      "critical": false,
+      "checkedOn": "2026-12-08",
+      "validUntil": "2027-03-09",
+      "anchors": [
+        "what-is-mark-price",
+        "mark-oracle-last-trade"
+      ],
+      "dependsOn": []
+    },
+    {
+      "id": "F8",
+      "critical": true,
+      "checkedOn": "2026-12-08",
+      "validUntil": "2027-03-09",
+      "anchors": [
+        "mark-price-uses",
+        "mark-oracle-last-trade"
+      ],
+      "dependsOn": []
+    },
+    {
+      "id": "F9",
+      "critical": false,
+      "checkedOn": "2026-12-08",
+      "validUntil": "2027-03-09",
+      "anchors": [
+        "what-is-mark-price"
+      ],
+      "dependsOn": []
+    },
+    {
+      "id": "F10",
+      "critical": false,
+      "checkedOn": "2026-12-08",
+      "validUntil": "2027-03-09",
+      "anchors": [
+        "what-is-mark-price",
+        "what-is-oracle-price"
+      ],
+      "dependsOn": []
+    },
+    {
+      "id": "F11",
+      "critical": true,
+      "checkedOn": "2026-12-08",
+      "validUntil": "2027-03-09",
+      "anchors": [
+        "oracle-price-uses",
+        "why-prices-differ"
+      ],
+      "dependsOn": []
+    },
+    {
+      "id": "F12",
+      "critical": true,
+      "checkedOn": "2026-12-08",
+      "validUntil": "2027-03-09",
+      "anchors": [
+        "oracle-price-uses"
+      ],
+      "dependsOn": []
+    },
+    {
+      "id": "F13",
+      "critical": true,
+      "checkedOn": "2026-12-08",
+      "validUntil": "2027-03-09",
+      "anchors": [
+        "oracle-price-uses"
+      ],
+      "dependsOn": []
+    },
+    {
+      "id": "F14",
+      "critical": true,
+      "checkedOn": "2026-12-08",
+      "validUntil": "2027-03-09",
+      "anchors": [
+        "oracle-price-uses"
+      ],
+      "dependsOn": [],
+      "numbers": [
+        "5"
+      ]
+    },
+    {
+      "id": "F15",
+      "critical": true,
+      "checkedOn": "2026-12-08",
+      "validUntil": "2027-03-09",
+      "anchors": [
+        "oracle-price-uses",
+        "oracle-price-risks",
+        "mark-oracle-last-trade"
+      ],
+      "dependsOn": []
+    },
+    {
+      "id": "F16",
+      "critical": false,
+      "checkedOn": "2026-12-08",
+      "validUntil": "2027-03-09",
+      "anchors": [
+        "why-prices-differ"
+      ],
+      "dependsOn": []
+    },
+    {
+      "id": "F17",
+      "critical": true,
+      "checkedOn": "2026-12-08",
+      "validUntil": "2027-03-09",
+      "anchors": [
+        "mark-price-uses"
+      ],
+      "dependsOn": []
+    },
+    {
+      "id": "F18",
+      "critical": true,
+      "checkedOn": "2026-12-08",
+      "validUntil": "2027-03-09",
+      "anchors": [
+        "mark-price-uses",
+        "liquidation"
+      ],
+      "dependsOn": []
+    },
+    {
+      "id": "F19",
+      "critical": true,
+      "checkedOn": "2026-12-08",
+      "validUntil": "2027-03-09",
+      "anchors": [
+        "liquidation"
+      ],
+      "dependsOn": []
+    },
+    {
+      "id": "F20",
+      "critical": true,
+      "checkedOn": "2026-12-08",
+      "validUntil": "2027-03-09",
+      "anchors": [
+        "liquidation"
+      ],
+      "dependsOn": []
+    },
+    {
+      "id": "F21",
+      "critical": false,
+      "checkedOn": "2026-12-08",
+      "validUntil": "2027-03-09",
+      "anchors": [
+        "why-prices-differ",
+        "oracle-price-risks",
+        "mark-oracle-last-trade"
+      ],
+      "dependsOn": []
+    },
+    {
+      "id": "F22",
+      "critical": false,
+      "checkedOn": "2026-12-08",
+      "validUntil": "2027-03-09",
+      "anchors": [
+        "oracle-price-risks"
+      ],
+      "dependsOn": []
+    },
+    {
+      "id": "F23",
+      "critical": false,
+      "checkedOn": "2026-12-08",
+      "validUntil": "2027-03-09",
+      "anchors": [
+        "deployer-market-prices"
+      ],
+      "dependsOn": []
+    },
+    {
+      "id": "F24",
+      "critical": false,
+      "checkedOn": "2026-12-08",
+      "validUntil": "2027-03-09",
+      "anchors": [
+        "deployer-market-prices"
+      ],
+      "dependsOn": []
+    },
+    {
+      "id": "F25",
+      "critical": true,
+      "checkedOn": "2026-12-08",
+      "validUntil": "2027-03-09",
+      "anchors": [
+        "mark-price-uses"
+      ],
+      "dependsOn": []
+    },
+    {
+      "id": "F26",
+      "critical": false,
+      "checkedOn": "2026-12-08",
+      "validUntil": "2027-03-09",
+      "anchors": [
+        "oracle-price-risks"
+      ],
+      "dependsOn": []
+    },
+    {
+      "id": "F27",
+      "critical": false,
+      "checkedOn": "2026-12-08",
+      "validUntil": "2027-03-09",
+      "anchors": [
+        "oracle-price-risks"
+      ],
+      "dependsOn": []
+    },
+    {
+      "id": "F28",
+      "critical": false,
+      "checkedOn": "2026-12-08",
+      "validUntil": "2027-03-09",
+      "anchors": [
+        "oracle-price-risks"
+      ],
+      "dependsOn": []
+    }
+  ]
+}

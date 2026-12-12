@@ -1,0 +1,404 @@
+{
+  "key": "learn/what-is-hyperliquid",
+  "revision": 1,
+  "criticalChangedInRevision": 1,
+  "facts": [
+    {
+      "id": "F1",
+      "critical": false,
+      "checkedOn": "2026-12-05",
+      "validUntil": "2027-03-01",
+      "anchors": [
+        "what-is-hyperliquid"
+      ],
+      "dependsOn": []
+    },
+    {
+      "id": "F2",
+      "critical": false,
+      "checkedOn": "2026-12-05",
+      "validUntil": "2027-03-01",
+      "anchors": [
+        "what-is-hyperliquid",
+        "faq"
+      ],
+      "dependsOn": []
+    },
+    {
+      "id": "F3",
+      "critical": false,
+      "checkedOn": "2026-12-05",
+      "validUntil": "2027-03-01",
+      "anchors": [
+        "what-is-hyperliquid",
+        "faq"
+      ],
+      "dependsOn": []
+    },
+    {
+      "id": "F4",
+      "critical": false,
+      "checkedOn": "2026-12-05",
+      "validUntil": "2027-03-01",
+      "anchors": [
+        "what-is-hyperliquid"
+      ],
+      "dependsOn": []
+    },
+    {
+      "id": "F5",
+      "critical": false,
+      "checkedOn": "2026-12-05",
+      "validUntil": "2027-03-01",
+      "anchors": [
+        "is-hyperliquid-a-dex",
+        "hypercore-and-hyperevm",
+        "perpetual-futures"
+      ],
+      "dependsOn": []
+    },
+    {
+      "id": "F6",
+      "critical": false,
+      "checkedOn": "2026-12-05",
+      "validUntil": "2027-03-01",
+      "anchors": [
+        "is-hyperliquid-a-dex"
+      ],
+      "dependsOn": []
+    },
+    {
+      "id": "F7",
+      "critical": false,
+      "checkedOn": "2026-12-05",
+      "validUntil": "2027-03-01",
+      "anchors": [
+        "is-hyperliquid-a-dex"
+      ],
+      "dependsOn": []
+    },
+    {
+      "id": "F8",
+      "critical": false,
+      "checkedOn": "2026-12-05",
+      "validUntil": "2027-03-01",
+      "anchors": [
+        "is-hyperliquid-a-dex"
+      ],
+      "dependsOn": []
+    },
+    {
+      "id": "F9",
+      "critical": false,
+      "checkedOn": "2026-12-05",
+      "validUntil": "2027-03-01",
+      "anchors": [
+        "is-hyperliquid-a-dex",
+        "hypercore-and-hyperevm",
+        "perpetual-futures"
+      ],
+      "dependsOn": []
+    },
+    {
+      "id": "F10",
+      "critical": false,
+      "checkedOn": "2026-12-05",
+      "validUntil": "2027-03-01",
+      "anchors": [
+        "perpetual-futures"
+      ],
+      "dependsOn": []
+    },
+    {
+      "id": "F11",
+      "critical": false,
+      "checkedOn": "2026-12-05",
+      "validUntil": "2027-03-01",
+      "anchors": [
+        "hypercore-and-hyperevm",
+        "faq"
+      ],
+      "dependsOn": []
+    },
+    {
+      "id": "F12",
+      "critical": false,
+      "checkedOn": "2026-12-05",
+      "validUntil": "2027-03-01",
+      "anchors": [
+        "hypercore-and-hyperevm",
+        "faq"
+      ],
+      "dependsOn": []
+    },
+    {
+      "id": "F13",
+      "critical": false,
+      "checkedOn": "2026-12-05",
+      "validUntil": "2027-03-01",
+      "anchors": [
+        "hypercore-and-hyperevm"
+      ],
+      "dependsOn": []
+    },
+    {
+      "id": "F14",
+      "critical": false,
+      "checkedOn": "2026-12-05",
+      "validUntil": "2027-03-01",
+      "anchors": [
+        "hypercore-and-hyperevm",
+        "faq"
+      ],
+      "dependsOn": []
+    },
+    {
+      "id": "F15",
+      "critical": true,
+      "checkedOn": "2026-12-05",
+      "validUntil": "2027-03-01",
+      "anchors": [
+        "perpetual-futures"
+      ],
+      "dependsOn": []
+    },
+    {
+      "id": "F16",
+      "critical": true,
+      "checkedOn": "2026-12-05",
+      "validUntil": "2027-03-01",
+      "anchors": [
+        "funding",
+        "faq"
+      ],
+      "dependsOn": []
+    },
+    {
+      "id": "F17",
+      "critical": true,
+      "checkedOn": "2026-12-05",
+      "validUntil": "2027-03-01",
+      "anchors": [
+        "funding",
+        "faq"
+      ],
+      "dependsOn": []
+    },
+    {
+      "id": "F18",
+      "critical": true,
+      "checkedOn": "2026-12-05",
+      "validUntil": "2027-03-01",
+      "anchors": [
+        "funding",
+        "faq"
+      ],
+      "dependsOn": []
+    },
+    {
+      "id": "F19",
+      "critical": false,
+      "checkedOn": "2026-12-05",
+      "validUntil": "2027-03-01",
+      "anchors": [
+        "funding"
+      ],
+      "dependsOn": []
+    },
+    {
+      "id": "F20",
+      "critical": false,
+      "checkedOn": "2026-12-05",
+      "validUntil": "2027-03-01",
+      "anchors": [
+        "perpetual-futures"
+      ],
+      "dependsOn": []
+    },
+    {
+      "id": "F21",
+      "critical": true,
+      "checkedOn": "2026-12-05",
+      "validUntil": "2027-03-01",
+      "anchors": [
+        "funding"
+      ],
+      "dependsOn": [],
+      "numbers": [
+        "8"
+      ]
+    },
+    {
+      "id": "F22",
+      "critical": true,
+      "checkedOn": "2026-12-05",
+      "validUntil": "2027-03-01",
+      "anchors": [
+        "funding"
+      ],
+      "dependsOn": []
+    },
+    {
+      "id": "F23",
+      "critical": true,
+      "checkedOn": "2026-12-05",
+      "validUntil": "2027-03-01",
+      "anchors": [
+        "liquidation"
+      ],
+      "dependsOn": []
+    },
+    {
+      "id": "F24",
+      "critical": true,
+      "checkedOn": "2026-12-05",
+      "validUntil": "2027-03-01",
+      "anchors": [
+        "liquidation"
+      ],
+      "dependsOn": []
+    },
+    {
+      "id": "F25",
+      "critical": true,
+      "checkedOn": "2026-12-05",
+      "validUntil": "2027-03-01",
+      "anchors": [
+        "liquidation",
+        "faq"
+      ],
+      "dependsOn": []
+    },
+    {
+      "id": "F26",
+      "critical": true,
+      "checkedOn": "2026-12-05",
+      "validUntil": "2027-03-01",
+      "anchors": [
+        "liquidation"
+      ],
+      "dependsOn": []
+    },
+    {
+      "id": "F27",
+      "critical": true,
+      "checkedOn": "2026-12-05",
+      "validUntil": "2027-03-01",
+      "anchors": [
+        "liquidation",
+        "faq"
+      ],
+      "dependsOn": []
+    },
+    {
+      "id": "F28",
+      "critical": true,
+      "checkedOn": "2026-12-05",
+      "validUntil": "2027-03-01",
+      "anchors": [
+        "liquidation"
+      ],
+      "dependsOn": []
+    },
+    {
+      "id": "F29",
+      "critical": false,
+      "checkedOn": "2026-12-05",
+      "validUntil": "2027-03-01",
+      "anchors": [
+        "hlp"
+      ],
+      "dependsOn": []
+    },
+    {
+      "id": "F30",
+      "critical": false,
+      "checkedOn": "2026-12-05",
+      "validUntil": "2027-03-01",
+      "anchors": [
+        "hlp"
+      ],
+      "dependsOn": []
+    },
+    {
+      "id": "F31",
+      "critical": false,
+      "checkedOn": "2026-12-05",
+      "validUntil": "2027-03-01",
+      "anchors": [
+        "hlp"
+      ],
+      "dependsOn": []
+    },
+    {
+      "id": "F32",
+      "critical": false,
+      "checkedOn": "2026-12-05",
+      "validUntil": "2027-03-01",
+      "anchors": [
+        "hlp"
+      ],
+      "dependsOn": []
+    },
+    {
+      "id": "F33",
+      "critical": false,
+      "checkedOn": "2026-12-05",
+      "validUntil": "2027-03-01",
+      "anchors": [
+        "hype-staking"
+      ],
+      "dependsOn": []
+    },
+    {
+      "id": "F35",
+      "critical": false,
+      "checkedOn": "2026-12-05",
+      "validUntil": "2027-03-01",
+      "anchors": [
+        "hype-staking"
+      ],
+      "dependsOn": []
+    },
+    {
+      "id": "F36",
+      "critical": false,
+      "checkedOn": "2026-12-05",
+      "validUntil": "2027-03-01",
+      "anchors": [
+        "hype-staking"
+      ],
+      "dependsOn": []
+    },
+    {
+      "id": "F40",
+      "critical": false,
+      "checkedOn": "2026-12-05",
+      "validUntil": "2027-03-01",
+      "anchors": [
+        "hype-staking"
+      ],
+      "dependsOn": []
+    },
+    {
+      "id": "F41",
+      "critical": false,
+      "checkedOn": "2026-12-05",
+      "validUntil": "2027-03-01",
+      "anchors": [
+        "hype-staking"
+      ],
+      "dependsOn": []
+    },
+    {
+      "id": "F42",
+      "critical": false,
+      "checkedOn": "2026-12-05",
+      "validUntil": "2027-03-01",
+      "anchors": [
+        "hype-staking"
+      ],
+      "dependsOn": []
+    }
+  ]
+}

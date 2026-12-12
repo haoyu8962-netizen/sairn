@@ -1,0 +1,203 @@
+{
+  "key": "learn/funding-rate",
+  "revision": 1,
+  "criticalChangedInRevision": 1,
+  "facts": [
+    {
+      "id": "F1",
+      "critical": false,
+      "checkedOn": "2026-12-05",
+      "validUntil": "2027-03-07",
+      "anchors": [
+        "what-is-funding"
+      ],
+      "dependsOn": []
+    },
+    {
+      "id": "F2",
+      "critical": true,
+      "checkedOn": "2026-12-05",
+      "validUntil": "2027-03-07",
+      "anchors": [
+        "what-is-funding"
+      ],
+      "dependsOn": []
+    },
+    {
+      "id": "F3",
+      "critical": true,
+      "checkedOn": "2026-12-05",
+      "validUntil": "2027-03-07",
+      "anchors": [
+        "who-pays-whom",
+        "common-misconceptions"
+      ],
+      "dependsOn": []
+    },
+    {
+      "id": "F4",
+      "critical": true,
+      "checkedOn": "2026-12-05",
+      "validUntil": "2027-03-07",
+      "anchors": [
+        "who-pays-whom",
+        "reading-the-funding-rate"
+      ],
+      "dependsOn": []
+    },
+    {
+      "id": "F5",
+      "critical": true,
+      "checkedOn": "2026-12-05",
+      "validUntil": "2027-03-07",
+      "anchors": [
+        "how-the-rate-is-set"
+      ],
+      "dependsOn": []
+    },
+    {
+      "id": "F6",
+      "critical": false,
+      "checkedOn": "2026-12-05",
+      "validUntil": "2027-03-07",
+      "anchors": [
+        "how-the-rate-is-set",
+        "premium-sampling",
+        "reading-the-funding-rate",
+        "bitcoin-and-other-assets"
+      ],
+      "dependsOn": []
+    },
+    {
+      "id": "F7",
+      "critical": true,
+      "checkedOn": "2026-12-05",
+      "validUntil": "2027-03-07",
+      "anchors": [
+        "how-the-rate-is-set"
+      ],
+      "dependsOn": []
+    },
+    {
+      "id": "F8",
+      "critical": false,
+      "checkedOn": "2026-12-05",
+      "validUntil": "2027-03-07",
+      "anchors": [
+        "how-the-rate-is-set"
+      ],
+      "dependsOn": []
+    },
+    {
+      "id": "F9",
+      "critical": true,
+      "checkedOn": "2026-12-05",
+      "validUntil": "2027-03-07",
+      "anchors": [
+        "premium-sampling"
+      ],
+      "dependsOn": [],
+      "numbers": [
+        "5"
+      ]
+    },
+    {
+      "id": "F10",
+      "critical": true,
+      "checkedOn": "2026-12-05",
+      "validUntil": "2027-03-07",
+      "anchors": [
+        "how-often-funding-is-paid"
+      ],
+      "dependsOn": [],
+      "numbers": [
+        "8"
+      ]
+    },
+    {
+      "id": "F11",
+      "critical": true,
+      "checkedOn": "2026-12-05",
+      "validUntil": "2027-03-07",
+      "anchors": [
+        "how-often-funding-is-paid"
+      ],
+      "dependsOn": [],
+      "numbers": [
+        "1"
+      ]
+    },
+    {
+      "id": "F12",
+      "critical": true,
+      "checkedOn": "2026-12-05",
+      "validUntil": "2027-03-07",
+      "anchors": [
+        "how-often-funding-is-paid"
+      ],
+      "dependsOn": []
+    },
+    {
+      "id": "F13",
+      "critical": true,
+      "checkedOn": "2026-12-05",
+      "validUntil": "2027-03-07",
+      "anchors": [
+        "how-much-is-paid",
+        "common-misconceptions"
+      ],
+      "dependsOn": []
+    },
+    {
+      "id": "F14",
+      "critical": true,
+      "checkedOn": "2026-12-05",
+      "validUntil": "2027-03-07",
+      "anchors": [
+        "how-much-is-paid",
+        "reading-the-funding-rate"
+      ],
+      "dependsOn": []
+    },
+    {
+      "id": "F15",
+      "critical": true,
+      "checkedOn": "2026-12-05",
+      "validUntil": "2027-03-07",
+      "anchors": [
+        "bitcoin-and-other-assets"
+      ],
+      "dependsOn": []
+    },
+    {
+      "id": "F16",
+      "critical": false,
+      "checkedOn": "2026-12-05",
+      "validUntil": "2027-03-07",
+      "anchors": [
+        "why-funding-exists"
+      ],
+      "dependsOn": []
+    },
+    {
+      "id": "F17",
+      "critical": false,
+      "checkedOn": "2026-12-05",
+      "validUntil": "2027-03-07",
+      "anchors": [
+        "bitcoin-and-other-assets"
+      ],
+      "dependsOn": []
+    },
+    {
+      "id": "F18",
+      "critical": false,
+      "checkedOn": "2026-12-05",
+      "validUntil": "2027-03-07",
+      "anchors": [
+        "bitcoin-and-other-assets"
+      ],
+      "dependsOn": []
+    }
+  ]
+}

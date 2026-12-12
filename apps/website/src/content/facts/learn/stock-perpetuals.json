@@ -1,0 +1,142 @@
+{
+  "key": "learn/stock-perpetuals",
+  "revision": 1,
+  "criticalChangedInRevision": 1,
+  "facts": [
+    {
+      "id": "F1",
+      "critical": false,
+      "checkedOn": "2026-12-08",
+      "validUntil": "2027-03-10",
+      "anchors": [
+        "what-is-a-stock-perpetual"
+      ],
+      "dependsOn": []
+    },
+    {
+      "id": "F2",
+      "critical": false,
+      "checkedOn": "2026-12-08",
+      "validUntil": "2027-03-10",
+      "anchors": [
+        "who-deploys",
+        "reference-price",
+        "what-is-a-stock-perpetual"
+      ],
+      "dependsOn": []
+    },
+    {
+      "id": "F3",
+      "critical": true,
+      "checkedOn": "2026-12-08",
+      "validUntil": "2027-03-10",
+      "anchors": [
+        "who-deploys",
+        "reference-price",
+        "not-a-share",
+        "leverage"
+      ],
+      "dependsOn": []
+    },
+    {
+      "id": "F4",
+      "critical": true,
+      "checkedOn": "2026-12-08",
+      "validUntil": "2027-03-10",
+      "anchors": [
+        "not-a-share"
+      ],
+      "dependsOn": []
+    },
+    {
+      "id": "F5",
+      "critical": true,
+      "checkedOn": "2026-12-08",
+      "validUntil": "2027-03-10",
+      "anchors": [
+        "not-a-share"
+      ],
+      "dependsOn": []
+    },
+    {
+      "id": "F6",
+      "critical": true,
+      "checkedOn": "2026-12-08",
+      "validUntil": "2027-03-10",
+      "anchors": [
+        "funding"
+      ],
+      "dependsOn": []
+    },
+    {
+      "id": "F7",
+      "critical": true,
+      "checkedOn": "2026-12-08",
+      "validUntil": "2027-03-10",
+      "anchors": [
+        "funding"
+      ],
+      "dependsOn": []
+    },
+    {
+      "id": "F8",
+      "critical": true,
+      "checkedOn": "2026-12-08",
+      "validUntil": "2027-03-10",
+      "anchors": [
+        "funding"
+      ],
+      "dependsOn": []
+    },
+    {
+      "id": "F9",
+      "critical": true,
+      "checkedOn": "2026-12-08",
+      "validUntil": "2027-03-10",
+      "anchors": [
+        "leverage"
+      ],
+      "dependsOn": []
+    },
+    {
+      "id": "F10",
+      "critical": true,
+      "checkedOn": "2026-12-08",
+      "validUntil": "2027-03-10",
+      "anchors": [
+        "leverage"
+      ],
+      "dependsOn": []
+    },
+    {
+      "id": "F11",
+      "critical": true,
+      "checkedOn": "2026-12-08",
+      "validUntil": "2027-03-10",
+      "anchors": [
+        "liquidation"
+      ],
+      "dependsOn": []
+    },
+    {
+      "id": "F12",
+      "critical": true,
+      "checkedOn": "2026-12-08",
+      "validUntil": "2027-03-10",
+      "anchors": [
+        "liquidation"
+      ],
+      "dependsOn": []
+    },
+    {
+      "id": "F13",
+      "critical": true,
+      "checkedOn": "2026-12-08",
+      "validUntil": "2027-03-10",
+      "anchors": [
+        "liquidation"
+      ],
+      "dependsOn": []
+    }
+  ]
+}

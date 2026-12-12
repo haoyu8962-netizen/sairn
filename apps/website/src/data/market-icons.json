@@ -1,6 +1,6 @@
 {
 	"schemaVersion": 2,
-	"fetchedAt": "2026-12-09T13:41:13.538Z",
+	"fetchedAt": "2026-12-12T06:59:57.479Z",
 	"source": "GET https://app.hyperliquid.xyz/coins/<coin>.svg (the terminal's TOKEN_ICON_BASE_URL), sanitized by scripts/svg-sanitize.mjs and optimized by scripts/market-icons.mjs",
 	"icons": [
 		{
@@ -124,18 +124,6 @@
 			}
 		},
 		{
-			"coin": "SOL",
-			"file": "SOL.svg",
-			"sourceUrl": "https://app.hyperliquid.xyz/coins/SOL.svg",
-			"bytes": 1172,
-			"backplate": false,
-			"surface": {
-				"transparentShare": 0,
-				"inkOnDark": 0.21,
-				"inkOnWhite": 0.92
-			}
-		},
-		{
 			"coin": "ZEC",
 			"file": "ZEC.svg",
 			"sourceUrl": "https://app.hyperliquid.xyz/coins/ZEC.svg",
@@ -148,14 +136,38 @@
 			}
 		},
 		{
-			"coin": "NEAR",
-			"file": "NEAR.svg",
-			"sourceUrl": "https://app.hyperliquid.xyz/coins/NEAR.svg",
-			"bytes": 563,
+			"coin": "SOL",
+			"file": "SOL.svg",
+			"sourceUrl": "https://app.hyperliquid.xyz/coins/SOL.svg",
+			"bytes": 1172,
+			"backplate": false,
+			"surface": {
+				"transparentShare": 0,
+				"inkOnDark": 0.21,
+				"inkOnWhite": 0.92
+			}
+		},
+		{
+			"coin": "XRP",
+			"file": "XRP.svg",
+			"sourceUrl": "https://app.hyperliquid.xyz/coins/XRP.svg",
+			"bytes": 330,
 			"backplate": true,
 			"surface": {
-				"transparentShare": 0.8,
+				"transparentShare": 0.75,
 				"inkOnDark": 0,
+				"inkOnWhite": 0.25
+			}
+		},
+		{
+			"coin": "xyz:ANT",
+			"file": "xyz--ANT.svg",
+			"sourceUrl": "https://app.hyperliquid.xyz/coins/xyz:ANT.svg",
+			"bytes": 340,
+			"backplate": false,
+			"surface": {
+				"transparentShare": 0,
+				"inkOnDark": 0.82,
 				"inkOnWhite": 0.2
 			}
 		},
@@ -169,18 +181,6 @@
 				"transparentShare": 0,
 				"inkOnDark": 1,
 				"inkOnWhite": 0
-			}
-		},
-		{
-			"coin": "xyz:ANT",
-			"file": "xyz--ANT.svg",
-			"sourceUrl": "https://app.hyperliquid.xyz/coins/xyz:ANT.svg",
-			"bytes": 340,
-			"backplate": false,
-			"surface": {
-				"transparentShare": 0,
-				"inkOnDark": 0.82,
-				"inkOnWhite": 0.2
 			}
 		},
 		{

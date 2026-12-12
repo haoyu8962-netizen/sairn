@@ -255,8 +255,8 @@ test("the manifest records each icon's measurement and the decision the rule mak
 	const flagged = manifest.icons.filter((icon) => icon.backplate).map((icon) => icon.coin).sort();
 	assert.deepEqual(
 		flagged,
-		["ETH", "NEAR"],
-		"the dark marks measured on 2026-10-27 (NEAR left the rendered markets on 2026-11-13, returned on 2026-11-20, left on 2026-11-28 and returned on 2026-12-08; io:ANTH left on 2026-12-08); update after a review of the renders",
+		["ETH", "XRP"],
+		"the dark marks measured on 2026-10-27 (NEAR left the rendered markets on 2026-11-13, returned on 2026-11-20, left on 2026-11-28, returned on 2026-12-08 and left on 2026-12-12; io:ANTH left on 2026-12-08); XRP, a #23292f mark on a transparent ground, joined on 2026-12-12; update after a review of the renders",
 	);
 });
 

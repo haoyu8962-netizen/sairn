@@ -1,1 +1,410 @@
-{}
+{
+	"learn/commodity-perpetuals": {
+		"en": {
+			"publishedAt": "2026-12-12T06:59:00Z",
+			"revision": 1,
+			"valuesHash": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+			"modifiedAt": null,
+			"revisionAt": "2026-12-12T06:59:00Z"
+		},
+		"zh-Hans": {
+			"publishedAt": "2026-12-12T06:59:00Z",
+			"revision": 1,
+			"valuesHash": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+			"modifiedAt": null
+		},
+		"zh-Hant": {
+			"publishedAt": "2026-12-12T06:59:00Z",
+			"revision": 1,
+			"valuesHash": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+			"modifiedAt": null
+		}
+	},
+	"learn/cross-vs-isolated-margin": {
+		"en": {
+			"publishedAt": "2026-12-12T06:59:00Z",
+			"revision": 1,
+			"valuesHash": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+			"modifiedAt": null,
+			"revisionAt": "2026-12-12T06:59:00Z"
+		},
+		"zh-Hans": {
+			"publishedAt": "2026-12-12T06:59:00Z",
+			"revision": 1,
+			"valuesHash": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+			"modifiedAt": null
+		},
+		"zh-Hant": {
+			"publishedAt": "2026-12-12T06:59:00Z",
+			"revision": 1,
+			"valuesHash": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+			"modifiedAt": null
+		}
+	},
+	"learn/crypto-derivatives": {
+		"en": {
+			"publishedAt": "2026-12-12T06:59:00Z",
+			"revision": 1,
+			"valuesHash": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+			"modifiedAt": null,
+			"revisionAt": "2026-12-12T06:59:00Z"
+		},
+		"zh-Hans": {
+			"publishedAt": "2026-12-12T06:59:00Z",
+			"revision": 1,
+			"valuesHash": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+			"modifiedAt": null
+		},
+		"zh-Hant": {
+			"publishedAt": "2026-12-12T06:59:00Z",
+			"revision": 1,
+			"valuesHash": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+			"modifiedAt": null
+		}
+	},
+	"learn/decentralized-exchanges-and-self-custody": {
+		"en": {
+			"publishedAt": "2026-12-12T06:59:00Z",
+			"revision": 1,
+			"valuesHash": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+			"modifiedAt": null,
+			"revisionAt": "2026-12-12T06:59:00Z"
+		},
+		"zh-Hans": {
+			"publishedAt": "2026-12-12T06:59:00Z",
+			"revision": 1,
+			"valuesHash": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+			"modifiedAt": null
+		},
+		"zh-Hant": {
+			"publishedAt": "2026-12-12T06:59:00Z",
+			"revision": 1,
+			"valuesHash": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+			"modifiedAt": null
+		}
+	},
+	"learn/funding-rate": {
+		"en": {
+			"publishedAt": "2026-12-12T06:59:00Z",
+			"revision": 1,
+			"valuesHash": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+			"modifiedAt": null,
+			"revisionAt": "2026-12-12T06:59:00Z"
+		},
+		"zh-Hans": {
+			"publishedAt": "2026-12-12T06:59:00Z",
+			"revision": 1,
+			"valuesHash": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+			"modifiedAt": null
+		},
+		"zh-Hant": {
+			"publishedAt": "2026-12-12T06:59:00Z",
+			"revision": 1,
+			"valuesHash": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+			"modifiedAt": null
+		}
+	},
+	"learn/index-perpetuals": {
+		"en": {
+			"publishedAt": "2026-12-12T06:59:00Z",
+			"revision": 1,
+			"valuesHash": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+			"modifiedAt": null,
+			"revisionAt": "2026-12-12T06:59:00Z"
+		},
+		"zh-Hans": {
+			"publishedAt": "2026-12-12T06:59:00Z",
+			"revision": 1,
+			"valuesHash": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+			"modifiedAt": null
+		},
+		"zh-Hant": {
+			"publishedAt": "2026-12-12T06:59:00Z",
+			"revision": 1,
+			"valuesHash": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+			"modifiedAt": null
+		}
+	},
+	"learn/leverage": {
+		"en": {
+			"publishedAt": "2026-12-12T06:59:00Z",
+			"revision": 1,
+			"valuesHash": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+			"modifiedAt": null,
+			"revisionAt": "2026-12-12T06:59:00Z"
+		},
+		"zh-Hans": {
+			"publishedAt": "2026-12-12T06:59:00Z",
+			"revision": 1,
+			"valuesHash": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+			"modifiedAt": null
+		},
+		"zh-Hant": {
+			"publishedAt": "2026-12-12T06:59:00Z",
+			"revision": 1,
+			"valuesHash": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+			"modifiedAt": null
+		}
+	},
+	"learn/liquidation": {
+		"en": {
+			"publishedAt": "2026-12-12T06:59:00Z",
+			"revision": 1,
+			"valuesHash": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+			"modifiedAt": null,
+			"revisionAt": "2026-12-12T06:59:00Z"
+		},
+		"zh-Hans": {
+			"publishedAt": "2026-12-12T06:59:00Z",
+			"revision": 1,
+			"valuesHash": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+			"modifiedAt": null
+		},
+		"zh-Hant": {
+			"publishedAt": "2026-12-12T06:59:00Z",
+			"revision": 1,
+			"valuesHash": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+			"modifiedAt": null
+		}
+	},
+	"learn/liquidation-price": {
+		"en": {
+			"publishedAt": "2026-12-12T06:59:00Z",
+			"revision": 1,
+			"valuesHash": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+			"modifiedAt": null,
+			"revisionAt": "2026-12-12T06:59:00Z"
+		},
+		"zh-Hans": {
+			"publishedAt": "2026-12-12T06:59:00Z",
+			"revision": 1,
+			"valuesHash": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+			"modifiedAt": null
+		},
+		"zh-Hant": {
+			"publishedAt": "2026-12-12T06:59:00Z",
+			"revision": 1,
+			"valuesHash": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+			"modifiedAt": null
+		}
+	},
+	"learn/mark-price-and-oracle-price": {
+		"en": {
+			"publishedAt": "2026-12-12T06:59:00Z",
+			"revision": 1,
+			"valuesHash": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+			"modifiedAt": null,
+			"revisionAt": "2026-12-12T06:59:00Z"
+		},
+		"zh-Hans": {
+			"publishedAt": "2026-12-12T06:59:00Z",
+			"revision": 1,
+			"valuesHash": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+			"modifiedAt": null
+		},
+		"zh-Hant": {
+			"publishedAt": "2026-12-12T06:59:00Z",
+			"revision": 1,
+			"valuesHash": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+			"modifiedAt": null
+		}
+	},
+	"learn/order-types": {
+		"en": {
+			"publishedAt": "2026-12-12T06:59:00Z",
+			"revision": 1,
+			"valuesHash": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+			"modifiedAt": null,
+			"revisionAt": "2026-12-12T06:59:00Z"
+		},
+		"zh-Hans": {
+			"publishedAt": "2026-12-12T06:59:00Z",
+			"revision": 1,
+			"valuesHash": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+			"modifiedAt": null
+		},
+		"zh-Hant": {
+			"publishedAt": "2026-12-12T06:59:00Z",
+			"revision": 1,
+			"valuesHash": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+			"modifiedAt": null
+		}
+	},
+	"learn/perpetual-vs-dated-futures": {
+		"en": {
+			"publishedAt": "2026-12-12T06:59:00Z",
+			"revision": 1,
+			"valuesHash": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+			"modifiedAt": null,
+			"revisionAt": "2026-12-12T06:59:00Z"
+		},
+		"zh-Hans": {
+			"publishedAt": "2026-12-12T06:59:00Z",
+			"revision": 1,
+			"valuesHash": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+			"modifiedAt": null
+		},
+		"zh-Hant": {
+			"publishedAt": "2026-12-12T06:59:00Z",
+			"revision": 1,
+			"valuesHash": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+			"modifiedAt": null
+		}
+	},
+	"learn/pre-ipo-perpetuals": {
+		"en": {
+			"publishedAt": "2026-12-12T06:59:00Z",
+			"revision": 1,
+			"valuesHash": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+			"modifiedAt": null,
+			"revisionAt": "2026-12-12T06:59:00Z"
+		},
+		"zh-Hans": {
+			"publishedAt": "2026-12-12T06:59:00Z",
+			"revision": 1,
+			"valuesHash": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+			"modifiedAt": null
+		},
+		"zh-Hant": {
+			"publishedAt": "2026-12-12T06:59:00Z",
+			"revision": 1,
+			"valuesHash": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+			"modifiedAt": null
+		}
+	},
+	"learn/stock-perpetuals": {
+		"en": {
+			"publishedAt": "2026-12-12T06:59:00Z",
+			"revision": 1,
+			"valuesHash": "16196f9052da4b9390b18e0d4dc3cf769f843393b932d4dbbd0597e3ff41aa73",
+			"modifiedAt": null,
+			"revisionAt": "2026-12-12T06:59:00Z"
+		},
+		"zh-Hans": {
+			"publishedAt": "2026-12-12T06:59:00Z",
+			"revision": 1,
+			"valuesHash": "16196f9052da4b9390b18e0d4dc3cf769f843393b932d4dbbd0597e3ff41aa73",
+			"modifiedAt": null
+		},
+		"zh-Hant": {
+			"publishedAt": "2026-12-12T06:59:00Z",
+			"revision": 1,
+			"valuesHash": "16196f9052da4b9390b18e0d4dc3cf769f843393b932d4dbbd0597e3ff41aa73",
+			"modifiedAt": null
+		}
+	},
+	"learn/stock-prices-when-markets-are-closed": {
+		"en": {
+			"publishedAt": "2026-12-12T06:59:00Z",
+			"revision": 1,
+			"valuesHash": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+			"modifiedAt": null,
+			"revisionAt": "2026-12-12T06:59:00Z"
+		},
+		"zh-Hans": {
+			"publishedAt": "2026-12-12T06:59:00Z",
+			"revision": 1,
+			"valuesHash": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+			"modifiedAt": null
+		},
+		"zh-Hant": {
+			"publishedAt": "2026-12-12T06:59:00Z",
+			"revision": 1,
+			"valuesHash": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+			"modifiedAt": null
+		}
+	},
+	"learn/tokenized-stocks-vs-stock-perpetuals": {
+		"en": {
+			"publishedAt": "2026-12-12T06:59:00Z",
+			"revision": 1,
+			"valuesHash": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+			"modifiedAt": null,
+			"revisionAt": "2026-12-12T06:59:00Z"
+		},
+		"zh-Hans": {
+			"publishedAt": "2026-12-12T06:59:00Z",
+			"revision": 1,
+			"valuesHash": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+			"modifiedAt": null
+		},
+		"zh-Hant": {
+			"publishedAt": "2026-12-12T06:59:00Z",
+			"revision": 1,
+			"valuesHash": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+			"modifiedAt": null
+		}
+	},
+	"learn/what-are-hip-3-markets": {
+		"en": {
+			"publishedAt": "2026-12-12T06:59:00Z",
+			"revision": 1,
+			"valuesHash": "16196f9052da4b9390b18e0d4dc3cf769f843393b932d4dbbd0597e3ff41aa73",
+			"modifiedAt": null,
+			"revisionAt": "2026-12-12T06:59:00Z"
+		},
+		"zh-Hans": {
+			"publishedAt": "2026-12-12T06:59:00Z",
+			"revision": 1,
+			"valuesHash": "16196f9052da4b9390b18e0d4dc3cf769f843393b932d4dbbd0597e3ff41aa73",
+			"modifiedAt": null
+		},
+		"zh-Hant": {
+			"publishedAt": "2026-12-12T06:59:00Z",
+			"revision": 1,
+			"valuesHash": "16196f9052da4b9390b18e0d4dc3cf769f843393b932d4dbbd0597e3ff41aa73",
+			"modifiedAt": null
+		}
+	},
+	"learn/what-are-perpetual-futures": {
+		"en": {
+			"publishedAt": "2026-12-12T06:59:00Z",
+			"revision": 1,
+			"valuesHash": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+			"modifiedAt": null,
+			"revisionAt": "2026-12-12T06:59:00Z"
+		},
+		"zh-Hans": {
+			"publishedAt": "2026-12-12T06:59:00Z",
+			"revision": 1,
+			"valuesHash": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+			"modifiedAt": null
+		},
+		"zh-Hant": {
+			"publishedAt": "2026-12-12T06:59:00Z",
+			"revision": 1,
+			"valuesHash": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+			"modifiedAt": null
+		}
+	},
+	"learn/what-is-a-perp-dex": {
+		"en": {
+			"publishedAt": "2026-12-12T06:59:00Z",
+			"revision": 1,
+			"valuesHash": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+			"modifiedAt": null,
+			"revisionAt": "2026-12-12T06:59:00Z"
+		},
+		"zh-Hans": {
+			"publishedAt": "2026-12-12T06:59:00Z",
+			"revision": 1,
+			"valuesHash": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+			"modifiedAt": null
+		},
+		"zh-Hant": {
+			"publishedAt": "2026-12-12T06:59:00Z",
+			"revision": 1,
+			"valuesHash": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+			"modifiedAt": null
+		}
+	},
+	"learn/what-is-hyperliquid": {
+		"en": {
+			"publishedAt": "2026-12-12T06:59:00Z",
+			"revision": 1,
+			"valuesHash": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+			"modifiedAt": null,
+			"revisionAt": "2026-12-12T06:59:00Z"
+		}
+	}
+}

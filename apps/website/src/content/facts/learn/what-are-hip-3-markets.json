@@ -1,0 +1,253 @@
+{
+  "key": "learn/what-are-hip-3-markets",
+  "revision": 1,
+  "criticalChangedInRevision": 1,
+  "facts": [
+    {
+      "id": "F1",
+      "critical": true,
+      "checkedOn": "2026-12-03",
+      "validUntil": "2027-03-05",
+      "anchors": [
+        "who-is-responsible",
+        "trade-xyz-as-a-deployer"
+      ],
+      "dependsOn": []
+    },
+    {
+      "id": "F2",
+      "critical": true,
+      "checkedOn": "2026-12-03",
+      "validUntil": "2027-03-05",
+      "anchors": [
+        "what-traders-need-to-know",
+        "who-is-responsible",
+        "what-a-deployer-sets",
+        "trade-xyz-as-a-deployer"
+      ],
+      "dependsOn": []
+    },
+    {
+      "id": "F3",
+      "critical": false,
+      "checkedOn": "2026-12-03",
+      "validUntil": "2027-03-05",
+      "anchors": [
+        "what-traders-need-to-know"
+      ],
+      "dependsOn": []
+    },
+    {
+      "id": "F4",
+      "critical": true,
+      "checkedOn": "2026-12-03",
+      "validUntil": "2027-03-05",
+      "anchors": [
+        "what-traders-need-to-know"
+      ],
+      "dependsOn": []
+    },
+    {
+      "id": "F5",
+      "critical": false,
+      "checkedOn": "2026-12-03",
+      "validUntil": "2027-03-05",
+      "anchors": [
+        "what-a-deployer-sets"
+      ],
+      "dependsOn": []
+    },
+    {
+      "id": "F6",
+      "critical": true,
+      "checkedOn": "2026-12-03",
+      "validUntil": "2027-03-05",
+      "anchors": [
+        "what-a-deployer-sets"
+      ],
+      "dependsOn": []
+    },
+    {
+      "id": "F7",
+      "critical": true,
+      "checkedOn": "2026-12-03",
+      "validUntil": "2027-03-05",
+      "anchors": [
+        "what-a-deployer-sets"
+      ],
+      "dependsOn": []
+    },
+    {
+      "id": "F8",
+      "critical": true,
+      "checkedOn": "2026-12-03",
+      "validUntil": "2027-03-05",
+      "anchors": [
+        "deployer-requirements-auctions-and-slashing"
+      ],
+      "dependsOn": [],
+      "numbers": [
+        "500000"
+      ]
+    },
+    {
+      "id": "F9",
+      "critical": false,
+      "checkedOn": "2026-12-03",
+      "validUntil": "2027-03-05",
+      "anchors": [
+        "deployer-requirements-auctions-and-slashing"
+      ],
+      "dependsOn": []
+    },
+    {
+      "id": "F10",
+      "critical": true,
+      "checkedOn": "2026-12-03",
+      "validUntil": "2027-03-05",
+      "anchors": [
+        "deployer-requirements-auctions-and-slashing"
+      ],
+      "dependsOn": [],
+      "numbers": [
+        "183"
+      ]
+    },
+    {
+      "id": "F11",
+      "critical": true,
+      "checkedOn": "2026-12-03",
+      "validUntil": "2027-03-05",
+      "anchors": [
+        "deployer-requirements-auctions-and-slashing"
+      ],
+      "dependsOn": [],
+      "numbers": [
+        "7"
+      ]
+    },
+    {
+      "id": "F12",
+      "critical": true,
+      "checkedOn": "2026-12-03",
+      "validUntil": "2027-03-05",
+      "anchors": [
+        "deployer-requirements-auctions-and-slashing"
+      ],
+      "dependsOn": [],
+      "numbers": [
+        "3"
+      ]
+    },
+    {
+      "id": "F13",
+      "critical": false,
+      "checkedOn": "2026-12-03",
+      "validUntil": "2027-03-05",
+      "anchors": [
+        "deployer-requirements-auctions-and-slashing"
+      ],
+      "dependsOn": []
+    },
+    {
+      "id": "F14",
+      "critical": true,
+      "checkedOn": "2026-12-03",
+      "validUntil": "2027-03-05",
+      "anchors": [
+        "deployer-requirements-auctions-and-slashing"
+      ],
+      "dependsOn": [],
+      "numbers": [
+        "100"
+      ]
+    },
+    {
+      "id": "F15",
+      "critical": true,
+      "checkedOn": "2026-12-03",
+      "validUntil": "2027-03-05",
+      "anchors": [
+        "deployer-requirements-auctions-and-slashing"
+      ],
+      "dependsOn": [],
+      "numbers": [
+        "50"
+      ]
+    },
+    {
+      "id": "F16",
+      "critical": true,
+      "checkedOn": "2026-12-03",
+      "validUntil": "2027-03-05",
+      "anchors": [
+        "deployer-requirements-auctions-and-slashing"
+      ],
+      "dependsOn": [],
+      "numbers": [
+        "20"
+      ]
+    },
+    {
+      "id": "F17",
+      "critical": true,
+      "checkedOn": "2026-12-03",
+      "validUntil": "2027-03-05",
+      "anchors": [
+        "deployer-requirements-auctions-and-slashing",
+        "trade-xyz-as-a-deployer"
+      ],
+      "dependsOn": []
+    },
+    {
+      "id": "F18",
+      "critical": false,
+      "checkedOn": "2026-12-03",
+      "validUntil": "2027-03-05",
+      "anchors": [
+        "deployer-requirements-auctions-and-slashing"
+      ],
+      "dependsOn": []
+    },
+    {
+      "id": "F19",
+      "critical": true,
+      "checkedOn": "2026-12-03",
+      "validUntil": "2027-03-05",
+      "anchors": [
+        "deployer-requirements-auctions-and-slashing"
+      ],
+      "dependsOn": []
+    },
+    {
+      "id": "F20",
+      "critical": false,
+      "checkedOn": "2026-12-03",
+      "validUntil": "2027-03-05",
+      "anchors": [
+        "trade-xyz-as-a-deployer"
+      ],
+      "dependsOn": []
+    },
+    {
+      "id": "F21",
+      "critical": false,
+      "checkedOn": "2026-12-03",
+      "validUntil": "2027-03-05",
+      "anchors": [
+        "trade-xyz-as-a-deployer"
+      ],
+      "dependsOn": []
+    },
+    {
+      "id": "F22",
+      "critical": false,
+      "checkedOn": "2026-12-03",
+      "validUntil": "2027-03-05",
+      "anchors": [
+        "trade-xyz-as-a-deployer"
+      ],
+      "dependsOn": []
+    }
+  ]
+}

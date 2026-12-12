@@ -1,0 +1,8 @@
+{
+	"release": "20261212T065900Z",
+	"finalizedAt": "2026-12-12T06:59:00Z",
+	"terminal": {
+		"release": "cloudfront-2026-12-07-p45",
+		"commit": "577d2ad3ead1b7bf70be0016a4036d629c7c9b66"
+	}
+}
