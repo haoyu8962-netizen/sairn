@@ -550,6 +550,18 @@ CI 只打印这些汇总行。按元素的报告（anchor、文字、溢出量�
 
 运营方 2026-12-02 决定（PR #66）：这些读数按平台登记，只在 Linux 上期望它们（`LINUX_EN_PENDING`、`LINUX_LOCALE_ONLY_PENDING`、`LINUX_COLUMN_PENDING`，以 `process.platform === "linux"` 判断），macOS 的清单不变。登记的是测试输出的汇总原文，和现有清单一样不含 anchor：多出或少了结果、次数或文字变了都会失败，但同一标签下换成另一个元素而次数不变时不会失败。这偏离了两条约定：[p43 回归记录](work-memory/sessions/2026-12-01-p43-i18n-regressions.md)「只对确有设计依据的 CJK 字体差异登记精确例外」（这些读数不是 CJK，也没有设计依据），以及上面「待处理清单」要求的先核对定位与渲染。是否为 Linux 加宽这几列待决；在决定之前产品代码不改，CI 的 Linux 环境里读到的这几处保持原样，真实 Linux 桌面上是否同样出现没有核对。
 
+### Linux 读数（2026-12-12，PR #88）
+
+PR #88 的首次 CI 在三个规格上读到与 macOS 不同的结果。2026-12-12 在 `mcr.microsoft.com/playwright:v1.59.1-noble`（arm64，字体与 CI 用 `playwright install --with-deps chromium` 装的那批相同）里用同一份 IBM Plex Sans 读逐字宽度，证实了上一节的推断：Linux 的无头 Chromium 按整像素排字，12px 的 Plex 数字每个 7px（macOS 7.2px），13px 粗体每个 8px（macOS 7.8px）；阿拉伯文在 macOS 上由 Geeza Pro 绘制，容器里落到 FreeSerif。运营方决定「先修测试登记」，按上一节同样的平台判断（`process.platform === "linux"`）分开登记，macOS 的清单一项不改：
+
+- `orderbook-layout.pw.ts` 桌面长数值包络：`LINUX_ENVELOPE_PENDING` 在 Linux 上代替 `ENVELOPE_PENDING`。12px 数字在 Linux 上更窄，95 项登记里 27 项（232px 与 261–264px 的 price/size、270–278px 的 size/total、179.5/180px 的 price/total）在 Linux 上不出现，不登记；其余 68 项的上限按规则取 Linux 读数加 0.5px（各宽度取深浅两种主题、英文与阿拉伯文里的最大值）。
+- `account-control-stability.e2e.ts` 方向列：`LINUX_BASELINE_CELL_HITS` 在 Linux 上代替英文与日文两种语言的 `BASELINE_CELL_HITS`。`$400.00 / $300.00` 在 Linux 上约宽 3px，英文多出一处、日文多一处止盈止损金额的字压在撤单按钮下。这处重叠在 origin/main 上就有，和 macOS 的清单一样是待处理项，等运营方对当前委托表的列宽方案（A2）拍板。
+- `connection-dialog-shift.e2e.ts`：`LINUX_REPLACEMENTS` 在 Linux 上代替 `establish-error@1001x700@ko`、`establish-error@1001x700@tr`、`legal-error@320x568@vi` 三格的 `REPLACEMENTS`。这三格在 PR #88 拆成四片之前没有在任何 CI 作业里跑到，读数只来自容器；韩文在容器里由 WenQuanYi Zen Hei 绘制，CI 运行器可能用别的中日韩回退字体，所以 ko 这一格在 CI 上可能与登记不同。
+
+同一轮读到的另两处是产品问题，没有登记，CI 上会继续失败，等运营方定修法：手机市场列表 75px 的价格列放不下 Linux 上宽 76px 的 `0.00000123`（显示成省略号）；320px 手机摘要的阿拉伯文标签被切（容器里只有「الهامش المطلوب」差 1px，CI 上切得更多，说明 CI 运行器的阿拉伯回退字体比容器的 FreeSerif 更宽，是哪款没有核对）。
+
+这些读数的局限：测试运行器与 Vite 在 macOS 上、Chromium 在容器里（Playwright `run-server` 加 `PW_TEST_CONNECT_*`），平台判断用预加载脚本改报 `linux`；容器只有 2 GiB 内存，999 条委托的用例在容器里崩溃，不代表 CI。没有在 GitHub 的运行器上直接读，也没有在真实 Linux 桌面上读。任务记录：[UI 审查集成](work-memory/sessions/2026-12-08-ui-audit-integration.md)。
+
 ### 起始侧裁切要逐字符查（2026-12-07）
 
 靠行尾对齐（`justify-end`、`text-end`）的数值放在会隐藏溢出的盒子里时，溢出的是起始侧：在左到右布局里最高的几位数字被裁掉，而这个盒子的 `scrollWidth` 与 `clientWidth` 仍然相等，所以只比较这两个值、或只看有没有省略号的检查都查不出来。2026-12-07 的 UI 审查在手机下单余额上读到的正是这种情况（320px 土耳其语，`123,456,789.12` 的 `123,` 整段被裁，`clientWidth = scrollWidth = 98`）。
