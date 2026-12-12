@@ -26,6 +26,7 @@ describe("OfflineBanner touch targets", () => {
 
 	afterEach(() => {
 		act(() => root.unmount());
+		vi.useRealTimers();
 		container.remove();
 	});
 
@@ -39,9 +40,32 @@ describe("OfflineBanner touch targets", () => {
 		onlineState.value = true;
 		act(() => root.render(<OfflineBanner />));
 		const online = container.querySelector('[role="alert"]');
+		// No commit may remove the slot between offline and back online.
+		expect(online).toBe(offline);
 		expect(online?.getAttribute("aria-live")).toBe("polite");
 		expect(online?.textContent).toContain("Back online");
 		expect(online?.firstElementChild?.className.split(/\s+/)).toContain("min-h-11");
+	});
+
+	it("stays hidden initially and restarts the notice after another interruption", () => {
+		vi.useFakeTimers();
+		const render = (online: boolean) => {
+			onlineState.value = online;
+			act(() => root.render(<OfflineBanner />));
+		};
+		render(true);
+		expect(container.childElementCount).toBe(0);
+		render(false);
+		render(true);
+		act(() => vi.advanceTimersByTime(2000));
+		render(false);
+		act(() => vi.advanceTimersByTime(1000));
+		expect(container.textContent).toContain("You're offline");
+		render(true);
+		act(() => vi.advanceTimersByTime(2999));
+		expect(container.textContent).toContain("Back online");
+		act(() => vi.advanceTimersByTime(1));
+		expect(container.childElementCount).toBe(0);
 	});
 
 	it("keeps retry and dismiss on the 44px mobile target contract", () => {
