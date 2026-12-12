@@ -61,7 +61,6 @@ const EN_PENDING: Record<Width, readonly string[]> = {
 	1440: [
 		"history spilled cell-spill «Direction» ×1",
 		"orders spilled cell-spill «Price» ×2",
-		"orders spilled cell-spill «TP/SL» ×1",
 		"orders truncated table-scroll-container «Price» ×1",
 		"orders truncated table-scroll-container «Stop Limit» ×1",
 		"orders truncated table-scroll-container «Take Profit Limit» ×1",
@@ -73,7 +72,6 @@ const EN_PENDING: Record<Width, readonly string[]> = {
 	1100: [
 		"history spilled cell-spill «Direction» ×1",
 		"orders spilled cell-spill «Price» ×2",
-		"orders spilled cell-spill «TP/SL» ×1",
 		"orders truncated table-scroll-container «Price» ×1",
 		"orders truncated table-scroll-container «Stop Limit» ×1",
 		"orders truncated table-scroll-container «Take Profit Limit» ×1",

@@ -1,12 +1,13 @@
-import type { ComponentPropsWithRef, ReactNode } from "react";
+import type { ComponentPropsWithRef, CSSProperties, ReactNode } from "react";
 import { TOUCH_PRESS_CLASS, TOUCH_PRESS_FADE_CLASS } from "@/components/ui/touch-press";
 import { cn } from "@/lib/cn";
+import { orderbookTextWidthEm } from "@/lib/ui/orderbook-layout";
 
 export const book =
 	"orderbook-panel-container flex-1 min-h-0 flex flex-col overflow-hidden font-market-close text-trading-panel-fg [--orderbook-hover-gap:4px]";
 export const bookHeader =
 	"grid h-[35px] shrink-0 grid-cols-2 items-center gap-1 border-b border-trading-panel-stroke-row pl-2 pr-3 text-xs tracking-normal orderbook-header-text uppercase";
-export const bookMid = "shrink-0 flex h-[24px] items-center justify-start px-2 gap-1.5";
+export const bookMid = "[container-type:inline-size] shrink-0 flex h-[24px] items-center justify-start px-2 gap-1.5";
 export const bookFooter =
 	"shrink-0 h-[31px] border-t border-trading-panel-stroke-row flex items-center gap-1 text-trading-panel-muted pl-2 pr-1 text-xs max-[339px]:pl-1";
 
@@ -74,7 +75,7 @@ export function MobileBookChromeView({
 				disabled={!isInteractive}
 				aria-busy={isTransitioning}
 				className={cn(
-					"relative m-0 flex flex-1 min-h-0 flex-col gap-[4px] overflow-hidden border-0 p-0",
+					"relative m-0 flex flex-1 min-h-0 min-w-0 flex-col gap-[4px] overflow-hidden border-0 p-0",
 					!isInteractive && "pointer-events-none",
 				)}
 			>
@@ -91,8 +92,9 @@ export function MobileBookChromeView({
 						<span className="sr-only">{labels.mid}: </span>
 						<span
 							data-slot="compact-orderbook-mid-price"
+							style={{ "--book-fit": `calc(100cqw / ${orderbookTextWidthEm(midText)})` } as CSSProperties}
 							className={cn(
-								"shrink-0 tabular-nums text-base",
+								"shrink-0 tabular-nums",
 								midDirection === "up" && "text-trading-panel-success",
 								midDirection === "down" && "text-trading-panel-error",
 								midDirection === "flat" && "text-trading-panel-fg",

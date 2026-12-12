@@ -177,7 +177,7 @@ export function LegalAcceptanceModal({
 		content = (
 			<div
 				data-slot="legal-acceptance-content"
-				className="flex flex-col gap-3.5 px-4 pt-2 pb-4 text-market-close-fg min-[1001px]:gap-[18px] min-[1001px]:p-6"
+				className="flex min-h-0 flex-col gap-3.5 px-4 pt-2 pb-4 text-market-close-fg min-[1001px]:gap-[18px] min-[1001px]:p-6"
 			>
 				<div
 					data-slot="legal-acceptance-drawer-handle"
@@ -185,121 +185,121 @@ export function LegalAcceptanceModal({
 					aria-hidden="true"
 				/>
 
-				<ModalHeader divider={false} className="gap-[5px] p-0 min-[1001px]:gap-1.5">
-					<ModalTitle className="text-[17px] leading-[1.35] font-bold text-market-close-fg text-pretty">
-						<Trans>Terms of Use, Privacy Policy, and Cookie Policy</Trans>
-					</ModalTitle>
-					<ModalDescription className="text-2sm leading-[1.6] text-market-close-muted">
-						<Trans>To proceed, review and accept the following:</Trans>
-					</ModalDescription>
-				</ModalHeader>
+				<div className="flex flex-col gap-3.5 min-h-12 overflow-y-auto min-[1001px]:gap-[18px]">
+					<ModalHeader divider={false} className="gap-[5px] p-0 min-[1001px]:gap-1.5">
+						<ModalTitle className="text-[17px] leading-[1.35] font-bold text-market-close-fg text-pretty">
+							<Trans>Terms of Use, Privacy Policy, and Cookie Policy</Trans>
+						</ModalTitle>
+						<ModalDescription className="text-2sm leading-[1.6] text-market-close-muted">
+							<Trans>To proceed, review and accept the following:</Trans>
+						</ModalDescription>
+					</ModalHeader>
 
-				<ModalContent className="p-0">
-					{acceptanceError && (
-						<p role="alert" className={cn("mb-2", ACCEPTANCE_ERROR_CLASS)}>
+					<ModalContent className="p-0">
+						<div className="flex flex-col gap-0.5">
+							<Checkbox
+								size="sm"
+								checked={acceptedPolicies}
+								disabled={isSubmitting}
+								onCheckedChange={setAcceptedPolicies}
+								className={cn(
+									CHECKBOX_ROW_CLASS,
+									isSubmitting ? "cursor-default opacity-100" : "hover:bg-market-close-card",
+								)}
+								controlClassName="mt-0.5 size-[17px] rounded-[5px] border-market-close-stroke-control bg-modal data-checked:border-market-close-control data-checked:bg-market-close-control"
+								indicatorClassName="text-market-close-on-control"
+								labelClassName="text-2sm leading-[1.65] text-market-close-fg text-pretty"
+								label={
+									<Trans>
+										I have read and agree to the {BRAND_NAME}{" "}
+										<Link to="/terms" target="_blank" rel="noopener noreferrer" className={LINK_CLASS}>
+											Terms of Use
+										</Link>
+										,{" "}
+										<Link to="/privacy" target="_blank" rel="noopener noreferrer" className={LINK_CLASS}>
+											Privacy Policy
+										</Link>
+										, and the{" "}
+										<a
+											href="https://app.hyperliquid.xyz/terms"
+											target="_blank"
+											rel="noopener noreferrer"
+											className={LINK_CLASS}
+										>
+											Hyperliquid Terms of Use
+										</a>
+										.
+									</Trans>
+								}
+							/>
+
+							<Checkbox
+								size="sm"
+								checked={acceptedCookies}
+								disabled={isSubmitting}
+								onCheckedChange={setAcceptedCookies}
+								className={cn(
+									CHECKBOX_ROW_CLASS,
+									isSubmitting ? "cursor-default opacity-100" : "hover:bg-market-close-card",
+								)}
+								controlClassName="mt-0.5 size-[17px] rounded-[5px] border-market-close-stroke-control bg-modal data-checked:border-market-close-control data-checked:bg-market-close-control"
+								indicatorClassName="text-market-close-on-control"
+								labelClassName="text-2sm leading-[1.65] text-market-close-fg text-pretty"
+								label={
+									<Trans>
+										I understand that {BRAND_NAME} uses essential cookies and browser storage for authentication,
+										security, preferences, and trading functionality. Review the{" "}
+										<Link to="/cookies" target="_blank" rel="noopener noreferrer" className={LINK_CLASS}>
+											Cookie Policy
+										</Link>
+										.
+									</Trans>
+								}
+							/>
+						</div>
+					</ModalContent>
+				</div>
+
+				<ModalFooter className="grid shrink-0 grid-cols-1 gap-2 p-0 min-[1001px]:grid-cols-2 min-[1001px]:gap-2.5">
+					{isMobile ? [acceptButton, declineButton] : [declineButton, acceptButton]}
+					<div className="grid text-center min-[1001px]:col-span-2">
+						<p
+							key={acceptanceError ? "failure" : "placeholder"}
+							role={acceptanceError ? "alert" : undefined}
+							data-slot="legal-acceptance-error"
+							inert={!acceptanceError}
+							aria-hidden={!acceptanceError}
+							className={cn("col-start-1 row-start-1", !acceptanceError && "invisible", ACCEPTANCE_ERROR_CLASS)}
+						>
 							{acceptanceErrorText}
 						</p>
-					)}
-					<div className="flex flex-col gap-0.5">
-						<Checkbox
-							size="sm"
-							checked={acceptedPolicies}
-							disabled={isSubmitting}
-							onCheckedChange={setAcceptedPolicies}
+						<p
+							aria-hidden={!!acceptanceError}
 							className={cn(
-								CHECKBOX_ROW_CLASS,
-								isSubmitting ? "cursor-default opacity-100" : "hover:bg-market-close-card",
+								"col-start-1 row-start-1 text-xs leading-[1.6]",
+								!!acceptanceError && "invisible",
+								isSubmitting
+									? "text-market-close-fg"
+									: hasAcceptedAll
+										? "text-market-close-muted"
+										: "text-market-close-subtle",
 							)}
-							controlClassName="mt-0.5 size-[17px] rounded-[5px] border-market-close-stroke-control bg-modal data-checked:border-market-close-control data-checked:bg-market-close-control"
-							indicatorClassName="text-market-close-on-control"
-							labelClassName="text-2sm leading-[1.65] text-market-close-fg text-pretty"
-							label={
-								<Trans>
-									I have read and agree to the {BRAND_NAME}{" "}
-									<Link to="/terms" target="_blank" rel="noopener noreferrer" className={LINK_CLASS}>
-										Terms of Use
-									</Link>
-									,{" "}
-									<Link to="/privacy" target="_blank" rel="noopener noreferrer" className={LINK_CLASS}>
-										Privacy Policy
-									</Link>
-									, and the{" "}
-									<a
-										href="https://app.hyperliquid.xyz/terms"
-										target="_blank"
-										rel="noopener noreferrer"
-										className={LINK_CLASS}
-									>
-										Hyperliquid Terms of Use
-									</a>
-									.
-								</Trans>
-							}
-						/>
-
-						<Checkbox
-							size="sm"
-							checked={acceptedCookies}
-							disabled={isSubmitting}
-							onCheckedChange={setAcceptedCookies}
-							className={cn(
-								CHECKBOX_ROW_CLASS,
-								isSubmitting ? "cursor-default opacity-100" : "hover:bg-market-close-card",
+							aria-live="polite"
+						>
+							{isSubmitting ? (
+								<Trans>Confirm the gas-free request in your selected wallet.</Trans>
+							) : hasAcceptedAll ? (
+								<Trans>This signature is gas-free.</Trans>
+							) : (
+								<Trans>Select both items to continue.</Trans>
 							)}
-							controlClassName="mt-0.5 size-[17px] rounded-[5px] border-market-close-stroke-control bg-modal data-checked:border-market-close-control data-checked:bg-market-close-control"
-							indicatorClassName="text-market-close-on-control"
-							labelClassName="text-2sm leading-[1.65] text-market-close-fg text-pretty"
-							label={
-								<Trans>
-									I understand that {BRAND_NAME} uses essential cookies and browser storage for authentication,
-									security, preferences, and trading functionality. Review the{" "}
-									<Link to="/cookies" target="_blank" rel="noopener noreferrer" className={LINK_CLASS}>
-										Cookie Policy
-									</Link>
-									.
-								</Trans>
-							}
-						/>
+						</p>
 					</div>
-				</ModalContent>
-
-				<ModalFooter className="grid grid-cols-1 gap-2 p-0 min-[1001px]:grid-cols-2 min-[1001px]:gap-2.5">
-					{isMobile ? [acceptButton, declineButton] : [declineButton, acceptButton]}
-					<p
-						aria-live="polite"
-						className={cn(
-							"text-center text-xs leading-[1.6] min-[1001px]:col-span-2",
-							isSubmitting
-								? "text-market-close-fg"
-								: hasAcceptedAll
-									? "text-market-close-muted"
-									: "text-market-close-subtle",
-						)}
-					>
-						{isSubmitting ? (
-							<Trans>Confirm the gas-free request in your selected wallet.</Trans>
-						) : hasAcceptedAll ? (
-							<Trans>This signature is gas-free.</Trans>
-						) : (
-							<Trans>Select both items to continue.</Trans>
-						)}
-					</p>
 				</ModalFooter>
 
 				<p className="border-t border-trading-panel-stroke-row pt-3 text-2xs leading-[1.6] text-market-close-subtle max-[1000px]:border-0 max-[1000px]:pt-0 max-[1000px]:text-center">
 					<Trans>Terms acceptance is linked to the selected wallet.</Trans>
 				</p>
-
-				{acceptanceError && !isMobile && (
-					<p
-						aria-hidden="true"
-						inert
-						data-slot="legal-acceptance-growth-balance"
-						className={cn("invisible -mt-2.5", ACCEPTANCE_ERROR_CLASS)}
-					>
-						{acceptanceErrorText}
-					</p>
-				)}
 			</div>
 		);
 	}
@@ -314,7 +314,7 @@ export function LegalAcceptanceModal({
 			dismissible={false}
 			presentation={isMobile ? "drawer" : "modal"}
 			layer="blocking"
-			className="max-h-[calc(100dvh-1rem)] !rounded-t-[18px] !shadow-none font-market-close min-[1001px]:!max-w-[30rem] min-[1001px]:!rounded-[16px] min-[1001px]:!border min-[1001px]:!border-market-close-stroke-card min-[1001px]:!shadow-legal-acceptance"
+			className="flex flex-col max-h-[calc(100dvh-1rem)] !rounded-t-[18px] !shadow-none font-market-close min-[1001px]:!max-w-[30rem] min-[1001px]:!rounded-[16px] min-[1001px]:!border min-[1001px]:!border-market-close-stroke-card min-[1001px]:!shadow-legal-acceptance"
 		>
 			{content}
 		</AdaptiveModal>

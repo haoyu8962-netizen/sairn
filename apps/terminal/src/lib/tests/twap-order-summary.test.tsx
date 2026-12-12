@@ -39,14 +39,14 @@ const baseProps = {
 } as const;
 
 function getRowValue(container: HTMLElement, label: string): string | undefined {
-	const row = [...container.querySelectorAll("span.truncate")].find(
+	const row = [...container.querySelectorAll("[data-slot='summary-label']")].find(
 		(node) => node.textContent === label,
 	)?.parentElement;
 	return row?.lastElementChild?.textContent ?? undefined;
 }
 
 function getRowLabels(container: HTMLElement): string[] {
-	return [...container.querySelectorAll("span.truncate")].map((node) => node.textContent ?? "");
+	return [...container.querySelectorAll("[data-slot='summary-label']")].map((node) => node.textContent ?? "");
 }
 
 describe("TwapOrderSummary trigger and stop rows", () => {
@@ -167,7 +167,7 @@ describe("TwapOrderSummary trigger and stop rows", () => {
 			),
 		);
 
-		const labels = [...container.querySelectorAll("span.truncate")];
+		const labels = [...container.querySelectorAll("[data-slot='summary-label']")];
 		const triggerRow = labels.find((label) => label.textContent === "Trigger Price")?.parentElement;
 		const stopRow = labels.find((label) => label.textContent === "Max Price")?.parentElement;
 		expect(triggerRow?.lastElementChild?.textContent).toBe("$0.123");
@@ -189,6 +189,8 @@ describe("TwapOrderSummary trigger and stop rows", () => {
 		);
 		expect(getRowValue(container, "Trigger Price")).toBe("0.123");
 		expect(getRowValue(container, "Max Price")).toBe("0.456");
+		expect(container.textContent).toContain("0.0450% (0.05 USDH)");
+		expect(container.textContent).not.toContain("$");
 
 		selectedMarket.current = { pairName: "PURR/USDC", kind: "spot" };
 		act(() =>

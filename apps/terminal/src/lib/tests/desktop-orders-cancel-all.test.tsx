@@ -368,9 +368,10 @@ describe("desktop cancel all orders confirmation", () => {
 		const cancelAll = Array.from(container.querySelectorAll<HTMLButtonElement>("button")).find(
 			(button) => button.textContent === "Cancel all",
 		);
-		if (state.hasSnapshot) expect(cancelAll).toBeDefined();
-		else expect(cancelAll).toBeUndefined();
-		expect(cancelAll?.disabled ?? true).toBe(true);
+		// The disabled slot keeps the filters still even without a current snapshot.
+		expect(cancelAll?.getAttribute("aria-hidden")).toBe("true");
+		expect(cancelAll?.getAttribute("aria-label")).toBeNull();
+		expect(cancelAll?.disabled).toBe(true);
 		act(() => cancelAll?.click());
 		expect(mocks.cancelOrders).not.toHaveBeenCalled();
 		Object.assign(mocks, { subscriptionStatus: "active", hasSnapshot: true, subscriptionIsStale: false });
@@ -687,7 +688,7 @@ describe("desktop cancel all orders confirmation", () => {
 		expect(cells[9]).toBe("Trigger: $168.30 / Retracement: 1%");
 	});
 
-	it("adds the selection count and Cancel selected on the inline-start side without reordering focus", () => {
+	it("keeps selection actions in the same order as keyboard focus", () => {
 		mocks.orders = [order, outcomeOrder];
 		act(() => root.render(<ReviewedOrders />));
 		const toolbar = container.querySelector<HTMLElement>('[data-testid="orders-toolbar-actions"]');
@@ -706,7 +707,7 @@ describe("desktop cancel all orders confirmation", () => {
 		});
 		expect(roles).toEqual(["order-count", "filter", "filter", "selected-count", "cancel-selected", "cancel-all"]);
 		const firstFlexItems = children.map((child) => child.className.split(/\s+/).includes("order-first"));
-		expect(firstFlexItems).toEqual([true, false, false, true, true, false]);
+		expect(firstFlexItems).toEqual([false, false, false, false, false, false]);
 	});
 
 	it("keeps the open-orders column tracks and lets the Direction label wrap inside its 60px column", () => {
@@ -714,7 +715,7 @@ describe("desktop cancel all orders confirmation", () => {
 		act(() => root.render(<ReviewedOrders />));
 		const headerRow = container.querySelector<HTMLElement>("thead tr");
 		const bodyRow = container.querySelector<HTMLElement>("tbody tr");
-		const tracks = "grid-cols-[126px_84px_70px_60px_100px_84px_104px_66px_52px_minmax(0,1fr)_76px_88px]";
+		const tracks = "grid-cols-[126px_84px_70px_60px_100px_84px_104px_66px_52px_minmax(0,1fr)_104px_88px]";
 		expect(headerRow?.className.split(/\s+/)).toContain(tracks);
 		expect(bodyRow?.className.split(/\s+/)).toContain(tracks);
 		expect(container.querySelectorAll("thead th")[3]?.className.split(/\s+/)).toContain("w-[60px]");

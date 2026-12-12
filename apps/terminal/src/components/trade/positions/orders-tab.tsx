@@ -118,7 +118,7 @@ const ordersTableHeadClass =
 	"flex h-[33px] min-w-0 items-center px-0 py-0 text-[11px] font-semibold normal-case tracking-normal text-market-close-subtle";
 const ordersTableCellClass = "flex h-[60px] min-w-0 items-center px-0 py-0 text-[13px] text-market-close-fg";
 const ordersTableGridClass =
-	"grid grid-cols-[126px_84px_70px_60px_100px_84px_104px_66px_52px_minmax(0,1fr)_76px_88px] gap-x-3 px-5";
+	"grid grid-cols-[126px_84px_70px_60px_100px_84px_104px_66px_52px_minmax(0,1fr)_104px_88px] gap-x-3 px-5";
 
 type CancelScope = "row" | "selected" | "all";
 interface CancelCallbacks {
@@ -1106,6 +1106,8 @@ export function OrdersTab({ toolbarTarget }: Props = {}) {
 	const isModifyLocked = modifyPhase !== "idle" || hasActiveModification;
 	const disableCancelSelected =
 		!hasCurrentOrders || pendingScopes.size > 0 || cancellableSelectedOrders.length === 0 || isModifyLocked;
+	const showBulkActions = isConnected && hasCurrentOrders && openOrders.length > 0;
+	const showSelection = showBulkActions && selectedCount > 0;
 	const disableCancelAll = !hasCurrentOrders || pendingScopes.size > 0 || openOrders.length === 0 || isModifyLocked;
 	const actionError = visibleCancelValidationError ?? visibleModifyValidationError;
 	const modifyActionErrorId =
@@ -1124,13 +1126,15 @@ export function OrdersTab({ toolbarTarget }: Props = {}) {
 			<DesktopTabToolbarPortal target={toolbarTarget}>
 				<div
 					data-testid="orders-toolbar-actions"
-					className="flex min-w-0 shrink-0 items-center gap-2 font-market-close"
+					className="flex w-full min-w-0 flex-wrap items-center justify-end gap-2 pb-2 font-market-close"
 				>
-					{isConnected && hasCurrentOrders ? (
-						<span className="order-first shrink-0 text-xs text-market-close-muted tabular-nums">
-							<Plural value={openOrders.length} one="# order" other="# orders" />
-						</span>
-					) : null}
+					<span
+						aria-hidden={!isConnected || !hasCurrentOrders}
+						className="me-auto min-w-[7.5rem] shrink-0 aria-hidden:invisible text-xs text-market-close-muted tabular-nums"
+					>
+						<Plural value={openOrders.length} one="# order" other="# orders" />
+					</span>
+
 					<Select
 						ref={orderTypeFilterRef}
 						size="xxs"
@@ -1162,35 +1166,37 @@ export function OrdersTab({ toolbarTarget }: Props = {}) {
 						popupClassName="font-market-close transition-opacity data-starting-style:scale-100 data-ending-style:scale-100"
 						className="w-auto [&>label]:sr-only"
 					/>
-					{isConnected && selectedCount > 0 ? (
-						<span className="order-first shrink-0 text-[11px] text-market-close-subtle tabular-nums">
-							{selectedCount} {t`selected`}
-						</span>
-					) : null}
-					{selectedCount > 0 ? (
-						<Button
-							variant="link"
-							size="xs"
-							aria-label={t`Cancel selected orders`}
-							onClick={handleCancelSelected}
-							disabled={disableCancelSelected}
-							className="order-first h-[27px] min-h-0 px-1.5 text-xs font-semibold text-market-close-danger no-underline shadow-none transition-colors duration-[120ms] hover:text-market-close-danger/80 hover:no-underline active:not-data-disabled:scale-100"
-						>
-							{t`Cancel selected`}
-						</Button>
-					) : null}
-					{openOrders.length > 0 ? (
-						<Button
-							variant="link"
-							size="xs"
-							aria-label={t`Cancel all orders`}
-							onClick={handleRequestCancelAll}
-							disabled={disableCancelAll}
-							className="ms-1.5 h-[27px] min-h-0 px-0 text-xs font-semibold text-market-close-danger no-underline shadow-none transition-colors duration-[120ms] hover:text-market-close-danger/80 hover:no-underline active:not-data-disabled:scale-100"
-						>
-							{t({ message: "Cancel all", context: "Current orders toolbar" })}
-						</Button>
-					) : null}
+
+					<span
+						aria-hidden={!showSelection}
+						className={cn("shrink-0 text-[11px] text-market-close-subtle tabular-nums", !showSelection && "invisible")}
+					>
+						<span className="inline-block min-w-[4ch] text-end">{selectedCount}</span> {t`selected`}
+					</span>
+
+					<Button
+						variant="link"
+						size="xs"
+						aria-hidden={!showSelection}
+						aria-label={showSelection ? t`Cancel selected orders` : undefined}
+						onClick={handleCancelSelected}
+						disabled={!showSelection || disableCancelSelected}
+						className="aria-hidden:invisible h-[27px] min-h-0 px-1.5 text-xs font-semibold text-market-close-danger no-underline shadow-none transition-colors duration-[120ms] hover:text-market-close-danger/80 hover:no-underline active:not-data-disabled:scale-100"
+					>
+						{t`Cancel selected`}
+					</Button>
+
+					<Button
+						variant="link"
+						size="xs"
+						aria-hidden={!showBulkActions}
+						aria-label={showBulkActions ? t`Cancel all orders` : undefined}
+						onClick={handleRequestCancelAll}
+						disabled={!showBulkActions || disableCancelAll}
+						className="aria-hidden:invisible ms-1.5 h-[27px] min-h-0 px-0 text-xs font-semibold text-market-close-danger no-underline shadow-none transition-colors duration-[120ms] hover:text-market-close-danger/80 hover:no-underline active:not-data-disabled:scale-100"
+					>
+						{t({ message: "Cancel all", context: "Current orders toolbar" })}
+					</Button>
 				</div>
 			</DesktopTabToolbarPortal>
 			{actionError ? (
@@ -1332,7 +1338,7 @@ function OrdersTableHeader({ allSelected, someSelected, disabled, onToggleAll }:
 		{ label: t`Price`, className: "w-[66px] justify-end text-right" },
 		{ label: t`Reduce Only`, className: "w-[52px] text-start", tooltip: true },
 		{ label: t`Trigger Condition`, className: "w-auto text-start", tooltip: true },
-		{ label: t({ message: "TP/SL", context: "Current orders column" }), className: "w-[76px] text-start" },
+		{ label: t({ message: "TP/SL", context: "Current orders column" }), className: "w-[104px] text-start" },
 		{ label: t`Actions`, className: "w-[88px] justify-end text-right" },
 	];
 
@@ -1491,7 +1497,8 @@ function OrderRow({
 		: triggerConditionLabel;
 	const takeProfitPx = order.children.find(isTakeProfitOrder)?.triggerPx;
 	const stopLossPx = order.children.find(isStopOrder)?.triggerPx;
-	const tpSlLabel = `${formatPrice(takeProfitPx, { szDecimals, marketType })} / ${formatPrice(stopLossPx, { szDecimals, marketType })}`;
+	const tpText = formatPrice(takeProfitPx, { szDecimals, marketType });
+	const slText = formatPrice(stopLossPx, { szDecimals, marketType });
 	const sizeLabel = isClosePosition ? t`Close Position` : formatToken(order.sz, { decimals: szDecimals });
 	const originalSizeLabel = isClosePosition ? t`Close Position` : formatToken(order.origSz, { decimals: szDecimals });
 	const remainingValueLabel =
@@ -1719,7 +1726,7 @@ function OrderRow({
 						{order.isTrigger && markDistanceLabel ? (
 							<span
 								className={cn(
-									"whitespace-nowrap text-[11px] tabular-nums",
+									"whitespace-normal text-[11px] leading-[14px] tabular-nums",
 									isNearMark ? "text-market-close-warning" : "text-market-close-subtle",
 								)}
 							>
@@ -1734,10 +1741,14 @@ function OrderRow({
 				className={cn(
 					positionsPanelTableCellClass,
 					ordersTableCellClass,
-					"whitespace-nowrap text-market-close-subtle tabular-nums",
+					"whitespace-normal leading-4 text-market-close-subtle tabular-nums",
 				)}
 			>
-				{tpSlLabel}
+				<span dir="ltr">
+					<span className="whitespace-nowrap">{tpText}</span>
+					{" / "}
+					<span className="whitespace-nowrap">{slText}</span>
+				</span>
 			</TableCell>
 			<TableCell
 				size="dense"

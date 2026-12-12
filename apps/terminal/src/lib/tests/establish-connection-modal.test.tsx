@@ -217,8 +217,8 @@ describe("EstablishConnectionModal", () => {
 		const stayConnected = [...container.querySelectorAll("*")].find(
 			(element) => element.textContent === "Stay Connected",
 		);
-		expect(notice?.compareDocumentPosition(alert as Node)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
-		expect(alert?.compareDocumentPosition(stayConnected as Node)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
+		expect(alert?.compareDocumentPosition(notice as Node)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
+		expect(notice?.compareDocumentPosition(stayConnected as Node)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
 
 		const balance = container.querySelector('[data-slot="establish-connection-growth-balance"]');
 		expect(balance?.getAttribute("aria-hidden")).toBe("true");
@@ -230,10 +230,9 @@ describe("EstablishConnectionModal", () => {
 			),
 		).toHaveLength(0);
 		const mirrored = [...(balance?.children ?? [])];
-		expect(mirrored.map((element) => element.textContent)).toEqual([notice?.textContent, alert?.textContent, ""]);
+		expect(mirrored.map((element) => element.textContent)).toEqual([notice?.textContent, alert?.textContent]);
 		expect(mirrored[0]?.className).toBe(`mt-4 ${notice?.className}`);
 		expect(mirrored[1]?.className).toBe(`mt-4 ${alert?.className}`);
-		expect(mirrored[2]?.className).toBe("mt-2 h-10 shrink-0");
 		const buttons = [...container.querySelectorAll("button")].map((button) => button.textContent);
 		expect(buttons.indexOf("Reset trading connection")).toBeLessThan(buttons.indexOf("Establish Connection"));
 		expect(balance?.previousElementSibling?.textContent).toBe("Establish Connection");

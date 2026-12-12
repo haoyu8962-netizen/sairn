@@ -23,6 +23,7 @@ export interface TpSlReturnUnitDraft {
 }
 
 export interface TpSlReturnDraft {
+	editorId?: string;
 	contextKey: string;
 	value: string;
 	intermediateErrorRevealed: boolean;
@@ -213,7 +214,8 @@ const useOrderEntryFormStore = create<OrderEntryFormStore>()((rawSet) => {
 
 		actions: {
 			setSide: (side) => {
-				set({ tpReturnInvalid: false, slReturnInvalid: false });
+				if (usePersistedOrderEntryStore.getState().side === side) return;
+				set({ tpReturnInvalid: false, slReturnInvalid: false, tpReturnDraft: null, slReturnDraft: null });
 				setPreferences({ side });
 			},
 

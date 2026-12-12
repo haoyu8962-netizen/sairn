@@ -1,6 +1,6 @@
 import { Trans, useLingui } from "@lingui/react/macro";
 import { ArrowClockwiseIcon, WifiHighIcon, WifiSlashIcon, XIcon } from "@phosphor-icons/react";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 import { useOnlineStatus } from "@/hooks/use-mobile";
 import { cn } from "@/lib/cn";
 
@@ -12,29 +12,23 @@ export function OfflineBanner({ className }: Props) {
 	const { t } = useLingui();
 	const isOnline = useOnlineStatus();
 	const [dismissed, setDismissed] = useState(false);
-	const [showReconnected, setShowReconnected] = useState(false);
-	const wasOfflineRef = useRef(false);
+	// Keep the same alert mounted when connectivity returns. Waiting for an
+	// online effect to insert it again can expose a frame without the banner.
+	const [wasOffline, setWasOffline] = useState(!isOnline);
 
 	useEffect(() => {
 		if (!isOnline) {
-			wasOfflineRef.current = true;
+			setWasOffline(true);
 			setDismissed(false);
-			setShowReconnected(false);
 			return;
 		}
 
-		if (!wasOfflineRef.current) return;
-
-		setShowReconnected(true);
-		const timer = setTimeout(() => {
-			setShowReconnected(false);
-			wasOfflineRef.current = false;
-		}, 3000);
-
+		if (!wasOffline) return;
+		const timer = setTimeout(() => setWasOffline(false), 3000);
 		return () => clearTimeout(timer);
-	}, [isOnline]);
+	}, [isOnline, wasOffline]);
 
-	if (isOnline && !showReconnected) return null;
+	if (isOnline && !wasOffline) return null;
 	if (!isOnline && dismissed) return null;
 
 	return (

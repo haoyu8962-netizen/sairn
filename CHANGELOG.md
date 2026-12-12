@@ -8,6 +8,12 @@ changes, not evidence that a build has been deployed or accepted on real devices
 
 ### Fixed
 
+- Open orders reserve space for batch cancellation and keep TP/SL clear of row actions. Changing layouts
+  preserves committed triggers, and selecting the same order side keeps invalid returns blocked.
+- Wallet and terms dialogs keep action targets stable through errors. Small screens allow long summary rows to
+  wrap and fit long prices in the market list and order book. Scale and TWAP fee estimates use the market quote
+  token. Tiny non-USDC estimates show a bound instead of zero.
+
 - Position cards and the Reverse confirmation (UI audit 2026-12-07, batch 4): a phone position card with very
   long values (nine-digit sizes and PNL, long market names) moves PNL to its own row instead of pushing PNL, the
   share button and the arrow out of the card. The Reverse confirmation's button now takes the colour of the side it

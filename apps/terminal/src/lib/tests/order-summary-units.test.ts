@@ -94,7 +94,11 @@ describe("order summary units", () => {
 		expect(formatOrderSummaryPrice(88_140.123, "USDE", { szDecimals: 4 }, numberFormat)).toBe("88,140");
 		expect(formatOrderSummaryAmount(150_000, "USDH", numberFormat)).toBe("150,000.00 USDH");
 		expect(formatOrderSummaryAmount(150_000, "USDC", numberFormat)).toBe("$150,000.00");
-		expect(formatOrderSummaryAmount(0.004, "USDH", numberFormat)).toBe("0.00 USDH");
+		expect(formatOrderSummaryAmount(0.004, "USDH", numberFormat)).toBe("<0.01 USDH");
+		expect(formatOrderSummaryAmount(0.00012, "UBTC", numberFormat)).toBe("<0.01 UBTC");
+		expect(formatOrderSummaryAmount("0.00499", "UBTC", numberFormat)).toBe("<0.01 UBTC");
+		expect(formatOrderSummaryAmount(0, "UBTC", numberFormat)).toBe("0.00 UBTC");
+		expect(formatOrderSummaryAmount(-0.00012, "UBTC", numberFormat)).toBe(">-0.01 UBTC");
 	});
 
 	it("groups a non-USDC price above one thousand exactly as the number format groups a plain number", () => {

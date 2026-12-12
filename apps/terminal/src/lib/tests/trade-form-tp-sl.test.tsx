@@ -4,7 +4,12 @@ import { act, createElement, Fragment } from "react";
 import type { Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { TradeFormTpSl } from "@/components/trade/tradebox/trade-form-tp-sl";
-import { getOrderEntryDraftResetToken, useOrderEntryActions, useTpReturnInvalid } from "@/stores/use-order-entry-store";
+import {
+	getOrderEntryDraftResetToken,
+	useOrderEntryActions,
+	useSlReturnInvalid,
+	useTpReturnInvalid,
+} from "@/stores/use-order-entry-store";
 import { createI18nRoot } from "./harness/react";
 
 function findInput(container: HTMLElement, ariaLabel: string): HTMLInputElement {
@@ -50,10 +55,12 @@ describe("TradeFormTpSl linked return inputs", () => {
 	let root: Root;
 	let orderActions!: ReturnType<typeof useOrderEntryActions>;
 	let tpReturnInvalidState = false;
+	let slReturnInvalidState = false;
 
 	function ActionsProbe() {
 		orderActions = useOrderEntryActions();
 		tpReturnInvalidState = useTpReturnInvalid();
+		slReturnInvalidState = useSlReturnInvalid();
 		return null;
 	}
 
@@ -403,6 +410,64 @@ describe("TradeFormTpSl linked return inputs", () => {
 		renderForm({ referencePrice: 80 });
 		expect(findInput(container, "Take profit return").value).toBe("0.01");
 		expect(tpReturnInvalidState).toBe(true);
+	});
+
+	it("keeps both triggers authoritative when a remounted form changes size or mark", async () => {
+		resetPrices({ size: 1 });
+		await chooseOtherUnit(container);
+		await chooseOtherUnit(container, 1);
+		changeInput(findInput(container, "Take profit return"), "10");
+		changeInput(findInput(container, "Stop loss return"), "10");
+		unmountForm();
+		renderForm({ size: 2, referencePrice: 102 });
+		expect(findInput(container, "Take Profit").value).toBe("110.00");
+		expect(findInput(container, "Stop Loss").value).toBe("90.00");
+		expect(findInput(container, "Take profit return").value).toBe("16");
+		expect(findInput(container, "Stop loss return").value).toBe("24");
+		changeInput(findInput(container, "Take profit return"), "6");
+		expect(findInput(container, "Take Profit").value).toBe("105.00");
+	});
+
+	it("does not clear the invalid side when the current direction is selected again", () => {
+		resetPrices({ referencePrice: 80 });
+		act(() => orderActions.setSide("buy"));
+		changeInput(findInput(container, "Stop Loss"), "75");
+		changeInput(findInput(container, "Take profit return"), "0.01");
+		expect(tpReturnInvalidState).toBe(true);
+		act(() => orderActions.setSide("buy"));
+		expect(tpReturnInvalidState).toBe(true);
+		expect(findInput(container, "Stop Loss").value).toBe("75");
+		expect(container.textContent).toContain("Invalid amount");
+	});
+
+	it("keeps the trigger after a leverage change and treats an abandoned intermediate value as blurred", () => {
+		resetPrices();
+		changeInput(findInput(container, "Take profit return"), "10");
+		unmountForm();
+		renderForm({ leverage: 5 });
+		expect(findInput(container, "Take Profit").value).toBe("101.00");
+		expect(findInput(container, "Take profit return").value).toBe("5");
+		changeInput(findInput(container, "Take profit return"), "0.");
+		unmountForm();
+		renderForm();
+		expect(tpReturnInvalidState).toBe(true);
+	});
+
+	it("keeps a blurred invalid SL blocked through same-side navigation and a new reference", () => {
+		resetPrices({ referencePrice: 80 });
+		changeInput(findInput(container, "Take Profit"), "110");
+		const sl = findInput(container, "Stop loss return");
+		changeInput(sl, "0.01");
+		act(() => sl.dispatchEvent(new FocusEvent("focusout", { bubbles: true })));
+		act(() => orderActions.setSide("buy"));
+		expect(slReturnInvalidState).toBe(true);
+		renderForm({ referencePrice: 100, leverage: 1 });
+		expect(findInput(container, "Stop Loss").value).toBe("");
+		expect(findInput(container, "Take Profit").value).toBe("110");
+		expect(slReturnInvalidState).toBe(true);
+		changeInput(sl, "0.02");
+		expect(findInput(container, "Stop Loss").value).toBe("99.98");
+		expect(slReturnInvalidState).toBe(false);
 	});
 
 	function unitLabels(): (string | null)[] {

@@ -17,6 +17,7 @@ export * from "./account-tables.browser";
 export type LedgerState = "loading" | "error" | "empty" | "rows" | "refreshing";
 
 interface FixtureState {
+	orderCount?: number;
 	connected: boolean;
 	ownerWallet: boolean;
 	resolving: boolean;
@@ -199,7 +200,7 @@ function repeatOrders(orders: OpenOrderLike[], count: number) {
 export function useSubscription(method: string) {
 	const result = useTableSubscription(method);
 	const params = new URLSearchParams(location.search);
-	const orderCount = Number(params.get("orderCount") ?? 0);
+	const orderCount = useAccountControlFixture((state) => state.orderCount) ?? Number(params.get("orderCount") ?? 0);
 	if (method === "openOrders" && orderCount > 0) {
 		const data = result.data as { orders: OpenOrderLike[] };
 		return { ...result, data: { ...data, orders: repeatOrders(data.orders, orderCount) } };

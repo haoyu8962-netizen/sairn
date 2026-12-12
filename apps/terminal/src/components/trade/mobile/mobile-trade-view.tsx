@@ -16,6 +16,7 @@ import { ButtonLoading } from "@/components/brand/button-loading";
 import { depositModalIntentProps } from "@/components/trade/components/deposit-modal-intent";
 import { LazyDialogHost } from "@/components/ui/lazy-dialog-host";
 import { getFormattedMidPrice } from "@/components/ui/price-input";
+import { DEFAULT_QUOTE_TOKEN } from "@/config/app";
 import { TRADE_PANEL_LABELS } from "@/config/trade-panel-labels";
 import { get24hChange, getPositionDex } from "@/domain/market";
 import { getFundsAvailabilityNotice } from "@/domain/trade/data-presentation";
@@ -57,7 +58,6 @@ import {
 } from "@/hooks/trade/use-account-abstraction-control";
 import { useBookPriceSelection } from "@/hooks/trade/use-book-price-selection";
 import { useBookSizeModeRequest } from "@/hooks/trade/use-book-size-mode-request";
-
 import { useBuilderFeeTenthsBps } from "@/hooks/trade/use-builder-fee-config";
 import { useDepositAvailability } from "@/hooks/trade/use-deposit-availability";
 import { useMarketFeeRates } from "@/hooks/trade/use-fee-rates";
@@ -85,6 +85,7 @@ import {
 import { createLazyComponent } from "@/lib/lazy";
 import type { MarginMode } from "@/lib/trade/margin-mode";
 import { isPositive, toBig, toNumber, toNumberOrZero } from "@/lib/trade/numbers";
+import { formatOrderSummaryAmount } from "@/lib/trade/order-summary-units";
 import {
 	canUseTpSl as canUseTpSlForOrder,
 	isScaleOrderType,
@@ -1333,7 +1334,10 @@ function formatSummaryAmount(
 	numberFormat: NumberFormatters,
 	emptyLabel: string,
 ): string {
-	return isPositive(value) ? numberFormat.formatToken(value, { decimals: 2, symbol }) : emptyLabel;
+	if (!isPositive(value)) return emptyLabel;
+	return symbol === DEFAULT_QUOTE_TOKEN
+		? numberFormat.formatToken(value, { decimals: 2, symbol })
+		: formatOrderSummaryAmount(value, symbol, numberFormat);
 }
 
 function formatEstimatedSlippage(

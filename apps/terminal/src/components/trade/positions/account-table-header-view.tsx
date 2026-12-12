@@ -7,6 +7,7 @@ interface Props {
 	scrollRef?: Ref<HTMLDivElement>;
 	actionsRef?: Ref<HTMLDivElement>;
 	hasActions?: boolean;
+	separateActions?: boolean;
 }
 
 export const ACCOUNT_TABLE_PANEL_CLASS = "flex flex-col bg-surface";
@@ -19,23 +20,36 @@ export const ACCOUNT_TAB_TRIGGER_CLASS =
 	"inline-flex h-full items-center gap-1 px-3 py-0 text-2sm leading-[18px] font-medium whitespace-nowrap text-market-close-subtle transition-colors duration-[120ms] hover:text-market-close-fg focus-visible:outline-market-close-focus data-active:text-market-close-fg";
 export const ACCOUNT_TAB_COUNT_CLASS = "inline-flex min-w-[3ch] shrink-0 justify-center tabular-nums";
 
-export function AccountTableHeaderView({ tabs, actions, scrollRef, actionsRef, hasActions = !!actions }: Props) {
+export function AccountTableHeaderView({
+	tabs,
+	actions,
+	scrollRef,
+	actionsRef,
+	separateActions,
+	hasActions = !!actions,
+}: Props) {
 	return (
 		<div
 			data-testid="positions-toolbar-header"
-			className="font-market-close flex h-[45px] shrink-0 items-stretch overflow-hidden border-b border-market-close-stroke-card px-5"
+			className={cn(
+				"font-market-close flex shrink-0 items-stretch overflow-hidden border-b border-market-close-stroke-card px-5",
+				separateActions ? "flex-col" : "h-[45px]",
+			)}
 		>
 			<div
 				ref={scrollRef}
 				data-testid="positions-tabs-scroll"
-				className="min-w-0 flex-1 overflow-x-auto overflow-y-hidden overscroll-x-contain [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+				className={cn(
+					"min-w-0 overflow-x-auto overflow-y-hidden overscroll-x-contain [scrollbar-width:none] [&::-webkit-scrollbar]:hidden",
+					separateActions ? "h-11 shrink-0" : "flex-1",
+				)}
 			>
 				{tabs}
 			</div>
 			<div
 				ref={actionsRef}
 				data-testid="positions-header-actions"
-				className={cn("flex shrink-0 items-center gap-2", hasActions && "ps-3")}
+				className={cn("flex shrink-0 items-center gap-2", separateActions ? "min-w-0" : hasActions && "ps-3")}
 			>
 				{actions}
 			</div>

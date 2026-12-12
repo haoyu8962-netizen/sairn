@@ -1,15 +1,13 @@
 import { useLingui } from "@lingui/react/macro";
-import { FALLBACK_VALUE_PLACEHOLDER } from "@/config/app";
 import type { OrderFeeQuote } from "@/domain/trade/order-fee-quote";
 import { getTwapRuntimeMinutes, getTwapSuborderSize } from "@/domain/trade/twap-details";
-import { cn } from "@/lib/cn";
 import { formatDuration, useNumberFormat } from "@/lib/format";
 import { type MarketKind, useSelectedMarketInfo } from "@/lib/hyperliquid";
 import { isPositive } from "@/lib/trade/numbers";
 import { formatOrderSummaryPrice, getOrderSummaryQuoteSymbol } from "@/lib/trade/order-summary-units";
 import { getTwapStopPriceLabel } from "@/lib/trade/twap-labels";
 import type { Side } from "@/lib/trade/types";
-import { OrderFeeSummaryValue } from "../components/order-fee-summary-value";
+import { formatOrderFeeSummary } from "../components/order-fee-summary-value";
 import { SummaryRow } from "../components/summary-row-view";
 
 interface Props {
@@ -53,33 +51,25 @@ export function TwapOrderSummary({
 	return (
 		<div className="flex min-w-0 flex-col">
 			<SummaryRow compact={compact} label={t`Runtime`}>
-				<span className={cn("whitespace-nowrap", minutes > 0 ? "" : "font-normal text-trading-panel-muted")}>
-					{minutes > 0 ? formatDuration(minutes, { locale }) : FALLBACK_VALUE_PLACEHOLDER}
-				</span>
+				{minutes > 0 ? formatDuration(minutes, { locale }) : null}
 			</SummaryRow>
 			<SummaryRow compact={compact} label={t`Size per Suborder`}>
-				<span className={cn("whitespace-nowrap", suborderSize ? "" : "font-normal text-trading-panel-muted")}>
-					{suborderSize
-						? `~${formatToken(suborderSize.toString(), { decimals: szDecimals ?? 0, symbol: baseToken })}`
-						: FALLBACK_VALUE_PLACEHOLDER}
-				</span>
+				{suborderSize
+					? `~${formatToken(suborderSize.toString(), { decimals: szDecimals ?? 0, symbol: baseToken })}`
+					: null}
 			</SummaryRow>
 			{isPositive(twapTriggerPriceNum) && (
 				<SummaryRow compact={compact} label={t`Trigger Price`}>
-					<span className="whitespace-nowrap">
-						{formatOrderSummaryPrice(twapTriggerPriceNum, quoteSymbol, priceOptions, numberFormat)}
-					</span>
+					{formatOrderSummaryPrice(twapTriggerPriceNum, quoteSymbol, priceOptions, numberFormat)}
 				</SummaryRow>
 			)}
 			{isPositive(twapStopPriceNum) && (
 				<SummaryRow compact={compact} label={stopPriceLabel}>
-					<span className="whitespace-nowrap">
-						{formatOrderSummaryPrice(twapStopPriceNum, quoteSymbol, priceOptions, numberFormat)}
-					</span>
+					{formatOrderSummaryPrice(twapStopPriceNum, quoteSymbol, priceOptions, numberFormat)}
 				</SummaryRow>
 			)}
 			<SummaryRow compact={compact} label={t`Fees`}>
-				<OrderFeeSummaryValue quote={feeQuote} />
+				{formatOrderFeeSummary(feeQuote, quoteSymbol, numberFormat)}
 			</SummaryRow>
 		</div>
 	);

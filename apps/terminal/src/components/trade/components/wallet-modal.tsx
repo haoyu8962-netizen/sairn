@@ -270,6 +270,7 @@ function MobileWalletChooser({
 								<Trans>Link Desktop Wallet</Trans>
 							</Button>
 						)}
+						{couldOfferPwaAtOpen && !showPwaEntry && <div aria-hidden="true" className="h-13 shrink-0" />}
 						{showPwaEntry && (
 							<Button
 								type="button"
