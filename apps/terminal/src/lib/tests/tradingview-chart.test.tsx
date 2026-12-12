@@ -2590,7 +2590,7 @@ describe("TradingViewChart", () => {
 		expect(widgetConstructor).toHaveBeenLastCalledWith(
 			expect.objectContaining({
 				locale: "fr",
-				numeric_formatting: { decimal_sign: ",", grouping_separator: " " },
+				numeric_formatting: { decimal_sign: ",", grouping_separator: "\u00a0" },
 				saved_data: savedState,
 			}),
 		);
@@ -2648,7 +2648,7 @@ describe("TradingViewChart", () => {
 		expect(widgetConstructor).toHaveBeenLastCalledWith(
 			expect.objectContaining({
 				locale: "fr",
-				numeric_formatting: { decimal_sign: ",", grouping_separator: " " },
+				numeric_formatting: { decimal_sign: ",", grouping_separator: "\u00a0" },
 			}),
 		);
 	});

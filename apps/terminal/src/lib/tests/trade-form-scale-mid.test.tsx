@@ -64,8 +64,8 @@ describe("TradeFormScale Mid controls", () => {
 		mocks.formatLocale = "fr-FR";
 		act(() => notifyNumberFormatChange());
 		expect(midButtons().map((button) => button.getAttribute("aria-label"))).toEqual([
-			"Use mid price 1 234,6",
-			"Use mid price 1 234,6",
+			"Use mid price 1\u00a0234,6",
+			"Use mid price 1\u00a0234,6",
 		]);
 		expect(container.textContent).toContain("0,01–100");
 		act(() => midButtons()[0]?.click());

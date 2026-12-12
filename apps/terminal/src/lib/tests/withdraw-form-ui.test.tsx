@@ -179,6 +179,20 @@ describe("WithdrawForm UI", () => {
 		},
 	);
 
+	it("keeps the retry slot in place, hidden and inert, while there is nothing to retry", async () => {
+		const props = await renderForm({ canSubmit: true, canRetryPrerequisites: false });
+		const slot = container.querySelector<HTMLButtonElement>('[data-withdraw-slot="retry"]');
+		expect(slot?.className).toContain("invisible");
+		expect(slot?.className.split(/\s+/u)).not.toContain("hidden");
+		expect(slot?.getAttribute("aria-hidden")).toBe("true");
+		expect(slot?.disabled).toBe(true);
+		await renderForm({ ...props, canSubmit: false, canRetryPrerequisites: true });
+		expect(container.querySelector('[data-withdraw-slot="retry"]')).toBe(slot);
+		expect(slot?.className).not.toContain("invisible");
+		expect(slot?.getAttribute("aria-hidden")).toBeNull();
+		expect(slot?.disabled).toBe(false);
+	});
+
 	it("offers a neutral retry for passive prerequisites and keeps its action label during refresh", async () => {
 		const props = await renderForm({ canSubmit: false, canRetryPrerequisites: true });
 		expect(container.querySelector('[role="alert"]')).toBeNull();

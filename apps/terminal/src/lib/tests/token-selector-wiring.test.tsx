@@ -899,7 +899,7 @@ describe("token selector wiring", () => {
 			"false",
 		]);
 		if (mobile) {
-			expect(mobileTableHeader?.className).toContain("grid-cols-[minmax(0,1fr)_74px_72px]");
+			expect(mobileTableHeader?.className).toContain("grid-cols-[minmax(0,1fr)_74px_75px]");
 			expect(mobileTableHeader?.className).toContain("min-[390px]:grid-cols-[minmax(0,1fr)_102px_84px]");
 		}
 

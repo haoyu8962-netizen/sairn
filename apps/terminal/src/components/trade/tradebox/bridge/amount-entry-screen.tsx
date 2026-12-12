@@ -8,9 +8,12 @@ import { cn } from "@/lib/cn";
 import { getBridgeMaxTokenAmount, getBridgeUsdShortcut, resolveBridgeTokenAmount } from "@/lib/lifi/bridge-amount";
 import type { BridgeToken } from "@/lib/lifi/use-balances";
 import { HyperCoreUsdcIcon } from "../hypercore-usdc-icon";
+import {
+	BRIDGE_USD_INPUT_PLACEHOLDER,
+	getBridgeUsdInputTextClass,
+	getBridgeUsdInputWidth,
+} from "./bridge-usd-input-size";
 import { TokenIcon } from "./shared-ui";
-
-const BRIDGE_USD_INPUT_WIDTH = "w-36";
 
 function getTokenAmountKey(token: BridgeToken): string {
 	return `${token.chainId}:${token.address}:${token.amount}:${token.decimals}:${token.priceUSD}`;
@@ -75,6 +78,7 @@ export function AmountEntryScreen({ token, initialUsd, initialIsMax = false, onB
 		? getBridgeMaxTokenAmount(token)
 		: resolveBridgeTokenAmount(usdInput, token);
 	const canContinue = resolvedTokenAmount !== null;
+	const amountTextClass = getBridgeUsdInputTextClass(usdInput);
 
 	function handleSubmit() {
 		if (!resolvedTokenAmount) return;
@@ -96,8 +100,8 @@ export function AmountEntryScreen({ token, initialUsd, initialIsMax = false, onB
 			</Button>
 
 			<div className="flex flex-col items-center gap-4 py-4">
-				<div className="flex items-baseline justify-center">
-					<span className="text-4xl font-semibold text-fg tabular-nums" aria-hidden="true">
+				<div className="flex max-w-full min-w-0 items-center justify-center" data-bridge-slot="usd-amount">
+					<span className={cn(amountTextClass, "font-semibold text-fg tabular-nums")} aria-hidden="true">
 						$
 					</span>
 					<input
@@ -113,10 +117,12 @@ export function AmountEntryScreen({ token, initialUsd, initialIsMax = false, onB
 						onDrop={clearMaxSelection}
 						onCompositionEnd={clearMaxSelection}
 						onChange={handleUsdChange}
-						placeholder="0.00"
+						placeholder={BRIDGE_USD_INPUT_PLACEHOLDER}
+						dir="ltr"
+						style={{ width: getBridgeUsdInputWidth(usdInput) }}
 						className={cn(
-							BRIDGE_USD_INPUT_WIDTH,
-							"rounded-8 border border-transparent bg-transparent text-center text-4xl font-semibold text-fg tabular-nums outline-none transition-[color,box-shadow,border-color] placeholder:text-fg-disabled focus-visible:border-stroke-focus focus-visible:ring-2 focus-visible:ring-stroke-focus/20",
+							amountTextClass,
+							"h-11 max-w-full min-w-0 rounded-8 border border-transparent bg-transparent text-center font-semibold text-fg tabular-nums outline-none transition-[color,box-shadow,border-color] placeholder:text-fg-disabled focus-visible:border-stroke-focus focus-visible:ring-2 focus-visible:ring-stroke-focus/20",
 						)}
 					/>
 				</div>

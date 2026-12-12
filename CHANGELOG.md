@@ -6,6 +6,15 @@ changes, not evidence that a build has been deployed or accepted on real devices
 
 ## Unreleased
 
+### Fixed
+
+- Position cards and the Reverse confirmation (UI audit 2026-12-07, batch 4): a phone position card with very
+  long values (nine-digit sizes and PNL, long market names) moves PNL to its own row instead of pushing PNL, the
+  share button and the arrow out of the card. The Reverse confirmation's button now takes the colour of the side it
+  opens (Buy / Long in the buy colour, Sell / Short in the sell colour) instead of always red; disabled, it keeps
+  the neutral disabled colours and no longer fades on hover or press, and on desktop a press fades no more than a
+  hover. Nothing about what these dialogs submit changed.
+
 ### Added
 
 - Sorting for phone positions: an icon at the start of the Positions filter row sorts the cards by PNL, ROE,
@@ -95,6 +104,16 @@ changes, not evidence that a build has been deployed or accepted on real devices
 
 ### Changed
 
+- The pull-request browser regressions (`Terminal Browser Tests`) run in four parallel jobs instead of two, because two
+  jobs had outgrown their 25-minute limit in local measurements; the jobs are named `Terminal browser regressions (1/4)`
+  to `(4/4)`. The account control stability suite runs in a separate job of the same workflow, in two parts named
+  `Account control stability regressions (1/2)` and `(2/2)`. Developer tooling only; nothing in the terminal changes.
+- The phone market bar lays out the market selector and the price side by side, as the official terminal does:
+  the selector no longer reaches under the price, so a tap anywhere on the selector opens it and the price and
+  24h change never sit under it. When room runs short the 24h change wraps below the price, a long USDC perp name
+  drops its `-USDC` (`FARTCOIN-USDC` shows `FARTCOIN`; `HYPE-USDC` and shorter names stay whole; spot and HIP-3
+  names never drop their quote), and a spot name that still does not fit is cut with an ellipsis. The full name
+  stays in the name's tooltip and in the market list. The price is never cut.
 - Website: the home page no longer features Anthropic (`io:ANTH`), which the exchange now lists as a stock
   perpetual rather than a Pre-IPO market; OpenAI is the only Pre-IPO market named in the hero. The website is
   served from a new hosting account after the previous one became unreachable on 2026-12-08.
@@ -261,6 +280,87 @@ changes, not evidence that a build has been deployed or accepted on real devices
 
 ### Fixed
 
+- With the `1 234,56` number format and the Arabic interface, numbers no longer read backwards in groups
+  (`10 000` drawn as `000 10`) in the order book, recent trades, balances, orders and the withdraw form: the
+  format now groups digits with a no-break space, which keeps a number in one piece in right-to-left text and has
+  the same width as the space it replaces. Copied numbers carry that no-break space instead of an ordinary space.
+- Order entry stays put and shows balances in full (2026-12-07 UI audit, batch 2): a long available balance is no
+  longer cut at its first digits on phones or squeezed by the position on desktop, the row wraps instead; the
+  desktop order button no longer jumps up when a reason for a disabled button appears (the reason now sits above
+  the button, with the other feedback); the TP/SL return unit and the typed return survive crossing the
+  1000/1001px layout switch (and only that: other ways of leaving the form still reset them, as before); a balance
+  update during a size-slider drag no longer moves the slider; the Swap entry beside the desktop balance no longer
+  makes that row taller; and the TWAP duration inputs wrap onto two rows instead of shrinking to a few pixels in
+  long translations.
+- Desktop panel resizing, disabled trading buttons and the phone position filters follow the terminal's own
+  styles again: while a panel is resized its outline is the theme's neutral fill instead of a red block, the
+  resize corner uses the theme's stroke colour, a disabled Buy, Sell or Connect button in the light theme shows
+  its label in muted dark ink (at least 4.5:1 instead of white text at about 1.5:1), disabled Buy, Sell and
+  restricted buttons no longer fade under the pointer or when pressed (which had dropped their label contrast in
+  both themes), and the phone position filter row no longer shows a native scrollbar.
+- Funds inputs and dialogs: a long amount no longer runs under the `Max: …` label or unit of the Withdraw,
+  close-size and margin fields. In the Withdraw form a Max label wider than half the field moves below the amount.
+  Elsewhere the field keeps its height, so any slider under it keeps its place; a unit is shortened with an ellipsis
+  only when the amount would otherwise keep less than about four digits, and then its full text is available as a
+  desktop tooltip (not on touch screens) and is read with the field, and pressing it still focuses the field (the market names of the repository samples, such as `SMALL2000` in a 320px
+  close dialog, stay whole). The Bridge amount field grows with the amount and steps its font down, so the leading
+  digits stay readable, also in Arabic, without moving the Continue button. The Withdraw and Deposit buttons no
+  longer jump when data fails or the funding address fails, and Bridge Confirm no longer jumps when a quote notice
+  appears over an existing quote. The pending funds-operation notification wraps its text but keeps the amount and
+  asset whole. The "Powered by LI.FI" credit is readable in the light theme.
+- Small layout fixes from the 2026-12-07 interface audit (batch 6): on phones the restricted-jurisdiction banner
+  uses smaller type and keeps its full text, so it pushes the page down about half as far (English at 320px: 144px
+  instead of 284px); the offline banner and its "Back online" notice take the same height, so the page moves only
+  when the banner appears and when it leaves; the PNL share dialog scrolls as a whole on short landscape screens
+  and its button labels wrap instead of overflowing, and the saved image draws a large ROE or PNL in a smaller
+  size, down to 12px, instead of cutting it off (at 12px a ROE row holds a sign, 33 grouped digits and `.9%`, a
+  PNL row a sign, 30 grouped digits, `.99` and ` USDC`; anything longer still ends in an ellipsis, as before); the Portfolio chart tooltip stays inside the chart and closes when keyboard focus
+  leaves it; the phone header's Settings button no longer takes taps meant for the language button at 320px; the
+  shared pagination buttons no longer submit a surrounding form and no longer share tap area with their neighbours.
+- Order summaries of a market quoted in another token (a HIP-3 market settled in USDH, a spot pair quoted in
+  USDH, 2026-12-07 UI audit, batch 7): the desktop summary's liquidation price and the Scale and TWAP prices on
+  both surfaces are no longer written as dollars, and the desktop order value and margin and the Scale order value
+  and margin are written in that token (`150,000.00 USDH`), as the phone summary already wrote them. USDC markets
+  keep their dollar format, and the estimated fee amount is still written in dollars. The phone summary of market,
+  limit and the four trigger orders still shows no fee row: the current documents disagree on whether it should,
+  so that waits for an operator decision.
+- Phone split order book: the `Total (unit)` heading may use the room the short `Price` heading leaves (the half
+  width less its 8px side insets, the 4px gap and the price heading), so it is no longer cut at 320px in Japanese,
+  Traditional Chinese, Turkish and Arabic with the USDC unit.
+- On a phone held sideways, the full-screen market selector now covers the left and right safe-area strips
+  (beside the notch) instead of leaving them transparent, so the page header and bottom navigation no longer show through;
+  the search field, close button and list keep clear of those strips as before. Portrait screens are unchanged.
+- In the phone market selector list, narrower than 390px, the last-price column is 3px wider (the two column gaps are
+  2px narrower each, 8 → 6px), so prices with ten characters such as `0.00000123` show their last digit.
+- Connection dialogs no longer move the button you are about to press when their state changes (2026-12-08):
+  on phones the wallet drawer decides whether to offer the PWA when it opens, so an install prompt that arrives
+  while it is open no longer pushes Email, WalletConnect and Link Desktop Wallet up (it is offered the next
+  time the drawer opens, and an offer whose prompt is used up disappears instead of staying as a dead button);
+  an unreadable QR shrinks the camera preview instead of pushing Start camera and Back down; an acceptance
+  failure in the terms dialog appears above the two acknowledgements, so they and the Confirm and Decline
+  buttons stay put; and a connection error keeps Establish Connection where it was, with Reset trading
+  connection appearing above it, while the connection dialog's error and its missing-connection notice now
+  appear above Stay Connected instead of below it. In the centred desktop dialogs (wider than 1000px) both
+  grow by the same height below their last control, so they get taller than before in an error state; phone
+  sheets, 1000px wide included, do not. Stay Connected and the close button of the connection dialog still
+  move, and Reset can land where Stay Connected was; a dialog that reaches its maximum height still scrolls.
+- Account tabs keep more of their controls in place (2026-12-08 UI audit, batch 15): ticking open orders no longer
+  slides the Type and Direction filters sideways (the selection count and Cancel selected now appear after the order
+  count and before the filters); the phone Portfolio Transfers tab keeps Export CSV at the top of the tab while the
+  history loads, fails, is empty or arrives, instead of jumping from the bottom to the top (the "No deposits or
+  withdrawals found." notice sits about 44px lower, under the title row, and the record count shows only while the
+  records are listed); and the open-orders Direction column shows labels such as `Close Short` in full in every
+  language by wrapping them to a second line inside the unchanged 60px column and row (English, Japanese,
+  Vietnamese, Indonesian, Spanish, Portuguese, French, Turkish, Russian and Arabic), with every column width unchanged.
+  Keyboard focus in the open-orders toolbar still goes Type, Direction, Cancel selected, Cancel all, so after the
+  filters it moves back to Cancel selected, which now sits before them. Still open: with rows selected the toolbar
+  grows into the account tab strip, so Cancel selected can take the place of an account tab, and at the narrowest
+  account table it does not fit; the phone Account view's Deposit / Withdraw still move when the Perps ↔ Spot or
+  Bridge row appears. Both wait for a design decision.
+- The not-found page for a missing file and the "Something went wrong" page shown when the terminal cannot
+  start now follow the light theme: with the light theme chosen in Settings they are white with dark text
+  instead of the dark canvas. As in the terminal, the system light or dark setting does not change them, and
+  the dark theme keeps their previous colours.
 - The PNL share dialog no longer shows a thin rectangular frame around the share card and its buttons.
 - The PNL share card shows long entry and mark prices in full where they fit: the saved image divides the row by
   the width each price needs instead of two fixed columns, and the desktop preview leaves the two prices more room.

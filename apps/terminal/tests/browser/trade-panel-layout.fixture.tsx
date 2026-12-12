@@ -6,7 +6,6 @@ import { OrderSummary } from "@/components/trade/tradebox/order-summary";
 import { TradePanelBodyView } from "@/components/trade/tradebox/trade-panel-body-view";
 import { buildOrderFeeQuote } from "@/domain/trade/order-fee-quote";
 import { createI18nRoot } from "@/lib/tests/harness/react";
-import "react-grid-layout/css/styles.css";
 import "./mobile-orderbook-cls.css";
 import "./desktop-grid-layout.css";
 

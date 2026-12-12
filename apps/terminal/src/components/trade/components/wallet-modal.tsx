@@ -99,6 +99,8 @@ function MobileWalletChooser({
 	const { reconnectWallet, walletsReady, isReconnecting } = useReconnectWallet();
 	const { capability: pwaCapability, promptInstall } = usePwaInstall();
 	const canOfferPwa = pwaCapability === "browser-prompt" || pwaCapability === "ios-instructions";
+	const [couldOfferPwaAtOpen] = useState(canOfferPwa);
+	const showPwaEntry = couldOfferPwaAtOpen && canOfferPwa;
 
 	useEffect(() => {
 		if (!open) {
@@ -268,7 +270,7 @@ function MobileWalletChooser({
 								<Trans>Link Desktop Wallet</Trans>
 							</Button>
 						)}
-						{canOfferPwa && (
+						{showPwaEntry && (
 							<Button
 								type="button"
 								variant="ghost"

@@ -388,10 +388,8 @@ describe("positions table visual contract", () => {
 	it("uses the official mobile disclosure card structure without internal cell dividers", () => {
 		expect(MOBILE_POSITION_CARD_SOURCE).toContain("<MobileDisclosureHeader");
 		expect(MOBILE_POSITION_CARD_SOURCE).toContain("grid-cols-3");
-		expect(MOBILE_POSITION_CARD_SOURCE).toContain("grid-cols-[minmax(min-content,1fr)_minmax(min-content,1fr)_16px]");
-		expect(MOBILE_POSITION_CARD_SOURCE).toContain(
-			"@position-card-one-row/position-card:grid-cols-[minmax(min-content,1fr)_minmax(min-content,1fr)_minmax(min-content,1.25fr)_16px]",
-		);
+		expect(MOBILE_POSITION_CARD_SOURCE).toContain('const MOBILE_POSITION_COLUMN_CLASS = "min-w-min basis-0 grow";');
+		expect(MOBILE_POSITION_CARD_SOURCE).toContain("@position-card-one-row/position-card:grow-[1.25]");
 		expect(MOBILE_POSITION_CARD_SOURCE).toContain("rounded-[14px]");
 		expect(MOBILE_POSITION_CARD_SOURCE).toContain("border-market-close-stroke-card");
 		expect(MOBILE_POSITION_CARD_SOURCE).toContain("bg-surface");

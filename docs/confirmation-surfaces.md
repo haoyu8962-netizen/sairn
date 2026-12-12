@@ -156,6 +156,35 @@ pnpm --dir apps/terminal exec vitest run \
 - **「平仓中」只属于发起的身份。** 行和卡片的平仓中状态（`usePendingPositionMarketCloseAssetId`）只在当前 owner 与网络等于发起会话的 owner 与网络时返回资产，另一个账户同 `assetId` 的行不再显示为平仓中（点击仍会被忽略并得到上一条通知）。
 - **后台市价平仓不再占住全局弹窗。** 市价平仓会话与普通全局弹窗分开存放，只有确认弹窗可见（`presentation === "confirmation"`）时它才是当前弹窗；确认后（`dismissed`）或直提（`direct`）的会话在后台执行期间，充值、设置、Swap、发送、划转、手机同步与 Cmd+K 照常打开。直提打开不会关闭已经打开的资金弹窗，只有确认弹窗打开时才替换普通弹窗。每次开窗有自己的序号，资金弹窗「仍在关闭自己那一次开窗」的判断不会与市价平仓的开窗相等。交易引导自动打开的充值也可能在后台平仓期间出现。取代 ADR 0014「对账期间市价平仓会话仍占用全局弹窗槽位」这一后果（`position-market-close-session.test.tsx`、`global-modals-market-close-legal.test.tsx`）。
 
+## 反手按新方向着色；提示推移确认按钮待决定（2026-12-07）
+
+状态：已实施、未发布（分支 `fix/ui-audit-b4-position-card-reverse`，任务记录 [`2026-12-07-ui-audit-b4-position-card-reverse`](work-memory/sessions/2026-12-07-ui-audit-b4-position-card-reverse.md)）。只改展示：确认控件的名称、可用条件、提交值、上界与提交时机都不变。
+
+- **反手确认按钮按新方向着色。** 与官方终端和下单确认一致：转为多（`Buy / Long`）用买入色，转为空（`Sell / Short`）用卖出色，取自下单按钮同一组变体（`getTradingCtaClass` / `getTradingCtaIntent`，`lib/ui/position-reverse-cta.ts` 选择变体）；原来固定为危险色。桌面（≥1001px）可用态按压与悬停同为 0.9 透明度（`min-[1001px]:active:not-data-disabled:!opacity-90`，只加在反手这一个按钮上），恢复基线「按压不比悬停更淡」；共享买卖 CTA（含下单确认按钮）桌面按压仍为 0.8，那是基线已有问题，不在本批修。`.claude/rules/style-ui-guide.md` 的 Button states 一般规则不允许在填充按钮上再叠加整按钮透明度类；这条按压类是有理由的局部例外：它只为保持基线「按压与悬停同为 0.9」的表现，共享买卖 CTA 仍用透明度表达悬停与按压（基线已有），等设计决定后一并改成状态色。禁用时两个方向都保持基线的中性禁用色（`bg-market-close-danger-disabled`、`text-market-close-muted`），悬停与按压不再变淡（`data-disabled:hover:!opacity-100`、`data-disabled:active:!opacity-100`），所以亮、暗两主题下静止、悬停、按压三态的对比度都不低于基线（基线禁用时按压会变淡）。名称仍是静态动词，`!transition-none` 保留。
+- **提示推移确认按钮（待运营方决定）。** 居中的桌面弹层正文多出高度 h 时，确认按钮下移 h/2；手机抽屉贴底，按钮不动、标题上移。2026-12-07 实测：反手出现对象变化提示时按钮下移 38.5px，市价平仓 39.5px，限价平仓 29.75px（1440/1100/1001）；现货兑换出现部分成交提示时 Swap 按钮下移 33px（1440 与 390 都是居中弹层）。曾尝试两种稳定按钮的做法，都违反「不隐藏基线信息、常态不比基线高」的原则，已撤回、恢复基线：反手让提示占用强平价说明的位置（提示出现时说明被视觉隐藏）；现货兑换把警告叠进一个常驻槽位、一次只显示一条（同时成立的「最低金额」与「只能部分成交」、「余额不足」与「无流动性」只剩一条，常驻空槽在 390×450 把 Swap 按钮推出可视区）。要稳定按钮，只能为提示预留常驻空间或换位置，需要设计决定。
+- **TP/SL 大额滑点提示**按其归属文档（[TP/SL 大额滑点提示](position-tpsl-slippage-warning.md) 第 6 节）放在滚动正文末尾，1440×900 与 390×844 下初始位于可视范围外（九点命中 0/9）；改位置要先改该文档，未改。
+- **回归。** `position-reverse-cta.test.ts` 枚举两个方向的配色；`position-reverse-confirmation-modal.test.tsx` 渲染真实弹窗，断言两个方向的变体与语义 `intent`、桌面按压类、禁用态类与悬停/按压守卫、提示出现时强平价说明仍可见（说明及其子元素都没有 `hidden`、`aria-hidden`，没有 `invisible` / `hidden` / `sr-only` / `opacity-0` / `text-transparent` 类；内联样式按属性名逐条读，不得有 `visibility`、`display`、`opacity`、`color`、`-webkit-text-fill-color`、`filter`、`clip-path`，`background-color` 等其它属性不受影响）、提示不参与能否提交；`spot-swap-modal.test.tsx` 断言「最低金额 + 只能部分成交」「余额不足 + 无流动性」「地区受限 + 只能部分成交」三组都同时显示，且警告及其祖先没有内联隐藏（「祖先没有内联隐藏」这一项只在「地区受限 + 只能部分成交」这一组上跑）。浏览器（`test:browser:locale-dialogs`，Chromium，脚本改数据，协议 `hover()` / `mouse.down()`，从不点击确认）：
+  - 反手在 1440、1100、1001、390 宽，en、ar、ru，经真实设置存储设定的深浅两种主题下，两个方向都读：多转空（BTC）与空转多（kPEPE）。每格先断言根类与弹窗表面色，再读按钮的实际填充色；静止、悬停、按压三态的对比度按计算出的填充与文字合成到弹窗表面，再乘上按钮与整条祖先链的透明度，并断言按钮与整条祖先链的 `filter` 都是 `none`、`mix-blend-mode` 都是 `normal`（`backdrop-filter` 不计），因为滤镜与混合模式能让按钮变淡而计算透明度仍是 1。断言：桌面可用态按压不低于悬停，亮色按压不低于基线 4.398:1；两个方向都由仓位变化触发禁用，三态都不低于基线静止值（亮 3.780:1；暗色浮点合成为 8.266:1，同一 Canvas 方法回读为 8.235:1，断言用后者；基线值在 `35cb02cbd` 的组件上量得）。三种对象变化提示（数量变化、方向变化、仓位已平）依次出现时，提示与强平价说明都过下面「提示文字可见检查」表里的文字级读取，再断言两者都在首屏九点命中 9/9；可用态的强平价说明也过同一读取。「首屏」指弹窗入场动画结束后、没有主动滚动弹窗时的位置。
+  - Swap 在 1440×900、390×844、390×450，深浅两种主题，英文，三组组合下：先在任何滚动之前一次读完全部警告——`checkVisibility`（含 visibility 与 opacity）为真、盒非空、过下面「提示文字可见检查」表里的文字级读取、首屏九点命中，并记录读数时警告所在祖先链（弹窗的滚动链与文档）上没有已滚动的元素；然后逐条滚动进视野，断言九点命中 9/9。1440×900 与 390×844 另断言首屏 9/9，且文字不越出滚动容器（见表）；390×450 只断言滚动后可达，不比滚动容器，因为基线弹窗在这个高度本来就要滚动。夹具只为断言接入（盘口深度、地区受限由 URL 与窗口钩子注入），`spot-swap-modal.tsx` 与基线逐字节相同。
+  - **提示文字可见检查**（`locale-dialogs.pw.ts` 的 `installTextReader`，三类文字共用同一个文字级读取）。这是样式级的保守检查，不是像素证明：它只断言下表列出的样式与几何读数，不断言文字在屏幕上的实际观感。
+
+    | 项 | 内容 |
+    | --- | --- |
+    | 作用的文字 | Swap 每条应出现的警告；反手的对象变化提示（`role="alert"`）；反手的强平价说明（`role="note"`） |
+    | 读取起点 | 每个文本节点自己的父元素，逐层向上。`visibility`、`filter`、`clip-path`、`mix-blend-mode` 与透明度读到根元素；行数截断、省略号与溢出几何只读到 `body` 之前，`body` 与 `html` 不查（弹窗打开时滚动锁会裁 `body`），所以 `body` 上的 `text-overflow: ellipsis` 不会被发现 |
+    | 行数截断与省略号 | 从文字父元素到 `body` 之前的任一元素有 `-webkit-line-clamp` 或 `text-overflow: ellipsis` 即失败 |
+    | 按轴的溢出裁切 | 横纵两轴分开判断；`hidden` / `clip` 的祖先按 padding box（去掉边框）判界，字符 Range 越出 0.5px 即失败；文字所在主体之内的元素在会裁切的轴上内容溢出也失败（判定条件是 `scrollWidth/Height > clientWidth/Height + 1`，1px 容差，与字符 Range 的 0.5px 容差分开）；`overflow-clip-margin` 不支持，只在读到的 `hidden` / `clip` 轴上出现非 `0px` 值时失败 |
+    | `visibility` | 链上任一层计算值不是 `visible` 即失败 |
+    | `filter` | 链上任一层不是 `none` 即失败（有意的代价：不会让文字消失的滤镜也算失败） |
+    | `clip-path` | 链上任一层不是 `none` 即失败（同样的保守口径） |
+    | `mix-blend-mode` | 链上任一层不是 `normal` 即失败（同样的保守口径；第五轮提交曾漏掉这一项，第六轮补回） |
+    | 透明度乘积与字形填色 | 计算出的 `-webkit-text-fill-color` 的 alpha（未设置时等于 `color`）乘以从父元素起的透明度乘积，取所有文本节点中最低的一个，用未舍入的乘积比较，不低于 0.5（终端最淡的文字色 alpha 为 0.6–0.78；报错信息里的三位小数只供阅读）。这是一个门槛，不再要求满透明度：旧的外盒检查要求提示与说明的透明度乘积为 1，现在只加 `opacity: .9` 是通过的，这是有意的取舍 |
+    | 首屏不越出滚动容器 | 只在 Swap 的 1440×900 与 390×844：字符 Range 不越出 `auto` / `scroll` 祖先的 padding box 0.5px 以上 |
+    | 采样 | 反手：1440、1100、1001、390 宽 × en、ar、ru × 深浅两种主题，两个方向的可用态说明，加三种提示各自出现时的提示与说明。Swap：1440×900、390×844、390×450 × 英文 × 深浅两种主题 × 三组组合。只在 macOS 本机 Chromium 上跑 |
+    | 不覆盖 | `mask`、`transform`、`font-size: 0`、`text-indent`、文字色与底色相同、九点命中测不到的遮挡、`overflow-clip-margin` 的非零值（只会直接失败，不按它计算边界）、其它浏览器引擎（WebKit、Firefox） |
+  - 源码契约不覆盖、由浏览器断言兜底：样式表按 `[data-reverse-cta="buy"]` 覆盖可用态填充，由反手用例的「实际填充色」断言拦下。仓位卡头部与盈亏列的类现在由 `mobile-position-card-header-contract` 按完整白名单比对（`dark:[flex-wrap:nowrap]!` 这类任意属性也会被拒），契约同时用 TypeScript 语法树读源码（不用正则）：文件里唯一的 `MobileDisclosureHeader` 起始标签的全部属性里没有展开属性、`className` 正好是 `MOBILE_POSITION_HEADER_GRID_CLASS` 这个标识符（没有 `cn()` 包裹），盈亏列同样正好绑定自己的常量，两个常量的初始化值都是单个字符串字面量（不允许拼接、模板或函数调用）且各只被引用一次，`MobileDisclosureHeader` 以原名具名导入、导入路径解析到 `components/trade/mobile/mobile-disclosure-header.tsx`；读不懂的写法直接失败，同义的内联回调等其它属性改动不影响它；`account-tables` 长数据用例继续兜底。契约不读 `MobileDisclosureHeader` 自己合并进来的类，那部分只由浏览器用例看到。
+  - 已知采样边界（不补测试）：桌面按压只在 1001、1100、1440 宽采样，只在其间某段宽度（例如 1020–1050px）生效的规则可以让按压回退而不被发现（复审在 1024px 读到 3.807）；≤1000px 触摸视口的按压没有设门槛（把按压改成 0.65 不会变红），第二轮复审量到那里优于基线。
+
 ## 普通入口只减仓补充（2026-09-21）
 
 本次修复为普通入口只减仓增加 `sizeForOrder` 确认来源：显示和发送使用相同基础币字符串，百分比/单位转换不会经金额舍入反算增减承诺量。提交守卫对最新仓位重新判断，原确认数量超出最新容量时拒绝而不静默缩单，仓位增长不扩单。此补充仅声明只减仓数量链路，不将其他尚未核对确认面的状态升级为已验收。

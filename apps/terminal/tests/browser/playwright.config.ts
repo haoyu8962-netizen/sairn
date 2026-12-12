@@ -10,6 +10,7 @@ export default defineConfig({
 	testIgnore: [
 		"user-menu-recovery.pw.ts",
 		"mobile-trade-all-orders.pw.ts",
+		"order-entry-stability.pw.ts",
 		"reduce-only.pw.ts",
 		"desktop-order-entry-layout.pw.ts",
 		"account-actions.pw.ts",
@@ -19,6 +20,9 @@ export default defineConfig({
 		"brand-surfaces.pw.ts",
 		"mobile-history-cards.pw.ts",
 		"account-tables.pw.ts",
+		"account-tables-scrollbar.pw.ts",
+		"trade-cta-real-panel.pw.ts",
+		"low-risk-layout.pw.ts",
 	],
 	outputDir: fileURLToPath(new URL("../../test-results/shared-browser", import.meta.url)),
 	fullyParallel: false,

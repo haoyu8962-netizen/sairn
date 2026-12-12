@@ -117,7 +117,7 @@ export function TradeFormTwap({
 		triggerDirection === "above" ? aboveTriggerHint : triggerDirection === "below" ? belowTriggerHint : "";
 	const hoursLabel = t`Hour(s)`;
 	const minutesLabel = t`Minute(s)`;
-	const durationFrameClass = cn(twapFrameClass, compact && compactFrameClass, desktop && "h-9 px-2.5");
+	const durationFrameClass = cn(twapFrameClass, "min-w-min", compact && compactFrameClass, desktop && "h-9 px-2.5");
 	const durationTextClass = cn(durationLabelClass, (compact || desktop) && compactDurationLabelClass);
 	const priceFieldClass = cn(priceFrameClass, compact && compactFrameClass, desktop && "h-9");
 	const priceTextClass = cn(priceLabelClass, (compact || desktop) && compactPriceLabelClass);
@@ -159,7 +159,7 @@ export function TradeFormTwap({
 		<div data-slot="trade-twap-fields" className="flex min-w-0 flex-col gap-2">
 			<div className="flex flex-col gap-1.5">
 				<span className={labelClass}>{t`Running Time (${TWAP_MINUTES_MIN}m - ${DAYS_MAX}d)`}</span>
-				<div className="flex gap-2">
+				<div className="flex flex-wrap gap-2">
 					<div
 						className={cn(durationFrameClass, hoursInvalid && tradingInputFrameErrorClass, disabled && "opacity-50")}
 					>
@@ -174,7 +174,7 @@ export function TradeFormTwap({
 							allowDecimals={false}
 							min={0}
 							max={TWAP_HOURS_MAX}
-							className={fieldInputClass}
+							className={cn(fieldInputClass, "min-w-8")}
 							disabled={disabled}
 							mobileSafe={mobileSafe}
 						/>
@@ -197,7 +197,7 @@ export function TradeFormTwap({
 							allowDecimals={false}
 							min={0}
 							max={TWAP_MINUTES_PER_INPUT_MAX}
-							className={fieldInputClass}
+							className={cn(fieldInputClass, "min-w-8")}
 							disabled={disabled || minutesLocked}
 							readOnly={minutesLocked}
 							mobileSafe={mobileSafe}

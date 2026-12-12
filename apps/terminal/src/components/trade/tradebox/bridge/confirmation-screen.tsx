@@ -10,7 +10,7 @@ import {
 } from "@phosphor-icons/react";
 import { Button } from "@sairn/ui";
 import Big from "big.js";
-import { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
+import { type ReactNode, useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
 import { InfoRow, InfoRowGroup } from "@/components/ui/info-row";
 import { TOUCH_PRESS_CLASS } from "@/components/ui/touch-press";
@@ -146,24 +146,7 @@ export function ConfirmationScreen({ token, tokenAmount, address, onBack, onConf
 		}
 	}
 
-	const noticeContent = (() => {
-		switch (notice) {
-			case "expired":
-				return <Trans>Quote expired. Refresh it before confirming.</Trans>;
-			case "refresh-error":
-				return <Trans>Quote refresh failed. Try again before confirming.</Trans>;
-			case "updated":
-				return <Trans>Quote updated. Review the new amount before confirming.</Trans>;
-			case "amount-too-low":
-				return <Trans>Amount is too low for the available bridge routes.</Trans>;
-			case "fees-exceed-amount":
-				return <Trans>Fees are higher than the bridge amount.</Trans>;
-			case "unavailable":
-				return <Trans>No route available. Try a different amount or asset.</Trans>;
-			default:
-				return null;
-		}
-	})();
+	const noticeContent = notice ? renderQuoteNotice(notice) : null;
 	const confirmButtonContent = (() => {
 		if (quoteLoading || isConfirming) {
 			return (
@@ -296,13 +279,15 @@ export function ConfirmationScreen({ token, tokenAmount, address, onBack, onConf
 			) : null}
 
 			<div className="mt-auto">
-				<div id={noticeId} aria-live="polite" aria-atomic="true">
-					{noticeContent ? (
-						<div className="mb-3 flex items-center gap-2 rounded-16 border border-stroke-error-weak bg-error-soft p-2.5">
-							<WarningCircleIcon className="size-4 shrink-0 text-error" aria-hidden="true" />
-							<span className="text-xs text-error">{noticeContent}</span>
-						</div>
-					) : null}
+				<div className="grid" data-bridge-slot="quote-notice">
+					{QUOTE_FEEDBACK_KINDS.filter((kind) => kind !== notice).map((kind) => (
+						<QuoteNoticeBox key={kind} reserved>
+							{renderQuoteNotice(kind)}
+						</QuoteNoticeBox>
+					))}
+					<div id={noticeId} aria-live="polite" aria-atomic="true" className="col-start-1 row-start-1 grid">
+						{noticeContent ? <QuoteNoticeBox>{noticeContent}</QuoteNoticeBox> : null}
+					</div>
 				</div>
 
 				<Button
@@ -317,6 +302,48 @@ export function ConfirmationScreen({ token, tokenAmount, address, onBack, onConf
 					{confirmButtonContent}
 				</Button>
 			</div>
+		</div>
+	);
+}
+
+const QUOTE_FEEDBACK_KINDS: readonly QuoteFeedback[] = [
+	"expired",
+	"refresh-error",
+	"updated",
+	"amount-too-low",
+	"fees-exceed-amount",
+	"unavailable",
+];
+
+function renderQuoteNotice(kind: QuoteFeedback) {
+	switch (kind) {
+		case "expired":
+			return <Trans>Quote expired. Refresh it before confirming.</Trans>;
+		case "refresh-error":
+			return <Trans>Quote refresh failed. Try again before confirming.</Trans>;
+		case "updated":
+			return <Trans>Quote updated. Review the new amount before confirming.</Trans>;
+		case "amount-too-low":
+			return <Trans>Amount is too low for the available bridge routes.</Trans>;
+		case "fees-exceed-amount":
+			return <Trans>Fees are higher than the bridge amount.</Trans>;
+		case "unavailable":
+			return <Trans>No route available. Try a different amount or asset.</Trans>;
+	}
+}
+
+function QuoteNoticeBox({ children, reserved = false }: { children: ReactNode; reserved?: boolean }) {
+	return (
+		<div
+			className={cn(
+				"col-start-1 row-start-1 mb-3 flex items-center gap-2 rounded-16 border border-stroke-error-weak bg-error-soft p-2.5",
+				reserved && "invisible",
+			)}
+			aria-hidden={reserved ? true : undefined}
+			data-bridge-notice={reserved ? "reserved" : "current"}
+		>
+			<WarningCircleIcon className="size-4 shrink-0 text-error" aria-hidden="true" />
+			<span className="text-xs text-error">{children}</span>
 		</div>
 	);
 }

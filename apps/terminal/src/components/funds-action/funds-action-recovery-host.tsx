@@ -67,9 +67,11 @@ export function FundsActionRecoveryHost() {
 						<p className="text-xs font-bold text-fg">
 							<Trans>Pending funds operation</Trans>
 						</p>
-						<p className="truncate text-2xs text-fg-muted">
-							<FundsActionLabel marker={activeMarker} /> · {formatDecimalString(activeMarker.displayAmount)}{" "}
-							{activeMarker.asset}
+						<p className="text-2xs text-fg-muted" data-funds-recovery-slot="summary">
+							<FundsActionLabel marker={activeMarker} /> ·{" "}
+							<bdi dir="ltr" className="whitespace-nowrap" data-funds-recovery-slot="amount">
+								{formatDecimalString(activeMarker.displayAmount)} {activeMarker.asset}
+							</bdi>
 						</p>
 					</div>
 					<Button size="xs" variant="outline" intent="neutral" onClick={() => setDetailsOpen(true)}>
@@ -203,7 +205,7 @@ function CorruptMarkerRecovery() {
 						<p className="text-xs font-bold text-fg">
 							<Trans>Funds operation record unreadable</Trans>
 						</p>
-						<p className="truncate text-2xs text-fg-muted">
+						<p className="text-2xs text-fg-muted" data-funds-recovery-slot="summary">
 							<Trans>New funds actions are locked until this record is resolved.</Trans>
 						</p>
 					</div>

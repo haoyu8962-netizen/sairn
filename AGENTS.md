@@ -72,6 +72,7 @@ This file contains durable project instructions for coding agents. Read `agent.m
 - Offer Link Desktop only behind its fail-closed feature flag. Email login and the Ethereum-only Privy wallet directory remain the ordinary mobile connection paths; authenticated sessions use the explicit reconnect path.
 - The desktop Link mobile device entry is the header QR icon alone: rendered only for an exact-owner session with the pairing flag on, kept visible at compact widths, and opening the single modal instance that the user menu hosts. The dialog has one instruction, one warning and one action, and never signs a builder fee: while the owner has not activated trading (builder fee definitively unapproved) the action stays disabled with one explanation to deposit and place a first order on desktop, and a fresh check before the Mobile Agent is signed fails closed; the warning says that approving again replaces the linked phone's Mobile Agent, which shares the official terminal's `Mobile QR` name so both apps use one named slot, and the API wallet page removes it. When a current `extraAgents` snapshot shows every documented named slot taken and none is `Mobile QR`, the dialog lists them and links to the API wallet page before signing, without blocking the approval. The phone shows agent-only funds and owner-only actions disabled with a single desktop-required reason instead of hiding them, and an Agent-only session never offers Enable for an approval it cannot sign (ADR 0039).
 - Show PWA installation only when a real browser install prompt or supported iOS instructions exist; a captured prompt is single-use, and wide desktop `beforeinstallprompt` behavior stays browser-owned.
+- A state change inside an open connection dialog (an install prompt arriving, a QR read, a terms or connection error) does not move the control the user may be about to press: the wallet drawer decides its PWA entry when it opens, and the measured surfaces, their method and what stays unguaranteed are in `.claude/rules/style-ui-guide.md` (State changes inside an open dialog) and `docs/layout-integrity.md`; `apps/terminal/tests/browser/connection-dialog-shift.e2e.ts` measures them (its own config, run in CI by `slider-browser.yml`).
 
 ## Mobile data presentation contract
 
@@ -89,7 +90,11 @@ This file contains durable project instructions for coding agents. Read `agent.m
 - TradingView runs in an iframe and cannot inherit application tokens; `docs/runtime-guardrails.md` §4 owns its theme stylesheet rules, including the canvas-colored chart chrome with outlined dialogs, menus and tooltips, the remaining `#1D1E26` raised fills and the single theme-aware stylesheet.
 - TradingView price precision comes from market metadata under Hyperliquid's tick rules, never from the digits of a price string, and a price crossing a power of ten never rebuilds the widget; `docs/runtime-guardrails.md` §4 and ADR 0035 own the rule and its tradeoffs.
 - Keep theme colors in shared tokens or existing style abstractions instead of scattering new literals.
+- Third-party stylesheets enter the `vendor` cascade layer (declared between `base` and `components`) so their ordinary declarations rank below the application's `components` and `utilities` layers (`!important` declarations rank the other way); a scrollbar is hidden only with `[scrollbar-width:none] [&::-webkit-scrollbar]:hidden` or a utility a stylesheet defines; trading CTAs given the `disabled` prop keep their labels at 4.5:1 on their fills in both themes at rest, under hover and while pressed, measured over `bg-surface` and `bg-modal` (`.claude/rules/design-tokens.md`: Third-party stylesheets, Scrollbar utilities, Market / Trading Extensions; `third-party-css-layer-contract`, `trading-cta-disabled-contrast-contract`).
+- The phone market selector sheet covers the whole viewport width; the landscape safe area is the physical left and right padding of its surface (`TOKEN_SELECTOR_MOBILE_SHEET_CLASS`), never an inset of the sheet, so the page cannot show through beside it. The phone market list header and rows share `MOBILE_MARKET_TABLE_GRID_CLASS`. The phone market bar follows the official terminal (operator decision of 2026-12-08): the selector trigger and the price are side-by-side boxes that never overlap, the 24h change wraps below the price, and only a main-dex USDC perp name longer than `MOBILE_COMPACT_NAME_MAX_LENGTH` drops its `-USDC` (`shouldHideMobileQuoteSuffix`; spot and HIP-3 names keep their quote under `docs/spot-market-names.md`); a spot name that still does not fit is cut with an ellipsis, which waits for the operator. How the list lays out the worst names and prices of the data envelope waits for the operator; `docs/layout-integrity.md` (手机行情栏、选币列表与选币抽屉) holds the envelope, the guarantees and the measured options.
 - Loading placeholders never redraw the layout they stand in for: use a blank busy region, a neutral spinner or geometry taken from the same source as the content; a chunk fallback either claims no dialog chrome or, as the deposit dialog does, keeps the one shell mounted by its host while only the body loads lazily, so the dialog never remounts around the loaded content (`.claude/rules/style-ui-guide.md`, Loading placeholders; `loading-placeholder-contract.test.ts`, `deposit-modal-host.test.tsx`).
+- A number field's suffix or Max label takes part in layout: `NumberInput` measures it and keeps the field height fixed unless a caller registered in `input-suffix-layout-contract.test.ts` opts into `suffixOverflow="stack"` (never a form with a slider); no fixed `pr-*`, inline style or spread on a field with a suffix. The Withdraw and Deposit controls and Bridge Confirm do not move for the state changes listed in `.claude/rules/style-ui-guide.md` (Input suffixes and funds-dialog states), which also lists the ones that still do.
+- Adjacent controls never share hit area, and a status banner at the top of a page changes state in its own slot; the restricted-jurisdiction banner shows its whole text and is made compact on phones by smaller type, line height, spacing, padding and icon (`.claude/rules/style-ui-guide.md`, Hit areas and banner slots; `low-risk-layout.pw.ts`).
 - Dashboard surfaces, the cards inside them and dialog notices follow the corner tiers in `.claude/rules/style-ui-guide.md` (Dashboard page gutters, Dialog content blocks). `dashboard-surface-radius-contract.test.ts` and `dialog-notice-radius-contract.test.ts` enforce them with explicit exception lists; a new visual rule follows the same pattern (Checking a visual rule).
 
 ## Order book contract
@@ -102,6 +107,7 @@ This file contains durable project instructions for coding agents. Read `agent.m
 - Level pulses and quantity feedback are one-shot and purely presentational. Initial snapshots, empty-side recovery, cache, stale/error recovery, visibility and view changes stay quiet; the shared persisted `animateOrderbook` setting and system reduced motion may only suppress feedback, never geometry, row keys or subscriptions.
 - Reset pulse baselines and size-change comparison state whenever network, market, grouping or actual feed identity changes, so stale values cannot flash after switching context.
 - Preserve WebSocket `px` and `sz` values as decimal strings. Use Big.js outside React components for cumulative base size and cumulative quote notional; quote `Total` is the running sum of each level's `size * price`, not cumulative base size multiplied by the current row price. In the mobile split layout `Total` is static data — never animate or color it from the individual level `size`.
+- Price, size and total text never overlap, leave its row or get cut within the long-value envelope at the widths `docs/orderbook-layout.md` (长数值包络) guarantees; overlaps measured outside the guarantee are pinned, with their cause, in `ENVELOPE_PENDING` / `PHONE_ENVELOPE_PENDING` of `tests/browser/orderbook-layout.pw.ts`, and combinations the tests do not check are listed in that document as not checked. Desktop rows keep 12px numerals and 8px insets at every width, as on the official terminal (operator decision of 2026-12-08, `docs/orderbook-layout.md`); the desktop and split books show sizes and totals in full and never truncate a price (ADR 0046 decision 5), while the phone compact book keeps its documented exception of fewer decimals and compact notation (decision 6).
 
 ## WebSocket recovery contract
 
@@ -131,6 +137,7 @@ This file contains durable project instructions for coding agents. Read `agent.m
 - The chart receives `numeric_formatting` at creation and follows a setting change through the same state-preserving rebuild as a locale change; a number-format change never reloads the page.
 - Outside the history tables (next rule), a market price shows the official terminal's decimals with its trailing zeros kept, and a value the terminal writes into a price, size or Max field keeps its decimals the same way; submissions still send the canonical trimmed strings, and edits compare values numerically (`docs/number-format-setting.md` rule 12, which owns the rule and its deliberate deviations).
 - History tables and their CSV exports follow `docs/trading-toolbar-redesign.md` (History values): prices at the market's protocol decimals, a liquidation label only for the account's own or a protocol liquidation, HIP-3 amounts in their collateral, ledger rows classified by HyperCore system address, and exported numbers exactly as the exchange sent them.
+- No grouping or decimal separator may split a number into two digit runs in right-to-left text: each one is a character of bidirectional class CS that the application font draws (`,`, `.`, or the no-break space U+00A0 for `1 234,56`), never an ordinary space, so digits stay together without an invisible direction control (`docs/number-format-setting.md` rule 14, enforced by `number-format-bidi` and `tests/browser/number-bidi.pw.ts`).
 
 ## Desktop trading layout contract
 
@@ -152,6 +159,8 @@ This file contains durable project instructions for coding agents. Read `agent.m
 - A limit or trigger price that is not on the market's tick is rejected in the form with a valid example, never rounded silently; at submission a limit price may only round toward the user's bound (down for a buy, up for a sell). A scale order is sized, valued and charged at the size-weighted average of its levels (`docs/order-entry-surface-parity.md`).
 - A perp entry's maximum size follows the margin its resting price reserves, in the form and in the execution guard alike; stop and take-profit orders on a funded account need neither free balance nor size headroom, as on the official terminal (`docs/order-entry-surface-parity.md`, 2026-10-31).
 - Order-entry content must not resize the desktop grid: Market/Limit, advanced-order fields and feedback adapt within the trading panel while chart, order-book and account boundaries, internal scrolling and user-selected grid geometry stay intact. The embedded mobile form must not own its own vertical scroll viewport, and market data must never drive measured height state.
+- The available-balance row wraps instead of truncating (its value and token sit in no truncating box) and is held at its height for the length of a size-slider gesture; every desktop action-feedback row renders above the order button; the TP/SL return unit and typed return live in the shared order-entry draft, and which operations keep or clear them is the retention table of `docs/order-entry-surface-parity.md`, 下单区稳定, which also lists the measured coverage and the open Scale-slack gap; `order-entry-stability-contract`, browser `order-entry-stability.pw.ts`).
+- The desktop order summary and the Scale and TWAP summaries of both surfaces write a market quoted in a token other than USDC in that token: prices without a dollar sign, amounts as two decimals and the token; for USDC markets they keep the dollar format. The phone summary of the other order types already writes its amounts with the quote token (`USDC` included), and the estimated fee amount stays in dollars (`lib/trade/order-summary-units.ts`; `docs/order-entry-surface-parity.md`, 摘要的价格单位与费用行对照, which also records the phone fee row that waits for an operator decision).
 
 ## Confirmation surface contract
 
@@ -161,6 +170,8 @@ This file contains durable project instructions for coding agents. Read `agent.m
 - When the object being confirmed differs from what the dialog opened with, say so next to the value to review, only while the confirmation is visible and editable, and never gate submission on the notice.
 - Trading confirmations and editors (Market Close, Close All, Limit Close, Reverse, the order confirmation, TP/SL, isolated margin, Cancel All Orders, order modification, Swap, account type, leverage, margin mode) never show submission status in the confirm control or the dialog body, and order-list buttons (`Cancel`, `Cancel selected`, `Cancel all`, `Terminate`) keep their names while a request is pending. Confirming closes the dialog at once, the submission runs in the background and every outcome is reported through a notification. Guard the click with a synchronous ref and keep the component that owns the submit hook mounted until the submission settles. A dismissed dialog no longer blocks the page, so that owner must not live inside a tab panel or a layout branch: position dialog sessions live in `use-position-dialog-store` and are mounted by the page-level `PositionDialogHost`, Market Close submissions run only in the page-level `PositionMarketCloseSubmitHost` (layout and legal-gate branch changes may discard idle sessions only), each open gets a new session id, and a second open is ignored while a session exists (a Market Close click ignored this way says so in a short notice). Sessions are bound to the page and the identity that opened them. Leaving the page ends unconfirmed sessions in `use-position-dialog-store` and detaches confirmed ones (never shown again, slot held until the request settles); a confirmed Market Close is not detached, its page-level host releases the session at once. Detaching only hides the session and holds its slot: the owners unmount with the page, so a Market Close, Close All or Reverse that has not reached the exchange fails closed and its notification reports the failure, and an order already handed to the SDK keeps its exchange outcome (one whose result is still unknown stays with the root reconciliation). Limit Close, TP/SL and isolated margin have no lifecycle guard yet and still continue against the last live data their dialog rendered; that is a known gap listed in `docs/confirmation-surfaces.md`, not behavior to preserve (ADR 0014; that document owns the per-dialog detail). A resolved account or network change ends unconfirmed Close All, Limit Close, Reverse and Market Close sessions and leaves a confirmed one with its request, whose own identity checks still fail it if it has not been sent; during wallet-session resolution the host ends and masks no session, and a confirmed Close All or Market Close that has not been sent fails closed on those same checks (`docs/mobile-data-presentation.md`, 钱包会话解析中). A background Market Close never holds the global modal slot. A success notification states the value the exchange call actually applied, never the value the dialog remembered. Funds dialogs (Transfer, Send, Deposit, Withdraw, Earn) keep static button names (an external wallet shows the handshake hint `Confirm in wallet`) and deliberately stay open until the request settles, then close and report the outcome through a notification; closing the dialog is what invalidates a queued funds request, so never turn them into close-at-click. Report an outcome only for the attempt that is still current by object identity, not by comparing context strings. Long-running deposit progress belongs to the page-level `CctpDepositTrackingNotifier`, not to the dialog. `docs/funds-dialog-outcome-plan.md` owns the comparison with the official terminal and the deviations; `docs/confirmation-surfaces.md` lists the surfaces that do not follow this yet. `action-progress-label-contract.test.ts` registers every extracted message that ends in an ellipsis, per source file and occurrence, read from the committed English catalog (lefthook re-extracts it on commit; a label is seen once extracted).
 - A redesign that changes what a confirm control displays or commits to is a behavior change: document it and keep a test that renders the real dialog with the real submit path and compares the displayed value with the value sent. Testing the dialog and the submit hook separately does not cover this.
+- The Reverse confirm button takes the buy or sell colour of the side it opens and keeps the baseline neutral disabled colours without hover or press fading; a notice that moves a confirm button on desktop is a pending operator decision, never fixed by hiding baseline information or making the resting dialog taller (`docs/confirmation-surfaces.md`, 2026-12-07).
+- Account-tab and account-panel controls (the open-orders filters, Cancel selected and Cancel all, Export CSV, the funds actions) do not move, and no other control takes their place, when data arrives, the selection changes or the account state changes; `.claude/rules/style-ui-guide.md` (Account controls stay put) lists the surfaces checked and the ones still waiting for a decision, and `test:browser:account-control-stability` checks them.
 
 ## Slider gesture contract
 
@@ -185,6 +196,7 @@ This file contains durable project instructions for coding agents. Read `agent.m
 - Desktop and mobile trade loading states use their real frame/header/navigation/footer with an empty busy workspace. Reveal market content inside the existing frame when ready, preserving chrome DOM identity and mobile navigation state. Dashboard pending routes use the empty announcement; loaded pages own their real frame.
 - Runtime views stay pure, deterministic and props-only. Preserve mounted component behavior, translated labels, drafts, protocol values and every signing/data-availability guard. Do not reintroduce placeholder trees, shell-specific English catalogs or hydration route-surface overrides.
 - Application webfonts use `font-display: block`, and the startup gate waits (bounded) for the persisted locale catalog and the startup fonts, including the subsets that language draws beyond Latin, before the first real render, so text never paints in a fallback font and reflows; a language whose catalog uses another subset lists its sample in `LOCALE_FONT_SAMPLES` ([ADR 0059](docs/adr/0059-language-aware-startup-fonts.md)).
+- `public/404.html` and the startup failure page render without the application stylesheet and follow the application's theme rule (persisted light, otherwise dark) with colours from the theme tokens; `.claude/rules/startup-rendering.md` (Static fallback pages) owns the rule and what it does not cover.
 
 ## Brand identity contract
 
@@ -282,6 +294,7 @@ pnpm --dir apps/terminal exec vitest run \
   src/lib/tests/wallet-session-resolving.test.tsx \
   src/lib/tests/session-resolving-clock.test.ts \
   src/lib/tests/pwa-install.test.tsx \
+  src/lib/tests/wallet-modal-pwa-entry.test.tsx \
   src/lib/tests/pwa-manifest.test.ts \
   src/lib/tests/agent-registration-session-forward-compat.test.ts \
   src/lib/tests/email-wallet-creation-owner-contract.test.ts
@@ -301,6 +314,7 @@ pnpm --dir apps/terminal exec vitest run \
   src/lib/tests/mobile-position-card-presentation.test.tsx \
   src/lib/tests/deposit-empty-balances-entry.test.tsx \
   src/lib/tests/mobile-account-view.test.tsx \
+  src/lib/tests/mobile-account-transfers-layout.test.tsx \
   src/lib/tests/funds-dialogs-session-resolving.test.tsx \
   src/lib/tests/position-isolated-margin-session-resolving.test.tsx \
   src/lib/tests/position-tpsl-session-resolving.test.tsx \
@@ -351,7 +365,21 @@ pnpm --dir apps/terminal exec vitest run \
   src/lib/tests/loading-placeholder-contract.test.ts \
   src/lib/tests/funds-modal-scroll-contract.test.ts \
   src/lib/tests/global-modals-hip3-disclaimer.test.tsx \
-  src/lib/tests/deposit-modal-warm.test.ts
+  src/lib/tests/deposit-modal-warm.test.ts \
+  src/lib/tests/third-party-css-layer-contract.test.ts \
+  src/lib/tests/trading-cta-disabled-contrast-contract.test.ts \
+  src/lib/tests/color-contrast.test.ts \
+  src/lib/tests/hidden-horizontal-scrollbar-contract.test.ts \
+  src/lib/tests/input-suffix-layout-contract.test.ts \
+  src/lib/tests/number-input-suffix-layout.test.tsx \
+  src/lib/tests/funds-presentation-geometry.test.ts \
+  src/lib/tests/header-settings-hit-area.test.tsx \
+  src/lib/tests/pagination-button-type.test.tsx \
+  src/lib/tests/mobile-offline-banner.test.tsx \
+  src/lib/tests/position-pnl-share.test.ts \
+  src/lib/tests/mobile-safe-area-contract.test.ts \
+  src/lib/tests/market-selector-data-envelope.test.ts \
+  src/lib/tests/token-selector-subcategory-row.test.tsx
 
 # Order book: geometry, transport, animation and palette
 pnpm --dir apps/terminal exec vitest run \
@@ -372,7 +400,8 @@ pnpm --dir apps/terminal exec vitest run \
   src/lib/tests/mobile-book-header-contract.test.ts \
   src/lib/tests/orderbook-catalogs.test.ts \
   src/lib/tests/orderbook-feed-l2-retry.test.tsx \
-  src/lib/tests/orderbook-feed-probe-cancellation.test.tsx
+  src/lib/tests/orderbook-feed-probe-cancellation.test.tsx \
+  src/lib/tests/orderbook-value-envelope.test.ts
 
 # WebSocket recovery (page or network returns, half-open sockets; see ADR 0050)
 pnpm --dir apps/terminal exec vitest run \
@@ -417,6 +446,8 @@ pnpm --dir apps/terminal exec vitest run \
   src/lib/tests/number-format-reactivity-contract.test.ts \
   src/lib/tests/date-locale-reactivity-contract.test.ts \
   src/lib/tests/number-format-direction.test.tsx \
+  src/lib/tests/number-format-bidi.test.tsx \
+  src/lib/tests/woff2-cmap.test.ts \
   src/lib/tests/locale-format-contract.test.ts \
   src/lib/tests/amount-limit-failure.test.tsx \
   src/lib/tests/catalog-literal-number-contract.test.ts \
@@ -478,6 +509,11 @@ pnpm --dir apps/terminal exec vitest run \
   tests/mobile-trade-session-resolving.test.tsx \
   tests/trade-panel-session-resolving.test.tsx \
   tests/trade-panel-open-interest-cap.test.tsx \
+  src/lib/tests/order-entry-stability-contract.test.ts \
+  src/lib/tests/trade-form-tp-sl-remount-property.test.tsx \
+  src/lib/tests/order-summary.test.tsx \
+  src/lib/tests/twap-order-summary.test.tsx \
+  src/lib/tests/order-summary-units.test.ts \
   src/lib/tests/market-store-cross-window.test.ts
 
 # Confirmation surfaces (see docs/confirmation-surfaces.md)
@@ -503,6 +539,8 @@ pnpm --dir apps/terminal exec vitest run \
   src/lib/tests/position-reverse-submit.test.tsx \
   src/lib/tests/position-reverse-confirmation-controller.test.tsx \
   src/lib/tests/position-reverse-confirmation-modal.test.tsx \
+  src/lib/tests/position-reverse-cta.test.ts \
+  src/lib/tests/spot-swap-modal.test.tsx \
   src/lib/tests/position-dialog-session-ownership.test.tsx \
   src/lib/tests/position-dialog-host-gate.test.tsx \
   src/lib/tests/owner-scoped-selection.test.tsx \
@@ -599,7 +637,8 @@ pnpm --dir apps/terminal exec vitest run \
   src/lib/tests/startup-font-display-contract.test.ts \
   src/lib/tests/font-readiness.test.ts \
   src/lib/tests/locale-font-subset-contract.test.ts \
-  src/lib/tests/language-switcher-font-warm.test.tsx
+  src/lib/tests/language-switcher-font-warm.test.tsx \
+  src/lib/tests/static-fallback-theme.test.ts
 
 # Runtime translation contract (Change discipline) and error text (ADR 0024)
 pnpm --dir apps/terminal exec vitest run \
@@ -662,7 +701,7 @@ pnpm --dir apps/terminal exec vitest run \
   src/lib/tests/top-nav.test.tsx
 ```
 
-Layout contracts also have browser suites: `docs/desktop-grid-layout.md` and `docs/runtime-guardrails.md` §9 name the Playwright configs under `apps/terminal/tests/browser/`. When a visual contract changes, also inspect the affected desktop, compact, and mobile layouts where applicable. Account tables with data have their own suite: `pnpm --dir apps/terminal test:browser:account-tables` renders the desktop account panel at 1440 and 1100px and the phone account view at 390px in every interface language, compares each language with English element by element and fails on a cut-off or overflowing label that is not registered, and checks that each phone position card's PnL and return stay on one line at 320, 375 and 390px (`docs/layout-integrity.md`, which also records the measured basis of the account-table column widths); run it after changing an account table, a phone account card or a translation they show. Three local suites read other translated surfaces the same way (`docs/layout-integrity.md`): `test:browser:portfolio-overview` (Portfolio selects and amounts at 1440, 1100, 390 and 320px, with the page width and the metric-card headers), `test:browser:order-type-locales` (the phone order-type trigger at 320, 375 and 390px and the desktop order-entry header) and `test:browser:locale-dialogs` (position, leverage, margin and funds dialogs and the account-tab filter menus at 1440 and 390px); run the matching one after changing those surfaces or their translations.
+Layout contracts also have browser suites: `docs/desktop-grid-layout.md` and `docs/runtime-guardrails.md` §9 name the Playwright configs under `apps/terminal/tests/browser/`. When a visual contract changes, also inspect the affected desktop, compact, and mobile layouts where applicable. Account tables with data have their own suite: `pnpm --dir apps/terminal test:browser:account-tables` renders the desktop account panel at 1440 and 1100px and the phone account view at 390px in every interface language, compares each language with English element by element and fails on a cut-off or overflowing label that is not registered, and checks that each phone position card's PnL and return stay on one line at 320, 375 and 390px (`docs/layout-integrity.md`, which also records the measured basis of the account-table column widths); run it after changing an account table, a phone account card or a translation they show. `pnpm --dir apps/terminal test:browser:account-control-stability` (also in CI) checks that the open-orders toolbar keeps Type, Direction and Cancel all in place while rows are selected, that Export CSV stays put while the Transfers ledger loads, fails or arrives, and that the open-orders Direction column draws every language's label whole; run it after changing an account-tab toolbar, the Transfers tab or the open-orders columns. Three local suites read other translated surfaces the same way (`docs/layout-integrity.md`): `test:browser:portfolio-overview` (Portfolio selects and amounts at 1440, 1100, 390 and 320px, with the page width and the metric-card headers), `test:browser:order-type-locales` (the phone order-type trigger at 320, 375 and 390px and the desktop order-entry header) and `test:browser:locale-dialogs` (position, leverage, margin and funds dialogs and the account-tab filter menus at 1440 and 390px); run the matching one after changing those surfaces or their translations. The disabled order CTA of the real order panel has its own suite, `pnpm --dir apps/terminal test:browser:trade-cta` (desktop `TradePanel` at 1440px and phone `MobileTradeView` at 390px with the account loading, both themes, one reduced-motion cell; it also runs in the pull-request browser workflow); run it after changing the CTA, its tokens or the order panel around it. `pnpm --dir apps/terminal test:browser:low-risk-layout` checks the phone header and `Pagination` hit areas, the restricted-jurisdiction and offline banners, the PNL share dialog on short screens and the Portfolio chart tooltip (`docs/layout-integrity.md`, 低风险布局合批); run it after changing one of them. `test:browser:market-selector-layout` mounts the real phone market selector sheet, the phone market bar and the phone market list (landscape safe-area bands, trigger hit area, list columns in every interface language); CI runs it in `slider-browser.yml`. After changing the wallet drawer, the QR scanner, the trading-connection dialog or the terms dialog, run `pnpm --dir apps/terminal test:browser:connection-dialog-shift`.
 
 <!-- BEGIN CODEX AUTO-COMMIT -->
 For every task that may modify repository files, use the `$auto-commit` skill from the beginning of the task. After completing and validating the requested work, create a Git commit before the final response. Do not commit only when the user explicitly says not to commit or when the skill's safety exceptions apply. Never push unless the user explicitly requests it. Pull requests target `main`, the only long-lived branch, and a release is marked by its `cloudfront-*` tag; `.claude/rules/git.md` owns the branch flow and the CI checks.

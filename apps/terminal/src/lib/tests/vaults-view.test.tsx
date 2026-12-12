@@ -503,13 +503,13 @@ describe("Vault views", () => {
 		numberFormatSetting.locale = "fr-FR";
 		act(() => notifyNumberFormatChange());
 
-		expect(container.textContent).toContain("Maximum withdrawable$12 345,678");
+		expect(container.textContent).toContain("Maximum withdrawable$12\u00a0345,678");
 		expect(container.textContent).toContain("Leader commission10,00%");
 		expect(container.textContent).toContain("+12,35%");
-		expect(container.textContent).toContain("$12 345,68");
-		expect(container.textContent).toContain("$1 234,50");
+		expect(container.textContent).toContain("$12\u00a0345,68");
+		expect(container.textContent).toContain("$1\u00a0234,50");
 		expect(container.textContent).toContain("+$5,00");
-		expect(container.textContent).toContain("-$2 000,25");
+		expect(container.textContent).toContain("-$2\u00a0000,25");
 		expect(container.textContent).not.toContain("$12,345.68");
 
 		render(
@@ -531,7 +531,7 @@ describe("Vault views", () => {
 		const chart = container.querySelector<HTMLElement>('[data-vault-performance-chart][role="img"]');
 		const descriptionId = chart?.getAttribute("aria-describedby");
 		expect(descriptionId ? document.getElementById(descriptionId)?.textContent : null).toBe(
-			"Starts at $0,00 and ends at $0,00. The start and end values are unchanged. Minimum $0,00; maximum +$1 234,50.",
+			"Starts at $0,00 and ends at $0,00. The start and end values are unchanged. Minimum $0,00; maximum +$1\u00a0234,50.",
 		);
 	});
 

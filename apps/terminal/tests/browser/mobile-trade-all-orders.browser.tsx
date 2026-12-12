@@ -10,7 +10,9 @@ export { getMarketCapabilities } from "../../../../packages/hl-react/src/capabil
 const owner = "0x0000000000000000000000000000000000000001";
 const listeners = new Set<() => void>();
 const empty = () => {};
-const builderUsdh = new URLSearchParams(window.location.search).get("market") === "builder-usdh";
+const fixtureParams = new URLSearchParams(window.location.search);
+const builderUsdh = fixtureParams.get("market") === "builder-usdh";
+const DEPOSIT_UNAVAILABLE_REASON = "Deposits are unavailable in this fixture.";
 export type FixtureMarginMode = "cross" | "isolated";
 let state = {
 	connected: true,
@@ -24,6 +26,10 @@ let state = {
 		? "isolated"
 		: "cross") as FixtureMarginMode,
 	submissions: [] as OrderSubmitDraftInput[],
+	availableBalance: Number(fixtureParams.get("balance") ?? "1000"),
+	depositUnavailable: false,
+	markPx: "100",
+	maxTradeSize: 10,
 };
 export function setFixtureState(next: Partial<typeof state>) {
 	state = { ...state, ...next };
@@ -65,8 +71,8 @@ export function useSelectedMarketInfo(): { data: UnifiedMarketInfo } {
 		szDecimals: 3,
 		maxLeverage: 20,
 		marginTableId: 1,
-		markPx: "100",
-		midPx: "100",
+		markPx: current.markPx,
+		midPx: current.markPx,
 		prevDayPx: "100",
 		markPriceStatus: current.status,
 		markPriceReceivedAt: Date.now(),
@@ -107,7 +113,7 @@ export function useMarketsInfo() {
 	return { getMarketByName: () => market.data, spotMarkets: [], isLoading: false, error: null };
 }
 export function useOrderbookMidPrice() {
-	return { midPx: "100" };
+	return { midPx: useFixtureState().markPx };
 }
 export function useDefaultDexBalances() {
 	const current = useFixtureState();
@@ -122,7 +128,7 @@ export function useDefaultDexBalances() {
 }
 export function useAssetLeverage() {
 	const current = useFixtureState();
-	const balance = current.funded ? 1000 : 0;
+	const balance = current.funded ? current.availableBalance : 0;
 	return {
 		transactionIdentity: builderUsdh ? "fixture:xyz:BTC" : "fixture:BTC",
 		displayLeverage: 10,
@@ -133,8 +139,10 @@ export function useAssetLeverage() {
 		maxLeverage: 20,
 		setPendingLeverage: empty,
 		resetPending: empty,
-		maxTradeSzs: current.funded ? [10, 10] : [0, 0],
-		maxTradeSzsRaw: current.funded ? ["10", "10"] : ["0", "0"],
+		maxTradeSzs: current.funded ? [current.maxTradeSize, current.maxTradeSize] : [0, 0],
+		maxTradeSzsRaw: current.funded
+			? [String(current.maxTradeSize), String(current.maxTradeSize)]
+			: ["0", "0"],
 		availableToTrade: [balance, balance],
 		marginMode: current.marginMode,
 		hasPosition: false,
@@ -218,7 +226,10 @@ export function useProspectiveCrossMarginAccount() {
 	return { account: null, existingPosition: null };
 }
 export function useDepositAvailability() {
-	return { available: true, unavailableReason: null };
+	const current = useFixtureState();
+	return current.depositUnavailable
+		? { available: false, unavailableReason: DEPOSIT_UNAVAILABLE_REASON }
+		: { available: true, unavailableReason: null };
 }
 export function useMarketFeeRates() {
 	return { makerRate: 0.0001, takerRate: 0.00045 };

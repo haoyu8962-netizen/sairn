@@ -34,6 +34,8 @@ const LINK_CLASS =
 const CHECKBOX_ROW_CLASS =
 	"min-h-11 w-full gap-2.5 rounded-[10px] px-2 py-3 transition-colors duration-[120ms] min-[1001px]:py-2.5 min-[1001px]:pr-2.5";
 
+const ACCEPTANCE_ERROR_CLASS = "text-xs leading-[1.6] text-market-close-danger";
+
 const ACTION_BUTTON_CLASS =
 	"h-[46px] !rounded-[10px] px-3 py-0 text-sm !shadow-none active:not-data-disabled:!scale-100";
 
@@ -131,6 +133,9 @@ export function LegalAcceptanceModal({
 			/>
 		);
 	} else {
+		const acceptanceErrorText = (
+			<Trans>The terms could not be accepted. Confirm the request in the selected wallet and try again.</Trans>
+		);
 		const acceptButton = (
 			<Button
 				key="accept"
@@ -190,6 +195,11 @@ export function LegalAcceptanceModal({
 				</ModalHeader>
 
 				<ModalContent className="p-0">
+					{acceptanceError && (
+						<p role="alert" className={cn("mb-2", ACCEPTANCE_ERROR_CLASS)}>
+							{acceptanceErrorText}
+						</p>
+					)}
 					<div className="flex flex-col gap-0.5">
 						<Checkbox
 							size="sm"
@@ -251,12 +261,6 @@ export function LegalAcceptanceModal({
 							}
 						/>
 					</div>
-
-					{acceptanceError && (
-						<p role="alert" className="mt-2 text-xs leading-[1.6] text-market-close-danger">
-							<Trans>The terms could not be accepted. Confirm the request in the selected wallet and try again.</Trans>
-						</p>
-					)}
 				</ModalContent>
 
 				<ModalFooter className="grid grid-cols-1 gap-2 p-0 min-[1001px]:grid-cols-2 min-[1001px]:gap-2.5">
@@ -285,6 +289,17 @@ export function LegalAcceptanceModal({
 				<p className="border-t border-trading-panel-stroke-row pt-3 text-2xs leading-[1.6] text-market-close-subtle max-[1000px]:border-0 max-[1000px]:pt-0 max-[1000px]:text-center">
 					<Trans>Terms acceptance is linked to the selected wallet.</Trans>
 				</p>
+
+				{acceptanceError && !isMobile && (
+					<p
+						aria-hidden="true"
+						inert
+						data-slot="legal-acceptance-growth-balance"
+						className={cn("invisible -mt-2.5", ACCEPTANCE_ERROR_CLASS)}
+					>
+						{acceptanceErrorText}
+					</p>
+				)}
 			</div>
 		);
 	}

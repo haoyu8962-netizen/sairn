@@ -32,12 +32,12 @@ vi.mock("@sairn/ui", () => ({
 	Button: ({
 		children,
 		focusableWhenDisabled: _focusableWhenDisabled,
-		intent: _intent,
+		intent,
 		size: _size,
 		variant: _variant,
 		...props
 	}: { children: ReactNode } & Record<string, unknown>) =>
-		createElement("button", { type: "button", ...props }, children),
+		createElement("button", { type: "button", "data-intent": intent, ...props }, children),
 	ModalContent: ({ children, ...props }: { children: ReactNode } & Record<string, unknown>) =>
 		createElement("div", props, children),
 	ModalDescription: ({ children, ...props }: { children: ReactNode } & Record<string, unknown>) =>
@@ -322,6 +322,112 @@ describe("PositionReverseConfirmationModal", () => {
 		expect(alert?.previousElementSibling?.tagName).toBe("DL");
 		expect(getButton(container, "Sell / Short").textContent).toBe("Sell / Short");
 	});
+
+	it.each([
+		["long", "Sell / Short", "sell", "bg-trading-panel-error-fill"],
+		["short", "Buy / Long", "buy", "bg-trading-panel-success-fill"],
+	] as const)("colours the %s reversal's confirm button by the side it opens", (current, label, variant, fill) => {
+		act(() =>
+			root.render(
+				<PositionReverseConfirmationModal
+					open
+					marketLabel="BTC"
+					currentDirection={current}
+					reverseSizeLabel="0.020 BTC"
+					onOpenChange={vi.fn()}
+					onConfirm={vi.fn()}
+				/>,
+			),
+		);
+
+		const confirm = getButton(container, label);
+		const classes = confirm.className.split(/\s+/);
+		expect(confirm.getAttribute("data-reverse-cta")).toBe(variant);
+		expect(confirm.getAttribute("data-intent")).toBe(variant === "buy" ? "neutral" : "error");
+		expect(confirm.className.split(/\s+/)).toContain("min-[1001px]:active:not-data-disabled:!opacity-90");
+		expect(classes).toContain(fill);
+		expect(
+			classes.filter((token) => token.includes("market-close-danger") && !token.startsWith("data-disabled:")),
+		).toEqual([]);
+		expect(classes).toContain("!transition-none");
+		expect(confirm.textContent).toBe(label);
+	});
+
+	it("keeps the liquidation note visible next to a changed-position notice, and lets the notice not gate the click", () => {
+		const onConfirm = vi.fn();
+		act(() =>
+			root.render(
+				<PositionReverseConfirmationModal
+					open
+					marketLabel="BTC"
+					currentDirection="long"
+					reverseSizeLabel="0.020 BTC"
+					notice="Trading data changed while this dialog was open. Close and reopen it before submitting."
+					onOpenChange={vi.fn()}
+					onConfirm={onConfirm}
+				/>,
+			),
+		);
+
+		const alert = container.querySelector<HTMLElement>('[role="alert"]');
+		const note = container.querySelector<HTMLElement>('[role="note"]');
+		const content = alert?.parentElement;
+		expect(alert?.previousElementSibling?.tagName).toBe("DL");
+		expect(alert?.nextElementSibling).toBe(note);
+		expect(content?.querySelectorAll('[role="alert"]')).toHaveLength(1);
+		for (const element of [note, ...(note?.querySelectorAll<HTMLElement>("*") ?? [])]) {
+			expect(element?.className).not.toMatch(
+				/(?:^|\s|:)(?:invisible|hidden|sr-only|opacity-0|text-transparent)!?(?:\s|$)/,
+			);
+			expect(element?.getAttribute("aria-hidden")).toBeNull();
+			expect(element?.hasAttribute("hidden")).toBe(false);
+			const inline = (element?.getAttribute("style") ?? "")
+				.split(";")
+				.map((declaration) => declaration.split(":")[0].trim().toLowerCase())
+				.filter(Boolean);
+			expect(
+				inline.filter((property) =>
+					["visibility", "display", "opacity", "color", "-webkit-text-fill-color", "filter", "clip-path"].includes(
+						property,
+					),
+				),
+			).toEqual([]);
+		}
+		const confirm = getButton(container, "Sell / Short");
+		expect(confirm.disabled).toBe(false);
+		act(() => confirm.click());
+		expect(onConfirm).toHaveBeenCalledOnce();
+	});
+
+	it.each(["long", "short"] as const)(
+		"keeps the %s reversal's disabled button on the neutral disabled colours, without hover or press fading",
+		(current) => {
+			act(() =>
+				root.render(
+					<PositionReverseConfirmationModal
+						open
+						marketLabel="BTC"
+						currentDirection={current}
+						reverseSizeLabel="0.020 BTC"
+						isConfirmDisabled
+						onOpenChange={vi.fn()}
+						onConfirm={vi.fn()}
+					/>,
+				),
+			);
+			const confirm = getButton(container, current === "long" ? "Sell / Short" : "Buy / Long");
+			const classes = confirm.className.split(/\s+/);
+			expect(classes).toEqual(
+				expect.arrayContaining([
+					"data-disabled:!bg-market-close-danger-disabled",
+					"data-disabled:!text-market-close-muted",
+					"data-disabled:hover:!opacity-100",
+					"data-disabled:active:!opacity-100",
+				]),
+			);
+			expect(classes.filter((token) => /^(?:hover|active):(?!not-data-disabled)/.test(token))).toEqual([]);
+		},
+	);
 
 	it("wraps long market names and reverse quantities instead of truncating them", () => {
 		act(() =>

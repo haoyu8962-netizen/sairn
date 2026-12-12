@@ -23,7 +23,7 @@ export default mergeConfig(
 				{ find: /^@\/hooks\/use-geo-restriction$/u, replacement: mock },
 				{ find: /^(?:@\/hooks\/trade\/|\.\/)use-account-balances$/u, replacement: balances },
 				{
-					find: /^@\/hooks\/trade\/(?:use-account-overview|use-deposit-availability|use-funds-action-availability|use-market-navigation|use-position-market-close-action|use-position-close-all-action|use-twap-cancel|use-twap-history|use-twap-slice-fills|use-twap-fill-history-csv|use-user-fills|use-trade-history|use-historical-orders|use-order-history|use-funding-history|use-user-funding|use-history-csv-export)$/u,
+					find: /^@\/hooks\/trade\/(?:use-account-overview|use-deposit-availability|use-fee-rates|use-funds-action-availability|use-market-navigation|use-position-market-close-action|use-position-close-all-action|use-twap-cancel|use-twap-history|use-twap-slice-fills|use-twap-fill-history-csv|use-user-fills|use-trade-history|use-historical-orders|use-order-history|use-funding-history|use-user-funding|use-history-csv-export)$/u,
 					replacement: mock,
 				},
 			],

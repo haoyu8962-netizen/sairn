@@ -49,8 +49,21 @@
    - **范围**：Circle CCTP 单笔存款上限（`config/cctp-deposit.ts`，主网 10,000,000、测试网 1,000 USDC）、推荐码的累计成交量门槛（`config/referral.ts`，10,000 美元）和排行榜的排除规则（`LEADERBOARD_ACCOUNT_VALUE_THRESHOLD`、`LEADERBOARD_ALL_TIME_VOLUME_THRESHOLD`）。
    - **怎么填**：这些数字都写成占位符，显示时由 `useNumberFormat()` 的 `formatDecimalString` 填入，不带小数；`$` 和单位词留在各语言的译文里。
    - **出错时**：两种 Circle 存款上限和推荐码门槛保存为带金额的分类失败 `AmountLimitActionFailure`；排行榜的规则只在页面上显示，不会出错（[ADR 0024](adr/0024-translate-action-errors-at-render.md)）。`formatActionFailure`、`describeActionFailure`、`describeActionError`、`formatTransferError`、`formatExchangeActionError` 都必须传入数字格式化函数，所以已保存的失败在设置改变后重新渲染时，会换成新的分隔符。一次性弹出的提示仍在弹出时格式化，已显示的不变（[ADR 0036](adr/0036-render-time-number-formatters.md)）。
-   - **从右到左的界面**：以空格分组的数字（`fr-FR` 的 `10 000 000`）会被双向算法拆成几段，并从右往左排列（推荐码门槛 `10 000` 在浏览器里实测排成 `000 10`）。`useNumberFormat()` 的 `isolateNumber` 只在这种情况下给数字包上 U+2066…U+2069；从左到右的语言、逗号或点分组的数字，以及 `getNumberFormatters()` 的结果都原样输出。
+   - **从右到左的界面**：`fr-FR` 原先用普通空格分组，`10 000 000` 会被双向算法拆成几段并从右往左排列（推荐码门槛 `10 000` 在浏览器里实测排成 `000 10`）；2026-12-07 起分组符改为不换行空格 U+00A0，数字本身不再被拆开（规则 14）。句子里的数字仍可能从周围的阿拉伯文取走货币符号或单位，所以 `useNumberFormat()` 的 `isolateNumber` 继续给含空白（包括 U+00A0）的数字包上 U+2066…U+2069；从左到右的语言、逗号或点分组的数字，以及 `getNumberFormatters()` 的结果都原样输出。
    - **契约**：`catalog-literal-number-contract` 在任何英文源消息写入以逗号分组的数字时失败，带小数的（`10,000.00`）也算。
+14. **分组符与小数点都不能把一个数字拆成几段**（2026-12-07，[任务记录](work-memory/sessions/2026-12-07-ui-audit-b1-number-bidi.md)）。
+   - **现象**：阿拉伯语界面配 `1 234,56` 格式时，盘口、成交、余额、委托、提现表单等没有自带隔离的数值显示成 `000 10`、`789,12 456 123`（UI/UX 审查 2026-12-07 第 3 条；Chromium 按字符 Range 横坐标排序实测）。
+   - **根因**：`numberSeparatorsByFormatLocale["fr-FR"].group` 是普通空格 U+0020，双向类别为 WS。按 UAX #9，WS 结束一段数字，从右到左的段落把前后两段数字按从右到左的顺序摆放。逗号、句点、U+00A0、U+202F 的类别是 CS，规则 W4 把两个数字之间的单个 CS 并入数字，所以 `en-US`、`de-DE` 没有这个问题。
+   - **规则**：`numberSeparatorsByFormatLocale` 的每个分组符和小数点都必须是 CS 类、且应用字体有字形的字符：目前只允许 `,`、`.` 与 U+00A0。`fr-FR` 用 U+00A0；`numberFormatLocales` 里的选项名 `1 234,56` 用同一个字符，让菜单示例与实际格式的码位一致（语言菜单的数字格式选项本来就有 `direction: ltr` 与 `unicode-bidi: isolate`，见 `language-switcher.tsx`，所以两种写法在菜单里都按逻辑顺序显示，这不是改动的理由）。不选 U+202F（CLDR 法语的分组符）：IBM Plex Sans 各个子集都没有它的字形，会落到后备字体，宽度只有其他分隔符的一半（Chromium 16px 实测 1.9px 对 3.8px）。U+00A0 与 U+0020 的字形进宽相同（236/1000 em），不换行时列宽与对齐不变；但 U+00A0 不允许在数字内部换行（UAX #14），一个数字的最小内容宽度变成整个数字，容器窄到放不下时原来在分组处折成两行的金额现在保持一行（审查读数：真实 `WithdrawForm` 的 Spot 提示在注入的 150px 压力宽度下，15 位金额由两行 `124/124` 变成一行 `137/124`；常规 280px 下由两行变一行，没有新增裁切）。本规则没有新增方向控制符：输出仍是可见字符；既有的方向标记不变，规则 11 的前导 U+200E 与规则 13 `isolateNumber` 的 U+2066/U+2069 仍在。
+   - **不受影响**：输入框的值、提交给交易所的串和 CSV 数值列都是 `.` 协议串，不经过分组（规则 6、规则 10、历史表格导出规则）；`normalizeDecimalInput` 只改写小数点 `,`，与分组符无关，规则 6 的输入方式不变。图表的 `grouping_separator` 从同一个表读取，随之变成 U+00A0（画布绘制，没有双向排版）。
+   - **仍未处理（另一个根因，未改）**：数字前面紧挨阿拉伯文时，规则 W2 把数字当作阿拉伯数字（AN），W5 不再把前面的 `$` 并入数字，`$95,000` 在句子里显示为 `95,000$`，三种格式都一样；带单位的数量（`10,000 USDC`）在从右到左的行里单位排在左侧，也与分隔符无关。没有前导方向标记的带符号数值（`-10,000`）由规则 11 处理。这些位置见任务记录的后续事项。
+   - **契约**（2026-12-07 第三、四个提交收口，按「审不收敛时」的做法把保证落在真实浏览器读数上；以下只写测试实际覆盖的范围）：
+     - **字体由浏览器读数保证，范围以实测为准**：`tests/browser/number-bidi.pw.ts` 在 Chromium 里经 DevTools 协议 `CSS.getPlatformFontsForNode` 读出每个受测节点（数字样本与真实 `TradeRow` 单元格）实际用来绘制的字体，要求恰好一项、家族名为 `IBM Plex Sans`、且是网页字体（`isCustomFont: true`）；同一行里量出 U+00A0 与 U+0020 的进宽，要求差小于 0.05px（Range 的坐标按 1/64px 取整）。不保证：同名且进宽相同的替换字体（家族名分不清同名文件，进宽也一样时两条读数都看不出）；源码侧的转义检查只覆盖终端主样式表 `apps/terminal/src/styles.css`，不覆盖它导入的样式表（`packages/ui/src/globals.css` 等）；进宽断言依赖两个空格在同一行。
+     - **源码契约只接受一种 `@font-face` 写法**：`number-format-bidi.test.tsx` 先去掉注释；at 规则名里出现 CSS 转义（如 `@f\6f nt-face`）即失败；只认样式表顶层、全小写的 `@font-face` 块，`@media`、`@supports`、`@layer` 等任何块里出现 `@font-face`，或大小写不同的写法，一律失败。每块必须恰好是六个描述符且取值固定（`font-family: "IBM Plex Sans Variable"`、`font-style: normal`、`font-display: block`、`font-weight: 100 700`、一个解析到字体包内真实文件的 woff2 源、大写十六进制的 `unicode-range`，区间满足 0 ≤ 起 ≤ 止 ≤ 10FFFF），六个子集文件一个不多一个不少；每个分隔符、数字与 `$%+-` 恰好由一个声明覆盖，且该文件的 cmap（`harness/woff2-cmap.ts`，有自己的测试 `woff2-cmap.test.ts`：已知字形 ID 与损坏样本）有字形；U+202F 被声明覆盖但没有字形。这条契约只说明样式表写法与字体文件一致，浏览器是否真的用上由上一条保证。
+     - **格式化结果**：属性测试对三种格式 × 两种界面方向 × 确定性随机与边界样本检查数字段只含数字与单个允许的分隔符、与 `en-US` 及独立 `Intl` 结果逐字对应（`formatNumber` 两位小数、`formatUSD` 非紧凑、`formatPercent` 默认、`formatToken` 四位带单位、`formatQuoteAmount` 两位、`formatPrice` 两位）、`formatDecimalString` 分组位置与全部数字、输入规范化往返、阿拉伯语下的精确前缀、`isolateNumber`、旧设置映射与视口无关。逐分支固定预期只覆盖列举的出口与选项：`formatUSD`（阈值两侧、正负、紧凑、数字精度、`signDisplay`）、`formatLiquidationPrice`（紧凑与非紧凑、正负、`style: "decimal"`）、`formatPrice`（默认市场精度、负数、极小值、紧凑、`trimZeros`、显式 `decimals`）、`formatSlippageBps`（五种）、`formatToken`（紧凑带单位）、`formatNumber`（紧凑及阈值以下）、`formatPercent`（`signDisplay: "never"`、数字精度、紧凑选项）、`formatDecimalString`（`trimTrailingZeros`）、`formatQuoteAmount`（带选项对象，紧凑阈值两侧、正负，三种格式的期望逐一手写，法式分组写成 U+00A0），以及第五、六个提交补上的生产选项组合：`formatUSD` 的 `compact` + `0–1` 位（Earn 手机统计）、`currencyDisplay: "narrowSymbol"`、`0` 位小数；`formatToken` 的 `maximumFractionDigits`（低于默认最少五位时照现状显示五位）、账本 `LEDGER_FORMAT_OPTIONS` 的 `0–8` 位（第七个提交起经真实的 `formatAccountLedgerAmount` / `formatAccountLedgerFee`：金额八位 `+1,234.56789123 USDC`、费用末位进位 `1,234.56789124 USDC`，改的是真实选项本身也会失败）、推荐奖励只给 `maximumFractionDigits: 8`（八位与舍入）、`signDisplay`；`formatQuoteAmount` 的固定两位、`signDisplay`、`0` 位小数；`formatPercent` 的四位（`signDisplay: "auto"` 正数不带加号、补零、舍入，其中 `0.00001256` → `+0.0013%` 末位必须进位，截断会失败）；越过最大紧凑单位仍带分组部件的紧凑记法（`1e16`：`formatNumber` `10,000T`、`formatUSD` `$10,000T`、`formatToken` `10,000.00T ETH`、`formatQuoteAmount` `10,000.00T USDH`，三种格式逐一手写，法式分组 U+00A0）；`formatNumber` 的固定位数与 `signDisplay`。逐分支表里每种格式的分隔符由测试自己写出（法式分组 U+00A0），不读生产表。只保证这些列出的出口与选项组合；其他组合不在本规则的保证内，按生产调用点采样的对照与已知缺口见任务记录。
+     - **浏览器的顺序与文本**：每个样本与成交单元格先比对期望文本（`en-US` 原文逐字换成该格式的分隔符），再按字符 Range 的横坐标断言可视顺序；带单位的样本（紧凑报价金额 `1 234,56 USDH`）只比较数字段，单位位置不在保证内。带分组部件的紧凑样本（`formatNumber(1e16, { compact: true })`，法式 `10 000T`，中间为 U+00A0）另断言单独和句中两处的码位序列与数字段可视顺序，单独时整段可视顺序等于逻辑顺序；这个样本的码位读的是元素完整的原始 `textContent`，不过滤方向控制符，期望值手写。每个数字样本都必须恰好是一个文本节点（多出一个节点即失败）；但除这个紧凑样本外，其它样本的文本与码位比对读的是那个文本节点过滤掉方向控制符（U+200E、U+2066/U+2069 等）之后的文本，多出或缺少方向控制符不由这一条发现（规则 11、13 的标记由 jsdom 的格式化测试钉住）。句子样本（英文界面 `Limit … per day`，阿拉伯语界面 `الحد … دولار`）断言整句文本，可视顺序只比较数字段的首末数字之间，不覆盖 `$` 与单位在句中的位置（另一个已登记的根因）。普通空格对照样本证明测量看得到拆开。浏览器矩阵是采样，不是对全部宽度与主题的保证：1440 深色、320 浅色、375 浅色、390 深色四个视口各跑三种格式 × 英语与阿拉伯语，另加 320 深色的法式阿拉伯语一例（320 深色只采样了阿拉伯语 + 法式这一格）；每例先断言根元素主题类与背景色。
+     - **320px 的唯一裁切**：读出成交行全部被截断或裁切的元素（不设例外）；320px 下必须恰好一条，且是全宽行的价格格（相对成交行根节点的子序号路径 `0.0.0`）：`95,123.45`（按格式换分隔符）被截断，框 53px，内容宽度大于 53px 且不超过 59px（2026-12-07 为 57px）；消失、变宽、换了框、换到别的格子或多出任何一条都失败；其他宽度下必须没有。
+     - **CI**：按 `scripts/ci-workflows.test.mjs` 现有的逐行读取方式，`tests/browser/number-bidi.pw.ts` 的完整路径恰好出现在 `slider-browser.yml` `terminal-browser` job 的一个步骤里，job 与该步骤都没有（未加引号的）`if` / `continue-on-error`，命令里没有 `--grep`、`-g`、`--grep-invert`、`--list`、`--pass-with-no-tests`、`--only-changed`、`--last-failed`。不保证：矩阵（如 `exclude` 掉某一片）或 `--project` 选择没有把它排除、共享 Playwright 配置的 `testIgnore` 没有匹配它、命令没有被 shell 短路（如 `true ||` 前缀）、写成带引号的 `"if"` 键也会被读漏；也不证明分片实际收集到的用例数。整片或整个项目被跳过是所有浏览器规格共有的 CI 问题，通用防线（校验各分片实际收集的用例并集）另行跟踪。
 
 ## 选项与存储
 
@@ -58,7 +71,7 @@
 |---|---|---|---|
 | `en-US`（默认） | `1,234.56` | `,` | `.` |
 | `de-DE` | `1.234,56` | `.` | `,` |
-| `fr-FR` | `1 234,56` | 普通空格 | `,` |
+| `fr-FR` | `1 234,56` | 不换行空格 U+00A0（规则 14） | `,` |
 
 - 存在全局设置 `global-settings-v2` 的 `numberFormatLocale` 字段（`use-global-settings-store.ts`），经与 `createValidatedStorage` 相同的 schema 校验（版本高于 4 的记录不校验、不清理，见 ADR 0057）；旧的"跟随语言"取值（`auto`、`zh-CN`、`es-ES` 等）由 `normalizeNumberFormatLocale` 迁移。
 - 变化时 store 订阅调用 `notifyNumberFormatChange()`（`lib/number-format-reactivity.ts`），`useNumberFormat()` 的快照随之换成新对象（规则 9）。
@@ -99,6 +112,8 @@ pnpm --dir apps/terminal exec vitest run \
   src/lib/tests/number-format-reactivity-contract.test.ts \
   src/lib/tests/date-locale-reactivity-contract.test.ts \
   src/lib/tests/number-format-direction.test.tsx \
+  src/lib/tests/number-format-bidi.test.tsx \
+  src/lib/tests/woff2-cmap.test.ts \
   src/lib/tests/amount-limit-failure.test.tsx \
   src/lib/tests/catalog-literal-number-contract.test.ts \
   src/lib/tests/locale-format-contract.test.ts \
@@ -142,5 +157,7 @@ pnpm --dir apps/terminal exec vitest run \
   tests/position-close-slider-effective-aria.test.tsx \
   tests/mobile-trade-size-validation-a11y.test.tsx
 ```
+
+浏览器验收（规则 14）：`pnpm --dir apps/terminal exec playwright test tests/browser/number-bidi.pw.ts --config tests/browser/playwright.config.ts`。
 
 手动核对（真实浏览器）：把数字格式切到 `1.234,56` 与 `1 234,56`，图表价格轴、图例紧凑值、十字线标签与订单簿、标题分隔符一致；连续切语言与 Reset 后图表最终值正确且重建期间无闪白；阿拉伯语界面下最近成交时间与价格都是拉丁数字。

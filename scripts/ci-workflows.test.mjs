@@ -10,7 +10,28 @@ const TEST_RUNNER = /^(?:vitest run|playwright test|node --test)$/;
 const TEST_RUNNER_IN_TEXT = /(?<!\S)(?:vitest\s+run|playwright\s+test|node\s+--test)(?!\S)/g;
 const SHELL_OPERATOR = /^(?:&&|\|\|?|;)$/;
 const CONCURRENCY_GROUP = "group: ${{ github.workflow }}-${{ github.ref }}";
-const SHARD_FLAGS = "--fully-parallel --shard=${{ matrix.shard }}/2";
+// The browser regressions run in four jobs (operator decision of 2026-12-10, docs/work-memory/sessions/2026-12-08-ui-audit-integration.md).
+const BROWSER_SHARDS = 4;
+// The account control stability suite runs in its own job of the same workflow (operator decision of 2026-12-10),
+// with as many shards as keep each one at or under 15 minutes on macOS.
+const ACCOUNT_CONTROL_SHARDS = 2;
+const ACCOUNT_CONTROL_CONFIG = "tests/browser/account-control-stability.playwright.config.ts";
+// The browser job's steps, in order, by the Playwright config each one runs.
+const BROWSER_JOB_CONFIGS = [
+	"tests/browser/playwright.config.ts",
+	"tests/browser/playwright.config.ts",
+	"tests/browser/mobile-trade-all-orders.playwright.config.ts",
+	"tests/browser/account-actions.playwright.config.ts",
+	"tests/browser/position-close-all.playwright.config.ts",
+	"tests/browser/notifications.playwright.config.ts",
+	"tests/browser/brand-surfaces.playwright.config.ts",
+	"tests/browser/top-nav-connected.playwright.config.ts",
+	"tests/browser/trade-cta-real-panel.playwright.config.ts",
+	"tests/browser/low-risk-layout.playwright.config.ts",
+	"tests/browser/market-selector-layout.playwright.config.ts",
+	"tests/browser/connection-dialog-shift.playwright.config.ts",
+];
+const SHARD_FLAGS = `--fully-parallel --shard=\${{ matrix.shard }}/${BROWSER_SHARDS}`;
 const PULL_REQUEST_WORKFLOWS = [
 	"production-build.yml",
 	"terminal-tests.yml",
@@ -22,13 +43,14 @@ const PULL_REQUEST_WORKFLOWS = [
 ];
 const TERMINAL_VITEST_STEP = "Test every terminal Vitest file";
 const TERMINAL_VITEST_FLAGS = ["--maxWorkers=4", "--shard=expression/2"];
-// Each pull request workflow that used to wait for a promotion coverage decision, with its one job (ADR 0055).
-const SINGLE_JOB_WORKFLOWS = {
-	"terminal-tests.yml": "terminal-tests",
-	"slider-browser.yml": "terminal-browser",
-	"account-tables-browser.yml": "account-tables",
-	"production-build.yml": "terminal",
-	"website-build.yml": "website",
+// Each pull request workflow that used to wait for a promotion coverage decision, with its jobs (ADR 0055). The
+// browser workflow has a second, independent job for the account control stability suite since 2026-12-10.
+const WORKFLOW_JOBS = {
+	"terminal-tests.yml": ["terminal-tests"],
+	"slider-browser.yml": ["terminal-browser", "account-control-stability"],
+	"account-tables-browser.yml": ["account-tables"],
+	"production-build.yml": ["terminal"],
+	"website-build.yml": ["website"],
 };
 
 function readWorkflow(name) {
@@ -153,11 +175,13 @@ test("builds both pairing states on every run of the production build", () => {
 });
 
 test("runs every pull request job unconditionally: one branch, no promotion step", () => {
-	for (const [name, job] of Object.entries(SINGLE_JOB_WORKFLOWS)) {
+	for (const [name, expected] of Object.entries(WORKFLOW_JOBS)) {
 		const jobs = workflowJobs(readWorkflow(name));
-		assert.deepEqual(Object.keys(jobs), [job], `${name} must have exactly the ${job} job`);
-		assert.equal(jobValue(jobs[job], "needs"), undefined, `${name}: ${job} must not wait for another job`);
-		assert.equal(jobValue(jobs[job], "if"), undefined, `${name}: ${job} must run for every event that starts the workflow`);
+		assert.deepEqual(Object.keys(jobs), expected, `${name} must have exactly the ${expected.join(" and ")} jobs`);
+		for (const job of expected) {
+			assert.equal(jobValue(jobs[job], "needs"), undefined, `${name}: ${job} must not wait for another job`);
+			assert.equal(jobValue(jobs[job], "if"), undefined, `${name}: ${job} must run for every event that starts the workflow`);
+		}
 	}
 	for (const name of PULL_REQUEST_WORKFLOWS) {
 		const source = readWorkflow(name);
@@ -193,15 +217,87 @@ test("starts the release builds for release tags only, never for archive tags", 
 	}
 });
 
-test("shards every browser invocation by test, in two jobs", () => {
-	const browser = readWorkflow("slider-browser.yml");
+/** The Playwright configs a job's steps run, in order. */
+function playwrightConfigsOfJob(job) {
+	return workflowListItems(job)
+		.filter((item) => item.lines.some((line) => /^\s*run:/.test(line)))
+		.flatMap((step) => {
+			const { directory, commands } = stepCommands(step);
+			return commands.flatMap((command) => testRunnerCalls(directory, command));
+		})
+		.filter((call) => call.runner === "playwright test")
+		.map((call) => {
+			const configs = call.paths.filter((path) => path.endsWith(".playwright.config.ts") || path.endsWith("/playwright.config.ts"));
+			assert.equal(configs.length, 1, "every Playwright call names exactly one config");
+			return configs[0];
+		});
+}
 
-	assert.equal(browser.includes("shard: [1, 2]"), true);
+/** Fails unless the job's matrix numbers `shards` jobs 1..N and every call divides by that number exactly once. */
+function assertShardedJob(job, jobId, shards, title) {
+	assert.ok(job, `the ${jobId} job exists`);
+	const matrix = /^ {6}matrix:\n {8}shard: \[([^\]]*)\]\n {4}name: /m.exec(job);
+	assert.ok(matrix, `${jobId}: the matrix lists the shard numbers and nothing else: an include or exclude entry would drop or add a job`);
+	const listed = matrix[1].split(",").map((value) => Number(value.trim()));
+	assert.deepEqual(
+		listed,
+		Array.from({ length: listed.length }, (_, index) => index + 1),
+		`${jobId}: the matrix numbers its jobs 1 to N, each once`,
+	);
+	assert.equal(listed.length, shards, `${jobId} runs in ${shards} jobs`);
+	const code = job
+		.split("\n")
+		.filter((line) => !line.trim().startsWith("#"))
+		.join("\n");
+	const invocations = countOccurrences(code, "exec playwright test");
+	assert.equal(invocations >= 1, true);
+	assert.equal(countOccurrences(code, "--shard"), invocations, `${jobId}: every invocation passes --shard exactly once`);
+	assert.equal(
+		countOccurrences(code, `--fully-parallel --shard=\${{ matrix.shard }}/${shards}`),
+		invocations,
+		`${jobId}: an unsharded invocation runs in full in every job`,
+	);
+	const denominators = [...code.matchAll(/--shard=\$\{\{ matrix\.shard \}\}\/(\d+)/g)].map((match) => Number(match[1]));
+	assert.equal(denominators.length, invocations, `${jobId}: every --shard takes its number from the matrix`);
+	assert.deepEqual(
+		[...new Set(denominators)],
+		[listed.length],
+		`${jobId}: every --shard divides by the number of jobs in the matrix: a larger divisor never runs a part, a smaller one runs a part twice`,
+	);
+	assert.equal(
+		new RegExp(`^ {4}name: ${title} \\(\\$\\{\\{ matrix\\.shard \\}\\}\\/(\\d+)\\)$`, "m").exec(job)?.[1],
+		String(listed.length),
+		`${jobId}: the job name shows the same number of jobs as its matrix`,
+	);
+	assert.equal(Number(jobValue(job, "timeout-minutes")) >= 25, true, `${jobId}: keep at least 25 minutes`);
+}
+
+test("shards every browser invocation by test, in four browser jobs and the account control jobs", () => {
+	const browser = readWorkflow("slider-browser.yml");
+	const jobs = workflowJobs(browser);
+
 	assert.equal(/^\s+branches:/m.test(browser), false);
-	const invocations = countOccurrences(browser, "exec playwright test");
-	assert.equal(invocations >= 4, true);
-	assert.equal(countOccurrences(browser, SHARD_FLAGS), invocations, "an unsharded invocation runs in full in both jobs");
 	assert.equal(/pnpm --dir apps\/terminal test:browser/.test(browser), false, "package scripts bypass the shard flags");
+	assertShardedJob(jobs["terminal-browser"], "terminal-browser", BROWSER_SHARDS, "Terminal browser regressions");
+	assertShardedJob(jobs["account-control-stability"], "account-control-stability", ACCOUNT_CONTROL_SHARDS, "Account control stability regressions");
+	assert.deepEqual(
+		playwrightConfigsOfJob(jobs["terminal-browser"]),
+		BROWSER_JOB_CONFIGS,
+		"the browser job runs exactly its twelve steps, in order, and not the account control stability suite",
+	);
+	assert.deepEqual(
+		playwrightConfigsOfJob(jobs["account-control-stability"]),
+		[ACCOUNT_CONTROL_CONFIG],
+		"the account control stability job runs that suite once and nothing else",
+	);
+	assert.equal(countOccurrences(browser, ACCOUNT_CONTROL_CONFIG), 1, "the account control stability suite runs exactly once in the workflow");
+	const setup = (job) => job.slice(job.indexOf("    steps:\n"), job.indexOf("      - name: Install Chromium"));
+	assert.equal(
+		setup(jobs["account-control-stability"]),
+		setup(jobs["terminal-browser"]),
+		"both jobs check out, install the chart library and dependencies the same way",
+	);
+	assert.equal(jobValue(jobs["account-control-stability"], "runs-on"), jobValue(jobs["terminal-browser"], "runs-on"));
 	assert.equal(
 		browser.includes("--config tests/browser/notifications.playwright.config.ts"),
 		true,
@@ -218,7 +314,7 @@ test("shards every browser invocation by test, in two jobs", () => {
 		"the brand surface regression must run in the browser job",
 	);
 	assert.equal(
-		Number(jobValue(workflowJobs(browser)["terminal-browser"], "timeout-minutes")) >= 25,
+		Number(jobValue(jobs["terminal-browser"], "timeout-minutes")) >= 25,
 		true,
 		"a shard runs every browser suite and outran a 15-minute limit; keep at least 25 minutes",
 	);
@@ -323,6 +419,128 @@ test("collects every test file with Vitest's defaults, so nothing outside a list
 		);
 	}
 });
+
+test("runs the number bidi browser regression in an unconditional, unfiltered step", () => {
+	const spec = "tests/browser/number-bidi.pw.ts";
+	const workflow = readWorkflow("slider-browser.yml");
+	const job = workflowJobs(workflow)["terminal-browser"];
+	assert.ok(job, "slider-browser.yml has its terminal-browser job");
+	assert.equal(jobValue(job, "if"), undefined, "the browser job runs on every trigger");
+	assert.equal(jobValue(job, "continue-on-error"), undefined, "a failing browser job fails the run");
+	const steps = workflowListItems(job).filter((item) => item.lines.some((line) => /^\s*run:/.test(line)));
+	const listing = steps.filter((step) =>
+		stepCommands(step).commands.some((command) =>
+			testRunnerCalls(stepCommands(step).directory, command).some((call) => call.paths.includes(spec)),
+		),
+	);
+	assert.equal(listing.length, 1, `exactly one step runs ${spec}`);
+	const [step] = listing;
+	const keys = step.lines
+		.filter((line) => line.search(/\S/) === step.indent + 2)
+		.map((line) => /^\s*([\w-]+):/.exec(line)?.[1]);
+	for (const key of ["if", "continue-on-error"]) {
+		assert.equal(keys.includes(key), false, `the step that runs ${spec} has no ${key}`);
+	}
+	const { directory, commands } = stepCommands(step);
+	const calls = commands.flatMap((command) => testRunnerCalls(directory, command));
+	assert.equal(calls.length, 1);
+	assert.equal(calls[0].runner, "playwright test");
+	assert.equal(calls[0].directory, "apps/terminal");
+	const tokens = commands.join(" ").split(/\s+/);
+	for (const filter of ["--grep", "-g", "--grep-invert", "--list", "--pass-with-no-tests", "--only-changed", "--last-failed"]) {
+		assert.equal(
+			tokens.some((token) => token === filter || token.startsWith(`${filter}=`)),
+			false,
+			`the step that runs ${spec} must not narrow or skip its tests with ${filter}`,
+		);
+	}
+});
+
+/**
+ * The browser specs and suites the 2026-12-07 UI audit added (batches 2, 3, 6, 13, 14, 15 and 19), with the workflow
+ * and job that run each and that job's shard count. Deleting a step, a listed spec, a config's `testMatch` entry or
+ * the shard flags fails here; `number-bidi.pw.ts` (batch 1) has its own test above.
+ */
+const UI_AUDIT_BROWSER_RUNS = [
+	["slider-browser.yml", "terminal-browser", BROWSER_SHARDS, "tests/browser/playwright.config.ts", "tests/browser/static-fallback-theme.pw.ts"],
+	["slider-browser.yml", "terminal-browser", BROWSER_SHARDS, "tests/browser/mobile-trade-all-orders.playwright.config.ts", "tests/browser/order-entry-stability.pw.ts"],
+	["slider-browser.yml", "terminal-browser", BROWSER_SHARDS, "tests/browser/trade-cta-real-panel.playwright.config.ts", "tests/browser/trade-cta-real-panel.pw.ts"],
+	["slider-browser.yml", "terminal-browser", BROWSER_SHARDS, "tests/browser/low-risk-layout.playwright.config.ts", "tests/browser/low-risk-layout.pw.ts"],
+	["slider-browser.yml", "terminal-browser", BROWSER_SHARDS, "tests/browser/market-selector-layout.playwright.config.ts", "tests/browser/market-selector-layout.e2e.ts"],
+	["slider-browser.yml", "terminal-browser", BROWSER_SHARDS, "tests/browser/connection-dialog-shift.playwright.config.ts", "tests/browser/connection-dialog-shift.e2e.ts"],
+	["slider-browser.yml", "account-control-stability", ACCOUNT_CONTROL_SHARDS, ACCOUNT_CONTROL_CONFIG, "tests/browser/account-control-stability.e2e.ts"],
+	["account-tables-browser.yml", "account-tables", 3, "tests/browser/account-tables.playwright.config.ts", "tests/browser/account-tables-scrollbar.pw.ts"],
+];
+const SHARED_BROWSER_CONFIG = "tests/browser/playwright.config.ts";
+
+/** The literal entries of a Playwright config's `testMatch` or `testIgnore`, read from its source. */
+function playwrightConfigEntries(config, key) {
+	const source = readFileSync(join(REPOSITORY_ROOT, "apps/terminal", config), "utf8");
+	const value = new RegExp(`\\b${key}:\\s*(\\[[^\\]]*\\]|"[^"]*")`).exec(source)?.[1] ?? "";
+	return [...value.matchAll(/"([^"]+)"/g)].map((match) => match[1]);
+}
+
+for (const [workflow, jobId, shards, config, spec] of UI_AUDIT_BROWSER_RUNS) {
+	test(`runs ${basename(spec)} in one unconditional, unfiltered, sharded step of ${workflow}`, () => {
+		const job = workflowJobs(readWorkflow(workflow))[jobId];
+		assert.ok(job, `${workflow} has its ${jobId} job`);
+		assert.equal(jobValue(job, "if"), undefined, `the ${jobId} job runs on every trigger`);
+		assert.equal(jobValue(job, "continue-on-error"), undefined, `a failing ${jobId} job fails the run`);
+		// The shared config runs only the specs its step lists; any other config runs its whole `testMatch`.
+		const listed = config === SHARED_BROWSER_CONFIG;
+		const steps = workflowListItems(job).filter((item) => item.lines.some((line) => /^\s*run:/.test(line)));
+		const listing = steps.filter((step) => {
+			const { directory, commands } = stepCommands(step);
+			return commands
+				.flatMap((command) => testRunnerCalls(directory, command))
+				.some(
+					(call) =>
+						call.runner === "playwright test" &&
+						call.directory === "apps/terminal" &&
+						call.paths.includes(config) &&
+						(listed ? call.paths.includes(spec) : call.paths.length === 1),
+				);
+		});
+		assert.equal(listing.length, 1, `exactly one step runs ${spec} through ${config}`);
+		const [step] = listing;
+		const keys = step.lines
+			.filter((line) => line.search(/\S/) === step.indent + 2)
+			.map((line) => /^\s*([\w-]+):/.exec(line)?.[1]);
+		for (const key of ["if", "continue-on-error"]) {
+			assert.equal(keys.includes(key), false, `the step that runs ${spec} has no ${key}`);
+		}
+		const command = stepCommands(step).commands.join(" ");
+		assert.equal(
+			command.includes(`--fully-parallel --shard=\${{ matrix.shard }}/${shards}`),
+			true,
+			`the step that runs ${spec} is sharded by test across the ${shards} jobs`,
+		);
+		const tokens = command.split(/\s+/);
+		for (const filter of ["--grep", "-g", "--grep-invert", "--list", "--pass-with-no-tests", "--only-changed", "--last-failed"]) {
+			assert.equal(
+				tokens.some((token) => token === filter || token.startsWith(`${filter}=`)),
+				false,
+				`the step that runs ${spec} must not narrow or skip its tests with ${filter}`,
+			);
+		}
+		assert.equal(existsSync(join(REPOSITORY_ROOT, "apps/terminal", spec)), true, `${spec} is missing`);
+		const name = basename(spec);
+		const matches = playwrightConfigEntries(config, "testMatch");
+		assert.equal(
+			matches.includes(name) || (matches.includes("*.pw.ts") && name.endsWith(".pw.ts")),
+			true,
+			`${config} collects ${name}`,
+		);
+		assert.equal(playwrightConfigEntries(config, "testIgnore").includes(name), false, `${config} does not ignore ${name}`);
+		if (!listed && name.endsWith(".pw.ts")) {
+			assert.equal(
+				playwrightConfigEntries(SHARED_BROWSER_CONFIG, "testIgnore").includes(name),
+				true,
+				`the shared config ignores ${name}, which ${config} runs, so it does not run twice`,
+			);
+		}
+	});
+}
 
 test("does not start the browser regressions for a change to unit tests only", () => {
 	const browser = readWorkflow("slider-browser.yml");

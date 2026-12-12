@@ -23,7 +23,7 @@ const REVIEWED_CSS_IMPORTS = new Set([
 	'"tailwindcss"',
 	'"tw-animate-css"',
 	'"@sairn/ui/globals.css"',
-	'"react-grid-layout/css/styles.css"',
+	'"react-grid-layout/css/styles.css" layer(vendor)',
 	'"./lib/brand/status-motion.gen.css" layer(components)',
 ]);
 

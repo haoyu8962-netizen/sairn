@@ -4,7 +4,7 @@ import { STORAGE_KEYS } from "@/config/app";
 import { type LimitTif, ORDER_TYPES, type OrderType, SCALE_SKEW_DEFAULT } from "@/config/trade";
 import type { TwapDurationDraft } from "@/domain/trade/twap-details";
 import { createValidatedStorage } from "@/lib/storage/validated-storage";
-import { isScaleOrderType, isTriggerOrderType } from "@/lib/trade/order-types";
+import { canUseTpSl, isScaleOrderType, isTriggerOrderType } from "@/lib/trade/order-types";
 import type { Side, SizeMode } from "@/lib/trade/types";
 import { z } from "@/lib/zod";
 
@@ -12,6 +12,20 @@ interface PersistedState {
 	side: Side;
 	orderType: OrderType;
 	sizeMode: SizeMode;
+}
+
+export type TpSlReturnUnit = "roe" | "collateral";
+export type TpSlKind = "tp" | "sl";
+
+export interface TpSlReturnUnitDraft {
+	contextKey: string;
+	unit: TpSlReturnUnit;
+}
+
+export interface TpSlReturnDraft {
+	contextKey: string;
+	value: string;
+	intermediateErrorRevealed: boolean;
 }
 
 export interface OrderSizeSource {
@@ -40,6 +54,11 @@ interface FormState {
 	slPrice: string;
 	tpReturnInvalid: boolean;
 	slReturnInvalid: boolean;
+	tpReturnUnit: TpSlReturnUnitDraft | null;
+	slReturnUnit: TpSlReturnUnitDraft | null;
+	tpReturnDraft: TpSlReturnDraft | null;
+	slReturnDraft: TpSlReturnDraft | null;
+	tpSlReturnContext: string | null;
 	tif: LimitTif;
 }
 
@@ -76,6 +95,10 @@ interface OrderEntryActions {
 	setSlPrice: (price: string) => void;
 	setTpReturnInvalid: (invalid: boolean) => void;
 	setSlReturnInvalid: (invalid: boolean) => void;
+	setTpSlReturnUnit: (kind: TpSlKind, unit: TpSlReturnUnitDraft | null) => void;
+	setTpSlReturnDraft: (kind: TpSlKind, draft: TpSlReturnDraft | null) => void;
+	claimTpSlReturnContext: (contextKey: string) => void;
+	releaseTpSlReturnDrafts: () => void;
 	setTif: (tif: LimitTif) => void;
 
 	resetForm: () => void;
@@ -119,8 +142,20 @@ const DEFAULT_FORM: FormState = {
 	slPrice: "",
 	tpReturnInvalid: false,
 	slReturnInvalid: false,
+	tpReturnUnit: null,
+	slReturnUnit: null,
+	tpReturnDraft: null,
+	slReturnDraft: null,
+	tpSlReturnContext: null,
 	tif: "Gtc",
 };
+
+const CLEARED_TP_SL_RETURN_DRAFTS = {
+	tpReturnUnit: null,
+	slReturnUnit: null,
+	tpReturnDraft: null,
+	slReturnDraft: null,
+} as const;
 
 const orderEntrySchema = z.object({
 	state: z.object({
@@ -196,6 +231,7 @@ const useOrderEntryFormStore = create<OrderEntryFormStore>()((rawSet) => {
 						tpSlEnabled: isTrigger ? false : state.tpSlEnabled,
 						tpReturnInvalid: isTrigger ? false : state.tpReturnInvalid,
 						slReturnInvalid: isTrigger ? false : state.slReturnInvalid,
+						...(canUseTpSl(orderType) ? null : CLEARED_TP_SL_RETURN_DRAFTS),
 						tif: needsTifReset ? "Gtc" : state.tif,
 					};
 				});
@@ -249,6 +285,7 @@ const useOrderEntryFormStore = create<OrderEntryFormStore>()((rawSet) => {
 					tpSlEnabled: reduceOnly ? false : state.tpSlEnabled,
 					tpReturnInvalid: reduceOnly ? false : state.tpReturnInvalid,
 					slReturnInvalid: reduceOnly ? false : state.slReturnInvalid,
+					...(reduceOnly && state.tpSlEnabled ? CLEARED_TP_SL_RETURN_DRAFTS : null),
 				})),
 			setTpSlEnabled: (tpSlEnabled) =>
 				set((state) => ({
@@ -257,11 +294,21 @@ const useOrderEntryFormStore = create<OrderEntryFormStore>()((rawSet) => {
 					sizeSource: tpSlEnabled && state.reduceOnly ? null : state.sizeSource,
 					tpReturnInvalid: tpSlEnabled ? state.tpReturnInvalid : false,
 					slReturnInvalid: tpSlEnabled ? state.slReturnInvalid : false,
+					...(!tpSlEnabled && state.tpSlEnabled ? CLEARED_TP_SL_RETURN_DRAFTS : null),
 				})),
 			setTpPrice: (tpPrice) => set({ tpPrice, tpReturnInvalid: false }),
 			setSlPrice: (slPrice) => set({ slPrice, slReturnInvalid: false }),
 			setTpReturnInvalid: (tpReturnInvalid) => set({ tpReturnInvalid }),
 			setSlReturnInvalid: (slReturnInvalid) => set({ slReturnInvalid }),
+			setTpSlReturnUnit: (kind, unit) => set(kind === "tp" ? { tpReturnUnit: unit } : { slReturnUnit: unit }),
+			setTpSlReturnDraft: (kind, draft) => set(kind === "tp" ? { tpReturnDraft: draft } : { slReturnDraft: draft }),
+			// Not an edit: a responsive remount claims the same context and keeps the drafts, any other context drops them.
+			claimTpSlReturnContext: (tpSlReturnContext) =>
+				rawSet((state) =>
+					state.tpSlReturnContext === tpSlReturnContext ? state : { tpSlReturnContext, ...CLEARED_TP_SL_RETURN_DRAFTS },
+				),
+			// The trading page owns the drafts: they outlive its desktop/phone swap, not the page itself.
+			releaseTpSlReturnDrafts: () => rawSet({ tpSlReturnContext: null, ...CLEARED_TP_SL_RETURN_DRAFTS }),
 			setTif: (tif) => set({ tif }),
 
 			resetForm: () => rawSet((state) => ({ ...DEFAULT_FORM, draftRevision: state.draftRevision + 1 })),
@@ -299,6 +346,8 @@ const useOrderEntryFormStore = create<OrderEntryFormStore>()((rawSet) => {
 					slPrice: "",
 					tpReturnInvalid: false,
 					slReturnInvalid: false,
+					tpReturnDraft: null,
+					slReturnDraft: null,
 				}),
 		},
 	};
@@ -385,6 +434,13 @@ export function useSlReturnInvalid() {
 }
 export function useTpSlReturnInvalid() {
 	return useOrderEntryFormStore((s) => s.tpReturnInvalid || s.slReturnInvalid);
+}
+
+export function useTpSlReturnUnit(kind: TpSlKind) {
+	return useOrderEntryFormStore((s) => (kind === "tp" ? s.tpReturnUnit : s.slReturnUnit));
+}
+export function useTpSlReturnDraft(kind: TpSlKind) {
+	return useOrderEntryFormStore((s) => (kind === "tp" ? s.tpReturnDraft : s.slReturnDraft));
 }
 
 export function useTif() {
