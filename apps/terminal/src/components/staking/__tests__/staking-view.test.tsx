@@ -383,7 +383,7 @@ describe("StakingView", () => {
 
 		numberFormatSetting.locale = "fr-FR";
 		act(() => notifyNumberFormatChange());
-		expect(ltrValues(container)).toContain("+1 234,12345678 HYPE");
+		expect(ltrValues(container)).toContain("+1\u00a0234,12345678 HYPE");
 	});
 
 	it("formats the staking success notification with the number format active when it opens", () => {

@@ -327,6 +327,7 @@ export function PositionsPanel({ includeTransfers = false, autoHeight = false }:
 				variant="underline"
 			>
 				<AccountTableHeaderView
+					separateActions={activeTab === "orders"}
 					scrollRef={tabScrollRef}
 					actionsRef={setToolbarTarget}
 					hasActions={hasHeaderActions}
@@ -334,7 +335,7 @@ export function PositionsPanel({ includeTransfers = false, autoHeight = false }:
 						<TabsList className={ACCOUNT_TAB_LIST_CLASS} indicatorClassName={ACCOUNT_TAB_INDICATOR_CLASS}>
 							{tabs.map((tab) => {
 								const count = getTabCount(tab.value);
-								const showCountSlot = isConnected && COUNTED_POSITION_TABS.has(tab.value);
+								const showCountSlot = COUNTED_POSITION_TABS.has(tab.value);
 
 								return (
 									<TabsTrigger
@@ -348,8 +349,11 @@ export function PositionsPanel({ includeTransfers = false, autoHeight = false }:
 									>
 										<span>{_(tab.label)}</span>
 										{showCountSlot ? (
-											<span data-position-tab-count={tab.value} className={ACCOUNT_TAB_COUNT_CLASS}>
-												{typeof count === "number" ? `(${count})` : null}
+											<span
+												data-position-tab-count={tab.value}
+												className={cn(ACCOUNT_TAB_COUNT_CLASS, tab.value === "orders" && "min-w-[5ch]")}
+											>
+												{isConnected && typeof count === "number" ? `(${count})` : null}
 											</span>
 										) : null}
 									</TabsTrigger>

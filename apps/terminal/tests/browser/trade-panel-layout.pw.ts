@@ -162,10 +162,72 @@ test("keeps fees at the bottom through manual grid expansion, contraction and re
 const WHEEL_LATCH_MS = 1000;
 const SCROLL_SETTLE_MS = 150;
 
+// The wheel goes to the centre of the part of the slot that is painted: its box clipped by the viewport
+// and by the padding box (inside the borders and any scrollbar) of every ancestor that clips its overflow.
+// The tall fields extend below the order-entry body; a wheel at the centre of their unclipped box
+// (1060,634 at 1238x720) did not scroll the body in the Chrome channel although Chromium scrolled it there,
+// while the centre of the visible part scrolls it in both. `hitsSlot` reports what is under the point; in
+// this fixture the unclipped centre hits the fields too, so that check does not tell the two points apart.
+async function visibleCentre(page: Page, slot: string) {
+	return page.locator(`[data-slot="${slot}"]`).evaluate((element) => {
+		const rect = element.getBoundingClientRect();
+		let left = Math.max(rect.left, 0);
+		let top = Math.max(rect.top, 0);
+		let right = Math.min(rect.right, innerWidth);
+		let bottom = Math.min(rect.bottom, innerHeight);
+		for (let ancestor = element.parentElement; ancestor; ancestor = ancestor.parentElement) {
+			const style = getComputedStyle(ancestor);
+			const clipsX = style.overflowX !== "visible";
+			const clipsY = style.overflowY !== "visible";
+			if (!clipsX && !clipsY) continue;
+			const clip = ancestor.getBoundingClientRect();
+			const border = {
+				left: Number.parseFloat(style.borderLeftWidth),
+				right: Number.parseFloat(style.borderRightWidth),
+				top: Number.parseFloat(style.borderTopWidth),
+				bottom: Number.parseFloat(style.borderBottomWidth),
+			};
+			const scrollbarX = ancestor.offsetWidth - ancestor.clientWidth - border.left - border.right;
+			const scrollbarY = ancestor.offsetHeight - ancestor.clientHeight - border.top - border.bottom;
+			if (clipsX) {
+				left = Math.max(left, clip.left + border.left);
+				right = Math.min(right, clip.right - border.right - (scrollbarX >= 1 ? scrollbarX : 0));
+			}
+			if (clipsY) {
+				top = Math.max(top, clip.top + border.top);
+				bottom = Math.min(bottom, clip.bottom - border.bottom - (scrollbarY >= 1 ? scrollbarY : 0));
+			}
+		}
+		if (right <= left || bottom <= top) return null;
+		const x = (left + right) / 2;
+		const y = (top + bottom) / 2;
+		const hit = document.elementFromPoint(x, y);
+		return { x, y, hitsSlot: hit !== null && element.contains(hit) };
+	});
+}
+
+test("aims inside a clipping ancestor's borders and keeps a sub-pixel visible part", async ({ page }) => {
+	await page.setViewportSize({ width: 400, height: 300 });
+	await page.setContent(`
+		<div style="position:absolute;left:100px;top:100px;width:100px;height:100px;overflow:hidden;border:20px solid #000">
+			<div data-slot="bordered" style="position:absolute;left:-30px;top:-30px;width:40px;height:40px;background:#0a0"></div>
+		</div>
+		<div style="position:absolute;left:300px;top:100px;width:50px;height:50.5px;overflow:hidden">
+			<div data-slot="subpixel" style="position:absolute;left:0;top:50px;width:50px;height:100px;background:#00a"></div>
+		</div>`);
+	const bordered = await visibleCentre(page, "bordered");
+	expect(bordered).toEqual({ x: 125, y: 125, hitsSlot: true });
+	const subpixel = await visibleCentre(page, "subpixel");
+	expect(subpixel, "a 0.5px visible part is not empty").not.toBeNull();
+	expect(subpixel?.x).toBe(325);
+	expect(subpixel?.y).toBeCloseTo(150.25, 2);
+});
+
 async function wheelOver(page: Page, slot: string, deltaY: number) {
-	const box = await page.locator(`[data-slot="${slot}"]`).boundingBox();
-	if (!box) throw new Error(`Missing ${slot}`);
-	await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+	const centre = await visibleCentre(page, slot);
+	if (!centre) throw new Error(`${slot} has no visible area inside its clipping ancestors and the viewport`);
+	expect(centre.hitsSlot, `the wheel point of ${slot} must hit ${slot} itself`).toBe(true);
+	await page.mouse.move(centre.x, centre.y);
 	await page.mouse.wheel(0, deltaY);
 }
 

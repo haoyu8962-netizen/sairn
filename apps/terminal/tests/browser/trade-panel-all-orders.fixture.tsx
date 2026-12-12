@@ -31,7 +31,6 @@ import {
 	useTwapStopPrice,
 	useTwapTriggerPrice,
 } from "@/stores/use-order-entry-store";
-import "react-grid-layout/css/styles.css";
 import "./mobile-orderbook-cls.css";
 import "./desktop-grid-layout.css";
 

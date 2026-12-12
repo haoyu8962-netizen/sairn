@@ -85,7 +85,7 @@ describe("compact order notification copy", () => {
 	it.each([
 		["en-US", "88,140.123"],
 		["de-DE", "88.140,123"],
-		["fr-FR", "88 140,123"],
+		["fr-FR", "88\u00a0140,123"],
 	])("uses shared %s separators for execution averages", (locale, expected) => {
 		formatSettings.numberFormatLocale = locale;
 		const fill = { ...execution, averagePrice: "88140.12345" };
@@ -103,7 +103,7 @@ describe("compact order notification copy", () => {
 	it.each([
 		["en-US", "Bought 1,234.5 HYPE", "Partially filled 1,234.5 / 2,000.25 HYPE"],
 		["de-DE", "Bought 1.234,5 HYPE", "Partially filled 1.234,5 / 2.000,25 HYPE"],
-		["fr-FR", "Bought 1 234,5 HYPE", "Partially filled 1 234,5 / 2 000,25 HYPE"],
+		["fr-FR", "Bought 1\u00a0234,5 HYPE", "Partially filled 1\u00a0234,5 / 2\u00a0000,25 HYPE"],
 	])("writes filled and requested sizes with the %s separators", (locale, full, partial) => {
 		formatSettings.numberFormatLocale = locale;
 		const fill = { ...execution, filledSize: "1234.5", requestedSize: "1234.5" };

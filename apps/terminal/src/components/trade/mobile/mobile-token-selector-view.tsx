@@ -3,31 +3,50 @@ import type { ComponentPropsWithRef, ReactNode } from "react";
 import { cn } from "@/lib/cn";
 
 export const marketSelector =
-	"inline-flex min-h-11 min-w-0 shrink-0 items-center rounded-[9px] bg-transparent py-1 pr-1 font-market-close hover:bg-trading-panel-hover active:bg-fill-press cursor-pointer leading-none";
+	"inline-flex min-h-11 min-w-0 items-center rounded-[9px] bg-transparent py-1 pr-1 font-market-close hover:bg-trading-panel-hover active:bg-fill-press cursor-pointer leading-none";
 export const marketName =
-	"whitespace-nowrap text-base leading-5 font-bold tracking-tight text-trading-panel-fg max-[360px]:text-2sm max-[360px]:leading-4";
+	"min-w-0 overflow-hidden text-ellipsis whitespace-nowrap text-base leading-5 font-bold tracking-tight text-trading-panel-fg max-[360px]:text-2sm max-[360px]:leading-4";
 export const marketBadge =
 	"inline-flex max-w-20 shrink-0 items-center truncate rounded-[4px] px-1.5 py-0.5 text-3xs leading-none font-semibold whitespace-nowrap";
 
+export const MOBILE_COMPACT_NAME_MAX_LENGTH = 9;
+
+export function shouldHideMobileQuoteSuffix(kind: string | undefined, pairName: string | null) {
+	return (
+		kind === "perp" &&
+		pairName !== null &&
+		pairName.endsWith("-USDC") &&
+		pairName.length > MOBILE_COMPACT_NAME_MAX_LENGTH
+	);
+}
+
 interface Props {
 	pairName: string | null;
+	hideQuoteSuffix?: boolean;
 	kindBadge?: string | null;
 	leverageBadge?: string | null;
 	isSpot: boolean;
 	showAssetIcon?: boolean;
 	icon?: ReactNode;
 }
-export function MobileTokenSelectorContentView({ pairName, kindBadge, leverageBadge, isSpot, icon }: Props) {
+export function MobileTokenSelectorContentView({
+	pairName,
+	hideQuoteSuffix = false,
+	kindBadge,
+	leverageBadge,
+	isSpot,
+	icon,
+}: Props) {
 	const name = pairName ?? "BTC-USDC";
 	const separator = name.indexOf("-");
 	return (
 		<>
 			{icon}
-			<span className="flex min-w-0 shrink-0 flex-col items-start gap-1">
-				<span className="flex min-w-0 items-center gap-1.5 max-[360px]:gap-1">
+			<span className="flex min-w-0 flex-col items-start gap-1">
+				<span className="flex min-w-0 max-w-full items-center gap-1.5 max-[360px]:gap-1">
 					<span className={cn(marketName, pairName === null && "invisible")} title={pairName ?? undefined}>
 						<span>{separator < 0 ? name : name.slice(0, separator)}</span>
-						{separator >= 0 ? <span>{name.slice(separator)}</span> : null}
+						{separator >= 0 ? <span className={cn(hideQuoteSuffix && "sr-only")}>{name.slice(separator)}</span> : null}
 					</span>
 					<CaretDownIcon className="size-3 shrink-0 text-trading-panel-subtle" />
 				</span>
@@ -65,6 +84,7 @@ export function MobileTokenSelectorContentView({ pairName, kindBadge, leverageBa
 }
 export function MobileTokenSelectorView({
 	pairName,
+	hideQuoteSuffix,
 	kindBadge,
 	leverageBadge,
 	isSpot,
@@ -82,6 +102,7 @@ export function MobileTokenSelectorView({
 		>
 			<MobileTokenSelectorContentView
 				pairName={pairName}
+				hideQuoteSuffix={hideQuoteSuffix}
 				kindBadge={kindBadge}
 				leverageBadge={leverageBadge}
 				isSpot={isSpot}

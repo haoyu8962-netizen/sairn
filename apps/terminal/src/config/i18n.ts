@@ -25,7 +25,7 @@ export const localeList = Object.entries(locales).map(([code, name]) => ({
 export const numberFormatLocales = {
 	"en-US": "1,234.56",
 	"de-DE": "1.234,56",
-	"fr-FR": "1 234,56",
+	"fr-FR": "1\u00a0234,56",
 } as const;
 
 export type NumberFormatLocale = keyof typeof numberFormatLocales;
@@ -37,10 +37,15 @@ export const numberFormatLocaleList = Object.entries(numberFormatLocales).map(([
 
 export const defaultNumberFormatLocale: NumberFormatLocale = "en-US";
 
+/**
+ * Every separator keeps a number in one digit run in right-to-left text: `,`, `.` and the no-break space U+00A0
+ * have the bidirectional class CS, which rule W4 of UAX #9 joins into the number. An ordinary space (WS) would
+ * split "10 000" into two runs that an Arabic line lays out as "000 10" (`docs/number-format-setting.md` rule 14).
+ */
 export const numberSeparatorsByFormatLocale = {
 	"en-US": { group: ",", decimal: "." },
 	"de-DE": { group: ".", decimal: "," },
-	"fr-FR": { group: " ", decimal: "," },
+	"fr-FR": { group: "\u00a0", decimal: "," },
 } as const satisfies Record<NumberFormatLocale, { group: string; decimal: string }>;
 
 const legacyNumberFormatLocaleMap: Readonly<Record<string, NumberFormatLocale>> = {

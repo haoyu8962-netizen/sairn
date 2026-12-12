@@ -5,13 +5,12 @@ import { cn } from "@/lib/cn";
 export const marketBar =
 	"w-full max-w-full min-w-0 shrink-0 overflow-hidden border-b border-trading-panel-stroke-row bg-surface font-market-close text-trading-panel-fg";
 export const marketGrid =
-	"grid min-h-[61px] min-w-0 grid-cols-2 items-center gap-x-4 px-4 py-2.5 max-[360px]:grid-cols-[minmax(0,1.08fr)_minmax(0,0.92fr)] max-[360px]:gap-x-1 max-[360px]:px-2.5";
+	"flex min-h-[61px] min-w-0 items-center gap-x-3 px-4 py-2.5 max-[360px]:gap-x-2 max-[360px]:px-2.5";
 export const marketAsset = "flex shrink-0 [&>span]:size-11 [&_button]:size-11 [&_.relative.inline-flex]:size-7";
-export const marketQuote =
-	"grid min-w-0 grid-cols-[minmax(0,1fr)_36px] items-center gap-2 overflow-visible max-[360px]:gap-1";
+export const marketQuote = "grid grow shrink-0 grid-cols-[minmax(0,1fr)_36px] items-center gap-2 overflow-visible";
 export const marketPrice =
 	"block max-w-full overflow-hidden text-ellipsis whitespace-nowrap text-[18px] leading-[22px] font-bold text-trading-panel-fg tabular-nums max-[360px]:text-base max-[360px]:leading-5";
-export const marketChange = "max-w-full whitespace-normal text-2xs leading-[15px] font-semibold tabular-nums";
+export const marketChange = "w-0 min-w-full whitespace-normal text-2xs leading-[15px] font-semibold tabular-nums";
 export const marketExpand =
 	"relative flex h-[30px] w-9 shrink-0 items-center justify-center rounded-[8px] border bg-transparent after:absolute after:top-1/2 after:left-1/2 after:size-11 after:-translate-x-1/2 after:-translate-y-1/2 after:content-[''] hover:bg-trading-panel-hover active:bg-fill-press focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-stroke-focus";
 

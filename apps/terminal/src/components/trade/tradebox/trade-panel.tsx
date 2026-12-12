@@ -1014,6 +1014,10 @@ export function TradePanel() {
 								</div>
 							)}
 
+							{buttonContent.disabledReason ? (
+								<output className="text-center text-xs text-trading-panel-muted">{buttonContent.disabledReason}</output>
+							) : null}
+
 							{tradeRestricted && !buttonContent.disabledReason ? (
 								<TradeCtaView
 									variant="restricted"
@@ -1032,9 +1036,6 @@ export function TradePanel() {
 									iconLeft={isRegistering ? <ButtonLoading /> : undefined}
 								/>
 							)}
-							{buttonContent.disabledReason ? (
-								<output className="text-center text-xs text-trading-panel-muted">{buttonContent.disabledReason}</output>
-							) : null}
 						</>
 					}
 					summary={renderSummary()}

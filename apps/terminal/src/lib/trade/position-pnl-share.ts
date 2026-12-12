@@ -257,9 +257,9 @@ function drawShareCardContent(
 	context.fillText(fitText(context, model.roeLabel, 308), 26, 98);
 
 	context.fillStyle = palette[model.pnlTone];
-	setFont(context, 700, 40, model.fontFamily);
+	setFittingFont(context, model.roeValue, 308, 700, 40, model.fontFamily);
 	context.fillText(fitText(context, model.roeValue, 308), 26, 140);
-	setFont(context, 600, 14, model.fontFamily);
+	setFittingFont(context, model.pnlValue, 308, 600, 14, model.fontFamily);
 	context.fillText(fitText(context, model.pnlValue, 308), 26, 163);
 
 	context.fillStyle = palette.divider;
@@ -385,6 +385,28 @@ function drawRoundedRect(
 
 function setFont(context: CanvasRenderingContext2D, weight: number, size: number, fontFamily: string): void {
 	context.font = `${weight} ${size}px ${fontFamily}`;
+}
+
+// Amounts shrink to fit instead of ending in an ellipsis; below 12 px the ellipsis is the last resort.
+const MIN_AMOUNT_FONT_SIZE = 12;
+
+function setFittingFont(
+	context: CanvasRenderingContext2D,
+	value: string,
+	maxWidth: number,
+	weight: number,
+	size: number,
+	fontFamily: string,
+): void {
+	setFont(context, weight, size, fontFamily);
+	const width = context.measureText(value).width;
+	if (width <= maxWidth || !(width > 0)) return;
+	let fitted = Math.max(MIN_AMOUNT_FONT_SIZE, Math.floor((size * maxWidth) / width));
+	setFont(context, weight, fitted, fontFamily);
+	while (fitted > MIN_AMOUNT_FONT_SIZE && context.measureText(value).width > maxWidth) {
+		fitted -= 1;
+		setFont(context, weight, fitted, fontFamily);
+	}
 }
 
 function fitText(context: CanvasRenderingContext2D, value: string, maxWidth: number): string {

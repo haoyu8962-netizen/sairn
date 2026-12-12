@@ -293,7 +293,10 @@ export function DepositForm({
 			sponsoredCctpEnabled &&
 			(fundingAddressState.state === "loading" || fundingAddressState.state === "ready");
 		const showFundingDestinationPlaceholders =
-			!depositUnavailableReason && routingStatus === "loading" && sponsoredCctpEnabled;
+			!depositUnavailableReason &&
+			sponsoredCctpEnabled &&
+			!showFundingDestinationDetails &&
+			(routingStatus === "loading" || fundingAddressState.state === "pending");
 		const fundingNetworkNotice = (
 			<Trans>
 				Important: send only native USDC on Arbitrum to this address. Other assets, including USDC.e, and transfers on

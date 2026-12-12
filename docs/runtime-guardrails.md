@@ -1454,7 +1454,7 @@ The shared optimizer and default suite exclude this entry and test file. It moun
 the real Sonner, queue and lazy gate under root StrictMode; its buttons update
 synthetic tasks without signing or sending exchange requests. The dedicated suite
 checks repeated mounts, same-card result updates, late results and shared stack
-geometry, and is included in both CI browser shards.
+geometry, and is included in every CI browser shard.
 
 The connected header fixture uses the sibling cache `node_modules/.vite-top-nav-connected`
 and serves its page from memory (`/top-nav-connected.html`), so the shared optimizer's
@@ -1464,7 +1464,7 @@ measures every locale, session, deposit and pairing state, and `TOP_NAV_CONNECTE
 chooses where its JSONL measurements go. It mounts the real `TopNav`, `UserMenu`, deposit
 availability, catalogs and stylesheet; the wallet session, geo verdict, pairing flag and
 modals are stubs, and nothing signs. The shared config excludes `top-nav-connected.pw.ts`;
-the regression matrix runs in both CI browser shards. Besides the Latin locales it measures the
+the regression matrix runs in every CI browser shard. Besides the Latin locales it measures the
 seven languages added in p43 (`ko`, `zh-TW`, `vi`, `tr`, `ru`, `pt`, `id`) in the widest connected
 state (long e-mail, Deposit available, Link mobile device on) at 1380, 1379, 1151, 1150 and 1001px,
 after loading the font subsets each catalog draws (`fontTextForLocale`). Every scenario also runs
@@ -1501,7 +1501,7 @@ executable; nothing is downloaded), and `BRAND_SURFACES_OUT` keeps its screensho
 real logo, chart loader, status glyphs, motions, button indicator and Sonner icons in both themes
 and compares computed fills with the terminal tokens and the running animations with reduced
 motion on and off. The shared config excludes `brand-surfaces.pw.ts`; CI runs it in Chromium in
-both browser shards.
+every browser shard.
 
 Shared desktop/mobile order summaries are emitted as separate implicit chunks
 after the client runtime entry. The trade route imports them statically inside its

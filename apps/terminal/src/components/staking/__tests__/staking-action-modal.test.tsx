@@ -126,7 +126,7 @@ describe("StakingActionModal amount errors", () => {
 
 		numberFormatSetting.locale = "fr-FR";
 		act(() => notifyNumberFormatChange());
-		expect(document.body.textContent).toContain("1 234,56789012 HYPE");
+		expect(document.body.textContent).toContain("1\u00a0234,56789012 HYPE");
 	});
 
 	it("writes the unconfirmed operation amount with the number-format separators", () => {

@@ -136,7 +136,7 @@ for (const viewport of [
 test("keeps a space-grouped limit in reading order inside an Arabic sentence", async ({ page }) => {
 	await page.setViewportSize({ width: 1440, height: 900 });
 	await page.goto("/referral-code-card.html?locale=ar&numberFormat=fr-FR");
-	const notice = page.locator("p", { hasText: "10 000" });
+	const notice = page.locator("p", { hasText: "10\u00a0000" });
 	await expect(notice).toHaveCount(1);
 	await page.evaluate(async () => {
 		await document.fonts.ready;
@@ -146,7 +146,7 @@ test("keeps a space-grouped limit in reading order inside an Arabic sentence", a
 		const text = element.firstChild;
 		if (!text || text.nodeType !== Node.TEXT_NODE) throw new Error("Missing limit notice text");
 		const content = text.textContent ?? "";
-		const start = content.indexOf("10 000");
+		const start = content.indexOf("10\u00a0000");
 		if (start < 0) throw new Error(`Missing limit in ${content}`);
 		const box = (from: number, to: number) => {
 			const range = document.createRange();

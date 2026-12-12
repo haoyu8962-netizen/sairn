@@ -39,7 +39,7 @@ export function PoweredByLiFi() {
 			href="https://li.fi"
 			target="_blank"
 			rel="noopener noreferrer"
-			className="flex items-center justify-center gap-1.5 text-3xs text-fg-disabled opacity-70 hover:opacity-100 transition-opacity"
+			className="flex items-center justify-center gap-1.5 text-3xs text-fg-muted transition-colors hover:text-fg"
 		>
 			<Trans>
 				Powered by <LiFiLogo className="h-2.5" />

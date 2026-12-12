@@ -56,7 +56,7 @@ describe("ReferralSummaryCards", () => {
 		mocks.formatLocale = "fr-FR";
 		act(() => notifyNumberFormatChange());
 
-		expect(getValues()).toEqual(["1 234", "4 321,50 USDC", "98 765,40 USDC", "12,50%"]);
+		expect(getValues()).toEqual(["1\u00a0234", "4\u00a0321,50 USDC", "98\u00a0765,40 USDC", "12,50%"]);
 	});
 
 	it("protects long reward figures with min-w-0 and word-wrapping classes", () => {

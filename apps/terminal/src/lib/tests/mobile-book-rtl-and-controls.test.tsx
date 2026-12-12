@@ -150,9 +150,9 @@ describe("mobile orderbook RTL alignment, grouping active state, and touch targe
 		const askRow = container.querySelector<HTMLButtonElement>('button[data-orderbook-side="ask"]');
 		expect(bidRow?.className).toContain("text-start");
 		expect(bidRow?.className).not.toContain("text-left");
-		expect(bidRow?.querySelector(".orderbook-price-bid")?.className).toContain("text-end");
+		expect(bidRow?.querySelector(".orderbook-price-bid")?.className).toContain("justify-end");
 		expect(bidRow?.querySelector(".orderbook-price-bid")?.className).not.toContain("text-right");
-		expect(askRow?.querySelector(".orderbook-price-ask")?.className).toContain("text-start");
+		expect(askRow?.querySelector(".orderbook-price-ask")?.className).toContain("justify-start");
 		expect(askRow?.querySelector(".orderbook-price-ask")?.className).not.toContain("text-left");
 
 		const bidDepth = bidRow?.querySelector<HTMLElement>(".depth-bar-bid");

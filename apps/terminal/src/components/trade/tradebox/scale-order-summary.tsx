@@ -1,11 +1,14 @@
 import { useLingui } from "@lingui/react/macro";
-import { FALLBACK_VALUE_PLACEHOLDER } from "@/config/app";
 import { SCALE_SKEW_MAX_DECIMALS } from "@/config/trade";
 import type { OrderFeeQuote } from "@/domain/trade/order-fee-quote";
-import { cn } from "@/lib/cn";
 import { useNumberFormat } from "@/lib/format";
-import type { MarketKind } from "@/lib/hyperliquid";
-import { OrderFeeSummaryValue } from "../components/order-fee-summary-value";
+import { type MarketKind, useSelectedMarketInfo } from "@/lib/hyperliquid";
+import {
+	formatOrderSummaryAmount,
+	formatOrderSummaryPrice,
+	getOrderSummaryQuoteSymbol,
+} from "@/lib/trade/order-summary-units";
+import { formatOrderFeeSummary } from "../components/order-fee-summary-value";
 import { SummaryRow } from "../components/summary-row-view";
 
 interface Props {
@@ -33,78 +36,50 @@ export function ScaleOrderSummary({
 	marketKind = "perp",
 	compact,
 }: Props) {
-	const { formatNumber, formatPrice, formatUSD } = useNumberFormat();
+	const numberFormat = useNumberFormat();
+	const { formatNumber } = numberFormat;
 	const { t } = useLingui();
+	const { data: market } = useSelectedMarketInfo();
+	const quoteSymbol = getOrderSummaryQuoteSymbol(market);
 	const isLeveraged = marketKind !== "spot";
+	const priceOptions = { szDecimals, marketType: marketKind === "spot" ? "spot" : "perp" } as const;
 
 	return (
 		<div className="flex min-w-0 flex-col">
 			<SummaryRow compact={compact} label={t`Start Price`}>
-				<span
-					className={cn(
-						"whitespace-nowrap",
-						scaleStart !== null && scaleStart > 0 ? "" : "font-normal text-trading-panel-muted",
-					)}
-				>
-					{scaleStart !== null && scaleStart > 0
-						? formatPrice(scaleStart, { szDecimals, marketType: marketKind === "spot" ? "spot" : "perp" })
-						: FALLBACK_VALUE_PLACEHOLDER}
-				</span>
+				{scaleStart !== null && scaleStart > 0
+					? formatOrderSummaryPrice(scaleStart, quoteSymbol, priceOptions, numberFormat)
+					: null}
 			</SummaryRow>
 			<SummaryRow compact={compact} label={t`End Price`}>
-				<span
-					className={cn(
-						"whitespace-nowrap",
-						scaleEnd !== null && scaleEnd > 0 ? "" : "font-normal text-trading-panel-muted",
-					)}
-				>
-					{scaleEnd !== null && scaleEnd > 0
-						? formatPrice(scaleEnd, { szDecimals, marketType: marketKind === "spot" ? "spot" : "perp" })
-						: FALLBACK_VALUE_PLACEHOLDER}
-				</span>
+				{scaleEnd !== null && scaleEnd > 0
+					? formatOrderSummaryPrice(scaleEnd, quoteSymbol, priceOptions, numberFormat)
+					: null}
 			</SummaryRow>
 			{!compact && (
 				<>
 					<SummaryRow compact={compact} label={t`Number of Orders`}>
-						<span className={cn("whitespace-nowrap", scaleLevels > 0 ? "" : "font-normal text-trading-panel-muted")}>
-							{scaleLevels > 0 ? formatNumber(scaleLevels) : FALLBACK_VALUE_PLACEHOLDER}
-						</span>
+						{scaleLevels > 0 ? formatNumber(scaleLevels) : null}
 					</SummaryRow>
 					<SummaryRow compact={compact} label={t`Size Skew`}>
-						<span
-							className={cn(
-								"whitespace-nowrap",
-								scaleSkew !== null && scaleSkew > 0 ? "" : "font-normal text-trading-panel-muted",
-							)}
-						>
-							{scaleSkew !== null && scaleSkew > 0
-								? formatNumber(scaleSkew, { maximumFractionDigits: SCALE_SKEW_MAX_DECIMALS })
-								: FALLBACK_VALUE_PLACEHOLDER}
-						</span>
+						{scaleSkew !== null && scaleSkew > 0
+							? formatNumber(scaleSkew, { maximumFractionDigits: SCALE_SKEW_MAX_DECIMALS })
+							: null}
 					</SummaryRow>
 				</>
 			)}
 			<SummaryRow compact={compact} label={t`Order Value`}>
-				<span className={cn("whitespace-nowrap", orderValue > 0 ? "" : "font-normal text-trading-panel-muted")}>
-					{orderValue > 0 ? formatUSD(orderValue, { compact: false }) : FALLBACK_VALUE_PLACEHOLDER}
-				</span>
+				{orderValue > 0 ? formatOrderSummaryAmount(orderValue, quoteSymbol, numberFormat) : null}
 			</SummaryRow>
 			{isLeveraged && (
 				<SummaryRow compact={compact} label={t`Margin Req.`}>
-					<span
-						className={cn(
-							"whitespace-nowrap",
-							marginRequired !== null && marginRequired > 0 ? "" : "font-normal text-trading-panel-muted",
-						)}
-					>
-						{marginRequired !== null && marginRequired > 0
-							? formatUSD(marginRequired, { compact: false })
-							: FALLBACK_VALUE_PLACEHOLDER}
-					</span>
+					{marginRequired !== null && marginRequired > 0
+						? formatOrderSummaryAmount(marginRequired, quoteSymbol, numberFormat)
+						: null}
 				</SummaryRow>
 			)}
 			<SummaryRow compact={compact} label={t`Est. Fee`}>
-				<OrderFeeSummaryValue quote={feeQuote} />
+				{formatOrderFeeSummary(feeQuote, quoteSymbol, numberFormat)}
 			</SummaryRow>
 		</div>
 	);

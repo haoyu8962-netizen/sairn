@@ -294,6 +294,8 @@ describe("Vault list domain", () => {
 		expect(formatVaultSignedUsd("0", numberFormat)).toBe("$0.00");
 		expect(formatVaultCompactUsd("125000000.25", numberFormat)).toBe("$125M");
 		expect(formatVaultCompactUsd("1500", numberFormat)).toBe("$1.5K");
+		expect(formatVaultCompactUsd("1000", numberFormat)).toBe("$1K");
+		expect(formatVaultCompactUsd("999.99", numberFormat)).toBe("$999.99");
 		expect(formatVaultRatio("0.098", numberFormat, 1, true)).toBe("+9.8%");
 		expect(formatVaultRatio("-0.12345", numberFormat)).toBe("-12.35%");
 		expect(formatVaultUsd("not-a-number", numberFormat)).toBe("--");

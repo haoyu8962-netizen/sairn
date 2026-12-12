@@ -228,6 +228,22 @@ it.each(["default", "sm"] as const)("uses NumberInput's exact class list for %s 
 	expect(runtime.querySelector("input")?.className).toBe(getInputClassName(inputSize, cn("w-full", className)));
 });
 
+// TradeCtaView keeps the filled Button's look except that its opacity hover and press apply only to an
+// enabled control, so a disabled CTA keeps its label contrast (design-tokens.md, Market / Trading Extensions).
+const CTA_GUARDED_OPACITY: Record<string, string> = {
+	"hover:opacity-90": "hover:not-data-disabled:opacity-90",
+	"active:opacity-80": "active:not-data-disabled:opacity-80",
+};
+
+function guardCtaOpacity(node: unknown): unknown {
+	const element = node as { classes: string[]; children: unknown[] };
+	return {
+		...element,
+		classes: element.classes.map((name) => CTA_GUARDED_OPACITY[name] ?? name).sort(),
+		children: element.children.map(guardCtaOpacity),
+	};
+}
+
 function primitive(node: Element): unknown {
 	return {
 		tag: node.tagName,
@@ -266,7 +282,7 @@ it.each(["buy", "sell", "cyan", "restricted"] as const)(
 					primitive(
 						dom(<TradeCtaView label="Connect Wallet" variant={variant} disabled={disabled} iconLeft={iconLeft} />),
 					),
-				).toEqual(primitive(dom(before)));
+				).toEqual(variant === "cyan" ? primitive(dom(before)) : guardCtaOpacity(primitive(dom(before))));
 			}
 	},
 );
