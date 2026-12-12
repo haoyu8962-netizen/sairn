@@ -35,6 +35,7 @@ import {
 } from "@/lib/trade/orderbook";
 import {
 	COMPACT_ORDERBOOK_ROW_GRID_CLASS,
+	getOrderbookFigureStyle,
 	getOrderbookLadderLayout,
 	getOrderbookLadderStyle,
 	getOrderbookPlaceholderKeys,
@@ -1094,8 +1095,8 @@ export function SplitOrderbookRow({
 	const price = (
 		<span
 			className={cn(
-				"font-medium tabular-nums",
-				isAsk ? "text-start orderbook-price-ask" : "text-end orderbook-price-bid",
+				"flex min-w-0 whitespace-nowrap font-medium tabular-nums",
+				isAsk ? "justify-start orderbook-price-ask" : "justify-end orderbook-price-bid",
 			)}
 		>
 			{priceText}
@@ -1143,7 +1144,13 @@ export function SplitOrderbookRow({
 			{!disabled && pulse && onPulseEnd && (
 				<OrderbookLevelPulse key={pulse.id} event={pulse} onAnimationEnd={onPulseEnd} />
 			)}
-			<span className={cn("relative z-10 grid h-full items-center gap-1 py-0.5", SPLIT_ORDERBOOK_ROW_GRID_CLASS)}>
+			<span
+				style={getOrderbookFigureStyle(priceText, totalText)}
+				className={cn(
+					"orderbook-figures relative z-10 grid h-full items-center gap-1 py-0.5",
+					SPLIT_ORDERBOOK_ROW_GRID_CLASS,
+				)}
+			>
 				{isAsk ? (
 					<>
 						{price}

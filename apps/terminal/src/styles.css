@@ -1064,11 +1064,63 @@
     grid-template-columns: minmax(0, 1fr) minmax(0, 2fr) minmax(0, 2fr);
   }
 
+  /* Fit the opposing price/size edges together and reserve a separate track for the total.
+     cqw uses the row content box, without its insets. Each grid gap is 0.25rem. */
+  .orderbook-figures {
+    container-type: inline-size;
+    --book-pair-width: calc(100cqw - 0.25rem);
+  }
+
+  .orderbook-figures.orderbook-grid {
+    --book-pair-width: calc((100cqw - 0.5rem) * 3 / 5);
+    --book-total-width: calc((100cqw - 0.5rem) * 2 / 5);
+  }
+
+  .orderbook-figures > :nth-child(-n+2) {
+    --book-fit: calc(var(--book-pair-width) / var(--book-pair-em));
+  }
+
+  .orderbook-figures > :nth-child(3) {
+    --book-fit: calc(var(--book-total-width) / var(--book-total-em));
+  }
+
+  /* Keep the figures at least 9px tall. atan2 converts the two lengths to a
+     ratio without relying on CSS typed division. Compress only at the limit. */
+  .orderbook-figures > *,
+  [data-slot="compact-orderbook-mid-price"] {
+    font-size: clamp(9px, var(--book-fit), var(--book-max, 1em));
+    scale: min(1, tan(atan2(var(--book-fit), 9px))) 1;
+    transform-origin: right center;
+  }
+
+  [data-slot="compact-orderbook-mid-price"] {
+    --book-max: 1rem;
+    transform-origin: left center;
+  }
+
+  [data-slot="compact-orderbook-mid-price"]:dir(rtl) {
+    transform-origin: right center;
+  }
+
+  .orderbook-figures > :first-child,
+  .orderbook-figures:dir(rtl) > :not(:first-child) {
+    transform-origin: left center;
+  }
+
+  .orderbook-figures:dir(rtl) > :first-child {
+    transform-origin: right center;
+  }
+
   .trades-grid {
     grid-template-columns: minmax(3.25rem, 1fr) minmax(0, 2fr) minmax(4.5rem, 2fr);
   }
 
   @container orderbook-panel (max-width: 17.4375rem) {
+    .orderbook-figures.orderbook-grid {
+      --book-pair-width: calc((100cqw - 0.5rem) * 2 / 3);
+      --book-total-width: calc((100cqw - 0.5rem) / 3);
+    }
+
     .orderbook-grid {
       grid-template-columns: repeat(3, minmax(0, 1fr));
     }
@@ -1107,8 +1159,12 @@
       grid-template-columns: repeat(2, minmax(0, 1fr));
     }
 
+    .orderbook-figures.orderbook-grid {
+      --book-pair-width: calc(100cqw - 0.25rem);
+    }
+
     .orderbook-grid > :nth-child(3) {
-      display: none;
+      display: none !important;
     }
   }
 

@@ -577,14 +577,14 @@ test.describe("phone market bar trigger", () => {
 /** Market-list columns [market, volume, price] per width. */
 const LIST_COLUMNS = {
 	390: [156, 102, 84],
-	375: [182, 74, 75],
-	361: [168, 74, 75],
-	360: [167, 74, 75],
-	359: [166, 74, 75],
-	320: [127, 74, 75],
+	375: [183, 74, 78],
+	361: [169, 74, 78],
+	360: [168, 74, 78],
+	359: [167, 74, 78],
+	320: [128, 74, 78],
 } as const;
-/** Column gap per width: 8px from 390px, 6px below. */
-const LIST_GAP = { 390: 8, 375: 6, 361: 6, 360: 6, 359: 6, 320: 6 } as const;
+/** Column gap per width: 8px from 390px, 4px below. */
+const LIST_GAP = { 390: 8, 375: 4, 361: 4, 360: 4, 359: 4, 320: 4 } as const;
 /** Visible width of the market name on the base commit; the new grid must not show less. */
 const BASE_NAME_SLOT = { 390: 77, 375: 102, 361: 88, 360: 87, 359: 86, 320: 47 } as const;
 /** Sort-label slots on the base commit: [volume column, price column]. */

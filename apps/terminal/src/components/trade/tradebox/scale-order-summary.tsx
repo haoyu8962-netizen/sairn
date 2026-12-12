@@ -115,7 +115,7 @@ export function ScaleOrderSummary({
 				</SummaryRow>
 			)}
 			<SummaryRow compact={compact} label={t`Est. Fee`}>
-				<OrderFeeSummaryValue quote={feeQuote} />
+				<OrderFeeSummaryValue quote={feeQuote} quoteSymbol={quoteSymbol} />
 			</SummaryRow>
 		</div>
 	);

@@ -36,17 +36,29 @@ const COMPACT_ORDERBOOK_FONT_SIZE_PX = 12;
 const NARROW_CHARACTERS = new Set([",", ".", "'", " ", "\u00a0", "\u202f"]);
 
 /**
- * Upper bound, in pixels, of the width the compact ladder's 12 px tabular figures give `text`: digits are measured
+ * Estimated width in em of the ladder's tabular figures for `text`: digits are measured
  * at 0.6 em, group and decimal separators at 0.27 em and letters at about 0.81 em, so every class is rounded up.
  */
-function getCompactOrderbookTextWidthPx(text: string): number {
+export function orderbookTextWidthEm(text: string): number {
 	let width = 0;
 	for (const character of text) {
 		if (NARROW_CHARACTERS.has(character)) width += 0.3;
 		else if (character >= "0" && character <= "9") width += 0.62;
 		else width += 0.85;
 	}
-	return width * COMPACT_ORDERBOOK_FONT_SIZE_PX;
+	return width;
+}
+
+function getCompactOrderbookTextWidthPx(text: string): number {
+	return orderbookTextWidthEm(text) * COMPACT_ORDERBOOK_FONT_SIZE_PX;
+}
+
+/** The two outside-aligned numbers may share unused space. Keep the total in its own column. */
+export function getOrderbookFigureStyle(price: string, size: string, total?: string): CSSProperties {
+	return {
+		"--book-pair-em": orderbookTextWidthEm(price) + orderbookTextWidthEm(size),
+		"--book-total-em": total ? orderbookTextWidthEm(total) : undefined,
+	} as CSSProperties;
 }
 
 interface CompactOrderbookSizeInput {

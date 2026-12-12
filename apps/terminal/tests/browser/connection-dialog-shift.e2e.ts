@@ -9,11 +9,7 @@ import { findLayoutIntegrityIssues } from "./layout-integrity";
 // or network is involved. The config runs the fixture with mobile pairing on: the Link Desktop
 // Wallet entry and the scanner exist only then.
 //
-// Set CONNECTION_SHIFT_RECORD=1 to print the control-replacement readings instead of comparing them
-// with REPLACEMENTS (used to read the operator's options; never in CI).
-
 const PAGE = "/connection-dialog-shift.html";
-const RECORD = process.env.CONNECTION_SHIFT_RECORD === "1";
 const TOLERANCE_PX = 0.5;
 const LOCALES = ["en", "zh", "zh-TW", "ja", "ko", "vi", "id", "hi", "es", "pt", "fr", "tr", "ru", "ar"] as const;
 const MAIN_LOCALES = ["en", "ar", "ru"] as const;
@@ -173,7 +169,9 @@ function installProbe() {
 				key,
 				label: labelOf(element),
 				before: element.getBoundingClientRect(),
-				points: pointsOf(element),
+				// A link can extend behind the pinned footer. Only points owned by
+				// this control before the transition can be taken over.
+				points: pointsOf(element).filter(({ x, y }) => interactiveAt(x, y) === element),
 				maxMove: 0,
 			}));
 			if (tracked.length === 0) throw new Error("No controls in the open dialog");
@@ -292,62 +290,12 @@ async function open(page: Page, query: Record<string, string>, viewport: Viewpor
 	});
 }
 
-// Cells whose dialog, once the change has added to it, no longer fits under its maximum height and
-// scrolls. Each key names the scenario and viewport and lists the languages in which that happens
-// (read 2026-12-08); there the added content has to push something, so movement is read, not held to
-// zero, except for the scanner, whose two buttons are held still even then. A listed language that
-// does not scroll, or an unlisted one that does, fails.
+// The scanner has a fixed set of scrolling cases. Terms and connection dialogs
+// scroll the body independently and must keep the actions in place in either case.
 const SCROLLS_AFTER_CHANGE: Record<string, readonly string[]> = {
-	"establish-error@568x320": ["en", "ru"],
-	"legal-error@320x568": ["en", "es", "fr", "id", "ja", "pt", "ru", "tr", "vi"],
-	"legal-error@568x320": ["ar", "en", "ru"],
-	"legal-error@667x375": ["ar", "en", "ru"],
-	"legal-submitting@320x568": ["ru"],
 	"scan-error@320x568": ["fr", "ru"],
 	"scan-error@568x320": ["ar", "en", "ru"],
 	"scan-error@667x375": ["ar", "en", "ru"],
-};
-
-// Cells in which, after the change, a point of a control's former box (nine points, or the centre of
-// each line box of a wrapped link) lands on another control. Key: scenario@viewport@locale, the same
-// in both themes. Value: "former>now", controls named by role and order among the controls present
-// before the change ("new-" for a control the change added, numbered among the added ones). In the
-// trading-connection dialog checkbox0 is Stay Connected and new-button0 is Reset trading connection.
-// Pending an operator decision (docs/layout-integrity.md); every other cell must stay empty.
-const REPLACEMENTS: Record<string, readonly string[]> = {
-	"establish-error@1000x701@en": ["checkbox0>new-button0"],
-	"establish-error@1001x700@ar": ["checkbox0>new-button0"],
-	"establish-error@1001x700@hi": ["checkbox0>new-button0"],
-	"establish-error@1001x700@id": ["checkbox0>new-button0"],
-	"establish-error@1001x700@ko": ["checkbox0>new-button0"],
-	"establish-error@1001x700@zh": ["checkbox0>new-button0"],
-	"establish-error@1001x700@zh-TW": ["checkbox0>new-button0"],
-	"establish-error@1100x800@ar": ["checkbox0>new-button0"],
-	"establish-error@1440x900@ar": ["checkbox0>new-button0"],
-	"establish-error@568x320@ar": ["checkbox0>new-button0"],
-	"establish-error@568x320@en": ["button1>new-button0"],
-	"establish-error@568x320@ru": ["button1>new-button0"],
-	"establish-error@667x375@ar": ["checkbox0>new-button0"],
-	"establish-error@667x375@en": ["checkbox0>new-button0"],
-	"establish-error@667x375@ru": ["checkbox0>new-button0"],
-	"establish-error@999x701@en": ["checkbox0>new-button0"],
-	"legal-error@320x568@en": ["button1>button0", "link2>link0"],
-	"legal-error@320x568@es": ["button0>link3", "button1>button0", "link2>link0"],
-	"legal-error@320x568@fr": ["button0>link3", "button1>button0"],
-	"legal-error@320x568@id": ["button0>link3", "button1>button0", "link2>link0"],
-	"legal-error@320x568@ja": ["button1>button0"],
-	"legal-error@320x568@pt": ["button0>link3", "button1>button0", "checkbox1>checkbox0"],
-	"legal-error@320x568@ru": ["button0>link3", "button1>button0", "link2>link0"],
-	"legal-error@320x568@tr": ["button1>button0"],
-	"legal-error@320x568@vi": ["button1>button0", "link1>link0", "link2>link1"],
-	"legal-error@568x320@ar": ["button1>button0", "checkbox1>checkbox0"],
-	"legal-error@568x320@ru": ["button0>link3", "checkbox1>checkbox0"],
-	"legal-error@667x375@ar": ["button1>button0", "checkbox1>checkbox0"],
-	"legal-error@667x375@en": ["button1>button0", "checkbox1>checkbox0"],
-	"legal-error@667x375@ru": ["button1>button0", "link2>link0"],
-	"legal-submitting@390x844@ru": ["button0>button1", "link0>link1", "link0>link2", "link1>link2"],
-	"pwa-used-up@320x568@en": ["button2>button1", "button3>button2", "button4>button3"],
-	"pwa-used-up@390x844@en": ["button2>button1", "button3>button2", "button4>button3"],
 };
 
 async function measureChange(page: Page, name: string, change: () => Promise<void>, settleFrames = 30) {
@@ -362,6 +310,11 @@ async function measureChange(page: Page, name: string, change: () => Promise<voi
 	const locale = new URL(page.url()).searchParams.get("locale") ?? "en";
 	const cell = `${name}@${viewport?.width}x${viewport?.height}`;
 	const scrollLocales = SCROLLS_AFTER_CHANGE[cell] ?? [];
+	if (/^(establish|legal)-/.test(name)) {
+		// Only the inner body may scroll, never the action footer or the dialog itself.
+		const outerOverflow = await page.getByRole("dialog").evaluate((node) => node.scrollHeight - node.clientHeight);
+		expect(outerOverflow, cell).toBeLessThanOrEqual(1);
+	}
 	test.info().annotations.push({
 		type: "readings",
 		description: JSON.stringify({
@@ -371,8 +324,9 @@ async function measureChange(page: Page, name: string, change: () => Promise<voi
 			moves: readings.map(({ label, maxMove }) => [label, maxMove]),
 		}),
 	});
-	if (!RECORD) expect(scrolls, `${cell}@${locale} scrolls after the change`).toBe(scrollLocales.includes(locale));
-	if (!RECORD) expect(replacements, `${cell}@${locale} replacements`).toEqual(REPLACEMENTS[`${cell}@${locale}`] ?? []);
+	if (!/^(establish|legal)-/.test(name))
+		expect(scrolls, `${cell}@${locale} scrolls after the change`).toBe(scrollLocales.includes(locale));
+	expect(replacements, `${cell}@${locale} replacements`).toEqual([]);
 	const relaxed = scrolls && name !== "scan-error";
 	return { readings: readings.map((entry) => ({ ...entry, relaxed })), replacements } satisfies ChangeResult;
 }
@@ -385,20 +339,10 @@ function reading<T extends ControlReading>(readings: T[], key: string): T {
 
 function expectStill(entry: ControlReading & { relaxed?: boolean }) {
 	expect(entry.connected, `${entry.label} stays mounted`).toBe(true);
-	if (entry.relaxed) return;
 	expect(entry.maxMove, `${entry.label} moved`).toBeLessThanOrEqual(TOLERANCE_PX);
+	if (entry.relaxed && !entry.key.startsWith("button")) return;
 	expect(entry.inViewport, `${entry.label} stays in the viewport`).toBe(true);
 	expect(entry.hits, `${entry.label} nine-point hits`).toBe(9);
-}
-
-// Stay Connected sits above Reset trading connection, which must appear between it and the primary
-// action; it moves by that button and its gap (40 + 8) and by nothing else (pending operator decision).
-// Carried over from the first version of this spec; it found Stay Connected by its empty label there and
-// finds it by its key (checkbox0) here, since readings are now keyed.
-function expectStayConnectedBound(readings: (ControlReading & { relaxed?: boolean })[]) {
-	const stayConnected = reading(readings, "checkbox0");
-	if (stayConnected.relaxed) return;
-	expect(stayConnected.maxMove, "Stay Connected moves by the Reset entry only").toBeLessThanOrEqual(48.5);
 }
 
 async function openScanner(page: Page) {
@@ -523,7 +467,7 @@ async function checkBothLegalItems(page: Page) {
 	const boxes = page.getByRole("dialog").getByRole("checkbox");
 	await expect(boxes).toHaveCount(2);
 	for (const box of await boxes.all()) {
-		await box.evaluate((element) => (element as HTMLElement).click());
+		await box.click();
 	}
 	await expect(boxes.first()).toHaveAttribute("aria-checked", "true");
 	await expect(boxes.last()).toHaveAttribute("aria-checked", "true");
@@ -546,7 +490,7 @@ const COPY_FOCUSABLE =
 
 // In every cell of the error cases: the copy exists exactly when the viewport is wider than 1000px,
 // and then it carries `inert` and none of its descendants matches COPY_FOCUSABLE (a selector check).
-async function expectCopyInert(page: Page, slot: "establish-connection" | "legal-acceptance") {
+async function expectCopyInert(page: Page, slot: "establish-connection") {
 	const balance = page.locator(`[data-slot="${slot}-growth-balance"]`);
 	const centred = (page.viewportSize()?.width ?? 0) > 1000;
 	await expect(balance).toHaveCount(centred ? 1 : 0);
@@ -561,8 +505,8 @@ async function establishErrorCase(page: Page) {
 	const { readings } = await measureChange(page, "establish-error", () => triggerEstablishError(page));
 	const main = reading(readings, mainKey);
 	expectStill(main);
-	expectStayConnectedBound(readings);
-	await expect(page.getByRole("alert")).toBeVisible();
+	expectStill({ ...reading(readings, "checkbox0"), relaxed: false });
+	await expect(page.getByRole("alert")).toBeInViewport({ ratio: 0.99 });
 	await expectCopyInert(page, "establish-connection");
 	if (!main.relaxed) {
 		const center = { x: main.before.x + main.before.width / 2, y: main.before.y + main.before.height / 2 };
@@ -578,10 +522,21 @@ async function legalErrorCase(page: Page) {
 	expect(readings.length).toBeGreaterThanOrEqual(8);
 	expect(readings.filter((entry) => entry.label).length).toBeGreaterThanOrEqual(4);
 	for (const entry of readings) expectStill(entry);
-	await expect(page.getByRole("alert")).toBeVisible();
-	await expectCopyInert(page, "legal-acceptance");
+	await expect(page.getByRole("alert")).toBeInViewport({ ratio: 0.99 });
+	await expect(page.locator('[data-slot="legal-acceptance-error"]')).toHaveAttribute("role", "alert");
 	expect(await findLayoutIntegrityIssues(page, { root: '[role="alert"]' })).toEqual([]);
 	return readings;
+}
+
+for (const width of [390, 1001]) {
+	for (const surface of ["establish", "legal"]) {
+		test(`${surface} retains its controls after shrinking the viewport height at ${width}px`, async ({ page }) => {
+			await open(page, { surface, locale: "en" }, { width, height: 844 });
+			await page.setViewportSize({ width, height: 360 });
+			if (surface === "establish") await establishErrorCase(page);
+			else await legalErrorCase(page);
+		});
+	}
 }
 
 for (const [group, viewports, extra] of [
@@ -655,11 +610,11 @@ test.describe("at the presentation switch", () => {
 		sampledTest([["legal-error", viewport, "en"]], `legal acceptance at ${width}px`, async ({ page }) => {
 			await open(page, { surface: "legal", locale: "en" }, viewport);
 			await legalErrorCase(page);
-			await expect(page.locator('[data-slot="legal-acceptance-growth-balance"]')).toHaveCount(centred ? 1 : 0);
+			await expect(page.locator('[data-slot="legal-acceptance-error"]')).toBeInViewport({ ratio: 0.99 });
 		});
 	}
 
-	test("a window dragged across 1000px with the error showing keeps the copy only in the centred modal", async ({
+	test("the legal alert persists across 1000px and only the centred connection modal mirrors its message", async ({
 		page,
 	}) => {
 		for (const surface of ["establish", "legal"] as const) {
@@ -671,11 +626,15 @@ test.describe("at the presentation switch", () => {
 			} else {
 				await triggerEstablishError(page);
 			}
-			const balance = page.locator(`[data-slot="${surface === "legal" ? "legal-acceptance" : "establish-connection"}-growth-balance"]`);
+			const balance = page.locator(
+				surface === "legal"
+					? '[data-slot="legal-acceptance-error"]'
+					: '[data-slot="establish-connection-growth-balance"]',
+			);
 			await expect(balance).toHaveCount(1);
 			await page.setViewportSize({ width: 1000, height: 701 });
 			await settle(page);
-			await expect(balance).toHaveCount(0);
+			await expect(balance).toHaveCount(surface === "legal" ? 1 : 0);
 			await page.setViewportSize({ width: 1001, height: 701 });
 			await settle(page);
 			await expect(balance).toHaveCount(1);
@@ -744,10 +703,9 @@ test.describe("balancing copies take no focus", () => {
 		expect(await focusChain(page)).toEqual(expected);
 		await triggerLegalError(page);
 		await settle(page);
-		const balance = page.locator('[data-slot="legal-acceptance-growth-balance"]');
-		await expect(balance).toHaveCount(1);
-		expect(await balance.locator(FOCUSABLE).count()).toBe(0);
-		expect(await balance.evaluate((node) => node.hasAttribute("inert"))).toBe(true);
+		const alert = page.getByRole("alert");
+		await expect(alert).toBeInViewport({ ratio: 0.99 });
+		expect(await alert.locator(FOCUSABLE).count()).toBe(0);
 		expect(await focusChain(page)).toEqual(expected);
 	});
 });
@@ -788,8 +746,7 @@ test.describe("iOS install instructions", () => {
 	});
 });
 
-// Readings without a zero-movement guarantee (reported in docs/layout-integrity.md). Each test still
-// proves that the state it reads actually appeared, and the replacement registry applies to them too.
+// Each transition must reach its requested state and preserve existing hit targets.
 test.describe("readings", () => {
 	test.use({ hasTouch: true, isMobile: true });
 
@@ -798,62 +755,74 @@ test.describe("readings", () => {
 		{ width: 320, height: 568 },
 	]) {
 		for (const locale of ["en", "ru"]) {
-			sampledTest([["legal-submitting", viewport, locale]], `legal footer status line through submitting, ${surfaceName(viewport)} ${locale}`, async ({ page }) => {
-				await open(page, { surface: "legal", locale }, viewport);
-				await settle(page);
-				await checkBothLegalItems(page);
-				const { readings } = await measureChange(page, "legal-submitting", async () => {
-					await page.evaluate(() => window.__connectionFixture.setLegal({ state: "submitting" }));
-					await expect(page.getByRole("dialog").locator("[aria-busy=true]")).toHaveCount(1);
-				});
-				expect(readings.length).toBeGreaterThanOrEqual(8);
-			});
+			sampledTest(
+				[["legal-submitting", viewport, locale]],
+				`legal footer status line through submitting, ${surfaceName(viewport)} ${locale}`,
+				async ({ page }) => {
+					await open(page, { surface: "legal", locale }, viewport);
+					await settle(page);
+					await checkBothLegalItems(page);
+					const { readings } = await measureChange(page, "legal-submitting", async () => {
+						await page.evaluate(() => window.__connectionFixture.setLegal({ state: "submitting" }));
+						await expect(page.getByRole("dialog").locator("[aria-busy=true]")).toHaveCount(1);
+					});
+					expect(readings.length).toBeGreaterThanOrEqual(8);
+					for (const entry of readings) expectStill(entry);
+				},
+			);
 		}
 
-		sampledTest([["pwa-used-up", viewport, "en"]], `wallet drawer when the offered install prompt is used up, ${surfaceName(viewport)}`, async ({ page }) => {
-			await open(page, { surface: "wallet", locale: "en" }, viewport);
-			await dispatchInstallPrompt(page);
-			await page.evaluate(() => window.__connectionFixture.setWalletOpen(true));
-			await settle(page);
-			expect(await page.evaluate(() => window.__shiftProbe.controls().length)).toBe(5);
-			const { readings } = await measureChange(page, "pwa-used-up", () =>
-				page.evaluate(() => {
-					window.dispatchEvent(new Event("appinstalled"));
-				}),
-			);
-			expect(readings.filter((entry) => !entry.connected)).toHaveLength(1);
-			expect(await page.evaluate(() => window.__shiftProbe.controls().length)).toBe(4);
-		});
+		sampledTest(
+			[["pwa-used-up", viewport, "en"]],
+			`wallet drawer when the offered install prompt is used up, ${surfaceName(viewport)}`,
+			async ({ page }) => {
+				await open(page, { surface: "wallet", locale: "en" }, viewport);
+				await dispatchInstallPrompt(page);
+				await page.evaluate(() => window.__connectionFixture.setWalletOpen(true));
+				await settle(page);
+				expect(await page.evaluate(() => window.__shiftProbe.controls().length)).toBe(5);
+				const { readings } = await measureChange(page, "pwa-used-up", () =>
+					page.evaluate(() => {
+						window.dispatchEvent(new Event("appinstalled"));
+					}),
+				);
+				expect(readings.filter((entry) => !entry.connected)).toHaveLength(1);
+				expect(await page.evaluate(() => window.__shiftProbe.controls().length)).toBe(4);
+			},
+		);
 
-		sampledTest([["install-failed", viewport, "en"]], `wallet install view when the browser prompt fails, ${surfaceName(viewport)}`, async ({ page }) => {
-			await open(page, { surface: "wallet", locale: "en" }, viewport);
-			await dispatchInstallPrompt(page);
-			await page.evaluate(() => window.__connectionFixture.setWalletOpen(true));
-			await settle(page);
-			await page.getByRole("dialog").locator("button.h-13").last().click();
-			await settle(page);
-			const controls = await page.evaluate(() => window.__shiftProbe.controls());
-			const install = controls.find((entry) => entry.label === "Install app");
-			const back = controls.find((entry) => entry.label === "Back");
-			if (!install || !back) throw new Error("Missing Install app or Back");
-			const { readings } = await measureChange(page, "install-failed", async () => {
-				await page.getByRole("dialog").getByRole("button", { name: "Install app" }).click();
-				await expect(page.getByRole("alert")).toBeVisible();
-			});
-			expect(reading(readings, install.key).connected).toBe(false);
-			expect(reading(readings, back.key).connected).toBe(true);
-		});
+		sampledTest(
+			[["install-failed", viewport, "en"]],
+			`wallet install view when the browser prompt fails, ${surfaceName(viewport)}`,
+			async ({ page }) => {
+				await open(page, { surface: "wallet", locale: "en" }, viewport);
+				await dispatchInstallPrompt(page);
+				await page.evaluate(() => window.__connectionFixture.setWalletOpen(true));
+				await settle(page);
+				await page.getByRole("dialog").locator("button.h-13").last().click();
+				await settle(page);
+				const controls = await page.evaluate(() => window.__shiftProbe.controls());
+				const install = controls.find((entry) => entry.label === "Install app");
+				const back = controls.find((entry) => entry.label === "Back");
+				if (!install || !back) throw new Error("Missing Install app or Back");
+				const { readings } = await measureChange(page, "install-failed", async () => {
+					await page.getByRole("dialog").getByRole("button", { name: "Install app" }).click();
+					await expect(page.getByRole("alert")).toBeVisible();
+				});
+				expect(reading(readings, install.key).connected).toBe(false);
+				expect(reading(readings, back.key).connected).toBe(true);
+			},
+		);
 	}
 });
 
-// Every key of the two registries must be declared by at least one registered sampledTest. Limits:
+// Every key of the scroll registry must be declared by at least one registered sampledTest. Limits:
 // keys do not name the theme, so a key stays satisfied while any test (of either theme) declares it;
 // declarations are not compared with what the test body opens; a registered test that is filtered
 // out with -g or skipped at run time still counts.
-test("the registries name only sampled cells", () => {
+test("the scroll registry names only sampled cells", () => {
 	const cells = sampledCells;
 	expect(cells.size).toBeGreaterThan(0);
-	for (const key of Object.keys(REPLACEMENTS)) expect(cells.has(key), `REPLACEMENTS ${key}`).toBe(true);
 	for (const [key, locales] of Object.entries(SCROLLS_AFTER_CHANGE)) {
 		for (const locale of locales) expect(cells.has(`${key}@${locale}`), `SCROLLS_AFTER_CHANGE ${key}@${locale}`).toBe(true);
 	}

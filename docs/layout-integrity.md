@@ -456,13 +456,21 @@ Codex 只读审查指出列对齐检查对量不出内容或比单元格宽的�
 
 补修后用原命令 `pnpm --dir apps/terminal test:browser:account-tables`（端口 4192）跑完整套件：15 个用例全部通过，用时 12.2 分钟（本机 macOS Chrome，2026-12-03）。跑的同时，本机还在跑本组的单元测试和其他组的任务，所以比上一次的 5.7 分钟慢。
 
-### 订单簿窄宽长数值（2026-12-08）
+### 订单簿窄宽长数值（2026-12-12）
+
+四组价格和数量样本在桌面与手机都要求零交叠。两列档的累计值不再换到下一行。详见 [订单簿布局](orderbook-layout.md)。
+
+#### 2026-12-08 历史读数与当时的测试约定
 
 订单簿的价格、数量、累计在列宽之外是允许溢出的（数值单元格靠右、向左溢出到相邻空白，`docs/orderbook-layout.md`），所以 `findLayoutIntegrityIssues` 报不出两段文字互相压住：它只看裁切与截断。`orderbook-layout.pw.ts` 的三个「long-value envelope」用例另读每一行各段文字的逐字符 Range（桌面每行三段，手机每行两段），要求两两不相交、不出档位行；文字元素计算出的 `color` 或 `-webkit-text-fill-color` 的 alpha 小于 1、或祖先链 `opacity` 之积小于 1 即失败；`filter`、`clip-path`、`mask-image` 或 `-webkit-mask-image`（不为 `none`）也失败；每次导航后先加载书用到的 IBM Plex 字体（11、12、16 px，常规与中等字重）并等待 `document.fonts.ready` 再读 Range；市场夹具的两处改写各须恰好命中一次，且测量前先确认缺标记价的现货样本显示 `12.34500000` 与 `123`。再对两侧梯子各跑一次 `findLayoutIntegrityIssues`；登记在 `ENVELOPE_PENDING` / `PHONE_ENVELOPE_PENDING` 的相交按宽度、数据、侧、档位、字段对和最大值逐项比对，登记项不跳过裁切扫描。数据取 `docs/orderbook-layout.md`「长数值包络」的四组，市场种类与 `szDecimals` 通过改写共用市场桩（`installFixtureMarketRoute`）成为真实输入，期望字符串手写；桌面宽度先在 `desktop-grid-layout.html` 里读默认面板宽度、用 Playwright 协议输入把订单簿的西侧手柄拖到最小，再把读到的宽度交给 `orderbook-layout.html` 的真实 `OrderbookPanel`，另按固定宽度扫过 179.5–310 px；手机用例开启 `hasTouch`。读不到的：真机、WebKit、Firefox、Linux 字形。
 
 本机 macOS Chrome 读数（深色英文，最小段间距，负数为相交；基线 → 本批第二轮）：基础币九位数量一组 267 px −4.00 → +6.08、279 px 0 → +10.08、232 px −15.66 → −5.58、211 px −22.67 → −12.58；远价档把价格补到 `1,000.10000000` 的一组 267 px +1.73 → +20.75、264 px −0.27 → +18.75、232 px −21.61 → −2.58、282 px −5.47 → −5.47（未改）。第一轮的 0.85 / 1 / 1.15 列比例让后一组在 261.5–279 px 变成相交（267 px −10.42 px），第二轮撤回。**2026-12-08 补记**：运营方决定盘口「照官方改」（官方数字始终 12 px、文字到行边 10 px），第二轮的 4 px 内边距与 11 px 数字随之撤回，桌面几何回到基线，所以上面箭头右侧的「本批第二轮」读数只代表撤回前的分支；现在的读数就是箭头左侧的基线读数，相交逐项登记在 `ENVELOPE_PENDING`。官方的 20 / 40 / 40 列比在 ≤279 px 量过比等宽差，没有采用（`docs/orderbook-layout.md`）。手机分栏的列头在 320 px 下 ja、zh-TW、tr、ar 配 `(USDC)` 改前被截，改后 14 种语言 × 320、375、390 px × BTC、USDC、HYPE 都完整；审查读到的俄语 `YPE)` 越界在本工作树基线上没有复现（审查当时的字体与文案可能不同）。
 
-### 账户面板与账户页签的控件位置（2026-12-08）
+### 账户面板与账户页签的控件位置（2026-12-12）
+
+当前委托页签独占首行。筛选和批量操作在下方按 DOM 顺序换行，为选中数和撤单按钮预留位置。选中前后，逐帧检查筛选与全部撤单位移，旧热区九点不得转给其他操作。夹具真实点击原筛选位置及 1100px 的 TWAP，检查模拟交易调用为空。TP/SL 列宽 104px，价格各自保持完整，分隔符两侧可换行。触发条件列最小 170px，距离标记价格的说明可换行。窄面板的操作栏占用更多高度，表格需纵向滚动。
+
+#### 2026-12-08 历史读数与当时的测试约定
 
 规则见 `.claude/rules/style-ui-guide.md`「Account controls stay put」。检查在 `account-control-stability.e2e.ts`（`pnpm --dir apps/terminal test:browser:account-control-stability`，自己的夹具与配置，端口 4197）。夹具用真实组件：桌面是真实网格里的 `PositionsPanel`，手机账户页是真实手机终端骨架（`MobileTerminalFrameView`、`MobileHeaderView`、`MobileBottomNav`，账户视图 `absolute inset-0` 填满工作区，与 `mobile-terminal.tsx` 相同），手机 Portfolio 是 `MobilePositionsView` 加 `MobileAccountTransfersTab`。状态（钱包会话、账户模式、Bridge 恢复入口、出入金账本）由夹具自己的 store 切换，账本与导出是替身，委托与行情沿用 `account-tables.browser.tsx` 的数据。以下读数都是 macOS 本机 Chrome（CI 用 Playwright 自带 Chromium），点击与按键是 Playwright 协议输入，状态切换是脚本注入。
 
@@ -613,7 +621,11 @@ CI 只打印这些汇总行。按元素的报告（anchor、文字、溢出量�
 
 未修：排行榜与资金费率对比两页各自用 `ButtonIcon size="sm"` 搭的翻页按钮相隔 6px，48px 热区仍共用 10 × 48px（审查读数 480px²）。修它要改 `button-icons.tsx` 或那两个视图，都在本批边界之外。
 
-### 手机行情栏、选币列表与选币抽屉（2026-12-08）
+### 手机行情栏、选币列表与选币抽屉（2026-12-12）
+
+390px 以下手机选币列表的量、价列分别为 74、78px，间距 4px，表头和明细共用模板。价格列应容纳 `0.00000123`。
+
+#### 2026-12-08 历史读数与当时的测试约定
 
 审查条目 C-R5、P35 与 A-R15 的选币分类一条。读数都是 macOS 上的 Chrome、脚本注入的数据与 CSS 变量、Playwright 协议输入与真实渲染读数，不代表 iOS Safari、Android Chrome 或真机刘海。任务记录：[2026-12-08-ui-audit-b13-market-bar-token-selector](work-memory/sessions/2026-12-08-ui-audit-b13-market-bar-token-selector.md)。
 
@@ -691,7 +703,11 @@ CI 只打印这些汇总行。按元素的报告（anchor、文字、溢出量�
 
 **选币分类行（探针未复现，未改动）。** 分类行出不出现只由当前分类决定：传统金融与加密是常量，现货与 HIP-3 至少有 `All`，其余分类没有这一行；异步到达的市场目录只往已显示的行里加选项。`token-selector-subcategory-row.test.tsx` 对九个分类逐个断言目录加载前后有没有这一行相同。
 
-### 连接与账户配置弹窗的状态变化（2026-12-08）
+### 连接与账户配置弹窗的状态变化（2026-12-12）
+
+连接弹窗预留重置按钮的位置，错误和提示正文可滚动。条款弹窗的状态文案和本地化错误共享底部的一个位置，底部按钮在滚动区外。连接出错时先展示报错，再展示其他说明。打开后将高度缩到 360px 的回归覆盖 390 和 1001px 两种宽度。钱包安装入口消失后保留空间。旧控件真实拥有的采样点不得落到其他控件，滚动时仍检查位移。
+
+#### 2026-12-08 历史读数与当时的测试约定
 
 规则见 `.claude/rules/style-ui-guide.md`「State changes inside an open dialog」。这一节记读数和测法，不是保证。
 

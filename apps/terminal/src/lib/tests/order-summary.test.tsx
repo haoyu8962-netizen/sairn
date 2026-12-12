@@ -54,11 +54,13 @@ const baseProps = {
 } as const;
 
 function getRowLabels(container: HTMLElement): string[] {
-	return [...container.querySelectorAll("span.truncate")].map((node) => node.textContent ?? "");
+	return [...container.querySelectorAll("[data-slot='summary-label']")].map((node) => node.textContent ?? "");
 }
 
 function getRowValue(container: HTMLElement, label: string): string | null {
-	const labelNode = [...container.querySelectorAll("span.truncate")].find((node) => node.textContent === label);
+	const labelNode = [...container.querySelectorAll("[data-slot='summary-label']")].find(
+		(node) => node.textContent === label,
+	);
 	return labelNode?.parentElement?.lastElementChild?.textContent ?? null;
 }
 
@@ -381,6 +383,8 @@ describe("OrderSummary information rows", () => {
 		expect(getRowValue(container, "Start Price")).toBe("95.000");
 		expect(getRowValue(container, "End Price")).toBe("105.00");
 		expect(getRowValue(container, "Margin Req.")).toBe("40.00 USDH");
+		expect(getRowValue(container, "Est. Fee")).toMatch(/ USDH\)$/u);
+		expect(container.textContent).not.toContain("$");
 
 		selectedMarket.current = { pairName: "HYPE-USDC", kind: "perp" };
 		act(() => root.render(<ScaleOrderSummary {...scaleProps} />));

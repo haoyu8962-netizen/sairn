@@ -79,7 +79,7 @@ export function TwapOrderSummary({
 				</SummaryRow>
 			)}
 			<SummaryRow compact={compact} label={t`Fees`}>
-				<OrderFeeSummaryValue quote={feeQuote} />
+				<OrderFeeSummaryValue quote={feeQuote} quoteSymbol={quoteSymbol} />
 			</SummaryRow>
 		</div>
 	);
