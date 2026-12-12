@@ -41,8 +41,10 @@ jobs:
     # Four jobs since 2026-12-10: with the UI audit suites two jobs read about 34 and 38 minutes on macOS. Four
     # read 31.8, 21.1, 22.3 and 31.5 minutes, the first and last carrying the four 999-order account-control cases,
     # so that suite moved to the account-control-stability job below. Without it the four read 13.8, 13.6, 12.9 and
-    # 16.5 minutes on macOS (tests only, no install); Linux timings have not been measured.
-    timeout-minutes: 25
+    # 16.5 minutes on macOS (tests only, no install). On Linux, shards 2 and 4 each hit 25 minutes
+    # twice in run 48969922667 while the last suite was still making progress. Allow time for that
+    # suite without changing individual Playwright timeouts or shard membership.
+    timeout-minutes: 35
     steps:
       - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
 

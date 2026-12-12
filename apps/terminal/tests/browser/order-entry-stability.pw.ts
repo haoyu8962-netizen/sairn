@@ -449,10 +449,21 @@ test("keeps the TP/SL return unit and typed return across the 1000/1001px breakp
 			expect(await unit.evaluate((node, old) => node === old, oldUnit), "a new control, not the old one").toBe(false);
 		}
 		await expect(unit).toHaveText("$");
+		// Include hidden inputs so a second editor cannot write into the same draft.
+		await expect(page.locator('input[aria-label="Take profit return"]')).toHaveCount(1);
+		await expect(page.locator('input[aria-label="Stop loss return"]')).toHaveCount(1);
 		await expect(tpReturn).toHaveValue("10");
 		await expect(tpPrice).toHaveValue(price);
-		readings.push([String(width), (await unit.textContent()) ?? "", await tpReturn.inputValue(), await tpPrice.inputValue()]);
+		readings.push([
+			String(width),
+			(await unit.textContent()) ?? "",
+			await tpReturn.inputValue(),
+			await tpPrice.inputValue(),
+		]);
 	}
+	await page.getByRole("textbox", { name: "Size", exact: true }).fill("2");
+	await expect(tpPrice).toHaveValue(price);
+	await expect(tpReturn).toHaveValue("20");
 	await test.info().attach("TP/SL draft across the breakpoint", {
 		body: JSON.stringify(readings),
 		contentType: "application/json",
@@ -789,6 +800,8 @@ test("submits and confirms the TP/SL prices the fields show after a breakpoint r
 	await panel.getByRole("textbox", { name: "Take profit return", exact: true }).fill("10");
 	await panel.getByRole("textbox", { name: "Stop loss return", exact: true }).fill("20");
 	for (const width of [1000, 1440]) await page.setViewportSize({ width, height: 1000 });
+	await panel.getByRole("textbox", { name: "Size", exact: true }).fill("2");
+	await expect(panel.getByRole("textbox", { name: "Take profit return", exact: true })).toHaveValue("20");
 	const tp = await panel.getByRole("textbox", { name: "Take Profit", exact: true }).inputValue();
 	const sl = await panel.getByRole("textbox", { name: "Stop Loss", exact: true }).inputValue();
 	expect([Number(tp), Number(sl)]).toEqual([110, 98]);
@@ -836,6 +849,8 @@ test("submits and confirms the TP/SL prices the phone fields show after a breakp
 	await form.getByRole("textbox", { name: "Stop loss return", exact: true }).fill("20");
 	for (const width of [1001, 375]) await page.setViewportSize({ width, height: 900 });
 	const phone = page.locator("[data-fixture-form]");
+	await phone.getByRole("textbox", { name: "Size", exact: true }).fill("2");
+	await expect(phone.getByRole("textbox", { name: "Take profit return", exact: true })).toHaveValue("20");
 	const tp = await phone.getByRole("textbox", { name: "Take Profit", exact: true }).inputValue();
 	const sl = await phone.getByRole("textbox", { name: "Stop Loss", exact: true }).inputValue();
 	expect([Number(tp), Number(sl)]).toEqual([110, 98]);
@@ -893,7 +908,7 @@ async function summaryValue(scope: Locator, label: string): Promise<string> {
 /** The price and amount rows of a summary: every row except the fee row, the only one that writes a rate. */
 async function priceAndAmountRows(scope: Locator): Promise<string[]> {
 	const rows = await scope.evaluate((node) =>
-		[...node.querySelectorAll("span.truncate")].map((label) => label.parentElement?.textContent ?? ""),
+		[...node.querySelectorAll("[data-slot='summary-label']")].map((label) => label.parentElement?.textContent ?? ""),
 	);
 	const kept = rows.filter((text) => !text.includes("%"));
 	expect(kept.length, "the summary has price and amount rows to read").toBeGreaterThan(1);
@@ -1030,9 +1045,9 @@ function structuredRow(summary: Locator, index: number): Locator {
  */
 const ARABIC_SCALE_LABELS = ["سعر البداية", "سعر النهاية", "قيمة الطلب", "الهامش المطلوب", "الرسوم المقدرة"] as const;
 const ARABIC_SCALE_VALUES = {
-	"en-US": ["95.500", "105.25", "100.38 USDH", "10.04 USDH", "0.0450% ($0.05)"],
-	"de-DE": ["95,500", "105,25", "100,38 USDH", "10,04 USDH", "0,0450% ($0,05)"],
-	"fr-FR": ["95,500", "105,25", "100,38 USDH", "10,04 USDH", "0,0450% ($0,05)"],
+	"en-US": ["95.500", "105.25", "100.38 USDH", "10.04 USDH", "0.0450% (0.05 USDH)"],
+	"de-DE": ["95,500", "105,25", "100,38 USDH", "10,04 USDH", "0,0450% (0,05 USDH)"],
+	"fr-FR": ["95,500", "105,25", "100,38 USDH", "10,04 USDH", "0,0450% (0,05 USDH)"],
 } as const;
 
 async function setNumberFormat(page: Page, format: string) {
@@ -1066,29 +1081,7 @@ for (const [format, values] of Object.entries(ARABIC_SCALE_VALUES)) {
 	});
 }
 
-/**
- * A1 of the 2026-12-08 review: a long USDH amount squeezes its label into an ellipsis on narrow phones. For the
- * Scale and TWAP phone summaries of the USDH market (size 9, 130,000 to 160,000, mark 145,000), English, Arabic and
- * Russian, the three number-format settings, light (dark at 320px with fr-FR), each combination on a fresh page with
- * a single settings script:
- * - the rows are read by structure and counted (Scale 5, TWAP 3);
- * - the number format is checked on the rendered text (the Scale order value, the TWAP fee rate's decimal sign);
- * - every value is checked with `clippedCharacters`, registered rows included;
- * - an unregistered label must be whole (`scrollWidth <= clientWidth`, and `clippedCharacters` on the row);
- * - a registered cut (`PENDING_LABEL_CUTS`) must still be cut in that exact cell (width, language, order, label,
- *   format), and its label box (`clientWidth`) must not be narrower than the listed floor, so a fix in one format or a
- *   narrower label box fails;
- * - a borderline row (`BORDERLINE_LABELS`, less than 1.5px either side in this machine's readings) is asserted
- *   neither cut nor whole, only the same label-box floor;
- * - the label of a registered or borderline row goes through `labelPaintIssues`: characters inside the label's
- *   inline-end edge keep every `clippedCharacters` finding; past that edge, "clipped by" the label's own class and
- *   "covered by" are dropped only when the three conditions listed on that function all hold, and the other findings
- *   are kept. Those conditions are narrower than the cases in which a browser paints an ellipsis (see that function),
- *   so in the other cases nothing is dropped and the check is stricter. The floors bound the label box only; what is
- *   painted is the job of that check.
- * The readings behind both lists are from headless Chromium on macOS (system Arabic glyphs from Geeza Pro); Linux has
- * not been measured. The order button's top and the summary height are attached for the record.
- */
+// All labels and amounts must be readable, including wrapped rows on narrow phones.
 const NARROW_LOCALES = ["en", "ar", "ru"] as const;
 const NUMBER_FORMATS = ["en-US", "de-DE", "fr-FR"] as const;
 const SCALE_ORDER_VALUE = {
@@ -1097,104 +1090,6 @@ const SCALE_ORDER_VALUE = {
 	"fr-FR": "1\u00a0305\u00a0000,00 USDH",
 } as const;
 const DECIMAL_SIGN = { "en-US": ".", "de-DE": ",", "fr-FR": "," } as const;
-/**
- * Known label cuts that wait for a decision, keyed `width locale order label`, each with the smallest label box width
- * (`clientWidth`) it may keep: this machine's reading minus 4px. Every key is expected cut in all three formats.
- * Readings (`clientWidth/scrollWidth`, en-US / de-DE / fr-FR):
- * - batch 2 already had (the USDC market shows the same cuts): ru Scale estimated fee 57/102 at 320, 90/102 at 375,
- *   99/102 at 390 (2.92px short); ru TWAP size per suborder 101/104 at 320 (2.78px short); ru Scale order value at 320;
- * - A1, introduced by batch 7's quote-token suffix: en Scale order value 55/64, 55/64, 56/64 at 320; ru Scale order
- *   value 55–56/103 at 320, 88–89/103 at 375, 97–98/103 at 390; ru Scale margin 65–66/70 at 320. The only fix measured
- *   that keeps label and amount whole moves the order button below the first screen at 375x667 in Russian, so it
- *   waits for the operator (docs/work-memory/sessions/2026-12-08-ui-audit-b7-order-summary.md, 第二轮).
- */
-const PENDING_LABEL_CUTS: Record<string, number> = {
-	"320 en scale Order Value": 51,
-	"320 ru scale Стоимость ордера": 51,
-	"320 ru scale Треб. маржа": 61,
-	"320 ru scale Ориент. комиссия": 53,
-	"320 ru twap Размер субордера": 97,
-	"375 ru scale Стоимость ордера": 84,
-	"375 ru scale Ориент. комиссия": 86,
-	"390 ru scale Стоимость ордера": 93,
-	"390 ru scale Ориент. комиссия": 95,
-};
-/** Labels within 1.5px of fitting on this machine (56/56 with 0.97px and 0.80px to spare), any format; label box floor. */
-const BORDERLINE_LABELS: Record<string, number> = {
-	"320 ar scale الرسوم المقدرة": 52,
-	"320 ru twap Комиссии": 52,
-};
-
-/**
- * Readings only Linux gives (the same split as account-tables.pw.ts, LINUX_*): a product defect pending the operator's
- * decision on the fix, not an accepted state. Arabic labels are drawn in a system fallback font (macOS: Geeza Pro), and
- * Linux's fallback is wider, so at 320px the Arabic Scale order value and margin labels and the TWAP size-per-suborder
- * label are cut or have letters clipped. The list is the exact failure text, keyed by the platform font that draws the
- * first Arabic label of the summary (read through CDP), because two Linux environments read differently:
- * - "FreeSerif": mcr.microsoft.com/playwright:v1.59.1-noble (arm64; only the fonts `playwright install --with-deps
- *   chromium` adds), 2026-12-12: only the margin label, 1px short, in en-US and de-DE;
- * - any other font: PR #88's CI (ubuntu-24.04 runner, run 48952943398, the same 26 lines as the first run); which
- *   font the runner draws Arabic in was not read, so this key is every font but FreeSerif until a run names it.
- * On Linux every failure must be listed and every listed line must occur (so the list fails once the labels fit); on
- * macOS the check stays `failures` empty. Recommended fix: let these labels wrap at 320px.
- */
-const ON_LINUX = process.platform === "linux";
-
-const LINUX_AR_SUMMARY_PENDING: Partial<Record<number, { FreeSerif: readonly string[]; other: readonly string[] }>> = {
-	320: {
-		FreeSerif: [
-			'320px ar en-US scale light: "الهامش المطلوب" is cut',
-			'320px ar en-US scale light: ب (#13 of "الهامش المطلوب") clipped by span.min-w-0 truncate text-xs text-trading-panel-muted',
-			'320px ar de-DE scale light: "الهامش المطلوب" is cut',
-			'320px ar de-DE scale light: ب (#13 of "الهامش المطلوب") clipped by span.min-w-0 truncate text-xs text-trading-panel-muted',
-		],
-		other: [
-			'320px ar en-US scale light: "قيمة الطلب" is cut',
-			'320px ar en-US scale light: ب (#9 of "قيمة الطلب") clipped by span.min-w-0 truncate text-xs text-trading-panel-muted',
-			'320px ar en-US scale light: "الهامش المطلوب" is cut',
-			'320px ar en-US scale light: ل (#11 of "الهامش المطلوب") clipped by span.min-w-0 truncate text-xs text-trading-panel-muted',
-			'320px ar en-US scale light: و (#12 of "الهامش المطلوب") clipped by span.min-w-0 truncate text-xs text-trading-panel-muted',
-			'320px ar en-US scale light: ب (#13 of "الهامش المطلوب") clipped by span.min-w-0 truncate text-xs text-trading-panel-muted',
-			'320px ar en-US scale light: ب (#13 of "الهامش المطلوب") covered by span',
-			'320px ar en-US twap light: "الحجم لكل أمر فرعي" is cut',
-			'320px ar en-US twap light: ي (#17 of "الحجم لكل أمر فرعي") clipped by span.min-w-0 truncate text-xs text-trading-panel-muted',
-			'320px ar de-DE scale light: "قيمة الطلب" is cut',
-			'320px ar de-DE scale light: ب (#9 of "قيمة الطلب") clipped by span.min-w-0 truncate text-xs text-trading-panel-muted',
-			'320px ar de-DE scale light: "الهامش المطلوب" is cut',
-			'320px ar de-DE scale light: ل (#11 of "الهامش المطلوب") clipped by span.min-w-0 truncate text-xs text-trading-panel-muted',
-			'320px ar de-DE scale light: و (#12 of "الهامش المطلوب") clipped by span.min-w-0 truncate text-xs text-trading-panel-muted',
-			'320px ar de-DE scale light: ب (#13 of "الهامش المطلوب") clipped by span.min-w-0 truncate text-xs text-trading-panel-muted',
-			'320px ar de-DE scale light: ب (#13 of "الهامش المطلوب") covered by span',
-			'320px ar de-DE twap light: "الحجم لكل أمر فرعي" is cut',
-			'320px ar de-DE twap light: ي (#17 of "الحجم لكل أمر فرعي") clipped by span.min-w-0 truncate text-xs text-trading-panel-muted',
-			'320px ar fr-FR scale dark: ب (#9 of "قيمة الطلب") clipped by span.min-w-0 truncate text-xs text-trading-panel-muted',
-			'320px ar fr-FR scale dark: "الهامش المطلوب" is cut',
-			'320px ar fr-FR scale dark: ل (#11 of "الهامش المطلوب") clipped by span.min-w-0 truncate text-xs text-trading-panel-muted',
-			'320px ar fr-FR scale dark: و (#12 of "الهامش المطلوب") clipped by span.min-w-0 truncate text-xs text-trading-panel-muted',
-			'320px ar fr-FR scale dark: ب (#13 of "الهامش المطلوب") clipped by span.min-w-0 truncate text-xs text-trading-panel-muted',
-			'320px ar fr-FR scale dark: ب (#13 of "الهامش المطلوب") covered by span',
-			'320px ar fr-FR twap dark: "الحجم لكل أمر فرعي" is cut',
-			'320px ar fr-FR twap dark: ي (#17 of "الحجم لكل أمر فرعي") clipped by span.min-w-0 truncate text-xs text-trading-panel-muted',
-		],
-	},
-};
-
-/** The platform fonts drawing an element's text, as Chromium reports them. */
-async function platformFontsOf(page: Page, locator: ReturnType<Page["locator"]>) {
-	const marker = `pending-font-${Math.random().toString(36).slice(2)}`;
-	await locator.evaluate((element, value) => element.setAttribute("data-pending-font", value), marker);
-	const cdp = await page.context().newCDPSession(page);
-	try {
-		const { root } = await cdp.send("DOM.getDocument", { depth: -1 });
-		const { nodeId } = await cdp.send("DOM.querySelector", { nodeId: root.nodeId, selector: `[data-pending-font="${marker}"]` });
-		await cdp.send("CSS.enable");
-		const { fonts } = await cdp.send("CSS.getPlatformFontsForNode", { nodeId });
-		return fonts.filter((font) => !font.isCustomFont).map((font) => font.familyName);
-	} finally {
-		await cdp.detach();
-	}
-}
-
 async function openLongScaleOrTwap(page: Page, order: "scale" | "twap", locale: string, theme: Theme, market: string) {
 	await openFixture(page, `?locale=${locale}&balance=1000000${market}`, theme);
 	const form = page.locator("[data-fixture-form]");
@@ -1217,56 +1112,6 @@ async function openLongScaleOrTwap(page: Page, order: "scale" | "twap", locale: 
 	return form;
 }
 
-/**
- * `clippedCharacters` for the label of a registered or borderline row. Characters that stay inside the label's own
- * inline-end content edge keep every finding `clippedCharacters` reports. For characters that reach past that edge,
- * this check drops two kinds of finding, "clipped by" a `span` with the label's own class name (on either axis) and
- * "covered by", only when three conditions all hold: the label's computed `overflow-x` is `hidden` or `clip`, its
- * `text-overflow` is `ellipsis`, and `scrollWidth > clientWidth`. The other findings of those characters (masks,
- * opacity, colour alpha, visibility and the rest) are kept. The conditions are a conservative filter, not the
- * conditions under which a browser paints an ellipsis; they are narrower. Measured cases that paint an ellipsis while
- * the filter is false (the 2026-12-08 round-5 review): a label 0.3px too wide reads 56/56 yet already ends in an
- * ellipsis, and `overflow: auto` / `scroll`, or `overflow-x: visible; overflow-y: hidden` (computed `auto` / `hidden`),
- * ellipsize as well. Nothing is dropped in those cases, so the check is stricter there; the product labels use none of
- * these styles. Where the filter holds, the excused characters were measured as not painted on clean code (round-4
- * review, CSS highlights against PNG differences: at 320px the excused `Order Value` characters #9-10 fall inside the
- * unpainted #7-10). With `text-overflow: clip` a glyph still partly inside the box paints its visible part (the
- * crossing #9 of `Order Value`, 18 coloured pixels), while a glyph wholly past the edge paints nothing (#10, 0 pixels);
- * the filter is false there, so neither is excused. Not guaranteed: "the label" is recognised by class name, so clipping
- * by an ancestor `span` with the same class would be taken for the label's own (in the real DOM the row is a `div`);
- * and `clippedCharacters` reports only the first clipping ancestor of each character.
- */
-async function labelPaintIssues(label: Locator): Promise<string[]> {
-	const { beyond, className } = await label.evaluate((node) => {
-		const style = getComputedStyle(node);
-		const truncatesWithEllipsis =
-			(style.overflowX === "hidden" || style.overflowX === "clip") &&
-			style.textOverflow === "ellipsis" &&
-			node.scrollWidth > node.clientWidth;
-		if (!truncatesWithEllipsis) return { beyond: [] as number[], className: (node as HTMLElement).className };
-		const box = node.getBoundingClientRect();
-		const rtl = style.direction === "rtl";
-		const start = rtl ? box.right - node.clientLeft : box.left + node.clientLeft;
-		const end = rtl ? start - node.clientWidth : start + node.clientWidth;
-		const indices: number[] = [];
-		const text = node.firstChild;
-		if (text?.nodeType === Node.TEXT_NODE)
-			for (let index = 0; index < (text.textContent ?? "").length; index += 1) {
-				const range = document.createRange();
-				range.setStart(text, index);
-				range.setEnd(text, index + 1);
-				const rect = range.getBoundingClientRect();
-				if (rtl ? rect.left < end - 0.5 : rect.right > end + 0.5) indices.push(index);
-			}
-		return { beyond: indices, className: (node as HTMLElement).className };
-	});
-	return (await clippedCharacters(label, { amount: false })).filter((issue) => {
-		const index = /\(#(\d+) of /u.exec(issue)?.[1];
-		if (index === undefined || !beyond.includes(Number(index))) return true;
-		return !(issue.includes(` clipped by span.${className}`) || / covered by /u.test(issue));
-	});
-}
-
 async function readCta(page: Page) {
 	return page.evaluate(() => {
 		const cta = document.querySelector('[data-slot="mobile-order-cta"] button')?.getBoundingClientRect();
@@ -1283,11 +1128,6 @@ for (const width of SUMMARY_PHONE_WIDTHS) {
 		test.setTimeout(300_000);
 		const readings: unknown[] = [];
 		const failures: string[] = [];
-		const expectedCuts = Object.keys(PENDING_LABEL_CUTS)
-			.filter((key) => key.startsWith(`${width} `))
-			.flatMap((key) => NUMBER_FORMATS.map((format) => `${key} ${format}`));
-		const seenCuts: string[] = [];
-		const arabicFonts = new Set<string>();
 		for (const locale of NARROW_LOCALES)
 			for (const format of NUMBER_FORMATS)
 				for (const order of ["scale", "twap"] as const) {
@@ -1300,32 +1140,30 @@ for (const width of SUMMARY_PHONE_WIDTHS) {
 						const summary = form.locator('[data-slot="mobile-order-summary"]');
 						await expect.poll(() => summary.innerText()).toMatch(order === "scale" ? /USDH/u : /%/u);
 						const read = await readStructuredRows(summary);
-						if (ON_LINUX && locale === "ar")
-							for (const font of await platformFontsOf(combo, structuredRow(summary, 0).locator(":scope > *").first()))
-								arabicFonts.add(font);
-						readings.push({ locale, format, order, theme, ...read, ...(await readCta(combo)) });
+						const before = await readCta(combo);
+						readings.push({ locale, format, order, theme, ...read, ...before });
+						if (width === 320 && locale === "ar" && format === "en-US") {
+							await combo.evaluate(() =>
+								(
+									window as Window & { __orderEntryFixture?: { setMarkPx(px: string): void } }
+								).__orderEntryFixture?.setMarkPx("148000"),
+							);
+							await combo.evaluate(
+								() => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))),
+							);
+							const after = await readCta(combo);
+							expect(before.ctaTop).not.toBeNull();
+							expect(after.ctaTop).toBe(before.ctaTop);
+						}
 						const where = `${width}px ${locale} ${format} ${order} ${theme}`;
 						expect(read.shape, where).toEqual(order === "scale" ? [2, 2, 2, 2, 2] : [2, 2, 2]);
 						if (order === "scale") expect(read.rows[2]?.value, where).toBe(SCALE_ORDER_VALUE[format]);
 						else expect(read.rows[2]?.value.startsWith(`0${DECIMAL_SIGN[format]}0`), where).toBe(true);
 						for (const [index, row] of read.rows.entries()) {
-							const key = `${width} ${locale} ${order} ${row.label}`;
 							const rowLocator = structuredRow(summary, index);
 							const valueLocator = rowLocator.locator(":scope > *").last();
 							for (const issue of await clippedCharacters(valueLocator))
 								failures.push(`${where}: value of "${row.label}": ${issue}`);
-							const floor = PENDING_LABEL_CUTS[key] ?? BORDERLINE_LABELS[key];
-							if (floor !== undefined) {
-								if (row.labelClient < floor)
-									failures.push(`${where}: "${row.label}" keeps ${row.labelClient}px, less than ${floor}px`);
-								if (key in PENDING_LABEL_CUTS) {
-									if (row.labelScroll > row.labelClient) seenCuts.push(`${key} ${format}`);
-									else failures.push(`${where}: registered cut "${row.label}" is whole`);
-								}
-								for (const issue of await labelPaintIssues(rowLocator.locator(":scope > *").first()))
-									failures.push(`${where}: label "${row.label}": ${issue}`);
-								continue;
-							}
 							if (row.labelScroll > row.labelClient) failures.push(`${where}: "${row.label}" is cut`);
 							for (const issue of await clippedCharacters(rowLocator, { amount: false }))
 								failures.push(`${where}: ${issue}`);
@@ -1338,21 +1176,7 @@ for (const width of SUMMARY_PHONE_WIDTHS) {
 			body: JSON.stringify(readings, null, 2),
 			contentType: "application/json",
 		});
-		const linuxPending = ON_LINUX ? LINUX_AR_SUMMARY_PENDING[width] : undefined;
-		if (linuxPending) {
-			const fonts = [...arabicFonts].sort();
-			expect(fonts.length, `the Arabic labels are drawn in one fallback font (${fonts.join(", ")})`).toBe(1);
-			const listed = fonts[0] === "FreeSerif" ? linuxPending.FreeSerif : linuxPending.other;
-			expect(
-				failures.filter((failure) => !listed.includes(failure)),
-				`Linux failures not in LINUX_AR_SUMMARY_PENDING (Arabic font ${fonts.join(", ")})`,
-			).toEqual([]);
-			expect(
-				[...listed].filter((line) => !failures.includes(line)),
-				`LINUX_AR_SUMMARY_PENDING lines that no longer occur (Arabic font ${fonts.join(", ")})`,
-			).toEqual([]);
-		} else expect(failures).toEqual([]);
-		expect(seenCuts.sort(), "every registered cut occurs once in each format").toEqual(expectedCuts.sort());
+		expect(failures).toEqual([]);
 	});
 }
 

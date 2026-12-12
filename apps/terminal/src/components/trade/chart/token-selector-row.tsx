@@ -33,7 +33,7 @@ interface Props {
 }
 
 export const MOBILE_MARKET_TABLE_GRID_CLASS =
-	"grid-cols-[minmax(0,1fr)_74px_75px] gap-x-1.5 px-4 min-[390px]:grid-cols-[minmax(0,1fr)_102px_84px] min-[390px]:gap-x-2";
+	"grid-cols-[minmax(0,1fr)_74px_78px] gap-x-1 px-4 min-[390px]:grid-cols-[minmax(0,1fr)_102px_84px] min-[390px]:gap-x-2";
 
 function getSzDecimals(market: MarketRow): number {
 	if (market.kind === "spot") return market.tokensInfo[0]?.szDecimals ?? 4;

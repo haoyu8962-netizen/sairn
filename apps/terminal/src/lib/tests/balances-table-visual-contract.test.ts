@@ -85,7 +85,8 @@ describe("balances table visual contract", () => {
 		expect(POSITIONS_PANEL_SOURCE).toContain('size="xs"');
 		expect(
 			readFileSync(resolve(TEST_DIR, "../..", "components/trade/positions/account-table-header-view.tsx"), "utf8"),
-		).toContain("flex h-[45px] shrink-0");
+		).toContain('separateActions ? "flex-col" : "h-[45px]"');
+		expect(POSITIONS_PANEL_SOURCE).toContain('separateActions={activeTab === "orders"}');
 		expect(POSITIONS_PANEL_SOURCE).toContain("<AccountTableHeaderView");
 		expect(POSITIONS_PANEL_SOURCE).toContain("flex-col pt-0");
 	});

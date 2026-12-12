@@ -146,7 +146,7 @@ export function EstablishConnectionModal({ onClose, onConnected }: Props) {
 			showHandle={false}
 			presentation={isMobile ? "drawer" : "modal"}
 			layer="blocking"
-			className="max-h-[calc(100dvh-1rem)] !shadow-none min-[1001px]:max-w-[32.5rem]"
+			className="flex flex-col max-h-[calc(100dvh-1rem)] !shadow-none min-[1001px]:max-w-[32.5rem] min-[1001px]:[@media(height<40rem)]:h-[min(22rem,100dvh-3rem)]"
 		>
 			<ModalHeader divider={false} className="ps-6 pe-14 pt-5 pb-2">
 				<ModalTitle className="text-xl font-normal leading-7">
@@ -170,36 +170,40 @@ export function EstablishConnectionModal({ onClose, onConnected }: Props) {
 				</ModalContent>
 			) : null}
 			{isResetConfirmationOpen ? null : (
-				<ModalContent className="space-y-4 px-6 pt-0 pb-4">
-					<p className="text-sm leading-5 text-fg-muted">
-						<Trans>
-							This gas-free signature creates a dedicated API wallet for fast trading. It cannot withdraw funds.
-						</Trans>
-					</p>
-					{missingReasonMessage ? <output className={MISSING_REASON_CLASS}>{missingReasonMessage}</output> : null}
-					{visibleErrorMessage ? (
-						<p role="alert" className={ERROR_CLASS}>
-							{visibleErrorMessage}
+				<>
+					<ModalContent className="min-h-10 flex-auto overflow-y-auto space-y-4 px-6 pt-0 pb-4">
+						{visibleErrorMessage ? (
+							<p ref={showConnectionError} role="alert" className={ERROR_CLASS}>
+								{visibleErrorMessage}
+							</p>
+						) : null}
+						<p className="text-sm leading-5 text-fg-muted">
+							<Trans>
+								This gas-free signature creates a dedicated API wallet for fast trading. It cannot withdraw funds.
+							</Trans>
 						</p>
-					) : null}
-					<Checkbox
-						size="lg"
-						checked={persistConnection}
-						disabled={isBusy}
-						onCheckedChange={handlePersistConnectionChange}
-						description={
-							<Trans>Stored only in this browser profile; other browsers and devices stay disconnected.</Trans>
-						}
-						label={
-							<span className="text-sm leading-5 text-fg-muted">
-								<Trans>Stay Connected</Trans>
-							</span>
-						}
-					/>
-				</ModalContent>
+						{missingReasonMessage ? <output className={MISSING_REASON_CLASS}>{missingReasonMessage}</output> : null}
+					</ModalContent>
+					<div className="shrink-0 px-6 pb-4">
+						<Checkbox
+							size="lg"
+							checked={persistConnection}
+							disabled={isBusy}
+							onCheckedChange={handlePersistConnectionChange}
+							description={
+								<Trans>Stored only in this browser profile; other browsers and devices stay disconnected.</Trans>
+							}
+							label={
+								<span className="text-sm leading-5 text-fg-muted">
+									<Trans>Stay Connected</Trans>
+								</span>
+							}
+						/>
+					</div>
+				</>
 			)}
 
-			<ModalFooter className="flex-col gap-2 px-6 pt-0 pb-5">
+			<ModalFooter className="shrink-0 flex-col gap-2 px-6 pt-0 pb-5">
 				{isResetConfirmationOpen ? (
 					<>
 						<Button
@@ -226,6 +230,7 @@ export function EstablishConnectionModal({ onClose, onConnected }: Props) {
 						</Button>
 					</>
 				) : null}
+				{!isResetConfirmationOpen && !showsResetEntry && <div aria-hidden="true" className="h-10 shrink-0" />}
 				{showsResetEntry ? (
 					<Button
 						type="button"
@@ -256,7 +261,6 @@ export function EstablishConnectionModal({ onClose, onConnected }: Props) {
 									{ className: ERROR_CLASS, text: visibleErrorMessage },
 								]
 					}
-					includesResetEntry={showsResetEntry}
 				/>
 			</ModalFooter>
 		</AdaptiveModal>
@@ -310,6 +314,11 @@ function getConnectionErrorMessage(
 	return null;
 }
 
+// Keep the error visible even if a short dialog was scrolled to the previous notice.
+function showConnectionError(node: HTMLParagraphElement | null) {
+	if (node?.parentElement) node.parentElement.scrollTop = 0;
+}
+
 interface GrowthBalanceMessage {
 	className: string;
 	text: string | null;
@@ -318,27 +327,24 @@ interface GrowthBalanceMessage {
 function CenteredGrowthBalance({
 	centered,
 	messages,
-	includesResetEntry,
 }: {
 	centered: boolean;
 	messages: readonly GrowthBalanceMessage[];
-	includesResetEntry: boolean;
 }) {
 	const shown = messages.filter((message) => message.text);
-	if (!centered || (shown.length === 0 && !includesResetEntry)) return null;
+	if (!centered || shown.length === 0) return null;
 	return (
 		<div
 			aria-hidden="true"
 			inert
 			data-slot="establish-connection-growth-balance"
-			className="invisible -mt-2 flex flex-col"
+			className="invisible -mt-2 flex flex-col [@media(height<40rem)]:hidden"
 		>
 			{shown.map((message) => (
 				<p key={message.className} className={cn("mt-4", message.className)}>
 					{message.text}
 				</p>
 			))}
-			{includesResetEntry ? <div className="mt-2 h-10 shrink-0" /> : null}
 		</div>
 	);
 }

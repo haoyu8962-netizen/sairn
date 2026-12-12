@@ -214,7 +214,7 @@ describe("TokenSelectorRow", () => {
 		expect(favoriteButton?.className).not.toContain("right-[-26px]");
 		expect(favoriteButton?.parentElement?.parentElement?.className).toContain("pe-11");
 		expect(favoriteButton?.parentElement?.parentElement?.className).not.toContain("pr-11");
-		expect(row.className).toContain("grid-cols-[minmax(0,1fr)_74px_75px]");
+		expect(row.className).toContain("grid-cols-[minmax(0,1fr)_74px_78px]");
 		expect(row.className).toContain("min-[390px]:grid-cols-[minmax(0,1fr)_102px_84px]");
 	});
 

@@ -577,14 +577,14 @@ test.describe("phone market bar trigger", () => {
 /** Market-list columns [market, volume, price] per width. */
 const LIST_COLUMNS = {
 	390: [156, 102, 84],
-	375: [182, 74, 75],
-	361: [168, 74, 75],
-	360: [167, 74, 75],
-	359: [166, 74, 75],
-	320: [127, 74, 75],
+	375: [183, 74, 78],
+	361: [169, 74, 78],
+	360: [168, 74, 78],
+	359: [167, 74, 78],
+	320: [128, 74, 78],
 } as const;
-/** Column gap per width: 8px from 390px, 6px below. */
-const LIST_GAP = { 390: 8, 375: 6, 361: 6, 360: 6, 359: 6, 320: 6 } as const;
+/** Column gap per width: 8px from 390px, 4px below. */
+const LIST_GAP = { 390: 8, 375: 4, 361: 4, 360: 4, 359: 4, 320: 4 } as const;
 /** Visible width of the market name on the base commit; the new grid must not show less. */
 const BASE_NAME_SLOT = { 390: 77, 375: 102, 361: 88, 360: 87, 359: 86, 320: 47 } as const;
 /** Sort-label slots on the base commit: [volume column, price column]. */
@@ -596,27 +596,6 @@ const BASE_LABEL_SLOT = {
 	359: [60, 58],
 	320: [60, 58],
 } as const;
-
-/**
- * Readings only Linux gives (the same split as account-tables.pw.ts, LINUX_*): a product defect pending the operator's
- * decision on the fix, not an accepted state. CI's headless Chromium on Linux lays text out on whole-pixel glyph
- * advances, so the 13px bold IBM Plex Sans digits take 8px each instead of macOS's 7.8px and `0.00000123` needs 76px
- * in the 75px price column: Linux shows it ending in an ellipsis. Read on PR #88's second CI run (run 48952943398,
- * `en`, the first language the test reads; the test stopped there) and, for every language, in
- * mcr.microsoft.com/playwright:v1.59.1-noble (arm64). The value is the price's `scrollWidth`, a whole number, so the
- * last round's rule (the reading plus 0.5px) gives the same limit, 76. On Linux each listed price must still overflow
- * (so the entry fails once the defect is fixed) and must not need more than its limit; every other price must fit, as
- * on macOS. Recommended fix: widen the price column by at least 2px at these widths. 390px fits on Linux too.
- */
-const ON_LINUX = process.platform === "linux";
-
-const LINUX_PRICE_OVERFLOW_PENDING: Partial<Record<keyof typeof LIST_COLUMNS, Record<string, number>>> = {
-	375: { "0.00000123": 76 },
-	361: { "0.00000123": 76 },
-	360: { "0.00000123": 76 },
-	359: { "0.00000123": 76 },
-	320: { "0.00000123": 76 },
-};
 
 test.describe("phone market list columns", () => {
 	for (const width of BAR_WIDTHS) {
@@ -688,17 +667,7 @@ test.describe("phone market list columns", () => {
 					}
 					expect(reading.cells.map((cell) => cell.price.text), locale).toEqual(["104,123", "0.00000123", "0.51234"]);
 					for (const cell of reading.cells) {
-						const pendingOverflow = ON_LINUX ? LINUX_PRICE_OVERFLOW_PENDING[width]?.[cell.price.text ?? ""] : undefined;
-						if (pendingOverflow === undefined) {
-							expect(cell.price.scroll, `${locale} ${cell.price.text}`).toBeLessThanOrEqual(cell.price.client);
-						} else {
-							expect(cell.price.scroll, `${locale} ${cell.price.text}: registered Linux overflow still occurs`).toBeGreaterThan(
-								cell.price.client,
-							);
-							expect(cell.price.scroll, `${locale} ${cell.price.text}: registered Linux overflow limit`).toBeLessThanOrEqual(
-								pendingOverflow,
-							);
-						}
+						expect(cell.price.scroll, `${locale} ${cell.price.text}`).toBeLessThanOrEqual(cell.price.client);
 						expect(cell.name?.client, locale).toBeGreaterThanOrEqual(
 							Math.min(cell.name?.scroll ?? 0, BASE_NAME_SLOT[width]),
 						);

@@ -329,7 +329,7 @@ describe("desktop positions panel shell", () => {
 		const slots = Array.from(container.querySelectorAll<HTMLElement>("[data-position-tab-count]"));
 		expect(slots).toHaveLength(4);
 		for (const slot of slots) {
-			expect(slot.className).toContain("min-w-[3ch]");
+			expect(slot.className).toContain(slot.dataset.positionTabCount === "orders" ? "min-w-[5ch]" : "min-w-[3ch]");
 			expect(slot.textContent).toBe("");
 		}
 		expect(

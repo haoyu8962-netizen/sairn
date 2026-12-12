@@ -1,5 +1,5 @@
 import { useLingui } from "@lingui/react/macro";
-import { useEffect } from "react";
+import { useEffect, useId } from "react";
 import { DEFAULT_QUOTE_TOKEN } from "@/config/app";
 import { getTpSlPriceErrors, normalizeTpSlPrice } from "@/domain/trade/tpsl-price-validation";
 import { szDecimalsToPriceDecimals } from "@/lib/format";
@@ -114,11 +114,16 @@ function TradeFormTpSlFields({
 	const slUnitDraft = useTpSlReturnUnit("sl");
 	const tpReturnDraft = useTpSlReturnDraft("tp");
 	const slReturnDraft = useTpSlReturnDraft("sl");
+	// A remount restores the text, not the old field's editing session. Keep the
+	// committed trigger authoritative even if size or the mark changes before paint.
+	const editorId = useId();
 
 	const tpUnit: TpSlReturnUnit = tpUnitDraft?.contextKey === unitContextKey ? tpUnitDraft.unit : "roe";
 	const slUnit: TpSlReturnUnit = slUnitDraft?.contextKey === unitContextKey ? slUnitDraft.unit : "roe";
-	const tpIntermediateErrorRevealed = isCurrentDraft(tpReturnDraft) && tpReturnDraft.intermediateErrorRevealed;
-	const slIntermediateErrorRevealed = isCurrentDraft(slReturnDraft) && slReturnDraft.intermediateErrorRevealed;
+	const tpIntermediateErrorRevealed =
+		isCurrentDraft(tpReturnDraft) && (tpReturnDraft.intermediateErrorRevealed || tpReturnDraft.editorId !== editorId);
+	const slIntermediateErrorRevealed =
+		isCurrentDraft(slReturnDraft) && (slReturnDraft.intermediateErrorRevealed || slReturnDraft.editorId !== editorId);
 
 	function isCurrentDraft(draft: TpSlReturnDraft | null): draft is TpSlReturnDraft {
 		return draft?.contextKey === returnContextKey;
@@ -127,14 +132,15 @@ function TradeFormTpSlFields({
 	function setReturnDraft(kind: TpSlKind, value: string | null) {
 		setTpSlReturnDraft(
 			kind,
-			value === null ? null : { contextKey: returnContextKey, value, intermediateErrorRevealed: false },
+			value === null ? null : { editorId, contextKey: returnContextKey, value, intermediateErrorRevealed: false },
 		);
 	}
 
-	function revealIntermediateError(kind: TpSlKind) {
+	function endInvalidEdit(kind: TpSlKind) {
 		const draft = kind === "tp" ? tpReturnDraft : slReturnDraft;
 		if (!isCurrentDraft(draft) || draft.intermediateErrorRevealed) return;
-		setTpSlReturnDraft(kind, { ...draft, intermediateErrorRevealed: true });
+		// An invalid value must not silently become a trigger on a later market tick.
+		setTpSlReturnDraft(kind, { ...draft, editorId: undefined, intermediateErrorRevealed: true });
 	}
 
 	const priceDecimals = szDecimalsToPriceDecimals(szDecimals);
@@ -161,11 +167,6 @@ function TradeFormTpSlFields({
 		return quoteSymbol === DEFAULT_QUOTE_TOKEN ? "$" : (quoteSymbol ?? "");
 	}
 
-	function getCurrentDraft(kind: TpSlKind): string | null {
-		const draft = kind === "tp" ? tpReturnDraft : slReturnDraft;
-		return isCurrentDraft(draft) ? draft.value : null;
-	}
-
 	function canLinkReturn(kind: TpSlKind): boolean {
 		if (normalizedReferencePrice === null) return false;
 		if (getUnit(kind) === "roe") return isPositive(leverage);
@@ -187,7 +188,7 @@ function TradeFormTpSlFields({
 	}
 
 	function getReturnValue(kind: TpSlKind): string {
-		const draft = getCurrentDraft(kind);
+		const draft = kind === "tp" ? tpDraftValue : slDraftValue;
 		if (draft !== null) return draft;
 		const price = kind === "tp" ? tpPriceInput : slPriceInput;
 		const normalizedPrice = normalizePrice(price);
@@ -228,10 +229,19 @@ function TradeFormTpSlFields({
 		return priceFromReturn(kind, magnitude.toString());
 	}
 
-	const tpDraftValue = getCurrentDraft("tp");
-	const slDraftValue = getCurrentDraft("sl");
-	const tpDraftTarget = getDraftTarget("tp", tpDraftValue);
-	const slDraftTarget = getDraftTarget("sl", slDraftValue);
+	function resolveDraft(kind: TpSlKind, draft: TpSlReturnDraft | null, price: string) {
+		if (!isCurrentDraft(draft)) return { value: null, target: undefined };
+		const value = draft.value;
+		if (draft.editorId === editorId) return { value, target: getDraftTarget(kind, value) };
+		// Restored text may explain an existing price, but must never set a new one.
+		if (!price) return { value, target: null };
+		const target = getDraftTarget(kind, value);
+		if (target && toBig(price)?.eq(target)) return { value, target: price };
+		return { value: null, target: undefined };
+	}
+
+	const { value: tpDraftValue, target: tpDraftTarget } = resolveDraft("tp", tpReturnDraft, tpPriceInput);
+	const { value: slDraftValue, target: slDraftTarget } = resolveDraft("sl", slReturnDraft, slPriceInput);
 	const tpDraftState = getReturnDraftState(tpDraftValue, tpDraftTarget);
 	const slDraftState = getReturnDraftState(slDraftValue, slDraftTarget);
 	const tpReturnErrorVisible =
@@ -303,11 +313,11 @@ function TradeFormTpSlFields({
 		const returnInvalid = kind === "tp" ? tpReturnInvalid : slReturnInvalid;
 		if (draftState === "intermediate") {
 			(kind === "tp" ? setTpReturnInvalid : setSlReturnInvalid)(true);
-			revealIntermediateError(kind);
+			endInvalidEdit(kind);
 			return;
 		}
 		if (returnInvalid) {
-			revealIntermediateError(kind);
+			endInvalidEdit(kind);
 			return;
 		}
 		setReturnDraft(kind, null);

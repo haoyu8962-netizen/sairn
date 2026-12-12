@@ -33,7 +33,9 @@ export function MobileSummaryRowView({
 	return (
 		<div className={cn(summaryRow, compact ? summaryCompactRow : "gap-2 py-1.5")}>
 			<span className={summaryLabel}>{label}</span>
-			<span className={cn(summaryValue, valueClass ?? "text-trading-panel-fg")}>{value}</span>
+			<span dir="ltr" className={cn(summaryValue, valueClass ?? "text-trading-panel-fg")}>
+				{value}
+			</span>
 		</div>
 	);
 }
