@@ -10,7 +10,7 @@
   "summary": "把 2026-12-07 UI 审查已通过复审的批 1–7、12、13、14、15、19 按序 merge --no-ff 到本地分支 integrate/ui-audit-2026-12-07（基线 35cb02cbd，未推送）。冲突全是文档、CHANGELOG、AGENTS 清单、工作流与配置清单的并集，产品代码没有真冲突；合并后修了两处跨批不一致（批 7 测试仍按 fr-FR 普通空格分组、批 15 新夹具以模块方式载入第三方样式违反批 3 的层契约），把总量与桌面运行时两项超限预算按增量放宽，并把新增 CI 步骤钉进 ci-workflows 测试。全量 Vitest 14,266 通过 0 失败；两份浏览器工作流按 CI 命令两片、三片全过，但 slider-browser 每片本机约 32–37 分钟，超过 25 分钟上限。未在 Linux、真机、WebKit/Firefox 验证。2026-12-10 又合入 main 1de393c2e（只改网站与文档，与集成只在 CHANGELOG 重叠），以 main 的预算为底重量并再次只放宽这两项，门禁在最终 HEAD 上全部重跑通过。",
   "thread": null,
   "baseCommit": "35cb02cbd8aaca44ff22d46b3b3552255a29dc3d",
-  "commits": ["852b4052b", "3c16a30d6", "52dc85c93", "26bd901ed", "7b1d667ba", "b54fa18c3", "8957a6ecd", "bec0857a0", "494e42a65", "024e2f49b", "b5d25cd71", "9a3c8c6ef", "b3753de19", "b8a2aa60c", "c30f30931", "02856b423", "fddbfc82b", "161fb9c56", "ee6afb141", "d8b2bd342", "b991d011d", "e3d23527b", "369bbe2a7"],
+  "commits": ["852b4052b", "3c16a30d6", "52dc85c93", "26bd901ed", "7b1d667ba", "b54fa18c3", "8957a6ecd", "bec0857a0", "494e42a65", "024e2f49b", "b5d25cd71", "9a3c8c6ef", "b3753de19", "b8a2aa60c", "c30f30931", "02856b423", "fddbfc82b", "161fb9c56", "ee6afb141", "d8b2bd342", "b991d011d", "e3d23527b", "369bbe2a7", "3cea8aa2f", "68e5ded45", "0a49e1d29", "ad42c23d4"],
   "sources": [
     { "path": "scripts/ci-workflows.test.mjs" },
     { "path": "scripts/check-client-bundle-budget.mjs" },
@@ -189,10 +189,28 @@ CI 里被跳过的步骤也在容器里跑完：首次发现 `connection-dialog-
 
 **验证。** macOS（`CI=1`）：订单簿包络用例 1/1，整份 `orderbook-layout.pw.ts` 45/45；方向列四个宽度 4/4；连接弹窗三格加自检 4/4，整份规格 220/220。容器（同上混合方式）：三组受影响用例 1/1、4/4、4/4；整份 `orderbook-layout.pw.ts` 45/45、`connection-dialog-shift.e2e.ts` 220/220，`account-control-stability.e2e.ts` 46/49，失败的 3 条是 999 条委托的选择用例在 2 GiB 容器里点击超时（环境问题，CI 上通过）。每类两条变异（改一个 Linux 值、删一个 Linux 项）在容器里都变红，跑完按原字节还原。局限：混合方式与 CI 的已知差异是平台判断（已校正）与内存；没有在 GitHub 运行器上直接读，也没有在真实 Linux 桌面上读。
 
+## PR #88 第二轮 CI：两处产品问题只在 Linux 上登记为待处理（2026-12-12）
+
+`0a49e1d29` 推送后的第二轮 CI（run 48952943398）只剩两处产品问题，读数与第一轮相同：`market-selector-layout.e2e.ts:602` 在 375/361/360/359/320px 共 5 条（`en 0.00000123`，Expected ≤ 75，Received 76；390px 通过），`order-entry-stability.pw.ts:1212` 在 320px 1 条（阿拉伯文，26 行）。运营方决定「先登记待处理」，产品代码不改。
+
+**登记。** 与上一轮同样按 `process.platform === "linux"` 只在 Linux 上生效，macOS 的断言不变，每条写明原因、「产品缺陷，待运营方决定修法」和推荐修法：
+
+- `LINUX_PRICE_OVERFLOW_PENDING`（5 个宽度各 1 项，价格 `0.00000123`，上限 76）：登记的价格在 Linux 上必须仍然溢出、且不超过上限，其余价格必须放得下。上限取 `scrollWidth` 的读数；它是整数，「读数加 0.5px」的规则也得到 76。CI 只读到 `en`（用例在第一种语言停下），其余 13 种语言的读数来自容器。推荐修法：价格列加宽至少 2px。
+- `LINUX_AR_SUMMARY_PENDING`（320px）：失败原文，按绘制第一个阿拉伯文标签的平台字体（CDP `CSS.getPlatformFontsForNode`）分两组——FreeSerif（容器，4 行：en-US 与 de-DE 下「الهامش المطلوب」差 1px）与其他字体（CI，26 行：三种数字格式下三个标签）。Linux 上未登记的失败与不再出现的登记行都会失败。推荐修法：320px 下让这几个标签换行。
+
+**容器与 CI 的差异怎么处理。** 阿拉伯文的回退字体在容器里是 FreeSerif，CI 运行器上是更宽的另一款，读数不同；一份清单无法在两处都既不放宽又不判过期，所以按实际字体分组。CI 运行器画阿拉伯文的是哪款字体没有读到，「其他字体」这一组因此按字体名是通配的（行本身是精确的），要等一次 CI 运行报出字体名后收窄成那一款。
+
+**验证（2026-12-12，`ad42c23d4` 的内容）。** macOS（`CI=1`）：市场列表 6/6、摘要 3/3 通过，断言未放宽。容器（arm64 镜像，混合法，平台判断改报 `linux`）：市场列表 6/6、摘要 3/3 通过。五个变异全部变红：删掉 320px 的市场登记、给 390px 加一条不存在的市场登记、删掉一行 FreeSerif 登记、加一行不存在的 FreeSerif 登记、让容器改用 CI 那一组（首次运行红在「no longer occur」；重跑时超时，之后未变异的摘要在容器里复跑 3/3 通过，超时归于容器）。CI 那 26 行与第一轮 CI 日志逐字节相同。「其他字体」那一组只能在 CI 上验证，本地没有能画出那 26 行的环境。另跑 `node --test scripts/*.test.mjs` 104/104（沙箱里有一项因不能监听端口报 EPERM，沙箱外重跑通过）、`pnpm check`、终端 typecheck、`pnpm memory:check`、`pnpm memory:test` 12/12、`git diff --check`。
+
+**顺手的文档更正。** `docs/layout-integrity.md`「Linux 读数（2026-12-12，PR #88）」：连接弹窗三格的差异来自容器里跑完 CI 跳过的步骤，不是首次 CI；订单簿上限的读数说明改为实际读法（拖拽得到的五个宽度各 4 格，其余宽度只有深色英文 1 格）。
+
+**后续。** 两处产品缺陷待运营方定修法（价格列加宽 ≥ 2px；阿拉伯文标签 320px 下换行）；`LINUX_AR_SUMMARY_PENDING` 的「其他字体」组待 CI 报出字体名后收窄。
+
 ## 后续与替代关系
 
 - **slider-browser 时长**：2026-12-10 拆出账户控件稳定性作业后，本机浏览器作业每片 12.9–16.5 分钟、稳定性作业每片 7.9–10.9 分钟，都在 25 分钟上限内；Linux CI 未测。更早：四片时每片 21–32 分钟；合入 main 后重量为每片约 34 / 38 分钟（合入前 32 / 37 分钟）；本机按 CI 命令（仅测试时间，不含装依赖与 Chromium），超过 job 的 25 分钟上限；Linux CI 的实际时长未知。最长的是 `account-control-stability`（每片 7.7–10.2 分钟）、`connection-dialog-shift`（5.3–6 分钟）、order-entry（4.7–6.3 分钟）。可选方案：把这三项移到第三个 job（或像 `account-tables-browser.yml` 那样单独成工作流并在 `ci-workflows.test.mjs` 里钉住 `paths` 一致），或提高分片数；需总控或运营方决定，本次未改。
 - 授权 B 未覆盖：`paths` 是否加 `apps/terminal/public/404.html`（运营方未定）。
 - 结构测试未逐个钉住旧的独立配置规格文件存在（带分片时 Playwright 不报 `No tests found`），删掉其中一个不会变红。
+- PR #88 第二轮 CI 的两处产品缺陷（手机市场列表价格列、320px 阿拉伯文摘要标签）只在 Linux 上登记为待处理，待运营方定修法；阿拉伯文登记里「其他字体」一组待 CI 报出字体名后收窄。
 - 预算：合入 main 后 `api-wallet` 余量 211 字节（配对关）、`vaults-page` 269 字节，下次合入要先量。
 - 各批复审留下的后续事项与待运营方的决定不变，见各批任务记录。

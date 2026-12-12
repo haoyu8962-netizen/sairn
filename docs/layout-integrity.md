@@ -552,13 +552,18 @@ CI 只打印这些汇总行。按元素的报告（anchor、文字、溢出量�
 
 ### Linux 读数（2026-12-12，PR #88）
 
-PR #88 的首次 CI 在三个规格上读到与 macOS 不同的结果。2026-12-12 在 `mcr.microsoft.com/playwright:v1.59.1-noble`（arm64，字体与 CI 用 `playwright install --with-deps chromium` 装的那批相同）里用同一份 IBM Plex Sans 读逐字宽度，证实了上一节的推断：Linux 的无头 Chromium 按整像素排字，12px 的 Plex 数字每个 7px（macOS 7.2px），13px 粗体每个 8px（macOS 7.8px）；阿拉伯文在 macOS 上由 Geeza Pro 绘制，容器里落到 FreeSerif。运营方决定「先修测试登记」，按上一节同样的平台判断（`process.platform === "linux"`）分开登记，macOS 的清单一项不改：
+PR #88 的首次 CI 在订单簿、手机市场列表、手机摘要与账户控件稳定性四个规格上读到与 macOS 不同的结果；连接弹窗三格的差异不是 CI 读到的（那一步在 CI 上被跳过），是在容器里把 CI 跳过的步骤跑完时读到的。2026-12-12 在 `mcr.microsoft.com/playwright:v1.59.1-noble`（arm64，字体与 CI 用 `playwright install --with-deps chromium` 装的那批相同）里用同一份 IBM Plex Sans 读逐字宽度，证实了上一节的推断：Linux 的无头 Chromium 按整像素排字，12px 的 Plex 数字每个 7px（macOS 7.2px），13px 粗体每个 8px（macOS 7.8px）；阿拉伯文在 macOS 上由 Geeza Pro 绘制，容器里落到 FreeSerif。运营方决定「先修测试登记」，按上一节同样的平台判断（`process.platform === "linux"`）分开登记，macOS 的清单一项不改：
 
-- `orderbook-layout.pw.ts` 桌面长数值包络：`LINUX_ENVELOPE_PENDING` 在 Linux 上代替 `ENVELOPE_PENDING`。12px 数字在 Linux 上更窄，95 项登记里 27 项（232px 与 261–264px 的 price/size、270–278px 的 size/total、179.5/180px 的 price/total）在 Linux 上不出现，不登记；其余 68 项的上限按规则取 Linux 读数加 0.5px（各宽度取深浅两种主题、英文与阿拉伯文里的最大值）。
+- `orderbook-layout.pw.ts` 桌面长数值包络：`LINUX_ENVELOPE_PENDING` 在 Linux 上代替 `ENVELOPE_PENDING`。12px 数字在 Linux 上更窄，95 项登记里 27 项（232px 与 261–264px 的 price/size、270–278px 的 size/total、179.5/180px 的 price/total）在 Linux 上不出现，不登记；其余 68 项的上限按规则取 Linux 读数加 0.5px。读数取每个宽度实际读到的格子里的最大值：拖拽得到的 211、232、267、282、310px 每个宽度读深浅两种主题与英文、阿拉伯文共 4 格；固定扫过的其余宽度只读深色英文 1 格，与这个用例在 macOS 上的读法相同。
 - `account-control-stability.e2e.ts` 方向列：`LINUX_BASELINE_CELL_HITS` 在 Linux 上代替英文与日文两种语言的 `BASELINE_CELL_HITS`。`$400.00 / $300.00` 在 Linux 上约宽 3px，英文多出一处、日文多一处止盈止损金额的字压在撤单按钮下。这处重叠在 origin/main 上就有，和 macOS 的清单一样是待处理项，等运营方对当前委托表的列宽方案（A2）拍板。
 - `connection-dialog-shift.e2e.ts`：`LINUX_REPLACEMENTS` 在 Linux 上代替 `establish-error@1001x700@ko`、`establish-error@1001x700@tr`、`legal-error@320x568@vi` 三格的 `REPLACEMENTS`。这三格在 PR #88 拆成四片之前没有在任何 CI 作业里跑到，读数只来自容器；韩文在容器里由 WenQuanYi Zen Hei 绘制，CI 运行器可能用别的中日韩回退字体，所以 ko 这一格在 CI 上可能与登记不同。
 
-同一轮读到的另两处是产品问题，没有登记，CI 上会继续失败，等运营方定修法：手机市场列表 75px 的价格列放不下 Linux 上宽 76px 的 `0.00000123`（显示成省略号）；320px 手机摘要的阿拉伯文标签被切（容器里只有「الهامش المطلوب」差 1px，CI 上切得更多，说明 CI 运行器的阿拉伯回退字体比容器的 FreeSerif 更宽，是哪款没有核对）。
+同一轮读到的另两处是产品问题。第一次只修测试登记时没有登记它们；PR #88 的第二轮 CI（run 48952943398）读数与第一轮相同，运营方决定「先登记待处理」，也只在 Linux 上登记，产品代码不改，两处都写明「产品缺陷，待运营方决定修法」：
+
+- `market-selector-layout.e2e.ts` 手机市场列表：`LINUX_PRICE_OVERFLOW_PENDING`。375、361、360、359、320px 的 75px 价格列放不下 Linux 上宽 76px 的 `0.00000123`，显示成省略号；390px 放得下。CI 读数只有 `en`（用例在第一种语言就失败停下），其余语言是容器读数。上限取 `scrollWidth` 的读数 76：它是整数，上一轮「读数加 0.5px」的规则得到的上限也是 76。在 Linux 上登记的价格必须仍然溢出（修好后登记就失败），且不超过上限；其余价格与 macOS 一样必须放得下。推荐修法：这几个宽度的价格列加宽至少 2px。
+- `order-entry-stability.pw.ts` 320px 手机摘要的阿拉伯文标签：`LINUX_AR_SUMMARY_PENDING`。登记的是失败的原文，按绘制摘要第一个阿拉伯文标签的平台字体（经 CDP 读取）分两组，因为两个 Linux 环境读数不同：容器里由 FreeSerif 绘制，只有 en-US 与 de-DE 两种格式下「الهامش المطلوب」差 1px（4 行）；CI 上 en-US、de-DE、fr-FR 三种格式下「قيمة الطلب」「الهامش المطلوب」「الحجم لكل أمر فرعي」三个标签共 26 行被截断或有字被裁，CI 运行器画阿拉伯文的是哪款字体没有读到，所以 FreeSerif 以外的字体都按 CI 那 26 行比对，等 CI 上的一次运行报出字体名再收窄。Linux 上每一行失败都必须在登记里，登记的每一行都必须出现。推荐修法：320px 下让这几个标签换行。
+
+两处在 macOS 上的断言与读数不变。
 
 这些读数的局限：测试运行器与 Vite 在 macOS 上、Chromium 在容器里（Playwright `run-server` 加 `PW_TEST_CONNECT_*`），平台判断用预加载脚本改报 `linux`；容器只有 2 GiB 内存，999 条委托的用例在容器里崩溃，不代表 CI。没有在 GitHub 的运行器上直接读，也没有在真实 Linux 桌面上读。任务记录：[UI 审查集成](work-memory/sessions/2026-12-08-ui-audit-integration.md)。
 
