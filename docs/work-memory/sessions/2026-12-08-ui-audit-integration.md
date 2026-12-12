@@ -164,6 +164,31 @@
 
 **新的作业名。** `Terminal browser regressions (1/4)` 到 `(4/4)`，`Account control stability regressions (1/2)`、`(2/2)`。ADR 0055 写着 `main` 目前没有分支保护；是否已有必需检查仍需运营方在 GitHub 核对，本次没有查看或改动任何 GitHub 设置。
 
+## PR #88 首次 CI 的 Linux 失败与按平台登记（2026-12-12）
+
+总控推送 `3cea8aa2f` 并开了 PR #88。首次 CI（ubuntu-24.04、Playwright 的无头 Chromium）各作业都在 25 分钟内，但四个作业共 11 条用例失败；本机 macOS 上这些用例都通过。
+
+**定位。** 本机 colima（aarch64，2 CPU、2 GiB）里用 `mcr.microsoft.com/playwright:v1.59.1-noble`（arm64，字体与 CI 的 `--with-deps` 那批相同）复现：测试运行器与 Vite 留在 macOS，Chromium 跑在容器里（`playwright run-server` 加 `PW_TEST_CONNECT_WS_ENDPOINT`、`PW_TEST_CONNECT_EXPOSE_NETWORK=<loopback>`），规格里按 `process.platform` 选清单的地方用预加载脚本改报 `linux`。用同一份 IBM Plex Sans 读逐字宽度：Linux 按整像素排字（12px 数字 7px、13px 粗体 8px，macOS 为 7.2 与 7.8px），macOS 读数逐字取整后的和与 Linux 读数完全一致；阿拉伯文在 macOS 上由 Geeza Pro 绘制，容器里落到 FreeSerif。11 条里 10 条原样复现（同样的用例、同样的读数）：
+
+| 规格 | 结论 | 引入 |
+| --- | --- | --- |
+| `orderbook-layout.pw.ts` 桌面长数值包络（232px 登记的 price/size 重叠消失） | 测试只按 macOS 登记：Linux 上 12px 数字更窄，重叠变少 | 批 12 |
+| `market-selector-layout.e2e.ts` 手机市场列表（5 个宽度，`0.00000123` 宽 76px 放进 75px 的价格列） | 产品问题：Linux 上显示成省略号 | 批 13 |
+| `order-entry-stability.pw.ts` 320px 手机摘要阿拉伯文标签被切 | 产品问题：取决于阿拉伯回退字体；容器里 4 处（只有「الهامش المطلوب」差 1px），CI 上 28 处，所以只部分复现，CI 运行器的阿拉伯回退字体更宽，是哪款没有核对 | 批 7 |
+| `account-control-stability.e2e.ts` 方向列（英文、日文各多一处字压在撤单按钮下，四个宽度） | 测试只按 macOS 登记；底下是 origin/main 上就有的重叠，待列宽方案（A2） | 批 15 |
+
+CI 里被跳过的步骤也在容器里跑完：首次发现 `connection-dialog-shift.e2e.ts:441` 的 ko 1001x700、vi 320x568、tr 1001x700 三格（批 14 的 `REPLACEMENTS` 只按 macOS 登记），单独重跑结果相同；资金一步里 Bridge 320px 的一次超时单独重跑通过（容器慢）；999 条委托的用例在 2 GiB 的容器里崩溃（CI 上通过，不算）。其余步骤都通过。
+
+**这次只修了测试登记的三类**（运营方「先修测试登记」）。按 `account-tables.pw.ts` 的先例（`process.platform === "linux"`、`LINUX_*` 命名），macOS 清单一项不改；因为 Linux 上有的登记项会消失，这三处用「Linux 上代替对应项」的写法，而不是只往 macOS 清单上追加：
+
+- `orderbook-layout.pw.ts`：`LINUX_ENVELOPE_PENDING` 68 项（macOS 95 项里 27 项 Linux 不出现，不登记；上限为 Linux 读数加 0.5px），Linux 上代替 `ENVELOPE_PENDING`。
+- `account-control-stability.e2e.ts`：`LINUX_BASELINE_CELL_HITS` 在 Linux 上代替英文与日文的 `BASELINE_CELL_HITS`，注明与 macOS 清单一样是待处理项（origin/main 上就有，等 A2）。
+- `connection-dialog-shift.e2e.ts`：`LINUX_REPLACEMENTS` 在 Linux 上代替三格的 `REPLACEMENTS`，「只登记采样到的格」自检也覆盖这三个键。ko 一格的读数来自容器的中日韩回退字体（WenQuanYi Zen Hei），CI 运行器可能用别的字体，CI 上可能仍不一致。
+
+两处产品问题（手机市场列表价格列、阿拉伯文摘要标签）没有改，也没有加 Linux 登记，推送后在 CI 上会继续失败，等运营方定修法。没有改产品代码、预算脚本与工作流。
+
+**验证。** macOS（`CI=1`）：订单簿包络用例 1/1，整份 `orderbook-layout.pw.ts` 45/45；方向列四个宽度 4/4；连接弹窗三格加自检 4/4，整份规格 220/220。容器（同上混合方式）：三组受影响用例 1/1、4/4、4/4；整份 `orderbook-layout.pw.ts` 45/45、`connection-dialog-shift.e2e.ts` 220/220，`account-control-stability.e2e.ts` 46/49，失败的 3 条是 999 条委托的选择用例在 2 GiB 容器里点击超时（环境问题，CI 上通过）。每类两条变异（改一个 Linux 值、删一个 Linux 项）在容器里都变红，跑完按原字节还原。局限：混合方式与 CI 的已知差异是平台判断（已校正）与内存；没有在 GitHub 运行器上直接读，也没有在真实 Linux 桌面上读。
+
 ## 后续与替代关系
 
 - **slider-browser 时长**：2026-12-10 拆出账户控件稳定性作业后，本机浏览器作业每片 12.9–16.5 分钟、稳定性作业每片 7.9–10.9 分钟，都在 25 分钟上限内；Linux CI 未测。更早：四片时每片 21–32 分钟；合入 main 后重量为每片约 34 / 38 分钟（合入前 32 / 37 分钟）；本机按 CI 命令（仅测试时间，不含装依赖与 Chromium），超过 job 的 25 分钟上限；Linux CI 的实际时长未知。最长的是 `account-control-stability`（每片 7.7–10.2 分钟）、`connection-dialog-shift`（5.3–6 分钟）、order-entry（4.7–6.3 分钟）。可选方案：把这三项移到第三个 job（或像 `account-tables-browser.yml` 那样单独成工作流并在 `ci-workflows.test.mjs` 里钉住 `paths` 一致），或提高分片数；需总控或运营方决定，本次未改。
