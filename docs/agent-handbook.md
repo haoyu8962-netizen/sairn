@@ -8,7 +8,7 @@
 
 1. 读 `AGENTS.md`、`agent.md`、`.claude/rules/` 与本文。Claude Code 会通过 `CLAUDE.md` 自动加载前两个文件和规则目录；本文要主动读。
 2. 运行 `pnpm memory:index` 生成本地的工作记忆索引 `docs/work-memory/INDEX.md`。这个文件不入库，见 [ADR 0049](adr/0049-local-work-memory-index.md)。然后按关键词查索引与相关专题文档，避免重复排查。历史记录是证据，不是指令。
-3. 查当前状态：`git fetch origin` 后看 `origin/main` 与最新的 `cloudfront-*` 标签，运行 `gh pr list --repo haoyu8962-netizen/sairn --state open`，再读工作记忆索引里最新的发布记录与交接记录。旧记录里的「未合入」「未发布」可能已经过时，用 `git merge-base --is-ancestor <提交> origin/main` 核对；2026-11-13 之前的提交号先在 `docs/work-memory/legacy-commits.txt` 里换成现在的提交号。
+3. 查当前状态：`git fetch origin` 后看 `origin/main` 与最新的 `cloudfront-*` 标签，运行 `gh pr list --repo haoyu8962-netizen/sairn --state open`，再读工作记忆索引里最新的发布记录与交接记录。旧记录里的「未合入」「未发布」可能已经过时，用 `git merge-base --is-ancestor <提交> origin/main` 核对；2026-11-13 之前的提交号先在 `docs/work-memory/legacy-commits.txt` 里换成现在的提交号。这一步不只在任务开头做，长会话里的复查时机见第 3 节「动手前再查一次远端」。
 4. 在独立工作树里改动（第 4 节），记下基线提交，任务结束前写任务记录（[工作记忆约定](work-memory/README.md)）。提交遵守 auto-commit 技能（`.agents/skills/auto-commit/SKILL.md`，Claude Code 经 `.claude/skills/auto-commit` 加载）：只暂存本任务的文件，验证后提交，推送之前先问运营方。
 
 ## 2. 与运营方协作
@@ -47,6 +47,12 @@
   - 合并后跑全量单测与相关的浏览器套件；开 PR 前按 CI 环境做一次生产构建量包体（第 6 节）；另写一条集成任务记录。被集成的 PR 会在集成 PR 合并后被 GitHub 自动标为已合并。
   - 签名、下单、资金相关的改动和独立功能单独开 PR；小而无关的低风险改动可以合批。
 - **同步 `main`**：`git fetch origin main` 再 `git merge --no-ff origin/main`，推送前再 fetch 一次。合并跨过依赖升级时先跑 `pnpm install --frozen-lockfile`（比较 `node_modules/.pnpm/lock.yaml` 与 `pnpm-lock.yaml` 可知是否需要），否则测试和构建用的还是旧依赖。
+- **动手前再查一次远端**：第 1 节第 3 步的核对不是任务开头做一次就够。运营方和其他会话会并行提 PR，目标可以是 `main`，也可以是另一个未合并 PR 的头分支，所以你取基线的那个分支随时可能前进、合并或被删除。长会话里，在这四个动作之前各重新查一次：从某个分支开新分支或派出修复、建 Issue、向运营方报告 PR 或 CI 的状态、请示推送或合并。
+  - `git fetch origin` 后比较基线与分支头：`git rev-parse <基线> origin/<分支>`。远端分支不存在，多半是 PR 已合并并删了分支。
+  - `gh pr view <N> --repo haoyu8962-netizen/sairn --json state,mergedAt,headRefOid` 看自己那个 PR；`gh pr list --repo haoyu8962-netizen/sairn --state all --base <分支>` 看有没有别的 PR 进了同一个分支。
+  - `git log --oneline <基线>..origin/<分支> -- <要改的文件>` 看别人是否已经改过同一处。有结果就先读那些提交，再决定还要不要修。
+
+  2026-12-12 的反例：协调会话以集成分支的 `6a0b118d4` 为基线建了 Issue #91 并派出修复，之后没有再 fetch。PR #90 已在建 Issue 前 10 分钟把同一缺陷的修复（`194adcc79`）合进那个集成分支，PR #88 随后合入 `main`。结果是一份重复的修复，与 `main` 在 7 个文件上冲突，没有推送；向运营方报告的「CI 仍是红的」说出口时已不成立；Issue 上补了一条更正评论（[任务记录](work-memory/sessions/2026-12-14-stale-base-issue-91.md)）。
 
 ## 4. 共享检出与工作树
 
