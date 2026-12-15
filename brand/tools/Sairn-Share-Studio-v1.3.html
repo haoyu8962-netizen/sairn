@@ -309,6 +309,7 @@ Located in ./vendor/QRCode
 .sairn-studio .ss-card-host>svg{width:100%;height:auto}
 .sairn-studio .ss-card-host{transition:opacity .15s}
 .sairn-studio .is-stale .ss-card-host{opacity:.35}
+.sairn-studio .is-stale .ss-card-host:empty{min-height:72px}
 .sairn-studio .ss-canvas-wrap.is-stale::after{content:'数据未通过校验 · 预览未更新';position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);padding:8px 14px;border-radius:8px;background:var(--danger);color:#FFFFFF;font-size:var(--f13);line-height:1.4;white-space:nowrap}
 .sairn-studio .ss-guide{position:absolute;inset:0;pointer-events:none;display:none}
 .sairn-studio .show-guides .ss-guide{display:block}
@@ -952,7 +953,7 @@ function tradeMetrics(d) {
 const LABELS = { title: '主标题', subtitle: '副标题', date: '时间', source: '来源', ticker: '代码', assetName: '名称', volume: '24h 成交量', insight: 'AI 观察', version: '版本', inviteCode: '邀请码', cta: '入口文案', qrUrl: '二维码链接', notes: '复盘笔记' };
 exports.LABELS = LABELS;
 /** Field-level validation: [{ field, message }]. Accepts unknown input (imports) without throwing. */
-function validateCardFields(value) {
+function validateCardFields(value, { allowLegacyTokenPrice = false } = {}) {
     const out = [];
     const err = (field, message) => out.push({ field, message });
     if (!isRecord(value)) return [{ field: null, message: '无效的分享卡数据。' }];
@@ -1000,8 +1001,10 @@ function validateCardFields(value) {
     if (d.demo === false) {
         if (typeof d.source !== 'string' || !d.source.trim() || /演示|示例|Design Lab/i.test(d.source)) err('source', '关闭示例标记前，填写真实来源。');
         if (typeof d.date !== 'string' || !d.date.trim()) err('date', '关闭示例标记前，填写时间。');
-        if ((d.template === 'market' || d.template === 'token') && Array.isArray(d.series) && d.series.length >= 2 && typeof d.price === 'number' && Math.abs(d.series[d.series.length - 1] - d.price) > Math.max(1e-14, Math.abs(d.price) * 1e-8))
-            err('price', '价格须等于趋势序列的最后一个点。');
+        const checkEndpoint = d.template === 'market' || (d.template === 'token' && !allowLegacyTokenPrice);
+        const last = Array.isArray(d.series) && d.series.length >= 2 ? d.series[d.series.length - 1] : null;
+        if (checkEndpoint && Number.isFinite(last) && typeof d.price === 'number' && Math.abs(last - d.price) > Math.max(1e-14, Math.abs(d.price) * 1e-8))
+            err('price', d.template === 'token' ? `价格须等于趋势序列的最后一个点（${last}）。请核对价格或重新导入正确的 JSON。` : '价格须等于趋势序列的最后一个点。');
     }
     if (!out.length) try { tradeMetrics(d); } catch (e) { err('trade', e.message); }
     return out;
@@ -1010,9 +1013,9 @@ exports.validateCardFields = validateCardFields;
 /** Messages only (kept for integrations). */
 function validateCard(value) { return validateCardFields(value).map(e => e.message); }
 /** Whitelisted copy; unknown and prototype keys from imports are dropped. */
-function cleanCard(value) {
-    const errors = validateCard(value);
-    if (errors.length) throw new Error(errors[0]);
+function cleanCard(value, options) {
+    const errors = validateCardFields(value, options);
+    if (errors.length) throw new Error(errors[0].message);
     const d = normalize(value);
     return {
         template: d.template, ...Object.fromEntries(Object.keys(TEXT_LIMITS).map(k => [k, d[k]])),
@@ -3104,7 +3107,7 @@ const layout_1 = require("./layout");
 const KEY = 'sairn.share-studio.v2', OLD_KEY = 'sairn.share-studio.v1';
 const PNL = { 'green-up': '绿涨红跌', 'red-up': '红涨绿跌' };
 let state = { version: 2, cards: (0, defaults_1.createDefaults)(), selected: 'market', format: 'portrait', appearance: 'brand', pnl: 'green-up' };
-let lastSavedCards = JSON.parse(JSON.stringify(state.cards));
+let draftSnapshots = JSON.parse(JSON.stringify(state.cards));
 const fieldErrors = new Map();
 const getFieldErrors = (tpl = state.selected) => {
     let m = fieldErrors.get(tpl);
@@ -3124,9 +3127,10 @@ function restore() {
             let anyValid = false;
             for (const t of types_1.TEMPLATES) {
                 try {
-                    const d = (0, model_1.normalize)(v.cards[t.id]);
-                    if (!d || (0, model_1.validateCard)(d).length) throw new Error('invalid');
-                    cards[t.id] = (0, model_1.cleanCard)(d);
+                    const d = v.cards[t.id];
+                    if (d?.template !== t.id) throw new Error('invalid template');
+                    // Older token drafts could save a price different from the last point. Keep both for correction.
+                    cards[t.id] = (0, model_1.cleanCard)(d, { allowLegacyTokenPrice: true });
                     anyValid = true;
                 } catch {
                     cards[t.id] = (0, defaults_1.createDefault)(t.id);
@@ -3140,7 +3144,7 @@ function restore() {
                 appearance: v.appearance === 'paper' ? 'paper' : 'brand',
                 pnl: v.pnl === 'red-up' ? 'red-up' : 'green-up'
             };
-            lastSavedCards = JSON.parse(JSON.stringify(cards));
+            draftSnapshots = JSON.parse(JSON.stringify(cards));
             return;
         } catch { /* ignore a damaged draft */ }
     }
@@ -3152,30 +3156,34 @@ const icon = (name) => (0, render_1.uiIcon)(name);
 const esc = render_1.escapeXml;
 const len = (v) => Array.from(String(v ?? '')).length;
 function persist() {
-    const safeCards = {};
+    let pending = false;
     for (const t of types_1.TEMPLATES) {
         const d = state.cards[t.id];
-        const errs = getFieldErrors(t.id);
-        if (!errs.size && !(0, model_1.validateCard)(d).length) {
-            lastSavedCards[t.id] = JSON.parse(JSON.stringify(d));
+        if (getFieldErrors(t.id).size || (0, model_1.validateCard)(d).length) {
+            pending = true;
+        } else {
+            // Keep the latest valid card in full, even when storage can only fit a copy without images.
+            draftSnapshots[t.id] = JSON.parse(JSON.stringify(d));
         }
-        safeCards[t.id] = lastSavedCards[t.id];
     }
-    const payload = { ...state, cards: safeCards };
+    const payload = { ...state, cards: draftSnapshots };
     try { localStorage.setItem(KEY, JSON.stringify(payload)); storage = 'ok'; }
     catch {
         try {
-            const lite = { ...payload, cards: Object.fromEntries(Object.entries(safeCards).map(([k, d]) => [k, { ...d, image: null }])) };
+            const lite = { ...payload, cards: Object.fromEntries(Object.entries(draftSnapshots).map(([k, d]) => [k, { ...d, image: null }])) };
             localStorage.setItem(KEY, JSON.stringify(lite)); storage = 'no-images';
         } catch { storage = 'off'; }
     }
-    setSave();
+    setSave(pending);
 }
-function setSave() {
+function setSave(pending) {
     const el = $('save-status'); if (!el) return;
-    const text = { ok: '草稿已保存在此浏览器', 'no-images': '草稿已保存 · 配图超出浏览器存储，未保存', off: '浏览器存储不可用 · 关闭页面后草稿丢失' }[storage];
-    el.querySelector('span').textContent = text;
-    el.classList.toggle('is-warn', storage !== 'ok');
+    let text = pending ? '未通过校验的修改不会保存' : '草稿已保存在此浏览器';
+    if (storage === 'no-images') text = pending ? '配图和未通过校验的修改未保存' : '草稿已保存 · 配图超出浏览器存储，未保存';
+    if (storage === 'off') text = '浏览器存储不可用 · 修改未保存';
+    const label = el.querySelector('span');
+    if (label.textContent !== text) label.textContent = text;
+    el.classList.toggle('is-warn', pending || storage !== 'ok');
 }
 function toast(message, error = false) {
     const el = $('toast'); el.textContent = message; el.classList.toggle('is-error', error); el.classList.add('visible');
@@ -3221,7 +3229,7 @@ function mount() {
     $('app').innerHTML = `
   <main class="ss-main">
     <header class="ss-header"><a class="ss-logo" href="#" aria-label="sairn">${HEADER_LOCKUP}</a><span class="ss-breadcrumb">品牌资产 / <b>Share Studio</b></span><nav class="ss-header-right" aria-label="页内导航"><a href="#integration">接入</a><span class="ss-version">V1.3</span></nav></header>
-    <section class="ss-intro"><div><p class="ss-eyebrow">SHARE STUDIO</p><h1>分享每一种判断<span>。</span></h1><p class="ss-intro-copy">6 种模板 · 4 种画幅 · 深浅两种外观，导出 SVG 与 PNG。</p></div><div class="ss-save" id="save-status"><i></i><span></span></div></section>
+    <section class="ss-intro"><div><p class="ss-eyebrow">SHARE STUDIO</p><h1>分享每一种判断<span>。</span></h1><p class="ss-intro-copy">6 种模板 · 4 种画幅 · 深浅两种外观，导出 SVG 与 PNG。</p></div><div class="ss-save" id="save-status" role="status"><i></i><span></span></div></section>
     <div class="ss-toolbar">
       <div class="ss-segment" role="group" aria-label="视图"><button id="editor-view" type="button" class="active" aria-pressed="true">${icon('edit')}编辑器</button><button id="gallery-view" type="button" aria-pressed="false">${icon('grid')}全部模板</button></div>
       <div class="ss-toolbar-right"><button id="import-json" type="button" class="ss-text-btn">${icon('upload')}导入 JSON</button><button id="export-json" type="button" class="ss-text-btn">${icon('code')}备份当前</button><button id="backup-all" type="button" class="ss-text-btn">${icon('code')}备份全部</button><button id="batch-export" type="button" class="ss-btn ss-btn-outline">${icon('download')}整套 PNG</button></div>
@@ -3655,7 +3663,7 @@ function bind() {
         fieldErrors.clear();
         storage = 'ok';
         state.cards = (0, defaults_1.createDefaults)();
-        lastSavedCards = JSON.parse(JSON.stringify(state.cards));
+        draftSnapshots = JSON.parse(JSON.stringify(state.cards));
         drawEditor(); render(); toast('草稿已清除。');
     };
     $('import-json').onclick = () => $('json-file').click();

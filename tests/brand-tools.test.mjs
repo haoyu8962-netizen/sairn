@@ -4,6 +4,7 @@ import { dirname, resolve } from "node:path";
 import test from "node:test";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import vm from "node:vm";
+import { chromium } from "@playwright/test";
 
 const REPOSITORY_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const MOTION_HTML_PATH = resolve(REPOSITORY_ROOT, "brand/tools/Sairn-Motion-Library-v1.3.html");
@@ -177,6 +178,173 @@ test("Share Studio token template never draws a fabricated chart when demo is fa
 	card.price = 5000;
 	card.series = [100, 110, 120];
 	assert.ok(model.validateCard(card).some((msg) => msg.includes("价格须等于趋势序列的最后一个点")));
+});
+
+test("Share Studio preserves drafts across the real editor's save and reload cycle", async (t) => {
+	const browser = await chromium.launch();
+	t.after(() => browser.close());
+	const page = await browser.newPage();
+	page.setDefaultTimeout(5000);
+	await page.goto(pathToFileURL(STUDIO_HTML_PATH).href);
+	const initial = await page.evaluate(() => window.SairnStudio.getState());
+	const token = {
+		...initial.cards.token,
+		demo: false,
+		source: "Hyperliquid",
+		date: "2026.12.08",
+		title: "旧稿",
+		price: 3,
+		series: [1, 2],
+	};
+	const key = "sairn.share-studio.v2";
+	const saved = () => page.evaluate((key) => JSON.parse(localStorage.getItem(key)), key);
+	const title = page.locator("#field-title");
+	const price = page.locator("#field-price");
+	const status = page.locator("#save-status");
+	const select = (id) => page.locator(`#template-nav [data-template="${id}"]`).click();
+
+	for (const version of [1, 2]) {
+		await t.test(`v${version} keeps an editable price mismatch without accepting it for export`, async () => {
+			const draft = structuredClone(initial);
+			draft.version = version;
+			draft.selected = "token";
+			draft.cards.token = { ...token, unexpected: "drop me" };
+			draft.cards.trade = { ...initial.cards.invite };
+			draft.cards.update = null;
+			draft.cards.market = { ...token, template: "market" };
+			await page.evaluate((draft) => {
+				localStorage.removeItem("sairn.share-studio.v1");
+				localStorage.removeItem("sairn.share-studio.v2");
+				localStorage.setItem(`sairn.share-studio.v${draft.version}`, JSON.stringify(draft));
+			}, draft);
+			await page.reload();
+			assert.equal(await title.inputValue(), token.title);
+			assert.equal(await price.inputValue(), "3");
+			const { cards } = await saved();
+			assert.deepEqual(cards.token, token);
+			assert.deepEqual(cards.trade, initial.cards.trade);
+			assert.deepEqual(cards.update, initial.cards.update);
+			assert.deepEqual(cards.market, initial.cards.market);
+			assert.match(await page.locator('[data-msg="price"]').textContent(), /最后一个点（2）.*JSON/);
+			assert.equal(await page.locator("#canvas-wrap.is-stale").isVisible(), true);
+			assert.match(await status.textContent(), /未通过校验的修改不会保存/);
+			for (const id of ["export-png", "export-svg"]) assert.ok(await page.locator(`#${id}`).isDisabled());
+			await page.locator("#export-json").click();
+			assert.match(await page.locator("#toast").textContent(), /最后一个点/);
+
+			await select("market");
+			await title.fill("另一张卡");
+			await page.reload();
+			assert.equal(await title.inputValue(), "另一张卡");
+			assert.deepEqual((await saved()).cards.token, token);
+			await select("token");
+			await price.fill("2");
+			await page.reload();
+			assert.deepEqual((await saved()).cards.token, { ...token, price: 2 });
+			assert.ok(await page.locator("#export-svg").isEnabled());
+			assert.match(await status.textContent(), /草稿已保存/);
+		});
+	}
+
+	await t.test("invalid edits stay in memory with a warning until fixed, even across templates", async () => {
+		await select("market");
+		const before = (await saved()).cards.market;
+		await price.fill("");
+		await title.fill("编辑中");
+		assert.match(await status.textContent(), /不会保存/);
+		await select("trade");
+		await title.fill("已修改的复盘");
+		assert.match(await status.textContent(), /不会保存/);
+		const { cards } = await saved();
+		assert.deepEqual(cards.market, before);
+		assert.equal(cards.trade.title, "已修改的复盘");
+		await select("market");
+		assert.equal(await price.inputValue(), "");
+		await price.fill("0");
+		assert.match(await status.textContent(), /不会保存/);
+		assert.deepEqual((await saved()).cards.market, before);
+		await price.fill("4");
+		await page.reload();
+		assert.equal(await title.inputValue(), "编辑中");
+		assert.equal(await price.inputValue(), "4");
+		assert.match(await status.textContent(), /草稿已保存/);
+	});
+
+	await t.test("storage recovery retries the most recent valid edit even if the card now has errors", async () => {
+		await select("market");
+		const before = (await saved()).cards.market;
+		const write = await page.evaluateHandle(() => {
+			const original = Storage.prototype.setItem;
+			Storage.prototype.setItem = () => {
+				throw new DOMException("Full", "QuotaExceededError");
+			};
+			return original;
+		});
+		await title.fill("存储不足时的修改");
+		assert.match(await status.textContent(), /存储不可用/);
+		assert.deepEqual((await saved()).cards.market, before);
+		await price.fill("");
+		await page.evaluate((write) => {
+			Storage.prototype.setItem = write;
+		}, write);
+		await select("trade");
+		await title.fill("存储恢复");
+		assert.match(await status.textContent(), /不会保存/);
+		await page.reload();
+		assert.equal(await title.inputValue(), "存储恢复");
+		assert.deepEqual((await saved()).cards.market, { ...before, title: "存储不足时的修改" });
+	});
+
+	await t.test("an image-free fallback does not discard another pending card's full snapshot", async () => {
+		const png = await page.evaluate(() => {
+			const canvas = document.createElement("canvas");
+			canvas.width = canvas.height = 1;
+			return canvas.toDataURL();
+		});
+		const attach = async () => {
+			await page.locator("#image-file").setInputFiles({
+				name: "card.png",
+				mimeType: "image/png",
+				buffer: Buffer.from(png.split(",")[1], "base64"),
+			});
+			await page.locator("#image-clear").waitFor();
+		};
+		await select("update");
+		await attach();
+		const before = (await saved()).cards.update;
+		assert.equal(before.image.src, png);
+		await title.fill("");
+		await select("announcement");
+		await page.evaluate(() => {
+			const write = Storage.prototype.setItem;
+			Storage.prototype.setItem = function (key, value) {
+				const { cards } = JSON.parse(value);
+				if (cards.update.image && cards.announcement.image) throw new DOMException("Full", "QuotaExceededError");
+				return write.call(this, key, value);
+			};
+		});
+		await attach();
+		assert.match(await status.textContent(), /配图.*未保存/);
+		assert.equal((await saved()).cards.update.image, null);
+		await page.locator("#image-clear").click();
+		assert.doesNotMatch(await status.textContent(), /配图/);
+		await page.reload();
+		assert.deepEqual((await saved()).cards.update, before);
+	});
+});
+
+test("Share Studio rejects mismatched token prices in both single-card and workspace imports", () => {
+	const { defaults, model } = loadStudioModules();
+	const cards = defaults.createDefaults();
+	Object.assign(cards.token, {
+		demo: false,
+		source: "Hyperliquid",
+		date: "2026.12.08",
+		price: 3,
+		series: [1, 2],
+	});
+	assert.throws(() => model.decodeWorkspaceImport({ data: cards.token }), /最后一个点/);
+	assert.throws(() => model.decodeWorkspaceImport({ cards }), /最后一个点/);
 });
 
 test("Share Studio trade template reports hero and cell overflows and formats zero/leverage consistently", () => {

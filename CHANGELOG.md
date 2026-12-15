@@ -261,6 +261,8 @@ changes, not evidence that a build has been deployed or accepted on real devices
 
 ### Fixed
 
+- Offline Share Studio keeps older token card drafts when the price differs from the last chart point.
+  It flags the mismatch for correction before export and warns when edits to a template have not been saved.
 - The PNL share dialog no longer shows a thin rectangular frame around the share card and its buttons.
 - The PNL share card shows long entry and mark prices in full where they fit: the saved image divides the row by
   the width each price needs instead of two fixed columns, and the desktop preview leaves the two prices more room.
