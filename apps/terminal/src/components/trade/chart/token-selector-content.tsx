@@ -195,7 +195,7 @@ export function TokenSelectorContent({
 				onClick={() => handleSort(columnId)}
 				title={sortLabel}
 				className={cn(
-					"relative flex w-full min-w-0 cursor-pointer items-center justify-end gap-0.5 rounded-[4px] leading-4 transition-colors duration-[120ms] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-stroke-focus",
+					"relative flex h-8 w-full min-w-0 cursor-pointer items-center justify-end gap-0.5 rounded-[4px] leading-4 transition-colors duration-[120ms] focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-stroke-focus",
 					isActive
 						? "font-bold text-trading-panel-fg"
 						: "font-medium text-trading-panel-subtle hover:text-trading-panel-fg",
@@ -413,11 +413,11 @@ export function TokenSelectorContent({
 				{mobile ? (
 					<div
 						className={cn(
-							"grid w-full items-end py-2 text-[10px] text-trading-panel-subtle",
+							"grid w-full items-center text-[10px] text-trading-panel-subtle",
 							MOBILE_MARKET_TABLE_GRID_CLASS,
 						)}
 					>
-						<div className="min-w-0 pb-0.5 text-start font-medium">{t`Market`}</div>
+						<div className="min-w-0 text-start font-medium">{t`Market`}</div>
 						<div className="flex min-w-0 flex-col items-end text-right">
 							{renderMobileSortHeader("volume")}
 							{renderMobileSortHeader(scope === "spot" ? "market-cap" : "oi")}

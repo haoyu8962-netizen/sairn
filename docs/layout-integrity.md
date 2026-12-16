@@ -644,6 +644,8 @@ PR #88 的首次 CI 在订单簿、手机市场列表、手机摘要与账户控
 
 390px 以下手机选币列表的量、价列分别为 74、78px，间距 4px，表头和明细共用模板。价格列应容纳 `0.00000123`。
 
+手机列头的四个排序按钮各高 32px，上下相接、不重叠（2026-12-16 前各 16px），列头连边框共 65px，列表因此少 16px。手机选币抽屉是全屏的，没有拖动手柄，抽屉节点带 `data-base-ui-swipe-ignore`：下拉不移动也不关闭它，退出靠关闭按钮、Esc 或选中市场。两条都由 `market-selector-layout.e2e.ts` 断言（Chromium，触摸为协议注入）。
+
 #### 2026-12-08 历史读数与当时的测试约定
 
 审查条目 C-R5、P35 与 A-R15 的选币分类一条。读数都是 macOS 上的 Chrome、脚本注入的数据与 CSS 变量、Playwright 协议输入与真实渲染读数，不代表 iOS Safari、Android Chrome 或真机刘海。任务记录：[2026-12-08-ui-audit-b13-market-bar-token-selector](work-memory/sessions/2026-12-08-ui-audit-b13-market-bar-token-selector.md)。
