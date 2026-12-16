@@ -5,19 +5,22 @@
 			"revision": 1,
 			"valuesHash": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
 			"modifiedAt": null,
-			"revisionAt": "2026-12-12T06:59:00Z"
+			"revisionAt": "2026-12-12T06:59:00Z",
+			"withdrawn": "2026-12-16T13:00:12Z"
 		},
 		"zh-Hans": {
 			"publishedAt": "2026-12-12T06:59:00Z",
 			"revision": 1,
 			"valuesHash": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
-			"modifiedAt": null
+			"modifiedAt": null,
+			"withdrawn": "2026-12-16T13:00:12Z"
 		},
 		"zh-Hant": {
 			"publishedAt": "2026-12-12T06:59:00Z",
 			"revision": 1,
 			"valuesHash": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
-			"modifiedAt": null
+			"modifiedAt": null,
+			"withdrawn": "2026-12-16T13:00:12Z"
 		}
 	},
 	"learn/cross-vs-isolated-margin": {
@@ -26,19 +29,22 @@
 			"revision": 1,
 			"valuesHash": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
 			"modifiedAt": null,
-			"revisionAt": "2026-12-12T06:59:00Z"
+			"revisionAt": "2026-12-12T06:59:00Z",
+			"withdrawn": "2026-12-16T13:00:12Z"
 		},
 		"zh-Hans": {
 			"publishedAt": "2026-12-12T06:59:00Z",
 			"revision": 1,
 			"valuesHash": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
-			"modifiedAt": null
+			"modifiedAt": null,
+			"withdrawn": "2026-12-16T13:00:12Z"
 		},
 		"zh-Hant": {
 			"publishedAt": "2026-12-12T06:59:00Z",
 			"revision": 1,
 			"valuesHash": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
-			"modifiedAt": null
+			"modifiedAt": null,
+			"withdrawn": "2026-12-16T13:00:12Z"
 		}
 	},
 	"learn/crypto-derivatives": {
@@ -47,19 +53,22 @@
 			"revision": 1,
 			"valuesHash": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
 			"modifiedAt": null,
-			"revisionAt": "2026-12-12T06:59:00Z"
+			"revisionAt": "2026-12-12T06:59:00Z",
+			"withdrawn": "2026-12-16T13:00:12Z"
 		},
 		"zh-Hans": {
 			"publishedAt": "2026-12-12T06:59:00Z",
 			"revision": 1,
 			"valuesHash": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
-			"modifiedAt": null
+			"modifiedAt": null,
+			"withdrawn": "2026-12-16T13:00:12Z"
 		},
 		"zh-Hant": {
 			"publishedAt": "2026-12-12T06:59:00Z",
 			"revision": 1,
 			"valuesHash": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
-			"modifiedAt": null
+			"modifiedAt": null,
+			"withdrawn": "2026-12-16T13:00:12Z"
 		}
 	},
 	"learn/decentralized-exchanges-and-self-custody": {
@@ -68,19 +77,22 @@
 			"revision": 1,
 			"valuesHash": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
 			"modifiedAt": null,
-			"revisionAt": "2026-12-12T06:59:00Z"
+			"revisionAt": "2026-12-12T06:59:00Z",
+			"withdrawn": "2026-12-16T13:00:12Z"
 		},
 		"zh-Hans": {
 			"publishedAt": "2026-12-12T06:59:00Z",
 			"revision": 1,
 			"valuesHash": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
-			"modifiedAt": null
+			"modifiedAt": null,
+			"withdrawn": "2026-12-16T13:00:12Z"
 		},
 		"zh-Hant": {
 			"publishedAt": "2026-12-12T06:59:00Z",
 			"revision": 1,
 			"valuesHash": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
-			"modifiedAt": null
+			"modifiedAt": null,
+			"withdrawn": "2026-12-16T13:00:12Z"
 		}
 	},
 	"learn/funding-rate": {
@@ -89,19 +101,22 @@
 			"revision": 1,
 			"valuesHash": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
 			"modifiedAt": null,
-			"revisionAt": "2026-12-12T06:59:00Z"
+			"revisionAt": "2026-12-12T06:59:00Z",
+			"withdrawn": "2026-12-16T13:00:12Z"
 		},
 		"zh-Hans": {
 			"publishedAt": "2026-12-12T06:59:00Z",
 			"revision": 1,
 			"valuesHash": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
-			"modifiedAt": null
+			"modifiedAt": null,
+			"withdrawn": "2026-12-16T13:00:12Z"
 		},
 		"zh-Hant": {
 			"publishedAt": "2026-12-12T06:59:00Z",
 			"revision": 1,
 			"valuesHash": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
-			"modifiedAt": null
+			"modifiedAt": null,
+			"withdrawn": "2026-12-16T13:00:12Z"
 		}
 	},
 	"learn/index-perpetuals": {
@@ -110,19 +125,22 @@
 			"revision": 1,
 			"valuesHash": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
 			"modifiedAt": null,
-			"revisionAt": "2026-12-12T06:59:00Z"
+			"revisionAt": "2026-12-12T06:59:00Z",
+			"withdrawn": "2026-12-16T13:00:12Z"
 		},
 		"zh-Hans": {
 			"publishedAt": "2026-12-12T06:59:00Z",
 			"revision": 1,
 			"valuesHash": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
-			"modifiedAt": null
+			"modifiedAt": null,
+			"withdrawn": "2026-12-16T13:00:12Z"
 		},
 		"zh-Hant": {
 			"publishedAt": "2026-12-12T06:59:00Z",
 			"revision": 1,
 			"valuesHash": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
-			"modifiedAt": null
+			"modifiedAt": null,
+			"withdrawn": "2026-12-16T13:00:12Z"
 		}
 	},
 	"learn/leverage": {
@@ -131,19 +149,22 @@
 			"revision": 1,
 			"valuesHash": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
 			"modifiedAt": null,
-			"revisionAt": "2026-12-12T06:59:00Z"
+			"revisionAt": "2026-12-12T06:59:00Z",
+			"withdrawn": "2026-12-16T13:00:12Z"
 		},
 		"zh-Hans": {
 			"publishedAt": "2026-12-12T06:59:00Z",
 			"revision": 1,
 			"valuesHash": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
-			"modifiedAt": null
+			"modifiedAt": null,
+			"withdrawn": "2026-12-16T13:00:12Z"
 		},
 		"zh-Hant": {
 			"publishedAt": "2026-12-12T06:59:00Z",
 			"revision": 1,
 			"valuesHash": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
-			"modifiedAt": null
+			"modifiedAt": null,
+			"withdrawn": "2026-12-16T13:00:12Z"
 		}
 	},
 	"learn/liquidation": {
@@ -152,19 +173,22 @@
 			"revision": 1,
 			"valuesHash": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
 			"modifiedAt": null,
-			"revisionAt": "2026-12-12T06:59:00Z"
+			"revisionAt": "2026-12-12T06:59:00Z",
+			"withdrawn": "2026-12-16T13:00:12Z"
 		},
 		"zh-Hans": {
 			"publishedAt": "2026-12-12T06:59:00Z",
 			"revision": 1,
 			"valuesHash": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
-			"modifiedAt": null
+			"modifiedAt": null,
+			"withdrawn": "2026-12-16T13:00:12Z"
 		},
 		"zh-Hant": {
 			"publishedAt": "2026-12-12T06:59:00Z",
 			"revision": 1,
 			"valuesHash": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
-			"modifiedAt": null
+			"modifiedAt": null,
+			"withdrawn": "2026-12-16T13:00:12Z"
 		}
 	},
 	"learn/liquidation-price": {
@@ -173,19 +197,22 @@
 			"revision": 1,
 			"valuesHash": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
 			"modifiedAt": null,
-			"revisionAt": "2026-12-12T06:59:00Z"
+			"revisionAt": "2026-12-12T06:59:00Z",
+			"withdrawn": "2026-12-16T13:00:12Z"
 		},
 		"zh-Hans": {
 			"publishedAt": "2026-12-12T06:59:00Z",
 			"revision": 1,
 			"valuesHash": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
-			"modifiedAt": null
+			"modifiedAt": null,
+			"withdrawn": "2026-12-16T13:00:12Z"
 		},
 		"zh-Hant": {
 			"publishedAt": "2026-12-12T06:59:00Z",
 			"revision": 1,
 			"valuesHash": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
-			"modifiedAt": null
+			"modifiedAt": null,
+			"withdrawn": "2026-12-16T13:00:12Z"
 		}
 	},
 	"learn/mark-price-and-oracle-price": {
@@ -194,19 +221,22 @@
 			"revision": 1,
 			"valuesHash": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
 			"modifiedAt": null,
-			"revisionAt": "2026-12-12T06:59:00Z"
+			"revisionAt": "2026-12-12T06:59:00Z",
+			"withdrawn": "2026-12-16T13:00:12Z"
 		},
 		"zh-Hans": {
 			"publishedAt": "2026-12-12T06:59:00Z",
 			"revision": 1,
 			"valuesHash": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
-			"modifiedAt": null
+			"modifiedAt": null,
+			"withdrawn": "2026-12-16T13:00:12Z"
 		},
 		"zh-Hant": {
 			"publishedAt": "2026-12-12T06:59:00Z",
 			"revision": 1,
 			"valuesHash": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
-			"modifiedAt": null
+			"modifiedAt": null,
+			"withdrawn": "2026-12-16T13:00:12Z"
 		}
 	},
 	"learn/order-types": {
@@ -215,19 +245,22 @@
 			"revision": 1,
 			"valuesHash": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
 			"modifiedAt": null,
-			"revisionAt": "2026-12-12T06:59:00Z"
+			"revisionAt": "2026-12-12T06:59:00Z",
+			"withdrawn": "2026-12-16T13:00:12Z"
 		},
 		"zh-Hans": {
 			"publishedAt": "2026-12-12T06:59:00Z",
 			"revision": 1,
 			"valuesHash": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
-			"modifiedAt": null
+			"modifiedAt": null,
+			"withdrawn": "2026-12-16T13:00:12Z"
 		},
 		"zh-Hant": {
 			"publishedAt": "2026-12-12T06:59:00Z",
 			"revision": 1,
 			"valuesHash": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
-			"modifiedAt": null
+			"modifiedAt": null,
+			"withdrawn": "2026-12-16T13:00:12Z"
 		}
 	},
 	"learn/perpetual-vs-dated-futures": {
@@ -236,19 +269,22 @@
 			"revision": 1,
 			"valuesHash": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
 			"modifiedAt": null,
-			"revisionAt": "2026-12-12T06:59:00Z"
+			"revisionAt": "2026-12-12T06:59:00Z",
+			"withdrawn": "2026-12-16T13:00:12Z"
 		},
 		"zh-Hans": {
 			"publishedAt": "2026-12-12T06:59:00Z",
 			"revision": 1,
 			"valuesHash": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
-			"modifiedAt": null
+			"modifiedAt": null,
+			"withdrawn": "2026-12-16T13:00:12Z"
 		},
 		"zh-Hant": {
 			"publishedAt": "2026-12-12T06:59:00Z",
 			"revision": 1,
 			"valuesHash": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
-			"modifiedAt": null
+			"modifiedAt": null,
+			"withdrawn": "2026-12-16T13:00:12Z"
 		}
 	},
 	"learn/pre-ipo-perpetuals": {
@@ -257,19 +293,22 @@
 			"revision": 1,
 			"valuesHash": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
 			"modifiedAt": null,
-			"revisionAt": "2026-12-12T06:59:00Z"
+			"revisionAt": "2026-12-12T06:59:00Z",
+			"withdrawn": "2026-12-16T13:00:12Z"
 		},
 		"zh-Hans": {
 			"publishedAt": "2026-12-12T06:59:00Z",
 			"revision": 1,
 			"valuesHash": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
-			"modifiedAt": null
+			"modifiedAt": null,
+			"withdrawn": "2026-12-16T13:00:12Z"
 		},
 		"zh-Hant": {
 			"publishedAt": "2026-12-12T06:59:00Z",
 			"revision": 1,
 			"valuesHash": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
-			"modifiedAt": null
+			"modifiedAt": null,
+			"withdrawn": "2026-12-16T13:00:12Z"
 		}
 	},
 	"learn/stock-perpetuals": {
@@ -278,19 +317,22 @@
 			"revision": 1,
 			"valuesHash": "16196f9052da4b9390b18e0d4dc3cf769f843393b932d4dbbd0597e3ff41aa73",
 			"modifiedAt": null,
-			"revisionAt": "2026-12-12T06:59:00Z"
+			"revisionAt": "2026-12-12T06:59:00Z",
+			"withdrawn": "2026-12-16T13:00:12Z"
 		},
 		"zh-Hans": {
 			"publishedAt": "2026-12-12T06:59:00Z",
 			"revision": 1,
 			"valuesHash": "16196f9052da4b9390b18e0d4dc3cf769f843393b932d4dbbd0597e3ff41aa73",
-			"modifiedAt": null
+			"modifiedAt": null,
+			"withdrawn": "2026-12-16T13:00:12Z"
 		},
 		"zh-Hant": {
 			"publishedAt": "2026-12-12T06:59:00Z",
 			"revision": 1,
 			"valuesHash": "16196f9052da4b9390b18e0d4dc3cf769f843393b932d4dbbd0597e3ff41aa73",
-			"modifiedAt": null
+			"modifiedAt": null,
+			"withdrawn": "2026-12-16T13:00:12Z"
 		}
 	},
 	"learn/stock-prices-when-markets-are-closed": {
@@ -299,19 +341,22 @@
 			"revision": 1,
 			"valuesHash": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
 			"modifiedAt": null,
-			"revisionAt": "2026-12-12T06:59:00Z"
+			"revisionAt": "2026-12-12T06:59:00Z",
+			"withdrawn": "2026-12-16T13:00:12Z"
 		},
 		"zh-Hans": {
 			"publishedAt": "2026-12-12T06:59:00Z",
 			"revision": 1,
 			"valuesHash": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
-			"modifiedAt": null
+			"modifiedAt": null,
+			"withdrawn": "2026-12-16T13:00:12Z"
 		},
 		"zh-Hant": {
 			"publishedAt": "2026-12-12T06:59:00Z",
 			"revision": 1,
 			"valuesHash": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
-			"modifiedAt": null
+			"modifiedAt": null,
+			"withdrawn": "2026-12-16T13:00:12Z"
 		}
 	},
 	"learn/tokenized-stocks-vs-stock-perpetuals": {
@@ -320,19 +365,22 @@
 			"revision": 1,
 			"valuesHash": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
 			"modifiedAt": null,
-			"revisionAt": "2026-12-12T06:59:00Z"
+			"revisionAt": "2026-12-12T06:59:00Z",
+			"withdrawn": "2026-12-16T13:00:12Z"
 		},
 		"zh-Hans": {
 			"publishedAt": "2026-12-12T06:59:00Z",
 			"revision": 1,
 			"valuesHash": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
-			"modifiedAt": null
+			"modifiedAt": null,
+			"withdrawn": "2026-12-16T13:00:12Z"
 		},
 		"zh-Hant": {
 			"publishedAt": "2026-12-12T06:59:00Z",
 			"revision": 1,
 			"valuesHash": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
-			"modifiedAt": null
+			"modifiedAt": null,
+			"withdrawn": "2026-12-16T13:00:12Z"
 		}
 	},
 	"learn/what-are-hip-3-markets": {
@@ -341,19 +389,22 @@
 			"revision": 1,
 			"valuesHash": "16196f9052da4b9390b18e0d4dc3cf769f843393b932d4dbbd0597e3ff41aa73",
 			"modifiedAt": null,
-			"revisionAt": "2026-12-12T06:59:00Z"
+			"revisionAt": "2026-12-12T06:59:00Z",
+			"withdrawn": "2026-12-16T13:00:12Z"
 		},
 		"zh-Hans": {
 			"publishedAt": "2026-12-12T06:59:00Z",
 			"revision": 1,
 			"valuesHash": "16196f9052da4b9390b18e0d4dc3cf769f843393b932d4dbbd0597e3ff41aa73",
-			"modifiedAt": null
+			"modifiedAt": null,
+			"withdrawn": "2026-12-16T13:00:12Z"
 		},
 		"zh-Hant": {
 			"publishedAt": "2026-12-12T06:59:00Z",
 			"revision": 1,
 			"valuesHash": "16196f9052da4b9390b18e0d4dc3cf769f843393b932d4dbbd0597e3ff41aa73",
-			"modifiedAt": null
+			"modifiedAt": null,
+			"withdrawn": "2026-12-16T13:00:12Z"
 		}
 	},
 	"learn/what-are-perpetual-futures": {
@@ -362,19 +413,22 @@
 			"revision": 1,
 			"valuesHash": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
 			"modifiedAt": null,
-			"revisionAt": "2026-12-12T06:59:00Z"
+			"revisionAt": "2026-12-12T06:59:00Z",
+			"withdrawn": "2026-12-16T13:00:12Z"
 		},
 		"zh-Hans": {
 			"publishedAt": "2026-12-12T06:59:00Z",
 			"revision": 1,
 			"valuesHash": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
-			"modifiedAt": null
+			"modifiedAt": null,
+			"withdrawn": "2026-12-16T13:00:12Z"
 		},
 		"zh-Hant": {
 			"publishedAt": "2026-12-12T06:59:00Z",
 			"revision": 1,
 			"valuesHash": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
-			"modifiedAt": null
+			"modifiedAt": null,
+			"withdrawn": "2026-12-16T13:00:12Z"
 		}
 	},
 	"learn/what-is-a-perp-dex": {
@@ -383,19 +437,22 @@
 			"revision": 1,
 			"valuesHash": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
 			"modifiedAt": null,
-			"revisionAt": "2026-12-12T06:59:00Z"
+			"revisionAt": "2026-12-12T06:59:00Z",
+			"withdrawn": "2026-12-16T13:00:12Z"
 		},
 		"zh-Hans": {
 			"publishedAt": "2026-12-12T06:59:00Z",
 			"revision": 1,
 			"valuesHash": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
-			"modifiedAt": null
+			"modifiedAt": null,
+			"withdrawn": "2026-12-16T13:00:12Z"
 		},
 		"zh-Hant": {
 			"publishedAt": "2026-12-12T06:59:00Z",
 			"revision": 1,
 			"valuesHash": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
-			"modifiedAt": null
+			"modifiedAt": null,
+			"withdrawn": "2026-12-16T13:00:12Z"
 		}
 	},
 	"learn/what-is-hyperliquid": {
@@ -404,7 +461,8 @@
 			"revision": 1,
 			"valuesHash": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
 			"modifiedAt": null,
-			"revisionAt": "2026-12-12T06:59:00Z"
+			"revisionAt": "2026-12-12T06:59:00Z",
+			"withdrawn": "2026-12-16T13:00:12Z"
 		}
 	}
 }
