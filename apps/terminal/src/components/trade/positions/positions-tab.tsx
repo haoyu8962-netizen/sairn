@@ -33,7 +33,7 @@ import type {
 	PositionReverseRef,
 	TpSlPositionRef,
 } from "./position-dialog-types";
-import { PositionPnlShareModal } from "./position-pnl-share-modal";
+import { PositionPnlShareHost } from "./position-pnl-share-host";
 import { type PositionPnlMode, PositionRow } from "./position-row";
 import {
 	POSITION_TABLE_COLUMNS,
@@ -328,7 +328,7 @@ export function PositionsTab({ directionFilter, marketFilter, currentMarket, pnl
 				)}
 			</div>
 
-			<PositionPnlShareModal
+			<PositionPnlShareHost
 				position={pnlShare.value}
 				onOpenChange={(open) => {
 					if (!open) pnlShare.clear();

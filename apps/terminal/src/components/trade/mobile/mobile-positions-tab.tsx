@@ -28,7 +28,7 @@ import type {
 	TpSlPositionRef,
 } from "../positions/position-dialog-types";
 import { PositionFilterToolbar } from "../positions/position-filter-toolbar";
-import { PositionPnlShareModal } from "../positions/position-pnl-share-modal";
+import { PositionPnlShareHost } from "../positions/position-pnl-share-host";
 import { MobilePositionActions } from "./mobile-position-actions";
 import { MobilePositionCard } from "./mobile-position-card";
 import { MobilePositionSort } from "./mobile-position-sort";
@@ -118,7 +118,7 @@ export function MobilePositionsTab({ scrollMode = "contained", disclosureState, 
 	}
 
 	const pnlShareModal = (
-		<PositionPnlShareModal
+		<PositionPnlShareHost
 			key="pnl-share"
 			position={pnlShare.value}
 			onOpenChange={(open) => {

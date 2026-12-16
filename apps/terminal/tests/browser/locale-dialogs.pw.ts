@@ -186,6 +186,8 @@ async function readLocale(page: Page, width: Width, locale: Locale, rowIndices: 
 		if (index === undefined || index < 0) throw new Error(`No ${name} control at ${width}px`);
 		await buttons.nth(index).scrollIntoViewIfNeeded();
 		await buttons.nth(index).click();
+		// The share dialog's code loads on demand, so a cold open shows a loading shell first.
+		if (name === "pnl-share") await expect(page.getByTestId("position-pnl-share-modal")).toBeVisible();
 		await markPopup(page, "dialog");
 		await scan(page, name, reading);
 		if (name === "pnl-share") reading.shareChrome = await page.evaluate(readShareChrome);
@@ -292,6 +294,45 @@ for (const width of WIDTHS) {
 			),
 		);
 		expect(localeOnly).toEqual(expected);
+	});
+}
+
+for (const width of WIDTHS) {
+	test(`the PNL share dialog loads on intent and opens over a slow download at ${width}px`, async ({ page }) => {
+		let requests = 0;
+		let release = () => {};
+		const held = new Promise<void>((resolve) => {
+			release = resolve;
+		});
+		await page.route(/\/position-pnl-share-modal\.tsx/, async (route) => {
+			requests += 1;
+			await held;
+			await route.continue();
+		});
+		await page.setViewportSize({ width, height: isDesktop(width) ? 900 : 844 });
+		await page.goto("/locale-dialogs.html?locale=en");
+		await openTab(page, width, "positions");
+		const share = page.locator(accountRoot(width)).getByRole("button", { name: /^Share PNL for BTC(?:-USDC)?$/ });
+		const dialog = page.getByTestId("position-pnl-share-modal");
+		const loading = page.getByTestId("lazy-dialog-loading-fallback");
+		expect(requests).toBe(0);
+		await share.hover();
+		await expect.poll(() => requests).toBe(1);
+		await expect(loading).toHaveCount(0);
+
+		await share.click();
+		await expect(loading).toBeVisible();
+		release();
+		await expect(dialog).toBeVisible();
+		await expect(loading).toHaveCount(0);
+		await dialog.getByRole("button", { name: "Close", exact: true }).click();
+		await expect(dialog).toHaveCount(0);
+
+		await share.click();
+		await expect(dialog).toBeVisible();
+		await page.keyboard.press("Escape");
+		await expect(dialog).toHaveCount(0);
+		expect(requests).toBe(1);
 	});
 }
 

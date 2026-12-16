@@ -87,6 +87,10 @@ describe("desktop positions snapshot presentation", () => {
 			rowProps: null,
 			sharedPosition: "unset",
 		});
+		vi.stubGlobal(
+			"matchMedia",
+			vi.fn((media: string) => ({ matches: false, media, addEventListener: vi.fn(), removeEventListener: vi.fn() })),
+		);
 		container = document.createElement("div");
 		document.body.appendChild(container);
 		root = createI18nRoot(container);
@@ -194,7 +198,7 @@ describe("desktop positions snapshot presentation", () => {
 		expect(description()).toBe(`${PNL_DEFINITION} Show ROE percentage`);
 	});
 
-	it("does not reopen a PnL share card after switching to another account and back", () => {
+	it("does not reopen a PnL share card after switching to another account and back", async () => {
 		state.data = {
 			user: "0x1111111111111111111111111111111111111111",
 			clearinghouseStates: [
@@ -226,7 +230,10 @@ describe("desktop positions snapshot presentation", () => {
 		render();
 		const share = { coin: "BTC" };
 		act(() => (state.rowProps?.onShare as (data: unknown) => void)(share));
-		expect(state.sharedPosition).toBe(share);
+		await vi.waitFor(async () => {
+			await act(async () => {});
+			expect(state.sharedPosition).toBe(share);
+		});
 
 		state.isResolving = true;
 		render();
