@@ -13,7 +13,8 @@ changes, not evidence that a build has been deployed or accepted on real devices
   narrows that search. Changing a favorite keeps the rows in place until the selector is opened again. On phones
   the sort buttons are twice as tall, and pulling the list down no longer drags or closes the full-screen selector.
 - On the mobile order form, the margin dropdown arrow is now clearly separated from the leverage value,
-  including in right-to-left layouts. Adjacent buttons no longer cover the keyboard focus outline.
+  including in right-to-left layouts. Extra space is split evenly on both sides of the margin selector.
+  Adjacent buttons no longer cover the keyboard focus outline.
 - Open orders reserve space for batch cancellation and keep TP/SL clear of row actions. Changing layouts
   preserves committed triggers, and selecting the same order side keeps invalid returns blocked.
 - Wallet and terms dialogs keep action targets stable through errors. Small screens allow long summary rows to
