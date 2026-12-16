@@ -135,6 +135,7 @@ export function PortfolioPerformanceChart({
 	const latestValue = chart.points.at(-1)?.rawValue ?? null;
 	const formattedLatestValue = formatMetricValue(latestValue, metric, numberFormat);
 	const latestValueTone = metric === "accountValue" ? "text-fg" : getMarketToneClass(latestValue);
+	const lineTone = latestValueTone === "text-fg" ? "text-chart-accent" : latestValueTone;
 	const activeLabel = activePoint
 		? formatPointLabel(
 				activePoint,
@@ -352,7 +353,7 @@ export function PortfolioPerformanceChart({
 					>
 						<svg
 							viewBox={`0 0 ${chartSize.width} ${chartSize.height}`}
-							className="size-full text-chart-accent [direction:ltr]"
+							className={cn("size-full [direction:ltr]", lineTone)}
 							aria-hidden="true"
 							preserveAspectRatio="none"
 						>
@@ -368,7 +369,7 @@ export function PortfolioPerformanceChart({
 											y2={tick.y}
 											className={isZero ? "stroke-stroke-strong" : "stroke-stroke-weak"}
 											strokeWidth={isZero ? "1.25" : "1"}
-											strokeOpacity={isZero || isAxis ? undefined : "0.55"}
+											strokeOpacity={getValueLineOpacity(isZero, isAxis)}
 											vectorEffect="non-scaling-stroke"
 											data-x-axis={isAxis ? "true" : undefined}
 											data-zero-line={isZero ? "true" : undefined}
@@ -444,7 +445,7 @@ export function PortfolioPerformanceChart({
 										cx={activePoint.x}
 										cy={activePoint.y}
 										r="3"
-										className="fill-surface stroke-chart-accent"
+										className="fill-surface stroke-current"
 										strokeWidth="1.5"
 										vectorEffect="non-scaling-stroke"
 										data-active-point={activePoint.timestamp}
@@ -708,6 +709,11 @@ function createEvenTimeTicks(
 
 function createTimeTick(timestamp: number, x: number, granularity: TimeTickGranularity, locale: string): TimeTick {
 	return { timestamp, label: formatTimeTick(timestamp, granularity, locale), x };
+}
+
+function getValueLineOpacity(isZero: boolean, isAxis: boolean): string | undefined {
+	if (isZero) return "0.5";
+	return isAxis ? undefined : "0.55";
 }
 
 function getTimeTickAnchor(x: number, plotLeft: number, plotRight: number): "start" | "middle" | "end" {

@@ -218,6 +218,32 @@ describe("PortfolioPerformanceChart", () => {
 		expect(container.querySelector("[data-portfolio-latest-value]")?.classList).toContain("text-market-down");
 	});
 
+	it.each([
+		["2", "text-market-up"],
+		["-2", "text-market-down"],
+		["0", "text-chart-accent"],
+	])("colors a PNL line that ends at %s with %s and keeps account value neutral", (latest, tone) => {
+		renderChart(root, {
+			history: [
+				[LOCAL_DATE_TIMESTAMP, "-1"],
+				[LOCAL_DATE_TIMESTAMP + 30 * 60 * 1000, "1"],
+				[LOCAL_DATE_TIMESTAMP + 60 * 60 * 1000, latest],
+			],
+		});
+		const select = (name: string) =>
+			act(() => [...container.querySelectorAll("button")].find((button) => button.textContent === name)?.click());
+		const tones = () =>
+			[...(container.querySelector("svg")?.classList ?? [])].filter((name) => /^text-(?:market|chart)-/.test(name));
+		expect(tones()).toEqual([tone]);
+		expect(container.querySelector("[data-chart-path]")?.getAttribute("stroke")).toBe("currentColor");
+		act(() => getPlot(container).dispatchEvent(new KeyboardEvent("keydown", { key: "End", bubbles: true })));
+		expect(container.querySelector("[data-active-point]")?.classList).toContain("stroke-current");
+		select("Perps PNL");
+		expect(tones()).toEqual([tone]);
+		select("Account Value");
+		expect(tones()).toEqual(["text-chart-accent"]);
+	});
+
 	it("keeps zero visible and visually distinct for an all-negative series", () => {
 		renderChart(root, {
 			history: [
@@ -232,6 +258,7 @@ describe("PortfolioPerformanceChart", () => {
 		expect(tickValues.some((value) => value < 0)).toBe(true);
 		expect(tickValues).toContain(0);
 		expect(container.querySelector("[data-zero-line='true']")?.classList).toContain("stroke-stroke-strong");
+		expect(container.querySelector("[data-zero-line='true']")?.getAttribute("stroke-opacity")).toBe("0.5");
 		expect(container.querySelector("[data-y-tick]:not([data-y-tick='0']) line")?.classList).toContain(
 			"stroke-stroke-weak",
 		);

@@ -7,10 +7,10 @@
   "kind": "task",
   "status": "verified",
   "topics": ["account-funding"],
-  "summary": "大额刻度被取整、账户价值提示多出加号、短历史缺日期标签、提示框折行并遮挡曲线、窄屏金额换行压缩图表。修复并补单测与 14 种语言的浏览器检查；曲线与零线配色待运营方决定。",
+  "summary": "大额刻度被取整、账户价值提示多出加号、短历史缺日期标签、提示框折行并遮挡曲线、窄屏金额换行压缩图表。修复并补单测与 14 种语言的浏览器检查；随后按运营方决定让 PNL 曲线按盈亏着色并减弱零线。",
   "thread": null,
   "baseCommit": "6f47e8e786ffa6fde885f54718b8bcee99bf1fbc",
-  "commits": [],
+  "commits": ["696db7b95"],
   "sources": [
     { "path": "apps/terminal/src/components/portfolio/portfolio-performance-chart.tsx" },
     { "path": "apps/terminal/src/lib/tests/portfolio-performance-chart.test.tsx" },
@@ -51,5 +51,5 @@
 
 ## 后续与替代关系
 
-- 待运营方决定：PNL 曲线是否像金库图一样按盈亏着色；零线是否减弱。
+- 配色（同日运营方决定「曲线按盈亏显示红绿，零线减弱」，在首个提交 `696db7b95` 之后补做）：PNL 与 Perps PNL 整条线按最新值取 `--market-up` / `--market-down`，恰为零时用 `--chart-accent`；账户价值不是盈亏，保持 `--chart-accent`。零线为 `--stroke-strong` 的一半不透明度，按令牌计算对卡片底色的对比度由深色 6.98、浅色 3.06 降为 2.70、1.66（普通网格线为 1.19、1.12）。
 - 左侧汇总卡片的 PNL 在数据出错时仍显示 `$0.00`，本次未改。
