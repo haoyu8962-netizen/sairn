@@ -8,6 +8,8 @@ changes, not evidence that a build has been deployed or accepted on real devices
 
 ### Fixed
 
+- Automatic USDC deposits from email wallets no longer stop after one failed balance read, browser lock or
+  authorization check. They now retry after 30, 60 and 120 seconds, then every 240 seconds, without a page refresh.
 - Vault deposits and withdrawals whose signature does not match the account are reported as not submitted and no
   longer block later Vault and Staking actions. A gateway error is no longer shown as a wallet rejection: the
   transfer stays pending until it is checked against the account history.

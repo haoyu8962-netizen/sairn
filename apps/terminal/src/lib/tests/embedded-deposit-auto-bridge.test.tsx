@@ -898,19 +898,238 @@ describe.each([
 		expect(testState.deposit).not.toHaveBeenCalled();
 	});
 
-	it("backs off when the balance cannot be refreshed inside the exclusive section", async () => {
-		testState.refreshBalance.mockResolvedValue(undefined);
+	describe("retries before calling deposit", () => {
+		async function renderBridge() {
+			await act(async () => {
+				root.render(createElement(EmbeddedDepositAutoBridge));
+			});
+		}
 
-		await act(async () => {
-			root.render(createElement(EmbeddedDepositAutoBridge));
+		it("rechecks the balance inside the exclusive section after 30 seconds", async () => {
+			testState.refreshBalance.mockResolvedValueOnce(undefined);
+			await renderBridge();
+
+			await act(() => vi.advanceTimersByTimeAsync(29_999));
+			expect(testState.refreshBalance).toHaveBeenCalledOnce();
+			expect(testState.deposit).not.toHaveBeenCalled();
+
+			await act(() => vi.advanceTimersByTimeAsync(1));
+			expect(testState.refreshBalance).toHaveBeenCalledTimes(2);
+			expect(testState.deposit).toHaveBeenCalledExactlyOnceWith("9");
+			expect(testState.resetDeposit).not.toHaveBeenCalled();
+			expect(testState.toastError).not.toHaveBeenCalled();
 		});
 
-		expect(testState.deposit).not.toHaveBeenCalled();
-		expect(testState.resetDeposit).not.toHaveBeenCalled();
+		it("retries after reading the stored authorization throws", async () => {
+			testState.authorizationIntentError = new Error("storage unavailable");
+			await renderBridge();
+			testState.authorizationIntentError = null;
 
-		await act(() => vi.advanceTimersByTimeAsync(30_000));
+			await act(() => vi.advanceTimersByTimeAsync(29_999));
+			expect(testState.refreshBalance).not.toHaveBeenCalled();
+			expect(testState.deposit).not.toHaveBeenCalled();
+			await act(() => vi.advanceTimersByTimeAsync(1));
+			expect(testState.deposit).toHaveBeenCalledExactlyOnceWith("9");
+		});
 
-		expect(testState.resetDeposit).toHaveBeenCalledTimes(1);
+		it("requests the browser lock again after the lock manager throws", async () => {
+			const request = vi
+				.fn((_name: string, _options: LockOptions, callback: () => Promise<void>) => callback())
+				.mockImplementationOnce(() => {
+					throw new Error("lock unavailable");
+				});
+			Object.defineProperty(navigator, "locks", { configurable: true, value: { request } });
+			await renderBridge();
+
+			await act(() => vi.advanceTimersByTimeAsync(29_999));
+			expect(request).toHaveBeenCalledOnce();
+			expect(testState.deposit).not.toHaveBeenCalled();
+			await act(() => vi.advanceTimersByTimeAsync(1));
+			expect(request).toHaveBeenCalledTimes(2);
+			expect(testState.deposit).toHaveBeenCalledExactlyOnceWith("9");
+		});
+
+		it("keeps the original retry deadline across a fee quote refresh", async () => {
+			testState.refreshBalance.mockResolvedValueOnce(undefined);
+			await renderBridge();
+			await act(() => vi.advanceTimersByTimeAsync(10_000));
+			testState.feeQuoteVersion += 1;
+			await renderBridge();
+
+			expect(testState.refreshBalance).toHaveBeenCalledOnce();
+			expect(testState.deposit).not.toHaveBeenCalled();
+			await act(() => vi.advanceTimersByTimeAsync(20_000));
+			expect(testState.deposit).toHaveBeenCalledExactlyOnceWith("9");
+		});
+
+		it("doubles the retry delay up to 240 seconds while balance reads keep failing", async () => {
+			testState.refreshBalance.mockResolvedValue(undefined);
+			await renderBridge();
+
+			for (const delaySeconds of [30, 60, 120, 240, 240, 240, 240]) {
+				const attempts = testState.refreshBalance.mock.calls.length;
+				await act(() => vi.advanceTimersByTimeAsync(delaySeconds * 1000 - 1));
+				expect(testState.refreshBalance).toHaveBeenCalledTimes(attempts);
+				await act(() => vi.advanceTimersByTimeAsync(1));
+				expect(testState.refreshBalance).toHaveBeenCalledTimes(attempts + 1);
+			}
+			expect(testState.deposit).not.toHaveBeenCalled();
+		});
+
+		it.each(["the legal status recovers", "the balance returns above the minimum", "the balance changes"] as const)(
+			"retries at once and restarts the backoff at 30 seconds when %s",
+			async (change) => {
+				testState.refreshBalance.mockResolvedValue(undefined);
+				const allowed = testState.legalStatus;
+				await renderBridge();
+				await act(() => vi.advanceTimersByTimeAsync(30_000));
+				expect(testState.refreshBalance).toHaveBeenCalledTimes(2);
+
+				if (change === "the legal status recovers") testState.legalStatus = undefined;
+				if (change === "the balance returns above the minimum") testState.maxDepositRaw = 399_999n;
+				await renderBridge();
+				expect(testState.refreshBalance).toHaveBeenCalledTimes(2);
+				testState.legalStatus = allowed;
+				testState.maxDepositRaw = change === "the balance changes" ? 12_000_000n : 9_000_000n;
+				await renderBridge();
+				expect(testState.refreshBalance).toHaveBeenCalledTimes(3);
+
+				await act(() => vi.advanceTimersByTimeAsync(29_999));
+				expect(testState.refreshBalance).toHaveBeenCalledTimes(3);
+				await act(() => vi.advanceTimersByTimeAsync(1));
+				expect(testState.refreshBalance).toHaveBeenCalledTimes(4);
+				expect(testState.deposit).not.toHaveBeenCalled();
+			},
+		);
+
+		it("does not schedule an idle retry when deposit itself rejects", async () => {
+			testState.deposit.mockRejectedValue(new Error("deposit rejected"));
+			await renderBridge();
+			await act(() => vi.advanceTimersByTimeAsync(600_000));
+
+			expect(testState.refreshBalance).toHaveBeenCalledOnce();
+			expect(testState.deposit).toHaveBeenCalledExactlyOnceWith("9");
+			expect(testState.resetDeposit).not.toHaveBeenCalled();
+		});
+
+		it("immediately deposits a changed balance and cancels the old retry", async () => {
+			testState.refreshBalance.mockResolvedValueOnce(undefined);
+			await renderBridge();
+			testState.maxDepositRaw = 12_000_000n;
+			testState.refreshBalance.mockResolvedValue(12_000_000n);
+			await renderBridge();
+
+			expect(testState.deposit).toHaveBeenCalledExactlyOnceWith("12");
+			await act(() => vi.advanceTimersByTimeAsync(600_000));
+			expect(testState.refreshBalance).toHaveBeenCalledTimes(2);
+			expect(testState.deposit).toHaveBeenCalledOnce();
+		});
+
+		it("cancels the pending retry on unmount", async () => {
+			testState.refreshBalance.mockResolvedValueOnce(undefined);
+			await renderBridge();
+			await act(async () => root.render(null));
+			expect(vi.getTimerCount()).toBe(0);
+			await act(() => vi.advanceTimersByTimeAsync(600_000));
+
+			expect(testState.refreshBalance).toHaveBeenCalledOnce();
+			expect(testState.deposit).not.toHaveBeenCalled();
+			expect(testState.resetDeposit).not.toHaveBeenCalled();
+		});
+
+		it("deposits once after failed balance reads during StrictMode replay", async () => {
+			testState.refreshBalance.mockResolvedValueOnce(undefined).mockResolvedValueOnce(undefined);
+			await act(async () => {
+				root.render(createElement(StrictMode, null, createElement(EmbeddedDepositAutoBridge)));
+			});
+			expect(testState.deposit).not.toHaveBeenCalled();
+			await act(() => vi.advanceTimersByTimeAsync(30_000));
+			await act(() => vi.advanceTimersByTimeAsync(570_000));
+
+			expect(testState.refreshBalance).toHaveBeenCalledTimes(3);
+			expect(testState.deposit).toHaveBeenCalledExactlyOnceWith("9");
+		});
+
+		it("waits for legal eligibility to return and deposits only once", async () => {
+			testState.refreshBalance.mockResolvedValueOnce(undefined);
+			await renderBridge();
+			const allowed = testState.legalStatus;
+			testState.legalStatus = undefined;
+			await renderBridge();
+			await act(() => vi.advanceTimersByTimeAsync(30_000));
+			expect(testState.refreshBalance).toHaveBeenCalledOnce();
+
+			testState.legalStatus = allowed;
+			await renderBridge();
+			await act(() => vi.advanceTimersByTimeAsync(600_000));
+			expect(testState.deposit).toHaveBeenCalledExactlyOnceWith("9");
+		});
+
+		it("does not retry a stale read that fails below the minimum before the same balance returns", async () => {
+			let failRead!: () => void;
+			testState.refreshBalance.mockReturnValueOnce(
+				new Promise<undefined>((resolve) => {
+					failRead = () => resolve(undefined);
+				}),
+			);
+			await renderBridge();
+			expect(testState.refreshBalance).toHaveBeenCalledOnce();
+
+			testState.maxDepositRaw = 399_999n;
+			await renderBridge();
+			await act(async () => failRead());
+			expect(testState.deposit).not.toHaveBeenCalled();
+
+			testState.maxDepositRaw = 9_000_000n;
+			await renderBridge();
+			expect(testState.deposit).toHaveBeenCalledExactlyOnceWith("9");
+
+			await act(() => vi.advanceTimersByTimeAsync(30_000));
+			expect(testState.deposit).toHaveBeenCalledOnce();
+			expect(testState.refreshBalance).toHaveBeenCalledTimes(2);
+		});
+
+		it("ignores an older failure after eligibility returns for the same balance", async () => {
+			let failRead!: () => void;
+			testState.refreshBalance.mockReturnValueOnce(
+				new Promise<undefined>((resolve) => {
+					failRead = () => resolve(undefined);
+				}),
+			);
+			await renderBridge();
+			const allowed = testState.legalStatus;
+			testState.legalStatus = undefined;
+			await renderBridge();
+			testState.legalStatus = allowed;
+			await renderBridge();
+			expect(testState.deposit).toHaveBeenCalledExactlyOnceWith("9");
+
+			await act(async () => failRead());
+			await act(() => vi.advanceTimersByTimeAsync(600_000));
+			expect(testState.deposit).toHaveBeenCalledOnce();
+		});
+
+		it.each(["returns undefined", "rejects"])(
+			"keeps the newer attempt latched when a stale read %s",
+			async (failure) => {
+				let failRead!: () => void;
+				testState.refreshBalance.mockReturnValueOnce(
+					new Promise<undefined>((resolve, reject) => {
+						failRead = () => (failure === "rejects" ? reject(new Error("read failed")) : resolve(undefined));
+					}),
+				);
+				await renderBridge();
+				testState.maxDepositRaw = 12_000_000n;
+				testState.refreshBalance.mockResolvedValue(12_000_000n);
+				await renderBridge();
+				expect(testState.deposit).toHaveBeenCalledExactlyOnceWith("12");
+
+				await act(async () => failRead());
+				await act(() => vi.advanceTimersByTimeAsync(600_000));
+				expect(testState.refreshBalance).toHaveBeenCalledTimes(2);
+				expect(testState.deposit).toHaveBeenCalledOnce();
+			},
+		);
 	});
 
 	it("retries with backoff after a failure that happened before any authorization was signed", async () => {
