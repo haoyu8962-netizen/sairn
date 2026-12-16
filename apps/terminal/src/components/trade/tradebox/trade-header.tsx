@@ -168,7 +168,7 @@ export function TradeHeader({
 						triggerAriaLabel={t(TRADE_PANEL_LABELS.orderType)}
 						triggerClassName={cn(mobileControlClass, "w-full justify-start")}
 						popupClassName={tradingPanelDropdownPopupClass}
-						className="min-w-0"
+						className="min-w-0 flex-auto"
 					/>
 				}
 				sideToggle={

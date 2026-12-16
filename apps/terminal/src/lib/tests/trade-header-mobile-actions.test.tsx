@@ -91,8 +91,8 @@ describe("TradeHeader mobile margin actions", () => {
 		const onLeverageClick = vi.fn();
 		const onMarginLeverageClick = vi.fn();
 		renderHeader({ onMarginModeClick, onLeverageClick, onMarginLeverageClick });
-		const controlGrid = container.querySelector(".grid");
-		expect(controlGrid?.querySelectorAll("button")).toHaveLength(3);
+		const row = container.querySelector('[data-slot="mobile-order-header"]');
+		expect(row?.querySelectorAll("button")).toHaveLength(3);
 		expect(container.querySelector('button[aria-label="Account mode"]')).toBeNull();
 		expect(container.querySelector(".trade-card-label-compact")).toBeNull();
 
@@ -268,21 +268,22 @@ describe("TradeHeader mobile margin actions", () => {
 
 	it("puts spacing inside the two mobile dialog buttons and keeps the standalone spot trigger unchanged", () => {
 		renderHeader({ layout: "mobile" });
-		const controlGrid = container.querySelector('[data-slot="mobile-order-header"]');
-		expect(controlGrid?.className).toContain("grid-cols-[minmax(0,1fr)_auto_auto]");
 		for (const label of ["Cross", "10x"]) {
 			const button = getButton(container, label);
 			expect(button.classList).toContain("px-1");
 			expect(button.classList).toContain("min-[390px]:gap-1.5");
 		}
 		expect(getButton(container, "10x").classList).toContain("min-[390px]:pe-2.5");
-		expect(getButton(container, "Market").firstElementChild?.classList).toContain("min-[390px]:pe-1.5");
+		const order = getButton(container, "Market");
+		expect(order.firstElementChild?.classList).toContain("min-[390px]:pe-1.5");
+		expect(order.querySelector("svg")?.classList).toContain("pointer-events-none");
 
 		renderHeader({ layout: "mobile", marketKind: "spot", isLeveraged: false });
 		const spotLabel = getButton(container, "Market").firstElementChild;
 		expect(spotLabel?.classList).toContain("gap-1");
 		expect(spotLabel?.classList).toContain("min-[390px]:gap-3");
 		expect(spotLabel?.classList).not.toContain("min-[390px]:pe-1.5");
+		expect(spotLabel?.querySelector("svg")?.classList).not.toContain("pointer-events-none");
 	});
 });
 

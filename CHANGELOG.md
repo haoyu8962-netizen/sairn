@@ -8,8 +8,9 @@ changes, not evidence that a build has been deployed or accepted on real devices
 
 ### Fixed
 
-- On the mobile order form, the margin dropdown arrow is now clearly separated from the leverage value,
-  including in right-to-left layouts. Adjacent buttons no longer cover the keyboard focus outline.
+- On mobile, the order form splits extra space evenly on both sides of the margin selector.
+  Its arrow stays clear of the leverage value, including in right-to-left layouts.
+  Adjacent buttons no longer cover the keyboard focus outline.
 - Open orders reserve space for batch cancellation and keep TP/SL clear of row actions. Changing layouts
   preserves committed triggers, and selecting the same order side keeps invalid returns blocked.
 - Wallet and terms dialogs keep action targets stable through errors. Small screens allow long summary rows to
