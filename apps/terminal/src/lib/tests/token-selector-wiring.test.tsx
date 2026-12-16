@@ -216,6 +216,7 @@ describe("token selector wiring", () => {
 		testState.markets = [BTC_MARKET, AAPL_MARKET];
 		testState.catalog = undefined;
 		testState.marketsLoading = false;
+		testState.favorites = [];
 		testState.refetchAnnotations.mockReset();
 		testState.refetchAnnotations.mockResolvedValue({ data: undefined });
 		testState.toggleFavoriteMarket.mockReset();
@@ -307,6 +308,94 @@ describe("token selector wiring", () => {
 		enterSearch("BTC");
 		expect(output.dataset.markets).toBe("BTC");
 		expect(createSearcher).toHaveBeenCalledTimes(1);
+	});
+
+	function clickProbe(testId: string) {
+		act(() => container.querySelector<HTMLButtonElement>(`[data-testid="${testId}"]`)?.click());
+	}
+
+	it("searches every market from a narrower scope, can be narrowed, and returns to the browsed scope", () => {
+		const output = renderHookProbe("crypto");
+		expect(output.dataset.markets).toBe("BTC");
+
+		enterSearch("AAPL");
+		expect(output.dataset.scope).toBe("all");
+		expect(output.dataset.markets).toBe("xyz:AAPL");
+
+		clickProbe("crypto-scope");
+		expect(output.dataset.scope).toBe("crypto");
+		expect(output.dataset.markets).toBe("");
+
+		clickProbe("spot-scope");
+		enterSearch("  ");
+		expect(output.dataset.scope).toBe("crypto");
+		expect(output.dataset.markets).toBe("BTC");
+
+		enterSearch("AAPL");
+		expect(output.dataset.scope).toBe("all");
+	});
+
+	it("does not let a pending classification hide search results", () => {
+		testState.annotationsPending = true;
+		const output = renderHookProbe("traditional");
+		expect(output.dataset.loading).toBe("true");
+		enterSearch("BTC");
+		expect(output.dataset.loading).toBe("false");
+		expect(output.dataset.markets).toBe("BTC");
+	});
+
+	it("starts every opening without the previous query, however the popup was closed", () => {
+		const output = renderHookProbe("crypto");
+		enterSearch("AAPL");
+		clickProbe("spot-scope");
+		testState.open = false;
+		renderHookProbe(null);
+		expect(output.dataset.search).toBe("AAPL");
+		testState.open = true;
+		renderHookProbe(null);
+		expect(output.dataset.search).toBe("");
+		expect(output.dataset.scope).toBe("crypto");
+		expect(output.dataset.markets).toBe("BTC");
+		enterSearch("AAPL");
+		expect(output.dataset.scope).toBe("all");
+	});
+
+	it("ranks names before looser hits and applies the column sort inside each group", () => {
+		testState.markets = [
+			quotedMarket("SOXL", { dayNtlVlm: "9000000", midPx: "1", markPx: "1" }),
+			quotedMarket("SOLV", { dayNtlVlm: "8000000", midPx: "1", markPx: "1" }),
+			quotedMarket("xyz:SOL", {
+				kind: "builderPerp",
+				shortName: "SOL",
+				pairName: "SOL-USDC",
+				dex: "xyz",
+				dayNtlVlm: "10",
+				midPx: "90",
+				markPx: "90",
+			} as Partial<MarketRow>),
+			quotedMarket("SOL", { dayNtlVlm: "5000", midPx: "50", markPx: "50" }),
+		];
+		testState.favorites = ["SOXL"];
+		const output = renderHookProbe(null);
+		expect(output.dataset.markets).toBe("SOXL,SOLV,SOL,xyz:SOL");
+		enterSearch("sol");
+		expect(output.dataset.markets).toBe("SOL,xyz:SOL,SOLV,SOXL");
+		clickProbe("sort-price");
+		expect(output.dataset.markets).toBe("xyz:SOL,SOL,SOLV,SOXL");
+	});
+
+	it("keeps rows in place when a favorite changes and pins it on the next opening", () => {
+		testState.markets = [BTC_MARKET, AAPL_MARKET, UNITREE_MARKET];
+		const output = renderHookProbe(null);
+		expect(output.dataset.markets).toBe("BTC,xyz:AAPL,para:UNITREE");
+		testState.favorites = ["para:UNITREE"];
+		renderHookProbe(null);
+		expect(output.dataset.markets).toBe("BTC,xyz:AAPL,para:UNITREE");
+		testState.open = false;
+		renderHookProbe(null);
+		testState.open = true;
+		renderHookProbe(null);
+		expect(output.dataset.markets).toBe("para:UNITREE,BTC,xyz:AAPL");
 	});
 
 	it("reuses the search index across live frames and refreshes it for catalog and language changes", () => {

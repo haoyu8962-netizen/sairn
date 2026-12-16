@@ -110,6 +110,7 @@ export function TokenSelectorPopup({
 				className={TOKEN_SELECTOR_MOBILE_SHEET_CLASS}
 				overlayClassName={TOKEN_SELECTOR_MOBILE_SCRIM_CLASS}
 				aria-labelledby={headingId}
+				data-base-ui-swipe-ignore=""
 			>
 				{content}
 			</DrawerContent>

@@ -7,7 +7,7 @@ import { TOKEN_SELECTOR_OVERSCAN, TOKEN_SELECTOR_ROW_HEIGHT_PX } from "@/config/
 import type { ExchangeScope } from "@/domain/market";
 import { CRYPTO_MARKET_SECTORS } from "@/domain/market/crypto-taxonomy";
 import { useMarkets, useMarketsInfo } from "@/lib/hyperliquid";
-import { getMarketSelectorSearcher } from "@/lib/search/market-selector";
+import { getMarketMatchTier, getMarketSelectorSearcher } from "@/lib/search/market-selector";
 import { useExchangeScope } from "@/providers/exchange-scope";
 import { useFavoriteMarkets, useMarketActions } from "@/stores/use-market-store";
 import {
@@ -164,7 +164,8 @@ export function useTokenSelector({
 	const { scope: exchangeScope, dex: exchangeDex } = useExchangeScope();
 	const initialScope = mapExchangeToMarketScope(exchangeScope);
 	const [uncontrolledOpen, setUncontrolledOpen] = useState(false);
-	const [localScope, setLocalScope] = useState<MarketScope>(initialScope);
+	const [browseScope, setBrowseScope] = useState<MarketScope>(initialScope);
+	const [searchScope, setSearchScope] = useState<MarketScope | null>(null);
 	const [subcategoryByScope, setSubcategoryByScope] = useState<Partial<Record<MarketScope, string>>>(() => ({
 		[initialScope]: exchangeDex ?? getDefaultMarketSubcategory(initialScope),
 	}));
@@ -190,14 +191,36 @@ export function useTokenSelector({
 	const open = controlledOpen ?? uncontrolledOpen;
 	const setOpen = onOpenChange ?? setUncontrolledOpen;
 
-	const scope = localScope;
+	const favorites = useFavoriteMarkets();
+	const { toggleFavoriteMarket } = useMarketActions();
+	const [pinnedFavorites, setPinnedFavorites] = useState(favorites);
+	const [previousOpen, setPreviousOpen] = useState(open);
+
+	// Semantic: every way of closing (close button, Escape, outside press, blur, selection) only flips `open`,
+	// so a new session starts here, in the render that opens it. Resetting on close instead would redraw the
+	// full list while the popup is still fading out.
+	if (open !== previousOpen) {
+		setPreviousOpen(open);
+		if (open) {
+			setSearch("");
+			setDeferredSearch("");
+			setSearchScope(null);
+			setPinnedFavorites(favorites);
+		}
+	}
+
+	const searchQuery = deferredSearch.trim();
+	const isSearching = searchQuery !== "";
+	const scope = isSearching ? (searchScope ?? "all") : browseScope;
 
 	function handleSearchChange(nextValue: string) {
 		setSearch(nextValue);
-		startTransition(() => setDeferredSearch(nextValue));
+		startTransition(() => {
+			setDeferredSearch(nextValue);
+			if (nextValue.trim() === "") setSearchScope(null);
+		});
 		if (open && hasInitializedRef.current) {
-			setHighlightedMarketName(null);
-			setResetHighlightToFirst(true);
+			resetListNavigation();
 		}
 	}
 
@@ -219,9 +242,6 @@ export function useTokenSelector({
 	} = useInfo("perpConciseAnnotations", undefined, {
 		staleTime: PERP_ANNOTATIONS_STALE_TIME_MS,
 	});
-
-	const favorites = useFavoriteMarkets();
-	const { toggleFavoriteMarket } = useMarketActions();
 
 	const favoriteSet = useMemo(() => new Set(favorites), [favorites]);
 	const isFavorite = useCallback((name: string) => favoriteSet.has(name), [favoriteSet]);
@@ -247,7 +267,7 @@ export function useTokenSelector({
 
 		const nextScope = mapExchangeToMarketScope(exchangeScope);
 		const nextSubcategory = exchangeDex ?? getDefaultMarketSubcategory(nextScope);
-		setLocalScope(nextScope);
+		setBrowseScope(nextScope);
 		setSorting((prev) => resolveVisibleMarketSorting(prev, nextScope, mobile));
 		setSubcategoryByScope((previous) =>
 			previous[nextScope] === nextSubcategory ? previous : { ...previous, [nextScope]: nextSubcategory },
@@ -255,8 +275,12 @@ export function useTokenSelector({
 	}, [exchangeScope, exchangeDex, exchangeKey, mobile]);
 
 	function handleScopeSelect(newScope: MarketScope) {
-		setLocalScope(newScope);
-		setSorting((prev) => resolveVisibleMarketSorting(prev, newScope, mobile));
+		if (isSearching) {
+			setSearchScope(newScope);
+		} else {
+			setBrowseScope(newScope);
+			setSorting((prev) => resolveVisibleMarketSorting(prev, newScope, mobile));
+		}
 		setSubcategoryByScope((previous) =>
 			previous[newScope] ? previous : { ...previous, [newScope]: getDefaultMarketSubcategory(newScope) },
 		);
@@ -290,7 +314,7 @@ export function useTokenSelector({
 	const { i18n } = useLingui();
 	const searcher = getMarketSelectorSearcher(catalog, perpAnnotations, i18n.locale);
 
-	const matches = useMemo(() => (deferredSearch ? searcher.search(deferredSearch) : null), [deferredSearch, searcher]);
+	const matches = useMemo(() => (searchQuery ? searcher.search(searchQuery) : null), [searchQuery, searcher]);
 
 	const filteredMarkets = useMemo(() => {
 		if (!matches) {
@@ -327,11 +351,16 @@ export function useTokenSelector({
 	// Semantic: `rows` is used as an effect dep below — keep referential stability so the
 	// initialization effect doesn't re-run on every render.
 	const rows = useMemo(() => {
-		const favoriteNames = new Set(favorites);
+		if (matches) {
+			const tierByName = new Map(matches.map((result) => [result.item.name, getMarketMatchTier(result)]));
+			const tierOf = (row: Row<MarketRow>) => tierByName.get(row.original.name) ?? Number.POSITIVE_INFINITY;
+			return [...sortedRows].sort((left, right) => tierOf(left) - tierOf(right));
+		}
+		const favoriteNames = new Set(pinnedFavorites);
 		const favoriteRows = sortedRows.filter((r) => favoriteNames.has(r.original.name));
 		const nonFavoriteRows = sortedRows.filter((r) => !favoriteNames.has(r.original.name));
 		return [...favoriteRows, ...nonFavoriteRows];
-	}, [sortedRows, favorites]);
+	}, [sortedRows, matches, pinnedFavorites]);
 
 	const catalogDisplayState = resolveMarketCatalogDisplayState({
 		visibleMarketCount: rows.length,
@@ -611,16 +640,6 @@ export function useTokenSelector({
 		const market = markets.find((row) => row.name === name);
 		onValueChange(name, market);
 		setOpen(false);
-		setSearch("");
-		setDeferredSearch("");
-	}
-
-	function handleOpenChange(next: boolean) {
-		setOpen(next);
-		if (!next) {
-			setSearch("");
-			setDeferredSearch("");
-		}
 	}
 
 	function handleSubcategorySelect(next: string) {
@@ -640,7 +659,7 @@ export function useTokenSelector({
 
 	return {
 		open,
-		setOpen: handleOpenChange,
+		setOpen,
 		scope,
 		subcategory,
 		subcategories,

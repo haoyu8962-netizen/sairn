@@ -298,6 +298,7 @@ pnpm --dir apps/terminal exec vitest run \
   src/lib/tests/funding-history-panel.test.tsx \
   src/lib/tests/funding-history-panel-snapshot.test.tsx \
   src/lib/tests/market-selector-quote.test.ts \
+  src/lib/tests/market-selector-search.test.ts \
   src/lib/tests/token-selector-row.test.tsx \
   src/lib/tests/token-selector-wiring.test.tsx \
   src/lib/tests/use-markets-info-subscriptions.test.tsx \
@@ -364,6 +365,7 @@ pnpm --dir apps/terminal exec vitest run \
 - 价格取该行实时价格上下文（`fastAssetCtxs`，合并进 `useMarketsInfo` 的行）的 `midPx`，仅在它缺失或为 null 时回退到同一上下文的 `markPx`；上下文须为 `success`、标记价为正、本地接收不超过 `LIVE_MARK_MAX_STALE_MS`（`isLiveMarkPriceReady`，与行情头相同），否则价格与涨跌都显示既有占位 `-`。共享的快价解析（`resolveFastMarketPrice`）只把正数或 null 的 mid 放进行里，非法或非正的 mid 到不了选择器，在那里按缺失处理；2026-11-01 的公开流样本（1,976 个币）里没有这样的 mid，697 个为 null。
 - 24 小时涨跌是该价格对同一行 `prevDayPx` 的变化，并要求这份资产上下文来自当前实时帧（行字段 `assetContextLive`：`pac`/`sac` 或回退后的原频道有帧、`active`、未过期，且该行自己的条目已到达）；上下文过期、失败、恢复中或未到达时只显示价格，涨跌为占位。实时价格不与过期的 `prevDayPx` 拼在一起（[ADR 0047](adr/0047-no-local-market-stats-snapshot.md)）。
 - 按价格、按 24 小时涨跌排序用同样的值（Big.js 比较），没有值的行在两个方向都排在最后。市值与未平仓量仍按 `markPx` 计算。
+- 搜索与顺序（2026-12-16，桌面与手机相同）：有搜索词时在全部市场里找，分类页签显示 `All`；此时点某个分类只缩小这次搜索，清空搜索词回到原来浏览的分类。结果先按匹配程度分组（`getMarketMatchTier`：名称完全匹配、名称前缀或全名与关键词完全匹配、其他文本命中、拼写容错），组内再按当前列排序，不置顶收藏。没有搜索词时收藏置顶，但置顶名单在打开选择器的那一刻取定：打开期间增删收藏不移动其他行，下次打开才重排（收藏分类里取消收藏的行仍立即移除）。每次打开都从空搜索词开始，与上次怎样关闭无关。
 - 位数与官方选择器相同：至多五位有效数字，小数位不超过永续 `6 - szDecimals`、现货 `8 - szDecimals`，保留尾零（与行情头共用 `getTradePriceDecimals`）；桌面的涨跌额取当前价与前日价两者中较多的位数。涨跌为零时与官方一样显示 `+`（`+0.00%`），颜色为默认文字色。
 - 与官方的差异：官方选择器在 mid 缺失时价格显示 `--`、涨跌按 0 计算显示 `-100.00%`（2026-10-31 生产包：`CoinSelector.provider-hKfAGsw-.js` 的 ``midPx:u?.midPx||0``；`series-BBY5PmtX.js` 的 ``lastPrice:{value:w??0,element:w?`${ne(w,v,P)}`:`--`}``；涨跌格式化 `config-BhZylSmU.js` 的 `Fce` 只在 `G3(prev)||G3(cur)||prev===0` 时显示 `--`，`G3` 只判断 null 与 NaN）；本终端按行情头规则回退到同一上下文的标记价并据此计算涨跌。价格恰为 1,000 时官方用浮点 `Math.log(x)/Math.log(10)`（得 2.9999999999999996）算出 2 位小数，本终端按精确的五位有效数字得到 1 位。官方不检查行情新鲜度，本终端按上文显示占位。
 

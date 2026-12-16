@@ -235,11 +235,11 @@ test.describe("phone market selector sheet and the horizontal safe area", () => 
 						expect(reading.sections).toEqual([
 							[left, 0, width - right, 70],
 							[left, 70, width - right, 115],
-							[left, 115, width - right, 164],
-							[left, 164, width - right, height - 37],
+							[left, 115, width - right, 180],
+							[left, 180, width - right, height - 37],
 							[left, height - 37, width - right, height],
 						]);
-						expect(reading.firstRow).toEqual([left, 164, width - right, 212]);
+						expect(reading.firstRow).toEqual([left, 180, width - right, 228]);
 						for (const control of [reading.search, reading.close]) {
 							expect(control).not.toBeNull();
 							expect(control?.[0]).toBeGreaterThanOrEqual(left);
@@ -304,6 +304,88 @@ test.describe("phone market selector sheet and the horizontal safe area", () => 
 			await context.close();
 		}
 	});
+});
+
+const SWIPE_STARTS = {
+	"first row": { x: 60, y: 200 },
+	"search field": { x: 120, y: 35 },
+	"column headers": { x: 60, y: 148 },
+} as const;
+
+test.describe("phone market selector touch", () => {
+	for (const [label, start] of Object.entries(SWIPE_STARTS)) {
+		test(`pulling down from the ${label} neither moves nor closes the sheet`, async ({ browser }) => {
+			const { context, page, pageErrors } = await openFixture(browser, 390, 844);
+			try {
+				await page.evaluate(
+					(markets) => window.renderMarketSelectorFixture({ surface: "sheet", markets: markets as never }),
+					MARKETS,
+				);
+				await waitForSheet(page);
+				const session = await context.newCDPSession(page);
+				for (const { distance, steps } of [
+					{ distance: 160, steps: 4 },
+					{ distance: 560, steps: 24 },
+				]) {
+					await session.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [start] });
+					for (let step = 1; step <= steps; step += 1) {
+						const point = { x: start.x, y: start.y + (distance * step) / steps };
+						await session.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: [point] });
+						const top = await page
+							.locator('[data-slot="drawer-popup"]')
+							.evaluate((node) => node.getBoundingClientRect().top);
+						expect(top, `${distance}px pull, step ${step}`).toBe(0);
+					}
+					await session.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+					await page.waitForTimeout(400);
+				}
+				expect(await page.evaluate(() => document.documentElement.dataset.sheetCloseRequests ?? "0")).toBe("0");
+				expect(await page.evaluate(() => window.scrollY)).toBe(0);
+				await page.getByRole("button", { name: "Close", exact: true }).tap();
+				expect(await page.evaluate(() => document.documentElement.dataset.sheetCloseRequests)).toBe("1");
+				expect(pageErrors).toEqual([]);
+			} finally {
+				await context.close();
+			}
+		});
+	}
+
+	for (const width of [390, 320] as const) {
+		for (const locale of ["en", "ar"] as const) {
+			test(`${width}px ${locale}: every sort button owns a 32px tall target`, async ({ browser }) => {
+				const { context, page, pageErrors } = await openFixture(browser, width, 568);
+				try {
+					await page.evaluate(
+						({ markets, nextLocale }) =>
+							window.renderMarketSelectorFixture({
+								surface: "sheet",
+								markets: markets as never,
+								locale: nextLocale,
+							}),
+						{ markets: MARKETS, nextLocale: locale },
+					);
+					await waitForSheet(page);
+					const targets = await page.evaluate(() => {
+						const list = document.querySelector('[data-slot="drawer-popup"] [role="listbox"]')?.parentElement;
+						const buttons = [...(list?.previousElementSibling?.querySelectorAll("button") ?? [])];
+						return buttons.map((button) => {
+							const box = button.getBoundingClientRect();
+							const owned = [0.1, 0.5, 0.9].every((fx) =>
+								[1, box.height / 2, box.height - 1].every((dy) =>
+									button.contains(document.elementFromPoint(box.left + box.width * fx, box.top + dy)),
+								),
+							);
+							return { height: box.height, owned };
+						});
+					});
+					expect(targets).toEqual(Array.from({ length: 4 }, () => ({ height: 32, owned: true })));
+					expect(pageErrors).toEqual([]);
+				} finally {
+					await context.close();
+				}
+			});
+		}
+	}
 });
 
 const BAR_WIDTHS = [390, 375, 361, 360, 359, 320] as const;
