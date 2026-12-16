@@ -16,6 +16,7 @@ import { useState } from "react";
 import { ButtonLoading } from "@/components/brand/button-loading";
 import { useIsMobile } from "@/hooks/use-mobile";
 import { useWalletSession } from "@/hooks/wallet/use-wallet-session";
+import { cn } from "@/lib/cn";
 import { formatExchangeActionError } from "@/lib/errors/format";
 import { LocalizedActionError } from "@/lib/errors/localized-action-error";
 import { useNumberFormat } from "@/lib/format";
@@ -43,6 +44,9 @@ const otherTabMessage = msg`A trading connection is already being established in
 const unsupportedCoordinationMessage = msg`This browser cannot safely coordinate the trading connection across tabs. Use a supported browser.`;
 const connectionFallbackMessage = msg`Connection could not be established.`;
 const resetFailureMessage = msg`Trading connection could not be reset.`;
+
+const MISSING_REASON_CLASS = "block rounded-8 bg-warning-soft px-3 py-2 text-xs leading-5 text-warning";
+const ERROR_CLASS = "text-xs leading-4 text-error";
 
 export function EstablishConnectionModal({ onClose, onConnected }: Props) {
 	const { _ } = useLingui();
@@ -81,6 +85,8 @@ export function EstablishConnectionModal({ onClose, onConnected }: Props) {
 	const resetErrorMessage = resetError
 		? formatExchangeActionError(resetError, _(resetFailureMessage), (descriptor) => _(descriptor), numberFormat)
 		: null;
+	const visibleErrorMessage = resetErrorMessage ?? errorMessage;
+	const showsResetEntry = !isResetConfirmationOpen && resetConfirmationContext !== null;
 	let connectButtonLabel = <Trans>Establish Connection</Trans>;
 	if (status === "approving_agent") {
 		connectButtonLabel = walletIntent === "embedded" ? <Trans>Connecting...</Trans> : <Trans>Confirm in wallet</Trans>;
@@ -140,7 +146,7 @@ export function EstablishConnectionModal({ onClose, onConnected }: Props) {
 			showHandle={false}
 			presentation={isMobile ? "drawer" : "modal"}
 			layer="blocking"
-			className="max-h-[calc(100dvh-1rem)] !shadow-none min-[1001px]:max-w-[32.5rem]"
+			className="flex flex-col max-h-[calc(100dvh-1rem)] !shadow-none min-[1001px]:max-w-[32.5rem] min-[1001px]:[@media(height<40rem)]:h-[min(22rem,100dvh-3rem)]"
 		>
 			<ModalHeader divider={false} className="ps-6 pe-14 pt-5 pb-2">
 				<ModalTitle className="text-xl font-normal leading-7">
@@ -158,46 +164,46 @@ export function EstablishConnectionModal({ onClose, onConnected }: Props) {
 
 			{isResetConfirmationOpen && resetErrorMessage ? (
 				<ModalContent className="px-6 pt-0 pb-4">
-					<p role="alert" className="text-xs leading-4 text-error">
+					<p role="alert" className={ERROR_CLASS}>
 						{resetErrorMessage}
 					</p>
 				</ModalContent>
 			) : null}
 			{isResetConfirmationOpen ? null : (
-				<ModalContent className="space-y-4 px-6 pt-0 pb-4">
-					<p className="text-sm leading-5 text-fg-muted">
-						<Trans>
-							This gas-free signature creates a dedicated API wallet for fast trading. It cannot withdraw funds.
-						</Trans>
-					</p>
-					<Checkbox
-						size="lg"
-						checked={persistConnection}
-						disabled={isBusy}
-						onCheckedChange={handlePersistConnectionChange}
-						description={
-							<Trans>Stored only in this browser profile; other browsers and devices stay disconnected.</Trans>
-						}
-						label={
-							<span className="text-sm leading-5 text-fg-muted">
-								<Trans>Stay Connected</Trans>
-							</span>
-						}
-					/>
-					{missingReasonMessage ? (
-						<output className="block rounded-8 bg-warning-soft px-3 py-2 text-xs leading-5 text-warning">
-							{missingReasonMessage}
-						</output>
-					) : null}
-					{(resetErrorMessage ?? errorMessage) ? (
-						<p role="alert" className="text-xs leading-4 text-error">
-							{resetErrorMessage ?? errorMessage}
+				<>
+					<ModalContent className="min-h-10 flex-auto overflow-y-auto space-y-4 px-6 pt-0 pb-4">
+						{visibleErrorMessage ? (
+							<p ref={showConnectionError} role="alert" className={ERROR_CLASS}>
+								{visibleErrorMessage}
+							</p>
+						) : null}
+						<p className="text-sm leading-5 text-fg-muted">
+							<Trans>
+								This gas-free signature creates a dedicated API wallet for fast trading. It cannot withdraw funds.
+							</Trans>
 						</p>
-					) : null}
-				</ModalContent>
+						{missingReasonMessage ? <output className={MISSING_REASON_CLASS}>{missingReasonMessage}</output> : null}
+					</ModalContent>
+					<div className="shrink-0 px-6 pb-4">
+						<Checkbox
+							size="lg"
+							checked={persistConnection}
+							disabled={isBusy}
+							onCheckedChange={handlePersistConnectionChange}
+							description={
+								<Trans>Stored only in this browser profile; other browsers and devices stay disconnected.</Trans>
+							}
+							label={
+								<span className="text-sm leading-5 text-fg-muted">
+									<Trans>Stay Connected</Trans>
+								</span>
+							}
+						/>
+					</div>
+				</>
 			)}
 
-			<ModalFooter className="flex-col gap-2 px-6 pt-0 pb-5">
+			<ModalFooter className="shrink-0 flex-col gap-2 px-6 pt-0 pb-5">
 				{isResetConfirmationOpen ? (
 					<>
 						<Button
@@ -224,7 +230,8 @@ export function EstablishConnectionModal({ onClose, onConnected }: Props) {
 						</Button>
 					</>
 				) : null}
-				{!isResetConfirmationOpen && resetConfirmationContext ? (
+				{!isResetConfirmationOpen && !showsResetEntry && <div aria-hidden="true" className="h-10 shrink-0" />}
+				{showsResetEntry ? (
 					<Button
 						type="button"
 						variant="outline"
@@ -244,6 +251,17 @@ export function EstablishConnectionModal({ onClose, onConnected }: Props) {
 						{connectButtonLabel}
 					</Button>
 				)}
+				<CenteredGrowthBalance
+					centered={!isMobile}
+					messages={
+						isResetConfirmationOpen
+							? [{ className: ERROR_CLASS, text: resetErrorMessage }]
+							: [
+									{ className: MISSING_REASON_CLASS, text: missingReasonMessage },
+									{ className: ERROR_CLASS, text: visibleErrorMessage },
+								]
+					}
+				/>
 			</ModalFooter>
 		</AdaptiveModal>
 	);
@@ -294,4 +312,39 @@ function getConnectionErrorMessage(
 	}
 
 	return null;
+}
+
+// Keep the error visible even if a short dialog was scrolled to the previous notice.
+function showConnectionError(node: HTMLParagraphElement | null) {
+	if (node?.parentElement) node.parentElement.scrollTop = 0;
+}
+
+interface GrowthBalanceMessage {
+	className: string;
+	text: string | null;
+}
+
+function CenteredGrowthBalance({
+	centered,
+	messages,
+}: {
+	centered: boolean;
+	messages: readonly GrowthBalanceMessage[];
+}) {
+	const shown = messages.filter((message) => message.text);
+	if (!centered || shown.length === 0) return null;
+	return (
+		<div
+			aria-hidden="true"
+			inert
+			data-slot="establish-connection-growth-balance"
+			className="invisible -mt-2 flex flex-col [@media(height<40rem)]:hidden"
+		>
+			{shown.map((message) => (
+				<p key={message.className} className={cn("mt-4", message.className)}>
+					{message.text}
+				</p>
+			))}
+		</div>
+	);
 }

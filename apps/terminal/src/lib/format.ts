@@ -607,9 +607,11 @@ const POP_DIRECTIONAL_ISOLATE = "\u2069";
 const WHITESPACE_PATTERN = /\s/u;
 
 /**
- * A number grouped with spaces ("10 000 000") splits into separate digit runs in a right-to-left
- * sentence, and the bidirectional algorithm lays those runs out from right to left ("000 000 10").
- * Commas and points join the runs, so only a number that contains whitespace is isolated.
+ * The setting groups with a no-break space, which keeps the digits in one run (rule 14 of
+ * `docs/number-format-setting.md`), but a number placed inside a translated sentence can still take
+ * its currency sign or unit from the Arabic text around it. A number that contains whitespace, the
+ * no-break space included, is isolated so it reads as its own left-to-right segment; commas and
+ * points are left alone, as before.
  */
 function isolateSpacedNumber(text: string): string {
 	return WHITESPACE_PATTERN.test(text) ? `${LEFT_TO_RIGHT_ISOLATE}${text}${POP_DIRECTIONAL_ISOLATE}` : text;

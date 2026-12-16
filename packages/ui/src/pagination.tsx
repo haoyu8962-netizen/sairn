@@ -31,7 +31,7 @@ const arrowIconSizes: Record<string, number> = {
 const pageButtonVariants = cva(
 	[
 		"inline-flex items-center justify-center rounded-8",
-		"relative before:absolute before:-inset-2 before:content-['']",
+		"relative before:absolute before:-inset-y-2 before:-inset-x-1 before:content-['']",
 		"text-xs font-normal text-fg-muted tabular-nums",
 		"cursor-pointer select-none",
 		"transition-colors duration-150",
@@ -161,6 +161,7 @@ const Pagination = React.forwardRef<HTMLElement, PaginationProps>(
 					{...props}
 				>
 					<button
+						type="button"
 						onClick={() => handlePageChange(currentPage - 1)}
 						disabled={isFirstPage}
 						data-disabled={isFirstPage ? "" : undefined}
@@ -177,6 +178,7 @@ const Pagination = React.forwardRef<HTMLElement, PaginationProps>(
 						)}
 					</span>
 					<button
+						type="button"
 						onClick={() => handlePageChange(currentPage + 1)}
 						disabled={isLastPage}
 						data-disabled={isLastPage ? "" : undefined}
@@ -203,6 +205,7 @@ const Pagination = React.forwardRef<HTMLElement, PaginationProps>(
 			>
 				<div className="flex items-center gap-2">
 					<button
+						type="button"
 						onClick={() => handlePageChange(currentPage - 1)}
 						disabled={isFirstPage}
 						data-disabled={isFirstPage ? "" : undefined}
@@ -226,6 +229,7 @@ const Pagination = React.forwardRef<HTMLElement, PaginationProps>(
 							</span>
 						) : (
 							<button
+								type="button"
 								key={page}
 								onClick={() => handlePageChange(page)}
 								aria-label={getPageLabel(page)}
@@ -238,6 +242,7 @@ const Pagination = React.forwardRef<HTMLElement, PaginationProps>(
 					)}
 
 					<button
+						type="button"
 						onClick={() => handlePageChange(currentPage + 1)}
 						disabled={isLastPage}
 						data-disabled={isLastPage ? "" : undefined}

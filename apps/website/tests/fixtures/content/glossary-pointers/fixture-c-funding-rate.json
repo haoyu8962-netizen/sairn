@@ -1,0 +1,15 @@
+{
+	"target": "learn/fixture-c-other",
+	"anchor": "funding",
+	"names": {
+		"en": [
+			"funding rate"
+		],
+		"ja": [
+			"資金調達率"
+		],
+		"zh-Hans": [
+			"资金费率"
+		]
+	}
+}

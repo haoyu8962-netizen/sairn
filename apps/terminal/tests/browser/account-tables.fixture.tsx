@@ -1,6 +1,7 @@
 import { i18n } from "@lingui/core";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { createMemoryHistory, createRootRoute, createRouter, RouterProvider } from "@tanstack/react-router";
+import { useLayoutEffect } from "react";
 import { Responsive, useContainerWidth } from "react-grid-layout";
 import { useDesktopGridLayout } from "@/components/trade/layout/use-desktop-grid-layout";
 import { MobilePositionsView } from "@/components/trade/mobile/mobile-positions-view";
@@ -23,7 +24,7 @@ import { messages as vi } from "@/locales/vi/messages.po";
 import { messages as zh } from "@/locales/zh/messages.po";
 import { messages as zhTW } from "@/locales/zh-TW/messages.po";
 import { BaseUiDirectionProvider } from "@/providers/base-ui-direction";
-import "react-grid-layout/css/styles.css";
+import { useSetTheme } from "@/stores/use-global-settings-store";
 import "./account-tables.css";
 
 const catalogs = { en, zh, "zh-TW": zhTW, ja, ko, vi, id, hi, es, pt, fr, tr, ru, ar };
@@ -86,7 +87,15 @@ if (!Object.hasOwn(catalogs, locale)) throw new Error(`Fixture has no catalog fo
 i18n.loadAndActivate({ locale, messages: catalogs[locale as keyof typeof catalogs] });
 document.documentElement.lang = locale;
 document.documentElement.dir = locale === "ar" ? "rtl" : "ltr";
-document.documentElement.classList.toggle("dark", params.get("theme") !== "light");
+const theme = params.get("theme") === "light" ? "light" : "dark";
+
+/** Sets the theme through the real settings store, whose document sync owns the root class. */
+function FixtureTheme() {
+	const setTheme = useSetTheme();
+	useLayoutEffect(() => setTheme(theme), [setTheme]);
+	return null;
+}
+
 const router = createRouter({
 	routeTree: createRootRoute({ component: Fixture }),
 	history: createMemoryHistory({ initialEntries: ["/"] }),
@@ -95,6 +104,7 @@ const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false,
 createI18nRoot(root).render(
 	<BaseUiDirectionProvider>
 		<QueryClientProvider client={queryClient}>
+			<FixtureTheme />
 			<RouterProvider router={router} />
 		</QueryClientProvider>
 	</BaseUiDirectionProvider>,

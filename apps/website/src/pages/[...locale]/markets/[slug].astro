@@ -1,0 +1,46 @@
+---
+import Base from "@/layouts/Base.astro";
+import Nav from "@/components/Nav.astro";
+import Footer from "@/components/Footer.astro";
+import MarketPage from "@/components/MarketPage.astro";
+import MarketMigrationNotice from "@/components/MarketMigrationNotice.astro";
+import { getSiteCatalog } from "@/lib/markets/site-qa";
+import { assertMarketStructureCurrent } from "@/lib/markets/structure";
+import { generatedPages, localeParam, viewContext } from "@/lib/markets/routes";
+import { marketPageView, noticeView } from "@/lib/markets/views";
+import { fixturesEnabled } from "@/lib/publication/site";
+import type { ResolvedPage } from "@/lib/publication/types";
+
+export async function getStaticPaths() {
+	const catalog = await getSiteCatalog(fixturesEnabled());
+	const pages = await generatedPages((page) => page.type === "market" && catalog.byKey.has(page.key));
+	return pages.map((page) => ({
+		params: { locale: localeParam(page.locale), slug: page.key.slice("markets/".length) },
+		props: { page },
+	}));
+}
+
+interface Props {
+	page: ResolvedPage;
+}
+
+assertMarketStructureCurrent();
+const { page } = Astro.props;
+const context = await viewContext(page.locale);
+const notice = page.status === "notice" && page.target ? noticeView(context, page.key, page.target) : null;
+const view = notice ? null : marketPageView(context, page.coin as string);
+---
+
+{notice ? (
+	<Base title={notice.title} description={notice.title} path={notice.path} locale={page.locale} pageKey={page.key} noIndex>
+		<Nav locale={page.locale} pageType="markets" />
+		<MarketMigrationNotice view={notice} />
+		<Footer locale={page.locale} />
+	</Base>
+) : view && (
+	<Base title={view.title} description={view.description} path={view.path} locale={page.locale} pageKey={page.key} jsonLd={view.jsonLd}>
+		<Nav locale={page.locale} pageType="markets" />
+		<MarketPage view={view} />
+		<Footer locale={page.locale} />
+	</Base>
+)}

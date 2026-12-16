@@ -52,10 +52,12 @@ interface Props {
 }
 
 const MOBILE_POSITION_HEADER_GRID_CLASS =
-	"grid-cols-[minmax(min-content,1fr)_minmax(min-content,1fr)_16px] items-start gap-x-2.5 gap-y-2.5 px-3.5 py-[11px] [&>svg]:col-start-3 [&>svg]:row-span-2 [&>svg]:row-start-1 [&>svg]:self-center @position-card-one-row/position-card:grid-cols-[minmax(min-content,1fr)_minmax(min-content,1fr)_minmax(min-content,1.25fr)_16px] @position-card-one-row/position-card:gap-x-2 @position-card-one-row/position-card:[&>svg]:col-start-4 @position-card-one-row/position-card:[&>svg]:row-span-1";
+	"flex flex-wrap items-start gap-x-2.5 gap-y-2.5 ps-3.5 pe-10 py-[11px] [&>svg]:absolute [&>svg]:end-3.5 [&>svg]:top-1/2 [&>svg]:-translate-y-1/2 @position-card-one-row/position-card:gap-x-2 @position-card-one-row/position-card:pe-9.5";
+
+const MOBILE_POSITION_COLUMN_CLASS = "min-w-min basis-0 grow";
 
 const MOBILE_POSITION_PNL_COLUMN_CLASS =
-	"col-span-2 flex items-center gap-1 ps-2.5 @position-card-one-row/position-card:col-span-1 @position-card-one-row/position-card:ps-0";
+	"flex min-w-min basis-full items-center gap-1 ps-2.5 @position-card-one-row/position-card:basis-0 @position-card-one-row/position-card:grow-[1.25] @position-card-one-row/position-card:ps-0";
 
 interface PositionMetricProps {
 	className?: string;
@@ -357,7 +359,7 @@ export function MobilePositionCard({
 				onToggle={handleToggleDetails}
 				className={MOBILE_POSITION_HEADER_GRID_CLASS}
 			>
-				<div data-position-column="market" className="flex items-center gap-[7px]">
+				<div data-position-column="market" className={cn("flex items-center gap-[7px]", MOBILE_POSITION_COLUMN_CLASS)}>
 					<span
 						aria-hidden="true"
 						className={cn(
@@ -410,7 +412,7 @@ export function MobilePositionCard({
 						</button>
 					</div>
 				</div>
-				<div data-position-column="size">
+				<div data-position-column="size" className={MOBILE_POSITION_COLUMN_CLASS}>
 					<div className="break-words text-3xs leading-[14px] whitespace-normal text-market-close-subtle">{t`Size`}</div>
 					<div className="text-xs font-semibold leading-[17px] tabular-nums text-market-close-fg" title={sizeDisplay}>
 						<bdi dir="ltr">

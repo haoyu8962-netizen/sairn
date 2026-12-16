@@ -629,3 +629,851 @@ for (const width of [375, 393, 1001, 1363]) {
 		expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
 	});
 }
+
+const FUNDS_STATE_VIEWPORTS = [
+	{ width: 1363, height: 852, touch: false },
+	{ width: 393, height: 852, touch: true },
+	{ width: 390, height: 844, touch: true },
+	{ width: 320, height: 568, touch: true },
+	{ width: 568, height: 320, touch: true },
+	{ width: 667, height: 375, touch: true },
+];
+
+async function readControlBoxesOnce(page: Page, names: string[]) {
+	const dialog = page.getByRole("dialog");
+	const boxes: Record<string, { x: number; y: number; width: number; height: number } | null> = {};
+	for (const name of names) boxes[name] = await dialog.getByRole("button", { name, exact: true }).boundingBox();
+	return boxes;
+}
+
+async function readControlBoxes(page: Page, names: string[]) {
+	await page.getByRole("dialog").evaluate((dialog) => {
+		for (const node of [dialog, ...dialog.querySelectorAll("*")]) if (node.scrollTop > 0) node.scrollTop = 0;
+	});
+	let previous = JSON.stringify(await readControlBoxesOnce(page, names));
+	for (let attempt = 0; attempt < 40; attempt += 1) {
+		await page.waitForTimeout(100);
+		const current = JSON.stringify(await readControlBoxesOnce(page, names));
+		if (current === previous) return JSON.parse(current) as Awaited<ReturnType<typeof readControlBoxesOnce>>;
+		previous = current;
+	}
+	throw new Error("dialog controls did not settle");
+}
+
+async function scriptClick(page: Page, name: string) {
+	await page.evaluate((label) => {
+		const button = [...document.querySelectorAll("button")].find((node) => node.textContent?.trim() === label);
+		if (!button) throw new Error(`missing fixture control ${label}`);
+		button.click();
+	}, name);
+}
+
+for (const viewport of FUNDS_STATE_VIEWPORTS) {
+	test(`keeps Withdraw and Deposit controls in place across data and address states at ${viewport.width}x${viewport.height}`, async ({
+		browser,
+	}) => {
+		test.setTimeout(90_000);
+		const context = await browser.newContext({
+			baseURL: test.info().project.use.baseURL,
+			viewport: { width: viewport.width, height: viewport.height },
+			hasTouch: viewport.touch,
+		});
+		const page = await context.newPage();
+		try {
+			await page.goto("/account-actions.html?surface=funds");
+			await page.getByRole("button", { name: "Open withdraw", exact: true }).click();
+			const dialog = page.getByRole("dialog");
+			await expect(dialog.getByRole("heading", { name: "Withdraw USDC to Arbitrum" })).toBeVisible();
+			await dialog.getByLabel("Amount", { exact: true }).fill("2.50");
+			const withdrawControls = ["Withdraw to Arbitrum", "Close"];
+			const readyWithdraw = await readControlBoxes(page, withdrawControls);
+			await scriptClick(page, "Toggle data");
+			await expect(dialog.getByRole("button", { name: "Retry", exact: true })).toBeVisible();
+			expect(await readControlBoxes(page, withdrawControls)).toEqual(readyWithdraw);
+			await scriptClick(page, "Toggle data");
+			await expect(dialog.getByRole("button", { name: "Retry", exact: true })).toHaveCount(0);
+			expect(await readControlBoxes(page, withdrawControls)).toEqual(readyWithdraw);
+			await dialog.getByRole("button", { name: "Close", exact: true }).click();
+
+			await page.getByRole("button", { name: "Open deposit", exact: true }).click();
+			await expect(dialog.locator('[data-address-state="ready"]')).toBeVisible();
+			const depositControls = ["Done", "Close"];
+			const readyDeposit = await readControlBoxes(page, depositControls);
+			await scriptClick(page, "Toggle address error");
+			await expect(dialog.locator('[data-address-state="pending"]')).toBeVisible();
+			expect(await readControlBoxes(page, depositControls)).toEqual(readyDeposit);
+			await dialog.getByRole("button", { name: "Retry", exact: true }).click();
+			await expect(dialog.locator('[data-address-state="ready"]')).toBeVisible();
+			expect(await readControlBoxes(page, depositControls)).toEqual(readyDeposit);
+		} finally {
+			await context.close();
+		}
+	});
+}
+
+for (const viewport of FUNDS_STATE_VIEWPORTS) {
+	for (const theme of ["light", "dark"] as const) {
+		test(`keeps every Withdraw amount clear of its Max label in ${theme} at ${viewport.width}x${viewport.height}`, async ({
+			page,
+		}) => {
+			test.setTimeout(120_000);
+			await page.setViewportSize({ width: viewport.width, height: viewport.height });
+			await page.goto("/account-actions.html?surface=funds");
+			await page.getByRole("button", { name: `Theme ${theme}`, exact: true }).click();
+			for (const largeMax of [false, true]) {
+				if (largeMax) await page.getByRole("button", { name: "Toggle large max", exact: true }).click();
+				await page.getByRole("button", { name: "Open withdraw", exact: true }).click();
+				const dialog = page.getByRole("dialog");
+				const input = dialog.getByLabel("Amount", { exact: true });
+				for (let digits = 1; digits <= 15; digits += 1) {
+					const value = `${"9876543210123456".slice(0, digits)}.12`;
+					await input.fill(value);
+					const reading = await input.evaluate((node) => {
+						const field = node as HTMLInputElement;
+						const wrapper = field.parentElement as HTMLElement;
+						const max = wrapper.querySelector("button") as HTMLElement;
+						const style = getComputedStyle(field);
+						const context = document.createElement("canvas").getContext("2d") as CanvasRenderingContext2D;
+						context.font = `${style.fontWeight} ${style.fontSize} ${style.fontFamily}`;
+						const rect = field.getBoundingClientRect();
+						const contentLeft =
+							rect.left + Number.parseFloat(style.borderLeftWidth) + Number.parseFloat(style.paddingLeft);
+						const contentRight =
+							rect.right - Number.parseFloat(style.borderRightWidth) - Number.parseFloat(style.paddingRight);
+						const range = document.createRange();
+						range.selectNodeContents(max);
+						const maxRect = range.getBoundingClientRect();
+						const dialogRect = (field.closest('[role="dialog"]') as HTMLElement).getBoundingClientRect();
+						return {
+							layout: wrapper.dataset.suffixLayout,
+							textWidth: context.measureText(field.value).width,
+							contentWidth: contentRight - contentLeft,
+							textBoxOverlapsMax:
+								rect.bottom > maxRect.top && rect.top < maxRect.bottom && contentRight > maxRect.left - 0.5,
+							maxInsideDialog: maxRect.right <= dialogRect.right && maxRect.left >= dialogRect.left,
+						};
+					});
+					expect(reading.textBoxOverlapsMax, `${value} ${reading.layout}`).toBe(false);
+					expect(reading.maxInsideDialog, value).toBe(true);
+					if (digits <= 9)
+						expect(reading.textWidth, `${value} ${reading.layout}`).toBeLessThanOrEqual(reading.contentWidth + 0.5);
+				}
+				await dialog.getByRole("button", { name: "Close", exact: true }).click();
+			}
+		});
+	}
+}
+
+async function collectSuffixFrames(page: Page) {
+	await page.addInitScript(() => {
+		const frames: Array<{ label: string; layout: string; overlap: boolean; maxRight: number }> = [];
+		Object.assign(window, { suffixFrames: frames });
+		function sample() {
+			const input = document.querySelector<HTMLInputElement>('[role="dialog"] [data-suffix-layout] input');
+			const field = input?.parentElement;
+			const max = field?.querySelector("button");
+			if (input && field && max) {
+				const inputBox = input.getBoundingClientRect();
+				const style = getComputedStyle(input);
+				const range = document.createRange();
+				range.selectNodeContents(max);
+				const maxBox = range.getBoundingClientRect();
+				const contentRight =
+					inputBox.right - Number.parseFloat(style.borderRightWidth) - Number.parseFloat(style.paddingRight);
+				const sameRow = inputBox.bottom > maxBox.top && inputBox.top < maxBox.bottom;
+				frames.push({
+					label: max.textContent ?? "",
+					layout: field.dataset.suffixLayout ?? "",
+					overlap: sameRow && contentRight > maxBox.left + 0.5,
+					maxRight: Math.round(max.getBoundingClientRect().right * 100) / 100,
+				});
+			}
+			requestAnimationFrame(sample);
+		}
+		requestAnimationFrame(sample);
+	});
+}
+
+for (const viewport of [
+	{ width: 320, height: 850 },
+	{ width: 390, height: 844 },
+	{ width: 1363, height: 852 },
+]) {
+	test(`keeps the Withdraw Max label clear of the amount in every frame of a short-long-short round trip and a language switch at ${viewport.width}px`, async ({
+		page,
+	}) => {
+		test.setTimeout(120_000);
+		await collectSuffixFrames(page);
+		await page.setViewportSize(viewport);
+		await page.goto("/account-actions.html?surface=funds");
+		const cdp = await page.context().newCDPSession(page);
+		await cdp.send("Emulation.setCPUThrottlingRate", { rate: 6 });
+		for (const locale of ["English", "العربية"]) {
+			await page.getByRole("button", { name: locale, exact: true }).click();
+			await page.getByRole("button", { name: "Open withdraw", exact: true }).click();
+			const dialog = page.getByRole("dialog");
+			const input = dialog.locator('[data-suffix-layout] input');
+			await input.fill("987654321012345.12");
+			await page.evaluate(() =>
+				Promise.all(document.getAnimations().map((animation) => animation.finished.catch(() => undefined))),
+			);
+			const read = () =>
+				input.evaluate((node) => {
+					const field = node.parentElement as HTMLElement;
+					const max = field.querySelector("button") as HTMLElement;
+					return {
+						label: max.textContent ?? "",
+						layout: field.dataset.suffixLayout,
+						padding: getComputedStyle(node).paddingRight,
+						maxRight: Math.round(max.getBoundingClientRect().right * 100) / 100,
+					};
+				});
+			let short = await read();
+			await expect
+				.poll(async () => {
+					const next = await read();
+					const settled = JSON.stringify(next) === JSON.stringify(short);
+					short = next;
+					return settled;
+				})
+				.toBe(true);
+			await scriptClick(page, "Toggle large max");
+			await expect.poll(async () => (await read()).label).toContain("123");
+			let long = await read();
+			await expect
+				.poll(async () => {
+					const next = await read();
+					const settled = JSON.stringify(next) === JSON.stringify(long);
+					long = next;
+					return settled;
+				})
+				.toBe(true);
+			expect(long.maxRight).toBe(short.maxRight);
+			await scriptClick(page, "Toggle large max");
+			await expect.poll(read).toEqual(short);
+			await scriptClick(page, "Toggle large max");
+			await expect.poll(read).toEqual(long);
+			await scriptClick(page, locale === "English" ? "العربية" : "English");
+			await scriptClick(page, locale === "English" ? "English" : "العربية");
+			await expect.poll(read).toEqual(long);
+			await scriptClick(page, "Toggle large max");
+			await expect.poll(read).toEqual(short);
+			await dialog.getByRole("button", { name: locale === "English" ? "Close" : "إغلاق", exact: true }).click();
+			if (viewport.width === 320 && locale === "العربية") expect(long.layout).toBe("stacked");
+			expect(short.layout).toBe("inline");
+		}
+		const frames = await page.evaluate(
+			() => (window as unknown as { suffixFrames: Array<{ overlap: boolean }> }).suffixFrames,
+		);
+		expect(frames.length).toBeGreaterThan(20);
+		expect(frames.filter((frame) => frame.overlap)).toEqual([]);
+	});
+}
+
+for (const viewport of [
+	{ width: 320, height: 700 },
+	{ width: 375, height: 700 },
+	{ width: 390, height: 844 },
+	{ width: 1363, height: 852 },
+]) {
+	for (const locale of ["English", "العربية"]) {
+		test(`keeps the close-size slider and field in place while a long symbol replaces a short one during a drag in ${locale} at ${viewport.width}px`, async ({
+			page,
+		}) => {
+			await page.setViewportSize(viewport);
+			await page.goto("/account-actions.html?surface=suffix");
+			await page.getByRole("button", { name: locale, exact: true }).click();
+			const section = page.getByTestId("fixture-close-sizing");
+			const slider = section.getByRole("slider");
+			const sizeInput = section.locator("input").first();
+			const read = () =>
+				sizeInput.evaluate((node) => {
+					const field = node.parentElement as HTMLElement;
+					const suffix = field.querySelector("span") as HTMLElement;
+					const fieldBox = field.getBoundingClientRect();
+					const suffixBox = suffix.getBoundingClientRect();
+					return {
+						fieldHeight: fieldBox.height,
+						layout: field.dataset.suffixLayout,
+						suffixInside: suffixBox.left >= fieldBox.left - 0.5 && suffixBox.right <= fieldBox.right + 0.5,
+					};
+				});
+			const before = await read();
+			const sliderBefore = await slider.boundingBox();
+			if (!sliderBefore) throw new Error("missing slider");
+			await page.mouse.move(sliderBefore.x + sliderBefore.width / 2, sliderBefore.y + sliderBefore.height / 2);
+			await page.mouse.down();
+			await scriptClick(page, "Toggle long symbol");
+			await expect.poll(async () => (await read()).layout).toBe("inline");
+			const during = await read();
+			expect(await slider.boundingBox()).toEqual(sliderBefore);
+			await scriptClick(page, "Toggle long symbol");
+			expect(await slider.boundingBox()).toEqual(sliderBefore);
+			await page.mouse.up();
+			expect(during.fieldHeight).toBe(before.fieldHeight);
+			expect(during.suffixInside).toBe(true);
+			expect(before.suffixInside).toBe(true);
+		});
+	}
+}
+
+for (const locale of ["English", "العربية"]) {
+	test(`focuses the close-size input from a press on its unit, short, clipped and short again, in ${locale} at 320px`, async ({
+		page,
+	}) => {
+		await page.setViewportSize({ width: 320, height: 700 });
+		await page.goto("/account-actions.html?surface=suffix");
+		await page.getByRole("button", { name: locale, exact: true }).click();
+		const sizeInput = page.getByTestId("fixture-close-sizing").locator("input").first();
+		const suffix = sizeInput.locator("xpath=following-sibling::span[1]");
+		const results: Array<{ title: string; focused: boolean }> = [];
+		for (const long of [false, true, false]) {
+			if (long !== (await suffix.textContent())?.includes("VERY-LONG")) await scriptClick(page, "Toggle long symbol");
+			await expect.poll(async () => (await suffix.getAttribute("title")) ?? "").toMatch(long ? /VERY-LONG/ : /^$/);
+			await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
+			const box = await suffix.boundingBox();
+			if (!box) throw new Error("missing suffix");
+			await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
+			results.push({
+				title: await suffix.getAttribute("title").then((title) => title ?? ""),
+				focused: await sizeInput.evaluate((node) => document.activeElement === node),
+			});
+		}
+		expect(results.map((result) => result.focused)).toEqual([true, true, true]);
+		expect(results[1].title).toContain("VERY-LONG");
+	});
+}
+
+const UNIT_FOCUS_TARGETS = ["input", "unclipped unit", "clipped unit"] as const;
+type UnitFocusTarget = (typeof UNIT_FOCUS_TARGETS)[number];
+
+function unitField(page: Page, state: string) {
+	const input = page.locator(`[data-unit-state="${state}"] input`);
+	return { input, unit: input.locator("xpath=following-sibling::span[1]") };
+}
+
+async function setLongUnit(page: Page, long: boolean) {
+	const { unit } = unitField(page, "editable");
+	if (long !== (await unit.textContent())?.includes("VERY-LONG")) await scriptClick(page, "Toggle long symbol");
+	await expect.poll(async () => (await unit.getAttribute("title")) ?? "").toMatch(long ? /VERY-LONG/ : /^$/);
+}
+
+/** Where a press on a target lands: the input's left part, or the unit's centre. */
+async function targetPoint(page: Page, state: string, target: UnitFocusTarget) {
+	const field = unitField(page, state);
+	const box = await (target === "input" ? field.input : field.unit).boundingBox();
+	if (!box) throw new Error(`missing ${state} ${target}`);
+	return target === "input"
+		? { x: box.x + 20, y: box.y + box.height / 2 }
+		: { x: box.x + box.width / 2, y: box.y + box.height / 2 };
+}
+
+/**
+ * Focuses the anchor button, presses the point (the pointer, or a tap) and reports what the press hit at that moment,
+ * whether the field's input took focus and where focus ended.
+ */
+async function pressAt(page: Page, state: string, point: { x: number; y: number }, input: "mouse" | "touch" = "mouse") {
+	await page.getByRole("button", { name: "Toggle label", exact: true }).focus();
+	const hit = await page.evaluate(
+		({ state, x, y }) => {
+			const node = document.elementFromPoint(x, y);
+			const field = document.querySelector(`[data-unit-state="${state}"]`);
+			return { inField: node != null && field != null && field.contains(node), tag: node?.tagName ?? "" };
+		},
+		{ state, ...point },
+	);
+	if (input === "touch") await page.touchscreen.tap(point.x, point.y);
+	else await page.mouse.click(point.x, point.y);
+	const after = await page.evaluate((state) => {
+		const field = document.querySelector<HTMLInputElement>(`[data-unit-state="${state}"] input`);
+		const active = document.activeElement;
+		return {
+			focused: field != null && active === field,
+			active: active ? `${active.tagName}:${active.getAttribute("aria-label") ?? ""}` : "",
+			value: field?.value ?? "",
+		};
+	}, state);
+	return { ...hit, ...after };
+}
+
+type PressReading = Awaited<ReturnType<typeof pressAt>>;
+
+/** A field outside a dialog: input, unclipped unit, clipped unit. */
+async function readFieldRow(page: Page, state: string) {
+	const row: Record<string, PressReading> = {};
+	for (const target of UNIT_FOCUS_TARGETS) {
+		await setLongUnit(page, target === "clipped unit");
+		row[target] = await pressAt(page, state, await targetPoint(page, state, target));
+	}
+	return row;
+}
+
+interface PressEvidence {
+	popupMounted: boolean;
+	popupEnding: boolean;
+	fieldMounted: boolean;
+	withinField: boolean;
+	inPopup: boolean;
+	inField: boolean;
+	inBody: boolean;
+	target: string;
+	value: string;
+}
+
+/**
+ * Records, in the capture phase of the real `pointerdown`, what the press met at that instant: whether the dialog and
+ * the field are still mounted, whether the dialog carries its exit marker, whether the press point lies inside the
+ * field's geometry at that moment, which node was hit and the input's value then.
+ */
+async function recordPressEvidence(page: Page, state: string) {
+	await page.evaluate((state) => {
+		const host = window as unknown as {
+			unitPressEvidence: PressEvidence | null;
+			unitPressState: string;
+			unitPressListening?: boolean;
+		};
+		host.unitPressEvidence = null;
+		host.unitPressState = state;
+		if (host.unitPressListening) return;
+		host.unitPressListening = true;
+		window.addEventListener(
+			"pointerdown",
+			(event) => {
+				const popup = document.querySelector('[role="dialog"]');
+				const input = document.querySelector<HTMLInputElement>(`[data-unit-state="${host.unitPressState}"] input`);
+				const field = input?.parentElement ?? null;
+				const box = field?.getBoundingClientRect();
+				const target = event.target instanceof Element ? event.target : null;
+				host.unitPressEvidence = {
+					popupMounted: popup != null,
+					popupEnding: popup?.hasAttribute("data-ending-style") ?? false,
+					fieldMounted: input != null,
+					withinField:
+						box != null &&
+						event.clientX >= box.left &&
+						event.clientX <= box.right &&
+						event.clientY >= box.top &&
+						event.clientY <= box.bottom,
+					inPopup: popup != null && target != null && popup.contains(target),
+					inField: field != null && target != null && field.contains(target),
+					inBody: target != null && target !== document.documentElement && document.body.contains(target),
+					target: target
+						? `${target.tagName}${target.getAttribute("data-slot") ? `[data-slot=${target.getAttribute("data-slot")}]` : ""}${target.getAttribute("data-fixture-surface") ? `[data-fixture-surface=${target.getAttribute("data-fixture-surface")}]` : ""}${target.id ? `#${target.id}` : ""}.${[...target.classList].slice(0, 3).join(".")}`
+						: "",
+					value: input?.value ?? "",
+				};
+			},
+			{ capture: true },
+		);
+	}, state);
+}
+
+async function readPressEvidence(page: Page) {
+	return page.evaluate(() => (window as unknown as { unitPressEvidence: PressEvidence | null }).unitPressEvidence);
+}
+
+/** A field in a dialog, each target pressed during the dialog's exit transition (slowed through CDP). */
+async function readExitRow(page: Page, presentation: "modal" | "drawer") {
+	const cdp = await page.context().newCDPSession(page);
+	await cdp.send("Animation.enable");
+	const popup = page.locator('[role="dialog"]');
+	const row: Record<string, PressReading & { valueBefore: string; atPress: PressEvidence | null }> = {};
+	for (const target of UNIT_FOCUS_TARGETS) {
+		await setLongUnit(page, target === "clipped unit");
+		await cdp.send("Animation.setPlaybackRate", { playbackRate: 1 });
+		await page.getByRole("button", { name: `Open unit ${presentation === "modal" ? "dialog" : "drawer"}`, exact: true }).click();
+		await expect(popup).toBeVisible();
+		await expect(popup).not.toHaveAttribute("data-starting-style", "");
+		await page.evaluate(() =>
+			Promise.all(document.getAnimations().map((animation) => animation.finished.catch(() => undefined))),
+		);
+		await expect.poll(async () => (await unitField(page, presentation).unit.getAttribute("title")) ?? "").toMatch(
+			target === "clipped unit" ? /VERY-LONG/ : /^$/,
+		);
+		const point = await targetPoint(page, presentation, target);
+		await cdp.send("Animation.setPlaybackRate", { playbackRate: 0.005 });
+		await popup.getByRole("button", { name: "Close", exact: true }).click();
+		await expect(popup).toHaveAttribute("data-ending-style", "");
+		const valueBefore = await unitField(page, presentation).input.inputValue();
+		await recordPressEvidence(page, presentation);
+		const reading = await pressAt(page, presentation, point);
+		row[target] = { ...reading, valueBefore, atPress: await readPressEvidence(page) };
+		await cdp.send("Animation.setPlaybackRate", { playbackRate: 1 });
+		await expect(popup).toHaveCount(0);
+	}
+	return row;
+}
+
+function focusColumns(row: Record<string, { focused: boolean }>) {
+	return UNIT_FOCUS_TARGETS.map((target) => row[target].focused);
+}
+
+/** The fixture page's own background, which a press falls through to while the phone sheet stops pointer events. */
+const FIXTURE_CANVAS = "DIV.min-h-svh.bg-canvas.text-fg";
+
+/** Every press during an exit met the mounted, ending dialog and field, inside the field's geometry, with the value unchanged. */
+function expectExitPresses(row: Awaited<ReturnType<typeof readExitRow>>, label: string, hitsField: boolean) {
+	for (const [target, reading] of Object.entries(row)) {
+		const context = `${label} press on the ${target}`;
+		expect(reading.valueBefore, `${context}: value before`).toBe("0.1234");
+		expect(reading.value, `${context}: value after`).toBe("0.1234");
+		expect(reading.atPress, `${context}: evidence at the press`).toMatchObject({
+			popupMounted: true,
+			popupEnding: true,
+			fieldMounted: true,
+			withinField: true,
+			inPopup: hitsField,
+			inField: hitsField,
+			inBody: true,
+			value: "0.1234",
+		});
+		if (!hitsField) expect(reading.atPress?.target, `${context}: the page canvas behind the sheet`).toBe(FIXTURE_CANVAS);
+	}
+}
+
+test("gives a press on a clipped unit the focus result of a press on the input and on an unclipped unit in every state", async ({
+	page,
+}) => {
+	test.setTimeout(180_000);
+	await page.setViewportSize({ width: 320, height: 700 });
+	await page.goto("/account-actions.html?surface=suffix&part=unit-focus");
+	const table: Record<string, boolean[]> = {};
+	for (const state of ["editable", "read-only", "disabled", "inherited-disabled"]) {
+		const row = await readFieldRow(page, state);
+		for (const reading of Object.values(row)) expect(reading, `${state} press lands on the field`).toMatchObject({ inField: true, value: "0.1234" });
+		if (state.endsWith("disabled")) {
+			expect(row["clipped unit"].active, `${state} focus after a clipped unit`).toBe(row["unclipped unit"].active);
+		}
+		table[state] = focusColumns(row);
+	}
+	await page.setViewportSize({ width: 1363, height: 852 });
+	const modal = await readExitRow(page, "modal");
+	expectExitPresses(modal, "modal exit", true);
+	table["modal exit"] = focusColumns(modal);
+	await page.setViewportSize({ width: 320, height: 700 });
+	const drawer = await readExitRow(page, "drawer");
+	expectExitPresses(drawer, "drawer exit", false);
+	table["drawer exit"] = focusColumns(drawer);
+	const drawerTargets: Record<string, string[]> = { "drawer exit": Object.values(drawer).map((reading) => reading.atPress?.target ?? "") };
+	for (const [theme, width] of [
+		["light", 320],
+		["dark", 390],
+	] as const) {
+		await scriptClick(page, `Theme ${theme}`);
+		await expect(page.locator("html")).toHaveClass(new RegExp(`\\b${theme}\\b`));
+		await page.setViewportSize({ width, height: 700 });
+		const sample = await readExitRow(page, "drawer");
+		const label = `drawer exit ${theme} ${width}`;
+		expectExitPresses(sample, label, false);
+		table[label] = focusColumns(sample);
+		drawerTargets[label] = Object.values(sample).map((reading) => reading.atPress?.target ?? "");
+	}
+	test.info().annotations.push({ type: "unit-focus-table", description: JSON.stringify(table) });
+	test.info().annotations.push({ type: "drawer-exit-targets", description: JSON.stringify(drawerTargets) });
+	expect(table).toEqual({
+		editable: [true, true, true],
+		"read-only": [true, true, true],
+		disabled: [false, false, false],
+		"inherited-disabled": [false, false, false],
+		"modal exit": [true, true, true],
+		"drawer exit": [false, false, false],
+		"drawer exit light 320": [false, false, false],
+		"drawer exit dark 390": [false, false, false],
+	});
+});
+
+test("leaves focus where an unclipped unit's press leaves it when a fieldset disables the input, after a remount too", async ({
+	page,
+}) => {
+	await page.setViewportSize({ width: 320, height: 700 });
+	await page.goto("/account-actions.html?surface=suffix&part=unit-focus");
+	const readings: Record<string, string[]> = {};
+	for (const remount of [false, true]) {
+		if (remount) await scriptClick(page, "Toggle label");
+		const row: string[] = [];
+		for (const target of ["unclipped unit", "clipped unit"] as const) {
+			await setLongUnit(page, target === "clipped unit");
+			row.push((await pressAt(page, "inherited-disabled", await targetPoint(page, "inherited-disabled", target))).active);
+		}
+		readings[remount ? "remounted" : "first"] = row;
+	}
+	expect(readings.first[1]).toBe(readings.first[0]);
+	expect(readings.remounted[1]).toBe(readings.remounted[0]);
+});
+
+test("keeps forwarding a press on a clipped unit after the same field remounts its unit", async ({ page }) => {
+	await page.setViewportSize({ width: 320, height: 700 });
+	await page.goto("/account-actions.html?surface=suffix&part=unit-focus");
+	await setLongUnit(page, true);
+	const focused: boolean[] = [];
+	for (let press = 0; press < 3; press += 1) {
+		if (press > 0) await scriptClick(page, "Toggle label");
+		await expect.poll(async () => (await unitField(page, "editable").unit.getAttribute("title")) ?? "").toMatch(/VERY-LONG/);
+		focused.push((await pressAt(page, "editable", await targetPoint(page, "editable", "clipped unit"))).focused);
+	}
+	expect(focused).toEqual([true, true, true]);
+});
+
+test("focuses the input from a tap on its unit, short, clipped and short again", async ({ browser }) => {
+	const context = await browser.newContext({
+		baseURL: test.info().project.use.baseURL,
+		viewport: { width: 320, height: 700 },
+		hasTouch: true,
+		isMobile: true,
+	});
+	const page = await context.newPage();
+	try {
+		await page.goto("/account-actions.html?surface=suffix&part=unit-focus");
+		const focused: boolean[] = [];
+		for (const long of [false, true, false]) {
+			await setLongUnit(page, long);
+			const target = long ? "clipped unit" : "unclipped unit";
+			focused.push((await pressAt(page, "editable", await targetPoint(page, "editable", target), "touch")).focused);
+		}
+		expect(focused).toEqual([true, true, true]);
+	} finally {
+		await context.close();
+	}
+});
+
+for (const width of [320, 375, 390]) {
+	for (const locale of ["English", "العربية"]) {
+		test(`keeps every Bridge amount whole, left to right and the Continue button in place in ${locale} at ${width}px`, async ({
+			page,
+		}) => {
+			test.setTimeout(120_000);
+			await page.setViewportSize({ width, height: 700 });
+			await page.goto("/account-actions.html?surface=suffix&part=bridge");
+			await page.getByRole("button", { name: locale, exact: true }).click();
+			const surface = page.locator('[data-fixture-surface="bridge-amount"]');
+			const input = surface.locator('[data-bridge-slot="usd-amount"] input');
+			const next = surface.getByRole("button", { name: locale === "English" ? "Continue" : /.+/u }).last();
+			const continueY = async () => (await next.boundingBox())?.y;
+			const startY = await continueY();
+			for (let digits = 1; digits <= 16; digits += 1) {
+				for (const fraction of ["", ".98"]) {
+					const value = `${"9876543210987654".slice(0, digits)}${fraction}`;
+					await input.fill(value);
+					const reading = await input.evaluate((node) => {
+						const field = node as HTMLInputElement;
+						const style = getComputedStyle(field);
+						const row = field.parentElement as HTMLElement;
+						const canvas = document.createElement("canvas").getContext("2d") as CanvasRenderingContext2D;
+						canvas.font = `${style.fontWeight} ${style.fontSize} ${style.fontFamily}`;
+						const content =
+							field.getBoundingClientRect().width -
+							Number.parseFloat(style.borderLeftWidth) -
+							Number.parseFloat(style.borderRightWidth) -
+							Number.parseFloat(style.paddingLeft) -
+							Number.parseFloat(style.paddingRight);
+						return {
+							direction: style.direction,
+							hidden: canvas.measureText(field.value).width > content || field.scrollWidth > field.clientWidth + 1,
+							inRow: field.getBoundingClientRect().right <= row.getBoundingClientRect().right + 0.5,
+							rowInside:
+								row.getBoundingClientRect().left >= 0 && row.getBoundingClientRect().right <= document.documentElement.clientWidth,
+							heights: [field.getBoundingClientRect().height, row.getBoundingClientRect().height],
+						};
+					});
+					expect(reading, value).toEqual({
+						direction: "ltr",
+						hidden: false,
+						inRow: true,
+						rowInside: true,
+						heights: [44, 44],
+					});
+					expect(await continueY(), value).toBe(startY);
+				}
+			}
+			await input.fill("987654321.98");
+			await input.press("Home");
+			await input.press("Shift+End");
+			expect(
+				await input.evaluate((node) => [
+					(node as HTMLInputElement).selectionStart,
+					(node as HTMLInputElement).selectionEnd,
+				]),
+			).toEqual([0, 12]);
+		});
+	}
+}
+
+for (const width of [320, 390, 1440]) {
+	for (const part of ["usdc", "hype"] as const) {
+		for (const locale of ["English", "العربية"]) {
+			test(`shows the largest recoverable ${part} amount whole in the pending funds notification in ${locale} at ${width}px`, async ({
+				page,
+			}) => {
+				await page.setViewportSize({ width, height: 800 });
+				await page.goto(`/account-actions.html?surface=suffix&part=${part}`);
+				await page.getByRole("button", { name: locale, exact: true }).click();
+				const amount = page.locator('[data-funds-recovery-slot="amount"]');
+				await expect(amount).toBeVisible();
+				await page.evaluate(() => document.fonts.ready);
+				const reading = await amount.evaluate((node) => {
+					const range = document.createRange();
+					range.selectNodeContents(node);
+					const rects = [...range.getClientRects()].filter((rect) => rect.width > 0);
+					const body = node.closest('[data-funds-recovery-slot="summary"]') as HTMLElement;
+					const toast = node.closest("[data-sonner-toast]") as HTMLElement;
+					const bodyBox = body.getBoundingClientRect();
+					const toastBox = toast.getBoundingClientRect();
+					const lineTops = new Set(rects.map((rect) => Math.round(rect.top)));
+					let clipped = false;
+					for (let element: HTMLElement | null = body; element && element !== toast.parentElement; element = element.parentElement) {
+						const style = getComputedStyle(element);
+						const box = element.getBoundingClientRect();
+						if (style.overflowX !== "visible" || style.overflowY !== "visible") {
+							for (const rect of rects) {
+								if (rect.left < box.left - 0.5 || rect.right > box.right + 0.5 || rect.top < box.top - 0.5 || rect.bottom > box.bottom + 0.5)
+									clipped = true;
+							}
+						}
+					}
+					return {
+						text: node.textContent,
+						lines: lineTops.size,
+						inBody: rects.every((rect) => rect.left >= bodyBox.left - 0.5 && rect.right <= bodyBox.right + 0.5),
+						inToast: rects.every((rect) => rect.left >= toastBox.left && rect.right <= toastBox.right),
+						clipped,
+						bodyScroll: body.scrollWidth <= body.clientWidth + 1,
+					};
+				});
+				expect(reading.text).toMatch(part === "usdc" ? /9,007,199,254\.740991 USDC/u : /90,071,992\.54740991 HYPE/u);
+				expect(reading).toMatchObject({ lines: 1, inBody: true, inToast: true, clipped: false, bodyScroll: true });
+			});
+		}
+	}
+}
+
+for (const theme of ["light", "dark"] as const) {
+	test(`renders the LI.FI credit at full opacity with at least 4.5:1 contrast in the ${theme} theme`, async ({ page }) => {
+		await page.setViewportSize({ width: 390, height: 700 });
+		await page.goto("/account-actions.html?surface=suffix&part=bridge");
+		await page.getByRole("button", { name: `Theme ${theme}`, exact: true }).click();
+		await page.mouse.move(0, 0);
+		const link = page.locator('a[href="https://li.fi"]');
+		await expect(link).toBeVisible();
+		const reading = await link.evaluate((node) => {
+			const parse = (value: string) => {
+				const [r, g, b, a = 1] = (value.match(/[\d.]+/gu) ?? []).map(Number);
+				return { r, g, b, a };
+			};
+			let opacity = 1;
+			let background: { r: number; g: number; b: number; a: number } | null = null;
+			for (let element: Element | null = node; element; element = element.parentElement) {
+				const style = getComputedStyle(element);
+				opacity *= Number(style.opacity);
+				const fill = parse(style.backgroundColor);
+				if (!background && fill.a > 0.99) background = fill;
+			}
+			const base = background ?? { r: 255, g: 255, b: 255, a: 1 };
+			const text = parse(getComputedStyle(node).color);
+			const alpha = text.a * opacity;
+			const mix = (channel: "r" | "g" | "b") => text[channel] * alpha + base[channel] * (1 - alpha);
+			const luminance = (rgb: number[]) =>
+				rgb
+					.map((value) => value / 255)
+					.map((value) => (value <= 0.03928 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4))
+					.reduce((sum, value, index) => sum + value * [0.2126, 0.7152, 0.0722][index], 0);
+			const foreground = luminance([mix("r"), mix("g"), mix("b")]);
+			const backdrop = luminance([base.r, base.g, base.b]);
+			const [high, low] = [foreground, backdrop].sort((left, right) => right - left);
+			return { opacity, contrast: (high + 0.05) / (low + 0.05) };
+		});
+		expect(reading.opacity).toBe(1);
+		expect(reading.contrast).toBeGreaterThanOrEqual(4.5);
+	});
+}
+
+const ALL_LOCALES = ["en", "zh", "zh-TW", "ja", "ko", "vi", "id", "hi", "es", "pt", "fr", "tr", "ru", "ar"] as const;
+
+for (const width of [320, 375]) {
+	test(`keeps the Bridge Continue button in place across every font-size step in all 14 languages at ${width}px`, async ({
+		page,
+	}) => {
+		test.setTimeout(240_000);
+		await page.setViewportSize({ width, height: 700 });
+		await page.goto("/account-actions.html?surface=suffix&part=bridge");
+		const surface = page.locator('[data-fixture-surface="bridge-amount"]');
+		const input = surface.locator('[data-bridge-slot="usd-amount"] input');
+		const moved: string[] = [];
+		for (const locale of ALL_LOCALES) {
+			await page.evaluate((code) => (window as unknown as { loadFixtureLocale: (code: string) => Promise<void> }).loadFixtureLocale(code), locale);
+			await expect(page.locator("html")).toHaveAttribute("lang", locale);
+			const next = surface.getByRole("button").last();
+			await input.fill("");
+			const start = (await next.boundingBox())?.y;
+			for (const value of ["9", "98765432", "987654321", "9876543210", "987654321098", "9876543210987", "98765432109876", "9876543210987654.98"]) {
+				await input.fill(value);
+				const y = (await next.boundingBox())?.y;
+				if (y !== start) moved.push(`${locale} ${value}: ${start} -> ${y}`);
+			}
+		}
+		expect(moved).toEqual([]);
+	});
+}
+
+for (const viewport of [
+	{ width: 320, height: 850 },
+	{ width: 1363, height: 852 },
+]) {
+	test(`keeps the Withdraw Max label in place and clear of the amount before and after focus, while hovered and after at ${viewport.width}px`, async ({
+		page,
+	}) => {
+		await page.setViewportSize(viewport);
+		await page.goto("/account-actions.html?surface=funds");
+		await page.getByRole("button", { name: "Open withdraw", exact: true }).click();
+		const dialog = page.getByRole("dialog");
+		const input = dialog.locator("[data-suffix-layout] input");
+		await input.fill("987654321.12");
+		await page.evaluate(() =>
+			Promise.all(document.getAnimations().map((animation) => animation.finished.catch(() => undefined))),
+		);
+		await input.blur();
+		const read = async () => {
+			await page.evaluate(() =>
+				Promise.all(document.getAnimations().map((animation) => animation.finished.catch(() => undefined))),
+			);
+			return input.evaluate((node) => {
+				const field = node as HTMLInputElement;
+				const max = field.parentElement?.querySelector("button") as HTMLElement;
+				const style = getComputedStyle(field);
+				const box = field.getBoundingClientRect();
+				const contentRight = box.right - Number.parseFloat(style.borderRightWidth) - Number.parseFloat(style.paddingRight);
+				const range = document.createRange();
+				range.selectNodeContents(max);
+				const text = range.getBoundingClientRect();
+				const maxBox = max.getBoundingClientRect();
+				return {
+					max: [maxBox.left, maxBox.top, maxBox.width, maxBox.height].map((value) => Math.round(value * 100) / 100),
+					gap: Math.round((text.left - contentRight) * 100) / 100,
+					overlap: box.bottom > text.top && box.top < text.bottom && contentRight > text.left + 0.5,
+				};
+			});
+		};
+		const rest = await read();
+		await input.focus();
+		const focused = await read();
+		const cdp = await page.context().newCDPSession(page);
+		await cdp.send("DOM.enable");
+		await cdp.send("CSS.enable");
+		const { root } = await cdp.send("DOM.getDocument", { depth: -1 });
+		const { nodeId } = await cdp.send("DOM.querySelector", {
+			nodeId: root.nodeId,
+			selector: '[role="dialog"] [data-suffix-layout] > button',
+		});
+		await cdp.send("CSS.forcePseudoState", { nodeId, forcedPseudoClasses: ["hover"] });
+		await dialog.locator("[data-suffix-layout] > button").hover({ force: true });
+		const hovered = await read();
+		await cdp.send("CSS.forcePseudoState", { nodeId, forcedPseudoClasses: [] });
+		await page.mouse.move(1, 1);
+		const left = await read();
+		await page.keyboard.press("Tab");
+		await expect(dialog.locator("[data-suffix-layout] > button")).toBeFocused();
+		const maxFocused = await read();
+		expect(rest.overlap).toBe(false);
+		expect(rest.gap).toBeGreaterThanOrEqual(0);
+		expect({ focused, hovered, left, maxFocused }).toEqual({ focused: rest, hovered: rest, left: rest, maxFocused: rest });
+	});
+}

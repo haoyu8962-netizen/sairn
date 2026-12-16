@@ -1,0 +1,139 @@
+{
+  "key": "learn/decentralized-exchanges-and-self-custody",
+  "revision": 1,
+  "criticalChangedInRevision": 1,
+  "facts": [
+    {
+      "id": "F1",
+      "critical": false,
+      "checkedOn": "2026-12-05",
+      "validUntil": "2027-03-05",
+      "anchors": [
+        "what-is-a-decentralized-exchange"
+      ],
+      "dependsOn": []
+    },
+    {
+      "id": "F2",
+      "critical": false,
+      "checkedOn": "2026-12-05",
+      "validUntil": "2027-03-05",
+      "anchors": [
+        "what-is-a-decentralized-exchange"
+      ],
+      "dependsOn": []
+    },
+    {
+      "id": "F3",
+      "critical": false,
+      "checkedOn": "2026-12-05",
+      "validUntil": "2027-03-05",
+      "anchors": [
+        "what-is-a-decentralized-exchange"
+      ],
+      "dependsOn": []
+    },
+    {
+      "id": "F4",
+      "critical": false,
+      "checkedOn": "2026-12-05",
+      "validUntil": "2027-03-05",
+      "anchors": [
+        "what-is-a-decentralized-exchange",
+        "faq"
+      ],
+      "dependsOn": []
+    },
+    {
+      "id": "F5",
+      "critical": false,
+      "checkedOn": "2026-12-05",
+      "validUntil": "2027-03-05",
+      "anchors": [
+        "how-an-on-chain-order-book-works"
+      ],
+      "dependsOn": []
+    },
+    {
+      "id": "F6",
+      "critical": false,
+      "checkedOn": "2026-12-05",
+      "validUntil": "2027-03-05",
+      "anchors": [
+        "how-an-on-chain-order-book-works"
+      ],
+      "dependsOn": []
+    },
+    {
+      "id": "F7",
+      "critical": false,
+      "checkedOn": "2026-12-05",
+      "validUntil": "2027-03-05",
+      "anchors": [
+        "how-an-on-chain-order-book-works",
+        "faq"
+      ],
+      "dependsOn": []
+    },
+    {
+      "id": "F8",
+      "critical": false,
+      "checkedOn": "2026-12-05",
+      "validUntil": "2027-03-05",
+      "anchors": [
+        "how-an-on-chain-order-book-works"
+      ],
+      "dependsOn": []
+    },
+    {
+      "id": "F9",
+      "critical": false,
+      "checkedOn": "2026-12-05",
+      "validUntil": "2027-03-05",
+      "anchors": [
+        "how-an-on-chain-order-book-works"
+      ],
+      "dependsOn": []
+    },
+    {
+      "id": "F10",
+      "critical": false,
+      "checkedOn": "2026-12-05",
+      "validUntil": "2027-03-05",
+      "anchors": [
+        "how-an-on-chain-order-book-works"
+      ],
+      "dependsOn": []
+    },
+    {
+      "id": "F11",
+      "critical": false,
+      "checkedOn": "2026-12-05",
+      "validUntil": "2027-03-05",
+      "anchors": [
+        "how-an-on-chain-order-book-works"
+      ],
+      "dependsOn": []
+    },
+    {
+      "id": "F12",
+      "critical": false,
+      "checkedOn": "2026-12-05",
+      "validUntil": "2027-03-05",
+      "anchors": [
+        "compared-with-a-centralized-exchange"
+      ],
+      "dependsOn": []
+    },
+    {
+      "id": "F13",
+      "critical": false,
+      "checkedOn": "2026-12-05",
+      "validUntil": "2027-03-05",
+      "anchors": [
+        "compared-with-a-centralized-exchange"
+      ],
+      "dependsOn": []
+    }
+  ]
+}

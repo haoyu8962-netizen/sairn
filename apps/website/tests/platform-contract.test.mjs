@@ -47,8 +47,10 @@ test("Astro 7 migration settings stay explicit", () => {
 	const collections = read("src/content.config.ts");
 	assert.match(collections, /^import \{ z \} from "astro\/zod";$/m);
 	assert.doesNotMatch(collections, /from "astro:content";[^\n]*\bz\b|\.passthrough\(\)/);
-	// Shiki's inline styles cannot pass the CSP.
-	assert.match(CONFIG, /markdown: \{\s*syntaxHighlight: false,\s*\}/);
+	// Shiki's inline styles cannot pass the CSP. The Markdown settings live in one module that the content checker
+	// renders with too (markdown-options.mjs, integration round 1, decision 4).
+	assert.match(CONFIG, /^\tmarkdown: markdownConfig\(\),$/m);
+	assert.match(read("markdown-options.mjs"), /^\tsyntaxHighlight: false,$/m);
 });
 
 test("the Fonts API serves the local Fontsource latin files, preloading Plex Sans only", () => {
@@ -105,7 +107,8 @@ test("the page is light by default and ?theme=dark switches it before paint, for
 	const head = BASE.slice(BASE.indexOf("<head>"), BASE.indexOf("</head>"));
 	assert.ok(head.indexOf('name="theme-color"') < head.indexOf("data-theme-query"), "the script updates a meta that precedes it");
 	assert.ok(head.indexOf('name="color-scheme" content="light"') < head.indexOf("data-theme-query"));
-	assert.match(BASE, /<html lang="en">/, "no theme class is hard-coded on <html>");
+	// <html> carries the page language and direction from the locale table (built pages: tests/built/i18n-site.test.mjs).
+	assert.match(BASE, /<html lang=\{language\.lang\} dir=\{language\.direction\}>/, "no theme class is hard-coded on <html>");
 
 	assert.deepEqual(runThemeScript("").theme, undefined);
 	const dark = runThemeScript("?theme=dark");

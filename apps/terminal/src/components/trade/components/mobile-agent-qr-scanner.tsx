@@ -182,43 +182,45 @@ export function MobileAgentQrScanner({
 
 	return (
 		<div className="space-y-4">
-			<div className="overflow-hidden rounded-12 border border-stroke-weak bg-black">
-				<div className="relative aspect-square">
-					<video
-						ref={videoRef}
-						className="size-full object-cover"
-						muted
-						playsInline
-						aria-label={t`Camera preview for desktop wallet QR`}
-					/>
-					{!cameraActive && (
-						<div className="absolute inset-0 flex flex-col items-center justify-center gap-3 bg-modal px-6 text-center">
-							<QrCodeIcon className="size-12 text-signal" weight="duotone" aria-hidden />
-							<p className="text-xs text-fg-muted">
-								<Trans>
-									Scan the QR from the QR icon in the top-right of {BRAND_NAME} on desktop (Link mobile device).
-								</Trans>
-							</p>
-						</div>
-					)}
-					{cameraActive && (
-						<div
-							className="pointer-events-none absolute inset-[12%] rounded-16 border-2 border-signal shadow-[0_0_0_999px_rgb(0_0_0/0.22)]"
-							aria-hidden
+			<div data-slot="qr-scanner-stage" className="flex aspect-square flex-col gap-4">
+				<div className="min-h-0 flex-1 overflow-hidden rounded-12 border border-stroke-weak bg-black">
+					<div className="relative size-full">
+						<video
+							ref={videoRef}
+							className="size-full object-cover"
+							muted
+							playsInline
+							aria-label={t`Camera preview for desktop wallet QR`}
 						/>
-					)}
+						{!cameraActive && (
+							<div className="absolute inset-0 flex flex-col items-center justify-center gap-3 bg-modal px-6 text-center">
+								<QrCodeIcon className="size-12 text-signal" weight="duotone" aria-hidden />
+								<p className="text-xs text-fg-muted">
+									<Trans>
+										Scan the QR from the QR icon in the top-right of {BRAND_NAME} on desktop (Link mobile device).
+									</Trans>
+								</p>
+							</div>
+						)}
+						{cameraActive && (
+							<div
+								className="pointer-events-none absolute inset-[12%] rounded-16 border-2 border-signal shadow-[0_0_0_999px_rgb(0_0_0/0.22)]"
+								aria-hidden
+							/>
+						)}
+					</div>
 				</div>
-			</div>
 
-			{feedbackMessage && (
-				<div
-					role="alert"
-					className="flex items-start gap-2 rounded-16 border border-stroke-error-weak bg-error-soft p-3 text-xs text-error"
-				>
-					<WarningCircleIcon className="mt-0.5 size-4 shrink-0" weight="fill" aria-hidden />
-					<p>{feedbackMessage}</p>
-				</div>
-			)}
+				{feedbackMessage && (
+					<div
+						role="alert"
+						className="flex items-start gap-2 rounded-16 border border-stroke-error-weak bg-error-soft p-3 text-xs text-error"
+					>
+						<WarningCircleIcon className="mt-0.5 size-4 shrink-0" weight="fill" aria-hidden />
+						<p>{feedbackMessage}</p>
+					</div>
+				)}
+			</div>
 
 			<p className="text-xs text-fg-muted" aria-live="polite">
 				{status === "starting" && <Trans>Starting camera...</Trans>}

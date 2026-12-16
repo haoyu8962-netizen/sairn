@@ -81,7 +81,8 @@ interface Props {
 function TradeTerminalContent({ marketReady, marketIdentity }: Props & { marketIdentity: string }) {
 	const isMobile = useIsMobile();
 	const currentMarketIdentity = useOrderEntryMarketIdentity();
-	const { resetFormForMarket } = useOrderEntryActions();
+	const { resetFormForMarket, releaseTpSlReturnDrafts } = useOrderEntryActions();
+	useEffect(() => releaseTpSlReturnDrafts, [releaseTpSlReturnDrafts]);
 	const orderEntryDraftReady = marketReady && currentMarketIdentity === marketIdentity;
 	useLayoutEffect(() => {
 		if (marketReady) resetFormForMarket(marketIdentity);

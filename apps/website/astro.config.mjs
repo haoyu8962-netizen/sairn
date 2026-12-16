@@ -1,7 +1,8 @@
 import { defineConfig, fontProviders } from "astro/config";
-import sitemap from "@astrojs/sitemap";
 import tailwindcss from "@tailwindcss/vite";
 import brand from "../../brand/brand.json" with { type: "json" };
+import { publication } from "./integrations/publication.mjs";
+import { markdownConfig } from "./markdown-options.mjs";
 
 // Latin subset only (plan §6), the same range Fontsource ships for its latin files.
 const LATIN_UNICODE_RANGE = [
@@ -48,12 +49,14 @@ export default defineConfig({
 	// Generated fallback metrics stay off: Astro 7.4.2 writes the metric-matched fallback face (local Arial or Courier
 	// New) without the subset's unicode-range, so it would take over every glyph outside the latin files (the → of
 	// every link, the ▲▼ of the 24h changes) instead of the system font that draws them today.
+	// Plex Sans lists no generic family: src/styles/locale-fonts.css appends them to `--font-sans` after each page
+	// language's system fonts, which could otherwise only come after `system-ui` and `sans-serif`.
 	fonts: [
 		{
 			provider: fontProviders.local(),
 			name: "IBM Plex Sans Variable",
 			cssVariable: "--font-plex-sans",
-			fallbacks: ["IBM Plex Sans", "ui-sans-serif", "system-ui", "-apple-system", "Segoe UI", "sans-serif"],
+			fallbacks: ["IBM Plex Sans"],
 			optimizedFallbacks: false,
 			options: {
 				variants: [
@@ -94,13 +97,20 @@ export default defineConfig({
 			directives: CSP_DIRECTIVES,
 		},
 	},
-	// Shiki writes inline style attributes, which the CSP above blocks. The legal pages and the blog have no code
-	// blocks; .prose-body styles a plain <pre> if one appears.
-	markdown: {
-		syntaxHighlight: false,
-	},
-	// The blog stays out of the sitemap (and noindex) until its first article is published.
-	integrations: [sitemap({ filter: (page) => !new URL(page).pathname.startsWith("/blog/") })],
+	// One copy of the Markdown settings, which the content checker renders drafts with too (markdown-options.mjs).
+	// Shiki writes inline style attributes, which the CSP above blocks, so there is no highlighter: the legal pages
+	// and the blog have no code blocks, and .prose-body styles a plain <pre> if one appears. The processor is Astro's
+	// own Sätteri processor with one plugin that makes an article or a term with raw HTML fail the build.
+	markdown: markdownConfig(),
+	// The sitemaps are endpoints under src/pages/ that read the page registry (shared contract §8), not an
+	// integration; /blog/ stays out because the existing-page provider registers it as not indexable.
+	// publication() writes the release manifests and runs the build steps of build-steps/ after every other
+	// integration has written its files, and the object manifest last.
+	integrations: [publication()],
+	// Two routes that generate the same URL fail the build (Astro 7.4.2 only warns by default and keeps the first).
+	// Every route takes its pages by page.provider (shared contract §15), so a collision is a registry or route bug,
+	// never something to ship: B's fixture route and C's or D's routes could otherwise both claim /learn/<slug>/.
+	prerenderConflictBehavior: "error",
 	vite: {
 		plugins: [tailwindcss()],
 	},

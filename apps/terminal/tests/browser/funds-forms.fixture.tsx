@@ -17,6 +17,8 @@ export function FundsFormsFixture() {
 	const [email, setEmail] = useState(true);
 	const [cardFunding, setCardFunding] = useState(false);
 	const [addressPending, setAddressPending] = useState(false);
+	const [addressError, setAddressError] = useState(false);
+	const [largeMax, setLargeMax] = useState(false);
 	const [screen, setScreen] = useState<"status" | null>(null);
 	const [depositStep, setDepositStep] = useState<"methods" | "transfer">("methods");
 	const [purchases, setPurchases] = useState(0);
@@ -42,6 +44,8 @@ export function FundsFormsFixture() {
 				<Button onClick={() => setStatus(status === "success" ? "error" : "success")}>Toggle data</Button>
 				<Button onClick={() => setCardFunding(!cardFunding)}>Toggle card funding</Button>
 				<Button onClick={() => setAddressPending(!addressPending)}>Toggle address</Button>
+				<Button onClick={() => setAddressError(!addressError)}>Toggle address error</Button>
+				<Button onClick={() => setLargeMax(!largeMax)}>Toggle large max</Button>
 				<Button onClick={() => setScreen("status")}>Open status</Button>
 				<output aria-label="Fixture submissions">{submitted}</output>
 				<output aria-label="Fixture card purchases">{purchases}</output>
@@ -99,6 +103,8 @@ export function FundsFormsFixture() {
 							usesFundingAddressFlow={email}
 							fundingAddressPending={addressPending}
 							fundingAddress={address}
+							fundingAddressError={addressError ? "Embedded wallet creation failed." : null}
+							onRetryFundingAddress={() => setAddressError(false)}
 							onDone={() => setForm(null)}
 						/>
 					) : null}
@@ -110,8 +116,8 @@ export function FundsFormsFixture() {
 							onDestinationChange={setDestination}
 							destinationRequired={email}
 							destinationError={null}
-							available="12.345678"
-							maxAmount="12.345678"
+							available={largeMax ? "123456789.123456" : "12.345678"}
+							maxAmount={largeMax ? "123456789.123456" : "12.345678"}
 							route="arbitrum-cctp"
 							routingStatus="ready"
 							routeChanged={false}

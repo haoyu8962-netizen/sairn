@@ -200,7 +200,7 @@ describe("Bridge ConfirmationScreen exact send amount and LI.FI quote atomic uni
 
 		testState.formatLocale = "fr-FR";
 		act(() => notifyNumberFormatChange());
-		expect(getSendRowText()).toBe("123 456,789 USDC");
+		expect(getSendRowText()).toBe("123\u00a0456,789 USDC");
 	});
 
 	it.each([

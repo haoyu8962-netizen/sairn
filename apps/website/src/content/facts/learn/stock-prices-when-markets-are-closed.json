@@ -1,0 +1,203 @@
+{
+  "key": "learn/stock-prices-when-markets-are-closed",
+  "revision": 1,
+  "criticalChangedInRevision": 1,
+  "facts": [
+    {
+      "id": "F1",
+      "critical": false,
+      "checkedOn": "2026-12-08",
+      "validUntil": "2027-03-10",
+      "anchors": [
+        "who-sets-the-price"
+      ],
+      "dependsOn": []
+    },
+    {
+      "id": "F2",
+      "critical": false,
+      "checkedOn": "2026-12-08",
+      "validUntil": "2027-03-10",
+      "anchors": [
+        "what-the-contract-tracks",
+        "who-sets-the-price",
+        "prices-while-the-stock-market-is-closed"
+      ],
+      "dependsOn": []
+    },
+    {
+      "id": "F3",
+      "critical": true,
+      "checkedOn": "2026-12-08",
+      "validUntil": "2027-03-10",
+      "anchors": [
+        "who-sets-the-price",
+        "prices-while-the-stock-market-is-closed"
+      ],
+      "dependsOn": []
+    },
+    {
+      "id": "F4",
+      "critical": true,
+      "checkedOn": "2026-12-08",
+      "validUntil": "2027-03-10",
+      "anchors": [
+        "what-the-contract-tracks"
+      ],
+      "dependsOn": []
+    },
+    {
+      "id": "F5",
+      "critical": false,
+      "checkedOn": "2026-12-08",
+      "validUntil": "2027-03-10",
+      "anchors": [
+        "who-sets-the-price"
+      ],
+      "dependsOn": []
+    },
+    {
+      "id": "F6",
+      "critical": true,
+      "checkedOn": "2026-12-08",
+      "validUntil": "2027-03-10",
+      "anchors": [
+        "what-the-contract-tracks",
+        "risks-while-the-stock-market-is-closed"
+      ],
+      "dependsOn": []
+    },
+    {
+      "id": "F7",
+      "critical": false,
+      "checkedOn": "2026-12-08",
+      "validUntil": "2027-03-10",
+      "anchors": [
+        "risks-while-the-stock-market-is-closed"
+      ],
+      "dependsOn": []
+    },
+    {
+      "id": "F8",
+      "critical": false,
+      "checkedOn": "2026-12-08",
+      "validUntil": "2027-03-10",
+      "anchors": [
+        "who-sets-the-price"
+      ],
+      "dependsOn": []
+    },
+    {
+      "id": "F9",
+      "critical": false,
+      "checkedOn": "2026-12-08",
+      "validUntil": "2027-03-10",
+      "anchors": [
+        "who-sets-the-price"
+      ],
+      "dependsOn": []
+    },
+    {
+      "id": "F10",
+      "critical": false,
+      "checkedOn": "2026-12-08",
+      "validUntil": "2027-03-10",
+      "anchors": [
+        "who-sets-the-price"
+      ],
+      "dependsOn": []
+    },
+    {
+      "id": "F11",
+      "critical": true,
+      "checkedOn": "2026-12-08",
+      "validUntil": "2027-03-10",
+      "anchors": [
+        "mark-price-margin-and-liquidation"
+      ],
+      "dependsOn": []
+    },
+    {
+      "id": "F12",
+      "critical": true,
+      "checkedOn": "2026-12-08",
+      "validUntil": "2027-03-10",
+      "anchors": [
+        "mark-price-margin-and-liquidation"
+      ],
+      "dependsOn": []
+    },
+    {
+      "id": "F13",
+      "critical": true,
+      "checkedOn": "2026-12-08",
+      "validUntil": "2027-03-10",
+      "anchors": [
+        "mark-price-margin-and-liquidation"
+      ],
+      "dependsOn": []
+    },
+    {
+      "id": "F14",
+      "critical": true,
+      "checkedOn": "2026-12-08",
+      "validUntil": "2027-03-10",
+      "anchors": [
+        "mark-price-margin-and-liquidation",
+        "risks-while-the-stock-market-is-closed"
+      ],
+      "dependsOn": []
+    },
+    {
+      "id": "F15",
+      "critical": true,
+      "checkedOn": "2026-12-08",
+      "validUntil": "2027-03-10",
+      "anchors": [
+        "mark-price-margin-and-liquidation",
+        "risks-while-the-stock-market-is-closed"
+      ],
+      "dependsOn": []
+    },
+    {
+      "id": "F16",
+      "critical": true,
+      "checkedOn": "2026-12-08",
+      "validUntil": "2027-03-10",
+      "anchors": [
+        "mark-price-margin-and-liquidation"
+      ],
+      "dependsOn": []
+    },
+    {
+      "id": "F18",
+      "critical": false,
+      "checkedOn": "2026-12-08",
+      "validUntil": "2027-03-10",
+      "anchors": [
+        "risks-while-the-stock-market-is-closed"
+      ],
+      "dependsOn": []
+    },
+    {
+      "id": "F19",
+      "critical": true,
+      "checkedOn": "2026-12-08",
+      "validUntil": "2027-03-10",
+      "anchors": [
+        "mark-price-margin-and-liquidation"
+      ],
+      "dependsOn": []
+    },
+    {
+      "id": "F20",
+      "critical": true,
+      "checkedOn": "2026-12-08",
+      "validUntil": "2027-03-10",
+      "anchors": [
+        "mark-price-margin-and-liquidation"
+      ],
+      "dependsOn": []
+    }
+  ]
+}

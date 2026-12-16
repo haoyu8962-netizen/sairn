@@ -5,10 +5,13 @@
 		<meta name="viewport" content="width=device-width, initial-scale=1" />
 		<meta name="robots" content="noindex" />
 		<title>Not found</title>
+		<script>(()=>{let theme="dark";try{const value=JSON.parse(localStorage.getItem("global-settings-v2")||"null");if(value?.state?.theme==="light")theme="light"}catch{}const root=document.documentElement;root.classList.remove("light","dark");root.classList.add(theme);const color=theme==="light"?"#FFFFFF":"#0F1A1F";for(const meta of document.querySelectorAll("meta[name=\"theme-color\"]"))meta.setAttribute("content",color)})();</script>
 		<style>
 			body { margin: 0; min-height: 100vh; display: grid; place-items: center; background: #0f1a1f; color: #d2dad7; font: 14px system-ui, sans-serif; }
 			main { text-align: center; }
 			a { color: #1fa67d; }
+			html.light body { background: #ffffff; color: #000626e5; }
+			html.light a { color: #176b64; }
 		</style>
 	</head>
 	<body>

@@ -77,6 +77,23 @@ function primitive(node: Element): unknown {
 		children: [...node.children].map(primitive),
 	};
 }
+
+// TradeCtaView keeps the filled Button's look except that its opacity hover and press apply only to an
+// enabled control, so a disabled CTA keeps its label contrast (design-tokens.md, Market / Trading Extensions).
+const CTA_GUARDED_OPACITY: Record<string, string> = {
+	"hover:opacity-90": "hover:not-data-disabled:opacity-90",
+	"active:opacity-80": "active:not-data-disabled:opacity-80",
+};
+
+function guardCtaOpacity(node: unknown): unknown {
+	const element = node as { classes: string[]; children: unknown[] };
+	return {
+		...element,
+		classes: element.classes.map((name) => CTA_GUARDED_OPACITY[name] ?? name).sort(),
+		children: element.children.map(guardCtaOpacity),
+	};
+}
+
 it.each([false, true])("pins mobile CTA to Button md/lg with disabled=%s", (disabled) => {
 	for (const embedded of [false, true])
 		for (const variant of ["cyan", "buy", "sell"] as const) {
@@ -85,7 +102,7 @@ it.each([false, true])("pins mobile CTA to Button md/lg with disabled=%s", (disa
 					dom(<TradeCtaView mobile embedded={embedded} label="Connect Wallet" variant={variant} disabled={disabled} />),
 				),
 			).toEqual(
-				primitive(
+				(variant === "cyan" ? primitive : (element: Element) => guardCtaOpacity(primitive(element)))(
 					dom(
 						<Button
 							variant="filled"

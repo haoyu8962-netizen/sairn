@@ -61,7 +61,7 @@ describe("deposit AmountInput accessibility", () => {
 
 		numberFormatSetting.locale = "fr-FR";
 		act(() => notifyNumberFormatChange());
-		expect(container.textContent).toContain("Available: 1 234,567891 USDC");
+		expect(container.textContent).toContain("Available: 1\u00a0234,567891 USDC");
 		const max = [...container.querySelectorAll("button")].find((button) => button.textContent === "Max");
 		act(() => max?.click());
 		expect(onAmountChange).toHaveBeenCalledWith("1234.567891");

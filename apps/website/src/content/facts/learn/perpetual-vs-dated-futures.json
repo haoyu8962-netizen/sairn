@@ -1,0 +1,172 @@
+{
+  "key": "learn/perpetual-vs-dated-futures",
+  "revision": 1,
+  "criticalChangedInRevision": 1,
+  "facts": [
+    {
+      "id": "F1",
+      "critical": false,
+      "checkedOn": "2026-12-08",
+      "validUntil": "2027-03-10",
+      "anchors": [
+        "perpetual-contracts",
+        "choosing-between-them"
+      ],
+      "dependsOn": []
+    },
+    {
+      "id": "F2",
+      "critical": false,
+      "checkedOn": "2026-12-08",
+      "validUntil": "2027-03-10",
+      "anchors": [
+        "perpetual-contracts"
+      ],
+      "dependsOn": []
+    },
+    {
+      "id": "F3",
+      "critical": false,
+      "checkedOn": "2026-12-08",
+      "validUntil": "2027-03-10",
+      "anchors": [
+        "perpetual-contracts",
+        "choosing-between-them"
+      ],
+      "dependsOn": []
+    },
+    {
+      "id": "F4",
+      "critical": true,
+      "checkedOn": "2026-12-08",
+      "validUntil": "2027-03-10",
+      "anchors": [
+        "funding"
+      ],
+      "dependsOn": []
+    },
+    {
+      "id": "F5",
+      "critical": true,
+      "checkedOn": "2026-12-08",
+      "validUntil": "2027-03-10",
+      "anchors": [
+        "funding"
+      ],
+      "dependsOn": []
+    },
+    {
+      "id": "F6",
+      "critical": true,
+      "checkedOn": "2026-12-08",
+      "validUntil": "2027-03-10",
+      "anchors": [
+        "funding"
+      ],
+      "dependsOn": []
+    },
+    {
+      "id": "F7",
+      "critical": true,
+      "checkedOn": "2026-12-08",
+      "validUntil": "2027-03-10",
+      "anchors": [
+        "funding"
+      ],
+      "dependsOn": [],
+      "numbers": [
+        "8"
+      ]
+    },
+    {
+      "id": "F8",
+      "critical": true,
+      "checkedOn": "2026-12-08",
+      "validUntil": "2027-03-10",
+      "anchors": [
+        "funding"
+      ],
+      "dependsOn": []
+    },
+    {
+      "id": "F9",
+      "critical": true,
+      "checkedOn": "2026-12-08",
+      "validUntil": "2027-03-10",
+      "anchors": [
+        "margin-and-leverage"
+      ],
+      "dependsOn": []
+    },
+    {
+      "id": "F10",
+      "critical": false,
+      "checkedOn": "2026-12-08",
+      "validUntil": "2027-03-10",
+      "anchors": [
+        "margin-and-leverage"
+      ],
+      "dependsOn": []
+    },
+    {
+      "id": "F11",
+      "critical": true,
+      "checkedOn": "2026-12-08",
+      "validUntil": "2027-03-10",
+      "anchors": [
+        "liquidation"
+      ],
+      "dependsOn": []
+    },
+    {
+      "id": "F12",
+      "critical": true,
+      "checkedOn": "2026-12-08",
+      "validUntil": "2027-03-10",
+      "anchors": [
+        "liquidation"
+      ],
+      "dependsOn": []
+    },
+    {
+      "id": "F13",
+      "critical": true,
+      "checkedOn": "2026-12-08",
+      "validUntil": "2027-03-10",
+      "anchors": [
+        "liquidation"
+      ],
+      "dependsOn": []
+    },
+    {
+      "id": "F14",
+      "critical": true,
+      "checkedOn": "2026-12-08",
+      "validUntil": "2027-03-10",
+      "anchors": [
+        "liquidation"
+      ],
+      "dependsOn": []
+    },
+    {
+      "id": "F15",
+      "critical": false,
+      "checkedOn": "2026-12-08",
+      "validUntil": "2027-03-10",
+      "anchors": [
+        "liquidation"
+      ],
+      "dependsOn": []
+    },
+    {
+      "id": "F16",
+      "critical": true,
+      "checkedOn": "2026-12-08",
+      "validUntil": "2027-03-10",
+      "anchors": [
+        "liquidation"
+      ],
+      "dependsOn": []
+    }
+  ]
+}

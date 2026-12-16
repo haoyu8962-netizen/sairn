@@ -224,6 +224,17 @@ export function PortfolioPerformanceChart({
 		);
 	}
 
+	function handleBlur() {
+		setInteractionStore((current) =>
+			current.history === history &&
+			current.metric === metric &&
+			current.period === period &&
+			current.value?.source === "keyboard"
+				? { ...current, value: null }
+				: current,
+		);
+	}
+
 	function handleKeyDown(event: React.KeyboardEvent<HTMLDivElement>) {
 		if (!chart.points.length) return;
 		if (event.key === "Escape") {
@@ -315,7 +326,7 @@ export function PortfolioPerformanceChart({
 				) : chart.points.length ? (
 					<div
 						ref={plotRef}
-						className="relative block size-full min-h-0 touch-pan-y cursor-crosshair overflow-hidden rounded-xs border-0 bg-transparent p-0 text-left focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-stroke-focus"
+						className="relative isolate block size-full min-h-0 touch-pan-y cursor-crosshair overflow-hidden rounded-xs border-0 bg-transparent p-0 text-left focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-stroke-focus"
 						aria-label={t`Portfolio history chart`}
 						aria-keyshortcuts="ArrowLeft ArrowRight ArrowUp ArrowDown Home End Escape"
 						aria-orientation="horizontal"
@@ -325,6 +336,7 @@ export function PortfolioPerformanceChart({
 						aria-valuetext={activeLabel ?? t`No data point selected`}
 						role="slider"
 						tabIndex={0}
+						onBlur={handleBlur}
 						onKeyDown={handleKeyDown}
 						onPointerCancel={handlePointerCancel}
 						onPointerDown={handlePointerDown}
@@ -446,7 +458,7 @@ export function PortfolioPerformanceChart({
 						{activeLabel && tooltipPosition ? (
 							<span
 								role="tooltip"
-								className="pointer-events-none absolute z-[var(--z-tooltip)] flex h-8 items-center justify-center break-words rounded-32 border border-stroke-weak bg-overlay px-2 text-center text-2xs font-medium leading-3 text-fg shadow-raised tabular-nums [overflow-wrap:anywhere]"
+								className="pointer-events-none absolute z-1 flex h-8 items-center justify-center break-words rounded-32 border border-stroke-weak bg-overlay px-2 text-center text-2xs font-medium leading-3 text-fg shadow-raised tabular-nums [overflow-wrap:anywhere]"
 								style={{
 									left: `${tooltipPosition.left}px`,
 									top: `${tooltipPosition.top}px`,

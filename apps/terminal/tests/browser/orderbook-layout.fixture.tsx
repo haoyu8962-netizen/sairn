@@ -43,6 +43,8 @@ interface FixtureOptions {
 	referencePrice?: string | null;
 	sizeMode?: "base" | "quote";
 	bookView?: "book" | "trades";
+	/** Read by the shared market stub only when a test rewrites it with `installFixtureMarketRoute`. */
+	market?: { kind: "perp" | "spot"; szDecimals: number };
 }
 
 interface HoverSnapshotOptions {
@@ -57,6 +59,7 @@ declare global {
 		setOrderbookLayoutFixture: (options: FixtureOptions) => void;
 		getOrderbookLayoutSelectedPrice: () => string | null;
 		publishOrderbookHoverSnapshot: (options?: HoverSnapshotOptions) => Promise<void>;
+		publishOrderbookLevels: (levels: BrowserOrderbookEvent["levels"]) => Promise<void>;
 		setOrderbookHoverUnavailable: typeof setBrowserOrderbookUnavailable;
 		setOrderbookHoverReference: typeof setBrowserOrderbookReference;
 		resizeOrderbookHoverFixture: (width: number, height: number) => void;
@@ -97,6 +100,7 @@ window.setOrderbookLayoutFixture = (options) => {
 	i18n.loadAndActivate({ locale, messages: catalogs[locale] });
 	document.documentElement.lang = locale;
 	document.documentElement.dir = locale === "ar" ? "rtl" : "ltr";
+	(globalThis as { __orderbookFixtureMarket?: FixtureOptions["market"] }).__orderbookFixtureMarket = options.market;
 	setBrowserMarketPairName(pairName, options.referencePrice);
 	getOrderbookActionsStore().actions.clearSelectedPrice();
 	if (pending) setBrowserOrderbookPending();
@@ -119,6 +123,14 @@ window.publishOrderbookHoverSnapshot = ({ ask, bid, size = "1", sizes = [] } = {
 	];
 	if (bid) levels[0].unshift({ n: 1, px: bid, sz: size });
 	if (ask) levels[1].unshift({ n: 1, px: ask, sz: size });
+	snapshotTime += 1;
+	setBrowserOrderbookEvent(
+		{ coin: "CLS_HYPE", levels, time: snapshotTime },
+		currentView === "compact" ? "l2" : "l2Book-full",
+	);
+	return new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve())));
+};
+window.publishOrderbookLevels = (levels) => {
 	snapshotTime += 1;
 	setBrowserOrderbookEvent(
 		{ coin: "CLS_HYPE", levels, time: snapshotTime },

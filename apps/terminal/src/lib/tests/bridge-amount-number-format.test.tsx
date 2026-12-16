@@ -140,7 +140,7 @@ describe("bridge amounts", () => {
 
 		testState.formatLocale = "fr-FR";
 		act(() => notifyNumberFormatChange());
-		expect(receivedValue()).toBe("1 234,57 USDC");
+		expect(receivedValue()).toBe("1\u00a0234,57 USDC");
 	});
 
 	it("writes the quoted receive amount with the number-format separators", () => {

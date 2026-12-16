@@ -19,7 +19,7 @@
 		"memory:index": "node scripts/work-memory.mjs --write",
 		"memory:check": "node scripts/work-memory.mjs --check",
 		"memory:test": "node --test scripts/work-memory.test.mjs",
-		"test:cloudfront": "node --experimental-strip-types --test deploy/cloudfront/*.test.mjs deploy/cloudfront/functions/*.test.mjs",
+		"test:cloudfront": "node --experimental-strip-types --test deploy/cloudfront/*.test.mjs deploy/cloudfront/functions/*.test.mjs deploy/website/functions/*.test.mjs",
 		"format": "biome format",
 		"lint": "biome lint",
 		"check": "biome check",

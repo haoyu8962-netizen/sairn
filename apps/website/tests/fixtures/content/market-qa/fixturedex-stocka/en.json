@@ -1,0 +1,15 @@
+{
+	"market": "fixturedex:STOCKA",
+	"locale": "en",
+	"revision": 1,
+	"rules": [],
+	"claims": [],
+	"items": [
+		{
+			"group": "underlying:fixture stock a/hyperliquid.head",
+			"anchor": "qa-fixture-what-is",
+			"q": "Fixture question (en)",
+			"a": "Fixture answer (en), from the market-qa collection."
+		}
+	]
+}

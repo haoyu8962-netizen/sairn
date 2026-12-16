@@ -1,0 +1,38 @@
+---
+import { marketsText } from "@/lib/markets/dictionary";
+import type { ListingPageView } from "@/lib/markets/views";
+import MarketBreadcrumbs from "./MarketBreadcrumbs.astro";
+import MarketGroup from "./MarketGroup.astro";
+import MarketTextParts from "./MarketTextParts.astro";
+
+interface Props {
+	view: ListingPageView;
+}
+
+const { view } = Astro.props;
+const text = (key: string) => marketsText(view.locale, key);
+const labels = {
+	marketLabel: text("directory.market"),
+	deployerLabel: text("facts.deployer"),
+	pageLabel: text("directory.page"),
+	openLabel: text("cta.open"),
+};
+---
+
+<main id="main" data-cta-group data-market-listing class="mx-auto w-full max-w-site px-5 py-10 sm:px-8 md:py-14">
+	<MarketBreadcrumbs crumbs={view.breadcrumbs} label={text("breadcrumb.label")} />
+	<section id="overview" aria-labelledby="listing-title" class="mt-6 max-w-3xl">
+		<h1 id="listing-title" class="text-2xl font-medium text-balance md:text-3xl">{view.title}</h1>
+		<p class="mt-4 text-md text-fg-muted"><MarketTextParts parts={view.introParts} /></p>
+		{view.notReviewed && <p data-not-reviewed class="mt-3 text-sm text-fg-muted">{view.notReviewed}</p>}
+		<p class="mt-2 text-xs text-fg-subtle">{view.dataAsOf}</p>
+		<p class="mt-2 text-xs text-fg-subtle">{view.risk}</p>
+		{view.docs && (
+			<p class="mt-3 text-sm"><a href={view.docs.href} rel="noopener" class="underline underline-offset-2 hover:text-fg-muted">{view.docs.label}</a></p>
+		)}
+	</section>
+	<section id="markets-list" aria-labelledby="markets-list-title" class="mt-10">
+		<h2 id="markets-list-title" class="sr-only">{text("directory.market")}</h2>
+		{view.groups.map((group) => <MarketGroup group={group} {...labels} />)}
+	</section>
+</main>

@@ -1,5 +1,5 @@
 import { useLingui } from "@lingui/react/macro";
-import { useEffect, useState } from "react";
+import { useEffect, useId } from "react";
 import { DEFAULT_QUOTE_TOKEN } from "@/config/app";
 import { getTpSlPriceErrors, normalizeTpSlPrice } from "@/domain/trade/tpsl-price-validation";
 import { szDecimalsToPriceDecimals } from "@/lib/format";
@@ -14,12 +14,17 @@ import {
 	validateTpPrice,
 } from "@/lib/trade/tpsl";
 import {
+	type TpSlKind,
+	type TpSlReturnDraft,
+	type TpSlReturnUnit,
 	useOrderEntryActions,
 	useOrderSide,
 	useSlPrice,
 	useSlReturnInvalid,
 	useTpPrice,
 	useTpReturnInvalid,
+	useTpSlReturnDraft,
+	useTpSlReturnUnit,
 } from "@/stores/use-order-entry-store";
 import { TpSlSection } from "./tp-sl-section";
 
@@ -34,13 +39,6 @@ interface Props {
 	leverage?: number;
 	mobileTouchSafe?: boolean;
 	showValidation?: boolean;
-}
-
-type ReturnUnit = "roe" | "collateral";
-type TpSlKind = "tp" | "sl";
-interface ReturnDraft {
-	contextKey: string;
-	value: string;
 }
 
 type ReturnDraftState = "inactive" | "empty" | "intermediate" | "valid" | "unrepresentable";
@@ -76,7 +74,19 @@ export function TradeFormTpSl(props: Props) {
 	const side = useOrderSide();
 	const returnContextKey = [props.marketId ?? "", side, props.quoteSymbol ?? ""].join("|");
 	const unitContextKey = [props.marketId ?? "", props.quoteSymbol ?? ""].join("|");
-	return <TradeFormTpSlFields key={unitContextKey} {...props} side={side} returnContextKey={returnContextKey} />;
+	const { claimTpSlReturnContext } = useOrderEntryActions();
+	useEffect(() => {
+		claimTpSlReturnContext(unitContextKey);
+	}, [claimTpSlReturnContext, unitContextKey]);
+	return (
+		<TradeFormTpSlFields
+			key={unitContextKey}
+			{...props}
+			side={side}
+			returnContextKey={returnContextKey}
+			unitContextKey={unitContextKey}
+		/>
+	);
 }
 
 function TradeFormTpSlFields({
@@ -91,20 +101,47 @@ function TradeFormTpSlFields({
 	showValidation = true,
 	side,
 	returnContextKey,
-}: Props & { side: "buy" | "sell"; returnContextKey: string }) {
+	unitContextKey,
+}: Props & { side: "buy" | "sell"; returnContextKey: string; unitContextKey: string }) {
 	const { t } = useLingui();
 	const tpPriceInput = useTpPrice();
 	const slPriceInput = useSlPrice();
 	const tpReturnInvalid = useTpReturnInvalid();
 	const slReturnInvalid = useSlReturnInvalid();
-	const { setTpPrice, setSlPrice, setTpReturnInvalid, setSlReturnInvalid } = useOrderEntryActions();
+	const { setTpPrice, setSlPrice, setTpReturnInvalid, setSlReturnInvalid, setTpSlReturnUnit, setTpSlReturnDraft } =
+		useOrderEntryActions();
+	const tpUnitDraft = useTpSlReturnUnit("tp");
+	const slUnitDraft = useTpSlReturnUnit("sl");
+	const tpReturnDraft = useTpSlReturnDraft("tp");
+	const slReturnDraft = useTpSlReturnDraft("sl");
+	// A remount restores the text, not the old field's editing session. Keep the
+	// committed trigger authoritative even if size or the mark changes before paint.
+	const editorId = useId();
 
-	const [tpUnit, setTpUnit] = useState<ReturnUnit>("roe");
-	const [slUnit, setSlUnit] = useState<ReturnUnit>("roe");
-	const [tpReturnDraft, setTpReturnDraft] = useState<ReturnDraft | null>(null);
-	const [slReturnDraft, setSlReturnDraft] = useState<ReturnDraft | null>(null);
-	const [tpIntermediateErrorRevealed, setTpIntermediateErrorRevealed] = useState(false);
-	const [slIntermediateErrorRevealed, setSlIntermediateErrorRevealed] = useState(false);
+	const tpUnit: TpSlReturnUnit = tpUnitDraft?.contextKey === unitContextKey ? tpUnitDraft.unit : "roe";
+	const slUnit: TpSlReturnUnit = slUnitDraft?.contextKey === unitContextKey ? slUnitDraft.unit : "roe";
+	const tpIntermediateErrorRevealed =
+		isCurrentDraft(tpReturnDraft) && (tpReturnDraft.intermediateErrorRevealed || tpReturnDraft.editorId !== editorId);
+	const slIntermediateErrorRevealed =
+		isCurrentDraft(slReturnDraft) && (slReturnDraft.intermediateErrorRevealed || slReturnDraft.editorId !== editorId);
+
+	function isCurrentDraft(draft: TpSlReturnDraft | null): draft is TpSlReturnDraft {
+		return draft?.contextKey === returnContextKey;
+	}
+
+	function setReturnDraft(kind: TpSlKind, value: string | null) {
+		setTpSlReturnDraft(
+			kind,
+			value === null ? null : { editorId, contextKey: returnContextKey, value, intermediateErrorRevealed: false },
+		);
+	}
+
+	function endInvalidEdit(kind: TpSlKind) {
+		const draft = kind === "tp" ? tpReturnDraft : slReturnDraft;
+		if (!isCurrentDraft(draft) || draft.intermediateErrorRevealed) return;
+		// An invalid value must not silently become a trigger on a later market tick.
+		setTpSlReturnDraft(kind, { ...draft, editorId: undefined, intermediateErrorRevealed: true });
+	}
 
 	const priceDecimals = szDecimalsToPriceDecimals(szDecimals);
 	const normalizedReferencePrice = normalizePrice(referencePrice);
@@ -121,18 +158,13 @@ function TradeFormTpSlFields({
 		return normalizeTpSlPrice(value, { assetId, szDecimals });
 	}
 
-	function getUnit(kind: TpSlKind): ReturnUnit {
+	function getUnit(kind: TpSlKind): TpSlReturnUnit {
 		return kind === "tp" ? tpUnit : slUnit;
 	}
 
 	function getUnitLabel(kind: TpSlKind): string {
 		if (getUnit(kind) === "roe") return "%";
 		return quoteSymbol === DEFAULT_QUOTE_TOKEN ? "$" : (quoteSymbol ?? "");
-	}
-
-	function getCurrentDraft(kind: TpSlKind): string | null {
-		const draft = kind === "tp" ? tpReturnDraft : slReturnDraft;
-		return draft?.contextKey === returnContextKey ? draft.value : null;
 	}
 
 	function canLinkReturn(kind: TpSlKind): boolean {
@@ -156,7 +188,7 @@ function TradeFormTpSlFields({
 	}
 
 	function getReturnValue(kind: TpSlKind): string {
-		const draft = getCurrentDraft(kind);
+		const draft = kind === "tp" ? tpDraftValue : slDraftValue;
 		if (draft !== null) return draft;
 		const price = kind === "tp" ? tpPriceInput : slPriceInput;
 		const normalizedPrice = normalizePrice(price);
@@ -197,10 +229,19 @@ function TradeFormTpSlFields({
 		return priceFromReturn(kind, magnitude.toString());
 	}
 
-	const tpDraftValue = getCurrentDraft("tp");
-	const slDraftValue = getCurrentDraft("sl");
-	const tpDraftTarget = getDraftTarget("tp", tpDraftValue);
-	const slDraftTarget = getDraftTarget("sl", slDraftValue);
+	function resolveDraft(kind: TpSlKind, draft: TpSlReturnDraft | null, price: string) {
+		if (!isCurrentDraft(draft)) return { value: null, target: undefined };
+		const value = draft.value;
+		if (draft.editorId === editorId) return { value, target: getDraftTarget(kind, value) };
+		// Restored text may explain an existing price, but must never set a new one.
+		if (!price) return { value, target: null };
+		const target = getDraftTarget(kind, value);
+		if (target && toBig(price)?.eq(target)) return { value, target: price };
+		return { value: null, target: undefined };
+	}
+
+	const { value: tpDraftValue, target: tpDraftTarget } = resolveDraft("tp", tpReturnDraft, tpPriceInput);
+	const { value: slDraftValue, target: slDraftTarget } = resolveDraft("sl", slReturnDraft, slPriceInput);
 	const tpDraftState = getReturnDraftState(tpDraftValue, tpDraftTarget);
 	const slDraftState = getReturnDraftState(slDraftValue, slDraftTarget);
 	const tpReturnErrorVisible =
@@ -251,16 +292,12 @@ function TradeFormTpSlFields({
 	);
 
 	function handleReturnChange(kind: TpSlKind, value: string) {
-		const setDraft = kind === "tp" ? setTpReturnDraft : setSlReturnDraft;
 		const setPrice = kind === "tp" ? setTpPrice : setSlPrice;
 		const setInvalid = kind === "tp" ? setTpReturnInvalid : setSlReturnInvalid;
-		const setIntermediateErrorRevealed =
-			kind === "tp" ? setTpIntermediateErrorRevealed : setSlIntermediateErrorRevealed;
 		const currentPrice = kind === "tp" ? tpPriceInput : slPriceInput;
 		const target = getDraftTarget(kind, value);
 		const draftState = getReturnDraftState(value, target);
-		setDraft({ contextKey: returnContextKey, value });
-		setIntermediateErrorRevealed(false);
+		setReturnDraft(kind, value);
 		syncLinkedPrice({
 			draft: value,
 			target,
@@ -272,57 +309,35 @@ function TradeFormTpSlFields({
 	}
 
 	function handleReturnBlur(kind: TpSlKind) {
-		if (kind === "tp") {
-			if (tpDraftState === "intermediate") {
-				setTpReturnInvalid(true);
-				setTpIntermediateErrorRevealed(true);
-				return;
-			}
-			if (tpReturnInvalid) {
-				setTpIntermediateErrorRevealed(true);
-				return;
-			}
-			setTpIntermediateErrorRevealed(false);
-			setTpReturnDraft(null);
+		const draftState = kind === "tp" ? tpDraftState : slDraftState;
+		const returnInvalid = kind === "tp" ? tpReturnInvalid : slReturnInvalid;
+		if (draftState === "intermediate") {
+			(kind === "tp" ? setTpReturnInvalid : setSlReturnInvalid)(true);
+			endInvalidEdit(kind);
 			return;
 		}
-		if (slDraftState === "intermediate") {
-			setSlReturnInvalid(true);
-			setSlIntermediateErrorRevealed(true);
+		if (returnInvalid) {
+			endInvalidEdit(kind);
 			return;
 		}
-		if (slReturnInvalid) {
-			setSlIntermediateErrorRevealed(true);
-			return;
-		}
-		setSlIntermediateErrorRevealed(false);
-		setSlReturnDraft(null);
+		setReturnDraft(kind, null);
 	}
 
 	function handleUnitToggle(kind: TpSlKind) {
-		if (getUnit(kind) === "roe" && quoteSymbol === null) return;
-		if (kind === "tp") {
-			setTpUnit((current) => (current === "roe" ? "collateral" : "roe"));
-			setTpReturnDraft(null);
-			setTpReturnInvalid(false);
-			setTpIntermediateErrorRevealed(false);
-		} else {
-			setSlUnit((current) => (current === "roe" ? "collateral" : "roe"));
-			setSlReturnDraft(null);
-			setSlReturnInvalid(false);
-			setSlIntermediateErrorRevealed(false);
-		}
+		const unit = getUnit(kind);
+		if (unit === "roe" && quoteSymbol === null) return;
+		setTpSlReturnUnit(kind, { contextKey: unitContextKey, unit: unit === "roe" ? "collateral" : "roe" });
+		setReturnDraft(kind, null);
+		(kind === "tp" ? setTpReturnInvalid : setSlReturnInvalid)(false);
 	}
 
 	function handleTpPriceChange(value: string) {
-		setTpReturnDraft(null);
-		setTpIntermediateErrorRevealed(false);
+		setReturnDraft("tp", null);
 		setTpPrice(value);
 	}
 
 	function handleSlPriceChange(value: string) {
-		setSlReturnDraft(null);
-		setSlIntermediateErrorRevealed(false);
+		setReturnDraft("sl", null);
 		setSlPrice(value);
 	}
 

@@ -1,28 +1,27 @@
 # 官网发布手册：S3 + CloudFront
 
-> **状态：2026-10-02 按本手册发布过一次。** 那次发布随 gatu.ai 下线、sairn.ai 上线一起做，执行记录见[任务记录](../../docs/work-memory/sessions/2026-10-01-sairn-domain-cutover-plan.md)「上线执行」。之后每次发布仍要逐项核对「发布前提」，并以执行当天 AWS 与 DNS 的实际状态为准。
+> **状态：2026-12-08 官网迁到新 AWS 账号（[ADR 0064](../../docs/adr/0064-website-hosting-new-aws-account.md)）。** 旧账号的官网分发 `EP2DIBP3T7M3G`、桶 `gatu-dist-2026` 与身份 `gatu-edge` 已无法访问，不再是发布目标。2026-12-08 新分发接管两个别名并通过「发布后检查」；Cloudflare 上的 apex 与 `www` 是指向 `d39xq0rqno0bb9.cloudfront.net` 的 CNAME（DNS only，apex 由 Cloudflare 拉平），`_.sairn.ai` TXT 是移动 apex 别名时的归属证明。2026-10-02 那次发布的记录见[任务记录](../../docs/work-memory/sessions/2026-10-01-sairn-domain-cutover-plan.md)「上线执行」。之后每次发布仍要逐项核对「发布前提」，并以执行当天 AWS 与 DNS 的实际状态为准。
 
 官网是 `apps/website` 的 Astro 静态构建（`dist/`）。它和终端是两套独立的托管：终端走 [CloudFront 全静态部署](../cloudfront/README.md)（`deploy/cloudfront/deploy.mjs` 只认终端构建，不能拿来发官网）；官网没有发布脚本，按本手册手工执行。
 
 ## 现有资源
 
-AWS 资源名保留 `gatu-*`，这是有意的：它们只是现有资源的标识，改名不迁移资源，与终端部署的约定一致。
+与终端同在新账号（[ADR 0061](../../docs/adr/0061-terminal-hosting-new-aws-account.md)），资源名用 `sairn-*`，与终端沿用的 `gatu-*` 分开。
 
 | 资源 | 标识 | 说明 |
 |---|---|---|
-| S3 桶 | `gatu-dist-2026`（`ap-northeast-1`） | 私有，阻止全部公共访问，只允许分发经 OAC 读取 |
-| CloudFront 分发 | `EP2DIBP3T7M3G` | 别名是 `sairn.ai` 与 `www.sairn.ai`（2026-10-02 从 `gatu.ai`、`www.gatu.ai` 换成这两个），两者都直接返回 200，没有互相跳转 |
-| CloudFront Function | `gatu-rewrite-index`（viewer-request） | 给目录形态的路径补 `index.html`（`/risk` 与 `/risk/` 都落到 `/risk/index.html`）。**源码不在仓库里** |
+| S3 桶 | `sairn-website-2026`（`ap-northeast-1`） | 私有，阻止全部公共访问，`BucketOwnerEnforced`，开启版本控制；桶策略只允许下一行的分发经 OAC（`sairn-website-oac`）读取 |
+| CloudFront 分发 | `EVSL4VJHU5OAX`（`d39xq0rqno0bb9.cloudfront.net`） | 别名是 `sairn.ai` 与 `www.sairn.ai`，两者都直接返回 200，没有互相跳转。缓存策略是托管的 CachingOptimized，按对象的 `Cache-Control` 缓存；没有响应头策略 |
+| CloudFront Function | `sairn-website-rewrite-index`（viewer-request，`cloudfront-js-2.0`） | 给目录形态的路径补 `index.html`（`/risk` 与 `/risk/` 都落到 `/risk/index.html`）。源码与测试在 [`functions/`](functions/website-rewrite-index.js)，`pnpm test:cloudfront` 会跑 |
 | 错误响应 | 403、404 → `/404.html`，状态码 404 | OAC 读不到对象时返回 403，所以 403 也必须映射 |
-| 发布身份 | AWS CLI profile `gatu-edge` | 权限见 [`gatu-edge-release-policy.json`](../cloudfront/iam/gatu-edge-release-policy.json)：可读写该桶、更新并失效该分发、只读 ACM；**不能**读取或更新 `gatu-rewrite-index` |
-| 账号 | 旧 AWS 账号 | 终端 2026-11-30 迁到新账号（[ADR 0061](../../docs/adr/0061-terminal-hosting-new-aws-account.md)），官网没有迁；`gatu-edge` 只用于官网与旧账号资源。下一行的证书仍挂在官网分发上，终端在新账号用自己的证书 `e4af8a6d…` |
-| ACM 证书 | `us-east-1` | 4 名 sairn 证书 `b04a51c6…`，覆盖 `sairn.ai`、`www.sairn.ai`、`app.sairn.ai`、`testnet.sairn.ai`，与两个终端分发共用（有效期到 2027-04-16）。两张旧的 gatu 证书按[切换方案](../../docs/sairn-domain-cutover-plan.md) 5.4 在切换 30 天后删除 |
+| ACM 证书 | `us-east-1`，`297528c9…` | 只覆盖 `sairn.ai` 与 `www.sairn.ai`，DNS 验证（验证 CNAME 在 Cloudflare）。终端用自己的证书 `e4af8a6d…` |
+| 发布身份 | AWS CLI profile `sairn-bootstrap` | 新账号的临时管理身份。发布用户 `sairn-edge` 还没有官网桶与分发的权限；补进 [`sairn-edge-release-policy.json`](../cloudfront/iam/sairn-edge-release-policy.json) 并由运营方应用后，下面的命令改用 `sairn-edge` |
 
 ## 发布前提
 
 域名、证书、别名与 DNS 已在 2026-10-02 的切换里完成（[ADR 0032](../../docs/adr/0032-gatu-offline-cutover-to-sairn.md)、[切换方案](../../docs/sairn-domain-cutover-plan.md)阶段 3）。`gatu.ai` 的官网已下线，不再是发布目标。常规发布前核对以下各项：
 
-1. **域名与证书仍然有效。** `curl -sI https://sairn.ai/` 与 `https://www.sairn.ai/` 返回 200；分发 `EP2DIBP3T7M3G` 的别名与证书没有被改动。`sairn.ai` 的 DNS 在 Cloudflare，记录保持 DNS only（灰云）；开代理会改变 CloudFront 的证书与缓存行为。
+1. **域名与证书仍然有效。** `curl -sI https://sairn.ai/` 与 `https://www.sairn.ai/` 返回 200；分发 `EVSL4VJHU5OAX` 的别名与证书没有被改动。`sairn.ai` 的 DNS 在 Cloudflare，记录保持 DNS only（灰云）；开代理会改变 CloudFront 的证书与缓存行为。
 2. **支持邮箱。** `support@sairn.ai` 能收信：页脚的 Contact 与法律页都链接到它。
 3. **终端在 `https://app.sairn.ai` 正常提供服务。** 官网所有 CTA 都指向它，`<head>` 里也对它做了 `preconnect`。
 4. **法律页签字。** `/terms`、`/privacy`、`/risk`、`/support` 直接渲染仓库根目录的 `legal/*.md`。签约主体是 Sairn Corp.；这四页有改动时，发布前由运营方对当前版本书面确认（记录确认人、日期和对应的提交）；2026-10-25 运营方决定取消律师确认这一步（[官网规划](../../docs/website-plan.md)第 1 节）。
@@ -80,8 +79,8 @@ git fetch origin && NODE_USE_ENV_PROXY=1 pnpm --filter @sairn/website terminal:c
 ### 0. 核对身份
 
 ```bash
-aws sts get-caller-identity --profile gatu-edge
-aws s3api get-bucket-versioning --bucket gatu-dist-2026 --profile gatu-edge
+aws sts get-caller-identity --profile sairn-bootstrap   # 应为新账号的 sairn-bootstrap
+aws s3api get-bucket-versioning --bucket sairn-website-2026 --profile sairn-bootstrap
 ```
 
 记下桶是否开启了版本控制：开启时回滚还可以按对象版本恢复，未开启时只能依赖下一步的本地备份。
@@ -89,8 +88,8 @@ aws s3api get-bucket-versioning --bucket gatu-dist-2026 --profile gatu-edge
 ### 1. 备份线上内容
 
 ```bash
-aws s3 sync s3://gatu-dist-2026 <backup-dir> --profile gatu-edge
-aws s3api list-objects-v2 --bucket gatu-dist-2026 --profile gatu-edge > <backup-dir>.objects.json
+aws s3 sync s3://sairn-website-2026 <backup-dir> --profile sairn-bootstrap
+aws s3api list-objects-v2 --bucket sairn-website-2026 --profile sairn-bootstrap > <backup-dir>.objects.json
 ```
 
 本地备份不保存对象的 `Cache-Control`，回滚时要按「缓存分组」重新设置（见「回滚」）。
@@ -100,15 +99,15 @@ aws s3api list-objects-v2 --bucket gatu-dist-2026 --profile gatu-edge > <backup-
 先传页面引用的资源，最后传 HTML，保证新页面上线时它引用的文件都已经在桶里。
 
 ```bash
-aws s3 sync apps/website/dist s3://gatu-dist-2026 --profile gatu-edge \
+aws s3 sync apps/website/dist s3://sairn-website-2026 --profile sairn-bootstrap \
   --exclude "*" --include "_astro/*" \
   --cache-control "public,max-age=31536000,immutable"
 
-aws s3 sync apps/website/dist s3://gatu-dist-2026 --profile gatu-edge \
+aws s3 sync apps/website/dist s3://sairn-website-2026 --profile sairn-bootstrap \
   --exclude "*.html" --exclude "_astro/*" \
   --cache-control "public,max-age=0,must-revalidate"
 
-aws s3 sync apps/website/dist s3://gatu-dist-2026 --profile gatu-edge \
+aws s3 sync apps/website/dist s3://sairn-website-2026 --profile sairn-bootstrap \
   --exclude "*" --include "*.html" \
   --cache-control "no-cache"
 ```
@@ -118,7 +117,7 @@ aws s3 sync apps/website/dist s3://gatu-dist-2026 --profile gatu-edge \
 **已撤下的页面必须删除，而且先 `--dryrun`。** 本次构建比线上少了页面时（例如以后从 `FEATURED_MARKETS` 删掉一个市场，它的 `/markets/<slug>/` 不再生成），先跑下面带 `--delete --dryrun` 的命令，核对将被删除的只有撤下的页面，再去掉 `--dryrun` 执行，并把删除清单写进任务记录；撤下的页面也要已经不在站点地图里（`test:dist` 只检查构建产物）。页面从构建里撤下后，旧的 HTML 还在桶里，函数会继续把对应路径改写到它。2026-10-02 的发布就这样删除了占位博文 `blog/welcome/index.html`（标题和正文含「公开仓库」等已撤回的说法）。做法是只对 HTML 做一次带 `--delete` 的同步，先核对清单：
 
 ```bash
-aws s3 sync apps/website/dist s3://gatu-dist-2026 --profile gatu-edge \
+aws s3 sync apps/website/dist s3://sairn-website-2026 --profile sairn-bootstrap \
   --exclude "*" --include "*.html" --cache-control "no-cache" --delete --dryrun
 # 确认只删除已撤下的页面后，去掉 --dryrun 再执行一次
 ```
@@ -128,18 +127,18 @@ aws s3 sync apps/website/dist s3://gatu-dist-2026 --profile gatu-edge \
 ```bash
 for key in index.html robots.txt favicon.ico og-website-1200x630.png sitemap-index.xml; do
   echo "$key"
-  aws s3api head-object --bucket gatu-dist-2026 --key "$key" --profile gatu-edge \
+  aws s3api head-object --bucket sairn-website-2026 --key "$key" --profile sairn-bootstrap \
     --query '{cache: CacheControl, type: ContentType}' --output text
 done
 ```
 
-如果某个固定文件名的对象仍是 `immutable`，用 `aws s3 cp <file> s3://gatu-dist-2026/<key> --cache-control "public,max-age=0,must-revalidate" --metadata-directive REPLACE --profile gatu-edge` 单独重写。
+如果某个固定文件名的对象仍是 `immutable`，用 `aws s3 cp <file> s3://sairn-website-2026/<key> --cache-control "public,max-age=0,must-revalidate" --metadata-directive REPLACE --profile sairn-bootstrap` 单独重写。
 
 ### 3. 失效
 
 ```bash
-aws cloudfront create-invalidation --distribution-id EP2DIBP3T7M3G --paths "/*" --profile gatu-edge
-aws cloudfront wait invalidation-completed --distribution-id EP2DIBP3T7M3G --id <invalidation-id> --profile gatu-edge
+aws cloudfront create-invalidation --distribution-id EVSL4VJHU5OAX --paths "/*" --profile sairn-bootstrap
+aws cloudfront wait invalidation-completed --distribution-id EVSL4VJHU5OAX --id <invalidation-id> --profile sairn-bootstrap
 ```
 
 ## 发布后检查
@@ -170,21 +169,22 @@ curl -sI https://sairn.ai/blog/welcome/             # 404（已撤下的占位�
 1. 从备份按同样的三个分组传回。**不要用 `aws s3 sync`**：备份文件的修改时间是旧对象的时间，比新发布的对象旧，`sync` 会跳过大小相同的文件，回滚就不完整。改用 `aws s3 cp --recursive`，它总是上传：
 
    ```bash
-   aws s3 cp <backup-dir> s3://gatu-dist-2026 --recursive --profile gatu-edge \
+   aws s3 cp <backup-dir> s3://sairn-website-2026 --recursive --profile sairn-bootstrap \
      --exclude "*" --include "_astro/*" --cache-control "public,max-age=31536000,immutable"
-   aws s3 cp <backup-dir> s3://gatu-dist-2026 --recursive --profile gatu-edge \
+   aws s3 cp <backup-dir> s3://sairn-website-2026 --recursive --profile sairn-bootstrap \
      --exclude "*.html" --exclude "_astro/*" --cache-control "public,max-age=0,must-revalidate"
-   aws s3 cp <backup-dir> s3://gatu-dist-2026 --recursive --profile gatu-edge \
+   aws s3 cp <backup-dir> s3://sairn-website-2026 --recursive --profile sairn-bootstrap \
      --exclude "*" --include "*.html" --cache-control "no-cache"
    ```
 
    旧站的非 HTML 文件原本都是 `immutable`，回滚时按「其余非 HTML」分组设为 `must-revalidate` 也无害。如果桶开启了版本控制，也可以恢复对象的上一版本。
-2. 新发布增加的对象（例如 `/risk/index.html`、新的 `_astro/*`）在第 1 步之后仍然存在。若要完全回到旧状态，先 `aws s3 sync <backup-dir> s3://gatu-dist-2026 --delete --dryrun --profile gatu-edge` 核对将被删除的清单，确认后去掉 `--dryrun` 执行。
+2. 新发布增加的对象（例如 `/risk/index.html`、新的 `_astro/*`）在第 1 步之后仍然存在。若要完全回到旧状态，先 `aws s3 sync <backup-dir> s3://sairn-website-2026 --delete --dryrun --profile sairn-bootstrap` 核对将被删除的清单，确认后去掉 `--dryrun` 执行。
 3. 按第 3 步失效 `/*` 并等待完成。
 4. 如果问题出在域名、证书或别名，恢复分发的上一份配置（`aws cloudfront get-distribution-config` 在改动前保存一份），DNS 改回原记录。
 
 ## 未决事项与已知缺口
 
-- `gatu-rewrite-index` 的源码不在仓库里，`gatu-edge` 也读不到它。下一步应由有权限的身份导出函数代码，提交到 `deploy/website/`，并把它加进发布身份的策略，否则换域名或调整路由时无法审查和复现。
+- 改写函数在 2026-12-08 按旧函数的已知行为重写入库（旧的 `gatu-rewrite-index` 从未入库，随旧账号一起无法访问）。改函数时先改 `functions/website-rewrite-index.js` 与测试，再由有权限的身份 `update-function` / `publish-function`。
+- 发布用户 `sairn-edge` 还没有官网资源的权限，见「现有资源」。
 - 官网目前没有发布脚本；以上命令全部手工执行。
 - `apps/website/vercel.json` 是 Vercel 时期的遗留配置，仓库里的 CI 与脚本都不使用它，线上官网由 CloudFront 提供。

@@ -210,6 +210,69 @@ describe("position PNL share drawing", () => {
 		expect(drawn).toContainEqual({ text: "140.17 USDC", x: 144, y: 224, font: "600 13px Inter, sans-serif" });
 	});
 
+	it("draws an extreme ROE whole in a smaller size instead of ending it in an ellipsis", async () => {
+		const drawn = await drawShareCard({ roeValue: "-987,654,321.0%" });
+		const roe = drawn.find((call) => call.y === 140);
+
+		expect("-987,654,321.0%".length * 40 * GLYPH_WIDTH).toBeGreaterThan(308);
+		expect(roe?.text).toBe("-987,654,321.0%");
+		const size = Number.parseFloat(roe?.font.split(" ")[1] ?? "");
+		expect(size).toBeLessThan(40);
+		expect("-987,654,321.0%".length * size * GLYPH_WIDTH).toBeLessThanOrEqual(308);
+	});
+
+	it("keeps the ROE and PNL amounts whole for every length that fits at the smallest size", async () => {
+		for (let length = 1; length <= 46; length += 1) {
+			const value = "9".repeat(length);
+			const drawn = await drawShareCard({ roeValue: value, pnlValue: value });
+			const amounts = drawn.filter((call) => call.y === 140 || call.y === 163);
+			expect(
+				amounts.map((call) => call.text),
+				`length ${length}`,
+			).toEqual([value, value]);
+			for (const call of amounts) {
+				const size = Number.parseFloat(call.font.split(" ")[1] ?? "");
+				expect(length * size * GLYPH_WIDTH, `length ${length} at ${call.font}`).toBeLessThanOrEqual(308);
+				expect(size).toBeLessThanOrEqual(call.y === 140 ? 40 : 14);
+			}
+			vi.restoreAllMocks();
+		}
+	});
+
+	// The longest amounts the card is expected to carry: a ROE of +99,999,999.9% (about a 20,000x price move
+	// at 50x leverage) and a PNL of -1,000,000,000,000.00 USDC (more than the USDC in circulation).
+	// docs/layout-integrity.md records what 12px holds in the real font.
+	it("draws the longest expected ROE and PNL whole", async () => {
+		const drawn = await drawShareCard({ roeValue: "+99,999,999.9%", pnlValue: "-1,000,000,000,000.00 USDC" });
+
+		expect(drawn.find((call) => call.y === 140)?.text).toBe("+99,999,999.9%");
+		expect(drawn.find((call) => call.y === 163)?.text).toBe("-1,000,000,000,000.00 USDC");
+	});
+
+	it("shrinks a grouped amount with its unit on both rows and draws it whole", async () => {
+		const value = "-123,456,789,012,345,678,901,234,567.89 USDC";
+		const drawn = await drawShareCard({ roeValue: value, pnlValue: value });
+		const roe = drawn.find((call) => call.y === 140);
+		const pnl = drawn.find((call) => call.y === 163);
+
+		expect(roe?.text).toBe(value);
+		expect(pnl?.text).toBe(value);
+		expect(roe?.font).toBe("700 12px Inter, sans-serif");
+		expect(pnl?.font).toBe("600 12px Inter, sans-serif");
+	});
+
+	it("stops at 12px and ends an amount in an ellipsis when it does not fit even there", async () => {
+		const value = `-${"9".repeat(43)} USDC`;
+		const drawn = await drawShareCard({ roeValue: value, pnlValue: value });
+		const amounts = drawn.filter((call) => call.y === 140 || call.y === 163);
+
+		expect(amounts.map((call) => call.font)).toEqual(["700 12px Inter, sans-serif", "600 12px Inter, sans-serif"]);
+		for (const call of amounts) {
+			expect(call.text.endsWith("…")).toBe(true);
+			expect(call.text.length).toBeLessThan(value.length);
+		}
+	});
+
 	it("ends a price in an ellipsis only when the two do not fit on the row", async () => {
 		const drawn = await drawShareCard({ entryValue: "0.0000123456789 USDT0", markValue: "0.0000119876543 USDT0" });
 		const prices = drawn.filter((call) => call.y === 224);

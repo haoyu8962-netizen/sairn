@@ -1,0 +1,21 @@
+{
+	"market": "xyz:TSM",
+	"locale": "en",
+	"revision": 1,
+	"rules": [],
+	"claims": [],
+	"items": [
+		{
+			"group": "tsm.what_is",
+			"anchor": "qa-what-is-tsm",
+			"q": "what is the tsm perpetual",
+			"a": "It is a perpetual contract that follows a reference price set by its deployer. It is not a share and gives no ownership."
+		},
+		{
+			"group": "tsm.where_price",
+			"anchor": "qa-where-price-comes-from",
+			"q": "where does the tsm price come from",
+			"a": "The deployer publishes the reference price; the page links to its specification."
+		}
+	]
+}

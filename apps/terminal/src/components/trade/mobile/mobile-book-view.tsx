@@ -35,6 +35,7 @@ import {
 } from "@/lib/trade/orderbook";
 import {
 	COMPACT_ORDERBOOK_ROW_GRID_CLASS,
+	getOrderbookFigureStyle,
 	getOrderbookLadderLayout,
 	getOrderbookLadderStyle,
 	getOrderbookPlaceholderKeys,
@@ -62,6 +63,7 @@ import {
 
 const DEFAULT_LEVEL_COUNT = 12;
 const SPLIT_ORDERBOOK_ROW_GRID_CLASS = "grid-cols-[minmax(0,1fr)_minmax(0,1fr)] px-2 text-2xs";
+const SPLIT_ORDERBOOK_HEADING_ROW_CLASS = "flex min-w-0 items-center justify-between gap-1 px-2";
 const ORDERBOOK_SUBSCRIPTION_KEEP_ALIVE_MS = 10_000;
 const ORDERBOOK_SNAPSHOT_CACHE_TTL_MS = 10_000;
 const ORDERBOOK_SNAPSHOT_CACHE_MAX_KEYS = 12;
@@ -842,23 +844,17 @@ function SplitOrderbook({
 					data-slot="split-orderbook-column-headings"
 					className="grid grid-cols-[minmax(0,1fr)_minmax(0,1fr)] gap-px py-1.5 text-2xs orderbook-header-text"
 				>
-					<div
-						data-slot="split-orderbook-bid-headings"
-						className="grid grid-cols-[minmax(0,1fr)_minmax(0,1fr)] gap-1 px-2"
-					>
-						<div className="truncate text-start">{t`Total (${sizeToken})`}</div>
-						<div data-slot="split-orderbook-bid-price-heading" className="text-end">
+					<div data-slot="split-orderbook-bid-headings" className={SPLIT_ORDERBOOK_HEADING_ROW_CLASS}>
+						<div className="min-w-0 truncate text-start">{t`Total (${sizeToken})`}</div>
+						<div data-slot="split-orderbook-bid-price-heading" className="shrink-0 whitespace-nowrap text-end">
 							{t`Price`}
 						</div>
 					</div>
-					<div
-						data-slot="split-orderbook-ask-headings"
-						className="grid grid-cols-[minmax(0,1fr)_minmax(0,1fr)] gap-1 px-2"
-					>
-						<div data-slot="split-orderbook-ask-price-heading" className="text-start">
+					<div data-slot="split-orderbook-ask-headings" className={SPLIT_ORDERBOOK_HEADING_ROW_CLASS}>
+						<div data-slot="split-orderbook-ask-price-heading" className="shrink-0 whitespace-nowrap text-start">
 							{t`Price`}
 						</div>
-						<div className="truncate text-end">{t`Total (${sizeToken})`}</div>
+						<div className="min-w-0 truncate text-end">{t`Total (${sizeToken})`}</div>
 					</div>
 				</div>
 			</div>
@@ -1099,8 +1095,8 @@ export function SplitOrderbookRow({
 	const price = (
 		<span
 			className={cn(
-				"font-medium tabular-nums",
-				isAsk ? "text-start orderbook-price-ask" : "text-end orderbook-price-bid",
+				"flex min-w-0 whitespace-nowrap font-medium tabular-nums",
+				isAsk ? "justify-start orderbook-price-ask" : "justify-end orderbook-price-bid",
 			)}
 		>
 			{priceText}
@@ -1148,7 +1144,13 @@ export function SplitOrderbookRow({
 			{!disabled && pulse && onPulseEnd && (
 				<OrderbookLevelPulse key={pulse.id} event={pulse} onAnimationEnd={onPulseEnd} />
 			)}
-			<span className={cn("relative z-10 grid h-full items-center gap-1 py-0.5", SPLIT_ORDERBOOK_ROW_GRID_CLASS)}>
+			<span
+				style={getOrderbookFigureStyle(priceText, totalText)}
+				className={cn(
+					"orderbook-figures relative z-10 grid h-full items-center gap-1 py-0.5",
+					SPLIT_ORDERBOOK_ROW_GRID_CLASS,
+				)}
+			>
 				{isAsk ? (
 					<>
 						{price}

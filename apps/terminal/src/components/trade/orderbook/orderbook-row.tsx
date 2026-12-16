@@ -4,7 +4,11 @@ import { cn } from "@/lib/cn";
 import { useNumberFormat } from "@/lib/format";
 import { getOrderTypeForBookPrice } from "@/lib/trade/order-types";
 import { type BookLevel, getDepthPercentage, getOrderbookQuoteDecimals } from "@/lib/trade/orderbook";
-import { COMPACT_ORDERBOOK_ROW_GRID_CLASS, getCompactOrderbookSizeText } from "@/lib/ui/orderbook-layout";
+import {
+	COMPACT_ORDERBOOK_ROW_GRID_CLASS,
+	getCompactOrderbookSizeText,
+	getOrderbookFigureStyle,
+} from "@/lib/ui/orderbook-layout";
 import type { OrderbookLevelPulseEvent } from "@/lib/ui/orderbook-level-pulses";
 import { useOrderType } from "@/stores/use-order-entry-store";
 import { useOrderbookActions } from "@/stores/use-orderbook-actions-store";
@@ -112,8 +116,9 @@ function OrderbookRowComponent({
 				<OrderbookLevelPulse key={pulse.id} event={pulse} onAnimationEnd={onPulseEnd} />
 			)}
 			<span
+				style={getOrderbookFigureStyle(priceText, sizeText, compact ? undefined : totalText)}
 				className={cn(
-					"grid h-full items-center gap-1 tabular-nums py-0.5 relative z-10",
+					"orderbook-figures grid h-full items-center gap-1 tabular-nums py-0.5 relative z-10",
 					compact ? COMPACT_ORDERBOOK_ROW_GRID_CLASS : "orderbook-grid px-2 text-xs",
 				)}
 			>

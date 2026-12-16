@@ -1,0 +1,355 @@
+{
+  "key": "learn/cross-vs-isolated-margin",
+  "revision": 1,
+  "criticalChangedInRevision": 1,
+  "facts": [
+    {
+      "id": "F1",
+      "critical": false,
+      "checkedOn": "2026-12-05",
+      "validUntil": "2027-03-07",
+      "anchors": [
+        "cross-margin",
+        "choosing-margin-mode"
+      ],
+      "dependsOn": []
+    },
+    {
+      "id": "F2",
+      "critical": false,
+      "checkedOn": "2026-12-05",
+      "validUntil": "2027-03-07",
+      "anchors": [
+        "isolated-margin",
+        "choosing-margin-mode"
+      ],
+      "dependsOn": []
+    },
+    {
+      "id": "F3",
+      "critical": true,
+      "checkedOn": "2026-12-05",
+      "validUntil": "2027-03-07",
+      "anchors": [
+        "cross-vs-isolated",
+        "faq"
+      ],
+      "dependsOn": []
+    },
+    {
+      "id": "F4",
+      "critical": true,
+      "checkedOn": "2026-12-05",
+      "validUntil": "2027-03-07",
+      "anchors": [
+        "cross-vs-isolated"
+      ],
+      "dependsOn": []
+    },
+    {
+      "id": "F5",
+      "critical": false,
+      "checkedOn": "2026-12-05",
+      "validUntil": "2027-03-07",
+      "anchors": [
+        "isolated-margin",
+        "risks-of-each-mode",
+        "choosing-margin-mode",
+        "faq"
+      ],
+      "dependsOn": []
+    },
+    {
+      "id": "F6",
+      "critical": false,
+      "checkedOn": "2026-12-05",
+      "validUntil": "2027-03-07",
+      "anchors": [
+        "isolated-margin",
+        "faq"
+      ],
+      "dependsOn": []
+    },
+    {
+      "id": "F7",
+      "critical": true,
+      "checkedOn": "2026-12-05",
+      "validUntil": "2027-03-07",
+      "anchors": [
+        "what-is-margin"
+      ],
+      "dependsOn": []
+    },
+    {
+      "id": "F8",
+      "critical": true,
+      "checkedOn": "2026-12-05",
+      "validUntil": "2027-03-07",
+      "anchors": [
+        "cross-margin"
+      ],
+      "dependsOn": []
+    },
+    {
+      "id": "F9",
+      "critical": false,
+      "checkedOn": "2026-12-05",
+      "validUntil": "2027-03-07",
+      "anchors": [
+        "isolated-margin",
+        "faq"
+      ],
+      "dependsOn": []
+    },
+    {
+      "id": "F10",
+      "critical": false,
+      "checkedOn": "2026-12-05",
+      "validUntil": "2027-03-07",
+      "anchors": [
+        "cross-margin",
+        "isolated-margin"
+      ],
+      "dependsOn": []
+    },
+    {
+      "id": "F11",
+      "critical": true,
+      "checkedOn": "2026-12-05",
+      "validUntil": "2027-03-07",
+      "anchors": [
+        "initial-and-maintenance-margin",
+        "risks-of-each-mode"
+      ],
+      "dependsOn": []
+    },
+    {
+      "id": "F12",
+      "critical": false,
+      "checkedOn": "2026-12-05",
+      "validUntil": "2027-03-07",
+      "anchors": [
+        "risks-of-each-mode"
+      ],
+      "dependsOn": []
+    },
+    {
+      "id": "F13",
+      "critical": true,
+      "checkedOn": "2026-12-05",
+      "validUntil": "2027-03-07",
+      "anchors": [
+        "initial-and-maintenance-margin"
+      ],
+      "dependsOn": []
+    },
+    {
+      "id": "F14",
+      "critical": true,
+      "checkedOn": "2026-12-05",
+      "validUntil": "2027-03-07",
+      "anchors": [
+        "cross-vs-isolated",
+        "initial-and-maintenance-margin",
+        "risks-of-each-mode"
+      ],
+      "dependsOn": []
+    },
+    {
+      "id": "F15",
+      "critical": true,
+      "checkedOn": "2026-12-05",
+      "validUntil": "2027-03-07",
+      "anchors": [
+        "initial-and-maintenance-margin",
+        "risks-of-each-mode"
+      ],
+      "dependsOn": []
+    },
+    {
+      "id": "F16",
+      "critical": true,
+      "checkedOn": "2026-12-05",
+      "validUntil": "2027-03-07",
+      "anchors": [
+        "when-margin-runs-short"
+      ],
+      "dependsOn": []
+    },
+    {
+      "id": "F17",
+      "critical": true,
+      "checkedOn": "2026-12-05",
+      "validUntil": "2027-03-07",
+      "anchors": [
+        "when-margin-runs-short"
+      ],
+      "dependsOn": []
+    },
+    {
+      "id": "F18",
+      "critical": true,
+      "checkedOn": "2026-12-05",
+      "validUntil": "2027-03-07",
+      "anchors": [
+        "when-margin-runs-short",
+        "faq"
+      ],
+      "dependsOn": []
+    },
+    {
+      "id": "F19",
+      "critical": true,
+      "checkedOn": "2026-12-05",
+      "validUntil": "2027-03-07",
+      "anchors": [
+        "when-margin-runs-short"
+      ],
+      "dependsOn": []
+    },
+    {
+      "id": "F20",
+      "critical": true,
+      "checkedOn": "2026-12-05",
+      "validUntil": "2027-03-07",
+      "anchors": [
+        "cross-vs-isolated",
+        "risks-of-each-mode"
+      ],
+      "dependsOn": []
+    },
+    {
+      "id": "F21",
+      "critical": true,
+      "checkedOn": "2026-12-05",
+      "validUntil": "2027-03-07",
+      "anchors": [
+        "risks-of-each-mode"
+      ],
+      "dependsOn": []
+    },
+    {
+      "id": "F22",
+      "critical": true,
+      "checkedOn": "2026-12-05",
+      "validUntil": "2027-03-07",
+      "anchors": [
+        "cross-vs-isolated"
+      ],
+      "dependsOn": []
+    },
+    {
+      "id": "F23",
+      "critical": true,
+      "checkedOn": "2026-12-05",
+      "validUntil": "2027-03-07",
+      "anchors": [
+        "when-margin-runs-short",
+        "risks-of-each-mode"
+      ],
+      "dependsOn": []
+    },
+    {
+      "id": "F24",
+      "critical": false,
+      "checkedOn": "2026-12-05",
+      "validUntil": "2027-03-07",
+      "anchors": [
+        "risks-of-each-mode"
+      ],
+      "dependsOn": []
+    },
+    {
+      "id": "F25",
+      "critical": true,
+      "checkedOn": "2026-12-05",
+      "validUntil": "2027-03-07",
+      "anchors": [
+        "when-margin-runs-short",
+        "faq"
+      ],
+      "dependsOn": []
+    },
+    {
+      "id": "F26",
+      "critical": false,
+      "checkedOn": "2026-12-05",
+      "validUntil": "2027-03-07",
+      "anchors": [
+        "risks-of-each-mode"
+      ],
+      "dependsOn": []
+    },
+    {
+      "id": "F27",
+      "critical": false,
+      "checkedOn": "2026-12-05",
+      "validUntil": "2027-03-07",
+      "anchors": [
+        "risks-of-each-mode"
+      ],
+      "dependsOn": []
+    },
+    {
+      "id": "F28",
+      "critical": false,
+      "checkedOn": "2026-12-05",
+      "validUntil": "2027-03-07",
+      "anchors": [
+        "risks-of-each-mode"
+      ],
+      "dependsOn": []
+    },
+    {
+      "id": "F29",
+      "critical": false,
+      "checkedOn": "2026-12-05",
+      "validUntil": "2027-03-07",
+      "anchors": [
+        "what-is-margin",
+        "choosing-margin-mode"
+      ],
+      "dependsOn": []
+    },
+    {
+      "id": "F30",
+      "critical": false,
+      "checkedOn": "2026-12-05",
+      "validUntil": "2027-03-07",
+      "anchors": [
+        "hip-3-markets"
+      ],
+      "dependsOn": []
+    },
+    {
+      "id": "F31",
+      "critical": true,
+      "checkedOn": "2026-12-05",
+      "validUntil": "2027-03-07",
+      "anchors": [
+        "hip-3-markets"
+      ],
+      "dependsOn": []
+    },
+    {
+      "id": "F32",
+      "critical": true,
+      "checkedOn": "2026-12-05",
+      "validUntil": "2027-03-07",
+      "anchors": [
+        "cross-margin"
+      ],
+      "dependsOn": []
+    },
+    {
+      "id": "F33",
+      "critical": true,
+      "checkedOn": "2026-12-05",
+      "validUntil": "2027-03-07",
+      "anchors": [
+        "when-margin-runs-short"
+      ],
+      "dependsOn": []
+    }
+  ]
+}

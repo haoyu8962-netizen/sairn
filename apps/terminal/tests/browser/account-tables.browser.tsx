@@ -1,4 +1,5 @@
 import type { FrontendOpenOrdersResponse, MetaResponse, PerpDexsResponse, SpotMetaResponse } from "@nktkas/hyperliquid";
+import { useSyncExternalStore } from "react";
 import { buildHistoricalOrderEntries } from "@/lib/trade/order-history";
 import { createMarkets } from "../../src/lib/hyperliquid/markets/use-markets";
 import { ACCOUNT_TABLES_NOW } from "./account-tables-clock";
@@ -172,6 +173,65 @@ const POSITIONS = [
 		fundingSinceOpen: "-12.345678",
 	}),
 ];
+
+/**
+ * `?positions=long`: positions with nine-digit sizes and amounts and the widest market names, for the phone card
+ * header's long-data check (docs/mobile-positions-one-row-spec.md, C1 with long data).
+ */
+const LONG_POSITIONS = [
+	position("xyz:SMALL2000", "123456789.5", "2345.678", {
+		isolated: true,
+		leverage: 10,
+		liquidationPx: "2567.891",
+		pnl: "-123456789.12",
+		roe: "-0.4733",
+	}),
+	position("flx:TSLA", "123456789.123", "345.67", {
+		leverage: 5,
+		liquidationPx: "280.12",
+		pnl: "-123456789.12",
+		roe: "-12.3456",
+	}),
+	position("FARTCOIN", "-123456789.5", "1.2345", {
+		isolated: true,
+		leverage: 5,
+		liquidationPx: "0.98765",
+		pnl: "123456789.12",
+		roe: "18.9474",
+	}),
+	position("BTC", "12.34567", "98765.4", { leverage: 40, liquidationPx: "87654.3", pnl: "-12345.6789", roe: "-0.4123" }),
+];
+
+type FixturePosition = (typeof POSITIONS)[number];
+
+/**
+ * Live positions of the fixture. Tests change them through `window.__accountTablesFixture.updatePosition`, so a
+ * dialog that compares its confirmed target with the live position can be driven into its notice state.
+ */
+let livePositions: FixturePosition[] =
+	new URLSearchParams(location.search).get("positions") === "long" ? LONG_POSITIONS : POSITIONS;
+const positionListeners = new Set<() => void>();
+
+function subscribePositions(listener: () => void) {
+	positionListeners.add(listener);
+	return () => positionListeners.delete(listener);
+}
+
+function getLivePositions() {
+	return livePositions;
+}
+
+Object.assign(window, {
+	__accountTablesFixture: {
+		updatePosition(coin: string, patch: Partial<FixturePosition> | null) {
+			livePositions =
+				patch === null
+					? livePositions.filter((entry) => entry.coin !== coin)
+					: livePositions.map((entry) => (entry.coin === coin ? { ...entry, ...patch } : entry));
+			for (const listener of positionListeners) listener();
+		},
+	},
+});
 
 type FrontendOpenOrder = FrontendOpenOrdersResponse[number];
 type OrderType = FrontendOpenOrder["orderType"];
@@ -569,11 +629,12 @@ export function useSelectedMarketInfo() {
 }
 
 export function useUserPositions() {
+	const positions = useSyncExternalStore(subscribePositions, getLivePositions);
 	return {
-		positions: POSITIONS,
+		positions,
 		getPosition: (coin: string, dex = "") =>
-			POSITIONS.find((entry) => entry.coin === coin && entry.dex === dex) ?? null,
-		hasPosition: (coin: string, dex = "") => POSITIONS.some((entry) => entry.coin === coin && entry.dex === dex),
+			positions.find((entry) => entry.coin === coin && entry.dex === dex) ?? null,
+		hasPosition: (coin: string, dex = "") => positions.some((entry) => entry.coin === coin && entry.dex === dex),
 		withdrawable: BALANCES.withdrawable,
 		isLoading: false,
 		hasError: false,
@@ -596,7 +657,26 @@ export function useSubscription(method: string) {
 	return { data: undefined, status: "active", isStale: false, error: null };
 }
 
-export function useInfo() {
+/** `?tpslTiers=low` answers `maxMarketOrderNtls` with a $1 cap, so every position shows the TP/SL slippage notice. */
+const LOW_MARKET_ORDER_TIERS = [[1, "1"]];
+
+export function useInfo(method?: string) {
+	if (method === "maxMarketOrderNtls" && new URLSearchParams(location.search).get("tpslTiers") === "low") {
+		return {
+			data: LOW_MARKET_ORDER_TIERS,
+			dataUpdatedAt: NOW,
+			error: null,
+			isError: false,
+			isFetchedAfterMount: true,
+			isFetching: false,
+			isLoading: false,
+			isPending: false,
+			isPlaceholderData: false,
+			isSuccess: true,
+			refetch: async () => undefined,
+			status: "success",
+		};
+	}
 	return {
 		data: undefined,
 		dataUpdatedAt: 0,

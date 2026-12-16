@@ -9,6 +9,9 @@ import { createI18nRoot } from "./harness/react";
 
 const mocks = vi.hoisted(() => ({
 	rows: [] as AccountLedgerRow[],
+	status: "ready" as "error" | "idle" | "loading" | "ready" | "unavailable",
+	canConfirmEmpty: true,
+	isRefreshing: false,
 }));
 
 vi.mock("boneyard-js/react", () => ({
@@ -17,13 +20,13 @@ vi.mock("boneyard-js/react", () => ({
 
 vi.mock("@/hooks/trade/use-account-ledger", () => ({
 	useAccountLedger: () => ({
-		canConfirmEmpty: true,
+		canConfirmEmpty: mocks.canConfirmEmpty,
 		error: null,
 		isConnected: true,
-		isRefreshing: false,
+		isRefreshing: mocks.isRefreshing,
 		retry: vi.fn(),
 		rows: mocks.rows,
-		status: "ready",
+		status: mocks.status,
 	}),
 }));
 
@@ -69,6 +72,9 @@ describe("MobileAccountTransfersTab touch targets and long-value layout", () => 
 
 	beforeEach(() => {
 		mocks.rows = [LONG_ROW];
+		mocks.status = "ready";
+		mocks.canConfirmEmpty = true;
+		mocks.isRefreshing = false;
 		container = document.createElement("div");
 		document.body.appendChild(container);
 		root = createI18nRoot(container);
@@ -77,6 +83,34 @@ describe("MobileAccountTransfersTab touch targets and long-value layout", () => 
 	afterEach(() => {
 		act(() => root.unmount());
 		container.remove();
+	});
+
+	it("keeps Export CSV in the same top row whether the ledger is loading, failed, refreshing, empty or listed", () => {
+		const states = [
+			{ name: "loading", status: "loading", canConfirmEmpty: false, isRefreshing: false, rows: [] },
+			{ name: "failed", status: "error", canConfirmEmpty: false, isRefreshing: false, rows: [] },
+			{ name: "refreshing", status: "ready", canConfirmEmpty: false, isRefreshing: true, rows: [] },
+			{ name: "empty", status: "ready", canConfirmEmpty: true, isRefreshing: false, rows: [] },
+			{ name: "listed", status: "ready", canConfirmEmpty: true, isRefreshing: false, rows: [LONG_ROW] },
+		] as const;
+		const rowClasses = new Set<string>();
+		for (const state of states) {
+			mocks.status = state.status;
+			mocks.canConfirmEmpty = state.canConfirmEmpty;
+			mocks.isRefreshing = state.isRefreshing;
+			mocks.rows = [...state.rows];
+			act(() => root.render(<MobileAccountTransfersTab scrollMode="page" />));
+			const exports = container.querySelectorAll<HTMLButtonElement>('button[aria-label="Export CSV"]');
+			expect(exports, state.name).toHaveLength(1);
+			const tab = container.firstElementChild;
+			const row = tab?.firstElementChild;
+			expect(row?.lastElementChild, `${state.name}: Export CSV ends the tab's first row`).toBe(exports[0]);
+			expect(row?.textContent, `${state.name}: title and count`).toBe(
+				state.rows.length > 0 ? "Deposits & Withdrawals1" : "Deposits & Withdrawals",
+			);
+			rowClasses.add(`${row?.className} | ${exports[0]?.className}`);
+		}
+		expect([...rowClasses], "one row and button class in every state").toHaveLength(1);
 	});
 
 	it("gives both export buttons and the explorer link a 44px touch target", () => {

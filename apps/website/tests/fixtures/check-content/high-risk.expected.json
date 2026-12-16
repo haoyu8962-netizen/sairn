@@ -1,0 +1,14 @@
+{
+	"ok": true,
+	"rulesVersion": "<rulesVersion>",
+	"files": [
+		{
+			"file": "apps/website/tests/fixtures/check-content/high-risk/en.md",
+			"locale": "en",
+			"type": "learn",
+			"risk": "high",
+			"riskBasis": "facts",
+			"problems": []
+		}
+	]
+}

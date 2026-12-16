@@ -207,6 +207,39 @@ describe("MobileAgentQrScanner", () => {
 		expect(container.textContent).not.toContain("secret");
 	});
 
+	it("puts scan feedback inside the square camera stage so the actions below never move", async () => {
+		const { MobileAgentQrScanner } = await import("@/components/trade/components/mobile-agent-qr-scanner");
+
+		act(() => {
+			root.render(
+				createElement(MobileAgentQrScanner, {
+					onCancel: vi.fn(),
+					onSyncReady: vi.fn(),
+					startScanner: scannerState.startScanner,
+				}),
+			);
+		});
+		act(() => findButton(container, "Start camera")?.click());
+		await flushAsyncWork();
+		const stage = container.querySelector('[data-slot="qr-scanner-stage"]');
+		expect(stage?.className.split(" ")).toEqual(expect.arrayContaining(["flex", "aspect-square", "flex-col", "gap-4"]));
+		expect(stage?.children).toHaveLength(1);
+		expect(stage?.firstElementChild?.className.split(" ")).toEqual(expect.arrayContaining(["min-h-0", "flex-1"]));
+		expect(container.querySelector("video")?.className.split(" ")).toEqual(
+			expect.arrayContaining(["size-full", "object-cover"]),
+		);
+
+		act(() => {
+			scannerState.callback?.("not a desktop wallet link", { stop: scannerState.controlsStop });
+		});
+
+		const alert = container.querySelector('[role="alert"]');
+		expect(alert?.parentElement).toBe(stage);
+		expect(stage?.children).toHaveLength(2);
+		expect(stage?.lastElementChild).toBe(alert);
+		expect(stage?.nextElementSibling?.getAttribute("aria-live")).toBe("polite");
+	});
+
 	it("asks both devices to refresh when the scanned QR comes from the encrypted envelope protocol", async () => {
 		const onSyncReady = vi.fn();
 		const sync = await createSyncFixture();

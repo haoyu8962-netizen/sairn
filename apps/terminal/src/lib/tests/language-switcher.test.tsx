@@ -163,7 +163,7 @@ describe("LanguageSwitcher", () => {
 		const menuLabels = [...document.body.querySelectorAll<HTMLElement>(MENU_ITEM_SELECTOR)].map((item) =>
 			item.textContent?.trim(),
 		);
-		expect(menuLabels.slice(0, 3)).toEqual(["1,234.56", "1.234,56", "1 234,56"]);
+		expect(menuLabels.slice(0, 3)).toEqual(["1,234.56", "1.234,56", "1\u00a0234,56"]);
 		expect(menuLabels).not.toContain("Auto (Follow Language)");
 		expect(menuLabels).toContain("简体中文");
 		expect(menuLabels).toContain("العربية");

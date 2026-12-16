@@ -26,7 +26,7 @@ const PULSING_PLACEHOLDERS: Record<string, { count: number; reason: string }> = 
 	"components/staking/staking-view.tsx": { count: 5, reason: "generic bars inside the real cards" },
 	"components/trade-history/trade-history-page.tsx": { count: 1, reason: "generic list rows" },
 	"components/trade/mobile/mobile-account-transfers-tab.tsx": {
-		count: 2,
+		count: 1,
 		reason: "export button icon while the export runs, not a placeholder",
 	},
 	"components/trade/positions/account-transfers-tab.tsx": {

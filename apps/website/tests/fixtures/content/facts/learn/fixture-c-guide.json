@@ -1,0 +1,33 @@
+{
+	"key": "learn/fixture-c-guide",
+	"revision": 2,
+	"criticalChangedInRevision": 1,
+	"facts": [
+		{
+			"id": "F1",
+			"critical": true,
+			"checkedOn": "2026-01-01",
+			"validUntil": "2099-12-31",
+			"anchors": [
+				"what-the-rate-is"
+			],
+			"dependsOn": [
+				"fee.taker.base"
+			],
+			"checkedValues": "50213bb3ebc407655df9b071ed372679f5a0db5505e9d5d02aaf5cfd580d53e4",
+			"numbers": [
+				"0.045"
+			]
+		},
+		{
+			"id": "F2",
+			"critical": false,
+			"checkedOn": "2026-01-01",
+			"validUntil": "2026-01-31",
+			"anchors": [
+				"mark-price"
+			],
+			"dependsOn": []
+		}
+	]
+}

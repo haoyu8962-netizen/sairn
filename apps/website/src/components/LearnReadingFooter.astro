@@ -1,0 +1,26 @@
+---
+import type { Link } from "@/lib/learn/view";
+
+interface Props {
+	catalogLink: Link | null;
+	risk: string;
+	riskLink: Link;
+}
+
+const { catalogLink, risk, riskLink } = Astro.props;
+---
+
+<div class="mt-12 border-t border-stroke-weaker pt-6">
+	<section aria-labelledby="trade" class="text-sm text-fg-muted">
+		<h2 id="trade" class="font-medium">
+			<a href={riskLink.href} class="underline underline-offset-2 hover:text-fg">{riskLink.title}</a>
+		</h2>
+		<p class="mt-2">{risk}</p>
+	</section>
+	{catalogLink && (
+		<a href={catalogLink.href} data-catalog-return class="mt-5 inline-flex min-h-11 items-center gap-2 text-sm font-medium text-fg underline underline-offset-4 hover:text-fg-muted">
+			<span aria-hidden="true" class="rtl:rotate-180">←</span>
+			{catalogLink.title}
+		</a>
+	)}
+</div>

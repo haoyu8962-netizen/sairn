@@ -128,7 +128,7 @@ describe("OrderToast number format", () => {
 
 		numberFormatSetting.locale = "fr-FR";
 		act(() => notifyNumberFormatChange());
-		expect(text()).toContain("Filled: 1 234,5 / 2 000,25");
-		expect(text()).toContain("Size: 1 500,75");
+		expect(text()).toContain("Filled: 1\u00a0234,5 / 2\u00a0000,25");
+		expect(text()).toContain("Size: 1\u00a0500,75");
 	});
 });

@@ -1,33 +1,73 @@
 ---
-import { terminalUrl } from "@/lib/terminal-links";
+import { headerTerminalUrl, type TerminalPageType } from "@/lib/terminal-links";
 import ButtonLink from "./ButtonLink.astro";
 import Logo from "./Logo.astro";
+import { DEFAULT_LOCALE, type LocaleCode } from "@/i18n/locales";
+import { commonText } from "@/i18n/common";
+import { getPublication } from "@/lib/publication/site";
+import { directoryLinks, homePage, normalizePath, withoutReplacedAnchors } from "@/lib/publication/navigation";
 
-const terminalHref = terminalUrl("/", "header");
-const anchors = [
-	{ label: "Markets", href: "/#markets" },
-	{ label: "Features", href: "/#features" },
-	{ label: "Fees", href: "/#fees" },
-	{ label: "Security", href: "/#security" },
-	{ label: "FAQ", href: "/#faq" },
+interface Props {
+	/** Page language: the header's labels, its links and the terminal link's `lang` (contract §12). */
+	locale?: LocaleCode;
+	/**
+	 * Page type for the terminal link's campaign (`<locale>_<pageType>`). Required whenever `locale` is given: C passes
+	 * `learn` or `glossary`, D `markets`, the language homes `home`; `locale` without it fails the build.
+	 */
+	pageType?: TerminalPageType;
+}
+
+const { locale, pageType } = Astro.props;
+const language = locale ?? DEFAULT_LOCALE;
+const text = (key: string) => commonText(language, key);
+// Pages that pass neither (the existing English pages) keep the link they always had (contract §12).
+const terminalHref = headerTerminalUrl(locale, pageType);
+const publication = await getPublication();
+const homeHref = homePage(publication, language)?.path ?? "/";
+// The English product home also links to its own sections; inner pages use the site directories.
+// Once /markets/ exists it takes the place of the "Markets" anchor, so the header never shows "Markets" twice.
+const directories = directoryLinks(publication, language);
+const homeAnchors = withoutReplacedAnchors(
+	[
+		{ label: "Markets", href: "/#markets" },
+		{ label: "Features", href: "/#features" },
+		{ label: "Fees", href: "/#fees" },
+		{ label: "Security", href: "/#security" },
+		{ label: "FAQ", href: "/#faq" },
+	],
+	directories,
+);
+const path = normalizePath(Astro.url.pathname);
+const links = [
+	{ label: text("nav.home"), href: homeHref },
+	...directories.map((link) => ({ label: text(link.label), href: link.href })),
+	...(path === "/" ? homeAnchors : []),
 ];
+
+function currentLink(href: string) {
+	if (path === href) return "page";
+	if (href !== homeHref && path.startsWith(href)) return "location";
+	return undefined;
+}
 ---
 
-<ButtonLink href="#main" variant="primary" size="md" icon="none" class="skip-link">Skip to content</ButtonLink>
-<header class="site-header sticky top-0 z-40 border-b border-stroke-weaker bg-background/75 backdrop-blur-xl">
-	<nav aria-label="Main" class="mx-auto flex h-16 w-full max-w-site items-center justify-between gap-6 px-5 sm:px-8">
-		<Logo href="/" />
-
-		<ul class="hidden items-center gap-1 text-sm text-fg-subtle md:flex">
-			{anchors.map((anchor) => (
-				<li>
-					<a href={anchor.href} class="inline-flex h-10 items-center rounded-8 px-3 hover:bg-fill-weaker hover:text-fg active:bg-fill-press active:text-fg any-pointer-coarse:h-11">
-						{anchor.label}
-					</a>
+<ButtonLink href="#main" variant="primary" size="md" icon="none" class="skip-link">{text("nav.skip")}</ButtonLink>
+<header class="site-header sticky top-0 z-40 border-b border-stroke-weaker bg-background/95 backdrop-blur-xl">
+	<nav aria-label={text("nav.main")} class="mx-auto grid w-full max-w-site grid-cols-[1fr_auto] items-center gap-x-5 px-5 sm:px-8 lg:h-16 lg:grid-cols-[auto_minmax(0,1fr)_auto]">
+		<div class="flex h-14 items-center lg:h-auto">
+			<Logo href={homeHref} />
+		</div>
+		<ul class="col-span-2 col-start-1 row-start-2 flex min-w-0 items-center gap-1 overflow-x-auto border-t border-stroke-weaker text-sm lg:col-span-1 lg:col-start-2 lg:row-start-1 lg:border-0">
+			{links.map(({ href, label }) => (
+				<li class="shrink-0">
+					<a
+						href={href}
+						aria-current={currentLink(href)}
+						class="inline-flex h-10 items-center whitespace-nowrap rounded-8 px-3 max-lg:h-11 any-pointer-coarse:h-11 text-fg-subtle underline-offset-8 hover:bg-fill-weaker hover:text-fg active:bg-fill-press focus-visible:-outline-offset-2 aria-[current]:font-medium aria-[current]:text-fg aria-[current]:underline"
+					>{label}</a>
 				</li>
 			))}
 		</ul>
-
-		<ButtonLink href={terminalHref} variant="primary" size="md" icon="external">Open terminal</ButtonLink>
+		<ButtonLink href={terminalHref} variant="secondary" size="md" icon="external">{text("nav.openTerminal")}</ButtonLink>
 	</nav>
 </header>

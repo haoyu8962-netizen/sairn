@@ -1,0 +1,20 @@
+---
+import LearnCatalogPage from "@/components/LearnCatalogPage.astro";
+import { catalogPaths, viewContext } from "@/lib/learn/routes";
+import { catalogView } from "@/lib/learn/view";
+import { collectionPageSchema } from "@/lib/structured-data/learn";
+import type { ResolvedPage } from "@/lib/publication/types";
+
+export function getStaticPaths() {
+	return catalogPaths("glossary");
+}
+
+interface Props {
+	page: ResolvedPage;
+}
+
+const view = catalogView(Astro.props.page, await viewContext());
+const jsonLd = [collectionPageSchema({ name: view.title, description: view.description, path: view.path, lang: view.lang, items: view.items })];
+---
+
+<LearnCatalogPage view={view} jsonLd={jsonLd} />

@@ -317,6 +317,42 @@ describe("LegalAcceptanceModal", () => {
 		expect(findButton(container, "Confirm in wallet").disabled).toBe(true);
 	});
 
+	const FOCUSABLE_OR_CLICKABLE =
+		'a[href], button, input, select, textarea, summary, iframe, [tabindex], [contenteditable], [role="button"], [role="link"], [onclick]';
+
+	it("keeps a non-interactive error slot alongside the footer status in both layouts", async () => {
+		const { LegalAcceptanceModal } = await import("@/components/trade/components/legal-acceptance-modal");
+		const props = { onAccept, onRetryStatus, onRetryWalletSetup, onResetAcceptance };
+
+		act(() => {
+			root.render(createElement(LegalAcceptanceModal, { state: "required", acceptanceError: null, ...props }));
+		});
+		expect(container.querySelector('[data-slot="legal-acceptance-error"]')?.hasAttribute("inert")).toBe(true);
+
+		const placeholder = container.querySelector('[data-slot="legal-acceptance-error"]');
+		act(() => {
+			root.render(
+				createElement(LegalAcceptanceModal, { state: "required", acceptanceError: new Error("x"), ...props }),
+			);
+		});
+		const alert = container.querySelector('[role="alert"]');
+		expect(alert).not.toBe(placeholder);
+		expect(alert?.getAttribute("data-slot")).toBe("legal-acceptance-error");
+		expect(alert?.hasAttribute("inert")).toBe(false);
+		expect(alert?.querySelectorAll(FOCUSABLE_OR_CLICKABLE)).toHaveLength(0);
+		expect(alert?.nextElementSibling?.getAttribute("aria-hidden")).toBe("true");
+		expect(container.querySelectorAll('[role="alert"]')).toHaveLength(1);
+
+		testState.isMobile = true;
+		act(() => {
+			root.render(
+				createElement(LegalAcceptanceModal, { state: "required", acceptanceError: new Error("y"), ...props }),
+			);
+		});
+		expect(container.querySelector('[role="alert"]')).not.toBeNull();
+		expect(container.querySelector('[data-slot="legal-acceptance-error"]')?.getAttribute("role")).toBe("alert");
+	});
+
 	it("supports a capability-specific blocked description", async () => {
 		const { LegalAcceptanceModal } = await import("@/components/trade/components/legal-acceptance-modal");
 

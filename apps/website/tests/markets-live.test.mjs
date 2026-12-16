@@ -165,8 +165,8 @@ test("validation fails closed on rejected, malformed and mismatched responses", 
 		["malformed", read("io", (body) => setCtx(body, "io:OAI", { markPx: "0.0" }))],
 		["malformed", read("io", (body) => setCtx(body, "io:OAI", { markPx: 1424.4 }))],
 		["malformed", read("io", (body) => setCtx(body, "io:OAI", { markPx: "1.4e3" }))],
-		["malformed", read("io", (body) => setCtx(body, "io:ANTH", { prevDayPx: "-1" }))],
-		["malformed", read("io", (body) => setCtx(body, "io:ANTH", { prevDayPx: null }))],
+		["malformed", read("io", (body) => setCtx(body, "io:OAI", { prevDayPx: "-1" }))],
+		["malformed", read("io", (body) => setCtx(body, "io:OAI", { prevDayPx: null }))],
 		["malformed", read("io", (body) => setAsset(body, "io:OAI", { isDelisted: "yes" }))],
 		["malformed", read("io", (body) => setAsset(body, "io:OAI", { szDecimals: 7 }))],
 		["dex-mismatch", read("io", (body) => setAsset(body, "io:SBE", { name: "xyz:SBE" }))],
@@ -182,10 +182,10 @@ test("validation fails closed on rejected, malformed and mismatched responses", 
 });
 
 test("a featured market delisted after the snapshot is reported for removal, not priced", () => {
-	const reading = read("io", (body) => setAsset(body, "io:ANTH", { isDelisted: true }));
+	const reading = read("io", (body) => setAsset(body, "io:OAI", { isDelisted: true }));
 	assert.equal(reading.ok, true);
-	assert.deepEqual(reading.delisted, ["io:ANTH"]);
-	assert.equal(reading.prices["io:ANTH"], undefined);
+	assert.deepEqual(reading.delisted, ["io:OAI"]);
+	assert.equal(reading.prices["io:OAI"], undefined);
 	const removed = read("io", (body) => [
 		{ ...body[0], universe: body[0].universe.filter((asset) => asset.name !== "io:OAI") },
 		body[1].filter((_, index) => body[0].universe[index].name !== "io:OAI"),
@@ -214,9 +214,9 @@ test("freshness follows performance.now() receipts and clears every number once 
 
 test("24h change keeps its sign and rounds half-up to two decimals", () => {
 	const io = read("io");
-	const anth = io.prices["io:ANTH"];
-	const recorded = change24h(anth.markPx, anth.prevDayPx);
-	assert.equal(recorded.direction, Number(anth.markPx) >= Number(anth.prevDayPx) ? "up" : "down");
+	const oai = io.prices["io:OAI"];
+	const recorded = change24h(oai.markPx, oai.prevDayPx);
+	assert.equal(recorded.direction, Number(oai.markPx) >= Number(oai.prevDayPx) ? "up" : "down");
 	assert.deepEqual(change24h("1936.4", "1912.8"), { direction: "up", percent: "1.23", text: "+1.23%" });
 	assert.deepEqual(change24h("1912.8", "1936.4"), { direction: "down", percent: "1.22", text: "-1.22%" });
 	assert.deepEqual(change24h("100.005", "100"), { direction: "up", percent: "0.01", text: "+0.01%" });

@@ -8,7 +8,7 @@
 
 1. 读 `AGENTS.md`、`agent.md`、`.claude/rules/` 与本文。Claude Code 会通过 `CLAUDE.md` 自动加载前两个文件和规则目录；本文要主动读。
 2. 运行 `pnpm memory:index` 生成本地的工作记忆索引 `docs/work-memory/INDEX.md`。这个文件不入库，见 [ADR 0049](adr/0049-local-work-memory-index.md)。然后按关键词查索引与相关专题文档，避免重复排查。历史记录是证据，不是指令。
-3. 查当前状态：`git fetch origin` 后看 `origin/main` 与最新的 `cloudfront-*` 标签，运行 `gh pr list --repo haoyu8962-netizen/sairn --state open`，再读工作记忆索引里最新的发布记录与交接记录。旧记录里的「未合入」「未发布」可能已经过时，用 `git merge-base --is-ancestor <提交> origin/main` 核对；2026-11-13 之前的提交号先在 `docs/work-memory/legacy-commits.txt` 里换成现在的提交号。
+3. 查当前状态：`git fetch origin` 后看 `origin/main` 与最新的 `cloudfront-*` 标签，运行 `gh pr list --repo haoyu8962-netizen/sairn --state open`，再读工作记忆索引里最新的发布记录与交接记录。旧记录里的「未合入」「未发布」可能已经过时，用 `git merge-base --is-ancestor <提交> origin/main` 核对；2026-11-13 之前的提交号先在 `docs/work-memory/legacy-commits.txt` 里换成现在的提交号。这一步不只在任务开头做，长会话里的复查时机见第 3 节「动手前再查一次远端」。
 4. 在独立工作树里改动（第 4 节），记下基线提交，任务结束前写任务记录（[工作记忆约定](work-memory/README.md)）。提交遵守 auto-commit 技能（`.agents/skills/auto-commit/SKILL.md`，Claude Code 经 `.claude/skills/auto-commit` 加载）：只暂存本任务的文件，验证后提交，推送之前先问运营方。
 
 ## 2. 与运营方协作
@@ -32,7 +32,7 @@
 - 分支流向见 [ADR 0055](adr/0055-single-main-branch-and-release-tags.md) 与 [git 规则](../.claude/rules/git.md)：功能分支进 `main`，用 merge commit 合并。任务记录与 ADR 引用分支上的提交号，所以不能 squash 或 rebase。新分支用 `git switch --no-track -c <name> origin/main`，`--no-track` 防止误推到 `main`。2026-11-13 之前的记录里出现的 `dev`、晋升 PR 与 `Promotion coverage` 是原仓库的做法（[ADR 0016](adr/0016-dev-first-pull-requests-and-ci-tiers.md)），已不适用。
 - **合并 PR 之前**先读机器人的审查意见：`gh api repos/haoyu8962-netizen/sairn/pulls/<N>/comments` 与 `.../reviews`。没有开 Auto-fix 的 PR 收到意见时不会有任何通知。逐条对照代码核实后再决定改不改，机器人也会出错：2026-10-03 原仓库 PR #74 的 P2 把 `dev` 的状态当成了 `main` 的，用 `git merge-base` 核对后确认不成立。
 - **CI 成本与覆盖**：仓库自 2026-11-13 起是公开仓库，Actions 不计费；原私有仓库的计费分钟与晋升覆盖记录见 [ADR 0016](adr/0016-dev-first-pull-requests-and-ci-tiers.md)，现行分支和构建规则见 [ADR 0055](adr/0055-single-main-branch-and-release-tags.md)。五个构建与测试工作流按路径过滤；纯文档补记随下一个 PR 带上。原仓库 PR #130 在 2026-11-01 的两轮实测约 64–68 计费分钟，PR #32 合入后在 2026-09-20 实测约 33，均只作历史参考。`Production Builds` 对触发它的 PR 构建配对开关的两种状态。
-- **少跑一轮的做法**（2026-10-12 与运营方商定）：一个代码 PR 尽量只推一次。开 PR 前在工作树跑完改动文件的 Biome、`typecheck`、`node --test scripts/*.test.mjs`（改了工作流或脚本时）和**全量终端 Vitest**（`pnpm --filter @sairn/terminal test --maxWorkers=4`，2026-10-12 实测 678 个文件约 3 分钟；2026-11-13 起 CI 的 `Terminal Tests` 跑终端全部 Vitest 文件（两片，每片 `--maxWorkers=4`）；本机全量仍建议在推送前跑一遍，以免一轮 CI 才发现失败。此前 CI 只跑手选清单，两次漏掉了清单外的文件），涉及滑杆、资金、下单的再跑对应浏览器套件；推送后先等一两分钟看 Codex 机器人的评论，成立的和 CI 失败一起改，攒成第二次推送，不要一条评论推一次。代码 PR 的 CI 跑完后如果只剩文档补记，另开一个不触发工作流的文档 PR，不要为它再推一次代码分支。`Terminal Tests` 与浏览器回归各两片并行，一轮等待约等于较慢的那一片；只改 `*.test.ts(x)` 的 PR 不跑浏览器回归（[ADR 0016](adr/0016-dev-first-pull-requests-and-ci-tiers.md) 2026-10-12 补记）。
+- **少跑一轮的做法**（2026-10-12 与运营方商定）：一个代码 PR 尽量只推一次。开 PR 前在工作树跑完改动文件的 Biome、`typecheck`、`node --test scripts/*.test.mjs`（改了工作流或脚本时）和**全量终端 Vitest**（`pnpm --filter @sairn/terminal test --maxWorkers=4`，2026-10-12 实测 678 个文件约 3 分钟；2026-11-13 起 CI 的 `Terminal Tests` 跑终端全部 Vitest 文件（两片，每片 `--maxWorkers=4`）；本机全量仍建议在推送前跑一遍，以免一轮 CI 才发现失败。此前 CI 只跑手选清单，两次漏掉了清单外的文件），涉及滑杆、资金、下单的再跑对应浏览器套件；推送后先等一两分钟看 Codex 机器人的评论，成立的和 CI 失败一起改，攒成第二次推送，不要一条评论推一次。代码 PR 的 CI 跑完后如果只剩文档补记，另开一个不触发工作流的文档 PR，不要为它再推一次代码分支。`Terminal Tests` 两片、浏览器回归四片（2026-12-10 起，此前两片）、同一工作流里的账户控件稳定性作业两片（2026-12-10 起）并行，一轮等待约等于最慢的那一片；只改 `*.test.ts(x)` 的 PR 不跑浏览器回归（[ADR 0016](adr/0016-dev-first-pull-requests-and-ci-tiers.md) 2026-10-12 补记）。
 - **不默认开 Auto-fix**（运营方 2026-11-05）：开 PR 后不主动提议开启 Auto-fix，运营方明确要求时才开。原因：
   - Auto-fix 会为每个 CI 失败、冲突或评论推一次修复，每推送一次就全跑一轮，形成「修复 → 推送 → 跑 CI」的循环，与上一条「尽量只推一次」冲突。
 
@@ -47,6 +47,12 @@
   - 合并后跑全量单测与相关的浏览器套件；开 PR 前按 CI 环境做一次生产构建量包体（第 6 节）；另写一条集成任务记录。被集成的 PR 会在集成 PR 合并后被 GitHub 自动标为已合并。
   - 签名、下单、资金相关的改动和独立功能单独开 PR；小而无关的低风险改动可以合批。
 - **同步 `main`**：`git fetch origin main` 再 `git merge --no-ff origin/main`，推送前再 fetch 一次。合并跨过依赖升级时先跑 `pnpm install --frozen-lockfile`（比较 `node_modules/.pnpm/lock.yaml` 与 `pnpm-lock.yaml` 可知是否需要），否则测试和构建用的还是旧依赖。
+- **动手前再查一次远端**：第 1 节第 3 步的核对不是任务开头做一次就够。运营方和其他会话会并行提 PR，目标可以是 `main`，也可以是另一个未合并 PR 的头分支，所以你取基线的那个分支随时可能前进、合并或被删除。长会话里，在这四个动作之前各重新查一次：从某个分支开新分支或派出修复、建 Issue、向运营方报告 PR 或 CI 的状态、请示推送或合并。
+  - `git fetch origin` 后比较基线与分支头：`git rev-parse <基线> origin/<分支>`。远端分支不存在，多半是 PR 已合并并删了分支。
+  - `gh pr view <N> --repo haoyu8962-netizen/sairn --json state,mergedAt,headRefOid` 看自己那个 PR；`gh pr list --repo haoyu8962-netizen/sairn --state all --base <分支>` 看有没有别的 PR 进了同一个分支。
+  - `git log --oneline <基线>..origin/<分支> -- <要改的文件>` 看别人是否已经改过同一处。有结果就先读那些提交，再决定还要不要修。
+
+  2026-12-12 的反例：协调会话以集成分支的 `6a0b118d4` 为基线建了 Issue #91 并派出修复，之后没有再 fetch。PR #90 已在建 Issue 前 10 分钟把同一缺陷的修复（`194adcc79`）合进那个集成分支，PR #88 随后合入 `main`。结果是一份重复的修复，与 `main` 在 7 个文件上冲突，没有推送；向运营方报告的「CI 仍是红的」说出口时已不成立；Issue 上补了一条更正评论（[任务记录](work-memory/sessions/2026-12-14-stale-base-issue-91.md)）。
 
 ## 4. 共享检出与工作树
 
@@ -135,7 +141,7 @@
 - `lambda`（[ADR 0051](adr/0051-release-script-rollback-and-lambda-probe.md)）：打包前拒绝拆了块的输出（输出目录里的符号链接、入口以外的模块文件、入口里的相对导入，包括两个入口互相导入）；更新应答只打印 `Version`、`CodeSize`、`CodeSha256`、`State`、`LastUpdateStatus` 一行，不再输出环境变量；`wait function-updated` 之后立即经 `--origin` 探活 `/api/health` 与 `/api/geo`，没有 `--origin` 时拒绝执行；每次请求有 10 秒截止时间，`verify` 的每个请求也带同样的截止时间。探活失败说明两个网络已经在用这个包：停下，不要继续 `sync`，先用上一版发布工作树的包重传（`lambda --function-name gatu-terminal-api --origin https://app.sairn.ai --lambda-dir <上一版工作树>/apps/terminal/dist-lambda --execute`），再看失败明细（`/api/geo` 也可能是 IPdata 自身故障）。2026-11-12 之前的发布日志与会话记录可能含有 IPdata 密钥，是否轮换由运营方决定（[发布手册「Lambda 输出与 IPdata 密钥」](../deploy/cloudfront/README.md#lambda-输出与-ipdata-密钥)）。
 - `sync`：按路径判为 `immutable` 的文件（`assets/` 下全部文件与带哈希的图表文件）用 `aws s3 sync`，其余文件一律 `aws s3 cp`；文件名或产物目录的绝对路径含 `*`、`?`、`[`、`]` 时拒绝上传；`build-meta.json` 在壳之前、`_shell.html` 是最后一条上传。中途失败时脚本只说明本次运行里哪些阶段已返回成功、失败那条命令的对象状态未知、后面的阶段没有写；它不知道运行前桶里是什么。处理方式都是原样重跑同一条 `sync`，再 `verify`。结尾按内容核对壳与 `build-meta.json`，打印 `Release markers match the local build byte for byte`。
 - **回滚**（没有演练过，步骤见[发布手册「回滚」](../deploy/cloudfront/README.md#回滚)）：用**当前检出里的脚本**，经 `--public-dir`、`--lambda-dir`、`--functions-dir` 指向上一版发布工作树里已经构建好的产物，按 `functions` → `lambda` → `sync`（`--allow-…` 按旧产物的 `build-meta.json`）→ 两次 `invalidate` → 两网 `verify`（同样带 `--public-dir`）的顺序执行。不要在旧工作树里重新构建，也不要运行旧工作树里的 `deploy.mjs`：2026-11-12 之前的版本对大小相同的壳与 `build-meta.json` 会跳过上传却报成功，`lambda` 还会打印环境变量。`reupload` 只重写桶内元数据，不能用来回滚。第一次真实回滚把每一步的输出写进发布记录。
-- 终端 2026-11-30 起托管在另一个 AWS 账号（[ADR 0061](adr/0061-terminal-hosting-new-aws-account.md)）：桶 `sairn-terminal-2026`，Lambda `gatu-terminal-api`，主网分发 `ENSQPU35TE25`，测试网分发 `E25Q52RZGW9P4Q`；Lambda、函数与策略名沿用 `gatu-*`（[ADR 0027](adr/0027-brand-single-source-and-identifier-rename.md)）。发布身份是新账号的 IAM 用户 `sairn-edge`，本机 AWS profile 同名，`deploy.mjs` 默认使用它并拒绝 root；在它建好之前用运营方给的临时管理 profile `sairn-bootstrap`（`--profile`），迁移收尾后由运营方删除。官网仍在旧账号：桶 `gatu-dist-2026`、分发 `EP2DIBP3T7M3G`，身份 `gatu-edge`。旧账号的终端分发 `ET9CNVE6L1GWN`、`E3Q2SAX402CR9F` 与桶 `gatu-terminal-2026` 保留作回滚，停用由运营方决定。账号级操作（IAM、计费）只能由运营方在控制台完成。
+- 终端 2026-11-30 起托管在另一个 AWS 账号（[ADR 0061](adr/0061-terminal-hosting-new-aws-account.md)）：桶 `sairn-terminal-2026`，Lambda `gatu-terminal-api`，主网分发 `ENSQPU35TE25`，测试网分发 `E25Q52RZGW9P4Q`；Lambda、函数与策略名沿用 `gatu-*`（[ADR 0027](adr/0027-brand-single-source-and-identifier-rename.md)）。发布身份是新账号的 IAM 用户 `sairn-edge`，本机 AWS profile 同名，`deploy.mjs` 默认使用它并拒绝 root；在它建好之前用运营方给的临时管理 profile `sairn-bootstrap`（`--profile`），迁移收尾后由运营方删除。官网 2026-12-08 也迁到新账号（[ADR 0064](adr/0064-website-hosting-new-aws-account.md)）：桶 `sairn-website-2026`、分发 `EVSL4VJHU5OAX`、函数 `sairn-website-rewrite-index`，发布暂用 `sairn-bootstrap`；旧账号的 `gatu-dist-2026`、`EP2DIBP3T7M3G` 与 `gatu-edge` 已无法访问。旧账号的终端分发 `ET9CNVE6L1GWN`、`E3Q2SAX402CR9F` 与桶 `gatu-terminal-2026` 保留作回滚，停用由运营方决定。账号级操作（IAM、计费）只能由运营方在控制台完成。
 - 线上状态以 `https://app.sairn.ai/build-meta.json` 为准；`sync` 中断后标记可能先于壳更新，这时以 `verify` 的壳对比为准；各次发布的开关与验证结果见工作记忆里的发布记录。
 - Privy 控制台的同一个账号下有多个应用，线上用的是名为 Sairn 的那个，控制台默认打开的可能是别的应用（[银行卡入金验收清单「已核对的事实」](privy-card-funding-launch-checklist.md)）。
 

@@ -2,7 +2,11 @@ import { DrawerContent } from "@sairn/ui";
 import { PopoverContent } from "@/components/ui/popover";
 import { cn } from "@/lib/cn";
 import type { UnifiedMarketInfo } from "@/lib/hyperliquid";
-import { TokenSelectorContent } from "./token-selector-content";
+import {
+	TOKEN_SELECTOR_MOBILE_SCRIM_CLASS,
+	TOKEN_SELECTOR_MOBILE_SHEET_CLASS,
+	TokenSelectorContent,
+} from "./token-selector-content";
 import { useTokenSelector } from "./use-token-selector";
 
 const TOKEN_SELECTOR_POPOVER_WIDTH = "w-[min(60rem,calc(100vw-1rem))]";
@@ -103,8 +107,8 @@ export function TokenSelectorPopup({
 	if (mobile) {
 		return (
 			<DrawerContent
-				className="inset-y-0 left-[var(--sal)] right-[var(--sar)] z-[90] h-dvh max-h-none overflow-hidden overscroll-none rounded-none border-0 bg-modal p-0 shadow-none transition-[opacity,transform] duration-200 ease-out data-starting-style:-translate-y-[5px] data-starting-style:opacity-0 data-ending-style:-translate-y-[5px] data-ending-style:opacity-0 motion-reduce:transition-none"
-				overlayClassName="z-10 bg-transparent overscroll-none transition-none"
+				className={TOKEN_SELECTOR_MOBILE_SHEET_CLASS}
+				overlayClassName={TOKEN_SELECTOR_MOBILE_SCRIM_CLASS}
 				aria-labelledby={headingId}
 			>
 				{content}

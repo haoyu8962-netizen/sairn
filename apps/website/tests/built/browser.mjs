@@ -37,7 +37,7 @@ export async function launch(options = {}) {
 export async function openPage(
 	browser,
 	path,
-	{ viewport, javaScriptEnabled = true, block = [], delay = [], delayMs = 0, reducedMotion = "reduce", hasTouch = false, isMobile = false } = {},
+	{ viewport, javaScriptEnabled = true, block = [], delay = [], delayMs = 0, reducedMotion = "reduce", hasTouch = false, isMobile = false, distDir = DIST } = {},
 ) {
 	const context = await browser.newContext({ viewport, javaScriptEnabled, deviceScaleFactor: 1, reducedMotion, hasTouch, isMobile });
 	await context.route("**/*", async (route) => {
@@ -47,8 +47,8 @@ export async function openPage(
 		if (delay.some((pattern) => pattern.test(url.pathname))) await new Promise((wait) => setTimeout(wait, delayMs));
 		let file = url.pathname.endsWith("/") ? `${url.pathname}index.html` : url.pathname;
 		if (!extname(file)) file = `${file}/index.html`;
-		const source = join(DIST, file);
-		if (!source.startsWith(DIST) || !existsSync(source)) return route.fulfill({ status: 404, body: "" });
+		const source = join(distDir, file);
+		if (!source.startsWith(distDir) || !existsSync(source)) return route.fulfill({ status: 404, body: "" });
 		return route.fulfill({ status: 200, contentType: TYPES[extname(source)] ?? "application/octet-stream", body: readFileSync(source) });
 	});
 	const page = await context.newPage();
