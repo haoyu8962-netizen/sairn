@@ -359,6 +359,22 @@ export function isWalletAccountMismatchError(error: unknown): boolean {
 	return hasErrorName(error, "WalletAccountMismatchError");
 }
 
+const HANDED_TO_TRANSPORT_ERROR_NAMES = new Set([
+	"TransportError",
+	"HttpRequestError",
+	"WebSocketRequestError",
+	"ExchangeResponseUnverifiedError",
+]);
+
+/**
+ * The transport may have sent the request even if the acknowledgement could not be verified.
+ * Unlike isAmbiguousExchangeActionError, this counts every HTTP status so funds actions retain their markers and reconcile.
+ * Only the outer error counts. The SDK includes HTTP bodies in the message, and a cause cannot rule out execution.
+ */
+export function isExchangeRequestHandedToTransportError(error: unknown): boolean {
+	return error instanceof Error && HANDED_TO_TRANSPORT_ERROR_NAMES.has(error.name);
+}
+
 /** True when a signed exchange request may or may not have been executed. */
 export function isAmbiguousExchangeActionError(error: unknown): boolean {
 	if (isRecord(error) && error.name === "ExchangeResponseUnverifiedError") return true;

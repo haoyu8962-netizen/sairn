@@ -2,7 +2,12 @@ import Big from "big.js";
 import type { FundsActionVaultBalanceSource } from "@/components/funds-action/funds-action-marker";
 import type { FundsActionMatch } from "@/components/funds-action/funds-action-reconciliation";
 import { USDC_ATOMIC_DECIMALS } from "@/components/funds-action/funds-amount";
-import { isWalletRejectionError } from "@/lib/errors/action-error";
+import {
+	isExchangeRequestHandedToTransportError,
+	isExchangeRequestStoppedBeforeSending,
+	isWalletAccountMismatchError,
+	isWalletRejectionError,
+} from "@/lib/errors/action-error";
 import { formatDecimalFloor } from "@/lib/trade/numbers";
 import {
 	deriveVaultOwnerView,
@@ -241,8 +246,12 @@ export class VaultLocalPreDispatchError extends Error {
 	}
 }
 
-/** Exchange and local errors are classified by their source before the wallet keywords (ADR 0024 decision 1). */
+/**
+ * Classify by source before wallet keywords (ADR 0024 decision 1). Transport failures stay ambiguous.
+ * A known pre-send failure can also be the direct cause of the SDK's AbstractWalletError.
+ */
 export function classifyVaultMutationFailure(error: unknown): VaultMutationFailureKind {
+	if (isExchangeRequestHandedToTransportError(error)) return "ambiguous";
 	if (
 		error instanceof Error &&
 		(error.name === "ApiRequestError" ||
@@ -257,6 +266,7 @@ export function classifyVaultMutationFailure(error: unknown): VaultMutationFailu
 	) {
 		return "deterministic";
 	}
+	if (isExchangeRequestStoppedBeforeSending(error) || isWalletAccountMismatchError(error)) return "deterministic";
 	if (isWalletRejectionError(error)) return "rejected";
 	return "ambiguous";
 }

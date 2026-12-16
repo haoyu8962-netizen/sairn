@@ -4,7 +4,13 @@ import { resolve } from "node:path";
 import { SDKError, UnknownError } from "@lifi/sdk";
 import { i18n, type Messages } from "@lingui/core";
 import { msg } from "@lingui/core/macro";
-import { AbstractWalletError, ApiRequestError, HttpRequestError } from "@nktkas/hyperliquid";
+import {
+	AbstractWalletError,
+	ApiRequestError,
+	HttpRequestError,
+	TransportError,
+	WebSocketRequestError,
+} from "@nktkas/hyperliquid";
 import { ExchangeResponseUnverifiedError } from "@sairn/hl-react/internal/exchange/action-acknowledgement";
 import {
 	BuilderFeeApprovalInProgressError,
@@ -31,6 +37,7 @@ import {
 	describeActionFailure,
 	exchangeActionFailure,
 	formatActionFailure,
+	isExchangeRequestHandedToTransportError,
 	isExchangeRequestInvalidatedError,
 	isExchangeRequestNotSentError,
 	isExchangeRequestStoppedBeforeSending,
@@ -706,6 +713,25 @@ describe("isExchangeRequestNotSentError", () => {
 		expect(isExchangeRequestNotSentError(signingFailure(signingFailure(deadline)))).toBe(false);
 		expect(isExchangeRequestNotSentError(signingFailure(new Error("User rejected the request.")))).toBe(false);
 		expect(isExchangeRequestNotSentError("ExchangeActionDeadlineError")).toBe(false);
+	});
+});
+
+describe("isExchangeRequestHandedToTransportError", () => {
+	it.each([
+		new TransportError("lost response"),
+		new HttpRequestError({ detail: "User denied" }),
+		new WebSocketRequestError("lost response"),
+		new ExchangeResponseUnverifiedError("vaultTransfer"),
+	])("recognises $name by the outermost error name", (error) => {
+		expect(isExchangeRequestHandedToTransportError(error)).toBe(true);
+	});
+
+	it("ignores nested transport errors, definite exchange rejections and plain objects", () => {
+		const wrapped = new AbstractWalletError("Failed to sign", { cause: new TransportError("lost response") });
+		const api = new ApiRequestError({ status: "err", response: "User denied" }, "User denied");
+		expect(isExchangeRequestHandedToTransportError(wrapped)).toBe(false);
+		expect(isExchangeRequestHandedToTransportError(api)).toBe(false);
+		expect(isExchangeRequestHandedToTransportError({ name: "HttpRequestError" })).toBe(false);
 	});
 });
 

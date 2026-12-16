@@ -1,3 +1,5 @@
+import { AbstractWalletError, HttpRequestError, TransportError, WebSocketRequestError } from "@nktkas/hyperliquid";
+import { WalletAccountMismatchError } from "@sairn/hl-react";
 import { ExchangeActionDeadlineError } from "@sairn/hl-react/internal/exchange/request-scheduler";
 import { getAddress } from "viem";
 import { describe, expect, it } from "vitest";
@@ -320,6 +322,76 @@ describe("Vault action preflight", () => {
 });
 
 describe("Vault mutation result safety", () => {
+	function signingFailure(cause: unknown) {
+		return new AbstractWalletError("Failed to sign the typed data using the wallet", { cause });
+	}
+
+	it("treats a discarded signature for a different owner as deterministic", () => {
+		const mismatch = new WalletAccountMismatchError();
+		expect(classifyVaultMutationFailure(mismatch)).toBe("deterministic");
+		expect(classifyVaultMutationFailure(signingFailure(mismatch))).toBe("deterministic");
+	});
+
+	it.each([
+		"AgentRegistrationPreExecutionGuardTimeoutError",
+		"ExchangeActionDeadlineError",
+		"ExchangeRequestInvalidatedError",
+		"FundsActionFeedbackCause",
+		"FundsActionLockTimeoutError",
+		"FundsActionLockUnavailableError",
+		"LegalActionNotAllowedError",
+	])("recognises %s before sending, directly and through the SDK wallet wrapper", (name) => {
+		const error = Object.assign(new Error(name), { name });
+		expect(classifyVaultMutationFailure(error)).toBe("deterministic");
+		expect(classifyVaultMutationFailure(signingFailure(error))).toBe("deterministic");
+	});
+
+	it("recognises a wallet rejection by code inside the SDK wallet wrapper", () => {
+		expect(classifyVaultMutationFailure(signingFailure({ code: 4001 }))).toBe("rejected");
+	});
+
+	it.each([
+		[502, "Bad Gateway", "User rejected the request"],
+		[500, "Internal Server Error", "user denied transaction signature"],
+		[200, "OK", "<html>request rejected by user</html>"],
+		[400, "Bad Request", "User denied the request"],
+	] as const)("keeps HTTP %i ambiguous when the body reads like a wallet rejection", (status, statusText, body) => {
+		const error = new HttpRequestError({
+			response: new Response(body, { status, statusText }),
+			detail: `upstream said: ${body}`,
+		});
+		expect(classifyVaultMutationFailure(error)).toBe("ambiguous");
+	});
+
+	it.each([
+		new TransportError("User rejected the request"),
+		new WebSocketRequestError("User rejected the request"),
+		Object.assign(new Error("User rejected the request"), { name: "ExchangeResponseUnverifiedError" }),
+	])("keeps $name ambiguous even when it mentions a user rejection", (error) => {
+		expect(classifyVaultMutationFailure(error)).toBe("ambiguous");
+	});
+
+	it("does not infer non-dispatch from the cause of a transport or unverified response error", () => {
+		const http = new HttpRequestError({ cause: new WalletAccountMismatchError() });
+		const unverified = Object.assign(new Error("unverified", { cause: new ExchangeActionDeadlineError() }), {
+			name: "ExchangeResponseUnverifiedError",
+		});
+		expect(classifyVaultMutationFailure(http)).toBe("ambiguous");
+		expect(classifyVaultMutationFailure(unverified)).toBe("ambiguous");
+	});
+
+	it("does not infer non-dispatch through arbitrary wrappers or deeper causes", () => {
+		for (const cause of [new WalletAccountMismatchError(), new ExchangeActionDeadlineError()]) {
+			expect(classifyVaultMutationFailure(new Error("wrapped", { cause }))).toBe("ambiguous");
+			expect(classifyVaultMutationFailure(signingFailure(signingFailure(cause)))).toBe("ambiguous");
+		}
+	});
+
+	it("keeps non-rejection signer failures ambiguous (known gap shared with Staking)", () => {
+		const error = signingFailure(new Error("Embedded wallet iframe timed out"));
+		expect(classifyVaultMutationFailure(error)).toBe("ambiguous");
+	});
+
 	it("clears only rejected and deterministic SDK failures", () => {
 		expect(classifyVaultMutationFailure({ code: 4001, message: "User rejected" })).toBe("rejected");
 		const apiError = new Error("bad request");
