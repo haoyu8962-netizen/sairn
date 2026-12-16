@@ -60,3 +60,11 @@
 | [tv_stability_review_result.md](../tv_stability_review_result.md) | tv_stability_review_result.md |
 
 清单共 26 份既有来源；本次新增任务记录单独列在上表。整理时可增补替代关系，不能删除原始证据来掩盖过去的判断。
+
+## 后续增补的审计报告
+
+2026-12-16 增补。以下报告写在仓库根目录，不属于上方 26 份基线来源；结论只对报告注明的基线提交有效，修复与发布要以各自的测试运行结果为准。
+
+| 报告 | 基线与范围 | 任务记录与状态 |
+| --- | --- | --- |
+| [DEEP_AUDIT_REPORT.md](../DEEP_AUDIT_REPORT.md) | `origin/main` `5da0eb3c`（2026-11-29），四个维度只读审计加对抗复核；没有运行测试、构建、浏览器、真机或线上 AWS。这是删去触发步骤的公开版 | [2026-11-29 深度审计](../docs/work-memory/sessions/2026-11-29-deep-audit.md)；P0 0 条、P1 1 条、P2 15 条。[Batch 1 七项修复](../docs/work-memory/sessions/2026-11-29-deep-audit-batch-1.md)已并入；其余条目以报告第 4 节为准，部分后续见 [2026-12-01 记录](../docs/work-memory/sessions/2026-12-01-codex-quota-lanes.md) |
