@@ -8,6 +8,12 @@ changes, not evidence that a build has been deployed or accepted on real devices
 
 ### Fixed
 
+- Vault deposits and withdrawals whose signature does not match the account are reported as not submitted and no
+  longer block later Vault and Staking actions. A gateway error is no longer shown as a wallet rejection: the
+  transfer stays pending until it is checked against the account history.
+- A deposit blocked by unreadable recovery data now says so and points to support, instead of asking to allow site
+  storage. The block itself is unchanged.
+- The website states that the terminal is available in 14 languages instead of six.
 - On the mobile order form, the margin dropdown arrow is now clearly separated from the leverage value,
   including in right-to-left layouts. Adjacent buttons no longer cover the keyboard focus outline.
 - Open orders reserve space for batch cancellation and keep TP/SL clear of row actions. Changing layouts
@@ -112,6 +118,8 @@ changes, not evidence that a build has been deployed or accepted on real devices
 
 ### Changed
 
+- Developer tooling only: the website workflow also runs when the terminal fee rules, market categories, shared
+  market types or TypeScript configuration it reads change, and a check derives those inputs from the website sources.
 - Status illustrations in deposit, bridge, API wallet, and vault dialogs (`wallet-awaiting`, `submitting`,
   `awaiting-result`, `success`, `error`, `cancelled`, `unknown`) now render as concentric centred badges without a
   shrunk brand mark above them — hollow rings for in-progress steps and filled discs for final results — keeping all
