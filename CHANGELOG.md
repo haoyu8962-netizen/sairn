@@ -16,6 +16,10 @@ changes, not evidence that a build has been deployed or accepted on real devices
 - A deposit blocked by unreadable recovery data now says so and points to support, instead of asking to allow site
   storage. The block itself is unchanged.
 - The website states that the terminal is available in 14 languages instead of six.
+- Market selector: a search now looks through every market instead of only the open category, lists markets
+  whose name matches first, and no longer comes back with the previous query. Tapping a category while searching
+  narrows that search. Changing a favorite keeps the rows in place until the selector is opened again. On phones
+  the sort buttons are twice as tall, and pulling the list down no longer drags or closes the full-screen selector.
 - On the mobile order form, the margin dropdown arrow is now clearly separated from the leverage value,
   including in right-to-left layouts. Adjacent buttons no longer cover the keyboard focus outline.
 - Open orders reserve space for batch cancellation and keep TP/SL clear of row actions. Changing layouts
