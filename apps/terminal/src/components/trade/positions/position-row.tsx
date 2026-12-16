@@ -30,6 +30,7 @@ import type {
 } from "./position-dialog-types";
 import { PositionInlineActions } from "./position-inline-actions";
 import { createPositionPnlShareData } from "./position-pnl-share-data";
+import { positionPnlShareIntentProps } from "./position-pnl-share-host";
 import {
 	positionTableCellClass,
 	positionTableRowClass,
@@ -404,6 +405,7 @@ export function PositionRow({
 							type="button"
 							onClick={handleShare}
 							disabled={!canShare}
+							{...(canShare ? positionPnlShareIntentProps : null)}
 							aria-label={t`Share PNL for ${displayName}`}
 							className="relative inline-flex size-[22px] shrink-0 items-center justify-center rounded-[6px] text-market-close-subtle transition-all duration-[120ms] after:absolute after:top-1/2 after:left-1/2 after:size-11 after:-translate-x-1/2 after:-translate-y-1/2 after:content-[''] hover:bg-market-close-hover hover:text-market-close-fg focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-market-close-focus disabled:cursor-not-allowed disabled:opacity-40"
 						>

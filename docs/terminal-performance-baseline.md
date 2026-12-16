@@ -486,6 +486,70 @@ Limits:
   configuration.
 - The logs are in the session scratch directory, not in the repository.
 
+## PNL share dialog leaves static trade startup, no baseline change (2026-12-16)
+
+Static trade startup had 238 to 279 bytes left with pairing on: the last four CI builds before this change (runs
+48990619920, 49710068632, 49740363866 and 49775408219) read +9,721 to +9,762 over 1,689,804. The PNL share dialog
+(`position-pnl-share-modal.tsx` and `lib/trade/position-pnl-share.ts`) opens only from a click, so it now loads on
+demand through `position-pnl-share-host.tsx`, as `transfer-modal` already did: `createRetryableLazyComponent` inside
+`LazyDialogHost`, warmed when the pointer, a press or focus reaches an enabled share button. No baseline or allowance
+changed.
+
+Builds in this table: macOS, Node 22.15.0, pnpm 10.21.0, clean clones without `.env.local`, `NODE_ENV=production`,
+`NITRO_PRESET=node-server`, caches removed before each build, full `pnpm build` with exit code 0. "Fixed" and "CI" are
+the build identities of the reproduction protocol and of `production-build.yml`. `dc3a094dc` was built with a
+`writeBundle` hook that only wrote a module dump to a scratch file; `d51956bd1` was built unmodified.
+
+| Commit and state | Identity | Static startup | Over baseline | Mobile | Desktop | Total over baseline |
+| --- | --- | ---: | ---: | ---: | ---: | ---: |
+| `dc3a094dc` on | fixed | 1,699,549 | +9,745 | 125,271 | 214,729 | +7,618 |
+| `dc3a094dc` on, again | fixed | 1,699,729 | +9,925 | 125,264 | 214,724 | +7,944 |
+| `dc3a094dc` on | CI | 1,699,520 | +9,716 | 125,258 | 214,713 | +7,383 |
+| `dc3a094dc` off | fixed | 1,698,742 | +8,938 | 125,279 | 214,786 | +5,099 |
+| `dc3a094dc` off, again | fixed | 1,698,552 | +8,748 | 125,271 | 214,793 | +4,623 |
+| `dc3a094dc` pairing variable unset (not a CI state) | fixed | 1,699,650 | +9,846 | 125,295 | 214,906 | +8,195 |
+| `d51956bd1` on | CI | 1,694,578 | +4,774 | 125,247 | 214,664 | +7,988 |
+| `d51956bd1` on, again | fixed | 1,694,728 | +4,924 | 125,279 | 214,747 | +8,432 |
+| `d51956bd1` off | CI | 1,693,697 | +3,893 | 125,251 | 214,764 | +5,421 |
+
+`d51956bd1` also contains PR #109 (phone order header spacing). The room is 5,076 to 5,226 bytes with pairing on and
+6,107 off.
+In a same-identity pair on `dc3a094dc` the change alone read -4,870 static startup, -9 mobile, +8 desktop and +597
+total; the total is the price of one more chunk plus build variance.
+
+The other comparisons in this section (the same-identity pair, the growth steps and the Vault trial) use the same
+setup, pairing on and the fixed identity, but ran in a sandbox that forbids listening on a port: the client output was
+complete and was read with the checker's own `analyzeClientBundle`, while the build then stopped at prerendering.
+
+**Why identical input varies.** Two builds of one tree held the same 1,770 modules in `vendor-tanstack-router`, but
+1,387 of them were at another position, so the chunk compressed 145 bytes differently at almost the same raw size (5
+bytes). That chunk explains most of the 180 and 190 bytes between repeats of static startup, and the total moved by
+326 and 476. Treat less than about 500 bytes of static startup room as a build that can fail by chance.
+
+**Where the growth came from.** Pairing-on builds with the fixed identity, so the steps add up:
+
+| Commit | Static startup | Step |
+| --- | ---: | ---: |
+| `ab46a905` (baseline reset of 2026-11-29) | 1,687,195 | |
+| `5a33a62ff` (PR #82) | 1,696,616 | +9,421 |
+| `dc3a094dc` (PR #108) | 1,699,729 | +3,113 |
+
+The baseline rose by 3,628 in the first step; the rest used up the allowance. First step, by chunk: the phone account
+tabs (+4,985, mostly the one-row position cards with their sort entry), the shared vendor chunk (+3,064: English
+messages, the builder-fee approval lock, Agent storage), TWAP evidence (+2,107), the history pacer (+1,887), less the
+transfer dialog (-3,355). Second step: the measured `NumberInput` suffix (+1,267), the stylesheet (+600), the book
+chrome (+555), bootstrap-error and other shared code (+375) and the TP/SL return draft (+330). These are first-render
+features; no single accidental import explains the growth.
+
+**Found, not changed.** `routes/vaults.$vaultAddress.tsx` imports `isVaultAddress` from `components/vaults/domain/vaults.ts`
+for its `head()`, which keeps that whole module in static startup. A trial that moved the function to its own file read
+-3,845 static startup, but `vaults-page` became 34,750 (2,867 over its limit) and the desktop runtime increment
+215,487 (225 over), because the code moves there. It needs the operator's approval to re-baseline both, so it is kept
+as the next reserve.
+
+What stays tight: the desktop runtime increment has 498 to 598 bytes left, `vaults-page` about 270, and the total 1,568
+to 2,012 with pairing on. Not measured: a Linux or CI build of this change, `perf:startup`, and startup time in a browser.
+
 ## UI audit integration re-baseline after merging main `1de393c2e` (2026-12-10)
 
 `main` moved from `35cb02cbd` to `1de393c2e` (128 commits, website, deploy and work-memory changes only; no file under

@@ -127,6 +127,8 @@ changes, not evidence that a build has been deployed or accepted on real devices
 
 - Developer tooling only: the website workflow also runs when the terminal fee rules, market categories, shared
   market types or TypeScript configuration it reads change, and a check derives those inputs from the website sources.
+- The Share PNL dialog of position rows and cards is downloaded when the pointer, a press or keyboard focus reaches
+  its button, not with the trading page. On a slow connection its first opening shows a short loading state.
 - Status illustrations in deposit, bridge, API wallet, and vault dialogs (`wallet-awaiting`, `submitting`,
   `awaiting-result`, `success`, `error`, `cancelled`, `unknown`) now render as concentric centred badges without a
   shrunk brand mark above them — hollow rings for in-progress steps and filled discs for final results — keeping all
