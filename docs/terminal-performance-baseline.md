@@ -433,6 +433,59 @@ The sixth round (commit `4af147fd`) changed one classification function in the d
 3,286,638 in total (+16), 1,626,663 static trade startup, 117,769 mobile and 201,070 desktop, with the desktop runtime
 increment 918 bytes under its allowance. Later commits on the branch change tests and documents only.
 
+## Static trade startup re-baseline for the audit fixes (2026-12-16)
+
+The six fixes for issues #101–#106 add little code, but with pairing on static trade startup was already close to its
+allowance on `main`: builds of unchanged code that differ only in build identity fell on either side of the limit once
+the fixes were added. No other budget failed.
+
+Two rounds of paired builds, run one after the other on the same machine (macOS) in two detached checkouts, with Node
+22.15.0, pnpm 10.21.0 and no `apps/terminal/.env.local`; the chart library was copied from an installed checkout.
+"Fixed" is the fixed identity of the reproduction protocol; "CI format" uses a different commit, release and time in
+the format of a pull-request build each time. Round 1 is `main` `dc3a094dc` against the branch `4b78a3958`; round 2 is
+`main` `6f47e8e78` against the branch `8d9d13e8e`, after PRs #109 and #110. Every value is static trade startup
+(106 assets) as the increase over the old baseline 1,689,804, against an allowance of 10,000:
+
+| Build | Round 1 `main` | Round 1 branch | Round 2 `main` | Round 2 branch |
+|---|---:|---:|---:|---:|
+| Pairing off, fixed | +8,938 | +9,023 | +8,904 | +9,038 |
+| Pairing on, fixed | +9,745 | +9,975 | +9,735 | +9,901 |
+| Pairing on, CI format 1 | +9,930 | +9,914 | +9,943 | **+10,053, over** |
+| Pairing on, CI format 2 | +9,930 | +9,985 | +9,863 | +9,872 |
+| Pairing on, CI format 3 | +9,772 | **+10,074, over** | +9,982 | **+10,028, over** |
+| Pairing on, CI format 4 | +9,676 | +9,847 | not run | not run |
+| Pairing on, CI format 5 | +9,776 | +9,914 | not run | not run |
+| Spread, pairing on | 254 | 227 | 247 | 181 |
+
+Earlier builds of the fixes against `main` `4664b5897` read up to +10,096, also over
+(`docs/work-memory/sessions/2026-12-16-readonly-audit-and-fixes.md`).
+
+In round 2 the branch's fixed pairing-on build passed the budget check and then exited 1: the prerender step timed out
+connecting to the server it starts on the same machine (`ETIMEDOUT`) while the machine was heavily loaded, so no
+`_shell.html` was written. The budget check reads the client assets, which were complete.
+
+Change to the baseline, approved by the operator on 2026-12-16 (the operator approved a small raise; the number is the
+agent's): static trade startup is raised by 413 bytes, to 1,690,217. That is the round 2 pairing-on increment, +166,
+plus the 247-byte spread of the unchanged `main`. Raising by the increment alone would have kept `main`'s room, which
+is smaller than the spread, so the gate would still have failed at random; the 2026-11-29 section records the same
+situation. The allowance and every other baseline, the total included, are unchanged.
+
+Room left with pairing on: 512 bytes with the fixed identity, 360 in the highest round 2 reading and 317 in the
+highest reading above (+10,096). That is little: a change that adds a few hundred bytes to startup will need
+to make room first. The raise does not make startup smaller.
+
+After the raise the branch was built again in full with the fixed identity; both builds exited 0, the prerender step
+included: pairing on 1,699,705 (+9,488 over the new baseline), pairing off 1,698,799 (+8,582), 43 bytes below the
+round 2 reading of the same tree and identity.
+
+Limits:
+
+- macOS builds only. CI builds on Linux with its own metadata were not measured for this branch.
+- The spread comes from three to five identities per tree, so a larger one is possible.
+- Which chunks the 166 bytes are in was not measured. Not run: `perf:startup` and a build with the release
+  configuration.
+- The logs are in the session scratch directory, not in the repository.
+
 ## UI audit integration re-baseline after merging main `1de393c2e` (2026-12-10)
 
 `main` moved from `35cb02cbd` to `1de393c2e` (128 commits, website, deploy and work-memory changes only; no file under
