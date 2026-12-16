@@ -486,6 +486,19 @@ Limits:
   configuration.
 - The logs are in the session scratch directory, not in the repository.
 
+After merging `main` `0205e8b99` (2026-12-17; PR #111, next section, moves the PNL share dialog out of startup) the
+merged tree `58c00d98c` reads, with the same setup and every build exiting 0:
+
+| State | Identity | Static startup | Over the raised baseline | Over the previous 1,689,804 | Total over baseline |
+|---|---|---:|---:|---:|---:|
+| Pairing on | fixed | 1,694,930 | +4,713 | +5,126 | +9,291 |
+| Pairing on | CI format | 1,694,759 | +4,542 | +4,955 | +9,021 |
+| Pairing off | fixed | 1,693,983 | +3,766 | +4,179 | +6,389 |
+
+The reason for the 413-byte raise therefore no longer holds: the previous baseline would leave at least 4,874 bytes. The
+raise stays until the operator decides whether to withdraw it. The total is now the tighter figure, 709 bytes left in
+the highest of these readings, and the desktop runtime increment has 447 to 535.
+
 ## PNL share dialog leaves static trade startup, no baseline change (2026-12-16)
 
 Static trade startup had 238 to 279 bytes left with pairing on: the last four CI builds before this change (runs
