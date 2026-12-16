@@ -8,6 +8,8 @@ changes, not evidence that a build has been deployed or accepted on real devices
 
 ### Fixed
 
+- The HIP-3 disclaimer keeps both buttons the same size when a translated label wraps.
+  The documentation and Terms of Use links are now underlined in both themes.
 - On the mobile order form, the margin dropdown arrow is now clearly separated from the leverage value,
   including in right-to-left layouts. Adjacent buttons no longer cover the keyboard focus outline.
 - Open orders reserve space for batch cancellation and keep TP/SL clear of row actions. Changing layouts

@@ -257,6 +257,58 @@ test("rejects an expired snapshot and an active TWAP", async ({ page }) => {
 	await expect(page.getByTestId("sent-orders")).toHaveText("[]");
 });
 
+for (const [locale, width, height, theme] of [
+	["en", 320, 568, "light"],
+	["ar", 320, 568, "dark"],
+	["ru", 390, 320, "dark"],
+	["en", 1001, 879, "light"],
+] as const) {
+	test(`keeps HIP-3 actions legible and links identifiable at ${width}px in ${locale} (${theme})`, async ({ page }) => {
+		await page.setViewportSize({ width, height });
+		await page.goto(`/position-close-all.html?market-disclaimer&locale=${locale}&theme=${theme}`);
+		const dialog = page.getByRole("dialog");
+		await expect(dialog).toBeVisible();
+		await expect(page.locator("html")).toContainClass(theme);
+		await expect(dialog).toHaveCSS("opacity", "1");
+		await page.evaluate(() => document.fonts.ready);
+		const buttons = dialog.getByRole("button");
+		await expect(buttons).toHaveCount(2);
+		await buttons.first().focus();
+		await expect(buttons.first()).toBeInViewport({ ratio: 1 });
+		await expect(buttons.last()).toBeInViewport({ ratio: 1 });
+		// Wrapping is fine. A fixed two-line height can leave no padding without clipping any text.
+		const actions = await buttons.evaluateAll((elements) =>
+			elements.map((button) => {
+				const style = getComputedStyle(button);
+				const box = button.getBoundingClientRect();
+				const range = document.createRange();
+				range.selectNodeContents(button);
+				const text = range.getBoundingClientRect();
+				return {
+					left: box.left,
+					width: box.width,
+					height: box.height,
+					font: [style.fontSize, style.lineHeight, style.fontWeight],
+					clearance: Math.min(text.top - box.top, box.bottom - text.bottom),
+					inside: text.left >= box.left && text.right <= box.right && box.left >= 0 && box.right <= innerWidth,
+				};
+			}),
+		);
+		for (const action of actions) {
+			expect.soft(action.font).toEqual(["14px", "20px", "600"]);
+			expect.soft(action.inside).toBe(true);
+			expect.soft(action.height).toBeGreaterThanOrEqual(40);
+			expect.soft(action.clearance).toBeGreaterThanOrEqual(6);
+		}
+		expect(actions[0].width).toBe(actions[1].width);
+		expect(actions[0].height).toBe(actions[1].height);
+		expect(Math.abs(actions[0].left - actions[1].left) - actions[0].width).toBeGreaterThanOrEqual(12);
+		const links = dialog.getByRole("link");
+		await expect(links).toHaveCount(2);
+		for (const link of await links.all()) await expect(link).toHaveCSS("text-decoration-line", "underline");
+	});
+}
+
 test("recaptures the snapshot when the HIP-3 disclaimer is accepted and sends what it then shows", async ({ page }) => {
 	await page.goto("/position-close-all.html");
 	await page.clock.install();
