@@ -266,24 +266,23 @@ describe("TradeHeader mobile margin actions", () => {
 		expect(manualButton?.title).not.toBe("Unified");
 	});
 
-	it("gives the mobile order-type trigger compact spacing on narrow widths and logical end padding on leverage", () => {
+	it("puts spacing inside the two mobile dialog buttons and keeps the standalone spot trigger unchanged", () => {
 		renderHeader({ layout: "mobile" });
-		const controlGrid = container.querySelector(".grid");
+		const controlGrid = container.querySelector('[data-slot="mobile-order-header"]');
 		expect(controlGrid?.className).toContain("grid-cols-[minmax(0,1fr)_auto_auto]");
-		expect(controlGrid?.className).not.toContain("1.25fr");
-		expect(controlGrid?.className).toContain("gap-x-1");
-		expect(controlGrid?.className).toContain("min-[390px]:gap-x-0");
+		for (const label of ["Cross", "10x"]) {
+			const button = getButton(container, label);
+			expect(button.classList).toContain("px-1");
+			expect(button.classList).toContain("min-[390px]:gap-1.5");
+		}
+		expect(getButton(container, "10x").classList).toContain("min-[390px]:pe-2.5");
+		expect(getButton(container, "Market").firstElementChild?.classList).toContain("min-[390px]:pe-1.5");
 
-		const orderTypeButton = controlGrid?.querySelector<HTMLButtonElement>('button[aria-label="Order type"]');
-		expect(orderTypeButton?.className).toContain("gap-1");
-		expect(orderTypeButton?.className).toContain("min-[390px]:gap-3");
-		expect(orderTypeButton?.firstElementChild?.className).toContain("gap-1");
-		expect(orderTypeButton?.firstElementChild?.className).toContain("min-[390px]:gap-3");
-
-		const leverageButton = getButton(container, "10x");
-		expect(leverageButton.className).not.toContain("pr-4");
-		expect(leverageButton.className).toContain("pe-2");
-		expect(leverageButton.className).toContain("min-[390px]:pe-4");
+		renderHeader({ layout: "mobile", marketKind: "spot", isLeveraged: false });
+		const spotLabel = getButton(container, "Market").firstElementChild;
+		expect(spotLabel?.classList).toContain("gap-1");
+		expect(spotLabel?.classList).toContain("min-[390px]:gap-3");
+		expect(spotLabel?.classList).not.toContain("min-[390px]:pe-1.5");
 	});
 });
 
