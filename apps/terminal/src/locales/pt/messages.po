@@ -8754,6 +8754,10 @@ msgid "This browser could not coordinate the request safely across tabs. Close o
 msgstr "Este navegador não conseguiu coordenar a solicitação com segurança entre abas. Feche outras abas e tente novamente."
 
 #: src/lib/errors/action-error.ts
+msgid "This browser could not read the deposit recovery data. No new deposit transaction was signed or sent. Contact support."
+msgstr "Este navegador não conseguiu ler os dados de recuperação do depósito. Nenhuma nova transação de depósito foi assinada ou enviada. Entre em contato com o suporte."
+
+#: src/lib/errors/action-error.ts
 msgid "This browser could not store deposit recovery data, so this deposit was not submitted. Allow site storage, then try again."
 msgstr "Este navegador não conseguiu armazenar os dados de recuperação do depósito, portanto este depósito não foi enviado. Permita o armazenamento do site e tente novamente."
 

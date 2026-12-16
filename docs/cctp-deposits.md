@@ -507,6 +507,48 @@ recovery item at this state so a completed automatic deposit cannot block the
 next deposit. The modal uses the same query key, so opening it does not create a
 second network request for the same recovery record.
 
+### Unreadable intent
+
+If the stored intent fails JSON parsing or validation (including missing or
+extra fields and unknown versions), the terminal keeps the original value and
+treats the authorization as unresolved. Neither the nonce nor `validBefore`
+can be trusted. Discarding the intent could allow a second signature while
+the first authorization can still execute. This differs deliberately from a
+malformed source-hash tracking record, which the reader discards on error.
+The intent guards signing even when no source hash exists.
+
+The block applies to the same browser storage, environment and owner. It
+covers manual sponsored and external-wallet CCTP deposits and automatic
+deposits. It cannot prevent duplicates across devices or browser profiles.
+Manual deposits direct the user to support. Storage access failures keep the
+existing site-storage message. The automatic host silently rereads local
+storage at each attempt, or about every 30 seconds when rechecking a failed
+submission without a hash. An unreadable intent triggers no Arbitrum lookup.
+Independent balance and fee polling can continue.
+
+Check the device clock before considering removal. If it falls more than five
+minutes behind the intent's creation time, even a valid intent temporarily
+fails validation. The next read succeeds automatically once the clock is
+within that tolerance.
+
+**Operator recovery requires independent evidence** that no authorization
+covered by the intent can still execute. For each possible authorization,
+verify a matching USDC `AuthorizationUsed(owner, authNonce)` event on the
+correct Arbitrum network using an independently established nonce, or prove
+that the chain timestamp has reached its expiry. For v1, a verified device
+timestamp used to construct the signed authorization plus one hour gives
+that expiry. A clock correction can make an hour from discovery too short.
+Pending transactions warrant investigation. An empty pending queue, an
+unrelated event for the owner or an apparent rejection proves nothing about
+expiry or consumption. Without conclusive evidence, preserve the block.
+Only after verification may an operator remove the single affected key
+`sairn:cctp-sponsored-authorization-intent:v1:<env>:<owner>` (both values
+lowercase). The application offers no override or timed cleanup.
+
+Future readers must support every previous intent version. An incompatible
+format needs a distinct key, and outstanding intents under older keys must
+still guard signing.
+
 ### Submission diagnostics and unknown outcomes
 
 Implemented locally on 2026-10-10, not released; the design was recorded before
@@ -562,7 +604,7 @@ the sponsored one (environment, exact owner, amount, authorization nonce and
 `validBefore`; never the signature or calldata), under the funds-action lock,
 after every pre-broadcast check and immediately before `writeContract`. The
 storage key keeps its historical `sponsored-authorization-intent` name; it
-covers both modes, and any intent of the owner blocks a new deposit of either
+covers both modes, and a readable unresolved intent blocks a new deposit of either
 mode with the existing "previous deposit authorization is still active" message.
 If the intent cannot be written, nothing is broadcast. The intent is removed only
 on these facts:

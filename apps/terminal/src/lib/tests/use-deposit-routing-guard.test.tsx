@@ -2629,18 +2629,30 @@ describe("useDeposit fresh USDC route guard", () => {
 		expect(readCctpSponsoredAuthorizationIntent("Mainnet", WALLET_ADDRESS)).not.toBeNull();
 	});
 
-	it("fails closed before signing when unresolved sponsored authorization storage is invalid", async () => {
-		testState.routingResponse = { depositRoute: "cctp", withdrawalRoute: "cctp" };
-		const key = `sairn:cctp-sponsored-authorization-intent:v1:mainnet:${WALLET_ADDRESS}`;
-		window.localStorage.setItem(key, "not-json");
+	it.each(["smart", "wallet"] as const)(
+		"blocks a %s deposit before signing and explains an unreadable intent",
+		async (mode) => {
+			testState.routingResponse = { depositRoute: "cctp", withdrawalRoute: "cctp" };
+			stubSuccessfulCctpCapacity();
+			const key = getCctpSponsoredAuthorizationIntentStorageKey("Mainnet", WALLET_ADDRESS);
+			window.localStorage.setItem(key, "not-json");
 
-		await submit("smart", "cctp");
+			await submit(mode, "cctp");
 
-		expect(testState.permitSign).not.toHaveBeenCalled();
-		expect(testState.smartSendTransaction).not.toHaveBeenCalled();
-		expect(capturedDeposit?.error?.message).toContain("cannot be trusted");
-		expect(window.localStorage.getItem(key)).toBe("not-json");
-	});
+			expect(testState.permitSign).not.toHaveBeenCalled();
+			expect(testState.smartSendTransaction).not.toHaveBeenCalled();
+			expect(testState.walletWriteContract).not.toHaveBeenCalled();
+			expect(fetch).not.toHaveBeenCalled();
+			expect(capturedDeposit?.error?.name).toBe("CctpAuthorizationIntentUnreadableError");
+			expect(capturedDeposit?.error?.message).toContain("cannot be trusted");
+			expect(
+				formatTransferError(capturedDeposit?.error ?? null, (descriptor) => i18n._(descriptor), getNumberFormatters()),
+			).toBe(
+				"This browser could not read the deposit recovery data. No new deposit transaction was signed or sent. Contact support.",
+			);
+			expect(window.localStorage.getItem(key)).toBe("not-json");
+		},
+	);
 
 	it("does not submit a sponsored authorization when the route changes after signing", async () => {
 		testState.routingResponse = { depositRoute: "cctp", withdrawalRoute: "cctp" };

@@ -259,6 +259,7 @@ const NAMED_ERROR_FAILURES: Record<string, ActionFailure> = {
 	AgentRegistrationResetRequiredError: msg`This browser no longer has the exact trading key for the pending approval. Reset the trading connection before trying again.`,
 	BuilderFeeApprovalInProgressError: BUILDER_FEE_APPROVAL_PENDING,
 	BuilderFeeApprovalUnavailableError: msg`This browser cannot safely coordinate builder fee approvals across tabs. Check site storage or use a supported browser.`,
+	CctpAuthorizationIntentUnreadableError: msg`This browser could not read the deposit recovery data. No new deposit transaction was signed or sent. Contact support.`,
 	CctpDepositTrackingPersistenceError: msg`This browser could not store deposit recovery data, so this deposit was not submitted. Allow site storage, then try again.`,
 	ExchangeActionDeadlineError: NOT_SENT_IN_TIME,
 	ExchangeRequestInvalidatedError: coded("identity-changed"),
