@@ -110,6 +110,12 @@ changes, not evidence that a build has been deployed or accepted on real devices
 
 ### Changed
 
+- Status illustrations in deposit, bridge, API wallet, and vault dialogs (`wallet-awaiting`, `submitting`,
+  `awaiting-result`, `success`, `error`, `cancelled`, `unknown`) now render as concentric centred badges without a
+  shrunk brand mark above them — hollow rings for in-progress steps and filled discs for final results — keeping all
+  surfaces compliant with the logo kit's minimum mark height and 25% clear-space rules, eliminating layout jumps
+  between in-progress and result states, aligning glyph proportions, and removing the dark-theme mint/success colour
+  clash.
 - The pull-request browser regressions (`Terminal Browser Tests`) run in four parallel jobs instead of two, because two
   jobs had outgrown their 25-minute limit in local measurements; the jobs are named `Terminal browser regressions (1/4)`
   to `(4/4)`. The account control stability suite runs in a separate job of the same workflow, in two parts named
@@ -286,6 +292,8 @@ changes, not evidence that a build has been deployed or accepted on real devices
 
 ### Fixed
 
+- Offline Share Studio keeps older token card drafts when the price differs from the last chart point.
+  It flags the mismatch for correction before export and warns when edits to a template have not been saved.
 - With the `1 234,56` number format and the Arabic interface, numbers no longer read backwards in groups
   (`10 000` drawn as `000 10`) in the order book, recent trades, balances, orders and the withdraw form: the
   format now groups digits with a no-break space, which keeps a number in one piece in right-to-left text and has

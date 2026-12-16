@@ -14,7 +14,7 @@ export type Phase = 'idle' | 'wallet-awaiting' | 'submitting' | 'awaiting-result
 export interface RenderOptions {
   /** Default 'on-dark'. 'mono' uses currentColor and must be inlined to inherit colour. */
   theme?: Theme;
-  /** Width and height in px. Default: the motion's own canvas. */
+  /** Width in px (height scales to the motion's aspect ratio). Default: the motion's own canvas. */
   size?: number;
   /** Accessible name. Default: the Chinese name. */
   label?: string;

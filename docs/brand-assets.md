@@ -69,9 +69,9 @@
 |---|---|---|
 | 几何与关键帧 | `lib/brand/status-glyph.gen.ts`（类型与状态符号，随通知进启动闭包）、`button-loading.gen.ts`（按钮加载，随交易面板进启动闭包）、`brand-motion.gen.ts`（状态插图与复制反馈，只随弹层懒加载）和 `status-motion.gen.css`，由 `pnpm brand:sync`（`scripts/brand-status-motion.mjs`）从 `brand/loader` 与 `brand/loader-supplement` 的 on-light 文件生成 | 按加载层级拆成三个模块，每个符号与插图一个具名导出；关键帧和每个动效的规则逐字取自导出文件，共用规则只保留用到的部分；生成器核对深浅两套文件几何一致、插图里的标志与 Logo 套件完全相同；不要手改 |
 | 状态符号 | `StatusGlyph`（`components/brand/status-glyph.tsx`） | 16 px 用 16 网格，大于 18 px 用 24 网格；通知 16 px，资金恢复提醒 20 px |
-| 插图 | `BrandMotion`（`components/brand/brand-motion.tsx`） | 进行中 64 px（`wallet-awaiting`、`submitting`、`awaiting-result`），结果至少 48 px；复制反馈 `copy-feedback` 16 px |
+| 插图 | `BrandMotion`（`components/brand/brand-motion.tsx`） | 交易进行中（`wallet-awaiting`、`submitting`、`awaiting-result`，居中空心环 `r=307 / sw=58`）与结果终态（`success`、`error`、`cancelled`、`unknown`，同心实心圆 `r=336`）均不叠加品牌标志，最小尺寸 ≥ 48 px（终端进行中弹层用 64 px，结果态用 48–64 px），与 `brand/LOGO-KIT.md` 的 24 px 最小标志高度和 25% 安全空间规则保持一致；复制反馈 `copy-feedback` 16 px |
 | 按钮加载 | `ButtonLoading`（`components/brand/button-loading.tsx`） | 16 px、mono（`currentColor`），只用于钱包握手、安装、扫码等已点击的按钮；设计方配色放在实心按钮上对比度只有 1.28:1（深色）和 2.83:1（浅色） |
-| 颜色 | `styles.css` 按 `data-tone` 映射 | success、error、attention、neutral、info 分别取 `--text-success`、`--text-error`、`--text-warning`、`--text-weak`、`--text-info`，与 Sonner 各类型通知的文字色一致；进行中的循环从不用成功色（成功色的循环读起来像「已完成」），所以设计方画成成功色的 `submitting` 在终端里是中性色；镂空记号取 `--on-action`；插图里的标志取 `--logo-*`；循环最暗帧 `--srm-floor` 跟随 `--logo-loader-floor`（浅色 0.78、深色 0.55），mono 固定 0.78 |
+| 颜色 | `styles.css` 按 `data-tone` 映射 | success、error、attention、neutral、info 分别取 `--text-success`、`--text-error`、`--text-warning`、`--text-weak`、`--text-info`，与 Sonner 各类型通知的文字色一致；进行中的循环从不用成功色（成功色的循环读起来像「已完成」），套件与终端的 `submitting` 现已统一使用中性色；镂空记号取 `--on-action`；循环最暗帧 `--srm-floor` 跟随 `--logo-loader-floor`（浅色 0.78、深色 0.55），mono 固定 0.78 |
 | 无障碍 | 组件默认 `aria-hidden`，单独出现时由调用方传 `label`（已翻译） | 不输出 `<title>`；循环中的组件带 `data-loading-indicator`，测试用 `harness/loading-indicator.ts` 的选择器判断「没有进度」 |
 | 减少动态效果 | 生成的 `@media (prefers-reduced-motion:reduce){.srm .srm-anim{animation:none!important}}` 加全局规则 | 直接显示终态几何；动画结束不触发任何业务状态 |
 
@@ -88,6 +88,14 @@
 | 跨链执行：等待钱包 / 已有交易哈希 | `wallet-awaiting` / `awaiting-result` |
 
 `status-motion-surface-contract.test.ts` 列出仍保留转圈的文件、数量和理由，新增转圈或回退已接入的界面都会失败；`status-motion-contract.test.ts` 核对生成结果最新、没有字面颜色与 `<title>`、语调映射与减少动态效果规则；`tests/browser/brand-surfaces.pw.ts` 在真实浏览器里核对 Logo、加载器、符号、插图与通知图标的实际填色和动画（CI 跑 Chromium，本地可加 WebKit 与 Firefox）。
+
+## Share Studio 离线草稿
+
+`brand/tools/Sairn-Share-Studio-v1.3.html` 在同一浏览器存储空间内优先恢复 `sairn.share-studio.v2`，再尝试 v1。旧版允许非示例标的卡的价格与趋势末点不一致。仅恢复这种旧草稿时允许读出两项原值，保留示例开关，不替用户选价格。模板名必须与存储位置一致，其他校验和字段白名单仍生效。编辑器指出价格错误，修正前不生成新预览、不导出该卡，JSON 导入仍执行完整校验。
+
+每张卡在内存中保留最近一次通过校验的完整快照。旧标的卡尚未修正时保留恢复出的原稿。校验失败的修改仅在当前页面保留，切换模板仍有提示，其他卡可以独立保存。写入失败或只能存下无图副本时，内存仍保留完整快照，后续编辑或切换模板会重试。重试成功前关闭页面仍会丢失未写入的内容。复用原存储键，避免另存一份可能含大图的工作区。
+
+价格不一致时，编辑器显示趋势末点。可核对并改价，或用正确的完整卡片 JSON 重新导入。旧 JSON 备份也受导入校验约束，整套中一张卡有错会拒绝整套导入。已被覆盖且没有副本的内容无法从示例还原。
 
 ## 设计稿
 
@@ -124,7 +132,7 @@
 |---|---|
 | `pnpm brand:check` | 上面的静态文件与动效导出、几何模块与同步的公共文件是否最新、图标 PNG 的尺寸与不透明度；同时校验 `brand.json` 的结构（域名小写、子域名属于同一顶级域、邮箱使用主域名、主机不重复；`websiteColors.*.marketingAccent` 等于 `logo.*.choice`），以及官网 `--marketing-accent` 与两个氛围光令牌取自它、共享 UI 与终端不定义它 |
 | `pnpm brand:sync` | 重新生成 Logo 几何、状态动效模块与样式，复制公共文件，然后执行同样的检查；不会重新导出 `brand/loader`、`brand/loader-supplement/glyphs`、`brand/tokens`（用 `pnpm brand:export-motion`）或重新派生图标与邮件 Logo（用 `pnpm brand:derive-icons`） |
-| `node --test tests/brand-cross-app.test.mjs` | `packages/ui`、终端、官网三份样式表的品牌色等于 `brand.json`；官网营销强调色等于 `websiteColors.dark.marketingAccent` 且只在官网定义 |
+| `node --test tests/brand-cross-app.test.mjs tests/brand-tools.test.mjs` | `packages/ui`、终端、官网三份样式表的品牌色等于 `brand.json`；官网营销强调色等于 `websiteColors.dark.marketingAccent` 且只在官网定义；`brand/tools/` 与导出的 `sairn-motion.js` 的回归契约，含 Share Studio 页面启动、存储与重载（需要 Chromium） |
 | `pnpm test:brand` | 以上两项、OG 卡、终端品牌契约测试与官网测试 |
 | `pnpm brand:export-motion`、`node scripts/brand-export-motion.mjs --check` | 重新导出动效与补充符号，并确认导出可以复现（需要 Chromium，不在 CI 中运行） |
 | `pnpm --dir apps/terminal test:browser:brand-surfaces` | 真实浏览器中的品牌表面填色与动画；`BRAND_SURFACES_ENGINES=webkit,firefox`（Firefox 另需 `BRAND_SURFACES_FIREFOX` 指向可执行文件）加测其他引擎 |

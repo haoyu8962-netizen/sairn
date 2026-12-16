@@ -15,8 +15,8 @@ export const STATUS_MOTION_CSS_OUTPUT = "apps/terminal/src/lib/brand/status-moti
 // the kit's pending colour is the attention role, and the kit has no info colour (the supplement draws
 // info with neutral). The generator checks that every painted colour equals the kit colour of `kitTone`
 // (default: the tone itself). In-flight states never paint the success tone, because a looping indicator in
-// the success colour reads as done (.claude/rules/design-tokens.md); `submitting` is drawn by the kit in its
-// success colour and rendered neutral here. A glyph comes from brand/loader when the library ships it, otherwise
+// the success colour reads as done (.claude/rules/design-tokens.md); both the kit and the terminal draw
+// `submitting` in the neutral role. A glyph comes from brand/loader when the library ships it, otherwise
 // from brand/loader-supplement.
 const GLYPHS = {
 	success: { tone: "success" },
@@ -25,19 +25,20 @@ const GLYPHS = {
 	unknown: { tone: "attention" },
 	pending: { tone: "attention" },
 	wallet: { tone: "attention" },
-	submitting: { tone: "neutral", kitTone: "success" },
+	submitting: { tone: "neutral" },
 	partial: { tone: "success" },
 	info: { tone: "info" },
 	warning: { tone: "attention" },
 };
 const GLYPH_SOURCES = ["brand/loader", "brand/loader-supplement"];
 
-// Motions the terminal renders. Status illustrations put a badge under the brand mark; button-loading is the
-// mono 16px button indicator and copy-feedback the 16px copy confirmation.
+// Motions the terminal renders. Status illustrations (in-progress rings and terminal result badges) are
+// centred badges on the 1024 canvas without an embedded brand mark; button-loading is the mono 16px button
+// indicator and copy-feedback the 16px copy confirmation.
 const MOTIONS = {
 	"wallet-awaiting": { tone: "attention", appearance: "on-light" },
 	"awaiting-result": { tone: "attention", appearance: "on-light" },
-	submitting: { tone: "neutral", kitTone: "success", appearance: "on-light" },
+	submitting: { tone: "neutral", appearance: "on-light" },
 	success: { tone: "success", appearance: "on-light" },
 	error: { tone: "error", appearance: "on-light" },
 	unknown: { tone: "attention", appearance: "on-light" },

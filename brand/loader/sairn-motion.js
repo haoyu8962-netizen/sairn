@@ -1,8 +1,8 @@
 /*! Sairn Motion 1.3.0 — SVG + CSS motion for the A / Signal Gate mark. No dependencies. */
 (function (root, factory) {
   if (typeof module === 'object' && module.exports) module.exports = factory();
-  else root.SairnMotion = factory();
-})(typeof self !== 'undefined' ? self : this, function () {
+  else if (root) root.SairnMotion = factory();
+})(typeof globalThis !== 'undefined' ? globalThis : typeof self !== 'undefined' ? self : this, function () {
 'use strict';const modules={"/lib/tokens.js":function(module,exports,require){
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
@@ -43,21 +43,18 @@ function palette(theme) {
 exports.PALETTES = { 'on-dark': palette('on-dark'), 'on-light': palette('on-light'), mono: palette('mono') };
 /* ---------- shared pieces (1024 canvas) ---------- */
 const mark = (p, cls = ['', '']) => `<g class="srm-mark"><path class="${cls[0]}" data-part="signal" fill="${p.signal}" d="${PATHS.signal}"/><path class="${cls[1]}" data-part="choice" fill="${p.choice}" d="${PATHS.choice}"/></g>`;
-/** Mark scaled to 70 % and centred at the top; the state token sits below it. */
-const MARK_T = 'translate(512 288) scale(.7) translate(-526 -499.5)';
-const smallMark = (p, cls = ['', '']) => `<g transform="${MARK_T}">${mark(p, cls)}</g>`;
-const BADGE = { cx: 512, cy: 752, r: 196 };
-/** Filled token for final states; ring token for states still in progress. mono is always a ring. */
+const BADGE = { cx: 512, cy: 512, r: 336 };
+/** Filled badge for final results; hollow ring for states still in progress. mono is always a ring. */
 function token(p, color, filled, cls = '') {
     const { cx, cy, r } = BADGE;
     if (filled && !p.mono) return `<circle class="${cls}" cx="${cx}" cy="${cy}" r="${r}" fill="${color}"/>`;
-    return `<circle class="${cls}" cx="${cx}" cy="${cy}" r="${r - 16}" fill="none" stroke="${color}" stroke-width="32"/>`;
+    return `<circle class="${cls}" cx="${cx}" cy="${cy}" r="${r - 29}" fill="none" stroke="${color}" stroke-width="58"/>`;
 }
 const glyphColor = (p, fallback) => p.mono ? 'currentColor' : (fallback || p.onBadge);
 const strokeAttrs = (color, w) => `fill="none" stroke="${color}" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round"`;
-const CHECK = { d: 'M430 756 L490 816 L604 700', len: 248 };
-const CROSS = 'M450 690 L574 814 M574 690 L450 814';
-const QUESTION = 'M456 704 C456 660 486 634 516 634 C552 634 578 660 578 692 C578 724 556 740 536 752 C520 762 512 774 512 796';
+const CHECK = { d: 'M363 512 L463 612 L661 414', len: 424 };
+const CROSS = 'M404 404 L620 620 M620 404 L404 620';
+const QUESTION = 'M434 434 C434 388 470 359 514 359 C558 359 590 388 590 432 C590 470 564 488 542 504 C524 516 512 532 512 552';
 /* ---------- catalog ---------- */
 const CATALOG = [
     {
@@ -80,63 +77,63 @@ const CATALOG = [
         css: `.srm-button-loading .srm-a{animation:srm13-breathe ${D['loop-fast']}ms ${E.loop} infinite}.srm-button-loading .srm-b{animation:srm13-breathe ${D['loop-fast']}ms -${D['loop-fast'] / 2}ms ${E.loop} infinite}`
     },
     {
-        id: 'ai-analyzing', name: 'AI 分析中', english: 'AI analyzing', group: '数据', kind: 'loop', token: 'loop', minSize: 96,
-        description: '底部三个节点依次点亮，标志保持静止。只表示请求处理中。',
-        body: p => mark(p) + [386, 482, 578].map((x, i) => `<rect class="srm-anim srm-n srm-n${i}" x="${x}" y="880" width="60" height="60" rx="18" fill="${p.signal}"/>`).join(''),
-        css: `.srm-ai-analyzing .srm-n{animation:srm13-seq ${D.loop}ms ${E.loop} infinite}.srm-ai-analyzing .srm-n1{animation-delay:-${Math.round(D.loop * 2 / 3)}ms}.srm-ai-analyzing .srm-n2{animation-delay:-${Math.round(D.loop / 3)}ms}`
+        id: 'ai-analyzing', name: 'AI 分析中', english: 'AI analyzing', group: '数据', kind: 'loop', token: 'loop', minSize: 48,
+        description: '四个信号节点顺时针依次点亮。只表示请求处理中。',
+        body: p => [[292, 292, p.signal], [540, 292, p.signal], [540, 540, p.choice], [292, 540, p.signal]].map(([x, y, fill], i) => `<rect class="srm-anim srm-n srm-n${i}" x="${x}" y="${y}" width="192" height="192" rx="48" fill="${fill}"/>`).join(''),
+        css: `.srm-ai-analyzing .srm-n{animation:srm13-seq ${D.loop}ms ${E.loop} infinite}.srm-ai-analyzing .srm-n1{animation-delay:-${Math.round(D.loop * 3 / 4)}ms}.srm-ai-analyzing .srm-n2{animation-delay:-${Math.round(D.loop / 2)}ms}.srm-ai-analyzing .srm-n3{animation-delay:-${Math.round(D.loop / 4)}ms}`
     },
     {
-        id: 'data-syncing', name: '数据同步', english: 'Data syncing', group: '数据', kind: 'loop', token: 'loop', minSize: 96,
-        description: '两扇面板轻微反向移动，下方两段交替。行情刷新时仍需显示最后更新时间。',
-        body: p => mark(p, ['srm-anim srm-up', 'srm-anim srm-down']) + `<rect class="srm-anim srm-f srm-f0" x="370" y="888" width="128" height="44" rx="22" fill="${p.signal}"/><rect class="srm-anim srm-f srm-f1" x="526" y="888" width="128" height="44" rx="22" fill="${p.choice}"/>`,
-        css: `.srm-data-syncing .srm-up{animation:srm13-up ${D.loop}ms ${E.loop} infinite}.srm-data-syncing .srm-down{animation:srm13-down ${D.loop}ms ${E.loop} infinite}.srm-data-syncing .srm-f{animation:srm13-breathe ${D.loop}ms ${E.loop} infinite}.srm-data-syncing .srm-f1{animation-delay:-${D.loop / 2}ms}@keyframes srm13-up{0%,100%{transform:translateY(0)}50%{transform:translateY(-10px)}}@keyframes srm13-down{0%,100%{transform:translateY(0)}50%{transform:translateY(10px)}}`
+        id: 'data-syncing', name: '数据同步', english: 'Data syncing', group: '数据', kind: 'loop', token: 'loop', minSize: 48,
+        description: '双通道箭头交替反向推进。行情刷新时仍需显示最后更新时间。',
+        body: p => `<path class="srm-anim srm-sync-r" d="M268 408 H744 M648 312 L744 408 L648 504" ${strokeAttrs(p.signal, 66)}/><path class="srm-anim srm-sync-l" d="M756 616 H280 M376 520 L280 616 L376 712" ${strokeAttrs(p.choice, 66)}/>`,
+        css: `.srm-data-syncing .srm-sync-r{animation:srm13-sync-r ${D.loop}ms ${E.loop} infinite}.srm-data-syncing .srm-sync-l{animation:srm13-sync-l ${D.loop}ms -${D.loop / 2}ms ${E.loop} infinite}@keyframes srm13-sync-r{0%,100%{opacity:var(--srm-floor,.55);transform:translateX(-10px)}50%{opacity:1;transform:translateX(14px)}}@keyframes srm13-sync-l{0%,100%{opacity:var(--srm-floor,.55);transform:translateX(10px)}50%{opacity:1;transform:translateX(-14px)}}`
     },
     {
-        id: 'reconnecting', name: '正在重连', english: 'Reconnecting', group: '数据', kind: 'loop', token: 'loop-calm', minSize: 96,
-        description: '中间连接块慢速起伏。连接恢复前，不自动重试下单。',
-        body: p => mark(p) + `<rect x="358" y="890" width="104" height="40" rx="20" fill="${p.signal}"/><rect class="srm-anim srm-bridge" x="486" y="884" width="52" height="52" rx="16" fill="${p.choice}"/><rect x="562" y="890" width="104" height="40" rx="20" fill="${p.signal}"/>`,
-        css: `.srm-reconnecting .srm-bridge{animation:srm13-bridge ${D['loop-calm']}ms ${E.loop} infinite}@keyframes srm13-bridge{0%,100%{opacity:var(--srm-floor,.55);transform:translateY(0)}50%{opacity:1;transform:translateY(-10px)}}`
+        id: 'reconnecting', name: '正在重连', english: 'Reconnecting', group: '数据', kind: 'loop', token: 'loop-calm', minSize: 48,
+        description: '断开双端间的连接块慢速起伏。连接恢复前，不自动重试下单。',
+        body: p => `<path d="M372 384 H308 C250 384 224 434 224 512 C224 590 250 640 308 640 H372" ${strokeAttrs(p.signal, 64)}/><rect class="srm-anim srm-bridge" x="444" y="444" width="136" height="136" rx="40" fill="${p.choice}"/><path d="M652 384 H716 C774 384 800 434 800 512 C800 590 774 640 716 640 H652" ${strokeAttrs(p.signal, 64)}/>`,
+        css: `.srm-reconnecting .srm-bridge{animation:srm13-bridge ${D['loop-calm']}ms ${E.loop} infinite}@keyframes srm13-bridge{0%,100%{opacity:var(--srm-floor,.55);transform:translateY(0)}50%{opacity:1;transform:translateY(-20px)}}`
     },
     {
-        id: 'wallet-awaiting', name: '等待钱包确认', english: 'Wallet approval', group: '交易', kind: 'loop', token: 'loop-calm', minSize: 64,
-        description: '暂停符号缓慢呼吸，表示需要用户在钱包中操作。保留取消入口。',
-        body: p => smallMark(p) + token(p, p.pending, false) + `<rect class="srm-anim srm-pause" x="456" y="680" width="40" height="144" rx="16" fill="${glyphColor(p, p.pending)}"/><rect class="srm-anim srm-pause" x="528" y="680" width="40" height="144" rx="16" fill="${glyphColor(p, p.pending)}"/>`,
+        id: 'wallet-awaiting', name: '等待钱包确认', english: 'Wallet approval', group: '交易', kind: 'loop', token: 'loop-calm', minSize: 48,
+        description: '空心环内暂停符号缓慢呼吸，表示需要用户在钱包中操作。保留取消入口。',
+        body: p => token(p, p.pending, false) + `<rect class="srm-anim srm-pause" x="410" y="390" width="72" height="244" rx="30" fill="${glyphColor(p, p.pending)}"/><rect class="srm-anim srm-pause" x="542" y="390" width="72" height="244" rx="30" fill="${glyphColor(p, p.pending)}"/>`,
         css: `.srm-wallet-awaiting .srm-pause{animation:srm13-breathe ${D['loop-calm']}ms ${E.loop} infinite}`
     },
     {
-        id: 'submitting', name: '正在提交', english: 'Submitting', group: '交易', kind: 'loop', token: 'loop-fast', minSize: 64,
-        description: '箭头沿提交方向推进。动画结束不代表成交，不触发成功状态。',
-        body: p => smallMark(p) + token(p, p.success, false) + `<path class="srm-anim srm-send" d="M428 752 H592 M540 696 L596 752 L540 808" ${strokeAttrs(glyphColor(p, p.success), 44)}/>`,
-        css: `.srm-submitting .srm-send{animation:srm13-send ${D['loop-fast']}ms ${E.loop} infinite}@keyframes srm13-send{0%{opacity:var(--srm-floor,.55);transform:translateX(-14px)}55%,70%{opacity:1;transform:translateX(12px)}100%{opacity:var(--srm-floor,.55);transform:translateX(12px)}}`
+        id: 'submitting', name: '正在提交', english: 'Submitting', group: '交易', kind: 'loop', token: 'loop-fast', minSize: 48,
+        description: '中性色空心环内箭头沿提交方向推进。动画结束不代表成交，不触发成功状态。',
+        body: p => token(p, p.neutral, false) + `<path class="srm-anim srm-send" d="M372 512 H648 M556 416 L652 512 L556 608" ${strokeAttrs(glyphColor(p, p.neutral), 68)}/>`,
+        css: `.srm-submitting .srm-send{animation:srm13-send ${D['loop-fast']}ms ${E.loop} infinite}@keyframes srm13-send{0%{opacity:var(--srm-floor,.55);transform:translateX(-20px)}55%,70%{opacity:1;transform:translateX(20px)}100%{opacity:var(--srm-floor,.55);transform:translateX(20px)}}`
     },
     {
-        id: 'awaiting-result', name: '等待结果', english: 'Awaiting result', group: '交易', kind: 'loop', token: 'loop', minSize: 64,
-        description: '三点依次呼吸，表示服务端尚未返回最终状态。受理不等于成交。',
-        body: p => smallMark(p) + token(p, p.pending, false) + [440, 512, 584].map((x, i) => `<circle class="srm-anim srm-w srm-w${i}" cx="${x}" cy="752" r="30" fill="${glyphColor(p, p.pending)}"/>`).join(''),
+        id: 'awaiting-result', name: '等待结果', english: 'Awaiting result', group: '交易', kind: 'loop', token: 'loop', minSize: 48,
+        description: '空心环内三点依次呼吸，表示服务端尚未返回最终状态。受理不等于成交。',
+        body: p => token(p, p.pending, false) + [376, 512, 648].map((x, i) => `<circle class="srm-anim srm-w srm-w${i}" cx="${x}" cy="512" r="48" fill="${glyphColor(p, p.pending)}"/>`).join(''),
         css: `.srm-awaiting-result .srm-w{animation:srm13-seq ${D.loop}ms ${E.loop} infinite}.srm-awaiting-result .srm-w1{animation-delay:-${Math.round(D.loop * 2 / 3)}ms}.srm-awaiting-result .srm-w2{animation-delay:-${Math.round(D.loop / 3)}ms}`
     },
     {
         id: 'success', name: '已确认', english: 'Confirmed', group: '结果', kind: 'once', token: 'confirm', minSize: 48,
         description: '勾号一次画出并停留，不循环。只在服务端确认后显示。',
-        body: p => smallMark(p) + token(p, p.success, true, 'srm-anim srm-token') + `<path class="srm-anim srm-check" d="${CHECK.d}" ${strokeAttrs(glyphColor(p), 48)}/>`,
+        body: p => token(p, p.success, true, 'srm-anim srm-token') + `<path class="srm-anim srm-check" d="${CHECK.d}" ${strokeAttrs(glyphColor(p), 78)}/>`,
         css: `.srm-success .srm-token{animation:srm13-pop ${Math.round(D.confirm * .55)}ms ${E.enter} both}.srm-success .srm-check{stroke-dasharray:${CHECK.len};animation:srm13-draw ${Math.round(D.confirm * .6)}ms ${Math.round(D.confirm * .4)}ms ${E.enter} both}@keyframes srm13-draw{from{stroke-dashoffset:${CHECK.len}}to{stroke-dashoffset:0}}`
     },
     {
         id: 'error', name: '失败', english: 'Failed', group: '结果', kind: 'once', token: 'feedback', minSize: 48,
         description: '错误符号一次显现，不抖动、不自动重试。只用于明确的失败响应。',
-        body: p => smallMark(p) + token(p, p.error, true, 'srm-anim srm-token') + `<path class="srm-anim srm-glyph" d="${CROSS}" ${strokeAttrs(glyphColor(p), 48)}/>`,
+        body: p => token(p, p.error, true, 'srm-anim srm-token') + `<path class="srm-anim srm-glyph" d="${CROSS}" ${strokeAttrs(glyphColor(p), 78)}/>`,
         css: `.srm-error .srm-token{animation:srm13-pop ${D.feedback}ms ${E.enter} both}.srm-error .srm-glyph{animation:srm13-fade ${D.feedback - Math.round(D.feedback / 3)}ms ${Math.round(D.feedback / 3)}ms ${E.fade} both}`
     },
     {
         id: 'cancelled', name: '已取消', english: 'Cancelled', group: '结果', kind: 'once', token: 'feedback', minSize: 48,
         description: '中性色停止方块，与失败和等待区分。撤单成功后才显示。',
-        body: p => smallMark(p) + token(p, p.neutral, true, 'srm-anim srm-token') + `<rect class="srm-anim srm-glyph" x="446" y="686" width="132" height="132" rx="24" fill="${glyphColor(p)}"/>`,
+        body: p => token(p, p.neutral, true, 'srm-anim srm-token') + `<rect class="srm-anim srm-glyph" x="396" y="396" width="232" height="232" rx="46" fill="${glyphColor(p)}"/>`,
         css: `.srm-cancelled .srm-token{animation:srm13-pop ${D.feedback}ms ${E.enter} both}.srm-cancelled .srm-glyph{animation:srm13-fade ${D.feedback - Math.round(D.feedback / 3)}ms ${Math.round(D.feedback / 3)}ms ${E.fade} both}`
     },
     {
         id: 'unknown', name: '结果未知', english: 'Unknown result', group: '结果', kind: 'once', token: 'feedback', minSize: 48,
         description: '问号出现后保持静止。超时不等于失败：先核对订单，再决定是否重下。',
-        body: p => smallMark(p) + token(p, p.pending, true, 'srm-anim srm-token') + `<path class="srm-anim srm-glyph" d="${QUESTION}" ${strokeAttrs(glyphColor(p), 44)}/><circle class="srm-anim srm-glyph" cx="512" cy="858" r="27" fill="${glyphColor(p)}"/>`,
+        body: p => token(p, p.pending, true, 'srm-anim srm-token') + `<path class="srm-anim srm-glyph" d="${QUESTION}" ${strokeAttrs(glyphColor(p), 70)}/><circle class="srm-anim srm-glyph" cx="512" cy="660" r="40" fill="${glyphColor(p)}"/>`,
         css: `.srm-unknown .srm-token{animation:srm13-pop ${D.feedback}ms ${E.enter} both}.srm-unknown .srm-glyph{animation:srm13-fade ${D.feedback - Math.round(D.feedback / 3)}ms ${Math.round(D.feedback / 3)}ms ${E.fade} both}`
     },
     {
@@ -187,7 +184,7 @@ const G = {
         draw: (c) => `<rect class="srm-anim srm-gp" x="9.1" y="8.4" width="2.1" height="7.2" rx=".9" fill="${c}"/><rect class="srm-anim srm-gp" x="12.8" y="8.4" width="2.1" height="7.2" rx=".9" fill="${c}"/>`,
         draw16: (c) => `<rect class="srm-anim srm-gp" x="5" y="5" width="2" height="6" rx=".5" fill="${c}"/><rect class="srm-anim srm-gp" x="9" y="5" width="2" height="6" rx=".5" fill="${c}"/>`,
         css: `.srm-g-wallet .srm-gp{animation:srm13-breathe ${D['loop-calm']}ms ${E.loop} infinite}` },
-    submitting: { name: '正在提交', ring: 'success',
+    submitting: { name: '正在提交', ring: 'neutral',
         draw: (c) => `<path class="srm-anim srm-ga" d="M7.8 12 H15.4 M12.8 9.2 L15.6 12 L12.8 14.8" ${strokeAttrs(c, 2)}/>`,
         draw16: (c) => `<path class="srm-anim srm-ga" d="M5 8 H10.6 M8.6 5.9 L10.7 8 L8.6 10.1" ${strokeAttrs(c, 1.5)}/>`,
         css: `.srm-g-submitting .srm-ga{animation:srm13-gsend ${D['loop-fast']}ms ${E.loop} infinite}@keyframes srm13-gsend{0%{opacity:var(--srm-floor,.55);transform:translateX(-1px)}55%,70%{opacity:1;transform:translateX(1px)}100%{opacity:var(--srm-floor,.55);transform:translateX(1px)}}` }
@@ -243,6 +240,7 @@ function common(options) {
     if (!THEMES.includes(theme)) throw new RangeError('theme 须为 on-dark、on-light 或 mono。');
     for (const k of ['reducedMotion', 'paused', 'decorative', 'embedStyle'])
         if (options[k] !== undefined && typeof options[k] !== 'boolean') throw new TypeError(`${k} 须为布尔值。`);
+    if (options.size !== undefined && (typeof options.size !== 'number' || !Number.isFinite(options.size) || options.size <= 0)) throw new RangeError('size 须为正有限数值。');
     if (options.label !== undefined && (typeof options.label !== 'string' || !options.label.trim())) throw new TypeError('label 须为非空文本。');
     return { theme, p: catalog_1.PALETTES[theme] };
 }
@@ -250,7 +248,9 @@ function svgOpen(o) {
     const aria = o.decorative ? 'aria-hidden="true"' : o.role === 'progressbar'
         ? `role="progressbar" aria-label="${esc(o.label)}" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${o.progress}"`
         : `role="img" aria-label="${esc(o.label)}"`;
-    const size = o.size ? ` width="${o.size}" height="${o.size}"` : ` width="${o.width}" height="${o.height}"`;
+    const w = o.size ? o.size : o.width;
+    const h = o.size ? Math.round((o.size * o.height / o.width) * 100) / 100 : o.height;
+    const size = ` width="${w}" height="${h}"`;
     return `<svg xmlns="http://www.w3.org/2000/svg"${size} viewBox="${o.viewBox}" class="srm ${o.cls}" data-motion="${o.id}" data-theme="${o.theme}" data-paused="${!!o.paused}" data-reduced="${!!o.reducedMotion}" style="--srm-floor:${o.floor}" color-interpolation="sRGB" focusable="false" ${aria}>`;
 }
 /**
@@ -265,9 +265,10 @@ function renderMotion(id, options = {}) {
     const progress = id === 'progress' ? requireProgress(options.progress ?? 0) : 0;
     const label = options.label ?? m.name;
     const body = m.body(p, { progress });
+    const title = options.decorative ? '' : `<title>${esc(label)}</title>`;
     const style = options.reducedMotion || options.embedStyle === false ? '' : `<style>${BASE}${m.css}</style>`;
     return svgOpen({ id, theme, cls: `srm-${id}`, viewBox: m.viewBox || '0 0 1024 1024', width: m.width || 1024, height: m.height || 1024, size: options.size, paused: options.paused, reducedMotion: options.reducedMotion, floor: p.floor, decorative: options.decorative, label, role: id === 'progress' ? 'progressbar' : 'img', progress })
-        + `<title>${esc(label)}</title>${style}${body}</svg>`;
+        + `${title}${style}${body}</svg>`;
 }
 /**
  * Small status glyph for toasts, rows and buttons. 24 grid for 20–32 px; at size ≤ 18 the 16-grid outline is used,
@@ -289,16 +290,17 @@ function renderGlyph(id, options = {}) {
         const c = p[g.ring];
         body = ring.replace('%C', c) + draw(c);
     }
+    const title = options.decorative ? '' : `<title>${esc(label)}</title>`;
     const style = options.reducedMotion || options.embedStyle === false || !g.css ? '' : `<style>${BASE}${g.css}</style>`;
     const vb = g16 ? 16 : 24;
     return svgOpen({ id: 'glyph-' + id, theme, cls: `srm-g-${id}${g16 ? ' srm-g16' : ''}`, viewBox: `0 0 ${vb} ${vb}`, width: vb, height: vb, size: options.size, paused: options.paused, reducedMotion: options.reducedMotion, floor: p.floor, decorative: options.decorative, label })
-        + `<title>${esc(label)}</title>${style}${body}</svg>`;
+        + `${title}${style}${body}</svg>`;
 }
 const PHASES = { idle: null, 'wallet-awaiting': 'wallet-awaiting', submitting: 'submitting', 'awaiting-result': 'awaiting-result', confirmed: 'success', failed: 'error', cancelled: 'cancelled', unknown: 'unknown' };
 const PHASE_GLYPH = { 'wallet-awaiting': 'wallet', submitting: 'submitting', 'awaiting-result': 'pending', confirmed: 'success', failed: 'error', cancelled: 'cancelled', unknown: 'unknown' };
 /** Business phase → motion. Unknown stays unknown; it never maps to failure or a retry. */
 function motionForPhase(phase) { if (!Object.hasOwnProperty.call(PHASES, phase)) throw new RangeError('Unknown business phase.'); return PHASES[phase]; }
-function glyphForPhase(phase) { if (phase === 'idle') return null; if (!PHASE_GLYPH[phase]) throw new RangeError('Unknown business phase.'); return PHASE_GLYPH[phase]; }
+function glyphForPhase(phase) { if (phase === 'idle') return null; if (!Object.hasOwnProperty.call(PHASE_GLYPH, phase)) throw new RangeError('Unknown business phase.'); return PHASE_GLYPH[phase]; }
 /** Update a rendered progress SVG with a measured value. Never emits completion. */
 function setProgress(svg, value) {
     const v = requireProgress(value);
@@ -312,7 +314,7 @@ function motionTokens() {
         version: '1.3.0', brand: T.identity,
         duration: T.motion.duration, easing: T.motion.easing, loopFloor: T.motion.loopFloor,
         maxPanelTranslationAt1024: T.motion.maxPanelTranslation, rules: T.motion.rules,
-        themes: catalog_1.PALETTES,
+        themes: Object.fromEntries(Object.entries(catalog_1.PALETTES).map(([k, v]) => [k, { ...v }])),
         motions: catalog_1.CATALOG.map(m => ({ id: m.id, name: m.name, english: m.english, group: m.group, kind: m.kind, token: m.token, durationMs: m.token ? T.motion.duration[m.token] : 0, minSize: m.minSize, description: m.description, viewBox: m.viewBox || '0 0 1024 1024' })),
         glyphs: catalog_1.GLYPHS.map(g => ({ id: g.id, name: g.name, animated: !!g.css, viewBox: '0 0 24 24', sizes: [20, 24, 32], viewBox16: '0 0 16 16', sizes16: [16] })),
         phases: Object.fromEntries(Object.keys(PHASES).filter(k => k !== 'idle').map(k => [k, { motion: PHASES[k], glyph: PHASE_GLYPH[k] }]))

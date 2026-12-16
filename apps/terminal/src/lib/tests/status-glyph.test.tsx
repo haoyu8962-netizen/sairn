@@ -54,20 +54,24 @@ describe("StatusGlyph", () => {
 });
 
 describe("BrandMotion", () => {
-	it("draws the brand mark above the status badge with logo and tone variables", () => {
-		const svg = render(<BrandMotion motion={BRAND_MOTION_SUCCESS} size={48} />);
-		expect(svg.getAttribute("data-brand-motion")).toBe("success");
-		expect(svg.getAttribute("viewBox")).toBe("0 0 1024 1024");
-		expect(svg.getAttribute("aria-hidden")).toBe("true");
-		expect([...svg.querySelectorAll("g > path")].map((path) => path.getAttribute("fill"))).toEqual([
-			"var(--logo-signal, currentColor)",
-			"var(--logo-choice, currentColor)",
-		]);
-		expect(svg.querySelector(":scope > circle")?.getAttribute("fill")).toBe("var(--status-tone, currentColor)");
-		expect(svg.hasAttribute("data-loading-indicator")).toBe(false);
-		expect(
-			render(<BrandMotion motion={BRAND_MOTION_WALLET_AWAITING} size={64} />).hasAttribute("data-loading-indicator"),
-		).toBe(true);
+	it("draws concentric centred rings for in-progress states and filled badges for final results", () => {
+		const waiting = render(<BrandMotion motion={BRAND_MOTION_WALLET_AWAITING} size={64} />);
+		expect(waiting.getAttribute("data-brand-motion")).toBe("wallet-awaiting");
+		expect(waiting.getAttribute("viewBox")).toBe("0 0 1024 1024");
+		expect(waiting.getAttribute("aria-hidden")).toBe("true");
+		expect(waiting.querySelector("g")).toBeNull();
+		expect(waiting.querySelector(":scope > circle")?.getAttribute("fill")).toBe("none");
+		expect(waiting.querySelector(":scope > circle")?.getAttribute("stroke")).toBe("var(--status-tone, currentColor)");
+		expect(waiting.hasAttribute("data-loading-indicator")).toBe(true);
+
+		const success = render(<BrandMotion motion={BRAND_MOTION_SUCCESS} size={48} />);
+		expect(success.getAttribute("data-brand-motion")).toBe("success");
+		expect(success.getAttribute("viewBox")).toBe("0 0 1024 1024");
+		expect(success.getAttribute("aria-hidden")).toBe("true");
+		expect(success.querySelector("g")).toBeNull();
+		expect(success.querySelector(":scope > circle")?.getAttribute("fill")).toBe("var(--status-tone, currentColor)");
+		expect(success.querySelector(":scope > path")?.getAttribute("stroke")).toBe("var(--status-on, Canvas)");
+		expect(success.hasAttribute("data-loading-indicator")).toBe(false);
 	});
 
 	it("renders the button indicator in the current text color", () => {
