@@ -286,20 +286,18 @@ async function expectHeaderHitTargets(page: Page, copy: HeaderCopy = ENGLISH_OR_
 		expect(geometry.hits, `Hit targets for ${geometry.label}`).toEqual([true, true, true, true]);
 	}
 	const headerGeometry = await orderType.evaluate((node) => {
-		const header = node.parentElement?.parentElement?.parentElement;
-		const grid = node.parentElement?.parentElement;
+		const row = node.closest('[data-slot="mobile-order-header"]');
+		const header = row?.parentElement;
 		const sideList = header?.querySelector('[role="tablist"]');
 		const available = header?.nextElementSibling;
-		if (!header || !grid || !sideList || !available) throw new Error("Missing header regions");
+		if (!header || !row || !sideList || !available) throw new Error("Missing header regions");
 		const first = node.getBoundingClientRect();
 		const side = sideList.getBoundingClientRect();
 		const balance = available.getBoundingClientRect();
 		return {
 			fillsRow: Math.abs(
-				first.width +
-					[...grid.children].slice(1).reduce((sum, child) => sum + child.getBoundingClientRect().width, 0) +
-					Number.parseFloat(getComputedStyle(grid).columnGap || "0") * (grid.children.length - 1) -
-					grid.getBoundingClientRect().width,
+				[...row.querySelectorAll("button")].reduce((sum, button) => sum + button.getBoundingClientRect().width, 0) -
+					row.getBoundingClientRect().width,
 			),
 			sideGap: side.top - first.bottom,
 			sideHeight: side.height,
@@ -329,19 +327,17 @@ async function expectHeaderHitTargets(page: Page, copy: HeaderCopy = ENGLISH_OR_
 		}),
 	).toBe(true);
 	const headerLabels = await orderType.evaluate((node) => {
-		const grid = node.parentElement?.parentElement;
-		if (!grid) throw new Error("Missing header grid");
-		const buttons = [node, grid.children[1], grid.children[2]].map((el) => {
-			if (!(el instanceof HTMLButtonElement)) throw new Error("Missing header control button");
-			return el;
-		});
+		const row = node.closest('[data-slot="mobile-order-header"]');
+		if (!row) throw new Error("Missing header row");
+		const buttons = [...row.querySelectorAll("button")];
+		if (buttons.length !== 3) throw new Error("Missing header control button");
 		// Inline coordinates increase in reading order, including in Arabic.
-		const rtl = getComputedStyle(grid).direction === "rtl";
+		const rtl = getComputedStyle(row).direction === "rtl";
 		const start = (rect: DOMRect) => (rtl ? -rect.right : rect.left);
 		const end = (rect: DOMRect) => (rtl ? -rect.left : rect.right);
 		return {
 			viewportWidth: window.innerWidth,
-			gridWidth: grid.getBoundingClientRect().width,
+			rowWidth: row.getBoundingClientRect().width,
 			items: buttons.map((button) => {
 				const text = button.querySelector<HTMLElement>("[title]") ?? button.querySelector<HTMLElement>(".truncate");
 				const arrow = button.querySelector("svg");
@@ -357,6 +353,7 @@ async function expectHeaderHitTargets(page: Page, copy: HeaderCopy = ENGLISH_OR_
 					buttonWidth: buttonRect.width,
 					textWidth: textRect.width,
 					textStart: start(textRect),
+					startInset: start(textRect) - start(buttonRect),
 					caretEnd: end(arrowRect),
 					caretGap: start(arrowRect) - end(textRect),
 					caretInset: end(buttonRect) - end(arrowRect),
@@ -377,11 +374,21 @@ async function expectHeaderHitTargets(page: Page, copy: HeaderCopy = ENGLISH_OR_
 		expect(label.caretInButton, `caret hit target for "${label.text}"`).toBe(true);
 		expect(label.caretGap, `caret spacing for "${label.text}"`).toBeCloseTo(wide ? 6 : 4, 1);
 	}
-	// The two 9px carets, their gaps and padding must not take more space from long order types.
-	const reserved = headerLabels.gridWidth - orderLabel.buttonWidth - marginLabel.textWidth - leverageLabel.textWidth;
-	expect(reserved, "non-text width of the two dialog controls").toBeCloseTo(wide ? 58 : 42, 0);
-	expect(marginLabel.textStart - orderLabel.caretEnd, "order type to margin").toBeGreaterThanOrEqual(wide ? 12 : 4);
-	expect(leverageLabel.textStart - marginLabel.caretEnd, "margin to leverage").toBeCloseTo(wide ? 12 : 8, 1);
+	expect(orderLabel.startInset, "order label stays at the start").toBeCloseTo(0, 1);
+	expect(leverageLabel.caretInset, "leverage caret stays at the end").toBeCloseTo(wide ? 10 : 4, 1);
+	const marginToLeverage = leverageLabel.textStart - marginLabel.caretEnd;
+	const extraBefore = marginLabel.textStart - orderLabel.caretEnd - (wide ? 12 : 4);
+	const extraAfter = marginToLeverage - (wide ? 12 : 8);
+	expect(extraBefore, "order type to margin").toBeGreaterThanOrEqual(0);
+	expect(extraAfter, "margin to leverage").toBeGreaterThanOrEqual(0);
+	expect(Math.abs(extraBefore - extraAfter), "balanced spare space").toBeLessThan(1);
+	// The middle button owns half of the space leading up to the leverage value.
+	expect(Math.abs(marginLabel.caretInset - marginToLeverage / 2), "margin and leverage hit boundary").toBeLessThan(1);
+	if (orderLabel.lines > 1) {
+		// A wrapped label must have all the room left by the two settings at their minimum widths.
+		const reserved = headerLabels.rowWidth - orderLabel.buttonWidth - marginLabel.textWidth - leverageLabel.textWidth;
+		expect(reserved, "non-text width of the two dialog controls").toBeCloseTo(wide ? 58 : 42, 0);
+	}
 	expect(marginLabel.caretInset, "margin hit area beyond its caret").toBeGreaterThanOrEqual(4);
 	expect(orderLabel.text.length).toBeGreaterThan(0);
 	expect(orderLabel.title?.length).toBeGreaterThan(0);
@@ -471,6 +478,19 @@ for (const [locale, labels] of Object.entries(phoneSideLabels)) {
 	});
 }
 
+test("shares spare space around the mobile margin control without moving the outer labels", async ({ page }) => {
+	await page.setViewportSize({ width: 569, height: 879 });
+	await openFixture(page);
+	await selectOrder(page, "Market");
+	const header = page.locator('[data-slot="mobile-order-header"]');
+	await expect(header.locator("button")).toHaveText(["Market", "Cross", "10x"]);
+	await page.evaluate(() => document.fonts.ready);
+	for (const width of [569, 479, 390, 389, 320, 1000]) {
+		await page.setViewportSize({ width, height: 879 });
+		await expectHeaderHitTargets(page);
+	}
+});
+
 test("keeps the keyboard focus outline visible over the next mobile header button", async ({ page }) => {
 	await page.setViewportSize({ width: 375, height: 800 });
 	await openFixture(page);
@@ -503,6 +523,18 @@ test("keeps the keyboard focus outline visible over the next mobile header butto
 			expect(paintedRows, `${locale} ${width}px focus edge on ${button}`).toBe(plain.height);
 		}
 	}
+});
+
+test("keeps a tap inside the RTL margin button out of the order menu", async ({ page }) => {
+	await page.setViewportSize({ width: 320, height: 879 });
+	await openFixture(page, "?quiet-audit");
+	const labels = await activateLocale(page, "ar");
+	const margin = page.getByRole("button", { name: labels.cross, exact: true });
+	await expect(margin).toBeVisible();
+	const rect = await margin.boundingBox();
+	if (!rect) throw new Error("Missing margin button");
+	await page.touchscreen.tap(rect.x + rect.width - 2, rect.y + rect.height / 2);
+	await expect(page.getByRole("dialog").getByRole("tab").first()).toBeVisible();
 });
 
 test("keeps the mobile header carets with their labels across the 390px breakpoint in RTL", async ({ page }) => {
