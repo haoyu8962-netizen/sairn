@@ -10,7 +10,7 @@
   "summary": "在按钮保留原有最小内边距的基础上，按 1∶2∶1 分配额外宽度，把保证金放在两侧间隔之间。空间不足时只允许订单类型收缩换行。",
   "thread": { "id": "0ae611ea-f999-4813-8e19-3b442efedbd9", "title": "品牌动效分支搁置原因与缺陷" },
   "baseCommit": "0eb46d71bcda3e820dc5207b37a784f1ad742310",
-  "commits": [],
+  "commits": ["9c68c57b8908c1de2bb38760ab0360ebddc3f643"],
   "sources": [
     { "url": "https://github.com/haoyu8962-netizen/sairn/issues/107" },
     { "path": "docs/work-memory/sessions/2026-12-16-hype-mobile-order-layout.md" },
@@ -79,5 +79,7 @@ Claude Opus 5.5（xhigh）第二轮结论为 PASS，无剩余阻断项。验收�
 - 本地验收和提交不代表已推送、合入主线或发布。
 
 ## 后续与替代关系
+
+第二轮验收通过后的本地修复提交为 `9c68c57b8`。验收期间 `origin/main` 前进至 `dc3a094dc`，在本次修改的条目前插入了市场选择器的更新说明。`git merge-tree` 预检只在 `CHANGELOG.md` 检出冲突。后续文档提交保留原条目首行，把均分留白的说明放在下一行。用 `git merge-file -p` 预检后，两条说明都完整保留。该调整没有修改产品代码或测试。
 
 本任务处理 #107 的空间分配和相邻控件的触摸归属。#97 的最小间距、焦点框和点击边界要求继续生效。
