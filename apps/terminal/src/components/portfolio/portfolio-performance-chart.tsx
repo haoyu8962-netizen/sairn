@@ -2,11 +2,13 @@ import { Trans, useLingui } from "@lingui/react/macro";
 import { Button } from "@sairn/ui";
 import Big from "big.js";
 import { useEffect, useMemo, useRef, useState } from "react";
+import { FORMAT_COMPACT_THRESHOLD } from "@/config/app";
 import { getPortfolioHistoryPoints, type PortfolioPeriod, type PortfolioSnapshot } from "@/domain/portfolio";
 import { cn } from "@/lib/cn";
 import { formatDateTime, formatTime, type NumberFormatters, useNumberFormat } from "@/lib/format";
 
 type ChartMetric = "accountValue" | "pnl" | "perpsPnl";
+type TimeTickGranularity = "time" | "day" | "month" | "dateTime";
 type History = PortfolioSnapshot["pnlHistory"];
 
 interface Props {
@@ -65,8 +67,6 @@ interface InteractionState {
 	index: number;
 	metric: ChartMetric;
 	period: PortfolioPeriod | undefined;
-	pointerXRatio: number;
-	pointerYRatio: number;
 	source: "keyboard" | "pointer";
 }
 
@@ -85,10 +85,18 @@ const PLOT_PADDING_RIGHT = 8;
 const PLOT_PADDING_BOTTOM = 24;
 const PLOT_PADDING_LEFT = 60;
 const TIME_TICK_SPACING = 108;
-const TOOLTIP_GAP = 6;
-const TOOLTIP_HEIGHT = 32;
-const TOOLTIP_INSET = 6;
-const TOOLTIP_WIDTH = 176;
+const DATE_TIME_TICK_SPACING = 160;
+const COMPACT_UNITS = [1e12, 1e9, 1e6, 1e3];
+const TOOLTIP_GAP = 10;
+const TOOLTIP_HEIGHT = 40;
+const TOOLTIP_INSET = 2;
+
+const TIME_TICK_GRANULARITIES: Record<PortfolioPeriod, readonly [TimeTickGranularity, ...TimeTickGranularity[]]> = {
+	day: ["time", "dateTime"],
+	week: ["day", "dateTime"],
+	month: ["day", "dateTime"],
+	allTime: ["month", "day", "dateTime"],
+};
 
 export function PortfolioPerformanceChart({
 	accountValueHistory,
@@ -125,21 +133,19 @@ export function PortfolioPerformanceChart({
 	const activeInteraction = interactionContextIsCurrent ? interactionStore.value : null;
 	const activePoint = activeInteraction ? chart.points[activeInteraction.index] : undefined;
 	const latestValue = chart.points.at(-1)?.rawValue ?? null;
-	const formattedLatestValue = formatLatestValue(latestValue, metric, numberFormat);
+	const formattedLatestValue = formatMetricValue(latestValue, metric, numberFormat);
 	const latestValueTone = metric === "accountValue" ? "text-fg" : getMarketToneClass(latestValue);
 	const activeLabel = activePoint
-		? formatPointLabel(activePoint, (period ?? inferPeriod(chart.points)) === "day", locale, numberFormat)
+		? formatPointLabel(
+				activePoint,
+				metric,
+				period === "day" || inferPeriod(chart.points) === "day",
+				locale,
+				numberFormat,
+			)
 		: null;
 	const hasRenderableChart = !isLoading && !isUnavailable && chart.points.length > 0;
-	const tooltipAnchor =
-		activeInteraction?.source === "pointer"
-			? {
-					x: activeInteraction.pointerXRatio * chartSize.width,
-					y: activeInteraction.pointerYRatio * chartSize.height,
-				}
-			: activePoint;
-	const tooltipPosition =
-		activeInteraction && tooltipAnchor ? getTooltipPosition(tooltipAnchor.x, tooltipAnchor.y, chartSize) : null;
+	const tooltipPosition = activePoint ? getTooltipPosition(activePoint, chartSize) : null;
 
 	useEffect(() => {
 		if (!hasRenderableChart) return;
@@ -178,9 +184,7 @@ export function PortfolioPerformanceChart({
 		if (!chart.points.length) return;
 		const rect = event.currentTarget.getBoundingClientRect();
 		const scaleX = chartSize.width / Math.max(rect.width, 1);
-		const scaleY = chartSize.height / Math.max(rect.height, 1);
 		const pointerX = clamp((event.clientX - rect.left) * scaleX, 0, chartSize.width);
-		const pointerY = clamp((event.clientY - rect.top) * scaleY, 0, chartSize.height);
 		const pointerPlotX = clamp(pointerX, chart.plotLeft, chart.plotRight);
 		const firstTimestamp = chart.points[0]?.timestamp ?? 0;
 		const lastTimestamp = chart.points.at(-1)?.timestamp ?? firstTimestamp;
@@ -193,8 +197,6 @@ export function PortfolioPerformanceChart({
 			index,
 			metric,
 			period,
-			pointerXRatio: pointerX / chartSize.width,
-			pointerYRatio: pointerY / chartSize.height,
 			source: "pointer",
 		});
 	}
@@ -272,26 +274,23 @@ export function PortfolioPerformanceChart({
 	}
 
 	function setKeyboardInteraction(index: number) {
-		const point = chart.points[index];
-		if (!point) return;
+		if (!chart.points[index]) return;
 		setInteraction({
 			history,
 			index,
 			metric,
 			period,
-			pointerXRatio: point.x / chartSize.width,
-			pointerYRatio: point.y / chartSize.height,
 			source: "keyboard",
 		});
 	}
 
 	return (
 		<section
-			className="flex h-60 flex-col overflow-hidden rounded-24 bg-surface shadow-raised min-[1001px]:h-[249px]"
+			className="flex h-67 flex-col overflow-hidden rounded-24 bg-surface shadow-raised min-[640px]:h-61 min-[1001px]:h-full min-[1001px]:min-h-[249px]"
 			aria-label={t`Portfolio performance`}
 			aria-busy={isLoading}
 		>
-			<div className="flex min-h-10 flex-wrap items-center justify-between gap-2 border-b border-stroke-weak px-3">
+			<div className="flex shrink-0 flex-col border-b border-stroke-weak px-3 min-[640px]:flex-row min-[640px]:flex-wrap min-[640px]:items-center min-[640px]:justify-between min-[640px]:gap-x-2">
 				<div className="flex min-w-0 items-center gap-1">
 					<ChartTab active={metric === "accountValue"} onClick={() => handleMetricChange("accountValue")}>
 						<Trans>Account Value</Trans>
@@ -303,12 +302,19 @@ export function PortfolioPerformanceChart({
 						<Trans>Perps PNL</Trans>
 					</ChartTab>
 				</div>
-				<span data-portfolio-latest-value className={cn("text-xs font-medium tabular-nums", latestValueTone)}>
+				<span
+					data-portfolio-latest-value
+					className={cn(
+						"whitespace-nowrap px-2 pb-2 text-xs font-medium tabular-nums min-[640px]:p-0",
+						latestValueTone,
+						(isLoading || isUnavailable) && "min-[1001px]:hidden",
+					)}
+				>
 					{formattedLatestValue}
 				</span>
 			</div>
 
-			<div className="relative min-h-0 flex-1 px-3 pb-3 pt-2">
+			<div className="relative min-h-0 flex-1">
 				{isLoading || isUnavailable ? (
 					<div
 						className="absolute inset-0 hidden flex-col items-center justify-center gap-2 px-4 text-center min-[1001px]:flex"
@@ -326,14 +332,14 @@ export function PortfolioPerformanceChart({
 				) : chart.points.length ? (
 					<div
 						ref={plotRef}
-						className="relative isolate block size-full min-h-0 touch-pan-y cursor-crosshair overflow-hidden rounded-xs border-0 bg-transparent p-0 text-left focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-stroke-focus"
+						className="absolute inset-x-3 bottom-3 top-2 isolate touch-pan-y cursor-crosshair overflow-hidden rounded-xs border-0 bg-transparent p-0 text-left focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-stroke-focus"
 						aria-label={t`Portfolio history chart`}
 						aria-keyshortcuts="ArrowLeft ArrowRight ArrowUp ArrowDown Home End Escape"
 						aria-orientation="horizontal"
 						aria-valuemax={chart.points.length - 1}
 						aria-valuemin={-1}
 						aria-valuenow={activeInteraction?.index ?? -1}
-						aria-valuetext={activeLabel ?? t`No data point selected`}
+						aria-valuetext={activeLabel ? `${activeLabel.date} · ${activeLabel.value}` : t`No data point selected`}
 						role="slider"
 						tabIndex={0}
 						onBlur={handleBlur}
@@ -350,19 +356,9 @@ export function PortfolioPerformanceChart({
 							aria-hidden="true"
 							preserveAspectRatio="none"
 						>
-							<title>{t`Portfolio history`}</title>
-							<line
-								x1={chart.plotLeft}
-								y1={chart.plotBottom}
-								x2={chart.plotRight}
-								y2={chart.plotBottom}
-								className="stroke-stroke-weak"
-								strokeWidth="1"
-								vectorEffect="non-scaling-stroke"
-								data-x-axis
-							/>
-							{chart.valueTicks.map((tick) => {
+							{chart.valueTicks.map((tick, index) => {
 								const isZero = tick.value === 0;
+								const isAxis = index === 0;
 								return (
 									<g key={tick.value} data-y-tick={tick.value}>
 										<line
@@ -372,8 +368,9 @@ export function PortfolioPerformanceChart({
 											y2={tick.y}
 											className={isZero ? "stroke-stroke-strong" : "stroke-stroke-weak"}
 											strokeWidth={isZero ? "1.25" : "1"}
-											strokeOpacity={isZero ? undefined : "0.55"}
+											strokeOpacity={isZero || isAxis ? undefined : "0.55"}
 											vectorEffect="non-scaling-stroke"
+											data-x-axis={isAxis ? "true" : undefined}
 											data-zero-line={isZero ? "true" : undefined}
 										/>
 										<text
@@ -388,8 +385,8 @@ export function PortfolioPerformanceChart({
 									</g>
 								);
 							})}
-							{chart.timeTicks.map((tick, index) => (
-								<g key={`${tick.timestamp}-${index}`} data-x-tick={tick.timestamp}>
+							{chart.timeTicks.map((tick) => (
+								<g key={tick.timestamp} data-x-tick={tick.timestamp}>
 									<line
 										x1={tick.x}
 										y1={chart.plotBottom}
@@ -403,7 +400,7 @@ export function PortfolioPerformanceChart({
 										x={tick.x}
 										y={chart.plotBottom + 15}
 										className="fill-fg-muted text-3xs tabular-nums [unicode-bidi:plaintext]"
-										textAnchor={index === 0 ? "start" : index === chart.timeTicks.length - 1 ? "end" : "middle"}
+										textAnchor={getTimeTickAnchor(tick.x, chart.plotLeft, chart.plotRight)}
 									>
 										{tick.label}
 									</text>
@@ -458,15 +455,12 @@ export function PortfolioPerformanceChart({
 						{activeLabel && tooltipPosition ? (
 							<span
 								role="tooltip"
-								className="pointer-events-none absolute z-1 flex h-8 items-center justify-center break-words rounded-32 border border-stroke-weak bg-overlay px-2 text-center text-2xs font-medium leading-3 text-fg shadow-raised tabular-nums [overflow-wrap:anywhere]"
-								style={{
-									left: `${tooltipPosition.left}px`,
-									top: `${tooltipPosition.top}px`,
-									width: `${tooltipPosition.width}px`,
-								}}
+								className="pointer-events-none absolute z-1 flex h-10 flex-col items-center justify-center whitespace-nowrap rounded-8 border border-stroke-weak bg-overlay px-2 text-2xs font-medium text-fg shadow-overlay tabular-nums"
+								style={tooltipPosition}
 								data-tooltip
 							>
-								{activeLabel}
+								<span className="font-normal text-fg-muted">{activeLabel.date}</span>
+								<span>{activeLabel.value}</span>
 							</span>
 						) : null}
 					</div>
@@ -491,8 +485,8 @@ function selectHistory(
 	return pnlHistory;
 }
 
-function formatLatestValue(latestValue: string | null, metric: ChartMetric, numberFormat: NumberFormatters): string {
-	return numberFormat.formatUSD(latestValue ?? "0", {
+function formatMetricValue(value: string | null, metric: ChartMetric, numberFormat: NumberFormatters): string {
+	return numberFormat.formatUSD(value ?? "0", {
 		compact: false,
 		signDisplay: metric === "accountValue" ? "auto" : "exceptZero",
 	});
@@ -500,10 +494,11 @@ function formatLatestValue(latestValue: string | null, metric: ChartMetric, numb
 
 function formatPointLabel(
 	point: ChartPoint,
+	metric: ChartMetric,
 	includeTime: boolean,
 	locale: string,
 	numberFormat: NumberFormatters,
-): string {
+): { date: string; value: string } {
 	const date = formatDateTime(point.timestamp, {
 		locale,
 		year: "numeric",
@@ -512,11 +507,7 @@ function formatPointLabel(
 		hour: includeTime ? "numeric" : undefined,
 		minute: includeTime ? "2-digit" : undefined,
 	});
-	const value = numberFormat.formatUSD(point.rawValue, {
-		compact: false,
-		signDisplay: "exceptZero",
-	});
-	return `${date} · ${value}`;
+	return { date, value: formatMetricValue(point.rawValue, metric, numberFormat) };
 }
 
 function ChartTab({ active, onClick, children }: { active: boolean; onClick: () => void; children: React.ReactNode }) {
@@ -529,10 +520,8 @@ function ChartTab({ active, onClick, children }: { active: boolean; onClick: () 
 			onClick={onClick}
 			aria-pressed={active}
 			className={cn(
-				"relative h-10 rounded-none px-2 text-xs font-normal",
-				active
-					? "text-fg after:absolute after:inset-x-1 after:bottom-0 after:h-px after:bg-chart-accent"
-					: "text-fg-muted",
+				"relative h-11 rounded-none px-2 text-xs font-medium min-[1001px]:h-10",
+				active ? "text-fg after:absolute after:inset-x-2 after:bottom-0 after:h-0.5 after:bg-fg" : "text-fg-muted",
 			)}
 		>
 			{children}
@@ -608,7 +597,6 @@ function createYScale(values: number[], plotTop: number, plotBottom: number, num
 	const niceMinimum = Math.floor(minimum / step) * step;
 	const niceMaximum = Math.ceil(maximum / step) * step;
 	const range = niceMaximum - niceMinimum || step;
-	const decimals = getStepDecimals(step);
 	const tickValues: number[] = [];
 	for (let index = 0; index <= 12; index += 1) {
 		const value = normalizeZero(niceMinimum + step * index, step);
@@ -626,7 +614,7 @@ function createYScale(values: number[], plotTop: number, plotBottom: number, num
 			label: numberFormat.formatUSD(value, {
 				compact: true,
 				minimumFractionDigits: 0,
-				maximumFractionDigits: decimals,
+				maximumFractionDigits: getTickDecimals(value, step),
 			}),
 			y: toY(value),
 		})),
@@ -649,6 +637,13 @@ function getStepDecimals(step: number): number {
 		if (Math.abs(scaledStep - Math.round(scaledStep)) <= tolerance) return decimals;
 	}
 	return 20;
+}
+
+function getTickDecimals(value: number, step: number): number {
+	const magnitude = Math.abs(value);
+	if (magnitude < FORMAT_COMPACT_THRESHOLD) return getStepDecimals(step);
+	const unit = COMPACT_UNITS.find((candidate) => magnitude >= candidate) ?? 1;
+	return getStepDecimals(magnitude / unit);
 }
 
 function normalizeZero(value: number, step: number): number {
@@ -675,28 +670,68 @@ function createTimeTicks(
 	locale: string,
 ): TimeTick[] {
 	if (startTime === endTime) {
-		return [{ timestamp: startTime, label: formatTimeTick(startTime, period, locale), x: (plotLeft + plotRight) / 2 }];
+		return [
+			{
+				timestamp: startTime,
+				label: formatTimeTick(startTime, TIME_TICK_GRANULARITIES[period][0], locale),
+				x: (plotLeft + plotRight) / 2,
+			},
+		];
 	}
-	const plotWidth = plotRight - plotLeft;
-	const count = clamp(Math.floor(plotWidth / TIME_TICK_SPACING) + 1, 2, 5);
-	const ticks = Array.from({ length: count }, (_, index) => {
-		const ratio = index / (count - 1);
-		const timestamp = Math.round(startTime + (endTime - startTime) * ratio);
-		return {
-			timestamp,
-			label: formatTimeTick(timestamp, period, locale),
-			x: plotLeft + plotWidth * ratio,
-		};
-	});
-	return ticks.filter((tick, index) => index === 0 || tick.label !== ticks[index - 1].label);
+	for (const granularity of TIME_TICK_GRANULARITIES[period]) {
+		const ticks = createEvenTimeTicks(startTime, endTime, plotLeft, plotRight, granularity, locale);
+		if (ticks.every((tick, index) => index === 0 || tick.label !== ticks[index - 1].label)) return ticks;
+	}
+	return [
+		createTimeTick(startTime, plotLeft, "dateTime", locale),
+		createTimeTick(endTime, plotRight, "dateTime", locale),
+	];
 }
 
-function formatTimeTick(timestamp: number, period: PortfolioPeriod, locale: string): string {
-	if (period === "day") {
+function createEvenTimeTicks(
+	startTime: number,
+	endTime: number,
+	plotLeft: number,
+	plotRight: number,
+	granularity: TimeTickGranularity,
+	locale: string,
+): TimeTick[] {
+	const plotWidth = plotRight - plotLeft;
+	const spacing = granularity === "dateTime" ? DATE_TIME_TICK_SPACING : TIME_TICK_SPACING;
+	const count = clamp(Math.floor(plotWidth / spacing) + 1, 2, 5);
+	return Array.from({ length: count }, (_, index) => {
+		const ratio = index / (count - 1);
+		const timestamp = Math.round(startTime + (endTime - startTime) * ratio);
+		return createTimeTick(timestamp, plotLeft + plotWidth * ratio, granularity, locale);
+	});
+}
+
+function createTimeTick(timestamp: number, x: number, granularity: TimeTickGranularity, locale: string): TimeTick {
+	return { timestamp, label: formatTimeTick(timestamp, granularity, locale), x };
+}
+
+function getTimeTickAnchor(x: number, plotLeft: number, plotRight: number): "start" | "middle" | "end" {
+	if (x <= plotLeft) return "start";
+	if (x >= plotRight) return "end";
+	return "middle";
+}
+
+function formatTimeTick(timestamp: number, granularity: TimeTickGranularity, locale: string): string {
+	if (granularity === "time") {
 		return formatTime(timestamp, { locale, hour: "2-digit", minute: "2-digit", hour12: false });
 	}
-	if (period === "allTime") {
+	if (granularity === "month") {
 		return formatDateTime(timestamp, { locale, year: "numeric", month: "short" });
+	}
+	if (granularity === "dateTime") {
+		return formatDateTime(timestamp, {
+			locale,
+			month: "short",
+			day: "numeric",
+			hour: "2-digit",
+			minute: "2-digit",
+			hourCycle: "h23",
+		});
 	}
 	return formatDateTime(timestamp, { locale, month: "short", day: "numeric" });
 }
@@ -738,16 +773,14 @@ export function findNearestPortfolioPointIndex(
 		: lowerBound;
 }
 
-function getTooltipPosition(pointerX: number, pointerY: number, size: ChartSize) {
-	const width = Math.min(TOOLTIP_WIDTH, Math.max(0, size.width - TOOLTIP_INSET * 2));
-	const left = clamp(pointerX - width / 2, TOOLTIP_INSET, Math.max(TOOLTIP_INSET, size.width - width - TOOLTIP_INSET));
-	const above = pointerY - TOOLTIP_GAP - TOOLTIP_HEIGHT;
-	const below = pointerY + TOOLTIP_GAP;
-	const top =
-		above >= TOOLTIP_INSET
-			? above
-			: clamp(below, TOOLTIP_INSET, Math.max(TOOLTIP_INSET, size.height - TOOLTIP_HEIGHT - TOOLTIP_INSET));
-	return { left, top, width };
+function getTooltipPosition(point: ChartPoint, size: ChartSize) {
+	const above = point.y - TOOLTIP_GAP - TOOLTIP_HEIGHT;
+	const top = above >= TOOLTIP_INSET ? above : point.y + TOOLTIP_GAP;
+	return {
+		left: `${point.x}px`,
+		top: `${top}px`,
+		transform: `translateX(${-(point.x / size.width) * 100}%)`,
+	};
 }
 
 function roundCoordinate(value: number): string {

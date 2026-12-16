@@ -6662,8 +6662,8 @@ msgid "Portfolio account scope"
 msgstr "Périmètre du compte du portefeuille"
 
 #: src/components/portfolio/portfolio-performance-chart.tsx
-msgid "Portfolio history"
-msgstr "Historique du portefeuille"
+#~ msgid "Portfolio history"
+#~ msgstr "Historique du portefeuille"
 
 #: src/components/portfolio/portfolio-performance-chart.tsx
 msgid "Portfolio history chart"

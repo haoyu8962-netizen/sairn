@@ -6662,8 +6662,8 @@ msgid "Portfolio account scope"
 msgstr "投资组合账户范围"
 
 #: src/components/portfolio/portfolio-performance-chart.tsx
-msgid "Portfolio history"
-msgstr "投资组合历史"
+#~ msgid "Portfolio history"
+#~ msgstr "投资组合历史"
 
 #: src/components/portfolio/portfolio-performance-chart.tsx
 msgid "Portfolio history chart"

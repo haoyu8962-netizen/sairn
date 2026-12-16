@@ -5874,8 +5874,8 @@ msgid "Portfolio account scope"
 msgstr "Cakupan akun portofolio"
 
 #: src/components/portfolio/portfolio-performance-chart.tsx
-msgid "Portfolio history"
-msgstr "Riwayat portofolio"
+#~ msgid "Portfolio history"
+#~ msgstr "Riwayat portofolio"
 
 #: src/components/portfolio/portfolio-performance-chart.tsx
 msgid "Portfolio history chart"

@@ -51,7 +51,7 @@ const CONTROL_EXCEPTIONS = [
 	},
 	{
 		file: "components/portfolio/portfolio-performance-chart.tsx",
-		contains: "h-10 rounded-none",
+		contains: "h-11 rounded-none",
 		count: 1,
 		reason: "tab control",
 	},

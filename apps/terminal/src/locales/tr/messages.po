@@ -5874,8 +5874,8 @@ msgid "Portfolio account scope"
 msgstr "Portföy hesap kapsamı"
 
 #: src/components/portfolio/portfolio-performance-chart.tsx
-msgid "Portfolio history"
-msgstr "Portföy geçmişi"
+#~ msgid "Portfolio history"
+#~ msgstr "Portföy geçmişi"
 
 #: src/components/portfolio/portfolio-performance-chart.tsx
 msgid "Portfolio history chart"

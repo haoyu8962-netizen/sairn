@@ -5874,8 +5874,8 @@ msgid "Portfolio account scope"
 msgstr "포트폴리오 계정 범위"
 
 #: src/components/portfolio/portfolio-performance-chart.tsx
-msgid "Portfolio history"
-msgstr "포트폴리오 내역"
+#~ msgid "Portfolio history"
+#~ msgstr "포트폴리오 내역"
 
 #: src/components/portfolio/portfolio-performance-chart.tsx
 msgid "Portfolio history chart"

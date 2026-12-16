@@ -98,6 +98,7 @@ describe("PortfolioPerformanceChart", () => {
 		const notice = container.querySelector('[role="alert"], [role="status"]');
 		expect(container.querySelector("[data-portfolio-latest-value]")?.textContent).toBe("$0.00");
 		expect(notice?.classList.contains("hidden")).toBe(true);
+		expect(container.querySelector("[data-portfolio-latest-value]")?.classList).toContain("min-[1001px]:hidden");
 		expect(notice?.classList.contains("min-[1001px]:flex")).toBe(true);
 		expect(container.textContent).not.toContain("No performance history");
 	});
@@ -111,7 +112,7 @@ describe("PortfolioPerformanceChart", () => {
 		const plot = getPlot(container);
 		act(() => plot.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowRight", bubbles: true })));
 
-		expect(getTooltip(container)?.textContent).toBe("August 9, 2026 at 12:30 AM · -$7.00");
+		expect(getTooltipText(container)).toBe("August 9, 2026 at 12:30 AM · -$7.00");
 		expect(container.querySelector("[data-crosshair]")).not.toBeNull();
 	});
 
@@ -128,7 +129,7 @@ describe("PortfolioPerformanceChart", () => {
 		const first = plot.getAttribute("aria-valuetext");
 		act(() => plot.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowRight", bubbles: true })));
 		expect(plot.getAttribute("aria-valuetext")).not.toBe(first);
-		expect(getTooltip(container)?.textContent).toBe(plot.getAttribute("aria-valuetext"));
+		expect(getTooltipText(container)).toBe(plot.getAttribute("aria-valuetext"));
 	});
 
 	it("formats the complete tooltip date in Chinese local time", () => {
@@ -138,7 +139,7 @@ describe("PortfolioPerformanceChart", () => {
 		const plot = getPlot(container);
 		act(() => plot.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowRight", bubbles: true })));
 
-		expect(getTooltip(container)?.textContent).toBe("2026年8月9日 0:30 · -$7.00");
+		expect(getTooltipText(container)).toBe("2026年8月9日 0:30 · -$7.00");
 	});
 
 	it("rewrites the selected point's date when the language changes", () => {
@@ -150,7 +151,7 @@ describe("PortfolioPerformanceChart", () => {
 		act(() => i18n.loadAndActivate({ locale: "zh", messages: {} }));
 
 		expect(getPlot(container)).toBe(plot);
-		expect(getTooltip(container)?.textContent).toBe("2026年8月9日 0:30 · -$7.00");
+		expect(getTooltipText(container)).toBe("2026年8月9日 0:30 · -$7.00");
 		expect(plot.getAttribute("aria-valuetext")).toBe("2026年8月9日 0:30 · -$7.00");
 	});
 
@@ -164,14 +165,14 @@ describe("PortfolioPerformanceChart", () => {
 		const plot = getPlot(container);
 		act(() => plot.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowRight", bubbles: true })));
 		expect(container.querySelector("[data-y-tick='0.25'] text")?.textContent).toBe("$0.25");
-		expect(getTooltip(container)?.textContent).toBe("August 9, 2026 at 12:30 AM · -$0.40");
+		expect(getTooltipText(container)).toBe("August 9, 2026 at 12:30 AM · -$0.40");
 
 		mocks.formatLocale = "de-DE";
 		act(() => notifyNumberFormatChange());
 
 		expect(getPlot(container)).toBe(plot);
 		expect(container.querySelector("[data-y-tick='0.25'] text")?.textContent).toBe("$0,25");
-		expect(getTooltip(container)?.textContent).toBe("August 9, 2026 at 12:30 AM · -$0,40");
+		expect(getTooltipText(container)).toBe("August 9, 2026 at 12:30 AM · -$0,40");
 	});
 
 	it("creates finite adaptive ticks for an all-zero series", () => {
@@ -255,6 +256,54 @@ describe("PortfolioPerformanceChart", () => {
 		});
 		expect(container.querySelector("[data-y-tick='-2.5e-7'] text")?.textContent).toBe("-$0.00000025");
 		expect(container.querySelector("[data-y-tick='2.5e-7'] text")?.textContent).toBe("$0.00000025");
+	});
+
+	it("shows the time of each point when a longer period holds less than a day and a half of history", () => {
+		renderChart(root, { history: createHistory(), period: "month" });
+		act(() => getPlot(container).dispatchEvent(new KeyboardEvent("keydown", { key: "End", bubbles: true })));
+		expect(getTooltipText(container)).toBe("August 9, 2026 at 2:30 AM · +$1.00");
+	});
+
+	it("keeps compact tick labels equal to the value they mark", () => {
+		renderChart(root, {
+			history: [
+				[LOCAL_DATE_TIMESTAMP, "0"],
+				[LOCAL_DATE_TIMESTAMP + 60 * 60 * 1000, "9000000"],
+			],
+		});
+		const labels = [...container.querySelectorAll("[data-y-tick] text")].map((label) => label.textContent);
+		expect(labels).toEqual(["$0", "$2.5M", "$5M", "$7.5M", "$10M"]);
+	});
+
+	it("draws one baseline and has no native SVG title", () => {
+		renderChart(root, { history: createHistory() });
+		const axis = container.querySelectorAll("[data-x-axis]");
+		expect(axis).toHaveLength(1);
+		const axisY = axis[0].getAttribute("y1");
+		const horizontalLines = [...container.querySelectorAll("[data-y-tick] line")];
+		expect(horizontalLines.filter((line) => line.getAttribute("y1") === axisY)).toHaveLength(1);
+		expect(container.querySelector("svg title")).toBeNull();
+	});
+
+	it.each([
+		["allTime", 2 * 60 * 60 * 1000, /^[A-Z][a-z]{2} \d{1,2}, \d{2}:\d{2}$/],
+		["allTime", 10 * 24 * 60 * 60 * 1000, /^[A-Z][a-z]{2} \d{1,2}$/],
+		["allTime", 60 * 24 * 60 * 60 * 1000, /^[A-Z][a-z]{2} \d{1,2}$/],
+		["month", 24 * 60 * 60 * 1000, /^[A-Z][a-z]{2} \d{1,2}, \d{2}:\d{2}$/],
+	] as const)("labels both ends of a short %s history (%d ms)", (period, span, pattern) => {
+		renderChart(root, {
+			history: [
+				[LOCAL_DATE_TIMESTAMP, "0"],
+				[LOCAL_DATE_TIMESTAMP + span, "5"],
+			],
+			period,
+		});
+		const ticks = [...container.querySelectorAll("[data-x-tick] text")];
+		for (const tick of ticks) expect(tick.textContent).toMatch(pattern);
+		expect(ticks.length).toBeGreaterThan(2);
+		expect([ticks[0].getAttribute("x"), ticks[0].getAttribute("text-anchor")]).toEqual(["60", "start"]);
+		expect([ticks.at(-1)?.getAttribute("x"), ticks.at(-1)?.getAttribute("text-anchor")]).toEqual(["592", "end"]);
+		for (const tick of ticks.slice(1, -1)) expect(tick.getAttribute("text-anchor")).toBe("middle");
 	});
 
 	it("positions irregular samples by timestamp instead of array index", () => {
@@ -354,23 +403,23 @@ describe("PortfolioPerformanceChart", () => {
 		expect(container.querySelector("[data-active-point]")?.getAttribute("data-active-point")).toBe(
 			String(LOCAL_DATE_TIMESTAMP),
 		);
-		expect(getTooltip(container)?.textContent).toBe("August 9, 2026 at 12:30 AM · -$7.00");
+		expect(getTooltipText(container)).toBe("August 9, 2026 at 12:30 AM · -$7.00");
 		expectTooltipInsideChart(container, plotWidth, plotHeight);
 
 		movePointer(plot, plotWidth, plotHeight);
 		expect(container.querySelector("[data-active-point]")?.getAttribute("data-active-point")).toBe(
 			String(LOCAL_DATE_TIMESTAMP + 60 * 60 * 1000),
 		);
-		expect(getTooltip(container)?.textContent).toBe("August 9, 2026 at 1:30 AM · +$3.00");
+		expect(getTooltipText(container)).toBe("August 9, 2026 at 1:30 AM · +$3.00");
 		expectTooltipInsideChart(container, plotWidth, plotHeight);
 
 		movePointer(plot, 220, 90);
-		const firstTooltipLeft = Number.parseFloat(getTooltip(container)?.style.left ?? "NaN");
-		movePointer(plot, 240, 90);
+		const firstTooltipStyle = getTooltip(container)?.getAttribute("style");
+		movePointer(plot, 240, 120);
 		expect(container.querySelector("[data-active-point]")?.getAttribute("data-active-point")).toBe(
 			String(LOCAL_DATE_TIMESTAMP),
 		);
-		expect(Number.parseFloat(getTooltip(container)?.style.left ?? "NaN")).toBeGreaterThan(firstTooltipLeft);
+		expect(getTooltip(container)?.getAttribute("style")).toBe(firstTooltipStyle);
 	});
 
 	it("keeps a pointer tooltip aligned when the chart resizes", () => {
@@ -427,7 +476,7 @@ describe("PortfolioPerformanceChart", () => {
 		act(() => accountValueTab?.click());
 		expect(getTooltip(container)).toBeNull();
 		act(() => getPlot(container).dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowRight", bubbles: true })));
-		expect(getTooltip(container)?.textContent).toBe("August 9, 2026 at 12:30 AM · +$7.00");
+		expect(getTooltipText(container)).toBe("August 9, 2026 at 12:30 AM · $7.00");
 
 		const pnlTab = [...container.querySelectorAll("button")].find((button) => button.textContent === "PNL");
 		act(() => pnlTab?.click());
@@ -507,6 +556,11 @@ function getTooltip(container: HTMLElement): HTMLElement | null {
 	return container.querySelector<HTMLElement>("[data-tooltip]");
 }
 
+function getTooltipText(container: HTMLElement): string | undefined {
+	const tooltip = getTooltip(container);
+	return tooltip ? [...tooltip.children].map((line) => line.textContent).join(" · ") : undefined;
+}
+
 function getTimeTickLabels(container: HTMLElement): string[] {
 	return [...container.querySelectorAll("[data-x-tick] text")].map((label) => label.textContent ?? "");
 }
@@ -526,13 +580,17 @@ function movePointer(plot: HTMLElement, localX: number, localY: number) {
 function expectTooltipInsideChart(container: HTMLElement, width: number, height: number) {
 	const tooltip = getTooltip(container);
 	if (!tooltip) throw new Error("Expected tooltip");
-	const left = Number.parseFloat(tooltip.style.left);
+	const anchor = Number.parseFloat(tooltip.style.left);
 	const top = Number.parseFloat(tooltip.style.top);
-	const tooltipWidth = Number.parseFloat(tooltip.style.width);
+	const shift = Number.parseFloat(/translateX\((-?[\d.]+)%\)/.exec(tooltip.style.transform)?.[1] ?? "NaN") / 100;
+	const tooltipWidth = 200;
+	const left = anchor + shift * tooltipWidth;
 	expect(left).toBeGreaterThanOrEqual(0);
 	expect(top).toBeGreaterThanOrEqual(0);
 	expect(left + tooltipWidth).toBeLessThanOrEqual(width);
-	expect(top + 32).toBeLessThanOrEqual(height);
+	expect(top + 40).toBeLessThanOrEqual(height);
+	const pointY = Number(container.querySelector("[data-active-point]")?.getAttribute("cy"));
+	expect(top + 40 < pointY || top > pointY, "the tooltip leaves its point uncovered").toBe(true);
 }
 
 function createRect(width: number, height: number, left: number, top: number): DOMRect {
