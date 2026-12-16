@@ -153,7 +153,13 @@ export function TradeHeader({
 				onLeverageClick={handleLeverageClick}
 				orderTypeControl={
 					<Dropdown
-						renderTrigger={<MobileOrderTypeTriggerView label={mobileOrderTypeLabel} fullLabel={orderTypeLabel} />}
+						renderTrigger={
+							<MobileOrderTypeTriggerView
+								label={mobileOrderTypeLabel}
+								fullLabel={orderTypeLabel}
+								isLeveraged={isLeveraged}
+							/>
+						}
 						items={mobileOrderTypeItems}
 						size="sm"
 						align="start"

@@ -3,12 +3,12 @@ import type { ComponentPropsWithRef, ReactNode } from "react";
 import { cn } from "@/lib/cn";
 
 export const orderControl =
-	"relative flex h-[35px] min-w-0 items-center gap-1 min-[390px]:gap-3 whitespace-nowrap rounded-none bg-surface px-0 text-xs font-semibold text-trading-panel-fg";
+	"relative flex h-[35px] min-w-0 items-center gap-1 min-[390px]:gap-1.5 whitespace-nowrap rounded-none bg-surface px-0 text-xs font-semibold text-trading-panel-fg";
 export const orderCaret = "h-1.5 w-[9px] shrink-0 text-trading-panel-subtle";
 
 export const MOBILE_ORDER_CONTROL_CLASS = cn(
 	orderControl,
-	"transition-opacity active:opacity-70 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-trading-panel-focus",
+	"transition-opacity active:opacity-70 focus-visible:z-1 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-trading-panel-focus",
 	"disabled:cursor-not-allowed disabled:text-fg-disabled",
 );
 interface Props {
@@ -39,7 +39,7 @@ export function MobileTradeHeaderView({
 				data-slot="mobile-order-header"
 				className={cn(
 					"grid min-w-0 bg-surface",
-					isLeveraged ? "grid-cols-[minmax(0,1fr)_auto_auto] gap-x-1 min-[390px]:gap-x-0" : "grid-cols-1",
+					isLeveraged ? "grid-cols-[minmax(0,1fr)_auto_auto] gap-x-0" : "grid-cols-1",
 				)}
 			>
 				{orderTypeControl}
@@ -49,7 +49,7 @@ export function MobileTradeHeaderView({
 							type="button"
 							onClick={onMarginClick}
 							aria-label={marginAriaLabel}
-							className={cn(MOBILE_ORDER_CONTROL_CLASS, "justify-start")}
+							className={cn(MOBILE_ORDER_CONTROL_CLASS, "justify-start px-1 min-[390px]:px-1.5")}
 							aria-haspopup="dialog"
 						>
 							<span className="truncate">{marginLabel}</span>
@@ -59,7 +59,7 @@ export function MobileTradeHeaderView({
 							type="button"
 							onClick={onLeverageClick}
 							aria-label={leverageAriaLabel}
-							className={cn(MOBILE_ORDER_CONTROL_CLASS, "justify-start pe-2 min-[390px]:pe-4")}
+							className={cn(MOBILE_ORDER_CONTROL_CLASS, "justify-start px-1 min-[390px]:ps-1.5 min-[390px]:pe-2.5")}
 							aria-haspopup="dialog"
 						>
 							<span className="truncate tabular-nums">{leverageLabel}</span>
@@ -77,9 +77,10 @@ export function MobileTradeHeaderView({
 export function MobileOrderTypeTriggerView({
 	label,
 	fullLabel,
+	isLeveraged,
 	className,
 	...props
-}: ComponentPropsWithRef<"button"> & { label: string; fullLabel?: string }) {
+}: ComponentPropsWithRef<"button"> & { label: string; fullLabel?: string; isLeveraged?: boolean }) {
 	return (
 		<button
 			type="button"
@@ -91,7 +92,12 @@ export function MobileOrderTypeTriggerView({
 				className,
 			)}
 		>
-			<span className="inline-flex min-w-0 items-center justify-center gap-1 min-[390px]:gap-3">
+			<span
+				className={cn(
+					"inline-flex min-w-0 items-center justify-center gap-1",
+					isLeveraged ? "min-[390px]:gap-1.5 min-[390px]:pe-1.5" : "min-[390px]:gap-3",
+				)}
+			>
 				<span className="line-clamp-2 min-w-0 whitespace-normal text-start leading-tight" title={fullLabel ?? label}>
 					{label}
 				</span>

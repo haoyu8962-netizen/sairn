@@ -328,19 +328,6 @@ async function expectHeaderHitTargets(page: Page, copy: HeaderCopy = ENGLISH_OR_
 			);
 		}),
 	).toBe(true);
-	expect(
-		await orderType.evaluate((node) => {
-			const rect = node.getBoundingClientRect();
-			const arrow = node.querySelector("svg")?.getBoundingClientRect();
-			return (
-				!!arrow &&
-				arrow.width >= 9 &&
-				arrow.left >= rect.left &&
-				arrow.right <= rect.right &&
-				document.elementFromPoint(arrow.left + arrow.width / 2, arrow.top + arrow.height / 2)?.closest("button") === node
-			);
-		}),
-	).toBe(true);
 	const headerLabels = await orderType.evaluate((node) => {
 		const grid = node.parentElement?.parentElement;
 		if (!grid) throw new Error("Missing header grid");
@@ -348,8 +335,13 @@ async function expectHeaderHitTargets(page: Page, copy: HeaderCopy = ENGLISH_OR_
 			if (!(el instanceof HTMLButtonElement)) throw new Error("Missing header control button");
 			return el;
 		});
+		// Inline coordinates increase in reading order, including in Arabic.
+		const rtl = getComputedStyle(grid).direction === "rtl";
+		const start = (rect: DOMRect) => (rtl ? -rect.right : rect.left);
+		const end = (rect: DOMRect) => (rtl ? -rect.left : rect.right);
 		return {
 			viewportWidth: window.innerWidth,
+			gridWidth: grid.getBoundingClientRect().width,
 			items: buttons.map((button) => {
 				const text = button.querySelector<HTMLElement>("[title]") ?? button.querySelector<HTMLElement>(".truncate");
 				const arrow = button.querySelector("svg");
@@ -357,24 +349,40 @@ async function expectHeaderHitTargets(page: Page, copy: HeaderCopy = ENGLISH_OR_
 				const buttonRect = button.getBoundingClientRect();
 				const textRect = text.getBoundingClientRect();
 				const arrowRect = arrow.getBoundingClientRect();
-				const container = text.parentElement ?? button;
-				const gap = Number.parseFloat(getComputedStyle(container).columnGap) || 0;
-				const style = getComputedStyle(button);
-				const paddingX = (Number.parseFloat(style.paddingLeft) || 0) + (Number.parseFloat(style.paddingRight) || 0);
 				return {
 					text: text.textContent?.trim() ?? "",
 					title: text.getAttribute("title"),
-					scrollWidth: text.scrollWidth,
-					clientWidth: text.clientWidth,
 					overflowPx: Math.max(text.scrollWidth - text.clientWidth, text.scrollHeight - text.clientHeight),
 					lines: Math.round(textRect.height / Number.parseFloat(getComputedStyle(text).lineHeight)),
+					buttonWidth: buttonRect.width,
 					textWidth: textRect.width,
-					availableWidth: buttonRect.width - paddingX - arrowRect.width - gap,
+					textStart: start(textRect),
+					caretEnd: end(arrowRect),
+					caretGap: start(arrowRect) - end(textRect),
+					caretInset: end(buttonRect) - end(arrowRect),
+					caretInButton:
+						arrowRect.width >= 9 &&
+						arrowRect.left >= buttonRect.left &&
+						arrowRect.right <= buttonRect.right &&
+						document
+							.elementFromPoint(arrowRect.left + arrowRect.width / 2, arrowRect.top + arrowRect.height / 2)
+							?.closest("button") === button,
 				};
 			}),
 		};
 	});
 	const [orderLabel, marginLabel, leverageLabel] = headerLabels.items;
+	const wide = headerLabels.viewportWidth >= 390;
+	for (const label of headerLabels.items) {
+		expect(label.caretInButton, `caret hit target for "${label.text}"`).toBe(true);
+		expect(label.caretGap, `caret spacing for "${label.text}"`).toBeCloseTo(wide ? 6 : 4, 1);
+	}
+	// The two 9px carets, their gaps and padding must not take more space from long order types.
+	const reserved = headerLabels.gridWidth - orderLabel.buttonWidth - marginLabel.textWidth - leverageLabel.textWidth;
+	expect(reserved, "non-text width of the two dialog controls").toBeCloseTo(wide ? 58 : 42, 0);
+	expect(marginLabel.textStart - orderLabel.caretEnd, "order type to margin").toBeGreaterThanOrEqual(wide ? 12 : 4);
+	expect(leverageLabel.textStart - marginLabel.caretEnd, "margin to leverage").toBeCloseTo(wide ? 12 : 8, 1);
+	expect(marginLabel.caretInset, "margin hit area beyond its caret").toBeGreaterThanOrEqual(4);
 	expect(orderLabel.text.length).toBeGreaterThan(0);
 	expect(orderLabel.title?.length).toBeGreaterThan(0);
 	expect(marginLabel.overflowPx, `margin label "${marginLabel.text}" truncated`).toBeLessThanOrEqual(1);
@@ -462,6 +470,56 @@ for (const [locale, labels] of Object.entries(phoneSideLabels)) {
 		}
 	});
 }
+
+test("keeps the keyboard focus outline visible over the next mobile header button", async ({ page }) => {
+	await page.setViewportSize({ width: 375, height: 800 });
+	await openFixture(page);
+	const buttons = page.locator('[data-fixture-form] [data-slot="mobile-order-header"] button');
+	for (const [width, locale] of [
+		[375, "en"],
+		[393, "ar"],
+	] as const) {
+		await page.setViewportSize({ width, height: 800 });
+		await activateLocale(page, locale);
+		for (const button of [buttons.nth(0), buttons.nth(1)]) {
+			// The following button can paint over the 2px outline beyond its 2px offset.
+			const clip = await button.evaluate((node) => {
+				const box = node.getBoundingClientRect();
+				const x = getComputedStyle(node).direction === "rtl" ? box.left - 4 : box.right;
+				return { x: Math.round(x), y: Math.round(box.top), width: 4, height: box.height };
+			});
+			const edge = async () => decodePng(await page.screenshot({ animations: "disabled", scale: "css", clip }));
+			const plain = await edge();
+			await page.keyboard.press("Tab");
+			await button.focus();
+			expect(await button.evaluate((node) => node.matches(":focus-visible"))).toBe(true);
+			const focused = await edge();
+			await button.blur();
+			const stride = plain.width * plain.channels;
+			let paintedRows = 0;
+			for (let i = 0; i < plain.pixels.length; i += stride) {
+				if (focused.pixels.subarray(i, i + stride).some((value, j) => value !== plain.pixels[i + j])) paintedRows++;
+			}
+			expect(paintedRows, `${locale} ${width}px focus edge on ${button}`).toBe(plain.height);
+		}
+	}
+});
+
+test("keeps the mobile header carets with their labels across the 390px breakpoint in RTL", async ({ page }) => {
+	await page.setViewportSize({ width: 389, height: 800 });
+	// The longer Arabic cross-margin label leaves less room for the order type than isolated margin.
+	await openFixture(page);
+	const labels = await activateLocale(page, "ar");
+	await expect(page.locator("html")).toHaveAttribute("dir", "rtl");
+	await expect(page.getByRole("button", { name: labels.cross, exact: true })).toBeVisible();
+	await page.getByRole("button", { name: labels.orderType, exact: true }).tap();
+	const stopMarket = labels.orders[ORDER_TYPE_IDS.indexOf("stopMarket")];
+	await page.getByRole("menuitem", { name: stopMarket, exact: true }).tap();
+	for (const width of [389, 390, 647]) {
+		await page.setViewportSize({ width, height: 800 });
+		await expectHeaderHitTargets(page, localizedHeader(labels));
+	}
+});
 
 for (const viewport of [
 	{ width: 320, height: 568 },
