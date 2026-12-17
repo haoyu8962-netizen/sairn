@@ -1508,6 +1508,34 @@ describe("useVaultActionController", () => {
 		expect(mocks.exchangeMutate).toHaveBeenCalledOnce();
 	});
 
+	it.each([
+		["a signing timeout", new Error("Embedded wallet iframe timed out")],
+		[
+			"a wallet RPC failure named like a transport error",
+			Object.assign(new Error("HTTP request failed."), { name: "HttpRequestError" }),
+		],
+	])("releases the marker without reconciling when the SDK reports %s from the wallet", async (_label, cause) => {
+		mocks.exchangeMutate.mockImplementationOnce(async () => {
+			mocks.history.mockClear();
+			mocks.equities.mockClear();
+			throw new AbstractWalletError("Failed to sign the typed data using the wallet", { cause });
+		});
+		await openAndReview();
+		await act(async () => current().confirm());
+
+		expect(current().action).toMatchObject({
+			state: { stage: "done", result: "apiError" },
+			error: { code: "signing-failed" },
+		});
+		expect(vaultErrorText()).toBe("The wallet could not sign the request. Try again.");
+		expect(getFundsActionMarkers()).toHaveLength(0);
+		expect(mocks.history).not.toHaveBeenCalled();
+		expect(mocks.equities).not.toHaveBeenCalled();
+
+		act(() => current().retry());
+		expect(current().action?.state.stage).toBe("review");
+	});
+
 	it.each(["unknown", "success"] as const)(
 		"reconciles a 502 mentioning wallet rejection and ends %s based on the ledger",
 		async (result) => {

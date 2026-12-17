@@ -41,6 +41,7 @@ import {
 	isExchangeRequestInvalidatedError,
 	isExchangeRequestNotSentError,
 	isExchangeRequestStoppedBeforeSending,
+	isExchangeSignerFailureBeforeSending,
 } from "@/lib/errors/action-error";
 import {
 	describeExchangeErrorText,
@@ -829,5 +830,44 @@ describe("isExchangeRequestStoppedBeforeSending", () => {
 		expect(
 			isExchangeRequestStoppedBeforeSending(new Error("wrapped", { cause: new FundsActionLockTimeoutError() })),
 		).toBe(false);
+	});
+});
+
+describe("isExchangeSignerFailureBeforeSending (2026-12-17)", () => {
+	function signingFailure(cause?: unknown) {
+		return new AbstractWalletError("Failed to sign the typed data using the wallet", cause ? { cause } : undefined);
+	}
+
+	it("recognises the SDK wallet wrapper by its outer name, whatever its cause", () => {
+		expect(isExchangeSignerFailureBeforeSending(signingFailure(new Error("Timed out")))).toBe(true);
+		expect(isExchangeSignerFailureBeforeSending(signingFailure({ code: 4900, message: "Disconnected" }))).toBe(true);
+		expect(isExchangeSignerFailureBeforeSending(signingFailure())).toBe(true);
+		expect(isExchangeSignerFailureBeforeSending(Object.assign(new Error("x"), { name: "AbstractWalletError" }))).toBe(
+			true,
+		);
+	});
+
+	it("reads neither the cause nor the message of any other error", () => {
+		const wrapper = signingFailure(new Error("Timed out"));
+		expect(isExchangeSignerFailureBeforeSending(new Error("request failed", { cause: wrapper }))).toBe(false);
+		expect(isExchangeSignerFailureBeforeSending(new HttpRequestError({ cause: wrapper }))).toBe(false);
+		expect(isExchangeSignerFailureBeforeSending(new HttpRequestError({ detail: "AbstractWalletError" }))).toBe(false);
+		expect(isExchangeSignerFailureBeforeSending(new Error("Failed to acquire the Hyperliquid nonce lock"))).toBe(false);
+		expect(isExchangeSignerFailureBeforeSending("AbstractWalletError")).toBe(false);
+		expect(isExchangeSignerFailureBeforeSending(undefined)).toBe(false);
+	});
+
+	it("is not one of the stops raised by our own guards", () => {
+		expect(isExchangeRequestStoppedBeforeSending(signingFailure(new Error("Timed out")))).toBe(false);
+	});
+
+	it("never describes a wallet failure as a request whose status is unknown or that a server rejected", () => {
+		for (const cause of [
+			Object.assign(new Error("HTTP request failed."), { name: "HttpRequestError", status: 502 }),
+			Object.assign(new Error("HTTP request failed."), { name: "HttpRequestError" }),
+			new HttpRequestError({ response: new Response("bad", { status: 400 }) }),
+		]) {
+			expect(classifyActionError(signingFailure(cause))).toEqual({ kind: "action-error", code: "signing-failed" });
+		}
 	});
 });

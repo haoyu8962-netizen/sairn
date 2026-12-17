@@ -383,13 +383,40 @@ describe("Vault mutation result safety", () => {
 	it("does not infer non-dispatch through arbitrary wrappers or deeper causes", () => {
 		for (const cause of [new WalletAccountMismatchError(), new ExchangeActionDeadlineError()]) {
 			expect(classifyVaultMutationFailure(new Error("wrapped", { cause }))).toBe("ambiguous");
-			expect(classifyVaultMutationFailure(signingFailure(signingFailure(cause)))).toBe("ambiguous");
 		}
 	});
 
-	it("keeps non-rejection signer failures ambiguous (known gap shared with Staking)", () => {
-		const error = signingFailure(new Error("Embedded wallet iframe timed out"));
-		expect(classifyVaultMutationFailure(error)).toBe("ambiguous");
+	describe("a signer failure the SDK raised before sending (2026-12-17)", () => {
+		it.each([
+			["a timeout", new Error("Timed out")],
+			["an EIP-1193 disconnect", Object.assign(new Error("Disconnected"), { code: 4900 })],
+			[
+				"a Privy error",
+				Object.assign(new Error("Request timed out"), { name: "PrivyClientError", type: "client_request_timeout" }),
+			],
+			["no cause (malformed signature)", undefined],
+		])("releases the marker for %s", (_label, cause) => {
+			const error = new AbstractWalletError("Invalid signature length", cause ? { cause } : undefined);
+			expect(classifyVaultMutationFailure(error)).toBe("deterministic");
+		});
+
+		it("keeps a wallet rejection a rejection", () => {
+			expect(classifyVaultMutationFailure(signingFailure(Object.assign(new Error("denied"), { code: 4001 })))).toBe(
+				"rejected",
+			);
+		});
+
+		it("keeps every failure the wrapper is not the outer error of ambiguous", () => {
+			const wrapper = signingFailure(new Error("Timed out"));
+			for (const error of [
+				new Error("request failed", { cause: wrapper }),
+				new HttpRequestError({ cause: wrapper }),
+				new HttpRequestError({ detail: "AbstractWalletError: User rejected the request" }),
+				new Error("Failed to acquire the Hyperliquid nonce lock"),
+			]) {
+				expect(classifyVaultMutationFailure(error), error.message).toBe("ambiguous");
+			}
+		});
 	});
 
 	it("clears only rejected and deterministic SDK failures", () => {
