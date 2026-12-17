@@ -18,7 +18,7 @@ describe("build metadata", () => {
 		vi.unstubAllEnvs();
 	});
 
-	it("describes the build identity with the fail-closed pairing, deposit and card funding gates", () => {
+	it("describes the build identity with the fail-closed pairing, AI trading, deposit and card funding gates", () => {
 		expect(
 			createBuildMeta({
 				version: "1.2.3",
@@ -26,6 +26,7 @@ describe("build metadata", () => {
 				release: "release-1",
 				builtAt: "2026-09-13T00:00:00.000Z",
 				pairing: { enabled: true },
+				agents: { enabled: true, autoEnabled: false },
 				cctpDeposits: { mainnetSponsoredWallet: true, testnetExternalWallet: false, testnetSponsoredWallet: true },
 				privyFiatFunding: { mainnet: false, testnet: true },
 			}),
@@ -38,6 +39,10 @@ describe("build metadata", () => {
 			chartLibraryScript: "/charting_library/charting_library.js?v=abc123",
 			mobileSync: {
 				enabled: true,
+			},
+			agents: {
+				enabled: true,
+				autoEnabled: false,
 			},
 			cctpDeposits: {
 				mainnetSponsoredWallet: true,
@@ -58,6 +63,7 @@ describe("build metadata", () => {
 		expect(meta.commit).not.toBe("");
 		expect(Object.keys(meta.mobileSync)).toEqual(["enabled"]);
 		expect(typeof meta.mobileSync.enabled).toBe("boolean");
+		expect(Object.keys(meta.agents)).toEqual(["enabled", "autoEnabled"]);
 		expect(Object.keys(meta.cctpDeposits).sort()).toEqual([
 			"mainnetSponsoredWallet",
 			"testnetExternalWallet",
@@ -80,6 +86,38 @@ describe("build metadata", () => {
 			expect(createBuildMetaForMode("production").privyFiatFunding).toEqual(expected);
 		},
 	);
+
+	it("never records automatic AI trading without stage 1", () => {
+		const input = {
+			version: "1.2.3",
+			commit: "abc123",
+			release: "release-1",
+			builtAt: "2026-09-13T00:00:00.000Z",
+			pairing: { enabled: false },
+			cctpDeposits: { mainnetSponsoredWallet: false, testnetExternalWallet: false, testnetSponsoredWallet: false },
+			privyFiatFunding: { mainnet: false, testnet: false },
+		};
+		expect(createBuildMeta({ ...input, agents: { enabled: false, autoEnabled: true } }).agents).toEqual({
+			enabled: false,
+			autoEnabled: false,
+		});
+		expect(createBuildMeta({ ...input, agents: { enabled: true, autoEnabled: true } }).agents).toEqual({
+			enabled: true,
+			autoEnabled: true,
+		});
+	});
+
+	it.each([
+		["true", "true", { enabled: true, autoEnabled: true }],
+		["true", "false", { enabled: true, autoEnabled: false }],
+		["false", "true", { enabled: false, autoEnabled: false }],
+		["TRUE", "1", { enabled: false, autoEnabled: false }],
+	])("records the AI trading flags of the build environment, stage 1 %s and stage 2a %s", (enabled, auto, expected) => {
+		vi.stubEnv("VITE_AGENTS_ENABLED", enabled);
+		vi.stubEnv("VITE_AGENTS_AUTO_ENABLED", auto);
+
+		expect(createBuildMetaForMode("production").agents).toEqual(expected);
+	});
 
 	it("emits build-meta.json into the client output only", () => {
 		const meta = createBuildMetaForMode("production");

@@ -694,6 +694,13 @@ msgstr "Agent/API 钱包地址无法接收 CCTP 存款。请改为连接所有�
 msgid "AI"
 msgstr "AI"
 
+#: src/components/agents/agents-unavailable-view.tsx
+#: src/components/agents/agents-view.tsx
+#: src/components/trade/mobile/mobile-nav-drawer.tsx
+#: src/config/desktop-nav.ts
+msgid "AI Trading"
+msgstr "AI 交易"
+
 #: src/components/trade/chart/token-selector-content.tsx
 #: src/components/trade/chart/token-selector-content.tsx
 #: src/components/trade/positions/position-filter-toolbar.tsx
@@ -849,6 +856,14 @@ msgstr "仅当账户价值低于 ${accountValueLimit} 且历史总交易量低�
 #: src/components/leaderboard/leaderboard-view.tsx
 #~ msgid "An account is excluded only when both its account value is below $100,000 and its all-time volume is below $10,000,000. ROI is the value reported by the current official-app data source. Vault accounts are excluded using the network-matched vault dataset. A reviewed protocol and treasury address policy is not available, so this ranking does not claim exact parity with Hyperliquid's official leaderboard."
 #~ msgstr "仅当账户价值低于 $100,000 且历史总交易量低于 $10,000,000 时，该账户才会被排除。ROI 使用当前官方应用数据源返回的值。金库账户通过网络匹配的金库数据集排除。由于尚无经审核的协议与国库地址策略，本排行榜不声称与 Hyperliquid 官方排行榜完全一致。"
+
+#: src/components/agents/agents-view.tsx
+msgid "An address's balances, positions and history are public on chain anyway. But once you tell your AI, that AI company knows the address is yours. {BRAND_NAME} never shares your address for you."
+msgstr "这个地址的余额、持仓和历史在链上本来就是公开的。但你告诉 AI 之后，这家 AI 公司就知道它属于你。{BRAND_NAME} 不会替你把地址交出去。"
+
+#: src/components/agents/agents-client-setup.tsx
+msgid "An AI like this can run programs on your computer and may control your browser. Confirm orders on your phone, and don't turn on Stay Connected for your everyday account on this computer."
+msgstr "这类 AI 能在你的电脑上运行程序，也可能操作你的浏览器。建议在手机上确认订单。不要在这台电脑上为日常账户打开“保持连接”。"
 
 #: src/components/api-wallet/api-wallet-view.tsx
 msgid "An approved API wallet can sign delegated L1 actions such as placing and cancelling orders and adjusting leverage or margin mode. Approval is not scoped per action. Master-only actions, including external withdrawals, still require the master wallet."
@@ -1046,6 +1061,10 @@ msgstr "按需平仓"
 #: src/components/trade/orderbook/orderbook-row.tsx
 msgid "Ask"
 msgstr "卖盘"
+
+#: src/config/agents.ts
+msgid "Ask your AI for the BTC price to check the connection."
+msgstr "问 AI 一句 BTC 的价格，确认已经连上。"
 
 #: src/components/earn/earn-action-modal.tsx
 #: src/components/earn/earn-view.tsx
@@ -1272,6 +1291,10 @@ msgstr "余额"
 #~ msgid "Balances remain unknown and every staking action is disabled until fresh data is verified."
 #~ msgstr "在验证最新数据前，余额保持未知，所有质押操作均被禁用。"
 
+#: src/components/agents/agents-view.tsx
+msgid "Balances, positions and trades of every Hyperliquid address are public. The connection address needs no account. What your AI can see also depends on the permissions and settings you give it."
+msgstr "Hyperliquid 上每个地址的余额、持仓和成交都是公开的。连接地址不需要注册账号。你的 AI 能看到什么，还取决于你给它的权限和设置。"
+
 #: src/components/trade/mobile/mobile-book-view.tsx
 #: src/components/trade/orderbook/orderbook-row.tsx
 msgid "Bid"
@@ -1403,6 +1426,10 @@ msgstr "买入做多"
 msgid "Buy USDC with a card"
 msgstr "用银行卡购买 USDC"
 
+#: src/components/agents/agents-view.tsx
+msgid "By default your AI can only look up public market data and draft orders. To let it see your positions, tell it your account address."
+msgstr "AI 默认只能查公开行情、起草订单。想让它看你的持仓，把账户地址告诉它就行。"
+
 #: src/components/trade/positions/position-tpsl-modal.tsx
 msgid "By default, TP/SL applies to the whole position and submits a market order when mark price reaches the trigger. Configure an amount to keep a fixed size, or select limit execution to submit at your limit price."
 msgstr "默认情况下，止盈止损应用于全部仓位，并在标记价格达到触发价时提交市价单。可设置固定数量，或选择限价执行并按指定限价提交。"
@@ -1418,6 +1445,10 @@ msgstr "无法访问相机。请允许相机权限后重试，或使用系统相
 #: src/components/trade/components/mobile-agent-qr-scanner.tsx
 msgid "Camera preview for desktop wallet QR"
 msgstr "桌面钱包二维码的相机预览"
+
+#: src/components/agents/agents-view.tsx
+msgid "Can my AI place orders by itself?"
+msgstr "AI 能自己下单吗？"
 
 #: src/components/api-wallet/api-wallet-action-modal.tsx
 #: src/components/referrals/referral-action-modal.tsx
@@ -2068,6 +2099,10 @@ msgstr "全部收起"
 msgid "Collapse market details"
 msgstr "收起市场详情"
 
+#: src/components/agents/agents-client-setup.tsx
+msgid "Command"
+msgstr "命令"
+
 #: src/components/staking/staking-view.tsx
 msgid "Commission"
 msgstr "佣金"
@@ -2293,6 +2328,10 @@ msgstr "连接钱包"
 msgid "Connect wallet to view positions"
 msgstr "连接钱包查看持仓"
 
+#: src/components/agents/agents-view.tsx
+msgid "Connect your AI"
+msgstr "连接你的 AI"
+
 #: src/components/staking/staking-view.tsx
 msgid "Connect your master wallet"
 msgstr "连接主钱包"
@@ -2365,6 +2404,14 @@ msgstr "已连接"
 msgid "Connecting"
 msgstr "连接中"
 
+#: src/components/agents/agents-view.tsx
+msgid "Connecting doesn't install a background program on your computer. Turning it off doesn't affect orders already on the exchange."
+msgstr "连接本身不会在你的电脑上装后台程序。关机不影响已经挂在交易所的订单。"
+
+#: src/components/agents/agents-view.tsx
+msgid "Connecting your AI is free. Orders you confirm pay the usual Hyperliquid fees and the same {BRAND_NAME} builder fee as orders you place yourself."
+msgstr "连接 AI 不收费。你确认的订单照常付 Hyperliquid 手续费，以及和你自己下单相同的 {BRAND_NAME} Builder 手续费。"
+
 #: src/components/trade/components/establish-connection-modal.tsx
 #: src/components/trade/components/wallet-modal.tsx
 #: src/components/trade/header/user-menu-modal-boundary.tsx
@@ -2372,6 +2419,10 @@ msgstr "连接中"
 #: src/components/trade/header/user-menu.tsx
 msgid "Connecting..."
 msgstr "连接中..."
+
+#: src/components/agents/agents-client-setup.tsx
+msgid "Connection address"
+msgstr "连接地址"
 
 #: src/components/trade/components/establish-connection-modal.tsx
 #: src/components/trade/layout/terminal-boot-error.tsx
@@ -3034,6 +3085,10 @@ msgstr "距标记价"
 msgid "Distance to mark {markDistanceLabel}"
 msgstr "距标记价 {markDistanceLabel}"
 
+#: src/components/agents/agents-view.tsx
+msgid "Do I need to code?"
+msgstr "要会编程吗？"
+
 #: src/components/trade/components/mobile-agent-sync-modal.tsx
 #~ msgid "Do not photograph, copy, share, or screen-record the QR code."
 #~ msgstr "请勿拍照、复制、分享或录屏保存此二维码。"
@@ -3093,6 +3148,10 @@ msgstr "请立即下载凭据，并将其转移到安全位置。关闭此窗口
 #: src/components/api-wallet/api-wallet-credential-box.tsx
 msgid "Downloaded"
 msgstr "已下载"
+
+#: src/components/agents/agents-view.tsx
+msgid "Draft a limit order to buy {draftAmount} USDC of BTC spot, {draftOffset} below the current price."
+msgstr "起草一笔限价单：用 {draftAmount} USDC 买 BTC 现货，价格比现价低 {draftOffset}。"
 
 #: src/components/trade/tradebox/margin-mode-modal.tsx
 msgid "Each position uses only its allocated margin. If the margin ratio reaches 100%, the position is liquidated. Margin can be added or removed individually."
@@ -4190,6 +4249,10 @@ msgstr "多头支付空头的小时费率（如果为负，则空头支付多头
 msgid "Hours must be 0-{TWAP_HOURS_MAX}"
 msgstr "小时数须为 0-{TWAP_HOURS_MAX}"
 
+#: src/components/agents/agents-view.tsx
+msgid "How far are my positions from liquidation?"
+msgstr "我的持仓离清算还有多远？"
+
 #: src/components/referrals/referral-rewards-card.tsx
 msgid "How Hyperliquid referrals work"
 msgstr "Hyperliquid 推荐机制"
@@ -4317,6 +4380,10 @@ msgstr "如已付款，服务商完成购买后 USDC 会到达您在 Arbitrum �
 msgid "If you were charged, check the payment provider's email before trying again."
 msgstr "如已扣款，请先查看支付服务商发来的邮件，再重试。"
 
+#: src/components/agents/agents-client-setup.tsx
+msgid "If your AI can run programs on your computer or control your browser, confirm orders on your phone, and don't turn on Stay Connected for your everyday account on this computer."
+msgstr "如果你的 AI 能在电脑上运行程序或操作浏览器，请在手机上确认订单，也不要在这台电脑上为日常账户打开“保持连接”。"
+
 #: src/components/trade/positions/position-pnl-share-modal.tsx
 msgid "Image saved"
 msgstr "图片已保存"
@@ -4340,6 +4407,10 @@ msgstr "重要：请仅通过 Arbitrum 网络向此地址发送原生 USDC。发
 #: src/routes/mobile-agent-sync.tsx
 msgid "Importing replaces the current trading session on this phone."
 msgstr "导入后将替换这台手机上当前的交易会话。"
+
+#: src/config/agents.ts
+msgid "In your AI app's settings, add a custom MCP server or connector."
+msgstr "在 AI 应用的设置里，添加一个自定义 MCP 服务器或连接器。"
 
 #: src/components/staking/staking-view.tsx
 #: src/components/staking/staking-view.tsx
@@ -5475,6 +5546,10 @@ msgstr "在合约账户与现货账户之间划转 USDC。"
 msgid "Moved {amount} HYPE to staking"
 msgstr "已将 {amount} HYPE 转入质押"
 
+#: src/components/agents/agents-view.tsx
+msgid "My AI doesn't show the {BRAND_NAME} tools"
+msgstr "AI 里看不到 {BRAND_NAME} 的工具"
+
 #: src/components/earn/earn-view.tsx
 #: src/components/earn/earn-view.tsx
 #: src/components/earn/earn-view.tsx
@@ -5945,6 +6020,14 @@ msgstr "当前没有可提取的金库权益。"
 msgid "No withdrawal queue"
 msgstr "没有提款队列"
 
+#: src/components/agents/agents-view.tsx
+msgid "No. Add one address to your AI app, then talk to it as usual."
+msgstr "不用。在 AI 应用里加一个地址，然后像平常一样对话。"
+
+#: src/components/agents/agents-unavailable-view.tsx
+msgid "Not available yet."
+msgstr "暂未开放。"
+
 #: src/lib/errors/definitions/connection.ts
 msgid "Not connected"
 msgstr "未连接"
@@ -5955,6 +6038,10 @@ msgstr "未连接"
 #: src/components/api-wallet/use-api-wallet-controller.ts
 msgid "Not reported"
 msgstr "未报告"
+
+#: src/components/agents/agents-view.tsx
+msgid "Not through this connection: it can only draft orders, not submit them. An order is sent only after it's confirmed on the {BRAND_NAME} website. But {BRAND_NAME} can't tell whether you or a program controlling your browser clicked Confirm, so if your AI can control your browser, confirm orders on your phone."
+msgstr "通过这个连接不能。AI 只能起草订单，不能提交。订单要在 {BRAND_NAME} 网页上确认才会发出。但 {BRAND_NAME} 分不出点确认的是你，还是能控制你浏览器的程序；如果你的 AI 能控制浏览器，请在手机上确认。"
 
 #: src/components/trade/tradebox/order-toast.tsx
 msgid "Notification details"
@@ -6370,6 +6457,7 @@ msgstr "原始大小"
 #: src/components/historical-orders/historical-orders-page.tsx
 #: src/components/trade/mobile/mobile-orders-history-tab.tsx
 #: src/components/trade/positions/orders-history-tab.tsx
+#: src/config/agents.ts
 #: src/config/trade-panel-labels.ts
 msgid "Other"
 msgstr "其他"
@@ -6437,6 +6525,10 @@ msgstr "部分成交"
 #: src/lib/trade/order-notification-copy.ts
 msgid "Partially filled {progress}"
 msgstr "部分成交 {progress}"
+
+#: src/config/agents.ts
+msgid "Paste the connection address. It needs no sign-in: if asked, choose no authentication."
+msgstr "粘贴连接地址。不需要登录，如果询问认证方式，选“无”。"
 
 #: src/components/trade/mobile/mobile-twap-tab.tsx
 #: src/components/trade/positions/twap-tab.tsx
@@ -7018,6 +7110,10 @@ msgstr "链接到 {0} 市场的二维码"
 #: src/components/trade/positions/position-pnl-share-modal.tsx
 msgid "QR unavailable"
 msgstr "二维码不可用"
+
+#: src/components/agents/agents-view.tsx
+msgid "Questions"
+msgstr "常见问题"
 
 #: src/components/trade/tradebox/bridge/shared-ui.tsx
 msgid "Quote countdown"
@@ -7882,6 +7978,10 @@ msgstr "角色"
 msgid "Rows per page"
 msgstr "每页行数"
 
+#: src/config/agents.ts
+msgid "Run this command in a terminal."
+msgstr "在终端里运行这条命令。"
+
 #: src/hooks/trade/use-order-display-labels.ts
 msgid "Running"
 msgstr "运行中"
@@ -8721,6 +8821,18 @@ msgstr "质押转入 Spot · 已发起"
 #: src/components/funds-action/funds-action-recovery-host.tsx
 msgid "Staking withdrawal"
 msgstr "质押提款"
+
+#: src/config/agents.ts
+msgid "Start a new chat and ask for the BTC price to check the connection."
+msgstr "新开一个对话，问一句 BTC 的价格，确认已经连上。"
+
+#: src/components/agents/agents-view.tsx
+msgid "Start a new session or reload the MCP servers in your AI app. Some apps load their tool list only when a session starts."
+msgstr "新开一个会话，或在 AI 应用里重新加载 MCP 服务器。有些应用只在会话开始时读取工具列表。"
+
+#: src/config/agents.ts
+msgid "Start a new session so your AI loads the new tools."
+msgstr "新开一个会话，让 AI 加载新工具。"
 
 #: src/lib/errors/definitions/scale.ts
 msgid "Start and end must differ"
@@ -10819,6 +10931,10 @@ msgstr "重试"
 msgid "Try another vault name, address, or leader address."
 msgstr "请尝试其他金库名称、地址或管理者地址。"
 
+#: src/components/agents/agents-view.tsx
+msgid "Try asking"
+msgstr "试着问问"
+
 #: src/components/trade/components/wallet-modal.tsx
 msgid "Try the PWA."
 msgstr "试用 PWA。"
@@ -11348,6 +11464,10 @@ msgstr "使用中间价"
 msgid "Use referral code {code} when joining Hyperliquid."
 msgstr "加入 Hyperliquid 时使用推荐码 {code}。"
 
+#: src/components/agents/agents-view.tsx
+msgid "Use your own AI to check markets, look at your account and draft orders. You confirm every order on {BRAND_NAME}."
+msgstr "用你自己的 AI 查行情、看账户、起草订单。每笔订单由你在 {BRAND_NAME} 确认。"
+
 #: src/components/vaults/vaults-list.tsx
 #: src/components/vaults/vaults-list.tsx
 msgid "User"
@@ -11751,6 +11871,22 @@ msgstr "每周"
 msgid "Welcome Bonus"
 msgstr "欢迎奖励"
 
+#: src/components/agents/agents-view.tsx
+msgid "What are the BTC and ETH perp prices and funding rates on {BRAND_NAME}?"
+msgstr "{BRAND_NAME} 上 BTC 和 ETH 永续合约的价格和资金费率是多少？"
+
+#: src/components/agents/agents-view.tsx
+msgid "What data is public?"
+msgstr "哪些数据是公开的？"
+
+#: src/components/agents/agents-view.tsx
+msgid "What happens when my computer is off?"
+msgstr "关机会怎样？"
+
+#: src/components/agents/agents-view.tsx
+msgid "What your AI can see"
+msgstr "AI 能看到什么"
+
 #: src/components/earn/earn-view.tsx
 msgid "When portfolio margin is enabled, users automatically earn interest on assets not used for trading. Manual supplying and withdrawing is disabled."
 msgstr "启用组合保证金后，未用于交易的资产会自动赚取利息。手动存入和提款已禁用。"
@@ -11758,6 +11894,10 @@ msgstr "启用组合保证金后，未用于交易的资产会自动赚取利息
 #: src/lib/errors/exchange-error-text.ts
 msgid "While this market is at its open interest cap, the price cannot be more aggressive than the oracle price."
 msgstr "该市场处于未平仓量上限期间，价格不能比预言机价格更激进。"
+
+#: src/components/agents/agents-view.tsx
+msgid "Who charges fees?"
+msgstr "费用谁收？"
 
 #: src/components/trade/positions/position-tpsl-modal.tsx
 msgid "Whole position"
@@ -11975,6 +12115,10 @@ msgstr "您可能损失全部本金，且历史 APR 不代表未来回报。"
 #~ msgid "You can still verify and revoke existing mobile access below."
 #~ msgstr "您仍可在下方验证并撤销现有移动访问权限。"
 
+#: src/components/agents/agents-view.tsx
+msgid "You can't place orders on {BRAND_NAME} from your region. Your AI can still look up markets."
+msgstr "你所在的地区不能在 {BRAND_NAME} 下单，AI 仍可以查行情。"
+
 #: src/components/earn/earn-view.tsx
 #: src/components/earn/earn-view.tsx
 msgid "You have no borrows to repay."
@@ -12022,6 +12166,10 @@ msgstr "您已离线"
 #: src/components/referrals/referral-code-card.tsx
 msgid "Your account was referred by"
 msgstr "您的账户推荐人"
+
+#: src/components/agents/agents-client-setup.tsx
+msgid "Your AI"
+msgstr "你的 AI"
 
 #: src/components/vaults/vault-detail-view.tsx
 msgid "Your all-time PNL"

@@ -51,9 +51,14 @@ vi.mock("@/components/api-wallet/api-wallet-view", () => ({
 	ApiWalletView: () => <main data-testid="page-main" />,
 }));
 
+vi.mock("@/components/agents/agents-view", () => ({
+	AgentsView: () => <main data-testid="page-main" />,
+}));
+
 Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
 
 const DASHBOARD_PAGES = [
+	"agents/agents-page",
 	"api-wallet/api-wallet-page",
 	"earn/earn-page",
 	"funding-history/funding-history-page",
@@ -141,6 +146,16 @@ describe("dashboard chrome", () => {
 			() => import("@/components/leaderboard/leaderboard-page").then((module) => module.LeaderboardPage),
 		],
 		["ApiWalletPage", () => import("@/components/api-wallet/api-wallet-page").then((module) => module.ApiWalletPage)],
+		[
+			"AgentsPage",
+			() =>
+				import("@/components/agents/agents-page").then(
+					(module) =>
+						function AvailableAgentsPage() {
+							return <module.AgentsPage available />;
+						},
+				),
+		],
 	])(
 		"commits the footer and the modal host in the first render of %s once the route preload settles",
 		async (_name, load) => {

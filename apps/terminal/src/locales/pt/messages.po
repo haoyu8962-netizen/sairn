@@ -626,6 +626,13 @@ msgstr "Endereços de agente/carteira API não podem receber depósitos CCTP. Co
 msgid "AI"
 msgstr "AI"
 
+#: src/components/agents/agents-unavailable-view.tsx
+#: src/components/agents/agents-view.tsx
+#: src/components/trade/mobile/mobile-nav-drawer.tsx
+#: src/config/desktop-nav.ts
+msgid "AI Trading"
+msgstr "Trading com IA"
+
 #: src/components/trade/chart/token-selector-content.tsx
 #: src/components/trade/chart/token-selector-content.tsx
 #: src/components/trade/positions/position-filter-toolbar.tsx
@@ -767,6 +774,14 @@ msgstr "Uma conta só é excluída quando tanto o valor da conta está abaixo de
 #: src/components/leaderboard/leaderboard-view.tsx
 #~ msgid "An account is excluded only when both its account value is below $100,000 and its all-time volume is below $10,000,000. ROI is the value reported by the current official-app data source. Vault accounts are excluded using the network-matched vault dataset. A reviewed protocol and treasury address policy is not available, so this ranking does not claim exact parity with Hyperliquid's official leaderboard."
 #~ msgstr "Uma conta só é excluída quando tanto o valor da conta está abaixo de $100,000 quanto o volume de todo o período está abaixo de $10,000,000. O ROI é o valor reportado pela fonte de dados atual do app oficial. As contas de cofre são excluídas usando o conjunto de dados de cofres da rede correspondente. Não há uma política revisada para endereços de protocolo e tesouraria, portanto este ranking não afirma ter paridade exata com o ranking oficial da Hyperliquid."
+
+#: src/components/agents/agents-view.tsx
+msgid "An address's balances, positions and history are public on chain anyway. But once you tell your AI, that AI company knows the address is yours. {BRAND_NAME} never shares your address for you."
+msgstr "O saldo, as posições e o histórico de um endereço já são públicos na blockchain. Mas, quando você o informa à sua IA, essa empresa de IA fica sabendo que o endereço é seu. A {BRAND_NAME} nunca compartilha seu endereço por você."
+
+#: src/components/agents/agents-client-setup.tsx
+msgid "An AI like this can run programs on your computer and may control your browser. Confirm orders on your phone, and don't turn on Stay Connected for your everyday account on this computer."
+msgstr "Uma IA assim pode executar programas no seu computador e controlar o seu navegador. Confirme as ordens no celular e não ative Manter conectado para a sua conta do dia a dia neste computador."
 
 #: src/components/api-wallet/api-wallet-view.tsx
 msgid "An approved API wallet can sign delegated L1 actions such as placing and cancelling orders and adjusting leverage or margin mode. Approval is not scoped per action. Master-only actions, including external withdrawals, still require the master wallet."
@@ -920,6 +935,10 @@ msgstr "Fechamento de posição conforme necessário"
 #: src/components/trade/orderbook/orderbook-row.tsx
 msgid "Ask"
 msgstr "Venda"
+
+#: src/config/agents.ts
+msgid "Ask your AI for the BTC price to check the connection."
+msgstr "Pergunte à sua IA o preço do BTC para verificar a conexão."
 
 #: src/components/earn/earn-action-modal.tsx
 #: src/components/earn/earn-view.tsx
@@ -1125,6 +1144,10 @@ msgstr "Os dados de saldo estão indisponíveis. Tente novamente quando a conex�
 msgid "Balances"
 msgstr "Saldos"
 
+#: src/components/agents/agents-view.tsx
+msgid "Balances, positions and trades of every Hyperliquid address are public. The connection address needs no account. What your AI can see also depends on the permissions and settings you give it."
+msgstr "O saldo, as posições e as negociações de qualquer endereço da Hyperliquid são públicos. O endereço de conexão não exige conta. O que a sua IA pode ver também depende das permissões e configurações que você der a ela."
+
 #: src/components/trade/mobile/mobile-book-view.tsx
 #: src/components/trade/orderbook/orderbook-row.tsx
 msgid "Bid"
@@ -1248,6 +1271,10 @@ msgstr "Comprar long"
 msgid "Buy USDC with a card"
 msgstr "Comprar USDC com cartão"
 
+#: src/components/agents/agents-view.tsx
+msgid "By default your AI can only look up public market data and draft orders. To let it see your positions, tell it your account address."
+msgstr "Por padrão, sua IA só pode consultar dados públicos de mercado e criar rascunhos de ordens. Para que ela veja suas posições, informe o endereço da sua conta."
+
 #: src/components/trade/positions/position-tpsl-modal.tsx
 msgid "By default, TP/SL applies to the whole position and submits a market order when mark price reaches the trigger. Configure an amount to keep a fixed size, or select limit execution to submit at your limit price."
 msgstr "Por padrão, o TP/SL se aplica a toda a posição e envia uma ordem a mercado quando o preço de marcação atinge o gatilho. Configure uma quantidade para manter um tamanho fixo ou selecione execução limite para enviar no seu preço limite."
@@ -1263,6 +1290,10 @@ msgstr "Falha ao acessar a câmera. Permita o acesso à câmera e tente novament
 #: src/components/trade/components/mobile-agent-qr-scanner.tsx
 msgid "Camera preview for desktop wallet QR"
 msgstr "Prévia da câmera para o QR da carteira desktop"
+
+#: src/components/agents/agents-view.tsx
+msgid "Can my AI place orders by itself?"
+msgstr "Minha IA pode enviar ordens sozinha?"
 
 #: src/components/api-wallet/api-wallet-action-modal.tsx
 #: src/components/referrals/referral-action-modal.tsx
@@ -1851,6 +1882,10 @@ msgstr "Recolher tudo"
 msgid "Collapse market details"
 msgstr "Recolher detalhes do mercado"
 
+#: src/components/agents/agents-client-setup.tsx
+msgid "Command"
+msgstr "Comando"
+
 #: src/components/staking/staking-view.tsx
 msgid "Commission"
 msgstr "Comissão"
@@ -2036,6 +2071,10 @@ msgstr "Conectar carteira"
 msgid "Connect wallet to view positions"
 msgstr "Conecte a carteira para ver as posições"
 
+#: src/components/agents/agents-view.tsx
+msgid "Connect your AI"
+msgstr "Conecte sua IA"
+
 #: src/components/staking/staking-view.tsx
 msgid "Connect your master wallet"
 msgstr "Conecte sua carteira principal"
@@ -2104,6 +2143,14 @@ msgstr "Conectado"
 msgid "Connecting"
 msgstr "Conectando"
 
+#: src/components/agents/agents-view.tsx
+msgid "Connecting doesn't install a background program on your computer. Turning it off doesn't affect orders already on the exchange."
+msgstr "Conectar não instala nenhum programa em segundo plano no seu computador. Desligá-lo não afeta as ordens que já estão na corretora."
+
+#: src/components/agents/agents-view.tsx
+msgid "Connecting your AI is free. Orders you confirm pay the usual Hyperliquid fees and the same {BRAND_NAME} builder fee as orders you place yourself."
+msgstr "Conectar sua IA é grátis. As ordens que você confirma pagam as taxas normais da Hyperliquid e a mesma taxa de builder da {BRAND_NAME} das ordens que você envia por conta própria."
+
 #: src/components/trade/components/establish-connection-modal.tsx
 #: src/components/trade/components/wallet-modal.tsx
 #: src/components/trade/header/user-menu-modal-boundary.tsx
@@ -2111,6 +2158,10 @@ msgstr "Conectando"
 #: src/components/trade/header/user-menu.tsx
 msgid "Connecting..."
 msgstr "Conectando..."
+
+#: src/components/agents/agents-client-setup.tsx
+msgid "Connection address"
+msgstr "Endereço de conexão"
 
 #: src/components/trade/components/establish-connection-modal.tsx
 #: src/components/trade/layout/terminal-boot-error.tsx
@@ -2709,6 +2760,10 @@ msgstr "Distância da marcação"
 msgid "Distance to mark {markDistanceLabel}"
 msgstr "Distância da marcação {markDistanceLabel}"
 
+#: src/components/agents/agents-view.tsx
+msgid "Do I need to code?"
+msgstr "Preciso saber programar?"
+
 #: src/components/staking/staking-action-modal.tsx
 msgid "Do not submit again while Hyperliquid history is checked."
 msgstr "Não envie novamente enquanto o histórico da Hyperliquid está sendo verificado."
@@ -2760,6 +2815,10 @@ msgstr "Baixe a credencial agora e guarde-a em um local seguro. {BRAND_NAME} nã
 #: src/components/api-wallet/api-wallet-credential-box.tsx
 msgid "Downloaded"
 msgstr "Baixado"
+
+#: src/components/agents/agents-view.tsx
+msgid "Draft a limit order to buy {draftAmount} USDC of BTC spot, {draftOffset} below the current price."
+msgstr "Crie um rascunho de ordem limitada para comprar {draftAmount} USDC de BTC à vista, {draftOffset} abaixo do preço atual."
 
 #: src/components/trade/tradebox/margin-mode-modal.tsx
 msgid "Each position uses only its allocated margin. If the margin ratio reaches 100%, the position is liquidated. Margin can be added or removed individually."
@@ -3697,6 +3756,10 @@ msgstr "Taxa horária paga por posições long para short (se negativa, short pa
 msgid "Hours must be 0-{TWAP_HOURS_MAX}"
 msgstr "As horas devem estar entre 0 e {TWAP_HOURS_MAX}"
 
+#: src/components/agents/agents-view.tsx
+msgid "How far are my positions from liquidation?"
+msgstr "Quão longe minhas posições estão da liquidação?"
+
 #: src/components/referrals/referral-rewards-card.tsx
 msgid "How Hyperliquid referrals work"
 msgstr "Como funcionam as indicações na Hyperliquid"
@@ -3812,6 +3875,10 @@ msgstr "Se você pagou, o USDC chegará à sua carteira na Arbitrum assim que o 
 msgid "If you were charged, check the payment provider's email before trying again."
 msgstr "Se houve cobrança, verifique o e-mail do provedor de pagamento antes de tentar novamente."
 
+#: src/components/agents/agents-client-setup.tsx
+msgid "If your AI can run programs on your computer or control your browser, confirm orders on your phone, and don't turn on Stay Connected for your everyday account on this computer."
+msgstr "Se a sua IA pode executar programas no seu computador ou controlar o seu navegador, confirme as ordens no celular e não ative Manter conectado para a sua conta do dia a dia neste computador."
+
 #: src/components/trade/positions/position-pnl-share-modal.tsx
 msgid "Image saved"
 msgstr "Imagem salva"
@@ -3831,6 +3898,10 @@ msgstr "Importante: envie apenas USDC nativo na Arbitrum para este endereço. Ou
 #: src/routes/mobile-agent-sync.tsx
 msgid "Importing replaces the current trading session on this phone."
 msgstr "A importação substitui a sessão de negociação atual neste celular."
+
+#: src/config/agents.ts
+msgid "In your AI app's settings, add a custom MCP server or connector."
+msgstr "Nas configurações do seu app de IA, adicione um servidor MCP ou conector personalizado."
 
 #: src/components/staking/staking-view.tsx
 #: src/components/staking/staking-view.tsx
@@ -4824,6 +4895,10 @@ msgstr "Mova USDC entre suas contas de perpétuos e spot."
 msgid "Moved {amount} HYPE to staking"
 msgstr "Você moveu {amount} HYPE para staking"
 
+#: src/components/agents/agents-view.tsx
+msgid "My AI doesn't show the {BRAND_NAME} tools"
+msgstr "Minha IA não mostra as ferramentas da {BRAND_NAME}"
+
 #: src/components/earn/earn-view.tsx
 #: src/components/earn/earn-view.tsx
 #: src/components/earn/earn-view.tsx
@@ -5274,6 +5349,14 @@ msgstr "Não há patrimônio de cofre disponível para saque."
 msgid "No withdrawal queue"
 msgstr "Sem fila de saque"
 
+#: src/components/agents/agents-view.tsx
+msgid "No. Add one address to your AI app, then talk to it as usual."
+msgstr "Não. Adicione um endereço ao seu app de IA e converse com ela como sempre."
+
+#: src/components/agents/agents-unavailable-view.tsx
+msgid "Not available yet."
+msgstr "Ainda não disponível."
+
 #: src/lib/errors/definitions/connection.ts
 msgid "Not connected"
 msgstr "Não conectado"
@@ -5284,6 +5367,10 @@ msgstr "Não conectado"
 #: src/components/api-wallet/use-api-wallet-controller.ts
 msgid "Not reported"
 msgstr "Não informado"
+
+#: src/components/agents/agents-view.tsx
+msgid "Not through this connection: it can only draft orders, not submit them. An order is sent only after it's confirmed on the {BRAND_NAME} website. But {BRAND_NAME} can't tell whether you or a program controlling your browser clicked Confirm, so if your AI can control your browser, confirm orders on your phone."
+msgstr "Não por esta conexão: ela só pode criar rascunhos de ordens, não enviá-las. Uma ordem só é enviada depois de confirmada no site da {BRAND_NAME}. Mas a {BRAND_NAME} não consegue saber se quem clicou em Confirmar foi você ou um programa que controla o seu navegador; por isso, se a sua IA pode controlar o seu navegador, confirme as ordens no celular."
 
 #: src/components/trade/tradebox/order-toast.tsx
 msgid "Notification details"
@@ -5626,6 +5713,7 @@ msgstr "Tam. original"
 #: src/components/historical-orders/historical-orders-page.tsx
 #: src/components/trade/mobile/mobile-orders-history-tab.tsx
 #: src/components/trade/positions/orders-history-tab.tsx
+#: src/config/agents.ts
 #: src/config/trade-panel-labels.ts
 msgid "Other"
 msgstr "Outros"
@@ -5681,6 +5769,10 @@ msgstr "Parcialmente executada"
 #: src/lib/trade/order-notification-copy.ts
 msgid "Partially filled {progress}"
 msgstr "Parcialmente executada {progress}"
+
+#: src/config/agents.ts
+msgid "Paste the connection address. It needs no sign-in: if asked, choose no authentication."
+msgstr "Cole o endereço de conexão. Não é preciso entrar: se for perguntado, escolha sem autenticação."
 
 #: src/components/trade/mobile/mobile-twap-tab.tsx
 #: src/components/trade/positions/twap-tab.tsx
@@ -6214,6 +6306,10 @@ msgstr "Código QR com link para o mercado {0}"
 #: src/components/trade/positions/position-pnl-share-modal.tsx
 msgid "QR unavailable"
 msgstr "QR indisponível"
+
+#: src/components/agents/agents-view.tsx
+msgid "Questions"
+msgstr "Perguntas"
 
 #: src/components/trade/tradebox/bridge/shared-ui.tsx
 msgid "Quote countdown"
@@ -6935,6 +7031,10 @@ msgstr "Função"
 #: src/components/trade-history/trade-history-page.tsx
 msgid "Rows per page"
 msgstr "Linhas por página"
+
+#: src/config/agents.ts
+msgid "Run this command in a terminal."
+msgstr "Execute este comando em um terminal."
 
 #: src/hooks/trade/use-order-display-labels.ts
 msgid "Running"
@@ -7710,6 +7810,18 @@ msgstr "Staking para spot · iniciado"
 #: src/components/funds-action/funds-action-recovery-host.tsx
 msgid "Staking withdrawal"
 msgstr "Saque de staking"
+
+#: src/config/agents.ts
+msgid "Start a new chat and ask for the BTC price to check the connection."
+msgstr "Abra uma nova conversa e pergunte o preço do BTC para verificar a conexão."
+
+#: src/components/agents/agents-view.tsx
+msgid "Start a new session or reload the MCP servers in your AI app. Some apps load their tool list only when a session starts."
+msgstr "Abra uma nova sessão ou recarregue os servidores MCP no seu app de IA. Alguns apps só carregam a lista de ferramentas quando a sessão começa."
+
+#: src/config/agents.ts
+msgid "Start a new session so your AI loads the new tools."
+msgstr "Abra uma nova sessão para que sua IA carregue as novas ferramentas."
 
 #: src/lib/errors/definitions/scale.ts
 msgid "Start and end must differ"
@@ -9475,6 +9587,10 @@ msgstr "Tentar novamente"
 msgid "Try another vault name, address, or leader address."
 msgstr "Tente outro nome de cofre, endereço ou endereço do gestor."
 
+#: src/components/agents/agents-view.tsx
+msgid "Try asking"
+msgstr "Experimente perguntar"
+
 #: src/components/trade/components/wallet-modal.tsx
 msgid "Try the PWA."
 msgstr "Experimente o PWA."
@@ -9942,6 +10058,10 @@ msgstr "Usar preço mid"
 msgid "Use referral code {code} when joining Hyperliquid."
 msgstr "Use o código de indicação {code} ao entrar na Hyperliquid."
 
+#: src/components/agents/agents-view.tsx
+msgid "Use your own AI to check markets, look at your account and draft orders. You confirm every order on {BRAND_NAME}."
+msgstr "Use sua própria IA para consultar mercados, ver sua conta e criar rascunhos de ordens. Você confirma cada ordem na {BRAND_NAME}."
+
 #: src/components/vaults/vaults-list.tsx
 #: src/components/vaults/vaults-list.tsx
 msgid "User"
@@ -10276,6 +10396,22 @@ msgstr "Semana"
 msgid "Welcome Bonus"
 msgstr "Bônus de boas-vindas"
 
+#: src/components/agents/agents-view.tsx
+msgid "What are the BTC and ETH perp prices and funding rates on {BRAND_NAME}?"
+msgstr "Quais são os preços e as taxas de financiamento dos perpétuos de BTC e ETH na {BRAND_NAME}?"
+
+#: src/components/agents/agents-view.tsx
+msgid "What data is public?"
+msgstr "Quais dados são públicos?"
+
+#: src/components/agents/agents-view.tsx
+msgid "What happens when my computer is off?"
+msgstr "O que acontece quando meu computador está desligado?"
+
+#: src/components/agents/agents-view.tsx
+msgid "What your AI can see"
+msgstr "O que sua IA pode ver"
+
 #: src/components/earn/earn-view.tsx
 msgid "When portfolio margin is enabled, users automatically earn interest on assets not used for trading. Manual supplying and withdrawing is disabled."
 msgstr "Quando a margem de portfólio está ativada, os usuários ganham juros automaticamente sobre ativos não usados para negociação. O fornecimento e o saque manuais ficam desativados."
@@ -10283,6 +10419,10 @@ msgstr "Quando a margem de portfólio está ativada, os usuários ganham juros a
 #: src/lib/errors/exchange-error-text.ts
 msgid "While this market is at its open interest cap, the price cannot be more aggressive than the oracle price."
 msgstr "Enquanto este mercado estiver no limite de contratos em aberto, o preço não pode ser mais agressivo que o preço de oráculo."
+
+#: src/components/agents/agents-view.tsx
+msgid "Who charges fees?"
+msgstr "Quem cobra as taxas?"
 
 #: src/components/trade/positions/position-tpsl-modal.tsx
 msgid "Whole position"
@@ -10464,6 +10604,10 @@ msgstr "Você pode perder todo o capital depositado. Os retornos do cofre não s
 msgid "You can lose all principal, and historical APR does not predict future returns."
 msgstr "Você pode perder todo o capital, e o APR histórico não prevê retornos futuros."
 
+#: src/components/agents/agents-view.tsx
+msgid "You can't place orders on {BRAND_NAME} from your region. Your AI can still look up markets."
+msgstr "Você não pode enviar ordens na {BRAND_NAME} da sua região. Sua IA ainda pode consultar os mercados."
+
 #: src/components/earn/earn-view.tsx
 #: src/components/earn/earn-view.tsx
 msgid "You have no borrows to repay."
@@ -10511,6 +10655,10 @@ msgstr "Você está offline"
 #: src/components/referrals/referral-code-card.tsx
 msgid "Your account was referred by"
 msgstr "Sua conta foi indicada por"
+
+#: src/components/agents/agents-client-setup.tsx
+msgid "Your AI"
+msgstr "Sua IA"
 
 #: src/components/vaults/vault-detail-view.tsx
 msgid "Your all-time PNL"

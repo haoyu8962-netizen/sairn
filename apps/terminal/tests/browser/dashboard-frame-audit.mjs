@@ -21,6 +21,7 @@ const ROUTES = [
 	`/historicalOrders/${address}`,
 	`/tradeHistory/${address}`,
 	"/api-wallet",
+	"/agents",
 ];
 const VIEWPORTS = [
 	[1720, 1000],

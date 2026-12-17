@@ -28,6 +28,7 @@ const testState = vi.hoisted(() => ({
 	pathname: "/trade/HYPE",
 	privyPopupOpen: false,
 	tradeHomePath: "/trade/HYPE",
+	agents: { enabled: false, autoEnabled: false },
 	tradeRestricted: false,
 	userMenuMounts: 0,
 	userMenuUnmounts: 0,
@@ -179,6 +180,7 @@ vi.mock("@/components/trade/header/theme-toggle", () => ({
 	ThemeToggle: () => createElement("div", { "data-testid": "theme-toggle" }),
 }));
 
+vi.mock("@/config/agents-features", () => ({ AGENTS_FEATURES: testState.agents }));
 vi.mock("@/config/mobile-pairing", () => ({
 	MOBILE_PAIRING_FEATURES: {
 		get enabled() {
@@ -279,6 +281,7 @@ describe("TopNav", () => {
 		testState.isTestnet = false;
 		testState.mobilePairingCreateAndReveal = true;
 		testState.pathname = "/trade/HYPE";
+		testState.agents.enabled = false;
 		testState.privyPopupOpen = false;
 		testState.tradeHomePath = "/trade/HYPE";
 		testState.tradeRestricted = false;
@@ -443,6 +446,27 @@ describe("TopNav", () => {
 		expect(fundingComparisonItem?.disabled).toBe(false);
 		act(() => fundingComparisonItem?.click());
 		expect(testState.navigate).toHaveBeenLastCalledWith({ to: "/fundingComparison" });
+	});
+
+	it("offers AI Trading in More above API Wallet only while its gate is on", () => {
+		renderNav();
+		expect(moreMenuLabels()).toEqual(["Funding Comparison", "Statistics", "API Wallet"]);
+		act(() => root.unmount());
+
+		testState.agents.enabled = true;
+		testState.pathname = "/agents";
+		root = createI18nRoot(container);
+		renderNav();
+		expect(moreMenuLabels()).toEqual(["Funding Comparison", "Statistics", "AI Trading", "API Wallet"]);
+		const agentsItem = [
+			...container.querySelectorAll<HTMLElement>('[data-testid="more-dropdown"] [role="menuitem"]'),
+		].find(
+			(item): item is HTMLButtonElement =>
+				item instanceof HTMLButtonElement && item.textContent?.trim() === "AI Trading",
+		);
+		act(() => agentsItem?.click());
+		expect(testState.navigate).toHaveBeenLastCalledWith({ to: "/agents" });
+		expect(topLevelLabels()).not.toContain("AI Trading");
 	});
 
 	it("collapses navigation entries by header width and wallet state", () => {
