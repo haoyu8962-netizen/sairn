@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { existsSync, readdirSync, readFileSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { basename, dirname, join } from "node:path";
 import test from "node:test";
 import { fileURLToPath } from "node:url";
@@ -596,6 +596,69 @@ test("keeps the merged static checks in one job", () => {
 	for (const replaced of ["typecheck.yml", "i18n-check.yml"]) {
 		assert.equal(existsSync(new URL(`../.github/workflows/${replaced}`, import.meta.url)), false);
 	}
+});
+
+function withoutTypeImports(source) {
+	return source
+		.replace(/^[ \t]*(?:import|export)\s+type\s[^;="'`]*?\bfrom\s+["'][^"']+["']/gm, "")
+		.replace(/^[ \t]*(?:import|export)\s*\{(?:\s*type\s+\w+\s*,?)+\}\s*from\s+["'][^"']+["']/gm, "");
+}
+
+test("keeps runtime imports after a comment and alongside named types", () => {
+	assert.match(withoutTypeImports('// import type checks run here\nimport { x } from "../a";'), /from "\.\.\/a"/);
+	assert.match(withoutTypeImports('import Fmt, { type Opts } from "../b";'), /from "\.\.\/b"/);
+	assert.doesNotMatch(withoutTypeImports('import type { T } from "../a";\nexport { type B } from "../b";'), /\.\.\//);
+});
+
+// Misses resolve(REPO_ROOT, "apps/…"), split or computed paths, package names and CSS/Markdown links.
+// Only terminal runtime imports are followed. Text reads and direct imports from packages/ are leaves.
+test("covers external website inputs in the website workflow", () => {
+	const site = "apps/website";
+	const inputs = new Set(["apps/terminal/tsconfig.json", "tsconfig.base.json"]); // Vite's config chain
+	// Manual image generation only. CI builds and tests the committed assets.
+	const manual = ["capture-features.mjs", "capture-hero.mjs", "optimize-images.mjs", "render-open-book-posters.mjs"];
+	const localTemplates = [
+		"../${path}", "../assets/coins/${marketIconFileName(coin)}",
+		"../../i18n/ui/${namespace}/${file}.json", "../../i18n/ui/common/${file}.json",
+	];
+	const roots = [".", "apps", "apps/terminal", "apps/terminal/src"];
+	const top = new Set(["terminal", ...readdirSync(REPOSITORY_ROOT)]);
+	const queue = new Set();
+	for (const dir of ["", "tests", "scripts", "src", "integrations"]) {
+		for (const file of readdirSync(join(REPOSITORY_ROOT, site, dir), { recursive: !!dir })) {
+			if (dir === "scripts" && manual.includes(file)) continue;
+			if (/[^/]\.(?:astro|[cm]?[jt]s|[jt]sx)$/.test(file)) queue.add(join(site, dir, file));
+		}
+	}
+	const literals = /(?:(\bfrom|\bimport\s*\(?|\brequire\()\s*)?["'`]((?:@|\.\.?)\/[^"'\n`]*)["'`]/g;
+	const siteBase = /(?:\b(?:resolve|join)\(\s*(?:WEBSITE_ROOT|fromWebsite|website),|\bbase:|\bbuildRender\([^,\n]+,)\s*$/;
+	for (const file of queue) {
+		const terminal = file.startsWith("apps/terminal/");
+		const source = withoutTypeImports(readFileSync(join(REPOSITORY_ROOT, file), "utf8"));
+		for (const match of source.matchAll(literals)) {
+			const [, imported, value] = match;
+			if (terminal ? !imported : !value.startsWith("../") || localTemplates.includes(value)) continue;
+			assert.ok(!value.includes("${"), file + ": dynamic path " + value);
+			const name = value.replace(/^(?:\.\.\/)+/, "").split("/")[0];
+			if (name === "node_modules") continue; // installed packages are outside the workflow inputs
+			const base = siteBase.test(source.slice(0, match.index)) ? site : dirname(file);
+			const path = value.startsWith("@/") ? "apps/terminal/src/" + value.slice(2) : join(base, value.split("?")[0]).replace(/\/$/, "");
+			const suffixes = imported ? [".ts", ".tsx", "/index.ts", ""] : [""];
+			const candidates = /^\.\.(\/|$)/.test(path) ? [] : suffixes.map((suffix) => path + suffix);
+			const input = candidates.find((file) => existsSync(join(REPOSITORY_ROOT, file)));
+			assert.ok(input || (!terminal && !top.has(name)), file + ": unresolved " + value);
+			if (!input || input === site || input.startsWith(site + "/") || roots.includes(input)) continue;
+			const directory = input === "brand" || input === "legal";
+			assert.ok(directory || statSync(join(REPOSITORY_ROOT, input)).isFile(), "Unexpected directory: " + input);
+			inputs.add(directory ? input + "/**" : input);
+			if (imported && input.startsWith("apps/terminal/")) queue.add(input);
+		}
+	}
+	const paths = /\n {2}pull_request:\n {4}paths:\n((?: {6}- "[^"]+"\n)+)/.exec(readWorkflow("website-build.yml"));
+	assert.ok(paths, "Cannot read website pull request paths");
+	const filters = [...paths[1].matchAll(/"([^"]+)"/g)].map((match) => globToPattern(match[1]));
+	const missing = [...inputs].filter((file) => !filters.some((pattern) => pattern.test(file)));
+	assert.deepEqual(missing.sort(), [], "Missing website workflow paths: " + missing.join(", "));
 });
 
 test("keeps brand coverage when the website workflow only starts for its own inputs", () => {

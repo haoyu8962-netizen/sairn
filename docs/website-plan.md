@@ -132,6 +132,7 @@
   - 首屏版式：≥1280 px 时 H1 占左 8 列，首段、CTA 与风险脚注占右 4 列并与 H1 底部对齐；≥1024 px 时首屏文字块至少占满一屏（上限 64rem），三条理由与 Pre-IPO 链接组成一条横带放在预览之前，预览从首屏下沿开始。这样 H1 在 1440×900 下是 LCP 元素（Chromium 实测，第三行 'One account, 24/7.'）；390×844 下预览同样在首屏之外，LCP 是首屏风险脚注这段文字（与 H1 同一帧绘制，不等图片），不是 H1。更高的视口（超过约 1090 px）预览会露出，届时截图可能成为 LCP，未测。
   - Pre-IPO 小按钮去掉公司图标（图标只留在 03 的表格、Pre-IPO 列表与 02 的行情卡），按钮上方可见一行 'Pre-IPO perpetuals by {部署方} — not shares'，部署方取自两个 `hero` 市场的数据（2026-10-27：EntropyIO），读屏名称为 '<名称> pre-IPO perpetual by <部署方>, not shares'。
   - 风险脚注改为 14 px、`text-fg-muted`，与 CTA 间距 16/20 px；400 px 以下两个 CTA 竖排占满宽度（360 px 时 'Browse markets' 已放不下两列）。
+- 2026-12-16 修订（#105）：终端支持 14 种语言。预览上方的理由改为 '14 languages, including right-to-left'，列出 'English, 简体中文, हिन्दी, Español, Français, العربية and more.'。'Trade in your language' 卡片列出同样六种语言后写 'and 8 more, with a right-to-left layout for Arabic.'。`apps/website/tests/terminal-languages.test.mjs` 从终端 `locales` 读取总数和六个示例，校验两处文案与剩余语言数。
 
 **01b 账户与执行（`#account`，'Your account. Hyperliquid execution.'）**（2026-10-26 实施修订新增）
 - 目的：在行情之前先回答「资金在谁手里、订单在哪里执行、{BRAND_NAME} 提供什么」。
@@ -170,7 +171,7 @@
 **04 功能（`#features`，'Built for how you trade'）**
 - 视觉：一张大截图（主 dex 市场页，不触发免责弹窗）配 6 张卡，图标用 Phosphor（构建时内联）。
 - 6 张卡（标题写收益）：
-  - 'Trade in your language': 'English, 简体中文, हिन्दी, Español, Français and العربية, with a right-to-left layout for Arabic.'
+  - 'Trade in your language': 'English, 简体中文, हिन्दी, Español, Français, العربية and 8 more, with a right-to-left layout for Arabic.'
   - 'No wallet? Use your email.': 'Sign in with email and start without installing a wallet, or connect the wallet you already use.'
   - 'Set TP/SL as you enter': 'Market, limit, stop, take-profit, TWAP and scale orders on perpetuals.'（终端 `ORDER_TYPES` 有 8 种；现货只支持其中 4 种，不暗示现货全部支持）
   - 'Everything in one workspace': 'Perpetuals and spot side by side, with charts, order book and recent trades.'（不写图表库商标）

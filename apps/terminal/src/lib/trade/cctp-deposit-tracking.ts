@@ -255,6 +255,13 @@ export class CctpDepositTrackingPersistenceError extends Error {
 	}
 }
 
+export class CctpAuthorizationIntentUnreadableError extends CctpDepositTrackingPersistenceError {
+	constructor(options?: { cause?: unknown }) {
+		super("Stored CCTP sponsored authorization data is invalid and cannot be trusted.", options);
+		this.name = "CctpAuthorizationIntentUnreadableError";
+	}
+}
+
 export class CctpDirectAuthorizationExpiredError extends DefinitiveDepositSourceFailureError {
 	constructor() {
 		super("source-receipt-mismatch", "The deposit authorization expired on Arbitrum without being used");
@@ -882,10 +889,7 @@ export function readCctpSponsoredAuthorizationIntent(
 	try {
 		intent = normalizeSponsoredAuthorizationIntent(JSON.parse(serialized), env, normalizedOwner, nowMs);
 	} catch (cause) {
-		throw new CctpDepositTrackingPersistenceError(
-			"Stored CCTP sponsored authorization data is invalid and cannot be trusted.",
-			{ cause },
-		);
+		throw new CctpAuthorizationIntentUnreadableError({ cause });
 	}
 	return intent;
 }

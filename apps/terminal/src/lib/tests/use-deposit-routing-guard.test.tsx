@@ -2141,7 +2141,7 @@ describe("useDeposit fresh USDC route guard", () => {
 		expect(capturedDeposit?.error?.message).toContain("amount is not verified");
 	});
 
-	it("automatically submits a mainnet wallet balance through the real deposit hook without a modal or click", async () => {
+	async function mountAutomaticMainnetDeposit() {
 		testState.routingResponse = { depositRoute: "cctp", withdrawalRoute: "cctp" };
 		stubSuccessfulCctpCapacity();
 		testState.smartSendTransaction.mockImplementation(async ({ data }: { data: Hex }) => {
@@ -2163,6 +2163,38 @@ describe("useDeposit fresh USDC route guard", () => {
 				),
 			);
 		});
+	}
+
+	it("signs once after the first locked balance request fails with HTTP 500", async () => {
+		vi.useFakeTimers();
+		const failBalanceRead = vi.fn(async () => new Response(null, { status: 500 }));
+		testState.lockRequest.mockImplementationOnce(
+			async (name: string, _options: LockOptions, callback: (lock: Lock) => Promise<void>) => {
+				vi.mocked(fetch).mockImplementationOnce(failBalanceRead);
+				await callback({ name, mode: "exclusive" });
+			},
+		);
+		await mountAutomaticMainnetDeposit();
+		await act(() => vi.advanceTimersByTimeAsync(0));
+		expect(failBalanceRead).toHaveBeenCalledWith(
+			expect.anything(),
+			expect.objectContaining({ body: expect.stringContaining("eth_call") }),
+		);
+		await act(() => vi.advanceTimersByTimeAsync(29_999));
+		expect(testState.permitSign).not.toHaveBeenCalled();
+		await act(() => vi.advanceTimersByTimeAsync(1));
+		expect(testState.permitSign).toHaveBeenCalledOnce();
+		await act(() => vi.advanceTimersByTimeAsync(60_000));
+
+		expect(testState.permitSign).toHaveBeenCalledOnce();
+		expect(testState.smartSendTransaction).toHaveBeenCalledOnce();
+		expect(readCctpDepositTrackingRecords("Mainnet", WALLET_ADDRESS)).toEqual([
+			expect.objectContaining({ amount: "5", sourceHash: SOURCE_HASH }),
+		]);
+	});
+
+	it("automatically submits a mainnet wallet balance through the real deposit hook without a modal or click", async () => {
+		await mountAutomaticMainnetDeposit();
 		await vi.waitFor(() => {
 			expect(readCctpDepositTrackingRecords("Mainnet", WALLET_ADDRESS)).toEqual([
 				expect.objectContaining({ mode: "sponsored", amount: "5", owner: WALLET_ADDRESS, sourceHash: SOURCE_HASH }),
@@ -2629,17 +2661,55 @@ describe("useDeposit fresh USDC route guard", () => {
 		expect(readCctpSponsoredAuthorizationIntent("Mainnet", WALLET_ADDRESS)).not.toBeNull();
 	});
 
-	it("fails closed before signing when unresolved sponsored authorization storage is invalid", async () => {
-		testState.routingResponse = { depositRoute: "cctp", withdrawalRoute: "cctp" };
-		const key = `sairn:cctp-sponsored-authorization-intent:v1:mainnet:${WALLET_ADDRESS}`;
+	it.each(["smart", "wallet"] as const)(
+		"blocks a %s deposit before signing and explains an unreadable intent",
+		async (mode) => {
+			testState.routingResponse = { depositRoute: "cctp", withdrawalRoute: "cctp" };
+			stubSuccessfulCctpCapacity();
+			const key = getCctpSponsoredAuthorizationIntentStorageKey("Mainnet", WALLET_ADDRESS);
+			window.localStorage.setItem(key, "not-json");
+
+			await submit(mode, "cctp");
+
+			expect(testState.permitSign).not.toHaveBeenCalled();
+			expect(testState.smartSendTransaction).not.toHaveBeenCalled();
+			expect(testState.walletWriteContract).not.toHaveBeenCalled();
+			expect(fetch).not.toHaveBeenCalled();
+			expect(capturedDeposit?.error?.name).toBe("CctpAuthorizationIntentUnreadableError");
+			expect(capturedDeposit?.error?.message).toContain("cannot be trusted");
+			expect(
+				formatTransferError(capturedDeposit?.error ?? null, (descriptor) => i18n._(descriptor), getNumberFormatters()),
+			).toBe(
+				"This browser could not read the deposit recovery data. No new deposit transaction was signed or sent. Contact support.",
+			);
+			expect(window.localStorage.getItem(key)).toBe("not-json");
+		},
+	);
+
+	it("rechecks an unreadable intent locally after 30 seconds without signing an automatic deposit", async () => {
+		vi.useFakeTimers();
+		const key = getCctpSponsoredAuthorizationIntentStorageKey("Mainnet", WALLET_ADDRESS);
 		window.localStorage.setItem(key, "not-json");
-
-		await submit("smart", "cctp");
-
-		expect(testState.permitSign).not.toHaveBeenCalled();
-		expect(testState.smartSendTransaction).not.toHaveBeenCalled();
-		expect(capturedDeposit?.error?.message).toContain("cannot be trusted");
-		expect(window.localStorage.getItem(key)).toBe("not-json");
+		const reads = vi.spyOn(Storage.prototype, "getItem");
+		const intentReads = () => reads.mock.calls.filter(([name]) => name === key).length;
+		try {
+			await mountAutomaticMainnetDeposit();
+			await act(() => vi.advanceTimersByTimeAsync(0));
+			expect(intentReads()).toBe(1);
+			await act(() => vi.advanceTimersByTimeAsync(29_999));
+			expect(intentReads()).toBe(1);
+			await act(() => vi.advanceTimersByTimeAsync(1));
+			expect(intentReads()).toBe(2);
+			expect(testState.permitSign).not.toHaveBeenCalled();
+			expect(testState.smartSendTransaction).not.toHaveBeenCalled();
+			expect(window.localStorage.getItem(key)).toBe("not-json");
+			for (const [, init] of vi.mocked(fetch).mock.calls) {
+				expect(String(init?.body)).not.toContain("eth_getBlockByNumber");
+				expect(String(init?.body)).not.toContain(AUTHORIZATION_STATE_SELECTOR);
+			}
+		} finally {
+			reads.mockRestore();
+		}
 	});
 
 	it("does not submit a sponsored authorization when the route changes after signing", async () => {

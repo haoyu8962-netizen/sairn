@@ -282,7 +282,12 @@ const budgets = {
 		// 1,696,769 minus main 6b9983b5's 1,693,141 (pairing off measures +3,418: 1,695,648 minus 1,692,230). Before the
 		// raise pairing on exceeded the allowance by 593; it keeps main's 3,035 and pairing off has 4,156
 		// (docs/terminal-performance-baseline.md).
-		baselineGzipBytes: 1_689_804,
+		// Raised 2026-12-16 by +413 for the audit fixes #101-#106: the pairing-on increment after merging main 6f47e8e78
+		// (+166: 1,699,705 minus 1,699,539; pairing off +134) plus the spread between builds of that unchanged main under
+		// different build identities (247). The increment alone would leave the gate failing at random: before the raise
+		// main itself read up to +9,982 and the branch +10,053. Pairing on keeps 512 bytes with the fixed identity and 360
+		// in the highest of these readings (docs/terminal-performance-baseline.md).
+		baselineGzipBytes: 1_690_217,
 		allowedIncreaseBytes: 10_000,
 	},
 	tradeRuntimeStartup: {

@@ -17,12 +17,19 @@ on:
       - "apps/terminal/public/manifest.json"
       - "apps/terminal/public/robots.txt"
       - "apps/terminal/public/sitemap.xml"
+      - "apps/terminal/src/components/trade/chart/token-selector-categories.ts"
       - "apps/terminal/src/config/**"
+      - "apps/terminal/src/domain/trade/fees.ts"
+      - "apps/terminal/src/domain/trade/order-fee-quote.ts"
+      - "apps/terminal/src/lib/trade/numbers.ts"
       - "apps/terminal/src/styles.css"
+      - "apps/terminal/tsconfig.json"
+      - "packages/hl-react/src/types/markets.ts"
       - "packages/ui/src/globals.css"
       - "package.json"
       - "pnpm-lock.yaml"
       - "pnpm-workspace.yaml"
+      - "tsconfig.base.json"
 
 permissions:
   contents: read
