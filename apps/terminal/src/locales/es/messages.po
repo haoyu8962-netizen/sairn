@@ -6662,8 +6662,8 @@ msgid "Portfolio account scope"
 msgstr "Alcance de la cuenta de cartera"
 
 #: src/components/portfolio/portfolio-performance-chart.tsx
-msgid "Portfolio history"
-msgstr "Historial de la cartera"
+#~ msgid "Portfolio history"
+#~ msgstr "Historial de la cartera"
 
 #: src/components/portfolio/portfolio-performance-chart.tsx
 msgid "Portfolio history chart"
@@ -9966,6 +9966,10 @@ msgstr "Este navegador no puede coordinar de forma segura la conexión de tradin
 #: src/lib/errors/action-error.ts
 msgid "This browser could not coordinate the request safely across tabs. Close other tabs and try again."
 msgstr "Este navegador no pudo coordinar la solicitud de forma segura entre pestañas. Cierra las demás pestañas y vuelve a intentarlo."
+
+#: src/lib/errors/action-error.ts
+msgid "This browser could not read the deposit recovery data. No new deposit transaction was signed or sent. Contact support."
+msgstr "Este navegador no pudo leer los datos de recuperación del depósito. No se firmó ni se envió ninguna transacción de depósito nueva. Contacta con el equipo de soporte."
 
 #: src/lib/errors/action-error.ts
 msgid "This browser could not store deposit recovery data, so this deposit was not submitted. Allow site storage, then try again."

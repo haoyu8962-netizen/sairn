@@ -5977,8 +5977,8 @@ msgid "Portfolio account scope"
 msgstr "ポートフォリオのアカウント範囲"
 
 #: src/components/portfolio/portfolio-performance-chart.tsx
-msgid "Portfolio history"
-msgstr "ポートフォリオ履歴"
+#~ msgid "Portfolio history"
+#~ msgstr "ポートフォリオ履歴"
 
 #: src/components/portfolio/portfolio-performance-chart.tsx
 msgid "Portfolio history chart"
@@ -8943,6 +8943,10 @@ msgstr "このブラウザーでは、タブ間で安全に取引接続を調整
 #: src/lib/errors/action-error.ts
 msgid "This browser could not coordinate the request safely across tabs. Close other tabs and try again."
 msgstr "このブラウザーでは、タブ間でリクエストを安全に調整できませんでした。他のタブを閉じて再試行してください。"
+
+#: src/lib/errors/action-error.ts
+msgid "This browser could not read the deposit recovery data. No new deposit transaction was signed or sent. Contact support."
+msgstr "このブラウザーでは入金の復旧データを読み取れませんでした。新たな入金取引への署名も送信も行われていません。サポートにお問い合わせください。"
 
 #: src/lib/errors/action-error.ts
 msgid "This browser could not store deposit recovery data, so this deposit was not submitted. Allow site storage, then try again."

@@ -259,6 +259,7 @@ const NAMED_ERROR_FAILURES: Record<string, ActionFailure> = {
 	AgentRegistrationResetRequiredError: msg`This browser no longer has the exact trading key for the pending approval. Reset the trading connection before trying again.`,
 	BuilderFeeApprovalInProgressError: BUILDER_FEE_APPROVAL_PENDING,
 	BuilderFeeApprovalUnavailableError: msg`This browser cannot safely coordinate builder fee approvals across tabs. Check site storage or use a supported browser.`,
+	CctpAuthorizationIntentUnreadableError: msg`This browser could not read the deposit recovery data. No new deposit transaction was signed or sent. Contact support.`,
 	CctpDepositTrackingPersistenceError: msg`This browser could not store deposit recovery data, so this deposit was not submitted. Allow site storage, then try again.`,
 	ExchangeActionDeadlineError: NOT_SENT_IN_TIME,
 	ExchangeRequestInvalidatedError: coded("identity-changed"),
@@ -357,6 +358,22 @@ export function isExchangeRequestStoppedBeforeSending(error: unknown): boolean {
  */
 export function isWalletAccountMismatchError(error: unknown): boolean {
 	return hasErrorName(error, "WalletAccountMismatchError");
+}
+
+const HANDED_TO_TRANSPORT_ERROR_NAMES = new Set([
+	"TransportError",
+	"HttpRequestError",
+	"WebSocketRequestError",
+	"ExchangeResponseUnverifiedError",
+]);
+
+/**
+ * The transport may have sent the request even if the acknowledgement could not be verified.
+ * Unlike isAmbiguousExchangeActionError, this counts every HTTP status so funds actions retain their markers and reconcile.
+ * Only the outer error counts. The SDK includes HTTP bodies in the message, and a cause cannot rule out execution.
+ */
+export function isExchangeRequestHandedToTransportError(error: unknown): boolean {
+	return error instanceof Error && HANDED_TO_TRANSPORT_ERROR_NAMES.has(error.name);
 }
 
 /** True when a signed exchange request may or may not have been executed. */

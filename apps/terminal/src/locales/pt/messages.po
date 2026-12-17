@@ -5874,8 +5874,8 @@ msgid "Portfolio account scope"
 msgstr "Escopo da conta de portfólio"
 
 #: src/components/portfolio/portfolio-performance-chart.tsx
-msgid "Portfolio history"
-msgstr "Histórico do portfólio"
+#~ msgid "Portfolio history"
+#~ msgstr "Histórico do portfólio"
 
 #: src/components/portfolio/portfolio-performance-chart.tsx
 msgid "Portfolio history chart"
@@ -8752,6 +8752,10 @@ msgstr "Este navegador não consegue coordenar a conexão de negociação com se
 #: src/lib/errors/action-error.ts
 msgid "This browser could not coordinate the request safely across tabs. Close other tabs and try again."
 msgstr "Este navegador não conseguiu coordenar a solicitação com segurança entre abas. Feche outras abas e tente novamente."
+
+#: src/lib/errors/action-error.ts
+msgid "This browser could not read the deposit recovery data. No new deposit transaction was signed or sent. Contact support."
+msgstr "Este navegador não conseguiu ler os dados de recuperação do depósito. Nenhuma nova transação de depósito foi assinada ou enviada. Entre em contato com o suporte."
 
 #: src/lib/errors/action-error.ts
 msgid "This browser could not store deposit recovery data, so this deposit was not submitted. Allow site storage, then try again."

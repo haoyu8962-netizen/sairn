@@ -6662,8 +6662,8 @@ msgid "Portfolio account scope"
 msgstr "投资组合账户范围"
 
 #: src/components/portfolio/portfolio-performance-chart.tsx
-msgid "Portfolio history"
-msgstr "投资组合历史"
+#~ msgid "Portfolio history"
+#~ msgstr "投资组合历史"
 
 #: src/components/portfolio/portfolio-performance-chart.tsx
 msgid "Portfolio history chart"
@@ -9966,6 +9966,10 @@ msgstr "此浏览器无法在多个标签页之间安全协调交易连接。请
 #: src/lib/errors/action-error.ts
 msgid "This browser could not coordinate the request safely across tabs. Close other tabs and try again."
 msgstr "此浏览器无法在多个标签页之间安全协调该请求。请关闭其他标签页后重试。"
+
+#: src/lib/errors/action-error.ts
+msgid "This browser could not read the deposit recovery data. No new deposit transaction was signed or sent. Contact support."
+msgstr "此浏览器无法读取存款恢复数据。本次未签名或发送新的存款交易。请联系支持团队。"
 
 #: src/lib/errors/action-error.ts
 msgid "This browser could not store deposit recovery data, so this deposit was not submitted. Allow site storage, then try again."

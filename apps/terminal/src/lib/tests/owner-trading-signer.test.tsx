@@ -8,6 +8,7 @@ import { act, createElement } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { privateKeyToAccount } from "viem/accounts";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { classifyVaultMutationFailure } from "@/components/vaults/vault-action-domain";
 import { createOwnerSignerClient } from "../../../../../packages/hl-react/src/signing/owner-signer-client";
 import {
 	type HyperliquidOwnerSigner,
@@ -289,11 +290,15 @@ describe("embedded owner trading signer", () => {
 
 		await expect(client.cancel({ cancels: [{ a: 0, o: 1 }] })).rejects.toMatchObject(mismatch);
 		await expect(client.withdraw3({ destination: OTHER, amount: "1" })).rejects.toMatchObject(mismatch);
+		const transfer = client.vaultTransfer({ vaultAddress: OTHER, isDeposit: true, usd: 1 });
+		await expect(transfer).rejects.toMatchObject(mismatch);
 		expect(signer.signTypedData.mock.calls.map(([data]) => data.primaryType)).toEqual([
 			"Agent",
 			"HyperliquidTransaction:Withdraw",
+			"Agent",
 		]);
 		expect(http.requestMock).not.toHaveBeenCalled();
+		await expect(transfer.catch(classifyVaultMutationFailure)).resolves.toBe("deterministic");
 	});
 
 	it("rejects a session changed during signing before sending any exchange request", async () => {

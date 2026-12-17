@@ -6662,8 +6662,8 @@ msgid "Portfolio account scope"
 msgstr "Périmètre du compte du portefeuille"
 
 #: src/components/portfolio/portfolio-performance-chart.tsx
-msgid "Portfolio history"
-msgstr "Historique du portefeuille"
+#~ msgid "Portfolio history"
+#~ msgstr "Historique du portefeuille"
 
 #: src/components/portfolio/portfolio-performance-chart.tsx
 msgid "Portfolio history chart"
@@ -9966,6 +9966,10 @@ msgstr "Ce navigateur ne peut pas coordonner la connexion de trading en toute s�
 #: src/lib/errors/action-error.ts
 msgid "This browser could not coordinate the request safely across tabs. Close other tabs and try again."
 msgstr "Ce navigateur n'a pas pu coordonner la demande en toute sécurité entre les onglets. Fermez les autres onglets puis réessayez."
+
+#: src/lib/errors/action-error.ts
+msgid "This browser could not read the deposit recovery data. No new deposit transaction was signed or sent. Contact support."
+msgstr "Ce navigateur n'a pas pu lire les données de reprise du dépôt. Aucune nouvelle transaction de dépôt n'a été signée ni envoyée. Contactez le support."
 
 #: src/lib/errors/action-error.ts
 msgid "This browser could not store deposit recovery data, so this deposit was not submitted. Allow site storage, then try again."

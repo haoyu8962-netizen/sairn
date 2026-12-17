@@ -37,10 +37,7 @@ export function MobileTradeHeaderView({
 		<div className="min-w-0 space-y-0.5">
 			<div
 				data-slot="mobile-order-header"
-				className={cn(
-					"grid min-w-0 bg-surface",
-					isLeveraged ? "grid-cols-[minmax(0,1fr)_auto_auto] gap-x-0" : "grid-cols-1",
-				)}
+				className={cn("min-w-0 bg-surface", isLeveraged ? "flex" : "grid grid-cols-1")}
 			>
 				{orderTypeControl}
 				{isLeveraged && (
@@ -49,7 +46,7 @@ export function MobileTradeHeaderView({
 							type="button"
 							onClick={onMarginClick}
 							aria-label={marginAriaLabel}
-							className={cn(MOBILE_ORDER_CONTROL_CLASS, "justify-start px-1 min-[390px]:px-1.5")}
+							className={cn(MOBILE_ORDER_CONTROL_CLASS, "flex-[2_0_auto] justify-center px-1 min-[390px]:px-1.5")}
 							aria-haspopup="dialog"
 						>
 							<span className="truncate">{marginLabel}</span>
@@ -59,7 +56,10 @@ export function MobileTradeHeaderView({
 							type="button"
 							onClick={onLeverageClick}
 							aria-label={leverageAriaLabel}
-							className={cn(MOBILE_ORDER_CONTROL_CLASS, "justify-start px-1 min-[390px]:ps-1.5 min-[390px]:pe-2.5")}
+							className={cn(
+								MOBILE_ORDER_CONTROL_CLASS,
+								"flex-[1_0_auto] justify-end px-1 min-[390px]:ps-1.5 min-[390px]:pe-2.5",
+							)}
 							aria-haspopup="dialog"
 						>
 							<span className="truncate tabular-nums">{leverageLabel}</span>
@@ -101,7 +101,7 @@ export function MobileOrderTypeTriggerView({
 				<span className="line-clamp-2 min-w-0 whitespace-normal text-start leading-tight" title={fullLabel ?? label}>
 					{label}
 				</span>
-				<CaretDownIcon viewBox="32 72 192 128" className={orderCaret} />
+				<CaretDownIcon viewBox="32 72 192 128" className={cn(orderCaret, isLeveraged && "pointer-events-none")} />
 			</span>
 		</button>
 	);

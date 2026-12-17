@@ -5874,8 +5874,8 @@ msgid "Portfolio account scope"
 msgstr "Portföy hesap kapsamı"
 
 #: src/components/portfolio/portfolio-performance-chart.tsx
-msgid "Portfolio history"
-msgstr "Portföy geçmişi"
+#~ msgid "Portfolio history"
+#~ msgstr "Portföy geçmişi"
 
 #: src/components/portfolio/portfolio-performance-chart.tsx
 msgid "Portfolio history chart"
@@ -8752,6 +8752,10 @@ msgstr "Bu tarayıcı, sekmeler arasında işlem bağlantısını güvenli bir �
 #: src/lib/errors/action-error.ts
 msgid "This browser could not coordinate the request safely across tabs. Close other tabs and try again."
 msgstr "Bu tarayıcı, isteği sekmeler arasında güvenli bir şekilde koordine edemedi. Diğer sekmeleri kapatın ve tekrar deneyin."
+
+#: src/lib/errors/action-error.ts
+msgid "This browser could not read the deposit recovery data. No new deposit transaction was signed or sent. Contact support."
+msgstr "Bu tarayıcı yatırma kurtarma verilerini okuyamadı. Yeni bir yatırma işlemi imzalanmadı veya gönderilmedi. Destek ekibiyle iletişime geçin."
 
 #: src/lib/errors/action-error.ts
 msgid "This browser could not store deposit recovery data, so this deposit was not submitted. Allow site storage, then try again."

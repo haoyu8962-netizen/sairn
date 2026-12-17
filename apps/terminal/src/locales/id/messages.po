@@ -5874,8 +5874,8 @@ msgid "Portfolio account scope"
 msgstr "Cakupan akun portofolio"
 
 #: src/components/portfolio/portfolio-performance-chart.tsx
-msgid "Portfolio history"
-msgstr "Riwayat portofolio"
+#~ msgid "Portfolio history"
+#~ msgstr "Riwayat portofolio"
 
 #: src/components/portfolio/portfolio-performance-chart.tsx
 msgid "Portfolio history chart"
@@ -8752,6 +8752,10 @@ msgstr "Browser ini tidak dapat mengoordinasikan koneksi trading secara aman lin
 #: src/lib/errors/action-error.ts
 msgid "This browser could not coordinate the request safely across tabs. Close other tabs and try again."
 msgstr "Browser ini tidak dapat mengoordinasikan permintaan secara aman lintas tab. Tutup tab lain dan coba lagi."
+
+#: src/lib/errors/action-error.ts
+msgid "This browser could not read the deposit recovery data. No new deposit transaction was signed or sent. Contact support."
+msgstr "Browser ini tidak dapat membaca data pemulihan deposit. Tidak ada transaksi deposit baru yang ditandatangani atau dikirim. Hubungi tim dukungan."
 
 #: src/lib/errors/action-error.ts
 msgid "This browser could not store deposit recovery data, so this deposit was not submitted. Allow site storage, then try again."

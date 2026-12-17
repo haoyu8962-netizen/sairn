@@ -6662,8 +6662,8 @@ msgid "Portfolio account scope"
 msgstr "Portfolio account scope"
 
 #: src/components/portfolio/portfolio-performance-chart.tsx
-msgid "Portfolio history"
-msgstr "Portfolio history"
+#~ msgid "Portfolio history"
+#~ msgstr "Portfolio history"
 
 #: src/components/portfolio/portfolio-performance-chart.tsx
 msgid "Portfolio history chart"
@@ -9966,6 +9966,10 @@ msgstr "This browser cannot safely coordinate the trading connection across tabs
 #: src/lib/errors/action-error.ts
 msgid "This browser could not coordinate the request safely across tabs. Close other tabs and try again."
 msgstr "This browser could not coordinate the request safely across tabs. Close other tabs and try again."
+
+#: src/lib/errors/action-error.ts
+msgid "This browser could not read the deposit recovery data. No new deposit transaction was signed or sent. Contact support."
+msgstr "This browser could not read the deposit recovery data. No new deposit transaction was signed or sent. Contact support."
 
 #: src/lib/errors/action-error.ts
 msgid "This browser could not store deposit recovery data, so this deposit was not submitted. Allow site storage, then try again."

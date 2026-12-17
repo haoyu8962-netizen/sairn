@@ -1032,7 +1032,7 @@ describe("CCTP deposit tracking persistence", () => {
 		});
 	});
 
-	it("keeps a sponsored authorization past the device clock's expiry and fails closed for invalid or unavailable storage", () => {
+	it("keeps a sponsored authorization past the device clock's expiry", () => {
 		const storage = new MemoryStorage();
 		const key = getCctpSponsoredAuthorizationIntentStorageKey("Mainnet", OWNER);
 		const intent = saveCctpSponsoredAuthorizationIntent(
@@ -1047,18 +1047,58 @@ describe("CCTP deposit tracking persistence", () => {
 		);
 		expect(readCctpSponsoredAuthorizationIntent("Mainnet", OWNER, { storage, nowMs: NOW_MS + 1_000 })).toEqual(intent);
 		expect(storage.getItem(key)).not.toBeNull();
+	});
 
-		storage.setItem(key, "not-json");
-		expect(() => readCctpSponsoredAuthorizationIntent("Mainnet", OWNER, { storage, nowMs: NOW_MS })).toThrow(
-			"cannot be trusted",
-		);
-		expect(storage.getItem(key)).toBe("not-json");
+	it.each(["invalid JSON", "extra field", "missing field", "unknown version", "invalid amount"] as const)(
+		"preserves an unreadable intent with %s and blocks every operation locally",
+		async (corruption) => {
+			const storage = new MemoryStorage();
+			const key = getCctpSponsoredAuthorizationIntentStorageKey("Mainnet", OWNER);
+			const input = {
+				env: "Mainnet" as const,
+				owner: OWNER,
+				authNonce: AUTH_NONCE,
+				amount: "5",
+				validBefore: Math.floor(NOW_MS / 1000) + 1,
+			};
+			const intent = saveCctpSponsoredAuthorizationIntent(input, { storage, nowMs: NOW_MS });
+			const values = {
+				"invalid JSON": "not-json",
+				"extra field": JSON.stringify({ ...intent, extra: true }),
+				"missing field": JSON.stringify({ ...intent, validBefore: undefined }),
+				"unknown version": JSON.stringify({ ...intent, version: 2 }),
+				"invalid amount": JSON.stringify({ ...intent, amount: "0" }),
+			};
+			const serialized = values[corruption];
+			storage.setItem(key, serialized);
+			const options = { storage, nowMs: NOW_MS + 1_000 };
+			const fetchImpl = vi.fn();
+			for (const operation of [
+				() => readCctpSponsoredAuthorizationIntent("Mainnet", OWNER, options),
+				() => settleCctpSponsoredAuthorizationIntent("Mainnet", OWNER, { ...options, fetchImpl }),
+				() => saveCctpSponsoredAuthorizationIntent(input, options),
+				() => removeCctpSponsoredAuthorizationIntent("Mainnet", OWNER, AUTH_NONCE, options),
+			]) {
+				const result = Promise.resolve().then<unknown>(operation);
+				await expect(result).rejects.toBeInstanceOf(CctpDepositTrackingPersistenceError);
+				await expect(result).rejects.toMatchObject({
+					name: "CctpAuthorizationIntentUnreadableError",
+					message: expect.stringContaining("cannot be trusted"),
+				});
+				expect(storage.getItem(key)).toBe(serialized);
+				expect(fetchImpl).not.toHaveBeenCalled();
+			}
+		},
+	);
 
+	it("keeps the storage error when reading the intent throws", () => {
+		const storage = new MemoryStorage();
+		const cause = new Error("storage unavailable");
 		vi.spyOn(storage, "getItem").mockImplementation(() => {
-			throw new Error("storage unavailable");
+			throw cause;
 		});
 		expect(() => readCctpSponsoredAuthorizationIntent("Mainnet", OWNER, { storage, nowMs: NOW_MS })).toThrow(
-			CctpDepositTrackingPersistenceError,
+			expect.objectContaining({ name: "CctpDepositTrackingPersistenceError", cause }),
 		);
 	});
 

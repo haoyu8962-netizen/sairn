@@ -180,18 +180,24 @@ function toMarketRow(market: ListMarket): MarketRow {
 	return { ...base, kind: "perp", maxLeverage: market.maxLeverage ?? 3 } as unknown as MarketRow;
 }
 
+function countSheetCloseRequest(open: boolean) {
+	if (open) return;
+	const requests = Number(document.documentElement.dataset.sheetCloseRequests ?? "0");
+	document.documentElement.dataset.sheetCloseRequests = String(requests + 1);
+}
+
 function SheetFixture() {
 	return (
 		<div data-slot="fixture-page" className="flex min-h-dvh flex-col bg-background">
 			<header data-slot="fixture-page-header" className="h-12 shrink-0 bg-error" />
 			<main className="flex-1" />
 			<nav data-slot="fixture-page-nav" className="h-14 shrink-0 bg-warning" />
-			<Drawer side="bottom" modal="trap-focus" open>
+			<Drawer side="bottom" modal="trap-focus" open onOpenChange={countSheetCloseRequest}>
 				<TokenSelectorPopup
 					selectedMarket={undefined}
 					onValueChange={() => undefined}
 					open
-					onOpenChange={() => undefined}
+					onOpenChange={countSheetCloseRequest}
 					mobile
 					headingId="fixture-selector-heading"
 				/>

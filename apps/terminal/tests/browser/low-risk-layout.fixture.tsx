@@ -47,6 +47,11 @@ const HISTORY = Array.from(
 	(_, index) => [HISTORY_START + index * DAY_MS, String(10_000 + index * 125 - (index % 4) * 310)] as [number, string],
 );
 
+const SHORT_HISTORY = Array.from(
+	{ length: 9 },
+	(_, index) => [HISTORY_START + index * 3 * 3_600_000, String(index * 1_125_000)] as [number, string],
+);
+
 function Terminal() {
 	return (
 		<div className="flex h-dvh flex-col bg-background">
@@ -90,16 +95,18 @@ function PaginationScenario() {
 function Scenario() {
 	if (scenario === "pnl") return <PositionPnlShareModal position={SHARE_POSITION} onOpenChange={() => undefined} />;
 	if (scenario === "pagination") return <PaginationScenario />;
-	if (scenario === "chart") {
+	if (scenario === "chart" || scenario === "chart-short") {
+		const history = scenario === "chart" ? HISTORY : SHORT_HISTORY;
 		return (
 			<div className="flex flex-col gap-4 p-4">
 				<PortfolioPerformanceChart
-					accountValueHistory={HISTORY}
-					pnlHistory={HISTORY}
-					perpsPnlHistory={HISTORY}
+					accountValueHistory={history}
+					pnlHistory={history}
+					perpsPnlHistory={history}
 					isLoading={false}
 					isUnavailable={false}
 					hasConfirmedHistory
+					period="month"
 					onRetry={() => undefined}
 				/>
 				<button type="button" data-fixture-after="">

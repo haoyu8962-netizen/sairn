@@ -6662,8 +6662,8 @@ msgid "Portfolio account scope"
 msgstr "نطاق حساب المحفظة الاستثمارية"
 
 #: src/components/portfolio/portfolio-performance-chart.tsx
-msgid "Portfolio history"
-msgstr "سجل المحفظة الاستثمارية"
+#~ msgid "Portfolio history"
+#~ msgstr "سجل المحفظة الاستثمارية"
 
 #: src/components/portfolio/portfolio-performance-chart.tsx
 msgid "Portfolio history chart"
@@ -9966,6 +9966,10 @@ msgstr "لا يستطيع هذا المتصفح تنسيق اتصال التدا
 #: src/lib/errors/action-error.ts
 msgid "This browser could not coordinate the request safely across tabs. Close other tabs and try again."
 msgstr "تعذّر على هذا المتصفح تنسيق الطلب بأمان بين علامات التبويب. أغلق علامات التبويب الأخرى ثم حاول مرة أخرى."
+
+#: src/lib/errors/action-error.ts
+msgid "This browser could not read the deposit recovery data. No new deposit transaction was signed or sent. Contact support."
+msgstr "تعذّر على هذا المتصفح قراءة بيانات استعادة الإيداع. لم يتم توقيع أي معاملة إيداع جديدة أو إرسالها. تواصل مع الدعم."
 
 #: src/lib/errors/action-error.ts
 msgid "This browser could not store deposit recovery data, so this deposit was not submitted. Allow site storage, then try again."

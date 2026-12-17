@@ -295,11 +295,25 @@ fee, and no unresolved earlier submission. Inside an exclusive browser lock it
 refreshes the native-USDC balance and submits that full refreshed amount through
 `useDeposit` with `executionScope: "automatic"`. The execution boundary retains
 fresh route, geo, legal, exact-owner, fee, allowance, amount-limit, chain and
-paymaster checks. An attempt that fails before any authorization reaches the bundler (no
-transaction hash, no unresolved authorization intent, no unknown outcome) is
-retried with the host's backoff; an authorization that was signed but never
-handed to the bundler is simply superseded by the next one, and a submission
-that may have reached the bundler is never repeated automatically. Manual Mainnet sponsored callers still need exact reviewed
+paymaster checks.
+
+Before calling `deposit()`, the host retries if acquiring the browser lock or
+checking an earlier authorization throws, or if the locked balance read fails
+or a newer poll supersedes it. For the same network, owner and balance, it waits
+30, 60 and 120 seconds, then 240 seconds between attempts. A quote refresh
+cannot shorten that wait. A changed eligible balance can start immediately.
+If eligibility lapses because the balance drops below the minimum or the legal
+status or route changes, the host tries immediately when eligibility returns
+and restarts the backoff at 30 seconds.
+Each retry requests the lock again and repeats the authorization, balance and
+legal checks.
+
+Once `deposit()` is called, only its execution state can trigger a retry, even
+if the call throws. A failure with no transaction hash, no unresolved
+authorization intent and no unknown outcome uses the same backoff. The next
+authorization supersedes one that was signed but never handed to the bundler.
+A submission that may have reached the bundler is never repeated automatically.
+Manual Mainnet sponsored callers still need exact reviewed
 balance and fee values; automatic deposits do not require a synthetic UI review,
 but the submitted full balance is treated as the locked value: the execution
 boundary re-reads the native-USDC balance inside the funds-action lock before
@@ -507,6 +521,49 @@ recovery item at this state so a completed automatic deposit cannot block the
 next deposit. The modal uses the same query key, so opening it does not create a
 second network request for the same recovery record.
 
+### Unreadable intent
+
+If the stored intent fails JSON parsing or validation (including missing or
+extra fields and unknown versions), the terminal keeps the original value and
+treats the authorization as unresolved. Neither the nonce nor `validBefore`
+can be trusted. Discarding the intent could allow a second signature while
+the first authorization can still execute. This differs deliberately from a
+malformed source-hash tracking record, which the reader discards on error.
+The intent guards signing even when no source hash exists.
+
+The block applies to the same browser storage, environment and owner. It
+covers manual sponsored and external-wallet CCTP deposits and automatic
+deposits. It cannot prevent duplicates across devices or browser profiles.
+Manual deposits direct the user to support. Storage access failures keep the
+existing site-storage message. The automatic host silently rereads local
+storage on the [pre-deposit retry schedule](#sponsored-wallet-boundary)
+(first retry after 30 seconds), or about every 30 seconds when rechecking a
+failed submission without a hash. An unreadable intent triggers no Arbitrum
+lookup. Independent balance and fee polling can continue.
+
+Check the device clock before considering removal. If it falls more than five
+minutes behind the intent's creation time, even a valid intent temporarily
+fails validation. The next read succeeds automatically once the clock is
+within that tolerance.
+
+**Operator recovery requires independent evidence** that no authorization
+covered by the intent can still execute. For each possible authorization,
+verify a matching USDC `AuthorizationUsed(owner, authNonce)` event on the
+correct Arbitrum network using an independently established nonce, or prove
+that the chain timestamp has reached its expiry. For v1, a verified device
+timestamp used to construct the signed authorization plus one hour gives
+that expiry. A clock correction can make an hour from discovery too short.
+Pending transactions warrant investigation. An empty pending queue, an
+unrelated event for the owner or an apparent rejection proves nothing about
+expiry or consumption. Without conclusive evidence, preserve the block.
+Only after verification may an operator remove the single affected key
+`sairn:cctp-sponsored-authorization-intent:v1:<env>:<owner>` (both values
+lowercase). The application offers no override or timed cleanup.
+
+Future readers must support every previous intent version. An incompatible
+format needs a distinct key, and outstanding intents under older keys must
+still guard signing.
+
 ### Submission diagnostics and unknown outcomes
 
 Implemented locally on 2026-10-10, not released; the design was recorded before
@@ -562,7 +619,7 @@ the sponsored one (environment, exact owner, amount, authorization nonce and
 `validBefore`; never the signature or calldata), under the funds-action lock,
 after every pre-broadcast check and immediately before `writeContract`. The
 storage key keeps its historical `sponsored-authorization-intent` name; it
-covers both modes, and any intent of the owner blocks a new deposit of either
+covers both modes, and a readable unresolved intent blocks a new deposit of either
 mode with the existing "previous deposit authorization is still active" message.
 If the intent cannot be written, nothing is broadcast. The intent is removed only
 on these facts:

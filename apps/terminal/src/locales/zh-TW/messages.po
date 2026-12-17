@@ -5874,8 +5874,8 @@ msgid "Portfolio account scope"
 msgstr "投資組合帳戶範圍"
 
 #: src/components/portfolio/portfolio-performance-chart.tsx
-msgid "Portfolio history"
-msgstr "投資組合紀錄"
+#~ msgid "Portfolio history"
+#~ msgstr "投資組合紀錄"
 
 #: src/components/portfolio/portfolio-performance-chart.tsx
 msgid "Portfolio history chart"
@@ -8752,6 +8752,10 @@ msgstr "此瀏覽器無法安全協調跨分頁的交易連線。請使用受支
 #: src/lib/errors/action-error.ts
 msgid "This browser could not coordinate the request safely across tabs. Close other tabs and try again."
 msgstr "此瀏覽器無法安全協調跨分頁的請求。請關閉其他分頁後再試。"
+
+#: src/lib/errors/action-error.ts
+msgid "This browser could not read the deposit recovery data. No new deposit transaction was signed or sent. Contact support."
+msgstr "此瀏覽器無法讀取存入復原資料。本次未簽署或送出新的存入交易。請聯絡支援團隊。"
 
 #: src/lib/errors/action-error.ts
 msgid "This browser could not store deposit recovery data, so this deposit was not submitted. Allow site storage, then try again."
