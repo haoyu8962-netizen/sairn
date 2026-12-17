@@ -51,6 +51,13 @@ interface FillSummary {
 	fillsSize: string | null;
 }
 
+/**
+ * The exchange's "unknown order" is not "never sent": the page may have handed the order over a moment ago, or not know
+ * its outcome, and a redrafted order has a new ID that nothing would match with the first.
+ */
+const NO_DRAFT_RECORD =
+	"The exchange has no record of this draft ID for this account and network right now. That does not prove nothing was submitted: the user may not have confirmed it, may have confirmed it from another account, or the order may still be on its way. Ask the user what Sairn shows and check again in a little while. Do not draft the same order again because of this answer alone.";
+
 const NO_FILLS: FillSummary = { averagePrice: null, fees: [], fillsComplete: true, fillsSize: null };
 
 interface SeenFills {
@@ -134,7 +141,7 @@ export const getOrderStatus: ToolDefinition = {
 	name: "get_order_status",
 	title: "Check an order",
 	description:
-		"Look up one order by the draftId draft_order returned, a client order ID (0x + 32 hex digits) or an exchange order number. States: not_submitted, waiting_for_trigger, resting, partially_filled, filled, canceled, rejected, unknown. Report a fill only when this tool says so.",
+		"Look up one order by the draftId draft_order returned, a client order ID (0x + 32 hex digits) or an exchange order number. States: waiting_for_trigger, resting, partially_filled, filled, canceled, rejected, unknown. unknown with no record does not prove that nothing was submitted. Report a fill only when this tool says so.",
 	inputSchema: objectArguments(
 		{
 			account: ACCOUNT_ARGUMENT,
@@ -187,7 +194,7 @@ export const getOrderStatus: ToolDefinition = {
 		if (!answer.found) {
 			return {
 				...base,
-				status: kind === "draft" ? "not_submitted" : "unknown",
+				status: "unknown",
 				working: null,
 				exchangeStatus: null,
 				statusTime: null,
@@ -211,8 +218,8 @@ export const getOrderStatus: ToolDefinition = {
 				fillsSize: null,
 				note:
 					kind === "draft"
-						? "This account has no order with this draft ID: it was not confirmed yet, the link expired, or it was placed from another account."
-						: "This account has no order with this ID on this network.",
+						? NO_DRAFT_RECORD
+						: "The exchange has no record of this ID for this account and network right now.",
 			};
 		}
 		const book = await context.markets.book(context.scope);

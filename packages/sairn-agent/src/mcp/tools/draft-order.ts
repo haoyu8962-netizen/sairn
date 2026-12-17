@@ -168,8 +168,12 @@ interface Estimate {
 	notional: string;
 	averagePrice: string;
 	worstPrice: string;
+	worstPriceBasis: string;
 	fee: string;
 }
+
+/** The link carries no slippage: the page uses the user's own setting, so a market draft's bound is only an example. */
+const MARKET_WORST_PRICE_BASIS = `Estimated with Sairn's default ${DEFAULT_MARKET_ORDER_SLIPPAGE_PERCENT}% slippage and the current price. The user's own slippage setting may differ; the worst price shown in Sairn's confirmation is the one that applies.`;
 
 /** Estimates for the summary, from the same reference prices the checks used. They are labelled as estimates. */
 function estimate(args: DraftArguments, check: DraftCheckInput, prices: MarketPrices): Estimate {
@@ -196,6 +200,7 @@ function estimate(args: DraftArguments, check: DraftCheckInput, prices: MarketPr
 		notional: notional.round(2, Big.roundHalfUp).toFixed(),
 		averagePrice,
 		worstPrice,
+		worstPriceBasis: args.type === "limit" ? "The limit price." : MARKET_WORST_PRICE_BASIS,
 		fee: notional.times(rate).round(4, Big.roundUp).toFixed(),
 	};
 }
@@ -233,7 +238,8 @@ function warnings(args: DraftArguments, prices: MarketPrices, result: Estimate, 
 	}
 	if (args.type === "market") {
 		list.push(
-			`A market order may fill at any price between the current price and the worst price ${result.worstPrice}; the average price estimate ignores order book depth.`,
+			`The worst price ${result.worstPrice} is an estimate at Sairn's default ${DEFAULT_MARKET_ORDER_SLIPPAGE_PERCENT}% slippage. The user's own slippage setting may allow a worse one; the worst price shown in Sairn's confirmation is the one that applies.`,
+			"The average price estimate ignores order book depth.",
 		);
 	}
 	if (args.type === "limit") list.push(...limitWarnings(args, prices));
@@ -290,7 +296,10 @@ function verifyLink(
 function summarize(args: DraftArguments, market: MarketEntry, result: Estimate): string {
 	const kind = market.kind === "perp" ? "perpetual" : "spot";
 	const amount = args.size !== undefined ? `${result.size} ${market.base}` : `${args.notional} USDC of ${market.base}`;
-	const price = args.type === "limit" ? `limit ${args.limitPrice}` : `market, worst price ${result.worstPrice}`;
+	const price =
+		args.type === "limit"
+			? `limit ${args.limitPrice}`
+			: `market, estimated worst price ${result.worstPrice} at Sairn's default ${DEFAULT_MARKET_ORDER_SLIPPAGE_PERCENT}% slippage (the confirmation in Sairn shows the price that applies)`;
 	const extras = [
 		args.reduceOnly ? "reduce only" : null,
 		args.takeProfitPrice ? `take profit ${args.takeProfitPrice}` : null,
@@ -350,6 +359,7 @@ export const draftOrder: ToolDefinition = {
 			notionalUsdc: S.decimal,
 			averagePrice: S.decimal,
 			worstPrice: S.decimal,
+			worstPriceBasis: S.string,
 			feeUsdc: S.decimal,
 			feeBasis: S.string,
 		}),
@@ -429,6 +439,7 @@ export const draftOrder: ToolDefinition = {
 				notionalUsdc: result.notional,
 				averagePrice: result.averagePrice,
 				worstPrice: result.worstPrice,
+				worstPriceBasis: result.worstPriceBasis,
 				feeUsdc: result.fee,
 				feeBasis:
 					"Base exchange fee rate before any builder fee or discount; ALO orders use the maker rate, others the taker rate.",

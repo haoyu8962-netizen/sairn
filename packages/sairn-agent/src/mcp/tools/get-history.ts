@@ -287,7 +287,7 @@ const orderSchema = S.object({
 	orderType: S.nullableString,
 	status: S.nullableString,
 	untrustedText: S.nullableString,
-	state: S.enumOf(ORDER_STATES.filter((state) => state !== "not_submitted")),
+	state: S.enumOf(ORDER_STATES),
 	size: S.decimal,
 	filledSize: S.nullableDecimal,
 	limitPrice: S.decimal,

@@ -2,7 +2,6 @@ import Big from "big.js";
 import type { HistoricalOrder, OrderStatus } from "./upstream.ts";
 
 export const ORDER_STATES = [
-	"not_submitted",
 	"waiting_for_trigger",
 	"resting",
 	"partially_filled",
@@ -14,7 +13,7 @@ export const ORDER_STATES = [
 export type OrderState = (typeof ORDER_STATES)[number];
 
 export interface OrderProgress {
-	state: Exclude<OrderState, "not_submitted">;
+	state: OrderState;
 	/** `origSz − sz`; null whenever the state is unknown. */
 	filledSize: string | null;
 	/**

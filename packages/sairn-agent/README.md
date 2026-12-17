@@ -10,7 +10,7 @@ The seven read-and-draft MCP tools of Sairn for Agents, stage 1 (plan §14; [ADR
 | `get_account` | `userAbstraction`, `clearinghouseState`, `spotClearinghouseState`, `frontendOpenOrders` | Account mode, equity and its basis, available USDC, spot balances, main-DEX perp positions with liquidation distance, open orders (100 each, `omitted` counts the rest) |
 | `get_history` | `userFills`, `userFunding`, `historicalOrders` | Fills, funding payments or past orders (by the time they were placed), newest first, 200 per call, `nextCursor` (funding's carries the first page's window); `source` marks AI order IDs |
 | `draft_order` | the market lists | `draftId`, a summary that says the order is not submitted, `confirmUrl`, expiry, estimates and warnings |
-| `get_order_status` | `orderStatus`, `userFills` | `not_submitted`, `waiting_for_trigger`, `resting`, `partially_filled`, `filled`, `canceled`, `rejected` or `unknown`; the average price and fees only when the fills cover the filled size |
+| `get_order_status` | `orderStatus`, `userFills` | `waiting_for_trigger`, `resting`, `partially_filled`, `filled`, `canceled`, `rejected` or `unknown` (also when the exchange has no record of the ID, which does not prove that nothing was submitted); the average price and fees only when the fills cover the filled size |
 
 ## Boundaries
 
@@ -36,7 +36,7 @@ Every `/info` answer is checked for meaning before it is used (`upstream.ts`): i
 
 ### Draft estimates
 
-`draft_order` checks the draft with `@sairn/hl-core/draft-check` against mark and mid prices read for the call (at most one second old) and maps the issues to error codes, each with an English message and, where one exists, a valid example. Estimates are labelled: market orders use the mid (or the mark) for the average and the 2.5% slippage price as the worst price; the fee uses the order form's base taker rate (maker for ALO) and leaves out the builder fee and any discount.
+`draft_order` checks the draft with `@sairn/hl-core/draft-check` against mark and mid prices read for the call (at most one second old) and maps the issues to error codes, each with an English message and, where one exists, a valid example. Estimates are labelled: market orders use the mid (or the mark) for the average and the price at Sairn's default 2.5% slippage as the worst price, which the summary, the warnings and `worstPriceBasis` say is not the bound that applies: the link carries no slippage, the page uses the user's own setting, and its confirmation shows the real one; the fee uses the order form's base taker rate (maker for ALO) and leaves out the builder fee and any discount.
 
 ## Local server
 

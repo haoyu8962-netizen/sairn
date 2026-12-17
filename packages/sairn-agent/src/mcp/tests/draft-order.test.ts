@@ -1,5 +1,6 @@
 import { buildMarketDirectory } from "@sairn/hl-core/market-ids";
 import { decodeOrderFragment, matchDraftMarket, ORDER_LINK_PATH } from "@sairn/hl-core/order-link";
+import { getFrontendMarketOrderPrice } from "@sairn/hl-core/rounding";
 import { describe, expect, test } from "vitest";
 import {
 	ACCOUNT,
@@ -111,6 +112,27 @@ describe("draft_order", () => {
 		const warnings = structured?.warnings as string[];
 		expect(warnings.some((warning) => warning.includes("timeInForce was ignored"))).toBe(true);
 		expect(warnings.some((warning) => warning.includes("No account was given"))).toBe(true);
+		await session.close();
+	});
+
+	test("a market draft never presents its default-slippage price as the bound the page applies", async () => {
+		const session = await connect();
+		const args = { market: "perp:BTC", side: "buy", type: "market", size: "0.001" };
+		const { structured } = await callOk(session, "draft_order", args);
+		const estimate = structured?.estimate as { worstPrice: string; worstPriceBasis: string };
+		const pageBound = (slippageBps: string) =>
+			getFrontendMarketOrderPrice({ assetId: 0, side: "buy", szDecimals: 5, markPx: "95001", slippageBps });
+		expect(estimate.worstPrice).toBe(pageBound("250"));
+		expect(Number(pageBound("500"))).toBeGreaterThan(Number(estimate.worstPrice));
+		expect(estimate.worstPriceBasis).toContain("default 2.5% slippage");
+		expect(estimate.worstPriceBasis).toContain("The user's own slippage setting may differ");
+		expect(String(structured?.summary)).toContain(
+			`estimated worst price ${estimate.worstPrice} at Sairn's default 2.5% slippage`,
+		);
+		const warning = (structured?.warnings as string[]).find((line) => line.includes(estimate.worstPrice));
+		expect(warning).toContain("The user's own slippage setting may allow a worse one");
+		const limit = await callOk(session, "draft_order", { ...args, type: "limit", limitPrice: "94000" });
+		expect(limit.structured?.estimate).toMatchObject({ worstPrice: "94000", worstPriceBasis: "The limit price." });
 		await session.close();
 	});
 

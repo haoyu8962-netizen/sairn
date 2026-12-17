@@ -387,13 +387,16 @@ describe("get_history", () => {
 });
 
 describe("get_order_status", () => {
-	test("a draft ID that was never placed is not_submitted; any other unknown ID is unknown", async () => {
+	test("an ID the exchange has no record of is unknown, and a draft is never said to be not submitted", async () => {
 		const session = await connect();
 		const draft = await callOk(session, "get_order_status", {
 			account: ACCOUNT,
 			id: "0x53410100aaaaaaaaaaaaaaaaaaaaaaaa",
 		});
-		expect(draft.structured).toMatchObject({ status: "not_submitted", idKind: "draft" });
+		expect(draft.structured).toMatchObject({ status: "unknown", idKind: "draft", filledSize: null });
+		expect(draft.structured?.note).toContain("does not prove nothing was submitted");
+		expect(draft.structured?.note).toContain("Do not draft the same order again because of this answer alone.");
+		expect(JSON.stringify(draft.structured)).not.toContain("not_submitted");
 		const oid = await callOk(session, "get_order_status", { account: ACCOUNT, id: "123" });
 		expect(oid.structured).toMatchObject({ status: "unknown", idKind: "oid" });
 		expect(session.info.requests.at(-1)?.body).toEqual({ type: "orderStatus", user: ACCOUNT, oid: 123 });
