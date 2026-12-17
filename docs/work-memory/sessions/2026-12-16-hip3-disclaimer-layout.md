@@ -13,7 +13,7 @@
     "title": "品牌动效分支搁置原因与缺陷"
   },
   "baseCommit": "4664b589705efd745ab3102791fc90010f7d81c4",
-  "commits": [],
+  "commits": ["e36143b05", "da31df6f8"],
   "sources": [
     { "url": "https://github.com/haoyu8962-netizen/sairn/issues/100" },
     { "path": "apps/terminal/src/components/trade/components/hip3-deployer-disclaimer.tsx" },
@@ -51,3 +51,11 @@
 ## 后续与替代关系
 
 本次只涉及声明的呈现。未修改接受记录、版本、翻译、勾选及出口逻辑，也未操作真实账户。保留短屏整窗滚动。四个常驻布局用例聚焦交易页长出口文案，无文档分支的下划线有单测覆盖，勾选后的几何稳定性由本次补测验证。验收后只补充文档和本记录，未改代码或测试，未进行第二轮验收。
+
+### 2026-12-17 合入前补记
+
+Issue #100 在 2026-12-16 按本地验收结果关闭，当时修复只在本地分支，没有推送，也没有进入 `main`。2026-12-17 整理未提交的分支时发现这一点，运营方同意推送并开 PR，合并另行批准。
+
+`da31df6f8` 把 `origin/main` 的 `35009f493` 并入本分支。基线之后的 30 个提交没有改过这个组件、它的单测、夹具、浏览器用例和归属文档，唯一的冲突在 `CHANGELOG.md`，两边条目都保留。产品代码与 `e36143b05` 相同。
+
+推送前在与 `da31df6f8` 内容相同的试合并树上复跑：`pnpm --filter @sairn/terminal test --maxWorkers=4` 通过 14,362 项、跳过 1 项，平仓浏览器套件（`CI=1`，本机 Chromium）通过 85 项，终端类型检查与 `pnpm memory:check` 通过。没有重做 WebKit、14 种语言 × 10 个视口的补测，也没有真机或真实账户操作。
