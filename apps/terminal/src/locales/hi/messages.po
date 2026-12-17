@@ -634,7 +634,7 @@ msgstr "{displayName} के लिए TP/SL जोड़ें"
 msgid "Adding margin lowers effective leverage and moves the liquidation price farther away."
 msgstr "मार्जिन जोड़ने से प्रभावी लीवरेज कम होता है और लिक्विडेशन मूल्य दूर जाता है।"
 
-#: src/components/api-wallet/api-wallet-copy-button.tsx
+#: src/components/ui/copy-value-button.tsx
 msgid "Address copied"
 msgstr "पता कॉपी हो गया"
 
@@ -2454,11 +2454,11 @@ msgstr "कॉन्ट्रैक्ट"
 #~ msgid "Cookie Policy"
 #~ msgstr "कुकी नीति"
 
-#: src/components/api-wallet/api-wallet-copy-button.tsx
 #: src/components/trade/market-overview.tsx
 #: src/components/trade/mobile/mobile-market-bar.tsx
 #: src/components/trade/positions/position-pnl-share-modal.tsx
 #: src/components/trade/tradebox/deposit/funding-address-card.tsx
+#: src/components/ui/copy-value-button.tsx
 msgid "Copied"
 msgstr "कॉपी हो गया"
 
@@ -2470,8 +2470,8 @@ msgstr "क्लिपबोर्ड पर कॉपी हो गया"
 msgid "Copied!"
 msgstr "कॉपी हो गया!"
 
-#: src/components/api-wallet/api-wallet-copy-button.tsx
 #: src/components/trade/components/global-settings-modal.tsx
+#: src/components/ui/copy-value-button.tsx
 msgid "Copy"
 msgstr "कॉपी करें"
 
@@ -2480,7 +2480,7 @@ msgstr "कॉपी करें"
 msgid "Copy a link that opens the {0} market"
 msgstr "ऐसा लिंक कॉपी करें जो {0} मार्केट खोलता है"
 
-#: src/components/api-wallet/api-wallet-copy-button.tsx
+#: src/components/ui/copy-value-button.tsx
 msgid "Copy address"
 msgstr "पता कॉपी करें"
 

@@ -570,7 +570,7 @@ msgstr "Thêm TP/SL cho {displayName}"
 msgid "Adding margin lowers effective leverage and moves the liquidation price farther away."
 msgstr "Thêm ký quỹ giúp giảm đòn bẩy thực tế và đẩy giá thanh lý ra xa hơn."
 
-#: src/components/api-wallet/api-wallet-copy-button.tsx
+#: src/components/ui/copy-value-button.tsx
 msgid "Address copied"
 msgstr "Đã sao chép địa chỉ"
 
@@ -2189,11 +2189,11 @@ msgstr "Tiếp tục sẽ chuyển thao tác công khai đã xác minh này sang
 msgid "Contract"
 msgstr "Hợp đồng"
 
-#: src/components/api-wallet/api-wallet-copy-button.tsx
 #: src/components/trade/market-overview.tsx
 #: src/components/trade/mobile/mobile-market-bar.tsx
 #: src/components/trade/positions/position-pnl-share-modal.tsx
 #: src/components/trade/tradebox/deposit/funding-address-card.tsx
+#: src/components/ui/copy-value-button.tsx
 msgid "Copied"
 msgstr "Đã sao chép"
 
@@ -2205,8 +2205,8 @@ msgstr "Đã sao chép vào khay nhớ tạm"
 msgid "Copied!"
 msgstr "Đã sao chép!"
 
-#: src/components/api-wallet/api-wallet-copy-button.tsx
 #: src/components/trade/components/global-settings-modal.tsx
+#: src/components/ui/copy-value-button.tsx
 msgid "Copy"
 msgstr "Sao chép"
 
@@ -2215,7 +2215,7 @@ msgstr "Sao chép"
 msgid "Copy a link that opens the {0} market"
 msgstr "Sao chép liên kết mở thị trường {0}"
 
-#: src/components/api-wallet/api-wallet-copy-button.tsx
+#: src/components/ui/copy-value-button.tsx
 msgid "Copy address"
 msgstr "Sao chép địa chỉ"
 

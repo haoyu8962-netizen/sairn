@@ -12,7 +12,7 @@ interface Props {
 	describedBy?: string;
 }
 
-export function ApiWalletCopyButton({ value, appearance = "text", stopPropagation = false, describedBy }: Props) {
+export function CopyValueButton({ value, appearance = "text", stopPropagation = false, describedBy }: Props) {
 	const { t } = useLingui();
 	const { copiedValue, copy } = useCopyToClipboard();
 	const copied = copiedValue === value;

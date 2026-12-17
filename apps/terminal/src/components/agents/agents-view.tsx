@@ -3,8 +3,8 @@ import { msg } from "@lingui/core/macro";
 import { Trans, useLingui } from "@lingui/react/macro";
 import { CaretDownIcon } from "@phosphor-icons/react";
 import { useId } from "react";
-import { ApiWalletCopyButton } from "@/components/api-wallet/api-wallet-copy-button";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
+import { CopyValueButton } from "@/components/ui/copy-value-button";
 import { TOUCH_PRESS_CLASS } from "@/components/ui/touch-press";
 import { BRAND_NAME } from "@/config/brand";
 import type { PublicNetwork } from "@/config/public-origins";
@@ -161,7 +161,7 @@ function PromptRow({ text }: { text: string }) {
 			<p id={id} className="min-w-0 text-2sm text-fg">
 				{text}
 			</p>
-			<ApiWalletCopyButton value={text} describedBy={id} />
+			<CopyValueButton value={text} describedBy={id} />
 		</li>
 	);
 }

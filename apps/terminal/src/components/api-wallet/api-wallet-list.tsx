@@ -2,10 +2,10 @@ import { Trans, useLingui } from "@lingui/react/macro";
 import { ArrowDownIcon, ArrowUpIcon, KeyIcon, WalletIcon } from "@phosphor-icons/react";
 import { Badge, Button, Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@sairn/ui";
 import { useId, useState } from "react";
+import { CopyValueButton } from "@/components/ui/copy-value-button";
 import { useIsMobile } from "@/hooks/use-mobile";
 import { cn } from "@/lib/cn";
 import { shortenAddress } from "@/lib/format";
-import { ApiWalletCopyButton } from "./api-wallet-copy-button";
 import type { ApiWalletAgentStatus, ApiWalletAgentView, ApiWalletListState } from "./api-wallet-view";
 
 interface Props {
@@ -202,7 +202,7 @@ function DesktopAgentTable({
 									>
 										<bdi dir="ltr">{agent.address}</bdi>
 									</span>
-									<ApiWalletCopyButton value={agent.address} stopPropagation />
+									<CopyValueButton value={agent.address} stopPropagation />
 								</div>
 							</TableCell>
 							<TableCell size="dense">
@@ -258,7 +258,7 @@ function MobileAgentCards({ agents, listState, canRemove, onRemove, onRetry }: P
 						>
 							<bdi dir="ltr">{shortenAddress(agent.address, 6, 4)}</bdi>
 						</span>
-						<ApiWalletCopyButton value={agent.address} />
+						<CopyValueButton value={agent.address} />
 					</div>
 					<div className="flex items-end justify-between gap-3">
 						<div className="min-w-0">

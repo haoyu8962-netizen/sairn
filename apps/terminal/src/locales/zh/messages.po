@@ -634,7 +634,7 @@ msgstr "添加 {displayName} 止盈止损"
 msgid "Adding margin lowers effective leverage and moves the liquidation price farther away."
 msgstr "增加保证金会降低实际杠杆，并使强平价格远离当前价格。"
 
-#: src/components/api-wallet/api-wallet-copy-button.tsx
+#: src/components/ui/copy-value-button.tsx
 msgid "Address copied"
 msgstr "地址已复制"
 
@@ -2454,11 +2454,11 @@ msgstr "合约"
 #~ msgid "Cookie Policy"
 #~ msgstr "Cookie 政策"
 
-#: src/components/api-wallet/api-wallet-copy-button.tsx
 #: src/components/trade/market-overview.tsx
 #: src/components/trade/mobile/mobile-market-bar.tsx
 #: src/components/trade/positions/position-pnl-share-modal.tsx
 #: src/components/trade/tradebox/deposit/funding-address-card.tsx
+#: src/components/ui/copy-value-button.tsx
 msgid "Copied"
 msgstr "已复制"
 
@@ -2470,8 +2470,8 @@ msgstr "已复制到剪贴板"
 msgid "Copied!"
 msgstr "已复制！"
 
-#: src/components/api-wallet/api-wallet-copy-button.tsx
 #: src/components/trade/components/global-settings-modal.tsx
+#: src/components/ui/copy-value-button.tsx
 msgid "Copy"
 msgstr "复制"
 
@@ -2480,7 +2480,7 @@ msgstr "复制"
 msgid "Copy a link that opens the {0} market"
 msgstr "复制打开 {0} 市场的链接"
 
-#: src/components/api-wallet/api-wallet-copy-button.tsx
+#: src/components/ui/copy-value-button.tsx
 msgid "Copy address"
 msgstr "复制地址"
 

@@ -1,7 +1,7 @@
 import { Trans, useLingui } from "@lingui/react/macro";
 import { RadioGroup, RadioGroupItem } from "@sairn/ui";
 import { useId, useState } from "react";
-import { ApiWalletCopyButton } from "@/components/api-wallet/api-wallet-copy-button";
+import { CopyValueButton } from "@/components/ui/copy-value-button";
 import {
 	type AgentClientConfig,
 	type AgentClientId,
@@ -49,7 +49,7 @@ export function AgentsClientSetup({ network, clients }: Props) {
 					<p className="text-xs text-fg-muted">
 						{selected.setup.kind === "command" ? <Trans>Command</Trans> : <Trans>Connection address</Trans>}
 					</p>
-					<ApiWalletCopyButton value={value} describedBy={valueId} />
+					<CopyValueButton value={value} describedBy={valueId} />
 				</div>
 				<code
 					id={valueId}

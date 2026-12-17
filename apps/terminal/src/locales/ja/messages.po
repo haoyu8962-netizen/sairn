@@ -578,7 +578,7 @@ msgstr "{displayName} の TP/SL を追加"
 msgid "Adding margin lowers effective leverage and moves the liquidation price farther away."
 msgstr "証拠金を追加すると実効レバレッジが下がり、清算価格が遠ざかります。"
 
-#: src/components/api-wallet/api-wallet-copy-button.tsx
+#: src/components/ui/copy-value-button.tsx
 msgid "Address copied"
 msgstr "アドレスをコピーしました"
 
@@ -2213,11 +2213,11 @@ msgstr "続行すると、確認済みの公開操作を共通の資金操作フ
 msgid "Contract"
 msgstr "コントラクト"
 
-#: src/components/api-wallet/api-wallet-copy-button.tsx
 #: src/components/trade/market-overview.tsx
 #: src/components/trade/mobile/mobile-market-bar.tsx
 #: src/components/trade/positions/position-pnl-share-modal.tsx
 #: src/components/trade/tradebox/deposit/funding-address-card.tsx
+#: src/components/ui/copy-value-button.tsx
 msgid "Copied"
 msgstr "コピー済み"
 
@@ -2229,8 +2229,8 @@ msgstr "クリップボードにコピーしました"
 msgid "Copied!"
 msgstr "コピーしました"
 
-#: src/components/api-wallet/api-wallet-copy-button.tsx
 #: src/components/trade/components/global-settings-modal.tsx
+#: src/components/ui/copy-value-button.tsx
 msgid "Copy"
 msgstr "コピー"
 
@@ -2239,7 +2239,7 @@ msgstr "コピー"
 msgid "Copy a link that opens the {0} market"
 msgstr "{0} 市場を開くリンクをコピー"
 
-#: src/components/api-wallet/api-wallet-copy-button.tsx
+#: src/components/ui/copy-value-button.tsx
 msgid "Copy address"
 msgstr "アドレスをコピー"
 

@@ -634,7 +634,7 @@ msgstr "Ajouter TP/SL pour {displayName}"
 msgid "Adding margin lowers effective leverage and moves the liquidation price farther away."
 msgstr "Ajouter de la marge réduit le levier effectif et éloigne le prix de liquidation."
 
-#: src/components/api-wallet/api-wallet-copy-button.tsx
+#: src/components/ui/copy-value-button.tsx
 msgid "Address copied"
 msgstr "Adresse copiée"
 
@@ -2454,11 +2454,11 @@ msgstr "Contrat"
 #~ msgid "Cookie Policy"
 #~ msgstr "Politique relative aux cookies"
 
-#: src/components/api-wallet/api-wallet-copy-button.tsx
 #: src/components/trade/market-overview.tsx
 #: src/components/trade/mobile/mobile-market-bar.tsx
 #: src/components/trade/positions/position-pnl-share-modal.tsx
 #: src/components/trade/tradebox/deposit/funding-address-card.tsx
+#: src/components/ui/copy-value-button.tsx
 msgid "Copied"
 msgstr "Copié"
 
@@ -2470,8 +2470,8 @@ msgstr "Copié dans le presse-papiers"
 msgid "Copied!"
 msgstr "Copié !"
 
-#: src/components/api-wallet/api-wallet-copy-button.tsx
 #: src/components/trade/components/global-settings-modal.tsx
+#: src/components/ui/copy-value-button.tsx
 msgid "Copy"
 msgstr "Copier"
 
@@ -2480,7 +2480,7 @@ msgstr "Copier"
 msgid "Copy a link that opens the {0} market"
 msgstr "Copier un lien qui ouvre le marché {0}"
 
-#: src/components/api-wallet/api-wallet-copy-button.tsx
+#: src/components/ui/copy-value-button.tsx
 msgid "Copy address"
 msgstr "Copier l’adresse"
 

@@ -570,7 +570,7 @@ msgstr "Adicionar TP/SL para {displayName}"
 msgid "Adding margin lowers effective leverage and moves the liquidation price farther away."
 msgstr "Adicionar margem reduz a alavancagem efetiva e afasta o preço de liquidação."
 
-#: src/components/api-wallet/api-wallet-copy-button.tsx
+#: src/components/ui/copy-value-button.tsx
 msgid "Address copied"
 msgstr "Endereço copiado"
 
@@ -2189,11 +2189,11 @@ msgstr "Continuar encaminha esta operação pública verificada para o fluxo com
 msgid "Contract"
 msgstr "Contrato"
 
-#: src/components/api-wallet/api-wallet-copy-button.tsx
 #: src/components/trade/market-overview.tsx
 #: src/components/trade/mobile/mobile-market-bar.tsx
 #: src/components/trade/positions/position-pnl-share-modal.tsx
 #: src/components/trade/tradebox/deposit/funding-address-card.tsx
+#: src/components/ui/copy-value-button.tsx
 msgid "Copied"
 msgstr "Copiado"
 
@@ -2205,8 +2205,8 @@ msgstr "Copiado para a área de transferência"
 msgid "Copied!"
 msgstr "Copiado!"
 
-#: src/components/api-wallet/api-wallet-copy-button.tsx
 #: src/components/trade/components/global-settings-modal.tsx
+#: src/components/ui/copy-value-button.tsx
 msgid "Copy"
 msgstr "Copiar"
 
@@ -2215,7 +2215,7 @@ msgstr "Copiar"
 msgid "Copy a link that opens the {0} market"
 msgstr "Copiar um link que abre o mercado {0}"
 
-#: src/components/api-wallet/api-wallet-copy-button.tsx
+#: src/components/ui/copy-value-button.tsx
 msgid "Copy address"
 msgstr "Copiar endereço"
 
