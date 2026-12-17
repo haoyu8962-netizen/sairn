@@ -11,6 +11,7 @@ import { useWalletSession } from "@/hooks/wallet/use-wallet-session";
 import {
 	type ActionFailure,
 	classifyActionErrorOr,
+	isExchangeRequestHandedToTransportError,
 	isExchangeRequestStoppedBeforeSending,
 	isWalletAccountMismatchError,
 	isWalletRejectionError,
@@ -128,13 +129,6 @@ export interface StakingActionErrorDecision {
 	reconcile: boolean;
 }
 
-const SENT_REQUEST_AMBIGUOUS_ERROR_NAMES = new Set([
-	"TransportError",
-	"HttpRequestError",
-	"WebSocketRequestError",
-	"ExchangeResponseUnverifiedError",
-]);
-
 export function classifyStakingActionError(error: unknown, sdkBoundaryPassed: boolean): StakingActionErrorKind {
 	if (error instanceof StakingActionPreflightError) return "preflight";
 	// Raised before the request reached the exchange, also after the SDK boundary (ADR 0053, 0058), or a signature
@@ -145,7 +139,7 @@ export function classifyStakingActionError(error: unknown, sdkBoundaryPassed: bo
 		return "apiError";
 	}
 	// The request was handed to the transport; a body that reads like a wallet rejection does not prove it did not run.
-	if (error instanceof Error && SENT_REQUEST_AMBIGUOUS_ERROR_NAMES.has(error.name)) return "unknown";
+	if (isExchangeRequestHandedToTransportError(error)) return "unknown";
 	if (isWalletRejectionError(error)) return "rejected";
 	return "unknown";
 }

@@ -8945,6 +8945,10 @@ msgid "This browser could not coordinate the request safely across tabs. Close o
 msgstr "このブラウザーでは、タブ間でリクエストを安全に調整できませんでした。他のタブを閉じて再試行してください。"
 
 #: src/lib/errors/action-error.ts
+msgid "This browser could not read the deposit recovery data. No new deposit transaction was signed or sent. Contact support."
+msgstr "このブラウザーでは入金の復旧データを読み取れませんでした。新たな入金取引への署名も送信も行われていません。サポートにお問い合わせください。"
+
+#: src/lib/errors/action-error.ts
 msgid "This browser could not store deposit recovery data, so this deposit was not submitted. Allow site storage, then try again."
 msgstr "このブラウザーに入金の復旧データを保存できなかったため、この入金は送信されていません。サイトのストレージを許可してから再試行してください。"
 

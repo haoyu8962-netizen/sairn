@@ -4,7 +4,13 @@ import { resolve } from "node:path";
 import { SDKError, UnknownError } from "@lifi/sdk";
 import { i18n, type Messages } from "@lingui/core";
 import { msg } from "@lingui/core/macro";
-import { AbstractWalletError, ApiRequestError, HttpRequestError } from "@nktkas/hyperliquid";
+import {
+	AbstractWalletError,
+	ApiRequestError,
+	HttpRequestError,
+	TransportError,
+	WebSocketRequestError,
+} from "@nktkas/hyperliquid";
 import { ExchangeResponseUnverifiedError } from "@sairn/hl-react/internal/exchange/action-acknowledgement";
 import {
 	BuilderFeeApprovalInProgressError,
@@ -21,7 +27,7 @@ import {
 import { LegalActionNotAllowedError } from "@sairn/hl-react/legal";
 import { AgentRegistrationPreExecutionGuardTimeoutError } from "@sairn/hl-react/signing/agent-registration-session";
 import { TradingAuthorizationIncompleteError } from "@sairn/hl-react/signing/use-trading-authorization";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { OrderBatchResolutionError } from "@/domain/trade/order-tracking";
 import {
 	classifyActionError,
@@ -31,6 +37,7 @@ import {
 	describeActionFailure,
 	exchangeActionFailure,
 	formatActionFailure,
+	isExchangeRequestHandedToTransportError,
 	isExchangeRequestInvalidatedError,
 	isExchangeRequestNotSentError,
 	isExchangeRequestStoppedBeforeSending,
@@ -44,6 +51,7 @@ import {
 import { formatTransferError } from "@/lib/errors/format";
 import { LocalizedActionError } from "@/lib/errors/localized-action-error";
 import { getNumberFormatters } from "@/lib/format";
+import { readCctpSponsoredAuthorizationIntent } from "@/lib/trade/cctp-deposit-tracking";
 import { fundsActionFeedbackCause } from "@/lib/trade/funds-action-feedback";
 import { describeOrderStatusReason, formatOrderChildError } from "@/lib/trade/order-status-reasons";
 import type { Translate } from "@/lib/translate";
@@ -588,6 +596,25 @@ describe("classifyActionError", () => {
 		expect(describeActionError(error, translate, getNumberFormatters())).toBe(expected);
 	});
 
+	it("directs the user to support for an unreadable intent instead of asking for storage access", () => {
+		const storage: Storage = {
+			getItem: () => "not-json",
+			length: 1,
+			key: vi.fn(),
+			setItem: vi.fn(),
+			removeItem: vi.fn(),
+			clear: vi.fn(),
+		};
+		expect.assertions(1);
+		try {
+			readCctpSponsoredAuthorizationIntent("Mainnet", "0x1111111111111111111111111111111111111111", { storage });
+		} catch (error) {
+			expect(describeActionError(error, translate, getNumberFormatters())).toBe(
+				"This browser could not read the deposit recovery data. No new deposit transaction was signed or sent. Contact support.",
+			);
+		}
+	});
+
 	it("uses stable hl-react and deposit error names instead of their English messages", () => {
 		const resetRequired = Object.assign(new Error("The previous trading connection cannot be resumed safely"), {
 			name: "AgentRegistrationResetRequiredError",
@@ -706,6 +733,25 @@ describe("isExchangeRequestNotSentError", () => {
 		expect(isExchangeRequestNotSentError(signingFailure(signingFailure(deadline)))).toBe(false);
 		expect(isExchangeRequestNotSentError(signingFailure(new Error("User rejected the request.")))).toBe(false);
 		expect(isExchangeRequestNotSentError("ExchangeActionDeadlineError")).toBe(false);
+	});
+});
+
+describe("isExchangeRequestHandedToTransportError", () => {
+	it.each([
+		new TransportError("lost response"),
+		new HttpRequestError({ detail: "User denied" }),
+		new WebSocketRequestError("lost response"),
+		new ExchangeResponseUnverifiedError("vaultTransfer"),
+	])("recognises $name by the outermost error name", (error) => {
+		expect(isExchangeRequestHandedToTransportError(error)).toBe(true);
+	});
+
+	it("ignores nested transport errors, definite exchange rejections and plain objects", () => {
+		const wrapped = new AbstractWalletError("Failed to sign", { cause: new TransportError("lost response") });
+		const api = new ApiRequestError({ status: "err", response: "User denied" }, "User denied");
+		expect(isExchangeRequestHandedToTransportError(wrapped)).toBe(false);
+		expect(isExchangeRequestHandedToTransportError(api)).toBe(false);
+		expect(isExchangeRequestHandedToTransportError({ name: "HttpRequestError" })).toBe(false);
 	});
 });
 

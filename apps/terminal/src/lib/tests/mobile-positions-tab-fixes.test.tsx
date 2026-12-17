@@ -159,7 +159,10 @@ vi.mock("@/components/trade/mobile/mobile-positions-view", () => ({
 }));
 vi.mock("@/components/trade/tradebox/account-mode-modal", () => ({ AccountModeModal: () => null }));
 vi.mock("@/components/portfolio/portfolio-overview", () => ({ PortfolioOverview: () => null }));
-vi.mock("@/lib/lazy", () => ({ createLazyComponent: () => () => null }));
+vi.mock("@/lib/lazy", async (importOriginal) => ({
+	...(await importOriginal<typeof import("@/lib/lazy")>()),
+	createLazyComponent: () => () => null,
+}));
 vi.mock("@/hooks/use-mobile", () => ({ useIsMobile: () => true }));
 vi.mock("@/hooks/trade/use-account-balances", () => ({
 	isSupportedAccountAbstraction: () => true,
@@ -404,9 +407,14 @@ describe("MobilePositionsTab fixes (K1, B1-01, B1-02)", () => {
 		expect(direction?.textContent).toContain("Short");
 	});
 
-	it("keeps one open share dialog while the list turns pending or confirmed-empty and back", () => {
+	it("keeps one open share dialog while the list turns pending or confirmed-empty and back", async () => {
 		act(() => root.render(<PositionsTabHarness />));
-		act(() => container.querySelector<HTMLButtonElement>("[data-position-pnl-share]")?.click());
+		const share = container.querySelector<HTMLButtonElement>("[data-position-pnl-share]");
+		await act(async () => {
+			share?.dispatchEvent(new MouseEvent("pointerdown", { bubbles: true }));
+			await vi.dynamicImportSettled();
+		});
+		act(() => share?.click());
 		expect(container.querySelector('[data-testid="pnl-share-open"]')).not.toBeNull();
 		expect([mocks.shareModalMounts, mocks.shareModalUnmounts]).toEqual([1, 0]);
 

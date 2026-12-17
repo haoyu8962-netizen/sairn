@@ -49,3 +49,9 @@
 - 测试：`lib/tests/action-error.test.ts`（每条已知原文、批次解析与原文内的分隔符、官方提示、按来源分类、LI.FI 包装、语言切换后重译、未知错误不显示英文）、`lib/tests/errors.test.ts`、`lib/tests/lingui-helper-translator-contract.test.ts`、`order-submit-surface-reset.test.tsx`（提交后切换账户的迟到拒单）、金库控制器测试（网络失败、未知交易所拒绝），以及各写入方的组件测试。
 - 官方对照：2026-09-28 只读下载的 `app.hyperliquid.xyz` 生产包 `config-B3kWIW3_.js`（调杠杆失败显示 `e.response`；下单 `convertError` 只处理两条原文）与主语言包。
 - 验证结果：见[审查记录](../work-memory/sessions/2026-09-28-exchange-error-i18n-review.md)的实施与验证部分。
+
+## 2026-12-16 补记（金库存取，决策 1）
+
+SDK 会把 HTTP 响应正文写入错误消息。金库与质押共用 `isExchangeRequestHandedToTransportError`，只按最外层 `Error` 的名称识别 `TransportError`、`HttpRequestError`、`WebSocketRequestError` 和 `ExchangeResponseUnverifiedError`。即使正文含有拒签字样，或 `cause` 指向发送前的错误，请求仍可能已执行。金库保留标记并只读对账，避免误报拒签后重复提交。
+
+金库随后识别确定失败。已知的发送前中止或签名账户不符，直接抛出或由 SDK 的 `AbstractWalletError` 包装一层时，都请求清除标记，跳过对账。签名账户不符沿用 `wallet-mismatch` 文案。最后才判断钱包拒签。其余无法识别的签名失败仍按结果未知处理，边界与验证条件见[金库与质押记录](../leaderboard-vaults-staking-redesign-notes.md)的 2026-12-16 补记。

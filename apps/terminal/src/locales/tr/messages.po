@@ -8754,6 +8754,10 @@ msgid "This browser could not coordinate the request safely across tabs. Close o
 msgstr "Bu tarayıcı, isteği sekmeler arasında güvenli bir şekilde koordine edemedi. Diğer sekmeleri kapatın ve tekrar deneyin."
 
 #: src/lib/errors/action-error.ts
+msgid "This browser could not read the deposit recovery data. No new deposit transaction was signed or sent. Contact support."
+msgstr "Bu tarayıcı yatırma kurtarma verilerini okuyamadı. Yeni bir yatırma işlemi imzalanmadı veya gönderilmedi. Destek ekibiyle iletişime geçin."
+
+#: src/lib/errors/action-error.ts
 msgid "This browser could not store deposit recovery data, so this deposit was not submitted. Allow site storage, then try again."
 msgstr "Bu tarayıcı yatırma kurtarma verilerini saklayamadığından bu yatırma işlemi gönderilmedi. Site depolamasına izin verin ve tekrar deneyin."
 

@@ -122,7 +122,7 @@ export function EmbeddedDepositAutoBridge() {
 	const authorizationRecheckScopeRef = useRef<string | null>(null);
 	const authorizationRecheckDueMsRef = useRef<number | null>(null);
 	const authorizationRecheckAbortRef = useRef<AbortController | null>(null);
-	const [authorizationRecheck, setAuthorizationRecheck] = useState(0);
+	const [attemptWake, setAttemptWake] = useState(0);
 	const legalActionsAllowedRef = useRef(legalActionsAllowed);
 	legalActionsAllowedRef.current = legalActionsAllowed;
 	const activeAttemptAbortRef = useRef<AbortController | null>(null);
@@ -216,7 +216,12 @@ export function EmbeddedDepositAutoBridge() {
 	}, [notificationIdentity]);
 
 	useEffect(() => {
-		function scheduleRetry(retryKey: string) {
+		function resetFailedAttempt() {
+			attemptKeyRef.current = null;
+			resetDeposit();
+		}
+
+		function scheduleRetry(retryKey: string, release: () => void) {
 			if (retryTimeoutRef.current) return;
 
 			retryKeyRef.current = retryKey;
@@ -228,8 +233,7 @@ export function EmbeddedDepositAutoBridge() {
 			retryTimeoutRef.current = window.setTimeout(() => {
 				retryTimeoutRef.current = null;
 				retryKeyRef.current = null;
-				attemptKeyRef.current = null;
-				resetDeposit();
+				release();
 			}, retryDelay);
 		}
 
@@ -242,9 +246,9 @@ export function EmbeddedDepositAutoBridge() {
 			authorizationRecheckAbortRef.current = null;
 		}
 
-		function releaseAuthorizationRecheck() {
+		function releaseAttemptLatch() {
 			attemptKeyRef.current = null;
-			setAuthorizationRecheck((count) => count + 1);
+			setAttemptWake((count) => count + 1);
 		}
 
 		function scheduleAuthorizationRecheck(validBeforeSeconds: number, owner: string) {
@@ -275,7 +279,7 @@ export function EmbeddedDepositAutoBridge() {
 					return;
 				}
 				if (authorization.kind === "none") {
-					releaseAuthorizationRecheck();
+					releaseAttemptLatch();
 					return;
 				}
 				if (authorization.locallyActive) {
@@ -312,7 +316,7 @@ export function EmbeddedDepositAutoBridge() {
 							scheduleAuthorizationRecheck(toUnresolvedAuthorizationState(current).recheckAtSeconds, owner);
 							return;
 						}
-						releaseAuthorizationRecheck();
+						releaseAttemptLatch();
 					},
 					() => {
 						if (authorizationRecheckAbortRef.current !== inspection) return;
@@ -410,7 +414,7 @@ export function EmbeddedDepositAutoBridge() {
 				: { kind: "unreadable" };
 			const retrySafe = !depositHash && !submissionOutcomeUnknown && authorization.kind === "none";
 			if (retrySafe) {
-				scheduleRetry(eligibleDepositKey);
+				scheduleRetry(eligibleDepositKey, resetFailedAttempt);
 				return;
 			}
 			if (retryTimeoutRef.current) {
@@ -431,7 +435,7 @@ export function EmbeddedDepositAutoBridge() {
 		}
 
 		if (attemptKeyRef.current === eligibleDepositKey) return;
-		if (!depositEmbeddedWalletAddress || authorizationRecheck < 0) return;
+		if (!depositEmbeddedWalletAddress || attemptWake < 0) return;
 
 		attemptKeyRef.current = eligibleDepositKey;
 		const abortController = new AbortController();
@@ -439,6 +443,13 @@ export function EmbeddedDepositAutoBridge() {
 		activeAttemptIdentityRef.current = depositIdentityKey;
 		const normalizedWalletAddress = depositEmbeddedWalletAddress.toLowerCase();
 		const lockName = `sairn:embedded-cctp-deposit:${networkName}:${normalizedWalletAddress}`;
+		let depositCalled = false;
+
+		const retryBeforeDeposit = () => {
+			if (abortController.signal.aborted || depositCalled) return;
+			if (activeAttemptAbortRef.current !== abortController || attemptKeyRef.current !== eligibleDepositKey) return;
+			scheduleRetry(eligibleDepositKey, releaseAttemptLatch);
+		};
 
 		void runWithExclusiveBrowserLock({
 			name: lockName,
@@ -466,8 +477,7 @@ export function EmbeddedDepositAutoBridge() {
 					return;
 				}
 				if (currentBalanceRaw === undefined) {
-					attemptKeyRef.current = null;
-					scheduleRetry(eligibleDepositKey);
+					retryBeforeDeposit();
 					return;
 				}
 				if (!depositFeeQuote || !meetsCctpDepositMinimum(currentBalanceRaw, depositFeeQuote)) {
@@ -475,14 +485,11 @@ export function EmbeddedDepositAutoBridge() {
 				}
 
 				attemptKeyRef.current = `${networkName}:${normalizedWalletAddress}:${currentBalanceRaw.toString()}`;
+				depositCalled = true;
 				await deposit(formatUnits(currentBalanceRaw, USDC_DECIMALS));
 			},
 		})
-			.catch(() => {
-				if (abortController.signal.aborted) return;
-				attemptKeyRef.current = null;
-				scheduleRetry(eligibleDepositKey);
-			})
+			.catch(retryBeforeDeposit)
 			.finally(() => {
 				if (activeAttemptAbortRef.current === abortController) {
 					activeAttemptAbortRef.current = null;
@@ -490,7 +497,7 @@ export function EmbeddedDepositAutoBridge() {
 				}
 			});
 	}, [
-		authorizationRecheck,
+		attemptWake,
 		authorizationScope,
 		cctpTrackingEnv,
 		deposit,

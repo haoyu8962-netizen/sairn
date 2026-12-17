@@ -14,6 +14,14 @@ changes, not evidence that a build has been deployed or accepted on real devices
   lines. On narrow phones the amount has its own row, so the chart keeps its height in every language. On desktop
   the header no longer shows $0.00 while the chart is loading or has failed. The PNL lines are now green or red by
   their latest value, as on the Vault chart, and the zero line is fainter.
+- Automatic USDC deposits from email wallets no longer stop after one failed balance read, browser lock or
+  authorization check. They now retry after 30, 60 and 120 seconds, then every 240 seconds, without a page refresh.
+- Vault deposits and withdrawals whose signature does not match the account are reported as not submitted and no
+  longer block later Vault and Staking actions. A gateway error is no longer shown as a wallet rejection: the
+  transfer stays pending until it is checked against the account history.
+- A deposit blocked by unreadable recovery data now says so and points to support, instead of asking to allow site
+  storage. The block itself is unchanged.
+- The website states that the terminal is available in 14 languages instead of six.
 - Market selector: a search now looks through every market instead of only the open category, lists markets
   whose name matches first, and no longer comes back with the previous query. Tapping a category while searching
   narrows that search. Changing a favorite keeps the rows in place until the selector is opened again. On phones
@@ -123,6 +131,10 @@ changes, not evidence that a build has been deployed or accepted on real devices
 
 ### Changed
 
+- Developer tooling only: the website workflow also runs when the terminal fee rules, market categories, shared
+  market types or TypeScript configuration it reads change, and a check derives those inputs from the website sources.
+- The Share PNL dialog of position rows and cards is downloaded when the pointer, a press or keyboard focus reaches
+  its button, not with the trading page. On a slow connection its first opening shows a short loading state.
 - Status illustrations in deposit, bridge, API wallet, and vault dialogs (`wallet-awaiting`, `submitting`,
   `awaiting-result`, `success`, `error`, `cancelled`, `unknown`) now render as concentric centred badges without a
   shrunk brand mark above them — hollow rings for in-progress steps and filled discs for final results — keeping all

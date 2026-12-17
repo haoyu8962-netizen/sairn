@@ -8754,6 +8754,10 @@ msgid "This browser could not coordinate the request safely across tabs. Close o
 msgstr "Trình duyệt này không thể điều phối yêu cầu một cách an toàn giữa các tab. Hãy đóng các tab khác và thử lại."
 
 #: src/lib/errors/action-error.ts
+msgid "This browser could not read the deposit recovery data. No new deposit transaction was signed or sent. Contact support."
+msgstr "Trình duyệt này không thể đọc dữ liệu khôi phục giao dịch nạp. Không có giao dịch nạp mới nào được ký hoặc gửi. Vui lòng liên hệ bộ phận hỗ trợ."
+
+#: src/lib/errors/action-error.ts
 msgid "This browser could not store deposit recovery data, so this deposit was not submitted. Allow site storage, then try again."
 msgstr "Trình duyệt này không thể lưu dữ liệu khôi phục giao dịch nạp nên giao dịch nạp này chưa được gửi. Hãy cho phép bộ nhớ trang web rồi thử lại."
 

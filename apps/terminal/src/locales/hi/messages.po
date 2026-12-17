@@ -9968,6 +9968,10 @@ msgid "This browser could not coordinate the request safely across tabs. Close o
 msgstr "यह ब्राउज़र टैब के बीच अनुरोध का सुरक्षित समन्वय नहीं कर सका। अन्य टैब बंद करें और फिर से प्रयास करें।"
 
 #: src/lib/errors/action-error.ts
+msgid "This browser could not read the deposit recovery data. No new deposit transaction was signed or sent. Contact support."
+msgstr "यह ब्राउज़र जमा रिकवरी डेटा नहीं पढ़ सका। जमा के किसी नए लेनदेन पर हस्ताक्षर नहीं किए गए और न ही उसे भेजा गया। सहायता टीम से संपर्क करें।"
+
+#: src/lib/errors/action-error.ts
 msgid "This browser could not store deposit recovery data, so this deposit was not submitted. Allow site storage, then try again."
 msgstr "यह ब्राउज़र जमा रिकवरी डेटा सहेज नहीं सका, इसलिए यह जमा सबमिट नहीं किया गया। साइट स्टोरेज की अनुमति दें, फिर प्रयास करें।"
 

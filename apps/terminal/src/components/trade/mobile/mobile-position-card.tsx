@@ -26,6 +26,7 @@ import type {
 	TpSlPositionRef,
 } from "../positions/position-dialog-types";
 import { createPositionPnlShareData } from "../positions/position-pnl-share-data";
+import { positionPnlShareIntentProps } from "../positions/position-pnl-share-host";
 import { MobileDisclosureHeader } from "./mobile-disclosure-header";
 
 interface Props {
@@ -457,6 +458,7 @@ export function MobilePositionCard({
 							handleShare();
 						}}
 						disabled={!canShare}
+						{...(canShare ? positionPnlShareIntentProps : null)}
 						aria-label={t`Share PNL for ${displayName}`}
 						aria-describedby={shareUnavailableReason ? shareReasonId : undefined}
 						data-position-pnl-share

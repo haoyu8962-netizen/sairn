@@ -433,6 +433,136 @@ The sixth round (commit `4af147fd`) changed one classification function in the d
 3,286,638 in total (+16), 1,626,663 static trade startup, 117,769 mobile and 201,070 desktop, with the desktop runtime
 increment 918 bytes under its allowance. Later commits on the branch change tests and documents only.
 
+## Static trade startup re-baseline for the audit fixes (2026-12-16)
+
+The six fixes for issues #101–#106 add little code, but with pairing on static trade startup was already close to its
+allowance on `main`: builds of unchanged code that differ only in build identity fell on either side of the limit once
+the fixes were added. No other budget failed.
+
+Two rounds of paired builds, run one after the other on the same machine (macOS) in two detached checkouts, with Node
+22.15.0, pnpm 10.21.0 and no `apps/terminal/.env.local`; the chart library was copied from an installed checkout.
+"Fixed" is the fixed identity of the reproduction protocol; "CI format" uses a different commit, release and time in
+the format of a pull-request build each time. Round 1 is `main` `dc3a094dc` against the branch `4b78a3958`; round 2 is
+`main` `6f47e8e78` against the branch `8d9d13e8e`, after PRs #109 and #110. Every value is static trade startup
+(106 assets) as the increase over the old baseline 1,689,804, against an allowance of 10,000:
+
+| Build | Round 1 `main` | Round 1 branch | Round 2 `main` | Round 2 branch |
+|---|---:|---:|---:|---:|
+| Pairing off, fixed | +8,938 | +9,023 | +8,904 | +9,038 |
+| Pairing on, fixed | +9,745 | +9,975 | +9,735 | +9,901 |
+| Pairing on, CI format 1 | +9,930 | +9,914 | +9,943 | **+10,053, over** |
+| Pairing on, CI format 2 | +9,930 | +9,985 | +9,863 | +9,872 |
+| Pairing on, CI format 3 | +9,772 | **+10,074, over** | +9,982 | **+10,028, over** |
+| Pairing on, CI format 4 | +9,676 | +9,847 | not run | not run |
+| Pairing on, CI format 5 | +9,776 | +9,914 | not run | not run |
+| Spread, pairing on | 254 | 227 | 247 | 181 |
+
+Earlier builds of the fixes against `main` `4664b5897` read up to +10,096, also over
+(`docs/work-memory/sessions/2026-12-16-readonly-audit-and-fixes.md`).
+
+In round 2 the branch's fixed pairing-on build passed the budget check and then exited 1: the prerender step timed out
+connecting to the server it starts on the same machine (`ETIMEDOUT`) while the machine was heavily loaded, so no
+`_shell.html` was written. The budget check reads the client assets, which were complete.
+
+Change to the baseline, approved by the operator on 2026-12-16 (the operator approved a small raise; the number is the
+agent's): static trade startup is raised by 413 bytes, to 1,690,217. That is the round 2 pairing-on increment, +166,
+plus the 247-byte spread of the unchanged `main`. Raising by the increment alone would have kept `main`'s room, which
+is smaller than the spread, so the gate would still have failed at random; the 2026-11-29 section records the same
+situation. The allowance and every other baseline, the total included, are unchanged.
+
+Room left with pairing on: 512 bytes with the fixed identity, 360 in the highest round 2 reading and 317 in the
+highest reading above (+10,096). That is little: a change that adds a few hundred bytes to startup will need
+to make room first. The raise does not make startup smaller.
+
+After the raise the branch was built again in full with the fixed identity; both builds exited 0, the prerender step
+included: pairing on 1,699,705 (+9,488 over the new baseline), pairing off 1,698,799 (+8,582), 43 bytes below the
+round 2 reading of the same tree and identity.
+
+Limits:
+
+- macOS builds only. CI builds on Linux with its own metadata were not measured for this branch.
+- The spread comes from three to five identities per tree, so a larger one is possible.
+- Which chunks the 166 bytes are in was not measured. Not run: `perf:startup` and a build with the release
+  configuration.
+- The logs are in the session scratch directory, not in the repository.
+
+After merging `main` `0205e8b99` (2026-12-17; PR #111, next section, moves the PNL share dialog out of startup) the
+merged tree `58c00d98c` reads, with the same setup and every build exiting 0:
+
+| State | Identity | Static startup | Over the raised baseline | Over the previous 1,689,804 | Total over baseline |
+|---|---|---:|---:|---:|---:|
+| Pairing on | fixed | 1,694,930 | +4,713 | +5,126 | +9,291 |
+| Pairing on | CI format | 1,694,759 | +4,542 | +4,955 | +9,021 |
+| Pairing off | fixed | 1,693,983 | +3,766 | +4,179 | +6,389 |
+
+The reason for the 413-byte raise therefore no longer holds: the previous baseline would leave at least 4,874 bytes. The
+operator was shown these readings and decided on 2026-12-17 to keep the raise. The total is now the tighter figure, 709 bytes left in
+the highest of these readings, and the desktop runtime increment has 447 to 535.
+
+## PNL share dialog leaves static trade startup, no baseline change (2026-12-16)
+
+Static trade startup had 238 to 279 bytes left with pairing on: the last four CI builds before this change (runs
+48990619920, 49710068632, 49740363866 and 49775408219) read +9,721 to +9,762 over 1,689,804. The PNL share dialog
+(`position-pnl-share-modal.tsx` and `lib/trade/position-pnl-share.ts`) opens only from a click, so it now loads on
+demand through `position-pnl-share-host.tsx`, as `transfer-modal` already did: `createRetryableLazyComponent` inside
+`LazyDialogHost`, warmed when the pointer, a press or focus reaches an enabled share button. No baseline or allowance
+changed.
+
+Builds in this table: macOS, Node 22.15.0, pnpm 10.21.0, clean clones without `.env.local`, `NODE_ENV=production`,
+`NITRO_PRESET=node-server`, caches removed before each build, full `pnpm build` with exit code 0. "Fixed" and "CI" are
+the build identities of the reproduction protocol and of `production-build.yml`. `dc3a094dc` was built with a
+`writeBundle` hook that only wrote a module dump to a scratch file; `d51956bd1` was built unmodified.
+
+| Commit and state | Identity | Static startup | Over baseline | Mobile | Desktop | Total over baseline |
+| --- | --- | ---: | ---: | ---: | ---: | ---: |
+| `dc3a094dc` on | fixed | 1,699,549 | +9,745 | 125,271 | 214,729 | +7,618 |
+| `dc3a094dc` on, again | fixed | 1,699,729 | +9,925 | 125,264 | 214,724 | +7,944 |
+| `dc3a094dc` on | CI | 1,699,520 | +9,716 | 125,258 | 214,713 | +7,383 |
+| `dc3a094dc` off | fixed | 1,698,742 | +8,938 | 125,279 | 214,786 | +5,099 |
+| `dc3a094dc` off, again | fixed | 1,698,552 | +8,748 | 125,271 | 214,793 | +4,623 |
+| `dc3a094dc` pairing variable unset (not a CI state) | fixed | 1,699,650 | +9,846 | 125,295 | 214,906 | +8,195 |
+| `d51956bd1` on | CI | 1,694,578 | +4,774 | 125,247 | 214,664 | +7,988 |
+| `d51956bd1` on, again | fixed | 1,694,728 | +4,924 | 125,279 | 214,747 | +8,432 |
+| `d51956bd1` off | CI | 1,693,697 | +3,893 | 125,251 | 214,764 | +5,421 |
+
+`d51956bd1` also contains PR #109 (phone order header spacing). The room is 5,076 to 5,226 bytes with pairing on and
+6,107 off.
+In a same-identity pair on `dc3a094dc` the change alone read -4,870 static startup, -9 mobile, +8 desktop and +597
+total; the total is the price of one more chunk plus build variance.
+
+The other comparisons in this section (the same-identity pair, the growth steps and the Vault trial) use the same
+setup, pairing on and the fixed identity, but ran in a sandbox that forbids listening on a port: the client output was
+complete and was read with the checker's own `analyzeClientBundle`, while the build then stopped at prerendering.
+
+**Why identical input varies.** Two builds of one tree held the same 1,770 modules in `vendor-tanstack-router`, but
+1,387 of them were at another position, so the chunk compressed 145 bytes differently at almost the same raw size (5
+bytes). That chunk explains most of the 180 and 190 bytes between repeats of static startup, and the total moved by
+326 and 476. Treat less than about 500 bytes of static startup room as a build that can fail by chance.
+
+**Where the growth came from.** Pairing-on builds with the fixed identity, so the steps add up:
+
+| Commit | Static startup | Step |
+| --- | ---: | ---: |
+| `ab46a905` (baseline reset of 2026-11-29) | 1,687,195 | |
+| `5a33a62ff` (PR #82) | 1,696,616 | +9,421 |
+| `dc3a094dc` (PR #108) | 1,699,729 | +3,113 |
+
+The baseline rose by 3,628 in the first step; the rest used up the allowance. First step, by chunk: the phone account
+tabs (+4,985, mostly the one-row position cards with their sort entry), the shared vendor chunk (+3,064: English
+messages, the builder-fee approval lock, Agent storage), TWAP evidence (+2,107), the history pacer (+1,887), less the
+transfer dialog (-3,355). Second step: the measured `NumberInput` suffix (+1,267), the stylesheet (+600), the book
+chrome (+555), bootstrap-error and other shared code (+375) and the TP/SL return draft (+330). These are first-render
+features; no single accidental import explains the growth.
+
+**Found, not changed.** `routes/vaults.$vaultAddress.tsx` imports `isVaultAddress` from `components/vaults/domain/vaults.ts`
+for its `head()`, which keeps that whole module in static startup. A trial that moved the function to its own file read
+-3,845 static startup, but `vaults-page` became 34,750 (2,867 over its limit) and the desktop runtime increment
+215,487 (225 over), because the code moves there. It needs the operator's approval to re-baseline both, so it is kept
+as the next reserve.
+
+What stays tight: the desktop runtime increment has 498 to 598 bytes left, `vaults-page` about 270, and the total 1,568
+to 2,012 with pairing on. Not measured: a Linux or CI build of this change, `perf:startup`, and startup time in a browser.
+
 ## UI audit integration re-baseline after merging main `1de393c2e` (2026-12-10)
 
 `main` moved from `35cb02cbd` to `1de393c2e` (128 commits, website, deploy and work-memory changes only; no file under

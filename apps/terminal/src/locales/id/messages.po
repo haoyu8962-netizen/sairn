@@ -8754,6 +8754,10 @@ msgid "This browser could not coordinate the request safely across tabs. Close o
 msgstr "Browser ini tidak dapat mengoordinasikan permintaan secara aman lintas tab. Tutup tab lain dan coba lagi."
 
 #: src/lib/errors/action-error.ts
+msgid "This browser could not read the deposit recovery data. No new deposit transaction was signed or sent. Contact support."
+msgstr "Browser ini tidak dapat membaca data pemulihan deposit. Tidak ada transaksi deposit baru yang ditandatangani atau dikirim. Hubungi tim dukungan."
+
+#: src/lib/errors/action-error.ts
 msgid "This browser could not store deposit recovery data, so this deposit was not submitted. Allow site storage, then try again."
 msgstr "Browser ini tidak dapat menyimpan data pemulihan deposit, sehingga deposit ini tidak dikirim. Izinkan penyimpanan situs, lalu coba lagi."
 

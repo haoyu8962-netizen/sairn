@@ -9968,6 +9968,10 @@ msgid "This browser could not coordinate the request safely across tabs. Close o
 msgstr "This browser could not coordinate the request safely across tabs. Close other tabs and try again."
 
 #: src/lib/errors/action-error.ts
+msgid "This browser could not read the deposit recovery data. No new deposit transaction was signed or sent. Contact support."
+msgstr "This browser could not read the deposit recovery data. No new deposit transaction was signed or sent. Contact support."
+
+#: src/lib/errors/action-error.ts
 msgid "This browser could not store deposit recovery data, so this deposit was not submitted. Allow site storage, then try again."
 msgstr "This browser could not store deposit recovery data, so this deposit was not submitted. Allow site storage, then try again."
 

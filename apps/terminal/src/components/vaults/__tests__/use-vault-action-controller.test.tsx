@@ -2,7 +2,8 @@
 
 import { createHash } from "node:crypto";
 import { i18n } from "@lingui/core";
-import { ApiRequestError, HttpRequestError } from "@nktkas/hyperliquid";
+import { AbstractWalletError, ApiRequestError, HttpRequestError } from "@nktkas/hyperliquid";
+import { WalletAccountMismatchError } from "@sairn/hl-react";
 import {
 	type ExchangeSigningDeadlineSlot,
 	hasExchangeActionDeadlinePassed,
@@ -46,6 +47,7 @@ const mocks = vi.hoisted(() => ({
 	activeAgentOwner: null as { env: "Mainnet" | "Testnet"; address: `0x${string}` } | null,
 	clientKey: "0x1111111111111111111111111111111111111111",
 	env: "Mainnet" as "Mainnet" | "Testnet",
+	equities: vi.fn(),
 	exchangeGuard: null as null | ((params: { vaultAddress: `0x${string}`; isDeposit: boolean; usd: number }) => void),
 	exchangeMutate: vi.fn(),
 	exchangeSubmit: vi.fn(),
@@ -156,7 +158,7 @@ vi.mock("@/lib/hyperliquid", () => ({
 		info: {
 			userNonFundingLedgerUpdates: mocks.history,
 			vaultDetails: async () => lockRead("vaultDetails") ?? mocks.queries.get("vaultDetails")?.data,
-			userVaultEquities: async () => lockRead("userVaultEquities") ?? mocks.reconciliationData.equities,
+			userVaultEquities: mocks.equities,
 			clearinghouseState: () => infoRead("clearinghouseState", mocks.reconciliationData.clearinghouse),
 			spotClearinghouseState: () => infoRead("spotClearinghouseState", mocks.reconciliationData.spotClearinghouse),
 			userAbstraction: () => infoRead("userAbstraction", mocks.reconciliationData.userAbstraction),
@@ -293,6 +295,9 @@ describe("useVaultActionController", () => {
 			userAbstraction: "disabled",
 		};
 		mocks.agentRegister.mockReset();
+		mocks.equities
+			.mockReset()
+			.mockImplementation(async () => lockRead("userVaultEquities") ?? mocks.reconciliationData.equities);
 		mocks.agentRefetch.mockReset().mockResolvedValue({ isSignerReady: true, needsAgent: false });
 		mocks.exchangeSubmit.mockReset();
 		mocks.exchangeMutate.mockReset().mockImplementation(async () => {
@@ -1474,6 +1479,64 @@ describe("useVaultActionController", () => {
 		expect(current().action).toMatchObject({ state: { stage: "done", result: "rejected" } });
 		expect(getFundsActionMarkers()).toHaveLength(0);
 	});
+
+	it("clears a wrapped owner mismatch without reconciliation and lets the same owner review again", async () => {
+		mocks.exchangeMutate.mockImplementationOnce(async () => {
+			mocks.history.mockClear();
+			mocks.equities.mockClear();
+			throw new AbstractWalletError("Failed to sign the typed data using the wallet", {
+				cause: new WalletAccountMismatchError(),
+			});
+		});
+		await openAndReview();
+		await act(async () => current().confirm());
+
+		expect(mocks.exchangeMutate).toHaveBeenCalledOnce();
+		expect(current().action).toMatchObject({
+			state: { stage: "done", result: "apiError" },
+			error: { code: "wallet-mismatch" },
+		});
+		expect(vaultErrorText()).toBe(
+			"Selected wallet does not match the connected account. Reconnect your wallet and try again.",
+		);
+		expect(getFundsActionMarkers()).toHaveLength(0);
+		expect(mocks.history).not.toHaveBeenCalled();
+		expect(mocks.equities).not.toHaveBeenCalled();
+
+		act(() => current().retry());
+		expect(current().action?.state.stage).toBe("review");
+		expect(mocks.exchangeMutate).toHaveBeenCalledOnce();
+	});
+
+	it.each(["unknown", "success"] as const)(
+		"reconciles a 502 mentioning wallet rejection and ends %s based on the ledger",
+		async (result) => {
+			vi.useFakeTimers();
+			const body = "User rejected the request";
+			mocks.exchangeMutate.mockRejectedValue(
+				new HttpRequestError({ response: new Response(body, { status: 502 }), detail: body }),
+			);
+			const ledger = deferred<LedgerEntry[]>();
+			mocks.history.mockResolvedValueOnce([]).mockReturnValueOnce(ledger.promise).mockResolvedValue([]);
+			await openAndReview();
+			let confirmation!: Promise<void>;
+			await act(async () => {
+				confirmation = current().confirm();
+				await vi.advanceTimersByTimeAsync(0);
+			});
+			expect(current().action?.state.stage).toBe("reconciling");
+			expect(getFundsActionMarkers()).toHaveLength(1);
+
+			await act(async () => {
+				ledger.resolve(result === "success" ? ledgerWithSubmittedDeposit() : []);
+				await vi.runAllTimersAsync();
+				await confirmation;
+			});
+			expect(current().action?.state).toMatchObject({ stage: "done", result });
+			expect(getFundsActionMarkers()).toHaveLength(result === "success" ? 0 : 1);
+			expect(mocks.exchangeMutate).toHaveBeenCalledOnce();
+		},
+	);
 
 	it("retains an ambiguous marker and ends unknown without re-signing", async () => {
 		vi.useFakeTimers();
