@@ -29,6 +29,7 @@
 | `apps/terminal/src/config/seo.ts` | 站点名、规范地址、标题、预渲染壳的主题色（深色） |
 | `apps/terminal/src/lib/theme-color.ts` | 深浅两种主题的 `<meta name="theme-color">` 颜色，供启动引导脚本、根路由 `head()` 和主题切换共用（`docs/runtime-guardrails.md` §8） |
 | `apps/terminal/src/config/public-origins.ts` | 主网、测试网的规范地址与主机识别 |
+| `apps/remote-mcp/src/config.ts`、`deploy/remote-mcp/config.mjs` | 远程 MCP 地址给确认链接用的主网、测试网网页地址；部署步骤与工具里的 `mcp.<主域名>` |
 | 启动播报与首页链接 | `StartupFallback`、交易页工作区、移动端外壳里的 `Loading <品牌名>...`；页头、移动页头、导航抽屉的首页链接名称 |
 | 持仓盈亏分享卡 | 卡面品牌字样、下载文件名前缀 |
 | `apps/website/src/config/brand.ts`、`astro.config.mjs` | 官网站点地址、交易终端地址、品牌名、客服邮箱 |

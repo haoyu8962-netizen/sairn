@@ -10,6 +10,7 @@ on:
       - "apps/terminal/**/*.tsx"
       - "apps/terminal/src/locales/**/*.po"
       - "brand/brand.json"
+      - "apps/remote-mcp/**/*.ts"
       - "packages/hl-core/**/*.ts"
       - "packages/hl-react/**/*.ts"
       - "packages/sairn-agent/**/*.ts"
