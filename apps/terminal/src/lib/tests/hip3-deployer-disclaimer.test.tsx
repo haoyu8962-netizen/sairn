@@ -113,11 +113,15 @@ describe("Hip3DeployerDisclaimer", () => {
 		}
 		expect(document.body.querySelector("label .text-fg-muted")).not.toBeNull();
 		expect(getButton("Confirm").disabled).toBe(true);
-		expect(getButton("Confirm").classList.contains("h-10")).toBe(true);
+		for (const label of ["Leave this market", "Confirm"]) {
+			expect(getButton(label).classList.contains("min-h-10")).toBe(true);
+		}
 		const documentationLink = document.body.querySelector(`a[href="${XYZ_DOCUMENTATION_URL}"]`);
 		const termsLink = document.body.querySelector('a[href="/terms"]');
-		expect(documentationLink?.classList.contains("text-signal")).toBe(true);
-		expect(termsLink?.classList.contains("text-signal")).toBe(true);
+		for (const link of [documentationLink, termsLink]) {
+			expect(link?.classList.contains("text-signal")).toBe(true);
+			expect(link?.classList.contains("underline")).toBe(true);
+		}
 
 		expect(findButton("Cancel")).toBeUndefined();
 		act(() => getButton("Leave this market").click());
@@ -153,7 +157,7 @@ describe("Hip3DeployerDisclaimer", () => {
 		expect(dialog?.className).not.toContain("min-[1000px]");
 		expect(document.body.querySelector('button[aria-label="Close"]')).toBeNull();
 		expect(document.body.querySelectorAll('a[target="_blank"]')).toHaveLength(1);
-		expect(document.body.querySelector('a[href="/terms"]')).not.toBeNull();
+		expect(document.body.querySelector('a[href="/terms"]')?.classList.contains("underline")).toBe(true);
 		expect(getButton("Leave this market")).toBeDefined();
 
 		const checkbox = getAcknowledgementCheckbox();

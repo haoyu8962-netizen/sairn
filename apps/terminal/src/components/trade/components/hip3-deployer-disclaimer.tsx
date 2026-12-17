@@ -23,7 +23,7 @@ interface Props {
 	onAccept?: () => void;
 }
 
-const LINK_CLASS = "text-signal no-underline hover:text-signal-hover";
+const LINK_CLASS = "text-signal underline underline-offset-2 hover:text-signal-hover";
 
 export function Hip3DeployerDisclaimer({ open, documentationUrl, exit, onExit, onAccept }: Props) {
 	const isMobile = useIsMobile();
@@ -110,13 +110,13 @@ export function Hip3DeployerDisclaimer({ open, documentationUrl, exit, onExit, o
 				</div>
 			</ModalContent>
 
-			<ModalFooter className="px-6 pt-0 pb-5">
+			<ModalFooter className="grid grid-cols-2 items-stretch px-6 pt-0 pb-5">
 				<Button
 					type="button"
 					variant="outline"
 					intent="neutral"
 					size="md"
-					className="h-10 flex-1"
+					className="min-h-10 px-2"
 					disabled={!open}
 					onClick={onExit}
 				>
@@ -125,7 +125,7 @@ export function Hip3DeployerDisclaimer({ open, documentationUrl, exit, onExit, o
 				<Button
 					type="button"
 					size="md"
-					className="h-10 flex-1 py-0 text-xs font-normal !shadow-none data-disabled:cursor-default data-disabled:bg-fill-disabled data-disabled:text-fg-disabled"
+					className="min-h-10 px-2 !shadow-none data-disabled:cursor-default"
 					disabled={!open || !isAcknowledged}
 					onClick={handleConfirm}
 				>

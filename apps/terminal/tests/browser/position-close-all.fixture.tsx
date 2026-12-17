@@ -1,6 +1,7 @@
 import { i18n } from "@lingui/core";
 import { createMemoryHistory, createRootRoute, createRouter, RouterProvider } from "@tanstack/react-router";
-import { useState } from "react";
+import { useLayoutEffect, useState } from "react";
+import { Hip3DeployerDisclaimer } from "@/components/trade/components/hip3-deployer-disclaimer";
 import { MobileHeaderView } from "@/components/trade/mobile/mobile-header-view";
 import { MobilePositionsTab } from "@/components/trade/mobile/mobile-positions-tab";
 import { useMobileDisclosureSetState } from "@/components/trade/mobile/use-mobile-disclosure-set";
@@ -26,11 +27,27 @@ import { messages as vi } from "@/locales/vi/messages.po";
 import { messages as zh } from "@/locales/zh/messages.po";
 import { messages as zhTW } from "@/locales/zh-TW/messages.po";
 import { BaseUiDirectionProvider } from "@/providers/base-ui-direction";
+import { useSetTheme } from "@/stores/use-global-settings-store";
 import { usePositionCloseAllSession } from "@/stores/use-position-dialog-store";
 import { releaseCloseAllFixture, setCloseAllFixture, useCloseAllFixture } from "./position-close-all.browser";
 import "./mobile-orderbook-cls.css";
 
 const catalogs = { en, zh, "zh-TW": zhTW, ja, ko, vi, id, pt, fr, tr, ru, ar, es, hi };
+
+// The same disclaimer has a longer exit label on the trade page than in Close All.
+function MarketDisclaimer() {
+	const [open, setOpen] = useState(true);
+	const setTheme = useSetTheme();
+	useLayoutEffect(() => setTheme(params.get("theme") === "light" ? "light" : "dark"), [setTheme]);
+	return (
+		<Hip3DeployerDisclaimer
+			open={open}
+			documentationUrl="https://example.com"
+			exit="leave-market"
+			onExit={() => setOpen(false)}
+		/>
+	);
+}
 
 function Fixture() {
 	const state = useCloseAllFixture();
@@ -172,12 +189,14 @@ function Fixture() {
 
 const root = document.getElementById("root");
 if (!root) throw new Error("Missing fixture root");
-const locale = new URLSearchParams(location.search).get("locale") ?? "en";
+const params = new URLSearchParams(location.search);
+const locale = params.get("locale") ?? "en";
 if (!Object.hasOwn(catalogs, locale)) throw new Error(`Fixture has no catalog for ${locale}`);
 i18n.loadAndActivate({ locale, messages: catalogs[locale as keyof typeof catalogs] });
+document.documentElement.lang = locale;
 document.documentElement.dir = locale === "ar" ? "rtl" : "ltr";
 const router = createRouter({
-	routeTree: createRootRoute({ component: Fixture }),
+	routeTree: createRootRoute({ component: params.has("market-disclaimer") ? MarketDisclaimer : Fixture }),
 	history: createMemoryHistory({ initialEntries: ["/"] }),
 });
 createI18nRoot(root).render(
