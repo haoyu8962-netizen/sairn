@@ -64,7 +64,6 @@ test("malformed ledgers fail with the page, the locale and the problem", () => {
 		[{ "learn/x": { en: { ...article, revision: 0 } } }, /revision must be an integer from 1/],
 		[{ "learn/x": { en: { ...article, valuesHash: "71AB" } } }, /valuesHash must be lowercase hex/],
 		[{ "learn/x": { en: { ...article, factsHash: "9f2c" } } }, /unknown field "factsHash"/],
-		[{ "learn/x": { ja: { ...article, revisionAt: AT } } }, /revisionAt is a UTC timestamp on English records only/],
 		[{ "learn/x": { en: { withdrawn: AT } } }, /publishedAt is missing/],
 		[{ "markets/x": { en: { withdrawn: AT, factsHash: "9f2c" } } }, /holds only withdrawn/],
 		[{ "markets/x": { en: { ...market, revision: 1 } } }, /unknown field "revision"/],
@@ -75,7 +74,7 @@ test("malformed ledgers fail with the page, the locale and the problem", () => {
 		[{ "learn/x": { en: { ...article, publishedAt: "2027-02-29T00:00:00Z" } } }, /publishedAt must be a UTC timestamp/],
 		[{ "markets/x": { en: { ...market, modifiedAt: "2026-04-31T06:00:00Z" } } }, /modifiedAt must be null or a UTC timestamp/],
 		[{ "markets/x": { en: { withdrawn: "2026-12-03T24:00:00Z" } } }, /withdrawn must be a UTC timestamp/],
-		[{ "learn/x": { en: { ...article, revisionAt: "2026-11-31T06:04:11Z" } } }, /revisionAt is a UTC timestamp/],
+		[{ "learn/x": { en: { ...article, revisionAt: "2026-11-31T06:04:11Z" } } }, /revisionAt must be a UTC timestamp/],
 	];
 	for (const [ledger, message] of cases) assert.throws(() => parseLedger(ledger), message, JSON.stringify(ledger));
 });

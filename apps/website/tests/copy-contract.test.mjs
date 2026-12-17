@@ -3,6 +3,7 @@ import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { dirname, extname, relative, resolve } from "node:path";
 import test from "node:test";
 import { fileURLToPath } from "node:url";
+import { englishTopic } from "../scripts/content-rules/article-wording.mjs";
 import {
 	ANY_DEX_MARKET,
 	brandLiteralPattern,
@@ -40,7 +41,10 @@ test("website copy makes no retired product claims", () => {
 test("website copy follows the plan's wording rules (R2, R3, R5, R9, R12)", () => {
 	const violations = [];
 	for (const { file, text } of SOURCES) {
-		for (const { rule, pattern, reason } of PLAN_RULES) {
+		for (const entry of PLAN_RULES) {
+			// Articles and terms: the content checker judges these wordings by their sentence (article-wording.mjs).
+			if (/^src\/content\/(?:learn|glossary)\//.test(file) && englishTopic(entry) !== null) continue;
+			const { rule, pattern, reason } = entry;
 			const match = pattern.exec(text);
 			if (match) violations.push(`${file}: ${rule} "${match[0]}" (${reason})`);
 		}

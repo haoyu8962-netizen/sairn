@@ -112,6 +112,7 @@ test("pages: one per file, with the locale path, revision, translatedFrom, answe
 		ineligibleReason: null,
 		revision: 1,
 		translatedFrom: 1,
+		sourceLocale: "en",
 		fingerprint: page(result, "learn/guide", "en").fingerprint,
 		answers: [{ group: "guide.what_is", anchor: "basics" }],
 		hreflangGroup: "learn/guide",
@@ -427,4 +428,51 @@ test("market Q&A: an unknown, malformed or encoded value token in a question or 
 	assert.equal(marketQaSchema.safeParse(qa("{{ value:fee.taker.base }}")).success, false, "malformed");
 	assert.equal(marketQaSchema.safeParse(qa("&#123;&#123;value:fee.taker.base&#125;&#125;")).success, false, "character references");
 	assert.equal(marketQaSchema.safeParse({ ...qa("A."), items: [{ group: "g", anchor: "qa-x", q: "{{value:no.such}}?", a: "A." }] }).success, false, "in q too");
+});
+
+// --------------------------------------------------------------------------------------------------------------
+// An original in another language than English, and the day of a dated article (operator decision 2026-12-17)
+
+test("a Chinese original is generated without an English file, and its translations follow its revision", async () => {
+	const source = { sourceLocale: "zh-Hans" };
+	const zh = learn("coin", "zh-Hans", "zh-hans", { ...source, revision: 2, translatedFrom: undefined });
+	const alone = report({ learn: [zh], facts: [facts("learn/coin", { revision: 2 })] });
+	assert.equal(page(alone, "learn/coin", "zh-Hans").eligible, true);
+	assert.equal(page(alone, "learn/coin", "zh-Hans").translatedFrom, null);
+	const pending = await publication(alone, {}, "plan");
+	assert.equal(pending.get("learn/coin", "zh-Hans").status, "pending");
+	assert.equal(pending.isGenerated("learn", "zh-Hans"), true, "the Chinese directory page comes with it");
+	assert.equal(pending.isGenerated("learn", "en"), false);
+
+	const translated = report({
+		learn: [zh, learn("coin", "en", "en", { ...source, translatedFrom: 1 }), learn("coin", "ja", "ja", { ...source, translatedFrom: 2 })],
+		facts: [facts("learn/coin", { revision: 2 })],
+	});
+	const record = { ...LEDGER_RECORD, revision: 2 };
+	const live = await publication(translated, { "learn/coin": { "zh-Hans": { ...record, revisionAt: "2026-11-10T06:00:00Z" }, en: record, ja: record } });
+	assert.equal(live.get("learn/coin", "en").stale, true);
+	assert.equal(live.get("learn/coin", "ja").stale, false);
+	assert.equal(live.get("learn/coin", "zh-Hans").stale, false);
+	assert.equal(staleWarnings(live, new Set(["learn/coin"]), new Date("2026-12-01T00:00:00Z")).length, 1);
+	const withdrawn = await publication(translated, { "learn/coin": { "zh-Hans": { ...record, withdrawn: "2026-11-11T06:00:00Z" }, en: record, ja: record } });
+	assert.equal(withdrawn.get("learn/coin", "en").reason, "english-unavailable", "a translation goes down with its original");
+	await assert.rejects(publication(translated, { "learn/coin": { "zh-Hans": record, en: { ...record, revisionAt: "2026-11-10T06:00:00Z" }, ja: record } }), /only the original \(zh-Hans\) has/);
+});
+
+test("files of one page that name different originals, or an original that is not there, fail the build", () => {
+	const table = [facts("learn/coin")];
+	const zh = learn("coin", "zh-Hans", "zh-hans", { sourceLocale: "zh-Hans", translatedFrom: undefined });
+	failsWith({ learn: [zh, learn("coin", "en", "en")], facts: table }, /sourceLocale en differs from another learn\/coin file's/);
+	failsWith({ learn: [learn("coin", "en", "en", { sourceLocale: "zh-Hans", translatedFrom: 1 })], facts: table }, /translation without the zh-Hans learn\/coin file/);
+	assert.equal(learnSchema.safeParse({ ...zh.data, translatedFrom: 1 }).success, false, "an original has no translatedFrom");
+	assert.equal(learnSchema.safeParse({ ...zh.data, sourceLocale: undefined }).success, false, "without sourceLocale it is a translation");
+});
+
+test("dataAsOf is a real day, not in the future, and only on articles", () => {
+	const dated = (day) => ({ learn: [learn("coin", "en", "en", { dataAsOf: day })], facts: [facts("learn/coin")] });
+	assert.equal(report(dated("2026-12-01")).pages.length, 1);
+	failsWith(dated("2026-12-03"), /dataAsOf 2026-12-03 is in the future/);
+	const { data } = learn("coin", "en", "en");
+	assert.equal(learnSchema.safeParse({ ...data, dataAsOf: "2026-02-30" }).success, false);
+	assert.equal(glossarySchema.safeParse({ ...term("coin", "en", "en").data, dataAsOf: "2026-12-01" }).success, false);
 });

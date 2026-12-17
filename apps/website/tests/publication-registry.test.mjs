@@ -409,7 +409,7 @@ test("the registry fails the build on invalid pages and declarations", async () 
 	await rejects([marketPage({ coin: "Category", key: "markets/category", path: "/markets/category/" })], /slug category is reserved/);
 	await rejects([marketPage({ intents: undefined })], /needs its intents/);
 	await rejects([marketPage({ coin: undefined })], /needs its coin/);
-	await rejects([marketPage({ revision: 1 })], /revision and translatedFrom are for learn and glossary pages only/);
+	await rejects([marketPage({ revision: 1 })], /revision, translatedFrom and sourceLocale are for learn and glossary pages only/);
 	await rejects([marketPage({ migratedTo: "learn/x" })], /migratedTo must be a markets\/ key/);
 	await rejects([marketPage(), marketPage({ coin: "XYZ-TSM", path: "/markets/xyz-tsm/" })], /reported twice/);
 	await rejects([], /derived learn\/x: the key belongs to a ledger type/, {
