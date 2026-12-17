@@ -5,7 +5,7 @@
 // anchors and tokens while a translation is current, answers that point to filled sections, a facts table per article
 // and term that follows the English revision.
 
-import { getLocale, localePath, type LocaleCode } from "../../i18n/locales.ts";
+import { DEFAULT_LOCALE, getLocale, localePath, type LocaleCode } from "../../i18n/locales.ts";
 import type { IneligibleReason, PageAnswer, ProvidedPage, Publication } from "../publication/types.ts";
 import { valuesFingerprint, valuesHash } from "../values/fingerprint.ts";
 import { formatValue } from "../values/format.ts";
@@ -53,6 +53,8 @@ export interface ContentInput {
 	scope: "real" | "fixture";
 	/** Every id the article and term templates write (template-ids.ts); a rendered body may not use one. */
 	templateIds: readonly string[];
+	/** False when `now` is not the build's clock: a `dataAsOf` after it is then no mistake. */
+	checkDataDays?: boolean;
 }
 
 /** One file, checked. */
@@ -223,6 +225,16 @@ export function formatText(text: string, locale: string, values: ValueSource): s
 	return replaceTokens(text, (id) => ({ text: formatValue(id, readValue(id, values), locale), html: "" }), false);
 }
 
+/** The language of a file's original: its `sourceLocale`, English when it has none. "English" below is that original. */
+export function sourceLocaleOf(data: DocumentData): LocaleCode {
+	return data.sourceLocale ?? DEFAULT_LOCALE;
+}
+
+/** The original among the files of one page, when it is there. */
+function sourceOf(locales: ReadonlyMap<string, ContentDocument> | undefined): ContentDocument | undefined {
+	return [...(locales?.values() ?? [])].find((document) => document.locale === sourceLocaleOf(document.data));
+}
+
 /** Checks every article and term and reports the files in `scope`. Throws a ContentError listing every problem. */
 export function buildContentReport(input: ContentInput): ContentReport {
 	const problems: string[] = [];
@@ -260,7 +272,7 @@ export function buildContentReport(input: ContentInput): ContentReport {
 		if (glossaryKeys.has(`glossary/${pointer.id}`)) {
 			problems.push(`${filePath}: "${pointer.id}" has a term page; a pointer is only for a term without one`);
 		}
-		const target = byKey.get(pointer.data.target)?.get("en");
+		const target = sourceOf(byKey.get(pointer.data.target));
 		if (target && !target.analysis.anchors.includes(pointer.data.anchor)) {
 			problems.push(`${filePath}: ${pointer.data.target} has no section "${pointer.data.anchor}"`);
 		}
@@ -268,10 +280,23 @@ export function buildContentReport(input: ContentInput): ContentReport {
 
 	const pages: ProvidedPage[] = [];
 	for (const [key, locales] of byKey) {
-		const english = locales.get("en");
-		if (!english) {
-			for (const document of locales.values()) problems.push(`${document.filePath}: translation without an English ${key} file`);
+		const sources = new Set([...locales.values()].map((document) => sourceLocaleOf(document.data)));
+		if (sources.size > 1) {
+			for (const document of locales.values()) {
+				problems.push(`${document.filePath}: sourceLocale ${sourceLocaleOf(document.data)} differs from another ${key} file's; every file of a page names the same original`);
+			}
 			continue;
+		}
+		const english = sourceOf(locales);
+		if (!english) {
+			const language = [...sources][0] === DEFAULT_LOCALE ? "an English" : `the ${[...sources][0]}`;
+			for (const document of locales.values()) problems.push(`${document.filePath}: translation without ${language} ${key} file`);
+			continue;
+		}
+		for (const document of locales.values()) {
+			const day = "dataAsOf" in document.data ? document.data.dataAsOf : undefined;
+			// A day can begin up to 14 hours before it does in UTC.
+			if (input.checkDataDays !== false && day !== undefined && Date.parse(`${day}T00:00:00Z`) > input.now.getTime() + 14 * 60 * 60 * 1000) problems.push(`${document.filePath}: dataAsOf ${day} is in the future`);
 		}
 		const factsEntry = facts.get(key);
 		if (!factsEntry) {
@@ -295,7 +320,7 @@ export function buildContentReport(input: ContentInput): ContentReport {
 
 		for (const document of locales.values()) {
 			let reason = state.reason;
-			const translatedFrom = document.locale === "en" ? null : (document.data.translatedFrom ?? null);
+			const translatedFrom = document.locale === english.locale ? null : (document.data.translatedFrom ?? null);
 			if (translatedFrom !== null) {
 				if (translatedFrom > english.data.revision) {
 					problems.push(
@@ -343,6 +368,7 @@ export function buildContentReport(input: ContentInput): ContentReport {
 				ineligibleReason: reason,
 				revision: document.data.revision,
 				translatedFrom,
+				sourceLocale: english.locale,
 				fingerprint: safeFormat(() => valuesHash(shownTokens(document, byKey).filter(hasValue), input.values), problems, document),
 				answers,
 				hreflangGroup: key,
@@ -398,7 +424,7 @@ export function staleWarnings(publication: Publication, keys: ReadonlySet<string
 	const warnings: string[] = [];
 	for (const page of publication.pages) {
 		if (!page.stale || !page.generated || !keys.has(page.key)) continue;
-		const revisionAt = publication.get(page.key, "en")?.ledger?.revisionAt;
+		const revisionAt = publication.get(page.key, page.sourceLocale)?.ledger?.revisionAt;
 		if (revisionAt === undefined) continue;
 		// More than 14 days to the millisecond; the message rounds down to whole days.
 		const elapsed = now.getTime() - Date.parse(revisionAt);

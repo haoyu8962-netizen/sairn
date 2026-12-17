@@ -64,6 +64,8 @@ export interface ProvidedPage {
 	revision: number | null;
 	/** English revision a translation was made from (learn, glossary translations); `null` otherwise. */
 	translatedFrom: number | null;
+	/** Language of the original (learn, glossary); English when left out. The other languages follow its revision. */
+	sourceLocale?: LocaleCode;
 	/** Substantive fingerprint: `valuesHash` for learn and glossary, `factsHash` for markets (§6). */
 	fingerprint: string | null;
 	answers: readonly PageAnswer[];
@@ -190,6 +192,8 @@ export interface ResolvedPage {
 	generated: boolean;
 	revision: number | null;
 	translatedFrom: number | null;
+	/** Language of the original; English for every page but a learn or glossary page that names another. */
+	sourceLocale: LocaleCode;
 	fingerprint: string | null;
 	answers: readonly PageAnswer[];
 	hreflangGroup: string | null;
@@ -223,6 +227,8 @@ export interface PlanEntry {
 	indexable: boolean;
 	revision?: number | null;
 	fingerprint?: string | null;
+	/** Language of the original, when it is not English: its ledger record is the one that carries revisionAt. */
+	sourceLocale?: LocaleCode;
 	coin?: string;
 	intents?: readonly string[];
 	target?: string;

@@ -60,6 +60,9 @@ export function loadContent(): Promise<LoadedContent> {
 	return loaded;
 }
 
+/** The clock of a caller that wants the documents only; the providers read the same report at the build's clock. */
+const EPOCH = new Date(0);
+
 const reports = new Map<string, Promise<ContentReport>>();
 
 /** The checked report of one scope at the build's clock; computed once per scope and clock. */
@@ -67,7 +70,7 @@ export function contentReport(scope: "real" | "fixture", now: Date): Promise<Con
 	const cacheKey = `${scope}@${now.getTime()}`;
 	let report = reports.get(cacheKey);
 	if (!report) {
-		report = loadContent().then((content) => buildContentReport({ ...content, values: VALUE_SOURCE, now, scope, templateIds: contentTemplateIds() }));
+		report = loadContent().then((content) => buildContentReport({ ...content, values: VALUE_SOURCE, now, scope, templateIds: contentTemplateIds(), checkDataDays: now !== EPOCH }));
 		reports.set(cacheKey, report);
 	}
 	return report;
@@ -86,8 +89,6 @@ export interface RenderedDocument extends ContentDocument {
 	/** The body as Astro rendered it, before transformHtml(). */
 	html: string;
 }
-
-const EPOCH = new Date(0);
 
 /** Every checked article and term file (both scopes), by `<key>|<locale>`, with its rendered body. */
 export async function contentDocuments(): Promise<Map<string, RenderedDocument>> {

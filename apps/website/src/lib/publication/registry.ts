@@ -104,6 +104,9 @@ function resolvePages(
 			resolved.set(id(page.key, page.locale), fromProvided(page, "live", null, true, record));
 			continue;
 		}
+		if (record?.revisionAt !== undefined && page.locale !== sourceLocale(page)) {
+			throw new Error(`publish ledger: ${page.key} ${page.locale} has revisionAt, which only the original (${sourceLocale(page)}) has`);
+		}
 		if (record?.withdrawn !== undefined) {
 			resolved.set(id(page.key, page.locale), fromProvided(page, "withdrawn", "withdrawn", false, record));
 			continue;
@@ -123,13 +126,13 @@ function resolvePages(
 		}
 		let eligible = page.eligible;
 		let reason: IneligibleReason | null = page.eligible ? null : page.ineligibleReason;
-		if (page.locale !== DEFAULT_LOCALE && ENGLISH_FIRST_TYPES.includes(page.type)) {
-			if (!willGenerate(resolved.get(id(page.key, DEFAULT_LOCALE)))) {
+		if (page.locale !== sourceLocale(page) && ENGLISH_FIRST_TYPES.includes(page.type)) {
+			if (!willGenerate(resolved.get(id(page.key, sourceLocale(page))))) {
 				eligible = false;
 				reason = "english-unavailable";
 			}
 		}
-		const english = byKey.get(page.key)?.get(DEFAULT_LOCALE);
+		const english = byKey.get(page.key)?.get(sourceLocale(page));
 		const resolvedPage = resolveEligibility(page, eligible, reason, record, mode);
 		resolvedPage.stale = isStale(page, english);
 		resolved.set(id(page.key, page.locale), resolvedPage);
@@ -158,9 +161,14 @@ function resolvePages(
 	);
 }
 
-/** English before translations, and migrated markets after every page they could point to. */
+/** The language of the page's original (learn, glossary): English unless the provider names another. */
+function sourceLocale(page: ProvidedPage): ResolvedPage["locale"] {
+	return page.sourceLocale ?? DEFAULT_LOCALE;
+}
+
+/** The original before its translations, and migrated markets after every page they could point to. */
 function resolutionOrder(page: ProvidedPage): number {
-	return (page.migratedTo ? 2 : 0) + (page.locale === DEFAULT_LOCALE ? 0 : 1);
+	return (page.migratedTo ? 2 : 0) + (page.locale === sourceLocale(page) ? 0 : 1);
 }
 
 function resolveEligibility(
@@ -200,7 +208,7 @@ function resolveMigrated(
 }
 
 function isStale(page: ProvidedPage, english: ProvidedPage | undefined): boolean {
-	if (page.locale === DEFAULT_LOCALE || page.translatedFrom === null || english?.revision == null) return false;
+	if (page.locale === sourceLocale(page) || page.translatedFrom === null || english?.revision == null) return false;
 	return page.translatedFrom < english.revision;
 }
 
@@ -224,6 +232,7 @@ function fromProvided(
 		generated,
 		revision: page.revision,
 		translatedFrom: page.translatedFrom,
+		sourceLocale: sourceLocale(page),
 		fingerprint: page.fingerprint,
 		answers: page.answers,
 		hreflangGroup: page.hreflangGroup,
@@ -252,6 +261,7 @@ function fromDeclaration(declaration: DerivedDeclaration, locale: ResolvedPage["
 		generated: hasChild,
 		revision: null,
 		translatedFrom: null,
+		sourceLocale: DEFAULT_LOCALE,
 		fingerprint: null,
 		answers: [],
 		hreflangGroup: declaration.hreflangGroup === undefined ? declaration.key : declaration.hreflangGroup,
@@ -326,6 +336,7 @@ function planEntry(page: ResolvedPage): PlanEntry {
 		entry.revision = page.type === "market" ? null : page.revision;
 		entry.fingerprint = page.fingerprint;
 	}
+	if (page.sourceLocale !== "en") entry.sourceLocale = page.sourceLocale;
 	if (page.type === "market") {
 		entry.coin = page.coin as string;
 		entry.intents = page.intents as readonly string[];
@@ -425,13 +436,13 @@ function pageProblems(page: ProvidedPage): string[] {
 	}
 	if (page.type === "learn" || page.type === "glossary") {
 		if (!Number.isInteger(page.revision) || (page.revision as number) < 1) problems.push("revision must be an integer from 1");
-		const translation = page.locale !== DEFAULT_LOCALE;
+		const translation = page.locale !== sourceLocale(page);
 		if (translation && (!Number.isInteger(page.translatedFrom) || (page.translatedFrom as number) < 1)) {
 			problems.push("a translation needs translatedFrom");
 		}
-		if (!translation && page.translatedFrom !== null) problems.push("an English page has no translatedFrom");
-	} else if (page.revision !== null || page.translatedFrom !== null) {
-		problems.push("revision and translatedFrom are for learn and glossary pages only");
+		if (!translation && page.translatedFrom !== null) problems.push(page.locale === DEFAULT_LOCALE ? "an English page has no translatedFrom" : "an original has no translatedFrom");
+	} else if (page.revision !== null || page.translatedFrom !== null || page.sourceLocale !== undefined) {
+		problems.push("revision, translatedFrom and sourceLocale are for learn and glossary pages only");
 	}
 	if (LEDGER_TYPES.includes(page.type) && page.eligible && !page.fingerprint) {
 		problems.push("an eligible page needs its fingerprint");

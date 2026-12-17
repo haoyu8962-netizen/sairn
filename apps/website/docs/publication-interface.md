@@ -116,7 +116,7 @@ function resolvePublication(input: {
 | 有 `migratedTo`、有台账、是译文，而英文的旧网址不是 `notice`（已撤下、被抑制、没报） | `suppressed` | `english-unavailable` |
 | 有 `migratedTo`、有台账、新合约的页面在这种语言里「本批将生成」 | `notice`（不收录，不参与互指） | — |
 | 有 `migratedTo`、有台账、新合约的页面不生成 | `suppressed` | `migration-target-unavailable` |
-| 译文，而英文版不生成 | 下面两行之一 | `english-unavailable`（优先于译文自己的原因） |
+| 译文，而原稿语言的版本不生成（默认英文版；文章和术语可以报 `sourceLocale`，见第 3 节） | 下面两行之一 | `english-unavailable`（优先于译文自己的原因；代号沿用旧名） |
 | 有资格、有台账 | `live` | — |
 | 有资格、没有台账 | `pending` | — |
 | 没有资格、有台账 | `suppressed` | 提供者报的原因 |
@@ -276,7 +276,9 @@ interface LedgerRecord {
 }
 ```
 
-校验：编号只能是 `learn/`、`glossary/`、`markets/` 加 slug（`markets/category`、`markets/deployers` 是派生页面，不能有台账）；语言在语言表里；时刻写成 `2026-12-03T06:04:11Z`，而且是存在的日期和时刻（`2026-02-30T00:00:00Z`、`T24:00:00Z` 报错）；文章和术语有 `revision`（从 1 起的整数）和小写十六进制的 `valuesHash`，`revisionAt` 只在英语记录上；市场页有 `factsHash`，没有 `revision`；不认识的字段报错；没有 `publishedAt` 的只能是市场页、而且只有 `withdrawn` 一个字段；`provisional: true` 只在预检开关打开时接受。`site.ts` 读的是打包进构建的同一个文件。
+校验：编号只能是 `learn/`、`glossary/`、`markets/` 加 slug（`markets/category`、`markets/deployers` 是派生页面，不能有台账）；语言在语言表里；时刻写成 `2026-12-03T06:04:11Z`，而且是存在的日期和时刻（`2026-02-30T00:00:00Z`、`T24:00:00Z` 报错）；文章和术语有 `revision`（从 1 起的整数）和小写十六进制的 `valuesHash`，`revisionAt` 只在原稿语言的记录上（默认英语；提供者报了 `sourceLocale` 的按它，合并时检查）；市场页有 `factsHash`，没有 `revision`；不认识的字段报错；没有 `publishedAt` 的只能是市场页、而且只有 `withdrawn` 一个字段；`provisional: true` 只在预检开关打开时接受。`site.ts` 读的是打包进构建的同一个文件。
+
+**原稿语言**（运营方 2026-12-17 定）：文章和术语的提供者可以报 `sourceLocale`（省略是英语），同一页面的各语言要报同一个值。原稿先算状态，译文跟原稿：原稿不生成，译文（包括英语）也不生成；`stale` 和变旧告警用原稿的 `revision`、`revisionAt` 算。市场页和问答仍以英语为原稿，报别的值就抛错。`x-default` 照旧只指英文版，没有英文版就不输出。
 
 ## 4 取数标记登记模块、功能主张登记表
 

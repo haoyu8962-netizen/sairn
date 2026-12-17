@@ -190,9 +190,10 @@ function cleanDraft(list) {
 	].join("\n");
 }
 
+// The lists are held to their whole strength here, without what an article may keep (article-wording.test.mjs).
 async function checkText(text, locale, ruleSet) {
 	const directory = tempDir({ [`${getLocale(locale).file}.md`]: text });
-	return (await checkFiles({ type: "learn", files: [join(directory, `${getLocale(locale).file}.md`)], ruleSet, cwd: directory })).files[0].problems;
+	return (await checkFiles({ type: "learn", files: [join(directory, `${getLocale(locale).file}.md`)], ruleSet, cwd: directory, articleWording: false })).files[0].problems;
 }
 
 test("every entry of every list, planted into a clean draft of its language, is found; removed, the draft passes", async () => {
