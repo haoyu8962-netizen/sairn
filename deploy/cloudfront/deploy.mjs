@@ -1202,7 +1202,24 @@ export const RELEASE_GATES = Object.freeze([
 		label: "Mainnet card funding",
 		read: (buildMeta) => buildMeta.privyFiatFunding?.mainnet,
 	},
+	{
+		id: "ai-trading",
+		option: "--allow-ai-trading",
+		label: "AI Trading order links",
+		read: (buildMeta) => readAgentsGate(buildMeta, "enabled"),
+	},
+	{
+		id: "ai-auto-trading",
+		option: "--allow-ai-auto-trading",
+		label: "automatic AI Trading",
+		read: (buildMeta) => readAgentsGate(buildMeta, "autoEnabled"),
+	},
 ]);
+
+/** A build from before Sairn for Agents records no `agents` field and cannot expose it, so a rollback to one stays possible. */
+function readAgentsGate(buildMeta, field) {
+	return buildMeta.agents === undefined ? false : buildMeta.agents?.[field];
+}
 
 /** The gate state of a build, compared between the local artifact and the live origin. */
 export function releaseGateState(buildMeta) {
