@@ -1,4 +1,5 @@
 import { useLingui } from "@lingui/react/macro";
+import { parseAssetId } from "@sairn/hl-core/asset-id";
 import { assertExchangeSigningDeadline } from "@sairn/hl-react/internal/exchange/request-scheduler";
 import type Big from "big.js";
 import { useRef } from "react";
@@ -18,7 +19,6 @@ import {
 import { useTrackedOrder } from "@/hooks/trade/use-tracked-order";
 import {
 	type ExchangeParams,
-	parseAssetId,
 	type SubEvent,
 	type SubscriptionStatus,
 	type UnifiedMarket,

@@ -1,0 +1,32 @@
+{
+	"name": "@sairn/hl-core",
+	"version": "0.0.1",
+	"private": true,
+	"type": "module",
+	"sideEffects": false,
+	"exports": {
+		"./asset-id": "./src/asset-id.ts",
+		"./cloid": "./src/cloid.ts",
+		"./decimal": "./src/decimal.ts",
+		"./draft-check": "./src/draft-check.ts",
+		"./market-ids": "./src/market-ids.ts",
+		"./order-link": "./src/order-link.ts",
+		"./rounding": "./src/rounding.ts",
+		"./spot-token-display-names": "./src/spot-token-display-names.ts",
+		"./trading-rules": "./src/trading-rules.ts"
+	},
+	"scripts": {
+		"typecheck": "tsc --noEmit --pretty false",
+		"test": "vitest run"
+	},
+	"dependencies": {
+		"@noble/hashes": "1.8.0",
+		"big.js": "7.0.1"
+	},
+	"devDependencies": {
+		"@types/big.js": "6.2.2",
+		"@types/node": "22.19.3",
+		"typescript": "5.7.2",
+		"vitest": "4.0.16"
+	}
+}

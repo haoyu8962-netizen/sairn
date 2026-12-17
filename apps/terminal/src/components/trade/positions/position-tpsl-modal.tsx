@@ -1,6 +1,7 @@
 import { msg } from "@lingui/core/macro";
 import { useLingui } from "@lingui/react/macro";
 import { WarningIcon } from "@phosphor-icons/react";
+import { getOffTickPriceExample } from "@sairn/hl-core/rounding";
 import {
 	assertExchangeSigningDeadline,
 	startExchangeActionDeadline,
@@ -26,7 +27,7 @@ import {
 	isOrderBatchResolutionError,
 	resolveOrderBatchResponse,
 } from "@/domain/trade/order-tracking";
-import { formatPriceForInput, getOffTickPriceExample } from "@/domain/trade/orders";
+import { formatPriceForInput } from "@/domain/trade/orders";
 import { getPositionTpSlSizeForPercent, getPositionTpSlSizePercent } from "@/domain/trade/position-tpsl-size";
 import { shouldWarnPositionTpSlSlippage } from "@/domain/trade/position-tpsl-slippage";
 import { useMaxMarketOrderNotionals } from "@/hooks/trade/use-max-market-order-notionals";

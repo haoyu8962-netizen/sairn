@@ -1,7 +1,9 @@
 import type { MetaResponse, PerpDexsResponse, SpotMetaResponse } from "@nktkas/hyperliquid";
+import { buildMarketDirectory } from "@sairn/hl-core/market-ids";
+import { isDraftMarket } from "@sairn/hl-core/order-link";
+import { SPOT_TOKEN_DISPLAY_NAMES } from "@sairn/hl-core/spot-token-display-names";
 import type { HyperliquidEnv } from "@sairn/hl-react";
 import { describe, expect, it } from "vitest";
-import { SPOT_TOKEN_DISPLAY_NAMES } from "@/config/spot-token-display-names";
 import type { UnifiedMarketInfo } from "@/lib/hyperliquid";
 import {
 	findCanonicalMarketForRoute,
@@ -238,5 +240,25 @@ describe("spot display-name table contract", () => {
 		expect(resolve("/trade/HYPE/FOO")).toBe("@107");
 		expect(resolve("/trade/UBTC/USDC")).toBeUndefined();
 		expect(resolve("/trade/FART/USDC")).toBeUndefined();
+	});
+
+	it("pins the order-draft spot pairs to the snapshot's BTC, ETH, SOL and HYPE pairs against USDC", () => {
+		const expected = {
+			Mainnet: { "spot:BTC/USDC": "@142", "spot:ETH/USDC": "@151", "spot:SOL/USDC": "@156", "spot:HYPE/USDC": "@107" },
+			Testnet: { "spot:BTC/USDC": "@1054", "spot:ETH/USDC": "@1137", "spot:SOL/USDC": "@1165" },
+		} as const;
+		for (const env of NETWORKS) {
+			const network = env === "Mainnet" ? "mainnet" : "testnet";
+			const directory = buildMarketDirectory(network, { universe: [] }, snapshotSpotMeta(env));
+			for (const [id, coin] of Object.entries(expected[env])) {
+				const entries = directory.byId.get(id) ?? [];
+				const pinned = entries.find((entry) => entry.coin === coin);
+				expect(pinned, `${env} ${id}`).toBeDefined();
+				expect(pinned && isDraftMarket(network, pinned), `${env} ${id}`).toBe(true);
+				for (const other of entries.filter((entry) => entry !== pinned)) {
+					expect(isDraftMarket(network, other), `${env} ${id} ${other.coin}`).toBe(false);
+				}
+			}
+		}
 	});
 });

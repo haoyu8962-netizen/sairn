@@ -24,6 +24,7 @@ on:
       - "apps/terminal/src/lib/trade/numbers.ts"
       - "apps/terminal/src/styles.css"
       - "apps/terminal/tsconfig.json"
+      - "packages/hl-core/src/decimal.ts"
       - "packages/hl-react/src/types/markets.ts"
       - "packages/ui/src/globals.css"
       - "package.json"

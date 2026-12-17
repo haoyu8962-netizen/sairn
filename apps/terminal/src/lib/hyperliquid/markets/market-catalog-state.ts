@@ -1,5 +1,5 @@
 import type { MetaResponse, PerpDexsResponse, SpotMetaResponse } from "@nktkas/hyperliquid";
-import { HL_PERP_PRICE_MAX_DECIMALS, HL_PRICE_MAX_DECIMALS } from "@/config/trade";
+import { HL_PERP_PRICE_MAX_DECIMALS, HL_PRICE_MAX_DECIMALS } from "@sairn/hl-core/trading-rules";
 
 export type MarketCatalogQueryStatus = "pending" | "error" | "success";
 export type MarketCatalogFetchStatus = "fetching" | "paused" | "idle";

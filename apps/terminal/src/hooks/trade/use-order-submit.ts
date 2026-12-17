@@ -1,15 +1,11 @@
+import { formatLimitPriceForOrder, formatPriceForOrder, formatSizeForOrder } from "@sairn/hl-core/rounding";
 import type { ExchangeExecutionGuard, HyperliquidExchangeSessionLease } from "@sairn/hl-react";
 import { type LimitTif, type OrderType, TWAP_MINUTES_MAX, TWAP_MINUTES_MIN } from "@/config/trade";
 import { getReduceOnlyMarginHint } from "@/domain/trade/insufficient-margin-hint";
 import { getOrderExecutionSummary, type OrderExecutionSummary } from "@/domain/trade/order-execution-summary";
 import { buildOrderPlan } from "@/domain/trade/order-intent";
 import { isOrderBatchResolutionError, type TrackedOrderParams } from "@/domain/trade/order-tracking";
-import {
-	exceedsQuoteAmount,
-	formatLimitPriceForOrder,
-	formatPriceForOrder,
-	formatSizeForOrder,
-} from "@/domain/trade/orders";
+import { exceedsQuoteAmount } from "@/domain/trade/orders";
 import {
 	buildTwapOrderDetails,
 	getTwapTriggerDirection,

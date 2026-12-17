@@ -380,9 +380,13 @@ test("runs every terminal Vitest file in one step split across two jobs, and the
 	const steps = workflowListItems(terminalTests).filter((item) => item.lines.some((line) => /^\s*run:/.test(line)));
 	const onceOnly = steps.filter((step) => {
 		const body = step.lines.join("\n");
-		return /node --test|pnpm test:cloudfront|pnpm brand:check/.test(body);
+		return /node --test|pnpm test:cloudfront|pnpm brand:check|pnpm --filter @sairn\/hl-core test/.test(body);
 	});
-	assert.equal(onceOnly.length, 3, "the release validators, CloudFront tooling and brand check are three steps");
+	assert.equal(
+		onceOnly.length,
+		4,
+		"the release validators, CloudFront tooling, brand check and the hl-core package tests are four steps",
+	);
 	for (const step of onceOnly) {
 		assert.equal(
 			step.lines.some((line) => line.trim() === "if: matrix.shard == 1"),
@@ -611,7 +615,8 @@ test("keeps runtime imports after a comment and alongside named types", () => {
 });
 
 // Misses resolve(REPO_ROOT, "apps/…"), split or computed paths, package names and CSS/Markdown links.
-// Only terminal runtime imports are followed. Text reads and direct imports from packages/ are leaves.
+// Only terminal runtime imports are followed, including the @sairn/hl-core subpaths they import (whose own
+// relative imports are followed too). Text reads and other direct imports from packages/ are leaves.
 test("covers external website inputs in the website workflow", () => {
 	const site = "apps/website";
 	const inputs = new Set(["apps/terminal/tsconfig.json", "tsconfig.base.json"]); // Vite's config chain
@@ -630,10 +635,11 @@ test("covers external website inputs in the website workflow", () => {
 			if (/[^/]\.(?:astro|[cm]?[jt]s|[jt]sx)$/.test(file)) queue.add(join(site, dir, file));
 		}
 	}
-	const literals = /(?:(\bfrom|\bimport\s*\(?|\brequire\()\s*)?["'`]((?:@|\.\.?)\/[^"'\n`]*)["'`]/g;
+	const literals = /(?:(\bfrom|\bimport\s*\(?|\brequire\()\s*)?["'`]((?:@|\.\.?)\/[^"'\n`]*|@sairn\/hl-core\/[^"'\n`]*)["'`]/g;
+	const followed = (file) => file.startsWith("apps/terminal/") || file.startsWith("packages/hl-core/");
 	const siteBase = /(?:\b(?:resolve|join)\(\s*(?:WEBSITE_ROOT|fromWebsite|website),|\bbase:|\bbuildRender\([^,\n]+,)\s*$/;
 	for (const file of queue) {
-		const terminal = file.startsWith("apps/terminal/");
+		const terminal = followed(file);
 		const source = withoutTypeImports(readFileSync(join(REPOSITORY_ROOT, file), "utf8"));
 		for (const match of source.matchAll(literals)) {
 			const [, imported, value] = match;
@@ -642,7 +648,11 @@ test("covers external website inputs in the website workflow", () => {
 			const name = value.replace(/^(?:\.\.\/)+/, "").split("/")[0];
 			if (name === "node_modules") continue; // installed packages are outside the workflow inputs
 			const base = siteBase.test(source.slice(0, match.index)) ? site : dirname(file);
-			const path = value.startsWith("@/") ? "apps/terminal/src/" + value.slice(2) : join(base, value.split("?")[0]).replace(/\/$/, "");
+			const path = value.startsWith("@/")
+				? "apps/terminal/src/" + value.slice(2)
+				: value.startsWith("@sairn/hl-core/")
+					? "packages/hl-core/src/" + value.slice("@sairn/hl-core/".length)
+					: join(base, value.split("?")[0]).replace(/\/$/, "");
 			const suffixes = imported ? [".ts", ".tsx", "/index.ts", ""] : [""];
 			const candidates = /^\.\.(\/|$)/.test(path) ? [] : suffixes.map((suffix) => path + suffix);
 			const input = candidates.find((file) => existsSync(join(REPOSITORY_ROOT, file)));
@@ -651,7 +661,7 @@ test("covers external website inputs in the website workflow", () => {
 			const directory = input === "brand" || input === "legal";
 			assert.ok(directory || statSync(join(REPOSITORY_ROOT, input)).isFile(), "Unexpected directory: " + input);
 			inputs.add(directory ? input + "/**" : input);
-			if (imported && input.startsWith("apps/terminal/")) queue.add(input);
+			if (imported && followed(input)) queue.add(input);
 		}
 	}
 	const paths = /\n {2}pull_request:\n {4}paths:\n((?: {6}- "[^"]+"\n)+)/.exec(readWorkflow("website-build.yml"));

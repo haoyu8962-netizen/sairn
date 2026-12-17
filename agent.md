@@ -10,6 +10,7 @@ Sairn is a pnpm monorepo for a Hyperliquid trading terminal, its public website 
 |---|---|
 | [apps/terminal](apps/terminal/README.md) | Trading routes, wallet UX, dashboards, order drafts and application business rules |
 | [apps/website](apps/website/README.md) | Public website |
+| [packages/hl-core](packages/hl-core/README.md) | Pure Hyperliquid protocol rules shared by the terminal and the AI tools: asset IDs, decimals, rounding, trading limits, spot display names, market IDs, draft order IDs, the confirmation link and draft checks (no React, DOM or SDK; [ADR 0065](docs/adr/0065-agents-entry-and-confirm-link.md)) |
 | [packages/hl-react](packages/hl-react/README.md) | Hyperliquid clients, query/subscription hooks, signing and transport lifecycle |
 | [packages/ui](packages/ui/README.md) | Shared accessible primitives, variants and design tokens |
 | [packages/hyperliquid-api](packages/hyperliquid-api/SKILL.md) | Agent reference skill; not an application runtime dependency |

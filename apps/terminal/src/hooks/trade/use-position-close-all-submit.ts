@@ -1,4 +1,5 @@
 import { useLingui } from "@lingui/react/macro";
+import { parseAssetId } from "@sairn/hl-core/asset-id";
 import {
 	assertExchangeSigningDeadline,
 	startExchangeActionDeadline,
@@ -27,7 +28,6 @@ import { exchangeActionFailure } from "@/lib/errors/action-error";
 import { useNumberFormat } from "@/lib/format";
 import {
 	type ExchangeParams,
-	parseAssetId,
 	type SubEvent,
 	type SubscriptionStatus,
 	type UnifiedMarket,

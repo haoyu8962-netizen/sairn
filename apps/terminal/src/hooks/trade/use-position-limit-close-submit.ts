@@ -1,5 +1,6 @@
 import { msg } from "@lingui/core/macro";
 import { useLingui } from "@lingui/react/macro";
+import { parseAssetId } from "@sairn/hl-core/asset-id";
 import {
 	assertExchangeSigningDeadline,
 	startExchangeActionDeadline,
@@ -14,7 +15,6 @@ import { type TrackedOrderResult, useTrackedOrder } from "@/hooks/trade/use-trac
 import { useNumberFormat } from "@/lib/format";
 import {
 	type ExchangeParams,
-	parseAssetId,
 	type UnifiedMarket,
 	useHyperliquid,
 	useMarkets,

@@ -1,4 +1,4 @@
-import { formatPriceForOrder } from "@/domain/trade/orders";
+import { formatPriceForOrder } from "@sairn/hl-core/rounding";
 import { type Numeric, toBig } from "@/lib/trade/numbers";
 import { validateSlPrice, validateTpPrice } from "@/lib/trade/tpsl";
 import type { Side } from "@/lib/trade/types";

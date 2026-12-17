@@ -1,13 +1,10 @@
-import { isSpotAssetId } from "@sairn/hl-react";
+import { isSpotAssetId } from "@sairn/hl-core/asset-id";
+import { formatPriceForOrder, formatSizeForOrder } from "@sairn/hl-core/rounding";
+import { HL_PERP_PRICE_MAX_DECIMALS, HL_PRICE_MAX_DECIMALS } from "@sairn/hl-core/trading-rules";
 import Big from "big.js";
-import {
-	type ExchangeOrder,
-	HL_PERP_PRICE_MAX_DECIMALS,
-	HL_PRICE_MAX_DECIMALS,
-	TRIGGER_MARKET_SLIPPAGE_BPS,
-} from "@/config/trade";
+import { type ExchangeOrder, TRIGGER_MARKET_SLIPPAGE_BPS } from "@/config/trade";
 import { formatSizeForInput } from "@/domain/trade/order/size";
-import { formatPriceForInput, formatPriceForOrder, formatSizeForOrder } from "@/domain/trade/orders";
+import { formatPriceForInput } from "@/domain/trade/orders";
 import type { ExchangeParams } from "@/lib/hyperliquid";
 import type { MarketsContextValue } from "@/lib/hyperliquid/markets/use-markets";
 import { toBig } from "@/lib/trade/numbers";

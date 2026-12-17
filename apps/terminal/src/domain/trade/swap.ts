@@ -1,9 +1,9 @@
+import { formatLimitPriceForOrder } from "@sairn/hl-core/rounding";
+import { ORDER_MIN_NOTIONAL_USD } from "@sairn/hl-core/trading-rules";
 import Big from "big.js";
 import { DEFAULT_QUOTE_TOKEN, FILLED_AMOUNT_MIN_DECIMALS } from "@/config/app";
-import { ORDER_MIN_NOTIONAL_USD } from "@/config/trade";
 import { STABLE_PAIR_FEE_SCALE } from "@/domain/trade/fees";
 import { builderFeeTenthsBpsToRate } from "@/domain/trade/order-fee-quote";
-import { formatLimitPriceForOrder } from "@/domain/trade/orders";
 import type { SpotMarketInfo } from "@/lib/hyperliquid/hooks/useMarketsInfo";
 import type { SpotToken } from "@/lib/hyperliquid/markets";
 import { formatDecimalFloor, toBig } from "@/lib/trade/numbers";

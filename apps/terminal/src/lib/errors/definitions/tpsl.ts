@@ -1,5 +1,5 @@
 import { msg } from "@lingui/core/macro";
-import { formatPriceForOrder } from "@/domain/trade/orders";
+import { formatPriceForOrder } from "@sairn/hl-core/rounding";
 import { isPositive } from "@/lib/trade/numbers";
 import { validateSlPrice, validateTpPrice } from "@/lib/trade/tpsl";
 import type { Side } from "@/lib/trade/types";
