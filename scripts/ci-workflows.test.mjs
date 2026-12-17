@@ -387,12 +387,12 @@ test("runs every terminal Vitest file in one step split across two jobs, and the
 	const steps = workflowListItems(terminalTests).filter((item) => item.lines.some((line) => /^\s*run:/.test(line)));
 	const onceOnly = steps.filter((step) => {
 		const body = step.lines.join("\n");
-		return /node --test|pnpm test:cloudfront|pnpm brand:check|pnpm --filter @sairn\/(?:hl-core|agent|remote-mcp) test/.test(body);
+		return /node --test|pnpm test:cloudfront|pnpm brand:check|pnpm --filter @sairn\/(?:(?:hl-core|agent|remote-mcp) test|remote-mcp bundle)/.test(body);
 	});
 	assert.equal(
 		onceOnly.length,
-		6,
-		"the release validators, CloudFront tooling, brand check and the hl-core, agent and remote-mcp package tests are six steps",
+		7,
+		"the release validators, CloudFront tooling, brand check, the hl-core, agent and remote-mcp package tests and the remote MCP bundle are seven steps",
 	);
 	for (const step of onceOnly) {
 		assert.equal(

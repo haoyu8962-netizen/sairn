@@ -1,6 +1,6 @@
 # ADR 0068：无状态的远程 MCP 地址
 
-- 状态：代码与部署步骤已在工作树实施（2026-12-17，阶段 1 任务 1-5；同日按各轮评审修正，第 5 轮之后重做了决策 8），未合入、未部署。入口 `apps/remote-mcp` 依赖的工具包 `@sairn/agent` 在另一分支，合入后才能打包；云端资源一个都没有创建。
+- 状态：代码与部署步骤已在工作树实施（2026-12-17，阶段 1 任务 1-5；同日按各轮评审修正，第 5 轮之后重做了决策 8），未合入 `main`、未部署。入口 `apps/remote-mcp` 已在阶段 1 的集成分支上接入工具包 `@sairn/agent`，能打包并通过产物扫描；云端资源一个都没有创建。
 - 关联：[ADR 0065](0065-agents-entry-and-confirm-link.md)（入口、确认链接与 `@sairn/hl-core`）；[ADR 0056](0056-no-external-requests-from-automation.md)（测试不访问外网）；[ADR 0061](0061-terminal-hosting-new-aws-account.md)（终端所在的 AWS 账号，账号级操作由运营方完成）；[CloudFront 发布](../../deploy/cloudfront/README.md)；[远程地址部署步骤](../../deploy/remote-mcp/README.md)；[`apps/remote-mcp`](../../apps/remote-mcp/README.md)。规划在 Sairn for Agents 的开发文档 §21.5、§16.1、§24、§25.1、§28.3。
 
 ## 背景

@@ -8,6 +8,9 @@
 		"test": "vitest run",
 		"bundle": "node --experimental-strip-types src/build/bundle-cli.ts"
 	},
+	"dependencies": {
+		"@sairn/agent": "workspace:*"
+	},
 	"devDependencies": {
 		"@types/node": "22.19.3",
 		"esbuild": "0.27.2",

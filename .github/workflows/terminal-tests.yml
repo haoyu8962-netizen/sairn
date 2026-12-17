@@ -41,7 +41,8 @@ jobs:
     # (Vitest shards by file); there is no hand-picked list, so a new test file runs without a
     # workflow change. Unit tests answer network requests locally and never reach a live
     # endpoint. The steps that are not that Vitest run (release tooling, the brand check and the
-    # @sairn/hl-core, @sairn/agent and @sairn/remote-mcp packages' own Vitest files) run once, in the first shard.
+    # @sairn/hl-core, @sairn/agent and @sairn/remote-mcp packages' own Vitest files, and the remote MCP
+    # bundle with its scan) run once, in the first shard.
     strategy:
       fail-fast: false
       matrix:
@@ -103,6 +104,10 @@ jobs:
       - name: Test the remote MCP function
         if: matrix.shard == 1
         run: pnpm --filter @sairn/remote-mcp test
+
+      - name: Bundle and scan the remote MCP function
+        if: matrix.shard == 1
+        run: pnpm --filter @sairn/remote-mcp bundle
 
       - name: Test every terminal Vitest file
         working-directory: apps/terminal
