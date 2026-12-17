@@ -24,13 +24,16 @@ import { buildOrderFeeQuote } from "@/domain/trade/order-fee-quote";
 import { useAssetLeverage } from "@/hooks/trade/use-asset-leverage";
 import { useOrderConfirmation } from "@/hooks/trade/use-order-confirmation";
 import { type OrderSubmitDraftInput, type OrderSubmitOutcome, useOrderSubmit } from "@/hooks/trade/use-order-submit";
+import { prepareAgentDraftSubmit } from "@/lib/agents/agent-draft-submit";
+import { readDraftClaimState } from "@/lib/agents/draft-claims";
 import {
 	beginLeverageChange,
 	LEVERAGE_CHANGE_SETTLE_MS,
 	resetLeverageChangesForTests,
 } from "@/lib/trade/leverage-change-tracker";
+import { type AgentDraftContext, getAgentDraft, setAgentDraft, updateAgentDraft } from "@/stores/use-agent-draft-store";
 import { getSkipOrderConfirmation, useGlobalSettingsActions } from "@/stores/use-global-settings-store";
-import { useOrderEntryActions } from "@/stores/use-order-entry-store";
+import { getOrderFormGeneration, useOrderEntryActions } from "@/stores/use-order-entry-store";
 import { useOrderQueue } from "@/stores/use-order-queue-store";
 import { getPendingOrderActions } from "@/stores/use-pending-order-store";
 import { getPendingTwapActions } from "@/stores/use-pending-twap-store";
@@ -39,6 +42,7 @@ import { createI18nRoot } from "./harness/react";
 const OWNER = "0x1111111111111111111111111111111111111111";
 const OTHER_OWNER = "0x2222222222222222222222222222222222222222";
 const DRAFT_ID = "0x53410100aaaaaaaaaaaaaaaaaaaaaaaa";
+const SPOT_ASSET_ID = 10_107;
 
 const mocks = vi.hoisted(() => ({
 	owner: "0x1111111111111111111111111111111111111111",
@@ -47,6 +51,7 @@ const mocks = vi.hoisted(() => ({
 	twapOrder: vi.fn(),
 	updateLeverage: vi.fn(),
 	readActiveAsset: vi.fn(),
+	readOrderStatus: vi.fn(),
 	activeAssetData: undefined as unknown,
 	activeAssetReceivedAt: 0,
 	toastError: vi.fn(),
@@ -98,7 +103,7 @@ vi.mock("@sairn/hl-react/provider", () => ({
 		exchangeLifecycle: mocks.session,
 		enforceLegalActions: false,
 		builderConfig: { b: "0x0000000000000000000000000000000000000000", f: 0 },
-		info: { activeAssetData: mocks.readActiveAsset },
+		info: { activeAssetData: mocks.readActiveAsset, orderStatus: mocks.readOrderStatus },
 	}),
 }));
 vi.mock("@/lib/hyperliquid", async () => ({
@@ -146,7 +151,8 @@ let liveMargin: LiveMarginSettings;
 let leverageHook: ReturnType<typeof useAssetLeverage>;
 let usesLeverageHook: boolean;
 let exchangeLeverage: unknown;
-let lockHook: (() => void) | null;
+let lockHook: ((name: string) => void) | null;
+let sdkBoundaryHook: (() => void) | null;
 let clock: number;
 let hookValue: ReturnType<typeof useOrderSubmit>;
 let confirmation: ReturnType<typeof useOrderConfirmation<OrderSubmitDraftInput>>;
@@ -169,7 +175,10 @@ function Probe() {
 	actions = useOrderEntryActions();
 	settings = useGlobalSettingsActions();
 	hookValue = useOrderSubmit({
-		executionGuard: (params) => assertEntryOrderExecutionAllowed(params, state),
+		executionGuard: (params) => {
+			sdkBoundaryHook?.();
+			assertEntryOrderExecutionAllowed(params, state);
+		},
 		twapExecutionGuard: (params) => assertEntryTwapExecutionAllowed(params, state),
 		getMarginSettings: readMargin,
 	});
@@ -248,27 +257,31 @@ interface OrderSpec {
 	sl?: number;
 	slippageBps?: number;
 	clientOrderId?: `0x${string}`;
+	spot?: boolean;
 }
 
 function buildRequest(spec: OrderSpec = {}) {
 	const side = spec.side ?? "buy";
 	const orderType = spec.orderType ?? "market";
 	const slippageBps = spec.slippageBps ?? 250;
+	const spot = spec.spot === true;
 	const tpSlEnabled = spec.tp !== undefined || spec.sl !== undefined;
 	const reviewedMarginSettings = getReviewedMarginSettings(readMargin());
 	const draftResetToken = hookValue.captureDraftResetToken();
 	if (!draftResetToken) throw new Error("Expected a current draft reset token");
 	const worstPrice = getForcedReviewWorstPrice({
-		assetId: 0,
+		assetId: spot ? SPOT_ASSET_ID : 0,
 		side,
 		orderType,
-		szDecimals: 3,
+		szDecimals: spot ? 2 : 3,
 		referencePx: live.executionReferencePx,
 		slippageBps,
 	});
 	const input: OrderSubmitDraftInput = {
 		draftResetToken,
-		market: { assetId: 0, kind: "perp", name: "BTC", szDecimals: 3 },
+		market: spec.spot
+			? { assetId: SPOT_ASSET_ID, kind: "spot", name: "@107", szDecimals: 2 }
+			: { assetId: 0, kind: "perp", name: "BTC", szDecimals: 3 },
 		baseToken: "BTC",
 		quoteToken: "USDC",
 		side,
@@ -299,7 +312,7 @@ function buildRequest(spec: OrderSpec = {}) {
 		triggerOrder: false,
 		clientOrderId: spec.clientOrderId ?? DRAFT_ID,
 		...(orderType === "market" && { worstPriceLimit: worstPrice ?? "" }),
-		reviewedMarginSettings,
+		...(!spot && { reviewedMarginSettings }),
 	};
 	const draft: OrderConfirmationDraft = {
 		...BASE_DRAFT,
@@ -314,6 +327,14 @@ function buildRequest(spec: OrderSpec = {}) {
 		worstPrice,
 		leverage: reviewedMarginSettings.leverage ?? 0,
 		marginMode: reviewedMarginSettings.marginMode ?? "cross",
+		...(spot && {
+			assetId: SPOT_ASSET_ID,
+			marketLabel: "HYPE/USDC",
+			marketKind: "spot" as const,
+			isLeveraged: false,
+			baseToken: "HYPE",
+			szDecimals: 2,
+		}),
 	};
 	return { input, draft, worstPrice };
 }
@@ -405,7 +426,7 @@ describe("forced order review through the real dialog and submit path", () => {
 			configurable: true,
 			value: {
 				request: async (name: string, _options: LockOptions, callback: (lock: Lock) => unknown) => {
-					lockHook?.();
+					lockHook?.(name);
 					return callback({ name, mode: "exclusive" });
 				},
 			},
@@ -420,12 +441,14 @@ describe("forced order review through the real dialog and submit path", () => {
 		vi.stubGlobal("matchMedia", () => ({ matches: false, addEventListener() {}, removeEventListener() {} }));
 		live = { price: 100, executionReferencePx: 100, markPx: 100 };
 		lockHook = null;
+		sdkBoundaryHook = null;
 		mocks.trading = { isSignerReady: true, needsAgent: false, isBuilderFeeReady: true, needsBuilderFee: false };
 		mocks.authorize.mockReset().mockImplementation(async () => {});
 		resetLeverageChangesForTests();
 		usesLeverageHook = false;
 		mocks.updateLeverage.mockReset().mockResolvedValue({ status: "ok", response: { type: "default" } });
 		exchangeLeverage = undefined;
+		mocks.readOrderStatus.mockReset().mockImplementation(async () => ({ status: "unknownOid" }));
 		mocks.readActiveAsset.mockReset().mockImplementation(async ({ user, coin }: { user: string; coin: string }) => {
 			const { leverage: value, marginMode: type } = readMargin();
 			return { user, coin, leverage: exchangeLeverage ?? { type, value } };
@@ -1245,6 +1268,442 @@ describe("forced order review through the real dialog and submit path", () => {
 			expect(mocks.order).toHaveBeenCalledTimes(1);
 			expect(queue.at(-1)?.status).toBe("failed");
 			expect(onSettled).toHaveBeenCalledWith({ handedOff: true });
+		});
+	});
+	describe("an AI draft filled from an order link", () => {
+		const INSTANCE = "0123456789abcdef0123456789abcdef";
+
+		function filledDraft(patch: Partial<AgentDraftContext> = {}): AgentDraftContext {
+			return {
+				id: DRAFT_ID,
+				instance: INSTANCE,
+				draftedAt: clock,
+				expiresAt: clock + 300_000,
+				network: "mainnet",
+				account: OWNER,
+				draftAccount: OWNER,
+				marketIdentity: "synthetic:BTC",
+				assetId: 0,
+				phase: "filled",
+				idStatus: "unused",
+				autoOpen: "done",
+				autoOpenGate: "never",
+				fill: {
+					side: "buy",
+					orderType: "market",
+					sizeMode: "base",
+					size: "0.5",
+					limitPrice: "",
+					tif: "Gtc",
+					reduceOnly: false,
+					tpSlEnabled: false,
+					tpPrice: "",
+					slPrice: "",
+				},
+				fillSignature: null,
+				formGeneration: getOrderFormGeneration(),
+				...patch,
+			};
+		}
+
+		function holdDraft(patch: Partial<AgentDraftContext> = {}) {
+			act(() => {
+				const context = filledDraft(patch);
+				actions.fillOrderForm(context.fill, context.instance);
+				setAgentDraft(context);
+			});
+		}
+
+		async function openFromSurface(
+			onSettled?: (outcome: OrderSubmitOutcome) => void,
+			options: { withoutMarginSettings?: boolean } = {},
+		) {
+			const forced = prepareAgentDraftSubmit(hookValue.getSessionIdentity);
+			if (!forced || forced === "blocked") throw new Error("Expected a forced review");
+			const request = buildRequest({ clientOrderId: forced.clientOrderId });
+			if (options.withoutMarginSettings) request.input.reviewedMarginSettings = undefined;
+			await act(async () =>
+				confirmation.requestSubmit(
+					{ ...request.input, clientOrderId: forced.clientOrderId, claimClientOrderId: forced.claimClientOrderId },
+					request.draft,
+					{
+						forcedReview: forced.review,
+						onSettled: (outcome) => {
+							forced.onSettled?.(outcome);
+							onSettled?.(outcome);
+						},
+					},
+				),
+			);
+			return forced;
+		}
+
+		function claimState() {
+			return readDraftClaimState(OWNER, DRAFT_ID);
+		}
+
+		it("sends the draft ID shown in the review once, then ends the draft and records the ID as submitted", async () => {
+			holdDraft();
+			await openFromSurface();
+			expect(rowValue("Source")).toBe("AI draft");
+			await pressAfterLock();
+			expect(mocks.order).toHaveBeenCalledTimes(1);
+			expect(mocks.order.mock.calls[0][0].orders[0].c).toBe(DRAFT_ID);
+			expect(getAgentDraft()?.phase).toBe("submitted");
+			await vi.waitFor(() => expect(claimState()).toBe("submitted"));
+		});
+
+		it("sends nothing while another tab holds the same draft ID, says why, and keeps the draft", async () => {
+			holdDraft();
+			localStorage.setItem(
+				"agents-draft-claims-v1",
+				JSON.stringify({
+					[`${OWNER}:${DRAFT_ID}`]: { token: "another-tab", state: "pending", expiresAt: clock + 300_000 },
+				}),
+			);
+			const onSettled = vi.fn();
+			await openFromSurface(onSettled);
+			await pressAfterLock();
+			expect(mocks.order).not.toHaveBeenCalled();
+			expect(queue.at(-1)?.error).toMatchObject({ code: "ai-draft-unavailable" });
+			expect(onSettled).toHaveBeenCalledWith({ handedOff: false });
+			expect(getAgentDraft()?.phase).toBe("filled");
+			expect(claimState()).toBe("pending");
+		});
+
+		it("sends nothing when the draft ID check changed between the click and the send", async () => {
+			holdDraft();
+			const onSettled = vi.fn();
+			await openFromSurface(onSettled);
+			act(() => updateAgentDraft(INSTANCE, { idStatus: "checking" }));
+			await pressAfterLock();
+			expect(mocks.order).not.toHaveBeenCalled();
+			expect(queue.at(-1)?.error).toMatchObject({ code: "ai-draft-unavailable" });
+			expect(onSettled).toHaveBeenCalledWith({ handedOff: false });
+			expect(claimState()).toBe("none");
+		});
+
+		describe("after the claim, up to the exchange call", () => {
+			const changes: Array<[string, () => void]> = [
+				["the ID check starts again", () => updateAgentDraft(INSTANCE, { idStatus: "checking" })],
+				["the exchange says the ID was used", () => updateAgentDraft(INSTANCE, { idStatus: "used" })],
+				["the draft ends", () => setAgentDraft(null)],
+				["another opening of a link replaces it", () => setAgentDraft(filledDraft({ instance: "f".repeat(32) }))],
+				["the draft is bound to another account", () => updateAgentDraft(INSTANCE, { account: OTHER_OWNER })],
+				["the order form was reset", () => actions.resetFormForMarket("synthetic:ETH")],
+			];
+
+			async function expectNothingSent(onSettled: ReturnType<typeof vi.fn>) {
+				expect(mocks.order).not.toHaveBeenCalled();
+				expect(queue.at(-1)?.error).toMatchObject({ code: "ai-draft-unavailable" });
+				expect(onSettled).toHaveBeenCalledWith({ handedOff: false });
+				await vi.waitFor(() => expect(claimState()).toBe("none"));
+			}
+
+			it.each(changes)("sends nothing when %s while the exchange answers the margin check", async (_name, change) => {
+				holdDraft();
+				mocks.readActiveAsset.mockImplementation(async ({ user, coin }: { user: string; coin: string }) => {
+					change();
+					return { user, coin, leverage: { type: "cross", value: 10 } };
+				});
+				const onSettled = vi.fn();
+				await openFromSurface(onSettled);
+				await pressAfterLock();
+				expect(mocks.readActiveAsset).toHaveBeenCalledTimes(1);
+				await expectNothingSent(onSettled);
+			});
+
+			it.each(changes)("sends nothing when %s while the order waits for its asset lock", async (_name, change) => {
+				holdDraft();
+				lockHook = (name) => {
+					if (name.startsWith("sairn-order-asset-v1")) change();
+				};
+				const onSettled = vi.fn();
+				await openFromSurface(onSettled);
+				await pressAfterLock();
+				await expectNothingSent(onSettled);
+			});
+
+			it.each(changes)("sends nothing when %s right before the exchange call", async (_name, change) => {
+				holdDraft();
+				sdkBoundaryHook = change;
+				const onSettled = vi.fn();
+				await openFromSurface(onSettled);
+				await pressAfterLock();
+				await expectNothingSent(onSettled);
+			});
+
+			it("checks the draft at the exchange call even without reviewed margin settings", async () => {
+				holdDraft();
+				sdkBoundaryHook = () => updateAgentDraft(INSTANCE, { idStatus: "checking" });
+				const onSettled = vi.fn();
+				await openFromSurface(onSettled, { withoutMarginSettings: true });
+				await pressAfterLock();
+				await expectNothingSent(onSettled);
+			});
+
+			it("still sends once when nothing changed", async () => {
+				holdDraft();
+				const onSettled = vi.fn();
+				await openFromSurface(onSettled, { withoutMarginSettings: true });
+				await pressAfterLock();
+				expect(mocks.order).toHaveBeenCalledTimes(1);
+				expect(onSettled).toHaveBeenCalledWith({ handedOff: true });
+			});
+		});
+
+		it("sends nothing and releases the ID when the draft changed while its claim waited for the lock", async () => {
+			holdDraft();
+			const onSettled = vi.fn();
+			await openFromSurface(onSettled);
+			lockHook = (name) => {
+				if (name === "sairn-agent-draft-claims-v1" && getAgentDraft()?.idStatus === "unused")
+					updateAgentDraft(INSTANCE, { idStatus: "used" });
+			};
+			await pressAfterLock();
+			expect(mocks.order).not.toHaveBeenCalled();
+			expect(queue.at(-1)?.error).toMatchObject({ code: "ai-draft-unavailable" });
+			expect(onSettled).toHaveBeenCalledWith({ handedOff: false });
+			await vi.waitFor(() => expect(claimState()).toBe("none"));
+		});
+
+		it("sends nothing when Web Locks are unavailable, and says this browser cannot keep the record", async () => {
+			holdDraft();
+			Object.defineProperty(navigator, "locks", { configurable: true, value: undefined });
+			await openFromSurface();
+			await pressAfterLock();
+			expect(mocks.order).not.toHaveBeenCalled();
+			expect(queue.at(-1)?.error).toMatchObject({ code: "ai-draft-unsupported" });
+		});
+
+		it("releases the claim when a check after it stops the order, so nothing was sent", async () => {
+			holdDraft();
+			mocks.readActiveAsset.mockRejectedValueOnce(new Error("network"));
+			const onSettled = vi.fn();
+			await openFromSurface(onSettled);
+			await pressAfterLock();
+			expect(mocks.order).not.toHaveBeenCalled();
+			expect(onSettled).toHaveBeenCalledWith({ handedOff: false });
+			await vi.waitFor(() => expect(claimState()).toBe("none"));
+			expect(getAgentDraft()?.phase).toBe("filled");
+		});
+
+		it("keeps the ID blocked when the request failed after it was sent", async () => {
+			holdDraft();
+			mocks.order.mockRejectedValueOnce(new Error("socket hang up"));
+			await openFromSurface();
+			await pressAfterLock();
+			expect(mocks.order).toHaveBeenCalledTimes(1);
+			expect(getAgentDraft()?.phase).toBe("submitted");
+			await vi.waitFor(() => expect(claimState()).toBe("submitted"));
+		});
+
+		it("keeps the draft and its ID when the order was not handed off", async () => {
+			holdDraft();
+			mocks.trading = { ...mocks.trading, isSignerReady: false };
+			await openFromSurface();
+			act(() => confirmation.cancel());
+			expect(mocks.order).not.toHaveBeenCalled();
+			expect(getAgentDraft()?.phase).toBe("filled");
+			expect(claimState()).toBe("none");
+		});
+
+		it("does not open a review before the exchange said the ID is unused", () => {
+			holdDraft({ idStatus: "checking" });
+			expect(prepareAgentDraftSubmit(hookValue.getSessionIdentity)).toBe("blocked");
+			act(() => updateAgentDraft(INSTANCE, { idStatus: "failed" }));
+			expect(prepareAgentDraftSubmit(hookValue.getSessionIdentity)).toBe("blocked");
+		});
+
+		it("does not open a review for another account or network", () => {
+			holdDraft({ account: OTHER_OWNER });
+			expect(prepareAgentDraftSubmit(hookValue.getSessionIdentity)).toBe("blocked");
+			act(() => setAgentDraft(filledDraft({ network: "testnet" })));
+			expect(prepareAgentDraftSubmit(hookValue.getSessionIdentity)).toBe("blocked");
+		});
+
+		it.each(["twap", "scale"] as const)(
+			"does not open a review for a %s order while the draft is filled, so no order goes out without its ID",
+			(orderType) => {
+				holdDraft();
+				act(() => actions.setOrderType(orderType));
+				expect(prepareAgentDraftSubmit(hookValue.getSessionIdentity)).toBe("blocked");
+				expect(getAgentDraft()?.phase).toBe("filled");
+				act(() => actions.setOrderType("market"));
+				expect(prepareAgentDraftSubmit(hookValue.getSessionIdentity)).toMatchObject({ clientOrderId: DRAFT_ID });
+			},
+		);
+
+		it("sends no TWAP through a review that carries the draft, even after the draft ended", async () => {
+			mocks.twapOrder.mockResolvedValue({
+				status: "ok",
+				response: { type: "twapOrder", data: { status: { running: { twapId: 7 } } } },
+			});
+			holdDraft();
+			const forced = prepareAgentDraftSubmit(hookValue.getSessionIdentity);
+			if (!forced || forced === "blocked") throw new Error("Expected a forced review");
+			const { input, draft } = buildRequest();
+			const { worstPriceLimit: _limit, ...twapInput } = input;
+			const onSettled = vi.fn();
+			await act(async () =>
+				confirmation.requestSubmit(
+					{
+						...twapInput,
+						orderType: "twap",
+						sizeValue: 50,
+						sizeForOrder: "50",
+						twapOrder: true,
+						twapMinutesNum: 30,
+						clientOrderId: forced.clientOrderId,
+						claimClientOrderId: forced.claimClientOrderId,
+					},
+					{ ...draft, orderType: "twap", sizeValue: 50, sizeForOrder: "50", orderValue: 5000, twapMinutes: 30 },
+					{ forcedReview: forced.review, onSettled },
+				),
+			);
+			act(() => updateAgentDraft(INSTANCE, { phase: "ended", endReason: "used" }));
+			await pressAfterLock();
+			expect(mocks.twapOrder).not.toHaveBeenCalled();
+			expect(queue.at(-1)?.error).toMatchObject({ code: "ai-draft-unavailable" });
+			expect(onSettled).toHaveBeenCalledWith({ handedOff: false });
+			expect(claimState()).toBe("none");
+		});
+
+		describe("the signing deadline counts the wait for the draft ID claim", () => {
+			function holdLocks() {
+				lockHook = (name) => {
+					if (name === "sairn-agent-draft-claims-v1") clock += 4_000;
+					if (name.startsWith("sairn-order-asset-v1")) clock += 12_000;
+					Object.assign(state, freshReceipts());
+					liveMargin = { ...liveMargin, receivedAt: clock };
+					pushActiveAsset(mocks.activeAssetData && (mocks.activeAssetData as { leverage: unknown }).leverage);
+				};
+			}
+
+			function holdSpot() {
+				state.assetId = SPOT_ASSET_ID;
+				state.szDecimals = 2;
+				state.availability = { kind: "spot", baseAvailable: "100", quoteAvailable: "100000" };
+			}
+
+			it.each([
+				["a spot draft", true],
+				["a perp draft", false],
+			] as const)("sends nothing for %s when the claim and the asset lock together pass it", async (_name, spot) => {
+				holdDraft(spot ? { assetId: SPOT_ASSET_ID } : {});
+				if (spot) holdSpot();
+				const forced = prepareAgentDraftSubmit(hookValue.getSessionIdentity);
+				if (!forced || forced === "blocked") throw new Error("Expected a forced review");
+				const request = buildRequest({ spot, clientOrderId: forced.clientOrderId });
+				const onSettled = vi.fn();
+				await act(async () =>
+					confirmation.requestSubmit(
+						{ ...request.input, claimClientOrderId: forced.claimClientOrderId },
+						request.draft,
+						{ forcedReview: forced.review, onSettled },
+					),
+				);
+				holdLocks();
+				await pressAfterLock();
+				expect(mocks.order).not.toHaveBeenCalled();
+				expect(onSettled).toHaveBeenCalledWith({ handedOff: false });
+				await vi.waitFor(() => expect(claimState()).toBe("none"));
+				expect(getAgentDraft()?.phase).toBe("filled");
+			});
+
+			it("sends nothing when the exchange's answer about the draft ID comes after the deadline", async () => {
+				holdDraft();
+				const forced = prepareAgentDraftSubmit(hookValue.getSessionIdentity);
+				if (!forced || forced === "blocked") throw new Error("Expected a forced review");
+				const request = buildRequest({ clientOrderId: forced.clientOrderId });
+				const onSettled = vi.fn();
+				await act(async () =>
+					confirmation.requestSubmit(
+						{ ...request.input, claimClientOrderId: forced.claimClientOrderId },
+						request.draft,
+						{ forcedReview: forced.review, onSettled },
+					),
+				);
+				mocks.readOrderStatus.mockImplementation(async () => {
+					clock += 16_000;
+					Object.assign(state, freshReceipts());
+					liveMargin = { ...liveMargin, receivedAt: clock };
+					return { status: "unknownOid" };
+				});
+				await pressAfterLock();
+				expect(mocks.readOrderStatus).toHaveBeenCalledTimes(1);
+				expect(mocks.order).not.toHaveBeenCalled();
+				expect(onSettled).toHaveBeenCalledWith({ handedOff: false });
+				await vi.waitFor(() => expect(claimState()).toBe("none"));
+				expect(getAgentDraft()?.phase).toBe("filled");
+			});
+
+			it("reports a draft ID the exchange already knows and one it could not check, sending nothing", async () => {
+				for (const [answer, code] of [
+					[{ status: "order", order: { order: { oid: 1 }, status: "filled", statusTimestamp: 1 } }, "ai-draft-used"],
+					[{ status: "error" }, "ai-draft-unchecked"],
+				] as const) {
+					holdDraft();
+					const forced = prepareAgentDraftSubmit(hookValue.getSessionIdentity);
+					if (!forced || forced === "blocked") throw new Error("Expected a forced review");
+					const request = buildRequest({ clientOrderId: forced.clientOrderId });
+					await act(async () =>
+						confirmation.requestSubmit(
+							{ ...request.input, claimClientOrderId: forced.claimClientOrderId },
+							request.draft,
+							{ forcedReview: forced.review },
+						),
+					);
+					mocks.readOrderStatus.mockImplementation(async () => answer);
+					await pressAfterLock();
+					expect(mocks.order).not.toHaveBeenCalled();
+					expect(queue.at(-1)?.error).toMatchObject({ code });
+					await vi.waitFor(() => expect(claimState()).toBe("none"));
+				}
+			});
+
+			it("still sends a spot draft whose claim and asset lock stay inside the deadline", async () => {
+				holdDraft({ assetId: SPOT_ASSET_ID });
+				holdSpot();
+				const forced = prepareAgentDraftSubmit(hookValue.getSessionIdentity);
+				if (!forced || forced === "blocked") throw new Error("Expected a forced review");
+				const request = buildRequest({ spot: true, clientOrderId: forced.clientOrderId });
+				await act(async () =>
+					confirmation.requestSubmit(
+						{ ...request.input, claimClientOrderId: forced.claimClientOrderId },
+						request.draft,
+						{ forcedReview: forced.review },
+					),
+				);
+				lockHook = (name) => {
+					if (name.startsWith("sairn-order-asset-v1")) clock += 12_000;
+					Object.assign(state, freshReceipts());
+				};
+				await pressAfterLock();
+				expect(mocks.order).toHaveBeenCalledTimes(1);
+				expect(mocks.order.mock.calls[0][0].orders[0]).toMatchObject({ a: SPOT_ASSET_ID, c: DRAFT_ID });
+			});
+
+			it("leaves an ordinary spot order's deadline to the order call", async () => {
+				holdSpot();
+				const request = buildRequest({ spot: true });
+				const { clientOrderId: _id, ...input } = request.input;
+				await act(async () => confirmation.requestSubmit(input, request.draft));
+				lockHook = (name) => {
+					if (name.startsWith("sairn-order-asset-v1")) clock += 12_000;
+					Object.assign(state, freshReceipts());
+				};
+				await pressAfterLock();
+				expect(mocks.order).toHaveBeenCalledTimes(1);
+			});
+		});
+
+		it("routes every order through the review while the draft is filled, even with confirmations off", async () => {
+			act(() => settings.setSkipOrderConfirmation(true));
+			holdDraft();
+			await openFromSurface();
+			expect(document.querySelector('[role="dialog"]')).not.toBeNull();
+			expect(getSkipOrderConfirmation()).toBe(true);
 		});
 	});
 });

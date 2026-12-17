@@ -1,3 +1,4 @@
+import type { OrderActionStage } from "@/domain/trade/order-action-stage";
 /**
  * Core trading types used across order entry, validation, and execution.
  */
@@ -22,6 +23,8 @@ export interface ButtonContent {
 	disabledReason?: string;
 	opensDeposit?: boolean;
 	variant: "cyan" | "buy" | "sell";
+	/** The order-action stage the button stands for; an AI draft's automatic review reads it. */
+	stage?: OrderActionStage;
 }
 
 export interface TpSlState {

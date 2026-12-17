@@ -54,6 +54,19 @@ const REJECTED_ORDER_STATUSES: ReadonlySet<HistoricalOrderStatus> = new Set([
 	"tooManyOpenOrdersRejected",
 ]);
 
+const LABELLED_ORDER_STATUSES: ReadonlySet<string> = new Set<string>([
+	...CANCELED_ORDER_STATUSES,
+	...REJECTED_ORDER_STATUSES,
+	"open",
+	"filled",
+	"triggered",
+]);
+
+/** A status `getHistoricalOrderStatusLabel` translates, rather than showing it as the exchange sent it. */
+export function isLabelledHistoricalOrderStatus(status: string): status is HistoricalOrderStatus {
+	return LABELLED_ORDER_STATUSES.has(status);
+}
+
 const TRIGGER_CONDITION_PATTERN = /^Price (above|below) (.+)$/;
 
 export function useOrderDisplayLabels() {

@@ -93,6 +93,7 @@ describe("AI trading page", () => {
 		testState.tradeRestricted = false;
 		testState.agents.enabled = false;
 		testState.boot.mockClear();
+		sessionStorage.clear();
 		testState.writeText.mockClear();
 		Object.defineProperty(navigator, "clipboard", { configurable: true, value: { writeText: testState.writeText } });
 		container = document.createElement("div");
@@ -225,7 +226,7 @@ describe("AI trading page", () => {
 	});
 
 	it.each([false, true])(
-		"erases an order link fragment before /agents/order renders and parses nothing (gate %s)",
+		"erases an order link fragment before /agents/order renders and keeps it only in this tab when on (gate %s)",
 		async (enabled) => {
 			testState.agents.enabled = enabled;
 			vi.resetModules();
@@ -243,12 +244,16 @@ describe("AI trading page", () => {
 			expect(options).toMatchObject({ to: "/agents/order", replace: true });
 			expect(options.hash).toBeUndefined();
 			expect(testState.boot).not.toHaveBeenCalled();
+			const stored = sessionStorage.getItem("agents-order-draft-v1");
+			expect(stored === null ? null : JSON.parse(stored).fragment).toBe(enabled ? "v=1&net=testnet&id=0x5341" : null);
 
 			expect(Route.beforeLoad({ location: { hash: "" } })).toBeInstanceOf(Promise);
 			expect(testState.boot).toHaveBeenCalledTimes(1);
 			const Component = Route.component;
 			act(() => root.render(<Component />));
-			expect(container.querySelector("[data-agents-route]")?.getAttribute("data-agents-route")).toBe("unavailable");
+			expect(container.querySelector("[data-agents-route]")?.getAttribute("data-agents-route")).toBe(
+				enabled ? "page" : "unavailable",
+			);
 		},
 	);
 
@@ -300,7 +305,7 @@ describe("AI trading page", () => {
 		expect(router.state.location.searchStr).toBe("");
 		expect(router.state.location.hash).toBe("");
 		expect(history.length).toBe(2);
-		expect(container.querySelector("[data-agents-route]")?.getAttribute("data-agents-route")).toBe("unavailable");
+		expect(container.querySelector("[data-agents-route]")?.getAttribute("data-agents-route")).toBe("page");
 
 		await act(async () => {
 			history.back();

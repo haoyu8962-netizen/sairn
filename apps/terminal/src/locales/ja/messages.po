@@ -61,6 +61,10 @@ msgstr "{age} 日"
 msgid "{BRAND_NAME} invitation link"
 msgstr "{BRAND_NAME} 招待リンク"
 
+#: src/components/agents/agents-order-view.tsx
+msgid "{BRAND_NAME} now"
+msgstr "現在の {BRAND_NAME}"
+
 #: src/components/trade/positions/position-reverse-confirmation-modal.tsx
 msgid "{currentDirectionLabel} to {targetDirectionLabel}"
 msgstr "{currentDirectionLabel} から {targetDirectionLabel} へ"
@@ -290,6 +294,10 @@ msgstr "新規の委任は1日間このバリデーターにロックされま�
 #: src/components/funds-action/funds-recovery-history-match.tsx
 msgid "A new exact history event matches this request. Open the related page to verify fresh account state; the record remains locked until both checks pass."
 msgstr "このリクエストに完全一致する新しい履歴イベントがあります。関連ページを開き、最新のアカウント状態を確認してください。両方の確認が完了するまで記録はロックされます。"
+
+#: src/lib/agents/agent-draft-end-reason.ts
+msgid "A newer order link was opened, so this AI draft no longer applies. Clear the form before you place an order."
+msgstr "新しい注文リンクが開かれたため、この AI 下書きは使えなくなりました。注文する前にフォームをクリアしてください。"
 
 #: src/components/trade/positions/positions-tab.tsx
 msgid "A position may be liquidated when the mark price reaches its liquidation price."
@@ -635,9 +643,23 @@ msgstr "エージェント/API ウォレットのアドレスでは CCTP 入金�
 msgid "AI"
 msgstr "AI"
 
+#: src/components/agents/order-draft/agent-draft-hint.tsx
 #: src/domain/trade/order-confirmation.ts
 msgid "AI draft"
 msgstr "AI の下書き"
+
+#: src/components/agents/order-draft/agent-draft-hint.tsx
+msgid "AI draft from {ageMinutes} min ago. Check the prices."
+msgstr "{ageMinutes} 分前の AI 下書きです。価格を確認してください。"
+
+#: src/components/agents/order-draft/agent-draft-hint.tsx
+msgid "AI draft sent. Copy the account and draft ID for your AI."
+msgstr "AI 下書きを送信しました。アカウントと下書き ID をコピーして AI に渡してください。"
+
+#: src/components/agents/agents-order-view.tsx
+#: src/components/agents/order-draft/agent-draft-host.tsx
+msgid "AI drafts don't support this market yet. You can still place the order yourself."
+msgstr "この市場は AI 下書きにまだ対応していません。ご自身で注文することはできます。"
 
 #: src/components/agents/agents-unavailable-view.tsx
 #: src/components/agents/agents-view.tsx
@@ -791,6 +813,10 @@ msgstr "アカウント評価額が ${accountValueLimit} 未満、かつ全期�
 #: src/components/agents/agents-view.tsx
 msgid "An address's balances, positions and history are public on chain anyway. But once you tell your AI, that AI company knows the address is yours. {BRAND_NAME} never shares your address for you."
 msgstr "アドレスの残高、ポジション、履歴はもともとオンチェーンで公開されています。ただし AI に伝えると、その AI の会社はそのアドレスがあなたのものだと知ることになります。{BRAND_NAME} があなたの代わりにアドレスを渡すことはありません。"
+
+#: src/lib/agents/agent-draft-submit.ts
+msgid "An AI draft can't be sent as a TWAP or Scale order. Switch back to its order type, or clear the form to place this order yourself."
+msgstr "AI の下書きは TWAP 注文やスケール注文としては送信できません。元の注文タイプに戻すか、フォームをクリアしてご自身で注文してください。"
 
 #: src/components/agents/agents-client-setup.tsx
 msgid "An AI like this can run programs on your computer and may control your browser. Confirm orders on your phone, and don't turn on Stay Connected for your everyday account on this computer."
@@ -1641,6 +1667,16 @@ msgstr "請求"
 msgid "Classification unavailable"
 msgstr "分類を利用できません"
 
+#: src/components/agents/order-draft/agent-draft-hint.tsx
+#: src/components/agents/order-draft/agent-draft-hint.tsx
+#: src/components/agents/order-draft/agent-draft-hint.tsx
+#: src/components/agents/order-draft/agent-draft-hint.tsx
+#: src/components/agents/order-draft/agent-draft-hint.tsx
+#: src/components/agents/order-draft/agent-draft-hint.tsx
+#: src/components/agents/order-draft/agent-draft-slot.tsx
+msgid "Clear"
+msgstr "クリア"
+
 #: src/components/funds-action/funds-action-recovery-host.tsx
 msgid "Clear record"
 msgstr "記録を削除"
@@ -2229,6 +2265,7 @@ msgstr "クリップボードにコピーしました"
 msgid "Copied!"
 msgstr "コピーしました"
 
+#: src/components/agents/order-draft/agent-draft-hint.tsx
 #: src/components/api-wallet/api-wallet-copy-button.tsx
 #: src/components/trade/components/global-settings-modal.tsx
 msgid "Copy"
@@ -2295,6 +2332,27 @@ msgstr "ウォレットのエクスポートを開けませんでした。端末
 #: src/components/trade/components/wallet-modal.tsx
 msgid "Could not start app installation. Use your browser menu to install, or go back to connect."
 msgstr "アプリのインストールを開始できませんでした。ブラウザのメニューからインストールするか、戻って接続してください。"
+
+#: src/components/agents/order-draft/agent-draft-hint.tsx
+#: src/components/agents/order-draft/agent-draft-hint.tsx
+msgid "Couldn't check whether this AI draft was already submitted."
+msgstr "この AI 下書きが送信済みか確認できませんでした。"
+
+#: src/lib/agents/agent-draft-submit.ts
+msgid "Couldn't check whether this AI draft was already submitted. Use Retry next to the order button."
+msgstr "この AI 下書きが送信済みか確認できませんでした。注文ボタン横の「再試行」を押してください。"
+
+#: src/lib/trade/order-submission-feedback.ts
+msgid "Couldn't check with the exchange whether this AI draft was already submitted, so nothing was sent. Try again."
+msgstr "この AI 下書きが送信済みか取引所に確認できなかったため、何も送信していません。もう一度お試しください。"
+
+#: src/components/agents/order-draft/agent-draft-slot.tsx
+msgid "Couldn't load the AI draft. You can still place orders yourself."
+msgstr "AI 下書きを読み込めませんでした。ご自身で注文することはできます。"
+
+#: src/components/agents/agents-order-view.tsx
+msgid "Couldn't load the market list. Check your connection and try again."
+msgstr "市場一覧を読み込めませんでした。接続を確認して再試行してください。"
 
 #: src/components/referrals/referral-action-modal.tsx
 msgid "Create a code after Hyperliquid confirms your eligibility. It cannot be changed from this page later."
@@ -2769,6 +2827,7 @@ msgstr "未接続"
 msgid "Disconnecting requires Web Locks support. Update your browser and try again."
 msgstr "切断には Web Locks のサポートが必要です。ブラウザーを更新して再試行してください。"
 
+#: src/components/agents/order-draft/agent-draft-hint.tsx
 #: src/components/trade/mobile/offline-banner.tsx
 #: src/components/trade/tradebox/order-toast.tsx
 #: src/components/trade/tradebox/privy-fiat-funding-notice-card.tsx
@@ -3446,6 +3505,10 @@ msgstr "取得時刻 {fetchedLabel}"
 msgid "Fill History"
 msgstr "約定履歴"
 
+#: src/components/agents/order-draft/agent-draft-hint.tsx
+msgid "Fill in"
+msgstr "入力する"
+
 #: src/components/trade/tradebox/bridge/executing-screen.tsx
 #: src/components/trade/tradebox/bridge/success-screen.tsx
 msgid "Fill status"
@@ -3744,6 +3807,10 @@ msgstr "ジェネシス配布"
 msgid "Go to Trade"
 msgstr "取引へ"
 
+#: src/components/agents/agents-order-view.tsx
+msgid "Go to trading"
+msgstr "取引へ移動"
+
 #: src/components/pages/not-found-page.tsx
 #: src/components/pages/not-found-page.tsx
 msgid "Go to trading terminal"
@@ -3952,6 +4019,10 @@ msgstr "請求が発生した場合は、再試行する前に決済プロバイ
 #: src/components/agents/agents-client-setup.tsx
 msgid "If your AI can run programs on your computer or control your browser, confirm orders on your phone, and don't turn on Stay Connected for your everyday account on this computer."
 msgstr "AI がコンピューターでプログラムを実行したりブラウザーを操作したりできる場合は、注文をスマートフォンで確認し、このコンピューターでは普段使いのアカウントの「接続を維持」をオンにしないでください。"
+
+#: src/components/agents/order-draft/agent-draft-hint.tsx
+msgid "Ignore"
+msgstr "無視"
 
 #: src/components/trade/positions/position-pnl-share-modal.tsx
 msgid "Image saved"
@@ -4551,6 +4622,8 @@ msgstr "低い順"
 msgid "LTV"
 msgstr "LTV"
 
+#: src/components/agents/agents-order-view.tsx
+#: src/components/agents/agents-order-view.tsx
 #: src/components/funds-action/funds-action-recovery-host.tsx
 #: src/components/trade/components/global-settings-modal.tsx
 #: src/domain/trade/order-confirmation.ts
@@ -5636,6 +5709,10 @@ msgstr "ターミナルを開く"
 msgid "Open token in explorer"
 msgstr "エクスプローラーでトークンを開く"
 
+#: src/components/agents/agents-order-view.tsx
+msgid "Opening your order"
+msgstr "注文を開いています"
+
 #: src/components/trade/components/wallet-modal.tsx
 msgid "OR"
 msgstr "または"
@@ -5726,6 +5803,14 @@ msgstr "注文履歴のページ切り替え"
 #: src/components/historical-orders/historical-orders-page.tsx
 #~ msgid "Order history will load automatically when the connection returns."
 #~ msgstr "接続が復旧すると、注文履歴が自動的に読み込まれます。"
+
+#: src/components/agents/agents-order-view.tsx
+#: src/components/agents/agents-order-view.tsx
+#: src/components/agents/agents-order-view.tsx
+#: src/components/agents/agents-order-view.tsx
+#: src/components/agents/agents-order-view.tsx
+msgid "Order link"
+msgstr "注文リンク"
 
 #: src/components/trade/positions/position-tpsl-modal.tsx
 #: src/lib/trade/order-submission-feedback.ts
@@ -6492,6 +6577,14 @@ msgstr "エージェントウォレットの公式ドキュメントを読む"
 msgid "Realized PNL"
 msgstr "実現損益"
 
+#: src/components/agents/order-draft/agent-draft-hint.tsx
+msgid "Received an AI draft"
+msgstr "AI 下書きを受け取りました"
+
+#: src/components/agents/order-draft/agent-draft-hint.tsx
+msgid "Received an AI draft from {ageMinutes} min ago. Check the prices."
+msgstr "{ageMinutes} 分前の AI 下書きを受け取りました。価格を確認してください。"
+
 #: src/components/trade/positions/account-transfers-tab.tsx
 msgid "Recent history exceeds the safe display limit. Export CSV to retrieve a larger range."
 msgstr "最近の履歴が安全に表示できる上限を超えています。より広い範囲を取得するには CSV をエクスポートしてください。"
@@ -6947,6 +7040,10 @@ msgstr "結果はまだ不明です"
 msgid "Resume tracking"
 msgstr "追跡を再開"
 
+#: src/components/agents/agents-order-view.tsx
+#: src/components/agents/order-draft/agent-draft-hint.tsx
+#: src/components/agents/order-draft/agent-draft-hint.tsx
+#: src/components/agents/order-draft/agent-draft-slot.tsx
 #: src/components/api-wallet/api-wallet-list.tsx
 #: src/components/earn/earn-view.tsx
 #: src/components/funding-comparison/funding-comparison-view.tsx
@@ -7572,6 +7669,10 @@ msgstr "価格変動率を表示"
 msgid "Show ROE percentage"
 msgstr "ROE を表示"
 
+#: src/components/agents/order-draft/agent-draft-hint-row.tsx
+msgid "Show the whole message"
+msgstr "メッセージ全文を表示"
+
 #: src/components/referrals/referral-activity.tsx
 msgid "Shows reward claims reported in the last 30 days. Claims can include referral and builder rewards."
 msgstr "過去30日間に報告された報酬請求を表示します。紹介報酬とビルダー報酬が含まれる場合があります。"
@@ -8066,6 +8167,10 @@ msgstr "状態未確認"
 msgid "Stay Connected"
 msgstr "接続を維持"
 
+#: src/components/agents/agents-order-view.tsx
+msgid "Stay on {currentNetwork}"
+msgstr "{currentNetwork} のままにする"
+
 #. placeholder {0}: formatDateTime(agentValidUntilMs, { locale: i18n.locale })
 #: src/routes/mobile-agent-sync.tsx
 msgid "Stays on this phone until {0} unless you revoke it from the master wallet on desktop."
@@ -8074,6 +8179,10 @@ msgstr "デスクトップのマスターウォレットから取り消さない
 #: src/components/referrals/referral-code-card.tsx
 msgid "Step {currentStep} of 3"
 msgstr "ステップ {currentStep}/3"
+
+#: src/lib/agents/agent-draft-submit.ts
+msgid "Still checking this AI draft. Try again in a moment."
+msgstr "この AI 下書きを確認中です。少し待ってから再試行してください。"
 
 #: src/components/trade/chart/token-selector-content.tsx
 msgid "Stocks"
@@ -8300,6 +8409,10 @@ msgstr "{displayName} 市場のロングポジションに切り替え"
 msgid "Switch to {displayName} market, short position"
 msgstr "{displayName} 市場のショートポジションに切り替え"
 
+#: src/components/agents/agents-order-view.tsx
+msgid "Switch to {linkNetwork}"
+msgstr "{linkNetwork} に切り替える"
+
 #: src/components/trade/mobile/mobile-orders-tab.tsx
 #: src/components/trade/positions/twap-fill-history-table.tsx
 #: src/components/trade/positions/twap-history-table.tsx
@@ -8492,6 +8605,8 @@ msgstr "利用規約への同意は選択したウォレットに紐づきます
 msgid "Terms of Use, Privacy Policy, and Cookie Policy"
 msgstr "利用規約、プライバシーポリシー、Cookie ポリシー"
 
+#: src/components/agents/agents-order-view.tsx
+#: src/components/agents/agents-order-view.tsx
 #: src/components/funds-action/funds-action-recovery-host.tsx
 #: src/components/trade/components/global-settings-modal.tsx
 #: src/components/trade/positions/position-pnl-share-modal.tsx
@@ -8511,6 +8626,14 @@ msgstr "テストネットの待機時間：約5分"
 #: src/lib/trade/funds-action-feedback.ts
 msgid "The account activation fee changed before signing. Review the updated fee and try again."
 msgstr "署名前にアカウント有効化手数料が変更されました。更新された手数料を確認して再試行してください。"
+
+#: src/lib/agents/agent-draft-end-reason.ts
+msgid "The account changed, so the AI draft no longer applies. Clear the form before you place an order."
+msgstr "アカウントが変わったため、この AI 下書きは使えなくなりました。注文する前にフォームをクリアしてください。"
+
+#: src/components/agents/order-draft/agent-draft-host.tsx
+msgid "The account changed, so the AI draft was cleared."
+msgstr "アカウントが変わったため、AI 下書きを消去しました。"
 
 #: src/components/trade-history/trade-history-page.tsx
 msgid "The account has no fills in the public API snapshot."
@@ -8551,6 +8674,11 @@ msgstr "このアドレスにはすでに5件の保留中の出金がありま�
 #: src/components/vaults/vaults-page.tsx
 msgid "The address is invalid or Hyperliquid returned no Vault details for it."
 msgstr "アドレスが無効か、Hyperliquid がこのアドレスのボールト詳細を返しませんでした。"
+
+#: src/components/trade/mobile/mobile-trade-view.tsx
+#: src/components/trade/tradebox/trade-panel.tsx
+msgid "The AI draft is still loading. Try again in a moment."
+msgstr "AI 下書きを読み込み中です。少し待ってから再試行してください。"
 
 #: src/components/vaults/use-vault-action-controller.ts
 msgid "The amount exceeds the freshly verified maximum."
@@ -8685,6 +8813,12 @@ msgstr "未決済建玉が上限に達しているため、指値注文は板に
 msgid "The margin update may have been applied. Refresh position data before trying again."
 msgstr "証拠金の更新が適用されている可能性があります。再試行する前にポジションデータを更新してください。"
 
+#: src/components/agents/order-draft/agent-draft-bridge-impl.ts
+#: src/components/agents/order-draft/agent-draft-host.tsx
+#: src/components/agents/order-draft/agent-draft-host.tsx
+msgid "The market changed, so the AI draft was cleared."
+msgstr "市場が切り替わったため、AI 下書きをクリアしました。"
+
 #: src/components/staking/domain/staking-action-feedback.ts
 msgid "The master wallet rejected the authorization."
 msgstr "マスターウォレットが承認を拒否しました。"
@@ -8710,6 +8844,14 @@ msgstr "変更した注文はすでに未約定ではありません。"
 msgid "The modified order was canceled."
 msgstr "変更した注文はキャンセルされました。"
 
+#: src/lib/agents/agent-draft-end-reason.ts
+msgid "The network changed, so the AI draft no longer applies. Clear the form before you place an order."
+msgstr "ネットワークが変わったため、この AI 下書きは使えなくなりました。注文する前にフォームをクリアしてください。"
+
+#: src/components/agents/order-draft/agent-draft-host.tsx
+msgid "The network changed, so the AI draft was cleared."
+msgstr "ネットワークが切り替わったため、AI 下書きを消去しました。"
+
 #: src/components/leaderboard/leaderboard-view.tsx
 #: src/components/leaderboard/leaderboard-view.tsx
 msgid "The network-matched public dataset could not be verified. Your account and trading are unaffected."
@@ -8734,6 +8876,10 @@ msgstr "この注文は既存の注文と即座に約定できませんでした
 #: src/components/trade/order-reconciliation.tsx
 msgid "The order is no longer open. Check your fills before retrying."
 msgstr "注文はすでに未約定ではありません。再試行する前に約定履歴を確認してください。"
+
+#: src/components/agents/order-draft/agent-draft-host.tsx
+msgid "The order link hadn't finished opening, so nothing was filled in. Open the link again."
+msgstr "注文リンクを開き終えていなかったため、何も入力していません。もう一度リンクを開いてください。"
 
 #: src/lib/errors/exchange-error-text.ts
 msgid "The order price is too far from the oracle price."
@@ -9007,6 +9153,10 @@ msgstr "ウォレットのセッションを終了できませんでしたが、
 msgid "There are no unclaimed rewards available to claim."
 msgstr "請求可能な未請求報酬はありません。"
 
+#: src/components/agents/agents-order-view.tsx
+msgid "There's no order to show. Open the order link your AI gave you."
+msgstr "表示する注文がありません。AI から受け取った注文リンクを開いてください。"
+
 #: src/components/trade/components/mobile-agent-sync-modal.tsx
 msgid "This account already has {count} named API wallets and none of them is a mobile key. Hyperliquid allows {limit} (more with sub-accounts or higher trading volume), so this approval may be rejected. If it is, remove one you no longer use:"
 msgstr "このアカウントにはすでに {count} 個の名前付き API ウォレットがあり、モバイルキーは含まれていません。Hyperliquid の上限は {limit} 個（サブアカウントや取引高により増加）なので、この承認は拒否される場合があります。拒否された場合は、使用していないものを削除してください："
@@ -9040,6 +9190,71 @@ msgstr "このアカウントはスナップショットの約定上限 {TRADE_H
 msgid "This action cannot be undone after execution."
 msgstr "この操作は執行後に取り消せません。"
 
+#: src/components/agents/order-draft/agent-draft-host.tsx
+msgid "This AI draft doesn't pass the order checks. Ask your AI to draft the order again."
+msgstr "この AI 下書きは注文チェックを通過しませんでした。AI に注文を作り直してもらってください。"
+
+#: src/lib/agents/agent-draft-end-reason.ts
+msgid "This AI draft is being submitted or was already submitted from another tab, so it no longer applies. Check your orders, then clear the form before you place an order."
+msgstr "この AI 下書きは別のタブから送信中か、すでに送信済みのため使えません。注文を確認してから、フォームをクリアして注文してください。"
+
+#: src/components/agents/order-draft/agent-draft-host.tsx
+msgid "This AI draft is being submitted or was already submitted from another tab. Check your orders first."
+msgstr "この AI 下書きは別のタブから送信中か、すでに送信済みです。先に注文を確認してください。"
+
+#: src/components/agents/order-draft/agent-draft-hint.tsx
+msgid "This AI draft is for account {expected}. Connect that account to fill it in."
+msgstr "この AI 下書きはアカウント {expected} 用です。そのアカウントを接続すると入力されます。"
+
+#: src/components/agents/order-draft/agent-draft-hint.tsx
+msgid "This AI draft is for account {expected}. You're signed in as {current}."
+msgstr "この AI 下書きはアカウント {expected} 用です。現在 {current} でログインしています。"
+
+#: src/components/agents/order-draft/agent-draft-host.tsx
+msgid "This AI draft is for another network, so it was not filled in."
+msgstr "この AI 下書きは別のネットワーク用のため、入力しませんでした。"
+
+#: src/lib/agents/agent-draft-end-reason.ts
+msgid "This AI draft is more than 12 hours past its expiry, so it no longer applies. Clear the form before you place an order."
+msgstr "この AI 下書きは期限切れから 12 時間以上たったため使えません。注文する前にフォームをクリアしてください。"
+
+#: src/components/agents/order-draft/agent-draft-host.tsx
+msgid "This AI draft is more than 12 hours past its expiry, so it was not filled in. Ask your AI to draft the order again."
+msgstr "この AI 下書きは期限切れから 12 時間以上たったため、入力しませんでした。AI に注文の下書きを作り直してもらってください。"
+
+#. placeholder {0}: getHistoricalOrderStatusLabel(answer.status)
+#: src/components/agents/order-draft/agent-draft-host.tsx
+msgid "This AI draft was already submitted ({0}). Ask your AI to draft a new order."
+msgstr "この AI 下書きは送信済みです（{0}）。AI に新しい注文を作ってもらってください。"
+
+#: src/lib/agents/agent-draft-end-reason.ts
+#~ msgid "This AI draft was already submitted from this browser, so it no longer applies. Clear the form before you place an order."
+#~ msgstr "この AI 下書きはこのブラウザーから送信済みのため、使えなくなりました。注文する前にフォームをクリアしてください。"
+
+#: src/components/agents/order-draft/agent-draft-host.tsx
+msgid "This AI draft was already submitted from this browser. Ask your AI to draft a new order."
+msgstr "この AI 下書きはこのブラウザーから送信済みです。AI に新しい注文を作ってもらってください。"
+
+#: src/lib/agents/agent-draft-end-reason.ts
+msgid "This AI draft was already submitted, so it no longer applies. Clear the form before you place an order."
+msgstr "この AI 下書きは送信済みのため、使えなくなりました。注文する前にフォームをクリアしてください。"
+
+#: src/lib/trade/order-submission-feedback.ts
+msgid "This AI draft was already submitted, so nothing was sent. Ask your AI to draft a new order."
+msgstr "この AI 下書きは送信済みのため、何も送信していません。AI に新しい注文の下書きを依頼してください。"
+
+#: src/components/agents/order-draft/agent-draft-host.tsx
+msgid "This AI draft was already submitted. Ask your AI to draft a new order."
+msgstr "この AI 下書きは送信済みです。AI に新しい注文を作ってもらってください。"
+
+#: src/lib/trade/order-submission-feedback.ts
+msgid "This AI draft wasn't sent: it may already have been submitted, or this browser can't check. Ask your AI to draft the order again."
+msgstr "この AI 下書きは送信されていません。すでに送信済みか、このブラウザでは確認できません。AI に注文の下書きをもう一度作成するよう依頼してください。"
+
+#: src/lib/trade/order-submission-feedback.ts
+msgid "This AI draft wasn't sent: this browser can't keep the record that stops an AI draft from being sent twice. Open the link in an up-to-date browser that allows site data for {BRAND_NAME}."
+msgstr "この AI 下書きは送信されていません。このブラウザでは、同じ AI 下書きが二重に送信されるのを防ぐ記録を保存できません。{BRAND_NAME} のサイトデータを許可している最新のブラウザでリンクを開いてください。"
+
 #: src/components/trade/tradebox/bridge/shared-ui.tsx
 msgid "This bridge can only be resumed by the wallet that started it."
 msgstr "このブリッジを再開できるのは、開始したウォレットのみです。"
@@ -9051,6 +9266,10 @@ msgstr "このブリッジ経路は未対応のメッセージ署名を必要と
 #: src/lib/lifi/bridge-execution-state.ts
 msgid "This bridge was interrupted by a page reload. Retry to resume status tracking."
 msgstr "ページの再読み込みによりブリッジが中断されました。再試行して状況追跡を再開してください。"
+
+#: src/components/agents/order-draft/agent-draft-host.tsx
+msgid "This browser can't keep a record of AI drafts, so this one wasn't filled in. Open the link in an up-to-date browser that allows site data for {BRAND_NAME}."
+msgstr "このブラウザでは AI 下書きの記録を保存できないため、この下書きは入力されていません。{BRAND_NAME} のサイトデータを許可している最新のブラウザでリンクを開いてください。"
 
 #: src/lib/errors/action-error.ts
 msgid "This browser cannot safely coordinate builder fee approvals across tabs. Check site storage or use a supported browser."
@@ -9081,6 +9300,10 @@ msgstr "このブラウザーに入金の復旧データを保存できなかっ
 msgid "This browser could not store the trading key safely. Check that site storage is available, then try again."
 msgstr "このブラウザーに取引キーを安全に保存できませんでした。サイトのストレージを利用できることを確認して再試行してください。"
 
+#: src/components/agents/agents-order-view.tsx
+msgid "This browser didn't let {BRAND_NAME} save the order for this tab, so it wasn't opened. Allow site data for {BRAND_NAME} and open the link again."
+msgstr "このブラウザーでは {BRAND_NAME} がこのタブに注文を保存できないため、開きませんでした。{BRAND_NAME} のサイトデータを許可してリンクを開き直してください。"
+
 #: src/components/trade/components/establish-connection-modal.tsx
 #: src/lib/errors/action-error.ts
 msgid "This browser no longer has the exact trading key for the pending approval. Reset the trading connection before trying again."
@@ -9107,6 +9330,20 @@ msgstr "この説明は第三者の市場デプロイヤーが提供したもの
 msgid "This desktop wallet QR expired. Create a new QR on desktop."
 msgstr "このデスクトップウォレットの QR コードは期限切れです。デスクトップで新しい QR コードを作成してください。"
 
+#: src/components/agents/agents-order-view.tsx
+msgid "This draft has expired. Ask your AI to draft it again."
+msgstr "この下書きは期限切れです。AI に作り直してもらってください。"
+
+#: src/components/agents/order-draft/agent-draft-hint.tsx
+msgid "This form holds an AI draft that was already sent. Clear the form to place your own order."
+msgstr "このフォームには送信済みの AI 下書きが入っています。自分で注文するには、フォームをクリアしてください。"
+
+#: src/components/agents/order-draft/agent-draft-hint.tsx
+#: src/components/agents/order-draft/agent-draft-hint.tsx
+#: src/lib/agents/agent-draft-submit.ts
+msgid "This form was filled from an AI draft that no longer applies. Clear the form before you place an order."
+msgstr "このフォームは、使えなくなった AI 下書きで入力されています。注文する前にフォームをクリアしてください。"
+
 #: src/components/trade/components/establish-connection-modal.tsx
 msgid "This gas-free signature creates a dedicated API wallet for fast trading. It cannot withdraw funds."
 msgstr "このガス代不要の署名は、高速取引用の専用 API ウォレットを作成します。資金の出金はできません。"
@@ -9132,6 +9369,22 @@ msgstr "これは過去の獲得報酬履歴です。現在の請求は前のタ
 #: src/lib/trade/position-submit-feedback.ts
 msgid "This isolated position is no longer open."
 msgstr "この分離ポジションはすでに決済されています。"
+
+#: src/components/agents/agents-order-view.tsx
+msgid "This link has a value {BRAND_NAME} can't use. Ask your AI to draft the order again."
+msgstr "このリンクには {BRAND_NAME} で使えない値が含まれています。AI に注文を作り直してもらってください。"
+
+#: src/components/agents/agents-order-view.tsx
+msgid "This link is incomplete. Ask your AI to generate it again."
+msgstr "このリンクは不完全です。AI に作り直してもらってください。"
+
+#: src/components/agents/agents-order-view.tsx
+msgid "This link was made for a different version of {BRAND_NAME}. Ask your AI to generate it again."
+msgstr "このリンクは別のバージョンの {BRAND_NAME} 用に作られました。AI に作り直してもらってください。"
+
+#: src/components/agents/agents-order-view.tsx
+msgid "This link's time is ahead of your device's clock. Check your device's time, or ask your AI to draft it again."
+msgstr "このリンクの時刻がデバイスの時計より進んでいます。デバイスの時刻を確認するか、AI に作り直してもらってください。"
 
 #: src/lib/errors/exchange-error-text.ts
 msgid "This market is at its open interest cap, so the order cannot increase open interest."
@@ -9165,6 +9418,10 @@ msgstr "この注文には編集可能なトリガー価格がありません。
 #: src/components/trade/positions/orders-tab.tsx
 msgid "This order has incomplete data and cannot be modified. Refresh and try again."
 msgstr "この注文のデータは不完全なため変更できません。更新して再試行してください。"
+
+#: src/components/agents/agents-order-view.tsx
+msgid "This order is for {linkNetwork}. You're on {currentNetwork}. Switch networks to see the order; nothing is submitted until you confirm it."
+msgstr "この注文は {linkNetwork} 用です。現在は {currentNetwork} です。注文を見るにはネットワークを切り替えてください。確認するまで何も送信されません。"
 
 #: src/components/trade/mobile/mobile-orders-tab.tsx
 #: src/components/trade/positions/orders-tab.tsx
@@ -9217,6 +9474,10 @@ msgstr "このポジションはすでに決済されています。"
 #: src/lib/trade/position-submit-feedback.ts
 msgid "This position is no longer using isolated margin."
 msgstr "このポジションは分離証拠金ではなくなっています。"
+
+#: src/components/agents/order-draft/agent-draft-host.tsx
+msgid "This price is {deviation} from the market price, more than the {limit} allowed. Ask your AI to draft the order again."
+msgstr "この価格は市場価格から {deviation} 離れており、許容範囲の {limit} を超えています。AI に注文を作り直してもらってください。"
 
 #: src/routes/mobile-agent-sync.tsx
 msgid "This QR belongs to a different network. Use the same network on both devices, then scan a new QR from desktop."

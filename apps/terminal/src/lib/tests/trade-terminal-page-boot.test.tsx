@@ -31,6 +31,8 @@ const testState = vi.hoisted(() => ({
 	catalogState: undefined as MarketCatalogState | undefined,
 	footerMounts: 0,
 	footerUnmounts: 0,
+	agentDraftHostMounts: 0,
+	agentDraftHostUnmounts: 0,
 	isMobile: false,
 	realMediaQuery: false,
 	realWorkspace: false,
@@ -252,6 +254,20 @@ vi.mock("@/hooks/trade/use-trade-home-path", () => ({ useTradeHomePath: () => "/
 vi.mock("@/components/trade/header/theme-toggle", () => ({ ThemeToggle: () => null }));
 vi.mock("@/components/trade/header/language-switcher", () => ({ LanguageSwitcher: () => null }));
 vi.mock("@/components/trade/header/user-menu", () => ({ UserMenu: () => null }));
+vi.mock("@/components/agents/order-draft/agent-draft-host-mount", async () => {
+	const { useEffect } = await import("react");
+	return {
+		AgentDraftHostMount: () => {
+			useEffect(() => {
+				testState.agentDraftHostMounts += 1;
+				return () => {
+					testState.agentDraftHostUnmounts += 1;
+				};
+			}, []);
+			return <span data-testid="agent-draft-host-mount" />;
+		},
+	};
+});
 vi.mock("@/components/trade/mobile/mobile-nav-drawer", () => ({ MobileNavDrawer: () => null }));
 vi.mock("@/components/trade/mobile/mobile-market-bar-provider", () => ({
 	MobileMarketBarProvider: ({ children }: { children: React.ReactNode }) => children,
@@ -290,6 +306,8 @@ describe("trade terminal page boot", () => {
 		testState.catalogState = catalogState({ status: "loading" });
 		testState.footerMounts = 0;
 		testState.footerUnmounts = 0;
+		testState.agentDraftHostMounts = 0;
+		testState.agentDraftHostUnmounts = 0;
 		testState.isMobile = false;
 		testState.mobileTab = "trade";
 		testState.isTestnet = false;
@@ -391,6 +409,41 @@ describe("trade terminal page boot", () => {
 		renderPage();
 		expect(container.querySelector('[data-testid="main-workspace"]')).toBe(workspace);
 		expect(workspace?.getAttribute("data-size")).toBe("");
+	});
+
+	it("keeps one AI draft host mounted while the real media query swaps the desktop and phone trees", () => {
+		const originalMatchMedia = window.matchMedia;
+		const listeners = new Set<() => void>();
+		let phone = false;
+		window.matchMedia = ((query: string) => ({
+			matches: query.includes("max-width") ? phone : false,
+			media: query,
+			onchange: null,
+			addEventListener: (_type: string, listener: () => void) => listeners.add(listener),
+			removeEventListener: (_type: string, listener: () => void) => listeners.delete(listener),
+			addListener: () => {},
+			removeListener: () => {},
+			dispatchEvent: () => false,
+		})) as unknown as typeof window.matchMedia;
+		try {
+			testState.realMediaQuery = true;
+			testState.catalogState = catalogState();
+			testState.markets = [BTC_MARKET];
+			renderPage();
+			for (const next of [true, false, true, false]) {
+				phone = next;
+				act(() => {
+					for (const listener of [...listeners]) listener();
+				});
+				expect(container.querySelector('[data-testid="mobile-content"]') !== null).toBe(next);
+				expect(container.querySelectorAll('[data-testid="agent-draft-host-mount"]')).toHaveLength(1);
+			}
+			expect(testState.agentDraftHostMounts).toBe(1);
+			expect(testState.agentDraftHostUnmounts).toBe(0);
+		} finally {
+			window.matchMedia = originalMatchMedia;
+			testState.realMediaQuery = false;
+		}
 	});
 
 	it("does not subscribe or synchronize a default BTC while xyz:CXMT is unresolved", () => {

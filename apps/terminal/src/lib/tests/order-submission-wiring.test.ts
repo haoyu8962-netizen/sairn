@@ -174,7 +174,10 @@ describe("order submission wiring", () => {
 		const orderSubmit = readFileSync(resolve(SOURCE_ROOT, "hooks/trade/use-order-submit.ts"), "utf8");
 		expect(orderSubmit).toContain("draftResetToken: OrderSubmitDraftResetToken;");
 		expect(orderSubmit).toMatch(
-			/async function handleSubmit\(input: OrderSubmitInput\): Promise<OrderSubmitOutcome> \{\s*if \(!isDraftResetTokenCurrent\(input\.draftResetToken\)\) return NOT_HANDED_OFF;/,
+			/async function handleSubmit\(input: OrderSubmitInput\): Promise<OrderSubmitOutcome> \{[\s\S]*?outcome = await submitInput\(input, claimed\);[\s\S]*?finally \{\s*void claimed\.claim\?\.settle\(outcome\.handedOff\);/,
+		);
+		expect(orderSubmit).toMatch(
+			/async function submitInput\([^)]*\): Promise<OrderSubmitOutcome> \{\s*if \(!isDraftResetTokenCurrent\(input\.draftResetToken\)\) return NOT_HANDED_OFF;/,
 		);
 		expect(orderSubmit).toMatch(
 			/exchangeSession\.active &&\s*token\?\.exchangeSession === exchangeSession &&\s*clientKey !== "disconnected" &&\s*sessionMode !== "disconnected"/,

@@ -8,6 +8,7 @@ export default defineConfig({
 		"desktop-order-entry-layout.pw.ts",
 		"reduce-only.pw.ts",
 		"order-entry-stability.pw.ts",
+		"agent-draft-hint.pw.ts",
 	],
 	outputDir: fileURLToPath(new URL("../../test-results/order-entry", import.meta.url)),
 	workers: 1,
