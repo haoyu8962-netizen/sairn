@@ -50,6 +50,8 @@ export const STORAGE_KEYS = {
 	RQ_CACHE: "hl-rq-cache-v1",
 	LEGACY_METADATA: "hl-markets-meta-v1",
 	LEGACY_RECENT_WALLETS: "hypeterminal:recent-wallets",
+	AGENT_ORDER_DRAFT: "agents-order-draft-v1",
+	AGENT_DRAFT_CLAIMS: "agents-draft-claims-v1",
 } as const;
 
 export const RQ_CACHE_BUSTER = "v3";

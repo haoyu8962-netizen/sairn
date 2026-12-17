@@ -6,6 +6,9 @@ import {
 } from "@sairn/hl-react/internal/exchange/request-scheduler";
 import { type LimitTif, type OrderType, TWAP_MINUTES_MAX, TWAP_MINUTES_MIN } from "@/config/trade";
 import {
+	type ClientOrderIdClaim,
+	type ClientOrderIdClaimContext,
+	type ClientOrderIdClaimResult,
 	isReviewedMarginSettingsCurrent,
 	isWorseThanWorstPriceLimit,
 	type LiveMarginSettings,
@@ -106,6 +109,14 @@ export interface OrderSubmitInput {
 	 */
 	clientOrderId?: `0x${string}`;
 	/**
+	 * Claims `clientOrderId` for this submission before any other execution check; `null` sends nothing. The claim's
+	 * `isCurrent` is checked after the claim's own wait, after the margin check, right before the order is queued and
+	 * in the execution guard at the exchange call; once it is false nothing is sent. The submission settles the claim
+	 * once with whether it handed the order off (unknown counts as handed off). An order that cannot carry the ID (TWAP,
+	 * scale) is not sent at all when it comes with a claim, so a draft's order never goes out without its ID.
+	 */
+	claimClientOrderId?: (context: ClientOrderIdClaimContext) => Promise<ClientOrderIdClaimResult>;
+	/**
 	 * The worst price a market order's review showed. The protocol price recomputed at submission
 	 * must not be worse (higher for a buy, lower for a sell), or nothing is sent.
 	 */
@@ -180,6 +191,17 @@ function getQueueOrderType(input: OrderSubmitInput): QueueOrderType {
 	return "market";
 }
 
+function getClaimRefusalFeedback(refusal: "used" | "unchecked" | "unsupported" | null) {
+	if (refusal === "used") return "ai-draft-used";
+	if (refusal === "unsupported") return "ai-draft-unsupported";
+	return refusal === "unchecked" ? "ai-draft-unchecked" : "ai-draft-unavailable";
+}
+
+/** Only an ordinary entry order carries the draft ID: TWAP has no client order ID and a scale order no single entry. */
+function carriesClientOrderId(input: OrderSubmitInput): boolean {
+	return input.clientOrderId !== undefined && !input.twapOrder && !isScaleOrderType(input.orderType);
+}
+
 export function useOrderSubmit(options: UseOrderSubmitOptions = {}): UseOrderSubmitResult {
 	const { exchangeSession, clientKey, sessionMode, env, info } = useHyperliquid();
 	const { submitOrder, isPending: isSubmittingOrder } = useTrackedOrder({ executionGuard: options.executionGuard });
@@ -224,6 +246,20 @@ export function useOrderSubmit(options: UseOrderSubmitOptions = {}): UseOrderSub
 	}
 
 	async function handleSubmit(input: OrderSubmitInput): Promise<OrderSubmitOutcome> {
+		const claimed: { claim: ClientOrderIdClaim | null } = { claim: null };
+		let outcome = HANDED_OFF;
+		try {
+			outcome = await submitInput(input, claimed);
+			return outcome;
+		} finally {
+			void claimed.claim?.settle(outcome.handedOff);
+		}
+	}
+
+	async function submitInput(
+		input: OrderSubmitInput,
+		claimed: { claim: ClientOrderIdClaim | null },
+	): Promise<OrderSubmitOutcome> {
 		if (!isDraftResetTokenCurrent(input.draftResetToken)) return NOT_HANDED_OFF;
 		const {
 			draftResetToken,
@@ -299,7 +335,7 @@ export function useOrderSubmit(options: UseOrderSubmitOptions = {}): UseOrderSub
 				throw orderSubmissionFeedbackCause("order-conditions-changed");
 			}
 		}
-		const deadline = reviewedMarginSettings ? startExchangeActionDeadline() : undefined;
+		const deadline = reviewedMarginSettings || input.claimClientOrderId ? startExchangeActionDeadline() : undefined;
 		async function verifyReviewedMarginSettings() {
 			if (!reviewedMarginSettings || !deadline) return;
 			assertReviewedMarginSettings();
@@ -322,6 +358,13 @@ export function useOrderSubmit(options: UseOrderSubmitOptions = {}): UseOrderSub
 			}
 			assertReviewedMarginSettings();
 		}
+		function assertClaimCurrent() {
+			if (claimed.claim && !claimed.claim.isCurrent()) throw orderSubmissionFeedbackCause("ai-draft-unavailable");
+		}
+		function assertExecutionContext() {
+			assertReviewedMarginSettings();
+			assertClaimCurrent();
+		}
 		let requestStarted = false;
 
 		const orderId = addOrder({
@@ -339,7 +382,27 @@ export function useOrderSubmit(options: UseOrderSubmitOptions = {}): UseOrderSub
 		});
 
 		try {
+			if (input.claimClientOrderId && !carriesClientOrderId(input)) {
+				updateOrder(orderId, { status: "failed", error: orderSubmissionFeedback("ai-draft-unavailable") });
+				return NOT_HANDED_OFF;
+			}
+			if (input.claimClientOrderId) {
+				const claim = await input.claimClientOrderId({ network: env, info });
+				if (claim === null || typeof claim === "string") {
+					updateOrder(orderId, { status: "failed", error: orderSubmissionFeedback(getClaimRefusalFeedback(claim)) });
+					return NOT_HANDED_OFF;
+				}
+				claimed.claim = claim;
+				if (!isExchangeSessionCurrent(draftResetToken)) {
+					updateOrder(orderId, { status: "failed", error: orderSubmissionFeedback("order-conditions-changed") });
+					return NOT_HANDED_OFF;
+				}
+				if (deadline) assertExchangeSigningDeadline(deadline);
+				assertClaimCurrent();
+			}
 			if (reviewedMarginSettings) await verifyReviewedMarginSettings();
+			assertClaimCurrent();
+			const guardsExecution = reviewedMarginSettings !== undefined || claimed.claim !== null;
 			if (twapOrder) {
 				const minutes = twapMinutesNum;
 				if (
@@ -400,7 +463,8 @@ export function useOrderSubmit(options: UseOrderSubmitOptions = {}): UseOrderSub
 						coin: market.name,
 						queueId: orderId,
 						riskContext,
-						...(reviewedMarginSettings && { deadline, executionGuard: assertReviewedMarginSettings }),
+						...(deadline && { deadline }),
+						...(guardsExecution && { executionGuard: assertExecutionContext }),
 						onRequestStart: () => {
 							requestStarted = true;
 						},
@@ -473,10 +537,11 @@ export function useOrderSubmit(options: UseOrderSubmitOptions = {}): UseOrderSub
 					return NOT_HANDED_OFF;
 				}
 				const orders =
-					input.clientOrderId !== undefined && entryOrder && !isScaleOrderType(orderType)
+					carriesClientOrderId(input) && entryOrder
 						? [{ ...entryOrder, c: input.clientOrderId }, ...childOrders]
 						: plan.orders;
 
+				assertClaimCurrent();
 				let execution: OrderExecutionSummary | undefined;
 				function updateExecution(response: unknown, orders: TrackedOrderParams["orders"]) {
 					execution = getOrderExecutionSummary(orders, response, input.scaleOrder ? orders.length : 1, plan.grouping);
@@ -488,7 +553,8 @@ export function useOrderSubmit(options: UseOrderSubmitOptions = {}): UseOrderSub
 						queueId: orderId,
 						riskContext,
 						onResponse: updateExecution,
-						...(reviewedMarginSettings && { deadline, executionGuard: assertReviewedMarginSettings }),
+						...(deadline && { deadline }),
+						...(guardsExecution && { executionGuard: assertExecutionContext }),
 						onRequestStart: () => {
 							requestStarted = true;
 						},

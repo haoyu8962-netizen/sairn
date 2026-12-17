@@ -26,7 +26,40 @@ export interface ForcedOrderReview {
 export interface ForcedOrderSubmit {
 	review: ForcedOrderReview;
 	clientOrderId?: `0x${string}`;
+	/**
+	 * Claims `clientOrderId` for one submission right before the order carrying it is sent, then asks the exchange
+	 * whether the ID is still unknown for the account; anything but a claim sends nothing. The claim keeps one browser
+	 * from submitting the same draft twice, from one tab or two; the exchange check covers a submission made from
+	 * another browser or device before it, not one made at the same moment.
+	 */
+	claimClientOrderId?: (context: ClientOrderIdClaimContext) => Promise<ClientOrderIdClaimResult>;
 	onSettled?: (outcome: { handedOff: boolean }) => void;
+}
+
+/** What the submission gives the claim: its network and that network's info client, for one fresh `orderStatus` request. */
+export interface ClientOrderIdClaimContext {
+	network: HyperliquidEnv;
+	info: {
+		orderStatus(params: { user: `0x${string}`; oid: `0x${string}` }, signal?: AbortSignal): Promise<unknown>;
+	};
+}
+
+/**
+ * `null`: the ID cannot be claimed this time (taken in this browser, the draft no longer current, the lock not granted
+ * in time); `"unsupported"`: this browser cannot keep claims at all (no Web Locks, no storage or a claim record it
+ * cannot read or write); `"used"`: the exchange already knows the ID; `"unchecked"`: the exchange could not be asked
+ * or its answer was not understood.
+ */
+export type ClientOrderIdClaimResult = ClientOrderIdClaim | "used" | "unchecked" | "unsupported" | null;
+
+/** A claimed client order ID; the submission that claimed it settles it once with whether it was handed off. */
+export interface ClientOrderIdClaim {
+	settle(handedOff: boolean): Promise<void> | void;
+	/**
+	 * Whether the draft behind the ID may still be sent; checked after every wait between the claim and the exchange
+	 * call, the last time at the exchange call itself. `false` sends nothing and releases the claim.
+	 */
+	isCurrent(): boolean;
 }
 
 export interface OrderReviewIdentity {

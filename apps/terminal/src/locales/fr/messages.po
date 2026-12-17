@@ -77,6 +77,10 @@ msgstr "{age} jours"
 msgid "{BRAND_NAME} invitation link"
 msgstr "Lien d’invitation {BRAND_NAME}"
 
+#: src/components/agents/agents-order-view.tsx
+msgid "{BRAND_NAME} now"
+msgstr "{BRAND_NAME} actuellement"
+
 #: src/components/trade/positions/position-reverse-confirmation-modal.tsx
 msgid "{currentDirectionLabel} to {targetDirectionLabel}"
 msgstr "{currentDirectionLabel} vers {targetDirectionLabel}"
@@ -334,6 +338,10 @@ msgstr "Une nouvelle délégation est verrouillée auprès de ce validateur pend
 #: src/components/funds-action/funds-recovery-history-match.tsx
 msgid "A new exact history event matches this request. Open the related page to verify fresh account state; the record remains locked until both checks pass."
 msgstr "Un nouvel événement précis de l’historique correspond à cette demande. Ouvrez la page associée pour vérifier l’état actualisé du compte ; l’enregistrement reste verrouillé jusqu’à la réussite des deux vérifications."
+
+#: src/lib/agents/agent-draft-end-reason.ts
+msgid "A newer order link was opened, so this AI draft no longer applies. Clear the form before you place an order."
+msgstr "Un lien d’ordre plus récent a été ouvert, ce brouillon IA ne s’applique donc plus. Effacez le formulaire avant de passer un ordre."
 
 #: src/components/trade/positions/positions-tab.tsx
 msgid "A position may be liquidated when the mark price reaches its liquidation price."
@@ -695,9 +703,23 @@ msgstr "Les adresses de portefeuilles Agent/API ne peuvent pas recevoir de dép�
 msgid "AI"
 msgstr "AI"
 
+#: src/components/agents/order-draft/agent-draft-hint.tsx
 #: src/domain/trade/order-confirmation.ts
 msgid "AI draft"
 msgstr "Brouillon IA"
+
+#: src/components/agents/order-draft/agent-draft-hint.tsx
+msgid "AI draft from {ageMinutes} min ago. Check the prices."
+msgstr "Brouillon IA d’il y a {ageMinutes} min. Vérifiez les prix."
+
+#: src/components/agents/order-draft/agent-draft-hint.tsx
+msgid "AI draft sent. Copy the account and draft ID for your AI."
+msgstr "Brouillon IA envoyé. Copiez le compte et l’identifiant du brouillon pour votre IA."
+
+#: src/components/agents/agents-order-view.tsx
+#: src/components/agents/order-draft/agent-draft-host.tsx
+msgid "AI drafts don't support this market yet. You can still place the order yourself."
+msgstr "Les brouillons IA ne prennent pas encore en charge ce marché. Vous pouvez toujours passer l’ordre vous-même."
 
 #: src/components/agents/agents-unavailable-view.tsx
 #: src/components/agents/agents-view.tsx
@@ -865,6 +887,10 @@ msgstr "Un compte n’est exclu que si sa valeur est inférieure à {accountValu
 #: src/components/agents/agents-view.tsx
 msgid "An address's balances, positions and history are public on chain anyway. But once you tell your AI, that AI company knows the address is yours. {BRAND_NAME} never shares your address for you."
 msgstr "Le solde, les positions et l'historique d'une adresse sont de toute façon publics sur la blockchain. Mais une fois que vous la donnez à votre IA, cette entreprise d'IA sait que l'adresse est la vôtre. {BRAND_NAME} ne partage jamais votre adresse à votre place."
+
+#: src/lib/agents/agent-draft-submit.ts
+msgid "An AI draft can't be sent as a TWAP or Scale order. Switch back to its order type, or clear the form to place this order yourself."
+msgstr "Un brouillon IA ne peut pas être envoyé comme ordre TWAP ou Échelonné. Revenez à son type d'ordre, ou videz le formulaire pour passer cet ordre vous-même."
 
 #: src/components/agents/agents-client-setup.tsx
 msgid "An AI like this can run programs on your computer and may control your browser. Confirm orders on your phone, and don't turn on Stay Connected for your everyday account on this computer."
@@ -1826,6 +1852,16 @@ msgstr "Retraits"
 msgid "Classification unavailable"
 msgstr "Classification indisponible"
 
+#: src/components/agents/order-draft/agent-draft-hint.tsx
+#: src/components/agents/order-draft/agent-draft-hint.tsx
+#: src/components/agents/order-draft/agent-draft-hint.tsx
+#: src/components/agents/order-draft/agent-draft-hint.tsx
+#: src/components/agents/order-draft/agent-draft-hint.tsx
+#: src/components/agents/order-draft/agent-draft-hint.tsx
+#: src/components/agents/order-draft/agent-draft-slot.tsx
+msgid "Clear"
+msgstr "Effacer"
+
 #: src/components/funds-action/funds-action-recovery-host.tsx
 msgid "Clear record"
 msgstr "Effacer l’enregistrement"
@@ -2470,6 +2506,7 @@ msgstr "Copié dans le presse-papiers"
 msgid "Copied!"
 msgstr "Copié !"
 
+#: src/components/agents/order-draft/agent-draft-hint.tsx
 #: src/components/trade/components/global-settings-modal.tsx
 #: src/components/ui/copy-value-button.tsx
 msgid "Copy"
@@ -2556,6 +2593,27 @@ msgstr "Impossible de lancer l'installation de l'application. Utilisez le menu d
 #: src/components/trade/components/mobile-agent-sync-modal.tsx
 #~ msgid "Could not verify current mobile access."
 #~ msgstr "Impossible de vérifier l'accès mobile actuel."
+
+#: src/components/agents/order-draft/agent-draft-hint.tsx
+#: src/components/agents/order-draft/agent-draft-hint.tsx
+msgid "Couldn't check whether this AI draft was already submitted."
+msgstr "Impossible de vérifier si ce brouillon IA a déjà été envoyé."
+
+#: src/lib/agents/agent-draft-submit.ts
+msgid "Couldn't check whether this AI draft was already submitted. Use Retry next to the order button."
+msgstr "Impossible de vérifier si ce brouillon IA a déjà été envoyé. Utilisez Réessayer à côté du bouton d’ordre."
+
+#: src/lib/trade/order-submission-feedback.ts
+msgid "Couldn't check with the exchange whether this AI draft was already submitted, so nothing was sent. Try again."
+msgstr "Impossible de vérifier auprès de la plateforme si ce brouillon IA a déjà été envoyé, rien n’a donc été envoyé. Réessayez."
+
+#: src/components/agents/order-draft/agent-draft-slot.tsx
+msgid "Couldn't load the AI draft. You can still place orders yourself."
+msgstr "Impossible de charger le brouillon de l’IA. Vous pouvez toujours passer des ordres vous-même."
+
+#: src/components/agents/agents-order-view.tsx
+msgid "Couldn't load the market list. Check your connection and try again."
+msgstr "Impossible de charger la liste des marchés. Vérifiez votre connexion et réessayez."
 
 #: src/components/referrals/referral-action-modal.tsx
 msgid "Create a code after Hyperliquid confirms your eligibility. It cannot be changed from this page later."
@@ -3058,6 +3116,7 @@ msgstr "Déconnecté"
 msgid "Disconnecting requires Web Locks support. Update your browser and try again."
 msgstr "La déconnexion nécessite la prise en charge des Web Locks. Mettez à jour votre navigateur et réessayez."
 
+#: src/components/agents/order-draft/agent-draft-hint.tsx
 #: src/components/trade/mobile/offline-banner.tsx
 #: src/components/trade/tradebox/order-toast.tsx
 #: src/components/trade/tradebox/privy-fiat-funding-notice-card.tsx
@@ -3820,6 +3879,10 @@ msgstr "Récupéré {fetchedLabel}"
 msgid "Fill History"
 msgstr "Historique des exécutions"
 
+#: src/components/agents/order-draft/agent-draft-hint.tsx
+msgid "Fill in"
+msgstr "Remplir"
+
 #: src/components/trade/tradebox/bridge/executing-screen.tsx
 #: src/components/trade/tradebox/bridge/success-screen.tsx
 msgid "Fill status"
@@ -4151,6 +4214,10 @@ msgstr "Distribution initiale"
 msgid "Go to Trade"
 msgstr "Aller au trading"
 
+#: src/components/agents/agents-order-view.tsx
+msgid "Go to trading"
+msgstr "Aller au trading"
+
 #: src/components/pages/not-found-page.tsx
 #: src/components/pages/not-found-page.tsx
 msgid "Go to trading terminal"
@@ -4388,6 +4455,10 @@ msgstr "Si vous avez été débité, consultez l’e-mail du prestataire de paie
 #: src/components/agents/agents-client-setup.tsx
 msgid "If your AI can run programs on your computer or control your browser, confirm orders on your phone, and don't turn on Stay Connected for your everyday account on this computer."
 msgstr "Si votre IA peut exécuter des programmes sur votre ordinateur ou piloter votre navigateur, confirmez les ordres sur votre téléphone et n'activez pas Rester connecté pour votre compte habituel sur cet ordinateur."
+
+#: src/components/agents/order-draft/agent-draft-hint.tsx
+msgid "Ignore"
+msgstr "Ignorer"
 
 #: src/components/trade/positions/position-pnl-share-modal.tsx
 msgid "Image saved"
@@ -5074,6 +5145,8 @@ msgstr "Croissant"
 msgid "LTV"
 msgstr "LTV"
 
+#: src/components/agents/agents-order-view.tsx
+#: src/components/agents/agents-order-view.tsx
 #: src/components/funds-action/funds-action-recovery-host.tsx
 #: src/components/trade/components/global-settings-modal.tsx
 #: src/domain/trade/order-confirmation.ts
@@ -6232,6 +6305,10 @@ msgstr "Ouvrir le terminal"
 msgid "Open token in explorer"
 msgstr "Ouvrir le jeton dans l’explorateur"
 
+#: src/components/agents/agents-order-view.tsx
+msgid "Opening your order"
+msgstr "Ouverture de votre ordre"
+
 #: src/components/staking/staking-action-modal.tsx
 #~ msgid "Operation in progress"
 #~ msgstr "Opération en cours"
@@ -6346,6 +6423,14 @@ msgstr "Pagination de l’historique des ordres"
 #: src/components/historical-orders/historical-orders-page.tsx
 #~ msgid "Order history will load automatically when the connection returns."
 #~ msgstr "L’historique des ordres se chargera automatiquement au rétablissement de la connexion."
+
+#: src/components/agents/agents-order-view.tsx
+#: src/components/agents/agents-order-view.tsx
+#: src/components/agents/agents-order-view.tsx
+#: src/components/agents/agents-order-view.tsx
+#: src/components/agents/agents-order-view.tsx
+msgid "Order link"
+msgstr "Lien d’ordre"
 
 #: src/components/trade/positions/position-tpsl-modal.tsx
 #: src/lib/trade/order-submission-feedback.ts
@@ -7201,6 +7286,14 @@ msgstr "Consulter la documentation officielle sur les portefeuilles d’agent"
 msgid "Realized PNL"
 msgstr "PnL réalisé"
 
+#: src/components/agents/order-draft/agent-draft-hint.tsx
+msgid "Received an AI draft"
+msgstr "Brouillon IA reçu"
+
+#: src/components/agents/order-draft/agent-draft-hint.tsx
+msgid "Received an AI draft from {ageMinutes} min ago. Check the prices."
+msgstr "Brouillon IA reçu, d’il y a {ageMinutes} min. Vérifiez les prix."
+
 #: src/components/trade/positions/account-transfers-tab.tsx
 msgid "Recent history exceeds the safe display limit. Export CSV to retrieve a larger range."
 msgstr "L'historique récent dépasse la limite d'affichage sûre. Exportez en CSV pour récupérer une plage plus étendue."
@@ -7688,6 +7781,10 @@ msgstr "Résultat pas encore connu"
 msgid "Resume tracking"
 msgstr "Reprendre le suivi"
 
+#: src/components/agents/agents-order-view.tsx
+#: src/components/agents/order-draft/agent-draft-hint.tsx
+#: src/components/agents/order-draft/agent-draft-hint.tsx
+#: src/components/agents/order-draft/agent-draft-slot.tsx
 #: src/components/api-wallet/api-wallet-list.tsx
 #: src/components/earn/earn-view.tsx
 #: src/components/funding-comparison/funding-comparison-view.tsx
@@ -8424,6 +8521,10 @@ msgstr "Afficher le pourcentage de variation du prix"
 msgid "Show ROE percentage"
 msgstr "Afficher le pourcentage de ROE"
 
+#: src/components/agents/order-draft/agent-draft-hint-row.tsx
+msgid "Show the whole message"
+msgstr "Afficher le message complet"
+
 #: src/components/referrals/referral-activity.tsx
 msgid "Shows reward claims reported in the last 30 days. Claims can include referral and builder rewards."
 msgstr "Affiche les réclamations de récompenses signalées au cours des 30 derniers jours. Elles peuvent inclure des récompenses de parrainage et de Builder."
@@ -8926,6 +9027,10 @@ msgstr "État non confirmé"
 msgid "Stay Connected"
 msgstr "Rester connecté"
 
+#: src/components/agents/agents-order-view.tsx
+msgid "Stay on {currentNetwork}"
+msgstr "Rester sur {currentNetwork}"
+
 #. placeholder {0}: formatDateTime(agentValidUntilMs, { locale: i18n.locale })
 #: src/routes/mobile-agent-sync.tsx
 msgid "Stays on this phone until {0} unless you revoke it from the master wallet on desktop."
@@ -8938,6 +9043,10 @@ msgstr "Reste sur ce téléphone jusqu'au {0}, sauf si vous la révoquez depuis 
 #: src/components/referrals/referral-code-card.tsx
 msgid "Step {currentStep} of 3"
 msgstr "Étape {currentStep} sur 3"
+
+#: src/lib/agents/agent-draft-submit.ts
+msgid "Still checking this AI draft. Try again in a moment."
+msgstr "Vérification du brouillon IA en cours. Réessayez dans un instant."
 
 #: src/components/trade/chart/token-selector-content.tsx
 msgid "Stocks"
@@ -9188,6 +9297,10 @@ msgstr "Passer au marché {displayName}, position à l'achat"
 msgid "Switch to {displayName} market, short position"
 msgstr "Passer au marché {displayName}, position à la vente"
 
+#: src/components/agents/agents-order-view.tsx
+msgid "Switch to {linkNetwork}"
+msgstr "Passer à {linkNetwork}"
+
 #: src/components/trade/mobile/mobile-orders-tab.tsx
 #: src/components/trade/positions/twap-fill-history-table.tsx
 #: src/components/trade/positions/twap-history-table.tsx
@@ -9401,6 +9514,8 @@ msgstr "L’acceptation des conditions est liée au portefeuille sélectionné."
 msgid "Terms of Use, Privacy Policy, and Cookie Policy"
 msgstr "Conditions d'utilisation, Politique de confidentialité et Politique relative aux cookies"
 
+#: src/components/agents/agents-order-view.tsx
+#: src/components/agents/agents-order-view.tsx
 #: src/components/funds-action/funds-action-recovery-host.tsx
 #: src/components/trade/components/global-settings-modal.tsx
 #: src/components/trade/positions/position-pnl-share-modal.tsx
@@ -9424,6 +9539,14 @@ msgstr "File d’attente du Testnet : environ cinq minutes"
 #: src/lib/trade/funds-action-feedback.ts
 msgid "The account activation fee changed before signing. Review the updated fee and try again."
 msgstr "Les frais d’activation du compte ont changé avant la signature. Vérifiez les frais actualisés et réessayez."
+
+#: src/lib/agents/agent-draft-end-reason.ts
+msgid "The account changed, so the AI draft no longer applies. Clear the form before you place an order."
+msgstr "Le compte a changé, ce brouillon IA ne s’applique donc plus. Effacez le formulaire avant de passer un ordre."
+
+#: src/components/agents/order-draft/agent-draft-host.tsx
+msgid "The account changed, so the AI draft was cleared."
+msgstr "Le compte a changé, le brouillon IA a donc été effacé."
 
 #: src/components/trade-history/trade-history-page.tsx
 msgid "The account has no fills in the public API snapshot."
@@ -9464,6 +9587,11 @@ msgstr "Cette adresse comporte déjà cinq retraits en attente."
 #: src/components/vaults/vaults-page.tsx
 msgid "The address is invalid or Hyperliquid returned no Vault details for it."
 msgstr "L’adresse est invalide ou Hyperliquid n’a renvoyé aucun détail de coffre pour celle-ci."
+
+#: src/components/trade/mobile/mobile-trade-view.tsx
+#: src/components/trade/tradebox/trade-panel.tsx
+msgid "The AI draft is still loading. Try again in a moment."
+msgstr "Le brouillon IA est encore en cours de chargement. Réessayez dans un instant."
 
 #: src/components/vaults/use-vault-action-controller.ts
 msgid "The amount exceeds the freshly verified maximum."
@@ -9630,6 +9758,12 @@ msgstr "L'ordre limite serait annulé après sa mise en carnet, car l'intérêt 
 msgid "The margin update may have been applied. Refresh position data before trying again."
 msgstr "La mise à jour de la marge a peut-être été appliquée. Actualisez les données de la position avant de réessayer."
 
+#: src/components/agents/order-draft/agent-draft-bridge-impl.ts
+#: src/components/agents/order-draft/agent-draft-host.tsx
+#: src/components/agents/order-draft/agent-draft-host.tsx
+msgid "The market changed, so the AI draft was cleared."
+msgstr "Le marché a changé, le brouillon IA a donc été effacé."
+
 #: src/components/staking/domain/staking-action-feedback.ts
 msgid "The master wallet rejected the authorization."
 msgstr "Le portefeuille principal a refusé l’autorisation."
@@ -9654,6 +9788,14 @@ msgstr "L'ordre modifié n'est plus ouvert."
 #: src/components/trade/order-reconciliation.tsx
 msgid "The modified order was canceled."
 msgstr "L’ordre modifié a été annulé."
+
+#: src/lib/agents/agent-draft-end-reason.ts
+msgid "The network changed, so the AI draft no longer applies. Clear the form before you place an order."
+msgstr "Le réseau a changé, ce brouillon IA ne s’applique donc plus. Effacez le formulaire avant de passer un ordre."
+
+#: src/components/agents/order-draft/agent-draft-host.tsx
+msgid "The network changed, so the AI draft was cleared."
+msgstr "Le réseau a changé, le brouillon de l’IA a donc été effacé."
 
 #: src/components/leaderboard/leaderboard-view.tsx
 #: src/components/leaderboard/leaderboard-view.tsx
@@ -9691,6 +9833,10 @@ msgstr "L'ordre n'est plus ouvert. Vérifiez vos exécutions avant de réessayer
 #: src/components/trade/positions/position-limit-close-modal.tsx
 #~ msgid "The order is still being confirmed."
 #~ msgstr "L'ordre est toujours en cours de confirmation."
+
+#: src/components/agents/order-draft/agent-draft-host.tsx
+msgid "The order link hadn't finished opening, so nothing was filled in. Open the link again."
+msgstr "Le lien de l’ordre n’avait pas fini de s’ouvrir, rien n’a donc été rempli. Ouvrez à nouveau le lien."
 
 #: src/lib/errors/exchange-error-text.ts
 msgid "The order price is too far from the oracle price."
@@ -10018,6 +10164,10 @@ msgstr "La session du portefeuille n'a pas pu être fermée, mais la clé de tra
 msgid "There are no unclaimed rewards available to claim."
 msgstr "Aucune récompense non réclamée n’est disponible."
 
+#: src/components/agents/agents-order-view.tsx
+msgid "There's no order to show. Open the order link your AI gave you."
+msgstr "Aucun ordre à afficher. Ouvrez le lien d’ordre fourni par votre IA."
+
 #: src/components/trade/components/mobile-agent-sync-modal.tsx
 msgid "This account already has {count} named API wallets and none of them is a mobile key. Hyperliquid allows {limit} (more with sub-accounts or higher trading volume), so this approval may be rejected. If it is, remove one you no longer use:"
 msgstr "Ce compte a déjà {count} portefeuilles API nommés et aucun n'est une clé mobile. Hyperliquid en autorise {limit} (davantage avec des sous-comptes ou un volume de trading plus élevé) ; cette approbation peut donc être refusée. Si c'est le cas, supprimez-en un que vous n'utilisez plus :"
@@ -10055,6 +10205,71 @@ msgstr "Ce compte a atteint la limite d’instantané de {TRADE_HISTORY_SNAPSHOT
 msgid "This action cannot be undone after execution."
 msgstr "Cette action est irréversible après exécution."
 
+#: src/components/agents/order-draft/agent-draft-host.tsx
+msgid "This AI draft doesn't pass the order checks. Ask your AI to draft the order again."
+msgstr "Ce brouillon IA ne passe pas les vérifications d’ordre. Demandez à votre IA de rédiger l’ordre à nouveau."
+
+#: src/lib/agents/agent-draft-end-reason.ts
+msgid "This AI draft is being submitted or was already submitted from another tab, so it no longer applies. Check your orders, then clear the form before you place an order."
+msgstr "Ce brouillon IA est en cours d’envoi ou a déjà été envoyé depuis un autre onglet, il ne s’applique donc plus. Vérifiez vos ordres, puis effacez le formulaire avant de passer un ordre."
+
+#: src/components/agents/order-draft/agent-draft-host.tsx
+msgid "This AI draft is being submitted or was already submitted from another tab. Check your orders first."
+msgstr "Ce brouillon IA est en cours d’envoi ou a déjà été envoyé depuis un autre onglet. Vérifiez d’abord vos ordres."
+
+#: src/components/agents/order-draft/agent-draft-hint.tsx
+msgid "This AI draft is for account {expected}. Connect that account to fill it in."
+msgstr "Ce brouillon IA est destiné au compte {expected}. Connectez ce compte pour le remplir."
+
+#: src/components/agents/order-draft/agent-draft-hint.tsx
+msgid "This AI draft is for account {expected}. You're signed in as {current}."
+msgstr "Ce brouillon IA est destiné au compte {expected}. Vous êtes connecté avec {current}."
+
+#: src/components/agents/order-draft/agent-draft-host.tsx
+msgid "This AI draft is for another network, so it was not filled in."
+msgstr "Ce brouillon IA concerne un autre réseau, il n’a donc pas été rempli."
+
+#: src/lib/agents/agent-draft-end-reason.ts
+msgid "This AI draft is more than 12 hours past its expiry, so it no longer applies. Clear the form before you place an order."
+msgstr "Ce brouillon IA a expiré il y a plus de 12 heures, il ne s’applique donc plus. Effacez le formulaire avant de passer un ordre."
+
+#: src/components/agents/order-draft/agent-draft-host.tsx
+msgid "This AI draft is more than 12 hours past its expiry, so it was not filled in. Ask your AI to draft the order again."
+msgstr "Ce brouillon IA a expiré il y a plus de 12 heures, il n’a donc pas été rempli. Demandez à votre IA de préparer l’ordre à nouveau."
+
+#. placeholder {0}: getHistoricalOrderStatusLabel(answer.status)
+#: src/components/agents/order-draft/agent-draft-host.tsx
+msgid "This AI draft was already submitted ({0}). Ask your AI to draft a new order."
+msgstr "Ce brouillon IA a déjà été envoyé ({0}). Demandez à votre IA de rédiger un nouvel ordre."
+
+#: src/lib/agents/agent-draft-end-reason.ts
+#~ msgid "This AI draft was already submitted from this browser, so it no longer applies. Clear the form before you place an order."
+#~ msgstr "Ce brouillon IA a déjà été envoyé depuis ce navigateur, il ne s’applique donc plus. Effacez le formulaire avant de passer un ordre."
+
+#: src/components/agents/order-draft/agent-draft-host.tsx
+msgid "This AI draft was already submitted from this browser. Ask your AI to draft a new order."
+msgstr "Ce brouillon IA a déjà été envoyé depuis ce navigateur. Demandez à votre IA de rédiger un nouvel ordre."
+
+#: src/lib/agents/agent-draft-end-reason.ts
+msgid "This AI draft was already submitted, so it no longer applies. Clear the form before you place an order."
+msgstr "Ce brouillon IA a déjà été envoyé, il ne s’applique donc plus. Effacez le formulaire avant de passer un ordre."
+
+#: src/lib/trade/order-submission-feedback.ts
+msgid "This AI draft was already submitted, so nothing was sent. Ask your AI to draft a new order."
+msgstr "Ce brouillon IA a déjà été envoyé, rien n’a donc été envoyé. Demandez à votre IA de rédiger un nouvel ordre."
+
+#: src/components/agents/order-draft/agent-draft-host.tsx
+msgid "This AI draft was already submitted. Ask your AI to draft a new order."
+msgstr "Ce brouillon IA a déjà été envoyé. Demandez à votre IA de rédiger un nouvel ordre."
+
+#: src/lib/trade/order-submission-feedback.ts
+msgid "This AI draft wasn't sent: it may already have been submitted, or this browser can't check. Ask your AI to draft the order again."
+msgstr "Ce brouillon de l’IA n’a pas été envoyé : il a peut-être déjà été soumis, ou ce navigateur ne peut pas le vérifier. Demandez à votre IA de rédiger à nouveau l’ordre."
+
+#: src/lib/trade/order-submission-feedback.ts
+msgid "This AI draft wasn't sent: this browser can't keep the record that stops an AI draft from being sent twice. Open the link in an up-to-date browser that allows site data for {BRAND_NAME}."
+msgstr "Ce brouillon IA n’a pas été envoyé : ce navigateur ne peut pas conserver l’enregistrement qui empêche qu’un brouillon IA soit envoyé deux fois. Ouvrez le lien dans un navigateur à jour qui autorise les données de site de {BRAND_NAME}."
+
 #: src/components/trade/components/mobile-agent-sync-modal.tsx
 #~ msgid "This approval recovery is no longer active."
 #~ msgstr "Cette récupération d'approbation n'est plus active."
@@ -10074,6 +10289,10 @@ msgstr "Cet itinéraire nécessite une signature de message non prise en charge 
 #: src/lib/lifi/bridge-execution-state.ts
 msgid "This bridge was interrupted by a page reload. Retry to resume status tracking."
 msgstr "Ce transfert a été interrompu par un rechargement de la page. Réessayez pour reprendre le suivi du statut."
+
+#: src/components/agents/order-draft/agent-draft-host.tsx
+msgid "This browser can't keep a record of AI drafts, so this one wasn't filled in. Open the link in an up-to-date browser that allows site data for {BRAND_NAME}."
+msgstr "Ce navigateur ne peut pas conserver d’enregistrement des brouillons IA, ce brouillon n’a donc pas été rempli. Ouvrez le lien dans un navigateur à jour qui autorise les données de site de {BRAND_NAME}."
 
 #: src/lib/errors/action-error.ts
 msgid "This browser cannot safely coordinate builder fee approvals across tabs. Check site storage or use a supported browser."
@@ -10103,6 +10322,10 @@ msgstr "Ce navigateur n'a pas pu enregistrer les données de reprise du dépôt 
 #: src/lib/errors/action-error.ts
 msgid "This browser could not store the trading key safely. Check that site storage is available, then try again."
 msgstr "Ce navigateur n'a pas pu enregistrer la clé de trading en toute sécurité. Vérifiez que le stockage du site est disponible, puis réessayez."
+
+#: src/components/agents/agents-order-view.tsx
+msgid "This browser didn't let {BRAND_NAME} save the order for this tab, so it wasn't opened. Allow site data for {BRAND_NAME} and open the link again."
+msgstr "Ce navigateur n’a pas permis à {BRAND_NAME} d’enregistrer l’ordre pour cet onglet, il n’a donc pas été ouvert. Autorisez les données de site pour {BRAND_NAME} et rouvrez le lien."
 
 #: src/components/trade/components/establish-connection-modal.tsx
 #: src/lib/errors/action-error.ts
@@ -10156,6 +10379,20 @@ msgstr "Ce QR de portefeuille de bureau a expiré. Créez un nouveau QR sur l'or
 #~ msgid "This device could not securely hold the QR. Check browser storage and scan again."
 #~ msgstr "Cet appareil n'a pas pu conserver le QR en toute sécurité. Vérifiez le stockage du navigateur et scannez à nouveau."
 
+#: src/components/agents/agents-order-view.tsx
+msgid "This draft has expired. Ask your AI to draft it again."
+msgstr "Ce brouillon a expiré. Demandez à votre IA de le rédiger à nouveau."
+
+#: src/components/agents/order-draft/agent-draft-hint.tsx
+msgid "This form holds an AI draft that was already sent. Clear the form to place your own order."
+msgstr "Ce formulaire contient un brouillon d'IA déjà envoyé. Effacez le formulaire pour passer votre propre ordre."
+
+#: src/components/agents/order-draft/agent-draft-hint.tsx
+#: src/components/agents/order-draft/agent-draft-hint.tsx
+#: src/lib/agents/agent-draft-submit.ts
+msgid "This form was filled from an AI draft that no longer applies. Clear the form before you place an order."
+msgstr "Ce formulaire a été rempli à partir d’un brouillon IA qui ne s’applique plus. Effacez le formulaire avant de passer un ordre."
+
 #: src/components/trade/components/establish-connection-modal.tsx
 msgid "This gas-free signature creates a dedicated API wallet for fast trading. It cannot withdraw funds."
 msgstr "Cette signature sans frais de gas crée un portefeuille API dédié aux transactions rapides. Il ne peut pas retirer de fonds."
@@ -10185,6 +10422,22 @@ msgstr "Il s’agit de l’ancien historique des récompenses gagnées. Les réc
 #: src/lib/trade/position-submit-feedback.ts
 msgid "This isolated position is no longer open."
 msgstr "Cette position isolée n'est plus ouverte."
+
+#: src/components/agents/agents-order-view.tsx
+msgid "This link has a value {BRAND_NAME} can't use. Ask your AI to draft the order again."
+msgstr "Ce lien contient une valeur que {BRAND_NAME} ne peut pas utiliser. Demandez à votre IA de rédiger l’ordre à nouveau."
+
+#: src/components/agents/agents-order-view.tsx
+msgid "This link is incomplete. Ask your AI to generate it again."
+msgstr "Ce lien est incomplet. Demandez à votre IA de le générer à nouveau."
+
+#: src/components/agents/agents-order-view.tsx
+msgid "This link was made for a different version of {BRAND_NAME}. Ask your AI to generate it again."
+msgstr "Ce lien a été créé pour une autre version de {BRAND_NAME}. Demandez à votre IA de le générer à nouveau."
+
+#: src/components/agents/agents-order-view.tsx
+msgid "This link's time is ahead of your device's clock. Check your device's time, or ask your AI to draft it again."
+msgstr "L’heure de ce lien est en avance sur l’horloge de votre appareil. Vérifiez l’heure de l’appareil ou demandez à votre IA de le rédiger à nouveau."
 
 #: src/lib/errors/exchange-error-text.ts
 msgid "This market is at its open interest cap, so the order cannot increase open interest."
@@ -10234,6 +10487,10 @@ msgstr "Cet ordre n'a pas de prix de déclenchement modifiable."
 #: src/components/trade/positions/orders-tab.tsx
 msgid "This order has incomplete data and cannot be modified. Refresh and try again."
 msgstr "Cet ordre a des données incomplètes et ne peut pas être modifié. Actualisez et réessayez."
+
+#: src/components/agents/agents-order-view.tsx
+msgid "This order is for {linkNetwork}. You're on {currentNetwork}. Switch networks to see the order; nothing is submitted until you confirm it."
+msgstr "Cet ordre concerne {linkNetwork}. Vous êtes sur {currentNetwork}. Changez de réseau pour voir l’ordre ; rien n’est envoyé avant votre confirmation."
 
 #: src/components/trade/mobile/mobile-orders-tab.tsx
 #: src/components/trade/positions/orders-tab.tsx
@@ -10290,6 +10547,10 @@ msgstr "Cette position n'est plus ouverte."
 #: src/lib/trade/position-submit-feedback.ts
 msgid "This position is no longer using isolated margin."
 msgstr "Cette position n'utilise plus la marge isolée."
+
+#: src/components/agents/order-draft/agent-draft-host.tsx
+msgid "This price is {deviation} from the market price, more than the {limit} allowed. Ask your AI to draft the order again."
+msgstr "Ce prix s’écarte de {deviation} du prix du marché, plus que les {limit} autorisés. Demandez à votre IA de rédiger l’ordre à nouveau."
 
 #: src/routes/mobile-agent-sync.tsx
 #~ msgid "This QR belongs to a different network. Switch networks or create a new QR on desktop."

@@ -77,6 +77,10 @@ msgstr "{age} days"
 msgid "{BRAND_NAME} invitation link"
 msgstr "{BRAND_NAME} invitation link"
 
+#: src/components/agents/agents-order-view.tsx
+msgid "{BRAND_NAME} now"
+msgstr "{BRAND_NAME} now"
+
 #: src/components/trade/positions/position-reverse-confirmation-modal.tsx
 msgid "{currentDirectionLabel} to {targetDirectionLabel}"
 msgstr "{currentDirectionLabel} to {targetDirectionLabel}"
@@ -334,6 +338,10 @@ msgstr "A new delegation is locked to this validator for one day. Rewards are di
 #: src/components/funds-action/funds-recovery-history-match.tsx
 msgid "A new exact history event matches this request. Open the related page to verify fresh account state; the record remains locked until both checks pass."
 msgstr "A new exact history event matches this request. Open the related page to verify fresh account state; the record remains locked until both checks pass."
+
+#: src/lib/agents/agent-draft-end-reason.ts
+msgid "A newer order link was opened, so this AI draft no longer applies. Clear the form before you place an order."
+msgstr "A newer order link was opened, so this AI draft no longer applies. Clear the form before you place an order."
 
 #: src/components/trade/positions/positions-tab.tsx
 msgid "A position may be liquidated when the mark price reaches its liquidation price."
@@ -695,9 +703,23 @@ msgstr "Agent/API wallet addresses cannot receive CCTP deposits. Connect the own
 msgid "AI"
 msgstr "AI"
 
+#: src/components/agents/order-draft/agent-draft-hint.tsx
 #: src/domain/trade/order-confirmation.ts
 msgid "AI draft"
 msgstr "AI draft"
+
+#: src/components/agents/order-draft/agent-draft-hint.tsx
+msgid "AI draft from {ageMinutes} min ago. Check the prices."
+msgstr "AI draft from {ageMinutes} min ago. Check the prices."
+
+#: src/components/agents/order-draft/agent-draft-hint.tsx
+msgid "AI draft sent. Copy the account and draft ID for your AI."
+msgstr "AI draft sent. Copy the account and draft ID for your AI."
+
+#: src/components/agents/agents-order-view.tsx
+#: src/components/agents/order-draft/agent-draft-host.tsx
+msgid "AI drafts don't support this market yet. You can still place the order yourself."
+msgstr "AI drafts don't support this market yet. You can still place the order yourself."
 
 #: src/components/agents/agents-unavailable-view.tsx
 #: src/components/agents/agents-view.tsx
@@ -865,6 +887,10 @@ msgstr "An account is excluded only when both its account value is below ${accou
 #: src/components/agents/agents-view.tsx
 msgid "An address's balances, positions and history are public on chain anyway. But once you tell your AI, that AI company knows the address is yours. {BRAND_NAME} never shares your address for you."
 msgstr "An address's balances, positions and history are public on chain anyway. But once you tell your AI, that AI company knows the address is yours. {BRAND_NAME} never shares your address for you."
+
+#: src/lib/agents/agent-draft-submit.ts
+msgid "An AI draft can't be sent as a TWAP or Scale order. Switch back to its order type, or clear the form to place this order yourself."
+msgstr "An AI draft can't be sent as a TWAP or Scale order. Switch back to its order type, or clear the form to place this order yourself."
 
 #: src/components/agents/agents-client-setup.tsx
 msgid "An AI like this can run programs on your computer and may control your browser. Confirm orders on your phone, and don't turn on Stay Connected for your everyday account on this computer."
@@ -1826,6 +1852,16 @@ msgstr "Claims"
 msgid "Classification unavailable"
 msgstr "Classification unavailable"
 
+#: src/components/agents/order-draft/agent-draft-hint.tsx
+#: src/components/agents/order-draft/agent-draft-hint.tsx
+#: src/components/agents/order-draft/agent-draft-hint.tsx
+#: src/components/agents/order-draft/agent-draft-hint.tsx
+#: src/components/agents/order-draft/agent-draft-hint.tsx
+#: src/components/agents/order-draft/agent-draft-hint.tsx
+#: src/components/agents/order-draft/agent-draft-slot.tsx
+msgid "Clear"
+msgstr "Clear"
+
 #: src/components/funds-action/funds-action-recovery-host.tsx
 msgid "Clear record"
 msgstr "Clear record"
@@ -2470,6 +2506,7 @@ msgstr "Copied to clipboard"
 msgid "Copied!"
 msgstr "Copied!"
 
+#: src/components/agents/order-draft/agent-draft-hint.tsx
 #: src/components/trade/components/global-settings-modal.tsx
 #: src/components/ui/copy-value-button.tsx
 msgid "Copy"
@@ -2556,6 +2593,27 @@ msgstr "Could not start app installation. Use your browser menu to install, or g
 #: src/components/trade/components/mobile-agent-sync-modal.tsx
 #~ msgid "Could not verify current mobile access."
 #~ msgstr "Could not verify current mobile access."
+
+#: src/components/agents/order-draft/agent-draft-hint.tsx
+#: src/components/agents/order-draft/agent-draft-hint.tsx
+msgid "Couldn't check whether this AI draft was already submitted."
+msgstr "Couldn't check whether this AI draft was already submitted."
+
+#: src/lib/agents/agent-draft-submit.ts
+msgid "Couldn't check whether this AI draft was already submitted. Use Retry next to the order button."
+msgstr "Couldn't check whether this AI draft was already submitted. Use Retry next to the order button."
+
+#: src/lib/trade/order-submission-feedback.ts
+msgid "Couldn't check with the exchange whether this AI draft was already submitted, so nothing was sent. Try again."
+msgstr "Couldn't check with the exchange whether this AI draft was already submitted, so nothing was sent. Try again."
+
+#: src/components/agents/order-draft/agent-draft-slot.tsx
+msgid "Couldn't load the AI draft. You can still place orders yourself."
+msgstr "Couldn't load the AI draft. You can still place orders yourself."
+
+#: src/components/agents/agents-order-view.tsx
+msgid "Couldn't load the market list. Check your connection and try again."
+msgstr "Couldn't load the market list. Check your connection and try again."
 
 #: src/components/referrals/referral-action-modal.tsx
 msgid "Create a code after Hyperliquid confirms your eligibility. It cannot be changed from this page later."
@@ -3058,6 +3116,7 @@ msgstr "Disconnected"
 msgid "Disconnecting requires Web Locks support. Update your browser and try again."
 msgstr "Disconnecting requires Web Locks support. Update your browser and try again."
 
+#: src/components/agents/order-draft/agent-draft-hint.tsx
 #: src/components/trade/mobile/offline-banner.tsx
 #: src/components/trade/tradebox/order-toast.tsx
 #: src/components/trade/tradebox/privy-fiat-funding-notice-card.tsx
@@ -3820,6 +3879,10 @@ msgstr "Fetched {fetchedLabel}"
 msgid "Fill History"
 msgstr "Fill History"
 
+#: src/components/agents/order-draft/agent-draft-hint.tsx
+msgid "Fill in"
+msgstr "Fill in"
+
 #: src/components/trade/tradebox/bridge/executing-screen.tsx
 #: src/components/trade/tradebox/bridge/success-screen.tsx
 msgid "Fill status"
@@ -4151,6 +4214,10 @@ msgstr "Genesis Distribution"
 msgid "Go to Trade"
 msgstr "Go to Trade"
 
+#: src/components/agents/agents-order-view.tsx
+msgid "Go to trading"
+msgstr "Go to trading"
+
 #: src/components/pages/not-found-page.tsx
 #: src/components/pages/not-found-page.tsx
 msgid "Go to trading terminal"
@@ -4388,6 +4455,10 @@ msgstr "If you were charged, check the payment provider's email before trying ag
 #: src/components/agents/agents-client-setup.tsx
 msgid "If your AI can run programs on your computer or control your browser, confirm orders on your phone, and don't turn on Stay Connected for your everyday account on this computer."
 msgstr "If your AI can run programs on your computer or control your browser, confirm orders on your phone, and don't turn on Stay Connected for your everyday account on this computer."
+
+#: src/components/agents/order-draft/agent-draft-hint.tsx
+msgid "Ignore"
+msgstr "Ignore"
 
 #: src/components/trade/positions/position-pnl-share-modal.tsx
 msgid "Image saved"
@@ -5074,6 +5145,8 @@ msgstr "Low to high"
 msgid "LTV"
 msgstr "LTV"
 
+#: src/components/agents/agents-order-view.tsx
+#: src/components/agents/agents-order-view.tsx
 #: src/components/funds-action/funds-action-recovery-host.tsx
 #: src/components/trade/components/global-settings-modal.tsx
 #: src/domain/trade/order-confirmation.ts
@@ -6232,6 +6305,10 @@ msgstr "Open terminal"
 msgid "Open token in explorer"
 msgstr "Open token in explorer"
 
+#: src/components/agents/agents-order-view.tsx
+msgid "Opening your order"
+msgstr "Opening your order"
+
 #: src/components/staking/staking-action-modal.tsx
 #~ msgid "Operation in progress"
 #~ msgstr "Operation in progress"
@@ -6346,6 +6423,14 @@ msgstr "Order history pagination"
 #: src/components/historical-orders/historical-orders-page.tsx
 #~ msgid "Order history will load automatically when the connection returns."
 #~ msgstr "Order history will load automatically when the connection returns."
+
+#: src/components/agents/agents-order-view.tsx
+#: src/components/agents/agents-order-view.tsx
+#: src/components/agents/agents-order-view.tsx
+#: src/components/agents/agents-order-view.tsx
+#: src/components/agents/agents-order-view.tsx
+msgid "Order link"
+msgstr "Order link"
 
 #: src/components/trade/positions/position-tpsl-modal.tsx
 #: src/lib/trade/order-submission-feedback.ts
@@ -7201,6 +7286,14 @@ msgstr "Read the official agent wallet documentation"
 msgid "Realized PNL"
 msgstr "Realized PNL"
 
+#: src/components/agents/order-draft/agent-draft-hint.tsx
+msgid "Received an AI draft"
+msgstr "Received an AI draft"
+
+#: src/components/agents/order-draft/agent-draft-hint.tsx
+msgid "Received an AI draft from {ageMinutes} min ago. Check the prices."
+msgstr "Received an AI draft from {ageMinutes} min ago. Check the prices."
+
 #: src/components/trade/positions/account-transfers-tab.tsx
 msgid "Recent history exceeds the safe display limit. Export CSV to retrieve a larger range."
 msgstr "Recent history exceeds the safe display limit. Export CSV to retrieve a larger range."
@@ -7688,6 +7781,10 @@ msgstr "Result not yet known"
 msgid "Resume tracking"
 msgstr "Resume tracking"
 
+#: src/components/agents/agents-order-view.tsx
+#: src/components/agents/order-draft/agent-draft-hint.tsx
+#: src/components/agents/order-draft/agent-draft-hint.tsx
+#: src/components/agents/order-draft/agent-draft-slot.tsx
 #: src/components/api-wallet/api-wallet-list.tsx
 #: src/components/earn/earn-view.tsx
 #: src/components/funding-comparison/funding-comparison-view.tsx
@@ -8424,6 +8521,10 @@ msgstr "Show price change percentage"
 msgid "Show ROE percentage"
 msgstr "Show ROE percentage"
 
+#: src/components/agents/order-draft/agent-draft-hint-row.tsx
+msgid "Show the whole message"
+msgstr "Show the whole message"
+
 #: src/components/referrals/referral-activity.tsx
 msgid "Shows reward claims reported in the last 30 days. Claims can include referral and builder rewards."
 msgstr "Shows reward claims reported in the last 30 days. Claims can include referral and builder rewards."
@@ -8926,6 +9027,10 @@ msgstr "Status unconfirmed"
 msgid "Stay Connected"
 msgstr "Stay Connected"
 
+#: src/components/agents/agents-order-view.tsx
+msgid "Stay on {currentNetwork}"
+msgstr "Stay on {currentNetwork}"
+
 #. placeholder {0}: formatDateTime(agentValidUntilMs, { locale: i18n.locale })
 #: src/routes/mobile-agent-sync.tsx
 msgid "Stays on this phone until {0} unless you revoke it from the master wallet on desktop."
@@ -8938,6 +9043,10 @@ msgstr "Stays on this phone until {0} unless you revoke it from the master walle
 #: src/components/referrals/referral-code-card.tsx
 msgid "Step {currentStep} of 3"
 msgstr "Step {currentStep} of 3"
+
+#: src/lib/agents/agent-draft-submit.ts
+msgid "Still checking this AI draft. Try again in a moment."
+msgstr "Still checking this AI draft. Try again in a moment."
 
 #: src/components/trade/chart/token-selector-content.tsx
 msgid "Stocks"
@@ -9188,6 +9297,10 @@ msgstr "Switch to {displayName} market, long position"
 msgid "Switch to {displayName} market, short position"
 msgstr "Switch to {displayName} market, short position"
 
+#: src/components/agents/agents-order-view.tsx
+msgid "Switch to {linkNetwork}"
+msgstr "Switch to {linkNetwork}"
+
 #: src/components/trade/mobile/mobile-orders-tab.tsx
 #: src/components/trade/positions/twap-fill-history-table.tsx
 #: src/components/trade/positions/twap-history-table.tsx
@@ -9401,6 +9514,8 @@ msgstr "Terms acceptance is linked to the selected wallet."
 msgid "Terms of Use, Privacy Policy, and Cookie Policy"
 msgstr "Terms of Use, Privacy Policy, and Cookie Policy"
 
+#: src/components/agents/agents-order-view.tsx
+#: src/components/agents/agents-order-view.tsx
 #: src/components/funds-action/funds-action-recovery-host.tsx
 #: src/components/trade/components/global-settings-modal.tsx
 #: src/components/trade/positions/position-pnl-share-modal.tsx
@@ -9424,6 +9539,14 @@ msgstr "Testnet queue: approximately five minutes"
 #: src/lib/trade/funds-action-feedback.ts
 msgid "The account activation fee changed before signing. Review the updated fee and try again."
 msgstr "The account activation fee changed before signing. Review the updated fee and try again."
+
+#: src/lib/agents/agent-draft-end-reason.ts
+msgid "The account changed, so the AI draft no longer applies. Clear the form before you place an order."
+msgstr "The account changed, so the AI draft no longer applies. Clear the form before you place an order."
+
+#: src/components/agents/order-draft/agent-draft-host.tsx
+msgid "The account changed, so the AI draft was cleared."
+msgstr "The account changed, so the AI draft was cleared."
 
 #: src/components/trade-history/trade-history-page.tsx
 msgid "The account has no fills in the public API snapshot."
@@ -9464,6 +9587,11 @@ msgstr "The address already has five pending withdrawals."
 #: src/components/vaults/vaults-page.tsx
 msgid "The address is invalid or Hyperliquid returned no Vault details for it."
 msgstr "The address is invalid or Hyperliquid returned no Vault details for it."
+
+#: src/components/trade/mobile/mobile-trade-view.tsx
+#: src/components/trade/tradebox/trade-panel.tsx
+msgid "The AI draft is still loading. Try again in a moment."
+msgstr "The AI draft is still loading. Try again in a moment."
 
 #: src/components/vaults/use-vault-action-controller.ts
 msgid "The amount exceeds the freshly verified maximum."
@@ -9630,6 +9758,12 @@ msgstr "The limit order would be canceled after resting because open interest is
 msgid "The margin update may have been applied. Refresh position data before trying again."
 msgstr "The margin update may have been applied. Refresh position data before trying again."
 
+#: src/components/agents/order-draft/agent-draft-bridge-impl.ts
+#: src/components/agents/order-draft/agent-draft-host.tsx
+#: src/components/agents/order-draft/agent-draft-host.tsx
+msgid "The market changed, so the AI draft was cleared."
+msgstr "The market changed, so the AI draft was cleared."
+
 #: src/components/staking/domain/staking-action-feedback.ts
 msgid "The master wallet rejected the authorization."
 msgstr "The master wallet rejected the authorization."
@@ -9654,6 +9788,14 @@ msgstr "The modified order is no longer open."
 #: src/components/trade/order-reconciliation.tsx
 msgid "The modified order was canceled."
 msgstr "The modified order was canceled."
+
+#: src/lib/agents/agent-draft-end-reason.ts
+msgid "The network changed, so the AI draft no longer applies. Clear the form before you place an order."
+msgstr "The network changed, so the AI draft no longer applies. Clear the form before you place an order."
+
+#: src/components/agents/order-draft/agent-draft-host.tsx
+msgid "The network changed, so the AI draft was cleared."
+msgstr "The network changed, so the AI draft was cleared."
 
 #: src/components/leaderboard/leaderboard-view.tsx
 #: src/components/leaderboard/leaderboard-view.tsx
@@ -9691,6 +9833,10 @@ msgstr "The order is no longer open. Check your fills before retrying."
 #: src/components/trade/positions/position-limit-close-modal.tsx
 #~ msgid "The order is still being confirmed."
 #~ msgstr "The order is still being confirmed."
+
+#: src/components/agents/order-draft/agent-draft-host.tsx
+msgid "The order link hadn't finished opening, so nothing was filled in. Open the link again."
+msgstr "The order link hadn't finished opening, so nothing was filled in. Open the link again."
 
 #: src/lib/errors/exchange-error-text.ts
 msgid "The order price is too far from the oracle price."
@@ -10018,6 +10164,10 @@ msgstr "The wallet session could not be closed, but the local trading key was re
 msgid "There are no unclaimed rewards available to claim."
 msgstr "There are no unclaimed rewards available to claim."
 
+#: src/components/agents/agents-order-view.tsx
+msgid "There's no order to show. Open the order link your AI gave you."
+msgstr "There's no order to show. Open the order link your AI gave you."
+
 #: src/components/trade/components/mobile-agent-sync-modal.tsx
 msgid "This account already has {count} named API wallets and none of them is a mobile key. Hyperliquid allows {limit} (more with sub-accounts or higher trading volume), so this approval may be rejected. If it is, remove one you no longer use:"
 msgstr "This account already has {count} named API wallets and none of them is a mobile key. Hyperliquid allows {limit} (more with sub-accounts or higher trading volume), so this approval may be rejected. If it is, remove one you no longer use:"
@@ -10055,6 +10205,75 @@ msgstr "This account reached the {TRADE_HISTORY_SNAPSHOT_LIMIT}-fill snapshot li
 msgid "This action cannot be undone after execution."
 msgstr "This action cannot be undone after execution."
 
+#: src/components/agents/order-draft/agent-draft-host.tsx
+msgid "This AI draft doesn't pass the order checks. Ask your AI to draft the order again."
+msgstr "This AI draft doesn't pass the order checks. Ask your AI to draft the order again."
+
+#: src/lib/agents/agent-draft-end-reason.ts
+msgid "This AI draft is being submitted or was already submitted from another tab, so it no longer applies. Check your orders, then clear the form before you place an order."
+msgstr "This AI draft is being submitted or was already submitted from another tab, so it no longer applies. Check your orders, then clear the form before you place an order."
+
+#: src/components/agents/order-draft/agent-draft-host.tsx
+msgid "This AI draft is being submitted or was already submitted from another tab. Check your orders first."
+msgstr "This AI draft is being submitted or was already submitted from another tab. Check your orders first."
+
+#: src/components/agents/order-draft/agent-draft-hint.tsx
+msgid "This AI draft is for account {expected}. Connect that account to fill it in."
+msgstr "This AI draft is for account {expected}. Connect that account to fill it in."
+
+#: src/components/agents/order-draft/agent-draft-hint.tsx
+msgid "This AI draft is for account {expected}. You're signed in as {current}."
+msgstr "This AI draft is for account {expected}. You're signed in as {current}."
+
+#: src/components/agents/order-draft/agent-draft-host.tsx
+msgid "This AI draft is for another network, so it was not filled in."
+msgstr "This AI draft is for another network, so it was not filled in."
+
+#: src/lib/agents/agent-draft-end-reason.ts
+msgid "This AI draft is more than 12 hours past its expiry, so it no longer applies. Clear the form before you place an order."
+msgstr "This AI draft is more than 12 hours past its expiry, so it no longer applies. Clear the form before you place an order."
+
+#: src/components/agents/order-draft/agent-draft-host.tsx
+msgid "This AI draft is more than 12 hours past its expiry, so it was not filled in. Ask your AI to draft the order again."
+msgstr "This AI draft is more than 12 hours past its expiry, so it was not filled in. Ask your AI to draft the order again."
+
+#. placeholder {0}: getHistoricalOrderStatusLabel(answer.status)
+#: src/components/agents/order-draft/agent-draft-host.tsx
+msgid "This AI draft was already submitted ({0}). Ask your AI to draft a new order."
+msgstr "This AI draft was already submitted ({0}). Ask your AI to draft a new order."
+
+#: src/lib/agents/agent-draft-end-reason.ts
+#~ msgid "This AI draft was already submitted from this browser, so it no longer applies. Clear the form before you place an order."
+#~ msgstr "This AI draft was already submitted from this browser, so it no longer applies. Clear the form before you place an order."
+
+#: src/components/agents/order-draft/agent-draft-host.tsx
+msgid "This AI draft was already submitted from this browser. Ask your AI to draft a new order."
+msgstr "This AI draft was already submitted from this browser. Ask your AI to draft a new order."
+
+#: src/lib/agents/agent-draft-end-reason.ts
+msgid "This AI draft was already submitted, so it no longer applies. Clear the form before you place an order."
+msgstr "This AI draft was already submitted, so it no longer applies. Clear the form before you place an order."
+
+#: src/lib/trade/order-submission-feedback.ts
+msgid "This AI draft was already submitted, so nothing was sent. Ask your AI to draft a new order."
+msgstr "This AI draft was already submitted, so nothing was sent. Ask your AI to draft a new order."
+
+#: src/components/agents/order-draft/agent-draft-host.tsx
+msgid "This AI draft was already submitted. Ask your AI to draft a new order."
+msgstr "This AI draft was already submitted. Ask your AI to draft a new order."
+
+#: src/lib/trade/order-submission-feedback.ts
+msgid "This AI draft wasn't sent: it may already have been submitted, or this browser can't check. Ask your AI to draft the order again."
+msgstr "This AI draft wasn't sent: it may already have been submitted, or this browser can't check. Ask your AI to draft the order again."
+
+#: src/lib/trade/order-submission-feedback.ts
+#~ msgid "This AI draft wasn't sent: this browser can't keep the record that stops an AI draft from being sent twice. Clear the form and place the order yourself."
+#~ msgstr "This AI draft wasn't sent: this browser can't keep the record that stops an AI draft from being sent twice. Clear the form and place the order yourself."
+
+#: src/lib/trade/order-submission-feedback.ts
+msgid "This AI draft wasn't sent: this browser can't keep the record that stops an AI draft from being sent twice. Open the link in an up-to-date browser that allows site data for {BRAND_NAME}."
+msgstr "This AI draft wasn't sent: this browser can't keep the record that stops an AI draft from being sent twice. Open the link in an up-to-date browser that allows site data for {BRAND_NAME}."
+
 #: src/components/trade/components/mobile-agent-sync-modal.tsx
 #~ msgid "This approval recovery is no longer active."
 #~ msgstr "This approval recovery is no longer active."
@@ -10074,6 +10293,14 @@ msgstr "This bridge route requires unsupported message signing and was not submi
 #: src/lib/lifi/bridge-execution-state.ts
 msgid "This bridge was interrupted by a page reload. Retry to resume status tracking."
 msgstr "This bridge was interrupted by a page reload. Retry to resume status tracking."
+
+#: src/components/agents/order-draft/agent-draft-host.tsx
+msgid "This browser can't keep a record of AI drafts, so this one wasn't filled in. Open the link in an up-to-date browser that allows site data for {BRAND_NAME}."
+msgstr "This browser can't keep a record of AI drafts, so this one wasn't filled in. Open the link in an up-to-date browser that allows site data for {BRAND_NAME}."
+
+#: src/components/agents/order-draft/agent-draft-host.tsx
+#~ msgid "This browser can't keep a record of AI drafts, so this one wasn't filled in. Place the order yourself, or open the link in an up-to-date browser that allows site data for {BRAND_NAME}."
+#~ msgstr "This browser can't keep a record of AI drafts, so this one wasn't filled in. Place the order yourself, or open the link in an up-to-date browser that allows site data for {BRAND_NAME}."
 
 #: src/lib/errors/action-error.ts
 msgid "This browser cannot safely coordinate builder fee approvals across tabs. Check site storage or use a supported browser."
@@ -10103,6 +10330,14 @@ msgstr "This browser could not store deposit recovery data, so this deposit was 
 #: src/lib/errors/action-error.ts
 msgid "This browser could not store the trading key safely. Check that site storage is available, then try again."
 msgstr "This browser could not store the trading key safely. Check that site storage is available, then try again."
+
+#: src/components/agents/agents-order-view.tsx
+#~ msgid "This browser didn't let {BRAND_NAME} save the order for this tab, so it wasn't opened. Allow site data for {BRAND_NAME} and open the link again, or place the order yourself."
+#~ msgstr "This browser didn't let {BRAND_NAME} save the order for this tab, so it wasn't opened. Allow site data for {BRAND_NAME} and open the link again, or place the order yourself."
+
+#: src/components/agents/agents-order-view.tsx
+msgid "This browser didn't let {BRAND_NAME} save the order for this tab, so it wasn't opened. Allow site data for {BRAND_NAME} and open the link again."
+msgstr "This browser didn't let {BRAND_NAME} save the order for this tab, so it wasn't opened. Allow site data for {BRAND_NAME} and open the link again."
 
 #: src/components/trade/components/establish-connection-modal.tsx
 #: src/lib/errors/action-error.ts
@@ -10156,6 +10391,20 @@ msgstr "This desktop wallet QR expired. Create a new QR on desktop."
 #~ msgid "This device could not securely hold the QR. Check browser storage and scan again."
 #~ msgstr "This device could not securely hold the QR. Check browser storage and scan again."
 
+#: src/components/agents/agents-order-view.tsx
+msgid "This draft has expired. Ask your AI to draft it again."
+msgstr "This draft has expired. Ask your AI to draft it again."
+
+#: src/components/agents/order-draft/agent-draft-hint.tsx
+msgid "This form holds an AI draft that was already sent. Clear the form to place your own order."
+msgstr "This form holds an AI draft that was already sent. Clear the form to place your own order."
+
+#: src/components/agents/order-draft/agent-draft-hint.tsx
+#: src/components/agents/order-draft/agent-draft-hint.tsx
+#: src/lib/agents/agent-draft-submit.ts
+msgid "This form was filled from an AI draft that no longer applies. Clear the form before you place an order."
+msgstr "This form was filled from an AI draft that no longer applies. Clear the form before you place an order."
+
 #: src/components/trade/components/establish-connection-modal.tsx
 msgid "This gas-free signature creates a dedicated API wallet for fast trading. It cannot withdraw funds."
 msgstr "This gas-free signature creates a dedicated API wallet for fast trading. It cannot withdraw funds."
@@ -10185,6 +10434,22 @@ msgstr "This is the legacy earned-reward history. Current claims are shown in th
 #: src/lib/trade/position-submit-feedback.ts
 msgid "This isolated position is no longer open."
 msgstr "This isolated position is no longer open."
+
+#: src/components/agents/agents-order-view.tsx
+msgid "This link has a value {BRAND_NAME} can't use. Ask your AI to draft the order again."
+msgstr "This link has a value {BRAND_NAME} can't use. Ask your AI to draft the order again."
+
+#: src/components/agents/agents-order-view.tsx
+msgid "This link is incomplete. Ask your AI to generate it again."
+msgstr "This link is incomplete. Ask your AI to generate it again."
+
+#: src/components/agents/agents-order-view.tsx
+msgid "This link was made for a different version of {BRAND_NAME}. Ask your AI to generate it again."
+msgstr "This link was made for a different version of {BRAND_NAME}. Ask your AI to generate it again."
+
+#: src/components/agents/agents-order-view.tsx
+msgid "This link's time is ahead of your device's clock. Check your device's time, or ask your AI to draft it again."
+msgstr "This link's time is ahead of your device's clock. Check your device's time, or ask your AI to draft it again."
 
 #: src/lib/errors/exchange-error-text.ts
 msgid "This market is at its open interest cap, so the order cannot increase open interest."
@@ -10234,6 +10499,10 @@ msgstr "This order does not have an editable trigger price."
 #: src/components/trade/positions/orders-tab.tsx
 msgid "This order has incomplete data and cannot be modified. Refresh and try again."
 msgstr "This order has incomplete data and cannot be modified. Refresh and try again."
+
+#: src/components/agents/agents-order-view.tsx
+msgid "This order is for {linkNetwork}. You're on {currentNetwork}. Switch networks to see the order; nothing is submitted until you confirm it."
+msgstr "This order is for {linkNetwork}. You're on {currentNetwork}. Switch networks to see the order; nothing is submitted until you confirm it."
 
 #: src/components/trade/mobile/mobile-orders-tab.tsx
 #: src/components/trade/positions/orders-tab.tsx
@@ -10290,6 +10559,10 @@ msgstr "This position is no longer open."
 #: src/lib/trade/position-submit-feedback.ts
 msgid "This position is no longer using isolated margin."
 msgstr "This position is no longer using isolated margin."
+
+#: src/components/agents/order-draft/agent-draft-host.tsx
+msgid "This price is {deviation} from the market price, more than the {limit} allowed. Ask your AI to draft the order again."
+msgstr "This price is {deviation} from the market price, more than the {limit} allowed. Ask your AI to draft the order again."
 
 #: src/routes/mobile-agent-sync.tsx
 #~ msgid "This QR belongs to a different network. Switch networks or create a new QR on desktop."

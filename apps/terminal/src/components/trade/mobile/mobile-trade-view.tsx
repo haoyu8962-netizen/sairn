@@ -12,10 +12,13 @@ import {
 	useRef,
 	useState,
 } from "react";
+import { toast } from "sonner";
+import { AgentDraftSlot } from "@/components/agents/order-draft/agent-draft-slot";
 import { ButtonLoading } from "@/components/brand/button-loading";
 import { depositModalIntentProps } from "@/components/trade/components/deposit-modal-intent";
 import { LazyDialogHost } from "@/components/ui/lazy-dialog-host";
 import { getFormattedMidPrice } from "@/components/ui/price-input";
+import { AGENTS_FEATURES } from "@/config/agents-features";
 import { DEFAULT_QUOTE_TOKEN } from "@/config/app";
 import { TRADE_PANEL_LABELS } from "@/config/trade-panel-labels";
 import { get24hChange, getPositionDex } from "@/domain/market";
@@ -76,6 +79,7 @@ import { useSizeSliderInteraction } from "@/hooks/trade/use-size-slider-interact
 import { useGeoRestriction } from "@/hooks/use-geo-restriction";
 import { useLingeringValue } from "@/hooks/use-lingering-value";
 import { useWalletSession } from "@/hooks/wallet/use-wallet-session";
+import { type AgentDraftAutoOpenInput, prepareAgentDraftOrder } from "@/lib/agents/order-draft-bridge";
 import { cn } from "@/lib/cn";
 import { formatTransferError } from "@/lib/errors/format";
 import { type NumberFormatters, useNumberFormat } from "@/lib/format";
@@ -114,6 +118,7 @@ import { getValueColorClass } from "@/lib/ui/value-color";
 import { useDepositModalActions, useEstablishConnectionModalActions } from "@/stores/use-global-modal-store";
 import { useMarketOrderSlippageBps, useMarketOrderSlippagePercent } from "@/stores/use-global-settings-store";
 import {
+	getOrderFormAgentSource,
 	useLimitPrice,
 	useOrderEntryActions,
 	useOrderSide,
@@ -896,7 +901,7 @@ export function MobileTradeView({ active = true, className, embedded, sizeMode, 
 				twapOrder,
 				scaleOrder,
 				triggerOrder: isTriggerOrder,
-				...(forced && { clientOrderId: forced.clientOrderId }),
+				...(forced && { clientOrderId: forced.clientOrderId, claimClientOrderId: forced.claimClientOrderId }),
 				...(reviewedMarginSettings && { reviewedMarginSettings }),
 				...(forced && orderType === "market" && { worstPriceLimit: worstPrice ?? "" }),
 			},
@@ -949,8 +954,30 @@ export function MobileTradeView({ active = true, className, embedded, sizeMode, 
 		onConnect: () => setWalletModalOpen(true),
 		onDeposit: () => openDepositModal("deposit"),
 		onApprove: handleApprove,
-		onSubmit: handleSubmit,
+		onSubmit: handleOrderButtonSubmit,
 	});
+
+	function handleOrderButtonSubmit() {
+		const forced = AGENTS_FEATURES.enabled
+			? prepareAgentDraftOrder(getOrderFormAgentSource(), getSessionIdentity)
+			: undefined;
+		if (forced === "unloaded") {
+			toast.info(t`The AI draft is still loading. Try again in a moment.`);
+			return;
+		}
+		if (forced === "blocked") return;
+		void handleSubmit(forced);
+	}
+
+	function readAgentDraftAutoOpenInput(): AgentDraftAutoOpenInput {
+		return {
+			active,
+			surfaceDialogOpen: walletModalOpen || showMarginDialog || showSlippageDialog || confirmation.pending !== null,
+			stage: buttonContent.stage ?? "balanceLoading",
+			isMarkReady: isLiveMarkPriceReady(market?.markPriceStatus ?? "idle", market?.markPx, market?.markPriceReceivedAt),
+			canSubmit: !buttonContent.disabled && !tradeRestricted && canExecuteOrder(),
+		};
+	}
 
 	function handleCtaClick() {
 		if (sizeInteractionRef.current) return;
@@ -1320,6 +1347,13 @@ export function MobileTradeView({ active = true, className, embedded, sizeMode, 
 						iconLeft={isRegistering ? <ButtonLoading /> : undefined}
 					/>
 				)}
+				{AGENTS_FEATURES.enabled && (
+					<AgentDraftSlot
+						variant="mobile"
+						readAutoOpenInput={readAgentDraftAutoOpenInput}
+						openReview={handleOrderButtonSubmit}
+					/>
+				)}
 				{geoRestriction.isResolved && buttonContent.disabledReason ? (
 					<output className="mt-2 text-center text-xs text-trading-panel-muted">{buttonContent.disabledReason}</output>
 				) : null}
@@ -1461,6 +1495,7 @@ export function getMobileOrderButtonContent(input: MobileButtonContentInput): Bu
 			action: input.onConnect,
 			disabled: false,
 			variant: "cyan",
+			stage,
 		};
 	}
 	if (stage === "agent" || stage === "builder") {
@@ -1471,6 +1506,7 @@ export function getMobileOrderButtonContent(input: MobileButtonContentInput): Bu
 			disabled: input.isRegistering || !canEnable,
 			disabledReason: input.canApprove ? undefined : (input.approvalUnavailableReason ?? undefined),
 			variant: "cyan",
+			stage,
 		};
 	}
 	if (stage === "balanceError" || stage === "balanceLoading") {
@@ -1479,6 +1515,7 @@ export function getMobileOrderButtonContent(input: MobileButtonContentInput): Bu
 			action: () => {},
 			disabled: true,
 			variant: "cyan",
+			stage,
 		};
 	}
 	if (stage === "deposit") {
@@ -1489,6 +1526,7 @@ export function getMobileOrderButtonContent(input: MobileButtonContentInput): Bu
 			disabledReason: input.canDeposit ? undefined : (input.depositUnavailableReason ?? undefined),
 			opensDeposit: input.canDeposit,
 			variant: "cyan",
+			stage,
 		};
 	}
 	return {
@@ -1496,5 +1534,6 @@ export function getMobileOrderButtonContent(input: MobileButtonContentInput): Bu
 		action: input.onSubmit,
 		disabled: !input.canSubmit || input.isSubmitting || input.tradingBlocked === true,
 		variant: input.side,
+		stage,
 	};
 }

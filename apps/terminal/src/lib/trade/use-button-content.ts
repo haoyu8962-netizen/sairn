@@ -67,6 +67,7 @@ export function useButtonContent(input: ButtonContentInput): ButtonContent {
 				action: input.onConnectWallet,
 				disabled: false,
 				variant: "cyan",
+				stage,
 			};
 		}
 		if (stage === "agent" || stage === "builder") {
@@ -76,6 +77,7 @@ export function useButtonContent(input: ButtonContentInput): ButtonContent {
 				disabled: isRegistering || !input.canApprove || input.isApprovalLoading || input.tradingBlocked === true,
 				disabledReason: input.canApprove ? undefined : (input.approvalUnavailableReason ?? undefined),
 				variant: "cyan",
+				stage,
 			};
 		}
 		if (stage === "balanceError" || stage === "balanceLoading") {
@@ -84,6 +86,7 @@ export function useButtonContent(input: ButtonContentInput): ButtonContent {
 				action: () => {},
 				disabled: true,
 				variant: input.side,
+				stage,
 			};
 		}
 		if (stage === "deposit") {
@@ -94,6 +97,7 @@ export function useButtonContent(input: ButtonContentInput): ButtonContent {
 				disabledReason: input.canDeposit ? undefined : (input.depositUnavailableReason ?? undefined),
 				opensDeposit: input.canDeposit,
 				variant: "cyan",
+				stage,
 			};
 		}
 		return {
@@ -101,6 +105,7 @@ export function useButtonContent(input: ButtonContentInput): ButtonContent {
 			action: input.onSubmit,
 			disabled: !input.validation.canSubmit || input.isSubmitting || input.tradingBlocked === true,
 			variant: input.side as "buy" | "sell",
+			stage,
 		};
 	}, [
 		input.isConnected,

@@ -3,6 +3,7 @@ import { createJSONStorage, persist } from "zustand/middleware";
 import { STORAGE_KEYS } from "@/config/app";
 import { type LimitTif, ORDER_TYPES, type OrderType, SCALE_SKEW_DEFAULT } from "@/config/trade";
 import type { TwapDurationDraft } from "@/domain/trade/twap-details";
+import { getAgentDraftBridge } from "@/lib/agents/order-draft-bridge";
 import { createValidatedStorage } from "@/lib/storage/validated-storage";
 import { canUseTpSl, isScaleOrderType, isTriggerOrderType } from "@/lib/trade/order-types";
 import type { Side, SizeMode } from "@/lib/trade/types";
@@ -103,16 +104,30 @@ interface OrderEntryActions {
 	setTif: (tif: LimitTif) => void;
 
 	resetForm: () => void;
+	/** The reset that starts a move to another market: an AI draft it ends says why. */
+	resetFormForMarketChange: () => void;
 	markDraftEdited: () => void;
 	resetFormForMarket: (identity: string) => void;
 	resetFormIfCurrent: (token: OrderEntryDraftResetToken) => boolean;
 	resetPrices: () => void;
+
+	/** Writes an AI draft into the form and marks the form as filled from that opening of the link (`source`). */
+	fillOrderForm: (fill: OrderFormFill, source: string) => void;
 }
 
 interface OrderEntryFormStore extends FormState {
 	marketIdentity: string | null;
 	draftRevision: number;
 	limitPricePrefillIdentity: string | null;
+	/** The limit price the mid prefill wrote, so a prefilled price does not count as the user's input. */
+	limitPricePrefillValue: string | null;
+	/** Counts resets of the whole form and market changes, so an AI draft can tell the form it filled is gone. */
+	formGeneration: number;
+	/**
+	 * The opening of an order link whose AI draft filled this form, until the form is reset or moves to another market;
+	 * the user's edits keep it. Not persisted: it lives exactly as long as the form it marks.
+	 */
+	agentDraftSource: string | null;
 	actions: OrderEntryActions;
 }
 
@@ -150,6 +165,63 @@ const DEFAULT_FORM: FormState = {
 	tpSlReturnContext: null,
 	tif: "Gtc",
 };
+
+/** The order-form values an AI draft writes. */
+export interface OrderFormFill {
+	side: Side;
+	orderType: "market" | "limit";
+	sizeMode: SizeMode;
+	size: string;
+	limitPrice: string;
+	tif: LimitTif;
+	reduceOnly: boolean;
+	tpSlEnabled: boolean;
+	tpPrice: string;
+	slPrice: string;
+}
+
+/**
+ * How filling an AI draft treats each form field: `replaced` fields return to their default (or take the draft's
+ * value), `kept` ones keep the user's choice. A replaced field that differs from its reset (and prefilled) value is
+ * the user's input, which a draft does not overwrite without Fill in. Every field is listed, so a new one does not
+ * compile until it is classified.
+ */
+const FORM_FILL_FIELDS = {
+	sizeSource: "replaced",
+	size: "replaced",
+	limitPrice: "replaced",
+	triggerPrice: "replaced",
+	scaleStart: "replaced",
+	scaleEnd: "replaced",
+	scaleLevels: "replaced",
+	scaleSkew: "replaced",
+	twapMinutes: "replaced",
+	twapDurationDraft: "replaced",
+	twapRandomize: "replaced",
+	twapAdvancedEnabled: "replaced",
+	twapTriggerPrice: "replaced",
+	twapStopPrice: "replaced",
+	reduceOnly: "replaced",
+	tpSlEnabled: "replaced",
+	tpPrice: "replaced",
+	slPrice: "replaced",
+	tpReturnInvalid: "replaced",
+	slReturnInvalid: "replaced",
+	tpReturnUnit: "kept",
+	slReturnUnit: "kept",
+	tpReturnDraft: "replaced",
+	slReturnDraft: "replaced",
+	tpSlReturnContext: "kept",
+	tif: "replaced",
+} as const satisfies Record<keyof FormState, "replaced" | "kept">;
+
+const REPLACED_FORM_FIELDS = (Object.keys(FORM_FILL_FIELDS) as (keyof FormState)[]).filter(
+	(field) => FORM_FILL_FIELDS[field] === "replaced",
+);
+
+function isSameFormValue(left: unknown, right: unknown): boolean {
+	return Object.is(left, right) || JSON.stringify(left) === JSON.stringify(right);
+}
 
 const CLEARED_TP_SL_RETURN_DRAFTS = {
 	tpReturnUnit: null,
@@ -206,11 +278,25 @@ const useOrderEntryFormStore = create<OrderEntryFormStore>()((rawSet) => {
 		rawSet((state) => ({ sizeSource: null, draftRevision: state.draftRevision + 1 }));
 		usePersistedOrderEntryStore.setState(patch);
 	}
+	function resetForm(cause: "reset" | "market") {
+		const source = useOrderEntryFormStore.getState().agentDraftSource;
+		rawSet((state) => ({
+			...DEFAULT_FORM,
+			limitPricePrefillValue: null,
+			agentDraftSource: null,
+			draftRevision: state.draftRevision + 1,
+			formGeneration: state.formGeneration + 1,
+		}));
+		getAgentDraftBridge()?.endOnFormReset(cause, source);
+	}
 	return {
 		...DEFAULT_FORM,
 		marketIdentity: null,
 		draftRevision: 0,
 		limitPricePrefillIdentity: null,
+		limitPricePrefillValue: null,
+		formGeneration: 0,
+		agentDraftSource: null,
 
 		actions: {
 			setSide: (side) => {
@@ -252,13 +338,14 @@ const useOrderEntryFormStore = create<OrderEntryFormStore>()((rawSet) => {
 				if (mode) setPreferences({ sizeMode: mode });
 				set({ size, sizeSource });
 			},
-			setLimitPrice: (limitPrice) => set({ limitPrice, sizeSource: null }),
+			setLimitPrice: (limitPrice) => set({ limitPrice, sizeSource: null, limitPricePrefillValue: null }),
 			setLimitPriceFromPrefill: (identity, limitPrice) =>
 				set((state) => {
 					if (state.limitPricePrefillIdentity === identity) return state;
 					return {
 						limitPrice: state.limitPrice === "" ? limitPrice : state.limitPrice,
 						limitPricePrefillIdentity: identity,
+						limitPricePrefillValue: state.limitPrice === "" ? limitPrice : state.limitPricePrefillValue,
 					};
 				}),
 			setLimitPriceFromUser: (identity, limitPrice) =>
@@ -266,6 +353,7 @@ const useOrderEntryFormStore = create<OrderEntryFormStore>()((rawSet) => {
 					limitPrice,
 					sizeSource: null,
 					limitPricePrefillIdentity: identity,
+					limitPricePrefillValue: null,
 				}),
 			setTriggerPrice: (triggerPrice) => set({ triggerPrice }),
 			setScaleStart: (scaleStart) => set({ scaleStart }),
@@ -313,25 +401,35 @@ const useOrderEntryFormStore = create<OrderEntryFormStore>()((rawSet) => {
 			releaseTpSlReturnDrafts: () => rawSet({ tpSlReturnContext: null, ...CLEARED_TP_SL_RETURN_DRAFTS }),
 			setTif: (tif) => set({ tif }),
 
-			resetForm: () => rawSet((state) => ({ ...DEFAULT_FORM, draftRevision: state.draftRevision + 1 })),
+			resetForm: () => resetForm("reset"),
+			resetFormForMarketChange: () => resetForm("market"),
 			markDraftEdited: () => rawSet((state) => ({ draftRevision: state.draftRevision + 1 })),
-			resetFormForMarket: (marketIdentity) =>
-				set((state) =>
-					state.marketIdentity === marketIdentity
-						? state
-						: {
-								...DEFAULT_FORM,
-								marketIdentity,
-								limitPricePrefillIdentity: null,
-							},
-				),
+			resetFormForMarket: (marketIdentity) => {
+				const current = useOrderEntryFormStore.getState();
+				if (current.marketIdentity === marketIdentity) return;
+				const source = current.agentDraftSource;
+				set((state) => ({
+					...DEFAULT_FORM,
+					marketIdentity,
+					limitPricePrefillIdentity: null,
+					limitPricePrefillValue: null,
+					agentDraftSource: null,
+					formGeneration: state.formGeneration + 1,
+				}));
+				getAgentDraftBridge()?.endOnFormReset("market", source);
+			},
 			resetFormIfCurrent: (token) => {
 				let reset = false;
 				rawSet((state) => {
 					if (state.marketIdentity !== token.marketIdentity || state.draftRevision !== token.draftRevision)
 						return state;
 					reset = true;
-					return { ...DEFAULT_FORM, draftRevision: state.draftRevision + 1 };
+					return {
+						...DEFAULT_FORM,
+						limitPricePrefillValue: null,
+						agentDraftSource: null,
+						draftRevision: state.draftRevision + 1,
+					};
 				});
 				return reset;
 			},
@@ -339,6 +437,7 @@ const useOrderEntryFormStore = create<OrderEntryFormStore>()((rawSet) => {
 			resetPrices: () =>
 				set({
 					limitPrice: "",
+					limitPricePrefillValue: null,
 					triggerPrice: "",
 					scaleStart: "",
 					scaleEnd: "",
@@ -351,13 +450,100 @@ const useOrderEntryFormStore = create<OrderEntryFormStore>()((rawSet) => {
 					tpReturnDraft: null,
 					slReturnDraft: null,
 				}),
+
+			fillOrderForm: (fill, source) => {
+				usePersistedOrderEntryStore.setState({ side: fill.side, orderType: fill.orderType, sizeMode: fill.sizeMode });
+				rawSet((state) => {
+					const next: Partial<FormState> = {};
+					for (const field of REPLACED_FORM_FIELDS) Object.assign(next, { [field]: DEFAULT_FORM[field] });
+					return {
+						...next,
+						size: fill.size,
+						limitPrice: fill.limitPrice,
+						tif: fill.tif,
+						reduceOnly: fill.reduceOnly,
+						tpSlEnabled: fill.tpSlEnabled,
+						tpPrice: fill.tpPrice,
+						slPrice: fill.slPrice,
+						limitPricePrefillIdentity: state.limitPricePrefillIdentity,
+						limitPricePrefillValue: null,
+						agentDraftSource: source,
+						draftRevision: state.draftRevision + 1,
+					};
+				});
+			},
 		},
 	};
 });
 
+/** The preferences and every form field, as an AI draft host reads them. */
+export type OrderEntryFormSnapshot = PersistedState & FormState & { limitPricePrefillValue: string | null };
+
+export function getOrderEntryFormSnapshot(): OrderEntryFormSnapshot {
+	const {
+		actions: _actions,
+		marketIdentity: _identity,
+		draftRevision: _revision,
+		limitPricePrefillIdentity: _prefill,
+		formGeneration: _generation,
+		agentDraftSource: _source,
+		...form
+	} = useOrderEntryFormStore.getState();
+	const { side, orderType, sizeMode } = usePersistedOrderEntryStore.getState();
+	return { side, orderType, sizeMode, ...form };
+}
+
+/**
+ * Whether the form holds something the user entered that filling a draft would replace: a replaced field that differs
+ * from its value after a reset, where the limit price may also equal what the mid prefill wrote. The remembered side,
+ * order type and size unit are preferences, not input.
+ */
+export function hasUserOrderInput(): boolean {
+	const form = useOrderEntryFormStore.getState();
+	return REPLACED_FORM_FIELDS.some((field) => {
+		if (field === "limitPrice" && form.limitPrice === form.limitPricePrefillValue) return false;
+		return !isSameFormValue(form[field], DEFAULT_FORM[field]);
+	});
+}
+
+/** The preferences and every field a fill replaces, to tell later whether the form still holds what was filled. */
+export function getOrderFormFillSignature(): string {
+	const form = useOrderEntryFormStore.getState();
+	const { side, orderType, sizeMode } = usePersistedOrderEntryStore.getState();
+	return JSON.stringify([side, orderType, sizeMode, ...REPLACED_FORM_FIELDS.map((field) => form[field])]);
+}
+
+/** Subscribes to every form or preference change, for a draft host that compares the form with the draft. */
+export function subscribeOrderEntryForm(listener: () => void): () => void {
+	const unsubscribeForm = useOrderEntryFormStore.subscribe(listener);
+	const unsubscribePreferences = usePersistedOrderEntryStore.subscribe(listener);
+	return () => {
+		unsubscribeForm();
+		unsubscribePreferences();
+	};
+}
+
+/** The opening of an order link whose AI draft filled the form (see `agentDraftSource`), or `null`. */
+export function getOrderFormAgentSource(): string | null {
+	return useOrderEntryFormStore.getState().agentDraftSource;
+}
+
+export function useOrderFormAgentSource(): string | null {
+	return useOrderEntryFormStore((state) => state.agentDraftSource);
+}
+
+/** The form's generation: it changes when the whole form is reset or moves to another market, nowhere else. */
+export function getOrderFormGeneration(): number {
+	return useOrderEntryFormStore.getState().formGeneration;
+}
+
 export function getOrderEntryDraftResetToken(): OrderEntryDraftResetToken {
 	const { marketIdentity, draftRevision } = useOrderEntryFormStore.getState();
 	return { marketIdentity, draftRevision };
+}
+
+export function useOrderFormGeneration() {
+	return useOrderEntryFormStore((state) => state.formGeneration);
 }
 
 export function useOrderEntryMarketIdentity() {
