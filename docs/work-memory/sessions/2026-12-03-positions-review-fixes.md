@@ -7,7 +7,7 @@
   "kind": "task",
   "status": "recorded",
   "topics": ["pr-review", "order-entry", "i18n-runtime"],
-  "summary": "审查记录里成立的 45 条发现在头两轮修完；之后五轮处理各次对抗复核与 Codex 只读审查提出的问题，后几轮主要是持仓表浏览器用例的灵敏度和文档里的读数。浏览器检查带出四处产品改动（阿拉伯文下行内气泡的方向、底边与行内起点一侧的滚动外边距、分享气泡的对齐、TP/SL 收益单位按钮的币种名），都是代理自己决定的，运营方没有看过。并入 `origin/main` 之后总包体与桌面运行时启动超出预算，运营方批准上调这两项基线。全量单元测试、类型检查、生产构建与浏览器套件的结果和版本见正文。D1 按吸附的 Actions 列实现，等运营方确认；若干取舍与后续留给运营方。分支没有推送。",
+  "summary": "审查记录里成立的 45 条发现在头两轮修完；之后五轮处理各次对抗复核与 Codex 只读审查提出的问题，后几轮主要是持仓表浏览器用例的灵敏度和文档里的读数。浏览器检查带出四处产品改动（阿拉伯文下行内气泡的方向、底边与行内起点一侧的滚动外边距、分享气泡的对齐、TP/SL 收益单位按钮的币种名），都是代理自己决定的，运营方没有看过。并入 `origin/main` 之后总包体与桌面运行时启动超出预算，运营方批准上调这两项基线。全量单元测试、类型检查、生产构建与浏览器套件的结果和版本见正文。D1 按吸附的 Actions 列实现，等运营方确认；若干取舍与后续留给运营方。分支没有推送。 2026-12-07 周核对更正：本分支经 PR #77 合并为 2e8a5fd8a，并包含于 p44；最终 head 59007de83 的 10 项检查成功。原文未推送为早期阶段，产品取舍与验证缺口未因此自动关闭。",
   "thread": null,
   "baseCommit": "1345ca036",
   "commits": [
@@ -631,3 +631,9 @@ PRODUCT-C1、PRODUCT-D1、PRODUCT-D2 的四个存活变异，我在补完测试�
 - 本记录不取代任何记录。它完成了[审查记录](2026-12-03-account-tables-scrollbar-and-positions-review.md)「后续」里的三项：D1 按吸附方案实现（待确认）、成立的发现已修、`agent.md` 的端口示例已改。
 - 分支 `claude/account-tables-no-scrollbar` 没有推送，也没有开 PR；推送、开 PR 和合并都要运营方逐次同意。
 - 17 个组分支（`claude/positions-fix-*`、`claude/positions-fix2-*`、`claude/positions-fix3-*` 各 4 个，`claude/positions-fix4-{followup,browser,docs}`，`claude/positions-fix5-review`，`claude/positions-fix6-review`）和 4 个组工作树（`.claude/worktrees/positions-fix-{sessions,dialogs,desktop,mobile}`）还在。按手册 §4，它们的提交进入 `origin/main` 之后才清理。
+
+### 2026-12-07 周整理补记
+
+本分支经 PR #77 合并为 `2e8a5fd8a`，属于 p44 发布提交 `767e7ac64` 的历史。2026-12-07 01:07:09 UTC 查询最终 head `59007de83d7e0995f40f067e2b51368ec24d6372`，10 项检查为 SUCCESS。更正原文「分支没有推送，也没有开 PR」的阶段说明；不据此代替 D1、气泡、抵押品未知时单位标签等产品取舍的明确确认，也不替代真机或真实资金验证。
+
+本次只核对 Git、GitHub 与发布版本标记，没有重跑该任务的业务测试。查询时间、证据与限制见[本周记录](2026-12-07-weekly-memory-review.md)。本次自动任务没有推送、合并或发布。

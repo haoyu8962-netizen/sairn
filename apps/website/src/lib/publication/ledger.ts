@@ -114,8 +114,8 @@ function recordProblems(type: LedgerPageType, locale: LocaleCode, record: unknow
 	} else {
 		if (!Number.isInteger(revision) || (revision as number) < 1) problems.push("revision must be an integer from 1");
 		if (!isHex(valuesHash)) problems.push("valuesHash must be lowercase hex");
-		if (revisionAt !== undefined && (locale !== "en" || !isTimestamp(revisionAt))) {
-			problems.push("revisionAt is a UTC timestamp on English records only");
+		if (revisionAt !== undefined && !isTimestamp(revisionAt)) {
+			problems.push("revisionAt must be a UTC timestamp");
 		}
 	}
 	if (provisional !== undefined) {

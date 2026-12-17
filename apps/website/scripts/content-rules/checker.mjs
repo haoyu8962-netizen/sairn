@@ -28,17 +28,18 @@ import { CANONICAL_NUMBER_PATTERN } from "../../src/lib/values/fingerprint.ts";
 import { listValueIds } from "../../src/lib/values/registry.ts";
 import { MARKDOWN_SETTINGS, markdownSettingsData } from "../../markdown-options.mjs";
 import { aliasProblems } from "../../src/lib/learn/aliases.ts";
-import { decodeHtml, rawHtmlIn, UNSEEN } from "../../src/lib/learn/html.ts";
+import { decodeHtml, rawHtmlIn } from "../../src/lib/learn/html.ts";
 import { addressTokenProblems, applyAnchors, checkFinalIds, encodedTokenProblem, encodedTokens } from "../../src/lib/learn/markdown.ts";
 import { staleUnverifiableReasons } from "../../src/lib/learn/stale.ts";
 import { answerProblems, readRenderedStructure } from "../../src/lib/learn/structure.ts";
 import { templateIds } from "../../src/lib/learn/template-ids.ts";
 import { hasVisibleText, QA_BLOCK_IDS, qaItemIds } from "../../src/lib/markets/qa.ts";
 import { readRendered } from "./document.mjs";
-import { PROTOCOL_USE, protocolUseData, protocolUseTest } from "./protocol-use.mjs";
+import { articleAllows, namesSite, ARTICLE_WORDING, englishTopic, listTopic } from "./article-wording.mjs";
 import { brandLiteralPattern, FORBIDDEN_CLAIMS, HIP3_CROSS_MARGIN, hip3CrossMarginSentences, LATENCY_CLAIM, PLAN_RULES } from "./english.mjs";
 import { FrontMatterError, splitFrontMatter } from "./frontmatter.mjs";
 import { LOCALE_LISTS_DIR, LocaleListError, loadLocaleLists, requireLocaleList, serializableList } from "./locale-lists.mjs";
+import { dayParts, FEE_WORDS, figuresOf, isFeeRate, showsDay } from "./dated-numbers.mjs";
 import { ALLOWED_SENTENCES, asciiDigits, decimalOf, NUMBER_NAMES, NUMBER_PATTERN, numberMatches, numbersOf, sentencesOf, TRUE_MINUS } from "./numbers.mjs";
 import { astroDependencyManifest, parseFragment, renderDraft } from "./render.mjs";
 import {
@@ -59,7 +60,6 @@ export const WEBSITE_ROOT = fileURLToPath(new URL("../../", import.meta.url));
 export const DEFAULT_SNAPSHOT = resolve(WEBSITE_ROOT, "src/data/market-structure.json");
 const BRAND_JSON = resolve(WEBSITE_ROOT, "../../brand/brand.json");
 const websiteRequire = createRequire(new URL("../../package.json", import.meta.url));
-const FEATURE_TERMS = JSON.parse(readFileSync(new URL("./feature-terms.json", import.meta.url), "utf8"));
 
 export const TYPES = ["learn", "glossary", "market-qa", "ui"];
 
@@ -157,8 +157,6 @@ export function loadRuleSet({ localesDir = LOCALE_LISTS_DIR, brand, markdown = M
 		hip3: HIP3_CROSS_MARGIN,
 		brandPattern: brandLiteralPattern(brandData),
 		localeLists,
-		featureTerms: FEATURE_TERMS.terms.map((term) => ({ ...term, regex: new RegExp(term.pattern, term.flags) })),
-		protocolUse: PROTOCOL_USE,
 		hanVariants: HAN_VARIANT_TABLE,
 		thresholds: WRITING_THRESHOLDS,
 		englishFunctionWords: ENGLISH_FUNCTION_WORDS,
@@ -170,6 +168,8 @@ export function loadRuleSet({ localesDir = LOCALE_LISTS_DIR, brand, markdown = M
 		riskValuePrefixes: RISK_VALUE_PREFIXES,
 		numberNames: numberNames(),
 		allowedSentences: ALLOWED_SENTENCES,
+		articleWording: ARTICLE_WORDING,
+		feeWords: FEE_WORDS,
 		contractCode: CONTRACT_CODE_PATTERN,
 		number: NUMBER_PATTERN,
 		valueToken: VALUE_TOKEN_PATTERN,
@@ -198,8 +198,6 @@ export function rulesVersion(ruleSet) {
 		},
 		brandPattern: regexData(ruleSet.brandPattern),
 		localeLists: [...ruleSet.localeLists.keys()].sort().map((code) => serializableList(ruleSet.localeLists.get(code))),
-		featureTerms: ruleSet.featureTerms.map(({ regex, ...term }) => term),
-		protocolUse: ruleSet.protocolUse ? protocolUseData(ruleSet.protocolUse) : null,
 		hanVariants: { simplified: ruleSet.hanVariants.simplified, traditional: ruleSet.hanVariants.traditional },
 		thresholds: ruleSet.thresholds,
 		englishFunctionWords: ruleSet.englishFunctionWords,
@@ -211,6 +209,8 @@ export function rulesVersion(ruleSet) {
 		riskValuePrefixes: ruleSet.riskValuePrefixes,
 		numberNames: ruleSet.numberNames,
 		allowedSentences: Object.fromEntries(Object.entries(ruleSet.allowedSentences).map(([locale, entries]) => [locale, entries.map(({ id, pattern, why }) => ({ id, pattern, why }))])),
+		articleWording: ruleSet.articleWording ?? null,
+		feeWords: ruleSet.feeWords ? regexData(ruleSet.feeWords) : null,
 		contractCode: regexData(ruleSet.contractCode),
 		number: regexData(ruleSet.number),
 		valueToken: regexData(ruleSet.valueToken),
@@ -237,10 +237,11 @@ function canonicalJson(value) {
 /**
  * Checks `files` (paths, resolved against `cwd`) of one `type`. Options mirror the command line: `against` (the
  * English draft a translation comes from), `facts` (the draft's fact table), `snapshot` (market snapshot path).
- * `valueIds` replaces the registered value-token ids (tests only; the command always reads the registry).
+ * `valueIds` replaces the registered value-token ids, and `articleWording: false` holds an article to the site's own
+ * wording rules (both tests only; the command always reads the registry and article-wording.mjs).
  * Asynchronous: a draft's body is rendered by Astro's Markdown processor.
  */
-export async function checkFiles({ type, files, against, facts, snapshot, cwd = process.cwd(), ruleSet = loadRuleSet(), valueIds }) {
+export async function checkFiles({ type, files, against, facts, snapshot, cwd = process.cwd(), ruleSet = loadRuleSet(), valueIds, articleWording = true }) {
 	if (!TYPES.includes(type)) throw new CheckerUsageError(`--type must be one of ${TYPES.join(", ")}`);
 	if (!Array.isArray(files) || files.length === 0) throw new CheckerUsageError("give at least one file");
 	for (const [name, value] of Object.entries({ against, facts, snapshot })) {
@@ -254,6 +255,7 @@ export async function checkFiles({ type, files, against, facts, snapshot, cwd = 
 		type,
 		cwd,
 		ruleSet,
+		articleWording: articleWording && (type === "learn" || type === "glossary"),
 		snapshot: readSnapshot(resolve(cwd, snapshot ?? DEFAULT_SNAPSHOT)),
 		valueIds: new Set(valueIds ?? listValueIds()),
 		claimIds: new Set(FEATURE_CLAIMS.map((claim) => claim.id)),
@@ -274,9 +276,15 @@ export async function checkFiles({ type, files, against, facts, snapshot, cwd = 
 	let englishProblems = [];
 	if (against !== undefined) {
 		english = await parseFile(type, against, englishInput, context);
-		if (english.locale !== "en") throw new CheckerUsageError(`--against ${against} is not an English ${type} file`);
+		if (english.locale !== sourceLocaleOf(english)) {
+			throw new CheckerUsageError(`--against ${against} is not an English ${type} file, nor one whose "sourceLocale" is its own language`);
+		}
 		for (const file of parsed) {
-			if (file.locale === "en") throw new CheckerUsageError(`${file.file} is English; --against takes translations only`);
+			if (file.locale === english.locale) throw new CheckerUsageError(`${file.file} is ${file.locale === "en" ? "English" : `in ${file.locale}, the language of ${against}`}; --against takes translations only`);
+			// A translation that forgot "sourceLocale" is a draft to fix, not a wrong command; checkOne reports it.
+			if (sourceLocaleOf(file) !== english.locale && file.frontMatter?.sourceLocale !== undefined) {
+				throw new CheckerUsageError(`${file.file} is a translation from ${sourceLocaleOf(file)}, but ${against} is ${english.locale}`);
+			}
 			if (english.identity && file.identity && file.identity !== english.identity) {
 				throw new CheckerUsageError(`${file.file} (${file.identity}) is not a translation of ${against} (${english.identity})`);
 			}
@@ -290,7 +298,7 @@ export async function checkFiles({ type, files, against, facts, snapshot, cwd = 
 	// English draft's, read from --against, or from the draft itself when it is the English one. A translation
 	// checked without --against has no English revision to compare with; its table's revision stands for it.
 	if (factTable) {
-		const englishRevision = english?.revision ?? parsed.find((file) => file.locale === "en")?.revision;
+		const englishRevision = english?.revision ?? parsed.find((file) => file.locale === sourceLocaleOf(file))?.revision;
 		if (Number.isInteger(englishRevision) && factTable.revision !== englishRevision) {
 			throw new CheckerUsageError(
 				`--facts ${facts} is the table of revision ${factTable.revision}, but the English draft is revision ${englishRevision}: give the table of the current English draft`,
@@ -417,6 +425,16 @@ async function parseFile(type, file, text, context) {
 	return parseUi(base, fromName);
 }
 
+/**
+ * The language a draft's original is written in: `sourceLocale` in the front matter, English when it has none (operator
+ * decision 2026-12-17: an article may be written in another language first). Q&A files and dictionaries are English
+ * first. "The English draft" in the messages and comments below is the original, whatever its language.
+ */
+function sourceLocaleOf(file) {
+	const declared = file.type === "learn" || file.type === "glossary" ? file.frontMatter?.sourceLocale : undefined;
+	return isLocaleCode(declared) ? declared : "en";
+}
+
 function settleLocale(base, declared, fromName) {
 	if (declared !== undefined && declared !== null && !isLocaleCode(declared)) {
 		base.add(null, "front-matter", `locale "${declared}" is not a code of the locale table`);
@@ -429,9 +447,11 @@ function settleLocale(base, declared, fromName) {
 	if (!base.locale) base.add(null, "front-matter", "no locale: set `locale` or name the file after a locale");
 }
 
-const DRAFT_KEYS = ["id", "locale", "title", "description", "keyPoints", "revision", "translatedFrom", "rules", "claims", "answers", "related", "nativeReviewed"];
+const DRAFT_KEYS = ["id", "locale", "sourceLocale", "title", "description", "keyPoints", "revision", "translatedFrom", "rules", "claims", "answers", "related", "nativeReviewed"];
 /** A term also has its other names (C's glossary schema), which its page prints and the term links match. */
 const GLOSSARY_KEYS = [...DRAFT_KEYS, "aliases"];
+/** An article also has the day its hand-written numbers are from (`dataAsOf`, see checkDatedNumbers()). */
+const LEARN_KEYS = [...DRAFT_KEYS, "dataAsOf"];
 /** The front matter fields a reader sees on the page (the templates print them as text). */
 const SHOWN_KEYS = ["title", "description", "keyPoints", "aliases"];
 
@@ -550,7 +570,7 @@ function attributeTokens(fragment) {
 
 function validateDraftFrontMatter(base, fm, context) {
 	const add = (message) => base.add(null, "front-matter", message);
-	const keys = base.type === "glossary" ? GLOSSARY_KEYS : DRAFT_KEYS;
+	const keys = base.type === "glossary" ? GLOSSARY_KEYS : LEARN_KEYS;
 	for (const key of Object.keys(fm)) if (!keys.includes(key)) add(`unknown field "${key}" (dates and risk are not front matter)`);
 	if (base.type === "glossary" && fm.aliases !== undefined) {
 		const aliases = fm.aliases;
@@ -562,10 +582,16 @@ function validateDraftFrontMatter(base, fm, context) {
 	if (typeof fm.id !== "string" || !ANCHOR.test(fm.id)) add('"id" must be a slug of a-z, 0-9 and -');
 	for (const key of ["title", "description"]) if (typeof fm[key] !== "string" || fm[key].trim() === "") add(`"${key}" must be non-empty text`);
 	if (!Number.isInteger(fm.revision) || fm.revision < 1) add('"revision" must be an integer from 1');
-	const english = base.locale === "en";
-	if (english && fm.translatedFrom !== undefined) add('an English draft has no "translatedFrom"');
-	if (!english && base.locale && (!Number.isInteger(fm.translatedFrom) || fm.translatedFrom < 1)) {
-		add('a translation needs "translatedFrom": the English revision it was translated from');
+	if (fm.sourceLocale !== undefined && !isLocaleCode(fm.sourceLocale)) add(`sourceLocale "${fm.sourceLocale}" is not a code of the locale table`);
+	const source = sourceLocaleOf(base);
+	if (base.locale === source && fm.translatedFrom !== undefined) {
+		add(source === "en" ? 'an English draft has no "translatedFrom"' : `the ${source} original has no "translatedFrom"`);
+	}
+	if (base.locale !== source && base.locale && (!Number.isInteger(fm.translatedFrom) || fm.translatedFrom < 1)) {
+		add(`a translation needs "translatedFrom": the ${source === "en" ? "English" : source} revision it was translated from`);
+	}
+	if (base.type === "learn" && fm.dataAsOf !== undefined && dayParts(fm.dataAsOf) === null) {
+		add('"dataAsOf" must be a real day in quotes, "YYYY-MM-DD"');
 	}
 	const keyPoints = fm.keyPoints;
 	if (keyPoints === undefined) {
@@ -783,8 +809,8 @@ function parseUi(base, fromName) {
 function shownViews(file) {
 	const strings = file.strings.map(({ text, line }) => ({ text, line: () => line }));
 	if (!file.model) return strings;
-	const { prose, sections, links } = file.model;
-	return [{ text: prose.text, line: (index) => prose.lineAt(index), sections, links }, ...strings];
+	const { prose, sections } = file.model;
+	return [{ text: prose.text, line: (index) => prose.lineAt(index), sections }, ...strings];
 }
 
 /**
@@ -818,29 +844,29 @@ function wordingView(text) {
 }
 
 /**
- * For the protocol-use test (R14): `(index) => ({ text, lines })` for the body section (the lead, or an <h2> with
- * everything under it) around `index` of the wording view: its text, read the same way, followed by the targets of the
- * links in it, and the first and last line that hold its text, an <h2> line being the first line of the section it opens (the wording view keeps every line break of the view, so the line numbers are the same in both). A
- * string outside the body is one section, without links, over all its lines. An <h2> opens a section here only when
- * its text, without the characters a reader does not see, has a letter or a digit (adversarial review of the window,
- * round 7: "## \u0301" is valid structure, src/lib/learn/structure.ts, but should not cut the window); the lines of one
- * without belong to the section above.
+ * `(topic, view, wording, match)` → whether an article may keep a wording the site's own copy may not
+ * (article-wording.mjs), read with the H2 section around it and the draft's title, description and key points.
  */
-function protocolSection(view, wording) {
-	if (!view.sections) return () => ({ text: wording.text, lines: [0, Infinity] });
-	const lineOf = (index) => view.text.slice(0, index).split("\n").length - 1;
-	const opens = view.sections.map((section, number) => number === 0 || /[\p{L}\p{N}]/u.test((section.heading?.text ?? "").replace(UNSEEN, "")));
-	return (index) => {
-		const at = wording.at(index);
-		const found = Math.max(0, view.sections.findLastIndex((section) => section.proseStart <= at));
-		const first = opens.lastIndexOf(true, found);
-		const next = opens.indexOf(true, found + 1);
-		const last = next < 0 ? view.sections.length - 1 : next - 1;
-		const proseStart = view.sections[first].proseStart;
-		const proseEnd = view.sections[last].proseEnd;
-		const links = view.links.filter((link) => link.section >= first && link.section <= last).map((link) => link.href);
-		const lines = [lineOf(proseStart), lineOf(Math.max(proseStart, proseEnd - 1))];
-		return { text: [wordingView(view.text.slice(proseStart, proseEnd)).text, ...links].join("\n"), lines };
+function articleWordingTest(file, ruleSet) {
+	const front = file.strings.map((entry) => wordingView(entry.text).text).join("\n");
+	const sections = new Map();
+	const shown = (text) => {
+		if (!sections.has(text)) sections.set(text, wordingView(text).text);
+		return sections.get(text);
+	};
+	return (topic, view, wording, match) => {
+		if (topic === null) return false;
+		const section = view.sections?.findLast((entry) => entry.proseStart <= wording.at(match.index));
+		return articleAllows(topic, {
+			text: wording.text,
+			start: match.index,
+			end: match.index + match[0].length,
+			locale: file.locale,
+			section: section ? shown(view.text.slice(section.proseStart, section.proseEnd)) : wording.text,
+			heading: section?.heading ? shown(section.heading.text ?? "") : "",
+			front,
+			brand: ruleSet.brandPattern,
+		});
 	};
 }
 
@@ -855,6 +881,7 @@ function checkOne(file, context) {
 		problems.push({ line, rule, message });
 	};
 	const views = shownViews(file);
+	const wordingAllowed = context.articleWording ? articleWordingTest(file, ruleSet) : () => false;
 
 	// Wording rules: the existing English rules on every file in every language, then the locale's own list.
 	const list = file.locale && file.locale !== "en" ? ruleSet.localeLists.get(file.locale) : null;
@@ -865,8 +892,9 @@ function checkOne(file, context) {
 		for (const { pattern, reason } of ruleSet.forbiddenClaims) {
 			for (const match of allMatches(pattern, text)) add(at(match), "withdrawn", `"${match[0]}": ${reason}`);
 		}
-		for (const { rule, pattern, reason } of ruleSet.planRules) {
-			for (const match of allMatches(pattern, text)) add(at(match), rule, `"${match[0]}": ${reason}`);
+		for (const entry of ruleSet.planRules) {
+			const { rule, pattern, reason } = entry;
+			for (const match of allMatches(pattern, text)) if (!wordingAllowed(englishTopic(entry), view, wording, match)) add(at(match), rule, `"${match[0]}": ${reason}`);
 		}
 		for (const match of allMatches(ruleSet.latency, text)) add(at(match), "latency", `"${match[0]}": no latency claims`);
 		for (const sentence of hip3CrossMarginSentences(text)) {
@@ -876,7 +904,7 @@ function checkOne(file, context) {
 			add(at(match), "R11", `"${match[0]}": write the brand and domains as value tokens or {BRAND_NAME}, never as literals`);
 		}
 		for (const entry of list?.entries ?? []) {
-			for (const match of allMatches(entry.regex, text)) add(at(match), entry.rule, `"${match[0]}" (${entry.id}): ${entry.why}`);
+			for (const match of allMatches(entry.regex, text)) if (!wordingAllowed(listTopic(entry.id), view, wording, match)) add(at(match), entry.rule, `"${match[0]}" (${entry.id}): ${entry.why}`);
 		}
 	}
 
@@ -936,23 +964,6 @@ function checkOne(file, context) {
 		for (const message of scriptProblems(file.locale, prose, ruleSet.thresholds)) add(null, "script", message);
 		const residual = residualEnglishProblem(file.locale, withoutLatinNames(withoutExemptTerms(prose, context), ruleSet.exemptTerms), ruleSet.thresholds, ruleSet.englishFunctionWords, ruleSet.nativeFunctionWords, ruleSet.englishClosedClass);
 		if (residual) add(null, "residual-english", residual);
-	}
-
-	// Feature words need claims (R14), read in the text a reader sees. A staking or withdrawal word that describes the
-	// protocol passes (protocol-use.mjs); the first other match of a term is reported.
-	if (file.type !== "ui" && file.claims.length === 0) {
-		const protocol = protocolUseTest(ruleSet.protocolUse);
-		for (const term of ruleSet.featureTerms) {
-			if (term.locales && !term.locales.includes(file.locale)) continue;
-			for (const view of views) {
-				const wording = wordingView(view.text);
-				const sectionOf = protocolSection(view, wording);
-				const match = allMatches(term.regex, wording.text).find((found) => !protocol(term.id, found, wording.text, sentencesOf, sectionOf));
-				if (!match) continue;
-				add(view.line(wording.at(match.index)), "R14", `"${match[0]}" names a product feature (${term.id}); cite its feature claim in "claims"`);
-				break;
-			}
-		}
 	}
 
 	// Translation against the English draft.
@@ -1023,7 +1034,7 @@ function factsFor(file, context) {
 	result.critical = table.facts.some((fact) => fact.critical);
 	const anchors = file.anchors ?? [];
 	const currentRevision = Number.isInteger(context.english?.revision) ? context.english.revision : table.revision;
-	const stale = file.locale !== "en" && Number.isInteger(file.translatedFrom) && Number.isInteger(currentRevision) && file.translatedFrom < currentRevision;
+	const stale = file.locale !== sourceLocaleOf(file) && Number.isInteger(file.translatedFrom) && Number.isInteger(currentRevision) && file.translatedFrom < currentRevision;
 	if (stale) {
 		const reasons = staleUnverifiableReasons({
 			translatedFrom: file.translatedFrom,
@@ -1173,7 +1184,52 @@ function scanNumbers(text, locale, permitted, context, report) {
 	}
 }
 
+/**
+ * The numbers of a dated article (front matter `dataAsOf`; operator decision 2026-12-17). An article about a coin is
+ * about prices, supplies and dates, so it writes them by hand, on two conditions the reader can check: the body shows
+ * the day they are from, and links at least one source off this site. A trading fee's rate is still a value token, so
+ * this site's fees never go stale in an article; multiples and latencies have their own rules.
+ */
+function checkDatedNumbers(file, context, allowed, add) {
+	const locale = file.locale ?? "en";
+	const day = dayParts(file.frontMatter.dataAsOf);
+	const shown = file.model.prose.text.split("\n").some((block) => showsDay(numberView(block, context).text, day, locale));
+	if (!shown) add(null, "numbers", `"dataAsOf" is ${file.frontMatter.dataAsOf}, but the body does not show that day: tell the reader when the numbers are from`);
+	const own = new URL(SITE_ORIGIN).origin;
+	const sources = file.model.links.filter(({ href }) => {
+		try {
+			const url = new URL(browserHref(href), file.pageBase);
+			return /^https?:$/.test(url.protocol) && url.origin !== own && !new RegExp(context.ruleSet.brandPattern.source, "i").test(url.hostname);
+		} catch {
+			return false;
+		}
+	});
+	if (sources.length === 0) add(null, "numbers", 'an article with "dataAsOf" links the source of its numbers; the body has no link off this site');
+	const rates = (text, permitted, line) => {
+		const view = numberView(text, context);
+		const places = new Map(view.map.map((index, at) => [index, at]).reverse());
+		const shown = sentencesOf(view.text);
+		// The view blanks value tokens, so the site's name is looked for in the text as written.
+		const written = sentencesOf(text).map((entry) => ({
+			...entry,
+			aboutSite: /\{\{value:brand\./.test(entry.text) || new RegExp(context.ruleSet.brandPattern.source, "i").test(entry.text) || namesSite(entry.text, locale),
+		}));
+		const around = (sentences, index) => sentences.find((entry) => entry.index <= index && index < entry.index + entry.text.length);
+		scanNumbers(text, locale, permitted, context, (index, number) => {
+			const at = places.get(index) ?? 0;
+			const options = { feeWords: context.ruleSet.feeWords, aboutSite: around(written, index)?.aboutSite ?? false };
+			if (!isFeeRate(view.text, at, around(shown, at)?.text ?? "", options)) return;
+			add(line(index), "numbers", `fee rate "${number}": a trading fee's rate is a {{value:fee.…}} token, also in an article with "dataAsOf"`);
+		});
+	};
+	for (const { text, line } of file.strings) rates(text, new Set(), () => line);
+	for (const section of file.sections ?? []) {
+		rates(section.prose, (section.anchor && allowed.get(section.anchor)) || new Set(), (index) => file.model.prose.lineAt(section.proseStart + index));
+	}
+}
+
 function checkDraftNumbers(file, context, allowed, add) {
+	if (file.type === "learn" && file.model && dayParts(file.frontMatter?.dataAsOf) !== null) return checkDatedNumbers(file, context, allowed, add);
 	const locale = file.locale ?? "en";
 	const message = (written, where) =>
 		`number "${written}" ${where}: every number a reader sees is a {{value:…}} token; only the numbers of a worked example registered as a critical fact anchored to this section may be written (a number spelled in words is not seen, see the README)`;
@@ -1262,6 +1318,9 @@ function compareWithEnglish(file, english, englishProblems, context, add) {
 	for (const problem of englishProblems) {
 		add(null, "translation", `the English draft ${english.file} has a problem of its own (${problem.rule}${problem.line ? `, line ${problem.line}` : ""}): ${problem.message}`);
 	}
+	if (sourceLocaleOf(file) !== english.locale) {
+		add(null, "front-matter", `the original is ${english.locale} (${english.file}): a translation of it has "sourceLocale: ${english.locale}" and "translatedFrom"`);
+	}
 	if (!Number.isInteger(english.revision) || !Number.isInteger(file.translatedFrom)) return;
 	if (file.translatedFrom > english.revision) {
 		add(null, "translation", `translatedFrom is ${file.translatedFrom} but the English draft is only revision ${english.revision}`);
@@ -1272,8 +1331,12 @@ function compareWithEnglish(file, english, englishProblems, context, add) {
 	if (file.translatedFrom < english.revision) return;
 
 	const locale = file.locale;
-	const numbers = (text, of) => numbersOf(numberView(text, context).text, of);
+	// A dated article writes figures and dates as its language does: they are compared by value, not digit by digit.
+	const dated = [english, file].every((draft) => draft.type === "learn" && dayParts(draft.frontMatter?.dataAsOf) !== null);
+	const numbers = (text, of) => (dated ? figuresOf : numbersOf)(numberView(text, context).text, of);
 	reportDiff(add, null, "rules", "front matter", multisetDiff(english.rules, file.rules));
+	const asOf = (draft) => (draft.frontMatter?.dataAsOf === undefined ? [] : [draft.frontMatter.dataAsOf]);
+	reportDiff(add, null, "dataAsOf", "front matter", multisetDiff(asOf(english), asOf(file)));
 	reportDiff(add, null, "claims", "front matter", multisetDiff(english.claims, file.claims));
 	if (file.type === "market-qa") {
 		const englishAnchors = english.items.map((item) => `${item.anchor} ${item.group}`);
@@ -1290,8 +1353,8 @@ function compareWithEnglish(file, english, englishProblems, context, add) {
 			for (const [key, line, part] of [["q", item.questionLine, "question"], ["a", item.answerLine, "answer"]]) {
 				const en = typeof source[key] === "string" ? source.shown[key] : "";
 				const tr = typeof item[key] === "string" ? item.shown[key] : "";
-				reportDiff(add, line, "numbers", `${item.anchor} ${part}`, multisetDiff(numbers(en, "en"), numbers(tr, locale)));
-				reportDiff(add, line, "links", `${item.anchor} ${part}`, multisetDiff(links(en, "en", english.pageBase), links(tr, locale, file.pageBase)));
+				reportDiff(add, line, "numbers", `${item.anchor} ${part}`, multisetDiff(numbers(en, english.locale), numbers(tr, locale)));
+				reportDiff(add, line, "links", `${item.anchor} ${part}`, multisetDiff(links(en, english.locale, english.pageBase), links(tr, locale, file.pageBase)));
 			}
 		}
 		return;
@@ -1315,8 +1378,8 @@ function compareWithEnglish(file, english, englishProblems, context, add) {
 	}
 	for (const { where, line, en, tr } of pairs) {
 		reportDiff(add, line, "value tokens", where, multisetDiff(tokensOf(en.all), tokensOf(tr.all)));
-		reportDiff(add, line, "numbers", where, multisetDiff(numbers(en.prose, "en"), numbers(tr.prose, locale)));
-		reportDiff(add, line, "links", where, multisetDiff(links(en.links, "en", english.pageBase), links(tr.links, locale, file.pageBase)));
+		reportDiff(add, line, "numbers", where, multisetDiff(numbers(en.prose, english.locale), numbers(tr.prose, locale)));
+		reportDiff(add, line, "links", where, multisetDiff(links(en.links, english.locale, english.pageBase), links(tr.links, locale, file.pageBase)));
 	}
 }
 

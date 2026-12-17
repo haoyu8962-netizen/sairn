@@ -1,6 +1,6 @@
 # HIP-3 部署者免责声明
 
-状态：已实施（2026-09-25），2026-09-27 按 Codex 审查修订，未发布。本文是免责声明行为的归属文档。与官方终端的取证对照见任务记录 [2026-09-24-hip3-disclaimer-parity-review](work-memory/sessions/2026-09-24-hip3-disclaimer-parity-review.md)，本次实施与验证见 [2026-09-25-hip3-disclaimer-alignment](work-memory/sessions/2026-09-25-hip3-disclaimer-alignment.md)。
+状态：2026-09-25 实施，2026-09-27 按审查意见修订。2026-12-16 的[按钮与链接样式调整](work-memory/sessions/2026-12-16-hip3-disclaimer-layout.md)尚未发布。本文是免责声明行为的归属文档。与官方终端的取证对照见[对照审查](work-memory/sessions/2026-09-24-hip3-disclaimer-parity-review.md)，原始实施与验证见[出口与平仓流程记录](work-memory/sessions/2026-09-25-hip3-disclaimer-alignment.md)。
 
 ## 1. 目标与约束
 
@@ -28,6 +28,8 @@ Portfolio 页不因选中市场弹出（`enableSelectedMarketHip3Disclaimer={fal
 - **平仓副本（`cancel`）**：「取消」结束当前会话，点遮罩和 Esc 同样结束会话。
 
 `dialog-dismiss-control-contract.test.ts` 登记这两个出口；`showClose={false}` 会被契约的探测器发现，不能漏登。
+
+两种出口共用等宽双列。按钮沿用 `Button` 的 `md` 排版，最小高度 40px。较长的译文换行时整行随内容增高，保留两个按钮的上下留白。短屏下按钮行随整个弹窗或抽屉滚动，滚动或用键盘聚焦可将它带入视口。文档和使用条款链接在深浅主题下始终带下划线。没有部署者文档时，仅显示使用条款链接。
 
 ## 4. 平仓流程
 
@@ -84,6 +86,8 @@ pnpm --dir apps/terminal exec vitest run \
 ```
 
 `hip3-deployer-disclaimer.test.tsx` 用真实的 `AdaptiveModal` 在桌面弹窗与手机抽屉两种形态下按 Esc：交易页副本不关闭，平仓副本结束会话。
+
+运行 `pnpm --dir apps/terminal exec playwright test --config tests/browser/position-close-all.playwright.config.ts --grep "keeps HIP-3"` 可单独验证交易页的长出口文案。该夹具渲染真实声明组件，检查按钮文字留白、等宽等高、短屏焦点可见性及链接下划线。覆盖英文、阿拉伯文和俄文，包含浅色、深色和两种弹窗形态。
 
 全部平仓的浏览器套件 `tests/browser/position-close-all.playwright.config.ts` 默认把免责声明桩为已接受。其中「recaptures the snapshot when the HIP-3 disclaimer is accepted and sends what it then shows」一例改为需要免责声明：打开后改变持仓并把时钟拨过 30 秒，再勾选确认，核对确认面展示的数量等于实际发出的订单数量。这是确认面契约要求的真实弹窗加真实提交路径的测试，只替换账户数据与交易所边缘。
 

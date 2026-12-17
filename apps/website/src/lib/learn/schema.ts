@@ -85,6 +85,8 @@ function day(): z.ZodString {
 const shared = {
 	id: slug,
 	locale,
+	// The language of the original, English when left out (operator decision 2026-12-17). Every file of a page says the same.
+	sourceLocale: locale.optional(),
 	title: text,
 	description: text,
 	revision,
@@ -96,11 +98,12 @@ const shared = {
 	nativeReviewed: z.boolean(),
 };
 
-function translationRule(data: { locale: string; translatedFrom?: number }, context: z.RefinementCtx): void {
-	if (data.locale === "en" && data.translatedFrom !== undefined) {
-		context.addIssue({ code: "custom", path: ["translatedFrom"], message: "English files have no translatedFrom" });
+function translationRule(data: { locale: string; sourceLocale?: string; translatedFrom?: number }, context: z.RefinementCtx): void {
+	const source = data.sourceLocale ?? "en";
+	if (data.locale === source && data.translatedFrom !== undefined) {
+		context.addIssue({ code: "custom", path: ["translatedFrom"], message: source === "en" ? "English files have no translatedFrom" : `the ${source} original has no translatedFrom` });
 	}
-	if (data.locale !== "en" && data.translatedFrom === undefined) {
+	if (data.locale !== source && data.translatedFrom === undefined) {
 		context.addIssue({ code: "custom", path: ["translatedFrom"], message: "a translation needs translatedFrom" });
 	}
 }
@@ -114,6 +117,8 @@ export const learnSchema = z
 	.strictObject({
 		...shared,
 		keyPoints: z.array(text).min(3).max(5),
+		// The day the hand-written numbers of the article are from; the content checker holds the body to it.
+		dataAsOf: day().optional(),
 	})
 	.superRefine(translationRule)
 	.superRefine(answerRule);

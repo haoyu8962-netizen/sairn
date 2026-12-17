@@ -26,6 +26,8 @@ changes, not evidence that a build has been deployed or accepted on real devices
   whose name matches first, and no longer comes back with the previous query. Tapping a category while searching
   narrows that search. Changing a favorite keeps the rows in place until the selector is opened again. On phones
   the sort buttons are twice as tall, and pulling the list down no longer drags or closes the full-screen selector.
+- The HIP-3 disclaimer keeps both buttons the same size when a translated label wraps.
+  The documentation and Terms of Use links are now underlined in both themes.
 - On the mobile order form, the margin dropdown arrow is now clearly separated from the leverage value,
   including in right-to-left layouts. Extra space is split evenly on both sides of the margin selector.
   Adjacent buttons no longer cover the keyboard focus outline.
