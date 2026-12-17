@@ -6662,8 +6662,8 @@ msgid "Portfolio account scope"
 msgstr "Alcance de la cuenta de cartera"
 
 #: src/components/portfolio/portfolio-performance-chart.tsx
-msgid "Portfolio history"
-msgstr "Historial de la cartera"
+#~ msgid "Portfolio history"
+#~ msgstr "Historial de la cartera"
 
 #: src/components/portfolio/portfolio-performance-chart.tsx
 msgid "Portfolio history chart"

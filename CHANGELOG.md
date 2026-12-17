@@ -8,6 +8,12 @@ changes, not evidence that a build has been deployed or accepted on real devices
 
 ### Fixed
 
+- Portfolio performance chart: axis labels no longer round $2.5M and $7.5M to $3M and $8M, the Account Value
+  tooltip no longer shows a plus sign, and a short history keeps a date label at both ends (with the time when it
+  covers about a day). The tooltip now sits beside the selected point with the date and the amount on separate
+  lines. On narrow phones the amount has its own row, so the chart keeps its height in every language. On desktop
+  the header no longer shows $0.00 while the chart is loading or has failed. The PNL lines are now green or red by
+  their latest value, as on the Vault chart, and the zero line is fainter.
 - Automatic USDC deposits from email wallets no longer stop after one failed balance read, browser lock or
   authorization check. They now retry after 30, 60 and 120 seconds, then every 240 seconds, without a page refresh.
 - Vault deposits and withdrawals whose signature does not match the account are reported as not submitted and no

@@ -5977,8 +5977,8 @@ msgid "Portfolio account scope"
 msgstr "ポートフォリオのアカウント範囲"
 
 #: src/components/portfolio/portfolio-performance-chart.tsx
-msgid "Portfolio history"
-msgstr "ポートフォリオ履歴"
+#~ msgid "Portfolio history"
+#~ msgstr "ポートフォリオ履歴"
 
 #: src/components/portfolio/portfolio-performance-chart.tsx
 msgid "Portfolio history chart"

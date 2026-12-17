@@ -6662,8 +6662,8 @@ msgid "Portfolio account scope"
 msgstr "نطاق حساب المحفظة الاستثمارية"
 
 #: src/components/portfolio/portfolio-performance-chart.tsx
-msgid "Portfolio history"
-msgstr "سجل المحفظة الاستثمارية"
+#~ msgid "Portfolio history"
+#~ msgstr "سجل المحفظة الاستثمارية"
 
 #: src/components/portfolio/portfolio-performance-chart.tsx
 msgid "Portfolio history chart"

@@ -481,6 +481,86 @@ test.describe("PNL share dialog on short screens", () => {
 	}
 });
 
+function readChartLayout(plot: Element) {
+	const tolerance = 0.5;
+	const box = plot.getBoundingClientRect();
+	const problems: string[] = [];
+	const inside = (rect: DOMRect) =>
+		rect.left >= box.left - tolerance &&
+		rect.right <= box.right + tolerance &&
+		rect.top >= box.top - tolerance &&
+		rect.bottom <= box.bottom + tolerance;
+	for (const label of plot.querySelectorAll("svg text")) {
+		if (!inside(label.getBoundingClientRect())) problems.push(`axis label «${label.textContent}» leaves the plot`);
+	}
+	const timeLabels = [...plot.querySelectorAll("[data-x-tick] text")];
+	for (const [index, label] of timeLabels.slice(1).entries()) {
+		const gap = label.getBoundingClientRect().left - timeLabels[index].getBoundingClientRect().right;
+		if (gap < 4) problems.push(`time labels «${timeLabels[index].textContent}» «${label.textContent}» are ${gap}px apart`);
+	}
+	const tooltip = plot.querySelector("[data-tooltip]");
+	const point = plot.querySelector("[data-active-point]")?.getBoundingClientRect();
+	if (!tooltip || !point) return { plotHeight: box.height, problems: [...problems, "no tooltip"] };
+	const tooltipBox = tooltip.getBoundingClientRect();
+	if (!inside(tooltipBox)) {
+		const edges = (rect: DOMRect) => [rect.left, rect.top, rect.right, rect.bottom].map((edge) => edge.toFixed(1)).join("/");
+		problems.push(`the tooltip ${edges(tooltipBox)} (${tooltip.getAttribute("style")}) leaves the plot ${edges(box)}`);
+	}
+	if (tooltipBox.bottom > point.top && tooltipBox.top < point.bottom) problems.push("the tooltip covers its point");
+	for (const line of tooltip.children) {
+		const range = document.createRange();
+		range.selectNodeContents(line);
+		const rects = [...range.getClientRects()];
+		if (new Set(rects.map((rect) => Math.round(rect.top))).size !== 1) problems.push(`«${line.textContent}» wraps`);
+		if (rects.some((rect) => rect.left < tooltipBox.left || rect.right > tooltipBox.right)) {
+			problems.push(`«${line.textContent}» leaves the tooltip`);
+		}
+	}
+	return { plotHeight: box.height, problems };
+}
+
+test.describe("Portfolio chart layout", () => {
+	for (const viewport of [
+		{ width: 1440, height: 900 },
+		{ width: 1001, height: 800 },
+		{ width: 640, height: 800 },
+		{ width: 480, height: 800 },
+		{ width: 390, height: 844 },
+		{ width: 320, height: 568 },
+	]) {
+		// The reduced-motion rule gives every element a 0.01ms transition, so positions settle one frame after a key.
+		test(`keeps the plot height, the axis labels and the tooltip in every language at ${viewport.width}px`, async ({
+			page,
+		}) => {
+			const problems: string[] = [];
+			const plotHeights = new Set<number>();
+			for (const scenario of ["chart", "chart-short"]) {
+				for (const locale of LOCALES) {
+					await open(page, { scenario, locale }, viewport, "dark");
+					const plot = page.locator("[data-portfolio-chart-plot]");
+					await plot.focus();
+					for (const key of ["ArrowRight", "ArrowRight", "ArrowRight", "ArrowRight", "ArrowRight", "End"]) {
+						await page.keyboard.press(key);
+						await page.evaluate(
+							() => new Promise<void>((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve()))),
+						);
+						const reading = await plot.evaluate(readChartLayout);
+						plotHeights.add(reading.plotHeight);
+						problems.push(...reading.problems.map((problem) => `${locale} ${scenario} ${key}: ${problem}`));
+					}
+				}
+			}
+			expect(problems).toEqual([]);
+			expect([...plotHeights]).toHaveLength(1);
+			expect([...plotHeights][0]).toBeGreaterThanOrEqual(178);
+			const tabHeights = await page
+				.locator("section button[aria-pressed]")
+				.evaluateAll((tabs) => tabs.map((tab) => tab.getBoundingClientRect().height));
+			expect(tabHeights).toEqual(Array(3).fill(viewport.width > 1000 ? 40 : 44));
+		});
+	}
+});
+
 test.describe("Portfolio chart tooltip", () => {
 	for (const viewport of [
 		{ width: 1440, height: 900 },

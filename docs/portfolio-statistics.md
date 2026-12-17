@@ -52,3 +52,16 @@ Re-enabling it requires a validated cash-flow-adjusted unit-value/return series.
 Regression tests cover pricing completeness, valid zero balances, malformed values, liabilities, decimal precision, independent DEX collateral conversion, shared lending overlap, query expiration/errors, cash withdrawals, and wallet/network/mode cache isolation. UI checks cover desktop and mobile summaries and explanatory text. SDK response samples are evidence for field shape, not a guarantee of valuation completeness.
 
 On mobile (1000px and below), passive loading, error, stale-data and unavailable explanations and their retry controls remain hidden. Numeric placeholders and blank chart areas preserve layout; an empty-history conclusion requires a complete successful history response. Desktop explanations remain available. These presentation rules do not change any valuation, freshness or action-availability guards.
+
+## Performance chart presentation
+
+`PortfolioPerformanceChart` draws the history; these rules are presentation only (2026-12-16):
+
+- A value tick's label equals the value it marks: below `FORMAT_COMPACT_THRESHOLD` it uses the decimals of the tick step, above it the decimals of the value in its compact unit (`$2.5M`, `$7.5M`).
+- The tooltip and `aria-valuetext` format the amount as the header does: account value without a plus sign, PNL with its sign.
+- Time ticks include both ends of the history. When two neighbouring labels would be equal, the axis switches to a finer format (month, then day, then day and time) instead of dropping labels. A history of 36 hours or less also shows the time in the tooltip.
+- The tooltip is anchored to the selected point, above it or, without room, below it, never over it. It uses the shared tooltip's surface, corner and shadow, with the date and the amount on two lines that do not wrap.
+- Below 640px the latest amount has its own row under the tabs and the card is taller by that row, so the plot height does not depend on the language or the amount. On desktop the card stretches to its grid row, and the header amount is hidden while the chart shows Loading or an error; phones keep the formatted zero of `docs/mobile-data-presentation.md`.
+- The PNL and Perps PNL lines take the market colour of their latest value, as the Vault chart does: up above zero, down below it, `--chart-accent` at exactly zero. The whole line has one colour. Account value is not a gain or a loss and always keeps `--chart-accent`. The zero line is `--stroke-strong` at half opacity, weaker than the data and stronger than the grid (operator decisions of 2026-12-16).
+
+`portfolio-performance-chart.test.tsx` covers the labels, ticks and tooltip; `test:browser:low-risk-layout` (Portfolio chart) reads the layout in 14 languages at 1440, 1001, 640, 480, 390 and 320px.

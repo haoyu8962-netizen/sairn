@@ -6662,8 +6662,8 @@ msgid "Portfolio account scope"
 msgstr "Portfolio account scope"
 
 #: src/components/portfolio/portfolio-performance-chart.tsx
-msgid "Portfolio history"
-msgstr "Portfolio history"
+#~ msgid "Portfolio history"
+#~ msgstr "Portfolio history"
 
 #: src/components/portfolio/portfolio-performance-chart.tsx
 msgid "Portfolio history chart"
