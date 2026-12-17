@@ -1,6 +1,6 @@
 # ADR 0065：「AI 交易」入口、确认链接与共享包 `@sairn/hl-core`
 
-- 状态：部分实施（2026-12-17）。共享包 `@sairn/hl-core`（任务 1-1）、强制确认框（1-2a）与确认页、填表（L2b，决策 7）已在各自的工作树实施，都放在默认关闭的功能开关后面，未合入、未发布。
+- 状态：阶段 1 的代码已在集成分支 `feat/agents-stage1` 实施（2026-12-18）：共享包 `@sairn/hl-core`、`/agents` 入口、`/agents/order` 确认页、从链接填表、强制确认和七个只读与起草工具；未合入 `main`、未发布，开关默认关闭。远程地址的边界由 [ADR 0068](0068-stateless-remote-mcp.md) 记录，未部署。
 - 关联：[ADR 0055](0055-single-main-branch-and-release-tags.md)（`main` 上的提交随下一个发布标签上线，所以新功能必须默认关闭）；[ADR 0056](0056-no-external-requests-from-automation.md)（测试不访问外网）；[ADR 0045](0045-l1-action-expiry.md)、[ADR 0053](0053-exchange-action-start-deadline.md)（确认后的提交走现有时限）；[确认面契约](../confirmation-surfaces.md)；[现货市场名称](../spot-market-names.md)。规划与进度不在仓库里，记在 Sairn for Agents 的开发文档中。
 
 ## 背景
@@ -76,7 +76,7 @@
 
 ## 后果与边界
 
-- 终端今天只从 `@sairn/hl-core` 引用 `asset-id`、`decimal`、`rounding`、`spot-token-display-names` 和 `trading-rules`；`order-link`、`market-ids`、`cloid`、`draft-check` 与 `@noble/hashes` 不在终端源码的任何静态导入里，首屏体积不因本包而增加。后续页面引用它们时另行核对体积预算（运营方 2026-12-17 批准的预算上调只适用于阶段 1 的任务 1-2 和 1-4）。
+- 交易页的启动路径只从 `@sairn/hl-core` 引入 `asset-id`、`decimal`、`rounding`、`spot-token-display-names` 和 `trading-rules`；`order-link`、`market-ids`、`draft-check` 与 `@noble/hashes` 只被确认页和草稿宿主引入，随它们懒加载。首屏仍会增加约 10 KB（gzip，开关关闭时 10,451 字节，打开时 12,073 字节），来自决策 7 列出的小模块、链接的截取与擦除、表单来源标记和强制确认；体积预算按运营方 2026-12-17 的决定以实测增量上调，数字与构成见[性能基线](../terminal-performance-baseline.md)。
 - `@sairn/hl-react` 不再导出 `parseAssetId`、`calculateAssetId` 等资产编号函数，`@/lib/hyperliquid` 也不再转发它们；调用方改为从 `@sairn/hl-core/asset-id` 导入。
 - 现货显示名对照表的位置变了，[现货市场名称](../spot-market-names.md)和 `scripts/spot-meta-snapshot.mjs` 已跟着更新；ADR 0048 与历史记录里的旧路径保持原样。
 - 测试网 HYPE `@1035` 不在仓库的 `spotMeta` 快照里，阶段 1 的名单按规划写入，真实对应要在测试网上核对。

@@ -433,6 +433,40 @@ The sixth round (commit `4af147fd`) changed one classification function in the d
 3,286,638 in total (+16), 1,626,663 static trade startup, 117,769 mobile and 201,070 desktop, with the desktop runtime
 increment 918 bytes under its allowance. Later commits on the branch change tests and documents only.
 
+## Sairn for Agents stage 1 re-baseline (2026-12-18)
+
+Stage 1 of Sairn for Agents ([ADR 0065](adr/0065-agents-entry-and-confirm-link.md)) adds the `/agents` and
+`/agents/order` pages, the form fill from an order link, the forced order review and 14 languages of messages, all
+behind build flags that are off by default. The operator decided on 2026-12-17 to widen the budget by the measured
+increment for the page and the form fill. The first build of the integration branch also failed a structural check, two
+chunks named `api-wallet-*`, because `/agents` reused a copy button from the API wallet directory; the button moved to
+`components/ui/copy-value-button.tsx` and the check was not changed.
+
+Builds: `feat/agents-stage1` at `c52c1c009` and `main` at `42098936b` (a detached checkout), Node 22.15.0, no
+`apps/terminal/.env.local`, `NODE_ENV=production`, `NITRO_PRESET=node-server`, `SAIRN_RELEASE_ID=local-1` and
+`SAIRN_BUILD_SHA` set to the built commit. "Off" has `VITE_MOBILE_PAIRING_ENABLED`, `VITE_AGENTS_ENABLED` and
+`VITE_AGENTS_AUTO_ENABLED` false and "on" has all three true, as the two states of `Production Builds`.
+
+| Allowance | Limit before | `main` off / on | Branch off / on | Increment off / on | Limit after | Room after off / on |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Total client gzip | 3,764,182 | 3,760,246 / 3,763,150 | 3,833,523 / 3,838,344 | +73,277 / +75,194 | 3,839,376 | 5,853 / 1,032 |
+| Static trade startup | 1,700,217 | 1,693,990 / 1,695,115 | 1,704,441 / 1,707,188 | +10,451 / +12,073 | 1,712,290 | 7,849 / 5,102 |
+| Desktop runtime startup | 215,262 | 214,771 / 214,784 | 215,404 / 215,611 | +633 / +827 | 216,089 | 685 / 478 |
+| `trade-terminal-page` | 132,872 | 132,068 / 132,063 | 135,104 / 136,647 | +3,036 / +4,584 | 137,456 | 2,352 / 809 |
+
+Each raise takes the larger increment, so the flags-on state keeps the room `main` has. The mobile runtime increment
+did not change (125,293 / 125,282 against 125,275 / 125,271).
+
+Where the total goes, flags on, by chunk name without its hash: the 14 message catalogs +40,222 (a viewer loads one,
+about 2.9 kB), the draft host +9,435, `vendor-tanstack-router` +5,095 (the capture of an order link and the names of
+the new chunks), `trade-terminal-page` +4,584, the two pages +6,733, the link codec and its hash +3,469,
+`orders` +2,744 and smaller chunks for the rest; `twap-details` shrinks by 2,343 because the rounding rules moved to
+the shared package. The static trade closure does not contain the draft host, the link decoder, the hash library or
+the ID claims: a build's chunk graph lists which modules it gained, and ADR 0065 decision 7 names them. With the flags
+off the startup still grows by 10,451 bytes (0.6%), because the flag is read at run time from one object and the
+small modules stay in the chunk; that cost is accepted here and not hidden behind the flag. These are byte
+measurements, not browser timings.
+
 ## Static trade startup re-baseline for the audit fixes (2026-12-16)
 
 The six fixes for issues #101–#106 add little code, but with pairing on static trade startup was already close to its
