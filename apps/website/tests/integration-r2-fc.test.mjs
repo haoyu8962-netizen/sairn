@@ -264,7 +264,7 @@ test("F important 5 and D important 1: registered market names with digits are n
 test("F minor 2: rulesVersion covers the content of every rule source and the Markdown settings", async () => {
 	const { ruleSourceDigests } = await import("../scripts/content-rules/checker.mjs");
 	const sources = ruleSourceDigests();
-	for (const file of ["scripts/content-rules/checker.mjs", "scripts/content-rules/numbers.mjs", "scripts/content-rules/document.mjs", "scripts/content-rules/locales/ja.json", "scripts/content-rules/feature-terms.json", "markdown-options.mjs", "src/lib/learn/structure.ts", "src/lib/learn/html.ts"]) {
+	for (const file of ["scripts/content-rules/checker.mjs", "scripts/content-rules/numbers.mjs", "scripts/content-rules/document.mjs", "scripts/content-rules/locales/ja.json", "markdown-options.mjs", "src/lib/learn/structure.ts", "src/lib/learn/html.ts"]) {
 		assert.match(sources[file] ?? "", /^[0-9a-f]{64}$/, file);
 	}
 	assert.deepEqual(RULES.sources, sources);

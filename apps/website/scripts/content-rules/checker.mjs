@@ -28,14 +28,13 @@ import { CANONICAL_NUMBER_PATTERN } from "../../src/lib/values/fingerprint.ts";
 import { listValueIds } from "../../src/lib/values/registry.ts";
 import { MARKDOWN_SETTINGS, markdownSettingsData } from "../../markdown-options.mjs";
 import { aliasProblems } from "../../src/lib/learn/aliases.ts";
-import { decodeHtml, rawHtmlIn, UNSEEN } from "../../src/lib/learn/html.ts";
+import { decodeHtml, rawHtmlIn } from "../../src/lib/learn/html.ts";
 import { addressTokenProblems, applyAnchors, checkFinalIds, encodedTokenProblem, encodedTokens } from "../../src/lib/learn/markdown.ts";
 import { staleUnverifiableReasons } from "../../src/lib/learn/stale.ts";
 import { answerProblems, readRenderedStructure } from "../../src/lib/learn/structure.ts";
 import { templateIds } from "../../src/lib/learn/template-ids.ts";
 import { hasVisibleText, QA_BLOCK_IDS, qaItemIds } from "../../src/lib/markets/qa.ts";
 import { readRendered } from "./document.mjs";
-import { PROTOCOL_USE, protocolUseData, protocolUseTest } from "./protocol-use.mjs";
 import { brandLiteralPattern, FORBIDDEN_CLAIMS, HIP3_CROSS_MARGIN, hip3CrossMarginSentences, LATENCY_CLAIM, PLAN_RULES } from "./english.mjs";
 import { FrontMatterError, splitFrontMatter } from "./frontmatter.mjs";
 import { LOCALE_LISTS_DIR, LocaleListError, loadLocaleLists, requireLocaleList, serializableList } from "./locale-lists.mjs";
@@ -59,7 +58,6 @@ export const WEBSITE_ROOT = fileURLToPath(new URL("../../", import.meta.url));
 export const DEFAULT_SNAPSHOT = resolve(WEBSITE_ROOT, "src/data/market-structure.json");
 const BRAND_JSON = resolve(WEBSITE_ROOT, "../../brand/brand.json");
 const websiteRequire = createRequire(new URL("../../package.json", import.meta.url));
-const FEATURE_TERMS = JSON.parse(readFileSync(new URL("./feature-terms.json", import.meta.url), "utf8"));
 
 export const TYPES = ["learn", "glossary", "market-qa", "ui"];
 
@@ -157,8 +155,6 @@ export function loadRuleSet({ localesDir = LOCALE_LISTS_DIR, brand, markdown = M
 		hip3: HIP3_CROSS_MARGIN,
 		brandPattern: brandLiteralPattern(brandData),
 		localeLists,
-		featureTerms: FEATURE_TERMS.terms.map((term) => ({ ...term, regex: new RegExp(term.pattern, term.flags) })),
-		protocolUse: PROTOCOL_USE,
 		hanVariants: HAN_VARIANT_TABLE,
 		thresholds: WRITING_THRESHOLDS,
 		englishFunctionWords: ENGLISH_FUNCTION_WORDS,
@@ -198,8 +194,6 @@ export function rulesVersion(ruleSet) {
 		},
 		brandPattern: regexData(ruleSet.brandPattern),
 		localeLists: [...ruleSet.localeLists.keys()].sort().map((code) => serializableList(ruleSet.localeLists.get(code))),
-		featureTerms: ruleSet.featureTerms.map(({ regex, ...term }) => term),
-		protocolUse: ruleSet.protocolUse ? protocolUseData(ruleSet.protocolUse) : null,
 		hanVariants: { simplified: ruleSet.hanVariants.simplified, traditional: ruleSet.hanVariants.traditional },
 		thresholds: ruleSet.thresholds,
 		englishFunctionWords: ruleSet.englishFunctionWords,
@@ -783,8 +777,8 @@ function parseUi(base, fromName) {
 function shownViews(file) {
 	const strings = file.strings.map(({ text, line }) => ({ text, line: () => line }));
 	if (!file.model) return strings;
-	const { prose, sections, links } = file.model;
-	return [{ text: prose.text, line: (index) => prose.lineAt(index), sections, links }, ...strings];
+	const { prose } = file.model;
+	return [{ text: prose.text, line: (index) => prose.lineAt(index) }, ...strings];
 }
 
 /**
@@ -815,33 +809,6 @@ function wordingView(text) {
 		index += char.length;
 	}
 	return { text: out, at: (index) => map[index] ?? text.length };
-}
-
-/**
- * For the protocol-use test (R14): `(index) => ({ text, lines })` for the body section (the lead, or an <h2> with
- * everything under it) around `index` of the wording view: its text, read the same way, followed by the targets of the
- * links in it, and the first and last line that hold its text, an <h2> line being the first line of the section it opens (the wording view keeps every line break of the view, so the line numbers are the same in both). A
- * string outside the body is one section, without links, over all its lines. An <h2> opens a section here only when
- * its text, without the characters a reader does not see, has a letter or a digit (adversarial review of the window,
- * round 7: "## \u0301" is valid structure, src/lib/learn/structure.ts, but should not cut the window); the lines of one
- * without belong to the section above.
- */
-function protocolSection(view, wording) {
-	if (!view.sections) return () => ({ text: wording.text, lines: [0, Infinity] });
-	const lineOf = (index) => view.text.slice(0, index).split("\n").length - 1;
-	const opens = view.sections.map((section, number) => number === 0 || /[\p{L}\p{N}]/u.test((section.heading?.text ?? "").replace(UNSEEN, "")));
-	return (index) => {
-		const at = wording.at(index);
-		const found = Math.max(0, view.sections.findLastIndex((section) => section.proseStart <= at));
-		const first = opens.lastIndexOf(true, found);
-		const next = opens.indexOf(true, found + 1);
-		const last = next < 0 ? view.sections.length - 1 : next - 1;
-		const proseStart = view.sections[first].proseStart;
-		const proseEnd = view.sections[last].proseEnd;
-		const links = view.links.filter((link) => link.section >= first && link.section <= last).map((link) => link.href);
-		const lines = [lineOf(proseStart), lineOf(Math.max(proseStart, proseEnd - 1))];
-		return { text: [wordingView(view.text.slice(proseStart, proseEnd)).text, ...links].join("\n"), lines };
-	};
 }
 
 function checkOne(file, context) {
@@ -936,23 +903,6 @@ function checkOne(file, context) {
 		for (const message of scriptProblems(file.locale, prose, ruleSet.thresholds)) add(null, "script", message);
 		const residual = residualEnglishProblem(file.locale, withoutLatinNames(withoutExemptTerms(prose, context), ruleSet.exemptTerms), ruleSet.thresholds, ruleSet.englishFunctionWords, ruleSet.nativeFunctionWords, ruleSet.englishClosedClass);
 		if (residual) add(null, "residual-english", residual);
-	}
-
-	// Feature words need claims (R14), read in the text a reader sees. A staking or withdrawal word that describes the
-	// protocol passes (protocol-use.mjs); the first other match of a term is reported.
-	if (file.type !== "ui" && file.claims.length === 0) {
-		const protocol = protocolUseTest(ruleSet.protocolUse);
-		for (const term of ruleSet.featureTerms) {
-			if (term.locales && !term.locales.includes(file.locale)) continue;
-			for (const view of views) {
-				const wording = wordingView(view.text);
-				const sectionOf = protocolSection(view, wording);
-				const match = allMatches(term.regex, wording.text).find((found) => !protocol(term.id, found, wording.text, sentencesOf, sectionOf));
-				if (!match) continue;
-				add(view.line(wording.at(match.index)), "R14", `"${match[0]}" names a product feature (${term.id}); cite its feature claim in "claims"`);
-				break;
-			}
-		}
 	}
 
 	// Translation against the English draft.

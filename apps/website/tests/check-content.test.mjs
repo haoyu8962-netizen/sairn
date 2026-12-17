@@ -263,9 +263,6 @@ test("rulesVersion changes when any rule, list, word or threshold changes", asyn
 			lists.set("ja", { ...ja, entries: ja.entries.map((entry, index) => (index === 0 ? { ...entry, pattern: `${entry.pattern}|最大倍率` } : entry)) });
 			set.localeLists = lists;
 		},
-		"a feature term": (set) => {
-			set.featureTerms = set.featureTerms.slice(0, -1);
-		},
 		"a threshold": (set) => {
 			set.thresholds = { ...set.thresholds, maxLatinShare: 0.5 };
 		},
@@ -566,58 +563,41 @@ test("the wording rules read parsed JSON and YAML strings and Markdown as shown,
 });
 
 // --------------------------------------------------------------------------------------------------------------
-// Feature words (acceptance 11)
+// Product words and feature claims (acceptance 11; operator decision 2026-12-17: product words need no claim)
 
-test("a draft or Q&A file that names a product feature without claims is reported (R14)", async () => {
+test("product words pass without claims; a cited claim must be registered (R14)", async () => {
 	const qa = JSON.parse(readFileSync(join(FIXTURES, "qa/en.json"), "utf8"));
 	qa.items[0].a = "You can place a TWAP order on this market from the terminal.";
+	const section = "\n\n## First section {#first-section}\n\nText.\n";
 	const directory = tempDir({
-		"article/en.md": draft({ body: "The terminal supports scale orders and reduce-only.\n\n## First section {#first-section}\n\nText.\n" }),
-		"qa/en.json": JSON.stringify(qa, null, "\t"),
-		"cited/en.md": draft({ claims: ["orders.scale"], body: "The terminal supports scale orders.\n\n## First section {#first-section}\n\nText.\n" }),
-		// Review round 1, item 7: emphasis inside a feature word, and the everyday wording of email sign-in.
-		"emphasis/en.md": draft({ body: "Use stop **market** orders.\n\n## First section {#first-section}\n\nText.\n" }),
-		"login/en.md": draft({ body: "You can log in with your email address.\n\n## First section {#first-section}\n\nText.\n" }),
+		"en/en.md": draft({ body: `Deposit USDC, stake HYPE, withdraw, swap, or place scale, stop market and reduce-only orders. Log in with your email address.${section}` }),
+		"zh/zh-hans.md": draft({
+			locale: "zh-Hans",
+			translatedFrom: 1,
+			title: "如何存款和买入",
+			description: "这篇稿子说明存款、买入、质押和提取。",
+			keyPoints: ["先存款，再买入。", "质押和解押是两件事。", "可以设置止损和止盈。"],
+			body: "存款到账后就可以买入代币，也可以质押、提取、兑换，或者存入金库。\n\n## 第一节 {#first-section}\n\n这里是正文。\n",
+		}),
 		"ja/ja.md": draft({
 			locale: "ja",
 			translatedFrom: 1,
 			title: "注文の種類についての説明です",
 			description: "この原稿は注文の種類について説明するテスト用の原稿です。",
 			keyPoints: ["ひとつめの要点です。", "ふたつめの要点です。", "みっつめの要点です。"],
-			body: "ポジションに損切りを設定できます。これはテスト用の文章です。\n\n## 最初の節 {#first-section}\n\nここに本文が入ります。\n",
+			body: "ポジションに損切りを設定できます。ステーキングもできます。\n\n## 最初の節 {#first-section}\n\nここに本文が入ります。\n",
 		}),
+		"qa/en.json": JSON.stringify(qa, null, "\t"),
+		"cited/en.md": draft({ claims: ["orders.scale"], body: `The terminal supports scale orders.${section}` }),
 	});
-	const article = problemsOf((await check({ type: "learn", files: [join(directory, "article/en.md")] }))).filter((problem) => problem.rule === "R14");
-	assert.deepEqual(article.map((problem) => /\((.+?)\)/.exec(problem.message)[1]).sort(), ["order.reduce-only", "order.scale"]);
-	assert.equal(article[0].line, 20);
-	const answer = problemsOf((await check({ type: "market-qa", files: [join(directory, "qa/en.json")] }))).filter((problem) => problem.rule === "R14");
-	assert.deepEqual(answer.map((problem) => /\((.+?)\)/.exec(problem.message)[1]), ["order.twap"]);
-	const cited = problemsOf((await check({ type: "learn", files: [join(directory, "cited/en.md")] }))).filter((problem) => problem.rule === "R14");
-	assert.deepEqual(
-		cited.map((problem) => problem.message),
-		['claim "orders.scale" is not in src/config/feature-claims.ts'],
-		"with claims the feature words pass; the claim itself must be registered",
-	);
-	const termsOf = async (name) =>
-		problemsOf((await check({ type: "learn", files: [join(directory, name, "en.md")] })))
-			.filter((problem) => problem.rule === "R14")
-			.map((problem) => /\((.+?)\)/.exec(problem.message)[1]);
-	assert.ok((await termsOf("emphasis")).includes("order.stop-market"), "an emphasised word is read as shown");
-	assert.deepEqual((await termsOf("login")), ["signin.email"]);
-	const japanese = problemsOf((await check({ type: "learn", files: [join(directory, "ja/ja.md")] }))).filter((problem) => problem.rule === "R14");
-	assert.deepEqual(japanese.map((problem) => /\((.+?)\)/.exec(problem.message)[1]), ["ja.order-types"]);
-});
-
-test("every feature term compiles and names where the feature was confirmed", async () => {
-	const { terms } = JSON.parse(readFileSync(resolve(WEBSITE_ROOT, "scripts/content-rules/feature-terms.json"), "utf8"));
-	const ids = new Set();
-	for (const term of terms) {
-		assert.ok(!ids.has(term.id), `duplicate ${term.id}`);
-		ids.add(term.id);
-		assert.ok(term.source && term.category, term.id);
-		assert.doesNotThrow(() => new RegExp(term.pattern, term.flags), term.id);
-		assert.doesNotMatch(term.flags, /[gy]/, term.id);
+	for (const file of ["en/en.md", "zh/zh-hans.md", "ja/ja.md"]) {
+		assert.deepEqual(problemsOf(await check({ type: "learn", files: [join(directory, file)] })), [], file);
 	}
+	assert.deepEqual(problemsOf(await check({ type: "market-qa", files: [join(directory, "qa/en.json")] })), []);
+	assert.deepEqual(
+		problemsOf(await check({ type: "learn", files: [join(directory, "cited/en.md")] })).map(({ rule, message }) => [rule, message]),
+		[["R14", 'claim "orders.scale" is not in src/config/feature-claims.ts']],
+	);
 });
 
 // --------------------------------------------------------------------------------------------------------------
@@ -915,19 +895,19 @@ test("every number is reported in all ten languages, a reading time and a conten
 test("with --against, the English draft's own rule problems are reported on the translation (round 2, blocking 2)", async () => {
 	const english = readFileSync(join(FIXTURES, "normal/en.md"), "utf8").replace(
 		"Read [the risk disclosure](/risk/) before you trade.",
-		"Read [the risk disclosure](/risk/) before you trade. No KYC. Use stop **market** orders.",
+		"Read [the risk disclosure](/risk/) before you trade. No KYC. This is not a **security**.",
 	);
 	const directory = tempDir({ "en.md": english });
 	assert.deepEqual(
 		[...new Set(problemsOf((await check({ type: "learn", files: [join(directory, "en.md")] }))).map((problem) => problem.rule))].sort(),
-		["R12", "R14"],
-		"the English draft alone fails R12 and R14",
+		["R12", "R2"],
+		"the English draft alone fails R12 and R2",
 	);
 	const run = cli("--type", "learn", "--against", join(directory, "en.md"), "apps/website/tests/fixtures/check-content/normal/ja.md");
 	assert.equal(run.status, 1, run.stdout);
 	const messages = run.json.files[0].problems.filter((problem) => problem.rule === "translation").map((problem) => problem.message);
 	assert.ok(messages.some((message) => /English draft .* has a problem of its own \(R12, line 28\): "No KYC"/.test(message)), messages.join("\n"));
-	assert.ok(messages.some((message) => /English draft .* has a problem of its own \(R14, line 28\)/.test(message)), messages.join("\n"));
+	assert.ok(messages.some((message) => /English draft .* has a problem of its own \(R2, line 28\)/.test(message)), messages.join("\n"));
 });
 
 test("reference links resolve label to target; Q&A questions keep their numbers and links (round 2, important 3)", async () => {

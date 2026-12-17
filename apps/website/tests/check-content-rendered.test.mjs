@@ -274,11 +274,11 @@ test("contract codes split by markup are read as shown; an out-of-range referenc
 	assert.deepEqual(await one("A character &#x110000; here."), []);
 });
 
-test("an English draft's R14 problem is forwarded to its translation (round 2 table, item 2)", async () => {
-	const english = readFileSync(join(FIXTURES, "normal/en.md"), "utf8").replace("before you trade.", "before you trade. Use a post-only order.");
+test("an English draft's R2 problem is forwarded to its translation (round 2 table, item 2)", async () => {
+	const english = readFileSync(join(FIXTURES, "normal/en.md"), "utf8").replace("before you trade.", "before you trade. This is not a security.");
 	const japanese = readFileSync(join(FIXTURES, "normal/ja.md"), "utf8");
 	const [problems] = await run({ "_en.md": english, "ja.md": japanese }, { against: "_en.md" });
-	assert.ok(problems.some((problem) => problem.rule === "translation" && /has a problem of its own \(R14, line 28\)/.test(problem.message)), JSON.stringify(problems));
+	assert.ok(problems.some((problem) => problem.rule === "translation" && /has a problem of its own \(R2, line 28\)/.test(problem.message)), JSON.stringify(problems));
 });
 
 test("a Q&A translation that keeps a number but changes a link is reported (round 2 table, item 3)", async () => {
