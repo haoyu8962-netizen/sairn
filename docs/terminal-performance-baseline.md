@@ -496,7 +496,7 @@ merged tree `58c00d98c` reads, with the same setup and every build exiting 0:
 | Pairing off | fixed | 1,693,983 | +3,766 | +4,179 | +6,389 |
 
 The reason for the 413-byte raise therefore no longer holds: the previous baseline would leave at least 4,874 bytes. The
-raise stays until the operator decides whether to withdraw it. The total is now the tighter figure, 709 bytes left in
+operator was shown these readings and decided on 2026-12-17 to keep the raise. The total is now the tighter figure, 709 bytes left in
 the highest of these readings, and the desktop runtime increment has 447 to 535.
 
 ## PNL share dialog leaves static trade startup, no baseline change (2026-12-16)
