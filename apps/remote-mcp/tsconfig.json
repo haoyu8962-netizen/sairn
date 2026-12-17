@@ -1,0 +1,10 @@
+{
+	"extends": "../../tsconfig.base.json",
+	"include": ["src/**/*.ts", "vitest.config.ts"],
+	"exclude": ["src/index.ts"],
+	"compilerOptions": {
+		"lib": ["ES2022", "DOM", "DOM.Iterable"],
+		"types": ["node"],
+		"resolveJsonModule": true
+	}
+}
