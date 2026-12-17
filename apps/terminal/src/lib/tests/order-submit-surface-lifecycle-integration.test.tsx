@@ -161,7 +161,7 @@ describe("useOrderSubmit surface lifecycle with the real draft store", () => {
 		);
 		const token = hookValue?.captureDraftResetToken();
 		if (!hookValue || !token) throw new Error("Expected a current submission token");
-		let submissionPromise: Promise<void> | undefined;
+		let submissionPromise: Promise<unknown> | undefined;
 		act(() => {
 			submissionPromise = hookValue?.handleSubmit(marketInput(token));
 		});
@@ -250,7 +250,7 @@ describe("useOrderSubmit surface lifecycle with the real draft store", () => {
 			if (!hookValue || !token) throw new Error("Missing submission token");
 			const input = marketInput(token);
 			if (isTwap) Object.assign(input, { orderType: "twap", twapOrder: true, twapMinutesNum: 30 });
-			let pending: Promise<void> | undefined;
+			let pending: Promise<unknown> | undefined;
 			act(() => {
 				pending = hookValue?.handleSubmit(input);
 			});

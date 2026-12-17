@@ -20,6 +20,11 @@ import { DEFAULT_QUOTE_TOKEN } from "@/config/app";
 import { TRADE_PANEL_LABELS } from "@/config/trade-panel-labels";
 import { get24hChange, getPositionDex } from "@/domain/market";
 import { getFundsAvailabilityNotice } from "@/domain/trade/data-presentation";
+import {
+	type ForcedOrderSubmit,
+	getForcedReviewWorstPrice,
+	getReviewedMarginSettings,
+} from "@/domain/trade/forced-order-review";
 import { getOrderEntryReferencePrice, isLiveMarkPriceReady } from "@/domain/trade/market-price";
 import {
 	assertEntryOrderExecutionAllowed,
@@ -321,6 +326,7 @@ export function MobileTradeView({ active = true, className, embedded, sizeMode, 
 		availabilityReceivedAt,
 		availabilityMaxAgeMs,
 		executionAvailability,
+		liveMarginSettings,
 		isSpotMarket,
 		baseToken,
 		quoteToken,
@@ -431,6 +437,8 @@ export function MobileTradeView({ active = true, className, embedded, sizeMode, 
 		slippageBps,
 		openInterestCapped: isOpenInterestCapped,
 	};
+	const liveMarginSettingsRef = useRef(liveMarginSettings);
+	liveMarginSettingsRef.current = liveMarginSettings;
 	const executionGuard = useCallback(
 		(params: Parameters<typeof assertEntryOrderExecutionAllowed>[0]) =>
 			assertEntryOrderExecutionAllowed(params, orderExecutionStateRef.current),
@@ -449,11 +457,13 @@ export function MobileTradeView({ active = true, className, embedded, sizeMode, 
 		captureDraftResetToken,
 		isDraftResetTokenCurrent,
 		handleSubmit: submitOrder,
+		getSessionIdentity,
 		isSubmitting,
 	} = useOrderSubmit({
 		executionGuard,
 		twapExecutionGuard,
 		getPositionSize: getLivePositionSize,
+		getMarginSettings: () => liveMarginSettingsRef.current,
 	});
 	const accountModeControl = useAccountAbstractionControl(accountAbstraction);
 
@@ -783,13 +793,25 @@ export function MobileTradeView({ active = true, className, embedded, sizeMode, 
 		return isLiveMarkPriceReady(market.markPriceStatus, market.markPx, market.markPriceReceivedAt);
 	}
 
-	async function handleSubmit() {
+	async function handleSubmit(forced?: ForcedOrderSubmit) {
 		if (isSubmitting || !canExecuteOrder()) return;
 		if (!market || !baseToken || typeof market.assetId !== "number") return;
 
 		const draftResetToken = captureDraftResetToken();
 		if (!draftResetToken) return;
 
+		const worstPrice = forced
+			? getForcedReviewWorstPrice({
+					assetId: market.assetId,
+					side,
+					orderType,
+					szDecimals: market.szDecimals ?? 0,
+					referencePx: executionReferencePx,
+					slippageBps,
+				})
+			: undefined;
+		const reviewedMarginSettings =
+			forced && market.kind !== "spot" ? getReviewedMarginSettings(liveMarginSettings) : undefined;
 		const draft: OrderConfirmationDraft = {
 			assetId: market.assetId,
 			marketLabel: market.pairName ?? market.name,
@@ -825,7 +847,13 @@ export function MobileTradeView({ active = true, className, embedded, sizeMode, 
 			liqPrice,
 			liqWarning,
 			slippagePercent,
+			...(forced && { quoteToken, worstPrice }),
+			...(reviewedMarginSettings && {
+				leverage: reviewedMarginSettings.leverage ?? 0,
+				marginMode: reviewedMarginSettings.marginMode ?? marginMode,
+			}),
 		};
+		const forcedRequestOptions = forced ? [{ forcedReview: forced.review, onSettled: forced.onSettled }] : [];
 
 		await confirmation.requestSubmit(
 			{
@@ -868,16 +896,24 @@ export function MobileTradeView({ active = true, className, embedded, sizeMode, 
 				twapOrder,
 				scaleOrder,
 				triggerOrder: isTriggerOrder,
+				...(forced && { clientOrderId: forced.clientOrderId }),
+				...(reviewedMarginSettings && { reviewedMarginSettings }),
+				...(forced && orderType === "market" && { worstPriceLimit: worstPrice ?? "" }),
 			},
 			draft,
+			...forcedRequestOptions,
 		);
 	}
 
 	async function executeSubmit(input: OrderSubmitDraftInput) {
-		await submitOrder({ ...input, price, executionReferencePx, markPx });
+		return await submitOrder({ ...input, price, executionReferencePx, markPx });
 	}
 
-	const confirmation = useOrderConfirmation({ execute: executeSubmit, canExecute: canExecuteOrder });
+	const confirmation = useOrderConfirmation({
+		execute: executeSubmit,
+		canExecute: canExecuteOrder,
+		getReviewIdentity: getSessionIdentity,
+	});
 	const displayedConfirmation = useLingeringValue(confirmation.pending, ORDER_CONFIRMATION_EXIT_MS);
 
 	const sliderValue = getSliderValue(sizeValue, maxSize);
@@ -1298,6 +1334,9 @@ export function MobileTradeView({ active = true, className, embedded, sizeMode, 
 					onDontShowAgainChange={confirmation.setDontShowAgain}
 					onConfirm={confirmation.confirm}
 					onOpenChange={confirmation.cancel}
+					forcedReview={displayedConfirmation.forcedReview}
+					isActivationLocked={confirmation.isActivationLocked}
+					onTradingReady={confirmation.restartActivationLock}
 				/>
 			)}
 

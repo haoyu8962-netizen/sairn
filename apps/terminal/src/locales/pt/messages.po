@@ -482,6 +482,7 @@ msgstr "Aprovação de agente em nível de conta"
 #: src/components/staking/staking-view.tsx
 #: src/components/trade/positions/account-transfers-tab.tsx
 #: src/domain/trade/order-confirmation.ts
+#: src/domain/trade/order-confirmation.ts
 #: src/hooks/trade/use-account-ledger-csv.ts
 msgid "Action"
 msgstr "Ação"
@@ -625,6 +626,10 @@ msgstr "Endereços de agente/carteira API não podem receber depósitos CCTP. Co
 #: src/components/trade/chart/token-selector-content.tsx
 msgid "AI"
 msgstr "AI"
+
+#: src/domain/trade/order-confirmation.ts
+msgid "AI draft"
+msgstr "Rascunho de IA"
 
 #: src/components/trade/chart/token-selector-content.tsx
 #: src/components/trade/chart/token-selector-content.tsx
@@ -3959,6 +3964,7 @@ msgstr "IOC (Imediata ou cancelar)"
 #: src/components/trade/tradebox/margin-mode-modal.tsx
 #: src/components/trade/tradebox/margin-mode-modal.tsx
 #: src/components/trade/tradebox/trade-header.tsx
+#: src/domain/trade/order-confirmation.ts
 msgid "Isolated"
 msgstr "Isolada"
 
@@ -4403,6 +4409,7 @@ msgstr "LTV"
 
 #: src/components/funds-action/funds-action-recovery-host.tsx
 #: src/components/trade/components/global-settings-modal.tsx
+#: src/domain/trade/order-confirmation.ts
 msgid "Mainnet"
 msgstr "Mainnet"
 
@@ -4516,6 +4523,7 @@ msgstr "Preço de marcação: usado para cálculos de margem, PnL não realizado
 #: src/components/trade/positions/twap-fill-history-table.tsx
 #: src/components/trade/positions/twap-history-table.tsx
 #: src/config/funding-comparison.ts
+#: src/domain/trade/order-confirmation.ts
 msgid "Market"
 msgstr "Mercado"
 
@@ -5753,6 +5761,7 @@ msgstr "Vínculo permanente de staking"
 #: src/components/trade/components/market-asset-info.tsx
 #: src/components/trade/positions/transfer-modal.tsx
 #: src/components/trade/positions/transfer-modal.tsx
+#: src/domain/trade/order-confirmation.ts
 msgid "Perp"
 msgstr "Perpétuo"
 
@@ -7401,6 +7410,7 @@ msgstr "Apenas um ponto de dados em <0>{latestValue}</0>."
 #: src/components/trade/tradebox/order-toast.tsx
 #: src/config/trade-panel-labels.ts
 #: src/domain/trade/order-confirmation.ts
+#: src/domain/trade/order-confirmation.ts
 #: src/hooks/trade/use-twap-fill-history-csv.ts
 msgid "Size"
 msgstr "Tamanho"
@@ -7598,6 +7608,7 @@ msgstr "Ordenado por {sortLabel}, ordem decrescente"
 #: src/components/trade/tradebox/bridge/confirmation-screen.tsx
 #: src/components/trade/tradebox/bridge/executing-screen.tsx
 #: src/components/trade/tradebox/bridge/success-screen.tsx
+#: src/domain/trade/order-confirmation.ts
 #: src/hooks/trade/use-account-ledger-csv.ts
 msgid "Source"
 msgstr "Origem"
@@ -7616,6 +7627,7 @@ msgstr "Origem"
 #: src/components/trade/positions/transfer-modal.tsx
 #: src/components/trade/positions/transfer-modal.tsx
 #: src/config/account-ledger.ts
+#: src/domain/trade/order-confirmation.ts
 msgid "Spot"
 msgstr "Spot"
 
@@ -8209,6 +8221,7 @@ msgstr "Termos de Uso, Política de Privacidade e Política de Cookies"
 #: src/components/trade/components/global-settings-modal.tsx
 #: src/components/trade/positions/position-pnl-share-modal.tsx
 #: src/components/trade/positions/position-pnl-share-modal.tsx
+#: src/domain/trade/order-confirmation.ts
 msgid "Testnet"
 msgstr "Testnet"
 
@@ -10405,6 +10418,10 @@ msgstr "Você sacou {quantity}"
 #: src/components/earn/earn-action-modal.tsx
 msgid "Withdrew entire {token} supply"
 msgstr "Você sacou todo o fornecimento de {token}"
+
+#: src/domain/trade/order-confirmation.ts
+msgid "Worst Price"
+msgstr "Pior preço"
 
 #: src/config/funding-comparison.ts
 msgid "Year"

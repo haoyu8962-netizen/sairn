@@ -1,11 +1,14 @@
 import { i18n, type MessageDescriptor } from "@lingui/core";
 import { msg, t } from "@lingui/core/macro";
-import { FALLBACK_VALUE_PLACEHOLDER } from "@/config/app";
+import { DEFAULT_QUOTE_TOKEN, FALLBACK_VALUE_PLACEHOLDER } from "@/config/app";
 import { type LimitTif, ORDER_TYPE_MESSAGES, type OrderType, SCALE_SKEW_MAX_DECIMALS } from "@/config/trade";
+import { TRADE_PANEL_LABELS } from "@/config/trade-panel-labels";
+import type { ForcedOrderReview } from "@/domain/trade/forced-order-review";
 import type { OrderFeeQuote } from "@/domain/trade/order-fee-quote";
-import { formatDuration, type NumberFormatters } from "@/lib/format";
+import { formatDuration, type NumberFormatters, shortenAddress } from "@/lib/format";
 import type { MarginMode } from "@/lib/trade/margin-mode";
-import { isPositive } from "@/lib/trade/numbers";
+import { isPositive, toNumber } from "@/lib/trade/numbers";
+import { formatOrderSummaryAmount } from "@/lib/trade/order-summary-units";
 import {
 	isScaleOrderType,
 	isTriggerOrderType,
@@ -62,6 +65,92 @@ export interface OrderConfirmationDraft {
 	liqPrice: number | null;
 	liqWarning: boolean;
 	slippagePercent: number;
+	/** The quote token of the market; read only by the forced review's order value row. */
+	quoteToken?: string;
+	/** The protocol price a market order may fill at worst; the forced review shows it and binds the submission to it. */
+	worstPrice?: string;
+}
+
+const FORCED_REVIEW_ACCOUNT_PREFIX_LENGTH = 6;
+const FORCED_REVIEW_ACCOUNT_SUFFIX_LENGTH = 4;
+
+/**
+ * The rows of a forced review (an AI draft the user did not type): market, action, size, order
+ * value, price and account come first so they fit a small phone without scrolling, then the
+ * ordinary order rows, leverage and margin mode, estimated fee, liquidation and the source.
+ */
+export function buildForcedOrderConfirmationRows(
+	draft: OrderConfirmationDraft,
+	review: ForcedOrderReview,
+	numberFormat: NumberFormatters,
+	translate: (message: MessageDescriptor) => string,
+	locale: string,
+): OrderConfirmationRow[] {
+	const tone: OrderConfirmationTone = draft.side === "buy" ? "up" : "down";
+	const marketKindLabel = translate(draft.marketKind === "spot" ? msg`Spot` : msg`Perp`);
+	return [
+		{ key: "market", label: translate(msg`Market`), value: `${draft.marketLabel} · ${marketKindLabel}` },
+		{ key: "action", label: translate(msg`Action`), value: getOrderConfirmationSideLabel(draft, translate), tone },
+		{ key: "size", label: translate(msg`Size`), value: getSizeValue(draft, numberFormat), tone },
+		{ key: "orderValue", label: translate(TRADE_PANEL_LABELS.orderValue), value: getOrderValue(draft, numberFormat) },
+		...getPriceRows(draft, numberFormat, translate, locale),
+		...getWorstPriceRows(draft, numberFormat, translate),
+		{ key: "account", label: translate(TRADE_PANEL_LABELS.account), value: getAccountValue(review, translate) },
+		...getOrderTypeRows(draft, translate),
+		...getTpSlRows(draft, numberFormat),
+		...getReduceOnlyRows(draft),
+		...getLeverageRows(draft, numberFormat, translate),
+		{
+			key: "fee",
+			label: translate(TRADE_PANEL_LABELS.estimatedFee),
+			value: numberFormat.formatUSD(draft.feeQuote.totalAmount, { compact: false }),
+		},
+		...getLiquidationRows(draft, numberFormat),
+		{ key: "source", label: translate(msg`Source`), value: translate(msg`AI draft`) },
+	];
+}
+
+function getOrderValue(draft: OrderConfirmationDraft, numberFormat: NumberFormatters): string {
+	if (!isPositive(draft.orderValue)) return FALLBACK_VALUE_PLACEHOLDER;
+	return formatOrderSummaryAmount(draft.orderValue, draft.quoteToken ?? DEFAULT_QUOTE_TOKEN, numberFormat);
+}
+
+function getWorstPriceRows(
+	draft: OrderConfirmationDraft,
+	numberFormat: NumberFormatters,
+	translate: (message: MessageDescriptor) => string,
+): OrderConfirmationRow[] {
+	if (draft.orderType !== "market") return [];
+	return [
+		{
+			key: "worstPrice",
+			label: translate(msg`Worst Price`),
+			value: formatEstimatedPrice(draft, toNumber(draft.worstPrice), numberFormat),
+		},
+	];
+}
+
+function getAccountValue(review: ForcedOrderReview, translate: (message: MessageDescriptor) => string): string {
+	const account = shortenAddress(
+		review.accountAddress,
+		FORCED_REVIEW_ACCOUNT_PREFIX_LENGTH,
+		FORCED_REVIEW_ACCOUNT_SUFFIX_LENGTH,
+	);
+	const network = translate(review.network === "Mainnet" ? msg`Mainnet` : msg`Testnet`);
+	return `${account} · ${network}`;
+}
+
+function getLeverageRows(
+	draft: OrderConfirmationDraft,
+	numberFormat: NumberFormatters,
+	translate: (message: MessageDescriptor) => string,
+): OrderConfirmationRow[] {
+	if (draft.marketKind !== "perp") return [];
+	const label = translate(TRADE_PANEL_LABELS.leverage);
+	if (!isPositive(draft.leverage)) return [{ key: "leverage", label, value: FALLBACK_VALUE_PLACEHOLDER }];
+	const leverage = numberFormat.formatNumber(draft.leverage, { maximumFractionDigits: 0 });
+	const marginMode = translate(draft.marginMode === "isolated" ? msg`Isolated` : TRADE_PANEL_LABELS.cross);
+	return [{ key: "leverage", label, value: `${leverage}x · ${marginMode}` }];
 }
 
 export function buildOrderConfirmationRows(

@@ -107,6 +107,31 @@
 
 回归：`order-submission-wiring.test.ts`（两个下单表单的锁在提交路径里、`disabled` 与 `canSubmit` 不含手势项）、`tests/mobile-trade-size-validation-a11y.test.tsx`（真实移动下单表单 + 真实滑杆指针事件）、`position-market-close-modal.test.tsx`、`position-market-close-display-commit.test.tsx`、`position-limit-close-modal.test.tsx`、`position-tpsl-modal.test.tsx`、`leverage-modal.test.tsx`、`margin-mode-modal.test.tsx`、`trading-action-button.test.tsx`。桌面下单表单没有渲染级的单元测试（仓库里只有源码契约与浏览器夹具覆盖它），它与移动端共用同一段 `canExecuteOrder()` 结构。
 
+## AI 草稿的强制确认（2026-12-17，默认不启用）
+
+Sairn for Agents 阶段 1 的 AI 草稿要经过下单确认框的强制模式；这是下单确认上**有意的例外**，普通确认框不变。现在还没有调用方传入它：`trade-panel.tsx` 与 `mobile-trade-view.tsx` 的 `handleSubmit(forced?)` 只在收到 `ForcedOrderSubmit` 时启用，草稿上下文由后续任务接入，功能开关关闭时不会出现。
+
+- **入口。** `useOrderConfirmation().requestSubmit(input, draft, { forcedReview, onSettled })`，`ForcedOrderReview = { network, accountAddress, source: "ai-draft" }`（`domain/trade/forced-order-review.ts`）。给了它就一定弹框：不读「不再显示」，不显示那个复选框，确认时也不写这个偏好。
+- **误触锁。** 弹出后 `FORCED_REVIEW_ACTIVATION_DELAY_MS`（1000 ms）内按确认没有反应：钩子的 `confirm()` 与按钮的 `isActivationLocked` 都检查。按钮名称不变，没有倒计时文案。它只防连点误触，不是安全控制。
+- **只认「可以下单」状态下的一次确认。** 强制确认给 `TradingActionButton` 传 `requireReadyConfirmation`：交易签名或 builder fee 还没就绪时按钮显示 Enable，点它只做授权，授权结束后弹框仍在，要再点一次确认才提交（普通确认框不传它，仍是点一次授权后接着提交）。按钮从未就绪变为就绪时调用 `onTradingReady`，即 `restartActivationLock()`，误触锁重新计 1 秒，所以按 Enable 时多出的连点不会落到换上来的买入或卖出按钮上。`confirm()` 还要求 `pendingRef.current === pending`：已关闭或已被新确认替换的那次确认，即使它的回调晚到也不提交。授权期间价格变差、账户或网络改变时，再次确认按下面各条失败关闭。
+- **多出的行。** 依次为市场（写明现货或永续）、操作、数量、订单金额、价格、最差成交价（市价单）、账户（地址前 6 后 4 位加网络），然后是原有的类型、止盈止损、只减仓行，再加杠杆与保证金模式（永续）、预估手续费（美元）、预估强平价和来源「AI 草稿」（`buildForcedOrderConfirmationRows`）。
+- **账户与网络。** 打开时和确认时都把 `forcedReview` 与 `useOrderSubmit().getSessionIdentity()`（实际用来提交的 `clientKey` 与 `env`）比较，不一致就按「订单条件在确认前发生变化」失败关闭，什么都不发送。
+- **杠杆与保证金模式（永续）。** 订单本身不带杠杆，交易所按账户在这个资产上的当前设置成交，所以强制确认显示的是交易所的实时设置，而不是表单里还没应用的杠杆草稿：`useAssetLeverage` 把 `activeAssetData` 订阅里的原值（`onChainLeverageSettings`，不含本地草稿、刚提交未回读的值和默认值）交给 `useOrderEntryData().liveMarginSettings`，附上订阅状态、接收时间和永续可用量的 20 秒时限。原值由 `readExactMarginSettings` 严格读取：模式必须正好是 `cross` 或 `isolated`，杠杆必须是正整数，否则两项都按未知处理，不会推断成全仓。打开时冻结成 `reviewedMarginSettings`（`getReviewedMarginSettings`；订阅不是 `success` 时两项都是未知，行里显示占位符），作为约束传进提交路径。`useOrderSubmit` 在确认后先比较一次，再作为这一笔请求自己的执行守卫交给 `useTrackedOrder`，在入队时和排队后签名前的 SDK 边界各比较一次（`isReviewedMarginSettingsCurrent`）：快照不是 `success`、超过时限、属于别的账户或市场、值缺失，或杠杆、模式与显示的不同，都不发送，报 `order-conditions-changed`，表单保留。TWAP 走同样的两次比较（`useTrackedTwapOrder` 的单笔执行守卫）。现货与普通确认不带这个约束，也不发下面的查询。
+- **点确认后再问一次交易所。** 订阅快照可能落后：本页或另一标签页刚改过杠杆，旧快照或迟到的中间快照仍显示 `success` 且没有过期。所以 `handleSubmit` 在本地比较通过之后、提交之前，向交易所发一次 `activeAssetData` 查询（最多等 5 秒，用点击时开始的 15 秒签名时限），答复必须属于同一账户和市场，杠杆与模式严格读取后与显示的相同（`matchesReviewedMarginSettings`），否则报 `order-conditions-changed`；查询失败报 `live-trading-data-unavailable`，都不发送。答复回来后再做一次本地比较，并确认会话没有换。
+- **本页的修改还没有结果时。** 查询只说明此刻的设置，说明不了一笔还在路上的修改。`lib/trade/leverage-change-tracker.ts` 在 React 之外按「网络 + 账户 + 市场」记录本页发出的修改，桌面与手机布局切换重新挂载也不会丢：修改在途时，以及已发出却没有明确答复后的 15 秒内（签名动作的有效期，ADR 0045；用单调时钟计，不受系统时间调整影响），设置一律按未知处理，确认框显示占位符，确认也不发送。交易所明确拒绝、或请求在发出前就被拦下时不用等。修改在等待查询答复或排队期间开始并且已经成功时，它不再是未决，但旧答复和旧快照都不能作数：点确认时记下本页发出过的修改次数（`getLeverageChangeCount`），答复回来后和签名前次数变了就不发送。
+- **仍然存在的空隙。** 交易所没有「杠杆必须等于某值才成交」的下单条件，所以另一标签页、另一台设备在查询答复之后、订单到达之前改杠杆，本页只能靠订阅更新拦截，拦不住就会按新设置成交。关闭「交易延迟保护」后动作不带有效期，没有答复的修改理论上可能 15 秒之后才生效；那时只有查询和订阅能发现它。
+- **最差成交价（第 3 条的界）。** 显示值是打开时用当时的参考价和冻结的滑点算出的 FrontendMarket 价格（`getForcedReviewWorstPrice`，即 `getFrontendMarketOrderPrice` 的协议取整结果），同一个字符串作为 `worstPriceLimit` 传进提交路径。确认时按实时参考价和冻结的滑点重算协议价格，比显示值更差（买单更高、卖单更低）就不发送（`isWorseThanWorstPriceLimit`），报 `order-conditions-changed`，表单保留；不更差就照常发送重算出的价格，不会被改写成显示值。参考价不变时，显示值、提交约束和交易所收到的价格是同一个字符串。
+- **这个价格约束保证什么。** 它是交易所收到的 FrontendMarket 限价，也就是每单位成交价的界，不是成交金额的界，两个方向含义不同：
+  - **买入**：每单位成交价不高于最差成交价，数量固定，所以「数量 × 最差成交价」是这笔买单的支出上限（不含手续费）。
+  - **卖出**：每单位成交价不低于最差成交价，这是成交价的下限；「数量 × 最差成交价」是全部成交时到手金额的下限，成交金额本身没有上限（成交价更好时收到更多）。
+  - **部分成交**：FrontendMarket 是立即成交、剩余撤销的单，可能只成交一部分。约束对已成交的部分逐单位成立；买入的实际支出、卖出的实际到手都按实际成交数量计，可能小于上面的上限或下限。
+  - **预计金额与实际金额**：确认框里的「订单金额」是打开时用参考价估算的值，不是约束；实际成交金额以交易所的成交回报为准，买入不超过数量 × 最差成交价，卖出在全部成交时不低于它。
+- **按金额起草的市价单。** 数量在打开时冻结（`sizeForOrder`），确认后不会因价格变化而重算，所以发出的数量就是显示的数量；显示的订单金额只是估算，按上一条理解。
+- **草稿编号。** `OrderSubmitInput.clientOrderId` 只写到开仓单上，止盈止损子单仍是随机编号；Scale 与 TWAP 忽略它。
+- **结果。** `useOrderSubmit().handleSubmit` 返回 `{ handedOff }`，表示这笔是否已经交到签名并发送订单的 SDK 调用。只有确定没有走到那一步时才是 `false`：草稿已过期、计划校验失败、Scale 金额、最差成交价或杠杆与保证金模式越界、执行守卫拒绝（例如滑点设置收紧后）、签名时限已过、没有活动账户、资产锁不可用或协调失败、订单编号格式错误、被重复单检查拦下。判断不靠错误文案：`useExchange` 新增可选的 `onRequestStart`，在所有守卫通过之后、SDK 调用之前同步调用一次（监听者抛错不影响请求，不传时行为不变）；`useTrackedOrder` 把它按这一笔请求的 `orders` 数组转给提交方，`handleSubmit` 只在它被调用后把出错的提交报为 `true`。请求已经开始之后一律为 `true`，包括交易所明确拒绝（这笔已交给交易所，被拒由通知报告）、部分成交、结果不明转入对账和发出后的超时。TWAP 用同一个通知判断：协调锁被占用、已有待处理的 TWAP、状态不可用或守卫拒绝时为 `false`，SDK 调用开始之后为 `true`。通知与错误文案不变。`onSettled` 在提交结束、或打开与确认时被拦下时各调用一次；用户关闭确认框时不调用。
+- **回归。** `order-confirmation-forced-review.test.tsx` 渲染真实确认框和真实 `TradingActionButton`（真实 `useTradingGuard`，只替换交易状态与授权两个边界），走真实 `useOrderConfirmation` → `useOrderSubmit` → `useTrackedOrder` → `useExchange` 路径到被替换的 SDK，核对：显示的数量与最差成交价等于发出的 `s` 与 `p`；草稿编号只在开仓单上；价格变差时零发送、变好时照常发送且不比显示值差；一秒内的点击无效；关闭按钮与 Esc 不发送；弹框期间换账户或网络失败关闭；改滑点设置或「不再显示」不影响这次确认；连点只提交一次；杠杆或模式在点确认前改变、快照缺失、过期、属于别的账户或市场、在排队等锁期间改变时都不发送，现货和普通确认不受影响；交易所的答复与显示的不同、缺模式、属于别的账户或市场、查询失败、答复超过签名时限、等待答复时会话结束或本页又发出修改，都不发送；接上真实 `useAssetLeverage` 时，修改在途、没有明确答复、修改成功但订阅还是旧值、连续两次修改后迟到的中间快照（100 毫秒和 16 秒）都不发送，模式或杠杆缺失、未知时按未知处理；TWAP 在排队等锁期间设置改变时不发送；缺 builder fee 或缺 Agent 时点 Enable 只授权，授权后要等新的 1 秒再点一次确认，授权期间关闭弹框、价格变差或换账户都不发送，过期或被替换的确认回调不提交，普通确认框授权后仍自动提交；`handedOff` 在守卫拒绝、资产锁不可用、签名时限已过、编号格式错误时为 `false`，在发出后失败和交易所明确拒绝时为 `true`。`order-submission-wiring.test.ts` 钉住两个面板的接线。浏览器读数 `tests/browser/forced-order-review.pw.ts`（`pnpm --dir apps/terminal test:browser:locale-dialogs` 的一部分，Chromium，夹具渲染真实 `OrderConfirmationModal`）：14 种语言、深色主题，在 320×568、390×844 和 1440×900 下，永续市价单的前 7 行（市场到账户）和现货限价单的前 6 行都完整处在行列表和窗口内，列表未滚动，确认按钮在窗口内。没有测浅色主题、横屏和系统字号放大。
+- **没有覆盖。** 草稿上下文、提示行、自动弹出和「草稿结束前一直强制确认」由后续任务实现；本节只提供能力。
+
 ## 审查清单
 
 审查或新增一个确认面时逐条回答：
@@ -138,7 +163,8 @@ pnpm --dir apps/terminal exec vitest run \
   src/lib/tests/position-reverse-confirmation-controller.test.tsx \
   src/lib/tests/position-reverse.test.ts \
   src/lib/tests/owner-scoped-selection.test.tsx \
-  src/lib/tests/trading-action-button-label-contract.test.ts
+  src/lib/tests/trading-action-button-label-contract.test.ts \
+  src/lib/tests/order-confirmation-forced-review.test.tsx
 ```
 
 ## 持仓弹窗会话的生命周期补充（2026-12-03）

@@ -3,6 +3,7 @@ import { useRef } from "react";
 import { SIDE_LABELS } from "@/config/trade-panel-labels";
 import type { SideLabels } from "@/config/ui-text";
 import { getSpotAvailableValue, getSpotBalance, hasAccountFunds } from "@/domain/trade/balances";
+import type { LiveMarginSettings } from "@/domain/trade/forced-order-review";
 import { getMarketOpenInterestCapStatus } from "@/domain/trade/open-interest-cap";
 import {
 	type AssetAvailabilityStatus,
@@ -36,6 +37,8 @@ interface OrderEntryData extends OrderEntryDerived {
 	availabilityReceivedAt: number | undefined;
 	availabilityMaxAgeMs: number;
 	executionAvailability: EntryOrderExecutionAvailability;
+	/** The exchange's live leverage and margin mode; a forced review binds its submission to them. */
+	liveMarginSettings: LiveMarginSettings;
 	isAvailabilityLoading: boolean;
 	isAvailabilityBlocked: boolean;
 	isBalanceAvailabilityBlocked: boolean;
@@ -163,6 +166,7 @@ export function useOrderEntryData({
 		allowsIsolatedMarginRemoval,
 		subscriptionStatus,
 		subscriptionReceivedAt,
+		onChainLeverageSettings,
 	} = useAssetLeverage(layout);
 
 	const conversionPrice = getConversionPrice(markPx, limitPx);
@@ -336,6 +340,12 @@ export function useOrderEntryData({
 		availabilityReceivedAt,
 		availabilityMaxAgeMs,
 		executionAvailability,
+		liveMarginSettings: {
+			...onChainLeverageSettings,
+			status: subscriptionStatus,
+			receivedAt: subscriptionReceivedAt,
+			maxAgeMs: availabilityMaxAgeMs,
+		},
 		isAvailabilityLoading,
 		isAvailabilityBlocked: isAvailabilityBlocked || derived.reduceOnlyCapacity.status === "unavailable",
 		isBalanceAvailabilityBlocked: isAvailabilityBlocked,

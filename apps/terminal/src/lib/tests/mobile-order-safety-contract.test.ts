@@ -149,8 +149,8 @@ describe("mobile order safety contract", () => {
 		);
 
 		const disconnectedGuard = mobileTradeView.replace(
-			"useOrderConfirmation({ execute: executeSubmit, canExecute: canExecuteOrder })",
-			"useOrderConfirmation({ execute: executeSubmit })",
+			"canExecute: canExecuteOrder,\n\t\tgetReviewIdentity",
+			"getReviewIdentity",
 		);
 		expect(disconnectedGuard).not.toBe(mobileTradeView);
 		expect(() => verifyMobileTwapTriggerDirectionContract(disconnectedGuard)).toThrow(
