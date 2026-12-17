@@ -490,6 +490,7 @@ msgstr "アカウント単位のエージェント承認"
 #: src/components/staking/staking-view.tsx
 #: src/components/trade/positions/account-transfers-tab.tsx
 #: src/domain/trade/order-confirmation.ts
+#: src/domain/trade/order-confirmation.ts
 #: src/hooks/trade/use-account-ledger-csv.ts
 msgid "Action"
 msgstr "操作"
@@ -633,6 +634,10 @@ msgstr "エージェント/API ウォレットのアドレスでは CCTP 入金�
 #: src/components/trade/chart/token-selector-content.tsx
 msgid "AI"
 msgstr "AI"
+
+#: src/domain/trade/order-confirmation.ts
+msgid "AI draft"
+msgstr "AI の下書き"
 
 #: src/components/agents/agents-unavailable-view.tsx
 #: src/components/agents/agents-view.tsx
@@ -4099,6 +4104,7 @@ msgstr "IOC（即時約定またはキャンセル）"
 #: src/components/trade/tradebox/margin-mode-modal.tsx
 #: src/components/trade/tradebox/margin-mode-modal.tsx
 #: src/components/trade/tradebox/trade-header.tsx
+#: src/domain/trade/order-confirmation.ts
 msgid "Isolated"
 msgstr "分離"
 
@@ -4547,6 +4553,7 @@ msgstr "LTV"
 
 #: src/components/funds-action/funds-action-recovery-host.tsx
 #: src/components/trade/components/global-settings-modal.tsx
+#: src/domain/trade/order-confirmation.ts
 msgid "Mainnet"
 msgstr "メインネット"
 
@@ -4668,6 +4675,7 @@ msgstr "マーク価格：証拠金の計算、未実現損益、清算、TP/SL 
 #: src/components/trade/positions/twap-fill-history-table.tsx
 #: src/components/trade/positions/twap-history-table.tsx
 #: src/config/funding-comparison.ts
+#: src/domain/trade/order-confirmation.ts
 msgid "Market"
 msgstr "市場"
 
@@ -5948,6 +5956,7 @@ msgstr "永続的なステーキングリンク"
 #: src/components/trade/components/market-asset-info.tsx
 #: src/components/trade/positions/transfer-modal.tsx
 #: src/components/trade/positions/transfer-modal.tsx
+#: src/domain/trade/order-confirmation.ts
 msgid "Perp"
 msgstr "無期限先物"
 
@@ -7652,6 +7661,7 @@ msgstr "データポイントは 1 件（<0>{latestValue}</0>）のみです。"
 #: src/components/trade/tradebox/order-toast.tsx
 #: src/config/trade-panel-labels.ts
 #: src/domain/trade/order-confirmation.ts
+#: src/domain/trade/order-confirmation.ts
 #: src/hooks/trade/use-twap-fill-history-csv.ts
 msgid "Size"
 msgstr "数量"
@@ -7849,6 +7859,7 @@ msgstr "{sortLabel} の降順で並べ替え済み"
 #: src/components/trade/tradebox/bridge/confirmation-screen.tsx
 #: src/components/trade/tradebox/bridge/executing-screen.tsx
 #: src/components/trade/tradebox/bridge/success-screen.tsx
+#: src/domain/trade/order-confirmation.ts
 #: src/hooks/trade/use-account-ledger-csv.ts
 msgid "Source"
 msgstr "送信元"
@@ -7867,6 +7878,7 @@ msgstr "送信元"
 #: src/components/trade/positions/transfer-modal.tsx
 #: src/components/trade/positions/transfer-modal.tsx
 #: src/config/account-ledger.ts
+#: src/domain/trade/order-confirmation.ts
 msgid "Spot"
 msgstr "現物"
 
@@ -8484,6 +8496,7 @@ msgstr "利用規約、プライバシーポリシー、Cookie ポリシー"
 #: src/components/trade/components/global-settings-modal.tsx
 #: src/components/trade/positions/position-pnl-share-modal.tsx
 #: src/components/trade/positions/position-pnl-share-modal.tsx
+#: src/domain/trade/order-confirmation.ts
 msgid "Testnet"
 msgstr "テストネット"
 
@@ -10772,6 +10785,10 @@ msgstr "{quantity} を引き出しました"
 #: src/components/earn/earn-action-modal.tsx
 msgid "Withdrew entire {token} supply"
 msgstr "{token} の預入全額を引き出しました"
+
+#: src/domain/trade/order-confirmation.ts
+msgid "Worst Price"
+msgstr "最悪約定価格"
 
 #: src/config/funding-comparison.ts
 msgid "Year"

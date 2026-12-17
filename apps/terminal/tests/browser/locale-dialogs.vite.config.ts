@@ -10,7 +10,7 @@ export default mergeConfig(
 	{ ...shared, resolve: undefined, optimizeDeps: undefined },
 	{
 		cacheDir: fileURLToPath(new URL("../../node_modules/.vite-locale-dialogs", import.meta.url)),
-		optimizeDeps: { entries: ["locale-dialogs.html"] },
+		optimizeDeps: { entries: ["locale-dialogs.html", "forced-order-review.html"] },
 		resolve: {
 			dedupe: ["react", "react-dom"],
 			alias: [

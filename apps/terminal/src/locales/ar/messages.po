@@ -538,6 +538,7 @@ msgstr "تفويض الوكيل على مستوى الحساب"
 #: src/components/staking/staking-view.tsx
 #: src/components/trade/positions/account-transfers-tab.tsx
 #: src/domain/trade/order-confirmation.ts
+#: src/domain/trade/order-confirmation.ts
 #: src/hooks/trade/use-account-ledger-csv.ts
 msgid "Action"
 msgstr "الإجراء"
@@ -693,6 +694,10 @@ msgstr "لا يمكن لعناوين محافظ Agent/API تلقي إيداعا�
 #: src/components/trade/chart/token-selector-content.tsx
 msgid "AI"
 msgstr "AI"
+
+#: src/domain/trade/order-confirmation.ts
+msgid "AI draft"
+msgstr "مسودة من الذكاء الاصطناعي"
 
 #: src/components/agents/agents-unavailable-view.tsx
 #: src/components/agents/agents-view.tsx
@@ -4539,6 +4544,7 @@ msgstr "IOC (تنفيذ فوري أو إلغاء)"
 #: src/components/trade/tradebox/margin-mode-modal.tsx
 #: src/components/trade/tradebox/margin-mode-modal.tsx
 #: src/components/trade/tradebox/trade-header.tsx
+#: src/domain/trade/order-confirmation.ts
 msgid "Isolated"
 msgstr "معزول"
 
@@ -5070,6 +5076,7 @@ msgstr "LTV"
 
 #: src/components/funds-action/funds-action-recovery-host.tsx
 #: src/components/trade/components/global-settings-modal.tsx
+#: src/domain/trade/order-confirmation.ts
 msgid "Mainnet"
 msgstr "الشبكة الرئيسية"
 
@@ -5199,6 +5206,7 @@ msgstr "سعر العلامة: يُستخدم لحسابات الهامش، وا
 #: src/components/trade/positions/twap-fill-history-table.tsx
 #: src/components/trade/positions/twap-history-table.tsx
 #: src/config/funding-comparison.ts
+#: src/domain/trade/order-confirmation.ts
 msgid "Market"
 msgstr "السوق"
 
@@ -6609,6 +6617,7 @@ msgstr "رابط تخزين دائم"
 #: src/components/trade/components/market-asset-info.tsx
 #: src/components/trade/positions/transfer-modal.tsx
 #: src/components/trade/positions/transfer-modal.tsx
+#: src/domain/trade/order-confirmation.ts
 msgid "Perp"
 msgstr "Perp"
 
@@ -8504,6 +8513,7 @@ msgstr "نقطة بيانات واحدة عند <0>{latestValue}</0>."
 #: src/components/trade/tradebox/order-toast.tsx
 #: src/config/trade-panel-labels.ts
 #: src/domain/trade/order-confirmation.ts
+#: src/domain/trade/order-confirmation.ts
 #: src/hooks/trade/use-twap-fill-history-csv.ts
 msgid "Size"
 msgstr "الحجم"
@@ -8705,6 +8715,7 @@ msgstr "مرتب حسب {sortLabel}، تنازليًا"
 #: src/components/trade/tradebox/bridge/confirmation-screen.tsx
 #: src/components/trade/tradebox/bridge/executing-screen.tsx
 #: src/components/trade/tradebox/bridge/success-screen.tsx
+#: src/domain/trade/order-confirmation.ts
 #: src/hooks/trade/use-account-ledger-csv.ts
 msgid "Source"
 msgstr "المصدر"
@@ -8723,6 +8734,7 @@ msgstr "المصدر"
 #: src/components/trade/positions/transfer-modal.tsx
 #: src/components/trade/positions/transfer-modal.tsx
 #: src/config/account-ledger.ts
+#: src/domain/trade/order-confirmation.ts
 msgid "Spot"
 msgstr "فوري"
 
@@ -9393,6 +9405,7 @@ msgstr "شروط الاستخدام وسياسة الخصوصية وسياسة �
 #: src/components/trade/components/global-settings-modal.tsx
 #: src/components/trade/positions/position-pnl-share-modal.tsx
 #: src/components/trade/positions/position-pnl-share-modal.tsx
+#: src/domain/trade/order-confirmation.ts
 msgid "Testnet"
 msgstr "Testnet"
 
@@ -12028,6 +12041,10 @@ msgstr "تم سحب {quantity}"
 #: src/components/earn/earn-action-modal.tsx
 msgid "Withdrew entire {token} supply"
 msgstr "تم سحب كامل إيداعك من {token}"
+
+#: src/domain/trade/order-confirmation.ts
+msgid "Worst Price"
+msgstr "أسوأ سعر"
 
 #: src/config/funding-comparison.ts
 msgid "Year"

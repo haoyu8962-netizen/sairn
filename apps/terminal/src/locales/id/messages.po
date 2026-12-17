@@ -482,6 +482,7 @@ msgstr "Persetujuan Agent tingkat akun"
 #: src/components/staking/staking-view.tsx
 #: src/components/trade/positions/account-transfers-tab.tsx
 #: src/domain/trade/order-confirmation.ts
+#: src/domain/trade/order-confirmation.ts
 #: src/hooks/trade/use-account-ledger-csv.ts
 msgid "Action"
 msgstr "Tindakan"
@@ -625,6 +626,10 @@ msgstr "Alamat dompet Agent/API tidak dapat menerima deposit CCTP. Hubungkan aku
 #: src/components/trade/chart/token-selector-content.tsx
 msgid "AI"
 msgstr "AI"
+
+#: src/domain/trade/order-confirmation.ts
+msgid "AI draft"
+msgstr "Draf AI"
 
 #: src/components/agents/agents-unavailable-view.tsx
 #: src/components/agents/agents-view.tsx
@@ -4030,6 +4035,7 @@ msgstr "IOC (Segera terisi atau batalkan)"
 #: src/components/trade/tradebox/margin-mode-modal.tsx
 #: src/components/trade/tradebox/margin-mode-modal.tsx
 #: src/components/trade/tradebox/trade-header.tsx
+#: src/domain/trade/order-confirmation.ts
 msgid "Isolated"
 msgstr "Isolated"
 
@@ -4474,6 +4480,7 @@ msgstr "LTV"
 
 #: src/components/funds-action/funds-action-recovery-host.tsx
 #: src/components/trade/components/global-settings-modal.tsx
+#: src/domain/trade/order-confirmation.ts
 msgid "Mainnet"
 msgstr "Mainnet"
 
@@ -4587,6 +4594,7 @@ msgstr "Harga mark: digunakan untuk perhitungan margin, PNL belum terealisasi, l
 #: src/components/trade/positions/twap-fill-history-table.tsx
 #: src/components/trade/positions/twap-history-table.tsx
 #: src/config/funding-comparison.ts
+#: src/domain/trade/order-confirmation.ts
 msgid "Market"
 msgstr "Pasar"
 
@@ -5845,6 +5853,7 @@ msgstr "Tautan staking permanen"
 #: src/components/trade/components/market-asset-info.tsx
 #: src/components/trade/positions/transfer-modal.tsx
 #: src/components/trade/positions/transfer-modal.tsx
+#: src/domain/trade/order-confirmation.ts
 msgid "Perp"
 msgstr "Perp"
 
@@ -7501,6 +7510,7 @@ msgstr "Satu titik data pada <0>{latestValue}</0>."
 #: src/components/trade/tradebox/order-toast.tsx
 #: src/config/trade-panel-labels.ts
 #: src/domain/trade/order-confirmation.ts
+#: src/domain/trade/order-confirmation.ts
 #: src/hooks/trade/use-twap-fill-history-csv.ts
 msgid "Size"
 msgstr "Ukuran"
@@ -7698,6 +7708,7 @@ msgstr "Diurutkan berdasarkan {sortLabel}, menurun"
 #: src/components/trade/tradebox/bridge/confirmation-screen.tsx
 #: src/components/trade/tradebox/bridge/executing-screen.tsx
 #: src/components/trade/tradebox/bridge/success-screen.tsx
+#: src/domain/trade/order-confirmation.ts
 #: src/hooks/trade/use-account-ledger-csv.ts
 msgid "Source"
 msgstr "Sumber"
@@ -7716,6 +7727,7 @@ msgstr "Sumber"
 #: src/components/trade/positions/transfer-modal.tsx
 #: src/components/trade/positions/transfer-modal.tsx
 #: src/config/account-ledger.ts
+#: src/domain/trade/order-confirmation.ts
 msgid "Spot"
 msgstr "Spot"
 
@@ -8321,6 +8333,7 @@ msgstr "Ketentuan Penggunaan, Kebijakan Privasi, dan Kebijakan Cookie"
 #: src/components/trade/components/global-settings-modal.tsx
 #: src/components/trade/positions/position-pnl-share-modal.tsx
 #: src/components/trade/positions/position-pnl-share-modal.tsx
+#: src/domain/trade/order-confirmation.ts
 msgid "Testnet"
 msgstr "Testnet"
 
@@ -10545,6 +10558,10 @@ msgstr "{quantity} telah ditarik"
 #: src/components/earn/earn-action-modal.tsx
 msgid "Withdrew entire {token} supply"
 msgstr "Seluruh suplai {token} telah ditarik"
+
+#: src/domain/trade/order-confirmation.ts
+msgid "Worst Price"
+msgstr "Harga terburuk"
 
 #: src/config/funding-comparison.ts
 msgid "Year"

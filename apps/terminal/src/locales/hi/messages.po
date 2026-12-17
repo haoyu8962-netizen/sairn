@@ -538,6 +538,7 @@ msgstr "खाता-स्तरीय Agent स्वीकृति"
 #: src/components/staking/staking-view.tsx
 #: src/components/trade/positions/account-transfers-tab.tsx
 #: src/domain/trade/order-confirmation.ts
+#: src/domain/trade/order-confirmation.ts
 #: src/hooks/trade/use-account-ledger-csv.ts
 msgid "Action"
 msgstr "कार्रवाई"
@@ -693,6 +694,10 @@ msgstr "Agent/API वॉलेट पतों पर CCTP जमा प्र�
 #: src/components/trade/chart/token-selector-content.tsx
 msgid "AI"
 msgstr "AI"
+
+#: src/domain/trade/order-confirmation.ts
+msgid "AI draft"
+msgstr "AI ड्राफ़्ट"
 
 #: src/components/agents/agents-unavailable-view.tsx
 #: src/components/agents/agents-view.tsx
@@ -4539,6 +4544,7 @@ msgstr "IOC (Immediate Or Cancel)"
 #: src/components/trade/tradebox/margin-mode-modal.tsx
 #: src/components/trade/tradebox/margin-mode-modal.tsx
 #: src/components/trade/tradebox/trade-header.tsx
+#: src/domain/trade/order-confirmation.ts
 msgid "Isolated"
 msgstr "आइसोलेटेड"
 
@@ -5070,6 +5076,7 @@ msgstr "LTV"
 
 #: src/components/funds-action/funds-action-recovery-host.tsx
 #: src/components/trade/components/global-settings-modal.tsx
+#: src/domain/trade/order-confirmation.ts
 msgid "Mainnet"
 msgstr "Mainnet"
 
@@ -5199,6 +5206,7 @@ msgstr "मार्क प्राइस: मार्जिन गणना, 
 #: src/components/trade/positions/twap-fill-history-table.tsx
 #: src/components/trade/positions/twap-history-table.tsx
 #: src/config/funding-comparison.ts
+#: src/domain/trade/order-confirmation.ts
 msgid "Market"
 msgstr "बाज़ार"
 
@@ -6609,6 +6617,7 @@ msgstr "स्थायी स्टेकिंग लिंक"
 #: src/components/trade/components/market-asset-info.tsx
 #: src/components/trade/positions/transfer-modal.tsx
 #: src/components/trade/positions/transfer-modal.tsx
+#: src/domain/trade/order-confirmation.ts
 msgid "Perp"
 msgstr "Perp"
 
@@ -8504,6 +8513,7 @@ msgstr "<0>{latestValue}</0> पर एकल डेटा बिंदु।"
 #: src/components/trade/tradebox/order-toast.tsx
 #: src/config/trade-panel-labels.ts
 #: src/domain/trade/order-confirmation.ts
+#: src/domain/trade/order-confirmation.ts
 #: src/hooks/trade/use-twap-fill-history-csv.ts
 msgid "Size"
 msgstr "आकार"
@@ -8705,6 +8715,7 @@ msgstr "{sortLabel} के अनुसार अवरोही क्रम �
 #: src/components/trade/tradebox/bridge/confirmation-screen.tsx
 #: src/components/trade/tradebox/bridge/executing-screen.tsx
 #: src/components/trade/tradebox/bridge/success-screen.tsx
+#: src/domain/trade/order-confirmation.ts
 #: src/hooks/trade/use-account-ledger-csv.ts
 msgid "Source"
 msgstr "स्रोत"
@@ -8723,6 +8734,7 @@ msgstr "स्रोत"
 #: src/components/trade/positions/transfer-modal.tsx
 #: src/components/trade/positions/transfer-modal.tsx
 #: src/config/account-ledger.ts
+#: src/domain/trade/order-confirmation.ts
 msgid "Spot"
 msgstr "स्पॉट"
 
@@ -9393,6 +9405,7 @@ msgstr "उपयोग की शर्तें, गोपनीयता न�
 #: src/components/trade/components/global-settings-modal.tsx
 #: src/components/trade/positions/position-pnl-share-modal.tsx
 #: src/components/trade/positions/position-pnl-share-modal.tsx
+#: src/domain/trade/order-confirmation.ts
 msgid "Testnet"
 msgstr "Testnet"
 
@@ -12028,6 +12041,10 @@ msgstr "{quantity} निकाला गया"
 #: src/components/earn/earn-action-modal.tsx
 msgid "Withdrew entire {token} supply"
 msgstr "पूरी {token} सप्लाई निकाली गई"
+
+#: src/domain/trade/order-confirmation.ts
+msgid "Worst Price"
+msgstr "सबसे खराब कीमत"
 
 #: src/config/funding-comparison.ts
 msgid "Year"

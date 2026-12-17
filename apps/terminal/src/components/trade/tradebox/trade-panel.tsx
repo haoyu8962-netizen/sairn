@@ -10,6 +10,11 @@ import { TRADE_PANEL_LABELS } from "@/config/trade-panel-labels";
 import { getPositionDex } from "@/domain/market";
 import { getBuilderPerpSwapTargetToken } from "@/domain/trade/collateral-acquisition";
 import { getFundsAvailabilityNotice } from "@/domain/trade/data-presentation";
+import {
+	type ForcedOrderSubmit,
+	getForcedReviewWorstPrice,
+	getReviewedMarginSettings,
+} from "@/domain/trade/forced-order-review";
 import { isLiveMarkPriceReady } from "@/domain/trade/market-price";
 import {
 	assertEntryOrderExecutionAllowed,
@@ -217,6 +222,7 @@ export function TradePanel() {
 		availabilityReceivedAt,
 		availabilityMaxAgeMs,
 		executionAvailability,
+		liveMarginSettings,
 		isSpotMarket,
 		baseToken,
 		quoteToken,
@@ -299,6 +305,8 @@ export function TradePanel() {
 		slippageBps,
 		openInterestCapped: isOpenInterestCapped,
 	};
+	const liveMarginSettingsRef = useRef(liveMarginSettings);
+	liveMarginSettingsRef.current = liveMarginSettings;
 	const executionGuard = useCallback(
 		(params: Parameters<typeof assertEntryOrderExecutionAllowed>[0]) =>
 			assertEntryOrderExecutionAllowed(params, orderExecutionStateRef.current),
@@ -317,8 +325,14 @@ export function TradePanel() {
 		captureDraftResetToken,
 		isDraftResetTokenCurrent,
 		handleSubmit: submitOrder,
+		getSessionIdentity,
 		isSubmitting,
-	} = useOrderSubmit({ executionGuard, twapExecutionGuard, getPositionSize: getLivePositionSize });
+	} = useOrderSubmit({
+		executionGuard,
+		twapExecutionGuard,
+		getPositionSize: getLivePositionSize,
+		getMarginSettings: () => liveMarginSettingsRef.current,
+	});
 	const accountModeControl = useAccountAbstractionControl(accountAbstraction);
 
 	useEffect(() => {
@@ -582,10 +596,14 @@ export function TradePanel() {
 	}
 
 	async function submitWithLivePrices(input: OrderSubmitDraftInput) {
-		await submitOrder({ ...input, price, executionReferencePx, markPx });
+		return await submitOrder({ ...input, price, executionReferencePx, markPx });
 	}
 
-	const confirmation = useOrderConfirmation({ execute: submitWithLivePrices, canExecute: canExecuteOrder });
+	const confirmation = useOrderConfirmation({
+		execute: submitWithLivePrices,
+		canExecute: canExecuteOrder,
+		getReviewIdentity: getSessionIdentity,
+	});
 	const displayedConfirmation = useLingeringValue(confirmation.pending, ORDER_CONFIRMATION_EXIT_MS);
 
 	function handleSizeModeToggle() {
@@ -662,13 +680,25 @@ export function TradePanel() {
 			: t`Failed to enable trading`;
 	}
 
-	async function handleSubmit() {
+	async function handleSubmit(forced?: ForcedOrderSubmit) {
 		if (isSubmitting || !canExecuteOrder()) return;
 		if (!market || !baseToken || typeof market.assetId !== "number") return;
 
 		const draftResetToken = captureDraftResetToken();
 		if (!draftResetToken) return;
 
+		const worstPrice = forced
+			? getForcedReviewWorstPrice({
+					assetId: market.assetId,
+					side,
+					orderType,
+					szDecimals: market.szDecimals ?? 0,
+					referencePx: executionReferencePx,
+					slippageBps,
+				})
+			: undefined;
+		const reviewedMarginSettings =
+			forced && market.kind !== "spot" ? getReviewedMarginSettings(liveMarginSettings) : undefined;
 		const draft: OrderConfirmationDraft = {
 			assetId: market.assetId,
 			marketLabel: market.pairName ?? market.name,
@@ -704,7 +734,13 @@ export function TradePanel() {
 			liqPrice,
 			liqWarning,
 			slippagePercent,
+			...(forced && { quoteToken, worstPrice }),
+			...(reviewedMarginSettings && {
+				leverage: reviewedMarginSettings.leverage ?? 0,
+				marginMode: reviewedMarginSettings.marginMode ?? marginMode,
+			}),
 		};
+		const forcedRequestOptions = forced ? [{ forcedReview: forced.review, onSettled: forced.onSettled }] : [];
 
 		await confirmation.requestSubmit(
 			{
@@ -747,8 +783,12 @@ export function TradePanel() {
 				twapOrder,
 				scaleOrder,
 				triggerOrder,
+				...(forced && { clientOrderId: forced.clientOrderId }),
+				...(reviewedMarginSettings && { reviewedMarginSettings }),
+				...(forced && orderType === "market" && { worstPriceLimit: worstPrice ?? "" }),
 			},
 			draft,
+			...forcedRequestOptions,
 		);
 	}
 
@@ -972,6 +1012,9 @@ export function TradePanel() {
 							onDontShowAgainChange={confirmation.setDontShowAgain}
 							onConfirm={confirmation.confirm}
 							onOpenChange={confirmation.cancel}
+							forcedReview={displayedConfirmation.forcedReview}
+							isActivationLocked={confirmation.isActivationLocked}
+							onTradingReady={confirmation.restartActivationLock}
 						/>
 					)}
 					{activeModal === "wallet" && (

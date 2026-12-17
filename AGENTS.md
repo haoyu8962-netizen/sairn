@@ -549,6 +549,8 @@ pnpm --dir apps/terminal exec vitest run \
   src/lib/tests/mobile-position-card-focus-return.test.tsx \
   src/lib/tests/order-confirmation-gate.test.tsx \
   src/lib/tests/order-confirmation-modal.test.tsx \
+  src/lib/tests/order-confirmation-forced-review.test.tsx \
+  src/lib/tests/leverage-change-tracker.test.ts \
   src/lib/tests/position-isolated-margin-modal.test.tsx \
   src/lib/tests/cancel-all-orders-modal.test.tsx \
   src/lib/tests/desktop-orders-cancel-all.test.tsx \

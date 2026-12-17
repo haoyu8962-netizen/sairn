@@ -1,17 +1,38 @@
 import { t } from "@lingui/core/macro";
 import { useRef, useState } from "react";
 import { toast } from "sonner";
+import {
+	FORCED_REVIEW_ACTIVATION_DELAY_MS,
+	type ForcedOrderReview,
+	matchesForcedReviewIdentity,
+	type OrderReviewIdentity,
+} from "@/domain/trade/forced-order-review";
 import type { OrderConfirmationDraft } from "@/domain/trade/order-confirmation";
 import { getSkipOrderConfirmation, useGlobalSettingsActions } from "@/stores/use-global-settings-store";
+import type { OrderSubmitOutcome } from "./use-order-submit";
 
 export interface PendingOrderConfirmation<T> {
 	input: T;
 	draft: OrderConfirmationDraft;
+	forcedReview?: ForcedOrderReview;
+}
+
+export interface OrderSubmitRequestOptions {
+	forcedReview?: ForcedOrderReview;
+	/**
+	 * Called once when the request ends without the user dismissing the review: after the
+	 * submission settles, or with `handedOff: false` when a gate rejects it at the request or at
+	 * the confirming press.
+	 */
+	onSettled?: (outcome: OrderSubmitOutcome) => void;
 }
 
 export interface UseOrderConfirmationOptions<T> {
-	execute: (input: T) => Promise<void>;
+	/** Resolves to an `OrderSubmitOutcome` when the submitter reports one; anything else counts as handed off. */
+	execute: (input: T) => Promise<unknown>;
 	canExecute: (input: T) => boolean;
+	/** The account and network the submission would use now; a forced review fails closed without it. */
+	getReviewIdentity?: () => OrderReviewIdentity | null;
 }
 
 export interface UseOrderConfirmationResult<T> {
@@ -19,9 +40,15 @@ export interface UseOrderConfirmationResult<T> {
 	isConfirming: boolean;
 	dontShowAgain: boolean;
 	setDontShowAgain: (next: boolean) => void;
-	requestSubmit: (input: T, draft: OrderConfirmationDraft) => Promise<void>;
+	requestSubmit: (input: T, draft: OrderConfirmationDraft, options?: OrderSubmitRequestOptions) => Promise<void>;
 	confirm: () => Promise<void>;
 	cancel: () => void;
+	isActivationLocked: () => boolean;
+	/**
+	 * Restarts a forced review's activation delay. Called when trading becomes ready while it is open
+	 * (after Enable), so a press meant for Enable cannot land on the confirm control that replaces it.
+	 */
+	restartActivationLock: () => void;
 }
 
 /**
@@ -32,50 +59,91 @@ export interface UseOrderConfirmationResult<T> {
  * price at confirm time so the exchange guard still compares two prices from the same instant.
  * Confirming closes the review first and executes in the background: the submitter reports the
  * outcome through its notifications, and a second request is ignored until it settles.
+ * A forced review (an order the user did not type) always opens, never offers or stores the
+ * preference, ignores presses for its first second (and again for a second after trading becomes
+ * ready), accepts only the press that belongs to the review still open, and fails closed when the
+ * account or network it shows is no longer the one the submission would use.
  */
 export function useOrderConfirmation<T>({
 	execute,
 	canExecute,
+	getReviewIdentity,
 }: UseOrderConfirmationOptions<T>): UseOrderConfirmationResult<T> {
 	const { setSkipOrderConfirmation } = useGlobalSettingsActions();
 	const [pending, setPending] = useState<PendingOrderConfirmation<T> | null>(null);
 	const [dontShowAgain, setDontShowAgain] = useState(false);
 	const [isConfirming, setIsConfirming] = useState(false);
 	const confirmingRef = useRef(false);
+	const onSettledRef = useRef<OrderSubmitRequestOptions["onSettled"]>(undefined);
+	const pendingRef = useRef<PendingOrderConfirmation<T> | null>(null);
+	const activationLockStartedAtRef = useRef<number | null>(null);
 
-	async function requestSubmit(input: T, draft: OrderConfirmationDraft) {
+	function isReviewIdentityCurrent(forcedReview: ForcedOrderReview | undefined) {
+		if (!forcedReview) return true;
+		return matchesForcedReviewIdentity(forcedReview, getReviewIdentity?.());
+	}
+
+	async function run(input: T, onSettled: OrderSubmitRequestOptions["onSettled"]) {
+		let outcome: OrderSubmitOutcome = { handedOff: true };
+		try {
+			const result = await execute(input);
+			if (isOrderSubmitOutcome(result)) outcome = result;
+		} finally {
+			onSettled?.(outcome);
+		}
+	}
+
+	async function requestSubmit(input: T, draft: OrderConfirmationDraft, options: OrderSubmitRequestOptions = {}) {
 		if (confirmingRef.current) return;
-		if (!canExecute(input)) {
+		const { forcedReview, onSettled } = options;
+		if (!canExecute(input) || !isReviewIdentityCurrent(forcedReview)) {
 			rejectChangedOrder();
+			onSettled?.({ handedOff: false });
 			return;
 		}
-		if (getSkipOrderConfirmation()) {
+		if (!forcedReview && getSkipOrderConfirmation()) {
 			confirmingRef.current = true;
 			try {
-				await execute(input);
+				await run(input, onSettled);
 			} finally {
 				confirmingRef.current = false;
 			}
 			return;
 		}
 		setDontShowAgain(false);
-		setPending({ input, draft });
+		onSettledRef.current = onSettled;
+		const next: PendingOrderConfirmation<T> = forcedReview ? { input, draft, forcedReview } : { input, draft };
+		pendingRef.current = next;
+		activationLockStartedAtRef.current = forcedReview ? Date.now() : null;
+		setPending(next);
+	}
+
+	function isActivationLocked() {
+		const startedAt = activationLockStartedAtRef.current;
+		if (!pendingRef.current?.forcedReview || startedAt === null) return false;
+		return Date.now() - startedAt < FORCED_REVIEW_ACTIVATION_DELAY_MS;
+	}
+
+	function restartActivationLock() {
+		if (pendingRef.current?.forcedReview) activationLockStartedAtRef.current = Date.now();
 	}
 
 	async function confirm() {
 		if (!pending || confirmingRef.current) return;
-		const { input } = pending;
-		if (!canExecute(input)) {
+		if (pending.forcedReview && (pendingRef.current !== pending || isActivationLocked())) return;
+		const { input, forcedReview } = pending;
+		const onSettled = onSettledRef.current;
+		if (!canExecute(input) || !isReviewIdentityCurrent(forcedReview)) {
 			rejectChangedOrder();
+			onSettled?.({ handedOff: false });
 			return;
 		}
-		if (dontShowAgain) setSkipOrderConfirmation(true);
+		if (dontShowAgain && !forcedReview) setSkipOrderConfirmation(true);
 		confirmingRef.current = true;
 		setIsConfirming(true);
-		setDontShowAgain(false);
-		setPending(null);
+		clearPending();
 		try {
-			await execute(input);
+			await run(input, onSettled);
 		} finally {
 			confirmingRef.current = false;
 			setIsConfirming(false);
@@ -84,15 +152,35 @@ export function useOrderConfirmation<T>({
 
 	function cancel() {
 		if (isConfirming) return;
+		clearPending();
+	}
+
+	function clearPending() {
 		setDontShowAgain(false);
+		onSettledRef.current = undefined;
+		pendingRef.current = null;
+		activationLockStartedAtRef.current = null;
 		setPending(null);
 	}
 
 	function rejectChangedOrder() {
-		setDontShowAgain(false);
-		setPending(null);
+		clearPending();
 		toast.error(t`Order conditions changed before it was confirmed. Review the order and submit it again.`);
 	}
 
-	return { pending, isConfirming, dontShowAgain, setDontShowAgain, requestSubmit, confirm, cancel };
+	return {
+		pending,
+		isConfirming,
+		dontShowAgain,
+		setDontShowAgain,
+		requestSubmit,
+		confirm,
+		cancel,
+		isActivationLocked,
+		restartActivationLock,
+	};
+}
+
+function isOrderSubmitOutcome(value: unknown): value is OrderSubmitOutcome {
+	return typeof value === "object" && value !== null && typeof (value as OrderSubmitOutcome).handedOff === "boolean";
 }

@@ -1,6 +1,7 @@
 import type { ExchangeExecutionGuard } from "@sairn/hl-react";
 import {
 	assertExchangeSigningDeadline,
+	type ExchangeSigningDeadlineSlot,
 	startExchangeActionDeadline,
 } from "@sairn/hl-react/internal/exchange/request-scheduler";
 import { useRef, useState } from "react";
@@ -39,6 +40,12 @@ interface SubmitTwapOptions {
 	coin: string;
 	queueId?: string;
 	riskContext: OrderRiskContext;
+	/** The confirming click's deadline (ADR 0053); without one the call itself starts it. */
+	deadline?: ExchangeSigningDeadlineSlot;
+	/** A synchronous check for this request only, run with the hook's guard before queueing and at the SDK boundary. */
+	executionGuard?: () => void;
+	/** Called once every guard has passed, right before the SDK call that signs and sends this request. */
+	onRequestStart?: () => void;
 }
 
 export type TrackedTwapResult =
@@ -51,7 +58,14 @@ interface UseTrackedTwapOrderOptions {
 }
 
 export function useTrackedTwapOrder(options: UseTrackedTwapOrderOptions = {}) {
-	const mutation = useExchange("twapOrder", { executionGuard: options.executionGuard });
+	const requestRef = useRef<Pick<SubmitTwapOptions, "executionGuard" | "onRequestStart"> | null>(null);
+	const mutation = useExchange("twapOrder", {
+		executionGuard: (params) => {
+			options.executionGuard?.(params);
+			requestRef.current?.executionGuard?.();
+		},
+		onRequestStart: () => requestRef.current?.onRequestStart?.(),
+	});
 	const { clientKey, env } = useHyperliquid();
 	const coordinatingRef = useRef(false);
 	const [isCoordinating, setIsCoordinating] = useState(false);
@@ -73,11 +87,13 @@ export function useTrackedTwapOrder(options: UseTrackedTwapOrderOptions = {}) {
 	): Promise<TrackedTwapResult> {
 		if (coordinatingRef.current) return { state: "blocked", reason: "pending" };
 		coordinatingRef.current = true;
+		requestRef.current = options;
 		setIsCoordinating(true);
 		try {
 			return await submitTwapOnce(params, options);
 		} finally {
 			coordinatingRef.current = false;
+			requestRef.current = null;
 			setIsCoordinating(false);
 		}
 	}
@@ -86,7 +102,7 @@ export function useTrackedTwapOrder(options: UseTrackedTwapOrderOptions = {}) {
 		params: ExchangeParams<"twapOrder">,
 		options: SubmitTwapOptions,
 	): Promise<TrackedTwapResult> {
-		const deadline = startExchangeActionDeadline();
+		const deadline = options.deadline ?? startExchangeActionDeadline();
 		if (!address) throw orderSubmissionFeedbackCause("no-active-account");
 		if (!doesOrderBatchMatchRiskContext([params.twap], options.riskContext)) {
 			throw orderSubmissionFeedbackCause("market-context-mismatch");

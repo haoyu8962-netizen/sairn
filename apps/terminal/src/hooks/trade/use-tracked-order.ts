@@ -47,7 +47,18 @@ interface SubmitOptions {
 	finalConfirmation?: (result: ExchangeResponse<"order">) => boolean | Promise<boolean>;
 	onResponse?: (response: unknown, orders: TrackedOrderParams["orders"]) => void;
 	origin?: PendingOrderOrigin;
+	/** A synchronous check for this request only, run with the hook's guard before queueing and at the SDK boundary. */
+	executionGuard?: () => void;
+	/** Called once every guard has passed, right before the SDK call that signs and sends this request. */
+	onRequestStart?: () => void;
 }
+
+interface RequestCallbacks {
+	executionGuard?: () => void;
+	onRequestStart?: () => void;
+}
+
+const requestCallbacks = new WeakMap<object, RequestCallbacks>();
 
 interface UseTrackedOrderOptions {
 	executionGuard?: ExchangeExecutionGuard<"order">;
@@ -59,7 +70,13 @@ export type TrackedOrderResult =
 	| { state: "blocked" };
 
 export function useTrackedOrder(options: UseTrackedOrderOptions = {}) {
-	const mutation = useExchange("order", { executionGuard: options.executionGuard });
+	const mutation = useExchange("order", {
+		executionGuard: (params) => {
+			options.executionGuard?.(params);
+			requestCallbacks.get(params.orders)?.executionGuard?.();
+		},
+		onRequestStart: (params) => requestCallbacks.get(params.orders)?.onRequestStart?.(),
+	});
 	const { clientKey, env } = useHyperliquid();
 	const coordinatingRef = useRef(false);
 	const [isCoordinating, setIsCoordinating] = useState(false);
@@ -148,6 +165,12 @@ export function useTrackedOrder(options: UseTrackedOrderOptions = {}) {
 			getPendingOrderActions().markActive(submission.id);
 			let retainReservation = false;
 
+			if (options.executionGuard || options.onRequestStart) {
+				requestCallbacks.set(tracked.params.orders, {
+					executionGuard: options.executionGuard,
+					onRequestStart: options.onRequestStart,
+				});
+			}
 			try {
 				const result = await mutation.mutateAsync(tracked.params);
 				updateResponseFeedback(options, submission.id, result, tracked.params.orders);
@@ -206,6 +229,7 @@ export function useTrackedOrder(options: UseTrackedOrderOptions = {}) {
 				getPendingOrderActions().remove(submission.id);
 				throw error;
 			} finally {
+				requestCallbacks.delete(tracked.params.orders);
 				getPendingOrderActions().clearActive(submission.id);
 				if (!retainReservation) clearOrderAssetReservations(lease, submission.id);
 			}

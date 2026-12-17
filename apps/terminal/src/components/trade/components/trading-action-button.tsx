@@ -1,6 +1,6 @@
 import { useLingui } from "@lingui/react/macro";
 import { Button } from "@sairn/ui";
-import { type ComponentProps, type MouseEvent, type ReactNode, useCallback } from "react";
+import { type ComponentProps, type MouseEvent, type ReactNode, useCallback, useLayoutEffect, useRef } from "react";
 import { ButtonLoading } from "@/components/brand/button-loading";
 import { usePressAndHold } from "@/hooks/ui/use-press-and-hold";
 import { cn } from "@/lib/cn";
@@ -20,6 +20,7 @@ interface Props extends Omit<ButtonProps, "onClick"> {
 	isActivationLocked?: () => boolean;
 	requireReadyConfirmation?: boolean;
 	requiresBuilderFee?: boolean;
+	onTradingReady?: () => void;
 }
 
 export function TradingActionButton({
@@ -31,6 +32,7 @@ export function TradingActionButton({
 	isActivationLocked,
 	requireReadyConfirmation = false,
 	requiresBuilderFee = true,
+	onTradingReady,
 	disabled,
 	className,
 	variant = "filled",
@@ -51,6 +53,12 @@ export function TradingActionButton({
 	const { isReady, isEnabling, needsTrading, needsOwnerApproval, enableTrading, guardAction, error } = useTradingGuard({
 		requiresBuilderFee,
 	});
+	const wasReadyRef = useRef(isReady);
+	useLayoutEffect(() => {
+		const wasReady = wasReadyRef.current;
+		wasReadyRef.current = isReady;
+		if (isReady && !wasReady) onTradingReady?.();
+	}, [isReady, onTradingReady]);
 	const holdEnabled = typeof holdDurationMs === "number" && Number.isFinite(holdDurationMs) && holdDurationMs > 0;
 	const buttonDisabled = disabled || isEnabling || (!isReady && !needsTrading);
 
