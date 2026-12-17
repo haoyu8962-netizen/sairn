@@ -9,11 +9,13 @@ interface Props {
 	value: string;
 	appearance?: "icon" | "text";
 	stopPropagation?: boolean;
+	describedBy?: string;
 }
 
-export function ApiWalletCopyButton({ value, appearance = "text", stopPropagation = false }: Props) {
+export function ApiWalletCopyButton({ value, appearance = "text", stopPropagation = false, describedBy }: Props) {
 	const { t } = useLingui();
-	const { copied, copy } = useCopyToClipboard();
+	const { copiedValue, copy } = useCopyToClipboard();
+	const copied = copiedValue === value;
 	const isMobile = useIsMobile();
 
 	function handleClick(event: MouseEvent<HTMLButtonElement>) {
@@ -30,6 +32,7 @@ export function ApiWalletCopyButton({ value, appearance = "text", stopPropagatio
 				size="xs"
 				className="active:scale-100"
 				aria-label={copied ? t`Address copied` : t`Copy address`}
+				aria-describedby={describedBy}
 				onClick={handleClick}
 			>
 				{copied ? (
@@ -48,6 +51,7 @@ export function ApiWalletCopyButton({ value, appearance = "text", stopPropagatio
 			intent={copied ? "neutral" : "brand"}
 			size="xxs"
 			className={isMobile ? "touch-target shrink-0 p-0 active:scale-100" : "shrink-0 p-0 active:scale-100"}
+			aria-describedby={describedBy}
 			onClick={handleClick}
 		>
 			{copied ? <Trans>Copied</Trans> : <Trans>Copy</Trans>}

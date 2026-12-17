@@ -163,7 +163,7 @@ test("cancels superseded runs in pull request workflows and never in the comment
 	assert.equal(/^concurrency:/m.test(readWorkflow("claude.yml")), false);
 });
 
-test("builds both pairing states on every run of the production build", () => {
+test("builds both pairing states, with the AI trading gates following them, on every run of the production build", () => {
 	const builds = readWorkflow("production-build.yml");
 	const { terminal } = workflowJobs(builds);
 	assert.match(
@@ -171,6 +171,13 @@ test("builds both pairing states on every run of the production build", () => {
 		/^ {8}pairing:\n {10}- enabled: "false"\n {10}- enabled: "true"\n(?! {10}-)/m,
 		"the build matrix must list exactly the pairing-off and pairing-on states",
 	);
+	for (const variable of ["VITE_MOBILE_PAIRING_ENABLED", "VITE_AGENTS_ENABLED", "VITE_AGENTS_AUTO_ENABLED"]) {
+		assert.equal(
+			terminal.match(new RegExp(`^ {10}${variable}: \\$\\{\\{ matrix\\.pairing\\.enabled \\}\\}$`, "gm"))?.length,
+			1,
+			`${variable} must follow the pairing state, so one build has every gate off and the other every gate on`,
+		);
+	}
 	assert.equal(/^  workflow_dispatch:/m.test(builds), true);
 });
 

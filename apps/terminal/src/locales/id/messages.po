@@ -626,6 +626,13 @@ msgstr "Alamat dompet Agent/API tidak dapat menerima deposit CCTP. Hubungkan aku
 msgid "AI"
 msgstr "AI"
 
+#: src/components/agents/agents-unavailable-view.tsx
+#: src/components/agents/agents-view.tsx
+#: src/components/trade/mobile/mobile-nav-drawer.tsx
+#: src/config/desktop-nav.ts
+msgid "AI Trading"
+msgstr "Trading AI"
+
 #: src/components/trade/chart/token-selector-content.tsx
 #: src/components/trade/chart/token-selector-content.tsx
 #: src/components/trade/positions/position-filter-toolbar.tsx
@@ -767,6 +774,14 @@ msgstr "Akun hanya dikecualikan apabila nilai akunnya di bawah ${accountValueLim
 #: src/components/leaderboard/leaderboard-view.tsx
 #~ msgid "An account is excluded only when both its account value is below $100,000 and its all-time volume is below $10,000,000. ROI is the value reported by the current official-app data source. Vault accounts are excluded using the network-matched vault dataset. A reviewed protocol and treasury address policy is not available, so this ranking does not claim exact parity with Hyperliquid's official leaderboard."
 #~ msgstr "Akun hanya dikecualikan apabila nilai akunnya di bawah $100,000 dan volume sepanjang waktunya di bawah $10,000,000. ROI adalah nilai yang dilaporkan oleh sumber data aplikasi resmi saat ini. Akun Vault dikecualikan menggunakan dataset Vault yang sesuai dengan jaringan. Kebijakan alamat protokol dan kas yang telah ditinjau belum tersedia, sehingga peringkat ini tidak mengklaim kesamaan persis dengan peringkat resmi Hyperliquid."
+
+#: src/components/agents/agents-view.tsx
+msgid "An address's balances, positions and history are public on chain anyway. But once you tell your AI, that AI company knows the address is yours. {BRAND_NAME} never shares your address for you."
+msgstr "Saldo, posisi, dan riwayat sebuah alamat memang sudah publik di on-chain. Tetapi begitu Anda memberi tahu AI, perusahaan AI itu tahu alamat tersebut milik Anda. {BRAND_NAME} tidak pernah membagikan alamat Anda atas nama Anda."
+
+#: src/components/agents/agents-client-setup.tsx
+msgid "An AI like this can run programs on your computer and may control your browser. Confirm orders on your phone, and don't turn on Stay Connected for your everyday account on this computer."
+msgstr "AI seperti ini dapat menjalankan program di komputer Anda dan mungkin mengendalikan browser. Konfirmasi order di ponsel, dan jangan aktifkan Tetap terhubung untuk akun sehari-hari di komputer ini."
 
 #: src/components/api-wallet/api-wallet-view.tsx
 msgid "An approved API wallet can sign delegated L1 actions such as placing and cancelling orders and adjusting leverage or margin mode. Approval is not scoped per action. Master-only actions, including external withdrawals, still require the master wallet."
@@ -920,6 +935,10 @@ msgstr "Penutupan posisi sesuai kebutuhan"
 #: src/components/trade/orderbook/orderbook-row.tsx
 msgid "Ask"
 msgstr "Ask"
+
+#: src/config/agents.ts
+msgid "Ask your AI for the BTC price to check the connection."
+msgstr "Tanyakan harga BTC ke AI untuk memeriksa koneksi."
 
 #: src/components/earn/earn-action-modal.tsx
 #: src/components/earn/earn-view.tsx
@@ -1125,6 +1144,10 @@ msgstr "Data saldo tidak tersedia. Coba lagi setelah koneksi pulih."
 msgid "Balances"
 msgstr "Saldo"
 
+#: src/components/agents/agents-view.tsx
+msgid "Balances, positions and trades of every Hyperliquid address are public. The connection address needs no account. What your AI can see also depends on the permissions and settings you give it."
+msgstr "Saldo, posisi, dan transaksi setiap alamat Hyperliquid bersifat publik. Alamat koneksi tidak memerlukan akun. Apa yang bisa dilihat AI Anda juga bergantung pada izin dan pengaturan yang Anda berikan."
+
 #: src/components/trade/mobile/mobile-book-view.tsx
 #: src/components/trade/orderbook/orderbook-row.tsx
 msgid "Bid"
@@ -1248,6 +1271,10 @@ msgstr "Beli long"
 msgid "Buy USDC with a card"
 msgstr "Beli USDC dengan kartu"
 
+#: src/components/agents/agents-view.tsx
+msgid "By default your AI can only look up public market data and draft orders. To let it see your positions, tell it your account address."
+msgstr "Secara bawaan AI hanya dapat melihat data pasar publik dan menyusun draf order. Agar AI bisa melihat posisi Anda, beri tahu alamat akun Anda."
+
 #: src/components/trade/positions/position-tpsl-modal.tsx
 msgid "By default, TP/SL applies to the whole position and submits a market order when mark price reaches the trigger. Configure an amount to keep a fixed size, or select limit execution to submit at your limit price."
 msgstr "Secara default, TP/SL berlaku untuk seluruh posisi dan mengirimkan order market saat harga mark mencapai pemicu. Atur jumlah untuk mempertahankan ukuran tetap, atau pilih eksekusi limit untuk mengirimkan pada harga limit Anda."
@@ -1263,6 +1290,10 @@ msgstr "Akses kamera gagal. Izinkan akses kamera dan coba lagi, atau pindai QR d
 #: src/components/trade/components/mobile-agent-qr-scanner.tsx
 msgid "Camera preview for desktop wallet QR"
 msgstr "Pratinjau kamera untuk QR dompet desktop"
+
+#: src/components/agents/agents-view.tsx
+msgid "Can my AI place orders by itself?"
+msgstr "Bisakah AI saya menempatkan order sendiri?"
 
 #: src/components/api-wallet/api-wallet-action-modal.tsx
 #: src/components/referrals/referral-action-modal.tsx
@@ -1851,6 +1882,10 @@ msgstr "Ciutkan semua"
 msgid "Collapse market details"
 msgstr "Ciutkan detail pasar"
 
+#: src/components/agents/agents-client-setup.tsx
+msgid "Command"
+msgstr "Perintah"
+
 #: src/components/staking/staking-view.tsx
 msgid "Commission"
 msgstr "Komisi"
@@ -2036,6 +2071,10 @@ msgstr "Hubungkan dompet"
 msgid "Connect wallet to view positions"
 msgstr "Hubungkan dompet untuk melihat posisi"
 
+#: src/components/agents/agents-view.tsx
+msgid "Connect your AI"
+msgstr "Hubungkan AI Anda"
+
 #: src/components/staking/staking-view.tsx
 msgid "Connect your master wallet"
 msgstr "Hubungkan dompet utama Anda"
@@ -2104,6 +2143,14 @@ msgstr "Terhubung"
 msgid "Connecting"
 msgstr "Menghubungkan"
 
+#: src/components/agents/agents-view.tsx
+msgid "Connecting doesn't install a background program on your computer. Turning it off doesn't affect orders already on the exchange."
+msgstr "Menghubungkan tidak memasang program latar belakang di komputer Anda. Mematikan komputer tidak memengaruhi order yang sudah ada di bursa."
+
+#: src/components/agents/agents-view.tsx
+msgid "Connecting your AI is free. Orders you confirm pay the usual Hyperliquid fees and the same {BRAND_NAME} builder fee as orders you place yourself."
+msgstr "Menghubungkan AI gratis. Order yang Anda konfirmasi membayar biaya Hyperliquid seperti biasa dan biaya builder {BRAND_NAME} yang sama seperti order yang Anda tempatkan sendiri."
+
 #: src/components/trade/components/establish-connection-modal.tsx
 #: src/components/trade/components/wallet-modal.tsx
 #: src/components/trade/header/user-menu-modal-boundary.tsx
@@ -2111,6 +2158,10 @@ msgstr "Menghubungkan"
 #: src/components/trade/header/user-menu.tsx
 msgid "Connecting..."
 msgstr "Menghubungkan..."
+
+#: src/components/agents/agents-client-setup.tsx
+msgid "Connection address"
+msgstr "Alamat koneksi"
 
 #: src/components/trade/components/establish-connection-modal.tsx
 #: src/components/trade/layout/terminal-boot-error.tsx
@@ -2709,6 +2760,10 @@ msgstr "Jarak ke harga mark"
 msgid "Distance to mark {markDistanceLabel}"
 msgstr "Jarak ke harga mark {markDistanceLabel}"
 
+#: src/components/agents/agents-view.tsx
+msgid "Do I need to code?"
+msgstr "Apakah saya perlu bisa coding?"
+
 #: src/components/staking/staking-action-modal.tsx
 msgid "Do not submit again while Hyperliquid history is checked."
 msgstr "Jangan kirim lagi saat riwayat Hyperliquid sedang diperiksa."
@@ -2760,6 +2815,10 @@ msgstr "Unduh kredensial sekarang dan pindahkan ke penyimpanan yang aman. {BRAND
 #: src/components/api-wallet/api-wallet-credential-box.tsx
 msgid "Downloaded"
 msgstr "Diunduh"
+
+#: src/components/agents/agents-view.tsx
+msgid "Draft a limit order to buy {draftAmount} USDC of BTC spot, {draftOffset} below the current price."
+msgstr "Buat draf order limit untuk membeli BTC spot senilai {draftAmount} USDC, {draftOffset} di bawah harga saat ini."
 
 #: src/components/trade/tradebox/margin-mode-modal.tsx
 msgid "Each position uses only its allocated margin. If the margin ratio reaches 100%, the position is liquidated. Margin can be added or removed individually."
@@ -3697,6 +3756,10 @@ msgstr "Tarif per jam yang dibayarkan oleh long kepada short (jika negatif, shor
 msgid "Hours must be 0-{TWAP_HOURS_MAX}"
 msgstr "Jam harus 0-{TWAP_HOURS_MAX}"
 
+#: src/components/agents/agents-view.tsx
+msgid "How far are my positions from liquidation?"
+msgstr "Seberapa jauh posisi saya dari likuidasi?"
+
 #: src/components/referrals/referral-rewards-card.tsx
 msgid "How Hyperliquid referrals work"
 msgstr "Cara kerja referral Hyperliquid"
@@ -3812,6 +3875,10 @@ msgstr "Jika Anda telah membayar, USDC akan masuk ke dompet Anda di Arbitrum set
 msgid "If you were charged, check the payment provider's email before trying again."
 msgstr "Jika Anda sudah ditagih, periksa email dari penyedia pembayaran sebelum mencoba lagi."
 
+#: src/components/agents/agents-client-setup.tsx
+msgid "If your AI can run programs on your computer or control your browser, confirm orders on your phone, and don't turn on Stay Connected for your everyday account on this computer."
+msgstr "Jika AI Anda dapat menjalankan program di komputer atau mengendalikan browser, konfirmasi order di ponsel, dan jangan aktifkan Tetap terhubung untuk akun sehari-hari di komputer ini."
+
 #: src/components/trade/positions/position-pnl-share-modal.tsx
 msgid "Image saved"
 msgstr "Gambar disimpan"
@@ -3831,6 +3898,10 @@ msgstr "Penting: kirim hanya USDC asli di Arbitrum ke alamat ini. Aset lain, ter
 #: src/routes/mobile-agent-sync.tsx
 msgid "Importing replaces the current trading session on this phone."
 msgstr "Mengimpor akan menggantikan sesi trading saat ini di ponsel ini."
+
+#: src/config/agents.ts
+msgid "In your AI app's settings, add a custom MCP server or connector."
+msgstr "Di pengaturan aplikasi AI Anda, tambahkan server MCP atau konektor kustom."
 
 #: src/components/staking/staking-view.tsx
 #: src/components/staking/staking-view.tsx
@@ -4824,6 +4895,10 @@ msgstr "Pindahkan USDC antara akun Perp dan Spot Anda."
 msgid "Moved {amount} HYPE to staking"
 msgstr "{amount} HYPE dipindahkan ke staking"
 
+#: src/components/agents/agents-view.tsx
+msgid "My AI doesn't show the {BRAND_NAME} tools"
+msgstr "AI saya tidak menampilkan alat {BRAND_NAME}"
+
 #: src/components/earn/earn-view.tsx
 #: src/components/earn/earn-view.tsx
 #: src/components/earn/earn-view.tsx
@@ -5274,6 +5349,14 @@ msgstr "Tidak ada ekuitas Vault yang tersedia untuk ditarik."
 msgid "No withdrawal queue"
 msgstr "Tidak ada antrean penarikan"
 
+#: src/components/agents/agents-view.tsx
+msgid "No. Add one address to your AI app, then talk to it as usual."
+msgstr "Tidak. Tambahkan satu alamat ke aplikasi AI, lalu ajak bicara seperti biasa."
+
+#: src/components/agents/agents-unavailable-view.tsx
+msgid "Not available yet."
+msgstr "Belum tersedia."
+
 #: src/lib/errors/definitions/connection.ts
 msgid "Not connected"
 msgstr "Tidak terhubung"
@@ -5284,6 +5367,10 @@ msgstr "Tidak terhubung"
 #: src/components/api-wallet/use-api-wallet-controller.ts
 msgid "Not reported"
 msgstr "Tidak dilaporkan"
+
+#: src/components/agents/agents-view.tsx
+msgid "Not through this connection: it can only draft orders, not submit them. An order is sent only after it's confirmed on the {BRAND_NAME} website. But {BRAND_NAME} can't tell whether you or a program controlling your browser clicked Confirm, so if your AI can control your browser, confirm orders on your phone."
+msgstr "Tidak melalui koneksi ini: AI hanya dapat menyusun draf order, tidak mengirimnya. Order baru dikirim setelah dikonfirmasi di situs {BRAND_NAME}. Namun {BRAND_NAME} tidak dapat membedakan apakah yang menekan Konfirmasi adalah Anda atau program yang mengendalikan browser Anda, jadi jika AI Anda dapat mengendalikan browser, konfirmasi order di ponsel."
 
 #: src/components/trade/tradebox/order-toast.tsx
 msgid "Notification details"
@@ -5626,6 +5713,7 @@ msgstr "Ukuran awal"
 #: src/components/historical-orders/historical-orders-page.tsx
 #: src/components/trade/mobile/mobile-orders-history-tab.tsx
 #: src/components/trade/positions/orders-history-tab.tsx
+#: src/config/agents.ts
 #: src/config/trade-panel-labels.ts
 msgid "Other"
 msgstr "Lainnya"
@@ -5681,6 +5769,10 @@ msgstr "Terisi sebagian"
 #: src/lib/trade/order-notification-copy.ts
 msgid "Partially filled {progress}"
 msgstr "Terisi sebagian {progress}"
+
+#: src/config/agents.ts
+msgid "Paste the connection address. It needs no sign-in: if asked, choose no authentication."
+msgstr "Tempel alamat koneksi. Tidak perlu masuk: jika ditanya, pilih tanpa autentikasi."
 
 #: src/components/trade/mobile/mobile-twap-tab.tsx
 #: src/components/trade/positions/twap-tab.tsx
@@ -6214,6 +6306,10 @@ msgstr "Kode QR yang menautkan ke pasar {0}"
 #: src/components/trade/positions/position-pnl-share-modal.tsx
 msgid "QR unavailable"
 msgstr "QR tidak tersedia"
+
+#: src/components/agents/agents-view.tsx
+msgid "Questions"
+msgstr "Pertanyaan"
 
 #: src/components/trade/tradebox/bridge/shared-ui.tsx
 msgid "Quote countdown"
@@ -6935,6 +7031,10 @@ msgstr "Peran"
 #: src/components/trade-history/trade-history-page.tsx
 msgid "Rows per page"
 msgstr "Baris per halaman"
+
+#: src/config/agents.ts
+msgid "Run this command in a terminal."
+msgstr "Jalankan perintah ini di terminal."
 
 #: src/hooks/trade/use-order-display-labels.ts
 msgid "Running"
@@ -7710,6 +7810,18 @@ msgstr "Staking ke Spot · dimulai"
 #: src/components/funds-action/funds-action-recovery-host.tsx
 msgid "Staking withdrawal"
 msgstr "Penarikan staking"
+
+#: src/config/agents.ts
+msgid "Start a new chat and ask for the BTC price to check the connection."
+msgstr "Mulai obrolan baru dan tanyakan harga BTC untuk memeriksa koneksi."
+
+#: src/components/agents/agents-view.tsx
+msgid "Start a new session or reload the MCP servers in your AI app. Some apps load their tool list only when a session starts."
+msgstr "Mulai sesi baru atau muat ulang server MCP di aplikasi AI Anda. Beberapa aplikasi hanya memuat daftar alat saat sesi dimulai."
+
+#: src/config/agents.ts
+msgid "Start a new session so your AI loads the new tools."
+msgstr "Mulai sesi baru agar AI memuat alat yang baru."
 
 #: src/lib/errors/definitions/scale.ts
 msgid "Start and end must differ"
@@ -9475,6 +9587,10 @@ msgstr "Coba lagi"
 msgid "Try another vault name, address, or leader address."
 msgstr "Coba nama Vault, alamat, atau alamat pengelola lain."
 
+#: src/components/agents/agents-view.tsx
+msgid "Try asking"
+msgstr "Coba tanyakan"
+
 #: src/components/trade/components/wallet-modal.tsx
 msgid "Try the PWA."
 msgstr "Coba PWA."
@@ -9942,6 +10058,10 @@ msgstr "Gunakan harga tengah"
 msgid "Use referral code {code} when joining Hyperliquid."
 msgstr "Gunakan kode referral {code} saat bergabung dengan Hyperliquid."
 
+#: src/components/agents/agents-view.tsx
+msgid "Use your own AI to check markets, look at your account and draft orders. You confirm every order on {BRAND_NAME}."
+msgstr "Gunakan AI Anda sendiri untuk memantau pasar, melihat akun, dan menyusun draf order. Anda mengonfirmasi setiap order di {BRAND_NAME}."
+
 #: src/components/vaults/vaults-list.tsx
 #: src/components/vaults/vaults-list.tsx
 msgid "User"
@@ -10276,6 +10396,22 @@ msgstr "Minggu"
 msgid "Welcome Bonus"
 msgstr "Bonus selamat datang"
 
+#: src/components/agents/agents-view.tsx
+msgid "What are the BTC and ETH perp prices and funding rates on {BRAND_NAME}?"
+msgstr "Berapa harga dan funding rate perp BTC dan ETH di {BRAND_NAME}?"
+
+#: src/components/agents/agents-view.tsx
+msgid "What data is public?"
+msgstr "Data apa yang publik?"
+
+#: src/components/agents/agents-view.tsx
+msgid "What happens when my computer is off?"
+msgstr "Apa yang terjadi saat komputer saya mati?"
+
+#: src/components/agents/agents-view.tsx
+msgid "What your AI can see"
+msgstr "Yang dapat dilihat AI Anda"
+
 #: src/components/earn/earn-view.tsx
 msgid "When portfolio margin is enabled, users automatically earn interest on assets not used for trading. Manual supplying and withdrawing is disabled."
 msgstr "Saat margin portofolio diaktifkan, pengguna otomatis memperoleh bunga atas aset yang tidak digunakan untuk trading. Suplai dan penarikan manual dinonaktifkan."
@@ -10283,6 +10419,10 @@ msgstr "Saat margin portofolio diaktifkan, pengguna otomatis memperoleh bunga at
 #: src/lib/errors/exchange-error-text.ts
 msgid "While this market is at its open interest cap, the price cannot be more aggressive than the oracle price."
 msgstr "Saat pasar ini berada pada batas open interest, harga tidak boleh lebih agresif daripada harga oracle."
+
+#: src/components/agents/agents-view.tsx
+msgid "Who charges fees?"
+msgstr "Siapa yang memungut biaya?"
 
 #: src/components/trade/positions/position-tpsl-modal.tsx
 msgid "Whole position"
@@ -10464,6 +10604,10 @@ msgstr "Anda dapat kehilangan seluruh pokok yang didepositkan. Imbal hasil Vault
 msgid "You can lose all principal, and historical APR does not predict future returns."
 msgstr "Anda dapat kehilangan seluruh pokok, dan APR historis tidak memprediksi imbal hasil di masa mendatang."
 
+#: src/components/agents/agents-view.tsx
+msgid "You can't place orders on {BRAND_NAME} from your region. Your AI can still look up markets."
+msgstr "Anda tidak dapat menempatkan order di {BRAND_NAME} dari wilayah Anda. AI Anda tetap dapat melihat data pasar."
+
 #: src/components/earn/earn-view.tsx
 #: src/components/earn/earn-view.tsx
 msgid "You have no borrows to repay."
@@ -10511,6 +10655,10 @@ msgstr "Anda sedang offline"
 #: src/components/referrals/referral-code-card.tsx
 msgid "Your account was referred by"
 msgstr "Akun Anda mendapat referral dari"
+
+#: src/components/agents/agents-client-setup.tsx
+msgid "Your AI"
+msgstr "AI Anda"
 
 #: src/components/vaults/vault-detail-view.tsx
 msgid "Your all-time PNL"

@@ -151,6 +151,8 @@ it("gives every page title the same size", () => {
 		"historical-orders/historical-orders-page.tsx": 1,
 		"trade-history/trade-history-page.tsx": 1,
 		"api-wallet/api-wallet-view.tsx": 1,
+		"agents/agents-view.tsx": 1,
+		"agents/agents-unavailable-view.tsx": 1,
 	} as const;
 	for (const [file, count] of Object.entries(titles)) {
 		const source = readFileSync(resolve(__dirname, "../../components", file), "utf8");

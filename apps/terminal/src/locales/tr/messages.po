@@ -626,6 +626,13 @@ msgstr "Agent/API cüzdanı adresleri CCTP yatırma işlemlerini alamaz. Bunun y
 msgid "AI"
 msgstr "AI"
 
+#: src/components/agents/agents-unavailable-view.tsx
+#: src/components/agents/agents-view.tsx
+#: src/components/trade/mobile/mobile-nav-drawer.tsx
+#: src/config/desktop-nav.ts
+msgid "AI Trading"
+msgstr "Yapay zekâ ile işlem"
+
 #: src/components/trade/chart/token-selector-content.tsx
 #: src/components/trade/chart/token-selector-content.tsx
 #: src/components/trade/positions/position-filter-toolbar.tsx
@@ -767,6 +774,14 @@ msgstr "Bir hesap yalnızca hem hesap değeri ${accountValueLimit} altında hem 
 #: src/components/leaderboard/leaderboard-view.tsx
 #~ msgid "An account is excluded only when both its account value is below $100,000 and its all-time volume is below $10,000,000. ROI is the value reported by the current official-app data source. Vault accounts are excluded using the network-matched vault dataset. A reviewed protocol and treasury address policy is not available, so this ranking does not claim exact parity with Hyperliquid's official leaderboard."
 #~ msgstr "Bir hesap yalnızca hem hesap değeri $100,000'ın hem de tüm zamanlar hacmi $10,000,000'ın altındaysa hariç tutulur. ROI, mevcut resmi uygulama veri kaynağının bildirdiği değerdir. Kasa hesapları, ağla eşleşen kasa veri kümesi kullanılarak hariç tutulur. İncelenmiş bir protokol ve hazine adresi politikası bulunmadığından, bu sıralama Hyperliquid'in resmi liderlik tablosuyla tam eşleşme iddiasında bulunmaz."
+
+#: src/components/agents/agents-view.tsx
+msgid "An address's balances, positions and history are public on chain anyway. But once you tell your AI, that AI company knows the address is yours. {BRAND_NAME} never shares your address for you."
+msgstr "Bir adresin bakiyesi, pozisyonları ve geçmişi zaten zincir üzerinde herkese açıktır. Ancak yapay zekânıza söylediğinizde, o yapay zekâ şirketi adresin size ait olduğunu öğrenir. {BRAND_NAME} adresinizi sizin yerinize asla paylaşmaz."
+
+#: src/components/agents/agents-client-setup.tsx
+msgid "An AI like this can run programs on your computer and may control your browser. Confirm orders on your phone, and don't turn on Stay Connected for your everyday account on this computer."
+msgstr "Bu tür bir yapay zekâ bilgisayarınızda program çalıştırabilir ve tarayıcınızı kontrol edebilir. Emirleri telefonunuzda onaylayın ve bu bilgisayarda günlük hesabınız için Bağlı kal seçeneğini açmayın."
 
 #: src/components/api-wallet/api-wallet-view.tsx
 msgid "An approved API wallet can sign delegated L1 actions such as placing and cancelling orders and adjusting leverage or margin mode. Approval is not scoped per action. Master-only actions, including external withdrawals, still require the master wallet."
@@ -920,6 +935,10 @@ msgstr "Gerektiğinde pozisyon kapatma"
 #: src/components/trade/orderbook/orderbook-row.tsx
 msgid "Ask"
 msgstr "Satış"
+
+#: src/config/agents.ts
+msgid "Ask your AI for the BTC price to check the connection."
+msgstr "Bağlantıyı denetlemek için yapay zekânıza BTC fiyatını sorun."
 
 #: src/components/earn/earn-action-modal.tsx
 #: src/components/earn/earn-view.tsx
@@ -1125,6 +1144,10 @@ msgstr "Bakiye verileri kullanılamıyor. Bağlantı yeniden kurulduktan sonra t
 msgid "Balances"
 msgstr "Bakiyeler"
 
+#: src/components/agents/agents-view.tsx
+msgid "Balances, positions and trades of every Hyperliquid address are public. The connection address needs no account. What your AI can see also depends on the permissions and settings you give it."
+msgstr "Her Hyperliquid adresinin bakiyesi, pozisyonları ve işlemleri herkese açıktır. Bağlantı adresi hesap gerektirmez. Yapay zekânızın neler görebildiği, ona verdiğiniz izinlere ve ayarlara da bağlıdır."
+
 #: src/components/trade/mobile/mobile-book-view.tsx
 #: src/components/trade/orderbook/orderbook-row.tsx
 msgid "Bid"
@@ -1248,6 +1271,10 @@ msgstr "Al / Long"
 msgid "Buy USDC with a card"
 msgstr "Kartla USDC al"
 
+#: src/components/agents/agents-view.tsx
+msgid "By default your AI can only look up public market data and draft orders. To let it see your positions, tell it your account address."
+msgstr "Varsayılan olarak yapay zekânız yalnızca herkese açık piyasa verilerine bakabilir ve emir taslağı hazırlayabilir. Pozisyonlarınızı görmesi için ona hesap adresinizi söyleyin."
+
 #: src/components/trade/positions/position-tpsl-modal.tsx
 msgid "By default, TP/SL applies to the whole position and submits a market order when mark price reaches the trigger. Configure an amount to keep a fixed size, or select limit execution to submit at your limit price."
 msgstr "Varsayılan olarak TP/SL, pozisyonun tamamına uygulanır ve işaret fiyatı tetikleme fiyatına ulaştığında piyasa emri gönderir. Sabit bir miktar belirlemek için miktarı ayarlayın veya limit fiyatınızdan göndermek için limit yürütmeyi seçin."
@@ -1263,6 +1290,10 @@ msgstr "Kamera erişimi başarısız oldu. Kamera erişimine izin verip tekrar d
 #: src/components/trade/components/mobile-agent-qr-scanner.tsx
 msgid "Camera preview for desktop wallet QR"
 msgstr "Masaüstü cüzdan QR kodu için kamera önizlemesi"
+
+#: src/components/agents/agents-view.tsx
+msgid "Can my AI place orders by itself?"
+msgstr "Yapay zekâm kendi başına emir verebilir mi?"
 
 #: src/components/api-wallet/api-wallet-action-modal.tsx
 #: src/components/referrals/referral-action-modal.tsx
@@ -1851,6 +1882,10 @@ msgstr "Tümünü daralt"
 msgid "Collapse market details"
 msgstr "Piyasa ayrıntılarını daralt"
 
+#: src/components/agents/agents-client-setup.tsx
+msgid "Command"
+msgstr "Komut"
+
 #: src/components/staking/staking-view.tsx
 msgid "Commission"
 msgstr "Komisyon"
@@ -2036,6 +2071,10 @@ msgstr "Cüzdan bağla"
 msgid "Connect wallet to view positions"
 msgstr "Pozisyonları görmek için cüzdan bağlayın"
 
+#: src/components/agents/agents-view.tsx
+msgid "Connect your AI"
+msgstr "Yapay zekânızı bağlayın"
+
 #: src/components/staking/staking-view.tsx
 msgid "Connect your master wallet"
 msgstr "Ana cüzdanınızı bağlayın"
@@ -2104,6 +2143,14 @@ msgstr "Bağlı"
 msgid "Connecting"
 msgstr "Bağlanıyor"
 
+#: src/components/agents/agents-view.tsx
+msgid "Connecting doesn't install a background program on your computer. Turning it off doesn't affect orders already on the exchange."
+msgstr "Bağlanmak bilgisayarınıza arka planda çalışan bir program kurmaz. Bilgisayarı kapatmak borsadaki mevcut emirleri etkilemez."
+
+#: src/components/agents/agents-view.tsx
+msgid "Connecting your AI is free. Orders you confirm pay the usual Hyperliquid fees and the same {BRAND_NAME} builder fee as orders you place yourself."
+msgstr "Yapay zekânızı bağlamak ücretsizdir. Onayladığınız emirler, olağan Hyperliquid ücretlerini ve kendi verdiğiniz emirlerle aynı {BRAND_NAME} builder ücretini öder."
+
 #: src/components/trade/components/establish-connection-modal.tsx
 #: src/components/trade/components/wallet-modal.tsx
 #: src/components/trade/header/user-menu-modal-boundary.tsx
@@ -2111,6 +2158,10 @@ msgstr "Bağlanıyor"
 #: src/components/trade/header/user-menu.tsx
 msgid "Connecting..."
 msgstr "Bağlanıyor..."
+
+#: src/components/agents/agents-client-setup.tsx
+msgid "Connection address"
+msgstr "Bağlantı adresi"
 
 #: src/components/trade/components/establish-connection-modal.tsx
 #: src/components/trade/layout/terminal-boot-error.tsx
@@ -2709,6 +2760,10 @@ msgstr "İşaret fiyatına uzaklık"
 msgid "Distance to mark {markDistanceLabel}"
 msgstr "İşaret fiyatına uzaklık {markDistanceLabel}"
 
+#: src/components/agents/agents-view.tsx
+msgid "Do I need to code?"
+msgstr "Kod yazmayı bilmem gerekir mi?"
+
 #: src/components/staking/staking-action-modal.tsx
 msgid "Do not submit again while Hyperliquid history is checked."
 msgstr "Hyperliquid geçmişi kontrol edilirken tekrar göndermeyin."
@@ -2760,6 +2815,10 @@ msgstr "Kimlik bilgisini şimdi indirin ve güvenli bir yere taşıyın. Bu penc
 #: src/components/api-wallet/api-wallet-credential-box.tsx
 msgid "Downloaded"
 msgstr "İndirildi"
+
+#: src/components/agents/agents-view.tsx
+msgid "Draft a limit order to buy {draftAmount} USDC of BTC spot, {draftOffset} below the current price."
+msgstr "Güncel fiyatın {draftOffset} altından {draftAmount} USDC'lik spot BTC almak için bir limit emir taslağı hazırla."
 
 #: src/components/trade/tradebox/margin-mode-modal.tsx
 msgid "Each position uses only its allocated margin. If the margin ratio reaches 100%, the position is liquidated. Margin can be added or removed individually."
@@ -3697,6 +3756,10 @@ msgstr "Long pozisyonların Short pozisyonlara ödediği saatlik oran (negatifse
 msgid "Hours must be 0-{TWAP_HOURS_MAX}"
 msgstr "Saat 0-{TWAP_HOURS_MAX} arasında olmalıdır"
 
+#: src/components/agents/agents-view.tsx
+msgid "How far are my positions from liquidation?"
+msgstr "Pozisyonlarım tasfiyeye ne kadar uzak?"
+
 #: src/components/referrals/referral-rewards-card.tsx
 msgid "How Hyperliquid referrals work"
 msgstr "Hyperliquid referans sistemi nasıl çalışır"
@@ -3812,6 +3875,10 @@ msgstr "Ödeme yaptıysanız, sağlayıcı satın alma işlemini tamamladığın
 msgid "If you were charged, check the payment provider's email before trying again."
 msgstr "Sizden ücret tahsil edildiyse, tekrar denemeden önce ödeme sağlayıcısının e-postasını kontrol edin."
 
+#: src/components/agents/agents-client-setup.tsx
+msgid "If your AI can run programs on your computer or control your browser, confirm orders on your phone, and don't turn on Stay Connected for your everyday account on this computer."
+msgstr "Yapay zekânız bilgisayarınızda program çalıştırabiliyor veya tarayıcınızı kontrol edebiliyorsa emirleri telefonunuzda onaylayın ve bu bilgisayarda günlük hesabınız için Bağlı kal seçeneğini açmayın."
+
 #: src/components/trade/positions/position-pnl-share-modal.tsx
 msgid "Image saved"
 msgstr "Görsel kaydedildi"
@@ -3831,6 +3898,10 @@ msgstr "Önemli: Bu adrese yalnızca Arbitrum üzerindeki yerel USDC gönderin. 
 #: src/routes/mobile-agent-sync.tsx
 msgid "Importing replaces the current trading session on this phone."
 msgstr "İçe aktarma, bu telefondaki mevcut işlem oturumunu değiştirir."
+
+#: src/config/agents.ts
+msgid "In your AI app's settings, add a custom MCP server or connector."
+msgstr "Yapay zekâ uygulamanızın ayarlarında özel bir MCP sunucusu veya bağlayıcı ekleyin."
 
 #: src/components/staking/staking-view.tsx
 #: src/components/staking/staking-view.tsx
@@ -4824,6 +4895,10 @@ msgstr "Vadeli ve Spot hesaplarınız arasında USDC transfer edin."
 msgid "Moved {amount} HYPE to staking"
 msgstr "{amount} HYPE staking hesabına aktarıldı"
 
+#: src/components/agents/agents-view.tsx
+msgid "My AI doesn't show the {BRAND_NAME} tools"
+msgstr "Yapay zekâmda {BRAND_NAME} araçları görünmüyor"
+
 #: src/components/earn/earn-view.tsx
 #: src/components/earn/earn-view.tsx
 #: src/components/earn/earn-view.tsx
@@ -5274,6 +5349,14 @@ msgstr "Çekilebilir kasa öz sermayesi bulunmuyor."
 msgid "No withdrawal queue"
 msgstr "Çekim kuyruğu yok"
 
+#: src/components/agents/agents-view.tsx
+msgid "No. Add one address to your AI app, then talk to it as usual."
+msgstr "Hayır. Yapay zekâ uygulamanıza bir adres ekleyin, sonra onunla her zamanki gibi konuşun."
+
+#: src/components/agents/agents-unavailable-view.tsx
+msgid "Not available yet."
+msgstr "Henüz kullanılamıyor."
+
 #: src/lib/errors/definitions/connection.ts
 msgid "Not connected"
 msgstr "Bağlı değil"
@@ -5284,6 +5367,10 @@ msgstr "Bağlı değil"
 #: src/components/api-wallet/use-api-wallet-controller.ts
 msgid "Not reported"
 msgstr "Bildirilmedi"
+
+#: src/components/agents/agents-view.tsx
+msgid "Not through this connection: it can only draft orders, not submit them. An order is sent only after it's confirmed on the {BRAND_NAME} website. But {BRAND_NAME} can't tell whether you or a program controlling your browser clicked Confirm, so if your AI can control your browser, confirm orders on your phone."
+msgstr "Bu bağlantı üzerinden hayır: yalnızca emir taslağı hazırlayabilir, gönderemez. Bir emir ancak {BRAND_NAME} web sitesinde onaylandıktan sonra gönderilir. Ancak {BRAND_NAME}, Onayla'ya sizin mi yoksa tarayıcınızı kontrol eden bir programın mı bastığını ayırt edemez; bu yüzden yapay zekânız tarayıcınızı kontrol edebiliyorsa emirleri telefonunuzda onaylayın."
 
 #: src/components/trade/tradebox/order-toast.tsx
 msgid "Notification details"
@@ -5626,6 +5713,7 @@ msgstr "Orijinal miktar"
 #: src/components/historical-orders/historical-orders-page.tsx
 #: src/components/trade/mobile/mobile-orders-history-tab.tsx
 #: src/components/trade/positions/orders-history-tab.tsx
+#: src/config/agents.ts
 #: src/config/trade-panel-labels.ts
 msgid "Other"
 msgstr "Diğer"
@@ -5681,6 +5769,10 @@ msgstr "Kısmen gerçekleşti"
 #: src/lib/trade/order-notification-copy.ts
 msgid "Partially filled {progress}"
 msgstr "Kısmen gerçekleşti {progress}"
+
+#: src/config/agents.ts
+msgid "Paste the connection address. It needs no sign-in: if asked, choose no authentication."
+msgstr "Bağlantı adresini yapıştırın. Oturum açmak gerekmez: sorulursa kimlik doğrulama yok seçeneğini seçin."
 
 #: src/components/trade/mobile/mobile-twap-tab.tsx
 #: src/components/trade/positions/twap-tab.tsx
@@ -6214,6 +6306,10 @@ msgstr "{0} piyasasına yönlendiren QR kodu"
 #: src/components/trade/positions/position-pnl-share-modal.tsx
 msgid "QR unavailable"
 msgstr "QR kullanılamıyor"
+
+#: src/components/agents/agents-view.tsx
+msgid "Questions"
+msgstr "Sorular"
 
 #: src/components/trade/tradebox/bridge/shared-ui.tsx
 msgid "Quote countdown"
@@ -6935,6 +7031,10 @@ msgstr "Rol"
 #: src/components/trade-history/trade-history-page.tsx
 msgid "Rows per page"
 msgstr "Sayfa başına satır"
+
+#: src/config/agents.ts
+msgid "Run this command in a terminal."
+msgstr "Bu komutu bir terminalde çalıştırın."
 
 #: src/hooks/trade/use-order-display-labels.ts
 msgid "Running"
@@ -7710,6 +7810,18 @@ msgstr "Staking'den Spot'a · başlatıldı"
 #: src/components/funds-action/funds-action-recovery-host.tsx
 msgid "Staking withdrawal"
 msgstr "Staking çekimi"
+
+#: src/config/agents.ts
+msgid "Start a new chat and ask for the BTC price to check the connection."
+msgstr "Yeni bir sohbet başlatın ve bağlantıyı denetlemek için BTC fiyatını sorun."
+
+#: src/components/agents/agents-view.tsx
+msgid "Start a new session or reload the MCP servers in your AI app. Some apps load their tool list only when a session starts."
+msgstr "Yeni bir oturum başlatın veya yapay zekâ uygulamanızda MCP sunucularını yeniden yükleyin. Bazı uygulamalar araç listesini yalnızca oturum başlarken yükler."
+
+#: src/config/agents.ts
+msgid "Start a new session so your AI loads the new tools."
+msgstr "Yapay zekânızın yeni araçları yüklemesi için yeni bir oturum başlatın."
 
 #: src/lib/errors/definitions/scale.ts
 msgid "Start and end must differ"
@@ -9475,6 +9587,10 @@ msgstr "Tekrar dene"
 msgid "Try another vault name, address, or leader address."
 msgstr "Başka bir kasa adı, adresi veya yönetici adresi deneyin."
 
+#: src/components/agents/agents-view.tsx
+msgid "Try asking"
+msgstr "Şunu sormayı deneyin"
+
 #: src/components/trade/components/wallet-modal.tsx
 msgid "Try the PWA."
 msgstr "PWA'yı deneyin."
@@ -9942,6 +10058,10 @@ msgstr "Orta fiyatı kullan"
 msgid "Use referral code {code} when joining Hyperliquid."
 msgstr "Hyperliquid'e katılırken {code} referans kodunu kullanın."
 
+#: src/components/agents/agents-view.tsx
+msgid "Use your own AI to check markets, look at your account and draft orders. You confirm every order on {BRAND_NAME}."
+msgstr "Kendi yapay zekânızla piyasaları inceleyin, hesabınıza bakın ve emir taslakları hazırlayın. Her emri {BRAND_NAME} üzerinde siz onaylarsınız."
+
 #: src/components/vaults/vaults-list.tsx
 #: src/components/vaults/vaults-list.tsx
 msgid "User"
@@ -10276,6 +10396,22 @@ msgstr "Hafta"
 msgid "Welcome Bonus"
 msgstr "Hoş geldin bonusu"
 
+#: src/components/agents/agents-view.tsx
+msgid "What are the BTC and ETH perp prices and funding rates on {BRAND_NAME}?"
+msgstr "{BRAND_NAME} üzerinde BTC ve ETH vadeli işlemlerinin fiyatları ve fonlama oranları nedir?"
+
+#: src/components/agents/agents-view.tsx
+msgid "What data is public?"
+msgstr "Hangi veriler herkese açık?"
+
+#: src/components/agents/agents-view.tsx
+msgid "What happens when my computer is off?"
+msgstr "Bilgisayarım kapalıyken ne olur?"
+
+#: src/components/agents/agents-view.tsx
+msgid "What your AI can see"
+msgstr "Yapay zekânızın görebildikleri"
+
 #: src/components/earn/earn-view.tsx
 msgid "When portfolio margin is enabled, users automatically earn interest on assets not used for trading. Manual supplying and withdrawing is disabled."
 msgstr "Portföy marjini etkinleştirildiğinde kullanıcılar, işlemde kullanılmayan varlıklardan otomatik olarak faiz kazanır. Manuel sağlama ve çekim devre dışıdır."
@@ -10283,6 +10419,10 @@ msgstr "Portföy marjini etkinleştirildiğinde kullanıcılar, işlemde kullan�
 #: src/lib/errors/exchange-error-text.ts
 msgid "While this market is at its open interest cap, the price cannot be more aggressive than the oracle price."
 msgstr "Bu piyasa açık pozisyon limitine ulaşmışken fiyat, Oracle fiyatından daha agresif olamaz."
+
+#: src/components/agents/agents-view.tsx
+msgid "Who charges fees?"
+msgstr "Ücretleri kim alır?"
 
 #: src/components/trade/positions/position-tpsl-modal.tsx
 msgid "Whole position"
@@ -10464,6 +10604,10 @@ msgstr "Yatırılan tüm anaparayı kaybedebilirsiniz. Kasa getirileri garanti e
 msgid "You can lose all principal, and historical APR does not predict future returns."
 msgstr "Tüm anaparayı kaybedebilirsiniz ve geçmiş APR gelecekteki getirileri öngörmez."
 
+#: src/components/agents/agents-view.tsx
+msgid "You can't place orders on {BRAND_NAME} from your region. Your AI can still look up markets."
+msgstr "Bulunduğunuz bölgeden {BRAND_NAME} üzerinde emir veremezsiniz. Yapay zekânız piyasalara yine de bakabilir."
+
 #: src/components/earn/earn-view.tsx
 #: src/components/earn/earn-view.tsx
 msgid "You have no borrows to repay."
@@ -10511,6 +10655,10 @@ msgstr "Çevrimdışısınız"
 #: src/components/referrals/referral-code-card.tsx
 msgid "Your account was referred by"
 msgstr "Hesabınızı davet eden"
+
+#: src/components/agents/agents-client-setup.tsx
+msgid "Your AI"
+msgstr "Yapay zekânız"
 
 #: src/components/vaults/vault-detail-view.tsx
 msgid "Your all-time PNL"

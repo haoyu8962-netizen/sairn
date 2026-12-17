@@ -18,6 +18,7 @@ const DASHBOARD_COMPONENT_DIRS = [
 	"historical-orders",
 	"trade-history",
 	"api-wallet",
+	"agents",
 ] as const;
 
 const SOURCES = DASHBOARD_COMPONENT_DIRS.flatMap((dir) =>

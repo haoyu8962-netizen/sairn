@@ -1,4 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
+import { AGENTS_FEATURES } from "@/config/agents-features";
 import {
 	APP_BUILD_COMMIT,
 	APP_BUILD_TIME,
@@ -22,6 +23,7 @@ export const Route = createFileRoute("/build-meta.json")({
 						release: APP_RELEASE_ID,
 						builtAt: APP_BUILD_TIME,
 						pairing: MOBILE_PAIRING_FEATURES,
+						agents: AGENTS_FEATURES,
 						cctpDeposits: CCTP_DEPOSIT_FEATURES,
 						privyFiatFunding: PRIVY_FIAT_FUNDING_FEATURES,
 						chartLibraryHash: APP_CHART_LIBRARY_HASH,

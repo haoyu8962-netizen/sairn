@@ -634,6 +634,13 @@ msgstr "エージェント/API ウォレットのアドレスでは CCTP 入金�
 msgid "AI"
 msgstr "AI"
 
+#: src/components/agents/agents-unavailable-view.tsx
+#: src/components/agents/agents-view.tsx
+#: src/components/trade/mobile/mobile-nav-drawer.tsx
+#: src/config/desktop-nav.ts
+msgid "AI Trading"
+msgstr "AI トレード"
+
 #: src/components/trade/chart/token-selector-content.tsx
 #: src/components/trade/chart/token-selector-content.tsx
 #: src/components/trade/positions/position-filter-toolbar.tsx
@@ -775,6 +782,14 @@ msgstr "アカウント評価額が ${accountValueLimit} 未満、かつ全期�
 #: src/components/leaderboard/leaderboard-view.tsx
 #~ msgid "An account is excluded only when both its account value is below $100,000 and its all-time volume is below $10,000,000. ROI is the value reported by the current official-app data source. Vault accounts are excluded using the network-matched vault dataset. A reviewed protocol and treasury address policy is not available, so this ranking does not claim exact parity with Hyperliquid's official leaderboard."
 #~ msgstr "アカウント評価額が $100,000 未満、かつ全期間の取引高が $10,000,000 未満の場合にのみ除外されます。ROI は現在の公式アプリのデータソースが報告する値です。ボールトアカウントは、同じネットワークのボールトデータセットを使って除外しています。確認済みのプロトコルアドレスおよびトレジャリーアドレスの扱いに関する方針がないため、このランキングは Hyperliquid 公式リーダーボードとの完全な一致を保証するものではありません。"
+
+#: src/components/agents/agents-view.tsx
+msgid "An address's balances, positions and history are public on chain anyway. But once you tell your AI, that AI company knows the address is yours. {BRAND_NAME} never shares your address for you."
+msgstr "アドレスの残高、ポジション、履歴はもともとオンチェーンで公開されています。ただし AI に伝えると、その AI の会社はそのアドレスがあなたのものだと知ることになります。{BRAND_NAME} があなたの代わりにアドレスを渡すことはありません。"
+
+#: src/components/agents/agents-client-setup.tsx
+msgid "An AI like this can run programs on your computer and may control your browser. Confirm orders on your phone, and don't turn on Stay Connected for your everyday account on this computer."
+msgstr "この種の AI はあなたのコンピューターでプログラムを実行でき、ブラウザーを操作することもあります。注文はスマートフォンで確認し、このコンピューターでは普段使いのアカウントの「接続を維持」をオンにしないでください。"
 
 #: src/components/api-wallet/api-wallet-view.tsx
 msgid "An approved API wallet can sign delegated L1 actions such as placing and cancelling orders and adjusting leverage or margin mode. Approval is not scoped per action. Master-only actions, including external withdrawals, still require the master wallet."
@@ -932,6 +947,10 @@ msgstr "必要に応じたポジション決済"
 #: src/components/trade/orderbook/orderbook-row.tsx
 msgid "Ask"
 msgstr "売り"
+
+#: src/config/agents.ts
+msgid "Ask your AI for the BTC price to check the connection."
+msgstr "AI に BTC の価格を聞いて、接続を確認します。"
 
 #: src/components/earn/earn-action-modal.tsx
 #: src/components/earn/earn-view.tsx
@@ -1145,6 +1164,10 @@ msgstr "残高"
 #~ msgid "Balances remain unknown and every staking action is disabled until fresh data is verified."
 #~ msgstr "最新データを確認できるまで残高は不明のままで、すべてのステーキング操作が無効になります。"
 
+#: src/components/agents/agents-view.tsx
+msgid "Balances, positions and trades of every Hyperliquid address are public. The connection address needs no account. What your AI can see also depends on the permissions and settings you give it."
+msgstr "Hyperliquid のすべてのアドレスの残高、ポジション、約定は公開されています。接続アドレスにアカウントは不要です。AI が何を見られるかは、あなたが AI に与える権限や設定にもよります。"
+
 #: src/components/trade/mobile/mobile-book-view.tsx
 #: src/components/trade/orderbook/orderbook-row.tsx
 msgid "Bid"
@@ -1268,6 +1291,10 @@ msgstr "買い・ロング"
 msgid "Buy USDC with a card"
 msgstr "カードで USDC を購入"
 
+#: src/components/agents/agents-view.tsx
+msgid "By default your AI can only look up public market data and draft orders. To let it see your positions, tell it your account address."
+msgstr "初期状態の AI ができるのは、公開マーケットデータの確認と注文の下書きだけです。ポジションを見せたいときは、アカウントのアドレスを伝えてください。"
+
 #: src/components/trade/positions/position-tpsl-modal.tsx
 msgid "By default, TP/SL applies to the whole position and submits a market order when mark price reaches the trigger. Configure an amount to keep a fixed size, or select limit execution to submit at your limit price."
 msgstr "デフォルトでは TP/SL はポジション全体に適用され、マーク価格がトリガー価格に達すると成行注文を送信します。数量を指定すると固定数量になり、指値執行を選ぶと指定した指値価格で注文を送信します。"
@@ -1283,6 +1310,10 @@ msgstr "カメラにアクセスできませんでした。カメラへのアク
 #: src/components/trade/components/mobile-agent-qr-scanner.tsx
 msgid "Camera preview for desktop wallet QR"
 msgstr "デスクトップウォレット QR コードのカメラプレビュー"
+
+#: src/components/agents/agents-view.tsx
+msgid "Can my AI place orders by itself?"
+msgstr "AI が勝手に注文できますか？"
 
 #: src/components/api-wallet/api-wallet-action-modal.tsx
 #: src/components/referrals/referral-action-modal.tsx
@@ -1875,6 +1906,10 @@ msgstr "すべて折りたたむ"
 msgid "Collapse market details"
 msgstr "市場の詳細を折りたたむ"
 
+#: src/components/agents/agents-client-setup.tsx
+msgid "Command"
+msgstr "コマンド"
+
 #: src/components/staking/staking-view.tsx
 msgid "Commission"
 msgstr "手数料率"
@@ -2060,6 +2095,10 @@ msgstr "ウォレットを接続"
 msgid "Connect wallet to view positions"
 msgstr "接続するとポジションを表示します"
 
+#: src/components/agents/agents-view.tsx
+msgid "Connect your AI"
+msgstr "AI を接続"
+
 #: src/components/staking/staking-view.tsx
 msgid "Connect your master wallet"
 msgstr "マスターウォレットを接続"
@@ -2128,6 +2167,14 @@ msgstr "接続済み"
 msgid "Connecting"
 msgstr "接続中"
 
+#: src/components/agents/agents-view.tsx
+msgid "Connecting doesn't install a background program on your computer. Turning it off doesn't affect orders already on the exchange."
+msgstr "接続によってコンピューターにバックグラウンドのプログラムが入ることはありません。電源を切っても、取引所にある注文には影響しません。"
+
+#: src/components/agents/agents-view.tsx
+msgid "Connecting your AI is free. Orders you confirm pay the usual Hyperliquid fees and the same {BRAND_NAME} builder fee as orders you place yourself."
+msgstr "AI の接続は無料です。確認した注文には、通常の Hyperliquid 手数料と、自分で発注したときと同じ {BRAND_NAME} のビルダー手数料がかかります。"
+
 #: src/components/trade/components/establish-connection-modal.tsx
 #: src/components/trade/components/wallet-modal.tsx
 #: src/components/trade/header/user-menu-modal-boundary.tsx
@@ -2135,6 +2182,10 @@ msgstr "接続中"
 #: src/components/trade/header/user-menu.tsx
 msgid "Connecting..."
 msgstr "接続中..."
+
+#: src/components/agents/agents-client-setup.tsx
+msgid "Connection address"
+msgstr "接続アドレス"
 
 #: src/components/trade/components/establish-connection-modal.tsx
 #: src/components/trade/layout/terminal-boot-error.tsx
@@ -2745,6 +2796,10 @@ msgstr "マーク価格からの距離"
 msgid "Distance to mark {markDistanceLabel}"
 msgstr "マーク価格からの距離 {markDistanceLabel}"
 
+#: src/components/agents/agents-view.tsx
+msgid "Do I need to code?"
+msgstr "プログラミングは必要ですか？"
+
 #: src/components/staking/staking-action-modal.tsx
 msgid "Do not submit again while Hyperliquid history is checked."
 msgstr "Hyperliquid の履歴を確認中は、再送信しないでください。"
@@ -2796,6 +2851,10 @@ msgstr "今すぐ認証情報をダウンロードし、安全な場所に保管
 #: src/components/api-wallet/api-wallet-credential-box.tsx
 msgid "Downloaded"
 msgstr "ダウンロード済み"
+
+#: src/components/agents/agents-view.tsx
+msgid "Draft a limit order to buy {draftAmount} USDC of BTC spot, {draftOffset} below the current price."
+msgstr "BTC 現物を {draftAmount} USDC 分、現在価格より {draftOffset} 安い指値で買う注文を下書きして。"
 
 #: src/components/trade/tradebox/margin-mode-modal.tsx
 msgid "Each position uses only its allocated margin. If the margin ratio reaches 100%, the position is liquidated. Margin can be added or removed individually."
@@ -3766,6 +3825,10 @@ msgstr "ロングからショートに支払われる1時間あたりの率で�
 msgid "Hours must be 0-{TWAP_HOURS_MAX}"
 msgstr "時間は 0～{TWAP_HOURS_MAX} にしてください"
 
+#: src/components/agents/agents-view.tsx
+msgid "How far are my positions from liquidation?"
+msgstr "自分のポジションは清算までどのくらい余裕がある？"
+
 #: src/components/referrals/referral-rewards-card.tsx
 msgid "How Hyperliquid referrals work"
 msgstr "Hyperliquid の紹介制度について"
@@ -3881,6 +3944,10 @@ msgstr "お支払い済みの場合、プロバイダーが購入を完了する
 msgid "If you were charged, check the payment provider's email before trying again."
 msgstr "請求が発生した場合は、再試行する前に決済プロバイダーからのメールを確認してください。"
 
+#: src/components/agents/agents-client-setup.tsx
+msgid "If your AI can run programs on your computer or control your browser, confirm orders on your phone, and don't turn on Stay Connected for your everyday account on this computer."
+msgstr "AI がコンピューターでプログラムを実行したりブラウザーを操作したりできる場合は、注文をスマートフォンで確認し、このコンピューターでは普段使いのアカウントの「接続を維持」をオンにしないでください。"
+
 #: src/components/trade/positions/position-pnl-share-modal.tsx
 msgid "Image saved"
 msgstr "画像を保存しました"
@@ -3900,6 +3967,10 @@ msgstr "重要：このアドレスには Arbitrum 上のネイティブ USDC �
 #: src/routes/mobile-agent-sync.tsx
 msgid "Importing replaces the current trading session on this phone."
 msgstr "インポートすると、このスマートフォンの現在の取引セッションが置き換えられます。"
+
+#: src/config/agents.ts
+msgid "In your AI app's settings, add a custom MCP server or connector."
+msgstr "AI アプリの設定で、カスタム MCP サーバーまたはコネクタを追加します。"
 
 #: src/components/staking/staking-view.tsx
 #: src/components/staking/staking-view.tsx
@@ -4909,6 +4980,10 @@ msgstr "無期限先物アカウントと現物アカウントの間で USDC を
 msgid "Moved {amount} HYPE to staking"
 msgstr "{amount} HYPE をステーキングへ移動しました"
 
+#: src/components/agents/agents-view.tsx
+msgid "My AI doesn't show the {BRAND_NAME} tools"
+msgstr "AI に {BRAND_NAME} のツールが表示されない"
+
 #: src/components/earn/earn-view.tsx
 #: src/components/earn/earn-view.tsx
 #: src/components/earn/earn-view.tsx
@@ -5359,6 +5434,14 @@ msgstr "出金可能なボールト持分はありません。"
 msgid "No withdrawal queue"
 msgstr "出金待機なし"
 
+#: src/components/agents/agents-view.tsx
+msgid "No. Add one address to your AI app, then talk to it as usual."
+msgstr "不要です。AI アプリにアドレスを 1 つ追加して、いつも通り話しかけるだけです。"
+
+#: src/components/agents/agents-unavailable-view.tsx
+msgid "Not available yet."
+msgstr "まだ利用できません。"
+
 #: src/lib/errors/definitions/connection.ts
 msgid "Not connected"
 msgstr "未接続"
@@ -5369,6 +5452,10 @@ msgstr "未接続"
 #: src/components/api-wallet/use-api-wallet-controller.ts
 msgid "Not reported"
 msgstr "未報告"
+
+#: src/components/agents/agents-view.tsx
+msgid "Not through this connection: it can only draft orders, not submit them. An order is sent only after it's confirmed on the {BRAND_NAME} website. But {BRAND_NAME} can't tell whether you or a program controlling your browser clicked Confirm, so if your AI can control your browser, confirm orders on your phone."
+msgstr "この接続ではできません。AI ができるのは注文の下書きだけで、送信はできません。注文は {BRAND_NAME} のサイトで確定されて初めて送信されます。ただし、確定ボタンを押したのがあなたか、ブラウザーを操作するプログラムかを {BRAND_NAME} は区別できません。AI がブラウザーを操作できる場合は、注文をスマートフォンで確認してください。"
 
 #: src/components/trade/tradebox/order-toast.tsx
 msgid "Notification details"
@@ -5729,6 +5816,7 @@ msgstr "元の数量"
 #: src/components/historical-orders/historical-orders-page.tsx
 #: src/components/trade/mobile/mobile-orders-history-tab.tsx
 #: src/components/trade/positions/orders-history-tab.tsx
+#: src/config/agents.ts
 #: src/config/trade-panel-labels.ts
 msgid "Other"
 msgstr "その他"
@@ -5784,6 +5872,10 @@ msgstr "一部約定"
 #: src/lib/trade/order-notification-copy.ts
 msgid "Partially filled {progress}"
 msgstr "一部約定 {progress}"
+
+#: src/config/agents.ts
+msgid "Paste the connection address. It needs no sign-in: if asked, choose no authentication."
+msgstr "接続アドレスを貼り付けます。サインインは不要です。認証方式を聞かれたら「なし」を選んでください。"
 
 #: src/components/trade/mobile/mobile-twap-tab.tsx
 #: src/components/trade/positions/twap-tab.tsx
@@ -6317,6 +6409,10 @@ msgstr "{0} 市場への QR コード"
 #: src/components/trade/positions/position-pnl-share-modal.tsx
 msgid "QR unavailable"
 msgstr "QR コードを利用できません"
+
+#: src/components/agents/agents-view.tsx
+msgid "Questions"
+msgstr "よくある質問"
 
 #: src/components/trade/tradebox/bridge/shared-ui.tsx
 msgid "Quote countdown"
@@ -7078,6 +7174,10 @@ msgstr "ロール"
 #: src/components/trade-history/trade-history-page.tsx
 msgid "Rows per page"
 msgstr "1ページの行数"
+
+#: src/config/agents.ts
+msgid "Run this command in a terminal."
+msgstr "ターミナルでこのコマンドを実行します。"
 
 #: src/hooks/trade/use-order-display-labels.ts
 msgid "Running"
@@ -7865,6 +7965,18 @@ msgstr "ステーキングから現物へ · 開始済み"
 #: src/components/funds-action/funds-action-recovery-host.tsx
 msgid "Staking withdrawal"
 msgstr "ステーキング出金"
+
+#: src/config/agents.ts
+msgid "Start a new chat and ask for the BTC price to check the connection."
+msgstr "新しいチャットを始め、BTC の価格を聞いて接続を確認します。"
+
+#: src/components/agents/agents-view.tsx
+msgid "Start a new session or reload the MCP servers in your AI app. Some apps load their tool list only when a session starts."
+msgstr "新しいセッションを始めるか、AI アプリで MCP サーバーを再読み込みしてください。セッション開始時にしかツール一覧を読み込まないアプリもあります。"
+
+#: src/config/agents.ts
+msgid "Start a new session so your AI loads the new tools."
+msgstr "新しいセッションを始めて、AI に新しいツールを読み込ませます。"
 
 #: src/lib/errors/definitions/scale.ts
 msgid "Start and end must differ"
@@ -9674,6 +9786,10 @@ msgstr "再試行"
 msgid "Try another vault name, address, or leader address."
 msgstr "別のボールト名、アドレス、運用者アドレスをお試しください。"
 
+#: src/components/agents/agents-view.tsx
+msgid "Try asking"
+msgstr "試しに聞いてみる"
+
 #: src/components/trade/components/wallet-modal.tsx
 msgid "Try the PWA."
 msgstr "PWA をお試しください。"
@@ -10145,6 +10261,10 @@ msgstr "仲値を使用"
 msgid "Use referral code {code} when joining Hyperliquid."
 msgstr "Hyperliquid に参加する際に紹介コード {code} をご利用ください。"
 
+#: src/components/agents/agents-view.tsx
+msgid "Use your own AI to check markets, look at your account and draft orders. You confirm every order on {BRAND_NAME}."
+msgstr "自分の AI でマーケットを調べ、アカウントを確認し、注文を下書きできます。すべての注文は {BRAND_NAME} であなたが確定します。"
+
 #: src/components/vaults/vaults-list.tsx
 #: src/components/vaults/vaults-list.tsx
 msgid "User"
@@ -10499,6 +10619,22 @@ msgstr "週"
 msgid "Welcome Bonus"
 msgstr "ウェルカムボーナス"
 
+#: src/components/agents/agents-view.tsx
+msgid "What are the BTC and ETH perp prices and funding rates on {BRAND_NAME}?"
+msgstr "{BRAND_NAME} の BTC と ETH の無期限先物の価格と資金調達率は？"
+
+#: src/components/agents/agents-view.tsx
+msgid "What data is public?"
+msgstr "どのデータが公開されていますか？"
+
+#: src/components/agents/agents-view.tsx
+msgid "What happens when my computer is off?"
+msgstr "コンピューターの電源を切るとどうなりますか？"
+
+#: src/components/agents/agents-view.tsx
+msgid "What your AI can see"
+msgstr "AI に見えるもの"
+
 #: src/components/earn/earn-view.tsx
 msgid "When portfolio margin is enabled, users automatically earn interest on assets not used for trading. Manual supplying and withdrawing is disabled."
 msgstr "ポートフォリオマージンが有効な場合、取引に使用していない資産で自動的に利息を得ます。手動の預け入れと引き出しは無効になります。"
@@ -10506,6 +10642,10 @@ msgstr "ポートフォリオマージンが有効な場合、取引に使用し
 #: src/lib/errors/exchange-error-text.ts
 msgid "While this market is at its open interest cap, the price cannot be more aggressive than the oracle price."
 msgstr "この市場が未決済建玉の上限に達している間は、オラクル価格より積極的な価格を指定できません。"
+
+#: src/components/agents/agents-view.tsx
+msgid "Who charges fees?"
+msgstr "手数料は誰が受け取りますか？"
 
 #: src/components/trade/positions/position-tpsl-modal.tsx
 msgid "Whole position"
@@ -10709,6 +10849,10 @@ msgstr "入金した元本をすべて失う可能性があります。ボール
 msgid "You can lose all principal, and historical APR does not predict future returns."
 msgstr "元本をすべて失う可能性があり、過去の APR は将来の収益を予測するものではありません。"
 
+#: src/components/agents/agents-view.tsx
+msgid "You can't place orders on {BRAND_NAME} from your region. Your AI can still look up markets."
+msgstr "お住まいの地域からは {BRAND_NAME} で注文できません。AI でマーケットを調べることはできます。"
+
 #: src/components/earn/earn-view.tsx
 #: src/components/earn/earn-view.tsx
 msgid "You have no borrows to repay."
@@ -10756,6 +10900,10 @@ msgstr "オフラインです"
 #: src/components/referrals/referral-code-card.tsx
 msgid "Your account was referred by"
 msgstr "紹介元"
+
+#: src/components/agents/agents-client-setup.tsx
+msgid "Your AI"
+msgstr "あなたの AI"
 
 #: src/components/vaults/vault-detail-view.tsx
 msgid "Your all-time PNL"

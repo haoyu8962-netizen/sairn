@@ -8,6 +8,7 @@ export interface BuildMetaInput {
 	release: string;
 	builtAt: string;
 	pairing: { enabled: boolean };
+	agents: { enabled: boolean; autoEnabled: boolean };
 	cctpDeposits: { mainnetSponsoredWallet: boolean; testnetExternalWallet: boolean; testnetSponsoredWallet: boolean };
 	privyFiatFunding: { mainnet: boolean; testnet: boolean };
 	/** Content hash of the TradingView loader the build emitted under a hashed name; empty in development. */
@@ -25,6 +26,11 @@ export interface BuildMeta {
 	/** Whether this build exposes Link mobile device and phone import; the release tooling refuses an unacknowledged true. */
 	mobileSync: {
 		enabled: boolean;
+	};
+	/** Whether this build exposes AI trading (stage 1) and its automatic trading (stage 2a, only with stage 1 on). */
+	agents: {
+		enabled: boolean;
+		autoEnabled: boolean;
 	};
 	/** The gated deposit paths this build exposes; the release tooling refuses an unacknowledged sponsored Mainnet path. */
 	cctpDeposits: {
@@ -54,6 +60,10 @@ export function createBuildMeta(input: BuildMetaInput): BuildMeta {
 		chartLibraryScript: createChartLibraryScriptUrl(input.chartLibraryHash || input.commit),
 		mobileSync: {
 			enabled: input.pairing.enabled,
+		},
+		agents: {
+			enabled: input.agents.enabled,
+			autoEnabled: input.agents.enabled && input.agents.autoEnabled,
 		},
 		cctpDeposits: {
 			mainnetSponsoredWallet: input.cctpDeposits.mainnetSponsoredWallet,

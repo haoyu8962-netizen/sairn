@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { describe, expect, it } from "vitest";
-import { DESKTOP_NAV_ITEMS } from "@/config/desktop-nav";
+import { AGENTS_NAV_ITEM, DESKTOP_NAV_ITEMS, getDesktopNavItems } from "@/config/desktop-nav";
 import {
 	DESKTOP_NAV_COMPACT_MAX_PX,
 	DESKTOP_NAV_COMPACT_MEDIA_QUERY,
@@ -90,6 +90,45 @@ describe("desktop navigation layout", () => {
 				"api-wallet",
 			]);
 		}
+	});
+
+	it("leaves the entries unchanged while the AI trading gate is off", () => {
+		expect(getDesktopNavItems(false)).toBe(DESKTOP_NAV_ITEMS);
+		expect(getDesktopNavItems()).toBe(DESKTOP_NAV_ITEMS);
+		expect(ids(DESKTOP_NAV_ITEMS)).not.toContain("agents");
+		for (const compact of [false, true])
+			for (const narrow of [false, true])
+				for (const connected of [false, true]) {
+					const off = resolveDesktopNavLayout({ compact, narrow, connected, agentsEnabled: false });
+					expect(off).toEqual(resolveDesktopNavLayout({ compact, narrow, connected }));
+					expect(ids(off.more)).not.toContain("agents");
+				}
+	});
+
+	it("puts AI Trading in More above API Wallet while the gate is on, at every width", () => {
+		expect(ids(getDesktopNavItems(true))).toEqual([
+			"trade",
+			"portfolio",
+			"earn",
+			"vaults",
+			"staking",
+			"referrals",
+			"leaderboard",
+			"funding-comparison",
+			"statistics",
+			"agents",
+			"api-wallet",
+		]);
+		for (const compact of [false, true])
+			for (const narrow of [false, true])
+				for (const connected of [false, true]) {
+					const layout = resolveDesktopNavLayout({ compact, narrow, connected, agentsEnabled: true });
+					expect(ids(layout.topLevel)).not.toContain("agents");
+					expect(ids(layout.more).slice(-3)).toEqual(["statistics", "agents", "api-wallet"]);
+				}
+		expect(isDesktopNavItemActive(AGENTS_NAV_ITEM, "/agents")).toBe(true);
+		expect(isDesktopNavItemActive(AGENTS_NAV_ITEM, "/agents/order")).toBe(true);
+		expect(isDesktopNavItemActive(AGENTS_NAV_ITEM, "/agentsx")).toBe(false);
 	});
 
 	it.each([

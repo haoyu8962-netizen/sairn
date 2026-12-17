@@ -47,6 +47,10 @@ export const DASHBOARD_FRAMES = {
 		canvasClassName: "min-h-dvh bg-dashboard-canvas font-sans text-fg",
 		mainClassName: DASHBOARD_MAIN_CLASS,
 	},
+	"/agents": {
+		canvasClassName: "min-h-dvh bg-dashboard-canvas font-sans text-fg",
+		mainClassName: DASHBOARD_MAIN_CLASS,
+	},
 	"/trade-history": {
 		canvasClassName: "min-h-dvh bg-grid-container font-sans text-fg",
 		mainClassName: DASHBOARD_MAIN_CLASS,
