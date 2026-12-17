@@ -12,6 +12,7 @@ on:
       - "brand/brand.json"
       - "packages/hl-core/**/*.ts"
       - "packages/hl-react/**/*.ts"
+      - "packages/sairn-agent/**/*.ts"
       - "packages/hl-react/**/*.tsx"
       - "packages/ui/**/*.ts"
       - "packages/ui/**/*.tsx"
