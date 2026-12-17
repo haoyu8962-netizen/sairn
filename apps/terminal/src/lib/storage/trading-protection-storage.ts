@@ -1,9 +1,6 @@
+import { DEFAULT_MARKET_ORDER_SLIPPAGE_PERCENT } from "@sairn/hl-core/trading-rules";
 import { STORAGE_KEYS } from "@/config/app";
-import {
-	DEFAULT_MARKET_ORDER_SLIPPAGE_PERCENT,
-	MARKET_ORDER_SLIPPAGE_MAX_PERCENT,
-	MARKET_ORDER_SLIPPAGE_MIN_PERCENT,
-} from "@/config/trade";
+import { MARKET_ORDER_SLIPPAGE_MAX_PERCENT, MARKET_ORDER_SLIPPAGE_MIN_PERCENT } from "@/config/trade";
 import { z } from "@/lib/zod";
 
 // Order confirmation, market-order slippage and transaction delay protection (ADR 0057). Each

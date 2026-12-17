@@ -205,11 +205,6 @@ export function useExchange(_method: string, options?: { executionGuard?: (param
 		},
 	};
 }
-export function parseAssetId(assetId: number) {
-	return assetId >= 100_000
-		? { kind: "builderPerp", dexIndex: 0, index: assetId - 100_000 }
-		: { kind: "perp", index: assetId };
-}
 export function useMarketNavigation() {
 	return () => {};
 }

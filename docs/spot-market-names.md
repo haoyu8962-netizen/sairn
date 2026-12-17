@@ -16,7 +16,7 @@ var zh={Testnet:[Rh(1129,`UNIT`,`BTC`), …],Mainnet:[Rh(197,`UBTC`,`BTC`), …]
 … var xne=yne(zh[Ln.chain]),Sne=bne(zh[Ln.chain]);function Cne(e){return xne[e]}function wne(e){return Sne[e]}
 ```
 
-The spot catalog keys it by token index (`i=Hn(Cne(r)??n.name)`); `wne` (by protocol name) is only the fallback of `Og` before `spotMeta` loads. `apps/terminal/src/config/spot-token-display-names.ts` is the single copy: `[index, tokenName, displayName]` per network, in the official order, the `tokenName` being the official `l1Name`.
+The spot catalog keys it by token index (`i=Hn(Cne(r)??n.name)`); `wne` (by protocol name) is only the fallback of `Og` before `spotMeta` loads. `packages/hl-core/src/spot-token-display-names.ts` (moved from `apps/terminal/src/config/` into the shared `@sairn/hl-core` package on 2026-12-17, ADR 0065) is the single copy: `[index, tokenName, displayName]` per network, in the official order, the `tokenName` being the official `l1Name`.
 
 Mainnet (all 28 official entries; every recorded name matched `spotMeta` on 2026-11-01):
 

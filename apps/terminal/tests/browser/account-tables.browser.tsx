@@ -729,12 +729,6 @@ export function getSubscriptionClient() {
 	return {};
 }
 
-export function parseAssetId(assetId: number) {
-	return assetId >= 100_000
-		? { kind: "builderPerp", dexIndex: Math.floor((assetId - 100_000) / 10_000), index: assetId % 10_000 }
-		: { kind: "perp", index: assetId };
-}
-
 export function useAccountOverview() {
 	return { accountAbstraction: "unifiedAccount", defaultBalances: BALANCES, fundsActionsReady: true };
 }

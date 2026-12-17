@@ -1,16 +1,17 @@
 import { Trans, useLingui } from "@lingui/react/macro";
 import { ArrowsDownUpIcon, WarningIcon } from "@phosphor-icons/react";
+import { formatSizeForOrder } from "@sairn/hl-core/rounding";
+import { ORDER_MIN_NOTIONAL_USD } from "@sairn/hl-core/trading-rules";
 import { ExchangeRequestInvalidatedError } from "@sairn/hl-react/internal/exchange/request-scheduler";
 import { Button, Modal, ModalContent, ModalDescription, ModalHeader, ModalPopup, ModalTitle } from "@sairn/ui";
 import { useCallback, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { labelTypographyClass } from "@/components/ui/field-label";
 import { NumberInput } from "@/components/ui/number-input";
 import { DEFAULT_QUOTE_TOKEN } from "@/config/app";
-import { ORDER_MIN_NOTIONAL_USD } from "@/config/trade";
 import { TRADE_PANEL_LABELS } from "@/config/trade-panel-labels";
 import { getSpotAvailable, getSpotAvailableValue, getSpotBalance } from "@/domain/trade/balances";
 import { getCloseOrderFeedbackChildren } from "@/domain/trade/close-order-feedback";
-import { formatSizeForOrder, throwIfAnyResponseError } from "@/domain/trade/orders";
+import { throwIfAnyResponseError } from "@/domain/trade/orders";
 import {
 	assertSpotSwapExecutionAllowed,
 	type SpotSwapExecutionState,

@@ -1,4 +1,4 @@
-import { HL_PRICE_MAX_SIG_FIGS } from "@/config/trade";
+import { HL_PRICE_MAX_SIG_FIGS } from "@sairn/hl-core/trading-rules";
 import { toBig } from "@/lib/trade/numbers";
 import type { BookLevel } from "@/lib/trade/orderbook";
 

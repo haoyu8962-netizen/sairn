@@ -1,5 +1,6 @@
 import { i18n, type MessageDescriptor } from "@lingui/core";
 import { msg, t } from "@lingui/core/macro";
+import { formatLimitPriceForOrder, formatPriceForOrder, formatSizeForOrder } from "@sairn/hl-core/rounding";
 import { FALLBACK_VALUE_PLACEHOLDER } from "@/config/app";
 import { type LimitTif, ORDER_TYPE_MESSAGES, type OrderType, SCALE_SKEW_MAX_DECIMALS } from "@/config/trade";
 import type { OrderFeeQuote } from "@/domain/trade/order-fee-quote";
@@ -15,7 +16,6 @@ import {
 import { getTifOptionLabel } from "@/lib/trade/tif";
 import { getTwapStopPriceLabel } from "@/lib/trade/twap-labels";
 import type { Side } from "@/lib/trade/types";
-import { formatLimitPriceForOrder, formatPriceForOrder, formatSizeForOrder } from "./orders";
 import type { TwapTriggerDirection } from "./twap-details";
 
 export type OrderConfirmationTone = "up" | "down";

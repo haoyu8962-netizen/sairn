@@ -1,4 +1,4 @@
-import { HL_PRICE_MAX_DECIMALS } from "@/config/trade";
+import { HL_PRICE_MAX_DECIMALS } from "@sairn/hl-core/trading-rules";
 import { type FormatPriceOptions, szDecimalsToPriceDecimals } from "@/lib/format";
 
 interface PriceFormatMarket {

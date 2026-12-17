@@ -1,4 +1,5 @@
 import { i18n } from "@lingui/core";
+import { HL_PERP_PRICE_MAX_DECIMALS, HL_PRICE_MAX_DECIMALS } from "@sairn/hl-core/trading-rules";
 import { useSyncExternalStore } from "react";
 import { FALLBACK_VALUE_PLACEHOLDER, FORMAT_COMPACT_DEFAULT, FORMAT_COMPACT_THRESHOLD } from "@/config/app";
 import {
@@ -11,7 +12,6 @@ import {
 	type NumberFormatLocale,
 	numberSeparatorsByFormatLocale,
 } from "@/config/i18n";
-import { HL_PERP_PRICE_MAX_DECIMALS, HL_PRICE_MAX_DECIMALS } from "@/config/trade";
 import { getNumberFormatRevision, subscribeNumberFormatChange } from "@/lib/number-format-reactivity";
 import { getPriceDisplayDecimals, toNumber } from "@/lib/trade/numbers";
 import { getResolvedFormatLocale } from "@/stores/use-global-settings-store";

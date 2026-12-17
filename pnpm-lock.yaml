@@ -80,6 +80,9 @@ importers:
       '@privy-io/wagmi':
         specifier: 4.0.17
         version: 4.0.17(@privy-io/react-auth@3.46.0(patch_hash=5caa2023939762fb8d9fdac7aa233182f6a3604885ba160a038efaec5df70e00)(@solana-program/system@0.10.0(@solana/kit@5.5.1(bufferutil@4.1.0)(typescript@5.7.2)(utf-8-validate@6.0.6)))(@solana-program/token@0.9.0(@solana/kit@5.5.1(bufferutil@4.1.0)(typescript@5.7.2)(utf-8-validate@6.0.6)))(@solana/kit@5.5.1(bufferutil@4.1.0)(typescript@5.7.2)(utf-8-validate@6.0.6))(@solana/sysvars@5.5.1(typescript@5.7.2))(@stripe/stripe-js@1.54.2)(@tanstack/query-core@5.90.16)(@tanstack/react-query@5.90.16(react@19.2.0))(@types/react@19.2.7)(bufferutil@4.1.0)(db0@0.3.4)(permissionless@0.2.57(viem@2.42.1(bufferutil@4.1.0)(typescript@5.7.2)(utf-8-validate@6.0.6)(zod@4.3.4)))(react-dom@19.2.0(react@19.2.0))(react@19.2.0)(typescript@5.7.2)(use-sync-external-store@1.4.0(react@19.2.0))(utf-8-validate@6.0.6)(zod@4.3.4))(react@19.2.0)(viem@2.42.1(bufferutil@4.1.0)(typescript@5.7.2)(utf-8-validate@6.0.6)(zod@4.3.4))(wagmi@3.1.0)
+      '@sairn/hl-core':
+        specifier: workspace:*
+        version: link:../../packages/hl-core
       '@sairn/hl-react':
         specifier: workspace:*
         version: link:../../packages/hl-react
@@ -283,6 +286,28 @@ importers:
       jsdom:
         specifier: 29.0.2
         version: 29.0.2(@noble/hashes@1.8.0)
+
+  packages/hl-core:
+    dependencies:
+      '@noble/hashes':
+        specifier: 1.8.0
+        version: 1.8.0
+      big.js:
+        specifier: 7.0.1
+        version: 7.0.1
+    devDependencies:
+      '@types/big.js':
+        specifier: 6.2.2
+        version: 6.2.2
+      '@types/node':
+        specifier: 22.19.3
+        version: 22.19.3
+      typescript:
+        specifier: 5.7.2
+        version: 5.7.2
+      vitest:
+        specifier: 4.0.16
+        version: 4.0.16(@types/node@22.19.3)(jiti@2.7.0)(jsdom@29.0.2(@noble/hashes@1.8.0))(lightningcss@1.33.0)(msw@2.12.7(@types/node@22.19.3)(typescript@5.7.2))(terser@5.46.0)(tsx@4.21.0)(yaml@2.8.3)
 
   packages/hl-react:
     dependencies:

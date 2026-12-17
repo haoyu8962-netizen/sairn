@@ -73,10 +73,6 @@ vi.mock("@/hooks/use-mobile", () => ({
 
 vi.mock("@/lib/hyperliquid", () => ({
 	useTradingGuard,
-	parseAssetId: (assetId: number) => {
-		const adjusted = assetId - 100_000;
-		return { kind: "builderPerp", dexIndex: Math.floor(adjusted / 10_000), index: adjusted % 10_000 };
-	},
 	useExchange: (_method: string, options?: { executionGuard?: (params: unknown) => void }) => {
 		const executionGuard = options?.executionGuard;
 		return {

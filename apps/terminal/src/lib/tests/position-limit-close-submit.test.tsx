@@ -83,14 +83,6 @@ vi.mock("@/hooks/trade/use-tracked-order", () => ({
 }));
 
 vi.mock("@/lib/hyperliquid", () => ({
-	parseAssetId: (assetId: number) => {
-		if (assetId >= 100_000) {
-			const adjusted = assetId - 100_000;
-			return { kind: "builderPerp", dexIndex: Math.floor(adjusted / 10_000), index: adjusted % 10_000 };
-		}
-		if (assetId >= 10_000) return { kind: "spot", index: assetId - 10_000 };
-		return { kind: "perp", index: assetId };
-	},
 	useHyperliquid: () => ({
 		clientKey: mocks.clientKey,
 		env: mocks.env,

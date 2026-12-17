@@ -1,5 +1,6 @@
+import { HL_PERP_PRICE_MAX_DECIMALS } from "@sairn/hl-core/trading-rules";
 import Big from "big.js";
-import { type ExchangeOrder, HL_PERP_PRICE_MAX_DECIMALS, MARKET_ORDER_SLIPPAGE_MAX_PERCENT } from "@/config/trade";
+import { type ExchangeOrder, MARKET_ORDER_SLIPPAGE_MAX_PERCENT } from "@/config/trade";
 import { getPositionDex } from "@/domain/market";
 import type { MarketKind } from "@/domain/market/types";
 import { buildFrontendMarketOrder } from "@/domain/trade/orders";
