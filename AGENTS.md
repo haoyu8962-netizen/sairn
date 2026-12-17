@@ -223,6 +223,7 @@ pnpm --dir apps/terminal exec vitest run \
   src/lib/tests/exchange-action-expiry.test.ts \
   src/lib/tests/exchange-start-deadline.test.tsx \
   src/lib/tests/exchange-signing-deadline.test.tsx \
+  src/lib/tests/exchange-signer-guard-unwrap.test.ts \
   src/lib/tests/builder-fee-approval.test.tsx \
   src/lib/tests/builder-fee-approval-cross-tab.test.tsx \
   src/lib/tests/global-settings-store.test.ts \
