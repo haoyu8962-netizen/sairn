@@ -7,7 +7,7 @@
   "kind": "task",
   "status": "recorded",
   "topics": ["pr-review", "account-funding", "i18n-runtime", "hyperliquid-api", "wallet-onboarding", "order-entry"],
-  "summary": "运营方 Codex 额度剩约七成、五小时后重置，Claude 编排 gpt-6.2-astra（Codex CLI 0.172.0）在各自工作树里实现，逐路审 diff、复跑检查、做变异后按修复项提交：十个分支、三十四个本地修复提交加一个合并提交，覆盖审计 P2-09 至 P2-13、P2-15 环 (b)、发送与划转的展示到提交测试，以及只读审计新发现的撤单按钮、离线 Agent 审批、TWAP 归属与锁等待、Service Worker 配额恢复、改单目录判定和 builder fee 双标签页。先用 Codex 做两轮对抗复核，运营方要求换模型后改由 Gemini 4 Neon 做两轮；每条发现由原 Codex 会话先复现再修，复现不了判为误报；Claude 驳回过一次会把用户永久挡在 builder fee 审批外的修法。十个分支合并后全量终端测试只有与改动无关的失败。没有推送，没有开 PR，没有发布",
+  "summary": "运营方 Codex 额度剩约七成、五小时后重置，Claude 编排 gpt-6.2-astra（Codex CLI 0.172.0）在各自工作树里实现，逐路审 diff、复跑检查、做变异后按修复项提交：十个分支、三十四个本地修复提交加一个合并提交，覆盖审计 P2-09 至 P2-13、P2-15 环 (b)、发送与划转的展示到提交测试，以及只读审计新发现的撤单按钮、离线 Agent 审批、TWAP 归属与锁等待、Service Worker 配额恢复、改单目录判定和 builder fee 双标签页。先用 Codex 做两轮对抗复核，运营方要求换模型后改由 Gemini 4 Neon 做两轮；每条发现由原 Codex 会话先复现再修，复现不了判为误报；Claude 驳回过一次会把用户永久挡在 builder fee 审批外的修法。十个分支合并后全量终端测试只有与改动无关的失败。没有推送，没有开 PR，没有发布 2026-12-07 周核对更正：本批经 PR #54–#65 合入 main，且均属于 p44 发布提交 767e7ac64 的历史；原文未推送、未开 PR、未发布为当时阶段。",
   "thread": null,
   "baseCommit": "9a1b4e8e",
   "commits": [],
@@ -129,3 +129,9 @@
 - **合并顺序**：`claude/quota-builder-fee-tabs` 已合并 `claude/quota-agent-offline-click`（`7c4905b8`），它的 PR 要在后者之后合并；其余分支彼此独立，只在 `CHANGELOG.md` 上需要依次解冲突。
 - **行为取舍需要运营方知情**：TWAP 没有返回 ID 的提交只允许发起页在两分钟内、持续服务同一账户与网络时按参数认领，其余情况只接受精确 ID，宁可停在未确认；接管页只能确认已保存 ID 的 TWAP。不支持 Web Locks 的浏览器无法完成 builder fee 审批；某个标签页的 builder fee 审批仍开着时，其他标签页提示审批进行中而不再弹出钱包，关闭那个标签页后可继续。
 - 仍未做：充值的展示到提交测试（存款文件被别的会话占用）；TWAP 终止路径先等预留释放再检查销毁的边界（作者与复核都指出，没有复现用户可见后果）；P2-07、P2-14、P2-19、WebSocket 连接上限等需要决定的条目。
+
+### 2026-12-07 周整理补记
+
+PR #54–#65 的合并提交均已在 `origin/main@577d2ad3e` 与 p44 发布提交 `767e7ac64` 的历史中；本次逐项用 Git 祖先关系核对。原文「没有推送，没有开 PR，没有发布」不再代表当前阶段。来源中的测试失败、复核限制与未覆盖范围保留，不能因后续合入而改写为当时全绿。
+
+本次只核对 Git、GitHub 与发布版本标记，没有重跑该任务的业务测试。查询时间、证据与限制见[本周记录](2026-12-07-weekly-memory-review.md)。本次自动任务没有推送、合并或发布。
