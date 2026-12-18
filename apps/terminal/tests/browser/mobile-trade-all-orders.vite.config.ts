@@ -3,6 +3,7 @@ import { mergeConfig } from "vite";
 import shared from "./vite.config";
 
 const mock = fileURLToPath(new URL("./mobile-trade-all-orders.browser.tsx", import.meta.url));
+const agentDraftLoader = fileURLToPath(new URL("./agent-draft-loader.fixture.ts", import.meta.url));
 export default mergeConfig(
 	{ ...shared, resolve: undefined, optimizeDeps: undefined },
 	{
@@ -12,6 +13,8 @@ export default mergeConfig(
 			dedupe: ["react", "react-dom"],
 			alias: [
 				{ find: /^wagmi$/u, replacement: mock },
+				{ find: /^@\/config\/agents-features$/u, replacement: mock },
+				{ find: /^\.\/agent-draft-loader$/u, replacement: agentDraftLoader },
 				{ find: /^@\/lib\/hyperliquid$/u, replacement: mock },
 				{ find: /^@\/hooks\/wallet\/use-wallet-session$/u, replacement: mock },
 				{

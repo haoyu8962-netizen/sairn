@@ -1,15 +1,23 @@
 import { useLingui } from "@lingui/react/macro";
 import { useConnectionWalletClient } from "@sairn/hl-react";
 import { Suspense, useCallback, useEffect, useRef, useState } from "react";
+import { toast } from "sonner";
+import { AgentDraftSlot } from "@/components/agents/order-draft/agent-draft-slot";
 import { ButtonLoading } from "@/components/brand/button-loading";
 import { depositModalIntentProps } from "@/components/trade/components/deposit-modal-intent";
 import { LazyDialogHost } from "@/components/ui/lazy-dialog-host";
+import { AGENTS_FEATURES } from "@/config/agents-features";
 import { DEFAULT_QUOTE_TOKEN } from "@/config/app";
 import { APPROVAL_ERROR_DISMISS_MS } from "@/config/time";
 import { TRADE_PANEL_LABELS } from "@/config/trade-panel-labels";
 import { getPositionDex } from "@/domain/market";
 import { getBuilderPerpSwapTargetToken } from "@/domain/trade/collateral-acquisition";
 import { getFundsAvailabilityNotice } from "@/domain/trade/data-presentation";
+import {
+	type ForcedOrderSubmit,
+	getForcedReviewWorstPrice,
+	getReviewedMarginSettings,
+} from "@/domain/trade/forced-order-review";
 import { isLiveMarkPriceReady } from "@/domain/trade/market-price";
 import {
 	assertEntryOrderExecutionAllowed,
@@ -45,7 +53,6 @@ import {
 } from "@/hooks/trade/use-account-abstraction-control";
 import { useBookPriceSelection } from "@/hooks/trade/use-book-price-selection";
 import { useBookSizeModeRequest } from "@/hooks/trade/use-book-size-mode-request";
-
 import { useBuilderFeeTenthsBps } from "@/hooks/trade/use-builder-fee-config";
 import { useDepositAvailability } from "@/hooks/trade/use-deposit-availability";
 import { useMarketFeeRates } from "@/hooks/trade/use-fee-rates";
@@ -57,6 +64,7 @@ import { useProspectiveCrossMarginAccount } from "@/hooks/trade/use-prospective-
 import { useGeoRestriction } from "@/hooks/use-geo-restriction";
 import { useLingeringValue } from "@/hooks/use-lingering-value";
 import { useWalletSession } from "@/hooks/wallet/use-wallet-session";
+import { type AgentDraftAutoOpenInput, prepareAgentDraftOrder } from "@/lib/agents/order-draft-bridge";
 import { formatTransferError } from "@/lib/errors/format";
 import { useNumberFormat } from "@/lib/format";
 import {
@@ -92,6 +100,7 @@ import {
 } from "@/stores/use-global-modal-store";
 import { useMarketOrderSlippageBps, useMarketOrderSlippagePercent } from "@/stores/use-global-settings-store";
 import {
+	getOrderFormAgentSource,
 	useLimitPrice,
 	useOrderEntryActions,
 	useOrderSide,
@@ -217,6 +226,7 @@ export function TradePanel() {
 		availabilityReceivedAt,
 		availabilityMaxAgeMs,
 		executionAvailability,
+		liveMarginSettings,
 		isSpotMarket,
 		baseToken,
 		quoteToken,
@@ -299,6 +309,8 @@ export function TradePanel() {
 		slippageBps,
 		openInterestCapped: isOpenInterestCapped,
 	};
+	const liveMarginSettingsRef = useRef(liveMarginSettings);
+	liveMarginSettingsRef.current = liveMarginSettings;
 	const executionGuard = useCallback(
 		(params: Parameters<typeof assertEntryOrderExecutionAllowed>[0]) =>
 			assertEntryOrderExecutionAllowed(params, orderExecutionStateRef.current),
@@ -317,8 +329,14 @@ export function TradePanel() {
 		captureDraftResetToken,
 		isDraftResetTokenCurrent,
 		handleSubmit: submitOrder,
+		getSessionIdentity,
 		isSubmitting,
-	} = useOrderSubmit({ executionGuard, twapExecutionGuard, getPositionSize: getLivePositionSize });
+	} = useOrderSubmit({
+		executionGuard,
+		twapExecutionGuard,
+		getPositionSize: getLivePositionSize,
+		getMarginSettings: () => liveMarginSettingsRef.current,
+	});
 	const accountModeControl = useAccountAbstractionControl(accountAbstraction);
 
 	useEffect(() => {
@@ -582,10 +600,14 @@ export function TradePanel() {
 	}
 
 	async function submitWithLivePrices(input: OrderSubmitDraftInput) {
-		await submitOrder({ ...input, price, executionReferencePx, markPx });
+		return await submitOrder({ ...input, price, executionReferencePx, markPx });
 	}
 
-	const confirmation = useOrderConfirmation({ execute: submitWithLivePrices, canExecute: canExecuteOrder });
+	const confirmation = useOrderConfirmation({
+		execute: submitWithLivePrices,
+		canExecute: canExecuteOrder,
+		getReviewIdentity: getSessionIdentity,
+	});
 	const displayedConfirmation = useLingeringValue(confirmation.pending, ORDER_CONFIRMATION_EXIT_MS);
 
 	function handleSizeModeToggle() {
@@ -662,13 +684,25 @@ export function TradePanel() {
 			: t`Failed to enable trading`;
 	}
 
-	async function handleSubmit() {
+	async function handleSubmit(forced?: ForcedOrderSubmit) {
 		if (isSubmitting || !canExecuteOrder()) return;
 		if (!market || !baseToken || typeof market.assetId !== "number") return;
 
 		const draftResetToken = captureDraftResetToken();
 		if (!draftResetToken) return;
 
+		const worstPrice = forced
+			? getForcedReviewWorstPrice({
+					assetId: market.assetId,
+					side,
+					orderType,
+					szDecimals: market.szDecimals ?? 0,
+					referencePx: executionReferencePx,
+					slippageBps,
+				})
+			: undefined;
+		const reviewedMarginSettings =
+			forced && market.kind !== "spot" ? getReviewedMarginSettings(liveMarginSettings) : undefined;
 		const draft: OrderConfirmationDraft = {
 			assetId: market.assetId,
 			marketLabel: market.pairName ?? market.name,
@@ -704,7 +738,13 @@ export function TradePanel() {
 			liqPrice,
 			liqWarning,
 			slippagePercent,
+			...(forced && { quoteToken, worstPrice }),
+			...(reviewedMarginSettings && {
+				leverage: reviewedMarginSettings.leverage ?? 0,
+				marginMode: reviewedMarginSettings.marginMode ?? marginMode,
+			}),
 		};
+		const forcedRequestOptions = forced ? [{ forcedReview: forced.review, onSettled: forced.onSettled }] : [];
 
 		await confirmation.requestSubmit(
 			{
@@ -747,8 +787,12 @@ export function TradePanel() {
 				twapOrder,
 				scaleOrder,
 				triggerOrder,
+				...(forced && { clientOrderId: forced.clientOrderId, claimClientOrderId: forced.claimClientOrderId }),
+				...(reviewedMarginSettings && { reviewedMarginSettings }),
+				...(forced && orderType === "market" && { worstPriceLimit: worstPrice ?? "" }),
 			},
 			draft,
+			...forcedRequestOptions,
 		);
 	}
 
@@ -822,8 +866,30 @@ export function TradePanel() {
 		onConnectWallet: () => setActiveModal("wallet"),
 		onDeposit: () => openDepositModal("deposit"),
 		onRegister: handleRegister,
-		onSubmit: handleSubmit,
+		onSubmit: handleOrderButtonSubmit,
 	});
+
+	function handleOrderButtonSubmit() {
+		const forced = AGENTS_FEATURES.enabled
+			? prepareAgentDraftOrder(getOrderFormAgentSource(), getSessionIdentity)
+			: undefined;
+		if (forced === "unloaded") {
+			toast.info(t`The AI draft is still loading. Try again in a moment.`);
+			return;
+		}
+		if (forced === "blocked") return;
+		void handleSubmit(forced);
+	}
+
+	function readAgentDraftAutoOpenInput(): AgentDraftAutoOpenInput {
+		return {
+			active: true,
+			surfaceDialogOpen: activeModal !== null || confirmation.pending !== null,
+			stage: buttonContent.stage ?? "balanceLoading",
+			isMarkReady: isLiveMarkPriceReady(market?.markPriceStatus ?? "idle", market?.markPx, market?.markPriceReceivedAt),
+			canSubmit: !buttonContent.disabled && !tradeRestricted && canExecuteOrder(),
+		};
+	}
 
 	function handleCtaClick() {
 		if (sizeInteractionRef.current) return;
@@ -972,6 +1038,9 @@ export function TradePanel() {
 							onDontShowAgainChange={confirmation.setDontShowAgain}
 							onConfirm={confirmation.confirm}
 							onOpenChange={confirmation.cancel}
+							forcedReview={displayedConfirmation.forcedReview}
+							isActivationLocked={confirmation.isActivationLocked}
+							onTradingReady={confirmation.restartActivationLock}
 						/>
 					)}
 					{activeModal === "wallet" && (
@@ -1006,6 +1075,13 @@ export function TradePanel() {
 				<TradePanelFooterView
 					actions={
 						<>
+							{AGENTS_FEATURES.enabled && (
+								<AgentDraftSlot
+									variant="desktop"
+									readAutoOpenInput={readAgentDraftAutoOpenInput}
+									openReview={handleOrderButtonSubmit}
+								/>
+							)}
 							{displayValidationError && <div className="text-xs text-error">{displayValidationError}</div>}
 
 							{approvalError && (

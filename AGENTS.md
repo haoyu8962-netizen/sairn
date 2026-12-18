@@ -170,8 +170,20 @@ This file contains durable project instructions for coding agents. Read `agent.m
 - When the object being confirmed differs from what the dialog opened with, say so next to the value to review, only while the confirmation is visible and editable, and never gate submission on the notice.
 - Trading confirmations and editors (Market Close, Close All, Limit Close, Reverse, the order confirmation, TP/SL, isolated margin, Cancel All Orders, order modification, Swap, account type, leverage, margin mode) never show submission status in the confirm control or the dialog body, and order-list buttons (`Cancel`, `Cancel selected`, `Cancel all`, `Terminate`) keep their names while a request is pending. Confirming closes the dialog at once, the submission runs in the background and every outcome is reported through a notification. Guard the click with a synchronous ref and keep the component that owns the submit hook mounted until the submission settles. A dismissed dialog no longer blocks the page, so that owner must not live inside a tab panel or a layout branch: position dialog sessions live in `use-position-dialog-store` and are mounted by the page-level `PositionDialogHost`, Market Close submissions run only in the page-level `PositionMarketCloseSubmitHost` (layout and legal-gate branch changes may discard idle sessions only), each open gets a new session id, and a second open is ignored while a session exists (a Market Close click ignored this way says so in a short notice). Sessions are bound to the page and the identity that opened them. Leaving the page ends unconfirmed sessions in `use-position-dialog-store` and detaches confirmed ones (never shown again, slot held until the request settles); a confirmed Market Close is not detached, its page-level host releases the session at once. Detaching only hides the session and holds its slot: the owners unmount with the page, so a Market Close, Close All or Reverse that has not reached the exchange fails closed and its notification reports the failure, and an order already handed to the SDK keeps its exchange outcome (one whose result is still unknown stays with the root reconciliation). Limit Close, TP/SL and isolated margin have no lifecycle guard yet and still continue against the last live data their dialog rendered; that is a known gap listed in `docs/confirmation-surfaces.md`, not behavior to preserve (ADR 0014; that document owns the per-dialog detail). A resolved account or network change ends unconfirmed Close All, Limit Close, Reverse and Market Close sessions and leaves a confirmed one with its request, whose own identity checks still fail it if it has not been sent; during wallet-session resolution the host ends and masks no session, and a confirmed Close All or Market Close that has not been sent fails closed on those same checks (`docs/mobile-data-presentation.md`, 钱包会话解析中). A background Market Close never holds the global modal slot. A success notification states the value the exchange call actually applied, never the value the dialog remembered. Funds dialogs (Transfer, Send, Deposit, Withdraw, Earn) keep static button names (an external wallet shows the handshake hint `Confirm in wallet`) and deliberately stay open until the request settles, then close and report the outcome through a notification; closing the dialog is what invalidates a queued funds request, so never turn them into close-at-click. Report an outcome only for the attempt that is still current by object identity, not by comparing context strings. Long-running deposit progress belongs to the page-level `CctpDepositTrackingNotifier`, not to the dialog. `docs/funds-dialog-outcome-plan.md` owns the comparison with the official terminal and the deviations; `docs/confirmation-surfaces.md` lists the surfaces that do not follow this yet. `action-progress-label-contract.test.ts` registers every extracted message that ends in an ellipsis, per source file and occurrence, read from the committed English catalog (lefthook re-extracts it on commit; a label is seen once extracted).
 - A redesign that changes what a confirm control displays or commits to is a behavior change: document it and keep a test that renders the real dialog with the real submit path and compares the displayed value with the value sent. Testing the dialog and the submit hook separately does not cover this.
+- An order form filled from a Sairn for Agents order link always goes through the order confirmation; the Sairn for Agents contract below owns the rule.
 - The Reverse confirm button takes the buy or sell colour of the side it opens and keeps the baseline neutral disabled colours without hover or press fading; a notice that moves a confirm button on desktop is a pending operator decision, never fixed by hiding baseline information or making the resting dialog taller (`docs/confirmation-surfaces.md`, 2026-12-07).
 - Account-tab and account-panel controls (the open-orders filters, Cancel selected and Cancel all, Export CSV, the funds actions) do not move, and no other control takes their place, when data arrives, the selection changes or the account state changes; `.claude/rules/style-ui-guide.md` (Account controls stay put) lists the surfaces checked and the ones still waiting for a decision, and `test:browser:account-control-stability` checks them.
+
+## Sairn for Agents contract
+
+The terminal's part (the menu entry, `/agents`, `/agents/order` and the form fill) sits behind `VITE_AGENTS_ENABLED` / `VITE_AGENTS_AUTO_ENABLED`, off by default, and a release that turns one on needs its own acknowledgement (`deploy/cloudfront/README.md`). [ADR 0065](docs/adr/0065-agents-entry-and-confirm-link.md) and `docs/confirmation-surfaces.md` own the order link, the form fill and the forced review; [ADR 0068](docs/adr/0068-stateless-remote-mcp.md) owns the remote address. With the flag off, the terminal's rendering, behavior, requests and storage are as without the feature. The remote address is deployed, started and stopped on its own (`deploy/remote-mcp/README.md`): turning the web flags off does not stop it, and the links it still drafts then open a "not available yet" page.
+
+- An AI client only reads public data and drafts. `@sairn/agent` and `@sairn/remote-mcp` contain no signing code and no exchange endpoint, and no key, seed phrase or signature ever reaches them; the order is signed and sent by the user's own terminal session through the ordinary path and its guards.
+- Nothing in an order link is trusted: its checksum only detects copying mistakes. The page decodes it strictly, checks it again with the shared rules, keeps it in the tab only until the form is filled, and removes it from the address bar at once.
+- `@sairn/hl-core` is the only source of the protocol rules the web page and the AI tools share (market IDs, rounding, minimums, draft markets, link codec, draft check), free of React, DOM, Lingui and the SDK.
+- A form filled from a draft always goes through the forced order confirmation, whatever the order type and the skip-confirmation setting, and a value worse than the reviewed one fails closed. The order button decides by the form's own source mark (`agentDraftSource`), which survives edits and is cleared only by a form reset or a market change; a marked form is never sent as an ordinary order, and an unmarked form always is.
+- For one account on one network, a browser sends the draft ID once, as the client order ID of the first plain entry order: only after a same-browser claim under a Web Lock and a fresh `orderStatus` answer of exactly `unknownOid`, with the claim rechecked up to the SDK boundary. A missing lock, an unreadable record, or a failed or unrecognized answer sends nothing; a browser that cannot keep claims is not filled and is told to use an up-to-date one. Another account may use the same ID when the link names no account, and two devices that confirm for one account at almost the same moment can still both send; do not describe either as excluded.
+- What the user typed is never overwritten or dropped silently: a draft that ends after the user edited the form keeps the input, blocks the order button and offers Clear, and every ending the user did not ask for says why.
 
 ## Slider gesture contract
 
@@ -549,6 +561,8 @@ pnpm --dir apps/terminal exec vitest run \
   src/lib/tests/mobile-position-card-focus-return.test.tsx \
   src/lib/tests/order-confirmation-gate.test.tsx \
   src/lib/tests/order-confirmation-modal.test.tsx \
+  src/lib/tests/order-confirmation-forced-review.test.tsx \
+  src/lib/tests/leverage-change-tracker.test.ts \
   src/lib/tests/position-isolated-margin-modal.test.tsx \
   src/lib/tests/cancel-all-orders-modal.test.tsx \
   src/lib/tests/desktop-orders-cancel-all.test.tsx \
@@ -596,6 +610,24 @@ pnpm --dir apps/terminal exec vitest run \
   tests/slider-effective-leverage-regression.test.tsx \
   src/lib/tests/dialog-dismiss-control-contract.test.ts \
   tests/mobile-trade-size-validation-a11y.test.tsx
+
+# Sairn for Agents (order links, form fill, /agents page, shared rules, AI tools, remote address; ADR 0065 and 0068)
+pnpm --filter @sairn/hl-core test
+pnpm --filter @sairn/agent test
+pnpm --filter @sairn/remote-mcp test
+pnpm --dir apps/terminal exec vitest run \
+  src/lib/tests/agents-feature-gate.test.ts \
+  src/lib/tests/agents-page.test.tsx \
+  src/lib/tests/agents-order-view.test.tsx \
+  src/lib/tests/agents-order-draft-startup.test.tsx \
+  src/lib/tests/agents-order-draft-units.test.ts \
+  src/lib/tests/agents-order-draft-host.test.tsx \
+  src/lib/tests/agents-order-draft-model.test.tsx \
+  src/lib/tests/draft-check-tpsl-parity.test.ts \
+  src/lib/tests/order-confirmation-forced-review.test.tsx \
+  src/lib/tests/leverage-change-tracker.test.ts \
+  tests/agent-draft-panel-submit.test.tsx
+pnpm --dir apps/terminal exec playwright test -c tests/browser/mobile-trade-all-orders.playwright.config.ts agent-draft-hint forced-order-review
 
 # Slider gestures (see docs/slider-interactions.md; browser suite: pnpm --dir apps/terminal run test:browser:slider)
 pnpm --dir apps/terminal exec vitest run \

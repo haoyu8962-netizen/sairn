@@ -1,5 +1,6 @@
+import { convertQuoteToSize } from "@sairn/hl-core/rounding";
+import { QUOTE_SIZE_INPUT_MAX_DECIMALS } from "@sairn/hl-core/trading-rules";
 import Big from "big.js";
-import { QUOTE_SIZE_INPUT_MAX_DECIMALS } from "@/config/trade";
 import type { SpotBalanceData } from "@/domain/trade/balances";
 import { floorToDecimals, type Numeric, toBig } from "@/lib/trade/numbers";
 import type { Side, SizeMode } from "@/lib/trade/types";
@@ -192,9 +193,7 @@ export function getSizeStringFromInput(input: SizeValueInput): string {
 	const inputVal = toBig(input.sizeInput);
 	if (!inputVal || inputVal.lte(0)) return "0";
 	if (input.sizeMode === "base") return inputVal.toFixed();
-	const px = toBig(input.price);
-	if (!px || px.lte(0)) return "0";
-	return inputVal.div(px).round(input.szDecimals, Big.roundDown).toFixed();
+	return convertQuoteToSize(inputVal, input.price, input.szDecimals);
 }
 const MAX_QUOTE_CAP_STEPS = 200;
 

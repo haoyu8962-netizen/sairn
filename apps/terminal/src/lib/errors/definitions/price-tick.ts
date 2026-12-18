@@ -1,5 +1,5 @@
 import { msg } from "@lingui/core/macro";
-import { getOffTickPriceExample } from "@/domain/trade/orders";
+import { getOffTickPriceExample } from "@sairn/hl-core/rounding";
 import { toBig } from "@/lib/trade/numbers";
 import type { Side } from "@/lib/trade/types";
 import type { Translate } from "@/lib/translate";

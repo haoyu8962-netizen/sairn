@@ -1,4 +1,5 @@
 import type { MetaResponse, PerpDexsResponse, SpotMetaResponse } from "@nktkas/hyperliquid";
+import { getSpotTokenDisplayNames } from "@sairn/hl-core/spot-token-display-names";
 import {
 	type BuilderPerpMarket,
 	type HyperliquidEnv,
@@ -13,7 +14,7 @@ import {
 import { useIsRestoring } from "@tanstack/react-query";
 import { createContext, type ReactNode, useCallback, useContext, useMemo } from "react";
 import { RQ_CACHE_MAX_AGE_MS } from "@/config/time";
-import { getIconUrlFromMarketName, getSpotTokenDisplayNames } from "@/domain/market/tokens";
+import { getIconUrlFromMarketName } from "@/domain/market/tokens";
 import { resolveMarketMarginTiers } from "@/domain/trade/order/liquidation";
 import {
 	getBuilderPerpAssetId,

@@ -32,6 +32,8 @@ import { Route as SupportRouteImport } from './routes/support'
 import { Route as TermsRouteImport } from './routes/terms'
 import { Route as TradeRouteImport } from './routes/trade'
 import { Route as VaultsRouteImport } from './routes/vaults'
+import { Route as AgentsIndexRouteImport } from './routes/agents.index'
+import { Route as AgentsOrderRouteImport } from './routes/agents.order'
 import { Route as ApiClientErrorReportRouteImport } from './routes/api.client-error-report'
 import { Route as ApiGeoRouteImport } from './routes/api.geo'
 import { Route as ApiLeaderboardRouteImport } from './routes/api.leaderboard'
@@ -164,6 +166,16 @@ const VaultsRoute = VaultsRouteImport.update({
   path: '/vaults',
   getParentRoute: () => rootRouteImport,
 } as any)
+const AgentsIndexRoute = AgentsIndexRouteImport.update({
+  id: '/agents/',
+  path: '/agents/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const AgentsOrderRoute = AgentsOrderRouteImport.update({
+  id: '/agents/order',
+  path: '/agents/order',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiClientErrorReportRoute = ApiClientErrorReportRouteImport.update({
   id: '/api/client-error-report',
   path: '/api/client-error-report',
@@ -269,6 +281,7 @@ export interface FileRoutesByFullPath {
   '/terms': typeof TermsRoute
   '/trade': typeof TradeRouteWithChildren
   '/vaults': typeof VaultsRouteWithChildren
+  '/agents/order': typeof AgentsOrderRoute
   '/api/client-error-report': typeof ApiClientErrorReportRoute
   '/api/geo': typeof ApiGeoRoute
   '/api/leaderboard': typeof ApiLeaderboardRoute
@@ -281,6 +294,7 @@ export interface FileRoutesByFullPath {
   '/trade/$symbol': typeof TradeSymbolRoute
   '/tradeHistory/$address': typeof TradeHistoryAddressRoute
   '/vaults/$vaultAddress': typeof VaultsVaultAddressRoute
+  '/agents/': typeof AgentsIndexRoute
   '/builders-perp/': typeof BuildersPerpIndexRoute
   '/trade/': typeof TradeIndexRoute
   '/vaults/': typeof VaultsIndexRoute
@@ -307,6 +321,7 @@ export interface FileRoutesByTo {
   '/staking': typeof StakingRoute
   '/support': typeof SupportRoute
   '/terms': typeof TermsRoute
+  '/agents/order': typeof AgentsOrderRoute
   '/api/client-error-report': typeof ApiClientErrorReportRoute
   '/api/geo': typeof ApiGeoRoute
   '/api/leaderboard': typeof ApiLeaderboardRoute
@@ -319,6 +334,7 @@ export interface FileRoutesByTo {
   '/trade/$symbol': typeof TradeSymbolRoute
   '/tradeHistory/$address': typeof TradeHistoryAddressRoute
   '/vaults/$vaultAddress': typeof VaultsVaultAddressRoute
+  '/agents': typeof AgentsIndexRoute
   '/builders-perp': typeof BuildersPerpIndexRoute
   '/trade': typeof TradeIndexRoute
   '/vaults': typeof VaultsIndexRoute
@@ -349,6 +365,7 @@ export interface FileRoutesById {
   '/terms': typeof TermsRoute
   '/trade': typeof TradeRouteWithChildren
   '/vaults': typeof VaultsRouteWithChildren
+  '/agents/order': typeof AgentsOrderRoute
   '/api/client-error-report': typeof ApiClientErrorReportRoute
   '/api/geo': typeof ApiGeoRoute
   '/api/leaderboard': typeof ApiLeaderboardRoute
@@ -361,6 +378,7 @@ export interface FileRoutesById {
   '/trade/$symbol': typeof TradeSymbolRoute
   '/tradeHistory/$address': typeof TradeHistoryAddressRoute
   '/vaults/$vaultAddress': typeof VaultsVaultAddressRoute
+  '/agents/': typeof AgentsIndexRoute
   '/builders-perp/': typeof BuildersPerpIndexRoute
   '/trade/': typeof TradeIndexRoute
   '/vaults/': typeof VaultsIndexRoute
@@ -392,6 +410,7 @@ export interface FileRouteTypes {
     | '/terms'
     | '/trade'
     | '/vaults'
+    | '/agents/order'
     | '/api/client-error-report'
     | '/api/geo'
     | '/api/leaderboard'
@@ -404,6 +423,7 @@ export interface FileRouteTypes {
     | '/trade/$symbol'
     | '/tradeHistory/$address'
     | '/vaults/$vaultAddress'
+    | '/agents/'
     | '/builders-perp/'
     | '/trade/'
     | '/vaults/'
@@ -430,6 +450,7 @@ export interface FileRouteTypes {
     | '/staking'
     | '/support'
     | '/terms'
+    | '/agents/order'
     | '/api/client-error-report'
     | '/api/geo'
     | '/api/leaderboard'
@@ -442,6 +463,7 @@ export interface FileRouteTypes {
     | '/trade/$symbol'
     | '/tradeHistory/$address'
     | '/vaults/$vaultAddress'
+    | '/agents'
     | '/builders-perp'
     | '/trade'
     | '/vaults'
@@ -471,6 +493,7 @@ export interface FileRouteTypes {
     | '/terms'
     | '/trade'
     | '/vaults'
+    | '/agents/order'
     | '/api/client-error-report'
     | '/api/geo'
     | '/api/leaderboard'
@@ -483,6 +506,7 @@ export interface FileRouteTypes {
     | '/trade/$symbol'
     | '/tradeHistory/$address'
     | '/vaults/$vaultAddress'
+    | '/agents/'
     | '/builders-perp/'
     | '/trade/'
     | '/vaults/'
@@ -513,6 +537,7 @@ export interface RootRouteChildren {
   TermsRoute: typeof TermsRoute
   TradeRoute: typeof TradeRouteWithChildren
   VaultsRoute: typeof VaultsRouteWithChildren
+  AgentsOrderRoute: typeof AgentsOrderRoute
   ApiClientErrorReportRoute: typeof ApiClientErrorReportRoute
   ApiGeoRoute: typeof ApiGeoRoute
   ApiLeaderboardRoute: typeof ApiLeaderboardRoute
@@ -522,6 +547,7 @@ export interface RootRouteChildren {
   JoinSplatRoute: typeof JoinSplatRoute
   JoinCodeRoute: typeof JoinCodeRoute
   TradeHistoryAddressRoute: typeof TradeHistoryAddressRoute
+  AgentsIndexRoute: typeof AgentsIndexRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -685,6 +711,20 @@ declare module '@tanstack/react-router' {
       path: '/vaults'
       fullPath: '/vaults'
       preLoaderRoute: typeof VaultsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/agents/': {
+      id: '/agents/'
+      path: '/agents'
+      fullPath: '/agents/'
+      preLoaderRoute: typeof AgentsIndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/agents/order': {
+      id: '/agents/order'
+      path: '/agents/order'
+      fullPath: '/agents/order'
+      preLoaderRoute: typeof AgentsOrderRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/api/client-error-report': {
@@ -867,6 +907,7 @@ const rootRouteChildren: RootRouteChildren = {
   TermsRoute: TermsRoute,
   TradeRoute: TradeRouteWithChildren,
   VaultsRoute: VaultsRouteWithChildren,
+  AgentsOrderRoute: AgentsOrderRoute,
   ApiClientErrorReportRoute: ApiClientErrorReportRoute,
   ApiGeoRoute: ApiGeoRoute,
   ApiLeaderboardRoute: ApiLeaderboardRoute,
@@ -876,6 +917,7 @@ const rootRouteChildren: RootRouteChildren = {
   JoinSplatRoute: JoinSplatRoute,
   JoinCodeRoute: JoinCodeRoute,
   TradeHistoryAddressRoute: TradeHistoryAddressRoute,
+  AgentsIndexRoute: AgentsIndexRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

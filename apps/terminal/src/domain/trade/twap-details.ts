@@ -1,6 +1,7 @@
+import { formatPriceForOrder } from "@sairn/hl-core/rounding";
+import { ORDER_MIN_NOTIONAL_USD } from "@sairn/hl-core/trading-rules";
 import Big from "big.js";
-import { ORDER_MIN_NOTIONAL_USD, TWAP_MINUTES_MAX, TWAP_SUBORDER_INTERVAL_SECONDS } from "@/config/trade";
-import { formatPriceForOrder } from "@/domain/trade/orders";
+import { TWAP_MINUTES_MAX, TWAP_SUBORDER_INTERVAL_SECONDS } from "@/config/trade";
 import { type Numeric, toBig, toNumber } from "@/lib/trade/numbers";
 
 export type TwapTriggerDirection = "above" | "below";

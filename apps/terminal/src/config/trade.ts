@@ -15,21 +15,15 @@ export const TWAP_HISTORY_PAGE_SIZE = 200;
 export const MAX_TWAP_HISTORY_ROWS = 2000;
 export const LIQ_WARNING_PROXIMITY = 0.1;
 
-export const ORDER_MIN_NOTIONAL_USD = 10;
 export const ORDER_FEE_RATE_TAKER = 0.00045;
 export const ORDER_FEE_RATE_MAKER = 0.00015;
 export const ORDER_FEE_RATE_SPOT_TAKER = 0.0007;
 export const ORDER_FEE_RATE_SPOT_MAKER = 0.0004;
-export const QUOTE_SIZE_INPUT_MAX_DECIMALS = 2;
 
 /** Distance ratio below which the estimated liquidation price is flagged as too close. */
 export const LIQ_WARNING_THRESHOLD = 0.05;
 export const BPS_PER_UNIT = 10000;
 
-// HL tick-size protocol: prices must carry at most 5 significant figures.
-export const HL_PRICE_MAX_SIG_FIGS = 5;
-export const HL_PERP_PRICE_MAX_DECIMALS = 6;
-export const HL_PRICE_MAX_DECIMALS = 8;
 /** Leverage ceiling below which `getDefaultLeverage` returns the max instead of halving. */
 export const DEFAULT_LEVERAGE_FALLBACK = 5;
 
@@ -46,7 +40,6 @@ export const SCALE_SKEW_MAX_DECIMALS = 4;
 
 export const DEFAULT_MAX_LEVERAGE = 50;
 export const MARKET_LEVERAGE_HARD_MAX = 100;
-export const DEFAULT_MARKET_ORDER_SLIPPAGE_PERCENT = 2.5;
 export const MARKET_ORDER_SLIPPAGE_MIN_PERCENT = 0.1;
 export const MARKET_ORDER_SLIPPAGE_MAX_PERCENT = 5;
 export const TRIGGER_MARKET_SLIPPAGE_BPS = 1000;

@@ -1,11 +1,10 @@
+import { formatPriceForOrder, formatSizeForOrder } from "@sairn/hl-core/rounding";
 import Big from "big.js";
 import { describe, expect, it, vi } from "vitest";
 import {
 	buildFrontendMarketOrder,
 	createScaleOrderLevelPlan,
 	formatPriceForInput,
-	formatPriceForOrder,
-	formatSizeForOrder,
 	getDefaultLeverage,
 	resolveScaleSkewNumber,
 } from "@/domain/trade/orders";

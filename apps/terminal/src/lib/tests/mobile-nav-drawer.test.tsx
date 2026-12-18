@@ -24,7 +24,10 @@ const testState = vi.hoisted(() => ({
 	warmDepositModal: vi.fn(),
 	sessionMode: "disconnected" as "wallet" | "agent-only" | "disconnected",
 	settingsOpen: vi.fn(),
+	agents: { enabled: false, autoEnabled: false },
 }));
+
+vi.mock("@/config/agents-features", () => ({ AGENTS_FEATURES: testState.agents }));
 
 const DrawerMockContext = createContext<{ open: boolean; onOpenChange?: (open: boolean) => void }>({ open: false });
 
@@ -204,6 +207,7 @@ describe("MobileNavDrawer", () => {
 		testState.preloadGlobalModal.mockResolvedValue(undefined);
 		testState.sessionMode = "disconnected";
 		testState.settingsOpen.mockReset();
+		testState.agents.enabled = false;
 		container = document.createElement("div");
 		document.body.appendChild(container);
 		root = createI18nRoot(container);
@@ -292,6 +296,43 @@ describe("MobileNavDrawer", () => {
 
 		act(() => apiWalletLink?.click());
 		expect(container.querySelector('[data-testid="mobile-nav-drawer"]')).toBeNull();
+	});
+
+	it("lists AI Trading above API Wallet only while its gate is on", () => {
+		const moreLinks = () =>
+			[...container.querySelectorAll<HTMLAnchorElement>('nav[aria-label="More"] > a')].map((link) => ({
+				label: link.textContent?.trim(),
+				to: link.dataset.to,
+				current: link.getAttribute("aria-current"),
+			}));
+		act(() => root.render(<MobileNavDrawer />));
+		act(() => container.querySelector<HTMLButtonElement>('button[aria-label="Open navigation"]')?.click());
+		expect(moreLinks().map((link) => link.label)).toEqual([
+			"Funding Comparison",
+			"Statistics",
+			"API Wallet",
+			"Docs",
+			"Support",
+		]);
+		act(() => root.unmount());
+
+		testState.agents.enabled = true;
+		testState.pathname = "/agents/order";
+		root = createI18nRoot(container);
+		act(() => root.render(<MobileNavDrawer />));
+		act(() => container.querySelector<HTMLButtonElement>('button[aria-label="Open navigation"]')?.click());
+		expect(moreLinks()).toEqual([
+			{ label: "Funding Comparison", to: "/fundingComparison", current: null },
+			{ label: "Statistics", to: undefined, current: null },
+			{ label: "AI Trading", to: "/agents", current: "page" },
+			{ label: "API Wallet", to: "/api-wallet", current: null },
+			{ label: "Docs", to: "/docs", current: null },
+			{ label: "Support", to: "/support", current: null },
+		]);
+		const agentsLink = [...container.querySelectorAll<HTMLAnchorElement>('nav[aria-label="More"] > a')].find(
+			(link) => link.dataset.to === "/agents",
+		);
+		expect(agentsLink?.className).toContain("active:");
 	});
 
 	it("separates the More group with a divider instead of visible group headings", () => {

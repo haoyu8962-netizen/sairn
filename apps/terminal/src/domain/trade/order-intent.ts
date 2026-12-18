@@ -1,22 +1,20 @@
-import { isSpotAssetId } from "@sairn/hl-react";
+import { isSpotAssetId } from "@sairn/hl-core/asset-id";
+import {
+	formatPriceForOrder,
+	formatSizeForOrder,
+	getOffTickPriceExample,
+	isValidSizeDecimalsForAsset,
+} from "@sairn/hl-core/rounding";
+import { HL_PERP_PRICE_MAX_DECIMALS, HL_PRICE_MAX_DECIMALS } from "@sairn/hl-core/trading-rules";
 import Big from "big.js";
 import {
 	type ExchangeOrder,
-	HL_PERP_PRICE_MAX_DECIMALS,
-	HL_PRICE_MAX_DECIMALS,
 	type LimitTif,
 	MARKET_ORDER_SLIPPAGE_MAX_PERCENT,
 	type OrderType,
 	TRIGGER_MARKET_SLIPPAGE_BPS,
 } from "@/config/trade";
-import {
-	buildFrontendMarketOrder,
-	buildOrders,
-	formatPriceForOrder,
-	formatSizeForOrder,
-	getOffTickPriceExample,
-	isValidSizeDecimalsForAsset,
-} from "@/domain/trade/orders";
+import { buildFrontendMarketOrder, buildOrders } from "@/domain/trade/orders";
 import { resolvePositionMarketCloseSize } from "@/domain/trade/position-market-close";
 import { isPositive, type Numeric, toBig } from "@/lib/trade/numbers";
 import { isScaleOrderType, isStopOrderType, isTriggerOrderType, usesLimitPrice } from "@/lib/trade/order-types";

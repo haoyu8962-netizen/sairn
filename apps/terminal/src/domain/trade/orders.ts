@@ -1,13 +1,23 @@
-import { isSpotAssetId } from "@sairn/hl-react";
+import { isSpotAssetId } from "@sairn/hl-core/asset-id";
+import {
+	formatLimitPriceForOrder,
+	formatPriceForOrder,
+	formatSizeForOrder,
+	getFrontendMarketOrderPrice,
+	getOffTickPriceExample,
+	isValidSizeDecimalsForAsset,
+	type PriceFormatOptions,
+} from "@sairn/hl-core/rounding";
+import {
+	HL_PERP_PRICE_MAX_DECIMALS,
+	HL_PRICE_MAX_DECIMALS,
+	ORDER_MIN_NOTIONAL_USD,
+} from "@sairn/hl-core/trading-rules";
 import Big from "big.js";
 import {
 	DEFAULT_LEVERAGE_FALLBACK,
 	type ExchangeOrder,
-	HL_PERP_PRICE_MAX_DECIMALS,
-	HL_PRICE_MAX_DECIMALS,
-	HL_PRICE_MAX_SIG_FIGS,
 	type LimitTif,
-	ORDER_MIN_NOTIONAL_USD,
 	type OrderType,
 	SCALE_LEVELS_MAX,
 	SCALE_LEVELS_MIN,
@@ -64,34 +74,6 @@ export interface FrontendMarketOrderParams {
 	markPx: Numeric;
 	slippageBps: Numeric;
 	reduceOnly: boolean;
-}
-
-export function isValidSizeDecimalsForAsset(assetId: number, szDecimals: number): boolean {
-	if (!Number.isSafeInteger(assetId) || assetId < 0 || !Number.isSafeInteger(szDecimals) || szDecimals < 0) {
-		return false;
-	}
-	const maxDecimals = isSpotAssetId(assetId) ? HL_PRICE_MAX_DECIMALS : HL_PERP_PRICE_MAX_DECIMALS;
-	return szDecimals <= maxDecimals;
-}
-
-/**
- * The price a FrontendMarket order is sent at: the reference price moved by the slippage limit,
- * rounded back toward the reference so the limit the user confirmed is never exceeded.
- */
-export function getFrontendMarketOrderPrice(
-	params: Pick<FrontendMarketOrderParams, "assetId" | "side" | "szDecimals" | "markPx" | "slippageBps">,
-): string {
-	const markPx = toBig(params.markPx);
-	const slippageBps = toBig(params.slippageBps);
-	let orderPrice = Big(0);
-
-	if (markPx?.gt(0) && slippageBps?.gte(0)) {
-		const slippage = slippageBps.div(10000);
-		const multiplier = params.side === "buy" ? Big(1).plus(slippage) : Big(1).minus(slippage);
-		orderPrice = markPx.times(multiplier);
-	}
-	const roundingMode = params.side === "buy" ? Big.roundDown : Big.roundUp;
-	return formatPriceForOrderWithRounding(orderPrice, params, roundingMode);
 }
 
 export function buildFrontendMarketOrder(params: FrontendMarketOrderParams): ExchangeOrder {
@@ -615,21 +597,6 @@ export function getDefaultLeverage(maxLeverage: number): number {
 }
 
 /**
- * Format a price to Hyperliquid's tick rules: at most 5 significant figures, capped by the
- * market's `MAX_DECIMALS - szDecimals` rule when metadata is available. Big.js based so the magnitude (via `.e`) and rounding (via
- * `toFixed`) are exact — no `Math.log10`/`Math.round` float error — and it accepts a Big/string
- * directly so callers don't lose precision by converting to a number first.
- */
-interface PriceFormatOptions {
-	assetId: number;
-	szDecimals: number;
-}
-
-export function formatPriceForOrder(value: Numeric, options?: PriceFormatOptions): string {
-	return formatPriceForOrderWithRounding(value, options, Big.roundHalfUp);
-}
-
-/**
  * A price the terminal writes into a price field (Mid, an order book row, an order being edited, an existing TP/SL):
  * the order price with every decimal the official terminal shows for it (five significant figures within the
  * protocol cap), so 85.81 reads 85.810. A missing price fills nothing. Submission still sends the trimmed
@@ -642,62 +609,4 @@ export function formatPriceForInput(value: Numeric, options: PriceFormatOptions)
 	if (!priceValue?.gt(0) || !isValidSizeDecimalsForAsset(options.assetId, options.szDecimals)) return price;
 	const protocolDecimals = isSpotAssetId(options.assetId) ? HL_PRICE_MAX_DECIMALS : HL_PERP_PRICE_MAX_DECIMALS;
 	return formatPriceAtDisplayDecimals(priceValue, protocolDecimals - options.szDecimals);
-}
-
-/**
- * A limit price is the user's bound, so any rounding goes toward the side that keeps it: down for
- * a buy, up for a sell. The form already rejects a limit price that is not on the tick.
- */
-export function formatLimitPriceForOrder(value: Numeric, options: PriceFormatOptions | undefined, side: Side): string {
-	return formatPriceForOrderWithRounding(value, options, side === "buy" ? Big.roundDown : Big.roundUp);
-}
-
-/**
- * Returns a valid order price next to `value` when `value` itself is not on the market's tick, or
- * null when it is (or cannot be checked). The example is rounded toward the bound of `side`, or
- * down without a side, as the official terminal does.
- */
-export function getOffTickPriceExample(value: Numeric, options: PriceFormatOptions, side?: Side): string | null {
-	const price = toBig(value);
-	if (!price?.gt(0) || !isValidSizeDecimalsForAsset(options.assetId, options.szDecimals)) return null;
-	const example = formatPriceForOrderWithRounding(price, options, side === "sell" ? Big.roundUp : Big.roundDown);
-	if (toBig(example)?.eq(price)) return null;
-	return example === "0" ? formatPriceForOrderWithRounding(price, options, Big.roundUp) : example;
-}
-
-function formatPriceForOrderWithRounding(
-	value: Numeric,
-	options: PriceFormatOptions | undefined,
-	roundingMode: Big.RoundingMode,
-): string {
-	const price = toBig(value);
-	if (!price || price.lte(0)) return "0";
-	if (options && !isValidSizeDecimalsForAsset(options.assetId, options.szDecimals)) return "0";
-
-	// price.e is the exponent of the most significant digit, so integerDigits = e + 1.
-	const integerDigits = price.e + 1;
-	let decimals = price.gte(1)
-		? Math.max(0, HL_PRICE_MAX_SIG_FIGS - integerDigits)
-		: HL_PRICE_MAX_SIG_FIGS - integerDigits;
-	const protocolMaxDecimals = options
-		? Math.max(
-				0,
-				(isSpotAssetId(options.assetId) ? HL_PRICE_MAX_DECIMALS : HL_PERP_PRICE_MAX_DECIMALS) - options.szDecimals,
-			)
-		: HL_PRICE_MAX_DECIMALS;
-	decimals = Math.min(decimals, protocolMaxDecimals);
-
-	const fixed = price.toFixed(decimals, roundingMode);
-	if (decimals === 0) return fixed;
-	return fixed.replace(/(\.\d*?)0+$/, "$1").replace(/\.$/, "");
-}
-
-export function formatSizeForOrder(size: Numeric, szDecimals: number): string {
-	const sizeValue = toBig(size);
-	if (!sizeValue || !Number.isSafeInteger(szDecimals) || szDecimals < 0 || szDecimals > HL_PRICE_MAX_DECIMALS) {
-		return "0";
-	}
-	const fixed = sizeValue.round(szDecimals, Big.roundDown).toFixed(szDecimals);
-	if (!fixed.includes(".")) return fixed;
-	return fixed.replace(/\.?0+$/, "");
 }

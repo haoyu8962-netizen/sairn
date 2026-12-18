@@ -1,10 +1,11 @@
-import { DESKTOP_NAV_ITEMS, type DesktopNavItem } from "@/config/desktop-nav";
+import { type DesktopNavItem, getDesktopNavItems } from "@/config/desktop-nav";
 import { isTradeRoutePath } from "@/config/nav";
 
 export interface DesktopNavLayoutInput {
 	compact: boolean;
 	narrow: boolean;
 	connected: boolean;
+	agentsEnabled?: boolean;
 }
 
 export interface DesktopNavLayout {
@@ -17,11 +18,16 @@ export interface DesktopNavLayout {
  * entries collapse when the header is narrow, or when it is compact and a wallet is connected; Soon
  * placeholders leave the top level whenever the header is compact; `more` entries never surface.
  */
-export function resolveDesktopNavLayout({ compact, narrow, connected }: DesktopNavLayoutInput): DesktopNavLayout {
+export function resolveDesktopNavLayout({
+	compact,
+	narrow,
+	connected,
+	agentsEnabled,
+}: DesktopNavLayoutInput): DesktopNavLayout {
 	const lowerCollapsed = narrow || (compact && connected);
 	const topLevel: DesktopNavItem[] = [];
 	const more: DesktopNavItem[] = [];
-	for (const item of DESKTOP_NAV_ITEMS) {
+	for (const item of getDesktopNavItems(agentsEnabled)) {
 		if (isCollapsed(item, compact, lowerCollapsed)) more.push(item);
 		else topLevel.push(item);
 	}

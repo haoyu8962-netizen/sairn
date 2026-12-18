@@ -319,7 +319,7 @@ export const REVIEWED_PRESENTATION: Record<string, ReviewedPresentation> = {
 		},
 	},
 	"trade/mobile/mobile-trade-view.tsx": {
-		announcers: { 'role="alert"': 2, "<output>": 1 },
+		announcers: { "toast.info()": 1, 'role="alert"': 2, "<output>": 1 },
 		tones: { "text-trading-panel-error": 1, "text-error": 2 },
 		rawErrors: 1,
 		copy: {
@@ -327,12 +327,13 @@ export const REVIEWED_PRESENTATION: Record<string, ReviewedPresentation> = {
 			"N/A": "stable-placeholder",
 			"Trading is not available in your region": "confirmed-restriction",
 			"Failed to enable trading": "action-feedback",
+			"The AI draft is still loading. Try again in a moment.": "action-feedback",
 		},
 		why: {
 			"input-validation":
 				'The role="alert" summary and the one .message read show order validation errors filtered by getOrderValidationPresentation(), which drops errors whose market, account or wallet data is not ready.',
 			"action-feedback":
-				'Failure of Enable Trading after the user pressed it, announced once through its own role="alert" (WCAG 4.1.3).',
+				'Failure of Enable Trading after the user pressed it, announced once through its own role="alert" (WCAG 4.1.3). The toast answers a press on the order button of a form an AI draft filled while the draft\'s code is still loading: nothing is sent.',
 			"confirmed-restriction":
 				"The disabled region button and the <output> reason under the order button (Agent-only, activate trading on desktop) for resolved states only; the order button reads Connect Wallet only once the session is definitively not connected, and keeps the order's name, disabled, while useWalletSession().isResolving holds.",
 			"data-value":

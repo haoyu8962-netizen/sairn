@@ -1,8 +1,8 @@
 import { Trans } from "@lingui/react/macro";
 import { DownloadSimpleIcon, EyeIcon, EyeSlashIcon, WarningCircleIcon } from "@phosphor-icons/react";
 import { Badge, Button, Checkbox } from "@sairn/ui";
+import { CopyValueButton } from "@/components/ui/copy-value-button";
 import { BRAND_NAME } from "@/config/brand";
-import { ApiWalletCopyButton } from "./api-wallet-copy-button";
 
 const MASKED_PRIVATE_KEY = "••••••••••••••••••••••••••••••••";
 
@@ -38,7 +38,7 @@ export function ApiWalletCredentialBox({
 						{address}
 					</p>
 				</div>
-				<ApiWalletCopyButton value={address} appearance="icon" />
+				<CopyValueButton value={address} appearance="icon" />
 			</div>
 
 			<div className="space-y-2 border-t border-dashed border-api-wallet-stroke-card pt-3">

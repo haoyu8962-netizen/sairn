@@ -484,7 +484,7 @@ describe("order-entry stability contract", () => {
 		expect(classTokens(fields, attribute(placeholder, "className")?.initializer)).toContain("invisible");
 	});
 
-	it("renders exactly the three desktop action-feedback rows, in flow, before the order button", () => {
+	it("renders the AI draft slot behind the feature flag and exactly the three desktop action-feedback rows, in flow, before the order button", () => {
 		const panel = parse(FILES.panel);
 		const footers = jsxElementsNamed(panel, "TradePanelFooterView");
 		expect(footers).toHaveLength(1);
@@ -506,9 +506,15 @@ describe("order-entry stability contract", () => {
 			}
 			return `unreadable ${expression.getText().slice(0, 40)}`;
 		});
-		expect(shapes).toEqual(["displayValidationError &&", "approvalError &&", "disabledReason ?", "cta"]);
-		for (const child of children.slice(0, 3)) expect(clippingTokensUnder(child)).toEqual([]);
-		const contents = children.slice(0, 3).map((child) => {
+		expect(shapes).toEqual([
+			"AGENTS_FEATURES.enabled &&",
+			"displayValidationError &&",
+			"approvalError &&",
+			"disabledReason ?",
+			"cta",
+		]);
+		for (const child of children.slice(0, 4)) expect(clippingTokensUnder(child)).toEqual([]);
+		const contents = children.slice(1, 4).map((child) => {
 			const element = jsxElementsNamed(child, "div")[0] ?? jsxElementsNamed(child, "output")[0];
 			if (!element || !ts.isJsxElement(element)) return "unreadable";
 			return element.children

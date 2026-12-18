@@ -14,7 +14,7 @@ import { parseSource } from "./harness/react-source";
 
 const REPO_ROOT = posix.resolve(__dirname, "../../../../..");
 const TERMINAL_SRC = "apps/terminal/src";
-const SOURCE_ROOTS = [TERMINAL_SRC, "packages/hl-react/src", "packages/ui/src"];
+const SOURCE_ROOTS = [TERMINAL_SRC, "packages/hl-core/src", "packages/hl-react/src", "packages/ui/src"];
 const terminalRequire = createRequire(posix.join(REPO_ROOT, "apps/terminal/package.json"));
 
 const appPackages = globSync("apps/*/package.json", { cwd: REPO_ROOT }).map((path) => {
@@ -62,7 +62,7 @@ function packageAppImports(path: string, text: string): string[] {
 
 function resolveSpecifier(fromPath: string, specifier: string, sources: Map<string, string>): string | null {
 	let base = localModulePath(fromPath, specifier);
-	if (/^@sairn\/(hl-react|ui)(\/|$)/.test(specifier)) {
+	if (/^@sairn\/(hl-core|hl-react|ui)(\/|$)/.test(specifier)) {
 		base = posix.relative(REPO_ROOT, terminalRequire.resolve(specifier));
 	}
 	if (!base) return null;
@@ -162,7 +162,7 @@ function buildGraph(sources: Map<string, string>): Map<string, string[]> {
 }
 
 describe("module import cycle contract", () => {
-	it("finds no value import cycle in the terminal, hl-react and ui except the registered ones", () => {
+	it("finds no value import cycle in the terminal, hl-core, hl-react and ui except the registered ones", () => {
 		const sources = new Map<string, string>();
 		for (const root of SOURCE_ROOTS) {
 			const tree = readSourceTree(posix.join(REPO_ROOT, root));

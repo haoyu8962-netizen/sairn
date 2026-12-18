@@ -77,6 +77,10 @@ msgstr "{age} 天"
 msgid "{BRAND_NAME} invitation link"
 msgstr "{BRAND_NAME} 邀请链接"
 
+#: src/components/agents/agents-order-view.tsx
+msgid "{BRAND_NAME} now"
+msgstr "{BRAND_NAME} 当前"
+
 #: src/components/trade/positions/position-reverse-confirmation-modal.tsx
 msgid "{currentDirectionLabel} to {targetDirectionLabel}"
 msgstr "{currentDirectionLabel} 转为 {targetDirectionLabel}"
@@ -335,6 +339,10 @@ msgstr "新委托将锁定在此验证者下 1 天。奖励每日分发并自动
 msgid "A new exact history event matches this request. Open the related page to verify fresh account state; the record remains locked until both checks pass."
 msgstr "新的精确历史事件与此请求匹配。请打开相关页面核对最新账户状态；两项核对均通过前，记录将继续锁定。"
 
+#: src/lib/agents/agent-draft-end-reason.ts
+msgid "A newer order link was opened, so this AI draft no longer applies. Clear the form before you place an order."
+msgstr "已打开更新的订单链接，这份 AI 草稿不再适用。请先清空表单再下单。"
+
 #: src/components/trade/positions/positions-tab.tsx
 msgid "A position may be liquidated when the mark price reaches its liquidation price."
 msgstr "当标记价格达到强平价格时，仓位可能被强制平仓。"
@@ -538,6 +546,7 @@ msgstr "账户级 Agent 授权"
 #: src/components/staking/staking-view.tsx
 #: src/components/trade/positions/account-transfers-tab.tsx
 #: src/domain/trade/order-confirmation.ts
+#: src/domain/trade/order-confirmation.ts
 #: src/hooks/trade/use-account-ledger-csv.ts
 msgid "Action"
 msgstr "操作"
@@ -633,7 +642,7 @@ msgstr "添加 {displayName} 止盈止损"
 msgid "Adding margin lowers effective leverage and moves the liquidation price farther away."
 msgstr "增加保证金会降低实际杠杆，并使强平价格远离当前价格。"
 
-#: src/components/api-wallet/api-wallet-copy-button.tsx
+#: src/components/ui/copy-value-button.tsx
 msgid "Address copied"
 msgstr "地址已复制"
 
@@ -693,6 +702,31 @@ msgstr "Agent/API 钱包地址无法接收 CCTP 存款。请改为连接所有�
 #: src/components/trade/chart/token-selector-content.tsx
 msgid "AI"
 msgstr "AI"
+
+#: src/components/agents/order-draft/agent-draft-hint.tsx
+#: src/domain/trade/order-confirmation.ts
+msgid "AI draft"
+msgstr "AI 草稿"
+
+#: src/components/agents/order-draft/agent-draft-hint.tsx
+msgid "AI draft from {ageMinutes} min ago. Check the prices."
+msgstr "AI 草稿写于 {ageMinutes} 分钟前，请核对价格。"
+
+#: src/components/agents/order-draft/agent-draft-hint.tsx
+msgid "AI draft sent. Copy the account and draft ID for your AI."
+msgstr "AI 草稿已发送。复制账户和草稿 ID 交给你的 AI。"
+
+#: src/components/agents/agents-order-view.tsx
+#: src/components/agents/order-draft/agent-draft-host.tsx
+msgid "AI drafts don't support this market yet. You can still place the order yourself."
+msgstr "AI 草稿暂不支持这个市场。你仍可以自己下单。"
+
+#: src/components/agents/agents-unavailable-view.tsx
+#: src/components/agents/agents-view.tsx
+#: src/components/trade/mobile/mobile-nav-drawer.tsx
+#: src/config/desktop-nav.ts
+msgid "AI Trading"
+msgstr "AI 交易"
 
 #: src/components/trade/chart/token-selector-content.tsx
 #: src/components/trade/chart/token-selector-content.tsx
@@ -849,6 +883,18 @@ msgstr "仅当账户价值低于 ${accountValueLimit} 且历史总交易量低�
 #: src/components/leaderboard/leaderboard-view.tsx
 #~ msgid "An account is excluded only when both its account value is below $100,000 and its all-time volume is below $10,000,000. ROI is the value reported by the current official-app data source. Vault accounts are excluded using the network-matched vault dataset. A reviewed protocol and treasury address policy is not available, so this ranking does not claim exact parity with Hyperliquid's official leaderboard."
 #~ msgstr "仅当账户价值低于 $100,000 且历史总交易量低于 $10,000,000 时，该账户才会被排除。ROI 使用当前官方应用数据源返回的值。金库账户通过网络匹配的金库数据集排除。由于尚无经审核的协议与国库地址策略，本排行榜不声称与 Hyperliquid 官方排行榜完全一致。"
+
+#: src/components/agents/agents-view.tsx
+msgid "An address's balances, positions and history are public on chain anyway. But once you tell your AI, that AI company knows the address is yours. {BRAND_NAME} never shares your address for you."
+msgstr "这个地址的余额、持仓和历史在链上本来就是公开的。但你告诉 AI 之后，这家 AI 公司就知道它属于你。{BRAND_NAME} 不会替你把地址交出去。"
+
+#: src/lib/agents/agent-draft-submit.ts
+msgid "An AI draft can't be sent as a TWAP or Scale order. Switch back to its order type, or clear the form to place this order yourself."
+msgstr "AI 草稿不能作为 TWAP 或分段订单发出。请改回原来的订单类型，或者清空表单后自己下单。"
+
+#: src/components/agents/agents-client-setup.tsx
+msgid "An AI like this can run programs on your computer and may control your browser. Confirm orders on your phone, and don't turn on Stay Connected for your everyday account on this computer."
+msgstr "这类 AI 能在你的电脑上运行程序，也可能操作你的浏览器。建议在手机上确认订单。不要在这台电脑上为日常账户打开“保持连接”。"
 
 #: src/components/api-wallet/api-wallet-view.tsx
 msgid "An approved API wallet can sign delegated L1 actions such as placing and cancelling orders and adjusting leverage or margin mode. Approval is not scoped per action. Master-only actions, including external withdrawals, still require the master wallet."
@@ -1046,6 +1092,10 @@ msgstr "按需平仓"
 #: src/components/trade/orderbook/orderbook-row.tsx
 msgid "Ask"
 msgstr "卖盘"
+
+#: src/config/agents.ts
+msgid "Ask your AI for the BTC price to check the connection."
+msgstr "问 AI 一句 BTC 的价格，确认已经连上。"
 
 #: src/components/earn/earn-action-modal.tsx
 #: src/components/earn/earn-view.tsx
@@ -1272,6 +1322,10 @@ msgstr "余额"
 #~ msgid "Balances remain unknown and every staking action is disabled until fresh data is verified."
 #~ msgstr "在验证最新数据前，余额保持未知，所有质押操作均被禁用。"
 
+#: src/components/agents/agents-view.tsx
+msgid "Balances, positions and trades of every Hyperliquid address are public. The connection address needs no account. What your AI can see also depends on the permissions and settings you give it."
+msgstr "Hyperliquid 上每个地址的余额、持仓和成交都是公开的。连接地址不需要注册账号。你的 AI 能看到什么，还取决于你给它的权限和设置。"
+
 #: src/components/trade/mobile/mobile-book-view.tsx
 #: src/components/trade/orderbook/orderbook-row.tsx
 msgid "Bid"
@@ -1403,6 +1457,10 @@ msgstr "买入做多"
 msgid "Buy USDC with a card"
 msgstr "用银行卡购买 USDC"
 
+#: src/components/agents/agents-view.tsx
+msgid "By default your AI can only look up public market data and draft orders. To let it see your positions, tell it your account address."
+msgstr "AI 默认只能查公开行情、起草订单。想让它看你的持仓，把账户地址告诉它就行。"
+
 #: src/components/trade/positions/position-tpsl-modal.tsx
 msgid "By default, TP/SL applies to the whole position and submits a market order when mark price reaches the trigger. Configure an amount to keep a fixed size, or select limit execution to submit at your limit price."
 msgstr "默认情况下，止盈止损应用于全部仓位，并在标记价格达到触发价时提交市价单。可设置固定数量，或选择限价执行并按指定限价提交。"
@@ -1418,6 +1476,10 @@ msgstr "无法访问相机。请允许相机权限后重试，或使用系统相
 #: src/components/trade/components/mobile-agent-qr-scanner.tsx
 msgid "Camera preview for desktop wallet QR"
 msgstr "桌面钱包二维码的相机预览"
+
+#: src/components/agents/agents-view.tsx
+msgid "Can my AI place orders by itself?"
+msgstr "AI 能自己下单吗？"
 
 #: src/components/api-wallet/api-wallet-action-modal.tsx
 #: src/components/referrals/referral-action-modal.tsx
@@ -1790,6 +1852,16 @@ msgstr "领取"
 msgid "Classification unavailable"
 msgstr "分类不可用"
 
+#: src/components/agents/order-draft/agent-draft-hint.tsx
+#: src/components/agents/order-draft/agent-draft-hint.tsx
+#: src/components/agents/order-draft/agent-draft-hint.tsx
+#: src/components/agents/order-draft/agent-draft-hint.tsx
+#: src/components/agents/order-draft/agent-draft-hint.tsx
+#: src/components/agents/order-draft/agent-draft-hint.tsx
+#: src/components/agents/order-draft/agent-draft-slot.tsx
+msgid "Clear"
+msgstr "清空"
+
 #: src/components/funds-action/funds-action-recovery-host.tsx
 msgid "Clear record"
 msgstr "清除记录"
@@ -2068,6 +2140,10 @@ msgstr "全部收起"
 msgid "Collapse market details"
 msgstr "收起市场详情"
 
+#: src/components/agents/agents-client-setup.tsx
+msgid "Command"
+msgstr "命令"
+
 #: src/components/staking/staking-view.tsx
 msgid "Commission"
 msgstr "佣金"
@@ -2293,6 +2369,10 @@ msgstr "连接钱包"
 msgid "Connect wallet to view positions"
 msgstr "连接钱包查看持仓"
 
+#: src/components/agents/agents-view.tsx
+msgid "Connect your AI"
+msgstr "连接你的 AI"
+
 #: src/components/staking/staking-view.tsx
 msgid "Connect your master wallet"
 msgstr "连接主钱包"
@@ -2365,6 +2445,14 @@ msgstr "已连接"
 msgid "Connecting"
 msgstr "连接中"
 
+#: src/components/agents/agents-view.tsx
+msgid "Connecting doesn't install a background program on your computer. Turning it off doesn't affect orders already on the exchange."
+msgstr "连接本身不会在你的电脑上装后台程序。关机不影响已经挂在交易所的订单。"
+
+#: src/components/agents/agents-view.tsx
+msgid "Connecting your AI is free. Orders you confirm pay the usual Hyperliquid fees and the same {BRAND_NAME} builder fee as orders you place yourself."
+msgstr "连接 AI 不收费。你确认的订单照常付 Hyperliquid 手续费，以及和你自己下单相同的 {BRAND_NAME} Builder 手续费。"
+
 #: src/components/trade/components/establish-connection-modal.tsx
 #: src/components/trade/components/wallet-modal.tsx
 #: src/components/trade/header/user-menu-modal-boundary.tsx
@@ -2372,6 +2460,10 @@ msgstr "连接中"
 #: src/components/trade/header/user-menu.tsx
 msgid "Connecting..."
 msgstr "连接中..."
+
+#: src/components/agents/agents-client-setup.tsx
+msgid "Connection address"
+msgstr "连接地址"
 
 #: src/components/trade/components/establish-connection-modal.tsx
 #: src/components/trade/layout/terminal-boot-error.tsx
@@ -2398,11 +2490,11 @@ msgstr "合约"
 #~ msgid "Cookie Policy"
 #~ msgstr "Cookie 政策"
 
-#: src/components/api-wallet/api-wallet-copy-button.tsx
 #: src/components/trade/market-overview.tsx
 #: src/components/trade/mobile/mobile-market-bar.tsx
 #: src/components/trade/positions/position-pnl-share-modal.tsx
 #: src/components/trade/tradebox/deposit/funding-address-card.tsx
+#: src/components/ui/copy-value-button.tsx
 msgid "Copied"
 msgstr "已复制"
 
@@ -2414,8 +2506,9 @@ msgstr "已复制到剪贴板"
 msgid "Copied!"
 msgstr "已复制！"
 
-#: src/components/api-wallet/api-wallet-copy-button.tsx
+#: src/components/agents/order-draft/agent-draft-hint.tsx
 #: src/components/trade/components/global-settings-modal.tsx
+#: src/components/ui/copy-value-button.tsx
 msgid "Copy"
 msgstr "复制"
 
@@ -2424,7 +2517,7 @@ msgstr "复制"
 msgid "Copy a link that opens the {0} market"
 msgstr "复制打开 {0} 市场的链接"
 
-#: src/components/api-wallet/api-wallet-copy-button.tsx
+#: src/components/ui/copy-value-button.tsx
 msgid "Copy address"
 msgstr "复制地址"
 
@@ -2500,6 +2593,27 @@ msgstr "无法启动应用安装。请使用浏览器菜单安装，或返回连
 #: src/components/trade/components/mobile-agent-sync-modal.tsx
 #~ msgid "Could not verify current mobile access."
 #~ msgstr "无法验证当前移动访问权限。"
+
+#: src/components/agents/order-draft/agent-draft-hint.tsx
+#: src/components/agents/order-draft/agent-draft-hint.tsx
+msgid "Couldn't check whether this AI draft was already submitted."
+msgstr "无法确认这份 AI 草稿是否已提交过。"
+
+#: src/lib/agents/agent-draft-submit.ts
+msgid "Couldn't check whether this AI draft was already submitted. Use Retry next to the order button."
+msgstr "无法确认这份 AI 草稿是否已提交过。请点下单按钮旁的「重试」。"
+
+#: src/lib/trade/order-submission-feedback.ts
+msgid "Couldn't check with the exchange whether this AI draft was already submitted, so nothing was sent. Try again."
+msgstr "没能向交易所确认这份 AI 草稿是否已提交过，所以什么都没有发出。请再试一次。"
+
+#: src/components/agents/order-draft/agent-draft-slot.tsx
+msgid "Couldn't load the AI draft. You can still place orders yourself."
+msgstr "无法加载 AI 草稿。你仍可自行下单。"
+
+#: src/components/agents/agents-order-view.tsx
+msgid "Couldn't load the market list. Check your connection and try again."
+msgstr "无法加载市场列表。请检查网络后重试。"
 
 #: src/components/referrals/referral-action-modal.tsx
 msgid "Create a code after Hyperliquid confirms your eligibility. It cannot be changed from this page later."
@@ -3002,6 +3116,7 @@ msgstr "已断开连接"
 msgid "Disconnecting requires Web Locks support. Update your browser and try again."
 msgstr "断开连接需要浏览器支持 Web Locks。请升级浏览器后重试。"
 
+#: src/components/agents/order-draft/agent-draft-hint.tsx
 #: src/components/trade/mobile/offline-banner.tsx
 #: src/components/trade/tradebox/order-toast.tsx
 #: src/components/trade/tradebox/privy-fiat-funding-notice-card.tsx
@@ -3033,6 +3148,10 @@ msgstr "距标记价"
 #: src/components/trade/positions/orders-tab.tsx
 msgid "Distance to mark {markDistanceLabel}"
 msgstr "距标记价 {markDistanceLabel}"
+
+#: src/components/agents/agents-view.tsx
+msgid "Do I need to code?"
+msgstr "要会编程吗？"
 
 #: src/components/trade/components/mobile-agent-sync-modal.tsx
 #~ msgid "Do not photograph, copy, share, or screen-record the QR code."
@@ -3093,6 +3212,10 @@ msgstr "请立即下载凭据，并将其转移到安全位置。关闭此窗口
 #: src/components/api-wallet/api-wallet-credential-box.tsx
 msgid "Downloaded"
 msgstr "已下载"
+
+#: src/components/agents/agents-view.tsx
+msgid "Draft a limit order to buy {draftAmount} USDC of BTC spot, {draftOffset} below the current price."
+msgstr "起草一笔限价单：用 {draftAmount} USDC 买 BTC 现货，价格比现价低 {draftOffset}。"
 
 #: src/components/trade/tradebox/margin-mode-modal.tsx
 msgid "Each position uses only its allocated margin. If the margin ratio reaches 100%, the position is liquidated. Margin can be added or removed individually."
@@ -3756,6 +3879,10 @@ msgstr "获取时间：{fetchedLabel}"
 msgid "Fill History"
 msgstr "成交记录"
 
+#: src/components/agents/order-draft/agent-draft-hint.tsx
+msgid "Fill in"
+msgstr "填入"
+
 #: src/components/trade/tradebox/bridge/executing-screen.tsx
 #: src/components/trade/tradebox/bridge/success-screen.tsx
 msgid "Fill status"
@@ -4087,6 +4214,10 @@ msgstr "创世分配"
 msgid "Go to Trade"
 msgstr "前往交易"
 
+#: src/components/agents/agents-order-view.tsx
+msgid "Go to trading"
+msgstr "前往交易"
+
 #: src/components/pages/not-found-page.tsx
 #: src/components/pages/not-found-page.tsx
 msgid "Go to trading terminal"
@@ -4189,6 +4320,10 @@ msgstr "多头支付空头的小时费率（如果为负，则空头支付多头
 #: src/components/trade/tradebox/trade-form-twap.tsx
 msgid "Hours must be 0-{TWAP_HOURS_MAX}"
 msgstr "小时数须为 0-{TWAP_HOURS_MAX}"
+
+#: src/components/agents/agents-view.tsx
+msgid "How far are my positions from liquidation?"
+msgstr "我的持仓离清算还有多远？"
 
 #: src/components/referrals/referral-rewards-card.tsx
 msgid "How Hyperliquid referrals work"
@@ -4317,6 +4452,14 @@ msgstr "如已付款，服务商完成购买后 USDC 会到达您在 Arbitrum �
 msgid "If you were charged, check the payment provider's email before trying again."
 msgstr "如已扣款，请先查看支付服务商发来的邮件，再重试。"
 
+#: src/components/agents/agents-client-setup.tsx
+msgid "If your AI can run programs on your computer or control your browser, confirm orders on your phone, and don't turn on Stay Connected for your everyday account on this computer."
+msgstr "如果你的 AI 能在电脑上运行程序或操作浏览器，请在手机上确认订单，也不要在这台电脑上为日常账户打开“保持连接”。"
+
+#: src/components/agents/order-draft/agent-draft-hint.tsx
+msgid "Ignore"
+msgstr "忽略"
+
 #: src/components/trade/positions/position-pnl-share-modal.tsx
 msgid "Image saved"
 msgstr "图片已保存"
@@ -4340,6 +4483,10 @@ msgstr "重要：请仅通过 Arbitrum 网络向此地址发送原生 USDC。发
 #: src/routes/mobile-agent-sync.tsx
 msgid "Importing replaces the current trading session on this phone."
 msgstr "导入后将替换这台手机上当前的交易会话。"
+
+#: src/config/agents.ts
+msgid "In your AI app's settings, add a custom MCP server or connector."
+msgstr "在 AI 应用的设置里，添加一个自定义 MCP 服务器或连接器。"
 
 #: src/components/staking/staking-view.tsx
 #: src/components/staking/staking-view.tsx
@@ -4468,6 +4615,7 @@ msgstr "IOC（立即成交或取消）"
 #: src/components/trade/tradebox/margin-mode-modal.tsx
 #: src/components/trade/tradebox/margin-mode-modal.tsx
 #: src/components/trade/tradebox/trade-header.tsx
+#: src/domain/trade/order-confirmation.ts
 msgid "Isolated"
 msgstr "逐仓"
 
@@ -4997,8 +5145,11 @@ msgstr "从低到高"
 msgid "LTV"
 msgstr "LTV"
 
+#: src/components/agents/agents-order-view.tsx
+#: src/components/agents/agents-order-view.tsx
 #: src/components/funds-action/funds-action-recovery-host.tsx
 #: src/components/trade/components/global-settings-modal.tsx
+#: src/domain/trade/order-confirmation.ts
 msgid "Mainnet"
 msgstr "主网"
 
@@ -5128,6 +5279,7 @@ msgstr "标记价格：用于计算保证金、计算未实现盈亏、清算和
 #: src/components/trade/positions/twap-fill-history-table.tsx
 #: src/components/trade/positions/twap-history-table.tsx
 #: src/config/funding-comparison.ts
+#: src/domain/trade/order-confirmation.ts
 msgid "Market"
 msgstr "市场"
 
@@ -5474,6 +5626,10 @@ msgstr "在合约账户与现货账户之间划转 USDC。"
 #: src/components/staking/domain/staking-action-feedback.ts
 msgid "Moved {amount} HYPE to staking"
 msgstr "已将 {amount} HYPE 转入质押"
+
+#: src/components/agents/agents-view.tsx
+msgid "My AI doesn't show the {BRAND_NAME} tools"
+msgstr "AI 里看不到 {BRAND_NAME} 的工具"
 
 #: src/components/earn/earn-view.tsx
 #: src/components/earn/earn-view.tsx
@@ -5945,6 +6101,14 @@ msgstr "当前没有可提取的金库权益。"
 msgid "No withdrawal queue"
 msgstr "没有提款队列"
 
+#: src/components/agents/agents-view.tsx
+msgid "No. Add one address to your AI app, then talk to it as usual."
+msgstr "不用。在 AI 应用里加一个地址，然后像平常一样对话。"
+
+#: src/components/agents/agents-unavailable-view.tsx
+msgid "Not available yet."
+msgstr "暂未开放。"
+
 #: src/lib/errors/definitions/connection.ts
 msgid "Not connected"
 msgstr "未连接"
@@ -5955,6 +6119,10 @@ msgstr "未连接"
 #: src/components/api-wallet/use-api-wallet-controller.ts
 msgid "Not reported"
 msgstr "未报告"
+
+#: src/components/agents/agents-view.tsx
+msgid "Not through this connection: it can only draft orders, not submit them. An order is sent only after it's confirmed on the {BRAND_NAME} website. But {BRAND_NAME} can't tell whether you or a program controlling your browser clicked Confirm, so if your AI can control your browser, confirm orders on your phone."
+msgstr "通过这个连接不能。AI 只能起草订单，不能提交。订单要在 {BRAND_NAME} 网页上确认才会发出。但 {BRAND_NAME} 分不出点确认的是你，还是能控制你浏览器的程序；如果你的 AI 能控制浏览器，请在手机上确认。"
 
 #: src/components/trade/tradebox/order-toast.tsx
 msgid "Notification details"
@@ -6137,6 +6305,10 @@ msgstr "打开终端"
 msgid "Open token in explorer"
 msgstr "在浏览器中打开代币"
 
+#: src/components/agents/agents-order-view.tsx
+msgid "Opening your order"
+msgstr "正在打开你的订单"
+
 #: src/components/staking/staking-action-modal.tsx
 #~ msgid "Operation in progress"
 #~ msgstr "操作进行中"
@@ -6251,6 +6423,14 @@ msgstr "委托历史分页"
 #: src/components/historical-orders/historical-orders-page.tsx
 #~ msgid "Order history will load automatically when the connection returns."
 #~ msgstr "连接恢复后将自动加载委托历史。"
+
+#: src/components/agents/agents-order-view.tsx
+#: src/components/agents/agents-order-view.tsx
+#: src/components/agents/agents-order-view.tsx
+#: src/components/agents/agents-order-view.tsx
+#: src/components/agents/agents-order-view.tsx
+msgid "Order link"
+msgstr "订单链接"
 
 #: src/components/trade/positions/position-tpsl-modal.tsx
 #: src/lib/trade/order-submission-feedback.ts
@@ -6370,6 +6550,7 @@ msgstr "原始大小"
 #: src/components/historical-orders/historical-orders-page.tsx
 #: src/components/trade/mobile/mobile-orders-history-tab.tsx
 #: src/components/trade/positions/orders-history-tab.tsx
+#: src/config/agents.ts
 #: src/config/trade-panel-labels.ts
 msgid "Other"
 msgstr "其他"
@@ -6437,6 +6618,10 @@ msgstr "部分成交"
 #: src/lib/trade/order-notification-copy.ts
 msgid "Partially filled {progress}"
 msgstr "部分成交 {progress}"
+
+#: src/config/agents.ts
+msgid "Paste the connection address. It needs no sign-in: if asked, choose no authentication."
+msgstr "粘贴连接地址。不需要登录，如果询问认证方式，选“无”。"
 
 #: src/components/trade/mobile/mobile-twap-tab.tsx
 #: src/components/trade/positions/twap-tab.tsx
@@ -6517,6 +6702,7 @@ msgstr "永久质押关联"
 #: src/components/trade/components/market-asset-info.tsx
 #: src/components/trade/positions/transfer-modal.tsx
 #: src/components/trade/positions/transfer-modal.tsx
+#: src/domain/trade/order-confirmation.ts
 msgid "Perp"
 msgstr "永续"
 
@@ -7019,6 +7205,10 @@ msgstr "链接到 {0} 市场的二维码"
 msgid "QR unavailable"
 msgstr "二维码不可用"
 
+#: src/components/agents/agents-view.tsx
+msgid "Questions"
+msgstr "常见问题"
+
 #: src/components/trade/tradebox/bridge/shared-ui.tsx
 msgid "Quote countdown"
 msgstr "报价倒计时"
@@ -7095,6 +7285,14 @@ msgstr "阅读官方 Agent 钱包文档"
 #: src/components/trade/mobile/mobile-history-tab.tsx
 msgid "Realized PNL"
 msgstr "已实现盈亏"
+
+#: src/components/agents/order-draft/agent-draft-hint.tsx
+msgid "Received an AI draft"
+msgstr "收到一份 AI 草稿"
+
+#: src/components/agents/order-draft/agent-draft-hint.tsx
+msgid "Received an AI draft from {ageMinutes} min ago. Check the prices."
+msgstr "收到一份 AI 草稿，写于 {ageMinutes} 分钟前，请核对价格。"
 
 #: src/components/trade/positions/account-transfers-tab.tsx
 msgid "Recent history exceeds the safe display limit. Export CSV to retrieve a larger range."
@@ -7583,6 +7781,10 @@ msgstr "结果暂时未知"
 msgid "Resume tracking"
 msgstr "继续跟踪"
 
+#: src/components/agents/agents-order-view.tsx
+#: src/components/agents/order-draft/agent-draft-hint.tsx
+#: src/components/agents/order-draft/agent-draft-hint.tsx
+#: src/components/agents/order-draft/agent-draft-slot.tsx
 #: src/components/api-wallet/api-wallet-list.tsx
 #: src/components/earn/earn-view.tsx
 #: src/components/funding-comparison/funding-comparison-view.tsx
@@ -7881,6 +8083,10 @@ msgstr "角色"
 #: src/components/trade-history/trade-history-page.tsx
 msgid "Rows per page"
 msgstr "每页行数"
+
+#: src/config/agents.ts
+msgid "Run this command in a terminal."
+msgstr "在终端里运行这条命令。"
 
 #: src/hooks/trade/use-order-display-labels.ts
 msgid "Running"
@@ -8315,6 +8521,10 @@ msgstr "显示价格变动百分比"
 msgid "Show ROE percentage"
 msgstr "显示 ROE 百分比"
 
+#: src/components/agents/order-draft/agent-draft-hint-row.tsx
+msgid "Show the whole message"
+msgstr "显示完整信息"
+
 #: src/components/referrals/referral-activity.tsx
 msgid "Shows reward claims reported in the last 30 days. Claims can include referral and builder rewards."
 msgstr "显示最近 30 天返回的奖励领取记录，其中可能包含推荐奖励和 Builder 奖励。"
@@ -8403,6 +8613,7 @@ msgstr "仅有一个数据点：<0>{latestValue}</0>。"
 #: src/components/trade/positions/twap-fill-history-table.tsx
 #: src/components/trade/tradebox/order-toast.tsx
 #: src/config/trade-panel-labels.ts
+#: src/domain/trade/order-confirmation.ts
 #: src/domain/trade/order-confirmation.ts
 #: src/hooks/trade/use-twap-fill-history-csv.ts
 msgid "Size"
@@ -8605,6 +8816,7 @@ msgstr "已按{sortLabel}降序排列"
 #: src/components/trade/tradebox/bridge/confirmation-screen.tsx
 #: src/components/trade/tradebox/bridge/executing-screen.tsx
 #: src/components/trade/tradebox/bridge/success-screen.tsx
+#: src/domain/trade/order-confirmation.ts
 #: src/hooks/trade/use-account-ledger-csv.ts
 msgid "Source"
 msgstr "来源"
@@ -8623,6 +8835,7 @@ msgstr "来源"
 #: src/components/trade/positions/transfer-modal.tsx
 #: src/components/trade/positions/transfer-modal.tsx
 #: src/config/account-ledger.ts
+#: src/domain/trade/order-confirmation.ts
 msgid "Spot"
 msgstr "现货"
 
@@ -8722,6 +8935,18 @@ msgstr "质押转入 Spot · 已发起"
 msgid "Staking withdrawal"
 msgstr "质押提款"
 
+#: src/config/agents.ts
+msgid "Start a new chat and ask for the BTC price to check the connection."
+msgstr "新开一个对话，问一句 BTC 的价格，确认已经连上。"
+
+#: src/components/agents/agents-view.tsx
+msgid "Start a new session or reload the MCP servers in your AI app. Some apps load their tool list only when a session starts."
+msgstr "新开一个会话，或在 AI 应用里重新加载 MCP 服务器。有些应用只在会话开始时读取工具列表。"
+
+#: src/config/agents.ts
+msgid "Start a new session so your AI loads the new tools."
+msgstr "新开一个会话，让 AI 加载新工具。"
+
 #: src/lib/errors/definitions/scale.ts
 msgid "Start and end must differ"
 msgstr "起始价与结束价须不同"
@@ -8802,6 +9027,10 @@ msgstr "状态未确认"
 msgid "Stay Connected"
 msgstr "保持连接"
 
+#: src/components/agents/agents-order-view.tsx
+msgid "Stay on {currentNetwork}"
+msgstr "留在 {currentNetwork}"
+
 #. placeholder {0}: formatDateTime(agentValidUntilMs, { locale: i18n.locale })
 #: src/routes/mobile-agent-sync.tsx
 msgid "Stays on this phone until {0} unless you revoke it from the master wallet on desktop."
@@ -8814,6 +9043,10 @@ msgstr "该密钥将保留在此手机直到 {0}，除非在桌面用主钱包�
 #: src/components/referrals/referral-code-card.tsx
 msgid "Step {currentStep} of 3"
 msgstr "第 {currentStep} 步，共 3 步"
+
+#: src/lib/agents/agent-draft-submit.ts
+msgid "Still checking this AI draft. Try again in a moment."
+msgstr "仍在核对这份 AI 草稿，请稍后再试。"
 
 #: src/components/trade/chart/token-selector-content.tsx
 msgid "Stocks"
@@ -9064,6 +9297,10 @@ msgstr "切换至{displayName}市场，多头仓位"
 msgid "Switch to {displayName} market, short position"
 msgstr "切换至{displayName}市场，空头仓位"
 
+#: src/components/agents/agents-order-view.tsx
+msgid "Switch to {linkNetwork}"
+msgstr "切换到 {linkNetwork}"
+
 #: src/components/trade/mobile/mobile-orders-tab.tsx
 #: src/components/trade/positions/twap-fill-history-table.tsx
 #: src/components/trade/positions/twap-history-table.tsx
@@ -9277,10 +9514,13 @@ msgstr "条款接受记录与所选钱包关联。"
 msgid "Terms of Use, Privacy Policy, and Cookie Policy"
 msgstr "使用条款、隐私政策和 Cookie 政策"
 
+#: src/components/agents/agents-order-view.tsx
+#: src/components/agents/agents-order-view.tsx
 #: src/components/funds-action/funds-action-recovery-host.tsx
 #: src/components/trade/components/global-settings-modal.tsx
 #: src/components/trade/positions/position-pnl-share-modal.tsx
 #: src/components/trade/positions/position-pnl-share-modal.tsx
+#: src/domain/trade/order-confirmation.ts
 msgid "Testnet"
 msgstr "测试网"
 
@@ -9299,6 +9539,14 @@ msgstr "测试网队列：约 5 分钟"
 #: src/lib/trade/funds-action-feedback.ts
 msgid "The account activation fee changed before signing. Review the updated fee and try again."
 msgstr "账户激活费用在签名前已变化。请检查更新后的费用并重试。"
+
+#: src/lib/agents/agent-draft-end-reason.ts
+msgid "The account changed, so the AI draft no longer applies. Clear the form before you place an order."
+msgstr "账户已切换，这份 AI 草稿不再适用。请先清空表单再下单。"
+
+#: src/components/agents/order-draft/agent-draft-host.tsx
+msgid "The account changed, so the AI draft was cleared."
+msgstr "账户已切换，AI 草稿已清空。"
 
 #: src/components/trade-history/trade-history-page.tsx
 msgid "The account has no fills in the public API snapshot."
@@ -9339,6 +9587,11 @@ msgstr "该地址已有 5 笔待处理提款。"
 #: src/components/vaults/vaults-page.tsx
 msgid "The address is invalid or Hyperliquid returned no Vault details for it."
 msgstr "该地址无效，或 Hyperliquid 未返回其金库详情。"
+
+#: src/components/trade/mobile/mobile-trade-view.tsx
+#: src/components/trade/tradebox/trade-panel.tsx
+msgid "The AI draft is still loading. Try again in a moment."
+msgstr "AI 草稿仍在加载，请稍后再试。"
 
 #: src/components/vaults/use-vault-action-controller.ts
 msgid "The amount exceeds the freshly verified maximum."
@@ -9505,6 +9758,12 @@ msgstr "未平仓量已达上限，限价单挂出后会被撤销。请使用市
 msgid "The margin update may have been applied. Refresh position data before trying again."
 msgstr "保证金更新可能已生效。请刷新持仓数据后再试。"
 
+#: src/components/agents/order-draft/agent-draft-bridge-impl.ts
+#: src/components/agents/order-draft/agent-draft-host.tsx
+#: src/components/agents/order-draft/agent-draft-host.tsx
+msgid "The market changed, so the AI draft was cleared."
+msgstr "市场已切换，所以 AI 草稿已清除。"
+
 #: src/components/staking/domain/staking-action-feedback.ts
 msgid "The master wallet rejected the authorization."
 msgstr "主钱包拒绝了授权。"
@@ -9529,6 +9788,14 @@ msgstr "修改后的委托已不在当前委托中。"
 #: src/components/trade/order-reconciliation.tsx
 msgid "The modified order was canceled."
 msgstr "修改后的委托已取消。"
+
+#: src/lib/agents/agent-draft-end-reason.ts
+msgid "The network changed, so the AI draft no longer applies. Clear the form before you place an order."
+msgstr "网络已切换，这份 AI 草稿不再适用。请先清空表单再下单。"
+
+#: src/components/agents/order-draft/agent-draft-host.tsx
+msgid "The network changed, so the AI draft was cleared."
+msgstr "网络已切换，AI 草稿已清除。"
 
 #: src/components/leaderboard/leaderboard-view.tsx
 #: src/components/leaderboard/leaderboard-view.tsx
@@ -9566,6 +9833,10 @@ msgstr "该委托已不在当前委托中。重试前请核对成交记录。"
 #: src/components/trade/positions/position-limit-close-modal.tsx
 #~ msgid "The order is still being confirmed."
 #~ msgstr "订单仍在确认中。"
+
+#: src/components/agents/order-draft/agent-draft-host.tsx
+msgid "The order link hadn't finished opening, so nothing was filled in. Open the link again."
+msgstr "订单链接还没有打开完，所以没有填入任何内容。请重新打开这个链接。"
 
 #: src/lib/errors/exchange-error-text.ts
 msgid "The order price is too far from the oracle price."
@@ -9893,6 +10164,10 @@ msgstr "钱包会话未能关闭，但本地交易密钥已移除。请再次断
 msgid "There are no unclaimed rewards available to claim."
 msgstr "没有未领取奖励可供领取。"
 
+#: src/components/agents/agents-order-view.tsx
+msgid "There's no order to show. Open the order link your AI gave you."
+msgstr "没有可显示的订单。请打开你的 AI 给你的订单链接。"
+
 #: src/components/trade/components/mobile-agent-sync-modal.tsx
 msgid "This account already has {count} named API wallets and none of them is a mobile key. Hyperliquid allows {limit} (more with sub-accounts or higher trading volume), so this approval may be rejected. If it is, remove one you no longer use:"
 msgstr "此账户已有 {count} 个命名 API 钱包，其中没有移动密钥。Hyperliquid 允许 {limit} 个（有子账户或成交量更高时更多），因此这次授权可能被拒绝。如果被拒绝，请先移除一个不再使用的："
@@ -9930,6 +10205,71 @@ msgstr "该账户已达到快照的 {TRADE_HISTORY_SNAPSHOT_LIMIT} 笔成交上�
 msgid "This action cannot be undone after execution."
 msgstr "成交后此操作无法撤销。"
 
+#: src/components/agents/order-draft/agent-draft-host.tsx
+msgid "This AI draft doesn't pass the order checks. Ask your AI to draft the order again."
+msgstr "这份 AI 草稿没有通过下单检查。请让你的 AI 重新起草订单。"
+
+#: src/lib/agents/agent-draft-end-reason.ts
+msgid "This AI draft is being submitted or was already submitted from another tab, so it no longer applies. Check your orders, then clear the form before you place an order."
+msgstr "这份 AI 草稿正在或已经从另一个标签页提交，不再适用。请先核对订单，再清空表单下单。"
+
+#: src/components/agents/order-draft/agent-draft-host.tsx
+msgid "This AI draft is being submitted or was already submitted from another tab. Check your orders first."
+msgstr "这份 AI 草稿正在或已经从另一个标签页提交。请先核对订单。"
+
+#: src/components/agents/order-draft/agent-draft-hint.tsx
+msgid "This AI draft is for account {expected}. Connect that account to fill it in."
+msgstr "这份 AI 草稿是给账户 {expected} 的。连接这个账户后才会填入。"
+
+#: src/components/agents/order-draft/agent-draft-hint.tsx
+msgid "This AI draft is for account {expected}. You're signed in as {current}."
+msgstr "这份 AI 草稿属于账户 {expected}，你当前登录的是 {current}。"
+
+#: src/components/agents/order-draft/agent-draft-host.tsx
+msgid "This AI draft is for another network, so it was not filled in."
+msgstr "这份 AI 草稿属于另一个网络，因此没有填入。"
+
+#: src/lib/agents/agent-draft-end-reason.ts
+msgid "This AI draft is more than 12 hours past its expiry, so it no longer applies. Clear the form before you place an order."
+msgstr "这份 AI 草稿已过期超过 12 小时，不再适用。请先清空表单再下单。"
+
+#: src/components/agents/order-draft/agent-draft-host.tsx
+msgid "This AI draft is more than 12 hours past its expiry, so it was not filled in. Ask your AI to draft the order again."
+msgstr "这份 AI 草稿已过期超过 12 小时，所以没有填入。请让 AI 重新起草订单。"
+
+#. placeholder {0}: getHistoricalOrderStatusLabel(answer.status)
+#: src/components/agents/order-draft/agent-draft-host.tsx
+msgid "This AI draft was already submitted ({0}). Ask your AI to draft a new order."
+msgstr "这份 AI 草稿已经提交过（{0}）。请让你的 AI 起草一笔新订单。"
+
+#: src/lib/agents/agent-draft-end-reason.ts
+#~ msgid "This AI draft was already submitted from this browser, so it no longer applies. Clear the form before you place an order."
+#~ msgstr "这份 AI 草稿已在本浏览器提交过，不再适用。请先清空表单再下单。"
+
+#: src/components/agents/order-draft/agent-draft-host.tsx
+msgid "This AI draft was already submitted from this browser. Ask your AI to draft a new order."
+msgstr "这份 AI 草稿已在本浏览器提交过。请让你的 AI 起草一笔新订单。"
+
+#: src/lib/agents/agent-draft-end-reason.ts
+msgid "This AI draft was already submitted, so it no longer applies. Clear the form before you place an order."
+msgstr "这份 AI 草稿已经提交过，不再适用。请先清空表单再下单。"
+
+#: src/lib/trade/order-submission-feedback.ts
+msgid "This AI draft was already submitted, so nothing was sent. Ask your AI to draft a new order."
+msgstr "这份 AI 草稿已经提交过，所以什么都没有发出。请让你的 AI 重新起草一笔订单。"
+
+#: src/components/agents/order-draft/agent-draft-host.tsx
+msgid "This AI draft was already submitted. Ask your AI to draft a new order."
+msgstr "这份 AI 草稿已经提交过。请让你的 AI 起草一笔新订单。"
+
+#: src/lib/trade/order-submission-feedback.ts
+msgid "This AI draft wasn't sent: it may already have been submitted, or this browser can't check. Ask your AI to draft the order again."
+msgstr "这份 AI 草稿未发送：它可能已经提交过，或此浏览器无法核对。请让你的 AI 重新起草这笔订单。"
+
+#: src/lib/trade/order-submission-feedback.ts
+msgid "This AI draft wasn't sent: this browser can't keep the record that stops an AI draft from being sent twice. Open the link in an up-to-date browser that allows site data for {BRAND_NAME}."
+msgstr "这份 AI 草稿没有发出：这个浏览器没法保存防止同一份 AI 草稿被发送两次的记录。请换一个允许 {BRAND_NAME} 保存网站数据的新版浏览器打开这个链接。"
+
 #: src/components/trade/components/mobile-agent-sync-modal.tsx
 #~ msgid "This approval recovery is no longer active."
 #~ msgstr "此授权恢复已不再有效。"
@@ -9949,6 +10289,10 @@ msgstr "此跨链路径需要不受支持的消息签名，未提交。"
 #: src/lib/lifi/bridge-execution-state.ts
 msgid "This bridge was interrupted by a page reload. Retry to resume status tracking."
 msgstr "此次跨链因页面刷新而中断。请重试以恢复状态跟踪。"
+
+#: src/components/agents/order-draft/agent-draft-host.tsx
+msgid "This browser can't keep a record of AI drafts, so this one wasn't filled in. Open the link in an up-to-date browser that allows site data for {BRAND_NAME}."
+msgstr "这个浏览器没法保存 AI 草稿的记录，所以这份草稿没有填进表单。请换一个允许 {BRAND_NAME} 保存网站数据的新版浏览器打开这个链接。"
 
 #: src/lib/errors/action-error.ts
 msgid "This browser cannot safely coordinate builder fee approvals across tabs. Check site storage or use a supported browser."
@@ -9978,6 +10322,10 @@ msgstr "此浏览器无法保存存款恢复数据，因此本次存款未提交
 #: src/lib/errors/action-error.ts
 msgid "This browser could not store the trading key safely. Check that site storage is available, then try again."
 msgstr "此浏览器无法安全保存交易密钥。请确认网站存储可用后再试。"
+
+#: src/components/agents/agents-order-view.tsx
+msgid "This browser didn't let {BRAND_NAME} save the order for this tab, so it wasn't opened. Allow site data for {BRAND_NAME} and open the link again."
+msgstr "这个浏览器不允许 {BRAND_NAME} 为当前标签页保存订单，所以没有打开它。请允许 {BRAND_NAME} 保存网站数据后重新打开链接。"
 
 #: src/components/trade/components/establish-connection-modal.tsx
 #: src/lib/errors/action-error.ts
@@ -10031,6 +10379,20 @@ msgstr "此桌面钱包二维码已过期。请在桌面端创建新二维码。
 #~ msgid "This device could not securely hold the QR. Check browser storage and scan again."
 #~ msgstr "此设备无法安全保存二维码。请检查浏览器存储后重新扫描。"
 
+#: src/components/agents/agents-order-view.tsx
+msgid "This draft has expired. Ask your AI to draft it again."
+msgstr "这份草稿已过期。请让你的 AI 重新起草。"
+
+#: src/components/agents/order-draft/agent-draft-hint.tsx
+msgid "This form holds an AI draft that was already sent. Clear the form to place your own order."
+msgstr "这张表单里是一份已经发送的 AI 草稿。要自己下单，请先清空表单。"
+
+#: src/components/agents/order-draft/agent-draft-hint.tsx
+#: src/components/agents/order-draft/agent-draft-hint.tsx
+#: src/lib/agents/agent-draft-submit.ts
+msgid "This form was filled from an AI draft that no longer applies. Clear the form before you place an order."
+msgstr "这张表单由一份已不再适用的 AI 草稿填写。请先清空表单再下单。"
+
 #: src/components/trade/components/establish-connection-modal.tsx
 msgid "This gas-free signature creates a dedicated API wallet for fast trading. It cannot withdraw funds."
 msgstr "此免 Gas 签名会创建一个用于快速交易的专用 API 钱包。该钱包无法提取资金。"
@@ -10060,6 +10422,22 @@ msgstr "这里显示旧版已赚取奖励历史。当前领取记录显示在上
 #: src/lib/trade/position-submit-feedback.ts
 msgid "This isolated position is no longer open."
 msgstr "该逐仓仓位已不再持有。"
+
+#: src/components/agents/agents-order-view.tsx
+msgid "This link has a value {BRAND_NAME} can't use. Ask your AI to draft the order again."
+msgstr "这个链接里有 {BRAND_NAME} 无法使用的值。请让你的 AI 重新起草订单。"
+
+#: src/components/agents/agents-order-view.tsx
+msgid "This link is incomplete. Ask your AI to generate it again."
+msgstr "这个链接不完整。请让你的 AI 重新生成。"
+
+#: src/components/agents/agents-order-view.tsx
+msgid "This link was made for a different version of {BRAND_NAME}. Ask your AI to generate it again."
+msgstr "这个链接是为其他版本的 {BRAND_NAME} 生成的。请让你的 AI 重新生成。"
+
+#: src/components/agents/agents-order-view.tsx
+msgid "This link's time is ahead of your device's clock. Check your device's time, or ask your AI to draft it again."
+msgstr "这个链接的时间比你设备的时钟超前。请检查设备时间，或让你的 AI 重新起草。"
 
 #: src/lib/errors/exchange-error-text.ts
 msgid "This market is at its open interest cap, so the order cannot increase open interest."
@@ -10109,6 +10487,10 @@ msgstr "该委托没有可编辑的触发价格。"
 #: src/components/trade/positions/orders-tab.tsx
 msgid "This order has incomplete data and cannot be modified. Refresh and try again."
 msgstr "该委托数据不完整，无法修改。请刷新后重试。"
+
+#: src/components/agents/agents-order-view.tsx
+msgid "This order is for {linkNetwork}. You're on {currentNetwork}. Switch networks to see the order; nothing is submitted until you confirm it."
+msgstr "这笔订单属于 {linkNetwork}，你当前在 {currentNetwork}。切换网络后才能看到订单；在你确认之前不会提交任何内容。"
 
 #: src/components/trade/mobile/mobile-orders-tab.tsx
 #: src/components/trade/positions/orders-tab.tsx
@@ -10165,6 +10547,10 @@ msgstr "该仓位已不再持有。"
 #: src/lib/trade/position-submit-feedback.ts
 msgid "This position is no longer using isolated margin."
 msgstr "该仓位已不再使用逐仓保证金。"
+
+#: src/components/agents/order-draft/agent-draft-host.tsx
+msgid "This price is {deviation} from the market price, more than the {limit} allowed. Ask your AI to draft the order again."
+msgstr "这个价格偏离市场价 {deviation}，超过允许的 {limit}。请让你的 AI 重新起草订单。"
 
 #: src/routes/mobile-agent-sync.tsx
 #~ msgid "This QR belongs to a different network. Switch networks or create a new QR on desktop."
@@ -10819,6 +11205,10 @@ msgstr "重试"
 msgid "Try another vault name, address, or leader address."
 msgstr "请尝试其他金库名称、地址或管理者地址。"
 
+#: src/components/agents/agents-view.tsx
+msgid "Try asking"
+msgstr "试着问问"
+
 #: src/components/trade/components/wallet-modal.tsx
 msgid "Try the PWA."
 msgstr "试用 PWA。"
@@ -11348,6 +11738,10 @@ msgstr "使用中间价"
 msgid "Use referral code {code} when joining Hyperliquid."
 msgstr "加入 Hyperliquid 时使用推荐码 {code}。"
 
+#: src/components/agents/agents-view.tsx
+msgid "Use your own AI to check markets, look at your account and draft orders. You confirm every order on {BRAND_NAME}."
+msgstr "用你自己的 AI 查行情、看账户、起草订单。每笔订单由你在 {BRAND_NAME} 确认。"
+
 #: src/components/vaults/vaults-list.tsx
 #: src/components/vaults/vaults-list.tsx
 msgid "User"
@@ -11751,6 +12145,22 @@ msgstr "每周"
 msgid "Welcome Bonus"
 msgstr "欢迎奖励"
 
+#: src/components/agents/agents-view.tsx
+msgid "What are the BTC and ETH perp prices and funding rates on {BRAND_NAME}?"
+msgstr "{BRAND_NAME} 上 BTC 和 ETH 永续合约的价格和资金费率是多少？"
+
+#: src/components/agents/agents-view.tsx
+msgid "What data is public?"
+msgstr "哪些数据是公开的？"
+
+#: src/components/agents/agents-view.tsx
+msgid "What happens when my computer is off?"
+msgstr "关机会怎样？"
+
+#: src/components/agents/agents-view.tsx
+msgid "What your AI can see"
+msgstr "AI 能看到什么"
+
 #: src/components/earn/earn-view.tsx
 msgid "When portfolio margin is enabled, users automatically earn interest on assets not used for trading. Manual supplying and withdrawing is disabled."
 msgstr "启用组合保证金后，未用于交易的资产会自动赚取利息。手动存入和提款已禁用。"
@@ -11758,6 +12168,10 @@ msgstr "启用组合保证金后，未用于交易的资产会自动赚取利息
 #: src/lib/errors/exchange-error-text.ts
 msgid "While this market is at its open interest cap, the price cannot be more aggressive than the oracle price."
 msgstr "该市场处于未平仓量上限期间，价格不能比预言机价格更激进。"
+
+#: src/components/agents/agents-view.tsx
+msgid "Who charges fees?"
+msgstr "费用谁收？"
 
 #: src/components/trade/positions/position-tpsl-modal.tsx
 msgid "Whole position"
@@ -11889,6 +12303,10 @@ msgstr "已提款 {quantity}"
 msgid "Withdrew entire {token} supply"
 msgstr "全部已存入的 {token} 已提款"
 
+#: src/domain/trade/order-confirmation.ts
+msgid "Worst Price"
+msgstr "最差成交价"
+
 #: src/config/funding-comparison.ts
 msgid "Year"
 msgstr "每年"
@@ -11975,6 +12393,10 @@ msgstr "您可能损失全部本金，且历史 APR 不代表未来回报。"
 #~ msgid "You can still verify and revoke existing mobile access below."
 #~ msgstr "您仍可在下方验证并撤销现有移动访问权限。"
 
+#: src/components/agents/agents-view.tsx
+msgid "You can't place orders on {BRAND_NAME} from your region. Your AI can still look up markets."
+msgstr "你所在的地区不能在 {BRAND_NAME} 下单，AI 仍可以查行情。"
+
 #: src/components/earn/earn-view.tsx
 #: src/components/earn/earn-view.tsx
 msgid "You have no borrows to repay."
@@ -12022,6 +12444,10 @@ msgstr "您已离线"
 #: src/components/referrals/referral-code-card.tsx
 msgid "Your account was referred by"
 msgstr "您的账户推荐人"
+
+#: src/components/agents/agents-client-setup.tsx
+msgid "Your AI"
+msgstr "你的 AI"
 
 #: src/components/vaults/vault-detail-view.tsx
 msgid "Your all-time PNL"

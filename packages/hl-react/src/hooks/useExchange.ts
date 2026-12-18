@@ -51,6 +51,12 @@ export type ExchangeMutationOptions<M extends ExchangeMethod> = MutationParamete
 > & {
 	executionGuard?: ExchangeExecutionGuard<M>;
 	preExecutionGuard?: ExchangePreExecutionGuard<M>;
+	/**
+	 * Called with the params given to `mutate` once every guard has passed, synchronously before the
+	 * SDK call that signs and sends the request. Until it runs, nothing was sent; once it has, the
+	 * request may have reached the exchange. A listener that throws does not affect the request.
+	 */
+	onRequestStart?: (params: ExchangeParams<M>) => void;
 };
 
 export type GuardedExchangeMutationOptions<M extends IsolatedManagementExchangeMethod> = Omit<
@@ -136,6 +142,17 @@ function assertExecutionAllowed<M extends ExchangeMethod>(
 	}
 }
 
+function notifyRequestStart<M extends ExchangeMethod>(
+	listener: ((params: ExchangeParams<M>) => void) | undefined,
+	params: ExchangeParams<M>,
+): void {
+	try {
+		listener?.(params);
+	} catch {
+		// A presentation listener must never stop or alter a request that passed its guards.
+	}
+}
+
 export function useExchange<M extends IsolatedManagementExchangeMethod>(
 	method: M,
 	options: GuardedExchangeMutationOptions<M>,
@@ -154,7 +171,7 @@ export function useExchange<M extends ExchangeMethod>(
 		useHyperliquid();
 	const queryClient = useQueryClient();
 	const portfolioMarginActivationEnabled = usePortfolioMarginActivationPolicy();
-	const { executionGuard, preExecutionGuard, ...mutationOptions } = options;
+	const { executionGuard, preExecutionGuard, onRequestStart, ...mutationOptions } = options;
 
 	const config = getExchangeMethodConfig(method);
 	const exchange = config.client === "user" ? user : trading;
@@ -274,6 +291,7 @@ export function useExchange<M extends ExchangeMethod>(
 				assertOwnerSignerBeforeStart(ownerSigner);
 				assertExchangeMutationAllowed(method, requestParams, portfolioMarginActivationEnabled);
 				assertExecutionAllowed(method, requestParams as ExchangeParams<M>, executionGuard);
+				notifyRequestStart(onRequestStart, params);
 				return (requestParams !== undefined ? fn.call(exchange, requestParams) : fn.call(exchange)).then((response) => {
 					assertExchangeActionAcknowledged(method, response);
 					return response;

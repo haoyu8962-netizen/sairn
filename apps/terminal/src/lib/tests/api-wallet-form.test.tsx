@@ -3,8 +3,8 @@
 import { act } from "react";
 import type { Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { ApiWalletCopyButton } from "@/components/api-wallet/api-wallet-copy-button";
 import { ApiWalletForm } from "@/components/api-wallet/api-wallet-form";
+import { CopyValueButton } from "@/components/ui/copy-value-button";
 import { createI18nRoot } from "./harness/react";
 
 const testState = vi.hoisted(() => ({ isMobile: true }));
@@ -81,7 +81,7 @@ describe("API wallet form accessibility", () => {
 		const generate = [...container.querySelectorAll("button")].find((button) => button.textContent === "Generate");
 		expect(generate?.className).toContain("touch-target");
 
-		act(() => root.render(<ApiWalletCopyButton value="0x1111111111111111111111111111111111111111" />));
+		act(() => root.render(<CopyValueButton value="0x1111111111111111111111111111111111111111" />));
 		const copy = container.querySelector("button");
 		expect(copy?.className).toContain("touch-target");
 	});

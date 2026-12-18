@@ -39,8 +39,8 @@ describe("order submission wiring", () => {
 		expect(readFileSync(resolve(SOURCE_ROOT, "hooks/trade/use-twap-cancel.ts"), "utf8")).toContain(
 			"executionGuard: assertTwapCancelExecution",
 		);
-		expect(readFileSync(resolve(SOURCE_ROOT, "hooks/trade/use-tracked-twap-order.ts"), "utf8")).toContain(
-			'useExchange("twapOrder", { executionGuard: options.executionGuard })',
+		expect(readFileSync(resolve(SOURCE_ROOT, "hooks/trade/use-tracked-twap-order.ts"), "utf8")).toMatch(
+			/useExchange\("twapOrder", \{\s*executionGuard: \(params\) => \{\s*options\.executionGuard\?\.\(params\);\s*requestRef\.current\?\.executionGuard\?\.\(\);\s*\},/,
 		);
 		expect(readFileSync(resolve(SOURCE_ROOT, "hooks/trade/use-order-submit.ts"), "utf8")).toMatch(
 			/useTrackedTwapOrder\(\{\s*executionGuard: options\.twapExecutionGuard,/,
@@ -51,6 +51,13 @@ describe("order submission wiring", () => {
 		expect(readFileSync(resolve(SOURCE_ROOT, "components/trade/mobile/mobile-trade-view.tsx"), "utf8")).toMatch(
 			/useOrderSubmit\(\{\s*executionGuard,\s*twapExecutionGuard,/,
 		);
+	});
+
+	it("records every leverage change the page sends before it reaches the exchange", () => {
+		const source = readFileSync(resolve(SOURCE_ROOT, "hooks/trade/use-asset-leverage.ts"), "utf8");
+		expect(source.match(/\bupdateLeverage\(/g)).toHaveLength(1);
+		expect(source).toMatch(/beginLeverageChange\(transactionIdentity\);[\s\S]{0,120}await updateLeverage\(params\);/);
+		expect(source).toContain("onRequestStart: () => leverageChangeRef.current?.markSent(),");
 	});
 
 	it("resolves optional TWAP prices through the shared policy and requires a live mark on both surfaces", () => {
@@ -89,7 +96,9 @@ describe("order submission wiring", () => {
 			expect(source).toContain("const reduceOnlyChecked = useReduceOnly();");
 			expect(source).toContain("const reduceOnly = capabilities.hasReduceOnly && reduceOnlyChecked;");
 			expect(source).toMatch(/perpInput\(baseInput, \{[\s\S]*?\breduceOnly,[\s\S]*?\}\)/);
-			expect(source).toMatch(/await confirmation\.requestSubmit\(\s*\{[\s\S]*?\breduceOnly,[\s\S]*?\},\s*draft,\s*\);/);
+			expect(source).toMatch(
+				/await confirmation\.requestSubmit\(\s*\{[\s\S]*?\breduceOnly,[\s\S]*?\},\s*draft,\s*\.\.\.forcedRequestOptions,\s*\);/,
+			);
 			expect(source).not.toMatch(/reduceOnly: reduceOnlyChecked/);
 		}
 	});
@@ -120,26 +129,34 @@ describe("order submission wiring", () => {
 			expect(source).toContain("useOrderConfirmation(");
 			expect(source).toContain("<OrderConfirmationModal");
 			expect(source).toContain("confirmation.requestSubmit(");
-			expect(source).toContain("canExecute: canExecuteOrder })");
+			expect(source).toMatch(/canExecute: canExecuteOrder,\s*getReviewIdentity: getSessionIdentity,\s*\}\)/);
 			expect(source).toContain("function canExecuteOrder(input?: OrderSubmitDraftInput)");
 			expect(source).toContain("if (input && !isDraftResetTokenCurrent(input.draftResetToken)) return false;");
 			expect(source).toMatch(/if \(isSubmitting \|\| !canExecuteOrder\(\)\) return;/);
 			expect(source).toMatch(/const draftResetToken = captureDraftResetToken\(\);\s*if \(!draftResetToken\) return;/);
 			expect(source).toMatch(/await confirmation\.requestSubmit\(\s*\{\s*draftResetToken,/);
+			expect(source).toContain("getMarginSettings: () => liveMarginSettingsRef.current,");
+			expect(source).toMatch(
+				/const reviewedMarginSettings =\s*forced && market\.kind !== "spot" \? getReviewedMarginSettings\(liveMarginSettings\) : undefined;/,
+			);
+			expect(source).toContain("...(reviewedMarginSettings && { reviewedMarginSettings }),");
+			expect(source).toContain("onTradingReady={confirmation.restartActivationLock}");
 		}
 
 		const confirmationHook = readFileSync(resolve(SOURCE_ROOT, "hooks/trade/use-order-confirmation.ts"), "utf8");
 		expect(confirmationHook).toMatch(
-			/if \(!canExecute\(input\)\) \{\s*rejectChangedOrder\(\);\s*return;\s*\}\s*if \(getSkipOrderConfirmation\(\)\)/,
+			/if \(!canExecute\(input\) \|\| !isReviewIdentityCurrent\(forcedReview\)\) \{\s*rejectChangedOrder\(\);\s*onSettled\?\.\(\{ handedOff: false \}\);\s*return;\s*\}\s*if \(!forcedReview && getSkipOrderConfirmation\(\)\)/,
 		);
 		expect(confirmationHook).toMatch(
-			/const \{ input \} = pending;\s*if \(!canExecute\(input\)\) \{\s*rejectChangedOrder\(\);\s*return;/,
+			/const \{ input, forcedReview \} = pending;\s*const onSettled = onSettledRef\.current;\s*if \(!canExecute\(input\) \|\| !isReviewIdentityCurrent\(forcedReview\)\) \{\s*rejectChangedOrder\(\);/,
 		);
-		expect(confirmationHook).toMatch(/function rejectChangedOrder\(\) \{[\s\S]*?setPending\(null\);/);
+		expect(confirmationHook).toMatch(/function rejectChangedOrder\(\) \{\s*clearPending\(\);/);
+		expect(confirmationHook).toMatch(/function clearPending\(\) \{[\s\S]*?setPending\(null\);/);
 		expect(confirmationHook).toMatch(
-			/if \(dontShowAgain\) setSkipOrderConfirmation\(true\);\s*confirmingRef\.current = true;\s*setIsConfirming\(true\);/,
+			/if \(dontShowAgain && !forcedReview\) setSkipOrderConfirmation\(true\);\s*confirmingRef\.current = true;\s*setIsConfirming\(true\);/,
 		);
-		expect(confirmationHook).toMatch(/setPending\(null\);\s*try \{\s*await execute\(input\);/);
+		expect(confirmationHook).toMatch(/clearPending\(\);\s*try \{\s*await run\(input, onSettled\);/);
+		expect(confirmationHook).toMatch(/const result = await execute\(input\);/);
 		expect(confirmationHook).toMatch(
 			/async function requestSubmit\([^)]*\) \{\s*if \(confirmingRef\.current\) return;/,
 		);
@@ -157,7 +174,10 @@ describe("order submission wiring", () => {
 		const orderSubmit = readFileSync(resolve(SOURCE_ROOT, "hooks/trade/use-order-submit.ts"), "utf8");
 		expect(orderSubmit).toContain("draftResetToken: OrderSubmitDraftResetToken;");
 		expect(orderSubmit).toMatch(
-			/async function handleSubmit\(input: OrderSubmitInput\) \{\s*if \(!isDraftResetTokenCurrent\(input\.draftResetToken\)\) return;/,
+			/async function handleSubmit\(input: OrderSubmitInput\): Promise<OrderSubmitOutcome> \{[\s\S]*?outcome = await submitInput\(input, claimed\);[\s\S]*?finally \{\s*void claimed\.claim\?\.settle\(outcome\.handedOff\);/,
+		);
+		expect(orderSubmit).toMatch(
+			/async function submitInput\([^)]*\): Promise<OrderSubmitOutcome> \{\s*if \(!isDraftResetTokenCurrent\(input\.draftResetToken\)\) return NOT_HANDED_OFF;/,
 		);
 		expect(orderSubmit).toMatch(
 			/exchangeSession\.active &&\s*token\?\.exchangeSession === exchangeSession &&\s*clientKey !== "disconnected" &&\s*sessionMode !== "disconnected"/,
@@ -181,7 +201,9 @@ describe("order submission wiring", () => {
 		);
 
 		for (const source of [tradePanel, mobileTradeView]) {
-			const snapshot = source.match(/await confirmation\.requestSubmit\(\s*\{[\s\S]*?\},\s*draft,\s*\);/);
+			const snapshot = source.match(
+				/await confirmation\.requestSubmit\(\s*\{[\s\S]*?\},\s*draft,\s*\.\.\.forcedRequestOptions,\s*\);/,
+			);
 			expect(snapshot).not.toBeNull();
 			for (const field of ["price,", "executionReferencePx,", "markPx,"]) {
 				expect(snapshot?.[0]).not.toContain(field);

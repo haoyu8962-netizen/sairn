@@ -7,7 +7,7 @@
 import { readFileSync, writeFileSync } from "node:fs";
 import { resolve } from "node:path";
 
-const TABLE_PATH = resolve("apps/terminal/src/config/spot-token-display-names.ts");
+const TABLE_PATH = resolve("packages/hl-core/src/spot-token-display-names.ts");
 const OUTPUT_PATH = resolve("apps/terminal/src/lib/tests/fixtures/spot-meta-snapshot.ts");
 
 const [mainnetSpotMetaPath, testnetSpotMetaPath, mainnetMetaPath, capturedAt, extraIndexes = ""] =

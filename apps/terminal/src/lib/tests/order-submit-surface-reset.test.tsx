@@ -338,7 +338,7 @@ describe("useOrderSubmit surface reset", () => {
 			const twapOrder = outcome === "TWAP reconciling";
 			(twapOrder ? mocks.submitTwap : mocks.submitOrder).mockReturnValue(deferred);
 			const input = outcome === "partial" ? scaleInput() : marketInput({ twapOrder, twapMinutesNum: 30 });
-			let submissionPromise: Promise<void> | undefined;
+			let submissionPromise: Promise<unknown> | undefined;
 			act(() => {
 				submissionPromise = hookValue?.handleSubmit(input);
 			});
@@ -389,7 +389,7 @@ describe("useOrderSubmit surface reset", () => {
 				resolveSubmission = resolve;
 			}),
 		);
-		let submissionPromise: Promise<void> | undefined;
+		let submissionPromise: Promise<unknown> | undefined;
 		act(() => {
 			submissionPromise = hookValue?.handleSubmit(marketInput());
 		});

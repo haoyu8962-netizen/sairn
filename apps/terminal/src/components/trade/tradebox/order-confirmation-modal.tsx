@@ -9,7 +9,9 @@ import {
 	ModalHeader,
 	ModalTitle,
 } from "@sairn/ui";
+import type { ForcedOrderReview } from "@/domain/trade/forced-order-review";
 import {
+	buildForcedOrderConfirmationRows,
 	buildOrderConfirmationRows,
 	getOrderConfirmationSubmitLabel,
 	type OrderConfirmationDraft,
@@ -29,6 +31,9 @@ interface Props {
 	onDontShowAgainChange: (next: boolean) => void;
 	onConfirm: () => void;
 	onOpenChange: (open: boolean) => void;
+	forcedReview?: ForcedOrderReview;
+	isActivationLocked?: () => boolean;
+	onTradingReady?: () => void;
 }
 
 export function OrderConfirmationModal({
@@ -38,12 +43,17 @@ export function OrderConfirmationModal({
 	onDontShowAgainChange,
 	onConfirm,
 	onOpenChange,
+	forcedReview,
+	isActivationLocked,
+	onTradingReady,
 }: Props) {
 	const numberFormat = useNumberFormat();
 	const { _, i18n } = useLingui();
 	const locale = i18n.locale;
 	const isMobile = useIsMobile();
-	const rows = buildOrderConfirmationRows(draft, numberFormat, _, locale);
+	const rows = forcedReview
+		? buildForcedOrderConfirmationRows(draft, forcedReview, numberFormat, _, locale)
+		: buildOrderConfirmationRows(draft, numberFormat, _, locale);
 	const submitLabel = getOrderConfirmationSubmitLabel(draft, _);
 
 	function handleConfirm() {
@@ -94,24 +104,29 @@ export function OrderConfirmationModal({
 					))}
 				</dl>
 
-				<Checkbox
-					data-testid="order-confirmation-preference"
-					size="md"
-					checked={dontShowAgain}
-					onCheckedChange={onDontShowAgainChange}
-					disabled={!open}
-					className="w-fit shrink-0 items-center gap-2"
-					controlClassName="size-5 !rounded-[5px] border-market-close-stroke-control bg-modal transition-all duration-[120ms] focus-visible:border-market-close-focus focus-visible:outline-none data-checked:border-market-close-control data-checked:bg-market-close-control"
-					indicatorClassName="text-market-close-on-control [&>svg]:size-3"
-					labelClassName="whitespace-nowrap text-2sm font-normal text-market-close-muted"
-					label={_(msg`Don't show this confirmation again`)}
-				/>
+				{!forcedReview && (
+					<Checkbox
+						data-testid="order-confirmation-preference"
+						size="md"
+						checked={dontShowAgain}
+						onCheckedChange={onDontShowAgainChange}
+						disabled={!open}
+						className="w-fit shrink-0 items-center gap-2"
+						controlClassName="size-5 !rounded-[5px] border-market-close-stroke-control bg-modal transition-all duration-[120ms] focus-visible:border-market-close-focus focus-visible:outline-none data-checked:border-market-close-control data-checked:bg-market-close-control"
+						indicatorClassName="text-market-close-on-control [&>svg]:size-3"
+						labelClassName="whitespace-nowrap text-2sm font-normal text-market-close-muted"
+						label={_(msg`Don't show this confirmation again`)}
+					/>
+				)}
 			</ModalContent>
 
 			<ModalFooter className="px-4 pt-4 pb-4 min-[1001px]:px-6 min-[1001px]:pb-6">
 				<TradingActionButton
 					requiresBuilderFee={!isTwapOrderType(draft.orderType)}
 					onClick={handleConfirm}
+					isActivationLocked={isActivationLocked}
+					requireReadyConfirmation={Boolean(forcedReview)}
+					onTradingReady={forcedReview ? onTradingReady : undefined}
 					disabled={!open}
 					intent={getTradingCtaIntent(draft.side)}
 					size="lg"

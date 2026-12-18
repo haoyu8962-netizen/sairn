@@ -205,7 +205,13 @@ const budgets = {
 	// without .env.local: pairing on 3,760,339 for 161fb9c56 minus 3,754,600 for main 1de393c2e (pairing off +4,666:
 	// 3,757,163 minus 3,752,497; before the raise pairing on was 1,896 over). The larger increment is used, so pairing
 	// on keeps main's 3,843 and pairing off has 7,019 (main 5,946) (docs/terminal-performance-baseline.md).
-	totalGzipBaselineBytes: 3_754_182,
+	// Raised 2026-12-18 by +75,194 for Sairn for Agents stage 1 (ADR 0065), by the operator's decision of 2026-12-17 to
+	// widen the budget by the measured increment. Node 22.15.0 builds without .env.local: every flag on 3,838,344 for
+	// feat/agents-stage1 minus 3,763,150 for main 42098936b (flags off +73,277: 3,833,523 minus 3,760,246). 40,222 of it
+	// is the 14 message catalogs, of which a viewer loads one (about 2.9 kB); 9,435 is the draft host and 6,733 the two
+	// /agents pages, loaded only for them. The larger increment is used, so flags on keeps main's 1,032
+	// (docs/terminal-performance-baseline.md).
+	totalGzipBaselineBytes: 3_829_376,
 	totalGzipAllowedIncreaseBytes: 10_000,
 	tradeStartup: {
 		requiredRouteIds: ["__root__", "/trade/$symbol"],
@@ -287,7 +293,12 @@ const budgets = {
 		// different build identities (247). The increment alone would leave the gate failing at random: before the raise
 		// main itself read up to +9,982 and the branch +10,053. Pairing on keeps 512 bytes with the fixed identity and 360
 		// in the highest of these readings (docs/terminal-performance-baseline.md).
-		baselineGzipBytes: 1_690_217,
+		// Raised 2026-12-18 by +12,073 for Sairn for Agents stage 1 (see the total above): flags on 1,707,188 minus main
+		// 42098936b's 1,695,115 (flags off +10,451: 1,704,441 minus 1,693,990). It is the link capture that clears the
+		// address bar before anything renders and the routes' own chunk names (vendor-tanstack-router +5,095), the form
+		// source mark, the forced review and the draft slot in the order panels (trade-terminal-page +4,584) and the
+		// shared rule chunks; the draft host, the link decoder and the claims are not in it.
+		baselineGzipBytes: 1_702_290,
 		allowedIncreaseBytes: 10_000,
 	},
 	tradeRuntimeStartup: {
@@ -348,7 +359,9 @@ const budgets = {
 				// 214,185 for 161fb9c56 minus main 1de393c2e's 213,086 (pairing off +1,041: 214,259 minus 213,218; before
 				// the raise both states were over, by 22 and 96). The larger increment is used, so pairing on keeps main's
 				// 1,077 and pairing off has 1,003 (main 945).
-				baselineGzipBytes: 205_262,
+				// Raised 2026-12-18 by +827 for Sairn for Agents stage 1 (see the total above): flags on 215,611 minus main
+				// 42098936b's 214,784 (flags off +633: 215,404 minus 214,771), so flags on keeps main's 478.
+				baselineGzipBytes: 206_089,
 				allowedIncreaseBytes: 10_000,
 			},
 		],
@@ -391,7 +404,9 @@ const budgets = {
 		// side labels and the draft fieldsets): pairing off 132,077 minus main 86daf20b's 131,556 (pairing on +513:
 		// 132,070 minus 131,557), so the protocol room above stays where the previous raise left it. First measured on
 		// 2026-12-01 against main 9a1b4e8e at +530 (docs/terminal-performance-baseline.md).
-		{ name: "trade-terminal-page", baselineGzipBytes: 128_872, allowedIncreaseBytes: 4_000 },
+		// Raised 2026-12-18 by +4,584 for Sairn for Agents stage 1 (see the total above): flags on 136,647 minus main
+		// 42098936b's 132,063 (flags off +3,036: 135,104 minus 132,068), so flags on keeps main's 809.
+		{ name: "trade-terminal-page", baselineGzipBytes: 133_456, allowedIncreaseBytes: 4_000 },
 		// Raised 2026-11-27 by +866 for the same fixes (selector busy and retry states, favourites highlight, row
 		// accessibility): pairing on 16,275 minus main ce3259b6's 15,409 (pairing off +847).
 		{ name: "token-selector-popup", baselineGzipBytes: 15_221, allowedIncreaseBytes: 1_500 },

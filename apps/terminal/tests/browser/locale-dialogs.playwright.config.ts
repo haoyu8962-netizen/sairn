@@ -4,7 +4,7 @@ import { LOCAL_HOSTS_ONLY_ARGS } from "./local-hosts-only";
 
 export default defineConfig({
 	testDir: fileURLToPath(new URL(".", import.meta.url)),
-	testMatch: ["locale-dialogs.pw.ts"],
+	testMatch: ["locale-dialogs.pw.ts", "forced-order-review.pw.ts"],
 	outputDir: fileURLToPath(new URL("../../test-results/locale-dialogs", import.meta.url)),
 	workers: 1,
 	fullyParallel: false,

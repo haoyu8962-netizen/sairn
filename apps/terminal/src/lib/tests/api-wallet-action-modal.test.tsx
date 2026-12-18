@@ -42,8 +42,8 @@ vi.mock("@sairn/ui", () => ({
 }));
 
 vi.mock("@/hooks/use-mobile", () => ({ useIsMobile: () => false }));
-vi.mock("@/components/api-wallet/api-wallet-copy-button", () => ({
-	ApiWalletCopyButton: ({ value }: { value: string }) => <span data-copy={value} />,
+vi.mock("@/components/ui/copy-value-button", () => ({
+	CopyValueButton: ({ value }: { value: string }) => <span data-copy={value} />,
 }));
 
 function createAction(overrides: Partial<ApiWalletActionView> = {}): ApiWalletActionView {

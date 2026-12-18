@@ -1,5 +1,6 @@
 import { useLocation, useNavigate } from "@tanstack/react-router";
 import { Suspense, useEffect, useLayoutEffect } from "react";
+import { AgentDraftHostMount } from "@/components/agents/order-draft/agent-draft-host-mount";
 import { NotFoundPage } from "@/components/pages/not-found-page";
 import { TabTitleSync } from "@/hooks/use-document-title";
 import { useIsMobile } from "@/hooks/use-mobile";
@@ -92,6 +93,7 @@ function TradeTerminalContent({ marketReady, marketIdentity }: Props & { marketI
 		<>
 			<AccountActivityFeedOwner />
 			<MarketReadySynchronizers marketReady={marketReady} />
+			<AgentDraftHostMount orderEntryDraftReady={orderEntryDraftReady} />
 			{isMobile ? (
 				<MobileTerminal marketReady={marketReady} orderEntryDraftReady={orderEntryDraftReady} />
 			) : (

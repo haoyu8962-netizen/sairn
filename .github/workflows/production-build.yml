@@ -48,7 +48,8 @@ jobs:
       fail-fast: false
       matrix:
         # Every run builds both states of the pairing switch: off is the production default the
-        # bundle budgets are measured on, on is the state a release ships (ADR 0055).
+        # bundle budgets are measured on, on is the state a release ships (ADR 0055). The two AI
+        # trading switches follow it, so one build has every gate off and the other every gate on.
         pairing:
           - enabled: "false"
           - enabled: "true"
@@ -95,6 +96,8 @@ jobs:
           NODE_ENV: production
           NITRO_PRESET: node-server
           VITE_MOBILE_PAIRING_ENABLED: ${{ matrix.pairing.enabled }}
+          VITE_AGENTS_ENABLED: ${{ matrix.pairing.enabled }}
+          VITE_AGENTS_AUTO_ENABLED: ${{ matrix.pairing.enabled }}
 
       - name: Measure client-root startup closure
         run: pnpm --filter @sairn/terminal perf:startup

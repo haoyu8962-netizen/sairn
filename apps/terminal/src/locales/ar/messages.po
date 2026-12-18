@@ -77,6 +77,10 @@ msgstr "{age} يومًا"
 msgid "{BRAND_NAME} invitation link"
 msgstr "رابط دعوة {BRAND_NAME}"
 
+#: src/components/agents/agents-order-view.tsx
+msgid "{BRAND_NAME} now"
+msgstr "{BRAND_NAME} الآن"
+
 #: src/components/trade/positions/position-reverse-confirmation-modal.tsx
 msgid "{currentDirectionLabel} to {targetDirectionLabel}"
 msgstr "{currentDirectionLabel} إلى {targetDirectionLabel}"
@@ -335,6 +339,10 @@ msgstr "يُقفل التفويض الجديد لدى جهة التحقق هذه
 msgid "A new exact history event matches this request. Open the related page to verify fresh account state; the record remains locked until both checks pass."
 msgstr "يطابق حدث جديد ودقيق في السجل هذا الطلب. افتح الصفحة ذات الصلة للتحقق من حالة الحساب الحديثة؛ ويظل السجل مقفلًا حتى ينجح التحققان."
 
+#: src/lib/agents/agent-draft-end-reason.ts
+msgid "A newer order link was opened, so this AI draft no longer applies. Clear the form before you place an order."
+msgstr "تم فتح رابط أمر أحدث، لذلك لم تعد مسودة الذكاء الاصطناعي هذه صالحة. امسح النموذج قبل تقديم أمر."
+
 #: src/components/trade/positions/positions-tab.tsx
 msgid "A position may be liquidated when the mark price reaches its liquidation price."
 msgstr "قد يُصفّى المركز عندما يصل سعر العلامة إلى سعر التصفية الخاص به."
@@ -538,6 +546,7 @@ msgstr "تفويض الوكيل على مستوى الحساب"
 #: src/components/staking/staking-view.tsx
 #: src/components/trade/positions/account-transfers-tab.tsx
 #: src/domain/trade/order-confirmation.ts
+#: src/domain/trade/order-confirmation.ts
 #: src/hooks/trade/use-account-ledger-csv.ts
 msgid "Action"
 msgstr "الإجراء"
@@ -633,7 +642,7 @@ msgstr "إضافة TP/SL لـ {displayName}"
 msgid "Adding margin lowers effective leverage and moves the liquidation price farther away."
 msgstr "تؤدي إضافة الهامش إلى خفض الرافعة المالية الفعلية وإبعاد سعر التصفية."
 
-#: src/components/api-wallet/api-wallet-copy-button.tsx
+#: src/components/ui/copy-value-button.tsx
 msgid "Address copied"
 msgstr "تم نسخ العنوان"
 
@@ -693,6 +702,31 @@ msgstr "لا يمكن لعناوين محافظ Agent/API تلقي إيداعا�
 #: src/components/trade/chart/token-selector-content.tsx
 msgid "AI"
 msgstr "AI"
+
+#: src/components/agents/order-draft/agent-draft-hint.tsx
+#: src/domain/trade/order-confirmation.ts
+msgid "AI draft"
+msgstr "مسودة من الذكاء الاصطناعي"
+
+#: src/components/agents/order-draft/agent-draft-hint.tsx
+msgid "AI draft from {ageMinutes} min ago. Check the prices."
+msgstr "مسودة ذكاء اصطناعي منذ {ageMinutes} دقيقة. تحقق من الأسعار."
+
+#: src/components/agents/order-draft/agent-draft-hint.tsx
+msgid "AI draft sent. Copy the account and draft ID for your AI."
+msgstr "تم إرسال مسودة الذكاء الاصطناعي. انسخ الحساب ومعرّف المسودة لمساعدك الذكي."
+
+#: src/components/agents/agents-order-view.tsx
+#: src/components/agents/order-draft/agent-draft-host.tsx
+msgid "AI drafts don't support this market yet. You can still place the order yourself."
+msgstr "مسودات الذكاء الاصطناعي لا تدعم هذا السوق بعد. لا يزال بإمكانك تقديم الأمر بنفسك."
+
+#: src/components/agents/agents-unavailable-view.tsx
+#: src/components/agents/agents-view.tsx
+#: src/components/trade/mobile/mobile-nav-drawer.tsx
+#: src/config/desktop-nav.ts
+msgid "AI Trading"
+msgstr "التداول بالذكاء الاصطناعي"
 
 #: src/components/trade/chart/token-selector-content.tsx
 #: src/components/trade/chart/token-selector-content.tsx
@@ -849,6 +883,18 @@ msgstr "يُستبعد الحساب فقط عندما تقل قيمة حسابه
 #: src/components/leaderboard/leaderboard-view.tsx
 #~ msgid "An account is excluded only when both its account value is below $100,000 and its all-time volume is below $10,000,000. ROI is the value reported by the current official-app data source. Vault accounts are excluded using the network-matched vault dataset. A reviewed protocol and treasury address policy is not available, so this ranking does not claim exact parity with Hyperliquid's official leaderboard."
 #~ msgstr "يُستبعد الحساب فقط عندما تقل قيمة حسابه عن 100,000 دولار ويقل حجم تداوله لكل الوقت عن 10,000,000 دولار معًا. العائد على الاستثمار (ROI) هو القيمة التي يوردها مصدر بيانات التطبيق الرسمي الحالي. وتُستبعد حسابات الخزائن باستخدام مجموعة بيانات الخزائن المطابقة للشبكة. لا تتوفر سياسة مُراجعة لعناوين البروتوكولات والخزائن المالية، لذلك لا يدّعي هذا التصنيف التطابق التام مع لوحة صدارة Hyperliquid الرسمية."
+
+#: src/components/agents/agents-view.tsx
+msgid "An address's balances, positions and history are public on chain anyway. But once you tell your AI, that AI company knows the address is yours. {BRAND_NAME} never shares your address for you."
+msgstr "رصيد العنوان ومراكزه وسجله علنية على السلسلة أصلًا. لكن بمجرد أن تخبر الذكاء الاصطناعي بعنوانك، تعرف شركة الذكاء الاصطناعي تلك أن العنوان لك. لا تشارك {BRAND_NAME} عنوانك نيابةً عنك أبدًا."
+
+#: src/lib/agents/agent-draft-submit.ts
+msgid "An AI draft can't be sent as a TWAP or Scale order. Switch back to its order type, or clear the form to place this order yourself."
+msgstr "لا يمكن إرسال مسودة الذكاء الاصطناعي كأمر TWAP أو تدرّج. ارجع إلى نوع أمرها، أو امسح النموذج لتضع هذا الأمر بنفسك."
+
+#: src/components/agents/agents-client-setup.tsx
+msgid "An AI like this can run programs on your computer and may control your browser. Confirm orders on your phone, and don't turn on Stay Connected for your everyday account on this computer."
+msgstr "يستطيع ذكاء اصطناعي كهذا تشغيل برامج على حاسوبك وقد يتحكم في متصفحك. أكّد الأوامر على هاتفك، ولا تفعّل البقاء على اتصال لحسابك اليومي على هذا الحاسوب."
 
 #: src/components/api-wallet/api-wallet-view.tsx
 msgid "An approved API wallet can sign delegated L1 actions such as placing and cancelling orders and adjusting leverage or margin mode. Approval is not scoped per action. Master-only actions, including external withdrawals, still require the master wallet."
@@ -1046,6 +1092,10 @@ msgstr "إغلاق المركز عند الحاجة"
 #: src/components/trade/orderbook/orderbook-row.tsx
 msgid "Ask"
 msgstr "بيع"
+
+#: src/config/agents.ts
+msgid "Ask your AI for the BTC price to check the connection."
+msgstr "اسأل الذكاء الاصطناعي عن سعر BTC للتحقق من الاتصال."
 
 #: src/components/earn/earn-action-modal.tsx
 #: src/components/earn/earn-view.tsx
@@ -1272,6 +1322,10 @@ msgstr "الأرصدة"
 #~ msgid "Balances remain unknown and every staking action is disabled until fresh data is verified."
 #~ msgstr "تظل الأرصدة غير معروفة وتُعطّل جميع إجراءات التخزين حتى يتم التحقق من بيانات حديثة."
 
+#: src/components/agents/agents-view.tsx
+msgid "Balances, positions and trades of every Hyperliquid address are public. The connection address needs no account. What your AI can see also depends on the permissions and settings you give it."
+msgstr "رصيد كل عنوان على Hyperliquid ومراكزه وصفقاته علنية. لا يحتاج عنوان الاتصال إلى حساب. وما يستطيع ذكاؤك الاصطناعي رؤيته يعتمد أيضًا على الأذونات والإعدادات التي تمنحه إياها."
+
 #: src/components/trade/mobile/mobile-book-view.tsx
 #: src/components/trade/orderbook/orderbook-row.tsx
 msgid "Bid"
@@ -1403,6 +1457,10 @@ msgstr "شراء طويل"
 msgid "Buy USDC with a card"
 msgstr "شراء USDC بالبطاقة"
 
+#: src/components/agents/agents-view.tsx
+msgid "By default your AI can only look up public market data and draft orders. To let it see your positions, tell it your account address."
+msgstr "افتراضيًا، لا يستطيع الذكاء الاصطناعي إلا الاطلاع على بيانات السوق العامة وصياغة مسودات الأوامر. لكي يرى مراكزك، أخبره بعنوان حسابك."
+
 #: src/components/trade/positions/position-tpsl-modal.tsx
 msgid "By default, TP/SL applies to the whole position and submits a market order when mark price reaches the trigger. Configure an amount to keep a fixed size, or select limit execution to submit at your limit price."
 msgstr "افتراضياً، ينطبق TP/SL على المركز بأكمله ويرسل أمراً بسعر السوق عندما يصل سعر العلامة إلى سعر التفعيل. حدد مبلغاً للاحتفاظ بحجم ثابت، أو اختر التنفيذ بسعر محدد ليتم الإرسال بسعرك المحدد."
@@ -1418,6 +1476,10 @@ msgstr "فشل الوصول إلى الكاميرا. اسمح بالوصول إ�
 #: src/components/trade/components/mobile-agent-qr-scanner.tsx
 msgid "Camera preview for desktop wallet QR"
 msgstr "معاينة الكاميرا لرمز QR الخاص بمحفظة سطح المكتب"
+
+#: src/components/agents/agents-view.tsx
+msgid "Can my AI place orders by itself?"
+msgstr "هل يستطيع الذكاء الاصطناعي تقديم أوامر بنفسه؟"
 
 #: src/components/api-wallet/api-wallet-action-modal.tsx
 #: src/components/referrals/referral-action-modal.tsx
@@ -1790,6 +1852,16 @@ msgstr "المطالبات"
 msgid "Classification unavailable"
 msgstr "التصنيف غير متاح"
 
+#: src/components/agents/order-draft/agent-draft-hint.tsx
+#: src/components/agents/order-draft/agent-draft-hint.tsx
+#: src/components/agents/order-draft/agent-draft-hint.tsx
+#: src/components/agents/order-draft/agent-draft-hint.tsx
+#: src/components/agents/order-draft/agent-draft-hint.tsx
+#: src/components/agents/order-draft/agent-draft-hint.tsx
+#: src/components/agents/order-draft/agent-draft-slot.tsx
+msgid "Clear"
+msgstr "مسح"
+
 #: src/components/funds-action/funds-action-recovery-host.tsx
 msgid "Clear record"
 msgstr "مسح السجل"
@@ -2068,6 +2140,10 @@ msgstr "طي الكل"
 msgid "Collapse market details"
 msgstr "طي تفاصيل السوق"
 
+#: src/components/agents/agents-client-setup.tsx
+msgid "Command"
+msgstr "الأمر"
+
 #: src/components/staking/staking-view.tsx
 msgid "Commission"
 msgstr "العمولة"
@@ -2293,6 +2369,10 @@ msgstr "ربط المحفظة"
 msgid "Connect wallet to view positions"
 msgstr "اربط المحفظة لعرض المراكز"
 
+#: src/components/agents/agents-view.tsx
+msgid "Connect your AI"
+msgstr "اربط الذكاء الاصطناعي الخاص بك"
+
 #: src/components/staking/staking-view.tsx
 msgid "Connect your master wallet"
 msgstr "اتصل بمحفظتك الرئيسية"
@@ -2365,6 +2445,14 @@ msgstr "متصل"
 msgid "Connecting"
 msgstr "جارٍ الاتصال"
 
+#: src/components/agents/agents-view.tsx
+msgid "Connecting doesn't install a background program on your computer. Turning it off doesn't affect orders already on the exchange."
+msgstr "الاتصال نفسه لا يثبّت أي برنامج في الخلفية على حاسوبك. وإيقاف تشغيل الحاسوب لا يؤثر في الأوامر الموجودة على المنصة."
+
+#: src/components/agents/agents-view.tsx
+msgid "Connecting your AI is free. Orders you confirm pay the usual Hyperliquid fees and the same {BRAND_NAME} builder fee as orders you place yourself."
+msgstr "ربط الذكاء الاصطناعي مجاني. تدفع الأوامر التي تؤكدها رسوم Hyperliquid المعتادة ورسوم المنشئ نفسها في {BRAND_NAME} كالأوامر التي تقدمها بنفسك."
+
 #: src/components/trade/components/establish-connection-modal.tsx
 #: src/components/trade/components/wallet-modal.tsx
 #: src/components/trade/header/user-menu-modal-boundary.tsx
@@ -2372,6 +2460,10 @@ msgstr "جارٍ الاتصال"
 #: src/components/trade/header/user-menu.tsx
 msgid "Connecting..."
 msgstr "جارٍ الاتصال..."
+
+#: src/components/agents/agents-client-setup.tsx
+msgid "Connection address"
+msgstr "عنوان الاتصال"
 
 #: src/components/trade/components/establish-connection-modal.tsx
 #: src/components/trade/layout/terminal-boot-error.tsx
@@ -2398,11 +2490,11 @@ msgstr "العقد"
 #~ msgid "Cookie Policy"
 #~ msgstr "سياسة ملفات تعريف الارتباط"
 
-#: src/components/api-wallet/api-wallet-copy-button.tsx
 #: src/components/trade/market-overview.tsx
 #: src/components/trade/mobile/mobile-market-bar.tsx
 #: src/components/trade/positions/position-pnl-share-modal.tsx
 #: src/components/trade/tradebox/deposit/funding-address-card.tsx
+#: src/components/ui/copy-value-button.tsx
 msgid "Copied"
 msgstr "تم النسخ"
 
@@ -2414,8 +2506,9 @@ msgstr "تم النسخ إلى الحافظة"
 msgid "Copied!"
 msgstr "تم النسخ!"
 
-#: src/components/api-wallet/api-wallet-copy-button.tsx
+#: src/components/agents/order-draft/agent-draft-hint.tsx
 #: src/components/trade/components/global-settings-modal.tsx
+#: src/components/ui/copy-value-button.tsx
 msgid "Copy"
 msgstr "نسخ"
 
@@ -2424,7 +2517,7 @@ msgstr "نسخ"
 msgid "Copy a link that opens the {0} market"
 msgstr "نسخ رابط يفتح سوق {0}"
 
-#: src/components/api-wallet/api-wallet-copy-button.tsx
+#: src/components/ui/copy-value-button.tsx
 msgid "Copy address"
 msgstr "نسخ العنوان"
 
@@ -2500,6 +2593,27 @@ msgstr "تعذّر بدء تثبيت التطبيق. استخدم قائمة ا�
 #: src/components/trade/components/mobile-agent-sync-modal.tsx
 #~ msgid "Could not verify current mobile access."
 #~ msgstr "تعذّر التحقق من وصول الهاتف الحالي."
+
+#: src/components/agents/order-draft/agent-draft-hint.tsx
+#: src/components/agents/order-draft/agent-draft-hint.tsx
+msgid "Couldn't check whether this AI draft was already submitted."
+msgstr "تعذّر التحقق مما إذا كانت مسودة الذكاء الاصطناعي هذه قد أُرسلت من قبل."
+
+#: src/lib/agents/agent-draft-submit.ts
+msgid "Couldn't check whether this AI draft was already submitted. Use Retry next to the order button."
+msgstr "تعذّر التحقق مما إذا كانت مسودة الذكاء الاصطناعي هذه قد أُرسلت من قبل. استخدم إعادة المحاولة بجوار زر الأمر."
+
+#: src/lib/trade/order-submission-feedback.ts
+msgid "Couldn't check with the exchange whether this AI draft was already submitted, so nothing was sent. Try again."
+msgstr "تعذّر التحقق لدى المنصة مما إذا كانت مسودة الذكاء الاصطناعي هذه قد أُرسلت من قبل، لذلك لم يُرسل أي شيء. حاول مرة أخرى."
+
+#: src/components/agents/order-draft/agent-draft-slot.tsx
+msgid "Couldn't load the AI draft. You can still place orders yourself."
+msgstr "تعذّر تحميل مسودة الذكاء الاصطناعي. لا يزال بإمكانك تقديم الأوامر بنفسك."
+
+#: src/components/agents/agents-order-view.tsx
+msgid "Couldn't load the market list. Check your connection and try again."
+msgstr "تعذّر تحميل قائمة الأسواق. تحقق من اتصالك وحاول مرة أخرى."
 
 #: src/components/referrals/referral-action-modal.tsx
 msgid "Create a code after Hyperliquid confirms your eligibility. It cannot be changed from this page later."
@@ -3002,6 +3116,7 @@ msgstr "غير متصل"
 msgid "Disconnecting requires Web Locks support. Update your browser and try again."
 msgstr "يتطلب قطع الاتصال دعم Web Locks. حدّث متصفحك وحاول مرة أخرى."
 
+#: src/components/agents/order-draft/agent-draft-hint.tsx
 #: src/components/trade/mobile/offline-banner.tsx
 #: src/components/trade/tradebox/order-toast.tsx
 #: src/components/trade/tradebox/privy-fiat-funding-notice-card.tsx
@@ -3033,6 +3148,10 @@ msgstr "المسافة إلى سعر العلامة"
 #: src/components/trade/positions/orders-tab.tsx
 msgid "Distance to mark {markDistanceLabel}"
 msgstr "المسافة إلى سعر العلامة {markDistanceLabel}"
+
+#: src/components/agents/agents-view.tsx
+msgid "Do I need to code?"
+msgstr "هل أحتاج إلى البرمجة؟"
 
 #: src/components/trade/components/mobile-agent-sync-modal.tsx
 #~ msgid "Do not photograph, copy, share, or screen-record the QR code."
@@ -3093,6 +3212,10 @@ msgstr "نزّل بيانات الاعتماد الآن وانقلها إلى م
 #: src/components/api-wallet/api-wallet-credential-box.tsx
 msgid "Downloaded"
 msgstr "تم التنزيل"
+
+#: src/components/agents/agents-view.tsx
+msgid "Draft a limit order to buy {draftAmount} USDC of BTC spot, {draftOffset} below the current price."
+msgstr "صِغ أمرًا محددًا لشراء BTC فوري بقيمة {draftAmount} USDC بسعر أقل من السعر الحالي بنسبة {draftOffset}."
 
 #: src/components/trade/tradebox/margin-mode-modal.tsx
 msgid "Each position uses only its allocated margin. If the margin ratio reaches 100%, the position is liquidated. Margin can be added or removed individually."
@@ -3756,6 +3879,10 @@ msgstr "تم الجلب {fetchedLabel}"
 msgid "Fill History"
 msgstr "سجل التنفيذات"
 
+#: src/components/agents/order-draft/agent-draft-hint.tsx
+msgid "Fill in"
+msgstr "تعبئة"
+
 #: src/components/trade/tradebox/bridge/executing-screen.tsx
 #: src/components/trade/tradebox/bridge/success-screen.tsx
 msgid "Fill status"
@@ -4087,6 +4214,10 @@ msgstr "توزيع التكوين"
 msgid "Go to Trade"
 msgstr "الانتقال إلى التداول"
 
+#: src/components/agents/agents-order-view.tsx
+msgid "Go to trading"
+msgstr "الانتقال إلى التداول"
+
 #: src/components/pages/not-found-page.tsx
 #: src/components/pages/not-found-page.tsx
 msgid "Go to trading terminal"
@@ -4189,6 +4320,10 @@ msgstr "المعدل الساعي الذي يدفعه أصحاب المراكز 
 #: src/components/trade/tradebox/trade-form-twap.tsx
 msgid "Hours must be 0-{TWAP_HOURS_MAX}"
 msgstr "يجب أن تكون الساعات 0-{TWAP_HOURS_MAX}"
+
+#: src/components/agents/agents-view.tsx
+msgid "How far are my positions from liquidation?"
+msgstr "كم تبعد مراكزي عن التصفية؟"
 
 #: src/components/referrals/referral-rewards-card.tsx
 msgid "How Hyperliquid referrals work"
@@ -4317,6 +4452,14 @@ msgstr "إذا دفعت، فستصل USDC إلى محفظتك على Arbitrum ب
 msgid "If you were charged, check the payment provider's email before trying again."
 msgstr "إذا تم خصم المبلغ منك، فراجع البريد الإلكتروني من مزوّد الدفع قبل إعادة المحاولة."
 
+#: src/components/agents/agents-client-setup.tsx
+msgid "If your AI can run programs on your computer or control your browser, confirm orders on your phone, and don't turn on Stay Connected for your everyday account on this computer."
+msgstr "إذا كان ذكاؤك الاصطناعي يستطيع تشغيل برامج على حاسوبك أو التحكم في متصفحك، فأكّد الأوامر على هاتفك، ولا تفعّل البقاء على اتصال لحسابك اليومي على هذا الحاسوب."
+
+#: src/components/agents/order-draft/agent-draft-hint.tsx
+msgid "Ignore"
+msgstr "تجاهل"
+
 #: src/components/trade/positions/position-pnl-share-modal.tsx
 msgid "Image saved"
 msgstr "تم حفظ الصورة"
@@ -4340,6 +4483,10 @@ msgstr "مهم: أرسل إلى هذا العنوان USDC الأصلي على A
 #: src/routes/mobile-agent-sync.tsx
 msgid "Importing replaces the current trading session on this phone."
 msgstr "يؤدي الاستيراد إلى استبدال جلسة التداول الحالية على هذا الهاتف."
+
+#: src/config/agents.ts
+msgid "In your AI app's settings, add a custom MCP server or connector."
+msgstr "في إعدادات تطبيق الذكاء الاصطناعي، أضف خادم MCP أو موصلًا مخصصًا."
 
 #: src/components/staking/staking-view.tsx
 #: src/components/staking/staking-view.tsx
@@ -4468,6 +4615,7 @@ msgstr "IOC (تنفيذ فوري أو إلغاء)"
 #: src/components/trade/tradebox/margin-mode-modal.tsx
 #: src/components/trade/tradebox/margin-mode-modal.tsx
 #: src/components/trade/tradebox/trade-header.tsx
+#: src/domain/trade/order-confirmation.ts
 msgid "Isolated"
 msgstr "معزول"
 
@@ -4997,8 +5145,11 @@ msgstr "من الأدنى إلى الأعلى"
 msgid "LTV"
 msgstr "LTV"
 
+#: src/components/agents/agents-order-view.tsx
+#: src/components/agents/agents-order-view.tsx
 #: src/components/funds-action/funds-action-recovery-host.tsx
 #: src/components/trade/components/global-settings-modal.tsx
+#: src/domain/trade/order-confirmation.ts
 msgid "Mainnet"
 msgstr "الشبكة الرئيسية"
 
@@ -5128,6 +5279,7 @@ msgstr "سعر العلامة: يُستخدم لحسابات الهامش، وا
 #: src/components/trade/positions/twap-fill-history-table.tsx
 #: src/components/trade/positions/twap-history-table.tsx
 #: src/config/funding-comparison.ts
+#: src/domain/trade/order-confirmation.ts
 msgid "Market"
 msgstr "السوق"
 
@@ -5474,6 +5626,10 @@ msgstr "نقل USDC بين حسابي Perp وSpot الخاصين بك."
 #: src/components/staking/domain/staking-action-feedback.ts
 msgid "Moved {amount} HYPE to staking"
 msgstr "تم نقل {amount} HYPE إلى التخزين"
+
+#: src/components/agents/agents-view.tsx
+msgid "My AI doesn't show the {BRAND_NAME} tools"
+msgstr "لا تظهر أدوات {BRAND_NAME} في الذكاء الاصطناعي"
 
 #: src/components/earn/earn-view.tsx
 #: src/components/earn/earn-view.tsx
@@ -5945,6 +6101,14 @@ msgstr "لا تتوفر حقوق ملكية قابلة للسحب من الخز�
 msgid "No withdrawal queue"
 msgstr "لا يوجد طابور سحب"
 
+#: src/components/agents/agents-view.tsx
+msgid "No. Add one address to your AI app, then talk to it as usual."
+msgstr "لا. أضف عنوانًا واحدًا إلى تطبيق الذكاء الاصطناعي، ثم تحدّث معه كالمعتاد."
+
+#: src/components/agents/agents-unavailable-view.tsx
+msgid "Not available yet."
+msgstr "غير متاح بعد."
+
 #: src/lib/errors/definitions/connection.ts
 msgid "Not connected"
 msgstr "غير متصل"
@@ -5955,6 +6119,10 @@ msgstr "غير متصل"
 #: src/components/api-wallet/use-api-wallet-controller.ts
 msgid "Not reported"
 msgstr "غير مُبلّغ عنه"
+
+#: src/components/agents/agents-view.tsx
+msgid "Not through this connection: it can only draft orders, not submit them. An order is sent only after it's confirmed on the {BRAND_NAME} website. But {BRAND_NAME} can't tell whether you or a program controlling your browser clicked Confirm, so if your AI can control your browser, confirm orders on your phone."
+msgstr "ليس عبر هذا الاتصال: يستطيع فقط صياغة مسودات الأوامر، لا إرسالها. لا يُرسل الأمر إلا بعد تأكيده على موقع {BRAND_NAME}. لكن {BRAND_NAME} لا يستطيع التمييز بين ضغطك على التأكيد وضغط برنامج يتحكم في متصفحك، لذا إذا كان ذكاؤك الاصطناعي يستطيع التحكم في متصفحك، فأكّد الأوامر على هاتفك."
 
 #: src/components/trade/tradebox/order-toast.tsx
 msgid "Notification details"
@@ -6137,6 +6305,10 @@ msgstr "فتح الطرفية"
 msgid "Open token in explorer"
 msgstr "فتح الرمز في المستكشف"
 
+#: src/components/agents/agents-order-view.tsx
+msgid "Opening your order"
+msgstr "جارٍ فتح أمرك"
+
 #: src/components/staking/staking-action-modal.tsx
 #~ msgid "Operation in progress"
 #~ msgstr "العملية قيد التنفيذ"
@@ -6251,6 +6423,14 @@ msgstr "ترقيم صفحات سجل الأوامر"
 #: src/components/historical-orders/historical-orders-page.tsx
 #~ msgid "Order history will load automatically when the connection returns."
 #~ msgstr "سيُحمّل سجل الأوامر تلقائيًا عند عودة الاتصال."
+
+#: src/components/agents/agents-order-view.tsx
+#: src/components/agents/agents-order-view.tsx
+#: src/components/agents/agents-order-view.tsx
+#: src/components/agents/agents-order-view.tsx
+#: src/components/agents/agents-order-view.tsx
+msgid "Order link"
+msgstr "رابط الأمر"
 
 #: src/components/trade/positions/position-tpsl-modal.tsx
 #: src/lib/trade/order-submission-feedback.ts
@@ -6370,6 +6550,7 @@ msgstr "الحجم الأصلي"
 #: src/components/historical-orders/historical-orders-page.tsx
 #: src/components/trade/mobile/mobile-orders-history-tab.tsx
 #: src/components/trade/positions/orders-history-tab.tsx
+#: src/config/agents.ts
 #: src/config/trade-panel-labels.ts
 msgid "Other"
 msgstr "أخرى"
@@ -6437,6 +6618,10 @@ msgstr "تم التنفيذ جزئيًا"
 #: src/lib/trade/order-notification-copy.ts
 msgid "Partially filled {progress}"
 msgstr "تنفيذ جزئي {progress}"
+
+#: src/config/agents.ts
+msgid "Paste the connection address. It needs no sign-in: if asked, choose no authentication."
+msgstr "الصق عنوان الاتصال. لا حاجة لتسجيل الدخول: إذا طُلب منك، اختر بلا مصادقة."
 
 #: src/components/trade/mobile/mobile-twap-tab.tsx
 #: src/components/trade/positions/twap-tab.tsx
@@ -6517,6 +6702,7 @@ msgstr "رابط تخزين دائم"
 #: src/components/trade/components/market-asset-info.tsx
 #: src/components/trade/positions/transfer-modal.tsx
 #: src/components/trade/positions/transfer-modal.tsx
+#: src/domain/trade/order-confirmation.ts
 msgid "Perp"
 msgstr "Perp"
 
@@ -7019,6 +7205,10 @@ msgstr "رمز QR يؤدي إلى سوق {0}"
 msgid "QR unavailable"
 msgstr "رمز QR غير متاح"
 
+#: src/components/agents/agents-view.tsx
+msgid "Questions"
+msgstr "الأسئلة"
+
 #: src/components/trade/tradebox/bridge/shared-ui.tsx
 msgid "Quote countdown"
 msgstr "العد التنازلي لعرض السعر"
@@ -7095,6 +7285,14 @@ msgstr "قراءة الوثائق الرسمية لمحفظة الوكيل"
 #: src/components/trade/mobile/mobile-history-tab.tsx
 msgid "Realized PNL"
 msgstr "الأرباح والخسائر المحققة"
+
+#: src/components/agents/order-draft/agent-draft-hint.tsx
+msgid "Received an AI draft"
+msgstr "تم استلام مسودة ذكاء اصطناعي"
+
+#: src/components/agents/order-draft/agent-draft-hint.tsx
+msgid "Received an AI draft from {ageMinutes} min ago. Check the prices."
+msgstr "تم استلام مسودة ذكاء اصطناعي منذ {ageMinutes} دقيقة. تحقق من الأسعار."
 
 #: src/components/trade/positions/account-transfers-tab.tsx
 msgid "Recent history exceeds the safe display limit. Export CSV to retrieve a larger range."
@@ -7583,6 +7781,10 @@ msgstr "النتيجة غير معروفة بعد"
 msgid "Resume tracking"
 msgstr "استئناف التتبع"
 
+#: src/components/agents/agents-order-view.tsx
+#: src/components/agents/order-draft/agent-draft-hint.tsx
+#: src/components/agents/order-draft/agent-draft-hint.tsx
+#: src/components/agents/order-draft/agent-draft-slot.tsx
 #: src/components/api-wallet/api-wallet-list.tsx
 #: src/components/earn/earn-view.tsx
 #: src/components/funding-comparison/funding-comparison-view.tsx
@@ -7881,6 +8083,10 @@ msgstr "الدور"
 #: src/components/trade-history/trade-history-page.tsx
 msgid "Rows per page"
 msgstr "الصفوف في كل صفحة"
+
+#: src/config/agents.ts
+msgid "Run this command in a terminal."
+msgstr "شغّل هذا الأمر في الطرفية."
 
 #: src/hooks/trade/use-order-display-labels.ts
 msgid "Running"
@@ -8315,6 +8521,10 @@ msgstr "عرض نسبة تغير السعر"
 msgid "Show ROE percentage"
 msgstr "عرض نسبة ROE"
 
+#: src/components/agents/order-draft/agent-draft-hint-row.tsx
+msgid "Show the whole message"
+msgstr "عرض الرسالة كاملة"
+
 #: src/components/referrals/referral-activity.tsx
 msgid "Shows reward claims reported in the last 30 days. Claims can include referral and builder rewards."
 msgstr "يعرض مطالبات المكافآت المسجّلة خلال آخر 30 يومًا. قد تشمل المطالبات مكافآت الإحالة والمنشئ."
@@ -8403,6 +8613,7 @@ msgstr "نقطة بيانات واحدة عند <0>{latestValue}</0>."
 #: src/components/trade/positions/twap-fill-history-table.tsx
 #: src/components/trade/tradebox/order-toast.tsx
 #: src/config/trade-panel-labels.ts
+#: src/domain/trade/order-confirmation.ts
 #: src/domain/trade/order-confirmation.ts
 #: src/hooks/trade/use-twap-fill-history-csv.ts
 msgid "Size"
@@ -8605,6 +8816,7 @@ msgstr "مرتب حسب {sortLabel}، تنازليًا"
 #: src/components/trade/tradebox/bridge/confirmation-screen.tsx
 #: src/components/trade/tradebox/bridge/executing-screen.tsx
 #: src/components/trade/tradebox/bridge/success-screen.tsx
+#: src/domain/trade/order-confirmation.ts
 #: src/hooks/trade/use-account-ledger-csv.ts
 msgid "Source"
 msgstr "المصدر"
@@ -8623,6 +8835,7 @@ msgstr "المصدر"
 #: src/components/trade/positions/transfer-modal.tsx
 #: src/components/trade/positions/transfer-modal.tsx
 #: src/config/account-ledger.ts
+#: src/domain/trade/order-confirmation.ts
 msgid "Spot"
 msgstr "فوري"
 
@@ -8722,6 +8935,18 @@ msgstr "من التخزين إلى الحساب الفوري · بدأ"
 msgid "Staking withdrawal"
 msgstr "سحب من التخزين"
 
+#: src/config/agents.ts
+msgid "Start a new chat and ask for the BTC price to check the connection."
+msgstr "ابدأ محادثة جديدة واسأل عن سعر BTC للتحقق من الاتصال."
+
+#: src/components/agents/agents-view.tsx
+msgid "Start a new session or reload the MCP servers in your AI app. Some apps load their tool list only when a session starts."
+msgstr "ابدأ جلسة جديدة أو أعد تحميل خوادم MCP في تطبيق الذكاء الاصطناعي. بعض التطبيقات لا تحمّل قائمة الأدوات إلا عند بدء الجلسة."
+
+#: src/config/agents.ts
+msgid "Start a new session so your AI loads the new tools."
+msgstr "ابدأ جلسة جديدة ليحمّل الذكاء الاصطناعي الأدوات الجديدة."
+
 #: src/lib/errors/definitions/scale.ts
 msgid "Start and end must differ"
 msgstr "يجب أن يختلف البداية عن النهاية"
@@ -8802,6 +9027,10 @@ msgstr "الحالة غير مؤكدة"
 msgid "Stay Connected"
 msgstr "البقاء على اتصال"
 
+#: src/components/agents/agents-order-view.tsx
+msgid "Stay on {currentNetwork}"
+msgstr "البقاء على {currentNetwork}"
+
 #. placeholder {0}: formatDateTime(agentValidUntilMs, { locale: i18n.locale })
 #: src/routes/mobile-agent-sync.tsx
 msgid "Stays on this phone until {0} unless you revoke it from the master wallet on desktop."
@@ -8814,6 +9043,10 @@ msgstr "يبقى على هذا الهاتف حتى {0} ما لم تُلغِه م
 #: src/components/referrals/referral-code-card.tsx
 msgid "Step {currentStep} of 3"
 msgstr "الخطوة {currentStep} من 3"
+
+#: src/lib/agents/agent-draft-submit.ts
+msgid "Still checking this AI draft. Try again in a moment."
+msgstr "لا يزال التحقق من مسودة الذكاء الاصطناعي جاريًا. حاول مرة أخرى بعد قليل."
 
 #: src/components/trade/chart/token-selector-content.tsx
 msgid "Stocks"
@@ -9064,6 +9297,10 @@ msgstr "التبديل إلى سوق {displayName}، مركز شراء"
 msgid "Switch to {displayName} market, short position"
 msgstr "التبديل إلى سوق {displayName}، مركز بيع"
 
+#: src/components/agents/agents-order-view.tsx
+msgid "Switch to {linkNetwork}"
+msgstr "التبديل إلى {linkNetwork}"
+
 #: src/components/trade/mobile/mobile-orders-tab.tsx
 #: src/components/trade/positions/twap-fill-history-table.tsx
 #: src/components/trade/positions/twap-history-table.tsx
@@ -9277,10 +9514,13 @@ msgstr "يرتبط قبول الشروط بالمحفظة المحددة."
 msgid "Terms of Use, Privacy Policy, and Cookie Policy"
 msgstr "شروط الاستخدام وسياسة الخصوصية وسياسة ملفات تعريف الارتباط"
 
+#: src/components/agents/agents-order-view.tsx
+#: src/components/agents/agents-order-view.tsx
 #: src/components/funds-action/funds-action-recovery-host.tsx
 #: src/components/trade/components/global-settings-modal.tsx
 #: src/components/trade/positions/position-pnl-share-modal.tsx
 #: src/components/trade/positions/position-pnl-share-modal.tsx
+#: src/domain/trade/order-confirmation.ts
 msgid "Testnet"
 msgstr "Testnet"
 
@@ -9299,6 +9539,14 @@ msgstr "طابور شبكة الاختبار: نحو خمس دقائق"
 #: src/lib/trade/funds-action-feedback.ts
 msgid "The account activation fee changed before signing. Review the updated fee and try again."
 msgstr "تغيرت رسوم تفعيل الحساب قبل التوقيع. راجع الرسوم المحدّثة وحاول مرة أخرى."
+
+#: src/lib/agents/agent-draft-end-reason.ts
+msgid "The account changed, so the AI draft no longer applies. Clear the form before you place an order."
+msgstr "تغيّر الحساب، لذلك لم تعد مسودة الذكاء الاصطناعي هذه صالحة. امسح النموذج قبل تقديم أمر."
+
+#: src/components/agents/order-draft/agent-draft-host.tsx
+msgid "The account changed, so the AI draft was cleared."
+msgstr "تغيّر الحساب، لذلك تم مسح مسودة الذكاء الاصطناعي."
 
 #: src/components/trade-history/trade-history-page.tsx
 msgid "The account has no fills in the public API snapshot."
@@ -9339,6 +9587,11 @@ msgstr "لدى العنوان بالفعل خمسة طلبات سحب معلقة
 #: src/components/vaults/vaults-page.tsx
 msgid "The address is invalid or Hyperliquid returned no Vault details for it."
 msgstr "العنوان غير صالح أو لم تُرجع Hyperliquid أي تفاصيل خزنة له."
+
+#: src/components/trade/mobile/mobile-trade-view.tsx
+#: src/components/trade/tradebox/trade-panel.tsx
+msgid "The AI draft is still loading. Try again in a moment."
+msgstr "لا تزال مسودة الذكاء الاصطناعي قيد التحميل. حاول مرة أخرى بعد قليل."
 
 #: src/components/vaults/use-vault-action-controller.ts
 msgid "The amount exceeds the freshly verified maximum."
@@ -9505,6 +9758,12 @@ msgstr "سيُلغى الأمر المحدد بعد إدراجه في الدفت
 msgid "The margin update may have been applied. Refresh position data before trying again."
 msgstr "قد يكون تحديث الهامش قد تم تطبيقه. حدّث بيانات المركز قبل المحاولة مرة أخرى."
 
+#: src/components/agents/order-draft/agent-draft-bridge-impl.ts
+#: src/components/agents/order-draft/agent-draft-host.tsx
+#: src/components/agents/order-draft/agent-draft-host.tsx
+msgid "The market changed, so the AI draft was cleared."
+msgstr "تغيّر السوق، لذلك مُسحت مسودة الذكاء الاصطناعي."
+
 #: src/components/staking/domain/staking-action-feedback.ts
 msgid "The master wallet rejected the authorization."
 msgstr "رفضت المحفظة الرئيسية التفويض."
@@ -9529,6 +9788,14 @@ msgstr "الأمر المعدَّل لم يعد مفتوحًا."
 #: src/components/trade/order-reconciliation.tsx
 msgid "The modified order was canceled."
 msgstr "تم إلغاء الأمر المعدّل."
+
+#: src/lib/agents/agent-draft-end-reason.ts
+msgid "The network changed, so the AI draft no longer applies. Clear the form before you place an order."
+msgstr "تغيّرت الشبكة، لذلك لم تعد مسودة الذكاء الاصطناعي هذه صالحة. امسح النموذج قبل تقديم أمر."
+
+#: src/components/agents/order-draft/agent-draft-host.tsx
+msgid "The network changed, so the AI draft was cleared."
+msgstr "تغيّرت الشبكة، لذا مُسحت مسودة الذكاء الاصطناعي."
 
 #: src/components/leaderboard/leaderboard-view.tsx
 #: src/components/leaderboard/leaderboard-view.tsx
@@ -9566,6 +9833,10 @@ msgstr "لم يعد الأمر مفتوحًا. راجع عمليات التنف�
 #: src/components/trade/positions/position-limit-close-modal.tsx
 #~ msgid "The order is still being confirmed."
 #~ msgstr "لا يزال تأكيد الأمر جارياً."
+
+#: src/components/agents/order-draft/agent-draft-host.tsx
+msgid "The order link hadn't finished opening, so nothing was filled in. Open the link again."
+msgstr "لم يكتمل فتح رابط الأمر، لذلك لم يُعبَّأ أي شيء. افتح الرابط مرة أخرى."
 
 #: src/lib/errors/exchange-error-text.ts
 msgid "The order price is too far from the oracle price."
@@ -9893,6 +10164,10 @@ msgstr "تعذر إغلاق جلسة المحفظة، لكن تمت إزالة �
 msgid "There are no unclaimed rewards available to claim."
 msgstr "لا توجد مكافآت غير مطالب بها متاحة للمطالبة."
 
+#: src/components/agents/agents-order-view.tsx
+msgid "There's no order to show. Open the order link your AI gave you."
+msgstr "لا يوجد أمر لعرضه. افتح رابط الأمر الذي أعطاك إياه مساعدك الذكي."
+
 #: src/components/trade/components/mobile-agent-sync-modal.tsx
 msgid "This account already has {count} named API wallets and none of them is a mobile key. Hyperliquid allows {limit} (more with sub-accounts or higher trading volume), so this approval may be rejected. If it is, remove one you no longer use:"
 msgstr "يحتوي هذا الحساب بالفعل على {count} من محافظ API المسمّاة، وليس أي منها مفتاح هاتف. يسمح Hyperliquid بـ {limit} (أكثر مع الحسابات الفرعية أو حجم تداول أعلى)، لذا قد تُرفض هذه الموافقة. إذا حدث ذلك، فأزل محفظة لم تعد تستخدمها:"
@@ -9930,6 +10205,71 @@ msgstr "بلغ هذا الحساب حد اللقطة البالغ {TRADE_HISTORY
 msgid "This action cannot be undone after execution."
 msgstr "لا يمكن التراجع عن هذا الإجراء بعد التنفيذ."
 
+#: src/components/agents/order-draft/agent-draft-host.tsx
+msgid "This AI draft doesn't pass the order checks. Ask your AI to draft the order again."
+msgstr "مسودة الذكاء الاصطناعي هذه لا تجتاز فحوصات الأمر. اطلب من مساعدك الذكي صياغة الأمر مجددًا."
+
+#: src/lib/agents/agent-draft-end-reason.ts
+msgid "This AI draft is being submitted or was already submitted from another tab, so it no longer applies. Check your orders, then clear the form before you place an order."
+msgstr "مسودة الذكاء الاصطناعي هذه قيد الإرسال أو أُرسلت بالفعل من علامة تبويب أخرى، لذلك لم تعد صالحة. راجع أوامرك، ثم امسح النموذج قبل تقديم أمر."
+
+#: src/components/agents/order-draft/agent-draft-host.tsx
+msgid "This AI draft is being submitted or was already submitted from another tab. Check your orders first."
+msgstr "مسودة الذكاء الاصطناعي هذه قيد الإرسال أو أُرسلت بالفعل من علامة تبويب أخرى. راجع أوامرك أولًا."
+
+#: src/components/agents/order-draft/agent-draft-hint.tsx
+msgid "This AI draft is for account {expected}. Connect that account to fill it in."
+msgstr "مسودة الذكاء الاصطناعي هذه مخصّصة للحساب {expected}. اربط هذا الحساب لتعبئتها."
+
+#: src/components/agents/order-draft/agent-draft-hint.tsx
+msgid "This AI draft is for account {expected}. You're signed in as {current}."
+msgstr "مسودة الذكاء الاصطناعي هذه للحساب {expected}. أنت مسجّل الدخول باسم {current}."
+
+#: src/components/agents/order-draft/agent-draft-host.tsx
+msgid "This AI draft is for another network, so it was not filled in."
+msgstr "مسودة الذكاء الاصطناعي هذه لشبكة أخرى، لذلك لم تتم تعبئتها."
+
+#: src/lib/agents/agent-draft-end-reason.ts
+msgid "This AI draft is more than 12 hours past its expiry, so it no longer applies. Clear the form before you place an order."
+msgstr "انتهت صلاحية مسودة الذكاء الاصطناعي هذه منذ أكثر من 12 ساعة، لذلك لم تعد صالحة. امسح النموذج قبل تقديم أمر."
+
+#: src/components/agents/order-draft/agent-draft-host.tsx
+msgid "This AI draft is more than 12 hours past its expiry, so it was not filled in. Ask your AI to draft the order again."
+msgstr "انتهت صلاحية مسودة الذكاء الاصطناعي هذه منذ أكثر من 12 ساعة، لذلك لم تُعبَّأ. اطلب من الذكاء الاصطناعي إعداد الأمر مرة أخرى."
+
+#. placeholder {0}: getHistoricalOrderStatusLabel(answer.status)
+#: src/components/agents/order-draft/agent-draft-host.tsx
+msgid "This AI draft was already submitted ({0}). Ask your AI to draft a new order."
+msgstr "تم إرسال مسودة الذكاء الاصطناعي هذه من قبل ({0}). اطلب من مساعدك الذكي صياغة أمر جديد."
+
+#: src/lib/agents/agent-draft-end-reason.ts
+#~ msgid "This AI draft was already submitted from this browser, so it no longer applies. Clear the form before you place an order."
+#~ msgstr "تم إرسال مسودة الذكاء الاصطناعي هذه من هذا المتصفح، لذلك لم تعد صالحة. امسح النموذج قبل تقديم أمر."
+
+#: src/components/agents/order-draft/agent-draft-host.tsx
+msgid "This AI draft was already submitted from this browser. Ask your AI to draft a new order."
+msgstr "تم إرسال مسودة الذكاء الاصطناعي هذه من هذا المتصفح من قبل. اطلب من مساعدك الذكي صياغة أمر جديد."
+
+#: src/lib/agents/agent-draft-end-reason.ts
+msgid "This AI draft was already submitted, so it no longer applies. Clear the form before you place an order."
+msgstr "تم إرسال مسودة الذكاء الاصطناعي هذه من قبل، لذلك لم تعد صالحة. امسح النموذج قبل تقديم أمر."
+
+#: src/lib/trade/order-submission-feedback.ts
+msgid "This AI draft was already submitted, so nothing was sent. Ask your AI to draft a new order."
+msgstr "تم إرسال مسودة الذكاء الاصطناعي هذه من قبل، لذلك لم يُرسل أي شيء. اطلب من الذكاء الاصطناعي صياغة أمر جديد."
+
+#: src/components/agents/order-draft/agent-draft-host.tsx
+msgid "This AI draft was already submitted. Ask your AI to draft a new order."
+msgstr "تم إرسال مسودة الذكاء الاصطناعي هذه من قبل. اطلب من مساعدك الذكي صياغة أمر جديد."
+
+#: src/lib/trade/order-submission-feedback.ts
+msgid "This AI draft wasn't sent: it may already have been submitted, or this browser can't check. Ask your AI to draft the order again."
+msgstr "لم تُرسل مسودة الذكاء الاصطناعي هذه: ربما أُرسلت من قبل، أو لا يستطيع هذا المتصفح التحقق من ذلك. اطلب من الذكاء الاصطناعي صياغة الأمر من جديد."
+
+#: src/lib/trade/order-submission-feedback.ts
+msgid "This AI draft wasn't sent: this browser can't keep the record that stops an AI draft from being sent twice. Open the link in an up-to-date browser that allows site data for {BRAND_NAME}."
+msgstr "لم تُرسَل مسودة الذكاء الاصطناعي هذه: لا يستطيع هذا المتصفح الاحتفاظ بالسجل الذي يمنع إرسال مسودة الذكاء الاصطناعي مرتين. افتح الرابط في متصفح محدَّث يسمح ببيانات الموقع لـ {BRAND_NAME}."
+
 #: src/components/trade/components/mobile-agent-sync-modal.tsx
 #~ msgid "This approval recovery is no longer active."
 #~ msgstr "استعادة الموافقة هذه لم تعد نشطة."
@@ -9949,6 +10289,10 @@ msgstr "يتطلب مسار الجسر هذا توقيع رسالة غير مد�
 #: src/lib/lifi/bridge-execution-state.ts
 msgid "This bridge was interrupted by a page reload. Retry to resume status tracking."
 msgstr "انقطع هذا الجسر بسبب إعادة تحميل الصفحة. أعد المحاولة لاستئناف تتبع الحالة."
+
+#: src/components/agents/order-draft/agent-draft-host.tsx
+msgid "This browser can't keep a record of AI drafts, so this one wasn't filled in. Open the link in an up-to-date browser that allows site data for {BRAND_NAME}."
+msgstr "لا يستطيع هذا المتصفح الاحتفاظ بسجل لمسودات الذكاء الاصطناعي، لذا لم تُملأ هذه المسودة. افتح الرابط في متصفح محدَّث يسمح ببيانات الموقع لـ {BRAND_NAME}."
 
 #: src/lib/errors/action-error.ts
 msgid "This browser cannot safely coordinate builder fee approvals across tabs. Check site storage or use a supported browser."
@@ -9978,6 +10322,10 @@ msgstr "تعذّر على هذا المتصفح حفظ بيانات استعاد
 #: src/lib/errors/action-error.ts
 msgid "This browser could not store the trading key safely. Check that site storage is available, then try again."
 msgstr "تعذّر على هذا المتصفح حفظ مفتاح التداول بأمان. تحقّق من توفر تخزين الموقع ثم حاول مرة أخرى."
+
+#: src/components/agents/agents-order-view.tsx
+msgid "This browser didn't let {BRAND_NAME} save the order for this tab, so it wasn't opened. Allow site data for {BRAND_NAME} and open the link again."
+msgstr "لم يسمح هذا المتصفح لـ {BRAND_NAME} بحفظ الأمر لهذه العلامة، لذلك لم يُفتح. اسمح ببيانات الموقع لـ {BRAND_NAME} وافتح الرابط مرة أخرى."
 
 #: src/components/trade/components/establish-connection-modal.tsx
 #: src/lib/errors/action-error.ts
@@ -10031,6 +10379,20 @@ msgstr "انتهت صلاحية رمز QR لمحفظة سطح المكتب هذ�
 #~ msgid "This device could not securely hold the QR. Check browser storage and scan again."
 #~ msgstr "تعذر على هذا الجهاز الاحتفاظ برمز QR بأمان. تحقق من مساحة تخزين المتصفح وامسح مرة أخرى."
 
+#: src/components/agents/agents-order-view.tsx
+msgid "This draft has expired. Ask your AI to draft it again."
+msgstr "انتهت صلاحية هذه المسودة. اطلب من مساعدك الذكي صياغتها مجددًا."
+
+#: src/components/agents/order-draft/agent-draft-hint.tsx
+msgid "This form holds an AI draft that was already sent. Clear the form to place your own order."
+msgstr "يحتوي هذا النموذج على مسودة ذكاء اصطناعي أُرسلت بالفعل. امسح النموذج لتضع أمرك بنفسك."
+
+#: src/components/agents/order-draft/agent-draft-hint.tsx
+#: src/components/agents/order-draft/agent-draft-hint.tsx
+#: src/lib/agents/agent-draft-submit.ts
+msgid "This form was filled from an AI draft that no longer applies. Clear the form before you place an order."
+msgstr "تمت تعبئة هذا النموذج من مسودة ذكاء اصطناعي لم تعد صالحة. امسح النموذج قبل تقديم أمر."
+
 #: src/components/trade/components/establish-connection-modal.tsx
 msgid "This gas-free signature creates a dedicated API wallet for fast trading. It cannot withdraw funds."
 msgstr "ينشئ هذا التوقيع المعفى من رسوم الغاز محفظة API مخصصة للتداول السريع. ولا يمكنها سحب الأموال."
@@ -10060,6 +10422,22 @@ msgstr "هذا هو السجل القديم للمكافآت المكتسبة. �
 #: src/lib/trade/position-submit-feedback.ts
 msgid "This isolated position is no longer open."
 msgstr "لم يعد هذا المركز المعزول مفتوحًا."
+
+#: src/components/agents/agents-order-view.tsx
+msgid "This link has a value {BRAND_NAME} can't use. Ask your AI to draft the order again."
+msgstr "يحتوي هذا الرابط على قيمة لا يمكن لـ {BRAND_NAME} استخدامها. اطلب من مساعدك الذكي صياغة الأمر مجددًا."
+
+#: src/components/agents/agents-order-view.tsx
+msgid "This link is incomplete. Ask your AI to generate it again."
+msgstr "هذا الرابط غير مكتمل. اطلب من مساعدك الذكي إنشاءه مجددًا."
+
+#: src/components/agents/agents-order-view.tsx
+msgid "This link was made for a different version of {BRAND_NAME}. Ask your AI to generate it again."
+msgstr "أُنشئ هذا الرابط لإصدار مختلف من {BRAND_NAME}. اطلب من مساعدك الذكي إنشاءه مجددًا."
+
+#: src/components/agents/agents-order-view.tsx
+msgid "This link's time is ahead of your device's clock. Check your device's time, or ask your AI to draft it again."
+msgstr "وقت هذا الرابط متقدم على ساعة جهازك. تحقق من وقت جهازك، أو اطلب من مساعدك الذكي صياغته مجددًا."
 
 #: src/lib/errors/exchange-error-text.ts
 msgid "This market is at its open interest cap, so the order cannot increase open interest."
@@ -10109,6 +10487,10 @@ msgstr "لا يحتوي هذا الأمر على سعر تفعيل قابل لل
 #: src/components/trade/positions/orders-tab.tsx
 msgid "This order has incomplete data and cannot be modified. Refresh and try again."
 msgstr "بيانات هذا الأمر غير مكتملة ولا يمكن تعديله. حدّث وحاول مرة أخرى."
+
+#: src/components/agents/agents-order-view.tsx
+msgid "This order is for {linkNetwork}. You're on {currentNetwork}. Switch networks to see the order; nothing is submitted until you confirm it."
+msgstr "هذا الأمر على {linkNetwork}. أنت على {currentNetwork}. بدّل الشبكة لرؤية الأمر؛ لن يُرسل شيء حتى تؤكده."
 
 #: src/components/trade/mobile/mobile-orders-tab.tsx
 #: src/components/trade/positions/orders-tab.tsx
@@ -10165,6 +10547,10 @@ msgstr "هذا المركز لم يعد مفتوحًا."
 #: src/lib/trade/position-submit-feedback.ts
 msgid "This position is no longer using isolated margin."
 msgstr "لم يعد هذا المركز يستخدم الهامش المعزول."
+
+#: src/components/agents/order-draft/agent-draft-host.tsx
+msgid "This price is {deviation} from the market price, more than the {limit} allowed. Ask your AI to draft the order again."
+msgstr "يبتعد هذا السعر عن سعر السوق بنسبة {deviation}، أي أكثر من {limit} المسموح بها. اطلب من مساعدك الذكي صياغة الأمر مجددًا."
 
 #: src/routes/mobile-agent-sync.tsx
 #~ msgid "This QR belongs to a different network. Switch networks or create a new QR on desktop."
@@ -10819,6 +11205,10 @@ msgstr "حاول مرة أخرى"
 msgid "Try another vault name, address, or leader address."
 msgstr "جرّب اسم خزنة أو عنوانًا أو عنوان قائد آخر."
 
+#: src/components/agents/agents-view.tsx
+msgid "Try asking"
+msgstr "جرّب أن تسأل"
+
 #: src/components/trade/components/wallet-modal.tsx
 msgid "Try the PWA."
 msgstr "جرّب تطبيق PWA."
@@ -11348,6 +11738,10 @@ msgstr "استخدام السعر الأوسط"
 msgid "Use referral code {code} when joining Hyperliquid."
 msgstr "استخدم رمز الإحالة {code} عند الانضمام إلى Hyperliquid."
 
+#: src/components/agents/agents-view.tsx
+msgid "Use your own AI to check markets, look at your account and draft orders. You confirm every order on {BRAND_NAME}."
+msgstr "استخدم الذكاء الاصطناعي الخاص بك لمتابعة الأسواق والاطلاع على حسابك وصياغة الأوامر. أنت من يؤكد كل أمر على {BRAND_NAME}."
+
 #: src/components/vaults/vaults-list.tsx
 #: src/components/vaults/vaults-list.tsx
 msgid "User"
@@ -11751,6 +12145,22 @@ msgstr "أسبوع"
 msgid "Welcome Bonus"
 msgstr "مكافأة الترحيب"
 
+#: src/components/agents/agents-view.tsx
+msgid "What are the BTC and ETH perp prices and funding rates on {BRAND_NAME}?"
+msgstr "ما أسعار عقود BTC وETH الدائمة ومعدلات التمويل على {BRAND_NAME}؟"
+
+#: src/components/agents/agents-view.tsx
+msgid "What data is public?"
+msgstr "ما البيانات العلنية؟"
+
+#: src/components/agents/agents-view.tsx
+msgid "What happens when my computer is off?"
+msgstr "ماذا يحدث عندما يكون حاسوبي مطفأً؟"
+
+#: src/components/agents/agents-view.tsx
+msgid "What your AI can see"
+msgstr "ما الذي يراه الذكاء الاصطناعي"
+
 #: src/components/earn/earn-view.tsx
 msgid "When portfolio margin is enabled, users automatically earn interest on assets not used for trading. Manual supplying and withdrawing is disabled."
 msgstr "عند تفعيل هامش المحفظة تكسب الأصول غير المستخدمة في التداول فائدة تلقائيًا. الإيداع والسحب اليدويان معطّلان."
@@ -11758,6 +12168,10 @@ msgstr "عند تفعيل هامش المحفظة تكسب الأصول غير �
 #: src/lib/errors/exchange-error-text.ts
 msgid "While this market is at its open interest cap, the price cannot be more aggressive than the oracle price."
 msgstr "ما دام هذا السوق عند حد العقود المفتوحة، لا يمكن أن يكون السعر أكثر اندفاعًا من سعر أوراكل."
+
+#: src/components/agents/agents-view.tsx
+msgid "Who charges fees?"
+msgstr "من يتقاضى الرسوم؟"
 
 #: src/components/trade/positions/position-tpsl-modal.tsx
 msgid "Whole position"
@@ -11889,6 +12303,10 @@ msgstr "تم سحب {quantity}"
 msgid "Withdrew entire {token} supply"
 msgstr "تم سحب كامل إيداعك من {token}"
 
+#: src/domain/trade/order-confirmation.ts
+msgid "Worst Price"
+msgstr "أسوأ سعر"
+
 #: src/config/funding-comparison.ts
 msgid "Year"
 msgstr "سنة"
@@ -11975,6 +12393,10 @@ msgstr "قد تخسر كامل أصل المبلغ، ولا يتنبأ معدل 
 #~ msgid "You can still verify and revoke existing mobile access below."
 #~ msgstr "لا يزال بإمكانك التحقق من وصول الهاتف الحالي وإلغائه أدناه."
 
+#: src/components/agents/agents-view.tsx
+msgid "You can't place orders on {BRAND_NAME} from your region. Your AI can still look up markets."
+msgstr "لا يمكنك تقديم أوامر على {BRAND_NAME} من منطقتك. لا يزال بإمكان الذكاء الاصطناعي متابعة الأسواق."
+
 #: src/components/earn/earn-view.tsx
 #: src/components/earn/earn-view.tsx
 msgid "You have no borrows to repay."
@@ -12022,6 +12444,10 @@ msgstr "أنت غير متصل"
 #: src/components/referrals/referral-code-card.tsx
 msgid "Your account was referred by"
 msgstr "تمت إحالة حسابك بواسطة"
+
+#: src/components/agents/agents-client-setup.tsx
+msgid "Your AI"
+msgstr "الذكاء الاصطناعي الخاص بك"
 
 #: src/components/vaults/vault-detail-view.tsx
 msgid "Your all-time PNL"

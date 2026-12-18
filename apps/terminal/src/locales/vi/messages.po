@@ -61,6 +61,10 @@ msgstr "{age} ngày"
 msgid "{BRAND_NAME} invitation link"
 msgstr "Liên kết mời {BRAND_NAME}"
 
+#: src/components/agents/agents-order-view.tsx
+msgid "{BRAND_NAME} now"
+msgstr "{BRAND_NAME} hiện tại"
+
 #: src/components/trade/positions/position-reverse-confirmation-modal.tsx
 msgid "{currentDirectionLabel} to {targetDirectionLabel}"
 msgstr "{currentDirectionLabel} sang {targetDirectionLabel}"
@@ -291,6 +295,10 @@ msgstr "Khoản ủy quyền mới sẽ bị khóa tại Validator này trong 1 
 msgid "A new exact history event matches this request. Open the related page to verify fresh account state; the record remains locked until both checks pass."
 msgstr "Có sự kiện lịch sử mới khớp chính xác với yêu cầu này. Hãy mở trang liên quan để xác minh trạng thái tài khoản mới nhất; bản ghi sẽ vẫn bị khóa cho đến khi cả hai bước kiểm tra đều đạt."
 
+#: src/lib/agents/agent-draft-end-reason.ts
+msgid "A newer order link was opened, so this AI draft no longer applies. Clear the form before you place an order."
+msgstr "Một liên kết lệnh mới hơn đã được mở nên bản nháp AI này không còn dùng được. Hãy xóa biểu mẫu trước khi đặt lệnh."
+
 #: src/components/trade/positions/positions-tab.tsx
 msgid "A position may be liquidated when the mark price reaches its liquidation price."
 msgstr "Vị thế có thể bị thanh lý khi giá đánh dấu chạm giá thanh lý."
@@ -482,6 +490,7 @@ msgstr "Phê duyệt Agent cấp tài khoản"
 #: src/components/staking/staking-view.tsx
 #: src/components/trade/positions/account-transfers-tab.tsx
 #: src/domain/trade/order-confirmation.ts
+#: src/domain/trade/order-confirmation.ts
 #: src/hooks/trade/use-account-ledger-csv.ts
 msgid "Action"
 msgstr "Thao tác"
@@ -569,7 +578,7 @@ msgstr "Thêm TP/SL cho {displayName}"
 msgid "Adding margin lowers effective leverage and moves the liquidation price farther away."
 msgstr "Thêm ký quỹ giúp giảm đòn bẩy thực tế và đẩy giá thanh lý ra xa hơn."
 
-#: src/components/api-wallet/api-wallet-copy-button.tsx
+#: src/components/ui/copy-value-button.tsx
 msgid "Address copied"
 msgstr "Đã sao chép địa chỉ"
 
@@ -625,6 +634,31 @@ msgstr "Địa chỉ Agent / ví API không thể nhận giao dịch nạp CCTP.
 #: src/components/trade/chart/token-selector-content.tsx
 msgid "AI"
 msgstr "AI"
+
+#: src/components/agents/order-draft/agent-draft-hint.tsx
+#: src/domain/trade/order-confirmation.ts
+msgid "AI draft"
+msgstr "Bản nháp AI"
+
+#: src/components/agents/order-draft/agent-draft-hint.tsx
+msgid "AI draft from {ageMinutes} min ago. Check the prices."
+msgstr "Bản nháp AI từ {ageMinutes} phút trước. Hãy kiểm tra giá."
+
+#: src/components/agents/order-draft/agent-draft-hint.tsx
+msgid "AI draft sent. Copy the account and draft ID for your AI."
+msgstr "Đã gửi bản nháp AI. Sao chép tài khoản và ID bản nháp cho AI của bạn."
+
+#: src/components/agents/agents-order-view.tsx
+#: src/components/agents/order-draft/agent-draft-host.tsx
+msgid "AI drafts don't support this market yet. You can still place the order yourself."
+msgstr "Bản nháp AI chưa hỗ trợ thị trường này. Bạn vẫn có thể tự đặt lệnh."
+
+#: src/components/agents/agents-unavailable-view.tsx
+#: src/components/agents/agents-view.tsx
+#: src/components/trade/mobile/mobile-nav-drawer.tsx
+#: src/config/desktop-nav.ts
+msgid "AI Trading"
+msgstr "Giao dịch AI"
 
 #: src/components/trade/chart/token-selector-content.tsx
 #: src/components/trade/chart/token-selector-content.tsx
@@ -767,6 +801,18 @@ msgstr "Một tài khoản chỉ bị loại trừ khi cả giá trị tài kho�
 #: src/components/leaderboard/leaderboard-view.tsx
 #~ msgid "An account is excluded only when both its account value is below $100,000 and its all-time volume is below $10,000,000. ROI is the value reported by the current official-app data source. Vault accounts are excluded using the network-matched vault dataset. A reviewed protocol and treasury address policy is not available, so this ranking does not claim exact parity with Hyperliquid's official leaderboard."
 #~ msgstr "Một tài khoản chỉ bị loại trừ khi cả giá trị tài khoản dưới $100,000 và khối lượng toàn thời gian dưới $10,000,000. ROI là giá trị được báo cáo từ nguồn dữ liệu hiện tại của ứng dụng chính thức. Các tài khoản Vault được loại trừ dựa trên bộ dữ liệu Vault tương ứng với mạng. Do chưa có chính sách đã được rà soát cho địa chỉ giao thức và kho bạc, bảng xếp hạng này không khẳng định khớp hoàn toàn với bảng xếp hạng chính thức của Hyperliquid."
+
+#: src/components/agents/agents-view.tsx
+msgid "An address's balances, positions and history are public on chain anyway. But once you tell your AI, that AI company knows the address is yours. {BRAND_NAME} never shares your address for you."
+msgstr "Số dư, vị thế và lịch sử của một địa chỉ vốn đã công khai trên chuỗi. Nhưng khi bạn cho AI biết, công ty AI đó sẽ biết địa chỉ này là của bạn. {BRAND_NAME} không bao giờ tự chia sẻ địa chỉ của bạn."
+
+#: src/lib/agents/agent-draft-submit.ts
+msgid "An AI draft can't be sent as a TWAP or Scale order. Switch back to its order type, or clear the form to place this order yourself."
+msgstr "Bản nháp AI không thể gửi dưới dạng lệnh TWAP hoặc Chia tỷ lệ. Hãy chuyển lại loại lệnh ban đầu, hoặc xóa biểu mẫu để tự đặt lệnh này."
+
+#: src/components/agents/agents-client-setup.tsx
+msgid "An AI like this can run programs on your computer and may control your browser. Confirm orders on your phone, and don't turn on Stay Connected for your everyday account on this computer."
+msgstr "Loại AI này có thể chạy chương trình trên máy tính của bạn và có thể điều khiển trình duyệt. Hãy xác nhận lệnh trên điện thoại, và đừng bật Duy trì kết nối cho tài khoản hằng ngày trên máy tính này."
 
 #: src/components/api-wallet/api-wallet-view.tsx
 msgid "An approved API wallet can sign delegated L1 actions such as placing and cancelling orders and adjusting leverage or margin mode. Approval is not scoped per action. Master-only actions, including external withdrawals, still require the master wallet."
@@ -920,6 +966,10 @@ msgstr "Đóng vị thế khi cần"
 #: src/components/trade/orderbook/orderbook-row.tsx
 msgid "Ask"
 msgstr "Giá bán"
+
+#: src/config/agents.ts
+msgid "Ask your AI for the BTC price to check the connection."
+msgstr "Hỏi AI giá BTC để kiểm tra kết nối."
 
 #: src/components/earn/earn-action-modal.tsx
 #: src/components/earn/earn-view.tsx
@@ -1125,6 +1175,10 @@ msgstr "Không có dữ liệu số dư. Vui lòng thử lại sau khi kết n�
 msgid "Balances"
 msgstr "Số dư"
 
+#: src/components/agents/agents-view.tsx
+msgid "Balances, positions and trades of every Hyperliquid address are public. The connection address needs no account. What your AI can see also depends on the permissions and settings you give it."
+msgstr "Số dư, vị thế và giao dịch của mọi địa chỉ Hyperliquid đều công khai. Địa chỉ kết nối không cần tài khoản. Những gì AI của bạn thấy được còn tùy vào quyền và cài đặt bạn cấp cho nó."
+
 #: src/components/trade/mobile/mobile-book-view.tsx
 #: src/components/trade/orderbook/orderbook-row.tsx
 msgid "Bid"
@@ -1248,6 +1302,10 @@ msgstr "Mua Long"
 msgid "Buy USDC with a card"
 msgstr "Mua USDC bằng thẻ"
 
+#: src/components/agents/agents-view.tsx
+msgid "By default your AI can only look up public market data and draft orders. To let it see your positions, tell it your account address."
+msgstr "Mặc định AI chỉ có thể tra dữ liệu thị trường công khai và soạn lệnh nháp. Muốn AI xem vị thế của bạn, hãy cho nó biết địa chỉ tài khoản."
+
 #: src/components/trade/positions/position-tpsl-modal.tsx
 msgid "By default, TP/SL applies to the whole position and submits a market order when mark price reaches the trigger. Configure an amount to keep a fixed size, or select limit execution to submit at your limit price."
 msgstr "Mặc định, TP/SL áp dụng cho toàn bộ vị thế và gửi lệnh thị trường khi giá đánh dấu chạm giá kích hoạt. Hãy thiết lập số lượng để giữ mức cố định, hoặc chọn thực thi giới hạn để đặt theo giá giới hạn của bạn."
@@ -1263,6 +1321,10 @@ msgstr "Không thể truy cập camera. Hãy cấp quyền truy cập camera và
 #: src/components/trade/components/mobile-agent-qr-scanner.tsx
 msgid "Camera preview for desktop wallet QR"
 msgstr "Xem trước camera để quét mã QR ví máy tính"
+
+#: src/components/agents/agents-view.tsx
+msgid "Can my AI place orders by itself?"
+msgstr "AI có tự đặt lệnh được không?"
 
 #: src/components/api-wallet/api-wallet-action-modal.tsx
 #: src/components/referrals/referral-action-modal.tsx
@@ -1581,6 +1643,16 @@ msgstr "Nhận thưởng"
 msgid "Classification unavailable"
 msgstr "Không có phân loại"
 
+#: src/components/agents/order-draft/agent-draft-hint.tsx
+#: src/components/agents/order-draft/agent-draft-hint.tsx
+#: src/components/agents/order-draft/agent-draft-hint.tsx
+#: src/components/agents/order-draft/agent-draft-hint.tsx
+#: src/components/agents/order-draft/agent-draft-hint.tsx
+#: src/components/agents/order-draft/agent-draft-hint.tsx
+#: src/components/agents/order-draft/agent-draft-slot.tsx
+msgid "Clear"
+msgstr "Xóa"
+
 #: src/components/funds-action/funds-action-recovery-host.tsx
 msgid "Clear record"
 msgstr "Xóa bản ghi"
@@ -1851,6 +1923,10 @@ msgstr "Thu gọn tất cả"
 msgid "Collapse market details"
 msgstr "Thu gọn chi tiết thị trường"
 
+#: src/components/agents/agents-client-setup.tsx
+msgid "Command"
+msgstr "Lệnh"
+
 #: src/components/staking/staking-view.tsx
 msgid "Commission"
 msgstr "Hoa hồng"
@@ -2036,6 +2112,10 @@ msgstr "Kết nối ví"
 msgid "Connect wallet to view positions"
 msgstr "Kết nối ví để xem vị thế"
 
+#: src/components/agents/agents-view.tsx
+msgid "Connect your AI"
+msgstr "Kết nối AI của bạn"
+
 #: src/components/staking/staking-view.tsx
 msgid "Connect your master wallet"
 msgstr "Kết nối ví chính của bạn"
@@ -2104,6 +2184,14 @@ msgstr "Đã kết nối"
 msgid "Connecting"
 msgstr "Đang kết nối"
 
+#: src/components/agents/agents-view.tsx
+msgid "Connecting doesn't install a background program on your computer. Turning it off doesn't affect orders already on the exchange."
+msgstr "Việc kết nối không cài chương trình chạy ngầm nào trên máy tính của bạn. Tắt máy không ảnh hưởng đến các lệnh đã có trên sàn."
+
+#: src/components/agents/agents-view.tsx
+msgid "Connecting your AI is free. Orders you confirm pay the usual Hyperliquid fees and the same {BRAND_NAME} builder fee as orders you place yourself."
+msgstr "Kết nối AI là miễn phí. Lệnh bạn xác nhận trả phí Hyperliquid như thường lệ và phí builder {BRAND_NAME} giống như lệnh bạn tự đặt."
+
 #: src/components/trade/components/establish-connection-modal.tsx
 #: src/components/trade/components/wallet-modal.tsx
 #: src/components/trade/header/user-menu-modal-boundary.tsx
@@ -2111,6 +2199,10 @@ msgstr "Đang kết nối"
 #: src/components/trade/header/user-menu.tsx
 msgid "Connecting..."
 msgstr "Đang kết nối..."
+
+#: src/components/agents/agents-client-setup.tsx
+msgid "Connection address"
+msgstr "Địa chỉ kết nối"
 
 #: src/components/trade/components/establish-connection-modal.tsx
 #: src/components/trade/layout/terminal-boot-error.tsx
@@ -2133,11 +2225,11 @@ msgstr "Tiếp tục sẽ chuyển thao tác công khai đã xác minh này sang
 msgid "Contract"
 msgstr "Hợp đồng"
 
-#: src/components/api-wallet/api-wallet-copy-button.tsx
 #: src/components/trade/market-overview.tsx
 #: src/components/trade/mobile/mobile-market-bar.tsx
 #: src/components/trade/positions/position-pnl-share-modal.tsx
 #: src/components/trade/tradebox/deposit/funding-address-card.tsx
+#: src/components/ui/copy-value-button.tsx
 msgid "Copied"
 msgstr "Đã sao chép"
 
@@ -2149,8 +2241,9 @@ msgstr "Đã sao chép vào khay nhớ tạm"
 msgid "Copied!"
 msgstr "Đã sao chép!"
 
-#: src/components/api-wallet/api-wallet-copy-button.tsx
+#: src/components/agents/order-draft/agent-draft-hint.tsx
 #: src/components/trade/components/global-settings-modal.tsx
+#: src/components/ui/copy-value-button.tsx
 msgid "Copy"
 msgstr "Sao chép"
 
@@ -2159,7 +2252,7 @@ msgstr "Sao chép"
 msgid "Copy a link that opens the {0} market"
 msgstr "Sao chép liên kết mở thị trường {0}"
 
-#: src/components/api-wallet/api-wallet-copy-button.tsx
+#: src/components/ui/copy-value-button.tsx
 msgid "Copy address"
 msgstr "Sao chép địa chỉ"
 
@@ -2215,6 +2308,27 @@ msgstr "Không thể mở mục xuất ví. Hãy thử lại trên trình duyệ
 #: src/components/trade/components/wallet-modal.tsx
 msgid "Could not start app installation. Use your browser menu to install, or go back to connect."
 msgstr "Không thể bắt đầu cài đặt ứng dụng. Hãy sử dụng menu trình duyệt để cài đặt hoặc quay lại để kết nối."
+
+#: src/components/agents/order-draft/agent-draft-hint.tsx
+#: src/components/agents/order-draft/agent-draft-hint.tsx
+msgid "Couldn't check whether this AI draft was already submitted."
+msgstr "Không thể kiểm tra bản nháp AI này đã được gửi hay chưa."
+
+#: src/lib/agents/agent-draft-submit.ts
+msgid "Couldn't check whether this AI draft was already submitted. Use Retry next to the order button."
+msgstr "Không thể kiểm tra bản nháp AI này đã được gửi hay chưa. Hãy bấm Thử lại cạnh nút đặt lệnh."
+
+#: src/lib/trade/order-submission-feedback.ts
+msgid "Couldn't check with the exchange whether this AI draft was already submitted, so nothing was sent. Try again."
+msgstr "Không thể hỏi sàn xem bản nháp AI này đã được gửi hay chưa, nên chưa có gì được gửi. Hãy thử lại."
+
+#: src/components/agents/order-draft/agent-draft-slot.tsx
+msgid "Couldn't load the AI draft. You can still place orders yourself."
+msgstr "Không tải được bản nháp AI. Bạn vẫn có thể tự đặt lệnh."
+
+#: src/components/agents/agents-order-view.tsx
+msgid "Couldn't load the market list. Check your connection and try again."
+msgstr "Không thể tải danh sách thị trường. Hãy kiểm tra kết nối và thử lại."
 
 #: src/components/referrals/referral-action-modal.tsx
 msgid "Create a code after Hyperliquid confirms your eligibility. It cannot be changed from this page later."
@@ -2681,6 +2795,7 @@ msgstr "Đã ngắt kết nối"
 msgid "Disconnecting requires Web Locks support. Update your browser and try again."
 msgstr "Ngắt kết nối yêu cầu hỗ trợ Web Locks. Hãy cập nhật trình duyệt và thử lại."
 
+#: src/components/agents/order-draft/agent-draft-hint.tsx
 #: src/components/trade/mobile/offline-banner.tsx
 #: src/components/trade/tradebox/order-toast.tsx
 #: src/components/trade/tradebox/privy-fiat-funding-notice-card.tsx
@@ -2708,6 +2823,10 @@ msgstr "Cách giá đánh dấu"
 #: src/components/trade/positions/orders-tab.tsx
 msgid "Distance to mark {markDistanceLabel}"
 msgstr "Cách giá đánh dấu {markDistanceLabel}"
+
+#: src/components/agents/agents-view.tsx
+msgid "Do I need to code?"
+msgstr "Tôi có cần biết lập trình không?"
 
 #: src/components/staking/staking-action-modal.tsx
 msgid "Do not submit again while Hyperliquid history is checked."
@@ -2760,6 +2879,10 @@ msgstr "Hãy tải thông tin xác thực ngay bây giờ và chuyển đến n�
 #: src/components/api-wallet/api-wallet-credential-box.tsx
 msgid "Downloaded"
 msgstr "Đã tải xuống"
+
+#: src/components/agents/agents-view.tsx
+msgid "Draft a limit order to buy {draftAmount} USDC of BTC spot, {draftOffset} below the current price."
+msgstr "Soạn một lệnh giới hạn mua {draftAmount} USDC BTC giao ngay, thấp hơn giá hiện tại {draftOffset}."
 
 #: src/components/trade/tradebox/margin-mode-modal.tsx
 msgid "Each position uses only its allocated margin. If the margin ratio reaches 100%, the position is liquidated. Margin can be added or removed individually."
@@ -3329,6 +3452,10 @@ msgstr "Đã tải {fetchedLabel}"
 msgid "Fill History"
 msgstr "Lịch sử khớp lệnh"
 
+#: src/components/agents/order-draft/agent-draft-hint.tsx
+msgid "Fill in"
+msgstr "Điền vào"
+
 #: src/components/trade/tradebox/bridge/executing-screen.tsx
 #: src/components/trade/tradebox/bridge/success-screen.tsx
 msgid "Fill status"
@@ -3615,6 +3742,10 @@ msgstr "Phân bổ Genesis"
 msgid "Go to Trade"
 msgstr "Đi tới Giao dịch"
 
+#: src/components/agents/agents-order-view.tsx
+msgid "Go to trading"
+msgstr "Đến trang giao dịch"
+
 #: src/components/pages/not-found-page.tsx
 #: src/components/pages/not-found-page.tsx
 msgid "Go to trading terminal"
@@ -3696,6 +3827,10 @@ msgstr "Tỷ lệ theo giờ mà vị thế Long trả cho vị thế Short (n�
 #: src/components/trade/tradebox/trade-form-twap.tsx
 msgid "Hours must be 0-{TWAP_HOURS_MAX}"
 msgstr "Số giờ phải trong khoảng 0-{TWAP_HOURS_MAX}"
+
+#: src/components/agents/agents-view.tsx
+msgid "How far are my positions from liquidation?"
+msgstr "Vị thế của tôi còn cách mức thanh lý bao xa?"
 
 #: src/components/referrals/referral-rewards-card.tsx
 msgid "How Hyperliquid referrals work"
@@ -3812,6 +3947,14 @@ msgstr "Nếu bạn đã thanh toán, USDC sẽ về ví của bạn trên Arbit
 msgid "If you were charged, check the payment provider's email before trying again."
 msgstr "Nếu bạn đã bị trừ tiền, hãy kiểm tra email từ nhà cung cấp thanh toán trước khi thử lại."
 
+#: src/components/agents/agents-client-setup.tsx
+msgid "If your AI can run programs on your computer or control your browser, confirm orders on your phone, and don't turn on Stay Connected for your everyday account on this computer."
+msgstr "Nếu AI của bạn có thể chạy chương trình trên máy tính hoặc điều khiển trình duyệt, hãy xác nhận lệnh trên điện thoại, và đừng bật Duy trì kết nối cho tài khoản hằng ngày trên máy tính này."
+
+#: src/components/agents/order-draft/agent-draft-hint.tsx
+msgid "Ignore"
+msgstr "Bỏ qua"
+
 #: src/components/trade/positions/position-pnl-share-modal.tsx
 msgid "Image saved"
 msgstr "Đã lưu hình ảnh"
@@ -3831,6 +3974,10 @@ msgstr "Quan trọng: chỉ gửi USDC gốc trên Arbitrum đến địa chỉ 
 #: src/routes/mobile-agent-sync.tsx
 msgid "Importing replaces the current trading session on this phone."
 msgstr "Việc nhập sẽ thay thế phiên giao dịch hiện tại trên điện thoại này."
+
+#: src/config/agents.ts
+msgid "In your AI app's settings, add a custom MCP server or connector."
+msgstr "Trong phần cài đặt của ứng dụng AI, thêm một máy chủ MCP hoặc trình kết nối tùy chỉnh."
 
 #: src/components/staking/staking-view.tsx
 #: src/components/staking/staking-view.tsx
@@ -3959,6 +4106,7 @@ msgstr "IOC (Khớp ngay hoặc hủy)"
 #: src/components/trade/tradebox/margin-mode-modal.tsx
 #: src/components/trade/tradebox/margin-mode-modal.tsx
 #: src/components/trade/tradebox/trade-header.tsx
+#: src/domain/trade/order-confirmation.ts
 msgid "Isolated"
 msgstr "Cô lập"
 
@@ -4401,8 +4549,11 @@ msgstr "Thấp đến cao"
 msgid "LTV"
 msgstr "LTV"
 
+#: src/components/agents/agents-order-view.tsx
+#: src/components/agents/agents-order-view.tsx
 #: src/components/funds-action/funds-action-recovery-host.tsx
 #: src/components/trade/components/global-settings-modal.tsx
+#: src/domain/trade/order-confirmation.ts
 msgid "Mainnet"
 msgstr "Mainnet"
 
@@ -4516,6 +4667,7 @@ msgstr "Giá đánh dấu: dùng để tính ký quỹ, PNL chưa thực hiện,
 #: src/components/trade/positions/twap-fill-history-table.tsx
 #: src/components/trade/positions/twap-history-table.tsx
 #: src/config/funding-comparison.ts
+#: src/domain/trade/order-confirmation.ts
 msgid "Market"
 msgstr "Thị trường"
 
@@ -4823,6 +4975,10 @@ msgstr "Chuyển USDC giữa tài khoản vĩnh cửu và tài khoản giao ngay
 #: src/components/staking/domain/staking-action-feedback.ts
 msgid "Moved {amount} HYPE to staking"
 msgstr "Đã chuyển {amount} HYPE sang staking"
+
+#: src/components/agents/agents-view.tsx
+msgid "My AI doesn't show the {BRAND_NAME} tools"
+msgstr "AI của tôi không hiện công cụ {BRAND_NAME}"
 
 #: src/components/earn/earn-view.tsx
 #: src/components/earn/earn-view.tsx
@@ -5274,6 +5430,14 @@ msgstr "Không có tài sản ròng Vault có thể rút."
 msgid "No withdrawal queue"
 msgstr "Không có hàng đợi rút"
 
+#: src/components/agents/agents-view.tsx
+msgid "No. Add one address to your AI app, then talk to it as usual."
+msgstr "Không. Chỉ cần thêm một địa chỉ vào ứng dụng AI rồi trò chuyện như bình thường."
+
+#: src/components/agents/agents-unavailable-view.tsx
+msgid "Not available yet."
+msgstr "Chưa mở."
+
 #: src/lib/errors/definitions/connection.ts
 msgid "Not connected"
 msgstr "Chưa kết nối"
@@ -5284,6 +5448,10 @@ msgstr "Chưa kết nối"
 #: src/components/api-wallet/use-api-wallet-controller.ts
 msgid "Not reported"
 msgstr "Không được báo cáo"
+
+#: src/components/agents/agents-view.tsx
+msgid "Not through this connection: it can only draft orders, not submit them. An order is sent only after it's confirmed on the {BRAND_NAME} website. But {BRAND_NAME} can't tell whether you or a program controlling your browser clicked Confirm, so if your AI can control your browser, confirm orders on your phone."
+msgstr "Không, qua kết nối này thì không: AI chỉ có thể soạn lệnh nháp, không thể gửi lệnh. Lệnh chỉ được gửi sau khi được xác nhận trên trang web {BRAND_NAME}. Nhưng {BRAND_NAME} không phân biệt được người bấm Xác nhận là bạn hay một chương trình đang điều khiển trình duyệt của bạn, nên nếu AI của bạn có thể điều khiển trình duyệt, hãy xác nhận lệnh trên điện thoại."
 
 #: src/components/trade/tradebox/order-toast.tsx
 msgid "Notification details"
@@ -5456,6 +5624,10 @@ msgstr "Mở giao diện giao dịch"
 msgid "Open token in explorer"
 msgstr "Mở token trong trình khám phá"
 
+#: src/components/agents/agents-order-view.tsx
+msgid "Opening your order"
+msgstr "Đang mở lệnh của bạn"
+
 #: src/components/trade/components/wallet-modal.tsx
 msgid "OR"
 msgstr "HOẶC"
@@ -5533,6 +5705,14 @@ msgstr "Lịch sử lệnh"
 #: src/components/historical-orders/historical-orders-page.tsx
 msgid "Order history pagination"
 msgstr "Phân trang lịch sử lệnh"
+
+#: src/components/agents/agents-order-view.tsx
+#: src/components/agents/agents-order-view.tsx
+#: src/components/agents/agents-order-view.tsx
+#: src/components/agents/agents-order-view.tsx
+#: src/components/agents/agents-order-view.tsx
+msgid "Order link"
+msgstr "Liên kết lệnh"
 
 #: src/components/trade/positions/position-tpsl-modal.tsx
 #: src/lib/trade/order-submission-feedback.ts
@@ -5626,6 +5806,7 @@ msgstr "Số lượng gốc"
 #: src/components/historical-orders/historical-orders-page.tsx
 #: src/components/trade/mobile/mobile-orders-history-tab.tsx
 #: src/components/trade/positions/orders-history-tab.tsx
+#: src/config/agents.ts
 #: src/config/trade-panel-labels.ts
 msgid "Other"
 msgstr "Khác"
@@ -5681,6 +5862,10 @@ msgstr "Khớp một phần"
 #: src/lib/trade/order-notification-copy.ts
 msgid "Partially filled {progress}"
 msgstr "Khớp một phần {progress}"
+
+#: src/config/agents.ts
+msgid "Paste the connection address. It needs no sign-in: if asked, choose no authentication."
+msgstr "Dán địa chỉ kết nối. Không cần đăng nhập: nếu được hỏi, hãy chọn không xác thực."
 
 #: src/components/trade/mobile/mobile-twap-tab.tsx
 #: src/components/trade/positions/twap-tab.tsx
@@ -5753,6 +5938,7 @@ msgstr "Liên kết staking vĩnh viễn"
 #: src/components/trade/components/market-asset-info.tsx
 #: src/components/trade/positions/transfer-modal.tsx
 #: src/components/trade/positions/transfer-modal.tsx
+#: src/domain/trade/order-confirmation.ts
 msgid "Perp"
 msgstr "Vĩnh cửu"
 
@@ -6215,6 +6401,10 @@ msgstr "Mã QR dẫn đến thị trường {0}"
 msgid "QR unavailable"
 msgstr "Mã QR không khả dụng"
 
+#: src/components/agents/agents-view.tsx
+msgid "Questions"
+msgstr "Câu hỏi thường gặp"
+
 #: src/components/trade/tradebox/bridge/shared-ui.tsx
 msgid "Quote countdown"
 msgstr "Đếm ngược báo giá"
@@ -6283,6 +6473,14 @@ msgstr "Đọc tài liệu chính thức về ví Agent"
 #: src/components/trade/mobile/mobile-history-tab.tsx
 msgid "Realized PNL"
 msgstr "PNL đã thực hiện"
+
+#: src/components/agents/order-draft/agent-draft-hint.tsx
+msgid "Received an AI draft"
+msgstr "Đã nhận một bản nháp AI"
+
+#: src/components/agents/order-draft/agent-draft-hint.tsx
+msgid "Received an AI draft from {ageMinutes} min ago. Check the prices."
+msgstr "Đã nhận một bản nháp AI từ {ageMinutes} phút trước. Hãy kiểm tra giá."
 
 #: src/components/trade/positions/account-transfers-tab.tsx
 msgid "Recent history exceeds the safe display limit. Export CSV to retrieve a larger range."
@@ -6707,6 +6905,10 @@ msgstr "Chưa rõ kết quả"
 msgid "Resume tracking"
 msgstr "Tiếp tục theo dõi"
 
+#: src/components/agents/agents-order-view.tsx
+#: src/components/agents/order-draft/agent-draft-hint.tsx
+#: src/components/agents/order-draft/agent-draft-hint.tsx
+#: src/components/agents/order-draft/agent-draft-slot.tsx
 #: src/components/api-wallet/api-wallet-list.tsx
 #: src/components/earn/earn-view.tsx
 #: src/components/funding-comparison/funding-comparison-view.tsx
@@ -6935,6 +7137,10 @@ msgstr "Vai trò"
 #: src/components/trade-history/trade-history-page.tsx
 msgid "Rows per page"
 msgstr "Số dòng mỗi trang"
+
+#: src/config/agents.ts
+msgid "Run this command in a terminal."
+msgstr "Chạy lệnh này trong terminal."
 
 #: src/hooks/trade/use-order-display-labels.ts
 msgid "Running"
@@ -7312,6 +7518,10 @@ msgstr "Hiện phần trăm thay đổi giá"
 msgid "Show ROE percentage"
 msgstr "Hiện phần trăm ROE"
 
+#: src/components/agents/order-draft/agent-draft-hint-row.tsx
+msgid "Show the whole message"
+msgstr "Hiện toàn bộ thông báo"
+
 #: src/components/referrals/referral-activity.tsx
 msgid "Shows reward claims reported in the last 30 days. Claims can include referral and builder rewards."
 msgstr "Hiển thị các lần nhận phần thưởng được ghi nhận trong 30 ngày qua. Phần thưởng có thể bao gồm phần thưởng giới thiệu và phần thưởng Builder."
@@ -7400,6 +7610,7 @@ msgstr "Chỉ có một điểm dữ liệu tại <0>{latestValue}</0>."
 #: src/components/trade/positions/twap-fill-history-table.tsx
 #: src/components/trade/tradebox/order-toast.tsx
 #: src/config/trade-panel-labels.ts
+#: src/domain/trade/order-confirmation.ts
 #: src/domain/trade/order-confirmation.ts
 #: src/hooks/trade/use-twap-fill-history-csv.ts
 msgid "Size"
@@ -7598,6 +7809,7 @@ msgstr "Đã sắp xếp theo {sortLabel}, giảm dần"
 #: src/components/trade/tradebox/bridge/confirmation-screen.tsx
 #: src/components/trade/tradebox/bridge/executing-screen.tsx
 #: src/components/trade/tradebox/bridge/success-screen.tsx
+#: src/domain/trade/order-confirmation.ts
 #: src/hooks/trade/use-account-ledger-csv.ts
 msgid "Source"
 msgstr "Nguồn"
@@ -7616,6 +7828,7 @@ msgstr "Nguồn"
 #: src/components/trade/positions/transfer-modal.tsx
 #: src/components/trade/positions/transfer-modal.tsx
 #: src/config/account-ledger.ts
+#: src/domain/trade/order-confirmation.ts
 msgid "Spot"
 msgstr "Giao ngay"
 
@@ -7711,6 +7924,18 @@ msgstr "Staking sang giao ngay · đã khởi tạo"
 msgid "Staking withdrawal"
 msgstr "Rút staking"
 
+#: src/config/agents.ts
+msgid "Start a new chat and ask for the BTC price to check the connection."
+msgstr "Mở cuộc trò chuyện mới và hỏi giá BTC để kiểm tra kết nối."
+
+#: src/components/agents/agents-view.tsx
+msgid "Start a new session or reload the MCP servers in your AI app. Some apps load their tool list only when a session starts."
+msgstr "Mở phiên mới hoặc tải lại các máy chủ MCP trong ứng dụng AI. Một số ứng dụng chỉ tải danh sách công cụ khi bắt đầu phiên."
+
+#: src/config/agents.ts
+msgid "Start a new session so your AI loads the new tools."
+msgstr "Mở phiên mới để AI tải các công cụ mới."
+
 #: src/lib/errors/definitions/scale.ts
 msgid "Start and end must differ"
 msgstr "Giá bắt đầu và giá kết thúc phải khác nhau"
@@ -7787,6 +8012,10 @@ msgstr "Trạng thái chưa xác nhận"
 msgid "Stay Connected"
 msgstr "Duy trì kết nối"
 
+#: src/components/agents/agents-order-view.tsx
+msgid "Stay on {currentNetwork}"
+msgstr "Ở lại {currentNetwork}"
+
 #. placeholder {0}: formatDateTime(agentValidUntilMs, { locale: i18n.locale })
 #: src/routes/mobile-agent-sync.tsx
 msgid "Stays on this phone until {0} unless you revoke it from the master wallet on desktop."
@@ -7795,6 +8024,10 @@ msgstr "Lưu trên điện thoại này cho đến {0}, trừ khi bạn thu hồ
 #: src/components/referrals/referral-code-card.tsx
 msgid "Step {currentStep} of 3"
 msgstr "Bước {currentStep} trên 3"
+
+#: src/lib/agents/agent-draft-submit.ts
+msgid "Still checking this AI draft. Try again in a moment."
+msgstr "Vẫn đang kiểm tra bản nháp AI này. Hãy thử lại sau giây lát."
 
 #: src/components/trade/chart/token-selector-content.tsx
 msgid "Stocks"
@@ -8013,6 +8246,10 @@ msgstr "Chuyển sang thị trường {displayName}, vị thế Long"
 msgid "Switch to {displayName} market, short position"
 msgstr "Chuyển sang thị trường {displayName}, vị thế Short"
 
+#: src/components/agents/agents-order-view.tsx
+msgid "Switch to {linkNetwork}"
+msgstr "Chuyển sang {linkNetwork}"
+
 #: src/components/trade/mobile/mobile-orders-tab.tsx
 #: src/components/trade/positions/twap-fill-history-table.tsx
 #: src/components/trade/positions/twap-history-table.tsx
@@ -8205,10 +8442,13 @@ msgstr "Việc chấp nhận điều khoản được liên kết với ví đã
 msgid "Terms of Use, Privacy Policy, and Cookie Policy"
 msgstr "Điều khoản sử dụng, Chính sách quyền riêng tư và Chính sách Cookie"
 
+#: src/components/agents/agents-order-view.tsx
+#: src/components/agents/agents-order-view.tsx
 #: src/components/funds-action/funds-action-recovery-host.tsx
 #: src/components/trade/components/global-settings-modal.tsx
 #: src/components/trade/positions/position-pnl-share-modal.tsx
 #: src/components/trade/positions/position-pnl-share-modal.tsx
+#: src/domain/trade/order-confirmation.ts
 msgid "Testnet"
 msgstr "Testnet"
 
@@ -8223,6 +8463,14 @@ msgstr "Hàng đợi Testnet: khoảng 5 phút"
 #: src/lib/trade/funds-action-feedback.ts
 msgid "The account activation fee changed before signing. Review the updated fee and try again."
 msgstr "Phí kích hoạt tài khoản đã thay đổi trước khi ký. Vui lòng kiểm tra phí đã cập nhật và thử lại."
+
+#: src/lib/agents/agent-draft-end-reason.ts
+msgid "The account changed, so the AI draft no longer applies. Clear the form before you place an order."
+msgstr "Tài khoản đã thay đổi nên bản nháp AI này không còn dùng được. Hãy xóa biểu mẫu trước khi đặt lệnh."
+
+#: src/components/agents/order-draft/agent-draft-host.tsx
+msgid "The account changed, so the AI draft was cleared."
+msgstr "Tài khoản đã thay đổi nên bản nháp AI đã bị xóa."
 
 #: src/components/trade-history/trade-history-page.tsx
 msgid "The account has no fills in the public API snapshot."
@@ -8263,6 +8511,11 @@ msgstr "Địa chỉ này đã có 5 lệnh rút đang chờ xử lý."
 #: src/components/vaults/vaults-page.tsx
 msgid "The address is invalid or Hyperliquid returned no Vault details for it."
 msgstr "Địa chỉ không hợp lệ hoặc Hyperliquid không trả về thông tin chi tiết Vault cho địa chỉ này."
+
+#: src/components/trade/mobile/mobile-trade-view.tsx
+#: src/components/trade/tradebox/trade-panel.tsx
+msgid "The AI draft is still loading. Try again in a moment."
+msgstr "Bản nháp AI vẫn đang tải. Hãy thử lại sau giây lát."
 
 #: src/components/vaults/use-vault-action-controller.ts
 msgid "The amount exceeds the freshly verified maximum."
@@ -8389,6 +8642,12 @@ msgstr "Lệnh giới hạn sẽ bị hủy sau khi đặt lên sổ lệnh vì 
 msgid "The margin update may have been applied. Refresh position data before trying again."
 msgstr "Bản cập nhật ký quỹ có thể đã được áp dụng. Hãy làm mới dữ liệu vị thế trước khi thử lại."
 
+#: src/components/agents/order-draft/agent-draft-bridge-impl.ts
+#: src/components/agents/order-draft/agent-draft-host.tsx
+#: src/components/agents/order-draft/agent-draft-host.tsx
+msgid "The market changed, so the AI draft was cleared."
+msgstr "Thị trường đã thay đổi nên bản nháp AI đã bị xóa."
+
 #: src/components/staking/domain/staking-action-feedback.ts
 msgid "The master wallet rejected the authorization."
 msgstr "Ví chính đã từ chối ủy quyền."
@@ -8414,6 +8673,14 @@ msgstr "Lệnh đã sửa đổi không còn đang mở."
 msgid "The modified order was canceled."
 msgstr "Lệnh đã sửa đổi đã bị hủy."
 
+#: src/lib/agents/agent-draft-end-reason.ts
+msgid "The network changed, so the AI draft no longer applies. Clear the form before you place an order."
+msgstr "Mạng đã thay đổi nên bản nháp AI này không còn dùng được. Hãy xóa biểu mẫu trước khi đặt lệnh."
+
+#: src/components/agents/order-draft/agent-draft-host.tsx
+msgid "The network changed, so the AI draft was cleared."
+msgstr "Mạng đã thay đổi nên bản nháp AI đã bị xóa."
+
 #: src/components/leaderboard/leaderboard-view.tsx
 #: src/components/leaderboard/leaderboard-view.tsx
 msgid "The network-matched public dataset could not be verified. Your account and trading are unaffected."
@@ -8438,6 +8705,10 @@ msgstr "Lệnh không thể khớp ngay với bất kỳ lệnh chờ nào."
 #: src/components/trade/order-reconciliation.tsx
 msgid "The order is no longer open. Check your fills before retrying."
 msgstr "Lệnh không còn đang mở. Hãy kiểm tra các lệnh đã khớp trước khi thử lại."
+
+#: src/components/agents/order-draft/agent-draft-host.tsx
+msgid "The order link hadn't finished opening, so nothing was filled in. Open the link again."
+msgstr "Liên kết lệnh chưa mở xong nên chưa điền gì. Hãy mở lại liên kết."
 
 #: src/lib/errors/exchange-error-text.ts
 msgid "The order price is too far from the oracle price."
@@ -8691,6 +8962,10 @@ msgstr "Không thể đóng phiên ví, nhưng khóa giao dịch cục bộ đã
 msgid "There are no unclaimed rewards available to claim."
 msgstr "Không có phần thưởng chưa nhận nào khả dụng để nhận."
 
+#: src/components/agents/agents-order-view.tsx
+msgid "There's no order to show. Open the order link your AI gave you."
+msgstr "Không có lệnh nào để hiển thị. Hãy mở liên kết lệnh mà AI của bạn đã đưa."
+
 #: src/components/trade/components/mobile-agent-sync-modal.tsx
 msgid "This account already has {count} named API wallets and none of them is a mobile key. Hyperliquid allows {limit} (more with sub-accounts or higher trading volume), so this approval may be rejected. If it is, remove one you no longer use:"
 msgstr "Tài khoản này đã có {count} ví API được đặt tên và không có ví nào là khóa di động. Hyperliquid cho phép {limit} ví (nhiều hơn với tài khoản phụ hoặc khối lượng giao dịch cao hơn), nên phê duyệt này có thể bị từ chối. Nếu bị từ chối, hãy xóa một ví không còn sử dụng:"
@@ -8724,6 +8999,71 @@ msgstr "Tài khoản này đã đạt giới hạn bản chụp {TRADE_HISTORY_S
 msgid "This action cannot be undone after execution."
 msgstr "Thao tác này không thể hoàn tác sau khi thực thi."
 
+#: src/components/agents/order-draft/agent-draft-host.tsx
+msgid "This AI draft doesn't pass the order checks. Ask your AI to draft the order again."
+msgstr "Bản nháp AI này không vượt qua kiểm tra lệnh. Hãy yêu cầu AI soạn lại lệnh."
+
+#: src/lib/agents/agent-draft-end-reason.ts
+msgid "This AI draft is being submitted or was already submitted from another tab, so it no longer applies. Check your orders, then clear the form before you place an order."
+msgstr "Bản nháp AI này đang được gửi hoặc đã được gửi từ một thẻ khác nên không còn dùng được. Hãy kiểm tra lệnh của bạn, rồi xóa biểu mẫu trước khi đặt lệnh."
+
+#: src/components/agents/order-draft/agent-draft-host.tsx
+msgid "This AI draft is being submitted or was already submitted from another tab. Check your orders first."
+msgstr "Bản nháp AI này đang được gửi hoặc đã được gửi từ một thẻ khác. Hãy kiểm tra lệnh của bạn trước."
+
+#: src/components/agents/order-draft/agent-draft-hint.tsx
+msgid "This AI draft is for account {expected}. Connect that account to fill it in."
+msgstr "Bản nháp AI này dành cho tài khoản {expected}. Hãy kết nối tài khoản đó để điền bản nháp."
+
+#: src/components/agents/order-draft/agent-draft-hint.tsx
+msgid "This AI draft is for account {expected}. You're signed in as {current}."
+msgstr "Bản nháp AI này dành cho tài khoản {expected}. Bạn đang đăng nhập bằng {current}."
+
+#: src/components/agents/order-draft/agent-draft-host.tsx
+msgid "This AI draft is for another network, so it was not filled in."
+msgstr "Bản nháp AI này dành cho mạng khác nên không được điền."
+
+#: src/lib/agents/agent-draft-end-reason.ts
+msgid "This AI draft is more than 12 hours past its expiry, so it no longer applies. Clear the form before you place an order."
+msgstr "Bản nháp AI này đã hết hạn hơn 12 giờ nên không còn dùng được. Hãy xóa biểu mẫu trước khi đặt lệnh."
+
+#: src/components/agents/order-draft/agent-draft-host.tsx
+msgid "This AI draft is more than 12 hours past its expiry, so it was not filled in. Ask your AI to draft the order again."
+msgstr "Bản nháp AI này đã hết hạn hơn 12 giờ nên chưa được điền. Hãy nhờ AI soạn lại lệnh."
+
+#. placeholder {0}: getHistoricalOrderStatusLabel(answer.status)
+#: src/components/agents/order-draft/agent-draft-host.tsx
+msgid "This AI draft was already submitted ({0}). Ask your AI to draft a new order."
+msgstr "Bản nháp AI này đã được gửi ({0}). Hãy yêu cầu AI soạn một lệnh mới."
+
+#: src/lib/agents/agent-draft-end-reason.ts
+#~ msgid "This AI draft was already submitted from this browser, so it no longer applies. Clear the form before you place an order."
+#~ msgstr "Bản nháp AI này đã được gửi từ trình duyệt này nên không còn dùng được. Hãy xóa biểu mẫu trước khi đặt lệnh."
+
+#: src/components/agents/order-draft/agent-draft-host.tsx
+msgid "This AI draft was already submitted from this browser. Ask your AI to draft a new order."
+msgstr "Bản nháp AI này đã được gửi từ trình duyệt này. Hãy yêu cầu AI soạn một lệnh mới."
+
+#: src/lib/agents/agent-draft-end-reason.ts
+msgid "This AI draft was already submitted, so it no longer applies. Clear the form before you place an order."
+msgstr "Bản nháp AI này đã được gửi nên không còn dùng được. Hãy xóa biểu mẫu trước khi đặt lệnh."
+
+#: src/lib/trade/order-submission-feedback.ts
+msgid "This AI draft was already submitted, so nothing was sent. Ask your AI to draft a new order."
+msgstr "Bản nháp AI này đã được gửi trước đó, nên lần này không có gì được gửi. Hãy nhờ AI soạn một lệnh mới."
+
+#: src/components/agents/order-draft/agent-draft-host.tsx
+msgid "This AI draft was already submitted. Ask your AI to draft a new order."
+msgstr "Bản nháp AI này đã được gửi. Hãy yêu cầu AI soạn một lệnh mới."
+
+#: src/lib/trade/order-submission-feedback.ts
+msgid "This AI draft wasn't sent: it may already have been submitted, or this browser can't check. Ask your AI to draft the order again."
+msgstr "Bản nháp AI này chưa được gửi: có thể nó đã được gửi trước đó, hoặc trình duyệt này không kiểm tra được. Hãy yêu cầu AI soạn lại lệnh."
+
+#: src/lib/trade/order-submission-feedback.ts
+msgid "This AI draft wasn't sent: this browser can't keep the record that stops an AI draft from being sent twice. Open the link in an up-to-date browser that allows site data for {BRAND_NAME}."
+msgstr "Bản nháp AI này chưa được gửi: trình duyệt này không thể lưu bản ghi giúp ngăn một bản nháp AI bị gửi hai lần. Hãy mở liên kết trong một trình duyệt mới có cho phép dữ liệu trang web của {BRAND_NAME}."
+
 #: src/components/trade/tradebox/bridge/shared-ui.tsx
 msgid "This bridge can only be resumed by the wallet that started it."
 msgstr "Chỉ ví đã khởi tạo mới có thể tiếp tục giao dịch bridge này."
@@ -8735,6 +9075,10 @@ msgstr "Lộ trình bridge này yêu cầu ký thông điệp không được h�
 #: src/lib/lifi/bridge-execution-state.ts
 msgid "This bridge was interrupted by a page reload. Retry to resume status tracking."
 msgstr "Giao dịch bridge này đã bị gián đoạn do tải lại trang. Hãy thử lại để tiếp tục theo dõi trạng thái."
+
+#: src/components/agents/order-draft/agent-draft-host.tsx
+msgid "This browser can't keep a record of AI drafts, so this one wasn't filled in. Open the link in an up-to-date browser that allows site data for {BRAND_NAME}."
+msgstr "Trình duyệt này không thể lưu bản ghi về bản nháp AI, nên bản nháp này chưa được điền. Hãy mở liên kết trong một trình duyệt mới có cho phép dữ liệu trang web của {BRAND_NAME}."
 
 #: src/lib/errors/action-error.ts
 msgid "This browser cannot safely coordinate builder fee approvals across tabs. Check site storage or use a supported browser."
@@ -8765,6 +9109,10 @@ msgstr "Trình duyệt này không thể lưu dữ liệu khôi phục giao dị
 msgid "This browser could not store the trading key safely. Check that site storage is available, then try again."
 msgstr "Trình duyệt này không thể lưu khóa giao dịch an toàn. Hãy đảm bảo bộ nhớ trang web khả dụng rồi thử lại."
 
+#: src/components/agents/agents-order-view.tsx
+msgid "This browser didn't let {BRAND_NAME} save the order for this tab, so it wasn't opened. Allow site data for {BRAND_NAME} and open the link again."
+msgstr "Trình duyệt này không cho {BRAND_NAME} lưu lệnh cho thẻ này nên lệnh chưa được mở. Hãy cho phép dữ liệu trang của {BRAND_NAME} rồi mở lại liên kết."
+
 #: src/components/trade/components/establish-connection-modal.tsx
 #: src/lib/errors/action-error.ts
 msgid "This browser no longer has the exact trading key for the pending approval. Reset the trading connection before trying again."
@@ -8791,6 +9139,20 @@ msgstr "Mô tả này do đơn vị triển khai thị trường bên thứ ba c
 msgid "This desktop wallet QR expired. Create a new QR on desktop."
 msgstr "Mã QR ví máy tính này đã hết hạn. Hãy tạo mã QR mới trên máy tính."
 
+#: src/components/agents/agents-order-view.tsx
+msgid "This draft has expired. Ask your AI to draft it again."
+msgstr "Bản nháp này đã hết hạn. Hãy yêu cầu AI soạn lại."
+
+#: src/components/agents/order-draft/agent-draft-hint.tsx
+msgid "This form holds an AI draft that was already sent. Clear the form to place your own order."
+msgstr "Biểu mẫu này đang chứa bản nháp AI đã được gửi. Hãy xóa biểu mẫu để tự đặt lệnh của bạn."
+
+#: src/components/agents/order-draft/agent-draft-hint.tsx
+#: src/components/agents/order-draft/agent-draft-hint.tsx
+#: src/lib/agents/agent-draft-submit.ts
+msgid "This form was filled from an AI draft that no longer applies. Clear the form before you place an order."
+msgstr "Biểu mẫu này được điền từ một bản nháp AI không còn dùng được. Hãy xóa biểu mẫu trước khi đặt lệnh."
+
 #: src/components/trade/components/establish-connection-modal.tsx
 msgid "This gas-free signature creates a dedicated API wallet for fast trading. It cannot withdraw funds."
 msgstr "Chữ ký không tốn gas này sẽ tạo một ví API chuyên dụng để giao dịch nhanh. Ví này không thể rút tài sản."
@@ -8816,6 +9178,22 @@ msgstr "Đây là lịch sử phần thưởng đã kiếm theo phiên bản cũ
 #: src/lib/trade/position-submit-feedback.ts
 msgid "This isolated position is no longer open."
 msgstr "Vị thế cô lập này không còn đang mở."
+
+#: src/components/agents/agents-order-view.tsx
+msgid "This link has a value {BRAND_NAME} can't use. Ask your AI to draft the order again."
+msgstr "Liên kết này có giá trị mà {BRAND_NAME} không dùng được. Hãy yêu cầu AI soạn lại lệnh."
+
+#: src/components/agents/agents-order-view.tsx
+msgid "This link is incomplete. Ask your AI to generate it again."
+msgstr "Liên kết này không đầy đủ. Hãy yêu cầu AI tạo lại."
+
+#: src/components/agents/agents-order-view.tsx
+msgid "This link was made for a different version of {BRAND_NAME}. Ask your AI to generate it again."
+msgstr "Liên kết này được tạo cho phiên bản {BRAND_NAME} khác. Hãy yêu cầu AI tạo lại."
+
+#: src/components/agents/agents-order-view.tsx
+msgid "This link's time is ahead of your device's clock. Check your device's time, or ask your AI to draft it again."
+msgstr "Thời gian của liên kết này đi trước đồng hồ thiết bị của bạn. Hãy kiểm tra giờ trên thiết bị hoặc yêu cầu AI soạn lại."
 
 #: src/lib/errors/exchange-error-text.ts
 msgid "This market is at its open interest cap, so the order cannot increase open interest."
@@ -8849,6 +9227,10 @@ msgstr "Lệnh này không có giá kích hoạt có thể chỉnh sửa."
 #: src/components/trade/positions/orders-tab.tsx
 msgid "This order has incomplete data and cannot be modified. Refresh and try again."
 msgstr "Lệnh này có dữ liệu chưa đầy đủ và không thể sửa đổi. Hãy làm mới và thử lại."
+
+#: src/components/agents/agents-order-view.tsx
+msgid "This order is for {linkNetwork}. You're on {currentNetwork}. Switch networks to see the order; nothing is submitted until you confirm it."
+msgstr "Lệnh này dành cho {linkNetwork}. Bạn đang ở {currentNetwork}. Hãy chuyển mạng để xem lệnh; không có gì được gửi cho đến khi bạn xác nhận."
 
 #: src/components/trade/mobile/mobile-orders-tab.tsx
 #: src/components/trade/positions/orders-tab.tsx
@@ -8901,6 +9283,10 @@ msgstr "Vị thế này không còn đang mở."
 #: src/lib/trade/position-submit-feedback.ts
 msgid "This position is no longer using isolated margin."
 msgstr "Vị thế này không còn sử dụng ký quỹ cô lập."
+
+#: src/components/agents/order-draft/agent-draft-host.tsx
+msgid "This price is {deviation} from the market price, more than the {limit} allowed. Ask your AI to draft the order again."
+msgstr "Giá này lệch {deviation} so với giá thị trường, vượt mức {limit} cho phép. Hãy yêu cầu AI soạn lại lệnh."
 
 #: src/routes/mobile-agent-sync.tsx
 msgid "This QR belongs to a different network. Use the same network on both devices, then scan a new QR from desktop."
@@ -9475,6 +9861,10 @@ msgstr "Thử lại"
 msgid "Try another vault name, address, or leader address."
 msgstr "Hãy thử tên Vault, địa chỉ hoặc địa chỉ người quản lý khác."
 
+#: src/components/agents/agents-view.tsx
+msgid "Try asking"
+msgstr "Thử hỏi"
+
 #: src/components/trade/components/wallet-modal.tsx
 msgid "Try the PWA."
 msgstr "Dùng thử PWA."
@@ -9942,6 +10332,10 @@ msgstr "Dùng giá giữa"
 msgid "Use referral code {code} when joining Hyperliquid."
 msgstr "Dùng mã giới thiệu {code} khi tham gia Hyperliquid."
 
+#: src/components/agents/agents-view.tsx
+msgid "Use your own AI to check markets, look at your account and draft orders. You confirm every order on {BRAND_NAME}."
+msgstr "Dùng AI của riêng bạn để xem thị trường, xem tài khoản và soạn lệnh nháp. Bạn tự xác nhận mọi lệnh trên {BRAND_NAME}."
+
 #: src/components/vaults/vaults-list.tsx
 #: src/components/vaults/vaults-list.tsx
 msgid "User"
@@ -10276,6 +10670,22 @@ msgstr "Tuần"
 msgid "Welcome Bonus"
 msgstr "Thưởng chào mừng"
 
+#: src/components/agents/agents-view.tsx
+msgid "What are the BTC and ETH perp prices and funding rates on {BRAND_NAME}?"
+msgstr "Giá và funding của hợp đồng vĩnh cửu BTC và ETH trên {BRAND_NAME} là bao nhiêu?"
+
+#: src/components/agents/agents-view.tsx
+msgid "What data is public?"
+msgstr "Dữ liệu nào là công khai?"
+
+#: src/components/agents/agents-view.tsx
+msgid "What happens when my computer is off?"
+msgstr "Điều gì xảy ra khi tôi tắt máy tính?"
+
+#: src/components/agents/agents-view.tsx
+msgid "What your AI can see"
+msgstr "AI của bạn thấy được gì"
+
 #: src/components/earn/earn-view.tsx
 msgid "When portfolio margin is enabled, users automatically earn interest on assets not used for trading. Manual supplying and withdrawing is disabled."
 msgstr "Khi bật ký quỹ danh mục, người dùng tự động nhận lãi từ các tài sản không dùng để giao dịch. Thao tác cung cấp và rút thủ công bị vô hiệu hóa."
@@ -10283,6 +10693,10 @@ msgstr "Khi bật ký quỹ danh mục, người dùng tự động nhận lãi 
 #: src/lib/errors/exchange-error-text.ts
 msgid "While this market is at its open interest cap, the price cannot be more aggressive than the oracle price."
 msgstr "Khi thị trường này đạt giới hạn hợp đồng mở, giá không được vượt qua giá Oracle theo hướng khớp lệnh."
+
+#: src/components/agents/agents-view.tsx
+msgid "Who charges fees?"
+msgstr "Ai thu phí?"
 
 #: src/components/trade/positions/position-tpsl-modal.tsx
 msgid "Whole position"
@@ -10406,6 +10820,10 @@ msgstr "Đã rút {quantity}"
 msgid "Withdrew entire {token} supply"
 msgstr "Đã rút toàn bộ {token} đã cung cấp"
 
+#: src/domain/trade/order-confirmation.ts
+msgid "Worst Price"
+msgstr "Giá tệ nhất"
+
 #: src/config/funding-comparison.ts
 msgid "Year"
 msgstr "Năm"
@@ -10464,6 +10882,10 @@ msgstr "Bạn có thể mất toàn bộ tiền gốc đã nạp. Lợi nhuận 
 msgid "You can lose all principal, and historical APR does not predict future returns."
 msgstr "Bạn có thể mất toàn bộ tiền gốc và APR lịch sử không dự báo lợi nhuận tương lai."
 
+#: src/components/agents/agents-view.tsx
+msgid "You can't place orders on {BRAND_NAME} from your region. Your AI can still look up markets."
+msgstr "Bạn không thể đặt lệnh trên {BRAND_NAME} từ khu vực của mình. AI vẫn có thể tra cứu thị trường."
+
 #: src/components/earn/earn-view.tsx
 #: src/components/earn/earn-view.tsx
 msgid "You have no borrows to repay."
@@ -10511,6 +10933,10 @@ msgstr "Bạn đang ngoại tuyến"
 #: src/components/referrals/referral-code-card.tsx
 msgid "Your account was referred by"
 msgstr "Tài khoản của bạn được giới thiệu bởi"
+
+#: src/components/agents/agents-client-setup.tsx
+msgid "Your AI"
+msgstr "AI của bạn"
 
 #: src/components/vaults/vault-detail-view.tsx
 msgid "Your all-time PNL"

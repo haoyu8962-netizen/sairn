@@ -1,0 +1,20 @@
+{
+	"name": "@sairn/remote-mcp",
+	"version": "0.0.1",
+	"private": true,
+	"type": "module",
+	"scripts": {
+		"typecheck": "tsc --noEmit --pretty false",
+		"test": "vitest run",
+		"bundle": "node --experimental-strip-types src/build/bundle-cli.ts"
+	},
+	"dependencies": {
+		"@sairn/agent": "workspace:*"
+	},
+	"devDependencies": {
+		"@types/node": "22.19.3",
+		"esbuild": "0.27.2",
+		"typescript": "5.7.2",
+		"vitest": "4.0.16"
+	}
+}

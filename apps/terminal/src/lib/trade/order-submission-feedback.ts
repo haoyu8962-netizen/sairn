@@ -1,5 +1,6 @@
 import type { MessageDescriptor } from "@lingui/core";
 import { msg } from "@lingui/core/macro";
+import { BRAND_NAME } from "@/config/brand";
 import {
 	SCALE_LEVELS_MAX,
 	SCALE_LEVELS_MIN,
@@ -15,6 +16,10 @@ import { TwapOrderDetailsError } from "@/domain/trade/twap-details";
 export type OrderSubmissionFeedbackCode =
 	| "blocked-order"
 	| "blocked-twap"
+	| "ai-draft-unavailable"
+	| "ai-draft-unchecked"
+	| "ai-draft-unsupported"
+	| "ai-draft-used"
 	| "balance-changed"
 	| "coordination-unavailable"
 	| "exchange-order-rejected"
@@ -51,6 +56,10 @@ export interface OrderSubmissionFeedback {
 }
 
 const messages: Record<OrderSubmissionFeedbackCode, MessageDescriptor> = {
+	"ai-draft-unavailable": msg`This AI draft wasn't sent: it may already have been submitted, or this browser can't check. Ask your AI to draft the order again.`,
+	"ai-draft-unchecked": msg`Couldn't check with the exchange whether this AI draft was already submitted, so nothing was sent. Try again.`,
+	"ai-draft-unsupported": msg`This AI draft wasn't sent: this browser can't keep the record that stops an AI draft from being sent twice. Open the link in an up-to-date browser that allows site data for ${BRAND_NAME}.`,
+	"ai-draft-used": msg`This AI draft was already submitted, so nothing was sent. Ask your AI to draft a new order.`,
 	"reduce-only-position-changed": msg`Position changed before submission. Review the Reduce Only quantity and direction.`,
 	"balance-changed": msg`Balance changed before submission. Review the updated balance and try again.`,
 	"blocked-order": msg`Another order for this market is still being confirmed.`,
@@ -197,6 +206,14 @@ export function getDefaultOrderSubmissionFeedbackMessage(feedback: OrderSubmissi
 			return "Another TWAP order for this market is still being confirmed.";
 		case "coordination-unavailable":
 			return "Safe order coordination across tabs is unavailable in this browser.";
+		case "ai-draft-unavailable":
+			return "This AI draft wasn't sent: it may already have been submitted, or this browser can't check. Ask your AI to draft the order again.";
+		case "ai-draft-unchecked":
+			return "Couldn't check with the exchange whether this AI draft was already submitted, so nothing was sent. Try again.";
+		case "ai-draft-unsupported":
+			return `This AI draft wasn't sent: this browser can't keep the record that stops an AI draft from being sent twice. Open the link in an up-to-date browser that allows site data for ${BRAND_NAME}.`;
+		case "ai-draft-used":
+			return "This AI draft was already submitted, so nothing was sent. Ask your AI to draft a new order.";
 		case "exchange-order-rejected":
 			return "The exchange did not accept the order.";
 		case "live-position-unavailable":
