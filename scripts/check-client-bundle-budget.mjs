@@ -211,7 +211,14 @@ const budgets = {
 	// is the 14 message catalogs, of which a viewer loads one (about 2.9 kB); 9,435 is the draft host and 6,733 the two
 	// /agents pages, loaded only for them. The larger increment is used, so flags on keeps main's 1,032
 	// (docs/terminal-performance-baseline.md).
-	totalGzipBaselineBytes: 3_829_376,
+	// Raised 2026-12-18 by +1,500 before release p46, approved by the operator after the release precheck of main
+	// cacb6b48e (the merge of PR #117) kept 945 bytes, under the 1,000 a release needs, and a build of the same tree
+	// under another identity kept 501. Not the measured increment of a change: no client source changed since the raise
+	// above, whose 1,032 was read under one build identity. Fixed-identity Node 22.15.0 builds without .env.local read
+	// 3,833,063 (flags off) and 3,838,475 (every flag on). The room becomes 7,813 and 2,401, and 2,445 and 2,001 in the
+	// two release-configuration builds: a release build that reads 550 above the higher of them still keeps 1,451
+	// (docs/terminal-performance-baseline.md).
+	totalGzipBaselineBytes: 3_830_876,
 	totalGzipAllowedIncreaseBytes: 10_000,
 	tradeStartup: {
 		requiredRouteIds: ["__root__", "/trade/$symbol"],
