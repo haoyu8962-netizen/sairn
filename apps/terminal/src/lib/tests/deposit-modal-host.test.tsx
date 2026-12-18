@@ -160,6 +160,7 @@ describe.each([
 		const loadingBackdrop = document.body.querySelector(backdrop);
 		const loadingBody = document.body.querySelector('[data-slot="funds-modal-body"]');
 		expect(loadingDialog).not.toBeNull();
+		expect(loadingDialog?.classList.contains("max-w-[38rem]")).toBe(isMobile);
 		expect(loadingBackdrop).not.toBeNull();
 		expect(fallback()?.closest('[data-slot="funds-modal-body"]')).toBe(loadingBody);
 		expect(document.body.querySelector("h2")?.textContent).toBe("Deposit");
@@ -169,6 +170,7 @@ describe.each([
 		await act(async () => body.resolve());
 
 		expect(dialog()).toBe(loadingDialog);
+		expect(dialog()?.classList.contains("max-w-[38rem]")).toBe(isMobile);
 		expect(document.body.querySelector(backdrop)).toBe(loadingBackdrop);
 		expect(document.body.querySelector('[data-slot="funds-modal-body"]')).toBe(loadingBody);
 		expect(fallback()).toBeNull();
@@ -201,6 +203,7 @@ describe.each([
 		render();
 
 		expect(document.body.querySelector("h2")?.textContent).toBe("Withdraw");
+		expect(dialog()?.classList.contains("max-w-[38rem]")).toBe(false);
 		const backButton = document.body.querySelector<HTMLButtonElement>('button[aria-label="Back"]');
 		expect(backButton?.parentElement?.querySelector("h2")).not.toBeNull();
 		act(() => backButton?.click());

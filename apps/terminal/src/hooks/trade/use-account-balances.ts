@@ -34,6 +34,7 @@ export interface AccountBalances {
 	allDexClearinghouseStates: AllDexsAccountState["clearinghouseStates"];
 	hasAllDexsSnapshot: boolean;
 	hasSpotStateSnapshot: boolean;
+	hasOwnerBalanceSnapshots: boolean;
 	marginSummary: MarginSummary | null;
 	perpSummary: PerpSummary | null;
 	perpPositions: PerpPosition[];
@@ -105,6 +106,7 @@ export interface AllDexsAccountState {
 	clearinghouseStates: AllDexsClearinghouseStateWsEvent["clearinghouseStates"];
 	hasAllDexsSnapshot: boolean;
 	hasSpotStateSnapshot: boolean;
+	hasOwnerBalanceSnapshots: boolean;
 	spotBalances: SpotBalance[];
 	spotAvailableAfterMaintenance: SpotAvailableAfterMaintenance;
 	portfolioMarginRatio: string | null;
@@ -122,7 +124,7 @@ export interface AllDexsAccountState {
 }
 
 export function useAllDexsAccountState(): AllDexsAccountState {
-	const { address, isConnected } = useWalletSession();
+	const { address, isConnected, isResolving } = useWalletSession();
 	const enabled = isConnected && !!address;
 
 	const { data: ledgerEvent } = useSubscription("userNonFundingLedgerUpdates", { user: address ?? "" }, { enabled });
@@ -169,6 +171,7 @@ export function useAllDexsAccountState(): AllDexsAccountState {
 			clearinghouseStates: [],
 			hasAllDexsSnapshot: false,
 			hasSpotStateSnapshot: false,
+			hasOwnerBalanceSnapshots: false,
 			spotBalances: EMPTY_SPOT_BALANCES,
 			spotAvailableAfterMaintenance: EMPTY_SPOT_AVAILABLE_AFTER_MAINTENANCE,
 			portfolioMarginRatio: null,
@@ -186,6 +189,14 @@ export function useAllDexsAccountState(): AllDexsAccountState {
 		};
 	}
 
+	// Empty fallback arrays cannot prove the owner's account is empty.
+	const owner = address.toLowerCase();
+	const hasOwnerBalanceSnapshots =
+		!isResolving &&
+		clearinghouseEvent?.user?.toLowerCase() === owner &&
+		spotEvent?.user?.toLowerCase() === owner &&
+		Array.isArray(clearinghouseEvent.clearinghouseStates) &&
+		Array.isArray(spotState?.balances);
 	const clearinghouseStates = clearinghouseEvent?.clearinghouseStates ?? [];
 	const accountAbstractionLoading =
 		accountAbstraction === null &&
@@ -221,6 +232,7 @@ export function useAllDexsAccountState(): AllDexsAccountState {
 		clearinghouseStates,
 		hasAllDexsSnapshot: clearinghouseEvent !== undefined,
 		hasSpotStateSnapshot: spotEvent !== undefined,
+		hasOwnerBalanceSnapshots,
 		spotBalances,
 		spotAvailableAfterMaintenance,
 		portfolioMarginRatio,
@@ -243,6 +255,7 @@ export function useDexBalances(dex: string | null | undefined): AccountBalances 
 		clearinghouseStates,
 		hasAllDexsSnapshot,
 		hasSpotStateSnapshot,
+		hasOwnerBalanceSnapshots,
 		spotBalances,
 		spotAvailableAfterMaintenance,
 		portfolioMarginRatio,
@@ -281,6 +294,7 @@ export function useDexBalances(dex: string | null | undefined): AccountBalances 
 		allDexClearinghouseStates: clearinghouseStates,
 		hasAllDexsSnapshot,
 		hasSpotStateSnapshot,
+		hasOwnerBalanceSnapshots,
 		marginSummary,
 		perpSummary,
 		perpPositions,

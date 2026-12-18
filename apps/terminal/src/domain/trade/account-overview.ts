@@ -20,9 +20,11 @@ import {
 	type AccountAbstraction,
 	type AccountBalances,
 	isSupportedAccountAbstraction,
+	type MarginSummary,
 } from "@/hooks/trade/use-account-balances";
 import { toBig } from "@/lib/trade/numbers";
 import { getAccountLeverageCollateralValue } from "./account-leverage";
+import type { AccountModeSetupKind } from "./account-mode-setup";
 
 export type AccountOverviewStatus = "loading" | "error" | "stale" | "unavailable" | "ready";
 export type AccountOverviewMode = "unified" | "portfolioMargin" | "separate" | "unavailable";
@@ -46,6 +48,7 @@ interface AccountOverviewBase {
 	marginRatioReady: boolean;
 	requiresUsdPrices: boolean;
 	riskSummary: PerpRiskSummaryValue | null;
+	showEmptyAccountSummary: boolean;
 	snapshotReady: boolean;
 	summaryReady: boolean;
 	unrealizedPnlTone: ReturnType<typeof getToolbarSignedValueTone>;
@@ -57,6 +60,7 @@ export type AccountOverview = AccountOverviewBase &
 	({ status: "loading" } | { status: "error" } | { status: "stale" } | { status: "unavailable" } | { status: "ready" });
 
 export interface DeriveAccountOverviewInput {
+	accountModeSetup?: AccountModeSetupKind;
 	collaterals: readonly AccountOverviewCollateral[];
 	defaultBalances: AccountBalances;
 	isConnected: boolean;
@@ -73,7 +77,62 @@ function getAccountOverviewMode(accountAbstraction: AccountAbstraction): Account
 	return "unavailable";
 }
 
+function isZero(value: unknown): boolean {
+	return typeof value === "string" && toBig(value)?.eq(0) === true;
+}
+
+function isEmptyMargin(summary: MarginSummary): boolean {
+	return (
+		isZero(summary?.accountValue) &&
+		isZero(summary.totalRawUsd) &&
+		isZero(summary.totalNtlPos) &&
+		isZero(summary.totalMarginUsed)
+	);
+}
+
+// The onboarding classifier only looks for positive amounts. An explicit zero also
+// rules out liabilities, malformed amounts, other DEX positions and conflicting REST fallbacks.
+function hasConfirmedZeroBalances(balances: AccountBalances): boolean {
+	return (
+		balances.accountAbstraction === "default" &&
+		balances.hasOwnerBalanceSnapshots &&
+		balances.hasAllDexsSnapshot &&
+		balances.hasSpotStateSnapshot &&
+		balances.perpStateStatus === "success" &&
+		balances.spotStateStatus === "success" &&
+		!balances.isLoading &&
+		!balances.hasError &&
+		!balances.isDataStale &&
+		!balances.isPerpStateStale &&
+		!balances.isSpotStateStale &&
+		balances.perpPositions.length === 0 &&
+		(!balances.marginSummary || isEmptyMargin(balances.marginSummary)) &&
+		(!balances.perpSummary || isEmptyMargin(balances.perpSummary)) &&
+		isZero(balances.withdrawable) &&
+		isZero(balances.crossMaintenanceMarginUsed) &&
+		balances.allDexClearinghouseStates.every(
+			([, state]) =>
+				Array.isArray(state.assetPositions) &&
+				state.assetPositions.length === 0 &&
+				isEmptyMargin(state.marginSummary) &&
+				isEmptyMargin(state.crossMarginSummary) &&
+				isZero(state.crossMaintenanceMarginUsed) &&
+				isZero(state.withdrawable),
+		) &&
+		balances.spotAvailableAfterMaintenance.every(([, available]) => isZero(available)) &&
+		balances.spotBalances.every(
+			(balance) =>
+				isZero(balance.total) &&
+				isZero(balance.hold) &&
+				(!("spotHold" in balance) || isZero(balance.spotHold)) &&
+				(!("borrowed" in balance) || isZero(balance.borrowed)) &&
+				(!("supplied" in balance) || isZero(balance.supplied)),
+		)
+	);
+}
+
 export function deriveAccountOverview({
+	accountModeSetup,
 	collaterals,
 	defaultBalances,
 	isConnected,
@@ -217,6 +276,11 @@ export function deriveAccountOverview({
 		marginRatioReady,
 		requiresUsdPrices,
 		riskSummary,
+		showEmptyAccountSummary:
+			isConnected &&
+			accountModeSetup === "awaiting-funds" &&
+			hasConfirmedZeroBalances(defaultBalances) &&
+			hasConfirmedZeroBalances(selectedBalances),
 		snapshotReady,
 		status,
 		summaryReady,

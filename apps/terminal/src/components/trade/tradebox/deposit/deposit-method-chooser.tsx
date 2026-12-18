@@ -23,10 +23,10 @@ export function DepositMethodChooser({ fiat, notice, onTransfer, onBuy, onBuyAva
 	}, [buyAvailable, onBuyAvailable]);
 
 	return (
-		<div className="flex flex-col gap-3 font-market-close text-trading-panel-fg" data-deposit-layout="methods">
+		<div className="flex flex-col font-market-close text-trading-panel-fg" data-deposit-layout="methods">
 			<h3
 				data-slot={FUNDS_MODAL_HEADING_SLOT}
-				className={cn(FUNDS_MODAL_LEADING_HEADING_CLASS, "-mb-3 pb-4 text-center text-base font-bold")}
+				className={cn(FUNDS_MODAL_LEADING_HEADING_CLASS, "pb-3 text-center text-base font-bold")}
 			>
 				<Trans>Deposit</Trans>
 			</h3>
@@ -69,7 +69,7 @@ export function DepositMethodChooser({ fiat, notice, onTransfer, onBuy, onBuyAva
 			{notice ? (
 				<div
 					role="alert"
-					className="rounded-16 border border-stroke-error-weak bg-error-soft px-3 py-2.5 text-xs text-market-close-danger"
+					className="mt-3 rounded-16 border border-stroke-error-weak bg-error-soft px-3 py-2.5 text-xs text-market-close-danger"
 					data-deposit-slot="methods-notice"
 				>
 					{notice}
@@ -96,18 +96,26 @@ function MethodOption({ method, icon, title, description, disabled = false, onCl
 			disabled={disabled}
 			data-deposit-method={method}
 			className={cn(
-				"flex w-full items-center gap-3 rounded-20 border border-trading-panel-stroke-card bg-trading-panel-card px-3.5 py-3 text-start",
-				"focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-stroke-focus",
-				disabled ? "cursor-not-allowed" : cn(TOUCH_PRESS_CLASS, "min-[1001px]:hover:bg-trading-panel-hover"),
+				"flex min-h-[66px] w-full items-center gap-3 bg-trading-panel-card p-3 text-start",
+				method === "transfer"
+					? "rounded-t-20"
+					: "relative rounded-b-20 before:pointer-events-none before:absolute before:start-14 before:end-3 before:top-0 before:h-px before:bg-trading-panel-stroke-card",
+				"focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-stroke-focus",
+				disabled
+					? "cursor-not-allowed"
+					: cn("cursor-pointer", TOUCH_PRESS_CLASS, "active:bg-fill-press min-[1001px]:hover:bg-trading-panel-hover"),
 			)}
 		>
 			<span className="shrink-0">{icon}</span>
 			<span className="min-w-0 flex-1">
-				<span className={cn("block text-2sm font-bold", disabled ? "text-fg-disabled" : "text-trading-panel-fg")}>
+				<span className={cn("block text-sm font-semibold", disabled ? "text-fg-disabled" : "text-trading-panel-fg")}>
 					{title}
 				</span>
 				<span
-					className={cn("mt-0.5 block text-xs leading-5", disabled ? "text-fg-disabled" : "text-trading-panel-muted")}
+					className={cn(
+						"mt-0.5 block text-balance text-xs leading-4.5",
+						disabled ? "text-fg-disabled" : "text-trading-panel-muted",
+					)}
 				>
 					{description}
 				</span>

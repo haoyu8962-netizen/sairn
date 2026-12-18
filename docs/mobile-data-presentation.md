@@ -114,6 +114,7 @@ TP/SL 的联动收益输入、预估盈亏与 `TpSlSection` 的参考价仍按�
 - 明确解析出的 `default`、`dexAbstraction` 使用 `account-mode-unsupported`，保留“移动资金前请选择支持的账户模式”的限制说明。`default` 不能当成 Standard / `disabled`，也不能当成尚未收到数据。
 - `default` 是新账号的协议初始状态，页面级宿主会在入金后把它自动设为统一账户（[ADR 0041](adr/0041-automatic-unified-account-for-new-accounts.md)）。数值与可用性不变（权益与余额仍为 0，资金动作的 `available` 仍为假，下单可用性永远不是 success），只有呈现跟随宿主发布的状态：
   - `awaiting-funds`（资金快照完整、当前且确认为空）：看起来与普通空账号相同。下单按钮为「Deposit」，但下单可用性仍为 error，表单与提交照旧阻断；余额页签为“No balances found. Deposit funds to start trading.”及存款入口；提款/划转仍禁用，原因改为“New accounts are set to Unified account automatically after the first deposit.”；交易面板的账户模式显示统一账户，账户类型弹窗预选统一账户、选项与确认禁用并显示同一句说明。这里的空账号结论来自完整快照，不是来自模式本身。
+  - 双端[账户概要](account-overview.md)在 `awaiting-funds` 下还要单独核实当前身份的全 DEX 永续与现货快照完整、成功、新鲜，逐项精确为零、没有仓位，且默认与当前市场摘要不冲突。满足时仅显示「账户价值」、格式化的零和「暂无持仓」。任一条件失效就回到原有各端占位或指标。保留资金操作区和原权限，不给空账户虚构风险比率。
   - `pending`（已入金，自动设置仍可能发生，含宿主尚未发布状态的首帧）：被动加载。下单可用性为 loading，桌面余额页签为忙碌占位，移动余额页签为忙碌的待定状态，不显示“请选择账户模式”。
   - `manual`（Agent-only 会话、builder 地址、已有订单历史或读取失败、法律状态不允许、外部钱包尚未建立 Agent、尝试用尽或被交易所终局拒绝）：保留改动前的呈现与手动选择。桌面余额页签显示“请选择支持的账户模式”，手机余额页签保持静默的待定状态；弹窗预选统一账户，钱包会话可直接确认，Agent-only 会话仍禁用并显示需到桌面的原因。缓存摘要显示有余额而当前快照显示为空时也归入这一类，不会停在加载。
   - `dexAbstraction` 不受影响：始终是手动选择，不预选。

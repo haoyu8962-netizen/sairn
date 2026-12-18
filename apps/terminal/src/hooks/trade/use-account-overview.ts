@@ -1,6 +1,7 @@
 import { type AccountOverview, deriveAccountOverview } from "@/domain/trade/account-overview";
 import { useInfo } from "@/lib/hyperliquid";
 import { type AccountBalances, useSelectedDexBalances } from "./use-account-balances";
+import { useAccountModeSetupKind } from "./use-account-mode-setup";
 import { useDefaultAccountSnapshot } from "./use-default-account-snapshot";
 
 export type AccountOverviewState = AccountOverview & {
@@ -8,9 +9,10 @@ export type AccountOverviewState = AccountOverview & {
 };
 
 export function useAccountOverview(): AccountOverviewState {
-	const { collaterals, defaultBalances, isConnected, tokenUsdPrices, tokenUsdPriceStatus } =
+	const { address, collaterals, defaultBalances, isConnected, tokenUsdPrices, tokenUsdPriceStatus } =
 		useDefaultAccountSnapshot();
 	const selectedBalances = useSelectedDexBalances();
+	const accountModeSetup = useAccountModeSetupKind(selectedBalances.accountAbstraction, address);
 	const needsReserves = isConnected && selectedBalances.accountAbstraction === "portfolioMargin";
 	const reserves = useInfo("allBorrowLendReserveStates", undefined, {
 		enabled: needsReserves,
@@ -34,6 +36,7 @@ export function useAccountOverview(): AccountOverviewState {
 
 	return {
 		...deriveAccountOverview({
+			accountModeSetup,
 			collaterals,
 			defaultBalances,
 			isConnected,

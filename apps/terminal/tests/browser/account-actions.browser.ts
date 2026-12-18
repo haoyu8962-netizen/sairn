@@ -3,7 +3,7 @@ import { create } from "zustand";
 interface FixtureState {
 	connected: boolean;
 	ownerWallet: boolean;
-	mode: "disabled" | "unifiedAccount" | "portfolioMargin" | null;
+	mode: "default" | "disabled" | "unifiedAccount" | "portfolioMargin" | null;
 	ready: boolean;
 	sponsored: boolean;
 	geo: "allowed" | "restricted" | "unresolved";
@@ -47,7 +47,9 @@ export function useReconnectWallet() {
 
 export function useAccountOverview() {
 	const state = useAccountActionsFixture();
+	const showEmptyAccountSummary = state.connected && state.mode === "default" && state.ready;
 	return {
+		showEmptyAccountSummary,
 		accountAbstraction: state.mode,
 		accountEquityValue: "1403.71",
 		accountMode:
@@ -60,11 +62,11 @@ export function useAccountOverview() {
 						: "unavailable",
 		accountRisk: { progressPercent: "25.05", tone: "safe" },
 		crossLeverage: 5.01,
-		fundsActionsReady: state.ready,
+		fundsActionsReady: state.ready && state.mode !== "default",
 		maintenanceMarginRatio: "0.2505",
 		marginRatioReady: state.ready,
 		riskSummary: { unrealizedPnl: "-28.15", crossMaintenanceMarginUsed: "351.59" },
-		snapshotReady: state.ready,
+		snapshotReady: state.ready && state.mode !== "default",
 		status: "success",
 		unrealizedPnlTone: "negative",
 		usesSharedQuoteBalance: state.mode === "unifiedAccount" || state.mode === "portfolioMargin",

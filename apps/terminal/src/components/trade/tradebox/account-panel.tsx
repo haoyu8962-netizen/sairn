@@ -48,6 +48,7 @@ export function AccountPanel() {
 		maintenanceMarginRatio,
 		marginRatioReady,
 		riskSummary,
+		showEmptyAccountSummary,
 		snapshotReady: balanceSnapshotReady,
 		status: accountOverviewStatus,
 		unrealizedPnlTone,
@@ -298,28 +299,42 @@ export function AccountPanel() {
 						) : null}
 
 						<section aria-labelledby={overviewTitleId}>
-							<h3
-								id={overviewTitleId}
-								className="mb-1 text-2sm font-bold text-trading-panel-fg"
-								title={overviewLabels.accountMode}
-							>
-								{overviewLabels.summary}
-							</h3>
-							<InfoRowGroup className="divide-y-0 tracking-normal">
-								{summaryRows.map((row) => (
-									<InfoRow
-										key={row.key}
-										label={row.label}
-										value={row.value}
-										className="gap-2"
-										labelClassName="min-w-0 text-trading-panel-muted"
-										valueClassName={cn(
-											"shrink-0 whitespace-nowrap font-semibold text-trading-panel-fg tabular-nums",
-											row.valueClassName,
-										)}
-									/>
-								))}
-							</InfoRowGroup>
+							{showEmptyAccountSummary ? (
+								<div className="space-y-1 px-2">
+									<h3 id={overviewTitleId} className="text-2sm font-medium text-trading-panel-muted">
+										{overviewLabels.accountValue}
+									</h3>
+									<p className="text-xl font-semibold tracking-tight text-trading-panel-fg tabular-nums">
+										{formatUSD("0", { compact: false })}
+									</p>
+									<p className="text-xs text-trading-panel-muted">{overviewLabels.noOpenPositions}</p>
+								</div>
+							) : (
+								<>
+									<h3
+										id={overviewTitleId}
+										className="mb-1 text-2sm font-bold text-trading-panel-fg"
+										title={overviewLabels.accountMode}
+									>
+										{overviewLabels.summary}
+									</h3>
+									<InfoRowGroup className="divide-y-0 tracking-normal">
+										{summaryRows.map((row) => (
+											<InfoRow
+												key={row.key}
+												label={row.label}
+												value={row.value}
+												className="gap-2"
+												labelClassName="min-w-0 text-trading-panel-muted"
+												valueClassName={cn(
+													"shrink-0 whitespace-nowrap font-semibold text-trading-panel-fg tabular-nums",
+													row.valueClassName,
+												)}
+											/>
+										))}
+									</InfoRowGroup>
+								</>
+							)}
 						</section>
 					</div>
 				</div>

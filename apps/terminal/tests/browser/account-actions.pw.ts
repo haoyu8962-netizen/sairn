@@ -171,6 +171,48 @@ for (const width of [375, 393]) {
 	});
 }
 
+for (const width of [390, 1363, 1600]) {
+	test(`shows the confirmed new account value without changing funding controls at ${width}px`, async ({ page }) => {
+		await page.setViewportSize({ width, height: width === 390 ? 844 : 1330 });
+		await page.goto(`/account-actions.html${width === 390 ? "?surface=mobile" : ""}`);
+		await page.getByRole("button", { name: "Theme dark" }).click();
+		const summary = page.locator("section[aria-labelledby]");
+		await expect(summary.getByRole("progressbar")).toHaveCount(1);
+		const deposit = page.getByRole("button", { name: "Deposit", exact: true });
+		await page.evaluate(() => document.fonts.ready);
+		const before = await deposit.boundingBox();
+		const grid = await readGridGeometry(page);
+		await page.getByRole("button", { name: "New account" }).click();
+		await expect(summary.getByRole("heading")).toHaveText("Account Value");
+		await expect(summary.getByText("$0.00", { exact: true })).toBeVisible();
+		await expect(summary.getByText("No open positions", { exact: true })).toBeVisible();
+		await expect(summary.getByRole("progressbar")).toHaveCount(0);
+		await expect(deposit).toBeEnabled();
+		expect(await deposit.boundingBox()).toEqual(before);
+		await expect(page.getByRole("button", { name: "Withdraw", exact: true })).toBeDisabled();
+		await expect(page.getByRole("button", { name: "Perps / Spot", exact: true })).toBeDisabled();
+		await page.getByRole("button", { name: "Snapshot", exact: true }).click();
+		await expect(summary.getByRole("progressbar")).toHaveCount(1);
+		expect(await deposit.boundingBox()).toEqual(before);
+		await page.getByRole("button", { name: "Snapshot", exact: true }).click();
+		await expect(summary.getByText("No open positions", { exact: true })).toBeVisible();
+		await page.getByRole("button", { name: "العربية", exact: true }).click();
+		await expect(summary.getByText("لا توجد مراكز مفتوحة", { exact: true })).toBeVisible();
+		await summary.scrollIntoViewIfNeeded();
+		await expect(summary).toBeInViewport({ ratio: 0.99 });
+		await page.getByRole("button", { name: "中文" }).click();
+		await expect(summary.getByRole("heading")).toHaveText("账户价值");
+		await expect(summary.getByText("暂无持仓", { exact: true })).toBeVisible();
+		await expect.poll(() => readGridGeometry(page)).toEqual(grid);
+		expect(await summary.evaluate((node) => node.scrollWidth <= node.clientWidth)).toBe(true);
+		const overview = width === 390 ? summary : summary.locator("..");
+		await overview.screenshot({ path: test.info().outputPath(`new-account-${width}.png`) });
+		await page.getByRole("button", { name: "Unified", exact: true }).click();
+		await expect(summary.getByRole("heading")).toHaveText("统一账户概要");
+		await expect(summary.getByRole("progressbar")).toHaveCount(1);
+	});
+}
+
 async function waitForDialogTransition(page: Page) {
 	const dialog = page.getByRole("dialog");
 	let previous = "";
@@ -517,6 +559,81 @@ for (const viewport of [
 		}
 	});
 }
+
+for (const width of [320, 390, 608, 960, 1000, 1001, 1363]) {
+	test(`groups deposit methods and keeps the deposit shell centered at ${width}px`, async ({ page, browserName }) => {
+		await page.setViewportSize({ width, height: 852 });
+		await page.goto("/account-actions.html?surface=funds");
+		await page.getByRole("button", { name: "Theme dark", exact: true }).click();
+		await page.getByRole("button", { name: "Toggle card funding" }).click();
+		await page.getByRole("button", { name: "Open deposit" }).click();
+		const dialog = page.getByRole("dialog");
+		const transfer = dialog.locator('[data-deposit-method="transfer"]');
+		const fiat = dialog.locator('[data-deposit-method="fiat"]');
+		await expect(fiat).toBeVisible();
+		await page.evaluate(() => document.fonts.ready);
+		await waitForDialogTransition(page);
+		const expectedWidth = width > 1000 ? 448 : Math.min(608, width);
+		const box = await dialog.boundingBox();
+		expect(box?.width).toBe(expectedWidth);
+		expect(box?.x).toBeCloseTo((width - expectedWidth) / 2, 0);
+		const first = await transfer.boundingBox();
+		const last = await fiat.boundingBox();
+		if (!first || !last) throw new Error("Missing deposit methods");
+		expect(first.height).toBeGreaterThanOrEqual(66);
+		expect(first.y + first.height).toBeCloseTo(last.y);
+		expect(first.width).toBe(last.width);
+		await expect(transfer).toHaveCSS("border-top-width", "0px");
+		await expect(fiat).toHaveCSS("border-bottom-left-radius", "10px");
+		const divider = await fiat.evaluate((node) => {
+			const style = getComputedStyle(node, "::before");
+			return [style.height, style.insetInlineStart, style.insetInlineEnd, style.pointerEvents];
+		});
+		expect(divider).toEqual(["1px", "56px", "12px", "none"]);
+		await dialog.screenshot({ path: test.info().outputPath(`grouped-methods-${width}.png`) });
+		await transfer.focus();
+		// macOS WebKit skips native buttons on plain Tab with its default keyboard settings.
+		await page.keyboard.press(browserName === "webkit" && process.platform === "darwin" ? "Alt+Tab" : "Tab");
+		await expect(fiat).toBeFocused();
+		await expect(fiat).toHaveCSS("outline-style", "solid");
+		const close = dialog.getByRole("button", { name: "Close", exact: true });
+		const before = await close.boundingBox();
+		await transfer.click();
+		await expect(dialog.getByRole("button", { name: "Back", exact: true })).toBeVisible();
+		await waitForDialogTransition(page);
+		expect((await close.boundingBox())?.x).toBe(before?.x);
+	});
+}
+
+test.describe("deposit method touch targets", () => {
+	test.use({ hasTouch: true, isMobile: true, deviceScaleFactor: 2, viewport: { width: 390, height: 844 } });
+
+	test("routes taps on each side of the deposit divider to the intended method", async ({ page }) => {
+		await page.goto("/account-actions.html?surface=funds");
+		await page.getByRole("button", { name: "Toggle card funding" }).tap();
+		await page.getByRole("button", { name: "Open deposit" }).tap();
+		const dialog = page.getByRole("dialog");
+		const fiat = dialog.locator('[data-deposit-method="fiat"]');
+		const purchases = page.locator('output[aria-label="Fixture card purchases"]');
+		// A touch browser can snap a tap just above the divider to a hit-testable pseudo-element.
+		async function tapNearDivider(offset: number) {
+			await expect(fiat).toBeInViewport({ ratio: 1 });
+			await page.evaluate(() => document.fonts.ready);
+			await waitForDialogTransition(page);
+			const box = await fiat.boundingBox();
+			if (!box) throw new Error("Missing card funding method");
+			await page.touchscreen.tap(Math.round(box.x + box.width / 2), Math.round(box.y) + offset);
+		}
+
+		await tapNearDivider(-3);
+		await expect(dialog.getByRole("heading", { name: "Deposit USDC from Arbitrum" })).toBeVisible();
+		await expect(purchases).toHaveText("0");
+		await dialog.getByRole("button", { name: "Back", exact: true }).tap();
+		await tapNearDivider(3);
+		await expect(dialog).toHaveCount(0);
+		await expect(purchases).toHaveText("1");
+	});
+});
 
 for (const width of [375, 1363]) {
 	for (const theme of ["light", "dark"] as const) {
@@ -1387,6 +1504,54 @@ for (const theme of ["light", "dark"] as const) {
 }
 
 const ALL_LOCALES = ["en", "zh", "zh-TW", "ja", "ko", "vi", "id", "hi", "es", "pt", "fr", "tr", "ru", "ar"] as const;
+
+for (const width of [320, 390, 960, 1363]) {
+	test(`fits both deposit methods in all 14 languages at ${width}px`, async ({ page }) => {
+		await page.setViewportSize({ width, height: 852 });
+		await page.goto("/account-actions.html?surface=funds");
+		await page.getByRole("button", { name: "Theme dark", exact: true }).click();
+		await page.getByRole("button", { name: "Toggle card funding" }).click();
+		const dialog = page.getByRole("dialog");
+		for (const kind of ["embedded", "external"]) {
+			if (kind === "external") await page.getByRole("button", { name: "Toggle email" }).click();
+			await page.getByRole("button", { name: "Open deposit" }).click();
+			await waitForDialogTransition(page);
+			for (const locale of ALL_LOCALES) {
+				await page.evaluate(
+					(code) => (window as unknown as { loadFixtureLocale: (code: string) => Promise<void> }).loadFixtureLocale(code),
+					locale,
+				);
+				await expect(page.locator("html")).toHaveAttribute("lang", locale);
+				if (locale === "zh" && kind === "embedded") {
+					await expect(dialog.getByRole("heading", { name: "存款", level: 3, exact: true })).toBeVisible();
+					await dialog.screenshot({ path: test.info().outputPath(`deposit-zh-${width}.png`) });
+				}
+				const layout = await dialog.evaluate(async (node) => {
+					await document.fonts.ready;
+					const buttons = [...node.querySelectorAll<HTMLElement>("[data-deposit-method]")];
+					const [first, second] = buttons.map((button) => button.getBoundingClientRect());
+					const divider = getComputedStyle(buttons[1], "::before");
+					return {
+						overflow: [node, ...buttons, ...node.querySelectorAll("[data-deposit-method] span")].some(
+							(element) => element.scrollWidth > element.clientWidth + 1,
+						),
+						gap: second.top - first.bottom,
+						left: divider.left,
+						right: divider.right,
+					};
+				});
+				expect(layout, `${kind} ${locale}`).toEqual({
+					overflow: false,
+					gap: 0,
+					left: locale === "ar" ? "12px" : "56px",
+					right: locale === "ar" ? "56px" : "12px",
+				});
+			}
+			await page.keyboard.press("Escape");
+			await expect(dialog).toHaveCount(0);
+		}
+	});
+}
 
 for (const width of [320, 375]) {
 	test(`keeps the Bridge Continue button in place across every font-size step in all 14 languages at ${width}px`, async ({

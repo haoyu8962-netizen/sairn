@@ -5368,6 +5368,10 @@ msgstr "一致するボールトなし"
 msgid "No open orders."
 msgstr "未約定注文はありません。"
 
+#: src/hooks/trade/use-account-overview-labels.ts
+msgid "No open positions"
+msgstr "保有ポジションはありません"
+
 #: src/components/staking/domain/staking-action-feedback.ts
 #: src/components/vaults/vaults-page.tsx
 msgid "No operation was submitted."
