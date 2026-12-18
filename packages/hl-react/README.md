@@ -29,7 +29,7 @@ packages/hl-react/src/
 ├── clients.ts                     Cached client factories (per env, per wallet)
 ├── wallet.ts                      wagmi WalletClient → Hyperliquid AbstractWallet adapter
 ├── create-config.ts               config builder
-├── capabilities.ts · asset-id.ts  asset/market helpers
+├── capabilities.ts                market capability helpers
 ├── errors.ts · explorer.ts
 ├── hooks/
 │   ├── useClients.ts              composes info / subscription / trading / user clients

@@ -137,10 +137,6 @@ const MARKET = {
 };
 
 vi.mock("@/lib/hyperliquid", () => ({
-	parseAssetId: (assetId: number) => {
-		const adjusted = assetId - 100_000;
-		return { kind: "builderPerp", dexIndex: Math.floor(adjusted / 10_000), index: adjusted % 10_000 };
-	},
 	useExchange: (_method: string, options?: { executionGuard?: (params: OrderParams) => void }) => {
 		const executionGuard = options?.executionGuard;
 		return {

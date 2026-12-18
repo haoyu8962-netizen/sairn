@@ -25,6 +25,7 @@ on:
       - "apps/terminal/src/styles.css"
       - "apps/terminal/package.json"
       - "apps/terminal/tsconfig.json"
+      - "packages/hl-core/src/decimal.ts"
       - "packages/hl-react/src/types/markets.ts"
       - "packages/ui/src/globals.css"
       - "package.json"

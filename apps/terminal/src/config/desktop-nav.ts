@@ -1,5 +1,6 @@
 import type { MessageDescriptor } from "@lingui/core";
 import { msg } from "@lingui/core/macro";
+import { AGENTS_FEATURES } from "./agents-features";
 import { HYPERSCREENER_URL } from "./external-links";
 import { defaultLocale, locales } from "./i18n";
 
@@ -28,7 +29,23 @@ export const DESKTOP_NAV_ITEMS = [
 	{ id: "api-wallet", label: msg`API Wallet`, placement: "more", path: "/api-wallet" },
 ] as const satisfies readonly DesktopNavItemConfig[];
 
-export type DesktopNavItem = (typeof DESKTOP_NAV_ITEMS)[number];
+export const AGENTS_NAV_ITEM = {
+	id: "agents",
+	label: msg`AI Trading`,
+	placement: "more",
+	path: "/agents",
+	matchPrefix: true,
+} as const satisfies DesktopNavItemConfig;
+
+export type DesktopNavItem = (typeof DESKTOP_NAV_ITEMS)[number] | typeof AGENTS_NAV_ITEM;
+
+/** The desktop entries of this build: AI Trading joins More above API Wallet only while its gate is on. */
+export function getDesktopNavItems(agentsEnabled: boolean = AGENTS_FEATURES.enabled): readonly DesktopNavItem[] {
+	if (!agentsEnabled) return DESKTOP_NAV_ITEMS;
+	return DESKTOP_NAV_ITEMS.flatMap((item): DesktopNavItem[] =>
+		item.id === "api-wallet" ? [AGENTS_NAV_ITEM, item] : [item],
+	);
+}
 
 export const DESKTOP_NAV_LABELS = {
 	openNavigation: msg`Open navigation`,

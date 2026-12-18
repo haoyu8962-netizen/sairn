@@ -1,6 +1,6 @@
+import { DEFAULT_MARKET_ORDER_SLIPPAGE_PERCENT } from "@sairn/hl-core/trading-rules";
 import Big from "big.js";
 import { describe, expect, it } from "vitest";
-import { DEFAULT_MARKET_ORDER_SLIPPAGE_PERCENT } from "@/config/trade";
 import { deriveOrderEntry } from "@/domain/trade/order/derive";
 import {
 	assertEntryOrderExecutionAllowed,

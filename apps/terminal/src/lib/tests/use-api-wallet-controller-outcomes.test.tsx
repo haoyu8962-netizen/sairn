@@ -97,8 +97,8 @@ vi.mock("@sairn/ui", () => ({
 	ModalTitle: ({ children }: { children: ReactNode }) => <h2>{children}</h2>,
 }));
 vi.mock("@/hooks/use-mobile", () => ({ useIsMobile: () => false }));
-vi.mock("@/components/api-wallet/api-wallet-copy-button", () => ({
-	ApiWalletCopyButton: ({ value }: { value: string }) => <span data-copy={value} />,
+vi.mock("@/components/ui/copy-value-button", () => ({
+	CopyValueButton: ({ value }: { value: string }) => <span data-copy={value} />,
 }));
 
 function connectedSession(owner: string): WalletSessionFixture {

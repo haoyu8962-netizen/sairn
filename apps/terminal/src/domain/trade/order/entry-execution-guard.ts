@@ -1,4 +1,5 @@
 import type { OrderParameters, TwapOrderParameters } from "@nktkas/hyperliquid";
+import { isValidSizeDecimalsForAsset } from "@sairn/hl-core/rounding";
 import Big from "big.js";
 import {
 	MARKET_ORDER_SLIPPAGE_MAX_PERCENT,
@@ -8,7 +9,6 @@ import {
 } from "@/config/trade";
 import { isLiveMarkPriceReady, type MarkPriceStatus } from "@/domain/trade/market-price";
 import { isOpenInterestCapRestrictedOrderRequest } from "@/domain/trade/open-interest-cap";
-import { isValidSizeDecimalsForAsset } from "@/domain/trade/orders";
 import type { AssetAvailabilityStatus } from "./availability";
 
 import { getReduceOnlyCapacity } from "./reduce-only";

@@ -1,5 +1,7 @@
 import { i18n } from "@lingui/core";
 import { msg } from "@lingui/core/macro";
+import { AGENT_DRAFT_BRIDGE } from "@/components/agents/order-draft/agent-draft-bridge-impl";
+import { registerAgentDraftBridge } from "@/lib/agents/order-draft-bridge";
 import { MobileTradeOrderSplit } from "@/components/trade/mobile/mobile-trade-order-split";
 import { MobileTradeView } from "@/components/trade/mobile/mobile-trade-view";
 import { TradeFormFields } from "@/components/trade/tradebox/trade-form-fields";
@@ -26,17 +28,12 @@ import { messages as vi } from "@/locales/vi/messages.po";
 import { messages as chineseMessages } from "@/locales/zh/messages.po";
 import { messages as zhTW } from "@/locales/zh-TW/messages.po";
 import { useSetTheme, useTheme } from "@/stores/use-global-settings-store";
-import {
-	useLimitPrice,
-	useOrderEntryActions,
-	useOrderSide,
-	useOrderSize,
-	useOrderType,
-	useReduceOnly,
-	useSizeMode,
-} from "@/stores/use-order-entry-store";
+import { getOrderEntryFormSnapshot, getOrderFormFillSignature, getOrderFormGeneration, useLimitPrice, useOrderEntryActions, useOrderSide, useOrderSize, useOrderType, useReduceOnly, useSizeMode } from "@/stores/use-order-entry-store";
+import { type AgentDraftContext, getAgentDraft, setAgentDraft } from "@/stores/use-agent-draft-store";
+import { setFixtureAgentDraftLoadState } from "./agent-draft-loader.fixture";
 import { DesktopOrderEntryGrid } from "./desktop-order-entry-grid.fixture";
 import {
+	getFixtureState,
 	type FixtureMarginMode,
 	setFixtureState,
 	useFixtureState,
@@ -95,6 +92,29 @@ const catalogs = { en: messages, zh: chineseMessages, "zh-TW": zhTW, ja, ko, vi,
 const initialLocale = searchParams.get("locale") ?? "en";
 if (!Object.hasOwn(catalogs, initialLocale)) throw new Error(`Fixture has no catalog for ${initialLocale}`);
 
+let fixtureOrderActions: ReturnType<typeof useOrderEntryActions> | null = null;
+const AGENT_DRAFT_ID: `0x${string}` = "0x53410100aaaaaaaaaaaaaaaaaaaaaaaa";
+const FIXTURE_ACCOUNT = "0x0000000000000000000000000000000000000001";
+const FIXTURE_OTHER_ACCOUNT = "0x00000000000000000000000000000000000000a2";
+type FixtureAgentDraftPhase =
+	| "filled"
+	| "filled-check-failed"
+	| "filled-aged"
+	| "offered"
+	| "offered-aged"
+	| "account-mismatch"
+	| "check-failed"
+	| "submitted"
+	| "ended"
+	| "load-failed";
+let unregisterBridge: (() => void) | null = null;
+
+function getFixtureContextPhase(phase: Exclude<FixtureAgentDraftPhase, "load-failed">): AgentDraftContext["phase"] {
+	if (phase === "filled-check-failed" || phase === "filled-aged") return "filled";
+	if (phase === "offered-aged") return "offered";
+	return phase;
+}
+
 const ORDER_ENTRY_FONT_SPECS = ["400", "500", "600", "700"].map((weight) => `${weight} 13px "IBM Plex Sans Variable"`);
 
 /**
@@ -127,6 +147,137 @@ const orderEntryFixture = {
 	},
 	setMaxTradeSize(maxTradeSize: number) {
 		setFixtureState({ maxTradeSize });
+	},
+	/**
+	 * Shows one state of the AI draft hint row with the real bridge registered, as the draft host does. `filled`
+	 * fills the form first; `load-failed` unregisters the bridge and marks the draft code as failed to load.
+	 */
+	showAgentDraft(phase: FixtureAgentDraftPhase, tpSl: boolean) {
+		const actions = fixtureOrderActions;
+		if (!actions) throw new Error("Fixture actions are not ready");
+		unregisterBridge?.();
+		unregisterBridge = null;
+		setAgentDraft(null);
+		if (phase === "load-failed") {
+			setFixtureAgentDraftLoadState("failed");
+			return;
+		}
+		setFixtureAgentDraftLoadState("loaded");
+		unregisterBridge = registerAgentDraftBridge(AGENT_DRAFT_BRIDGE);
+		const fill = {
+			side: "buy" as const,
+			orderType: "limit" as const,
+			sizeMode: "base" as const,
+			size: "1",
+			limitPrice: "99",
+			tif: "Gtc" as const,
+			reduceOnly: false,
+			tpSlEnabled: tpSl,
+			tpPrice: tpSl ? "110" : "",
+			slPrice: tpSl ? "90" : "",
+		};
+		const filled = phase === "filled" || phase === "filled-check-failed" || phase === "filled-aged" || phase === "ended";
+		const aged = phase === "filled-aged" || phase === "offered-aged";
+		const contextPhase = getFixtureContextPhase(phase);
+		if (filled) actions.fillOrderForm(fill, "0123456789abcdef0123456789abcdef");
+		const now = Date.now();
+		const context: AgentDraftContext = {
+			id: AGENT_DRAFT_ID,
+			instance: "0123456789abcdef0123456789abcdef",
+			draftedAt: aged ? now - 12 * 60_000 : now,
+			expiresAt: now + 600_000,
+			network: "mainnet",
+			account: FIXTURE_ACCOUNT,
+			draftAccount: phase === "account-mismatch" ? FIXTURE_OTHER_ACCOUNT : null,
+			marketIdentity: null,
+			assetId: 0,
+			phase: contextPhase,
+			...(phase === "ended" && { endReason: "used" as const }),
+			idStatus: phase === "filled-check-failed" || phase === "check-failed" ? "failed" : "unused",
+			autoOpen: "done",
+			autoOpenGate: "never",
+			fill,
+			fillSignature: filled ? getOrderFormFillSignature() : null,
+			formGeneration: getOrderFormGeneration(),
+		};
+		setAgentDraft(context);
+	},
+	/**
+	 * Fills the form the way the draft host does and leaves the one-time automatic review to the surfaces: the
+	 * draft is filled, its ID unused and its automatic review ready, so whichever surface is on screen decides it.
+	 */
+	fillAgentDraftForReview(tpSl: boolean) {
+		const actions = fixtureOrderActions;
+		if (!actions) throw new Error("Fixture actions are not ready");
+		unregisterBridge?.();
+		setFixtureAgentDraftLoadState("loaded");
+		unregisterBridge = registerAgentDraftBridge(AGENT_DRAFT_BRIDGE);
+		const fill = {
+			side: "buy" as const,
+			orderType: "limit" as const,
+			sizeMode: "base" as const,
+			size: "1",
+			limitPrice: "99",
+			tif: "Gtc" as const,
+			reduceOnly: false,
+			tpSlEnabled: tpSl,
+			tpPrice: tpSl ? "110" : "",
+			slPrice: tpSl ? "90" : "",
+		};
+		actions.fillOrderForm(fill, "fedcba9876543210fedcba9876543210");
+		const now = Date.now();
+		setAgentDraft({
+			id: AGENT_DRAFT_ID,
+			instance: "fedcba9876543210fedcba9876543210",
+			draftedAt: now,
+			expiresAt: now + 600_000,
+			network: "mainnet",
+			account: FIXTURE_ACCOUNT,
+			draftAccount: null,
+			marketIdentity: null,
+			assetId: 0,
+			phase: "filled",
+			idStatus: "unused",
+			autoOpen: "pending",
+			autoOpenGate: "ready",
+			fill,
+			fillSignature: getOrderFormFillSignature(),
+			formGeneration: getOrderFormGeneration(),
+		});
+	},
+	/** The draft context, the form fields a draft fills, and what the submit path received. */
+	readAgentDraft() {
+		const draft = getAgentDraft();
+		const form = getOrderEntryFormSnapshot();
+		return {
+			draft: draft && { id: draft.id, instance: draft.instance, phase: draft.phase, autoOpen: draft.autoOpen },
+			formAtFill: draft !== null && draft.fillSignature === getOrderFormFillSignature(),
+			form: {
+				side: form.side,
+				orderType: form.orderType,
+				sizeMode: form.sizeMode,
+				size: form.size,
+				limitPrice: form.limitPrice,
+				tif: form.tif,
+				reduceOnly: form.reduceOnly,
+				tpSlEnabled: form.tpSlEnabled,
+				tpPrice: form.tpPrice,
+				slPrice: form.slPrice,
+			},
+			submissions: getFixtureState().submissions.map((input) => ({
+				clientOrderId: input.clientOrderId ?? null,
+				claimed: input.claimClientOrderId !== undefined,
+				side: input.side,
+				orderType: input.orderType,
+				size: input.sizeForOrder ?? String(input.sizeValue),
+			})),
+		};
+	},
+	hideAgentDraft() {
+		setAgentDraft(null);
+		unregisterBridge?.();
+		unregisterBridge = null;
+		setFixtureAgentDraftLoadState("idle");
 	},
 	labels() {
 		return {
@@ -172,6 +323,7 @@ function Fixture() {
 	const mobile = useIsMobile();
 	const state = useFixtureState();
 	const actions = useOrderEntryActions();
+	fixtureOrderActions = actions;
 	const orderType = useOrderType();
 	return (
 		<div className="flex h-svh flex-col bg-surface">

@@ -10,6 +10,9 @@ Sairn is a pnpm monorepo for a Hyperliquid trading terminal, its public website 
 |---|---|
 | [apps/terminal](apps/terminal/README.md) | Trading routes, wallet UX, dashboards, order drafts and application business rules |
 | [apps/website](apps/website/README.md) | Public website |
+| [apps/remote-mcp](apps/remote-mcp/README.md) | Stateless Lambda entry of the remote MCP address: shared edge header, path, method, size and deadline checks, log lines, and the bundle with its scan ([ADR 0068](docs/adr/0068-stateless-remote-mcp.md)); deploy tool in [deploy/remote-mcp](deploy/remote-mcp/README.md) |
+| [packages/hl-core](packages/hl-core/README.md) | Pure Hyperliquid protocol rules shared by the terminal and the AI tools: asset IDs, decimals, rounding, trading limits, spot display names, market IDs, draft order IDs, the confirmation link and draft checks (no React, DOM or SDK; [ADR 0065](docs/adr/0065-agents-entry-and-confirm-link.md)) |
+| [packages/sairn-agent](packages/sairn-agent/README.md) | The read-and-draft MCP tools of Sairn for Agents over Hyperliquid's public `/info`: market, quote, candle, account, history and order-status reads and `draft_order` confirmation links; protocol only, no signing (the calling entry owns path, method, `Origin` and secret) |
 | [packages/hl-react](packages/hl-react/README.md) | Hyperliquid clients, query/subscription hooks, signing and transport lifecycle |
 | [packages/ui](packages/ui/README.md) | Shared accessible primitives, variants and design tokens |
 | [packages/hyperliquid-api](packages/hyperliquid-api/SKILL.md) | Agent reference skill; not an application runtime dependency |

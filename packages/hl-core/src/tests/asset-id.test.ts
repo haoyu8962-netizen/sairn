@@ -1,3 +1,4 @@
+import { describe, expect, it } from "vitest";
 import {
 	calculateOutcomeAssetId,
 	getAssetIdKind,
@@ -7,8 +8,7 @@ import {
 	OUTCOME_ASSET_ID_OFFSET,
 	parseAssetId,
 	parseOutcomeCoin,
-} from "@sairn/hl-react";
-import { describe, expect, it } from "vitest";
+} from "../asset-id.ts";
 
 describe("Hyperliquid outcome asset IDs", () => {
 	it("derives the official outcome encoding and action asset ID", () => {

@@ -5,6 +5,7 @@ import { Link, type RegisteredRouter, useLocation, useRouter, type ValidateLinkO
 import { type MouseEvent, useEffect, useRef, useState } from "react";
 import { BrandLogo } from "@/components/brand/brand-logo";
 import { TOUCH_PRESS_CLASS, TOUCH_PRESS_FADE_CLASS } from "@/components/ui/touch-press";
+import { AGENTS_FEATURES } from "@/config/agents-features";
 import { BRAND_NAME } from "@/config/brand";
 import { DESKTOP_NAV_LABELS } from "@/config/desktop-nav";
 import { HYPERSCREENER_URL, isTradeRoutePath } from "@/config/nav";
@@ -38,6 +39,7 @@ export function MobileNavDrawer() {
 	const tradeHomePath = useTradeHomePath();
 	const tradeActive = isTradeRoutePath(pathname);
 	const vaultsActive = pathname === "/vaults" || pathname.startsWith("/vaults/");
+	const agentsActive = pathname === "/agents" || pathname.startsWith("/agents/");
 	const showsDepositEntry = hasWalletAccess || sessionMode === "agent-only" || depositAvailability.path === "sponsored";
 	const canOpenDeposit = pendingModal === null && depositAvailability.available;
 
@@ -262,6 +264,15 @@ export function MobileNavDrawer() {
 						>
 							<Trans>Statistics</Trans>
 						</a>
+						{AGENTS_FEATURES.enabled && (
+							<Link
+								{...navigationLinkProps({ to: "/agents" })}
+								aria-current={agentsActive ? "page" : undefined}
+								className={getNavLinkClass(agentsActive)}
+							>
+								<Trans>AI Trading</Trans>
+							</Link>
+						)}
 						<Link
 							{...navigationLinkProps({ to: "/api-wallet" })}
 							aria-current={pathname === "/api-wallet" ? "page" : undefined}

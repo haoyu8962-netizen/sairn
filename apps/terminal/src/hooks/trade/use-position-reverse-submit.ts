@@ -1,5 +1,6 @@
 import { msg } from "@lingui/core/macro";
 import { useLingui } from "@lingui/react/macro";
+import { parseAssetId } from "@sairn/hl-core/asset-id";
 import {
 	assertExchangeSigningDeadline,
 	startExchangeActionDeadline,
@@ -17,7 +18,6 @@ import { useGeoRestriction } from "@/hooks/use-geo-restriction";
 import { useNumberFormat } from "@/lib/format";
 import {
 	type ExchangeParams,
-	parseAssetId,
 	type SubEvent,
 	type SubscriptionStatus,
 	type UnifiedMarket,

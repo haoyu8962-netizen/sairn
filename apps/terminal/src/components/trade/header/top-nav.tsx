@@ -6,7 +6,7 @@ import { Suspense } from "react";
 import { BrandLogo } from "@/components/brand/brand-logo";
 import { depositModalIntentProps } from "@/components/trade/components/deposit-modal-intent";
 import { BRAND_NAME } from "@/config/brand";
-import { DESKTOP_NAV_ITEMS, DESKTOP_NAV_LABELS } from "@/config/desktop-nav";
+import { DESKTOP_NAV_LABELS, getDesktopNavItems } from "@/config/desktop-nav";
 import {
 	APP_BAR_BUTTON_HEIGHT_CLASS,
 	DESKTOP_NAV_COMPACT_MEDIA_QUERY,
@@ -125,7 +125,7 @@ export function TopNav({ mode = "default" }: Props) {
 							{item.label}
 						</Link>
 					);
-				const entry = DESKTOP_NAV_ITEMS.find((candidate) => candidate.id === item.id);
+				const entry = getDesktopNavItems().find((candidate) => candidate.id === item.id);
 				const destination = entry && "path" in entry ? entry.path : undefined;
 				if (!destination) return null;
 				return (

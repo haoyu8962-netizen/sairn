@@ -10,7 +10,8 @@ import {
 import type { AssetAvailabilityStatus } from "@/domain/trade/order/availability";
 import { LocalizedActionError } from "@/lib/errors/localized-action-error";
 import { type ExchangeParams, getMarketCapabilities, useExchange, useUserPositions } from "@/lib/hyperliquid";
-import { getMarginModeFromLeverage, type MarginMode } from "@/lib/trade/margin-mode";
+import { beginLeverageChange, type LeverageChangeHandle } from "@/lib/trade/leverage-change-tracker";
+import { getMarginModeFromLeverage, type MarginMode, readExactMarginSettings } from "@/lib/trade/margin-mode";
 import { toNumber } from "@/lib/trade/numbers";
 import { useGlobalSettingsActions, useMarginMode, useNetwork } from "@/stores/use-global-settings-store";
 import { useActiveAssetData } from "./use-active-asset-data";
@@ -148,6 +149,14 @@ interface UseAssetLeverageReturn {
 	updateError: Error | null;
 	subscriptionStatus: AssetAvailabilityStatus;
 	subscriptionReceivedAt: number | undefined;
+	/** The exchange's own settings from the subscription, without local drafts, commits or fallbacks. */
+	onChainLeverageSettings: {
+		changeKey: string;
+		accountAddress: string | undefined;
+		assetId: number | undefined;
+		leverage: number | null;
+		marginMode: MarginMode | null;
+	};
 	marginMode: MarginMode;
 	hasPosition: boolean;
 	positionStateReady: boolean;
@@ -211,6 +220,7 @@ export function useAssetLeverage(layout: "desktop" | "mobile" = "desktop"): UseA
 	const operationTypeRef = useRef<OperationType>(null);
 	const executionIntentRef = useRef<LeverageExecutionIntent | null>(null);
 	const requestInFlightRef = useRef(false);
+	const leverageChangeRef = useRef<LeverageChangeHandle | null>(null);
 	const [pendingLeverageState, setPendingLeverageState] = useState<PendingLeverageState | null>(null);
 	const [committedLeverageSettingsState, setCommittedLeverageSettingsState] =
 		useState<CommittedLeverageSettings | null>(null);
@@ -330,7 +340,23 @@ export function useAssetLeverage(layout: "desktop" | "mobile" = "desktop"): UseA
 				...leverageExecutionStateRef.current,
 				intent: executionIntentRef.current,
 			}),
+		onRequestStart: () => leverageChangeRef.current?.markSent(),
 	});
+
+	const sendLeverageUpdate = useCallback(
+		async (params: { asset: number; isCross: boolean; leverage: number }) => {
+			const change = beginLeverageChange(transactionIdentity);
+			leverageChangeRef.current = change;
+			try {
+				await updateLeverage(params);
+				change.succeed();
+			} catch (error) {
+				change.fail(error);
+				throw error;
+			}
+		},
+		[transactionIdentity, updateLeverage],
+	);
 
 	const displayLeverage = pendingLeverage ?? effectiveLeverage;
 	const isDirty = pendingLeverage !== null;
@@ -432,7 +458,7 @@ export function useAssetLeverage(layout: "desktop" | "mobile" = "desktop"): UseA
 		const requestIdentity = transactionIdentity;
 		requestInFlightRef.current = true;
 		try {
-			await updateLeverage({
+			await sendLeverageUpdate({
 				asset: assetId,
 				isCross: marginMode === "cross",
 				leverage: pendingLeverage,
@@ -475,7 +501,7 @@ export function useAssetLeverage(layout: "desktop" | "mobile" = "desktop"): UseA
 		const requestIdentity = transactionIdentity;
 		requestInFlightRef.current = true;
 		try {
-			await updateLeverage({
+			await sendLeverageUpdate({
 				asset: assetId,
 				isCross: mode === "cross",
 				leverage: effectiveLeverage,
@@ -531,7 +557,7 @@ export function useAssetLeverage(layout: "desktop" | "mobile" = "desktop"): UseA
 			const requestIdentity = transactionIdentity;
 			requestInFlightRef.current = true;
 			try {
-				await updateLeverage({
+				await sendLeverageUpdate({
 					asset: assetId,
 					isCross: mode === "cross",
 					leverage: clamped,
@@ -563,8 +589,8 @@ export function useAssetLeverage(layout: "desktop" | "mobile" = "desktop"): UseA
 			maxLeverage,
 			positionStateReady,
 			setStoredMarginMode,
+			sendLeverageUpdate,
 			transactionIdentity,
-			updateLeverage,
 		],
 	);
 
@@ -614,6 +640,12 @@ export function useAssetLeverage(layout: "desktop" | "mobile" = "desktop"): UseA
 		updateError,
 		subscriptionStatus,
 		subscriptionReceivedAt,
+		onChainLeverageSettings: {
+			changeKey: transactionIdentity,
+			accountAddress,
+			assetId,
+			...readExactMarginSettings(currentActiveAssetData?.leverage),
+		},
 		marginMode,
 		hasPosition,
 		positionStateReady,

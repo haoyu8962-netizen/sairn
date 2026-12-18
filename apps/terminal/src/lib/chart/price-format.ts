@@ -1,5 +1,5 @@
+import { HL_PRICE_MAX_SIG_FIGS } from "@sairn/hl-core/trading-rules";
 import Big from "big.js";
-import { HL_PRICE_MAX_SIG_FIGS } from "@/config/trade";
 import { szDecimalsToPriceDecimals } from "@/lib/format";
 import { type Numeric, toBig } from "@/lib/trade/numbers";
 

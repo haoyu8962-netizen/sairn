@@ -1,5 +1,5 @@
 import { msg } from "@lingui/core/macro";
-import { ORDER_MIN_NOTIONAL_USD } from "@/config/trade";
+import { ORDER_MIN_NOTIONAL_USD } from "@sairn/hl-core/trading-rules";
 import { createValidator, type Validator } from "../types";
 
 export interface SpotInputContext {

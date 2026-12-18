@@ -61,6 +61,10 @@ msgstr "{age}일"
 msgid "{BRAND_NAME} invitation link"
 msgstr "{BRAND_NAME} 초대 링크"
 
+#: src/components/agents/agents-order-view.tsx
+msgid "{BRAND_NAME} now"
+msgstr "현재 {BRAND_NAME}"
+
 #: src/components/trade/positions/position-reverse-confirmation-modal.tsx
 msgid "{currentDirectionLabel} to {targetDirectionLabel}"
 msgstr "{currentDirectionLabel}에서 {targetDirectionLabel}(으)로"
@@ -291,6 +295,10 @@ msgstr "새 위임은 이 검증인에게 1일간 잠금 처리됩니다. 리워
 msgid "A new exact history event matches this request. Open the related page to verify fresh account state; the record remains locked until both checks pass."
 msgstr "이 요청과 정확히 일치하는 새 내역 이벤트가 있습니다. 관련 페이지를 열어 최신 계정 상태를 확인하세요. 두 가지 확인이 모두 통과할 때까지 기록은 잠금 상태로 유지됩니다."
 
+#: src/lib/agents/agent-draft-end-reason.ts
+msgid "A newer order link was opened, so this AI draft no longer applies. Clear the form before you place an order."
+msgstr "더 새로운 주문 링크가 열려 이 AI 초안은 더 이상 쓸 수 없습니다. 주문하기 전에 양식을 지우세요."
+
 #: src/components/trade/positions/positions-tab.tsx
 msgid "A position may be liquidated when the mark price reaches its liquidation price."
 msgstr "마크 가격이 청산가에 도달하면 포지션이 강제청산될 수 있습니다."
@@ -482,6 +490,7 @@ msgstr "계정 단위 에이전트 승인"
 #: src/components/staking/staking-view.tsx
 #: src/components/trade/positions/account-transfers-tab.tsx
 #: src/domain/trade/order-confirmation.ts
+#: src/domain/trade/order-confirmation.ts
 #: src/hooks/trade/use-account-ledger-csv.ts
 msgid "Action"
 msgstr "작업"
@@ -569,7 +578,7 @@ msgstr "{displayName} TP/SL 추가"
 msgid "Adding margin lowers effective leverage and moves the liquidation price farther away."
 msgstr "증거금을 추가하면 실효 레버리지가 낮아지고 청산가가 더 멀어집니다."
 
-#: src/components/api-wallet/api-wallet-copy-button.tsx
+#: src/components/ui/copy-value-button.tsx
 msgid "Address copied"
 msgstr "주소 복사됨"
 
@@ -625,6 +634,31 @@ msgstr "에이전트/API 지갑 주소로는 CCTP 입금을 받을 수 없습니
 #: src/components/trade/chart/token-selector-content.tsx
 msgid "AI"
 msgstr "AI"
+
+#: src/components/agents/order-draft/agent-draft-hint.tsx
+#: src/domain/trade/order-confirmation.ts
+msgid "AI draft"
+msgstr "AI 초안"
+
+#: src/components/agents/order-draft/agent-draft-hint.tsx
+msgid "AI draft from {ageMinutes} min ago. Check the prices."
+msgstr "{ageMinutes}분 전에 작성된 AI 초안입니다. 가격을 확인하세요."
+
+#: src/components/agents/order-draft/agent-draft-hint.tsx
+msgid "AI draft sent. Copy the account and draft ID for your AI."
+msgstr "AI 초안을 보냈습니다. 계정과 초안 ID를 복사해 AI에 전달하세요."
+
+#: src/components/agents/agents-order-view.tsx
+#: src/components/agents/order-draft/agent-draft-host.tsx
+msgid "AI drafts don't support this market yet. You can still place the order yourself."
+msgstr "AI 초안은 아직 이 마켓을 지원하지 않습니다. 직접 주문할 수는 있습니다."
+
+#: src/components/agents/agents-unavailable-view.tsx
+#: src/components/agents/agents-view.tsx
+#: src/components/trade/mobile/mobile-nav-drawer.tsx
+#: src/config/desktop-nav.ts
+msgid "AI Trading"
+msgstr "AI 트레이딩"
 
 #: src/components/trade/chart/token-selector-content.tsx
 #: src/components/trade/chart/token-selector-content.tsx
@@ -767,6 +801,18 @@ msgstr "계정 평가액이 ${accountValueLimit} 미만이고 전체 기간 거�
 #: src/components/leaderboard/leaderboard-view.tsx
 #~ msgid "An account is excluded only when both its account value is below $100,000 and its all-time volume is below $10,000,000. ROI is the value reported by the current official-app data source. Vault accounts are excluded using the network-matched vault dataset. A reviewed protocol and treasury address policy is not available, so this ranking does not claim exact parity with Hyperliquid's official leaderboard."
 #~ msgstr "계정 평가액이 $100,000 미만이고 전체 기간 거래량이 $10,000,000 미만인 경우에만 해당 계정이 제외됩니다. ROI는 현재 공식 앱 데이터 소스에서 보고하는 값입니다. 볼트 계정은 네트워크가 일치하는 볼트 데이터셋을 사용하여 제외됩니다. 검토된 프로토콜 및 트레저리 주소 정책이 없으므로 이 순위는 Hyperliquid 공식 리더보드와 정확히 일치함을 보장하지 않습니다."
+
+#: src/components/agents/agents-view.tsx
+msgid "An address's balances, positions and history are public on chain anyway. But once you tell your AI, that AI company knows the address is yours. {BRAND_NAME} never shares your address for you."
+msgstr "주소의 잔고, 포지션, 내역은 원래 온체인에 공개되어 있습니다. 하지만 AI에게 알려주면 그 AI 회사는 그 주소가 당신의 것임을 알게 됩니다. {BRAND_NAME}은(는) 당신 대신 주소를 넘기지 않습니다."
+
+#: src/lib/agents/agent-draft-submit.ts
+msgid "An AI draft can't be sent as a TWAP or Scale order. Switch back to its order type, or clear the form to place this order yourself."
+msgstr "AI 초안은 TWAP 또는 스케일 주문으로 보낼 수 없습니다. 원래 주문 유형으로 되돌리거나, 양식을 지우고 직접 주문하세요."
+
+#: src/components/agents/agents-client-setup.tsx
+msgid "An AI like this can run programs on your computer and may control your browser. Confirm orders on your phone, and don't turn on Stay Connected for your everyday account on this computer."
+msgstr "이런 AI는 컴퓨터에서 프로그램을 실행할 수 있고 브라우저를 조작할 수도 있습니다. 주문은 휴대폰에서 확인하고, 이 컴퓨터에서는 일상 계정에 '연결 유지'를 켜지 마세요."
 
 #: src/components/api-wallet/api-wallet-view.tsx
 msgid "An approved API wallet can sign delegated L1 actions such as placing and cancelling orders and adjusting leverage or margin mode. Approval is not scoped per action. Master-only actions, including external withdrawals, still require the master wallet."
@@ -920,6 +966,10 @@ msgstr "필요 시 포지션 종료"
 #: src/components/trade/orderbook/orderbook-row.tsx
 msgid "Ask"
 msgstr "매도 호가"
+
+#: src/config/agents.ts
+msgid "Ask your AI for the BTC price to check the connection."
+msgstr "AI에게 BTC 가격을 물어 연결을 확인하세요."
 
 #: src/components/earn/earn-action-modal.tsx
 #: src/components/earn/earn-view.tsx
@@ -1125,6 +1175,10 @@ msgstr "잔고 데이터를 사용할 수 없습니다. 연결이 복구된 후 
 msgid "Balances"
 msgstr "잔고"
 
+#: src/components/agents/agents-view.tsx
+msgid "Balances, positions and trades of every Hyperliquid address are public. The connection address needs no account. What your AI can see also depends on the permissions and settings you give it."
+msgstr "모든 Hyperliquid 주소의 잔고, 포지션, 체결 내역은 공개되어 있습니다. 연결 주소에는 계정이 필요 없습니다. AI가 무엇을 볼 수 있는지는 AI에 준 권한과 설정에 따라서도 달라집니다."
+
 #: src/components/trade/mobile/mobile-book-view.tsx
 #: src/components/trade/orderbook/orderbook-row.tsx
 msgid "Bid"
@@ -1248,6 +1302,10 @@ msgstr "롱 매수"
 msgid "Buy USDC with a card"
 msgstr "카드로 USDC 구매"
 
+#: src/components/agents/agents-view.tsx
+msgid "By default your AI can only look up public market data and draft orders. To let it see your positions, tell it your account address."
+msgstr "기본적으로 AI는 공개 시장 데이터 조회와 주문 초안 작성만 할 수 있습니다. 포지션을 보여주려면 계정 주소를 알려주세요."
+
 #: src/components/trade/positions/position-tpsl-modal.tsx
 msgid "By default, TP/SL applies to the whole position and submits a market order when mark price reaches the trigger. Configure an amount to keep a fixed size, or select limit execution to submit at your limit price."
 msgstr "기본적으로 TP/SL은 전체 포지션에 적용되며 마크 가격이 트리거 가격에 도달하면 시장가 주문을 제출합니다. 고정 수량을 유지하려면 수량을 설정하고, 지정가로 제출하려면 지정가 체결을 선택하세요."
@@ -1263,6 +1321,10 @@ msgstr "카메라 접근에 실패했습니다. 카메라 권한을 허용하고
 #: src/components/trade/components/mobile-agent-qr-scanner.tsx
 msgid "Camera preview for desktop wallet QR"
 msgstr "데스크톱 지갑 QR 카메라 미리보기"
+
+#: src/components/agents/agents-view.tsx
+msgid "Can my AI place orders by itself?"
+msgstr "AI가 스스로 주문할 수 있나요?"
 
 #: src/components/api-wallet/api-wallet-action-modal.tsx
 #: src/components/referrals/referral-action-modal.tsx
@@ -1581,6 +1643,16 @@ msgstr "수령"
 msgid "Classification unavailable"
 msgstr "분류 불가"
 
+#: src/components/agents/order-draft/agent-draft-hint.tsx
+#: src/components/agents/order-draft/agent-draft-hint.tsx
+#: src/components/agents/order-draft/agent-draft-hint.tsx
+#: src/components/agents/order-draft/agent-draft-hint.tsx
+#: src/components/agents/order-draft/agent-draft-hint.tsx
+#: src/components/agents/order-draft/agent-draft-hint.tsx
+#: src/components/agents/order-draft/agent-draft-slot.tsx
+msgid "Clear"
+msgstr "지우기"
+
 #: src/components/funds-action/funds-action-recovery-host.tsx
 msgid "Clear record"
 msgstr "기록 삭제"
@@ -1851,6 +1923,10 @@ msgstr "모두 접기"
 msgid "Collapse market details"
 msgstr "마켓 상세 접기"
 
+#: src/components/agents/agents-client-setup.tsx
+msgid "Command"
+msgstr "명령어"
+
 #: src/components/staking/staking-view.tsx
 msgid "Commission"
 msgstr "수수료율"
@@ -2036,6 +2112,10 @@ msgstr "지갑 연결"
 msgid "Connect wallet to view positions"
 msgstr "포지션을 보려면 지갑을 연결하세요"
 
+#: src/components/agents/agents-view.tsx
+msgid "Connect your AI"
+msgstr "AI 연결하기"
+
 #: src/components/staking/staking-view.tsx
 msgid "Connect your master wallet"
 msgstr "마스터 지갑 연결"
@@ -2104,6 +2184,14 @@ msgstr "연결됨"
 msgid "Connecting"
 msgstr "연결 중"
 
+#: src/components/agents/agents-view.tsx
+msgid "Connecting doesn't install a background program on your computer. Turning it off doesn't affect orders already on the exchange."
+msgstr "연결해도 컴퓨터에 백그라운드 프로그램이 설치되지 않습니다. 컴퓨터를 꺼도 이미 거래소에 있는 주문에는 영향이 없습니다."
+
+#: src/components/agents/agents-view.tsx
+msgid "Connecting your AI is free. Orders you confirm pay the usual Hyperliquid fees and the same {BRAND_NAME} builder fee as orders you place yourself."
+msgstr "AI 연결은 무료입니다. 확인한 주문에는 평소와 같은 Hyperliquid 수수료와, 직접 주문할 때와 같은 {BRAND_NAME} 빌더 수수료가 붙습니다."
+
 #: src/components/trade/components/establish-connection-modal.tsx
 #: src/components/trade/components/wallet-modal.tsx
 #: src/components/trade/header/user-menu-modal-boundary.tsx
@@ -2111,6 +2199,10 @@ msgstr "연결 중"
 #: src/components/trade/header/user-menu.tsx
 msgid "Connecting..."
 msgstr "연결 중..."
+
+#: src/components/agents/agents-client-setup.tsx
+msgid "Connection address"
+msgstr "연결 주소"
 
 #: src/components/trade/components/establish-connection-modal.tsx
 #: src/components/trade/layout/terminal-boot-error.tsx
@@ -2133,11 +2225,11 @@ msgstr "계속 진행하면 이 검증된 공개 작업이 공유 자금 작업 
 msgid "Contract"
 msgstr "컨트랙트"
 
-#: src/components/api-wallet/api-wallet-copy-button.tsx
 #: src/components/trade/market-overview.tsx
 #: src/components/trade/mobile/mobile-market-bar.tsx
 #: src/components/trade/positions/position-pnl-share-modal.tsx
 #: src/components/trade/tradebox/deposit/funding-address-card.tsx
+#: src/components/ui/copy-value-button.tsx
 msgid "Copied"
 msgstr "복사됨"
 
@@ -2149,8 +2241,9 @@ msgstr "클립보드에 복사되었습니다"
 msgid "Copied!"
 msgstr "복사됨!"
 
-#: src/components/api-wallet/api-wallet-copy-button.tsx
+#: src/components/agents/order-draft/agent-draft-hint.tsx
 #: src/components/trade/components/global-settings-modal.tsx
+#: src/components/ui/copy-value-button.tsx
 msgid "Copy"
 msgstr "복사"
 
@@ -2159,7 +2252,7 @@ msgstr "복사"
 msgid "Copy a link that opens the {0} market"
 msgstr "{0} 마켓을 여는 링크 복사"
 
-#: src/components/api-wallet/api-wallet-copy-button.tsx
+#: src/components/ui/copy-value-button.tsx
 msgid "Copy address"
 msgstr "주소 복사"
 
@@ -2215,6 +2308,27 @@ msgstr "지갑 내보내기를 열 수 없습니다. 시스템 브라우저에�
 #: src/components/trade/components/wallet-modal.tsx
 msgid "Could not start app installation. Use your browser menu to install, or go back to connect."
 msgstr "앱 설치를 시작하지 못했습니다. 브라우저 메뉴에서 설치하거나 뒤로 돌아가 연결하세요."
+
+#: src/components/agents/order-draft/agent-draft-hint.tsx
+#: src/components/agents/order-draft/agent-draft-hint.tsx
+msgid "Couldn't check whether this AI draft was already submitted."
+msgstr "이 AI 초안이 이미 제출되었는지 확인하지 못했습니다."
+
+#: src/lib/agents/agent-draft-submit.ts
+msgid "Couldn't check whether this AI draft was already submitted. Use Retry next to the order button."
+msgstr "이 AI 초안이 이미 제출되었는지 확인하지 못했습니다. 주문 버튼 옆의 다시 시도를 누르세요."
+
+#: src/lib/trade/order-submission-feedback.ts
+msgid "Couldn't check with the exchange whether this AI draft was already submitted, so nothing was sent. Try again."
+msgstr "이 AI 초안이 이미 제출되었는지 거래소에서 확인하지 못해 아무것도 보내지 않았습니다. 다시 시도하세요."
+
+#: src/components/agents/order-draft/agent-draft-slot.tsx
+msgid "Couldn't load the AI draft. You can still place orders yourself."
+msgstr "AI 초안을 불러오지 못했습니다. 직접 주문할 수는 있습니다."
+
+#: src/components/agents/agents-order-view.tsx
+msgid "Couldn't load the market list. Check your connection and try again."
+msgstr "마켓 목록을 불러오지 못했습니다. 연결을 확인하고 다시 시도하세요."
 
 #: src/components/referrals/referral-action-modal.tsx
 msgid "Create a code after Hyperliquid confirms your eligibility. It cannot be changed from this page later."
@@ -2681,6 +2795,7 @@ msgstr "연결 해제됨"
 msgid "Disconnecting requires Web Locks support. Update your browser and try again."
 msgstr "연결을 해제하려면 Web Locks 지원이 필요합니다. 브라우저를 업데이트한 후 다시 시도하세요."
 
+#: src/components/agents/order-draft/agent-draft-hint.tsx
 #: src/components/trade/mobile/offline-banner.tsx
 #: src/components/trade/tradebox/order-toast.tsx
 #: src/components/trade/tradebox/privy-fiat-funding-notice-card.tsx
@@ -2708,6 +2823,10 @@ msgstr "마크가와의 거리"
 #: src/components/trade/positions/orders-tab.tsx
 msgid "Distance to mark {markDistanceLabel}"
 msgstr "마크가와의 거리 {markDistanceLabel}"
+
+#: src/components/agents/agents-view.tsx
+msgid "Do I need to code?"
+msgstr "코딩을 할 줄 알아야 하나요?"
 
 #: src/components/staking/staking-action-modal.tsx
 msgid "Do not submit again while Hyperliquid history is checked."
@@ -2760,6 +2879,10 @@ msgstr "지금 자격 증명을 다운로드하여 안전한 저장소로 옮기
 #: src/components/api-wallet/api-wallet-credential-box.tsx
 msgid "Downloaded"
 msgstr "다운로드됨"
+
+#: src/components/agents/agents-view.tsx
+msgid "Draft a limit order to buy {draftAmount} USDC of BTC spot, {draftOffset} below the current price."
+msgstr "BTC 현물을 {draftAmount} USDC어치, 현재가보다 {draftOffset} 낮은 지정가로 사는 주문 초안을 만들어 줘."
 
 #: src/components/trade/tradebox/margin-mode-modal.tsx
 msgid "Each position uses only its allocated margin. If the margin ratio reaches 100%, the position is liquidated. Margin can be added or removed individually."
@@ -3329,6 +3452,10 @@ msgstr "조회 시각: {fetchedLabel}"
 msgid "Fill History"
 msgstr "체결 내역"
 
+#: src/components/agents/order-draft/agent-draft-hint.tsx
+msgid "Fill in"
+msgstr "채우기"
+
 #: src/components/trade/tradebox/bridge/executing-screen.tsx
 #: src/components/trade/tradebox/bridge/success-screen.tsx
 msgid "Fill status"
@@ -3615,6 +3742,10 @@ msgstr "제네시스 분배"
 msgid "Go to Trade"
 msgstr "거래로 이동"
 
+#: src/components/agents/agents-order-view.tsx
+msgid "Go to trading"
+msgstr "거래로 이동"
+
 #: src/components/pages/not-found-page.tsx
 #: src/components/pages/not-found-page.tsx
 msgid "Go to trading terminal"
@@ -3696,6 +3827,10 @@ msgstr "롱이 숏에게 지급하는 시간당 비율입니다(음수인 경우
 #: src/components/trade/tradebox/trade-form-twap.tsx
 msgid "Hours must be 0-{TWAP_HOURS_MAX}"
 msgstr "시간은 0-{TWAP_HOURS_MAX} 사이여야 합니다"
+
+#: src/components/agents/agents-view.tsx
+msgid "How far are my positions from liquidation?"
+msgstr "내 포지션은 청산까지 얼마나 남았어?"
 
 #: src/components/referrals/referral-rewards-card.tsx
 msgid "How Hyperliquid referrals work"
@@ -3812,6 +3947,14 @@ msgstr "결제를 완료한 경우, 결제 대행사가 구매를 완료하면 A
 msgid "If you were charged, check the payment provider's email before trying again."
 msgstr "결제가 청구된 경우 다시 시도하기 전에 결제 대행사의 이메일을 확인하세요."
 
+#: src/components/agents/agents-client-setup.tsx
+msgid "If your AI can run programs on your computer or control your browser, confirm orders on your phone, and don't turn on Stay Connected for your everyday account on this computer."
+msgstr "AI가 컴퓨터에서 프로그램을 실행하거나 브라우저를 조작할 수 있다면 주문은 휴대폰에서 확인하고, 이 컴퓨터에서는 일상 계정에 '연결 유지'를 켜지 마세요."
+
+#: src/components/agents/order-draft/agent-draft-hint.tsx
+msgid "Ignore"
+msgstr "무시"
+
 #: src/components/trade/positions/position-pnl-share-modal.tsx
 msgid "Image saved"
 msgstr "이미지 저장됨"
@@ -3831,6 +3974,10 @@ msgstr "중요: 이 주소로는 Arbitrum 네트워크의 네이티브 USDC만 �
 #: src/routes/mobile-agent-sync.tsx
 msgid "Importing replaces the current trading session on this phone."
 msgstr "가져오기를 진행하면 이 휴대폰의 현재 거래 세션이 대체됩니다."
+
+#: src/config/agents.ts
+msgid "In your AI app's settings, add a custom MCP server or connector."
+msgstr "AI 앱 설정에서 사용자 지정 MCP 서버 또는 커넥터를 추가하세요."
 
 #: src/components/staking/staking-view.tsx
 #: src/components/staking/staking-view.tsx
@@ -3959,6 +4106,7 @@ msgstr "IOC (즉시 체결 또는 취소)"
 #: src/components/trade/tradebox/margin-mode-modal.tsx
 #: src/components/trade/tradebox/margin-mode-modal.tsx
 #: src/components/trade/tradebox/trade-header.tsx
+#: src/domain/trade/order-confirmation.ts
 msgid "Isolated"
 msgstr "격리"
 
@@ -4401,8 +4549,11 @@ msgstr "낮은 순"
 msgid "LTV"
 msgstr "LTV"
 
+#: src/components/agents/agents-order-view.tsx
+#: src/components/agents/agents-order-view.tsx
 #: src/components/funds-action/funds-action-recovery-host.tsx
 #: src/components/trade/components/global-settings-modal.tsx
+#: src/domain/trade/order-confirmation.ts
 msgid "Mainnet"
 msgstr "메인넷"
 
@@ -4516,6 +4667,7 @@ msgstr "마크 가격: 증거금 계산, 미실현 손익, 강제청산 및 TP/S
 #: src/components/trade/positions/twap-fill-history-table.tsx
 #: src/components/trade/positions/twap-history-table.tsx
 #: src/config/funding-comparison.ts
+#: src/domain/trade/order-confirmation.ts
 msgid "Market"
 msgstr "마켓"
 
@@ -4823,6 +4975,10 @@ msgstr "무기한 선물 계정과 현물 계정 간에 USDC를 이체합니다.
 #: src/components/staking/domain/staking-action-feedback.ts
 msgid "Moved {amount} HYPE to staking"
 msgstr "{amount} HYPE를 스테이킹으로 이동했습니다"
+
+#: src/components/agents/agents-view.tsx
+msgid "My AI doesn't show the {BRAND_NAME} tools"
+msgstr "AI에 {BRAND_NAME} 도구가 보이지 않아요"
 
 #: src/components/earn/earn-view.tsx
 #: src/components/earn/earn-view.tsx
@@ -5274,6 +5430,14 @@ msgstr "출금 가능한 볼트 순자산이 없습니다."
 msgid "No withdrawal queue"
 msgstr "출금 대기열 없음"
 
+#: src/components/agents/agents-view.tsx
+msgid "No. Add one address to your AI app, then talk to it as usual."
+msgstr "아니요. AI 앱에 주소 하나를 추가한 뒤 평소처럼 대화하면 됩니다."
+
+#: src/components/agents/agents-unavailable-view.tsx
+msgid "Not available yet."
+msgstr "아직 이용할 수 없습니다."
+
 #: src/lib/errors/definitions/connection.ts
 msgid "Not connected"
 msgstr "미연결"
@@ -5284,6 +5448,10 @@ msgstr "미연결"
 #: src/components/api-wallet/use-api-wallet-controller.ts
 msgid "Not reported"
 msgstr "보고되지 않음"
+
+#: src/components/agents/agents-view.tsx
+msgid "Not through this connection: it can only draft orders, not submit them. An order is sent only after it's confirmed on the {BRAND_NAME} website. But {BRAND_NAME} can't tell whether you or a program controlling your browser clicked Confirm, so if your AI can control your browser, confirm orders on your phone."
+msgstr "이 연결로는 할 수 없습니다. AI는 주문 초안만 만들 수 있고 제출할 수는 없습니다. 주문은 {BRAND_NAME} 웹사이트에서 확인해야만 전송됩니다. 하지만 {BRAND_NAME}은 확인 버튼을 누른 것이 당신인지, 브라우저를 조작하는 프로그램인지 구별할 수 없으므로, AI가 브라우저를 조작할 수 있다면 주문은 휴대폰에서 확인하세요."
 
 #: src/components/trade/tradebox/order-toast.tsx
 msgid "Notification details"
@@ -5456,6 +5624,10 @@ msgstr "터미널 열기"
 msgid "Open token in explorer"
 msgstr "익스플로러에서 토큰 열기"
 
+#: src/components/agents/agents-order-view.tsx
+msgid "Opening your order"
+msgstr "주문을 여는 중"
+
 #: src/components/trade/components/wallet-modal.tsx
 msgid "OR"
 msgstr "또는"
@@ -5533,6 +5705,14 @@ msgstr "주문 내역"
 #: src/components/historical-orders/historical-orders-page.tsx
 msgid "Order history pagination"
 msgstr "주문 내역 페이지 이동"
+
+#: src/components/agents/agents-order-view.tsx
+#: src/components/agents/agents-order-view.tsx
+#: src/components/agents/agents-order-view.tsx
+#: src/components/agents/agents-order-view.tsx
+#: src/components/agents/agents-order-view.tsx
+msgid "Order link"
+msgstr "주문 링크"
 
 #: src/components/trade/positions/position-tpsl-modal.tsx
 #: src/lib/trade/order-submission-feedback.ts
@@ -5626,6 +5806,7 @@ msgstr "원래 수량"
 #: src/components/historical-orders/historical-orders-page.tsx
 #: src/components/trade/mobile/mobile-orders-history-tab.tsx
 #: src/components/trade/positions/orders-history-tab.tsx
+#: src/config/agents.ts
 #: src/config/trade-panel-labels.ts
 msgid "Other"
 msgstr "기타"
@@ -5681,6 +5862,10 @@ msgstr "부분 체결"
 #: src/lib/trade/order-notification-copy.ts
 msgid "Partially filled {progress}"
 msgstr "부분 체결 {progress}"
+
+#: src/config/agents.ts
+msgid "Paste the connection address. It needs no sign-in: if asked, choose no authentication."
+msgstr "연결 주소를 붙여 넣으세요. 로그인은 필요 없으며, 인증 방식을 물으면 '없음'을 선택하세요."
 
 #: src/components/trade/mobile/mobile-twap-tab.tsx
 #: src/components/trade/positions/twap-tab.tsx
@@ -5753,6 +5938,7 @@ msgstr "영구 스테이킹 연결"
 #: src/components/trade/components/market-asset-info.tsx
 #: src/components/trade/positions/transfer-modal.tsx
 #: src/components/trade/positions/transfer-modal.tsx
+#: src/domain/trade/order-confirmation.ts
 msgid "Perp"
 msgstr "무기한"
 
@@ -6215,6 +6401,10 @@ msgstr "{0} 마켓으로 연결되는 QR 코드"
 msgid "QR unavailable"
 msgstr "QR 사용 불가"
 
+#: src/components/agents/agents-view.tsx
+msgid "Questions"
+msgstr "자주 묻는 질문"
+
 #: src/components/trade/tradebox/bridge/shared-ui.tsx
 msgid "Quote countdown"
 msgstr "견적 카운트다운"
@@ -6283,6 +6473,14 @@ msgstr "공식 에이전트 지갑 문서 읽기"
 #: src/components/trade/mobile/mobile-history-tab.tsx
 msgid "Realized PNL"
 msgstr "실현 손익"
+
+#: src/components/agents/order-draft/agent-draft-hint.tsx
+msgid "Received an AI draft"
+msgstr "AI 초안을 받았습니다"
+
+#: src/components/agents/order-draft/agent-draft-hint.tsx
+msgid "Received an AI draft from {ageMinutes} min ago. Check the prices."
+msgstr "{ageMinutes}분 전에 작성된 AI 초안을 받았습니다. 가격을 확인하세요."
 
 #: src/components/trade/positions/account-transfers-tab.tsx
 msgid "Recent history exceeds the safe display limit. Export CSV to retrieve a larger range."
@@ -6707,6 +6905,10 @@ msgstr "결과를 아직 알 수 없음"
 msgid "Resume tracking"
 msgstr "추적 재개"
 
+#: src/components/agents/agents-order-view.tsx
+#: src/components/agents/order-draft/agent-draft-hint.tsx
+#: src/components/agents/order-draft/agent-draft-hint.tsx
+#: src/components/agents/order-draft/agent-draft-slot.tsx
 #: src/components/api-wallet/api-wallet-list.tsx
 #: src/components/earn/earn-view.tsx
 #: src/components/funding-comparison/funding-comparison-view.tsx
@@ -6935,6 +7137,10 @@ msgstr "역할"
 #: src/components/trade-history/trade-history-page.tsx
 msgid "Rows per page"
 msgstr "페이지당 행 수"
+
+#: src/config/agents.ts
+msgid "Run this command in a terminal."
+msgstr "터미널에서 이 명령어를 실행하세요."
 
 #: src/hooks/trade/use-order-display-labels.ts
 msgid "Running"
@@ -7312,6 +7518,10 @@ msgstr "가격 변동률 표시"
 msgid "Show ROE percentage"
 msgstr "ROE % 표시"
 
+#: src/components/agents/order-draft/agent-draft-hint-row.tsx
+msgid "Show the whole message"
+msgstr "전체 메시지 보기"
+
 #: src/components/referrals/referral-activity.tsx
 msgid "Shows reward claims reported in the last 30 days. Claims can include referral and builder rewards."
 msgstr "최근 30일간 보고된 리워드 수령 내역을 표시합니다. 수령 내역에는 추천 및 빌더 리워드가 포함될 수 있습니다."
@@ -7400,6 +7610,7 @@ msgstr "데이터 포인트가 1개(<0>{latestValue}</0>)만 있습니다."
 #: src/components/trade/positions/twap-fill-history-table.tsx
 #: src/components/trade/tradebox/order-toast.tsx
 #: src/config/trade-panel-labels.ts
+#: src/domain/trade/order-confirmation.ts
 #: src/domain/trade/order-confirmation.ts
 #: src/hooks/trade/use-twap-fill-history-csv.ts
 msgid "Size"
@@ -7598,6 +7809,7 @@ msgstr "{sortLabel} 기준 내림차순 정렬됨"
 #: src/components/trade/tradebox/bridge/confirmation-screen.tsx
 #: src/components/trade/tradebox/bridge/executing-screen.tsx
 #: src/components/trade/tradebox/bridge/success-screen.tsx
+#: src/domain/trade/order-confirmation.ts
 #: src/hooks/trade/use-account-ledger-csv.ts
 msgid "Source"
 msgstr "출발지"
@@ -7616,6 +7828,7 @@ msgstr "출발지"
 #: src/components/trade/positions/transfer-modal.tsx
 #: src/components/trade/positions/transfer-modal.tsx
 #: src/config/account-ledger.ts
+#: src/domain/trade/order-confirmation.ts
 msgid "Spot"
 msgstr "현물"
 
@@ -7711,6 +7924,18 @@ msgstr "스테이킹에서 현물로 · 시작됨"
 msgid "Staking withdrawal"
 msgstr "스테이킹 출금"
 
+#: src/config/agents.ts
+msgid "Start a new chat and ask for the BTC price to check the connection."
+msgstr "새 채팅을 시작하고 BTC 가격을 물어 연결을 확인하세요."
+
+#: src/components/agents/agents-view.tsx
+msgid "Start a new session or reload the MCP servers in your AI app. Some apps load their tool list only when a session starts."
+msgstr "새 세션을 시작하거나 AI 앱에서 MCP 서버를 다시 불러오세요. 일부 앱은 세션이 시작될 때만 도구 목록을 불러옵니다."
+
+#: src/config/agents.ts
+msgid "Start a new session so your AI loads the new tools."
+msgstr "새 세션을 시작해 AI가 새 도구를 불러오게 하세요."
+
 #: src/lib/errors/definitions/scale.ts
 msgid "Start and end must differ"
 msgstr "시작가와 종료가는 달라야 합니다"
@@ -7787,6 +8012,10 @@ msgstr "상태 미확인"
 msgid "Stay Connected"
 msgstr "연결 유지"
 
+#: src/components/agents/agents-order-view.tsx
+msgid "Stay on {currentNetwork}"
+msgstr "{currentNetwork}에 머무르기"
+
 #. placeholder {0}: formatDateTime(agentValidUntilMs, { locale: i18n.locale })
 #: src/routes/mobile-agent-sync.tsx
 msgid "Stays on this phone until {0} unless you revoke it from the master wallet on desktop."
@@ -7795,6 +8024,10 @@ msgstr "데스크톱의 마스터 지갑에서 철회하지 않는 한 {0}까지
 #: src/components/referrals/referral-code-card.tsx
 msgid "Step {currentStep} of 3"
 msgstr "3단계 중 {currentStep}단계"
+
+#: src/lib/agents/agent-draft-submit.ts
+msgid "Still checking this AI draft. Try again in a moment."
+msgstr "아직 이 AI 초안을 확인하는 중입니다. 잠시 후 다시 시도하세요."
 
 #: src/components/trade/chart/token-selector-content.tsx
 msgid "Stocks"
@@ -8013,6 +8246,10 @@ msgstr "{displayName} 마켓으로 전환, 롱 포지션"
 msgid "Switch to {displayName} market, short position"
 msgstr "{displayName} 마켓으로 전환, 숏 포지션"
 
+#: src/components/agents/agents-order-view.tsx
+msgid "Switch to {linkNetwork}"
+msgstr "{linkNetwork}(으)로 전환"
+
 #: src/components/trade/mobile/mobile-orders-tab.tsx
 #: src/components/trade/positions/twap-fill-history-table.tsx
 #: src/components/trade/positions/twap-history-table.tsx
@@ -8205,10 +8442,13 @@ msgstr "약관 동의는 선택한 지갑에 연결됩니다."
 msgid "Terms of Use, Privacy Policy, and Cookie Policy"
 msgstr "이용약관, 개인정보 처리방침 및 쿠키 정책"
 
+#: src/components/agents/agents-order-view.tsx
+#: src/components/agents/agents-order-view.tsx
 #: src/components/funds-action/funds-action-recovery-host.tsx
 #: src/components/trade/components/global-settings-modal.tsx
 #: src/components/trade/positions/position-pnl-share-modal.tsx
 #: src/components/trade/positions/position-pnl-share-modal.tsx
+#: src/domain/trade/order-confirmation.ts
 msgid "Testnet"
 msgstr "테스트넷"
 
@@ -8223,6 +8463,14 @@ msgstr "테스트넷 대기 시간: 약 5분"
 #: src/lib/trade/funds-action-feedback.ts
 msgid "The account activation fee changed before signing. Review the updated fee and try again."
 msgstr "서명 전에 계정 활성화 수수료가 변경되었습니다. 업데이트된 수수료를 확인하고 다시 시도하세요."
+
+#: src/lib/agents/agent-draft-end-reason.ts
+msgid "The account changed, so the AI draft no longer applies. Clear the form before you place an order."
+msgstr "계정이 바뀌어 이 AI 초안은 더 이상 쓸 수 없습니다. 주문하기 전에 양식을 지우세요."
+
+#: src/components/agents/order-draft/agent-draft-host.tsx
+msgid "The account changed, so the AI draft was cleared."
+msgstr "계정이 바뀌어 AI 초안을 지웠습니다."
 
 #: src/components/trade-history/trade-history-page.tsx
 msgid "The account has no fills in the public API snapshot."
@@ -8263,6 +8511,11 @@ msgstr "이 주소에는 이미 대기 중인 출금이 5건 있습니다."
 #: src/components/vaults/vaults-page.tsx
 msgid "The address is invalid or Hyperliquid returned no Vault details for it."
 msgstr "주소가 유효하지 않거나 Hyperliquid에서 해당 볼트 상세 정보를 반환하지 않았습니다."
+
+#: src/components/trade/mobile/mobile-trade-view.tsx
+#: src/components/trade/tradebox/trade-panel.tsx
+msgid "The AI draft is still loading. Try again in a moment."
+msgstr "AI 초안을 아직 불러오는 중입니다. 잠시 후 다시 시도하세요."
 
 #: src/components/vaults/use-vault-action-controller.ts
 msgid "The amount exceeds the freshly verified maximum."
@@ -8389,6 +8642,12 @@ msgstr "미결제약정이 한도에 도달하여 지정가 주문은 호가창�
 msgid "The margin update may have been applied. Refresh position data before trying again."
 msgstr "증거금 변경이 적용되었을 수 있습니다. 다시 시도하기 전에 포지션 데이터를 새로고침하세요."
 
+#: src/components/agents/order-draft/agent-draft-bridge-impl.ts
+#: src/components/agents/order-draft/agent-draft-host.tsx
+#: src/components/agents/order-draft/agent-draft-host.tsx
+msgid "The market changed, so the AI draft was cleared."
+msgstr "시장이 바뀌어 AI 초안을 지웠습니다."
+
 #: src/components/staking/domain/staking-action-feedback.ts
 msgid "The master wallet rejected the authorization."
 msgstr "마스터 지갑에서 승인을 거부했습니다."
@@ -8414,6 +8673,14 @@ msgstr "수정한 주문이 더 이상 미체결 상태가 아닙니다."
 msgid "The modified order was canceled."
 msgstr "수정한 주문이 취소되었습니다."
 
+#: src/lib/agents/agent-draft-end-reason.ts
+msgid "The network changed, so the AI draft no longer applies. Clear the form before you place an order."
+msgstr "네트워크가 바뀌어 이 AI 초안은 더 이상 쓸 수 없습니다. 주문하기 전에 양식을 지우세요."
+
+#: src/components/agents/order-draft/agent-draft-host.tsx
+msgid "The network changed, so the AI draft was cleared."
+msgstr "네트워크가 바뀌어 AI 초안을 지웠습니다."
+
 #: src/components/leaderboard/leaderboard-view.tsx
 #: src/components/leaderboard/leaderboard-view.tsx
 msgid "The network-matched public dataset could not be verified. Your account and trading are unaffected."
@@ -8438,6 +8705,10 @@ msgstr "주문이 기존 호가와 즉시 체결되지 못했습니다."
 #: src/components/trade/order-reconciliation.tsx
 msgid "The order is no longer open. Check your fills before retrying."
 msgstr "주문이 더 이상 미체결 상태가 아닙니다. 다시 시도하기 전에 체결 내역을 확인하세요."
+
+#: src/components/agents/order-draft/agent-draft-host.tsx
+msgid "The order link hadn't finished opening, so nothing was filled in. Open the link again."
+msgstr "주문 링크가 아직 다 열리지 않아 아무것도 입력하지 않았습니다. 링크를 다시 여세요."
 
 #: src/lib/errors/exchange-error-text.ts
 msgid "The order price is too far from the oracle price."
@@ -8691,6 +8962,10 @@ msgstr "지갑 세션을 종료할 수 없었으나 로컬 거래 키는 제거�
 msgid "There are no unclaimed rewards available to claim."
 msgstr "수령할 수 있는 미수령 리워드가 없습니다."
 
+#: src/components/agents/agents-order-view.tsx
+msgid "There's no order to show. Open the order link your AI gave you."
+msgstr "표시할 주문이 없습니다. AI가 준 주문 링크를 여세요."
+
 #: src/components/trade/components/mobile-agent-sync-modal.tsx
 msgid "This account already has {count} named API wallets and none of them is a mobile key. Hyperliquid allows {limit} (more with sub-accounts or higher trading volume), so this approval may be rejected. If it is, remove one you no longer use:"
 msgstr "이 계정에는 이미 이름이 지정된 API 지갑이 {count}개 있으며, 그중 모바일 키는 없습니다. Hyperliquid에서는 {limit}개까지 허용하므로(하위 계정 보유 또는 거래량 증가 시 확대) 이 승인이 거부될 수 있습니다. 거부되는 경우 더 이상 사용하지 않는 지갑을 하나 제거하세요:"
@@ -8724,6 +8999,71 @@ msgstr "이 계정은 스냅샷 체결 조회 한도인 {TRADE_HISTORY_SNAPSHOT_
 msgid "This action cannot be undone after execution."
 msgstr "이 작업은 실행 후 취소할 수 없습니다."
 
+#: src/components/agents/order-draft/agent-draft-host.tsx
+msgid "This AI draft doesn't pass the order checks. Ask your AI to draft the order again."
+msgstr "이 AI 초안은 주문 검사를 통과하지 못했습니다. AI에 주문 초안을 다시 요청하세요."
+
+#: src/lib/agents/agent-draft-end-reason.ts
+msgid "This AI draft is being submitted or was already submitted from another tab, so it no longer applies. Check your orders, then clear the form before you place an order."
+msgstr "이 AI 초안은 다른 탭에서 제출 중이거나 이미 제출되어 더 이상 쓸 수 없습니다. 주문을 확인한 뒤 양식을 지우고 주문하세요."
+
+#: src/components/agents/order-draft/agent-draft-host.tsx
+msgid "This AI draft is being submitted or was already submitted from another tab. Check your orders first."
+msgstr "이 AI 초안은 다른 탭에서 제출 중이거나 이미 제출되었습니다. 먼저 주문을 확인하세요."
+
+#: src/components/agents/order-draft/agent-draft-hint.tsx
+msgid "This AI draft is for account {expected}. Connect that account to fill it in."
+msgstr "이 AI 초안은 계정 {expected}용입니다. 그 계정을 연결하면 입력됩니다."
+
+#: src/components/agents/order-draft/agent-draft-hint.tsx
+msgid "This AI draft is for account {expected}. You're signed in as {current}."
+msgstr "이 AI 초안은 계정 {expected}용입니다. 현재 {current}(으)로 로그인되어 있습니다."
+
+#: src/components/agents/order-draft/agent-draft-host.tsx
+msgid "This AI draft is for another network, so it was not filled in."
+msgstr "이 AI 초안은 다른 네트워크용이라 채우지 않았습니다."
+
+#: src/lib/agents/agent-draft-end-reason.ts
+msgid "This AI draft is more than 12 hours past its expiry, so it no longer applies. Clear the form before you place an order."
+msgstr "이 AI 초안은 만료된 지 12시간이 넘어 더 이상 쓸 수 없습니다. 주문하기 전에 양식을 지우세요."
+
+#: src/components/agents/order-draft/agent-draft-host.tsx
+msgid "This AI draft is more than 12 hours past its expiry, so it was not filled in. Ask your AI to draft the order again."
+msgstr "이 AI 초안은 만료된 지 12시간이 넘어 입력하지 않았습니다. AI에게 주문 초안을 다시 작성해 달라고 하세요."
+
+#. placeholder {0}: getHistoricalOrderStatusLabel(answer.status)
+#: src/components/agents/order-draft/agent-draft-host.tsx
+msgid "This AI draft was already submitted ({0}). Ask your AI to draft a new order."
+msgstr "이 AI 초안은 이미 제출되었습니다({0}). AI에 새 주문 초안을 요청하세요."
+
+#: src/lib/agents/agent-draft-end-reason.ts
+#~ msgid "This AI draft was already submitted from this browser, so it no longer applies. Clear the form before you place an order."
+#~ msgstr "이 AI 초안은 이 브라우저에서 이미 제출되어 더 이상 쓸 수 없습니다. 주문하기 전에 양식을 지우세요."
+
+#: src/components/agents/order-draft/agent-draft-host.tsx
+msgid "This AI draft was already submitted from this browser. Ask your AI to draft a new order."
+msgstr "이 AI 초안은 이 브라우저에서 이미 제출되었습니다. AI에 새 주문 초안을 요청하세요."
+
+#: src/lib/agents/agent-draft-end-reason.ts
+msgid "This AI draft was already submitted, so it no longer applies. Clear the form before you place an order."
+msgstr "이 AI 초안은 이미 제출되어 더 이상 쓸 수 없습니다. 주문하기 전에 양식을 지우세요."
+
+#: src/lib/trade/order-submission-feedback.ts
+msgid "This AI draft was already submitted, so nothing was sent. Ask your AI to draft a new order."
+msgstr "이 AI 초안은 이미 제출되어 아무것도 보내지 않았습니다. AI에게 새 주문 초안을 요청하세요."
+
+#: src/components/agents/order-draft/agent-draft-host.tsx
+msgid "This AI draft was already submitted. Ask your AI to draft a new order."
+msgstr "이 AI 초안은 이미 제출되었습니다. AI에 새 주문 초안을 요청하세요."
+
+#: src/lib/trade/order-submission-feedback.ts
+msgid "This AI draft wasn't sent: it may already have been submitted, or this browser can't check. Ask your AI to draft the order again."
+msgstr "이 AI 초안은 전송되지 않았습니다. 이미 제출되었거나 이 브라우저에서 확인할 수 없습니다. AI에게 주문 초안을 다시 작성해 달라고 요청하세요."
+
+#: src/lib/trade/order-submission-feedback.ts
+msgid "This AI draft wasn't sent: this browser can't keep the record that stops an AI draft from being sent twice. Open the link in an up-to-date browser that allows site data for {BRAND_NAME}."
+msgstr "이 AI 초안은 전송되지 않았습니다. 이 브라우저는 같은 AI 초안이 두 번 전송되지 않도록 막는 기록을 저장할 수 없습니다. {BRAND_NAME}의 사이트 데이터를 허용하는 최신 브라우저에서 링크를 여세요."
+
 #: src/components/trade/tradebox/bridge/shared-ui.tsx
 msgid "This bridge can only be resumed by the wallet that started it."
 msgstr "이 브릿지는 처음 시작한 지갑에서만 재개할 수 있습니다."
@@ -8735,6 +9075,10 @@ msgstr "이 브릿지 경로는 지원되지 않는 메시지 서명이 필요�
 #: src/lib/lifi/bridge-execution-state.ts
 msgid "This bridge was interrupted by a page reload. Retry to resume status tracking."
 msgstr "페이지 새로고침으로 인해 이 브릿지가 중단되었습니다. 다시 시도하여 상태 추적을 재개하세요."
+
+#: src/components/agents/order-draft/agent-draft-host.tsx
+msgid "This browser can't keep a record of AI drafts, so this one wasn't filled in. Open the link in an up-to-date browser that allows site data for {BRAND_NAME}."
+msgstr "이 브라우저는 AI 초안 기록을 저장할 수 없어 이 초안을 입력하지 않았습니다. {BRAND_NAME}의 사이트 데이터를 허용하는 최신 브라우저에서 링크를 여세요."
 
 #: src/lib/errors/action-error.ts
 msgid "This browser cannot safely coordinate builder fee approvals across tabs. Check site storage or use a supported browser."
@@ -8765,6 +9109,10 @@ msgstr "이 브라우저에 입금 복구 데이터를 저장할 수 없어 이�
 msgid "This browser could not store the trading key safely. Check that site storage is available, then try again."
 msgstr "이 브라우저에 거래 키를 안전하게 저장할 수 없습니다. 사이트 저장소 사용 가능 여부를 확인한 후 다시 시도하세요."
 
+#: src/components/agents/agents-order-view.tsx
+msgid "This browser didn't let {BRAND_NAME} save the order for this tab, so it wasn't opened. Allow site data for {BRAND_NAME} and open the link again."
+msgstr "이 브라우저가 {BRAND_NAME}의 이 탭 주문 저장을 허용하지 않아 주문을 열지 않았습니다. {BRAND_NAME}의 사이트 데이터를 허용한 뒤 링크를 다시 여세요."
+
 #: src/components/trade/components/establish-connection-modal.tsx
 #: src/lib/errors/action-error.ts
 msgid "This browser no longer has the exact trading key for the pending approval. Reset the trading connection before trying again."
@@ -8791,6 +9139,20 @@ msgstr "이 설명은 제3자 마켓 배포자가 제공한 내용입니다. 검
 msgid "This desktop wallet QR expired. Create a new QR on desktop."
 msgstr "이 데스크톱 지갑 QR 코드가 만료되었습니다. 데스크톱에서 새 QR 코드를 생성하세요."
 
+#: src/components/agents/agents-order-view.tsx
+msgid "This draft has expired. Ask your AI to draft it again."
+msgstr "이 초안은 만료되었습니다. AI에 다시 작성해 달라고 요청하세요."
+
+#: src/components/agents/order-draft/agent-draft-hint.tsx
+msgid "This form holds an AI draft that was already sent. Clear the form to place your own order."
+msgstr "이 양식에는 이미 전송된 AI 초안이 들어 있습니다. 직접 주문하려면 양식을 지우세요."
+
+#: src/components/agents/order-draft/agent-draft-hint.tsx
+#: src/components/agents/order-draft/agent-draft-hint.tsx
+#: src/lib/agents/agent-draft-submit.ts
+msgid "This form was filled from an AI draft that no longer applies. Clear the form before you place an order."
+msgstr "이 양식은 더 이상 쓸 수 없는 AI 초안으로 채워졌습니다. 주문하기 전에 양식을 지우세요."
+
 #: src/components/trade/components/establish-connection-modal.tsx
 msgid "This gas-free signature creates a dedicated API wallet for fast trading. It cannot withdraw funds."
 msgstr "이 가스비 무료 서명으로 빠른 거래를 위한 전용 API 지갑이 생성됩니다. 이 지갑으로는 자금을 출금할 수 없습니다."
@@ -8816,6 +9178,22 @@ msgstr "기존 적립 리워드 내역입니다. 현재 수령 내역은 이전 
 #: src/lib/trade/position-submit-feedback.ts
 msgid "This isolated position is no longer open."
 msgstr "이 격리 포지션은 더 이상 보유 중이 아닙니다."
+
+#: src/components/agents/agents-order-view.tsx
+msgid "This link has a value {BRAND_NAME} can't use. Ask your AI to draft the order again."
+msgstr "이 링크에 {BRAND_NAME}에서 사용할 수 없는 값이 있습니다. AI에 주문 초안을 다시 요청하세요."
+
+#: src/components/agents/agents-order-view.tsx
+msgid "This link is incomplete. Ask your AI to generate it again."
+msgstr "이 링크가 불완전합니다. AI에 다시 생성해 달라고 요청하세요."
+
+#: src/components/agents/agents-order-view.tsx
+msgid "This link was made for a different version of {BRAND_NAME}. Ask your AI to generate it again."
+msgstr "이 링크는 다른 버전의 {BRAND_NAME}용으로 만들어졌습니다. AI에 다시 생성해 달라고 요청하세요."
+
+#: src/components/agents/agents-order-view.tsx
+msgid "This link's time is ahead of your device's clock. Check your device's time, or ask your AI to draft it again."
+msgstr "이 링크의 시간이 기기 시계보다 앞서 있습니다. 기기 시간을 확인하거나 AI에 다시 작성해 달라고 요청하세요."
 
 #: src/lib/errors/exchange-error-text.ts
 msgid "This market is at its open interest cap, so the order cannot increase open interest."
@@ -8849,6 +9227,10 @@ msgstr "이 주문에는 수정할 수 있는 트리거 가격이 없습니다."
 #: src/components/trade/positions/orders-tab.tsx
 msgid "This order has incomplete data and cannot be modified. Refresh and try again."
 msgstr "이 주문의 데이터가 불완전하여 수정할 수 없습니다. 새로고침한 후 다시 시도하세요."
+
+#: src/components/agents/agents-order-view.tsx
+msgid "This order is for {linkNetwork}. You're on {currentNetwork}. Switch networks to see the order; nothing is submitted until you confirm it."
+msgstr "이 주문은 {linkNetwork}용입니다. 현재 {currentNetwork}에 있습니다. 주문을 보려면 네트워크를 전환하세요. 확인하기 전에는 아무것도 제출되지 않습니다."
 
 #: src/components/trade/mobile/mobile-orders-tab.tsx
 #: src/components/trade/positions/orders-tab.tsx
@@ -8901,6 +9283,10 @@ msgstr "이 포지션은 더 이상 보유 중이 아닙니다."
 #: src/lib/trade/position-submit-feedback.ts
 msgid "This position is no longer using isolated margin."
 msgstr "이 포지션은 더 이상 격리 증거금을 사용하지 않습니다."
+
+#: src/components/agents/order-draft/agent-draft-host.tsx
+msgid "This price is {deviation} from the market price, more than the {limit} allowed. Ask your AI to draft the order again."
+msgstr "이 가격은 시장가와 {deviation} 차이가 나서 허용 범위 {limit}를 넘습니다. AI에 주문 초안을 다시 요청하세요."
 
 #: src/routes/mobile-agent-sync.tsx
 msgid "This QR belongs to a different network. Use the same network on both devices, then scan a new QR from desktop."
@@ -9475,6 +9861,10 @@ msgstr "다시 시도"
 msgid "Try another vault name, address, or leader address."
 msgstr "다른 볼트 이름, 주소 또는 운용자 주소를 입력해 보세요."
 
+#: src/components/agents/agents-view.tsx
+msgid "Try asking"
+msgstr "이렇게 물어보세요"
+
 #: src/components/trade/components/wallet-modal.tsx
 msgid "Try the PWA."
 msgstr "PWA를 사용해 보세요."
@@ -9942,6 +10332,10 @@ msgstr "중간가 사용"
 msgid "Use referral code {code} when joining Hyperliquid."
 msgstr "Hyperliquid 가입 시 추천 코드 {code}을(를) 사용하세요."
 
+#: src/components/agents/agents-view.tsx
+msgid "Use your own AI to check markets, look at your account and draft orders. You confirm every order on {BRAND_NAME}."
+msgstr "내 AI로 시장을 조회하고, 계정을 살펴보고, 주문 초안을 만드세요. 모든 주문은 {BRAND_NAME}에서 직접 확인합니다."
+
 #: src/components/vaults/vaults-list.tsx
 #: src/components/vaults/vaults-list.tsx
 msgid "User"
@@ -10276,6 +10670,22 @@ msgstr "주간"
 msgid "Welcome Bonus"
 msgstr "웰컴 보너스"
 
+#: src/components/agents/agents-view.tsx
+msgid "What are the BTC and ETH perp prices and funding rates on {BRAND_NAME}?"
+msgstr "{BRAND_NAME}에서 BTC와 ETH 무기한 선물의 가격과 펀딩비는 얼마야?"
+
+#: src/components/agents/agents-view.tsx
+msgid "What data is public?"
+msgstr "어떤 데이터가 공개되나요?"
+
+#: src/components/agents/agents-view.tsx
+msgid "What happens when my computer is off?"
+msgstr "컴퓨터를 끄면 어떻게 되나요?"
+
+#: src/components/agents/agents-view.tsx
+msgid "What your AI can see"
+msgstr "AI가 볼 수 있는 것"
+
 #: src/components/earn/earn-view.tsx
 msgid "When portfolio margin is enabled, users automatically earn interest on assets not used for trading. Manual supplying and withdrawing is disabled."
 msgstr "포트폴리오 마진이 활성화되면 거래에 사용되지 않는 자산에 자동으로 이자가 발생합니다. 수동 예치 및 출금은 비활성화됩니다."
@@ -10283,6 +10693,10 @@ msgstr "포트폴리오 마진이 활성화되면 거래에 사용되지 않는 
 #: src/lib/errors/exchange-error-text.ts
 msgid "While this market is at its open interest cap, the price cannot be more aggressive than the oracle price."
 msgstr "이 마켓이 미결제약정 한도에 도달한 상태에서는 오라클 가격보다 더 공격적인 가격을 지정할 수 없습니다."
+
+#: src/components/agents/agents-view.tsx
+msgid "Who charges fees?"
+msgstr "수수료는 누가 받나요?"
 
 #: src/components/trade/positions/position-tpsl-modal.tsx
 msgid "Whole position"
@@ -10406,6 +10820,10 @@ msgstr "{quantity} 출금됨"
 msgid "Withdrew entire {token} supply"
 msgstr "{token} 예치 전액 출금됨"
 
+#: src/domain/trade/order-confirmation.ts
+msgid "Worst Price"
+msgstr "최악 체결가"
+
 #: src/config/funding-comparison.ts
 msgid "Year"
 msgstr "연간"
@@ -10464,6 +10882,10 @@ msgstr "입금한 원금 전액을 손실할 수 있습니다. 볼트 수익은 
 msgid "You can lose all principal, and historical APR does not predict future returns."
 msgstr "원금 전액을 손실할 수 있으며, 과거 APR은 미래 수익을 예측하지 않습니다."
 
+#: src/components/agents/agents-view.tsx
+msgid "You can't place orders on {BRAND_NAME} from your region. Your AI can still look up markets."
+msgstr "현재 지역에서는 {BRAND_NAME}에서 주문할 수 없습니다. AI로 시장 조회는 계속할 수 있습니다."
+
 #: src/components/earn/earn-view.tsx
 #: src/components/earn/earn-view.tsx
 msgid "You have no borrows to repay."
@@ -10511,6 +10933,10 @@ msgstr "오프라인 상태입니다"
 #: src/components/referrals/referral-code-card.tsx
 msgid "Your account was referred by"
 msgstr "내 계정 추천인"
+
+#: src/components/agents/agents-client-setup.tsx
+msgid "Your AI"
+msgstr "사용 중인 AI"
 
 #: src/components/vaults/vault-detail-view.tsx
 msgid "Your all-time PNL"

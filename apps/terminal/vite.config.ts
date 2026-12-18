@@ -16,6 +16,7 @@ import {
   resolveClientChunkGraphCacheFile,
   writeClientChunkGraphFile,
 } from '../../scripts/client-chunk-graph.mjs'
+import { resolveAgentsFeatureFlags } from './src/config/agents-flags'
 import { BUILD_META_PATH } from './src/config/api-paths'
 import { type BuildMeta, createBuildMeta } from './src/config/build-meta'
 import { resolveCctpDepositFeatureFlags } from './src/config/cctp-deposit-flags'
@@ -154,6 +155,7 @@ export function createBuildMetaForMode(mode: string): BuildMeta {
     release: releaseId,
     builtAt: buildTime,
     pairing: resolveMobilePairingFeatureFlags(env),
+    agents: resolveAgentsFeatureFlags(env),
     cctpDeposits: resolveCctpDepositFeatureFlags(env),
     privyFiatFunding: resolvePrivyFiatFundingFeatureFlags(env),
     chartLibraryHash,

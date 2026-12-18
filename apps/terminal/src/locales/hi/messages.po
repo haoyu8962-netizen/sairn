@@ -77,6 +77,10 @@ msgstr "{age} दिन"
 msgid "{BRAND_NAME} invitation link"
 msgstr "{BRAND_NAME} आमंत्रण लिंक"
 
+#: src/components/agents/agents-order-view.tsx
+msgid "{BRAND_NAME} now"
+msgstr "{BRAND_NAME} अभी"
+
 #: src/components/trade/positions/position-reverse-confirmation-modal.tsx
 msgid "{currentDirectionLabel} to {targetDirectionLabel}"
 msgstr "{currentDirectionLabel} से {targetDirectionLabel}"
@@ -335,6 +339,10 @@ msgstr "नया डेलीगेशन इस वैलिडेटर क�
 msgid "A new exact history event matches this request. Open the related page to verify fresh account state; the record remains locked until both checks pass."
 msgstr "इतिहास की एक नई सटीक घटना इस अनुरोध से मेल खाती है। खाते की नवीनतम स्थिति सत्यापित करने के लिए संबंधित पेज खोलें; दोनों जाँच पूरी होने तक रिकॉर्ड लॉक रहेगा।"
 
+#: src/lib/agents/agent-draft-end-reason.ts
+msgid "A newer order link was opened, so this AI draft no longer applies. Clear the form before you place an order."
+msgstr "एक नया ऑर्डर लिंक खोला गया, इसलिए यह AI ड्राफ़्ट अब लागू नहीं है। ऑर्डर देने से पहले फ़ॉर्म साफ़ करें।"
+
 #: src/components/trade/positions/positions-tab.tsx
 msgid "A position may be liquidated when the mark price reaches its liquidation price."
 msgstr "जब मार्क मूल्य पोज़िशन के लिक्विडेशन मूल्य तक पहुँचता है, तो पोज़िशन लिक्विडेट हो सकती है।"
@@ -538,6 +546,7 @@ msgstr "खाता-स्तरीय Agent स्वीकृति"
 #: src/components/staking/staking-view.tsx
 #: src/components/trade/positions/account-transfers-tab.tsx
 #: src/domain/trade/order-confirmation.ts
+#: src/domain/trade/order-confirmation.ts
 #: src/hooks/trade/use-account-ledger-csv.ts
 msgid "Action"
 msgstr "कार्रवाई"
@@ -633,7 +642,7 @@ msgstr "{displayName} के लिए TP/SL जोड़ें"
 msgid "Adding margin lowers effective leverage and moves the liquidation price farther away."
 msgstr "मार्जिन जोड़ने से प्रभावी लीवरेज कम होता है और लिक्विडेशन मूल्य दूर जाता है।"
 
-#: src/components/api-wallet/api-wallet-copy-button.tsx
+#: src/components/ui/copy-value-button.tsx
 msgid "Address copied"
 msgstr "पता कॉपी हो गया"
 
@@ -693,6 +702,31 @@ msgstr "Agent/API वॉलेट पतों पर CCTP जमा प्र�
 #: src/components/trade/chart/token-selector-content.tsx
 msgid "AI"
 msgstr "AI"
+
+#: src/components/agents/order-draft/agent-draft-hint.tsx
+#: src/domain/trade/order-confirmation.ts
+msgid "AI draft"
+msgstr "AI ड्राफ़्ट"
+
+#: src/components/agents/order-draft/agent-draft-hint.tsx
+msgid "AI draft from {ageMinutes} min ago. Check the prices."
+msgstr "{ageMinutes} मिनट पहले का AI ड्राफ़्ट। कीमतें जाँचें।"
+
+#: src/components/agents/order-draft/agent-draft-hint.tsx
+msgid "AI draft sent. Copy the account and draft ID for your AI."
+msgstr "AI ड्राफ़्ट भेजा गया। अपने AI के लिए खाता और ड्राफ़्ट ID कॉपी करें।"
+
+#: src/components/agents/agents-order-view.tsx
+#: src/components/agents/order-draft/agent-draft-host.tsx
+msgid "AI drafts don't support this market yet. You can still place the order yourself."
+msgstr "AI ड्राफ़्ट अभी इस मार्केट को सपोर्ट नहीं करते। आप ख़ुद ऑर्डर दे सकते हैं।"
+
+#: src/components/agents/agents-unavailable-view.tsx
+#: src/components/agents/agents-view.tsx
+#: src/components/trade/mobile/mobile-nav-drawer.tsx
+#: src/config/desktop-nav.ts
+msgid "AI Trading"
+msgstr "AI ट्रेडिंग"
 
 #: src/components/trade/chart/token-selector-content.tsx
 #: src/components/trade/chart/token-selector-content.tsx
@@ -849,6 +883,18 @@ msgstr "किसी खाते को केवल तभी बाहर र
 #: src/components/leaderboard/leaderboard-view.tsx
 #~ msgid "An account is excluded only when both its account value is below $100,000 and its all-time volume is below $10,000,000. ROI is the value reported by the current official-app data source. Vault accounts are excluded using the network-matched vault dataset. A reviewed protocol and treasury address policy is not available, so this ranking does not claim exact parity with Hyperliquid's official leaderboard."
 #~ msgstr "किसी खाते को केवल तभी बाहर रखा जाता है जब उसका खाता मूल्य $100,000 से कम और पूरी अवधि का वॉल्यूम $10,000,000 से कम—दोनों हों। ROI वर्तमान आधिकारिक ऐप डेटा स्रोत द्वारा रिपोर्ट किया गया मान है। नेटवर्क से मेल खाने वाले वॉल्ट डेटासेट से वॉल्ट खाते बाहर रखे जाते हैं। समीक्षा की गई प्रोटोकॉल और ट्रेज़री पता नीति उपलब्ध नहीं है, इसलिए यह रैंकिंग Hyperliquid के आधिकारिक लीडरबोर्ड से सटीक समानता का दावा नहीं करती।"
+
+#: src/components/agents/agents-view.tsx
+msgid "An address's balances, positions and history are public on chain anyway. But once you tell your AI, that AI company knows the address is yours. {BRAND_NAME} never shares your address for you."
+msgstr "किसी पते का बैलेंस, पोज़िशन और इतिहास ऑन-चेन वैसे भी सार्वजनिक होता है। लेकिन जब आप अपने AI को बताते हैं, तो उस AI कंपनी को पता चल जाता है कि यह पता आपका है। {BRAND_NAME} आपकी ओर से आपका पता कभी साझा नहीं करता।"
+
+#: src/lib/agents/agent-draft-submit.ts
+msgid "An AI draft can't be sent as a TWAP or Scale order. Switch back to its order type, or clear the form to place this order yourself."
+msgstr "AI ड्राफ़्ट को TWAP या Scale ऑर्डर के रूप में नहीं भेजा जा सकता। उसके ऑर्डर प्रकार पर वापस जाएँ, या यह ऑर्डर ख़ुद देने के लिए फ़ॉर्म साफ़ करें।"
+
+#: src/components/agents/agents-client-setup.tsx
+msgid "An AI like this can run programs on your computer and may control your browser. Confirm orders on your phone, and don't turn on Stay Connected for your everyday account on this computer."
+msgstr "ऐसा AI आपके कंप्यूटर पर प्रोग्राम चला सकता है और आपका ब्राउज़र भी चला सकता है। ऑर्डर अपने फ़ोन पर कन्फ़र्म करें, और इस कंप्यूटर पर अपने रोज़ के खाते के लिए कनेक्टेड रहें चालू न करें।"
 
 #: src/components/api-wallet/api-wallet-view.tsx
 msgid "An approved API wallet can sign delegated L1 actions such as placing and cancelling orders and adjusting leverage or margin mode. Approval is not scoped per action. Master-only actions, including external withdrawals, still require the master wallet."
@@ -1046,6 +1092,10 @@ msgstr "आवश्यकतानुसार पोज़िशन बंद 
 #: src/components/trade/orderbook/orderbook-row.tsx
 msgid "Ask"
 msgstr "बिक्री"
+
+#: src/config/agents.ts
+msgid "Ask your AI for the BTC price to check the connection."
+msgstr "कनेक्शन जाँचने के लिए अपने AI से BTC की कीमत पूछें।"
 
 #: src/components/earn/earn-action-modal.tsx
 #: src/components/earn/earn-view.tsx
@@ -1272,6 +1322,10 @@ msgstr "बैलेंस"
 #~ msgid "Balances remain unknown and every staking action is disabled until fresh data is verified."
 #~ msgstr "नया डेटा सत्यापित होने तक बैलेंस अज्ञात रहेगा और हर स्टेकिंग कार्रवाई अक्षम रहेगी।"
 
+#: src/components/agents/agents-view.tsx
+msgid "Balances, positions and trades of every Hyperliquid address are public. The connection address needs no account. What your AI can see also depends on the permissions and settings you give it."
+msgstr "हर Hyperliquid पते का बैलेंस, पोज़िशन और ट्रेड सार्वजनिक होते हैं। कनेक्शन पते के लिए किसी खाते की ज़रूरत नहीं है। आपका AI क्या देख सकता है, यह इस पर भी निर्भर करता है कि आपने उसे कौन-सी अनुमतियाँ और सेटिंग्स दी हैं।"
+
 #: src/components/trade/mobile/mobile-book-view.tsx
 #: src/components/trade/orderbook/orderbook-row.tsx
 msgid "Bid"
@@ -1403,6 +1457,10 @@ msgstr "लॉन्ग खरीदें"
 msgid "Buy USDC with a card"
 msgstr "कार्ड से USDC खरीदें"
 
+#: src/components/agents/agents-view.tsx
+msgid "By default your AI can only look up public market data and draft orders. To let it see your positions, tell it your account address."
+msgstr "डिफ़ॉल्ट रूप से आपका AI सिर्फ़ सार्वजनिक मार्केट डेटा देख सकता है और ऑर्डर का ड्राफ़्ट बना सकता है। अपनी पोज़िशन दिखाने के लिए उसे अपना खाता पता बताएँ।"
+
 #: src/components/trade/positions/position-tpsl-modal.tsx
 msgid "By default, TP/SL applies to the whole position and submits a market order when mark price reaches the trigger. Configure an amount to keep a fixed size, or select limit execution to submit at your limit price."
 msgstr "डिफ़ॉल्ट रूप से, TP/SL पूरी पोज़िशन पर लागू होता है और मार्क मूल्य ट्रिगर तक पहुँचने पर मार्केट ऑर्डर सबमिट करता है। निश्चित आकार रखने के लिए राशि कॉन्फ़िगर करें, या अपनी लिमिट प्राइस पर सबमिट करने के लिए लिमिट निष्पादन चुनें।"
@@ -1418,6 +1476,10 @@ msgstr "कैमरा एक्सेस विफल रहा। कैम�
 #: src/components/trade/components/mobile-agent-qr-scanner.tsx
 msgid "Camera preview for desktop wallet QR"
 msgstr "डेस्कटॉप वॉलेट QR के लिए कैमरा प्रीव्यू"
+
+#: src/components/agents/agents-view.tsx
+msgid "Can my AI place orders by itself?"
+msgstr "क्या मेरा AI खुद ऑर्डर लगा सकता है?"
 
 #: src/components/api-wallet/api-wallet-action-modal.tsx
 #: src/components/referrals/referral-action-modal.tsx
@@ -1790,6 +1852,16 @@ msgstr "दावे"
 msgid "Classification unavailable"
 msgstr "वर्गीकरण उपलब्ध नहीं है"
 
+#: src/components/agents/order-draft/agent-draft-hint.tsx
+#: src/components/agents/order-draft/agent-draft-hint.tsx
+#: src/components/agents/order-draft/agent-draft-hint.tsx
+#: src/components/agents/order-draft/agent-draft-hint.tsx
+#: src/components/agents/order-draft/agent-draft-hint.tsx
+#: src/components/agents/order-draft/agent-draft-hint.tsx
+#: src/components/agents/order-draft/agent-draft-slot.tsx
+msgid "Clear"
+msgstr "साफ़ करें"
+
 #: src/components/funds-action/funds-action-recovery-host.tsx
 msgid "Clear record"
 msgstr "रिकॉर्ड साफ़ करें"
@@ -2068,6 +2140,10 @@ msgstr "सभी समेटें"
 msgid "Collapse market details"
 msgstr "बाज़ार विवरण समेटें"
 
+#: src/components/agents/agents-client-setup.tsx
+msgid "Command"
+msgstr "कमांड"
+
 #: src/components/staking/staking-view.tsx
 msgid "Commission"
 msgstr "कमीशन"
@@ -2293,6 +2369,10 @@ msgstr "वॉलेट कनेक्ट करें"
 msgid "Connect wallet to view positions"
 msgstr "पोज़िशन देखने के लिए वॉलेट कनेक्ट करें"
 
+#: src/components/agents/agents-view.tsx
+msgid "Connect your AI"
+msgstr "अपना AI कनेक्ट करें"
+
 #: src/components/staking/staking-view.tsx
 msgid "Connect your master wallet"
 msgstr "अपना मास्टर वॉलेट कनेक्ट करें"
@@ -2365,6 +2445,14 @@ msgstr "कनेक्टेड"
 msgid "Connecting"
 msgstr "कनेक्ट हो रहा है"
 
+#: src/components/agents/agents-view.tsx
+msgid "Connecting doesn't install a background program on your computer. Turning it off doesn't affect orders already on the exchange."
+msgstr "कनेक्ट करने से आपके कंप्यूटर पर कोई बैकग्राउंड प्रोग्राम इंस्टॉल नहीं होता। कंप्यूटर बंद करने से एक्सचेंज पर पहले से मौजूद ऑर्डर पर कोई असर नहीं पड़ता।"
+
+#: src/components/agents/agents-view.tsx
+msgid "Connecting your AI is free. Orders you confirm pay the usual Hyperliquid fees and the same {BRAND_NAME} builder fee as orders you place yourself."
+msgstr "AI कनेक्ट करना मुफ़्त है। आपके कन्फ़र्म किए ऑर्डर पर सामान्य Hyperliquid शुल्क और वही {BRAND_NAME} बिल्डर शुल्क लगता है जो खुद ऑर्डर लगाने पर लगता है।"
+
 #: src/components/trade/components/establish-connection-modal.tsx
 #: src/components/trade/components/wallet-modal.tsx
 #: src/components/trade/header/user-menu-modal-boundary.tsx
@@ -2372,6 +2460,10 @@ msgstr "कनेक्ट हो रहा है"
 #: src/components/trade/header/user-menu.tsx
 msgid "Connecting..."
 msgstr "कनेक्ट हो रहा है..."
+
+#: src/components/agents/agents-client-setup.tsx
+msgid "Connection address"
+msgstr "कनेक्शन पता"
 
 #: src/components/trade/components/establish-connection-modal.tsx
 #: src/components/trade/layout/terminal-boot-error.tsx
@@ -2398,11 +2490,11 @@ msgstr "कॉन्ट्रैक्ट"
 #~ msgid "Cookie Policy"
 #~ msgstr "कुकी नीति"
 
-#: src/components/api-wallet/api-wallet-copy-button.tsx
 #: src/components/trade/market-overview.tsx
 #: src/components/trade/mobile/mobile-market-bar.tsx
 #: src/components/trade/positions/position-pnl-share-modal.tsx
 #: src/components/trade/tradebox/deposit/funding-address-card.tsx
+#: src/components/ui/copy-value-button.tsx
 msgid "Copied"
 msgstr "कॉपी हो गया"
 
@@ -2414,8 +2506,9 @@ msgstr "क्लिपबोर्ड पर कॉपी हो गया"
 msgid "Copied!"
 msgstr "कॉपी हो गया!"
 
-#: src/components/api-wallet/api-wallet-copy-button.tsx
+#: src/components/agents/order-draft/agent-draft-hint.tsx
 #: src/components/trade/components/global-settings-modal.tsx
+#: src/components/ui/copy-value-button.tsx
 msgid "Copy"
 msgstr "कॉपी करें"
 
@@ -2424,7 +2517,7 @@ msgstr "कॉपी करें"
 msgid "Copy a link that opens the {0} market"
 msgstr "ऐसा लिंक कॉपी करें जो {0} मार्केट खोलता है"
 
-#: src/components/api-wallet/api-wallet-copy-button.tsx
+#: src/components/ui/copy-value-button.tsx
 msgid "Copy address"
 msgstr "पता कॉपी करें"
 
@@ -2500,6 +2593,27 @@ msgstr "ऐप इंस्टॉलेशन शुरू नहीं कि�
 #: src/components/trade/components/mobile-agent-sync-modal.tsx
 #~ msgid "Could not verify current mobile access."
 #~ msgstr "वर्तमान मोबाइल एक्सेस सत्यापित नहीं हो सका।"
+
+#: src/components/agents/order-draft/agent-draft-hint.tsx
+#: src/components/agents/order-draft/agent-draft-hint.tsx
+msgid "Couldn't check whether this AI draft was already submitted."
+msgstr "जाँच नहीं हो सकी कि यह AI ड्राफ़्ट पहले ही सबमिट हुआ है या नहीं।"
+
+#: src/lib/agents/agent-draft-submit.ts
+msgid "Couldn't check whether this AI draft was already submitted. Use Retry next to the order button."
+msgstr "जाँच नहीं हो सकी कि यह AI ड्राफ़्ट पहले ही सबमिट हुआ है या नहीं। ऑर्डर बटन के पास फिर से कोशिश करें दबाएँ।"
+
+#: src/lib/trade/order-submission-feedback.ts
+msgid "Couldn't check with the exchange whether this AI draft was already submitted, so nothing was sent. Try again."
+msgstr "एक्सचेंज से जाँच नहीं हो सकी कि यह AI ड्राफ़्ट पहले ही सबमिट हुआ है या नहीं, इसलिए कुछ नहीं भेजा गया। फिर से कोशिश करें।"
+
+#: src/components/agents/order-draft/agent-draft-slot.tsx
+msgid "Couldn't load the AI draft. You can still place orders yourself."
+msgstr "AI ड्राफ़्ट लोड नहीं हो सका। आप फिर भी खुद ऑर्डर दे सकते हैं।"
+
+#: src/components/agents/agents-order-view.tsx
+msgid "Couldn't load the market list. Check your connection and try again."
+msgstr "मार्केट सूची लोड नहीं हो सकी। अपना कनेक्शन जाँचें और फिर से कोशिश करें।"
 
 #: src/components/referrals/referral-action-modal.tsx
 msgid "Create a code after Hyperliquid confirms your eligibility. It cannot be changed from this page later."
@@ -3002,6 +3116,7 @@ msgstr "डिस्कनेक्ट हो गया"
 msgid "Disconnecting requires Web Locks support. Update your browser and try again."
 msgstr "डिस्कनेक्ट करने के लिए Web Locks समर्थन आवश्यक है। अपना ब्राउज़र अपडेट करें और फिर से प्रयास करें।"
 
+#: src/components/agents/order-draft/agent-draft-hint.tsx
 #: src/components/trade/mobile/offline-banner.tsx
 #: src/components/trade/tradebox/order-toast.tsx
 #: src/components/trade/tradebox/privy-fiat-funding-notice-card.tsx
@@ -3033,6 +3148,10 @@ msgstr "मार्क से दूरी"
 #: src/components/trade/positions/orders-tab.tsx
 msgid "Distance to mark {markDistanceLabel}"
 msgstr "मार्क से दूरी {markDistanceLabel}"
+
+#: src/components/agents/agents-view.tsx
+msgid "Do I need to code?"
+msgstr "क्या मुझे कोडिंग आनी चाहिए?"
 
 #: src/components/trade/components/mobile-agent-sync-modal.tsx
 #~ msgid "Do not photograph, copy, share, or screen-record the QR code."
@@ -3093,6 +3212,10 @@ msgstr "क्रेडेंशियल अभी डाउनलोड कर
 #: src/components/api-wallet/api-wallet-credential-box.tsx
 msgid "Downloaded"
 msgstr "डाउनलोड हो गया"
+
+#: src/components/agents/agents-view.tsx
+msgid "Draft a limit order to buy {draftAmount} USDC of BTC spot, {draftOffset} below the current price."
+msgstr "{draftAmount} USDC का BTC स्पॉट खरीदने के लिए मौजूदा कीमत से {draftOffset} नीचे एक लिमिट ऑर्डर का ड्राफ़्ट बनाओ।"
 
 #: src/components/trade/tradebox/margin-mode-modal.tsx
 msgid "Each position uses only its allocated margin. If the margin ratio reaches 100%, the position is liquidated. Margin can be added or removed individually."
@@ -3756,6 +3879,10 @@ msgstr "{fetchedLabel} प्राप्त"
 msgid "Fill History"
 msgstr "निष्पादन इतिहास"
 
+#: src/components/agents/order-draft/agent-draft-hint.tsx
+msgid "Fill in"
+msgstr "भरें"
+
 #: src/components/trade/tradebox/bridge/executing-screen.tsx
 #: src/components/trade/tradebox/bridge/success-screen.tsx
 msgid "Fill status"
@@ -4087,6 +4214,10 @@ msgstr "जेनेसिस वितरण"
 msgid "Go to Trade"
 msgstr "ट्रेड पर जाएं"
 
+#: src/components/agents/agents-order-view.tsx
+msgid "Go to trading"
+msgstr "ट्रेडिंग पर जाएँ"
+
 #: src/components/pages/not-found-page.tsx
 #: src/components/pages/not-found-page.tsx
 msgid "Go to trading terminal"
@@ -4189,6 +4320,10 @@ msgstr "लॉन्ग द्वारा शॉर्ट को चुका�
 #: src/components/trade/tradebox/trade-form-twap.tsx
 msgid "Hours must be 0-{TWAP_HOURS_MAX}"
 msgstr "घंटे 0-{TWAP_HOURS_MAX} होने चाहिए"
+
+#: src/components/agents/agents-view.tsx
+msgid "How far are my positions from liquidation?"
+msgstr "मेरी पोज़िशन लिक्विडेशन से कितनी दूर हैं?"
 
 #: src/components/referrals/referral-rewards-card.tsx
 msgid "How Hyperliquid referrals work"
@@ -4317,6 +4452,14 @@ msgstr "अगर आपने भुगतान किया है, तो �
 msgid "If you were charged, check the payment provider's email before trying again."
 msgstr "अगर आपसे शुल्क लिया गया है, तो दोबारा कोशिश करने से पहले भुगतान प्रदाता का ईमेल देखें।"
 
+#: src/components/agents/agents-client-setup.tsx
+msgid "If your AI can run programs on your computer or control your browser, confirm orders on your phone, and don't turn on Stay Connected for your everyday account on this computer."
+msgstr "अगर आपका AI आपके कंप्यूटर पर प्रोग्राम चला सकता है या आपका ब्राउज़र चला सकता है, तो ऑर्डर अपने फ़ोन पर कन्फ़र्म करें, और इस कंप्यूटर पर अपने रोज़ के खाते के लिए कनेक्टेड रहें चालू न करें।"
+
+#: src/components/agents/order-draft/agent-draft-hint.tsx
+msgid "Ignore"
+msgstr "अनदेखा करें"
+
 #: src/components/trade/positions/position-pnl-share-modal.tsx
 msgid "Image saved"
 msgstr "छवि सहेजी गई"
@@ -4340,6 +4483,10 @@ msgstr "महत्वपूर्ण: इस पते पर केवल Arb
 #: src/routes/mobile-agent-sync.tsx
 msgid "Importing replaces the current trading session on this phone."
 msgstr "इम्पोर्ट करने से इस फ़ोन पर मौजूदा ट्रेडिंग सत्र बदल जाएगा।"
+
+#: src/config/agents.ts
+msgid "In your AI app's settings, add a custom MCP server or connector."
+msgstr "अपने AI ऐप की सेटिंग में एक कस्टम MCP सर्वर या कनेक्टर जोड़ें।"
 
 #: src/components/staking/staking-view.tsx
 #: src/components/staking/staking-view.tsx
@@ -4468,6 +4615,7 @@ msgstr "IOC (Immediate Or Cancel)"
 #: src/components/trade/tradebox/margin-mode-modal.tsx
 #: src/components/trade/tradebox/margin-mode-modal.tsx
 #: src/components/trade/tradebox/trade-header.tsx
+#: src/domain/trade/order-confirmation.ts
 msgid "Isolated"
 msgstr "आइसोलेटेड"
 
@@ -4997,8 +5145,11 @@ msgstr "कम से अधिक"
 msgid "LTV"
 msgstr "LTV"
 
+#: src/components/agents/agents-order-view.tsx
+#: src/components/agents/agents-order-view.tsx
 #: src/components/funds-action/funds-action-recovery-host.tsx
 #: src/components/trade/components/global-settings-modal.tsx
+#: src/domain/trade/order-confirmation.ts
 msgid "Mainnet"
 msgstr "Mainnet"
 
@@ -5128,6 +5279,7 @@ msgstr "मार्क प्राइस: मार्जिन गणना, 
 #: src/components/trade/positions/twap-fill-history-table.tsx
 #: src/components/trade/positions/twap-history-table.tsx
 #: src/config/funding-comparison.ts
+#: src/domain/trade/order-confirmation.ts
 msgid "Market"
 msgstr "बाज़ार"
 
@@ -5474,6 +5626,10 @@ msgstr "अपने Perp और Spot खातों के बीच USDC ट�
 #: src/components/staking/domain/staking-action-feedback.ts
 msgid "Moved {amount} HYPE to staking"
 msgstr "{amount} HYPE स्टेकिंग में भेजा गया"
+
+#: src/components/agents/agents-view.tsx
+msgid "My AI doesn't show the {BRAND_NAME} tools"
+msgstr "मेरे AI में {BRAND_NAME} के टूल नहीं दिखते"
 
 #: src/components/earn/earn-view.tsx
 #: src/components/earn/earn-view.tsx
@@ -5945,6 +6101,14 @@ msgstr "निकासी योग्य वॉल्ट इक्विटी
 msgid "No withdrawal queue"
 msgstr "कोई निकासी कतार नहीं"
 
+#: src/components/agents/agents-view.tsx
+msgid "No. Add one address to your AI app, then talk to it as usual."
+msgstr "नहीं। अपने AI ऐप में एक पता जोड़ें, फिर हमेशा की तरह उससे बात करें।"
+
+#: src/components/agents/agents-unavailable-view.tsx
+msgid "Not available yet."
+msgstr "अभी उपलब्ध नहीं है।"
+
 #: src/lib/errors/definitions/connection.ts
 msgid "Not connected"
 msgstr "कनेक्टेड नहीं"
@@ -5955,6 +6119,10 @@ msgstr "कनेक्टेड नहीं"
 #: src/components/api-wallet/use-api-wallet-controller.ts
 msgid "Not reported"
 msgstr "रिपोर्ट नहीं किया गया"
+
+#: src/components/agents/agents-view.tsx
+msgid "Not through this connection: it can only draft orders, not submit them. An order is sent only after it's confirmed on the {BRAND_NAME} website. But {BRAND_NAME} can't tell whether you or a program controlling your browser clicked Confirm, so if your AI can control your browser, confirm orders on your phone."
+msgstr "इस कनेक्शन से नहीं: वह सिर्फ़ ऑर्डर का ड्राफ़्ट बना सकता है, उसे भेज नहीं सकता। ऑर्डर तभी भेजा जाता है जब उसे {BRAND_NAME} वेबसाइट पर कन्फ़र्म किया जाए। लेकिन {BRAND_NAME} यह नहीं पहचान सकता कि कन्फ़र्म आपने दबाया या आपका ब्राउज़र चलाने वाले किसी प्रोग्राम ने, इसलिए अगर आपका AI आपका ब्राउज़र चला सकता है, तो ऑर्डर अपने फ़ोन पर कन्फ़र्म करें।"
 
 #: src/components/trade/tradebox/order-toast.tsx
 msgid "Notification details"
@@ -6137,6 +6305,10 @@ msgstr "टर्मिनल खोलें"
 msgid "Open token in explorer"
 msgstr "एक्सप्लोरर में टोकन खोलें"
 
+#: src/components/agents/agents-order-view.tsx
+msgid "Opening your order"
+msgstr "आपका ऑर्डर खोला जा रहा है"
+
 #: src/components/staking/staking-action-modal.tsx
 #~ msgid "Operation in progress"
 #~ msgstr "ऑपरेशन जारी है"
@@ -6251,6 +6423,14 @@ msgstr "ऑर्डर इतिहास पेज नेविगेशन"
 #: src/components/historical-orders/historical-orders-page.tsx
 #~ msgid "Order history will load automatically when the connection returns."
 #~ msgstr "कनेक्शन वापस आने पर ऑर्डर इतिहास अपने-आप लोड हो जाएगा।"
+
+#: src/components/agents/agents-order-view.tsx
+#: src/components/agents/agents-order-view.tsx
+#: src/components/agents/agents-order-view.tsx
+#: src/components/agents/agents-order-view.tsx
+#: src/components/agents/agents-order-view.tsx
+msgid "Order link"
+msgstr "ऑर्डर लिंक"
 
 #: src/components/trade/positions/position-tpsl-modal.tsx
 #: src/lib/trade/order-submission-feedback.ts
@@ -6370,6 +6550,7 @@ msgstr "मूल आकार"
 #: src/components/historical-orders/historical-orders-page.tsx
 #: src/components/trade/mobile/mobile-orders-history-tab.tsx
 #: src/components/trade/positions/orders-history-tab.tsx
+#: src/config/agents.ts
 #: src/config/trade-panel-labels.ts
 msgid "Other"
 msgstr "अन्य"
@@ -6437,6 +6618,10 @@ msgstr "आंशिक रूप से निष्पादित"
 #: src/lib/trade/order-notification-copy.ts
 msgid "Partially filled {progress}"
 msgstr "आंशिक निष्पादन {progress}"
+
+#: src/config/agents.ts
+msgid "Paste the connection address. It needs no sign-in: if asked, choose no authentication."
+msgstr "कनेक्शन पता पेस्ट करें। साइन-इन की ज़रूरत नहीं है: पूछे जाने पर बिना ऑथेंटिकेशन चुनें।"
 
 #: src/components/trade/mobile/mobile-twap-tab.tsx
 #: src/components/trade/positions/twap-tab.tsx
@@ -6517,6 +6702,7 @@ msgstr "स्थायी स्टेकिंग लिंक"
 #: src/components/trade/components/market-asset-info.tsx
 #: src/components/trade/positions/transfer-modal.tsx
 #: src/components/trade/positions/transfer-modal.tsx
+#: src/domain/trade/order-confirmation.ts
 msgid "Perp"
 msgstr "Perp"
 
@@ -7019,6 +7205,10 @@ msgstr "{0} बाज़ार से लिंक करने वाला QR 
 msgid "QR unavailable"
 msgstr "QR अनुपलब्ध"
 
+#: src/components/agents/agents-view.tsx
+msgid "Questions"
+msgstr "सवाल"
+
 #: src/components/trade/tradebox/bridge/shared-ui.tsx
 msgid "Quote countdown"
 msgstr "कोट काउंटडाउन"
@@ -7095,6 +7285,14 @@ msgstr "आधिकारिक agent वॉलेट दस्तावेज�
 #: src/components/trade/mobile/mobile-history-tab.tsx
 msgid "Realized PNL"
 msgstr "वास्तविक PNL"
+
+#: src/components/agents/order-draft/agent-draft-hint.tsx
+msgid "Received an AI draft"
+msgstr "एक AI ड्राफ़्ट मिला"
+
+#: src/components/agents/order-draft/agent-draft-hint.tsx
+msgid "Received an AI draft from {ageMinutes} min ago. Check the prices."
+msgstr "{ageMinutes} मिनट पहले का एक AI ड्राफ़्ट मिला। कीमतें जाँचें।"
 
 #: src/components/trade/positions/account-transfers-tab.tsx
 msgid "Recent history exceeds the safe display limit. Export CSV to retrieve a larger range."
@@ -7583,6 +7781,10 @@ msgstr "परिणाम अभी ज्ञात नहीं है"
 msgid "Resume tracking"
 msgstr "ट्रैकिंग फिर से शुरू करें"
 
+#: src/components/agents/agents-order-view.tsx
+#: src/components/agents/order-draft/agent-draft-hint.tsx
+#: src/components/agents/order-draft/agent-draft-hint.tsx
+#: src/components/agents/order-draft/agent-draft-slot.tsx
 #: src/components/api-wallet/api-wallet-list.tsx
 #: src/components/earn/earn-view.tsx
 #: src/components/funding-comparison/funding-comparison-view.tsx
@@ -7881,6 +8083,10 @@ msgstr "भूमिका"
 #: src/components/trade-history/trade-history-page.tsx
 msgid "Rows per page"
 msgstr "प्रति पेज पंक्तियाँ"
+
+#: src/config/agents.ts
+msgid "Run this command in a terminal."
+msgstr "यह कमांड टर्मिनल में चलाएँ।"
 
 #: src/hooks/trade/use-order-display-labels.ts
 msgid "Running"
@@ -8315,6 +8521,10 @@ msgstr "मूल्य परिवर्तन प्रतिशत दिख
 msgid "Show ROE percentage"
 msgstr "ROE प्रतिशत दिखाएँ"
 
+#: src/components/agents/order-draft/agent-draft-hint-row.tsx
+msgid "Show the whole message"
+msgstr "पूरा संदेश दिखाएँ"
+
 #: src/components/referrals/referral-activity.tsx
 msgid "Shows reward claims reported in the last 30 days. Claims can include referral and builder rewards."
 msgstr "पिछले 30 दिनों में रिपोर्ट किए गए पुरस्कार प्राप्ति रिकॉर्ड दिखाता है। इनमें रेफ़रल और बिल्डर पुरस्कार शामिल हो सकते हैं।"
@@ -8403,6 +8613,7 @@ msgstr "<0>{latestValue}</0> पर एकल डेटा बिंदु।"
 #: src/components/trade/positions/twap-fill-history-table.tsx
 #: src/components/trade/tradebox/order-toast.tsx
 #: src/config/trade-panel-labels.ts
+#: src/domain/trade/order-confirmation.ts
 #: src/domain/trade/order-confirmation.ts
 #: src/hooks/trade/use-twap-fill-history-csv.ts
 msgid "Size"
@@ -8605,6 +8816,7 @@ msgstr "{sortLabel} के अनुसार अवरोही क्रम �
 #: src/components/trade/tradebox/bridge/confirmation-screen.tsx
 #: src/components/trade/tradebox/bridge/executing-screen.tsx
 #: src/components/trade/tradebox/bridge/success-screen.tsx
+#: src/domain/trade/order-confirmation.ts
 #: src/hooks/trade/use-account-ledger-csv.ts
 msgid "Source"
 msgstr "स्रोत"
@@ -8623,6 +8835,7 @@ msgstr "स्रोत"
 #: src/components/trade/positions/transfer-modal.tsx
 #: src/components/trade/positions/transfer-modal.tsx
 #: src/config/account-ledger.ts
+#: src/domain/trade/order-confirmation.ts
 msgid "Spot"
 msgstr "स्पॉट"
 
@@ -8722,6 +8935,18 @@ msgstr "स्टेकिंग से स्पॉट · शुरू कि�
 msgid "Staking withdrawal"
 msgstr "स्टेकिंग निकासी"
 
+#: src/config/agents.ts
+msgid "Start a new chat and ask for the BTC price to check the connection."
+msgstr "नई चैट शुरू करें और कनेक्शन जाँचने के लिए BTC की कीमत पूछें।"
+
+#: src/components/agents/agents-view.tsx
+msgid "Start a new session or reload the MCP servers in your AI app. Some apps load their tool list only when a session starts."
+msgstr "नया सेशन शुरू करें या अपने AI ऐप में MCP सर्वर फिर से लोड करें। कुछ ऐप टूल की सूची सिर्फ़ सेशन शुरू होने पर लोड करते हैं।"
+
+#: src/config/agents.ts
+msgid "Start a new session so your AI loads the new tools."
+msgstr "नया सेशन शुरू करें ताकि आपका AI नए टूल लोड करे।"
+
 #: src/lib/errors/definitions/scale.ts
 msgid "Start and end must differ"
 msgstr "प्रारंभ और समाप्ति अलग होने चाहिए"
@@ -8802,6 +9027,10 @@ msgstr "स्थिति की पुष्टि नहीं हुई"
 msgid "Stay Connected"
 msgstr "कनेक्टेड रहें"
 
+#: src/components/agents/agents-order-view.tsx
+msgid "Stay on {currentNetwork}"
+msgstr "{currentNetwork} पर रहें"
+
 #. placeholder {0}: formatDateTime(agentValidUntilMs, { locale: i18n.locale })
 #: src/routes/mobile-agent-sync.tsx
 msgid "Stays on this phone until {0} unless you revoke it from the master wallet on desktop."
@@ -8814,6 +9043,10 @@ msgstr "यह {0} तक इस फ़ोन पर रहेगी, जब त
 #: src/components/referrals/referral-code-card.tsx
 msgid "Step {currentStep} of 3"
 msgstr "3 में से चरण {currentStep}"
+
+#: src/lib/agents/agent-draft-submit.ts
+msgid "Still checking this AI draft. Try again in a moment."
+msgstr "यह AI ड्राफ़्ट अभी जाँचा जा रहा है। थोड़ी देर में फिर से कोशिश करें।"
 
 #: src/components/trade/chart/token-selector-content.tsx
 msgid "Stocks"
@@ -9064,6 +9297,10 @@ msgstr "{displayName} मार्केट पर स्विच करें,
 msgid "Switch to {displayName} market, short position"
 msgstr "{displayName} मार्केट पर स्विच करें, शॉर्ट पोज़िशन"
 
+#: src/components/agents/agents-order-view.tsx
+msgid "Switch to {linkNetwork}"
+msgstr "{linkNetwork} पर स्विच करें"
+
 #: src/components/trade/mobile/mobile-orders-tab.tsx
 #: src/components/trade/positions/twap-fill-history-table.tsx
 #: src/components/trade/positions/twap-history-table.tsx
@@ -9277,10 +9514,13 @@ msgstr "शर्तों की स्वीकृति चुने हु�
 msgid "Terms of Use, Privacy Policy, and Cookie Policy"
 msgstr "उपयोग की शर्तें, गोपनीयता नीति और कुकी नीति"
 
+#: src/components/agents/agents-order-view.tsx
+#: src/components/agents/agents-order-view.tsx
 #: src/components/funds-action/funds-action-recovery-host.tsx
 #: src/components/trade/components/global-settings-modal.tsx
 #: src/components/trade/positions/position-pnl-share-modal.tsx
 #: src/components/trade/positions/position-pnl-share-modal.tsx
+#: src/domain/trade/order-confirmation.ts
 msgid "Testnet"
 msgstr "Testnet"
 
@@ -9299,6 +9539,14 @@ msgstr "टेस्टनेट कतार: लगभग पाँच मि�
 #: src/lib/trade/funds-action-feedback.ts
 msgid "The account activation fee changed before signing. Review the updated fee and try again."
 msgstr "साइन करने से पहले खाता सक्रियण शुल्क बदल गया। अपडेट किए गए शुल्क की समीक्षा करके फिर से कोशिश करें।"
+
+#: src/lib/agents/agent-draft-end-reason.ts
+msgid "The account changed, so the AI draft no longer applies. Clear the form before you place an order."
+msgstr "खाता बदल गया, इसलिए यह AI ड्राफ़्ट अब लागू नहीं है। ऑर्डर देने से पहले फ़ॉर्म साफ़ करें।"
+
+#: src/components/agents/order-draft/agent-draft-host.tsx
+msgid "The account changed, so the AI draft was cleared."
+msgstr "खाता बदल गया, इसलिए AI ड्राफ़्ट हटा दिया गया।"
 
 #: src/components/trade-history/trade-history-page.tsx
 msgid "The account has no fills in the public API snapshot."
@@ -9339,6 +9587,11 @@ msgstr "इस पते पर पहले से पाँच निकास
 #: src/components/vaults/vaults-page.tsx
 msgid "The address is invalid or Hyperliquid returned no Vault details for it."
 msgstr "पता अमान्य है या Hyperliquid ने इसके लिए कोई वॉल्ट विवरण नहीं लौटाया।"
+
+#: src/components/trade/mobile/mobile-trade-view.tsx
+#: src/components/trade/tradebox/trade-panel.tsx
+msgid "The AI draft is still loading. Try again in a moment."
+msgstr "AI ड्राफ़्ट अभी लोड हो रहा है। थोड़ी देर में फिर से कोशिश करें।"
 
 #: src/components/vaults/use-vault-action-controller.ts
 msgid "The amount exceeds the freshly verified maximum."
@@ -9505,6 +9758,12 @@ msgstr "ओपन इंटरेस्ट अपनी सीमा पर प�
 msgid "The margin update may have been applied. Refresh position data before trying again."
 msgstr "मार्जिन अपडेट लागू हो चुका हो सकता है। फिर से प्रयास करने से पहले पोज़िशन डेटा रीफ़्रेश करें।"
 
+#: src/components/agents/order-draft/agent-draft-bridge-impl.ts
+#: src/components/agents/order-draft/agent-draft-host.tsx
+#: src/components/agents/order-draft/agent-draft-host.tsx
+msgid "The market changed, so the AI draft was cleared."
+msgstr "मार्केट बदल गया, इसलिए AI ड्राफ़्ट हटा दिया गया।"
+
 #: src/components/staking/domain/staking-action-feedback.ts
 msgid "The master wallet rejected the authorization."
 msgstr "मास्टर वॉलेट ने प्राधिकरण अस्वीकार कर दिया।"
@@ -9529,6 +9788,14 @@ msgstr "संशोधित ऑर्डर अब खुला नहीं �
 #: src/components/trade/order-reconciliation.tsx
 msgid "The modified order was canceled."
 msgstr "संशोधित ऑर्डर रद्द कर दिया गया।"
+
+#: src/lib/agents/agent-draft-end-reason.ts
+msgid "The network changed, so the AI draft no longer applies. Clear the form before you place an order."
+msgstr "नेटवर्क बदल गया, इसलिए यह AI ड्राफ़्ट अब लागू नहीं है। ऑर्डर देने से पहले फ़ॉर्म साफ़ करें।"
+
+#: src/components/agents/order-draft/agent-draft-host.tsx
+msgid "The network changed, so the AI draft was cleared."
+msgstr "नेटवर्क बदल गया, इसलिए AI ड्राफ़्ट हटा दिया गया।"
 
 #: src/components/leaderboard/leaderboard-view.tsx
 #: src/components/leaderboard/leaderboard-view.tsx
@@ -9566,6 +9833,10 @@ msgstr "ऑर्डर अब खुला नहीं है। फिर प
 #: src/components/trade/positions/position-limit-close-modal.tsx
 #~ msgid "The order is still being confirmed."
 #~ msgstr "ऑर्डर की पुष्टि अभी जारी है।"
+
+#: src/components/agents/order-draft/agent-draft-host.tsx
+msgid "The order link hadn't finished opening, so nothing was filled in. Open the link again."
+msgstr "ऑर्डर लिंक पूरी तरह नहीं खुला था, इसलिए कुछ भी नहीं भरा गया। लिंक फिर से खोलें।"
 
 #: src/lib/errors/exchange-error-text.ts
 msgid "The order price is too far from the oracle price."
@@ -9893,6 +10164,10 @@ msgstr "वॉलेट सत्र बंद नहीं किया जा 
 msgid "There are no unclaimed rewards available to claim."
 msgstr "दावा करने के लिए कोई दावा न किया गया पुरस्कार उपलब्ध नहीं है।"
 
+#: src/components/agents/agents-order-view.tsx
+msgid "There's no order to show. Open the order link your AI gave you."
+msgstr "दिखाने के लिए कोई ऑर्डर नहीं है। अपने AI का दिया ऑर्डर लिंक खोलें।"
+
 #: src/components/trade/components/mobile-agent-sync-modal.tsx
 msgid "This account already has {count} named API wallets and none of them is a mobile key. Hyperliquid allows {limit} (more with sub-accounts or higher trading volume), so this approval may be rejected. If it is, remove one you no longer use:"
 msgstr "इस खाते में पहले से {count} नामित API वॉलेट हैं और उनमें से कोई भी मोबाइल कुंजी नहीं है। Hyperliquid {limit} की अनुमति देता है (सब-अकाउंट या अधिक ट्रेडिंग वॉल्यूम के साथ ज़्यादा), इसलिए यह स्वीकृति अस्वीकार हो सकती है। ऐसा होने पर, जिसे आप अब इस्तेमाल नहीं करते उसे हटाएँ:"
@@ -9930,6 +10205,71 @@ msgstr "यह खाता {TRADE_HISTORY_SNAPSHOT_LIMIT}-फ़िल स्�
 msgid "This action cannot be undone after execution."
 msgstr "निष्पादन के बाद यह कार्रवाई पूर्ववत नहीं की जा सकती।"
 
+#: src/components/agents/order-draft/agent-draft-host.tsx
+msgid "This AI draft doesn't pass the order checks. Ask your AI to draft the order again."
+msgstr "यह AI ड्राफ़्ट ऑर्डर जाँच में पास नहीं हुआ। अपने AI से ऑर्डर फिर से ड्राफ़्ट करने को कहें।"
+
+#: src/lib/agents/agent-draft-end-reason.ts
+msgid "This AI draft is being submitted or was already submitted from another tab, so it no longer applies. Check your orders, then clear the form before you place an order."
+msgstr "यह AI ड्राफ़्ट किसी दूसरे टैब से भेजा जा रहा है या भेजा जा चुका है, इसलिए अब लागू नहीं है। अपने ऑर्डर जाँचें, फिर ऑर्डर देने से पहले फ़ॉर्म साफ़ करें।"
+
+#: src/components/agents/order-draft/agent-draft-host.tsx
+msgid "This AI draft is being submitted or was already submitted from another tab. Check your orders first."
+msgstr "यह AI ड्राफ़्ट किसी दूसरे टैब से भेजा जा रहा है या भेजा जा चुका है। पहले अपने ऑर्डर जाँचें।"
+
+#: src/components/agents/order-draft/agent-draft-hint.tsx
+msgid "This AI draft is for account {expected}. Connect that account to fill it in."
+msgstr "यह AI ड्राफ़्ट खाते {expected} के लिए है। उसे भरने के लिए वही खाता कनेक्ट करें।"
+
+#: src/components/agents/order-draft/agent-draft-hint.tsx
+msgid "This AI draft is for account {expected}. You're signed in as {current}."
+msgstr "यह AI ड्राफ़्ट खाता {expected} के लिए है। आप {current} से साइन इन हैं।"
+
+#: src/components/agents/order-draft/agent-draft-host.tsx
+msgid "This AI draft is for another network, so it was not filled in."
+msgstr "यह AI ड्राफ़्ट दूसरे नेटवर्क के लिए है, इसलिए भरा नहीं गया।"
+
+#: src/lib/agents/agent-draft-end-reason.ts
+msgid "This AI draft is more than 12 hours past its expiry, so it no longer applies. Clear the form before you place an order."
+msgstr "यह AI ड्राफ़्ट समाप्त हुए 12 घंटे से ज़्यादा हो गए हैं, इसलिए अब लागू नहीं है। ऑर्डर देने से पहले फ़ॉर्म साफ़ करें।"
+
+#: src/components/agents/order-draft/agent-draft-host.tsx
+msgid "This AI draft is more than 12 hours past its expiry, so it was not filled in. Ask your AI to draft the order again."
+msgstr "यह AI ड्राफ़्ट समाप्त हुए 12 घंटे से ज़्यादा हो गए हैं, इसलिए इसे भरा नहीं गया। अपने AI से ऑर्डर फिर से ड्राफ़्ट करने को कहें।"
+
+#. placeholder {0}: getHistoricalOrderStatusLabel(answer.status)
+#: src/components/agents/order-draft/agent-draft-host.tsx
+msgid "This AI draft was already submitted ({0}). Ask your AI to draft a new order."
+msgstr "यह AI ड्राफ़्ट पहले ही सबमिट हो चुका है ({0})। अपने AI से नया ऑर्डर ड्राफ़्ट करने को कहें।"
+
+#: src/lib/agents/agent-draft-end-reason.ts
+#~ msgid "This AI draft was already submitted from this browser, so it no longer applies. Clear the form before you place an order."
+#~ msgstr "यह AI ड्राफ़्ट इस ब्राउज़र से पहले ही भेजा जा चुका है, इसलिए अब लागू नहीं है। ऑर्डर देने से पहले फ़ॉर्म साफ़ करें।"
+
+#: src/components/agents/order-draft/agent-draft-host.tsx
+msgid "This AI draft was already submitted from this browser. Ask your AI to draft a new order."
+msgstr "यह AI ड्राफ़्ट इस ब्राउज़र से पहले ही सबमिट हो चुका है। अपने AI से नया ऑर्डर ड्राफ़्ट करने को कहें।"
+
+#: src/lib/agents/agent-draft-end-reason.ts
+msgid "This AI draft was already submitted, so it no longer applies. Clear the form before you place an order."
+msgstr "यह AI ड्राफ़्ट पहले ही भेजा जा चुका है, इसलिए अब लागू नहीं है। ऑर्डर देने से पहले फ़ॉर्म साफ़ करें।"
+
+#: src/lib/trade/order-submission-feedback.ts
+msgid "This AI draft was already submitted, so nothing was sent. Ask your AI to draft a new order."
+msgstr "यह AI ड्राफ़्ट पहले ही सबमिट हो चुका है, इसलिए कुछ नहीं भेजा गया। अपने AI से नया ऑर्डर ड्राफ़्ट करवाएँ।"
+
+#: src/components/agents/order-draft/agent-draft-host.tsx
+msgid "This AI draft was already submitted. Ask your AI to draft a new order."
+msgstr "यह AI ड्राफ़्ट पहले ही सबमिट हो चुका है। अपने AI से नया ऑर्डर ड्राफ़्ट करने को कहें।"
+
+#: src/lib/trade/order-submission-feedback.ts
+msgid "This AI draft wasn't sent: it may already have been submitted, or this browser can't check. Ask your AI to draft the order again."
+msgstr "यह AI ड्राफ़्ट नहीं भेजा गया: हो सकता है यह पहले ही सबमिट हो चुका हो, या यह ब्राउज़र इसकी जाँच नहीं कर सकता। अपने AI से ऑर्डर का ड्राफ़्ट फिर से बनाने को कहें।"
+
+#: src/lib/trade/order-submission-feedback.ts
+msgid "This AI draft wasn't sent: this browser can't keep the record that stops an AI draft from being sent twice. Open the link in an up-to-date browser that allows site data for {BRAND_NAME}."
+msgstr "यह AI ड्राफ़्ट नहीं भेजा गया: यह ब्राउज़र वह रिकॉर्ड नहीं रख सकता जो किसी AI ड्राफ़्ट को दो बार भेजे जाने से रोकता है। लिंक को ऐसे अप-टू-डेट ब्राउज़र में खोलें जो {BRAND_NAME} के लिए साइट डेटा की अनुमति देता हो।"
+
 #: src/components/trade/components/mobile-agent-sync-modal.tsx
 #~ msgid "This approval recovery is no longer active."
 #~ msgstr "यह स्वीकृति पुनर्प्राप्ति अब सक्रिय नहीं है।"
@@ -9949,6 +10289,10 @@ msgstr "इस ब्रिज रूट के लिए असमर्थि�
 #: src/lib/lifi/bridge-execution-state.ts
 msgid "This bridge was interrupted by a page reload. Retry to resume status tracking."
 msgstr "पेज रीलोड होने से यह ब्रिज बाधित हो गया। स्थिति ट्रैकिंग फिर से शुरू करने के लिए पुनः प्रयास करें।"
+
+#: src/components/agents/order-draft/agent-draft-host.tsx
+msgid "This browser can't keep a record of AI drafts, so this one wasn't filled in. Open the link in an up-to-date browser that allows site data for {BRAND_NAME}."
+msgstr "यह ब्राउज़र AI ड्राफ़्ट का रिकॉर्ड नहीं रख सकता, इसलिए यह ड्राफ़्ट नहीं भरा गया। लिंक को ऐसे अप-टू-डेट ब्राउज़र में खोलें जो {BRAND_NAME} के लिए साइट डेटा की अनुमति देता हो।"
 
 #: src/lib/errors/action-error.ts
 msgid "This browser cannot safely coordinate builder fee approvals across tabs. Check site storage or use a supported browser."
@@ -9978,6 +10322,10 @@ msgstr "यह ब्राउज़र जमा रिकवरी डेट�
 #: src/lib/errors/action-error.ts
 msgid "This browser could not store the trading key safely. Check that site storage is available, then try again."
 msgstr "यह ब्राउज़र ट्रेडिंग कुंजी को सुरक्षित रूप से सहेज नहीं सका। जाँचें कि साइट स्टोरेज उपलब्ध है, फिर प्रयास करें।"
+
+#: src/components/agents/agents-order-view.tsx
+msgid "This browser didn't let {BRAND_NAME} save the order for this tab, so it wasn't opened. Allow site data for {BRAND_NAME} and open the link again."
+msgstr "इस ब्राउज़र ने {BRAND_NAME} को इस टैब के लिए ऑर्डर सेव करने नहीं दिया, इसलिए यह नहीं खुला। {BRAND_NAME} के लिए साइट डेटा की अनुमति दें और लिंक फिर से खोलें।"
 
 #: src/components/trade/components/establish-connection-modal.tsx
 #: src/lib/errors/action-error.ts
@@ -10031,6 +10379,20 @@ msgstr "इस डेस्कटॉप वॉलेट QR की समय-स�
 #~ msgid "This device could not securely hold the QR. Check browser storage and scan again."
 #~ msgstr "यह डिवाइस QR को सुरक्षित रूप से नहीं रख सका। ब्राउज़र स्टोरेज जाँचें और दोबारा स्कैन करें।"
 
+#: src/components/agents/agents-order-view.tsx
+msgid "This draft has expired. Ask your AI to draft it again."
+msgstr "यह ड्राफ़्ट समाप्त हो गया है। अपने AI से इसे फिर से ड्राफ़्ट करने को कहें।"
+
+#: src/components/agents/order-draft/agent-draft-hint.tsx
+msgid "This form holds an AI draft that was already sent. Clear the form to place your own order."
+msgstr "इस फ़ॉर्म में एक AI ड्राफ़्ट है जो पहले ही भेजा जा चुका है। अपना ऑर्डर ख़ुद लगाने के लिए फ़ॉर्म साफ़ करें।"
+
+#: src/components/agents/order-draft/agent-draft-hint.tsx
+#: src/components/agents/order-draft/agent-draft-hint.tsx
+#: src/lib/agents/agent-draft-submit.ts
+msgid "This form was filled from an AI draft that no longer applies. Clear the form before you place an order."
+msgstr "यह फ़ॉर्म ऐसे AI ड्राफ़्ट से भरा गया था जो अब लागू नहीं है। ऑर्डर देने से पहले फ़ॉर्म साफ़ करें।"
+
 #: src/components/trade/components/establish-connection-modal.tsx
 msgid "This gas-free signature creates a dedicated API wallet for fast trading. It cannot withdraw funds."
 msgstr "यह गैस-मुक्त हस्ताक्षर तेज़ ट्रेडिंग के लिए एक समर्पित API वॉलेट बनाता है। यह धनराशि नहीं निकाल सकता।"
@@ -10060,6 +10422,22 @@ msgstr "यह पुराना अर्जित-पुरस्कार �
 #: src/lib/trade/position-submit-feedback.ts
 msgid "This isolated position is no longer open."
 msgstr "यह आइसोलेटेड पोज़िशन अब खुली नहीं है।"
+
+#: src/components/agents/agents-order-view.tsx
+msgid "This link has a value {BRAND_NAME} can't use. Ask your AI to draft the order again."
+msgstr "इस लिंक में ऐसा मान है जिसे {BRAND_NAME} इस्तेमाल नहीं कर सकता। अपने AI से ऑर्डर फिर से ड्राफ़्ट करने को कहें।"
+
+#: src/components/agents/agents-order-view.tsx
+msgid "This link is incomplete. Ask your AI to generate it again."
+msgstr "यह लिंक अधूरा है। अपने AI से इसे फिर से बनाने को कहें।"
+
+#: src/components/agents/agents-order-view.tsx
+msgid "This link was made for a different version of {BRAND_NAME}. Ask your AI to generate it again."
+msgstr "यह लिंक {BRAND_NAME} के किसी दूसरे संस्करण के लिए बना था। अपने AI से इसे फिर से बनाने को कहें।"
+
+#: src/components/agents/agents-order-view.tsx
+msgid "This link's time is ahead of your device's clock. Check your device's time, or ask your AI to draft it again."
+msgstr "इस लिंक का समय आपके डिवाइस की घड़ी से आगे है। डिवाइस का समय जाँचें या अपने AI से इसे फिर से ड्राफ़्ट करने को कहें।"
 
 #: src/lib/errors/exchange-error-text.ts
 msgid "This market is at its open interest cap, so the order cannot increase open interest."
@@ -10109,6 +10487,10 @@ msgstr "इस ऑर्डर में संपादन-योग्य ट�
 #: src/components/trade/positions/orders-tab.tsx
 msgid "This order has incomplete data and cannot be modified. Refresh and try again."
 msgstr "इस ऑर्डर का डेटा अधूरा है और इसे संशोधित नहीं किया जा सकता। रीफ़्रेश करें और फिर से प्रयास करें।"
+
+#: src/components/agents/agents-order-view.tsx
+msgid "This order is for {linkNetwork}. You're on {currentNetwork}. Switch networks to see the order; nothing is submitted until you confirm it."
+msgstr "यह ऑर्डर {linkNetwork} के लिए है। आप {currentNetwork} पर हैं। ऑर्डर देखने के लिए नेटवर्क बदलें; आपकी पुष्टि से पहले कुछ भी सबमिट नहीं होगा।"
 
 #: src/components/trade/mobile/mobile-orders-tab.tsx
 #: src/components/trade/positions/orders-tab.tsx
@@ -10165,6 +10547,10 @@ msgstr "यह पोज़िशन अब खुली नहीं है।"
 #: src/lib/trade/position-submit-feedback.ts
 msgid "This position is no longer using isolated margin."
 msgstr "यह पोज़िशन अब आइसोलेटेड मार्जिन का उपयोग नहीं कर रही है।"
+
+#: src/components/agents/order-draft/agent-draft-host.tsx
+msgid "This price is {deviation} from the market price, more than the {limit} allowed. Ask your AI to draft the order again."
+msgstr "यह कीमत मार्केट कीमत से {deviation} दूर है, जो अनुमत {limit} से ज़्यादा है। अपने AI से ऑर्डर फिर से ड्राफ़्ट करने को कहें।"
 
 #: src/routes/mobile-agent-sync.tsx
 #~ msgid "This QR belongs to a different network. Switch networks or create a new QR on desktop."
@@ -10819,6 +11205,10 @@ msgstr "फिर से प्रयास करें"
 msgid "Try another vault name, address, or leader address."
 msgstr "कोई दूसरा वॉल्ट नाम, पता या लीडर पता आज़माएँ।"
 
+#: src/components/agents/agents-view.tsx
+msgid "Try asking"
+msgstr "ऐसे पूछकर देखें"
+
 #: src/components/trade/components/wallet-modal.tsx
 msgid "Try the PWA."
 msgstr "PWA आज़माएँ।"
@@ -11348,6 +11738,10 @@ msgstr "मध्य मूल्य का उपयोग करें"
 msgid "Use referral code {code} when joining Hyperliquid."
 msgstr "Hyperliquid से जुड़ते समय रेफ़रल कोड {code} का उपयोग करें।"
 
+#: src/components/agents/agents-view.tsx
+msgid "Use your own AI to check markets, look at your account and draft orders. You confirm every order on {BRAND_NAME}."
+msgstr "अपने AI से मार्केट देखें, अपना खाता देखें और ऑर्डर के ड्राफ़्ट बनाएँ। हर ऑर्डर आप {BRAND_NAME} पर खुद कन्फ़र्म करते हैं।"
+
 #: src/components/vaults/vaults-list.tsx
 #: src/components/vaults/vaults-list.tsx
 msgid "User"
@@ -11751,6 +12145,22 @@ msgstr "सप्ताह"
 msgid "Welcome Bonus"
 msgstr "स्वागत बोनस"
 
+#: src/components/agents/agents-view.tsx
+msgid "What are the BTC and ETH perp prices and funding rates on {BRAND_NAME}?"
+msgstr "{BRAND_NAME} पर BTC और ETH पर्प की कीमत और फ़ंडिंग रेट क्या हैं?"
+
+#: src/components/agents/agents-view.tsx
+msgid "What data is public?"
+msgstr "कौन-सा डेटा सार्वजनिक है?"
+
+#: src/components/agents/agents-view.tsx
+msgid "What happens when my computer is off?"
+msgstr "मेरा कंप्यूटर बंद होने पर क्या होता है?"
+
+#: src/components/agents/agents-view.tsx
+msgid "What your AI can see"
+msgstr "आपका AI क्या देख सकता है"
+
 #: src/components/earn/earn-view.tsx
 msgid "When portfolio margin is enabled, users automatically earn interest on assets not used for trading. Manual supplying and withdrawing is disabled."
 msgstr "पोर्टफोलियो मार्जिन सक्षम होने पर ट्रेडिंग में उपयोग न होने वाली संपत्तियों पर अपने-आप ब्याज मिलता है। मैन्युअल सप्लाई और निकासी अक्षम है।"
@@ -11758,6 +12168,10 @@ msgstr "पोर्टफोलियो मार्जिन सक्षम 
 #: src/lib/errors/exchange-error-text.ts
 msgid "While this market is at its open interest cap, the price cannot be more aggressive than the oracle price."
 msgstr "जब तक यह मार्केट अपनी ओपन इंटरेस्ट सीमा पर है, मूल्य ओरेकल मूल्य से अधिक आक्रामक नहीं हो सकता।"
+
+#: src/components/agents/agents-view.tsx
+msgid "Who charges fees?"
+msgstr "शुल्क कौन लेता है?"
 
 #: src/components/trade/positions/position-tpsl-modal.tsx
 msgid "Whole position"
@@ -11889,6 +12303,10 @@ msgstr "{quantity} निकाला गया"
 msgid "Withdrew entire {token} supply"
 msgstr "पूरी {token} सप्लाई निकाली गई"
 
+#: src/domain/trade/order-confirmation.ts
+msgid "Worst Price"
+msgstr "सबसे खराब कीमत"
+
 #: src/config/funding-comparison.ts
 msgid "Year"
 msgstr "वर्ष"
@@ -11975,6 +12393,10 @@ msgstr "आप पूरी मूल राशि खो सकते हैं
 #~ msgid "You can still verify and revoke existing mobile access below."
 #~ msgstr "आप नीचे मौजूदा मोबाइल एक्सेस अब भी सत्यापित और निरस्त कर सकते हैं।"
 
+#: src/components/agents/agents-view.tsx
+msgid "You can't place orders on {BRAND_NAME} from your region. Your AI can still look up markets."
+msgstr "आपके क्षेत्र से {BRAND_NAME} पर ऑर्डर नहीं लगाए जा सकते। आपका AI फिर भी मार्केट देख सकता है।"
+
 #: src/components/earn/earn-view.tsx
 #: src/components/earn/earn-view.tsx
 msgid "You have no borrows to repay."
@@ -12022,6 +12444,10 @@ msgstr "आप ऑफ़लाइन हैं"
 #: src/components/referrals/referral-code-card.tsx
 msgid "Your account was referred by"
 msgstr "आपके खाते को रेफ़र किया"
+
+#: src/components/agents/agents-client-setup.tsx
+msgid "Your AI"
+msgstr "आपका AI"
 
 #: src/components/vaults/vault-detail-view.tsx
 msgid "Your all-time PNL"

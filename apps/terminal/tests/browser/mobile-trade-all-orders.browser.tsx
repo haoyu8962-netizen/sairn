@@ -13,6 +13,7 @@ const empty = () => {};
 const fixtureParams = new URLSearchParams(window.location.search);
 const builderUsdh = fixtureParams.get("market") === "builder-usdh";
 const DEPOSIT_UNAVAILABLE_REASON = "Deposits are unavailable in this fixture.";
+export const AGENTS_FEATURES = { enabled: fixtureParams.has("agents"), autoEnabled: false };
 export type FixtureMarginMode = "cross" | "isolated";
 let state = {
 	connected: true,
@@ -34,6 +35,9 @@ let state = {
 export function setFixtureState(next: Partial<typeof state>) {
 	state = { ...state, ...next };
 	for (const listener of listeners) listener();
+}
+export function getFixtureState() {
+	return state;
 }
 export function useFixtureState() {
 	return useSyncExternalStore(
@@ -217,7 +221,7 @@ export function useSubscription() {
 	return { data: undefined, status: "idle", isStale: false };
 }
 export function useHyperliquid() {
-	return { env: "Mainnet" };
+	return { env: "Mainnet", clientKey: owner };
 }
 export function useMarketNavigation() {
 	return empty;
@@ -236,6 +240,9 @@ export function useMarketFeeRates() {
 }
 export function useBuilderFeeTenthsBps() {
 	return 0;
+}
+export function useLegalStatus() {
+	return { data: undefined, isError: false };
 }
 export function useGeoRestriction() {
 	return { actionsBlocked: false, isResolved: true, isError: false, tradeRestricted: false };
@@ -264,8 +271,19 @@ export function useOrderSubmit() {
 				token.orderEntry.draftRevision === current.draftRevision
 			);
 		},
-		handleSubmit: async (input: OrderSubmitDraftInput) =>
-			setFixtureState({ submissions: [...state.submissions, input] }),
+		getSessionIdentity: () => ({ network: "Mainnet" as const, accountAddress: owner }),
+		handleSubmit: async (input: OrderSubmitDraftInput) => {
+			const claim = input.claimClientOrderId
+				? await input.claimClientOrderId({
+						network: "Mainnet",
+						info: { orderStatus: async () => ({ status: "unknownOid" }) },
+					})
+				: null;
+			if (input.claimClientOrderId && (!claim || typeof claim === "string")) return { handedOff: false };
+			setFixtureState({ submissions: [...state.submissions, input] });
+			if (claim && typeof claim !== "string") await claim.settle(true);
+			return { handedOff: true };
+		},
 	};
 }
 export function TokenSelector() {

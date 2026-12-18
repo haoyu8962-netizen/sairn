@@ -1,3 +1,4 @@
+import { getFrontendMarketOrderPrice } from "@sairn/hl-core/rounding";
 import { getSizeModeLabel } from "@/config/ui-text";
 import { getBaseQuoteFromPairName } from "@/domain/market";
 import {
@@ -13,7 +14,6 @@ import {
 	getOrderValue,
 	getSizeStringFromInput,
 } from "@/domain/trade/order/size";
-import { getFrontendMarketOrderPrice } from "@/domain/trade/orders";
 import type { SpotBalance } from "@/hooks/trade/use-account-balances";
 import { getMarketCapabilities, type MarketCapabilities } from "@/lib/hyperliquid";
 import type { UnifiedMarketInfo } from "@/lib/hyperliquid/hooks/useMarketsInfo";

@@ -1,0 +1,130 @@
+import { expect, test } from "vitest";
+import { createRemoteMcpEntry } from "../entry.ts";
+import { createScopedFetch, OutsideRequestScopeError, recordToolCall } from "../request-scope.ts";
+import {
+	ACCOUNT_A,
+	ACCOUNT_B,
+	collectLog,
+	echoUpstream,
+	fakeHandlerFactory,
+	mcpRequest,
+	readAccount,
+	testConfig,
+	toolCall,
+} from "./harness.ts";
+
+function accountOf(text: string) {
+	return (JSON.parse(text) as { result: { account: string; upstream: { user: string } } }).result;
+}
+
+test("concurrent requests on one instance each get only their own account, and log only their own calls", async () => {
+	const fake = fakeHandlerFactory({ get_account: readAccount, get_quote: async () => ({ ok: true }) });
+	const upstream = echoUpstream((body) => (body.user === ACCOUNT_A ? 40 : 5));
+	const log = collectLog();
+	const entry = createRemoteMcpEntry({
+		config: testConfig(),
+		createHandler: fake.createHandler,
+		fetch: upstream.fetch,
+		log: log.sink,
+	});
+	const accounts = [ACCOUNT_A, ACCOUNT_B, ACCOUNT_A, ACCOUNT_B, ACCOUNT_A, ACCOUNT_B];
+	const responses = await Promise.all([
+		...accounts.map((account, index) =>
+			entry(mcpRequest("/v1/mainnet", { body: toolCall("get_account", { account }, index) })),
+		),
+		entry(mcpRequest("/v1/testnet", { body: toolCall("get_quote", {}) })),
+	]);
+	for (const [index, account] of accounts.entries()) {
+		const result = accountOf(await (responses[index] as Response).text());
+		expect(result).toEqual({ account, upstream: { user: account } });
+	}
+	expect(fake.log.created).toHaveLength(2);
+	const lines = log.parsed();
+	expect(lines).toHaveLength(7);
+	for (const line of lines) expect(line.toolCalls).toHaveLength(1);
+	expect(lines.filter((line) => line.toolCalls[0].tool === "get_quote")).toHaveLength(1);
+	expect(lines.find((line) => line.toolCalls[0].tool === "get_quote")?.route).toBe("testnet");
+});
+
+test("one request reaching its deadline does not abort another request's upstream call", async () => {
+	const fake = fakeHandlerFactory({ get_account: readAccount });
+	const upstream = echoUpstream((body) => (body.user === ACCOUNT_A ? 10_000 : 60));
+	const entry = createRemoteMcpEntry({
+		config: testConfig(),
+		createHandler: fake.createHandler,
+		fetch: upstream.fetch,
+		log: () => {},
+		timeoutMs: 30,
+	});
+	const longer = createRemoteMcpEntry({
+		config: testConfig(),
+		createHandler: fake.createHandler,
+		fetch: upstream.fetch,
+		log: () => {},
+		timeoutMs: 1_000,
+	});
+	const [slow, fast] = await Promise.all([
+		entry(mcpRequest("/v1/mainnet", { body: toolCall("get_account", { account: ACCOUNT_A }) })),
+		longer(mcpRequest("/v1/mainnet", { body: toolCall("get_account", { account: ACCOUNT_B }) })),
+	]);
+	expect(slow.status).toBe(504);
+	expect(fast.status).toBe(200);
+	expect(accountOf(await fast.text()).account).toBe(ACCOUNT_B);
+	expect(upstream.aborted).toEqual([ACCOUNT_A]);
+});
+
+test("a fresh instance and a reused one answer the same, and a second request sees nothing of the first", async () => {
+	const fake = fakeHandlerFactory({ get_account: readAccount });
+	const upstream = echoUpstream();
+	const reusedLog = collectLog();
+	const reused = createRemoteMcpEntry({
+		config: testConfig(),
+		createHandler: fake.createHandler,
+		fetch: upstream.fetch,
+		log: reusedLog.sink,
+	});
+	const first = await reused(mcpRequest("/v1/mainnet", { body: toolCall("get_account", { account: ACCOUNT_A }) }));
+	const second = await reused(mcpRequest("/v1/mainnet", { body: toolCall("get_account", { account: ACCOUNT_B }) }));
+	const fresh = createRemoteMcpEntry({
+		config: testConfig(),
+		createHandler: fakeHandlerFactory({ get_account: readAccount }).createHandler,
+		fetch: upstream.fetch,
+		log: () => {},
+	});
+	const cold = await fresh(mcpRequest("/v1/mainnet", { body: toolCall("get_account", { account: ACCOUNT_B }) }));
+	expect(accountOf(await first.text()).account).toBe(ACCOUNT_A);
+	const secondText = await second.text();
+	expect(secondText).not.toContain(ACCOUNT_A);
+	expect(secondText).toBe(await cold.text());
+	expect(reusedLog.parsed().map((line) => line.toolCalls.length)).toEqual([1, 1]);
+});
+
+test("an upstream request outside any HTTP request is refused, and a tool call outside one is not recorded", async () => {
+	const upstream = echoUpstream();
+	const scoped = createScopedFetch(upstream.fetch);
+	await expect(scoped("https://upstream.invalid/info", { method: "POST", body: "{}" })).rejects.toBeInstanceOf(
+		OutsideRequestScopeError,
+	);
+	expect(upstream.requests).toEqual([]);
+	expect(() => recordToolCall({ tool: "get_account" })).not.toThrow();
+});
+
+test("work a handler leaves running after its answer cannot reach upstream", async () => {
+	const upstream = echoUpstream();
+	let late: Promise<unknown> = Promise.resolve();
+	const entry = createRemoteMcpEntry({
+		config: testConfig(),
+		createHandler: (options) => async () => {
+			late = new Promise((resolve) => setTimeout(resolve, 20)).then(() =>
+				options.fetch("https://upstream.invalid/info", { method: "POST", body: JSON.stringify({ user: ACCOUNT_A }) }),
+			);
+			late.catch(() => {});
+			return Response.json({ jsonrpc: "2.0", id: 1, result: {} });
+		},
+		fetch: upstream.fetch,
+		log: () => {},
+	});
+	expect((await entry(mcpRequest("/v1/mainnet"))).status).toBe(200);
+	await expect(late).rejects.toBeDefined();
+	expect(upstream.requests).toEqual([]);
+});

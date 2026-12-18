@@ -1,3 +1,4 @@
+import { formatSizeForOrder } from "@sairn/hl-core/rounding";
 import Big from "big.js";
 import { describe, expect, it } from "vitest";
 import {
@@ -12,7 +13,6 @@ import {
 	getSizeValueFromInput,
 	getSliderValue,
 } from "@/domain/trade/order/size";
-import { formatSizeForOrder } from "@/domain/trade/orders";
 
 describe("order size input precision", () => {
 	it("uses quote precision for USD mode regardless of lot size", () => {

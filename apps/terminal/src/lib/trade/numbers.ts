@@ -1,25 +1,10 @@
+import { type Numeric, toBig } from "@sairn/hl-core/decimal";
 import Big from "big.js";
 
 export type { Big };
-
-export type Numeric = string | number | null | undefined | Big;
+export { type Numeric, toBig };
 
 export const BIG_ZERO = Big(0);
-
-export function toBig(value: Numeric): Big | null {
-	if (value == null || value === "") return null;
-	if (value instanceof Big) return value;
-	try {
-		if (typeof value === "number") {
-			if (!Number.isFinite(value)) return null;
-			return new Big(value);
-		}
-		const trimmed = (value as string).trim();
-		return trimmed ? new Big(trimmed) : null;
-	} catch {
-		return null;
-	}
-}
 
 export function toSafeBig(value: Numeric): Big {
 	return toBig(value) ?? BIG_ZERO;

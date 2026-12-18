@@ -13,6 +13,8 @@ describe("application route surface classification", () => {
 		"/referrals",
 		"/portfolio",
 		"/api-wallet",
+		"/agents",
+		"/agents/order",
 		"/vaults",
 		"/vaults/0x1234",
 		"/leaderboard",

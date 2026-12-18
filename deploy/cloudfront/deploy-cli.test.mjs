@@ -59,6 +59,7 @@ function cliHarness(t, { responseFunction = true, activeGates = false, fail, ref
 			mobileSync: { enabled: activeGates },
 			cctpDeposits: { mainnetSponsoredWallet: activeGates },
 			privyFiatFunding: { mainnet: activeGates },
+			agents: { enabled: activeGates, autoEnabled: activeGates },
 		}),
 	);
 	for (const file of ["terminal-request.js", "terminal-response.js"]) {
@@ -141,7 +142,13 @@ test("CLI help describes each command and the local-plan boundary", async (t) =>
 });
 
 test("CLI rejects unsafe or ambiguous options before any AWS, HTTP, file write or zip", async (t) => {
-	const gates = ["--allow-sponsored-mainnet-deposits", "--allow-mobile-pairing", "--allow-mainnet-card-funding"];
+	const gates = [
+		"--allow-sponsored-mainnet-deposits",
+		"--allow-mobile-pairing",
+		"--allow-mainnet-card-funding",
+		"--allow-ai-trading",
+		"--allow-ai-auto-trading",
+	];
 	const cases = [
 		["execute=false", () => ["invalidate", "--distribution", "D", "--execute=false"], /--execute.*bare/],
 		...gates.map((gate) => [

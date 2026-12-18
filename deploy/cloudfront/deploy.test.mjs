@@ -894,6 +894,7 @@ const GATES_OFF = {
 	mobileSync: { enabled: false },
 	cctpDeposits: { mainnetSponsoredWallet: false, testnetExternalWallet: false, testnetSponsoredWallet: false },
 	privyFiatFunding: { mainnet: false, testnet: false },
+	agents: { enabled: false, autoEnabled: false },
 };
 const BUILD_META = { commit: "abc", release: "r1", ...GATES_OFF };
 const REPORT_ONLY_HEADER = `default-src 'self'; img-src 'self' data: https://app.hyperliquid.xyz; script-src 'self' 'report-sample' '${THEME_HASH}'; report-uri https://reports.example/`;
@@ -1066,7 +1067,7 @@ test("verification passes when the edge serves the build with the expected heade
 	assert.equal(results.find((result) => result.name === "legal pages match the build")?.detail, "6 shell, 0 standalone");
 	assert.equal(results.find((result) => result.name.startsWith("signed lambda post"))?.detail, "HTTP 200");
 	assert.equal(results.find((result) => result.name === "referral geo answers with a decision")?.detail, "status allowed");
-	assert.equal(results.find((result) => result.name === "build metadata parity")?.detail, "abc / r1 / sponsored-mainnet-deposits=off mobile-pairing=off mainnet-card-funding=off");
+	assert.equal(results.find((result) => result.name === "build metadata parity")?.detail, "abc / r1 / sponsored-mainnet-deposits=off mobile-pairing=off mainnet-card-funding=off ai-trading=off ai-auto-trading=off");
 });
 
 test("a shell that lists locale catalogs must list files of the local build, and an older shell without the list still verifies", async () => {
@@ -1140,12 +1141,12 @@ test("verification fails when the live origin exposes a gate the local build doe
 	});
 	const parity = results.find((result) => result.name === "build metadata parity");
 	assert.equal(parity.ok, false);
-	assert.match(parity.detail, /sponsored-mainnet-deposits=on mobile-pairing=off mainnet-card-funding=off\) differ from the local build \(sponsored-mainnet-deposits=off/);
+	assert.match(parity.detail, /sponsored-mainnet-deposits=on mobile-pairing=off mainnet-card-funding=off ai-trading=off ai-auto-trading=off\) differ from the local build \(sponsored-mainnet-deposits=off/);
 });
 
 test("an upload that exposes a funds or credential path needs its own acknowledgement", () => {
 	assert.deepEqual(evaluateReleaseGates({ buildMeta: BUILD_META }), {
-		state: { "sponsored-mainnet-deposits": false, "mobile-pairing": false, "mainnet-card-funding": false },
+		state: { "sponsored-mainnet-deposits": false, "mobile-pairing": false, "mainnet-card-funding": false, "ai-trading": false, "ai-auto-trading": false },
 		problems: [],
 	});
 
@@ -1177,6 +1178,26 @@ test("an upload that exposes a funds or credential path needs its own acknowledg
 	assert.equal(evaluateReleaseGates({ buildMeta: bothCardFunding }).state["mainnet-card-funding"], true);
 	assert.match(evaluateReleaseGates({ buildMeta: bothCardFunding }).problems.join("\n"), /exposes Mainnet card funding; pass --allow-mainnet-card-funding/);
 	assert.deepEqual(evaluateReleaseGates({ buildMeta: bothCardFunding, acknowledged: ["mainnet-card-funding"] }).problems, []);
+});
+
+test("AI Trading needs its own acknowledgements, and a build from before it can still be rolled back to", () => {
+	const orderLinks = { ...BUILD_META, agents: { enabled: true, autoEnabled: false } };
+	assert.match(evaluateReleaseGates({ buildMeta: orderLinks }).problems.join("\n"), /exposes AI Trading order links; pass --allow-ai-trading/);
+	assert.deepEqual(evaluateReleaseGates({ buildMeta: orderLinks, acknowledged: ["ai-trading"] }).problems, []);
+
+	const automatic = { ...BUILD_META, agents: { enabled: true, autoEnabled: true } };
+	const named = evaluateReleaseGates({ buildMeta: automatic, acknowledged: ["ai-trading"] });
+	assert.equal(named.problems.length, 1);
+	assert.match(named.problems[0], /exposes automatic AI Trading; pass --allow-ai-auto-trading/);
+	assert.deepEqual(evaluateReleaseGates({ buildMeta: automatic, acknowledged: ["ai-trading", "ai-auto-trading"] }).problems, []);
+	assert.match(evaluateReleaseGates({ buildMeta: BUILD_META, acknowledged: ["ai-trading"] }).problems[0], /--allow-ai-trading was passed but this build does not expose/);
+
+	const { agents: _agents, ...before } = BUILD_META;
+	assert.deepEqual(evaluateReleaseGates({ buildMeta: before }).problems, []);
+	assert.equal(releaseGateState(before)["ai-trading"], false);
+	for (const agents of [null, {}, { enabled: "true", autoEnabled: false }, { enabled: true }]) {
+		assert.throws(() => releaseGateState({ ...BUILD_META, agents }), /does not record (AI Trading order links|automatic AI Trading); rebuild/);
+	}
 });
 
 test("verification compares both card-funding flags independently of the release acknowledgements", async () => {

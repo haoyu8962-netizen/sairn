@@ -11,6 +11,7 @@ vi.mock("@/lib/hyperliquid/markets/market-catalog-bootstrap", () => ({ startMark
 vi.mock("@/lib/trade/orderbook-boot", () => ({ bootOrderbook: () => {} }));
 
 const DASHBOARD_ROUTES = [
+	"agents.index.tsx",
 	"api-wallet.tsx",
 	"fundingComparison.tsx",
 	"fundingHistory.$address.tsx",

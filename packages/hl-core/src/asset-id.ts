@@ -1,5 +1,3 @@
-import type { MarketKind } from "./markets/types";
-
 export const OUTCOME_ASSET_ID_OFFSET = 100_000_000;
 
 export type OutcomeSide = 0 | 1;
@@ -19,6 +17,8 @@ export type ParsedAssetId =
 	| { kind: "unknown"; assetId: number };
 
 export type AssetIdKind = ParsedAssetId["kind"];
+
+export type AssetMarketKind = "perp" | "spot" | "builderPerp";
 
 function isUnsignedSafeInteger(value: number): boolean {
 	return Number.isSafeInteger(value) && value >= 0;
@@ -57,7 +57,7 @@ export function getOutcomeAssetIdFromCoin(coin: string): number | undefined {
 	return parseOutcomeCoin(coin)?.assetId;
 }
 
-export function calculateAssetId(kind: MarketKind, index: number, dexIndex?: number): number {
+export function calculateAssetId(kind: AssetMarketKind, index: number, dexIndex?: number): number {
 	switch (kind) {
 		case "perp":
 			return index;

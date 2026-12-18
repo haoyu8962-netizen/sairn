@@ -25,6 +25,7 @@ export default defineConfig({
 			"!account-control-stability.html",
 			"!portfolio-overview.html",
 			"!locale-dialogs.html",
+			"!forced-order-review.html",
 			"!market-selector-layout.html",
 			"!connection-dialog-shift.html",
 		],

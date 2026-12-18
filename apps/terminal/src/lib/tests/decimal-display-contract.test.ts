@@ -11,6 +11,9 @@ import { skipTransparentExpressions } from "./harness/react-source";
 // Source-level rule: a registered helper whose result is displayed elsewhere is not followed; its use says
 // where the display formats it.
 const SOURCE_ROOT = resolve(__dirname, "../..");
+// The shared @sairn/hl-core package holds protocol rounding the terminal used to own; its files register as `hl-core/…`.
+const HL_CORE_SOURCE_ROOT = resolve(__dirname, "../../../../../packages/hl-core/src");
+const HL_CORE_PREFIX = "hl-core/";
 const FORMAT_MODULE = "lib/format.ts";
 const FIXED_POINT_METHODS = new Set(["toFixed", "toPrecision"]);
 const DECIMAL_STRING_FORMATTER = "formatDecimalString";
@@ -99,12 +102,8 @@ const REGISTERED_FIXED_POINT_CALLS: Readonly<Record<string, Registration>> = {
 		use: "maximum reducible size for the order guard",
 	},
 	"domain/trade/order/size.ts": {
-		count: 12,
+		count: 11,
 		use: "order size protocol strings, size input values, quote-capped scale sizes and the lot sizes searched for a resting perp order's maximum",
-	},
-	"domain/trade/orders.ts": {
-		count: 2,
-		use: "protocol price and size strings; the TWAP activation hint and the Mid labels show prices through formatDecimalString",
 	},
 	"domain/trade/position-market-close.ts": {
 		count: 1,
@@ -170,15 +169,27 @@ const REGISTERED_FIXED_POINT_CALLS: Readonly<Record<string, Registration>> = {
 		count: 3,
 		use: "withdrawal minimum, maximum and net amounts for validation and the Max input; displays use formatDecimalString or formatNumber",
 	},
+	"hl-core/rounding.ts": {
+		count: 3,
+		use: "protocol price and size strings and the quote-to-size conversion; the TWAP activation hint and the Mid labels show prices through formatDecimalString",
+	},
+	"hl-core/draft-check.ts": {
+		count: 6,
+		use: "the resolved base size and values carried by order-draft issue codes (precision example, notional, reference and entry prices); callers display them through formatDecimalString",
+	},
+	"hl-core/order-link.ts": {
+		count: 1,
+		use: "canonical decimal strings written into and compared against an order link",
+	},
 };
 
 describe("decimal display contract", () => {
 	it("passes every display string built with toFixed or toPrecision to formatDecimalString", () => {
-		expect(findFixedPointViolations(readSourceTree(SOURCE_ROOT), REGISTERED_FIXED_POINT_CALLS)).toEqual([]);
+		expect(findFixedPointViolations(readContractSources(), REGISTERED_FIXED_POINT_CALLS)).toEqual([]);
 	}, 30_000);
 
 	it("keeps thousands grouping inside lib/format.ts", () => {
-		expect(findHandWrittenGrouping(readSourceTree(SOURCE_ROOT))).toEqual([]);
+		expect(findHandWrittenGrouping(readContractSources())).toEqual([]);
 	}, 30_000);
 });
 
@@ -276,6 +287,12 @@ describe("decimal display contract checker", () => {
 		]);
 	});
 });
+
+function readContractSources(): Map<string, string> {
+	const sources = readSourceTree(SOURCE_ROOT);
+	for (const [path, text] of readSourceTree(HL_CORE_SOURCE_ROOT)) sources.set(`${HL_CORE_PREFIX}${path}`, text);
+	return sources;
+}
 
 function readSourceTree(directory: string): Map<string, string> {
 	const sources = new Map<string, string>();

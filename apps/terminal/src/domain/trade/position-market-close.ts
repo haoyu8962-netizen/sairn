@@ -1,5 +1,5 @@
+import { formatSizeForOrder } from "@sairn/hl-core/rounding";
 import Big from "big.js";
-import { formatSizeForOrder } from "@/domain/trade/orders";
 import { toBig } from "@/lib/trade/numbers";
 import type { Side } from "@/lib/trade/types";
 

@@ -8,6 +8,7 @@ changes, not evidence that a build has been deployed or accepted on real devices
 
 ### Fixed
 
+- The copy button of API wallet addresses no longer keeps showing Copied after the address beside it changes.
 - Portfolio performance chart: axis labels no longer round $2.5M and $7.5M to $3M and $8M, the Account Value
   tooltip no longer shows a plus sign, and a short history keeps a date label at both ends (with the time when it
   covers about a day). The tooltip now sits beside the selected point with the date and the amount on separate
@@ -51,6 +52,11 @@ changes, not evidence that a build has been deployed or accepted on real devices
 
 ### Added
 
+- AI Trading (Sairn for Agents), stage 1. Off by default behind the `VITE_AGENTS_ENABLED` build flag, not released,
+  and its remote address is not deployed. An AI client the user connects can read public Hyperliquid data and the
+  account address it is given, and can draft an order; it holds no key and cannot place, change or cancel one. A draft
+  is a link that opens Sairn and fills the ordinary order form, where every check runs again. Each order is reviewed
+  and confirmed by the user in Sairn, also when order confirmation is switched off in the settings.
 - Sorting for phone positions: an icon at the start of the Positions filter row sorts the cards by PNL, ROE,
   position value or market name, high to low or low to high (A to Z or Z to A for markets). Default keeps the
   existing order. Sorting changes only the order of the cards: filters, expanded cards and Close all are

@@ -1,11 +1,11 @@
 import { Trans } from "@lingui/react/macro";
 import { ArrowSquareOutIcon, InfoIcon, ShieldCheckIcon, WalletIcon, WarningCircleIcon } from "@phosphor-icons/react";
+import { CopyValueButton } from "@/components/ui/copy-value-button";
 import { BRAND_NAME } from "@/config/brand";
 import { useIsMobile } from "@/hooks/use-mobile";
 import { cn } from "@/lib/cn";
 import { shortenAddress } from "@/lib/format";
 import { ApiWalletActionModal } from "./api-wallet-action-modal";
-import { ApiWalletCopyButton } from "./api-wallet-copy-button";
 import { ApiWalletForm } from "./api-wallet-form";
 import { ApiWalletList } from "./api-wallet-list";
 
@@ -152,7 +152,7 @@ export function ApiWalletView({
 								<bdi dir="ltr">{shortenAddress(accountAddress)}</bdi>
 							</p>
 						</div>
-						<ApiWalletCopyButton value={accountAddress} appearance="icon" />
+						<CopyValueButton value={accountAddress} appearance="icon" />
 					</div>
 				) : null}
 			</header>

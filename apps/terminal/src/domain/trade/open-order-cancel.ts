@@ -1,4 +1,4 @@
-import { getOutcomeAssetIdFromCoin } from "@sairn/hl-react";
+import { getOutcomeAssetIdFromCoin } from "@sairn/hl-core/asset-id";
 import { isApiOrderResponseError } from "@/domain/trade/order-tracking";
 import type { ExchangeErrorEntry } from "@/lib/errors/exchange-error-text";
 

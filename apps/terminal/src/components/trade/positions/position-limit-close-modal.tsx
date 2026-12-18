@@ -1,10 +1,11 @@
 import { useLingui } from "@lingui/react/macro";
 import { WarningIcon } from "@phosphor-icons/react";
+import { formatPriceForOrder } from "@sairn/hl-core/rounding";
 import { ModalDescription, ModalTitle } from "@sairn/ui";
 import { useRef, useState } from "react";
 import { PriceInput } from "@/components/ui/price-input";
 import { isLiveMarkPriceReady } from "@/domain/trade/market-price";
-import { formatPriceForInput, formatPriceForOrder } from "@/domain/trade/orders";
+import { formatPriceForInput } from "@/domain/trade/orders";
 import { estimatePositionLimitClosePnl } from "@/domain/trade/position-limit-close";
 import {
 	type PositionCloseSizingIntent,

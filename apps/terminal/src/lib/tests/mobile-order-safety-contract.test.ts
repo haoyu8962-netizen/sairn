@@ -63,7 +63,9 @@ describe("mobile order safety contract", () => {
 		expect(conditionalReset).toMatch(
 			/if \(state\.marketIdentity !== token\.marketIdentity \|\| state\.draftRevision !== token\.draftRevision\)\s*return state;/,
 		);
-		expect(conditionalReset).toContain("return { ...DEFAULT_FORM, draftRevision: state.draftRevision + 1 };");
+		expect(conditionalReset).toMatch(
+			/return \{\s*\.\.\.DEFAULT_FORM,\s*limitPricePrefillValue: null,\s*agentDraftSource: null,\s*draftRevision: state\.draftRevision \+ 1,\s*\};/,
+		);
 		expect(conditionalReset).toContain("return reset;");
 
 		const defaultForm = orderEntryStore.match(/const DEFAULT_FORM: FormState = \{[\s\S]*?\n\};/)?.[0] ?? "";
@@ -149,8 +151,8 @@ describe("mobile order safety contract", () => {
 		);
 
 		const disconnectedGuard = mobileTradeView.replace(
-			"useOrderConfirmation({ execute: executeSubmit, canExecute: canExecuteOrder })",
-			"useOrderConfirmation({ execute: executeSubmit })",
+			"canExecute: canExecuteOrder,\n\t\tgetReviewIdentity",
+			"getReviewIdentity",
 		);
 		expect(disconnectedGuard).not.toBe(mobileTradeView);
 		expect(() => verifyMobileTwapTriggerDirectionContract(disconnectedGuard)).toThrow(

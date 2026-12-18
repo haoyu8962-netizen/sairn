@@ -164,7 +164,7 @@ test("cancels superseded runs in pull request workflows and never in the comment
 	assert.equal(/^concurrency:/m.test(readWorkflow("claude.yml")), false);
 });
 
-test("builds both pairing states on every run of the production build", () => {
+test("builds both pairing states, with the AI trading gates following them, on every run of the production build", () => {
 	const builds = readWorkflow("production-build.yml");
 	const { terminal } = workflowJobs(builds);
 	assert.match(
@@ -172,6 +172,13 @@ test("builds both pairing states on every run of the production build", () => {
 		/^ {8}pairing:\n {10}- enabled: "false"\n {10}- enabled: "true"\n(?! {10}-)/m,
 		"the build matrix must list exactly the pairing-off and pairing-on states",
 	);
+	for (const variable of ["VITE_MOBILE_PAIRING_ENABLED", "VITE_AGENTS_ENABLED", "VITE_AGENTS_AUTO_ENABLED"]) {
+		assert.equal(
+			terminal.match(new RegExp(`^ {10}${variable}: \\$\\{\\{ matrix\\.pairing\\.enabled \\}\\}$`, "gm"))?.length,
+			1,
+			`${variable} must follow the pairing state, so one build has every gate off and the other every gate on`,
+		);
+	}
 	assert.equal(/^  workflow_dispatch:/m.test(builds), true);
 });
 
@@ -381,9 +388,13 @@ test("runs every terminal Vitest file in one step split across two jobs, and the
 	const steps = workflowListItems(terminalTests).filter((item) => item.lines.some((line) => /^\s*run:/.test(line)));
 	const onceOnly = steps.filter((step) => {
 		const body = step.lines.join("\n");
-		return /node --test|pnpm test:cloudfront|pnpm brand:check/.test(body);
+		return /node --test|pnpm test:cloudfront|pnpm brand:check|pnpm --filter @sairn\/(?:(?:hl-core|agent|remote-mcp) test|remote-mcp bundle)/.test(body);
 	});
-	assert.equal(onceOnly.length, 3, "the release validators, CloudFront tooling and brand check are three steps");
+	assert.equal(
+		onceOnly.length,
+		7,
+		"the release validators, CloudFront tooling, brand check, the hl-core, agent and remote-mcp package tests and the remote MCP bundle are seven steps",
+	);
 	for (const step of onceOnly) {
 		assert.equal(
 			step.lines.some((line) => line.trim() === "if: matrix.shard == 1"),
@@ -630,8 +641,10 @@ function websiteFiles(root, env = process.env) {
 
 // Reads path literals that start with `../`, `./../` or `@/` (normalised first). Not covered: `${REPO_ROOT}/…`
 // templates and resolve(REPO_ROOT, "…"), split or computed paths, CSS/Markdown links, paths listed in JSON,
-// package names, the imports of directly imported packages/ modules, reads of a whole directory and
-// run-time directory listings. Only terminal runtime imports are followed; text reads are leaves.
+// package names other than the @sairn/hl-core subpaths below, the imports of other directly imported packages/
+// modules, reads of a whole directory and run-time directory listings. Only terminal runtime imports are
+// followed, including the @sairn/hl-core subpaths they import (whose own relative imports are followed too);
+// text reads are leaves.
 function websiteWorkflowInputs(root, files) {
 	const site = WEBSITE;
 	// Vite's config chain, and the package.json whose "type" sets how Node loads the terminal .ts files tests import.
@@ -643,10 +656,11 @@ function websiteWorkflowInputs(root, files) {
 	const roots = [".", "apps", "apps/terminal", "apps/terminal/src"];
 	const top = new Set(["terminal", ...readdirSync(root)]);
 	const queue = new Set(files.filter((file) => /[^/]\.(?:astro|[cm]?[jt]s|[jt]sx)$/.test(file)));
-	const literals = /(?:(\bfrom|\bimport\s*\(?|\brequire\()\s*)?["'`]((?:@|\.\.?)\/[^"'\n`]*)["'`]/g;
+	const literals = /(?:(\bfrom|\bimport\s*\(?|\brequire\()\s*)?["'`]((?:@|\.\.?)\/[^"'\n`]*|@sairn\/hl-core\/[^"'\n`]*)["'`]/g;
+	const followed = (file) => file.startsWith("apps/terminal/") || file.startsWith("packages/hl-core/");
 	const siteBase = /(?:\b(?:resolve|join)\(\s*(?:WEBSITE_ROOT|fromWebsite|website),|\bbase:|\bbuildRender\([^,\n]+,)\s*$/;
 	for (const file of queue) {
-		const terminal = file.startsWith("apps/terminal/");
+		const terminal = followed(file);
 		const source = withoutTypeImports(readFileSync(join(root, file), "utf8"));
 		for (const match of source.matchAll(literals)) {
 			const [, imported, raw] = match;
@@ -658,7 +672,11 @@ function websiteWorkflowInputs(root, files) {
 			const name = value.replace(/^(?:\.\.\/)+/, "").split("/")[0];
 			if (name === "node_modules") continue; // installed packages are outside the workflow inputs
 			const base = siteBase.test(source.slice(0, match.index)) ? site : dirname(file);
-			const path = value.startsWith("@/") ? "apps/terminal/src/" + value.slice(2) : join(base, value.split("?")[0]).replace(/\/$/, "");
+			const path = value.startsWith("@/")
+				? "apps/terminal/src/" + value.slice(2)
+				: value.startsWith("@sairn/hl-core/")
+					? "packages/hl-core/src/" + value.slice("@sairn/hl-core/".length)
+					: join(base, value.split("?")[0]).replace(/\/$/, "");
 			const suffixes = imported ? [".ts", ".tsx", "/index.ts", ""] : [""];
 			const candidates = /^\.\.(\/|$)/.test(path) ? [] : suffixes.map((suffix) => path + suffix);
 			const input = candidates.find((file) => existsSync(join(root, file)));
@@ -667,7 +685,7 @@ function websiteWorkflowInputs(root, files) {
 			const directory = input === "brand" || input === "legal";
 			assert.ok(directory || statSync(join(root, input)).isFile(), "Unexpected directory: " + input);
 			inputs.add(directory ? input + "/**" : input);
-			if (imported && input.startsWith("apps/terminal/")) queue.add(input);
+			if (imported && followed(input)) queue.add(input);
 		}
 	}
 	const workflow = readFileSync(join(root, ".github/workflows/website-build.yml"), "utf8");
