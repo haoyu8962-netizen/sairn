@@ -83,7 +83,7 @@
 
 执行身份需要的权限：对函数 `sairn-remote-mcp` 的 `lambda:GetFunction`、`GetFunctionConfiguration`、`GetFunctionConcurrency`、`GetFunctionUrlConfig`、`GetAlias`、`ListVersionsByFunction`、`CreateFunction`、`UpdateFunctionCode`、`UpdateFunctionConfiguration`、`PublishVersion`、`CreateAlias`、`UpdateAlias`、`PutFunctionConcurrency`，对执行角色的 `iam:PassRole`，以及这条分发的 `cloudfront:GetDistribution`、`CreateDistribution`、`UpdateDistribution`；挂证书和 web ACL 时 AWS 可能另外要求 `acm`、`wafv2` 的读取或关联权限。现有的终端发布身份（`deploy/cloudfront/iam/`）没有这些权限，由运营方决定用哪个身份；账户根身份会被拒绝。
 
-没有对真实账号执行过任何一条命令，上线、回滚、停止、轮换与下线都没有演练。验证只到：对着按 Lambda 与 CloudFront 行为写的替身，除只读的 `status` 以外每条命令都在每个中断点断开并重跑过（建函数与建分发已经完成时，重跑被拒绝）；轮换与轮换、更新、回滚、启用，以及停止与更新、回滚、轮换、启用、下线，都在任意两步之间交错运行过（先 A 到第 a 步，再 B 到第 b 步，A 做完，B 做完），停止与恢复试过所有先后次序，下线与恢复也交错过；命令名和参数用本机 AWS CLI 对着本机的假接口核对过。替身里每次改动立刻生效，所以它不能说明真实服务的传播时间，也不包括已经在运行的请求。固定价套餐对 `update-distribution` 有没有额外限制，要在真实账号上确认。
+截至 2026-12-17，没有对真实账号执行过任何一条命令。2026-12-18 第一次上线在真实账号上做到第 15 步：按上表建好各项资源，`create-function`、`create-distribution`、`enable`、`reopen` 和只读的 `status` 由本工具执行，地址已打开（预留并发 20），第 15 步做了 HTTP、手工 MCP 调用和函数日志的核对，结果记在 [ADR 0068](../../docs/adr/0068-stateless-remote-mcp.md) 的“首次上线记录”里，其中“压测远程地址时 `/api/geo` 照常响应”一项没有做；限速用的是按用量计费的 web ACL，不是固定价套餐。那天量到的一件事：账户的 Lambda 并发额度一共只有 10 时，预留 20 被 AWS 拒绝（`InvalidParameterValueException`），提额获批后才打开。更新、回滚、轮换、下线和单独的停止没有在真实账号上演练过。对这些命令的验证只到：对着按 Lambda 与 CloudFront 行为写的替身，除只读的 `status` 以外每条命令都在每个中断点断开并重跑过（建函数与建分发已经完成时，重跑被拒绝）；轮换与轮换、更新、回滚、启用，以及停止与更新、回滚、轮换、启用、下线，都在任意两步之间交错运行过（先 A 到第 a 步，再 B 到第 b 步，A 做完，B 做完），停止与恢复试过所有先后次序，下线与恢复也交错过；命令名和参数用本机 AWS CLI 对着本机的假接口核对过。替身里每次改动立刻生效，所以它不能说明真实服务的传播时间，也不包括已经在运行的请求。固定价套餐对 `update-distribution` 有没有额外限制，要在真实账号上确认。
 
 ## 本地检查
 

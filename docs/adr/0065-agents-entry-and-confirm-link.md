@@ -1,6 +1,6 @@
 # ADR 0065：「AI 交易」入口、确认链接与共享包 `@sairn/hl-core`
 
-- 状态：阶段 1 的代码已在集成分支 `feat/agents-stage1` 实施（2026-12-18）：共享包 `@sairn/hl-core`、`/agents` 入口、`/agents/order` 确认页、从链接填表、强制确认和七个只读与起草工具；未合入 `main`、未发布，开关默认关闭。远程地址的边界由 [ADR 0068](0068-stateless-remote-mcp.md) 记录，未部署。
+- 状态：阶段 1 的代码已在集成分支 `feat/agents-stage1` 实施（2026-12-18）：共享包 `@sairn/hl-core`、`/agents` 入口、`/agents/order` 确认页、从链接填表、强制确认和七个只读与起草工具；未合入 `main`、未发布，开关默认关闭。远程地址的边界由 [ADR 0068](0068-stateless-remote-mcp.md) 记录；它在 2026-12-18 之前没有部署，当天在真实账号上线（见该文的“首次上线记录”），终端的入口开关不受影响，仍然关闭。
 - 关联：[ADR 0055](0055-single-main-branch-and-release-tags.md)（`main` 上的提交随下一个发布标签上线，所以新功能必须默认关闭）；[ADR 0056](0056-no-external-requests-from-automation.md)（测试不访问外网）；[ADR 0045](0045-l1-action-expiry.md)、[ADR 0053](0053-exchange-action-start-deadline.md)（确认后的提交走现有时限）；[确认面契约](../confirmation-surfaces.md)；[现货市场名称](../spot-market-names.md)。规划与进度不在仓库里，记在 Sairn for Agents 的开发文档中。
 
 ## 背景
