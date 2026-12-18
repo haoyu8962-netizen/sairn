@@ -433,6 +433,95 @@ The sixth round (commit `4af147fd`) changed one classification function in the d
 3,286,638 in total (+16), 1,626,663 static trade startup, 117,769 mobile and 201,070 desktop, with the desktop runtime
 increment 918 bytes under its allowance. Later commits on the branch change tests and documents only.
 
+## Total re-baseline before release p46 (2026-12-18)
+
+The p46 release precheck built `main` `cacb6b48e` (the merge of PR #117) in the release worktree
+`sairn-release-p46-1218` with the release configuration: Node 22.15.0, pnpm 10.21.0, `apps/terminal/.env.local`
+linked, `SAIRN_BUILD_SHA` the full commit, no fixed build time, pairing on, the three release gates open,
+`VITE_AGENTS_ENABLED=true` and `VITE_AGENTS_AUTO_ENABLED=false`. Its `SAIRN_RELEASE_ID` was `precheck-cacb6b48e`, not
+the release's own, because the commit to release is the one that carries this change. `pnpm build`, `build:lambda`
+and `deploy.mjs check-lambda` exited 0 and every budget passed, but the total kept less than the release precheck
+asks for (`docs/agent-handbook.md` §8: 1,000 bytes for the total, 200 for every other budget):
+
+- the total: 3,838,431 against a limit of 3,839,376, 945 bytes left.
+
+An earlier build of the same tree in the same worktree and configuration kept less. It built `0bedc872c`, the head of
+PR #117 (`git diff 0bedc872c cacb6b48e` is empty), with `SAIRN_BUILD_SHA` that commit and `SAIRN_RELEASE_ID=trial-p46`,
+and read 3,838,875: 501 bytes left. The two builds differ only in their build identity and build time, by 444 bytes.
+
+The shortfall does not come from a change merged since the stage 1 raise in the section below. That raise kept 1,032
+bytes with every flag on, read from a build of `c52c1c009` whose identity was `SAIRN_RELEASE_ID=local-1` and its own
+commit. The commits from there to `cacb6b48e` change no file under `apps/` and, under `packages/`, only
+`packages/sairn-agent` (the AI-side server and its tests), which no file under `apps/terminal/src` imports and which
+neither the terminal nor the workspace packages it depends on (`@sairn/hl-core`, `@sairn/hl-react`, `@sairn/ui`) list
+as a dependency; that was read from the diff, the package manifests and a search of the imports, not from a
+comparison of the two outputs. The 1,032 was therefore the room under one identity, and the handbook's 470–550 bytes
+of identity variation were not left on top of it.
+
+Protocol builds of `cacb6b48e`, one after the other in the worktree `.claude/worktrees/p46-total-rebaseline`: Node
+22.15.0, pnpm 10.21.0, `pnpm install --frozen-lockfile --prefer-offline`, the installed chart library, no
+`apps/terminal/.env.local`, a clean `git status` recorded before the first build, and the fixed identity of the
+reproduction protocol:
+
+```bash
+SAIRN_BUILD_SHA=e4e09966b175679ac7e13ea192246ce27fae15b5 \
+  SAIRN_RELEASE_ID=startup-guardrail-baseline SAIRN_BUILD_TIME=2026-08-27T00:00:00.000Z \
+  NODE_ENV=production \
+  VITE_MOBILE_PAIRING_ENABLED=false VITE_AGENTS_ENABLED=false VITE_AGENTS_AUTO_ENABLED=false \
+  pnpm --filter @sairn/terminal build
+```
+
+and the same with the three flags `true`, the two states of `Production Builds`. Both exited 0. After each build the
+cycle check and the budget check were run again on its output, and those second runs are the readings below; the
+route preloads were read afterwards with `analyzeClientBundle()` (`tradeRoutePreloadFiles` with `sizesByFile`) from
+the outputs that still existed, and the flags-off output had been overwritten by the flags-on build. `perf:startup`
+ran after each protocol build. The flags-off output holds 488 JavaScript and 2 CSS files (490 assets), the flags-on
+output 489 and 2 (491), and the precheck output 491 assets. The release column is the precheck build above. Each
+state was built once.
+
+| Metric | Flags off | Flags on | Release configuration | Limit before |
+|---|---:|---:|---:|---:|
+| Client chunks (cycle check) | 488 | 489 | 489 | |
+| All client JS + CSS | 3,833,063 | 3,838,475 | 3,838,431 | 3,839,376 |
+| Route preloads only (6 files, diagnostic) | not read | 543,750 | 543,708 | not gated |
+| Static trade startup (108 assets) | 1,704,303 | 1,707,314 | 1,707,699 | 1,712,290 |
+| Mobile runtime increment (17 assets) | 125,284 | 125,291 | 125,279 | 126,127 |
+| Desktop runtime increment (34 assets) | 215,360 | 215,594 | 215,520 | 216,089 |
+| Mobile static + runtime | 1,829,587 | 1,832,605 | 1,832,978 | |
+| Desktop static + runtime | 1,919,663 | 1,922,908 | 1,923,219 | |
+| `client-root` static closure (39 chunks, `perf:startup`) | 1,323,095 | 1,324,294 | not run | not gated |
+| `trade-terminal-page` | 135,111 | 136,655 | 136,780 | 137,456 |
+| `vaults-page` | 31,624 | 31,629 | 31,627 | 31,883 |
+
+These protocol readings are not the ones in the section below for the same client source (3,833,523 with the flags
+off and 3,838,344 with them on): they are 460 bytes lower and 131 higher. The two sets of commands differ in the build
+identity and in `NITRO_PRESET=node-server`, which the stage 1 builds set as CI does and the reproduction protocol does
+not; how much each accounts for was not measured.
+
+Change to the baseline, approved by the operator on 2026-12-18. The agent reported the 501 bytes and asked to
+re-baseline by the reproduction rules; the operator approved that without naming an amount, and the amount is the
+agent's proposal.
+
+- The total is raised by +1,500 to 3,830,876. The room becomes 7,813 with the flags off, 2,401 with them on, 2,445
+  in the release precheck and 2,001 in the earlier release-configuration build.
+
+The allowance is unchanged. Like the raise before p44 and unlike the one below, this is not the measured increment
+of a change. It is the smallest multiple of 500 with which a release build that reads 550 bytes above the higher of
+the two release-configuration readings (the upper end of the 470–550 bytes by which `docs/agent-handbook.md` §8
+says the total of a release build can differ with another build identity) still keeps the 1,000 bytes: 1,451 with
++1,500, against 951 with +1,000.
+
+Not changed: every other budget keeps the 200 bytes in both release-configuration builds. The smallest are
+`vaults-page` (256 in the precheck, 255 in the earlier build), `token-selector-popup` (328 and 325) and the desktop
+runtime increment (569 and 493); in the protocol builds `vaults-page` keeps 259 and 254 and the desktop runtime
+increment 729 and 495. How much a single chunk moves with the build identity was not measured beyond these four
+builds.
+
+After the change the budget check was run again on the flags-on protocol output and exited 0 with the readings
+above. Not run: a build with the CI identity (the pull request's own `Production Builds` runs are that reading),
+`perf:startup` on the release configuration, the flags-off route preloads, browser timings and anything on Linux.
+The release build of p46 is a new build of the commit that carries this change, not the precheck's artifact.
+
 ## Sairn for Agents stage 1 re-baseline (2026-12-18)
 
 Stage 1 of Sairn for Agents ([ADR 0065](adr/0065-agents-entry-and-confirm-link.md)) adds the `/agents` and
