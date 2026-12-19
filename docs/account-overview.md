@@ -24,6 +24,8 @@ The mode picker and trading header use the same names. A compact header may abbr
 
 Desktop and phone replace the five rows with **Account Value**, a normally formatted USD zero and **No open positions** only while the connected owner's resolved mode is `default` and the [setup host](adr/0041-automatic-unified-account-for-new-accounts.md) publishes `awaiting-funds` for that owner. The shared overview checks the current all-DEX and Spot snapshots independently of that signal. Both must have actual arrays from the current session, be successful and fresh, and contain no positions or nonzero balances. Check decimal strings before formatting, including negative values and tiny balances. A conflicting default or selected DEX summary also rules out this presentation.
 
+Spot can report escrowed tokens separately from available balances. When `spotState.evmEscrows` is present, every escrow total must also be a valid decimal zero. A nonzero or invalid entry suppresses the empty summary without making the escrow available for trading or withdrawal.
+
 The funding classifier checks for positive amounts, so it cannot establish an exact zero by itself. Keep the ordinary placeholders for missing, invalid, stale or conflicting inputs, and restore the usual metrics as the mode and data become ready. A supported account with a zero balance keeps its full summary. This presentation never changes `snapshotReady`, `fundsActionsReady`, funding classification, signing or the order button. Keep the section and funding actions mounted across these transitions and language changes. Verify both surfaces with the same zero, pending, stale, funded and owner-change cases.
 
 ## Mode availability

@@ -18,6 +18,7 @@ const data = {
 		user: "owner",
 		spotState: {
 			balances: [] as { total: string; hold: string; entryNtl: string; coin: string; token: number }[] | undefined,
+			evmEscrows: undefined as { coin: string; token: number; total: string }[] | undefined,
 		},
 	},
 	spotStale: false,
@@ -78,6 +79,7 @@ describe.each([
 		data.locale = "en-US";
 		data.spotStale = false;
 		data.spot.spotState.balances = [];
+		data.spot.spotState.evmEscrows = undefined;
 		data.perps.user = "OWNER";
 		data.perps.clearinghouseStates = [];
 		data.spot.user = "owner";
@@ -129,6 +131,21 @@ describe.each([
 		expect(section?.textContent).toContain("$10,00");
 		expect(section?.querySelector('[role="progressbar"]')).toBeTruthy();
 		expect(container.querySelector('[aria-label="Deposit"]')).toBe(deposit);
+	});
+
+	it("requires any escrowed spot balances to be zero as well", () => {
+		publishAccountModeSetup("owner", "awaiting-funds");
+		const spot = data.spot.spotState;
+		const escrow = { coin: "USDC", token: 0, total: "0.00" };
+		spot.evmEscrows = [escrow];
+		expect(render()?.textContent).toContain("No open positions");
+		for (const total of ["0.000001", "invalid"]) {
+			spot.evmEscrows = [escrow, { coin: "HYPE", token: 150, total }];
+			expect(render()?.textContent).not.toContain("No open positions");
+			expect(container.querySelector('[role="progressbar"]')).toBeTruthy();
+		}
+		spot.evmEscrows = [];
+		expect(render()?.textContent).toContain("No open positions");
 	});
 
 	it("withdraws the empty conclusion when a snapshot, session or setup owner no longer matches", () => {

@@ -135,6 +135,7 @@ describe("confirmed empty account overview", () => {
 			{ spotBalances: [{ ...emptySpot, spotHold: "0.01" }] },
 			{ spotBalances: [{ ...emptySpot, borrowed: "3" }] },
 			{ spotBalances: [{ ...emptySpot, supplied: "4" }] },
+			{ spotEvmEscrows: [{ coin: "USDC", token: 0, total: "1" }] },
 			{ spotAvailableAfterMaintenance: [[0, "0.0001"]] },
 			{ withdrawable: "1" },
 			{ crossMaintenanceMarginUsed: "0.00001" },

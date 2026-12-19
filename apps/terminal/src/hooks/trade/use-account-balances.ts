@@ -39,6 +39,7 @@ export interface AccountBalances {
 	perpSummary: PerpSummary | null;
 	perpPositions: PerpPosition[];
 	spotBalances: SpotBalance[];
+	spotEvmEscrows?: RawSpotState["evmEscrows"];
 	spotAvailableAfterMaintenance: SpotAvailableAfterMaintenance;
 	portfolioMarginRatio: string | null;
 	accountAbstraction: AccountAbstraction;
@@ -108,6 +109,7 @@ export interface AllDexsAccountState {
 	hasSpotStateSnapshot: boolean;
 	hasOwnerBalanceSnapshots: boolean;
 	spotBalances: SpotBalance[];
+	spotEvmEscrows?: RawSpotState["evmEscrows"];
 	spotAvailableAfterMaintenance: SpotAvailableAfterMaintenance;
 	portfolioMarginRatio: string | null;
 	accountAbstraction: AccountAbstraction;
@@ -234,6 +236,7 @@ export function useAllDexsAccountState(): AllDexsAccountState {
 		hasSpotStateSnapshot: spotEvent !== undefined,
 		hasOwnerBalanceSnapshots,
 		spotBalances,
+		spotEvmEscrows: spotState?.evmEscrows,
 		spotAvailableAfterMaintenance,
 		portfolioMarginRatio,
 		accountAbstraction,
@@ -257,6 +260,7 @@ export function useDexBalances(dex: string | null | undefined): AccountBalances 
 		hasSpotStateSnapshot,
 		hasOwnerBalanceSnapshots,
 		spotBalances,
+		spotEvmEscrows,
 		spotAvailableAfterMaintenance,
 		portfolioMarginRatio,
 		accountAbstraction,
@@ -299,6 +303,7 @@ export function useDexBalances(dex: string | null | undefined): AccountBalances 
 		perpSummary,
 		perpPositions,
 		spotBalances,
+		spotEvmEscrows,
 		spotAvailableAfterMaintenance,
 		portfolioMarginRatio,
 		accountAbstraction,

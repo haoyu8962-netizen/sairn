@@ -10,7 +10,7 @@
   "summary": "运营方采纳精简方案。只改入金抽屉、方式列表和已核实为空的新账户概要，保留现有资金与签名条件。",
   "thread": null,
   "baseCommit": "21806ca903e86e56c3cde26af22006121d884d8a",
-  "commits": [],
+  "commits": ["712bed42a45070bdf50ef2345de2c70f3ae64fa2"],
   "sources": [
     { "path": "docs/work-memory/sessions/2026-12-19-deposit-and-new-account-ui-review.md" },
     { "path": "docs/account-overview.md" },
@@ -76,6 +76,16 @@
 桌面启动增量余量较小，另用提交前的完整基线哈希、`ci-20261219001-1` 和构建时钟复跑全开配置，本地通过。客户端总量还余 1,665 字节，桌面启动增量还余 314 字节。没有运行远端 CI。
 
 原样运行 `pnpm memory:check` 仍与上轮相同，[历史记录](2026-12-07-website-wave2-main-sync.md)引用了已删除的 `apps/website/scripts/content-rules/protocol-use.mjs`，报 `ENOENT`。临时取回 `4a9d304d6^` 的该文件，`pnpm memory:index` 和 `pnpm memory:check` 通过，随即移除该文件。未修改旧记录或官网代码。`pnpm memory:test` 12 例通过，`git diff --cached --check` 通过。
+
+### 推送前复核
+
+运营方要求推送并向 `main` 开 PR。上面的交付验证对应 `712bed42a`。推送前只读审查发现，普通现货余额与仓位都为空时，单独存在的托管余额仍可能让界面显示为零。锁定 SDK 的 `SpotStateEvent.spotState` 引用 `SpotClearinghouseStateResponse`，其中 `evmEscrows` 可选。用含非零托管余额的模拟快照复现，账户模型、桌面和手机各 1 例失败，另 25 例通过。
+
+修正仅用于概要的空账户判定。字段省略或数组为空时仍按原条件核实，存在托管项时还要求每笔金额有效且精确为零。保留全部原有资金分类、估值、签名及操作权限。修正后 `pnpm --dir apps/terminal exec vitest run` 选跑 `account-overview.test.ts` 与 `new-account-summary.test.tsx` 28 例通过，`pnpm typecheck` 和 `pnpm check` 通过。
+
+在 `712bed42a` 加上述修正上复跑 `pnpm --filter @sairn/terminal test --maxWorkers=4`，14,836 例通过，默认跳过 1 例 WebSocket 长测。按前述配置复跑账户与资金浏览器测试，Chrome 57 例、WebKit 23 例通过。浏览器使用模拟概要，托管余额的真实 hook 到两端组件由挂载测试覆盖。工作记录检查仍有同一历史缺失文件，按前述临时恢复方式验证通过，仓库内未保留该文件。
+
+补修通过只读复审。以 `712bed42a` 的完整哈希和 `ci-20261219002-1` 在含补修的工作树复跑开关全开的生产构建与 `perf:startup`，所有预算通过，客户端总计 3,839,443、静态交易启动 1,707,743、手机启动增量 125,341、桌面启动增量 215,780 gzip 字节。以上均为本地推送前验证。日志在本地忽略目录 `.worklog/2026-12-19/deposit-account-pr/`。
 
 ## 后续与替代关系
 

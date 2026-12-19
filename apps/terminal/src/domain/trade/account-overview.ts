@@ -120,6 +120,8 @@ function hasConfirmedZeroBalances(balances: AccountBalances): boolean {
 				isZero(state.withdrawable),
 		) &&
 		balances.spotAvailableAfterMaintenance.every(([, available]) => isZero(available)) &&
+		(balances.spotEvmEscrows === undefined ||
+			(Array.isArray(balances.spotEvmEscrows) && balances.spotEvmEscrows.every((entry) => isZero(entry?.total)))) &&
 		balances.spotBalances.every(
 			(balance) =>
 				isZero(balance.total) &&
