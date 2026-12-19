@@ -68,8 +68,8 @@ jobs:
 
       - run: pnpm install --frozen-lockfile
 
-      - name: Install Chromium
-        run: pnpm --dir apps/terminal exec playwright install --with-deps chromium
+      - name: Install Chromium and WebKit
+        run: pnpm --dir apps/terminal exec playwright install --with-deps chromium webkit
 
       # The slider spec stays first and on its own, so the spec that meets the fixture server's
       # cold start is the same one as before sharding, in every shard.
@@ -87,6 +87,7 @@ jobs:
           pnpm --dir apps/terminal exec playwright test
           tests/browser/mobile-orderbook-cls.pw.ts
           tests/browser/orderbook-layout.pw.ts
+          tests/browser/orderbook-scale.pw.ts
           tests/browser/drawer-interactions.pw.ts
           tests/browser/orderbook-hover.pw.ts
           tests/browser/vaults-list.pw.ts
