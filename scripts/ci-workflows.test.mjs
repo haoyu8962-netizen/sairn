@@ -1,7 +1,8 @@
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
-import { basename, dirname, join } from "node:path";
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { basename, dirname, join, posix } from "node:path";
 import test from "node:test";
 import { fileURLToPath } from "node:url";
 
@@ -609,49 +610,65 @@ test("keeps the merged static checks in one job", () => {
 	}
 });
 
+// Only `import type` / `export type` with a brace list, `*`, `* as N` or one name before `from` is type-only.
+// `import { type A } from` still loads the module under Node's type stripping and verbatimModuleSyntax.
 function withoutTypeImports(source) {
-	return source
-		.replace(/^[ \t]*(?:import|export)\s+type\s[^;="'`]*?\bfrom\s+["'][^"']+["']/gm, "")
-		.replace(/^[ \t]*(?:import|export)\s*\{(?:\s*type\s+\w+\s*,?)+\}\s*from\s+["'][^"']+["']/gm, "");
+	return source.replace(/^[ \t]*(?:import|export)\s+type\s+(?:\{[^{}]*\}|\*(?:\s+as\s+\w+)?|\w+)\s+from\s+["'][^"']+["']/gm, "");
 }
 
 test("keeps runtime imports after a comment and alongside named types", () => {
 	assert.match(withoutTypeImports('// import type checks run here\nimport { x } from "../a";'), /from "\.\.\/a"/);
 	assert.match(withoutTypeImports('import Fmt, { type Opts } from "../b";'), /from "\.\.\/b"/);
-	assert.doesNotMatch(withoutTypeImports('import type { T } from "../a";\nexport { type B } from "../b";'), /\.\.\//);
+	assert.match(withoutTypeImports('export type { A }\nimport { x } from "../a";'), /from "\.\.\/a"/);
+	assert.match(withoutTypeImports('import { type A } from "../a";'), /from "\.\.\/a"/);
+	assert.match(withoutTypeImports('import type { T } from "../a";\nexport { type B } from "../b";'), /from "\.\.\/b"/);
+	assert.doesNotMatch(
+		withoutTypeImports('import type {\n\tA,\n\tB,\n} from "../a";\nexport type * from "../b";\nimport type * as N from "../c";\nimport type D from "../d";'),
+		/\.\.\//,
+	);
 });
 
-// Misses resolve(REPO_ROOT, "apps/…"), split or computed paths, package names and CSS/Markdown links.
-// Only terminal runtime imports are followed, including the @sairn/hl-core subpaths they import (whose own
-// relative imports are followed too). Text reads and other direct imports from packages/ are leaves.
-test("covers external website inputs in the website workflow", () => {
-	const site = "apps/website";
-	const inputs = new Set(["apps/terminal/tsconfig.json", "tsconfig.base.json"]); // Vite's config chain
-	// Manual image generation only. CI builds and tests the committed assets.
-	const manual = ["capture-features.mjs", "capture-hero.mjs", "optimize-images.mjs", "render-open-book-posters.mjs"];
+const WEBSITE = "apps/website";
+
+// Every website file Git knows: tracked, plus untracked but not ignored, so a new file is checked before it is staged.
+function websiteFiles(root, env = process.env) {
+	const listed = spawnSync("git", ["ls-files", "-z", "--cached", "--others", "--exclude-standard", WEBSITE], { cwd: root, encoding: "utf8", env });
+	assert.equal(listed.status, 0, "git ls-files failed: " + listed.stderr);
+	const files = listed.stdout.split("\0").filter((file) => file && existsSync(join(root, file)));
+	assert.ok(files.includes(`${WEBSITE}/astro.config.mjs`), "git listed no website files");
+	return files;
+}
+
+// Reads path literals that start with `../`, `./../` or `@/` (normalised first). Not covered: `${REPO_ROOT}/…`
+// templates and resolve(REPO_ROOT, "…"), split or computed paths, CSS/Markdown links, paths listed in JSON,
+// package names other than the @sairn/hl-core subpaths below, the imports of other directly imported packages/
+// modules, reads of a whole directory and run-time directory listings. Only terminal runtime imports are
+// followed, including the @sairn/hl-core subpaths they import (whose own relative imports are followed too);
+// text reads are leaves.
+function websiteWorkflowInputs(root, files) {
+	const site = WEBSITE;
+	// Vite's config chain, and the package.json whose "type" sets how Node loads the terminal .ts files tests import.
+	const inputs = new Set(["apps/terminal/tsconfig.json", "tsconfig.base.json", "apps/terminal/package.json"]);
 	const localTemplates = [
 		"../${path}", "../assets/coins/${marketIconFileName(coin)}",
 		"../../i18n/ui/${namespace}/${file}.json", "../../i18n/ui/common/${file}.json",
 	];
 	const roots = [".", "apps", "apps/terminal", "apps/terminal/src"];
-	const top = new Set(["terminal", ...readdirSync(REPOSITORY_ROOT)]);
-	const queue = new Set();
-	for (const dir of ["", "tests", "scripts", "src", "integrations"]) {
-		for (const file of readdirSync(join(REPOSITORY_ROOT, site, dir), { recursive: !!dir })) {
-			if (dir === "scripts" && manual.includes(file)) continue;
-			if (/[^/]\.(?:astro|[cm]?[jt]s|[jt]sx)$/.test(file)) queue.add(join(site, dir, file));
-		}
-	}
+	const top = new Set(["terminal", ...readdirSync(root)]);
+	const queue = new Set(files.filter((file) => /[^/]\.(?:astro|[cm]?[jt]s|[jt]sx)$/.test(file)));
 	const literals = /(?:(\bfrom|\bimport\s*\(?|\brequire\()\s*)?["'`]((?:@|\.\.?)\/[^"'\n`]*|@sairn\/hl-core\/[^"'\n`]*)["'`]/g;
 	const followed = (file) => file.startsWith("apps/terminal/") || file.startsWith("packages/hl-core/");
 	const siteBase = /(?:\b(?:resolve|join)\(\s*(?:WEBSITE_ROOT|fromWebsite|website),|\bbase:|\bbuildRender\([^,\n]+,)\s*$/;
 	for (const file of queue) {
 		const terminal = followed(file);
-		const source = withoutTypeImports(readFileSync(join(REPOSITORY_ROOT, file), "utf8"));
+		const source = withoutTypeImports(readFileSync(join(root, file), "utf8"));
 		for (const match of source.matchAll(literals)) {
-			const [, imported, value] = match;
-			if (terminal ? !imported : !value.startsWith("../") || localTemplates.includes(value)) continue;
-			assert.ok(!value.includes("${"), file + ": dynamic path " + value);
+			const [, imported, raw] = match;
+			assert.ok(!/^@\/(?:.*\/)?\.\.(?:\/|$)/.test(raw), file + ": alias leaves its root " + raw);
+			const value = posix.normalize(raw);
+			if (terminal ? !imported : !value.startsWith("../") || localTemplates.includes(raw)) continue;
+			// Checked before normalising, which would drop `${x}/..`.
+			assert.ok(!raw.includes("${"), file + ": dynamic path " + raw);
 			const name = value.replace(/^(?:\.\.\/)+/, "").split("/")[0];
 			if (name === "node_modules") continue; // installed packages are outside the workflow inputs
 			const base = siteBase.test(source.slice(0, match.index)) ? site : dirname(file);
@@ -662,20 +679,153 @@ test("covers external website inputs in the website workflow", () => {
 					: join(base, value.split("?")[0]).replace(/\/$/, "");
 			const suffixes = imported ? [".ts", ".tsx", "/index.ts", ""] : [""];
 			const candidates = /^\.\.(\/|$)/.test(path) ? [] : suffixes.map((suffix) => path + suffix);
-			const input = candidates.find((file) => existsSync(join(REPOSITORY_ROOT, file)));
+			const input = candidates.find((file) => existsSync(join(root, file)));
 			assert.ok(input || (!terminal && !top.has(name)), file + ": unresolved " + value);
 			if (!input || input === site || input.startsWith(site + "/") || roots.includes(input)) continue;
 			const directory = input === "brand" || input === "legal";
-			assert.ok(directory || statSync(join(REPOSITORY_ROOT, input)).isFile(), "Unexpected directory: " + input);
+			assert.ok(directory || statSync(join(root, input)).isFile(), "Unexpected directory: " + input);
 			inputs.add(directory ? input + "/**" : input);
 			if (imported && followed(input)) queue.add(input);
 		}
 	}
-	const paths = /\n {2}pull_request:\n {4}paths:\n((?: {6}- "[^"]+"\n)+)/.exec(readWorkflow("website-build.yml"));
+	const workflow = readFileSync(join(root, ".github/workflows/website-build.yml"), "utf8");
+	const paths = /\n {2}pull_request:\n {4}paths:\n((?: {6}- "[^"]+"\n)+)/.exec(workflow);
 	assert.ok(paths, "Cannot read website pull request paths");
 	const filters = [...paths[1].matchAll(/"([^"]+)"/g)].map((match) => globToPattern(match[1]));
 	const missing = [...inputs].filter((file) => !filters.some((pattern) => pattern.test(file)));
-	assert.deepEqual(missing.sort(), [], "Missing website workflow paths: " + missing.join(", "));
+	return { inputs: [...inputs].sort(), missing: missing.sort() };
+}
+
+test("covers external website inputs in the website workflow", () => {
+	const { missing } = websiteWorkflowInputs(REPOSITORY_ROOT, websiteFiles(REPOSITORY_ROOT));
+	assert.deepEqual(missing, [], "Missing website workflow paths: " + missing.join(", "));
+});
+
+// A Git hook and `git rebase -x` export GIT_DIR and GIT_INDEX_FILE. With them, `git init` or `git add` in a fixture
+// would write to the caller's repository, so no fixture command inherits a GIT_* variable.
+function fixtureEnv(root) {
+	const inherited = Object.entries(process.env).filter(([name]) => !name.startsWith("GIT_"));
+	return { ...Object.fromEntries(inherited), GIT_CEILING_DIRECTORIES: dirname(root) };
+}
+
+function fixtureGit(root, ...args) {
+	const result = spawnSync("git", args, { cwd: root, encoding: "utf8", env: fixtureEnv(root) });
+	assert.equal(result.status, 0, `git ${args[0]} failed: ${result.stderr}`);
+}
+
+function websiteFixture(t, files) {
+	const root = mkdtempSync(join(tmpdir(), "website-inputs-"));
+	t.after(() => rmSync(root, { recursive: true, force: true }));
+	const base = {
+		".github/workflows/website-build.yml": `on:\n  pull_request:\n    paths:\n${[
+			"apps/website/**",
+			"apps/terminal/src/config/**",
+			"apps/terminal/package.json",
+			"apps/terminal/tsconfig.json",
+			"tsconfig.base.json",
+		]
+			.map((path) => `      - "${path}"\n`)
+			.join("")}`,
+		"apps/website/astro.config.mjs": "",
+		"apps/website/tests/site.test.mjs": "",
+		"apps/website/scripts/site.mjs": "",
+		"apps/website/src/site.ts": "",
+		"apps/website/integrations/site.mjs": "",
+		"apps/terminal/src/config/hyperliquid.ts": "export const covered = 1;\n",
+		"apps/terminal/src/lib/uncovered.ts": "export const uncovered = 1;\n",
+		"packages/ui/src/uncovered.ts": "export const uncovered = 1;\n",
+	};
+	for (const [file, text] of Object.entries({ ...base, ...files })) {
+		mkdirSync(dirname(join(root, file)), { recursive: true });
+		writeFileSync(join(root, file), text);
+	}
+	fixtureGit(root, "init", "-q");
+	return root;
+}
+
+test("finds website inputs written in forms the contract once missed", async (t) => {
+	const terminal = "apps/terminal/src/lib/uncovered.ts";
+	const cases = [
+		["./../ import", { "apps/website/tests/a.test.mjs": 'import "./../../terminal/src/lib/uncovered.ts";\n' }, terminal],
+		[
+			"./../ text read",
+			{ "apps/website/tests/a.test.mjs": 'readFileSync(new URL("./../../../packages/ui/src/uncovered.ts", import.meta.url));\n' },
+			"packages/ui/src/uncovered.ts",
+		],
+		["module under build-steps", { "apps/website/build-steps/10-step.mjs": 'import "../../terminal/src/lib/uncovered.ts";\n' }, terminal],
+		["new top-level directory", { "apps/website/lib/step.mjs": 'import "../../terminal/src/lib/uncovered.ts";\n' }, terminal],
+		["non-ASCII file name", { "apps/website/build-steps/步骤.mjs": 'import "../../terminal/src/lib/uncovered.ts";\n' }, terminal],
+		[
+			"script a test imports, formerly excluded as manual",
+			{
+				"apps/website/scripts/capture-hero.mjs": 'export { uncovered } from "../../terminal/src/lib/uncovered.ts";\n',
+				"apps/website/tests/a.test.mjs": 'import "../scripts/capture-hero.mjs";\n',
+			},
+			terminal,
+		],
+		["export type without a semicolon", { "apps/website/src/a.ts": 'export type { A }\nimport { uncovered } from "../../terminal/src/lib/uncovered.ts";\n' }, terminal],
+		["inline type import", { "apps/website/src/a.ts": 'import { type A } from "../../terminal/src/lib/uncovered.ts";\n' }, terminal],
+		["inline type re-export", { "apps/website/src/a.ts": 'export { type A } from "../../terminal/src/lib/uncovered.ts";\n' }, terminal],
+		[
+			"uncovered module behind a covered terminal module",
+			{
+				"apps/website/src/a.ts": 'import { covered } from "../../terminal/src/config/hyperliquid.ts";\n',
+				"apps/terminal/src/config/hyperliquid.ts": 'export { uncovered as covered } from "../lib/uncovered";\n',
+			},
+			terminal,
+		],
+		["alias leaving its root", { "apps/website/src/a.ts": 'import "@/../../terminal/src/lib/uncovered.ts";\n' }, /alias leaves its root/],
+		// Already caught: a substitution that normalising would remove, and a substitution in front of an allowed template.
+		["substitution normalised away", { "apps/website/tests/a.test.mjs": 'import(`../${x}/../../terminal/src/config/hyperliquid.ts`);\n' }, /dynamic path/],
+		["substitution before a template", { "apps/website/tests/a.test.mjs": "import(`../${x}/../${path}`);\n" }, /dynamic path/],
+	];
+	for (const [form, files, expected] of cases) {
+		await t.test(form, (t) => {
+			const root = websiteFixture(t, files);
+			const inputs = () => websiteWorkflowInputs(root, websiteFiles(root, fixtureEnv(root)));
+			if (expected instanceof RegExp) assert.throws(inputs, expected);
+			else assert.deepEqual(inputs().missing, [expected]);
+		});
+	}
+});
+
+test("lists website files through Git and refuses an empty listing", (t) => {
+	const outside = mkdtempSync(join(tmpdir(), "website-files-"));
+	t.after(() => rmSync(outside, { recursive: true, force: true }));
+	assert.throws(() => websiteFiles(outside, fixtureEnv(outside)), /git ls-files failed/);
+	fixtureGit(outside, "init", "-q");
+	assert.throws(() => websiteFiles(outside, fixtureEnv(outside)), /no website files/);
+
+	const root = websiteFixture(t, { "apps/website/src/deleted.ts": "" });
+	fixtureGit(root, "add", "apps/website/src/deleted.ts");
+	rmSync(join(root, "apps/website/src/deleted.ts"));
+	assert.deepEqual(websiteFiles(root, fixtureEnv(root)).sort(), [
+		"apps/website/astro.config.mjs",
+		"apps/website/integrations/site.mjs",
+		"apps/website/scripts/site.mjs",
+		"apps/website/src/site.ts",
+		"apps/website/tests/site.test.mjs",
+	]);
+});
+
+test("keeps website fixtures out of the repository a Git hook points at", (t) => {
+	const caller = mkdtempSync(join(tmpdir(), "website-caller-"));
+	const hook = { GIT_DIR: join(caller, "git-dir"), GIT_INDEX_FILE: join(caller, "index") };
+	const previous = Object.keys(hook).map((name) => [name, process.env[name]]);
+	t.after(() => {
+		for (const [name, value] of previous) {
+			if (value === undefined) delete process.env[name];
+			else process.env[name] = value;
+		}
+		rmSync(caller, { recursive: true, force: true });
+	});
+	Object.assign(process.env, hook);
+
+	const root = websiteFixture(t, {});
+	fixtureGit(root, "add", "apps/website/src/site.ts");
+	assert.ok(existsSync(join(root, ".git/index")));
+	assert.ok(websiteFiles(root, fixtureEnv(root)).includes("apps/website/src/site.ts"));
+	assert.deepEqual(readdirSync(caller), []);
 });
 
 test("keeps brand coverage when the website workflow only starts for its own inputs", () => {

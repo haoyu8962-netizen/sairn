@@ -5,6 +5,7 @@ import { USDC_ATOMIC_DECIMALS } from "@/components/funds-action/funds-amount";
 import {
 	isExchangeRequestHandedToTransportError,
 	isExchangeRequestStoppedBeforeSending,
+	isExchangeSignerFailureBeforeSending,
 	isWalletAccountMismatchError,
 	isWalletRejectionError,
 } from "@/lib/errors/action-error";
@@ -248,7 +249,8 @@ export class VaultLocalPreDispatchError extends Error {
 
 /**
  * Classify by source before wallet keywords (ADR 0024 decision 1). Transport failures stay ambiguous.
- * A known pre-send failure can also be the direct cause of the SDK's AbstractWalletError.
+ * A known pre-send failure can also be the direct cause of the SDK's AbstractWalletError, and any other
+ * outer AbstractWalletError is a signer failure before sending (ADR 0058 decision 4, 2026-12-17).
  */
 export function classifyVaultMutationFailure(error: unknown): VaultMutationFailureKind {
 	if (isExchangeRequestHandedToTransportError(error)) return "ambiguous";
@@ -268,7 +270,7 @@ export function classifyVaultMutationFailure(error: unknown): VaultMutationFailu
 	}
 	if (isExchangeRequestStoppedBeforeSending(error) || isWalletAccountMismatchError(error)) return "deterministic";
 	if (isWalletRejectionError(error)) return "rejected";
-	return "ambiguous";
+	return isExchangeSignerFailureBeforeSending(error) ? "deterministic" : "ambiguous";
 }
 
 export function formatVaultOperationReference(input: {

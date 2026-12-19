@@ -55,3 +55,5 @@
 SDK 会把 HTTP 响应正文写入错误消息。金库与质押共用 `isExchangeRequestHandedToTransportError`，只按最外层 `Error` 的名称识别 `TransportError`、`HttpRequestError`、`WebSocketRequestError` 和 `ExchangeResponseUnverifiedError`。即使正文含有拒签字样，或 `cause` 指向发送前的错误，请求仍可能已执行。金库保留标记并只读对账，避免误报拒签后重复提交。
 
 金库随后识别确定失败。已知的发送前中止或签名账户不符，直接抛出或由 SDK 的 `AbstractWalletError` 包装一层时，都请求清除标记，跳过对账。签名账户不符沿用 `wallet-mismatch` 文案。最后才判断钱包拒签。其余无法识别的签名失败仍按结果未知处理，边界与验证条件见[金库与质押记录](../leaderboard-vaults-staking-redesign-notes.md)的 2026-12-16 补记。
+
+2026-12-17 补记：上一段最后一句已被取代。最外层名为 `AbstractWalletError` 的其余签名失败（超时、断连、钱包读地址或链 ID 失败），金库与质押都按「没有发出」处理：清除标记、跳过对账，金库结果为 `apiError`，质押为「Request not submitted」。读不出地址的畸形签名不属于这一类：我们的签名器先用 `assertTypedDataSignedBy` 核对，把它归为签名账户不符，这条路径原来就已释放；质押现在显示 `wallet-mismatch` 文案，以前显示资格校验文案。判断仍按来源：只看最外层名称，排在 transport 判断与钱包拒签之后，拒签仍是拒签；`cause` 里带这个包装的 transport 错误或普通错误仍按结果未知对账。文案沿用共享分类器给出的原因，无法识别时是已有的 `signing-failed`；`cause` 名为 `HttpRequestError`（viem 的钱包 RPC 错误同名）时不再分类为「状态无法确认」或服务器拒绝，因为它没有到达交易所；这一条在 `classifyActionError` 里改，所有经它显示 `AbstractWalletError` 的界面（Earn、发送、划转、提款等）都一样生效。依据与前提见 [ADR 0058](0058-signer-session-guard.md) 决策 4 的 2026-12-17 补记。
