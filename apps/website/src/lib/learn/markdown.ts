@@ -326,14 +326,17 @@ const LEAD = /^\s*<p>([\s\S]*?)<\/p>/;
 
 export { idsIn } from "./html.ts";
 
-/** github-slugger's rule, which Astro's automatic heading ids follow: letters, marks, digits, `_`, spaces and `-` stay. */
+/** The characters github-slugger (Astro's automatic heading ids) drops: all but letters, marks, digits, `_`, spaces and `-`. */
 const SLUG_DROPS = /[^\p{L}\p{M}\p{Nd}\p{Nl}\p{Pc} -]/gu;
 
 /**
- * The automatic id of a heading whose text holds a value token: its text without the tokens, slugged as Astro slugs a
- * heading (lower case, punctuation dropped, spaces as `-`), the spaces a token leaves collapsed and trimmed. Astro
- * slugged the source text, token included (`### 哪些地区不能用 {{value:brand.name}}？` came out as
- * `哪些地区不能用-valuebrandname`); without the token the anchor is `哪些地区不能用` and stays when the value changes.
+ * The automatic id of a heading whose text holds a value token: its text without the tokens, lower case and without
+ * the characters github-slugger drops, like Astro's ids, but with every run of spaces as one `-` and none at either
+ * end, where github-slugger writes one `-` per space (`Fees on {{value:x}} — what’s new?` gives `fees-on-whats-new`,
+ * not `fees-on---whats-new-`), so a token leaves no `--` or trailing `-` behind. Astro slugged the source text, token
+ * included (`### 哪些地区不能用 {{value:brand.name}}？` came out as `哪些地区不能用-valuebrandname`); without the token
+ * the anchor is `哪些地区不能用` and stays when the value changes. Two headings that differ only in a token now get
+ * the same id, which checkFinalIds() reports.
  */
 function tokenFreeId(inner: string): string {
 	const text = tokenizeHtml(inner)
@@ -366,8 +369,10 @@ const TABLE_OR_HEADING = /<h[2-6]\s[^>]*?\bid="([^"]*)"[^>]*>|<table>[\s\S]*?<\/
 
 /**
  * Puts every table in a container that scrolls sideways when the table is wider than the column, reachable from the
- * keyboard (tabindex) and, after a heading, a region named by that heading. A cell's alignment becomes `data-align`
- * (global.css aligns it), because the page's content security policy allows no inline style.
+ * keyboard (tabindex) and, for the first table after a heading, a region named by that heading; a second table under
+ * the same heading is no region, since two regions of one name are two landmarks a reader cannot tell apart. A cell's
+ * alignment becomes `data-align` (global.css aligns it), because the page's content security policy allows no inline
+ * style.
  */
 export function wrapTables(html: string): string {
 	let heading: string | null = null;
@@ -377,6 +382,7 @@ export function wrapTables(html: string): string {
 			return whole;
 		}
 		const region = heading === null ? "" : ` role="region" aria-labelledby="${heading}"`;
+		heading = null;
 		return `<div class="table-scroll" tabindex="0"${region}>${whole.replace(CELL_ALIGNMENT, '<$1 data-align="$2">')}</div>`;
 	});
 }

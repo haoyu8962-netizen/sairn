@@ -1,14 +1,15 @@
 // The images of an article's or a term's body (content-format §6.1). A body image is a file under public/, written with
 // its path from the site root (`![下单面板](/learn-images/buy-panel.png)`): the content security policy allows images
 // from this origin only, and Astro copies public/ as it is. The build reads each file once (pages.ts, through
-// readBodyImages()), fails when one is missing or is not a PNG, JPEG or WebP whose size it can read, and the template
-// writes the size, lazy loading and async decoding on the <img> (sizeBodyImages(), view.ts), so the page does not move
-// while images load. Sizes come from the files' own headers, without a new dependency.
+// readBodyImages()), fails when one is missing (its name compared letter case and all, as the site's storage compares
+// it) or is not a PNG, JPEG or WebP whose size it can read, and the template writes the size, async decoding and, from
+// the second image on, lazy loading on the <img> (sizeBodyImages(), view.ts), so the page does not move while images
+// load. Sizes come from the files' own headers, without a new dependency.
 //
 // Image quality (imageQualityProblems()): flatter than 1:4, or narrower than twice the content column, is a warning of
 // the build and a problem of F's checker, which gates a draft before it is published (scripts/content-rules/README.md).
 
-import { existsSync, readFileSync, statSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
 import { tokenizeHtml } from "./html.ts";
 
@@ -17,10 +18,13 @@ export interface ImageSize {
 	height: number;
 }
 
-/** The article column's widest content box (max-w-2xl, LearnContentPage.astro). */
-export const CONTENT_COLUMN_WIDTH = 672;
-/** Twice the column: sharp on a screen of two device pixels per CSS pixel at the column's full width. */
-export const MIN_IMAGE_WIDTH = 2 * CONTENT_COLUMN_WIDTH;
+/** The article column's widest content box: max-w-2xl (672px) less the sm:px-6 padding (LearnContentPage.astro). */
+export const CONTENT_COLUMN_WIDTH = 624;
+/**
+ * Twice the column's 672px box: a little over two device pixels per CSS pixel at the 624px content width, so sharp on
+ * a high-density screen. Kept at 1344, the figure the writing rules give screenshots, rather than 2 × 624.
+ */
+export const MIN_IMAGE_WIDTH = 1344;
 /** Width to height: an image flatter than 1:4 is a thin strip in the column, under 90 px tall on a phone. */
 export const MAX_IMAGE_FLATNESS = 4;
 
@@ -144,6 +148,26 @@ export interface BodyImages {
 	problems: { src: string; message: string }[];
 }
 
+/**
+ * The file at `segments` under `root`, each name matched letter case and all: on a file system that ignores case
+ * (macOS) `existsSync()` finds `Panel.PNG` for `panel.png`, and the build would pass while the site's storage, which
+ * tells case apart, answers 404.
+ */
+function exactFile(root: string, segments: readonly string[]): string | undefined {
+	let path = root;
+	for (const segment of segments) {
+		let names: string[];
+		try {
+			names = readdirSync(path);
+		} catch {
+			return undefined;
+		}
+		if (!names.includes(segment)) return undefined;
+		path = join(path, segment);
+	}
+	return statSync(path).isFile() ? path : undefined;
+}
+
 /** Reads every body image from the first of `roots` (absolute directories, public/ first) that holds its path. */
 export function readBodyImages(html: string, roots: readonly string[]): BodyImages {
 	const sizes = new Map<string, ImageSize>();
@@ -154,9 +178,11 @@ export function readBodyImages(html: string, roots: readonly string[]): BodyImag
 			problems.push({ src, message: path.problem });
 			continue;
 		}
-		const file = roots.map((root) => join(root, ...path.segments)).find((candidate) => existsSync(candidate) && statSync(candidate).isFile());
+		const file = roots.map((root) => exactFile(root, path.segments)).find((candidate) => candidate !== undefined);
 		if (file === undefined) {
-			problems.push({ src, message: `image "${src}": no such file under public/ (public/${path.segments.join("/")})` });
+			const otherCase = roots.some((root) => existsSync(join(root, ...path.segments)));
+			const hint = otherCase ? "; a file differs only in letter case, and the site's storage tells case apart" : "";
+			problems.push({ src, message: `image "${src}": no such file under public/ (public/${path.segments.join("/")})${hint}` });
 			continue;
 		}
 		const size = imageSize(readFileSync(file));
@@ -180,20 +206,27 @@ export function imageQualityProblems(src: string, { width, height }: ImageSize):
 	}
 	if (width < MIN_IMAGE_WIDTH) {
 		problems.push(
-			`image "${src}" is ${width} px wide, under ${MIN_IMAGE_WIDTH} (twice the ${CONTENT_COLUMN_WIDTH} px column), so it is blurred on high-density screens; capture it larger`,
+			`image "${src}" is ${width} px wide, under ${MIN_IMAGE_WIDTH} (over twice the ${CONTENT_COLUMN_WIDTH} px column), so it is blurred on high-density screens; capture it larger`,
 		);
 	}
 	return problems;
 }
 
-/** `html` with the size, lazy loading and async decoding written on each <img> whose size is known. */
+/**
+ * `html` with the size and async decoding written on each <img> whose size is known, and lazy loading on all but the
+ * body's first image: that one may be in the first screen on a desktop, where lazy loading would hold it back.
+ */
 export function sizeBodyImages(html: string, sizes: ReadonlyMap<string, ImageSize>): string {
+	let first = true;
 	return tokenizeHtml(html)
 		.map((part) => {
 			if (part.kind !== "tag" || part.closing || part.name !== "img") return part.raw;
+			const isFirst = first;
+			first = false;
 			const size = sizes.get(part.attributes.find((attribute) => attribute.name === "src")?.value ?? "");
 			if (size === undefined) return part.raw;
-			return part.raw.replace(/\s*\/?>$/, ` width="${size.width}" height="${size.height}" loading="lazy" decoding="async">`);
+			const loading = isFirst ? "" : ' loading="lazy"';
+			return part.raw.replace(/\s*\/?>$/, ` width="${size.width}" height="${size.height}"${loading} decoding="async">`);
 		})
 		.join("");
 }

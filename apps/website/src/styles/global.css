@@ -1148,10 +1148,12 @@ html.js:not(.js-loaded) [data-panel-heading],
 	}
 
 	/* Articles and glossary terms (LearnContentPage.astro, LearnCatalogPage.astro). The body is 16px at every width.
-	   Chinese, Japanese and Korean take a taller line, no Latin capitals or letter spacing in the meta lines, no
-	   negative tracking in the title, and greedy line breaking: under `text-wrap-style: pretty` WebKit ended 63-67% of
-	   the lines of a Chinese paragraph before 85% of the measure (Playwright WebKit at 375px, 2026-12-18 audit). The
-	   classes hold these sizes because a utility on the same element would win over any `:lang()` rule here. */
+	   Chinese, Japanese, Korean, Arabic and Hindi take no Latin capitals or letter spacing in the meta lines and no
+	   negative tracking in the title and section headings: spacing pulls Han characters together and breaks the joins
+	   of Arabic and the headline of Devanagari. Chinese, Japanese and Korean also take a taller line and greedy line
+	   breaking: under `text-wrap-style: pretty` WebKit ended 63-67% of the lines of a Chinese paragraph before 85% of
+	   the measure (Playwright WebKit at 375px, 2026-12-18 audit). The classes hold these sizes because a utility on the
+	   same element would win over any `:lang()` rule here. */
 	.learn-meta {
 		font-size: var(--text-2xs);
 		line-height: var(--text-2xs--line-height);
@@ -1174,13 +1176,13 @@ html.js:not(.js-loaded) [data-panel-heading],
 		font-size: var(--text-base);
 		line-height: 1.625;
 	}
-	.learn-page:is(:lang(zh-Hans), :lang(zh-Hant), :lang(ja), :lang(ko)) .learn-meta {
+	.learn-page:is(:lang(zh-Hans), :lang(zh-Hant), :lang(ja), :lang(ko), :lang(ar), :lang(hi)) .learn-meta {
 		font-size: var(--text-xs);
 		line-height: var(--text-xs--line-height);
 		letter-spacing: normal;
 		text-transform: none;
 	}
-	.learn-page:is(:lang(zh-Hans), :lang(zh-Hant), :lang(ja), :lang(ko)) .learn-title {
+	.learn-page:is(:lang(zh-Hans), :lang(zh-Hant), :lang(ja), :lang(ko), :lang(ar), :lang(hi)) :is(.learn-title, .learn-body h2) {
 		letter-spacing: normal;
 	}
 	.learn-page:is(:lang(zh-Hans), :lang(zh-Hant), :lang(ja), :lang(ko)) .learn-body {
@@ -1191,12 +1193,20 @@ html.js:not(.js-loaded) [data-panel-heading],
 	}
 
 	/* Tables of an article's body, each in the scroll container transformHtml() writes (markdown.ts wrapTables()):
-	   wider than the column, the table scrolls inside it and the page does not. Every cell keeps at least 6em, so on a
-	   280-375px phone a column of long Chinese text cannot squeeze its neighbours to one or two characters. */
+	   wider than the column, the table scrolls inside it and the page does not. Every cell keeps at least 6em (5em and
+	   tighter padding under 400px, so four columns fit the 335px column of a 375px phone), so a column of long Chinese
+	   text cannot squeeze its neighbours to one or two characters. While part of the table is hidden, a shade marks
+	   the side it is on: the shades stay with the box (`scroll`), and covers in the page colour that move with the
+	   content (`local`) hide each one once its end of the table is in view, without a script. */
 	.learn-body .table-scroll {
 		max-width: 100%;
 		overflow-x: auto;
 		overscroll-behavior-x: contain;
+		background:
+			linear-gradient(to right, var(--bg-base) 40%, transparent) left / 2rem 100% no-repeat local,
+			linear-gradient(to left, var(--bg-base) 40%, transparent) right / 2rem 100% no-repeat local,
+			radial-gradient(farthest-side at 0 50%, color-mix(in srgb, var(--stroke-strong) 70%, transparent), transparent) left / 0.75rem 100% no-repeat scroll,
+			radial-gradient(farthest-side at 100% 50%, color-mix(in srgb, var(--stroke-strong) 70%, transparent), transparent) right / 0.75rem 100% no-repeat scroll;
 	}
 	.learn-body table {
 		width: 100%;
@@ -1210,6 +1220,12 @@ html.js:not(.js-loaded) [data-panel-heading],
 		border-bottom: 1px solid var(--stroke-weak);
 		text-align: start;
 		vertical-align: top;
+	}
+	@media (width < 25rem) {
+		.learn-body :is(th, td) {
+			min-width: 5em;
+			padding: 0.5em 0.625em;
+		}
 	}
 	.learn-body th {
 		background: var(--bg-sunken);
@@ -1225,6 +1241,8 @@ html.js:not(.js-loaded) [data-panel-heading],
 	.learn-body [data-align="center"] {
 		text-align: center;
 	}
+	/* By the writing direction, not the physical side: a translation keeps its source's alignment row, and a column
+	   the English table ends on the right ends on the left of an Arabic one (content-format §6.1). */
 	.learn-body [data-align="right"] {
 		text-align: end;
 	}

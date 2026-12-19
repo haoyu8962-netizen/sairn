@@ -5,6 +5,7 @@
 // `**`; a raw HTML tag is judged by rawHtmlIn(), the judgment of an article's body.
 
 import { rawHtmlIn } from "./html.ts";
+import { tokensIn } from "./markdown.ts";
 
 export interface KeyPointPart {
 	text: string;
@@ -55,6 +56,12 @@ export function keyPointProblems(point: string): string[] {
 			if (piece.trim() === "") problems.push("an empty **…** run");
 			else if (/^\s|\s$/.test(piece)) problems.push(`bold text "${piece.trim()}" starts or ends with a space inside its **`);
 		}
+	}
+	// A value token cut by a ** (`{{value:**brand.name**}}`, `{**{value:x}}**`): the build reads the point's tokens as
+	// written and the template formats each run apart, while the checker reads the point without its markers, where
+	// the token is whole again. The two would judge one point differently, so it is a problem in both.
+	if (pieces.length % 2 === 1 && tokensIn(pieces.join("")).tokens.join("\n") !== pieces.flatMap((piece) => tokensIn(piece).tokens).join("\n")) {
+		problems.push("a ** inside a value token ({{value:…}}); put the ** around the whole token");
 	}
 	const rest = pieces.join(" ");
 	for (const { pattern, what } of FORBIDDEN) if (pattern.test(rest)) problems.push(what);

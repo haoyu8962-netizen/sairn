@@ -5,7 +5,7 @@
 // rendering acceptance test in tests/built/learn-fixture-build.test.mjs.
 
 import assert from "node:assert/strict";
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import test, { after } from "node:test";
@@ -117,10 +117,14 @@ test("key points: only **bold**; links, code, single * or _, #, ~~, escapes, aut
 		["An **unpaired marker.", /a \*\* without its pair/],
 		["An empty **** run.", /an empty \*\*…\*\* run/],
 		["A ** spaced** run.", /starts or ends with a space/],
+		["The {{value:**brand.name**}} fee.", /a \*\* inside a value token/],
+		["The {**{value:brand.name}}** fee.", /a \*\* inside a value token/],
+		["The {{value:brand.name**}}** fee.", /a \*\* inside a value token/],
 	]) {
 		const problems = keyPointProblems(point);
 		assert.ok(problems.some((problem) => pattern.test(problem)), `${point}: ${problems.join("; ")}`);
 	}
+	assert.deepEqual(keyPointProblems("The **{{value:brand.name}}** fee and {{value:fee.taker.base}}."), [], "** around a whole token is bold");
 });
 
 test("key points: the learn schema fails the build on any other syntax and accepts **bold**", () => {
@@ -184,23 +188,37 @@ test("images: read from the first root that has them; a missing, unreadable or f
 	assert.match(read.problems[2].message, /from the site root/);
 });
 
+test("images: a file name is matched letter case and all, as the site's storage matches it", () => {
+	const site = publicDir("roots-case", { "img/Panel.png": png(1440, 900) });
+	assert.deepEqual([...readBodyImages('<p><img src="/img/Panel.png" alt=""></p>', [site]).sizes.keys()], ["/img/Panel.png"]);
+	const read = readBodyImages('<p><img src="/img/panel.png" alt=""><img src="/IMG/Panel.png" alt=""></p>', [site]);
+	assert.deepEqual([...read.sizes], []);
+	assert.deepEqual(
+		read.problems.map((problem) => problem.src),
+		["/img/panel.png", "/IMG/Panel.png"],
+	);
+	for (const problem of read.problems) assert.match(problem.message, /no such file under public\//);
+	// On a file system that ignores case (macOS) the problem says why the file it would find does not count.
+	if (existsSync(join(site, "img/panel.png"))) assert.match(read.problems[0].message, /differs only in letter case/);
+});
+
 test("images: flatter than 1:4 or narrower than twice the column is a quality problem", () => {
 	assert.deepEqual(imageQualityProblems("/a.png", { width: 1440, height: 900 }), []);
 	assert.deepEqual(imageQualityProblems("/a.png", { width: 1344, height: 336 }), [], "exactly 1:4 and exactly 1344 wide pass");
 	const flat = imageQualityProblems("/a.png", { width: 2000, height: 400 });
 	assert.equal(flat.length, 1);
-	assert.match(flat[0], /image "\/a\.png" is 2000×400, flatter than 1:4: it shows 134 px tall across the 672 px column/);
+	assert.match(flat[0], /image "\/a\.png" is 2000×400, flatter than 1:4: it shows 125 px tall across the 624 px column/);
 	const narrow = imageQualityProblems("/a.png", { width: 800, height: 600 });
 	assert.equal(narrow.length, 1);
-	assert.match(narrow[0], /800 px wide, under 1344 \(twice the 672 px column\)/);
+	assert.match(narrow[0], /800 px wide, under 1344 \(over twice the 624 px column\)/);
 	assert.equal(imageQualityProblems("/a.png", { width: 1000, height: 100 }).length, 2);
 });
 
-test("images: the template writes the size, lazy loading and async decoding on each sized <img>", () => {
+test("images: the template writes the size and async decoding on each sized <img>, and lazy loading from the second on", () => {
 	const sizes = new Map([["/img/a.png", { width: 1440, height: 900 }]]);
 	assert.equal(
 		sizeBodyImages('<p><img src="/img/a.png" alt="面板"></p><p><img src="/img/a.png" alt="x" /></p><p><img src="/img/other.png" alt=""></p>', sizes),
-		'<p><img src="/img/a.png" alt="面板" width="1440" height="900" loading="lazy" decoding="async"></p><p><img src="/img/a.png" alt="x" width="1440" height="900" loading="lazy" decoding="async"></p><p><img src="/img/other.png" alt=""></p>',
+		'<p><img src="/img/a.png" alt="面板" width="1440" height="900" decoding="async"></p><p><img src="/img/a.png" alt="x" width="1440" height="900" loading="lazy" decoding="async"></p><p><img src="/img/other.png" alt=""></p>',
 	);
 });
 
@@ -236,6 +254,11 @@ test("a heading whose text holds a value token gets an id without the token; exp
 	assert.equal(applyAnchors('<h3 id="valuebrandname">{{value:brand.name}}</h3>'), '<h3 id="heading">{{value:brand.name}}</h3>', "nothing left: a fixed fallback");
 	assert.equal(applyAnchors('<h3 id="where-valuebrandname-where">Where {{value:brand.name}} {#where}</h3>'), '<h3 id="where">Where {{value:brand.name}}</h3>');
 	assert.equal(applyAnchors('<h3 id="plain-heading">Plain heading</h3>'), '<h3 id="plain-heading">Plain heading</h3>');
+	assert.equal(
+		applyAnchors('<h3 id="fees-on-valuex--whats-new">Fees on {{value:x}} — what’s new?</h3>'),
+		'<h3 id="fees-on-whats-new">Fees on {{value:x}} — what’s new?</h3>',
+		"runs of spaces are one -, none at the ends",
+	);
 	const output = () => ({ text: "Acme", html: "Acme" });
 	const { rest } = transformHtml('<p>Lead.</p>\n<h2 id="regions-regions">Regions {#regions}</h2>\n<h3 id="where-valuebrandname">Where {{value:brand.name}} works</h3>\n<p>Text.</p>', output);
 	assert.match(rest, /<h3 id="where-works">Where Acme works<\/h3>/);
@@ -257,6 +280,12 @@ test("tables: each in a focusable scroll container named by the heading before i
 	assert.equal((wrapped.match(/<\/table><\/div>/g) ?? []).length, 2);
 	const { rest } = transformHtml(html, () => ({ text: "", html: "" }));
 	assert.equal((rest.match(/class="table-scroll"/g) ?? []).length, 2, "the build's transform wraps them");
+	// Two tables under one heading: only the first is a region, so no two regions share a name.
+	const twice = wrapTables('<h2 id="fees">Fees</h2>\n<table><tbody><tr><td>a</td></tr></tbody></table>\n<p>Then.</p>\n<table><tbody><tr><td>b</td></tr></tbody></table>\n<h3 id="more">More</h3>\n<table><tbody><tr><td>c</td></tr></tbody></table>');
+	assert.deepEqual(
+		[...twice.matchAll(/<div class="table-scroll"([^>]*)>/g)].map((match) => match[1]),
+		[' tabindex="0" role="region" aria-labelledby="fees"', ' tabindex="0"', ' tabindex="0" role="region" aria-labelledby="more"'],
+	);
 });
 
 async function checkDraft(files, publicDirectory) {
@@ -301,6 +330,9 @@ test("checker: key point syntax other than **bold** is a front-matter problem; t
 	}
 	const hidden = await checkDraft({ "en.md": draft({ keyPoints: ["**No** KYC for the draft.", "The second point of the draft.", "The third point of the draft."] }) }, site);
 	assert.ok(hidden.some((problem) => problem.rule === "R12" && /No KYC/.test(problem.message)), JSON.stringify(hidden));
+	// Without its markers the token below is whole, but the build reads it cut: the checker reports it as the build does.
+	const cut = await checkDraft({ "en.md": draft({ keyPoints: ["The {{value:**brand.name**}} point of the draft.", "The second point of the draft.", "The third point of the draft."] }) }, site);
+	assert.ok(cut.some((problem) => problem.rule === "front-matter" && /a \*\* inside a value token/.test(problem.message)), JSON.stringify(cut));
 });
 
 test("checker: a missing, flat or narrow body image is an images problem at its line; a sharp one passes", async () => {
