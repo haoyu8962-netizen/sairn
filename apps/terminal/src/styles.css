@@ -1087,13 +1087,21 @@
     --book-fit: calc(var(--book-total-width) / var(--book-total-em));
   }
 
-  /* Keep the figures at least 9px tall. atan2 converts the two lengths to a
-     ratio without relying on CSS typed division. Compress only at the limit. */
+  /* WebKit can return negative scales for tan(atan2(length, length)).
+     Fit by font size alone until the browser can divide lengths directly. */
   .orderbook-figures > *,
   [data-slot="compact-orderbook-mid-price"] {
-    font-size: clamp(9px, calc(var(--book-fit) - var(--book-rounding, 0px)), var(--book-max, 1em));
-    scale: min(1, tan(atan2(var(--book-fit), 9px))) 1;
+    --book-font: calc(var(--book-fit) - var(--book-rounding, 0px));
+    font-size: min(var(--book-font), var(--book-max, 1em));
     transform-origin: right center;
+  }
+
+  @supports (scale: calc(1px / 1px)) {
+    .orderbook-figures > *,
+    [data-slot="compact-orderbook-mid-price"] {
+      font-size: clamp(9px, var(--book-font), var(--book-max, 1em));
+      scale: clamp(0, var(--book-fit) / 9px, 1) 1;
+    }
   }
 
   [data-slot="compact-orderbook-mid-price"] {

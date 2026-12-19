@@ -8,6 +8,8 @@ changes, not evidence that a build has been deployed or accepted on real devices
 
 ### Fixed
 
+- Fixed mirrored or clipped order book prices, sizes and midpoint values in Safari.
+
 - The copy button of API wallet addresses no longer keeps showing Copied after the address beside it changes.
 - Portfolio performance chart: axis labels no longer round $2.5M and $7.5M to $3M and $8M, the Account Value
   tooltip no longer shows a plus sign, and a short history keeps a date label at both ends (with the time when it

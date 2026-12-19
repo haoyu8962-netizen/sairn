@@ -32,3 +32,13 @@
 ## 后续与替代关系
 
 仅记录排查结果，尚无修复验收。
+
+## 后续修复与本地验证
+
+运营方随后要求修复、Gemini 评审达成共识再推送，另批准开 PR、CI 通过且无未解决意见后手动合并和生产部署。本节代替上文的未修复状态，尚不代表发布。
+
+在 aa7c44c9a 上将缩放改为 CSS 长度直接相除，限制在 0 到 1。旧内核仅缩小字号，过窄可能低于 9px。保持交易数据、点击和布局逻辑不变。新增 WebKit 样例直接加载 Vite 处理的终端 CSS，阻断页面网络，检查价格、数量和中间价。旧样式在 139px 下的两列比例均为 -15.58001，中间价为 -1.417301。修复后 Vite 单独压缩样式的探针在 WebKit 和 Chromium 均得到 139px、138px 为 1，48px 为 0.791082，恢复到 139px 后为 1。
+
+- 本地 Vitest orderbook 430 项通过。Playwright 的 orderbook-layout、mobile-orderbook-cls 与 orderbook-scale 合计 47 项通过。未做 iPhone 真机验收。
+- 初版独立 CI 步骤违反分片检查，改为并入原分片，scripts/ci-workflows.test.mjs 34 项通过。浏览器测试目录不在 Biome 默认范围，测试文件通过标准输入格式化。
+- memory:test 12 项通过。memory:check 在本次基线上仍因历史记录引用已删除的 apps/website/scripts/content-rules/protocol-use.mjs 报 ENOENT。
