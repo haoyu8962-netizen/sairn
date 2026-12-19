@@ -1,12 +1,13 @@
 // Serves the built dist/ to headless Chromium under a fixed origin, for the dist tests that need real layout and
 // script loading (no-JavaScript fallback, narrow screens). Every other origin is refused, so the pages never reach
 // Hyperliquid's API and the checks do not depend on the network. Chromium comes from the root @playwright/test;
-// CI installs it before `test:dist`.
+// CI installs it before `test:dist`. A test may also ask for WebKit, which CI does not install: it checks
+// engineInstalled("webkit") first and skips that pass when the browser is missing.
 
 import { existsSync, readFileSync } from "node:fs";
 import { dirname, extname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
-import { chromium } from "@playwright/test";
+import { chromium, webkit } from "@playwright/test";
 
 export const ORIGIN = "https://site.test";
 const DIST = resolve(dirname(fileURLToPath(import.meta.url)), "../../dist");
@@ -26,8 +27,19 @@ const TYPES = {
 	".xml": "application/xml",
 };
 
-export async function launch(options = {}) {
-	return chromium.launch(options);
+const ENGINES = { chromium, webkit };
+
+export async function launch(options = {}, engine = "chromium") {
+	return ENGINES[engine].launch(options);
+}
+
+/** Whether Playwright's own build of `engine` ("chromium", "webkit") is installed on this machine. */
+export function engineInstalled(engine) {
+	try {
+		return existsSync(ENGINES[engine].executablePath());
+	} catch {
+		return false;
+	}
 }
 
 /**

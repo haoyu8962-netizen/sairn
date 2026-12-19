@@ -27,6 +27,7 @@ import { formatValue } from "../../src/lib/values/format.ts";
 import { readValue } from "../../src/lib/values/registry.ts";
 import { readReleaseFiles } from "../../integrations/release-files.mjs";
 import { childEnvironment } from "../child-environment.mjs";
+import { engineInstalled, launch, openPage, ORIGIN } from "./browser.mjs";
 import { byName, closest, findAll, hasAttr, normalizedText, parseHtml, walk } from "./html.mjs";
 
 const WEBSITE_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "../..");
@@ -201,6 +202,13 @@ const BROKEN = [
 				'<span title="Compare > mark price">label</span> precedes the mark price. The funding *rate<!-- editorial -->* is paid every hour.\n\n<!-- Example markup: <h1>An example heading</h1> -->\n\n<textarea>mark price</textarea>\n\nThe rate is a share of the order value.',
 			),
 		expect: [/fixture-c-guide\/en\.md: the body holds raw HTML \(line \d+: "<span title=\\"Compare > mark price\\">"/, /"<textarea>mark price<\/textarea>"/],
+	},
+	{
+		// The rendering fixes of 2026-12-19: a body image whose file is in neither public/ nor the fixtures' public/.
+		name: "image-missing",
+		file: "learn/fixture-c-guide/zh-hans.md",
+		change: (text) => text.replace("/learn-images/fixture-c-fee-breakdown.png", "/learn-images/fixture-c-missing.png"),
+		expect: /fixture-c-guide\/zh-hans\.md: image "\/learn-images\/fixture-c-missing\.png": no such file under public\/ \(public\/learn-images\/fixture-c-missing\.png\)/,
 	},
 	{
 		// Codex review round 2, #3: an answer whose only text is a soft hyphen.
@@ -785,4 +793,117 @@ test("a %7B%7B address and a first mention written with &nbsp; build, and that m
 	assert.match(html, /<a href="\/learn\/fixture-c-other\/#funding">funding(?:&nbsp;|\u00a0)<em>rate<\/em><\/a> is a different payment/, "the first mention");
 	assert.ok(links.some(([, href]) => href === "/blog/?q=%7B%7B"), "the %7B%7B address is kept");
 	for (const file of C_PAGES(dist)) assert.deepEqual(duplicateIds(readFileSync(join(dist, file), "utf8")), [], file);
+});
+
+// The rendering acceptance test (2026-12-19): every article and term page of C in a real browser at phone widths, in
+// Chromium and, where Playwright's WebKit is installed (not in CI), in WebKit. The Chinese fixture-c-guide holds the
+// cases of the 2026-12-18 audit: a four-column table of long Chinese cells, a key point in **bold**, a body image and an
+// H3 whose text has a value token. Fixture images are not copied into the build; the fixtures' public/ serves them.
+const FIXTURE_PUBLIC = join(FIXTURES, "public");
+const RENDERING_WIDTHS = [320, 375];
+
+/** What one page shows at one width, measured in the browser. */
+function measureRendering() {
+	const root = document.documentElement;
+	const body = document.querySelector(".learn-body");
+	const px = (element, property) => Number.parseFloat(getComputedStyle(element)[property]);
+	const cells = [...document.querySelectorAll(".learn-body :is(th, td)")];
+	return {
+		overflow: root.scrollWidth - root.clientWidth,
+		hasBody: body !== null,
+		bodyFontSizes: [...document.querySelectorAll(".learn-body :is(p, li)")].map((element) => px(element, "fontSize")),
+		tables: [...document.querySelectorAll("main table")].map((table) => {
+			const scroller = table.closest(".table-scroll");
+			return {
+				columns: table.querySelector("tr")?.children.length ?? 0,
+				inScroller: scroller !== null && scroller.getAttribute("tabindex") === "0" && getComputedStyle(scroller).overflowX === "auto",
+				scrollerFits: scroller === null || scroller.getBoundingClientRect().right <= root.clientWidth + 0.5,
+			};
+		}),
+		unpaddedCells: cells.filter((cell) => ["paddingTop", "paddingRight", "paddingBottom", "paddingLeft"].some((side) => !(px(cell, side) > 0))).length,
+		narrowestCell: cells.length === 0 ? null : Math.min(...cells.map((cell) => cell.getBoundingClientRect().width)),
+		cellFontSize: cells.length === 0 ? null : px(cells[0], "fontSize"),
+		literalBold: document.body.innerText.includes("**"),
+		strongKeyPoints: document.querySelectorAll("[data-key-points] li strong").length,
+		images: [...document.querySelectorAll("main img")].map((image) => ({
+			src: image.getAttribute("src"),
+			width: image.getAttribute("width"),
+			height: image.getAttribute("height"),
+			loading: image.getAttribute("loading"),
+			decoding: image.getAttribute("decoding"),
+			shown: image.getBoundingClientRect().height,
+		})),
+		headingIds: [...document.querySelectorAll("main :is(h1, h2, h3, h4, h5, h6)[id]")].map((heading) => heading.id),
+	};
+}
+
+async function renderingPass(engine) {
+	const pages = CONTENT_PAGES().map((file) => `/${file.replace(/index\.html$/, "")}`);
+	assert.ok(pages.length >= 10, `C's article and term pages: ${pages.join(", ")}`);
+	assert.ok(pages.includes("/zh-hans/learn/fixture-c-guide/"), "the Chinese guide with the audit's cases is one of them");
+	const browser = await launch({}, engine);
+	let checked = 0;
+	try {
+		for (const width of RENDERING_WIDTHS) {
+			for (const path of pages) {
+				const where = `${engine} ${width}px ${path}`;
+				const { context, page } = await openPage(browser, path, { distDir: DIST, viewport: { width, height: 800 } });
+				await context.route(/\/learn-images\//, (route) => {
+					const file = join(FIXTURE_PUBLIC, new URL(route.request().url()).pathname);
+					if (!file.startsWith(FIXTURE_PUBLIC) || !existsSync(file)) return route.fulfill({ status: 404, body: "" });
+					return route.fulfill({ status: 200, contentType: "image/png", body: readFileSync(file) });
+				});
+				try {
+					await page.goto(ORIGIN + path);
+					const seen = await page.evaluate(measureRendering);
+					assert.ok(seen.hasBody, `${where}: the page has the article body`);
+					assert.ok(seen.overflow <= 0, `${where}: the page scrolls sideways by ${seen.overflow}px`);
+					assert.ok(seen.bodyFontSizes.length > 0 && seen.bodyFontSizes.every((size) => size >= 16), `${where}: body text sizes ${seen.bodyFontSizes.join(", ")}`);
+					for (const table of seen.tables) {
+						assert.ok(table.inScroller, `${where}: a table outside a focusable scroll container`);
+						assert.ok(table.scrollerFits, `${where}: a table's scroll container is wider than the page`);
+					}
+					assert.equal(seen.unpaddedCells, 0, `${where}: table cells without padding`);
+					assert.equal(seen.literalBold, false, `${where}: "**" shows as text`);
+					for (const image of seen.images) {
+						assert.ok(/^\d+$/.test(image.width ?? "") && /^\d+$/.test(image.height ?? ""), `${where}: ${image.src} has no width and height`);
+						assert.ok(image.shown > 40, `${where}: ${image.src} is ${image.shown}px tall`);
+					}
+					assert.deepEqual(seen.headingIds.filter((id) => /value/i.test(id)), [], `${where}: a heading id carries a value token`);
+					if (path === "/zh-hans/learn/fixture-c-guide/") {
+						// The audit's cases are really on the page, so the checks above are not vacuous.
+						assert.ok(seen.tables.some((table) => table.columns === 4), `${where}: the four-column table`);
+						assert.ok(seen.narrowestCell >= 5 * seen.cellFontSize, `${where}: a column squeezed to ${seen.narrowestCell}px`);
+						assert.ok(seen.strongKeyPoints >= 1, `${where}: a key point in bold`);
+						assert.deepEqual(
+							seen.images.map(({ src, width, height, loading, decoding }) => [src, width, height, loading, decoding]),
+							[["/learn-images/fixture-c-fee-breakdown.png", "1440", "900", "lazy", "async"]],
+						);
+						assert.ok(seen.headingIds.includes("哪些地区不能用"), `${where}: the H3 with a value token: ${seen.headingIds.join(", ")}`);
+						const image = page.locator(".learn-body img");
+						await image.scrollIntoViewIfNeeded();
+						await page.waitForFunction(() => {
+							const element = document.querySelector(".learn-body img");
+							return element.complete && element.naturalWidth > 0;
+						});
+						assert.ok((await image.boundingBox()).height > 40, `${where}: the loaded image`);
+					}
+					checked++;
+				} finally {
+					await context.close();
+				}
+			}
+		}
+	} finally {
+		await browser.close();
+	}
+	assert.equal(checked, pages.length * RENDERING_WIDTHS.length, "every page at every width");
+}
+
+test("rendering acceptance, Chromium: tables scroll in their container, 16px body, bold key points, sized images, token-free ids at 320 and 375px", async () => {
+	await renderingPass("chromium");
+});
+
+test("rendering acceptance, WebKit: the same checks where Playwright's WebKit is installed", { skip: engineInstalled("webkit") ? false : "Playwright's WebKit is not installed (CI installs Chromium only)" }, async () => {
+	await renderingPass("webkit");
 });
