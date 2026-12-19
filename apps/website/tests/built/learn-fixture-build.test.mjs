@@ -795,12 +795,17 @@ test("a %7B%7B address and a first mention written with &nbsp; build, and that m
 	for (const file of C_PAGES(dist)) assert.deepEqual(duplicateIds(readFileSync(join(dist, file), "utf8")), [], file);
 });
 
-// The rendering acceptance test (2026-12-19): every article and term page of C in a real browser at phone widths, in
-// Chromium and, where Playwright's WebKit is installed (not in CI), in WebKit. The Chinese fixture-c-guide holds the
-// cases of the 2026-12-18 audit: a four-column table of long Chinese cells, a key point in **bold**, a body image and an
-// H3 whose text has a value token. Fixture images are not copied into the build; the fixtures' public/ serves them.
+// The rendering acceptance test (2026-12-19): every article and term page of C in a real browser at two phone widths, a
+// tablet and a desktop width, in Chromium and, where Playwright's WebKit is installed (not in CI), in WebKit. The
+// Chinese fixture-c-guide holds the cases of the 2026-12-18 audit: a four-column table of long Chinese cells, a key
+// point in **bold**, a body image and an H3 whose text has a value token. Fixture images are not copied into the build;
+// the fixtures' public/ serves them. The Chinese, Japanese and Korean pages are also held to their typography by the
+// computed style, in either engine: greedy line breaking (WebKit's `pretty` is what broke Chinese paragraphs early,
+// and only a style check catches it in Chromium), a line height of at least 1.7, and no capitals or letter spacing in
+// the meta lines, title and section headings.
 const FIXTURE_PUBLIC = join(FIXTURES, "public");
-const RENDERING_WIDTHS = [320, 375];
+const RENDERING_WIDTHS = [320, 375, 768, 1280];
+const CJK = /^(?:zh-Hans|zh-Hant|ja|ko)$/;
 
 /** What one page shows at one width, measured in the browser. */
 function measureRendering() {
@@ -808,16 +813,31 @@ function measureRendering() {
 	const body = document.querySelector(".learn-body");
 	const px = (element, property) => Number.parseFloat(getComputedStyle(element)[property]);
 	const cells = [...document.querySelectorAll(".learn-body :is(th, td)")];
+	const copy = [...document.querySelectorAll(".learn-body :is(p, li)")];
+	const spacing = (element) => {
+		const value = getComputedStyle(element).letterSpacing;
+		return value === "normal" ? 0 : Number.parseFloat(value);
+	};
 	return {
 		overflow: root.scrollWidth - root.clientWidth,
 		hasBody: body !== null,
-		bodyFontSizes: [...document.querySelectorAll(".learn-body :is(p, li)")].map((element) => px(element, "fontSize")),
+		lang: document.querySelector(".learn-page")?.closest("[lang]")?.getAttribute("lang") ?? null,
+		bodyFontSizes: copy.map((element) => px(element, "fontSize")),
+		lineHeightRatios: copy.map((element) => px(element, "lineHeight") / px(element, "fontSize")),
+		prettyWrapped: copy.filter((element) => {
+			const style = getComputedStyle(element);
+			return `${style.textWrapStyle ?? ""} ${style.textWrap ?? ""}`.includes("pretty");
+		}).length,
+		meta: [...document.querySelectorAll(".learn-meta")].map((element) => ({ transform: getComputedStyle(element).textTransform, spacing: spacing(element) })),
+		headingSpacings: [...document.querySelectorAll(".learn-title, .learn-body h2")].map(spacing),
 		tables: [...document.querySelectorAll("main table")].map((table) => {
 			const scroller = table.closest(".table-scroll");
 			return {
 				columns: table.querySelector("tr")?.children.length ?? 0,
 				inScroller: scroller !== null && scroller.getAttribute("tabindex") === "0" && getComputedStyle(scroller).overflowX === "auto",
 				scrollerFits: scroller === null || scroller.getBoundingClientRect().right <= root.clientWidth + 0.5,
+				scrolls: scroller !== null && scroller.scrollWidth > scroller.clientWidth,
+				hint: scroller !== null && getComputedStyle(scroller).backgroundAttachment.includes("local"),
 			};
 		}),
 		unpaddedCells: cells.filter((cell) => ["paddingTop", "paddingRight", "paddingBottom", "paddingLeft"].some((side) => !(px(cell, side) > 0))).length,
@@ -864,6 +884,13 @@ async function renderingPass(engine) {
 						assert.ok(table.scrollerFits, `${where}: a table's scroll container is wider than the page`);
 					}
 					assert.equal(seen.unpaddedCells, 0, `${where}: table cells without padding`);
+					assert.ok(seen.tables.every((table) => table.hint), `${where}: a table's scroll container has no edge shade`);
+					if (CJK.test(seen.lang ?? "")) {
+						assert.equal(seen.prettyWrapped, 0, `${where}: Chinese, Japanese or Korean copy under text-wrap pretty`);
+						assert.ok(seen.lineHeightRatios.every((ratio) => ratio >= 1.7), `${where}: line heights ${seen.lineHeightRatios.map((ratio) => ratio.toFixed(2)).join(", ")}`);
+						assert.ok(seen.meta.length > 0 && seen.meta.every((meta) => meta.transform === "none" && meta.spacing === 0), `${where}: meta lines ${JSON.stringify(seen.meta)}`);
+						assert.ok(seen.headingSpacings.every((value) => value === 0), `${where}: title and section headings tracked ${seen.headingSpacings.join(", ")}`);
+					}
 					assert.equal(seen.literalBold, false, `${where}: "**" shows as text`);
 					for (const image of seen.images) {
 						assert.ok(/^\d+$/.test(image.width ?? "") && /^\d+$/.test(image.height ?? ""), `${where}: ${image.src} has no width and height`);
@@ -872,12 +899,16 @@ async function renderingPass(engine) {
 					assert.deepEqual(seen.headingIds.filter((id) => /value/i.test(id)), [], `${where}: a heading id carries a value token`);
 					if (path === "/zh-hans/learn/fixture-c-guide/") {
 						// The audit's cases are really on the page, so the checks above are not vacuous.
+						assert.equal(seen.lang, "zh-Hans");
 						assert.ok(seen.tables.some((table) => table.columns === 4), `${where}: the four-column table`);
+						// From 375px the four columns fit the column (5em each under 400px) and the table does not scroll.
+						if (width >= 375) assert.ok(seen.tables.every((table) => !table.scrolls), `${where}: the four-column table scrolls`);
 						assert.ok(seen.narrowestCell >= 5 * seen.cellFontSize, `${where}: a column squeezed to ${seen.narrowestCell}px`);
 						assert.ok(seen.strongKeyPoints >= 1, `${where}: a key point in bold`);
 						assert.deepEqual(
 							seen.images.map(({ src, width, height, loading, decoding }) => [src, width, height, loading, decoding]),
-							[["/learn-images/fixture-c-fee-breakdown.png", "1440", "900", "lazy", "async"]],
+							[["/learn-images/fixture-c-fee-breakdown.png", "1440", "900", null, "async"]],
+							"the body's first image is not lazy",
 						);
 						assert.ok(seen.headingIds.includes("哪些地区不能用"), `${where}: the H3 with a value token: ${seen.headingIds.join(", ")}`);
 						const image = page.locator(".learn-body img");
@@ -900,7 +931,7 @@ async function renderingPass(engine) {
 	assert.equal(checked, pages.length * RENDERING_WIDTHS.length, "every page at every width");
 }
 
-test("rendering acceptance, Chromium: tables scroll in their container, 16px body, bold key points, sized images, token-free ids at 320 and 375px", async () => {
+test("rendering acceptance, Chromium: tables scroll in their container, 16px body, CJK typography, bold key points, sized images, token-free ids at 320, 375, 768 and 1280px", async () => {
 	await renderingPass("chromium");
 });
 
