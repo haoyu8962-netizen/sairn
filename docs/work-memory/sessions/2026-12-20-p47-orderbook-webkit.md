@@ -7,10 +7,10 @@
   "kind": "task",
   "status": "recorded",
   "topics": ["orderbook"],
-  "summary": "生产样式的横向缩放在 WebKit 26.4 最小样例中出现负值，影响价格、数量及共用规则的中间价。未改产品。",
+  "summary": "生产样式的横向缩放在 WebKit 26.4 最小样例中出现负值，影响价格、数量及共用规则的中间价。已改为长度直接相除并增加 WebKit 回归，未做真机验收。",
   "thread": null,
   "baseCommit": "aa7c44c9a2b55308497d0b983e3c02f731af7595",
-  "commits": [],
+  "commits": ["733b63ae497e2640bf1d6f5ea21dba89b23d62ad"],
   "sources": [{"path":"apps/terminal/src/styles.css"},{"path":"apps/terminal/src/lib/ui/orderbook-layout.ts"},{"path":"docs/orderbook-layout.md"}],
   "supersedes": []
 }
@@ -42,3 +42,5 @@
 - 本地 Vitest orderbook 430 项通过。Playwright 的 orderbook-layout、mobile-orderbook-cls 与 orderbook-scale 合计 47 项通过。未做 iPhone 真机验收。
 - 初版独立 CI 步骤违反分片检查，改为并入原分片，scripts/ci-workflows.test.mjs 34 项通过。浏览器测试目录不在 Biome 默认范围，测试文件通过标准输入格式化。
 - memory:test 12 项通过。memory:check 在本次基线上仍因历史记录引用已删除的 apps/website/scripts/content-rules/protocol-use.mjs 报 ENOENT。
+
+Gemini 评审同意核心修复，指出 WebKit 测试中站点根路径触发第三方样式契约，明确该项改正并验证通过后同意推送。测试改用相对路径，增加零宽和字号检查。修正后 third-party-css-layer-contract.test.ts 8 项和 orderbook-scale.pw.ts 1 项均通过。产品样式未再改动。
