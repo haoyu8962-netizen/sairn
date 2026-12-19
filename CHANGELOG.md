@@ -9,7 +9,13 @@ changes, not evidence that a build has been deployed or accepted on real devices
 ### Fixed
 
 - Fixed mirrored or clipped order book prices, sizes and midpoint values in Safari.
-
+- Website articles and glossary terms: tables have padding, row lines and a header background, and scroll sideways
+  inside their own container (reachable from the keyboard) instead of widening the page on phones. Key points show
+  **bold** as bold, and the content checks reject any other markup there. Body text is 16px at every width, Chinese,
+  Japanese and Korean pages get a taller line height and no capitals or letter spacing in the breadcrumb and date
+  line, and the title is smaller on phones. Body images carry their size, load lazily, and fail the build when the
+  file is missing. A heading id no longer contains the name of a value token. Quotes, lists and the skip link sit on
+  the reading side in right-to-left languages, and long German footer links no longer widen the page at 320px.
 - The copy button of API wallet addresses no longer keeps showing Copied after the address beside it changes.
 - Portfolio performance chart: axis labels no longer round $2.5M and $7.5M to $3M and $8M, the Account Value
   tooltip no longer shows a plus sign, and a short history keeps a date label at both ends (with the time when it

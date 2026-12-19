@@ -35,7 +35,7 @@ Upgraded from Astro 5.14.6 / Tailwind 4.0.6 to **Astro 7.4.2** (Vite 8 with Roll
   - `@starting-style` entries for tab panels the visitor switches to (`tabs.ts` sets `data-tabs-switched`, so the first render never animates) and for opened disclosures (FAQ, stats method, class `disclosure`); where `::details-content` and `interpolate-size: allow-keywords` exist, the disclosure height opens smoothly as well (the one transition that is not transform or opacity, registered in `motion-contract`);
   - container queries (`@container` with `--container-cards` 36rem, `--container-table` 43.875rem, `--container-split` 60rem) for the account points, the market table and the features layout; each size equals the block's width at the viewport breakpoint it replaced, so the switch points are unchanged at full width;
   - glow tints derived with `color-mix(in oklab, var(--marketing-accent) N%, transparent)` (and `var(--action)` for the neutral glow); Tailwind adds a non-`color-mix` fallback that no browser it supports uses;
-  - `text-wrap-style: balance` on headings and `pretty` on body copy (the longhands, so `whitespace-nowrap` keeps working);
+  - `text-wrap-style: balance` on headings and `pretty` on body copy (the longhands, so `whitespace-nowrap` keeps working); Chinese, Japanese and Korean articles and terms wrap their body copy greedily instead (`.learn-page` in `global.css`), because WebKit's `pretty` ended most lines of a Chinese paragraph well short of the measure;
   - Tailwind 4.3's `scrollbar-none` utility in place of the `[scrollbar-width:none]` arbitrary property.
 
 ## Multilingual foundation (2026-11-28 骨架, 2026-11-29 第二步)
