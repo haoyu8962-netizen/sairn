@@ -7,7 +7,7 @@
   "kind": "task",
   "status": "recorded",
   "topics": ["static-hosting"],
-  "summary": "按 2026-12-18 渲染审计修了学习文章和术语页的 8 处渲染问题（表格、要点加粗、16px 正文、中日韩的元信息行和标题、正文图片尺寸、标题 id 里的取数标记、RTL 逻辑属性），并在 test:dist 里加了夹具构建上的浏览器验收（Chromium 必跑，装了 WebKit 才跑 WebKit）。德语页脚在 320px 溢出，顺带修了。风险句的十种语言译文没动。",
+  "summary": "按 2026-12-18 渲染审计修了学习文章和术语页的 8 处渲染问题（表格、要点加粗、16px 正文、中日韩的元信息行和标题、正文图片尺寸、标题 id 里的取数标记、RTL 逻辑属性），并在 test:dist 里加了夹具构建上的浏览器验收（Chromium 必跑，装了 WebKit 才跑 WebKit）。德语页脚在 320px 溢出，顺带修了。核验后第二轮：页脚只对德语断词，窄屏表格放得下四列并加滑动提示，中日韩和阿拉伯语、印地语的 H2 与元信息行去掉字距，要点里 ** 切开取数标记时两边一致报错，图片文件名按大小写比对、第一张不延迟加载，验收加到 4 个宽度并按计算样式查中日韩排版。风险句的十种语言译文没动；购买页的截图要在研究仓库重截。",
   "thread": null,
   "baseCommit": "aa7c44c9a",
   "commits": [],
@@ -18,7 +18,8 @@
     { "path": "apps/website/src/styles/global.css" },
     { "path": "apps/website/tests/learn-rendering.test.mjs" },
     { "path": "apps/website/tests/built/learn-fixture-build.test.mjs" },
-    { "path": "apps/website/docs/content-format.md" }
+    { "path": "apps/website/docs/content-format.md" },
+    { "path": "apps/website/src/components/Footer.astro" }
   ],
   "supersedes": []
 }
@@ -38,6 +39,19 @@
 - **标题 id**：文字里有取数标记的自动 id 按去掉标记后的文字算（`哪些地区不能用`），撞了照旧让构建失败。
 - **RTL**：引用、列表缩进和跳转链接改用逻辑属性。
 - **页脚**：验收测试发现德语页脚的「Nutzungsbedingungen」在 320px 把整页撑宽 25px（全站共用的问题，不是学习页独有）；给链接文字加了 `min-w-0 wrap-anywhere hyphens-auto`。
+
+## 第二轮：核验后的修正
+
+两份核验（渲染前后对照、代码评审）没有 blocker。对照报告的 major 是购买页的截图被压成细条：原因在稿件的图片（945×46、1790×88 的行情条，528、282 像素宽的下单面板），模板按设计让构建警告、检查器报 `images`，官网代码不改，要在研究仓库重截。其余 minor 按下面处理：
+
+- **页脚**：`wrap-anywhere hyphens-auto` 只对 `:lang(de)` 生效。改之前 280px 宽时英文的「Hyperliquid」被从词中间折开；现在只有德语的长复合词可以断。
+- **表格**：屏宽不到 400px 时每格至少 5em、内边距收小，375px 宽时四列放得下（`how-to-buy-sol` 的对比表四列 75–110px，不再横向滚动）；放不下时容器用纯样式的边缘阴影提示还有内容（`background-attachment: local` 的遮罩加 `scroll` 的阴影）。同一个小标题下的第二张表不再做 `region`，避免两个区域同名。对齐 `---:` 按书写方向（`end`），写进 content-format。
+- **字距**：中日韩、阿拉伯语、印地语的标题和正文 H2 不用负字距，元信息行 12px、不大写、不加字距（原来只改了中日韩的 H1 和元信息行）。
+- **要点**：`**` 切开取数标记（`{{value:**brand.name**}}`）时 `keyPointProblems()` 报问题。原来构建读原文报 malformed、检查器读去掉 `**` 的字放过，两边判定不一致。
+- **图片**：正文栏宽度按实际内容框 624px 算警告里的显示高度；宽度门槛保持 1344px，和研究仓库写稿规则一致。文件名逐级用 `readdirSync` 精确比对大小写（macOS 不分大小写，线上存储分）。第一张图片不加 `loading="lazy"`。
+- **标题 id**：`tokenFreeId()` 的注释改正：它把连续空格合成一个 `-` 并去掉两端，和 github-slugger 不同。
+- **验收**：宽度加到 320、375、768、1280；中日韩页面按计算样式查正文不用 `pretty`、行高不小于 1.7 倍字号、元信息行不转大写不加字距、标题和 H2 不加字距，CI 只有 Chromium 也能守住 WebKit 那处问题；`fixture-c-guide` 的四列表 375px 起不得横向滚动。三处变异核对（去掉中日韩的普通换行、去掉窄屏表格规则、H2 恢复负字距）验收都失败。
+- **没改的**：CI 仍只装 Chromium（仓库现行约定是 WebKit 在本地跑，见 `docs/brand-assets.md`；要改 `website-build.yml` 由负责人定）。检查器命令行的 `--public-dir` 参数和研究仓库流水线的要点判定统一，都牵涉共用契约第 9 节和研究仓库，这次没动。
 
 ## 验证与限制
 
