@@ -1039,7 +1039,7 @@ html.js:not(.js-loaded) [data-panel-heading],
 .skip-link {
 	position: fixed;
 	top: 12px;
-	left: 12px;
+	inset-inline-start: 12px;
 	z-index: 60;
 	translate: 0 calc(-100% - 64px);
 }
@@ -1125,14 +1125,15 @@ html.js:not(.js-loaded) [data-panel-heading],
 		background: transparent;
 		padding: 0;
 	}
+	/* Logical sides, so the quote rule and the list indent sit on the reading side in right-to-left languages too. */
 	.prose-body blockquote {
-		border-left: 2px solid var(--stroke-weak);
-		padding-left: 1em;
+		border-inline-start: 2px solid var(--stroke-weak);
+		padding-inline-start: 1em;
 		color: var(--text-muted);
 	}
 	.prose-body ul,
 	.prose-body ol {
-		padding-left: 1.25em;
+		padding-inline-start: 1.25em;
 	}
 	.prose-body ul {
 		list-style: disc;
@@ -1144,6 +1145,91 @@ html.js:not(.js-loaded) [data-panel-heading],
 		border: 0;
 		border-top: 1px solid var(--stroke-weak);
 		margin: 2em 0;
+	}
+
+	/* Articles and glossary terms (LearnContentPage.astro, LearnCatalogPage.astro). The body is 16px at every width.
+	   Chinese, Japanese and Korean take a taller line, no Latin capitals or letter spacing in the meta lines, no
+	   negative tracking in the title, and greedy line breaking: under `text-wrap-style: pretty` WebKit ended 63-67% of
+	   the lines of a Chinese paragraph before 85% of the measure (Playwright WebKit at 375px, 2026-12-18 audit). The
+	   classes hold these sizes because a utility on the same element would win over any `:lang()` rule here. */
+	.learn-meta {
+		font-size: var(--text-2xs);
+		line-height: var(--text-2xs--line-height);
+		letter-spacing: var(--tracking-uppercase);
+		text-transform: uppercase;
+	}
+	.learn-title {
+		font-size: var(--text-xl);
+		line-height: 1.3;
+		letter-spacing: var(--tracking-heading-1);
+	}
+	@media (width >= 48rem) {
+		.learn-title {
+			font-size: var(--text-2xl);
+			line-height: 1.25;
+			letter-spacing: var(--tracking-display);
+		}
+	}
+	.learn-body {
+		font-size: var(--text-base);
+		line-height: 1.625;
+	}
+	.learn-page:is(:lang(zh-Hans), :lang(zh-Hant), :lang(ja), :lang(ko)) .learn-meta {
+		font-size: var(--text-xs);
+		line-height: var(--text-xs--line-height);
+		letter-spacing: normal;
+		text-transform: none;
+	}
+	.learn-page:is(:lang(zh-Hans), :lang(zh-Hant), :lang(ja), :lang(ko)) .learn-title {
+		letter-spacing: normal;
+	}
+	.learn-page:is(:lang(zh-Hans), :lang(zh-Hant), :lang(ja), :lang(ko)) .learn-body {
+		line-height: 1.75;
+	}
+	.learn-page:is(:lang(zh-Hans), :lang(zh-Hant), :lang(ja), :lang(ko)) :where(p, li, dd, figcaption, blockquote) {
+		text-wrap-style: auto;
+	}
+
+	/* Tables of an article's body, each in the scroll container transformHtml() writes (markdown.ts wrapTables()):
+	   wider than the column, the table scrolls inside it and the page does not. Every cell keeps at least 6em, so on a
+	   280-375px phone a column of long Chinese text cannot squeeze its neighbours to one or two characters. */
+	.learn-body .table-scroll {
+		max-width: 100%;
+		overflow-x: auto;
+		overscroll-behavior-x: contain;
+	}
+	.learn-body table {
+		width: 100%;
+		border-collapse: collapse;
+		font-size: 0.9375rem;
+		line-height: 1.6;
+	}
+	.learn-body :is(th, td) {
+		min-width: 6em;
+		padding: 0.625em 0.875em;
+		border-bottom: 1px solid var(--stroke-weak);
+		text-align: start;
+		vertical-align: top;
+	}
+	.learn-body th {
+		background: var(--bg-sunken);
+		color: var(--text-strong);
+		font-weight: 500;
+	}
+	.learn-body thead th {
+		border-bottom-color: var(--stroke-strong);
+	}
+	.learn-body td {
+		font-variant-numeric: tabular-nums;
+	}
+	.learn-body [data-align="center"] {
+		text-align: center;
+	}
+	.learn-body [data-align="right"] {
+		text-align: end;
+	}
+	.learn-body img {
+		border-radius: var(--radius-8);
 	}
 }
 

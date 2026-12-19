@@ -17,7 +17,7 @@ const isLearn = view.key === "learn";
 	<Nav locale={view.locale} pageType={view.key === "learn" ? "learn" : "glossary"} />
 	<main id="main">
 		<section lang={view.lang} data-catalog={view.key} class:list={[
-			"mx-auto w-full px-5 pt-12 pb-20 sm:px-6 md:pt-20 md:pb-28",
+			"learn-page mx-auto w-full px-5 pt-12 pb-20 sm:px-6 md:pt-20 md:pb-28",
 			isLearn && view.items.length > 1 ? "max-w-5xl" : "max-w-3xl",
 		]}>
 			<header class="border-b border-stroke-weak pb-8 md:pb-10">

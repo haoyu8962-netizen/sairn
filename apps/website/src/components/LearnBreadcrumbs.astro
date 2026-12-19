@@ -8,12 +8,12 @@ const { label, crumbs } = Astro.props;
 const last = crumbs.length - 1;
 ---
 
-<nav aria-label={label} class="text-2xs uppercase tracking-uppercase text-fg-faint">
-	<ol class="flex flex-wrap items-center gap-2">
+<nav aria-label={label} class="learn-meta text-fg-faint">
+	<ol class="flex items-center gap-2">
 		{crumbs.map((crumb, index) => (
-			<li class="flex items-center gap-2">
+			<li class:list={["flex items-center gap-2", index === last ? "min-w-0" : "shrink-0"]}>
 				{index === last || crumb.path === null ? (
-					<span aria-current={index === last ? "page" : undefined}>{crumb.name}</span>
+					<span aria-current={index === last ? "page" : undefined} class:list={{ truncate: index === last }}>{crumb.name}</span>
 				) : (
 					<a href={crumb.path} class="hover:text-fg-muted">{crumb.name}</a>
 				)}
