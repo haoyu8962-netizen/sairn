@@ -12,6 +12,7 @@ import { CANONICAL_NUMBER_PATTERN } from "../values/fingerprint.ts";
 import { hasValue, VALUE_ID_PATTERN } from "../values/registry.ts";
 import { aliasProblems, normalizeAlias } from "./aliases.ts";
 import { rawHtmlIn } from "./html.ts";
+import { keyPointProblem, keyPointProblems } from "./key-points.ts";
 import { encodedTokenProblem, encodedTokens, tokensIn } from "./markdown.ts";
 
 export const SLUG_PATTERN = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
@@ -42,6 +43,17 @@ const claims = z
 					message: `feature claim "${id}" is not in src/config/feature-claims.ts`,
 				});
 			}
+		}
+	});
+/** Key points: plain text with `**bold**` as the only markup (key-points.ts, the check F's checker reports too). */
+const keyPoints = z
+	.array(text)
+	.min(3)
+	.max(5)
+	.superRefine((points, context) => {
+		for (const [index, point] of points.entries()) {
+			const problems = keyPointProblems(point);
+			if (problems.length > 0) context.addIssue({ code: "custom", path: [index], message: keyPointProblem(point, problems) });
 		}
 	});
 const answers = z.array(
@@ -116,7 +128,7 @@ function answerRule(data: { answers: readonly { group: string; anchor: string }[
 export const learnSchema = z
 	.strictObject({
 		...shared,
-		keyPoints: z.array(text).min(3).max(5),
+		keyPoints,
 		// The day the hand-written numbers of the article are from; the content checker holds the body to it.
 		dataAsOf: day().optional(),
 	})
@@ -126,7 +138,7 @@ export const learnSchema = z
 export const glossarySchema = z
 	.strictObject({
 		...shared,
-		keyPoints: z.array(text).min(3).max(5).optional(),
+		keyPoints: keyPoints.optional(),
 		// Normalised and checked by the function F's checker calls too (aliases.ts): trimmed, NFC, no repeats.
 		aliases: z
 			.array(z.string())

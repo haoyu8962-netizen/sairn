@@ -1,6 +1,7 @@
-// What the article, term and directory templates render, computed outside the components: the transformed body,
-// dates, breadcrumbs, related links and term links that only point to pages generated in the page's language, the
-// editorial policy link, return to the directory, and risk disclosure.
+// What the article, term and directory templates render, computed outside the components: the transformed body (its
+// images sized, images.ts), key points cut at their bold runs (key-points.ts), dates, breadcrumbs, related links and
+// term links that only point to pages generated in the page's language, the editorial policy link, return to the
+// directory, and risk disclosure.
 
 import { RISK_PATH } from "../../config/copy.ts";
 import { getLocale, localePath, type LocaleCode } from "../../i18n/locales.ts";
@@ -9,6 +10,8 @@ import { fixturesEnabled } from "../publication/source.ts";
 import type { ValueSource } from "../values/registry.ts";
 import { GLOSSARY_CATALOG_KEY, LEARN_CATALOG_KEY } from "./catalog.ts";
 import { formatDay, formatList } from "./dates.ts";
+import { sizeBodyImages } from "./images.ts";
+import { keyPointParts, type KeyPointPart } from "./key-points.ts";
 import { transformHtml } from "./markdown.ts";
 import { EDITORIAL_POLICY_SLUG, FIXTURE_EDITORIAL_POLICY_SLUG, formatText, tokenOutput, type ContentDocument } from "./pages.ts";
 import type { GlossaryPointerData } from "./schema.ts";
@@ -54,7 +57,8 @@ export interface PageView {
 	updated: DateView | null;
 	leadHtml: string;
 	restHtml: string;
-	keyPoints: string[];
+	/** Each key point cut at its `**bold**` runs (key-points.ts), value tokens formatted; the template escapes the text. */
+	keyPoints: KeyPointPart[][];
 	aliases: string | null;
 	aliasNames: string[];
 	related: Link[];
@@ -125,7 +129,7 @@ export function pageView(page: ResolvedPage, context: ViewContext): PageView {
 	const catalogTitle = learnText(locale, type === "learn" ? "catalog.learn.title" : "catalog.glossary.title");
 	const body = transformHtml(document.html, tokenOutput(locale, values));
 	const terms = termTargets(context, locale, page.key);
-	const linked = linkFirstMentions(`<p>${body.lead}</p>${body.rest}`, terms, locale);
+	const linked = sizeBodyImages(linkFirstMentions(`<p>${body.lead}</p>${body.rest}`, terms, locale), document.images ?? new Map());
 	const lead = /^<p>([\s\S]*?)<\/p>/.exec(linked) as RegExpExecArray;
 	const aliases = "aliases" in document.data ? document.data.aliases.map((alias) => formatText(alias, locale, values)) : [];
 	const title = formatText(document.data.title, locale, values);
@@ -152,7 +156,7 @@ export function pageView(page: ResolvedPage, context: ViewContext): PageView {
 		updated: dateView(page.modifiedAt, locale, "date.updated"),
 		leadHtml: lead[1] as string,
 		restHtml: linked.slice(lead[0].length),
-		keyPoints: (document.data.keyPoints ?? []).map((point) => formatText(point, locale, values)),
+		keyPoints: (document.data.keyPoints ?? []).map((point) => keyPointParts(point).map((part) => ({ ...part, text: formatText(part.text, locale, values) }))),
 		aliases: aliases.length === 0 ? null : learnText(locale, "term.aliases", { aliases: formatList(aliases, locale) }),
 		aliasNames: aliases,
 		related: document.data.related

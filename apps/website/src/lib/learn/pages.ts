@@ -11,6 +11,7 @@ import { valuesFingerprint, valuesHash } from "../values/fingerprint.ts";
 import { formatValue } from "../values/format.ts";
 import { getValueDefinition, hasValue, NUMERIC_KINDS, readValue, type ValueSource } from "../values/registry.ts";
 import { isFixtureFile } from "./files.ts";
+import { imageQualityProblems, type ImageSize, readBodyImages } from "./images.ts";
 import {
 	analyzeMarkdown,
 	checkFinalIds,
@@ -55,6 +56,12 @@ export interface ContentInput {
 	templateIds: readonly string[];
 	/** False when `now` is not the build's clock: a `dataAsOf` after it is then no mistake. */
 	checkDataDays?: boolean;
+	/**
+	 * The absolute directories body images are read from, public/ first (images.ts); the build always gives them
+	 * (collections.ts: public/, and the fixture root's public/ while the fixture switch is on). Without them (node
+	 * tests) body images are not read: no size, no check.
+	 */
+	imageRoots?: readonly string[];
 }
 
 /** One file, checked. */
@@ -70,6 +77,10 @@ export interface ContentDocument {
 	analysis: MarkdownAnalysis;
 	/** Token ids of title, description, key points, aliases and body. */
 	tokens: string[];
+	/** The pixel size of every body image, by `src` (images.ts); empty when the images were not read. */
+	images: ReadonlyMap<string, ImageSize>;
+	/** Body images the build shows but would not publish as they are (imageQualityProblems()); a build warning. */
+	imageWarnings: string[];
 }
 
 export interface ContentReport {
@@ -116,10 +127,10 @@ export function tokenOutput(locale: string, values: ValueSource): (id: string) =
 function readDocument(
 	type: ContentType,
 	entry: ContentEntry<DocumentData>,
-	templateIds: readonly string[],
-	values: ValueSource,
+	input: Pick<ContentInput, "templateIds" | "values" | "imageRoots">,
 	problems: string[],
 ): ContentDocument | null {
+	const { templateIds, values } = input;
 	const filePath = entry.filePath ?? `(${type} ${entry.id})`;
 	const where = (message: string) => problems.push(`${filePath}: ${message}`);
 	const firstProblem = problems.length;
@@ -169,6 +180,16 @@ function readDocument(
 		}
 		if (final !== null) for (const problem of checkFinalIds(final, templateIds)) where(problem);
 	}
+	// Body images: a missing, unreadable or non-local one fails the build; a flat or narrow one is a warning here and a
+	// problem of the content checker (images.ts).
+	let images = new Map<string, ImageSize>();
+	const imageWarnings: string[] = [];
+	if (entry.rendered !== undefined && input.imageRoots !== undefined) {
+		const read = readBodyImages(entry.rendered.html, input.imageRoots);
+		for (const problem of read.problems) where(problem.message);
+		images = read.sizes;
+		for (const [src, size] of images) imageWarnings.push(...imageQualityProblems(src, size).map((problem) => `${filePath}: ${problem}`));
+	}
 	for (const problem of answerProblems(data.answers, analysis)) where(problem);
 	return {
 		type,
@@ -181,6 +202,8 @@ function readDocument(
 		body,
 		analysis,
 		tokens,
+		images,
+		imageWarnings,
 	};
 }
 
@@ -240,9 +263,10 @@ export function buildContentReport(input: ContentInput): ContentReport {
 	const problems: string[] = [];
 	const warnings: string[] = [];
 	const documents = [
-		...input.learn.map((entry) => readDocument("learn", entry, input.templateIds, input.values, problems)),
-		...input.glossary.map((entry) => readDocument("glossary", entry, input.templateIds, input.values, problems)),
+		...input.learn.map((entry) => readDocument("learn", entry, input, problems)),
+		...input.glossary.map((entry) => readDocument("glossary", entry, input, problems)),
 	].filter((document): document is ContentDocument => document !== null);
+	for (const document of documents) if (document.fixture === (input.scope === "fixture")) warnings.push(...document.imageWarnings);
 
 	const byKey = new Map<string, Map<string, ContentDocument>>();
 	for (const document of documents) {
