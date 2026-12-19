@@ -9,6 +9,7 @@ function createBalances(overrides: Partial<AccountBalances> = {}): AccountBalanc
 		crossMaintenanceMarginUsed: "5",
 		dex: "",
 		hasAllDexsSnapshot: true,
+		hasOwnerBalanceSnapshots: true,
 		hasError: false,
 		hasSpotStateSnapshot: true,
 		isDataStale: false,
@@ -53,6 +54,112 @@ function createInput(overrides: Partial<DeriveAccountOverviewInput> = {}): Deriv
 		...overrides,
 	};
 }
+
+describe("confirmed empty account overview", () => {
+	const zero = { accountValue: "0.00", totalNtlPos: "0", totalMarginUsed: "0", totalRawUsd: "0" };
+	const emptyDex = {
+		marginSummary: zero,
+		crossMarginSummary: zero,
+		crossMaintenanceMarginUsed: "0",
+		assetPositions: [],
+		time: 1,
+		withdrawable: "0",
+	};
+	const emptySpot = { token: 0, coin: "USDC", total: "0.000000", hold: "0", entryNtl: "0" };
+	const empty = createBalances({
+		accountAbstraction: "default",
+		allDexClearinghouseStates: [
+			["", emptyDex],
+			["xyz", emptyDex],
+		],
+		marginSummary: zero,
+		perpSummary: zero,
+		crossMaintenanceMarginUsed: "0",
+		withdrawable: "0",
+		spotBalances: [emptySpot],
+	});
+
+	function overview(overrides: Partial<DeriveAccountOverviewInput> = {}) {
+		return deriveAccountOverview(
+			createInput({
+				accountModeSetup: "awaiting-funds",
+				defaultBalances: empty,
+				selectedBalances: empty,
+				...overrides,
+			}),
+		);
+	}
+
+	it("confirms zero without making an unsupported account ready for trading or moving funds", () => {
+		expect(overview()).toMatchObject({
+			showEmptyAccountSummary: true,
+			status: "unavailable",
+			accountEquityValue: null,
+			accountModeReady: false,
+			fundsActionsReady: false,
+			snapshotReady: false,
+			summaryReady: false,
+		});
+		const blank = { ...empty, allDexClearinghouseStates: [], spotBalances: [], marginSummary: null, perpSummary: null };
+		expect(overview({ defaultBalances: blank, selectedBalances: blank }).showEmptyAccountSummary).toBe(true);
+	});
+
+	it.each(["manual", "pending", "not-applicable"] as const)("keeps the ordinary summary for %s", (accountModeSetup) => {
+		expect(overview({ accountModeSetup }).showEmptyAccountSummary).toBe(false);
+	});
+
+	it("requires both complete current owner snapshots and no conflicting cached DEX data", () => {
+		expect(overview({ isConnected: false }).showEmptyAccountSummary).toBe(false);
+		const changes: Partial<AccountBalances>[] = [
+			{ accountAbstraction: "unifiedAccount" },
+			{ accountAbstraction: "disabled" },
+			{ accountAbstraction: "portfolioMargin" },
+			{ accountAbstraction: "unknown" },
+			{ hasOwnerBalanceSnapshots: false },
+			{ hasAllDexsSnapshot: false },
+			{ hasSpotStateSnapshot: false },
+			{ isPerpStateStale: true },
+			{ isSpotStateStale: true },
+			{ isDataStale: true },
+			{ isLoading: true },
+			{ hasError: true },
+			{ spotStateStatus: "loading" },
+			{ perpStateStatus: "error" },
+			{ marginSummary: { ...zero, accountValue: "-1" } },
+			{ perpSummary: { ...zero, totalNtlPos: "4" } },
+			{ perpPositions: [{}] as AccountBalances["perpPositions"] },
+			{
+				allDexClearinghouseStates: [["xyz", { ...emptyDex, assetPositions: [{}] as AccountBalances["perpPositions"] }]],
+			},
+			{ spotBalances: [{ ...emptySpot, hold: "1" }] },
+			{ spotBalances: [{ ...emptySpot, spotHold: "0.01" }] },
+			{ spotBalances: [{ ...emptySpot, borrowed: "3" }] },
+			{ spotBalances: [{ ...emptySpot, supplied: "4" }] },
+			{ spotEvmEscrows: [{ coin: "USDC", token: 0, total: "1" }] },
+			{ spotAvailableAfterMaintenance: [[0, "0.0001"]] },
+			{ withdrawable: "1" },
+			{ crossMaintenanceMarginUsed: "0.00001" },
+		];
+		for (const change of changes) {
+			const balances = { ...empty, ...change };
+			expect(overview({ defaultBalances: balances }).showEmptyAccountSummary, JSON.stringify(change)).toBe(false);
+			expect(overview({ selectedBalances: balances }).showEmptyAccountSummary, JSON.stringify(change)).toBe(false);
+		}
+	});
+
+	it.each(["0.000000000000000001", "-0.00001", "invalid", ""])(
+		"rejects %j even if the UI could round it to zero",
+		(value) => {
+			const spotBalances = [emptySpot, { ...emptySpot, coin: "HYPE", token: 150, total: value }];
+			expect(overview({ defaultBalances: { ...empty, spotBalances } }).showEmptyAccountSummary).toBe(false);
+			const otherDex = { ...emptyDex, marginSummary: { ...zero, accountValue: value } };
+			expect(
+				overview({ selectedBalances: { ...empty, allDexClearinghouseStates: [["xyz", otherDex]] } })
+					.showEmptyAccountSummary,
+			).toBe(false);
+		},
+	);
+});
 
 describe("account overview derivation", () => {
 	it("keeps portfolio value separate from mode-specific leverage collateral", () => {

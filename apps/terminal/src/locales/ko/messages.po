@@ -5283,6 +5283,10 @@ msgstr "일치하는 볼트 없음"
 msgid "No open orders."
 msgstr "미체결 주문이 없습니다."
 
+#: src/hooks/trade/use-account-overview-labels.ts
+msgid "No open positions"
+msgstr "보유 중인 포지션이 없습니다"
+
 #: src/components/staking/domain/staking-action-feedback.ts
 #: src/components/vaults/vaults-page.tsx
 msgid "No operation was submitted."

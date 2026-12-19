@@ -139,6 +139,9 @@ changes, not evidence that a build has been deployed or accepted on real devices
 
 ### Changed
 
+- Deposit methods now share one list on desktop and mobile. The deposit sheet stays centered on wider screens.
+  New accounts with a confirmed zero balance and no positions show the account value and a short position summary
+  while awaiting their first deposit.
 - Developer tooling only: the website workflow also runs when the terminal fee rules, market categories, shared
   market types or TypeScript configuration it reads change, and a check derives those inputs from the website sources.
 - The Share PNL dialog of position rows and cards is downloaded when the pointer, a press or keyboard focus reaches

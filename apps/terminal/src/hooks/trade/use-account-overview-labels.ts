@@ -14,6 +14,7 @@ interface AccountOverviewLabels {
 	accountLeverage: string;
 	maintenanceMargin: string;
 	loading: string;
+	noOpenPositions: string;
 	summary: string;
 	perpsSpot: string;
 	summaryDescription: string;
@@ -53,6 +54,7 @@ export function useAccountOverviewLabels({
 					: t`Cross Account Leverage`,
 		maintenanceMargin: usesSharedQuoteBalance ? t`Perps Maintenance Margin` : t`Cross Maintenance Margin`,
 		loading: t`Loading...`,
+		noOpenPositions: t`No open positions`,
 		summary: labels.summary,
 		perpsSpot: t`Perps / Spot`,
 		summaryDescription: t`Margin and account risk at a glance`,

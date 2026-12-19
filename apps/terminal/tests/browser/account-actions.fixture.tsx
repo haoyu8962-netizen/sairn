@@ -42,8 +42,8 @@ function Fixture() {
 	const { width, containerRef, mounted } = useContainerWidth({ measureBeforeMount: true });
 	const { gridProps, accountContentRef } = useDesktopGridLayout(width, mounted);
 	return (
-		<div className="min-h-svh bg-canvas text-fg">
-			<nav className="flex min-h-10 flex-wrap gap-3 text-xs">
+		<div className={surface === "mobile" ? "flex h-svh flex-col bg-canvas text-fg" : "min-h-svh bg-canvas text-fg"}>
+			<nav className="flex min-h-10 shrink-0 flex-wrap gap-3 text-xs">
 				<button type="button" onClick={() => activateFixtureLocale("en")}>
 					English
 				</button>
@@ -104,6 +104,9 @@ function Fixture() {
 				<button type="button" onClick={() => setAccountActionsFixture({ mode: null })}>
 					Unresolved mode
 				</button>
+				<button type="button" onClick={() => setAccountActionsFixture({ mode: "default" })}>
+					New account
+				</button>
 				<button type="button" onClick={() => setAccountActionsFixture({ ready: !state.ready })}>
 					Snapshot
 				</button>
@@ -128,11 +131,11 @@ function Fixture() {
 			) : surface === "suffix" ? (
 				<NumberSuffixFixture />
 			) : surface === "mobile" ? (
-				<MobileAccountView />
+				<MobileAccountView className="flex-1" />
 			) : (
-				<div ref={containerRef} className="desktop-terminal-grid bg-grid-container" data-fixture-grid>
+				<div ref={containerRef} className="bg-grid-container" data-fixture-grid>
 					{mounted && (
-						<Responsive {...gridProps}>
+						<Responsive className="desktop-terminal-grid" {...gridProps}>
 							<div key="favoriteCoins" data-panel="favoriteCoins" className="desktop-grid-panel bg-surface">
 								Favorites
 							</div>

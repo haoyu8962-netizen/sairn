@@ -1627,7 +1627,7 @@ msgstr "不能提款到 USDC 合约地址。"
 
 #: src/components/trade/tradebox/deposit/deposit-method-chooser.tsx
 msgid "Card or bank transfer through a third-party payment provider. USDC arrives in your wallet on Arbitrum."
-msgstr "通过第三方支付服务商以银行卡或银行转账付款，USDC 会到达您在 Arbitrum 上的钱包。"
+msgstr "通过第三方支付服务商刷卡或银行转账。USDC 将转入您在 Arbitrum 上的钱包。"
 
 #: src/lib/tests/privy-fiat-funding-host.test.tsx
 #: src/lib/trade/privy-fiat-funding-feedback.ts
@@ -5953,6 +5953,10 @@ msgstr "没有匹配的金库"
 #: src/components/trade/positions/orders-tab.tsx
 msgid "No open orders."
 msgstr "暂无当前委托"
+
+#: src/hooks/trade/use-account-overview-labels.ts
+msgid "No open positions"
+msgstr "暂无持仓"
 
 #: src/components/staking/domain/staking-action-feedback.ts
 #: src/components/vaults/vaults-page.tsx

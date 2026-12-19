@@ -5954,6 +5954,10 @@ msgstr "कोई मेल खाता वॉल्ट नहीं"
 msgid "No open orders."
 msgstr "कोई खुला ऑर्डर नहीं।"
 
+#: src/hooks/trade/use-account-overview-labels.ts
+msgid "No open positions"
+msgstr "कोई खुली पोजीशन नहीं"
+
 #: src/components/staking/domain/staking-action-feedback.ts
 #: src/components/vaults/vaults-page.tsx
 msgid "No operation was submitted."

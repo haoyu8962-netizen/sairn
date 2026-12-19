@@ -40,6 +40,7 @@ export function MobileAccountView({ className }: MobileAccountViewProps) {
 		maintenanceMarginRatio,
 		marginRatioReady,
 		riskSummary,
+		showEmptyAccountSummary,
 		snapshotReady: accountSummaryReady,
 		status: accountOverviewStatus,
 		unrealizedPnlTone,
@@ -108,74 +109,88 @@ export function MobileAccountView({ className }: MobileAccountViewProps) {
 				) : null}
 
 				<section className="rounded-12 bg-surface p-4" aria-labelledby={overviewTitleId} aria-busy={metricLoading}>
-					<div className="mb-4 min-w-0">
-						<h2 id={overviewTitleId} className="text-base font-semibold text-fg">
-							{overviewLabels.summary}
-						</h2>
-						<p className="mt-1 text-xs text-fg-muted">{overviewLabels.summaryDescription}</p>
-					</div>
-
-					<div className="space-y-2 pb-4">
-						<MetricRow label={overviewLabels.accountMarginRatio} value={marginRatioLabel} emphasized />
-						<div
-							role="progressbar"
-							aria-label={overviewLabels.accountMarginRatio}
-							aria-valuemin={0}
-							aria-valuemax={100}
-							aria-valuenow={accountRisk.progressPercent === null ? undefined : Number(accountRisk.progressPercent)}
-							aria-valuetext={marginRatioLabel}
-							className="h-1.5 overflow-hidden rounded-full bg-fill-weak"
-						>
-							{marginRatioReady ? (
-								<div
-									className={cn(
-										"h-full rounded-full transition-[width] duration-200 motion-reduce:transition-none",
-										accountRisk.tone === "danger"
-											? "bg-error"
-											: accountRisk.tone === "warning"
-												? "bg-warning"
-												: "bg-success",
-									)}
-									style={{ width: `${accountRisk.progressPercent ?? 0}%` }}
-								/>
-							) : null}
+					{showEmptyAccountSummary ? (
+						<div className="space-y-1">
+							<h2 id={overviewTitleId} className="text-sm font-medium text-fg-muted">
+								{overviewLabels.accountValue}
+							</h2>
+							<p className="text-xl font-semibold tracking-tight text-fg tabular-nums">
+								{formatUSD("0", { compact: false })}
+							</p>
+							<p className="text-xs text-fg-muted">{overviewLabels.noOpenPositions}</p>
 						</div>
-					</div>
+					) : (
+						<>
+							<div className="mb-4 min-w-0">
+								<h2 id={overviewTitleId} className="text-base font-semibold text-fg">
+									{overviewLabels.summary}
+								</h2>
+								<p className="mt-1 text-xs text-fg-muted">{overviewLabels.summaryDescription}</p>
+							</div>
 
-					<div className="divide-y divide-stroke-weak/60 border-t border-stroke-weak/60">
-						<MetricRow
-							label={overviewLabels.accountValue}
-							value={
-								accountSummaryReady && accountEquityValue !== null
-									? formatUSD(accountEquityValue, { compact: false })
-									: formatUSD("0", { compact: false })
-							}
-						/>
-						<MetricRow
-							label={overviewLabels.unrealizedPnl}
-							value={
-								accountSummaryReady && riskSummary
-									? formatUSD(riskSummary.unrealizedPnl, { compact: false, signDisplay: "exceptZero" })
-									: formatUSD("0", { compact: false })
-							}
-							valueClassName={
-								unrealizedPnlTone === "positive"
-									? "text-success"
-									: unrealizedPnlTone === "negative"
-										? "text-error"
-										: undefined
-							}
-						/>
-						<MetricRow
-							label={overviewLabels.maintenanceMargin}
-							value={
-								accountSummaryReady && riskSummary
-									? formatUSD(riskSummary.crossMaintenanceMarginUsed, { compact: false })
-									: formatUSD("0", { compact: false })
-							}
-						/>
-						<MetricRow label={overviewLabels.accountLeverage} value={crossLeverageLabel} />
-					</div>
+							<div className="space-y-2 pb-4">
+								<MetricRow label={overviewLabels.accountMarginRatio} value={marginRatioLabel} emphasized />
+								<div
+									role="progressbar"
+									aria-label={overviewLabels.accountMarginRatio}
+									aria-valuemin={0}
+									aria-valuemax={100}
+									aria-valuenow={accountRisk.progressPercent === null ? undefined : Number(accountRisk.progressPercent)}
+									aria-valuetext={marginRatioLabel}
+									className="h-1.5 overflow-hidden rounded-full bg-fill-weak"
+								>
+									{marginRatioReady ? (
+										<div
+											className={cn(
+												"h-full rounded-full transition-[width] duration-200 motion-reduce:transition-none",
+												accountRisk.tone === "danger"
+													? "bg-error"
+													: accountRisk.tone === "warning"
+														? "bg-warning"
+														: "bg-success",
+											)}
+											style={{ width: `${accountRisk.progressPercent ?? 0}%` }}
+										/>
+									) : null}
+								</div>
+							</div>
+
+							<div className="divide-y divide-stroke-weak/60 border-t border-stroke-weak/60">
+								<MetricRow
+									label={overviewLabels.accountValue}
+									value={
+										accountSummaryReady && accountEquityValue !== null
+											? formatUSD(accountEquityValue, { compact: false })
+											: formatUSD("0", { compact: false })
+									}
+								/>
+								<MetricRow
+									label={overviewLabels.unrealizedPnl}
+									value={
+										accountSummaryReady && riskSummary
+											? formatUSD(riskSummary.unrealizedPnl, { compact: false, signDisplay: "exceptZero" })
+											: formatUSD("0", { compact: false })
+									}
+									valueClassName={
+										unrealizedPnlTone === "positive"
+											? "text-success"
+											: unrealizedPnlTone === "negative"
+												? "text-error"
+												: undefined
+									}
+								/>
+								<MetricRow
+									label={overviewLabels.maintenanceMargin}
+									value={
+										accountSummaryReady && riskSummary
+											? formatUSD(riskSummary.crossMaintenanceMarginUsed, { compact: false })
+											: formatUSD("0", { compact: false })
+									}
+								/>
+								<MetricRow label={overviewLabels.accountLeverage} value={crossLeverageLabel} />
+							</div>
+						</>
+					)}
 				</section>
 
 				<div data-slot="mobile-account-actions" className="mt-auto pt-3">

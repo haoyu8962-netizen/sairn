@@ -5283,6 +5283,10 @@ msgstr "Không có Vault phù hợp"
 msgid "No open orders."
 msgstr "Không có lệnh đang mở."
 
+#: src/hooks/trade/use-account-overview-labels.ts
+msgid "No open positions"
+msgstr "Không có vị thế đang mở"
+
 #: src/components/staking/domain/staking-action-feedback.ts
 #: src/components/vaults/vaults-page.tsx
 msgid "No operation was submitted."
