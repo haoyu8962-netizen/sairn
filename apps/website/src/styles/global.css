@@ -1194,7 +1194,8 @@ html.js:not(.js-loaded) [data-panel-heading],
 
 	/* Tables of an article's body, each in the scroll container transformHtml() writes (markdown.ts wrapTables()):
 	   wider than the column, the table scrolls inside it and the page does not. Every cell keeps at least 6em (5em and
-	   tighter padding under 400px, so four columns fit the 335px column of a 375px phone), so a column of long Chinese
+	   tighter padding under 640px, so four columns fit every phone and small tablet column from the 335px of a 375px
+	   phone up; at 6em four columns need about 472px, which only the wider layouts have), so a column of long Chinese
 	   text cannot squeeze its neighbours to one or two characters. While part of the table is hidden, a shade marks
 	   the side it is on: the shades stay with the box (`scroll`), and covers in the page colour that move with the
 	   content (`local`) hide each one once its end of the table is in view, without a script. */
@@ -1221,7 +1222,7 @@ html.js:not(.js-loaded) [data-panel-heading],
 		text-align: start;
 		vertical-align: top;
 	}
-	@media (width < 25rem) {
+	@media (width < 40rem) {
 		.learn-body :is(th, td) {
 			min-width: 5em;
 			padding: 0.5em 0.625em;

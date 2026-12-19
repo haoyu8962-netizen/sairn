@@ -804,7 +804,7 @@ test("a %7B%7B address and a first mention written with &nbsp; build, and that m
 // and only a style check catches it in Chromium), a line height of at least 1.7, and no capitals or letter spacing in
 // the meta lines, title and section headings.
 const FIXTURE_PUBLIC = join(FIXTURES, "public");
-const RENDERING_WIDTHS = [320, 375, 768, 1280];
+const RENDERING_WIDTHS = [320, 375, 412, 768, 1280];
 const CJK = /^(?:zh-Hans|zh-Hant|ja|ko)$/;
 
 /** What one page shows at one width, measured in the browser. */
@@ -901,7 +901,8 @@ async function renderingPass(engine) {
 						// The audit's cases are really on the page, so the checks above are not vacuous.
 						assert.equal(seen.lang, "zh-Hans");
 						assert.ok(seen.tables.some((table) => table.columns === 4), `${where}: the four-column table`);
-						// From 375px the four columns fit the column (5em each under 400px) and the table does not scroll.
+						// From 375px the four columns fit the column (5em each under 640px, 6em above) and the table does not scroll; 412px
+						// is in the list because a 400px breakpoint once let the table scroll again between 400 and 414px.
 						if (width >= 375) assert.ok(seen.tables.every((table) => !table.scrolls), `${where}: the four-column table scrolls`);
 						assert.ok(seen.narrowestCell >= 5 * seen.cellFontSize, `${where}: a column squeezed to ${seen.narrowestCell}px`);
 						assert.ok(seen.strongKeyPoints >= 1, `${where}: a key point in bold`);
@@ -931,7 +932,7 @@ async function renderingPass(engine) {
 	assert.equal(checked, pages.length * RENDERING_WIDTHS.length, "every page at every width");
 }
 
-test("rendering acceptance, Chromium: tables scroll in their container, 16px body, CJK typography, bold key points, sized images, token-free ids at 320, 375, 768 and 1280px", async () => {
+test("rendering acceptance, Chromium: tables scroll in their container, 16px body, CJK typography, bold key points, sized images, token-free ids at 320, 375, 412, 768 and 1280px", async () => {
 	await renderingPass("chromium");
 });
 
