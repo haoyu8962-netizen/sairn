@@ -72,5 +72,10 @@
 		"id": "jurisdiction-marketing",
 		"title": "地区限制与市场推广",
 		"documents": ["docs/adr/0042-japan-allowed-trading-region.md", "docs/marketing/jp-launch-email/README.md"]
+	},
+	{
+		"id": "orderbook",
+		"title": "订单簿布局、悬停与动效",
+		"documents": ["docs/orderbook-layout.md", "docs/orderbook-hover.md", "docs/orderbook-new-level-animation.md"]
 	}
 ]

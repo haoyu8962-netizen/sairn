@@ -118,6 +118,18 @@ test("unknown topics, missing files and nonexistent commits fail validation", as
 	await loadMemory(repo);
 });
 
+test("a missing source passes only when Git ignores it, and still may not leave the repository", async (t) => {
+	const { repo, metadata, save } = await fixture(t);
+	await writeFile(resolve(repo, ".gitignore"), "/vendor-library/\n");
+	await save({ ...metadata, sources: [{ path: "vendor-library/loader.js" }] });
+	await loadMemory(repo);
+	await save({ ...metadata, sources: [{ path: "vendor-other/loader.js" }] });
+	await assert.rejects(loadMemory(repo), /ENOENT/);
+	await writeFile(resolve(repo, ".gitignore"), "/vendor-library/\n../\n");
+	await save({ ...metadata, sources: [{ path: "vendor-library/../../outside.js" }] });
+	await assert.rejects(loadMemory(repo), /ENOENT|escapes repository/);
+});
+
 test("an annotated tag peels to its commit, and a failure names the record that cites the reference", async (t) => {
 	const { repo, metadata, save } = await fixture(t);
 	execFileSync(

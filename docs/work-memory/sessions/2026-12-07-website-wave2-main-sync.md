@@ -16,7 +16,7 @@
     { "path": "apps/website/README.md" },
     { "path": "apps/website/tests/markets-structure.test.mjs" },
     { "path": "apps/website/scripts/check-terminal-release.mjs" },
-    { "path": "apps/website/scripts/content-rules/protocol-use.mjs" },
+    { "url": "https://github.com/haoyu8962-netizen/sairn/blob/35009f49302ef14a6fb427a715ec5a725e6acd8c/apps/website/scripts/content-rules/protocol-use.mjs" },
     { "path": "apps/website/scripts/content-rules/README.md" },
     { "path": "apps/website/src/data/market-structure.json" },
     { "path": "apps/terminal/src/lib/tests/status-motion-surface-contract.test.ts" }
@@ -121,3 +121,4 @@ Claude 桌面应用的命令沙盒里这几套跑不了，上面的结果都来�
 - `feat/site-wave2-integration`、`feat/site-r14-protocol-terms`、`feat/site-smoke-r14-round7` 都已包含在 `feat/site-wave2-main-sync` 里。它们的工作树属于各自的会话，这次没有动，也没有清理。
 - 内容工作区那边仍在用隔离克隆跑内容检查，这次没有改它。本分支合并进 `main` 之后，那边可以改用 `main`。
 - 下一次该先查：本记录、[集成记录](2026-11-29-website-wave2-integration.md)、`apps/website/scripts/content-rules/README.md` 和 `apps/website/docs/publication-interface.md` 的已知局限。
+- 2026-12-22 更正（cloud-session-setup）：`apps/website/scripts/content-rules/protocol-use.mjs` 已在 `4a9d304d6` 删除，来源改为删除前一个提交里该文件的固定链接，`pnpm memory:check` 才不再因找不到文件而失败。正文对它的引用保持原样。

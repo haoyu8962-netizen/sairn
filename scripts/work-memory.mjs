@@ -96,13 +96,30 @@ function isTracked(repoRoot, path) {
 	return execFileSync("git", ["ls-files", "--", path], { cwd: repoRoot, encoding: "utf8" }).trim() !== "";
 }
 
+/** Whether Git ignores `path`, which may not exist: the chart library and `.worklog/` evidence are never in a clone. */
+function isIgnored(repoRoot, path) {
+	try {
+		execFileSync("git", ["check-ignore", "--quiet", "--", path], { cwd: repoRoot, stdio: "ignore" });
+		return true;
+	} catch {
+		return false;
+	}
+}
+
 async function validatePath(repoRoot, path) {
 	requireValue(
 		typeof path === "string" && path && !isAbsolute(path) && !path.includes("\\"),
 		`Invalid source path: ${path}`,
 	);
-	const target = await realpath(resolve(repoRoot, path));
-	const local = relative(await realpath(repoRoot), target);
+	const rootPath = await realpath(repoRoot);
+	let target;
+	try {
+		target = await realpath(resolve(repoRoot, path));
+	} catch (error) {
+		if (error?.code !== "ENOENT" || !isIgnored(repoRoot, path)) throw error;
+		target = resolve(rootPath, path);
+	}
+	const local = relative(rootPath, target);
 	requireValue(local && !local.startsWith("..") && !isAbsolute(local), `Source escapes repository: ${path}`);
 }
 
