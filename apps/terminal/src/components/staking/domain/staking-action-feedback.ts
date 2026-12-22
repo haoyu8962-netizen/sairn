@@ -42,6 +42,7 @@ export function getStakingActionFailureNotice(
 ): { title: MessageDescriptor; description: ActionFailure } {
 	if (result === "rejected")
 		return { title: msg`Authorization rejected`, description: msg`No operation was submitted.` };
-	if (code === "preflightFailed") return { title: msg`Request not submitted`, description: PREFLIGHT_FAILED };
+	if (code === "preflightFailed")
+		return { title: msg`Request not submitted`, description: failure ?? PREFLIGHT_FAILED };
 	return { title: msg`Request rejected`, description: failure ?? STAKING_REQUEST_REJECTED };
 }

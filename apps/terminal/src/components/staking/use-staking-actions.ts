@@ -13,6 +13,7 @@ import {
 	classifyActionErrorOr,
 	isExchangeRequestHandedToTransportError,
 	isExchangeRequestStoppedBeforeSending,
+	isExchangeSignerFailureBeforeSending,
 	isWalletAccountMismatchError,
 	isWalletRejectionError,
 } from "@/lib/errors/action-error";
@@ -141,7 +142,8 @@ export function classifyStakingActionError(error: unknown, sdkBoundaryPassed: bo
 	// The request was handed to the transport; a body that reads like a wallet rejection does not prove it did not run.
 	if (isExchangeRequestHandedToTransportError(error)) return "unknown";
 	if (isWalletRejectionError(error)) return "rejected";
-	return "unknown";
+	// The SDK's own signer failure: the request never reached the transport (ADR 0058 decision 4, 2026-12-17).
+	return isExchangeSignerFailureBeforeSending(error) ? "preflight" : "unknown";
 }
 
 export function decideStakingActionError(error: unknown, sdkBoundaryPassed: boolean): StakingActionErrorDecision {
@@ -538,7 +540,10 @@ export function useStakingActions(ownerAddress: `0x${string}` | undefined): Stak
 			...current,
 			state: transitionFundsAction(current.state, { type: "resolve", result: decision.result }),
 			errorMessage: decision.result === "rejected" ? "rejected" : kind === "apiError" ? "apiError" : "preflightFailed",
-			failure: kind === "apiError" ? classifyActionErrorOr(error, STAKING_REQUEST_REJECTED) : null,
+			failure:
+				kind === "apiError" || isExchangeSignerFailureBeforeSending(error)
+					? classifyActionErrorOr(error, STAKING_REQUEST_REJECTED)
+					: null,
 		});
 		finishExecution(lease);
 	}

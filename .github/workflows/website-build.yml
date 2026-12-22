@@ -23,6 +23,7 @@ on:
       - "apps/terminal/src/domain/trade/order-fee-quote.ts"
       - "apps/terminal/src/lib/trade/numbers.ts"
       - "apps/terminal/src/styles.css"
+      - "apps/terminal/package.json"
       - "apps/terminal/tsconfig.json"
       - "packages/hl-core/src/decimal.ts"
       - "packages/hl-react/src/types/markets.ts"
