@@ -39,17 +39,26 @@ begins=()
 states=()
 skipped=()
 
-kill_tree() {
+process_tree() {
 	local child
-	for child in $(pgrep -P "$1" 2>/dev/null); do kill_tree "$child"; done
-	kill "$1" 2>/dev/null
+	echo "$1"
+	for child in $(pgrep -P "$1" 2>/dev/null); do process_tree "$child"; done
+}
+
+# Ends every running step with its children, the ones that ignore TERM included.
+stop_running() {
+	local i tree=""
+	for ((i = 0; i < ${#names[@]}; i++)); do
+		[ "${states[$i]}" = running ] && tree="$tree $(process_tree "${pids[$i]}")"
+	done
+	[ -n "$tree" ] || return 0
+	kill $tree 2>/dev/null
+	sleep 1
+	kill -KILL $tree 2>/dev/null
 }
 
 cleanup() {
-	local i
-	for ((i = 0; i < ${#names[@]}; i++)); do
-		[ "${states[$i]}" = running ] && kill_tree "${pids[$i]}"
-	done
+	stop_running
 	rm -rf "${LOGS:?}"
 }
 trap cleanup EXIT
@@ -78,9 +87,9 @@ drain() {
 		done
 		[ "$running" -le "$1" ] && return 0
 		if [ "$SECONDS" -ge "$TIME_LIMIT" ]; then
+			stop_running
 			for ((i = 0; i < ${#names[@]}; i++)); do
 				[ "${states[$i]}" = running ] || continue
-				kill_tree "${pids[$i]}"
 				states[$i]=failed
 				echo "Stopped: the whole run may take ${TIME_LIMIT}s (CHECK_TIME_LIMIT) and this step had not finished." >>"$LOGS/$i"
 			done
@@ -200,13 +209,12 @@ catalogs() {
 		cmp -s "$dir/$file" "$LOGS/locales/$file" && continue
 		status=1
 		if [ -f "$LOGS/locales/$file" ]; then
-			diff -u "$LOGS/locales/$file" "$dir/$file" | head -n 12
+			diff -uN "$LOGS/locales/$file" "$dir/$file" | head -n 12
 			cp "$LOGS/locales/$file" "$dir/$file"
 		else
-			echo "$dir/$file is new and not in the working tree yet"
-			rm -f "${dir:?}/${file:?}"
+			echo "$dir/$file is new: keep it and commit it"
 		fi
-	done < <(cd "$dir" && find . -name '*.po' | sort)
+	done < <((cd "$dir" && find . -name '*.po'; cd "$LOGS/locales" && find . -name '*.po') | sort -u)
 	[ "$status" = 0 ] || echo "The translation catalogs are out of date: run pnpm i18n:extract and commit the .po files."
 	return "$status"
 }
@@ -254,7 +262,8 @@ drain 0
 nearest_tests() {
 	local tests=() file
 	{
-		git diff --name-only --no-renames "$BASE" && git ls-files --others --exclude-standard
+		git -c core.quotePath=false diff --name-only --no-renames "$BASE" &&
+			git -c core.quotePath=false ls-files --others --exclude-standard
 	} >"$LOGS/changed" || return 1
 	node scripts/related-tests.mjs --limit "${CHECK_TEST_LIMIT:-150}" <"$LOGS/changed" >"$LOGS/related" || return 1
 	while read -r file; do

@@ -213,7 +213,9 @@ exec jq -r "$2" "$ANSWERS/$n.json"
 			{ mode: 0o755 },
 		);
 		writeFileSync(join(directory, "sleep"), "#!/bin/bash\n", { mode: 0o755 });
-		const outcome = (...answers) => {
+		// The last answer is repeated: the job wants to see the same finished list twice.
+		const outcome = (...given) => {
+			const answers = [...given, given.at(-1)];
 			writeFileSync(join(directory, "n"), "0");
 			for (const [index, answer] of answers.entries()) writeFileSync(join(directory, `${index}.json`), JSON.stringify(answer));
 			return spawnSync("bash", ["-e", "-c", script], {
@@ -236,6 +238,7 @@ exec jq -r "$2" "$ANSWERS/$n.json"
 			"a workflow that has not finished is waited for, not judged",
 		);
 		assert.equal(outcome([run("Terminal Tests", "completed", "success"), run("Static Checks", "completed", "cancelled")]), 1);
+		assert.equal(outcome([own], [own, run("Terminal Tests", "completed", "failure")]), 1, "a run that is registered late still counts");
 		assert.equal(
 			outcome([
 				run("Terminal Tests", "completed", "failure", "2026-12-22T09:00:00Z"),

@@ -30,6 +30,7 @@
 
 ## 后果与边界
 
+- `Other workflows passed` 分不清「没有触发」和「登记得晚」：它先等 2 分钟，再要求隔 1 分钟的两次查询结果相同。GitHub 比这更晚才登记的工作流会漏掉。
 - 重跑失败的工作流之后，还要重跑 `Other workflows passed`，它不会自己更新。
 - 选测试靠静态的 import 与文件名匹配，看不到运行时拼出来的路径；超过 150 个文件时，较远的留给 CI 的 `Terminal Tests`。
 - 从 fork 来的 PR 拿不到图表库令牌，`Check` 会失败。

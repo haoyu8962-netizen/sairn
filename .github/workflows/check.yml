@@ -62,17 +62,20 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
           COMMIT: ${{ github.event.pull_request.head.sha }}
-          FIRST_WAIT: "60"
+          FIRST_WAIT: "120"
         run: |
+          # A run can be registered late, so the same finished list has to be seen twice in a row.
           sleep "$FIRST_WAIT"
+          previous=unknown
           while true; do
             if runs=$(gh run list --commit "$COMMIT" --event pull_request --limit 100 \
               --json workflowName,status,conclusion,createdAt,url --jq '
                 map(select(.workflowName != "Check")) | group_by(.workflowName) | map(max_by(.createdAt))
                 | .[] | [(if .status == "completed" then .conclusion else "waiting" end), .workflowName, .url] | @tsv'); then
-              if ! grep -q '^waiting' <<<"$runs"; then break; fi
+              if ! grep -q '^waiting' <<<"$runs" && [ "$runs" = "$previous" ]; then break; fi
+              previous=$runs
             fi
-            sleep 30
+            sleep 60
           done
           echo "${runs:-No other workflow started for this commit.}"
           if grep -vE '^(success|skipped|neutral)[[:space:]]' <<<"$runs" | grep -q .; then exit 1; fi
