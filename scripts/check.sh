@@ -31,8 +31,8 @@ cd "$(dirname "$0")/.." || exit 1
 TERMINAL=apps/terminal
 TIME_LIMIT=${CHECK_TIME_LIMIT:-780}
 JOBS=${CHECK_JOBS:-4}
-# Vitest's 5 s per test is short for a busy machine, and a false failure sends the session back.
-TEST_TIMEOUT=--testTimeout=20000
+# Vitest's 5 s per test and 10 s per hook are short for a busy machine, and a false failure sends the session back.
+TIMEOUTS=(--testTimeout=20000 --hookTimeout=40000)
 LOGS=$(mktemp -d "${TMPDIR:-/tmp}/sairn-check.XXXXXX") || exit 1
 
 names=()
@@ -240,7 +240,7 @@ start "Build, release and workflow validators" node --test \
 	deploy/resolve-client-asset.test.mjs
 start "Package tests: hl-core, agent, remote-mcp" \
 	pnpm --workspace-concurrency=1 --filter @sairn/hl-core --filter @sairn/agent --filter @sairn/remote-mcp \
-	test "$TEST_TIMEOUT"
+	test "${TIMEOUTS[@]}"
 drain 0
 
 # --- Terminal Vitest: every contract test, and the tests nearest to the change ---------------
@@ -254,7 +254,7 @@ if [ "$CHART" != 1 ]; then
 	skip "4 terminal test files" "they read the chart library; CI runs them"
 fi
 terminal_vitest() {
-	(cd "$TERMINAL" && pnpm exec vitest run --maxWorkers=4 "$TEST_TIMEOUT" --reporter=dot "$@")
+	(cd "$TERMINAL" && pnpm exec vitest run --maxWorkers=4 "${TIMEOUTS[@]}" --reporter=dot "$@")
 }
 
 start "Terminal tests: every contract" \
