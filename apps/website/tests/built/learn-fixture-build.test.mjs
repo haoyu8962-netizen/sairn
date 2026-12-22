@@ -847,8 +847,8 @@ test("a %7B%7B address and a first mention written with &nbsp; build, and that m
 	for (const file of C_PAGES(dist)) assert.deepEqual(duplicateIds(readFileSync(join(dist, file), "utf8")), [], file);
 });
 
-// The rendering acceptance test (2026-12-19): every article and term page of C in a real browser at two phone widths, a
-// tablet and a desktop width, in Chromium and, where Playwright's WebKit is installed (not in CI), in WebKit. The
+// The rendering acceptance test (2026-12-19): every article and term page of C in a real browser at three phone widths,
+// a tablet and a desktop width, in Chromium and, where Playwright's WebKit is installed (not in CI), in WebKit. The
 // Chinese fixture-c-guide holds the cases of the 2026-12-18 audit: a four-column table of long Chinese cells, a key
 // point in **bold**, a body image and an H3 whose text has a value token. Fixture images are not copied into the build;
 // the fixtures' public/ serves them. The Chinese, Japanese and Korean pages are also held to their typography by the
