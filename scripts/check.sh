@@ -212,7 +212,7 @@ catalogs() {
 		status=1
 		if [ -f "$LOGS/locales/$file" ]; then
 			diff -uN "$LOGS/locales/$file" "$dir/$file" | head -n 12
-			cp "$LOGS/locales/$file" "$dir/$file"
+			mkdir -p "$(dirname "$dir/$file")" && cp "$LOGS/locales/$file" "$dir/$file"
 		else
 			echo "$dir/$file is new: keep it and commit it"
 		fi
