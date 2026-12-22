@@ -1229,10 +1229,14 @@ html.js:not(.js-loaded) [data-panel-heading],
 	}
 	/* `balance` breaks between any two Han characters, inside a word too. Chinese section headings, and the runs of a
 	   title cut by titleParts() (title.ts), break at punctuation and spaces instead, or anywhere when no such run fits.
-	   The query keeps this from WebKit, whose keep-all breaks at spaces only, not after a full-width mark: there it
-	   wraps worse than `balance` alone. */
+	   WebKit's keep-all breaks at spaces and <wbr> only, not after a full-width mark: the section headings carry a <wbr>
+	   there (withHeadingBreaks()), the title does not and is kept from WebKit by the query, as it would wrap worse. */
+	.learn-page:is(:lang(zh-Hans), :lang(zh-Hant)) .learn-body :is(h2, h3) {
+		word-break: keep-all;
+		overflow-wrap: anywhere;
+	}
 	@supports (word-break: auto-phrase) {
-		.learn-page:is(:lang(zh-Hans), :lang(zh-Hant)) :is(.learn-title > span, .learn-body :is(h2, h3)) {
+		.learn-page:is(:lang(zh-Hans), :lang(zh-Hant)) .learn-title > span {
 			word-break: keep-all;
 			overflow-wrap: anywhere;
 		}
@@ -1242,9 +1246,11 @@ html.js:not(.js-loaded) [data-panel-heading],
 	   wider than the column, the table scrolls inside it and the page does not. Every cell keeps at least 6em (5em and
 	   tighter padding under 640px, so four columns fit every phone and small tablet column from the 335px of a 375px
 	   phone up; at 6em four columns need about 472px, which only the wider layouts have), so a column of long Chinese
-	   text cannot squeeze its neighbours to one or two characters. While part of the table is hidden, a shade marks
-	   the side it is on: the shades stay with the box (`scroll`), and covers in the page colour that move with the
-	   content (`local`) hide each one once its end of the table is in view, without a script. */
+	   text cannot squeeze its neighbours to one or two characters. Lines are balanced (by Chromium up to six of them),
+	   which moves no column and leaves no single character on the last line of a cell (「买完币在 | 哪」). While part of
+	   the table is hidden, a shade marks the side it is on: the shades stay with the box (`scroll`), and covers in the
+	   page colour that move with the content (`local`) hide each one once its end of the table is in view, without a
+	   script. */
 	.learn-body .table-scroll {
 		max-width: 100%;
 		overflow-x: auto;
@@ -1266,6 +1272,7 @@ html.js:not(.js-loaded) [data-panel-heading],
 		padding: 0.625em 0.875em;
 		border-bottom: 1px solid var(--stroke-weak);
 		text-align: start;
+		text-wrap-style: balance;
 		vertical-align: top;
 	}
 	@media (width < 40rem) {

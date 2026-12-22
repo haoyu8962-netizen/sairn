@@ -1,7 +1,8 @@
 // What the article, term and directory templates render, computed outside the components: the transformed body (its
-// images sized, images.ts), key points cut at their bold runs (key-points.ts), dates, breadcrumbs, related links and
-// term links that only point to pages generated in the page's language, the editorial policy link, return to the
-// directory, and risk disclosure (the sentence an article's `riskSentence` picks, risk-sentence.ts).
+// images sized, images.ts; its Chinese headings with their line breaks, title.ts), key points cut at their bold runs
+// (key-points.ts), dates, breadcrumbs, related links and term links that only point to pages generated in the page's
+// language, the editorial policy link, return to the directory, and risk disclosure (the sentence an article's
+// `riskSentence` picks, risk-sentence.ts).
 
 import { RISK_PATH } from "../../config/copy.ts";
 import { getLocale, localePath, type LocaleCode } from "../../i18n/locales.ts";
@@ -17,6 +18,7 @@ import { EDITORIAL_POLICY_SLUG, FIXTURE_EDITORIAL_POLICY_SLUG, formatText, token
 import { riskSentenceKey } from "./risk-sentence.ts";
 import type { GlossaryPointerData } from "./schema.ts";
 import { linkFirstMentions, type TermTarget } from "./terms.ts";
+import { withHeadingBreaks } from "./title.ts";
 import { commonText, learnText } from "./ui.ts";
 
 export interface Rendered extends ContentDocument {
@@ -132,6 +134,7 @@ export function pageView(page: ResolvedPage, context: ViewContext): PageView {
 	const terms = termTargets(context, locale, page.key);
 	const linked = sizeBodyImages(linkFirstMentions(`<p>${body.lead}</p>${body.rest}`, terms, locale), document.images ?? new Map());
 	const lead = /^<p>([\s\S]*?)<\/p>/.exec(linked) as RegExpExecArray;
+	const rest = linked.slice(lead[0].length);
 	const aliases = "aliases" in document.data ? document.data.aliases.map((alias) => formatText(alias, locale, values)) : [];
 	const title = formatText(document.data.title, locale, values);
 	const catalogPath = publication.isGenerated(catalogKey, locale) ? localePath(locale, `/${catalogKey}/`) : null;
@@ -156,7 +159,7 @@ export function pageView(page: ResolvedPage, context: ViewContext): PageView {
 		published: dateView(page.publishedAt, locale, "date.published"),
 		updated: dateView(page.modifiedAt, locale, "date.updated"),
 		leadHtml: lead[1] as string,
-		restHtml: linked.slice(lead[0].length),
+		restHtml: locale === "zh-Hans" || locale === "zh-Hant" ? withHeadingBreaks(rest) : rest,
 		keyPoints: (document.data.keyPoints ?? []).map((point) => keyPointParts(point).map((part) => ({ ...part, text: formatText(part.text, locale, values) }))),
 		aliases: aliases.length === 0 ? null : learnText(locale, "term.aliases", { aliases: formatList(aliases, locale) }),
 		aliasNames: aliases,

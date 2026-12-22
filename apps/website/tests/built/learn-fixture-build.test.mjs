@@ -876,6 +876,10 @@ function measureRendering() {
 		range.selectNodeContents(element);
 		return new Set([...range.getClientRects()].map((rect) => Math.round(rect.top))).size;
 	};
+	const balanced = (element) => {
+		const style = getComputedStyle(element);
+		return `${style.textWrapStyle ?? ""} ${style.textWrap ?? ""}`.includes("balance");
+	};
 	const spacing = (element) => {
 		const value = getComputedStyle(element).letterSpacing;
 		return value === "normal" ? 0 : Number.parseFloat(value);
@@ -893,6 +897,11 @@ function measureRendering() {
 		meta: [...document.querySelectorAll(".learn-meta")].map((element) => ({ transform: getComputedStyle(element).textTransform, spacing: spacing(element) })),
 		headingSpacings: [...document.querySelectorAll(".learn-title, .learn-related-title, .learn-body h2")].map(spacing),
 		titleRuns: title === null ? [] : [...title.children].map((run) => ({ text: run.textContent, lines: lines(run) })),
+		// The text between the <wbr>s of each section heading that has any: from one full-width mark to the next.
+		headingRuns: [...document.querySelectorAll(".learn-body :is(h2, h3):has(wbr)")].map((heading) =>
+			[...heading.childNodes].filter((node) => node.nodeName !== "WBR").map((run) => ({ text: run.textContent, lines: lines(run) })),
+		),
+		unbalanced: [...cells, ...document.querySelectorAll('[aria-labelledby="related"] li')].filter((element) => !balanced(element)).length,
 		keyPointsGap: keyPoints === null ? null : keyPoints.querySelector("ul").getBoundingClientRect().top - keyPoints.querySelector("h2").getBoundingClientRect().bottom,
 		italics: [...document.querySelectorAll(".learn-body em")].filter((element) => getComputedStyle(element).fontStyle !== "normal").length,
 		smallPrint: smallPrint.map((element) => ({ text: element.textContent, size: px(element, "fontSize"), muted: getComputedStyle(element).color !== getComputedStyle(body).color })),
@@ -960,6 +969,7 @@ async function renderingPass(engine) {
 						assert.ok(seen.headingSpacings.every((value) => value === 0), `${where}: title and section headings tracked ${seen.headingSpacings.join(", ")}`);
 						assert.equal(seen.italics, 0, `${where}: Chinese, Japanese or Korean copy set in a slanted face`);
 					}
+					assert.equal(seen.unbalanced, 0, `${where}: table cells or related links whose lines are not balanced`);
 					assert.equal(seen.literalBold, false, `${where}: "**" shows as text`);
 					for (const image of seen.images) {
 						assert.ok(/^\d+$/.test(image.width ?? "") && /^\d+$/.test(image.height ?? ""), `${where}: ${image.src} has no width and height`);
@@ -984,6 +994,12 @@ async function renderingPass(engine) {
 						// a word (`text-wrap-style: balance` does not know Chinese words).
 						assert.deepEqual(seen.titleRuns.map((run) => run.text), [`${BRAND_NAME} 怎样显示交易费用？`, "一张表看懂"]);
 						if (width >= 375) assert.ok(seen.titleRuns.every((run) => run.lines === 1), `${where}: title runs ${JSON.stringify(seen.titleRuns)}`);
+						// The same for a section heading of two questions, in WebKit through its <wbr>.
+						assert.deepEqual(
+							seen.headingRuns,
+							[[{ text: "标记价格是什么？", lines: 1 }, { text: "它和成交价为什么不一样？", lines: 1 }]],
+							`${where}: the runs of the section heading with a mark in the middle`,
+						);
 						assert.ok(seen.strongKeyPoints >= 1, `${where}: a key point in bold`);
 						assert.deepEqual(
 							seen.images.map(({ src, width, height, loading, decoding }) => [src, width, height, loading, decoding]),

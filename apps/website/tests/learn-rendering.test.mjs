@@ -17,7 +17,7 @@ import { keyPointParts, keyPointProblems, keyPointText } from "../src/lib/learn/
 import { applyAnchors, checkFinalIds, transformHtml, wrapTables } from "../src/lib/learn/markdown.ts";
 import { buildContentReport, ContentError } from "../src/lib/learn/pages.ts";
 import { factsSchema, learnSchema } from "../src/lib/learn/schema.ts";
-import { titleParts } from "../src/lib/learn/title.ts";
+import { titleParts, withHeadingBreaks } from "../src/lib/learn/title.ts";
 import { TEMPLATE_IDS } from "./learn-template-sources.mjs";
 
 const WEBSITE_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
@@ -301,6 +301,20 @@ test("title: a question and its short tail are two runs, any other title is one;
 	]) {
 		assert.deepEqual(titleParts(title), parts, title);
 		assert.equal(titleParts(title).join(""), title);
+	}
+});
+
+test("section headings: a <wbr> after each full-width mark with more text after it, in H2 and H3 only; text and ids unchanged", () => {
+	for (const [html, expected] of [
+		['<h2 id="supply">HYPE 总量有多少？流通量为什么不一样？</h2>', '<h2 id="supply">HYPE 总量有多少？<wbr>流通量为什么不一样？</h2>'],
+		["<h3 id=\"和-usdt比特币\">和 USDT、比特币，有什么不同？</h3>", "<h3 id=\"和-usdt比特币\">和 USDT、<wbr>比特币，<wbr>有什么不同？</h3>"],
+		['<h2 id="a">「是什么？」和（怎么买？）……</h2>', '<h2 id="a">「是什么？」和（怎么买？）……</h2>'],
+		['<h2 id="a"><a title="甲，乙" href="/x/">是谁发行的？储备</a>：<strong>现金</strong></h2>', '<h2 id="a"><a title="甲，乙" href="/x/">是谁发行的？<wbr>储备</a>：<strong>现金</strong></h2>'],
+		["<p>总量有多少？流通量呢？</p><h4>是什么？怎么买</h4>", "<p>总量有多少？流通量呢？</p><h4>是什么？怎么买</h4>"],
+	]) {
+		const broken = withHeadingBreaks(html);
+		assert.equal(broken, expected);
+		assert.equal(broken.replaceAll("<wbr>", ""), html);
 	}
 });
 
