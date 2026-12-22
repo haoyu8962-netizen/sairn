@@ -96,13 +96,30 @@ function isTracked(repoRoot, path) {
 	return execFileSync("git", ["ls-files", "--", path], { cwd: repoRoot, encoding: "utf8" }).trim() !== "";
 }
 
-async function validatePath(repoRoot, path) {
+/** Whether Git ignores `path`, which may not exist: the chart library and `.worklog/` evidence are never in a clone. */
+function isIgnored(repoRoot, path) {
+	try {
+		execFileSync("git", ["check-ignore", "--quiet", "--", path], { cwd: repoRoot, stdio: "ignore" });
+		return true;
+	} catch {
+		return false;
+	}
+}
+
+async function validatePath(repoRoot, path, { mayBeAbsent = false } = {}) {
 	requireValue(
 		typeof path === "string" && path && !isAbsolute(path) && !path.includes("\\"),
 		`Invalid source path: ${path}`,
 	);
-	const target = await realpath(resolve(repoRoot, path));
-	const local = relative(await realpath(repoRoot), target);
+	const rootPath = await realpath(repoRoot);
+	let target;
+	try {
+		target = await realpath(resolve(repoRoot, path));
+	} catch (error) {
+		if (!mayBeAbsent || error?.code !== "ENOENT" || !isIgnored(repoRoot, path)) throw error;
+		target = resolve(rootPath, path);
+	}
+	const local = relative(rootPath, target);
 	requireValue(local && !local.startsWith("..") && !isAbsolute(local), `Source escapes repository: ${path}`);
 }
 
@@ -132,7 +149,7 @@ export async function loadMemory(repoRoot) {
 	for (const record of records) {
 		for (const topic of record.topics) requireValue(topicIds.has(topic), `${record.id}: unknown topic ${topic}`);
 		for (const source of record.sources) {
-			if (source.path && !source.url) await validatePath(repoRoot, source.path);
+			if (source.path && !source.url) await validatePath(repoRoot, source.path, { mayBeAbsent: true });
 			else
 				requireValue(
 					!source.path && typeof source.url === "string" && new URL(source.url).protocol === "https:",

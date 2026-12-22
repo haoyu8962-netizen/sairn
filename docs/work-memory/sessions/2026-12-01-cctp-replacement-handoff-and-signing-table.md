@@ -10,7 +10,7 @@
   "summary": "协议审查 B 复核中的 B-02 修复与签名表文档更正，分支 claude/b02-b04-deposit-vault。充值弹窗等原哈希超时、而它自己的跟踪查询已核验替换交易转发时，不再弹常驻 unknown、不再删除跟踪记录，交给页面通知器发布结果；跟踪 hook 按小写哈希查记录。docs/hyperliquid-signing.md 的签名类型表按 SDK 0.33.3 补齐为 42 个 L1、17 个 User-Signed。B-04 复核为 P3 且要改对账标记结构，未修。只有本地提交，未推送。",
   "thread": null,
   "baseCommit": "9a1b4e8e",
-  "commits": ["173f5d51", "d78ba9f8", "401ee78c", "034d1da4"],
+  "commits": ["30e7b7732", "f5b7af955", "81498fdcb", "29b771fae"],
   "sources": [
     { "path": "apps/terminal/src/components/trade/tradebox/deposit-modal.tsx" },
     { "path": "apps/terminal/src/hooks/trade/use-cctp-deposit-tracking.ts" },
@@ -54,3 +54,7 @@
 - 关窗时还没核验、关窗之后才核验的时序下，弹窗的常驻 unknown 和通知器的成功通知会同时存在，这在 `9a1b4e8e` 已经如此。要改需要让弹窗和通知器共用同一个逻辑任务（`docs/trading-notifications.md`、ADR 0019）。
 - 跟踪查询键里没有 owner（Codex 低置信度，未核实）。
 - 本记录不取代任何旧记录。
+
+## 更正（2026-12-22）
+
+本记录原来引用的是变基前的本机提交，GitHub 上没有它们，新克隆里 `pnpm memory:check` 会失败。元数据的 `commits` 已换成 `main` 上标题相同的提交；正文保留原哈希，对应关系：`173f5d51` → `30e7b7732`、`d78ba9f8` → `f5b7af955`、`401ee78c` → `81498fdcb`、`034d1da4` → `29b771fae`。其中 `d78ba9f8`、`401ee78c` 与 `main` 上的提交改动内容不完全相同，正文里针对它的验证结果只对原提交成立。
