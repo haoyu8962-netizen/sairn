@@ -40,6 +40,7 @@ const PULL_REQUEST_WORKFLOWS = [
 	"slider-browser.yml",
 	"account-tables-browser.yml",
 	"claude-code-review.yml",
+	"check.yml",
 ];
 const TERMINAL_VITEST_STEP = "Test every terminal Vitest file";
 const TERMINAL_VITEST_FLAGS = ["--maxWorkers=4", "--shard=expression/2"];
@@ -51,6 +52,7 @@ const WORKFLOW_JOBS = {
 	"account-tables-browser.yml": ["account-tables"],
 	"production-build.yml": ["terminal"],
 	"website-build.yml": ["website"],
+	"check.yml": ["check"],
 };
 
 function readWorkflow(name) {
@@ -161,6 +163,29 @@ test("cancels superseded runs in pull request workflows and never in the comment
 		assert.equal(workflow.includes("cancel-in-progress: true"), true, `${name} does not cancel superseded runs`);
 	}
 	assert.equal(/^concurrency:/m.test(readWorkflow("claude.yml")), false);
+});
+
+test("runs scripts/check.sh on every pull request, unfiltered, under the job name main requires", () => {
+	const workflow = readWorkflow("check.yml");
+	assert.match(
+		workflow,
+		/^on:\n {2}pull_request:\n\n/m,
+		"check.yml starts for every pull request: a path filter would leave the required check pending",
+	);
+	assert.equal(/^\s+paths(?:-ignore)?:/m.test(workflow), false, "check.yml must not filter by path");
+	const { check } = workflowJobs(workflow);
+	assert.equal(
+		jobValue(check, "name"),
+		"Check (scripts/check.sh)",
+		"branch protection on main requires this exact job name; rename both together",
+	);
+	assert.match(check, /^ {10}fetch-depth: 0$/m, "check.sh compares with origin/main and verifies cited commits");
+	const steps = workflowListItems(workflow).map(stepCommands);
+	assert.deepEqual(
+		steps.flatMap(({ commands }) => commands).filter((command) => command.includes("scripts/check.sh")),
+		["bash scripts/check.sh"],
+	);
+	assert.match(check, /^ {10}CHECK_REQUIRE_CHART_LIBRARY: "1"$/m, "CI must not skip the chart library steps");
 });
 
 test("builds both pairing states, with the AI trading gates following them, on every run of the production build", () => {
