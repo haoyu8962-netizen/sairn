@@ -1172,9 +1172,41 @@ html.js:not(.js-loaded) [data-panel-heading],
 			letter-spacing: var(--tracking-display);
 		}
 	}
+	/* The heading of the related links: outside .learn-body, tracked like its H2s. */
+	.learn-related-title {
+		letter-spacing: var(--tracking-display);
+	}
 	.learn-body {
 		font-size: var(--text-base);
 		line-height: 1.625;
+	}
+	/* The key points sit in a <section>, out of reach of `.prose-body > * + *`. */
+	.learn-body [data-key-points] > ul {
+		margin-top: 0.75em;
+	}
+	.learn-body li + li {
+		margin-top: 0.375em;
+	}
+	/* H3s (the steps of a guide, each question of the FAQ) are as large as the body text: they stand out by belonging
+	   to the paragraph under them. */
+	.learn-body h3 {
+		margin-top: 2em;
+	}
+	.learn-body h3 + * {
+		margin-top: 0.5em;
+	}
+	/* Small print, both a paragraph that is one *…* run: the caption right under an image, and the closing note. */
+	.learn-body p:has(> img:only-child) + p:has(> em:only-child),
+	.learn-body > p:last-child:has(> em:only-child) {
+		font-size: var(--text-sm);
+		line-height: 1.6;
+		color: var(--text-muted);
+	}
+	.learn-body p:has(> img:only-child) + p:has(> em:only-child) {
+		margin-top: 0.75em;
+	}
+	.learn-body > p:last-child:has(> em:only-child) {
+		margin-top: 2em;
 	}
 	.learn-page:is(:lang(zh-Hans), :lang(zh-Hant), :lang(ja), :lang(ko), :lang(ar), :lang(hi)) .learn-meta {
 		font-size: var(--text-xs);
@@ -1182,7 +1214,7 @@ html.js:not(.js-loaded) [data-panel-heading],
 		letter-spacing: normal;
 		text-transform: none;
 	}
-	.learn-page:is(:lang(zh-Hans), :lang(zh-Hant), :lang(ja), :lang(ko), :lang(ar), :lang(hi)) :is(.learn-title, .learn-body h2) {
+	.learn-page:is(:lang(zh-Hans), :lang(zh-Hant), :lang(ja), :lang(ko), :lang(ar), :lang(hi)) :is(.learn-title, .learn-related-title, .learn-body h2) {
 		letter-spacing: normal;
 	}
 	.learn-page:is(:lang(zh-Hans), :lang(zh-Hant), :lang(ja), :lang(ko)) .learn-body {
@@ -1190,6 +1222,20 @@ html.js:not(.js-loaded) [data-panel-heading],
 	}
 	.learn-page:is(:lang(zh-Hans), :lang(zh-Hant), :lang(ja), :lang(ko)) :where(p, li, dd, figcaption, blockquote) {
 		text-wrap-style: auto;
+	}
+	/* Their fonts have no italic: the browser slants the upright characters, which reads badly over a whole caption. */
+	.learn-page:is(:lang(zh-Hans), :lang(zh-Hant), :lang(ja), :lang(ko)) .learn-body em {
+		font-style: normal;
+	}
+	/* `balance` breaks between any two Han characters, inside a word too. Chinese section headings, and the runs of a
+	   title cut by titleParts() (title.ts), break at punctuation and spaces instead, or anywhere when no such run fits.
+	   The query keeps this from WebKit, whose keep-all breaks at spaces only, not after a full-width mark: there it
+	   wraps worse than `balance` alone. */
+	@supports (word-break: auto-phrase) {
+		.learn-page:is(:lang(zh-Hans), :lang(zh-Hant)) :is(.learn-title > span, .learn-body :is(h2, h3)) {
+			word-break: keep-all;
+			overflow-wrap: anywhere;
+		}
 	}
 
 	/* Tables of an article's body, each in the scroll container transformHtml() writes (markdown.ts wrapTables()):
@@ -1227,11 +1273,20 @@ html.js:not(.js-loaded) [data-panel-heading],
 			min-width: 5em;
 			padding: 0.5em 0.625em;
 		}
+		/* Four Han characters, the usual row name, on one line in WebKit too: its automatic layout gave a first column of
+		   5em, which left one of the four alone on a second line. 5.5em and three of 5em still fit the 335px column. */
+		.learn-body :is(th, td):first-child {
+			min-width: 5.5em;
+		}
 	}
 	.learn-body th {
 		background: var(--bg-sunken);
 		color: var(--text-strong);
 		font-weight: 500;
+	}
+	/* There --bg-sunken is black, darker than the page. */
+	:root[data-theme="dark"] .learn-body th {
+		background: var(--bg-raised);
 	}
 	.learn-body thead th {
 		border-bottom-color: var(--stroke-strong);

@@ -369,21 +369,23 @@ const TABLE_OR_HEADING = /<h[2-6]\s[^>]*?\bid="([^"]*)"[^>]*>|<table>[\s\S]*?<\/
 
 /**
  * Puts every table in a container that scrolls sideways when the table is wider than the column, reachable from the
- * keyboard (tabindex) and, for the first table after a heading, a region named by that heading; a second table under
- * the same heading is no region, since two regions of one name are two landmarks a reader cannot tell apart. A cell's
- * alignment becomes `data-align` (global.css aligns it), because the page's content security policy allows no inline
- * style.
+ * keyboard (tabindex) and named by the heading before it: the first table after a heading is a region, a later one
+ * under the same heading a group, since two regions of one name are two landmarks a reader cannot tell apart and a
+ * group is no landmark. A cell's alignment becomes `data-align` (global.css aligns it), because the page's content
+ * security policy allows no inline style.
  */
 export function wrapTables(html: string): string {
 	let heading: string | null = null;
+	let role = "region";
 	return html.replace(TABLE_OR_HEADING, (whole, id: string | undefined) => {
 		if (id !== undefined) {
 			heading = id;
+			role = "region";
 			return whole;
 		}
-		const region = heading === null ? "" : ` role="region" aria-labelledby="${heading}"`;
-		heading = null;
-		return `<div class="table-scroll" tabindex="0"${region}>${whole.replace(CELL_ALIGNMENT, '<$1 data-align="$2">')}</div>`;
+		const name = heading === null ? "" : ` role="${role}" aria-labelledby="${heading}"`;
+		role = "group";
+		return `<div class="table-scroll" tabindex="0"${name}>${whole.replace(CELL_ALIGNMENT, '<$1 data-align="$2">')}</div>`;
 	});
 }
 

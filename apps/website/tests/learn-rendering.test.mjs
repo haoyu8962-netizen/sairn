@@ -17,6 +17,7 @@ import { keyPointParts, keyPointProblems, keyPointText } from "../src/lib/learn/
 import { applyAnchors, checkFinalIds, transformHtml, wrapTables } from "../src/lib/learn/markdown.ts";
 import { buildContentReport, ContentError } from "../src/lib/learn/pages.ts";
 import { factsSchema, learnSchema } from "../src/lib/learn/schema.ts";
+import { titleParts } from "../src/lib/learn/title.ts";
 import { TEMPLATE_IDS } from "./learn-template-sources.mjs";
 
 const WEBSITE_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
@@ -280,12 +281,27 @@ test("tables: each in a focusable scroll container named by the heading before i
 	assert.equal((wrapped.match(/<\/table><\/div>/g) ?? []).length, 2);
 	const { rest } = transformHtml(html, () => ({ text: "", html: "" }));
 	assert.equal((rest.match(/class="table-scroll"/g) ?? []).length, 2, "the build's transform wraps them");
-	// Two tables under one heading: only the first is a region, so no two regions share a name.
+	// Two tables under one heading: the second is a group, named too but no landmark, so no two regions share a name.
 	const twice = wrapTables('<h2 id="fees">Fees</h2>\n<table><tbody><tr><td>a</td></tr></tbody></table>\n<p>Then.</p>\n<table><tbody><tr><td>b</td></tr></tbody></table>\n<h3 id="more">More</h3>\n<table><tbody><tr><td>c</td></tr></tbody></table>');
 	assert.deepEqual(
 		[...twice.matchAll(/<div class="table-scroll"([^>]*)>/g)].map((match) => match[1]),
-		[' tabindex="0" role="region" aria-labelledby="fees"', ' tabindex="0"', ' tabindex="0" role="region" aria-labelledby="more"'],
+		[' tabindex="0" role="region" aria-labelledby="fees"', ' tabindex="0" role="group" aria-labelledby="fees"', ' tabindex="0" role="region" aria-labelledby="more"'],
 	);
+});
+
+test("title: a question and its short tail are two runs, any other title is one; joined they are the title", () => {
+	for (const [title, parts] of [
+		["Solana 和以太坊有什么区别？一张表看懂", ["Solana 和以太坊有什么区别？", "一张表看懂"]],
+		["如何购买 Solana（SOL）？新手 4 步教程", ["如何购买 Solana（SOL）？", "新手 4 步教程"]],
+		["SOL 是什么币？Solana 的用途、总量和风险讲清楚", ["SOL 是什么币？Solana 的用途、总量和风险讲清楚"]],
+		["USDC 会跌破 1 美元吗？", ["USDC 会跌破 1 美元吗？"]],
+		["是什么？怎么买？四步", ["是什么？怎么买？", "四步"]],
+		["What is a perpetual? A guide", ["What is a perpetual? A guide"]],
+		["标记价格", ["标记价格"]],
+	]) {
+		assert.deepEqual(titleParts(title), parts, title);
+		assert.equal(titleParts(title).join(""), title);
+	}
 });
 
 async function checkDraft(files, publicDirectory) {

@@ -16,7 +16,9 @@ changes, not evidence that a build has been deployed or accepted on real devices
   line height, the breadcrumb and date line drop capitals and letter spacing in Chinese, Japanese, Korean, Arabic and
   Hindi, and so do the title and section headings their negative letter spacing; the title is smaller on phones. Body
   images carry their size, load lazily after the first, and fail the build when the file is missing or its name
-  differs in letter case. A heading id no longer contains the name of a value token. Quotes, lists and the skip link
+  differs in letter case. A caption under an image and the closing note are small print, upright in Chinese, Japanese
+  and Korean; a Chinese title breaks after its question, and Chinese section headings break at punctuation in browsers
+  that support it. A heading id no longer contains the name of a value token. Quotes, lists and the skip link
   sit on the reading side in right-to-left languages, and long German footer links no longer widen the page at 320px.
 - The copy button of API wallet addresses no longer keeps showing Copied after the address beside it changes.
 - Portfolio performance chart: axis labels no longer round $2.5M and $7.5M to $3M and $8M, the Account Value

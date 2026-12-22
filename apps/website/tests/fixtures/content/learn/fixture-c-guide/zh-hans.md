@@ -1,7 +1,7 @@
 ---
 id: fixture-c-guide
 locale: zh-Hans
-title: "{{value:brand.name}} 怎样显示交易费用"
+title: "{{value:brand.name}} 怎样显示交易费用？一张表看懂"
 description: "夹具文章：终端怎样显示基础吃单费率。"
 keyPoints:
   - 基础吃单费率来自**费用配置**。
@@ -34,6 +34,8 @@ nativeReviewed: false
 
 ![订单摘要里预估手续费所在的位置](/learn-images/fixture-c-fee-breakdown.png)
 
+*图：订单摘要里预估手续费的位置，提交订单之前和之后各显示一次。*
+
 ## 标记价格怎样使用 {#mark-price}
 
 标记价格决定未实现盈亏。
@@ -47,3 +49,5 @@ nativeReviewed: false
 ### 每个市场的费率都一样吗？
 
 不一样。HIP-3 市场可以调整费用，下单前请看订单摘要。
+
+*本文只作测试夹具。*

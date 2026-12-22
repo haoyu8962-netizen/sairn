@@ -6,6 +6,7 @@ import LearnBreadcrumbs from "./LearnBreadcrumbs.astro";
 import LearnDateLine from "./LearnDateLine.astro";
 import LearnRelatedLinks from "./LearnRelatedLinks.astro";
 import LearnReadingFooter from "./LearnReadingFooter.astro";
+import { titleParts } from "@/lib/learn/title";
 import type { PageView } from "@/lib/learn/view";
 
 interface Props {
@@ -15,6 +16,7 @@ interface Props {
 }
 
 const { view, jsonLd, kind } = Astro.props;
+const titleRuns = titleParts(view.title);
 // Nav takes the page type for the header's terminal campaign (`<locale>_learn`, `<locale>_glossary`, contract §12)
 // from work package B's second step on; until then the attribute is ignored.
 ---
@@ -34,7 +36,7 @@ const { view, jsonLd, kind } = Astro.props;
 	<main id="main">
 		<article lang={view.lang} data-page-kind={kind} class="learn-page mx-auto w-full max-w-2xl px-5 sm:px-6 pt-8 pb-20 sm:pt-12 md:pt-24 md:pb-28">
 			<LearnBreadcrumbs label={view.breadcrumbs.label} crumbs={view.breadcrumbs.crumbs} />
-			<h1 class="learn-title mt-5 md:mt-8 font-medium">{view.title}</h1>
+			<h1 class="learn-title mt-5 md:mt-8 font-medium">{titleRuns.length > 1 ? titleRuns.map((run) => <span class="inline-block">{run}</span>) : view.title}</h1>
 			<LearnDateLine published={view.published} updated={view.updated} />
 			<div class="prose-body learn-body mt-6 md:mt-8 text-fg-weak">
 				<p data-lead set:html={view.leadHtml} />

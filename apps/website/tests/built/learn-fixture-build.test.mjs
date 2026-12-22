@@ -865,7 +865,17 @@ function measureRendering() {
 	const body = document.querySelector(".learn-body");
 	const px = (element, property) => Number.parseFloat(getComputedStyle(element)[property]);
 	const cells = [...document.querySelectorAll(".learn-body :is(th, td)")];
-	const copy = [...document.querySelectorAll(".learn-body :is(p, li)")];
+	// Small print, checked on its own below: a paragraph that is one *…* run, under an image or at the end.
+	const smallPrint = [...document.querySelectorAll(".learn-body p:has(> img:only-child) + p:has(> em:only-child), .learn-body > p:last-child:has(> em:only-child)")];
+	const copy = [...document.querySelectorAll(".learn-body :is(p, li)")].filter((element) => !smallPrint.includes(element));
+	const keyPoints = document.querySelector("[data-key-points]");
+	const title = document.querySelector(".learn-title");
+	/** The lines a run of text takes, by the tops of its client rects. */
+	const lines = (element) => {
+		const range = document.createRange();
+		range.selectNodeContents(element);
+		return new Set([...range.getClientRects()].map((rect) => Math.round(rect.top))).size;
+	};
 	const spacing = (element) => {
 		const value = getComputedStyle(element).letterSpacing;
 		return value === "normal" ? 0 : Number.parseFloat(value);
@@ -881,7 +891,11 @@ function measureRendering() {
 			return `${style.textWrapStyle ?? ""} ${style.textWrap ?? ""}`.includes("pretty");
 		}).length,
 		meta: [...document.querySelectorAll(".learn-meta")].map((element) => ({ transform: getComputedStyle(element).textTransform, spacing: spacing(element) })),
-		headingSpacings: [...document.querySelectorAll(".learn-title, .learn-body h2")].map(spacing),
+		headingSpacings: [...document.querySelectorAll(".learn-title, .learn-related-title, .learn-body h2")].map(spacing),
+		titleRuns: title === null ? [] : [...title.children].map((run) => ({ text: run.textContent, lines: lines(run) })),
+		keyPointsGap: keyPoints === null ? null : keyPoints.querySelector("ul").getBoundingClientRect().top - keyPoints.querySelector("h2").getBoundingClientRect().bottom,
+		italics: [...document.querySelectorAll(".learn-body em")].filter((element) => getComputedStyle(element).fontStyle !== "normal").length,
+		smallPrint: smallPrint.map((element) => ({ text: element.textContent, size: px(element, "fontSize"), muted: getComputedStyle(element).color !== getComputedStyle(body).color })),
 		tables: [...document.querySelectorAll("main table")].map((table) => {
 			const scroller = table.closest(".table-scroll");
 			return {
@@ -893,6 +907,7 @@ function measureRendering() {
 			};
 		}),
 		unpaddedCells: cells.filter((cell) => ["paddingTop", "paddingRight", "paddingBottom", "paddingLeft"].some((side) => !(px(cell, side) > 0))).length,
+		narrowestFirstCell: cells.length === 0 ? null : Math.min(...cells.filter((cell) => cell.cellIndex === 0).map((cell) => cell.getBoundingClientRect().width)),
 		narrowestCell: cells.length === 0 ? null : Math.min(...cells.map((cell) => cell.getBoundingClientRect().width)),
 		cellFontSize: cells.length === 0 ? null : px(cells[0], "fontSize"),
 		literalBold: document.body.innerText.includes("**"),
@@ -935,6 +950,7 @@ async function renderingPass(engine) {
 						assert.ok(table.inScroller, `${where}: a table outside a focusable scroll container`);
 						assert.ok(table.scrollerFits, `${where}: a table's scroll container is wider than the page`);
 					}
+					assert.ok(seen.keyPointsGap === null || seen.keyPointsGap >= 8, `${where}: the key points start ${seen.keyPointsGap}px under their heading`);
 					assert.equal(seen.unpaddedCells, 0, `${where}: table cells without padding`);
 					assert.ok(seen.tables.every((table) => table.hint), `${where}: a table's scroll container has no edge shade`);
 					if (CJK.test(seen.lang ?? "")) {
@@ -942,6 +958,7 @@ async function renderingPass(engine) {
 						assert.ok(seen.lineHeightRatios.every((ratio) => ratio >= 1.7), `${where}: line heights ${seen.lineHeightRatios.map((ratio) => ratio.toFixed(2)).join(", ")}`);
 						assert.ok(seen.meta.length > 0 && seen.meta.every((meta) => meta.transform === "none" && meta.spacing === 0), `${where}: meta lines ${JSON.stringify(seen.meta)}`);
 						assert.ok(seen.headingSpacings.every((value) => value === 0), `${where}: title and section headings tracked ${seen.headingSpacings.join(", ")}`);
+						assert.equal(seen.italics, 0, `${where}: Chinese, Japanese or Korean copy set in a slanted face`);
 					}
 					assert.equal(seen.literalBold, false, `${where}: "**" shows as text`);
 					for (const image of seen.images) {
@@ -957,6 +974,16 @@ async function renderingPass(engine) {
 						// is in the list because a 400px breakpoint once let the table scroll again between 400 and 414px.
 						if (width >= 375) assert.ok(seen.tables.every((table) => !table.scrolls), `${where}: the four-column table scrolls`);
 						assert.ok(seen.narrowestCell >= 5 * seen.cellFontSize, `${where}: a column squeezed to ${seen.narrowestCell}px`);
+						assert.ok(seen.narrowestFirstCell >= 5.5 * seen.cellFontSize, `${where}: the row names squeezed to ${seen.narrowestFirstCell}px`);
+						assert.deepEqual(
+							seen.smallPrint.map(({ text, size, muted }) => [text.slice(0, 2), size, muted]),
+							[["图：", 14, true], ["本文", 14, true]],
+							`${where}: the image's caption and the closing note are small print`,
+						);
+						// The question and the tail of the title are runs of their own; from 375px each is one line, so neither breaks inside
+						// a word (`text-wrap-style: balance` does not know Chinese words).
+						assert.deepEqual(seen.titleRuns.map((run) => run.text), [`${BRAND_NAME} 怎样显示交易费用？`, "一张表看懂"]);
+						if (width >= 375) assert.ok(seen.titleRuns.every((run) => run.lines === 1), `${where}: title runs ${JSON.stringify(seen.titleRuns)}`);
 						assert.ok(seen.strongKeyPoints >= 1, `${where}: a key point in bold`);
 						assert.deepEqual(
 							seen.images.map(({ src, width, height, loading, decoding }) => [src, width, height, loading, decoding]),

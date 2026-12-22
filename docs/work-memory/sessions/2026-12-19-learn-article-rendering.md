@@ -7,7 +7,7 @@
   "kind": "task",
   "status": "recorded",
   "topics": ["static-hosting"],
-  "summary": "按 2026-12-18 渲染审计修了学习文章和术语页的 8 处渲染问题（表格、要点加粗、16px 正文、中日韩的元信息行和标题、正文图片尺寸、标题 id 里的取数标记、RTL 逻辑属性），并在 test:dist 里加了夹具构建上的浏览器验收（Chromium 必跑，装了 WebKit 才跑 WebKit）。德语页脚在 320px 溢出，顺带修了。核验后第二轮：页脚只对德语断词，窄屏表格放得下四列并加滑动提示，中日韩和阿拉伯语、印地语的 H2 与元信息行去掉字距，要点里 ** 切开取数标记时两边一致报错，图片文件名按大小写比对、第一张不延迟加载，验收加到 5 个宽度并按计算样式查中日韩排版。2026-12-22 变基到新的 origin/main，并按页面类型选风险句：文章可写 riskSentence: spot，印十种语言新增的「价格波动、可能损失投入的全部资金」一句，不写就是原来的永续合约风险句，术语和市场页不变。购买页的截图要在研究仓库重截。",
+  "summary": "按 2026-12-18 渲染审计修了学习文章和术语页的 8 处渲染问题（表格、要点加粗、16px 正文、中日韩的元信息行和标题、正文图片尺寸、标题 id 里的取数标记、RTL 逻辑属性），并在 test:dist 里加了夹具构建上的浏览器验收（Chromium 必跑，装了 WebKit 才跑 WebKit）。德语页脚在 320px 溢出，顺带修了。核验后第二轮：页脚只对德语断词，窄屏表格放得下四列并加滑动提示，中日韩和阿拉伯语、印地语的 H2 与元信息行去掉字距，要点里 ** 切开取数标记时两边一致报错，图片文件名按大小写比对、第一张不延迟加载，验收加到 5 个宽度并按计算样式查中日韩排版。2026-12-22 变基到新的 origin/main，并按页面类型选风险句：文章可写 riskSentence: spot，印十种语言新增的「价格波动、可能损失投入的全部资金」一句，不写就是原来的永续合约风险句，术语和市场页不变。同一天按十篇中文稿的试建页再改一轮版面：标题在「？」后换行，图注和结尾附注小一号且中日韩不斜体，要点和小标题的间距，窄屏第一列放得下四个字，同一小标题下的第二张表也有名字。",
   "thread": null,
   "baseCommit": "aa7c44c9a",
   "commits": [],
@@ -21,6 +21,9 @@
     { "path": "apps/website/docs/content-format.md" },
     { "path": "apps/website/src/components/Footer.astro" },
     { "path": "apps/website/src/lib/learn/risk-sentence.ts" },
+    { "path": "apps/website/src/lib/learn/title.ts" },
+    { "path": "apps/website/src/components/LearnContentPage.astro" },
+    { "path": "apps/website/src/components/LearnRelatedLinks.astro" },
     { "path": "apps/website/tests/learn-risk-sentence.test.mjs" }
   ],
   "supersedes": []
@@ -66,6 +69,17 @@
 - **检查器**：`riskSentence` 只加进文章的字段表（`LEARN_KEYS`），术语写了照旧报未知字段；别的值报 `front-matter`。未知字段的提示改成「dates and the risk level are not front matter」。`risk-sentence.ts` 加进 `C_SOURCES`，算进 `rulesVersion`。
 - **译文**：十份 `common` 词典加 `risk.spotSentence`。英文「Crypto prices are volatile; you can lose all of the money you put in.」，简体「加密资产价格波动大；你可能损失投入的全部资金。」，繁体同义；日语沿用原句两句的写法；韩语照原句用「-며,」连成一句（「암호화폐 가격은 변동성이 크며, 투입한 자금 전부를 잃을 수 있습니다.」）；法语分号前照文件现有写法用普通空格；阿拉伯语用 `؛`。对过官网文案规则第 9 节：不写 invest（R2），不写杠杆倍数（R5），没有收益承诺（R12）；检查器 `--type ui` 跑十份词典没有问题，词典句子检查（`SENTENCE_KEYS`，加了 `risk.spotSentence`）每种语言都过。检查器里没有固定风险句的白名单。这些译文和其余九种语言的 `common` 一样是临时的，没经过母语核对。
 - **测试**：新单元测试 `tests/learn-risk-sentence.test.mjs`（取值和键、schema 收两种值和省略、拒绝别的值和术语上的字段、各语言不同时构建失败（变旧的译文也算）、检查器的 `front-matter` 和 `translation`（当前和变旧的译文都比）、十份词典的现货句不含本语言的杠杆和保证金字样）。夹具 `fixture-c-guide` 的四种语言（en、de、ja、zh-hans）写了 `riskSentence: spot`；`learn-fixture-build.test.mjs` 查每篇文章和术语印对的那一句、不印另一句，单列一条查这四页印现货句、`fixture-c-other`、`fixture-c-critical-change` 和术语印永续合约句；另加两份弄坏的夹具：`riskSentence: margin` 和德语文件漏写，都必须构建失败。
+
+## 第五轮：十篇中文稿试建页上看到的版面问题（2026-12-22）
+
+研究仓库的十篇简体中文稿转成官网格式后试建，三份逐页检查（手机 375、桌面 1280，Chromium 和 WebKit）提的问题里，属于文章模板的在这里改，属于稿子、图表和转换脚本的在研究仓库改。
+
+- **标题换行**：`text-wrap-style: balance` 会从汉语词中间断开（「有什 | 么区别」）。`src/lib/learn/title.ts` 的 `titleParts()` 把「问句？短尾巴」（尾巴不超过 10 个字）分成两段 `inline-block`，放不下一行时在「？」后面换行；尾巴更长的标题不分，分了手机上要三行。中文 H2、H3 用 `word-break: keep-all` 在标点和空格处换行，只对支持 `auto-phrase` 的浏览器生效：WebKit 的 `keep-all` 只在空格处断，全角标点后面不断，实测比单用 `balance` 更差，所以 WebKit 照旧，偶尔还会从词中间断。
+- **图注和附注**：图片下面紧跟的整段 `*……*`、正文最后一段 `*……*` 印成 14px 浅色；中日韩不用斜体（字体没有斜体字形，浏览器硬拉斜）。
+- **间距**：要点标题和列表之间原来是 0（列表在 `<section>` 里，`.prose-body > * + *` 管不到）；列表项之间、H3 上下重新给了间距。「相关内容」标题的负字距也在中日韩、阿拉伯语、印地语去掉。
+- **表格**：窄屏第一列至少 5.5em，四个汉字的项目名在 WebKit 里也不折行；同一小标题下的第二张表原来能用键盘聚焦却没有名字，改成 `role="group"` 加同一个 `aria-labelledby`（`group` 不是地标，不会出现两个同名区域）。深色主题的表头底色改用 `--bg-raised`，原来比页面还黑。
+- **没改的**：面包屑最后一项截成一行是第一轮定的；深色主题下白底图表看得清，不动；对比文章的表格在手机上仍不在第一屏，要改模板里「要点」和正文的先后，由负责人定；空的左上角表头 `<th></th>` 没有处理。
+- **验收**：`fixture-c-guide` 的简体中文文件加了图注、结尾附注和「问句？短尾巴」的标题；渲染验收加查标题分段、要点间距、图注和附注的字号、中日韩没有斜体、窄屏第一列宽度、「相关内容」标题的字距。
 
 ## 验证与限制
 
