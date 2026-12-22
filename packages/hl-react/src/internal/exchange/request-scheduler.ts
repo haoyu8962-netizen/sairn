@@ -245,9 +245,16 @@ export function assertExchangeSlotReadyToSend(slot: ExchangeSigningDeadlineSlot)
 	if (isGenerationSuperseded(slot.current?.generation)) throw new ExchangeRequestInvalidatedError("after-signature");
 }
 
-/** The SDK wraps a wallet error in `AbstractWalletError`; a signer guard error is surfaced as itself. */
+/**
+ * The SDK wraps a failure of the signer, the address read or the chain-id read in `AbstractWalletError`, all
+ * before the transport is called; a signer guard error is surfaced from that one wrapper. Any other outer error
+ * is thrown as it is, including a transport error whose cause is an abort reason (the request may have been sent)
+ * and an `ExchangeRequestInvalidatedError` whose cause is another one (ADR 0058 decision 4). The wrapper is matched
+ * by name because the terminal and hl-react resolve separate copies of the SDK.
+ */
 export function unwrapExchangeSignerGuardError(error: unknown): never {
 	throw error instanceof Error &&
+		error.name === "AbstractWalletError" &&
 		(error.cause instanceof ExchangeActionDeadlineError || error.cause instanceof ExchangeRequestInvalidatedError)
 		? error.cause
 		: error;

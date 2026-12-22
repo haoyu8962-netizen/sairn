@@ -19,6 +19,11 @@ changes, not evidence that a build has been deployed or accepted on real devices
   their latest value, as on the Vault chart, and the zero line is fainter.
 - Automatic USDC deposits from email wallets no longer stop after one failed balance read, browser lock or
   authorization check. They now retry after 30, 60 and 120 seconds, then every 240 seconds, without a page refresh.
+- Vault and Staking actions that the wallet fails to sign (for example a timeout or a disconnect) now say that the
+  wallet could not sign the request and can be tried again at once; they no longer wait for a history check and then
+  block later Vault and Staking actions until the record is cleared. A wallet rejection is still reported as a
+  rejection. A Staking signature that does not match the account, or cannot be read, now names that mismatch as the
+  reason.
 - Vault deposits and withdrawals whose signature does not match the account are reported as not submitted and no
   longer block later Vault and Staking actions. A gateway error is no longer shown as a wallet rejection: the
   transfer stays pending until it is checked against the account history.

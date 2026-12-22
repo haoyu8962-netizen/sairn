@@ -9,7 +9,8 @@ import type { Root } from "react-dom/client";
 import { UserRejectedRequestError } from "viem";
 import { privateKeyToAccount } from "viem/accounts";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { exchangeActionFailure } from "@/lib/errors/action-error";
+import { describeActionFailure, exchangeActionFailure } from "@/lib/errors/action-error";
+import { getNumberFormatters } from "@/lib/format";
 import { toHyperliquidWallet } from "../../../../../../packages/hl-react/src/wallet";
 import {
 	type CreateFundsActionReferenceInput,
@@ -836,6 +837,7 @@ describe("useStakingActions orchestration", () => {
 		expect(mocks.historyReads).toBe(sdk.historyReadsAtSigning);
 		expect(current().active?.state).toEqual({ stage: "done", result: "apiError" });
 		expect(current().active?.errorMessage).toBe("preflightFailed");
+		expect(current().active?.failure).toMatchObject({ kind: "action-error", code: "wallet-mismatch" });
 		expect(findPendingFundsAction("Mainnet", OWNER)).toBeNull();
 		expect(current().hasPendingMarker).toBe(false);
 	});
@@ -852,6 +854,73 @@ describe("useStakingActions orchestration", () => {
 		expect(current().active?.errorMessage).toBe("rejected");
 		expect(findPendingFundsAction("Mainnet", OWNER)).toBeNull();
 		expect(current().hasPendingMarker).toBe(false);
+	});
+
+	it.each([
+		["times out", new Error("Embedded wallet iframe timed out")],
+		[
+			"fails with an RPC error named like a transport error",
+			Object.assign(new Error("HTTP request failed."), { name: "HttpRequestError" }),
+		],
+	])("releases the marker without reconciling when the wallet %s while signing", async (_label, walletError) => {
+		const sdk = await submitThroughSdk(async () => {
+			throw walletError;
+		});
+
+		expect(sdk.walletClient.signTypedData).toHaveBeenCalledOnce();
+		expect(sdk.request).not.toHaveBeenCalled();
+		expect(mocks.historyReads).toBe(sdk.historyReadsAtSigning);
+		const session = current().active;
+		expect(session).toMatchObject({
+			state: { stage: "done", result: "apiError" },
+			errorMessage: "preflightFailed",
+			failure: { kind: "action-error", code: "signing-failed" },
+		});
+		const notice = getStakingActionFailureNotice("apiError", session?.errorMessage, session?.failure ?? null);
+		expect(i18n._(notice.title)).toBe("Request not submitted");
+		expect(describeActionFailure(notice.description, (descriptor) => i18n._(descriptor), getNumberFormatters())).toBe(
+			"The wallet could not sign the request. Try again.",
+		);
+		expect(findPendingFundsAction("Mainnet", OWNER)).toBeNull();
+		expect(current().hasPendingMarker).toBe(false);
+
+		act(() => current().retry());
+		expect(current().active?.state.stage).toBe("review");
+	});
+
+	it("keeps the marker and reconciles when a plain error ends the request past the SDK boundary", async () => {
+		mocks.methods.cDeposit.mockRejectedValueOnce(new Error("Failed to acquire the Hyperliquid nonce lock"));
+		vi.useFakeTimers();
+		act(() => current().review(cDeposit()));
+		let submission!: Promise<void>;
+		act(() => {
+			submission = current().submit();
+		});
+		await act(async () => {
+			await vi.runAllTimersAsync();
+			await submission;
+		});
+
+		expect(mocks.historyReads).toBeGreaterThan(0);
+		expect(current().active).toMatchObject({
+			state: { stage: "done", result: "unknown" },
+			errorMessage: "statusUnknown",
+		});
+		expect(findPendingFundsAction("Mainnet", OWNER)).not.toBeNull();
+		expect(current().hasPendingMarker).toBe(true);
+	});
+
+	it("keeps the eligibility text for a request stopped before the SDK boundary", async () => {
+		mocks.legalRefetch.mockResolvedValueOnce({ data: undefined, error: new Error("legal status unavailable") });
+		await reviewAndSubmit();
+
+		const session = current().active;
+		expect(session).toMatchObject({ errorMessage: "preflightFailed", failure: null });
+		const notice = getStakingActionFailureNotice("apiError", session?.errorMessage, session?.failure ?? null);
+		expect(i18n._(notice.title)).toBe("Request not submitted");
+		expect(describeActionFailure(notice.description, (descriptor) => i18n._(descriptor), getNumberFormatters())).toBe(
+			"Fresh eligibility or account data could not be verified. Review and try again.",
+		);
 	});
 
 	it.each([

@@ -265,6 +265,53 @@ describe("staking action safety", () => {
 		});
 	});
 
+	describe("a signer failure the SDK raised before sending (2026-12-17)", () => {
+		function signingFailure(cause?: unknown) {
+			return new AbstractWalletError("Failed to sign the typed data using the wallet", cause ? { cause } : undefined);
+		}
+
+		it.each([
+			["a timeout", new Error("Timed out")],
+			["an EIP-1193 disconnect", Object.assign(new Error("Disconnected"), { code: 4900 })],
+			[
+				"a Privy error",
+				Object.assign(new Error("Request timed out"), { name: "PrivyClientError", type: "client_request_timeout" }),
+			],
+			["no cause (malformed signature)", undefined],
+		])("releases the marker without reconciling for %s", (_label, cause) => {
+			const error = signingFailure(cause);
+			expect(classifyStakingActionError(error, true)).toBe("preflight");
+			expect(decideStakingActionError(error, true)).toEqual({
+				result: "apiError",
+				clearMarker: true,
+				reconcile: false,
+			});
+		});
+
+		it("keeps a wallet rejection a rejection", () => {
+			expect(classifyStakingActionError(signingFailure(Object.assign(new Error("denied"), { code: 4001 })), true)).toBe(
+				"rejected",
+			);
+		});
+
+		it("keeps the marker when the wrapper is not the outer error", () => {
+			const wrapper = signingFailure(new Error("Timed out"));
+			for (const error of [
+				new Error("request failed", { cause: wrapper }),
+				new HttpRequestError({ cause: wrapper }),
+				new HttpRequestError({ detail: "AbstractWalletError: User rejected the request" }),
+				new Error("Failed to acquire the Hyperliquid nonce lock"),
+			]) {
+				expect(classifyStakingActionError(error, true), error.message).toBe("unknown");
+				expect(decideStakingActionError(error, true), error.message).toEqual({
+					result: "unknown",
+					clearMarker: false,
+					reconcile: true,
+				});
+			}
+		});
+	});
+
 	it("maps all four reviewed operations to the exact pinned SDK fields", () => {
 		expect(buildStakingExchangeParameters(submission("cDeposit"))).toEqual({
 			method: "cDeposit",

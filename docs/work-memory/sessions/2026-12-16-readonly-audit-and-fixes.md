@@ -126,4 +126,5 @@ Claude Code 会话，任务标识未取得（`thread: null`）。审计在 `a9b3
 - 共有缺口未处理：签名器非拒签类失败（例如内嵌钱包 iframe 超时）在金库与质押都仍按结果未知处理并保留标记。
 - `unwrapExchangeSignerGuardError` 对任何外层错误都解包，目前没有可达路径；若以后给交易请求传 abort signal，需要先把它限定为 `AbstractWalletError`。
 - [12-03 的质押记录](2026-12-03-staking-mismatch-marker-release.md)后续里「Vault 可能有同类问题，未复现」已由 #102 复现并修复。
+- **2026-12-17 更正。** 上面三条（官网输入检查的漏检、签名器非拒签失败、`unwrapExchangeSignerGuardError`）已在[后续任务](2026-12-17-signer-failure-and-ci-contract-gaps.md)处理。其中「目前没有可达路径」不准确：邮箱 owner 签名后复核失败时会被误拆，只影响 `phase` 标签，不影响发送状态的判断。
 - 本记录不替代任何记录。

@@ -360,6 +360,19 @@ export function isWalletAccountMismatchError(error: unknown): boolean {
 	return hasErrorName(error, "WalletAccountMismatchError");
 }
 
+/**
+ * The SDK itself reported a failure of the signer, the wallet address read or the chain-id read
+ * (`AbstractWalletError`), so the request was never handed to the transport. Only the outer name is read: a
+ * transport error can carry this wrapper as its cause, and `unwrapExchangeSignerGuardError` never lifts it out of
+ * another error. Rests on three premises (ADR 0058 decision 4, 2026-12-17 addendum): the pinned SDK signs before it
+ * sends and does not retry (`_shell.js`); no transport in our stack throws this error; no signer contacts the
+ * exchange inside `signTypedData`. Kept apart from `isExchangeRequestStoppedBeforeSending`, which means stopped by
+ * our own guards.
+ */
+export function isExchangeSignerFailureBeforeSending(error: unknown): boolean {
+	return isRecord(error) && error.name === "AbstractWalletError";
+}
+
 const HANDED_TO_TRANSPORT_ERROR_NAMES = new Set([
 	"TransportError",
 	"HttpRequestError",
@@ -539,7 +552,8 @@ function isExchangeErrorEntry(value: unknown): value is ExchangeErrorEntry {
  * just before the signature is returned; keep their reason instead of a generic signing failure.
  */
 function getWalletSigningFailure(cause: unknown): ActionFailure {
-	if (isRecord(cause) && cause.name !== "AbstractWalletError") {
+	// A wallet RPC error can share the name of the SDK's transport error (viem); it never reached the exchange.
+	if (isRecord(cause) && cause.name !== "AbstractWalletError" && cause.name !== "HttpRequestError") {
 		const failure = classifyActionError(cause);
 		if (!isUnknownFailure(failure)) return failure;
 	}
