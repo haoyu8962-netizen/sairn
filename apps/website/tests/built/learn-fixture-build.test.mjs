@@ -734,6 +734,9 @@ test("directories omit the duplicate path and match their structured list; artic
 			const title = findAll(entry, byName("h3"))[0];
 			const href = findAll(title, byName("a"))[0].attrs.href;
 			const detail = page(href.slice(1) + "index.html");
+			// The card breaks its title where the article breaks its H1: after the question, not inside a word.
+			const runs = (element) => findAll(element, byName("span")).filter((span) => span.attrs.class === "inline-block").map(normalizedText);
+			assert.deepEqual(runs(title), runs(findAll(detail.document, byName("h1"))[0]), href);
 			assert.equal(normalizedText(findAll(entry, byName("p"))[0]), detail.jsonLd[0].description, href);
 			const date = findAll(entry, byName("time"))[0];
 			const published = findAll(detail.document, (element) => element.attrs["data-date"] === "published")[0];

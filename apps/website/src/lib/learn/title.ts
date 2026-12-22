@@ -1,4 +1,5 @@
-// Where the H1 (LearnContentPage.astro) and the Chinese section headings (view.ts) of an article may break.
+// Where the H1 of an article (LearnContentPage.astro), the same title on its card in the directory
+// (LearnCatalogPage.astro) and the Chinese section headings (view.ts) may break.
 // `text-wrap-style: balance` evens out line lengths and may break between any two Han characters, so
 // 「A 和 B 有什么区别？一张表看懂」 broke inside 什么 at 375 and 1280px.
 
