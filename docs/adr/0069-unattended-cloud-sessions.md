@@ -1,6 +1,6 @@
 # ADR 0069：无人值守的云端会话靠哪些护栏交回可信的 PR
 
-- 状态：代码已在分支 `chore/cloud-session-setup` 实施（2026-12-22），未合入 `main`。`main` 的必选检查要由运营方在 GitHub 上设置，设置之前第 1 点不生效。
+- 状态：已实施，经 PR #122 合入 `main`（`4e914d524`，2026-12-22）。同日按运营方要求在 GitHub 上把两项检查设为 `main` 的必选检查（只认 GitHub Actions 的结果，分支须最新，对话须解决，含管理员），并用规则集禁止移动和删除 `cloudfront-*` 标签。云端会话本身还没有实测。
 - 关联：[ADR 0054](0054-chart-library-outside-the-repository.md)、[ADR 0055](0055-single-main-branch-and-release-tags.md)、[ADR 0056](0056-no-external-requests-from-automation.md)；`scripts/check.sh`、`scripts/related-tests.mjs`、`.github/workflows/check.yml`、`.claude/settings.json`、`.claude/hooks/on-stop.sh`。
 
 ## 背景

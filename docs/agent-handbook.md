@@ -16,7 +16,7 @@
 - **语言**：回复一律用简体中文，标题、表格表头和总结也用中文。代码、路径、提交号、标识符、命令输出，以及作为讨论对象的英文界面文案保持原样。仓库文档沿用各文件原有的语言。
 - **只能由运营方本人做的事**：账号登录、输入密码或密钥、填写付款或银行卡信息、接受或拒绝法律条款、创建第三方账号、修改 AWS IAM 权限或账户计费设置。遇到这些步骤就停下来交给运营方。可以先准备好要粘贴的内容、给出操作路径，等运营方做完再核对结果。
 - **秘密**：不读取、不打印 `.env*` 的值、私钥、Agent 密钥、令牌和 AWS 账号 ID。需要核对时比较哈希，或在本地产物里 grep，只报告「一致」或「不一致」。
-- **需要先问的动作**：推送、开 PR、合并 PR、发布，改动 AWS、Cloudflare、Privy 或 GitHub 的设置，以及在 PR 上代替运营方留言。一次同意只对那一个动作有效。不要开启 GitHub auto-merge：`main` 的分支保护只要求经 PR，没有必选检查（2026-11-17 核对），auto-merge 可能不等 CI 跑完就合并。
+- **需要先问的动作**：推送、开 PR、合并 PR、发布，改动 AWS、Cloudflare、Privy 或 GitHub 的设置，以及在 PR 上代替运营方留言。一次同意只对那一个动作有效。不要开启 GitHub auto-merge：合并要运营方逐次点头。2026-12-22 起 `main` 要求经 PR、`Check (scripts/check.sh)` 与 `Other workflows passed` 通过、分支已包含最新 `main`、PR 上的对话全部解决，对管理员同样生效；`cloudfront-*` 标签不能移动或删除（规则集「Release tags stay put」）。因此同时开着几个 PR 时，每合并一个，其余的都要先合入 `main` 再等一轮检查。
 - **云端会话**（`CLAUDE_CODE_REMOTE=true`，在 claude.ai/code 或 `claude --cloud` 里无人值守地跑）：运营方的任务提示本身就是两件事的批准，推送会话自己的工作分支、从它开一个进 `main` 的 PR；合并、推 `main`、打标签、强推、发布、改设置都不在内（AGENTS.md「Operator collaboration」）。仓库的 Stop hook（`.claude/hooks/on-stop.sh`）在每轮结束时跑 `scripts/check.sh`，失败就把输出交回给会话，连续三次失败后放行并只提示运营方；云端克隆没有私有图表库，check.sh 会跳过依赖它的几步并列出来，由有令牌的 CI `Check` 补上。取舍见 [ADR 0069](adr/0069-unattended-cloud-sessions.md)。不要把图表库作为第二个仓库挂进云端会话：多仓库会话不加载仓库的 hook 和权限规则。PR 回来后由另一个模型审（Codex 机器人在 PR 开启时审首个提交，第 7 节的本地 Codex 审查覆盖之后的提交），运营方不逐行读 diff（2026-12-22 运营方的要求）。
 - **分支**：只有 `main` 一个长期分支（[ADR 0055](adr/0055-single-main-branch-and-release-tags.md)）。「合并到主分支」就是开 PR 进 `main`，「从 main 开分支」就是从 `origin/main` 开分支。`main` 上可以有已合并未发布的改动；线上是什么看最新的 `cloudfront-*` 发布标签。
 - **长任务报告进度**：多轮审查直到评分达标这类循环任务，开始时说明每轮的大致成本（时间和 token）。每轮结束用表格报告轮次、各路评分、主要发现、修复打算和预计剩余时间。达到运营方给的门槛就收尾，不为更高分再加一轮，并写明最后一批改动有没有再送审。
