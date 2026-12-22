@@ -10,7 +10,7 @@
   "summary": "基于 origin/main 9a1b4e8e 复核《协议正确性审查 B》的 B-01 至 B-05：五条机制都存在，严重度多数下调（B-01 P1、B-02 P2、B-03 P2/P3、B-04 P3、B-05 P1）。本分支修 B-01：CCTP 无哈希授权意向不再按设备时钟删除，只凭 Arbitrum 最新区块与 authorizationState 的证据解除，删除只在资金锁内的存款关卡发生，自动充值宿主只读检查。B-02 与签名表文档在 claude/b02-b04-deposit-vault 分支。B-03、B-04、B-05 待运营方拍板。只有本地提交，未推送。",
   "thread": null,
   "baseCommit": "9a1b4e8e",
-  "commits": ["65ab822a", "a0922b06", "f69cb08d"],
+  "commits": ["5191d63df", "e8c9e89d2", "3c326bc80"],
   "sources": [
     { "path": "apps/terminal/src/lib/trade/cctp-deposit-tracking.ts" },
     { "path": "apps/terminal/src/lib/hyperliquid/use-deposit.ts" },
@@ -92,3 +92,7 @@
 ## 后续与替代关系
 
 B-03、B-04、B-05 的选项见当次回复；B-02 的「关窗后才核验时两条通知并存」也列为后续项。本记录不取代任何旧记录；2026-11-19 外部钱包充值恢复记录中「validBefore 到期」解除意向的说法，由本记录改为按 Arbitrum 读取。
+
+## 更正（2026-12-22）
+
+本记录原来引用的是变基前的本机提交，GitHub 上没有它们，新克隆里 `pnpm memory:check` 会失败。元数据的 `commits` 已换成 `main` 上标题相同的提交；正文保留原哈希，对应关系：`65ab822a` → `5191d63df`、`a0922b06` → `e8c9e89d2`、`f69cb08d` → `3c326bc80`。其中 `65ab822a` 与 `main` 上的提交改动内容不完全相同，正文里针对它的验证结果只对原提交成立。

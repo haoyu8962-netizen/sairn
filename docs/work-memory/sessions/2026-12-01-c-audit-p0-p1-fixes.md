@@ -10,7 +10,7 @@
   "summary": "按 C 路交叉复核定稿修复 C-01（P0，现货兑换签出超滑点价格）与 C-02、C-03、C-05、C-06（P1）。两批各自从 origin/main 9a1b4e8e 切分支、先红后绿、只跑受影响的 typecheck 与单测，再由 Codex gpt-6.2-astra 只读对抗评审。六项 P2 冻结；C-12（AQAv1 折扣）因 SDK 0.33.3 与官方文档都没有可判定 AQAv1 的市场字段而标 BLOCKED。全部只在本地，未推送、未开 PR。",
   "thread": null,
   "baseCommit": "9a1b4e8e10d0bb8c1a6b417ad18895133ae662ea",
-  "commits": ["551edbae", "e1065737", "a8a06b51", "11d941ed", "8ee93aee", "b2f31ca6", "7237b366", "ca143cc2"],
+  "commits": ["551edbae", "e1065737", "9062056c3", "61428b319", "7e0b66111", "5a413c8a2", "b10a8dd54", "d46e8b1ff"],
   "sources": [
     { "path": "docs/confirmation-surfaces.md" },
     { "path": "docs/trading-notifications.md" },
@@ -68,3 +68,7 @@
 
 - P2 冻结项（C-04、C-07 至 C-11）与评审遗留的 SWAP-01、R4、R6、RR-01 至 RR-03 留给后续批次。
 - 两个分支都只在本地，推送、开 PR 与合并等运营方决定。
+
+## 更正（2026-12-22）
+
+本记录原来引用的是变基前的本机提交，GitHub 上没有它们，新克隆里 `pnpm memory:check` 会失败。元数据的 `commits` 已换成 `main` 上标题相同的提交；正文保留原哈希，对应关系：`a8a06b51` → `9062056c3`、`11d941ed` → `61428b319`、`8ee93aee` → `7e0b66111`、`b2f31ca6` → `5a413c8a2`、`7237b366` → `b10a8dd54`、`ca143cc2` → `d46e8b1ff`。其中 `7237b366` 与 `main` 上的提交改动内容不完全相同，正文里针对它的验证结果只对原提交成立。
