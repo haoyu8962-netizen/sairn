@@ -1,7 +1,7 @@
 // What the article, term and directory templates render, computed outside the components: the transformed body (its
 // images sized, images.ts), key points cut at their bold runs (key-points.ts), dates, breadcrumbs, related links and
 // term links that only point to pages generated in the page's language, the editorial policy link, return to the
-// directory, and risk disclosure.
+// directory, and risk disclosure (the sentence an article's `riskSentence` picks, risk-sentence.ts).
 
 import { RISK_PATH } from "../../config/copy.ts";
 import { getLocale, localePath, type LocaleCode } from "../../i18n/locales.ts";
@@ -14,6 +14,7 @@ import { sizeBodyImages } from "./images.ts";
 import { keyPointParts, type KeyPointPart } from "./key-points.ts";
 import { transformHtml } from "./markdown.ts";
 import { EDITORIAL_POLICY_SLUG, FIXTURE_EDITORIAL_POLICY_SLUG, formatText, tokenOutput, type ContentDocument } from "./pages.ts";
+import { riskSentenceKey } from "./risk-sentence.ts";
 import type { GlossaryPointerData } from "./schema.ts";
 import { linkFirstMentions, type TermTarget } from "./terms.ts";
 import { commonText, learnText } from "./ui.ts";
@@ -163,7 +164,7 @@ export function pageView(page: ResolvedPage, context: ViewContext): PageView {
 			.filter((key) => publication.isGenerated(key, locale))
 			.map((key) => ({ title: publication.get(key, locale)?.title ?? key, href: localePath(locale, `/${key}/`) })),
 		catalogLink: catalogPath ? { title: learnText(locale, type === "learn" ? "catalog.learn.back" : "catalog.glossary.back"), href: catalogPath } : null,
-		risk: commonText(locale, "risk.sentence"),
+		risk: commonText(locale, riskSentenceKey(document.data)),
 		riskLink: { title: commonText(locale, "footer.riskDisclosure"), href: RISK_PATH },
 		editorialPolicyPath: editorialPolicyPath(publication, locale),
 		labels: { keyPoints: learnText(locale, "article.keyPoints"), related: learnText(locale, "article.related") },

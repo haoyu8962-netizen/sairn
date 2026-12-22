@@ -67,6 +67,7 @@ HIP-3 lets a deployer that stakes HYPE list its own perpetual markets.
 | `locale` | 是 | 语言代号，如 `zh-Hans` | 等于文件名对应的语言 |
 | `sourceLocale` | 否 | 语言代号，如 `zh-Hans` | 原稿的语言，省略就是英语（运营方 2026-12-17 定，文章可以先用中文写）。同一篇的所有语言文件写同一个值，否则构建失败。原稿不写 `translatedFrom`，其余语言（包括英语）都要写。下文的「英文稿」指原稿 |
 | `dataAsOf` | 否，只有文章有 | 带引号的 `"YYYY-MM-DD"` | 正文里手写数字的日期。写了它，文章可以直接写价格、供应量、日期这类数字；正文要看得到这一天，并链到数据来源。手续费率仍写取数标记。不能晚于构建当天。译文和原稿相同 |
+| `riskSentence` | 否，只有文章有 | `perpetuals` 或 `spot` | 页面风险披露（锚点 `trade`）印哪一句风险句（2026-12-22）。省略等于 `perpetuals`，印 `common` 词典的 `risk.sentence`（「永续合约使用杠杆；你可能损失全部保证金。」）。讲币、买币、稳定币这类现货话题的文章（「SOL 是什么」「怎么买 BTC」「USDT 和 USDC 的区别」）写 `spot`，印 `risk.spotSentence`（「加密资产价格波动大；你可能损失投入的全部资金。」），讲价格波动和投入的钱，不提杠杆；讲永续合约的文章省略或写 `perpetuals`。**它只决定印哪一句，不是风险级别**：风险级别照旧不由稿件声明，由检查器判定（见表下）。别的值构建失败，F 的检查器报 `front-matter`。同一篇的所有语言文件选同一句（省略算 `perpetuals`），否则构建失败；检查器带 `--against` 对照当前译文时报 `translation`。术语和市场页没有这个字段，始终印永续合约那一句（`src/lib/learn/risk-sentence.ts`） |
 | `title` | 是 | 非空文字 | 页面的 H1（模板输出，全页只此一处）、`<title>`、目录页和相关链接里的标题。可以用取数标记 |
 | `description` | 是 | 非空文字 | 一两句摘要，页面描述和目录页的说明。可以用取数标记 |
 | `keyPoints` | 是 | 3 到 5 条非空文字 | 页面「要点」区块。可以用取数标记。**唯一允许的格式是 `**加粗**`**（2026-12-19）：页面把每一对 `**` 之间的字印成 `<strong>`，其余照原样当文字输出。别的 Markdown 和 HTML 一律不行：链接和图片（`[文字](…)`）、反引号、单个 `*` 或 `_`、`#`、`~~`、反斜杠、自动链接（`<https://…>`）、字符引用（`&amp;`）、任何标签（`<b>`）；`**` 不成对、`****` 空着、加粗的字首尾带空格也不行；`**` 也不能切开取数标记（`{{value:**brand.name**}}`、`{**{value:brand.name}}**` 不行，要加粗就把 `**` 写在整个标记两边：`**{{value:brand.name}}**`）。构建失败，F 的检查器报 `front-matter`，两边调同一个函数（`src/lib/learn/key-points.ts`）。检查器按去掉 `**` 后读者看到的字查用词（`**No** KYC` 照样按 `No KYC` 报） |
@@ -78,7 +79,21 @@ HIP-3 lets a deployer that stakes HYPE list its own perpetual markets.
 | `related` | 是 | 页面编号的列表，可以是 `[]` | 如 `learn/<slug>`、`glossary/<term>`、`markets/<市场 slug>`；目标在本语言不可生成时不渲染，不报错 |
 | `nativeReviewed` | 是 | `true` 或 `false` | 这种语言是否做过母语验收 |
 
-日期不写在 front matter 里，由发布台账记录。风险级别也不由稿件声明，由检查器判定。
+日期不写在 front matter 里，由发布台账记录。风险级别也不由稿件声明，由检查器判定；`riskSentence` 只选页面印哪一句风险句，不改变风险级别。
+
+讲币的文章（十种语言的文件都这样写）：
+
+```markdown
+---
+id: what-is-sol
+locale: en
+title: What SOL is and what it is used for
+riskSentence: spot
+# 其余字段同第 2.1 节
+---
+```
+
+页面的风险披露印「Crypto prices are volatile; you can lose all of the money you put in.」，简体中文页印「加密资产价格波动大；你可能损失投入的全部资金。」。不写 `riskSentence` 的文章（如第 2.1 节的 HIP-3 文章）印「Perpetuals use leverage; you can lose all of your margin.」。
 
 ### 2.3 YAML 的写法
 
@@ -264,7 +279,7 @@ Hyperliquid settles funding every hour.
 
 文章和术语详情保留可见的上级路径与相应的 `BreadcrumbList`。
 
-面包屑 → H1（`title`）→ 日期行 → 首段 → （术语：别名）→ 要点（`keyPoints`，标题锚点 `key-points`）→ 正文其余部分 → 相关内容（`related` 里本语言可生成的，锚点 `related`）→ 风险披露链接和本语言风险句（沿用既有锚点 `trade`）→ 返回本语言学习中心或术语表的链接（仅在该目录生成时显示）。日期行不是段落（`<div>` 里的两个 `<time>`），所以 H1 之后的第一段 `<p>` 就是首段。视频和动画暂不做，模板在首段之后留了一个位置。
+面包屑 → H1（`title`）→ 日期行 → 首段 → （术语：别名）→ 要点（`keyPoints`，标题锚点 `key-points`）→ 正文其余部分 → 相关内容（`related` 里本语言可生成的，锚点 `related`）→ 风险披露链接和本语言风险句（沿用既有锚点 `trade`；文章按 `riskSentence` 选永续合约或现货那一句，术语总是永续合约那一句，第 2.2 节）→ 返回本语言学习中心或术语表的链接（仅在该目录生成时显示）。日期行不是段落（`<div>` 里的两个 `<time>`），所以 H1 之后的第一段 `<p>` 就是首段。视频和动画暂不做，模板在首段之后留了一个位置。
 
 ### 6.3 译文和英文稿对齐
 
@@ -385,6 +400,7 @@ node apps/website/scripts/values-fingerprint.mjs --ids <编号,编号…> [--sna
 - 文章或术语没有有效期表、表的 `revision` 不等于英文稿的、表里的锚点不在英文稿里、表没有对应的稿件；
 - 术语指向的 `<term>` 有术语页，或目标文章没有那个锚点；
 - `keyPoints` 里有 `**加粗**` 以外的格式（第 2.2 节）；
+- 文章的 `riskSentence` 不是 `perpetuals` 或 `spot`，术语写了 `riskSentence`，或同一篇的各语言文件选的风险句不同（第 2.2 节）；
 - 正文图片的文件在 `public/` 下找不到、读不出尺寸，或地址不是本站从根目录写起的 PNG、JPEG、WebP 路径（第 6.1 节；太扁、太窄只警告）；
 - 两个目录里出现同一个条目编号。
 
@@ -394,12 +410,12 @@ node apps/website/scripts/values-fingerprint.mjs --ids <编号,编号…> [--sna
 
 - 夹具稿件在 `tests/fixtures/content/` 下，目录结构和 `src/content/` 相同，slug 一律以 `fixture-c-` 开头。它们在 `src/` 之外，普通构建读不到；只有 `WEBSITE_FIXTURES=1` 时内容集合的加载器才读它们（`WEBSITE_FIXTURE_CONTENT=<绝对路径>` 可以换一个夹具目录，构建测试用它故意弄坏一份）。夹具的台账在 `src/lib/learn/fixture-ledger.ts`，由夹具提供者 `src/lib/publication/providers/learn-fixtures.ts` 带进注册接口。
 - 打开夹具开关时，夹具里的 `fixture-c-editorial-policy` 代替真实的编辑政策页做结构化数据里发布者的链接目标。
-- `tests/built/learn-fixture-build.test.mjs`（在 `test:dist` 里跑）用夹具做真实构建：一次正常构建（检查页面结构、每篇文章和术语的风险披露与同语言返回链接、正文不重复页头的终端按钮、最终 DOM 里按解码后的值没有重复的 `id`、取数、日期、结构化数据、术语链接、目录页），一次出计划（检查各状态和原因代号），每份故意弄坏的夹具各一次、都必须失败，以及改过但仍应构建成功的夹具副本各一次（如变旧译文缺指向的小节）。这些测试只查 C 自己的页面：slug 以 `fixture-c-` 开头的文章和术语，加上 C 的提供者声明的两个目录页；B 的夹具页面和全站页面集合归 B 的测试。这些构建各用自己的输出目录（`node_modules/.learn-build-*`，在工作目录里，Astro 才不会让它们共用 `.astro/.prerender`）、内容缓存和发布目录（`WEBSITE_RELEASE_DIR`，B 第二步的发布清单和对象清单写到这里，不写默认的 `.release/`），一次跑一个，不碰 `dist/`。
+- `tests/built/learn-fixture-build.test.mjs`（在 `test:dist` 里跑）用夹具做真实构建：一次正常构建（检查页面结构、每篇文章和术语的风险披露与同语言返回链接、风险披露印的是 `riskSentence` 选的那一句（`fixture-c-guide` 的四种语言写了 `spot`，其余文章和术语印永续合约那一句）、正文不重复页头的终端按钮、最终 DOM 里按解码后的值没有重复的 `id`、取数、日期、结构化数据、术语链接、目录页），一次出计划（检查各状态和原因代号），每份故意弄坏的夹具各一次、都必须失败，以及改过但仍应构建成功的夹具副本各一次（如变旧译文缺指向的小节）。这些测试只查 C 自己的页面：slug 以 `fixture-c-` 开头的文章和术语，加上 C 的提供者声明的两个目录页；B 的夹具页面和全站页面集合归 B 的测试。这些构建各用自己的输出目录（`node_modules/.learn-build-*`，在工作目录里，Astro 才不会让它们共用 `.astro/.prerender`）、内容缓存和发布目录（`WEBSITE_RELEASE_DIR`，B 第二步的发布清单和对象清单写到这里，不写默认的 `.release/`），一次跑一个，不碰 `dist/`。
 - 同一个测试文件里的「渲染验收」在这次夹具构建上用浏览器打开 C 的每一篇文章，320、375、768、1280 像素宽各一次，Chromium 必跑，本机装了 WebKit 时再跑一遍（CI 只装 Chromium，WebKit 那一遍跳过）：整页不横向溢出；每张表都在滚动容器里、格子有内边距、容器带边缘阴影；看得见的字里没有 `**`；正文字号不小于 16 像素；图片带 `width`、`height`，显示高度超过 40 像素；标题的 `id` 里没有 `value`。中日韩页面另按计算样式查排版，两个浏览器都查：正文不用 `text-wrap: pretty`，行高不小于字号的 1.7 倍，面包屑和日期行不转大写、不加字距，标题和 H2 不加字距。WebKit 里中文段落提前换行就是 `pretty` 造成的，CI 里只有 Chromium，靠这一条才守得住。简体中文的 `fixture-c-guide` 专门放了这些情况：四列、格子里是长中文的表格（375 像素起不用横向滚动），带 `**加粗**` 的要点，一张正文图片（第一张，不带 `loading="lazy"`），带取数标记的 H3。一篇都没查到时测试失败。
 - `tests/built/learn-no-fixtures.test.mjs` 证明普通构建的 `dist/` 里没有任何夹具页面、夹具 slug 或夹具标题。
 
 ## 10 界面词典 `learn`
 
-`src/i18n/ui/learn/<文件名>.json`，扁平的「键 → 文字」，英文是源。键：面包屑（`nav.breadcrumb`、`nav.home`）、目录页（`catalog.learn.*`、`catalog.glossary.*`）、要点和相关内容的标题（`article.keyPoints`、`article.related`）、别名（`term.aliases`，占位符 `{aliases}`）；返回目录的链接文字使用 `catalog.learn.back` 或 `catalog.glossary.back`。日期标签（`date.published`、`date.updated`）、风险句（`risk.sentence`）和风险披露链接文字（`footer.riskDisclosure`）取 `common` 词典（工作包 B）；某种语言的 `common` 文件还没有时，这几句暂时用英文。
+`src/i18n/ui/learn/<文件名>.json`，扁平的「键 → 文字」，英文是源。键：面包屑（`nav.breadcrumb`、`nav.home`）、目录页（`catalog.learn.*`、`catalog.glossary.*`）、要点和相关内容的标题（`article.keyPoints`、`article.related`）、别名（`term.aliases`，占位符 `{aliases}`）；返回目录的链接文字使用 `catalog.learn.back` 或 `catalog.glossary.back`。日期标签（`date.published`、`date.updated`）、风险句（`risk.sentence`，现货文章用 `risk.spotSentence`）和风险披露链接文字（`footer.riskDisclosure`）取 `common` 词典（工作包 B）；某种语言的 `common` 文件还没有时，这几句暂时用英文。
 
 **九种译文是临时的**（2026-11-29，工作包 C 写，只为让带夹具的构建和测试能跑）：守住了文案规则，但没有经过翻译和核对流程；正式译文由 Codex 从英文重新翻译后覆盖。

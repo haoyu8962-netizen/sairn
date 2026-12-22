@@ -211,6 +211,21 @@ const BROKEN = [
 		expect: /fixture-c-guide\/zh-hans\.md: image "\/learn-images\/fixture-c-missing\.png": no such file under public\/ \(public\/learn-images\/fixture-c-missing\.png\)/,
 	},
 	{
+		// 2026-12-22: an article picks one of the two risk sentences the dictionaries have (risk-sentence.ts).
+		name: "risk-sentence-value",
+		file: "learn/fixture-c-guide/zh-hans.md",
+		change: (text) => text.replace("riskSentence: spot\n", "riskSentence: margin\n"),
+		expect: [/fixture-c-guide\/zh-hans/, /riskSentence/, /"perpetuals"/],
+	},
+	{
+		// And every language of a page picks the same one: without the field the German page would print the
+		// perpetuals sentence beside the other languages' spot sentence.
+		name: "risk-sentence-mismatch",
+		file: "learn/fixture-c-guide/de.md",
+		change: (text) => text.replace("riskSentence: spot\n", ""),
+		expect: /fixture-c-guide\/de\.md: riskSentence perpetuals differs from another learn\/fixture-c-guide file's; every file of a page prints the same risk sentence/,
+	},
+	{
 		// Codex review round 2, #3: an answer whose only text is a soft hyphen.
 		name: "round2-unseen-answer",
 		file: "learn/fixture-c-other/en.md",
@@ -362,6 +377,14 @@ test("round 3 check, C important 2: a real language's directory page is not take
 	assert.equal(fileOfPath("/glossary/fixture-c-term/"), "glossary/fixture-c-term/index.html");
 });
 const CONTENT_PAGES = () => C_PAGES().filter((file) => C_FIXTURE_FILES().has(file));
+/** The page key of a built article or term file (`zh-hans/learn/x/index.html` → `learn/x`). */
+const keyOfFile = (file) => file.replace(/^(?:[a-z-]+\/)?((?:learn|glossary)\/[a-z0-9-]+)\/index\.html$/, "$1");
+/**
+ * C's fixture articles whose files say `riskSentence: spot` (every language of fixture-c-guide): their pages print the
+ * spot sentence. Every other article and every term prints the perpetuals sentence (src/lib/learn/risk-sentence.ts).
+ */
+const SPOT_ARTICLES = ["learn/fixture-c-guide"];
+const riskKeyOf = (file) => (SPOT_ARTICLES.includes(keyOfFile(file)) ? "risk.spotSentence" : "risk.sentence");
 const COMMON = (file) => {
 	const path = join(WEBSITE_ROOT, "src/i18n/ui/common", `${file}.json`);
 	return JSON.parse(readFileSync(existsSync(path) ? path : join(WEBSITE_ROOT, "src/i18n/ui/common/en.json"), "utf8"));
@@ -438,7 +461,10 @@ test("every article and term page: complete static HTML, one H1 equal to the tit
 		const disclosure = findAll(headings[0], (element) => element.name === "a" && element.attrs.href === RISK_PATH);
 		assert.equal(disclosure.length, 1);
 		assert.equal(normalizedText(disclosure[0]), COMMON(locale)["footer.riskDisclosure"]);
-		assert.ok(normalizedText(riskSections[0]).includes(COMMON(locale)["risk.sentence"]), `${file}: risk sentence in the article's language`);
+		const riskKey = riskKeyOf(file);
+		const otherKey = riskKey === "risk.sentence" ? "risk.spotSentence" : "risk.sentence";
+		assert.ok(normalizedText(riskSections[0]).includes(COMMON(locale)[riskKey]), `${file}: the ${riskKey} sentence in the article's language`);
+		assert.ok(!normalizedText(riskSections[0]).includes(COMMON(locale)[otherKey]), `${file}: not the ${otherKey} sentence`);
 
 		const catalog = file.split("/").slice(0, -2).join("/");
 		const backLinks = findAll(article, hasAttr("data-catalog-return"));
@@ -451,6 +477,32 @@ test("every article and term page: complete static HTML, one H1 equal to the tit
 	}
 	const english = page("learn/fixture-c-guide/index.html");
 	assert.match(english.html, /The rate is a share of the order value\./, "the body is in the HTML, no script needed");
+});
+
+test("an article's riskSentence picks its risk sentence: spot in every language of the guide, perpetuals elsewhere and on terms", () => {
+	for (const file of ["en", "de", "ja", "zh-hans"]) {
+		assert.match(readFileSync(join(FIXTURES, `learn/fixture-c-guide/${file}.md`), "utf8"), /^riskSentence: spot$/m, `${file}.md is a spot page`);
+	}
+	const risk = (file) => normalizedText(findAll(page(file).document, (element) => element.name === "section" && element.attrs["aria-labelledby"] === "trade")[0]);
+	// The spot sentence speaks of prices and the money put in, never of leverage or margin.
+	const english = risk("learn/fixture-c-guide/index.html");
+	assert.ok(english.includes("Crypto prices are volatile; you can lose all of the money you put in."), english);
+	assert.doesNotMatch(english, /leverage|margin|perpetual/i);
+	const chinese = risk("zh-hans/learn/fixture-c-guide/index.html");
+	assert.ok(chinese.includes("加密资产价格波动大；你可能损失投入的全部资金。"), chinese);
+	assert.doesNotMatch(chinese, /杠杆|保证金|永续/);
+	for (const file of ["de/learn/fixture-c-guide/index.html", "ja/learn/fixture-c-guide/index.html"]) {
+		assert.ok(risk(file).includes(COMMON(getLocale(localeOfPath(`/${file}`)).file)["risk.spotSentence"]), file);
+	}
+	// An article without the field and a term print the perpetuals sentence.
+	for (const file of ["learn/fixture-c-other/index.html", "learn/fixture-c-critical-change/index.html", "glossary/fixture-c-term/index.html"]) {
+		assert.ok(risk(file).includes("Perpetuals use leverage; you can lose all of your margin."), `${file}: ${risk(file)}`);
+	}
+	for (const file of ["ja/learn/fixture-c-other/index.html", "ko/learn/fixture-c-critical-change/index.html", "ja/glossary/fixture-c-term/index.html"]) {
+		assert.ok(risk(file).includes(COMMON(getLocale(localeOfPath(`/${file}`)).file)["risk.sentence"]), file);
+	}
+	const spot = CONTENT_PAGES().filter((file) => riskKeyOf(file) === "risk.spotSentence");
+	assert.deepEqual(spot, ["de/learn/fixture-c-guide/index.html", "ja/learn/fixture-c-guide/index.html", "learn/fixture-c-guide/index.html", "zh-hans/learn/fixture-c-guide/index.html"]);
 });
 
 /** Ids that occur more than once in the page's DOM, compared as the browser decodes them. */

@@ -47,5 +47,6 @@
 	"restricted.footer": "미국 및 {termsLink}에 나열된 기타 제한 지역에서는 이용할 수 없습니다.",
 	"restricted.notice": "미국 및 기타 제한 지역에서는 이용할 수 없습니다.",
 	"restricted.termsLink": "이용약관",
-	"risk.sentence": "무기한 선물은 레버리지를 사용하며, 증거금 전부를 잃을 수 있습니다."
+	"risk.sentence": "무기한 선물은 레버리지를 사용하며, 증거금 전부를 잃을 수 있습니다.",
+	"risk.spotSentence": "암호화폐 가격은 변동성이 크며, 투입한 자금 전부를 잃을 수 있습니다."
 }

@@ -14,6 +14,7 @@ import { aliasProblems, normalizeAlias } from "./aliases.ts";
 import { rawHtmlIn } from "./html.ts";
 import { keyPointProblem, keyPointProblems } from "./key-points.ts";
 import { encodedTokenProblem, encodedTokens, tokensIn } from "./markdown.ts";
+import { RISK_SENTENCES } from "./risk-sentence.ts";
 
 export const SLUG_PATTERN = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 export const ANCHOR_PATTERN = /^[a-z0-9-]+$/;
@@ -131,6 +132,9 @@ export const learnSchema = z
 		keyPoints,
 		// The day the hand-written numbers of the article are from; the content checker holds the body to it.
 		dataAsOf: day().optional(),
+		// Which risk sentence the page prints (risk-sentence.ts): "spot" for a coin or spot page, "perpetuals" (also
+		// when left out) otherwise. Not the risk level, which the content checker judges.
+		riskSentence: z.enum(RISK_SENTENCES).optional(),
 	})
 	.superRefine(translationRule)
 	.superRefine(answerRule);

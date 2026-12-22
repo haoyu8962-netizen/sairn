@@ -47,5 +47,6 @@
 	"restricted.footer": "No disponible en EE. UU. ni en otras ubicaciones restringidas indicadas en los {termsLink}.",
 	"restricted.notice": "No disponible en EE. UU. ni en otras ubicaciones restringidas.",
 	"restricted.termsLink": "Términos de uso",
-	"risk.sentence": "Los perpetuos usan apalancamiento; puedes perder todo tu margen."
+	"risk.sentence": "Los perpetuos usan apalancamiento; puedes perder todo tu margen.",
+	"risk.spotSentence": "Los precios de las criptomonedas son volátiles; puedes perder todo el dinero que aportes."
 }

@@ -33,6 +33,7 @@ import { decodeHtml, rawHtmlIn } from "../../src/lib/learn/html.ts";
 import { imageQualityProblems, readBodyImages } from "../../src/lib/learn/images.ts";
 import { keyPointProblem, keyPointProblems, keyPointText } from "../../src/lib/learn/key-points.ts";
 import { addressTokenProblems, applyAnchors, checkFinalIds, encodedTokenProblem, encodedTokens } from "../../src/lib/learn/markdown.ts";
+import { isRiskSentence, RISK_SENTENCES, riskSentenceOf } from "../../src/lib/learn/risk-sentence.ts";
 import { staleUnverifiableReasons } from "../../src/lib/learn/stale.ts";
 import { answerProblems, readRenderedStructure } from "../../src/lib/learn/structure.ts";
 import { templateIds } from "../../src/lib/learn/template-ids.ts";
@@ -76,7 +77,7 @@ export const TYPES = ["learn", "glossary", "market-qa", "ui"];
  * it, with nothing to bump by hand (integration round 2, F minor 2).
  */
 const RULE_SOURCE_DIR = fileURLToPath(new URL("./", import.meta.url));
-const C_SOURCES = ["src/lib/learn/structure.ts", "src/lib/learn/stale.ts", "src/lib/learn/markdown.ts", "src/lib/learn/html.ts", "src/lib/learn/html-entities.json", "src/lib/learn/aliases.ts", "src/lib/learn/template-ids.ts", "src/lib/learn/key-points.ts", "src/lib/learn/images.ts", "src/lib/values/fingerprint.ts", "src/lib/markets/qa.ts"];
+const C_SOURCES = ["src/lib/learn/structure.ts", "src/lib/learn/stale.ts", "src/lib/learn/markdown.ts", "src/lib/learn/html.ts", "src/lib/learn/html-entities.json", "src/lib/learn/aliases.ts", "src/lib/learn/template-ids.ts", "src/lib/learn/key-points.ts", "src/lib/learn/images.ts", "src/lib/learn/risk-sentence.ts", "src/lib/values/fingerprint.ts", "src/lib/markets/qa.ts"];
 
 function listRuleSources(directory) {
 	return readdirSync(directory, { withFileTypes: true }).flatMap((entry) => {
@@ -456,8 +457,11 @@ function settleLocale(base, declared, fromName) {
 const DRAFT_KEYS = ["id", "locale", "sourceLocale", "title", "description", "keyPoints", "revision", "translatedFrom", "rules", "claims", "answers", "related", "nativeReviewed"];
 /** A term also has its other names (C's glossary schema), which its page prints and the term links match. */
 const GLOSSARY_KEYS = [...DRAFT_KEYS, "aliases"];
-/** An article also has the day its hand-written numbers are from (`dataAsOf`, see checkDatedNumbers()). */
-const LEARN_KEYS = [...DRAFT_KEYS, "dataAsOf"];
+/**
+ * An article also has the day its hand-written numbers are from (`dataAsOf`, see checkDatedNumbers()) and the risk
+ * sentence its page prints (`riskSentence`, C's src/lib/learn/risk-sentence.ts).
+ */
+const LEARN_KEYS = [...DRAFT_KEYS, "dataAsOf", "riskSentence"];
 /** The front matter fields a reader sees on the page (the templates print them as text). */
 const SHOWN_KEYS = ["title", "description", "keyPoints", "aliases"];
 
@@ -593,7 +597,7 @@ function attributeTokens(fragment) {
 function validateDraftFrontMatter(base, fm, context) {
 	const add = (message) => base.add(null, "front-matter", message);
 	const keys = base.type === "glossary" ? GLOSSARY_KEYS : LEARN_KEYS;
-	for (const key of Object.keys(fm)) if (!keys.includes(key)) add(`unknown field "${key}" (dates and risk are not front matter)`);
+	for (const key of Object.keys(fm)) if (!keys.includes(key)) add(`unknown field "${key}" (dates and the risk level are not front matter)`);
 	if (base.type === "glossary" && fm.aliases !== undefined) {
 		const aliases = fm.aliases;
 		// C's own normalisation and repeat check (src/lib/learn/aliases.ts; integration round 2, C important 5).
@@ -614,6 +618,11 @@ function validateDraftFrontMatter(base, fm, context) {
 	}
 	if (base.type === "learn" && fm.dataAsOf !== undefined && dayParts(fm.dataAsOf) === null) {
 		add('"dataAsOf" must be a real day in quotes, "YYYY-MM-DD"');
+	}
+	// It picks the sentence the page prints, not the draft's risk level (checkOne() judges that from rules, tokens and
+	// facts); the schema fails the build on any other value.
+	if (base.type === "learn" && fm.riskSentence !== undefined && !isRiskSentence(fm.riskSentence)) {
+		add(`"riskSentence" must be ${RISK_SENTENCES.map((value) => `"${value}"`).join(" or ")} (left out, the page prints the perpetuals sentence), not ${JSON.stringify(fm.riskSentence)}`);
 	}
 	const keyPoints = fm.keyPoints;
 	if (keyPoints === undefined) {
@@ -1365,6 +1374,9 @@ function compareWithEnglish(file, english, englishProblems, context, add) {
 	reportDiff(add, null, "rules", "front matter", multisetDiff(english.rules, file.rules));
 	const asOf = (draft) => (draft.frontMatter?.dataAsOf === undefined ? [] : [draft.frontMatter.dataAsOf]);
 	reportDiff(add, null, "dataAsOf", "front matter", multisetDiff(asOf(english), asOf(file)));
+	// Every language of a page prints the same risk sentence (the build fails otherwise); left out is "perpetuals".
+	const risk = (draft) => (draft.type === "learn" ? [riskSentenceOf(draft.frontMatter ?? {})] : []);
+	reportDiff(add, null, "riskSentence", "front matter", multisetDiff(risk(english), risk(file)));
 	reportDiff(add, null, "claims", "front matter", multisetDiff(english.claims, file.claims));
 	if (file.type === "market-qa") {
 		const englishAnchors = english.items.map((item) => `${item.anchor} ${item.group}`);

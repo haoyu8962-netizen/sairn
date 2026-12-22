@@ -47,5 +47,6 @@
 	"restricted.footer": "米国および{termsLink}に記載のその他の制限対象地域ではご利用いただけません。",
 	"restricted.notice": "米国およびその他の制限対象地域ではご利用いただけません。",
 	"restricted.termsLink": "利用規約",
-	"risk.sentence": "無期限先物はレバレッジを使います。証拠金をすべて失う可能性があります。"
+	"risk.sentence": "無期限先物はレバレッジを使います。証拠金をすべて失う可能性があります。",
+	"risk.spotSentence": "暗号資産の価格は大きく変動します。投入した資金をすべて失う可能性があります。"
 }

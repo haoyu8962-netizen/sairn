@@ -3,7 +3,7 @@
 // the value source and the build's clock, never the ledger, and node tests run it directly. Every check that spans
 // files is here and fails the build with the file and the reason: an English source for each translation, matching
 // anchors and tokens while a translation is current, answers that point to filled sections, a facts table per article
-// and term that follows the English revision.
+// and term that follows the English revision, one risk sentence for every language of a page.
 
 import { DEFAULT_LOCALE, getLocale, localePath, type LocaleCode } from "../../i18n/locales.ts";
 import type { IneligibleReason, PageAnswer, ProvidedPage, Publication } from "../publication/types.ts";
@@ -25,6 +25,7 @@ import {
 	tokensIn,
 	transformHtml,
 } from "./markdown.ts";
+import { riskSentenceOf } from "./risk-sentence.ts";
 import { staleUnverifiableReasons } from "./stale.ts";
 import { answerProblems } from "./structure.ts";
 import type { FactsData, GlossaryData, GlossaryPointerData, LearnData } from "./schema.ts";
@@ -310,6 +311,14 @@ export function buildContentReport(input: ContentInput): ContentReport {
 				problems.push(`${document.filePath}: sourceLocale ${sourceLocaleOf(document.data)} differs from another ${key} file's; every file of a page names the same original`);
 			}
 			continue;
+		}
+		// The page's type, not its language, decides its risk sentence: a translation that printed the other one would
+		// tell its readers about a different product (risk-sentence.ts).
+		const risks = new Set([...locales.values()].map((document) => riskSentenceOf(document.data)));
+		if (risks.size > 1) {
+			for (const document of locales.values()) {
+				problems.push(`${document.filePath}: riskSentence ${riskSentenceOf(document.data)} differs from another ${key} file's; every file of a page prints the same risk sentence`);
+			}
 		}
 		const english = sourceOf(locales);
 		if (!english) {

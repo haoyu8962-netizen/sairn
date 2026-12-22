@@ -8,6 +8,7 @@ keyPoints:
   - Volume figures change every day.
   - Every section has a stable anchor.
 revision: 2
+riskSentence: spot
 rules: [R8]
 claims: []
 answers:

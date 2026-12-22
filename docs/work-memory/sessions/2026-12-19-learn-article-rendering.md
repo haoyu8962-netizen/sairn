@@ -7,7 +7,7 @@
   "kind": "task",
   "status": "recorded",
   "topics": ["static-hosting"],
-  "summary": "按 2026-12-18 渲染审计修了学习文章和术语页的 8 处渲染问题（表格、要点加粗、16px 正文、中日韩的元信息行和标题、正文图片尺寸、标题 id 里的取数标记、RTL 逻辑属性），并在 test:dist 里加了夹具构建上的浏览器验收（Chromium 必跑，装了 WebKit 才跑 WebKit）。德语页脚在 320px 溢出，顺带修了。核验后第二轮：页脚只对德语断词，窄屏表格放得下四列并加滑动提示，中日韩和阿拉伯语、印地语的 H2 与元信息行去掉字距，要点里 ** 切开取数标记时两边一致报错，图片文件名按大小写比对、第一张不延迟加载，验收加到 4 个宽度并按计算样式查中日韩排版。风险句的十种语言译文没动；购买页的截图要在研究仓库重截。",
+  "summary": "按 2026-12-18 渲染审计修了学习文章和术语页的 8 处渲染问题（表格、要点加粗、16px 正文、中日韩的元信息行和标题、正文图片尺寸、标题 id 里的取数标记、RTL 逻辑属性），并在 test:dist 里加了夹具构建上的浏览器验收（Chromium 必跑，装了 WebKit 才跑 WebKit）。德语页脚在 320px 溢出，顺带修了。核验后第二轮：页脚只对德语断词，窄屏表格放得下四列并加滑动提示，中日韩和阿拉伯语、印地语的 H2 与元信息行去掉字距，要点里 ** 切开取数标记时两边一致报错，图片文件名按大小写比对、第一张不延迟加载，验收加到 4 个宽度并按计算样式查中日韩排版。2026-12-22 变基到新的 origin/main，并按页面类型选风险句：文章可写 riskSentence: spot，印十种语言新增的「价格波动、可能损失投入的全部资金」一句，不写就是原来的永续合约风险句，术语和市场页不变。购买页的截图要在研究仓库重截。",
   "thread": null,
   "baseCommit": "aa7c44c9a",
   "commits": [],
@@ -19,7 +19,9 @@
     { "path": "apps/website/tests/learn-rendering.test.mjs" },
     { "path": "apps/website/tests/built/learn-fixture-build.test.mjs" },
     { "path": "apps/website/docs/content-format.md" },
-    { "path": "apps/website/src/components/Footer.astro" }
+    { "path": "apps/website/src/components/Footer.astro" },
+    { "path": "apps/website/src/lib/learn/risk-sentence.ts" },
+    { "path": "apps/website/tests/learn-risk-sentence.test.mjs" }
   ],
   "supersedes": []
 }
@@ -28,7 +30,7 @@
 
 ## 背景与范围
 
-同步记录，由工作流脚本派给的代理执行，没有任务标识。依据是 2026-12-18 对学习文章的渲染审计（手机、桌面、草稿、对照站点几部分）。分支 `fix/learn-article-rendering`，从 `origin/main`（`aa7c44c9a`）开出，没有上游，没有推送。范围只限学习文章和术语页的渲染；页头高度、深色模式策略、风险句文字、字体都没改。
+同步记录，由工作流脚本派给的代理执行，没有任务标识。依据是 2026-12-18 对学习文章的渲染审计（手机、桌面、草稿、对照站点几部分）。分支 `fix/learn-article-rendering`，从 `origin/main`（`aa7c44c9a`）开出，没有上游，没有推送。范围只限学习文章和术语页的渲染；页头高度、深色模式策略、字体都没改。原有的风险句文字没改，第四轮给现货文章加了另一句（见下）。
 
 ## 结论与依据
 
@@ -53,6 +55,18 @@
 - **验收**：宽度加到 320、375、768、1280；中日韩页面按计算样式查正文不用 `pretty`、行高不小于 1.7 倍字号、元信息行不转大写不加字距、标题和 H2 不加字距，CI 只有 Chromium 也能守住 WebKit 那处问题；`fixture-c-guide` 的四列表 375px 起不得横向滚动。三处变异核对（去掉中日韩的普通换行、去掉窄屏表格规则、H2 恢复负字距）验收都失败。
 - **没改的**：CI 仍只装 Chromium（仓库现行约定是 WebKit 在本地跑，见 `docs/brand-assets.md`；要改 `website-build.yml` 由负责人定）。检查器命令行的 `--public-dir` 参数和研究仓库流水线的要点判定统一，都牵涉共用契约第 9 节和研究仓库，这次没动。
 
+## 第四轮：按页面类型选风险句（2026-12-22）
+
+先把分支变基到 `origin/main`（多了三个只动终端的提交，`CHANGELOG.md` 的 Fixed 一节有冲突，两边的条目都保留）。
+
+负责人的质量标准（研究仓库 Q13）：币和现货的页面（「SOL 是什么」「怎么买 BTC」「USDT 和 USDC」）讲价格波动和可能损失投入的钱，只有永续合约的页面才提杠杆。原来每篇文章都印 `risk.sentence`（「永续合约使用杠杆；你可能损失全部保证金。」）。
+
+- **字段**：文章的 front matter 可选 `riskSentence: perpetuals | spot`，省略等于 `perpetuals`，就是原来的行为。取值、默认值和对应的词典键集中在 `src/lib/learn/risk-sentence.ts`，内容 schema（`z.enum`，别的值构建失败；术语是 strictObject，写了也失败）、`view.ts`（`riskSentenceKey(document.data)`）、提供者 `pages.ts`、检查器都读它。它只选印哪一句，不是风险级别，content-format 第 2.2 节写明了。
+- **同一篇的各语言选同一句**：`pages.ts` 在各语言文件选的不同（省略算 `perpetuals`）时让构建失败，和 `sourceLocale` 一样按页面判；理由是一篇讲币的文章不能英文页讲价格波动、译文页讲杠杆。检查器带 `--against` 对照当前译文时报 `translation`（和 `dataAsOf` 同一处）。这一条是这次自己加的，任务只要求 schema、视图和检查器。
+- **检查器**：`riskSentence` 只加进文章的字段表（`LEARN_KEYS`），术语写了照旧报未知字段；别的值报 `front-matter`。未知字段的提示改成「dates and the risk level are not front matter」。`risk-sentence.ts` 加进 `C_SOURCES`，算进 `rulesVersion`。
+- **译文**：十份 `common` 词典加 `risk.spotSentence`。英文「Crypto prices are volatile; you can lose all of the money you put in.」，简体「加密资产价格波动大；你可能损失投入的全部资金。」，繁体同义；日语沿用原句两句的写法；韩语照原句用「-며,」连成一句（「암호화폐 가격은 변동성이 크며, 투입한 자금 전부를 잃을 수 있습니다.」）；法语分号前照文件现有写法用普通空格；阿拉伯语用 `؛`。对过官网文案规则第 9 节：不写 invest（R2），不写杠杆倍数（R5），没有收益承诺（R12）；检查器 `--type ui` 跑十份词典没有问题，词典句子检查（`SENTENCE_KEYS`，加了 `risk.spotSentence`）每种语言都过。检查器里没有固定风险句的白名单。这些译文和其余九种语言的 `common` 一样是临时的，没经过母语核对。
+- **测试**：新单元测试 `tests/learn-risk-sentence.test.mjs`（取值和键、schema 收两种值和省略、拒绝别的值和术语上的字段、各语言不同时构建失败、检查器的 `front-matter` 和 `translation`、十份词典的现货句不含本语言的杠杆和保证金字样）。夹具 `fixture-c-guide` 的四种语言（en、de、ja、zh-hans）写了 `riskSentence: spot`；`learn-fixture-build.test.mjs` 查每篇文章和术语印对的那一句、不印另一句，单列一条查这四页印现货句、`fixture-c-other`、`fixture-c-critical-change` 和术语印永续合约句；另加两份弄坏的夹具：`riskSentence: margin` 和德语文件漏写，都必须构建失败。
+
 ## 验证与限制
 
 - 新单元测试 `apps/website/tests/learn-rendering.test.mjs`；`learn-fixture-build.test.mjs` 加了一份缺图片必须构建失败的夹具，以及渲染验收：C 的每篇文章和术语，320、375 像素，Chromium 和（本机有时）WebKit，查整页不横向溢出、表格在滚动容器里且有内边距、没有字面的 `**`、正文不小于 16px、图片带宽高且高于 40px、标题 id 不含 `value`；简体中文 `fixture-c-guide` 上另查四列表、加粗要点、图片和带标记的 H3 确实在页面上。去掉 `wrapTables()` 时验收在两个浏览器里都失败（变异核对）。
@@ -60,7 +74,7 @@
 
 ## 后续与替代关系
 
-- 风险句要十种语言的定稿译文，这次没动。
+- `risk.spotSentence` 的九种译文是临时的，和其余 `common` 译文一起等母语核对。研究仓库的共用契约和流水线（写稿、翻译提示词）还不认识 `riskSentence`，要另改：讲币和现货的稿子写 `spot`，十种语言的文件写同一个值。
 - 不支持 SVG、AVIF、GIF 正文图片；不处理 JPEG 的 EXIF 旋转；检查器只在官网的 `public/` 下找图片，命令行没有改目录的参数。
 - 夹具图片不复制进夹具构建，验收测试自己提供。
 - 研究仓库流水线对要点格式的检查不在本仓库，要另改。

@@ -9,6 +9,7 @@ keyPoints:
   - 每个小节都有固定的锚点。
 revision: 1
 translatedFrom: 1
+riskSentence: spot
 rules: [R8]
 claims: []
 answers:
