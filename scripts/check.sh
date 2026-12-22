@@ -210,13 +210,15 @@ catalogs() {
 	while read -r file; do
 		cmp -s "$dir/$file" "$LOGS/locales/$file" && continue
 		status=1
-		if [ -f "$LOGS/locales/$file" ]; then
-			diff -uN "$LOGS/locales/$file" "$dir/$file" | head -n 12
-			mkdir -p "$(dirname "$dir/$file")" && cp "$LOGS/locales/$file" "$dir/$file"
-		else
-			echo "$dir/$file is new: keep it and commit it"
-		fi
+		[ -f "$LOGS/locales/$file" ] || continue
+		diff -uN "$LOGS/locales/$file" "$dir/$file" | head -n 12
+		mkdir -p "$(dirname "$dir/$file")" && cp "$LOGS/locales/$file" "$dir/$file"
 	done < <((cd "$dir" && find . -name '*.po'; cd "$LOGS/locales" && find . -name '*.po') | sort -u)
+	# A catalog of a new language stays where it is; it fails every run until Git knows it.
+	while read -r file; do
+		status=1
+		echo "$file is not in Git: keep it and commit it"
+	done < <(git ls-files --others --exclude-standard -- "$dir/*.po")
 	[ "$status" = 0 ] || echo "The translation catalogs are out of date: run pnpm i18n:extract and commit the .po files."
 	return "$status"
 }
