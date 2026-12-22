@@ -66,7 +66,8 @@ changes, not evidence that a build has been deployed or accepted on real devices
   risk disclosure then says that crypto prices are volatile and the money put in can be lost, in every site language,
   instead of the perpetuals sentence about leverage and margin. Articles without the field, glossary terms and market
   pages keep the perpetuals sentence. Any other value, a term with the field, or languages of one article that pick
-  different sentences fail the build and the content checks.
+  different sentences, a translation not yet updated to the latest revision included, fail the build and the content
+  checks (the checker compares a translation's sentence when it is given the original).
 - AI Trading (Sairn for Agents), stage 1. Off by default behind the `VITE_AGENTS_ENABLED` build flag, not released,
   and its remote address is not deployed. An AI client the user connects can read public Hyperliquid data and the
   account address it is given, and can draft an order; it holds no key and cannot place, change or cancel one. A draft

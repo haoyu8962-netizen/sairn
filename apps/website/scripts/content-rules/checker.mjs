@@ -1358,6 +1358,10 @@ function compareWithEnglish(file, english, englishProblems, context, add) {
 	if (sourceLocaleOf(file) !== english.locale) {
 		add(null, "front-matter", `the original is ${english.locale} (${english.file}): a translation of it has "sourceLocale: ${english.locale}" and "translatedFrom"`);
 	}
+	// Every language file of a page prints the same risk sentence, a stale translation too: the build fails otherwise
+	// (src/lib/learn/pages.ts). Left out is "perpetuals".
+	const risk = (draft) => (draft.type === "learn" ? [riskSentenceOf(draft.frontMatter ?? {})] : []);
+	reportDiff(add, null, "riskSentence", "front matter", multisetDiff(risk(english), risk(file)));
 	if (!Number.isInteger(english.revision) || !Number.isInteger(file.translatedFrom)) return;
 	if (file.translatedFrom > english.revision) {
 		add(null, "translation", `translatedFrom is ${file.translatedFrom} but the English draft is only revision ${english.revision}`);
@@ -1374,9 +1378,6 @@ function compareWithEnglish(file, english, englishProblems, context, add) {
 	reportDiff(add, null, "rules", "front matter", multisetDiff(english.rules, file.rules));
 	const asOf = (draft) => (draft.frontMatter?.dataAsOf === undefined ? [] : [draft.frontMatter.dataAsOf]);
 	reportDiff(add, null, "dataAsOf", "front matter", multisetDiff(asOf(english), asOf(file)));
-	// Every language of a page prints the same risk sentence (the build fails otherwise); left out is "perpetuals".
-	const risk = (draft) => (draft.type === "learn" ? [riskSentenceOf(draft.frontMatter ?? {})] : []);
-	reportDiff(add, null, "riskSentence", "front matter", multisetDiff(risk(english), risk(file)));
 	reportDiff(add, null, "claims", "front matter", multisetDiff(english.claims, file.claims));
 	if (file.type === "market-qa") {
 		const englishAnchors = english.items.map((item) => `${item.anchor} ${item.group}`);

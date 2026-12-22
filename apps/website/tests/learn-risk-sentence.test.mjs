@@ -1,9 +1,9 @@
 // Which risk sentence an article prints (2026-12-22, src/lib/learn/risk-sentence.ts): the optional front matter field
 // `riskSentence` picks "spot" (price swings and the money put in, no leverage) or "perpetuals" (the default, today's
 // sentence). The schema fails the build on any other value and on the field in a term; every file of a page picks the
-// same one; F's checker reports a bad value as front-matter and a translation that differs from its original. The
-// built pages are checked in tests/built/learn-fixture-build.test.mjs (view.ts reads the dictionaries through Vite's
-// import.meta.glob, so node cannot import it here).
+// same one, a stale translation too; F's checker reports a bad value as front-matter and a translation, current or
+// stale, that differs from its original. The built pages are checked in tests/built/learn-fixture-build.test.mjs
+// (view.ts reads the dictionaries through Vite's import.meta.glob, so node cannot import it here).
 
 import assert from "node:assert/strict";
 import { mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
@@ -105,6 +105,15 @@ test("every file of a page prints the same sentence: a translation that picks an
 	);
 });
 
+test("a stale translation that picks another sentence fails the build too", () => {
+	// A revision that turns a coin article into spot: the translations of the earlier revision still print the old
+	// sentence until they are retranslated, and the page may not mix the two.
+	assert.throws(
+		() => report([entry("en", { revision: 2, riskSentence: "spot" }), entry("ja", { translatedFrom: 1 })]),
+		(error) => error instanceof ContentError && /src\/content\/learn\/coin\/ja\.md: riskSentence perpetuals differs from another learn\/coin file's/.test(error.message),
+	);
+});
+
 // --------------------------------------------------------------------------------------------------------------
 // F's checker
 
@@ -142,7 +151,7 @@ test("checker: riskSentence is an article's field; spot and perpetuals pass, ano
 	assert.ok(term.some((problem) => problem.rule === "front-matter" && /unknown field "riskSentence"/.test(problem.message)), JSON.stringify(term));
 });
 
-test("checker: a current translation prints its original's sentence; left out counts as perpetuals", async () => {
+test("checker: a translation prints its original's sentence, current or stale; left out counts as perpetuals", async () => {
 	const riskProblems = async (english, japanese) =>
 		(await check("learn", { "en.md": draft("en", english), "ja.md": draft("ja", japanese) }, "en.md")).filter((problem) => /riskSentence/.test(problem.message));
 	assert.deepEqual(await riskProblems({ riskSentence: "spot" }, { riskSentence: "spot" }), []);
@@ -150,6 +159,18 @@ test("checker: a current translation prints its original's sentence; left out co
 	const differs = await riskProblems({ riskSentence: "spot" }, {});
 	assert.deepEqual(
 		differs.map((problem) => [problem.rule, problem.message]),
+		[
+			["translation", 'front matter: missing riskSentence "spot" of the English draft'],
+			["translation", 'front matter: riskSentence "perpetuals" not in the English draft'],
+		],
+	);
+	// A stale translation (translatedFrom 1 against revision 2) is compared too, as the build compares every file of a
+	// page: its anchors and tokens wait for the retranslation, its risk sentence does not.
+	const stale = (english, japanese) => riskProblems({ revision: 2, ...english }, { translatedFrom: 1, ...japanese });
+	assert.deepEqual(await stale({ riskSentence: "spot" }, { riskSentence: "spot" }), []);
+	assert.deepEqual(await stale({}, {}), []);
+	assert.deepEqual(
+		(await stale({ riskSentence: "spot" }, {})).map((problem) => [problem.rule, problem.message]),
 		[
 			["translation", 'front matter: missing riskSentence "spot" of the English draft'],
 			["translation", 'front matter: riskSentence "perpetuals" not in the English draft'],

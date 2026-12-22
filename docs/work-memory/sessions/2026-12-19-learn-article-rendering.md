@@ -62,10 +62,10 @@
 负责人的质量标准（研究仓库 Q13）：币和现货的页面（「SOL 是什么」「怎么买 BTC」「USDT 和 USDC」）讲价格波动和可能损失投入的钱，只有永续合约的页面才提杠杆。原来每篇文章都印 `risk.sentence`（「永续合约使用杠杆；你可能损失全部保证金。」）。
 
 - **字段**：文章的 front matter 可选 `riskSentence: perpetuals | spot`，省略等于 `perpetuals`，就是原来的行为。取值、默认值和对应的词典键集中在 `src/lib/learn/risk-sentence.ts`，内容 schema（`z.enum`，别的值构建失败；术语是 strictObject，写了也失败）、`view.ts`（`riskSentenceKey(document.data)`）、提供者 `pages.ts`、检查器都读它。它只选印哪一句，不是风险级别，content-format 第 2.2 节写明了。
-- **同一篇的各语言选同一句**：`pages.ts` 在各语言文件选的不同（省略算 `perpetuals`）时让构建失败，和 `sourceLocale` 一样按页面判；理由是一篇讲币的文章不能英文页讲价格波动、译文页讲杠杆。检查器带 `--against` 对照当前译文时报 `translation`（和 `dataAsOf` 同一处）。这一条是这次自己加的，任务只要求 schema、视图和检查器。
+- **同一篇的各语言选同一句**：`pages.ts` 在各语言文件选的不同（省略算 `perpetuals`）时让构建失败，和 `sourceLocale` 一样按页面判；理由是一篇讲币的文章不能英文页讲价格波动、译文页讲杠杆。检查器带 `--against` 对照译文时报 `translation`，和 `sourceLocale` 同一处、在变旧译文的提前返回之前，所以变旧的译文也比（评审指出：原先放在 `dataAsOf` 旁边，只比当前译文，英文稿升版改成 `spot` 后，没改的旧译文让构建失败、检查器却不报）。这一条是这次自己加的，任务只要求 schema、视图和检查器。
 - **检查器**：`riskSentence` 只加进文章的字段表（`LEARN_KEYS`），术语写了照旧报未知字段；别的值报 `front-matter`。未知字段的提示改成「dates and the risk level are not front matter」。`risk-sentence.ts` 加进 `C_SOURCES`，算进 `rulesVersion`。
 - **译文**：十份 `common` 词典加 `risk.spotSentence`。英文「Crypto prices are volatile; you can lose all of the money you put in.」，简体「加密资产价格波动大；你可能损失投入的全部资金。」，繁体同义；日语沿用原句两句的写法；韩语照原句用「-며,」连成一句（「암호화폐 가격은 변동성이 크며, 투입한 자금 전부를 잃을 수 있습니다.」）；法语分号前照文件现有写法用普通空格；阿拉伯语用 `؛`。对过官网文案规则第 9 节：不写 invest（R2），不写杠杆倍数（R5），没有收益承诺（R12）；检查器 `--type ui` 跑十份词典没有问题，词典句子检查（`SENTENCE_KEYS`，加了 `risk.spotSentence`）每种语言都过。检查器里没有固定风险句的白名单。这些译文和其余九种语言的 `common` 一样是临时的，没经过母语核对。
-- **测试**：新单元测试 `tests/learn-risk-sentence.test.mjs`（取值和键、schema 收两种值和省略、拒绝别的值和术语上的字段、各语言不同时构建失败、检查器的 `front-matter` 和 `translation`、十份词典的现货句不含本语言的杠杆和保证金字样）。夹具 `fixture-c-guide` 的四种语言（en、de、ja、zh-hans）写了 `riskSentence: spot`；`learn-fixture-build.test.mjs` 查每篇文章和术语印对的那一句、不印另一句，单列一条查这四页印现货句、`fixture-c-other`、`fixture-c-critical-change` 和术语印永续合约句；另加两份弄坏的夹具：`riskSentence: margin` 和德语文件漏写，都必须构建失败。
+- **测试**：新单元测试 `tests/learn-risk-sentence.test.mjs`（取值和键、schema 收两种值和省略、拒绝别的值和术语上的字段、各语言不同时构建失败（变旧的译文也算）、检查器的 `front-matter` 和 `translation`（当前和变旧的译文都比）、十份词典的现货句不含本语言的杠杆和保证金字样）。夹具 `fixture-c-guide` 的四种语言（en、de、ja、zh-hans）写了 `riskSentence: spot`；`learn-fixture-build.test.mjs` 查每篇文章和术语印对的那一句、不印另一句，单列一条查这四页印现货句、`fixture-c-other`、`fixture-c-critical-change` 和术语印永续合约句；另加两份弄坏的夹具：`riskSentence: margin` 和德语文件漏写，都必须构建失败。
 
 ## 验证与限制
 
