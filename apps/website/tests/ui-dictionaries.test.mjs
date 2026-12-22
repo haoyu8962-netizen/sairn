@@ -54,6 +54,16 @@ test("translations have the English keys and placeholders", () => {
 	}
 });
 
+// It is the directory's intro and its meta description: the articles are about coins and buying them as much as about
+// perpetuals (2026-12-22), and a description over about 160 characters is cut in a search result.
+test("the learn directory's description names the coins and Hyperliquid in every language, in at most 160 characters", () => {
+	for (const { name, text } of dictionaries("learn")) {
+		const description = JSON.parse(text)["catalog.learn.description"];
+		for (const word of ["SOL", "HYPE", "USDC", "Hyperliquid"]) assert.ok(description.includes(word), `learn/${name}: ${word}`);
+		assert.ok([...description].length <= 160, `learn/${name}: ${[...description].length} characters`);
+	}
+});
+
 test("common names every language of the locale table", () => {
 	const common = JSON.parse(readFileSync(resolve(UI_ROOT, "common/en.json"), "utf8"));
 	for (const locale of LOCALES) assert.ok(common[`language.${locale.code}`], `language.${locale.code}`);
