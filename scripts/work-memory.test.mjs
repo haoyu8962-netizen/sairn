@@ -128,6 +128,12 @@ test("a missing source passes only when Git ignores it, and still may not leave 
 	await writeFile(resolve(repo, ".gitignore"), "/vendor-library/\n../\n");
 	await save({ ...metadata, sources: [{ path: "vendor-library/../../outside.js" }] });
 	await assert.rejects(loadMemory(repo), /ENOENT|escapes repository/);
+	await save(metadata);
+	await writeFile(
+		resolve(repo, "docs/work-memory/topics.json"),
+		JSON.stringify([{ id: "example", title: "议题", documents: ["vendor-library/loader.js"] }]),
+	);
+	await assert.rejects(loadMemory(repo), /ENOENT/, "a topic's own document must exist");
 });
 
 test("an annotated tag peels to its commit, and a failure names the record that cites the reference", async (t) => {

@@ -106,7 +106,7 @@ function isIgnored(repoRoot, path) {
 	}
 }
 
-async function validatePath(repoRoot, path) {
+async function validatePath(repoRoot, path, { mayBeAbsent = false } = {}) {
 	requireValue(
 		typeof path === "string" && path && !isAbsolute(path) && !path.includes("\\"),
 		`Invalid source path: ${path}`,
@@ -116,7 +116,7 @@ async function validatePath(repoRoot, path) {
 	try {
 		target = await realpath(resolve(repoRoot, path));
 	} catch (error) {
-		if (error?.code !== "ENOENT" || !isIgnored(repoRoot, path)) throw error;
+		if (!mayBeAbsent || error?.code !== "ENOENT" || !isIgnored(repoRoot, path)) throw error;
 		target = resolve(rootPath, path);
 	}
 	const local = relative(rootPath, target);
@@ -149,7 +149,7 @@ export async function loadMemory(repoRoot) {
 	for (const record of records) {
 		for (const topic of record.topics) requireValue(topicIds.has(topic), `${record.id}: unknown topic ${topic}`);
 		for (const source of record.sources) {
-			if (source.path && !source.url) await validatePath(repoRoot, source.path);
+			if (source.path && !source.url) await validatePath(repoRoot, source.path, { mayBeAbsent: true });
 			else
 				requireValue(
 					!source.path && typeof source.url === "string" && new URL(source.url).protocol === "https:",
