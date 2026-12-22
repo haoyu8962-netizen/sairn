@@ -45,8 +45,9 @@ jobs:
     name: Build website
     # Pinned: Playwright 1.59.1 cannot install Chromium on the ubuntu-26.04 image that ubuntu-latest became (2026-11-12).
     runs-on: ubuntu-24.04
-    # The brand and source tests can take 14 minutes before the built-site tests start.
-    timeout-minutes: 25
+    # The brand and source tests can take 14 minutes before the built-site tests start. Installing WebKit and the WebKit
+    # pass of the learn rendering acceptance (48s locally, 2026-12-22) add a few minutes.
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
 
@@ -59,8 +60,9 @@ jobs:
 
       - run: pnpm install --frozen-lockfile
 
-      - name: Install Chromium for brand card verification
-        run: pnpm exec playwright install --with-deps chromium
+      # WebKit too: the learn rendering acceptance in test:dist runs its WebKit pass only where WebKit is installed.
+      - name: Install Chromium and WebKit for brand cards and learn rendering
+        run: pnpm exec playwright install --with-deps chromium webkit
 
       - name: Test brand contracts
         run: pnpm test:brand

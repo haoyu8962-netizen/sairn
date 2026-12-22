@@ -1,8 +1,8 @@
 // Serves the built dist/ to headless Chromium under a fixed origin, for the dist tests that need real layout and
 // script loading (no-JavaScript fallback, narrow screens). Every other origin is refused, so the pages never reach
 // Hyperliquid's API and the checks do not depend on the network. Chromium comes from the root @playwright/test;
-// CI installs it before `test:dist`. A test may also ask for WebKit, which CI does not install: it checks
-// engineInstalled("webkit") first and skips that pass when the browser is missing.
+// CI installs it before `test:dist`. A test may also ask for WebKit, which CI installs too (website-build.yml): it
+// checks engineInstalled("webkit") first and skips that pass on a machine without it.
 
 import { existsSync, readFileSync } from "node:fs";
 import { dirname, extname, join, resolve } from "node:path";

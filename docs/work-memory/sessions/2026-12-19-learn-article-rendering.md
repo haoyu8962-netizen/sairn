@@ -53,7 +53,7 @@
 - **图片**：正文栏宽度按实际内容框 624px 算警告里的显示高度；宽度门槛保持 1344px，和研究仓库写稿规则一致。文件名逐级用 `readdirSync` 精确比对大小写（macOS 不分大小写，线上存储分）。第一张图片不加 `loading="lazy"`。
 - **标题 id**：`tokenFreeId()` 的注释改正：它把连续空格合成一个 `-` 并去掉两端，和 github-slugger 不同。
 - **验收**：宽度加到 320、375、768、1280（第三轮又加了 412）；中日韩页面按计算样式查正文不用 `pretty`、行高不小于 1.7 倍字号、元信息行不转大写不加字距、标题和 H2 不加字距，CI 只有 Chromium 也能守住 WebKit 那处问题；`fixture-c-guide` 的四列表 375px 起不得横向滚动。三处变异核对（去掉中日韩的普通换行、去掉窄屏表格规则、H2 恢复负字距）验收都失败。
-- **没改的**：CI 仍只装 Chromium（仓库现行约定是 WebKit 在本地跑，见 `docs/brand-assets.md`；要改 `website-build.yml` 由负责人定）。检查器命令行的 `--public-dir` 参数和研究仓库流水线的要点判定统一，都牵涉共用契约第 9 节和研究仓库，这次没动。
+- **没改的**：CI 仍只装 Chromium（仓库现行约定是 WebKit 在本地跑，见 `docs/brand-assets.md`；要改 `website-build.yml` 由负责人定；2026-12-22 单独提了一个提交，见下）。检查器命令行的 `--public-dir` 参数和研究仓库流水线的要点判定统一，都牵涉共用契约第 9 节和研究仓库，这次没动。
 
 ## 第四轮：按页面类型选风险句（2026-12-22）
 
@@ -70,7 +70,8 @@
 ## 验证与限制
 
 - 新单元测试 `apps/website/tests/learn-rendering.test.mjs`；`learn-fixture-build.test.mjs` 加了一份缺图片必须构建失败的夹具，以及渲染验收：C 的每篇文章和术语，320、375 像素，Chromium 和（本机有时）WebKit，查整页不横向溢出、表格在滚动容器里且有内边距、没有字面的 `**`、正文不小于 16px、图片带宽高且高于 40px、标题 id 不含 `value`；简体中文 `fixture-c-guide` 上另查四列表、加粗要点、图片和带标记的 H3 确实在页面上。去掉 `wrapTables()` 时验收在两个浏览器里都失败（变异核对）。
-- 命令和结果见提交说明和代理的最终报告。CI 只装 Chromium，WebKit 那一遍在 CI 里跳过。
+- 命令和结果见提交说明和代理的最终报告。
+- **CI 加装 WebKit（2026-12-22，单独一个提交，由负责人决定留或去）**：`website-build.yml` 的安装步骤改成 `playwright install --with-deps chromium webkit`，渲染验收的 WebKit 那一遍在 CI 里也跑；任务超时从 25 分钟放到 30 分钟（本机 WebKit 那一遍 48 秒，CI 还要多装一个浏览器，原来的余量不够把握）。本机 Playwright 1.59.1 用的 `webkit-2272` 已装好，`test:dist` 里 WebKit 那一遍实际跑了、通过，没有跳过。终端的 `slider-browser.yml` 在 `origin/main` 上已经这样装（同一个 ubuntu-24.04 镜像、同一个 Playwright 1.59.1）。去掉这个提交就回到 CI 只装 Chromium、WebKit 那一遍跳过。
 
 ## 后续与替代关系
 
