@@ -218,7 +218,7 @@ catalogs() {
 	while read -r file; do
 		status=1
 		echo "$file is not in Git: keep it and commit it"
-	done < <(git ls-files --others --exclude-standard -- "$dir/*.po")
+	done < <(git ls-files --others -- "$dir/*.po")
 	[ "$status" = 0 ] || echo "The translation catalogs are out of date: run pnpm i18n:extract and commit the .po files."
 	return "$status"
 }
