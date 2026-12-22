@@ -36,8 +36,9 @@ if it does not, use a fixture and say the live page was not seen.
   without a click (ADR 0040). Fixtures are the way to see connected states.
 - Without the chart library (`pnpm chart:fetch` needs access to the private repository) the
   chart area stays empty; that is expected, not a bug in the change.
-- Stop every server you started before you finish; the browser configs use
-  `reuseExistingServer: false`, so a leftover server makes the next run fail.
+- Stop every server you started before you finish. Most browser configs fail when their port is
+  taken, and `playwright.config.ts` reuses the server it finds outside CI, which may be serving
+  another worktree's code.
 
 ## 4. Report
 

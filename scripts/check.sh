@@ -273,8 +273,10 @@ drain 0
 
 # A task branch can carry tests that fail until the task is done. They are named *.acceptance.ts(x)
 # so that the ordinary Vitest run does not collect them.
-if compgen -G "$TERMINAL/tests/acceptance/*.acceptance.ts*" >/dev/null; then
+if [ -n "$(find "$TERMINAL/tests/acceptance" -name '*.acceptance.ts*' 2>/dev/null)" ]; then
 	start "Acceptance tests" terminal_vitest --config vitest.acceptance.config.ts
+else
+	skip "Acceptance tests" "this branch carries none"
 fi
 drain 0
 summary

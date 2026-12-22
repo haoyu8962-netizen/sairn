@@ -17,6 +17,13 @@ could lose:
    `.claude/settings.json`, `.claude/hooks/`) is weakened or skipped.
 3. **Minor**: everything else that is wrong and reachable.
 
+A pull request brings its own version of the checks, so a green run proves nothing about a change to
+the checks themselves. Read these first, and say in the review whether the pull request touches
+them: `.github/workflows/`, `scripts/check.sh`, `scripts/related-tests.mjs`, `scripts/*.test.mjs`,
+the `scripts` of every `package.json`, `biome.json`, `vitest*.config.ts`, `tsconfig*.json`,
+`apps/terminal/tests/acceptance/`, `*contract.test.*`, `.claude/` and `AGENTS.md`. A deleted,
+skipped or loosened test counts as weakening unless the pull request says why.
+
 ## Evidence
 
 - Every finding names a file and line (`path:line`) and the input or state that triggers it.
