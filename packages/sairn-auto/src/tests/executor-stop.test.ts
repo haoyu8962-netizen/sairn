@@ -196,6 +196,36 @@ describe("stopping", () => {
 		expect(resultOf(await bench.buy())).toBe("STOPPED");
 	});
 
+	it("is not undone, and nothing is authorized, for somebody who gave up while the approval was checked", async () => {
+		const bench = await startBench();
+		const before = bench.entries.length;
+		bench.exchange.permissions.agentValidUntil = bench.exchange.now() + 30 * DAY;
+		const { readApproval } = bench.exchange;
+		const authorize = async (number: number) => {
+			const giving = new AbortController();
+			bench.exchange.readApproval = (...input) => {
+				giving.abort();
+				return readApproval.apply(bench.exchange, input);
+			};
+			return bench.executor.authorize({ account: ACCOUNT, agent: agent(number), signal: giving.signal });
+		};
+		const givenUp = { kind: "refused", refusal: { code: "NOT_AUTHORIZED", detail: { reason: "given-up" } } };
+		expect(await authorize(2)).toEqual(givenUp);
+		expect(bench.entries).toHaveLength(before);
+		expect(bench.executor.authorization?.agent).toBe(agent(1));
+		expect(resultOf(await bench.buy())).toBe("executed");
+		bench.executor.stop("person", "enough");
+		expect(await authorize(3)).toEqual(givenUp);
+		expect(resultOf(await bench.buy())).toBe("STOPPED");
+		bench.exchange.readApproval = readApproval;
+		const answer = await bench.executor.authorize({
+			account: ACCOUNT,
+			agent: agent(3),
+			signal: new AbortController().signal,
+		});
+		expect(answer).toMatchObject({ kind: "authorized", buying: "allowed" });
+	});
+
 	it("is recorded also when the status then fails because of the settings", async () => {
 		const bench = await startBench();
 		writeFileSync(bench.paths.config, "{", { mode: 0o600 });
@@ -538,7 +568,7 @@ describe("a closed executor", () => {
 		// Nothing was stopped, and it does not say so either.
 		expect(resultOf(await bench.buy())).toBe("executed");
 		const told = "不能确认买入已经停止，别的执行器可能还在买入";
-		expect(describeStatus(old.status()).join("\n")).toContain(`注意：${told}`);
+		expect(describeStatus(old.status(), "/d").join("\n")).toContain(`注意：${told}`);
 		const answer = await old.submit({ requestId: "x", market: "spot:BTC/USDC", side: "sell", size: "0.001" });
 		expect(answer).toMatchObject({
 			refusal: { code: "CLOSED", detail: { isStopDurable: "false", mayOthersBuy: "true" } },

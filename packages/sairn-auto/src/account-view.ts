@@ -1,4 +1,5 @@
 import { USDC_TOKEN_INDEX } from "@sairn/hl-core/market-ids";
+import Big from "big.js";
 import { checkStanding } from "./admission.ts";
 import type { LocalClock } from "./clock.ts";
 import { withDeadline } from "./deadline.ts";
@@ -14,10 +15,13 @@ interface Holding {
 	available: string;
 }
 
-/** The account and the markets it can trade, for whoever wants to decide on an order. */
+/**
+ * The account and the markets it can trade, for whoever wants to decide on an order. `sellable` is what is available in
+ * steps that the market trades: the fee of a buy is taken from the coins, which leaves an amount that is none.
+ */
 export interface AccountView {
 	usdc: Holding;
-	markets: readonly (Holding & Omit<MarketSnapshot, "time"> & { id: string })[];
+	markets: readonly (Holding & Omit<MarketSnapshot, "time"> & { id: string; sellable: string })[];
 	/** Why the exchange's side does not allow buying right now; null when it does. */
 	problem: Refusal | null;
 }
@@ -54,9 +58,11 @@ export async function readAccountView(port: ExchangePort, clock: LocalClock, acc
 		]);
 		return {
 			usdc: holdingOf(balances, USDC_TOKEN_INDEX),
-			markets: markets.map(({ id, baseToken }, index) => {
+			markets: markets.map(({ id, baseToken, szDecimals }, index) => {
 				const { mark, bestBid, bestAsk } = snapshots[index];
-				return { id, mark, bestBid, bestAsk, ...holdingOf(balances, baseToken) };
+				const holding = holdingOf(balances, baseToken);
+				const sellable = Big(holding.available).round(szDecimals, Big.roundDown).toFixed();
+				return { id, mark, bestBid, bestAsk, ...holding, sellable };
 			}),
 			problem: problemOf(standing),
 		};

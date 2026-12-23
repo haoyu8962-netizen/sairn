@@ -1,4 +1,4 @@
-import { readAccountView } from "./account-view.ts";
+import { type AccountView, readAccountView } from "./account-view.ts";
 import { accountAnswer, foundOrderAnswer, orderAnswer, refusalAnswer, statusAnswer, stopAnswer } from "./answers.ts";
 import { describeError, describeFailure, formatClock } from "./cli/text.ts";
 import type { LocalClock } from "./clock.ts";
@@ -47,6 +47,8 @@ export class Service {
 	readonly #options: ServiceOptions;
 	/** The IDs of the orders that are being handled. */
 	readonly #handling = new Set<unknown>();
+	/** The look at the account that is under way. Whoever asks meanwhile gets the same, so that many cost no more than one. */
+	#view: Promise<AccountView> | null = null;
 
 	constructor(options: ServiceOptions) {
 		this.#options = options;
@@ -81,7 +83,7 @@ export class Service {
 	}
 
 	async #dispatch(request: ExecutorRequest): Promise<ExecutorAnswer> {
-		const { executor, port, clock } = this.#options;
+		const { executor, clock } = this.#options;
 		switch (request.type) {
 			case "place-order":
 				if (!(Math.abs(clock.wallNow() - request.askedAt) <= ANSWER_TIMEOUT_MS)) {
@@ -93,13 +95,20 @@ export class Service {
 				return foundOrderAnswer(request.requestId, await executor.findOrder(request.requestId));
 			case "get-status":
 				return this.#status();
-			case "get-account": {
-				const { account } = executor.authorization ?? refuse("NOT_AUTHORIZED", { reason: "never-authorized" });
-				return accountAnswer(await readAccountView(port, clock, account));
-			}
+			case "get-account":
+				this.#view ??= this.#readAccount().finally(() => {
+					this.#view = null;
+				});
+				return accountAnswer(await this.#view);
 			default:
 				return stopAnswer(executor.stop("ai", "asked by the AI"));
 		}
+	}
+
+	async #readAccount(): Promise<AccountView> {
+		const { executor, port, clock } = this.#options;
+		const { account } = executor.authorization ?? refuse("NOT_AUTHORIZED", { reason: "never-authorized" });
+		return readAccountView(port, clock, account);
 	}
 
 	async #placeOrder(order: unknown): Promise<ExecutorAnswer> {
@@ -117,7 +126,7 @@ export class Service {
 	#status(): ExecutorAnswer {
 		const { executor, directory } = this.#options;
 		try {
-			return statusAnswer(executor.status());
+			return statusAnswer(executor.status(), directory);
 		} catch (error) {
 			const text = describeFailure(error, directory);
 			if (text === null) throw error;

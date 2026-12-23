@@ -3,13 +3,23 @@ import { readAccountView } from "../account-view.ts";
 import { systemClock } from "../clock.ts";
 import type { ExchangePort } from "../exchange-port.ts";
 import { type AuthorizeAnswer, Executor } from "../executor.ts";
-import { createAgentKey, deleteAgentKey, listAgents } from "../keys/agent-key.ts";
+import { createAgentKey, deleteAgentKey, findUnusedKeys } from "../keys/agent-key.ts";
 import { HARD_MAX_DAILY_BUY_USD, HARD_MAX_ORDER_USD, MIN_BUY_USD } from "../limits.ts";
 import { type Refusal, RefusedError } from "../refusal.ts";
 import { commandLine } from "./command.ts";
+import { whenAskedToEnd } from "./ending.ts";
 import { openPrompt, type Prompt, PromptClosedError } from "./prompt.ts";
-import { AGENT_NAME, API_PAGE, openTestnetPort } from "./testnet.ts";
-import { describeAccount, describeBuying, describeRefusal, formatTime, formatUsd, SWITCH_ACCOUNT } from "./text.ts";
+import { AGENT_NAME, openTestnetPort } from "./testnet.ts";
+import {
+	API_PAGE,
+	describeAccount,
+	describeBuying,
+	describeRefusal,
+	describeUnusedKey,
+	formatTime,
+	formatUsd,
+	TESTNET_PAGE,
+} from "./text.ts";
 
 const DISCLOSURE = `授权 AI 在测试网上做现货交易。请先看完：
   · 这一版只连 Hyperliquid 测试网，只用测试币。
@@ -19,11 +29,14 @@ const DISCLOSURE = `授权 AI 在测试网上做现货交易。请先看完：
     唯一硬的上限是 B 里的全部资产，所以 B 里只放你能全部亏掉的钱。它能不能提现没有实测过，不作承诺。
   · 本机限额：单笔最多买 ${formatUsd(HARD_MAX_ORDER_USD)} USDC，24 小时最多买 ${formatUsd(HARD_MAX_DAILY_BUY_USD)} USDC。没有亏损线，也没有止损。
   · 不要在这台电脑上登录 B 的钱包；批准和删除钥匙都用另一台设备。授权期间不要用 B 手动交易。
-  · 到期以后钥匙文件还在，交易所也不一定会拦。要彻底失效，请到 Hyperliquid 网页的 API 页面删除它。
+  · 到期以后钥匙文件还在，交易所也不一定会拦。要彻底失效，请到 ${API_PAGE} 删除它。
   · 执行器不检查你所在的地区。`;
 
-const ACCOUNT_HELP = `账户 B 是只给 AI 用的独立账户，不要用你日常的账户。
-请填在测试网页面上用浏览器钱包登录 B 之后显示的地址。`;
+const ACCOUNT_HELP = `账户 B 是只给 AI 用的独立账户，不要用你日常的账户。还没有准备好的话，先按 Ctrl-C，在另一台设备上做完下面几步：
+  1. 用一个在主网入过金的地址，到 ${TESTNET_PAGE}/drip 领测试 USDC（官方只发给这样的地址）。
+  2. 把测试 USDC 转给 B。新账户第一次收款会扣 1 USDC。
+  3. 用浏览器钱包登录 B，接受条款，把账户类型（Account Type）改成 Standard，把 USDC 放在现货（Spot）里。
+地址请填 B 登录 ${TESTNET_PAGE} 以后显示的那一个。`;
 
 function describeSteps(agent: string): string {
 	return `
@@ -60,10 +73,12 @@ interface Session {
 }
 
 /** Null when the account cannot be used as it is. */
-async function chooseAccount({ executor, prompt, write }: Session): Promise<string | null> {
+async function chooseAccount({ directory, executor, prompt, write }: Session): Promise<string | null> {
 	const known = executor.authorization?.account;
-	if (known) write(`账户 B：${known}（和以前一样。${SWITCH_ACCOUNT}）`);
-	else write(ACCOUNT_HELP);
+	if (known) {
+		write(`账户 B：${known}（和以前一样）`);
+		write(`要换账户：先用原来的账户到 ${API_PAGE} 删除旧钥匙，再把目录 ${directory} 改名留存，然后重新授权。`);
+	} else write(ACCOUNT_HELP);
 	const account = known ?? (await prompt.ask("账户 B 的地址："));
 	const refusal = await executor.checkAccount(account);
 	if (!refusal) return account;
@@ -78,7 +93,7 @@ async function waitForApproval(session: Session, account: string, agent: string)
 	const { executor, prompt, write } = session;
 	for (;;) {
 		await prompt.ask("批准之后按回车核对（不做了按 Ctrl-C）：");
-		const answer = await executor.authorize({ account, agent });
+		const answer = await prompt.during(executor.authorize({ account, agent, signal: prompt.ended }));
 		if (answer.kind === "authorized") return answer;
 		const { refusal } = answer;
 		write(`还没有生效：${describeRefusal(refusal)}。`);
@@ -94,7 +109,7 @@ async function showAccount({ port, write }: Session, account: string): Promise<v
 		const view = await readAccountView(port, systemClock, account);
 		for (const line of describeAccount(view)) write(line);
 		if (Big(view.usdc.available).lt(MIN_BUY_USD)) {
-			write(`买入至少要 ${MIN_BUY_USD} USDC，请先给 B 的现货账户转入测试 USDC。`);
+			write(`买入至少要 ${MIN_BUY_USD} USDC，请先给 B 的现货账户转入测试 USDC；如果 USDC 在永续账户里，请划到现货。`);
 		}
 	} catch (error) {
 		if (!(error instanceof RefusedError)) throw error;
@@ -102,9 +117,18 @@ async function showAccount({ port, write }: Session, account: string): Promise<v
 	}
 }
 
+/** Keys that an authorization left behind which was ended from outside. One of them may have been approved. */
+function removeUnusedKeys({ directory, executor, write }: Session): void {
+	for (const agent of findUnusedKeys(directory, executor.authorization)) {
+		deleteAgentKey(directory, agent);
+		write(describeUnusedKey(agent, "已经从这台电脑上删除"));
+	}
+}
+
 /** Every authorization gets a new key. One that did not come to be used is deleted again. */
 async function authorizeNewKey(session: Session, account: string): Promise<boolean> {
-	const { directory, write } = session;
+	const { directory, prompt, write } = session;
+	prompt.ended.throwIfAborted();
 	const agent = createAgentKey(directory);
 	let approved: Approved | null = null;
 	try {
@@ -113,15 +137,17 @@ async function authorizeNewKey(session: Session, account: string): Promise<boole
 	} finally {
 		if (!approved) {
 			deleteAgentKey(directory, agent);
-			write("\n新钥匙已经从这台电脑上删除，没有授权。如果已经批准过它，请到批准它的那个页面删除。");
+			write(`\n新钥匙已经从这台电脑上删除，没有授权。如果已经批准过它，请到批准它的页面（${API_PAGE}）删除：${agent}`);
 		}
 	}
 	if (!approved) return false;
 	write(`授权成功，到期时间 ${formatTime(approved.authorization.validUntil)}。`);
 	if (approved.buying !== "allowed") write(`注意：${describeBuying(approved.buying)}。`);
-	for (const other of listAgents(directory)) if (other !== agent) deleteAgentKey(directory, other);
+	for (const other of findUnusedKeys(directory, approved.authorization)) deleteAgentKey(directory, other);
 	await showAccount(session, account);
+	write("提醒：B 如果在网页上启用过交易，还有一把没有名字的钥匙，这里看不到。");
 	write(`\n接下来启动执行器，让这个窗口一直开着：\n  ${commandLine("run", directory)}`);
+	write(`第一次用的话，还要把 AI 客户端接上，做法见：\n  ${commandLine("connect", directory)}`);
 	return true;
 }
 
@@ -129,6 +155,7 @@ async function authorizeNewKey(session: Session, account: string): Promise<boole
 export async function authorize(directory: string, write: (line: string) => void): Promise<number> {
 	write(DISCLOSURE);
 	const prompt = openPrompt();
+	whenAskedToEnd(() => prompt.close());
 	let executor: Executor | null = null;
 	try {
 		if ((await prompt.ask("看懂并同意，请输入“同意”：")) !== "同意") {
@@ -138,6 +165,7 @@ export async function authorize(directory: string, write: (line: string) => void
 		const port = openTestnetPort(directory);
 		executor = await Executor.open({ directory, port });
 		const session = { directory, port, executor, prompt, write };
+		removeUnusedKeys(session);
 		const account = await chooseAccount(session);
 		return account !== null && (await authorizeNewKey(session, account)) ? 0 : 1;
 	} catch (error) {

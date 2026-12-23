@@ -583,6 +583,25 @@ describe("time that passes while an order is prepared", () => {
 		expect(await bench.sell()).toMatchObject({ refusal: { code: "NOT_SENT", detail: { reason: "stale" } } });
 	});
 
+	it.each(["buy", "sell"] as const)(
+		"does not send a %s that a sleep during the first lookup made old",
+		async (side) => {
+			const bench = await startBench();
+			bench.exchange.placeFault = "answer-lost";
+			await bench.buy("100", REQUEST);
+			const { findOrder } = bench.exchange;
+			bench.exchange.findOrder = async (...input) => {
+				const answer = await findOrder.apply(bench.exchange, input);
+				bench.exchange.findOrder = findOrder;
+				bench.clock.suspend(10 * 60 * SECOND);
+				return answer;
+			};
+			expect(await bench[side]()).toMatchObject({ refusal: { code: "DATA_UNAVAILABLE" } });
+			expect(bench.exchange.orders).toHaveLength(1);
+			expect(resultOf(await bench[side]())).toBe("executed");
+		},
+	);
+
 	it("does not take a book that is dated ahead for fresher than it is", async () => {
 		const bench = await delayedAtJournal((opened) => opened.clock.advance(5_001));
 		bench.exchange.bookAge = -3_000;

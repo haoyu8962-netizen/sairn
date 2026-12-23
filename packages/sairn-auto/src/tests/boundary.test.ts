@@ -73,7 +73,7 @@ const PLACES: Readonly<Record<string, string>> = {
 };
 
 /** The only parts of `process` that are used, each written out as `process.<name>`. */
-const PROCESS_PARTS = new Set(["argv", "execPath", "exitCode", "getuid", "once", "stdin", "stdout"]);
+const PROCESS_PARTS = new Set(["argv", "execPath", "exit", "exitCode", "getuid", "on", "stdin", "stdout"]);
 
 /**
  * Ways out of the process that need no import, and ways around the import check, by name. This catches an oversight in a
@@ -126,7 +126,8 @@ function importedNames({ importClause }: ts.ImportDeclaration): string[] {
 	return [...names, ...(bindings?.elements ?? []).map(({ name, propertyName }) => (propertyName ?? name).text)];
 }
 
-/** The files that are loaded with one, itself included, and the outside modules among them. Types are not loaded. */
+/** The files that are loaded with one, itself included, and the outside modules among them. What is not loaded is only an
+ * `import type`: with `import { type X }`, Node still loads the module. */
 function loadedWith(entry: string): { files: Set<string>; modules: Set<string> } {
 	const files = new Set<string>();
 	const modules = new Set<string>();
@@ -135,10 +136,6 @@ function loadedWith(entry: string): { files: Set<string>; modules: Set<string> }
 		files.add(path);
 		walk(parse(path), (node) => {
 			if (!ts.isImportDeclaration(node) || node.importClause?.isTypeOnly) return;
-			const bindings = node.importClause?.namedBindings;
-			const isTypesOnly =
-				bindings && ts.isNamedImports(bindings) && bindings.elements.every(({ isTypeOnly }) => isTypeOnly);
-			if (isTypesOnly && !node.importClause?.name) return;
 			const module = (node.moduleSpecifier as ts.StringLiteral).text;
 			if (module.startsWith(".")) load(join(path, "..", module));
 			else modules.add(module);
@@ -213,10 +210,22 @@ describe("the package's way out", () => {
 		const addresses = FILES.flatMap(
 			(path) => readFileSync(path, "utf8").match(/\b(?:https?|wss?):\/\/[^\s"'`)]+/g) ?? [],
 		);
-		expect(addresses.sort()).toEqual([
+		expect([...new Set(addresses)].sort()).toEqual([
 			"https://api.hyperliquid-testnet.xyz",
-			"https://app.hyperliquid-testnet.xyz/API",
+			"https://app.hyperliquid-testnet.xyz",
 		]);
+	});
+
+	it("connects to nothing but a path on this machine", () => {
+		const calls: string[] = [];
+		for (const path of FILES) {
+			walk(parse(path), (node) => {
+				if (ts.isIdentifier(node) && node.text === "connect" && !ts.isImportSpecifier(node.parent)) {
+					calls.push(`${relative(SOURCE, path)}: ${node.parent.getText()}`);
+				}
+			});
+		}
+		expect(calls).toEqual(["socket/client.ts: connect(path)"]);
 	});
 
 	it("gives the AI's process neither a key nor a way to the exchange", () => {

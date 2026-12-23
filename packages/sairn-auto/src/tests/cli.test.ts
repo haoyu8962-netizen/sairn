@@ -22,9 +22,14 @@ import { Store } from "../journal/store.ts";
 import { LimitSettingsError } from "../limits.ts";
 import { stopFromOutside } from "../observer.ts";
 import type { RefusalCode } from "../refusal.ts";
+import { LongPathError } from "../socket/path.ts";
 import type { BuyingState, ExecutorStatus } from "../status.ts";
 import { ACCOUNT, agent, Bench, DAY, PERMIT, startBench, temporaryDirectory } from "./harness.ts";
 
+const DELETE_THE_KEY = "请到测试网的 API 页面 https://app.hyperliquid-testnet.xyz/API 删除这把钥匙";
+const AUTHORIZE_AGAIN = "要恢复买入，请用户先到执行器的窗口按 Ctrl-C，再运行 authorize 重新授权";
+const SETTLE_BY_HAND =
+	"过一分钟还是不明的话，请用户到执行器的窗口按 Ctrl-C，再重新运行 run，按提示登记这一笔有没有成交";
 const PACKAGE = join(import.meta.dirname, "../..");
 const { scripts } = JSON.parse(readFileSync(join(PACKAGE, "package.json"), "utf8")) as { scripts: { cli: string } };
 
@@ -110,7 +115,7 @@ describe("the command line", () => {
 			const answer = await cliWith({ HOME }, "stop");
 			chmodSync(failing, 0o700);
 			expect(answer).toMatchObject({ code: 1, errors: "" });
-			expect(answer.output).toContain(`${text}，请到 Hyperliquid 网页的 API 页面删除这把钥匙。读写文件失败：EACCES`);
+			expect(answer.output).toContain(`${text}，${DELETE_THE_KEY}。读写文件失败：EACCES`);
 			expect(answer.output).toContain("网络：主网\n状态：已停止买入");
 			expect(existsSync(directoryPaths(failing).permit)).toBe(isThere);
 			expect(existsSync(directoryPaths(sound).permit)).toBe(false);
@@ -157,7 +162,7 @@ describe("the command line", () => {
 		const stopped = await cli("stop", "--directory", bench.directory);
 		expect(stopped).toMatchObject({ code: 0, errors: "" });
 		expect(stopped.output).toContain("已停止买入。正在发送的那一笔（如果有）无法撤回。");
-		expect(stopped.output).toContain("请到 Hyperliquid 网页的 API 页面删除它");
+		expect(stopped.output).toContain("请到 https://app.hyperliquid-testnet.xyz/API 删除它");
 		expect(bench.entries).toHaveLength(entries);
 		expect(await bench.buy()).toMatchObject({ refusal: { code: "STOPPED" } });
 		const again = await cli("stop", "--directory", bench.directory);
@@ -175,7 +180,7 @@ describe("the command line", () => {
 		expect(answer).toMatchObject({ code: 1, errors: "" });
 		expect(answer.output).toContain(`${bench.paths.journal} 第 1 行`);
 		expect(answer.output).toContain("已停止买入");
-		expect(answer.output).toContain("删除这把 API 钥匙");
+		expect(answer.output).toContain("先到 https://app.hyperliquid-testnet.xyz/API 删除这把钥匙");
 		expect(existsSync(bench.paths.permit)).toBe(false);
 	});
 
@@ -223,6 +228,63 @@ describe("the texts", () => {
 		]);
 	});
 
+	it("explain in words the one refusal that ordinary trading brings, and leave the others as they are", async () => {
+		const bench = await startBench();
+		const answer = await bench.buy();
+		if (answer.kind !== "order") throw new Error("refused");
+		const text = (change: object) => describeOrder({ ...answer.order, state: "rejected", ...change });
+		const reason = "Order could not immediately match against any resting orders. asset=11035";
+		expect(text({ reason, limitPrice: "1234.5" })).toBe(
+			"买入 0.00104 BTC：没有成交（没有人在 1,234.5 或更低的价格卖）",
+		);
+		expect(text({ reason, limitPrice: "1234.5", side: "sell" })).toBe(
+			"卖出 0.00104 BTC：没有成交（没有人在 1,234.5 或更高的价格买）",
+		);
+		expect(text({ reason: "Insufficient spot balance asset=11035" })).toContain(
+			"（Insufficient spot balance asset=11035）",
+		);
+		expect(text({ reason: undefined })).toContain("没有成交（被拒绝）");
+	});
+
+	it("say what was bought or sold, for how much, and where the fee comes from", async () => {
+		const bench = await startBench();
+		const answer = await bench.buy();
+		if (answer.kind !== "order") throw new Error("refused");
+		expect(describeOrder(answer.order)).toBe("买入 0.00104 BTC，均价 95,000，共 98.80 USDC（手续费从买到的币里扣）");
+		expect(describeOrder({ ...answer.order, side: "sell" })).toBe(
+			"卖出 0.00104 BTC，均价 95,000，共 98.80 USDC（还没减去手续费）",
+		);
+	});
+
+	it("name the command that lets buying go on, and only when there is one", async () => {
+		const bench = await startBench();
+		const status = bench.executor.status();
+		const textOf = (change: Partial<ExecutorStatus>) => describeStatus({ ...status, ...change }, "/d e").join("\n");
+		const command = /^ {2}\S*node .*authorize --directory '\/d e'$/m;
+		expect(textOf({ buying: "not-authorized" })).toMatch(/要先由用户自己在终端窗口里授权：\n {2}/);
+		for (const buying of ["not-authorized", "stopped", "expiring", "expired"] as const) {
+			expect(textOf({ buying })).toMatch(command);
+			if (buying !== "not-authorized") {
+				expect(textOf({ buying })).toContain("要恢复买入，用户先到执行器的窗口按 Ctrl-C（如果开着）");
+			}
+		}
+		for (const buying of ["allowed", "waiting-for-outcome", "waiting-for-review", "permit-unreadable"] as const) {
+			expect(textOf({ buying })).not.toContain("authorize");
+		}
+		expect(textOf({ buying: "stopped", network: "mainnet" })).not.toContain("authorize");
+	});
+
+	it("say after an unclear outcome what a person can do about it", async () => {
+		const bench = await startBench();
+		const answer = await bench.buy();
+		if (answer.kind !== "order") throw new Error("refused");
+		const status = bench.executor.status();
+		const lines = describeStatus({ ...status, unresolved: [{ ...answer.order, state: "unknown" }] }, "/d");
+		const at = lines.findIndex((line) => line.startsWith("结果不明："));
+		expect(lines[at + 1]).toBe(`${SETTLE_BY_HAND}。`);
+		expect(describeStatus(status, "/d").join("\n")).not.toContain(SETTLE_BY_HAND);
+	});
+
 	it("name every outcome of an order", async () => {
 		const bench = await startBench();
 		const answer = await bench.buy();
@@ -245,15 +307,14 @@ describe("the texts", () => {
 		const bench = await startBench();
 		stopFromOutside(bench.directory);
 		await bench.buy();
-		expect(describeStatus(bench.executor.status()).join("\n")).toContain(
+		expect(describeStatus(bench.executor.status(), bench.directory).join("\n")).toContain(
 			"买入许可文件不见了，或者不是给这次授权的；谁停的没有记录",
 		);
 	});
 
 	it("add to any refusal that a restart could undo the stop, once", () => {
-		const warning =
-			"。买入已经停止，但不能确认已经写进磁盘，重启后可能失效，请到 Hyperliquid 网页的 API 页面删除这把钥匙";
-		const others = "。不能确认买入已经停止，别的执行器可能还在买入，请到 Hyperliquid 网页的 API 页面删除这把钥匙";
+		const warning = `。买入已经停止，但不能确认已经写进磁盘，重启后可能失效，${DELETE_THE_KEY}`;
+		const others = `。不能确认买入已经停止，别的执行器可能还在买入，${DELETE_THE_KEY}`;
 		for (const [code, detail] of [
 			["DUPLICATE_ORDER", { requestId: "x" }],
 			["JOURNAL_UNAVAILABLE", { reason: "EIO" }],
@@ -272,7 +333,7 @@ describe("the texts", () => {
 	it("say what each state means, who stopped and what only the files say", async () => {
 		const bench = await startBench();
 		const status = bench.executor.status();
-		const linesOf = (change: Partial<ExecutorStatus>) => describeStatus({ ...status, ...change });
+		const linesOf = (change: Partial<ExecutorStatus>) => describeStatus({ ...status, ...change }, "/d");
 		const states: Record<BuyingState, string> = {
 			allowed: "可以买入",
 			"not-authorized": "还没有授权",
@@ -314,8 +375,11 @@ describe("the texts", () => {
 	it("say what a person can do about each failure, and call every other one a bug", () => {
 		const failure = (error: unknown) => describeFailure(error, "/d");
 		const wayOut =
-			"为了安全，执行器不会自己修复它。处理方法：先到 Hyperliquid 网页删除这把 API 钥匙，再把整个目录改名留存，然后重新授权一把新钥匙（新的账本不记得以前的订单）。";
-		expect(failure(new AlreadyRunningError())).toBe("已经有一个执行器在使用这个目录。");
+			"为了安全，执行器不会自己修复它。处理方法：先到 https://app.hyperliquid-testnet.xyz/API 删除这把钥匙，再把整个目录改名留存，然后重新授权一把新钥匙（新的账本不记得以前的订单）。";
+		expect(failure(new AlreadyRunningError())).toBe(
+			"另一个窗口里的执行器（或授权）正在使用这个目录。请先到那个窗口按 Ctrl-C 停下，再运行这个命令。",
+		);
+		expect(failure(new LongPathError("/d/executor.sock"))).toBe("目录的路径太长，请换一个短一点的目录：/d");
 		expect(failure(new JournalDamagedError(3, "x"))).toBe(`账本已损坏：/d/journal.jsonl 第 3 行。${wayOut}`);
 		expect(failure(new JournalMissingError())).toBe(`账本不见了：/d 以前用过，但里面没有 journal.jsonl。${wayOut}`);
 		expect(failure(new JournalNewerError(2))).toBe("账本来自更新的版本，请先升级本程序。");
@@ -327,11 +391,19 @@ describe("the texts", () => {
 
 	it("say for every refusal exactly this", () => {
 		const texts: Record<RefusalCode, [Record<string, string>, string][]> = {
-			INVALID_REQUEST: [[{ field: "side" }, "请求内容有误（side）"]],
+			INVALID_REQUEST: [
+				[{ field: "side" }, "请求内容有误（side）"],
+				[{ field: "size", reason: "no-amount" }, "请求内容有误（没有给数量：买入给 notional 或 size，卖出给 size）"],
+				[{ field: "size", reason: "two-amounts" }, "请求内容有误（size 和 notional 只能给一个）"],
+				[
+					{ field: "notional", reason: "sell-by-notional" },
+					"请求内容有误（卖出要用 size 给币的数量，不能用 notional）",
+				],
+			],
 			REQUEST_ID_REUSED: [[{ requestId: "x" }, "编号 x 已经用于另一笔不同的订单，先查原来那一笔的结果"]],
 			CLOSED: [[{}, "执行器正在关闭"]],
-			BUSY: [[{}, "正在处理另一笔请求，一次只处理一笔"]],
-			IN_PROGRESS: [[{}, "同一笔请求正在处理中"]],
+			BUSY: [[{}, "正在处理另一笔请求，这次没有处理。几秒后用同一个编号再试；这个编号以前下过的话，结果不变"]],
+			IN_PROGRESS: [[{}, "这一笔正在处理，可能会成交。几秒后用同一个编号查询"]],
 			JOURNAL_UNAVAILABLE: [
 				[{ reason: "EIO" }, "账本写不进去，什么都不会再发出；刚才这一步有没有记下，要重启后看状态（EIO）"],
 			],
@@ -350,16 +422,21 @@ describe("the texts", () => {
 				[{ reason: "no-end" }, "交易所没有给出这把钥匙的到期时间，没有启用"],
 				[
 					{ reason: "other-account", owner: "0x1" },
-					"这把钥匙是另一个账户 0x1 批准的，没有启用；请到那个账户的 API 页面删除它",
+					"这把钥匙是另一个账户 0x1 批准的，没有启用；请用那个账户登录 https://app.hyperliquid-testnet.xyz/API 删除它",
 				],
-				[{ reason: "other-agents", agents: "bot 0x2" }, "账户里还有别的钥匙，请先在 API 页面删除：bot 0x2"],
+				[
+					{ reason: "other-agents", agents: "bot 0x2" },
+					"账户里还有别的钥匙，请先到 https://app.hyperliquid-testnet.xyz/API 删除：bot 0x2",
+				],
+				[{ reason: "agent-without-name" }, "这把钥匙批准了，但交易所的列表里没有它：多半是批准时没有填名字"],
+				[{ reason: "given-up" }, "核对途中已经退出，没有启用"],
 			],
-			AUTH_EXPIRED: [[{}, "授权已经到期，不再发出任何订单"]],
-			AUTH_EXPIRING: [[{}, "授权只剩 24 小时以内，只能卖出，不能买入"]],
-			STOPPED: [[{}, "已经停止买入，需要由人重新授权"]],
+			AUTH_EXPIRED: [[{}, `授权已经到期，不再发出任何订单。${AUTHORIZE_AGAIN}`]],
+			AUTH_EXPIRING: [[{}, `授权只剩 24 小时以内，只能卖出，不能买入。${AUTHORIZE_AGAIN}`]],
+			STOPPED: [[{}, `已经停止买入。${AUTHORIZE_AGAIN}`]],
 			PERMIT_UNREADABLE: [[{}, "读不到买入许可文件，现在不能买入，也没法确认有没有人停止过"]],
 			PENDING_UNKNOWN: [
-				[{ side: "buy", requestId: "x" }, "订单 x 的结果还不清楚，弄清之前不再买入"],
+				[{ side: "buy", requestId: "x" }, `订单 x 的结果还不清楚，弄清之前不再买入。${SETTLE_BY_HAND}`],
 				[{ side: "sell", requestId: "x" }, "这个市场上一笔卖出 x 的结果还不清楚，先等它不可能再成交"],
 			],
 			DATA_UNAVAILABLE: [
@@ -374,12 +451,19 @@ describe("the texts", () => {
 				[{ source: "exchange" }, "没有及时读到可靠的交易所数据"],
 			],
 			LEGAL_NOT_ALLOWED: [
-				[{}, "交易所条款状态不允许买入（没有接受条款，或者受到限制），请用这个账户登录 Hyperliquid 网页查看"],
+				[
+					{},
+					"交易所条款状态不允许买入（没有接受条款，或者受到限制），请用这个账户登录 https://app.hyperliquid-testnet.xyz 查看",
+				],
 			],
 			ACCOUNT_MODE: [
 				[
 					{ mode: "x" },
-					"账户类型是 x，只支持 Standard（disabled）；请到 Hyperliquid 网页的账户类型（Account Type）里改成 Standard",
+					"账户类型是 x，只支持 Standard（disabled）；请到 https://app.hyperliquid-testnet.xyz 的账户类型（Account Type）里改成 Standard",
+				],
+				[
+					{ mode: "default" },
+					"账户还没有选过类型。请先给它转入测试 USDC（没有入过金就改不了），再到 https://app.hyperliquid-testnet.xyz 的账户类型（Account Type）里改成 Standard",
 				],
 			],
 			NOT_DEDICATED: [
@@ -397,8 +481,17 @@ describe("the texts", () => {
 				[{ price: "2000", worst: "1000" }, "价格 2,000 偏离行情太多，最差只接受 1,000"],
 				[{}, "行情价格异常"],
 			],
-			SIZE_PRECISION: [[{ size: "0.123", maxDecimals: "2" }, "数量 0.123 的小数太多，最多 2 位"]],
-			BELOW_MINIMUM: [[{ notional: "11.999", minimum: "12" }, "金额 11.999 USDC 低于最低 12 USDC"]],
+			SIZE_PRECISION: [
+				[{ size: "0.123", maxDecimals: "2", example: "0.12" }, "数量 0.123 的小数太多，最多 2 位，可以用 0.12"],
+				[{ size: "0.001", maxDecimals: "2", example: "0" }, "数量 0.001 的小数太多，最多 2 位，这么少不能交易"],
+			],
+			BELOW_MINIMUM: [
+				[{ notional: "11.999", minimum: "12", isRounded: "false" }, "金额 11.999 USDC 低于最低 12 USDC"],
+				[
+					{ notional: "11.999", minimum: "12", isRounded: "true" },
+					"数量取整以后只有 11.999 USDC，低于最低 12 USDC，请多给一点",
+				],
+			],
 			ORDER_LIMIT: [[{ notional: "1000.004", limit: "1000" }, "金额 1,000.004 USDC 超过单笔上限 1,000.00 USDC"]],
 			DAILY_LIMIT: [
 				[{ used: "2999.996", limit: "3000" }, "24 小时内已用 2,999.996 USDC，这一笔会超过上限 3,000.00 USDC"],
@@ -433,12 +526,7 @@ describe("the texts", () => {
 				[{ reason: "no-clear-no" }, "交易所没有明确回答“没有这笔订单”，不能登记为没有成交"],
 			],
 			AGENT_REUSED: [[{}, "这把钥匙以前用过，请换一把新的"]],
-			ACCOUNT_MISMATCH: [
-				[
-					{},
-					"账户和之前授权的不是同一个。要换账户，先到原来的账户在 API 页面删除旧钥匙，再把这个目录改名留存，然后重新授权",
-				],
-			],
+			ACCOUNT_MISMATCH: [[{}, "账户和之前授权的不是同一个，要换账户请换一个目录"]],
 		};
 		for (const [code, cases] of Object.entries(texts)) {
 			for (const [detail, text] of cases) {
@@ -459,7 +547,7 @@ describe("the texts", () => {
 		await bench.buy("100", { limitPrice: "95950.1" });
 		const status = bench.executor.status();
 		const usage = { ...status.usage, spentUsd: "98.001", remainingUsd: "2901.999" };
-		const text = describeStatus({ ...status, usage }).join("\n");
+		const text = describeStatus({ ...status, usage }, bench.directory).join("\n");
 		expect(text).toContain("已用 98.01 USDC，还可用 2,901.99 USDC");
 	});
 

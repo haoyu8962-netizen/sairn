@@ -114,7 +114,7 @@ export class ExecutorTools {
 					data,
 				};
 			}
-			const answer = statusAnswer(status);
+			const answer = statusAnswer(status, this.#directory);
 			return { ...answer, text: `${head}\n\n磁盘上的记录：\n${answer.text}`, data: { ...answer.data, ...data } };
 		} catch (error) {
 			const text = describeError(error, this.#directory);

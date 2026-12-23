@@ -1,13 +1,14 @@
 import { execFile } from "node:child_process";
 import { existsSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
+import { setTimeout as wait } from "node:timers/promises";
 import { promisify } from "node:util";
 import { describe, expect, it } from "vitest";
 import { programOf, shellLine } from "../cli/command.ts";
 import { describeConnections } from "../cli/connect.ts";
 import { Executor } from "../executor.ts";
 import { defaultDirectory, directoryPaths } from "../journal/directory.ts";
-import { listAgents } from "../keys/agent-key.ts";
+import { createAgentKey, listAgents } from "../keys/agent-key.ts";
 import { askExecutor } from "../socket/client.ts";
 import { FakeExchange, TOKEN } from "../testing/fake-exchange.ts";
 import { ManualClock } from "../testing/manual-clock.ts";
@@ -60,6 +61,7 @@ describe("authorize", () => {
 	it.each([
 		["what is no address", "0x12", {}, "这不是一个地址"],
 		["an account of another type", ACCOUNT, { userAbstraction: "unifiedAccount" }, "账户类型是 unifiedAccount"],
+		["an account that never got anything", ACCOUNT, { userAbstraction: "default" }, "请先给它转入测试 USDC"],
 		["an account with other uses", ACCOUNT, { userVaultEquities: [{ vaultAddress: OTHER, equity: "1" }] }, "金库存款"],
 	])("makes no key for %s", async (_, account, answers, text) => {
 		const { directory, start, hyperliquid } = await createWorld();
@@ -92,7 +94,9 @@ describe("authorize", () => {
 			{ name: "sairn-ai", address: agent, validUntil: Date.now() + DAY },
 		]);
 		await terminal.answer("", "");
-		expect(await terminal.waitFor(APPROVED)).toContain(`账户里还有别的钥匙，请先在 API 页面删除：bot ${OTHER}`);
+		expect(await terminal.waitFor(APPROVED)).toContain(
+			`账户里还有别的钥匙，请先到 https://app.hyperliquid-testnet.xyz/API 删除：bot ${OTHER}`,
+		);
 		expect(listAgents(directory)).toEqual([agent]);
 		hyperliquid.answers.delete("extraAgents");
 		await terminal.answer("", "");
@@ -147,7 +151,101 @@ describe("authorize", () => {
 		const terminal = world.start("authorize");
 		await terminal.answer(CONFIRM, "同意");
 		expect(await terminal.exitCode).toBe(1);
-		expect(terminal.output).toContain("已经有一个执行器在使用这个目录");
+		expect(terminal.output).toContain("另一个窗口里的执行器（或授权）正在使用这个目录");
+	});
+
+	it("tells before anything else that the directory's path is too long for the socket", async () => {
+		const world = await createWorld("x".repeat(100));
+		for (const command of ["authorize", "run"]) {
+			const terminal = world.start(command);
+			expect(await terminal.exitCode).toBe(1);
+			expect(terminal.output).toBe(`目录的路径太长，请换一个短一点的目录：${world.directory}\n`);
+		}
+		expect(existsSync(world.directory)).toBe(false);
+		expect(world.hyperliquid.questions).toEqual([]);
+	});
+
+	it.each(["SIGINT", "SIGTERM", "SIGHUP"] as const)("leaves no key behind on %s", async (signal) => {
+		const world = await createWorld();
+		const { terminal, agent } = await untilApproval(world);
+		expect(listAgents(world.directory)).toEqual([agent]);
+		expect(await terminal.end(signal)).toBe(1);
+		expect(terminal.output).toContain(`删除：${agent}\n`);
+		expect(terminal.output).toContain("已退出。");
+		expect(listAgents(world.directory)).toEqual([]);
+	});
+
+	it("makes no key any more once it was told to end while it was looking at the account", async () => {
+		const world = await createWorld();
+		const { hyperliquid } = world;
+		const terminal = world.start("authorize");
+		hyperliquid.beforeAnswer = async () => {
+			hyperliquid.beforeAnswer = null;
+			terminal.end("SIGINT");
+			await wait(200);
+		};
+		await terminal.answer(CONFIRM, "同意");
+		await terminal.answer(ACCOUNT_QUESTION, ACCOUNT);
+		expect(await terminal.exitCode).toBe(1);
+		expect(terminal.output).toContain("已退出。");
+		expect(terminal.output).not.toContain("新钥匙");
+		expect(listAgents(world.directory)).toEqual([]);
+	});
+
+	it("does not authorize any more once it was told to end while it was checking the approval", async () => {
+		const world = await createWorld();
+		const { hyperliquid, directory } = world;
+		const { terminal, agent } = await untilApproval(world);
+		hyperliquid.agents.set(agent, Date.now() + 30 * DAY);
+		hyperliquid.beforeAnswer = async (type) => {
+			if (type !== "userRole") return;
+			hyperliquid.beforeAnswer = null;
+			terminal.end("SIGINT");
+			await terminal.waitFor("新钥匙已经从这台电脑上删除，没有授权");
+		};
+		await terminal.answer("", "");
+		expect(await terminal.exitCode).toBe(1);
+		expect(terminal.output).not.toContain("授权成功");
+		expect(listAgents(directory)).toEqual([]);
+		const status = world.start("status");
+		expect(await status.exitCode).toBe(0);
+		expect(status.output).toContain("状态：还没有授权");
+	});
+
+	it("ends at once when it is told again a while later, with the key already deleted", async () => {
+		const world = await createWorld();
+		const { hyperliquid, directory } = world;
+		const { terminal, agent } = await untilApproval(world);
+		hyperliquid.agents.set(agent, Date.now() + 30 * DAY);
+		hyperliquid.beforeAnswer = (type) => (type === "userRole" ? new Promise(() => {}) : Promise.resolve());
+		await terminal.answer("", "");
+		while (!hyperliquid.questions.some(({ type, user }) => type === "userRole" && user === agent)) await wait(10);
+		terminal.end("SIGINT");
+		await terminal.waitFor("新钥匙已经从这台电脑上删除，没有授权");
+		await wait(1_100);
+		expect(await terminal.end("SIGINT")).toBe(130);
+		expect(listAgents(directory)).toEqual([]);
+	});
+
+	it("shows keys that nothing uses, deletes them the next time and says where to delete their approvals", async () => {
+		const world = await createWorld();
+		const { directory } = world;
+		const { agent } = await authorize(world);
+		const left = createAgentKey(directory);
+		const status = world.start("status");
+		expect(await status.exitCode).toBe(0);
+		const place = "如果批准过它，请到 https://app.hyperliquid-testnet.xyz/API 删除。";
+		expect(status.output).toContain(`有一把没有在用的钥匙，还在这台电脑上，重新授权时会删除：${left}。${place}\n`);
+		expect(status.output).not.toContain(agent);
+		const terminal = world.start("authorize");
+		await terminal.answer(CONFIRM, "同意");
+		expect(await terminal.waitFor(APPROVED)).toContain(
+			`有一把没有在用的钥匙，已经从这台电脑上删除：${left}。${place}\n`,
+		);
+		expect(listAgents(directory)).not.toContain(left);
+		terminal.closeInput();
+		await terminal.exitCode;
+		expect(listAgents(directory)).toEqual([agent]);
 	});
 });
 
@@ -192,7 +290,7 @@ describe("run", () => {
 		expect(existsSync(socket)).toBe(false);
 	});
 
-	it("sends nothing any more once it was told to end, and ends at once when it is told twice", async () => {
+	it("sends nothing any more once it was told to end, and ends at once when it is told again a while later", async () => {
 		const world = await createWorld();
 		await authorize(world);
 		const { hyperliquid } = world;
@@ -215,11 +313,30 @@ describe("run", () => {
 		hyperliquid.beforeOrder = async () => {
 			hasty.end("SIGINT");
 			await hasty.waitFor("正在停止");
+			await wait(1_100);
 			hasty.end("SIGINT");
 		};
 		await expect(buy()).rejects.toThrow("closed before");
-		expect(await hasty.exitCode).toBeNull();
+		expect(await hasty.exitCode).toBe(130);
 		expect(await world.start("status").exitCode).toBe(0);
+	});
+
+	it("takes two signals in a row for one, as a package manager passes them on", async () => {
+		const world = await createWorld();
+		await authorize(world);
+		const executor = await startExecutor(world);
+		world.hyperliquid.beforeOrder = async () => {
+			executor.end("SIGINT");
+			await executor.waitFor("正在停止");
+			executor.end("SIGINT");
+			executor.end("SIGTERM");
+			await wait(200);
+		};
+		const order = { requestId: "a", market: "spot:HYPE/USDC", side: "buy", notional: "100" };
+		const { socket } = directoryPaths(world.directory);
+		const answer = await askExecutor(socket, { type: "place-order", order, askedAt: Date.now() }, 10_000);
+		expect(answer).toMatchObject({ isError: false, data: { order: { state: "executed" } } });
+		expect(await executor.exitCode).toBe(0);
 	});
 
 	const QUESTION = "1 有成交；2 没有成交；直接回车以后再说：";
@@ -246,11 +363,12 @@ describe("run", () => {
 		expect(await terminal.answer(QUESTION, "")).toMatch(/结果不明：.* old 买入 3\.96 HYPE：结果不明/);
 		await terminal.waitFor("执行器在运行");
 		expect(terminal.output).toContain("状态：暂停买入：有订单结果不明");
-		expect(terminal.output).not.toContain("登记");
+		expect(terminal.output).not.toMatch(/已登记|没有登记/);
 		await terminal.end("SIGINT");
 		const early = world.start("run");
 		await early.answer(QUESTION, "2");
-		expect(await early.waitFor("执行器在运行")).toMatch(/没有登记：还不能确认这笔订单不会再成交.*秒后可以再试/);
+		expect(await early.answer(QUESTION, "")).toMatch(/没有登记：还不能确认这笔订单不会再成交.*秒后可以再试/);
+		await early.waitFor("执行器在运行");
 	});
 
 	it.each([
@@ -302,13 +420,35 @@ describe("run", () => {
 		expect(terminal.output).toContain("已退出，执行器没有启动。");
 	});
 
+	it.each([
+		["recorded", 60_000, "已登记："],
+		["turned down", 0, "没有登记："],
+	])("does not start when it was told to end while the last answer was being %s", async (_, age, text) => {
+		const world = await createWorld();
+		await loseOrder(world, age);
+		const terminal = world.start("run");
+		await terminal.waitFor(QUESTION);
+		world.hyperliquid.beforeAnswer = async (type) => {
+			if (type !== "orderStatus") return;
+			terminal.closeInput();
+			await wait(200);
+		};
+		await terminal.answer("", "2");
+		expect(await terminal.exitCode).toBe(1);
+		expect(terminal.output).toContain(text);
+		expect(terminal.output).toContain("已退出，执行器没有启动。");
+		expect(terminal.output).not.toContain("执行器在运行");
+	});
+
 	it("says how to buy again after a stop", async () => {
 		const world = await createWorld();
 		await authorize(world);
 		rmSync(directoryPaths(world.directory).permit);
 		const terminal = await startExecutor(world);
 		expect(terminal.output).toContain("状态：已停止买入");
-		expect(terminal.output).toMatch(/要恢复买入，先停下执行器，再运行：\n {2}.* authorize --directory /);
+		expect(terminal.output).toMatch(
+			/要恢复买入，用户先到执行器的窗口按 Ctrl-C（如果开着），再自己在终端窗口里运行：\n {2}.* authorize --directory /,
+		);
 		expect(readdirSync(world.directory)).toContain("executor.sock");
 	});
 });
@@ -326,6 +466,9 @@ describe("connect", () => {
 		expect(text).toContain(`codex mcp add sairn-auto -- ${shellLine(words)}\n`);
 		const settings = JSON.parse(text.slice(text.indexOf("{"), text.indexOf("\n}") + 2));
 		expect(settings).toEqual({ mcpServers: { "sairn-auto": { command: words[0], args: words.slice(1) } } });
+		expect(text).toContain(`claude mcp remove --scope user sairn-auto`);
+		expect(text).toContain("Claude Code 每次下单前都会先问你，跳过确认的模式也一样");
+		expect(text).toContain("只关窗口不会生效");
 		expect(text).toContain(`{"permissions":{"deny":["Read(//tmp/a b/it's/**)"]}}`);
 		expect(describeConnections(defaultDirectory("testnet"))).toContain("Read(~/.sairn-auto/**)");
 	});

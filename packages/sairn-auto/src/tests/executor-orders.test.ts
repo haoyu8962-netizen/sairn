@@ -416,7 +416,7 @@ describe("the status", () => {
 				counts: { executed: 10, unknown: 1 },
 			});
 			expect(status?.recent.map(({ side }) => side)).toEqual(["sell", "sell", "sell", "sell", "sell"]);
-			const text = describeStatus(status as ExecutorStatus);
+			const text = describeStatus(status as ExecutorStatus, "/d");
 			expect(text).toContainEqual(expect.stringMatching(/^结果不明：lost 买入/));
 		}
 	});

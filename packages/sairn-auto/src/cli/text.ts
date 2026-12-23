@@ -12,9 +12,15 @@ import { LimitSettingsError } from "../limits.ts";
 import type { OutsideStop } from "../observer.ts";
 import type { Refusal, RefusalCode } from "../refusal.ts";
 import { PORT_REASON } from "../settlement.ts";
+import { LongPathError } from "../socket/path.ts";
 import type { BuyingState, ExecutorStatus } from "../status.ts";
+import { commandLine } from "./command.ts";
 
 const HOUR = 60 * 60 * 1_000;
+
+/** Hyperliquid's own pages. The ones of mainnet look the same, so every hint names the address. */
+export const TESTNET_PAGE = "https://app.hyperliquid-testnet.xyz";
+export const API_PAGE = `${TESTNET_PAGE}/API`;
 
 export function formatUsd(value: string, rounding: RoundingMode = Big.roundHalfUp): string {
 	const [whole, fraction] = Big(value).toFixed(2, rounding).split(".");
@@ -67,6 +73,7 @@ const NOT_AUTHORIZED_REASONS: Readonly<Record<string, string>> = {
 	"approval-ended": "这把钥匙的授权已经到期，没有启用",
 	"no-end": "交易所没有给出这把钥匙的到期时间，没有启用",
 	"no-permit": "买入许可文件写不进去，没有启用",
+	"given-up": "核对途中已经退出，没有启用",
 };
 
 const CANNOT_SETTLE_REASONS: Readonly<Record<string, string>> = {
@@ -86,7 +93,7 @@ const DATA_SOURCES: Readonly<Record<string, string>> = {
 	holdings: "账户里的其他资产",
 };
 
-const DELETE_THE_KEY = "请到 Hyperliquid 网页的 API 页面删除这把钥匙";
+const DELETE_THE_KEY = `请到测试网的 API 页面 ${API_PAGE} 删除这把钥匙`;
 const STOP_AT_RISK = `买入已经停止，但不能确认已经写进磁盘，重启后可能失效，${DELETE_THE_KEY}`;
 const OTHERS_MAY_BUY = `不能确认买入已经停止，别的执行器可能还在买入，${DELETE_THE_KEY}`;
 const STOP_FAILED = `没能停止买入，执行器可能还会继续买入，${DELETE_THE_KEY}`;
@@ -103,14 +110,16 @@ function describePrice(value: string | null): string {
 	return value === null ? "没有" : formatNumber(value);
 }
 
+function describeHolding(total: string, name: string, label: string, usable: string): string {
+	return `${formatNumber(total)} ${name}${Big(total).eq(usable) ? "" : `（${label} ${formatNumber(usable)}）`}`;
+}
+
 export function describeAccount({ usdc, markets, problem }: AccountView): string[] {
-	const describeHolding = ({ total, available }: AccountView["usdc"], name: string) =>
-		`${formatNumber(total)} ${name}${Big(total).eq(available) ? "" : `（可用 ${formatNumber(available)}）`}`;
 	const coins = markets
 		.filter(({ total }) => Big(total).gt(0))
-		.map((market) => describeHolding(market, baseOf(market.id)));
+		.map(({ id, total, sellable }) => describeHolding(total, baseOf(id), "最多可卖", sellable));
 	return [
-		`余额：${[describeHolding(usdc, "USDC"), ...coins].join("、")}（只列能交易的币）`,
+		`余额：${[describeHolding(usdc.total, "USDC", "可用", usdc.available), ...coins].join("、")}（只列能交易的币）`,
 		...markets.map(({ id, mark, bestBid, bestAsk }) => {
 			return `${baseOf(id)}：标记价 ${formatNumber(mark)}，买一 ${describePrice(bestBid)}，卖一 ${describePrice(bestAsk)}`;
 		}),
@@ -127,41 +136,54 @@ const HOLDINGS: Readonly<Record<string, string>> = {
 	"perp-positions": "永续仓位",
 };
 
-export const SWITCH_ACCOUNT = "要换账户，先到原来的账户在 API 页面删除旧钥匙，再把这个目录改名留存，然后重新授权";
+/** What a person does about an outcome that no lookup clears up, as when the order never arrived. */
+export const SETTLE_BY_HAND =
+	"过一分钟还是不明的话，请用户到执行器的窗口按 Ctrl-C，再重新运行 run，按提示登记这一笔有没有成交";
+
+const AUTHORIZE_AGAIN = "要恢复买入，请用户先到执行器的窗口按 Ctrl-C，再运行 authorize 重新授权";
 
 const PRIVATE_RULE = "必须是你自己的、别人不能读写的普通文件或目录：文件 chmod 600，目录 chmod 700";
 
 type Describe = (detail: Readonly<Record<string, string>>) => string;
 
+const AMOUNT_PROBLEMS: Readonly<Record<string, string>> = {
+	"no-amount": "没有给数量：买入给 notional 或 size，卖出给 size",
+	"two-amounts": "size 和 notional 只能给一个",
+	"sell-by-notional": "卖出要用 size 给币的数量，不能用 notional",
+};
+
 const REFUSALS: Readonly<Record<RefusalCode, Describe>> = {
-	INVALID_REQUEST: ({ field }) => `请求内容有误（${field}）`,
+	INVALID_REQUEST: ({ field, reason }) => `请求内容有误（${AMOUNT_PROBLEMS[reason] ?? field}）`,
 	REQUEST_ID_REUSED: ({ requestId }) => `编号 ${requestId} 已经用于另一笔不同的订单，先查原来那一笔的结果`,
 	CLOSED: () => "执行器正在关闭",
-	BUSY: () => "正在处理另一笔请求，一次只处理一笔",
-	IN_PROGRESS: () => "同一笔请求正在处理中",
+	BUSY: () => "正在处理另一笔请求，这次没有处理。几秒后用同一个编号再试；这个编号以前下过的话，结果不变",
+	IN_PROGRESS: () => "这一笔正在处理，可能会成交。几秒后用同一个编号查询",
 	JOURNAL_UNAVAILABLE: ({ reason }) =>
 		`账本写不进去，什么都不会再发出；刚才这一步有没有记下，要重启后看状态（${reason}）`,
 	LIMITS_UNREADABLE: ({ reason }) =>
 		`config.json 里的限额设置有误或读不出来，不能买入（${reason === "UNSAFE_PATH" ? PRIVATE_RULE : reason}）`,
 	NOT_AUTHORIZED: ({ reason, owner, agents }) => {
 		if (reason === "other-account")
-			return `这把钥匙是另一个账户 ${owner} 批准的，没有启用；请到那个账户的 API 页面删除它`;
-		if (reason === "other-agents") return `账户里还有别的钥匙，请先在 API 页面删除：${agents}`;
+			return `这把钥匙是另一个账户 ${owner} 批准的，没有启用；请用那个账户登录 ${API_PAGE} 删除它`;
+		if (reason === "other-agents") return `账户里还有别的钥匙，请先到 ${API_PAGE} 删除：${agents}`;
 		return NOT_AUTHORIZED_REASONS[reason];
 	},
-	AUTH_EXPIRED: () => "授权已经到期，不再发出任何订单",
-	AUTH_EXPIRING: () => "授权只剩 24 小时以内，只能卖出，不能买入",
-	STOPPED: () => "已经停止买入，需要由人重新授权",
+	AUTH_EXPIRED: () => `授权已经到期，不再发出任何订单。${AUTHORIZE_AGAIN}`,
+	AUTH_EXPIRING: () => `授权只剩 24 小时以内，只能卖出，不能买入。${AUTHORIZE_AGAIN}`,
+	STOPPED: () => `已经停止买入。${AUTHORIZE_AGAIN}`,
 	PERMIT_UNREADABLE: () => "读不到买入许可文件，现在不能买入，也没法确认有没有人停止过",
 	PENDING_UNKNOWN: ({ side, requestId }) =>
 		side === "sell"
 			? `这个市场上一笔卖出 ${requestId} 的结果还不清楚，先等它不可能再成交`
-			: `订单 ${requestId} 的结果还不清楚，弄清之前不再买入`,
+			: `订单 ${requestId} 的结果还不清楚，弄清之前不再买入。${SETTLE_BY_HAND}`,
 	DATA_UNAVAILABLE: ({ source }) => `没有及时读到可靠的${DATA_SOURCES[source] ?? "交易所数据"}`,
 	LEGAL_NOT_ALLOWED: () =>
-		"交易所条款状态不允许买入（没有接受条款，或者受到限制），请用这个账户登录 Hyperliquid 网页查看",
-	ACCOUNT_MODE: ({ mode }) =>
-		`账户类型是 ${mode}，只支持 Standard（disabled）；请到 Hyperliquid 网页的账户类型（Account Type）里改成 Standard`,
+		`交易所条款状态不允许买入（没有接受条款，或者受到限制），请用这个账户登录 ${TESTNET_PAGE} 查看`,
+	ACCOUNT_MODE: ({ mode }) => {
+		const change = `到 ${TESTNET_PAGE} 的账户类型（Account Type）里改成 Standard`;
+		if (mode === "default") return `账户还没有选过类型。请先给它转入测试 USDC（没有入过金就改不了），再${change}`;
+		return `账户类型是 ${mode}，只支持 Standard（disabled）；请${change}`;
+	},
 	NOT_DEDICATED: ({ holdings }) => {
 		const names = holdings.split(", ").map((name) => HOLDINGS[name] ?? name);
 		return `账户里还有现货以外的东西（${names.join("、")}），请换一个专门给 AI 用的账户，或者先清空`;
@@ -173,8 +195,15 @@ const REFUSALS: Readonly<Record<RefusalCode, Describe>> = {
 	PRICE_OFF_TICK: ({ price, example }) => `价格 ${price} 不符合最小变动单位，可以用 ${example}`,
 	PRICE_OUT_OF_RANGE: ({ price, worst }) =>
 		price ? `价格 ${formatNumber(price)} 偏离行情太多，最差只接受 ${formatNumber(worst)}` : "行情价格异常",
-	SIZE_PRECISION: ({ size, maxDecimals }) => `数量 ${size} 的小数太多，最多 ${maxDecimals} 位`,
-	BELOW_MINIMUM: ({ notional, minimum }) => `金额 ${formatNumber(notional)} USDC 低于最低 ${minimum} USDC`,
+	SIZE_PRECISION: ({ size, maxDecimals, example }) => {
+		const hint = Big(example).gt(0) ? `，可以用 ${example}` : "，这么少不能交易";
+		return `数量 ${size} 的小数太多，最多 ${maxDecimals} 位${hint}`;
+	},
+	BELOW_MINIMUM: ({ notional, minimum, isRounded }) => {
+		const amount = `${formatNumber(notional)} USDC`;
+		if (isRounded === "true") return `数量取整以后只有 ${amount}，低于最低 ${minimum} USDC，请多给一点`;
+		return `金额 ${amount} 低于最低 ${minimum} USDC`;
+	},
 	ORDER_LIMIT: ({ notional, limit }) => `金额 ${formatNumber(notional)} USDC 超过单笔上限 ${formatUsd(limit)} USDC`,
 	DAILY_LIMIT: ({ used, limit }) =>
 		`24 小时内已用 ${formatNumber(used)} USDC，这一笔会超过上限 ${formatUsd(limit)} USDC`,
@@ -191,7 +220,7 @@ const REFUSALS: Readonly<Record<RefusalCode, Describe>> = {
 		`没有发出：${notSentReason(reason)}${isRecorded === "true" ? "" : "。没法确认这一点已经记进账本；重启后先看状态，这一笔可能显示为结果不明"}`,
 	CANNOT_SETTLE: ({ reason }) => CANNOT_SETTLE_REASONS[reason],
 	AGENT_REUSED: () => "这把钥匙以前用过，请换一把新的",
-	ACCOUNT_MISMATCH: () => `账户和之前授权的不是同一个。${SWITCH_ACCOUNT}`,
+	ACCOUNT_MISMATCH: () => "账户和之前授权的不是同一个，要换账户请换一个目录",
 };
 
 export function describeRefusal({ code, detail, retryAfterMs }: Refusal): string {
@@ -199,6 +228,16 @@ export function describeRefusal({ code, detail, retryAfterMs }: Refusal): string
 	const risk = detail.mayOthersBuy === "true" ? OTHERS_MAY_BUY : STOP_AT_RISK;
 	const warning = detail.isStopDurable === "false" ? `。${risk}` : "";
 	return `${REFUSALS[code](detail)}${wait}${warning}`;
+}
+
+const FEES = { buy: "手续费从买到的币里扣", sell: "还没减去手续费" } as const;
+
+/** The one refusal that is part of ordinary trading is explained; any other is shown in the exchange's words. */
+function describeRejection({ side, limitPrice, reason }: OrderAttempt): string {
+	if (!reason) return "被拒绝";
+	if (!/could not immediately match/i.test(reason)) return reason;
+	const price = formatNumber(limitPrice);
+	return side === "buy" ? `没有人在 ${price} 或更低的价格卖` : `没有人在 ${price} 或更高的价格买`;
 }
 
 export function describeOrder(order: OrderAttempt): string {
@@ -216,12 +255,12 @@ export function describeOrder(order: OrderAttempt): string {
 			const price =
 				averagePrice === null
 					? `成交均价未知，${side === "buy" ? "最多" : "至少"} ${formatNumber(total)} USDC`
-					: `均价 ${formatNumber(averagePrice)}，共 ${formatUsd(total)} USDC`;
+					: `均价 ${formatNumber(averagePrice)}，共 ${formatUsd(total)} USDC（${FEES[side]}）`;
 			const partial = Big(filledSize).lt(size) ? `（要求 ${size}，只成交了一部分）` : "";
 			return `${SIDES[side]} ${filledSize} ${base}${partial}，${price}`;
 		}
 		case "rejected":
-			return `${SIDES[side]} ${size} ${base}：没有成交（${reason ?? "被拒绝"}）`;
+			return `${SIDES[side]} ${size} ${base}：没有成交（${describeRejection(order)}）`;
 		case "not-sent":
 			return `${SIDES[side]} ${size} ${base}：没有发出（${notSentReason(reason ?? "")}）`;
 		case "not-executed":
@@ -275,12 +314,24 @@ export function describeOtherTrades(trades: OtherTrades, network: DraftNetwork):
 	return `不是执行器下的成交：${count} 笔，最近一笔是 ${last}`;
 }
 
-const REVOKE_REMINDER =
-	"提醒：这里的停止和到期只是本机刹车。要让钥匙彻底失效，请到 Hyperliquid 网页的 API 页面删除它。";
+const REVOKE_REMINDER = `提醒：这里的停止和到期只是本机刹车。要让钥匙彻底失效，请到 ${API_PAGE} 删除它。`;
+
+/** A key without an authorization can still be approved on the exchange. */
+export function describeUnusedKey(agent: string, state: string): string {
+	return `有一把没有在用的钥匙，${state}：${agent}。如果批准过它，请到 ${API_PAGE} 删除。`;
+}
 
 const FILES_ONLY = "以上只是磁盘上的内容：正在运行的执行器如果写不进磁盘，它知道的停止、故障或订单结果这里看不到。";
 
-export function describeStatus(status: ExecutorStatus): string[] {
+/** The command that a person has to run before anything can be bought, if one helps. */
+function describeNextStep(buying: BuyingState, directory: string): string[] {
+	const command = `  ${commandLine("authorize", directory)}`;
+	if (buying === "not-authorized") return ["要先由用户自己在终端窗口里授权：", command];
+	if (!["stopped", "expiring", "expired"].includes(buying)) return [];
+	return ["要恢复买入，用户先到执行器的窗口按 Ctrl-C（如果开着），再自己在终端窗口里运行：", command];
+}
+
+export function describeStatus(status: ExecutorStatus, directory: string): string[] {
 	const { authorization, stop, usage, limits, unresolved, recent } = status;
 	const lines = [`网络：${status.network === "mainnet" ? "主网" : "测试网"}`, `状态：${BUYING[status.buying]}`];
 	if (stop) lines.push(`停止：${formatTime(stop.at)} ${STOPPED_BY[stop.by]}`);
@@ -292,20 +343,24 @@ export function describeStatus(status: ExecutorStatus): string[] {
 		`单笔上限：${formatUsd(limits.maxOrderUsd)} USDC；卖出没有单笔上限`,
 	);
 	for (const order of unresolved) lines.push(`结果不明：${order.requestId} ${describeOrder(order)}`);
+	if (unresolved.length > 0) lines.push(`${SETTLE_BY_HAND}。`);
 	if (status.otherTrades) lines.push(describeOtherTrades(status.otherTrades, status.network));
 	if (recent.length > 0) lines.push("最近的订单：");
 	for (const order of recent) lines.push(`  ${formatTime(order.sentAt)} ${order.requestId} ${describeOrder(order)}`);
+	if (status.network === "testnet") lines.push(...describeNextStep(status.buying, directory));
 	if (status.shouldRevoke) lines.push(REVOKE_REMINDER);
 	if (status.isStopDurable === null) lines.push(FILES_ONLY);
 	return lines;
 }
 
-const WAY_OUT =
-	"为了安全，执行器不会自己修复它。处理方法：先到 Hyperliquid 网页删除这把 API 钥匙，再把整个目录改名留存，然后重新授权一把新钥匙（新的账本不记得以前的订单）。";
+const WAY_OUT = `为了安全，执行器不会自己修复它。处理方法：先到 ${API_PAGE} 删除这把钥匙，再把整个目录改名留存，然后重新授权一把新钥匙（新的账本不记得以前的订单）。`;
 
 /** What a person can do about an error that ended the command; null for one that is a bug. */
 export function describeFailure(error: unknown, directory: string): string | null {
-	if (error instanceof AlreadyRunningError) return "已经有一个执行器在使用这个目录。";
+	if (error instanceof AlreadyRunningError) {
+		return "另一个窗口里的执行器（或授权）正在使用这个目录。请先到那个窗口按 Ctrl-C 停下，再运行这个命令。";
+	}
+	if (error instanceof LongPathError) return `目录的路径太长，请换一个短一点的目录：${directory}`;
 	if (error instanceof JournalDamagedError) {
 		return `账本已损坏：${directory}/journal.jsonl 第 ${error.line} 行。${WAY_OUT}`;
 	}

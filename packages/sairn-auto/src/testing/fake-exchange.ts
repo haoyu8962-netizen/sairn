@@ -77,6 +77,12 @@ function untilAborted(signal: AbortSignal): Promise<never> {
 	});
 }
 
+/** What the exchange says about a whole action that arrives after its `expiresAfter`. */
+export const EXPIRED = "Action already expired";
+
+/** Hyperliquid's own for whoever takes from the book. */
+const TAKER_FEE = "0.0007";
+
 /** The one account the fake exchange knows. */
 export const FAKE_ACCOUNT = `0x${"a".repeat(40)}`;
 
@@ -267,7 +273,7 @@ export class FakeExchange implements ExchangePort {
 	}
 
 	#execute(order: SpotIocOrder): PlaceAnswer {
-		if (this.now() > order.expiresAfter) return { kind: "rejected", reason: "The action has expired." };
+		if (this.now() > order.expiresAfter) return { kind: "unknown", reason: EXPIRED };
 		const token = TOKENS.find(({ pair }) => pair === order.assetId - 10_000);
 		const market = token && this.markets.get(`@${token.pair}`);
 		if (!token || !market) return this.#reject(order, "Unknown asset.");
@@ -280,8 +286,10 @@ export class FakeExchange implements ExchangePort {
 		const isPartial = this.liquidity !== null && Big(this.liquidity).lt(order.size);
 		const filled = isPartial ? Big(this.liquidity as string) : Big(order.size);
 		const cost = filled.times(price);
-		this.#move(token.index, isBuy ? filled : filled.times(-1));
-		this.#move(USDC, isBuy ? cost.times(-1) : cost);
+		// The fee is taken from what is received: from the coins of a buy.
+		const kept = Big(1).minus(TAKER_FEE);
+		this.#move(token.index, isBuy ? filled.times(kept) : filled.times(-1));
+		this.#move(USDC, isBuy ? cost.times(-1) : cost.times(kept));
 		const oid = this.#record(order, isPartial ? "canceled" : "filled", filled.toFixed(), price);
 		return { kind: "filled", oid, filledSize: filled.toFixed(), averagePrice: price };
 	}

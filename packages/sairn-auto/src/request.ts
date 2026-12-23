@@ -42,8 +42,12 @@ export function readOrderRequest(input: unknown): OrderRequest {
 	const requestId = readRequestId(fields.requestId);
 	if (typeof market !== "string" || market.length > 64) return refuse("INVALID_REQUEST", { field: "market" });
 	if (side !== "buy" && side !== "sell") return refuse("INVALID_REQUEST", { field: "side" });
-	if ((size === undefined) === (notional === undefined)) return refuse("INVALID_REQUEST", { field: "size" });
-	if (side === "sell" && notional !== undefined) return refuse("INVALID_REQUEST", { field: "notional" });
+	if (side === "sell" && notional !== undefined) {
+		return refuse("INVALID_REQUEST", { field: "notional", reason: "sell-by-notional" });
+	}
+	if ((size === undefined) === (notional === undefined)) {
+		return refuse("INVALID_REQUEST", { field: "size", reason: size === undefined ? "no-amount" : "two-amounts" });
+	}
 	const amount: OrderRequest["amount"] =
 		size !== undefined
 			? { unit: "size", value: readPositive("size", size) }

@@ -43,6 +43,11 @@ export function listAgents(directory: string): string[] {
 	return readdirSync(directory).flatMap((name) => FILE_NAME.exec(name)?.[1] ?? []);
 }
 
+/** The ones that no authorization uses. */
+export function findUnusedKeys(directory: string, used: { agent: string } | null): string[] {
+	return listAgents(directory).filter((agent) => agent !== used?.agent);
+}
+
 /** Makes a new key and returns its address once the key is on the disk for certain. */
 export function createAgentKey(directory: string): string {
 	const key = generatePrivateKey();

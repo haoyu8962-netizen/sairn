@@ -35,7 +35,10 @@ const ORDER = fromJsonSchema<OrderInput>({
 		requestId: { ...REQUEST_ID, description: `${REQUEST_ID.description}。重试同一笔必须沿用原来的编号和内容` },
 		market: { type: "string", enum: [...hardLimits("testnet").markets] },
 		side: { type: "string", enum: ["buy", "sell"] },
-		notional: { ...DECIMAL, description: "买入最多花多少 USDC，只用于买入。和 size 只给一个" },
+		notional: {
+			...DECIMAL,
+			description: "买入最多花多少 USDC，只用于买入。和 size 只给一个。最低 12；数量取整以后会变少，建议 15 以上",
+		},
 		size: { ...DECIMAL, description: "币的数量。卖出必须用它。和 notional 只给一个" },
 		limitPrice: { ...DECIMAL, description: "能接受的最差价格，可以不给；不给时由执行器按行情定" },
 	},
@@ -51,6 +54,9 @@ const REQUEST = fromJsonSchema<{ requestId: string }>({
 });
 
 const READ_ONLY = { readOnlyHint: true, openWorldHint: true } as const;
+
+/** Claude Code then asks the person before every call, whatever mode it is in and whatever it was told to allow. */
+const ASK_EVERY_TIME = { "anthropic/requiresUserInteraction": true };
 
 /** One text with everything in it: clients differ in which other parts of a result they show to the model. */
 function toResult({ isError, text, data }: ExecutorAnswer) {
@@ -74,7 +80,9 @@ export function createServer(tools: ExecutorTools): McpServer {
 		"get_account",
 		{
 			title: "账户和行情",
-			description: "账户的余额，以及能交易的市场的标记价、买一和卖一。下单前先看它。",
+			description:
+				"账户的余额和最多可卖的数量，以及能交易的市场的标记价、买一和卖一。下单前先看它。" +
+				"一分钟里大约只够看两三次并买两三笔，没有成交的也算；到了上限要等，回答里会说等多久。",
 			inputSchema: NOTHING,
 			annotations: READ_ONLY,
 		},
@@ -86,9 +94,11 @@ export function createServer(tools: ExecutorTools): McpServer {
 			title: "下一笔现货单",
 			description:
 				"立即成交，成交不了的部分取消，不会挂单。买入给 notional（最多花多少 USDC）或 size，卖出给 size。" +
+				"买入的手续费从买到的币里扣，所以要全部卖出时，数量用 get_account 里的 sellable。" +
 				"同一个编号永远只下一次：再问一次会得到原来那一笔的结果。没有得到明确结果时用原编号再问，不要换编号。",
 			inputSchema: ORDER,
 			annotations: { destructiveHint: true, idempotentHint: true, openWorldHint: true },
+			_meta: ASK_EVERY_TIME,
 		},
 		async (order) => toResult(await tools.placeOrder({ ...order })),
 	);

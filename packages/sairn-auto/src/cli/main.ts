@@ -2,14 +2,16 @@ import { isAbsolute } from "node:path";
 import { parseArgs } from "node:util";
 import type { DraftNetwork } from "@sairn/hl-core/market-ids";
 import { defaultDirectory } from "../journal/directory.ts";
+import { findUnusedKeys } from "../keys/agent-key.ts";
 import { observeStatus, stopFromOutside } from "../observer.ts";
+import { socketPath } from "../socket/path.ts";
 import type { ExecutorStatus } from "../status.ts";
 import { authorize } from "./authorize.ts";
 import { describeConnections } from "./connect.ts";
 import { runDemo } from "./demo.ts";
 import { isPersonPresent } from "./prompt.ts";
 import { run } from "./run.ts";
-import { describeError, describeStatus, describeStopFailure } from "./text.ts";
+import { describeError, describeStatus, describeStopFailure, describeUnusedKey } from "./text.ts";
 
 const USAGE = `用法：
   authorize  授权一把新的交易钥匙（只有测试网；由你自己在终端窗口里运行）
@@ -30,8 +32,14 @@ function write(line: string): void {
 const NETWORKS: readonly DraftNetwork[] = ["testnet", "mainnet"];
 
 function showStatus(status: ExecutorStatus | null, directory: string): number {
-	const lines = status ? describeStatus(status) : [`${directory} 里还没有授权，也没有任何记录。`];
-	for (const line of lines) write(line);
+	if (!status) {
+		write(`${directory} 里还没有授权，也没有任何记录。`);
+		return 0;
+	}
+	for (const line of describeStatus(status, directory)) write(line);
+	for (const agent of findUnusedKeys(directory, status.authorization)) {
+		write(describeUnusedKey(agent, "还在这台电脑上，重新授权时会删除"));
+	}
 	return 0;
 }
 
@@ -68,7 +76,13 @@ async function runForPerson(command: typeof authorize, directory: string): Promi
 		write("这个命令要由用户自己在终端窗口里运行。AI 不要替用户运行它，也不要想办法绕过。");
 		return 1;
 	}
-	return command(directory, write).catch((error: unknown) => fail(error, directory));
+	try {
+		// Asked for here already: `run` needs it, and by then a key would have been approved for nothing.
+		socketPath(directory);
+		return await command(directory, write);
+	} catch (error) {
+		return fail(error, directory);
+	}
 }
 
 /** Every directory gets its turn, whatever happened with the one before it. */

@@ -24,15 +24,17 @@ const BTC: SpotMarket = {
 	szDecimals: 5,
 };
 
-function refusalOf(run: () => unknown): string {
+function refusedWith(run: () => unknown): { code: string; detail: Readonly<Record<string, string>> } {
 	try {
 		run();
 	} catch (error) {
-		if (error instanceof RefusedError) return error.refusal.code;
+		if (error instanceof RefusedError) return error.refusal;
 		throw error;
 	}
-	return "none";
+	return { code: "none", detail: {} };
 }
+
+const refusalOf = (run: () => unknown) => refusedWith(run).code;
 
 describe("finding a market", () => {
 	const META: SpotMetaInput = {
@@ -148,7 +150,11 @@ describe("planning an order", () => {
 	});
 
 	it("refuses a size with too many decimals instead of rounding it", () => {
-		expect(refusalOf(() => plan({ size: "1.000001" }))).toBe("SIZE_PRECISION");
+		expect(refusedWith(() => plan({ size: "1.000019" }))).toEqual({
+			code: "SIZE_PRECISION",
+			detail: { size: "1.000019", maxDecimals: "5", example: "1.00001" },
+		});
+		expect(refusedWith(() => plan({ size: "0.000001" })).detail.example).toBe("0");
 		expect(plan({ size: "1.00001" }).size).toBe("1.00001");
 	});
 
@@ -157,6 +163,16 @@ describe("planning an order", () => {
 		expect(plan({ size: "0.12", limitPrice: "100" }).notional).toBe("12");
 		expect(refusalOf(() => plan({ side: "sell", size: "0.09999", limitPrice: "100" }))).toBe("BELOW_MINIMUM");
 		expect(plan({ side: "sell", size: "0.1", limitPrice: "100" }).notional).toBe("10");
+		expect(refusedWith(() => plan({ size: "0.11999", limitPrice: "100" })).detail).toEqual({
+			notional: "11.999",
+			minimum: "12",
+			isRounded: "false",
+		});
+		expect(refusedWith(() => plan({ notional: "12", limitPrice: "99.99" })).detail).toEqual({
+			notional: "11.9997999",
+			minimum: "12",
+			isRounded: "true",
+		});
 	});
 
 	it("needs the worst cost to be free, and treats a missing token as zero", () => {

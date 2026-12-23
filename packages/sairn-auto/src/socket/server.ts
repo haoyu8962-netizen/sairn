@@ -2,9 +2,8 @@ import { chmodSync, lstatSync, unlinkSync } from "node:fs";
 import { createServer, type Socket } from "node:net";
 import { UnsafePathError } from "../journal/directory.ts";
 import { readLine } from "./line.ts";
+import { socketPath } from "./path.ts";
 
-/** The longest path of a socket on macOS; Linux takes a few more. */
-const MAX_PATH_BYTES = 103;
 const MAX_REQUEST_BYTES = 8 * 1024;
 const REQUEST_TIMEOUT_MS = 5_000;
 
@@ -26,12 +25,10 @@ function removeStale(path: string): void {
  * request that is too long, too slow or not JSON gets no answer. One whose sender has gone is carried out all the same.
  */
 export async function listenOnSocket(
-	path: string,
+	directory: string,
 	answer: (request: unknown) => Promise<unknown>,
 ): Promise<SocketListener> {
-	if (Buffer.byteLength(path) > MAX_PATH_BYTES) {
-		throw new UnsafePathError(path, `longer than the ${MAX_PATH_BYTES} bytes that a local socket may have`);
-	}
+	const path = socketPath(directory);
 	removeStale(path);
 	const serve = async (socket: Socket) => {
 		try {

@@ -4,7 +4,7 @@ import type { AddressInfo } from "node:net";
 import { createL1ActionHash } from "@nktkas/hyperliquid/signing";
 import Big from "big.js";
 import { recoverTypedDataAddress } from "viem";
-import type { FakeExchange } from "../testing/fake-exchange.ts";
+import { EXPIRED, type FakeExchange } from "../testing/fake-exchange.ts";
 
 interface SignedOrder {
 	action: {
@@ -141,6 +141,7 @@ export class FakeHyperliquid {
 			},
 			new AbortController().signal,
 		);
+		if (answer.kind === "unknown" && answer.reason === EXPIRED) return { status: "err", response: EXPIRED };
 		if (answer.kind !== "filled" && answer.kind !== "rejected") throw new Error(answer.reason);
 		const { filledSize: totalSz, averagePrice: avgPx, oid } = answer.kind === "filled" ? answer : { oid: 0 };
 		const status = answer.kind === "filled" ? { filled: { totalSz, avgPx, oid, cloid: c } } : { error: answer.reason };

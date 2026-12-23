@@ -89,6 +89,8 @@ export interface StopAnswer {
 export interface AuthorizeInput {
 	account: string;
 	agent: string;
+	/** Aborted when the person gives up. Nothing is recorded after that. */
+	signal?: AbortSignal;
 }
 
 export interface SettleInput {
@@ -543,6 +545,8 @@ export class Executor {
 		const digest = digestOf(request);
 		const known = ledger.latestAttempt(request.requestId);
 		if (known && known.digest !== digest) refuse("REQUEST_ID_REUSED", { requestId: request.requestId });
+		// Before the first question of any kind: a computer that sleeps during it must not wake up to an old request.
+		const beganAt = momentOf(this.#local);
 		await this.#settleUnresolved();
 		this.#requireUsable();
 		if (known && known.state !== "not-sent") return repeated(known);
@@ -551,7 +555,6 @@ export class Executor {
 		const { requestId } = request;
 		const { account } = authorization;
 		const cloid = createAutoOrderId({ network, account, requestId, orderIndex: 0 });
-		const beganAt = momentOf(this.#local);
 		await this.#requireNewOrder(requestId, account, cloid);
 		const attempt = (known?.attempt ?? 0) + 1;
 		if (request.side === "sell") await this.#recheckEnd();
@@ -721,6 +724,7 @@ export class Executor {
 			if (this.#store.isOwned && !needPermit(() => permit.isInPlace())) this.#stop("outside", "permit-missing");
 			requireNoStop();
 			this.#store.check();
+			if (input.signal?.aborted) refuse("NOT_AUTHORIZED", { reason: "given-up" });
 			this.#replaceAuthorization(authorization, permit);
 			return { kind: "authorized", authorization, buying: buyingState(this.#buyingFacts()) };
 		} finally {

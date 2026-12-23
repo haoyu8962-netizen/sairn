@@ -4,11 +4,11 @@ import { digestOf, readOrderRequest } from "../request.ts";
 
 const BUY = { requestId: "a", market: "spot:BTC/USDC", side: "buy", notional: "100" };
 
-function fieldRefused(input: unknown): string | undefined {
+function refusedDetail(input: unknown): Readonly<Record<string, string>> | undefined {
 	try {
 		readOrderRequest(input);
 	} catch (error) {
-		if (error instanceof RefusedError && error.refusal.code === "INVALID_REQUEST") return error.refusal.detail.field;
+		if (error instanceof RefusedError && error.refusal.code === "INVALID_REQUEST") return error.refusal.detail;
 		throw error;
 	}
 	return undefined;
@@ -49,7 +49,18 @@ describe("reading an order request", () => {
 		["limitPrice", { ...BUY, limitPrice: "0" }],
 		["reduceOnly", { ...BUY, reduceOnly: true }],
 	])("refuses a wrong %s", (field, input) => {
-		expect(fieldRefused(input)).toBe(field);
+		expect(refusedDetail(input)?.field).toBe(field);
+	});
+
+	it.each([
+		["no-amount", { ...BUY, notional: undefined }],
+		["no-amount", { ...BUY, side: "sell", notional: undefined }],
+		["two-amounts", { ...BUY, size: "1" }],
+		["sell-by-notional", { ...BUY, side: "sell" }],
+		["sell-by-notional", { ...BUY, side: "sell", size: "1" }],
+		[undefined, { ...BUY, notional: "0" }],
+	])("says what is wrong with the amount: %s", (reason, input) => {
+		expect(refusedDetail(input)?.reason).toBe(reason);
 	});
 });
 

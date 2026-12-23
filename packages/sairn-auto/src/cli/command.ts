@@ -14,6 +14,6 @@ export function shellLine(words: readonly string[]): string {
 	return words.map((word) => (/^[\w@%+=:,./-]+$/.test(word) ? word : `'${word.replaceAll("'", "'\\''")}'`)).join(" ");
 }
 
-export function commandLine(command: "authorize" | "run", directory: string): string {
+export function commandLine(command: "authorize" | "run" | "connect", directory: string): string {
 	return shellLine(programOf("cli", [command], directory));
 }

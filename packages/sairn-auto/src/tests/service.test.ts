@@ -1,6 +1,6 @@
 import { existsSync, writeFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { stopAnswer } from "../answers.ts";
+import { foundOrderAnswer, stopAnswer } from "../answers.ts";
 import { Service } from "../service.ts";
 import { ANSWER_TIMEOUT_MS } from "../socket/protocol.ts";
 import { TOKEN } from "../testing/fake-exchange.ts";
@@ -30,7 +30,7 @@ describe("an order that the AI asks for", () => {
 		const answer = await place({ requestId: "a" });
 		expect(answer).toEqual({
 			isError: false,
-			text: "买入 3.96 HYPE，均价 25，共 99.00 USDC。",
+			text: "买入 3.96 HYPE，均价 25，共 99.00 USDC（手续费从买到的币里扣）。",
 			data: {
 				order: {
 					requestId: "a",
@@ -52,7 +52,9 @@ describe("an order that the AI asks for", () => {
 		expect(again.data).toEqual({ ...answer.data, isRepeat: true });
 		expect(again.text).toMatch(/^这是 2026-01-0\d \d\d:\d\d 的那一笔，这次没有下新单。买入 3\.96 HYPE/);
 		expect(bench.exchange.orders).toHaveLength(1);
-		expect(lines[0]).toMatch(/^\d\d:\d\d:\d\d 下单 a → 买入 3\.96 HYPE，均价 25，共 99\.00 USDC。$/);
+		expect(lines[0]).toMatch(
+			/^\d\d:\d\d:\d\d 下单 a → 买入 3\.96 HYPE，均价 25，共 99\.00 USDC（手续费从买到的币里扣）。$/,
+		);
 	});
 
 	it("is refused with a code, the facts and a sentence", async () => {
@@ -76,10 +78,42 @@ describe("an order that the AI asks for", () => {
 		const { place, ask } = serve(bench);
 		const answer = await place({ requestId: "a" });
 		expect(answer).toMatchObject({ isError: false, data: { order: { state: "unknown" } } });
-		expect(answer.text).toContain("请稍后用同一个编号查询，不要换编号重新下单");
+		expect(answer.text).toContain(
+			"请稍后用同一个编号查询，不要换编号重新下单。过一分钟还是不明的话，请用户到执行器的窗口按 Ctrl-C，再重新运行 run",
+		);
 		const found = await ask({ type: "get-order", requestId: "a" });
 		expect(found).toMatchObject({ isError: false, data: { order: { state: "executed", filledSize: "3.96" } } });
 		expect(found.text).not.toContain("不要换编号");
+	});
+
+	it("says that its ID is used up once it was turned down, and only then", async () => {
+		const bench = await startBench();
+		const { place, ask } = serve(bench);
+		expect((await place({ requestId: "done" })).text).not.toContain("新编号");
+		bench.clock.advance(6_000);
+		bench.exchange.placeFault = "rejected";
+		const answer = await place({ requestId: "a" });
+		expect(answer).toMatchObject({ isError: false, data: { order: { state: "rejected" } } });
+		expect(answer.text).toMatch(/没有成交（.+）。要再下请用新编号。$/);
+		expect((await ask({ type: "get-order", requestId: "a" })).text).toMatch(/要再下请用新编号。$/);
+		const order = bench.executor.status().recent[0];
+		expect(foundOrderAnswer("a", { ...order, state: "not-executed" }).text).toMatch(/要再下请用新编号。$/);
+	});
+
+	it("does not say that nothing was ordered when another one is being handled", async () => {
+		const bench = await startBench();
+		const { place } = serve(bench);
+		bench.exchange.placeFault = "silent";
+		const first = place({ requestId: "a" });
+		while (bench.exchange.orders.length === 0) await new Promise(setImmediate);
+		const other = await place({ requestId: "b" });
+		expect(other).toMatchObject({ isError: true, data: { code: "BUSY" } });
+		expect(other.text).toMatch(/^正在处理另一笔请求，这次没有处理。/);
+		const same = await place({ requestId: "a" });
+		expect(same).toMatchObject({ isError: true, data: { code: "IN_PROGRESS" } });
+		expect(same.text).toBe("这一笔正在处理，可能会成交。几秒后用同一个编号查询。");
+		bench.clock.advance(20_000);
+		await first;
 	});
 
 	it("says when its outcome could not be written down", async () => {
@@ -111,7 +145,9 @@ describe("a question about an order", () => {
 		const question = { type: "get-order", requestId: "a" };
 		const unknown = await ask(question);
 		expect(unknown).toMatchObject({ isError: false, data: { order: null } });
-		expect(unknown.text).toContain("它没有发出过，可以用这个编号下单");
+		expect(unknown.text).toBe(
+			"这个账本里没有编号 a 的记录。如果换过账户或目录，以前的订单要到 https://app.hyperliquid-testnet.xyz 上查。",
+		);
 		bench.exchange.readFaults.set("order", "silent");
 		const first = place({ requestId: "a" });
 		expect(await ask(question)).toMatchObject({ isError: true, data: { code: "IN_PROGRESS" } });
@@ -139,7 +175,7 @@ describe("a look at the account", () => {
 		const answer = await ask({ type: "get-account" });
 		expect(answer.isError).toBe(false);
 		expect(answer.text.split("\n")).toEqual([
-			"余额：5,000 USDC、1 BTC、3.5 HYPE（可用 2.5）（只列能交易的币）",
+			"余额：5,000 USDC、1 BTC、3.5 HYPE（最多可卖 2.5）（只列能交易的币）",
 			"BTC：标记价 95,000，买一 95,000，卖一 95,000",
 			"ETH：标记价 3,200，买一 3,200，卖一 3,200",
 			"SOL：标记价 140，买一 140，卖一 140",
@@ -153,9 +189,39 @@ describe("a look at the account", () => {
 			bestAsk: null,
 			total: "3.5",
 			available: "2.5",
+			sellable: "2.5",
 		});
 		expect(JSON.stringify(answer)).not.toContain(ACCOUNT);
 		expect(lines).toEqual([expect.stringMatching(/ 查看账户$/)]);
+	});
+
+	it("tells how much of a coin can be sold after the fee was taken from it", async () => {
+		const bench = await startBench();
+		const { place, ask } = serve(bench);
+		await place({ requestId: "a" });
+		const answer = await ask({ type: "get-account" });
+		expect(answer.data.markets).toContainEqual(
+			expect.objectContaining({ id: HYPE, total: "3.957228", available: "3.957228", sellable: "3.95" }),
+		);
+		expect(answer.text).toContain("3.957228 HYPE（最多可卖 3.95）");
+		bench.clock.advance(6_000);
+		const sale = await place({ requestId: "b", side: "sell", notional: undefined, size: "3.95" });
+		expect(sale).toMatchObject({ isError: false, data: { order: { state: "executed", filledSize: "3.95" } } });
+	});
+
+	it("is taken once for everybody who asks meanwhile, and anew after that", async () => {
+		const bench = await startBench();
+		const { ask } = serve(bench);
+		const countOf = (type: string) => bench.exchange.reads.filter((read) => read === type).length;
+		const before = countOf("balances");
+		const answers = await Promise.all([1, 2, 3].map(() => ask({ type: "get-account" })));
+		expect(answers.map(({ isError }) => isError)).toEqual([false, false, false]);
+		expect(countOf("balances")).toBe(before + 1);
+		bench.exchange.readFaults.set("market", "fails");
+		const failed = await Promise.all([1, 2].map(() => ask({ type: "get-account" })));
+		expect(failed.map(({ data }) => data.code)).toEqual(["DATA_UNAVAILABLE", "DATA_UNAVAILABLE"]);
+		bench.exchange.readFaults.delete("market");
+		expect(await ask({ type: "get-account" })).toMatchObject({ isError: false });
 	});
 
 	it.each([

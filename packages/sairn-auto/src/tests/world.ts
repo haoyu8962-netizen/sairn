@@ -71,8 +71,8 @@ export interface World {
 	start: (command: string, terminal?: string) => Terminal;
 }
 
-export async function createWorld(): Promise<World> {
-	const directory = join(temporaryDirectory(), "data");
+export async function createWorld(name = "data"): Promise<World> {
+	const directory = join(temporaryDirectory(), name);
 	const exchange = new FakeExchange({ wallNow: Date.now });
 	const hyperliquid = new FakeHyperliquid(exchange, ACCOUNT);
 	const origin = await hyperliquid.start();

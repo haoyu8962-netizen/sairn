@@ -10,5 +10,4 @@ export function openTestnetPort(directory: string): TestnetPort {
 	});
 }
 
-export const API_PAGE = "https://app.hyperliquid-testnet.xyz/API";
 export const AGENT_NAME = "sairn-ai";

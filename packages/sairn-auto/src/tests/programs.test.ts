@@ -21,14 +21,17 @@ async function connectClient(directory: string) {
 	const client = new Client({ name: "test", version: "1" });
 	await client.connect(new StdioClientTransport({ command, args, cwd: "/", env: { PATH: "/usr/bin" } }));
 	clients.push(client);
+	/** Everything that the AI was told, exactly as it got it. */
+	const answers: string[] = [];
 	const call = async (name: string, input: Record<string, unknown> = {}) => {
 		const result = await client.callTool({ name, arguments: input });
+		answers.push(JSON.stringify(result));
 		const [first] = result.content;
 		if (first.type !== "text") throw new Error("not a text");
 		const [message, data] = first.text.split(/\n\n(?=\{.*\}$)/s);
 		return { isError: result.isError === true, message, data: JSON.parse(data) as Record<string, unknown> };
 	};
-	return { client, call };
+	return { client, call, answers };
 }
 
 const HYPE = "spot:HYPE/USDC";
@@ -47,7 +50,7 @@ describe("the programs together", () => {
 		expect(output).toContain("余额：5,000 USDC");
 
 		const executor = await startExecutor(world);
-		const { client, call } = await connectClient(directory);
+		const { client, call, answers } = await connectClient(directory);
 		const { tools } = await client.listTools();
 		expect(tools.map(({ name }) => name)).toEqual([
 			"get_status",
@@ -83,6 +86,12 @@ describe("the programs together", () => {
 		});
 		const sold = await call("place_order", { requestId: "n-3", market: HYPE, side: "sell", size: "1" });
 		expect(sold.data).toMatchObject({ order: { state: "executed", side: "sell" } });
+		const { markets } = (await call("get_account")).data as { markets: { id: string; sellable: string }[] };
+		const { sellable } = markets.find(({ id }) => id === HYPE) ?? { sellable: "" };
+		// 3.96 were bought, 0.07% of them went to the fee and one was sold.
+		expect(sellable).toBe("2.95");
+		const rest = await call("place_order", { requestId: "n-5", market: HYPE, side: "sell", size: sellable });
+		expect(rest.data).toMatchObject({ order: { state: "executed", filledSize: "2.95" } });
 
 		expect(await executor.end("SIGINT")).toBe(0);
 		expect(executor.output).toContain("执行器已停止。");
@@ -92,9 +101,43 @@ describe("the programs together", () => {
 		expect(idle).toMatchObject({ isError: true, data: { code: "EXECUTOR_NOT_RUNNING" } });
 		expect(idle.message).toContain("不要替用户启动");
 		expect(await call("get_status")).toMatchObject({ data: { code: "EXECUTOR_NOT_RUNNING", buying: "stopped" } });
-		for (const text of [output, executor.output, readFileSync(directoryPaths(directory).journal, "utf8")]) {
-			expect(text).not.toContain(key);
+		expect(answers.length).toBeGreaterThan(10);
+		for (const text of [output, executor.output, readFileSync(directoryPaths(directory).journal, "utf8"), ...answers]) {
+			expect(text.toLowerCase()).not.toContain(key);
 		}
+		for (const text of answers) expect(text.toLowerCase()).not.toContain(agent.slice(2));
+	});
+
+	it("leave an order open that the exchange turned down as a whole, until a person says what became of it", async () => {
+		const world = await createWorld();
+		const { directory, hyperliquid } = world;
+		const { agent } = await authorize(world);
+		const key = readFileSync(join(directory, `agent-${agent}.key`), "utf8")
+			.trim()
+			.slice(2);
+		const executor = await startExecutor(world);
+		const { call, answers } = await connectClient(directory);
+		// The order arrives after its `expiresAfter`: the exchange says so for the whole action.
+		hyperliquid.beforeOrder = async () => {
+			hyperliquid.beforeOrder = null;
+			world.exchange.timeOffset = 60_000;
+		};
+		const late = await call("place_order", BUY);
+		world.exchange.timeOffset = 0;
+		expect(late).toMatchObject({
+			isError: false,
+			data: { order: { state: "unknown", reason: expect.stringContaining("Action already expired") } },
+		});
+		expect(late.message).toContain("按提示登记这一笔有没有成交");
+		expect(await call("get_order", { requestId: BUY.requestId })).toMatchObject({
+			data: { order: { state: "unknown" } },
+		});
+		expect(await call("place_order", { ...BUY, requestId: "n-2" })).toMatchObject({
+			isError: true,
+			data: { code: "PENDING_UNKNOWN" },
+		});
+		expect((await call("get_status")).message).toContain("按提示登记这一笔有没有成交");
+		for (const text of [executor.output, ...answers]) expect(text.toLowerCase()).not.toContain(key);
 	});
 
 	it("find out what became of an order whose executor was killed before the answer came", async () => {

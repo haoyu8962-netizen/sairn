@@ -16,10 +16,11 @@ const FILLS_PER_WEIGHT = 20;
 const WINDOW_MS = 60_000;
 
 /**
- * Buying begins only below this: a first buy asks for up to 331, and what is then left of the 1,200 is enough for a
- * sell, which asks for about 70.
+ * Buying and a look at the account begin only while no more than this was asked. A first buy asks for up to 431, a list
+ * of 2,000 fills included, and a look at the account that began just before it for 110. What is then left of the 1,200
+ * is enough for a sell, which asks for up to 69.
  */
-const MAX_BEFORE_BUY = 750;
+const MAX_BEFORE_BUY = 590;
 
 export function weightOf(type: string): number {
 	return WEIGHTS[type] ?? OTHER_WEIGHT;

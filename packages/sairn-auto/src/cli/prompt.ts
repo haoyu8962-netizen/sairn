@@ -10,6 +10,10 @@ export class PromptClosedError extends Error {
 
 export interface Prompt {
 	ask(question: string): Promise<string>;
+	/** What `work` comes to, unless the input ends first. The work itself goes on. */
+	during<Result>(work: Promise<Result>): Promise<Result>;
+	/** Aborted with a `PromptClosedError` once the input has ended, also while nothing is asked. */
+	readonly ended: AbortSignal;
 	close(): void;
 }
 
@@ -23,21 +27,20 @@ export function isPersonPresent(): boolean {
 
 export function openPrompt(): Prompt {
 	const lines = createInterface({ input: process.stdin, output: process.stdout });
-	let isClosed = false;
-	lines.once("close", () => {
-		isClosed = true;
-	});
+	const controller = new AbortController();
+	const { signal: ended } = controller;
+	lines.once("close", () => controller.abort(new PromptClosedError()));
+	const during = <Result>(work: Promise<Result>) =>
+		new Promise<Result>((resolve, reject) => {
+			const onEnd = () => reject(ended.reason);
+			if (ended.aborted) onEnd();
+			ended.addEventListener("abort", onEnd, { once: true });
+			work.then(resolve, reject);
+		});
 	return {
-		ask: (question) =>
-			new Promise((resolve, reject) => {
-				if (isClosed) return reject(new PromptClosedError());
-				const onClose = () => reject(new PromptClosedError());
-				lines.once("close", onClose);
-				lines.question(question, (answer) => {
-					lines.off("close", onClose);
-					resolve(answer.trim());
-				});
-			}),
+		ask: (question) => during(new Promise((resolve) => lines.question(question, (answer) => resolve(answer.trim())))),
+		during,
+		ended,
 		close: () => lines.close(),
 	};
 }

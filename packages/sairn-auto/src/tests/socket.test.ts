@@ -1,11 +1,16 @@
-import { existsSync, mkdirSync, statSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { connect, createServer } from "node:net";
-import { join } from "node:path";
 import { setTimeout as wait } from "node:timers/promises";
 import { describe, expect, it, vi } from "vitest";
 import { askExecutor, ExecutorNotRunningError } from "../socket/client.ts";
+import { LongPathError, socketPath } from "../socket/path.ts";
 import { listenOnSocket } from "../socket/server.ts";
 import { temporaryDirectory } from "./harness.ts";
+
+function socketDirectory(): { directory: string; path: string } {
+	const directory = temporaryDirectory();
+	return { directory, path: socketPath(directory) };
+}
 
 const echo = async (request: unknown) => ({ asked: request });
 
@@ -24,8 +29,8 @@ function sendRaw(path: string, bytes: string): Promise<string> {
 
 describe("the local socket", () => {
 	it("answers one line with one line, and only for this user", async () => {
-		const path = join(temporaryDirectory(), "s.sock");
-		const listener = await listenOnSocket(path, echo);
+		const { directory, path } = socketDirectory();
+		const listener = await listenOnSocket(directory, echo);
 		expect(statSync(path).mode & 0o777).toBe(0o600);
 		const text = "买 20 USDC\n的 HYPE";
 		expect(await askExecutor(path, { text }, 1_000)).toEqual({ asked: { text } });
@@ -37,12 +42,12 @@ describe("the local socket", () => {
 	});
 
 	it("tells that nobody listens apart from every other failure", async () => {
-		const path = join(temporaryDirectory(), "s.sock");
+		const { directory, path } = socketDirectory();
 		await expect(askExecutor(path, {}, 1_000)).rejects.toThrow(ExecutorNotRunningError);
-		const listener = await listenOnSocket(path, () => Promise.reject(new Error("broken inside")));
+		const listener = await listenOnSocket(directory, () => Promise.reject(new Error("broken inside")));
 		await expect(askExecutor(path, {}, 1_000)).rejects.toThrow("closed before a complete line");
 		await listener.close();
-		const slow = await listenOnSocket(path, () => wait(200));
+		const slow = await listenOnSocket(directory, () => wait(200));
 		await expect(askExecutor(path, {}, 20)).rejects.toThrow("in time");
 		await slow.close();
 		const rude = createServer((socket) => socket.once("data", () => socket.destroy()));
@@ -54,10 +59,10 @@ describe("the local socket", () => {
 	});
 
 	it("leaves no timer behind once there is an answer", async () => {
-		const path = join(temporaryDirectory(), "s.sock");
+		const { directory, path } = socketDirectory();
 		vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
 		try {
-			const listener = await listenOnSocket(path, echo);
+			const listener = await listenOnSocket(directory, echo);
 			await askExecutor(path, 1, 50_000);
 			expect(vi.getTimerCount()).toBe(0);
 			await listener.close();
@@ -67,27 +72,40 @@ describe("the local socket", () => {
 	});
 
 	it("takes the place of a socket that was left behind, but of nothing else", async () => {
-		const directory = temporaryDirectory();
-		const path = join(directory, "s.sock");
-		const first = await listenOnSocket(path, async () => "first");
-		const second = await listenOnSocket(path, async () => "second");
+		const { directory, path } = socketDirectory();
+		const first = await listenOnSocket(directory, async () => "first");
+		const second = await listenOnSocket(directory, async () => "second");
 		expect(await askExecutor(path, {}, 1_000)).toBe("second");
 		await second.close();
 		await first.close();
-		const file = join(directory, "file");
-		writeFileSync(file, "mine");
-		mkdirSync(join(directory, "dir"));
-		for (const name of ["file", "dir"]) {
-			await expect(listenOnSocket(join(directory, name), echo)).rejects.toThrow("not a socket");
+		for (const make of [() => writeFileSync(path, "mine"), () => mkdirSync(path)]) {
+			make();
+			await expect(listenOnSocket(directory, echo)).rejects.toThrow("not a socket");
+			expect(existsSync(path)).toBe(true);
+			rmSync(path, { recursive: true });
 		}
-		expect(existsSync(file)).toBe(true);
-		await expect(listenOnSocket(join(directory, "x".repeat(100)), echo)).rejects.toThrow("longer than");
+	});
+
+	it("takes a path of 103 bytes and none that is longer, counted as bytes", async () => {
+		const root = `/tmp/sairn-auto-${process.pid}-`;
+		const longest = `${root}${"x".repeat(103 - "/executor.sock".length - root.length)}`;
+		expect(Buffer.byteLength(socketPath(longest))).toBe(103);
+		mkdirSync(longest);
+		try {
+			await (await listenOnSocket(longest, echo)).close();
+		} finally {
+			rmSync(longest, { recursive: true });
+		}
+		for (const tooLong of [`${longest}x`, `${longest.slice(0, -1)}账`]) {
+			expect(() => socketPath(tooLong)).toThrow(LongPathError);
+			await expect(listenOnSocket(tooLong, echo)).rejects.toThrow("longer than");
+		}
 	});
 
 	it("gives no answer to what is not a request", async () => {
-		const path = join(temporaryDirectory(), "s.sock");
+		const { directory, path } = socketDirectory();
 		const asked: unknown[] = [];
-		const listener = await listenOnSocket(path, async (request) => asked.push(request));
+		const listener = await listenOnSocket(directory, async (request) => asked.push(request));
 		const longest = `"${"x".repeat(8 * 1024 - 2)}"`;
 		const beganAt = Date.now();
 		expect(await sendRaw(path, "not json\n")).toBe("");
@@ -100,9 +118,9 @@ describe("the local socket", () => {
 	});
 
 	it("carries out a request whose sender has gone, and waits for it when it closes", async () => {
-		const path = join(temporaryDirectory(), "s.sock");
+		const { directory, path } = socketDirectory();
 		let isDone = false;
-		const listener = await listenOnSocket(path, async () => {
+		const listener = await listenOnSocket(directory, async () => {
 			await wait(80);
 			isDone = true;
 		});

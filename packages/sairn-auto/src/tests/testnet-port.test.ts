@@ -231,13 +231,14 @@ describe("how much is asked", () => {
 			exchange: answered({ filled: FILLED }),
 		};
 		const { port } = portWith(answers);
-		for (let index = 0; index < 7; index += 1) await port.readHoldings(ACCOUNT, signal);
-		for (let index = 0; index < 36; index += 1) await port.placeSpotIoc(ORDER, signal);
+		for (let index = 0; index < 5; index += 1) await port.readHoldings(ACCOUNT, signal);
+		for (let index = 0; index < 80; index += 1) await port.placeSpotIoc(ORDER, signal);
 		expect(port.waitForCapacity()).toBe(0);
 		await port.placeSpotIoc(ORDER, signal);
 		expect(port.waitForCapacity()).toBe(60_000);
 		const other = portWith(answers).port;
-		for (let index = 0; index < 15; index += 1) await other.readActivity(ACCOUNT, 0, signal);
+		for (let index = 0; index < 11; index += 1) await other.readActivity(ACCOUNT, 0, signal);
+		for (let index = 0; index < 40; index += 1) await other.placeSpotIoc(ORDER, signal);
 		expect(other.waitForCapacity()).toBe(0);
 		await other.placeSpotIoc(ORDER, signal);
 		expect(other.waitForCapacity()).toBe(60_000);

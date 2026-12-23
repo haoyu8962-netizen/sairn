@@ -87,7 +87,10 @@ export function planSpotOrder(input: PlanInput): PlannedOrder {
 	const size = resolveSize(request, limitPrice, market);
 	const notional = size.times(limitPrice);
 	const minimum = isBuy ? MIN_BUY_USD : MIN_SELL_USD;
-	if (notional.lt(minimum)) refuse("BELOW_MINIMUM", { notional: notional.toFixed(), minimum });
+	if (notional.lt(minimum)) {
+		const isRounded = request.amount.unit === "notional";
+		refuse("BELOW_MINIMUM", { notional: notional.toFixed(), minimum, isRounded: String(isRounded) });
+	}
 	if (isBuy) checkBuyLimits(notional, input);
 	const needed = isBuy ? notional : size;
 	const available = freeBalance(balances, isBuy ? market.quoteToken : market.baseToken);

@@ -298,7 +298,7 @@ describe("a stop on a disk that takes nothing for a while", () => {
 		// The earlier end holds here, although only this executor knows it.
 		const validUntil = authorization && authorization.validUntil - 20 * DAY;
 		expect(bench.executor.status()).toMatchObject({ ...status, authorization: { ...authorization, validUntil } });
-		expect(describeStatus(bench.executor.status()).join("\n")).toContain("重启后可能失效");
+		expect(describeStatus(bench.executor.status(), bench.directory).join("\n")).toContain("重启后可能失效");
 		expect(bench.executor.stop("person", "")).toEqual({
 			isDurable: false,
 			mayOthersBuy: false,
@@ -307,7 +307,7 @@ describe("a stop on a disk that takes nothing for a while", () => {
 		});
 		hooks.change = null;
 		expect(bench.executor.status()).toMatchObject({ isStopDurable: true });
-		expect(describeStatus(bench.executor.status()).join("\n")).not.toContain("重启后可能失效");
+		expect(describeStatus(bench.executor.status(), bench.directory).join("\n")).not.toContain("重启后可能失效");
 		const selling = await bench.sell();
 		expect(selling).toMatchObject({ refusal: { code: "JOURNAL_UNAVAILABLE" } });
 		expect(selling).not.toHaveProperty("refusal.detail.isStopDurable");
@@ -731,7 +731,7 @@ describe("what keeps a stop, when another program changes it afterwards", () => 
 		hooks.change = fail;
 		bench.putPermitBack();
 		expect(bench.executor.status()).toMatchObject(isAtRisk);
-		expect(describeStatus(bench.executor.status()).join("\n")).toContain("重启后可能失效");
+		expect(describeStatus(bench.executor.status(), bench.directory).join("\n")).toContain("重启后可能失效");
 		const detail = { reason: "EIO", isStopDurable: "false" };
 		expect(await bench.sell()).toEqual({ kind: "refused", refusal: { code: "JOURNAL_UNAVAILABLE", detail } });
 		hooks.change = null;
@@ -890,7 +890,7 @@ describe("what keeps a stop, when another program changes it afterwards", () => 
 		fs.renameSync(other.directory, bench.directory);
 		const told = "不能确认买入已经停止，别的执行器可能还在买入";
 		expect(bench.executor.status()).toMatchObject({ ...isAtRisk, mayOthersBuy: true });
-		expect(describeStatus(bench.executor.status()).join("\n")).toContain(told);
+		expect(describeStatus(bench.executor.status(), bench.directory).join("\n")).toContain(told);
 		expect(await bench.sell()).toMatchObject({
 			refusal: { code: "JOURNAL_UNAVAILABLE", detail: { isStopDurable: "false", mayOthersBuy: "true" } },
 		});
@@ -923,7 +923,7 @@ describe("what keeps a stop, when another program changes it afterwards", () => 
 			fs.renameSync(bench.directory, aside);
 			const status = bench.executor.status();
 			expect(status).toMatchObject({ buying: "journal-unavailable", ...isCertain });
-			expect(describeStatus(status).join("\n")).not.toContain("注意");
+			expect(describeStatus(status, bench.directory).join("\n")).not.toContain("注意");
 			const detail = { reason: "the lock file was removed or replaced" };
 			expect(await bench.sell()).toEqual({ kind: "refused", refusal: { code: "JOURNAL_UNAVAILABLE", detail } });
 			if (isReopened) {
@@ -956,7 +956,7 @@ describe("what keeps a stop, when another program changes it afterwards", () => 
 		fs.renameSync(bench.directory, aside);
 		const status = bench.executor.status();
 		expect(status).toMatchObject({ buying: "journal-unavailable", isStopDurable: true, mayOthersBuy: false });
-		expect(describeStatus(status).join("\n")).not.toContain("注意");
+		expect(describeStatus(status, bench.directory).join("\n")).not.toContain("注意");
 		const reason = "the lock file was removed or replaced";
 		expect(await bench.sell()).toEqual({
 			kind: "refused",

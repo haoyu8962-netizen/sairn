@@ -10,11 +10,11 @@ describe("what was asked in the last minute", () => {
 		for (const type of ["clearinghouseState", "spotClearinghouseState"]) expect(weightOf(type)).toBe(2);
 	});
 
-	it("leaves room below 750 and says when there is room again", () => {
+	it("leaves room below 590 and says when there is room again", () => {
 		const clock = new ManualClock(START);
 		const weight = new RequestWeight(clock);
 		expect(weight.waitForCapacity()).toBe(0);
-		weight.add(400);
+		weight.add(240);
 		clock.advance(10_000);
 		weight.add(350);
 		expect(weight.waitForCapacity()).toBe(0);
@@ -34,9 +34,8 @@ describe("what was asked in the last minute", () => {
 			weight.add(300);
 			clock.advance(1_000);
 		}
-		expect(weight.waitForCapacity()).toBe(57_000);
-		weight.addFills(2_000);
-		weight.add(100);
 		expect(weight.waitForCapacity()).toBe(58_000);
+		weight.addFills(6_000);
+		expect(weight.waitForCapacity()).toBe(59_000);
 	});
 });
