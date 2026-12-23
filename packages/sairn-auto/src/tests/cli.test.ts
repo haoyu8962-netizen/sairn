@@ -245,8 +245,8 @@ describe("the texts", () => {
 		);
 		expect(text({ reason: undefined })).toContain("没有成交（被拒绝）");
 		for (const [said, meaning] of [
-			[`User or API Wallet ${agent(1)} does not exist.`, "交易所上已经没有这把钥匙的授权，买卖都会被拒绝"],
-			[`Must deposit before performing actions. User: ${agent(1)}`, "账户没有入过金，或者这把钥匙刚刚被删除"],
+			[`User or API Wallet ${agent(1)} does not exist.`, "当时交易所上没有这把钥匙的授权"],
+			[`Must deposit before performing actions. User: ${agent(1)}`, "当时账户没有入过金，或者这把钥匙刚刚被删除"],
 			["rejected", "交易所记录为被拒绝"],
 			["canceled", "交易所记录为已取消"],
 		]) {
@@ -291,6 +291,15 @@ describe("the texts", () => {
 		const at = lines.findIndex((line) => line.startsWith("结果不明："));
 		expect(lines[at + 1]).toBe(`${SETTLE_BY_HAND}。`);
 		expect(describeStatus(status, "/d").join("\n")).not.toContain(SETTLE_BY_HAND);
+	});
+
+	it("say what a person can do about trades that are not the executor's", async () => {
+		const status = (await startBench()).executor.status();
+		const otherTrades = { count: 2, coin: "@1035", side: "buy", size: "2", price: "25", time: 0 } as const;
+		const lines = describeStatus({ ...status, otherTrades }, "/d");
+		const at = lines.findIndex((line) => line.startsWith("不是执行器下的成交：2 笔"));
+		expect(lines[at + 1]).toMatch(/^如果是用户自己做的，.*重新运行 run 并确认；如果不是，.*删除钥匙，.*重新授权。$/);
+		expect(describeStatus(status, "/d").join("\n")).not.toContain("如果是用户自己做的");
 	});
 
 	it("name every outcome of an order", async () => {
@@ -369,7 +378,8 @@ describe("the texts", () => {
 		}
 		const atRisk = "注意：买入已经停止，但不能确认已经写进磁盘，重启后可能失效";
 		const others = "注意：不能确认买入已经停止，别的执行器可能还在买入";
-		const filesOnly = "以上只是磁盘上的内容：正在运行的执行器如果写不进磁盘，它知道的停止、故障或订单结果这里看不到。";
+		const filesOnly =
+			"以上只是磁盘上的内容：正在运行的执行器如果写不进磁盘，它知道的停止、故障或订单结果这里看不到。钥匙在交易所上还有没有效，这里也看不到，启动执行器时会核对。";
 		for (const [isStopDurable, mayOthersBuy, expected] of [
 			[true, false, []],
 			[false, false, [atRisk]],
@@ -486,7 +496,12 @@ describe("the texts", () => {
 				],
 			],
 			OPEN_ORDERS: [[{ count: "2" }, "账户里有 2 笔挂单，不是执行器下的，撤掉之后才能买入"]],
-			OTHER_TRADES: [[{ count: "2" }, "账户里有 2 笔成交不是执行器下的，要由人重新启动执行器并确认之后才能买入"]],
+			OTHER_TRADES: [
+				[
+					{ count: "2" },
+					"账户里有 2 笔成交不是执行器下的，要由人处理以后才能买入。如果是用户自己做的，请用户到执行器的窗口按 Ctrl-C，再重新运行 run 并确认；如果不是，请用户马上到 https://app.hyperliquid-testnet.xyz/API 删除钥匙，再运行 authorize 重新授权",
+				],
+			],
 			REQUEST_BUDGET: [[{ left: "9" }, "交易所剩余请求次数只有 9，留给卖出用"]],
 			MARKET_NOT_ALLOWED: [[{ market: "x" }, "x 不在允许的市场里"]],
 			PRICE_OFF_TICK: [[{ price: "1.23", example: "1.2" }, "价格 1.23 不符合最小变动单位，可以用 1.2"]],

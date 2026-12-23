@@ -6,13 +6,13 @@ import {
 	describeStatus,
 	describeStop,
 	formatTime,
-	isForUnknownKey,
 	SETTLE_BY_HAND,
 	TESTNET_PAGE,
 } from "./cli/text.ts";
 import type { OrderAnswer, StopAnswer } from "./executor.ts";
 import { isUnresolved, type OrderAttempt } from "./journal/ledger.ts";
 import type { Refusal, RefusalCode } from "./refusal.ts";
+import { isDepositMissing, isKeyUnknown } from "./settlement.ts";
 import type { ExecutorAnswer } from "./socket/protocol.ts";
 import type { ExecutorStatus } from "./status.ts";
 
@@ -41,18 +41,21 @@ function orderData(order: OrderAttempt) {
 
 const ASK_AGAIN = `弄清之前不会再买入。请稍后用同一个编号查询，不要换编号重新下单。${SETTLE_BY_HAND}。`;
 const ID_IS_USED = "要再下请用新编号。";
-const KEY_IS_UNKNOWN =
+const KEY_IS_GONE =
 	"请用户先到执行器的窗口按 Ctrl-C，再运行 authorize 重新授权，之后再用新编号下；在那之前换编号也没有用。";
 const NOT_RECORDED = "注意：这个结果没能记进账本，执行器不会再发出任何订单；重启后这一笔会显示为结果不明。";
 
-function adviceOn(order: OrderAttempt): string {
+/** `authorizedAt` is when the authorization that is in force was given. An order from before it says nothing about its key. */
+function adviceOn(order: OrderAttempt, authorizedAt: number): string {
+	const { state, reason, sentAt } = order;
 	if (isUnresolved(order)) return ASK_AGAIN;
-	if (isForUnknownKey(order)) return KEY_IS_UNKNOWN;
-	return order.state === "rejected" || order.state === "not-executed" ? ID_IS_USED : "";
+	if (state !== "rejected") return state === "not-executed" ? ID_IS_USED : "";
+	const isKeyGone = sentAt >= authorizedAt && (isKeyUnknown(reason) || isDepositMissing(reason));
+	return isKeyGone ? KEY_IS_GONE : ID_IS_USED;
 }
 
-function describeResult(order: OrderAttempt): string {
-	return `${describeOrder(order)}。${adviceOn(order)}`;
+function describeResult(order: OrderAttempt, authorizedAt: number): string {
+	return `${describeOrder(order)}。${adviceOn(order, authorizedAt)}`;
 }
 
 /** These say themselves what became of the request; "nothing was ordered" could be taken for the outcome of the order. */
@@ -62,7 +65,7 @@ export function refusalAnswer(refusal: Refusal, prefix = ""): ExecutorAnswer {
 	return { isError: true, text: `${prefix}${describeRefusal(refusal)}。`, data: { ...refusal } };
 }
 
-export function orderAnswer(answer: OrderAnswer): ExecutorAnswer {
+export function orderAnswer(answer: OrderAnswer, authorizedAt: number): ExecutorAnswer {
 	if (answer.kind === "refused") {
 		const { refusal } = answer;
 		return refusalAnswer(refusal, ABOUT_ANOTHER_CALL.includes(refusal.code) ? "" : "这次没有下单：");
@@ -71,16 +74,16 @@ export function orderAnswer(answer: OrderAnswer): ExecutorAnswer {
 	const repeated = isRepeat ? `这是 ${formatTime(order.sentAt)} 的那一笔，这次没有下新单。` : "";
 	return {
 		isError: false,
-		text: `${repeated}${describeResult(order)}${isRecorded ? "" : NOT_RECORDED}`,
+		text: `${repeated}${describeResult(order, authorizedAt)}${isRecorded ? "" : NOT_RECORDED}`,
 		data: { order: orderData(order), isRepeat, isRecorded },
 	};
 }
 
-export function foundOrderAnswer(requestId: string, order: OrderAttempt | null): ExecutorAnswer {
+export function foundOrderAnswer(requestId: string, order: OrderAttempt | null, authorizedAt: number): ExecutorAnswer {
 	if (order) {
 		return {
 			isError: false,
-			text: `${formatTime(order.sentAt)} ${describeResult(order)}`,
+			text: `${formatTime(order.sentAt)} ${describeResult(order, authorizedAt)}`,
 			data: { order: orderData(order) },
 		};
 	}

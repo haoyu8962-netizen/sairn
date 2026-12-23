@@ -1,3 +1,4 @@
+import { mkdirSync, rmSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import type { AccountFill, OtherHolding } from "../exchange-port.ts";
 import { ACCOUNT, agent, Bench, DAY, HOUR, resultOf, startBench } from "./harness.ts";
@@ -183,6 +184,39 @@ describe("a key that the exchange does not list any more", () => {
 			expect(buyingOf(bench)).toBe("allowed");
 		}
 		expect(bench.entryTypes).not.toContain("stopped");
+	});
+
+	it("is told also when only the answer to an order says so", async () => {
+		const bench = await startBench();
+		bench.exchange.readFaults.set("permissions", "fails");
+		const placeSpotIoc = bench.exchange.placeSpotIoc.bind(bench.exchange);
+		for (const [reason, buying] of [
+			["Insufficient spot balance", "allowed"],
+			["User or API Wallet 0x… does not exist.", "approval-gone"],
+		] as const) {
+			bench.exchange.placeSpotIoc = async () => ({ kind: "rejected", reason });
+			expect(resultOf(await bench.sell())).toBe("rejected");
+			expect(buyingOf(bench)).toBe(buying);
+		}
+		bench.exchange.placeSpotIoc = placeSpotIoc;
+		bench.exchange.readFaults.clear();
+		expect(resultOf(await bench.buy())).toBe("executed");
+		expect(buyingOf(bench)).toBe("allowed");
+	});
+
+	it("is told before what would leave selling open", async () => {
+		const bench = await startBench();
+		bench.exchange.placeFault = "request-lost";
+		await bench.buy();
+		expect(buyingOf(bench)).toBe("waiting-for-outcome");
+		bench.exchange.permissions.agentValidUntil = null;
+		await bench.sell();
+		expect(buyingOf(bench)).toBe("approval-gone");
+		bench.clock.advance(29 * DAY + HOUR);
+		expect(buyingOf(bench)).toBe("approval-gone");
+		rmSync(bench.paths.permit);
+		mkdirSync(bench.paths.permit);
+		expect(buyingOf(bench)).toBe("approval-gone");
 	});
 
 	it("stays what is known when the exchange does not answer the next time", async () => {

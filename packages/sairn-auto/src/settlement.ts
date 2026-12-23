@@ -79,6 +79,19 @@ function isSameDecimal(left: string, right: string): boolean {
 	return readBoundedDecimal(left)?.eq(right) === true;
 }
 
+/** Whether these are the exchange's words for turning an order down because it does not know the key that signed it. */
+export function isKeyUnknown(reason: string | null): boolean {
+	return /user or api wallet .* does not exist/i.test(reason ?? "");
+}
+
+/**
+ * Whether these are its words for an account that never got anything. Right after a key was deleted, testnet said the
+ * same about that key's orders (2026-12-23), and an account that could be authorized did get something.
+ */
+export function isDepositMissing(reason: string | null): boolean {
+	return /must deposit before performing actions/i.test(reason ?? "");
+}
+
 /** Marks a reason of the port's for not having sent an order, which could read like one of the executor's own. */
 export const PORT_REASON = "port: ";
 

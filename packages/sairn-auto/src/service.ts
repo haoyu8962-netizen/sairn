@@ -95,7 +95,7 @@ export class Service {
 				return this.#placeOrder(request.order);
 			case "get-order":
 				if (this.#handling.has(request.requestId)) refuse("IN_PROGRESS");
-				return foundOrderAnswer(request.requestId, await executor.findOrder(request.requestId));
+				return foundOrderAnswer(request.requestId, await executor.findOrder(request.requestId), this.#authorizedAt);
 			case "get-status":
 				return this.#status();
 			case "get-account":
@@ -103,6 +103,10 @@ export class Service {
 			default:
 				return stopAnswer(executor.stop("ai", "asked by the AI"));
 		}
+	}
+
+	get #authorizedAt(): number {
+		return this.#options.executor.authorization?.authorizedAt ?? 0;
 	}
 
 	#viewAccount(): Promise<AccountView> {
@@ -127,7 +131,7 @@ export class Service {
 		try {
 			const answer = await this.#options.executor.submit(order);
 			if (answer.kind === "order" && !answer.isRepeat) this.#view = null;
-			return orderAnswer(answer);
+			return orderAnswer(answer, this.#authorizedAt);
 		} finally {
 			if (isFirst) this.#handling.delete(requestId);
 		}

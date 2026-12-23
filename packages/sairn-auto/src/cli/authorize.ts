@@ -163,7 +163,7 @@ function discardKey({ directory, executor, write }: Session, agent: string): voi
 	);
 	write(`如果已经批准过它，请到批准它的页面（${API_PAGE}）删除：${agent}`);
 	if (executor.authorization) {
-		write("以前的授权没有动。不过，如果已经批准过新钥匙，同名的旧钥匙可能已经失效，那就要重新授权一次。");
+		write("如果已经批准过新钥匙，以前那把同名的钥匙可能已经失效，那就要重新授权一次。");
 	}
 }
 

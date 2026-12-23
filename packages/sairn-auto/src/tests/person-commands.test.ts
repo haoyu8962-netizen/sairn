@@ -1,5 +1,5 @@
 import { execFile } from "node:child_process";
-import { existsSync, readdirSync, renameSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readdirSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { setTimeout as wait } from "node:timers/promises";
 import { promisify } from "node:util";
@@ -146,7 +146,7 @@ describe("authorize", () => {
 	});
 
 	it("says that a key of the same name may be gone when the person gives up a second approval", async () => {
-		const mayBeGone = "同名的旧钥匙可能已经失效，那就要重新授权一次";
+		const mayBeGone = "同名的钥匙可能已经失效，那就要重新授权一次";
 		const world = await createWorld();
 		const { terminal } = await untilApproval(world);
 		terminal.closeInput();
@@ -157,7 +157,7 @@ describe("authorize", () => {
 		await second.answer(CONFIRM, "同意");
 		await second.waitFor(APPROVED);
 		expect(await second.end("SIGINT")).toBe(1);
-		expect(second.output).toContain(mayBeGone);
+		expect(second.output).toContain(`如果已经批准过新钥匙，以前那把${mayBeGone}`);
 	});
 
 	it("tells where to delete the approval even when the key's file cannot be deleted", async () => {
@@ -172,6 +172,25 @@ describe("authorize", () => {
 		);
 		expect(terminal.output).not.toContain("新钥匙已经从这台电脑上删除");
 		expect(listAgents(`${directory}-moved`)).toEqual([agent]);
+	});
+
+	it("counts although the old key's file cannot be deleted, and says so", async () => {
+		const world = await createWorld();
+		const { directory } = world;
+		const { agent: old } = await authorize(world);
+		const terminal = world.start("authorize");
+		await terminal.answer(CONFIRM, "同意");
+		const agent = agentIn(await terminal.waitFor(APPROVED));
+		world.hyperliquid.agents.clear();
+		world.hyperliquid.agents.set(agent, Date.now() + 30 * DAY);
+		const path = join(directory, `agent-${old}.key`);
+		rmSync(path);
+		mkdirSync(path);
+		await terminal.answer("", "");
+		expect(await terminal.exitCode).toBe(0);
+		expect(terminal.output).toContain("授权成功");
+		expect(terminal.output).toContain(`旧钥匙 ${old} 没能从这台电脑上删除。读写文件失败：`);
+		expect(terminal.output).toContain("接下来启动执行器");
 	});
 
 	it("shows trades that are not the executor's before it stops waiting for a look at them", async () => {
@@ -472,6 +491,7 @@ describe("run", () => {
 		expect(await unsure.answer(question, "")).toMatch(/1 笔，最近一笔是 .* 买入 2 HYPE，价格 25/);
 		await unsure.waitFor("执行器在运行");
 		expect(unsure.output).toContain("状态：暂停买入：账户里有不是执行器下的成交");
+		expect(unsure.output).toContain("删除钥匙。删除以后按 Ctrl-C，再运行 authorize 重新授权。\n");
 		expect(await buy("a")).toMatchObject({ isError: true, data: { code: "OTHER_TRADES" } });
 		await unsure.end("SIGINT");
 		const sure = world.start("run");

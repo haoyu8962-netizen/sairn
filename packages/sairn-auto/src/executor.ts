@@ -33,7 +33,7 @@ import { type Refusal, RefusedError, refusal, refuse } from "./refusal.ts";
 import { digestOf, type OrderRequest, readOrderRequest } from "./request.ts";
 import { findOtherTrades } from "./rules/activity.ts";
 import { waitUntilSettled } from "./rules/expiry.ts";
-import { judgeAnswer, judgeLookup, readLookup } from "./settlement.ts";
+import { isKeyUnknown, judgeAnswer, judgeLookup, readLookup } from "./settlement.ts";
 import { shortLine } from "./short-line.ts";
 import { type BuyingState, buyingState, describeStatus, type ExecutorStatus } from "./status.ts";
 
@@ -164,7 +164,7 @@ export class Executor {
 	#lastStop: KnownStop | null = null;
 	/** The account of which the exchange has said to this process that it is used for nothing but spot trading. */
 	#dedicated: string | null = null;
-	/** The agent that the exchange did not list when it was last asked for it. */
+	/** The agent of which the exchange has said last that it does not list it, or that it does not know it. */
 	#unlisted: string | null = null;
 
 	private constructor(options: ExecutorOptions, store: Store) {
@@ -646,7 +646,9 @@ export class Executor {
 			const answer = await withDeadline(this.#local, SEND_TIMEOUT_MS, (signal) =>
 				this.#port.placeSpotIoc(action, signal),
 			);
-			return judgeAnswer(order, answer);
+			const outcome = judgeAnswer(order, answer);
+			if (outcome.type === "rejected" && isKeyUnknown(outcome.data.reason)) this.#unlisted = agent;
+			return outcome;
 		} catch (error) {
 			const reason = error instanceof Error ? shortLine(error.message) : "unspecified";
 			return { type: "unknown", data: { cloid, attempt, reason } };

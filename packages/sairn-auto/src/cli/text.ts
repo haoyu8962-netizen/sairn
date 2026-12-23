@@ -11,7 +11,7 @@ import type { OtherTrades, StoppedBy } from "../journal/records.ts";
 import { LimitSettingsError } from "../limits.ts";
 import type { OutsideStop } from "../observer.ts";
 import type { Refusal, RefusalCode } from "../refusal.ts";
-import { PORT_REASON } from "../settlement.ts";
+import { isDepositMissing, isKeyUnknown, PORT_REASON } from "../settlement.ts";
 import { LongPathError } from "../socket/path.ts";
 import type { BuyingState, ExecutorStatus } from "../status.ts";
 import { commandLine } from "./command.ts";
@@ -146,6 +146,8 @@ const HOLDINGS: Readonly<Record<string, string>> = {
 export const SETTLE_BY_HAND =
 	"过一分钟还是不明的话，请用户到执行器的窗口按 Ctrl-C，再重新运行 run，按提示登记这一笔有没有成交";
 
+const REVIEW_BY_HAND = `如果是用户自己做的，请用户到执行器的窗口按 Ctrl-C，再重新运行 run 并确认；如果不是，请用户马上到 ${API_PAGE} 删除钥匙，再运行 authorize 重新授权`;
+
 const PRIVATE_RULE = "必须是你自己的、别人不能读写的普通文件或目录：文件 chmod 600，目录 chmod 700";
 
 type Describe = (detail: Readonly<Record<string, string>>) => string;
@@ -194,7 +196,7 @@ const REFUSALS: Readonly<Record<RefusalCode, Describe>> = {
 		return `账户里还有现货以外的东西（${names.join("、")}），请换一个专门给 AI 用的账户，或者先清空`;
 	},
 	OPEN_ORDERS: ({ count }) => `账户里有 ${count} 笔挂单，不是执行器下的，撤掉之后才能买入`,
-	OTHER_TRADES: ({ count }) => `账户里有 ${count} 笔成交不是执行器下的，要由人重新启动执行器并确认之后才能买入`,
+	OTHER_TRADES: ({ count }) => `账户里有 ${count} 笔成交不是执行器下的，要由人处理以后才能买入。${REVIEW_BY_HAND}`,
 	REQUEST_BUDGET: ({ left }) => `交易所剩余请求次数只有 ${left}，留给卖出用`,
 	MARKET_NOT_ALLOWED: ({ market }) => `${market} 不在允许的市场里`,
 	PRICE_OFF_TICK: ({ price, example }) => `价格 ${price} 不符合最小变动单位，可以用 ${example}`,
@@ -237,24 +239,20 @@ export function describeRefusal({ code, detail, retryAfterMs }: Refusal): string
 
 const FEES = { buy: "手续费从买到的币里扣", sell: "还没减去手续费" } as const;
 
-/** Whether the exchange turned the order down because it does not know the key that signed it. */
-export function isForUnknownKey({ state, reason }: OrderAttempt): boolean {
-	return state === "rejected" && /user or api wallet .* does not exist/i.test(reason ?? "");
-}
-
 /** What a lookup leaves of a rejection: only the state of the order. */
 const FOUND_STATES: Readonly<Record<string, string>> = {
 	rejected: "交易所记录为被拒绝",
 	canceled: "交易所记录为已取消",
 };
 
-/** The refusals that a person will meet are explained; any other is shown in the exchange's words. */
-function describeRejection(order: OrderAttempt): string {
-	const { side, limitPrice, reason } = order;
+/**
+ * The refusals that a person will meet are explained; any other is shown in the exchange's words. An old order is told
+ * with the same words, so they say what was so then, not what is so now.
+ */
+function describeRejection({ side, limitPrice, reason }: OrderAttempt): string {
 	if (!reason) return "被拒绝";
-	if (isForUnknownKey(order)) return APPROVAL_GONE;
-	// Seen on testnet right after a key was deleted too (2026-12-23), before the exchange stops knowing it.
-	if (/must deposit before performing actions/i.test(reason)) return "账户没有入过金，或者这把钥匙刚刚被删除";
+	if (isKeyUnknown(reason)) return "当时交易所上没有这把钥匙的授权";
+	if (isDepositMissing(reason)) return "当时账户没有入过金，或者这把钥匙刚刚被删除";
 	if (!/could not immediately match/i.test(reason)) return FOUND_STATES[reason] ?? reason;
 	const price = formatNumber(limitPrice);
 	return side === "buy" ? `没有人在 ${price} 或更低的价格卖` : `没有人在 ${price} 或更高的价格买`;
@@ -348,7 +346,8 @@ export function describeUnusedKey(agent: string, state: string): string {
 /** What only the status has to add: it cannot see whether a person is approving that key right now. */
 export const MAYBE_BEING_APPROVED = "如果授权窗口还开着，这就是正在等批准的那一把，先不要删除。";
 
-const FILES_ONLY = "以上只是磁盘上的内容：正在运行的执行器如果写不进磁盘，它知道的停止、故障或订单结果这里看不到。";
+const FILES_ONLY =
+	"以上只是磁盘上的内容：正在运行的执行器如果写不进磁盘，它知道的停止、故障或订单结果这里看不到。钥匙在交易所上还有没有效，这里也看不到，启动执行器时会核对。";
 
 /** The command that a person has to run before anything can be bought, if one helps. */
 function describeNextStep(buying: BuyingState, directory: string): string[] {
@@ -371,7 +370,9 @@ export function describeStatus(status: ExecutorStatus, directory: string): strin
 	);
 	for (const order of unresolved) lines.push(`结果不明：${order.requestId} ${describeOrder(order)}`);
 	if (unresolved.length > 0) lines.push(`${SETTLE_BY_HAND}。`);
-	if (status.otherTrades) lines.push(describeOtherTrades(status.otherTrades, status.network));
+	if (status.otherTrades) {
+		lines.push(describeOtherTrades(status.otherTrades, status.network), `${REVIEW_BY_HAND}。`);
+	}
 	if (recent.length > 0) lines.push("最近的订单：");
 	for (const order of recent) lines.push(`  ${formatTime(order.sentAt)} ${order.requestId} ${describeOrder(order)}`);
 	if (status.network === "testnet") lines.push(...describeNextStep(status.buying, directory));

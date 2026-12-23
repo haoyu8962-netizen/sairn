@@ -54,7 +54,7 @@ async function review(executor: Executor, write: Write): Promise<void> {
 		for (const order of unresolved) await settleOrder(executor, prompt, order, write);
 		if (otherTrades) {
 			write(`\n${describeOtherTrades(otherTrades, network)}`);
-			write(SOMEBODY_ELSE);
+			write(`${SOMEBODY_ELSE}删除以后按 Ctrl-C，再运行 authorize 重新授权。`);
 			const answer = await prompt.ask("都是我自己做的，恢复买入，请输入“是”；直接回车以后再说：");
 			if (answer === "是") executor.acceptOtherTrades(otherTrades.time);
 		}
