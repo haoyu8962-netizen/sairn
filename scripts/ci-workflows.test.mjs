@@ -41,6 +41,7 @@ const PULL_REQUEST_WORKFLOWS = [
 	"slider-browser.yml",
 	"account-tables-browser.yml",
 	"claude-code-review.yml",
+	"check.yml",
 ];
 const TERMINAL_VITEST_STEP = "Test every terminal Vitest file";
 const TERMINAL_VITEST_FLAGS = ["--maxWorkers=4", "--shard=expression/2"];
@@ -52,6 +53,7 @@ const WORKFLOW_JOBS = {
 	"account-tables-browser.yml": ["account-tables"],
 	"production-build.yml": ["terminal"],
 	"website-build.yml": ["website"],
+	"check.yml": ["check", "other-workflows"],
 };
 
 function readWorkflow(name) {
@@ -162,6 +164,92 @@ test("cancels superseded runs in pull request workflows and never in the comment
 		assert.equal(workflow.includes("cancel-in-progress: true"), true, `${name} does not cancel superseded runs`);
 	}
 	assert.equal(/^concurrency:/m.test(readWorkflow("claude.yml")), false);
+});
+
+test("runs both required checks on every pull request, unfiltered, and lets neither fail quietly", () => {
+	const workflow = readWorkflow("check.yml");
+	assert.match(
+		workflow,
+		/^on:\n {2}pull_request:\n\n/m,
+		"check.yml starts for every pull request: a path filter would leave the required checks pending",
+	);
+	assert.equal(/^\s+paths(?:-ignore)?:/m.test(workflow), false, "check.yml must not filter by path");
+	for (const key of ["if", "continue-on-error", "needs", "shell"]) {
+		assert.equal(new RegExp(`^\\s*(?:- )?${key}:`, "m").test(workflow), false, `check.yml must not set ${key}`);
+	}
+	const { check, "other-workflows": others } = workflowJobs(workflow);
+	const required = "branch protection on main requires this exact job name; rename both together";
+	assert.equal(jobValue(check, "name"), "Check (scripts/check.sh)", required);
+	assert.equal(jobValue(others, "name"), "Other workflows passed", required);
+	assert.match(check, /^ {10}fetch-depth: 0$/m, "check.sh compares with origin/main and verifies cited commits");
+	assert.match(check, /^ {10}CHECK_REQUIRE_CHART_LIBRARY: "1"$/m, "CI must not skip the chart library steps");
+	assert.equal(/CHECK_(?:BASE|TEST_LIMIT|TIME_LIMIT)/.test(check), false, "CI runs check.sh with its defaults");
+	assert.match(check, /^ {8}run: bash scripts\/check\.sh$/m);
+});
+
+test("the second required check waits for the other workflows and fails when one of them did", () => {
+	const script = readWorkflow("check.yml")
+		.split(/^ {8}run: \|\n/m)
+		.at(-1)
+		.replace(/^ {10}/gm, "");
+	const directory = mkdtempSync(join(tmpdir(), "other-workflows-"));
+	const run = (name, status, conclusion, createdAt = "2026-12-22T10:00:00Z") => ({
+		workflowName: name,
+		status,
+		conclusion,
+		createdAt,
+		url: `https://example.invalid/${name}`,
+	});
+	try {
+		// `gh` answers with the next prepared list and applies the filter the script passes; `sleep` returns at once.
+		writeFileSync(
+			join(directory, "gh"),
+			`#!/bin/bash
+n=$(cat "$ANSWERS/n"); echo $((n + 1)) >"$ANSWERS/n"
+[ -f "$ANSWERS/$n.json" ] || { echo "no answer $n" >&2; exit 1; }
+while [ "$1" != --jq ]; do shift; done
+exec jq -r "$2" "$ANSWERS/$n.json"
+`,
+			{ mode: 0o755 },
+		);
+		writeFileSync(join(directory, "sleep"), "#!/bin/bash\n", { mode: 0o755 });
+		// The last answer is repeated: the job wants to see the same finished list twice.
+		const outcome = (...given) => {
+			const answers = [...given, given.at(-1)];
+			writeFileSync(join(directory, "n"), "0");
+			for (const [index, answer] of answers.entries()) writeFileSync(join(directory, `${index}.json`), JSON.stringify(answer));
+			return spawnSync("bash", ["-e", "-c", script], {
+				encoding: "utf8",
+				timeout: 20_000,
+				env: { ANSWERS: directory, PATH: `${directory}:${process.env.PATH}`, COMMIT: "abc", FIRST_WAIT: "0" },
+			}).status;
+		};
+		const own = run("Check", "in_progress", "");
+		assert.equal(outcome([own]), 0, "a documentation-only change starts no other workflow");
+		assert.equal(outcome([own, run("Terminal Tests", "completed", "success")]), 0);
+		assert.equal(
+			outcome([own, run("Terminal Tests", "in_progress", "")], [own, run("Terminal Tests", "completed", "failure")]),
+			1,
+			"a workflow that fails later still fails the check",
+		);
+		assert.equal(
+			outcome([own, run("Terminal Tests", "queued", "")], [own, run("Terminal Tests", "completed", "success")]),
+			0,
+			"a workflow that has not finished is waited for, not judged",
+		);
+		assert.equal(outcome([run("Terminal Tests", "completed", "success"), run("Static Checks", "completed", "cancelled")]), 1);
+		assert.equal(outcome([own], [own, run("Terminal Tests", "completed", "failure")]), 1, "a run that is registered late still counts");
+		assert.equal(
+			outcome([
+				run("Terminal Tests", "completed", "failure", "2026-12-22T09:00:00Z"),
+				run("Terminal Tests", "completed", "success", "2026-12-22T11:00:00Z"),
+			]),
+			0,
+			"only the latest run of a workflow counts",
+		);
+	} finally {
+		rmSync(directory, { recursive: true, force: true });
+	}
 });
 
 test("builds both pairing states, with the AI trading gates following them, on every run of the production build", () => {

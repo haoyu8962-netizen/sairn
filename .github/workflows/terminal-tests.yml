@@ -18,6 +18,8 @@ on:
       - "scripts/fetch-chart-library.test.mjs"
       - "scripts/inject-shell-preloads.mjs"
       - "scripts/inject-shell-preloads.test.mjs"
+      - "scripts/related-tests.mjs"
+      - "scripts/related-tests.test.mjs"
       - "scripts/collect-inline-script-hashes.mjs"
       - "scripts/collect-inline-script-hashes.test.mjs"
       - "scripts/serve-spa-static.mjs"
@@ -81,6 +83,7 @@ jobs:
           scripts/ci-workflows.test.mjs
           scripts/fetch-chart-library.test.mjs
           scripts/inject-shell-preloads.test.mjs
+          scripts/related-tests.test.mjs
           scripts/collect-inline-script-hashes.test.mjs
           scripts/serve-spa-static.test.mjs
           deploy/resolve-client-asset.test.mjs

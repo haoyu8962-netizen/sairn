@@ -1,0 +1,81 @@
+name: Check
+
+# The two checks every pull request runs, whatever it changes, and the two `main` requires. The
+# other workflows are filtered by path, and GitHub keeps a required check pending when its workflow
+# is skipped, so none of them can be required by name: the second job answers for them (ADR 0069).
+on:
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  check:
+    name: Check (scripts/check.sh)
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      # The whole history: check.sh compares with origin/main, and the work-memory check verifies
+      # the commits that records cite.
+      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
+        with:
+          fetch-depth: 0
+
+      - uses: pnpm/action-setup@b906affcce14559ad1aafd4ab0e942779e9f58b1 # v4.4.0
+
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: 22.15.0
+          cache: pnpm
+
+      - name: Check out the private chart library
+        uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
+        with:
+          repository: ${{ github.repository_owner }}/gatu-chart-library
+          token: ${{ secrets.CHART_LIBRARY_TOKEN }}
+          path: .chart-library-src
+          persist-credentials: false
+
+      - name: Install and verify the chart library
+        run: node scripts/fetch-chart-library.mjs --from .chart-library-src
+
+      - name: Run scripts/check.sh
+        run: bash scripts/check.sh
+        env:
+          CHECK_REQUIRE_CHART_LIBRARY: "1"
+
+  # Fails when a workflow that did start for this commit failed. After re-running a failed
+  # workflow, re-run this job too.
+  other-workflows:
+    name: Other workflows passed
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    permissions:
+      actions: read
+    steps:
+      - name: Wait for the other workflows of this commit
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          COMMIT: ${{ github.event.pull_request.head.sha }}
+          FIRST_WAIT: "120"
+        run: |
+          # A run can be registered late, so the same finished list has to be seen twice in a row.
+          sleep "$FIRST_WAIT"
+          previous=unknown
+          while true; do
+            if runs=$(gh run list --commit "$COMMIT" --event pull_request --limit 100 \
+              --json workflowName,status,conclusion,createdAt,url --jq '
+                map(select(.workflowName != "Check")) | group_by(.workflowName) | map(max_by(.createdAt))
+                | .[] | [(if .status == "completed" then .conclusion else "waiting" end), .workflowName, .url] | @tsv'); then
+              if ! grep -q '^waiting' <<<"$runs" && [ "$runs" = "$previous" ]; then break; fi
+              previous=$runs
+            fi
+            sleep 60
+          done
+          echo "${runs:-No other workflow started for this commit.}"
+          if grep -vE '^(success|skipped|neutral)[[:space:]]' <<<"$runs" | grep -q .; then exit 1; fi

@@ -46,7 +46,7 @@ Apply this workflow to every task that may modify files in a Git repository.
 2. Use a concise Conventional Commit message with a non-empty scope, as required by this repository's commitlint and `.claude/rules/git.md`, for example `fix(terminal): ...`, `test(orderbook): ...`, or `docs(trading): ...`.
 3. Write the message from the actual staged diff, not merely from the user's original request.
 4. Do not amend an existing commit unless the user explicitly asks.
-5. Do not push, force-push, rebase, merge, open a pull request, or deploy unless the user explicitly asks.
+5. Do not push, force-push, rebase, merge, open a pull request, or deploy unless the user explicitly asks. In a cloud session (`CLAUDE_CODE_REMOTE=true`) the task prompt already asks for two of these: pushing the session's own work branch and opening one pull request (AGENTS.md, Operator collaboration).
 6. If Git author identity is missing, do not invent or globally configure one. Report the issue and the exact configuration Git requires.
 
 ## Final response
