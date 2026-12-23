@@ -4,7 +4,7 @@ import { admitOrder, remainingUntil } from "./admission.ts";
 import { ExchangeClock, type LocalClock, momentOf, systemClock } from "./clock.ts";
 import { withDeadline } from "./deadline.ts";
 import type { ExchangePort, PermissionSnapshot } from "./exchange-port.ts";
-import { failureReason, readTextIfPresent } from "./journal/directory.ts";
+import { failureReason, isGone, readTextIfPresent } from "./journal/directory.ts";
 import { type FileOperations, JournalUnavailableError } from "./journal/journal-file.ts";
 import {
 	type Authorization,
@@ -13,7 +13,7 @@ import {
 	type OutcomeRecord,
 	readOutcome,
 } from "./journal/ledger.ts";
-import { isPermitGone, PermitDraft, type PermitState, readPermit, withdrawBuying } from "./journal/permit.ts";
+import { PermitDraft, type PermitState, readPermit, withdrawBuying } from "./journal/permit.ts";
 import type { JournalRecords, SendingRecord, StoppedBy } from "./journal/records.ts";
 import { Store } from "./journal/store.ts";
 import {
@@ -72,8 +72,8 @@ export interface StopAnswer {
 	/** False when a restart could undo the stop: neither the permit's removal nor the stop's record is certain. */
 	isDurable: boolean;
 	/**
-	 * True when this executor cannot tell that buying has stopped: the directory is not its own any more, and the permit
-	 * could not be removed. Another executor may then go on buying at once, without any restart.
+	 * True when this executor cannot tell that buying has stopped: the directory is not its own any more, and a permit is
+	 * there or may be. Another executor may then go on buying at once, without any restart.
 	 */
 	mayOthersBuy: boolean;
 	/** The buy that was handed to the exchange and whose outcome is not known yet: stopping cannot take it back. */
@@ -111,7 +111,7 @@ interface KnownStop {
 	reason: string;
 	/** The permit was removed for certain, which counts as long as none is there again. */
 	isRemoved: boolean;
-	/** The journal took it, which counts as long as the journal is there. */
+	/** The journal took it, or there was no authorization to stop. It counts as long as the journal is there. */
 	isRecorded: boolean;
 }
 
@@ -313,7 +313,7 @@ export class Executor {
 		this.#stopCount += 1;
 		const { ledger, paths } = this.#store;
 		// What an earlier stop has removed for certain and nobody has put back does not need this attempt.
-		let isRemoved = this.#lastStop?.isRemoved === true && this.#store.isOwned && isPermitGone(paths.permit);
+		let isRemoved = this.#lastStop?.isRemoved === true && this.#store.isOwned && isGone(paths.permit);
 		try {
 			// A directory that has taken this one's place has a permit of its own, before or while this one's is removed.
 			if (this.#store.isInPlace()) {
@@ -367,14 +367,14 @@ export class Executor {
 	get #isStopAtRisk(): boolean {
 		const { ledger, paths, isKept, isOwned } = this.#store;
 		const stop = this.#knownStop;
-		if (stop) return !(stop.isRecorded && isKept) && !(stop.isRemoved && isPermitGone(paths.permit));
-		return ledger.authorization !== null && !isOwned && this.#store.isInPlace() && isPermitGone(paths.permit);
+		if (stop) return !(stop.isRecorded && isKept) && !(stop.isRemoved && isGone(paths.permit));
+		return ledger.authorization !== null && !isOwned && this.#store.isInPlace() && isGone(paths.permit);
 	}
 
 	/** Whether another executor may buy in spite of the last stop. */
 	get #mayOthersBuy(): boolean {
 		if (!this.#isStopAtRisk || this.#store.isOwned) return false;
-		return !(this.#store.isInPlace() && isPermitGone(this.#store.paths.permit));
+		return !(this.#store.isInPlace() && isGone(this.#store.paths.permit));
 	}
 
 	/**
@@ -608,8 +608,10 @@ export class Executor {
 		});
 		try {
 			const validUntil = await this.#readApproval(account, agent).finally(() => this.#readPermit());
-			if (!needPermit(() => permit.isInPlace())) this.#stop("outside", "permit-missing");
+			// Another executor may have taken the directory over meanwhile, with a permit of its own.
+			if (this.#store.isOwned && !needPermit(() => permit.isInPlace())) this.#stop("outside", "permit-missing");
 			requireNoStop();
+			this.#store.check();
 			const authorization: Authorization = { account, agent, validUntil };
 			this.#replaceAuthorization(authorization, permit);
 			return { kind: "authorized", authorization, buying: buyingState(this.#buyingFacts()) };

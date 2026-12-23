@@ -24,15 +24,6 @@ export type PermitState =
 	/** It could not be told, nor whether somebody stopped: no buying, and no stop is recorded either. */
 	| "unreadable";
 
-/** Whether no file is there for certain, no matter whose permit it would be. */
-export function isPermitGone(path: string): boolean {
-	try {
-		return lstatSync(path, { throwIfNoEntry: false }) === undefined;
-	} catch {
-		return false;
-	}
-}
-
 /** Whether the permit that the journal asks for is there. */
 export function readPermit(path: string, expected: string | null): PermitState {
 	try {

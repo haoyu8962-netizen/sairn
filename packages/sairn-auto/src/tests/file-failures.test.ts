@@ -838,6 +838,37 @@ describe("what keeps a stop, when another program changes it afterwards", () => 
 		expect(bench.executor.status()).toMatchObject(isCertain);
 	});
 
+	it.each([
+		["the same file", false],
+		["a new file", true],
+	])("a permit that another executor writes while this one authorizes is left alone: %s", async (_, isNew) => {
+		const bench = await startBench();
+		bench.executor.stop("person", "");
+		const { lock, permit } = bench.paths;
+		const readPermissions = bench.exchange.readPermissions.bind(bench.exchange);
+		bench.exchange.readPermissions = (...input) => {
+			fs.rmSync(lock);
+			if (isNew) fs.renameSync(permit, `${permit}.old`);
+			fs.writeFileSync(permit, "another", { mode: 0o600 });
+			return readPermissions(...input);
+		};
+		const detail = { reason: "the lock file was removed or replaced" };
+		expect(await bench.authorize(2)).toEqual({ kind: "refused", refusal: { code: "JOURNAL_UNAVAILABLE", detail } });
+		expect(fs.readFileSync(permit, "utf8")).toBe("another");
+	});
+
+	it("that comes while this one authorizes is told as a stop, also when the journal fails with it", async () => {
+		const bench = await startBench();
+		const readPermissions = bench.exchange.readPermissions.bind(bench.exchange);
+		bench.exchange.readPermissions = (...input) => {
+			hooks.change = (step) => (step === "write" ? fail() : undefined);
+			bench.executor.stop("person", "");
+			return readPermissions(...input);
+		};
+		expect(await bench.authorize(2)).toEqual({ kind: "refused", refusal: { code: "STOPPED", detail: {} } });
+		hooks.change = null;
+	});
+
 	it("a look at the status does not get in the way of the next authorization", async () => {
 		const bench = await startBench();
 		bench.executor.stop("person", "");
@@ -881,6 +912,30 @@ describe("what keeps a stop, when another program changes it afterwards", () => 
 		await bench.executor.close();
 		expect(fs.existsSync(bench.paths.permit)).toBe(true);
 	});
+
+	it.each([false, true])(
+		"a directory that is only moved takes the stop along, opened since: %s",
+		async (isReopened) => {
+			const bench = await startBench();
+			bench.executor.stop("person", "");
+			if (isReopened) await bench.open();
+			const aside = `${bench.directory}.moved`;
+			fs.renameSync(bench.directory, aside);
+			const status = bench.executor.status();
+			expect(status).toMatchObject({ buying: "journal-unavailable", ...isCertain });
+			expect(describeStatus(status).join("\n")).not.toContain("注意");
+			const detail = { reason: "the lock file was removed or replaced" };
+			expect(await bench.sell()).toEqual({ kind: "refused", refusal: { code: "JOURNAL_UNAVAILABLE", detail } });
+			if (isReopened) {
+				hooks.beforeLstat = (path) => (path === bench.paths.root ? fail() : undefined);
+				expect(bench.executor.status()).toMatchObject({ ...isAtRisk, mayOthersBuy: true });
+				hooks.beforeLstat = null;
+			}
+			// Asked for again, a stop has to hold for whoever may use the moved directory by now.
+			expect(bench.executor.stop("person", "")).toMatchObject({ isDurable: false, mayOthersBuy: true });
+			fs.renameSync(aside, bench.directory);
+		},
+	);
 
 	it("a directory that is only moved is no stop when nobody made one", async () => {
 		const bench = await startBench();

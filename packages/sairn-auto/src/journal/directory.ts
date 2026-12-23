@@ -69,6 +69,15 @@ export function prepareDirectory(directory: string): DirectoryPaths {
 	return paths;
 }
 
+/** Whether nothing lies under the path for certain. */
+export function isGone(path: string): boolean {
+	try {
+		return lstatSync(path, { throwIfNoEntry: false }) === undefined;
+	} catch {
+		return false;
+	}
+}
+
 /** Whether the path still names the file or directory that `known` describes. */
 export function isSameFile(path: string, known: Stats): boolean {
 	const current = statSync(path, { throwIfNoEntry: false });

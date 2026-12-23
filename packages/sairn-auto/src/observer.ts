@@ -1,8 +1,14 @@
 import { statSync } from "node:fs";
-import { checkPrivateDirectory, checkPrivateFile, directoryPaths, readTextIfPresent } from "./journal/directory.ts";
+import {
+	checkPrivateDirectory,
+	checkPrivateFile,
+	directoryPaths,
+	isGone,
+	readTextIfPresent,
+} from "./journal/directory.ts";
 import { JournalMissingError, readJournal } from "./journal/journal-file.ts";
 import { Ledger } from "./journal/ledger.ts";
-import { isPermitGone, readPermit, withdrawBuying } from "./journal/permit.ts";
+import { readPermit, withdrawBuying } from "./journal/permit.ts";
 import { readLimits } from "./limits.ts";
 import { describeStatus, type ExecutorStatus } from "./status.ts";
 
@@ -52,6 +58,6 @@ export function stopFromOutside(directory: string): OutsideStop {
 		if (!statSync(root, { throwIfNoEntry: false })) return { kind: "none" };
 		return { kind: withdrawBuying(permit) ? "stopped" : "none" };
 	} catch (error) {
-		return { kind: isPermitGone(permit) ? "at-risk" : "failed", error };
+		return { kind: isGone(permit) ? "at-risk" : "failed", error };
 	}
 }

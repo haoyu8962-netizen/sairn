@@ -4,6 +4,7 @@ import {
 	checkPrivateFile,
 	createMark,
 	type DirectoryPaths,
+	isGone,
 	isSameFile,
 	prepareDirectory,
 	syncParents,
@@ -101,9 +102,12 @@ export class Store {
 		}
 	}
 
-	/** Whether what was recorded lies where the next executor looks, also when that one has taken over by now. */
+	/**
+	 * Whether what was recorded lies where the next executor looks, also when that one has taken over by now. A directory
+	 * that was only moved takes it along: nothing is left under its path that could do without.
+	 */
 	get isKept(): boolean {
-		return this.#writer.isKept;
+		return this.#writer.isKept || isGone(this.paths.root);
 	}
 
 	/** Whether no other executor can use the directory. False also when that cannot be told. */
