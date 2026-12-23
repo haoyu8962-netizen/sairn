@@ -937,6 +937,19 @@ describe("what keeps a stop, when another program changes it afterwards", () => 
 		},
 	);
 
+	it("a directory that is only moved has no permit in it either, when only its removal kept the stop", async () => {
+		const bench = await startBench();
+		hooks.change = (step) => (step === "write" ? fail() : undefined);
+		bench.executor.stop("person", "");
+		hooks.change = null;
+		const aside = `${bench.directory}.moved`;
+		fs.renameSync(bench.directory, aside);
+		expect(bench.executor.status()).toMatchObject({ stop: null, ...isCertain });
+		fs.renameSync(aside, bench.directory);
+		await bench.open();
+		expect(resultOf(await bench.buy())).toBe("STOPPED");
+	});
+
 	it("a directory that is only moved is no stop when nobody made one", async () => {
 		const bench = await startBench();
 		const aside = `${bench.directory}.moved`;
