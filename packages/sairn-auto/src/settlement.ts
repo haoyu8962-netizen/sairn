@@ -2,7 +2,50 @@ import { readBoundedDecimal } from "@sairn/hl-core/decimal";
 import type { FoundOrder, OrderLookup, PlaceAnswer } from "./exchange-port.ts";
 import type { OutcomeRecord } from "./journal/ledger.ts";
 import type { OutcomeSource, SendingRecord } from "./journal/records.ts";
+import { hasShape, isCount, isText, oneOf, orNull, type Shape } from "./shape.ts";
 import { shortLine } from "./short-line.ts";
+
+type ShapesByKind<Answer extends { kind: string }> = {
+	readonly [Kind in Answer["kind"]]: Shape<Extract<Answer, { kind: Kind }>>;
+};
+
+const PLACE_ANSWERS: ShapesByKind<PlaceAnswer> = {
+	filled: { kind: isText, oid: isCount, filledSize: isText, averagePrice: isText },
+	rejected: { kind: isText, reason: isText },
+	"not-sent": { kind: isText, reason: isText },
+	unknown: { kind: isText, reason: isText },
+};
+
+const FOUND_ORDER: Shape<FoundOrder> = {
+	oid: isCount,
+	coin: isText,
+	side: oneOf("buy", "sell"),
+	limitPrice: isText,
+	originalSize: isText,
+	state: oneOf("filled", "rejected", "canceled", "open", "other"),
+	filledSize: orNull(isText),
+	averagePrice: orNull(isText),
+};
+
+const LOOKUPS: ShapesByKind<OrderLookup> = {
+	absent: { kind: isText },
+	found: { kind: isText, order: (value) => hasShape(value, FOUND_ORDER) },
+};
+
+/**
+ * The answer when it is exactly one of those the port may give. A field more, less or of another type makes it null: a
+ * rejection that comes with a fill contradicts itself, and half an answer proves nothing.
+ */
+function readAnswer<Answer extends { kind: string }>(value: unknown, shapes: ShapesByKind<Answer>): Answer | null {
+	const kind = (value as { kind?: unknown } | null)?.kind;
+	if (typeof kind !== "string" || !Object.hasOwn(shapes, kind)) return null;
+	return hasShape(value, shapes[kind as Answer["kind"]]) ? (value as Answer) : null;
+}
+
+/** What the exchange said about an order ID; null when that is not clear. */
+export function readLookup(value: unknown): OrderLookup | null {
+	return readAnswer(value, LOOKUPS);
+}
 
 /** An average price in plain notation when it is no worse than the order's limit; null otherwise. */
 function readFillPrice({ side, limitPrice }: SendingRecord, value: string): string | null {
@@ -36,46 +79,19 @@ function isSameDecimal(left: string, right: string): boolean {
 	return readBoundedDecimal(left)?.eq(right) === true;
 }
 
-/** What each kind of answer may say. More than that contradicts it: a fill that comes with a rejection, for example. */
-const ANSWER_FIELDS: Readonly<Record<PlaceAnswer["kind"], readonly string[]>> = {
-	filled: ["kind", "oid", "filledSize", "averagePrice"],
-	rejected: ["kind", "reason"],
-	"not-sent": ["kind", "reason"],
-	unknown: ["kind", "reason"],
-};
-
-function isContradictory(answer: PlaceAnswer): boolean {
-	const known = Object.hasOwn(ANSWER_FIELDS, answer.kind) ? ANSWER_FIELDS[answer.kind] : [];
-	return Object.entries(answer).some(([field, value]) => !known.includes(field) && (value ?? null) !== null);
-}
-
-/** Whether the exchange said clearly that it has no such order, and nothing else. */
-export function isAbsent(lookup: OrderLookup): boolean {
-	return lookup.kind === "absent" && ((lookup as { order?: unknown }).order ?? null) === null;
-}
-
 /** Reads the answer to the send itself. Anything that cannot be true of this order is an unknown outcome. */
-export function judgeAnswer(order: SendingRecord, answer: PlaceAnswer): OutcomeRecord {
+export function judgeAnswer(order: SendingRecord, value: unknown): OutcomeRecord {
 	const { cloid, attempt } = order;
-	if (isContradictory(answer)) return { type: "unknown", data: { cloid, attempt, reason: "contradictory-answer" } };
-	switch (answer.kind) {
-		case "filled": {
-			const { oid } = answer;
-			const fill = readFill(order, answer);
-			if (!Number.isSafeInteger(oid) || oid < 0 || !fill?.filledSize) {
-				return { type: "unknown", data: { cloid, attempt, reason: "impossible-fill" } };
-			}
-			return { type: "executed", data: { cloid, attempt, by: "response", oid, ...fill } };
-		}
-		case "rejected":
-			return { type: "rejected", data: { cloid, attempt, by: "response", reason: shortLine(answer.reason) } };
-		case "not-sent":
-			return { type: "not-sent", data: { cloid, attempt, reason: shortLine(answer.reason) } };
-		case "unknown":
-			return { type: "unknown", data: { cloid, attempt, reason: shortLine(answer.reason) } };
-		default:
-			return { type: "unknown", data: { cloid, attempt, reason: "unrecognized-answer" } };
+	const answer = readAnswer(value, PLACE_ANSWERS);
+	if (!answer) return { type: "unknown", data: { cloid, attempt, reason: "unreadable-answer" } };
+	if (answer.kind === "filled") {
+		const fill = readFill(order, answer);
+		if (!fill) return { type: "unknown", data: { cloid, attempt, reason: "impossible-fill" } };
+		return { type: "executed", data: { cloid, attempt, by: "response", oid: answer.oid, ...fill } };
 	}
+	const reason = shortLine(answer.reason);
+	if (answer.kind === "rejected") return { type: "rejected", data: { cloid, attempt, by: "response", reason } };
+	return { type: answer.kind, data: { cloid, attempt, reason } };
 }
 
 /** Why an order stays unresolved after it was looked up: `inconclusive` is any answer that does not tell its end. */
@@ -89,7 +105,7 @@ function judgeFound(order: SendingRecord, found: FoundOrder): OutcomeRecord | St
 		found.side === order.side &&
 		isSameDecimal(found.limitPrice, order.limitPrice) &&
 		isSameDecimal(found.originalSize, order.size);
-	if (!isSameOrder || !Number.isSafeInteger(found.oid) || found.oid < 0) return "inconclusive";
+	if (!isSameOrder) return "inconclusive";
 	const { oid, state, filledSize, averagePrice } = found;
 	const rejected: OutcomeRecord = { type: "rejected", data: { cloid, attempt, by, reason: state } };
 	const isEmpty = averagePrice === null && filledSize !== null && isSameDecimal(filledSize, "0");
@@ -106,7 +122,8 @@ function judgeFound(order: SendingRecord, found: FoundOrder): OutcomeRecord | St
  * Reads a later lookup of an order whose outcome is unknown. Only a final state of exactly this order settles it: an
  * order the exchange does not know (`unknownOid`) is not proof that it never executed.
  */
-export function judgeLookup(order: SendingRecord, lookup: OrderLookup): OutcomeRecord | StillUnknown {
-	if (lookup.kind === "found") return judgeFound(order, lookup.order);
-	return isAbsent(lookup) ? "absent" : "inconclusive";
+export function judgeLookup(order: SendingRecord, value: unknown): OutcomeRecord | StillUnknown {
+	const lookup = readLookup(value);
+	if (lookup?.kind === "found") return judgeFound(order, lookup.order);
+	return lookup ? "absent" : "inconclusive";
 }

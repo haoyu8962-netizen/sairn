@@ -13,7 +13,7 @@ import {
 	type OutcomeRecord,
 	readOutcome,
 } from "./journal/ledger.ts";
-import { PermitDraft, readPermit, withdrawBuying } from "./journal/permit.ts";
+import { PermitDraft, type PermitState, readPermit, withdrawBuying } from "./journal/permit.ts";
 import type { SendingRecord, StoppedBy } from "./journal/records.ts";
 import { Store } from "./journal/store.ts";
 import {
@@ -32,9 +32,9 @@ import { findStale, named, type Readings, readForOrder, readPermissions, readTim
 import { type Refusal, RefusedError, refusal, refuse } from "./refusal.ts";
 import { digestOf, type OrderRequest, readOrderRequest } from "./request.ts";
 import { waitUntilSettled } from "./rules/expiry.ts";
-import { isAbsent, judgeAnswer, judgeLookup } from "./settlement.ts";
+import { judgeAnswer, judgeLookup, readLookup } from "./settlement.ts";
 import { shortLine } from "./short-line.ts";
-import { describeStatus, type ExecutorStatus } from "./status.ts";
+import { type BuyingState, buyingState, describeStatus, type ExecutorStatus } from "./status.ts";
 
 export interface ExecutorOptions {
 	directory: string;
@@ -51,7 +51,7 @@ export type OrderAnswer =
 			order: OrderAttempt;
 			/** The request had been sent before; this is what became of it, and nothing was sent now. */
 			isRepeat: boolean;
-			/** False when the disk refused the outcome: it is true all the same, and nothing more will be sent. */
+			/** False when the disk may not hold the outcome: it is true all the same, and nothing more will be sent. */
 			isRecorded: boolean;
 	  };
 
@@ -61,8 +61,8 @@ export type AuthorizeAnswer =
 			kind: "authorized";
 			/** In force from now on, for sells in any case. */
 			authorization: Authorization;
-			/** False when the permit could not be written or buying was stopped meanwhile; the next try needs a new agent. */
-			isBuyingAllowed: boolean;
+			/** Whether it can buy now, as `status` tells it: the permit may have failed, or somebody stopped meanwhile. */
+			buying: BuyingState;
 	  };
 
 export interface StopAnswer {
@@ -129,6 +129,8 @@ export class Executor {
 	#closing: Promise<void> | null = null;
 	/** How often this process was told to stop, so that an authorization notices a stop that came while it waited. */
 	#stopCount = 0;
+	/** The last stop, while the disk has neither let go of the permit nor taken the record: a restart would undo it. */
+	#unsafeStop: { by: StoppedBy; reason: string } | null = null;
 
 	private constructor(options: ExecutorOptions, store: Store) {
 		this.#port = options.port;
@@ -150,7 +152,7 @@ export class Executor {
 			const executor = new Executor(options, store);
 			executor.#readLimits();
 			executor.#markInterrupted();
-			executor.#noticeStop();
+			executor.#readPermit();
 			await Promise.all([executor.#settleUnresolved(), executor.#recheckEnd()]);
 			return executor;
 		} catch (error) {
@@ -164,14 +166,15 @@ export class Executor {
 		return this.#store.repairedBytes;
 	}
 
-	/** A copy that shares nothing with the executor. Fails when `config.json` cannot be used, as opening does. */
+	/**
+	 * A copy that shares nothing with the executor; a stop that it finds is recorded. Fails when `config.json` cannot be
+	 * used, as opening does.
+	 */
 	status(): ExecutorStatus {
-		const { ledger, paths, isUsable: isJournalUsable } = this.#store;
-		const now = this.#exchange.now();
-		const wallNow = this.#local.wallNow();
-		const permit = readPermit(paths.permit, ledger.permit);
+		if (!this.#closing) this.#secureStop();
 		const limits = this.#readLimits();
-		return structuredClone(describeStatus({ ledger, permit, isJournalUsable, limits, now, wallNow }));
+		const facts = this.#buyingFacts();
+		return structuredClone(describeStatus({ ...facts, isStopDurable: this.#unsafeStop === null, limits }));
 	}
 
 	/** Sends an order, or says why not. The same request ID never leads to a second order. */
@@ -215,6 +218,7 @@ export class Executor {
 
 	async #finish(): Promise<void> {
 		await this.#active?.done;
+		this.#secureStop();
 		this.#store.close();
 	}
 
@@ -230,6 +234,7 @@ export class Executor {
 		});
 		this.#active = { requestId, done };
 		try {
+			this.#secureStop();
 			return await run();
 		} finally {
 			this.#active = null;
@@ -239,8 +244,9 @@ export class Executor {
 
 	#refusalOf(error: unknown): Refusal {
 		if (error instanceof RefusedError) return error.refusal;
-		if (error instanceof JournalUnavailableError) return refusal("JOURNAL_UNAVAILABLE", { reason: error.message });
-		throw error;
+		if (!(error instanceof JournalUnavailableError)) throw error;
+		const isStopDurable = String(this.#unsafeStop === null);
+		return refusal("JOURNAL_UNAVAILABLE", { reason: error.message, isStopDurable });
 	}
 
 	/** Read anew every time, so that the limits a person sees in the file are the ones in force. */
@@ -290,25 +296,41 @@ export class Executor {
 			}
 		}
 		const isRecorded = ledger.stop !== null && this.#store.isUsable;
+		const isDurable = isWithdrawn || isRecorded || !ledger.authorization;
+		this.#unsafeStop = isDurable ? null : { by, reason };
 		const buyInFlight = ledger.unresolved.find(({ side }) => side === "buy")?.requestId ?? null;
-		return { isDurable: isWithdrawn || isRecorded, buyInFlight };
+		return { isDurable, buyInFlight };
 	}
 
-	/** A permit that is gone was withdrawn by another process; recording it makes the stop outlive a new file. */
-	#noticeStop(): void {
-		const { ledger, paths } = this.#store;
-		const { authorization, stop } = ledger;
-		if (!authorization || stop || readPermit(paths.permit, ledger.permit) !== "missing") return;
-		this.#stop("outside", "permit-missing");
+	/** Tries again what the disk refused before: it may work again by now, and the next executor must find the stop. */
+	#secureStop(): void {
+		if (this.#unsafeStop) this.#stop(this.#unsafeStop.by, this.#unsafeStop.reason);
 	}
 
-	/** Why nothing may be bought now: `permit` when that cannot be told, which is no stop. A stop it finds is recorded. */
-	#buyingObstacle(): "stopped" | "permit" | null {
-		this.#noticeStop();
+	/**
+	 * What the permit says now, looked at once. One that is gone was withdrawn by another process: whoever finds that
+	 * records it, so that putting the file back does not undo the stop.
+	 */
+	#readPermit(): PermitState {
 		const { ledger, paths } = this.#store;
 		const permit = readPermit(paths.permit, ledger.permit);
-		if (ledger.stop || permit === "missing") return "stopped";
+		const isNews = permit === "missing" && ledger.authorization !== null && ledger.stop === null;
+		if (isNews && this.#store.isUsable) this.#stop("outside", "permit-missing");
+		return permit;
+	}
+
+	/** Why nothing may be bought now: `permit` when that cannot be told, which is no stop. */
+	#buyingObstacle(): "stopped" | "permit" | null {
+		const permit = this.#readPermit();
+		if (this.#store.ledger.stop || permit === "missing") return "stopped";
 		return permit === "unreadable" ? "permit" : null;
+	}
+
+	/** Everything that decides whether buying is possible; the permit first, because it can lead to a record. */
+	#buyingFacts() {
+		const permit = this.#readPermit();
+		const { ledger, isUsable: isJournalUsable } = this.#store;
+		return { ledger, permit, isJournalUsable, now: this.#exchange.now(), wallNow: this.#local.wallNow() };
 	}
 
 	/** Asks the exchange about every order whose outcome is unknown. A failure here changes nothing. */
@@ -330,20 +352,19 @@ export class Executor {
 	 * is read, so that no other failure can hide the answer; only a clear no lets the order go on.
 	 */
 	async #requireNewOrder(requestId: string, account: string, cloid: string): Promise<void> {
-		const lookup = await named("order", () =>
+		const answer = await named("order", () =>
 			withDeadline(this.#local, READ_TIMEOUT_MS, (signal) => this.#port.findOrder(account, cloid, signal)),
 		);
-		if (lookup?.kind === "found") {
-			const { isDurable } = this.#stop("executor", "journal-incomplete");
-			refuse("DUPLICATE_ORDER", { requestId, isDurable: String(isDurable) });
-		}
-		if (!lookup || !isAbsent(lookup)) refuse("DATA_UNAVAILABLE", { source: "order" });
+		const lookup = readLookup(answer) ?? refuse("DATA_UNAVAILABLE", { source: "order" });
+		if (lookup.kind === "absent") return;
+		const { isDurable } = this.#stop("executor", "journal-incomplete");
+		refuse("DUPLICATE_ORDER", { requestId, isStopDurable: String(isDurable) });
 	}
 
 	/**
 	 * What the exchange says about the agent. An earlier end than the authorized one is written down at once, whatever
-	 * becomes of the order, and holds from then on, also for sells, which do not ask for it. When it cannot be written
-	 * down, the next executor will not know it, so buying ends until a person authorizes again.
+	 * becomes of the order, and holds from then on. When it cannot be written down, this executor sends nothing any more
+	 * and the next one will not know it, so buying ends until a person authorizes again.
 	 */
 	async #readPermissions(authorization: Authorization, timeoutMs: number): Promise<PermissionSnapshot> {
 		const permissions = await named("permissions", () =>
@@ -361,7 +382,10 @@ export class Executor {
 		return permissions;
 	}
 
-	/** An earlier executor may have learned of an earlier end and not have been able to write it down. */
+	/**
+	 * Asks whether the authorization ends earlier by now, for whoever does not depend on the answer: an executor that
+	 * opens, because the one before may not have been able to write it down, and a sell, which nothing may hold up.
+	 */
 	async #recheckEnd(): Promise<void> {
 		const { authorization } = this.#store.ledger;
 		if (authorization) await this.#readPermissions(authorization, SETTLE_TIMEOUT_MS).catch(() => undefined);
@@ -389,6 +413,7 @@ export class Executor {
 		await this.#requireNewOrder(requestId, account, cloid);
 		const attempt = (known?.attempt ?? 0) + 1;
 		const permissions = request.side === "buy" ? await this.#readPermissions(authorization, READ_TIMEOUT_MS) : null;
+		if (request.side === "sell") await this.#recheckEnd();
 		const context = { port: this.#port, local: this.#local, exchange: this.#exchange, account };
 		const quote = await named("exchange", () => readForOrder(context, request));
 		const readings: Readings = { ...quote, beganAt, permissions };
@@ -490,17 +515,17 @@ export class Executor {
 		const { ledger, paths } = this.#store;
 		if (ledger.authorization && ledger.authorization.account !== account) refuse("ACCOUNT_MISMATCH");
 		if (ledger.wasAgentUsed(agent)) refuse("AGENT_REUSED");
-		this.#noticeStop();
+		this.#readPermit();
 		const isInForce = ledger.authorization !== null && ledger.stop === null;
 		const permit = needPermit(() => new PermitDraft(paths.permit, isInForce));
 		try {
 			const stopsBefore = this.#stopCount;
-			const validUntil = await this.#readApproval(account, agent).finally(() => this.#noticeStop());
-			if (this.#stopCount !== stopsBefore || !needPermit(() => permit.isInPlace())) refuse("STOPPED");
+			const validUntil = await this.#readApproval(account, agent).finally(() => this.#readPermit());
+			if (!needPermit(() => permit.isInPlace())) this.#stop("outside", "permit-missing");
+			if (this.#stopCount !== stopsBefore) refuse("STOPPED");
 			const authorization: Authorization = { account, agent, validUntil };
-			const isPermitted = this.#replaceAuthorization(authorization, permit);
-			const isBuyingAllowed = this.#buyingObstacle() !== "stopped" && isPermitted;
-			return { kind: "authorized", authorization, isBuyingAllowed };
+			this.#replaceAuthorization(authorization, permit);
+			return { kind: "authorized", authorization, buying: buyingState(this.#buyingFacts()) };
 		} finally {
 			permit.close();
 		}
@@ -508,9 +533,9 @@ export class Executor {
 
 	/**
 	 * The permit is written last, so that buying never begins with an authorization that was not recorded for certain.
-	 * False when it could not be written.
+	 * When it cannot be written, the authorization is in force without buying.
 	 */
-	#replaceAuthorization(authorization: Authorization, draft: PermitDraft): boolean {
+	#replaceAuthorization(authorization: Authorization, draft: PermitDraft): void {
 		const { ledger } = this.#store;
 		const permit = randomUUID();
 		needPermit(() => draft.clear());
@@ -518,10 +543,8 @@ export class Executor {
 		this.#store.record("authorized", { ...authorization, permit });
 		try {
 			draft.complete(permit);
-			return true;
 		} catch (error) {
 			this.#stop("executor", `permit-not-written: ${failureReason(error)}`);
-			return false;
 		}
 	}
 

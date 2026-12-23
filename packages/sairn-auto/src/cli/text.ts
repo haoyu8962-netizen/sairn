@@ -39,10 +39,10 @@ const SIDES = { buy: "买入", sell: "卖出" } as const;
 const NOT_SENT_REASONS: Readonly<Record<string, string>> = {
 	stopped: "准备过程中收到了停止",
 	permit: "读不到买入许可文件",
-	journal: "账本刚被移走、替换或改动",
+	journal: "账本读不到，或者刚被移走、替换或改动",
 	clock: "时间校准失效",
 	"too-late": "准备太久，订单快要过期",
-	stale: "行情或授权状态已经过时",
+	stale: "向交易所问到的内容已经过时",
 	expired: "授权已到期，或剩余不到 24 小时不能再买入",
 };
 
@@ -73,6 +73,13 @@ const DATA_SOURCES: Readonly<Record<string, string>> = {
 	account: "账户余额",
 };
 
+const STOP_AT_RISK = "这次停止没能写进磁盘，重启后可能失效，请到 Hyperliquid 网页的 API 页面删除这把钥匙";
+
+/** What to add when a stop could be undone by a restart. */
+function stopWarning(isStopDurable: string): string {
+	return isStopDurable === "true" ? "" : `。${STOP_AT_RISK}`;
+}
+
 const PRIVATE_RULE = "必须是你自己的、别人不能读写的普通文件或目录：文件 chmod 600，目录 chmod 700";
 
 type Describe = (detail: Readonly<Record<string, string>>) => string;
@@ -83,15 +90,15 @@ const REFUSALS: Readonly<Record<RefusalCode, Describe>> = {
 	CLOSED: () => "执行器正在关闭",
 	BUSY: () => "正在处理另一笔请求，一次只处理一笔",
 	IN_PROGRESS: () => "同一笔请求正在处理中",
-	JOURNAL_UNAVAILABLE: ({ reason }) =>
-		`账本写不进去，什么都不会再发出；刚才这一步有没有记下，要重启后看状态（${reason}）`,
+	JOURNAL_UNAVAILABLE: ({ reason, isStopDurable }) =>
+		`账本写不进去，什么都不会再发出；刚才这一步有没有记下，要重启后看状态（${reason}）${stopWarning(isStopDurable)}`,
 	LIMITS_UNREADABLE: ({ reason }) =>
 		`config.json 里的限额设置读不出来，不能买入（${reason === "UNSAFE_PATH" ? PRIVATE_RULE : reason}）`,
 	NOT_AUTHORIZED: ({ reason }) => NOT_AUTHORIZED_REASONS[reason],
 	AUTH_EXPIRED: () => "授权已经到期，不再发出任何订单",
 	AUTH_EXPIRING: () => "授权剩余不到 24 小时，只能卖出，不能买入",
 	STOPPED: () => "已经停止买入，需要由人重新授权",
-	PERMIT_UNREADABLE: () => "读不到买入许可文件，现在不能买入；没有人停止过",
+	PERMIT_UNREADABLE: () => "读不到买入许可文件，现在不能买入，也没法确认有没有人停止过",
 	PENDING_UNKNOWN: ({ side, requestId }) =>
 		side === "sell"
 			? `这个市场上一笔卖出 ${requestId} 的结果还不清楚，先等它不可能再成交`
@@ -113,10 +120,10 @@ const REFUSALS: Readonly<Record<RefusalCode, Describe>> = {
 		rule === "interval" ? "两次买入之间至少隔 5 秒" : `24 小时内的买入次数已到上限 ${limit} 次`,
 	INSUFFICIENT_BALANCE: ({ needed, available }) =>
 		`余额不够：需要 ${formatNumber(needed)}，可用 ${formatNumber(available)}`,
-	DUPLICATE_ORDER: ({ requestId, isDurable }) =>
-		`交易所上已经有编号 ${requestId} 的订单，但账本里没有它发出过的记录；账本不完整，已停止买入${isDurable === "true" ? "" : "。磁盘写不进去，这次停止重启后可能失效，请到网页删除钥匙"}`,
+	DUPLICATE_ORDER: ({ requestId, isStopDurable }) =>
+		`交易所上已经有编号 ${requestId} 的订单，但账本里没有它发出过的记录；账本不完整，已停止买入${stopWarning(isStopDurable)}`,
 	NOT_SENT: ({ reason, isRecorded }) =>
-		`没有发出：${notSentReason(reason)}${isRecorded === "true" ? "" : "。这一点没能记进账本，重启后会显示为结果不明"}`,
+		`没有发出：${notSentReason(reason)}${isRecorded === "true" ? "" : "。没法确认这一点已经记进账本；重启后先看状态，这一笔可能显示为结果不明"}`,
 	CANNOT_SETTLE: ({ reason }) => CANNOT_SETTLE_REASONS[reason],
 	AGENT_REUSED: () => "这把钥匙以前用过，请在网页上生成新的",
 	ACCOUNT_MISMATCH: () => "账户和之前授权的不是同一个",
@@ -192,6 +199,7 @@ export function describeStatus(status: ExecutorStatus): string[] {
 	const { authorization, stop, usage, limits, unresolved, recent } = status;
 	const lines = [`网络：${status.network === "mainnet" ? "主网" : "测试网"}`, `状态：${BUYING[status.buying]}`];
 	if (stop) lines.push(`停止：${formatTime(stop.at)} ${STOPPED_BY[stop.by]}`);
+	if (!status.isStopDurable) lines.push(`注意：${STOP_AT_RISK}。`);
 	if (authorization) lines.push(`授权到期：${formatTime(authorization.validUntil)}`);
 	const estimate = usage.isEstimate ? "；按本机时间估算，买入前会用交易所时间再核对" : "";
 	lines.push(

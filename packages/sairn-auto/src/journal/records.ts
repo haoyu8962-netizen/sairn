@@ -1,5 +1,6 @@
 import type { DraftNetwork } from "@sairn/hl-core/market-ids";
 import type { OrderSide } from "@sairn/hl-core/rounding";
+import { type Check, hasShape, isCount, isText, matches, oneOf, orNull, type Shape } from "../shape.ts";
 
 export const JOURNAL_FORMAT = 1;
 
@@ -57,73 +58,52 @@ export interface JournalRecords {
 export type RecordType = keyof JournalRecords;
 export type AnyRecord = { [Type in RecordType]: { type: Type; data: JournalRecords[Type] } }[RecordType];
 
-type Check = (value: unknown) => boolean;
-
-const text: Check = (value) => typeof value === "string";
-const count: Check = (value) => typeof value === "number" && Number.isSafeInteger(value) && value >= 0;
-const oneOf =
-	(...allowed: readonly string[]): Check =>
-	(value) =>
-		typeof value === "string" && allowed.includes(value);
-const matches =
-	(pattern: RegExp): Check =>
-	(value) =>
-		typeof value === "string" && pattern.test(value);
 /** A positive decimal as this program writes it: plain, without an exponent, a sign or a needless zero. */
 const positiveAmount = matches(/^(?!0$)(?:0|[1-9]\d*)(?:\.\d*[1-9])?$/);
-const orNull =
-	(check: Check): Check =>
-	(value) =>
-		value === null || check(value);
-
 const address = matches(/^0x[0-9a-f]{40}$/);
 const cloid = matches(/^0x53410200[0-9a-f]{24}$/);
-const attempt: Check = (value) => count(value) && value !== 0;
+const attempt: Check = (value) => isCount(value) && value !== 0;
 const source = oneOf("response", "lookup", "person");
 
-const SHAPES: { [Type in RecordType]: { [Field in keyof JournalRecords[Type]]-?: Check } } = {
-	genesis: { format: count, network: oneOf("mainnet", "testnet") },
-	authorized: { account: address, agent: address, validUntil: count, permit: matches(/^[0-9a-f-]{36}$/) },
-	shortened: { validUntil: count },
-	stopped: { by: oneOf("ai", "person", "executor", "outside"), reason: text },
+const SHAPES: { [Type in RecordType]: Shape<JournalRecords[Type]> } = {
+	genesis: { format: isCount, network: oneOf("mainnet", "testnet") },
+	authorized: { account: address, agent: address, validUntil: isCount, permit: matches(/^[0-9a-f-]{36}$/) },
+	shortened: { validUntil: isCount },
+	stopped: { by: oneOf("ai", "person", "executor", "outside"), reason: isText },
 	sending: {
-		requestId: text,
+		requestId: isText,
 		digest: matches(/^[0-9a-f]{64}$/),
 		cloid,
 		attempt,
-		market: text,
-		assetId: count,
-		coin: text,
-		sizeDecimals: count,
+		market: isText,
+		assetId: isCount,
+		coin: isText,
+		sizeDecimals: isCount,
 		side: oneOf("buy", "sell"),
 		size: positiveAmount,
 		limitPrice: positiveAmount,
 		notional: positiveAmount,
 		mark: positiveAmount,
 		book: positiveAmount,
-		sentAt: count,
-		expiresAfter: count,
+		sentAt: isCount,
+		expiresAfter: isCount,
 	},
-	"not-sent": { cloid, attempt, reason: text },
+	"not-sent": { cloid, attempt, reason: isText },
 	executed: {
 		cloid,
 		attempt,
 		by: source,
-		oid: orNull(count),
+		oid: orNull(isCount),
 		filledSize: orNull(positiveAmount),
 		averagePrice: orNull(positiveAmount),
 	},
-	rejected: { cloid, attempt, by: source, reason: text },
-	unknown: { cloid, attempt, reason: text },
-	"not-executed": { cloid, attempt, by: oneOf("person"), reason: text },
+	rejected: { cloid, attempt, by: source, reason: isText },
+	unknown: { cloid, attempt, reason: isText },
+	"not-executed": { cloid, attempt, by: oneOf("person"), reason: isText },
 };
 
 /** Reads a record as this version writes it; null for a type, a field or a value it does not know. */
 export function readRecord(type: string, data: unknown): AnyRecord | null {
-	if (!Object.hasOwn(SHAPES, type) || typeof data !== "object" || data === null) return null;
-	const shape = SHAPES[type as RecordType] as Record<string, Check>;
-	const fields = data as Record<string, unknown>;
-	const isComplete = Object.keys(shape).every((field) => Object.hasOwn(fields, field) && shape[field](fields[field]));
-	const isKnown = Object.keys(fields).every((field) => Object.hasOwn(shape, field));
-	return isComplete && isKnown ? ({ type, data } as AnyRecord) : null;
+	if (!Object.hasOwn(SHAPES, type) || !hasShape(data, SHAPES[type as RecordType])) return null;
+	return { type, data } as AnyRecord;
 }

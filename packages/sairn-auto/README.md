@@ -20,13 +20,13 @@ Node 22.15 or later runs the TypeScript directly (`--experimental-strip-types`),
 
 1. Read the request strictly. One write runs at a time; a second one is `BUSY` or `IN_PROGRESS`.
 2. Compare the request ID with the journal: the same ID with other contents is `REQUEST_ID_REUSED`. Look up every unresolved order, with a two-second limit. A request that was sent before then returns its recorded order.
-3. For a buy, refuse when buying is stopped.
-4. Ask the exchange whether it already has an order with this request's ID. Only a clear no goes on. A yes means that the journal is incomplete: buying stops and the answer is `DUPLICATE_ORDER`.
-5. For a buy, read the permissions; an earlier end of the authorization is written down at once, and when that fails, buying is stopped. Then read the exchange's time, market list, book and balances. One missing answer refuses the order.
+3. For a buy, refuse when buying is stopped. The permit is looked at once, and whoever finds it gone writes the stop to the journal.
+4. Ask the exchange whether it already has an order with this request's ID. Only a clear no goes on: a no that also names an order or a fill is none, and refuses the order. A yes means that the journal is incomplete: buying stops and the answer is `DUPLICATE_ORDER`.
+5. Read the permissions; an earlier end of the authorization is written down at once, and when that fails, buying is stopped. A buy needs the answer. A sell waits for it at most two seconds and goes on without one. Then read the exchange's time, market list, book and balances. One missing answer refuses the order.
 6. Judge every rule once, on that one set of readings (`admission.ts`, `rules/`). For a buy, `config.json` is read again here.
 7. Write `sending` to the journal and flush it to the disk. If that fails, nothing is sent.
 8. Check the journal, the stop, the clock, the authorization's end and the age of everything that was read again, at most 20 seconds since the first question for buys and sells alike, then hand the order to the exchange once.
-9. Record the outcome. An answer that is missing, late, impossible for this order or at odds with itself is `unknown`. An answer that came in time stands, however old the readings are by then.
+9. Record the outcome. An answer counts only when it has exactly the fields of its kind, each of the right type (`settlement.ts`); any other, and one that is missing, late or impossible for this order, is `unknown`. An answer that came in time stands, however old the readings are by then.
 
 An `unknown` order holds back every buy until a lookup finds its final state or a person settles it. That the exchange does not know the order is not a final state. A person can settle it only once its deadline is 5 seconds past on both clocks and the exchange, asked after that, still has no final state to report; as not executed only when the exchange then says clearly that it has no such order. Nothing is ever sent a second time by itself.
 
@@ -53,15 +53,17 @@ Order type is always immediate-or-cancel at a limit price. A buy counts with its
 
 Two clocks decide: the exchange's and this computer's. An authorization has ended when either says so. A buy leaves the 24-hour window, and an unknown order can be settled by a person, only when both have passed the moment that the order's deadline sets, this computer's later by as much as it was ahead when the order was written down. So one clock that is wrong, corrected or jumps frees nothing early; a computer clock that is behind or is set back keeps the usage for longer by as much. The 5 seconds between buys and the wait before the next sell leave out a computer clock that was set back since, because it would hold up trading for as long. The exchange's own time is not left out before the next sell: until the deadline it was given, the exchange may still accept the first one. `status` falls back to this computer's time while the exchange's is not known, and then calls the usage an estimate.
 
-The authorization's end is the earliest one the exchange has listed since. An earlier end is written to the journal as soon as a buy is told of it, whatever becomes of that buy, and holds from then on, for sells too, even if the answer was wrong; only a new authorization moves it. An executor that opens asks for it too, for at most two seconds.
+The authorization's end is the earliest one that the journal holds or that this executor was told. The exchange is asked when an executor opens, and before every buy and every sell. An earlier end is written to the journal as soon as it is heard, whatever becomes of the order, and holds from then on, for buys and sells, even if the answer was wrong; only a new authorization moves it. Opening and selling wait for the answer at most two seconds: without one, the end that is known so far decides.
 
-`authorize` answers two things: the authorization, which is in force for sells in any case, and `isBuyingAllowed`, false when the permit could not be written or somebody stopped meanwhile.
+`authorize` answers two things: the authorization, which is in force for sells in any case, and `buying`, the same word that `status` gives for it. It is not `allowed` when, for example, the permit could not be written, somebody stopped meanwhile, an outcome is unknown or less than 24 hours are left.
+
+A stop holds at once in the executor that was told. It outlives that executor when the permit was removed for certain or the stop was written down; `isStopDurable` is false in `status` and in the refusals while a disk took neither. The executor tries again with every later call, every look at the status and when it closes. When it ends before the disk works again, the next one may buy. Whoever is told `false` revokes the key on the web page.
 
 What nobody can notice from here:
 
 - A wrong answer that is possible is believed: a smaller fill, a lower price, a time that is off while this computer's clock is off as well. Two different faults, one of each clock, can free the 24-hour window early.
 - While the exchange's clock stays far ahead, a second sell on a market can be sent before the first one's deadline.
-- When an earlier end could not be written down and the exchange does not answer on the next start, or takes it back, sells go on until the end that is recorded. Buying has ended by then.
+- When an earlier end could not be written down and this executor has ended, the next one knows it only from the exchange. While the exchange does not answer, or has taken it back, sells go on until the end that is recorded. Buying has ended by then, unless the disk did not take the stop either.
 - An exchange time that was ahead when a sell was sent whose outcome is unknown closes that market for the next sell until that late deadline. Whoever has to get out sooner sells on the exchange's own page.
 
 These limits are a brake for honest mistakes, not the last line of defence. A program running as the same user can read the key, edit the journal and trade without this executor; what it can lose is what the user put into the separate account.
@@ -72,7 +74,7 @@ One directory per network, `~/.sairn-auto/<network>`, mode `0700`, refused when 
 
 | File | Content |
 | --- | --- |
-| `journal.jsonl` | One line per event with its number and the hash of its content, only appended, flushed to the disk before the next step. A last line that was not written completely is removed on opening; a changed, moved or missing line in between refuses to start |
+| `journal.jsonl` | One line per event with its number and the hash of its content, only appended, flushed to the disk before the next step. On opening, a last line that is complete except for its newline is kept and gets one, and one that was not written completely is removed (`journal/rest.ts`). Everything else that is not a line in its place refuses to start: a changed, moved or missing line, and an end that one interrupted write cannot leave behind |
 | `journal-created` | Empty. With it, a missing `journal.jsonl` was lost and nothing starts; without it, the directory was never used |
 | `buying-allowed` | A random text that belongs to one authorization and is in the journal too; buying needs both to agree. `stop` deletes it, which needs no free disk space and works from another process |
 | `lock.sqlite` | Locked by the running executor; the operating system releases it when the process ends |
@@ -82,7 +84,7 @@ What the files cannot tell:
 
 - Complete lines missing at the end, a line from another journal with the same number, or an older copy of the whole directory look like a valid journal. What the missing buys cost is then forgotten, and an old copy brings its permit back.
 - A journal is created only in a directory that was never used. Deleting `journal-created` together with the journal starts anew, like deleting the directory.
-- A stop from another process deletes the permit. The executor records it when it next looks: when it starts, before a buy (the last look before sending included) and while it authorizes. Until then, putting the file back undoes the stop.
+- A stop from another process deletes the permit. The executor records it when it next looks: when it starts, before a buy (the last look before sending included), while it authorizes and when it is asked for its status. Until then, putting the file back undoes the stop.
 - Before it touches the permit, an executor makes sure that its directory is still the one it opened. When another one takes its place between that look and the next step, the permit in there is deleted or emptied, which stops buying there. Its journal is never written over, and its permit never allows buying here.
 
 The journal contains the account's address and every order. It must not be shared or committed.
@@ -94,7 +96,8 @@ The journal contains the account's address and every order. It must not be share
 | `src/executor.ts` | The sequence above, `authorize`, `stop`, `settleByHand`, `status`, `close` |
 | `src/admission.ts`, `src/rules/` | Pure rules: authorization, account, price, size, limits, usage |
 | `src/settlement.ts` | What an answer or a lookup proves about an order |
-| `src/journal/` | Directory, lock, journal file, record shapes, ledger replay, permit |
+| `src/shape.ts` | Checks that a value has exactly the fields of a type; for records and for the exchange's answers |
+| `src/journal/` | Directory, lock, journal file, its unfinished end (`rest.ts`), record shapes, ledger replay, permit |
 | `src/exchange-port.ts` | The only way out: the seven calls a real adapter will implement |
 | `src/observer.ts` | What another process may do: read the status and stop |
 | `src/testing/` | The simulated exchange and a manual clock, used by the demo and the tests |

@@ -161,6 +161,28 @@ describe("one request ID is one order", () => {
 		expect(other.executor.status().buying).toBe("stopped");
 	});
 
+	it("does not send an order twice because the exchange denies it and describes its fill in one answer", async () => {
+		const bench = await startBench();
+		const { placeSpotIoc, findOrder } = bench.exchange;
+		let fill = {};
+		bench.exchange.placeSpotIoc = async (...input) => {
+			fill = await placeSpotIoc.apply(bench.exchange, input);
+			return { kind: "not-sent", reason: "no connection" };
+		};
+		expect(resultOf(await bench.buy("100", { requestId: "x" }))).toBe("NOT_SENT");
+		bench.exchange.placeSpotIoc = placeSpotIoc;
+		for (const answer of [{ ...fill, kind: "absent" }, { kind: "absent", order: null }, { kind: "found" }]) {
+			bench.exchange.findOrder = async () => answer as never;
+			expect(await bench.buy("100", { requestId: "x" })).toMatchObject({
+				refusal: { code: "DATA_UNAVAILABLE", detail: { source: "order" } },
+			});
+		}
+		expect(bench.exchange.orders).toHaveLength(1);
+		expect(bench.executor.status().buying).toBe("allowed");
+		bench.exchange.findOrder = findOrder;
+		expect(resultOf(await bench.buy("100", { requestId: "x" }))).toBe("DUPLICATE_ORDER");
+	});
+
 	it("sends nothing on an answer that is not a clear no", async () => {
 		const bench = await startBench();
 		for (const answer of [{}, { kind: "unknown" }, { kind: "absent", order: {} }, null]) {
@@ -489,6 +511,30 @@ describe("the authorization's end", () => {
 		expect(resultOf(await bench.sell())).toBe("AUTH_EXPIRED");
 	});
 
+	it("comes forward also when only a sell is told so, which goes on without an answer", async () => {
+		const bench = await startBench();
+		bench.exchange.readFaults.set("permissions", "fails");
+		expect(resultOf(await bench.sell())).toBe("executed");
+		bench.exchange.readFaults.clear();
+		const validUntil = bench.exchange.now() + HOUR;
+		bench.exchange.permissions.agentValidUntil = validUntil;
+		expect(resultOf(await bench.sell())).toBe("executed");
+		expect(bench.executor.status()).toMatchObject({ buying: "expiring", authorization: { validUntil } });
+		bench.exchange.permissions.agentValidUntil = bench.exchange.now() - 1;
+		expect(resultOf(await bench.sell())).toBe("AUTH_EXPIRED");
+		bench.exchange.permissions.agentValidUntil = null;
+		expect(resultOf(await bench.sell())).toBe("AUTH_EXPIRED");
+		expect(bench.exchange.orders).toHaveLength(2);
+	});
+
+	it("ends selling here when a sell is told of an earlier one that cannot be recorded", async () => {
+		const bench = await startBench();
+		await bench.open({ fileOperations: { write: () => 0, sync: () => undefined } });
+		bench.exchange.permissions.agentValidUntil = bench.exchange.now() + HOUR;
+		expect(resultOf(await bench.sell())).toBe("JOURNAL_UNAVAILABLE");
+		expect(bench.exchange.orders).toHaveLength(0);
+	});
+
 	it.each([0, -10, 10])("is checked again before signing, by the earlier end, exchange %i s ahead", async (ahead) => {
 		const bench = new Bench();
 		bench.exchange.timeOffset = ahead * SECOND;
@@ -567,14 +613,17 @@ describe("the authorization's end", () => {
 		expect(resultOf(await bench.sell())).toBe("executed");
 	});
 
-	it("is waited for no longer than two seconds when an executor opens", async () => {
+	it("is waited for no longer than two seconds when an executor opens and when it sells", async () => {
 		const bench = await startBench();
 		bench.exchange.readFaults.set("permissions", "silent");
 		const opening = bench.open();
 		for (let turn = 0; turn < 5; turn += 1) await new Promise((resolve) => setImmediate(resolve));
 		bench.clock.advance(2 * SECOND);
 		await opening;
-		expect(resultOf(await bench.sell())).toBe("executed");
+		const selling = bench.sell();
+		for (let turn = 0; turn < 5; turn += 1) await new Promise((resolve) => setImmediate(resolve));
+		bench.clock.advance(2 * SECOND);
+		expect(resultOf(await selling)).toBe("executed");
 	});
 
 	it.each([Number.NaN, undefined, -1, 0, 1.5, "1"])("is not taken from an answer like %s", async (value) => {

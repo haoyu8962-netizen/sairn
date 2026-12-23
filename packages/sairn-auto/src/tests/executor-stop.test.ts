@@ -30,6 +30,12 @@ import {
 const isRoot = process.getuid?.() === 0;
 
 describe("stopping", () => {
+	it("needs no reason", async () => {
+		const bench = await startBench();
+		expect(bench.executor.stop("ai", undefined as never)).toMatchObject({ isDurable: true });
+		expect(bench.executor.status()).toMatchObject({ buying: "stopped", stop: { reason: "unspecified" } });
+	});
+
 	it("ends buying, not selling, and survives a restart", async () => {
 		const bench = await startBench();
 		expect(bench.executor.stop("ai", "enough")).toEqual({ isDurable: true, buyInFlight: null });
@@ -154,6 +160,15 @@ describe("stopping", () => {
 		bench.putPermitBack();
 		expect(resultOf(await bench.buy())).toBe("STOPPED");
 		expect(bench.exchange.orders).toHaveLength(0);
+	});
+
+	it("is recorded also when only the status is asked, and putting the file back changes nothing", async () => {
+		const bench = await startBench();
+		stopFromOutside(bench.directory);
+		expect(bench.executor.status()).toMatchObject({ buying: "stopped", stop: { by: "outside" } });
+		bench.putPermitBack();
+		expect(bench.executor.status().buying).toBe("stopped");
+		expect(resultOf(await bench.buy())).toBe("STOPPED");
 	});
 
 	it("works while no executor runs, and the next one records it when it opens", async () => {
@@ -341,6 +356,15 @@ describe("stopping", () => {
 });
 
 describe("a closed executor", () => {
+	it("leaves the directory to the next one, whatever it is asked", async () => {
+		const bench = await startBench();
+		const closed = bench.executor;
+		await bench.open();
+		await bench.authorize(2);
+		expect(closed.status().buying).toBe("journal-unavailable");
+		expect(bench.executor.status()).toMatchObject({ buying: "allowed", stop: null });
+	});
+
 	it.skipIf(isRoot)("does not claim a stop from what it remembers", async () => {
 		const bench = await startBench();
 		const old = bench.executor;
@@ -404,9 +428,42 @@ describe("authorizing", () => {
 		expect(await bench.authorize(1, 7 * DAY)).toEqual({
 			kind: "authorized",
 			authorization: { account: ACCOUNT, agent: agent(1), validUntil: bench.exchange.now() + 7 * DAY },
-			isBuyingAllowed: true,
+			buying: "allowed",
 		});
 		expect(bench.executor.status()).toMatchObject({ buying: "allowed", shouldRevoke: false });
+	});
+
+	it("says what can be done under it, as the status does, now and after a restart", async () => {
+		for (const [validFor, isUnknown, buying] of [
+			[30 * DAY, false, "allowed"],
+			[30 * DAY, true, "waiting-for-outcome"],
+			[HOUR, false, "expiring"],
+			[HOUR, true, "expiring"],
+		] as const) {
+			const bench = await startBench();
+			if (isUnknown) {
+				bench.exchange.placeFault = "request-lost";
+				await bench.buy();
+			}
+			expect(await bench.authorize(2, validFor)).toMatchObject({ kind: "authorized", buying });
+			expect(bench.executor.status().buying).toBe(buying);
+			await bench.open();
+			expect(bench.executor.status().buying).toBe(buying);
+		}
+	});
+
+	it("is refused for good after a stop that somebody undid while the exchange was asked", async () => {
+		const bench = await startBench();
+		const { readPermissions } = bench.exchange;
+		bench.exchange.readPermissions = async (...input) => {
+			stopFromOutside(bench.directory);
+			bench.putPermitBack();
+			return readPermissions.apply(bench.exchange, input);
+		};
+		expect(await bench.authorize(2)).toMatchObject({ refusal: { code: "STOPPED" } });
+		expect(bench.executor.status()).toMatchObject({ buying: "stopped", stop: { by: "outside" } });
+		bench.putPermitBack();
+		expect(resultOf(await bench.buy())).toBe("STOPPED");
 	});
 
 	it("is the only way back after a stop, and needs an agent that was never used", async () => {
@@ -549,7 +606,7 @@ describe("authorizing", () => {
 			},
 			port: operations,
 		});
-		expect(await bench.authorize(2)).toMatchObject({ kind: "authorized", isBuyingAllowed: false });
+		expect(await bench.authorize(2)).toMatchObject({ kind: "authorized", buying: "stopped" });
 		expect(bench.executor.status()).toMatchObject({ buying: "stopped", stop: { by: "outside" } });
 		expect(resultOf(await bench.buy())).toBe("STOPPED");
 		expect(resultOf(await bench.sell())).toBe("executed");

@@ -35,8 +35,8 @@ function openWriter(change: Partial<OpenJournalOptions> = {}) {
 	return { journal, writer };
 }
 
-function line(entry: object): string {
-	const text = JSON.stringify(entry);
+function line({ seq, ...rest }: { seq: number; [field: string]: unknown }): string {
+	const text = JSON.stringify({ ...rest, seq });
 	return `{"hash":"${createHash("sha256").update(text).digest("hex")}","entry":${text}}\n`;
 }
 
@@ -64,11 +64,14 @@ describe("the journal file", () => {
 		const good = line({ seq: 1, at: 5, ...FIRST }) + line({ seq: 2, at: 6, type: "x", data: {} });
 		const decode = (text: string) => decodeJournal(Buffer.from(text));
 		expect(decode(good)).toMatchObject({ tornBytes: 0, length: Buffer.byteLength(good) });
-		expect(decode(good.slice(0, -1))).toMatchObject({ entries: [{ seq: 1 }] });
+		expect(decode(good.slice(0, -2))).toMatchObject({ entries: [{ seq: 1 }] });
 		expect(decode(`${good}{"ha`)).toMatchObject({ tornBytes: 4, entries: [{ seq: 1 }, { seq: 2 }] });
 		const [first, second] = good.split("\n");
 		expect(() => decode("")).toThrow("line 1");
 		expect(() => decode("{}")).toThrow("line 1");
+		expect(() => decode('{"ha')).toThrow("line 1: the journal is empty");
+		expect(() => decode(`${good}torn`)).toThrow("line 3: neither");
+		expect(() => decode(`${good}{"hash":"xyz`)).toThrow("line 3: neither");
 		expect(() => decode(`${second}\n`)).toThrow("line 1: it does not follow");
 		expect(() => decode(`${first}\n${first}\n`)).toThrow("line 2: it does not follow");
 		expect(() => decode(`${first}\n\n${second}\n`)).toThrow("line 2: not a journal line");
@@ -77,7 +80,7 @@ describe("the journal file", () => {
 		expect(() => decode(line({ seq: 1, at: "5", ...FIRST }))).toThrow("line 1: it has no time");
 	});
 
-	it("is either whole or cut off after a whole line, wherever a write ended", () => {
+	it("is cut off after its last whole line, wherever a write ended; only the newline can be missing", () => {
 		const lines = [
 			line({ seq: 1, at: 5, ...FIRST }),
 			line({ seq: 2, at: 6, type: "x", data: { text: "中文 \ud83d\ude80" } }),
@@ -85,42 +88,163 @@ describe("the journal file", () => {
 		].map((text) => Buffer.from(text));
 		const bytes = Buffer.concat(lines);
 		for (let length = 0; length <= bytes.length; length += 1) {
-			const whole = [1, 2, 3].filter((count) => Buffer.concat(lines.slice(0, count)).length <= length).length;
+			const whole = [1, 2, 3].filter((count) => Buffer.concat(lines.slice(0, count)).length <= length + 1).length;
 			const cut = bytes.subarray(0, length);
 			if (whole === 0) expect(() => decodeJournal(cut)).toThrow("line 1");
 			else {
 				const kept = Buffer.concat(lines.slice(0, whole)).length;
-				expect(decodeJournal(cut)).toMatchObject({ length: kept, tornBytes: length - kept });
+				const lacksNewline = kept === length + 1;
+				const tornBytes = lacksNewline ? 0 : length - kept;
+				expect(decodeJournal(cut)).toMatchObject({ length: kept, tornBytes, lacksNewline });
 				expect(decodeJournal(cut).entries).toHaveLength(whole);
 			}
 		}
 	});
 
-	it("takes a last line whose beginning never reached the disk for one that was cut off", () => {
-		const { journal, writer } = openWriter();
-		writer.append("x", {});
-		writer.close();
-		const bytes = readFileSync(journal);
-		const kept = bytes.indexOf(10) + 1;
-		for (const hole of [1, 40, bytes.length - kept - 1]) {
-			const torn = Buffer.from(bytes);
-			torn.fill(0, kept, kept + hole);
-			expect(decodeJournal(torn)).toMatchObject({
-				length: kept,
-				tornBytes: bytes.length - kept,
-				entries: [{ seq: 1 }],
-			});
+	/** A journal of two entries whose third line begins at `offset`, and that line. */
+	function journalWithLastLineAt(offset: number, size = 700): { before: Buffer; last: Buffer } {
+		const first = line({ seq: 1, at: 5, ...FIRST });
+		const pad = (text: string) => line({ seq: 2, at: 6, type: "x", data: { text } });
+		const before = Buffer.from(first + pad("p".repeat(offset - first.length - pad("").length)));
+		const last = Buffer.from(line({ seq: 3, at: 7, type: "y", data: { text: "q".repeat(size) } }));
+		expect(before).toHaveLength(offset);
+		return { before, last };
+	}
+
+	it("loses no complete line to one changed byte, whichever it is", () => {
+		// The last line begins with the last byte of a sector, or ends with the first one of a sector.
+		const { last } = journalWithLastLineAt(1_000);
+		for (const offset of [900, 1_023, 2_049 - last.length]) {
+			const { before } = journalWithLastLineAt(offset);
+			const bytes = Buffer.concat([before, last]);
+			for (let index = 0; index < bytes.length; index += 1) {
+				for (const value of [0, 10, 120, bytes[index] ^ 1]) {
+					if (value === bytes[index]) continue;
+					const changed = Buffer.from(bytes);
+					changed[index] = value;
+					let kept: number | null = null;
+					try {
+						kept = decodeJournal(changed).entries.length;
+					} catch {
+						// Refusing to start loses nothing.
+					}
+					// Only a newline that has a sector of its own can be lost alone; the line before it is kept.
+					const lostNewline = [2_049 - last.length, bytes.length - 1, 0, 3];
+					if (kept !== null) expect([offset, index, value, kept]).toEqual(lostNewline);
+				}
+			}
 		}
-		const zeros = Buffer.concat([bytes, Buffer.alloc(9)]);
-		expect(decodeJournal(zeros)).toMatchObject({
-			length: bytes.length,
-			tornBytes: 9,
-			entries: [{ seq: 1 }, { seq: 2 }],
-		});
-		const damaged = Buffer.from(bytes);
-		damaged.fill(0, 0, 40);
-		expect(() => decodeJournal(damaged)).toThrow("line 1");
-		expect(() => decodeJournal(damaged.subarray(0, kept))).toThrow("the journal is empty");
+	});
+
+	/** What a reader makes of a journal: the number of its entries and whether the last one lacks its newline. */
+	function outcomeOf(bytes: Buffer): string {
+		try {
+			const { entries, lacksNewline } = decodeJournal(bytes);
+			return `${entries.length}${lacksNewline ? " without a newline" : ""}`;
+		} catch {
+			return "damaged";
+		}
+	}
+
+	it("takes a last line for one that was cut off when whole sectors of it never reached the disk", () => {
+		// The line begins at every place that a sector has.
+		for (let offset = 600; offset < 600 + 512; offset += 1) {
+			const { before, last } = journalWithLastLineAt(offset, 1_100);
+			const bytes = Buffer.concat([before, last]);
+			const own: [number, number][] = [];
+			for (let start = offset; start < bytes.length; ) {
+				const end = Math.min(start + 512 - (start % 512), bytes.length);
+				own.push([start, end]);
+				start = end;
+			}
+			for (let lost = 1; lost < 2 ** own.length; lost += 1) {
+				const isLost = (index: number) => (lost & (2 ** index)) !== 0;
+				const torn = Buffer.from(bytes);
+				own.forEach(([start, end], index) => {
+					if (isLost(index)) torn.fill(0, start, end);
+				});
+				// One zero alone cannot be told from one changed byte, unless everything else is there.
+				const isOneByte = ([start, end]: [number, number], index: number) => isLost(index) && end - start === 1;
+				const isAlone = own.some((sector, index) => {
+					return isOneByte(sector, index) && !isLost(index - 1) && !isLost(index + 1);
+				});
+				const isOnlyNewline = isAlone && lost === 2 ** (own.length - 1);
+				const expected = isOnlyNewline ? "3 without a newline" : isAlone ? "damaged" : "2";
+				if (outcomeOf(torn) !== expected) expect([offset, lost, outcomeOf(torn)]).toEqual([offset, lost, expected]);
+			}
+		}
+	});
+
+	it("takes a line that was cut off for one, also when sectors before the cut were lost", () => {
+		const { before, last } = journalWithLastLineAt(700, 1_100);
+		const torn = Buffer.concat([before, last]).fill(0, 1_024, 1_536);
+		for (const length of [1_536, 1_600, torn.length - 1]) {
+			const content = { length: 700, tornBytes: length - 700, lacksNewline: false };
+			expect(decodeJournal(torn.subarray(0, length))).toMatchObject(content);
+		}
+	});
+
+	it("keeps a complete line when only the sector of its newline was lost", () => {
+		const { last } = journalWithLastLineAt(1_000);
+		const { before } = journalWithLastLineAt(2_049 - last.length);
+		const line = Buffer.concat([before, last]).subarray(0, -1);
+		const torn = Buffer.concat([line, Buffer.alloc(1)]);
+		expect(decodeJournal(torn)).toMatchObject({ length: torn.length, tornBytes: 1, lacksNewline: true });
+		expect(decodeJournal(torn).entries).toHaveLength(3);
+		// One write leaves no more than one byte behind the line's end.
+		expect(outcomeOf(Buffer.concat([line, Buffer.alloc(9)]))).toBe("damaged");
+	});
+
+	it("takes zeros for damage when an unfinished line cannot explain them", () => {
+		const { before, last } = journalWithLastLineAt(1_000);
+		const bytes = Buffer.concat([before, last]);
+		const zeroed = (from: number, to: number, source = bytes) => Buffer.from(source).fill(0, from, to);
+		// Not from or to the edge of a sector.
+		expect(() => decodeJournal(zeroed(1_001, 1_024))).toThrow("line 3: neither");
+		expect(() => decodeJournal(zeroed(1_000, 1_023))).toThrow("line 3: neither");
+		expect(() => decodeJournal(zeroed(1_100, 1_110))).toThrow("line 3: neither");
+		expect(() => decodeJournal(zeroed(1_600, bytes.length))).toThrow("line 3: neither");
+		expect(() => decodeJournal(zeroed(1_100, 1_110, zeroed(1_000, 1_024)))).toThrow("line 3: neither");
+		// A lost sector that holds the end of one line and the beginning of the next: both of them were complete.
+		const { before: short, last: next } = journalWithLastLineAt(700);
+		expect(() => decodeJournal(zeroed(512, 1_024, Buffer.concat([short, next])))).toThrow("line 2: neither");
+		// In a line that has others behind it.
+		expect(() => decodeJournal(zeroed(0, 512))).toThrow("line 1");
+		// More than one line can be.
+		const long = Buffer.concat([before, Buffer.alloc(4_097)]);
+		expect(() => decodeJournal(long)).toThrow("line 3: neither");
+		expect(decodeJournal(long.subarray(0, -1))).toMatchObject({ length: 1_000, tornBytes: 4_096 });
+	});
+
+	it("tells a line that was cut off from several that belong together", () => {
+		const { before, last } = journalWithLastLineAt(1_000);
+		const next = Buffer.from(line({ seq: 4, at: 8, type: "z", data: {} }));
+		const joined = (glue: Uint8Array, end = next) => Buffer.concat([before, last.subarray(0, -1), glue, end]);
+		for (const glue of [[], [0], [120], [0, 0]]) {
+			expect(() => decodeJournal(joined(Uint8Array.from(glue)))).toThrow("line 3: ");
+			expect(() => decodeJournal(joined(Uint8Array.from(glue), next.subarray(0, -1)))).toThrow("line 3: ");
+			expect(() => decodeJournal(joined(Uint8Array.from(glue), next.subarray(0, 60)))).toThrow("line 3: ");
+		}
+		const cut = Buffer.concat([before, last.subarray(0, 300), next.subarray(0, 60)]);
+		expect(() => decodeJournal(cut)).toThrow("line 3: neither");
+		// Sectors are missing in front of the end, which names a later line or is followed by something else.
+		const holed = Buffer.from(last).fill(0, 24, 536);
+		const kept = (end: string) => Buffer.concat([before, holed.subarray(0, -1), Buffer.from(end)]);
+		expect(decodeJournal(kept("\n"))).toMatchObject({ length: 1_000 });
+		expect(decodeJournal(kept(""))).toMatchObject({ length: 1_000 });
+		expect(() => decodeJournal(kept("x"))).toThrow("line 3: neither");
+		expect(() => decodeJournal(kept("x\n"))).toThrow("line 3: neither");
+		expect(() => decodeJournal(kept("\0\0"))).toThrow("line 3: neither");
+		expect(() => decodeJournal(kept('{"hash":"'))).toThrow("line 3: neither");
+		const other = Buffer.from(kept("\n").toString("latin1").replace('"seq":3}}', '"seq":4}}'), "latin1");
+		expect(() => decodeJournal(other)).toThrow("line 3: neither");
+	});
+
+	it("does not take a changed line that lacks its newline for one that was cut off", () => {
+		const { before, last } = journalWithLastLineAt(1_000);
+		const changed = Buffer.from(last.subarray(0, -1));
+		changed[200] ^= 1;
+		expect(() => decodeJournal(Buffer.concat([before, changed]))).toThrow("line 3: neither");
 	});
 
 	it.each<[string, (path: string) => void]>([
@@ -147,10 +271,45 @@ describe("the journal file", () => {
 		const reopened = JournalWriter.open(journal, options);
 		expect(() => reopened.append("x", {})).toThrow("changed the journal");
 		reopened.close();
-		const repaired = JournalWriter.open(journal, options);
+		const syncs: number[] = [];
+		const operations = { write: writeAll, sync: (descriptor: number) => syncs.push(descriptor) };
+		const repaired = JournalWriter.open(journal, { ...options, operations });
 		repaired.repair();
+		expect(syncs).toHaveLength(1);
 		repaired.append("x", {});
 		expect(readJournal(journal)).toMatchObject({ entries: [{ seq: 1 }, { seq: 2, type: "x" }], tornBytes: 0 });
+	});
+
+	it.each<[string, (line: Buffer) => Buffer]>([
+		["was not written", (line) => line],
+		["was lost", (line) => Buffer.concat([line, Buffer.alloc(1)])],
+	])("gives a complete last line the newline that %s before anything follows", (_, change) => {
+		const { journal, writer } = openWriter();
+		// The newline is the first byte of a sector.
+		const others = statSync(journal).size + line({ seq: 2, at: 5, type: "x", data: { text: "" } }).length;
+		writer.append("x", { text: "x".repeat(1_025 - others) });
+		writer.close();
+		const bytes = readFileSync(journal);
+		writeFileSync(journal, change(bytes.subarray(0, -1)));
+		const syncs: number[] = [];
+		const operations = { write: writeAll, sync: (descriptor: number) => syncs.push(descriptor) };
+		const reopened = JournalWriter.open(journal, { first: FIRST, now: () => 5, isOwner: () => true, operations });
+		reopened.repair();
+		expect(syncs).toHaveLength(1);
+		expect(readFileSync(journal)).toEqual(bytes);
+		reopened.append("y", {});
+		expect(readJournal(journal)).toMatchObject({ entries: [{ seq: 1 }, { seq: 2 }, { seq: 3, type: "y" }] });
+	});
+
+	it("takes no entry that is longer than a line may be", () => {
+		const { journal, writer } = openWriter();
+		const before = readFileSync(journal);
+		const most = 4_096 - Buffer.byteLength(line({ seq: 2, at: 5, type: "x", data: { text: "" } }));
+		expect(() => writer.append("x", { text: "x".repeat(most + 1) })).toThrow("too long");
+		expect(readFileSync(journal)).toEqual(before);
+		const { journal: other, writer: another } = openWriter();
+		another.append("x", { text: "x".repeat(most) });
+		expect(readFileSync(other)).toHaveLength(before.length + 4_096);
 	});
 
 	it("is not written to by a process that lost the lock", () => {
@@ -266,7 +425,7 @@ describe("the store", () => {
 	it("does not touch a journal of a newer version", () => {
 		const root = temporaryDirectory();
 		const { journal } = directoryPaths(root);
-		const text = `${line({ seq: 1, at: 5, type: "genesis", data: { format: 2, network: "testnet" } })}{"cut`;
+		const text = `${line({ seq: 1, at: 5, type: "genesis", data: { format: 2, network: "testnet" } })}{"hash`;
 		writeFileSync(journal, text, { mode: 0o600 });
 		expect(() => Store.open(root, { network: "testnet", now: () => 5 })).toThrow("newer");
 		expect(readFileSync(journal, "utf8")).toBe(text);

@@ -25,6 +25,8 @@ export interface ExecutorStatus {
 	authorization: Authorization | null;
 	/** Null when only the permit is missing and no executor has recorded it yet. */
 	stop: Stop | null;
+	/** False when this executor stopped buying and the disk took nothing of it: a restart could undo that stop. */
+	isStopDurable: boolean;
 	/** `isEstimate`: counted on this computer's clock alone, because the exchange's time is not known right now. */
 	usage: { spentUsd: string; remainingUsd: string; orders: number; sends: number; isEstimate: boolean };
 	limits: Limits;
@@ -35,15 +37,19 @@ export interface ExecutorStatus {
 	shouldRevoke: boolean;
 }
 
-export interface StatusInput {
+export interface BuyingFacts {
 	ledger: Ledger;
 	permit: PermitState;
 	isJournalUsable: boolean;
-	limits: Limits;
 	/** Exchange time; null while it is not known. */
 	now: number | null;
 	/** This computer's time. */
 	wallNow: number;
+}
+
+export interface StatusInput extends BuyingFacts {
+	isStopDurable: boolean;
+	limits: Limits;
 }
 
 const RECENT_ORDERS = 5;
@@ -54,11 +60,12 @@ function countByState(orders: readonly OrderAttempt[]): Record<AttemptState, num
 	return counts;
 }
 
-function buyingState({ ledger, permit, isJournalUsable, wallNow }: StatusInput, now: number): BuyingState {
+/** The one answer to whether something can be bought now, whoever asks. */
+export function buyingState({ ledger, permit, isJournalUsable, now, wallNow }: BuyingFacts): BuyingState {
 	if (!isJournalUsable) return "journal-unavailable";
 	const { authorization, stop, unresolved } = ledger;
 	if (!authorization) return "not-authorized";
-	const remaining = remainingUntil(authorization.validUntil, now, wallNow);
+	const remaining = remainingUntil(authorization.validUntil, now ?? wallNow, wallNow);
 	if (remaining <= 0) return "expired";
 	if (stop || permit === "missing") return "stopped";
 	if (permit === "unreadable") return "permit-unreadable";
@@ -68,9 +75,9 @@ function buyingState({ ledger, permit, isJournalUsable, wallNow }: StatusInput, 
 
 /** What the journal and the permit say now; it reads and writes nothing, so any process may ask. */
 export function describeStatus(input: StatusInput): ExecutorStatus {
-	const { ledger, limits, wallNow } = input;
+	const { ledger, limits, wallNow, isStopDurable } = input;
 	const now = input.now ?? wallNow;
-	const buying = buyingState(input, now);
+	const buying = buyingState(input);
 	const usage = readUsage(ledger.orders, now, wallNow);
 	const remaining = Big(limits.maxDailyBuyUsd).minus(usage.spentUsd);
 	return {
@@ -78,6 +85,7 @@ export function describeStatus(input: StatusInput): ExecutorStatus {
 		buying,
 		authorization: ledger.authorization,
 		stop: ledger.stop,
+		isStopDurable,
 		usage: {
 			spentUsd: usage.spentUsd.toFixed(),
 			remainingUsd: remaining.gt(0) ? remaining.toFixed() : "0",
@@ -89,6 +97,6 @@ export function describeStatus(input: StatusInput): ExecutorStatus {
 		unresolved: ledger.unresolved,
 		recent: ledger.orders.slice(-RECENT_ORDERS),
 		counts: countByState(ledger.orders),
-		shouldRevoke: buying === "stopped" || buying === "expired",
+		shouldRevoke: buying === "stopped" || buying === "expired" || !isStopDurable,
 	};
 }

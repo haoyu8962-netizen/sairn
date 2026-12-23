@@ -231,10 +231,13 @@ describe("the texts", () => {
 	it("say what could not be written down", () => {
 		const text = (code: RefusalCode, detail: Record<string, string>) => describeRefusal({ code, detail });
 		expect(text("NOT_SENT", { reason: "permit", isRecorded: "true" })).toBe("没有发出：读不到买入许可文件");
-		expect(text("NOT_SENT", { reason: "stale", isRecorded: "false" })).toContain("重启后会显示为结果不明");
-		expect(text("DUPLICATE_ORDER", { requestId: "x", isDurable: "true" })).toMatch(/已停止买入$/);
-		expect(text("DUPLICATE_ORDER", { requestId: "x", isDurable: "false" })).toContain("重启后可能失效");
-		expect(text("JOURNAL_UNAVAILABLE", { reason: "EIO" })).toContain("要重启后看状态（EIO）");
+		expect(text("NOT_SENT", { reason: "stale", isRecorded: "false" })).toMatch(
+			/没法确认这一点已经记进账本；重启后先看状态，这一笔可能显示为结果不明$/,
+		);
+		expect(text("DUPLICATE_ORDER", { requestId: "x", isStopDurable: "true" })).toMatch(/已停止买入$/);
+		expect(text("DUPLICATE_ORDER", { requestId: "x", isStopDurable: "false" })).toContain("重启后可能失效");
+		expect(text("JOURNAL_UNAVAILABLE", { reason: "EIO", isStopDurable: "true" })).toMatch(/要重启后看状态（EIO）$/);
+		expect(text("JOURNAL_UNAVAILABLE", { reason: "EIO", isStopDurable: "false" })).toContain("重启后可能失效");
 	});
 
 	it("give the reason that applies", () => {

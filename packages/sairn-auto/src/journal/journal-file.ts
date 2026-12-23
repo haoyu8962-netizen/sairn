@@ -15,6 +15,7 @@ import {
 } from "node:fs";
 import { dirname } from "node:path";
 import { checkPrivateFile, failureReason, syncDirectory } from "./directory.ts";
+import { MAX_LINE_BYTES, readRest } from "./rest.ts";
 
 export interface JournalEntry {
 	/** 1 for the first line; a missing, repeated or moved line breaks the count. */
@@ -70,17 +71,22 @@ function hashOf(text: string): string {
 	return createHash("sha256").update(text).digest("hex");
 }
 
-function encodeLine(entry: JournalEntry): Uint8Array {
-	const text = JSON.stringify(entry);
-	return Buffer.from(`{"hash":"${hashOf(text)}","entry":${text}}\n`);
+/** The number comes last: what is left of a line that was cut then still tells which one it was. */
+function encodeLine({ at, type, data, seq }: JournalEntry): Uint8Array {
+	const text = JSON.stringify({ at, type, data, seq });
+	const line = Buffer.from(`{"hash":"${hashOf(text)}","entry":${text}}\n`);
+	if (line.length > MAX_LINE_BYTES) throw new Error("the entry is too long");
+	return line;
 }
 
 export interface JournalContent {
 	entries: readonly JournalEntry[];
-	/** Bytes up to the end of the last complete line. */
+	/** Bytes of the complete lines, the last one's newline included. */
 	length: number;
-	/** Bytes after it: a write that was cut off and therefore never confirmed to anyone. */
+	/** Bytes behind them: a write that was cut off and therefore never confirmed to anyone. */
 	tornBytes: number;
+	/** The last of the complete lines has no newline yet. */
+	lacksNewline: boolean;
 }
 
 function decodeEntry(line: string, number: number): JournalEntry {
@@ -94,26 +100,48 @@ function decodeEntry(line: string, number: number): JournalEntry {
 	return entry;
 }
 
-/**
- * Where the complete lines end. A power cut can keep the end of the last line and lose its beginning, which then reads
- * as zeros: a line that was synced has none, and no text of this program has.
- */
-function lengthOfLines(bytes: Uint8Array): number {
+/** Where the part begins that needs a closer look: behind the last newline, or the last line when zeros are in it. */
+function startOfRest(bytes: Buffer): number {
 	const length = bytes.lastIndexOf(NEWLINE) + 1;
-	const start = length < 2 ? 0 : bytes.lastIndexOf(NEWLINE, length - 2) + 1;
-	return bytes.subarray(start, length).includes(0) ? start : length;
+	if (length < bytes.length) return length;
+	const start = bytes.subarray(0, length - 1).lastIndexOf(NEWLINE) + 1;
+	return bytes.subarray(start).includes(0) ? start : length;
+}
+
+function textOf(bytes: Uint8Array): string {
+	return new TextDecoder("utf-8", { ignoreBOM: true }).decode(bytes);
 }
 
 /** Reads every complete line and checks its hash and its place. */
-export function decodeJournal(bytes: Uint8Array): JournalContent {
-	const length = lengthOfLines(bytes);
-	const text = new TextDecoder("utf-8", { ignoreBOM: true }).decode(bytes.subarray(0, length));
-	const entries = text
-		.split("\n")
-		.slice(0, -1)
-		.map((line, index) => decodeEntry(line, index + 1));
+function decodeLines(bytes: Uint8Array): JournalEntry[] {
+	const lines = textOf(bytes).split("\n").slice(0, -1);
+	return lines.map((line, index) => decodeEntry(line, index + 1));
+}
+
+/** The entry when the bytes are exactly the line with that number, without its newline. */
+function findEntry(bytes: Uint8Array, number: number): JournalEntry | null {
+	try {
+		return decodeEntry(textOf(bytes), number);
+	} catch {
+		return null;
+	}
+}
+
+export function decodeJournal(bytes: Buffer): JournalContent {
+	const start = startOfRest(bytes);
+	const entries = decodeLines(bytes.subarray(0, start));
+	const next = entries.length + 1;
+	if (start < bytes.length) {
+		const rest = readRest(bytes.subarray(start), start, `,"seq":${next}}}`, (line) => findEntry(line, next));
+		if (rest.kind === "damaged") throw new JournalDamagedError(next, "neither a complete line nor an unfinished one");
+		if (rest.kind === "unterminated") {
+			const end = start + rest.length;
+			entries.push(rest.entry);
+			return { entries, length: end + 1, tornBytes: bytes.length - end, lacksNewline: true };
+		}
+	}
 	if (entries.length === 0) throw new JournalDamagedError(1, "the journal is empty");
-	return { entries, length, tornBytes: bytes.length - length };
+	return { entries, length: start, tornBytes: bytes.length - start, lacksNewline: false };
 }
 
 /** Reads the journal without changing it, also while an executor is writing. */
@@ -203,11 +231,15 @@ export class JournalWriter {
 		return this.#seq + 1;
 	}
 
-	/** Removes a cut-off last line. Until then nothing can be appended; the caller first makes sure it may write here. */
+	/**
+	 * Removes a cut-off last line, or gives a complete one the newline it lacks. Until then nothing can be appended; the
+	 * caller first makes sure it may write here.
+	 */
 	repair(): void {
-		if (this.content.tornBytes === 0) return;
-		ftruncateSync(this.#descriptor, this.#length);
-		this.#operations.sync(this.#descriptor);
+		const { length, tornBytes, lacksNewline } = this.content;
+		if (tornBytes > 0) ftruncateSync(this.#descriptor, lacksNewline ? length - 1 : length);
+		if (lacksNewline) writeAll(this.#operations, this.#descriptor, Uint8Array.of(NEWLINE));
+		else if (tornBytes > 0) this.#operations.sync(this.#descriptor);
 	}
 
 	/** Fails, and from then on always, when this process no longer writes to the journal that lies under its path. */
@@ -223,14 +255,14 @@ export class JournalWriter {
 	append(type: string, data: unknown): JournalEntry {
 		this.check();
 		const entry: JournalEntry = { seq: this.nextSeq, at: this.#now(), type, data };
-		const bytes = encodeLine(entry);
 		try {
+			const bytes = encodeLine(entry);
 			writeAll(this.#operations, this.#descriptor, bytes);
+			this.#length += bytes.length;
 		} catch (error) {
 			throw this.#fail(error);
 		}
 		this.#seq = entry.seq;
-		this.#length += bytes.length;
 		return entry;
 	}
 

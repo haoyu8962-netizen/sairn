@@ -179,6 +179,28 @@ describe("an order whose outcome is unknown", () => {
 	});
 });
 
+describe("an answer that is not what the exchange may say", () => {
+	it("does not make room for more than the daily limit", async () => {
+		const bench = await startBench();
+		const { placeSpotIoc } = bench.exchange;
+		for (const kind of ["rejected", "not-sent"] as const) {
+			bench.exchange.placeSpotIoc = async (...input) => {
+				return { kind, reason: (await placeSpotIoc.apply(bench.exchange, input)) as never };
+			};
+			bench.exchange.hidesOrders = true;
+			expect(await bench.buy("1000", { requestId: kind })).toMatchObject({
+				order: { state: "unknown", reason: "unreadable-answer" },
+			});
+			expect(resultOf(await bench.buy("1000"))).toBe("PENDING_UNKNOWN");
+			bench.exchange.hidesOrders = false;
+			expect(resultOf(await bench.buy("1000", { requestId: kind }))).toBe("executed");
+		}
+		expect(bench.exchange.orders).toHaveLength(2);
+		const paid = 5_000 - Number(bench.exchange.balanceOf(0));
+		expect(Number(bench.executor.status().usage.spentUsd)).toBeCloseTo(paid, 6);
+	});
+});
+
 describe("settling by hand", () => {
 	async function withUnknown(fault: PlaceFault): Promise<Bench> {
 		const bench = await startBench();
@@ -301,10 +323,10 @@ describe("settling by hand", () => {
 		expect(await byHand(bench, "not-executed")).toMatchObject({ refusal: { detail: { reason: "no-clear-no" } } });
 		bench.exchange.readFaults.set("order", "fails");
 		expect(await byHand(bench, "not-executed")).toMatchObject({ refusal: { code: "DATA_UNAVAILABLE" } });
-		bench.exchange.findOrder = async () => null as never;
-		expect(await byHand(bench, "not-executed")).toMatchObject({ refusal: { code: "DATA_UNAVAILABLE" } });
-		bench.exchange.findOrder = async () => ({}) as never;
-		expect(await byHand(bench, "not-executed")).toMatchObject({ refusal: { detail: { reason: "no-clear-no" } } });
+		for (const answer of [null, {}, { kind: "absent", filledSize: "0.001" }]) {
+			bench.exchange.findOrder = async () => answer as never;
+			expect(await byHand(bench, "not-executed")).toMatchObject({ refusal: { detail: { reason: "no-clear-no" } } });
+		}
 	});
 
 	it("has nothing to say about settled or unknown requests", async () => {
@@ -371,9 +393,14 @@ describe("a disk that fails while an order is handled", () => {
 		expect(bench.executor.status().usage.spentUsd).toBe(wasWritten ? "99.788" : "98.8");
 	});
 
-	it("says so when an order that was not sent could not be noted as such", async () => {
+	it.each([
+		["before", "unknown"],
+		["half", "unknown"],
+		["after", "executed"],
+		["sync", "executed"],
+	] as const)("does not promise what an order that was not sent will be, failing %s", async (mode, next) => {
 		const bench = await startBench();
-		const disk = new BreakingDisk(Number.POSITIVE_INFINITY, "before");
+		const disk = new BreakingDisk(Number.POSITIVE_INFINITY, mode);
 		await bench.open({ fileOperations: disk });
 		bench.exchange.placeFault = "not-sent";
 		disk.remaining = 1;
@@ -382,8 +409,9 @@ describe("a disk that fails while an order is handled", () => {
 		});
 		bench.exchange.placeFault = null;
 		await bench.open();
-		expect(resultOf(await bench.buy("100", REQUEST))).toBe("unknown");
-		expect(bench.exchange.orders).toHaveLength(0);
+		expect(bench.executor.status().recent[0].state).toBe(next === "unknown" ? "unknown" : "not-sent");
+		expect(resultOf(await bench.buy("100", REQUEST))).toBe(next);
+		expect(bench.exchange.orders).toHaveLength(next === "unknown" ? 0 : 1);
 	});
 
 	it("does not repeat an old answer when the new one could not be recorded", async () => {
@@ -484,6 +512,45 @@ describe("time that passes while an order is prepared", () => {
 		expect(resultOf(answer)).toBe(code);
 		if (code !== "executed") expect(answer).toMatchObject({ refusal: { detail: { source: "exchange" } } });
 		expect(bench.executor.status().authorization?.validUntil).toBe(end);
+	});
+
+	it.each([
+		["buy", 4_999, "executed"],
+		["sell", 4_999, "executed"],
+		["buy", 5_000, "DATA_UNAVAILABLE"],
+		["sell", 5_000, "DATA_UNAVAILABLE"],
+	] as const)("adds up over every group of reads: %s, %i ms each", async (side, pause, result) => {
+		const bench = await startBench();
+		const { findOrder, readPermissions, readAccount } = bench.exchange;
+		const late = async <Answer>(read: Promise<Answer>, wait: number = pause): Promise<Answer> => {
+			const answer = await read;
+			bench.clock.advance(wait);
+			return answer;
+		};
+		bench.exchange.findOrder = (...input) => late(findOrder.apply(bench.exchange, input));
+		// A sell waits for two seconds at most.
+		const patience = side === "buy" ? pause : 1_999;
+		bench.exchange.readPermissions = (...input) => late(readPermissions.apply(bench.exchange, input), patience);
+		bench.exchange.readAccount = (...input) => late(readAccount.apply(bench.exchange, input));
+		expect(resultOf(await bench[side]())).toBe(result);
+		expect(bench.clock.pendingTimers).toBe(0);
+	});
+
+	it("does not send what a slow write has made too old", async () => {
+		const bench = await startBench();
+		let pause = 0;
+		const sync = () => bench.clock.suspend(pause);
+		await bench.open({ fileOperations: { write: writeAll, sync } });
+		const { findOrder } = bench.exchange;
+		bench.exchange.findOrder = (...input) => {
+			bench.clock.suspend(17_000);
+			return findOrder.apply(bench.exchange, input);
+		};
+		pause = 3_000;
+		expect(resultOf(await bench.buy())).toBe("executed");
+		pause = 3_001;
+		expect(await bench.buy()).toMatchObject({ refusal: { code: "NOT_SENT", detail: { reason: "stale" } } });
+		expect(await bench.sell()).toMatchObject({ refusal: { code: "NOT_SENT", detail: { reason: "stale" } } });
 	});
 
 	it("does not take a book that is dated ahead for fresher than it is", async () => {
