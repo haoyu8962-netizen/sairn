@@ -6,15 +6,20 @@ import { readPermit, withdrawBuying } from "./journal/permit.ts";
 import { readLimits } from "./limits.ts";
 import { describeStatus, type ExecutorStatus } from "./status.ts";
 
-/** What another process may do with an executor's directory: read it, and stop buying. It never writes the journal. */
+/**
+ * What another process may do with an executor's directory: read it, and stop buying. It never writes the journal. It
+ * knows only what the files say: not whether the executor can still write, nor what it could not write down.
+ */
 
 /** Null when nothing was ever recorded there. Another process knows only this computer's time. */
 export function observeStatus(directory: string, wallNow: number): ExecutorStatus | null {
 	const paths = directoryPaths(directory);
 	if (!checkPrivateDirectory(paths.root)) return null;
+	// Looked at first: a first start makes it after the journal.
+	const isCreated = checkPrivateFile(paths.created);
 	const journal = readJournal(paths.journal);
 	if (!journal) {
-		if (checkPrivateFile(paths.created)) throw new JournalMissingError();
+		if (isCreated) throw new JournalMissingError();
 		return null;
 	}
 	const ledger = Ledger.replay(journal.entries);
@@ -23,18 +28,37 @@ export function observeStatus(directory: string, wallNow: number): ExecutorStatu
 		ledger,
 		permit: readPermit(paths.permit, ledger.permit),
 		isJournalUsable: true,
-		isStopDurable: true,
+		isStopDurable: null,
 		limits,
 		now: null,
 		wallNow,
 	});
 }
 
-/**
- * Withdraws the permit without looking at anything else first, so that a damaged journal cannot keep buying alive.
- * False when there was no permit to withdraw.
- */
-export function stopFromOutside(directory: string): boolean {
+export type OutsideStop =
+	/** There was no permit. */
+	| { kind: "none" }
+	| { kind: "stopped" }
+	/** The permit is gone, but a power cut could bring it back. */
+	| { kind: "at-risk"; error: unknown }
+	/** The permit is still there, or that cannot be told: an executor may go on buying. */
+	| { kind: "failed"; error: unknown };
+
+function isGone(path: string): boolean {
+	try {
+		return lstatSync(path, { throwIfNoEntry: false }) === undefined;
+	} catch {
+		return false;
+	}
+}
+
+/** Withdraws the permit without looking at anything else first, so that a damaged journal cannot keep buying alive. */
+export function stopFromOutside(directory: string): OutsideStop {
 	const { root, permit } = directoryPaths(directory);
-	return lstatSync(root, { throwIfNoEntry: false }) ? withdrawBuying(permit) : false;
+	try {
+		if (!lstatSync(root, { throwIfNoEntry: false })) return { kind: "none" };
+		return { kind: withdrawBuying(permit) ? "stopped" : "none" };
+	} catch (error) {
+		return { kind: isGone(permit) ? "at-risk" : "failed", error };
+	}
 }

@@ -25,7 +25,8 @@ export interface Readings extends Quote {
 }
 
 /**
- * Turns every failure of a reading, or of what was made of it, into a refusal that names its source. It starts the
+ * Turns every failure of a reading, or of what was made of it, into a refusal that names its source. Of several readings
+ * under one deadline it names the group: which of them was late is not told. It starts the
  * reading itself, because one that fails at once would otherwise leave those started before it without anyone to catch
  * their failure.
  */

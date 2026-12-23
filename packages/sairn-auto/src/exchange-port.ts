@@ -4,6 +4,7 @@ import type { OrderSide } from "@sairn/hl-core/rounding";
 /**
  * Everything the executor needs from an exchange, and its only way out of this process. Amounts are the exchange's
  * decimal strings. A read that fails, times out or gives an answer it does not understand throws; it never guesses.
+ * Every call ends when its signal is aborted: what it answers later is dropped, whatever it says.
  */
 export interface ExchangePort {
 	readonly network: DraftNetwork;

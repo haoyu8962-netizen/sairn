@@ -18,8 +18,9 @@ export function waitUntilSettled(order: OrderAttempt, now: number, wallNow: numb
 
 /**
  * The same for the next sell on that market, which has to read a balance that includes this one. Here this computer's
- * clock counts only the time since the order, and nothing once it was set back: a wrong one must not keep anyone from
- * selling.
+ * clock counts only the time since the order, and nothing while it reads earlier than the order was written down: a wrong
+ * one must not keep anyone from selling. A clock that is set back can make the wait begin again, but never longer than the
+ * 20 seconds that it takes at most.
  */
 export function waitForNextSell(order: OrderAttempt, now: number, wallNow: number): number {
 	const elapsed = wallNow - order.recordedAt;

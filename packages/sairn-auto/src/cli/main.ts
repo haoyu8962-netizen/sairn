@@ -5,11 +5,11 @@ import { defaultDirectory } from "../journal/directory.ts";
 import { observeStatus, stopFromOutside } from "../observer.ts";
 import type { ExecutorStatus } from "../status.ts";
 import { runDemo } from "./demo.ts";
-import { describeFailure, describeStatus } from "./text.ts";
+import { describeError, describeStatus, describeStopFailure } from "./text.ts";
 
 const USAGE = `用法：
   demo     用模拟交易所演示一遍（不联网，不用钥匙，不动你的文件）
-  status   查看账本和停止状态（只读）
+  status   查看磁盘上的账本和停止状态（只读）
   stop     停止买入；之后只有人重新授权才能恢复
 
 选项（只能给一个）：
@@ -30,7 +30,12 @@ function showStatus(status: ExecutorStatus | null, directory: string): number {
 
 /** Null when there is nothing to stop. */
 function stopOne(directory: string): number | null {
-	const isStoppedNow = stopFromOutside(directory);
+	const stop = stopFromOutside(directory);
+	if (stop.kind === "at-risk" || stop.kind === "failed") {
+		write(describeStopFailure(stop, directory));
+		return 1;
+	}
+	const isStoppedNow = stop.kind === "stopped";
 	if (isStoppedNow) write("已停止买入。正在发送的那一笔（如果有）无法撤回。");
 	const status = observeStatus(directory, Date.now());
 	return isStoppedNow || status?.authorization ? showStatus(status, directory) : null;
@@ -41,7 +46,7 @@ function guarded<Result>(directory: string, run: (directory: string) => Result):
 	try {
 		return run(directory);
 	} catch (error) {
-		write(describeFailure(error, directory) ?? `程序内部错误：${(error as Error).stack}`);
+		write(describeError(error, directory));
 		return 1;
 	}
 }

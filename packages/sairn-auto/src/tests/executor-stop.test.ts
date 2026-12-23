@@ -36,6 +36,12 @@ describe("stopping", () => {
 		expect(bench.executor.status()).toMatchObject({ buying: "stopped", stop: { reason: "unspecified" } });
 	});
 
+	it("is recorded as the AI's when nobody else is named", async () => {
+		const bench = await startBench();
+		expect(bench.executor.stop("user" as never, "enough")).toMatchObject({ isDurable: true });
+		expect(bench.executor.status()).toMatchObject({ buying: "stopped", stop: { by: "ai", reason: "enough" } });
+	});
+
 	it("ends buying, not selling, and survives a restart", async () => {
 		const bench = await startBench();
 		expect(bench.executor.stop("ai", "enough")).toEqual({ isDurable: true, buyInFlight: null });
@@ -136,9 +142,11 @@ describe("stopping", () => {
 
 	it("works from another process while an executor runs, and that executor records it", async () => {
 		const bench = await startBench();
-		expect(stopFromOutside(bench.directory)).toBe(true);
-		expect(stopFromOutside(bench.directory)).toBe(false);
-		expect(observeStatus(bench.directory, bench.clock.wallNow())).toMatchObject({ buying: "stopped", stop: null });
+		const observed = () => observeStatus(bench.directory, bench.clock.wallNow());
+		expect(observed()).toMatchObject({ buying: "allowed", isStopDurable: null, shouldRevoke: false });
+		expect(stopFromOutside(bench.directory)).toEqual({ kind: "stopped" });
+		expect(stopFromOutside(bench.directory)).toEqual({ kind: "none" });
+		expect(observed()).toMatchObject({ buying: "stopped", stop: null, isStopDurable: null, shouldRevoke: true });
 		expect(bench.executor.status().buying).toBe("stopped");
 		expect(resultOf(await bench.buy())).toBe("STOPPED");
 		expect(bench.executor.status().stop).toMatchObject({ by: "outside" });
@@ -171,6 +179,17 @@ describe("stopping", () => {
 		expect(resultOf(await bench.buy())).toBe("STOPPED");
 	});
 
+	it("is recorded also when the status then fails because of the settings", async () => {
+		const bench = await startBench();
+		writeFileSync(bench.paths.config, "{", { mode: 0o600 });
+		stopFromOutside(bench.directory);
+		expect(() => bench.executor.status()).toThrow("not-json");
+		rmSync(bench.paths.config);
+		bench.putPermitBack();
+		expect(resultOf(await bench.buy())).toBe("STOPPED");
+		expect(bench.executor.status()).toMatchObject({ stop: { by: "outside" } });
+	});
+
 	it("works while no executor runs, and the next one records it when it opens", async () => {
 		const bench = await startBench();
 		await bench.executor.close();
@@ -190,7 +209,7 @@ describe("stopping", () => {
 
 	it("does nothing where there is nothing", () => {
 		const bench = new Bench();
-		expect(stopFromOutside(`${bench.directory}/missing`)).toBe(false);
+		expect(stopFromOutside(`${bench.directory}/missing`)).toEqual({ kind: "none" });
 		expect(existsSync(`${bench.directory}/missing`)).toBe(false);
 		expect(observeStatus(`${bench.directory}/missing`, 0)).toBeNull();
 	});
@@ -200,11 +219,11 @@ describe("stopping", () => {
 		const link = `${temporaryDirectory()}/link`;
 		symlinkSync(bench.directory, link);
 		expect(() => observeStatus(link, 0)).toThrow("not a plain directory");
-		expect(stopFromOutside(link)).toBe(true);
+		expect(stopFromOutside(link)).toEqual({ kind: "stopped" });
 		await bench.authorize(2);
 		chmodSync(bench.directory, 0o755);
 		expect(() => observeStatus(bench.directory, 0)).toThrow("other users");
-		expect(stopFromOutside(bench.directory)).toBe(true);
+		expect(stopFromOutside(bench.directory)).toEqual({ kind: "stopped" });
 		expect(resultOf(await bench.buy())).toBe("STOPPED");
 	});
 
@@ -217,8 +236,27 @@ describe("stopping", () => {
 		const directory = `${link}/../data`;
 		await bench.open({ directory });
 		await bench.authorize();
-		expect(stopFromOutside(directory)).toBe(true);
+		expect(stopFromOutside(directory)).toEqual({ kind: "stopped" });
 		expect(resultOf(await bench.buy())).toBe("STOPPED");
+	});
+
+	it.skipIf(isRoot)("says when it failed or is not certain, and never that all is well", async () => {
+		const bench = await startBench();
+		chmodSync(bench.directory, 0o500);
+		const failed = stopFromOutside(bench.directory);
+		chmodSync(bench.directory, 0o700);
+		expect(failed).toMatchObject({ kind: "failed", error: { code: "EACCES" } });
+		expect(resultOf(await bench.buy())).toBe("executed");
+		// The permit can be removed, but the directory cannot be opened to flush that.
+		chmodSync(bench.directory, 0o300);
+		const atRisk = stopFromOutside(bench.directory);
+		chmodSync(bench.directory, 0o700);
+		expect(atRisk).toMatchObject({ kind: "at-risk", error: { code: "EACCES" } });
+		expect(resultOf(await bench.buy())).toBe("STOPPED");
+		chmodSync(bench.directory, 0o000);
+		const unknown = stopFromOutside(bench.directory);
+		chmodSync(bench.directory, 0o700);
+		expect(unknown).toMatchObject({ kind: "failed", error: { code: "EACCES" } });
 	});
 
 	it("does not buy when it cannot tell whether it may, and does not record a stop for it", async () => {
@@ -268,8 +306,13 @@ describe("stopping", () => {
 		expect(bench.executor.status()).toMatchObject({ buying: "stopped", stop: { by: "person" } });
 	});
 
-	it("is not certain once another directory lies where its own was", async () => {
-		const bench = await startBench();
+	it.each([
+		["authorized", true],
+		["never authorized", false],
+	])("is not certain once another directory lies where its own was, %s", async (_, isAuthorized) => {
+		const bench = new Bench();
+		await bench.open();
+		if (isAuthorized) await bench.authorize();
 		renameSync(bench.directory, `${bench.directory}.moved`);
 		mkdirSync(bench.directory, { mode: 0o700 });
 		try {
@@ -324,7 +367,7 @@ describe("stopping", () => {
 					sync: () => {
 						if (!isSending) return;
 						isSending = false;
-						expect(stopFromOutside(bench.directory)).toBe(true);
+						expect(stopFromOutside(bench.directory)).toEqual({ kind: "stopped" });
 						renameSync(bench.directory, aside);
 						renameSync(other.directory, bench.directory);
 					},
@@ -356,7 +399,7 @@ describe("stopping", () => {
 });
 
 describe("a closed executor", () => {
-	it("leaves the directory to the next one, whatever it is asked", async () => {
+	it("leaves the directory to the next one when it is asked for its status", async () => {
 		const bench = await startBench();
 		const closed = bench.executor;
 		await bench.open();
@@ -365,8 +408,13 @@ describe("a closed executor", () => {
 		expect(bench.executor.status()).toMatchObject({ buying: "allowed", stop: null });
 	});
 
-	it.skipIf(isRoot)("does not claim a stop from what it remembers", async () => {
-		const bench = await startBench();
+	it.skipIf(isRoot).each([
+		["that it stopped", true],
+		["that nothing was authorized", false],
+	])("does not claim a stop from what it remembers: %s", async (_, wasAuthorized) => {
+		const bench = new Bench();
+		await bench.open();
+		if (wasAuthorized) await bench.authorize();
 		const old = bench.executor;
 		old.stop("ai", "");
 		await bench.open();
@@ -523,7 +571,7 @@ describe("authorizing", () => {
 	])("while %s", (_, before, after) => {
 		it.each<[string, (bench: Bench) => void]>([
 			["this process", (bench) => bench.executor.stop("person", "")],
-			["another process", (bench) => expect(stopFromOutside(bench.directory)).toBe(true)],
+			["another process", (bench) => expect(stopFromOutside(bench.directory)).toEqual({ kind: "stopped" })],
 		])("records, and does not overrule, a stop by %s that comes while it asks the exchange", async (_name, stop) => {
 			const bench = await startBench();
 			before(bench);

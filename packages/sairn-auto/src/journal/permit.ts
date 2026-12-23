@@ -21,7 +21,7 @@ import { isSameFile, syncDirectory } from "./directory.ts";
 export type PermitState =
 	| "present"
 	| "missing"
-	/** It could not be told: no buying, but no reason to record a stop either. */
+	/** It could not be told, nor whether somebody stopped: no buying, and no stop is recorded either. */
 	| "unreadable";
 
 /** Whether the permit that the journal asks for is there. */

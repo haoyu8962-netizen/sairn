@@ -79,6 +79,9 @@ function isSameDecimal(left: string, right: string): boolean {
 	return readBoundedDecimal(left)?.eq(right) === true;
 }
 
+/** Marks a reason of the port's for not having sent an order, which could read like one of the executor's own. */
+export const PORT_REASON = "port: ";
+
 /** Reads the answer to the send itself. Anything that cannot be true of this order is an unknown outcome. */
 export function judgeAnswer(order: SendingRecord, value: unknown): OutcomeRecord {
 	const { cloid, attempt } = order;
@@ -91,7 +94,8 @@ export function judgeAnswer(order: SendingRecord, value: unknown): OutcomeRecord
 	}
 	const reason = shortLine(answer.reason);
 	if (answer.kind === "rejected") return { type: "rejected", data: { cloid, attempt, by: "response", reason } };
-	return { type: answer.kind, data: { cloid, attempt, reason } };
+	if (answer.kind === "unknown") return { type: "unknown", data: { cloid, attempt, reason } };
+	return { type: "not-sent", data: { cloid, attempt, reason: `${PORT_REASON}${reason}` } };
 }
 
 /** Why an order stays unresolved after it was looked up: `inconclusive` is any answer that does not tell its end. */

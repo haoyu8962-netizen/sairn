@@ -45,9 +45,12 @@ export const ACTION_MIN_REMAINING_MS = 5 * SECOND;
 export const ACTION_SETTLE_MARGIN_MS = 5 * SECOND;
 /** How long the executor waits for an answer before the outcome counts as unknown. */
 export const SEND_TIMEOUT_MS = 20 * SECOND;
-/** Looking up unresolved orders before anything else; it must not hold up a sell for long. */
+/**
+ * Looking up unresolved orders before anything else, and asking for the authorization's end when an executor opens and
+ * before a sell. Neither may hold up a sell for long, so an answer that takes longer is dropped.
+ */
 export const SETTLE_TIMEOUT_MS = 2 * SECOND;
-/** Each of the up to three groups of reads for one order: its ID, the permissions, then everything else together. */
+/** Each group of reads that nothing goes on without: an order's ID, a buy's permissions, then all the rest together. */
 export const READ_TIMEOUT_MS = 5 * SECOND;
 
 /** No buys in the last 24 hours of an authorization, so there is time to renew it. */

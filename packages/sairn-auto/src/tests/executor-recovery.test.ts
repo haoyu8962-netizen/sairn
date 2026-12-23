@@ -341,7 +341,7 @@ describe("settling by hand", () => {
 class BreakingDisk implements FileOperations {
 	remaining: number;
 	readonly #mode: "before" | "half" | "after" | "sync";
-	#isWriting = 0;
+	#isWriting = Number.NaN;
 
 	constructor(remaining: number, mode: "before" | "half" | "after" | "sync") {
 		this.remaining = remaining;
@@ -492,6 +492,27 @@ describe("time that passes while an order is prepared", () => {
 		};
 		expect(resultOf(await bench.sell())).toBe(code);
 		expect(bench.exchange.orders).toHaveLength(code === "executed" ? 1 : 0);
+	});
+
+	it.each<[string, (bench: Bench) => void]>([
+		["this computer's time", (bench) => bench.clock.shiftWall(10 * 60 * SECOND)],
+		[
+			"the clock that nobody can set",
+			(bench) => {
+				bench.clock.suspend(10 * 60 * SECOND);
+				bench.clock.shiftWall(-10 * 60 * SECOND);
+			},
+		],
+	])("does not sell on a no about its ID that is old by %s alone", async (_, change) => {
+		const bench = await startBench();
+		const findOrder = bench.exchange.findOrder.bind(bench.exchange);
+		bench.exchange.findOrder = async (...input) => {
+			const answer = await findOrder(...input);
+			change(bench);
+			return answer;
+		};
+		expect(await bench.sell()).toMatchObject({ refusal: { code: "DATA_UNAVAILABLE", detail: { source: "exchange" } } });
+		expect(bench.exchange.orders).toHaveLength(0);
 	});
 
 	it.each([

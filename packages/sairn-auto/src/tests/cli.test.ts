@@ -1,9 +1,10 @@
 import { execFile } from "node:child_process";
-import { existsSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { chmodSync, existsSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import type { DraftNetwork } from "@sairn/hl-core/market-ids";
 import { describe, expect, it } from "vitest";
 import {
+	describeError,
 	describeFailure,
 	describeOrder,
 	describeRefusal,
@@ -13,9 +14,15 @@ import {
 	formatUsd,
 } from "../cli/text.ts";
 import { directoryPaths, UnsafePathError } from "../journal/directory.ts";
+import { AlreadyRunningError } from "../journal/instance-lock.ts";
+import { JournalDamagedError, JournalMissingError } from "../journal/journal-file.ts";
+import { JournalNewerError } from "../journal/ledger.ts";
+import type { StoppedBy } from "../journal/records.ts";
 import { Store } from "../journal/store.ts";
+import { LimitSettingsError } from "../limits.ts";
 import { stopFromOutside } from "../observer.ts";
 import type { RefusalCode } from "../refusal.ts";
+import type { BuyingState, ExecutorStatus } from "../status.ts";
 import { ACCOUNT, agent, Bench, DAY, PERMIT, startBench, temporaryDirectory } from "./harness.ts";
 
 const PACKAGE = join(import.meta.dirname, "../..");
@@ -88,6 +95,25 @@ describe("the command line", () => {
 		expect(answer.output).toContain("网络：主网\n状态：已停止买入");
 		expect(existsSync(directoryPaths(sound).permit)).toBe(false);
 	});
+
+	it.skipIf(process.getuid?.() === 0).each([
+		[0o500, "没能停止买入，执行器可能还会继续买入", true],
+		[0o300, "已停止买入，但断电后可能失效", false],
+	])(
+		"says what became of the stop when the disk refuses, and still stops the other: %o",
+		async (mode, text, isThere) => {
+			const HOME = temporaryDirectory();
+			const [failing, sound] = [authorizedDirectory(HOME, "testnet"), authorizedDirectory(HOME, "mainnet")];
+			chmodSync(failing, mode);
+			const answer = await cliWith({ HOME }, "stop");
+			chmodSync(failing, 0o700);
+			expect(answer).toMatchObject({ code: 1, errors: "" });
+			expect(answer.output).toContain(`${text}，请到 Hyperliquid 网页的 API 页面删除这把钥匙。读写文件失败：EACCES`);
+			expect(answer.output).toContain("网络：主网\n状态：已停止买入");
+			expect(existsSync(directoryPaths(failing).permit)).toBe(isThere);
+			expect(existsSync(directoryPaths(sound).permit)).toBe(false);
+		},
+	);
 
 	it("says that a journal is missing", async () => {
 		const directory = authorizedDirectory(temporaryDirectory(), "testnet");
@@ -230,14 +256,89 @@ describe("the texts", () => {
 
 	it("say what could not be written down", () => {
 		const text = (code: RefusalCode, detail: Record<string, string>) => describeRefusal({ code, detail });
-		expect(text("NOT_SENT", { reason: "permit", isRecorded: "true" })).toBe("没有发出：读不到买入许可文件");
+		expect(text("NOT_SENT", { reason: "permit", isRecorded: "true" })).toBe(
+			"没有发出：读不到买入许可文件，没法确认有没有人停止过",
+		);
 		expect(text("NOT_SENT", { reason: "stale", isRecorded: "false" })).toMatch(
 			/没法确认这一点已经记进账本；重启后先看状态，这一笔可能显示为结果不明$/,
 		);
-		expect(text("DUPLICATE_ORDER", { requestId: "x", isStopDurable: "true" })).toMatch(/已停止买入$/);
-		expect(text("DUPLICATE_ORDER", { requestId: "x", isStopDurable: "false" })).toContain("重启后可能失效");
-		expect(text("JOURNAL_UNAVAILABLE", { reason: "EIO", isStopDurable: "true" })).toMatch(/要重启后看状态（EIO）$/);
-		expect(text("JOURNAL_UNAVAILABLE", { reason: "EIO", isStopDurable: "false" })).toContain("重启后可能失效");
+		expect(text("DUPLICATE_ORDER", { requestId: "x" })).toMatch(/已停止买入$/);
+		expect(text("JOURNAL_UNAVAILABLE", { reason: "EIO" })).toMatch(/要重启后看状态（EIO）$/);
+	});
+
+	it("add to any refusal that a restart could undo the stop, once", () => {
+		const warning = "。买入已经停止，但没能写进磁盘，重启后可能失效，请到 Hyperliquid 网页的 API 页面删除这把钥匙";
+		for (const [code, detail] of [
+			["DUPLICATE_ORDER", { requestId: "x" }],
+			["JOURNAL_UNAVAILABLE", { reason: "EIO" }],
+			["STOPPED", {}],
+			["TOO_FREQUENT", { rule: "interval" }],
+		] as [RefusalCode, Record<string, string>][]) {
+			const plain = describeRefusal({ code, detail, retryAfterMs: 1_000 });
+			const atRisk = { code, detail: { ...detail, isStopDurable: "false" }, retryAfterMs: 1_000 };
+			expect(plain).not.toContain("重启后可能失效");
+			expect(describeRefusal(atRisk)).toBe(`${plain}${warning}`);
+		}
+	});
+
+	it("name a reason of the exchange's port as such, even one that reads like an own reason", () => {
+		const text = (reason: string) => describeRefusal({ code: "NOT_SENT", detail: { reason, isRecorded: "true" } });
+		expect(text("expired")).toBe("没有发出：授权已到期，或剩余不到 24 小时不能再买入");
+		expect(text("port: expired")).toBe("没有发出：交易所接口给的原因是 expired");
+		expect(text("too-late")).toBe("没有发出：订单剩余的有效时间不足 5 秒（准备太久，或者授权马上到期）");
+	});
+
+	it("say what each state means, who stopped and what only the files say", async () => {
+		const bench = await startBench();
+		const status = bench.executor.status();
+		const linesOf = (change: Partial<ExecutorStatus>) => describeStatus({ ...status, ...change });
+		const states: Record<BuyingState, string> = {
+			allowed: "可以买入",
+			"not-authorized": "还没有授权",
+			"waiting-for-outcome": "暂停买入：有订单结果不明",
+			stopped: "已停止买入",
+			"permit-unreadable": "读不到买入许可文件，现在不能买入",
+			expiring: "授权剩余不到 24 小时，只能卖出",
+			expired: "授权已到期，什么都不会发出",
+			"journal-unavailable": "账本写不进去，什么都不会发出",
+		};
+		for (const [buying, text] of Object.entries(states)) {
+			expect(linesOf({ buying: buying as BuyingState })[1]).toBe(`状态：${text}`);
+		}
+		const stoppedBy: Record<StoppedBy, string> = {
+			ai: "由 AI 停止",
+			person: "由你停止",
+			executor: "执行器自己停止",
+			outside: "买入许可文件不见了，或者不是给这次授权的；谁停的没有记录",
+		};
+		for (const [by, text] of Object.entries(stoppedBy)) {
+			const stop = { by: by as StoppedBy, reason: "", at: status.authorization?.validUntil ?? 0 };
+			expect(linesOf({ stop })[2]).toMatch(new RegExp(`^停止：\\d{4}-\\d\\d-\\d\\d \\d\\d:\\d\\d ${text}$`));
+		}
+		const atRisk = "注意：买入已经停止，但没能写进磁盘，重启后可能失效";
+		const filesOnly = "以上只是磁盘上的内容";
+		for (const [isStopDurable, own, other] of [
+			[true, false, false],
+			[false, true, false],
+			[null, false, true],
+		] as const) {
+			const text = linesOf({ isStopDurable }).join("\n");
+			expect([text.includes(atRisk), text.includes(filesOnly)]).toEqual([own, other]);
+		}
+	});
+
+	it("say what a person can do about each failure, and call every other one a bug", () => {
+		const failure = (error: unknown) => describeFailure(error, "/d");
+		expect(failure(new AlreadyRunningError())).toBe("已经有一个执行器在使用这个目录。");
+		expect(failure(new JournalDamagedError(3, "x"))).toMatch(
+			/^账本已损坏：\/d\/journal\.jsonl 第 3 行。.*删除这把 API 钥匙/,
+		);
+		expect(failure(new JournalMissingError())).toMatch(/^账本不见了：\/d .*删除这把 API 钥匙/);
+		expect(failure(new JournalNewerError(2))).toBe("账本来自更新的版本，请先升级本程序。");
+		expect(failure(new LimitSettingsError("unknown-key", "a"))).toBe("config.json 里的限额设置有误：unknown-key: a");
+		expect(failure(Object.assign(new Error("EIO: x"), { code: "EIO" }))).toBe("读写文件失败：EIO: x");
+		expect(failure(new TypeError("x"))).toBeNull();
+		expect(describeError(new TypeError("x"), "/d")).toMatch(/^程序内部错误：TypeError: x/);
 	});
 
 	it("give the reason that applies", () => {
@@ -247,7 +348,7 @@ describe("the texts", () => {
 		expect(text("NOT_AUTHORIZED", "approval-ended")).toBe("这把钥匙的授权已经到期，没有启用");
 		expect(text("NOT_AUTHORIZED", "no-permit")).toBe("买入许可文件写不进去，没有启用");
 		expect(text("CANNOT_SETTLE", "no-open-question")).toBe("这个编号没有等待人工核对的订单");
-		expect(text("CANNOT_SETTLE", "too-early")).toBe("这笔订单还可能成交，现在不能人工登记");
+		expect(text("CANNOT_SETTLE", "too-early")).toBe("还不能确认这笔订单不会再成交，现在不能人工登记");
 		expect(text("CANNOT_SETTLE", "no-clear-no")).toContain("没有明确回答“没有这笔订单”");
 		expect(text("LIMITS_UNREADABLE", "unknown-key: a")).toContain("（unknown-key: a）");
 		expect(text("LIMITS_UNREADABLE", "UNSAFE_PATH")).toContain("chmod 600");

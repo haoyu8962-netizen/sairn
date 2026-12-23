@@ -14,7 +14,7 @@ import {
 	readOutcome,
 } from "./journal/ledger.ts";
 import { PermitDraft, type PermitState, readPermit, withdrawBuying } from "./journal/permit.ts";
-import type { SendingRecord, StoppedBy } from "./journal/records.ts";
+import type { JournalRecords, SendingRecord, StoppedBy } from "./journal/records.ts";
 import { Store } from "./journal/store.ts";
 import {
 	ACTION_LIFETIME_MS,
@@ -59,14 +59,17 @@ export type AuthorizeAnswer =
 	| { kind: "refused"; refusal: Refusal }
 	| {
 			kind: "authorized";
-			/** In force from now on, for sells in any case. */
+			/** In force from now on, for sells too. */
 			authorization: Authorization;
-			/** Whether it can buy now, as `status` tells it: the permit may have failed, or somebody stopped meanwhile. */
+			/**
+			 * Whether it can buy now, as `status` tells it: the permit may have failed, or somebody stopped meanwhile. With
+			 * `journal-unavailable` this executor sells nothing either; the next one does.
+			 */
 			buying: BuyingState;
 	  };
 
 export interface StopAnswer {
-	/** False when neither the withdrawn permit nor the stop's record is certain to outlive this process. */
+	/** False when a restart could undo the stop: neither the permit's removal nor the stop's record is certain. */
 	isDurable: boolean;
 	/** The buy that was handed to the exchange and whose outcome is not known yet: stopping cannot take it back. */
 	buyInFlight: string | null;
@@ -94,6 +97,10 @@ export class NetworkClosedError extends Error {
 
 type JudgedOrder = Omit<SendingRecord, "digest" | "cloid" | "attempt">;
 
+function notSent(data: JournalRecords["not-sent"]): OutcomeRecord {
+	return { type: "not-sent", data };
+}
+
 function repeated(order: OrderAttempt): OrderAnswer {
 	return { kind: "order", order: { ...order }, isRepeat: true, isRecorded: true };
 }
@@ -103,6 +110,7 @@ function needPermit<Result>(run: () => Result): Result {
 	try {
 		return run();
 	} catch (error) {
+		if (error instanceof RefusedError) throw error;
 		return refuse("NOT_AUTHORIZED", { reason: "no-permit", cause: failureReason(error) });
 	}
 }
@@ -161,19 +169,19 @@ export class Executor {
 		}
 	}
 
-	/** Bytes of an unfinished journal line that opening removed; that line had never counted. */
+	/** Bytes behind the journal's last complete line that opening removed, as an interrupted write leaves them. */
 	get repairedBytes(): number {
 		return this.#store.repairedBytes;
 	}
 
 	/**
-	 * A copy that shares nothing with the executor; a stop that it finds is recorded. Fails when `config.json` cannot be
-	 * used, as opening does.
+	 * A copy that shares nothing with the executor. A stop that it finds is recorded, also when it then fails because
+	 * `config.json` cannot be used, as opening does.
 	 */
 	status(): ExecutorStatus {
 		if (!this.#closing) this.#secureStop();
-		const limits = this.#readLimits();
 		const facts = this.#buyingFacts();
+		const limits = this.#readLimits();
 		return structuredClone(describeStatus({ ...facts, isStopDurable: this.#unsafeStop === null, limits }));
 	}
 
@@ -205,9 +213,12 @@ export class Executor {
 		}
 	}
 
-	/** Ends all buying at once, also while an order is being prepared; only a new authorization starts it again. */
+	/**
+	 * Ends all buying at once, also while an order is being prepared; only a new authorization starts it again. It works
+	 * after `close` too, and then stops whichever executor uses the directory.
+	 */
 	stop(by: Extract<StoppedBy, "ai" | "person">, reason: string): StopAnswer {
-		return this.#stop(by, reason);
+		return this.#stop(by === "person" ? by : "ai", reason);
 	}
 
 	/** Waits for the order that is being sent, so that its outcome is recorded, and gives the directory back. */
@@ -242,11 +253,12 @@ export class Executor {
 		}
 	}
 
+	/** The error as an answer. Whatever was refused, it also tells of a stop that a restart could undo. */
 	#refusalOf(error: unknown): Refusal {
-		if (error instanceof RefusedError) return error.refusal;
-		if (!(error instanceof JournalUnavailableError)) throw error;
-		const isStopDurable = String(this.#unsafeStop === null);
-		return refusal("JOURNAL_UNAVAILABLE", { reason: error.message, isStopDurable });
+		if (!(error instanceof RefusedError) && !(error instanceof JournalUnavailableError)) throw error;
+		const isRefused = error instanceof RefusedError;
+		const told = isRefused ? error.refusal : refusal("JOURNAL_UNAVAILABLE", { reason: error.message });
+		return this.#unsafeStop ? { ...told, detail: { ...told.detail, isStopDurable: "false" } } : told;
 	}
 
 	/** Read anew every time, so that the limits a person sees in the file are the ones in force. */
@@ -295,14 +307,18 @@ export class Executor {
 				// The permit alone keeps buying stopped; the next executor records it.
 			}
 		}
-		const isRecorded = ledger.stop !== null && this.#store.isUsable;
-		const isDurable = isWithdrawn || isRecorded || !ledger.authorization;
+		// Without an authorization there is nothing to undo, as long as nobody else could have recorded one here.
+		const isRecorded = this.#store.isKept && (ledger.stop !== null || ledger.authorization === null);
+		const isDurable = isWithdrawn || isRecorded;
 		this.#unsafeStop = isDurable ? null : { by, reason };
 		const buyInFlight = ledger.unresolved.find(({ side }) => side === "buy")?.requestId ?? null;
 		return { isDurable, buyInFlight };
 	}
 
-	/** Tries again what the disk refused before: it may work again by now, and the next executor must find the stop. */
+	/**
+	 * Tries again what the disk refused before: it may work again by now, and the next executor must find the stop. Like
+	 * any stop it removes whatever permit is there, even one that another executor has written since the lock was deleted.
+	 */
 	#secureStop(): void {
 		if (this.#unsafeStop) this.#stop(this.#unsafeStop.by, this.#unsafeStop.reason);
 	}
@@ -319,7 +335,7 @@ export class Executor {
 		return permit;
 	}
 
-	/** Why nothing may be bought now: `permit` when that cannot be told, which is no stop. */
+	/** Why nothing may be bought now: `permit` when it cannot be told whether somebody stopped, which records no stop. */
 	#buyingObstacle(): "stopped" | "permit" | null {
 		const permit = this.#readPermit();
 		if (this.#store.ledger.stop || permit === "missing") return "stopped";
@@ -357,8 +373,8 @@ export class Executor {
 		);
 		const lookup = readLookup(answer) ?? refuse("DATA_UNAVAILABLE", { source: "order" });
 		if (lookup.kind === "absent") return;
-		const { isDurable } = this.#stop("executor", "journal-incomplete");
-		refuse("DUPLICATE_ORDER", { requestId, isStopDurable: String(isDurable) });
+		this.#stop("executor", "journal-incomplete");
+		refuse("DUPLICATE_ORDER", { requestId });
 	}
 
 	/**
@@ -384,7 +400,8 @@ export class Executor {
 
 	/**
 	 * Asks whether the authorization ends earlier by now, for whoever does not depend on the answer: an executor that
-	 * opens, because the one before may not have been able to write it down, and a sell, which nothing may hold up.
+	 * opens, because the one before may not have been able to write it down, and a sell, which nothing may hold up. An
+	 * answer that takes longer is dropped, and the next order asks again.
 	 */
 	async #recheckEnd(): Promise<void> {
 		const { authorization } = this.#store.ledger;
@@ -414,6 +431,7 @@ export class Executor {
 		const attempt = (known?.attempt ?? 0) + 1;
 		const permissions = request.side === "buy" ? await this.#readPermissions(authorization, READ_TIMEOUT_MS) : null;
 		if (request.side === "sell") await this.#recheckEnd();
+		this.#store.check();
 		const context = { port: this.#port, local: this.#local, exchange: this.#exchange, account };
 		const quote = await named("exchange", () => readForOrder(context, request));
 		const readings: Readings = { ...quote, beganAt, permissions };
@@ -456,9 +474,10 @@ export class Executor {
 	}
 
 	async #send(order: SendingRecord, readings: Readings): Promise<OrderAnswer> {
+		const { cloid, attempt } = order;
 		const recordedAt = this.#store.record("sending", order);
-		const obstacle = this.#lastObstacle(order, readings);
-		const outcome = obstacle ? judgeAnswer(order, { kind: "not-sent", reason: obstacle }) : await this.#place(order);
+		const reason = this.#lastObstacle(order, readings);
+		const outcome = reason ? notSent({ cloid, attempt, reason }) : await this.#place(order);
 		const isRecorded = this.#recordOutcome(outcome);
 		if (outcome.type === "not-sent") {
 			return refuse("NOT_SENT", { reason: outcome.data.reason, isRecorded: String(isRecorded) });
@@ -516,13 +535,24 @@ export class Executor {
 		if (ledger.authorization && ledger.authorization.account !== account) refuse("ACCOUNT_MISMATCH");
 		if (ledger.wasAgentUsed(agent)) refuse("AGENT_REUSED");
 		this.#readPermit();
+		const stopsBefore = this.#stopCount;
+		const requireNoStop = () => {
+			if (this.#stopCount !== stopsBefore) refuse("STOPPED");
+		};
 		const isInForce = ledger.authorization !== null && ledger.stop === null;
-		const permit = needPermit(() => new PermitDraft(paths.permit, isInForce));
+		const permit = needPermit(() => {
+			try {
+				return new PermitDraft(paths.permit, isInForce);
+			} catch (error) {
+				this.#readPermit();
+				requireNoStop();
+				throw error;
+			}
+		});
 		try {
-			const stopsBefore = this.#stopCount;
 			const validUntil = await this.#readApproval(account, agent).finally(() => this.#readPermit());
 			if (!needPermit(() => permit.isInPlace())) this.#stop("outside", "permit-missing");
-			if (this.#stopCount !== stopsBefore) refuse("STOPPED");
+			requireNoStop();
 			const authorization: Authorization = { account, agent, validUntil };
 			this.#replaceAuthorization(authorization, permit);
 			return { kind: "authorized", authorization, buying: buyingState(this.#buyingFacts()) };

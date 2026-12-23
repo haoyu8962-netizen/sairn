@@ -1,11 +1,12 @@
 import * as fs from "node:fs";
-import { basename } from "node:path";
+import { basename, dirname } from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { describeStatus } from "../cli/text.ts";
+import { describeRefusal, describeStatus } from "../cli/text.ts";
 import { directoryPaths } from "../journal/directory.ts";
 import { acquireInstanceLock } from "../journal/instance-lock.ts";
 import { PermitDraft, withdrawBuying } from "../journal/permit.ts";
 import { Store } from "../journal/store.ts";
+import { observeStatus } from "../observer.ts";
 import { agent, Bench, DAY, PERMIT, resultOf, startBench, temporaryDirectory } from "./harness.ts";
 
 // The real file system, with every call that matters here written down and open to being made to fail.
@@ -16,6 +17,7 @@ const { calls, hooks } = vi.hoisted(() => ({
 		lstat: null as ((path: string) => void) | null,
 		/** Before the file is looked at, so that it also fails for one that is not there. */
 		beforeLstat: null as ((path: string) => void) | null,
+		beforeOpen: null as ((path: string) => void) | null,
 		close: null as ((name: string | undefined) => void) | null,
 		/** Fails a write or a flush, or says how much of the text is written. */
 		change: null as
@@ -31,6 +33,7 @@ vi.mock("node:fs", async (importOriginal) => {
 	return {
 		...real,
 		openSync: (path: fs.PathLike, ...rest: [fs.OpenMode, fs.Mode?]) => {
+			hooks.beforeOpen?.(String(path));
 			const descriptor = real.openSync(path, ...rest);
 			opened.set(descriptor, String(name(path)));
 			return descriptor;
@@ -80,6 +83,7 @@ afterEach(() => {
 	hooks.stat = null;
 	hooks.lstat = null;
 	hooks.beforeLstat = null;
+	hooks.beforeOpen = null;
 	hooks.close = null;
 	hooks.change = null;
 });
@@ -98,13 +102,82 @@ function failOnce(): never {
 }
 
 describe("what has to survive a power cut", () => {
-	it("includes the names of the directories that did not exist before", () => {
+	it("includes the names of the directories above, before the mark says that all is there", () => {
 		const root = temporaryDirectory();
 		open(`${root}/a/b/c`).close();
-		expect(calls.slice(0, 3)).toEqual(["sync b", "sync a", `sync ${basename(root)}`]);
+		const start = calls.indexOf("sync b");
+		expect(calls.slice(start, start + 3)).toEqual(["sync b", "sync a", `sync ${basename(root)}`]);
+		expect(calls.slice(-2)).toEqual(["sync journal-created", "sync c"]);
 		calls.length = 0;
 		open(`${root}/a/b/c`).close();
-		expect(calls).toEqual([]);
+		expect(calls).toEqual(["sync journal.jsonl", "sync c"]);
+	});
+
+	it("is flushed by the next start when the first one ended early, wherever that was", () => {
+		const parent = temporaryDirectory();
+		open(`${parent}/whole/net`).close();
+		const steps = calls.filter((call) => call.startsWith("sync")).length;
+		expect(steps).toBeGreaterThan(7);
+		for (let failing = 1; failing <= steps; failing += 1) {
+			const root = `${parent}/${failing}/net`;
+			calls.length = 0;
+			let seen = 0;
+			hooks.change = (step) => {
+				if (step === "sync") seen += 1;
+				if (seen !== failing) return undefined;
+				calls.pop();
+				return failOnce();
+			};
+			expect(() => open(root)).toThrow("EIO");
+			const before = calls.length;
+			open(root).close();
+			const above = [`sync ${failing}`, `sync ${basename(parent)}`];
+			expect([failing, calls]).toEqual([failing, expect.arrayContaining(["sync journal.jsonl", ...above])]);
+			expect(calls.slice(before)).toContain("sync net");
+		}
+	});
+
+	it("ends where another disk begins", () => {
+		const root = temporaryDirectory();
+		hooks.stat = (path, stats) => {
+			if (stats && path === root) stats.dev += 1;
+		};
+		open(`${root}/a/b/c`).close();
+		expect(calls).toEqual(expect.arrayContaining(["sync b", "sync a"]));
+		expect(calls).not.toContain(`sync ${basename(root)}`);
+	});
+
+	it("does not need directories above that this user may not read, but every other failure counts", () => {
+		const root = temporaryDirectory();
+		const failWith = (code: string) => (path: string) => {
+			if (path === dirname(root)) throw Object.assign(new Error(code), { code });
+		};
+		hooks.beforeOpen = failWith("EIO");
+		expect(() => open(root)).toThrow("EIO");
+		for (const code of ["EACCES", "EPERM"]) {
+			hooks.beforeOpen = failWith(code);
+			fs.rmSync(directoryPaths(root).created, { force: true });
+			open(root).close();
+			expect(fs.existsSync(directoryPaths(root).created)).toBe(true);
+		}
+	});
+
+	it("is not taken for flushed because an executor before wrote it", async () => {
+		const bench = await startBench();
+		hooks.change = (step) => (step === "sync" ? fail() : undefined);
+		expect(bench.executor.stop("person", "")).toMatchObject({ isDurable: false });
+		expect(observeStatus(bench.directory, bench.clock.wallNow())).toMatchObject({
+			buying: "stopped",
+			stop: { by: "person" },
+			isStopDurable: null,
+			shouldRevoke: true,
+		});
+		await expect(bench.open()).rejects.toThrow("EIO");
+		hooks.change = null;
+		calls.length = 0;
+		await bench.open();
+		expect(calls).toEqual(["sync journal.jsonl", `sync ${basename(bench.directory)}`]);
+		expect(bench.executor.status()).toMatchObject({ buying: "stopped", isStopDurable: true });
 	});
 
 	it("is synced with its directory: the permit's creation and removal, and the new journal", () => {
@@ -119,14 +192,15 @@ describe("what has to survive a power cut", () => {
 		expect(calls).toEqual(["unlink buying-allowed", `sync ${basename(root)}`]);
 		calls.length = 0;
 		open(root).close();
-		expect(calls).toEqual([
+		expect(calls.slice(0, 6)).toEqual([
 			"sync journal.jsonl.new",
 			"link journal.jsonl.new journal.jsonl",
 			"unlink journal.jsonl.new",
 			`sync ${basename(root)}`,
-			"sync journal-created",
+			"sync journal.jsonl",
 			`sync ${basename(root)}`,
 		]);
+		expect(calls.slice(-2)).toEqual(["sync journal-created", `sync ${basename(root)}`]);
 	});
 });
 
@@ -212,7 +286,9 @@ describe("a stop on a disk that takes nothing for a while", () => {
 		hooks.change = null;
 		expect(bench.executor.status()).toMatchObject({ isStopDurable: true });
 		expect(describeStatus(bench.executor.status()).join("\n")).not.toContain("重启后可能失效");
-		expect(await bench.sell()).toMatchObject({ refusal: { detail: { isStopDurable: "true" } } });
+		const selling = await bench.sell();
+		expect(selling).toMatchObject({ refusal: { code: "JOURNAL_UNAVAILABLE" } });
+		expect(selling).not.toHaveProperty("refusal.detail.isStopDurable");
 		await bench.open();
 		expect(resultOf(await bench.buy())).toBe("STOPPED");
 	});
@@ -261,6 +337,82 @@ describe("a stop on a disk that takes nothing for a while", () => {
 		expect(bench.executor.status()).toMatchObject({ buying: "allowed", authorization });
 	});
 
+	it("is told with every refusal, whatever else was wrong", async () => {
+		const { bench } = await stopInVain();
+		const isAtRisk = { isStopDurable: "false" };
+		expect(await bench.submit({ side: "hold" })).toMatchObject({
+			refusal: { code: "INVALID_REQUEST", detail: { field: "side", ...isAtRisk } },
+		});
+		await bench.executor.close();
+		const answer = await bench.sell();
+		expect(answer).toMatchObject({ refusal: { code: "CLOSED", detail: isAtRisk } });
+		if (answer.kind === "refused") expect(describeRefusal(answer.refusal)).toContain("重启后可能失效");
+		hooks.change = null;
+	});
+
+	it.each<[string, string, (bench: Bench, change: () => void) => void]>([
+		[
+			"STOPPED",
+			"another process stopped before the order",
+			(bench, change) => {
+				fs.unlinkSync(bench.paths.permit);
+				change();
+			},
+		],
+		[
+			"NOT_SENT",
+			"another process stopped while it was prepared",
+			(bench, change) => {
+				const readMarket = bench.exchange.readMarket.bind(bench.exchange);
+				bench.exchange.readMarket = (...input) => {
+					hooks.change = (step, name) => {
+						if (step !== "sync" || name !== "journal.jsonl") return undefined;
+						fs.unlinkSync(bench.paths.permit);
+						change();
+						return undefined;
+					};
+					return readMarket(...input);
+				};
+			},
+		],
+	])("is told with %s when %s", async (code, _, prepare) => {
+		const bench = await startBench();
+		prepare(bench, () => {
+			hooks.change = fail;
+		});
+		expect(await bench.buy()).toMatchObject({ refusal: { code, detail: { isStopDurable: "false" } } });
+		hooks.change = null;
+	});
+
+	it("is told with a sell for which an earlier end could not be written down, before anything else about it", async () => {
+		const bench = await startBench();
+		bench.exchange.permissions.agentValidUntil = bench.exchange.now() + 10 * DAY;
+		hooks.change = fail;
+		expect(await bench.sell("1000")).toMatchObject({
+			refusal: { code: "JOURNAL_UNAVAILABLE", detail: { reason: "EIO", isStopDurable: "false" } },
+		});
+		hooks.change = null;
+	});
+
+	it.each(["write", "sync"])(
+		"stays certain once it was, whatever fails from a %s on, while the journal is there",
+		async (first) => {
+			const bench = await startBench();
+			expect(bench.executor.stop("person", "")).toMatchObject({ isDurable: true });
+			hooks.change = (step) => {
+				if (step !== first) return undefined;
+				hooks.change = fail;
+				return fail();
+			};
+			await bench.sell();
+			expect(bench.executor.stop("person", "")).toMatchObject({ isDurable: true });
+			expect(bench.executor.status()).toMatchObject({ buying: "journal-unavailable", isStopDurable: true });
+			fs.truncateSync(bench.paths.journal, 100);
+			expect(bench.executor.stop("person", "")).toMatchObject({ isDurable: false });
+			hooks.change = null;
+		},
+	);
+
 	it("is none when nothing was authorized", async () => {
 		const bench = new Bench();
 		await bench.open();
@@ -297,8 +449,12 @@ describe("a stop for an order that the journal does not know", () => {
 		await other.buy("100", { requestId: "x" });
 		bench.exchange.orders.push(...other.exchange.orders);
 		if (isDead) hooks.change = fail;
-		expect(await bench.buy("100", { requestId: "x" })).toMatchObject({
-			refusal: { code: "DUPLICATE_ORDER", detail: { isStopDurable: String(!isDead) } },
+		expect(await bench.buy("100", { requestId: "x" })).toEqual({
+			kind: "refused",
+			refusal: {
+				code: "DUPLICATE_ORDER",
+				detail: isDead ? { requestId: "x", isStopDurable: "false" } : { requestId: "x" },
+			},
 		});
 		hooks.change = null;
 	});
@@ -411,6 +567,37 @@ describe("an authorization on a disk that fails at the permit", () => {
 		hooks.change = null;
 		await bench.open();
 		expect(resultOf(await bench.buy())).toBe("executed");
+	});
+});
+
+describe("a stop from another process that comes just before the permit's file is opened", () => {
+	it("is recorded, and the authorization is refused for it", async () => {
+		const bench = await startBench();
+		hooks.beforeOpen = (path) => {
+			if (path !== bench.paths.permit) return;
+			hooks.beforeOpen = null;
+			fs.unlinkSync(path);
+		};
+		expect(await bench.authorize(2)).toMatchObject({ refusal: { code: "STOPPED" } });
+		bench.putPermitBack();
+		expect(resultOf(await bench.buy())).toBe("STOPPED");
+		expect(bench.executor.status()).toMatchObject({ stop: { by: "outside" }, authorization: { agent: agent(1) } });
+	});
+});
+
+describe("a first start while another process asks for the status", () => {
+	it("is not taken for a lost journal", () => {
+		const root = temporaryDirectory();
+		const { journal } = directoryPaths(root);
+		hooks.beforeLstat = (path) => {
+			if (path !== directoryPaths(root).created && path !== journal) return;
+			hooks.lstat = () => {
+				hooks.lstat = null;
+				hooks.beforeLstat = null;
+				open(root).close();
+			};
+		};
+		expect(observeStatus(root, 5)).toMatchObject({ buying: "not-authorized" });
 	});
 });
 

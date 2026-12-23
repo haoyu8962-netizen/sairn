@@ -1,8 +1,11 @@
 import { chmodSync, writeFileSync } from "node:fs";
 import { createAutoOrderId } from "@sairn/hl-core/auto-order-id";
 import { describe, expect, it } from "vitest";
+import { describeStatus } from "../cli/text.ts";
 import { NETWORK_GATES } from "../network-gate.ts";
-import { TOKEN } from "../testing/fake-exchange.ts";
+import { observeStatus } from "../observer.ts";
+import type { ExecutorStatus } from "../status.ts";
+import { type PlaceFault, TOKEN } from "../testing/fake-exchange.ts";
 import { ACCOUNT, agent, Bench, DAY, HOUR, resultOf, startBench, writeAll } from "./harness.ts";
 
 const SECOND = 1_000;
@@ -98,7 +101,7 @@ describe("one request ID is one order", () => {
 		const bench = await startBench();
 		bench.exchange.placeFault = "not-sent";
 		expect(await bench.buy("100", { requestId: "x" })).toMatchObject({
-			refusal: { code: "NOT_SENT", detail: { reason: "no connection" } },
+			refusal: { code: "NOT_SENT", detail: { reason: "port: no connection" } },
 		});
 		expect(resultOf(await bench.buy("101", { requestId: "x" }))).toBe("REQUEST_ID_REUSED");
 		expect(resultOf(await bench.buy("100", { requestId: "x" }))).toBe("executed");
@@ -395,6 +398,28 @@ describe("lower limits in config.json", () => {
 });
 
 describe("the status", () => {
+	it("shows the lower limits, what they leave, every open question and the last five orders, to anyone who asks", async () => {
+		const bench = await startBench();
+		for (let order = 0; order < 5; order += 1) await bench.buy();
+		bench.exchange.placeFault = "request-lost";
+		await bench.buy("100", { requestId: "lost" });
+		bench.exchange.hidesOrders = true;
+		for (let order = 0; order < 5; order += 1) await bench.sell();
+		writeFileSync(bench.paths.config, '{"maxDailyBuyUsd":"300"}', { mode: 0o600 });
+		for (const status of [bench.executor.status(), observeStatus(bench.directory, bench.clock.wallNow())]) {
+			expect(status).toMatchObject({
+				buying: "waiting-for-outcome",
+				limits: { maxDailyBuyUsd: "300" },
+				usage: { spentUsd: "593.788", remainingUsd: "0", orders: 6 },
+				unresolved: [{ requestId: "lost" }],
+				counts: { executed: 10, unknown: 1 },
+			});
+			expect(status?.recent.map(({ side }) => side)).toEqual(["sell", "sell", "sell", "sell", "sell"]);
+			const text = describeStatus(status as ExecutorStatus);
+			expect(text).toContainEqual(expect.stringMatching(/^结果不明：lost 买入/));
+		}
+	});
+
 	it("is a copy: changing it changes nothing", async () => {
 		const bench = await startBench();
 		await bench.buy("100", { requestId: "x" });
@@ -679,6 +704,33 @@ describe("answers that cannot be relied on", () => {
 		expect(resultOf(await bench.sell())).toBe("DATA_UNAVAILABLE");
 		expect(resultOf(await bench.buy())).toBe("DATA_UNAVAILABLE");
 		expect(bench.entryTypes).toEqual(["genesis", "authorized"]);
+	});
+
+	const asOrder = { requestId: "lost", verdict: "executed", reason: "" } as const;
+	it.each<[string, "order" | "permissions", PlaceFault | null, (bench: Bench) => Promise<unknown>]>([
+		["an order's ID", "order", null, (bench) => bench.sell()],
+		["the permissions of a buy", "permissions", null, (bench) => bench.buy()],
+		["the end of a new authorization", "permissions", null, (bench) => bench.authorize(2)],
+		["an order that a person settles", "order", "request-lost", (bench) => bench.executor.settleByHand(asOrder)],
+	])("waits five seconds for %s and no longer", async (_, name, fault, ask) => {
+		const bench = await startBench();
+		bench.exchange.placeFault = fault;
+		if (fault) await bench.buy("100", { requestId: "lost" });
+		bench.exchange.readFaults.set(name, "silent");
+		let answer: unknown = null;
+		const asking = ask(bench).then((given) => {
+			answer = given;
+		});
+		const turn = async () => {
+			for (let round = 0; round < 5; round += 1) await new Promise((resolve) => setImmediate(resolve));
+		};
+		await turn();
+		bench.clock.advance(4_999);
+		await turn();
+		expect(answer).toBeNull();
+		bench.clock.advance(1);
+		await asking;
+		expect(answer).toMatchObject({ refusal: { code: "DATA_UNAVAILABLE", detail: { source: name } } });
 	});
 
 	it("does not go on with an older time when the new one cannot be used", async () => {

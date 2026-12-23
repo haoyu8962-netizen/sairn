@@ -83,7 +83,7 @@ export interface JournalContent {
 	entries: readonly JournalEntry[];
 	/** Bytes of the complete lines, the last one's newline included. */
 	length: number;
-	/** Bytes behind them: a write that was cut off and therefore never confirmed to anyone. */
+	/** Bytes behind the last complete line, which opening removes: a write that was cut off. */
 	tornBytes: number;
 	/** The last of the complete lines has no newline yet. */
 	lacksNewline: boolean;
@@ -232,23 +232,34 @@ export class JournalWriter {
 	}
 
 	/**
-	 * Removes a cut-off last line, or gives a complete one the newline it lacks. Until then nothing can be appended; the
-	 * caller first makes sure it may write here.
+	 * Removes a cut-off last line, or gives a complete one the newline it lacks, and syncs the journal in any case: a line
+	 * that was read may never have reached the disk, because the process that wrote it was ended or its sync failed.
+	 * Until then nothing may be appended or relied on; the caller first makes sure it may write here.
 	 */
-	repair(): void {
+	settle(): void {
 		const { length, tornBytes, lacksNewline } = this.content;
 		if (tornBytes > 0) ftruncateSync(this.#descriptor, lacksNewline ? length - 1 : length);
 		if (lacksNewline) writeAll(this.#operations, this.#descriptor, Uint8Array.of(NEWLINE));
-		else if (tornBytes > 0) this.#operations.sync(this.#descriptor);
+		else this.#operations.sync(this.#descriptor);
+		syncDirectory(dirname(this.#path));
 	}
 
 	/** Fails, and from then on always, when this process no longer writes to the journal that lies under its path. */
 	check(): void {
 		if (this.#failure) throw this.#failure;
 		try {
-			this.#checkIdentity();
+			if (this.#ownSize() !== this.#length) throw new Error("another program changed the journal");
 		} catch (error) {
 			throw this.#fail(error);
+		}
+	}
+
+	/** Whether the next writer will find what this one has recorded, which stays true when nothing can be added any more. */
+	get isKept(): boolean {
+		try {
+			return this.#ownSize() >= this.#length;
+		} catch {
+			return false;
 		}
 	}
 
@@ -276,12 +287,12 @@ export class JournalWriter {
 		return this.#failure;
 	}
 
-	/** The path must still name the file this writer opened, and nobody else may have changed its length. */
-	#checkIdentity(): void {
+	/** The length of the file this writer opened. Fails when the path no longer names it or this process is not its owner. */
+	#ownSize(): number {
 		if (!this.#isOwner()) throw new Error("the lock file was removed or replaced");
 		const own = fstatSync(this.#descriptor);
 		const named = statSync(this.#path, { throwIfNoEntry: false });
 		if (named?.ino !== own.ino || named.dev !== own.dev) throw new Error("the journal file was removed or replaced");
-		if (own.size !== this.#length) throw new Error("another program changed the journal");
+		return own.size;
 	}
 }

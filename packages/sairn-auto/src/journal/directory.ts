@@ -61,18 +61,11 @@ export function checkPrivateDirectory(path: string): boolean {
 	return checkPrivate(path, "directory");
 }
 
-/** Creates the directory for its owner only, in a way that survives a power cut, or refuses one that is not. */
+/** Creates the directory for its owner only, or refuses one that is not. */
 export function prepareDirectory(directory: string): DirectoryPaths {
 	const paths = directoryPaths(directory);
-	const first = mkdirSync(paths.root, { recursive: true, mode: 0o700 });
+	mkdirSync(paths.root, { recursive: true, mode: 0o700 });
 	checkPrivateDirectory(paths.root);
-	if (first) {
-		let parent = paths.root;
-		do {
-			parent = dirname(parent);
-			syncDirectory(parent);
-		} while (parent !== dirname(first));
-	}
 	return paths;
 }
 
@@ -100,6 +93,24 @@ export function syncDirectory(root: string): void {
 		fsyncSync(descriptor);
 	} finally {
 		closeSync(descriptor);
+	}
+}
+
+/**
+ * Makes the names of a directory and of everything above it survive a power cut. Which of them are new is not known: an
+ * earlier start may have created them and ended before this. Creating directories never leaves a disk, and one that this
+ * user may not read was not created here.
+ */
+export function syncParents(root: string): void {
+	const { dev } = statSync(root);
+	let path = root;
+	while (dirname(path) !== path && statSync(dirname(path)).dev === dev) {
+		path = dirname(path);
+		try {
+			syncDirectory(path);
+		} catch (error) {
+			if (!["EACCES", "EPERM"].includes((error as NodeJS.ErrnoException).code ?? "")) throw error;
+		}
 	}
 }
 

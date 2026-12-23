@@ -1,6 +1,13 @@
 import { type Stats, statSync } from "node:fs";
 import type { DraftNetwork } from "@sairn/hl-core/market-ids";
-import { checkPrivateFile, createMark, type DirectoryPaths, isSameFile, prepareDirectory } from "./directory.ts";
+import {
+	checkPrivateFile,
+	createMark,
+	type DirectoryPaths,
+	isSameFile,
+	prepareDirectory,
+	syncParents,
+} from "./directory.ts";
 import { acquireInstanceLock, type InstanceLock } from "./instance-lock.ts";
 import { type FileOperations, JournalUnavailableError, JournalWriter } from "./journal-file.ts";
 import { Ledger } from "./ledger.ts";
@@ -17,7 +24,7 @@ export interface StoreOptions {
 export class Store {
 	readonly paths: DirectoryPaths;
 	readonly ledger: Ledger;
-	/** Bytes of an unfinished last line that opening removed. */
+	/** Bytes behind the last complete line that opening removed. */
 	readonly repairedBytes: number;
 	readonly #directory: Stats;
 	readonly #lock: InstanceLock;
@@ -61,8 +68,11 @@ export class Store {
 			if (!isSameFile(paths.root, directory)) {
 				throw new JournalUnavailableError("the directory was moved or replaced");
 			}
-			writer.repair();
-			if (!isCreated) createMark(paths.created);
+			writer.settle();
+			if (!isCreated) {
+				syncParents(paths.root);
+				createMark(paths.created);
+			}
 			return new Store(paths, directory, lock, writer, ledger);
 		} catch (error) {
 			try {
@@ -86,6 +96,11 @@ export class Store {
 		} catch {
 			return false;
 		}
+	}
+
+	/** Whether what was recorded lies where the next executor looks, also when nothing more can be recorded. */
+	get isKept(): boolean {
+		return this.#writer.isKept;
 	}
 
 	/** False once the directory was moved or replaced: what happens under its path is then not about this journal. */

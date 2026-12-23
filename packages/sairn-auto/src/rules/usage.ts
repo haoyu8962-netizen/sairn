@@ -10,7 +10,7 @@ export interface Usage {
 	orders: number;
 	/** Buys that were sent, filled or not. */
 	sends: number;
-	/** Time since the last of them on the clock that says less, leaving out one that was set back since. */
+	/** Time since the last of them on the clock that says less, leaving out one that reads earlier than it was then. */
 	sinceLast: number;
 }
 

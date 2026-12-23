@@ -12,7 +12,7 @@ export type BuyingState =
 	/** An order whose outcome nobody knows holds back every buy. */
 	| "waiting-for-outcome"
 	| "stopped"
-	/** Whether the permit is there cannot be told right now; nothing was stopped. */
+	/** Whether the permit is there cannot be told right now, and so not whether somebody stopped either. */
 	| "permit-unreadable"
 	| "expiring"
 	| "expired"
@@ -25,8 +25,11 @@ export interface ExecutorStatus {
 	authorization: Authorization | null;
 	/** Null when only the permit is missing and no executor has recorded it yet. */
 	stop: Stop | null;
-	/** False when this executor stopped buying and the disk took nothing of it: a restart could undo that stop. */
-	isStopDurable: boolean;
+	/**
+	 * False when this executor stopped buying and the disk took nothing of it: a restart could undo that stop. Null when
+	 * another process asks, which sees only the files: the executor may have stopped without being able to write it down.
+	 */
+	isStopDurable: boolean | null;
 	/** `isEstimate`: counted on this computer's clock alone, because the exchange's time is not known right now. */
 	usage: { spentUsd: string; remainingUsd: string; orders: number; sends: number; isEstimate: boolean };
 	limits: Limits;
@@ -48,7 +51,7 @@ export interface BuyingFacts {
 }
 
 export interface StatusInput extends BuyingFacts {
-	isStopDurable: boolean;
+	isStopDurable: boolean | null;
 	limits: Limits;
 }
 
@@ -60,7 +63,10 @@ function countByState(orders: readonly OrderAttempt[]): Record<AttemptState, num
 	return counts;
 }
 
-/** The one answer to whether something can be bought now, whoever asks. */
+/**
+ * The one answer to whether something can be bought now, whoever asks. It is about the authorization, the permit, the
+ * journal and unknown outcomes; the limits and what a single order needs are judged with that order.
+ */
 export function buyingState({ ledger, permit, isJournalUsable, now, wallNow }: BuyingFacts): BuyingState {
 	if (!isJournalUsable) return "journal-unavailable";
 	const { authorization, stop, unresolved } = ledger;
@@ -97,6 +103,6 @@ export function describeStatus(input: StatusInput): ExecutorStatus {
 		unresolved: ledger.unresolved,
 		recent: ledger.orders.slice(-RECENT_ORDERS),
 		counts: countByState(ledger.orders),
-		shouldRevoke: buying === "stopped" || buying === "expired" || !isStopDurable,
+		shouldRevoke: buying === "stopped" || buying === "expired" || isStopDurable === false,
 	};
 }
