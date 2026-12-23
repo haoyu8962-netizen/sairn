@@ -184,6 +184,7 @@ The terminal's part (the menu entry, `/agents`, `/agents/order` and the form fil
 - `@sairn/hl-core` is the only source of the protocol rules the web page and the AI tools share (market IDs, rounding, minimums, draft markets, link codec, draft check), free of React, DOM, Lingui and the SDK.
 - A form filled from a draft always goes through the forced order confirmation, whatever the order type and the skip-confirmation setting, and a value worse than the reviewed one fails closed. The order button decides by the form's own source mark (`agentDraftSource`), which survives edits and is cleared only by a form reset or a market change; a marked form is never sent as an ordinary order, and an unmarked form always is.
 - For one account on one network, a browser sends the draft ID once, as the client order ID of the first plain entry order: only after a same-browser claim under a Web Lock and a fresh `orderStatus` answer of exactly `unknownOid`, with the claim rechecked up to the SDK boundary. A missing lock, an unreadable record, or a failed or unrecognized answer sends nothing; a browser that cannot keep claims is not filled and is told to use an up-to-date one. Another account may use the same ID when the link names no account, and two devices that confirm for one account at almost the same moment can still both send; do not describe either as excluded.
+- The local executor (`@sairn/auto`, [ADR 0066](docs/adr/0066-local-executor-core.md)) writes and flushes an order to its journal before it is signed, sends one request at most once, and holds back every buy while an outcome is unknown; `unknownOid` never settles an order. An AI can stop buying and never resume it, a local setting only lowers a limit, nothing is signed after the authorization's end, and a buy limit never blocks a sell. Its network gates stay closed in code until the operator opens one, and its tests use the simulated exchange only.
 - What the user typed is never overwritten or dropped silently: a draft that ends after the user edited the form keeps the input, blocks the order button and offers Clear, and every ending the user did not ask for says why.
 
 ## Slider gesture contract
@@ -614,9 +615,10 @@ pnpm --dir apps/terminal exec vitest run \
   src/lib/tests/dialog-dismiss-control-contract.test.ts \
   tests/mobile-trade-size-validation-a11y.test.tsx
 
-# Sairn for Agents (order links, form fill, /agents page, shared rules, AI tools, remote address; ADR 0065 and 0068)
+# Sairn for Agents (order links, form fill, /agents page, shared rules, AI tools, local executor, remote address; ADR 0065, 0066 and 0068)
 pnpm --filter @sairn/hl-core test
 pnpm --filter @sairn/agent test
+pnpm --filter @sairn/auto test
 pnpm --filter @sairn/remote-mcp test
 pnpm --dir apps/terminal exec vitest run \
   src/lib/tests/agents-feature-gate.test.ts \

@@ -1,0 +1,314 @@
+import { readFileSync, rmSync, writeFileSync } from "node:fs";
+import { describe, expect, it } from "vitest";
+import type { FileOperations } from "../journal/journal-file.ts";
+import type { PlaceFault } from "../testing/fake-exchange.ts";
+import { TOKEN } from "../testing/fake-exchange.ts";
+import { Bench, HOUR, resultOf, startBench, writeAll } from "./harness.ts";
+
+const SECOND = 1_000;
+const REQUEST = { requestId: "x", market: "spot:BTC/USDC", side: "buy", notional: "100" };
+
+async function settle(): Promise<void> {
+	for (let turn = 0; turn < 5; turn += 1) await new Promise((resolve) => setImmediate(resolve));
+}
+
+describe("an order whose outcome is unknown", () => {
+	const faults: PlaceFault[] = ["answer-lost", "request-lost", "impossible-fill", "garbage", "throws"];
+	it.each(faults)("%s: blocks buys, counts in full and is never sent again", async (fault) => {
+		const bench = await startBench();
+		bench.exchange.hidesOrders = true;
+		bench.exchange.placeFault = fault;
+		expect(resultOf(await bench.buy("100", REQUEST))).toBe("unknown");
+		const received = bench.exchange.orders.length;
+		expect(resultOf(await bench.buy())).toBe("PENDING_UNKNOWN");
+		expect(await bench.buy("100", REQUEST)).toMatchObject({ isRepeat: true, order: { state: "unknown" } });
+		await bench.open();
+		bench.clock.advance(HOUR);
+		expect(resultOf(await bench.buy())).toBe("PENDING_UNKNOWN");
+		expect(await bench.buy("100", REQUEST)).toMatchObject({ isRepeat: true, order: { state: "unknown" } });
+		expect(bench.exchange.orders).toHaveLength(received);
+		expect(bench.executor.status()).toMatchObject({ buying: "waiting-for-outcome", usage: { spentUsd: "99.788" } });
+		expect(resultOf(await bench.sell())).toBe("executed");
+	});
+
+	it("counts as unknown after 20 seconds without an answer", async () => {
+		const bench = await startBench();
+		bench.exchange.placeFault = "silent";
+		const waiting = bench.buy("100", REQUEST);
+		await settle();
+		bench.clock.advance(19_999);
+		await settle();
+		expect(bench.entryTypes.at(-1)).toBe("sending");
+		bench.clock.advance(1);
+		expect(resultOf(await waiting)).toBe("unknown");
+	});
+
+	it("is settled by the next request once the exchange knows it, with its real cost", async () => {
+		const bench = await startBench();
+		bench.exchange.placeFault = "answer-lost";
+		await bench.buy("100", REQUEST);
+		expect(await bench.buy("100", REQUEST)).toMatchObject({
+			isRepeat: true,
+			order: { state: "executed", settledBy: "lookup", filledSize: "0.00104" },
+		});
+		expect(bench.executor.status().usage.spentUsd).toBe("98.8");
+		expect(resultOf(await bench.buy())).toBe("executed");
+		expect(bench.exchange.orders).toHaveLength(2);
+	});
+
+	it("is settled when an executor opens", async () => {
+		const bench = await startBench();
+		bench.exchange.placeFault = "answer-lost";
+		await bench.buy("100", REQUEST);
+		await bench.open();
+		expect(bench.executor.status()).toMatchObject({ buying: "allowed", unresolved: [], counts: { executed: 1 } });
+	});
+
+	it.each(["open", "other"] as const)("stays unknown while the exchange calls it %s", async (state) => {
+		const bench = await startBench();
+		bench.exchange.placeFault = "answer-lost";
+		await bench.buy("100", REQUEST);
+		bench.exchange.orders[0].found.state = state;
+		expect(resultOf(await bench.buy())).toBe("PENDING_UNKNOWN");
+	});
+
+	it("does not hold up a sell when the lookup stays silent", async () => {
+		const bench = await startBench();
+		bench.exchange.placeFault = "answer-lost";
+		await bench.buy("100", REQUEST);
+		const lookups = () => bench.exchange.reads.filter((name) => name === "order").length;
+		const before = lookups();
+		bench.exchange.readFaults.set("order", "silent");
+		const selling = bench.sell();
+		await settle();
+		expect(lookups()).toBe(before + 1);
+		bench.exchange.readFaults.clear();
+		bench.clock.advance(2 * SECOND);
+		expect(resultOf(await selling)).toBe("executed");
+	});
+
+	it("keeps a second sell of the same market waiting until the first can no longer execute", async () => {
+		const bench = await startBench();
+		bench.exchange.hidesOrders = true;
+		bench.exchange.placeFault = "request-lost";
+		expect(resultOf(await bench.sell("0.6"))).toBe("unknown");
+		expect(await bench.sell("0.6")).toMatchObject({
+			refusal: { code: "PENDING_UNKNOWN", retryAfterMs: 14 * SECOND + 1 },
+		});
+		bench.exchange.balances.set(TOKEN.ETH, { total: "1", hold: "0" });
+		expect(resultOf(await bench.sell("0.1", { market: "spot:ETH/USDC" }))).toBe("executed");
+		bench.clock.advance(2 * SECOND);
+		expect(resultOf(await bench.sell("0.6"))).toBe("PENDING_UNKNOWN");
+		bench.clock.advance(1);
+		expect(resultOf(await bench.sell("0.6"))).toBe("executed");
+		expect(resultOf(await bench.buy())).toBe("PENDING_UNKNOWN");
+	});
+});
+
+describe("settling by hand", () => {
+	async function withUnknown(fault: PlaceFault): Promise<Bench> {
+		const bench = await startBench();
+		bench.exchange.hidesOrders = true;
+		bench.exchange.placeFault = fault;
+		await bench.buy("100", REQUEST);
+		return bench;
+	}
+	const byHand = (bench: Bench, verdict: "executed" | "not-executed", requestId = "x") =>
+		bench.executor.settleByHand({ requestId, verdict, reason: "checked" });
+
+	it("frees the limits when the order never executed, but only after it no longer can", async () => {
+		const bench = await withUnknown("request-lost");
+		bench.clock.advance(20 * SECOND);
+		expect(await byHand(bench, "not-executed")).toMatchObject({
+			refusal: { code: "CANNOT_SETTLE", detail: { reason: "too-early" }, retryAfterMs: 1 },
+		});
+		bench.clock.advance(1);
+		expect(await byHand(bench, "not-executed")).toMatchObject({ order: { state: "not-executed" } });
+		expect(bench.executor.status()).toMatchObject({ buying: "allowed", usage: { spentUsd: "0" } });
+		expect(await bench.buy("100", REQUEST)).toMatchObject({ isRepeat: true, order: { state: "not-executed" } });
+		expect(resultOf(await bench.buy())).toBe("executed");
+	});
+
+	it("counts an execution nobody has numbers for in full", async () => {
+		const bench = await withUnknown("answer-lost");
+		bench.clock.advance(HOUR);
+		expect(await byHand(bench, "executed")).toMatchObject({ order: { state: "executed", filledSize: null } });
+		expect(bench.executor.status().usage.spentUsd).toBe("99.788");
+	});
+
+	it("believes the exchange, not the person", async () => {
+		const bench = await withUnknown("answer-lost");
+		bench.exchange.hidesOrders = false;
+		expect(await byHand(bench, "not-executed")).toMatchObject({
+			order: { state: "executed", settledBy: "lookup", filledSize: "0.00104" },
+		});
+	});
+
+	it("does not take an order for not executed that the exchange has or cannot be asked about", async () => {
+		const bench = await withUnknown("answer-lost");
+		bench.clock.advance(HOUR);
+		bench.exchange.hidesOrders = false;
+		bench.exchange.orders[0].found.state = "open";
+		expect(await byHand(bench, "not-executed")).toMatchObject({ refusal: { detail: { reason: "exchange-has-it" } } });
+		bench.exchange.readFaults.set("order", "fails");
+		expect(await byHand(bench, "not-executed")).toMatchObject({ refusal: { code: "DATA_UNAVAILABLE" } });
+	});
+
+	it("has nothing to say about settled or unknown requests", async () => {
+		const bench = await startBench();
+		await bench.buy("100", REQUEST);
+		expect(await byHand(bench, "not-executed")).toMatchObject({ refusal: { code: "CANNOT_SETTLE" } });
+		expect(await byHand(bench, "executed", "never")).toMatchObject({ refusal: { code: "CANNOT_SETTLE" } });
+	});
+});
+
+/** Fails at the n-th write or sync: before the bytes, after half of them, or once they are on the disk. */
+class BreakingDisk implements FileOperations {
+	remaining: number;
+	readonly #mode: "before" | "half" | "after" | "sync";
+	#isWriting = 0;
+
+	constructor(remaining: number, mode: "before" | "half" | "after" | "sync") {
+		this.remaining = remaining;
+		this.#mode = mode;
+	}
+
+	write(descriptor: number, bytes: Uint8Array): number {
+		this.#isWriting = this.remaining;
+		this.remaining -= 1;
+		if (this.#isWriting !== 0) return writeAll(descriptor, bytes);
+		if (this.#mode === "before") throw Object.assign(new Error("ENOSPC"), { code: "ENOSPC" });
+		if (this.#mode === "half") return writeAll(descriptor, bytes.subarray(0, bytes.length >> 1));
+		writeAll(descriptor, bytes);
+		if (this.#mode === "after") throw new Error("EIO");
+		return bytes.length;
+	}
+
+	sync(): void {
+		if (this.#isWriting === 0 && this.#mode === "sync") throw new Error("EIO");
+	}
+}
+
+describe("a disk that fails while an order is handled", () => {
+	// Writes of a buy: 0 = the entry before sending, 1 = the outcome.
+	const points = [0, 1].flatMap((write) =>
+		(["before", "half", "after", "sync"] as const).map((mode) => [write, mode] as const),
+	);
+
+	it.each(points)("write %i, %s: nothing is sent twice and nothing is forgotten", async (write, mode) => {
+		const bench = await startBench();
+		const disk = new BreakingDisk(Number.POSITIVE_INFINITY, mode);
+		await bench.open({ fileOperations: disk });
+		disk.remaining = write;
+		const answer = await bench.buy("100", REQUEST);
+		if (write === 0) expect(resultOf(answer)).toBe("JOURNAL_UNAVAILABLE");
+		else expect(answer).toMatchObject({ isRecorded: false, order: { state: "executed", filledSize: "0.00104" } });
+		expect(bench.exchange.orders).toHaveLength(write);
+
+		disk.remaining = Number.POSITIVE_INFINITY;
+		expect(resultOf(await bench.sell())).toBe("JOURNAL_UNAVAILABLE");
+		expect(resultOf(await bench.buy("100", REQUEST))).toBe("JOURNAL_UNAVAILABLE");
+		expect(bench.exchange.orders).toHaveLength(write);
+
+		await bench.open();
+		const again = await bench.buy("100", REQUEST);
+		const wasWritten = write === 0 && mode !== "before" && mode !== "half";
+		expect(resultOf(again)).toBe(wasWritten ? "unknown" : "executed");
+		expect(bench.exchange.orders).toHaveLength(wasWritten ? 0 : 1);
+		expect(bench.executor.status().usage.spentUsd).toBe(wasWritten ? "99.788" : "98.8");
+	});
+
+	it("removes an unfinished last line when it opens, and only then", async () => {
+		const bench = await startBench();
+		await bench.executor.close();
+		const whole = readFileSync(bench.paths.journal);
+		writeFileSync(bench.paths.journal, Buffer.concat([whole, Buffer.from('{"hash":"12')]));
+		await bench.open();
+		expect(bench.executor.repairedBytes).toBe(11);
+		expect(readFileSync(bench.paths.journal)).toEqual(whole);
+	});
+
+	it("does not open a journal with damage anywhere else", async () => {
+		const bench = await startBench();
+		await bench.buy();
+		await bench.executor.close();
+		const text = readFileSync(bench.paths.journal, "utf8");
+		writeFileSync(bench.paths.journal, text.replace('"notional":"99.788"', '"notional":"9.788"'));
+		await expect(bench.open()).rejects.toThrow("Journal line 3");
+		writeFileSync(bench.paths.journal, text);
+		await bench.open();
+	});
+});
+
+describe("time that passes while an order is prepared", () => {
+	async function delayedAtJournal(change: (bench: Bench) => void): Promise<Bench> {
+		const bench = new Bench();
+		bench.exchange.balances.set(TOKEN.BTC, { total: "1", hold: "0" });
+		let isArmed = false;
+		await bench.open({
+			fileOperations: {
+				write: writeAll,
+				sync: () => {
+					if (!isArmed) return;
+					isArmed = false;
+					change(bench);
+				},
+			},
+		});
+		await bench.authorize();
+		isArmed = true;
+		return bench;
+	}
+
+	it.each([
+		["stale", (bench: Bench) => bench.clock.advance(5_001)],
+		["too-late", (bench: Bench) => bench.clock.advance(10_001)],
+		["clock", (bench: Bench) => bench.clock.shiftWall(-2_000)],
+	])("%s: does not send", async (reason, change) => {
+		const bench = await delayedAtJournal(change);
+		expect(await bench.sell()).toMatchObject({ refusal: { code: "NOT_SENT", detail: { reason } } });
+		expect(bench.exchange.orders).toHaveLength(0);
+	});
+
+	it("does not take a book that is dated ahead for fresher than it is", async () => {
+		const bench = await delayedAtJournal((opened) => opened.clock.advance(5_001));
+		bench.exchange.bookAge = -3_000;
+		expect(await bench.sell()).toMatchObject({ refusal: { code: "NOT_SENT", detail: { reason: "stale" } } });
+	});
+
+	it("still sends five seconds after the readings", async () => {
+		const bench = await delayedAtJournal((opened) => opened.clock.advance(5_000));
+		expect(resultOf(await bench.sell())).toBe("executed");
+	});
+});
+
+describe("losing the directory", () => {
+	it("sends nothing any more once the lock file is gone", async () => {
+		const bench = await startBench();
+		rmSync(bench.paths.lock);
+		expect(resultOf(await bench.sell())).toBe("JOURNAL_UNAVAILABLE");
+		expect(bench.exchange.orders).toHaveLength(0);
+		expect(bench.executor.status().buying).toBe("journal-unavailable");
+	});
+});
+
+describe("closing", () => {
+	it("waits for the order that is being sent and records its outcome", async () => {
+		const bench = await startBench();
+		const buying = bench.buy();
+		const closing = bench.executor.close();
+		expect(resultOf(await bench.executor.submit(REQUEST))).toBe("CLOSED");
+		expect(resultOf(await buying)).toBe("executed");
+		await closing;
+		await bench.executor.close();
+		expect(bench.entryTypes.at(-1)).toBe("executed");
+	});
+
+	it("gives the directory back when opening fails", async () => {
+		const bench = new Bench();
+		writeFileSync(bench.paths.config, "{", { mode: 0o600 });
+		await expect(bench.open()).rejects.toThrow("not-json");
+		writeFileSync(bench.paths.config, "{}", { mode: 0o600 });
+		await bench.open();
+	});
+});

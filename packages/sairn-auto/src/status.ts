@@ -1,0 +1,84 @@
+import type { DraftNetwork } from "@sairn/hl-core/market-ids";
+import Big from "big.js";
+import type { AttemptState, Authorization, Ledger, OrderAttempt, Stop } from "./journal/ledger.ts";
+import type { PermitState } from "./journal/permit.ts";
+import { type Limits, NO_BUY_BEFORE_EXPIRY_MS } from "./limits.ts";
+import { readUsage } from "./rules/usage.ts";
+
+export type BuyingState =
+	| "allowed"
+	| "not-authorized"
+	/** An order whose outcome nobody knows holds back every buy. */
+	| "waiting-for-outcome"
+	| "stopped"
+	| "expiring"
+	| "expired"
+	/** The journal cannot be written, so not even a sell is sent. */
+	| "journal-unavailable";
+
+export interface ExecutorStatus {
+	network: DraftNetwork;
+	buying: BuyingState;
+	authorization: Authorization | null;
+	/** Null when only the permit is missing and no executor has recorded it yet. */
+	stop: Stop | null;
+	usage: { spentUsd: string; remainingUsd: string; orders: number; sends: number };
+	limits: Limits;
+	unresolved: readonly OrderAttempt[];
+	recent: readonly OrderAttempt[];
+	counts: Readonly<Record<AttemptState, number>>;
+	/** The key itself stays valid at the exchange until it is revoked on the web page. */
+	shouldRevoke: boolean;
+}
+
+export interface StatusInput {
+	ledger: Ledger;
+	permit: PermitState;
+	isJournalUsable: boolean;
+	limits: Limits;
+	now: number;
+}
+
+const RECENT_ORDERS = 5;
+
+function countByState(orders: readonly OrderAttempt[]): Record<AttemptState, number> {
+	const counts = { sending: 0, unknown: 0, executed: 0, rejected: 0, "not-sent": 0, "not-executed": 0 };
+	for (const { state } of orders) counts[state] += 1;
+	return counts;
+}
+
+function buyingState({ ledger, permit, isJournalUsable, now }: StatusInput): BuyingState {
+	if (!isJournalUsable) return "journal-unavailable";
+	const { authorization, stop, unresolved } = ledger;
+	if (!authorization) return "not-authorized";
+	const remaining = authorization.validUntil - now;
+	if (remaining <= 0) return "expired";
+	if (stop || permit !== "present") return "stopped";
+	if (remaining <= NO_BUY_BEFORE_EXPIRY_MS) return "expiring";
+	return unresolved.length > 0 ? "waiting-for-outcome" : "allowed";
+}
+
+/** What the journal and the permit say at `now`; it reads and writes nothing, so any process may ask. */
+export function describeStatus(input: StatusInput): ExecutorStatus {
+	const { ledger, limits, now } = input;
+	const buying = buyingState(input);
+	const usage = readUsage(ledger.orders, now);
+	const remaining = Big(limits.maxDailyBuyUsd).minus(usage.spentUsd);
+	return {
+		network: ledger.network,
+		buying,
+		authorization: ledger.authorization,
+		stop: ledger.stop,
+		usage: {
+			spentUsd: usage.spentUsd.toFixed(),
+			remainingUsd: remaining.gt(0) ? remaining.toFixed() : "0",
+			orders: usage.orders,
+			sends: usage.sends,
+		},
+		limits,
+		unresolved: ledger.unresolved,
+		recent: ledger.orders.slice(-RECENT_ORDERS),
+		counts: countByState(ledger.orders),
+		shouldRevoke: buying === "stopped" || buying === "expired",
+	};
+}
