@@ -195,7 +195,7 @@ export function formatTime(ms: number): string {
 const REVOKE_REMINDER =
 	"提醒：这里的停止和到期只是本机刹车。要让钥匙彻底失效，请到 Hyperliquid 网页的 API 页面删除它。";
 
-const FILES_ONLY = "以上只是磁盘上的内容：正在运行的执行器如果写不进磁盘，它知道的停止或故障这里看不到。";
+const FILES_ONLY = "以上只是磁盘上的内容：正在运行的执行器如果写不进磁盘，它知道的停止、故障或订单结果这里看不到。";
 
 export function describeStatus(status: ExecutorStatus): string[] {
 	const { authorization, stop, usage, limits, unresolved, recent } = status;

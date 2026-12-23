@@ -73,6 +73,11 @@ export interface StopAnswer {
 	isDurable: boolean;
 	/** The buy that was handed to the exchange and whose outcome is not known yet: stopping cannot take it back. */
 	buyInFlight: string | null;
+	/**
+	 * False when the directory is not this executor's any more, as after `close`: `buyInFlight` is then only what it knew
+	 * last, and another executor may be sending a buy that is not named here.
+	 */
+	seesOrders: boolean;
 }
 
 export interface AuthorizeInput {
@@ -187,30 +192,20 @@ export class Executor {
 
 	/** Sends an order, or says why not. The same request ID never leads to a second order. */
 	async submit(input: unknown): Promise<OrderAnswer> {
-		try {
+		return this.#answer(() => {
 			const request = readOrderRequest(input);
-			return await this.#exclusive(request.requestId, () => this.#submit(request));
-		} catch (error) {
-			return { kind: "refused", refusal: this.#refusalOf(error) };
-		}
+			return this.#exclusive(request.requestId, () => this.#submit(request));
+		});
 	}
 
 	/** Starts, or after a stop restarts, buying with an agent that was never used here before. */
 	async authorize(input: AuthorizeInput): Promise<AuthorizeAnswer> {
-		try {
-			return await this.#exclusive(null, () => this.#authorize(input));
-		} catch (error) {
-			return { kind: "refused", refusal: this.#refusalOf(error) };
-		}
+		return this.#answer(() => this.#exclusive(null, () => this.#authorize(input)));
 	}
 
 	/** Records what a person found out about an order that no lookup could settle. */
 	async settleByHand(input: SettleInput): Promise<OrderAnswer> {
-		try {
-			return await this.#exclusive(input.requestId, () => this.#settleByHand(input));
-		} catch (error) {
-			return { kind: "refused", refusal: this.#refusalOf(error) };
-		}
+		return this.#answer(() => this.#exclusive(input.requestId, () => this.#settleByHand(input)));
 	}
 
 	/**
@@ -233,6 +228,16 @@ export class Executor {
 		this.#store.close();
 	}
 
+	/** Tries again to keep a stop, whatever becomes of the call, and turns what refuses the call into its answer. */
+	async #answer<Answer>(run: () => Promise<Answer>): Promise<Answer | { kind: "refused"; refusal: Refusal }> {
+		if (!this.#closing) this.#secureStop();
+		try {
+			return await run();
+		} catch (error) {
+			return { kind: "refused", refusal: this.#refusalOf(error) };
+		}
+	}
+
 	/** Registers the write before it starts: an answer may call back into this executor before anything is awaited. */
 	async #exclusive<Result>(requestId: string | null, run: () => Promise<Result>): Promise<Result> {
 		if (this.#closing) refuse("CLOSED");
@@ -245,7 +250,6 @@ export class Executor {
 		});
 		this.#active = { requestId, done };
 		try {
-			this.#secureStop();
 			return await run();
 		} finally {
 			this.#active = null;
@@ -312,7 +316,7 @@ export class Executor {
 		const isDurable = isWithdrawn || isRecorded;
 		this.#unsafeStop = isDurable ? null : { by, reason };
 		const buyInFlight = ledger.unresolved.find(({ side }) => side === "buy")?.requestId ?? null;
-		return { isDurable, buyInFlight };
+		return { isDurable, buyInFlight, seesOrders: this.#store.isKept };
 	}
 
 	/**
@@ -499,11 +503,13 @@ export class Executor {
 		}
 	}
 
-	#recordOutcome({ type, data }: OutcomeRecord): boolean {
+	/** False when it could not be written down. This executor then knows it all the same, and the next one does not. */
+	#recordOutcome(outcome: OutcomeRecord): boolean {
 		try {
-			this.#store.record(type, data);
+			this.#store.record(outcome.type, outcome.data);
 			return true;
 		} catch {
+			this.#store.remember(outcome);
 			return false;
 		}
 	}

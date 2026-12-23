@@ -7,7 +7,7 @@ import { acquireInstanceLock } from "../journal/instance-lock.ts";
 import { PermitDraft, withdrawBuying } from "../journal/permit.ts";
 import { Store } from "../journal/store.ts";
 import { observeStatus } from "../observer.ts";
-import { agent, Bench, DAY, PERMIT, resultOf, startBench, temporaryDirectory } from "./harness.ts";
+import { ACCOUNT, agent, Bench, DAY, PERMIT, resultOf, startBench, temporaryDirectory } from "./harness.ts";
 
 // The real file system, with every call that matters here written down and open to being made to fail.
 const { calls, hooks } = vi.hoisted(() => ({
@@ -235,7 +235,7 @@ describe("a stop on a disk that fails for a moment", () => {
 		hooks.stat = (path) => {
 			if (path === bench.directory) failOnce();
 		};
-		expect(bench.executor.stop("person", "")).toEqual({ isDurable: true, buyInFlight: null });
+		expect(bench.executor.stop("person", "")).toEqual({ isDurable: true, buyInFlight: null, seesOrders: true });
 		expect(resultOf(await buying)).toBe("STOPPED");
 		await bench.open();
 		expect(bench.executor.status()).toMatchObject({ buying: "stopped", stop: { by: "person" } });
@@ -254,7 +254,7 @@ describe("a stop while another directory takes the place of this one", () => {
 			fs.renameSync(other.directory, bench.directory);
 			return undefined;
 		};
-		expect(bench.executor.stop("person", "")).toEqual({ isDurable: false, buyInFlight: null });
+		expect(bench.executor.stop("person", "")).toEqual({ isDurable: false, buyInFlight: null, seesOrders: false });
 		expect(resultOf(await bench.buy())).toBe("JOURNAL_UNAVAILABLE");
 		fs.renameSync(bench.directory, other.directory);
 		fs.renameSync(aside, bench.directory);
@@ -282,7 +282,7 @@ describe("a stop on a disk that takes nothing for a while", () => {
 		const status = { buying: "journal-unavailable", stop: null, isStopDurable: false, shouldRevoke: true };
 		expect(bench.executor.status()).toMatchObject(status);
 		expect(describeStatus(bench.executor.status()).join("\n")).toContain("重启后可能失效");
-		expect(bench.executor.stop("person", "")).toEqual({ isDurable: false, buyInFlight: null });
+		expect(bench.executor.stop("person", "")).toEqual({ isDurable: false, buyInFlight: null, seesOrders: true });
 		hooks.change = null;
 		expect(bench.executor.status()).toMatchObject({ isStopDurable: true });
 		expect(describeStatus(bench.executor.status()).join("\n")).not.toContain("重启后可能失效");
@@ -295,7 +295,9 @@ describe("a stop on a disk that takes nothing for a while", () => {
 
 	it.each<[string, (bench: Bench) => unknown]>([
 		["an order", (bench) => bench.sell()],
+		["an order that makes no sense", (bench) => bench.submit({ side: "hold" })],
 		["an authorization", (bench) => bench.authorize(2)],
+		["a verdict", (bench) => bench.executor.settleByHand({ requestId: "x", verdict: "executed", reason: "" })],
 		["closing", (bench) => bench.executor.close()],
 	])("is tried again with the next call: %s", async (_, call) => {
 		const { bench } = await stopInVain();
@@ -304,6 +306,51 @@ describe("a stop on a disk that takes nothing for a while", () => {
 		expect(fs.existsSync(bench.paths.permit)).toBe(false);
 		await bench.open();
 		expect(resultOf(await bench.buy())).toBe("STOPPED");
+	});
+
+	it("is tried again also with a call for which there is no time, and not told with it any more", async () => {
+		const bench = await startBench();
+		let answer: unknown;
+		bench.exchange.onPlace = async () => {
+			hooks.change = fail;
+			expect(bench.executor.stop("person", "")).toMatchObject({ isDurable: false });
+			hooks.change = null;
+			answer = bench.sell();
+		};
+		await bench.buy();
+		expect(await answer).toEqual({ kind: "refused", refusal: { code: "BUSY", detail: {} } });
+		expect(fs.existsSync(bench.paths.permit)).toBe(false);
+	});
+
+	it("is not certain the second time either, when the permit is gone and only the flush fails", async () => {
+		const bench = await startBench();
+		hooks.change = (step) => (step === "unlink" ? undefined : fail());
+		for (let round = 0; round < 2; round += 1) {
+			expect(bench.executor.stop("person", "")).toMatchObject({ isDurable: false });
+			expect(fs.existsSync(bench.paths.permit)).toBe(false);
+		}
+		hooks.change = null;
+		expect(bench.executor.stop("person", "")).toMatchObject({ isDurable: true });
+	});
+
+	it("reminds of the key also when only the journal is dead, after a stop or the end", async () => {
+		const [stopped, ended] = [await startBench(), await startBench()];
+		hooks.change = (step) => (step === "write" ? fail() : undefined);
+		for (const bench of [stopped, ended]) {
+			await bench.sell();
+			const status = { buying: "journal-unavailable", isStopDurable: true, shouldRevoke: false };
+			expect(bench.executor.status()).toMatchObject(status);
+		}
+		expect(stopped.executor.stop("person", "")).toMatchObject({ isDurable: true });
+		ended.clock.advance(31 * DAY);
+		for (const { executor } of [stopped, ended]) {
+			expect(executor.status()).toMatchObject({
+				buying: "journal-unavailable",
+				isStopDurable: true,
+				shouldRevoke: true,
+			});
+		}
+		hooks.change = null;
 	});
 
 	it("is told by the very look at the status that finds it", async () => {
@@ -322,6 +369,10 @@ describe("a stop on a disk that takes nothing for a while", () => {
 		await bench.open();
 		await bench.authorize(2);
 		closed.status();
+		expect(resultOf(await closed.submit({ side: "hold" }))).toBe("INVALID_REQUEST");
+		expect(await closed.authorize({ account: ACCOUNT, agent: agent(3) })).toMatchObject({
+			refusal: { code: "CLOSED" },
+		});
 		expect(resultOf(await bench.buy())).toBe("executed");
 	});
 
@@ -417,9 +468,36 @@ describe("a stop on a disk that takes nothing for a while", () => {
 		const bench = new Bench();
 		await bench.open();
 		hooks.change = fail;
-		expect(bench.executor.stop("person", "")).toEqual({ isDurable: true, buyInFlight: null });
+		expect(bench.executor.stop("person", "")).toEqual({ isDurable: true, buyInFlight: null, seesOrders: true });
 		expect(bench.executor.status()).toMatchObject({ buying: "not-authorized", isStopDurable: true });
 		hooks.change = null;
+	});
+});
+
+describe("an outcome that the disk does not take", () => {
+	it.each([
+		["not-sent", { kind: "refused", refusal: { detail: { isRecorded: "false" } } }, "0", null],
+		["rejected", { kind: "order", isRecorded: false, order: { state: "rejected" } }, "0", null],
+		[null, { kind: "order", isRecorded: false, order: { state: "executed" } }, "98.8", null],
+		["answer-lost", { kind: "order", isRecorded: false, order: { state: "unknown" } }, "99.788", "x"],
+	] as const)("is what this executor says from then on: %s", async (placeFault, expected, spentUsd, buyInFlight) => {
+		const bench = await startBench();
+		bench.exchange.placeFault = placeFault;
+		bench.exchange.onPlace = () => {
+			hooks.change = (step) => (step === "write" ? fail() : undefined);
+		};
+		expect(await bench.buy("100", { requestId: "x" })).toMatchObject(expected);
+		const state = expected.kind === "order" ? expected.order.state : "not-sent";
+		const status = bench.executor.status();
+		expect(status).toMatchObject({ buying: "journal-unavailable", usage: { spentUsd }, counts: { [state]: 1 } });
+		expect(status.unresolved.map(({ requestId }) => requestId)).toEqual(buyInFlight ? [buyInFlight] : []);
+		expect(bench.executor.stop("person", "")).toEqual({ isDurable: true, buyInFlight, seesOrders: true });
+		// The files know nothing of it, and the next executor has only them.
+		expect(observeStatus(bench.directory, bench.clock.wallNow())?.counts).toMatchObject({ sending: 1 });
+		hooks.change = null;
+		bench.exchange.readFaults.set("order", "fails");
+		await bench.open();
+		expect(bench.executor.status()).toMatchObject({ usage: { spentUsd: "99.788" }, counts: { unknown: 1 } });
 	});
 });
 

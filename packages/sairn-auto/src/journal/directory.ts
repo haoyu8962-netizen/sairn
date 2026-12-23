@@ -9,7 +9,7 @@ export interface DirectoryPaths {
 	/** Exists once a journal was created: without it, a missing journal was never there. */
 	created: string;
 	lock: string;
-	/** Exists only while buying is allowed. */
+	/** Buying needs it, with the text of the authorization in it. It can be there without allowing anything. */
 	permit: string;
 	config: string;
 }

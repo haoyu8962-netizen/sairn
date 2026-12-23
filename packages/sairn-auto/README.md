@@ -26,7 +26,7 @@ Node 22.15 or later runs the TypeScript directly (`--experimental-strip-types`),
 6. Judge every rule once, on that one set of readings (`admission.ts`, `rules/`). For a buy, `config.json` is read again here.
 7. Write `sending` to the journal and flush it to the disk. If that fails, nothing is sent.
 8. Check the journal, the stop, the clock, the authorization's end and the age of everything that was read again, at most 20 seconds since the first question for buys and sells alike, then hand the order to the exchange once.
-9. Record the outcome. An answer counts only when it has exactly the fields of its kind, each of the right type (`settlement.ts`); any other, and one that is missing, late or impossible for this order, is `unknown`. An answer that came in time stands, however old the readings are by then.
+9. Record the outcome. An answer counts only when it has exactly the fields of its kind, each of the right type (`settlement.ts`); any other, and one that is missing, late or impossible for this order, is `unknown`. An answer that came in time stands, however old the readings are by then. An outcome that cannot be written down is told with `isRecorded` false. This executor goes by it from then on, in `status` and in the answer to `stop`; the next one finds only `sending` and calls the order `unknown`.
 
 An `unknown` order holds back every buy until a lookup finds its final state or a person settles it. That the exchange does not know the order is not a final state. A person can settle it only once its deadline is 5 seconds past on both clocks and the exchange, asked after that, still has no final state to report; as not executed only when the exchange then says clearly that it has no such order. Nothing is ever sent a second time by itself.
 
@@ -46,7 +46,7 @@ A refusal means that this call sent nothing. It says nothing about earlier calls
 | After a stop | refused | allowed |
 | While an outcome is unknown | refused | allowed; on a market with an unsettled sell only 5 seconds after that sell's deadline |
 | Last 24 hours of the authorization | refused | allowed |
-| After the authorization's end, and in the 5 seconds before it | refused | refused |
+| After the authorization's end, and in the 5 seconds before it by the exchange's time | refused | refused |
 | Terms, account mode, request budget | checked | not checked |
 
 Order type is always immediate-or-cancel at a limit price. A buy counts with its fill once that is known, and with the most it can cost until then. A buy that a person settled as not executed keeps counting with the most it can cost: a wrong verdict must not make an executed order disappear from the limit. The 5 seconds lie between the moments two buys were judged; a slow disk or network can bring the sends themselves closer together.
@@ -57,7 +57,9 @@ The authorization's end is the earliest one that the journal holds or that this 
 
 `authorize` answers two things: the authorization, which is in force for sells too, and `buying`, the same word that `status` gives for it. It is not `allowed` when, for example, the permit could not be written, somebody stopped meanwhile, an outcome is unknown or less than 24 hours are left. With `journal-unavailable` this executor sells nothing either; the next one does.
 
-A stop holds at once in the executor that was told. It outlives that executor when the permit was removed for certain or the stop was written down and flushed; `isStopDurable` is false in `status` and in the refusals while a disk took neither. The executor tries again with every later call, every look at the status and when it closes. When it ends before the disk works again, the next one may buy. Whoever is told `false` revokes the key on the web page. Another process cannot know it: for `cli status` it is null, and a running executor may know of a stop or a dead journal that the files do not show.
+A stop holds at once in the executor that was told. It outlives that executor when the permit was removed for certain or the stop was written down and flushed; `isStopDurable` is false in `status` and in the refusals while a disk took neither. Until it is closed, the executor tries again with every call, whatever becomes of that call, and with every look at the status, and once more when it closes. When it ends before the disk works again, the next one may buy. Whoever is told `false` revokes the key on the web page. Another process cannot know it: for `cli status` it is null, and a running executor may know of a stop, a dead journal or an order's outcome that the files do not show. `shouldRevoke` is true after every stop and after the authorization's end, also while the journal cannot be written.
+
+The answer to `stop` names the buy that it cannot take back. That is what this executor knows: with `seesOrders` false the directory is not its own any more, as after `close`, and another one may be sending a buy that is not named.
 
 An executor relies on nothing it has read before it has flushed the journal and its directory itself, because the one before may have been ended between writing and flushing. When that fails, it does not start.
 

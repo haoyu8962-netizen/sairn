@@ -245,27 +245,6 @@ describe("the texts", () => {
 		);
 	});
 
-	it("do not contradict themselves by rounding, and tell what waits for an unknown outcome", () => {
-		const text = (code: RefusalCode, detail: Record<string, string>) => describeRefusal({ code, detail });
-		expect(text("ORDER_LIMIT", { notional: "1000.004", limit: "1000" })).toContain("1,000.004 USDC 超过单笔上限");
-		expect(text("BELOW_MINIMUM", { notional: "11.999", minimum: "12" })).toContain("11.999 USDC 低于最低 12");
-		expect(text("DAILY_LIMIT", { used: "2999.996", limit: "3000" })).toContain("已用 2,999.996 USDC");
-		expect(text("PENDING_UNKNOWN", { side: "buy", requestId: "x" })).toContain("不再买入");
-		expect(text("PENDING_UNKNOWN", { side: "sell", requestId: "x" })).toContain("这个市场上一笔卖出 x");
-	});
-
-	it("say what could not be written down", () => {
-		const text = (code: RefusalCode, detail: Record<string, string>) => describeRefusal({ code, detail });
-		expect(text("NOT_SENT", { reason: "permit", isRecorded: "true" })).toBe(
-			"没有发出：读不到买入许可文件，没法确认有没有人停止过",
-		);
-		expect(text("NOT_SENT", { reason: "stale", isRecorded: "false" })).toMatch(
-			/没法确认这一点已经记进账本；重启后先看状态，这一笔可能显示为结果不明$/,
-		);
-		expect(text("DUPLICATE_ORDER", { requestId: "x" })).toMatch(/已停止买入$/);
-		expect(text("JOURNAL_UNAVAILABLE", { reason: "EIO" })).toMatch(/要重启后看状态（EIO）$/);
-	});
-
 	it("add to any refusal that a restart could undo the stop, once", () => {
 		const warning = "。买入已经停止，但没能写进磁盘，重启后可能失效，请到 Hyperliquid 网页的 API 页面删除这把钥匙";
 		for (const [code, detail] of [
@@ -279,13 +258,6 @@ describe("the texts", () => {
 			expect(plain).not.toContain("重启后可能失效");
 			expect(describeRefusal(atRisk)).toBe(`${plain}${warning}`);
 		}
-	});
-
-	it("name a reason of the exchange's port as such, even one that reads like an own reason", () => {
-		const text = (reason: string) => describeRefusal({ code: "NOT_SENT", detail: { reason, isRecorded: "true" } });
-		expect(text("expired")).toBe("没有发出：授权已到期，或剩余不到 24 小时不能再买入");
-		expect(text("port: expired")).toBe("没有发出：交易所接口给的原因是 expired");
-		expect(text("too-late")).toBe("没有发出：订单剩余的有效时间不足 5 秒（准备太久，或者授权马上到期）");
 	});
 
 	it("say what each state means, who stopped and what only the files say", async () => {
@@ -316,24 +288,24 @@ describe("the texts", () => {
 			expect(linesOf({ stop })[2]).toMatch(new RegExp(`^停止：\\d{4}-\\d\\d-\\d\\d \\d\\d:\\d\\d ${text}$`));
 		}
 		const atRisk = "注意：买入已经停止，但没能写进磁盘，重启后可能失效";
-		const filesOnly = "以上只是磁盘上的内容";
+		const filesOnly = "以上只是磁盘上的内容：正在运行的执行器如果写不进磁盘，它知道的停止、故障或订单结果这里看不到。";
 		for (const [isStopDurable, own, other] of [
 			[true, false, false],
 			[false, true, false],
 			[null, false, true],
 		] as const) {
-			const text = linesOf({ isStopDurable }).join("\n");
-			expect([text.includes(atRisk), text.includes(filesOnly)]).toEqual([own, other]);
+			const lines = linesOf({ isStopDurable });
+			expect([lines.join("\n").includes(atRisk), lines.includes(filesOnly)]).toEqual([own, other]);
 		}
 	});
 
 	it("say what a person can do about each failure, and call every other one a bug", () => {
 		const failure = (error: unknown) => describeFailure(error, "/d");
+		const wayOut =
+			"为了安全，执行器不会自己修复它。处理方法：先到 Hyperliquid 网页删除这把 API 钥匙，再把整个目录改名留存，然后重新授权一把新钥匙（24 小时额度会重新计算）。";
 		expect(failure(new AlreadyRunningError())).toBe("已经有一个执行器在使用这个目录。");
-		expect(failure(new JournalDamagedError(3, "x"))).toMatch(
-			/^账本已损坏：\/d\/journal\.jsonl 第 3 行。.*删除这把 API 钥匙/,
-		);
-		expect(failure(new JournalMissingError())).toMatch(/^账本不见了：\/d .*删除这把 API 钥匙/);
+		expect(failure(new JournalDamagedError(3, "x"))).toBe(`账本已损坏：/d/journal.jsonl 第 3 行。${wayOut}`);
+		expect(failure(new JournalMissingError())).toBe(`账本不见了：/d 以前用过，但里面没有 journal.jsonl。${wayOut}`);
 		expect(failure(new JournalNewerError(2))).toBe("账本来自更新的版本，请先升级本程序。");
 		expect(failure(new LimitSettingsError("unknown-key", "a"))).toBe("config.json 里的限额设置有误：unknown-key: a");
 		expect(failure(Object.assign(new Error("EIO: x"), { code: "EIO" }))).toBe("读写文件失败：EIO: x");
@@ -341,19 +313,102 @@ describe("the texts", () => {
 		expect(describeError(new TypeError("x"), "/d")).toMatch(/^程序内部错误：TypeError: x/);
 	});
 
-	it("give the reason that applies", () => {
-		const text = (code: RefusalCode, reason: string) => describeRefusal({ code, detail: { reason } });
-		expect(text("NOT_AUTHORIZED", "never-authorized")).toBe("还没有授权");
-		expect(text("NOT_AUTHORIZED", "agent-not-listed")).toBe("交易所上没有这把钥匙的授权");
-		expect(text("NOT_AUTHORIZED", "approval-ended")).toBe("这把钥匙的授权已经到期，没有启用");
-		expect(text("NOT_AUTHORIZED", "no-permit")).toBe("买入许可文件写不进去，没有启用");
-		expect(text("CANNOT_SETTLE", "no-open-question")).toBe("这个编号没有等待人工核对的订单");
-		expect(text("CANNOT_SETTLE", "too-early")).toBe("还不能确认这笔订单不会再成交，现在不能人工登记");
-		expect(text("CANNOT_SETTLE", "no-clear-no")).toContain("没有明确回答“没有这笔订单”");
-		expect(text("LIMITS_UNREADABLE", "unknown-key: a")).toContain("（unknown-key: a）");
-		expect(text("LIMITS_UNREADABLE", "UNSAFE_PATH")).toContain("chmod 600");
-		expect(describeFailure(new UnsafePathError("/d/config.json", "a link"), "/d")).toMatch(
-			/config\.json: a link。.*chmod 600/,
+	it("say for every refusal exactly this", () => {
+		const texts: Record<RefusalCode, [Record<string, string>, string][]> = {
+			INVALID_REQUEST: [[{ field: "side" }, "请求内容有误（side）"]],
+			REQUEST_ID_REUSED: [[{ requestId: "x" }, "编号 x 已经用于另一笔不同的订单"]],
+			CLOSED: [[{}, "执行器正在关闭"]],
+			BUSY: [[{}, "正在处理另一笔请求，一次只处理一笔"]],
+			IN_PROGRESS: [[{}, "同一笔请求正在处理中"]],
+			JOURNAL_UNAVAILABLE: [
+				[{ reason: "EIO" }, "账本写不进去，什么都不会再发出；刚才这一步有没有记下，要重启后看状态（EIO）"],
+			],
+			LIMITS_UNREADABLE: [
+				[{ reason: "not-json" }, "config.json 里的限额设置有误或读不出来，不能买入（not-json）"],
+				[
+					{ reason: "UNSAFE_PATH" },
+					"config.json 里的限额设置有误或读不出来，不能买入（必须是你自己的、别人不能读写的普通文件或目录：文件 chmod 600，目录 chmod 700）",
+				],
+			],
+			NOT_AUTHORIZED: [
+				[{ reason: "never-authorized" }, "还没有授权"],
+				[{ reason: "agent-not-listed" }, "交易所上没有这把钥匙的授权"],
+				[{ reason: "approval-ended" }, "这把钥匙的授权已经到期，没有启用"],
+				[{ reason: "no-permit" }, "买入许可文件写不进去，没有启用"],
+			],
+			AUTH_EXPIRED: [[{}, "授权已经到期，不再发出任何订单"]],
+			AUTH_EXPIRING: [[{}, "授权剩余不到 24 小时，只能卖出，不能买入"]],
+			STOPPED: [[{}, "已经停止买入，需要由人重新授权"]],
+			PERMIT_UNREADABLE: [[{}, "读不到买入许可文件，现在不能买入，也没法确认有没有人停止过"]],
+			PENDING_UNKNOWN: [
+				[{ side: "buy", requestId: "x" }, "订单 x 的结果还不清楚，弄清之前不再买入"],
+				[{ side: "sell", requestId: "x" }, "这个市场上一笔卖出 x 的结果还不清楚，先等它不可能再成交"],
+			],
+			DATA_UNAVAILABLE: [
+				[{ source: "time" }, "没有及时读到可靠的交易所时间"],
+				[{ source: "spot-meta" }, "没有及时读到可靠的市场列表"],
+				[{ source: "order" }, "没有及时读到可靠的历史订单"],
+				[{ source: "permissions" }, "没有及时读到可靠的授权状态"],
+				[{ source: "market" }, "没有及时读到可靠的行情"],
+				[{ source: "account" }, "没有及时读到可靠的账户信息"],
+				[{ source: "exchange" }, "没有及时读到可靠的交易所数据"],
+			],
+			LEGAL_NOT_ALLOWED: [[{}, "交易所条款状态不允许买入"]],
+			ACCOUNT_MODE: [[{ mode: "x" }, "账户模式是 x，只支持 Standard（disabled）"]],
+			REQUEST_BUDGET: [[{ left: "9" }, "交易所剩余请求次数只有 9，留给卖出用"]],
+			MARKET_NOT_ALLOWED: [[{ market: "x" }, "x 不在允许的市场里"]],
+			PRICE_OFF_TICK: [[{ price: "1.23", example: "1.2" }, "价格 1.23 不符合最小变动单位，可以用 1.2"]],
+			PRICE_OUT_OF_RANGE: [
+				[{ price: "2000", worst: "1000" }, "价格 2,000 偏离行情太多，最差只接受 1,000"],
+				[{}, "行情价格异常"],
+			],
+			SIZE_PRECISION: [[{ size: "0.123", maxDecimals: "2" }, "数量 0.123 的小数太多，最多 2 位"]],
+			BELOW_MINIMUM: [[{ notional: "11.999", minimum: "12" }, "金额 11.999 USDC 低于最低 12 USDC"]],
+			ORDER_LIMIT: [[{ notional: "1000.004", limit: "1000" }, "金额 1,000.004 USDC 超过单笔上限 1,000.00 USDC"]],
+			DAILY_LIMIT: [
+				[{ used: "2999.996", limit: "3000" }, "24 小时内已用 2,999.996 USDC，这一笔会超过上限 3,000.00 USDC"],
+			],
+			TOO_FREQUENT: [
+				[{ rule: "interval" }, "两次买入之间至少隔 5 秒"],
+				[{ rule: "orders", limit: "50" }, "24 小时内的买入次数已到上限 50 次"],
+			],
+			INSUFFICIENT_BALANCE: [[{ needed: "1000", available: "9" }, "余额不够：需要 1,000，可用 9"]],
+			DUPLICATE_ORDER: [
+				[{ requestId: "x" }, "交易所上已经有编号 x 的订单，但账本里没有它发出过的记录；账本不完整，已停止买入"],
+			],
+			NOT_SENT: [
+				[{ reason: "stopped" }, "没有发出：准备过程中收到了停止"],
+				[{ reason: "permit" }, "没有发出：读不到买入许可文件，没法确认有没有人停止过"],
+				[{ reason: "journal" }, "没有发出：账本或锁文件读不到，或者刚被移走、替换或改动"],
+				[{ reason: "clock" }, "没有发出：时间校准失效"],
+				[{ reason: "too-late" }, "没有发出：订单剩余的有效时间不足 5 秒（准备太久，或者授权马上到期）"],
+				[{ reason: "stale" }, "没有发出：向交易所问到的内容已经过时"],
+				[{ reason: "expired" }, "没有发出：授权已到期，或剩余不到 24 小时不能再买入"],
+				[{ reason: "port: expired" }, "没有发出：交易所接口给的原因是 expired"],
+				[
+					{ reason: "clock", isRecorded: "false" },
+					"没有发出：时间校准失效。没法确认这一点已经记进账本；重启后先看状态，这一笔可能显示为结果不明",
+				],
+			],
+			CANNOT_SETTLE: [
+				[{ reason: "no-open-question" }, "这个编号没有等待人工核对的订单"],
+				[{ reason: "too-early" }, "还不能确认这笔订单不会再成交，现在不能人工登记"],
+				[{ reason: "no-clear-no" }, "交易所没有明确回答“没有这笔订单”，不能登记为没有成交"],
+			],
+			AGENT_REUSED: [[{}, "这把钥匙以前用过，请在网页上生成新的"]],
+			ACCOUNT_MISMATCH: [[{}, "账户和之前授权的不是同一个"]],
+		};
+		for (const [code, cases] of Object.entries(texts)) {
+			for (const [detail, text] of cases) {
+				const refusal = { code: code as RefusalCode, detail: { isRecorded: "true", ...detail } };
+				expect(describeRefusal(refusal)).toBe(text);
+			}
+		}
+	});
+
+	it("tell of an unsafe file which one it is and what to do", () => {
+		expect(describeFailure(new UnsafePathError("/d/config.json", "a link"), "/d")).toBe(
+			"文件不安全：/d/config.json: a link。必须是你自己的、别人不能读写的普通文件或目录：文件 chmod 600，目录 chmod 700。",
 		);
 	});
 

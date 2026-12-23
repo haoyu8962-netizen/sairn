@@ -10,7 +10,7 @@ import {
 } from "./directory.ts";
 import { acquireInstanceLock, type InstanceLock } from "./instance-lock.ts";
 import { type FileOperations, JournalUnavailableError, JournalWriter } from "./journal-file.ts";
-import { Ledger } from "./ledger.ts";
+import { Ledger, type OutcomeRecord } from "./ledger.ts";
 import { JOURNAL_FORMAT, type JournalRecords, type RecordType } from "./records.ts";
 
 export interface StoreOptions {
@@ -114,6 +114,15 @@ export class Store {
 		const entry = this.#writer.append(type, data);
 		apply(entry.at);
 		return entry.at;
+	}
+
+	/**
+	 * Lets an outcome count that the journal did not take, for what this process answers from now on. Only once the
+	 * journal has failed for good: a line behind the missing one would contradict what the next executor reads.
+	 */
+	remember({ type, data }: OutcomeRecord): void {
+		const at = 0; // An outcome keeps no time.
+		this.ledger.prepare({ seq: this.#writer.nextSeq, type, data })(at);
 	}
 
 	close(): void {

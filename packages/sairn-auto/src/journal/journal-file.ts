@@ -71,7 +71,7 @@ function hashOf(text: string): string {
 	return createHash("sha256").update(text).digest("hex");
 }
 
-/** The number comes last: what is left of a line that was cut then still tells which one it was. */
+/** The number comes last: a line that lost its beginning then still tells which one it was. */
 function encodeLine({ at, type, data, seq }: JournalEntry): Uint8Array {
 	const text = JSON.stringify({ at, type, data, seq });
 	const line = Buffer.from(`{"hash":"${hashOf(text)}","entry":${text}}\n`);

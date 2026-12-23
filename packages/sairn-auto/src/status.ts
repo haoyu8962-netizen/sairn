@@ -23,7 +23,10 @@ export interface ExecutorStatus {
 	network: DraftNetwork;
 	buying: BuyingState;
 	authorization: Authorization | null;
-	/** Null when only the permit is missing and no executor has recorded it yet. */
+	/**
+	 * Null also when only the permit is missing and no executor has recorded it yet, or when this executor stopped and
+	 * could not write it down.
+	 */
 	stop: Stop | null;
 	/**
 	 * False when this executor stopped buying and the disk took nothing of it: a restart could undo that stop. Null when
@@ -63,12 +66,8 @@ function countByState(orders: readonly OrderAttempt[]): Record<AttemptState, num
 	return counts;
 }
 
-/**
- * The one answer to whether something can be bought now, whoever asks. It is about the authorization, the permit, the
- * journal and unknown outcomes; the limits and what a single order needs are judged with that order.
- */
-export function buyingState({ ledger, permit, isJournalUsable, now, wallNow }: BuyingFacts): BuyingState {
-	if (!isJournalUsable) return "journal-unavailable";
+/** What the authorization, the permit and unknown outcomes allow, as long as the journal can be written. */
+function allowedState({ ledger, permit, now, wallNow }: BuyingFacts): BuyingState {
 	const { authorization, stop, unresolved } = ledger;
 	if (!authorization) return "not-authorized";
 	const remaining = remainingUntil(authorization.validUntil, now ?? wallNow, wallNow);
@@ -79,16 +78,24 @@ export function buyingState({ ledger, permit, isJournalUsable, now, wallNow }: B
 	return unresolved.length > 0 ? "waiting-for-outcome" : "allowed";
 }
 
+/**
+ * The one answer to whether something can be bought now, whoever asks. It is about the authorization, the permit, the
+ * journal and unknown outcomes; the limits and what a single order needs are judged with that order.
+ */
+export function buyingState(facts: BuyingFacts): BuyingState {
+	return facts.isJournalUsable ? allowedState(facts) : "journal-unavailable";
+}
+
 /** What the journal and the permit say now; it reads and writes nothing, so any process may ask. */
 export function describeStatus(input: StatusInput): ExecutorStatus {
 	const { ledger, limits, wallNow, isStopDurable } = input;
 	const now = input.now ?? wallNow;
-	const buying = buyingState(input);
+	const isOver = ["stopped", "expired"].includes(allowedState(input));
 	const usage = readUsage(ledger.orders, now, wallNow);
 	const remaining = Big(limits.maxDailyBuyUsd).minus(usage.spentUsd);
 	return {
 		network: ledger.network,
-		buying,
+		buying: buyingState(input),
 		authorization: ledger.authorization,
 		stop: ledger.stop,
 		isStopDurable,
@@ -103,6 +110,6 @@ export function describeStatus(input: StatusInput): ExecutorStatus {
 		unresolved: ledger.unresolved,
 		recent: ledger.orders.slice(-RECENT_ORDERS),
 		counts: countByState(ledger.orders),
-		shouldRevoke: buying === "stopped" || buying === "expired" || isStopDurable === false,
+		shouldRevoke: isOver || isStopDurable === false,
 	};
 }

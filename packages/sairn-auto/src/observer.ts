@@ -1,4 +1,4 @@
-import { lstatSync } from "node:fs";
+import { lstatSync, statSync } from "node:fs";
 import { checkPrivateDirectory, checkPrivateFile, directoryPaths, readTextIfPresent } from "./journal/directory.ts";
 import { JournalMissingError, readJournal } from "./journal/journal-file.ts";
 import { Ledger } from "./journal/ledger.ts";
@@ -36,7 +36,7 @@ export function observeStatus(directory: string, wallNow: number): ExecutorStatu
 }
 
 export type OutsideStop =
-	/** There was no permit. */
+	/** No permit was found, or not even a directory. */
 	| { kind: "none" }
 	| { kind: "stopped" }
 	/** The permit is gone, but a power cut could bring it back. */
@@ -56,7 +56,7 @@ function isGone(path: string): boolean {
 export function stopFromOutside(directory: string): OutsideStop {
 	const { root, permit } = directoryPaths(directory);
 	try {
-		if (!lstatSync(root, { throwIfNoEntry: false })) return { kind: "none" };
+		if (!statSync(root, { throwIfNoEntry: false })) return { kind: "none" };
 		return { kind: withdrawBuying(permit) ? "stopped" : "none" };
 	} catch (error) {
 		return { kind: isGone(permit) ? "at-risk" : "failed", error };

@@ -44,7 +44,7 @@ describe("stopping", () => {
 
 	it("ends buying, not selling, and survives a restart", async () => {
 		const bench = await startBench();
-		expect(bench.executor.stop("ai", "enough")).toEqual({ isDurable: true, buyInFlight: null });
+		expect(bench.executor.stop("ai", "enough")).toEqual({ isDurable: true, buyInFlight: null, seesOrders: true });
 		for (let round = 0; round < 2; round += 1) {
 			expect(resultOf(await bench.buy())).toBe("STOPPED");
 			expect(resultOf(await bench.sell())).toBe("executed");
@@ -124,9 +124,9 @@ describe("stopping", () => {
 			answer = bench.executor.stop("person", "");
 		};
 		await bench.buy("100", { requestId: "sent" });
-		expect(answer).toEqual({ isDurable: true, buyInFlight: "sent" });
+		expect(answer).toEqual({ isDurable: true, buyInFlight: "sent", seesOrders: true });
 		await bench.sell();
-		expect(answer).toEqual({ isDurable: true, buyInFlight: null });
+		expect(answer).toEqual({ isDurable: true, buyInFlight: null, seesOrders: true });
 		await bench.authorize(2);
 		bench.exchange.onPlace = null;
 		await bench.buy();
@@ -137,7 +137,7 @@ describe("stopping", () => {
 		const bench = await startBench();
 		bench.exchange.placeFault = "request-lost";
 		await bench.buy("100", { requestId: "lost" });
-		expect(bench.executor.stop("person", "")).toEqual({ isDurable: true, buyInFlight: "lost" });
+		expect(bench.executor.stop("person", "")).toEqual({ isDurable: true, buyInFlight: "lost", seesOrders: true });
 	});
 
 	it("works from another process while an executor runs, and that executor records it", async () => {
@@ -212,6 +212,9 @@ describe("stopping", () => {
 		expect(stopFromOutside(`${bench.directory}/missing`)).toEqual({ kind: "none" });
 		expect(existsSync(`${bench.directory}/missing`)).toBe(false);
 		expect(observeStatus(`${bench.directory}/missing`, 0)).toBeNull();
+		const link = `${temporaryDirectory()}/link`;
+		symlinkSync(`${bench.directory}/missing`, link);
+		expect(stopFromOutside(link)).toEqual({ kind: "none" });
 	});
 
 	it("works through a link and in a directory that is open to others, whose status is refused", async () => {
@@ -249,9 +252,10 @@ describe("stopping", () => {
 		expect(resultOf(await bench.buy())).toBe("executed");
 		// The permit can be removed, but the directory cannot be opened to flush that.
 		chmodSync(bench.directory, 0o300);
-		const atRisk = stopFromOutside(bench.directory);
+		const atRisk = [stopFromOutside(bench.directory), stopFromOutside(bench.directory)];
 		chmodSync(bench.directory, 0o700);
-		expect(atRisk).toMatchObject({ kind: "at-risk", error: { code: "EACCES" } });
+		const expected = { kind: "at-risk", error: { code: "EACCES" } };
+		expect(atRisk).toMatchObject([expected, expected]);
 		expect(resultOf(await bench.buy())).toBe("STOPPED");
 		chmodSync(bench.directory, 0o000);
 		const unknown = stopFromOutside(bench.directory);
@@ -284,7 +288,7 @@ describe("stopping", () => {
 		isBroken = true;
 		chmodSync(bench.directory, 0o500);
 		try {
-			expect(bench.executor.stop("ai", "")).toEqual({ isDurable: false, buyInFlight: null });
+			expect(bench.executor.stop("ai", "")).toEqual({ isDurable: false, buyInFlight: null, seesOrders: true });
 			expect(resultOf(await bench.buy())).toBe("JOURNAL_UNAVAILABLE");
 		} finally {
 			chmodSync(bench.directory, 0o700);
@@ -298,7 +302,7 @@ describe("stopping", () => {
 			process.chdir(dirname(bench.directory));
 			await bench.open({ directory: basename(bench.directory) });
 			process.chdir(temporaryDirectory());
-			expect(bench.executor.stop("person", "")).toEqual({ isDurable: true, buyInFlight: null });
+			expect(bench.executor.stop("person", "")).toEqual({ isDurable: true, buyInFlight: null, seesOrders: true });
 		} finally {
 			process.chdir(home);
 		}
@@ -316,7 +320,7 @@ describe("stopping", () => {
 		renameSync(bench.directory, `${bench.directory}.moved`);
 		mkdirSync(bench.directory, { mode: 0o700 });
 		try {
-			expect(bench.executor.stop("person", "")).toEqual({ isDurable: false, buyInFlight: null });
+			expect(bench.executor.stop("person", "")).toEqual({ isDurable: false, buyInFlight: null, seesOrders: false });
 			expect(resultOf(await bench.buy())).toBe("JOURNAL_UNAVAILABLE");
 		} finally {
 			rmSync(bench.directory, { recursive: true });
@@ -337,7 +341,7 @@ describe("stopping", () => {
 			renameSync(aside, bench.directory);
 		};
 		exchange();
-		expect(bench.executor.stop("person", "")).toEqual({ isDurable: false, buyInFlight: null });
+		expect(bench.executor.stop("person", "")).toEqual({ isDurable: false, buyInFlight: null, seesOrders: false });
 		expect(existsSync(bench.paths.permit)).toBe(true);
 		expect(bench.executor.status().buying).toBe("journal-unavailable");
 		restore();
@@ -392,13 +396,43 @@ describe("stopping", () => {
 		});
 		await bench.authorize();
 		isBroken = true;
-		expect(bench.executor.stop("ai", "")).toEqual({ isDurable: true, buyInFlight: null });
+		expect(bench.executor.stop("ai", "")).toEqual({ isDurable: true, buyInFlight: null, seesOrders: true });
 		await bench.open();
 		expect(bench.executor.status()).toMatchObject({ buying: "stopped", stop: { by: "outside" } });
 	});
 });
 
 describe("a closed executor", () => {
+	it("does not claim to know which buy is in flight in the directory that another one uses", async () => {
+		const bench = await startBench();
+		const closed = bench.executor;
+		bench.exchange.placeFault = "answer-lost";
+		await bench.buy("100", { requestId: "old" });
+		await bench.open();
+		expect(bench.executor.status().unresolved).toEqual([]);
+		expect(closed.stop("person", "")).toEqual({ isDurable: true, buyInFlight: "old", seesOrders: false });
+		const second = bench.executor;
+		await bench.open();
+		await bench.authorize(2);
+		let answer: unknown;
+		bench.exchange.onPlace = () => {
+			answer = second.stop("person", "");
+		};
+		expect(resultOf(await bench.buy())).toBe("executed");
+		expect(answer).toEqual({ isDurable: true, buyInFlight: null, seesOrders: false });
+	});
+
+	it("still names its own buy when the directory was taken from it meanwhile", async () => {
+		const bench = await startBench();
+		let answer: unknown;
+		bench.exchange.onPlace = () => {
+			unlinkSync(bench.paths.lock);
+			answer = bench.executor.stop("person", "");
+		};
+		await bench.buy("100", { requestId: "sent" });
+		expect(answer).toEqual({ isDurable: true, buyInFlight: "sent", seesOrders: false });
+	});
+
 	it("leaves the directory to the next one when it is asked for its status", async () => {
 		const bench = await startBench();
 		const closed = bench.executor;
@@ -705,6 +739,14 @@ describe("authorizing", () => {
 		expect(bench.executor.status()).toMatchObject({ buying: "stopped", authorization: { agent: agent(2) } });
 		expect(resultOf(await bench.buy())).toBe("STOPPED");
 		expect(resultOf(await bench.sell())).toBe("executed");
+	});
+
+	it("counts as ended, not as stopped, once both are true: sells are refused as well", async () => {
+		const bench = await startBench();
+		bench.executor.stop("person", "");
+		bench.clock.advance(31 * DAY);
+		expect(bench.executor.status()).toMatchObject({ buying: "expired", shouldRevoke: true });
+		expect(resultOf(await bench.sell())).toBe("AUTH_EXPIRED");
 	});
 
 	it("reminds of the key at the exchange once it no longer trades here", async () => {
